@@ -42,6 +42,7 @@ import {
 	reduceSeries
 } from '#lib/providers/proxmox.js';
 import { routeLinks } from '#lib/widgets/flow/route.js';
+import { elapsedLabel, isFrozen } from '#lib/freshness.js';
 import { normalize } from '#lib/fx/search.js';
 import { filterServices, sortServices } from '#lib/widgets/services/filter.js';
 import { findPeaks, peakLabels } from '#lib/widgets/traffic/peaks.js';
@@ -847,4 +848,25 @@ test('Plex : une affiche est annoncée seulement si la session en a une', () => 
 		[true, true, false]
 	);
 	assert.ok(!JSON.stringify(streams).includes('/library'));
+});
+
+test("une donnée n'est figée qu'après plusieurs relevés manqués", () => {
+	const now = 1000000;
+	// Rythme de 60 s : figé après 3 minutes.
+	assert.equal(isFrozen(now - 170000, 60, now), false);
+	assert.equal(isFrozen(now - 190000, 60, now), true);
+	// Rythme de 5 s : le plancher de 20 s s'applique.
+	assert.equal(isFrozen(now - 19000, 5, now), false);
+	assert.equal(isFrozen(now - 21000, 5, now), true);
+	// Sans date ni rythme (données factices, terminal) : jamais figé.
+	assert.equal(isFrozen(undefined, 60, now), false);
+	assert.equal(isFrozen(now - 999999, undefined, now), false);
+});
+
+test('la durée écoulée se lit en clair', () => {
+	assert.equal(elapsedLabel(45000), '45 s');
+	assert.equal(elapsedLabel(240000), '4 min');
+	assert.equal(elapsedLabel(7200000), '2 h');
+	assert.equal(elapsedLabel(259200000), '3 j');
+	assert.equal(elapsedLabel(-5), '0 s');
 });

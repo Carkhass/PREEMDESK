@@ -38,12 +38,14 @@ const DEFAULT_REFRESH = {
 const DEFAULT_STALLED_DAYS = 30;
 const SHARED_TTL_MS = 15000;
 const FAILURES_BEFORE_DOWN = 3;
+// Le cache se renouvelle à chaque demi-rythme : au-delà de 8, plus personne ne le lisait.
+const MAX_AGE_IN_TTL = 8;
 const COUNTERS_TTL_MS = 120000;
 
 /**
  * @typedef {{
  *   at: number,
- *   settled: { data: any, status: 'ok' | 'down', source: 'live' } | null,
+ *   settled: { data: any, status: 'ok' | 'down', source: 'live', fetchedAt: number } | null,
  *   failures: number,
  *   loading: Promise<any> | null
  * }} CacheEntry
@@ -266,7 +268,7 @@ export function refreshIntervals() {
  * @param {string} type
  * @param {Set<string>} [offline] Sources simulées en panne (`?offline=`).
  * @param {string} [range] Durée du graphique de trafic.
- * @returns {Promise<{ data: any, status: 'ok' | 'down', source: 'live' | 'mock' }>}
+ * @returns {Promise<{ data: any, status: 'ok' | 'down', source: 'live' | 'mock', age?: number }>}
  */
 export async function fetchWidget(type, offline = new Set(), range) {
 	const state = sources();
@@ -282,8 +284,13 @@ export async function fetchWidget(type, offline = new Set(), range) {
 		state.cache.set(key, entry);
 	}
 	if (!entry.loading && Date.now() - entry.at >= ttl) refresh(entry, type, () => source(range));
-	// Une valeur déjà connue part tout de suite : la page n'attend jamais le service le plus lent.
-	return entry.settled ?? /** @type {Promise<any>} */ (entry.loading);
+	// Une valeur récente part tout de suite : la page n'attend pas le service le plus lent.
+	// Une valeur trop vieille (personne n'a regardé depuis longtemps) n'est jamais servie.
+	const usable = entry.settled && Date.now() - entry.settled.fetchedAt < ttl * MAX_AGE_IN_TTL;
+	const { fetchedAt, ...result } = usable
+		? /** @type {NonNullable<CacheEntry['settled']>} */ (entry.settled)
+		: await /** @type {Promise<NonNullable<CacheEntry['settled']>>} */ (entry.loading);
+	return { ...result, age: Date.now() - fetchedAt };
 }
 
 /**
@@ -297,7 +304,7 @@ function refresh(entry, type, load) {
 	entry.at = Date.now();
 	entry.loading = load().then(
 		(data) => {
-			entry.settled = { data, status: 'ok', source: 'live' };
+			entry.settled = { data, status: 'ok', source: 'live', fetchedAt: Date.now() };
 			entry.failures = 0;
 			entry.loading = null;
 			return entry.settled;
@@ -306,7 +313,7 @@ function refresh(entry, type, load) {
 			entry.failures += 1;
 			console.error(`[preemdesk] ${type} : ${error.message} (échec ${entry.failures})`);
 			if (!entry.settled || entry.failures >= FAILURES_BEFORE_DOWN) {
-				entry.settled = { data: null, status: 'down', source: 'live' };
+				entry.settled = { data: null, status: 'down', source: 'live', fetchedAt: Date.now() };
 			}
 			entry.loading = null;
 			return entry.settled;

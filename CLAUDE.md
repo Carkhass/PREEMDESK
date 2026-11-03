@@ -117,6 +117,8 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   `flow` et `diagram` : invités et statuts lus par API, liens de la topologie déclarés en config.
   Le widget `plex-now` gère 0, 1 ou plusieurs flux : grande affiche seule, puis lignes
   compactes, puis « +N ».
+- **Gravité des alertes** — Chacun établit sa propre liste : un tag par module dans le YAML (critique,
+  alerte simple, info), puis dans l'interface de réglages au P3.
 - **P3** — Mode édition : glisser-déposer, redimensionner, bibliothèque de widgets (dont `releases`
   détaché du bloc central : la modularité est une des clés de l'interface),
   dispositions par résolution ; l'UI réécrit le YAML.

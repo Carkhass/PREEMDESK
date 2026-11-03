@@ -7,16 +7,17 @@
 	 * @type {{
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
-	 *   options?: { chart?: boolean }
+	 *   options?: { chart?: boolean },
+	 *   source?: 'live' | 'mock'
 	 * }}
 	 */
-	let { data, status, options = {} } = $props();
+	let { data, status, options = {}, source } = $props();
 </script>
 
 <Panel tag="{data?.name ?? 'NŒUD'} // SYS" {status} hasData={!!data}>
 	{#snippet aside()}
 		<span class="flex items-center gap-1.5 font-mono text-[.7rem] text-green">
-			<span class="cw-dot"></span>ONLINE · {data.uptime}
+			<span class="cw-dot"></span>{source === 'mock' ? 'DÉMO' : 'ONLINE'} · {data.uptime}
 		</span>
 	{/snippet}
 

@@ -2,6 +2,7 @@
 	import { onMount, tick } from 'svelte';
 	import { version } from '../../package.json';
 	import { invalidateAll } from '$app/navigation';
+	import { elapsedLabel, isFrozen } from '#lib/freshness.js';
 	import { applySearch } from '#lib/fx/search.js';
 	import { createMockLive } from '#lib/live.svelte.js';
 	import { cardVars } from '#lib/theme/appearance.js';
@@ -17,6 +18,9 @@
 
 	const CONFIG_CHECK_MS = 5000;
 	const MAX_STREAM_LINES = 200;
+	const FRESHNESS_TICK_MS = 5000;
+	const SETTLE_MS = 8000;
+	const LOST_AFTER_FAILURES = 2;
 
 	let { data } = $props();
 
@@ -54,11 +58,60 @@
 		if (document.hidden) return;
 		try {
 			const response = await fetch(`/api/widgets/${type}${location.search}`);
-			if (response.ok) fresh[type] = await response.json();
+			if (response.ok) fresh[type] = { ...(await response.json()), receivedAt: Date.now() };
 		} catch {
-			// Serveur injoignable : l'écran garde ses dernières données jusqu'au prochain essai.
+			// Serveur injoignable : `frozenFor` et le bandeau le signalent, sans vider l'écran.
 		}
 	}
+
+	/** Horloge de la fraîcheur. @type {number} */
+	let now = $state(Date.now());
+	let watching = $state(false);
+	/** Jusqu'à cet instant, pas de verdict : l'onglet vient de se réveiller et se remet à jour. */
+	let settlingUntil = $state(0);
+
+	// Date de chargement des données de la page, pour situer leur âge dans le temps du navigateur.
+	const loadedAt = $derived.by(() => {
+		void data;
+		return Date.now();
+	});
+
+	/**
+	 * Depuis quand un widget n'a plus rien reçu, en clair, ou `null` s'il est à jour.
+	 * @param {string} type
+	 */
+	function frozenFor(type) {
+		if (!watching || now < settlingUntil) return null;
+		const latest = fresh[type];
+		const widget = latest ?? data.widgets[type];
+		if (!widget?.data || typeof widget.age !== 'number') return null;
+		const updatedAt = (latest ? latest.receivedAt : loadedAt) - widget.age;
+		return isFrozen(updatedAt, data.refresh[type], now) ? elapsedLabel(now - updatedAt) : null;
+	}
+
+	// Un onglet endormi ne relève rien : à son réveil, il se met à jour avant de juger.
+	onMount(() => {
+		watching = true;
+		let last = Date.now();
+		const wake = () => {
+			settlingUntil = Date.now() + SETTLE_MS;
+			Object.keys(data.refresh).forEach((type) => poll(type));
+		};
+		const onVisible = () => {
+			if (!document.hidden) wake();
+		};
+		const timer = setInterval(() => {
+			const current = Date.now();
+			if (current - last > FRESHNESS_TICK_MS * 3) wake();
+			last = current;
+			now = current;
+		}, FRESHNESS_TICK_MS);
+		document.addEventListener('visibilitychange', onVisible);
+		return () => {
+			clearInterval(timer);
+			document.removeEventListener('visibilitychange', onVisible);
+		};
+	});
 
 	// Chaque widget à source réelle suit son propre rythme, fixé par la config.
 	$effect(() => {
@@ -70,10 +123,13 @@
 
 	/** Journal reçu en direct. @type {{ ts: string, kind: string, text: string }[] | null} */
 	let streamLines = $state(null);
+	let streamUp = $state(true);
 
 	onMount(() => {
 		if (data.widgets.terminal?.source !== 'live') return;
 		const source = new EventSource('/api/stream');
+		source.onopen = () => (streamUp = true);
+		source.onerror = () => (streamUp = false);
 		source.onmessage = (event) => {
 			const { reset, lines } = JSON.parse(event.data);
 			streamLines = reset ? lines : [...(streamLines ?? []), ...lines].slice(-MAX_STREAM_LINES);
@@ -81,18 +137,27 @@
 		return () => source.close();
 	});
 
-	// Config modifiée à chaud : la page se recharge d'elle-même.
+	let lost = $state(false);
+	let lastContact = $state(Date.now());
+
+	// Config modifiée à chaud : la page se recharge d'elle-même. Ce relevé sert aussi de pouls :
+	// s'il échoue plusieurs fois de suite, le serveur ne répond plus.
 	onMount(() => {
+		let failures = 0;
 		const timer = setInterval(async () => {
 			if (document.hidden) return;
 			try {
 				const { revision } = await (await fetch('/api/version')).json();
+				failures = 0;
+				lastContact = Date.now();
+				lost = false;
 				if (revision !== data.configRevision) {
 					fresh = {};
 					await invalidateAll();
 				}
 			} catch {
-				// Nouvel essai au prochain tour.
+				failures += 1;
+				if (failures >= LOST_AFTER_FAILURES) lost = true;
 			}
 		}, CONFIG_CHECK_MS);
 		return () => clearInterval(timer);
@@ -114,6 +179,12 @@
 	 * @param {string} type
 	 */
 	function widgetProps(type) {
+		const props = baseProps(type);
+		return type === 'terminal' ? { ...props, linkUp: streamUp && !lost } : props;
+	}
+
+	/** @param {string} type */
+	function baseProps(type) {
 		const widget = fresh[type] ?? data.widgets[type];
 		if (!widget?.data) return widget ?? { data: null, status: 'down' };
 		if (type === 'node' && widget.source === 'mock' && live.state.cpu !== null) {
@@ -149,6 +220,12 @@
 	{/if}
 </svelte:head>
 
+{#snippet frozenBadge(/** @type {string} */ type)}
+	{@const since = frozenFor(type)}
+	{#if since}
+		<span class="frozen-badge font-mono">FIGÉ · il y a {since}</span>
+	{/if}
+{/snippet}
 {#snippet centerTabs()}
 	<CenterTabs {appearance} />
 {/snippet}
@@ -202,11 +279,13 @@
 						{@const { Component, meta } = WIDGETS[slot.type]}
 						<div
 							class="slot"
+							class:frozen={frozenFor(slot.type)}
 							class:fill={meta.fill}
 							class:center={slot.center}
 							class:grow={slot.options.expand}
 							style="--order:{slot.order}"
 						>
+							{@render frozenBadge(slot.type)}
 							<Component
 								{...widgetProps(slot.type)}
 								options={slot.options}
@@ -223,7 +302,8 @@
 						<div class="bottom" class:single={column.bottom.length === 1}>
 							{#each column.bottom as slot (slot.type)}
 								{@const { Component } = WIDGETS[slot.type]}
-								<div class="slot" style="--order:{slot.order}">
+								<div class="slot" class:frozen={frozenFor(slot.type)} style="--order:{slot.order}">
+									{@render frozenBadge(slot.type)}
 									<Component {...widgetProps(slot.type)} options={slot.options} />
 								</div>
 							{/each}
@@ -233,6 +313,12 @@
 			{/each}
 		</main>
 	</div>
+
+	{#if lost}
+		<div class="lost font-mono" role="alert">
+			PREEMDESK NE RÉPOND PLUS · dernières données il y a {elapsedLabel(now - lastContact)}
+		</div>
+	{/if}
 
 	<Ticker {...widgetProps('ticker')} />
 	<AppearancePanel {appearance} />
@@ -255,6 +341,44 @@
 		flex-direction: column;
 		gap: 1rem;
 		padding: 1rem 1.25rem;
+	}
+	/* Carte figée : l'information reste lisible, mais ne se fait plus passer pour du direct. */
+	.slot {
+		position: relative;
+	}
+	.slot.frozen :global(section) {
+		filter: grayscale(0.9);
+		opacity: 0.55;
+	}
+	/* Le badge prend la place des infos de l'en-tête de carte, qui ne sont plus à jour. */
+	.slot.frozen :global(section > div:first-child > .ml-auto) {
+		visibility: hidden;
+	}
+	.frozen-badge {
+		position: absolute;
+		top: 0.45rem;
+		right: 1.3rem;
+		z-index: 3;
+		padding: 0.1rem 0.5rem;
+		border: 1px solid var(--color-red);
+		background: #000;
+		color: var(--color-bright);
+		font-size: 0.72rem;
+	}
+	.lost {
+		position: fixed;
+		top: 0.5rem;
+		left: 50%;
+		z-index: 40;
+		max-width: calc(100vw - 1rem);
+		padding: 0.5rem 1rem;
+		border: 1px solid var(--color-red);
+		background: #000;
+		color: var(--color-bright);
+		font-size: 0.8rem;
+		font-weight: 700;
+		transform: translateX(-50%);
+		box-shadow: 0 0 1rem color-mix(in srgb, var(--color-red) 60%, transparent);
 	}
 	.config-errors {
 		padding: 0.6rem 0.9rem;

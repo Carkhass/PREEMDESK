@@ -8,10 +8,14 @@
 	 * @type {{
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
-	 *   options?: { hide?: string }
+	 *   options?: { hide?: string },
+	 *   source?: 'live' | 'mock',
+	 *   linkUp?: boolean
 	 * }}
 	 */
-	let { data, status, options = {} } = $props();
+	let { data, status, options = {}, source, linkUp = true } = $props();
+
+	const state = $derived(source === 'mock' ? 'DÉMO' : linkUp ? 'LIVE' : 'COUPÉ');
 
 	const SHOWN_LINES = 60;
 	const hidden = $derived((options.hide ?? '').split(',').filter(Boolean));
@@ -43,7 +47,12 @@
 	};
 </script>
 
-<Panel tag="TERMINAL // LIVE" {status} hasData={!!data}>
+<Panel
+	tag="TERMINAL // {state}"
+	tagColor={state === 'COUPÉ' ? 'var(--color-red)' : undefined}
+	{status}
+	hasData={!!data}
+>
 	{#snippet tagAction()}
 		<CardMenu
 			id="terminal-sources"
