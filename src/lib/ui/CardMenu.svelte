@@ -58,9 +58,15 @@
 		color: var(--color-ink);
 		box-shadow: 0 0 0.8rem color-mix(in srgb, var(--acc) 30%, transparent);
 	}
+	/* Le sens reste défini à la fermeture : l'animation doit garder une liste verticale. */
+	.menu {
+		flex-direction: column;
+	}
 	.menu:popover-open {
 		display: flex;
-		flex-direction: column;
+	}
+	.menu:not(:popover-open) {
+		display: none;
 	}
 	/* Dans un en-tête, ces boutons débordent sur la marge ; dans une liste, ils se chevaucheraient. */
 	.menu :global(.cw-card-action) {

@@ -132,7 +132,8 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
 - **P4** — Fond rétro animé (grille qui défile doucement, éléments latéraux), version
   mobile alignée, « mode kiosque » pour petit écran dédié.
 - **Avant P5** — Audit de rapidité et de consommation (CPU, mémoire, réseau), desktop et mobile,
-  y compris sur petite machine (type Raspberry Pi), serveur comme navigateur.
+  y compris sur petite machine (type Raspberry Pi), serveur comme navigateur. Prévoir un mode léger
+  dans les réglages, qui retire ce qui consomme le plus (fonds animés, halos, glitchs).
 - **P5** — Publication : i18n (FR/EN), README avec captures (dont `docs/sondes.md` et ses alternatives), licence, image Docker publique.
 
 ## Conventions

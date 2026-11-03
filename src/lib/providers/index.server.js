@@ -54,6 +54,7 @@ const COUNTERS_TTL_MS = 120000;
  *   revision: number,
  *   sources: Record<string, (range?: string) => Promise<any>>,
  *   frigate: ReturnType<typeof createFrigate> | null,
+ *   media: ReturnType<typeof createMedia>,
  *   cache: Map<string, CacheEntry>
  * }} Sources
  */
@@ -124,7 +125,7 @@ function sources() {
 		found.traffic = proxmox.traffic;
 	}
 
-	const media = createMedia(providers, json);
+	const media = createMedia(providers, json, request);
 	const counters = media.hasCounters ? shared(media.counters, COUNTERS_TTL_MS) : undefined;
 	if (counters) found.counters = counters;
 	if (media.hasCalendar) {
@@ -238,7 +239,7 @@ function sources() {
 		};
 	}
 
-	current = { revision, sources: found, frigate, cache: new Map() };
+	current = { revision, sources: found, frigate, media, cache: new Map() };
 	return current;
 }
 
@@ -331,4 +332,12 @@ export async function fetchWidgets(types, offline, range) {
  */
 export function cameraImage(id) {
 	return sources().frigate?.image(id) ?? Promise.resolve(null);
+}
+
+/**
+ * Affiche d'un flux Plex, servie par notre serveur : la clé de Tautulli reste ici.
+ * @param {string} id
+ */
+export function plexPoster(id) {
+	return sources().media.poster(id);
 }

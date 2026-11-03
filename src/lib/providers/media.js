@@ -76,6 +76,15 @@ export function mapCounters(data) {
 }
 
 /**
+ * Affiche d'une session : celle de la série pour un épisode, sinon celle du film.
+ * @param {any} session
+ * @returns {string | undefined}
+ */
+function posterOf(session) {
+	return session.grandparent_thumb || session.thumb || undefined;
+}
+
+/**
  * @param {any} activity `data` de Tautulli `get_activity`
  * @param {{ title: string, when: string, source: string } | null} [upcoming]
  */
@@ -87,7 +96,8 @@ export function mapPlex(activity, upcoming = null) {
 		state: session.state ?? 'playing',
 		progress: Number(session.progress_percent) || 0,
 		decision: session.transcode_decision === 'transcode' ? 'transcode' : 'direct',
-		player: session.player ?? ''
+		player: session.player ?? '',
+		poster: Boolean(posterOf(session))
 	}));
 	const transcodes = Number(activity?.stream_count_transcode) || 0;
 	return {
@@ -200,8 +210,9 @@ function startOfDay(date) {
  * Clients médias. Chaque source reste facultative et indépendante des autres.
  * @param {any} providers `providers` de la config
  * @param {ReturnType<typeof import('./json.js').jsonClient>} json
+ * @param {typeof import('./http.server.js').request} request
  */
-export function createMedia(providers, json) {
+export function createMedia(providers, json, request) {
 	const { sonarr, radarr, audiobookshelf: abs, overseerr, tautulli } = providers;
 	/** @param {any} p */
 	const arrHeaders = (p) => ({ 'X-Api-Key': p.key });
@@ -316,6 +327,29 @@ export function createMedia(providers, json) {
 		},
 
 		calendar,
+
+		/**
+		 * Affiche d'un flux en cours, et de lui seul : l'adresse ne permet de demander rien d'autre.
+		 * @param {string} id
+		 * @returns {Promise<{ buffer: Buffer, type: string } | null>}
+		 */
+		async poster(id) {
+			if (!tautulli) return null;
+			const base = `${tautulli.url}/api/v2?apikey=${tautulli.key}`;
+			const { response } = await json(`${base}&cmd=get_activity`, { label: 'Tautulli' });
+			const session = response.data.sessions?.find(
+				(/** @type {any} */ item) => String(item.session_key) === id
+			);
+			const image = session && posterOf(session);
+			if (!image) return null;
+			const { status, buffer, headers } = await request(
+				`${base}&cmd=pms_image_proxy&img=${encodeURIComponent(image)}&width=240&height=360&fallback=poster`,
+				{ binary: true, timeoutMs: 5000 }
+			);
+			return status === 200 && buffer
+				? { buffer, type: String(headers['content-type'] ?? 'image/jpeg') }
+				: null;
+		},
 
 		async releases() {
 			const { episodes, movies } = await loadCalendar();

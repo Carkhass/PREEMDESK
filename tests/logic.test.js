@@ -833,3 +833,18 @@ test("journal : un conteneur qui tombe puis repart s'écrit une fois chacun", ()
 	const up = diffEvents(down.snapshot, { containers: ok }, 4);
 	assert.deepEqual(up.lines, [{ kind: 'ok', text: '[portainer] web va de nouveau bien' }]);
 });
+
+test('Plex : une affiche est annoncée seulement si la session en a une', () => {
+	const { streams } = mapPlex({
+		sessions: [
+			{ session_key: 1, grandparent_thumb: '/library/metadata/1/thumb/2' },
+			{ session_key: 2, thumb: '/library/metadata/2/thumb/3' },
+			{ session_key: 3 }
+		]
+	});
+	assert.deepEqual(
+		streams.map((/** @type {any} */ s) => s.poster),
+		[true, true, false]
+	);
+	assert.ok(!JSON.stringify(streams).includes('/library'));
+});
