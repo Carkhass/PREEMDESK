@@ -19,6 +19,10 @@
 	/** @param {string} tone */
 	const color = (tone) => (tone === 'sec' ? 'var(--sec)' : 'var(--acc)');
 
+	/** @param {{ state?: string, tone?: string }} node */
+	const nodeColor = (node) =>
+		node.state === 'down' ? 'var(--color-red)' : node.tone ? color(node.tone) : null;
+
 	/** Les traits partent des vrais bords des blocs, quelle que soit la taille de la carte. */
 	function measure() {
 		if (!stage) return;
@@ -34,10 +38,12 @@
 				bottom: box.bottom - origin.top
 			};
 		}
-		routes = routeLinks(rects, data.links);
+		routes = routeLinks(rects, data?.links ?? []);
 	}
 
+	// Les données changent les blocs et leurs liens : on remesure à chaque relevé.
 	$effect(() => {
+		void data;
 		if (!stage) return;
 		const observer = new ResizeObserver(measure);
 		observer.observe(stage);
@@ -53,54 +59,73 @@
 		>
 	{/snippet}
 
-	<div class="scroller">
-		<div class="stage" bind:this={stage}>
-			<svg aria-hidden="true">
+	{#if data.unconfigured}
+		<p class="m-0 py-2 font-mono text-data text-label">
+			Schéma non déclaré : ajoute <code>topology.flow</code> à ta config.
+		</p>
+	{:else}
+		<div class="scroller">
+			<div class="stage" bind:this={stage}>
+				<svg aria-hidden="true">
+					{#each routes as route, i (i)}
+						<path
+							d={route.d}
+							fill="none"
+							stroke={route.down ? 'var(--color-red)' : color(route.tone ?? 'acc')}
+							stroke-dasharray={route.down ? '2 5' : route.dashed ? '6 5' : undefined}
+						/>
+					{/each}
+				</svg>
+
 				{#each routes as route, i (i)}
-					<path
-						d={route.d}
-						fill="none"
-						stroke={color(route.tone ?? 'acc')}
-						stroke-dasharray={route.dashed ? '6 5' : undefined}
-					/>
+					{#if !route.down}
+						<span
+							class="packet"
+							aria-hidden="true"
+							style="offset-path:path('{route.d}');--pc:{color(
+								route.tone ?? 'acc'
+							)};animation-duration:{route.duration}s;animation-delay:{route.delay}s"
+						></span>
+					{/if}
 				{/each}
-			</svg>
 
-			{#each routes as route, i (i)}
-				<span
-					class="packet"
-					aria-hidden="true"
-					style="offset-path:path('{route.d}');--pc:{color(
-						route.tone ?? 'acc'
-					)};animation-duration:{route.duration}s;animation-delay:{route.delay}s"
-				></span>
-			{/each}
-
-			{#each data.nodes as node (node.id)}
-				<div
-					class="node cw-halo"
-					data-port={node.id}
-					data-search
-					style="grid-column:{node.col};grid-row:{node.row};{node.tone
-						? `border-color:${color(node.tone)};--halo:${color(node.tone)}`
-						: '--halo:var(--color-label)'}"
-				>
-					<div class="cw-label">{node.label}</div>
-					<div class="font-bold text-bright">{node.name}</div>
-				</div>
-			{/each}
-
-			<ul class="guests m-0 list-none p-0">
-				{#each data.guests as guest (guest.id)}
-					<li class="guest cw-halo" data-port={guest.id} data-search>
-						<span class="font-mono text-[.7rem] text-acc">{guest.id}</span>
-						<span class="truncate font-semibold text-bright">{guest.name}</span>
-						<span class="ml-auto font-mono text-micro text-label">{guest.ip}</span>
-					</li>
+				{#each data.nodes as node (node.id)}
+					{@const accent = nodeColor(node)}
+					<div
+						class="node cw-halo"
+						data-port={node.id}
+						data-search
+						style="grid-column:{node.col};grid-row:{node.row};{accent
+							? `border-color:${accent};--halo:${accent}`
+							: '--halo:var(--color-label)'}"
+					>
+						<div class="cw-label">{node.label}</div>
+						<div class="font-bold text-bright">{node.name}</div>
+						{#if node.state === 'down'}<span class="cw-alert-text font-mono text-micro"
+								>HORS LIGNE</span
+							>{/if}
+					</div>
 				{/each}
-			</ul>
+
+				<ul class="guests m-0 list-none p-0">
+					{#each data.guests as guest (guest.id)}
+						<li
+							class="guest cw-halo"
+							class:off={guest.state === 'down'}
+							data-port={guest.id}
+							data-search
+						>
+							<span class="font-mono text-[.7rem] text-acc">{guest.id}</span>
+							<span class="truncate font-semibold text-bright">{guest.name}</span>
+							<span class="ml-auto font-mono text-micro text-label"
+								>{guest.state === 'down' ? 'arrêté' : guest.ip}</span
+							>
+						</li>
+					{/each}
+				</ul>
+			</div>
 		</div>
-	</div>
+	{/if}
 </Panel>
 
 <style>
@@ -191,5 +216,9 @@
 		font-size: 0.8rem;
 		line-height: 1.2;
 		white-space: nowrap;
+	}
+	.guest.off {
+		border-color: var(--color-red);
+		--halo: var(--color-red);
 	}
 </style>

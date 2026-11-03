@@ -19,11 +19,14 @@ import { createPortainer } from './portainer.js';
 import { createProxmox } from './proxmox.js';
 import { createQbittorrent } from './qbittorrent.js';
 import { createSensors } from './sensors.js';
+import { buildDiagram, buildFlow } from './topology.js';
 
 /** Secondes entre deux rafraîchissements, sauf `refresh` dans la config. */
 const DEFAULT_REFRESH = {
 	node: 5,
 	guests: 10,
+	flow: 15,
+	diagram: 30,
 	'plex-now': 10,
 	cameras: 10,
 	services: 30,
@@ -257,6 +260,41 @@ function sources() {
 			await startEvents(collect, revision);
 			return { items: tickerItems(lastSnapshot()) };
 		};
+	}
+
+	// Un homelab sans topologie déclarée le dit, plutôt que d'afficher un schéma factice.
+	if (Object.keys(found).length) {
+		const { topology } = config;
+		const topologyState = async () => {
+			const [pings, guests, node, storage, net] = await Promise.all([
+				optional(ping),
+				optional(proxmox?.guests),
+				optional(proxmox?.node),
+				optional(proxmox?.storage),
+				optional(network)
+			]);
+			return {
+				services: pings?.services,
+				guests: guests?.guests,
+				node,
+				volumes: storage?.volumes,
+				checks: net?.checks,
+				metrics: net?.metrics
+			};
+		};
+		found.flow = async () =>
+			topology?.flow
+				? buildFlow(topology.flow, topology.ips, await topologyState())
+				: { unconfigured: true };
+		found.diagram = async () =>
+			topology?.diagram
+				? buildDiagram(
+						topology.diagram,
+						topology,
+						await topologyState(),
+						providers.proxmox?.node?.toUpperCase()
+					)
+				: { unconfigured: true };
 	}
 
 	current = { revision, sources: found, frigate, media, cache: new Map() };

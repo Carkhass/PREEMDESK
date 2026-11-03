@@ -68,6 +68,40 @@ services:
       - { name: Jeu, mono: MC, href: https://jeu.example.com, ping: false }  # non surveillé
       - { name: Coffre, mono: CF, href: https://coffre.example.com, severity: critique }
 
+# Schémas FLUX et DIAGRAMME : les liens sont à déclarer, les invités et les états sont lus par API.
+# status : service:Nom (section services), check:Nom (carte réseau) ou guest:ID (Proxmox).
+# metric : mesure ajoutée au libellé, ex. cloudflare.routes, adguard.queries.
+topology:
+  subnet: 192.168.1.0/24 · 1 GbE
+  ips: { 100: ".21", 101: ".22", 102: ".23", 104: ".25", 105: ".26" }   # guillemets obligatoires
+  flow:
+    note: tunnel → conteneurs · LAN → AdGuard → Caddy
+    nodes:
+      - { id: wan,    col: 1, row: 1, label: wan, name: INTERNET }
+      - { id: tunnel, col: 2, row: 1, label: tunnel, name: CLOUDFLARE, tone: sec, metric: cloudflare.routes, status: "check:Tunnel Cloudflare" }
+      - { id: lan,    col: 1, row: 2, label: lan · routeur, name: MAISON }
+      - { id: dns,    col: 2, row: 2, label: dns · .25, name: ADGUARD, status: "service:AdGuard" }
+      - { id: proxy,  col: 3, row: 2, label: https · .26, name: CADDY, tone: acc, status: "guest:105" }
+    links:
+      - { from: wan,    to: tunnel, tone: sec }
+      - { from: tunnel, to: 102, tone: sec, dashed: true }   # un nombre : l'ID d'un invité
+      - { from: lan,    to: dns }
+      - { from: dns,    to: proxy }
+      - { from: proxy,  to: 100 }
+      - { from: proxy,  to: 101 }
+      - { from: proxy,  to: 102 }
+  diagram:
+    wan:    { label: wan, name: Cloudflare, meta: tunnel, metric: cloudflare.routes, status: "check:Tunnel Cloudflare" }
+    router: { label: box · .1, name: Routeur, meta: dhcp .100–.200 }
+    host:   { label: proxmox · .10 }
+    link:   { top: NFS ×5, bottom: v4.2 }
+    nas:
+      label: nas · .20
+      name: NAS UNRAID
+      volume: nas         # volume Proxmox dont l'occupation s'affiche
+      status: "service:Unraid"
+      shares: [media · cameras, backup · docker]
+
 # Disposition par résolution. `refresh` (secondes) règle le rythme d'un widget.
 layouts:
   desktop:

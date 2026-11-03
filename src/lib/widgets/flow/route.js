@@ -1,6 +1,6 @@
 /**
  * @typedef {{ left: number, right: number, top: number, bottom: number }} Rect
- * @typedef {{ from: string, to: string, tone?: string, dashed?: boolean, duration: number, delay: number }} Link
+ * @typedef {{ from: string, to: string, tone?: string, dashed?: boolean, down?: boolean, duration: number, delay: number }} Link
  */
 
 const CHAMFER = 6;

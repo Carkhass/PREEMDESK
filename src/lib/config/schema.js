@@ -73,6 +73,70 @@ const Widget = v.object({
 	options: v.optional(v.record(v.string(), v.unknown()))
 });
 
+const StatusRef = v.pipe(
+	v.string(),
+	v.regex(/^(service|check|guest):.+/, 'attendu : service:Nom, check:Nom ou guest:ID')
+);
+const Tone = v.optional(v.picklist(['acc', 'sec']));
+const TopologyId = v.pipe(v.union([v.string(), v.number()]), v.transform(String));
+const TopologyBox = {
+	label: v.optional(v.string()),
+	name: v.pipe(v.string(), v.nonEmpty()),
+	meta: v.optional(v.string()),
+	metric: v.optional(v.string()),
+	status: v.optional(StatusRef)
+};
+
+const Flow = v.pipe(
+	v.object({
+		note: v.optional(v.string()),
+		nodes: v.array(
+			v.object({
+				...TopologyBox,
+				id: TopologyId,
+				col: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(3)),
+				row: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(2)),
+				tone: Tone
+			})
+		),
+		links: v.array(
+			v.object({
+				from: TopologyId,
+				to: TopologyId,
+				tone: Tone,
+				dashed: v.optional(v.boolean())
+			})
+		)
+	}),
+	v.check((flow) => {
+		const ids = new Set(flow.nodes.map((node) => node.id));
+		return flow.links.every(
+			(link) => ids.has(link.from) && (ids.has(link.to) || /^\d+$/.test(link.to))
+		);
+	}, 'un lien vise un nœud inconnu : from est un id de nœud, to un id de nœud ou d\'invité')
+);
+
+const Diagram = v.object({
+	wan: v.object(TopologyBox),
+	router: v.object(TopologyBox),
+	host: v.optional(v.object({ label: v.optional(v.string()) })),
+	link: v.optional(v.object({ top: v.optional(v.string()), bottom: v.optional(v.string()) })),
+	nas: v.object({
+		...TopologyBox,
+		// Volume Proxmox dont l'occupation s'affiche, parmi ceux du widget `storage`.
+		volume: v.optional(v.string()),
+		shares: v.optional(v.array(v.string()))
+	})
+});
+
+const Topology = v.object({
+	subnet: v.optional(v.string()),
+	// Adresses des invités par ID : Proxmox ne les donne pas de façon fiable.
+	ips: v.optional(v.record(v.string(), v.string()), {}),
+	flow: v.optional(Flow),
+	diagram: v.optional(Diagram)
+});
+
 export const ConfigSchema = v.object({
 	title: v.optional(v.string(), 'Preemdesk'),
 	// Image à la place du logo : adresse, ou chemin d'un fichier de `static/`.
@@ -110,6 +174,7 @@ export const ConfigSchema = v.object({
 		v.array(v.object({ group: v.pipe(v.string(), v.nonEmpty()), items: v.array(Service) })),
 		[]
 	),
+	topology: v.optional(Topology),
 	layouts: v.object({
 		desktop: v.object({
 			columns: v.pipe(v.array(v.string()), v.minLength(1)),

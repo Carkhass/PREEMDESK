@@ -29,6 +29,7 @@ import {
 	stuckTorrentsAlert
 } from '#lib/providers/alerts.js';
 import { heartbeat } from '#lib/fx/ecg.js';
+import { buildDiagram, buildFlow, stateOf } from '#lib/providers/topology.js';
 import { diffEvents, tickerItems } from '#lib/providers/events.js';
 import { eventLabel, mapCameras } from '#lib/providers/frigate.js';
 import { jsonClient, splitLogin } from '#lib/providers/json.js';
@@ -951,4 +952,114 @@ test("le tracé a la forme d'un battement : pointe R nette, retour à la ligne d
 	assert.ok(Math.abs(heartbeat(0)) < 0.01);
 	assert.ok(Math.abs(heartbeat(0.95)) < 0.01);
 	assert.ok(heartbeat(0.2) > 0.1 && heartbeat(0.2) < 0.2);
+});
+
+test('topologie : un état vient de sa source, une source muette reste inconnue', () => {
+	const state = {
+		services: [
+			{ name: 'Web', state: 'up' },
+			{ name: 'Lent', state: 'warn' },
+			{ name: 'Mort', state: 'off' }
+		],
+		checks: [{ name: 'Tunnel', ok: false }],
+		guests: [{ id: '105', status: 'stopped' }]
+	};
+	assert.equal(stateOf('service:Web', state), 'up');
+	assert.equal(stateOf('service:Lent', state), 'up');
+	assert.equal(stateOf('service:Mort', state), 'down');
+	assert.equal(stateOf('check:Tunnel', state), 'down');
+	assert.equal(stateOf('guest:105', state), 'down');
+	assert.equal(stateOf('guest:999', state), 'unknown');
+	assert.equal(stateOf('service:Web', {}), 'unknown');
+	assert.equal(stateOf(undefined, state), 'unknown');
+});
+
+test('flux : seuls les invités liés figurent, un lien tombé ne transporte plus rien', () => {
+	const flow = {
+		nodes: [
+			{ id: 'wan', col: 1, row: 1, name: 'NET', label: 'wan' },
+			{ id: 'tun', col: 2, row: 1, name: 'TUN', label: 'tunnel', metric: 'cf', status: 'check:T' }
+		],
+		links: [
+			{ from: 'wan', to: 'tun' },
+			{ from: 'tun', to: '100' },
+			{ from: 'wan', to: '101' },
+			{ from: 'wan', to: '999' }
+		]
+	};
+	const result = buildFlow(
+		flow,
+		{ 100: '.21' },
+		{
+			checks: [{ name: 'T', ok: true }],
+			metrics: { cf: '8 routes' },
+			guests: [
+				{ id: '100', name: 'a', status: 'running' },
+				{ id: '101', name: 'b', status: 'stopped' },
+				{ id: '102', name: 'c', status: 'running' }
+			]
+		}
+	);
+	assert.deepEqual(
+		result.guests.map((g) => g.id),
+		['100', '101']
+	);
+	assert.equal(result.guests[0].ip, '.21');
+	assert.equal(result.nodes[1].label, 'tunnel · 8 routes');
+	// Le lien vers un invité inconnu disparaît, celui vers l'invité arrêté passe en panne.
+	assert.equal(result.links.length, 3);
+	assert.deepEqual(
+		result.links.map((/** @type {any} */ l) => l.down),
+		[false, false, true]
+	);
+
+	// Proxmox muet : le schéma garde ses nœuds, sans lien vers des invités inconnus.
+	const silent = buildFlow(flow);
+	assert.equal(silent.guests.length, 0);
+	assert.equal(silent.links.length, 1);
+	assert.equal(silent.nodes[1].state, 'unknown');
+});
+
+test('diagramme : hôte et occupation du NAS lus par API, sans inventer de valeur', () => {
+	const diagram = {
+		wan: { name: 'CF' },
+		router: { name: 'Box', meta: 'dhcp' },
+		nas: { name: 'NAS', volume: 'tank', shares: ['media'], status: 'service:NAS' }
+	};
+	const full = buildDiagram(
+		diagram,
+		{ ips: {}, subnet: '10.0.0.0/24' },
+		{
+			node: { name: 'PVE', spec: '6c' },
+			volumes: [{ name: 'tank', pct: 66, value: '13 To / 20 To' }],
+			services: [{ name: 'NAS', state: 'off' }],
+			guests: [{ id: '100', kind: 'VM', name: 'a', status: 'running' }]
+		}
+	);
+	assert.equal(full.host.name, 'PVE');
+	assert.equal(full.nas.pct, 66);
+	assert.equal(full.nas.state, 'down');
+	assert.deepEqual(full.nas.shares, ['media', '13 To / 20 To']);
+	assert.equal(full.guests[0].state, 'up');
+
+	const silent = buildDiagram(diagram, {}, {}, 'NOEUD');
+	assert.equal(silent.host.name, 'NOEUD');
+	assert.equal(silent.nas.pct, null);
+	assert.deepEqual(silent.guests, []);
+});
+
+test('config : la topologie refuse un lien vers un nœud inconnu', () => {
+	const base = `
+layouts:
+  desktop: { columns: [1fr], widgets: [] }
+topology:
+  flow:
+    nodes: [{ id: wan, col: 1, row: 1, name: NET }]
+`;
+	const ok = parseConfigText(`${base}    links: [{ from: wan, to: 100 }]\n`, {});
+	assert.deepEqual(ok.errors, []);
+	assert.equal(ok.config.topology.flow.links[0].to, '100');
+	const bad = parseConfigText(`${base}    links: [{ from: wan, to: nulle-part }]\n`, {});
+	assert.equal(bad.errors.length, 1);
+	assert.match(bad.errors[0].key, /topology/);
 });

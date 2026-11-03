@@ -101,7 +101,7 @@
 		{
 			title: 'Alerte critique',
 			items: [
-				{ kind: 'toggle', key: 'alertEcg', label: 'Électrocardiogramme' },
+				{ kind: 'toggle', key: 'alertEcg', label: 'Tracé ECG' },
 				{ kind: 'toggle', key: 'alertEdges', label: 'Bords rouges' },
 				{ kind: 'toggle', key: 'alertBeacon', label: 'Gyrophare' },
 				{ kind: 'toggle', key: 'alertBreach', label: 'Intrusion' },
@@ -145,7 +145,7 @@
 	aria-label="Réglages"
 	onbeforetoggle={place}
 >
-	<div class="flex items-center justify-between gap-3">
+	<div class="panel-head flex items-center justify-between gap-3">
 		<h2 class="cw-tag">RÉGLAGES</h2>
 		<button
 			type="button"
@@ -155,65 +155,67 @@
 		>
 	</div>
 
-	{#each GROUPS as group (group.title)}
-		<div class="group" role="group" aria-label={group.title}>
-			<h3 class="group-title font-mono">{group.title}</h3>
-			<div class="group-body">
-				{#each group.items as item (item.key)}
-					{#if item.kind === 'toggle'}
-						<label class="toggle">
-							<input
-								type="checkbox"
-								checked={read(item.key)}
-								onchange={(e) => update(item.key, e.currentTarget.checked)}
-							/>
-							<span class="text-bright">{item.label}</span>
-						</label>
-					{:else if item.kind === 'range'}
-						<label class="field wide">
-							<span class="cw-label">{item.label} · {read(item.key)} %</span>
-							<input
-								class="range"
-								type="range"
-								min={item.min}
-								max={item.max}
-								step={item.step}
-								value={read(item.key)}
-								onchange={(e) => update(item.key, Number(e.currentTarget.value))}
-							/>
-						</label>
-					{:else if item.key !== 'horizon' || appearance.background === 'retro'}
-						<fieldset class="field wide">
-							<legend class="cw-label">{item.label}</legend>
-							<div class="choices">
-								{#each item.options as [value, text] (value)}
-									<label class="choice">
-										<input
-											class="sr-only"
-											type="radio"
-											name={item.key}
-											{value}
-											checked={read(item.key) === value}
-											onchange={() => update(item.key, value)}
-										/>
-										<span>{text}</span>
-									</label>
-								{/each}
-							</div>
-						</fieldset>
-					{/if}
-				{/each}
+	<div class="panel-body">
+		{#each GROUPS as group (group.title)}
+			<div class="group" role="group" aria-label={group.title}>
+				<h3 class="group-title font-mono">{group.title}</h3>
+				<div class="group-body">
+					{#each group.items as item (item.key)}
+						{#if item.kind === 'toggle'}
+							<label class="toggle">
+								<input
+									type="checkbox"
+									checked={read(item.key)}
+									onchange={(e) => update(item.key, e.currentTarget.checked)}
+								/>
+								<span class="text-bright">{item.label}</span>
+							</label>
+						{:else if item.kind === 'range'}
+							<label class="field wide">
+								<span class="cw-label">{item.label} · {read(item.key)} %</span>
+								<input
+									class="range"
+									type="range"
+									min={item.min}
+									max={item.max}
+									step={item.step}
+									value={read(item.key)}
+									onchange={(e) => update(item.key, Number(e.currentTarget.value))}
+								/>
+							</label>
+						{:else if item.key !== 'horizon' || appearance.background === 'retro'}
+							<fieldset class="field wide">
+								<legend class="cw-label">{item.label}</legend>
+								<div class="choices">
+									{#each item.options as [value, text] (value)}
+										<label class="choice">
+											<input
+												class="sr-only"
+												type="radio"
+												name={item.key}
+												{value}
+												checked={read(item.key) === value}
+												onchange={() => update(item.key, value)}
+											/>
+											<span>{text}</span>
+										</label>
+									{/each}
+								</div>
+							</fieldset>
+						{/if}
+					{/each}
+				</div>
 			</div>
-		</div>
-	{/each}
+		{/each}
 
-	<button type="button" class="test font-mono" onclick={ontest}>
-		{alertTest ? "TERMINER LE TEST D'ALERTE" : "TESTER L'ALERTE"}
-	</button>
+		<button type="button" class="test font-mono" onclick={ontest}>
+			{alertTest ? "TERMINER LE TEST D'ALERTE" : "TESTER L'ALERTE"}
+		</button>
 
-	<p class="m-0 font-mono text-micro leading-relaxed text-label">
-		Aperçu non enregistré : ces choix restent dans l'adresse de la page.
-	</p>
+		<p class="m-0 font-mono text-micro leading-relaxed text-label">
+			Aperçu non enregistré : ces choix restent dans l'adresse de la page.
+		</p>
+	</div>
 </div>
 
 <style>
@@ -224,11 +226,28 @@
 		max-height: calc(100dvh - var(--panel-top, 5.5rem) - 0.5rem);
 		margin: 0;
 		border: 0;
-		overflow-y: auto;
 		color: var(--color-ink);
 		--card-bg: #08080c;
 	}
+	/* Le cadre et le titre restent en place : seul le corps défile, barre collée au bord. */
+	.panel-head {
+		flex: none;
+		margin: -0.4rem -1.1rem -0.75rem;
+		padding: 0 1.1rem 0.5rem;
+		border-bottom: 1px solid var(--color-line);
+	}
+	.panel-body {
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+		margin: 0 -1.1rem -1rem;
+		padding: 0.75rem 1.1rem 1rem;
+		overflow-y: auto;
+	}
 	.test {
+		flex: none;
 		min-height: var(--hit);
 		border: 1px solid var(--color-red);
 		color: var(--color-bright);
