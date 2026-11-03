@@ -47,7 +47,7 @@ import {
 	reduceSeries
 } from '#lib/providers/proxmox.js';
 import { routeLinks } from '#lib/widgets/flow/route.js';
-import { elapsedLabel, isFrozen } from '#lib/freshness.js';
+import { canServe, elapsedLabel, isFrozen } from '#lib/freshness.js';
 import { normalize } from '#lib/fx/search.js';
 import { filterServices, sortServices } from '#lib/widgets/services/filter.js';
 import { findPeaks, peakLabels } from '#lib/widgets/traffic/peaks.js';
@@ -1108,4 +1108,21 @@ test("palette des thèmes : lisible sur noir, séries distinctes, loin des coule
 			})
 		);
 	}
+});
+
+test('une valeur encore servie ne déclenche jamais NO SIGNAL, à aucun rythme', () => {
+	for (const refresh of [5, 10, 15, 30, 60, 300, 1800]) {
+		const now = 1_000_000_000;
+		for (let age = 0; age < refresh * 6000; age += 500) {
+			if (canServe(age, refresh)) {
+				assert.equal(
+					isFrozen(now - age, refresh, now),
+					false,
+					`rythme ${refresh} s, âge ${age} ms`
+				);
+			}
+		}
+	}
+	assert.equal(canServe(19000, 10), true);
+	assert.equal(canServe(20000, 10), false);
 });

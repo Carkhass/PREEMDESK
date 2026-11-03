@@ -1,4 +1,5 @@
 import { getConfig } from '#lib/config/load.server.js';
+import { canServe } from '#lib/freshness.js';
 import {
 	applyAlertsToServices,
 	buildAlerts,
@@ -42,8 +43,6 @@ const DEFAULT_REFRESH = {
 const DEFAULT_STALLED_DAYS = 30;
 const SHARED_TTL_MS = 15000;
 const FAILURES_BEFORE_DOWN = 3;
-// Le cache se renouvelle à chaque demi-rythme : au-delà de 8, plus personne ne le lisait.
-const MAX_AGE_IN_TTL = 8;
 const COUNTERS_TTL_MS = 120000;
 
 /**
@@ -332,7 +331,8 @@ export async function fetchWidget(type, offline = new Set(), range) {
 	if (!source) return /** @type {any} */ (fetchMockWidgets([type], offline)[type]);
 	if (offline.has(type)) return { data: null, status: 'down', source: 'live' };
 
-	const ttl = ((refreshIntervals()[type] ?? 10) * 1000) / 2;
+	const refreshSeconds = refreshIntervals()[type] ?? 10;
+	const ttl = (refreshSeconds * 1000) / 2;
 	const key = type === 'traffic' ? `${type}:${range}` : type;
 	let entry = state.cache.get(key);
 	if (!entry) {
@@ -342,7 +342,7 @@ export async function fetchWidget(type, offline = new Set(), range) {
 	if (!entry.loading && Date.now() - entry.at >= ttl) refresh(entry, type, () => source(range));
 	// Une valeur récente part tout de suite : la page n'attend pas le service le plus lent.
 	// Une valeur trop vieille (personne n'a regardé depuis longtemps) n'est jamais servie.
-	const usable = entry.settled && Date.now() - entry.settled.fetchedAt < ttl * MAX_AGE_IN_TTL;
+	const usable = entry.settled && canServe(Date.now() - entry.settled.fetchedAt, refreshSeconds);
 	const { fetchedAt, ...result } = usable
 		? /** @type {NonNullable<CacheEntry['settled']>} */ (entry.settled)
 		: await /** @type {Promise<NonNullable<CacheEntry['settled']>>} */ (entry.loading);
