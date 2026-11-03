@@ -24,7 +24,8 @@ const DEFAULT_SEVERITY = {
  *   href?: string,
  *   service?: string,
  *   short?: string,
- *   flappy?: boolean
+ *   flappy?: boolean,
+ *   warn?: boolean
  * }} Alert
  */
 
@@ -131,7 +132,8 @@ export function buildAlerts(
 				meta: service.meta,
 				href: service.href,
 				severity: service.severity === 'info' ? 'info' : 'alerte',
-				flappy: true
+				flappy: true,
+				warn: true
 			});
 		}
 	}
@@ -142,6 +144,7 @@ export function buildAlerts(
 		alerts.push({
 			...stuck,
 			id: 'torrents',
+			warn: true,
 			severity: severityOf('qbittorrent', providers),
 			href: services?.find((service) => service.name.toLowerCase().includes(stuck.service))?.href
 		});
@@ -172,7 +175,8 @@ export function buildAlerts(
 				id: `disk:${volume.name}`,
 				title: `Stockage ${volume.name} à ${Math.round(volume.pct)} %`,
 				meta: volume.value,
-				severity: volume.pct >= diskCritical ? 'critique' : 'alerte'
+				severity: volume.pct >= diskCritical ? 'critique' : 'alerte',
+				warn: volume.pct < diskCritical
 			});
 		}
 	}
@@ -183,7 +187,8 @@ export function buildAlerts(
 				id: `metric:${metric.label}`,
 				title: `Nœud : ${metric.label} élevée`,
 				meta: metric.value,
-				severity: 'alerte'
+				severity: 'alerte',
+				warn: true
 			});
 		}
 	}

@@ -32,7 +32,7 @@
 	} = $props();
 
 	const GLYPHS = '!<>-_/[]{}=+*^?#01ABCDEFXYZ';
-	const COLORS = ['var(--acc)', 'var(--sec)', 'var(--color-red)', 'var(--color-cyan)'];
+	const COLORS = ['var(--acc)', 'var(--sec)', 'var(--color-pink)', 'var(--color-cyan)'];
 	const BIT_MS = 170;
 
 	/** @type {{ id: number, x: number, y: number, color: string, text: string, width: number }[]} */

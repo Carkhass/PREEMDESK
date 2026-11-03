@@ -54,7 +54,7 @@
 					<span class="cw-label">{metric.label}</span>
 					<span
 						class="font-mono text-[.8rem] whitespace-nowrap {metric.warn
-							? 'cw-alert-text'
+							? 'cw-warn-text'
 							: 'text-bright'}">{metric.value}</span
 					>
 				</div>
@@ -62,7 +62,7 @@
 					<div class="mt-1">
 						<Sparkline
 							values={metric.history}
-							color={metric.warn ? 'var(--color-red)' : metric.color}
+							color={metric.warn ? 'var(--color-warn)' : metric.color}
 							alert={metric.warn}
 						/>
 					</div>
@@ -70,7 +70,7 @@
 					<div
 						class="cw-seg mt-1.5"
 						class:cw-seg-alert={metric.warn}
-						style="--c:{metric.warn ? 'var(--color-red)' : metric.color}"
+						style="--c:{metric.warn ? 'var(--color-warn)' : metric.color}"
 					>
 						<div style="width:{barWidth(metric.pct)}"></div>
 					</div>

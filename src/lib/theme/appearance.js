@@ -15,6 +15,7 @@ import { THEMES } from './themes.js';
  * @property {number} logoGlitch
  * @property {'1h' | '12h' | '24h' | '1w' | '1m' | '1y'} trafficRange
  * @property {string} terminalHide Sources du terminal masquées, séparées par des virgules.
+ * @property {'permanent' | 'state'} effects
  * @property {boolean} animations
  * @property {'traffic' | 'flow' | 'diagram' | 'releases'} center
  * @property {boolean} servicesXl
@@ -46,6 +47,7 @@ export const DEFAULTS = {
 	logoGlitch: 50,
 	trafficRange: '24h',
 	terminalHide: '',
+	effects: 'permanent',
 	animations: true,
 	center: 'traffic',
 	servicesXl: false,
@@ -72,7 +74,8 @@ export const CHOICES = {
 	center: ['traffic', 'flow', 'diagram', 'releases'],
 	trafficRange: ['1h', '12h', '24h', '1w', '1m', '1y'],
 	serviceSort: ['status', 'config', 'name'],
-	metricStyle: ['bars', 'chart']
+	metricStyle: ['bars', 'chart'],
+	effects: ['permanent', 'state']
 };
 
 /** @type {Record<string, [number, number]>} */

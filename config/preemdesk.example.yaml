@@ -19,6 +19,7 @@ appearance:
   terminalHide: ""        # sources masquées : ping,frigate,plex,qbittorrent,portainer,réseau,adguard,système
   serviceSort: status     # status (alertes en tête) | config | name
   metricStyle: bars       # bars | chart (mesures du nœud)
+  effects: permanent      # permanent | state : logo et points sains calmes tant qu'aucun incident
   animations: true
   # Effets de l'alerte critique
   alertEcg: true          # tracé d'électrocardiogramme sous l'en-tête

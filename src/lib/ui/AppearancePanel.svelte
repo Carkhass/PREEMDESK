@@ -69,6 +69,15 @@
 		{
 			title: 'Effets',
 			items: [
+				{
+					kind: 'choice',
+					key: 'effects',
+					label: 'Glitch et points de statut',
+					options: [
+						['permanent', 'permanents'],
+						['state', "liés à l'état"]
+					]
+				},
 				{ kind: 'toggle', key: 'animations', label: 'Animations' },
 				{ kind: 'range', key: 'artifacts', label: 'Artefacts du logo', min: 0, max: 100, step: 10 },
 				{ kind: 'range', key: 'logoGlitch', label: 'Glitch du logo', min: 0, max: 100, step: 10 }

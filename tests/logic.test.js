@@ -401,7 +401,7 @@ test('Proxmox : invités triés, modèles exclus, volumes inactifs retirés', ()
 		mapStorage(storages, ['b']).volumes.map((s) => s.name),
 		['b']
 	);
-	assert.equal(mapStorage(storages).volumes[1].color, 'var(--color-red)');
+	assert.equal(mapStorage(storages).volumes[1].color, 'var(--color-warn)');
 	const traffic = mapTraffic(
 		[{ cpu: 0.5, memused: 1, memtotal: 4, pressureiosome: 0.2, time: 1000 }],
 		STATUS
@@ -1062,4 +1062,27 @@ topology:
 	const bad = parseConfigText(`${base}    links: [{ from: wan, to: nulle-part }]\n`, {});
 	assert.equal(bad.errors.length, 1);
 	assert.match(bad.errors[0].key, /topology/);
+});
+
+test("alertes : ce qui se dégrade est marqué, ce qui est tombé ne l'est pas", () => {
+	const alerts = buildAlerts({
+		services: [
+			{ name: 'Mort', state: 'off', meta: '' },
+			{ name: 'Lent', state: 'warn', meta: '' }
+		],
+		volumes: [
+			{ name: 'plein', pct: 92, value: '' },
+			{ name: 'sature', pct: 99, value: '' }
+		],
+		metrics: [{ label: 'temp', warn: true, value: '90 °C' }],
+		down: [{ id: 'proxmox', name: 'Proxmox' }]
+	});
+	/** @param {string} id */
+	const warn = (id) => Boolean(alerts.find((a) => a.id === id)?.warn);
+	assert.equal(warn('service:Lent'), true);
+	assert.equal(warn('disk:plein'), true);
+	assert.equal(warn('metric:temp'), true);
+	assert.equal(warn('service:Mort'), false);
+	assert.equal(warn('disk:sature'), false);
+	assert.equal(warn('source:proxmox'), false);
 });

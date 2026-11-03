@@ -19,8 +19,8 @@
 		{#each data.cams as cam (cam.name)}
 			<div class="cam cw-halo font-mono" style="--halo:var(--sec)" data-search>
 				<span class="absolute top-1.5 left-2 text-micro text-sec">{cam.name}</span>
-				<span class="absolute top-1.5 right-2 flex items-center gap-1 text-micro text-[#ff5a5a]">
-					<span class="cw-dot" style="--dot:var(--color-red)"></span>REC
+				<span class="absolute top-1.5 right-2 flex items-center gap-1 text-micro text-sec">
+					<span class="cw-dot" style="--dot:var(--sec)"></span>REC
 				</span>
 				{#if cam.id}
 					<img

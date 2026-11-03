@@ -24,7 +24,7 @@
 	];
 	const STATES = {
 		up: 'var(--color-green)',
-		warn: 'var(--color-red)',
+		warn: 'var(--color-warn)',
 		off: 'var(--color-red)',
 		unknown: 'var(--color-line)'
 	};
@@ -62,7 +62,7 @@
 	{#snippet aside()}
 		<span class="font-mono text-[.72rem] text-label">
 			<span class="text-green">{counts?.up} up</span> ·
-			<span class:cw-alert-text={counts?.warn}>{counts?.warn} warn</span> ·
+			<span class:cw-warn-text={counts?.warn}>{counts?.warn} warn</span> ·
 			<span class:cw-alert-text={counts?.off}>{counts?.off} off</span>
 		</span>
 	{/snippet}
@@ -74,6 +74,7 @@
 					<a
 						class="chip"
 						class:alert={service.state === 'off' || service.state === 'warn'}
+						class:warn={service.state === 'warn'}
 						href={service.href}
 						style="--g:{groupColor(service.group)}"
 						use:marquee={`${service.name} · ${service.meta}`}
@@ -185,16 +186,24 @@
 		box-shadow: 0 0 0.5rem color-mix(in srgb, var(--g) 16%, transparent);
 		color: var(--color-ink);
 	}
-	/* Hors ligne ou en alerte : le rouge remplace le trait de groupe, la tuile garde sa couleur. */
+	/* Hors ligne en rouge, à surveiller en orange : l'état remplace le trait de groupe, pas la tuile. */
 	.chip.alert {
-		border-color: var(--color-red);
-		background: linear-gradient(90deg, rgb(255 26 26 / 0.16), rgb(0 0 0 / 0.55) 60%);
+		--state: var(--color-red);
+		border-color: var(--state);
+		background: linear-gradient(
+			90deg,
+			color-mix(in srgb, var(--state) 16%, transparent),
+			rgb(0 0 0 / 0.55) 60%
+		);
 		box-shadow:
-			inset 0 0 0.9rem rgb(255 26 26 / 0.12),
-			0 0 0.6rem rgb(255 26 26 / 0.28);
+			inset 0 0 0.9rem color-mix(in srgb, var(--state) 12%, transparent),
+			0 0 0.6rem color-mix(in srgb, var(--state) 28%, transparent);
+	}
+	.chip.warn {
+		--state: var(--color-warn);
 	}
 	.chip.alert::before {
-		background: var(--color-red);
+		background: var(--state);
 	}
 	.chip:hover {
 		border-color: var(--acc);

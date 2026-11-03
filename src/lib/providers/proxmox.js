@@ -163,7 +163,7 @@ export function mapStorage(storages, only) {
 				value: `${formatBytes(s.used)} / ${formatBytes(s.total)}`,
 				pct,
 				alert: pct >= WARN_PERCENT,
-				color: pct >= WARN_PERCENT ? 'var(--color-red)' : i % 2 ? 'var(--sec)' : 'var(--acc)'
+				color: pct >= WARN_PERCENT ? 'var(--color-warn)' : i % 2 ? 'var(--sec)' : 'var(--acc)'
 			};
 		});
 	return { note: `${volumes.length} volume${volumes.length > 1 ? 's' : ''}`, volumes };

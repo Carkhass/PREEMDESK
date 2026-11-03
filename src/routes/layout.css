@@ -16,6 +16,7 @@
 	--color-label: #8a8a8a;
 	--color-yellow: #fcee0a;
 	--color-red: #ff1a1a;
+	--color-warn: #ff9f1c;
 	--color-cyan: #3ad6e0;
 	--color-green: #7ad46a;
 	--color-pink: #ff2a8a;
@@ -332,8 +333,17 @@
 	font-weight: 700;
 	text-shadow: 0 0 0.6rem color-mix(in srgb, var(--color-red) 75%, transparent);
 }
+/* À surveiller : sans gravité d'alerte, donc jamais en rouge. */
+.cw-warn-text {
+	color: var(--color-warn);
+	font-weight: 700;
+}
 .cw-seg-alert > * {
-	filter: drop-shadow(0 0 0.35rem var(--color-red));
+	filter: drop-shadow(0 0 0.35rem var(--c, var(--color-red)));
+}
+/* Effets liés à l'état : ce qui va bien ne bouge pas, seul un point en défaut continue de battre. */
+.fx-state .cw-dot:not([style*='red'], [style*='warn']) {
+	animation: none;
 }
 
 /* Recherche : tout ce qui ne correspond pas s'estompe, sans bouger de place. */

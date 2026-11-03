@@ -221,6 +221,11 @@
 		return list;
 	});
 
+	// En mode « lié à l'état », le logo ne s'anime que pour signaler un incident non vu.
+	const calm = $derived(
+		appearance.effects === 'state' && !incidents.some((/** @type {any} */ i) => !i.seen)
+	);
+
 	const sources = $derived(
 		Object.values(data.widgets).map((widget) => /** @type {any} */ (widget).source)
 	);
@@ -281,7 +286,7 @@
 {#snippet frozenBadge(/** @type {string} */ type)}
 	{@const since = frozenFor(type)}
 	{#if since}
-		<span class="frozen-badge font-mono">FIGÉ · il y a {since}</span>
+		<span class="frozen-badge font-mono">NO SIGNAL · il y a {since}</span>
 	{/if}
 {/snippet}
 {#snippet centerTabs()}
@@ -291,7 +296,13 @@
 	<ServicesControls {appearance} />
 {/snippet}
 
-<div bind:this={root} class="desktop" class:still={!appearance.animations} style={rootStyle}>
+<div
+	bind:this={root}
+	class="desktop"
+	class:still={!appearance.animations}
+	class:fx-state={appearance.effects === 'state'}
+	style={rootStyle}
+>
 	<Background
 		theme={appearance.theme}
 		background={appearance.background}
@@ -308,7 +319,7 @@
 			{demoLabel}
 			artifacts={appearance.artifacts}
 			logoGlitch={appearance.logoGlitch}
-			animations={appearance.animations}
+			animations={appearance.animations && !calm}
 			bind:query
 			{searchCount}
 			onsearch={openFirstMatch}
@@ -413,7 +424,7 @@
 		right: 1.3rem;
 		z-index: 3;
 		padding: 0.1rem 0.5rem;
-		border: 1px solid var(--color-red);
+		border: 1px solid var(--color-warn);
 		background: #000;
 		color: var(--color-bright);
 		font-size: 0.72rem;

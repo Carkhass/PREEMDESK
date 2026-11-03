@@ -23,6 +23,7 @@ const Appearance = v.partial(
 		center: choice('center'),
 		serviceSort: choice('serviceSort'),
 		metricStyle: choice('metricStyle'),
+		effects: choice('effects'),
 		animations: v.boolean(),
 		servicesXl: v.boolean(),
 		centerBlock: v.boolean(),
