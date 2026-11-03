@@ -1,4 +1,5 @@
 <script>
+	import { glitchCard } from '#lib/fx/glitch.js';
 	import { applyAppearance } from '#lib/theme/apply.js';
 
 	/** @type {{ appearance: import('#lib/theme/appearance.js').Appearance }} */
@@ -15,8 +16,13 @@
 	 * @param {string} id
 	 */
 	async function select(id) {
+		if (appearance.center === id) return;
 		await applyAppearance(appearance, 'center', id);
-		/** @type {HTMLElement | null} */ (document.querySelector(`[data-view="${id}"]`))?.focus();
+		const button = /** @type {HTMLElement | null} */ (
+			document.querySelector(`[data-view="${id}"]`)
+		);
+		button?.focus();
+		glitchCard(button);
 	}
 </script>
 

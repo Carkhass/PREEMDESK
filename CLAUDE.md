@@ -79,7 +79,7 @@ docs/
 | `traffic` (24 h CPU/RAM/pression I/O, tête de lecture) | Proxmox `rrddata` |
 | `flow` (Internet → tunnel / LAN → AdGuard → Caddy → invités, paquets animés) | topologie en config + statuts |
 | `diagram` (routeur, hôte + invités, NAS + partages NFS) | topologie en config + statuts |
-| `plex-now` | Tautulli `get_activity` |
+| `plex-now` (s'adapte au nombre de flux simultanés) | Tautulli `get_activity` |
 | `cameras` | Frigate `/api/<cam>/latest.jpg`, événements |
 | `terminal` (journal qui défile) | flux d'événements agrégés (SSE) |
 | `alerts` | règles (ex. torrents bloqués > N jours, service down, disque > X %) |
@@ -110,8 +110,12 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   et ping HTTP ; widgets node/guests/storage/services/traffic réels.
 - **P2** — Providers médias/maison/réseau (*arr, Tautulli, Frigate, AdGuard, qBit,
   Cloudflare) ; terminal + alertes + ticker via SSE.
+  Le widget `plex-now` gère 0, 1 ou plusieurs flux : grande affiche seule, puis lignes
+  compactes, puis « +N ».
 - **P3** — Mode édition : glisser-déposer, redimensionner, bibliothèque de widgets,
   dispositions par résolution ; l'UI réécrit le YAML.
+- **Après P3** — Vrai terminal (xterm.js, SSH côté serveur) : widget à part, désactivé par
+  défaut, cibles déclarées en config, clés côté serveur, authentification obligatoire.
 - **P4** — Fond rétro animé (grille qui défile doucement, éléments latéraux), version
   mobile alignée, « mode kiosque » pour petit écran dédié.
 - **P5** — Publication : i18n (FR/EN), README avec captures, licence, image Docker publique.

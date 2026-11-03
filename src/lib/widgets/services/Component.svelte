@@ -143,13 +143,25 @@
 		min-width: 0;
 		min-height: var(--chip-h);
 		padding: 0.3rem 0.6rem;
-		background: rgb(0 0 0 / 0.55);
-		border: 1px solid var(--color-line);
+		background: linear-gradient(
+			90deg,
+			color-mix(in srgb, var(--g) 10%, transparent),
+			rgb(0 0 0 / 0.55) 60%
+		);
+		border: 1px solid color-mix(in srgb, var(--g) 30%, var(--color-line));
+		box-shadow: 0 0 0.5rem color-mix(in srgb, var(--g) 16%, transparent);
 		color: var(--color-ink);
 	}
-	/* Hors ligne ou en alerte : cadre rouge, quel que soit le classement. */
+	/* Hors ligne ou en alerte : le rouge remplace le trait de groupe, la tuile garde sa couleur. */
 	.chip.alert {
 		border-color: var(--color-red);
+		background: linear-gradient(90deg, rgb(255 26 26 / 0.16), rgb(0 0 0 / 0.55) 60%);
+		box-shadow:
+			inset 0 0 0.9rem rgb(255 26 26 / 0.12),
+			0 0 0.6rem rgb(255 26 26 / 0.28);
+	}
+	.chip.alert::before {
+		background: var(--color-red);
 	}
 	.chip:hover {
 		border-color: var(--acc);

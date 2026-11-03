@@ -71,16 +71,12 @@
 	/** @type {HTMLElement | undefined} */
 	let panel = $state();
 
-	/** Cale le bord droit du panneau sur celui de son bouton. */
+	/** Le panneau s'ouvre juste sous la ligne de son bouton, aligné à droite de l'interface. */
 	function place() {
 		const button = document.querySelector('[popovertarget="appearance"]');
 		if (!panel || !button) return;
 		const box = button.getBoundingClientRect();
 		panel.style.setProperty('--panel-top', `${box.bottom + 8}px`);
-		panel.style.setProperty(
-			'--panel-right',
-			`${Math.max(8, document.documentElement.clientWidth - box.right)}px`
-		);
 	}
 
 	/** @param {string} key */
@@ -167,8 +163,8 @@
 <style>
 	.appearance {
 		position: fixed;
-		inset: var(--panel-top, 5.5rem) var(--panel-right, 1.25rem) auto auto;
-		width: min(22rem, calc(100vw - 1rem));
+		inset: var(--panel-top, 5.5rem) 1.25rem auto auto;
+		width: min(22rem, calc(100vw - 2.5rem));
 		max-height: calc(100dvh - var(--panel-top, 5.5rem) - 0.5rem);
 		margin: 0;
 		border: 0;

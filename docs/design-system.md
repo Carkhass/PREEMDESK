@@ -67,7 +67,7 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
 - **Artefacts** : petites barres 3px accent qui flashent (`cw-artifact`, 2.9 s).
 - **Décodage** du titre au chargement puis toutes les 20 s (`decode()`, glyphes `!<>-_\/[]{}=+*^?#01ABCDEFXYZ`).
 - **Glitch d'événement** (`cw-glitch` 0.42 s) sur un panneau quand un événement le concerne
-  (ex. détection Frigate → panneau caméras).
+  (ex. détection Frigate → panneau caméras) ; 0.21 s à l'appui sur un de ses boutons.
 - Anneau radar en pointillés qui tourne autour de la jauge CPU (14 s), pastilles d'état qui pulsent,
   curseur de terminal, bandeau NET//FEED défilant (45 s), tête de lecture du graphe 24 h.
 - Scanlines : overlay optionnel de lignes horizontales, sur tous les fonds, intensité 0–100 % (défaut 0).

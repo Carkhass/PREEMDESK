@@ -189,7 +189,8 @@
 		color: #fff;
 	}
 	/* Filet plutôt qu'aplat : l'étiquette voisine reste le titre de la carte. */
-	&[aria-pressed='true'] {
+	&[aria-pressed='true'],
+	&[data-active] {
 		color: var(--acc);
 		font-weight: 700;
 		box-shadow: inset 0 -2px 0 var(--acc);
@@ -312,7 +313,10 @@
 	}
 }
 
-/* Glitch d'événement sur un panneau. */
+/* Glitch d'événement sur un panneau, ou d'appui sur un bouton de carte. */
+.cw-glitching {
+	animation: cw-glitch 0.21s steps(1) 1;
+}
 @keyframes cw-glitch {
 	0% {
 		transform: none;
