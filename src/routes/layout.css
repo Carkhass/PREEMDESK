@@ -1,0 +1,283 @@
+@import 'tailwindcss';
+@import '@fontsource/rajdhani/500.css';
+@import '@fontsource/rajdhani/600.css';
+@import '@fontsource/rajdhani/700.css';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/500.css';
+@import '@fontsource/jetbrains-mono/700.css';
+
+/* Palette et typo : voir docs/design-system.md. Accent et secondaire viennent du thème. */
+@theme {
+	--color-void: #000000;
+	--color-line: #2a2a2a;
+	--color-line-soft: #1c1c1c;
+	--color-ink: #b4b4b4;
+	--color-bright: #e2e2e2;
+	--color-label: #8a8a8a;
+	--color-yellow: #fcee0a;
+	--color-red: #ff1a1a;
+	--color-cyan: #3ad6e0;
+	--color-green: #7ad46a;
+	--color-pink: #ff2a8a;
+	--color-violet: #9a6cff;
+	--color-acc: var(--acc);
+	--color-sec: var(--sec);
+
+	--font-display: 'Rajdhani', ui-sans-serif, system-ui, sans-serif;
+	--font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+	--text-micro: 0.66rem;
+	--text-data: 0.75rem;
+}
+
+@layer base {
+	/* Échelle : tout est en rem, la taille racine suit l'écran. */
+	html {
+		font-size: 16px;
+		/* Rampe de contrôle pour les cibles tactiles : jamais sous 44 px. */
+		--hit: max(2.75rem, 44px);
+		--cut: 0.75rem;
+		background: var(--color-void);
+		scrollbar-color: var(--color-line) var(--color-void);
+	}
+	@media (max-width: 1700px), (max-height: 960px) {
+		html {
+			font-size: 14px;
+		}
+	}
+	@media (min-width: 2400px) and (min-height: 1300px) {
+		html {
+			font-size: 21.3px;
+		}
+	}
+	@media (min-width: 3400px) and (min-height: 1900px) {
+		html {
+			font-size: 32px;
+		}
+	}
+	@media (max-width: 1180px) {
+		html {
+			font-size: 16px;
+		}
+	}
+	* {
+		scrollbar-width: thin;
+	}
+	body {
+		margin: 0;
+		background: var(--color-void);
+		color: var(--color-ink);
+		font-family: var(--font-display);
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
+		-webkit-font-smoothing: antialiased;
+	}
+	a {
+		color: var(--sec);
+		text-decoration: none;
+	}
+	a:hover {
+		color: #fff;
+	}
+	button {
+		cursor: pointer;
+	}
+	::selection {
+		background: var(--acc);
+		color: #000;
+	}
+	:focus-visible {
+		outline: 2px solid var(--sec);
+		outline-offset: 2px;
+	}
+	input {
+		caret-color: var(--acc);
+	}
+}
+
+/* Angles coupés haut-droit et bas-gauche, liseré 1 px en anneau (règle evenodd,
+   +0,41 px = √2 − 1 sur la diagonale) et petit triangle d'accent. */
+@utility cw-panel {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	min-width: 0;
+	min-height: 0;
+	padding: 1rem 1.1rem;
+	overflow: hidden;
+	clip-path: polygon(
+		0 0,
+		calc(100% - var(--cut)) 0,
+		100% var(--cut),
+		100% 100%,
+		var(--cut) 100%,
+		0 calc(100% - var(--cut))
+	);
+	background-color: var(--card-bg, #000);
+	background-image: linear-gradient(160deg, rgb(255 255 255 / 0.07), transparent 45%);
+	backdrop-filter: var(--card-blur, none);
+
+	&::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		background: var(--color-line);
+		clip-path: polygon(
+			evenodd,
+			0 0,
+			calc(100% - var(--cut)) 0,
+			100% var(--cut),
+			100% 100%,
+			var(--cut) 100%,
+			0 calc(100% - var(--cut)),
+			0 0,
+			1px 1px,
+			calc(100% - var(--cut) - 0.41px) 1px,
+			calc(100% - 1px) calc(var(--cut) + 0.41px),
+			calc(100% - 1px) calc(100% - 1px),
+			calc(var(--cut) + 0.41px) calc(100% - 1px),
+			1px calc(100% - var(--cut) - 0.41px),
+			1px 1px
+		);
+	}
+	&::after {
+		content: '';
+		position: absolute;
+		top: 0;
+		right: 0;
+		width: 1.5rem;
+		height: 1.5rem;
+		pointer-events: none;
+		background: linear-gradient(225deg, var(--acc) 0 0.5rem, transparent 0.5rem);
+	}
+}
+
+/* Étiquette de titre, coupée en diagonale à droite. */
+@utility cw-tag {
+	display: inline-flex;
+	align-items: center;
+	margin: 0;
+	padding: 0.25rem 0.8rem 0.25rem 0.55rem;
+	background: var(--tag-bg, var(--acc-fill));
+	color: #000;
+	font-family: var(--font-mono);
+	font-size: 0.7rem;
+	font-weight: 700;
+	letter-spacing: 0.14em;
+	clip-path: polygon(0 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%);
+}
+
+@utility cw-label {
+	font-family: var(--font-mono);
+	font-size: 0.68rem;
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+	color: var(--color-label);
+}
+
+/* Texte en dégradé d'accent : logo, horloge, nom de l'hôte. */
+@utility cw-fill-text {
+	background: var(--acc-fill);
+	background-clip: text;
+	color: transparent;
+}
+
+/* Barre segmentée ; la largeur est posée sur l'enfant. */
+@utility cw-seg {
+	position: relative;
+	display: block;
+	height: 0.55rem;
+	background: repeating-linear-gradient(
+		90deg,
+		var(--color-line-soft) 0 0.4rem,
+		transparent 0.4rem 0.55rem
+	);
+
+	& > * {
+		position: absolute;
+		inset: 0 auto 0 0;
+		background: repeating-linear-gradient(
+			90deg,
+			var(--c, var(--acc)) 0 0.4rem,
+			transparent 0.4rem 0.55rem
+		);
+	}
+}
+
+@utility cw-box {
+	border: 1px solid var(--color-line);
+	background: rgb(0 0 0 / 0.7);
+	padding: 0.6rem 0.75rem;
+}
+
+/* Pastille d'état qui pulse. */
+@utility cw-dot {
+	flex: none;
+	width: 0.5rem;
+	height: 0.5rem;
+	border-radius: 50%;
+	background: var(--dot, var(--color-green));
+	box-shadow: 0 0 6px var(--dot, var(--color-green));
+	animation: cw-pulse 2.4s ease-in-out infinite;
+}
+
+/* Réduit à un carré 1:1 pour la légende et le bandeau, à la place d'un caractère. */
+@utility cw-square {
+	display: inline-block;
+	flex: none;
+	width: 0.5rem;
+	height: 0.5rem;
+	background: var(--c, var(--acc));
+}
+
+@keyframes cw-pulse {
+	50% {
+		opacity: 0.35;
+	}
+}
+
+/* Glitch d'événement sur un panneau. */
+@keyframes cw-glitch {
+	0% {
+		transform: none;
+		filter: none;
+	}
+	10% {
+		transform: translate(-6px, 1px);
+		filter: drop-shadow(3px 0 0 var(--color-red)) drop-shadow(-3px 0 0 var(--color-cyan));
+		clip-path: inset(10% 0 55% 0);
+	}
+	20% {
+		transform: translate(5px, -2px);
+		clip-path: inset(48% 0 20% 0);
+	}
+	30% {
+		transform: translate(-3px, 0);
+		clip-path: none;
+	}
+	45% {
+		transform: translate(4px, 1px);
+		clip-path: inset(70% 0 5% 0);
+	}
+	60%,
+	100% {
+		transform: none;
+		filter: none;
+	}
+}
+
+/* Le réglage « animations » et prefers-reduced-motion coupent tout, y compris les pseudo-éléments. */
+.still *,
+.still *::before,
+.still *::after {
+	animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation: none !important;
+	}
+}

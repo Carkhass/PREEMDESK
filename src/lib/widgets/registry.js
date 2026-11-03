@@ -1,0 +1,59 @@
+import Node from './node/Component.svelte';
+import { meta as nodeMeta } from './node/meta.js';
+import Guests from './guests/Component.svelte';
+import { meta as guestsMeta } from './guests/meta.js';
+import Storage from './storage/Component.svelte';
+import { meta as storageMeta } from './storage/meta.js';
+import Counters from './counters/Component.svelte';
+import { meta as countersMeta } from './counters/meta.js';
+import Services from './services/Component.svelte';
+import { meta as servicesMeta } from './services/meta.js';
+import Traffic from './traffic/Component.svelte';
+import { meta as trafficMeta } from './traffic/meta.js';
+import Flow from './flow/Component.svelte';
+import { meta as flowMeta } from './flow/meta.js';
+import Diagram from './diagram/Component.svelte';
+import { meta as diagramMeta } from './diagram/meta.js';
+import PlexNow from './plex-now/Component.svelte';
+import { meta as plexNowMeta } from './plex-now/meta.js';
+import Cameras from './cameras/Component.svelte';
+import { meta as camerasMeta } from './cameras/meta.js';
+import Terminal from './terminal/Component.svelte';
+import { meta as terminalMeta } from './terminal/meta.js';
+import Alerts from './alerts/Component.svelte';
+import { meta as alertsMeta } from './alerts/meta.js';
+import Network from './network/Component.svelte';
+import { meta as networkMeta } from './network/meta.js';
+import Calendar from './calendar/Component.svelte';
+import { meta as calendarMeta } from './calendar/meta.js';
+import Ticker from './ticker/Component.svelte';
+import { meta as tickerMeta } from './ticker/meta.js';
+
+/**
+ * @typedef {object} WidgetMeta
+ * @property {string} type
+ * @property {string} title
+ * @property {{ min: { w: number, h: number }, default: { w: number, h: number } }} size Cases de grille.
+ * @property {boolean} fill Occupe la hauteur restante de sa colonne.
+ * @property {boolean} [shrink] Peut céder de la hauteur et défiler à l'intérieur.
+ * @property {Record<string, unknown>} options Options et valeurs par défaut.
+ */
+
+/** @type {Record<string, { meta: WidgetMeta, Component: import('svelte').Component<any> }>} */
+export const WIDGETS = {
+	node: { meta: nodeMeta, Component: Node },
+	guests: { meta: guestsMeta, Component: Guests },
+	storage: { meta: storageMeta, Component: Storage },
+	counters: { meta: countersMeta, Component: Counters },
+	services: { meta: servicesMeta, Component: Services },
+	traffic: { meta: trafficMeta, Component: Traffic },
+	flow: { meta: flowMeta, Component: Flow },
+	diagram: { meta: diagramMeta, Component: Diagram },
+	'plex-now': { meta: plexNowMeta, Component: PlexNow },
+	cameras: { meta: camerasMeta, Component: Cameras },
+	terminal: { meta: terminalMeta, Component: Terminal },
+	alerts: { meta: alertsMeta, Component: Alerts },
+	network: { meta: networkMeta, Component: Network },
+	calendar: { meta: calendarMeta, Component: Calendar },
+	ticker: { meta: tickerMeta, Component: Ticker }
+};

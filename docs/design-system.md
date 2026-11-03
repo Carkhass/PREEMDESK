@@ -52,7 +52,7 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
 - Reflet : `linear-gradient(160deg, rgb(255 255 255 / .07), transparent 45%)`.
 - Petit triangle d'accent dans le coin haut-droit.
 - **holo** : `rgba(0,0,0,opacité)` net. **verre** : `rgba(14,12,26,opacité×0.8)` + `backdrop-filter: blur(14px) saturate(160%)`
-  (n'a d'effet que sur fond neon/retro). Opacité réglable 30–95 % (défaut 50).
+  (n'a d'effet que sur fond neon/retro). Opacité réglable 30–95 % (défaut 85 : en dessous, les libellés passent sous 4.5:1 là où le soleil rétro est le plus clair).
 - Étiquette de titre (« tag ») : fond `--accFill`, texte noir, mono gras .7rem, interlettrage .14em,
   coupe en diagonale à droite (`polygon(0 0,100% 0,calc(100% - .5rem) 100%,0 100%)`). **Validé.**
 

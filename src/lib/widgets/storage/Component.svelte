@@ -1,0 +1,25 @@
+<script>
+	import { barWidth } from '#lib/format.js';
+	import Panel from '#lib/ui/Panel.svelte';
+
+	/** @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading' }} */
+	let { data, status } = $props();
+</script>
+
+<Panel tag="STORAGE" {status} hasData={!!data}>
+	{#snippet aside()}
+		<span class="font-mono text-[.7rem] text-label">{data.note}</span>
+	{/snippet}
+
+	{#each data.volumes as volume (volume.name)}
+		<div>
+			<div class="flex items-center justify-between gap-3">
+				<span class="text-[.95rem] text-bright">{volume.name}</span>
+				<span class="font-mono text-data whitespace-nowrap text-label">{volume.value}</span>
+			</div>
+			<div class="cw-seg mt-1" style="--c:{volume.color}">
+				<div style="width:{barWidth(volume.pct)}"></div>
+			</div>
+		</div>
+	{/each}
+</Panel>

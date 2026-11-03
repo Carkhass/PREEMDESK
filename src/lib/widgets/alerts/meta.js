@@ -1,0 +1,8 @@
+/** @type {import('../registry.js').WidgetMeta} */
+export const meta = {
+	type: 'alerts',
+	title: 'Alertes',
+	size: { min: { w: 1, h: 1 }, default: { w: 1, h: 1 } },
+	fill: false,
+	options: {}
+};

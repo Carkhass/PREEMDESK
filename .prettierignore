@@ -1,0 +1,9 @@
+.svelte-kit/
+build/
+node_modules/
+docs/maquette/
+docs/local/
+package-lock.json
+*.md
+.impeccable/
+config/

@@ -1,0 +1,66 @@
+<script>
+	/**
+	 * Cadre commun des widgets. Une source indisponible affiche un état hors ligne
+	 * propre : le contenu n'est jamais rendu sans données.
+	 * @type {{
+	 *   tag?: string,
+	 *   label?: string,
+	 *   tagColor?: string,
+	 *   status?: 'ok' | 'warn' | 'down' | 'loading',
+	 *   hasData?: boolean,
+	 *   flush?: boolean,
+	 *   glitch?: boolean,
+	 *   class?: string,
+	 *   aside?: import('svelte').Snippet,
+	 *   children: import('svelte').Snippet
+	 * }}
+	 */
+	let {
+		tag,
+		label,
+		tagColor,
+		status = 'ok',
+		hasData = true,
+		flush = false,
+		glitch = false,
+		class: className = '',
+		aside,
+		children
+	} = $props();
+
+	const ready = $derived(status !== 'down' && status !== 'loading' && hasData);
+</script>
+
+<section
+	class="cw-panel flex-1 {className}"
+	class:glitch
+	class:!p-0={flush && ready}
+	aria-label={tag ? undefined : label}
+	aria-busy={status === 'loading'}
+>
+	{#if tag || !ready}
+		<div class="flex items-center justify-between gap-3">
+			<h2 class="cw-tag" style={tagColor ? `--tag-bg:${tagColor}` : undefined}>{tag ?? label}</h2>
+			{#if ready}{@render aside?.()}{/if}
+		</div>
+	{/if}
+
+	{#if ready}
+		{@render children()}
+	{:else if status === 'loading'}
+		<p class="cw-label m-0 py-2">Synchronisation…</p>
+	{:else}
+		<div class="flex items-center gap-2 py-2">
+			<span class="cw-dot" style="--dot:var(--color-red)"></span>
+			<p class="m-0 font-mono text-data text-bright">
+				HORS LIGNE <span class="text-label">· source indisponible</span>
+			</p>
+		</div>
+	{/if}
+</section>
+
+<style>
+	.glitch {
+		animation: cw-glitch 0.42s steps(1) 1;
+	}
+</style>

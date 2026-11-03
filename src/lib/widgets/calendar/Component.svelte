@@ -1,0 +1,23 @@
+<script>
+	import Panel from '#lib/ui/Panel.svelte';
+
+	/** @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading' }} */
+	let { data, status } = $props();
+</script>
+
+<Panel tag="À VENIR // SONARR · RADARR" {status} hasData={!!data}>
+	<ul class="m-0 list-none overflow-hidden p-0">
+		{#each data.items as item, i (i)}
+			<li class="flex items-center gap-3 border-b border-line-soft py-1.5 last:border-b-0">
+				<div class="w-11 flex-none text-center font-mono">
+					<div class="text-[1.2rem] leading-tight text-acc">{item.day}</div>
+					<div class="cw-label !text-micro">{data.month}</div>
+				</div>
+				<div class="min-w-0">
+					<div class="truncate text-bright">{item.title}</div>
+					<div class="font-mono text-micro text-label">{item.source}</div>
+				</div>
+			</li>
+		{/each}
+	</ul>
+</Panel>

@@ -1,0 +1,41 @@
+/**
+ * @typedef {{ type: string, col: number, row?: 'bottom', options?: Record<string, unknown> }} SlotConfig
+ * @typedef {{ columns: string[], widgets: SlotConfig[], mobile: string[] }} LayoutConfig
+ * @typedef {{ type: string, options: Record<string, unknown>, order: number }} Slot
+ * @typedef {{ main: Slot[], bottom: Slot[] }} Column
+ */
+
+/**
+ * Applique les choix de blocs à une disposition : bloc central, widgets masqués,
+ * calendrier à la place du terminal, ordre d'empilement sur mobile.
+ * @param {LayoutConfig} layout
+ * @param {import('#lib/theme/appearance.js').Appearance} appearance
+ * @returns {Column[]}
+ */
+export function resolveLayout(layout, appearance) {
+	const { center, counters, terminal, cameras } = appearance;
+
+	/** @type {Column[]} */
+	const columns = layout.columns.map(() => ({ main: [], bottom: [] }));
+
+	for (const slot of layout.widgets) {
+		let { type } = slot;
+		const options = { ...slot.options };
+
+		if (type === 'counters' && !counters) continue;
+		if (type === 'cameras' && !cameras) continue;
+		if (type === 'traffic') {
+			if (center === 'services-xl') continue;
+			type = center;
+		}
+		if (type === 'services' && center === 'services-xl') options.xl = true;
+		if (type === 'terminal' && !terminal) type = 'calendar';
+
+		const position = layout.mobile.indexOf(type);
+		const order = position === -1 ? layout.mobile.length : position;
+		const column = columns[slot.col - 1];
+		if (!column) continue;
+		(slot.row === 'bottom' ? column.bottom : column.main).push({ type, options, order });
+	}
+	return columns;
+}

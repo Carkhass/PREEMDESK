@@ -1,0 +1,91 @@
+<script>
+	import { barWidth } from '#lib/format.js';
+	import Panel from '#lib/ui/Panel.svelte';
+
+	/** @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading' }} */
+	let { data, status } = $props();
+</script>
+
+<Panel tag="CONFIG // HOMELAB" {status} hasData={!!data}>
+	{#snippet aside()}
+		<span class="font-mono text-[.7rem] text-label">{data.subnet}</span>
+	{/snippet}
+
+	<div class="flex min-h-0 flex-1 items-center overflow-hidden leading-[1.15]">
+		<div class="flex w-40 flex-none flex-col">
+			<div class="cw-box !px-2.5 !py-1.5">
+				<div class="cw-label">{data.wan.label}</div>
+				<div class="font-bold text-bright">{data.wan.name}</div>
+				<div class="font-mono text-micro text-label">{data.wan.meta}</div>
+			</div>
+			<div class="mx-auto h-4 w-0.5 bg-sec"></div>
+			<div class="cw-box !px-2.5 !py-1.5" style="border-color:var(--sec)">
+				<div class="cw-label">{data.router.label}</div>
+				<div class="font-bold text-bright">{data.router.name}</div>
+				<div class="font-mono text-micro text-label">{data.router.meta}</div>
+			</div>
+		</div>
+
+		<div class="wire w-8"></div>
+
+		<div
+			class="cw-box !px-2.5 !py-1.5 flex min-w-0 flex-1 flex-col gap-2"
+			style="border-color:var(--acc)"
+		>
+			<div class="flex items-center justify-between gap-3">
+				<span>
+					<span class="cw-label">{data.host.label}</span>
+					<span class="cw-fill-text text-[1.1rem] font-bold">{data.host.name}</span>
+				</span>
+				<span class="truncate font-mono text-micro text-label">{data.host.meta}</span>
+			</div>
+			<div class="grid grid-cols-3 gap-1.5">
+				{#each data.guests as guest (guest.id)}
+					<div class="border border-line bg-black px-2 py-0.5">
+						<div class="flex items-center justify-between gap-2">
+							<span class="font-mono text-micro text-acc"
+								>{guest.id} · {guest.kind} · {guest.ip}</span
+							>
+							<span class="cw-dot"></span>
+						</div>
+						<div class="truncate font-semibold text-bright">{guest.name}</div>
+					</div>
+				{/each}
+			</div>
+		</div>
+
+		<div class="flex flex-none flex-col items-center">
+			<span class="font-mono text-micro text-sec">{data.link.top}</span>
+			<div class="wire w-10"></div>
+			<span class="font-mono text-micro text-sec">{data.link.bottom}</span>
+		</div>
+
+		<div class="cw-box !px-2.5 !py-1.5 w-44 flex-none" style="border-color:var(--sec)">
+			<div class="cw-label">{data.nas.label}</div>
+			<div class="font-bold text-bright">{data.nas.name}</div>
+			<div class="cw-seg my-1.5" style="--c:var(--sec)">
+				<div style="width:{barWidth(data.nas.pct)}"></div>
+			</div>
+			<div class="font-mono text-micro text-label">
+				{#each data.nas.shares as share (share)}
+					<div>{share}</div>
+				{/each}
+			</div>
+		</div>
+	</div>
+</Panel>
+
+<style>
+	.wire {
+		flex: none;
+		height: 2px;
+		background: repeating-linear-gradient(90deg, var(--sec) 0 0.4rem, transparent 0.4rem 0.7rem);
+		background-size: 0.7rem 2px;
+		animation: wire 1s linear infinite;
+	}
+	@keyframes wire {
+		to {
+			background-position: 0.7rem 0;
+		}
+	}
+</style>

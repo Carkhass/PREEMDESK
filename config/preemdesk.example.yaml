@@ -9,7 +9,7 @@ appearance:
   background: retro       # oled | crt | neon | retro
   horizon: mountains      # mountains | city (fond retro)
   cards: holo             # holo | glass
-  cardOpacity: 50         # 30–95
+  cardOpacity: 85         # 30–95 ; en dessous, contraste < 4.5:1 sur le soleil rétro
   scanlines: 0            # 0–100
   animations: true
 
@@ -19,10 +19,10 @@ providers:
     node: pve-01
     token: ${PVE_TOKEN}           # ex. preemdesk@pve!dash=xxxxxxxx (rôle PVEAuditor)
     insecure: true                # certificat auto-signé
-  tautulli: { url: http://192.168.1.20:8181, key: ${TAUTULLI_KEY} }
-  sonarr:   { url: http://192.168.1.20:8989, key: ${SONARR_KEY} }
-  radarr:   { url: http://192.168.1.20:7878, key: ${RADARR_KEY} }
-  adguard:  { url: http://192.168.1.30, user: ${ADGUARD_USER}, password: ${ADGUARD_PASS} }
+  tautulli: { url: http://192.168.1.20:8181, key: "${TAUTULLI_KEY}" }
+  sonarr:   { url: http://192.168.1.20:8989, key: "${SONARR_KEY}" }
+  radarr:   { url: http://192.168.1.20:7878, key: "${RADARR_KEY}" }
+  adguard:  { url: http://192.168.1.30, user: "${ADGUARD_USER}", password: "${ADGUARD_PASS}" }
   frigate:  { url: http://192.168.1.20:5000 }
 
 services:
