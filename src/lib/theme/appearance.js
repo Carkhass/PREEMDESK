@@ -24,6 +24,12 @@ import { THEMES } from './themes.js';
  * @property {boolean} counters
  * @property {boolean} terminal
  * @property {boolean} cameras
+ * @property {boolean} alertEcg
+ * @property {boolean} alertEdges
+ * @property {boolean} alertBeacon
+ * @property {boolean} alertBreach
+ * @property {boolean} alertSlow
+ * @property {boolean} alertSound
  */
 
 /** @type {Appearance} */
@@ -48,7 +54,13 @@ export const DEFAULTS = {
 	metricStyle: 'bars',
 	counters: true,
 	terminal: true,
-	cameras: true
+	cameras: true,
+	alertEcg: true,
+	alertEdges: true,
+	alertBeacon: false,
+	alertBreach: false,
+	alertSlow: false,
+	alertSound: false
 };
 
 /** @type {Record<string, string[]>} */

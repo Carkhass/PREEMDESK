@@ -33,10 +33,20 @@
 	} = $props();
 
 	const ready = $derived(status !== 'down' && status !== 'loading' && hasData);
+	const down = $derived(status === 'down' || (status !== 'loading' && !hasData));
+
+	/** Dernière hauteur connue : une panne ne doit pas réduire la carte, au contraire. */
+	let height = $state(0);
+	let keptHeight = $state(0);
+	$effect(() => {
+		if (ready && height) keptHeight = height;
+	});
 </script>
 
 <section
 	class="cw-panel flex-1 {className}"
+	bind:clientHeight={height}
+	style={down && keptHeight ? `min-height:${keptHeight}px` : undefined}
 	class:glitch
 	class:!p-0={flush && ready}
 	aria-label={tag ? undefined : label}
@@ -45,7 +55,12 @@
 	{#if tag || !ready}
 		<div class="flex flex-wrap items-center gap-x-3">
 			<span class="flex items-center gap-1">
-				<h2 class="cw-tag" style={tagColor ? `--tag-bg:${tagColor}` : undefined}>{tag ?? label}</h2>
+				<h2
+					class="cw-tag"
+					style={down ? '--tag-bg:var(--color-red)' : tagColor ? `--tag-bg:${tagColor}` : undefined}
+				>
+					{tag ?? label}
+				</h2>
 				{#if ready}{@render tagAction?.()}{/if}
 			</span>
 			{@render tabs?.()}

@@ -20,8 +20,8 @@ export const CONFIG = {
 				{ type: 'traffic', col: 2 },
 				{ type: 'plex-now', col: 2, row: /** @type {const} */ ('bottom') },
 				{ type: 'cameras', col: 2, row: /** @type {const} */ ('bottom') },
-				{ type: 'terminal', col: 3 },
 				{ type: 'alerts', col: 3 },
+				{ type: 'terminal', col: 3 },
 				{ type: 'network', col: 3 }
 			]
 		},

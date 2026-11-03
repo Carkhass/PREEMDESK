@@ -10,10 +10,10 @@
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
 	 *   options?: { xl?: boolean, sort?: string },
 	 *   tabs?: import('svelte').Snippet,
-	 *   filter?: { section: string, query: string }
+	 *   searching?: boolean
 	 * }}
 	 */
-	let { data, status, options = {}, tabs, filter = { section: 'system', query: '' } } = $props();
+	let { data, status, options = {}, tabs, searching = false } = $props();
 
 	/** Couleur de groupe, couleur d'état. */
 	const GROUPS = [
@@ -32,8 +32,20 @@
 	/** @param {string} group */
 	const groupColor = (group) => GROUPS.find((g) => g.id === group)?.color ?? 'var(--acc)';
 
+	/** Groupe affiché, tous par défaut. @type {string | null} */
+	let group = $state(null);
+
+	// Seuls les groupes réellement utilisés servent de filtre. Une recherche voit tous les services.
+	const groups = $derived(
+		GROUPS.filter(({ id }) => data?.services.some((/** @type {any} */ s) => s.group === id))
+	);
 	const visible = $derived(
-		data ? sortServices(filterServices(data.services, filter), options.sort) : []
+		data
+			? sortServices(
+					filterServices(data.services, { group: searching ? null : group }),
+					options.sort
+				)
+			: []
 	);
 	const counts = $derived(
 		data
@@ -109,18 +121,23 @@
 		<p class="m-0 py-2 font-mono text-data text-label">Aucun service dans cette rubrique.</p>
 	{/if}
 
-	<div
-		class="mt-auto flex items-center justify-between gap-3 font-mono text-micro text-label"
-		data-search
-	>
-		<span class="flex flex-wrap gap-x-3">
-			{#each GROUPS as group (group.id)}
-				<span class="inline-flex items-center gap-1.5">
-					<span class="cw-square" style="--c:{group.color}"></span>{group.label}
-				</span>
-			{/each}
-		</span>
-		<span class="whitespace-nowrap">clic = ouvrir</span>
+	<div class="groups mt-auto" role="group" aria-label="Filtrer les services par groupe">
+		<button
+			type="button"
+			class="cw-card-action"
+			aria-pressed={group === null}
+			onclick={() => (group = null)}>TOUS</button
+		>
+		{#each groups as item (item.id)}
+			<button
+				type="button"
+				class="cw-card-action group"
+				aria-pressed={group === item.id}
+				onclick={() => (group = group === item.id ? null : item.id)}
+			>
+				<span class="cw-square" style="--c:{item.color}"></span>{item.label}
+			</button>
+		{/each}
 	</div>
 </Panel>
 
@@ -137,6 +154,19 @@
 		grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
 		gap: 0.4rem;
 		--chip-h: 3.6rem;
+	}
+	/* Le code couleur sert aussi de filtre : une seule rangée pour les deux rôles. */
+	.groups {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem;
+		margin-left: -0.6rem;
+	}
+	.group {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		text-transform: uppercase;
 	}
 	.chip {
 		position: relative;

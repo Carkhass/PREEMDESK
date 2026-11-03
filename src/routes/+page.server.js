@@ -22,7 +22,11 @@ export async function load({ url }) {
 		appearanceDefaults,
 		gridColumns: gridColumns(layout.columns),
 		columns,
-		widgets: await fetchWidgets([...types, 'node', 'ticker'], offline, appearance.trafficRange),
+		widgets: await fetchWidgets(
+			[...types, 'node', 'ticker', 'alerts'],
+			offline,
+			appearance.trafficRange
+		),
 		refresh: refreshIntervals(),
 		configRevision: revision,
 		configErrors: errors,

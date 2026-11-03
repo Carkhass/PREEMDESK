@@ -5,6 +5,7 @@ import { WIDGET_TYPES } from '#lib/widgets/types.js';
 const range = (/** @type {string} */ key) =>
 	v.pipe(v.number(), v.minValue(RANGES[key][0]), v.maxValue(RANGES[key][1]));
 const choice = (/** @type {string} */ key) => v.picklist(CHOICES[key]);
+const Severity = v.optional(v.picklist(['critique', 'alerte', 'info']));
 
 const Appearance = v.partial(
 	v.strictObject({
@@ -27,7 +28,13 @@ const Appearance = v.partial(
 		centerBlock: v.boolean(),
 		counters: v.boolean(),
 		terminal: v.boolean(),
-		cameras: v.boolean()
+		cameras: v.boolean(),
+		alertEcg: v.boolean(),
+		alertEdges: v.boolean(),
+		alertBeacon: v.boolean(),
+		alertBreach: v.boolean(),
+		alertSlow: v.boolean(),
+		alertSound: v.boolean()
 	})
 );
 
@@ -38,13 +45,14 @@ const Proxmox = v.object({
 	insecure: v.optional(v.boolean(), false),
 	href: v.optional(v.pipe(v.string(), v.url())),
 	// Volumes à afficher, tous par défaut.
-	storages: v.optional(v.array(v.string()))
+	storages: v.optional(v.array(v.string())),
+	severity: Severity
 });
 
 const Http = v.pipe(v.string(), v.url());
 const Secret = v.pipe(v.string(), v.nonEmpty());
-const KeyedService = v.object({ url: Http, key: Secret });
-const LoginService = v.object({ url: Http, login: Secret });
+const KeyedService = v.object({ url: Http, key: Secret, severity: Severity });
+const LoginService = v.object({ url: Http, login: Secret, severity: Severity });
 
 const Service = v.object({
 	name: v.pipe(v.string(), v.nonEmpty()),
@@ -53,7 +61,8 @@ const Service = v.object({
 	meta: v.optional(v.string()),
 	// `false` : pas de surveillance. Par défaut, c'est `href` qui est testé.
 	ping: v.optional(v.union([v.pipe(v.string(), v.url()), v.literal(false)])),
-	metric: v.optional(v.string())
+	metric: v.optional(v.string()),
+	severity: Severity
 });
 
 const Widget = v.object({
@@ -81,16 +90,19 @@ export const ConfigSchema = v.object({
 			tautulli: v.optional(KeyedService),
 			qbittorrent: v.optional(LoginService),
 			adguard: v.optional(LoginService),
-			cloudflare: v.optional(v.object({ account: Secret, tunnel: Secret, key: Secret })),
+			cloudflare: v.optional(
+				v.object({ account: Secret, tunnel: Secret, key: Secret, severity: Severity })
+			),
 			portainer: v.optional(
 				v.object({
 					url: Http,
 					key: Secret,
 					insecure: v.optional(v.boolean(), false),
-					ignore: v.optional(v.array(v.string()))
+					ignore: v.optional(v.array(v.string())),
+					severity: Severity
 				})
 			),
-			frigate: v.optional(v.object({ url: Http, href: v.optional(Http) }))
+			frigate: v.optional(v.object({ url: Http, href: v.optional(Http), severity: Severity }))
 		}),
 		{}
 	),

@@ -47,7 +47,8 @@ export function createPing(groups, request) {
 			mono: item.mono ?? item.name.slice(0, 2).toUpperCase(),
 			group,
 			href: item.href,
-			metric: item.metric
+			metric: item.metric,
+			severity: item.severity
 		};
 		if (item.ping === false) {
 			return { ...base, state: 'unknown', meta: item.meta ?? 'non surveillé', spark: [] };

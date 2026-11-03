@@ -1,0 +1,9 @@
+import { error, json } from '@sveltejs/kit';
+import { seeAlert } from '#lib/providers/index.server.js';
+
+/** Marque une alerte comme vue : elle ne déclenche plus d'effet tant qu'elle ne change pas. */
+export async function POST({ request }) {
+	const { id } = await request.json().catch(() => ({}));
+	if (typeof id !== 'string' || !seeAlert(id)) error(404, 'Alerte inconnue');
+	return json({ ok: true });
+}

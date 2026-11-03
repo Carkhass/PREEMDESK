@@ -1,7 +1,6 @@
 <script>
 	import { onMount } from 'svelte';
 	import { decode } from '#lib/fx/decode.js';
-	import { SECTIONS } from '#lib/widgets/services/filter.js';
 
 	/**
 	 * @type {{
@@ -13,7 +12,6 @@
 	 *   artifacts: number,
 	 *   logoGlitch: number,
 	 *   animations: boolean,
-	 *   section: string,
 	 *   query: string,
 	 *   searchCount: number | null,
 	 *   onsearch: () => void
@@ -28,7 +26,6 @@
 		artifacts,
 		logoGlitch,
 		animations,
-		section = $bindable(),
 		query = $bindable(),
 		searchCount,
 		onsearch
@@ -181,18 +178,7 @@
 
 	{#if demoLabel}<span class="demo font-mono text-micro">{demoLabel}</span>{/if}
 
-	<nav aria-label="Filtrer les services" class="ml-auto flex gap-1">
-		{#each SECTIONS as item (item.id)}
-			<button
-				type="button"
-				class="tab font-mono"
-				aria-pressed={section === item.id}
-				onclick={() => (section = item.id)}>{item.label}</button
-			>
-		{/each}
-	</nav>
-
-	<div class="tools">
+	<div class="tools ml-auto">
 		<label class="search">
 			<span class="font-mono text-[.8rem] text-acc" aria-hidden="true">&gt;_</span>
 			<span class="sr-only">Rechercher dans le tableau de bord</span>
@@ -327,24 +313,6 @@
 		letter-spacing: 0.14em;
 		background: rgb(0 0 0 / 0.7);
 	}
-	.tab {
-		display: inline-flex;
-		align-items: center;
-		min-height: var(--hit);
-		padding: 0 1rem;
-		font-size: var(--text-data);
-		letter-spacing: 0.14em;
-		color: var(--color-label);
-	}
-	.tab:hover {
-		color: #fff;
-	}
-	.tab[aria-pressed='true'] {
-		background: var(--acc-fill);
-		color: #000;
-		font-weight: 700;
-		clip-path: polygon(0 0, 100% 0, calc(100% - 0.6rem) 100%, 0 100%);
-	}
 	.gear {
 		display: inline-flex;
 		align-items: center;
@@ -375,7 +343,7 @@
 		border-color: var(--sec);
 	}
 	.search input {
-		width: clamp(7rem, 11vw, 12rem);
+		width: clamp(10rem, 15vw, 20rem);
 		border: 0;
 		outline: none;
 		background: transparent;
@@ -392,19 +360,10 @@
 			padding: 1rem 1.25rem;
 			background: rgb(0 0 0 / 0.88);
 		}
-		nav {
+		.tools {
+			order: 1;
 			flex: 1 1 100%;
 			margin-left: 0;
-		}
-		.tab {
-			flex: 1;
-			justify-content: center;
-			padding: 0 0.3rem;
-			font-size: 0.7rem;
-			letter-spacing: 0.08em;
-		}
-		.tools {
-			flex: 1 1 100%;
 		}
 		.search {
 			flex: 1;

@@ -20,7 +20,17 @@ appearance:
   serviceSort: status     # status (alertes en tête) | config | name
   metricStyle: bars       # bars | chart (mesures du nœud)
   animations: true
+  # Effets de l'alerte critique
+  alertEcg: true          # tracé d'électrocardiogramme sous l'en-tête
+  alertEdges: true        # bords de l'écran qui rougissent
+  alertBeacon: false      # faisceaux de gyrophare
+  alertBreach: false      # cible, balayage et fragments d'intrusion
+  alertSlow: false        # rythme deux fois plus lent
+  alertSound: false       # bip à l'apparition (le navigateur exige un clic préalable)
 
+# Gravité : ajoute `severity: critique | alerte | info` à un service ou à un provider.
+# critique déclenche l'onglet ALERTE, alerte reste dans la carte Alertes, info reste au journal.
+# Par défaut, proxmox, portainer et cloudflare sont critiques, les autres sont en alerte.
 providers:
   proxmox:
     url: https://192.168.1.10:8006
@@ -56,6 +66,7 @@ services:
     items:
       - { name: Proxmox, mono: PV, href: https://pve.example.com }  # sans ping : href est testé
       - { name: Jeu, mono: MC, href: https://jeu.example.com, ping: false }  # non surveillé
+      - { name: Coffre, mono: CF, href: https://coffre.example.com, severity: critique }
 
 # Disposition par résolution. `refresh` (secondes) règle le rythme d'un widget.
 layouts:
@@ -70,8 +81,8 @@ layouts:
       - { type: traffic,  col: 2 }     # traffic | flow | diagram | releases
       - { type: plex-now, col: 2, row: bottom }
       - { type: cameras,  col: 2, row: bottom, options: { cams: [] } }   # toutes par défaut
+      - { type: alerts,   col: 3, options: { stalledTorrentDays: 30, diskPercent: 90, diskCriticalPercent: 97 } }
       - { type: terminal, col: 3 }
-      - { type: alerts,   col: 3, options: { stalledTorrentDays: 30, diskPercent: 90 } }
       - { type: network,  col: 3 }
   mobile:
     widgets: [node, alerts, guests, quick-launch, terminal]

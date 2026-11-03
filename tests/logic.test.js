@@ -24,8 +24,11 @@ import {
 	applyAlertsToServices,
 	buildAlerts,
 	containersAlert,
+	createAlertTracker,
+	severityOf,
 	stuckTorrentsAlert
 } from '#lib/providers/alerts.js';
+import { heartbeat } from '#lib/fx/ecg.js';
 import { diffEvents, tickerItems } from '#lib/providers/events.js';
 import { eventLabel, mapCameras } from '#lib/providers/frigate.js';
 import { jsonClient, splitLogin } from '#lib/providers/json.js';
@@ -155,14 +158,14 @@ test('le filtre de services combine rubrique et recherche', () => {
 	];
 	assert.equal(filterServices(services, {}).length, 3);
 	assert.deepEqual(
-		filterServices(services, { section: 'home' }).map((s) => s.name),
+		filterServices(services, { group: 'maison' }).map((s) => s.name),
 		['Frigate']
 	);
 	assert.deepEqual(
 		filterServices(services, { query: ' CAMÉ ' }).map((s) => s.name),
 		['Frigate']
 	);
-	assert.equal(filterServices(services, { section: 'media', query: 'caddy' }).length, 0);
+	assert.equal(filterServices(services, { group: 'medias', query: 'caddy' }).length, 0);
 });
 
 test('une source hors ligne ne renvoie aucune donnée', () => {
@@ -869,4 +872,83 @@ test('la durée écoulée se lit en clair', () => {
 	assert.equal(elapsedLabel(7200000), '2 h');
 	assert.equal(elapsedLabel(259200000), '3 j');
 	assert.equal(elapsedLabel(-5), '0 s');
+});
+
+test('gravité : défauts par source, tag de la config prioritaire, info jamais en alerte', () => {
+	assert.equal(severityOf('proxmox'), 'critique');
+	assert.equal(severityOf('qbittorrent'), 'alerte');
+	assert.equal(severityOf('proxmox', { proxmox: { severity: 'info' } }), 'info');
+	assert.equal(severityOf('inconnue'), 'alerte');
+
+	const alerts = buildAlerts(
+		{
+			down: [{ id: 'proxmox', name: 'Proxmox' }],
+			services: [
+				{ name: 'Coffre', state: 'off', meta: 'hors ligne', severity: 'critique' },
+				{ name: 'Jeu', state: 'off', meta: 'hors ligne', severity: 'info' },
+				{ name: 'Lent', state: 'warn', meta: 'HTTP 503', severity: 'critique' }
+			],
+			checks: [{ name: 'Tunnel', source: 'cloudflare', ok: false, meta: 'down' }],
+			volumes: [{ name: 'nas', pct: 98, value: '' }]
+		},
+		{ providers: {} }
+	);
+	/** @param {string} id */
+	const level = (id) => alerts.find((a) => a.id === id)?.severity;
+	assert.equal(level('source:proxmox'), 'critique');
+	assert.equal(level('service:Coffre'), 'critique');
+	assert.equal(level('service:Jeu'), undefined);
+	assert.equal(level('service:Lent'), 'alerte');
+	assert.equal(level('check:Tunnel'), 'critique');
+	assert.equal(level('disk:nas'), 'critique');
+});
+
+test('suivi des alertes : confirmation, vu, puis réarmement si la situation change', () => {
+	let clock = 0;
+	const tracker = createAlertTracker(() => clock);
+	/** @param {string} title @param {boolean} [flappy] */
+	const alert = (title, flappy = true) => ({
+		id: 'x',
+		title,
+		meta: '',
+		severity: /** @type {const} */ ('critique'),
+		flappy
+	});
+
+	// Une panne fugace n'apparaît pas tout de suite, une alerte stable si.
+	assert.equal(tracker.update([alert('Panne')]).length, 0);
+	clock = 25000;
+	const [confirmed] = tracker.update([alert('Panne')]);
+	assert.equal(confirmed.ageMs, 25000);
+	assert.equal(confirmed.seen, false);
+	assert.ok(!('flappy' in confirmed));
+	assert.equal(createAlertTracker(() => 0).update([alert('Stable', false)]).length, 1);
+
+	// Vu : il tient tant que rien ne change, et une alerte inconnue est refusée.
+	assert.equal(tracker.see('x'), true);
+	assert.equal(tracker.see('autre'), false);
+	assert.equal(tracker.update([alert('Panne')])[0].seen, true);
+	assert.equal(tracker.update([alert('Panne aggravée')])[0].seen, false);
+
+	// Résolue puis revenue : tout recommence.
+	tracker.see('x');
+	tracker.update([]);
+	assert.equal(tracker.update([alert('Panne aggravée')]).length, 0);
+
+	const order = createAlertTracker(() => 0).update([
+		{ id: 'a', title: 'a', meta: '', severity: 'alerte' },
+		{ id: 'c', title: 'c', meta: '', severity: 'critique' }
+	]);
+	assert.deepEqual(
+		order.map((a) => a.id),
+		['c', 'a']
+	);
+});
+
+test("le tracé a la forme d'un battement : pointe R nette, retour à la ligne de base", () => {
+	assert.ok(heartbeat(0.42) > 0.9);
+	assert.ok(heartbeat(0.39) < 0.2);
+	assert.ok(Math.abs(heartbeat(0)) < 0.01);
+	assert.ok(Math.abs(heartbeat(0.95)) < 0.01);
+	assert.ok(heartbeat(0.2) > 0.1 && heartbeat(0.2) < 0.2);
 });

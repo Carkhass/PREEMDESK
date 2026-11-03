@@ -5,7 +5,7 @@ import { splitLogin } from './json.js';
  *   Une source en panne reste `undefined` et s'affiche en défaut.
  */
 export function mapNetwork({ tunnel, tunnelConfig, dns, dnsStatus, hasTunnel, hasDns }) {
-	/** @type {{ name: string, meta: string, ok: boolean }[]} */
+	/** @type {{ name: string, source: string, meta: string, ok: boolean }[]} */
 	const checks = [];
 	if (hasTunnel) {
 		const rules = tunnelConfig?.config?.ingress;
@@ -14,6 +14,7 @@ export function mapNetwork({ tunnel, tunnelConfig, dns, dnsStatus, hasTunnel, ha
 		const healthy = tunnel?.status === 'healthy';
 		checks.push({
 			name: 'Tunnel Cloudflare',
+			source: 'cloudflare',
 			meta: tunnel
 				? `${tunnel.status}${routes === null ? '' : ` · ${routes} routes`}`
 				: 'injoignable',
@@ -21,6 +22,7 @@ export function mapNetwork({ tunnel, tunnelConfig, dns, dnsStatus, hasTunnel, ha
 		});
 		checks.push({
 			name: 'Connexions du tunnel',
+			source: 'cloudflare',
 			meta: tunnel ? String(tunnel.connections?.length ?? 0) : '—',
 			ok: (tunnel?.connections?.length ?? 0) > 0
 		});
@@ -28,11 +30,13 @@ export function mapNetwork({ tunnel, tunnelConfig, dns, dnsStatus, hasTunnel, ha
 	if (hasDns) {
 		checks.push({
 			name: 'AdGuard',
+			source: 'adguard',
 			meta: dnsStatus ? dnsStatus.version : 'injoignable',
 			ok: Boolean(dnsStatus?.running)
 		});
 		checks.push({
 			name: 'Protection DNS',
+			source: 'adguard',
 			meta: dnsStatus ? (dnsStatus.protection_enabled ? 'active' : 'coupée') : '—',
 			ok: Boolean(dnsStatus?.protection_enabled)
 		});

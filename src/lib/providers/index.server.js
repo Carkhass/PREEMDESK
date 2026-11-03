@@ -3,6 +3,7 @@ import {
 	applyAlertsToServices,
 	buildAlerts,
 	containersAlert,
+	createAlertTracker,
 	stuckTorrentsAlert
 } from './alerts.js';
 import { eventLines, lastSnapshot, startEvents } from './events.server.js';
@@ -26,7 +27,7 @@ const DEFAULT_REFRESH = {
 	'plex-now': 10,
 	cameras: 10,
 	services: 30,
-	alerts: 30,
+	alerts: 10,
 	ticker: 30,
 	storage: 60,
 	traffic: 60,
@@ -63,6 +64,11 @@ const COUNTERS_TTL_MS = 120000;
 
 /** @type {Sources | undefined} */
 let current;
+
+/** Sur `globalThis` : les « vu » survivent à un rechargement de la config. */
+const holder = /** @type {any} */ (globalThis);
+holder.__preemdeskAlerts ??= createAlertTracker();
+const tracker = /** @type {ReturnType<typeof createAlertTracker>} */ (holder.__preemdeskAlerts);
 
 /**
  * Évite d'interroger deux fois un service pour deux widgets voisins.
@@ -208,25 +214,37 @@ function sources() {
 
 	if (proxmox || ping || network || torrents || containers || frigate || media.hasPlex) {
 		found.alerts = async () => {
-			const [pings, storage, node, net, summary, docker] = await Promise.all([
+			const [pings, storage, node, net, summary, docker, plex, detections] = await Promise.all([
 				optional(ping),
 				optional(proxmox?.storage),
 				optional(proxmox?.node),
 				optional(network),
 				optional(torrents),
-				optional(containers)
+				optional(containers),
+				optional(media.hasPlex ? found['plex-now'] : undefined),
+				optional(frigate?.events)
 			]);
+			const down = [
+				proxmox && !node && { id: 'proxmox', name: 'Proxmox' },
+				torrents && !summary && { id: 'qbittorrent', name: 'qBittorrent' },
+				containers && !docker && { id: 'portainer', name: 'Portainer' },
+				media.hasPlex && !plex && { id: 'tautulli', name: 'Tautulli' },
+				frigate && !detections && { id: 'frigate', name: 'Frigate' }
+			].filter((source) => source !== null && source !== false && source !== undefined);
 			return {
-				alerts: buildAlerts(
-					{
-						services: pings?.services,
-						volumes: storage?.volumes,
-						metrics: node?.metrics,
-						checks: net?.checks,
-						torrents: summary,
-						containers: docker
-					},
-					optionsOf('alerts')
+				alerts: tracker.update(
+					buildAlerts(
+						{
+							services: pings?.services,
+							volumes: storage?.volumes,
+							metrics: node?.metrics,
+							checks: net?.checks,
+							torrents: summary,
+							containers: docker,
+							down: /** @type {{ id: string, name: string }[]} */ (down)
+						},
+						{ ...optionsOf('alerts'), providers }
+					)
 				)
 			};
 		};
@@ -347,4 +365,14 @@ export function cameraImage(id) {
  */
 export function plexPoster(id) {
 	return sources().media.poster(id);
+}
+
+/**
+ * Marque une alerte comme vue, et force sa prochaine lecture à en tenir compte.
+ * @param {string} id
+ */
+export function seeAlert(id) {
+	const known = tracker.see(id);
+	if (known) sources().cache.delete('alerts');
+	return known;
 }

@@ -2,8 +2,14 @@
 	import { applyAppearance } from '#lib/theme/apply.js';
 	import { THEMES } from '#lib/theme/themes.js';
 
-	/** @type {{ appearance: import('#lib/theme/appearance.js').Appearance }} */
-	let { appearance } = $props();
+	/**
+	 * @type {{
+	 *   appearance: import('#lib/theme/appearance.js').Appearance,
+	 *   alertTest: boolean,
+	 *   ontest: () => void
+	 * }}
+	 */
+	let { appearance, alertTest, ontest } = $props();
 
 	/**
 	 * Réglages par catégorie, du plus visible au plus fin.
@@ -90,6 +96,17 @@
 				{ kind: 'toggle', key: 'counters', label: 'Compteurs' },
 				{ kind: 'toggle', key: 'terminal', label: 'Terminal' },
 				{ kind: 'toggle', key: 'cameras', label: 'Caméras' }
+			]
+		},
+		{
+			title: 'Alerte critique',
+			items: [
+				{ kind: 'toggle', key: 'alertEcg', label: 'Électrocardiogramme' },
+				{ kind: 'toggle', key: 'alertEdges', label: 'Bords rouges' },
+				{ kind: 'toggle', key: 'alertBeacon', label: 'Gyrophare' },
+				{ kind: 'toggle', key: 'alertBreach', label: 'Intrusion' },
+				{ kind: 'toggle', key: 'alertSlow', label: 'Rythme lent' },
+				{ kind: 'toggle', key: 'alertSound', label: 'Son' }
 			]
 		}
 	];
@@ -190,6 +207,10 @@
 		</div>
 	{/each}
 
+	<button type="button" class="test font-mono" onclick={ontest}>
+		{alertTest ? "TERMINER LE TEST D'ALERTE" : "TESTER L'ALERTE"}
+	</button>
+
 	<p class="m-0 font-mono text-micro leading-relaxed text-label">
 		Aperçu non enregistré : ces choix restent dans l'adresse de la page.
 	</p>
@@ -206,6 +227,18 @@
 		overflow-y: auto;
 		color: var(--color-ink);
 		--card-bg: #08080c;
+	}
+	.test {
+		min-height: var(--hit);
+		border: 1px solid var(--color-red);
+		color: var(--color-bright);
+		font-size: 0.75rem;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+	}
+	.test:hover {
+		background: var(--color-red);
+		color: #000;
 	}
 	.group {
 		display: flex;

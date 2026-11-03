@@ -8,6 +8,7 @@
 	import { cardVars } from '#lib/theme/appearance.js';
 	import { themeVars } from '#lib/theme/themes.js';
 	import Background from '#lib/theme/Background.svelte';
+	import AlertTab from '#lib/ui/AlertTab.svelte';
 	import AppearancePanel from '#lib/ui/AppearancePanel.svelte';
 	import CenterTabs from '#lib/ui/CenterTabs.svelte';
 	import Header from '#lib/ui/Header.svelte';
@@ -25,20 +26,16 @@
 	let { data } = $props();
 
 	const appearance = $derived(data.appearance);
-	let section = $state('system');
 	let query = $state('');
 	/** @type {number | null} */
 	let searchCount = $state(null);
 	/** @type {HTMLElement | undefined} */
 	let root = $state();
 
-	// Pendant une recherche, tous les services restent affichés, quelle que soit la rubrique.
-	const serviceFilter = $derived({ section: query.trim() ? 'system' : section, query: '' });
-
 	// Le journal et les vues changent le contenu : la recherche se réapplique après chaque rendu.
 	$effect(() => {
 		const needle = query;
-		void [data, fresh, section, live.state.lines, streamLines];
+		void [data, fresh, live.state.lines, streamLines];
 		tick().then(() => {
 			if (!root) return;
 			const count = applySearch(root, needle);
@@ -60,7 +57,7 @@
 			const response = await fetch(`/api/widgets/${type}${location.search}`);
 			if (response.ok) fresh[type] = { ...(await response.json()), receivedAt: Date.now() };
 		} catch {
-			// Serveur injoignable : `frozenFor` et le bandeau le signalent, sans vider l'écran.
+			// Serveur injoignable : `frozenFor` et l'onglet ALERTE le signalent, sans vider l'écran.
 		}
 	}
 
@@ -163,6 +160,67 @@
 		return () => clearInterval(timer);
 	});
 
+	/** Test demandé depuis les réglages : un incident fictif, sans rien écrire. */
+	let alertTest = $state(false);
+	let alertTestSince = 0;
+	function toggleAlertTest() {
+		alertTestSince = Date.now();
+		seenHere = seenHere.filter((id) => id !== 'test');
+		alertTest = !alertTest;
+	}
+	/** Vus dans cette page, en attendant la réponse du serveur. @type {string[]} */
+	let seenHere = $state([]);
+
+	/** @param {string} id */
+	async function seeIncident(id) {
+		seenHere = [...seenHere, id];
+		if (id === 'test') {
+			return;
+		}
+		await fetch('/api/alerts/see', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ id })
+		}).catch(() => {});
+		await poll('alerts');
+		// Le serveur fait foi : si l'alerte revient plus tard, elle doit se manifester à nouveau.
+		seenHere = seenHere.filter((other) => other !== id);
+	}
+
+	const alertsWidget = $derived(fresh.alerts ?? data.widgets.alerts);
+	const alertList = $derived(alertsWidget?.data?.alerts ?? []);
+
+	// Les incidents critiques réels, plus le serveur coupé et le test éventuel.
+	const incidents = $derived.by(() => {
+		const base = alertsWidget?.receivedAt ?? loadedAt;
+		const list = alertList
+			.filter((/** @type {any} */ alert) => alert.severity === 'critique')
+			.map((/** @type {any} */ alert) => ({
+				...alert,
+				seen: alert.seen || seenHere.includes(alert.id),
+				since: base - (alertsWidget?.age ?? 0) - (alert.ageMs ?? 0)
+			}));
+		if (lost) {
+			list.unshift({
+				id: 'server',
+				title: 'Preemdesk ne répond plus',
+				meta: 'les données affichées ne sont plus à jour',
+				since: lastContact,
+				fixed: true
+			});
+		}
+		if (alertTest) {
+			list.push({
+				id: 'test',
+				title: "Test de l'alerte",
+				meta: 'incident fictif, lancé depuis les réglages',
+				since: alertTestSince,
+				seen: seenHere.includes('test')
+			});
+		}
+		return list;
+	});
+
 	const sources = $derived(
 		Object.values(data.widgets).map((widget) => /** @type {any} */ (widget).source)
 	);
@@ -205,7 +263,7 @@
 	/** Entrée dans la recherche : ouvre le premier service trouvé. */
 	function openFirstMatch() {
 		const services = data.widgets.services?.data?.services ?? [];
-		const matches = filterServices(services, { section: 'system', query });
+		const matches = filterServices(services, { query });
 		const [first] = sortServices(matches, appearance.serviceSort);
 		if (query.trim() && first) location.assign(first.href);
 	}
@@ -251,7 +309,6 @@
 			artifacts={appearance.artifacts}
 			logoGlitch={appearance.logoGlitch}
 			animations={appearance.animations}
-			bind:section
 			bind:query
 			{searchCount}
 			onsearch={openFirstMatch}
@@ -289,7 +346,7 @@
 							<Component
 								{...widgetProps(slot.type)}
 								options={slot.options}
-								filter={serviceFilter}
+								searching={!!query.trim()}
 								tabs={slot.center
 									? centerTabs
 									: slot.type === 'services'
@@ -314,14 +371,10 @@
 		</main>
 	</div>
 
-	{#if lost}
-		<div class="lost font-mono" role="alert">
-			PREEMDESK NE RÉPOND PLUS · dernières données il y a {elapsedLabel(now - lastContact)}
-		</div>
-	{/if}
+	<AlertTab {incidents} {now} {appearance} onsee={seeIncident} />
 
 	<Ticker {...widgetProps('ticker')} />
-	<AppearancePanel {appearance} />
+	<AppearancePanel {appearance} {alertTest} ontest={toggleAlertTest} />
 </div>
 
 <style>
@@ -364,21 +417,6 @@
 		background: #000;
 		color: var(--color-bright);
 		font-size: 0.72rem;
-	}
-	.lost {
-		position: fixed;
-		top: 0.5rem;
-		left: 50%;
-		z-index: 40;
-		max-width: calc(100vw - 1rem);
-		padding: 0.5rem 1rem;
-		border: 1px solid var(--color-red);
-		background: #000;
-		color: var(--color-bright);
-		font-size: 0.8rem;
-		font-weight: 700;
-		transform: translateX(-50%);
-		box-shadow: 0 0 1rem color-mix(in srgb, var(--color-red) 60%, transparent);
 	}
 	.config-errors {
 		padding: 0.6rem 0.9rem;
