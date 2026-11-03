@@ -16,6 +16,7 @@
 	import Ticker from '#lib/widgets/ticker/Component.svelte';
 
 	const CONFIG_CHECK_MS = 5000;
+	const MAX_STREAM_LINES = 200;
 
 	let { data } = $props();
 
@@ -33,7 +34,7 @@
 	// Le journal et les vues changent le contenu : la recherche se réapplique après chaque rendu.
 	$effect(() => {
 		const needle = query;
-		void [data, section, live.state.lines];
+		void [data, fresh, section, live.state.lines, streamLines];
 		tick().then(() => {
 			if (!root) return;
 			const count = applySearch(root, needle);
@@ -65,6 +66,19 @@
 			setInterval(() => poll(type), Number(seconds) * 1000)
 		);
 		return () => timers.forEach(clearInterval);
+	});
+
+	/** Journal reçu en direct. @type {{ ts: string, kind: string, text: string }[] | null} */
+	let streamLines = $state(null);
+
+	onMount(() => {
+		if (data.widgets.terminal?.source !== 'live') return;
+		const source = new EventSource('/api/stream');
+		source.onmessage = (event) => {
+			const { reset, lines } = JSON.parse(event.data);
+			streamLines = reset ? lines : [...(streamLines ?? []), ...lines].slice(-MAX_STREAM_LINES);
+		};
+		return () => source.close();
 	});
 
 	// Config modifiée à chaud : la page se recharge d'elle-même.
@@ -105,10 +119,13 @@
 		if (type === 'node' && widget.source === 'mock' && live.state.cpu !== null) {
 			return { ...widget, data: { ...widget.data, cpu: live.state.cpu } };
 		}
+		if (type === 'terminal' && streamLines) {
+			return { ...widget, data: { ...widget.data, lines: streamLines } };
+		}
 		if (type === 'terminal' && live.state.lines) {
 			return { ...widget, data: { ...widget.data, lines: live.state.lines } };
 		}
-		if (type === 'cameras') {
+		if (type === 'cameras' && widget.source === 'mock') {
 			return { ...widget, data: { ...widget.data, event: live.state.cameraEvent } };
 		}
 		return widget;
@@ -150,9 +167,12 @@
 	<div class="shell">
 		<Header
 			title={data.title}
+			brand={data.brand}
 			host={data.widgets.node?.data?.name?.toLowerCase() ?? '—'}
 			{version}
 			{demoLabel}
+			artifacts={appearance.artifacts}
+			logoGlitch={appearance.logoGlitch}
 			animations={appearance.animations}
 			bind:section
 			bind:query

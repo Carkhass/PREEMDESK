@@ -15,6 +15,21 @@ export function pingState(status, ms) {
 }
 
 /**
+ * Ajoute à chaque service en ligne la mesure demandée dans la config (`metric`).
+ * Une mesure indisponible laisse simplement la latence.
+ * @param {any[]} services
+ * @param {Record<string, string | null | undefined>} values
+ */
+export function applyMetrics(services, values) {
+	return services.map(({ metric, ...service }) => {
+		const value = metric ? values[metric] : null;
+		return value && service.state === 'up'
+			? { ...service, meta: `${value} · ${service.meta}` }
+			: service;
+	});
+}
+
+/**
  * @param {any[]} groups `services` de la config
  * @param {typeof import('./http.server.js').request} request
  */
@@ -31,7 +46,8 @@ export function createPing(groups, request) {
 			name: item.name,
 			mono: item.mono ?? item.name.slice(0, 2).toUpperCase(),
 			group,
-			href: item.href
+			href: item.href,
+			metric: item.metric
 		};
 		if (item.ping === false) {
 			return { ...base, state: 'unknown', meta: item.meta ?? 'non surveillé', spark: [] };

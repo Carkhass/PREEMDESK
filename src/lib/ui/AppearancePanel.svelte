@@ -5,59 +5,93 @@
 	/** @type {{ appearance: import('#lib/theme/appearance.js').Appearance }} */
 	let { appearance } = $props();
 
-	/** @type {{ key: string, label: string, options: [string, string][] }[]} */
-	const CHOICES = [
+	/**
+	 * Réglages par catégorie, du plus visible au plus fin.
+	 * @typedef {{ kind: 'choice', key: string, label: string, options: [string, string][] }} Choice
+	 * @typedef {{ kind: 'range', key: string, label: string, min: number, max: number, step: number }} Range
+	 * @typedef {{ kind: 'toggle', key: string, label: string }} Toggle
+	 * @type {{ title: string, items: (Choice | Range | Toggle)[] }[]}
+	 */
+	const GROUPS = [
 		{
-			key: 'theme',
-			label: 'Thème',
-			options: Object.keys(THEMES).map((name) => [name, name])
-		},
-		{
-			key: 'background',
-			label: 'Fond',
-			options: [
-				['oled', 'oled'],
-				['crt', 'crt'],
-				['neon', 'néon'],
-				['retro', 'rétro']
+			title: 'Ambiance',
+			items: [
+				{
+					kind: 'choice',
+					key: 'theme',
+					label: 'Thème',
+					options: Object.keys(THEMES).map((name) => [name, name])
+				},
+				{
+					kind: 'choice',
+					key: 'background',
+					label: 'Fond',
+					options: [
+						['oled', 'oled'],
+						['crt', 'crt'],
+						['neon', 'néon'],
+						['retro', 'rétro']
+					]
+				},
+				{
+					kind: 'choice',
+					key: 'horizon',
+					label: 'Horizon rétro',
+					options: [
+						['mountains', 'montagnes'],
+						['city', 'ville']
+					]
+				},
+				{ kind: 'range', key: 'scanlines', label: 'Scanlines', min: 0, max: 100, step: 5 }
 			]
 		},
 		{
-			key: 'horizon',
-			label: 'Horizon rétro',
-			options: [
-				['mountains', 'montagnes'],
-				['city', 'ville']
+			title: 'Cartes',
+			items: [
+				{
+					kind: 'choice',
+					key: 'cards',
+					label: 'Style',
+					options: [
+						['holo', 'holo'],
+						['glass', 'verre']
+					]
+				},
+				{ kind: 'range', key: 'cardOpacity', label: 'Opacité', min: 30, max: 95, step: 5 }
 			]
 		},
 		{
-			key: 'cards',
-			label: 'Cartes',
-			options: [
-				['holo', 'holo'],
-				['glass', 'verre']
+			title: 'Effets',
+			items: [
+				{ kind: 'toggle', key: 'animations', label: 'Animations' },
+				{ kind: 'range', key: 'artifacts', label: 'Artefacts du logo', min: 0, max: 100, step: 10 },
+				{ kind: 'range', key: 'logoGlitch', label: 'Glitch du logo', min: 0, max: 100, step: 10 }
 			]
 		},
 		{
-			key: 'metricStyle',
-			label: 'Mesures du nœud',
-			options: [
-				['bars', 'barres'],
-				['chart', 'graphiques']
+			title: 'Affichage',
+			items: [
+				{ kind: 'range', key: 'scale', label: "Taille de l'interface", min: 80, max: 130, step: 5 },
+				{
+					kind: 'choice',
+					key: 'metricStyle',
+					label: 'Mesures du nœud',
+					options: [
+						['bars', 'barres'],
+						['chart', 'graphiques']
+					]
+				}
+			]
+		},
+		{
+			title: 'Blocs visibles',
+			items: [
+				{ kind: 'toggle', key: 'centerBlock', label: 'Bloc central' },
+				{ kind: 'toggle', key: 'counters', label: 'Compteurs' },
+				{ kind: 'toggle', key: 'terminal', label: 'Terminal' },
+				{ kind: 'toggle', key: 'cameras', label: 'Caméras' }
 			]
 		}
-	];
-	const RANGES = [
-		{ key: 'scale', label: "Taille de l'interface", min: 80, max: 130, step: 5 },
-		{ key: 'cardOpacity', label: 'Opacité des cartes', min: 30, max: 95, step: 5 },
-		{ key: 'scanlines', label: 'Scanlines', min: 0, max: 100, step: 5 }
-	];
-	const TOGGLES = [
-		{ key: 'animations', label: 'Animations' },
-		{ key: 'centerBlock', label: 'Bloc central' },
-		{ key: 'counters', label: 'Compteurs' },
-		{ key: 'terminal', label: 'Terminal' },
-		{ key: 'cameras', label: 'Caméras' }
 	];
 
 	/**
@@ -76,7 +110,7 @@
 		const button = document.querySelector('[popovertarget="appearance"]');
 		if (!panel || !button) return;
 		const box = button.getBoundingClientRect();
-		panel.style.setProperty('--panel-top', `${box.bottom + 8}px`);
+		panel.style.setProperty('--panel-top', `${Math.max(8, box.bottom + 8)}px`);
 	}
 
 	/** @param {string} key */
@@ -91,11 +125,11 @@
 	popover
 	role="dialog"
 	class="cw-panel appearance"
-	aria-label="Apparence"
+	aria-label="Réglages"
 	onbeforetoggle={place}
 >
 	<div class="flex items-center justify-between gap-3">
-		<h2 class="cw-tag">APPARENCE</h2>
+		<h2 class="cw-tag">RÉGLAGES</h2>
 		<button
 			type="button"
 			class="close font-mono text-data"
@@ -104,56 +138,57 @@
 		>
 	</div>
 
-	{#each CHOICES as choice (choice.key)}
-		{#if choice.key !== 'horizon' || appearance.background === 'retro'}
-			<fieldset class="field">
-				<legend class="cw-label">{choice.label}</legend>
-				<div class="choices">
-					{#each choice.options as [value, text] (value)}
-						<label class="choice">
+	{#each GROUPS as group (group.title)}
+		<div class="group" role="group" aria-label={group.title}>
+			<h3 class="group-title font-mono">{group.title}</h3>
+			<div class="group-body">
+				{#each group.items as item (item.key)}
+					{#if item.kind === 'toggle'}
+						<label class="toggle">
 							<input
-								class="sr-only"
-								type="radio"
-								name={choice.key}
-								{value}
-								checked={read(choice.key) === value}
-								onchange={() => update(choice.key, value)}
+								type="checkbox"
+								checked={read(item.key)}
+								onchange={(e) => update(item.key, e.currentTarget.checked)}
 							/>
-							<span>{text}</span>
+							<span class="text-bright">{item.label}</span>
 						</label>
-					{/each}
-				</div>
-			</fieldset>
-		{/if}
+					{:else if item.kind === 'range'}
+						<label class="field wide">
+							<span class="cw-label">{item.label} · {read(item.key)} %</span>
+							<input
+								class="range"
+								type="range"
+								min={item.min}
+								max={item.max}
+								step={item.step}
+								value={read(item.key)}
+								onchange={(e) => update(item.key, Number(e.currentTarget.value))}
+							/>
+						</label>
+					{:else if item.key !== 'horizon' || appearance.background === 'retro'}
+						<fieldset class="field wide">
+							<legend class="cw-label">{item.label}</legend>
+							<div class="choices">
+								{#each item.options as [value, text] (value)}
+									<label class="choice">
+										<input
+											class="sr-only"
+											type="radio"
+											name={item.key}
+											{value}
+											checked={read(item.key) === value}
+											onchange={() => update(item.key, value)}
+										/>
+										<span>{text}</span>
+									</label>
+								{/each}
+							</div>
+						</fieldset>
+					{/if}
+				{/each}
+			</div>
+		</div>
 	{/each}
-
-	{#each RANGES as range (range.key)}
-		<label class="field">
-			<span class="cw-label">{range.label} · {read(range.key)} %</span>
-			<input
-				class="range"
-				type="range"
-				min={range.min}
-				max={range.max}
-				step={range.step}
-				value={read(range.key)}
-				onchange={(e) => update(range.key, Number(e.currentTarget.value))}
-			/>
-		</label>
-	{/each}
-
-	<div class="grid grid-cols-2 gap-x-4">
-		{#each TOGGLES as toggle (toggle.key)}
-			<label class="toggle">
-				<input
-					type="checkbox"
-					checked={read(toggle.key)}
-					onchange={(e) => update(toggle.key, e.currentTarget.checked)}
-				/>
-				<span class="text-bright">{toggle.label}</span>
-			</label>
-		{/each}
-	</div>
 
 	<p class="m-0 font-mono text-micro leading-relaxed text-label">
 		Aperçu non enregistré : ces choix restent dans l'adresse de la page.
@@ -171,6 +206,29 @@
 		overflow-y: auto;
 		color: var(--color-ink);
 		--card-bg: #08080c;
+	}
+	.group {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		padding-top: 0.6rem;
+		border-top: 1px solid var(--color-line);
+	}
+	.group-title {
+		margin: 0;
+		color: var(--acc);
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.16em;
+		text-transform: uppercase;
+	}
+	.group-body {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.5rem 1rem;
+	}
+	.wide {
+		grid-column: 1 / -1;
 	}
 	/* Liseré d'accent : le panneau se détache des cartes qu'il recouvre. */
 	.appearance::before {

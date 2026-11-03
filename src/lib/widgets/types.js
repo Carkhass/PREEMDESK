@@ -14,8 +14,9 @@ export const WIDGET_TYPES = [
 	'alerts',
 	'network',
 	'calendar',
+	'releases',
 	'ticker'
 ];
 
 /** Types qui peuvent occuper le bloc central. */
-export const CENTER_TYPES = ['traffic', 'flow', 'diagram'];
+export const CENTER_TYPES = ['traffic', 'flow', 'diagram', 'releases'];

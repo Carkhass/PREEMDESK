@@ -1,27 +1,76 @@
 <script>
+	import { barWidth } from '#lib/format.js';
 	import Panel from '#lib/ui/Panel.svelte';
 
 	/** @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading' }} */
 	let { data, status } = $props();
+
+	// Au-delà, la carte déborderait : le reste est résumé par « +N ».
+	const MAX_ROWS = 3;
+
+	const streams = $derived(data?.streams ?? []);
+	const shown = $derived(streams.slice(0, MAX_ROWS));
+	const hidden = $derived(streams.length - shown.length);
+	const single = $derived(streams.length === 1 ? streams[0] : null);
 </script>
 
-<Panel tag="PLEX // NOW" {status} hasData={!!data}>
+<Panel tag="PLEX // {streams.length ? `${streams.length} FLUX` : 'NOW'}" {status} hasData={!!data}>
 	{#snippet aside()}
 		<span class="font-mono text-[.7rem] text-label">{data.source}</span>
 	{/snippet}
 
-	<div class="flex min-h-32 items-center gap-4">
-		<div class="poster cw-halo font-mono text-micro text-acc">NO<br />SIGNAL</div>
-		<div class="flex min-w-0 flex-col gap-1">
-			<p class="m-0 text-xl font-bold tracking-[.06em] text-bright">AUCUN STREAM</p>
-			<p class="m-0 font-mono text-[.72rem] text-label">{data.idle}</p>
-			<p class="cw-label m-0 mt-2">à l'affiche · {data.upcoming.source}</p>
-			<p class="m-0 text-bright">
-				{data.upcoming.title}
-				<span class="font-mono text-[.68rem] text-acc">· {data.upcoming.when}</span>
+	{#if single}
+		<div class="flex min-h-32 flex-col justify-center gap-2" data-search>
+			<p class="m-0 truncate text-xl font-bold tracking-[.06em] text-bright">{single.title}</p>
+			<p class="m-0 truncate font-mono text-[.72rem] text-label">
+				{single.user} · {single.player} · {single.decision} · {single.state}
 			</p>
+			<div class="cw-seg" style="--c:var(--acc)" role="img" aria-label="{single.progress} % lus">
+				<div style="width:{barWidth(single.progress)}"></div>
+			</div>
 		</div>
-	</div>
+	{:else if streams.length}
+		<ul class="m-0 flex min-h-32 list-none flex-col justify-center gap-1.5 p-0">
+			{#each shown as stream (stream.id)}
+				<li data-search>
+					<div class="flex items-baseline justify-between gap-3">
+						<span class="min-w-0 truncate leading-tight font-semibold text-bright"
+							>{stream.title}</span
+						>
+						<span class="font-mono text-micro whitespace-nowrap text-label"
+							>{stream.user} · {stream.decision}</span
+						>
+					</div>
+					<div
+						class="cw-seg mt-0.5"
+						style="--c:var(--acc)"
+						role="img"
+						aria-label="{stream.progress} % lus"
+					>
+						<div style="width:{barWidth(stream.progress)}"></div>
+					</div>
+				</li>
+			{/each}
+			{#if hidden}
+				<li class="font-mono text-micro text-acc">+{hidden} autre{hidden > 1 ? 's' : ''}</li>
+			{/if}
+		</ul>
+	{:else}
+		<div class="flex min-h-32 items-center gap-4" data-search>
+			<div class="poster cw-halo font-mono text-micro text-acc">NO<br />SIGNAL</div>
+			<div class="flex min-w-0 flex-col gap-1">
+				<p class="m-0 text-xl font-bold tracking-[.06em] text-bright">AUCUN STREAM</p>
+				<p class="m-0 font-mono text-[.72rem] text-label">{data.idle}</p>
+				{#if data.upcoming}
+					<p class="cw-label m-0 mt-2">à venir · {data.upcoming.source}</p>
+					<p class="m-0 text-bright">
+						{data.upcoming.title}
+						<span class="font-mono text-[.68rem] text-acc">· {data.upcoming.when}</span>
+					</p>
+				{/if}
+			</div>
+		</div>
+	{/if}
 </Panel>
 
 <style>

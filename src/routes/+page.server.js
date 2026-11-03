@@ -17,11 +17,12 @@ export async function load({ url }) {
 	// Seuls des champs choisis partent au navigateur, jamais `config.providers`.
 	return {
 		title: config.title,
+		brand: config.logo ?? null,
 		appearance,
 		appearanceDefaults,
 		gridColumns: gridColumns(layout.columns),
 		columns,
-		widgets: await fetchWidgets([...types, 'node', 'ticker'], offline),
+		widgets: await fetchWidgets([...types, 'node', 'ticker'], offline, appearance.trafficRange),
 		refresh: refreshIntervals(),
 		configRevision: revision,
 		configErrors: errors,

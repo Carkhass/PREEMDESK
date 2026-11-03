@@ -5,6 +5,15 @@ const RRD_TTL_MS = 60000;
 const WARN_PERCENT = 85;
 const HOT_CELSIUS = 80;
 const TRAFFIC_POINTS = 96;
+/** @type {Record<string, string>} */
+const RANGE_TIMEFRAMES = {
+	'1h': 'hour',
+	'12h': 'day',
+	'24h': 'day',
+	'1w': 'week',
+	'1m': 'month',
+	'1y': 'year'
+};
 
 /**
  * Valeur d'une ligne d'historique, en pourcentage de `total` ; absente si le point manque.
@@ -161,11 +170,16 @@ export function mapStorage(storages, only) {
 }
 
 /**
- * @param {any[]} rrd `/nodes/{n}/rrddata`, sur 24 h
+ * @param {any[]} allPoints `/nodes/{n}/rrddata`, sur la période demandée
  * @param {any} status `/nodes/{n}/status`
+ * @param {string} [range]
  */
-export function mapTraffic(rrd, status) {
+export function mapTraffic(allPoints, status, range = '24h') {
+	// Proxmox n'a pas de période de 12 h : on garde la fin de celle de 24 h.
+	const lastTime = allPoints.at(-1)?.time ?? 0;
+	const rrd = range === '12h' ? allPoints.filter((p) => p.time >= lastTime - 43200) : allPoints;
 	return {
+		range,
 		cpu: reduceSeries(
 			history(rrd, (p) => toPercent(p.cpu)),
 			TRAFFIC_POINTS
@@ -236,7 +250,7 @@ export function createProxmox(options, request, readSensors) {
 
 	const nodePath = `/nodes/${encodeURIComponent(node)}`;
 	const status = () => get(`${nodePath}/status`, STATUS_TTL_MS);
-	/** @param {'hour' | 'day'} timeframe */
+	/** @param {string} timeframe */
 	const rrd = (timeframe) =>
 		get(`${nodePath}/rrddata?timeframe=${timeframe}&cf=AVERAGE`, RRD_TTL_MS);
 
@@ -246,6 +260,8 @@ export function createProxmox(options, request, readSensors) {
 		guests: async () =>
 			mapGuests(await get('/cluster/resources?type=vm', STATUS_TTL_MS), options.href ?? url),
 		storage: async () => mapStorage(await get(`${nodePath}/storage`, RRD_TTL_MS), options.storages),
-		traffic: async () => mapTraffic(await rrd('day'), await status())
+		/** @param {string} [range] */
+		traffic: async (range = '24h') =>
+			mapTraffic(await rrd(RANGE_TIMEFRAMES[range] ?? 'day'), await status(), range)
 	};
 }

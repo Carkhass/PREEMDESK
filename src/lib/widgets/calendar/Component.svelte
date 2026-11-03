@@ -14,7 +14,7 @@
 			>
 				<div class="w-11 flex-none text-center font-mono">
 					<div class="text-[1.2rem] leading-tight text-acc">{item.day}</div>
-					<div class="cw-label !text-micro">{data.month}</div>
+					<div class="cw-label !text-micro">{item.month ?? data.month}</div>
 				</div>
 				<div class="min-w-0">
 					<div class="truncate text-bright">{item.title}</div>

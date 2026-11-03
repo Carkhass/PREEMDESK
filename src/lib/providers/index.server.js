@@ -1,46 +1,250 @@
 import { getConfig } from '#lib/config/load.server.js';
+import {
+	applyAlertsToServices,
+	buildAlerts,
+	containersAlert,
+	stuckTorrentsAlert
+} from './alerts.js';
+import { eventLines, lastSnapshot, startEvents } from './events.server.js';
+import { tickerItems } from './events.js';
+import { createFrigate } from './frigate.js';
 import { request } from './http.server.js';
-import { createPing } from './http-ping.js';
+import { applyMetrics, createPing } from './http-ping.js';
+import { jsonClient } from './json.js';
+import { createMedia } from './media.js';
 import { fetchMockWidgets } from './mock.js';
+import { createNetwork } from './network.js';
+import { createPortainer } from './portainer.js';
 import { createProxmox } from './proxmox.js';
+import { createQbittorrent } from './qbittorrent.js';
 import { createSensors } from './sensors.js';
 
 /** Secondes entre deux rafraîchissements, sauf `refresh` dans la config. */
-const DEFAULT_REFRESH = { node: 5, guests: 10, services: 30, storage: 60, traffic: 60 };
+const DEFAULT_REFRESH = {
+	node: 5,
+	guests: 10,
+	'plex-now': 10,
+	cameras: 10,
+	services: 30,
+	alerts: 30,
+	ticker: 30,
+	storage: 60,
+	traffic: 60,
+	network: 60,
+	counters: 300,
+	calendar: 1800,
+	releases: 1800
+};
+const DEFAULT_STALLED_DAYS = 30;
+const SHARED_TTL_MS = 15000;
+const FAILURES_BEFORE_DOWN = 3;
+const COUNTERS_TTL_MS = 120000;
 
 /**
- * Sources réelles configurées, reconstruites quand la config change.
- * @type {{ revision: number, sources: Record<string, () => Promise<any>>, cache: Map<string, { at: number, value: Promise<any> }> } | undefined}
+ * @typedef {{
+ *   at: number,
+ *   settled: { data: any, status: 'ok' | 'down', source: 'live' } | null,
+ *   failures: number,
+ *   loading: Promise<any> | null
+ * }} CacheEntry
  */
+
+/**
+ * @typedef {{
+ *   revision: number,
+ *   sources: Record<string, (range?: string) => Promise<any>>,
+ *   frigate: ReturnType<typeof createFrigate> | null,
+ *   cache: Map<string, CacheEntry>
+ * }} Sources
+ */
+
+/** @type {Sources | undefined} */
 let current;
 
+/**
+ * Évite d'interroger deux fois un service pour deux widgets voisins.
+ * @template T
+ * @param {() => Promise<T>} load
+ * @param {number} [ttl]
+ * @returns {() => Promise<T>}
+ */
+function shared(load, ttl = SHARED_TTL_MS) {
+	/** @type {{ at: number, value: Promise<T> } | undefined} */
+	let hit;
+	return () => {
+		if (hit && Date.now() - hit.at < ttl) return hit.value;
+		const value = load();
+		hit = { at: Date.now(), value };
+		value.catch(() => (hit = undefined));
+		return value;
+	};
+}
+
+/**
+ * Une source en panne ne doit pas empêcher les autres d'alimenter alertes et journal.
+ * @template T
+ * @param {(() => Promise<T>) | undefined} load
+ * @returns {Promise<T | null>}
+ */
+async function optional(load) {
+	if (!load) return null;
+	try {
+		return await load();
+	} catch {
+		return null;
+	}
+}
+
+/** @returns {Sources} */
 function sources() {
 	const { config, revision } = getConfig();
 	if (current?.revision === revision) return current;
 
-	/** @type {Record<string, () => Promise<any>>} */
-	const found = {};
-	const proxmox = config.providers?.proxmox;
-	if (proxmox) {
-		const sensors = config.providers.sensors;
-		const client = createProxmox(
-			proxmox,
-			request,
-			sensors ? createSensors(sensors.url, request) : undefined
-		);
-		found.node = client.node;
-		found.guests = client.guests;
-		found.storage = client.storage;
-		found.traffic = client.traffic;
-	}
-	if (config.services?.length) found.services = createPing(config.services, request);
+	const providers = config.providers ?? {};
+	const slots = config.layouts.desktop.widgets;
+	/** @param {string} type */
+	const optionsOf = (type) =>
+		slots.find((/** @type {any} */ slot) => slot.type === type)?.options ?? {};
+	const json = jsonClient(request);
 
-	current = { revision, sources: found, cache: new Map() };
+	/** @type {Record<string, (range?: string) => Promise<any>>} */
+	const found = {};
+
+	const proxmox = providers.proxmox
+		? createProxmox(
+				providers.proxmox,
+				request,
+				providers.sensors ? createSensors(providers.sensors.url, request) : undefined
+			)
+		: null;
+	if (proxmox) {
+		found.node = proxmox.node;
+		found.guests = proxmox.guests;
+		found.storage = proxmox.storage;
+		found.traffic = proxmox.traffic;
+	}
+
+	const media = createMedia(providers, json);
+	const counters = media.hasCounters ? shared(media.counters, COUNTERS_TTL_MS) : undefined;
+	if (counters) found.counters = counters;
+	if (media.hasCalendar) {
+		found.calendar = media.calendar;
+		found.releases = media.releases;
+	}
+	if (media.hasPlex) found['plex-now'] = shared(media.plexNow);
+
+	const frigate = providers.frigate ? createFrigate(providers.frigate, json, request) : null;
+	if (frigate) found.cameras = () => frigate.cameras(optionsOf('cameras').cams);
+
+	const network =
+		providers.cloudflare || providers.adguard ? shared(createNetwork(providers, json)) : undefined;
+	if (network) found.network = network;
+
+	const stalledDays = optionsOf('alerts').stalledTorrentDays ?? DEFAULT_STALLED_DAYS;
+	const qbittorrent = providers.qbittorrent
+		? createQbittorrent(providers.qbittorrent, request)
+		: null;
+	const torrents = qbittorrent ? shared(() => qbittorrent.summary(stalledDays)) : undefined;
+
+	const containers = providers.portainer
+		? shared(createPortainer(providers.portainer, json))
+		: undefined;
+
+	const ping = config.services?.length ? shared(createPing(config.services, request)) : undefined;
+	if (ping) {
+		found.services = async () => {
+			const { services } = await ping();
+			const [summary, docker, totals, net, plex, cams, guests] = await Promise.all([
+				optional(torrents),
+				optional(containers),
+				optional(counters),
+				optional(network),
+				optional(media.hasPlex ? found['plex-now'] : undefined),
+				optional(frigate ? () => frigate.cameras() : undefined),
+				optional(proxmox?.guests)
+			]);
+			const measured = applyMetrics(services, {
+				'portainer.containers': docker ? `${docker.running}/${docker.total} actifs` : null,
+				...totals?.metrics,
+				...net?.metrics,
+				'qbittorrent.torrents': summary
+					? `${summary.total.toLocaleString('fr-FR')} torrents`
+					: null,
+				'plex.streams': plex ? `${plex.streams.length} flux` : null,
+				'frigate.cameras': cams ? `${cams.cams.length} caméras` : null,
+				'proxmox.guests': guests ? `${guests.guests.length} invités` : null
+			});
+			const linked = [stuckTorrentsAlert(summary), containersAlert(docker)].filter(
+				(a) => a !== null
+			);
+			return { services: applyAlertsToServices(measured, linked) };
+		};
+	}
+
+	/** Relevé commun au journal et au bandeau. */
+	async function collect() {
+		const [pings, detections, summary, docker, net, plex, node] = await Promise.all([
+			optional(ping),
+			optional(frigate?.events),
+			optional(torrents),
+			optional(containers),
+			optional(network),
+			optional(media.hasPlex ? found['plex-now'] : undefined),
+			optional(proxmox?.node)
+		]);
+		return {
+			services: pings?.services,
+			detections: detections ?? undefined,
+			torrents: summary,
+			containers: docker,
+			network: net,
+			streams: plex?.streams,
+			node
+		};
+	}
+
+	if (proxmox || ping || network || torrents || containers || frigate || media.hasPlex) {
+		found.alerts = async () => {
+			const [pings, storage, node, net, summary, docker] = await Promise.all([
+				optional(ping),
+				optional(proxmox?.storage),
+				optional(proxmox?.node),
+				optional(network),
+				optional(torrents),
+				optional(containers)
+			]);
+			return {
+				alerts: buildAlerts(
+					{
+						services: pings?.services,
+						volumes: storage?.volumes,
+						metrics: node?.metrics,
+						checks: net?.checks,
+						torrents: summary,
+						containers: docker
+					},
+					optionsOf('alerts')
+				)
+			};
+		};
+		found.terminal = async () => {
+			await startEvents(collect, revision);
+			const name = providers.proxmox?.node ?? 'homelab';
+			return { host: `preemdesk@${name}`, lines: eventLines() };
+		};
+		found.ticker = async () => {
+			await startEvents(collect, revision);
+			return { items: tickerItems(lastSnapshot()) };
+		};
+	}
+
+	current = { revision, sources: found, frigate, cache: new Map() };
 	return current;
 }
 
 /**
- * Intervalle de chaque widget à source réelle, envoyé au navigateur.
+ * Intervalle de chaque widget à source réelle, envoyé au navigateur. Le terminal n'en a pas :
+ * il reçoit ses lignes en direct par `/api/stream`.
  * @returns {Record<string, number>}
  */
 export function refreshIntervals() {
@@ -48,8 +252,9 @@ export function refreshIntervals() {
 	/** @type {Record<string, number>} */
 	const intervals = {};
 	for (const type of Object.keys(sources().sources)) {
+		if (type === 'terminal') continue;
 		const slot = config.layouts.desktop.widgets.find((/** @type {any} */ w) => w.type === type);
-		intervals[type] = slot?.refresh ?? /** @type {any} */ (DEFAULT_REFRESH)[type];
+		intervals[type] = slot?.refresh ?? /** @type {any} */ (DEFAULT_REFRESH)[type] ?? 60;
 	}
 	return intervals;
 }
@@ -59,38 +264,71 @@ export function refreshIntervals() {
  * un état `down` ; un widget sans source réelle reste sur les données factices.
  * @param {string} type
  * @param {Set<string>} [offline] Sources simulées en panne (`?offline=`).
+ * @param {string} [range] Durée du graphique de trafic.
  * @returns {Promise<{ data: any, status: 'ok' | 'down', source: 'live' | 'mock' }>}
  */
-export async function fetchWidget(type, offline = new Set()) {
+export async function fetchWidget(type, offline = new Set(), range) {
 	const state = sources();
 	const source = state.sources[type];
 	if (!source) return /** @type {any} */ (fetchMockWidgets([type], offline)[type]);
 	if (offline.has(type)) return { data: null, status: 'down', source: 'live' };
 
-	const ttl = (refreshIntervals()[type] * 1000) / 2;
-	let entry = state.cache.get(type);
-	if (!entry || Date.now() - entry.at >= ttl) {
-		entry = {
-			at: Date.now(),
-			value: source().then(
-				(data) => ({ data, status: 'ok', source: 'live' }),
-				(error) => {
-					console.error(`[preemdesk] ${type} : ${error.message}`);
-					return { data: null, status: 'down', source: 'live' };
-				}
-			)
-		};
-		state.cache.set(type, entry);
+	const ttl = ((refreshIntervals()[type] ?? 10) * 1000) / 2;
+	const key = type === 'traffic' ? `${type}:${range}` : type;
+	let entry = state.cache.get(key);
+	if (!entry) {
+		entry = { at: 0, settled: null, failures: 0, loading: null };
+		state.cache.set(key, entry);
 	}
-	return entry.value;
+	if (!entry.loading && Date.now() - entry.at >= ttl) refresh(entry, type, () => source(range));
+	// Une valeur déjà connue part tout de suite : la page n'attend jamais le service le plus lent.
+	return entry.settled ?? /** @type {Promise<any>} */ (entry.loading);
+}
+
+/**
+ * Relève une source. Une coupure isolée ne s'affiche pas : la carte ne passe hors ligne
+ * qu'après plusieurs échecs de suite.
+ * @param {CacheEntry} entry
+ * @param {string} type
+ * @param {() => Promise<any>} load
+ */
+function refresh(entry, type, load) {
+	entry.at = Date.now();
+	entry.loading = load().then(
+		(data) => {
+			entry.settled = { data, status: 'ok', source: 'live' };
+			entry.failures = 0;
+			entry.loading = null;
+			return entry.settled;
+		},
+		(error) => {
+			entry.failures += 1;
+			console.error(`[preemdesk] ${type} : ${error.message} (échec ${entry.failures})`);
+			if (!entry.settled || entry.failures >= FAILURES_BEFORE_DOWN) {
+				entry.settled = { data: null, status: 'down', source: 'live' };
+			}
+			entry.loading = null;
+			return entry.settled;
+		}
+	);
 }
 
 /**
  * @param {string[]} types
  * @param {Set<string>} [offline]
+ * @param {string} [range]
  */
-export async function fetchWidgets(types, offline) {
+export async function fetchWidgets(types, offline, range) {
 	const unique = [...new Set(types)];
-	const results = await Promise.all(unique.map((type) => fetchWidget(type, offline)));
+	const results = await Promise.all(unique.map((type) => fetchWidget(type, offline, range)));
 	return Object.fromEntries(unique.map((type, i) => [type, results[i]]));
+}
+
+/**
+ * Image d'une caméra, servie par notre serveur : Frigate reste invisible du navigateur.
+ * @param {string} id
+ * @returns {Promise<Buffer | null>}
+ */
+export function cameraImage(id) {
+	return sources().frigate?.image(id) ?? Promise.resolve(null);
 }

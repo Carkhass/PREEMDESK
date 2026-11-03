@@ -17,8 +17,22 @@ import { scramble } from '#lib/fx/decode.js';
 import { gridColumns, resolveLayout, toLayout } from '#lib/widgets/layout.js';
 import { interpolate } from '#lib/config/interpolate.js';
 import { parseConfigText } from '#lib/config/parse.js';
-import { pingState } from '#lib/providers/http-ping.js';
+import { applyMetrics, pingState } from '#lib/providers/http-ping.js';
+import { lineSource, visibleLines } from '#lib/widgets/terminal/sources.js';
 import { parseTemperatures } from '#lib/providers/sensors.js';
+import {
+	applyAlertsToServices,
+	buildAlerts,
+	containersAlert,
+	stuckTorrentsAlert
+} from '#lib/providers/alerts.js';
+import { diffEvents, tickerItems } from '#lib/providers/events.js';
+import { eventLabel, mapCameras } from '#lib/providers/frigate.js';
+import { jsonClient, splitLogin } from '#lib/providers/json.js';
+import { mapCalendar, mapCounters, mapPlex, mapReleases } from '#lib/providers/media.js';
+import { mapNetwork } from '#lib/providers/network.js';
+import { mapTorrents } from '#lib/providers/qbittorrent.js';
+import { containerProblem, mapContainers } from '#lib/providers/portainer.js';
 import {
 	createProxmox,
 	mapGuests,
@@ -401,7 +415,7 @@ test("Proxmox : le token reste dans l'en-tête, jamais dans les données ni les 
 		{ url: 'https://pve', node: 'n', token: 'id!t=SECRET' },
 		async (_, { headers = {} } = {}) => {
 			seen.push(headers);
-			return { status: 200, body: JSON.stringify({ data: STATUS }), ms: 1 };
+			return { status: 200, body: JSON.stringify({ data: STATUS }), ms: 1, headers: {} };
 		}
 	);
 	assert.equal(seen.length, 0);
@@ -409,7 +423,8 @@ test("Proxmox : le token reste dans l'en-tête, jamais dans les données ni les 
 		createProxmox({ url: 'https://pve', node: 'n', token: 'id!t=SECRET' }, async () => ({
 			status: 401,
 			body: '',
-			ms: 1
+			ms: 1,
+			headers: {}
 		})).storage(),
 		(/** @type {any} */ error) =>
 			/HTTP 401/.test(error.message) && !error.message.includes('SECRET')
@@ -453,4 +468,368 @@ test('le nœud affiche les températures si elles existent, sinon ses mesures de
 		none.metrics.map((m) => m.label),
 		['ram', 'swap', 'attente i/o', 'disque système']
 	);
+});
+
+test("identifiants : seul le premier point d'exclamation sépare", () => {
+	assert.deepEqual(splitLogin('moi!mot!de!passe'), { user: 'moi', password: 'mot!de!passe' });
+	assert.deepEqual(splitLogin('moi'), { user: 'moi', password: '' });
+});
+
+test('une erreur de service ne cite jamais son adresse ni sa clé', async () => {
+	const json = jsonClient(async () => ({ status: 401, body: '', ms: 1, headers: {} }));
+	await assert.rejects(
+		json('http://svc/api?apikey=SECRET', { label: 'Tautulli' }),
+		(/** @type {any} */ error) => error.message === 'Tautulli a répondu HTTP 401'
+	);
+	const down = jsonClient(async () => {
+		throw Object.assign(new Error('http://svc/api?apikey=SECRET'), { code: 'ECONNREFUSED' });
+	});
+	await assert.rejects(
+		down('http://svc/api?apikey=SECRET', { label: 'Tautulli' }),
+		(/** @type {any} */ error) => !error.message.includes('SECRET')
+	);
+});
+
+test('compteurs : une source en panne affiche un tiret, une source absente disparaît', () => {
+	const { items } = mapCounters({
+		movies: [{ hasFile: true }, { hasFile: false }],
+		moviesWanted: 15,
+		series: undefined,
+		requests: { total: 300, pending: 0 }
+	});
+	assert.deepEqual(
+		items.map((i) => i.label),
+		['films', 'séries', 'requêtes']
+	);
+	assert.equal(items[0].value, '1');
+	assert.equal(items[1].value, '—');
+	assert.match(items[2].sub, /0 en attente/);
+	assert.ok(!JSON.stringify(items).includes('NaN'));
+});
+
+test('Plex : plusieurs flux sont tous gardés, sans valeur cassée', () => {
+	const plex = mapPlex({
+		stream_count_transcode: 1,
+		sessions: [
+			{
+				session_key: 1,
+				full_title: 'A',
+				friendly_name: 'moi',
+				progress_percent: '42',
+				transcode_decision: 'transcode'
+			},
+			{ session_key: 2, full_title: 'B', progress_percent: 'x' }
+		]
+	});
+	assert.equal(plex.streams.length, 2);
+	assert.equal(plex.streams[0].progress, 42);
+	assert.equal(plex.streams[1].progress, 0);
+	assert.equal(plex.streams[1].decision, 'direct');
+	assert.equal(mapPlex(undefined).streams.length, 0);
+});
+
+test('calendrier : trié, sans le passé ni les dates invalides', () => {
+	const now = new Date('2026-11-03T12:00:00');
+	const { items } = mapCalendar(
+		[
+			{
+				airDateUtc: '2026-11-10T20:00:00Z',
+				series: { title: 'Série' },
+				seasonNumber: 2,
+				episodeNumber: 6
+			},
+			{
+				airDateUtc: '2026-10-01T20:00:00Z',
+				series: { title: 'Passé' },
+				seasonNumber: 1,
+				episodeNumber: 1
+			}
+		],
+		[{ title: 'Film', digitalRelease: '2026-11-05T00:00:00Z' }, { title: 'Sans date' }],
+		now
+	);
+	assert.deepEqual(
+		items.map((i) => i.title),
+		['Film', 'Série S02E06']
+	);
+	assert.equal(items[1].source, 'sonarr');
+});
+
+test('qBittorrent : seul un téléchargement bloqué depuis assez longtemps compte', () => {
+	const now = 100 * 86400;
+	const summary = mapTorrents(
+		[
+			{ name: 'vieux', state: 'stalledDL', last_activity: 10 * 86400 },
+			{ name: 'récent', state: 'stalledDL', last_activity: 99 * 86400 },
+			{ name: 'jamais', state: 'stalledDL', last_activity: 0, added_on: 1 },
+			{ name: 'envoi', state: 'stalledUP', last_activity: 1 },
+			{ name: 'actif', state: 'downloading' }
+		],
+		30,
+		now
+	);
+	assert.deepEqual(summary.stuck, ['vieux', 'jamais']);
+	assert.equal(summary.downloading, 1);
+	assert.equal(summary.total, 5);
+});
+
+test('réseau : routes du tunnel sans la règle finale, panne visible', () => {
+	const ok = mapNetwork({
+		tunnel: { status: 'healthy', connections: [1, 2, 3, 4] },
+		tunnelConfig: { config: { ingress: Array(9) } },
+		dns: { num_dns_queries: 200, num_blocked_filtering: 50, avg_processing_time: 0.029 },
+		dnsStatus: { running: true, protection_enabled: true, version: 'v1' },
+		hasTunnel: true,
+		hasDns: true
+	});
+	assert.equal(ok.state, 'secure');
+	assert.match(ok.checks[0].meta, /healthy · 8 routes/);
+	assert.deepEqual(
+		ok.stats.map((s) => s.value),
+		['200', '25.0%', '29 ms']
+	);
+	const down = mapNetwork({ hasTunnel: true, hasDns: true });
+	assert.equal(down.state, 'dégradé');
+	assert.ok(!JSON.stringify(down).includes('NaN'));
+});
+
+test('caméras : dernier événement par caméra, filtre et événement récent', () => {
+	const events = [{ camera: 'A', label: 'person', start_time: 1000, data: { score: 0.86 } }];
+	const cams = mapCameras(['A', 'B'], events, { now: 1010 });
+	assert.equal(cams.event, true);
+	assert.match(cams.cams[0].caption, /person · 86 %/);
+	assert.equal(cams.cams[1].caption, 'aucun événement récent');
+	assert.equal(mapCameras(['A', 'B'], events, { now: 2000 }).event, false);
+	assert.deepEqual(
+		mapCameras(['A', 'B'], [], { only: ['B'], now: 1 }).cams.map((c) => c.id),
+		['B']
+	);
+	assert.equal(eventLabel({ label: 'car' }), 'car');
+});
+
+test('alertes : chaque règle se déclenche, et rien sans source', () => {
+	assert.deepEqual(buildAlerts({}), []);
+	const torrents = { stuck: ['A', 'B', 'C'], stalledDays: 30 };
+	const alerts = buildAlerts(
+		{
+			services: [
+				{ name: 'Plex', state: 'off', meta: 'hors ligne', href: 'p' },
+				{ name: 'qBittorrent', state: 'up', meta: '1 ms', href: 'q' }
+			],
+			volumes: [
+				{ name: 'nas', pct: 95, value: '19 / 20 To' },
+				{ name: 'ok', pct: 10, value: '' }
+			],
+			metrics: [{ label: 'cpu temp', warn: true, value: '90 °C' }],
+			checks: [{ name: 'AdGuard', ok: false, meta: 'injoignable' }],
+			torrents
+		},
+		{ diskPercent: 90 }
+	);
+	assert.deepEqual(
+		alerts.map((a) => a.title),
+		[
+			'Plex ne répond plus',
+			'3 téléchargements bloqués depuis plus de 30 j',
+			'Stockage nas à 95 %',
+			'Nœud : cpu temp élevée',
+			'AdGuard en défaut'
+		]
+	);
+	assert.equal(alerts[1].href, 'q');
+	assert.match(alerts[1].meta, /A, B…/);
+});
+
+test('une alerte liée à un service le marque, sans masquer une panne', () => {
+	const stuck = stuckTorrentsAlert({ stuck: ['A'], stalledDays: 30 });
+	assert.ok(stuck);
+	const services = applyAlertsToServices(
+		[
+			{ name: 'qBittorrent', state: 'up', meta: '1 ms' },
+			{ name: 'Plex', state: 'up', meta: '2 ms' }
+		],
+		[stuck]
+	);
+	assert.equal(services[0].state, 'warn');
+	assert.equal(services[0].meta, '1 bloqué');
+	assert.equal(services[1].state, 'up');
+	const off = applyAlertsToServices([{ name: 'qBittorrent', state: 'off', meta: 'x' }], [stuck]);
+	assert.equal(off[0].state, 'off');
+	assert.equal(stuckTorrentsAlert({ stuck: [], stalledDays: 30 }), null);
+});
+
+test("journal : seuls les changements s'écrivent, avec un bilan périodique", () => {
+	const start = 1000000;
+	const first = diffEvents(
+		null,
+		{
+			services: [{ name: 'Plex', state: 'up', meta: '1 ms' }],
+			detections: [{ camera: 'A', label: 'person', start_time: 5 }],
+			streams: []
+		},
+		start
+	);
+	assert.ok(first.lines.some((l) => l.text.includes('1 services en ligne sur 1')));
+	assert.ok(first.lines.some((l) => l.text.includes('[frigate] person · A')));
+
+	const calm = diffEvents(
+		first.snapshot,
+		{ ...first.snapshot, summaryAt: undefined },
+		start + 1000
+	);
+	assert.deepEqual(calm.lines, []);
+
+	const down = diffEvents(
+		calm.snapshot,
+		{
+			services: [{ name: 'Plex', state: 'off', meta: 'hors ligne' }],
+			detections: [
+				{ camera: 'A', label: 'car', start_time: 9 },
+				{ camera: 'A', label: 'person', start_time: 5 }
+			],
+			streams: [{ id: '1', title: 'Film', user: 'moi' }]
+		},
+		start + 2000
+	);
+	assert.deepEqual(
+		down.lines.map((l) => l.text),
+		['[ping] Plex ne répond plus', '[frigate] car · A', '[plex] moi regarde Film']
+	);
+	assert.equal(down.lines[0].kind, 'alert');
+
+	const later = diffEvents(
+		down.snapshot,
+		{ ...down.snapshot, summaryAt: undefined },
+		start + 6 * 60000
+	);
+	assert.ok(later.lines.some((l) => l.text.startsWith('[ping] 0 services')));
+	assert.ok(tickerItems(later.snapshot).includes('plex · 1 flux'));
+	assert.deepEqual(tickerItems(null), []);
+});
+
+test('sorties : rangées par jour, animés distingués, hors période ignorées', () => {
+	const now = new Date('2026-11-03T12:00:00');
+	const { days } = mapReleases(
+		[
+			{
+				airDateUtc: '2026-11-03T18:00:00',
+				series: { title: 'Série', seriesType: 'standard' },
+				seasonNumber: 1,
+				episodeNumber: 2,
+				hasFile: true
+			},
+			{
+				airDateUtc: '2026-11-05T18:00:00',
+				series: { title: 'Animé', seriesType: 'anime' },
+				seasonNumber: 1,
+				episodeNumber: 3
+			},
+			{
+				airDateUtc: '2027-01-05T18:00:00',
+				series: { title: 'Loin' },
+				seasonNumber: 1,
+				episodeNumber: 1
+			}
+		],
+		[{ title: 'Film', inCinemas: '2026-11-05T12:00:00' }, { title: 'Sans date' }],
+		{ now }
+	);
+	assert.equal(days.length, 14);
+	assert.equal(days[0].today, true);
+	assert.deepEqual(days[0].items, [{ title: 'Série S01E02', kind: 'series', ready: true }]);
+	assert.deepEqual(
+		days[2].items.map((i) => i.kind),
+		['anime', 'movie']
+	);
+	assert.equal(days.flatMap((d) => d.items).length, 3);
+});
+
+test('durée du trafic : 12 h garde la fin de la journée, et la valeur est validée', () => {
+	const points = Array.from({ length: 5 }, (_, i) => ({ time: i * 21600, cpu: 0.1 }));
+	assert.equal(mapTraffic(points, STATUS, '24h').cpu.length, 5);
+	const half = mapTraffic(points, STATUS, '12h');
+	assert.equal(half.cpu.length, 3);
+	assert.equal(half.range, '12h');
+	assert.equal(parseAppearance(new URLSearchParams('trafficRange=1y')).trafficRange, '1y');
+	assert.equal(parseAppearance(new URLSearchParams('trafficRange=2j')).trafficRange, '24h');
+});
+
+test('terminal : masquer une source garde les autres, et le nœud tombe dans « système »', () => {
+	assert.equal(lineSource('[frigate] person · A'), 'frigate');
+	assert.equal(lineSource('[réseau] AdGuard en défaut'), 'réseau');
+	assert.equal(lineSource('[pve-01] cpu 3 %'), 'système');
+	const lines = [{ text: '[frigate] a' }, { text: '[ping] b' }, { text: '[pve] c' }];
+	assert.deepEqual(visibleLines(lines, 'frigate,système'), [{ text: '[ping] b' }]);
+	assert.equal(visibleLines(lines, '').length, 3);
+	const query = new URLSearchParams('terminalHide=frigate,r%C3%A9seau');
+	assert.equal(parseAppearance(query).terminalHide, 'frigate,réseau');
+	const invalid = new URLSearchParams('terminalHide=%3Cscript%3E');
+	assert.equal(parseAppearance(invalid).terminalHide, '');
+});
+
+test('services : la mesure choisie précède la latence, sans cacher une panne', () => {
+	const services = applyMetrics(
+		[
+			{ name: 'A', state: 'up', meta: '5 ms', metric: 'x' },
+			{ name: 'B', state: 'off', meta: 'hors ligne', metric: 'x' },
+			{ name: 'C', state: 'up', meta: '6 ms', metric: 'absente' },
+			{ name: 'D', state: 'up', meta: '7 ms' }
+		],
+		{ x: '15 wanted' }
+	);
+	assert.deepEqual(
+		services.map((s) => s.meta),
+		['15 wanted · 5 ms', 'hors ligne', '6 ms', '7 ms']
+	);
+	assert.ok(services.every((s) => !('metric' in s)));
+	assert.equal(mapCounters({ moviesWanted: 15 }).metrics['radarr.wanted'], '15 wanted');
+});
+
+test("conteneurs : une panne est signalée, un arrêt demandé ne l'est pas", () => {
+	assert.equal(containerProblem({ State: 'running', Status: 'Up 2 days (healthy)' }), null);
+	assert.equal(
+		containerProblem({ State: 'running', Status: 'Up 2 days (unhealthy)' }),
+		'unhealthy'
+	);
+	assert.equal(containerProblem({ State: 'exited', Status: 'Exited (0) 3 days ago' }), null);
+	assert.equal(containerProblem({ State: 'exited', Status: 'Exited (143) 3 days ago' }), null);
+	assert.equal(
+		containerProblem({ State: 'exited', Status: 'Exited (1) 3 days ago' }),
+		'arrêté, code 1'
+	);
+	assert.equal(containerProblem({ State: 'restarting' }), 'redémarre en boucle');
+
+	const docker = mapContainers(
+		[
+			{ Names: ['/web'], State: 'running', Status: 'Up' },
+			{ Names: ['/job'], State: 'exited', Status: 'Exited (1) now' },
+			{ Names: ['/voulu'], State: 'exited', Status: 'Exited (2) now' }
+		],
+		['voulu']
+	);
+	assert.equal(docker.total, 3);
+	assert.equal(docker.running, 1);
+	assert.deepEqual(docker.failing, [{ name: 'job', reason: 'arrêté, code 1' }]);
+
+	const alert = containersAlert(docker);
+	assert.equal(alert?.title, '1 conteneur en panne');
+	assert.equal(containersAlert({ failing: [] }), null);
+	assert.equal(containersAlert(null), null);
+	const services = applyAlertsToServices(
+		[{ name: 'Portainer', state: 'up', meta: '1 ms' }],
+		alert ? [alert] : []
+	);
+	assert.equal(services[0].state, 'warn');
+	assert.ok(buildAlerts({ containers: docker }).some((a) => a.title === '1 conteneur en panne'));
+});
+
+test("journal : un conteneur qui tombe puis repart s'écrit une fois chacun", () => {
+	const base = { summaryAt: 1 };
+	const fail = { failing: [{ name: 'web', reason: 'mort' }], running: 0, total: 1 };
+	const ok = { failing: [], running: 1, total: 1 };
+	const down = diffEvents({ ...base, containers: ok }, { containers: fail }, 2);
+	assert.deepEqual(down.lines, [{ kind: 'alert', text: '[portainer] web : mort' }]);
+	assert.deepEqual(diffEvents(down.snapshot, { containers: fail }, 3).lines, []);
+	const up = diffEvents(down.snapshot, { containers: ok }, 4);
+	assert.deepEqual(up.lines, [{ kind: 'ok', text: '[portainer] web va de nouveau bien' }]);
 });

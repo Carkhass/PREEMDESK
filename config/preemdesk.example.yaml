@@ -2,6 +2,7 @@
 # Les secrets restent dans .env et s'écrivent ${NOM_VARIABLE}.
 
 title: MY//HOMELAB
+# logo: /mon-logo.png        # image à la place de PREEMDESK : adresse, ou fichier de static/
 locale: fr-FR
 
 appearance:
@@ -12,6 +13,10 @@ appearance:
   cardOpacity: 85         # 30–95 ; en dessous, contraste < 4.5:1 sur le soleil rétro
   scanlines: 0            # 0–100
   scale: 100              # taille de l'interface, 80–130
+  artifacts: 50           # fréquence des artefacts du logo, 0–100
+  logoGlitch: 50          # fréquence du glitch du logo, 0–100
+  trafficRange: 24h       # 1h | 12h | 24h | 1w | 1m | 1y
+  terminalHide: ""        # sources masquées : ping,frigate,plex,qbittorrent,portainer,réseau,adguard,système
   serviceSort: status     # status (alertes en tête) | config | name
   metricStyle: bars       # bars | chart (mesures du nœud)
   animations: true
@@ -28,9 +33,20 @@ providers:
   tautulli: { url: http://192.168.1.20:8181, key: "${TAUTULLI_KEY}" }
   sonarr:   { url: http://192.168.1.20:8989, key: "${SONARR_KEY}" }
   radarr:   { url: http://192.168.1.20:7878, key: "${RADARR_KEY}" }
-  adguard:  { url: http://192.168.1.30, user: "${ADGUARD_USER}", password: "${ADGUARD_PASS}" }
-  frigate:  { url: http://192.168.1.20:5000 }
+  overseerr: { url: http://192.168.1.20:5055, key: "${OVERSEERR_KEY}" }
+  audiobookshelf: { url: http://192.168.1.20:13378, key: "${AUDIOBOOKSHELF_KEY}" }
+  # Identifiants au format utilisateur!motdepasse
+  qbittorrent: { url: http://192.168.1.20:8080, login: "${QBITTORRENT_LOGIN}" }
+  adguard:  { url: http://192.168.1.30, login: "${ADGUARD_LOGIN}" }
+  cloudflare: { account: "${CLOUDFLARE_ACCOUNTID}", tunnel: "${CLOUDFLARE_TUNNELID}", key: "${CLOUDFLARE_KEY}" }
+  # Conteneurs à ignorer : ceux qu'on arrête exprès.
+  portainer: { url: https://192.168.1.20:9443, key: "${PORTAINER_KEY}", insecure: true, ignore: [] }
+  # Frigate n'a pas de clé. Ses images passent par Preemdesk : voir « Exposition » ci-dessous.
+  frigate:  { url: http://192.168.1.20:5000, href: https://frigate.example.com }
 
+# `metric` ajoute une mesure à la carte d'un service : radarr.wanted, radarr.movies, sonarr.wanted,
+# sonarr.series, overseerr.pending, overseerr.total, audiobookshelf.books, qbittorrent.torrents,
+# plex.streams, portainer.containers, frigate.cameras, proxmox.guests, adguard.queries, adguard.blocked, cloudflare.routes
 services:
   - group: medias
     items:
@@ -51,11 +67,11 @@ layouts:
       - { type: storage,  col: 1 }
       - { type: counters, col: 2 }
       - { type: services, col: 2 }
-      - { type: traffic,  col: 2 }     # traffic | flow | diagram
+      - { type: traffic,  col: 2 }     # traffic | flow | diagram | releases
       - { type: plex-now, col: 2, row: bottom }
-      - { type: cameras,  col: 2, row: bottom, options: { cams: [cam-01, cam-02] } }
+      - { type: cameras,  col: 2, row: bottom, options: { cams: [] } }   # toutes par défaut
       - { type: terminal, col: 3 }
-      - { type: alerts,   col: 3, options: { stalledTorrentDays: 30 } }
+      - { type: alerts,   col: 3, options: { stalledTorrentDays: 30, diskPercent: 90 } }
       - { type: network,  col: 3 }
   mobile:
     widgets: [node, alerts, guests, quick-launch, terminal]

@@ -26,7 +26,7 @@
 	</div>
 
 	<div class="flex justify-around py-1">
-		{#each [{ label: 'cpu', value: data.cpu, color: 'var(--acc)', radar: true }, { label: 'ram', value: data.ram, color: 'var(--sec)', radar: false }] as ring (ring.label)}
+		{#each [{ label: 'cpu', value: data.cpu, color: 'var(--acc)' }, { label: 'ram', value: data.ram, color: 'var(--sec)' }] as ring (ring.label)}
 			<div
 				class="gauge"
 				data-search
@@ -34,7 +34,6 @@
 					ring.value
 				)}, var(--color-line-soft) 0)"
 			>
-				{#if ring.radar}<div class="radar"></div>{/if}
 				<div class="gauge-in">
 					<div>
 						<div class="font-mono text-[1.6rem] leading-tight" style="color:{ring.color}">
@@ -104,17 +103,5 @@
 		border-radius: 50%;
 		background: #000;
 		text-align: center;
-	}
-	.radar {
-		position: absolute;
-		inset: -0.45rem;
-		border: 1px dashed color-mix(in srgb, var(--sec) 60%, transparent);
-		border-radius: 50%;
-		animation: radar 14s linear infinite;
-	}
-	@keyframes radar {
-		to {
-			transform: rotate(360deg);
-		}
 	}
 </style>

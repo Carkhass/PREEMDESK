@@ -1,0 +1,189 @@
+import { eventLabel } from './frigate.js';
+
+const SUMMARY_EVERY_MS = 5 * 60 * 1000;
+const FIRST_DETECTIONS = 20;
+
+/**
+ * @typedef {{
+ *   services?: { name: string, state: string, meta: string }[],
+ *   detections?: any[],
+ *   torrents?: { total: number, downloading: number, stuck: string[] } | null,
+ *   containers?: { total: number, running: number, failing: { name: string, reason: string }[] } | null,
+ *   network?: { checks: { name: string, meta: string, ok: boolean }[], stats: { label: string, value: string }[] } | null,
+ *   streams?: { id: string, title: string, user: string }[],
+ *   node?: { name: string, cpu: number, ram: number, pressure: string } | null,
+ *   summaryAt?: number
+ * }} Snapshot
+ */
+
+/**
+ * Lignes du journal entre deux relevés : ce qui a changé, plus un bilan toutes les cinq minutes.
+ * Une source absente du relevé n'écrit rien.
+ * @param {Snapshot | null} before
+ * @param {Snapshot} now
+ * @param {number} [at] Millisecondes.
+ * @returns {{ lines: { kind: string, text: string, time?: number }[], snapshot: Snapshot }}
+ */
+export function diffEvents(before, now, at = Date.now()) {
+	/** @type {{ kind: string, text: string, time?: number }[]} */
+	const lines = [];
+	const due = !before || at - (before.summaryAt ?? 0) >= SUMMARY_EVERY_MS;
+
+	for (const service of now.services ?? []) {
+		const previous = before?.services?.find((other) => other.name === service.name);
+		if (!previous) {
+			lines.push(
+				service.state === 'off'
+					? { kind: 'alert', text: `[ping] ${service.name} ne répond pas` }
+					: { kind: 'muted', text: `[ping] ${service.name} · ${service.meta}` }
+			);
+			continue;
+		}
+		if (previous.state === service.state) continue;
+		if (service.state === 'off')
+			lines.push({ kind: 'alert', text: `[ping] ${service.name} ne répond plus` });
+		else if (service.state === 'warn')
+			lines.push({ kind: 'alert', text: `[ping] ${service.name} répond mal · ${service.meta}` });
+		else lines.push({ kind: 'ok', text: `[ping] ${service.name} de nouveau en ligne` });
+	}
+
+	const newest = before?.detections?.[0]?.start_time ?? 0;
+	const detections = (now.detections ?? [])
+		.filter((event) => event.start_time > newest)
+		.slice(0, before ? undefined : FIRST_DETECTIONS)
+		.reverse();
+	for (const event of detections) {
+		lines.push({
+			kind: 'info',
+			text: `[frigate] ${eventLabel(event)} · ${event.camera}`,
+			time: event.start_time
+		});
+	}
+
+	if (now.streams) {
+		for (const stream of now.streams) {
+			if (!before?.streams?.some((other) => other.id === stream.id)) {
+				lines.push({ kind: 'info', text: `[plex] ${stream.user} regarde ${stream.title}` });
+			}
+		}
+		for (const stream of before?.streams ?? []) {
+			if (!now.streams.some((other) => other.id === stream.id)) {
+				lines.push({ kind: 'muted', text: `[plex] fin de ${stream.title}` });
+			}
+		}
+	}
+
+	if (now.torrents && now.torrents.stuck.length !== (before?.torrents?.stuck.length ?? 0)) {
+		const count = now.torrents.stuck.length;
+		lines.push(
+			count
+				? {
+						kind: 'alert',
+						text: `[qbittorrent] ${count} téléchargement${count > 1 ? 's' : ''} bloqué${count > 1 ? 's' : ''}`
+					}
+				: { kind: 'ok', text: '[qbittorrent] plus aucun téléchargement bloqué' }
+		);
+	}
+
+	for (const container of now.containers?.failing ?? []) {
+		if (!before?.containers?.failing.some((other) => other.name === container.name)) {
+			lines.push({ kind: 'alert', text: `[portainer] ${container.name} : ${container.reason}` });
+		}
+	}
+	for (const container of before?.containers?.failing ?? []) {
+		if (now.containers && !now.containers.failing.some((other) => other.name === container.name)) {
+			lines.push({ kind: 'ok', text: `[portainer] ${container.name} va de nouveau bien` });
+		}
+	}
+
+	for (const check of now.network?.checks ?? []) {
+		const previous = before?.network?.checks.find((other) => other.name === check.name);
+		if (previous?.ok === check.ok) continue;
+		if (!check.ok)
+			lines.push({ kind: 'alert', text: `[réseau] ${check.name} en défaut · ${check.meta}` });
+		else if (previous) lines.push({ kind: 'ok', text: `[réseau] ${check.name} rétabli` });
+	}
+
+	if (due) {
+		const services = now.services ?? [];
+		if (services.length) {
+			const up = services.filter((service) => service.state === 'up').length;
+			lines.push({ kind: 'ok', text: `[ping] ${up} services en ligne sur ${services.length}` });
+		}
+		if (now.node) {
+			lines.push({
+				kind: 'muted',
+				text: `[${now.node.name.toLowerCase()}] cpu ${now.node.cpu} % · ram ${now.node.ram} % · ${now.node.pressure}`
+			});
+		}
+		const stats = now.network?.stats ?? [];
+		if (stats.length) {
+			lines.push({
+				kind: 'info',
+				text: `[adguard] ${stats.map((stat) => `${stat.label} ${stat.value}`).join(' · ')}`
+			});
+		}
+		if (now.containers) {
+			lines.push({
+				kind: 'muted',
+				text: `[portainer] ${now.containers.running} conteneurs actifs sur ${now.containers.total}`
+			});
+		}
+		if (now.torrents) {
+			lines.push({
+				kind: 'muted',
+				text: `[qbittorrent] ${now.torrents.total} torrents · ${now.torrents.downloading} en cours`
+			});
+		}
+	}
+
+	return {
+		lines,
+		snapshot: { ...now, summaryAt: due ? at : before?.summaryAt }
+	};
+}
+
+/**
+ * Textes du bandeau, à partir du dernier relevé.
+ * @param {Snapshot | null} snapshot
+ */
+export function tickerItems(snapshot) {
+	if (!snapshot) return [];
+	/** @type {string[]} */
+	const items = [];
+	const services = snapshot.services ?? [];
+	if (services.length) {
+		const up = services.filter((service) => service.state === 'up').length;
+		items.push(`services · ${up} en ligne sur ${services.length}`);
+		for (const service of services) {
+			if (service.state === 'off' || service.state === 'warn') {
+				items.push(`${service.name.toLowerCase()} · ${service.meta}`);
+			}
+		}
+	}
+	if (snapshot.node) {
+		items.push(
+			`${snapshot.node.name.toLowerCase()} · cpu ${snapshot.node.cpu} % · ram ${snapshot.node.ram} %`
+		);
+	}
+	for (const check of snapshot.network?.checks ?? []) {
+		items.push(`${check.name.toLowerCase()} · ${check.meta}`);
+	}
+	for (const stat of snapshot.network?.stats ?? []) {
+		items.push(`${stat.label} · ${stat.value}`);
+	}
+	if (snapshot.containers) {
+		items.push(
+			`conteneurs · ${snapshot.containers.running} actifs sur ${snapshot.containers.total}`
+		);
+	}
+	if (snapshot.torrents) {
+		items.push(
+			`qbittorrent · ${snapshot.torrents.total} torrents · ${snapshot.torrents.downloading} en cours`
+		);
+	}
+	items.push(
+		snapshot.streams?.length ? `plex · ${snapshot.streams.length} flux` : 'plex · aucun flux'
+	);
+	return items;
+}

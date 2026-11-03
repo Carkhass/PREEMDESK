@@ -1,5 +1,8 @@
 <script>
 	import { percent, polylinePoints } from '#lib/format.js';
+	import { glitchCard } from '#lib/fx/glitch.js';
+	import { applyAppearance } from '#lib/theme/apply.js';
+	import CardMenu from '#lib/ui/CardMenu.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import { findPeaks, peakLabels } from './peaks.js';
 
@@ -7,10 +10,47 @@
 	 * @type {{
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
-	 *   tabs?: import('svelte').Snippet
+	 *   tabs?: import('svelte').Snippet,
+	 *   options?: { range?: string }
 	 * }}
 	 */
-	let { data, status, tabs } = $props();
+	let { data, status, tabs, options = {} } = $props();
+
+	/** Durées proposées, avec leur longueur en heures. */
+	const RANGES = [
+		{ id: '1h', label: '1 H', hours: 1 },
+		{ id: '12h', label: '12 H', hours: 12 },
+		{ id: '24h', label: '24 H', hours: 24 },
+		{ id: '1w', label: '1 SEM', hours: 168 },
+		{ id: '1m', label: '1 MOIS', hours: 720 },
+		{ id: '1y', label: '1 AN', hours: 8760 }
+	];
+	const range = $derived(
+		RANGES.find((r) => r.id === (data?.range ?? options.range ?? '24h')) ?? RANGES[2]
+	);
+
+	/** @param {number} hours */
+	function ago(hours) {
+		if (hours < 2) return `${Math.round(hours * 60)}m`;
+		if (hours < 48) return `${Math.round(hours)}h`;
+		if (hours < 1440) return `${Math.round(hours / 24)}j`;
+		return `${Math.round(hours / 730)} mois`;
+	}
+
+	const axis = $derived([1, 0.75, 0.5, 0.25].map((part) => `-${ago(range.hours * part)}`));
+
+	/**
+	 * @param {MouseEvent} event
+	 * @param {string} id
+	 */
+	async function choose(event, id) {
+		const button = /** @type {HTMLElement} */ (event.currentTarget);
+		const menu = /** @type {HTMLElement} */ (button.closest('[popover]'));
+		const opener = document.querySelector(`[popovertarget="${menu.id}"]`);
+		menu.hidePopover();
+		await applyAppearance(undefined, 'trafficRange', id);
+		glitchCard(opener);
+	}
 
 	const WIDTH = 470;
 	const GRID = `M0 25H${WIDTH}M0 50H${WIDTH}M0 75H${WIDTH}M117 0V100M235 0V100M352 0V100`;
@@ -40,6 +80,9 @@
 		if (typeof seconds !== 'number') return '—';
 		const date = new Date(seconds * 1000);
 		const time = date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+		const day = date.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
+		if (range.hours >= 8760) return day;
+		if (range.hours > 24) return `${day} ${time}`;
 		return date.getDate() === new Date().getDate() ? time : `hier ${time}`;
 	}
 
@@ -59,12 +102,25 @@
 		if (!data) return null;
 		const [peak] = findPeaks(data.io);
 		if (!peak) return null;
-		const hours = Math.round(((data.io.length - 1 - peak.index) / (data.io.length - 1)) * 24);
-		return { value: peak.value, hours };
+		const position = (data.io.length - 1 - peak.index) / Math.max(1, data.io.length - 1);
+		return { value: peak.value, when: ago(position * range.hours) };
 	});
 </script>
 
-<Panel tag="TRAFIC // 24 H" {status} hasData={!!data} {tabs}>
+<Panel tag="TRAFIC" {status} hasData={!!data} {tabs}>
+	{#snippet tagAction()}
+		<CardMenu id="traffic-range" label={range.label} title="Durée du graphique : {range.label}">
+			{#each RANGES as option (option.id)}
+				<button
+					type="button"
+					class="cw-card-action text-left"
+					aria-pressed={option.id === range.id}
+					onclick={(e) => choose(e, option.id)}>{option.label}</button
+				>
+			{/each}
+		</CardMenu>
+	{/snippet}
+
 	{#snippet aside()}
 		<span class="flex flex-wrap gap-x-3 font-mono text-[.72rem]">
 			<span class="legend text-acc">cpu</span>
@@ -125,7 +181,7 @@
 		</div>
 		<div class="playhead"></div>
 		<div class="axis font-mono text-micro text-label">
-			<span>-24h</span><span>-18h</span><span>-12h</span><span>-6h</span>
+			{#each axis as tick (tick)}<span>{tick}</span>{/each}
 			<span class="text-acc">now</span>
 		</div>
 	</div>
@@ -134,7 +190,7 @@
 		{#if topPeak}
 			<span
 				>pic i/o <span class="text-pink">{percent(topPeak.value)}</span>
-				il y a {topPeak.hours} h</span
+				il y a {topPeak.when}</span
 			>
 		{:else}
 			<span>aucun pic i/o</span>

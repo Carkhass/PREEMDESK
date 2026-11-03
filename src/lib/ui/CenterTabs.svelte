@@ -8,7 +8,8 @@
 	const VIEWS = [
 		{ id: 'traffic', label: 'TRAFIC' },
 		{ id: 'flow', label: 'FLUX' },
-		{ id: 'diagram', label: 'DIAGRAMME' }
+		{ id: 'diagram', label: 'DIAGRAMME' },
+		{ id: 'releases', label: 'SORTIES' }
 	];
 
 	/**

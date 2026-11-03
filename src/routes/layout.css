@@ -262,6 +262,70 @@
 	box-shadow: 0 0 0.5rem color-mix(in srgb, var(--halo, var(--acc)) 20%, transparent);
 }
 
+/* Tout menu de réglage s'ouvre et se ferme avec ce glitch bref (voir ui/CardMenu.svelte). */
+.cw-menu {
+	transform-origin: top;
+	transition:
+		display 0.12s allow-discrete,
+		overlay 0.12s allow-discrete;
+}
+.cw-menu:popover-open {
+	animation: cw-menu-open 0.18s linear both;
+}
+.cw-menu:not(:popover-open) {
+	display: none;
+	animation: cw-menu-close 0.12s linear both;
+}
+.still .cw-menu {
+	transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+	.cw-menu {
+		transition: none;
+	}
+}
+@keyframes cw-menu-open {
+	0% {
+		opacity: 0;
+		transform: translateX(-4px) scaleY(0.2);
+		filter: drop-shadow(3px 0 0 #ff1a1a) drop-shadow(-3px 0 0 #3ad6e0);
+	}
+	35% {
+		opacity: 1;
+		transform: translateX(4px) scaleY(1);
+		clip-path: inset(20% 0 35% 0);
+	}
+	60% {
+		transform: translateX(-2px);
+		clip-path: inset(55% 0 5% 0);
+		filter: drop-shadow(-2px 0 0 #ff1a1a) drop-shadow(2px 0 0 #3ad6e0);
+	}
+	80% {
+		transform: translateX(1px);
+		clip-path: none;
+	}
+	100% {
+		transform: none;
+		filter: none;
+	}
+}
+@keyframes cw-menu-close {
+	0% {
+		opacity: 1;
+		transform: translateX(3px);
+		filter: drop-shadow(-3px 0 0 #ff1a1a) drop-shadow(3px 0 0 #3ad6e0);
+	}
+	50% {
+		transform: translateX(-3px) scaleY(0.7);
+		clip-path: inset(30% 0 30% 0);
+	}
+	100% {
+		opacity: 0;
+		transform: scaleY(0.1);
+		filter: none;
+	}
+}
+
 /* Alerte : toujours rouge, avec un halo plus marqué que la normale. */
 .cw-alert-text {
 	color: var(--color-red);
@@ -315,6 +379,17 @@
 @keyframes cw-pulse {
 	50% {
 		opacity: 0.35;
+	}
+}
+
+@keyframes cw-roll {
+	0%,
+	10% {
+		transform: translateY(0);
+	}
+	90%,
+	100% {
+		transform: translateY(var(--roll, 0));
 	}
 }
 

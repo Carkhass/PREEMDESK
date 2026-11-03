@@ -62,13 +62,13 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
 - Libellés : mono .68rem, MAJUSCULES, interlettrage .16em, `#8a8a8a`.
 
 ## Effets
-- **Glitch du logo** (`cw-tag-glitch`) : 4.6 s `steps(1)` infini, tranches `clip-path: inset()`,
+- **Glitch du logo** : rafale de 0.42 s à intervalles irréguliers (réglage `logoGlitch`, 0–100, environ toutes les 4.6 s à 50), tranches `clip-path: inset()`,
   `translate`, `drop-shadow` rouge `#ff1a1a` / cyan `#3ad6e0`. Titre avec `text-shadow` 2px rouge / -2px cyan.
-- **Artefacts** : petites barres 3px accent qui flashent (`cw-artifact`, 2.9 s).
+- **Artefacts** : traits et symboles au hasard autour du logo, à rythme irrégulier (réglage `artifacts`, 0–100).
 - **Décodage** du titre au chargement puis toutes les 20 s (`decode()`, glyphes `!<>-_\/[]{}=+*^?#01ABCDEFXYZ`).
 - **Glitch d'événement** (`cw-glitch` 0.42 s) sur un panneau quand un événement le concerne
   (ex. détection Frigate → panneau caméras) ; 0.21 s à l'appui sur un de ses boutons.
-- Anneau radar en pointillés qui tourne autour de la jauge CPU (14 s), pastilles d'état qui pulsent,
+- pastilles d'état qui pulsent,
   curseur de terminal, bandeau NET//FEED défilant (45 s), tête de lecture du graphe 24 h.
 - Scanlines : overlay optionnel de lignes horizontales, sur tous les fonds, intensité 0–100 % (défaut 0).
 - Ouverture des réglages : un trait s'élargit depuis le bouton, la fenêtre se déroule, glitchs rouge/cyan
@@ -78,6 +78,7 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
   par le texte sur les compteurs ; anneaux, barres crantées et graphiques à leur couleur. Jamais sur le cadre d'une carte ni sur les listes de texte.
 - Alerte : toujours rouge `#ff1a1a` avec un halo marqué (`cw-alert-text`, `cw-seg-alert`). Le jaune est une
   couleur de thème, jamais un niveau d'alerte.
+- Menus de réglage : toujours `CardMenu`, avec le glitch commun `cw-menu` (0.18 s à l'ouverture, 0.12 s à la fermeture).
 - Taille de l'interface : `scale`, 80–130 % (défaut 100), multiplie la taille racine.
 - Tout effet coupé si `prefers-reduced-motion` ou réglage `animations: false`.
 

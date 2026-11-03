@@ -11,8 +11,12 @@ import { THEMES } from './themes.js';
  * @property {number} cardOpacity
  * @property {number} scanlines
  * @property {number} scale
+ * @property {number} artifacts
+ * @property {number} logoGlitch
+ * @property {'1h' | '12h' | '24h' | '1w' | '1m' | '1y'} trafficRange
+ * @property {string} terminalHide Sources du terminal masquées, séparées par des virgules.
  * @property {boolean} animations
- * @property {'traffic' | 'flow' | 'diagram'} center
+ * @property {'traffic' | 'flow' | 'diagram' | 'releases'} center
  * @property {boolean} servicesXl
  * @property {boolean} centerBlock
  * @property {'status' | 'config' | 'name'} serviceSort
@@ -32,6 +36,10 @@ export const DEFAULTS = {
 	cardOpacity: 85,
 	scanlines: 0,
 	scale: 100,
+	artifacts: 50,
+	logoGlitch: 50,
+	trafficRange: '24h',
+	terminalHide: '',
 	animations: true,
 	center: 'traffic',
 	servicesXl: false,
@@ -49,13 +57,20 @@ export const CHOICES = {
 	background: ['oled', 'crt', 'neon', 'retro'],
 	horizon: ['mountains', 'city'],
 	cards: ['holo', 'glass'],
-	center: ['traffic', 'flow', 'diagram'],
+	center: ['traffic', 'flow', 'diagram', 'releases'],
+	trafficRange: ['1h', '12h', '24h', '1w', '1m', '1y'],
 	serviceSort: ['status', 'config', 'name'],
 	metricStyle: ['bars', 'chart']
 };
 
 /** @type {Record<string, [number, number]>} */
-export const RANGES = { cardOpacity: [30, 95], scanlines: [0, 100], scale: [80, 130] };
+export const RANGES = {
+	cardOpacity: [30, 95],
+	scanlines: [0, 100],
+	scale: [80, 130],
+	artifacts: [0, 100],
+	logoGlitch: [0, 100]
+};
 
 /**
  * Lit les options dans l'adresse ; toute valeur invalide retombe sur le défaut.
@@ -75,6 +90,8 @@ export function parseAppearance(params, defaults = DEFAULTS) {
 			const value = Number(raw);
 			const [min, max] = RANGES[key];
 			if (raw !== '' && Number.isFinite(value)) result[key] = Math.min(max, Math.max(min, value));
+		} else if (typeof fallback === 'string') {
+			if (/^[\p{L},]*$/u.test(raw)) result[key] = raw;
 		} else if (typeof fallback === 'boolean') {
 			if (raw === '1' || raw === '0') result[key] = raw === '1';
 		}

@@ -15,6 +15,10 @@ const Appearance = v.partial(
 		cardOpacity: range('cardOpacity'),
 		scanlines: range('scanlines'),
 		scale: range('scale'),
+		artifacts: range('artifacts'),
+		logoGlitch: range('logoGlitch'),
+		trafficRange: choice('trafficRange'),
+		terminalHide: v.pipe(v.string(), v.regex(/^[\p{L},]*$/u)),
 		center: choice('center'),
 		serviceSort: choice('serviceSort'),
 		metricStyle: choice('metricStyle'),
@@ -37,6 +41,11 @@ const Proxmox = v.object({
 	storages: v.optional(v.array(v.string()))
 });
 
+const Http = v.pipe(v.string(), v.url());
+const Secret = v.pipe(v.string(), v.nonEmpty());
+const KeyedService = v.object({ url: Http, key: Secret });
+const LoginService = v.object({ url: Http, login: Secret });
+
 const Service = v.object({
 	name: v.pipe(v.string(), v.nonEmpty()),
 	mono: v.optional(v.string()),
@@ -57,12 +66,31 @@ const Widget = v.object({
 
 export const ConfigSchema = v.object({
 	title: v.optional(v.string(), 'Preemdesk'),
+	// Image à la place du logo : adresse, ou chemin d'un fichier de `static/`.
+	logo: v.optional(v.pipe(v.string(), v.regex(/^(https?:\/\/|\/)/))),
 	locale: v.optional(v.string(), 'fr-FR'),
 	appearance: v.optional(Appearance, {}),
 	providers: v.optional(
 		v.looseObject({
 			proxmox: v.optional(Proxmox),
-			sensors: v.optional(v.object({ url: v.pipe(v.string(), v.url()) }))
+			sensors: v.optional(v.object({ url: Http })),
+			sonarr: v.optional(KeyedService),
+			radarr: v.optional(KeyedService),
+			overseerr: v.optional(KeyedService),
+			audiobookshelf: v.optional(KeyedService),
+			tautulli: v.optional(KeyedService),
+			qbittorrent: v.optional(LoginService),
+			adguard: v.optional(LoginService),
+			cloudflare: v.optional(v.object({ account: Secret, tunnel: Secret, key: Secret })),
+			portainer: v.optional(
+				v.object({
+					url: Http,
+					key: Secret,
+					insecure: v.optional(v.boolean(), false),
+					ignore: v.optional(v.array(v.string()))
+				})
+			),
+			frigate: v.optional(v.object({ url: Http, href: v.optional(Http) }))
 		}),
 		{}
 	),

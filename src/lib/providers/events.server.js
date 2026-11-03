@@ -1,0 +1,79 @@
+import { diffEvents } from './events.js';
+
+const TICK_MS = 15000;
+// Assez large pour qu'une source masquée ne vide pas le journal des autres.
+const MAX_LINES = 200;
+
+/**
+ * Journal partagé par tous les navigateurs ouverts. Sur `globalThis` : le rechargement à chaud
+ * de Vite ne doit pas lancer plusieurs relevés.
+ * @type {{
+ *   __preemdeskEvents?: {
+ *     lines: { ts: string, kind: string, text: string }[],
+ *     listeners: Set<(lines: any[]) => void>,
+ *     timer?: ReturnType<typeof setInterval>,
+ *     snapshot: import('./events.js').Snapshot | null,
+ *     revision: number,
+ *     ready: Promise<void>
+ *   }
+ * }}
+ */
+const holder = /** @type {any} */ (globalThis);
+
+function store() {
+	holder.__preemdeskEvents ??= {
+		lines: [],
+		listeners: new Set(),
+		snapshot: null,
+		revision: -1,
+		ready: Promise.resolve()
+	};
+	return holder.__preemdeskEvents;
+}
+
+/**
+ * Lance le relevé périodique, une seule fois par version de la config.
+ * @param {() => Promise<import('./events.js').Snapshot>} collect
+ * @param {number} revision
+ */
+export function startEvents(collect, revision) {
+	const state = store();
+	if (state.revision === revision && state.timer) return state.ready;
+
+	clearInterval(state.timer);
+	state.revision = revision;
+
+	async function tick() {
+		try {
+			const { lines, snapshot } = diffEvents(state.snapshot, await collect());
+			state.snapshot = snapshot;
+			if (!lines.length) return;
+			const stamped = lines.map(({ time, ...line }) => ({
+				...line,
+				ts: (time ? new Date(time * 1000) : new Date()).toLocaleTimeString('fr-FR')
+			}));
+			state.lines = [...state.lines, ...stamped].slice(-MAX_LINES);
+			for (const listener of state.listeners) listener(stamped);
+		} catch (error) {
+			console.error(`[preemdesk] journal : ${error instanceof Error ? error.message : error}`);
+		}
+	}
+
+	state.ready = tick();
+	state.timer = setInterval(tick, TICK_MS);
+	state.timer.unref?.();
+	return state.ready;
+}
+
+export const eventLines = () => store().lines;
+export const lastSnapshot = () => store().snapshot;
+
+/**
+ * @param {(lines: any[]) => void} listener
+ * @returns {() => void} Désabonnement.
+ */
+export function subscribe(listener) {
+	const { listeners } = store();
+	listeners.add(listener);
+	return () => listeners.delete(listener);
+}

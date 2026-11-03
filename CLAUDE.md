@@ -87,6 +87,7 @@ docs/
 | `alerts` | règles (ex. torrents bloqués > N jours, service down, disque > X %) |
 | `network` (ICE : tunnel, cert, DNS, pare-feu, VPN) | Cloudflare API, AdGuard `/control/stats`… |
 | `calendar` | Sonarr/Radarr `calendar` |
+| `releases` (sorties sur 14 jours : films, séries, animés) | Sonarr/Radarr `calendar` |
 | `ticker` (bandeau NET//FEED) | flux d'événements |
 
 ## Design system → `docs/design-system.md`
@@ -116,7 +117,8 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   `flow` et `diagram` : invités et statuts lus par API, liens de la topologie déclarés en config.
   Le widget `plex-now` gère 0, 1 ou plusieurs flux : grande affiche seule, puis lignes
   compactes, puis « +N ».
-- **P3** — Mode édition : glisser-déposer, redimensionner, bibliothèque de widgets,
+- **P3** — Mode édition : glisser-déposer, redimensionner, bibliothèque de widgets (dont `releases`
+  détaché du bloc central : la modularité est une des clés de l'interface),
   dispositions par résolution ; l'UI réécrit le YAML.
 - **Après P3** — Vrai terminal (xterm.js, SSH côté serveur) : widget à part, désactivé par
   défaut, cibles déclarées en config, clés côté serveur, authentification obligatoire.
@@ -129,6 +131,8 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   pour toi si tu veux. »
 - **P4** — Fond rétro animé (grille qui défile doucement, éléments latéraux), version
   mobile alignée, « mode kiosque » pour petit écran dédié.
+- **Avant P5** — Audit de rapidité et de consommation (CPU, mémoire, réseau), desktop et mobile,
+  y compris sur petite machine (type Raspberry Pi), serveur comme navigateur.
 - **P5** — Publication : i18n (FR/EN), README avec captures (dont `docs/sondes.md` et ses alternatives), licence, image Docker publique.
 
 ## Conventions
@@ -137,4 +141,5 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
 - Petits commits clairs ; ne jamais committer `config/preemdesk.yaml` ni `.env`.
 - Tests `node:test` pour la logique pure (config, règles d'alertes, formatage).
 - Tokens d'API **en lecture seule** quand le service le permet (Proxmox : rôle `PVEAuditor`).
-- Exposition : LAN uniquement par défaut (via Caddy) ; si exposé, derrière Cloudflare Access.
+- Exposition : LAN uniquement par défaut (via Caddy) ; si exposé, derrière Cloudflare Access. Tant que
+  Preemdesk n'a pas d'authentification, quiconque l'atteint voit les images des caméras.

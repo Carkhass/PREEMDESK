@@ -224,8 +224,8 @@ const DATA = {
 	},
 	'plex-now': {
 		source: 'tautulli',
-		stream: null,
-		idle: 'idle · 0 transcodage · iGPU prêt',
+		streams: [],
+		idle: 'idle · 0 transcodage',
 		upcoming: { source: 'radarr', title: 'Godzilla Minus Zero', when: 'en salle 03/11' }
 	},
 	cameras: {
@@ -278,6 +278,23 @@ const DATA = {
 			{ day: '10', title: 'Série S01E09', source: 'sonarr' },
 			{ day: '12', title: 'Film', source: 'radarr' }
 		]
+	},
+	releases: {
+		days: Array.from({ length: 14 }, (_, i) => ({
+			key: String(i),
+			weekday: ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'][i % 7],
+			day: i + 3,
+			month: 'nov',
+			today: i === 0,
+			items:
+				i % 3 === 0
+					? [{ title: 'Série S02E06', kind: 'series', ready: i === 0 }]
+					: i % 5 === 0
+						? [{ title: 'Film', kind: 'movie', ready: false }]
+						: i % 4 === 0
+							? [{ title: 'Animé S01E09', kind: 'anime', ready: false }]
+							: []
+		}))
 	},
 	ticker: {
 		items: [

@@ -13,6 +13,7 @@
 	 *   class?: string,
 	 *   aside?: import('svelte').Snippet,
 	 *   tabs?: import('svelte').Snippet,
+	 *   tagAction?: import('svelte').Snippet,
 	 *   children: import('svelte').Snippet
 	 * }}
 	 */
@@ -27,6 +28,7 @@
 		class: className = '',
 		aside,
 		tabs,
+		tagAction,
 		children
 	} = $props();
 
@@ -42,7 +44,10 @@
 >
 	{#if tag || !ready}
 		<div class="flex flex-wrap items-center gap-x-3">
-			<h2 class="cw-tag" style={tagColor ? `--tag-bg:${tagColor}` : undefined}>{tag ?? label}</h2>
+			<span class="flex items-center gap-1">
+				<h2 class="cw-tag" style={tagColor ? `--tag-bg:${tagColor}` : undefined}>{tag ?? label}</h2>
+				{#if ready}{@render tagAction?.()}{/if}
+			</span>
 			{@render tabs?.()}
 			{#if ready && aside}<div class="ml-auto min-w-0">{@render aside()}</div>{/if}
 		</div>

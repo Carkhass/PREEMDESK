@@ -28,6 +28,8 @@ import Calendar from './calendar/Component.svelte';
 import { meta as calendarMeta } from './calendar/meta.js';
 import Ticker from './ticker/Component.svelte';
 import { meta as tickerMeta } from './ticker/meta.js';
+import Releases from './releases/Component.svelte';
+import { meta as releasesMeta } from './releases/meta.js';
 
 /**
  * @typedef {object} WidgetMeta
@@ -54,5 +56,6 @@ export const WIDGETS = {
 	alerts: { meta: alertsMeta, Component: Alerts },
 	network: { meta: networkMeta, Component: Network },
 	calendar: { meta: calendarMeta, Component: Calendar },
+	releases: { meta: releasesMeta, Component: Releases },
 	ticker: { meta: tickerMeta, Component: Ticker }
 };

@@ -1,0 +1,69 @@
+<script>
+	/**
+	 * Menu d'une carte, à réutiliser pour tout nouveau réglage : il porte le glitch d'ouverture commun
+	 * et s'affiche au premier plan, hors du découpage de la carte.
+	 * @type {{
+	 *   id: string,
+	 *   label: string,
+	 *   title: string,
+	 *   children: import('svelte').Snippet
+	 * }}
+	 */
+	let { id, label, title, children } = $props();
+
+	/** @type {HTMLElement | undefined} */
+	let button = $state();
+	/** @type {HTMLElement | undefined} */
+	let menu = $state();
+
+	function place() {
+		if (!button || !menu) return;
+		const box = button.getBoundingClientRect();
+		const room = document.documentElement.clientWidth - menu.offsetWidth - 8;
+		menu.style.top = `${box.bottom + 4}px`;
+		menu.style.left = `${Math.max(8, Math.min(box.left, room))}px`;
+	}
+</script>
+
+<button
+	bind:this={button}
+	type="button"
+	class="cw-card-action"
+	data-active
+	popovertarget={id}
+	aria-label={title}>{label} ▾</button
+>
+<div
+	bind:this={menu}
+	{id}
+	popover
+	class="menu cw-menu"
+	role="group"
+	aria-label={title}
+	onbeforetoggle={place}
+	ontoggle={place}
+>
+	{@render children()}
+</div>
+
+<style>
+	.menu {
+		position: fixed;
+		inset: auto;
+		margin: 0;
+		padding: 0.3rem;
+		overflow: visible;
+		border: 1px solid var(--acc);
+		background: #08080c;
+		color: var(--color-ink);
+		box-shadow: 0 0 0.8rem color-mix(in srgb, var(--acc) 30%, transparent);
+	}
+	.menu:popover-open {
+		display: flex;
+		flex-direction: column;
+	}
+	/* Dans un en-tête, ces boutons débordent sur la marge ; dans une liste, ils se chevaucheraient. */
+	.menu :global(.cw-card-action) {
+		margin-block: 0;
+	}
+</style>

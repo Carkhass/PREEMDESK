@@ -32,8 +32,18 @@ export function gridColumns(columns) {
  * @returns {Column[]}
  */
 export function resolveLayout(layout, appearance) {
-	const { center, centerBlock, servicesXl, serviceSort, metricStyle, counters, terminal, cameras } =
-		appearance;
+	const {
+		center,
+		centerBlock,
+		servicesXl,
+		serviceSort,
+		metricStyle,
+		trafficRange,
+		terminalHide,
+		counters,
+		terminal,
+		cameras
+	} = appearance;
 
 	/** @type {Column[]} */
 	const columns = layout.columns.map(() => ({ main: [], bottom: [] }));
@@ -56,6 +66,8 @@ export function resolveLayout(layout, appearance) {
 			options.expand = !centerBlock;
 		}
 		if (type === 'node') options.chart = metricStyle === 'chart';
+		if (type === 'traffic') options.range = trafficRange;
+		if (type === 'terminal') options.hide = terminalHide;
 		// Services agrandis et bloc central ensemble : les compteurs cèdent de la hauteur.
 		if (type === 'counters') options.compact = servicesXl && centerBlock;
 		if (type === 'terminal' && !terminal) type = 'calendar';
