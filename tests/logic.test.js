@@ -28,6 +28,7 @@ import {
 	severityOf,
 	stuckTorrentsAlert
 } from '#lib/providers/alerts.js';
+import { contrastOnBlack, oklabDistance } from '#lib/theme/color.js';
 import { heartbeat } from '#lib/fx/ecg.js';
 import { buildDiagram, buildFlow, stateOf } from '#lib/providers/topology.js';
 import { diffEvents, tickerItems } from '#lib/providers/events.js';
@@ -1085,4 +1086,26 @@ test("alertes : ce qui se dégrade est marqué, ce qui est tombé ne l'est pas",
 	assert.equal(warn('service:Mort'), false);
 	assert.equal(warn('disk:sature'), false);
 	assert.equal(warn('source:proxmox'), false);
+});
+
+test("palette des thèmes : lisible sur noir, séries distinctes, loin des couleurs d'état", () => {
+	const STATES = { rouge: ['#ff1a1a', 0.15], orange: ['#ff9f1c', 0.15], vert: ['#7ad46a', 0.12] };
+	for (const [name, theme] of Object.entries(THEMES)) {
+		const series = [theme.acc, theme.sec, ...theme.data];
+		for (const color of [...series, ...(theme.stops ?? [])]) {
+			assert.ok(contrastOnBlack(color) >= 4.5, `${name} ${color} : contraste`);
+			for (const [state, [value, min]] of Object.entries(STATES)) {
+				const distance = oklabDistance(color, /** @type {string} */ (value));
+				assert.ok(
+					distance >= /** @type {number} */ (min),
+					`${name} ${color} trop proche du ${state}`
+				);
+			}
+		}
+		series.forEach((a, i) =>
+			series.slice(i + 1).forEach((b) => {
+				assert.ok(oklabDistance(a, b) >= 0.15, `${name} : ${a} et ${b} se confondent`);
+			})
+		);
+	}
 });

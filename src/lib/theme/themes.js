@@ -3,6 +3,7 @@
  * @property {string} acc Accent.
  * @property {string} sec Secondaire.
  * @property {[string, string, string] | null} stops Dégradé de l'accent, ou uni.
+ * @property {[string, string]} data Troisième et quatrième couleurs de données, après acc et sec.
  * @property {string} [grid] Couleur imposée à la grille du fond néon.
  * @property {boolean} [sky] Ciel rose derrière la grille néon.
  * @property {{ sun: [string, string, string], sky1: string, sky2: string, grid: string }} retro
@@ -14,6 +15,7 @@ export const THEMES = {
 		acc: '#fcee0a',
 		sec: '#3ad6e0',
 		stops: null,
+		data: ['#b28dff', '#ff6ec7'],
 		retro: {
 			sun: ['#fcee0a', '#ff8a1f', '#ff2a8a'],
 			sky1: '#2a0a3d',
@@ -25,6 +27,7 @@ export const THEMES = {
 		acc: '#3ad6e0',
 		sec: '#fcee0a',
 		stops: null,
+		data: ['#b28dff', '#ff6ec7'],
 		retro: {
 			sun: ['#3ad6e0', '#9a6cff', '#ff2a8a'],
 			sky1: '#08143a',
@@ -33,20 +36,22 @@ export const THEMES = {
 		}
 	},
 	rose: {
-		acc: '#ff2a8a',
+		acc: '#ff55a8',
 		sec: '#3ad6e0',
 		stops: null,
+		data: ['#b28dff', '#fcee0a'],
 		retro: {
 			sun: ['#fcee0a', '#ff8a1f', '#ff2a8a'],
 			sky1: '#2a0636',
 			sky2: '#8a1350',
-			grid: '#ff2a8a'
+			grid: '#ff55a8'
 		}
 	},
 	signature: {
 		acc: '#9a6cff',
 		sec: '#3ad6e0',
-		stops: ['#3ad6e0', '#9a6cff', '#ff2a8a'],
+		stops: ['#3ad6e0', '#9a6cff', '#ff55a8'],
+		data: ['#ff6ec7', '#fcee0a'],
 		retro: {
 			sun: ['#3ad6e0', '#9a6cff', '#ff2a8a'],
 			sky1: '#140a3a',
@@ -55,15 +60,16 @@ export const THEMES = {
 		}
 	},
 	synthwave: {
-		acc: '#ee227d',
+		acc: '#ff71ce',
 		sec: '#30c0b7',
-		stops: ['#fd8083', '#ee227d', '#30c0b7'],
+		stops: ['#ff71ce', '#c77dff', '#30c0b7'],
+		data: ['#a98bff', '#e6e9ff'],
 		grid: '#30c0b7',
 		sky: true,
 		retro: {
-			sun: ['#ffd36e', '#fd8083', '#ee227d'],
-			sky1: '#2a0640',
-			sky2: '#8a1f6a',
+			sun: ['#ffd36e', '#ff71ce', '#a855f7'],
+			sky1: '#1f0640',
+			sky2: '#6a1f8a',
 			grid: '#30c0b7'
 		}
 	}
@@ -95,7 +101,8 @@ export function neonStops(theme) {
  */
 export function themeVars(name) {
 	const theme = THEMES[name] ?? THEMES.signature;
-	return `--acc:${theme.acc};--sec:${theme.sec};--acc-fill:${accentFill(theme)}`;
+	const [third, fourth] = theme.data;
+	return `--acc:${theme.acc};--sec:${theme.sec};--d3:${third};--d4:${fourth};--acc-fill:${accentFill(theme)}`;
 }
 
 /**

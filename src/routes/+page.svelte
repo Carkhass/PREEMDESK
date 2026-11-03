@@ -310,6 +310,8 @@
 		scanlines={appearance.scanlines}
 	/>
 
+	<a class="skip font-mono" href="#desk">Aller au tableau de bord</a>
+
 	<div class="shell">
 		<Header
 			title={data.title}
@@ -340,7 +342,7 @@
 			</div>
 		{/if}
 
-		<main class="desk" style="--grid-columns:{data.gridColumns}">
+		<main id="desk" tabindex="-1" class="desk" style="--grid-columns:{data.gridColumns}">
 			{#each data.columns as column, c (c)}
 				<div class="column">
 					{#each column.main as slot (slot.type)}
@@ -429,11 +431,29 @@
 		color: var(--color-bright);
 		font-size: 0.72rem;
 	}
+	.skip {
+		position: fixed;
+		top: 0.5rem;
+		left: 0.5rem;
+		z-index: 40;
+		padding: 0.7rem 1rem;
+		background: #000;
+		color: var(--color-bright);
+		outline: 2px solid var(--sec);
+		transform: translateY(-200%);
+	}
+	.skip:focus {
+		transform: none;
+	}
 	.config-errors {
 		padding: 0.6rem 0.9rem;
 		border: 1px solid var(--color-red);
 		background: #000;
 		color: var(--color-bright);
+	}
+	/* Cible du lien d'évitement : le focus y passe sans encadrer tout le tableau. */
+	.desk:focus {
+		outline: none;
 	}
 	.desk {
 		flex: 1;

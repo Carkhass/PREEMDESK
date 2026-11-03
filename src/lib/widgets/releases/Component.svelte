@@ -14,7 +14,7 @@
 	const KINDS = [
 		{ id: 'movie', label: 'films', color: 'var(--acc)' },
 		{ id: 'series', label: 'séries', color: 'var(--sec)' },
-		{ id: 'anime', label: 'animés', color: 'var(--color-pink)' }
+		{ id: 'anime', label: 'animés', color: 'var(--d3)' }
 	];
 	/** @param {string} kind */
 	const colorOf = (kind) => KINDS.find((k) => k.id === kind)?.color ?? 'var(--acc)';

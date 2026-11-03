@@ -179,23 +179,25 @@
 	{#if demoLabel}<span class="demo font-mono text-micro">{demoLabel}</span>{/if}
 
 	<div class="tools ml-auto">
-		<label class="search">
-			<span class="font-mono text-[.8rem] text-acc" aria-hidden="true">&gt;_</span>
-			<span class="sr-only">Rechercher dans le tableau de bord</span>
-			<input
-				type="search"
-				placeholder="jack in // recherche…"
-				class="font-mono"
-				bind:value={query}
-				onkeydown={(e) => {
-					if (e.key === 'Enter') onsearch();
-					if (e.key === 'Escape') query = '';
-				}}
-			/>
+		<div class="search">
+			<label class="contents">
+				<span class="font-mono text-[.8rem] text-acc" aria-hidden="true">&gt;_</span>
+				<span class="sr-only">Rechercher dans le tableau de bord</span>
+				<input
+					type="search"
+					placeholder="jack in // recherche…"
+					class="font-mono"
+					bind:value={query}
+					onkeydown={(e) => {
+						if (e.key === 'Enter') onsearch();
+						if (e.key === 'Escape') query = '';
+					}}
+				/>
+			</label>
 			<span class="font-mono text-micro whitespace-nowrap text-label" role="status">
 				{#if searchCount !== null}{searchCount || 'aucun'} résultat{searchCount > 1 ? 's' : ''}{/if}
 			</span>
-		</label>
+		</div>
 		<button type="button" class="gear" popovertarget="appearance" aria-label="Réglages d'apparence">
 			<svg
 				width="18"

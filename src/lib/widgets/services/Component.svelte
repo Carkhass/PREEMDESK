@@ -19,8 +19,8 @@
 	const GROUPS = [
 		{ id: 'medias', label: 'médias', color: 'var(--acc)' },
 		{ id: 'maison', label: 'maison', color: 'var(--sec)' },
-		{ id: 'infra', label: 'infra', color: 'var(--color-violet)' },
-		{ id: 'outils', label: 'outils', color: 'var(--color-green)' }
+		{ id: 'infra', label: 'infra', color: 'var(--d3)' },
+		{ id: 'outils', label: 'outils', color: 'var(--d4)' }
 	];
 	const STATES = {
 		up: 'var(--color-green)',

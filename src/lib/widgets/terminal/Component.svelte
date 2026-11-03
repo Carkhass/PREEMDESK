@@ -39,9 +39,9 @@
 
 	/** @type {Record<string, string>} */
 	const KINDS = {
-		cmd: 'var(--color-yellow)',
+		cmd: 'var(--d4)',
 		ok: 'var(--color-green)',
-		info: 'var(--color-cyan)',
+		info: 'var(--sec)',
 		alert: '#ff5a5a',
 		muted: 'var(--color-label)'
 	};
@@ -76,7 +76,7 @@
 		<span class="font-mono text-[.7rem] text-label">{data.host}</span>
 	{/snippet}
 
-	<div class="log font-mono" role="log" aria-label="Journal des événements">
+	<div class="log font-mono" role="log" aria-live="off" aria-label="Journal des événements">
 		{#each lines as line, i (`${line.ts}-${i}`)}
 			<div class="truncate" data-search>
 				<span class="text-label">{line.ts}</span>

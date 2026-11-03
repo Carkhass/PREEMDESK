@@ -59,7 +59,7 @@
 	const labels = $derived(
 		data
 			? peakLabels([
-					{ values: data.io, color: 'var(--color-pink)' },
+					{ values: data.io, color: 'var(--d3)' },
 					{ values: data.cpu, color: 'var(--acc)' },
 					{ values: data.ram, color: 'var(--sec)' }
 				])
@@ -73,6 +73,25 @@
 		const box = /** @type {HTMLElement} */ (event.currentTarget).getBoundingClientRect();
 		const position = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
 		hovered = Math.round(position * (data.cpu.length - 1));
+	}
+
+	/**
+	 * Au clavier, les flèches déplacent le même curseur que la souris.
+	 * @param {KeyboardEvent} event
+	 */
+	function onkey(event) {
+		const last = data.cpu.length - 1;
+		const current = hovered ?? last;
+		/** @type {Record<string, number>} */
+		const targets = {
+			ArrowLeft: Math.max(0, current - 1),
+			ArrowRight: Math.min(last, current + 1),
+			Home: 0,
+			End: last
+		};
+		if (!(event.key in targets)) return;
+		event.preventDefault();
+		hovered = targets[event.key];
 	}
 
 	/** @param {number | null | undefined} seconds */
@@ -150,16 +169,26 @@
 			<polyline
 				points={polylinePoints(data.io, WIDTH)}
 				fill="none"
-				stroke="var(--color-pink)"
+				stroke="var(--d3)"
 				stroke-width="1.5"
 				vector-effect="non-scaling-stroke"
 			/>
 		</svg>
 		<div
 			class="plot"
-			role="presentation"
+			role="slider"
+			tabindex="0"
+			aria-label="Lecture du graphique"
+			aria-valuemin="0"
+			aria-valuemax={data.cpu.length - 1}
+			aria-valuenow={hovered ?? data.cpu.length - 1}
+			aria-valuetext={reading
+				? `${reading.time} : cpu ${reading.cpu}, ram ${reading.ram}, pression ${reading.io}`
+				: 'Déplacer avec les flèches'}
 			onpointermove={onmove}
 			onpointerleave={() => (hovered = null)}
+			onkeydown={onkey}
+			onblur={() => (hovered = null)}
 		>
 			{#each labels as label (label.key)}
 				<span class="dot" style="left:{label.x}%;top:{label.y}%;--c:{label.color}"></span>

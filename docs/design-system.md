@@ -79,6 +79,8 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
 - Alerte : toujours rouge `#ff1a1a` avec un halo marqué (`cw-alert-text`, `cw-seg-alert`). Le jaune est une
   couleur de thème, jamais un niveau d'alerte.
 - Menus de réglage : toujours `CardMenu`, avec le glitch commun `cw-menu` (0.18 s à l'ouverture, 0.12 s à la fermeture).
+- Séries de données : `--acc`, `--sec`, `--d3`, `--d4`, définies par thème. Le test `palette des thèmes` vérifie le
+  contraste sur noir (≥ 4,5:1) et la distance OKLab entre elles et avec le rouge, l'orange et le vert d'état.
 - Rouge réservé à ce qui est tombé ou critique ; orange (`--color-warn`) pour ce qui se dégrade. Réglage `effects` :
   `permanent`, ou `state` (points sains fixes, logo animé seulement pendant un incident non vu).
 - Alerte critique : onglet rouge qui descend du haut, seul son halo respire, avec les bords de l'écran au même
@@ -91,6 +93,6 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
 ## Grille et responsive
 - Desktop : 3 colonnes `24rem | 1fr | 26rem`, hauteur `100vh` moins en-tête et bandeau, gap 1rem.
 - Taille racine : 16 px (1080p) · 14 px (≤1700 px de large ou ≤1050 px de haut) ·
-  19.2 px (≥2400×1300, 1440p) · 28.8 px (≥3400×1950, 4K).
+  19.2 px (≥2400×1200, 1440p) · 28.8 px (≥3400×1950, 4K).
 - < 1180 px : une colonne, défilement. Mobile : anneaux sur une ligne, invités 3×2,
   lancement rapide 4 colonnes, mini-terminal, barre d'onglets en bas (maquette Mobile à aligner sur v0.4).

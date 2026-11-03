@@ -19,13 +19,13 @@
 	--color-warn: #ff9f1c;
 	--color-cyan: #3ad6e0;
 	--color-green: #7ad46a;
-	--color-pink: #ff2a8a;
+	--color-pink: #ff55a8;
 	--color-violet: #9a6cff;
 
 	--font-display: 'Rajdhani', ui-sans-serif, system-ui, sans-serif;
 	--font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
-	--text-micro: 0.66rem;
+	--text-micro: 0.72rem;
 	--text-data: 0.75rem;
 }
 
@@ -51,7 +51,7 @@
 			--base: 14px;
 		}
 	}
-	@media (min-width: 2400px) and (min-height: 1300px) {
+	@media (min-width: 2400px) and (min-height: 1200px) {
 		html {
 			--base: 19.2px;
 		}

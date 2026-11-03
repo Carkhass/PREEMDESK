@@ -51,6 +51,9 @@
 		white-space: nowrap;
 		animation: marquee 45s linear infinite;
 	}
+	.ticker:hover .marquee {
+		animation-play-state: paused;
+	}
 	@keyframes marquee {
 		to {
 			transform: translateX(calc(-50% - 1.5rem));
