@@ -2,11 +2,17 @@
 	import { barWidth } from '#lib/format.js';
 	import Panel from '#lib/ui/Panel.svelte';
 
-	/** @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading' }} */
-	let { data, status } = $props();
+	/**
+	 * @type {{
+	 *   data: any,
+	 *   status: 'ok' | 'warn' | 'down' | 'loading',
+	 *   tabs?: import('svelte').Snippet
+	 * }}
+	 */
+	let { data, status, tabs } = $props();
 </script>
 
-<Panel tag="CONFIG // HOMELAB" {status} hasData={!!data}>
+<Panel tag="CONFIG // HOMELAB" {status} hasData={!!data} {tabs}>
 	{#snippet aside()}
 		<span class="font-mono text-[.7rem] text-label">{data.subnet}</span>
 	{/snippet}
@@ -18,7 +24,7 @@
 				<div class="font-bold text-bright">{data.wan.name}</div>
 				<div class="font-mono text-micro text-label">{data.wan.meta}</div>
 			</div>
-			<div class="mx-auto h-4 w-0.5 bg-sec"></div>
+			<div class="mx-auto h-2 w-0.5 bg-sec"></div>
 			<div class="cw-box !px-2.5 !py-1.5" style="border-color:var(--sec)">
 				<div class="cw-label">{data.router.label}</div>
 				<div class="font-bold text-bright">{data.router.name}</div>

@@ -19,8 +19,13 @@
 
 {#if background === 'crt'}
 	<div class="layer" aria-hidden="true">
-		<div class="layer crt"></div>
+		<div
+			class="layer"
+			style="background:radial-gradient(ellipse 70% 60% at 50% 45%, color-mix(in srgb, {stops[1]} 16%, #000), #000 72%)"
+		></div>
+		<div class="layer grille"></div>
 		<div class="roll"></div>
+		<div class="layer tube"></div>
 	</div>
 {:else if background === 'neon'}
 	<div class="layer" aria-hidden="true">
@@ -129,13 +134,18 @@
 		pointer-events: none;
 		overflow: hidden;
 	}
-	.crt {
+	/* Tube cathodique : phosphores verticaux. Les lignes horizontales restent aux scanlines. */
+	.grille {
 		background-image: repeating-linear-gradient(
-			0deg,
-			rgba(255, 255, 255, 0.06) 0 1px,
-			transparent 1px 3px
+			90deg,
+			rgba(255, 60, 60, 0.07) 0 1px,
+			rgba(60, 255, 120, 0.07) 1px 2px,
+			rgba(70, 110, 255, 0.07) 2px 3px
 		);
-		mask-image: radial-gradient(ellipse at center, #000 25%, rgba(0, 0, 0, 0.15) 85%);
+		mask-image: radial-gradient(ellipse at center, #000 30%, transparent 85%);
+	}
+	.tube {
+		box-shadow: inset 0 0 14vmin 3vmin #000;
 	}
 	.roll {
 		position: absolute;

@@ -1,7 +1,7 @@
 /**
  * @typedef {{ type: string, col: number, row?: 'bottom', options?: Record<string, unknown> }} SlotConfig
  * @typedef {{ columns: string[], widgets: SlotConfig[], mobile: string[] }} LayoutConfig
- * @typedef {{ type: string, options: Record<string, unknown>, order: number }} Slot
+ * @typedef {{ type: string, options: Record<string, unknown>, order: number, center: boolean }} Slot
  * @typedef {{ main: Slot[], bottom: Slot[] }} Column
  */
 
@@ -21,21 +21,31 @@ export function resolveLayout(layout, appearance) {
 	for (const slot of layout.widgets) {
 		let { type } = slot;
 		const options = { ...slot.options };
+		let isCenter = false;
 
 		if (type === 'counters' && !counters) continue;
 		if (type === 'cameras' && !cameras) continue;
 		if (type === 'traffic') {
 			if (center === 'services-xl') continue;
 			type = center;
+			isCenter = true;
 		}
-		if (type === 'services' && center === 'services-xl') options.xl = true;
+		if (type === 'services' && center === 'services-xl') {
+			options.xl = true;
+			isCenter = true;
+		}
 		if (type === 'terminal' && !terminal) type = 'calendar';
 
 		const position = layout.mobile.indexOf(type);
 		const order = position === -1 ? layout.mobile.length : position;
 		const column = columns[slot.col - 1];
 		if (!column) continue;
-		(slot.row === 'bottom' ? column.bottom : column.main).push({ type, options, order });
+		(slot.row === 'bottom' ? column.bottom : column.main).push({
+			type,
+			options,
+			order,
+			center: isCenter
+		});
 	}
 	return columns;
 }

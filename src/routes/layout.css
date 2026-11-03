@@ -20,8 +20,6 @@
 	--color-green: #7ad46a;
 	--color-pink: #ff2a8a;
 	--color-violet: #9a6cff;
-	--color-acc: var(--acc);
-	--color-sec: var(--sec);
 
 	--font-display: 'Rajdhani', ui-sans-serif, system-ui, sans-serif;
 	--font-mono: 'JetBrains Mono', ui-monospace, monospace;
@@ -30,10 +28,17 @@
 	--text-data: 0.75rem;
 }
 
+/* `inline` : le thème pose --acc et --sec sous la racine, ces variables n'y existent pas. */
+@theme inline {
+	--color-acc: var(--acc);
+	--color-sec: var(--sec);
+}
+
 @layer base {
 	/* Échelle : tout est en rem, la taille racine suit l'écran. */
 	html {
-		font-size: 16px;
+		--base: 16px;
+		font-size: calc(var(--base) * var(--ui-scale, 1));
 		/* Rampe de contrôle pour les cibles tactiles : jamais sous 44 px. */
 		--hit: max(2.75rem, 44px);
 		--cut: 0.75rem;
@@ -42,22 +47,22 @@
 	}
 	@media (max-width: 1700px), (max-height: 960px) {
 		html {
-			font-size: 14px;
+			--base: 14px;
 		}
 	}
 	@media (min-width: 2400px) and (min-height: 1300px) {
 		html {
-			font-size: 21.3px;
+			--base: 21.3px;
 		}
 	}
 	@media (min-width: 3400px) and (min-height: 1900px) {
 		html {
-			font-size: 32px;
+			--base: 32px;
 		}
 	}
 	@media (max-width: 1180px) {
 		html {
-			font-size: 16px;
+			--base: 16px;
 		}
 	}
 	* {

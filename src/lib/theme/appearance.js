@@ -10,6 +10,7 @@ import { THEMES } from './themes.js';
  * @property {'holo' | 'glass'} cards
  * @property {number} cardOpacity
  * @property {number} scanlines
+ * @property {number} scale
  * @property {boolean} animations
  * @property {'traffic' | 'flow' | 'diagram' | 'services-xl'} center
  * @property {boolean} counters
@@ -26,6 +27,7 @@ export const DEFAULTS = {
 	// Sous 85 %, les libellés passent sous 4.5:1 là où le soleil rétro est le plus clair.
 	cardOpacity: 85,
 	scanlines: 0,
+	scale: 100,
 	animations: true,
 	center: 'traffic',
 	counters: true,
@@ -43,7 +45,7 @@ const CHOICES = {
 };
 
 /** @type {Record<string, [number, number]>} */
-const RANGES = { cardOpacity: [30, 95], scanlines: [0, 100] };
+const RANGES = { cardOpacity: [30, 95], scanlines: [0, 100], scale: [80, 130] };
 
 /**
  * Lit les options dans l'adresse ; toute valeur invalide retombe sur le défaut.

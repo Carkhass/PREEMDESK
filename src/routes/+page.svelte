@@ -6,6 +6,7 @@
 	import { themeVars } from '#lib/theme/themes.js';
 	import Background from '#lib/theme/Background.svelte';
 	import AppearancePanel from '#lib/ui/AppearancePanel.svelte';
+	import CenterTabs from '#lib/ui/CenterTabs.svelte';
 	import Header from '#lib/ui/Header.svelte';
 	import { WIDGETS } from '#lib/widgets/registry.js';
 	import { filterServices } from '#lib/widgets/services/filter.js';
@@ -52,7 +53,14 @@
 
 <svelte:head>
 	<title>{data.title} · Preemdesk</title>
+	{#if appearance.scale !== 100}
+		{@html `<style>:root{--ui-scale:${appearance.scale / 100}}</style>`}
+	{/if}
 </svelte:head>
+
+{#snippet centerTabs()}
+	<CenterTabs {appearance} />
+{/snippet}
 
 <div class="desktop" class:still={!appearance.animations} style={rootStyle}>
 	<Background
@@ -80,14 +88,15 @@
 						{@const { Component, meta } = WIDGETS[slot.type]}
 						<div
 							class="slot"
-							class:fill={meta.fill || slot.options.xl}
-							class:shrink={meta.shrink}
+							class:fill={meta.fill}
+							class:grow={slot.options.xl}
 							style="--order:{slot.order}"
 						>
 							<Component
 								{...widgetProps(slot.type)}
 								options={slot.options}
 								filter={{ section, query }}
+								tabs={slot.center ? centerTabs : undefined}
 							/>
 						</div>
 					{/each}
@@ -111,20 +120,18 @@
 </div>
 
 <style>
-	/* Desktop : tout tient dans la hauteur de l'écran, sans défilement. */
+	/* Desktop : le bloc extensible absorbe la hauteur de l'écran. S'il n'en reste plus
+	   (petit écran, grande taille d'interface), la page défile : rien n'est coupé. */
 	.desktop {
 		position: relative;
 		display: flex;
 		flex-direction: column;
-		height: 100dvh;
-		min-height: 52rem;
-		overflow: hidden;
+		min-height: 100dvh;
 	}
 	.shell {
 		position: relative;
 		z-index: 2;
 		flex: 1;
-		min-height: 0;
 		display: flex;
 		flex-direction: column;
 		gap: 1rem;
@@ -132,7 +139,6 @@
 	}
 	.desk {
 		flex: 1;
-		min-height: 0;
 		display: grid;
 		grid-template-columns: var(--grid-columns);
 		gap: 1rem;
@@ -151,13 +157,13 @@
 		min-width: 0;
 		min-height: 0;
 	}
-	/* Sur petit écran, ce widget cède de la hauteur et défile à l'intérieur. */
-	.slot.shrink {
-		flex: 0 1 auto;
-	}
 	.slot.fill {
 		flex: 1 1 0;
 		min-height: 12rem;
+	}
+	/* Prend la place libre sans jamais passer sous la hauteur de son contenu. */
+	.slot.grow {
+		flex: 1 0 auto;
 	}
 	.bottom {
 		flex: none;
@@ -171,11 +177,6 @@
 
 	/* Sous 1180 px : une seule colonne qui défile, dans l'ordre mobile de la config. */
 	@media (max-width: 1180px) {
-		.desktop {
-			height: auto;
-			min-height: 100dvh;
-			overflow: visible;
-		}
 		.desk {
 			display: flex;
 			flex-direction: column;
@@ -188,7 +189,7 @@
 			order: var(--order);
 		}
 		.slot.fill,
-		.slot.shrink {
+		.slot.grow {
 			flex: none;
 		}
 	}

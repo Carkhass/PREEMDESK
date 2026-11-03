@@ -11,6 +11,7 @@ appearance:
   cards: holo             # holo | glass
   cardOpacity: 85         # 30–95 ; en dessous, contraste < 4.5:1 sur le soleil rétro
   scanlines: 0            # 0–100
+  scale: 100              # taille de l'interface, 80–130
   animations: true
 
 providers:

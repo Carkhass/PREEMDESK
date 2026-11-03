@@ -35,7 +35,6 @@ import { meta as tickerMeta } from './ticker/meta.js';
  * @property {string} title
  * @property {{ min: { w: number, h: number }, default: { w: number, h: number } }} size Cases de grille.
  * @property {boolean} fill Occupe la hauteur restante de sa colonne.
- * @property {boolean} [shrink] Peut céder de la hauteur et défiler à l'intérieur.
  * @property {Record<string, unknown>} options Options et valeurs par défaut.
  */
 

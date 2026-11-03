@@ -1,6 +1,5 @@
 <script>
-	import { goto } from '$app/navigation';
-	import { appearanceQuery } from '#lib/theme/appearance.js';
+	import { applyAppearance } from '#lib/theme/apply.js';
 	import { THEMES } from '#lib/theme/themes.js';
 
 	/** @type {{ appearance: import('#lib/theme/appearance.js').Appearance }} */
@@ -38,19 +37,10 @@
 				['holo', 'holo'],
 				['glass', 'verre']
 			]
-		},
-		{
-			key: 'center',
-			label: 'Bloc central',
-			options: [
-				['traffic', 'trafic'],
-				['flow', 'flux'],
-				['diagram', 'diagramme'],
-				['services-xl', 'services XL']
-			]
 		}
 	];
 	const RANGES = [
+		{ key: 'scale', label: "Taille de l'interface", min: 80, max: 130, step: 5 },
 		{ key: 'cardOpacity', label: 'Opacité des cartes', min: 30, max: 95, step: 5 },
 		{ key: 'scanlines', label: 'Scanlines', min: 0, max: 100, step: 5 }
 	];
@@ -66,8 +56,7 @@
 	 * @param {string | number | boolean} value
 	 */
 	function update(key, value) {
-		const query = appearanceQuery({ ...appearance, [key]: value });
-		goto(query ? `?${query}` : '?', { replaceState: true });
+		applyAppearance(appearance, key, value);
 	}
 
 	/** @param {string} key */
@@ -86,18 +75,26 @@
 	</div>
 
 	{#each CHOICES as choice (choice.key)}
-		<label class="field">
-			<span class="cw-label">{choice.label}</span>
-			<select
-				class="control"
-				value={read(choice.key)}
-				onchange={(e) => update(choice.key, e.currentTarget.value)}
-			>
-				{#each choice.options as [value, text] (value)}
-					<option {value}>{text}</option>
-				{/each}
-			</select>
-		</label>
+		{#if choice.key !== 'horizon' || appearance.background === 'retro'}
+			<fieldset class="field">
+				<legend class="cw-label">{choice.label}</legend>
+				<div class="choices">
+					{#each choice.options as [value, text] (value)}
+						<label class="choice">
+							<input
+								class="sr-only"
+								type="radio"
+								name={choice.key}
+								{value}
+								checked={read(choice.key) === value}
+								onchange={() => update(choice.key, value)}
+							/>
+							<span>{text}</span>
+						</label>
+					{/each}
+				</div>
+			</fieldset>
+		{/if}
 	{/each}
 
 	{#each RANGES as range (range.key)}
@@ -143,7 +140,11 @@
 		border: 0;
 		overflow-y: auto;
 		color: var(--color-ink);
-		--card-bg: rgb(0 0 0 / 0.94);
+		--card-bg: #08080c;
+	}
+	/* Liseré d'accent : le panneau se détache des cartes qu'il recouvre. */
+	.appearance::before {
+		background: var(--acc);
 	}
 	.appearance:not(:popover-open) {
 		display: none;
@@ -152,15 +153,45 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.3rem;
+		margin: 0;
+		padding: 0;
+		border: 0;
 	}
-	.control {
+	.field legend {
+		padding: 0 0 0.3rem;
+	}
+	.choices {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.3rem;
+	}
+	.choice {
+		flex: 1 1 auto;
+		cursor: pointer;
+	}
+	.choice span {
+		display: grid;
+		place-items: center;
 		min-height: var(--hit);
 		padding: 0 0.6rem;
-		background: #000;
 		border: 1px solid var(--color-line);
-		color: var(--color-bright);
+		color: var(--color-ink);
 		font-family: var(--font-mono);
-		font-size: 0.8rem;
+		font-size: 0.75rem;
+	}
+	.choice:hover span {
+		border-color: var(--color-label);
+		color: #fff;
+	}
+	.choice input:checked + span {
+		border-color: transparent;
+		background: var(--acc-fill);
+		color: #000;
+		font-weight: 700;
+	}
+	.choice input:focus-visible + span {
+		outline: 2px solid var(--sec);
+		outline-offset: 2px;
 	}
 	.range,
 	.toggle input {

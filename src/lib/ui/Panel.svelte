@@ -12,6 +12,7 @@
 	 *   glitch?: boolean,
 	 *   class?: string,
 	 *   aside?: import('svelte').Snippet,
+	 *   tabs?: import('svelte').Snippet,
 	 *   children: import('svelte').Snippet
 	 * }}
 	 */
@@ -25,6 +26,7 @@
 		glitch = false,
 		class: className = '',
 		aside,
+		tabs,
 		children
 	} = $props();
 
@@ -39,9 +41,10 @@
 	aria-busy={status === 'loading'}
 >
 	{#if tag || !ready}
-		<div class="flex items-center justify-between gap-3">
+		<div class="flex flex-wrap items-center gap-x-3">
 			<h2 class="cw-tag" style={tagColor ? `--tag-bg:${tagColor}` : undefined}>{tag ?? label}</h2>
-			{#if ready}{@render aside?.()}{/if}
+			{@render tabs?.()}
+			{#if ready && aside}<div class="ml-auto min-w-0">{@render aside()}</div>{/if}
 		</div>
 	{/if}
 

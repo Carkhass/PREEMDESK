@@ -5,7 +5,9 @@ import { DEFAULTS, appearanceQuery, cardVars, parseAppearance } from '#lib/theme
 import { accentFill, retroCity, retroStars, themeVars, THEMES } from '#lib/theme/themes.js';
 import { scramble } from '#lib/fx/decode.js';
 import { resolveLayout } from '#lib/widgets/layout.js';
+import { routeLinks } from '#lib/widgets/flow/route.js';
 import { filterServices } from '#lib/widgets/services/filter.js';
+import { findPeaks, peakLabels } from '#lib/widgets/traffic/peaks.js';
 import { fetchMockWidgets } from '#lib/providers/mock.js';
 import { CONFIG } from '#lib/config/defaults.js';
 
@@ -133,4 +135,60 @@ test('les données factices sont complètes et sans NaN', () => {
 	const all = fetchMockWidgets(CONFIG.layouts.desktop.mobile);
 	for (const [type, widget] of Object.entries(all)) assert.equal(widget.status, 'ok', type);
 	assert.ok(!JSON.stringify(all).includes('NaN'));
+});
+
+test('les pics ignorent le bruit et les valeurs absentes', () => {
+	const flat = Array.from({ length: 12 }, (_, i) => (i % 2 ? 11 : 9));
+	assert.deepEqual(findPeaks(flat), []);
+	const values = [5, 5, 5, 5, 40, 5, NaN, 5, 5, 90, 5, 5, null, 5];
+	assert.deepEqual(findPeaks(values), [
+		{ index: 9, value: 90 },
+		{ index: 4, value: 40 }
+	]);
+	assert.deepEqual(findPeaks([]), []);
+});
+
+test('une étiquette de pic suit son sommet et ne chevauche pas une plus haute', () => {
+	/** @param {number} at @param {number} value */
+	const peak = (at, value) => Array.from({ length: 21 }, (_, i) => (i === at ? value : 2));
+	const [label] = peakLabels([{ values: peak(10, 80), color: 'a' }]);
+	assert.equal(label.x, 50);
+	assert.equal(label.y, 20);
+	const labels = peakLabels([
+		{ values: peak(10, 80), color: 'a' },
+		{ values: peak(10, 75), color: 'b' },
+		{ values: peak(10, 20), color: 'c' }
+	]);
+	assert.deepEqual(
+		labels.map((l) => l.color),
+		['a', 'c']
+	);
+});
+
+test('les liens partent et arrivent sur les bords, sans se superposer', () => {
+	const rects = {
+		tunnel: { left: 100, right: 200, top: 0, bottom: 20 },
+		proxy: { left: 300, right: 400, top: 100, bottom: 120 },
+		dns: { left: 100, right: 200, top: 100, bottom: 120 },
+		g1: { left: 600, right: 700, top: 0, bottom: 20 },
+		g2: { left: 600, right: 700, top: 50, bottom: 70 }
+	};
+	/** @param {string} from @param {string} to */
+	const link = (from, to) => ({ from, to, duration: 1, delay: 0 });
+	const routes = routeLinks(rects, [
+		link('dns', 'proxy'),
+		link('tunnel', 'g2'),
+		link('proxy', 'g2'),
+		link('proxy', 'g1'),
+		link('proxy', 'absent')
+	]);
+	assert.equal(routes.length, 4);
+	assert.equal(routes[0].d, 'M200 110.5H300');
+	assert.ok(routes[1].d.startsWith('M200 10.5H'));
+	assert.ok(routes[1].d.endsWith('H600'));
+	// Deux liens vers la même cible : deux ports, deux couloirs.
+	const port = (/** @type {string} */ d) => d.match(/L[\d.]+ ([\d.]+)H600$/)?.[1];
+	const lane = (/** @type {string} */ d) => Number(d.match(/L([\d.]+) [\d.]+V/)?.[1]);
+	assert.notEqual(port(routes[1].d), port(routes[2].d));
+	assert.ok(lane(routes[1].d) > lane(routes[2].d));
 });

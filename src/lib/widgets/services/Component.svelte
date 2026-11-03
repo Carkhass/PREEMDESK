@@ -8,10 +8,11 @@
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
 	 *   options?: { xl?: boolean },
+	 *   tabs?: import('svelte').Snippet,
 	 *   filter?: { section: string, query: string }
 	 * }}
 	 */
-	let { data, status, options = {}, filter = { section: 'system', query: '' } } = $props();
+	let { data, status, options = {}, tabs, filter = { section: 'system', query: '' } } = $props();
 
 	/** Couleur de groupe, couleur d'état. */
 	const GROUPS = [
@@ -41,7 +42,7 @@
 	);
 </script>
 
-<Panel tag="SERVICES // {data?.services.length ?? '—'}" {status} hasData={!!data}>
+<Panel tag="SERVICES // {data?.services.length ?? '—'}" {status} hasData={!!data} {tabs}>
 	{#snippet aside()}
 		<span class="font-mono text-[.72rem] text-label">
 			<span class="text-green">{counts?.up} up</span> ·
@@ -106,9 +107,8 @@
 </Panel>
 
 <style>
+	/* Tous les services restent visibles : la grille ne défile jamais. */
 	.grid-list {
-		min-height: 0;
-		overflow-y: auto;
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(11.2rem, 1fr));
 		gap: 0.5rem;

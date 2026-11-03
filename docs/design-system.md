@@ -33,8 +33,9 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
 
 ## Fonds
 - **oled** : noir pur.
-- **crt** : lignes `rgba(255,255,255,.06) 0 1px, transparent 1px 3px`, masque radial (vignettage),
-  bande claire qui descend en 7 s.
+- **crt** : tube cathodique : lueur de phosphore au centre (couleur du thème), grille verticale de
+  phosphores RVB de 3 px, vignettage, bande claire qui descend en 7 s. Aucune ligne horizontale :
+  elles relèvent des scanlines.
 - **neon** : grille en perspective (SVG, 55vh, masque vers l'horizon) aux couleurs du thème
   (dégradé si le thème en a un), ligne d'horizon lumineuse, lueur dans le ciel ; ciel rose pour synthwave.
 - **retro** : ciel dégradé + étoiles qui scintillent, **soleil rayé** (moitié basse en bandes via
@@ -69,7 +70,8 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
   (ex. détection Frigate → panneau caméras).
 - Anneau radar en pointillés qui tourne autour de la jauge CPU (14 s), pastilles d'état qui pulsent,
   curseur de terminal, bandeau NET//FEED défilant (45 s), tête de lecture du graphe 24 h.
-- Scanlines : overlay optionnel, intensité 0–100 % (défaut 0).
+- Scanlines : overlay optionnel de lignes horizontales, sur tous les fonds, intensité 0–100 % (défaut 0).
+- Taille de l'interface : `scale`, 80–130 % (défaut 100), multiplie la taille racine.
 - Tout effet coupé si `prefers-reduced-motion` ou réglage `animations: false`.
 
 ## Grille et responsive

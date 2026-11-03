@@ -160,38 +160,27 @@ const DATA = {
 		io: series(48, (i) =>
 			i === 21 ? 81 : i === 22 ? 33 : i === 35 ? 85 : i === 36 ? 28 : i % 5 === 0 ? 9 : 4
 		),
-		peak: { value: '84 %', when: 'à 14:00 · 17:00' },
 		note: 'swap 0 · swappiness 10'
 	},
 	flow: {
 		routes: 'tunnel → conteneurs · LAN → AdGuard → Caddy',
 		nodes: [
-			{ x: 8, y: 22, label: 'wan', name: 'INTERNET' },
-			{ x: 30, y: 22, label: 'tunnel · 8 routes', name: 'CLOUDFLARE', tone: 'sec' },
-			{ x: 8, y: 78, label: 'lan · routeur', name: 'MAISON' },
-			{ x: 30, y: 78, label: 'dns · .25', name: 'ADGUARD' },
-			{ x: 55, y: 78, label: 'https · .26', name: 'CADDY', tone: 'acc' }
+			{ id: 'wan', col: 1, row: 1, label: 'wan', name: 'INTERNET' },
+			{ id: 'tunnel', col: 2, row: 1, label: 'tunnel · 8 routes', name: 'CLOUDFLARE', tone: 'sec' },
+			{ id: 'lan', col: 1, row: 2, label: 'lan · routeur', name: 'MAISON' },
+			{ id: 'dns', col: 2, row: 2, label: 'dns · .25', name: 'ADGUARD' },
+			{ id: 'proxy', col: 3, row: 2, label: 'https · .26', name: 'CADDY', tone: 'acc' }
 		],
-		guests: GUESTS.map(({ id, name, ip }, i) => ({ id, name, ip, x: 84, y: 12 + i * 15 })),
+		guests: GUESTS.map(({ id, name, ip }) => ({ id, name, ip })),
 		links: [
-			{ x1: 8, y1: 22, x2: 30, y2: 22, tone: 'sec' },
-			{ x1: 30, y1: 22, x2: 84, y2: 42, tone: 'sec', dashed: true },
-			{ x1: 8, y1: 78, x2: 30, y2: 78, tone: 'acc' },
-			{ x1: 30, y1: 78, x2: 55, y2: 78, tone: 'acc' },
-			{ x1: 55, y1: 78, x2: 84, y2: 12, tone: 'acc', soft: true },
-			{ x1: 55, y1: 78, x2: 84, y2: 27, tone: 'acc', soft: true },
-			{ x1: 55, y1: 78, x2: 84, y2: 42, tone: 'acc', soft: true },
-			{ x1: 55, y1: 78, x2: 84, y2: 72, tone: 'acc', soft: true }
-		],
-		packets: [
-			{ x1: 8, y1: 22, x2: 30, y2: 22, duration: 1.6, delay: 0, tone: 'sec' },
-			{ x1: 30, y1: 22, x2: 84, y2: 42, duration: 2.4, delay: 0.6, tone: 'sec' },
-			{ x1: 8, y1: 78, x2: 30, y2: 78, duration: 1.4, delay: 0.2, tone: 'acc' },
-			{ x1: 30, y1: 78, x2: 55, y2: 78, duration: 1.4, delay: 0.9, tone: 'acc' },
-			{ x1: 55, y1: 78, x2: 84, y2: 12, duration: 2, delay: 1.2, tone: 'acc' },
-			{ x1: 55, y1: 78, x2: 84, y2: 27, duration: 2, delay: 0.4, tone: 'acc' },
-			{ x1: 55, y1: 78, x2: 84, y2: 42, duration: 2, delay: 1.6, tone: 'acc' },
-			{ x1: 55, y1: 78, x2: 84, y2: 72, duration: 2, delay: 0.8, tone: 'acc' }
+			{ from: 'wan', to: 'tunnel', tone: 'sec', duration: 1.6, delay: 0 },
+			{ from: 'tunnel', to: GUESTS[2].id, tone: 'sec', dashed: true, duration: 2.6, delay: 0.6 },
+			{ from: 'lan', to: 'dns', tone: 'acc', duration: 1.4, delay: 0.2 },
+			{ from: 'dns', to: 'proxy', tone: 'acc', duration: 1.4, delay: 0.9 },
+			{ from: 'proxy', to: GUESTS[0].id, tone: 'acc', duration: 2, delay: 1.2 },
+			{ from: 'proxy', to: GUESTS[1].id, tone: 'acc', duration: 2, delay: 0.4 },
+			{ from: 'proxy', to: GUESTS[2].id, tone: 'acc', duration: 2, delay: 1.6 },
+			{ from: 'proxy', to: GUESTS[4].id, tone: 'acc', duration: 2, delay: 0.8 }
 		]
 	},
 	diagram: {
