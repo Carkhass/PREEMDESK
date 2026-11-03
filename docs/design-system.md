@@ -1,0 +1,80 @@
+# Design system Preemdesk
+
+Thème « cyberware », adapté au dashboard.
+Référence vivante : `docs/maquette/Main.dc.html` (maquette validée, v0.4).
+
+## Couleurs de base
+| Token | Valeur | Usage |
+|---|---|---|
+| `void` | `#000000` | fond (OLED) |
+| `line` | `#2a2a2a` | liserés, bordures |
+| `line-soft` | `#1c1c1c` | séparateurs, pistes de barres |
+| `text` | `#b4b4b4` | texte courant |
+| `bright` | `#e2e2e2` | titres, valeurs |
+| `label` | `#8a8a8a` | libellés mono (minimum pour le contraste) |
+| `yellow` | `#fcee0a` | jaune cyberware, avertissements |
+| `red` | `#ff1a1a` | danger, aberration du glitch |
+| `cyan` | `#3ad6e0` | aberration du glitch, secondaire |
+| `green` | `#7ad46a` | OK / up |
+| `pink` | `#ff2a8a` | fin de dégradé, pression I/O |
+| `violet` | `#9a6cff` | milieu du dégradé signature, groupe infra |
+
+## Thèmes (accent / secondaire / dégradé)
+| Thème | Accent | Secondaire | Dégradé (`--accFill`) |
+|---|---|---|---|
+| jaune | `#fcee0a` | `#3ad6e0` | uni |
+| cyan | `#3ad6e0` | `#fcee0a` | uni |
+| rose | `#ff2a8a` | `#3ad6e0` | uni |
+| signature | `#9a6cff` | `#3ad6e0` | `#3ad6e0 → #9a6cff 55% → #ff2a8a` |
+| synthwave | `#ee227d` | `#30c0b7` | `#fd8083 → #ee227d 55% → #30c0b7` |
+
+`--accFill` sert aux étiquettes, au logo, à l'horloge (texte en dégradé via `background-clip:text`).
+Couleurs de groupe des services : médias = accent, maison = secondaire, infra = `#9a6cff`, outils = `#7ad46a`.
+
+## Fonds
+- **oled** : noir pur.
+- **crt** : lignes `rgba(255,255,255,.06) 0 1px, transparent 1px 3px`, masque radial (vignettage),
+  bande claire qui descend en 7 s.
+- **neon** : grille en perspective (SVG, 55vh, masque vers l'horizon) aux couleurs du thème
+  (dégradé si le thème en a un), ligne d'horizon lumineuse, lueur dans le ciel ; ciel rose pour synthwave.
+- **retro** : ciel dégradé + étoiles qui scintillent, **soleil rayé** (moitié basse en bandes via
+  `mask-image` composé), halo, horizon **montagnes** (fil de fer) ou **ville** (skyline), sol avec grille
+  en perspective, ligne d'horizon néon. Palette par thème :
+  - jaune : soleil `#fcee0a → #ff8a1f → #ff2a8a`, grille `#3ad6e0`
+  - cyan / signature : soleil `#3ad6e0 → #9a6cff → #ff2a8a`, grille `#3ad6e0` / `#9a6cff`
+  - rose : soleil `#fcee0a → #ff8a1f → #ff2a8a`, grille `#ff2a8a`
+  - synthwave : soleil `#ffd36e → #fd8083 → #ee227d`, grille `#30c0b7`
+  - **P4** : animer (défilement doux de la grille, éléments latéraux).
+
+## Cartes (panneaux)
+- Angles coupés haut-droit et bas-gauche, **12 px** (`clip-path`), liseré 1 px `#2a2a2a` par
+  anneau `clip-path: polygon(evenodd, …)` (`@utility cw-ring`, 12.41 px sur la diagonale).
+- Reflet : `linear-gradient(160deg, rgb(255 255 255 / .07), transparent 45%)`.
+- Petit triangle d'accent dans le coin haut-droit.
+- **holo** : `rgba(0,0,0,opacité)` net. **verre** : `rgba(14,12,26,opacité×0.8)` + `backdrop-filter: blur(14px) saturate(160%)`
+  (n'a d'effet que sur fond neon/retro). Opacité réglable 30–95 % (défaut 50).
+- Étiquette de titre (« tag ») : fond `--accFill`, texte noir, mono gras .7rem, interlettrage .14em,
+  coupe en diagonale à droite (`polygon(0 0,100% 0,calc(100% - .5rem) 100%,0 100%)`). **Validé.**
+
+## Typo
+- Titres / texte : **Rajdhani** 500–700. Données, libellés : **JetBrains Mono**.
+- Libellés : mono .68rem, MAJUSCULES, interlettrage .16em, `#8a8a8a`.
+
+## Effets
+- **Glitch du logo** (`cw-tag-glitch`) : 4.6 s `steps(1)` infini, tranches `clip-path: inset()`,
+  `translate`, `drop-shadow` rouge `#ff1a1a` / cyan `#3ad6e0`. Titre avec `text-shadow` 2px rouge / -2px cyan.
+- **Artefacts** : petites barres 3px accent qui flashent (`cw-artifact`, 2.9 s).
+- **Décodage** du titre au chargement puis toutes les 20 s (`decode()`, glyphes `!<>-_\/[]{}=+*^?#01ABCDEFXYZ`).
+- **Glitch d'événement** (`cw-glitch` 0.42 s) sur un panneau quand un événement le concerne
+  (ex. détection Frigate → panneau caméras).
+- Anneau radar en pointillés qui tourne autour de la jauge CPU (14 s), pastilles d'état qui pulsent,
+  curseur de terminal, bandeau NET//FEED défilant (45 s), tête de lecture du graphe 24 h.
+- Scanlines : overlay optionnel, intensité 0–100 % (défaut 0).
+- Tout effet coupé si `prefers-reduced-motion` ou réglage `animations: false`.
+
+## Grille et responsive
+- Desktop : 3 colonnes `24rem | 1fr | 26rem`, hauteur `100vh` moins en-tête et bandeau, gap 1rem.
+- Taille racine : 16 px (1080p) · 14 px (≤1700 px de large ou ≤960 px de haut) ·
+  21.3 px (≥2400×1300, 1440p) · 32 px (≥3400×1900, 4K).
+- < 1180 px : une colonne, défilement. Mobile : anneaux sur une ligne, invités 3×2,
+  lancement rapide 4 colonnes, mini-terminal, barre d'onglets en bas (maquette Mobile à aligner sur v0.4).

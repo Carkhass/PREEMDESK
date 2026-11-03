@@ -1,0 +1,125 @@
+# Preemdesk
+
+> **PREEMDESK** — *a preem dashboard for your homelab, choom.*
+
+Tableau de bord pour homelab au style **cyberpunk / synthwave**, pensé pour être à la fois
+**beau** (« eye candy » assumé), **utile** (infos réelles, en direct) et **modulaire**.
+Né pour remplacer Homepage sur mon homelab, avec l'objectif d'être
+**publié en open source** un jour : tout ce qui est propre à ce homelab vit dans la config,
+jamais dans le code.
+
+Décisions issues d'une session de conception avec Claude (nov. 2026). La maquette validée
+est dans `docs/maquette/` : c'est la **référence visuelle**, pas du code à copier tel quel.
+
+## Principes (non négociables)
+
+1. **Config = un fichier YAML**, source de vérité unique (`config/preemdesk.yaml`), rechargé
+   à chaud. Secrets dans `.env`, référencés par `${NOM_VAR}` dans le YAML (comme Caddy).
+   L'UI de réglages (phase 3) **réécrit ce même YAML** en préservant les commentaires
+   (lib `yaml`, API `Document`). Jamais deux sources de config.
+2. **Aucune clé d'API ne part au navigateur.** Toutes les API (Proxmox, *arr, Plex…) sont
+   appelées côté serveur ; le client ne reçoit que des données prêtes à afficher.
+3. **Modulaire** : tout bloc est un *widget* (composant + provider serveur) déclaré dans un
+   registre. La disposition est une grille décrite dans la config, **par résolution**.
+4. **Pas de défilement en desktop** : la page tient sur un écran (1080p, 1440p, 4K) ;
+   en dessous de ~1180 px, les colonnes s'empilent et la page défile (mobile).
+5. **Animations soignées mais sobres en CPU** (CSS d'abord, rAF ensuite, pas de lib lourde),
+   et `prefers-reduced-motion` + réglage « animations » toujours respectés.
+6. **Accessible** : vraies balises (`<a>`, `<button>`, `<label>`), cibles ≥ 44 px,
+   contraste ≥ 4.5:1 (le gris des libellés est `#8a8a8a`, pas plus sombre).
+7. **Générique** : rien de codé en dur propre à un homelab (IP, noms, URL) → config.
+
+## Stack
+
+- **SvelteKit + Svelte 5 (runes)**, `adapter-node`.
+- **Tailwind v4** (`@import 'tailwindcss'`, `@theme`, `@utility`).
+- **JavaScript + JSDoc** (pas de TypeScript), Prettier, tests `node:test`.
+- Validation de config : `valibot` (ou `zod`) avec messages d'erreur clairs (ligne/clé).
+- Temps réel : endpoints serveur + **SSE** (`/api/stream`) pour terminal/flux/alertes ;
+  polling par widget (intervalle configurable) avec cache serveur.
+- Déploiement : image Docker (`node:22-alpine`), `docker-compose.yml`, derrière Caddy.
+
+## Arborescence visée
+
+```
+src/
+  lib/
+    config/        # chargement YAML, interpolation ${ENV}, schéma, hot-reload
+    providers/     # 1 module par source : proxmox.js, arr.js, plex.js, tautulli.js,
+                   # adguard.js, frigate.js, qbittorrent.js, cloudflare.js, http-ping.js
+    widgets/       # 1 dossier par widget : Component.svelte + meta.js (taille, options)
+    widgets/registry.js
+    theme/         # thèmes, fonds (oled/crt/neon/retro), tokens
+    fx/            # glitch, decode, artefacts
+  routes/
+    +page.svelte   # grille de widgets
+    api/widgets/[id]/+server.js   # données d'un widget (serveur → client)
+    api/stream/+server.js         # SSE
+config/preemdesk.example.yaml     # exemple commenté (copié en preemdesk.yaml)
+docs/
+```
+
+## Contrat d'un widget
+
+- `meta.js` : `type`, `title`, tailles min/par défaut (cases de grille), options et défauts.
+- `provider` serveur : `async fetch(options, ctx) → data` ; erreurs → état `offline`
+  affiché proprement (jamais de `NaN`, cf. widget Proxmox cassé de Homepage).
+- Le composant reçoit `data`, `status` (`ok|warn|down|loading`) et le thème courant.
+- Chaque widget est indépendant : on peut l'afficher, le masquer ou le remplacer.
+
+## Widgets v1 (tous vus dans la maquette)
+
+| Widget | Source |
+|---|---|
+| `node` (anneaux CPU/RAM, temp CPU/NVMe, swap, réseau) | Proxmox API `/nodes/{n}/status` |
+| `guests` (LXC/VM, CPU, RAM) | Proxmox `/cluster/resources?type=vm` |
+| `storage` | Proxmox `/nodes/{n}/storage` + Unraid |
+| `counters` (films, séries, albums, livres, requêtes) | Radarr/Sonarr/Lidarr/ABS/Overseerr |
+| `services` (grille, statut + métrique courte, couleur par groupe) | ping HTTP + API |
+| `traffic` (24 h CPU/RAM/pression I/O, tête de lecture) | Proxmox `rrddata` |
+| `flow` (Internet → tunnel / LAN → AdGuard → Caddy → invités, paquets animés) | topologie en config + statuts |
+| `diagram` (routeur, hôte + invités, NAS + partages NFS) | topologie en config + statuts |
+| `plex-now` | Tautulli `get_activity` |
+| `cameras` | Frigate `/api/<cam>/latest.jpg`, événements |
+| `terminal` (journal qui défile) | flux d'événements agrégés (SSE) |
+| `alerts` | règles (ex. torrents bloqués > N jours, service down, disque > X %) |
+| `network` (ICE : tunnel, cert, DNS, pare-feu, VPN) | Cloudflare API, AdGuard `/control/stats`… |
+| `calendar` | Sonarr/Radarr `calendar` |
+| `ticker` (bandeau NET//FEED) | flux d'événements |
+
+## Design system → `docs/design-system.md`
+
+Résumé : palette et cadres (noir OLED, angles coupés 12 px + liseré 1 px,
+reflet en biais), polices **Rajdhani** (titres) + **JetBrains Mono** (données),
+étiquettes « tag » sur fond accent avec diagonale, **5 thèmes** (jaune, cyan, rose,
+signature, synthwave), **4 fonds** (oled, crt, neon, retro + horizon montagnes/ville),
+cartes verre/holo + opacité, scanlines optionnelles (0 par défaut), glitch du logo.
+Échelle : tout en `rem`, taille racine par media query (14 / 16 / 21.3 / 32 px).
+
+## Contexte homelab → `docs/homelab.md`
+
+Services, IP, ports, URL, reverse proxy Caddy, contraintes réseau, projet de référence pour
+les conventions et les effets. Fichier **local, hors git** : le
+dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans un fichier versionné.
+
+## Feuille de route
+
+- **P0** — Scaffold SvelteKit, design system (tokens, cadres, tags, fonds, glitch),
+  grille responsive, widgets branchés sur **données factices** (celles de la maquette).
+- **P1** — Moteur de config YAML + `.env` + validation + hot-reload ; providers Proxmox
+  et ping HTTP ; widgets node/guests/storage/services/traffic réels.
+- **P2** — Providers médias/maison/réseau (*arr, Tautulli, Frigate, AdGuard, qBit,
+  Cloudflare) ; terminal + alertes + ticker via SSE.
+- **P3** — Mode édition : glisser-déposer, redimensionner, bibliothèque de widgets,
+  dispositions par résolution ; l'UI réécrit le YAML.
+- **P4** — Fond rétro animé (grille qui défile doucement, éléments latéraux), version
+  mobile alignée, « mode kiosque » pour petit écran dédié.
+- **P5** — Publication : i18n (FR/EN), README avec captures, licence, image Docker publique.
+
+## Conventions
+
+- Commentaires et textes d'UI en **français** (i18n prévue en P5), identifiants en anglais.
+- Petits commits clairs ; ne jamais committer `config/preemdesk.yaml` ni `.env`.
+- Tests `node:test` pour la logique pure (config, règles d'alertes, formatage).
+- Tokens d'API **en lecture seule** quand le service le permet (Proxmox : rôle `PVEAuditor`).
+- Exposition : LAN uniquement par défaut (via Caddy) ; si exposé, derrière Cloudflare Access.

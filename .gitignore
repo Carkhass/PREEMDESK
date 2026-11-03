@@ -1,0 +1,11 @@
+node_modules/
+.svelte-kit/
+build/
+.env
+.env.*
+!.env.example
+config/preemdesk.yaml
+
+# Données propres au homelab : jamais dans le dépôt public
+docs/homelab.md
+docs/local/
