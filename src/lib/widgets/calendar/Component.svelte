@@ -8,7 +8,10 @@
 <Panel tag="À VENIR // SONARR · RADARR" {status} hasData={!!data}>
 	<ul class="m-0 list-none overflow-hidden p-0">
 		{#each data.items as item, i (i)}
-			<li class="flex items-center gap-3 border-b border-line-soft py-1.5 last:border-b-0">
+			<li
+				class="flex items-center gap-3 border-b border-line-soft py-1.5 last:border-b-0"
+				data-search
+			>
 				<div class="w-11 flex-none text-center font-mono">
 					<div class="text-[1.2rem] leading-tight text-acc">{item.day}</div>
 					<div class="cw-label !text-micro">{data.month}</div>

@@ -11,9 +11,9 @@
 		<span class="font-mono text-[.7rem] text-green">{data.guests.length} running</span>
 	{/snippet}
 
-	<ul class="m-0 mt-2 min-h-0 list-none overflow-y-auto p-0">
+	<ul class="m-0 mt-1 min-h-0 list-none overflow-y-auto p-0">
 		{#each data.guests as guest (guest.id)}
-			<li>
+			<li data-search>
 				<a href={data.href} class="row">
 					<span class="font-mono text-[.72rem] text-acc">{guest.id}</span>
 					<span class="min-w-0">

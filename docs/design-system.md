@@ -71,12 +71,15 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
 - Anneau radar en pointillés qui tourne autour de la jauge CPU (14 s), pastilles d'état qui pulsent,
   curseur de terminal, bandeau NET//FEED défilant (45 s), tête de lecture du graphe 24 h.
 - Scanlines : overlay optionnel de lignes horizontales, sur tous les fonds, intensité 0–100 % (défaut 0).
+- Ouverture des réglages : un trait s'élargit depuis le bouton, la fenêtre se déroule, glitchs rouge/cyan
+  à l'ouverture et à la fermeture (`holo-open` 0.34 s, `holo-close` 0.2 s).
+- Texte trop long : fondu à droite, défilement au survol ou au focus (`cw-marquee`), rien au repos.
 - Taille de l'interface : `scale`, 80–130 % (défaut 100), multiplie la taille racine.
 - Tout effet coupé si `prefers-reduced-motion` ou réglage `animations: false`.
 
 ## Grille et responsive
 - Desktop : 3 colonnes `24rem | 1fr | 26rem`, hauteur `100vh` moins en-tête et bandeau, gap 1rem.
-- Taille racine : 16 px (1080p) · 14 px (≤1700 px de large ou ≤960 px de haut) ·
-  21.3 px (≥2400×1300, 1440p) · 32 px (≥3400×1900, 4K).
+- Taille racine : 16 px (1080p) · 14 px (≤1700 px de large ou ≤1050 px de haut) ·
+  19.2 px (≥2400×1300, 1440p) · 28.8 px (≥3400×1950, 4K).
 - < 1180 px : une colonne, défilement. Mobile : anneaux sur une ligne, invités 3×2,
   lancement rapide 4 colonnes, mini-terminal, barre d'onglets en bas (maquette Mobile à aligner sur v0.4).

@@ -12,7 +12,7 @@
 
 	<ul class="m-0 list-none p-0">
 		{#each data.checks as check (check.name)}
-			<li class="flex min-h-7 items-center justify-between gap-3">
+			<li class="flex min-h-7 items-center justify-between gap-3" data-search>
 				<span class="flex items-center gap-2 text-[.95rem] text-bright">
 					<span class="cw-dot"></span>{check.name}
 				</span>
@@ -23,7 +23,7 @@
 
 	<div class="grid grid-cols-3 gap-2">
 		{#each data.stats as stat (stat.label)}
-			<div class="border border-line px-2.5 py-2">
+			<div class="border border-line px-2.5 py-2" data-search>
 				<div class="cw-label !text-micro">{stat.label}</div>
 				<div class="font-mono text-[1.05rem]" style="color:{stat.color}">{stat.value}</div>
 			</div>

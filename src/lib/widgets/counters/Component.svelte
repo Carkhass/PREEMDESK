@@ -1,18 +1,26 @@
 <script>
 	import Panel from '#lib/ui/Panel.svelte';
 
-	/** @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading' }} */
-	let { data, status } = $props();
+	/**
+	 * @type {{
+	 *   data: any,
+	 *   status: 'ok' | 'warn' | 'down' | 'loading',
+	 *   options?: { compact?: boolean }
+	 * }}
+	 */
+	let { data, status, options = {} } = $props();
 </script>
 
 <Panel label="COMPTEURS" {status} hasData={!!data} flush class="!flex-row !flex-wrap !gap-0">
 	{#each data.items as item (item.label)}
-		<div class="item">
+		<div class="item" class:compact={options.compact} data-search>
 			<div class="cw-label truncate">{item.label}</div>
-			<div class="font-mono text-[2rem] leading-[1.1] font-medium" style="color:{item.color}">
+			<div class="value font-mono leading-[1.1] font-medium" style="color:{item.color}">
 				{item.value}
 			</div>
-			<div class="truncate font-mono text-[.7rem] text-label">{item.sub}</div>
+			{#if !options.compact}
+				<div class="truncate font-mono text-[.7rem] text-label">{item.sub}</div>
+			{/if}
 		</div>
 	{/each}
 </Panel>
@@ -23,6 +31,15 @@
 		min-width: 0;
 		padding: 0.9rem 1.1rem;
 		border-right: 1px solid var(--color-line-soft);
+	}
+	.value {
+		font-size: 2rem;
+	}
+	.compact {
+		padding-block: 0.5rem;
+	}
+	.compact .value {
+		font-size: 1.4rem;
 	}
 	.item:last-child {
 		border-right: 0;

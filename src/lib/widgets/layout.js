@@ -13,7 +13,8 @@
  * @returns {Column[]}
  */
 export function resolveLayout(layout, appearance) {
-	const { center, counters, terminal, cameras } = appearance;
+	const { center, centerBlock, servicesXl, serviceSort, metricStyle, counters, terminal, cameras } =
+		appearance;
 
 	/** @type {Column[]} */
 	const columns = layout.columns.map(() => ({ main: [], bottom: [] }));
@@ -26,14 +27,18 @@ export function resolveLayout(layout, appearance) {
 		if (type === 'counters' && !counters) continue;
 		if (type === 'cameras' && !cameras) continue;
 		if (type === 'traffic') {
-			if (center === 'services-xl') continue;
+			if (!centerBlock) continue;
 			type = center;
 			isCenter = true;
 		}
-		if (type === 'services' && center === 'services-xl') {
-			options.xl = true;
-			isCenter = true;
+		if (type === 'services') {
+			options.xl = servicesXl;
+			options.sort = serviceSort;
+			options.expand = !centerBlock;
 		}
+		if (type === 'node') options.chart = metricStyle === 'chart';
+		// Services agrandis et bloc central ensemble : les compteurs cèdent de la hauteur.
+		if (type === 'counters') options.compact = servicesXl && centerBlock;
 		if (type === 'terminal' && !terminal) type = 'calendar';
 
 		const position = layout.mobile.indexOf(type);

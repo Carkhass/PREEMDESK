@@ -59,3 +59,17 @@ export function polylinePoints(values, width) {
 		})
 		.join(' ');
 }
+
+/**
+ * Recadre une série sur 10–90 pour en montrer la forme : la valeur exacte est affichée à
+ * côté. Une amplitude sous `minSpan` reste presque plate, pour ne pas grossir du bruit.
+ * @param {unknown[]} values
+ * @param {number} [minSpan]
+ */
+export function fitRange(values, minSpan = 10) {
+	const numbers = values.filter(isNumber);
+	if (!numbers.length) return values.map(() => 0);
+	const low = Math.min(...numbers);
+	const span = Math.max(minSpan, Math.max(...numbers) - low);
+	return values.map((value) => (isNumber(value) ? 10 + ((value - low) / span) * 80 : 0));
+}

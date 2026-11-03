@@ -25,7 +25,7 @@ export function createMockLive(feed) {
 			if (tick % 2 === 0) {
 				const line = feed[next % feed.length];
 				const ts = new Date().toLocaleTimeString('fr-FR');
-				lines = [...lines, { ...line, ts }].slice(-14);
+				lines = [...lines, { ...line, ts }].slice(-60);
 				state.lines = lines;
 				state.cameraEvent = line.kind === 'alert';
 				next += 1;

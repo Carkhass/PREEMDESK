@@ -21,7 +21,7 @@
 
 	<div class="log font-mono" role="log" aria-label="Journal des événements">
 		{#each data.lines as line, i (`${line.ts}-${i}`)}
-			<div class="truncate">
+			<div class="truncate" data-search>
 				<span class="text-label">{line.ts}</span>
 				<span style="color:{KINDS[line.kind]}">{line.text}</span>
 			</div>
@@ -40,6 +40,10 @@
 		overflow: hidden;
 		font-size: 0.74rem;
 		line-height: 1.55;
+	}
+	/* Sans ça, les lignes tronquées s'écrasent pour tenir dans la hauteur. */
+	.log > * {
+		flex: none;
 	}
 	.cursor {
 		display: inline-block;

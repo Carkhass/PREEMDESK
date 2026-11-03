@@ -12,7 +12,11 @@ import { THEMES } from './themes.js';
  * @property {number} scanlines
  * @property {number} scale
  * @property {boolean} animations
- * @property {'traffic' | 'flow' | 'diagram' | 'services-xl'} center
+ * @property {'traffic' | 'flow' | 'diagram'} center
+ * @property {boolean} servicesXl
+ * @property {boolean} centerBlock
+ * @property {'status' | 'config' | 'name'} serviceSort
+ * @property {'bars' | 'chart'} metricStyle
  * @property {boolean} counters
  * @property {boolean} terminal
  * @property {boolean} cameras
@@ -30,6 +34,10 @@ export const DEFAULTS = {
 	scale: 100,
 	animations: true,
 	center: 'traffic',
+	servicesXl: false,
+	centerBlock: true,
+	serviceSort: 'status',
+	metricStyle: 'bars',
 	counters: true,
 	terminal: true,
 	cameras: true
@@ -41,7 +49,9 @@ const CHOICES = {
 	background: ['oled', 'crt', 'neon', 'retro'],
 	horizon: ['mountains', 'city'],
 	cards: ['holo', 'glass'],
-	center: ['traffic', 'flow', 'diagram', 'services-xl']
+	center: ['traffic', 'flow', 'diagram'],
+	serviceSort: ['status', 'config', 'name'],
+	metricStyle: ['bars', 'chart']
 };
 
 /** @type {Record<string, [number, number]>} */

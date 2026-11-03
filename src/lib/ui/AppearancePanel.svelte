@@ -37,6 +37,14 @@
 				['holo', 'holo'],
 				['glass', 'verre']
 			]
+		},
+		{
+			key: 'metricStyle',
+			label: 'Mesures du nœud',
+			options: [
+				['bars', 'barres'],
+				['chart', 'graphiques']
+			]
 		}
 	];
 	const RANGES = [
@@ -46,6 +54,7 @@
 	];
 	const TOGGLES = [
 		{ key: 'animations', label: 'Animations' },
+		{ key: 'centerBlock', label: 'Bloc central' },
 		{ key: 'counters', label: 'Compteurs' },
 		{ key: 'terminal', label: 'Terminal' },
 		{ key: 'cameras', label: 'Caméras' }
@@ -59,11 +68,36 @@
 		applyAppearance(appearance, key, value);
 	}
 
+	/** @type {HTMLElement | undefined} */
+	let panel = $state();
+
+	/** Cale le bord droit du panneau sur celui de son bouton. */
+	function place() {
+		const button = document.querySelector('[popovertarget="appearance"]');
+		if (!panel || !button) return;
+		const box = button.getBoundingClientRect();
+		panel.style.setProperty('--panel-top', `${box.bottom + 8}px`);
+		panel.style.setProperty(
+			'--panel-right',
+			`${Math.max(8, document.documentElement.clientWidth - box.right)}px`
+		);
+	}
+
 	/** @param {string} key */
 	const read = (key) => /** @type {any} */ (appearance)[key];
 </script>
 
-<div id="appearance" popover role="dialog" class="cw-panel appearance" aria-label="Apparence">
+<svelte:window onresize={place} onscroll={place} />
+
+<div
+	bind:this={panel}
+	id="appearance"
+	popover
+	role="dialog"
+	class="cw-panel appearance"
+	aria-label="Apparence"
+	onbeforetoggle={place}
+>
 	<div class="flex items-center justify-between gap-3">
 		<h2 class="cw-tag">APPARENCE</h2>
 		<button
@@ -133,9 +167,9 @@
 <style>
 	.appearance {
 		position: fixed;
-		inset: 5.5rem 1.25rem auto auto;
-		width: min(22rem, calc(100vw - 2.5rem));
-		max-height: calc(100dvh - 7rem);
+		inset: var(--panel-top, 5.5rem) var(--panel-right, 1.25rem) auto auto;
+		width: min(22rem, calc(100vw - 1rem));
+		max-height: calc(100dvh - var(--panel-top, 5.5rem) - 0.5rem);
 		margin: 0;
 		border: 0;
 		overflow-y: auto;
@@ -146,8 +180,95 @@
 	.appearance::before {
 		background: var(--acc);
 	}
+	/* Hologramme : un trait qui s'élargit depuis le bouton, puis la fenêtre se déroule. */
+	.appearance {
+		transform-origin: top right;
+		transition:
+			display 0.2s allow-discrete,
+			overlay 0.2s allow-discrete;
+	}
+	.appearance:popover-open {
+		animation: holo-open 0.34s linear both;
+	}
 	.appearance:not(:popover-open) {
 		display: none;
+		animation: holo-close 0.2s linear both;
+	}
+	:global(.still) .appearance {
+		transition: none;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.appearance {
+			transition: none;
+		}
+	}
+	@keyframes holo-open {
+		0% {
+			opacity: 0;
+			transform: scale(0.03, 0.006);
+			filter: brightness(2.5);
+		}
+		10% {
+			opacity: 1;
+		}
+		36% {
+			transform: scale(1, 0.006);
+			filter: brightness(2.5);
+		}
+		40% {
+			transform: translateX(-6px) scale(1, 0.014);
+			filter: drop-shadow(3px 0 0 #ff1a1a) drop-shadow(-3px 0 0 #3ad6e0);
+		}
+		44% {
+			transform: scale(1, 0.006);
+			filter: brightness(1.8);
+		}
+		80% {
+			transform: scale(1, 1);
+			filter: brightness(1.2);
+		}
+		84% {
+			transform: translateX(5px);
+			filter: drop-shadow(-3px 0 0 #ff1a1a) drop-shadow(3px 0 0 #3ad6e0);
+		}
+		90% {
+			transform: translateX(-3px);
+			filter: drop-shadow(2px 0 0 #3ad6e0);
+		}
+		95%,
+		100% {
+			opacity: 1;
+			transform: none;
+			filter: none;
+		}
+	}
+	@keyframes holo-close {
+		0% {
+			opacity: 1;
+			transform: none;
+			filter: none;
+		}
+		14% {
+			transform: translateX(5px);
+			filter: drop-shadow(-3px 0 0 #ff1a1a) drop-shadow(3px 0 0 #3ad6e0);
+		}
+		24% {
+			transform: translateX(-4px);
+			filter: drop-shadow(3px 0 0 #3ad6e0);
+		}
+		62% {
+			transform: scale(1, 0.006);
+			filter: brightness(2);
+		}
+		70% {
+			transform: translateX(4px) scale(1, 0.014);
+			filter: drop-shadow(3px 0 0 #ff1a1a);
+		}
+		100% {
+			opacity: 0;
+			transform: scale(0.03, 0.006);
+			filter: brightness(2.5);
+		}
 	}
 	.field {
 		display: flex;

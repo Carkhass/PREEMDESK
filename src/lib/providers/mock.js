@@ -91,10 +91,35 @@ const DATA = {
 		cpu: 13,
 		ram: 63,
 		metrics: [
-			{ label: 'cpu temp', value: '54 °C', pct: 54, color: 'var(--color-yellow)', warn: true },
-			{ label: 'nvme temp', value: '52 °C', pct: 52, color: 'var(--acc)' },
-			{ label: 'ram', value: '19.4 / 31 G', pct: 63, color: 'var(--sec)' },
-			{ label: 'swap', value: '0 / 8 G', pct: 1, color: 'var(--acc)' }
+			{
+				label: 'cpu temp',
+				value: '54 °C',
+				pct: 54,
+				color: 'var(--color-yellow)',
+				warn: true,
+				history: series(32, (i) => 48 + 6 * Math.sin(i / 3) + (i % 11 === 0 ? 8 : 0))
+			},
+			{
+				label: 'nvme temp',
+				value: '52 °C',
+				pct: 52,
+				color: 'var(--acc)',
+				history: series(32, (i) => 50 + 3 * Math.sin(i / 5))
+			},
+			{
+				label: 'ram',
+				value: '19.4 / 31 G',
+				pct: 63,
+				color: 'var(--sec)',
+				history: series(32, (i) => 58 + 4 * Math.sin(i / 7))
+			},
+			{
+				label: 'swap',
+				value: '0 / 8 G',
+				pct: 1,
+				color: 'var(--acc)',
+				history: series(32, () => 1)
+			}
 		],
 		net: '↓ 3 MB/s · ↑ 143 kB/s',
 		pressure: 'load 0.07 · io 3.3%'
@@ -209,9 +234,9 @@ const DATA = {
 	},
 	terminal: {
 		host: 'root@pve-01',
-		lines: FEED.slice(0, 10).map((line, i) => ({
-			...line,
-			ts: `01:40:${String(10 + i * 3).padStart(2, '0')}`
+		lines: Array.from({ length: 60 }, (_, i) => ({
+			...FEED[i % FEED.length],
+			ts: `01:${String(30 + Math.floor(i / 6)).padStart(2, '0')}:${String((i % 6) * 10).padStart(2, '0')}`
 		})),
 		feed: FEED
 	},

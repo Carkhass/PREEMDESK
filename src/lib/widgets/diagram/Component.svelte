@@ -18,14 +18,14 @@
 	{/snippet}
 
 	<div class="flex min-h-0 flex-1 items-center overflow-hidden leading-[1.15]">
-		<div class="flex w-40 flex-none flex-col">
-			<div class="cw-box !px-2.5 !py-1.5">
+		<div class="flex w-48 flex-none flex-col">
+			<div class="cw-box !px-2.5 !py-0.5" data-search>
 				<div class="cw-label">{data.wan.label}</div>
 				<div class="font-bold text-bright">{data.wan.name}</div>
 				<div class="font-mono text-micro text-label">{data.wan.meta}</div>
 			</div>
-			<div class="mx-auto h-2 w-0.5 bg-sec"></div>
-			<div class="cw-box !px-2.5 !py-1.5" style="border-color:var(--sec)">
+			<div class="mx-auto h-1 w-0.5 bg-sec"></div>
+			<div class="cw-box !px-2.5 !py-0.5" style="border-color:var(--sec)" data-search>
 				<div class="cw-label">{data.router.label}</div>
 				<div class="font-bold text-bright">{data.router.name}</div>
 				<div class="font-mono text-micro text-label">{data.router.meta}</div>
@@ -35,10 +35,10 @@
 		<div class="wire w-8"></div>
 
 		<div
-			class="cw-box !px-2.5 !py-1.5 flex min-w-0 flex-1 flex-col gap-2"
+			class="cw-box !px-2.5 !py-1 flex min-w-0 flex-1 flex-col gap-1"
 			style="border-color:var(--acc)"
 		>
-			<div class="flex items-center justify-between gap-3">
+			<div class="flex items-center justify-between gap-3" data-search>
 				<span>
 					<span class="cw-label">{data.host.label}</span>
 					<span class="cw-fill-text text-[1.1rem] font-bold">{data.host.name}</span>
@@ -47,7 +47,7 @@
 			</div>
 			<div class="grid grid-cols-3 gap-1.5">
 				{#each data.guests as guest (guest.id)}
-					<div class="border border-line bg-black px-2 py-0.5">
+					<div class="border border-line bg-black px-2 py-0.5" data-search>
 						<div class="flex items-center justify-between gap-2">
 							<span class="font-mono text-micro text-acc"
 								>{guest.id} · {guest.kind} · {guest.ip}</span
@@ -66,7 +66,7 @@
 			<span class="font-mono text-micro text-sec">{data.link.bottom}</span>
 		</div>
 
-		<div class="cw-box !px-2.5 !py-1.5 w-44 flex-none" style="border-color:var(--sec)">
+		<div class="cw-box !px-2.5 !py-1.5 w-44 flex-none" style="border-color:var(--sec)" data-search>
 			<div class="cw-label">{data.nas.label}</div>
 			<div class="font-bold text-bright">{data.nas.name}</div>
 			<div class="cw-seg my-1.5" style="--c:var(--sec)">

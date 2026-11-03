@@ -1,9 +1,16 @@
 <script>
 	import { barWidth, percent } from '#lib/format.js';
 	import Panel from '#lib/ui/Panel.svelte';
+	import Sparkline from '#lib/ui/Sparkline.svelte';
 
-	/** @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading' }} */
-	let { data, status } = $props();
+	/**
+	 * @type {{
+	 *   data: any,
+	 *   status: 'ok' | 'warn' | 'down' | 'loading',
+	 *   options?: { chart?: boolean }
+	 * }}
+	 */
+	let { data, status, options = {} } = $props();
 </script>
 
 <Panel tag="{data?.name ?? 'NŒUD'} // SYS" {status} hasData={!!data}>
@@ -13,7 +20,7 @@
 		</span>
 	{/snippet}
 
-	<div>
+	<div data-search>
 		<h3 class="m-0 text-xl font-bold tracking-[.12em] text-bright">{data.name}</h3>
 		<p class="cw-label m-0">{data.spec}</p>
 	</div>
@@ -22,6 +29,7 @@
 		{#each [{ label: 'cpu', value: data.cpu, color: 'var(--acc)', radar: true }, { label: 'ram', value: data.ram, color: 'var(--sec)', radar: false }] as ring (ring.label)}
 			<div
 				class="gauge"
+				data-search
 				style="background:conic-gradient({ring.color} 0 {barWidth(
 					ring.value
 				)}, var(--color-line-soft) 0)"
@@ -41,7 +49,7 @@
 
 	<div class="grid grid-cols-2 gap-x-4 gap-y-2.5">
 		{#each data.metrics as metric (metric.label)}
-			<div>
+			<div data-search>
 				<div class="flex items-center justify-between gap-2">
 					<span class="cw-label">{metric.label}</span>
 					<span
@@ -50,14 +58,18 @@
 							: 'text-bright'}">{metric.value}</span
 					>
 				</div>
-				<div class="cw-seg mt-1.5" style="--c:{metric.color}">
-					<div style="width:{barWidth(metric.pct)}"></div>
-				</div>
+				{#if options.chart && metric.history}
+					<div class="mt-1"><Sparkline values={metric.history} color={metric.color} /></div>
+				{:else}
+					<div class="cw-seg mt-1.5" style="--c:{metric.color}">
+						<div style="width:{barWidth(metric.pct)}"></div>
+					</div>
+				{/if}
 			</div>
 		{/each}
 	</div>
 
-	<div class="flex items-center justify-between gap-3 font-mono text-data">
+	<div class="flex items-center justify-between gap-3 font-mono text-data" data-search>
 		<span class="text-bright">{data.net}</span>
 		<span class="text-label">{data.pressure}</span>
 	</div>

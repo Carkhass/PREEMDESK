@@ -1,13 +1,14 @@
 <script>
+	import { marquee } from '#lib/fx/marquee.js';
 	import { polylinePoints } from '#lib/format.js';
 	import Panel from '#lib/ui/Panel.svelte';
-	import { filterServices } from './filter.js';
+	import { filterServices, sortServices } from './filter.js';
 
 	/**
 	 * @type {{
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
-	 *   options?: { xl?: boolean },
+	 *   options?: { xl?: boolean, sort?: string },
 	 *   tabs?: import('svelte').Snippet,
 	 *   filter?: { section: string, query: string }
 	 * }}
@@ -30,7 +31,9 @@
 	/** @param {string} group */
 	const groupColor = (group) => GROUPS.find((g) => g.id === group)?.color ?? 'var(--acc)';
 
-	const visible = $derived(data ? filterServices(data.services, filter) : []);
+	const visible = $derived(
+		data ? sortServices(filterServices(data.services, filter), options.sort) : []
+	);
 	const counts = $derived(
 		data
 			? {
@@ -54,14 +57,25 @@
 	{#if visible.length}
 		<ul class="grid-list m-0 list-none p-0" class:xl={options.xl}>
 			{#each visible as service (service.name)}
-				<li class="min-w-0">
-					<a class="chip" href={service.href} style="--g:{groupColor(service.group)}">
+				<li class="min-w-0" data-search>
+					<a
+						class="chip"
+						class:alert={service.state !== 'up'}
+						href={service.href}
+						style="--g:{groupColor(service.group)}"
+						use:marquee={`${service.name} · ${service.meta}`}
+					>
 						<span class="mono-tile">{service.mono}</span>
 						<span class="min-w-0 flex-1">
-							<span class="block truncate leading-tight font-semibold text-bright"
-								>{service.name}</span
+							<span class="cw-clip leading-tight font-semibold text-bright"
+								><span>{service.name}</span></span
 							>
-							<span class="block truncate font-mono text-micro text-label">{service.meta}</span>
+							<span class="cw-clip font-mono text-micro text-label"
+								><span>{service.meta}</span></span
+							>
+							{#if service.state !== 'up'}
+								<span class="sr-only">{service.state === 'off' ? 'hors ligne' : 'en alerte'}</span>
+							{/if}
 							{#if options.xl}
 								<svg
 									class="spark"
@@ -89,12 +103,13 @@
 			{/each}
 		</ul>
 	{:else}
-		<p class="m-0 py-2 font-mono text-data text-label">
-			Aucun service ne correspond. Videz la recherche ou changez de rubrique.
-		</p>
+		<p class="m-0 py-2 font-mono text-data text-label">Aucun service dans cette rubrique.</p>
 	{/if}
 
-	<div class="mt-auto flex items-center justify-between gap-3 font-mono text-micro text-label">
+	<div
+		class="mt-auto flex items-center justify-between gap-3 font-mono text-micro text-label"
+		data-search
+	>
 		<span class="flex flex-wrap gap-x-3">
 			{#each GROUPS as group (group.id)}
 				<span class="inline-flex items-center gap-1.5">
@@ -116,8 +131,9 @@
 		--chip-h: max(2.9rem, 44px);
 	}
 	.grid-list.xl {
-		grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-		--chip-h: 4.6rem;
+		grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+		gap: 0.4rem;
+		--chip-h: 3.6rem;
 	}
 	.chip {
 		position: relative;
@@ -130,6 +146,10 @@
 		background: rgb(0 0 0 / 0.55);
 		border: 1px solid var(--color-line);
 		color: var(--color-ink);
+	}
+	/* Hors ligne ou en alerte : cadre rouge, quel que soit le classement. */
+	.chip.alert {
+		border-color: var(--color-red);
 	}
 	.chip:hover {
 		border-color: var(--acc);
@@ -157,7 +177,7 @@
 	.spark {
 		display: block;
 		width: 100%;
-		height: 1.4rem;
-		margin-top: 0.25rem;
+		height: 0.7rem;
+		margin-top: 0.1rem;
 	}
 </style>

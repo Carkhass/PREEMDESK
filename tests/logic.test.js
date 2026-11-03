@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { barWidth, percent, polylinePoints, ratio, withUnit } from '#lib/format.js';
+import { barWidth, percent, polylinePoints, ratio, withUnit, fitRange } from '#lib/format.js';
 import { DEFAULTS, appearanceQuery, cardVars, parseAppearance } from '#lib/theme/appearance.js';
 import { accentFill, retroCity, retroStars, themeVars, THEMES } from '#lib/theme/themes.js';
 import { scramble } from '#lib/fx/decode.js';
 import { resolveLayout } from '#lib/widgets/layout.js';
 import { routeLinks } from '#lib/widgets/flow/route.js';
-import { filterServices } from '#lib/widgets/services/filter.js';
+import { normalize } from '#lib/fx/search.js';
+import { filterServices, sortServices } from '#lib/widgets/services/filter.js';
 import { findPeaks, peakLabels } from '#lib/widgets/traffic/peaks.js';
 import { fetchMockWidgets } from '#lib/providers/mock.js';
 import { CONFIG } from '#lib/config/defaults.js';
@@ -93,10 +94,14 @@ test('la disposition applique les choix de blocs', () => {
 	const noTerminal = types({ terminal: false });
 	assert.ok(noTerminal.includes('calendar') && !noTerminal.includes('terminal'));
 
-	const xl = resolveLayout(layout, { ...DEFAULTS, center: 'services-xl' });
+	const xl = resolveLayout(layout, { ...DEFAULTS, center: 'flow', servicesXl: true });
 	const services = xl[1].main.find((s) => s.type === 'services');
 	assert.equal(services?.options.xl, true);
-	assert.ok(!xl[1].main.some((s) => s.type === 'services-xl'));
+	// Le mode agrandi garde le bloc central ; seul son réglage dédié le masque.
+	assert.ok(xl[1].main.some((s) => s.center));
+	const noCenter = resolveLayout(layout, { ...DEFAULTS, centerBlock: false });
+	assert.ok(!noCenter[1].main.some((s) => s.center));
+	assert.equal(noCenter[1].main.find((s) => s.type === 'services')?.options.expand, true);
 });
 
 test('sur mobile, les alertes passent en premier', () => {
@@ -191,4 +196,30 @@ test('les liens partent et arrivent sur les bords, sans se superposer', () => {
 	const lane = (/** @type {string} */ d) => Number(d.match(/L([\d.]+) [\d.]+V/)?.[1]);
 	assert.notEqual(port(routes[1].d), port(routes[2].d));
 	assert.ok(lane(routes[1].d) > lane(routes[2].d));
+});
+
+test("le classement remonte les services en panne et garde l'ordre du fichier à égalité", () => {
+	const services = [
+		{ name: 'Zeta', state: 'up' },
+		{ name: 'Alpha', state: 'up' },
+		{ name: 'Beta', state: 'warn' },
+		{ name: 'Gamma', state: 'off' }
+	];
+	/** @param {string} [mode] */
+	const names = (mode) => sortServices(services, mode).map((s) => s.name);
+	assert.deepEqual(names(), ['Gamma', 'Beta', 'Zeta', 'Alpha']);
+	assert.deepEqual(names('config'), ['Zeta', 'Alpha', 'Beta', 'Gamma']);
+	assert.deepEqual(names('name'), ['Alpha', 'Beta', 'Gamma', 'Zeta']);
+});
+
+test('la recherche ignore la casse et les accents', () => {
+	assert.equal(normalize('  Caméra '), 'camera');
+	assert.equal(normalize(null), '');
+});
+
+test('un graphique montre la forme de sa série, sans casser sur une valeur absente', () => {
+	assert.deepEqual(fitRange([50, 60]), [10, 90]);
+	assert.deepEqual(fitRange([1, 1]), [10, 10]);
+	assert.deepEqual(fitRange([50, NaN, 60]), [10, 0, 90]);
+	assert.deepEqual(fitRange([null, null]), [0, 0]);
 });

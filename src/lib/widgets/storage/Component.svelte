@@ -12,7 +12,7 @@
 	{/snippet}
 
 	{#each data.volumes as volume (volume.name)}
-		<div>
+		<div data-search>
 			<div class="flex items-center justify-between gap-3">
 				<span class="text-[.95rem] text-bright">{volume.name}</span>
 				<span class="font-mono text-data whitespace-nowrap text-label">{volume.value}</span>

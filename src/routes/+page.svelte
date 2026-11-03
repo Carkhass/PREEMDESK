@@ -1,6 +1,7 @@
 <script>
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { version } from '../../package.json';
+	import { applySearch } from '#lib/fx/search.js';
 	import { createMockLive } from '#lib/live.svelte.js';
 	import { cardVars } from '#lib/theme/appearance.js';
 	import { themeVars } from '#lib/theme/themes.js';
@@ -8,8 +9,9 @@
 	import AppearancePanel from '#lib/ui/AppearancePanel.svelte';
 	import CenterTabs from '#lib/ui/CenterTabs.svelte';
 	import Header from '#lib/ui/Header.svelte';
+	import ServicesControls from '#lib/ui/ServicesControls.svelte';
 	import { WIDGETS } from '#lib/widgets/registry.js';
-	import { filterServices } from '#lib/widgets/services/filter.js';
+	import { filterServices, sortServices } from '#lib/widgets/services/filter.js';
 	import Ticker from '#lib/widgets/ticker/Component.svelte';
 
 	let { data } = $props();
@@ -17,6 +19,24 @@
 	const appearance = $derived(data.appearance);
 	let section = $state('system');
 	let query = $state('');
+	/** @type {number | null} */
+	let searchCount = $state(null);
+	/** @type {HTMLElement | undefined} */
+	let root = $state();
+
+	// Pendant une recherche, tous les services restent affichés, quelle que soit la rubrique.
+	const serviceFilter = $derived({ section: query.trim() ? 'system' : section, query: '' });
+
+	// Le journal et les vues changent le contenu : la recherche se réapplique après chaque rendu.
+	$effect(() => {
+		const needle = query;
+		void [data, section, live.state.lines];
+		tick().then(() => {
+			if (!root) return;
+			const count = applySearch(root, needle);
+			searchCount = needle.trim() ? count : null;
+		});
+	});
 
 	const terminal = () => data.widgets.terminal?.data;
 	const live = createMockLive(terminal()?.feed ?? []);
@@ -44,7 +64,8 @@
 	/** Entrée dans la recherche : ouvre le premier service trouvé. */
 	function openFirstMatch() {
 		const services = data.widgets.services?.data?.services ?? [];
-		const [first] = filterServices(services, { section, query });
+		const matches = filterServices(services, { section: 'system', query });
+		const [first] = sortServices(matches, appearance.serviceSort);
 		if (query.trim() && first) location.assign(first.href);
 	}
 
@@ -61,8 +82,11 @@
 {#snippet centerTabs()}
 	<CenterTabs {appearance} />
 {/snippet}
+{#snippet servicesControls()}
+	<ServicesControls {appearance} />
+{/snippet}
 
-<div class="desktop" class:still={!appearance.animations} style={rootStyle}>
+<div bind:this={root} class="desktop" class:still={!appearance.animations} style={rootStyle}>
 	<Background
 		theme={appearance.theme}
 		background={appearance.background}
@@ -78,6 +102,7 @@
 			animations={appearance.animations}
 			bind:section
 			bind:query
+			{searchCount}
 			onsearch={openFirstMatch}
 		/>
 
@@ -89,14 +114,19 @@
 						<div
 							class="slot"
 							class:fill={meta.fill}
-							class:grow={slot.options.xl}
+							class:center={slot.center}
+							class:grow={slot.options.expand}
 							style="--order:{slot.order}"
 						>
 							<Component
 								{...widgetProps(slot.type)}
 								options={slot.options}
-								filter={{ section, query }}
-								tabs={slot.center ? centerTabs : undefined}
+								filter={serviceFilter}
+								tabs={slot.center
+									? centerTabs
+									: slot.type === 'services'
+										? servicesControls
+										: undefined}
 							/>
 						</div>
 					{/each}
@@ -160,6 +190,10 @@
 	.slot.fill {
 		flex: 1 1 0;
 		min-height: 12rem;
+	}
+	/* Le bloc central n'est jamais coupé : s'il manque de la hauteur, la page défile. */
+	.slot.center {
+		min-height: min-content;
 	}
 	/* Prend la place libre sans jamais passer sous la hauteur de son contenu. */
 	.slot.grow {

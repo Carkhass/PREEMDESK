@@ -12,6 +12,8 @@ appearance:
   cardOpacity: 85         # 30–95 ; en dessous, contraste < 4.5:1 sur le soleil rétro
   scanlines: 0            # 0–100
   scale: 100              # taille de l'interface, 80–130
+  serviceSort: status     # status (alertes en tête) | config | name
+  metricStyle: bars       # bars | chart (mesures du nœud)
   animations: true
 
 providers:
@@ -45,7 +47,7 @@ layouts:
       - { type: storage,  col: 1 }
       - { type: counters, col: 2 }
       - { type: services, col: 2 }
-      - { type: traffic,  col: 2 }     # traffic | flow | diagram | services-xl
+      - { type: traffic,  col: 2 }     # traffic | flow | diagram
       - { type: plex-now, col: 2, row: bottom }
       - { type: cameras,  col: 2, row: bottom, options: { cams: [cam-01, cam-02] } }
       - { type: terminal, col: 3 }

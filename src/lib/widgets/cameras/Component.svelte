@@ -17,7 +17,7 @@
 
 	<div class="grid min-h-32 flex-1 grid-cols-2 gap-2">
 		{#each data.cams as cam (cam.name)}
-			<div class="cam font-mono">
+			<div class="cam font-mono" data-search>
 				<span class="absolute top-1.5 left-2 text-micro text-sec">{cam.name}</span>
 				<span class="absolute top-1.5 right-2 flex items-center gap-1 text-micro text-[#ff5a5a]">
 					<span class="cw-dot" style="--dot:var(--color-red)"></span>REC

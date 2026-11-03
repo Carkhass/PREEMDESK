@@ -11,6 +11,7 @@
 	 *   animations: boolean,
 	 *   section: string,
 	 *   query: string,
+	 *   searchCount: number | null,
 	 *   onsearch: () => void
 	 * }}
 	 */
@@ -21,6 +22,7 @@
 		animations,
 		section = $bindable(),
 		query = $bindable(),
+		searchCount,
 		onsearch
 	} = $props();
 
@@ -98,6 +100,26 @@
 				onclick={() => (section = item.id)}>{item.label}</button
 			>
 		{/each}
+	</nav>
+
+	<div class="tools">
+		<label class="search">
+			<span class="font-mono text-[.8rem] text-acc" aria-hidden="true">&gt;_</span>
+			<span class="sr-only">Rechercher dans le tableau de bord</span>
+			<input
+				type="search"
+				placeholder="jack in // recherche…"
+				class="font-mono"
+				bind:value={query}
+				onkeydown={(e) => {
+					if (e.key === 'Enter') onsearch();
+					if (e.key === 'Escape') query = '';
+				}}
+			/>
+			<span class="font-mono text-micro whitespace-nowrap text-label" role="status">
+				{#if searchCount !== null}{searchCount || 'aucun'} résultat{searchCount > 1 ? 's' : ''}{/if}
+			</span>
+		</label>
 		<button type="button" class="gear" popovertarget="appearance" aria-label="Réglages d'apparence">
 			<svg
 				width="18"
@@ -114,22 +136,7 @@
 				<circle cx="18" cy="18" r="2" />
 			</svg>
 		</button>
-	</nav>
-
-	<label class="search">
-		<span class="font-mono text-[.8rem] text-acc" aria-hidden="true">&gt;_</span>
-		<span class="sr-only">Rechercher un service</span>
-		<input
-			type="search"
-			placeholder="jack in // service…"
-			class="font-mono"
-			bind:value={query}
-			onkeydown={(e) => {
-				if (e.key === 'Enter') onsearch();
-				if (e.key === 'Escape') query = '';
-			}}
-		/>
-	</label>
+	</div>
 
 	<div class="clock-block min-w-36 text-right">
 		<div class="cw-fill-text font-mono text-[1.9rem] leading-none font-medium">
@@ -259,6 +266,10 @@
 	.gear:hover {
 		border-color: var(--acc);
 	}
+	.tools {
+		display: flex;
+		gap: 0.5rem;
+	}
 	.search {
 		display: flex;
 		align-items: center;
@@ -300,8 +311,11 @@
 			font-size: 0.7rem;
 			letter-spacing: 0.08em;
 		}
-		.search {
+		.tools {
 			flex: 1 1 100%;
+		}
+		.search {
+			flex: 1;
 		}
 		.search input {
 			flex: 1;

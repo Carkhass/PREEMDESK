@@ -94,7 +94,7 @@ reflet en biais), polices **Rajdhani** (titres) + **JetBrains Mono** (données),
 étiquettes « tag » sur fond accent avec diagonale, **5 thèmes** (jaune, cyan, rose,
 signature, synthwave), **4 fonds** (oled, crt, neon, retro + horizon montagnes/ville),
 cartes verre/holo + opacité, scanlines optionnelles (0 par défaut), glitch du logo.
-Échelle : tout en `rem`, taille racine par media query (14 / 16 / 21.3 / 32 px).
+Échelle : tout en `rem`, taille racine par media query (14 / 16 / 19.2 / 28.8 px).
 
 ## Contexte homelab → `docs/homelab.md`
 

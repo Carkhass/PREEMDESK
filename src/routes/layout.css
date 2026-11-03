@@ -45,19 +45,19 @@
 		background: var(--color-void);
 		scrollbar-color: var(--color-line) var(--color-void);
 	}
-	@media (max-width: 1700px), (max-height: 960px) {
+	@media (max-width: 1700px), (max-height: 1050px) {
 		html {
 			--base: 14px;
 		}
 	}
 	@media (min-width: 2400px) and (min-height: 1300px) {
 		html {
-			--base: 21.3px;
+			--base: 19.2px;
 		}
 	}
-	@media (min-width: 3400px) and (min-height: 1900px) {
+	@media (min-width: 3400px) and (min-height: 1950px) {
 		html {
-			--base: 32px;
+			--base: 28.8px;
 		}
 	}
 	@media (max-width: 1180px) {
@@ -174,6 +174,44 @@
 	clip-path: polygon(0 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%);
 }
 
+/* Bouton de commande d'une carte, à côté de son étiquette. La rangée déborde sur la marge
+   de la carte : la cible garde 44 px sans prendre de place au contenu. */
+@utility cw-card-action {
+	min-height: var(--hit);
+	margin-block: -0.5rem;
+	padding: 0 0.6rem;
+	font-family: var(--font-mono);
+	font-size: 0.68rem;
+	letter-spacing: 0.12em;
+	color: var(--color-label);
+
+	&:hover {
+		color: #fff;
+	}
+	/* Filet plutôt qu'aplat : l'étiquette voisine reste le titre de la carte. */
+	&[aria-pressed='true'] {
+		color: var(--acc);
+		font-weight: 700;
+		box-shadow: inset 0 -2px 0 var(--acc);
+	}
+}
+
+/* Texte trop long : fondu à droite, puis défilement au survol (voir fx/marquee.js). */
+@utility cw-clip {
+	display: block;
+	overflow: hidden;
+	white-space: nowrap;
+	mask-image: linear-gradient(to right, #000 calc(100% - 1rem), transparent);
+
+	& > * {
+		display: inline-block;
+		padding-right: 1rem;
+	}
+	&.run > * {
+		animation: cw-marquee var(--marquee-time, 3s) ease-in-out infinite alternate;
+	}
+}
+
 @utility cw-label {
 	font-family: var(--font-mono);
 	font-size: 0.68rem;
@@ -217,6 +255,26 @@
 	padding: 0.6rem 0.75rem;
 }
 
+/* Recherche : tout ce qui ne correspond pas s'estompe, sans bouger de place. */
+.search-miss {
+	opacity: 0.16;
+}
+.search-partial .stage > svg {
+	opacity: 0.16;
+}
+.search-hit:not(section) {
+	outline: 1px solid var(--acc);
+	outline-offset: -1px;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.search-miss,
+	.search-hit,
+	section,
+	[data-search] {
+		transition: opacity 0.16s ease-out;
+	}
+}
+
 /* Pastille d'état qui pulse. */
 @utility cw-dot {
 	flex: none;
@@ -240,6 +298,17 @@
 @keyframes cw-pulse {
 	50% {
 		opacity: 0.35;
+	}
+}
+
+@keyframes cw-marquee {
+	0%,
+	12% {
+		transform: translateX(0);
+	}
+	88%,
+	100% {
+		transform: translateX(var(--shift, 0));
 	}
 }
 
