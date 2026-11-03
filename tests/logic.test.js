@@ -1,10 +1,32 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { barWidth, percent, polylinePoints, ratio, withUnit, fitRange } from '#lib/format.js';
+import {
+	barWidth,
+	percent,
+	polylinePoints,
+	ratio,
+	withUnit,
+	fitRange,
+	formatBytes,
+	formatRate,
+	formatUptime
+} from '#lib/format.js';
 import { DEFAULTS, appearanceQuery, cardVars, parseAppearance } from '#lib/theme/appearance.js';
 import { accentFill, retroCity, retroStars, themeVars, THEMES } from '#lib/theme/themes.js';
 import { scramble } from '#lib/fx/decode.js';
-import { resolveLayout } from '#lib/widgets/layout.js';
+import { gridColumns, resolveLayout, toLayout } from '#lib/widgets/layout.js';
+import { interpolate } from '#lib/config/interpolate.js';
+import { parseConfigText } from '#lib/config/parse.js';
+import { pingState } from '#lib/providers/http-ping.js';
+import { parseTemperatures } from '#lib/providers/sensors.js';
+import {
+	createProxmox,
+	mapGuests,
+	mapNode,
+	mapStorage,
+	mapTraffic,
+	reduceSeries
+} from '#lib/providers/proxmox.js';
 import { routeLinks } from '#lib/widgets/flow/route.js';
 import { normalize } from '#lib/fx/search.js';
 import { filterServices, sortServices } from '#lib/widgets/services/filter.js';
@@ -12,7 +34,7 @@ import { findPeaks, peakLabels } from '#lib/widgets/traffic/peaks.js';
 import { fetchMockWidgets } from '#lib/providers/mock.js';
 import { CONFIG } from '#lib/config/defaults.js';
 
-const layout = CONFIG.layouts.desktop;
+const layout = toLayout(CONFIG);
 /** @param {Partial<typeof DEFAULTS>} over */
 const types = (over) =>
 	resolveLayout(layout, { ...DEFAULTS, ...over }).flatMap((c) =>
@@ -132,12 +154,12 @@ test('une source hors ligne ne renvoie aucune donnée', () => {
 	const widgets = fetchMockWidgets(['node', 'guests', 'inconnu'], new Set(['guests']));
 	assert.equal(widgets.node.status, 'ok');
 	assert.ok(widgets.node.data);
-	assert.deepEqual(widgets.guests, { data: null, status: 'down' });
+	assert.deepEqual(widgets.guests, { data: null, status: 'down', source: 'mock' });
 	assert.equal(widgets.inconnu.status, 'down');
 });
 
 test('les données factices sont complètes et sans NaN', () => {
-	const all = fetchMockWidgets(CONFIG.layouts.desktop.mobile);
+	const all = fetchMockWidgets(toLayout(CONFIG).mobile);
 	for (const [type, widget] of Object.entries(all)) assert.equal(widget.status, 'ok', type);
 	assert.ok(!JSON.stringify(all).includes('NaN'));
 });
@@ -222,4 +244,213 @@ test('un graphique montre la forme de sa série, sans casser sur une valeur abse
 	assert.deepEqual(fitRange([1, 1]), [10, 10]);
 	assert.deepEqual(fitRange([50, NaN, 60]), [10, 0, 90]);
 	assert.deepEqual(fitRange([null, null]), [0, 0]);
+});
+
+test('les formats restent lisibles et sans NaN', () => {
+	assert.equal(formatBytes(1024 ** 3 * 16), '16 Go');
+	assert.equal(formatBytes(1024 ** 3 * 19.4, { short: true }), '19.4 G');
+	assert.equal(formatBytes(undefined), '—');
+	assert.equal(formatRate(3 * 1024 * 1024), '3.0 Mo/s');
+	assert.equal(formatRate(NaN), '—');
+	assert.equal(formatUptime(86400 * 12 + 3600 * 6), '12j 06h');
+	assert.equal(formatUptime(3600 + 60 * 5), '1h 05m');
+	assert.equal(formatUptime(null), '—');
+	assert.equal(gridColumns(['24rem', '1fr']), '24rem minmax(0, 1fr)');
+});
+
+test('interpolation : secret remplacé, variable absente signalée sans valeur', () => {
+	const errors = /** @type {any[]} */ ([]);
+	const out = interpolate(
+		{ a: { token: '${T}' }, list: ['x${T}', 3], miss: '${NON}' },
+		{ T: 'v=!1' },
+		errors
+	);
+	assert.deepEqual(out.a, { token: 'v=!1' });
+	assert.deepEqual(out.list, ['xv=!1', 3]);
+	assert.equal(errors.length, 1);
+	assert.deepEqual(errors[0].path, ['miss']);
+	assert.match(errors[0].message, /NON/);
+});
+
+const MINIMAL = `layouts:
+  desktop:
+    columns: [24rem, 1fr]
+    widgets:
+      - { type: node, col: 1 }
+`;
+
+test('une config valide passe, avec ses valeurs par défaut', () => {
+	const { config, errors } = parseConfigText(MINIMAL, {});
+	assert.deepEqual(errors, []);
+	assert.equal(config.title, 'Preemdesk');
+	assert.deepEqual(config.services, []);
+});
+
+test('une erreur de config nomme sa clé et sa ligne, jamais sa valeur', () => {
+	const text =
+		`appearance:
+  theme: vert
+providers:
+  proxmox:
+    url: https://pve.local:8006
+    node: pve
+    token: "\${PVE_TOKEN}"
+` + MINIMAL.replace('type: node', 'type: inconnu');
+	const { config, errors } = parseConfigText(text, {});
+	assert.equal(config, null);
+	const keys = errors.map((e) => e.key);
+	assert.ok(keys.includes('appearance.theme'));
+	assert.ok(keys.includes('providers.proxmox.token'));
+	assert.ok(keys.includes('layouts.desktop.widgets.0.type'));
+	assert.equal(errors.find((e) => e.key === 'appearance.theme')?.line, 2);
+
+	const secret = parseConfigText(
+		`providers:\n  proxmox: { url: pas-une-url, node: pve, token: "\${T}" }\n` + MINIMAL,
+		{ T: 'SECRET' }
+	);
+	assert.ok(!JSON.stringify(secret.errors).includes('SECRET'));
+	assert.equal(parseConfigText('a: [', {}).errors[0].key, 'yaml');
+});
+
+test('le ping classe les réponses sans se tromper sur une page de connexion', () => {
+	assert.deepEqual(pingState(401, 12), { state: 'up', meta: '12 ms' });
+	assert.deepEqual(pingState(302, 8), { state: 'up', meta: '8 ms' });
+	assert.equal(pingState(503, 8).state, 'warn');
+	assert.equal(pingState(null).state, 'off');
+});
+
+const GO = 1024 ** 3;
+const STATUS = {
+	cpu: 0.14,
+	wait: 0.033,
+	uptime: 86400,
+	loadavg: ['0.07', '0.1', '0.1'],
+	memory: { used: 15 * GO, total: 31 * GO },
+	swap: { used: 0, total: 8 * GO },
+	rootfs: { used: 10 * GO, total: 100 * GO },
+	cpuinfo: { cores: 6, cpus: 12 },
+	pveversion: 'pve-manager/9.1.1/abc'
+};
+
+test('Proxmox : le nœud se mappe sans NaN, même sur une réponse incomplète', () => {
+	const rrd = [{ netin: 1024, netout: 2048, memused: 1, memtotal: 2, iowait: 0.1 }];
+	const node = mapNode(STATUS, rrd, 'pve-01');
+	assert.equal(node.name, 'PVE-01');
+	assert.equal(node.cpu, 14);
+	assert.equal(node.ram, 48);
+	assert.match(node.spec, /6c\/12t · 31 Go · Proxmox VE 9\.1/);
+	assert.match(node.net, /1\.0 Ko\/s/);
+	assert.ok(!JSON.stringify(mapNode({}, [], 'x')).includes('NaN'));
+});
+
+test('Proxmox : invités triés, modèles exclus, volumes inactifs retirés', () => {
+	const { guests } = mapGuests(
+		[
+			{
+				vmid: 102,
+				type: 'lxc',
+				name: 'b',
+				status: 'running',
+				cpu: 0.5,
+				mem: GO,
+				maxmem: 2 * GO,
+				maxcpu: 2
+			},
+			{ vmid: 100, type: 'qemu', name: 'a', status: 'stopped' },
+			{ vmid: 900, type: 'qemu', name: 'modele', template: 1 }
+		],
+		'https://pve'
+	);
+	assert.deepEqual(
+		guests.map((g) => g.id),
+		['100', '102']
+	);
+	assert.equal(guests[0].kind, 'VM');
+	assert.equal(guests[1].memPct, 50);
+	assert.ok(!JSON.stringify(guests).includes('NaN'));
+
+	const storages = [
+		{ storage: 'b', active: 1, total: 100, used: 90 },
+		{ storage: 'a', active: 1, total: 100, used: 10 },
+		{ storage: 'off', active: 0, total: 100, used: 10 }
+	];
+	assert.deepEqual(
+		mapStorage(storages).volumes.map((s) => s.name),
+		['a', 'b']
+	);
+	assert.deepEqual(
+		mapStorage(storages, ['b']).volumes.map((s) => s.name),
+		['b']
+	);
+	assert.equal(mapStorage(storages).volumes[1].color, 'var(--color-red)');
+	const traffic = mapTraffic(
+		[{ cpu: 0.5, memused: 1, memtotal: 4, pressureiosome: 0.2, time: 1000 }],
+		STATUS
+	);
+	assert.equal(traffic.times[0], 1000);
+	assert.equal(mapGuests([{ vmid: 1, maxmem: 8 * GO }], 'x').guests[0].mem, '8 Go');
+	assert.equal(traffic.cpu[0], 50);
+	assert.equal(traffic.io[0], 0.2);
+	assert.deepEqual(reduceSeries([1, 9, 2, null, null, 3], 3), [9, 2, 3]);
+});
+
+test("Proxmox : le token reste dans l'en-tête, jamais dans les données ni les erreurs", async () => {
+	/** @type {Record<string, string>[]} */
+	const seen = [];
+	const client = createProxmox(
+		{ url: 'https://pve', node: 'n', token: 'id!t=SECRET' },
+		async (_, { headers = {} } = {}) => {
+			seen.push(headers);
+			return { status: 200, body: JSON.stringify({ data: STATUS }), ms: 1 };
+		}
+	);
+	assert.equal(seen.length, 0);
+	await assert.rejects(
+		createProxmox({ url: 'https://pve', node: 'n', token: 'id!t=SECRET' }, async () => ({
+			status: 401,
+			body: '',
+			ms: 1
+		})).storage(),
+		(/** @type {any} */ error) =>
+			/HTTP 401/.test(error.message) && !error.message.includes('SECRET')
+	);
+	const node = await client.traffic().catch(() => null);
+	assert.ok(seen.every((h) => h.Authorization === 'PVEAPIToken=id!t=SECRET'));
+	assert.ok(!JSON.stringify(node).includes('SECRET'));
+});
+
+const METRICS = `# HELP node_hwmon_temp_celsius Hardware monitor for temperature
+node_hwmon_chip_names{chip="nvme_nvme0",chip_name="nvme"} 1
+node_hwmon_chip_names{chip="platform_coretemp_0",chip_name="coretemp"} 1
+node_hwmon_sensor_label{chip="platform_coretemp_0",label="Core 0",sensor="temp2"} 1
+node_hwmon_sensor_label{chip="platform_coretemp_0",label="Package id 0",sensor="temp1"} 1
+node_hwmon_temp_celsius{chip="nvme_nvme0",sensor="temp1"} 49.85
+node_hwmon_temp_celsius{chip="platform_coretemp_0",sensor="temp1"} 56
+node_hwmon_temp_celsius{chip="platform_coretemp_0",sensor="temp2"} 70
+`;
+
+test('les sondes donnent la température du processeur et du disque', () => {
+	assert.deepEqual(parseTemperatures(METRICS), { cpu: 56, disk: 49.85, diskLabel: 'nvme temp' });
+	assert.deepEqual(parseTemperatures(''), { cpu: null, disk: null, diskLabel: 'disque temp' });
+});
+
+test('le nœud affiche les températures si elles existent, sinon ses mesures de repli', () => {
+	const hot = mapNode(STATUS, [], 'n', {
+		cpu: 90,
+		disk: 50,
+		diskLabel: 'nvme temp',
+		cpuHistory: [90],
+		diskHistory: [50]
+	});
+	assert.deepEqual(
+		hot.metrics.map((m) => m.label),
+		['cpu temp', 'nvme temp', 'ram', 'swap']
+	);
+	assert.equal(hot.metrics[0].value, '90 °C');
+	assert.equal(hot.metrics[0].warn, true);
+	const none = mapNode(STATUS, [], 'n');
+	assert.deepEqual(
+		none.metrics.map((m) => m.label),
+		['ram', 'swap', 'attente i/o', 'disque système']
+	);
 });

@@ -8,24 +8,43 @@
 
 <Panel tag="GUESTS // {data?.guests.length ?? '—'}" {status} hasData={!!data} class="!gap-0">
 	{#snippet aside()}
-		<span class="font-mono text-[.7rem] text-green">{data.guests.length} running</span>
+		<span class="font-mono text-[.7rem] text-green"
+			>{data.guests.filter((/** @type {any} */ g) => g.status !== 'stopped').length} running</span
+		>
 	{/snippet}
 
-	<ul class="m-0 mt-1 min-h-0 list-none overflow-y-auto p-0">
+	<ul class="list m-0 mt-1 min-h-0 flex-1 list-none overflow-y-auto p-0">
 		{#each data.guests as guest (guest.id)}
 			<li data-search>
 				<a href={data.href} class="row">
 					<span class="font-mono text-[.72rem] text-acc">{guest.id}</span>
 					<span class="min-w-0">
-						<span class="block truncate leading-tight font-semibold text-bright">{guest.name}</span>
-						<span class="cw-label !text-micro !tracking-[.12em]"
-							>{guest.kind} · {guest.cores}c · {guest.mem}</span
-						>
+						<span class="flex items-baseline gap-2">
+							<span class="min-w-0 truncate leading-tight font-semibold text-bright"
+								>{guest.name}</span
+							>
+							<span class="font-mono text-micro whitespace-nowrap text-label"
+								>{guest.kind} · {guest.cores}
+								{guest.cores > 1 ? 'cœurs' : 'cœur'} · {guest.mem}{guest.status === 'stopped'
+									? ' · arrêté'
+									: ''}</span
+							>
+						</span>
+						<span class="gauges font-mono text-micro text-label">
+							<span>RAM :</span>
+							<span
+								class="cw-seg"
+								style="--c:var(--sec)"
+								role="img"
+								aria-label="{Math.round(guest.memPct)} %"
+								title="RAM {Math.round(guest.memPct)} %"
+							>
+								<span style="width:{barWidth(guest.memPct)}"></span>
+							</span>
+							<span>CPU :</span>
+							<span class="value text-data text-bright">{percent(guest.cpu)}</span>
+						</span>
 					</span>
-					<span class="cw-seg" style="--c:var(--sec)" title="Mémoire {guest.memPct} %">
-						<span style="width:{barWidth(guest.memPct)}"></span>
-					</span>
-					<span class="text-right font-mono text-data text-bright">{percent(guest.cpu)}</span>
 				</a>
 			</li>
 		{/each}
@@ -33,14 +52,39 @@
 </Panel>
 
 <style>
+	/* Les lignes se partagent la hauteur de la carte, sans vide en bas. */
+	.list {
+		display: flex;
+		flex-direction: column;
+	}
+	li {
+		flex: 1 0 auto;
+		display: flex;
+	}
 	.row {
+		flex: 1;
+		min-width: 0;
 		display: grid;
-		grid-template-columns: 2.2rem minmax(0, 1fr) 5.5rem 2.6rem;
+		grid-template-columns: 2.2rem minmax(0, 1fr);
 		align-items: center;
 		gap: 0.6rem;
 		min-height: var(--hit);
 		border-bottom: 1px solid var(--color-line-soft);
 		color: var(--color-ink);
+	}
+	.gauges {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin-top: 0.15rem;
+	}
+	.gauges .cw-seg {
+		flex: 1;
+		min-width: 0;
+	}
+	.value {
+		width: 2.6rem;
+		text-align: right;
 	}
 	li:last-child .row {
 		border-bottom: 0;

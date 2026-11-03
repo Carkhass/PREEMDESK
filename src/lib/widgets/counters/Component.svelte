@@ -32,8 +32,10 @@
 		padding: 0.9rem 1.1rem;
 		border-right: 1px solid var(--color-line-soft);
 	}
+	/* Les chiffres ne sont pas encadrés : le halo passe par le texte. */
 	.value {
 		font-size: 2rem;
+		text-shadow: 0 0 0.7rem color-mix(in srgb, currentColor 40%, transparent);
 	}
 	.compact {
 		padding-block: 0.5rem;

@@ -19,13 +19,17 @@
 
 	<div class="flex min-h-0 flex-1 items-center overflow-hidden leading-[1.15]">
 		<div class="flex w-48 flex-none flex-col">
-			<div class="cw-box !px-2.5 !py-0.5" data-search>
+			<div class="cw-box cw-halo !px-2.5 !py-0.5" style="--halo:var(--color-label)" data-search>
 				<div class="cw-label">{data.wan.label}</div>
 				<div class="font-bold text-bright">{data.wan.name}</div>
 				<div class="font-mono text-micro text-label">{data.wan.meta}</div>
 			</div>
 			<div class="mx-auto h-1 w-0.5 bg-sec"></div>
-			<div class="cw-box !px-2.5 !py-0.5" style="border-color:var(--sec)" data-search>
+			<div
+				class="cw-box cw-halo !px-2.5 !py-0.5"
+				style="border-color:var(--sec);--halo:var(--sec)"
+				data-search
+			>
 				<div class="cw-label">{data.router.label}</div>
 				<div class="font-bold text-bright">{data.router.name}</div>
 				<div class="font-mono text-micro text-label">{data.router.meta}</div>
@@ -35,7 +39,7 @@
 		<div class="wire w-8"></div>
 
 		<div
-			class="cw-box !px-2.5 !py-1 flex min-w-0 flex-1 flex-col gap-1"
+			class="cw-box cw-halo !px-2.5 !py-1 flex min-w-0 flex-1 flex-col gap-1"
 			style="border-color:var(--acc)"
 		>
 			<div class="flex items-center justify-between gap-3" data-search>
@@ -66,7 +70,11 @@
 			<span class="font-mono text-micro text-sec">{data.link.bottom}</span>
 		</div>
 
-		<div class="cw-box !px-2.5 !py-1.5 w-44 flex-none" style="border-color:var(--sec)" data-search>
+		<div
+			class="cw-box cw-halo !px-2.5 !py-1.5 w-44 flex-none"
+			style="border-color:var(--sec);--halo:var(--sec)"
+			data-search
+		>
 			<div class="cw-label">{data.nas.label}</div>
 			<div class="font-bold text-bright">{data.nas.name}</div>
 			<div class="cw-seg my-1.5" style="--c:var(--sec)">

@@ -11,7 +11,7 @@
 	{/snippet}
 
 	<div class="flex min-h-32 items-center gap-4">
-		<div class="poster font-mono text-micro text-acc">NO<br />SIGNAL</div>
+		<div class="poster cw-halo font-mono text-micro text-acc">NO<br />SIGNAL</div>
 		<div class="flex min-w-0 flex-col gap-1">
 			<p class="m-0 text-xl font-bold tracking-[.06em] text-bright">AUCUN STREAM</p>
 			<p class="m-0 font-mono text-[.72rem] text-label">{data.idle}</p>

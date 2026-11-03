@@ -44,16 +44,18 @@ est dans `docs/maquette/` : c'est la **référence visuelle**, pas du code à co
 ```
 src/
   lib/
-    config/        # chargement YAML, interpolation ${ENV}, schéma, hot-reload
+    config/        # chargement YAML, interpolation ${ENV}, schéma, hot-reload (load.server.js)
     providers/     # 1 module par source : proxmox.js, arr.js, plex.js, tautulli.js,
                    # adguard.js, frigate.js, qbittorrent.js, cloudflare.js, http-ping.js
     widgets/       # 1 dossier par widget : Component.svelte + meta.js (taille, options)
     widgets/registry.js
     theme/         # thèmes, fonds (oled/crt/neon/retro), tokens
-    fx/            # glitch, decode, artefacts
+    fx/            # glitch, decode, marquee, recherche
+    ui/            # cadre commun, en-tête, panneau de réglages
   routes/
     +page.svelte   # grille de widgets
     api/widgets/[id]/+server.js   # données d'un widget (serveur → client)
+    api/version/+server.js        # révision de la config (hot-reload côté navigateur)
     api/stream/+server.js         # SSE
 config/preemdesk.example.yaml     # exemple commenté (copié en preemdesk.yaml)
 docs/
@@ -71,7 +73,7 @@ docs/
 
 | Widget | Source |
 |---|---|
-| `node` (anneaux CPU/RAM, temp CPU/NVMe, swap, réseau) | Proxmox API `/nodes/{n}/status` |
+| `node` (anneaux CPU/RAM, temp CPU/NVMe, RAM, swap, réseau) | Proxmox API `/nodes/{n}/status`, `rrddata` ; températures : Node Exporter (`docs/sondes.md`) |
 | `guests` (LXC/VM, CPU, RAM) | Proxmox `/cluster/resources?type=vm` |
 | `storage` | Proxmox `/nodes/{n}/storage` + Unraid |
 | `counters` (films, séries, albums, livres, requêtes) | Radarr/Sonarr/Lidarr/ABS/Overseerr |
@@ -110,15 +112,24 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   et ping HTTP ; widgets node/guests/storage/services/traffic réels.
 - **P2** — Providers médias/maison/réseau (*arr, Tautulli, Frigate, AdGuard, qBit,
   Cloudflare) ; terminal + alertes + ticker via SSE.
+  Une alerte liée à un service le signale aussi dans `services` (ex. torrents bloqués → qBittorrent en alerte).
+  `flow` et `diagram` : invités et statuts lus par API, liens de la topologie déclarés en config.
   Le widget `plex-now` gère 0, 1 ou plusieurs flux : grande affiche seule, puis lignes
   compactes, puis « +N ».
 - **P3** — Mode édition : glisser-déposer, redimensionner, bibliothèque de widgets,
   dispositions par résolution ; l'UI réécrit le YAML.
 - **Après P3** — Vrai terminal (xterm.js, SSH côté serveur) : widget à part, désactivé par
   défaut, cibles déclarées en config, clés côté serveur, authentification obligatoire.
+- **Après P3 ou P4** — Assistant IA (à détailler), sollicité depuis un champ comme `jack in` ou un
+  widget dédié, et déclenché par certaines alertes. En lecture seule par défaut : il lit les
+  journaux des conteneurs et propose la marche à suivre, avec des commandes à copier-coller dans un
+  terminal, sans jamais les exécuter lui-même. Modèle au choix : local
+  (Docker), cloud gratuit, ou abonnement de l'utilisateur. Tempérament cyberpunk réglable, sympa
+  sans en faire trop : « Choom, ton conteneur XXX fait un trait plat, j'ai un p'tit correctif preem
+  pour toi si tu veux. »
 - **P4** — Fond rétro animé (grille qui défile doucement, éléments latéraux), version
   mobile alignée, « mode kiosque » pour petit écran dédié.
-- **P5** — Publication : i18n (FR/EN), README avec captures, licence, image Docker publique.
+- **P5** — Publication : i18n (FR/EN), README avec captures (dont `docs/sondes.md` et ses alternatives), licence, image Docker publique.
 
 ## Conventions
 

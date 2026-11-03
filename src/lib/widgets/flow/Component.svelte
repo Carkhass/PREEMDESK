@@ -78,12 +78,12 @@
 
 			{#each data.nodes as node (node.id)}
 				<div
-					class="node"
+					class="node cw-halo"
 					data-port={node.id}
 					data-search
 					style="grid-column:{node.col};grid-row:{node.row};{node.tone
-						? `border-color:${color(node.tone)}`
-						: ''}"
+						? `border-color:${color(node.tone)};--halo:${color(node.tone)}`
+						: '--halo:var(--color-label)'}"
 				>
 					<div class="cw-label">{node.label}</div>
 					<div class="font-bold text-bright">{node.name}</div>
@@ -92,7 +92,7 @@
 
 			<ul class="guests m-0 list-none p-0">
 				{#each data.guests as guest (guest.id)}
-					<li class="guest" data-port={guest.id} data-search>
+					<li class="guest cw-halo" data-port={guest.id} data-search>
 						<span class="font-mono text-[.7rem] text-acc">{guest.id}</span>
 						<span class="truncate font-semibold text-bright">{guest.name}</span>
 						<span class="ml-auto font-mono text-micro text-label">{guest.ip}</span>

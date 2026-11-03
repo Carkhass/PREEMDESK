@@ -1,6 +1,7 @@
 <script>
 	import { onMount, tick } from 'svelte';
 	import { version } from '../../package.json';
+	import { invalidateAll } from '$app/navigation';
 	import { applySearch } from '#lib/fx/search.js';
 	import { createMockLive } from '#lib/live.svelte.js';
 	import { cardVars } from '#lib/theme/appearance.js';
@@ -13,6 +14,8 @@
 	import { WIDGETS } from '#lib/widgets/registry.js';
 	import { filterServices, sortServices } from '#lib/widgets/services/filter.js';
 	import Ticker from '#lib/widgets/ticker/Component.svelte';
+
+	const CONFIG_CHECK_MS = 5000;
 
 	let { data } = $props();
 
@@ -42,14 +45,64 @@
 	const live = createMockLive(terminal()?.feed ?? []);
 	onMount(() => live.start(terminal()?.lines ?? []));
 
+	/** Dernières données reçues, par widget. @type {Record<string, any>} */
+	let fresh = $state({});
+
+	/** @param {string} type */
+	async function poll(type) {
+		if (document.hidden) return;
+		try {
+			const response = await fetch(`/api/widgets/${type}${location.search}`);
+			if (response.ok) fresh[type] = await response.json();
+		} catch {
+			// Serveur injoignable : l'écran garde ses dernières données jusqu'au prochain essai.
+		}
+	}
+
+	// Chaque widget à source réelle suit son propre rythme, fixé par la config.
+	$effect(() => {
+		const timers = Object.entries(data.refresh).map(([type, seconds]) =>
+			setInterval(() => poll(type), Number(seconds) * 1000)
+		);
+		return () => timers.forEach(clearInterval);
+	});
+
+	// Config modifiée à chaud : la page se recharge d'elle-même.
+	onMount(() => {
+		const timer = setInterval(async () => {
+			if (document.hidden) return;
+			try {
+				const { revision } = await (await fetch('/api/version')).json();
+				if (revision !== data.configRevision) {
+					fresh = {};
+					await invalidateAll();
+				}
+			} catch {
+				// Nouvel essai au prochain tour.
+			}
+		}, CONFIG_CHECK_MS);
+		return () => clearInterval(timer);
+	});
+
+	const sources = $derived(
+		Object.values(data.widgets).map((widget) => /** @type {any} */ (widget).source)
+	);
+	const demoLabel = $derived(
+		sources.every((source) => source === 'mock')
+			? 'DONNÉES FACTICES'
+			: sources.includes('mock')
+				? 'EN PARTIE FACTICE'
+				: null
+	);
+
 	/**
-	 * Données d'un widget, avec les valeurs simulées en direct.
+	 * Données d'un widget : les plus récentes, avec les valeurs simulées des widgets factices.
 	 * @param {string} type
 	 */
 	function widgetProps(type) {
-		const widget = data.widgets[type];
+		const widget = fresh[type] ?? data.widgets[type];
 		if (!widget?.data) return widget ?? { data: null, status: 'down' };
-		if (type === 'node' && live.state.cpu !== null) {
+		if (type === 'node' && widget.source === 'mock' && live.state.cpu !== null) {
 			return { ...widget, data: { ...widget.data, cpu: live.state.cpu } };
 		}
 		if (type === 'terminal' && live.state.lines) {
@@ -99,12 +152,28 @@
 			title={data.title}
 			host={data.widgets.node?.data?.name?.toLowerCase() ?? '—'}
 			{version}
+			{demoLabel}
 			animations={appearance.animations}
 			bind:section
 			bind:query
 			{searchCount}
 			onsearch={openFirstMatch}
 		/>
+
+		{#if data.configErrors.length}
+			<div class="config-errors font-mono text-data" role="alert">
+				<p class="m-0 font-bold">
+					Configuration invalide : {data.configIsExample
+						? "les données d'exemple restent affichées."
+						: 'la dernière version valide reste en service.'}
+				</p>
+				<ul class="m-0 list-none p-0">
+					{#each data.configErrors as { key, line, message } (`${key}-${line}`)}
+						<li>{line ? `ligne ${line} · ` : ''}{key} : {message}</li>
+					{/each}
+				</ul>
+			</div>
+		{/if}
 
 		<main class="desk" style="--grid-columns:{data.gridColumns}">
 			{#each data.columns as column, c (c)}
@@ -166,6 +235,12 @@
 		flex-direction: column;
 		gap: 1rem;
 		padding: 1rem 1.25rem;
+	}
+	.config-errors {
+		padding: 0.6rem 0.9rem;
+		border: 1px solid var(--color-red);
+		background: #000;
+		color: var(--color-bright);
 	}
 	.desk {
 		flex: 1;

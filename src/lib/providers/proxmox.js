@@ -1,0 +1,251 @@
+import { formatBytes, formatRate, formatUptime, ratio } from '#lib/format.js';
+
+const STATUS_TTL_MS = 3000;
+const RRD_TTL_MS = 60000;
+const WARN_PERCENT = 85;
+const HOT_CELSIUS = 80;
+const TRAFFIC_POINTS = 96;
+
+/**
+ * Valeur d'une ligne d'historique, en pourcentage de `total` ; absente si le point manque.
+ * @param {any[]} points
+ * @param {(point: any) => unknown} pick
+ */
+const history = (points, pick) =>
+	points.map((point) => {
+		const value = pick(point);
+		return typeof value === 'number' && Number.isFinite(value) ? value : null;
+	});
+
+/** @param {unknown} fraction */
+const toPercent = (fraction) => (typeof fraction === 'number' ? fraction * 100 : null);
+
+/** @param {Parameters<typeof mapNode>[3]} temps */
+function temperatureMetrics(temps) {
+	if (temps?.cpu == null) return [];
+	/**
+	 * @param {string} label
+	 * @param {number} value
+	 * @param {(number | null)[]} points
+	 * @param {string} color
+	 */
+	const metric = (label, value, points, color) => ({
+		label,
+		value: `${Math.round(value)} °C`,
+		pct: value,
+		color,
+		warn: value >= HOT_CELSIUS,
+		history: points
+	});
+	return [
+		metric('cpu temp', temps.cpu, temps.cpuHistory, 'var(--acc)'),
+		...(temps.disk == null
+			? []
+			: [metric(temps.diskLabel, temps.disk, temps.diskHistory, 'var(--color-violet)')])
+	];
+}
+
+/**
+ * @param {any} status `/nodes/{n}/status`
+ * @param {any[]} rrd `/nodes/{n}/rrddata`, sur une heure
+ * @param {string} node
+ * @param {Awaited<ReturnType<ReturnType<typeof import('./sensors.js').createSensors>>>} [temps]
+ */
+export function mapNode(status, rrd, node, temps = null) {
+	const ram = ratio(status.memory?.used, status.memory?.total);
+	const swap = ratio(status.swap?.used, status.swap?.total);
+	const root = ratio(status.rootfs?.used, status.rootfs?.total);
+	const wait = Math.max(0, (status.wait ?? 0) * 100);
+	const last = rrd.findLast((point) => typeof point.netin === 'number') ?? {};
+	const version = String(status.pveversion ?? '').match(/pve-manager\/(\d+\.\d+)/)?.[1];
+	const short = { short: true };
+
+	return {
+		name: node.toUpperCase(),
+		spec: [
+			status.cpuinfo ? `${status.cpuinfo.cores}c/${status.cpuinfo.cpus}t` : null,
+			formatBytes(status.memory?.total),
+			version ? `Proxmox VE ${version}` : 'Proxmox VE'
+		]
+			.filter(Boolean)
+			.join(' · '),
+		uptime: formatUptime(status.uptime),
+		cpu: Math.round((status.cpu ?? 0) * 100),
+		ram: Math.round(ram),
+		metrics: [
+			...temperatureMetrics(temps),
+			{
+				label: 'ram',
+				value: `${formatBytes(status.memory?.used, short)} / ${formatBytes(status.memory?.total, short)}`,
+				pct: ram,
+				color: 'var(--sec)',
+				warn: ram >= WARN_PERCENT,
+				history: history(rrd, (p) => (p.memtotal ? (p.memused / p.memtotal) * 100 : null))
+			},
+			{
+				label: 'swap',
+				value: `${formatBytes(status.swap?.used, short)} / ${formatBytes(status.swap?.total, short)}`,
+				pct: swap,
+				color: 'var(--acc)',
+				warn: swap >= WARN_PERCENT,
+				history: history(rrd, (p) => (p.swaptotal ? (p.swapused / p.swaptotal) * 100 : null))
+			},
+			// Sans sonde, ces deux mesures prennent la place des températures.
+			...(temps?.cpu == null
+				? [
+						{
+							label: 'attente i/o',
+							value: `${wait.toFixed(1)} %`,
+							pct: wait,
+							color: 'var(--color-pink)',
+							warn: wait >= WARN_PERCENT,
+							history: history(rrd, (p) => toPercent(p.iowait))
+						},
+						{
+							label: 'disque système',
+							value: `${formatBytes(status.rootfs?.used, short)} / ${formatBytes(status.rootfs?.total, short)}`,
+							pct: root,
+							color: 'var(--color-violet)',
+							warn: root >= WARN_PERCENT,
+							history: history(rrd, (p) => (p.roottotal ? (p.rootused / p.roottotal) * 100 : null))
+						}
+					]
+				: [])
+		],
+		net: `↓ ${formatRate(last.netin)} · ↑ ${formatRate(last.netout)}`,
+		pressure: `load ${status.loadavg?.[0] ?? '—'} · io ${wait.toFixed(1)}%`
+	};
+}
+
+/**
+ * @param {any[]} resources `/cluster/resources?type=vm`
+ * @param {string} href
+ */
+export function mapGuests(resources, href) {
+	const guests = resources
+		.filter((guest) => !guest.template)
+		.sort((a, b) => a.vmid - b.vmid)
+		.map((guest) => ({
+			id: String(guest.vmid),
+			kind: guest.type === 'qemu' ? 'VM' : 'LXC',
+			name: guest.name ?? String(guest.vmid),
+			status: guest.status,
+			cores: guest.maxcpu ?? 0,
+			mem: formatBytes(guest.maxmem),
+			cpu: Math.round((guest.cpu ?? 0) * 100),
+			memPct: ratio(guest.mem, guest.maxmem)
+		}));
+	return { href, guests };
+}
+
+/**
+ * @param {any[]} storages `/nodes/{n}/storage`
+ * @param {string[]} [only] Volumes à garder, tous par défaut.
+ */
+export function mapStorage(storages, only) {
+	const volumes = storages
+		.filter((s) => s.enabled !== 0 && s.active && s.total > 0)
+		.filter((s) => !only || only.includes(s.storage))
+		.sort((a, b) => a.storage.localeCompare(b.storage))
+		.map((s, i) => {
+			const pct = ratio(s.used, s.total);
+			return {
+				name: s.storage,
+				value: `${formatBytes(s.used)} / ${formatBytes(s.total)}`,
+				pct,
+				alert: pct >= WARN_PERCENT,
+				color: pct >= WARN_PERCENT ? 'var(--color-red)' : i % 2 ? 'var(--sec)' : 'var(--acc)'
+			};
+		});
+	return { note: `${volumes.length} volume${volumes.length > 1 ? 's' : ''}`, volumes };
+}
+
+/**
+ * @param {any[]} rrd `/nodes/{n}/rrddata`, sur 24 h
+ * @param {any} status `/nodes/{n}/status`
+ */
+export function mapTraffic(rrd, status) {
+	return {
+		cpu: reduceSeries(
+			history(rrd, (p) => toPercent(p.cpu)),
+			TRAFFIC_POINTS
+		),
+		ram: reduceSeries(
+			history(rrd, (p) => (p.memtotal ? (p.memused / p.memtotal) * 100 : null)),
+			TRAFFIC_POINTS
+		),
+		// Proxmox donne la pression déjà en pourcentage, contrairement à `iowait` (0 à 1).
+		io: reduceSeries(
+			history(rrd, (p) => p.pressureiosome ?? toPercent(p.iowait)),
+			TRAFFIC_POINTS
+		),
+		// Le maximum d'une tranche de temps en est la fin : l'heure reste exacte.
+		times: reduceSeries(
+			history(rrd, (p) => p.time),
+			TRAFFIC_POINTS
+		),
+		note: `swap ${formatBytes(status.swap?.used, { short: true })}`
+	};
+}
+
+/**
+ * Ramène une longue série à `count` points en gardant le maximum de chaque tranche : un pic
+ * reste visible.
+ * @param {(number | null)[]} values
+ * @param {number} count
+ */
+export function reduceSeries(values, count) {
+	if (values.length <= count) return values;
+	return Array.from({ length: count }, (_, i) => {
+		const slice = values
+			.slice(Math.floor((i * values.length) / count), Math.floor(((i + 1) * values.length) / count))
+			.filter((value) => value !== null);
+		return slice.length ? Math.max(...slice) : null;
+	});
+}
+
+/**
+ * Client en lecture seule. Le token ne sort jamais d'ici : les erreurs ne citent que le code.
+ * @param {{ url: string, node: string, token: string, insecure?: boolean, href?: string, storages?: string[] }} options
+ * @param {typeof import('./http.server.js').request} request
+ * @param {ReturnType<typeof import('./sensors.js').createSensors>} [readSensors]
+ */
+export function createProxmox(options, request, readSensors) {
+	const { url, node, token, insecure = false } = options;
+	/** @type {Map<string, { at: number, value: Promise<any> }>} */
+	const cache = new Map();
+
+	/**
+	 * @param {string} path
+	 * @param {number} ttl
+	 */
+	function get(path, ttl) {
+		const hit = cache.get(path);
+		if (hit && Date.now() - hit.at < ttl) return hit.value;
+		const value = request(`${url}/api2/json${path}`, {
+			headers: { Authorization: `PVEAPIToken=${token}` },
+			insecure
+		}).then(({ status, body }) => {
+			if (status !== 200) throw new Error(`Proxmox a répondu HTTP ${status}`);
+			return JSON.parse(body).data;
+		});
+		cache.set(path, { at: Date.now(), value });
+		value.catch(() => cache.delete(path));
+		return value;
+	}
+
+	const nodePath = `/nodes/${encodeURIComponent(node)}`;
+	const status = () => get(`${nodePath}/status`, STATUS_TTL_MS);
+	/** @param {'hour' | 'day'} timeframe */
+	const rrd = (timeframe) =>
+		get(`${nodePath}/rrddata?timeframe=${timeframe}&cf=AVERAGE`, RRD_TTL_MS);
+
+	return {
+		node: async () =>
+			mapNode(await status(), await rrd('hour'), node, (await readSensors?.()) ?? null),
+		guests: async () =>
+			mapGuests(await get('/cluster/resources?type=vm', STATUS_TTL_MS), options.href ?? url),
+		storage: async () => mapStorage(await get(`${nodePath}/storage`, RRD_TTL_MS), options.storages),
+		traffic: async () => mapTraffic(await rrd('day'), await status())
+	};
+}

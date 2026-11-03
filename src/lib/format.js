@@ -73,3 +73,52 @@ export function fitRange(values, minSpan = 10) {
 	const span = Math.max(minSpan, Math.max(...numbers) - low);
 	return values.map((value) => (isNumber(value) ? 10 + ((value - low) / span) * 80 : 0));
 }
+
+/**
+ * Taille lisible à partir d'octets, en base 1024 comme Proxmox.
+ * @param {unknown} bytes
+ * @param {{ short?: boolean }} [options] `short` : « 16 G » au lieu de « 16 Go ».
+ */
+export function formatBytes(bytes, { short = false } = {}) {
+	if (!isNumber(bytes) || bytes < 0) return NO_VALUE;
+	const units = short ? ['o', 'K', 'M', 'G', 'T', 'P'] : ['o', 'Ko', 'Mo', 'Go', 'To', 'Po'];
+	let value = bytes;
+	let unit = 0;
+	while (value >= 1024 && unit < units.length - 1) {
+		value /= 1024;
+		unit += 1;
+	}
+	// Number() retire le « .0 » : 31 Go plutôt que 31.0 Go.
+	const shown = value < 100 && unit > 0 ? Number(value.toFixed(1)) : Math.round(value);
+	return `${shown} ${units[unit]}`;
+}
+
+/**
+ * Débit lisible à partir d'octets par seconde.
+ * @param {unknown} bytesPerSecond
+ */
+export function formatRate(bytesPerSecond) {
+	if (!isNumber(bytesPerSecond) || bytesPerSecond < 0) return NO_VALUE;
+	const units = ['o/s', 'Ko/s', 'Mo/s', 'Go/s'];
+	let value = bytesPerSecond;
+	let unit = 0;
+	while (value >= 1024 && unit < units.length - 1) {
+		value /= 1024;
+		unit += 1;
+	}
+	return `${value.toFixed(value < 10 && unit > 0 ? 1 : 0)} ${units[unit]}`;
+}
+
+/**
+ * Durée lisible à partir de secondes : « 12j 06h », « 3h 12m », « 45m ».
+ * @param {unknown} seconds
+ */
+export function formatUptime(seconds) {
+	if (!isNumber(seconds) || seconds < 0) return NO_VALUE;
+	const days = Math.floor(seconds / 86400);
+	const hours = Math.floor((seconds % 86400) / 3600);
+	const minutes = Math.floor((seconds % 3600) / 60);
+	if (days) return `${days}j ${String(hours).padStart(2, '0')}h`;
+	if (hours) return `${hours}h ${String(minutes).padStart(2, '0')}m`;
+	return `${minutes}m`;
+}

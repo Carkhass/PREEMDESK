@@ -1,13 +1,16 @@
 /**
- * Configuration d'exemple, calquée sur `config/preemdesk.example.yaml`.
- * Le moteur YAML (P1) remplacera ce module ; rien ici n'est propre à un homelab réel.
+ * Configuration du premier lancement, sans `config/preemdesk.yaml` : disposition complète
+ * sur données factices. Rien ici n'est propre à un homelab réel.
  */
 export const CONFIG = {
 	title: 'MY//HOMELAB',
 	locale: 'fr-FR',
+	appearance: {},
+	providers: {},
+	services: [],
 	layouts: {
 		desktop: {
-			columns: ['24rem', 'minmax(0, 1fr)', '26rem'],
+			columns: ['24rem', '1fr', '26rem'],
 			widgets: [
 				{ type: 'node', col: 1 },
 				{ type: 'guests', col: 1 },
@@ -20,9 +23,11 @@ export const CONFIG = {
 				{ type: 'terminal', col: 3 },
 				{ type: 'alerts', col: 3 },
 				{ type: 'network', col: 3 }
-			],
-			// Sur mobile, ce qui demande une action passe avant le reste.
-			mobile: [
+			]
+		},
+		// Sur mobile, ce qui demande une action passe avant le reste.
+		mobile: {
+			widgets: [
 				'alerts',
 				'node',
 				'services',

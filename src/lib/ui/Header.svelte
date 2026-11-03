@@ -8,6 +8,7 @@
 	 *   title: string,
 	 *   host: string,
 	 *   version: string,
+	 *   demoLabel: string | null,
 	 *   animations: boolean,
 	 *   section: string,
 	 *   query: string,
@@ -19,6 +20,7 @@
 		title,
 		host,
 		version,
+		demoLabel,
 		animations,
 		section = $bindable(),
 		query = $bindable(),
@@ -89,7 +91,7 @@
 		></span>
 	</div>
 
-	<span class="demo font-mono text-micro">DONNÉES FACTICES</span>
+	{#if demoLabel}<span class="demo font-mono text-micro">{demoLabel}</span>{/if}
 
 	<nav aria-label="Filtrer les services" class="ml-auto flex gap-1">
 		{#each SECTIONS as item (item.id)}

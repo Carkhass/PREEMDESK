@@ -17,7 +17,7 @@
 				<span class="text-[.95rem] text-bright">{volume.name}</span>
 				<span class="font-mono text-data whitespace-nowrap text-label">{volume.value}</span>
 			</div>
-			<div class="cw-seg mt-1" style="--c:{volume.color}">
+			<div class="cw-seg mt-1" class:cw-seg-alert={volume.alert} style="--c:{volume.color}">
 				<div style="width:{barWidth(volume.pct)}"></div>
 			</div>
 		</div>

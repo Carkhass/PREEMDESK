@@ -25,6 +25,36 @@
 				])
 			: []
 	);
+	/** Point survolé. @type {number | null} */
+	let hovered = $state(null);
+
+	/** @param {PointerEvent} event */
+	function onmove(event) {
+		const box = /** @type {HTMLElement} */ (event.currentTarget).getBoundingClientRect();
+		const position = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
+		hovered = Math.round(position * (data.cpu.length - 1));
+	}
+
+	/** @param {number | null | undefined} seconds */
+	function clock(seconds) {
+		if (typeof seconds !== 'number') return '—';
+		const date = new Date(seconds * 1000);
+		const time = date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+		return date.getDate() === new Date().getDate() ? time : `hier ${time}`;
+	}
+
+	const reading = $derived.by(() => {
+		if (hovered === null || !data || hovered >= data.cpu.length) return null;
+		const x = (hovered / Math.max(1, data.cpu.length - 1)) * 100;
+		return {
+			x,
+			time: clock(data.times?.[hovered]),
+			cpu: percent(data.cpu[hovered]),
+			ram: percent(data.ram[hovered]),
+			io: percent(data.io[hovered])
+		};
+	});
+
 	const topPeak = $derived.by(() => {
 		if (!data) return null;
 		const [peak] = findPeaks(data.io);
@@ -69,7 +99,12 @@
 				vector-effect="non-scaling-stroke"
 			/>
 		</svg>
-		<div class="plot">
+		<div
+			class="plot"
+			role="presentation"
+			onpointermove={onmove}
+			onpointerleave={() => (hovered = null)}
+		>
 			{#each labels as label (label.key)}
 				<span class="dot" style="left:{label.x}%;top:{label.y}%;--c:{label.color}"></span>
 				<span
@@ -78,6 +113,15 @@
 					>{percent(label.value)}</span
 				>
 			{/each}
+			{#if reading}
+				<span class="cursor" style="left:{reading.x}%"></span>
+				<span class="reading font-mono" class:flip={reading.x > 60} style="left:{reading.x}%">
+					<span class="text-bright">{reading.time}</span>
+					<span class="text-acc">cpu {reading.cpu}</span>
+					<span class="text-sec">ram {reading.ram}</span>
+					<span class="text-pink">i/o {reading.io}</span>
+				</span>
+			{/if}
 		</div>
 		<div class="playhead"></div>
 		<div class="axis font-mono text-micro text-label">
@@ -117,6 +161,12 @@
 		min-height: 4.6rem;
 		container-type: size;
 	}
+	/* Empilé, le graphique ne reçoit pas de hauteur de sa colonne : il fixe la sienne. */
+	@media (max-width: 1180px) {
+		.chart {
+			min-height: 11rem;
+		}
+	}
 	/* Réserve en haut : même à 100 %, le pourcentage tient au-dessus de son sommet. */
 	svg {
 		position: absolute;
@@ -127,10 +177,37 @@
 	.plot {
 		position: absolute;
 		inset: 1.3rem 0 1.4rem;
+		z-index: 1;
+		cursor: crosshair;
+	}
+	.cursor {
+		position: absolute;
+		inset: 0 auto 0 0;
+		width: 1px;
+		background: var(--color-bright);
 		pointer-events: none;
+	}
+	/* Dans la réserve au-dessus du tracé : la lecture ne cache jamais la courbe. */
+	.reading {
+		position: absolute;
+		top: -1.3rem;
+		z-index: 2;
+		display: flex;
+		gap: 0.6rem;
+		padding: 0 0.35rem;
+		border: 1px solid var(--color-line);
+		background: #000;
+		font-size: 0.68rem;
+		line-height: 1.5;
+		white-space: nowrap;
+		pointer-events: none;
+	}
+	.reading.flip {
+		transform: translateX(-100%);
 	}
 	.dot {
 		position: absolute;
+		pointer-events: none;
 		width: 0.35rem;
 		height: 0.35rem;
 		background: var(--c);
@@ -139,6 +216,7 @@
 	/* Le pourcentage reste accroché au-dessus de son sommet. */
 	.peak {
 		position: absolute;
+		pointer-events: none;
 		padding: 0 0.2rem;
 		background: rgb(0 0 0 / 0.8);
 		font-size: 0.68rem;

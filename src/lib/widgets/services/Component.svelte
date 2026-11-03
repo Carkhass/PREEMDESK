@@ -1,6 +1,6 @@
 <script>
 	import { marquee } from '#lib/fx/marquee.js';
-	import { polylinePoints } from '#lib/format.js';
+	import { fitRange, polylinePoints } from '#lib/format.js';
 	import Panel from '#lib/ui/Panel.svelte';
 	import { filterServices, sortServices } from './filter.js';
 
@@ -24,8 +24,9 @@
 	];
 	const STATES = {
 		up: 'var(--color-green)',
-		warn: 'var(--color-yellow)',
-		off: 'var(--color-label)'
+		warn: 'var(--color-red)',
+		off: 'var(--color-red)',
+		unknown: 'var(--color-line)'
 	};
 
 	/** @param {string} group */
@@ -49,8 +50,8 @@
 	{#snippet aside()}
 		<span class="font-mono text-[.72rem] text-label">
 			<span class="text-green">{counts?.up} up</span> ·
-			<span class="text-yellow">{counts?.warn} warn</span> ·
-			{counts?.off} off
+			<span class:cw-alert-text={counts?.warn}>{counts?.warn} warn</span> ·
+			<span class:cw-alert-text={counts?.off}>{counts?.off} off</span>
 		</span>
 	{/snippet}
 
@@ -60,7 +61,7 @@
 				<li class="min-w-0" data-search>
 					<a
 						class="chip"
-						class:alert={service.state !== 'up'}
+						class:alert={service.state === 'off' || service.state === 'warn'}
 						href={service.href}
 						style="--g:{groupColor(service.group)}"
 						use:marquee={`${service.name} · ${service.meta}`}
@@ -73,7 +74,7 @@
 							<span class="cw-clip font-mono text-micro text-label"
 								><span>{service.meta}</span></span
 							>
-							{#if service.state !== 'up'}
+							{#if service.state === 'off' || service.state === 'warn'}
 								<span class="sr-only">{service.state === 'off' ? 'hors ligne' : 'en alerte'}</span>
 							{/if}
 							{#if options.xl}
@@ -88,14 +89,16 @@
 										stroke={groupColor(service.group)}
 										stroke-width="1.2"
 										vector-effect="non-scaling-stroke"
-										points={polylinePoints(service.spark, 100)}
+										points={polylinePoints(fitRange(service.spark), 100)}
 									/>
 								</svg>
 							{/if}
 						</span>
 						<span
 							class="cw-dot"
-							style="--dot:{STATES[/** @type {'up' | 'warn' | 'off'} */ (service.state)]}"
+							style="--dot:{STATES[
+								/** @type {'up' | 'warn' | 'off' | 'unknown'} */ (service.state)
+							]}"
 							title={service.state}
 						></span>
 					</a>

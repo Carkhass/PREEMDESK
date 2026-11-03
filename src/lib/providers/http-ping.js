@@ -1,0 +1,58 @@
+const HISTORY = 16;
+const TIMEOUT_MS = 3000;
+
+/**
+ * Résultat d'un test HTTP. Toute réponse sous 500 prouve que le service tourne : une page
+ * de connexion (401, 403) ou une redirection comptent comme « up ».
+ * @param {number | null} status `null` : pas de réponse.
+ * @param {number} [ms]
+ * @returns {{ state: 'up' | 'warn' | 'off', meta: string }}
+ */
+export function pingState(status, ms) {
+	if (status === null) return { state: 'off', meta: 'hors ligne' };
+	if (status >= 500) return { state: 'warn', meta: `HTTP ${status}` };
+	return { state: 'up', meta: `${ms} ms` };
+}
+
+/**
+ * @param {any[]} groups `services` de la config
+ * @param {typeof import('./http.server.js').request} request
+ */
+export function createPing(groups, request) {
+	/** @type {Map<string, number[]>} */
+	const latencies = new Map();
+
+	/**
+	 * @param {any} item
+	 * @param {string} group
+	 */
+	async function check(item, group) {
+		const base = {
+			name: item.name,
+			mono: item.mono ?? item.name.slice(0, 2).toUpperCase(),
+			group,
+			href: item.href
+		};
+		if (item.ping === false) {
+			return { ...base, state: 'unknown', meta: item.meta ?? 'non surveillé', spark: [] };
+		}
+		// Aucun identifiant n'est envoyé : accepter un certificat auto-signé ne risque rien ici.
+		const result = await request(item.ping ?? item.href, {
+			timeoutMs: TIMEOUT_MS,
+			insecure: true,
+			headersOnly: true
+		}).catch(() => null);
+		const { state, meta } = pingState(result?.status ?? null, result?.ms);
+		const spark = [...(latencies.get(item.name) ?? []), result?.ms ?? 0].slice(-HISTORY);
+		latencies.set(item.name, spark);
+		return { ...base, state, meta: state === 'up' ? (item.meta ?? meta) : meta, spark };
+	}
+
+	return async () => ({
+		services: await Promise.all(
+			groups.flatMap(({ group, items }) =>
+				items.map((/** @type {any} */ item) => check(item, group))
+			)
+		)
+	});
+}

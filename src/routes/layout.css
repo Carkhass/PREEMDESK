@@ -247,6 +247,7 @@
 			var(--c, var(--acc)) 0 0.4rem,
 			transparent 0.4rem 0.55rem
 		);
+		filter: drop-shadow(0 0 0.2rem color-mix(in srgb, var(--c, var(--acc)) 60%, transparent));
 	}
 }
 
@@ -254,6 +255,21 @@
 	border: 1px solid var(--color-line);
 	background: rgb(0 0 0 / 0.7);
 	padding: 0.6rem 0.75rem;
+}
+
+/* Léger halo d'un élément encadré, à sa couleur (--halo, accent par défaut). */
+@utility cw-halo {
+	box-shadow: 0 0 0.5rem color-mix(in srgb, var(--halo, var(--acc)) 20%, transparent);
+}
+
+/* Alerte : toujours rouge, avec un halo plus marqué que la normale. */
+.cw-alert-text {
+	color: var(--color-red);
+	font-weight: 700;
+	text-shadow: 0 0 0.6rem color-mix(in srgb, var(--color-red) 75%, transparent);
+}
+.cw-seg-alert > * {
+	filter: drop-shadow(0 0 0.35rem var(--color-red));
 }
 
 /* Recherche : tout ce qui ne correspond pas s'estompe, sans bouger de place. */

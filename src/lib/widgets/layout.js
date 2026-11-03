@@ -1,9 +1,28 @@
+import { CENTER_TYPES } from './types.js';
+
 /**
  * @typedef {{ type: string, col: number, row?: 'bottom', options?: Record<string, unknown> }} SlotConfig
  * @typedef {{ columns: string[], widgets: SlotConfig[], mobile: string[] }} LayoutConfig
  * @typedef {{ type: string, options: Record<string, unknown>, order: number, center: boolean }} Slot
  * @typedef {{ main: Slot[], bottom: Slot[] }} Column
  */
+
+/**
+ * Disposition desktop de la config, avec l'ordre d'empilement mobile.
+ * @param {any} config
+ * @returns {LayoutConfig}
+ */
+export function toLayout(config) {
+	return { ...config.layouts.desktop, mobile: config.layouts.mobile?.widgets ?? [] };
+}
+
+/**
+ * Colonnes CSS : une colonne `1fr` peut rétrécir sous la largeur de son contenu.
+ * @param {string[]} columns
+ */
+export function gridColumns(columns) {
+	return columns.map((column) => (column === '1fr' ? 'minmax(0, 1fr)' : column)).join(' ');
+}
 
 /**
  * Applique les choix de blocs à une disposition : bloc central, widgets masqués,
@@ -26,7 +45,7 @@ export function resolveLayout(layout, appearance) {
 
 		if (type === 'counters' && !counters) continue;
 		if (type === 'cameras' && !cameras) continue;
-		if (type === 'traffic') {
+		if (CENTER_TYPES.includes(type)) {
 			if (!centerBlock) continue;
 			type = center;
 			isCenter = true;

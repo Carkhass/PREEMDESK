@@ -1,4 +1,5 @@
 import { goto } from '$app/navigation';
+import { page } from '$app/state';
 import { appearanceQuery } from './appearance.js';
 
 /**
@@ -9,7 +10,7 @@ import { appearanceQuery } from './appearance.js';
  */
 export async function applyAppearance(appearance, key, value) {
 	const focused = /** @type {HTMLElement | null} */ (document.activeElement);
-	const query = appearanceQuery({ ...appearance, [key]: value });
+	const query = appearanceQuery({ ...appearance, [key]: value }, page.data.appearanceDefaults);
 	await goto(query ? `?${query}` : '?', { replaceState: true });
 	focused?.focus();
 }

@@ -74,6 +74,10 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
 - Ouverture des réglages : un trait s'élargit depuis le bouton, la fenêtre se déroule, glitchs rouge/cyan
   à l'ouverture et à la fermeture (`holo-open` 0.34 s, `holo-close` 0.2 s).
 - Texte trop long : fondu à droite, défilement au survol ou au focus (`cw-marquee`), rien au repos.
+- Halo (`cw-halo`) : sur les éléments encadrés, à leur couleur (flux, diagramme, stats ICE, caméras) ;
+  par le texte sur les compteurs ; anneaux, barres crantées et graphiques à leur couleur. Jamais sur le cadre d'une carte ni sur les listes de texte.
+- Alerte : toujours rouge `#ff1a1a` avec un halo marqué (`cw-alert-text`, `cw-seg-alert`). Le jaune est une
+  couleur de thème, jamais un niveau d'alerte.
 - Taille de l'interface : `scale`, 80–130 % (défaut 100), multiplie la taille racine.
 - Tout effet coupé si `prefers-reduced-motion` ou réglage `animations: false`.
 

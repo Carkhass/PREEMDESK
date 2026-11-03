@@ -22,6 +22,9 @@ providers:
     node: pve-01
     token: ${PVE_TOKEN}           # ex. preemdesk@pve!dash=xxxxxxxx (rôle PVEAuditor)
     insecure: true                # certificat auto-signé
+    # storages: [local-lvm]       # volumes à afficher, tous par défaut
+  # Températures du nœud : voir docs/sondes.md
+  sensors:  { url: http://192.168.1.10:9100/metrics }
   tautulli: { url: http://192.168.1.20:8181, key: "${TAUTULLI_KEY}" }
   sonarr:   { url: http://192.168.1.20:8989, key: "${SONARR_KEY}" }
   radarr:   { url: http://192.168.1.20:7878, key: "${RADARR_KEY}" }
@@ -35,14 +38,15 @@ services:
       - { name: Sonarr, mono: SN, href: https://sonarr.example.com, ping: http://192.168.1.20:8989, metric: sonarr.wanted }
   - group: infra
     items:
-      - { name: Proxmox, mono: PV, href: https://pve.example.com }
+      - { name: Proxmox, mono: PV, href: https://pve.example.com }  # sans ping : href est testé
+      - { name: Jeu, mono: MC, href: https://jeu.example.com, ping: false }  # non surveillé
 
-# Disposition par résolution : widgets placés sur une grille (colonne, ligne, largeur, hauteur)
+# Disposition par résolution. `refresh` (secondes) règle le rythme d'un widget.
 layouts:
   desktop:
     columns: [24rem, 1fr, 26rem]
     widgets:
-      - { type: node,     col: 1 }
+      - { type: node,     col: 1, refresh: 5 }
       - { type: guests,   col: 1 }
       - { type: storage,  col: 1 }
       - { type: counters, col: 2 }

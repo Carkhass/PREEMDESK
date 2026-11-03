@@ -30,7 +30,7 @@
 			<div
 				class="gauge"
 				data-search
-				style="background:conic-gradient({ring.color} 0 {barWidth(
+				style="--ring:{ring.color};background:conic-gradient({ring.color} 0 {barWidth(
 					ring.value
 				)}, var(--color-line-soft) 0)"
 			>
@@ -54,14 +54,24 @@
 					<span class="cw-label">{metric.label}</span>
 					<span
 						class="font-mono text-[.8rem] whitespace-nowrap {metric.warn
-							? 'text-yellow'
+							? 'cw-alert-text'
 							: 'text-bright'}">{metric.value}</span
 					>
 				</div>
 				{#if options.chart && metric.history}
-					<div class="mt-1"><Sparkline values={metric.history} color={metric.color} /></div>
+					<div class="mt-1">
+						<Sparkline
+							values={metric.history}
+							color={metric.warn ? 'var(--color-red)' : metric.color}
+							alert={metric.warn}
+						/>
+					</div>
 				{:else}
-					<div class="cw-seg mt-1.5" style="--c:{metric.color}">
+					<div
+						class="cw-seg mt-1.5"
+						class:cw-seg-alert={metric.warn}
+						style="--c:{metric.warn ? 'var(--color-red)' : metric.color}"
+					>
 						<div style="width:{barWidth(metric.pct)}"></div>
 					</div>
 				{/if}
@@ -83,6 +93,7 @@
 		width: 7rem;
 		height: 7rem;
 		border-radius: 50%;
+		box-shadow: 0 0 0.9rem color-mix(in srgb, var(--ring) 28%, transparent);
 		transition: background 0.4s;
 	}
 	.gauge-in {

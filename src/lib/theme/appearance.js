@@ -1,8 +1,8 @@
 import { THEMES } from './themes.js';
 
 /**
- * Options d'apparence et de blocs. En P0, elles viennent de ces valeurs par défaut
- * et de l'adresse de la page ; le YAML prendra le relais en P1, sans autre stockage.
+ * Options d'apparence et de blocs. Le YAML fixe les valeurs ; l'adresse de la page sert
+ * d'aperçu non enregistré, jusqu'à ce que l'UI de réglages réécrive le YAML (P3).
  * @typedef {object} Appearance
  * @property {string} theme
  * @property {'oled' | 'crt' | 'neon' | 'retro'} background
@@ -44,7 +44,7 @@ export const DEFAULTS = {
 };
 
 /** @type {Record<string, string[]>} */
-const CHOICES = {
+export const CHOICES = {
 	theme: Object.keys(THEMES),
 	background: ['oled', 'crt', 'neon', 'retro'],
 	horizon: ['mountains', 'city'],
@@ -55,17 +55,18 @@ const CHOICES = {
 };
 
 /** @type {Record<string, [number, number]>} */
-const RANGES = { cardOpacity: [30, 95], scanlines: [0, 100], scale: [80, 130] };
+export const RANGES = { cardOpacity: [30, 95], scanlines: [0, 100], scale: [80, 130] };
 
 /**
  * Lit les options dans l'adresse ; toute valeur invalide retombe sur le défaut.
  * @param {URLSearchParams} params
+ * @param {Appearance} [defaults] Valeurs du YAML.
  * @returns {Appearance}
  */
-export function parseAppearance(params) {
+export function parseAppearance(params, defaults = DEFAULTS) {
 	/** @type {Record<string, unknown>} */
-	const result = { ...DEFAULTS };
-	for (const [key, fallback] of Object.entries(DEFAULTS)) {
+	const result = { ...defaults };
+	for (const [key, fallback] of Object.entries(defaults)) {
 		const raw = params.get(key);
 		if (raw === null) continue;
 		if (key in CHOICES) {
@@ -84,10 +85,11 @@ export function parseAppearance(params) {
 /**
  * Inverse de `parseAppearance` : seules les valeurs hors défaut vont dans l'adresse.
  * @param {Appearance} appearance
+ * @param {Appearance} [defaults] Valeurs du YAML.
  */
-export function appearanceQuery(appearance) {
+export function appearanceQuery(appearance, defaults = DEFAULTS) {
 	const params = new URLSearchParams();
-	for (const [key, fallback] of Object.entries(DEFAULTS)) {
+	for (const [key, fallback] of Object.entries(defaults)) {
 		const value = appearance[/** @type {keyof Appearance} */ (key)];
 		if (value === fallback) continue;
 		params.set(key, typeof value === 'boolean' ? (value ? '1' : '0') : String(value));

@@ -1,6 +1,6 @@
 /**
  * Données factices de la maquette, servies avec le contrat d'un vrai provider.
- * Chaque provider réel (P1, P2) remplacera son entrée ici.
+ * Un widget y reste tant que la config ne lui donne pas de source réelle.
  */
 
 /**
@@ -41,24 +41,24 @@ const GUESTS = [
 		name: 'Home Assistant',
 		ip: '.21',
 		cores: 2,
-		mem: '6 G',
+		mem: '6 Go',
 		cpu: 2,
 		memPct: 80
 	},
-	{ id: '101', kind: 'LXC', name: 'Plex', ip: '.22', cores: 4, mem: '2 G', cpu: 7, memPct: 20 },
-	{ id: '102', kind: 'LXC', name: 'Docker', ip: '.23', cores: 6, mem: '16 G', cpu: 9, memPct: 45 },
-	{ id: '103', kind: 'LXC', name: 'MQTT', ip: '.24', cores: 1, mem: '512 M', cpu: 0, memPct: 4 },
+	{ id: '101', kind: 'LXC', name: 'Plex', ip: '.22', cores: 4, mem: '2 Go', cpu: 7, memPct: 20 },
+	{ id: '102', kind: 'LXC', name: 'Docker', ip: '.23', cores: 6, mem: '16 Go', cpu: 9, memPct: 45 },
+	{ id: '103', kind: 'LXC', name: 'MQTT', ip: '.24', cores: 1, mem: '512 Mo', cpu: 0, memPct: 4 },
 	{
 		id: '104',
 		kind: 'LXC',
 		name: 'AdGuard',
 		ip: '.25',
 		cores: 1,
-		mem: '512 M',
+		mem: '512 Mo',
 		cpu: 4,
 		memPct: 23
 	},
-	{ id: '105', kind: 'LXC', name: 'Caddy', ip: '.26', cores: 1, mem: '512 M', cpu: 1, memPct: 18 }
+	{ id: '105', kind: 'LXC', name: 'Caddy', ip: '.26', cores: 1, mem: '512 Mo', cpu: 1, memPct: 18 }
 ];
 
 /** @type {{ kind: string, text: string }[]} */
@@ -95,8 +95,7 @@ const DATA = {
 				label: 'cpu temp',
 				value: '54 °C',
 				pct: 54,
-				color: 'var(--color-yellow)',
-				warn: true,
+				color: 'var(--acc)',
 				history: series(32, (i) => 48 + 6 * Math.sin(i / 3) + (i % 11 === 0 ? 8 : 0))
 			},
 			{
@@ -185,6 +184,7 @@ const DATA = {
 		io: series(48, (i) =>
 			i === 21 ? 81 : i === 22 ? 33 : i === 35 ? 85 : i === 36 ? 28 : i % 5 === 0 ? 9 : 4
 		),
+		times: series(48, (i) => Math.floor(Date.now() / 1000) - (47 - i) * 1800),
 		note: 'swap 0 · swappiness 10'
 	},
 	flow: {
@@ -300,7 +300,10 @@ export function fetchMockWidgets(types, offline = new Set()) {
 	return Object.fromEntries(
 		types.map((type) => {
 			const down = offline.has(type) || !(type in DATA);
-			return [type, { data: down ? null : DATA[type], status: down ? 'down' : 'ok' }];
+			return [
+				type,
+				{ data: down ? null : DATA[type], status: down ? 'down' : 'ok', source: 'mock' }
+			];
 		})
 	);
 }

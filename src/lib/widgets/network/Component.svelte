@@ -23,7 +23,7 @@
 
 	<div class="grid grid-cols-3 gap-2">
 		{#each data.stats as stat (stat.label)}
-			<div class="border border-line px-2.5 py-2" data-search>
+			<div class="cw-halo border border-line px-2.5 py-2" style="--halo:{stat.color}" data-search>
 				<div class="cw-label !text-micro">{stat.label}</div>
 				<div class="font-mono text-[1.05rem]" style="color:{stat.color}">{stat.value}</div>
 			</div>

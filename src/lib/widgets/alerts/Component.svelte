@@ -16,7 +16,7 @@
 			{#each data.alerts as alert (alert.title)}
 				<li data-search>
 					<a class="alert" href={alert.href}>
-						<span class="font-mono text-[.8rem] font-bold text-yellow" aria-hidden="true">!</span>
+						<span class="cw-alert-text font-mono text-[.8rem]" aria-hidden="true">!</span>
 						<span class="min-w-0">
 							<span class="block leading-tight text-bright">{alert.title}</span>
 							<span class="block truncate font-mono text-micro text-label">{alert.meta}</span>
