@@ -14,7 +14,8 @@
 	 *   animations: boolean,
 	 *   query: string,
 	 *   searchCount: number | null,
-	 *   onsearch: () => void
+	 *   onsearch: () => void,
+	 *   onedit?: () => void
 	 * }}
 	 */
 	let {
@@ -28,7 +29,8 @@
 		animations,
 		query = $bindable(),
 		searchCount,
-		onsearch
+		onsearch,
+		onedit
 	} = $props();
 
 	const GLYPHS = '!<>-_/[]{}=+*^?#01ABCDEFXYZ';
@@ -198,6 +200,21 @@
 				{#if searchCount !== null}{searchCount || 'aucun'} résultat{searchCount > 1 ? 's' : ''}{/if}
 			</span>
 		</div>
+		{#if onedit}
+			<button type="button" class="gear edit" aria-label="Modifier la disposition" onclick={onedit}>
+				<svg
+					width="18"
+					height="18"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.8"
+					aria-hidden="true"
+				>
+					<path d="M4 4h7v9H4zM14 4h6v5h-6zM14 12h6v8h-6zM4 16h7v4H4z" />
+				</svg>
+			</button>
+		{/if}
 		<button type="button" class="gear" popovertarget="appearance" aria-label="Réglages d'apparence">
 			<svg
 				width="18"
@@ -356,6 +373,10 @@
 		color: var(--color-label);
 	}
 	@media (max-width: 1180px) {
+		/* Sous cette largeur, les colonnes s'empilent : la disposition se règle depuis un écran large. */
+		.edit {
+			display: none;
+		}
 		/* Le soleil rétro passe derrière l'en-tête : plaque sombre pour garder le contraste. */
 		.head {
 			margin: -1rem -1.25rem 0;

@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import * as v from 'valibot';
 import assert from 'node:assert/strict';
 import {
 	barWidth,
@@ -14,9 +15,10 @@ import {
 import { DEFAULTS, appearanceQuery, cardVars, parseAppearance } from '#lib/theme/appearance.js';
 import { accentFill, retroCity, retroStars, themeVars, THEMES } from '#lib/theme/themes.js';
 import { scramble } from '#lib/fx/decode.js';
-import { gridColumns, resolveLayout, toLayout } from '#lib/widgets/layout.js';
+import { gridColumns, groupRows, resolveLayout, slotKey, toLayout } from '#lib/widgets/layout.js';
 import { interpolate } from '#lib/config/interpolate.js';
 import { parseConfigText } from '#lib/config/parse.js';
+import { EditsSchema } from '#lib/config/schema.js';
 import { applyMetrics, pingState } from '#lib/providers/http-ping.js';
 import { lineSource, visibleLines } from '#lib/widgets/terminal/sources.js';
 import { parseTemperatures } from '#lib/providers/sensors.js';
@@ -30,6 +32,23 @@ import {
 } from '#lib/providers/alerts.js';
 import { contrastOnBlack, oklabDistance } from '#lib/theme/color.js';
 import { heartbeat } from '#lib/fx/ecg.js';
+import { applyEdits } from '#lib/config/write.js';
+import {
+	addColumn,
+	addWidget,
+	canSitBeside,
+	changeGrow,
+	columnsMatch,
+	toggleBeside,
+	cycleSpan,
+	dropTarget,
+	moveInOrder,
+	moveWidget,
+	nudgeWidget,
+	removeLastColumn,
+	removeWidget,
+	resizeColumns
+} from '#lib/widgets/edit.js';
 import { buildDiagram, buildFlow, stateOf } from '#lib/providers/topology.js';
 import { diffEvents, tickerItems } from '#lib/providers/events.js';
 import { eventLabel, mapCameras } from '#lib/providers/frigate.js';
@@ -1125,4 +1144,315 @@ test('une valeur encore servie ne déclenche jamais NO SIGNAL, à aucun rythme',
 	}
 	assert.equal(canServe(19000, 10), true);
 	assert.equal(canServe(20000, 10), false);
+});
+
+const EDITABLE = `# En-tête gardé
+title: T # titre
+providers:
+  sonarr: { url: http://s.example, key: "\${SONARR_KEY}" } # source
+  proxmox:
+    url: https://p.example
+    node: n
+    token: "\${PVE_TOKEN}"
+appearance:
+  theme: signature # thème
+services:
+  - group: infra
+    items:
+      - { name: Web, href: https://w.example } # service
+layouts:
+  # Disposition
+  desktop:
+    columns: [24rem, 1fr]
+    widgets:
+      - { type: node, col: 1 } # nœud
+      - { type: alerts, col: 2, options: { diskPercent: 80 } } # règles
+      - { type: traffic, col: 2, refresh: 30 }
+`;
+const ENV = { SONARR_KEY: 'k', PVE_TOKEN: 't' };
+
+test('écriture du YAML : commentaires, secrets et options restent en place', () => {
+	const next = applyEdits(EDITABLE, {
+		layouts: {
+			desktop: {
+				columns: ['26rem', '1fr'],
+				widgets: [
+					{ type: 'alerts', col: 1 },
+					{ type: 'node', col: 2, grow: 2 },
+					{ type: 'storage', col: 2, row: 'bottom', span: 1 },
+					{ type: 'releases', col: 2, center: false }
+				]
+			}
+		},
+		appearance: { theme: 'cyan', scale: 110 },
+		severities: { services: { Web: 'critique' }, providers: { proxmox: 'info', absent: 'info' } }
+	});
+	for (const kept of [
+		'# En-tête gardé',
+		'# titre',
+		'# source',
+		'# thème',
+		'# service',
+		'# Disposition',
+		'# nœud',
+		'# règles'
+	]) {
+		assert.ok(next.includes(kept), kept);
+	}
+	assert.ok(next.includes('"${SONARR_KEY}"'));
+	assert.ok(next.includes('"${PVE_TOKEN}"'));
+	assert.ok(!next.includes('type: traffic'));
+
+	const { config, errors } = parseConfigText(next, ENV);
+	assert.deepEqual(errors, []);
+	const { widgets, columns } = config.layouts.desktop;
+	assert.deepEqual(columns, ['26rem', '1fr']);
+	assert.deepEqual(widgets[0], { type: 'alerts', col: 1, options: { diskPercent: 80 } });
+	assert.equal(widgets[1].grow, 2);
+	assert.ok(!('span' in widgets[2]));
+	assert.equal(widgets[3].center, false);
+	assert.equal(config.appearance.theme, 'cyan');
+	assert.equal(config.services[0].items[0].severity, 'critique');
+	assert.equal(config.providers.proxmox.severity, 'info');
+	assert.ok(!('absent' in config.providers));
+
+	// Les sources ne changent pas, à la valeur près.
+	const before = parseConfigText(EDITABLE, ENV).config;
+	assert.deepEqual({ ...config.providers.sonarr }, { ...before.providers.sonarr });
+	assert.equal(config.providers.proxmox.token, before.providers.proxmox.token);
+});
+
+test('écriture du YAML : disposition grand écran et ordre mobile', () => {
+	const wide = { columns: ['1fr'], widgets: [{ type: 'node', col: 1 }] };
+	const added = applyEdits(EDITABLE, { layouts: { wide, mobile: ['node', 'alerts'] } });
+	const { config } = parseConfigText(added, ENV);
+	assert.deepEqual(config.layouts.wide.columns, ['1fr']);
+	assert.deepEqual(config.layouts.mobile.widgets, ['node', 'alerts']);
+	const removed = parseConfigText(applyEdits(added, { layouts: { wide: null } }), ENV).config;
+	assert.equal(removed.layouts.wide, undefined);
+});
+
+test('schéma des modifications : aucune source ni champ inconnu ne passe', () => {
+	const parsed = v.safeParse(EditsSchema, {
+		revision: 1,
+		providers: { x: { url: 'http://evil' } }
+	});
+	assert.equal(parsed.success, true);
+	assert.ok(parsed.success && !('providers' in parsed.output));
+	const bad = { revision: 1, layouts: { desktop: { columns: ['url(x)'], widgets: [] } } };
+	assert.equal(v.safeParse(EditsSchema, bad).success, false);
+	assert.equal(
+		v.safeParse(EditsSchema, { revision: 1, appearance: { theme: 'nope' } }).success,
+		false
+	);
+});
+
+test('édition : déplacer, retirer, ajouter et étaler une carte', () => {
+	const layout = {
+		columns: ['24rem', '1fr', '26rem'],
+		widgets: [
+			{ type: 'node', col: 1 },
+			{ type: 'guests', col: 1 },
+			{ type: 'services', col: 2 },
+			{ type: 'plex-now', col: 2, row: /** @type {const} */ ('bottom') },
+			{ type: 'alerts', col: 3 }
+		]
+	};
+	/** @param {typeof layout} l @param {number} col */
+	const names = (l, col) => l.widgets.filter((w) => w.col === col && !w.row).map((w) => w.type);
+
+	const moved = moveWidget(layout, 0, { col: 3, index: 0 });
+	assert.deepEqual(names(moved, 3), ['node', 'alerts']);
+	assert.deepEqual(names(moved, 1), ['guests']);
+	assert.deepEqual(names(moveWidget(layout, 0, { col: 3, index: 9 }), 3), ['alerts', 'node']);
+	assert.deepEqual(names(moveWidget(layout, 1, { col: 1, index: 0 }), 1), ['guests', 'node']);
+	assert.equal(
+		moveWidget(layout, 2, { col: 2, row: 'bottom', index: 0 }).widgets[2].type,
+		'services'
+	);
+	assert.deepEqual(names(layout, 1), ['node', 'guests'], "l'original ne bouge pas");
+
+	assert.deepEqual(names(nudgeWidget(layout, 0, 'down'), 1), ['guests', 'node']);
+	assert.equal(nudgeWidget(layout, 0, 'up'), layout);
+	assert.equal(nudgeWidget(layout, 0, 'left'), layout);
+	assert.deepEqual(names(nudgeWidget(layout, 0, 'right'), 2), ['node', 'services']);
+
+	assert.equal(removeWidget(layout, 0).widgets.length, 4);
+	const added = addWidget(layout, 'releases', false);
+	assert.deepEqual(
+		added.widgets.find((w) => w.type === 'releases'),
+		{ type: 'releases', col: 3, center: false }
+	);
+
+	const spread = cycleSpan(layout, 2);
+	assert.equal(spread.widgets[2].span, 2);
+	assert.equal(spread.widgets[2].row, 'bottom');
+	assert.equal(cycleSpan(spread, 2).widgets[2].span, undefined);
+	assert.equal(changeGrow(layout, 1, 1).widgets[1].grow, 2);
+	assert.equal(changeGrow(layout, 1, -1).widgets[1].grow, 1);
+});
+
+test('édition : colonnes et ordre mobile', () => {
+	const columns = ['24rem', '1fr', '26rem'];
+	assert.deepEqual(resizeColumns(columns, 0, 2), ['26rem', '1fr', '26rem']);
+	assert.deepEqual(resizeColumns(columns, 1, 2), ['24rem', '1fr', '24rem']);
+	assert.deepEqual(resizeColumns(columns, 0, -99), ['14rem', '1fr', '26rem']);
+	assert.deepEqual(resizeColumns(['1fr', '1fr'], 0, 2), ['1fr', '1fr']);
+
+	const layout = { columns, widgets: [{ type: 'node', col: 1 }] };
+	const more = addColumn(layout);
+	assert.equal(more.columns.length, 4);
+	assert.equal(addColumn(more).columns.length, 4);
+	assert.equal(removeLastColumn(more).columns.length, 3);
+	const used = { columns, widgets: [{ type: 'node', col: 3 }] };
+	assert.equal(removeLastColumn(used), used);
+
+	assert.deepEqual(moveInOrder(['a', 'b'], 'b', -1), ['b', 'a']);
+	assert.deepEqual(moveInOrder(['a', 'b'], 'a', -1), ['a', 'b']);
+});
+
+test('édition : la cible de dépôt suit le pointeur', () => {
+	const columns = [
+		{
+			col: 1,
+			left: 0,
+			right: 100,
+			slots: [
+				{ top: 0, bottom: 100 },
+				{ top: 110, bottom: 200 }
+			]
+		},
+		{
+			col: 2,
+			left: 110,
+			right: 300,
+			slots: [],
+			bottom: { left: 110, right: 300, top: 400, bottom: 500, slots: [{ left: 110, right: 200 }] }
+		}
+	];
+	assert.deepEqual(dropTarget({ x: 50, y: 10 }, columns), { col: 1, index: 0 });
+	assert.deepEqual(dropTarget({ x: 50, y: 60 }, columns), { col: 1, index: 1 });
+	assert.deepEqual(dropTarget({ x: 50, y: 500 }, columns), { col: 1, index: 2 });
+	assert.deepEqual(dropTarget({ x: 120, y: 450 }, columns), { col: 2, row: 'bottom', index: 0 });
+	assert.deepEqual(dropTarget({ x: 280, y: 450 }, columns), { col: 2, row: 'bottom', index: 1 });
+	assert.equal(dropTarget({ x: 105, y: 10 }, columns), null);
+});
+
+test('disposition : carte étalée, carte détachée, grand écran', () => {
+	const base = {
+		columns: ['24rem', '1fr', '26rem'],
+		mobile: [],
+		widgets: [
+			{ type: 'node', col: 1, grow: 2 },
+			{ type: 'releases', col: 1, center: false },
+			{ type: 'traffic', col: 2 },
+			{ type: 'alerts', col: 2, row: /** @type {const} */ ('bottom'), span: 2 }
+		]
+	};
+	const columns = resolveLayout(base, DEFAULTS);
+	assert.equal(columns[0].main[0].grow, 2);
+	assert.equal(columns[0].main[1].center, false);
+	assert.equal(columns[0].main[1].type, 'releases');
+	assert.equal(columns[1].main[0].center, true);
+	assert.equal(columns[1].band?.type, 'alerts');
+	assert.equal(columns[1].band?.span, 2);
+	assert.equal(columns[2].covered, true);
+	assert.equal(columns[0].covered, false);
+
+	// Trop large ou zone déjà prise : la carte reste dans sa colonne plutôt que de disparaître.
+	const tooWide = {
+		...base,
+		widgets: [{ type: 'alerts', col: 3, row: /** @type {const} */ ('bottom'), span: 2 }]
+	};
+	assert.equal(resolveLayout(tooWide, DEFAULTS)[2].bottom[0].type, 'alerts');
+
+	const config = { layouts: { desktop: base, wide: { columns: ['1fr'], widgets: [] } } };
+	assert.deepEqual(toLayout(config, true).columns, ['1fr']);
+	assert.deepEqual(toLayout(config).columns, base.columns);
+	assert.deepEqual(toLayout({ layouts: { desktop: base } }, true).columns, base.columns);
+});
+
+test('côte à côte : une carte rejoint une rangée sans toucher aux autres', () => {
+	const layout = {
+		columns: ['24rem', '1fr', '24rem'],
+		widgets: [
+			{ type: 'counters', col: 2 },
+			{ type: 'services', col: 2 },
+			{ type: 'traffic', col: 2 },
+			{ type: 'alerts', col: 3 }
+		]
+	};
+	/** @param {any} l */
+	const rows = (l) =>
+		groupRows(l.widgets.filter((/** @type {any} */ w) => w.col === 2)).map((r) =>
+			r.map((/** @type {any} */ w) => w.type).join('+')
+		);
+
+	const right = moveWidget(layout, 3, { col: 2, index: 1, side: 'right' });
+	assert.deepEqual(rows(right), ['counters', 'services+alerts', 'traffic']);
+
+	const left = moveWidget(layout, 3, { col: 2, index: 1, side: 'left' });
+	assert.deepEqual(rows(left), ['counters', 'alerts+services', 'traffic']);
+
+	// Sortir la tête d'une rangée : sa voisine reste, seule et en tête.
+	const from = left.widgets.findIndex((w) => w.type === 'alerts');
+	assert.deepEqual(rows(moveWidget(left, from, { col: 3, index: 0 })), [
+		'counters',
+		'services',
+		'traffic'
+	]);
+	assert.deepEqual(rows(removeWidget(left, from)), ['counters', 'services', 'traffic']);
+
+	// Viser le milieu d'une rangée la laisse entière : la carte passe après.
+	const between = moveWidget(right, 0, { col: 2, index: 1 });
+	assert.deepEqual(rows(between), ['services+alerts', 'counters', 'traffic']);
+
+	assert.equal(canSitBeside(layout, 0), false);
+	assert.equal(canSitBeside(layout, 1), true);
+	assert.equal(toggleBeside(layout, 0), layout);
+	assert.deepEqual(rows(toggleBeside(layout, 1)), ['counters+services', 'traffic']);
+	assert.deepEqual(rows(toggleBeside(toggleBeside(layout, 1), 1)), [
+		'counters',
+		'services',
+		'traffic'
+	]);
+	assert.equal(slotKey({ type: 'traffic' }), 'traffic|bloc');
+	assert.equal(slotKey({ type: 'traffic', center: false }), 'traffic|seule');
+});
+
+test("côte à côte : le bord d'une carte large la partage, pas celui d'une étroite", () => {
+	const box = (
+		/** @type {number} */ left,
+		/** @type {number} */ right,
+		/** @type {boolean} */ beside
+	) => ({
+		left,
+		right,
+		top: 0,
+		bottom: 100,
+		beside
+	});
+	const columns = [{ col: 1, left: 0, right: 900, slots: [box(0, 800, false)] }];
+	assert.deepEqual(dropTarget({ x: 50, y: 50 }, columns), { col: 1, index: 0, side: 'left' });
+	assert.deepEqual(dropTarget({ x: 750, y: 50 }, columns), { col: 1, index: 0, side: 'right' });
+	assert.deepEqual(dropTarget({ x: 400, y: 20 }, columns), { col: 1, index: 0 });
+	assert.deepEqual(dropTarget({ x: 400, y: 80 }, columns), { col: 1, index: 1 });
+
+	const narrow = [{ col: 1, left: 0, right: 300, slots: [box(0, 300, false)] }];
+	assert.deepEqual(dropTarget({ x: 10, y: 20 }, narrow), { col: 1, index: 0 });
+
+	// Sur une rangée, le haut vise avant sa tête et le bas après sa dernière carte.
+	const row = [{ col: 1, left: 0, right: 900, slots: [box(0, 300, false), box(310, 610, true)] }];
+	assert.deepEqual(dropTarget({ x: 400, y: 20 }, row), { col: 1, index: 0 });
+	assert.deepEqual(dropTarget({ x: 100, y: 80 }, row), { col: 1, index: 2 });
+});
+
+test('colonnes : égalité signalée, largeur calée sur les cases', () => {
+	assert.equal(columnsMatch(['26rem', '1fr', '26rem']), true);
+	assert.equal(columnsMatch(['24rem', '1fr', '26rem']), false);
+	assert.equal(columnsMatch(['24rem', '24rem']), false);
+	assert.equal(columnsMatch(['1fr', '24rem', '1fr']), false);
+	assert.deepEqual(resizeColumns(['24rem', '1fr', '24rem'], 0, 2), ['26rem', '1fr', '24rem']);
+	assert.deepEqual(resizeColumns(['24rem', '1fr', '24rem'], 0, 1.2), ['26rem', '1fr', '24rem']);
+	assert.deepEqual(resizeColumns(['24rem', '1fr', '24rem'], 1, 2), ['24rem', '1fr', '22rem']);
 });

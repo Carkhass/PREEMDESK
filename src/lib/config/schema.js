@@ -23,6 +23,7 @@ const Appearance = v.partial(
 		center: choice('center'),
 		serviceSort: choice('serviceSort'),
 		metricStyle: choice('metricStyle'),
+		gaugeStyle: choice('gaugeStyle'),
 		effects: choice('effects'),
 		animations: v.boolean(),
 		servicesXl: v.boolean(),
@@ -70,6 +71,14 @@ const Widget = v.object({
 	type: v.picklist(WIDGET_TYPES),
 	col: v.pipe(v.number(), v.integer(), v.minValue(1)),
 	row: v.optional(v.literal('bottom')),
+	// Largeur en colonnes : au-delà de 1, la carte passe en bas du tableau.
+	span: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
+	// Part de hauteur d'une carte extensible.
+	grow: v.optional(v.pipe(v.number(), v.minValue(1))),
+	// À côté de la carte précédente, sur la même rangée.
+	beside: v.optional(v.boolean()),
+	// `false` : un type du bloc central devient une carte seule, sans onglets.
+	center: v.optional(v.boolean()),
 	refresh: v.optional(v.pipe(v.number(), v.minValue(1))),
 	options: v.optional(v.record(v.string(), v.unknown()))
 });
@@ -138,6 +147,11 @@ const Topology = v.object({
 	diagram: v.optional(Diagram)
 });
 
+const Layout = v.object({
+	columns: v.pipe(v.array(v.string()), v.minLength(1)),
+	widgets: v.array(Widget)
+});
+
 export const ConfigSchema = v.object({
 	title: v.optional(v.string(), 'Preemdesk'),
 	// Image à la place du logo : adresse, ou chemin d'un fichier de `static/`.
@@ -177,10 +191,51 @@ export const ConfigSchema = v.object({
 	),
 	topology: v.optional(Topology),
 	layouts: v.object({
-		desktop: v.object({
-			columns: v.pipe(v.array(v.string()), v.minLength(1)),
-			widgets: v.array(Widget)
-		}),
+		desktop: Layout,
+		// Disposition à partir de 2400 px de large ; sans elle, celle de bureau s'applique.
+		wide: v.optional(Layout),
 		mobile: v.optional(v.object({ widgets: v.array(v.string()) }), { widgets: [] })
 	})
+});
+
+const SeverityValue = v.picklist(['critique', 'alerte', 'info']);
+const EditedLayout = v.object({
+	columns: v.pipe(
+		v.array(v.pipe(v.string(), v.regex(/^(1fr|\d+(\.\d+)?rem)$/))),
+		v.minLength(1),
+		v.maxLength(6)
+	),
+	widgets: v.pipe(
+		v.array(
+			v.object({
+				type: v.picklist(WIDGET_TYPES),
+				col: v.pipe(v.number(), v.integer(), v.minValue(1)),
+				row: v.optional(v.literal('bottom')),
+				span: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
+				grow: v.optional(v.pipe(v.number(), v.minValue(1), v.maxValue(10))),
+				beside: v.optional(v.boolean()),
+				center: v.optional(v.boolean())
+			})
+		),
+		v.maxLength(40)
+	)
+});
+
+/** Tout ce que l'interface peut demander d'écrire : aucune source, aucune clé. */
+export const EditsSchema = v.object({
+	revision: v.number(),
+	layouts: v.optional(
+		v.object({
+			desktop: v.optional(EditedLayout),
+			wide: v.optional(v.nullable(EditedLayout)),
+			mobile: v.optional(v.pipe(v.array(v.picklist(WIDGET_TYPES)), v.maxLength(40)))
+		})
+	),
+	appearance: v.optional(Appearance),
+	severities: v.optional(
+		v.object({
+			services: v.optional(v.record(v.string(), SeverityValue)),
+			providers: v.optional(v.record(v.string(), SeverityValue))
+		})
+	)
 });

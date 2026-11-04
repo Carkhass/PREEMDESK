@@ -263,6 +263,27 @@
 	box-shadow: 0 0 0.5rem color-mix(in srgb, var(--halo, var(--acc)) 20%, transparent);
 }
 
+/* Jauges néon : un trait continu et lumineux à la place des crans. */
+.gauges-neon .cw-seg {
+	height: 0.32rem;
+	margin-block: 0.11rem;
+	border-radius: 0.2rem;
+	background: rgb(255 255 255 / 0.1);
+}
+.gauges-neon .cw-seg > * {
+	border-radius: 0.2rem;
+	background: var(--c, var(--acc));
+	box-shadow:
+		0 0 0.3rem var(--c, var(--acc)),
+		0 0 0.8rem color-mix(in srgb, var(--c, var(--acc)) 70%, transparent);
+	filter: none;
+}
+.gauges-neon .cw-seg-alert > * {
+	box-shadow:
+		0 0 0.4rem var(--c, var(--acc)),
+		0 0 1.1rem var(--c, var(--acc));
+}
+
 /* Tout menu de réglage s'ouvre et se ferme avec ce glitch bref (voir ui/CardMenu.svelte). */
 .cw-menu {
 	transform-origin: top;
@@ -344,6 +365,21 @@
 /* Effets liés à l'état : ce qui va bien ne bouge pas, seul un point en défaut continue de battre. */
 .fx-state .cw-dot:not([style*='red'], [style*='warn']) {
 	animation: none;
+}
+
+/* Carte attrapée : pleine et détachée du tableau assombri, quel que soit le thème. */
+.desktop .slot.slot-ghost {
+	--card-bg: #08080c;
+	position: fixed;
+	top: 0;
+	left: 0;
+	z-index: 40;
+	margin: 0;
+	opacity: 1;
+	pointer-events: none;
+	filter: drop-shadow(0 0.8rem 1.4rem rgb(0 0 0 / 0.95))
+		drop-shadow(0 0 0.4rem rgb(255 255 255 / 0.55));
+	will-change: transform;
 }
 
 /* Recherche : tout ce qui ne correspond pas s'estompe, sans bouger de place. */

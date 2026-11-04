@@ -6,6 +6,8 @@ build/
 .env.*
 !.env.example
 config/preemdesk.yaml
+config/*.bak
+config/*.tmp
 
 # Données propres au homelab : jamais dans le dépôt public
 docs/homelab.md

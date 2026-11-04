@@ -318,6 +318,14 @@ export function refreshIntervals() {
 }
 
 /**
+ * Widgets qui ont une source réelle ; vide si la config n'en déclare aucune (mode démo).
+ * @returns {string[]}
+ */
+export function availableWidgets() {
+	return Object.keys(sources().sources);
+}
+
+/**
  * Données prêtes à afficher d'un widget, sans jamais de clé d'API. Une source en panne donne
  * un état `down` ; un widget sans source réelle reste sur les données factices.
  * @param {string} type

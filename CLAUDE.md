@@ -57,6 +57,7 @@ src/
     api/widgets/[id]/+server.js   # données d'un widget (serveur → client)
     api/version/+server.js        # révision de la config (hot-reload côté navigateur)
     api/stream/+server.js         # SSE
+    api/config/+server.js         # écriture du YAML : disposition, apparence, gravités, rien d'autre
 config/preemdesk.example.yaml     # exemple commenté (copié en preemdesk.yaml)
 docs/
 ```
@@ -122,6 +123,9 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
 - **P3** — Mode édition : glisser-déposer, redimensionner, bibliothèque de widgets (dont `releases`
   détaché du bloc central : la modularité est une des clés de l'interface),
   dispositions par résolution ; l'UI réécrit le YAML.
+- **Hauteur des cartes** — Option `height` en cases de la grille d'édition, avec une hauteur minimale par
+  type de carte pour éviter les micro-cartes. Une carte s'adapte d'abord à sa hauteur (anneaux du nœud,
+  polices des compteurs, affiche de Plex), et défile seulement si son contenu ne peut plus rétrécir.
 - **Après P3** — Vrai terminal (xterm.js, SSH côté serveur) : widget à part, désactivé par
   défaut, cibles déclarées en config, clés côté serveur, authentification obligatoire.
 - **Après P3 ou P4** — Assistant IA (à détailler), sollicité depuis un champ comme `jack in` ou un
@@ -136,6 +140,8 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
 - **Avant P5** — Audit de rapidité et de consommation (CPU, mémoire, réseau), desktop et mobile,
   y compris sur petite machine (type Raspberry Pi), serveur comme navigateur. Prévoir un mode léger
   dans les réglages, qui retire ce qui consomme le plus (fonds animés, halos, glitchs).
+- **Finitions, quand le reste sera quasi terminé** — Designer de jolis boutons pour les fenêtres et de vrais
+  logos pour les services, plus vite reconnaissables que des initiales.
 - **P5** — Publication : i18n (FR/EN), README avec captures (dont `docs/sondes.md` et ses alternatives), licence, image Docker publique.
 
 ## Conventions
@@ -145,4 +151,5 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
 - Tests `node:test` pour la logique pure (config, règles d'alertes, formatage).
 - Tokens d'API **en lecture seule** quand le service le permet (Proxmox : rôle `PVEAuditor`).
 - Exposition : LAN uniquement par défaut (via Caddy) ; si exposé, derrière Cloudflare Access. Tant que
-  Preemdesk n'a pas d'authentification, quiconque l'atteint voit les images des caméras.
+  Preemdesk n'a pas d'authentification, quiconque l'atteint voit les images des caméras et peut modifier
+  la disposition (`PREEMDESK_READONLY=1` coupe l'écriture).

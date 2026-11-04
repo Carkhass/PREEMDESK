@@ -6,10 +6,13 @@
 	 * @type {{
 	 *   appearance: import('#lib/theme/appearance.js').Appearance,
 	 *   alertTest: boolean,
-	 *   ontest: () => void
+	 *   ontest: () => void,
+	 *   pending: number,
+	 *   onsave?: () => void,
+	 *   saveMessage: string
 	 * }}
 	 */
-	let { appearance, alertTest, ontest } = $props();
+	let { appearance, alertTest, ontest, pending, onsave, saveMessage } = $props();
 
 	/**
 	 * Réglages par catégorie, du plus visible au plus fin.
@@ -89,6 +92,15 @@
 				{ kind: 'range', key: 'scale', label: "Taille de l'interface", min: 80, max: 130, step: 5 },
 				{
 					kind: 'choice',
+					key: 'gaugeStyle',
+					label: 'Jauges',
+					options: [
+						['segments', 'crantées'],
+						['neon', 'néon']
+					]
+				},
+				{
+					kind: 'choice',
 					key: 'metricStyle',
 					label: 'Mesures du nœud',
 					options: [
@@ -150,7 +162,7 @@
 	id="appearance"
 	popover
 	role="dialog"
-	class="cw-panel appearance"
+	class="cw-panel cw-menu appearance"
 	aria-label="Réglages"
 	onbeforetoggle={place}
 >
@@ -221,8 +233,16 @@
 			{alertTest ? "TERMINER LE TEST D'ALERTE" : "TESTER L'ALERTE"}
 		</button>
 
-		<p class="m-0 font-mono text-micro leading-relaxed text-label">
-			Aperçu non enregistré : ces choix restent dans l'adresse de la page.
+		{#if onsave}
+			<button type="button" class="save font-mono" disabled={!pending} onclick={onsave}>
+				{pending ? `ENREGISTRER ${pending} RÉGLAGE${pending > 1 ? 'S' : ''}` : 'RIEN À ENREGISTRER'}
+			</button>
+		{/if}
+		<p class="m-0 font-mono text-micro leading-relaxed text-label" role="status">
+			{saveMessage ||
+				(onsave
+					? "En aperçu dans l'adresse de la page tant qu'ils ne sont pas enregistrés dans le YAML."
+					: "Aperçu non enregistré : ces choix restent dans l'adresse de la page.")}
 		</p>
 	</div>
 </div>
@@ -254,6 +274,21 @@
 		margin: 0 -1.1rem -1rem;
 		padding: 0.75rem 1.1rem 1rem;
 		overflow-y: auto;
+	}
+	.save {
+		flex: none;
+		min-height: var(--hit);
+		background: var(--acc-fill);
+		color: #000;
+		font-size: 0.75rem;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+	}
+	.save:disabled {
+		border: 1px solid var(--color-line);
+		background: none;
+		color: var(--color-label);
+		cursor: default;
 	}
 	.test {
 		flex: none;
@@ -294,96 +329,6 @@
 	/* Liseré d'accent : le panneau se détache des cartes qu'il recouvre. */
 	.appearance::before {
 		background: var(--acc);
-	}
-	/* Hologramme : un trait qui s'élargit depuis le bouton, puis la fenêtre se déroule. */
-	.appearance {
-		transform-origin: top right;
-		transition:
-			display 0.2s allow-discrete,
-			overlay 0.2s allow-discrete;
-	}
-	.appearance:popover-open {
-		animation: holo-open 0.34s linear both;
-	}
-	.appearance:not(:popover-open) {
-		display: none;
-		animation: holo-close 0.2s linear both;
-	}
-	:global(.still) .appearance {
-		transition: none;
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.appearance {
-			transition: none;
-		}
-	}
-	@keyframes holo-open {
-		0% {
-			opacity: 0;
-			transform: scale(0.03, 0.006);
-			filter: brightness(2.5);
-		}
-		10% {
-			opacity: 1;
-		}
-		36% {
-			transform: scale(1, 0.006);
-			filter: brightness(2.5);
-		}
-		40% {
-			transform: translateX(-6px) scale(1, 0.014);
-			filter: drop-shadow(3px 0 0 #ff1a1a) drop-shadow(-3px 0 0 #3ad6e0);
-		}
-		44% {
-			transform: scale(1, 0.006);
-			filter: brightness(1.8);
-		}
-		80% {
-			transform: scale(1, 1);
-			filter: brightness(1.2);
-		}
-		84% {
-			transform: translateX(5px);
-			filter: drop-shadow(-3px 0 0 #ff1a1a) drop-shadow(3px 0 0 #3ad6e0);
-		}
-		90% {
-			transform: translateX(-3px);
-			filter: drop-shadow(2px 0 0 #3ad6e0);
-		}
-		95%,
-		100% {
-			opacity: 1;
-			transform: none;
-			filter: none;
-		}
-	}
-	@keyframes holo-close {
-		0% {
-			opacity: 1;
-			transform: none;
-			filter: none;
-		}
-		14% {
-			transform: translateX(5px);
-			filter: drop-shadow(-3px 0 0 #ff1a1a) drop-shadow(3px 0 0 #3ad6e0);
-		}
-		24% {
-			transform: translateX(-4px);
-			filter: drop-shadow(3px 0 0 #3ad6e0);
-		}
-		62% {
-			transform: scale(1, 0.006);
-			filter: brightness(2);
-		}
-		70% {
-			transform: translateX(4px) scale(1, 0.014);
-			filter: drop-shadow(3px 0 0 #ff1a1a);
-		}
-		100% {
-			opacity: 0;
-			transform: scale(0.03, 0.006);
-			filter: brightness(2.5);
-		}
 	}
 	.field {
 		display: flex;

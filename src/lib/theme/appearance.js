@@ -22,6 +22,7 @@ import { THEMES } from './themes.js';
  * @property {boolean} centerBlock
  * @property {'status' | 'config' | 'name'} serviceSort
  * @property {'bars' | 'chart'} metricStyle
+ * @property {'segments' | 'neon'} gaugeStyle
  * @property {boolean} counters
  * @property {boolean} terminal
  * @property {boolean} cameras
@@ -54,6 +55,7 @@ export const DEFAULTS = {
 	centerBlock: true,
 	serviceSort: 'status',
 	metricStyle: 'bars',
+	gaugeStyle: 'segments',
 	counters: true,
 	terminal: true,
 	cameras: true,
@@ -75,6 +77,7 @@ export const CHOICES = {
 	trafficRange: ['1h', '12h', '24h', '1w', '1m', '1y'],
 	serviceSort: ['status', 'config', 'name'],
 	metricStyle: ['bars', 'chart'],
+	gaugeStyle: ['segments', 'neon'],
 	effects: ['permanent', 'state']
 };
 

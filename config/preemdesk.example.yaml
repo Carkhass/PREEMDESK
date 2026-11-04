@@ -19,6 +19,7 @@ appearance:
   terminalHide: ""        # sources masquées : ping,frigate,plex,qbittorrent,portainer,réseau,adguard,système
   serviceSort: status     # status (alertes en tête) | config | name
   metricStyle: bars       # bars | chart (mesures du nœud)
+  gaugeStyle: segments    # segments | neon (jauges crantées ou barres néon)
   effects: permanent      # permanent | state : logo et points sains calmes tant qu'aucun incident
   animations: true
   # Effets de l'alerte critique
@@ -103,6 +104,11 @@ topology:
       status: "service:Unraid"
       shares: [media · cameras, backup · docker]
 
+# Disposition, modifiable depuis le tableau (bouton à côté des réglages) : Preemdesk réécrit alors ce
+# fichier en gardant les commentaires, avec une copie en .bak. PREEMDESK_READONLY=1 coupe l'écriture.
+# Par widget : col, row: bottom, span (largeur en colonnes), grow (part de hauteur), beside: true (à côté
+# de la carte précédente), center: false
+# (un type du bloc central devient une carte seule). layouts.wide : disposition dès 2400 px de large.
 # Disposition par résolution. `refresh` (secondes) règle le rythme d'un widget.
 layouts:
   desktop:

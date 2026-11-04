@@ -1,0 +1,294 @@
+<script>
+	/**
+	 * Barre du mode édition : portée de la disposition, bibliothèque, enregistrement.
+	 * @type {{
+	 *   scope: 'desktop' | 'wide',
+	 *   library: { key: string, title: string, note: string, onadd: () => void }[],
+	 *   mobile: { type: string, title: string }[],
+	 *   services: { name: string, severity: string }[],
+	 *   providers: { id: string, severity: string }[],
+	 *   canAddColumn: boolean,
+	 *   canRemoveColumn: boolean,
+	 *   saving: boolean,
+	 *   message: string,
+	 *   onscope: (scope: 'desktop' | 'wide') => void,
+	 *   onaddcolumn: () => void,
+	 *   onremovecolumn: () => void,
+	 *   onmobile: (type: string, delta: -1 | 1) => void,
+	 *   onseverity: (kind: 'services' | 'providers', id: string, severity: string) => void,
+	 *   oncancel: () => void,
+	 *   onsave: () => void
+	 * }}
+	 */
+	let {
+		scope,
+		library,
+		mobile,
+		services,
+		providers,
+		canAddColumn,
+		canRemoveColumn,
+		saving,
+		message,
+		onscope,
+		onaddcolumn,
+		onremovecolumn,
+		onmobile,
+		onseverity,
+		oncancel,
+		onsave
+	} = $props();
+
+	const TABS = [
+		{ id: 'cards', label: 'CARTES' },
+		{ id: 'mobile', label: 'ORDRE MOBILE' },
+		{ id: 'severity', label: 'GRAVITÉ' }
+	];
+	const LEVELS = ['critique', 'alerte', 'info'];
+	let tab = $state('cards');
+</script>
+
+<div class="bar font-mono" role="region" aria-label="Mode édition">
+	<strong class="title">MODE ÉDITION</strong>
+
+	<div class="group" role="group" aria-label="Disposition à modifier">
+		<button
+			type="button"
+			class="cw-card-action"
+			aria-pressed={scope === 'desktop'}
+			onclick={() => onscope('desktop')}>BUREAU</button
+		>
+		<button
+			type="button"
+			class="cw-card-action"
+			aria-pressed={scope === 'wide'}
+			onclick={() => onscope('wide')}>GRAND ÉCRAN</button
+		>
+	</div>
+
+	<div class="group" role="group" aria-label="Colonnes">
+		<button type="button" class="cmd" disabled={!canRemoveColumn} onclick={onremovecolumn}
+			>− COLONNE</button
+		>
+		<button type="button" class="cmd" disabled={!canAddColumn} onclick={onaddcolumn}
+			>+ COLONNE</button
+		>
+	</div>
+
+	<button type="button" class="cmd" popovertarget="edit-library">BIBLIOTHÈQUE</button>
+
+	<p class="message" role="status">{message}</p>
+
+	<button type="button" class="cmd" disabled={saving} onclick={oncancel}>ANNULER</button>
+	<button type="button" class="cmd save" disabled={saving} onclick={onsave}>
+		{saving ? 'ÉCRITURE…' : 'ENREGISTRER'}
+	</button>
+</div>
+
+<div id="edit-library" popover class="library font-mono" role="dialog" aria-label="Bibliothèque">
+	<div class="group" role="group" aria-label="Rubriques">
+		{#each TABS as item (item.id)}
+			<button
+				type="button"
+				class="cw-card-action"
+				aria-pressed={tab === item.id}
+				onclick={() => (tab = item.id)}>{item.label}</button
+			>
+		{/each}
+		<button type="button" class="cmd close" popovertarget="edit-library" popovertargetaction="hide"
+			>FERMER</button
+		>
+	</div>
+
+	<div class="body">
+		{#if tab === 'cards'}
+			{#each library as item (item.key)}
+				<div class="row">
+					<span class="grow-1"
+						><span class="name">{item.title}</span><span class="note">{item.note}</span></span
+					>
+					<button type="button" class="cmd" onclick={item.onadd}>AJOUTER</button>
+				</div>
+			{:else}
+				<p class="note">Toutes les cartes sont déjà sur le tableau.</p>
+			{/each}
+		{:else if tab === 'mobile'}
+			<p class="note">Ordre d'empilement sous 1180 px de large.</p>
+			{#each mobile as item, i (item.type)}
+				<div class="row">
+					<span class="name grow-1">{item.title}</span>
+					<button
+						type="button"
+						class="cmd arrow"
+						disabled={i === 0}
+						aria-label="Monter {item.title}"
+						onclick={() => onmobile(item.type, -1)}>↑</button
+					>
+					<button
+						type="button"
+						class="cmd arrow"
+						disabled={i === mobile.length - 1}
+						aria-label="Descendre {item.title}"
+						onclick={() => onmobile(item.type, 1)}>↓</button
+					>
+				</div>
+			{/each}
+		{:else}
+			<p class="note">
+				Critique déclenche l'onglet ALERTE, alerte reste dans sa carte, info au journal.
+			</p>
+			{#snippet choice(
+				/** @type {string} */ label,
+				/** @type {string} */ severity,
+				/** @type {(value: string) => void} */ onchange
+			)}
+				<label class="row">
+					<span class="name grow-1">{label}</span>
+					<select value={severity} onchange={(e) => onchange(e.currentTarget.value)}>
+						{#each LEVELS as level (level)}
+							<option value={level}>{level}</option>
+						{/each}
+					</select>
+				</label>
+			{/snippet}
+			<h3>SOURCES</h3>
+			{#each providers as item (item.id)}
+				{@render choice(item.id, item.severity, (value) => onseverity('providers', item.id, value))}
+			{/each}
+			<h3>SERVICES</h3>
+			{#each services as item (item.name)}
+				{@render choice(item.name, item.severity, (value) =>
+					onseverity('services', item.name, value)
+				)}
+			{/each}
+		{/if}
+	</div>
+</div>
+
+<style>
+	.bar {
+		position: fixed;
+		inset: 0 0 auto;
+		z-index: 25;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem 0.9rem;
+		min-height: 4rem;
+		padding: 0.4rem 1.25rem;
+		border-bottom: 1px solid var(--acc);
+		background: #000;
+		font-size: 0.75rem;
+	}
+	.title {
+		color: var(--acc);
+		letter-spacing: 0.16em;
+	}
+	.group {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.3rem;
+	}
+	.message {
+		flex: 1;
+		min-width: 8rem;
+		margin: 0;
+		color: var(--color-bright);
+	}
+	.cmd {
+		min-height: var(--hit);
+		padding: 0 0.8rem;
+		border: 1px solid var(--color-line);
+		background: #000;
+		color: var(--color-bright);
+		font-size: 0.75rem;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+	}
+	.cmd:hover:not(:disabled) {
+		border-color: var(--acc);
+		color: #fff;
+	}
+	.cmd:disabled {
+		color: var(--color-label);
+		cursor: default;
+	}
+	.save {
+		border-color: transparent;
+		background: var(--acc-fill);
+		color: #000;
+	}
+	.save:hover:not(:disabled) {
+		color: #000;
+	}
+	.library {
+		position: fixed;
+		inset: 4.5rem 1.25rem auto auto;
+		width: min(28rem, calc(100vw - 2.5rem));
+		max-height: calc(100dvh - 5.5rem);
+		margin: 0;
+		padding: 0.8rem;
+		overflow: hidden;
+		border: 1px solid var(--acc);
+		background: #08080c;
+		color: var(--color-ink);
+		font-size: 0.8rem;
+	}
+	.library:popover-open {
+		display: flex;
+		flex-direction: column;
+		gap: 0.6rem;
+	}
+	.close {
+		margin-left: auto;
+	}
+	.body {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+	}
+	.row {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		min-height: var(--hit);
+		padding: 0.15rem 0;
+		border-top: 1px solid var(--color-line);
+	}
+	.grow-1 {
+		flex: 1;
+		min-width: 0;
+	}
+	.name {
+		display: block;
+		color: var(--color-bright);
+		font-weight: 700;
+	}
+	.note {
+		display: block;
+		color: var(--color-label);
+		font-size: 0.72rem;
+	}
+	p.note {
+		margin: 0 0 0.5rem;
+	}
+	.arrow {
+		min-width: var(--hit);
+		padding: 0;
+	}
+	h3 {
+		margin: 0.7rem 0 0.3rem;
+		color: var(--acc);
+		font-size: 0.72rem;
+		letter-spacing: 0.16em;
+	}
+	select {
+		min-height: var(--hit);
+		padding: 0 0.4rem;
+		border: 1px solid var(--color-line);
+		background: #000;
+		color: var(--color-bright);
+		font: inherit;
+	}
+</style>
