@@ -25,7 +25,16 @@ export function mapContainers(containers, ignore = []) {
 		...container,
 		name: String(container.Names?.[0] ?? container.Id ?? '—').replace(/^\//, '')
 	}));
+	const gateways = named.filter((container) => /gluetun/i.test(container.Image ?? ''));
+	const gatewayIds = new Set(gateways.map((container) => container.Id));
+	const behind = named.filter((container) => {
+		const mode = String(container.HostConfig?.NetworkMode ?? '');
+		return mode.startsWith('container:') && gatewayIds.has(mode.slice('container:'.length));
+	});
 	return {
+		vpn: gateways.length
+			? { gateways: gateways.length, clients: behind.map((container) => container.name) }
+			: null,
 		total: named.length,
 		running: named.filter((container) => container.State === 'running').length,
 		failing: named

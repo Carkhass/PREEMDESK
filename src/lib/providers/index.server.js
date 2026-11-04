@@ -7,6 +7,7 @@ import {
 	createAlertTracker,
 	stuckTorrentsAlert
 } from './alerts.js';
+import { createCaddy } from './caddy.js';
 import { eventLines, lastSnapshot, startEvents } from './events.server.js';
 import { tickerItems } from './events.js';
 import { createFrigate } from './frigate.js';
@@ -15,19 +16,20 @@ import { applyMetrics, createPing } from './http-ping.js';
 import { jsonClient } from './json.js';
 import { createMedia } from './media.js';
 import { fetchMockWidgets } from './mock.js';
-import { createNetwork } from './network.js';
+import { createNetwork, tunnelRoutes } from './network.js';
 import { createPortainer } from './portainer.js';
 import { createProxmox } from './proxmox.js';
 import { createQbittorrent } from './qbittorrent.js';
+import { createRates } from './rates.js';
 import { createSensors } from './sensors.js';
-import { buildDiagram, buildFlow } from './topology.js';
+import { buildGraph, diffGraph, discoverGraph, ipOfUrl } from './graph.js';
 
 /** Secondes entre deux rafraîchissements, sauf `refresh` dans la config. */
 const DEFAULT_REFRESH = {
 	node: 5,
 	guests: 10,
-	flow: 15,
-	diagram: 30,
+	flow: 10,
+	topology: 10,
 	'plex-now': 10,
 	cameras: 10,
 	services: 30,
@@ -44,6 +46,32 @@ const DEFAULT_STALLED_DAYS = 30;
 const SHARED_TTL_MS = 15000;
 const FAILURES_BEFORE_DOWN = 3;
 const COUNTERS_TTL_MS = 120000;
+const GRAPH_TTL_MS = 8000;
+const DISCOVERY_TTL_MS = 300000;
+
+/**
+ * Où tourne chaque service et à quel nom il répond, d'après la section `services` de la config.
+ * @param {any[] | undefined} groups
+ * @returns {{ name: string, severity?: string, host?: string, ip?: string }[]}
+ */
+function hostedServices(groups) {
+	/** @param {unknown} url */
+	const hostOf = (url) => {
+		try {
+			return new URL(String(url)).hostname;
+		} catch {
+			return undefined;
+		}
+	};
+	return (groups ?? []).flatMap((group) =>
+		group.items.map((/** @type {any} */ item) => ({
+			name: item.name,
+			severity: item.severity,
+			host: hostOf(item.href),
+			ip: ipOfUrl(typeof item.ping === 'string' ? item.ping : item.href)
+		}))
+	);
+}
 
 /**
  * @typedef {{
@@ -60,6 +88,7 @@ const COUNTERS_TTL_MS = 120000;
  *   sources: Record<string, (range?: string) => Promise<any>>,
  *   frigate: ReturnType<typeof createFrigate> | null,
  *   media: ReturnType<typeof createMedia>,
+ *   proposal: (() => Promise<any>) | null,
  *   cache: Map<string, CacheEntry>
  * }} Sources
  */
@@ -161,6 +190,16 @@ function sources() {
 		? shared(createPortainer(providers.portainer, json))
 		: undefined;
 
+	const caddy = providers.caddy
+		? shared(createCaddy(providers.caddy, request), GRAPH_TTL_MS)
+		: undefined;
+	const tunnelServices = providers.cloudflare
+		? () => tunnelRoutes(providers.cloudflare, json)
+		: undefined;
+	/** @type {(() => Promise<any>) | null} */
+	let proposal = null;
+	const rates = createRates();
+
 	const ping = config.services?.length ? shared(createPing(config.services, request)) : undefined;
 	if (ping) {
 		found.services = async () => {
@@ -261,42 +300,102 @@ function sources() {
 		};
 	}
 
-	// Un homelab sans topologie déclarée le dit, plutôt que d'afficher un schéma factice.
 	if (Object.keys(found).length) {
 		const { topology } = config;
-		const topologyState = async () => {
-			const [pings, guests, node, storage, net] = await Promise.all([
-				optional(ping),
-				optional(proxmox?.guests),
-				optional(proxmox?.node),
-				optional(proxmox?.storage),
-				optional(network)
-			]);
-			return {
-				services: pings?.services,
+		const hostName = providers.proxmox?.node?.toUpperCase();
+		const hosted = hostedServices(config.services);
+
+		/** Ce que les sources configurées savent de la forme du homelab. */
+		const detect = shared(async () => {
+			const [guests, addresses, gateway, storages, tunnelRules, metrics, docker, cams] =
+				await Promise.all([
+					optional(proxmox?.guests),
+					optional(proxmox?.addresses),
+					optional(proxmox?.gateway),
+					optional(proxmox?.shares),
+					optional(tunnelServices),
+					optional(caddy),
+					optional(containers),
+					optional(frigate ? () => frigate.cameras() : undefined)
+				]);
+			const vpn = /** @type {any} */ (docker)?.vpn;
+			return discoverGraph({
+				hasHost: Boolean(proxmox),
+				hostIp: proxmox?.hostIp,
 				guests: guests?.guests,
-				node,
-				volumes: storage?.volumes,
-				checks: net?.checks,
-				metrics: net?.metrics
+				addresses: addresses ?? {},
+				gateway: gateway ?? '',
+				storages: storages ?? [],
+				tunnel: tunnelRules ? { name: 'CLOUDFLARE', services: tunnelRules } : null,
+				caddy: metrics ? { ip: ipOfUrl(providers.caddy?.url), upstreams: metrics.upstreams } : null,
+				adguardIp: providers.adguard ? ipOfUrl(providers.adguard.url) : '',
+				vpn: vpn ? { ...vpn, ip: ipOfUrl(providers.portainer?.url) } : null,
+				cameras: cams ? { ip: ipOfUrl(providers.frigate?.url), count: cams.cams.length } : null,
+				hosted
+			});
+		}, DISCOVERY_TTL_MS);
+
+		/** Le graphe et ses mesures : seulement ce qui a vraiment été relevé. */
+		const graph = shared(async () => {
+			const [pings, guests, node, storage, net, addresses, metrics, speed, plex] =
+				await Promise.all([
+					optional(ping),
+					optional(proxmox?.guests),
+					optional(proxmox?.node),
+					optional(proxmox?.storage),
+					optional(network),
+					optional(proxmox?.addresses),
+					optional(caddy),
+					optional(qbittorrent?.speed),
+					optional(media.hasPlex ? found['plex-now'] : undefined)
+				]);
+			/** @type {Record<string, number | null>} */
+			const measures = {
+				'caddy.total': rates('caddy.total', metrics?.total),
+				'qbittorrent.speed': speed,
+				'plex.lan': plex?.bandwidth?.lan ?? null,
+				'plex.wan': plex?.bandwidth?.wan ?? null
 			};
+			for (const [host, bytes] of Object.entries(metrics?.hosts ?? {})) {
+				measures[`caddy.host.${host}`] = rates(`caddy.host.${host}`, bytes);
+			}
+			const guestRates = Object.fromEntries(
+				(guests?.guests ?? []).map((/** @type {any} */ guest) => [
+					guest.id,
+					rates(`guest.${guest.id}`, guest.netTotal)
+				])
+			);
+			const declared = topology?.nodes?.length ? topology : null;
+			return buildGraph(
+				declared ?? (await detect()),
+				{
+					services: pings?.services,
+					guests: guests?.guests,
+					node,
+					volumes: storage?.volumes,
+					checks: net?.checks,
+					metrics: net?.metrics,
+					measures,
+					guestRates,
+					addresses: addresses ?? {},
+					hosted,
+					hostName,
+					hostIp: proxmox?.hostIp,
+					hasHost: Boolean(proxmox)
+				},
+				{ detected: !declared }
+			);
+		}, GRAPH_TTL_MS);
+
+		found.flow = graph;
+		found.topology = graph;
+		proposal = async () => {
+			const proposed = await detect();
+			return { ...diffGraph(topology ?? {}, proposed), total: proposed.nodes.length };
 		};
-		found.flow = async () =>
-			topology?.flow
-				? buildFlow(topology.flow, topology.ips, await topologyState())
-				: { unconfigured: true };
-		found.diagram = async () =>
-			topology?.diagram
-				? buildDiagram(
-						topology.diagram,
-						topology,
-						await topologyState(),
-						providers.proxmox?.node?.toUpperCase()
-					)
-				: { unconfigured: true };
 	}
 
-	current = { revision, sources: found, frigate, media, cache: new Map() };
+	current = { revision, sources: found, frigate, media, proposal, cache: new Map() };
 	return current;
 }
 
@@ -421,4 +520,9 @@ export function seeAlert(id) {
 	const known = tracker.see(id);
 	if (known) sources().cache.delete('alerts');
 	return known;
+}
+
+/** Ce que la détection propose d'ajouter à la topologie déclarée. */
+export function proposeTopology() {
+	return sources().proposal?.() ?? Promise.resolve({ nodes: [], links: [], total: 0 });
 }

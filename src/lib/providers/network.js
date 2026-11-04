@@ -81,6 +81,21 @@ export function mapNetwork({ tunnel, tunnelConfig, dns, dnsStatus, hasTunnel, ha
 }
 
 /**
+ * Destinations des routes du tunnel, sans la dernière règle (« tout le reste »).
+ * @param {{ account: string, tunnel: string, key: string }} cloudflare
+ * @param {ReturnType<typeof import('./json.js').jsonClient>} json
+ * @returns {Promise<string[]>}
+ */
+export async function tunnelRoutes({ account, tunnel, key }, json) {
+	const { result } = await json(
+		`https://api.cloudflare.com/client/v4/accounts/${account}/cfd_tunnel/${tunnel}/configurations`,
+		{ headers: { Authorization: `Bearer ${key}` }, label: 'Cloudflare' }
+	);
+	const rules = result?.config?.ingress ?? [];
+	return rules.slice(0, -1).map((/** @type {any} */ rule) => rule.service);
+}
+
+/**
  * @param {any} providers `providers` de la config
  * @param {ReturnType<typeof import('./json.js').jsonClient>} json
  */

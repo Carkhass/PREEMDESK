@@ -36,7 +36,7 @@ export const CONFIG = {
 				'calendar',
 				'traffic',
 				'flow',
-				'diagram',
+				'topology',
 				'releases',
 				'storage',
 				'network',

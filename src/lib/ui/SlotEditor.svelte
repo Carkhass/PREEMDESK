@@ -52,7 +52,10 @@
 		if (!real || !editor) return;
 		const from = real.getBoundingClientRect();
 		const to = editor.getBoundingClientRect();
-		const background = getComputedStyle(real).getPropertyValue('--tag-bg');
+		// Une carte qui charge encore a l'étiquette rouge d'une panne : la poignée ne la reprend pas.
+		const red = getComputedStyle(real).getPropertyValue('--color-red');
+		const own = getComputedStyle(real).getPropertyValue('--tag-bg');
+		const background = own === red ? '' : own;
 		tag = {
 			text: real.textContent?.trim() ?? '',
 			style: [

@@ -1,0 +1,82 @@
+# Le graphe du homelab : Flux et Topologie
+
+Un seul graphe, deux lectures :
+
+- **Flux** répond à « par où ça passe, et combien ? » : chemins, vues, débits mesurés.
+- **Topologie** répond à « qu'est-ce que j'ai, où, dans quel état ? » : machines, fiche, ce qui tombe
+  si l'une d'elles tombe. Ses traits disent la structure : ni chiffres, ni paquets.
+
+Deux règles :
+
+1. Le graphe n'affirme jamais une panne sans preuve : une source muette donne un état inconnu.
+2. Le graphe n'affirme jamais un débit sans mesure : sans mesure, le trait reste fin et sans chiffre.
+   Le trafic total d'un invité (NFS, VPN compris) n'est pas celui d'un lien : il reste sur sa fiche,
+   libellé « total ».
+
+## Modèle (`topology` dans le YAML)
+
+**Nœuds** : `id`, `kind`, `name`, et au besoin `label`, `status`, `guest`, `ip`, `metric`, `volume`.
+
+`kind` : `internet`, `router`, `tunnel`, `proxy`, `dns`, `clients`, `host`, `guest`, `container`,
+`nas`, `vpn`, `device`, `broker`.
+
+L'hôte et les invités Proxmox s'ajoutent seuls. Déclarer un nœud avec `guest: 105` lui donne l'état,
+l'adresse et la charge de cet invité, qui n'apparaît alors qu'une fois.
+
+**Liens** : `from`, `to`, `kind`, et au besoin `label`, `metric`, `views`. Un bout est un `id` de nœud,
+`host`, ou le numéro d'un invité.
+
+| `kind` | Vue par défaut | Style |
+|---|---|---|
+| `https`, `http` | Accès | plein, couleur d'accent |
+| `tunnel` | Accès | plein, couleur secondaire |
+| `dns` | Accès | pointillé fin, discret |
+| `storage` | Stockage | plein, troisième couleur |
+| `mount` | Stockage | fin, gris |
+| `backup` | Stockage | pointillé, discret |
+| `vpn` | Sortant | tirets, couleur secondaire |
+| `mqtt`, `rtsp`, `other` | Maison | fin, gris |
+
+Le DNS répond à une question, il ne transporte pas le trafic : deux liens distincts, `clients → dns`
+et `clients → proxy`, et jamais `dns → proxy`.
+
+## Disposition
+
+Flux place les nœuds en colonnes en suivant le sens des liens de la vue, puis les ordonne pour limiter
+les croisements. Le DNS reste en marge, en bas de sa colonne. La Topologie place par zones : bordure à
+gauche, hôte et invités au centre, stockage et sorties à droite, appareils devant.
+
+## Mesures
+
+| `metric` | Ce que c'est | Source |
+|---|---|---|
+| `caddy.total` | Octets de tous les sites | Caddy, `metrics { per_host }` |
+| `caddy.host.<nom>` | Octets d'un site | idem |
+| `caddy.target` | Sites dont le service pointe vers la cible du lien | idem + section `services` |
+| `qbittorrent.speed` | Débit total en cours | qBittorrent `/api/v2/transfer/info` |
+| `plex.lan`, `plex.wan` | Bande passante des flux | Tautulli `get_activity` |
+
+Caddy compte une réponse quand elle se termine : un long flux (vidéo, WebSocket) ne s'y voit qu'à sa
+fin. Le point de métriques se lit seul : **ne jamais exposer l'API d'administration de Caddy
+(`:2019`)**, qui permet d'écrire et n'a pas d'authentification.
+
+À venir, en option : cloudflared (`--metrics`), NFS (node-exporter `--collector.mountstats`), débit
+Internet par l'API du routeur.
+
+## Détection
+
+Le bouton **TOPOLOGIE** du mode édition lit les sources déjà configurées et propose ce qui manque au
+YAML. Elle n'écrit qu'après validation et ne fait qu'ajouter.
+
+| Source | Ce qu'elle apporte |
+|---|---|
+| Proxmox | hôte, invités, adresses (`/lxc/{id}/interfaces`, agent invité), passerelle, partages NFS et SMB |
+| Cloudflare | routes du tunnel et machines visées |
+| Caddy | machines derrière le proxy (`upstreams_healthy`) |
+| AdGuard | nœud DNS |
+| Portainer | conteneurs qui sortent par `gluetun` |
+| Frigate | caméras |
+
+Limites : une VM sans agent invité n'a pas d'adresse (`ip:` la donne à la main), et les liens que ces
+sources ignorent (MQTT, sauvegardes, montages) restent à déclarer. Sans section `topology`, les deux
+cartes affichent le graphe détecté, signalé comme tel.

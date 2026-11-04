@@ -14,12 +14,13 @@
 	 *   incidents: { id: string, title: string, meta: string, href?: string, seen?: boolean, since: number, fixed?: boolean }[],
 	 *   now: number,
 	 *   appearance: import('#lib/theme/appearance.js').Appearance,
-	 *   onsee: (id: string) => void
+	 *   onsee: (ids: string[]) => void
 	 * }}
 	 */
 	let { incidents, now, appearance, onsee } = $props();
 
 	const unseen = $derived(incidents.filter((incident) => !incident.seen));
+	const toSee = $derived(unseen.filter((incident) => !incident.fixed));
 	const reduced =
 		typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 	const still = $derived(!appearance.animations || reduced);
@@ -192,11 +193,21 @@
 
 		{#if open && phase !== 'back'}
 			<div class="card" id="alert-card" role="group" aria-label="Incidents critiques">
-				<h2>
-					{incidents.length} INCIDENT{incidents.length > 1 ? 'S' : ''} CRITIQUE{incidents.length > 1
-						? 'S'
-						: ''}
-				</h2>
+				<div class="card-head">
+					<h2>
+						{incidents.length} INCIDENT{incidents.length > 1 ? 'S' : ''} CRITIQUE{incidents.length >
+						1
+							? 'S'
+							: ''}
+					</h2>
+					{#if toSee.length > 1}
+						<button
+							class="action"
+							type="button"
+							onclick={() => onsee(toSee.map((incident) => incident.id))}>TOUT VU</button
+						>
+					{/if}
+				</div>
 				{#each incidents as incident (incident.id)}
 					<div class="incident" class:is-seen={incident.seen}>
 						<strong>{incident.title}</strong>
@@ -210,7 +221,7 @@
 									class="action"
 									type="button"
 									disabled={incident.seen}
-									onclick={() => onsee(incident.id)}>{incident.seen ? 'VU ✓' : 'VU'}</button
+									onclick={() => onsee([incident.id])}>{incident.seen ? 'VU ✓' : 'VU'}</button
 								>
 							{/if}
 						</div>
@@ -502,8 +513,16 @@
 			clip-path: none;
 		}
 	}
+	.card-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.4rem 1rem;
+		margin-bottom: 0.8rem;
+	}
 	h2 {
-		margin: 0 0 0.8rem;
+		margin: 0;
 		color: var(--color-red);
 		font-family: var(--font-display);
 		font-size: 1.5rem;

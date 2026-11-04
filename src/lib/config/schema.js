@@ -1,3 +1,4 @@
+import { LENSES, LINK_KINDS, NODE_KINDS } from '#lib/providers/graph.js';
 import * as v from 'valibot';
 import { CHOICES, RANGES } from '#lib/theme/appearance.js';
 import { WIDGET_TYPES } from '#lib/widgets/types.js';
@@ -89,65 +90,44 @@ const StatusRef = v.pipe(
 	v.string(),
 	v.regex(/^(service|check|guest):.+/, 'attendu : service:Nom, check:Nom ou guest:ID')
 );
-const Tone = v.optional(v.picklist(['acc', 'sec']));
 const TopologyId = v.pipe(v.union([v.string(), v.number()]), v.transform(String));
-const TopologyBox = {
-	label: v.optional(v.string()),
+const TopologyNode = v.object({
+	id: TopologyId,
+	kind: v.picklist(NODE_KINDS),
 	name: v.pipe(v.string(), v.nonEmpty()),
-	meta: v.optional(v.string()),
+	label: v.optional(v.string()),
+	status: v.optional(StatusRef),
+	// Numéro de l'invité Proxmox que ce nœud représente : état, adresse et charge en viennent.
+	guest: v.optional(TopologyId),
+	// Pour une machine sans agent invité, ou hors de Proxmox.
+	ip: v.optional(v.string()),
 	metric: v.optional(v.string()),
-	status: v.optional(StatusRef)
-};
+	// Volume Proxmox dont l'occupation s'affiche.
+	volume: v.optional(v.string())
+});
+const TopologyLink = v.object({
+	from: TopologyId,
+	to: TopologyId,
+	kind: v.picklist(LINK_KINDS),
+	label: v.optional(v.string()),
+	// Mesure du débit de ce lien. Sans elle, le trait reste fin et sans chiffre.
+	metric: v.optional(v.string()),
+	views: v.optional(v.array(v.picklist(LENSES)))
+});
 
-const Flow = v.pipe(
+const Topology = v.pipe(
 	v.object({
 		note: v.optional(v.string()),
-		nodes: v.array(
-			v.object({
-				...TopologyBox,
-				id: TopologyId,
-				col: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(3)),
-				row: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(2)),
-				tone: Tone
-			})
-		),
-		links: v.array(
-			v.object({
-				from: TopologyId,
-				to: TopologyId,
-				tone: Tone,
-				dashed: v.optional(v.boolean())
-			})
-		)
+		nodes: v.optional(v.array(TopologyNode), []),
+		links: v.optional(v.array(TopologyLink), [])
 	}),
-	v.check((flow) => {
-		const ids = new Set(flow.nodes.map((node) => node.id));
-		return flow.links.every(
-			(link) => ids.has(link.from) && (ids.has(link.to) || /^\d+$/.test(link.to))
-		);
-	}, 'un lien vise un nœud inconnu : from est un id de nœud, to un id de nœud ou d\'invité')
+	v.check((topology) => {
+		const ids = new Set(topology.nodes.map((node) => node.id));
+		/** @param {string} id */
+		const known = (id) => ids.has(id) || id === 'host' || /^\d+$/.test(id);
+		return topology.links.every((link) => known(link.from) && known(link.to));
+	}, "un lien vise un nœud inconnu : attendu un id de nœud, « host » ou le numéro d'un invité")
 );
-
-const Diagram = v.object({
-	wan: v.object(TopologyBox),
-	router: v.object(TopologyBox),
-	host: v.optional(v.object({ label: v.optional(v.string()) })),
-	link: v.optional(v.object({ top: v.optional(v.string()), bottom: v.optional(v.string()) })),
-	nas: v.object({
-		...TopologyBox,
-		// Volume Proxmox dont l'occupation s'affiche, parmi ceux du widget `storage`.
-		volume: v.optional(v.string()),
-		shares: v.optional(v.array(v.string()))
-	})
-});
-
-const Topology = v.object({
-	subnet: v.optional(v.string()),
-	// Adresses des invités par ID : Proxmox ne les donne pas de façon fiable.
-	ips: v.optional(v.record(v.string(), v.string()), {}),
-	flow: v.optional(Flow),
-	diagram: v.optional(Diagram)
-});
 
 const Layout = v.object({
 	columns: v.pipe(v.array(v.string()), v.minLength(1)),
@@ -183,7 +163,9 @@ export const ConfigSchema = v.object({
 					severity: Severity
 				})
 			),
-			frigate: v.optional(v.object({ url: Http, href: v.optional(Http), severity: Severity }))
+			frigate: v.optional(v.object({ url: Http, href: v.optional(Http), severity: Severity })),
+			// Point de métriques de Caddy, jamais son API d'administration.
+			caddy: v.optional(v.object({ url: Http }))
 		}),
 		{}
 	),
@@ -235,6 +217,13 @@ export const EditsSchema = v.object({
 		})
 	),
 	appearance: v.optional(Appearance),
+	// La détection ne fait qu'ajouter : retirer un nœud se fait dans le fichier.
+	topology: v.optional(
+		v.object({
+			nodes: v.pipe(v.array(TopologyNode), v.maxLength(60)),
+			links: v.pipe(v.array(TopologyLink), v.maxLength(120))
+		})
+	),
 	severities: v.optional(
 		v.object({
 			services: v.optional(v.record(v.string(), SeverityValue)),

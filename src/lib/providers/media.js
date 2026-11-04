@@ -100,9 +100,16 @@ export function mapPlex(activity, upcoming = null) {
 		poster: Boolean(posterOf(session))
 	}));
 	const transcodes = Number(activity?.stream_count_transcode) || 0;
+	// Tautulli compte en kbit/s.
+	/** @param {unknown} kbits */
+	const bytesPerSecond = (kbits) => ((Number(kbits) || 0) * 1000) / 8;
 	return {
 		source: 'tautulli',
 		streams,
+		bandwidth: {
+			lan: bytesPerSecond(activity?.lan_bandwidth),
+			wan: bytesPerSecond(activity?.wan_bandwidth)
+		},
 		idle: `idle · ${transcodes} transcodage${transcodes > 1 ? 's' : ''}`,
 		upcoming
 	};

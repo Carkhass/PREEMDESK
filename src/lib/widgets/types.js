@@ -7,7 +7,7 @@ export const WIDGET_TYPES = [
 	'services',
 	'traffic',
 	'flow',
-	'diagram',
+	'topology',
 	'plex-now',
 	'cameras',
 	'terminal',
@@ -27,7 +27,7 @@ export const MIN_HEIGHTS = {
 	services: 6,
 	traffic: 6,
 	flow: 6,
-	diagram: 6,
+	topology: 10,
 	'plex-now': 6,
 	cameras: 7,
 	terminal: 5,
@@ -40,4 +40,4 @@ export const MIN_HEIGHTS = {
 export const MAX_HEIGHT = 40;
 
 /** Types qui peuvent occuper le bloc central. */
-export const CENTER_TYPES = ['traffic', 'flow', 'diagram', 'releases'];
+export const CENTER_TYPES = ['traffic', 'flow', 'releases'];

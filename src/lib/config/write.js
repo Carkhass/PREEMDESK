@@ -8,6 +8,7 @@ import { parseDocument, isMap, isSeq } from 'yaml';
  * @typedef {{
  *   layouts?: { desktop?: EditedLayout, wide?: EditedLayout | null, mobile?: string[] },
  *   appearance?: Record<string, string | number | boolean>,
+ *   topology?: { nodes: Record<string, any>[], links: Record<string, any>[] },
  *   severities?: { services?: Record<string, string>, providers?: Record<string, string> }
  * }} ConfigEdits
  */
@@ -70,6 +71,28 @@ function writeLayout(doc, name, layout) {
 }
 
 /**
+ * Ajoute à une liste de la topologie ce qu'elle n'a pas encore, sans toucher à ce qui s'y trouve.
+ * @param {import('yaml').Document} doc
+ * @param {string} name
+ * @param {Record<string, any>[]} entries
+ * @param {(entry: Record<string, any>) => string} keyOf
+ */
+function appendTopology(doc, name, entries, keyOf) {
+	let list = doc.getIn(['topology', name], true);
+	if (!isSeq(list)) {
+		doc.setIn(['topology', name], doc.createNode([]));
+		list = doc.getIn(['topology', name], true);
+	}
+	const seq = /** @type {import('yaml').YAMLSeq} */ (list);
+	const present = new Set(seq.items.flatMap((item) => (isMap(item) ? [keyOf(item.toJSON())] : [])));
+	for (const entry of entries) {
+		if (present.has(keyOf(entry))) continue;
+		seq.add(doc.createNode(entry, { flow: true }));
+		present.add(keyOf(entry));
+	}
+}
+
+/**
  * Applique des modifications au texte du YAML, sans toucher au reste du fichier.
  * @param {string} text
  * @param {ConfigEdits} edits
@@ -78,7 +101,7 @@ function writeLayout(doc, name, layout) {
 export function applyEdits(text, edits) {
 	const doc = parseDocument(text);
 
-	const { layouts, appearance, severities } = edits;
+	const { layouts, appearance, severities, topology } = edits;
 	if (layouts?.desktop) writeLayout(doc, 'desktop', layouts.desktop);
 	if (layouts?.wide) writeLayout(doc, 'wide', layouts.wide);
 	if (layouts?.wide === null) doc.deleteIn(['layouts', 'wide']);
@@ -88,6 +111,11 @@ export function applyEdits(text, edits) {
 
 	for (const [key, value] of Object.entries(appearance ?? {})) {
 		doc.setIn(['appearance', key], value);
+	}
+
+	if (topology) {
+		appendTopology(doc, 'nodes', topology.nodes, (node) => String(node.id));
+		appendTopology(doc, 'links', topology.links, (l) => `${l.from}|${l.to}|${l.kind}`);
 	}
 
 	for (const [id, severity] of Object.entries(severities?.providers ?? {})) {

@@ -57,7 +57,8 @@ src/
     api/widgets/[id]/+server.js   # données d'un widget (serveur → client)
     api/version/+server.js        # révision de la config (hot-reload côté navigateur)
     api/stream/+server.js         # SSE
-    api/config/+server.js         # écriture du YAML : disposition, apparence, gravités, rien d'autre
+    api/config/+server.js         # écriture du YAML : disposition, apparence, gravités, ajouts à la topologie, rien d'autre
+    api/topology/+server.js       # ce que la détection propose d'ajouter à la topologie
 config/preemdesk.example.yaml     # exemple commenté (copié en preemdesk.yaml)
 docs/
 ```
@@ -80,8 +81,8 @@ docs/
 | `counters` (films, séries, albums, livres, requêtes) | Radarr/Sonarr/Lidarr/ABS/Overseerr |
 | `services` (grille, statut + métrique courte, couleur par groupe) | ping HTTP + API |
 | `traffic` (24 h CPU/RAM/pression I/O, tête de lecture) | Proxmox `rrddata` |
-| `flow` (Internet → tunnel / LAN → AdGuard → Caddy → invités, paquets animés) | topologie en config + statuts |
-| `diagram` (routeur, hôte + invités, NAS + partages NFS) | topologie en config + statuts |
+| `flow` (chemins par vue : accès, stockage, sortant, maison ; débits mesurés) | graphe commun + Caddy, qBittorrent, Tautulli (`docs/flux.md`) |
+| `topology` (scène isométrique : machines, fiche, ce qui tombe avec elles) | graphe commun + Proxmox, statuts (`docs/flux.md`) |
 | `plex-now` (s'adapte au nombre de flux simultanés) | Tautulli `get_activity` |
 | `cameras` | Frigate `/api/<cam>/latest.jpg`, événements |
 | `terminal` (journal qui défile) | flux d'événements agrégés (SSE) |
@@ -115,7 +116,7 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
 - **P2** — Providers médias/maison/réseau (*arr, Tautulli, Frigate, AdGuard, qBit,
   Cloudflare) ; terminal + alertes + ticker via SSE.
   Une alerte liée à un service le signale aussi dans `services` (ex. torrents bloqués → qBittorrent en alerte).
-  `flow` et `diagram` : invités et statuts lus par API, liens de la topologie déclarés en config.
+  `flow` et `topology` : un seul graphe, invités et statuts lus par API, liens déclarés en config ou détectés.
   Le widget `plex-now` gère 0, 1 ou plusieurs flux : grande affiche seule, puis lignes
   compactes, puis « +N ».
 - **Gravité des alertes** — Chacun établit sa propre liste : un tag par module dans le YAML (critique,
@@ -143,6 +144,7 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
 - **Finitions, quand le reste sera quasi terminé** — Designer de jolis boutons pour les fenêtres et de vrais
   logos pour les services, plus vite reconnaissables que des initiales.
 - **P5** — Publication : i18n (FR/EN), README avec captures (dont `docs/sondes.md` et ses alternatives), licence, image Docker publique.
+  Revoir aussi le nom et le vocabulaire (« preem », « choom », « netrunner » viennent de l'univers Cyberpunk) : aucun lien suggéré avec le jeu.
 
 ## Conventions
 

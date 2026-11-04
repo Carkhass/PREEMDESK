@@ -45,10 +45,10 @@ export function createQbittorrent({ url, login }, request) {
 		cookie = set.split(';')[0];
 	}
 
-	async function torrents() {
+	/** @param {string} path */
+	async function read(path) {
 		if (!cookie) await open();
-		const call = () =>
-			request(`${url}/api/v2/torrents/info`, { headers: { Cookie: cookie ?? '' } });
+		const call = () => request(`${url}${path}`, { headers: { Cookie: cookie ?? '' } });
 		let response = await call();
 		if (response.status === 403) {
 			await open();
@@ -59,7 +59,12 @@ export function createQbittorrent({ url, login }, request) {
 	}
 
 	return {
+		/** Débit total en cours, en octets par seconde. */
+		speed: async () => {
+			const info = await read('/api/v2/transfer/info');
+			return (info.dl_info_speed ?? 0) + (info.up_info_speed ?? 0);
+		},
 		/** @param {number} stalledDays */
-		summary: async (stalledDays) => mapTorrents(await torrents(), stalledDays)
+		summary: async (stalledDays) => mapTorrents(await read('/api/v2/torrents/info'), stalledDays)
 	};
 }

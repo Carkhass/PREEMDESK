@@ -1,3 +1,5 @@
+import { buildGraph } from './graph.js';
+
 /**
  * Données factices de la maquette, servies avec le contrat d'un vrai provider.
  * Un widget y reste tant que la config ne lui donne pas de source réelle.
@@ -81,6 +83,71 @@ const FEED = [
 	{ kind: 'cmd', text: '# systemctl is-active caddy' },
 	{ kind: 'ok', text: 'active' }
 ];
+
+const DEMO_GRAPH = buildGraph(
+	{
+		nodes: [
+			{ id: 'internet', kind: 'internet', name: 'INTERNET' },
+			{ id: 'router', kind: 'router', name: 'ROUTEUR', ip: '192.168.1.1' },
+			{ id: 'home', kind: 'clients', name: 'MAISON', label: '12 appareils' },
+			{ id: 'tunnel', kind: 'tunnel', name: 'CLOUDFLARE', label: '8 routes' },
+			{ id: 'proxy', kind: 'proxy', name: 'CADDY', guest: '105' },
+			{ id: 'dns', kind: 'dns', name: 'ADGUARD', guest: '104' },
+			{ id: 'mqtt', kind: 'broker', name: 'MOSQUITTO', guest: '103' },
+			{ id: 'nas', kind: 'nas', name: 'NAS-01', ip: '192.168.1.20', volume: 'nas' },
+			{ id: 'vpn', kind: 'vpn', name: 'VPN', label: 'gluetun' },
+			{ id: 'cams', kind: 'device', name: 'CAMÉRAS ×2' }
+		],
+		links: [
+			{ from: 'internet', to: 'tunnel', kind: 'tunnel' },
+			{ from: 'tunnel', to: '102', kind: 'tunnel', label: '8 routes' },
+			{ from: 'home', to: 'dns', kind: 'dns', label: 'résolution' },
+			{ from: 'home', to: 'proxy', kind: 'https', metric: 'demo.home' },
+			{ from: 'proxy', to: '102', kind: 'https', metric: 'demo.docker' },
+			{ from: 'proxy', to: '100', kind: 'https', metric: 'demo.ha' },
+			{ from: 'proxy', to: '101', kind: 'https', metric: 'demo.plex' },
+			{ from: 'proxy', to: 'nas', kind: 'https' },
+			{ from: 'host', to: 'nas', kind: 'storage', label: 'NFS' },
+			{ from: 'host', to: 'nas', kind: 'backup', label: 'dim. 05:00' },
+			{ from: 'dns', to: 'internet', kind: 'dns', label: 'amont', views: ['sortant'] },
+			{ from: '102', to: 'vpn', kind: 'vpn', label: 'torrents', metric: 'demo.vpn' },
+			{ from: 'vpn', to: 'internet', kind: 'vpn' },
+			{ from: 'cams', to: '102', kind: 'rtsp', label: 'frigate' },
+			{ from: '100', to: 'mqtt', kind: 'mqtt' },
+			{ from: '102', to: 'mqtt', kind: 'mqtt' }
+		]
+	},
+	{
+		hasHost: true,
+		hostName: 'PVE-01',
+		hostIp: '192.168.1.10',
+		node: { name: 'PVE-01', cpu: 9, ram: 61 },
+		guests: [
+			['100', 'VM', 'home-assistant', 2, 80],
+			['101', 'LXC', 'plex', 8, 34],
+			['102', 'LXC', 'docker', 13, 72],
+			['103', 'LXC', 'mqtt', 1, 12],
+			['104', 'LXC', 'adguard', 3, 22],
+			['105', 'LXC', 'caddy', 1, 9]
+		].map(([id, kind, name, cpu, memPct]) => ({ id, kind, name, cpu, memPct, status: 'running' })),
+		addresses: {
+			100: '192.168.1.21',
+			101: '192.168.1.22',
+			102: '192.168.1.23',
+			103: '192.168.1.24',
+			104: '192.168.1.25',
+			105: '192.168.1.26'
+		},
+		volumes: [{ name: 'nas', pct: 66, value: '13,2 To / 20 To' }],
+		measures: {
+			'demo.home': 420000,
+			'demo.docker': 297000,
+			'demo.ha': 86000,
+			'demo.plex': 12000,
+			'demo.vpn': 2200000
+		}
+	}
+);
 
 /** @type {Record<string, unknown>} */
 const DATA = {
@@ -187,41 +254,8 @@ const DATA = {
 		times: series(48, (i) => Math.floor(Date.now() / 1000) - (47 - i) * 1800),
 		note: 'swap 0 · swappiness 10'
 	},
-	flow: {
-		routes: 'tunnel → conteneurs · LAN → AdGuard → Caddy',
-		nodes: [
-			{ id: 'wan', col: 1, row: 1, label: 'wan', name: 'INTERNET' },
-			{ id: 'tunnel', col: 2, row: 1, label: 'tunnel · 8 routes', name: 'CLOUDFLARE', tone: 'sec' },
-			{ id: 'lan', col: 1, row: 2, label: 'lan · routeur', name: 'MAISON' },
-			{ id: 'dns', col: 2, row: 2, label: 'dns · .25', name: 'ADGUARD' },
-			{ id: 'proxy', col: 3, row: 2, label: 'https · .26', name: 'CADDY', tone: 'acc' }
-		],
-		guests: GUESTS.map(({ id, name, ip }) => ({ id, name, ip })),
-		links: [
-			{ from: 'wan', to: 'tunnel', tone: 'sec', duration: 1.6, delay: 0 },
-			{ from: 'tunnel', to: GUESTS[2].id, tone: 'sec', dashed: true, duration: 2.6, delay: 0.6 },
-			{ from: 'lan', to: 'dns', tone: 'acc', duration: 1.4, delay: 0.2 },
-			{ from: 'dns', to: 'proxy', tone: 'acc', duration: 1.4, delay: 0.9 },
-			{ from: 'proxy', to: GUESTS[0].id, tone: 'acc', duration: 2, delay: 1.2 },
-			{ from: 'proxy', to: GUESTS[1].id, tone: 'acc', duration: 2, delay: 0.4 },
-			{ from: 'proxy', to: GUESTS[2].id, tone: 'acc', duration: 2, delay: 1.6 },
-			{ from: 'proxy', to: GUESTS[4].id, tone: 'acc', duration: 2, delay: 0.8 }
-		]
-	},
-	diagram: {
-		subnet: '192.168.1.0/24 · 1 GbE',
-		wan: { label: 'wan', name: 'Cloudflare', meta: 'tunnel · 8 routes' },
-		router: { label: 'box · .1', name: 'Routeur', meta: 'fw ipv6 on · dhcp .100–.200' },
-		host: { label: 'proxmox · .10', name: 'PVE-01', meta: '6c/12t · 32 G · nvme + ssd' },
-		guests: GUESTS,
-		link: { top: 'NFS ×5', bottom: 'v4.2' },
-		nas: {
-			label: 'nas · .20',
-			name: 'NAS-01 UNRAID',
-			pct: 66,
-			shares: ['media · cameras', 'Backup · calibre', 'docker · 7.48 T libres']
-		}
-	},
+	flow: DEMO_GRAPH,
+	topology: DEMO_GRAPH,
 	'plex-now': {
 		source: 'tautulli',
 		streams: [],

@@ -55,6 +55,8 @@ providers:
   portainer: { url: https://192.168.1.20:9443, key: "${PORTAINER_KEY}", insecure: true, ignore: [] }
   # Frigate n'a pas de clé. Ses images passent par Preemdesk : voir « Exposition » ci-dessous.
   frigate:  { url: http://192.168.1.20:5000, href: https://frigate.example.com }
+  # Point de métriques de Caddy (option per_host), jamais son API d'administration.
+  # caddy: { url: "http://192.168.1.26:9180/metrics" }
 
 # `metric` ajoute une mesure à la carte d'un service : radarr.wanted, radarr.movies, sonarr.wanted,
 # sonarr.series, overseerr.pending, overseerr.total, audiobookshelf.books, qbittorrent.torrents,
@@ -70,39 +72,42 @@ services:
       - { name: Jeu, mono: MC, href: https://jeu.example.com, ping: false }  # non surveillé
       - { name: Coffre, mono: CF, href: https://coffre.example.com, severity: critique }
 
-# Schémas FLUX et DIAGRAMME : les liens sont à déclarer, les invités et les états sont lus par API.
+# Schémas FLUX et TOPOLOGIE : un seul graphe. Sans cette section, il est détecté depuis les sources.
+# Le mode édition (TOPOLOGIE) propose d'y ajouter ce que les sources connaissent.
 # status : service:Nom (section services), check:Nom (carte réseau) ou guest:ID (Proxmox).
-# metric : mesure ajoutée au libellé, ex. cloudflare.routes, adguard.queries.
+# guest  : numéro de l'invité que ce nœud représente ; état, adresse et charge en viennent.
+# Un lien vise un id de nœud, « host » ou le numéro d'un invité.
+# metric : mesure du débit du lien. Sans elle, le trait reste fin et sans chiffre.
+#   caddy.total, caddy.host.<nom>, caddy.target (sites dont le service pointe vers la cible),
+#   qbittorrent.speed, plex.lan, plex.wan
+# views  : acces, stockage, sortant, maison (déduites de kind par défaut).
 topology:
-  subnet: 192.168.1.0/24 · 1 GbE
-  ips: { 100: ".21", 101: ".22", 102: ".23", 104: ".25", 105: ".26" }   # guillemets obligatoires
-  flow:
-    note: tunnel → conteneurs · LAN → AdGuard → Caddy
-    nodes:
-      - { id: wan,    col: 1, row: 1, label: wan, name: INTERNET }
-      - { id: tunnel, col: 2, row: 1, label: tunnel, name: CLOUDFLARE, tone: sec, metric: cloudflare.routes, status: "check:Tunnel Cloudflare" }
-      - { id: lan,    col: 1, row: 2, label: lan · routeur, name: MAISON }
-      - { id: dns,    col: 2, row: 2, label: dns · .25, name: ADGUARD, status: "service:AdGuard" }
-      - { id: proxy,  col: 3, row: 2, label: https · .26, name: CADDY, tone: acc, status: "guest:105" }
-    links:
-      - { from: wan,    to: tunnel, tone: sec }
-      - { from: tunnel, to: 102, tone: sec, dashed: true }   # un nombre : l'ID d'un invité
-      - { from: lan,    to: dns }
-      - { from: dns,    to: proxy }
-      - { from: proxy,  to: 100 }
-      - { from: proxy,  to: 101 }
-      - { from: proxy,  to: 102 }
-  diagram:
-    wan:    { label: wan, name: Cloudflare, meta: tunnel, metric: cloudflare.routes, status: "check:Tunnel Cloudflare" }
-    router: { label: box · .1, name: Routeur, meta: dhcp .100–.200 }
-    host:   { label: proxmox · .10 }
-    link:   { top: NFS ×5, bottom: v4.2 }
-    nas:
-      label: nas · .20
-      name: NAS UNRAID
-      volume: nas         # volume Proxmox dont l'occupation s'affiche
-      status: "service:Unraid"
-      shares: [media · cameras, backup · docker]
+  nodes:
+    - { id: internet, kind: internet, name: INTERNET }
+    - { id: tunnel, kind: tunnel, name: CLOUDFLARE, status: "check:Tunnel Cloudflare", metric: cloudflare.routes }
+    - { id: box, kind: router, name: ROUTEUR, ip: 192.168.1.1 }
+    - { id: home, kind: clients, name: MAISON }
+    - { id: dns, kind: dns, name: ADGUARD, guest: 104, status: "check:AdGuard", metric: adguard.blocked }
+    - { id: proxy, kind: proxy, name: CADDY, guest: 105 }
+    - { id: nas, kind: nas, name: NAS, ip: 192.168.1.20, status: "service:Unraid", volume: nas }
+    - { id: vpn, kind: vpn, name: VPN, label: gluetun }
+    - { id: cams, kind: device, name: CAMÉRAS ×2 }
+  links:
+    # Accès
+    - { from: internet, to: tunnel, kind: tunnel }
+    - { from: tunnel, to: 102, kind: tunnel, label: 8 routes }
+    - { from: home, to: dns, kind: dns, label: résolution }     # le DNS reste hors du chemin
+    - { from: home, to: proxy, kind: https, metric: caddy.total }
+    - { from: proxy, to: 102, kind: https, metric: caddy.target }
+    - { from: proxy, to: nas, kind: https, metric: caddy.target }
+    # Stockage
+    - { from: host, to: nas, kind: storage, label: NFS }
+    # Sortant
+    - { from: dns, to: internet, kind: dns, label: amont, views: [sortant] }
+    - { from: 102, to: vpn, kind: vpn, label: torrents, metric: qbittorrent.speed }
+    - { from: vpn, to: internet, kind: vpn }
+    # Maison
+    - { from: cams, to: 102, kind: rtsp, label: frigate }
 
 # Disposition, modifiable depuis le tableau (bouton à côté des réglages) : Preemdesk réécrit alors ce
 # fichier en gardant les commentaires, avec une copie en .bak. PREEMDESK_READONLY=1 coupe l'écriture.
@@ -119,7 +124,7 @@ layouts:
       - { type: storage,  col: 1 }
       - { type: counters, col: 2 }
       - { type: services, col: 2 }
-      - { type: traffic,  col: 2 }     # traffic | flow | diagram | releases
+      - { type: traffic,  col: 2 }     # traffic | flow | releases
       - { type: plex-now, col: 2, row: bottom }
       - { type: cameras,  col: 2, row: bottom, options: { cams: [] } }   # toutes par défaut
       - { type: alerts,   col: 3, options: { stalledTorrentDays: 30, diskPercent: 90, diskCriticalPercent: 97 } }

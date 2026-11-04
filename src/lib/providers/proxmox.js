@@ -1,7 +1,9 @@
 import { formatBytes, formatRate, formatUptime, ratio } from '#lib/format.js';
+import { ipOfUrl, pickAddress } from './graph.js';
 
 const STATUS_TTL_MS = 3000;
 const RRD_TTL_MS = 60000;
+const DISCOVERY_TTL_MS = 300000;
 const WARN_PERCENT = 85;
 const HOT_CELSIUS = 80;
 const TRAFFIC_POINTS = 96;
@@ -142,7 +144,9 @@ export function mapGuests(resources, href) {
 			cores: guest.maxcpu ?? 0,
 			mem: formatBytes(guest.maxmem),
 			cpu: Math.round((guest.cpu ?? 0) * 100),
-			memPct: ratio(guest.mem, guest.maxmem)
+			memPct: ratio(guest.mem, guest.maxmem),
+			// Trafic cumulé de l'invité : tout compris (NFS, VPN…), jamais le débit d'un lien.
+			netTotal: (guest.netin ?? 0) + (guest.netout ?? 0)
 		}));
 	return { href, guests };
 }
@@ -254,7 +258,67 @@ export function createProxmox(options, request, readSensors) {
 	const rrd = (timeframe) =>
 		get(`${nodePath}/rrddata?timeframe=${timeframe}&cf=AVERAGE`, RRD_TTL_MS);
 
+	const hostIp = ipOfUrl(url);
+
+	/**
+	 * Adresses des invités. Une VM sans agent invité n'en donne simplement pas.
+	 * @returns {Promise<Record<string, string>>}
+	 */
+	async function addresses() {
+		const resources = await get('/cluster/resources?type=vm', STATUS_TTL_MS);
+		const running = resources.filter(
+			(/** @type {any} */ guest) => !guest.template && guest.status === 'running'
+		);
+		const pairs = await Promise.all(
+			running.map(async (/** @type {any} */ guest) => {
+				try {
+					const list =
+						guest.type === 'qemu'
+							? (
+									await get(
+										`${nodePath}/qemu/${guest.vmid}/agent/network-get-interfaces`,
+										DISCOVERY_TTL_MS
+									)
+								).result
+							: await get(`${nodePath}/lxc/${guest.vmid}/interfaces`, DISCOVERY_TTL_MS);
+					const found = list.flatMap((/** @type {any} */ item) =>
+						item.name === 'lo'
+							? []
+							: item.inet
+								? [item.inet]
+								: (item['ip-addresses'] ?? []).map((/** @type {any} */ a) => a['ip-address'])
+					);
+					return [String(guest.vmid), pickAddress(found, hostIp)];
+				} catch {
+					return [String(guest.vmid), ''];
+				}
+			})
+		);
+		return Object.fromEntries(pairs.filter(([, ip]) => ip));
+	}
+
 	return {
+		hostIp,
+		addresses,
+		/** @returns {Promise<string>} */
+		gateway: async () => {
+			const interfaces = await get(`${nodePath}/network`, DISCOVERY_TTL_MS);
+			return interfaces.find((/** @type {any} */ item) => item.gateway)?.gateway ?? '';
+		},
+		/**
+		 * Partages réseau déclarés dans Proxmox.
+		 * @returns {Promise<{ name: string, type: string, server: string }[]>}
+		 */
+		shares: async () => {
+			const storages = await get('/storage', DISCOVERY_TTL_MS);
+			return storages
+				.filter((/** @type {any} */ item) => item.server)
+				.map((/** @type {any} */ item) => ({
+					name: item.storage,
+					type: item.type === 'cifs' ? 'smb' : item.type,
+					server: item.server
+				}));
+		},
 		node: async () =>
 			mapNode(await status(), await rrd('hour'), node, (await readSensors?.()) ?? null),
 		guests: async () =>

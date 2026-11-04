@@ -12,8 +12,8 @@ import Traffic from './traffic/Component.svelte';
 import { meta as trafficMeta } from './traffic/meta.js';
 import Flow from './flow/Component.svelte';
 import { meta as flowMeta } from './flow/meta.js';
-import Diagram from './diagram/Component.svelte';
-import { meta as diagramMeta } from './diagram/meta.js';
+import Topology from './topology/Component.svelte';
+import { meta as topologyMeta } from './topology/meta.js';
 import PlexNow from './plex-now/Component.svelte';
 import { meta as plexNowMeta } from './plex-now/meta.js';
 import Cameras from './cameras/Component.svelte';
@@ -49,7 +49,7 @@ export const WIDGETS = {
 	services: { meta: servicesMeta, Component: Services },
 	traffic: { meta: trafficMeta, Component: Traffic },
 	flow: { meta: flowMeta, Component: Flow },
-	diagram: { meta: diagramMeta, Component: Diagram },
+	topology: { meta: topologyMeta, Component: Topology },
 	'plex-now': { meta: plexNowMeta, Component: PlexNow },
 	cameras: { meta: camerasMeta, Component: Cameras },
 	terminal: { meta: terminalMeta, Component: Terminal },

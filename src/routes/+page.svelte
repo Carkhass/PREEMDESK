@@ -13,6 +13,7 @@
 	import AppearancePanel from '#lib/ui/AppearancePanel.svelte';
 	import CenterTabs from '#lib/ui/CenterTabs.svelte';
 	import EditBar from '#lib/ui/EditBar.svelte';
+	import TopologyDetect from '#lib/ui/TopologyDetect.svelte';
 	import Header from '#lib/ui/Header.svelte';
 	import ServicesControls from '#lib/ui/ServicesControls.svelte';
 	import SlotEditor from '#lib/ui/SlotEditor.svelte';
@@ -195,20 +196,23 @@
 	/** Vus dans cette page, en attendant la réponse du serveur. @type {string[]} */
 	let seenHere = $state([]);
 
-	/** @param {string} id */
-	async function seeIncident(id) {
-		seenHere = [...seenHere, id];
-		if (id === 'test') {
-			return;
-		}
-		await fetch('/api/alerts/see', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ id })
-		}).catch(() => {});
+	/** @param {string[]} ids */
+	async function seeIncidents(ids) {
+		seenHere = [...seenHere, ...ids];
+		const real = ids.filter((id) => id !== 'test');
+		if (!real.length) return;
+		await Promise.all(
+			real.map((id) =>
+				fetch('/api/alerts/see', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ id })
+				}).catch(() => {})
+			)
+		);
 		await poll('alerts');
 		// Le serveur fait foi : si l'alerte revient plus tard, elle doit se manifester à nouveau.
-		seenHere = seenHere.filter((other) => other !== id);
+		seenHere = seenHere.filter((other) => !real.includes(other));
 	}
 
 	const alertsWidget = $derived(fresh.alerts ?? data.widgets.alerts);
@@ -611,7 +615,7 @@
 			entries.push({
 				key: 'center',
 				title: 'Bloc central',
-				note: 'trafic, flux, diagramme et sorties en onglets',
+				note: 'trafic, flux et sorties en onglets',
 				onadd: add(CENTER_TYPES[0], undefined)
 			});
 		}
@@ -886,9 +890,16 @@
 		</main>
 	</div>
 
-	<AlertTab {incidents} {now} {appearance} onsee={seeIncident} />
+	<AlertTab {incidents} {now} {appearance} onsee={seeIncidents} />
 
 	{#if editing}
+		<TopologyDetect
+			onsave={async (topology) => {
+				const failure = await postEdits({ topology });
+				if (!failure) await invalidateAll();
+				return failure;
+			}}
+		/>
 		<EditBar
 			{scope}
 			{library}

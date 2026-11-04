@@ -1,0 +1,538 @@
+import { formatRate } from '#lib/format.js';
+
+/**
+ * Le graphe du homelab, commun à Flux et à Topologie : les liens viennent de la config ou de la
+ * détection, les invités et les états viennent des API.
+ *
+ * Deux règles : le graphe n'affirme jamais une panne sans preuve, ni un débit sans mesure.
+ *
+ * @typedef {'up' | 'down' | 'unknown'} NodeState
+ * @typedef {{ id: string, kind: string, name: string, label?: string, status?: string, guest?: string, ip?: string, metric?: string, volume?: string }} NodeConfig
+ * @typedef {{ from: string, to: string, kind: string, label?: string, metric?: string, views?: string[] }} LinkConfig
+ * @typedef {{ nodes?: NodeConfig[], links?: LinkConfig[], note?: string }} GraphConfig
+ * @typedef {{
+ *   services?: any[],
+ *   checks?: any[],
+ *   guests?: any[],
+ *   node?: any,
+ *   volumes?: any[],
+ *   metrics?: Record<string, string | null>,
+ *   measures?: Record<string, number | null | undefined>,
+ *   guestRates?: Record<string, number | null>,
+ *   addresses?: Record<string, string>,
+ *   hosted?: { name: string, severity?: string, host?: string, ip?: string }[],
+ *   hostName?: string,
+ *   hostIp?: string,
+ *   hasHost?: boolean
+ * }} GraphState
+ */
+
+export const NODE_KINDS = [
+	'internet',
+	'router',
+	'tunnel',
+	'proxy',
+	'dns',
+	'clients',
+	'host',
+	'guest',
+	'container',
+	'nas',
+	'vpn',
+	'device',
+	'broker'
+];
+export const LINK_KINDS = [
+	'https',
+	'http',
+	'tunnel',
+	'dns',
+	'storage',
+	'mount',
+	'backup',
+	'vpn',
+	'mqtt',
+	'rtsp',
+	'other'
+];
+export const LENSES = ['acces', 'stockage', 'sortant', 'maison', 'tout'];
+
+/** @type {Record<string, string>} */
+const LENS_OF_KIND = {
+	https: 'acces',
+	http: 'acces',
+	tunnel: 'acces',
+	dns: 'acces',
+	storage: 'stockage',
+	mount: 'stockage',
+	backup: 'stockage',
+	vpn: 'sortant',
+	mqtt: 'maison',
+	rtsp: 'maison',
+	other: 'maison'
+};
+
+/** @type {Record<string, string>} */
+const ROLES = {
+	internet: 'Sortie Internet',
+	router: 'Passerelle',
+	tunnel: 'Tunnel',
+	proxy: 'Reverse proxy',
+	dns: 'DNS',
+	clients: 'Appareils',
+	host: 'Hôte',
+	guest: 'Invité',
+	container: 'Conteneur',
+	nas: 'Stockage',
+	vpn: 'Sortie VPN',
+	device: 'Appareil',
+	broker: 'Messages'
+};
+
+const SEVERITIES = ['info', 'alerte', 'critique'];
+const DEFAULT_SERVICE_SEVERITY = 'alerte';
+
+/**
+ * @param {string | undefined} reference `service:Nom`, `check:Nom` ou `guest:ID`
+ * @param {GraphState} state
+ * @returns {NodeState}
+ */
+export function stateOf(reference, state) {
+	const separator = reference?.indexOf(':') ?? -1;
+	if (!reference || separator < 0) return 'unknown';
+	const kind = reference.slice(0, separator);
+	const name = reference.slice(separator + 1);
+
+	if (kind === 'service') {
+		const service = state.services?.find((item) => item.name === name);
+		if (!service || service.state === 'unknown') return 'unknown';
+		return service.state === 'off' ? 'down' : 'up';
+	}
+	if (kind === 'check') {
+		const check = state.checks?.find((item) => item.name === name);
+		if (!check) return 'unknown';
+		return check.ok ? 'up' : 'down';
+	}
+	if (kind === 'guest') {
+		const guest = state.guests?.find((item) => item.id === name);
+		if (!guest) return 'unknown';
+		return guest.status === 'running' ? 'up' : 'down';
+	}
+	return 'unknown';
+}
+
+/** @param {string | undefined} ip */
+const shortIp = (ip) => (ip ? `.${ip.split('.').at(-1)}` : '');
+
+/**
+ * Le pire niveau parmi les services hébergés.
+ * @param {{ severity?: string }[]} services
+ */
+function worstOf(services) {
+	let worst = -1;
+	for (const service of services) {
+		worst = Math.max(worst, SEVERITIES.indexOf(service.severity ?? DEFAULT_SERVICE_SEVERITY));
+	}
+	return worst < 0 ? null : SEVERITIES[worst];
+}
+
+/**
+ * Nœud prêt à afficher : ce qui vient de la config, complété par ce que les API disent de lui.
+ * @param {NodeConfig} config
+ * @param {GraphState} state
+ */
+function nodeView(config, state) {
+	const guest = config.guest ? state.guests?.find((item) => item.id === config.guest) : null;
+	const isHost = config.kind === 'host';
+	const node = isHost ? state.node : null;
+	const ip =
+		config.ip ?? (config.guest ? state.addresses?.[config.guest] : isHost ? state.hostIp : '');
+	const volume = config.volume ? state.volumes?.find((item) => item.name === config.volume) : null;
+	const rate = config.guest ? state.guestRates?.[config.guest] : null;
+	const typeLabel = guest
+		? `${guest.kind} ${guest.id}`
+		: config.guest
+			? `invité ${config.guest}`
+			: '';
+
+	/** @type {NodeState} */
+	let nodeState = stateOf(config.status, state);
+	if (nodeState === 'unknown' && config.guest) nodeState = stateOf(`guest:${config.guest}`, state);
+	if (nodeState === 'unknown' && isHost && node) nodeState = 'up';
+
+	const hosted = ip ? (state.hosted ?? []).filter((service) => service.ip === ip) : [];
+	const metric = config.metric ? state.metrics?.[config.metric] : null;
+
+	return {
+		id: config.id,
+		kind: config.kind,
+		name: (guest && config.kind === 'guest' ? guest.name : config.name) ?? config.id,
+		role: [ROLES[config.kind] ?? 'Nœud', typeLabel].filter(Boolean).join(' · '),
+		sub: [config.label, typeLabel, shortIp(ip), metric, volume?.value].filter(Boolean).join(' · '),
+		ip: ip || '',
+		state: nodeState,
+		guest: config.guest ?? null,
+		cpu: guest ? guest.cpu : node ? node.cpu : null,
+		ram: guest ? Math.round(guest.memPct) : node ? node.ram : null,
+		full: volume ? Math.round(volume.pct) : null,
+		// Le trafic d'une machine n'est pas celui d'un lien : il reste sur sa fiche, libellé « total ».
+		total: rate == null ? '' : `total ${formatRate(rate)}`,
+		services: hosted.length,
+		impact: worstOf(hosted)
+	};
+}
+
+/**
+ * Complète la config avec l'hôte et les invités que Proxmox connaît.
+ * @param {NodeConfig[]} declared
+ * @param {GraphState} state
+ * @returns {NodeConfig[]}
+ */
+function completeNodes(declared, state) {
+	const nodes = [...declared];
+	const known = new Set(declared.map((node) => node.guest).filter(Boolean));
+	for (const guest of state.guests ?? []) {
+		if (known.has(guest.id)) continue;
+		nodes.push({ id: guest.id, kind: 'guest', guest: guest.id, name: guest.name });
+	}
+	if (state.hasHost && !declared.some((node) => node.kind === 'host')) {
+		nodes.push({
+			id: 'host',
+			kind: 'host',
+			name: state.node?.name ?? state.hostName ?? 'HÔTE'
+		});
+	}
+	return nodes;
+}
+
+/** @param {LinkConfig} link */
+const viewsOf = (link) => link.views ?? [LENS_OF_KIND[link.kind] ?? 'maison'];
+
+/**
+ * Débit d'un lien, seulement s'il est mesuré. `caddy.target` additionne les sites dont le service
+ * pointe vers la machine visée.
+ * @param {LinkConfig} link
+ * @param {{ ip: string } | undefined} target
+ * @param {GraphState} state
+ * @returns {number | null}
+ */
+function measureOf(link, target, state) {
+	if (!link.metric) return null;
+	const measures = state.measures ?? {};
+	if (link.metric !== 'caddy.target') return measures[link.metric] ?? null;
+	if (measures['caddy.total'] == null || !target?.ip) return null;
+	return (state.hosted ?? [])
+		.filter((service) => service.ip === target.ip && service.host)
+		.reduce((sum, service) => sum + (measures[`caddy.host.${service.host}`] ?? 0), 0);
+}
+
+/**
+ * @param {GraphConfig} graph
+ * @param {GraphState} [state]
+ * @param {{ detected?: boolean }} [options]
+ */
+export function buildGraph(graph, state = {}, { detected = false } = {}) {
+	const declared = graph.nodes ?? [];
+	const nodes = completeNodes(declared, state).map((node) => nodeView(node, state));
+	const byId = new Map(nodes.map((node) => [node.id, node]));
+	// Un lien peut viser un invité par son numéro, même si un nœud nommé le représente.
+	const alias = new Map(declared.flatMap((node) => (node.guest ? [[node.guest, node.id]] : [])));
+	/** @param {string} id */
+	const resolve = (id) => alias.get(id) ?? id;
+
+	const links = (graph.links ?? []).flatMap((link) => {
+		const from = byId.get(resolve(link.from));
+		const to = byId.get(resolve(link.to));
+		// Un bout inconnu (Proxmox muet, invité supprimé) : rien à dessiner.
+		if (!from || !to || from === to) return [];
+		const rate = measureOf(link, to, state);
+		const metricText = link.metric ? state.metrics?.[link.metric] : null;
+		return [
+			{
+				from: from.id,
+				to: to.id,
+				kind: link.kind,
+				views: viewsOf(link),
+				rate,
+				text: [link.label, metricText, rate == null ? '' : formatRate(rate)]
+					.filter(Boolean)
+					.join(' · '),
+				down: from.state === 'down' || to.state === 'down'
+			}
+		];
+	});
+
+	// Ce qui tombe avec une machine ne se limite pas à ce qu'elle héberge : l'hôte emporte ses
+	// invités, le proxy coupe l'accès à ce qu'il dessert.
+	/** @param {string | null | undefined} ip */
+	const hostedAt = (ip) => (ip ? (state.hosted ?? []).filter((service) => service.ip === ip) : []);
+	for (const node of nodes) {
+		/** @type {typeof nodes} */
+		const behind =
+			node.kind === 'host'
+				? nodes.filter((other) => other.guest)
+				: node.kind === 'proxy'
+					? links.flatMap((link) => {
+							const to = link.from === node.id ? byId.get(link.to) : undefined;
+							return to ? [to] : [];
+						})
+					: [];
+		if (!behind.length) continue;
+		const all = [...hostedAt(node.ip), ...new Set(behind.flatMap((other) => hostedAt(other.ip)))];
+		node.services = all.length;
+		node.impact = worstOf(all);
+	}
+
+	const used = new Set(links.flatMap((link) => link.views));
+	const lenses = LENSES.filter((lens) => used.has(lens));
+	return {
+		note: graph.note ?? '',
+		detected,
+		nodes,
+		links,
+		lenses: lenses.length > 1 ? [...lenses, 'tout'] : lenses
+	};
+}
+
+/**
+ * Adresse IPv4 d'une machine, depuis la liste de ses interfaces : celle du réseau de l'hôte d'abord,
+ * pour ne pas retenir un réseau interne de Docker.
+ * @param {string[]} addresses
+ * @param {string} [hostIp]
+ */
+export function pickAddress(addresses, hostIp) {
+	const usable = addresses
+		.map((address) => address.split('/')[0])
+		.filter((address) => /^\d+\.\d+\.\d+\.\d+$/.test(address))
+		.filter((address) => !address.startsWith('127.') && !address.startsWith('169.254.'));
+	const prefix = hostIp?.split('.').slice(0, 3).join('.');
+	return usable.find((address) => prefix && address.startsWith(`${prefix}.`)) ?? usable[0] ?? '';
+}
+
+/** @param {string | undefined} url */
+export function ipOfUrl(url) {
+	try {
+		const host = new URL(url ?? '').hostname;
+		return /^\d+\.\d+\.\d+\.\d+$/.test(host) ? host : '';
+	} catch {
+		return '';
+	}
+}
+
+/**
+ * Propose une scène à partir de ce que les sources configurées savent déjà. Rien n'est inventé :
+ * une source absente ne donne simplement pas de nœud.
+ * @param {{
+ *   hasHost?: boolean,
+ *   hostIp?: string,
+ *   guests?: { id: string, name: string }[],
+ *   addresses?: Record<string, string>,
+ *   gateway?: string,
+ *   storages?: { name: string, type: string, server: string }[],
+ *   tunnel?: { name: string, services: string[] } | null,
+ *   caddy?: { ip: string, upstreams: string[] } | null,
+ *   adguardIp?: string,
+ *   vpn?: { ip: string, gateways: number, clients: string[] } | null,
+ *   cameras?: { ip: string, count: number } | null,
+ *   hosted?: { name: string, ip?: string }[]
+ * }} found
+ * @returns {{ nodes: NodeConfig[], links: LinkConfig[] }}
+ */
+export function discoverGraph(found) {
+	const { addresses = {}, guests = [], hosted = [] } = found;
+	/** @type {NodeConfig[]} */
+	const nodes = [];
+	/** @type {LinkConfig[]} */
+	const links = [];
+	const guestByIp = new Map(Object.entries(addresses).map(([id, ip]) => [ip, id]));
+	/** @param {string} ip */
+	const serviceAt = (ip) => hosted.find((service) => service.ip === ip);
+	/** @param {string | undefined} ip */
+	const machine = (ip) =>
+		!ip ? null : (guestByIp.get(ip) ?? (ip === found.hostIp ? 'host' : null));
+
+	if (found.tunnel || found.vpn || found.adguardIp) {
+		nodes.push({ id: 'internet', kind: 'internet', name: 'INTERNET' });
+	}
+	if (found.gateway) {
+		nodes.push({ id: 'router', kind: 'router', name: 'ROUTEUR', ip: found.gateway });
+	}
+	if (found.caddy || found.adguardIp) nodes.push({ id: 'home', kind: 'clients', name: 'MAISON' });
+
+	// Stockage : chaque serveur NFS ou SMB déclaré dans Proxmox.
+	/** @type {Map<string, { name: string, type: string }[]>} */
+	const servers = new Map();
+	for (const storage of found.storages ?? []) {
+		servers.set(storage.server, [...(servers.get(storage.server) ?? []), storage]);
+	}
+	/** @type {Map<string, string>} */
+	const nasByIp = new Map();
+	[...servers].forEach(([server, shares], i) => {
+		const id = i ? `nas${i + 1}` : 'nas';
+		const service = serviceAt(server);
+		nasByIp.set(server, id);
+		nodes.push({
+			id,
+			kind: 'nas',
+			name: (service?.name ?? 'NAS').toUpperCase(),
+			ip: server,
+			volume: shares[0].name,
+			...(service ? { status: `service:${service.name}` } : {})
+		});
+		if (found.hasHost) {
+			const types = [...new Set(shares.map((share) => share.type.toUpperCase()))];
+			links.push({
+				from: 'host',
+				to: id,
+				kind: 'storage',
+				label: `${types.join(' + ')}${shares.length > 1 ? ` ×${shares.length}` : ''}`
+			});
+		}
+	});
+	/** @param {string | undefined} ip */
+	const target = (ip) => (ip ? (nasByIp.get(ip) ?? machine(ip)) : null);
+
+	if (found.caddy) {
+		const guest = guestByIp.get(found.caddy.ip);
+		nodes.push({
+			id: 'proxy',
+			kind: 'proxy',
+			name: 'CADDY',
+			...(guest ? { guest } : { ip: found.caddy.ip })
+		});
+		links.push({ from: 'home', to: 'proxy', kind: 'https', metric: 'caddy.total' });
+		const targets = new Set(
+			found.caddy.upstreams.map((upstream) => target(upstream.split(':')[0])).filter(Boolean)
+		);
+		for (const to of targets) {
+			if (to && to !== guest) {
+				links.push({ from: 'proxy', to, kind: 'https', metric: 'caddy.target' });
+			}
+		}
+	}
+
+	if (found.tunnel) {
+		nodes.push({
+			id: 'tunnel',
+			kind: 'tunnel',
+			name: found.tunnel.name,
+			status: 'check:Tunnel Cloudflare',
+			metric: 'cloudflare.routes'
+		});
+		links.push({ from: 'internet', to: 'tunnel', kind: 'tunnel' });
+		const proxyIp = found.caddy?.ip;
+		/** @type {Map<string, number>} */
+		const counts = new Map();
+		for (const service of found.tunnel.services) {
+			const ip = ipOfUrl(service);
+			const to = ip && ip === proxyIp ? 'proxy' : target(ip);
+			if (to) counts.set(to, (counts.get(to) ?? 0) + 1);
+		}
+		for (const [to, count] of counts) {
+			links.push({
+				from: 'tunnel',
+				to,
+				kind: 'tunnel',
+				label: `${count} route${count > 1 ? 's' : ''}`
+			});
+		}
+	}
+
+	if (found.adguardIp) {
+		const guest = guestByIp.get(found.adguardIp);
+		nodes.push({
+			id: 'dns',
+			kind: 'dns',
+			name: 'ADGUARD',
+			status: 'check:AdGuard',
+			metric: 'adguard.blocked',
+			...(guest ? { guest } : { ip: found.adguardIp })
+		});
+		// Le DNS répond à une question, il ne transporte pas le trafic : il reste hors du chemin.
+		links.push({ from: 'home', to: 'dns', kind: 'dns', label: 'résolution' });
+		links.push({ from: 'dns', to: 'internet', kind: 'dns', label: 'amont', views: ['sortant'] });
+	}
+
+	if (found.vpn) {
+		const from = machine(found.vpn.ip);
+		nodes.push({
+			id: 'vpn',
+			kind: 'vpn',
+			name: 'VPN',
+			label: `gluetun ×${found.vpn.gateways}`
+		});
+		if (from) {
+			const hasTorrents = found.vpn.clients.some((name) => /qbit/i.test(name));
+			links.push({
+				from,
+				to: 'vpn',
+				kind: 'vpn',
+				label: found.vpn.clients.slice(0, 2).join(', '),
+				...(hasTorrents ? { metric: 'qbittorrent.speed' } : {})
+			});
+		}
+		links.push({ from: 'vpn', to: 'internet', kind: 'vpn' });
+	}
+
+	if (found.cameras?.count) {
+		nodes.push({
+			id: 'cams',
+			kind: 'device',
+			name: found.cameras.count > 1 ? `CAMÉRAS ×${found.cameras.count}` : 'CAMÉRA'
+		});
+		const to = machine(found.cameras.ip);
+		if (to) links.push({ from: 'cams', to, kind: 'rtsp', label: 'frigate' });
+	}
+
+	const broker = guests.find((guest) => /mqtt|mosquitto/i.test(guest.name));
+	if (broker) nodes.push({ id: 'mqtt', kind: 'broker', name: 'MOSQUITTO', guest: broker.id });
+
+	return { nodes, links };
+}
+
+/**
+ * Clé d'un lien : un même couple peut porter deux natures (NFS et sauvegarde).
+ * @param {{ from: string, to: string, kind: string }} link
+ */
+const linkKey = (link) => `${link.from}|${link.to}|${link.kind}`;
+
+/**
+ * Ce que la détection apporte de neuf par rapport à la config, avec les identifiants de la config.
+ * @param {GraphConfig} declared
+ * @param {{ nodes: NodeConfig[], links: LinkConfig[] }} found
+ */
+export function diffGraph(declared, found) {
+	const nodes = declared.nodes ?? [];
+	/**
+	 * Le même équipement sous un autre identifiant : par invité, par adresse, ou seul de son espèce.
+	 * @param {NodeConfig} node
+	 */
+	const twin = (node) =>
+		nodes.find(
+			(other) =>
+				other.id === node.id ||
+				(node.guest && other.guest === node.guest) ||
+				(node.ip && other.ip === node.ip) ||
+				(other.kind === node.kind &&
+					['internet', 'clients', 'router', 'tunnel'].includes(node.kind))
+		);
+	/** @type {Map<string, string>} */
+	const rename = new Map();
+	const fresh = found.nodes.filter((node) => {
+		const known = twin(node);
+		if (known) rename.set(node.id, known.id);
+		return !known;
+	});
+	const guestAlias = new Map(nodes.flatMap((node) => (node.guest ? [[node.guest, node.id]] : [])));
+	/** @param {string} id */
+	const canonical = (id) => rename.get(id) ?? guestAlias.get(id) ?? id;
+	const present = new Set(
+		(declared.links ?? []).map((link) =>
+			linkKey({ ...link, from: canonical(link.from), to: canonical(link.to) })
+		)
+	);
+	const links = found.links
+		.map((link) => ({ ...link, from: canonical(link.from), to: canonical(link.to) }))
+		.filter((link) => !present.has(linkKey(link)));
+	return { nodes: fresh, links };
+}

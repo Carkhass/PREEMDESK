@@ -50,7 +50,18 @@ import {
 	resizeColumns,
 	resizeFromTop
 } from '#lib/widgets/edit.js';
-import { buildDiagram, buildFlow, stateOf } from '#lib/providers/topology.js';
+import {
+	buildGraph,
+	diffGraph,
+	discoverGraph,
+	ipOfUrl,
+	pickAddress,
+	stateOf
+} from '#lib/providers/graph.js';
+import { parseCaddyMetrics } from '#lib/providers/caddy.js';
+import { createRates } from '#lib/providers/rates.js';
+import { layoutColumns, lensLinks } from '#lib/widgets/flow/layout.js';
+import { layoutScene, placeLabels, sceneLinks } from '#lib/widgets/topology/scene.js';
 import { diffEvents, tickerItems } from '#lib/providers/events.js';
 import { eventLabel, mapCameras } from '#lib/providers/frigate.js';
 import { jsonClient, splitLogin } from '#lib/providers/json.js';
@@ -66,7 +77,7 @@ import {
 	mapTraffic,
 	reduceSeries
 } from '#lib/providers/proxmox.js';
-import { routeLinks } from '#lib/widgets/flow/route.js';
+import { packets, routeLinks, separateLabels, thickness } from '#lib/widgets/flow/route.js';
 import { canServe, elapsedLabel, isFrozen } from '#lib/freshness.js';
 import { normalize } from '#lib/fx/search.js';
 import { filterServices, sortServices } from '#lib/widgets/services/filter.js';
@@ -232,32 +243,84 @@ test('une étiquette de pic suit son sommet et ne chevauche pas une plus haute',
 	);
 });
 
-test('les liens partent et arrivent sur les bords, sans se superposer', () => {
+test('flux : chaque lien a sa place, et seul ce qui est mesuré est épais', () => {
 	const rects = {
-		tunnel: { left: 100, right: 200, top: 0, bottom: 20 },
-		proxy: { left: 300, right: 400, top: 100, bottom: 120 },
-		dns: { left: 100, right: 200, top: 100, bottom: 120 },
-		g1: { left: 600, right: 700, top: 0, bottom: 20 },
-		g2: { left: 600, right: 700, top: 50, bottom: 70 }
+		a: { left: 0, right: 50, top: 0, bottom: 40 },
+		b: { left: 200, right: 250, top: 0, bottom: 20 },
+		c: { left: 200, right: 250, top: 30, bottom: 50 }
 	};
-	/** @param {string} from @param {string} to */
-	const link = (from, to) => ({ from, to, duration: 1, delay: 0 });
 	const routes = routeLinks(rects, [
-		link('dns', 'proxy'),
-		link('tunnel', 'g2'),
-		link('proxy', 'g2'),
-		link('proxy', 'g1'),
-		link('proxy', 'absent')
+		{ from: 'a', to: 'b', kind: 'https', rate: 2000000, text: '2 Mo/s' },
+		{ from: 'a', to: 'c', kind: 'dns', text: 'résolution' },
+		{ from: 'a', to: 'absent', kind: 'https' }
 	]);
-	assert.equal(routes.length, 4);
-	assert.equal(routes[0].d, 'M200 110.5H300');
-	assert.ok(routes[1].d.startsWith('M200 10.5H'));
-	assert.ok(routes[1].d.endsWith('H600'));
-	// Deux liens vers la même cible : deux ports, deux couloirs.
-	const port = (/** @type {string} */ d) => d.match(/L[\d.]+ ([\d.]+)H600$/)?.[1];
-	const lane = (/** @type {string} */ d) => Number(d.match(/L([\d.]+) [\d.]+V/)?.[1]);
-	assert.notEqual(port(routes[1].d), port(routes[2].d));
-	assert.ok(lane(routes[1].d) > lane(routes[2].d));
+	assert.equal(routes.length, 2);
+	assert.notEqual(routes[0].d.split('C')[0], routes[1].d.split('C')[0]);
+	assert.ok(routes[0].width > routes[1].width);
+	assert.equal(routes[1].width, thickness(null));
+	assert.equal(routes[1].measured, false);
+	assert.equal(routes[0].text, '2 Mo/s');
+
+	// Un lien qui retourne en arrière part à gauche de sa source.
+	const back = routeLinks(rects, [{ from: 'b', to: 'a', kind: 'vpn' }]);
+	assert.match(back[0].d, /^M200\.0 /);
+	// Un lien tombé reste fin et ne transporte plus rien.
+	const off = routeLinks(rects, [{ from: 'a', to: 'b', kind: 'https', rate: 900000, down: true }]);
+	assert.equal(off[0].width, thickness(null));
+	assert.equal(off[0].packets.count, 0);
+});
+
+test('flux : paquets et épaisseur ne disent le débit que mesuré', () => {
+	assert.equal(thickness(null), thickness(0));
+	assert.ok(thickness(50_000_000) <= 14);
+	assert.deepEqual(packets(0, false).count, 0);
+	assert.equal(packets(null, false).count, 1);
+	assert.equal(packets(null, false).small, true);
+	assert.ok(packets(50_000_000, false).count > packets(3000, false).count);
+	assert.equal(packets(50_000_000, true).count, 1);
+});
+
+test('flux : deux textes voisins ne se chevauchent pas', () => {
+	const near = { x: 100, y: 50, text: 'a' };
+	const result = separateLabels([near, { x: 110, y: 52, text: 'b' }, { x: 400, y: 50, text: 'c' }]);
+	assert.ok(Math.abs(result[0].y - result[1].y) >= 11);
+	assert.equal(result[2].y, 50);
+	assert.equal(separateLabels([{ x: 0, y: 0, text: 'x', down: true }])[0].text, '');
+});
+
+test('flux : colonnes suivant le sens des liens, DNS en marge', () => {
+	const nodes = [
+		{ id: 'net', kind: 'internet' },
+		{ id: 'home', kind: 'clients' },
+		{ id: 'tun', kind: 'tunnel' },
+		{ id: 'dns', kind: 'dns' },
+		{ id: 'proxy', kind: 'proxy' },
+		{ id: '102', kind: 'guest' },
+		{ id: 'loin', kind: 'guest' }
+	];
+	const links = [
+		{ from: 'net', to: 'tun', views: ['acces'] },
+		{ from: 'tun', to: '102', views: ['acces'] },
+		{ from: 'home', to: 'dns', views: ['acces'] },
+		{ from: 'home', to: 'proxy', views: ['acces'] },
+		{ from: 'proxy', to: '102', views: ['acces'] },
+		{ from: '102', to: 'net', views: ['sortant'] }
+	];
+	const columns = layoutColumns(nodes, lensLinks(links, 'acces'));
+	assert.deepEqual([...columns[0]].sort(), ['home', 'net']);
+	assert.deepEqual([...columns[1]].sort(), ['dns', 'proxy', 'tun']);
+	assert.equal(columns[1].at(-1), 'dns');
+	assert.deepEqual(columns[2], ['102']);
+	assert.equal(columns.flat().includes('loin'), false);
+
+	// Une boucle (la vue complète) ne bloque pas le placement, et chaque nœud y figure une fois.
+	const all = layoutColumns(nodes, lensLinks(links, 'tout'));
+	assert.equal(all.flat().length, 6);
+	assert.equal(new Set(all.flat()).size, 6);
+	assert.deepEqual(layoutColumns(nodes, []), []);
+	assert.ok(
+		layoutColumns(nodes, lensLinks(links, 'tout'), { internetFirst: true })[0].includes('net')
+	);
 });
 
 test("le classement remonte les services en panne et garde l'ordre du fichier à égalité", () => {
@@ -995,78 +1058,298 @@ test('topologie : un état vient de sa source, une source muette reste inconnue'
 	assert.equal(stateOf(undefined, state), 'unknown');
 });
 
-test('flux : seuls les invités liés figurent, un lien tombé ne transporte plus rien', () => {
-	const flow = {
+test('graphe : invités, mesures et pannes lus par API, sans rien inventer', () => {
+	const graph = {
 		nodes: [
-			{ id: 'wan', col: 1, row: 1, name: 'NET', label: 'wan' },
-			{ id: 'tun', col: 2, row: 1, name: 'TUN', label: 'tunnel', metric: 'cf', status: 'check:T' }
+			{ id: 'home', kind: 'clients', name: 'MAISON' },
+			{ id: 'proxy', kind: 'proxy', name: 'CADDY', guest: '105' },
+			{
+				id: 'nas',
+				kind: 'nas',
+				name: 'NAS',
+				ip: '10.0.0.2',
+				status: 'service:NAS',
+				volume: 'tank'
+			},
+			{ id: 'tun', kind: 'tunnel', name: 'TUN', status: 'check:T', metric: 'cf' }
 		],
 		links: [
-			{ from: 'wan', to: 'tun' },
-			{ from: 'tun', to: '100' },
-			{ from: 'wan', to: '101' },
-			{ from: 'wan', to: '999' }
+			{ from: 'home', to: 'proxy', kind: 'https', metric: 'caddy.total' },
+			{ from: 'proxy', to: '100', kind: 'https', metric: 'caddy.target' },
+			{ from: 'proxy', to: '101', kind: 'https' },
+			{ from: 'tun', to: '105', kind: 'tunnel', label: '2 routes' },
+			{ from: 'host', to: 'nas', kind: 'storage' },
+			{ from: 'tun', to: '999', kind: 'tunnel' }
 		]
 	};
-	const result = buildFlow(
-		flow,
-		{ 100: '.21' },
-		{
-			checks: [{ name: 'T', ok: true }],
-			metrics: { cf: '8 routes' },
-			guests: [
-				{ id: '100', name: 'a', status: 'running' },
-				{ id: '101', name: 'b', status: 'stopped' },
-				{ id: '102', name: 'c', status: 'running' }
-			]
-		}
-	);
-	assert.deepEqual(
-		result.guests.map((g) => g.id),
-		['100', '101']
-	);
-	assert.equal(result.guests[0].ip, '.21');
-	assert.equal(result.nodes[1].label, 'tunnel · 8 routes');
-	// Le lien vers un invité inconnu disparaît, celui vers l'invité arrêté passe en panne.
-	assert.equal(result.links.length, 3);
-	assert.deepEqual(
-		result.links.map((/** @type {any} */ l) => l.down),
-		[false, false, true]
-	);
+	const state = {
+		hasHost: true,
+		hostName: 'PVE',
+		hostIp: '10.0.0.1',
+		node: { name: 'PVE', cpu: 9, ram: 60 },
+		guests: [
+			{ id: '100', kind: 'VM', name: 'a', status: 'running', cpu: 2, memPct: 50 },
+			{ id: '101', kind: 'LXC', name: 'b', status: 'stopped', cpu: 0, memPct: 0 },
+			{ id: '105', kind: 'LXC', name: 'caddy', status: 'running', cpu: 1, memPct: 9 }
+		],
+		checks: [{ name: 'T', ok: true }],
+		metrics: { cf: '8 routes' },
+		services: [{ name: 'NAS', state: 'off' }],
+		volumes: [{ name: 'tank', pct: 66, value: '13 To / 20 To' }],
+		addresses: { 100: '10.0.0.21', 105: '10.0.0.26' },
+		guestRates: { 100: 2048 },
+		measures: { 'caddy.total': 5000, 'caddy.host.web.test': 3000 },
+		hosted: [
+			{ name: 'Web', host: 'web.test', ip: '10.0.0.21', severity: 'critique' },
+			{ name: 'Autre', host: 'autre.test', ip: '10.0.0.21' }
+		]
+	};
+	const result = buildGraph(graph, state);
+	/** @param {string} id */
+	const node = (id) => result.nodes.find((/** @type {any} */ n) => n.id === id);
 
-	// Proxmox muet : le schéma garde ses nœuds, sans lien vers des invités inconnus.
-	const silent = buildFlow(flow);
-	assert.equal(silent.guests.length, 0);
-	assert.equal(silent.links.length, 1);
-	assert.equal(silent.nodes[1].state, 'unknown');
+	// L'invité représenté par un nœud n'apparaît qu'une fois, et le lien par numéro le retrouve.
+	assert.equal(result.nodes.filter((n) => n.guest === '105').length, 1);
+	assert.equal(result.links.find((l) => l.from === 'tun')?.to, 'proxy');
+	assert.equal(node('proxy')?.ip, '10.0.0.26');
+	assert.equal(node('100')?.name, 'a');
+	assert.equal(node('100')?.total, 'total 2.0 Ko/s');
+	assert.equal(node('100')?.services, 2);
+	assert.equal(node('100')?.impact, 'critique');
+	assert.equal(node('nas')?.state, 'down');
+	assert.equal(node('nas')?.full, 66);
+	assert.equal(node('tun')?.sub, '8 routes');
+	assert.equal(node('host')?.name, 'PVE');
+	// Le proxy et l'hôte portent ce qui tombe avec eux.
+	assert.equal(node('proxy')?.services, 2);
+	assert.equal(node('host')?.impact, 'critique');
+
+	// Un lien sans mesure n'a pas de chiffre ; un invité inconnu n'a pas de lien.
+	assert.equal(result.links.length, 5);
+	const [total, target, plain] = result.links;
+	assert.equal(total.rate, 5000);
+	assert.equal(target.rate, 3000);
+	assert.equal(plain.rate, null);
+	assert.equal(plain.text, '');
+	assert.equal(plain.down, true);
+	assert.deepEqual(result.lenses, ['acces', 'stockage', 'tout']);
+
+	// Proxmox muet : le graphe garde ses nœuds, sans état inventé ni lien vers des inconnus.
+	const silent = buildGraph(graph, { hasHost: true, hostName: 'PVE' });
+	assert.equal(
+		silent.links.some((l) => l.to === '100'),
+		false
+	);
+	assert.equal(silent.nodes.find((n) => n.id === 'host')?.name, 'PVE');
+	assert.equal(silent.nodes.find((n) => n.id === 'host')?.state, 'unknown');
+	assert.equal(silent.nodes.find((n) => n.id === 'nas')?.state, 'unknown');
+	// Caddy pas encore mesuré : aucun chiffre sur le lien vers sa cible.
+	const noMeasure = buildGraph(graph, { ...state, measures: {} });
+	assert.equal(noMeasure.links[1].rate, null);
 });
 
-test('diagramme : hôte et occupation du NAS lus par API, sans inventer de valeur', () => {
-	const diagram = {
-		wan: { name: 'CF' },
-		router: { name: 'Box', meta: 'dhcp' },
-		nas: { name: 'NAS', volume: 'tank', shares: ['media'], status: 'service:NAS' }
-	};
-	const full = buildDiagram(
-		diagram,
-		{ ips: {}, subnet: '10.0.0.0/24' },
-		{
-			node: { name: 'PVE', spec: '6c' },
-			volumes: [{ name: 'tank', pct: 66, value: '13 To / 20 To' }],
-			services: [{ name: 'NAS', state: 'off' }],
-			guests: [{ id: '100', kind: 'VM', name: 'a', status: 'running' }]
-		}
+test('graphe : détection depuis les sources configurées', () => {
+	const found = discoverGraph({
+		hasHost: true,
+		hostIp: '10.0.0.1',
+		guests: [
+			{ id: '100', name: 'web' },
+			{ id: '103', name: 'mqtt' },
+			{ id: '105', name: 'caddy' }
+		],
+		addresses: { 100: '10.0.0.21', 103: '10.0.0.23', 105: '10.0.0.26' },
+		gateway: '10.0.0.254',
+		storages: [
+			{ name: 'a', type: 'nfs', server: '10.0.0.2' },
+			{ name: 'b', type: 'nfs', server: '10.0.0.2' }
+		],
+		tunnel: {
+			name: 'CF',
+			services: ['http://10.0.0.21:80', 'http://10.0.0.21:81', 'http_status:404']
+		},
+		caddy: {
+			ip: '10.0.0.26',
+			upstreams: ['10.0.0.21:80', '10.0.0.2:80', '10.0.0.26:9180', '8.8.8.8:1']
+		},
+		adguardIp: '10.0.0.25',
+		vpn: { ip: '10.0.0.21', gateways: 2, clients: ['qbittorrent', 'slskd'] },
+		cameras: { ip: '10.0.0.21', count: 2 },
+		hosted: [{ name: 'Unraid', ip: '10.0.0.2' }]
+	});
+	/** @param {string} id */
+	const byId = (id) => found.nodes.find((n) => n.id === id);
+	/**
+	 * @param {string} from
+	 * @param {string} to
+	 */
+	const link = (from, to) => found.links.find((l) => l.from === from && l.to === to);
+	assert.equal(byId('router')?.ip, '10.0.0.254');
+	assert.equal(byId('nas')?.status, 'service:Unraid');
+	assert.equal(byId('proxy')?.guest, '105');
+	assert.equal(byId('mqtt')?.kind, 'broker');
+	assert.equal(link('host', 'nas')?.label, 'NFS ×2');
+	assert.equal(link('tunnel', '100')?.label, '2 routes');
+	assert.equal(link('proxy', '100')?.metric, 'caddy.target');
+	assert.ok(link('proxy', 'nas'));
+	assert.equal(
+		found.links.some((l) => l.from === 'proxy' && l.to === '105'),
+		false
 	);
-	assert.equal(full.host.name, 'PVE');
-	assert.equal(full.nas.pct, 66);
-	assert.equal(full.nas.state, 'down');
-	assert.deepEqual(full.nas.shares, ['media', '13 To / 20 To']);
-	assert.equal(full.guests[0].state, 'up');
+	// Le DNS est hors du chemin : rien ne passe de lui vers le proxy.
+	assert.equal(link('home', 'dns')?.kind, 'dns');
+	assert.equal(link('dns', 'proxy'), undefined);
+	assert.equal(link('100', 'vpn')?.metric, 'qbittorrent.speed');
+	assert.ok(link('cams', '100'));
 
-	const silent = buildDiagram(diagram, {}, {}, 'NOEUD');
-	assert.equal(silent.host.name, 'NOEUD');
-	assert.equal(silent.nas.pct, null);
-	assert.deepEqual(silent.guests, []);
+	// Sans aucune source : pas de nœud inventé.
+	assert.deepEqual(discoverGraph({}), { nodes: [], links: [] });
+});
+
+test("graphe : la détection n'ajoute que ce que la config n'a pas", () => {
+	const declared = {
+		nodes: [
+			{ id: 'net', kind: 'internet', name: 'NET' },
+			{ id: 'caddy', kind: 'proxy', name: 'C', guest: '105' }
+		],
+		links: [{ from: 'caddy', to: '100', kind: 'https' }]
+	};
+	const found = {
+		nodes: [
+			{ id: 'internet', kind: 'internet', name: 'INTERNET' },
+			{ id: 'proxy', kind: 'proxy', name: 'CADDY', guest: '105' },
+			{ id: 'vpn', kind: 'vpn', name: 'VPN' }
+		],
+		links: [
+			{ from: 'proxy', to: '100', kind: 'https' },
+			{ from: 'proxy', to: '101', kind: 'https' },
+			{ from: 'vpn', to: 'internet', kind: 'vpn' }
+		]
+	};
+	const diff = diffGraph(declared, found);
+	assert.deepEqual(
+		diff.nodes.map((n) => n.id),
+		['vpn']
+	);
+	assert.deepEqual(
+		diff.links.map((l) => `${l.from}>${l.to}`),
+		['caddy>101', 'vpn>net']
+	);
+});
+
+test('graphe : adresse retenue parmi les interfaces', () => {
+	assert.equal(pickAddress(['172.17.0.1/16', '10.0.0.5/24'], '10.0.0.1'), '10.0.0.5');
+	assert.equal(
+		pickAddress(['127.0.0.1', 'fe80::1', '169.254.1.1', '172.17.0.1'], '10.0.0.1'),
+		'172.17.0.1'
+	);
+	assert.equal(pickAddress([], '10.0.0.1'), '');
+	assert.equal(ipOfUrl('http://10.0.0.5:9180/metrics'), '10.0.0.5');
+	assert.equal(ipOfUrl('https://exemple.test'), '');
+	assert.equal(ipOfUrl('http_status:404'), '');
+});
+
+test('caddy : octets par site, sans les relevés ni sans per_host', () => {
+	const text = [
+		'# TYPE caddy_http_response_size_bytes histogram',
+		'caddy_http_response_size_bytes_sum{code="200",host="a.test",method="GET",server="srv0"} 100',
+		'caddy_http_response_size_bytes_sum{code="404",host="a.test",method="GET",server="srv0"} 50',
+		'caddy_http_request_size_bytes_sum{code="200",host="a.test",method="GET",server="srv0"} 10',
+		'caddy_http_response_size_bytes_sum{code="200",host="_other",method="GET",server="srv1"} 9000',
+		'caddy_http_response_size_bytes_count{code="200",host="a.test",method="GET",server="srv0"} 3',
+		'caddy_reverse_proxy_upstreams_healthy{upstream="10.0.0.5:80"} 1',
+		'go_goroutines 12'
+	].join('\n');
+	assert.deepEqual(parseCaddyMetrics(text), {
+		hosts: { 'a.test': 160 },
+		total: 160,
+		upstreams: ['10.0.0.5:80']
+	});
+	const noPerHost = parseCaddyMetrics('caddy_http_response_size_bytes_sum{code="200"} 100');
+	assert.equal(noPerHost.total, null);
+	// per_host actif, mais aucune requête encore : une mesure à zéro, pas une absence de mesure.
+	const idle = parseCaddyMetrics('caddy_http_requests_total{host="_other",server="s"} 1');
+	assert.equal(idle.total, 0);
+});
+
+test('débits : deux relevés font une mesure, un redémarrage ne fait pas de pic', () => {
+	let now = 0;
+	const rate = createRates(() => now);
+	assert.equal(rate('a', 100), null);
+	now = 10000;
+	assert.equal(rate('a', 1100), 100);
+	// Trop tôt : la dernière valeur reste valable.
+	now = 10500;
+	assert.equal(rate('a', 9000), 100);
+	now = 20000;
+	assert.equal(rate('a', 50), null);
+	now = 30000;
+	assert.equal(rate('a', 150), 10);
+	assert.equal(rate('b', null), null);
+	assert.equal(rate('b', undefined), null);
+});
+
+test('topologie : scène placée par zones, étiquettes sans chevauchement', () => {
+	/** @param {number} count */
+	const nodes = (count) => [
+		{ id: 'host', kind: 'host', name: 'PVE' },
+		{ id: 'router', kind: 'router', name: 'BOX' },
+		{ id: 'net', kind: 'internet', name: 'NET' },
+		{ id: 'nas', kind: 'nas', name: 'NAS', full: 66 },
+		{ id: 'cam', kind: 'device', name: 'CAM' },
+		...Array.from({ length: count }, (_, i) => ({
+			id: String(100 + i),
+			kind: 'guest',
+			name: `g${i}`,
+			guest: String(100 + i),
+			ram: i * 3
+		}))
+	];
+	for (const count of [0, 3, 12, 30]) {
+		const placed = layoutScene(nodes(count));
+		const plate = placed.find((node) => node.plate);
+		assert.ok(plate);
+		assert.equal(placed.length, count + 5);
+		for (const guest of placed.filter((node) => node.onPlate)) {
+			assert.ok(guest.x >= plate.x && guest.x + guest.w <= plate.x + plate.w, 'dans le plateau');
+			assert.ok(guest.y >= plate.y && guest.y + guest.d <= plate.y + plate.d, 'dans le plateau');
+			assert.ok(Number.isFinite(guest.h) && guest.h > 0);
+		}
+		// Aucune machine ne se chevauche avec une autre hors du plateau.
+		const free = placed.filter((node) => !node.onPlate);
+		for (const a of free) {
+			for (const b of free) {
+				if (a === b) continue;
+				const apart = a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.d <= b.y || b.y + b.d <= a.y;
+				assert.ok(apart, `${a.id} et ${b.id} se chevauchent à ${count} invités`);
+			}
+		}
+	}
+	const placed = layoutScene(nodes(3));
+	const lines = sceneLinks(placed, [
+		{ from: '100', to: '101' },
+		{ from: '100', to: 'nas' },
+		{ from: 'host', to: 'nas' }
+	]);
+	// Entre invités : rien. Vers l'extérieur : rapporté à l'hôte, une seule fois.
+	const hostNas = lines.filter(({ from, to }) => [from.id, to.id].sort().join() === 'host,nas');
+	assert.equal(hostNas.length, 1);
+	assert.equal(
+		lines.some(({ from, to }) => from.onPlate || to.onPlate),
+		false
+	);
+
+	const heights = placeLabels([
+		{ id: 'a', x: 100, y: 100, width: 60, priority: 2 },
+		{ id: 'b', x: 110, y: 100, width: 60, priority: 4 },
+		{ id: 'c', x: 500, y: 100, width: 60, priority: 1 }
+	]);
+	assert.equal(heights.get('b'), 100);
+	assert.equal(heights.get('a'), 88);
+	assert.equal(heights.get('c'), 100);
+	const crowded = placeLabels(
+		Array.from({ length: 6 }, (_, i) => ({ id: String(i), x: 100, y: 100, width: 60, priority: i }))
+	);
+	assert.equal([...crowded.values()].filter((y) => y === null).length, 3);
 });
 
 test('config : la topologie refuse un lien vers un nœud inconnu', () => {
@@ -1074,15 +1357,69 @@ test('config : la topologie refuse un lien vers un nœud inconnu', () => {
 layouts:
   desktop: { columns: [1fr], widgets: [] }
 topology:
-  flow:
-    nodes: [{ id: wan, col: 1, row: 1, name: NET }]
+  nodes: [{ id: wan, kind: internet, name: NET }]
 `;
-	const ok = parseConfigText(`${base}    links: [{ from: wan, to: 100 }]\n`, {});
+	const ok = parseConfigText(
+		`${base}  links: [{ from: wan, to: 100, kind: https }, { from: host, to: wan, kind: storage }]\n`,
+		{}
+	);
 	assert.deepEqual(ok.errors, []);
-	assert.equal(ok.config.topology.flow.links[0].to, '100');
-	const bad = parseConfigText(`${base}    links: [{ from: wan, to: nulle-part }]\n`, {});
+	assert.equal(ok.config.topology.links[0].to, '100');
+	const bad = parseConfigText(`${base}  links: [{ from: wan, to: nulle-part, kind: https }]\n`, {});
 	assert.equal(bad.errors.length, 1);
 	assert.match(bad.errors[0].key, /topology/);
+	const kind = parseConfigText(`${base}  links: [{ from: wan, to: 100, kind: inconnu }]\n`, {});
+	assert.equal(kind.errors.length, 1);
+});
+
+test("écriture : l'interface ne peut ajouter à la topologie que des nœuds et des liens valides", () => {
+	const node = { id: 'b', kind: 'vpn', name: 'B', token: 'à écarter' };
+	const ok = v.safeParse(EditsSchema, {
+		revision: 1,
+		topology: { nodes: [node], links: [{ from: 'b', to: 100, kind: 'vpn' }] }
+	});
+	assert.equal(ok.success, true);
+	assert.equal(ok.output?.topology?.links[0].to, '100');
+	assert.equal(JSON.stringify(ok.output).includes('token'), false);
+	const bad = v.safeParse(EditsSchema, {
+		revision: 1,
+		topology: { nodes: [{ id: 'b', kind: 'inconnu', name: 'B' }], links: [] }
+	});
+	assert.equal(bad.success, false);
+});
+
+test("écriture : la détection ajoute au YAML sans toucher à l'existant", () => {
+	const text = `# entête
+topology:
+  nodes:
+    - { id: a, kind: internet, name: A } # à garder
+  links:
+    - { from: a, to: 100, kind: https }
+`;
+	const next = applyEdits(text, {
+		topology: {
+			nodes: [
+				{ id: 'a', kind: 'internet', name: 'AUTRE' },
+				{ id: 'b', kind: 'vpn', name: 'B' }
+			],
+			links: [
+				{ from: 'a', to: '100', kind: 'https', label: 'doublon' },
+				{ from: 'b', to: 'a', kind: 'vpn' }
+			]
+		}
+	});
+	assert.match(next, /# à garder/);
+	assert.match(next, /# entête/);
+	assert.match(next, /name: A }/);
+	assert.doesNotMatch(next, /AUTRE|doublon/);
+	assert.match(next, /id: b/);
+	assert.match(next, /from: b/);
+	// Sans section topology : elle est créée.
+	const created = applyEdits('title: x\n', {
+		topology: { nodes: [{ id: 'b', kind: 'vpn', name: 'B' }], links: [] }
+	});
+	assert.match(created, /topology:/);
+	assert.match(created, /id: b/);
 });
 
 test("alertes : ce qui se dégrade est marqué, ce qui est tombé ne l'est pas", () => {

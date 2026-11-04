@@ -76,6 +76,7 @@
 	</div>
 
 	<button type="button" class="cmd" popovertarget="edit-library">BIBLIOTHÈQUE</button>
+	<button type="button" class="cmd" popovertarget="edit-topology">TOPOLOGIE</button>
 
 	<p class="message" role="status">{message}</p>
 
