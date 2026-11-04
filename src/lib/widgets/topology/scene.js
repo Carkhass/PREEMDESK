@@ -257,9 +257,9 @@ function make(tag, className, parent) {
 
 /**
  * @param {SVGSVGElement} svg
- * @param {{ onpick: (id: string) => void, onenter: (inside: boolean) => void }} events
+ * @param {{ onpick: (id: string) => void }} events
  */
-export function createScene(svg, { onpick, onenter }) {
+export function createScene(svg, { onpick }) {
 	const stage = /** @type {HTMLElement} */ (svg.parentElement);
 	const groups = {
 		grid: make('g', '', svg),
@@ -546,13 +546,23 @@ export function createScene(svg, { onpick, onenter }) {
 		groups.aim.replaceChildren();
 		const node = placed.find((item) => item.id === selected);
 		if (!node) return;
-		const [x, y] = toPx(node.x + node.w / 2, node.y + node.d / 2, node.base + node.h / 2);
-		const r = Math.max(14, Math.min(34, Math.max(node.w, node.d, node.h) * fit.s * 0.6));
+		// Le socle porte les invités : on le vise par son coin avant, resté libre, jamais en son milieu.
+		const [x, y] = node.plate
+			? toPx(node.x + node.w, node.y + node.d, node.base + node.h)
+			: toPx(node.x + node.w / 2, node.y + node.d / 2, node.base + node.h / 2);
+		const r = node.plate
+			? 13
+			: Math.max(14, Math.min(34, Math.max(node.w, node.d, node.h) * fit.s * 0.6));
 		const alert = node.state === 'down' ? ' alert' : '';
 		const k = r + 8;
 		const leaderY = Math.min(size.h - 10, 40);
 		const leader = make('polyline', `leader${alert}`, groups.aim);
-		leader.setAttribute('points', `${x + k},${y} ${x + k + 14},${leaderY} ${size.w},${leaderY}`);
+		leader.setAttribute(
+			'points',
+			node.plate
+				? `${x + k},${y} ${size.w - 6},${y} ${size.w - 6},${leaderY} ${size.w},${leaderY}`
+				: `${x + k},${y} ${x + k + 14},${leaderY} ${size.w},${leaderY}`
+		);
 		const reticle = make('g', `reticle${alert}`, groups.aim);
 		const circle = make('circle', 'spin', reticle);
 		circle.setAttribute('cx', String(x));
@@ -622,18 +632,15 @@ export function createScene(svg, { onpick, onenter }) {
 		if (id && id !== selected) onpick(id);
 	}
 	function onleave() {
-		onenter(false);
 		view.targetYaw = 0;
 		view.targetPitch = 0;
 		animate();
 	}
-	const onpointerenter = () => onenter(true);
 	/** @param {MouseEvent} event */
 	function onclick(event) {
 		const id = nodeUnder(event.target);
 		if (id) onpick(id);
 	}
-	stage.addEventListener('pointerenter', onpointerenter);
 	stage.addEventListener('pointermove', onmove);
 	stage.addEventListener('pointerleave', onleave);
 	stage.addEventListener('click', onclick);
@@ -656,7 +663,6 @@ export function createScene(svg, { onpick, onenter }) {
 		destroy() {
 			if (view.frame) cancelAnimationFrame(view.frame);
 			observer.disconnect();
-			stage.removeEventListener('pointerenter', onpointerenter);
 			stage.removeEventListener('pointermove', onmove);
 			stage.removeEventListener('pointerleave', onleave);
 			stage.removeEventListener('click', onclick);

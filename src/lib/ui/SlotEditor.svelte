@@ -21,7 +21,8 @@
 	 *   onheight: (delta: number | null) => void,
 	 *   onspan: () => void,
 	 *   onbeside: () => void,
-	 *   onremove: () => void
+	 *   onremove: () => void,
+	 *   ontabs?: () => void
 	 * }}
 	 */
 	let {
@@ -39,7 +40,8 @@
 		onheight,
 		onspan,
 		onbeside,
-		onremove
+		onremove,
+		ontabs
 	} = $props();
 
 	/** @type {HTMLElement | undefined} */
@@ -114,6 +116,15 @@
 	</button>
 
 	<div class="tools font-mono">
+		{#if ontabs}
+			<button
+				type="button"
+				class="command"
+				title="Onglets de la carte"
+				aria-label="Choisir les onglets de {title}"
+				onclick={ontabs}>{@render icon('M3 8h6l2-3h10v14H3z')}</button
+			>
+		{/if}
 		{#if height !== null}
 			<button
 				type="button"

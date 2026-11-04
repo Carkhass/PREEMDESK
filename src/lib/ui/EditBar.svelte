@@ -1,4 +1,6 @@
 <script>
+	import DeskNav from './DeskNav.svelte';
+
 	/**
 	 * Barre du mode édition : portée de la disposition, bibliothèque, enregistrement.
 	 * @type {{
@@ -17,7 +19,14 @@
 	 *   onmobile: (type: string, delta: -1 | 1) => void,
 	 *   onseverity: (kind: 'services' | 'providers', id: string, severity: string) => void,
 	 *   oncancel: () => void,
-	 *   onsave: () => void
+	 *   onsave: () => void,
+	 *   desks: { id: string, name: string }[],
+	 *   current: number,
+	 *   onselectdesk: (index: number) => void,
+	 *   onadddesk: () => void,
+	 *   onrenamedesk: (index: number, name: string) => void,
+	 *   onmovedesk: (index: number, delta: -1 | 1) => void,
+	 *   onremovedesk: (index: number) => void
 	 * }}
 	 */
 	let {
@@ -36,7 +45,14 @@
 		onmobile,
 		onseverity,
 		oncancel,
-		onsave
+		onsave,
+		desks,
+		current,
+		onselectdesk,
+		onadddesk,
+		onrenamedesk,
+		onmovedesk,
+		onremovedesk
 	} = $props();
 
 	const TABS = [
@@ -50,6 +66,9 @@
 
 <div class="bar font-mono" role="region" aria-label="Mode édition">
 	<strong class="title">MODE ÉDITION</strong>
+
+	<DeskNav {desks} {current} onselect={onselectdesk} onadd={onadddesk} />
+	<button type="button" class="cmd" popovertarget="edit-desks">DESKS</button>
 
 	<div class="group" role="group" aria-label="Disposition à modifier">
 		<button
@@ -84,6 +103,55 @@
 	<button type="button" class="cmd save" disabled={saving} onclick={onsave}>
 		{saving ? 'ÉCRITURE…' : 'ENREGISTRER'}
 	</button>
+</div>
+
+<div id="edit-desks" popover class="library font-mono" role="dialog" aria-label="Desks">
+	<div class="group">
+		<strong class="title">DESKS</strong>
+		<button type="button" class="cmd close" popovertarget="edit-desks" popovertargetaction="hide"
+			>FERMER</button
+		>
+	</div>
+	<div class="body">
+		{#each desks as desk, i (desk.id)}
+			<div class="row">
+				<input
+					class="grow-1"
+					type="text"
+					maxlength="24"
+					value={desk.name}
+					aria-label="Nom du desk {i + 1}"
+					onchange={(e) => onrenamedesk(i, e.currentTarget.value)}
+				/>
+				{#if i > 0}
+					<button
+						type="button"
+						class="cmd arrow"
+						disabled={i === 1}
+						aria-label="Avancer {desk.name}"
+						onclick={() => onmovedesk(i, -1)}>↑</button
+					>
+					<button
+						type="button"
+						class="cmd arrow"
+						disabled={i === desks.length - 1}
+						aria-label="Reculer {desk.name}"
+						onclick={() => onmovedesk(i, 1)}>↓</button
+					>
+					<button
+						type="button"
+						class="cmd arrow"
+						aria-label="Supprimer {desk.name}"
+						onclick={() => onremovedesk(i)}>✕</button
+					>
+				{/if}
+			</div>
+		{/each}
+		<p class="note">
+			Le premier desk reste en tête. Annuler rétablit tout : rien n'est écrit avant ENREGISTRER.
+		</p>
+		<button type="button" class="cmd" onclick={onadddesk}>+ AJOUTER UN DESK</button>
+	</div>
 </div>
 
 <div id="edit-library" popover class="library font-mono" role="dialog" aria-label="Bibliothèque">
@@ -283,6 +351,16 @@
 		color: var(--acc);
 		font-size: 0.72rem;
 		letter-spacing: 0.16em;
+	}
+	input[type='text'] {
+		min-height: var(--hit);
+		padding: 0 0.5rem;
+		border: 1px solid var(--color-line);
+		background: #000;
+		color: var(--color-bright);
+		font: inherit;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
 	}
 	select {
 		min-height: var(--hit);

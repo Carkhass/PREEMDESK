@@ -6,7 +6,7 @@
 </script>
 
 <Panel tag="À VENIR // SONARR · RADARR" {status} hasData={!!data}>
-	<ul class="m-0 list-none overflow-hidden p-0">
+	<ul class="list m-0 list-none p-0">
 		{#each data.items as item, i (i)}
 			<li
 				class="flex items-center gap-3 border-b border-line-soft py-1.5 last:border-b-0"
@@ -24,3 +24,16 @@
 		{/each}
 	</ul>
 </Panel>
+
+<style>
+	/* Une carte large et basse étale ses sorties en colonnes plutôt que d'en couper une. */
+	.list {
+		flex: 1;
+		min-height: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+		grid-auto-rows: min-content;
+		column-gap: 1.5rem;
+		overflow-y: auto;
+	}
+</style>

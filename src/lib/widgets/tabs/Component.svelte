@@ -1,0 +1,126 @@
+<script>
+	import { tick } from 'svelte';
+	import { glitchCard } from '#lib/fx/glitch.js';
+	import BarePanel from '#lib/ui/BarePanel.svelte';
+	import { TAB_LABELS } from '#lib/widgets/types.js';
+
+	/**
+	 * Une carte qui en contient plusieurs. Chaque onglet est un vrai widget, dont l'onglet prend le
+	 * titre : la carte garde la taille d'une seule et ne s'empile pas sur le tableau.
+	 * @type {{
+	 *   options: { tabs: string[], inner: Record<string, Record<string, unknown>> },
+	 *   storageKey: string,
+	 *   widgets: Record<string, { Component: import('svelte').Component<any> }>,
+	 *   propsOf: (type: string) => Record<string, unknown>,
+	 *   searching?: boolean,
+	 *   frozenOf: (type: string) => string | null,
+	 *   badge: import('svelte').Snippet<[string]>,
+	 *   onchoose?: () => void
+	 * }}
+	 */
+	let {
+		options,
+		storageKey,
+		widgets,
+		propsOf,
+		searching = false,
+		frozenOf,
+		badge,
+		onchoose
+	} = $props();
+
+	const tabs = $derived(options.tabs);
+	let wanted = $state(/** @type {string | null} */ (null));
+	$effect(() => {
+		try {
+			wanted = localStorage.getItem(storageKey);
+		} catch {
+			// Stockage indisponible : le premier onglet fait l'affaire.
+		}
+	});
+	const active = $derived(wanted && tabs.includes(wanted) ? wanted : tabs[0]);
+	const Active = $derived(widgets[active]?.Component);
+
+	/** @type {HTMLElement | undefined} */
+	let body = $state();
+
+	/** @param {string} type */
+	async function open(type) {
+		if (type === active) return;
+		wanted = type;
+		try {
+			localStorage.setItem(storageKey, type);
+		} catch {
+			// Le choix durera le temps de la page.
+		}
+		await tick();
+		// La rangée d'onglets vit dans la carte, recréée à chaque onglet : le focus suit.
+		/** @type {HTMLElement | null | undefined} */ (
+			body?.querySelector('[role="tab"][aria-selected="true"]')
+		)?.focus();
+		glitchCard(body?.querySelector('section') ?? null);
+	}
+
+	/** @param {KeyboardEvent} event */
+	function onkeydown(event) {
+		const delta = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+		if (!delta) return;
+		event.preventDefault();
+		event.stopPropagation();
+		open(tabs[(tabs.indexOf(active) + delta + tabs.length) % tabs.length]);
+	}
+</script>
+
+{#snippet strip()}
+	<!-- svelte-ignore a11y_interactive_supports_focus -->
+	<div class="cw-chain" role="tablist" aria-label="Onglets de la carte" tabindex="-1" {onkeydown}>
+		{#each tabs as type (type)}
+			<button
+				type="button"
+				role="tab"
+				class="cw-chain-item"
+				aria-selected={active === type}
+				tabindex={active === type ? 0 : -1}
+				onclick={() => open(type)}>{TAB_LABELS[type] ?? type}</button
+			>
+		{/each}
+		{#if onchoose}
+			<button
+				type="button"
+				class="cw-chain-item"
+				aria-label="Choisir les onglets de cette carte"
+				onclick={onchoose}>+</button
+			>
+		{/if}
+	</div>
+{/snippet}
+
+<div class="body" class:frozen={frozenOf(active)} bind:this={body}>
+	{@render badge(active)}
+	{#key active}
+		<BarePanel {strip}>
+			{#if Active}
+				<Active
+					{...propsOf(active)}
+					options={options.inner[active] ?? {}}
+					{searching}
+					tabs={undefined}
+				/>
+			{/if}
+		</BarePanel>
+	{/key}
+</div>
+
+<style>
+	.body {
+		position: relative;
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+	}
+	.body.frozen :global(section) {
+		filter: grayscale(0.9);
+		opacity: 0.55;
+	}
+</style>

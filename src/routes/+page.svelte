@@ -1,7 +1,8 @@
 <script>
 	import { onMount, tick, untrack } from 'svelte';
 	import { version } from '../../package.json';
-	import { goto, invalidateAll } from '$app/navigation';
+	import { goto, invalidateAll, replaceState } from '$app/navigation';
+	import { glitchCard } from '#lib/fx/glitch.js';
 	import { elapsedLabel, isFrozen } from '#lib/freshness.js';
 	import { applySearch } from '#lib/fx/search.js';
 	import { startSlotDrag } from '#lib/fx/slot-drag.js';
@@ -11,8 +12,9 @@
 	import Background from '#lib/theme/Background.svelte';
 	import AlertTab from '#lib/ui/AlertTab.svelte';
 	import AppearancePanel from '#lib/ui/AppearancePanel.svelte';
-	import CenterTabs from '#lib/ui/CenterTabs.svelte';
+	import DeskNav from '#lib/ui/DeskNav.svelte';
 	import EditBar from '#lib/ui/EditBar.svelte';
+	import TabChooser from '#lib/ui/TabChooser.svelte';
 	import TopologyDetect from '#lib/ui/TopologyDetect.svelte';
 	import Header from '#lib/ui/Header.svelte';
 	import ServicesControls from '#lib/ui/ServicesControls.svelte';
@@ -26,20 +28,23 @@
 		cycleSpan,
 		MAX_COLUMNS,
 		moveInOrder,
+		moveTab,
 		moveWidget,
+		newDesk,
 		nudgeWidget,
 		removeLastColumn,
 		removeWidget,
 		resizeColumns,
 		resizeFromTop,
 		setHeight,
-		toggleBeside
+		toggleBeside,
+		toggleTab
 	} from '#lib/widgets/edit.js';
-	import { gridColumns, groupRows, resolveLayout, slotKey } from '#lib/widgets/layout.js';
+	import { gridCell, gridColumns, groupRows, resolveLayout, slotKey } from '#lib/widgets/layout.js';
+	import { DEFAULT_TABS } from '#lib/widgets/types.js';
 	import { WIDGETS } from '#lib/widgets/registry.js';
 	import { filterServices, sortServices } from '#lib/widgets/services/filter.js';
 	import Ticker from '#lib/widgets/ticker/Component.svelte';
-	import { CENTER_TYPES } from '#lib/widgets/types.js';
 
 	const CONFIG_CHECK_MS = 5000;
 	const MAX_STREAM_LINES = 200;
@@ -47,6 +52,9 @@
 	const SETTLE_MS = 8000;
 	const LOST_AFTER_FAILURES = 2;
 	const SLOT_MOVE_MS = 220;
+	const SLIDE_MS = 320;
+	const SWIPE_PX = 80;
+	const CARD_GLITCH_STEP_MS = 35;
 
 	let { data } = $props();
 
@@ -60,10 +68,11 @@
 	// Le journal et les vues changent le contenu : la recherche se réapplique après chaque rendu.
 	$effect(() => {
 		const needle = query;
+		const scope = desk ?? root;
 		void [data, fresh, live.state.lines, streamLines];
 		tick().then(() => {
-			if (!root) return;
-			const count = applySearch(root, needle);
+			if (!scope) return;
+			const count = applySearch(scope, needle);
 			searchCount = needle.trim() ? count : null;
 		});
 	});
@@ -321,6 +330,9 @@
 
 	/** Brouillon du mode édition, rien n'est écrit avant ENREGISTRER. @type {any} */
 	let draft = $state(null);
+	/** Les desks en cours d'édition. Celui qui est affiché vit dans `draft`. @type {any[]} */
+	let parked = $state([]);
+	const editing = $derived(draft !== null);
 	/** @type {'desktop' | 'wide'} */
 	let scope = $state('desktop');
 	/** @type {{ services: Record<string, string>, providers: Record<string, string> }} */
@@ -328,32 +340,192 @@
 	let saving = $state(false);
 	let editMessage = $state('');
 	let settingsMessage = $state('');
+	/** Élément de chaque desk, par rang. @type {HTMLElement[]} */
+	let deskElements = $state([]);
 	/** @type {HTMLElement | undefined} */
-	let desk = $state();
+	let shell = $state();
+	/** Côté réel d'une case de hauteur par desk, en pixels ; absent tant qu'il n'est pas mesuré. @type {Record<string, number>} */
+	let cells = $state({});
+	const MOBILE_MAX_WIDTH = 1180;
+	const MAX_CELL_TRIES = 4;
+	const MIN_CELL_RATIO = 0.75;
+
+	/** Les desks : ceux du brouillon en édition, avec leur nom, sinon ceux de la config. */
+	const desks = $derived(editing ? parked : data.layouts.desks);
+	let wantedDesk = $state(
+		untrack(() => {
+			const at = data.layouts.desks.findIndex((/** @type {any} */ d) => d.id === data.deskId);
+			return at === -1 ? 0 : at;
+		})
+	);
+	const current = $derived(Math.min(wantedDesk, desks.length - 1));
+	const desk = $derived(deskElements[current]);
+	const currentId = $derived(desks[current]?.id);
+	/** Desks déjà visités : un desk ne se monte qu'à la première visite. */
+	let visited = $state(untrack(() => [wantedDesk]));
+	/** Pendant le glissement, les deux desks concernés sont visibles côte à côte. @type {{ from: number, to: number } | null} */
+	let sliding = $state(null);
+	/** @type {HTMLElement | undefined} */
+	let track = $state();
+
+	/**
+	 * Toutes les colonnes partagent la même grille : les bords des cartes tombent en face, en haut comme
+	 * en bas. Si une disposition dépasse de l'écran (réglée sur un autre), les cases se resserrent
+	 * plutôt que de faire défiler la page, jusqu'à la limite où les cartes deviendraient illisibles.
+	 */
+	function measureCell() {
+		if (!desk || !shell || !root || innerWidth <= MOBILE_MAX_WIDTH) return;
+		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+		const target = CELL_REM * rem;
+		const available =
+			innerHeight -
+			(desk.getBoundingClientRect().top + scrollY) -
+			parseFloat(getComputedStyle(shell).paddingBottom) -
+			(root.offsetHeight - shell.offsetHeight);
+		let next = gridCell(available, target, rem);
+		for (let tries = 0; tries < MAX_CELL_TRIES; tries += 1) {
+			desk.style.setProperty('--cell', `${next}px`);
+			const height = desk.getBoundingClientRect().height;
+			if (height <= available + 1) break;
+			const tighter = (available + rem) / Math.ceil((height + rem) / next - 0.01);
+			if (tighter < target * MIN_CELL_RATIO) break;
+			next = tighter;
+		}
+		cells[currentId] = next;
+	}
+	$effect(() => {
+		if (!desk || !root) return;
+		measureCell();
+		// La fenêtre ou le contenu change de taille : la grille se recale.
+		const observer = new ResizeObserver(measureCell);
+		observer.observe(desk);
+		observer.observe(root);
+		addEventListener('resize', measureCell);
+		return () => {
+			observer.disconnect();
+			removeEventListener('resize', measureCell);
+		};
+	});
+	/** @param {number} rem */
+	const cellPx = (rem) => cells[currentId] || CELL_REM * rem;
+
+	/** L'adresse dit le desk affiché : elle se recharge et se partage telle quelle. @param {number} index */
+	function syncDeskUrl(index) {
+		const url = new URL(location.href);
+		if (index === 0) url.searchParams.delete('desk');
+		else url.searchParams.set('desk', desks[index].id);
+		replaceState(url, {});
+	}
+
+	/**
+	 * Change de desk : le contenu glisse, l'en-tête et le bandeau restent en place.
+	 * @param {number} index
+	 */
+	async function goToDesk(index) {
+		if (index < 0 || index >= desks.length || index === current || sliding) return;
+		const from = current;
+		if (editing) {
+			parkDraft();
+			loadDraft(index);
+		}
+		if (!visited.includes(index)) visited = [...visited, index];
+		wantedDesk = index;
+		syncDeskUrl(index);
+
+		const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		if (!appearance.animations || reduced) {
+			await tick();
+			measureCell();
+			return;
+		}
+		sliding = { from, to: index };
+		await tick();
+		measureCell();
+		// Les cartes qui arrivent glitchent en léger décalé, comme un signal qui se recale.
+		desk?.querySelectorAll('section').forEach((card, i) => {
+			setTimeout(() => glitchCard(card), 40 + i * CARD_GLITCH_STEP_MS);
+		});
+		const forward = index > from;
+		const slide = track?.animate(
+			[
+				{ transform: forward ? 'translateX(0)' : 'translateX(-50%)' },
+				{ transform: forward ? 'translateX(-50%)' : 'translateX(0)' }
+			],
+			{ duration: SLIDE_MS, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+		);
+		// Un onglet en arrière-plan n'avance pas ses animations : le glissement ne reste jamais suspendu.
+		await Promise.race([
+			slide?.finished.catch(() => {}),
+			new Promise((done) => setTimeout(done, SLIDE_MS + 200))
+		]);
+		slide?.cancel();
+		sliding = null;
+	}
+
+	/** @param {KeyboardEvent} event */
+	function onDeskKey(event) {
+		if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+		const delta = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+		if (!delta) return;
+		const target = /** @type {HTMLElement} */ (event.target);
+		if (target.closest?.('input, textarea, select, [role="slider"], [role="separator"], [popover]'))
+			return;
+		goToDesk(current + delta);
+	}
+
+	/** Glissement au doigt, à l'horizontale, hors des schémas qui défilent déjà sur le côté. */
+	let swipeStart = /** @type {{ x: number, y: number } | null} */ (null);
+	/** @param {TouchEvent} event */
+	function onSwipeStart(event) {
+		const target = /** @type {HTMLElement} */ (event.target);
+		const touch = event.touches[0];
+		swipeStart =
+			event.touches.length === 1 && !editing && !target.closest?.('.scroller, .stage')
+				? { x: touch.clientX, y: touch.clientY }
+				: null;
+	}
+	/** @param {TouchEvent} event */
+	function onSwipeEnd(event) {
+		if (!swipeStart) return;
+		const touch = event.changedTouches[0];
+		const dx = touch.clientX - swipeStart.x;
+		const dy = touch.clientY - swipeStart.y;
+		swipeStart = null;
+		if (Math.abs(dx) > SWIPE_PX && Math.abs(dy) < Math.abs(dx) / 2) {
+			goToDesk(current + (dx < 0 ? 1 : -1));
+		}
+	}
+
 	/** Carte attrapée : sa place reste marquée dans l'aperçu. @type {string | null} */
 	let draggingKey = $state(null);
 	/** Séparation en cours de réglage : les témoins d'égalité ne s'affichent qu'à ce moment. */
 	let adjustingColumns = $state(false);
 
-	const editing = $derived(draft !== null);
-	const liveLayout = $derived(
-		editing
-			? { ...draft[scope], mobile: draft.mobile }
-			: {
-					...((wide && data.layouts.wide) || data.layouts.desktop),
-					mobile: data.layouts.mobile
-				}
-	);
 	// En édition, tout se voit : un bloc masqué dans les réglages reste déplaçable.
-	const columns = $derived(
-		resolveLayout(
-			liveLayout,
-			editing
-				? { ...appearance, counters: true, terminal: true, cameras: true, centerBlock: true }
-				: appearance
-		)
+	const shownAppearance = $derived(
+		editing
+			? { ...appearance, counters: true, terminal: true, cameras: true, centerBlock: true }
+			: appearance
 	);
-	const hasBand = $derived(columns.some((column) => column.band));
+	const deskViews = $derived(
+		desks.map((/** @type {any} */ item, /** @type {number} */ i) => {
+			const chosen = editing
+				? i === current
+					? draft[scope]
+					: (scope === 'wide' && item.wide) || item.desktop
+				: (wide && item.wide) || item.desktop;
+			const layout = { ...chosen, mobile: editing ? draft.mobile : data.layouts.mobile };
+			const columns = resolveLayout(layout, shownAppearance);
+			return {
+				id: item.id,
+				name: item.name,
+				layout,
+				columns,
+				hasBand: columns.some((column) => column.band)
+			};
+		})
+	);
+	const liveLayout = $derived(deskViews[current].layout);
 
 	/**
 	 * Ordre mobile éditable : les widgets connus de la config, puis ceux qu'elle n'a pas classés.
@@ -366,16 +538,123 @@
 		return [...new Set([...known, ...placed])];
 	}
 
+	/** @param {any} value */
+	const copy = (value) => value && JSON.parse(JSON.stringify(value));
+
 	function startEditing() {
-		const copy = (/** @type {any} */ layout) => layout && JSON.parse(JSON.stringify(layout));
+		parked = copy(data.layouts.desks);
+		const allWidgets = parked.flatMap((/** @type {any} */ item) => item.desktop.widgets);
+		const from = parked[Math.min(wantedDesk, parked.length - 1)];
 		draft = {
-			desktop: copy(data.layouts.desktop),
-			wide: copy(data.layouts.wide),
-			mobile: mobileOrder(data.layouts.mobile, data.layouts.desktop.widgets)
+			desktop: copy(from.desktop),
+			wide: copy(from.wide),
+			mobile: mobileOrder(data.layouts.mobile, allWidgets)
 		};
-		scope = wide && data.layouts.wide ? 'wide' : 'desktop';
+		scope = wide && from.wide ? 'wide' : 'desktop';
 		severities = { services: {}, providers: {} };
 		editMessage = 'Attrape une carte ; sur le bord d’une autre, elle se place à côté.';
+	}
+
+	function stopEditing() {
+		draft = null;
+		parked = [];
+		wantedDesk = Math.min(wantedDesk, data.layouts.desks.length - 1);
+		syncDeskUrl(wantedDesk);
+	}
+
+	/** Range le brouillon du desk affiché avant d'en quitter l'édition. */
+	function parkDraft() {
+		parked[current].desktop = draft.desktop;
+		parked[current].wide = draft.wide;
+	}
+
+	/** @param {number} index */
+	function loadDraft(index) {
+		draft.desktop = parked[index].desktop;
+		draft.wide = parked[index].wide;
+		if (scope === 'wide' && !draft.wide) scope = 'desktop';
+	}
+
+	async function addDesk() {
+		if (!editing) startEditing();
+		parkDraft();
+		const number = parked.length + 1;
+		parked = [
+			...parked,
+			newDesk(
+				parked[0].desktop.columns,
+				parked.map((/** @type {any} */ item) => item.id),
+				number
+			)
+		];
+		await tick();
+		await goToDesk(parked.length - 1);
+		editMessage =
+			'Nouveau desk : Alertes et Terminal y sont déjà, la bibliothèque propose le reste.';
+	}
+
+	/**
+	 * @param {number} index
+	 * @param {string} name
+	 */
+	function renameDesk(index, name) {
+		const clean = name.trim().toUpperCase().slice(0, 24);
+		if (clean) parked[index].name = clean;
+	}
+
+	/**
+	 * @param {number} index
+	 * @param {-1 | 1} delta
+	 */
+	function moveDesk(index, delta) {
+		const to = index + delta;
+		if (index < 1 || to < 1 || to >= parked.length) return;
+		parkDraft();
+		const next = [...parked];
+		[next[index], next[to]] = [next[to], next[index]];
+		const shownId = parked[current].id;
+		parked = next;
+		wantedDesk = next.findIndex((/** @type {any} */ item) => item.id === shownId);
+		visited = next.map((_, i) => i);
+	}
+
+	/** @param {number} index */
+	async function removeDesk(index) {
+		if (index < 1) return;
+		const { name } = parked[index];
+		const shownId = parked[current].id;
+		parkDraft();
+		if (index === current) {
+			loadDraft(index - 1);
+			wantedDesk = index - 1;
+		}
+		const next = parked.filter((/** @type {any} */ _, /** @type {number} */ i) => i !== index);
+		const shown = next.findIndex((/** @type {any} */ item) => item.id === shownId);
+		parked = next;
+		if (shown !== -1) wantedDesk = shown;
+		visited = next.map((_, i) => i);
+		editMessage = `${name} supprimé du brouillon : ANNULER le rétablit.`;
+	}
+
+	/** Carte à onglets dont on choisit les onglets. @type {string | null} */
+	let choosingTabs = $state(null);
+	const chosenTabsIndex = $derived(
+		editing && choosingTabs
+			? draft[scope].widgets.findIndex(
+					(/** @type {any} */ widget) => slotKey(widget) === choosingTabs
+				)
+			: -1
+	);
+	const chosenTabs = $derived(
+		chosenTabsIndex === -1 ? [] : (draft[scope].widgets[chosenTabsIndex].tabs ?? DEFAULT_TABS)
+	);
+
+	/** @param {string} key */
+	async function openTabChooser(key) {
+		if (!editing) startEditing();
+		choosingTabs = key;
+		await tick();
+		document.getElementById('edit-tabs')?.showPopover();
 	}
 
 	/**
@@ -465,15 +744,15 @@
 	 */
 	async function nudgeSlot(index, direction, title) {
 		const moved = draft[scope].widgets[index];
-		const key = `${moved.type}|${moved.center}`;
+		const key = slotKey(moved);
 		updateDraft((layout) => nudgeWidget(layout, index, direction));
-		const after = draft[scope].widgets.findIndex(
-			(/** @type {any} */ w) => `${w.type}|${w.center}` === key
-		);
+		const after = draft[scope].widgets.findIndex((/** @type {any} */ w) => slotKey(w) === key);
 		editMessage = `${title} : colonne ${draft[scope].widgets[after].col}`;
 		// Les cartes sont recréées : le focus clavier suit la poignée.
 		await tick();
-		/** @type {HTMLElement | null} */ (document.querySelector(`[data-handle="${after}"]`))?.focus();
+		/** @type {HTMLElement | null | undefined} */ (
+			desk?.querySelector(`[data-handle="${after}"]`)
+		)?.focus();
 	}
 
 	/**
@@ -490,7 +769,7 @@
 		const top = slot.getBoundingClientRect().top;
 		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
 		const move = (/** @type {PointerEvent} */ moved) => {
-			const cells = (moved.clientY - top + rem) / (CELL_REM * rem);
+			const cells = (moved.clientY - top + rem) / cellPx(rem);
 			draft[scope] = setHeight(draft[scope], index, cells);
 			editMessage = `${title} : ${draft[scope].widgets[index].height} cases de haut`;
 		};
@@ -518,17 +797,17 @@
 		event.stopPropagation();
 		const start = event.clientY;
 		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-		const cell = CELL_REM * rem;
+		const step = cellPx(rem);
 		const original = draft[scope];
 		const widget = original.widgets[index];
-		const own = widget.height ?? Math.round((slot.getBoundingClientRect().height + rem) / cell);
+		const own = widget.height ?? Math.round((slot.getBoundingClientRect().height + rem) / step);
 		const above = original.widgets
 			.slice(0, index)
 			.findLast(
 				(/** @type {any} */ other) => other.col === widget.col && other.row === widget.row
 			)?.height;
 		const move = (/** @type {PointerEvent} */ moved) => {
-			draft[scope] = resizeFromTop(original, index, own, above, (start - moved.clientY) / cell);
+			draft[scope] = resizeFromTop(original, index, own, above, (start - moved.clientY) / step);
 			editMessage = `${title} : ${draft[scope].widgets[index].height} cases de haut`;
 		};
 		const stop = () => {
@@ -548,10 +827,9 @@
 	 * @param {number | null} delta
 	 */
 	function stepHeight(index, slot, delta) {
-		const element = document.querySelector(`[data-slot="${index}"]`);
+		const element = desk?.querySelector(`[data-slot="${index}"]`);
 		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-		const current =
-			slot.height ?? Math.round(((element?.clientHeight ?? 0) + rem) / (CELL_REM * rem));
+		const current = slot.height ?? Math.round(((element?.clientHeight ?? 0) + rem) / cellPx(rem));
 		updateDraft((layout) => setHeight(layout, index, delta === null ? null : current + delta));
 	}
 
@@ -600,37 +878,22 @@
 		if (!draft) return [];
 		const placed = draft[scope].widgets;
 		const usable = (/** @type {string} */ type) =>
-			!data.edit.available.length || data.edit.available.includes(type);
-		const hasCenter = placed.some(
-			(/** @type {any} */ w) => CENTER_TYPES.includes(w.type) && w.center !== false
-		);
+			type === 'tabs' || !data.edit.available.length || data.edit.available.includes(type);
 		const entries = [];
-		const add = (/** @type {string} */ type, /** @type {boolean | undefined} */ center) => () => {
-			updateDraft((layout) => addWidget(layout, type, center));
-			if (!draft.mobile.includes(type)) draft.mobile = [...draft.mobile, type];
-			poll(type);
-			editMessage = `${titleOf(type)} ajoutée en haut de la dernière colonne.`;
-		};
-		if (!hasCenter) {
-			entries.push({
-				key: 'center',
-				title: 'Bloc central',
-				note: 'trafic, flux et sorties en onglets',
-				onadd: add(CENTER_TYPES[0], undefined)
-			});
-		}
 		for (const type of Object.keys(WIDGETS)) {
 			if (type === 'ticker' || !usable(type)) continue;
-			const isCenterType = CENTER_TYPES.includes(type);
-			const present = placed.some(
-				(/** @type {any} */ w) => w.type === type && (!isCenterType || w.center === false)
-			);
-			if (present) continue;
+			// Une carte à onglets peut se répéter ; les autres n'ont qu'une place par desk.
+			if (type !== 'tabs' && placed.some((/** @type {any} */ w) => w.type === type)) continue;
 			entries.push({
 				key: type,
 				title: titleOf(type),
-				note: isCenterType ? 'carte seule, hors du bloc central' : '',
-				onadd: add(type, isCenterType ? false : undefined)
+				note: type === 'tabs' ? 'plusieurs vues dans la place d’une seule' : '',
+				onadd: () => {
+					updateDraft((layout) => addWidget(layout, type));
+					if (!draft.mobile.includes(type)) draft.mobile = [...draft.mobile, type];
+					if (type !== 'tabs') poll(type);
+					editMessage = `${titleOf(type)} ajoutée en haut de la dernière colonne.`;
+				}
 			});
 		}
 		return entries;
@@ -671,17 +934,26 @@
 			grow: w.grow ?? undefined,
 			height: w.height ?? undefined,
 			beside: w.beside ?? undefined,
-			center: w.center ?? undefined
+			id: w.id ?? undefined,
+			tabs: w.tabs ?? undefined
 		}))
 	});
 
 	async function saveLayout() {
 		saving = true;
+		parkDraft();
+		const [first, ...others] = parked;
 		const error = await postEdits({
 			layouts: {
-				desktop: placement(draft.desktop),
-				...(draft.wide ? { wide: placement(draft.wide) } : {}),
-				mobile: draft.mobile
+				desktop: { ...placement(first.desktop), name: first.name },
+				...(first.wide ? { wide: placement(first.wide) } : {}),
+				mobile: draft.mobile,
+				desks: others.map((item) => ({
+					id: item.id,
+					name: item.name,
+					...placement(item.desktop),
+					...(item.wide ? { wide: placement(item.wide) } : {})
+				}))
 			},
 			severities
 		});
@@ -691,8 +963,14 @@
 			return;
 		}
 		await invalidateAll();
-		draft = null;
+		stopEditing();
 	}
+
+	/**
+	 * Hauteur en cases d'une rangée : celle de sa plus haute carte réglée, 0 s'il n'y en a pas.
+	 * @param {{ height?: number | null }[]} slots
+	 */
+	const tallest = (slots) => Math.max(0, ...slots.map((slot) => slot.height ?? 0));
 
 	/** Réglages en aperçu : ceux de l'adresse, différents du YAML. */
 	const pendingSettings = $derived(
@@ -729,19 +1007,19 @@
 		<span class="frozen-badge font-mono">NO SIGNAL · il y a {since}</span>
 	{/if}
 {/snippet}
-{#snippet centerTabs()}
-	<CenterTabs {appearance} />
-{/snippet}
 {#snippet servicesControls()}
 	<ServicesControls {appearance} />
 {/snippet}
-{#snippet slotCard(/** @type {any} */ slot, /** @type {boolean} */ fill)}
+{#snippet slotCard(
+	/** @type {any} */ slot,
+	/** @type {boolean} */ fill,
+	/** @type {boolean} */ active
+)}
 	{@const { Component, meta } = WIDGETS[slot.type]}
 	<div
 		class="slot"
 		class:frozen={frozenFor(slot.type)}
 		class:fill
-		class:center={slot.center}
 		class:grow={slot.options.expand}
 		class:placeholder={slot.key === draggingKey}
 		class:sized={slot.height}
@@ -750,14 +1028,27 @@
 		data-key={slot.key}
 	>
 		{@render frozenBadge(slot.type)}
-		<Component
-			{...widgetProps(slot.type)}
-			options={slot.options}
-			searching={!!query.trim()}
-			tabs={slot.center ? centerTabs : slot.type === 'services' ? servicesControls : undefined}
-		/>
-		{#if editing}
-			{@const title = slot.center ? 'Bloc central' : meta.title}
+		{#if slot.type === 'tabs'}
+			<Component
+				options={slot.options}
+				storageKey="preemdesk.tabs.{currentId}.{slot.key}"
+				widgets={WIDGETS}
+				propsOf={widgetProps}
+				searching={!!query.trim()}
+				frozenOf={frozenFor}
+				badge={frozenBadge}
+				onchoose={data.edit.enabled && !editing ? () => openTabChooser(slot.key) : undefined}
+			/>
+		{:else}
+			<Component
+				{...widgetProps(slot.type)}
+				options={slot.options}
+				searching={!!query.trim()}
+				tabs={slot.type === 'services' ? servicesControls : undefined}
+			/>
+		{/if}
+		{#if editing && active}
+			{@const title = meta.title}
 			<SlotEditor
 				{title}
 				index={slot.index}
@@ -774,10 +1065,13 @@
 				onheight={(delta) => stepHeight(slot.index, slot, delta)}
 				onspan={() => updateDraft((layout) => cycleSpan(layout, slot.index))}
 				onremove={() => updateDraft((layout) => removeWidget(layout, slot.index))}
+				ontabs={slot.type === 'tabs' ? () => openTabChooser(slot.key) : undefined}
 			/>
 		{/if}
 	</div>
 {/snippet}
+
+<svelte:window onkeydown={onDeskKey} />
 
 <div
 	bind:this={root}
@@ -796,7 +1090,7 @@
 
 	<a class="skip font-mono" href="#desk">Aller au tableau de bord</a>
 
-	<div class="shell">
+	<div class="shell" bind:this={shell}>
 		<Header
 			title={data.title}
 			brand={data.brand}
@@ -810,7 +1104,16 @@
 			{searchCount}
 			onsearch={openFirstMatch}
 			onedit={data.edit.enabled && !editing ? startEditing : undefined}
-		/>
+		>
+			{#snippet nav()}
+				<DeskNav
+					{desks}
+					{current}
+					onselect={goToDesk}
+					onadd={data.edit.enabled ? addDesk : undefined}
+				/>
+			{/snippet}
+		</Header>
 
 		{#if data.configErrors.length}
 			<div class="config-errors font-mono text-data" role="alert">
@@ -827,72 +1130,115 @@
 			</div>
 		{/if}
 
+		<!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
 		<main
 			id="desk"
 			tabindex="-1"
-			bind:this={desk}
-			class="desk"
-			class:editing
-			style="--grid-columns:{gridColumns(liveLayout.columns)}"
+			class="viewport"
+			class:clipped={sliding}
+			ontouchstart={onSwipeStart}
+			ontouchend={onSwipeEnd}
 		>
-			{#each columns as column, c (c)}
-				<div
-					class="column"
-					data-col={c + 1}
-					style="--c:{c + 1};--rows:{hasBand && !column.covered ? 2 : 1}"
-				>
-					{#each groupRows(column.main) as row (row[0].key)}
-						{#if row.length === 1}
-							{@render slotCard(row[0], WIDGETS[row[0].type].meta.fill)}
-						{:else}
-							{@const growing = row.filter((slot) => WIDGETS[slot.type].meta.fill)}
-							<div
-								class="row"
-								class:fill={growing.length}
-								style="--grow:{Math.max(1, ...growing.map((slot) => slot.grow))}"
-								data-row
-							>
-								{#each row as slot (slot.key)}
-									{@render slotCard(slot, false)}
-								{/each}
-							</div>
-						{/if}
-					{/each}
-					{#if column.bottom.length}
-						<div class="bottom" class:single={column.bottom.length < 2} data-bottom>
-							{#each column.bottom as slot (slot.key)}
-								{@render slotCard(slot, false)}
+			<div class="track" class:sliding bind:this={track}>
+				{#each deskViews as view, i (view.id)}
+					<div
+						bind:this={deskElements[i]}
+						class="desk"
+						class:editing
+						class:off={sliding ? i !== sliding.from && i !== sliding.to : i !== current}
+						inert={i !== current}
+						style="--grid-columns:{gridColumns(view.layout.columns)}{cells[view.id]
+							? `;--cell:${cells[view.id]}px`
+							: ''}"
+					>
+						{#if visited.includes(i)}
+							{#each view.columns as column, c (c)}
+								<div
+									class="column"
+									data-col={c + 1}
+									style="--c:{c + 1};--rows:{view.hasBand && !column.covered ? 2 : 1}"
+								>
+									{#each groupRows(column.main) as row (row[0].key)}
+										{#if row.length === 1}
+											{@render slotCard(row[0], WIDGETS[row[0].type].meta.fill, i === current)}
+										{:else}
+											{@const growing = row.filter((slot) => WIDGETS[slot.type].meta.fill)}
+											{@const sized = tallest(row)}
+											<div
+												class="row"
+												class:fill={growing.length && !sized}
+												class:fit={sized}
+												style="--grow:{Math.max(
+													1,
+													...growing.map((slot) => slot.grow)
+												)};--h:{sized}"
+												data-row
+											>
+												{#each row as slot (slot.key)}
+													{@render slotCard(slot, false, i === current)}
+												{/each}
+											</div>
+										{/if}
+									{/each}
+									{#if column.bottom.length}
+										<div
+											class="bottom"
+											class:single={column.bottom.length < 2}
+											class:fit={tallest(column.bottom)}
+											style="--h:{tallest(column.bottom)}"
+											data-bottom
+										>
+											{#each column.bottom as slot (slot.key)}
+												{@render slotCard(slot, false, i === current)}
+											{/each}
+										</div>
+									{/if}
+									{#if editing && i === current && c < view.columns.length - 1}
+										<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+										<div
+											class="gutter"
+											class:matched={adjustingColumns && columnsMatch(view.layout.columns)}
+											role="separator"
+											aria-orientation="vertical"
+											aria-label="Largeur des colonnes {c + 1} et {c +
+												2}. Flèches gauche et droite."
+											aria-valuenow={parseFloat(view.layout.columns[c]) || 0}
+											tabindex="0"
+											onpointerdown={(event) => dragGutter(event, c)}
+											onkeydown={(event) => keyGutter(event, c)}
+											onblur={() => (adjustingColumns = false)}
+										></div>
+									{/if}
+								</div>
+								{#if column.band}
+									<div class="band" style="--c:{c + 1};--span:{column.band.span}">
+										{@render slotCard(column.band, false, i === current)}
+									</div>
+								{/if}
 							{/each}
-						</div>
-					{/if}
-					{#if editing && c < columns.length - 1}
-						<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-						<div
-							class="gutter"
-							class:matched={adjustingColumns && columnsMatch(liveLayout.columns)}
-							role="separator"
-							aria-orientation="vertical"
-							aria-label="Largeur des colonnes {c + 1} et {c + 2}. Flèches gauche et droite."
-							aria-valuenow={parseFloat(liveLayout.columns[c]) || 0}
-							tabindex="0"
-							onpointerdown={(event) => dragGutter(event, c)}
-							onkeydown={(event) => keyGutter(event, c)}
-							onblur={() => (adjustingColumns = false)}
-						></div>
-					{/if}
-				</div>
-				{#if column.band}
-					<div class="band" style="--c:{c + 1};--span:{column.band.span}">
-						{@render slotCard(column.band, false)}
+						{/if}
 					</div>
-				{/if}
-			{/each}
+				{/each}
+			</div>
 		</main>
 	</div>
 
 	<AlertTab {incidents} {now} {appearance} onsee={seeIncidents} />
 
 	{#if editing}
+		<TabChooser
+			tabs={chosenTabs}
+			available={data.edit.available}
+			ontoggle={(type) => {
+				const index = chosenTabsIndex;
+				if (index !== -1) draft[scope] = toggleTab(draft[scope], index, type);
+				poll(type);
+			}}
+			onmove={(type, delta) => {
+				const index = chosenTabsIndex;
+				if (index !== -1) draft[scope] = moveTab(draft[scope], index, type, delta);
+			}}
+		/>
 		<TopologyDetect
 			onsave={async (topology) => {
 				const failure = await postEdits({ topology });
@@ -921,8 +1267,15 @@
 			onremovecolumn={() => updateDraft(removeLastColumn)}
 			onmobile={(type, delta) => (draft.mobile = moveInOrder(draft.mobile, type, delta))}
 			onseverity={(kind, id, severity) => (severities[kind][id] = severity)}
-			oncancel={() => (draft = null)}
+			oncancel={stopEditing}
 			onsave={saveLayout}
+			{desks}
+			{current}
+			onselectdesk={goToDesk}
+			onadddesk={addDesk}
+			onrenamedesk={renameDesk}
+			onmovedesk={moveDesk}
+			onremovedesk={removeDesk}
 		/>
 	{/if}
 
@@ -999,15 +1352,49 @@
 		color: var(--color-bright);
 	}
 	/* Cible du lien d'évitement : le focus y passe sans encadrer tout le tableau. */
-	.desk:focus {
+	.viewport:focus {
 		outline: none;
+	}
+	/* Au repos, un seul desk : la page se comporte comme s'il était seul. Pendant le glissement, les
+	   deux desks concernés se tiennent côte à côte, le temps du trajet. */
+	.viewport {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		margin-inline: -1.25rem;
+	}
+	.viewport.clipped {
+		overflow: hidden;
+	}
+	.track {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+	}
+	.track.sliding {
+		flex-direction: row;
+		width: 200%;
+	}
+	.track.sliding > .desk {
+		flex: 0 0 50%;
+	}
+	.desk.off {
+		display: none;
 	}
 	.desk {
 		flex: 1;
+		min-width: 0;
+		padding-inline: 1.25rem;
 		display: grid;
 		grid-template-columns: var(--grid-columns);
 		grid-template-rows: minmax(0, 1fr) auto;
 		gap: 1rem;
+	}
+	/* Sans bandeau, la rangée du bas n'existe pas : son écart fausserait la grille d'autant. */
+	.desk:not(:has(> .band)) {
+		grid-template-rows: minmax(0, 1fr);
 	}
 	/* En édition, la barre recouvre l'en-tête et les commandes ont besoin de place dans les cartes. */
 	.desk.editing .slot {
@@ -1020,7 +1407,7 @@
 		background-image:
 			linear-gradient(rgb(255 255 255 / 0.09) 1px, transparent 1px),
 			linear-gradient(90deg, rgb(255 255 255 / 0.09) 1px, transparent 1px);
-		background-size: 2rem 2rem;
+		background-size: 2rem var(--cell, 2rem);
 	}
 	/* L'emplacement de la carte attrapée : blanc, seul à trancher sur tous les thèmes. */
 	.slot.placeholder {
@@ -1111,10 +1498,6 @@
 		flex: var(--grow, 1) 1 0;
 		min-height: 12rem;
 	}
-	/* Le bloc central n'est jamais coupé : s'il manque de la hauteur, la page défile. */
-	.slot.center {
-		min-height: min-content;
-	}
 	/* Prend la place libre sans jamais passer sous la hauteur de son contenu. */
 	.slot.grow {
 		flex: 1 0 auto;
@@ -1129,23 +1512,43 @@
 		grid-template-columns: minmax(0, 1fr);
 	}
 
-	/* Hauteur imposée, en cases. Le dernier rem rattrape l'écart entre deux cartes : un empilement de
+	/* Hauteur imposée, en cases de la grille partagée (--cell). Le dernier rem rattrape l'écart entre deux cartes : un empilement de
 	   cartes réglées reste calé sur la grille. La carte devient un conteneur pour adapter son contenu. */
 	@media (min-width: 1181px) {
 		.slot.sized {
 			flex: none;
-			height: calc(var(--h) * 2rem - 1rem);
+			height: calc(var(--h) * var(--cell, 2rem) - 1rem);
 			min-height: 0;
 			container: card / size;
 		}
+		/* Une rangée prend la hauteur de sa plus haute carte, et ses cartes la remplissent. */
+		.fit {
+			flex: none;
+			height: calc(var(--h) * var(--cell, 2rem) - 1rem);
+		}
+		.fit > .slot.sized {
+			height: auto;
+		}
 		.row > .slot.sized {
 			flex: 1 1 0;
+		}
+		.bottom.fit {
+			grid-template-rows: minmax(0, 1fr);
+		}
+
+		/* Les cartes sans hauteur réglée s'arrondissent à la case supérieure : leurs bords tombent en face
+		   de ceux des autres colonnes. Sans calc-size (Firefox, Safari), elles gardent leur hauteur. */
+		.column > .slot:not(.fill, .sized, .grow),
+		.band > .slot:not(.sized),
+		.row:not(.fit, .fill),
+		.bottom:not(.fit) {
+			height: calc-size(auto, round(up, size + 1rem, var(--cell, 2rem)) - 1rem);
 		}
 	}
 
 	/* Sous 1180 px : une seule colonne qui défile, dans l'ordre mobile de la config. */
 	@media (max-width: 1180px) {
-		.desk {
+		.desk:not(.off) {
 			display: flex;
 			flex-direction: column;
 		}

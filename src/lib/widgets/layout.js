@@ -1,18 +1,18 @@
-import { CENTER_TYPES, MIN_HEIGHTS } from './types.js';
+import { DEFAULT_TABS, FIRST_DESK_ID, FIRST_DESK_NAME, MIN_HEIGHTS } from './types.js';
 
 /**
- * @typedef {{ type: string, col: number, row?: 'bottom', span?: number, grow?: number, height?: number, beside?: boolean, center?: boolean, options?: Record<string, unknown> }} SlotConfig
+ * @typedef {{ type: string, id?: string, tabs?: string[], col: number, row?: 'bottom', span?: number, grow?: number, height?: number, beside?: boolean, options?: Record<string, unknown> }} SlotConfig
  * @typedef {{ columns: string[], widgets: SlotConfig[], mobile: string[] }} LayoutConfig
- * @typedef {{ type: string, options: Record<string, unknown>, order: number, center: boolean, index: number, key: string, grow: number, height: number | null, span: number, beside: boolean }} Slot
+ * @typedef {{ type: string, options: Record<string, any>, order: number, index: number, key: string, grow: number, height: number | null, span: number, beside: boolean }} Slot
  * @typedef {{ main: Slot[], bottom: Slot[], band: Slot | null, covered: boolean }} Column
  */
 
 /**
  * Identité d'un widget dans une disposition, stable quand il change de place.
- * @param {{ type: string, center?: boolean }} widget
+ * @param {{ type: string, id?: string }} widget
  */
 export function slotKey(widget) {
-	return `${widget.type}|${widget.center === false ? 'seule' : 'bloc'}`;
+	return widget.id ? `${widget.type}|${widget.id}` : widget.type;
 }
 
 /**
@@ -32,14 +32,46 @@ export function groupRows(slots) {
 }
 
 /**
- * Disposition desktop de la config, avec l'ordre d'empilement mobile.
- * @param {any} config
- * @param {boolean} [wide] Grand écran : sa disposition, si la config en a une.
- * @returns {LayoutConfig}
+ * Les desks de la config, le premier d'abord. Une config sans `desks` en a un seul.
+ * @param {any} layouts `layouts` de la config
+ * @returns {{ id: string, name: string, desktop: { columns: string[], widgets: SlotConfig[] }, wide: { columns: string[], widgets: SlotConfig[] } | null }[]}
  */
-export function toLayout(config, wide = false) {
-	const chosen = (wide && config.layouts.wide) || config.layouts.desktop;
-	return { ...chosen, mobile: config.layouts.mobile?.widgets ?? [] };
+export function toDesks(layouts) {
+	/** @param {any} layout */
+	const plain = (layout) => ({ columns: layout.columns, widgets: layout.widgets });
+	return [
+		{
+			id: FIRST_DESK_ID,
+			name: layouts.desktop.name ?? FIRST_DESK_NAME,
+			desktop: plain(layouts.desktop),
+			wide: layouts.wide ? plain(layouts.wide) : null
+		},
+		...(layouts.desks ?? []).map((/** @type {any} */ desk, /** @type {number} */ i) => ({
+			id: desk.id ?? `desk-${i + 2}`,
+			name: desk.name,
+			desktop: plain(desk),
+			wide: desk.wide ? plain(desk.wide) : null
+		}))
+	];
+}
+
+/**
+ * Types de widgets affichés quelque part : sur tous les desks, onglets compris.
+ * @param {ReturnType<typeof toDesks>} desks
+ * @param {import('#lib/theme/appearance.js').Appearance} appearance
+ * @returns {string[]}
+ */
+export function placedTypes(desks, appearance) {
+	const layouts = desks.flatMap((desk) => [desk.desktop, ...(desk.wide ? [desk.wide] : [])]);
+	return layouts.flatMap((layout) =>
+		resolveLayout({ ...layout, mobile: [] }, appearance)
+			.flatMap((column) => [
+				...column.main,
+				...column.bottom,
+				...(column.band ? [column.band] : [])
+			])
+			.flatMap((slot) => (slot.type === 'tabs' ? slot.options.tabs : [slot.type]))
+	);
 }
 
 /**
@@ -51,7 +83,7 @@ export function gridColumns(columns) {
 }
 
 /**
- * Applique les choix de blocs à une disposition : bloc central, widgets masqués,
+ * Applique les choix de blocs à une disposition : cartes à onglets, widgets masqués,
  * calendrier à la place du terminal, ordre d'empilement sur mobile.
  * @param {LayoutConfig} layout
  * @param {import('#lib/theme/appearance.js').Appearance} appearance
@@ -59,7 +91,6 @@ export function gridColumns(columns) {
  */
 export function resolveLayout(layout, appearance) {
 	const {
-		center,
 		centerBlock,
 		servicesXl,
 		serviceSort,
@@ -76,15 +107,15 @@ export function resolveLayout(layout, appearance) {
 
 	for (const [index, slot] of layout.widgets.entries()) {
 		let { type } = slot;
+		/** @type {Record<string, any>} */
 		const options = { ...slot.options };
-		let isCenter = false;
 
 		if (type === 'counters' && !counters) continue;
 		if (type === 'cameras' && !cameras) continue;
-		if (CENTER_TYPES.includes(type) && slot.center !== false) {
+		if (type === 'tabs') {
 			if (!centerBlock) continue;
-			type = center;
-			isCenter = true;
+			options.tabs = slot.tabs?.length ? slot.tabs : DEFAULT_TABS;
+			options.inner = { traffic: { range: trafficRange } };
 		}
 		if (type === 'services') {
 			options.xl = servicesXl;
@@ -94,7 +125,7 @@ export function resolveLayout(layout, appearance) {
 		if (type === 'node') options.chart = metricStyle === 'chart';
 		if (type === 'traffic') options.range = trafficRange;
 		if (type === 'terminal') options.hide = terminalHide;
-		// Services agrandis et bloc central ensemble : les compteurs cèdent de la hauteur.
+		// Services agrandis et carte à onglets ensemble : les compteurs cèdent de la hauteur.
 		if (type === 'counters') options.compact = servicesXl && centerBlock;
 		if (type === 'terminal' && !terminal) type = 'calendar';
 
@@ -106,7 +137,6 @@ export function resolveLayout(layout, appearance) {
 			type,
 			options,
 			order,
-			center: isCenter,
 			index,
 			key: slotKey(slot),
 			grow: slot.grow ?? 1,
@@ -133,4 +163,16 @@ export function resolveLayout(layout, appearance) {
 		}
 	}
 	return columns;
+}
+
+/**
+ * Côté réel d'une case de hauteur. L'écran fait rarement un nombre exact de cases : on en prend le
+ * nombre le plus proche et on répartit l'écart, pour que la grille tombe juste en haut comme en bas.
+ * @param {number} available Hauteur disponible pour les cartes.
+ * @param {number} cellTarget Côté visé d'une case.
+ * @param {number} gap Écart entre deux cartes.
+ */
+export function gridCell(available, cellTarget, gap) {
+	const rows = Math.max(1, Math.round((available + gap) / cellTarget));
+	return (available + gap) / rows;
 }

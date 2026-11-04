@@ -34,7 +34,7 @@ l'adresse et la charge de cet invité, qui n'apparaît alors qu'une fois.
 | `storage` | Stockage | plein, troisième couleur |
 | `mount` | Stockage | fin, gris |
 | `backup` | Stockage | pointillé, discret |
-| `vpn` | Sortant | tirets, couleur secondaire |
+| `vpn` | Sortant (`views: [entrant]` pour ce qui rentre) | tirets, couleur secondaire |
 | `mqtt`, `rtsp`, `other` | Maison | fin, gris |
 
 Le DNS répond à une question, il ne transporte pas le trafic : deux liens distincts, `clients → dns`
@@ -53,7 +53,7 @@ gauche, hôte et invités au centre, stockage et sorties à droite, appareils de
 | `caddy.total` | Octets de tous les sites | Caddy, `metrics { per_host }` |
 | `caddy.host.<nom>` | Octets d'un site | idem |
 | `caddy.target` | Sites dont le service pointe vers la cible du lien | idem + section `services` |
-| `qbittorrent.speed` | Débit total en cours | qBittorrent `/api/v2/transfer/info` |
+| `qbittorrent.down`, `qbittorrent.up` | Débit reçu et envoyé en cours | qBittorrent `/api/v2/transfer/info` |
 | `plex.lan`, `plex.wan` | Bande passante des flux | Tautulli `get_activity` |
 
 Caddy compte une réponse quand elle se termine : un long flux (vidéo, WebSocket) ne s'y voit qu'à sa

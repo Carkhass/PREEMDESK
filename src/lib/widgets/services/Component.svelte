@@ -1,4 +1,5 @@
 <script>
+	import { glitchCard } from '#lib/fx/glitch.js';
 	import { marquee } from '#lib/fx/marquee.js';
 	import { fitRange, polylinePoints } from '#lib/format.js';
 	import Panel from '#lib/ui/Panel.svelte';
@@ -34,6 +35,15 @@
 
 	/** Groupe affiché, tous par défaut. @type {string | null} */
 	let group = $state(null);
+
+	/**
+	 * @param {MouseEvent} event
+	 * @param {string | null} next
+	 */
+	function chooseGroup(event, next) {
+		if (next !== group) glitchCard(/** @type {Element} */ (event.currentTarget));
+		group = next;
+	}
 
 	// Seuls les groupes réellement utilisés servent de filtre. Une recherche voit tous les services.
 	const groups = $derived(
@@ -122,21 +132,23 @@
 		<p class="m-0 py-2 font-mono text-data text-label">Aucun service dans cette rubrique.</p>
 	{/if}
 
-	<div class="groups mt-auto" role="group" aria-label="Filtrer les services par groupe">
+	<div class="cw-chain groups mt-auto" role="group" aria-label="Filtrer les services par groupe">
 		<button
 			type="button"
-			class="cw-card-action"
+			class="cw-chain-item"
 			aria-pressed={group === null}
-			onclick={() => (group = null)}>TOUS</button
+			onclick={(event) => chooseGroup(event, null)}>TOUS</button
 		>
 		{#each groups as item (item.id)}
 			<button
 				type="button"
-				class="cw-card-action group"
+				class="cw-chain-item group"
+				style="--chain-on:{item.color}"
 				aria-pressed={group === item.id}
-				onclick={() => (group = group === item.id ? null : item.id)}
+				onclick={(event) => chooseGroup(event, group === item.id ? null : item.id)}
 			>
-				<span class="cw-square" style="--c:{item.color}"></span>{item.label}
+				<span class="cw-square" style="--c:{group === item.id ? '#000' : item.color}"
+				></span>{item.label}
 			</button>
 		{/each}
 	</div>
@@ -158,10 +170,7 @@
 	}
 	/* Le code couleur sert aussi de filtre : une seule rangée pour les deux rôles. */
 	.groups {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.25rem;
-		margin-left: -0.6rem;
+		align-self: flex-start;
 	}
 	.group {
 		display: inline-flex;

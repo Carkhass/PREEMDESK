@@ -1,4 +1,4 @@
-import { MAX_HEIGHT, MIN_HEIGHTS } from './types.js';
+import { DEFAULT_TABS, MAX_HEIGHT, MIN_HEIGHTS } from './types.js';
 
 /**
  * Opérations du mode édition : chacune rend une nouvelle disposition, sans toucher à l'ancienne.
@@ -185,17 +185,84 @@ export function removeWidget(layout, index) {
  * Ajoute un widget en haut de la dernière colonne, où il se voit sans décaler la grande carte.
  * @param {EditableLayout} layout
  * @param {string} type
- * @param {boolean} [center] `false` : carte seule, hors du bloc central.
  * @returns {EditableLayout}
  */
-export function addWidget(layout, type, center) {
+export function addWidget(layout, type) {
 	const col = layout.columns.length;
-	const widget = { type, col, ...(center === false ? { center } : {}) };
+	/** @type {SlotConfig} */
+	const widget = { type, col };
+	// Une carte à onglets peut se répéter : chacune garde son identité quand on la déplace.
+	if (type === 'tabs') {
+		const taken = new Set(layout.widgets.map((other) => other.id));
+		let rank = layout.widgets.filter((other) => other.type === 'tabs').length + 1;
+		while (taken.has(`tabs-${rank}`)) rank += 1;
+		widget.id = `tabs-${rank}`;
+		widget.tabs = [...DEFAULT_TABS];
+	}
 	const at = layout.widgets.findIndex((other) => other.col === col && !other.row);
 	const position = at === -1 ? layout.widgets.length : at;
 	return {
 		...layout,
 		widgets: [...layout.widgets.slice(0, position), widget, ...layout.widgets.slice(position)]
+	};
+}
+
+/**
+ * Ajoute ou retire un onglet. Une carte à onglets en garde toujours au moins un.
+ * @param {EditableLayout} layout
+ * @param {number} index
+ * @param {string} type
+ * @returns {EditableLayout}
+ */
+export function toggleTab(layout, index, type) {
+	const widget = layout.widgets[index];
+	if (!widget) return layout;
+	const tabs = widget.tabs ?? DEFAULT_TABS;
+	const next = tabs.includes(type) ? tabs.filter((tab) => tab !== type) : [...tabs, type];
+	if (!next.length) return layout;
+	const widgets = [...layout.widgets];
+	widgets[index] = { ...widget, tabs: next };
+	return { ...layout, widgets };
+}
+
+/**
+ * Change la place d'un onglet dans sa carte.
+ * @param {EditableLayout} layout
+ * @param {number} index
+ * @param {string} type
+ * @param {-1 | 1} delta
+ * @returns {EditableLayout}
+ */
+export function moveTab(layout, index, type, delta) {
+	const widget = layout.widgets[index];
+	if (!widget) return layout;
+	const tabs = moveInOrder(widget.tabs ?? DEFAULT_TABS, type, delta);
+	const widgets = [...layout.widgets];
+	widgets[index] = { ...widget, tabs };
+	return { ...layout, widgets };
+}
+
+/**
+ * Un desk neuf : les colonnes du premier, avec ce qui sert partout, les alertes et le terminal.
+ * @param {string[]} columns
+ * @param {string[]} takenIds
+ * @param {number} number Numéro à afficher.
+ */
+export function newDesk(columns, takenIds, number) {
+	let rank = number;
+	while (takenIds.includes(`desk-${rank}`)) rank += 1;
+	const col = columns.length;
+	return {
+		id: `desk-${rank}`,
+		name: `DESK ${number}`,
+		desktop: {
+			columns: [...columns],
+			widgets: [
+				{ type: 'alerts', col },
+				{ type: 'terminal', col }
+			]
+		},
+		wide: null
 	};
 }
 

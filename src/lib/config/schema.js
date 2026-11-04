@@ -1,7 +1,7 @@
 import { LENSES, LINK_KINDS, NODE_KINDS } from '#lib/providers/graph.js';
 import * as v from 'valibot';
 import { CHOICES, RANGES } from '#lib/theme/appearance.js';
-import { WIDGET_TYPES } from '#lib/widgets/types.js';
+import { TAB_TYPES, WIDGET_TYPES } from '#lib/widgets/types.js';
 
 const range = (/** @type {string} */ key) =>
 	v.pipe(v.number(), v.minValue(RANGES[key][0]), v.maxValue(RANGES[key][1]));
@@ -21,7 +21,6 @@ const Appearance = v.partial(
 		logoGlitch: range('logoGlitch'),
 		trafficRange: choice('trafficRange'),
 		terminalHide: v.pipe(v.string(), v.regex(/^[\p{L},]*$/u)),
-		center: choice('center'),
 		serviceSort: choice('serviceSort'),
 		metricStyle: choice('metricStyle'),
 		gaugeStyle: choice('gaugeStyle'),
@@ -68,6 +67,10 @@ const Service = v.object({
 	severity: Severity
 });
 
+const DeskId = v.pipe(v.string(), v.regex(/^[a-z0-9-]{1,32}$/));
+const DeskName = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(24));
+const TabList = v.pipe(v.array(v.picklist(TAB_TYPES)), v.minLength(1));
+
 const Widget = v.object({
 	type: v.picklist(WIDGET_TYPES),
 	col: v.pipe(v.number(), v.integer(), v.minValue(1)),
@@ -80,8 +83,10 @@ const Widget = v.object({
 	height: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
 	// À côté de la carte précédente, sur la même rangée.
 	beside: v.optional(v.boolean()),
-	// `false` : un type du bloc central devient une carte seule, sans onglets.
-	center: v.optional(v.boolean()),
+	// Identité d'une carte qui peut se répéter, comme une carte à onglets.
+	id: v.optional(DeskId),
+	// Carte à onglets : les widgets qu'elle contient, dans l'ordre.
+	tabs: v.optional(TabList),
 	refresh: v.optional(v.pipe(v.number(), v.minValue(1))),
 	options: v.optional(v.record(v.string(), v.unknown()))
 });
@@ -130,6 +135,7 @@ const Topology = v.pipe(
 );
 
 const Layout = v.object({
+	name: v.optional(DeskName),
 	columns: v.pipe(v.array(v.string()), v.minLength(1)),
 	widgets: v.array(Widget)
 });
@@ -178,12 +184,31 @@ export const ConfigSchema = v.object({
 		desktop: Layout,
 		// Disposition à partir de 2400 px de large ; sans elle, celle de bureau s'applique.
 		wide: v.optional(Layout),
-		mobile: v.optional(v.object({ widgets: v.array(v.string()) }), { widgets: [] })
+		mobile: v.optional(v.object({ widgets: v.array(v.string()) }), { widgets: [] }),
+		// Les desks après le premier, qui reste `desktop` : on passe de l'un à l'autre en glissant.
+		desks: v.optional(
+			v.pipe(
+				v.array(
+					v.object({
+						id: v.optional(DeskId),
+						name: DeskName,
+						columns: v.pipe(v.array(v.string()), v.minLength(1)),
+						widgets: v.array(Widget),
+						wide: v.optional(Layout)
+					})
+				),
+				v.check(
+					(desks) => new Set(desks.map((desk) => desk.id).filter(Boolean)).size === desks.filter((desk) => desk.id).length,
+					'deux desks portent le même id'
+				)
+			)
+		)
 	})
 });
 
 const SeverityValue = v.picklist(['critique', 'alerte', 'info']);
 const EditedLayout = v.object({
+	name: v.optional(DeskName),
 	columns: v.pipe(
 		v.array(v.pipe(v.string(), v.regex(/^(1fr|\d+(\.\d+)?rem)$/))),
 		v.minLength(1),
@@ -199,7 +224,8 @@ const EditedLayout = v.object({
 				grow: v.optional(v.pipe(v.number(), v.minValue(1), v.maxValue(10))),
 				height: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100))),
 				beside: v.optional(v.boolean()),
-				center: v.optional(v.boolean())
+				id: v.optional(DeskId),
+				tabs: v.optional(TabList)
 			})
 		),
 		v.maxLength(40)
@@ -213,7 +239,20 @@ export const EditsSchema = v.object({
 		v.object({
 			desktop: v.optional(EditedLayout),
 			wide: v.optional(v.nullable(EditedLayout)),
-			mobile: v.optional(v.pipe(v.array(v.picklist(WIDGET_TYPES)), v.maxLength(40)))
+			mobile: v.optional(v.pipe(v.array(v.picklist(WIDGET_TYPES)), v.maxLength(40))),
+			desks: v.optional(
+				v.pipe(
+					v.array(
+						v.object({
+							...EditedLayout.entries,
+							id: DeskId,
+							name: DeskName,
+							wide: v.optional(EditedLayout)
+						})
+					),
+					v.maxLength(12)
+				)
+			)
 		})
 	),
 	appearance: v.optional(Appearance),

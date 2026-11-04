@@ -352,7 +352,8 @@ function sources() {
 			/** @type {Record<string, number | null>} */
 			const measures = {
 				'caddy.total': rates('caddy.total', metrics?.total),
-				'qbittorrent.speed': speed,
+				'qbittorrent.down': speed?.down ?? null,
+				'qbittorrent.up': speed?.up ?? null,
 				'plex.lan': plex?.bandwidth?.lan ?? null,
 				'plex.wan': plex?.bandwidth?.wan ?? null
 			};

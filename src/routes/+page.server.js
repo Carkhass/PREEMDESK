@@ -3,18 +3,15 @@ import { canEditConfig, getConfig } from '#lib/config/load.server.js';
 import { severityOf } from '#lib/providers/alerts.js';
 import { availableWidgets, fetchWidgets, refreshIntervals } from '#lib/providers/index.server.js';
 import { DEFAULTS, parseAppearance } from '#lib/theme/appearance.js';
-import { resolveLayout, toLayout } from '#lib/widgets/layout.js';
+import { placedTypes, toDesks } from '#lib/widgets/layout.js';
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ url, cookies }) {
 	const { config, revision, errors } = getConfig();
 	const appearanceDefaults = { ...DEFAULTS, ...config.appearance };
 	const appearance = parseAppearance(url.searchParams, appearanceDefaults);
-	const types = [false, true].flatMap((wide) =>
-		resolveLayout(toLayout(config, wide), appearance).flatMap((c) =>
-			[...c.main, ...c.bottom, ...(c.band ? [c.band] : [])].map((slot) => slot.type)
-		)
-	);
+	const desks = toDesks(config.layouts);
+	const types = placedTypes(desks, appearance);
 	const offline = new Set((url.searchParams.get('offline') ?? '').split(',').filter(Boolean));
 
 	// Seuls des champs choisis partent au navigateur, jamais `config.providers`.
@@ -24,10 +21,11 @@ export async function load({ url, cookies }) {
 		appearance,
 		appearanceDefaults,
 		layouts: {
-			desktop: config.layouts.desktop,
-			wide: config.layouts.wide ?? null,
+			desks,
 			mobile: config.layouts.mobile?.widgets ?? []
 		},
+		// Desk demandé par l'adresse, pour l'afficher dès le premier rendu.
+		deskId: url.searchParams.get('desk'),
 		// Retenu d'une visite à l'autre : le grand écran n'a pas à clignoter au chargement.
 		wideHint: cookies.get('preemdesk-wide') === '1',
 		edit: {

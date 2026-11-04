@@ -1,4 +1,5 @@
 <script>
+	import { glitchCard } from '#lib/fx/glitch.js';
 	import Panel from '#lib/ui/Panel.svelte';
 	import { layoutColumns, lensLinks } from './layout.js';
 	import { routeLinks } from './route.js';
@@ -16,6 +17,7 @@
 	/** @type {Record<string, string>} */
 	const LENS_TITLES = {
 		acces: 'ACCÈS',
+		entrant: 'ENTRANT',
 		stockage: 'STOCKAGE',
 		sortant: 'SORTANT',
 		maison: 'MAISON',
@@ -58,6 +60,7 @@
 	});
 	/** @param {string} id */
 	function choose(id) {
+		if (id !== lens) glitchCard(stage ?? null);
 		wanted = id;
 		try {
 			localStorage.setItem(STORAGE_KEY, id);
@@ -125,11 +128,11 @@
 <Panel tag="FLUX // {LENS_TITLES[lens] ?? 'RÉSEAU'}" {status} hasData={!!data} {tabs}>
 	{#snippet aside()}
 		{#if lenses.length > 1}
-			<div class="flex flex-wrap justify-end" role="group" aria-label="Vue du flux">
+			<div class="cw-chain justify-end" role="group" aria-label="Vue du flux">
 				{#each lenses as id (id)}
 					<button
 						type="button"
-						class="cw-card-action"
+						class="cw-chain-item"
 						aria-pressed={lens === id}
 						onclick={() => choose(id)}>{LENS_TITLES[id] ?? id}</button
 					>

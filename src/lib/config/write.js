@@ -1,12 +1,18 @@
 import { parseDocument, isMap, isSeq } from 'yaml';
+import { FIRST_DESK_NAME } from '#lib/widgets/types.js';
 
 /**
  * Modifications que l'interface a le droit de demander. Rien d'autre n'est écrit : ni les sources,
  * ni leurs adresses, ni leurs clés.
- * @typedef {{ type: string, col: number, row?: 'bottom', span?: number, grow?: number, height?: number, beside?: boolean, center?: boolean }} EditedWidget
- * @typedef {{ columns: string[], widgets: EditedWidget[] }} EditedLayout
+ * @typedef {{ type: string, id?: string, tabs?: string[], col: number, row?: 'bottom', span?: number, grow?: number, height?: number, beside?: boolean }} EditedWidget
+ * @typedef {{ name?: string, columns: string[], widgets: EditedWidget[] }} EditedLayout
  * @typedef {{
- *   layouts?: { desktop?: EditedLayout, wide?: EditedLayout | null, mobile?: string[] },
+ *   layouts?: {
+ *     desktop?: EditedLayout,
+ *     wide?: EditedLayout | null,
+ *     mobile?: string[],
+ *     desks?: (EditedLayout & { id: string, name: string, wide?: EditedLayout })[]
+ *   },
  *   appearance?: Record<string, string | number | boolean>,
  *   topology?: { nodes: Record<string, any>[], links: Record<string, any>[] },
  *   severities?: { services?: Record<string, string>, providers?: Record<string, string> }
@@ -14,40 +20,45 @@ import { parseDocument, isMap, isSeq } from 'yaml';
  */
 
 /** Champs de placement : les autres (`options`, `refresh`) restent tels que dans le fichier. */
-const PLACEMENT = ['col', 'row', 'span', 'grow', 'height', 'beside', 'center'];
+const PLACEMENT = ['col', 'row', 'span', 'grow', 'height', 'beside', 'id', 'tabs'];
 
 /**
- * Identifie un widget : le bloc central et une carte du même type détachée sont distincts.
+ * Identifie un widget : plusieurs cartes à onglets se distinguent par leur `id`.
  * @param {string} type
- * @param {boolean | undefined} center
+ * @param {string | undefined} id
  */
-const widgetKey = (type, center) => `${type}|${center === false ? 'seule' : 'bloc'}`;
+const widgetKey = (type, id) => (id ? `${type}|${id}` : type);
 
 /**
  * Réécrit la liste des widgets en réutilisant leurs nœuds YAML : commentaires et options suivent.
  * @param {import('yaml').Document} doc
- * @param {string} name
+ * @param {(string | number)[]} path
  * @param {EditedLayout} layout
  */
-function writeLayout(doc, name, layout) {
-	doc.setIn(['layouts', name, 'columns'], doc.createNode(layout.columns, { flow: true }));
-	const current = doc.getIn(['layouts', name, 'widgets'], true);
+function writeLayout(doc, path, layout) {
+	if (layout.name && (layout.name !== FIRST_DESK_NAME || doc.hasIn([...path, 'name']))) {
+		doc.setIn([...path, 'name'], layout.name);
+	}
+	doc.setIn([...path, 'columns'], doc.createNode(layout.columns, { flow: true }));
+	const current = doc.getIn([...path, 'widgets'], true);
 	const existing = new Map();
 	if (isSeq(current)) {
 		for (const item of current.items) {
 			if (isMap(item)) {
 				existing.set(
-					widgetKey(String(item.get('type')), /** @type {boolean | undefined} */ (item.get('center'))),
+					widgetKey(String(item.get('type')), /** @type {string | undefined} */ (item.get('id'))),
 					item
 				);
 			}
 		}
 	}
 	const items = layout.widgets.map((widget) => {
-		const key = widgetKey(widget.type, widget.center);
+		const key = widgetKey(widget.type, widget.id);
 		const node = /** @type {any} */ (
 			existing.get(key) ?? doc.createNode({ type: widget.type }, { flow: true })
 		);
+		// Ancien réglage du bloc central : il n'a plus de sens.
+		node.delete('center');
 		for (const field of PLACEMENT) {
 			const value = /** @type {any} */ (widget)[field];
 			// Les valeurs par défaut restent implicites : le fichier ne se charge pas pour rien.
@@ -55,9 +66,9 @@ function writeLayout(doc, name, layout) {
 				value === undefined ||
 				(field === 'span' && value === 1) ||
 				(field === 'grow' && value === 1) ||
-				(field === 'beside' && !value) ||
-				(field === 'center' && value !== false);
+				(field === 'beside' && !value);
 			if (implicit) node.delete(field);
+			else if (field === 'tabs') node.set(field, doc.createNode(value, { flow: true }));
 			else node.set(field, value);
 		}
 		return node;
@@ -66,8 +77,45 @@ function writeLayout(doc, name, layout) {
 	else {
 		const seq = /** @type {any} */ (doc.createNode([]));
 		seq.items = items;
-		doc.setIn(['layouts', name, 'widgets'], seq);
+		doc.setIn([...path, 'widgets'], seq);
 	}
+}
+
+/**
+ * Réécrit les desks après le premier. Un desk garde son nœud YAML par son `id` : ses commentaires
+ * et les options de ses cartes le suivent, même s'il change de place ou de nom.
+ * @param {import('yaml').Document} doc
+ * @param {NonNullable<NonNullable<ConfigEdits['layouts']>['desks']>} desks
+ */
+function writeDesks(doc, desks) {
+	if (!desks.length) {
+		doc.deleteIn(['layouts', 'desks']);
+		return;
+	}
+	const current = doc.getIn(['layouts', 'desks'], true);
+	const existing = new Map();
+	if (isSeq(current)) {
+		for (const item of current.items) {
+			if (isMap(item)) existing.set(item.get('id'), item);
+		}
+	}
+	const items = desks.map((desk) => {
+		const node = /** @type {any} */ (existing.get(desk.id) ?? doc.createNode({ id: desk.id }));
+		node.set('name', desk.name);
+		return node;
+	});
+	if (isSeq(current)) /** @type {any} */ (current).items = items;
+	else {
+		const seq = /** @type {any} */ (doc.createNode([]));
+		seq.items = items;
+		doc.setIn(['layouts', 'desks'], seq);
+	}
+	desks.forEach((desk, i) => {
+		const path = ['layouts', 'desks', i];
+		writeLayout(doc, path, { columns: desk.columns, widgets: desk.widgets });
+		if (desk.wide) writeLayout(doc, [...path, 'wide'], desk.wide);
+		else doc.deleteIn([...path, 'wide']);
+	});
 }
 
 /**
@@ -102,8 +150,9 @@ export function applyEdits(text, edits) {
 	const doc = parseDocument(text);
 
 	const { layouts, appearance, severities, topology } = edits;
-	if (layouts?.desktop) writeLayout(doc, 'desktop', layouts.desktop);
-	if (layouts?.wide) writeLayout(doc, 'wide', layouts.wide);
+	if (layouts?.desktop) writeLayout(doc, ['layouts', 'desktop'], layouts.desktop);
+	if (layouts?.wide) writeLayout(doc, ['layouts', 'wide'], layouts.wide);
+	if (layouts?.desks) writeDesks(doc, layouts.desks);
 	if (layouts?.wide === null) doc.deleteIn(['layouts', 'wide']);
 	if (layouts?.mobile) {
 		doc.setIn(['layouts', 'mobile', 'widgets'], doc.createNode(layouts.mobile, { flow: true }));

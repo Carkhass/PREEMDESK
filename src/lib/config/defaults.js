@@ -17,7 +17,7 @@ export const CONFIG = {
 				{ type: 'storage', col: 1 },
 				{ type: 'counters', col: 2 },
 				{ type: 'services', col: 2 },
-				{ type: 'traffic', col: 2 },
+				{ type: 'tabs', col: 2, tabs: ['traffic', 'flow', 'releases'] },
 				{ type: 'plex-now', col: 2, row: /** @type {const} */ ('bottom') },
 				{ type: 'cameras', col: 2, row: /** @type {const} */ ('bottom') },
 				{ type: 'alerts', col: 3 },
@@ -25,6 +25,22 @@ export const CONFIG = {
 				{ type: 'network', col: 3 }
 			]
 		},
+		desks: [
+			{
+				id: 'reseau',
+				name: 'RÉSEAU',
+				columns: ['24rem', '1fr', '26rem'],
+				widgets: [
+					{ type: 'network', col: 1 },
+					{ type: 'guests', col: 1 },
+					{ type: 'storage', col: 1 },
+					{ type: 'topology', col: 2, height: 18 },
+					{ type: 'flow', col: 2 },
+					{ type: 'alerts', col: 3 },
+					{ type: 'terminal', col: 3 }
+				]
+			}
+		],
 		// Sur mobile, ce qui demande une action passe avant le reste.
 		mobile: {
 			widgets: [
@@ -34,10 +50,9 @@ export const CONFIG = {
 				'guests',
 				'terminal',
 				'calendar',
-				'traffic',
-				'flow',
+				'tabs',
 				'topology',
-				'releases',
+				'flow',
 				'storage',
 				'network',
 				'counters',

@@ -55,7 +55,7 @@ export const LINK_KINDS = [
 	'rtsp',
 	'other'
 ];
-export const LENSES = ['acces', 'stockage', 'sortant', 'maison', 'tout'];
+export const LENSES = ['acces', 'entrant', 'stockage', 'sortant', 'maison', 'tout'];
 
 /** @type {Record<string, string>} */
 const LENS_OF_KIND = {
@@ -463,15 +463,25 @@ export function discoverGraph(found) {
 		});
 		if (from) {
 			const hasTorrents = found.vpn.clients.some((name) => /qbit/i.test(name));
+			const label = found.vpn.clients.slice(0, 2).join(', ');
 			links.push({
 				from,
 				to: 'vpn',
 				kind: 'vpn',
-				label: found.vpn.clients.slice(0, 2).join(', '),
-				...(hasTorrents ? { metric: 'qbittorrent.speed' } : {})
+				label,
+				...(hasTorrents ? { metric: 'qbittorrent.up' } : {})
+			});
+			links.push({
+				from: 'vpn',
+				to: from,
+				kind: 'vpn',
+				label,
+				views: ['entrant'],
+				...(hasTorrents ? { metric: 'qbittorrent.down' } : {})
 			});
 		}
 		links.push({ from: 'vpn', to: 'internet', kind: 'vpn' });
+		links.push({ from: 'internet', to: 'vpn', kind: 'vpn', views: ['entrant'] });
 	}
 
 	if (found.cameras?.count) {

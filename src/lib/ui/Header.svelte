@@ -15,7 +15,8 @@
 	 *   query: string,
 	 *   searchCount: number | null,
 	 *   onsearch: () => void,
-	 *   onedit?: () => void
+	 *   onedit?: () => void,
+	 *   nav?: import('svelte').Snippet
 	 * }}
 	 */
 	let {
@@ -30,7 +31,8 @@
 		query = $bindable(),
 		searchCount,
 		onsearch,
-		onedit
+		onedit,
+		nav
 	} = $props();
 
 	const GLYPHS = '!<>-_/[]{}=+*^?#01ABCDEFXYZ';
@@ -177,6 +179,8 @@
 			{/each}
 		</span>
 	</div>
+
+	{@render nav?.()}
 
 	{#if demoLabel}<span class="demo font-mono text-micro">{demoLabel}</span>{/if}
 

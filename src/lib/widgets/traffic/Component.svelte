@@ -126,7 +126,7 @@
 	});
 </script>
 
-<Panel tag="TRAFIC" {status} hasData={!!data} {tabs}>
+<Panel tag="CHARGE" {status} hasData={!!data} {tabs}>
 	{#snippet tagAction()}
 		<CardMenu id="traffic-range" label={range.label} title="Durée du graphique : {range.label}">
 			{#each RANGES as option (option.id)}

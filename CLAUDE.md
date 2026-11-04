@@ -20,7 +20,7 @@ est dans `docs/maquette/` : c'est la **référence visuelle**, pas du code à co
 2. **Aucune clé d'API ne part au navigateur.** Toutes les API (Proxmox, *arr, Plex…) sont
    appelées côté serveur ; le client ne reçoit que des données prêtes à afficher.
 3. **Modulaire** : tout bloc est un *widget* (composant + provider serveur) déclaré dans un
-   registre. La disposition est une grille décrite dans la config, **par résolution**.
+   registre. La disposition est une grille décrite dans la config, **par desk et par résolution**.
 4. **Pas de défilement en desktop** : la page tient sur un écran (1080p, 1440p, 4K) ;
    en dessous de ~1180 px, les colonnes s'empilent et la page défile (mobile).
 5. **Animations soignées mais sobres en CPU** (CSS d'abord, rAF ensuite, pas de lib lourde),
@@ -91,6 +91,7 @@ docs/
 | `calendar` | Sonarr/Radarr `calendar` |
 | `releases` (sorties sur 14 jours : films, séries, animés) | Sonarr/Radarr `calendar` |
 | `ticker` (bandeau NET//FEED) | flux d'événements |
+| `tabs` (carte à onglets choisis : charge, flux, sorties…) | les widgets qu'elle contient |
 
 ## Design system → `docs/design-system.md`
 
@@ -122,11 +123,12 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
 - **Gravité des alertes** — Chacun établit sa propre liste : un tag par module dans le YAML (critique,
   alerte simple, info), puis dans l'interface de réglages au P3.
 - **P3** — Mode édition : glisser-déposer, redimensionner, bibliothèque de widgets (dont `releases`
-  détaché du bloc central : la modularité est une des clés de l'interface),
+  en carte seule ou en onglet : la modularité est une des clés de l'interface),
   dispositions par résolution ; l'UI réécrit le YAML.
-- **Hauteur des cartes** — Option `height` en cases de la grille d'édition, avec une hauteur minimale par
-  type de carte pour éviter les micro-cartes. Une carte s'adapte d'abord à sa hauteur (anneaux du nœud,
+- **Hauteur des cartes** — Option `height` en cases d'une grille commune à toutes les colonnes (leurs bords tombent
+  en face), avec une hauteur minimale par type de carte pour éviter les micro-cartes. Une carte s'adapte d'abord à sa hauteur (anneaux du nœud,
   polices des compteurs, affiche de Plex), et défile seulement si son contenu ne peut plus rétrécir.
+- **Ordre des services** — Onglet « custom » dans `services` : réorganiser les services à la main, écrit dans le YAML.
 - **Après P3** — Vrai terminal (xterm.js, SSH côté serveur) : widget à part, désactivé par
   défaut, cibles déclarées en config, clés côté serveur, authentification obligatoire.
 - **Après P3 ou P4** — Assistant IA (à détailler), sollicité depuis un champ comme `jack in` ou un

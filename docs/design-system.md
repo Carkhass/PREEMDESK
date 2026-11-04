@@ -96,3 +96,15 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
   19.2 px (≥2400×1200, 1440p) · 28.8 px (≥3400×1950, 4K).
 - < 1180 px : une colonne, défilement. Mobile : anneaux sur une ligne, invités 3×2,
   lancement rapide 4 colonnes, mini-terminal, barre d'onglets en bas (maquette Mobile à aligner sur v0.4).
+
+## Onglets et filtres des cartes
+
+Toujours le style **Chaîne** (`cw-chain`, `cw-chain-item`) : des étiquettes emboîtées par leurs diagonales, à la place et à la
+taille de l'étiquette de titre. L'élément actif prend le fond de l'étiquette, ou sa propre couleur avec `--chain-on` (groupes
+de services). Un changement d'onglet, de filtre ou de desk déclenche le glitch de la carte. Les commandes qui ne filtrent
+rien (AGRANDIR, ORDRE, durée d'un graphique) gardent le filet de `cw-card-action`.
+
+## Grille
+
+Toutes les colonnes partagent la même case de hauteur (`--cell`), calculée pour que l'écran en contienne un nombre exact. Une
+carte réglée fait un nombre de cases ; les autres s'arrondissent à la case supérieure (`calc-size`, Chrome et Edge).

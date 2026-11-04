@@ -17,7 +17,6 @@ import { THEMES } from './themes.js';
  * @property {string} terminalHide Sources du terminal masquées, séparées par des virgules.
  * @property {'permanent' | 'state'} effects
  * @property {boolean} animations
- * @property {'traffic' | 'flow' | 'releases'} center
  * @property {boolean} servicesXl
  * @property {boolean} centerBlock
  * @property {'status' | 'config' | 'name'} serviceSort
@@ -50,7 +49,6 @@ export const DEFAULTS = {
 	terminalHide: '',
 	effects: 'permanent',
 	animations: true,
-	center: 'traffic',
 	servicesXl: false,
 	centerBlock: true,
 	serviceSort: 'status',
@@ -73,7 +71,6 @@ export const CHOICES = {
 	background: ['oled', 'crt', 'neon', 'retro'],
 	horizon: ['mountains', 'city'],
 	cards: ['holo', 'glass'],
-	center: ['traffic', 'flow', 'releases'],
 	trafficRange: ['1h', '12h', '24h', '1w', '1m', '1y'],
 	serviceSort: ['status', 'config', 'name'],
 	metricStyle: ['bars', 'chart'],

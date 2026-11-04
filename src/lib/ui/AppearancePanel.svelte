@@ -89,7 +89,7 @@
 						['chart', 'graphiques']
 					]
 				},
-				{ kind: 'toggle', key: 'centerBlock', label: 'Bloc central' },
+				{ kind: 'toggle', key: 'centerBlock', label: 'Cartes à onglets' },
 				{ kind: 'toggle', key: 'counters', label: 'Compteurs' },
 				{ kind: 'toggle', key: 'terminal', label: 'Terminal' },
 				{ kind: 'toggle', key: 'cameras', label: 'Caméras' }

@@ -1,4 +1,6 @@
 import { test } from 'node:test';
+import { moveTab, newDesk, toggleTab } from '#lib/widgets/edit.js';
+import { gridCell } from '#lib/widgets/layout.js';
 import * as v from 'valibot';
 import assert from 'node:assert/strict';
 import {
@@ -15,7 +17,14 @@ import {
 import { DEFAULTS, appearanceQuery, cardVars, parseAppearance } from '#lib/theme/appearance.js';
 import { accentFill, retroCity, retroStars, themeVars, THEMES } from '#lib/theme/themes.js';
 import { scramble } from '#lib/fx/decode.js';
-import { gridColumns, groupRows, resolveLayout, slotKey, toLayout } from '#lib/widgets/layout.js';
+import {
+	gridColumns,
+	groupRows,
+	placedTypes,
+	resolveLayout,
+	slotKey,
+	toDesks
+} from '#lib/widgets/layout.js';
 import { interpolate } from '#lib/config/interpolate.js';
 import { parseConfigText } from '#lib/config/parse.js';
 import { EditsSchema } from '#lib/config/schema.js';
@@ -85,7 +94,7 @@ import { findPeaks, peakLabels } from '#lib/widgets/traffic/peaks.js';
 import { fetchMockWidgets } from '#lib/providers/mock.js';
 import { CONFIG } from '#lib/config/defaults.js';
 
-const layout = toLayout(CONFIG);
+const layout = { ...toDesks(CONFIG.layouts)[0].desktop, mobile: CONFIG.layouts.mobile.widgets };
 /** @param {Partial<typeof DEFAULTS>} over */
 const types = (over) =>
 	resolveLayout(layout, { ...DEFAULTS, ...over }).flatMap((c) =>
@@ -159,21 +168,19 @@ test('le décodage révèle le texte et garde les espaces', () => {
 });
 
 test('la disposition applique les choix de blocs', () => {
-	assert.ok(types({}).includes('traffic'));
-	assert.ok(types({ center: 'flow' }).includes('flow'));
-	assert.ok(!types({ center: 'flow' }).includes('traffic'));
+	assert.ok(types({}).includes('tabs'));
 	assert.ok(!types({ counters: false }).includes('counters'));
 	assert.ok(!types({ cameras: false }).includes('cameras'));
 	const noTerminal = types({ terminal: false });
 	assert.ok(noTerminal.includes('calendar') && !noTerminal.includes('terminal'));
 
-	const xl = resolveLayout(layout, { ...DEFAULTS, center: 'flow', servicesXl: true });
+	const xl = resolveLayout(layout, { ...DEFAULTS, servicesXl: true });
 	const services = xl[1].main.find((s) => s.type === 'services');
 	assert.equal(services?.options.xl, true);
-	// Le mode agrandi garde le bloc central ; seul son réglage dédié le masque.
-	assert.ok(xl[1].main.some((s) => s.center));
+	// Le mode agrandi garde la carte à onglets ; seul son réglage dédié la masque.
+	assert.ok(xl[1].main.some((s) => s.type === 'tabs'));
 	const noCenter = resolveLayout(layout, { ...DEFAULTS, centerBlock: false });
-	assert.ok(!noCenter[1].main.some((s) => s.center));
+	assert.ok(!noCenter[1].main.some((s) => s.type === 'tabs'));
 	assert.equal(noCenter[1].main.find((s) => s.type === 'services')?.options.expand, true);
 });
 
@@ -210,7 +217,7 @@ test('une source hors ligne ne renvoie aucune donnée', () => {
 });
 
 test('les données factices sont complètes et sans NaN', () => {
-	const all = fetchMockWidgets(toLayout(CONFIG).mobile);
+	const all = fetchMockWidgets(CONFIG.layouts.mobile.widgets.filter((type) => type !== 'tabs'));
 	for (const [type, widget] of Object.entries(all)) assert.equal(widget.status, 'ok', type);
 	assert.ok(!JSON.stringify(all).includes('NaN'));
 });
@@ -1198,7 +1205,9 @@ test('graphe : détection depuis les sources configurées', () => {
 	// Le DNS est hors du chemin : rien ne passe de lui vers le proxy.
 	assert.equal(link('home', 'dns')?.kind, 'dns');
 	assert.equal(link('dns', 'proxy'), undefined);
-	assert.equal(link('100', 'vpn')?.metric, 'qbittorrent.speed');
+	assert.equal(link('100', 'vpn')?.metric, 'qbittorrent.up');
+	assert.equal(link('vpn', '100')?.metric, 'qbittorrent.down');
+	assert.deepEqual(link('internet', 'vpn')?.views, ['entrant']);
 	assert.ok(link('cams', '100'));
 
 	// Sans aucune source : pas de nœud inventé.
@@ -1269,6 +1278,164 @@ test('caddy : octets par site, sans les relevés ni sans per_host', () => {
 	// per_host actif, mais aucune requête encore : une mesure à zéro, pas une absence de mesure.
 	const idle = parseCaddyMetrics('caddy_http_requests_total{host="_other",server="s"} 1');
 	assert.equal(idle.total, 0);
+});
+
+test('desks : une config sans desks en a un seul, les suivants gardent leur id', () => {
+	const base = { columns: ['1fr'], widgets: [{ type: 'node', col: 1 }] };
+	const one = toDesks({ desktop: base });
+	assert.equal(one.length, 1);
+	assert.equal(one[0].name, 'DESK');
+	const many = toDesks({
+		desktop: { ...base, name: 'MAISON' },
+		desks: [
+			{ id: 'reseau', name: 'RÉSEAU', ...base, wide: base },
+			{ name: 'TROIS', ...base }
+		]
+	});
+	assert.deepEqual(
+		many.map((desk) => [desk.id, desk.name]),
+		[
+			['main', 'MAISON'],
+			['reseau', 'RÉSEAU'],
+			['desk-3', 'TROIS']
+		]
+	);
+	assert.deepEqual(many[1].wide?.columns, ['1fr']);
+
+	// Tout ce qui s'affiche quelque part est chargé, onglets compris.
+	const types = placedTypes(
+		toDesks({
+			desktop: {
+				columns: ['1fr'],
+				widgets: [{ type: 'tabs', col: 1, tabs: ['flow', 'releases'] }]
+			},
+			desks: [{ name: 'B', columns: ['1fr'], widgets: [{ type: 'topology', col: 1 }] }]
+		}),
+		DEFAULTS
+	);
+	assert.deepEqual(types, ['flow', 'releases', 'topology']);
+
+	// La config par défaut est valide et montre plusieurs desks.
+	assert.equal(toDesks(CONFIG.layouts).length, 2);
+	const parsed = parseConfigText(
+		`layouts:
+  desktop:
+    name: A
+    columns: [1fr]
+    widgets:
+      - { type: tabs, col: 1, tabs: [flow, traffic] }
+  desks:
+    - { id: reseau, name: B, columns: [1fr], widgets: [{ type: flow, col: 1 }] }
+`,
+		{}
+	);
+	assert.deepEqual(parsed.errors, []);
+	assert.deepEqual(parsed.config.layouts.desktop.widgets[0].tabs, ['flow', 'traffic']);
+	const refused = parseConfigText(
+		`layouts:
+  desktop:
+    columns: [1fr]
+    widgets:
+      - { type: tabs, col: 1, tabs: [topology] }
+`,
+		{}
+	);
+	assert.equal(refused.errors.length, 1);
+});
+
+test('desks : un nouveau desk arrive avec les alertes et le terminal', () => {
+	const desk = newDesk(['24rem', '1fr', '26rem'], ['main', 'desk-3'], 3);
+	assert.equal(desk.id, 'desk-4');
+	assert.equal(desk.name, 'DESK 3');
+	assert.deepEqual(
+		desk.desktop.widgets.map((w) => [w.type, w.col]),
+		[
+			['alerts', 3],
+			['terminal', 3]
+		]
+	);
+});
+
+test('onglets : choix, ordre, et toujours au moins un', () => {
+	const base = {
+		columns: ['1fr'],
+		widgets: [{ type: 'tabs', id: 'a', col: 1, tabs: ['flow', 'traffic'] }]
+	};
+	const more = toggleTab(base, 0, 'releases');
+	assert.deepEqual(more.widgets[0].tabs, ['flow', 'traffic', 'releases']);
+	const less = toggleTab(toggleTab(base, 0, 'flow'), 0, 'traffic');
+	assert.deepEqual(less.widgets[0].tabs, ['traffic']);
+	assert.deepEqual(moveTab(base, 0, 'traffic', -1).widgets[0].tabs, ['traffic', 'flow']);
+
+	// Plusieurs cartes à onglets : chacune a son identité.
+	const two = addWidget(addWidget(base, 'tabs'), 'tabs');
+	const ids = two.widgets.filter((w) => w.type === 'tabs').map((w) => w.id);
+	assert.equal(new Set(ids).size, 3);
+});
+
+test('écriture : les desks gardent leurs options et se réordonnent sans rien perdre', () => {
+	const text = `# en-tête
+layouts:
+  desktop:
+    columns: [1fr]
+    widgets:
+      - { type: node, col: 1 }
+  desks:
+    - id: a # commentaire du desk
+      name: A
+      columns: [1fr]
+      widgets:
+        - { type: alerts, col: 1, options: { diskPercent: 80 } } # gardé
+    - { id: b, name: B, columns: [1fr], widgets: [{ type: flow, col: 1 }] }
+`;
+	const widgets = [{ type: 'alerts', col: 1 }];
+	const next = applyEdits(text, {
+		layouts: {
+			desktop: {
+				name: 'MAISON',
+				columns: ['1fr'],
+				widgets: [{ type: 'tabs', id: 't', col: 1, tabs: ['flow'] }]
+			},
+			desks: [
+				{ id: 'b', name: 'B2', columns: ['1fr'], widgets: [{ type: 'flow', col: 1 }] },
+				{ id: 'a', name: 'A', columns: ['20rem'], widgets },
+				{ id: 'c', name: 'C', columns: ['1fr'], widgets: [{ type: 'terminal', col: 1 }] }
+			]
+		}
+	});
+	const { config, errors } = parseConfigText(next, {});
+	assert.deepEqual(errors, []);
+	assert.match(next, /commentaire du desk/);
+	assert.match(next, /# gardé/);
+	assert.equal(config.layouts.desktop.name, 'MAISON');
+	assert.deepEqual(config.layouts.desktop.widgets[0].tabs, ['flow']);
+	assert.deepEqual(
+		config.layouts.desks.map((/** @type {any} */ d) => d.id),
+		['b', 'a', 'c']
+	);
+	assert.equal(config.layouts.desks[0].name, 'B2');
+	assert.deepEqual(config.layouts.desks[1].widgets[0].options, { diskPercent: 80 });
+	assert.deepEqual(config.layouts.desks[1].columns, ['20rem']);
+
+	// Plus aucun desk : la section disparaît.
+	const none = applyEdits(next, { layouts: { desks: [] } });
+	assert.doesNotMatch(none, /desks:/);
+	// Le nom par défaut reste implicite.
+	const plain = applyEdits('layouts:\n  desktop:\n    columns: [1fr]\n    widgets: []\n', {
+		layouts: { desktop: { name: 'DESK', columns: ['1fr'], widgets: [] } }
+	});
+	assert.doesNotMatch(plain, /name:/);
+});
+
+test('grille : la hauteur disponible tombe sur un nombre exact de cases', () => {
+	for (const available of [799, 817, 917, 1100, 640]) {
+		const cell = gridCell(available, 28, 14);
+		const rows = (available + 14) / cell;
+		assert.ok(Math.abs(rows - Math.round(rows)) < 1e-9);
+		// La case reste proche de sa taille visée.
+		assert.ok(Math.abs(cell - 28) <= 14 / Math.round(rows) + 1);
+	}
+	assert.equal(gridCell(0, 28, 14), 14);
 });
 
 test('débits : deux relevés font une mesure, un redémarrage ne fait pas de pic', () => {
@@ -1518,7 +1685,7 @@ test('écriture du YAML : commentaires, secrets et options restent en place', ()
 					{ type: 'alerts', col: 1 },
 					{ type: 'node', col: 2, grow: 2 },
 					{ type: 'storage', col: 2, row: 'bottom', span: 1 },
-					{ type: 'releases', col: 2, center: false }
+					{ type: 'releases', col: 2 }
 				]
 			}
 		},
@@ -1548,7 +1715,7 @@ test('écriture du YAML : commentaires, secrets et options restent en place', ()
 	assert.deepEqual(widgets[0], { type: 'alerts', col: 1, options: { diskPercent: 80 } });
 	assert.equal(widgets[1].grow, 2);
 	assert.ok(!('span' in widgets[2]));
-	assert.equal(widgets[3].center, false);
+	assert.equal(widgets[3].type, 'releases');
 	assert.equal(config.appearance.theme, 'cyan');
 	assert.equal(config.services[0].items[0].severity, 'critique');
 	assert.equal(config.providers.proxmox.severity, 'info');
@@ -1616,10 +1783,10 @@ test('édition : déplacer, retirer, ajouter et étaler une carte', () => {
 	assert.deepEqual(names(nudgeWidget(layout, 0, 'right'), 2), ['node', 'services']);
 
 	assert.equal(removeWidget(layout, 0).widgets.length, 4);
-	const added = addWidget(layout, 'releases', false);
+	const added = addWidget(layout, 'releases');
 	assert.deepEqual(
 		added.widgets.find((w) => w.type === 'releases'),
-		{ type: 'releases', col: 3, center: false }
+		{ type: 'releases', col: 3 }
 	);
 
 	const spread = cycleSpan(layout, 2);
@@ -1680,16 +1847,15 @@ test('disposition : carte étalée, carte détachée, grand écran', () => {
 		mobile: [],
 		widgets: [
 			{ type: 'node', col: 1, grow: 2 },
-			{ type: 'releases', col: 1, center: false },
-			{ type: 'traffic', col: 2 },
+			{ type: 'releases', col: 1 },
+			{ type: 'tabs', col: 2, tabs: ['flow', 'traffic'] },
 			{ type: 'alerts', col: 2, row: /** @type {const} */ ('bottom'), span: 2 }
 		]
 	};
 	const columns = resolveLayout(base, DEFAULTS);
 	assert.equal(columns[0].main[0].grow, 2);
-	assert.equal(columns[0].main[1].center, false);
 	assert.equal(columns[0].main[1].type, 'releases');
-	assert.equal(columns[1].main[0].center, true);
+	assert.deepEqual(columns[1].main[0].options.tabs, ['flow', 'traffic']);
 	assert.equal(columns[1].band?.type, 'alerts');
 	assert.equal(columns[1].band?.span, 2);
 	assert.equal(columns[2].covered, true);
@@ -1703,9 +1869,9 @@ test('disposition : carte étalée, carte détachée, grand écran', () => {
 	assert.equal(resolveLayout(tooWide, DEFAULTS)[2].bottom[0].type, 'alerts');
 
 	const config = { layouts: { desktop: base, wide: { columns: ['1fr'], widgets: [] } } };
-	assert.deepEqual(toLayout(config, true).columns, ['1fr']);
-	assert.deepEqual(toLayout(config).columns, base.columns);
-	assert.deepEqual(toLayout({ layouts: { desktop: base } }, true).columns, base.columns);
+	assert.deepEqual(toDesks(config.layouts)[0].wide?.columns, ['1fr']);
+	assert.deepEqual(toDesks(config.layouts)[0].desktop.columns, base.columns);
+	assert.equal(toDesks({ desktop: base })[0].wide, null);
 });
 
 test('côte à côte : une carte rejoint une rangée sans toucher aux autres', () => {
@@ -1752,8 +1918,8 @@ test('côte à côte : une carte rejoint une rangée sans toucher aux autres', (
 		'services',
 		'traffic'
 	]);
-	assert.equal(slotKey({ type: 'traffic' }), 'traffic|bloc');
-	assert.equal(slotKey({ type: 'traffic', center: false }), 'traffic|seule');
+	assert.equal(slotKey({ type: 'traffic' }), 'traffic');
+	assert.equal(slotKey({ type: 'tabs', id: 'tabs-2' }), 'tabs|tabs-2');
 });
 
 test("côte à côte : le bord d'une carte large la partage, pas celui d'une étroite", () => {

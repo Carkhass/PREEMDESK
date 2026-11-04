@@ -8,6 +8,7 @@ export const WIDGET_TYPES = [
 	'traffic',
 	'flow',
 	'topology',
+	'tabs',
 	'plex-now',
 	'cameras',
 	'terminal',
@@ -28,6 +29,7 @@ export const MIN_HEIGHTS = {
 	traffic: 6,
 	flow: 6,
 	topology: 10,
+	tabs: 6,
 	'plex-now': 6,
 	cameras: 7,
 	terminal: 5,
@@ -39,5 +41,30 @@ export const MIN_HEIGHTS = {
 };
 export const MAX_HEIGHT = 40;
 
-/** Types qui peuvent occuper le bloc central. */
-export const CENTER_TYPES = ['traffic', 'flow', 'releases'];
+/** Ce qu'une carte à onglets peut contenir : des widgets qui tiennent dans une carte basse. */
+export const TAB_TYPES = [
+	'traffic',
+	'flow',
+	'releases',
+	'calendar',
+	'plex-now',
+	'cameras',
+	'network',
+	'storage'
+];
+
+/** @type {Record<string, string>} */
+export const TAB_LABELS = {
+	traffic: 'CHARGE',
+	flow: 'FLUX',
+	releases: 'SORTIES',
+	calendar: 'À VENIR',
+	'plex-now': 'PLEX',
+	cameras: 'CAMÉRAS',
+	network: 'ICE',
+	storage: 'STOCKAGE'
+};
+
+export const DEFAULT_TABS = ['traffic', 'flow', 'releases'];
+export const FIRST_DESK_ID = 'main';
+export const FIRST_DESK_NAME = 'DESK';

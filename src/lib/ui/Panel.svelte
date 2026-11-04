@@ -1,4 +1,7 @@
 <script>
+	import { getContext } from 'svelte';
+	import { BARE_PANEL } from './panel-context.js';
+
 	/**
 	 * Cadre commun des widgets. Une source indisponible affiche un état hors ligne
 	 * propre : le contenu n'est jamais rendu sans données.
@@ -32,6 +35,10 @@
 		children
 	} = $props();
 
+	/** Dans un onglet, celui-ci tient lieu de titre : pas d'étiquette, ni de rangée vide. */
+	const bare = /** @type {{ strip?: import('svelte').Snippet } | undefined} */ (
+		getContext(BARE_PANEL)
+	);
 	const ready = $derived(status !== 'down' && status !== 'loading' && hasData);
 	const down = $derived(status === 'down' || (status !== 'loading' && !hasData));
 
@@ -52,17 +59,25 @@
 	aria-label={tag ? undefined : label}
 	aria-busy={status === 'loading'}
 >
-	{#if tag || !ready}
+	{#if !ready || (bare ? bare.strip || tabs || aside : tag)}
 		<div class="flex flex-wrap items-center gap-x-3">
-			<span class="flex items-center gap-1">
-				<h2
-					class="cw-tag"
-					style={down ? '--tag-bg:var(--color-red)' : tagColor ? `--tag-bg:${tagColor}` : undefined}
-				>
-					{tag ?? label}
-				</h2>
-				{#if ready}{@render tagAction?.()}{/if}
-			</span>
+			{#if bare?.strip}
+				{@render bare.strip()}
+			{:else if !bare || !ready}
+				<span class="flex items-center gap-1">
+					<h2
+						class="cw-tag"
+						style={down
+							? '--tag-bg:var(--color-red)'
+							: tagColor
+								? `--tag-bg:${tagColor}`
+								: undefined}
+					>
+						{tag ?? label}
+					</h2>
+					{#if ready}{@render tagAction?.()}{/if}
+				</span>
+			{/if}
 			{@render tabs?.()}
 			{#if ready && aside}<div class="ml-auto min-w-0">{@render aside()}</div>{/if}
 		</div>

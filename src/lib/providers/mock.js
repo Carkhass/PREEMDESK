@@ -110,8 +110,17 @@ const DEMO_GRAPH = buildGraph(
 			{ from: 'host', to: 'nas', kind: 'storage', label: 'NFS' },
 			{ from: 'host', to: 'nas', kind: 'backup', label: 'dim. 05:00' },
 			{ from: 'dns', to: 'internet', kind: 'dns', label: 'amont', views: ['sortant'] },
-			{ from: '102', to: 'vpn', kind: 'vpn', label: 'torrents', metric: 'demo.vpn' },
+			{ from: '102', to: 'vpn', kind: 'vpn', label: 'torrents', metric: 'demo.up' },
 			{ from: 'vpn', to: 'internet', kind: 'vpn' },
+			{ from: 'internet', to: 'vpn', kind: 'vpn', views: ['entrant'] },
+			{
+				from: 'vpn',
+				to: '102',
+				kind: 'vpn',
+				label: 'torrents',
+				metric: 'demo.down',
+				views: ['entrant']
+			},
 			{ from: 'cams', to: '102', kind: 'rtsp', label: 'frigate' },
 			{ from: '100', to: 'mqtt', kind: 'mqtt' },
 			{ from: '102', to: 'mqtt', kind: 'mqtt' }
@@ -144,7 +153,8 @@ const DEMO_GRAPH = buildGraph(
 			'demo.docker': 297000,
 			'demo.ha': 86000,
 			'demo.plex': 12000,
-			'demo.vpn': 2200000
+			'demo.up': 420000,
+			'demo.down': 8300000
 		}
 	}
 );

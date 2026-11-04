@@ -59,10 +59,10 @@ export function createQbittorrent({ url, login }, request) {
 	}
 
 	return {
-		/** Débit total en cours, en octets par seconde. */
+		/** Débits en cours, en octets par seconde. */
 		speed: async () => {
 			const info = await read('/api/v2/transfer/info');
-			return (info.dl_info_speed ?? 0) + (info.up_info_speed ?? 0);
+			return { down: info.dl_info_speed ?? 0, up: info.up_info_speed ?? 0 };
 		},
 		/** @param {number} stalledDays */
 		summary: async (stalledDays) => mapTorrents(await read('/api/v2/torrents/info'), stalledDays)

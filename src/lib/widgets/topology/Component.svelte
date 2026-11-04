@@ -6,6 +6,7 @@
 	let { data, status } = $props();
 
 	const CYCLE_MS = 3500;
+	const TOUCH_HOLD_MS = 30000;
 	/** @type {Record<string, { marks: string, label: string }>} */
 	const IMPACTS = {
 		critique: { marks: '▲▲▲', label: 'CRITIQUE' },
@@ -22,7 +23,10 @@
 	);
 
 	let wanted = $state('');
+	/** Curseur, doigt ou clavier dans la carte : le scanner laisse faire. */
 	let inside = $state(false);
+	/** @type {HTMLElement | undefined} */
+	let view = $state();
 	const selected = $derived(nodes.find((node) => node.id === wanted) ?? anomalies[0] ?? nodes[0]);
 
 	/** @type {SVGSVGElement | undefined} */
@@ -33,8 +37,7 @@
 	$effect(() => {
 		if (!svg) return;
 		const created = createScene(svg, {
-			onpick: (id) => (wanted = id),
-			onenter: (value) => (inside = value)
+			onpick: (id) => (wanted = id)
 		});
 		scene = created;
 		return () => {
@@ -49,13 +52,48 @@
 		if (selected) scene?.select(selected.id);
 	});
 
+	$effect(() => {
+		if (!view) return;
+		const element = view;
+		/** @type {ReturnType<typeof setTimeout> | undefined} */
+		let release;
+		/** @param {PointerEvent} event */
+		const enter = (event) => {
+			clearTimeout(release);
+			inside = true;
+			// Un doigt ne « sort » jamais de la carte : la main revient au scanner après un moment.
+			if (event.pointerType !== 'mouse')
+				release = setTimeout(() => (inside = false), TOUCH_HOLD_MS);
+		};
+		/** @param {PointerEvent} event */
+		const leave = (event) => {
+			if (event.pointerType === 'mouse') inside = false;
+		};
+		const focus = () => (inside = true);
+		const blur = () => (inside = false);
+		element.addEventListener('pointerenter', enter);
+		element.addEventListener('pointerdown', enter);
+		element.addEventListener('pointerleave', leave);
+		element.addEventListener('focusin', focus);
+		element.addEventListener('focusout', blur);
+		return () => {
+			clearTimeout(release);
+			element.removeEventListener('pointerenter', enter);
+			element.removeEventListener('pointerdown', enter);
+			element.removeEventListener('pointerleave', leave);
+			element.removeEventListener('focusin', focus);
+			element.removeEventListener('focusout', blur);
+		};
+	});
+
 	// Le scanner passe de cible en cible tant que le curseur est ailleurs. Une panne le retient :
 	// il ne parcourt plus que ce qui est tombé.
 	$effect(() => {
 		if (inside || !nodes.length || !svg) return;
 		const stage = svg;
 		const timer = setInterval(() => {
-			if (isStill(stage) || document.hidden) return;
+			// Un desk caché n'a rien à scanner.
+			if (isStill(stage) || document.hidden || !stage.clientWidth) return;
 			const round = anomalies.length ? anomalies : nodes;
 			const at = round.findIndex((node) => node.id === selected?.id);
 			wanted = round[(at + 1) % round.length].id;
@@ -104,7 +142,7 @@
 			<code>topology.nodes</code>.
 		</p>
 	{:else}
-		<div class="view">
+		<div class="view" bind:this={view}>
 			<div class="layout">
 				<div class="targets font-mono">
 					<h3>CIBLES</h3>

@@ -14,6 +14,8 @@ import Flow from './flow/Component.svelte';
 import { meta as flowMeta } from './flow/meta.js';
 import Topology from './topology/Component.svelte';
 import { meta as topologyMeta } from './topology/meta.js';
+import Tabs from './tabs/Component.svelte';
+import { meta as tabsMeta } from './tabs/meta.js';
 import PlexNow from './plex-now/Component.svelte';
 import { meta as plexNowMeta } from './plex-now/meta.js';
 import Cameras from './cameras/Component.svelte';
@@ -50,6 +52,7 @@ export const WIDGETS = {
 	traffic: { meta: trafficMeta, Component: Traffic },
 	flow: { meta: flowMeta, Component: Flow },
 	topology: { meta: topologyMeta, Component: Topology },
+	tabs: { meta: tabsMeta, Component: Tabs },
 	'plex-now': { meta: plexNowMeta, Component: PlexNow },
 	cameras: { meta: camerasMeta, Component: Cameras },
 	terminal: { meta: terminalMeta, Component: Terminal },
