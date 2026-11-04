@@ -1,6 +1,6 @@
 <script>
 	import { applyAppearance } from '#lib/theme/apply.js';
-	import { THEMES } from '#lib/theme/themes.js';
+	import { accentFill, THEMES } from '#lib/theme/themes.js';
 
 	/**
 	 * @type {{
@@ -15,22 +15,18 @@
 	let { appearance, alertTest, ontest, pending, onsave, saveMessage } = $props();
 
 	/**
-	 * Réglages par catégorie, du plus visible au plus fin.
+	 * Quatre familles, réparties sur deux colonnes : le panneau se lit sans défiler sur un écran courant.
+	 * @typedef {{ kind: 'themes', key: string, label: string }} Themes
 	 * @typedef {{ kind: 'choice', key: string, label: string, options: [string, string][] }} Choice
 	 * @typedef {{ kind: 'range', key: string, label: string, min: number, max: number, step: number }} Range
 	 * @typedef {{ kind: 'toggle', key: string, label: string }} Toggle
-	 * @type {{ title: string, items: (Choice | Range | Toggle)[] }[]}
+	 * @type {{ title: string, items: (Themes | Choice | Range | Toggle)[], test?: boolean }[]}
 	 */
 	const GROUPS = [
 		{
 			title: 'Ambiance',
 			items: [
-				{
-					kind: 'choice',
-					key: 'theme',
-					label: 'Thème',
-					options: Object.keys(THEMES).map((name) => [name, name])
-				},
+				{ kind: 'themes', key: 'theme', label: 'Thème' },
 				{
 					kind: 'choice',
 					key: 'background',
@@ -45,45 +41,30 @@
 				{
 					kind: 'choice',
 					key: 'horizon',
-					label: 'Horizon rétro',
+					label: 'Horizon',
 					options: [
 						['mountains', 'montagnes'],
 						['city', 'ville']
 					]
 				},
-				{ kind: 'range', key: 'scanlines', label: 'Scanlines', min: 0, max: 100, step: 5 }
-			]
-		},
-		{
-			title: 'Cartes',
-			items: [
 				{
 					kind: 'choice',
 					key: 'cards',
-					label: 'Style',
+					label: 'Cartes',
 					options: [
 						['holo', 'holo'],
 						['glass', 'verre']
 					]
 				},
-				{ kind: 'range', key: 'cardOpacity', label: 'Opacité', min: 30, max: 95, step: 5 }
-			]
-		},
-		{
-			title: 'Effets',
-			items: [
 				{
-					kind: 'choice',
-					key: 'effects',
-					label: 'Glitch et points de statut',
-					options: [
-						['permanent', 'permanents'],
-						['state', "liés à l'état"]
-					]
+					kind: 'range',
+					key: 'cardOpacity',
+					label: 'Opacité des cartes',
+					min: 30,
+					max: 95,
+					step: 5
 				},
-				{ kind: 'toggle', key: 'animations', label: 'Animations' },
-				{ kind: 'range', key: 'artifacts', label: 'Artefacts du logo', min: 0, max: 100, step: 10 },
-				{ kind: 'range', key: 'logoGlitch', label: 'Glitch du logo', min: 0, max: 100, step: 10 }
+				{ kind: 'range', key: 'scanlines', label: 'Scanlines', min: 0, max: 100, step: 5 }
 			]
 		},
 		{
@@ -107,12 +88,7 @@
 						['bars', 'barres'],
 						['chart', 'graphiques']
 					]
-				}
-			]
-		},
-		{
-			title: 'Blocs visibles',
-			items: [
+				},
 				{ kind: 'toggle', key: 'centerBlock', label: 'Bloc central' },
 				{ kind: 'toggle', key: 'counters', label: 'Compteurs' },
 				{ kind: 'toggle', key: 'terminal', label: 'Terminal' },
@@ -120,7 +96,25 @@
 			]
 		},
 		{
+			title: 'Effets',
+			items: [
+				{ kind: 'toggle', key: 'animations', label: 'Animations' },
+				{
+					kind: 'choice',
+					key: 'effects',
+					label: 'Glitch et statuts',
+					options: [
+						['permanent', 'permanents'],
+						['state', "liés à l'état"]
+					]
+				},
+				{ kind: 'range', key: 'artifacts', label: 'Artefacts du logo', min: 0, max: 100, step: 10 },
+				{ kind: 'range', key: 'logoGlitch', label: 'Glitch du logo', min: 0, max: 100, step: 10 }
+			]
+		},
+		{
 			title: 'Alerte critique',
+			test: true,
 			items: [
 				{ kind: 'toggle', key: 'alertEcg', label: 'Tracé ECG' },
 				{ kind: 'toggle', key: 'alertEdges', label: 'Bords rouges' },
@@ -176,7 +170,7 @@
 		>
 	</div>
 
-	<div class="panel-body">
+	<div class="settings-body">
 		{#each GROUPS as group (group.title)}
 			<div class="group" role="group" aria-label={group.title}>
 				<h3 class="group-title font-mono">{group.title}</h3>
@@ -189,11 +183,14 @@
 									checked={read(item.key)}
 									onchange={(e) => update(item.key, e.currentTarget.checked)}
 								/>
-								<span class="text-bright">{item.label}</span>
+								<span>{item.label}</span>
 							</label>
 						{:else if item.kind === 'range'}
 							<label class="field wide">
-								<span class="cw-label">{item.label} · {read(item.key)} %</span>
+								<span class="line">
+									<span>{item.label}</span>
+									<span class="value font-mono">{read(item.key)} %</span>
+								</span>
 								<input
 									class="range"
 									type="range"
@@ -204,12 +201,33 @@
 									onchange={(e) => update(item.key, Number(e.currentTarget.value))}
 								/>
 							</label>
-						{:else if item.key !== 'horizon' || appearance.background === 'retro'}
+						{:else if item.kind === 'themes'}
 							<fieldset class="field wide">
-								<legend class="cw-label">{item.label}</legend>
-								<div class="choices">
+								<legend>{item.label}</legend>
+								<!-- Seul endroit du panneau où la couleur parle : c'est elle qu'on choisit. -->
+								<div class="themes">
+									{#each Object.entries(THEMES) as [name, theme] (name)}
+										<label class="theme">
+											<input
+												class="sr-only"
+												type="radio"
+												name={item.key}
+												value={name}
+												checked={read(item.key) === name}
+												onchange={() => update(item.key, name)}
+											/>
+											<span class="swatch" style="background:{accentFill(theme)}"></span>
+											<span class="theme-name font-mono">{name}</span>
+										</label>
+									{/each}
+								</div>
+							</fieldset>
+						{:else if item.key !== 'horizon' || appearance.background === 'retro'}
+							<fieldset class="field row wide">
+								<legend>{item.label}</legend>
+								<div class="segments">
 									{#each item.options as [value, text] (value)}
-										<label class="choice">
+										<label class="segment">
 											<input
 												class="sr-only"
 												type="radio"
@@ -218,7 +236,7 @@
 												checked={read(item.key) === value}
 												onchange={() => update(item.key, value)}
 											/>
-											<span>{text}</span>
+											<span class="font-mono">{text}</span>
 										</label>
 									{/each}
 								</div>
@@ -226,58 +244,250 @@
 						{/if}
 					{/each}
 				</div>
+				{#if group.test}
+					<button type="button" class="test font-mono" onclick={ontest}>
+						{alertTest ? "TERMINER LE TEST D'ALERTE" : "TESTER L'ALERTE"}
+					</button>
+				{/if}
 			</div>
 		{/each}
+	</div>
 
-		<button type="button" class="test font-mono" onclick={ontest}>
-			{alertTest ? "TERMINER LE TEST D'ALERTE" : "TESTER L'ALERTE"}
-		</button>
-
-		{#if onsave}
-			<button type="button" class="save font-mono" disabled={!pending} onclick={onsave}>
-				{pending ? `ENREGISTRER ${pending} RÉGLAGE${pending > 1 ? 'S' : ''}` : 'RIEN À ENREGISTRER'}
-			</button>
-		{/if}
-		<p class="m-0 font-mono text-micro leading-relaxed text-label" role="status">
+	<div class="panel-foot">
+		<p class="m-0 font-mono text-micro leading-snug text-label" role="status">
 			{saveMessage ||
 				(onsave
-					? "En aperçu dans l'adresse de la page tant qu'ils ne sont pas enregistrés dans le YAML."
+					? pending
+						? "En aperçu dans l'adresse de la page, pas encore dans le YAML."
+						: 'Tout est enregistré dans le YAML.'
 					: "Aperçu non enregistré : ces choix restent dans l'adresse de la page.")}
 		</p>
+		{#if onsave}
+			<button type="button" class="save font-mono" disabled={!pending} onclick={onsave}>
+				{pending ? `ENREGISTRER ${pending} RÉGLAGE${pending > 1 ? 'S' : ''}` : 'ENREGISTRÉ'}
+			</button>
+		{/if}
 	</div>
 </div>
 
 <style>
 	.appearance {
+		--control: max(2.25rem, 32px);
+		--card-bg: #08080c;
 		position: fixed;
 		inset: var(--panel-top, 5.5rem) 1.25rem auto auto;
-		width: min(22rem, calc(100vw - 2.5rem));
+		width: min(52rem, calc(100vw - 2.5rem));
 		max-height: calc(100dvh - var(--panel-top, 5.5rem) - 0.5rem);
 		margin: 0;
 		border: 0;
 		color: var(--color-ink);
-		--card-bg: #08080c;
 	}
-	/* Le cadre et le titre restent en place : seul le corps défile, barre collée au bord. */
+	/* Au doigt, les commandes reprennent leur taille de cible tactile. */
+	@media (pointer: coarse) {
+		.appearance {
+			--control: var(--hit);
+		}
+	}
+	/* Le cadre, le titre et l'enregistrement restent en place : seul le corps défile. */
 	.panel-head {
 		flex: none;
 		margin: -0.4rem -1.1rem -0.75rem;
 		padding: 0 1.1rem 0.5rem;
 		border-bottom: 1px solid var(--color-line);
 	}
-	.panel-body {
+	.settings-body {
 		flex: 1;
 		min-height: 0;
+		columns: 2 20rem;
+		column-gap: 1.8rem;
+		margin: 0 -1.1rem -0.75rem;
+		padding: 0.9rem 1.1rem 0.4rem;
+		overflow-y: auto;
+	}
+	.panel-foot {
+		flex: none;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 0.5rem 1rem;
+		margin: 0 -1.1rem -0.4rem;
+		padding: 0.6rem 1.1rem 0;
+		border-top: 1px solid var(--color-line);
+	}
+	.panel-foot p {
+		flex: 1 1 14rem;
+	}
+	.group {
 		display: flex;
 		flex-direction: column;
-		gap: 0.75rem;
-		margin: 0 -1.1rem -1rem;
-		padding: 0.75rem 1.1rem 1rem;
-		overflow-y: auto;
+		gap: 0.6rem;
+		margin-bottom: 1.1rem;
+		break-inside: avoid;
+	}
+	.group-title {
+		margin: 0;
+		color: var(--color-bright);
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.16em;
+		text-transform: uppercase;
+	}
+	.group-body {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.55rem 1rem;
+	}
+	.wide {
+		grid-column: 1 / -1;
+	}
+	/* Liseré d'accent : le panneau se détache des cartes qu'il recouvre. */
+	.appearance::before {
+		background: var(--acc);
+	}
+	.field {
+		min-width: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		font-size: 0.85rem;
+	}
+	legend {
+		padding: 0 0 0.3rem;
+	}
+	/* Un choix tient sur une ligne, libellé à gauche : légende retirée du flux pour s'aligner. */
+	.field.row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.8rem;
+		min-height: var(--control);
+	}
+	.field.row legend {
+		float: left;
+		padding: 0;
+		line-height: var(--control);
+	}
+	.line {
+		display: flex;
+		justify-content: space-between;
+		gap: 0.5rem;
+	}
+	.value {
+		color: var(--color-bright);
+		font-size: 0.75rem;
+	}
+	.range {
+		display: block;
+		width: 100%;
+		height: 1.2rem;
+		accent-color: var(--acc);
+	}
+	.themes {
+		display: grid;
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		gap: 0.4rem;
+	}
+	.theme {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		min-width: 0;
+		cursor: pointer;
+	}
+	.swatch {
+		display: block;
+		height: 1.5rem;
+		outline: 1px solid transparent;
+		outline-offset: 2px;
+	}
+	.theme-name {
+		overflow: hidden;
+		color: var(--color-label);
+		font-size: 0.66rem;
+		text-align: center;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.theme:hover .swatch {
+		outline-color: var(--color-label);
+	}
+	.theme input:checked ~ .swatch {
+		outline: 2px solid #fff;
+	}
+	.theme input:checked ~ .theme-name {
+		color: #fff;
+		font-weight: 700;
+	}
+	.theme input:focus-visible ~ .swatch {
+		outline: 2px solid var(--sec);
+	}
+	.segments {
+		display: flex;
+		margin-left: auto;
+		border: 1px solid var(--color-line);
+	}
+	.segment {
+		cursor: pointer;
+	}
+	.segment + .segment {
+		border-left: 1px solid var(--color-line);
+	}
+	.segment span {
+		display: grid;
+		place-items: center;
+		min-height: calc(var(--control) - 2px);
+		padding: 0 0.6rem;
+		color: var(--color-label);
+		font-size: 0.72rem;
+		white-space: nowrap;
+	}
+	.segment:hover span {
+		color: #fff;
+	}
+	/* Sélection en clair, comme les actions des cartes : le texte s'allume, sans aplat de couleur. */
+	.segment input:checked + span {
+		background: rgb(255 255 255 / 0.1);
+		color: #fff;
+		font-weight: 700;
+		box-shadow: inset 0 -2px 0 var(--acc);
+	}
+	.segment input:focus-visible + span {
+		outline: 2px solid var(--sec);
+		outline-offset: -2px;
+	}
+	.toggle {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		min-height: var(--control);
+		color: var(--color-bright);
+		font-size: 0.85rem;
+		cursor: pointer;
+	}
+	.toggle input {
+		flex: none;
+		width: 1rem;
+		height: 1rem;
+		accent-color: var(--acc);
+	}
+	.test {
+		min-height: var(--control);
+		border: 1px solid var(--color-line);
+		color: var(--color-bright);
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+	}
+	.test:hover {
+		border-color: var(--color-red);
+		background: var(--color-red);
+		color: #000;
 	}
 	.save {
 		flex: none;
-		min-height: var(--hit);
+		min-height: var(--control);
+		padding: 0 1rem;
 		background: var(--acc-fill);
 		color: #000;
 		font-size: 0.75rem;
@@ -289,107 +499,6 @@
 		background: none;
 		color: var(--color-label);
 		cursor: default;
-	}
-	.test {
-		flex: none;
-		min-height: var(--hit);
-		border: 1px solid var(--color-red);
-		color: var(--color-bright);
-		font-size: 0.75rem;
-		font-weight: 700;
-		letter-spacing: 0.08em;
-	}
-	.test:hover {
-		background: var(--color-red);
-		color: #000;
-	}
-	.group {
-		display: flex;
-		flex-direction: column;
-		gap: 0.5rem;
-		padding-top: 0.6rem;
-		border-top: 1px solid var(--color-line);
-	}
-	.group-title {
-		margin: 0;
-		color: var(--acc);
-		font-size: 0.72rem;
-		font-weight: 700;
-		letter-spacing: 0.16em;
-		text-transform: uppercase;
-	}
-	.group-body {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 0.5rem 1rem;
-	}
-	.wide {
-		grid-column: 1 / -1;
-	}
-	/* Liseré d'accent : le panneau se détache des cartes qu'il recouvre. */
-	.appearance::before {
-		background: var(--acc);
-	}
-	.field {
-		display: flex;
-		flex-direction: column;
-		gap: 0.3rem;
-		margin: 0;
-		padding: 0;
-		border: 0;
-	}
-	.field legend {
-		padding: 0 0 0.3rem;
-	}
-	.choices {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.3rem;
-	}
-	.choice {
-		flex: 1 1 auto;
-		cursor: pointer;
-	}
-	.choice span {
-		display: grid;
-		place-items: center;
-		min-height: var(--hit);
-		padding: 0 0.6rem;
-		border: 1px solid var(--color-line);
-		color: var(--color-ink);
-		font-family: var(--font-mono);
-		font-size: 0.75rem;
-	}
-	.choice:hover span {
-		border-color: var(--color-label);
-		color: #fff;
-	}
-	.choice input:checked + span {
-		border-color: transparent;
-		background: var(--acc-fill);
-		color: #000;
-		font-weight: 700;
-	}
-	.choice input:focus-visible + span {
-		outline: 2px solid var(--sec);
-		outline-offset: 2px;
-	}
-	.range,
-	.toggle input {
-		accent-color: var(--acc);
-	}
-	.range {
-		min-height: 1.75rem;
-	}
-	.toggle {
-		display: flex;
-		align-items: center;
-		gap: 0.6rem;
-		min-height: var(--hit);
-	}
-	.toggle input {
-		width: 1rem;
-		height: 1rem;
 	}
 	.close {
 		min-height: var(--hit);
