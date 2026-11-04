@@ -3,7 +3,7 @@ import { parseDocument, isMap, isSeq } from 'yaml';
 /**
  * Modifications que l'interface a le droit de demander. Rien d'autre n'est écrit : ni les sources,
  * ni leurs adresses, ni leurs clés.
- * @typedef {{ type: string, col: number, row?: 'bottom', span?: number, grow?: number, beside?: boolean, center?: boolean }} EditedWidget
+ * @typedef {{ type: string, col: number, row?: 'bottom', span?: number, grow?: number, height?: number, beside?: boolean, center?: boolean }} EditedWidget
  * @typedef {{ columns: string[], widgets: EditedWidget[] }} EditedLayout
  * @typedef {{
  *   layouts?: { desktop?: EditedLayout, wide?: EditedLayout | null, mobile?: string[] },
@@ -13,7 +13,7 @@ import { parseDocument, isMap, isSeq } from 'yaml';
  */
 
 /** Champs de placement : les autres (`options`, `refresh`) restent tels que dans le fichier. */
-const PLACEMENT = ['col', 'row', 'span', 'grow', 'beside', 'center'];
+const PLACEMENT = ['col', 'row', 'span', 'grow', 'height', 'beside', 'center'];
 
 /**
  * Identifie un widget : le bloc central et une carte du même type détachée sont distincts.

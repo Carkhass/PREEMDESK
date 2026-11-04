@@ -19,7 +19,7 @@
 				{item.value}
 			</div>
 			{#if !options.compact}
-				<div class="truncate font-mono text-[.7rem] text-label">{item.sub}</div>
+				<div class="sub truncate font-mono text-[.7rem] text-label">{item.sub}</div>
 			{/if}
 		</div>
 	{/each}
@@ -45,5 +45,20 @@
 	}
 	.item:last-child {
 		border-right: 0;
+	}
+	/* Les chiffres suivent la hauteur imposée ; sur une carte basse, le détail cède sa place. */
+	@container card (min-height: 1px) {
+		.item {
+			align-self: center;
+			padding-block: 0.3rem;
+		}
+		.value {
+			font-size: clamp(1.1rem, 34cqh, 3.6rem);
+		}
+	}
+	@container card (max-height: 6.5rem) {
+		.sub {
+			display: none;
+		}
 	}
 </style>

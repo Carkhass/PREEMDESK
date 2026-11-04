@@ -75,6 +75,8 @@ const Widget = v.object({
 	span: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
 	// Part de hauteur d'une carte extensible.
 	grow: v.optional(v.pipe(v.number(), v.minValue(1))),
+	// Hauteur en cases de la grille d'édition ; sans elle, la carte suit son contenu.
+	height: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
 	// À côté de la carte précédente, sur la même rangée.
 	beside: v.optional(v.boolean()),
 	// `false` : un type du bloc central devient une carte seule, sans onglets.
@@ -213,6 +215,7 @@ const EditedLayout = v.object({
 				row: v.optional(v.literal('bottom')),
 				span: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
 				grow: v.optional(v.pipe(v.number(), v.minValue(1), v.maxValue(10))),
+				height: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100))),
 				beside: v.optional(v.boolean()),
 				center: v.optional(v.boolean())
 			})

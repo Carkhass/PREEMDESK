@@ -21,7 +21,6 @@
 		addWidget,
 		CELL_REM,
 		canSitBeside,
-		changeGrow,
 		columnsMatch,
 		cycleSpan,
 		MAX_COLUMNS,
@@ -31,6 +30,8 @@
 		removeLastColumn,
 		removeWidget,
 		resizeColumns,
+		resizeFromTop,
+		setHeight,
 		toggleBeside
 	} from '#lib/widgets/edit.js';
 	import { gridColumns, groupRows, resolveLayout, slotKey } from '#lib/widgets/layout.js';
@@ -472,6 +473,85 @@
 	}
 
 	/**
+	 * Tire le bas d'une carte : la colonne suit en direct, sans animation qui traînerait derrière le pointeur.
+	 * @param {PointerEvent} event
+	 * @param {number} index
+	 * @param {string} title
+	 */
+	function dragHeight(event, index, title) {
+		const slot = /** @type {HTMLElement} */ (event.currentTarget).closest('[data-slot]');
+		if (!slot) return;
+		event.preventDefault();
+		event.stopPropagation();
+		const top = slot.getBoundingClientRect().top;
+		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+		const move = (/** @type {PointerEvent} */ moved) => {
+			const cells = (moved.clientY - top + rem) / (CELL_REM * rem);
+			draft[scope] = setHeight(draft[scope], index, cells);
+			editMessage = `${title} : ${draft[scope].widgets[index].height} cases de haut`;
+		};
+		const stop = () => {
+			removeEventListener('pointermove', move);
+			removeEventListener('pointerup', stop);
+			removeEventListener('pointercancel', stop);
+		};
+		addEventListener('pointermove', move);
+		addEventListener('pointerup', stop);
+		addEventListener('pointercancel', stop);
+	}
+
+	/**
+	 * Tire le haut d'une carte : la limite avec la carte du dessus se déplace si celle-ci a une
+	 * hauteur fixée.
+	 * @param {PointerEvent} event
+	 * @param {number} index
+	 * @param {string} title
+	 */
+	function dragHeightTop(event, index, title) {
+		const slot = /** @type {HTMLElement} */ (event.currentTarget).closest('[data-slot]');
+		if (!slot) return;
+		event.preventDefault();
+		event.stopPropagation();
+		const start = event.clientY;
+		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+		const cell = CELL_REM * rem;
+		const original = draft[scope];
+		const widget = original.widgets[index];
+		const own = widget.height ?? Math.round((slot.getBoundingClientRect().height + rem) / cell);
+		const above = original.widgets
+			.slice(0, index)
+			.findLast(
+				(/** @type {any} */ other) => other.col === widget.col && other.row === widget.row
+			)?.height;
+		const move = (/** @type {PointerEvent} */ moved) => {
+			draft[scope] = resizeFromTop(original, index, own, above, (start - moved.clientY) / cell);
+			editMessage = `${title} : ${draft[scope].widgets[index].height} cases de haut`;
+		};
+		const stop = () => {
+			removeEventListener('pointermove', move);
+			removeEventListener('pointerup', stop);
+			removeEventListener('pointercancel', stop);
+		};
+		addEventListener('pointermove', move);
+		addEventListener('pointerup', stop);
+		addEventListener('pointercancel', stop);
+	}
+
+	/**
+	 * Réglage au clavier ou retour à la hauteur automatique.
+	 * @param {number} index
+	 * @param {any} slot
+	 * @param {number | null} delta
+	 */
+	function stepHeight(index, slot, delta) {
+		const element = document.querySelector(`[data-slot="${index}"]`);
+		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+		const current =
+			slot.height ?? Math.round(((element?.clientHeight ?? 0) + rem) / (CELL_REM * rem));
+		updateDraft((layout) => setHeight(layout, index, delta === null ? null : current + delta));
+	}
+
+	/**
 	 * @param {PointerEvent} event
 	 * @param {number} gutter
 	 */
@@ -585,6 +665,7 @@
 			row: w.row ?? undefined,
 			span: w.span ?? undefined,
 			grow: w.grow ?? undefined,
+			height: w.height ?? undefined,
 			beside: w.beside ?? undefined,
 			center: w.center ?? undefined
 		}))
@@ -659,7 +740,8 @@
 		class:center={slot.center}
 		class:grow={slot.options.expand}
 		class:placeholder={slot.key === draggingKey}
-		style="--order:{slot.order};--grow:{slot.grow}"
+		class:sized={slot.height}
+		style="--order:{slot.order};--grow:{slot.grow};--h:{slot.height ?? 0}"
 		data-slot={slot.index}
 		data-key={slot.key}
 	>
@@ -675,7 +757,7 @@
 			<SlotEditor
 				{title}
 				index={slot.index}
-				grow={fill ? slot.grow : null}
+				height={slot.height}
 				span={slot.span}
 				canSpan={liveLayout.columns.length > 1}
 				beside={slot.beside}
@@ -683,7 +765,9 @@
 				ondrag={(event) => dragSlot(event, slot.index)}
 				onbeside={() => updateDraft((layout) => toggleBeside(layout, slot.index))}
 				onnudge={(direction) => nudgeSlot(slot.index, direction, title)}
-				ongrow={(delta) => updateDraft((layout) => changeGrow(layout, slot.index, delta))}
+				onresize={(event) => dragHeight(event, slot.index, title)}
+				onresizetop={(event) => dragHeightTop(event, slot.index, title)}
+				onheight={(delta) => stepHeight(slot.index, slot, delta)}
 				onspan={() => updateDraft((layout) => cycleSpan(layout, slot.index))}
 				onremove={() => updateDraft((layout) => removeWidget(layout, slot.index))}
 			/>
@@ -1032,6 +1116,20 @@
 	}
 	.bottom.single {
 		grid-template-columns: minmax(0, 1fr);
+	}
+
+	/* Hauteur imposée, en cases. Le dernier rem rattrape l'écart entre deux cartes : un empilement de
+	   cartes réglées reste calé sur la grille. La carte devient un conteneur pour adapter son contenu. */
+	@media (min-width: 1181px) {
+		.slot.sized {
+			flex: none;
+			height: calc(var(--h) * 2rem - 1rem);
+			min-height: 0;
+			container: card / size;
+		}
+		.row > .slot.sized {
+			flex: 1 1 0;
+		}
 	}
 
 	/* Sous 1180 px : une seule colonne qui défile, dans l'ordre mobile de la config. */

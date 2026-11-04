@@ -1,3 +1,5 @@
+import { MAX_HEIGHT, MIN_HEIGHTS } from './types.js';
+
 /**
  * Opérations du mode édition : chacune rend une nouvelle disposition, sans toucher à l'ancienne.
  * @typedef {import('./layout.js').SlotConfig} SlotConfig
@@ -119,6 +121,34 @@ export function canSitBeside(layout, index) {
 }
 
 /**
+ * Tire le bord haut d'une carte. Si la carte du dessus a une hauteur fixée, la limite entre les deux
+ * se déplace et elle cède ou reprend la différence. Sinon, la carte grandit simplement.
+ * @param {EditableLayout} layout
+ * @param {number} index
+ * @param {number} own Hauteur de la carte au début du geste, en cases.
+ * @param {number | null | undefined} above Hauteur de la carte du dessus au début du geste.
+ * @param {number} delta Cases gagnées, négatif si la carte rétrécit.
+ * @returns {EditableLayout}
+ */
+export function resizeFromTop(layout, index, own, above, delta) {
+	const widget = layout.widgets[index];
+	if (!widget) return layout;
+	const neighbours = zone(layout.widgets, widget.col, widget.row);
+	const previous = widget.beside ? undefined : neighbours[neighbours.indexOf(widget) - 1];
+	const minOf = (/** @type {SlotConfig} */ w) =>
+		/** @type {Record<string, number>} */ (MIN_HEIGHTS)[w.type] ?? 1;
+
+	let gained = Math.max(minOf(widget) - own, Math.round(delta));
+	gained = Math.min(MAX_HEIGHT - own, gained);
+	if (!previous || !above) return setHeight(layout, index, own + gained);
+
+	gained = Math.min(above - minOf(previous), gained);
+	gained = Math.max(above - MAX_HEIGHT, gained);
+	const resized = setHeight(layout, index, own + gained);
+	return setHeight(resized, layout.widgets.indexOf(previous), above - gained);
+}
+
+/**
  * Déplacement au clavier : haut et bas dans la pile, gauche et droite d'une colonne à l'autre.
  * @param {EditableLayout} layout
  * @param {number} from
@@ -191,18 +221,21 @@ export function cycleSpan(layout, index) {
 }
 
 /**
- * Part de hauteur d'une carte extensible.
+ * Hauteur d'une carte en cases, bornée par le minimum de son type. `null` la rend à son contenu.
  * @param {EditableLayout} layout
  * @param {number} index
- * @param {number} delta
+ * @param {number | null} height
  * @returns {EditableLayout}
  */
-export function changeGrow(layout, index, delta) {
+export function setHeight(layout, index, height) {
 	const widget = layout.widgets[index];
 	if (!widget) return layout;
-	const grow = Math.min(MAX_GROW, Math.max(1, (widget.grow ?? 1) + delta));
+	const min = /** @type {Record<string, number>} */ (MIN_HEIGHTS)[widget.type] ?? 1;
 	const widgets = [...layout.widgets];
-	widgets[index] = { ...widget, grow };
+	widgets[index] = {
+		...widget,
+		height: height === null ? undefined : Math.min(MAX_HEIGHT, Math.max(min, Math.round(height)))
+	};
 	return { ...layout, widgets };
 }
 

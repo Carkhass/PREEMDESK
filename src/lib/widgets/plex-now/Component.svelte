@@ -25,7 +25,7 @@
 	{/snippet}
 
 	{#if single}
-		<div class="flex min-h-32 items-center gap-4" data-search>
+		<div class="flex fit min-h-32 items-center gap-4" data-search>
 			{#if single.poster}
 				<img
 					class="cover cw-halo"
@@ -45,7 +45,7 @@
 			</div>
 		</div>
 	{:else if streams.length}
-		<ul class="m-0 flex min-h-32 list-none flex-col justify-center gap-1.5 p-0">
+		<ul class="m-0 flex fit min-h-32 list-none flex-col justify-center gap-1.5 p-0">
 			{#each shown as stream (stream.id)}
 				<li class="flex items-center gap-2" data-search>
 					{#if stream.poster}
@@ -81,7 +81,7 @@
 			{/if}
 		</ul>
 	{:else}
-		<div class="flex min-h-32 items-center gap-4" data-search>
+		<div class="flex fit min-h-32 items-center gap-4" data-search>
 			<div class="poster cw-halo font-mono text-micro text-acc">NO<br />SIGNAL</div>
 			<div class="flex min-w-0 flex-col gap-1">
 				<p class="m-0 text-xl font-bold tracking-[.06em] text-bright">AUCUN STREAM</p>
@@ -119,5 +119,18 @@
 		height: 7.6rem;
 		border: 1px dashed color-mix(in srgb, var(--acc) 60%, transparent);
 		text-align: center;
+	}
+	/* L'affiche suit la hauteur imposée à la carte. */
+	@container card (min-height: 1px) {
+		.fit {
+			flex: 1;
+			min-height: 0;
+		}
+		.cover,
+		.poster {
+			width: auto;
+			height: clamp(3.5rem, calc(100cqh - 4.6rem), 26rem);
+			aspect-ratio: 2 / 3;
+		}
 	}
 </style>

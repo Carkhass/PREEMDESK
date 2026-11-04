@@ -69,7 +69,7 @@
 	{/if}
 
 	{#if ready}
-		{@render children()}
+		<div class="panel-body">{@render children()}</div>
 	{:else if status === 'loading'}
 		<p class="cw-label m-0 py-2">Synchronisation…</p>
 	{:else}

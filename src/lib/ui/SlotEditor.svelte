@@ -9,14 +9,16 @@
 	 * @type {{
 	 *   title: string,
 	 *   index: number,
-	 *   grow: number | null,
+	 *   height: number | null,
 	 *   span: number,
 	 *   canSpan: boolean,
 	 *   beside: boolean,
 	 *   canBeside: boolean,
 	 *   ondrag: (event: PointerEvent) => void,
 	 *   onnudge: (direction: 'up' | 'down' | 'left' | 'right') => void,
-	 *   ongrow: (delta: number) => void,
+	 *   onresize: (event: PointerEvent) => void,
+	 *   onresizetop: (event: PointerEvent) => void,
+	 *   onheight: (delta: number | null) => void,
 	 *   onspan: () => void,
 	 *   onbeside: () => void,
 	 *   onremove: () => void
@@ -25,14 +27,16 @@
 	let {
 		title,
 		index,
-		grow,
+		height,
 		span,
 		canSpan,
 		beside,
 		canBeside,
 		ondrag,
 		onnudge,
-		ongrow,
+		onresize,
+		onresizetop,
+		onheight,
 		onspan,
 		onbeside,
 		onremove
@@ -70,10 +74,18 @@
 		onnudge(direction);
 	}
 
+	/** @param {KeyboardEvent} event */
+	function onresizekey(event) {
+		const delta = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
+		if (event.key === 'Delete') onheight(null);
+		if (delta) onheight(delta);
+		if (delta || event.key === 'Delete') event.preventDefault();
+	}
+
 	/** @param {PointerEvent} event */
 	function grab(event) {
 		const target = /** @type {Element} */ (event.target);
-		if (target.closest('.command')) return;
+		if (target.closest('.command, .resize')) return;
 		ondrag(event);
 	}
 </script>
@@ -99,21 +111,13 @@
 	</button>
 
 	<div class="tools font-mono">
-		{#if grow !== null}
+		{#if height !== null}
 			<button
 				type="button"
 				class="command"
-				title="Moins haute"
-				aria-label="Moins haute, part actuelle {grow}"
-				onclick={() => ongrow(-1)}
-				>{@render icon('M12 3v6M8 6l4 4 4-4M12 21v-6M8 18l4-4 4 4M4 12h16')}</button
-			>
-			<button
-				type="button"
-				class="command"
-				title="Plus haute"
-				aria-label="Plus haute, part actuelle {grow}"
-				onclick={() => ongrow(1)}>{@render icon('M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4')}</button
+				title="Hauteur automatique"
+				aria-label="Rendre à {title} sa hauteur automatique"
+				onclick={() => onheight(null)}>{@render icon('M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4')}</button
 			>
 		{/if}
 		{#if canSpan}
@@ -146,6 +150,29 @@
 		aria-label="Retirer {title}"
 		onclick={onremove}>{@render icon('M6 6l12 12M18 6L6 18')}</button
 	>
+
+	<!-- Le clavier passe par la poignée du bas : celle-ci est une commodité pour la souris. -->
+	<div
+		class="resize top"
+		role="presentation"
+		title="Hauteur de la carte"
+		onpointerdown={onresizetop}
+	></div>
+
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+	<div
+		class="resize"
+		role="slider"
+		tabindex="0"
+		title="Hauteur de la carte"
+		aria-label="Hauteur de {title}, en cases. Flèches haut et bas, Suppr pour la hauteur automatique."
+		aria-valuemin="1"
+		aria-valuemax="40"
+		aria-valuenow={height ?? 0}
+		aria-valuetext={height === null ? 'automatique' : `${height} cases`}
+		onpointerdown={onresize}
+		onkeydown={onresizekey}
+	></div>
 </div>
 
 <style>
@@ -229,6 +256,50 @@
 	.remove {
 		box-shadow: inset 0 0 0 1px var(--color-bright);
 		color: #fff;
+	}
+	/* Bord bas : on tire la carte vers le haut ou vers le bas. */
+	.resize {
+		position: absolute;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		height: 0.75rem;
+		cursor: ns-resize;
+		touch-action: none;
+	}
+	.resize::after {
+		content: '';
+		position: absolute;
+		bottom: 0.15rem;
+		left: 50%;
+		width: 3.5rem;
+		height: 0.25rem;
+		background: var(--color-bright);
+		transform: translateX(-50%);
+	}
+	.resize.top {
+		top: 0;
+		bottom: auto;
+	}
+	.resize.top::after {
+		top: 0.15rem;
+		bottom: auto;
+	}
+	/* Le titre et les boutons passent devant la poignée du haut. */
+	.grip,
+	.tools,
+	.remove {
+		position: relative;
+		z-index: 1;
+	}
+	.resize:hover::after,
+	.resize:focus-visible::after {
+		width: 5rem;
+		background: #fff;
+		box-shadow: 0 0 0.6rem #fff;
+	}
+	.resize:focus-visible {
+		outline: none;
 	}
 	.remove:hover {
 		background: #fff;

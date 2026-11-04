@@ -37,7 +37,10 @@
 			>
 				<div class="gauge-in">
 					<div>
-						<div class="font-mono text-[1.6rem] leading-tight" style="color:{ring.color}">
+						<div
+							class="gauge-value font-mono text-[1.6rem] leading-tight"
+							style="color:{ring.color}"
+						>
 							{percent(ring.value)}
 						</div>
 						<div class="cw-label">{ring.label}</div>
@@ -104,5 +107,19 @@
 		border-radius: 50%;
 		background: #000;
 		text-align: center;
+	}
+	/* Les anneaux suivent la hauteur imposée à la carte. */
+	@container card (min-height: 1px) {
+		.gauge {
+			width: clamp(4.5rem, min(28cqh, 40cqw), 16rem);
+			height: clamp(4.5rem, min(28cqh, 40cqw), 16rem);
+		}
+		.gauge-in {
+			width: 83%;
+			height: 83%;
+		}
+		.gauge-value {
+			font-size: clamp(1.05rem, min(7.5cqh, 9cqw), 3.4rem);
+		}
 	}
 </style>

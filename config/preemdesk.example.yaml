@@ -106,7 +106,7 @@ topology:
 
 # Disposition, modifiable depuis le tableau (bouton à côté des réglages) : Preemdesk réécrit alors ce
 # fichier en gardant les commentaires, avec une copie en .bak. PREEMDESK_READONLY=1 coupe l'écriture.
-# Par widget : col, row: bottom, span (largeur en colonnes), grow (part de hauteur), beside: true (à côté
+# Par widget : col, row: bottom, span (largeur en colonnes), height (hauteur en cases), grow (part de la hauteur libre), beside: true (à côté
 # de la carte précédente), center: false
 # (un type du bloc central devient une carte seule). layouts.wide : disposition dès 2400 px de large.
 # Disposition par résolution. `refresh` (secondes) règle le rythme d'un widget.

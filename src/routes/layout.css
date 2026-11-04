@@ -263,6 +263,24 @@
 	box-shadow: 0 0 0.5rem color-mix(in srgb, var(--halo, var(--acc)) 20%, transparent);
 }
 
+/* Le corps d'une carte n'existe pour la mise en page que si sa hauteur est imposée : il défile alors
+   sous l'en-tête, en reprenant la disposition de la carte. */
+.panel-body {
+	display: contents;
+}
+@media (min-width: 1181px) {
+	.slot.sized .panel-body {
+		flex: 1;
+		display: flex;
+		flex-direction: inherit;
+		flex-wrap: inherit;
+		gap: inherit;
+		min-width: 0;
+		min-height: 0;
+		overflow-y: auto;
+	}
+}
+
 /* Jauges néon : un trait continu et lumineux à la place des crans. */
 .gauges-neon .cw-seg {
 	height: 0.32rem;

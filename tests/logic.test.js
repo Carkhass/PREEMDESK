@@ -37,7 +37,7 @@ import {
 	addColumn,
 	addWidget,
 	canSitBeside,
-	changeGrow,
+	setHeight,
 	columnsMatch,
 	toggleBeside,
 	cycleSpan,
@@ -47,7 +47,8 @@ import {
 	nudgeWidget,
 	removeLastColumn,
 	removeWidget,
-	resizeColumns
+	resizeColumns,
+	resizeFromTop
 } from '#lib/widgets/edit.js';
 import { buildDiagram, buildFlow, stateOf } from '#lib/providers/topology.js';
 import { diffEvents, tickerItems } from '#lib/providers/events.js';
@@ -1288,8 +1289,6 @@ test('édition : déplacer, retirer, ajouter et étaler une carte', () => {
 	assert.equal(spread.widgets[2].span, 2);
 	assert.equal(spread.widgets[2].row, 'bottom');
 	assert.equal(cycleSpan(spread, 2).widgets[2].span, undefined);
-	assert.equal(changeGrow(layout, 1, 1).widgets[1].grow, 2);
-	assert.equal(changeGrow(layout, 1, -1).widgets[1].grow, 1);
 });
 
 test('édition : colonnes et ordre mobile', () => {
@@ -1455,4 +1454,61 @@ test('colonnes : égalité signalée, largeur calée sur les cases', () => {
 	assert.deepEqual(resizeColumns(['24rem', '1fr', '24rem'], 0, 2), ['26rem', '1fr', '24rem']);
 	assert.deepEqual(resizeColumns(['24rem', '1fr', '24rem'], 0, 1.2), ['26rem', '1fr', '24rem']);
 	assert.deepEqual(resizeColumns(['24rem', '1fr', '24rem'], 1, 2), ['24rem', '1fr', '22rem']);
+});
+
+test('hauteur des cartes : en cases, bornée par le minimum du type, et réversible', () => {
+	/** @type {any} */
+	const layout = {
+		columns: ['1fr'],
+		mobile: [],
+		widgets: [
+			{ type: 'node', col: 1 },
+			{ type: 'alerts', col: 1 }
+		]
+	};
+	assert.equal(setHeight(layout, 1, 8).widgets[1].height, 8);
+	assert.equal(setHeight(layout, 1, 8.4).widgets[1].height, 8);
+	assert.equal(setHeight(layout, 1, 1).widgets[1].height, 4);
+	assert.equal(setHeight(layout, 0, 2).widgets[0].height, 11);
+	assert.equal(setHeight(layout, 0, 500).widgets[0].height, 40);
+	assert.equal(setHeight(setHeight(layout, 1, 8), 1, null).widgets[1].height, undefined);
+	assert.equal(layout.widgets[1].height, undefined);
+
+	const columns = resolveLayout({ ...setHeight(layout, 1, 8), mobile: [] }, DEFAULTS);
+	assert.equal(columns[0].main[1].height, 8);
+	assert.equal(columns[0].main[0].height, null);
+	// Un YAML écrit à la main passe aussi par le minimum.
+	const tiny = { ...layout, widgets: [{ type: 'node', col: 1, height: 1 }] };
+	assert.equal(resolveLayout(tiny, DEFAULTS)[0].main[0].height, 11);
+
+	const written = applyEdits(EDITABLE, {
+		layouts: { desktop: { columns: ['1fr'], widgets: [{ type: 'alerts', col: 1, height: 8 }] } }
+	});
+	assert.equal(parseConfigText(written, ENV).config.layouts.desktop.widgets[0].height, 8);
+	assert.ok(written.includes('# règles'));
+});
+
+test('hauteur par le haut : la limite avec la carte du dessus se déplace', () => {
+	/** @type {any} */
+	const layout = {
+		columns: ['1fr', '1fr'],
+		widgets: [
+			{ type: 'alerts', col: 1, height: 10 },
+			{ type: 'terminal', col: 1, height: 8 },
+			{ type: 'storage', col: 2 },
+			{ type: 'network', col: 2, height: 12 }
+		]
+	};
+	const heights = (/** @type {any} */ l) => l.widgets.map((/** @type {any} */ w) => w.height);
+
+	assert.deepEqual(heights(resizeFromTop(layout, 1, 8, 10, 3)), [7, 11, undefined, 12]);
+	assert.deepEqual(heights(resizeFromTop(layout, 1, 8, 10, -2)), [12, 6, undefined, 12]);
+	// La carte du dessus s'arrête à son minimum, et la carte tirée aussi.
+	assert.deepEqual(heights(resizeFromTop(layout, 1, 8, 10, 99)), [4, 14, undefined, 12]);
+	assert.deepEqual(heights(resizeFromTop(layout, 1, 8, 10, -99)), [13, 5, undefined, 12]);
+	// Au-dessus, une carte sans hauteur fixée ne bouge pas : seule la carte tirée change.
+	assert.deepEqual(heights(resizeFromTop(layout, 3, 12, undefined, 2)), [10, 8, undefined, 14]);
+	// Première carte de sa colonne : même chose.
+	assert.deepEqual(heights(resizeFromTop(layout, 0, 10, undefined, 2)), [12, 8, undefined, 12]);
+	assert.deepEqual(heights(layout), [10, 8, undefined, 12]);
 });

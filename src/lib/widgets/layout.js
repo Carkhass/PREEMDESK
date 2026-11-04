@@ -1,9 +1,9 @@
-import { CENTER_TYPES } from './types.js';
+import { CENTER_TYPES, MIN_HEIGHTS } from './types.js';
 
 /**
- * @typedef {{ type: string, col: number, row?: 'bottom', span?: number, grow?: number, beside?: boolean, center?: boolean, options?: Record<string, unknown> }} SlotConfig
+ * @typedef {{ type: string, col: number, row?: 'bottom', span?: number, grow?: number, height?: number, beside?: boolean, center?: boolean, options?: Record<string, unknown> }} SlotConfig
  * @typedef {{ columns: string[], widgets: SlotConfig[], mobile: string[] }} LayoutConfig
- * @typedef {{ type: string, options: Record<string, unknown>, order: number, center: boolean, index: number, key: string, grow: number, span: number, beside: boolean }} Slot
+ * @typedef {{ type: string, options: Record<string, unknown>, order: number, center: boolean, index: number, key: string, grow: number, height: number | null, span: number, beside: boolean }} Slot
  * @typedef {{ main: Slot[], bottom: Slot[], band: Slot | null, covered: boolean }} Column
  */
 
@@ -110,6 +110,10 @@ export function resolveLayout(layout, appearance) {
 			index,
 			key: slotKey(slot),
 			grow: slot.grow ?? 1,
+			// Le minimum vaut aussi pour un YAML écrit à la main.
+			height: slot.height
+				? Math.max(slot.height, /** @type {Record<string, number>} */ (MIN_HEIGHTS)[type] ?? 1)
+				: null,
 			span: 1,
 			beside: Boolean(slot.beside)
 		};
