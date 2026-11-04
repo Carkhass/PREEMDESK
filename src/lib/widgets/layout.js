@@ -83,51 +83,35 @@ export function gridColumns(columns) {
 }
 
 /**
- * Applique les choix de blocs à une disposition : cartes à onglets, widgets masqués,
- * calendrier à la place du terminal, ordre d'empilement sur mobile.
+ * Applique les réglages à une disposition : options des cartes, ordre d'empilement sur mobile.
  * @param {LayoutConfig} layout
  * @param {import('#lib/theme/appearance.js').Appearance} appearance
  * @returns {Column[]}
  */
 export function resolveLayout(layout, appearance) {
-	const {
-		centerBlock,
-		servicesXl,
-		serviceSort,
-		metricStyle,
-		trafficRange,
-		terminalHide,
-		counters,
-		terminal,
-		cameras
-	} = appearance;
+	const { servicesXl, serviceSort, metricStyle, trafficRange, terminalHide } = appearance;
 
 	/** @type {Column[]} */
 	const columns = layout.columns.map(() => ({ main: [], bottom: [], band: null, covered: false }));
 
 	for (const [index, slot] of layout.widgets.entries()) {
-		let { type } = slot;
+		const { type } = slot;
 		/** @type {Record<string, any>} */
 		const options = { ...slot.options };
 
-		if (type === 'counters' && !counters) continue;
-		if (type === 'cameras' && !cameras) continue;
 		if (type === 'tabs') {
-			if (!centerBlock) continue;
 			options.tabs = slot.tabs?.length ? slot.tabs : DEFAULT_TABS;
 			options.inner = { traffic: { range: trafficRange } };
 		}
 		if (type === 'services') {
 			options.xl = servicesXl;
 			options.sort = serviceSort;
-			options.expand = !centerBlock;
 		}
 		if (type === 'node') options.chart = metricStyle === 'chart';
 		if (type === 'traffic') options.range = trafficRange;
 		if (type === 'terminal') options.hide = terminalHide;
-		// Services agrandis et carte à onglets ensemble : les compteurs cèdent de la hauteur.
-		if (type === 'counters') options.compact = servicesXl && centerBlock;
-		if (type === 'terminal' && !terminal) type = 'calendar';
+		// Services agrandis : les compteurs cèdent de la hauteur.
+		if (type === 'counters') options.compact = servicesXl;
 
 		const position = layout.mobile.indexOf(type);
 		const order = position === -1 ? layout.mobile.length : position;
@@ -175,4 +159,22 @@ export function resolveLayout(layout, appearance) {
 export function gridCell(available, cellTarget, gap) {
 	const rows = Math.max(1, Math.round((available + gap) / cellTarget));
 	return (available + gap) / rows;
+}
+
+/**
+ * Pose un desk entier sous la barre d'édition : échelle et position, centré dans la place qui reste.
+ * Jamais plus grand que nature.
+ * @param {{ width: number, height: number }} sheet Taille du desk, sans échelle.
+ * @param {{ width: number, height: number }} screen
+ * @param {number} bar Hauteur de la barre.
+ * @param {number} margin
+ */
+export function fitSheet(sheet, screen, bar, margin) {
+	const room = { width: screen.width - margin * 2, height: screen.height - bar - margin * 2 };
+	const scale = Math.min(1, room.width / sheet.width, room.height / sheet.height);
+	return {
+		scale,
+		x: (screen.width - sheet.width * scale) / 2,
+		y: bar + (screen.height - bar - sheet.height * scale) / 2
+	};
 }

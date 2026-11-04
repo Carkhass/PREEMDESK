@@ -279,7 +279,11 @@
 		width: 6px;
 		height: 6px;
 		background: var(--pc);
-		box-shadow: 0 0 7px var(--pc);
+		box-shadow: var(
+			--no-glow,
+			0 0 calc(7px * var(--glow))
+				color-mix(in srgb, var(--pc) min(100%, 100% * var(--glow)), transparent)
+		);
 		opacity: 0;
 		offset-anchor: center;
 		offset-rotate: 0deg;
@@ -288,7 +292,11 @@
 	.packet.small {
 		width: 4px;
 		height: 4px;
-		box-shadow: 0 0 4px var(--pc);
+		box-shadow: var(
+			--no-glow,
+			0 0 calc(4px * var(--glow))
+				color-mix(in srgb, var(--pc) min(100%, 100% * var(--glow)), transparent)
+		);
 	}
 	@keyframes packet {
 		0% {

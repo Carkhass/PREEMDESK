@@ -108,3 +108,16 @@ rien (AGRANDIR, ORDRE, durée d'un graphique) gardent le filet de `cw-card-actio
 
 Toutes les colonnes partagent la même case de hauteur (`--cell`), calculée pour que l'écran en contienne un nombre exact. Une
 carte réglée fait un nombre de cases ; les autres s'arrondissent à la case supérieure (`calc-size`, Chrome et Edge).
+
+## Glow
+
+Une coche (`glow`) et, si elle est cochée, un curseur de 10 à 200 % (`glowLevel`). Un halo s'écrit `var(--no-glow, 0 0 calc(0.5rem * var(--glow)) color-mix(…, min(100%, 25% * var(--glow)), transparent))` :
+`--glow` règle son rayon et sa force, `--no-glow` le retire quand la coche est décochée, filtre compris. Il suit le dessin de ce qu'il éclaire
+(un arc d'anneau reçoit un `drop-shadow`, pas une `box-shadow` sur sa boîte). Restent hors réglage les ombres utiles
+(carte attrapée, soulignés), le fond choisi et les effets de l'alerte critique, qui ont leurs propres interrupteurs.
+
+## Mode édition
+
+Le desk ne change que d'échelle : il se pose en entier sous la barre, sur une table, et sa mise en page reste exactement celle
+qui s'affichera. Les positions lues à l'écran se divisent donc par son échelle réelle (`sheetScale`) avant de servir à la grille
+ou à un geste. Sous 1180 px, rien n'est réduit : la page passe sous la barre et défile.

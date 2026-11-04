@@ -4,6 +4,7 @@
 	import { ecg } from '#lib/fx/ecg.js';
 	import { elapsedLabel } from '#lib/freshness.js';
 
+	const ZOOM_SETTLE_MS = 400;
 	const TAB_LEAVES_MS = 2600;
 	const LINE_FADES_MS = 5000;
 	const ALL_GONE_MS = 8200;
@@ -14,10 +15,11 @@
 	 *   incidents: { id: string, title: string, meta: string, href?: string, seen?: boolean, since: number, fixed?: boolean }[],
 	 *   now: number,
 	 *   appearance: import('#lib/theme/appearance.js').Appearance,
-	 *   onsee: (ids: string[]) => void
+	 *   onsee: (ids: string[]) => void,
+	 *   zoomed?: boolean
 	 * }}
 	 */
-	let { incidents, now, appearance, onsee } = $props();
+	let { incidents, now, appearance, onsee, zoomed = false } = $props();
 
 	const unseen = $derived(incidents.filter((incident) => !incident.seen));
 	const toSee = $derived(unseen.filter((incident) => !incident.fixed));
@@ -95,10 +97,14 @@
 	const shown = $derived(phase !== 'none');
 	$effect(() => {
 		if (!shown) return;
+		void zoomed;
 		place();
+		// Le desk se pose sur sa table ou la quitte : le trait se recale à l'arrivée.
+		const settled = setTimeout(place, ZOOM_SETTLE_MS);
 		addEventListener('resize', place);
 		addEventListener('scroll', place, { passive: true });
 		return () => {
+			clearTimeout(settled);
 			removeEventListener('resize', place);
 			removeEventListener('scroll', place);
 		};

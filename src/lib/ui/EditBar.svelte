@@ -1,5 +1,5 @@
 <script>
-	import DeskNav from './DeskNav.svelte';
+	import { fly } from 'svelte/transition';
 
 	/**
 	 * Barre du mode édition : portée de la disposition, bibliothèque, enregistrement.
@@ -21,12 +21,11 @@
 	 *   oncancel: () => void,
 	 *   onsave: () => void,
 	 *   desks: { id: string, name: string }[],
-	 *   current: number,
-	 *   onselectdesk: (index: number) => void,
 	 *   onadddesk: () => void,
 	 *   onrenamedesk: (index: number, name: string) => void,
 	 *   onmovedesk: (index: number, delta: -1 | 1) => void,
-	 *   onremovedesk: (index: number) => void
+	 *   onremovedesk: (index: number) => void,
+	 *   motionMs: number
 	 * }}
 	 */
 	let {
@@ -47,12 +46,11 @@
 		oncancel,
 		onsave,
 		desks,
-		current,
-		onselectdesk,
 		onadddesk,
 		onrenamedesk,
 		onmovedesk,
-		onremovedesk
+		onremovedesk,
+		motionMs
 	} = $props();
 
 	const TABS = [
@@ -64,10 +62,15 @@
 	let tab = $state('cards');
 </script>
 
-<div class="bar font-mono" role="region" aria-label="Mode édition">
+<div
+	id="edit-bar"
+	class="bar font-mono"
+	role="region"
+	aria-label="Mode édition"
+	transition:fly|global={{ y: -64, opacity: 1, duration: motionMs }}
+>
 	<strong class="title">MODE ÉDITION</strong>
 
-	<DeskNav {desks} {current} onselect={onselectdesk} onadd={onadddesk} />
 	<button type="button" class="cmd" popovertarget="edit-desks">DESKS</button>
 
 	<div class="group" role="group" aria-label="Disposition à modifier">

@@ -192,7 +192,11 @@
 			rgb(0 0 0 / 0.55) 60%
 		);
 		border: 1px solid color-mix(in srgb, var(--g) 30%, var(--color-line));
-		box-shadow: 0 0 0.5rem color-mix(in srgb, var(--g) 16%, transparent);
+		box-shadow: var(
+			--no-glow,
+			0 0 calc(0.5rem * var(--glow))
+				color-mix(in srgb, var(--g) min(100%, 16% * var(--glow)), transparent)
+		);
 		color: var(--color-ink);
 	}
 	/* Hors ligne en rouge, à surveiller en orange : l'état remplace le trait de groupe, pas la tuile. */
@@ -204,9 +208,13 @@
 			color-mix(in srgb, var(--state) 16%, transparent),
 			rgb(0 0 0 / 0.55) 60%
 		);
-		box-shadow:
-			inset 0 0 0.9rem color-mix(in srgb, var(--state) 12%, transparent),
-			0 0 0.6rem color-mix(in srgb, var(--state) 28%, transparent);
+		box-shadow: var(
+			--no-glow,
+			inset 0 0 calc(0.9rem * var(--glow))
+				color-mix(in srgb, var(--state) min(100%, 12% * var(--glow)), transparent),
+			0 0 calc(0.6rem * var(--glow))
+				color-mix(in srgb, var(--state) min(100%, 28% * var(--glow)), transparent)
+		);
 	}
 	.chip.warn {
 		--state: var(--color-warn);

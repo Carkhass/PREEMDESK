@@ -63,6 +63,7 @@
 		<div class="flex flex-wrap items-center gap-x-3">
 			{#if bare?.strip}
 				{@render bare.strip()}
+				{#if ready}{@render tagAction?.()}{/if}
 			{:else if !bare || !ready}
 				<span class="flex items-center gap-1">
 					<h2

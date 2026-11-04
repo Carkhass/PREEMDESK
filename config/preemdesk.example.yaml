@@ -22,6 +22,9 @@ appearance:
   gaugeStyle: segments    # segments | neon (jauges crantées ou barres néon)
   effects: permanent      # permanent | state : logo et points sains calmes tant qu'aucun incident
   animations: true
+  glitches: true
+  glow: true
+  glowLevel: 100    # intensité du glow, de 10 à 200 %
   # Effets de l'alerte critique
   alertEcg: true          # tracé d'électrocardiogramme sous l'en-tête
   alertEdges: true        # bords de l'écran qui rougissent
@@ -80,7 +83,7 @@ services:
 # metric : mesure du débit du lien. Sans elle, le trait reste fin et sans chiffre.
 #   caddy.total, caddy.host.<nom>, caddy.target (sites dont le service pointe vers la cible),
 #   qbittorrent.down, qbittorrent.up, plex.lan, plex.wan
-# views  : acces, entrant, stockage, sortant, maison (déduites de kind par défaut).
+# views  : acces, entrant, sortant, stockage, maison (déduites de kind par défaut).
 topology:
   nodes:
     - { id: internet, kind: internet, name: INTERNET }

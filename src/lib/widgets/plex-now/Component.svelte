@@ -1,5 +1,7 @@
 <script>
 	import { barWidth } from '#lib/format.js';
+	import { elapsedLabel } from '#lib/freshness.js';
+	import { autoScroll } from '#lib/fx/auto-scroll.js';
 	import Panel from '#lib/ui/Panel.svelte';
 
 	/** @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading' }} */
@@ -25,6 +27,7 @@
 	{/snippet}
 
 	{#if single}
+		{@const details = `${single.user} · ${single.player} · ${single.decision} · ${single.state}`}
 		<div class="flex fit min-h-32 items-center gap-4" data-search>
 			{#if single.poster}
 				<img
@@ -35,9 +38,14 @@
 				/>
 			{/if}
 			<div class="flex min-w-0 flex-1 flex-col gap-2">
-				<p class="m-0 truncate text-xl font-bold tracking-[.06em] text-bright">{single.title}</p>
-				<p class="m-0 truncate font-mono text-[.72rem] text-label">
-					{single.user} · {single.player} · {single.decision} · {single.state}
+				<p
+					class="cw-clip m-0 text-xl font-bold tracking-[.06em] text-bright"
+					use:autoScroll={single.title}
+				>
+					<span>{single.title}</span>
+				</p>
+				<p class="cw-clip m-0 font-mono text-[.72rem] text-label" use:autoScroll={details}>
+					<span>{details}</span>
 				</p>
 				<div class="cw-seg" style="--c:var(--acc)" role="img" aria-label="{single.progress} % lus">
 					<div style="width:{barWidth(single.progress)}"></div>
@@ -58,8 +66,9 @@
 					{/if}
 					<div class="min-w-0 flex-1">
 						<div class="flex items-baseline justify-between gap-3">
-							<span class="min-w-0 truncate leading-tight font-semibold text-bright"
-								>{stream.title}</span
+							<span
+								class="cw-clip min-w-0 leading-tight font-semibold text-bright"
+								use:autoScroll={stream.title}><span>{stream.title}</span></span
 							>
 							<span class="font-mono text-micro whitespace-nowrap text-label"
 								>{stream.user} · {stream.decision}</span
@@ -81,17 +90,55 @@
 			{/if}
 		</ul>
 	{:else}
-		<div class="flex fit min-h-32 items-center gap-4" data-search>
-			<div class="poster cw-halo font-mono text-micro text-acc">NO<br />SIGNAL</div>
-			<div class="flex min-w-0 flex-col gap-1">
-				<p class="m-0 text-xl font-bold tracking-[.06em] text-bright">AUCUN STREAM</p>
-				<p class="m-0 font-mono text-[.72rem] text-label">{data.idle}</p>
-				{#if data.upcoming}
-					<p class="cw-label m-0 mt-2">à venir · {data.upcoming.source}</p>
-					<p class="m-0 text-bright">
-						{data.upcoming.title}
-						<span class="font-mono text-[.68rem] text-acc">· {data.upcoming.when}</span>
-					</p>
+		{@const recent = data.recent ?? []}
+		{@const upcoming = data.upcoming ?? []}
+		<div class="idle fit" data-search>
+			<div class="idle-body">
+				<p
+					class="cw-clip m-0 text-lg font-bold tracking-[.06em] text-bright"
+					use:autoScroll={data.idle}
+				>
+					<span
+						>AUCUN STREAM <span class="font-mono text-[.72rem] font-normal text-label"
+							>{data.idle}</span
+						></span
+					>
+				</p>
+				{#if recent.length || upcoming.length}
+					<div class="lists">
+						{#if recent.length}
+							<div class="list">
+								<h3 class="cw-label">derniers flux</h3>
+								<ul>
+									{#each recent as item, i (i)}
+										<li data-search>
+											<span class="name cw-clip" use:autoScroll={item.title}
+												><span>{item.title}</span></span
+											>
+											<span class="meta"
+												>{item.at ? elapsedLabel(Date.now() - item.at * 1000) : item.user}</span
+											>
+										</li>
+									{/each}
+								</ul>
+							</div>
+						{/if}
+						{#if upcoming.length}
+							<div class="list">
+								<h3 class="cw-label">à venir</h3>
+								<ul>
+									{#each upcoming as item, i (i)}
+										<li data-search>
+											<span class="name cw-clip" use:autoScroll={item.title}
+												><span>{item.title}</span></span
+											>
+											<span class="meta when">{item.when}</span>
+										</li>
+									{/each}
+								</ul>
+							</div>
+						{/if}
+					</div>
 				{/if}
 			</div>
 		</div>
@@ -111,14 +158,70 @@
 		height: 2.1rem;
 		object-fit: cover;
 	}
-	.poster {
-		flex: none;
+	/* Sans flux, la carte montre ce qui vient de passer et ce qui arrive. */
+	.idle {
+		display: flex;
+		align-items: stretch;
+		min-height: 6rem;
+		container-type: inline-size;
+	}
+	.idle-body {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.4rem;
+	}
+	.lists {
+		flex: 1;
+		min-height: 0;
 		display: grid;
-		place-items: center;
-		width: 5.2rem;
-		height: 7.6rem;
-		border: 1px dashed color-mix(in srgb, var(--acc) 60%, transparent);
-		text-align: center;
+		grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+		gap: 0 1.25rem;
+	}
+	.list {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		min-height: 0;
+	}
+	h3 {
+		margin: 0 0 0.15rem;
+		font-weight: 400;
+	}
+	/* Une ligne qui ne tient pas passe à la colonne suivante, cachée : jamais de ligne coupée en deux. */
+	ul {
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		flex-flow: column wrap;
+		align-content: flex-start;
+		margin: 0;
+		padding: 0;
+		overflow: hidden;
+		list-style: none;
+	}
+	li {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 0.5rem;
+		width: 100%;
+		min-height: 1.3rem;
+	}
+	.name {
+		min-width: 0;
+		color: var(--color-bright);
+		font-size: 0.85rem;
+	}
+	.meta {
+		flex: none;
+		color: var(--color-label);
+		font-family: var(--font-mono);
+		font-size: 0.68rem;
+	}
+	.when {
+		color: var(--acc);
 	}
 	/* L'affiche suit la hauteur imposée à la carte. */
 	@container card (min-height: 1px) {
@@ -126,8 +229,7 @@
 			flex: 1;
 			min-height: 0;
 		}
-		.cover,
-		.poster {
+		.cover {
 			width: auto;
 			height: clamp(3.5rem, calc(100cqh - 4.6rem), 26rem);
 			aspect-ratio: 2 / 3;

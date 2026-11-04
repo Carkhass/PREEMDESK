@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { moveTab, newDesk, toggleTab } from '#lib/widgets/edit.js';
-import { gridCell } from '#lib/widgets/layout.js';
+import { fitSheet, gridCell } from '#lib/widgets/layout.js';
 import * as v from 'valibot';
 import assert from 'node:assert/strict';
 import {
@@ -57,7 +57,7 @@ import {
 	removeLastColumn,
 	removeWidget,
 	resizeColumns,
-	resizeFromTop
+	moveEdge
 } from '#lib/widgets/edit.js';
 import {
 	buildGraph,
@@ -133,12 +133,12 @@ test("l'apparence rejette les valeurs invalides", () => {
 	assert.equal(parsed.background, 'crt');
 	assert.equal(parsed.cardOpacity, 95);
 	assert.equal(parsed.scanlines, DEFAULTS.scanlines);
-	assert.equal(parsed.counters, DEFAULTS.counters);
+	assert.equal(parsed.cameras, DEFAULTS.cameras);
 });
 
 test("l'apparence fait l'aller-retour avec l'adresse", () => {
 	assert.equal(appearanceQuery(DEFAULTS), '');
-	const custom = { ...DEFAULTS, theme: 'cyan', terminal: false, cardOpacity: 70 };
+	const custom = { ...DEFAULTS, theme: 'cyan', glow: false, glowLevel: 60, cardOpacity: 70 };
 	assert.deepEqual(parseAppearance(new URLSearchParams(appearanceQuery(custom))), custom);
 });
 
@@ -167,21 +167,16 @@ test('le décodage révèle le texte et garde les espaces', () => {
 	assert.equal(scramble('MY LAB', 0.5, () => 0).slice(0, 3), 'MY ');
 });
 
-test('la disposition applique les choix de blocs', () => {
+test('la disposition applique les réglages', () => {
 	assert.ok(types({}).includes('tabs'));
-	assert.ok(!types({ counters: false }).includes('counters'));
-	assert.ok(!types({ cameras: false }).includes('cameras'));
-	const noTerminal = types({ terminal: false });
-	assert.ok(noTerminal.includes('calendar') && !noTerminal.includes('terminal'));
+	// Masquer les images ne retire pas la carte : sa place appartient à la disposition.
+	assert.ok(types({ cameras: false }).includes('cameras'));
 
 	const xl = resolveLayout(layout, { ...DEFAULTS, servicesXl: true });
 	const services = xl[1].main.find((s) => s.type === 'services');
 	assert.equal(services?.options.xl, true);
-	// Le mode agrandi garde la carte à onglets ; seul son réglage dédié la masque.
+	// Le mode agrandi garde la carte à onglets.
 	assert.ok(xl[1].main.some((s) => s.type === 'tabs'));
-	const noCenter = resolveLayout(layout, { ...DEFAULTS, centerBlock: false });
-	assert.ok(!noCenter[1].main.some((s) => s.type === 'tabs'));
-	assert.equal(noCenter[1].main.find((s) => s.type === 'services')?.options.expand, true);
 });
 
 test('sur mobile, les alertes passent en premier', () => {
@@ -622,6 +617,22 @@ test('Plex : plusieurs flux sont tous gardés, sans valeur cassée', () => {
 	assert.equal(plex.streams[1].progress, 0);
 	assert.equal(plex.streams[1].decision, 'direct');
 	assert.equal(mapPlex(undefined).streams.length, 0);
+	assert.deepEqual(mapPlex(undefined).recent, []);
+	const history = mapPlex(
+		undefined,
+		[{ title: 'À voir', when: '10 nov', source: 'radarr' }],
+		[
+			{ full_title: 'Film', friendly_name: 'moi', stopped: 1700000000 },
+			{ title: 'Autre', user: 'toi', date: 1600000000 },
+			{}
+		]
+	);
+	assert.deepEqual(history.recent, [
+		{ title: 'Film', user: 'moi', at: 1700000000 },
+		{ title: 'Autre', user: 'toi', at: 1600000000 },
+		{ title: '—', user: '—', at: null }
+	]);
+	assert.equal(history.upcoming[0].when, '10 nov');
 });
 
 test('calendrier : trié, sans le passé ni les dates invalides', () => {
@@ -1991,27 +2002,106 @@ test('hauteur des cartes : en cases, bornée par le minimum du type, et réversi
 	assert.ok(written.includes('# règles'));
 });
 
-test('hauteur par le haut : la limite avec la carte du dessus se déplace', () => {
+test('redimensionner : la frontière se déplace, le total ne change jamais', () => {
 	/** @type {any} */
 	const layout = {
-		columns: ['1fr', '1fr'],
+		columns: ['1fr'],
 		widgets: [
-			{ type: 'alerts', col: 1, height: 10 },
-			{ type: 'terminal', col: 1, height: 8 },
-			{ type: 'storage', col: 2 },
-			{ type: 'network', col: 2, height: 12 }
+			{ type: 'counters', col: 1, height: 4 },
+			{ type: 'services', col: 1 },
+			{ type: 'tabs', col: 1, height: 8 },
+			{ type: 'plex-now', col: 1, row: 'bottom', height: 7 },
+			{ type: 'releases', col: 1, row: 'bottom' }
 		]
 	};
+	const rows = [4, 12, 8, 7, 7];
+	const grid = {
+		measured: (/** @type {number} */ i) => rows[i],
+		total: 31,
+		isFill: () => false
+	};
 	const heights = (/** @type {any} */ l) => l.widgets.map((/** @type {any} */ w) => w.height);
+	const move = (
+		/** @type {number} */ i,
+		/** @type {'top' | 'bottom'} */ edge,
+		/** @type {number} */ d
+	) => heights(moveEdge(layout, i, edge, d, grid));
 
-	assert.deepEqual(heights(resizeFromTop(layout, 1, 8, 10, 3)), [7, 11, undefined, 12]);
-	assert.deepEqual(heights(resizeFromTop(layout, 1, 8, 10, -2)), [12, 6, undefined, 12]);
-	// La carte du dessus s'arrête à son minimum, et la carte tirée aussi.
-	assert.deepEqual(heights(resizeFromTop(layout, 1, 8, 10, 99)), [4, 14, undefined, 12]);
-	assert.deepEqual(heights(resizeFromTop(layout, 1, 8, 10, -99)), [13, 5, undefined, 12]);
-	// Au-dessus, une carte sans hauteur fixée ne bouge pas : seule la carte tirée change.
-	assert.deepEqual(heights(resizeFromTop(layout, 3, 12, undefined, 2)), [10, 8, undefined, 14]);
-	// Première carte de sa colonne : même chose.
-	assert.deepEqual(heights(resizeFromTop(layout, 0, 10, undefined, 2)), [12, 8, undefined, 12]);
-	assert.deepEqual(heights(layout), [10, 8, undefined, 12]);
+	// Le bas de la carte à onglets descend : la rangée du dessous cède, sans passer sous son minimum.
+	assert.deepEqual(move(2, 'bottom', 1), [4, undefined, 9, 6, undefined]);
+	assert.deepEqual(move(2, 'bottom', 9), [4, undefined, 9, 6, undefined]);
+	// Il remonte : la rangée du dessous reprend la place, les services restent en place.
+	assert.deepEqual(move(2, 'bottom', -2), [4, undefined, 6, 9, undefined]);
+	// Le haut de la carte descend : les services, sans hauteur, reçoivent la place et se figent.
+	assert.deepEqual(move(2, 'top', 1), [4, 13, 7, 7, undefined]);
+	// Il remonte : les services ne descendent pas sous leur contenu, les compteurs cèdent.
+	assert.deepEqual(move(2, 'top', -1), [3, undefined, 9, 7, undefined]);
+	assert.deepEqual(move(2, 'top', -9), [3, undefined, 9, 7, undefined]);
+	// Le bas des compteurs descend : les services ne peuvent rien céder, la carte suivante si.
+	assert.deepEqual(move(0, 'bottom', 1), [5, undefined, 7, 7, undefined]);
+	// Le haut de la première carte ne bouge pas.
+	assert.deepEqual(move(0, 'top', 3), [4, undefined, 8, 7, undefined]);
+	// Le bas de la dernière rangée, sans place libre, reste où il est.
+	assert.deepEqual(move(3, 'bottom', 2), [4, undefined, 8, 7, undefined]);
+	assert.deepEqual(move(3, 'bottom', -1), [4, undefined, 8, 6, undefined]);
+
+	// Dans tous les cas, la somme des rangées reste la même ou diminue, jamais elle ne déborde.
+	for (const [i, edge, d] of /** @type {[number, 'top' | 'bottom', number][]} */ ([
+		[2, 'bottom', 5],
+		[2, 'top', -5],
+		[0, 'bottom', 9],
+		[1, 'bottom', 2],
+		[3, 'top', -4]
+	])) {
+		const next = moveEdge(layout, i, edge, d, grid).widgets;
+		const value = (/** @type {number} */ at) => next[at].height ?? rows[at];
+		// La rangée du bas a la hauteur de sa carte réglée : sa voisine la remplit.
+		assert.ok(value(0) + value(1) + value(2) + value(3) <= 31);
+	}
+
+	// Avec de la place libre sous la pile, elle est prise d'abord.
+	const roomy = { ...grid, total: 34 };
+	assert.deepEqual(heights(moveEdge(layout, 3, 'bottom', 2, roomy)), [
+		4,
+		undefined,
+		8,
+		9,
+		undefined
+	]);
+	// Une rangée suit le minimum de sa carte la plus exigeante : ici, rien à céder.
+	const tight = {
+		...layout,
+		widgets: layout.widgets.map((/** @type {any} */ w, /** @type {number} */ i) =>
+			i === 4 ? { ...w, type: 'cameras' } : w
+		)
+	};
+	assert.deepEqual(heights(moveEdge(tight, 2, 'bottom', 2, grid)), [4, undefined, 8, 7, undefined]);
+	// Une carte extensible absorbe sans se figer.
+	const withFill = {
+		columns: ['1fr'],
+		widgets: [
+			{ type: 'node', col: 1, height: 12 },
+			{ type: 'guests', col: 1 }
+		]
+	};
+	const fillGrid = {
+		measured: () => 12,
+		total: 24,
+		isFill: (/** @type {string} */ t) => t === 'guests'
+	};
+	assert.deepEqual(heights(moveEdge(withFill, 0, 'bottom', 2, fillGrid)), [14, undefined]);
+});
+
+test('fitSheet pose le desk entier sous la barre, sans jamais l’agrandir', () => {
+	const screen = { width: 1920, height: 1080 };
+	const fitted = fitSheet({ width: 1920, height: 1080 }, screen, 64, 12);
+	assert.ok(fitted.y >= 64 + 12);
+	assert.ok(fitted.y + 1080 * fitted.scale <= 1080 - 12 + 0.001);
+	assert.ok(fitted.x > 0);
+	assert.equal(fitted.x, (1920 - 1920 * fitted.scale) / 2);
+	// Un desk plus haut que l'écran rentre lui aussi.
+	const tall = fitSheet({ width: 1920, height: 1500 }, screen, 64, 12);
+	assert.ok(1500 * tall.scale <= 1080 - 64 - 24 + 0.001);
+	// Un petit desk garde sa taille.
+	assert.equal(fitSheet({ width: 800, height: 400 }, screen, 64, 12).scale, 1);
 });

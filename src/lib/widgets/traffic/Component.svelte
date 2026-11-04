@@ -316,7 +316,11 @@
 		left: 0;
 		width: 2px;
 		background: var(--acc);
-		box-shadow: 2px 0 10px var(--acc);
+		box-shadow: var(
+			--no-glow,
+			2px 0 calc(10px * var(--glow))
+				color-mix(in srgb, var(--acc) min(100%, 100% * var(--glow)), transparent)
+		);
 		animation: playhead 14s linear infinite;
 	}
 	@keyframes playhead {

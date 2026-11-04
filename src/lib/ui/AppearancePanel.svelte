@@ -8,18 +8,32 @@
 	 *   alertTest: boolean,
 	 *   ontest: () => void,
 	 *   pending: number,
-	 *   onsave?: () => void,
+	 *   onsave?: () => Promise<boolean>,
 	 *   saveMessage: string
 	 * }}
 	 */
 	let { appearance, alertTest, ontest, pending, onsave, saveMessage } = $props();
+
+	/** Le temps de lire ENREGISTRÉ avant que le panneau se ferme. */
+	const SAVED_PAUSE_MS = 500;
+	let saving = $state(false);
+
+	/** Une écriture réussie termine la tâche : le panneau se ferme. Sur un refus, il reste ouvert et dit pourquoi. */
+	async function save() {
+		if (!onsave || saving) return;
+		saving = true;
+		const saved = await onsave();
+		if (saved) await new Promise((done) => setTimeout(done, SAVED_PAUSE_MS));
+		saving = false;
+		if (saved && panel?.matches(':popover-open')) panel.hidePopover();
+	}
 
 	/**
 	 * Quatre familles, réparties sur deux colonnes : le panneau se lit sans défiler sur un écran courant.
 	 * @typedef {{ kind: 'themes', key: string, label: string }} Themes
 	 * @typedef {{ kind: 'choice', key: string, label: string, options: [string, string][] }} Choice
 	 * @typedef {{ kind: 'range', key: string, label: string, min: number, max: number, step: number }} Range
-	 * @typedef {{ kind: 'toggle', key: string, label: string }} Toggle
+	 * @typedef {{ kind: 'toggle', key: string, label: string, slider?: { key: string, label: string, min: number, max: number, step: number } }} Toggle
 	 * @type {{ title: string, items: (Themes | Choice | Range | Toggle)[], test?: boolean }[]}
 	 */
 	const GROUPS = [
@@ -89,16 +103,20 @@
 						['chart', 'graphiques']
 					]
 				},
-				{ kind: 'toggle', key: 'centerBlock', label: 'Cartes à onglets' },
-				{ kind: 'toggle', key: 'counters', label: 'Compteurs' },
-				{ kind: 'toggle', key: 'terminal', label: 'Terminal' },
-				{ kind: 'toggle', key: 'cameras', label: 'Caméras' }
+				{ kind: 'toggle', key: 'cameras', label: 'Images des caméras' }
 			]
 		},
 		{
 			title: 'Effets',
 			items: [
 				{ kind: 'toggle', key: 'animations', label: 'Animations' },
+				{ kind: 'toggle', key: 'glitches', label: 'Glitchs' },
+				{
+					kind: 'toggle',
+					key: 'glow',
+					label: 'Glow',
+					slider: { key: 'glowLevel', label: 'Intensité du glow', min: 10, max: 200, step: 10 }
+				},
 				{
 					kind: 'choice',
 					key: 'effects',
@@ -185,6 +203,21 @@
 								/>
 								<span>{item.label}</span>
 							</label>
+							{#if item.slider && read(item.key)}
+								<label class="level">
+									<span class="sr-only">{item.slider.label}</span>
+									<input
+										class="range"
+										type="range"
+										min={item.slider.min}
+										max={item.slider.max}
+										step={item.slider.step}
+										value={read(item.slider.key)}
+										onchange={(e) => update(item.slider?.key ?? '', Number(e.currentTarget.value))}
+									/>
+									<span class="value font-mono">{read(item.slider.key)} %</span>
+								</label>
+							{/if}
 						{:else if item.kind === 'range'}
 							<label class="field wide">
 								<span class="line">
@@ -263,8 +296,12 @@
 					: "Aperçu non enregistré : ces choix restent dans l'adresse de la page.")}
 		</p>
 		{#if onsave}
-			<button type="button" class="save font-mono" disabled={!pending} onclick={onsave}>
-				{pending ? `ENREGISTRER ${pending} RÉGLAGE${pending > 1 ? 'S' : ''}` : 'ENREGISTRÉ'}
+			<button type="button" class="save font-mono" disabled={!pending || saving} onclick={save}>
+				{#if saving && pending}
+					ÉCRITURE…
+				{:else}
+					{pending ? `ENREGISTRER ${pending} RÉGLAGE${pending > 1 ? 'S' : ''}` : 'ENREGISTRÉ'}
+				{/if}
 			</button>
 		{/if}
 	</div>
@@ -464,6 +501,23 @@
 		color: var(--color-bright);
 		font-size: 0.85rem;
 		cursor: pointer;
+	}
+	/* Le curseur d'une coche, à côté d'elle : il apparaît sans décaler le reste du panneau. */
+	.level {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		min-width: 0;
+		min-height: var(--control);
+	}
+	.level .range {
+		flex: 1;
+		min-width: 0;
+	}
+	.level .value {
+		flex: none;
+		min-width: 3.2em;
+		text-align: right;
 	}
 	.toggle input {
 		flex: none;

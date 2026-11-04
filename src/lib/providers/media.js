@@ -1,3 +1,5 @@
+const PLEX_LIST_LENGTH = 5;
+const PLEX_EXTRAS_TTL_MS = 120000;
 const MONTHS = [
 	'jan',
 	'fév',
@@ -86,9 +88,10 @@ function posterOf(session) {
 
 /**
  * @param {any} activity `data` de Tautulli `get_activity`
- * @param {{ title: string, when: string, source: string } | null} [upcoming]
+ * @param {{ title: string, when: string, source: string }[]} [upcoming]
+ * @param {any[]} [history] `data.data` de Tautulli `get_history`, le plus récent d'abord.
  */
-export function mapPlex(activity, upcoming = null) {
+export function mapPlex(activity, upcoming = [], history = []) {
 	const streams = (activity?.sessions ?? []).map((/** @type {any} */ session) => ({
 		id: String(session.session_key ?? session.session_id ?? session.full_title),
 		title: session.full_title ?? session.title ?? '—',
@@ -111,7 +114,13 @@ export function mapPlex(activity, upcoming = null) {
 			wan: bytesPerSecond(activity?.wan_bandwidth)
 		},
 		idle: `idle · ${transcodes} transcodage${transcodes > 1 ? 's' : ''}`,
-		upcoming
+		upcoming,
+		recent: history.map((item) => ({
+			title: item.full_title ?? item.title ?? '—',
+			user: item.friendly_name ?? item.user ?? '—',
+			// En secondes, ce que donne Tautulli : l'écart se calcule à l'affichage.
+			at: Number(item.stopped || item.date) || null
+		}))
 	};
 }
 
@@ -261,6 +270,31 @@ export function createMedia(providers, json, request) {
 		return mapCalendar(episodes, movies);
 	}
 
+	/**
+	 * Plex se relève souvent ; ce qui ne change pas à ce rythme garde sa dernière valeur un moment.
+	 * @template T
+	 * @param {() => Promise<T>} load
+	 * @returns {() => Promise<T | undefined>}
+	 */
+	function slowly(load) {
+		/** @type {{ at: number, value: T } | undefined} */
+		let hit;
+		return async () => {
+			if (hit && Date.now() - hit.at < PLEX_EXTRAS_TTL_MS) return hit.value;
+			const value = await safe(load);
+			if (value !== undefined) hit = { at: Date.now(), value };
+			return value ?? hit?.value;
+		};
+	}
+	const upcomingOnce = slowly(calendar);
+	const historyOnce = slowly(async () => {
+		const { response } = await json(
+			`${tautulli.url}/api/v2?apikey=${tautulli.key}&cmd=get_history&length=${PLEX_LIST_LENGTH}`,
+			{ label: 'Tautulli' }
+		);
+		return response.data?.data ?? [];
+	});
+
 	return {
 		hasCounters: Boolean(sonarr || radarr || abs || overseerr),
 		hasCalendar: Boolean(sonarr || radarr),
@@ -320,16 +354,21 @@ export function createMedia(providers, json, request) {
 		},
 
 		async plexNow() {
-			const [{ response }, upcoming] = await Promise.all([
+			const [{ response }, upcoming, history] = await Promise.all([
 				json(`${tautulli.url}/api/v2?apikey=${tautulli.key}&cmd=get_activity`, {
 					label: 'Tautulli'
 				}),
-				radarr ? safe(calendar) : null
+				sonarr || radarr ? upcomingOnce() : undefined,
+				historyOnce()
 			]);
-			const next = upcoming?.items.find((item) => item.source.startsWith('radarr'));
 			return mapPlex(
 				response.data,
-				next ? { title: next.title, when: `${next.day} ${next.month}`, source: 'radarr' } : null
+				(upcoming?.items ?? []).slice(0, PLEX_LIST_LENGTH).map((item) => ({
+					title: item.title,
+					when: `${item.day} ${item.month}`,
+					source: item.source
+				})),
+				history ?? []
 			);
 		},
 

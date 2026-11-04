@@ -10,6 +10,7 @@ import { THEMES } from './themes.js';
  * @property {'holo' | 'glass'} cards
  * @property {number} cardOpacity
  * @property {number} scanlines
+ * @property {number} glowLevel
  * @property {number} scale
  * @property {number} artifacts
  * @property {number} logoGlitch
@@ -17,13 +18,12 @@ import { THEMES } from './themes.js';
  * @property {string} terminalHide Sources du terminal masquées, séparées par des virgules.
  * @property {'permanent' | 'state'} effects
  * @property {boolean} animations
+ * @property {boolean} glitches
+ * @property {boolean} glow
  * @property {boolean} servicesXl
- * @property {boolean} centerBlock
  * @property {'status' | 'config' | 'name'} serviceSort
  * @property {'bars' | 'chart'} metricStyle
  * @property {'segments' | 'neon'} gaugeStyle
- * @property {boolean} counters
- * @property {boolean} terminal
  * @property {boolean} cameras
  * @property {boolean} alertEcg
  * @property {boolean} alertEdges
@@ -42,6 +42,7 @@ export const DEFAULTS = {
 	// Sous 85 %, les libellés passent sous 4.5:1 là où le soleil rétro est le plus clair.
 	cardOpacity: 85,
 	scanlines: 0,
+	glowLevel: 100,
 	scale: 100,
 	artifacts: 50,
 	logoGlitch: 50,
@@ -49,13 +50,12 @@ export const DEFAULTS = {
 	terminalHide: '',
 	effects: 'permanent',
 	animations: true,
+	glitches: true,
+	glow: true,
 	servicesXl: false,
-	centerBlock: true,
 	serviceSort: 'status',
 	metricStyle: 'bars',
 	gaugeStyle: 'segments',
-	counters: true,
-	terminal: true,
 	cameras: true,
 	alertEcg: true,
 	alertEdges: true,
@@ -82,6 +82,7 @@ export const CHOICES = {
 export const RANGES = {
 	cardOpacity: [30, 95],
 	scanlines: [0, 100],
+	glowLevel: [10, 200],
 	scale: [80, 130],
 	artifacts: [0, 100],
 	logoGlitch: [0, 100]

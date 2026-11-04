@@ -64,6 +64,8 @@ function readColumns(desk) {
  */
 export function startSlotDrag(event, { desk, root, element, onstart, onpreview, onend }) {
 	const box = element.getBoundingClientRect();
+	// La copie vit hors du desk posé sur sa table : elle reprend elle-même son échelle.
+	const scale = box.width / element.offsetWidth || 1;
 	const grabX = event.clientX - box.left;
 	const grabY = event.clientY - box.top;
 	const startX = event.clientX;
@@ -82,8 +84,9 @@ export function startSlotDrag(event, { desk, root, element, onstart, onpreview, 
 		ghost.querySelector('.frozen-badge')?.remove();
 		ghost.classList.add('slot-ghost');
 		ghost.removeAttribute('data-slot');
-		ghost.style.width = `${box.width}px`;
-		ghost.style.height = `${box.height}px`;
+		ghost.style.width = `${element.offsetWidth}px`;
+		ghost.style.height = `${element.offsetHeight}px`;
+		ghost.style.transformOrigin = '0 0';
 		root.append(ghost);
 		onstart();
 	}
@@ -96,7 +99,7 @@ export function startSlotDrag(event, { desk, root, element, onstart, onpreview, 
 			lift();
 		}
 		/** @type {HTMLElement} */ (ghost).style.transform =
-			`translate(${x - grabX}px, ${y - grabY}px)`;
+			`translate(${x - grabX}px, ${y - grabY}px) scale(${scale})`;
 
 		cancelAnimationFrame(frame);
 		frame = requestAnimationFrame(() => {

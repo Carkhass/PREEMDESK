@@ -296,7 +296,13 @@
 			var(--c, var(--acc)) 0 0.4rem,
 			transparent 0.4rem 0.55rem
 		);
-		filter: drop-shadow(0 0 0.2rem color-mix(in srgb, var(--c, var(--acc)) 60%, transparent));
+		filter: var(
+			--no-glow,
+			drop-shadow(
+				0 0 calc(0.2rem * var(--glow))
+					color-mix(in srgb, var(--c, var(--acc)) min(100%, 60% * var(--glow)), transparent)
+			)
+		);
 	}
 }
 
@@ -308,7 +314,11 @@
 
 /* Léger halo d'un élément encadré, à sa couleur (--halo, accent par défaut). */
 @utility cw-halo {
-	box-shadow: 0 0 0.5rem color-mix(in srgb, var(--halo, var(--acc)) 20%, transparent);
+	box-shadow: var(
+		--no-glow,
+		0 0 calc(0.5rem * var(--glow))
+			color-mix(in srgb, var(--halo, var(--acc)) min(100%, 20% * var(--glow)), transparent)
+	);
 }
 
 /* Le corps d'une carte n'existe pour la mise en page que si sa hauteur est imposée : il défile alors
@@ -339,15 +349,23 @@
 .gauges-neon .cw-seg > * {
 	border-radius: 0.2rem;
 	background: var(--c, var(--acc));
-	box-shadow:
-		0 0 0.3rem var(--c, var(--acc)),
-		0 0 0.8rem color-mix(in srgb, var(--c, var(--acc)) 70%, transparent);
+	box-shadow: var(
+		--no-glow,
+		0 0 calc(0.3rem * var(--glow))
+			color-mix(in srgb, var(--c, var(--acc)) min(100%, 100% * var(--glow)), transparent),
+		0 0 calc(0.8rem * var(--glow))
+			color-mix(in srgb, var(--c, var(--acc)) min(100%, 70% * var(--glow)), transparent)
+	);
 	filter: none;
 }
 .gauges-neon .cw-seg-alert > * {
-	box-shadow:
-		0 0 0.4rem var(--c, var(--acc)),
-		0 0 1.1rem var(--c, var(--acc));
+	box-shadow: var(
+		--no-glow,
+		0 0 calc(0.4rem * var(--glow))
+			color-mix(in srgb, var(--c, var(--acc)) min(100%, 100% * var(--glow)), transparent),
+		0 0 calc(1.1rem * var(--glow))
+			color-mix(in srgb, var(--c, var(--acc)) min(100%, 100% * var(--glow)), transparent)
+	);
 }
 
 /* Tout menu de réglage s'ouvre et se ferme avec ce glitch bref (voir ui/CardMenu.svelte). */
@@ -418,7 +436,11 @@
 .cw-alert-text {
 	color: var(--color-red);
 	font-weight: 700;
-	text-shadow: 0 0 0.6rem color-mix(in srgb, var(--color-red) 75%, transparent);
+	text-shadow: var(
+		--no-glow,
+		0 0 calc(0.6rem * var(--glow))
+			color-mix(in srgb, var(--color-red) min(100%, 75% * var(--glow)), transparent)
+	);
 }
 /* À surveiller : sans gravité d'alerte, donc jamais en rouge. */
 .cw-warn-text {
@@ -426,7 +448,13 @@
 	font-weight: 700;
 }
 .cw-seg-alert > * {
-	filter: drop-shadow(0 0 0.35rem var(--c, var(--color-red)));
+	filter: var(
+		--no-glow,
+		drop-shadow(
+			0 0 calc(0.35rem * var(--glow))
+				color-mix(in srgb, var(--c, var(--color-red)) min(100%, 100% * var(--glow)), transparent)
+		)
+	);
 }
 /* Effets liés à l'état : ce qui va bien ne bouge pas, seul un point en défaut continue de battre. */
 .fx-state .cw-dot:not([style*='red'], [style*='warn']) {
@@ -475,7 +503,11 @@
 	height: 0.5rem;
 	border-radius: 50%;
 	background: var(--dot, var(--color-green));
-	box-shadow: 0 0 6px var(--dot, var(--color-green));
+	box-shadow: var(
+		--no-glow,
+		0 0 calc(6px * var(--glow))
+			color-mix(in srgb, var(--dot, var(--color-green)) min(100%, 100% * var(--glow)), transparent)
+	);
 	animation: cw-pulse 2.4s ease-in-out infinite;
 }
 
@@ -513,6 +545,36 @@
 	88%,
 	100% {
 		transform: translateX(var(--shift, 0));
+	}
+}
+
+/* Réglage « Glow » : --glow règle le rayon et la force de chaque halo. À zéro, --no-glow les retire tout à fait,
+   filtres compris. Restent les ombres utiles (carte attrapée, soulignés), le fond choisi et les effets de l'alerte critique. */
+.no-glow {
+	--no-glow: none;
+}
+
+/* Réglage « Glitchs » : les animations restent, les glitchs partent. Les menus s'ouvrent et se ferment en fondu. */
+.no-glitch .cw-glitching,
+.no-glitch section.glitch {
+	animation: none !important;
+}
+.no-glitch .cw-menu:popover-open {
+	animation: cw-menu-soft-in 0.12s ease-out both;
+}
+.no-glitch .cw-menu:not(:popover-open) {
+	animation: cw-menu-soft-out 0.12s ease-in both;
+}
+@keyframes cw-menu-soft-in {
+	from {
+		opacity: 0;
+		transform: translateY(-4px);
+	}
+}
+@keyframes cw-menu-soft-out {
+	to {
+		opacity: 0;
+		transform: translateY(-4px);
 	}
 }
 

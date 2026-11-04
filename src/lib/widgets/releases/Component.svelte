@@ -79,7 +79,11 @@
 	}
 	.today {
 		border-color: var(--acc);
-		box-shadow: 0 0 0.5rem color-mix(in srgb, var(--acc) 25%, transparent);
+		box-shadow: var(
+			--no-glow,
+			0 0 calc(0.5rem * var(--glow))
+				color-mix(in srgb, var(--acc) min(100%, 25% * var(--glow)), transparent)
+		);
 	}
 	/* La liste sort du flux : une case pleine ne doit pas agrandir la carte. */
 	.entries {

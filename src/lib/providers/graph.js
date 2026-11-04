@@ -55,7 +55,7 @@ export const LINK_KINDS = [
 	'rtsp',
 	'other'
 ];
-export const LENSES = ['acces', 'entrant', 'stockage', 'sortant', 'maison', 'tout'];
+export const LENSES = ['acces', 'entrant', 'sortant', 'stockage', 'maison', 'tout'];
 
 /** @type {Record<string, string>} */
 const LENS_OF_KIND = {

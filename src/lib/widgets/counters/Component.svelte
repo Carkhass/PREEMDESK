@@ -35,7 +35,11 @@
 	/* Les chiffres ne sont pas encadrés : le halo passe par le texte. */
 	.value {
 		font-size: 2rem;
-		text-shadow: 0 0 0.7rem color-mix(in srgb, currentColor 40%, transparent);
+		text-shadow: var(
+			--no-glow,
+			0 0 calc(0.7rem * var(--glow))
+				color-mix(in srgb, currentColor min(100%, 40% * var(--glow)), transparent)
+		);
 	}
 	.compact {
 		padding-block: 0.5rem;

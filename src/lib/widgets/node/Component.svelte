@@ -12,6 +12,9 @@
 	 * }}
 	 */
 	let { data, status, options = {}, source } = $props();
+
+	/** Rayon de l'anneau dans son repère de 100 : milieu du trait de 8,5 (voir `.arc circle`). */
+	const RING_RADIUS = 45.75;
 </script>
 
 <Panel tag="{data?.name ?? 'NŒUD'} // SYS" {status} hasData={!!data}>
@@ -28,13 +31,20 @@
 
 	<div class="flex justify-around py-1">
 		{#each [{ label: 'cpu', value: data.cpu, color: 'var(--acc)' }, { label: 'ram', value: data.ram, color: 'var(--sec)' }] as ring (ring.label)}
-			<div
-				class="gauge"
-				data-search
-				style="--ring:{ring.color};background:conic-gradient({ring.color} 0 {barWidth(
-					ring.value
-				)}, var(--color-line-soft) 0)"
-			>
+			<div class="gauge" data-search style="--ring:{ring.color}">
+				<svg class="arc track" viewBox="0 0 100 100" aria-hidden="true">
+					<circle cx="50" cy="50" r={RING_RADIUS} />
+				</svg>
+				<!-- À part : le halo suit le seul arc allumé, à l'intérieur comme à l'extérieur de l'anneau. -->
+				<svg class="arc lit" viewBox="0 0 100 100" aria-hidden="true">
+					<circle
+						cx="50"
+						cy="50"
+						r={RING_RADIUS}
+						pathLength="100"
+						stroke-dasharray="{parseFloat(barWidth(ring.value))} 100"
+					/>
+				</svg>
 				<div class="gauge-in">
 					<div>
 						<div
@@ -96,16 +106,62 @@
 		width: 7rem;
 		height: 7rem;
 		border-radius: 50%;
-		box-shadow: 0 0 0.9rem color-mix(in srgb, var(--ring) 28%, transparent);
-		transition: background 0.4s;
+	}
+	/* Le disque noir passe sous les arcs : le glow de l'anneau se pose dessus. */
+	.gauge::before {
+		content: '';
+		position: absolute;
+		inset: 8.5%;
+		border-radius: 50%;
+		background: #000;
+	}
+	.arc {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		transform: rotate(-90deg);
+	}
+	.arc circle {
+		fill: none;
+		stroke-width: 8.5;
+	}
+	.track circle {
+		stroke: var(--color-line-soft);
+	}
+	.lit circle {
+		stroke: var(--ring);
+		transition: stroke-dasharray 0.4s;
+	}
+	/* Même lumière que les jauges néon, posée sur le dessin de l'arc plutôt que sur une boîte. */
+	.lit {
+		filter: var(
+			--no-glow,
+			drop-shadow(
+					0 0 calc(0.2rem * var(--glow))
+						color-mix(in srgb, var(--ring) min(100%, 80% * var(--glow)), transparent)
+				)
+				drop-shadow(
+					0 0 calc(0.55rem * var(--glow))
+						color-mix(in srgb, var(--ring) min(100%, 45% * var(--glow)), transparent)
+				)
+		);
+	}
+	:global(.still) .lit circle {
+		transition: none;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.lit circle {
+			transition: none;
+		}
 	}
 	.gauge-in {
+		position: relative;
 		display: grid;
 		place-items: center;
 		width: 5.8rem;
 		height: 5.8rem;
 		border-radius: 50%;
-		background: #000;
 		text-align: center;
 	}
 	/* Les anneaux suivent la hauteur imposée à la carte. */

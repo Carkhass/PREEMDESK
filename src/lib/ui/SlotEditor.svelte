@@ -54,6 +54,8 @@
 		if (!real || !editor) return;
 		const from = real.getBoundingClientRect();
 		const to = editor.getBoundingClientRect();
+		// Le desk peut être posé sur sa table : les marges se comptent dans son repère, pas à l'écran.
+		const scale = to.width / editor.offsetWidth || 1;
 		// Une carte qui charge encore a l'étiquette rouge d'une panne : la poignée ne la reprend pas.
 		const red = getComputedStyle(real).getPropertyValue('--color-red');
 		const own = getComputedStyle(real).getPropertyValue('--tag-bg');
@@ -61,8 +63,8 @@
 		tag = {
 			text: real.textContent?.trim() ?? '',
 			style: [
-				`margin-left:${from.left - to.left - PADDING_PX}px`,
-				`margin-top:${from.top - to.top - PADDING_PX}px`,
+				`margin-left:${(from.left - to.left) / scale - PADDING_PX}px`,
+				`margin-top:${(from.top - to.top) / scale - PADDING_PX}px`,
 				background ? `--tag-bg:${background}` : ''
 			].join(';')
 		};

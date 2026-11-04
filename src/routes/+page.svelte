@@ -34,13 +34,20 @@
 		nudgeWidget,
 		removeLastColumn,
 		removeWidget,
+		moveEdge,
 		resizeColumns,
-		resizeFromTop,
 		setHeight,
 		toggleBeside,
 		toggleTab
 	} from '#lib/widgets/edit.js';
-	import { gridCell, gridColumns, groupRows, resolveLayout, slotKey } from '#lib/widgets/layout.js';
+	import {
+		fitSheet,
+		gridCell,
+		gridColumns,
+		groupRows,
+		resolveLayout,
+		slotKey
+	} from '#lib/widgets/layout.js';
 	import { DEFAULT_TABS } from '#lib/widgets/types.js';
 	import { WIDGETS } from '#lib/widgets/registry.js';
 	import { filterServices, sortServices } from '#lib/widgets/services/filter.js';
@@ -53,6 +60,7 @@
 	const LOST_AFTER_FAILURES = 2;
 	const SLOT_MOVE_MS = 220;
 	const SLIDE_MS = 320;
+	const ZOOM_MS = 320;
 	const SWIPE_PX = 80;
 	const CARD_GLITCH_STEP_MS = 35;
 
@@ -64,6 +72,8 @@
 	let searchCount = $state(null);
 	/** @type {HTMLElement | undefined} */
 	let root = $state();
+	/** Tout ce que le mode édition pose sur sa table : le fond, l'en-tête, le desk, le bandeau. @type {HTMLElement | undefined} */
+	let sheet = $state();
 
 	// Le journal et les vues changent le contenu : la recherche se réapplique après chaque rendu.
 	$effect(() => {
@@ -296,8 +306,8 @@
 		if (type === 'terminal' && live.state.lines) {
 			return { ...widget, data: { ...widget.data, lines: live.state.lines } };
 		}
-		// Des caméras masquées ne se révèlent pas parce qu'on réorganise le tableau.
-		if (type === 'cameras' && editing && !appearance.cameras) {
+		// Images masquées : la carte garde sa place et ses noms, rien d'autre ne part à l'affichage.
+		if (type === 'cameras' && !appearance.cameras) {
 			const cams = widget.data.cams.map((/** @type {any} */ { name }) => ({ name }));
 			return { ...widget, data: { ...widget.data, cams, event: null } };
 		}
@@ -346,9 +356,67 @@
 	let shell = $state();
 	/** Côté réel d'une case de hauteur par desk, en pixels ; absent tant qu'il n'est pas mesuré. @type {Record<string, number>} */
 	let cells = $state({});
+	/** Taille de la fenêtre à la dernière mesure : en édition, elle seule peut changer la grille. */
+	let measuredFor = '';
 	const MOBILE_MAX_WIDTH = 1180;
 	const MAX_CELL_TRIES = 4;
 	const MIN_CELL_RATIO = 0.75;
+	const TABLE_MARGIN_REM = 0.75;
+
+	/**
+	 * Échelle réelle du desk à cet instant, y compris en plein trajet vers sa table. Les positions lues à
+	 * l'écran se divisent par elle : la grille et les gestes se comptent dans le repère du desk.
+	 */
+	function sheetScale() {
+		if (!sheet) return 1;
+		return sheet.getBoundingClientRect().width / sheet.offsetWidth || 1;
+	}
+
+	/** Place du desk sur sa table, `null` hors édition et sous 1180 px. */
+	let table = $state(/** @type {{ scale: number, x: number, y: number } | null} */ (null));
+	let barHeight = $state(0);
+	/** Un geste est en cours : le desk ne change pas d'échelle sous le pointeur. */
+	let holdTable = false;
+
+	function fitTable() {
+		if (holdTable || !sheet) return;
+		barHeight = document.getElementById('edit-bar')?.offsetHeight ?? 0;
+		if (innerWidth <= MOBILE_MAX_WIDTH) {
+			table = null;
+			return;
+		}
+		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+		table = fitSheet(
+			{ width: sheet.offsetWidth, height: sheet.offsetHeight },
+			{ width: innerWidth, height: innerHeight },
+			barHeight,
+			TABLE_MARGIN_REM * rem
+		);
+	}
+
+	const holdGesture = () => (holdTable = true);
+	function releaseGesture() {
+		holdTable = false;
+		fitTable();
+	}
+
+	/** En édition, le desk se pose entier sous la barre, à l'identique, et reprend sa place en sortant. */
+	$effect(() => {
+		if (!editing || !sheet) {
+			table = null;
+			return;
+		}
+		fitTable();
+		const observer = new ResizeObserver(fitTable);
+		observer.observe(sheet);
+		const bar = document.getElementById('edit-bar');
+		if (bar) observer.observe(bar);
+		addEventListener('resize', fitTable);
+		return () => {
+			observer.disconnect();
+			removeEventListener('resize', fitTable);
+		};
+	});
 
 	/** Les desks : ceux du brouillon en édition, avec leur nom, sinon ceux de la config. */
 	const desks = $derived(editing ? parked : data.layouts.desks);
@@ -374,18 +442,20 @@
 	 * plutôt que de faire défiler la page, jusqu'à la limite où les cartes deviendraient illisibles.
 	 */
 	function measureCell() {
-		if (!desk || !shell || !root || innerWidth <= MOBILE_MAX_WIDTH) return;
+		if (!desk || !shell || !sheet || innerWidth <= MOBILE_MAX_WIDTH) return;
+		measuredFor = `${innerWidth}x${innerHeight}`;
 		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
 		const target = CELL_REM * rem;
+		const scale = sheetScale();
 		const available =
 			innerHeight -
-			(desk.getBoundingClientRect().top + scrollY) -
+			(desk.getBoundingClientRect().top - sheet.getBoundingClientRect().top) / scale -
 			parseFloat(getComputedStyle(shell).paddingBottom) -
-			(root.offsetHeight - shell.offsetHeight);
+			(sheet.offsetHeight - shell.offsetHeight);
 		let next = gridCell(available, target, rem);
 		for (let tries = 0; tries < MAX_CELL_TRIES; tries += 1) {
 			desk.style.setProperty('--cell', `${next}px`);
-			const height = desk.getBoundingClientRect().height;
+			const height = desk.getBoundingClientRect().height / scale;
 			if (height <= available + 1) break;
 			const tighter = (available + rem) / Math.ceil((height + rem) / next - 0.01);
 			if (tighter < target * MIN_CELL_RATIO) break;
@@ -394,16 +464,20 @@
 		cells[currentId] = next;
 	}
 	$effect(() => {
-		if (!desk || !root) return;
+		if (!desk || !sheet) return;
 		measureCell();
-		// La fenêtre ou le contenu change de taille : la grille se recale.
-		const observer = new ResizeObserver(measureCell);
+		// La fenêtre ou le contenu change de taille : la grille se recale. En édition, seule la fenêtre
+		// compte : sinon toutes les cartes changeraient de taille à chaque carte déplacée ou étirée.
+		const onChange = () => {
+			if (!untrack(() => editing) || measuredFor !== `${innerWidth}x${innerHeight}`) measureCell();
+		};
+		const observer = new ResizeObserver(onChange);
 		observer.observe(desk);
-		observer.observe(root);
-		addEventListener('resize', measureCell);
+		observer.observe(sheet);
+		addEventListener('resize', onChange);
 		return () => {
 			observer.disconnect();
-			removeEventListener('resize', measureCell);
+			removeEventListener('resize', onChange);
 		};
 	});
 	/** @param {number} rem */
@@ -501,12 +575,6 @@
 	/** Séparation en cours de réglage : les témoins d'égalité ne s'affichent qu'à ce moment. */
 	let adjustingColumns = $state(false);
 
-	// En édition, tout se voit : un bloc masqué dans les réglages reste déplaçable.
-	const shownAppearance = $derived(
-		editing
-			? { ...appearance, counters: true, terminal: true, cameras: true, centerBlock: true }
-			: appearance
-	);
 	const deskViews = $derived(
 		desks.map((/** @type {any} */ item, /** @type {number} */ i) => {
 			const chosen = editing
@@ -515,7 +583,7 @@
 					: (scope === 'wide' && item.wide) || item.desktop
 				: (wide && item.wide) || item.desktop;
 			const layout = { ...chosen, mobile: editing ? draft.mobile : data.layouts.mobile };
-			const columns = resolveLayout(layout, shownAppearance);
+			const columns = resolveLayout(layout, appearance);
 			return {
 				id: item.id,
 				name: item.name,
@@ -542,6 +610,7 @@
 	const copy = (value) => value && JSON.parse(JSON.stringify(value));
 
 	function startEditing() {
+		scrollTo(0, 0);
 		parked = copy(data.layouts.desks);
 		const allWidgets = parked.flatMap((/** @type {any} */ item) => item.desktop.widgets);
 		const from = parked[Math.min(wantedDesk, parked.length - 1)];
@@ -560,6 +629,8 @@
 		parked = [];
 		wantedDesk = Math.min(wantedDesk, data.layouts.desks.length - 1);
 		syncDeskUrl(wantedDesk);
+		// Fin de l'édition : la grille reprend sa mesure, seulement maintenant.
+		tick().then(measureCell);
 	}
 
 	/** Range le brouillon du desk affiché avant d'en quitter l'édition. */
@@ -683,8 +754,9 @@
 			const from = before.get(slot.dataset.key ?? '');
 			if (!from) continue;
 			const to = slot.getBoundingClientRect();
-			const x = from.left - to.left;
-			const y = from.top - to.top;
+			const scale = sheetScale();
+			const x = (from.left - to.left) / scale;
+			const y = (from.top - to.top) / scale;
 			if (Math.abs(x) + Math.abs(y) < 1) continue;
 			const move = slot.animate(
 				[{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }],
@@ -721,7 +793,10 @@
 			desk,
 			root,
 			element,
-			onstart: () => (draggingKey = key),
+			onstart: () => {
+				holdGesture();
+				draggingKey = key;
+			},
 			onpreview: (target) => {
 				updateDraft((layout) => {
 					const from = layout.widgets.findIndex(
@@ -733,6 +808,7 @@
 			onend: (kept) => {
 				draggingKey = null;
 				if (!kept) draft[scope] = snapshot;
+				tick().then(releaseGesture);
 			}
 		});
 	}
@@ -756,64 +832,68 @@
 	}
 
 	/**
-	 * Tire le bas d'une carte : la colonne suit en direct, sans animation qui traînerait derrière le pointeur.
-	 * @param {PointerEvent} event
+	 * État de la colonne d'une carte, lu au début d'un geste pour rester le même jusqu'à la fin.
 	 * @param {number} index
-	 * @param {string} title
 	 */
-	function dragHeight(event, index, title) {
-		const slot = /** @type {HTMLElement} */ (event.currentTarget).closest('[data-slot]');
-		if (!slot) return;
-		event.preventDefault();
-		event.stopPropagation();
-		const top = slot.getBoundingClientRect().top;
+	function gridAt(index) {
 		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-		const move = (/** @type {PointerEvent} */ moved) => {
-			const cells = (moved.clientY - top + rem) / cellPx(rem);
-			draft[scope] = setHeight(draft[scope], index, cells);
-			editMessage = `${title} : ${draft[scope].widgets[index].height} cases de haut`;
+		const step = cellPx(rem);
+		const scale = sheetScale();
+		const rowsOf = (/** @type {number} */ height) => Math.round((height / scale + rem) / step);
+		/** @type {Map<number, number>} */
+		const measured = new Map();
+		for (const element of desk?.querySelectorAll('[data-slot]') ?? []) {
+			measured.set(
+				Number(/** @type {HTMLElement} */ (element).dataset.slot),
+				rowsOf(element.getBoundingClientRect().height)
+			);
+		}
+		return {
+			step: step * scale,
+			grid: {
+				measured: (/** @type {number} */ at) => measured.get(at) ?? 1,
+				total: rowsOf(desk?.getBoundingClientRect().height ?? 0),
+				isFill: (/** @type {string} */ type) => Boolean(WIDGETS[type]?.meta.fill)
+			}
 		};
-		const stop = () => {
-			removeEventListener('pointermove', move);
-			removeEventListener('pointerup', stop);
-			removeEventListener('pointercancel', stop);
-		};
-		addEventListener('pointermove', move);
-		addEventListener('pointerup', stop);
-		addEventListener('pointercancel', stop);
 	}
 
 	/**
-	 * Tire le haut d'une carte : la limite avec la carte du dessus se déplace si celle-ci a une
-	 * hauteur fixée.
+	 * Tire un bord de carte : la frontière suit le pointeur, en cases, et rien d'autre ne bouge. La grille
+	 * reste figée pendant le geste, sans quoi toutes les cartes changeraient de taille sous le pointeur.
 	 * @param {PointerEvent} event
 	 * @param {number} index
 	 * @param {string} title
+	 * @param {'top' | 'bottom'} edge
 	 */
-	function dragHeightTop(event, index, title) {
+	function dragEdge(event, index, title, edge) {
 		const slot = /** @type {HTMLElement} */ (event.currentTarget).closest('[data-slot]');
 		if (!slot) return;
 		event.preventDefault();
 		event.stopPropagation();
 		const start = event.clientY;
-		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-		const step = cellPx(rem);
 		const original = draft[scope];
-		const widget = original.widgets[index];
-		const own = widget.height ?? Math.round((slot.getBoundingClientRect().height + rem) / step);
-		const above = original.widgets
-			.slice(0, index)
-			.findLast(
-				(/** @type {any} */ other) => other.col === widget.col && other.row === widget.row
-			)?.height;
+		const { step, grid } = gridAt(index);
+		holdGesture();
 		const move = (/** @type {PointerEvent} */ moved) => {
-			draft[scope] = resizeFromTop(original, index, own, above, (start - moved.clientY) / step);
-			editMessage = `${title} : ${draft[scope].widgets[index].height} cases de haut`;
+			const delta = (moved.clientY - start) / step;
+			const next = moveEdge(original, index, edge, delta, grid);
+			draft[scope] = next;
+			const { height } = next.widgets[index];
+			const stuck =
+				Math.round(delta) !== 0 &&
+				next.widgets.every((w, i) => w.height === original.widgets[i].height);
+			editMessage = stuck
+				? `${title} : plus de place de ce côté, réduis d'abord une carte voisine.`
+				: height
+					? `${title} : ${height} cases de haut`
+					: editMessage;
 		};
 		const stop = () => {
 			removeEventListener('pointermove', move);
 			removeEventListener('pointerup', stop);
 			removeEventListener('pointercancel', stop);
+			releaseGesture();
 		};
 		addEventListener('pointermove', move);
 		addEventListener('pointerup', stop);
@@ -823,14 +903,15 @@
 	/**
 	 * Réglage au clavier ou retour à la hauteur automatique.
 	 * @param {number} index
-	 * @param {any} slot
 	 * @param {number | null} delta
 	 */
-	function stepHeight(index, slot, delta) {
-		const element = desk?.querySelector(`[data-slot="${index}"]`);
-		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-		const current = slot.height ?? Math.round(((element?.clientHeight ?? 0) + rem) / cellPx(rem));
-		updateDraft((layout) => setHeight(layout, index, delta === null ? null : current + delta));
+	function stepHeight(index, delta) {
+		if (delta === null) {
+			updateDraft((layout) => setHeight(layout, index, null));
+			return;
+		}
+		const { grid } = gridAt(index);
+		updateDraft((layout) => moveEdge(layout, index, 'bottom', delta, grid));
 	}
 
 	/**
@@ -841,8 +922,9 @@
 		event.preventDefault();
 		const start = event.clientX;
 		const original = draft[scope].columns;
-		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) * sheetScale();
 		adjustingColumns = true;
+		holdGesture();
 		const move = (/** @type {PointerEvent} */ moved) => {
 			const columns = resizeColumns(original, gutter, (moved.clientX - start) / rem);
 			draft[scope] = { ...draft[scope], columns };
@@ -852,6 +934,7 @@
 			removeEventListener('pointermove', move);
 			removeEventListener('pointerup', stop);
 			removeEventListener('pointercancel', stop);
+			releaseGesture();
 		};
 		addEventListener('pointermove', move);
 		addEventListener('pointerup', stop);
@@ -981,17 +1064,35 @@
 		)
 	);
 
+	/** @returns {Promise<boolean>} Vrai si les réglages sont écrits. */
 	async function saveSettings() {
+		settingsMessage = '';
 		const error = await postEdits({ appearance: pendingSettings });
 		if (error) {
 			settingsMessage = error;
-			return;
+			return false;
 		}
-		await goto('?', { replaceState: true, invalidateAll: true });
-		settingsMessage = 'Réglages enregistrés dans le YAML.';
+		// L'aperçu quitte l'adresse, le desk affiché y reste.
+		await goto(current > 0 ? `?desk=${currentId}` : '?', {
+			replaceState: true,
+			invalidateAll: true
+		});
+		return true;
 	}
 
-	const rootStyle = $derived(`${themeVars(appearance.theme)};${cardVars(appearance)}`);
+	const rootStyle = $derived(
+		`${themeVars(appearance.theme)};${cardVars(appearance)};--glow:${appearance.glowLevel / 100}`
+	);
+	const sheetStyle = $derived(
+		table ? `--sheet-x:${table.x}px;--sheet-y:${table.y}px;--sheet-scale:${table.scale}` : ''
+	);
+	/** Durée du trajet vers la table, nulle si les animations sont coupées. */
+	const zoomMs = $derived.by(() => {
+		void editing;
+		const reduced =
+			typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+		return appearance.animations && !reduced ? ZOOM_MS : 0;
+	});
 </script>
 
 <svelte:head>
@@ -1020,7 +1121,6 @@
 		class="slot"
 		class:frozen={frozenFor(slot.type)}
 		class:fill
-		class:grow={slot.options.expand}
 		class:placeholder={slot.key === draggingKey}
 		class:sized={slot.height}
 		style="--order:{slot.order};--grow:{slot.grow};--h:{slot.height ?? 0}"
@@ -1060,9 +1160,9 @@
 				ondrag={(event) => dragSlot(event, slot.index)}
 				onbeside={() => updateDraft((layout) => toggleBeside(layout, slot.index))}
 				onnudge={(direction) => nudgeSlot(slot.index, direction, title)}
-				onresize={(event) => dragHeight(event, slot.index, title)}
-				onresizetop={(event) => dragHeightTop(event, slot.index, title)}
-				onheight={(delta) => stepHeight(slot.index, slot, delta)}
+				onresize={(event) => dragEdge(event, slot.index, title, 'bottom')}
+				onresizetop={(event) => dragEdge(event, slot.index, title, 'top')}
+				onheight={(delta) => stepHeight(slot.index, delta)}
 				onspan={() => updateDraft((layout) => cycleSpan(layout, slot.index))}
 				onremove={() => updateDraft((layout) => removeWidget(layout, slot.index))}
 				ontabs={slot.type === 'tabs' ? () => openTabChooser(slot.key) : undefined}
@@ -1077,153 +1177,162 @@
 	bind:this={root}
 	class="desktop"
 	class:still={!appearance.animations}
+	class:no-glitch={!appearance.glitches}
+	class:no-glow={!appearance.glow}
 	class:fx-state={appearance.effects === 'state'}
 	class:gauges-neon={appearance.gaugeStyle === 'neon'}
-	style={rootStyle}
+	class:on-table={table}
+	class:under-bar={editing && !table}
+	style="{rootStyle};--bar-h:{barHeight}px;--zoom-ms:{zoomMs}ms"
 >
-	<Background
-		theme={appearance.theme}
-		background={appearance.background}
-		horizon={appearance.horizon}
-		scanlines={appearance.scanlines}
-	/>
+	<div class="sheet" bind:this={sheet} style={sheetStyle}>
+		<Background
+			theme={appearance.theme}
+			background={appearance.background}
+			horizon={appearance.horizon}
+			scanlines={appearance.scanlines}
+		/>
 
-	<a class="skip font-mono" href="#desk">Aller au tableau de bord</a>
+		<a class="skip font-mono" href="#desk">Aller au tableau de bord</a>
 
-	<div class="shell" bind:this={shell}>
-		<Header
-			title={data.title}
-			brand={data.brand}
-			host={data.widgets.node?.data?.name?.toLowerCase() ?? '—'}
-			{version}
-			{demoLabel}
-			artifacts={appearance.artifacts}
-			logoGlitch={appearance.logoGlitch}
-			animations={appearance.animations && !calm}
-			bind:query
-			{searchCount}
-			onsearch={openFirstMatch}
-			onedit={data.edit.enabled && !editing ? startEditing : undefined}
-		>
-			{#snippet nav()}
-				<DeskNav
-					{desks}
-					{current}
-					onselect={goToDesk}
-					onadd={data.edit.enabled ? addDesk : undefined}
-				/>
-			{/snippet}
-		</Header>
+		<div class="shell" bind:this={shell}>
+			<Header
+				title={data.title}
+				brand={data.brand}
+				host={data.widgets.node?.data?.name?.toLowerCase() ?? '—'}
+				{version}
+				{demoLabel}
+				artifacts={appearance.glitches ? appearance.artifacts : 0}
+				logoGlitch={appearance.glitches ? appearance.logoGlitch : 0}
+				animations={appearance.animations && !calm}
+				bind:query
+				{searchCount}
+				onsearch={openFirstMatch}
+				onedit={data.edit.enabled ? startEditing : undefined}
+				{editing}
+			>
+				{#snippet nav()}
+					<DeskNav
+						{desks}
+						{current}
+						onselect={goToDesk}
+						onadd={data.edit.enabled ? addDesk : undefined}
+					/>
+				{/snippet}
+			</Header>
 
-		{#if data.configErrors.length}
-			<div class="config-errors font-mono text-data" role="alert">
-				<p class="m-0 font-bold">
-					Configuration invalide : {data.configIsExample
-						? "les données d'exemple restent affichées."
-						: 'la dernière version valide reste en service.'}
-				</p>
-				<ul class="m-0 list-none p-0">
-					{#each data.configErrors as { key, line, message } (`${key}-${line}`)}
-						<li>{line ? `ligne ${line} · ` : ''}{key} : {message}</li>
-					{/each}
-				</ul>
-			</div>
-		{/if}
+			{#if data.configErrors.length}
+				<div class="config-errors font-mono text-data" role="alert">
+					<p class="m-0 font-bold">
+						Configuration invalide : {data.configIsExample
+							? "les données d'exemple restent affichées."
+							: 'la dernière version valide reste en service.'}
+					</p>
+					<ul class="m-0 list-none p-0">
+						{#each data.configErrors as { key, line, message } (`${key}-${line}`)}
+							<li>{line ? `ligne ${line} · ` : ''}{key} : {message}</li>
+						{/each}
+					</ul>
+				</div>
+			{/if}
 
-		<!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
-		<main
-			id="desk"
-			tabindex="-1"
-			class="viewport"
-			class:clipped={sliding}
-			ontouchstart={onSwipeStart}
-			ontouchend={onSwipeEnd}
-		>
-			<div class="track" class:sliding bind:this={track}>
-				{#each deskViews as view, i (view.id)}
-					<div
-						bind:this={deskElements[i]}
-						class="desk"
-						class:editing
-						class:off={sliding ? i !== sliding.from && i !== sliding.to : i !== current}
-						inert={i !== current}
-						style="--grid-columns:{gridColumns(view.layout.columns)}{cells[view.id]
-							? `;--cell:${cells[view.id]}px`
-							: ''}"
-					>
-						{#if visited.includes(i)}
-							{#each view.columns as column, c (c)}
-								<div
-									class="column"
-									data-col={c + 1}
-									style="--c:{c + 1};--rows:{view.hasBand && !column.covered ? 2 : 1}"
-								>
-									{#each groupRows(column.main) as row (row[0].key)}
-										{#if row.length === 1}
-											{@render slotCard(row[0], WIDGETS[row[0].type].meta.fill, i === current)}
-										{:else}
-											{@const growing = row.filter((slot) => WIDGETS[slot.type].meta.fill)}
-											{@const sized = tallest(row)}
+			<!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
+			<main
+				id="desk"
+				tabindex="-1"
+				class="viewport"
+				class:clipped={sliding}
+				ontouchstart={onSwipeStart}
+				ontouchend={onSwipeEnd}
+			>
+				<div class="track" class:sliding bind:this={track}>
+					{#each deskViews as view, i (view.id)}
+						<div
+							bind:this={deskElements[i]}
+							class="desk"
+							class:editing
+							class:off={sliding ? i !== sliding.from && i !== sliding.to : i !== current}
+							inert={i !== current}
+							style="--grid-columns:{gridColumns(view.layout.columns)}{cells[view.id]
+								? `;--cell:${cells[view.id]}px`
+								: ''}"
+						>
+							{#if visited.includes(i)}
+								{#each view.columns as column, c (c)}
+									<div
+										class="column"
+										data-col={c + 1}
+										style="--c:{c + 1};--rows:{view.hasBand && !column.covered ? 2 : 1}"
+									>
+										{#each groupRows(column.main) as row (row[0].key)}
+											{#if row.length === 1}
+												{@render slotCard(row[0], WIDGETS[row[0].type].meta.fill, i === current)}
+											{:else}
+												{@const growing = row.filter((slot) => WIDGETS[slot.type].meta.fill)}
+												{@const sized = tallest(row)}
+												<div
+													class="row"
+													class:fill={growing.length && !sized}
+													class:fit={sized}
+													style="--grow:{Math.max(
+														1,
+														...growing.map((slot) => slot.grow)
+													)};--h:{sized}"
+													data-row
+												>
+													{#each row as slot (slot.key)}
+														{@render slotCard(slot, false, i === current)}
+													{/each}
+												</div>
+											{/if}
+										{/each}
+										{#if column.bottom.length}
 											<div
-												class="row"
-												class:fill={growing.length && !sized}
-												class:fit={sized}
-												style="--grow:{Math.max(
-													1,
-													...growing.map((slot) => slot.grow)
-												)};--h:{sized}"
-												data-row
+												class="bottom"
+												class:single={column.bottom.length < 2}
+												class:fit={tallest(column.bottom)}
+												style="--h:{tallest(column.bottom)}"
+												data-bottom
 											>
-												{#each row as slot (slot.key)}
+												{#each column.bottom as slot (slot.key)}
 													{@render slotCard(slot, false, i === current)}
 												{/each}
 											</div>
 										{/if}
-									{/each}
-									{#if column.bottom.length}
-										<div
-											class="bottom"
-											class:single={column.bottom.length < 2}
-											class:fit={tallest(column.bottom)}
-											style="--h:{tallest(column.bottom)}"
-											data-bottom
-										>
-											{#each column.bottom as slot (slot.key)}
-												{@render slotCard(slot, false, i === current)}
-											{/each}
+										{#if editing && i === current && c < view.columns.length - 1}
+											<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+											<div
+												class="gutter"
+												class:matched={adjustingColumns && columnsMatch(view.layout.columns)}
+												role="separator"
+												aria-orientation="vertical"
+												aria-label="Largeur des colonnes {c + 1} et {c +
+													2}. Flèches gauche et droite."
+												aria-valuenow={parseFloat(view.layout.columns[c]) || 0}
+												tabindex="0"
+												onpointerdown={(event) => dragGutter(event, c)}
+												onkeydown={(event) => keyGutter(event, c)}
+												onblur={() => (adjustingColumns = false)}
+											></div>
+										{/if}
+									</div>
+									{#if column.band}
+										<div class="band" style="--c:{c + 1};--span:{column.band.span}">
+											{@render slotCard(column.band, false, i === current)}
 										</div>
 									{/if}
-									{#if editing && i === current && c < view.columns.length - 1}
-										<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-										<div
-											class="gutter"
-											class:matched={adjustingColumns && columnsMatch(view.layout.columns)}
-											role="separator"
-											aria-orientation="vertical"
-											aria-label="Largeur des colonnes {c + 1} et {c +
-												2}. Flèches gauche et droite."
-											aria-valuenow={parseFloat(view.layout.columns[c]) || 0}
-											tabindex="0"
-											onpointerdown={(event) => dragGutter(event, c)}
-											onkeydown={(event) => keyGutter(event, c)}
-											onblur={() => (adjustingColumns = false)}
-										></div>
-									{/if}
-								</div>
-								{#if column.band}
-									<div class="band" style="--c:{c + 1};--span:{column.band.span}">
-										{@render slotCard(column.band, false, i === current)}
-									</div>
-								{/if}
-							{/each}
-						{/if}
-					</div>
-				{/each}
-			</div>
-		</main>
+								{/each}
+							{/if}
+						</div>
+					{/each}
+				</div>
+			</main>
+		</div>
+
+		<Ticker {...widgetProps('ticker')} />
 	</div>
 
-	<AlertTab {incidents} {now} {appearance} onsee={seeIncidents} />
+	<AlertTab {incidents} {now} {appearance} onsee={seeIncidents} zoomed={table !== null} />
 
 	{#if editing}
 		<TabChooser
@@ -1270,8 +1379,7 @@
 			oncancel={stopEditing}
 			onsave={saveLayout}
 			{desks}
-			{current}
-			onselectdesk={goToDesk}
+			motionMs={zoomMs}
 			onadddesk={addDesk}
 			onrenamedesk={renameDesk}
 			onmovedesk={moveDesk}
@@ -1279,7 +1387,6 @@
 		/>
 	{/if}
 
-	<Ticker {...widgetProps('ticker')} />
 	<AppearancePanel
 		{appearance}
 		{alertTest}
@@ -1298,6 +1405,34 @@
 		display: flex;
 		flex-direction: column;
 		min-height: 100dvh;
+	}
+	.sheet {
+		flex: 1 0 auto;
+		display: flex;
+		flex-direction: column;
+		min-height: 100dvh;
+		transform-origin: 0 0;
+		transition: transform var(--zoom-ms, 0ms) cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	/* Mode édition : le desk, à l'identique, posé en entier sous la barre. Il ne fait que changer d'échelle :
+	   ce qu'on règle ici est exactement ce qui s'affichera. */
+	.desktop.on-table {
+		height: 100dvh;
+		overflow: clip;
+		background:
+			radial-gradient(rgb(255 255 255 / 0.13) 1px, transparent 1.5px) 0 0 / 1.5rem 1.5rem,
+			#050507;
+	}
+	.on-table > .sheet {
+		overflow: clip;
+		background: var(--color-void);
+		outline: 1px solid color-mix(in srgb, var(--acc) 60%, transparent);
+		box-shadow: 0 1rem 3rem #000;
+		transform: translate(var(--sheet-x), var(--sheet-y)) scale(var(--sheet-scale));
+	}
+	/* Sous 1180 px, la page défile : elle passe simplement sous la barre. */
+	.desktop.under-bar {
+		padding-top: var(--bar-h);
 	}
 	.shell {
 		position: relative;
@@ -1396,7 +1531,7 @@
 	.desk:not(:has(> .band)) {
 		grid-template-rows: minmax(0, 1fr);
 	}
-	/* En édition, la barre recouvre l'en-tête et les commandes ont besoin de place dans les cartes. */
+	/* En édition, les commandes ont besoin de place dans les cartes. */
 	.desk.editing .slot {
 		min-height: 3.6rem;
 	}
@@ -1498,10 +1633,6 @@
 		flex: var(--grow, 1) 1 0;
 		min-height: 12rem;
 	}
-	/* Prend la place libre sans jamais passer sous la hauteur de son contenu. */
-	.slot.grow {
-		flex: 1 0 auto;
-	}
 	.bottom {
 		flex: none;
 		display: grid;
@@ -1538,7 +1669,7 @@
 
 		/* Les cartes sans hauteur réglée s'arrondissent à la case supérieure : leurs bords tombent en face
 		   de ceux des autres colonnes. Sans calc-size (Firefox, Safari), elles gardent leur hauteur. */
-		.column > .slot:not(.fill, .sized, .grow),
+		.column > .slot:not(.fill, .sized),
 		.band > .slot:not(.sized),
 		.row:not(.fit, .fill),
 		.bottom:not(.fit) {
@@ -1564,8 +1695,7 @@
 		.slot {
 			order: var(--order);
 		}
-		.slot.fill,
-		.slot.grow {
+		.slot.fill {
 			flex: none;
 		}
 	}

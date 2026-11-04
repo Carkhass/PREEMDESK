@@ -16,6 +16,7 @@
 	 *   searchCount: number | null,
 	 *   onsearch: () => void,
 	 *   onedit?: () => void,
+	 *   editing?: boolean,
 	 *   nav?: import('svelte').Snippet
 	 * }}
 	 */
@@ -32,6 +33,7 @@
 		searchCount,
 		onsearch,
 		onedit,
+		editing = false,
 		nav
 	} = $props();
 
@@ -205,7 +207,14 @@
 			</span>
 		</div>
 		{#if onedit}
-			<button type="button" class="gear edit" aria-label="Modifier la disposition" onclick={onedit}>
+			<button
+				type="button"
+				class="gear edit"
+				aria-label="Modifier la disposition"
+				aria-pressed={editing}
+				disabled={editing}
+				onclick={onedit}
+			>
 				<svg
 					width="18"
 					height="18"
@@ -348,6 +357,12 @@
 	}
 	.gear:hover {
 		border-color: var(--acc);
+	}
+	.gear:disabled {
+		border-color: var(--acc);
+		background: var(--acc);
+		color: #000;
+		cursor: default;
 	}
 	.tools {
 		display: flex;

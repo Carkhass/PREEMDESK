@@ -270,7 +270,16 @@ const DATA = {
 		source: 'tautulli',
 		streams: [],
 		idle: 'idle · 0 transcodage',
-		upcoming: { source: 'radarr', title: 'Godzilla Minus Zero', when: 'en salle 03/11' }
+		upcoming: [
+			{ source: 'radarr', title: 'Godzilla Minus Zero', when: '07 nov' },
+			{ source: 'sonarr', title: 'Série S02E06', when: '09 nov' },
+			{ source: 'sonarr', title: 'Autre série S01E03', when: '12 nov' }
+		],
+		recent: [
+			{ title: 'Film du soir', user: 'alice', at: Math.floor(Date.now() / 1000) - 7200 },
+			{ title: 'Série S01E04', user: 'bob', at: Math.floor(Date.now() / 1000) - 86400 },
+			{ title: 'Documentaire', user: 'alice', at: Math.floor(Date.now() / 1000) - 180000 }
+		]
 	},
 	cameras: {
 		href: 'https://frigate.example.com',

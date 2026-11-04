@@ -382,11 +382,23 @@
 		stroke: #fff;
 		stroke-width: 1.1;
 		pointer-events: none;
-		filter: drop-shadow(0 0 2px var(--acc));
+		filter: var(
+			--no-glow,
+			drop-shadow(
+				0 0 calc(2px * var(--glow))
+					color-mix(in srgb, var(--acc) min(100%, 100% * var(--glow)), transparent)
+			)
+		);
 	}
 	.stage :global(.reticle.alert) {
 		stroke: var(--color-red);
-		filter: drop-shadow(0 0 3px var(--color-red));
+		filter: var(
+			--no-glow,
+			drop-shadow(
+				0 0 calc(3px * var(--glow))
+					color-mix(in srgb, var(--color-red) min(100%, 100% * var(--glow)), transparent)
+			)
+		);
 	}
 	.stage :global(.reticle .spin) {
 		animation: spin 7s linear infinite;
@@ -493,7 +505,11 @@
 		display: block;
 		height: 100%;
 		background: var(--sec);
-		box-shadow: 0 0 0.4rem var(--sec);
+		box-shadow: var(
+			--no-glow,
+			0 0 calc(0.4rem * var(--glow))
+				color-mix(in srgb, var(--sec) min(100%, 100% * var(--glow)), transparent)
+		);
 	}
 	.impact {
 		color: var(--acc);

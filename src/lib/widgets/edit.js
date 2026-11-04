@@ -121,31 +121,110 @@ export function canSitBeside(layout, index) {
 }
 
 /**
- * Tire le bord haut d'une carte. Si la carte du dessus a une hauteur fixée, la limite entre les deux
- * se déplace et elle cède ou reprend la différence. Sinon, la carte grandit simplement.
+ * Rangées d'une colonne, de haut en bas, avec ce que chacune peut céder.
  * @param {EditableLayout} layout
- * @param {number} index
- * @param {number} own Hauteur de la carte au début du geste, en cases.
- * @param {number | null | undefined} above Hauteur de la carte du dessus au début du geste.
- * @param {number} delta Cases gagnées, négatif si la carte rétrécit.
+ * @param {number} col
+ * @param {(index: number) => number} measured Hauteur à l'écran d'une carte, en cases.
+ * @param {(type: string) => boolean} isFill La carte prend-elle la place libre de sa colonne ?
+ */
+function columnRows(layout, col, measured, isFill) {
+	/** @param {SlotConfig} widget */
+	const minOf = (widget) => /** @type {Record<string, number>} */ (MIN_HEIGHTS)[widget.type] ?? 1;
+	/** @type {number[][]} */
+	const groups = [];
+	layout.widgets.forEach((widget, index) => {
+		if (widget.col !== col || widget.row) return;
+		if (widget.beside && groups.length) groups[groups.length - 1].push(index);
+		else groups.push([index]);
+	});
+	const bottom = layout.widgets.flatMap((widget, index) =>
+		widget.col === col && widget.row === 'bottom' ? [index] : []
+	);
+	if (bottom.length) groups.push(bottom);
+
+	return groups.map((indexes) => {
+		const widgets = indexes.map((index) => layout.widgets[index]);
+		const rows = Math.max(...indexes.map(measured));
+		const kind = widgets.some((widget) => widget.height)
+			? 'sized'
+			: widgets.some((widget) => isFill(widget.type))
+				? 'fill'
+				: 'auto';
+		return {
+			indexes,
+			rows,
+			kind,
+			// Sans hauteur réglée, une carte suit son contenu : elle ne descend pas en dessous.
+			min: kind === 'auto' ? rows : Math.max(...widgets.map(minOf))
+		};
+	});
+}
+
+/**
+ * Déplace la frontière entre deux rangées d'une colonne. Le total ne change pas : ce qu'une rangée
+ * gagne vient de la place libre sous la pile, puis de ses voisines, la plus proche d'abord. Les autres
+ * bords restent où ils sont, et la grille n'a aucune raison de bouger.
+ * @param {EditableLayout} layout
+ * @param {number} index Carte tirée.
+ * @param {'top' | 'bottom'} edge Bord tiré.
+ * @param {number} delta Cases, vers le bas si positif.
+ * @param {{
+ *   measured: (index: number) => number,
+ *   total: number,
+ *   isFill: (type: string) => boolean
+ * }} grid État de la colonne au début du geste.
  * @returns {EditableLayout}
  */
-export function resizeFromTop(layout, index, own, above, delta) {
+export function moveEdge(layout, index, edge, delta, { measured, total, isFill }) {
 	const widget = layout.widgets[index];
 	if (!widget) return layout;
-	const neighbours = zone(layout.widgets, widget.col, widget.row);
-	const previous = widget.beside ? undefined : neighbours[neighbours.indexOf(widget) - 1];
-	const minOf = (/** @type {SlotConfig} */ w) =>
-		/** @type {Record<string, number>} */ (MIN_HEIGHTS)[w.type] ?? 1;
+	const rows = columnRows(layout, widget.col, measured, isFill);
+	const at = rows.findIndex((row) => row.indexes.includes(index));
+	if (at === -1) return layout;
+	const boundary = edge === 'bottom' ? at + 1 : at;
+	// Le haut de la première rangée est le haut du tableau : il ne bouge pas.
+	if (boundary === 0) return layout;
 
-	let gained = Math.max(minOf(widget) - own, Math.round(delta));
-	gained = Math.min(MAX_HEIGHT - own, gained);
-	if (!previous || !above) return setHeight(layout, index, own + gained);
+	const free = Math.max(0, total - rows.reduce((sum, row) => sum + row.rows, 0));
+	const heights = rows.map((row) => row.rows);
+	const wanted = Math.round(delta);
 
-	gained = Math.min(above - minOf(previous), gained);
-	gained = Math.max(above - MAX_HEIGHT, gained);
-	const resized = setHeight(layout, index, own + gained);
-	return setHeight(resized, layout.widgets.indexOf(previous), above - gained);
+	/** @param {typeof rows} list La plus proche d'abord. @param {number} amount */
+	const take = (list, amount) => {
+		let left = amount;
+		for (const row of list) {
+			const at_ = rows.indexOf(row);
+			const given = Math.min(left, Math.max(0, heights[at_] - row.min));
+			heights[at_] -= given;
+			left -= given;
+		}
+		return amount - left;
+	};
+
+	if (wanted > 0) {
+		// La frontière descend : la rangée du dessus grandit, ce qui est dessous cède.
+		const room = Math.min(wanted, MAX_HEIGHT - heights[boundary - 1]);
+		const fromFree = Math.min(room, free);
+		const taken = fromFree + take(rows.slice(boundary), room - fromFree);
+		heights[boundary - 1] += taken;
+	} else if (wanted < 0) {
+		// La frontière remonte : la rangée du dessous grandit, ce qui est dessus cède.
+		const taken = take(rows.slice(0, boundary).reverse(), -wanted);
+		if (boundary < rows.length) heights[boundary] += taken;
+	}
+
+	const widgets = [...layout.widgets];
+	rows.forEach((row, i) => {
+		if (heights[i] === row.rows) return;
+		const dragged = row.indexes.includes(index);
+		// Une carte extensible prend d'elle-même ce qui reste : inutile de la figer sans raison.
+		if (row.kind === 'fill' && !dragged) return;
+		const targets = row.indexes.filter((at_) => layout.widgets[at_].height);
+		for (const target of targets.length ? targets : [row.indexes[0]]) {
+			widgets[target] = { ...widgets[target], height: heights[i] };
+		}
+	});
+	return { ...layout, widgets };
 }
 
 /**

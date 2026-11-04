@@ -9,9 +9,11 @@
 
 <svg
 	class="block h-5 w-full"
-	style="filter:drop-shadow(0 0 {alert ? '0.35rem' : '0.2rem'} color-mix(in srgb, {color} {alert
+	style="filter:var(--no-glow, drop-shadow(0 0 calc({alert
+		? '0.35rem'
+		: '0.2rem'} * var(--glow)) color-mix(in srgb, {color} min(100%, {alert
 		? 100
-		: 55}%, transparent))"
+		: 55}% * var(--glow)), transparent)))"
 	viewBox="0 0 100 100"
 	preserveAspectRatio="none"
 	aria-hidden="true"

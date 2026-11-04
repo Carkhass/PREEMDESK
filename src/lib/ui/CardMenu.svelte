@@ -56,7 +56,11 @@
 		border: 1px solid var(--acc);
 		background: #08080c;
 		color: var(--color-ink);
-		box-shadow: 0 0 0.8rem color-mix(in srgb, var(--acc) 30%, transparent);
+		box-shadow: var(
+			--no-glow,
+			0 0 calc(0.8rem * var(--glow))
+				color-mix(in srgb, var(--acc) min(100%, 30% * var(--glow)), transparent)
+		);
 	}
 	/* Le sens reste défini à la fermeture : l'animation doit garder une liste verticale. */
 	.menu {
