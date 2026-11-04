@@ -234,8 +234,11 @@
 	letter-spacing: 0.12em;
 	color: var(--color-label);
 
-	&:hover {
+	&:hover:not(:disabled) {
 		color: #fff;
+	}
+	&:disabled {
+		opacity: 0.45;
 	}
 	/* Filet plutôt qu'aplat : l'étiquette voisine reste le titre de la carte. */
 	&[aria-pressed='true'],

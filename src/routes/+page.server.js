@@ -20,6 +20,7 @@ export async function load({ url, cookies }) {
 		brand: config.logo ?? null,
 		appearance,
 		appearanceDefaults,
+		serviceOrder: config.serviceOrder ?? [],
 		layouts: {
 			desks,
 			mobile: config.layouts.mobile?.widgets ?? []

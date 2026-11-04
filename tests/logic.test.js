@@ -89,7 +89,13 @@ import {
 import { packets, routeLinks, separateLabels, thickness } from '#lib/widgets/flow/route.js';
 import { canServe, elapsedLabel, isFrozen } from '#lib/freshness.js';
 import { normalize } from '#lib/fx/search.js';
-import { filterServices, sortServices } from '#lib/widgets/services/filter.js';
+import {
+	filterServices,
+	moveName,
+	orderServices,
+	sortServices
+} from '#lib/widgets/services/filter.js';
+import { cellAt } from '#lib/fx/list-drag.js';
 import { findPeaks, peakLabels } from '#lib/widgets/traffic/peaks.js';
 import { fetchMockWidgets } from '#lib/providers/mock.js';
 import { CONFIG } from '#lib/config/defaults.js';
@@ -337,6 +343,81 @@ test("le classement remonte les services en panne et garde l'ordre du fichier à
 	assert.deepEqual(names(), ['Gamma', 'Beta', 'Zeta', 'Alpha']);
 	assert.deepEqual(names('config'), ['Zeta', 'Alpha', 'Beta', 'Gamma']);
 	assert.deepEqual(names('name'), ['Alpha', 'Beta', 'Gamma', 'Zeta']);
+});
+
+test('ordre custom : suit la liste, les services non cités viennent après', () => {
+	const services = [{ name: 'A' }, { name: 'B' }, { name: 'C' }, { name: 'D' }];
+	/** @param {any[]} list */
+	const names = (list) => list.map((s) => s.name);
+	assert.deepEqual(names(orderServices(services, ['C', 'Parti', 'A'])), ['C', 'A', 'B', 'D']);
+	assert.deepEqual(names(sortServices(services, 'custom', ['D'])), ['D', 'A', 'B', 'C']);
+	assert.deepEqual(names(sortServices(services, 'custom')), ['A', 'B', 'C', 'D']);
+	assert.deepEqual(names(services), ['A', 'B', 'C', 'D']);
+});
+
+test('ordre custom : déplacer un nom décale les autres, sans sortir de la liste', () => {
+	const list = ['A', 'B', 'C', 'D'];
+	assert.deepEqual(moveName(list, 'A', 2), ['B', 'C', 'A', 'D']);
+	assert.deepEqual(moveName(list, 'D', 0), ['D', 'A', 'B', 'C']);
+	assert.deepEqual(moveName(list, 'B', 99), ['A', 'C', 'D', 'B']);
+	assert.deepEqual(moveName(list, 'B', -1), ['B', 'A', 'C', 'D']);
+	assert.equal(moveName(list, 'Parti', 0), list);
+});
+
+test('ordre custom : la case visée se trouve dans le repère de la liste', () => {
+	const cells = [
+		{ left: 0, top: 0, width: 100, height: 40 },
+		{ left: 108, top: 0, width: 100, height: 40 },
+		{ left: 0, top: 48, width: 100, height: 40 }
+	];
+	assert.equal(cellAt({ x: 150, y: 20 }, cells), 1);
+	assert.equal(cellAt({ x: 10, y: 60 }, cells), 2);
+	// Dans l'espace entre deux cases ou hors de la grille : aucune.
+	assert.equal(cellAt({ x: 104, y: 20 }, cells), -1);
+	assert.equal(cellAt({ x: 150, y: 60 }, cells), -1);
+});
+
+test('ordre custom : écrit après la section services, puis réécrit sur place', () => {
+	const text = `# en-tête
+services:
+  - group: infra # groupe
+    items:
+      - { name: "Proxmox: pve", href: "https://pve.example.com" }
+
+# commentaire des schémas
+topology:
+  nodes: []
+layouts:
+  desktop:
+    columns: [1fr]
+    widgets: []
+`;
+	const first = applyEdits(text, { serviceOrder: ['Proxmox: pve', 'B'] });
+	const { config, errors } = parseConfigText(first, {});
+	assert.deepEqual(errors, []);
+	assert.deepEqual(config.serviceOrder, ['Proxmox: pve', 'B']);
+	assert.match(first, /# groupe/);
+	assert.match(first, /# commentaire des schémas/);
+	assert.ok(first.indexOf('services:') < first.indexOf('serviceOrder:'));
+	assert.ok(first.indexOf('serviceOrder:') < first.indexOf('topology:'));
+
+	const second = applyEdits(first, { serviceOrder: ['B'] });
+	assert.equal(second.match(/serviceOrder:/g)?.length, 1);
+	assert.deepEqual(parseConfigText(second, {}).config.serviceOrder, ['B']);
+	// Sans section services, la liste se pose à la fin du fichier ; sans modification, rien ne change.
+	assert.deepEqual(
+		parseConfigText(
+			applyEdits('layouts:\n  desktop:\n    columns: [1fr]\n    widgets: []\n', {
+				serviceOrder: ['A']
+			}),
+			{}
+		).config.serviceOrder,
+		['A']
+	);
+	assert.doesNotMatch(applyEdits(text, {}), /serviceOrder/);
+	// L'écriture ne prend que des noms.
+	assert.equal(v.safeParse(EditsSchema, { revision: 1, serviceOrder: [''] }).success, false);
+	assert.equal(v.safeParse(EditsSchema, { revision: 1, serviceOrder: ['A'] }).success, true);
 });
 
 test('la recherche ignore la casse et les accents', () => {

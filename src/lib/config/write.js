@@ -14,6 +14,7 @@ import { FIRST_DESK_NAME } from '#lib/widgets/types.js';
  *     desks?: (EditedLayout & { id: string, name: string, wide?: EditedLayout })[]
  *   },
  *   appearance?: Record<string, string | number | boolean>,
+ *   serviceOrder?: string[],
  *   topology?: { nodes: Record<string, any>[], links: Record<string, any>[] },
  *   severities?: { services?: Record<string, string>, providers?: Record<string, string> }
  * }} ConfigEdits
@@ -141,6 +142,23 @@ function appendTopology(doc, name, entries, keyOf) {
 }
 
 /**
+ * Écrit l'ordre manuel des services, juste après leur section la première fois.
+ * @param {import('yaml').Document} doc
+ * @param {string[]} names
+ */
+function writeServiceOrder(doc, names) {
+	const node = doc.createNode(names, { flow: true });
+	const root = /** @type {any} */ (doc.contents);
+	if (doc.has('serviceOrder') || !isMap(root)) {
+		doc.set('serviceOrder', node);
+		return;
+	}
+	const after = root.items.findIndex((pair) => String(pair.key) === 'services');
+	if (after === -1) doc.set('serviceOrder', node);
+	else root.items.splice(after + 1, 0, doc.createPair('serviceOrder', node));
+}
+
+/**
  * Applique des modifications au texte du YAML, sans toucher au reste du fichier.
  * @param {string} text
  * @param {ConfigEdits} edits
@@ -149,7 +167,7 @@ function appendTopology(doc, name, entries, keyOf) {
 export function applyEdits(text, edits) {
 	const doc = parseDocument(text);
 
-	const { layouts, appearance, severities, topology } = edits;
+	const { layouts, appearance, severities, topology, serviceOrder } = edits;
 	if (layouts?.desktop) writeLayout(doc, ['layouts', 'desktop'], layouts.desktop);
 	if (layouts?.wide) writeLayout(doc, ['layouts', 'wide'], layouts.wide);
 	if (layouts?.desks) writeDesks(doc, layouts.desks);
@@ -161,6 +179,8 @@ export function applyEdits(text, edits) {
 	for (const [key, value] of Object.entries(appearance ?? {})) {
 		doc.setIn(['appearance', key], value);
 	}
+
+	if (serviceOrder) writeServiceOrder(doc, serviceOrder);
 
 	if (topology) {
 		appendTopology(doc, 'nodes', topology.nodes, (node) => String(node.id));

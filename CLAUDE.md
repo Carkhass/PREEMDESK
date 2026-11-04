@@ -57,7 +57,7 @@ src/
     api/widgets/[id]/+server.js   # données d'un widget (serveur → client)
     api/version/+server.js        # révision de la config (hot-reload côté navigateur)
     api/stream/+server.js         # SSE
-    api/config/+server.js         # écriture du YAML : disposition, apparence, gravités, ajouts à la topologie, rien d'autre
+    api/config/+server.js         # écriture du YAML : disposition, apparence, ordre des services, gravités, ajouts à la topologie, rien d'autre
     api/topology/+server.js       # ce que la détection propose d'ajouter à la topologie
 config/preemdesk.example.yaml     # exemple commenté (copié en preemdesk.yaml)
 docs/
@@ -128,7 +128,7 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
 - **Hauteur des cartes** — Option `height` en cases d'une grille commune à toutes les colonnes (leurs bords tombent
   en face), avec une hauteur minimale par type de carte pour éviter les micro-cartes. Une carte s'adapte d'abord à sa hauteur (anneaux du nœud,
   polices des compteurs, affiche de Plex), et défile seulement si son contenu ne peut plus rétrécir.
-- **Ordre des services** — Onglet « custom » dans `services` : réorganiser les services à la main, écrit dans le YAML.
+- **Ordre des services** — Ordre « custom » dans `services` : un crayon à côté de ce choix rend les tuiles déplaçables, sans passer par le mode édition ; VALIDER écrit dans le YAML (`serviceOrder`).
 - **Après P3** — Vrai terminal (xterm.js, SSH côté serveur) : widget à part, désactivé par
   défaut, cibles déclarées en config, clés côté serveur, authentification obligatoire.
 - **Après P3 ou P4** — Assistant IA (à détailler), sollicité depuis un champ comme `jack in` ou un

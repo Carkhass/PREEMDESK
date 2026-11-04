@@ -21,7 +21,7 @@ import { THEMES } from './themes.js';
  * @property {boolean} glitches
  * @property {boolean} glow
  * @property {boolean} servicesXl
- * @property {'status' | 'config' | 'name'} serviceSort
+ * @property {'status' | 'config' | 'name' | 'custom'} serviceSort
  * @property {'bars' | 'chart'} metricStyle
  * @property {'segments' | 'neon'} gaugeStyle
  * @property {boolean} cameras
@@ -72,7 +72,7 @@ export const CHOICES = {
 	horizon: ['mountains', 'city'],
 	cards: ['holo', 'glass'],
 	trafficRange: ['1h', '12h', '24h', '1w', '1m', '1y'],
-	serviceSort: ['status', 'config', 'name'],
+	serviceSort: ['status', 'config', 'name', 'custom'],
 	metricStyle: ['bars', 'chart'],
 	gaugeStyle: ['segments', 'neon'],
 	effects: ['permanent', 'state']

@@ -290,6 +290,16 @@
 	 */
 	function widgetProps(type) {
 		const props = baseProps(type);
+		if (type === 'services') {
+			return {
+				...props,
+				order: serviceOrderDraft ?? data.serviceOrder,
+				onorder: arrangingServices
+					? (/** @type {string[]} */ names) => (serviceOrderDraft = names)
+					: undefined,
+				message: arrangeMessage
+			};
+		}
 		return type === 'terminal' ? { ...props, linkUp: streamUp && !lost } : props;
 	}
 
@@ -321,7 +331,7 @@
 	function openFirstMatch() {
 		const services = data.widgets.services?.data?.services ?? [];
 		const matches = filterServices(services, { query });
-		const [first] = sortServices(matches, appearance.serviceSort);
+		const [first] = sortServices(matches, appearance.serviceSort, data.serviceOrder);
 		if (query.trim() && first) location.assign(first.href);
 	}
 
@@ -347,6 +357,12 @@
 	let scope = $state('desktop');
 	/** @type {{ services: Record<string, string>, providers: Record<string, string> }} */
 	let severities = $state({ services: {}, providers: {} });
+	/** Ordre des services en cours de choix, rien tant qu'on n'y a pas touché. @type {string[] | null} */
+	let serviceOrderDraft = $state(null);
+	/** Les tuiles de la carte Services s'attrapent. Le reste du desk ne bouge pas. */
+	let arrangingServices = $state(false);
+	let savingServiceOrder = $state(false);
+	let arrangeMessage = $state('');
 	let saving = $state(false);
 	let editMessage = $state('');
 	let settingsMessage = $state('');
@@ -539,9 +555,15 @@
 	/** @param {KeyboardEvent} event */
 	function onDeskKey(event) {
 		if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+		const target = /** @type {HTMLElement} */ (event.target);
+		if (arrangingServices) {
+			if (event.key === 'Escape' && !savingServiceOrder && !target.closest?.('[popover]')) {
+				stopArranging();
+			}
+			return;
+		}
 		const delta = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
 		if (!delta) return;
-		const target = /** @type {HTMLElement} */ (event.target);
 		if (target.closest?.('input, textarea, select, [role="slider"], [role="separator"], [popover]'))
 			return;
 		goToDesk(current + delta);
@@ -554,7 +576,10 @@
 		const target = /** @type {HTMLElement} */ (event.target);
 		const touch = event.touches[0];
 		swipeStart =
-			event.touches.length === 1 && !editing && !target.closest?.('.scroller, .stage')
+			event.touches.length === 1 &&
+			!editing &&
+			!arrangingServices &&
+			!target.closest?.('.scroller, .stage')
 				? { x: touch.clientX, y: touch.clientY }
 				: null;
 	}
@@ -621,6 +646,7 @@
 		};
 		scope = wide && from.wide ? 'wide' : 'desktop';
 		severities = { services: {}, providers: {} };
+		stopArranging();
 		editMessage = 'Attrape une carte ; sur le bord d’une autre, elle se place à côté.';
 	}
 
@@ -1049,6 +1075,34 @@
 		stopEditing();
 	}
 
+	function stopArranging() {
+		arrangingServices = false;
+		serviceOrderDraft = null;
+		arrangeMessage = '';
+	}
+
+	/**
+	 * Écrit l'ordre choisi, et le classement avec : le choix de CUSTOM n'était qu'un aperçu dans
+	 * l'adresse, l'ordre ne s'afficherait plus au prochain chargement.
+	 */
+	async function saveServiceOrder() {
+		savingServiceOrder = true;
+		arrangeMessage = '';
+		const error = await postEdits({
+			appearance: { serviceSort: 'custom' },
+			...(serviceOrderDraft ? { serviceOrder: serviceOrderDraft } : {})
+		});
+		if (error) arrangeMessage = error;
+		else {
+			// L'aperçu quitte l'adresse, le reste y reste.
+			const params = new URLSearchParams(location.search);
+			params.delete('serviceSort');
+			await goto(`?${params}`, { replaceState: true, invalidateAll: true, reset: false });
+			stopArranging();
+		}
+		savingServiceOrder = false;
+	}
+
 	/**
 	 * Hauteur en cases d'une rangée : celle de sa plus haute carte réglée, 0 s'il n'y en a pas.
 	 * @param {{ height?: number | null }[]} slots
@@ -1109,7 +1163,14 @@
 	{/if}
 {/snippet}
 {#snippet servicesControls()}
-	<ServicesControls {appearance} />
+	<ServicesControls
+		{appearance}
+		arranging={arrangingServices}
+		saving={savingServiceOrder}
+		onarrange={data.edit.enabled && !editing ? () => (arrangingServices = true) : undefined}
+		onvalidate={saveServiceOrder}
+		oncancel={stopArranging}
+	/>
 {/snippet}
 {#snippet slotCard(
 	/** @type {any} */ slot,

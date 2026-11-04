@@ -179,6 +179,8 @@ export const ConfigSchema = v.object({
 		v.array(v.object({ group: v.pipe(v.string(), v.nonEmpty()), items: v.array(Service) })),
 		[]
 	),
+	// Ordre `custom` de la carte Services : des noms, l'ordre des sections reste celui du fichier.
+	serviceOrder: v.optional(v.array(v.string()), []),
 	topology: v.optional(Topology),
 	layouts: v.object({
 		desktop: Layout,
@@ -256,6 +258,9 @@ export const EditsSchema = v.object({
 		})
 	),
 	appearance: v.optional(Appearance),
+	serviceOrder: v.optional(
+		v.pipe(v.array(v.pipe(v.string(), v.nonEmpty(), v.maxLength(120))), v.maxLength(500))
+	),
 	// La détection ne fait qu'ajouter : retirer un nœud se fait dans le fichier.
 	topology: v.optional(
 		v.object({

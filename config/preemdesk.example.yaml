@@ -17,7 +17,7 @@ appearance:
   logoGlitch: 50          # fréquence du glitch du logo, 0–100
   trafficRange: 24h       # 1h | 12h | 24h | 1w | 1m | 1y
   terminalHide: ""        # sources masquées : ping,frigate,plex,qbittorrent,portainer,réseau,adguard,système
-  serviceSort: status     # status (alertes en tête) | config | name
+  serviceSort: status     # status (alertes en tête) | config | name | custom (à la main, voir serviceOrder)
   metricStyle: bars       # bars | chart (mesures du nœud)
   gaugeStyle: segments    # segments | neon (jauges crantées ou barres néon)
   effects: permanent      # permanent | state : logo et points sains calmes tant qu'aucun incident
@@ -74,6 +74,10 @@ services:
       - { name: Proxmox, mono: PV, href: https://pve.example.com }  # sans ping : href est testé
       - { name: Jeu, mono: MC, href: https://jeu.example.com, ping: false }  # non surveillé
       - { name: Coffre, mono: CF, href: https://coffre.example.com, severity: critique }
+
+# Ordre « custom » de la carte Services, écrit par son crayon. Les services qu'il ne cite pas
+# viennent après, dans l'ordre du fichier.
+# serviceOrder: [Plex, Proxmox, Sonarr]
 
 # Schémas FLUX et TOPOLOGIE : un seul graphe. Sans cette section, il est détecté depuis les sources.
 # Le mode édition (TOPOLOGIE) propose d'y ajouter ce que les sources connaissent.
