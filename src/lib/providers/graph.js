@@ -332,7 +332,7 @@ export function ipOfUrl(url) {
  *   tunnel?: { name: string, services: string[] } | null,
  *   caddy?: { ip: string, upstreams: string[] } | null,
  *   adguardIp?: string,
- *   vpn?: { ip: string, gateways: number, clients: string[] } | null,
+ *   vpn?: { ip: string, tunnels: { name: string, clients: string[] }[] } | null,
  *   cameras?: { ip: string, count: number } | null,
  *   hosted?: { name: string, ip?: string }[]
  * }} found
@@ -455,33 +455,19 @@ export function discoverGraph(found) {
 
 	if (found.vpn) {
 		const from = machine(found.vpn.ip);
-		nodes.push({
-			id: 'vpn',
-			kind: 'vpn',
-			name: 'VPN',
-			label: `gluetun ×${found.vpn.gateways}`
-		});
-		if (from) {
-			const hasTorrents = found.vpn.clients.some((name) => /qbit/i.test(name));
-			const label = found.vpn.clients.slice(0, 2).join(', ');
-			links.push({
-				from,
-				to: 'vpn',
-				kind: 'vpn',
-				label,
-				...(hasTorrents ? { metric: 'qbittorrent.up' } : {})
-			});
-			links.push({
-				from: 'vpn',
-				to: from,
-				kind: 'vpn',
-				label,
-				views: ['entrant'],
-				...(hasTorrents ? { metric: 'qbittorrent.down' } : {})
-			});
+		// Un nœud par tunnel : c'est lui qu'on sait mesurer, et plusieurs clients s'y partagent le débit.
+		for (const { name } of found.vpn.tunnels) {
+			const id = `vpn-${name.toLowerCase()}`;
+			const down = `docker.${name}.down`;
+			const up = `docker.${name}.up`;
+			nodes.push({ id, kind: 'vpn', name: name.toUpperCase(), metric: `docker.${name}.clients` });
+			if (from) {
+				links.push({ from, to: id, kind: 'vpn', metric: up });
+				links.push({ from: id, to: from, kind: 'vpn', metric: down, views: ['entrant'] });
+			}
+			links.push({ from: id, to: 'internet', kind: 'vpn', metric: up });
+			links.push({ from: 'internet', to: id, kind: 'vpn', metric: down, views: ['entrant'] });
 		}
-		links.push({ from: 'vpn', to: 'internet', kind: 'vpn' });
-		links.push({ from: 'internet', to: 'vpn', kind: 'vpn', views: ['entrant'] });
 	}
 
 	if (found.cameras?.count) {

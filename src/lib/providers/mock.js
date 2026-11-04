@@ -95,7 +95,8 @@ const DEMO_GRAPH = buildGraph(
 			{ id: 'dns', kind: 'dns', name: 'ADGUARD', guest: '104' },
 			{ id: 'mqtt', kind: 'broker', name: 'MOSQUITTO', guest: '103' },
 			{ id: 'nas', kind: 'nas', name: 'NAS-01', ip: '192.168.1.20', volume: 'nas' },
-			{ id: 'vpn', kind: 'vpn', name: 'VPN', label: 'gluetun' },
+			{ id: 'vpn-torrents', kind: 'vpn', name: 'GLUETUN', label: 'qbittorrent, prowlarr +1' },
+			{ id: 'vpn-soulseek', kind: 'vpn', name: 'GLUETUN-SLSKD', label: 'slskd' },
 			{ id: 'cams', kind: 'device', name: 'CAMÉRAS ×2' }
 		],
 		links: [
@@ -110,17 +111,26 @@ const DEMO_GRAPH = buildGraph(
 			{ from: 'host', to: 'nas', kind: 'storage', label: 'NFS' },
 			{ from: 'host', to: 'nas', kind: 'backup', label: 'dim. 05:00' },
 			{ from: 'dns', to: 'internet', kind: 'dns', label: 'amont', views: ['sortant'] },
-			{ from: '102', to: 'vpn', kind: 'vpn', label: 'torrents', metric: 'demo.up' },
-			{ from: 'vpn', to: 'internet', kind: 'vpn' },
-			{ from: 'internet', to: 'vpn', kind: 'vpn', views: ['entrant'] },
+			{ from: '102', to: 'vpn-torrents', kind: 'vpn', metric: 'demo.up' },
+			{ from: 'vpn-torrents', to: 'internet', kind: 'vpn', metric: 'demo.up' },
 			{
-				from: 'vpn',
-				to: '102',
+				from: 'internet',
+				to: 'vpn-torrents',
 				kind: 'vpn',
-				label: 'torrents',
 				metric: 'demo.down',
 				views: ['entrant']
 			},
+			{ from: 'vpn-torrents', to: '102', kind: 'vpn', metric: 'demo.down', views: ['entrant'] },
+			{ from: '102', to: 'vpn-soulseek', kind: 'vpn', metric: 'demo.up2' },
+			{ from: 'vpn-soulseek', to: 'internet', kind: 'vpn', metric: 'demo.up2' },
+			{
+				from: 'internet',
+				to: 'vpn-soulseek',
+				kind: 'vpn',
+				metric: 'demo.down2',
+				views: ['entrant']
+			},
+			{ from: 'vpn-soulseek', to: '102', kind: 'vpn', metric: 'demo.down2', views: ['entrant'] },
 			{ from: 'cams', to: '102', kind: 'rtsp', label: 'frigate' },
 			{ from: '100', to: 'mqtt', kind: 'mqtt' },
 			{ from: '102', to: 'mqtt', kind: 'mqtt' }
@@ -154,7 +164,9 @@ const DEMO_GRAPH = buildGraph(
 			'demo.ha': 86000,
 			'demo.plex': 12000,
 			'demo.up': 420000,
-			'demo.down': 8300000
+			'demo.down': 8300000,
+			'demo.up2': 52000,
+			'demo.down2': 96000
 		}
 	}
 );

@@ -81,7 +81,7 @@ docs/
 | `counters` (films, séries, albums, livres, requêtes) | Radarr/Sonarr/Lidarr/ABS/Overseerr |
 | `services` (grille, statut + métrique courte, couleur par groupe) | ping HTTP + API |
 | `traffic` (24 h CPU/RAM/pression I/O, tête de lecture) | Proxmox `rrddata` |
-| `flow` (chemins par vue : accès, entrant, sortant, stockage, maison ; débits mesurés) | graphe commun + Caddy, qBittorrent, Tautulli (`docs/flux.md`) |
+| `flow` (chemins par vue : accès, entrant, sortant, stockage, maison ; débits mesurés) | graphe commun + Caddy, Docker (Portainer), qBittorrent, Tautulli (`docs/flux.md`) |
 | `topology` (scène isométrique : machines, fiche, ce qui tombe avec elles) | graphe commun + Proxmox, statuts (`docs/flux.md`) |
 | `plex-now` (s'adapte au nombre de flux simultanés) | Tautulli `get_activity` |
 | `cameras` | Frigate `/api/<cam>/latest.jpg`, événements |

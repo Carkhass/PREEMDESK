@@ -77,7 +77,14 @@ import { jsonClient, splitLogin } from '#lib/providers/json.js';
 import { mapCalendar, mapCounters, mapPlex, mapReleases } from '#lib/providers/media.js';
 import { mapNetwork } from '#lib/providers/network.js';
 import { mapTorrents } from '#lib/providers/qbittorrent.js';
-import { containerProblem, mapContainers } from '#lib/providers/portainer.js';
+import {
+	containerProblem,
+	createContainerTraffic,
+	mapContainers,
+	networkBytes,
+	tunnelClients,
+	watchedContainers
+} from '#lib/providers/portainer.js';
 import {
 	createProxmox,
 	mapGuests,
@@ -418,6 +425,122 @@ layouts:
 	// L'écriture ne prend que des noms.
 	assert.equal(v.safeParse(EditsSchema, { revision: 1, serviceOrder: [''] }).success, false);
 	assert.equal(v.safeParse(EditsSchema, { revision: 1, serviceOrder: ['A'] }).success, true);
+});
+
+test('docker : les clients se rattachent à leur tunnel, un conteneur arrêté ne se relève pas', () => {
+	const docker = mapContainers([
+		{ Id: 'g1', Names: ['/gluetun'], Image: 'qmcgaw/gluetun', State: 'running', environment: 3 },
+		{
+			Id: 'g2',
+			Names: ['/vpn2'],
+			Image: 'ghcr.io/qdm12/gluetun:v3',
+			State: 'exited',
+			Status: 'Exited (0)'
+		},
+		{
+			Id: 'a',
+			Names: ['/qbittorrent'],
+			State: 'running',
+			HostConfig: { NetworkMode: 'container:g1' }
+		},
+		{
+			Id: 'b',
+			Names: ['/prowlarr'],
+			State: 'running',
+			HostConfig: { NetworkMode: 'container:g1' }
+		},
+		{
+			Id: 'c',
+			Names: ['/flaresolverr'],
+			State: 'running',
+			HostConfig: { NetworkMode: 'container:g1' }
+		},
+		{ Id: 'd', Names: ['/web'], State: 'running', HostConfig: { NetworkMode: 'bridge' } },
+		{ Id: 'e', Names: ['/autre'], State: 'running', environment: 4 }
+	]);
+	assert.deepEqual(docker.vpn?.tunnels, [
+		{ name: 'gluetun', clients: ['qbittorrent', 'prowlarr', 'flaresolverr'] },
+		{ name: 'vpn2', clients: [] }
+	]);
+	assert.deepEqual(tunnelClients(docker), {
+		'docker.gluetun.clients': 'qbittorrent, prowlarr +1',
+		'docker.vpn2.clients': ''
+	});
+	// Les tunnels en marche et ce que la config cite, rien d'autre.
+	assert.deepEqual(
+		watchedContainers(docker, [
+			'docker.autre.down',
+			'caddy.total',
+			undefined,
+			'docker.absent.up'
+		]).map((ref) => ref.name),
+		['gluetun', 'autre']
+	);
+	assert.deepEqual(watchedContainers(docker)[0], { name: 'gluetun', id: 'g1', environment: 3 });
+	assert.equal(mapContainers([{ Names: ['/web'], State: 'running' }]).vpn, null);
+	assert.deepEqual(watchedContainers(null), []);
+	assert.deepEqual(tunnelClients(null), {});
+});
+
+test('docker : les compteurs additionnent les réseaux, un conteneur sans réseau ne donne rien', async () => {
+	assert.deepEqual(
+		networkBytes({
+			networks: { eth0: { rx_bytes: 10, tx_bytes: 1 }, eth1: { rx_bytes: 5, tx_bytes: 2 } }
+		}),
+		{ down: 15, up: 3 }
+	);
+	assert.equal(networkBytes({ read: '...' }), null);
+	assert.equal(networkBytes({ networks: {} }), null);
+	assert.equal(networkBytes(null), null);
+
+	/** @type {string[]} */
+	const asked = [];
+	const traffic = createContainerTraffic(
+		{ url: 'https://p', key: 'k' },
+		/** @type {any} */ (
+			async (/** @type {string} */ url) => {
+				asked.push(url);
+				if (url.includes('/casse/')) throw new Error('HTTP 500');
+				return { networks: { eth0: { rx_bytes: 7, tx_bytes: 8 } } };
+			}
+		)
+	);
+	assert.deepEqual(
+		await traffic([
+			{ name: 'a', id: 'bon', environment: 3 },
+			{ name: 'b', id: 'casse', environment: 3 }
+		]),
+		{ a: { down: 7, up: 8 }, b: null }
+	);
+	assert.equal(
+		asked[0],
+		'https://p/api/endpoints/3/docker/containers/bon/stats?stream=false&one-shot=true'
+	);
+});
+
+test('docker : le graphe chiffre le tunnel et y affiche ses clients', () => {
+	const { links, nodes } = buildGraph(
+		{
+			nodes: [
+				{ id: 'internet', kind: 'internet', name: 'INTERNET' },
+				{ id: 'g', kind: 'vpn', name: 'G', metric: 'docker.g.clients' }
+			],
+			links: [
+				{ from: 'internet', to: 'g', kind: 'vpn', metric: 'docker.g.down', views: ['entrant'] },
+				{ from: 'g', to: 'internet', kind: 'vpn', metric: 'docker.muet.up' }
+			]
+		},
+		{
+			metrics: { 'docker.g.clients': 'qbittorrent' },
+			measures: { 'docker.g.down': 2048, 'docker.muet.up': null }
+		}
+	);
+	assert.equal(links[0].rate, 2048);
+	assert.ok(links[0].text);
+	// Sans relevé, le trait reste sans chiffre.
+	assert.equal(links[1].rate, null);
+	assert.equal(links[1].text, '');
+	assert.match(nodes.find((n) => n.id === 'g')?.sub ?? '', /qbittorrent/);
 });
 
 test('la recherche ignore la casse et les accents', () => {
@@ -1271,7 +1394,13 @@ test('graphe : détection depuis les sources configurées', () => {
 			upstreams: ['10.0.0.21:80', '10.0.0.2:80', '10.0.0.26:9180', '8.8.8.8:1']
 		},
 		adguardIp: '10.0.0.25',
-		vpn: { ip: '10.0.0.21', gateways: 2, clients: ['qbittorrent', 'slskd'] },
+		vpn: {
+			ip: '10.0.0.21',
+			tunnels: [
+				{ name: 'gluetun', clients: ['qbittorrent', 'prowlarr'] },
+				{ name: 'Gluetun-B', clients: [] }
+			]
+		},
 		cameras: { ip: '10.0.0.21', count: 2 },
 		hosted: [{ name: 'Unraid', ip: '10.0.0.2' }]
 	});
@@ -1297,9 +1426,16 @@ test('graphe : détection depuis les sources configurées', () => {
 	// Le DNS est hors du chemin : rien ne passe de lui vers le proxy.
 	assert.equal(link('home', 'dns')?.kind, 'dns');
 	assert.equal(link('dns', 'proxy'), undefined);
-	assert.equal(link('100', 'vpn')?.metric, 'qbittorrent.up');
-	assert.equal(link('vpn', '100')?.metric, 'qbittorrent.down');
-	assert.deepEqual(link('internet', 'vpn')?.views, ['entrant']);
+	// Un nœud et ses quatre liens par tunnel : le nouveau tunnel est proposé, mesures comprises.
+	assert.equal(byId('vpn-gluetun')?.name, 'GLUETUN');
+	assert.equal(byId('vpn-gluetun')?.metric, 'docker.gluetun.clients');
+	assert.equal(link('100', 'vpn-gluetun')?.metric, 'docker.gluetun.up');
+	assert.equal(link('vpn-gluetun', 'internet')?.metric, 'docker.gluetun.up');
+	assert.equal(link('vpn-gluetun', '100')?.metric, 'docker.gluetun.down');
+	assert.deepEqual(link('vpn-gluetun', '100')?.views, ['entrant']);
+	assert.equal(link('internet', 'vpn-gluetun')?.metric, 'docker.gluetun.down');
+	assert.deepEqual(link('internet', 'vpn-gluetun')?.views, ['entrant']);
+	assert.equal(link('internet', 'vpn-gluetun-b')?.metric, 'docker.Gluetun-B.down');
 	assert.ok(link('cams', '100'));
 
 	// Sans aucune source : pas de nœud inventé.

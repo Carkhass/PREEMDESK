@@ -53,8 +53,22 @@ gauche, hôte et invités au centre, stockage et sorties à droite, appareils de
 | `caddy.total` | Octets de tous les sites | Caddy, `metrics { per_host }` |
 | `caddy.host.<nom>` | Octets d'un site | idem |
 | `caddy.target` | Sites dont le service pointe vers la cible du lien | idem + section `services` |
+| `docker.<conteneur>.down`, `docker.<conteneur>.up` | Débit reçu et envoyé par un conteneur | Portainer, `/containers/{id}/stats` |
 | `qbittorrent.down`, `qbittorrent.up` | Débit reçu et envoyé en cours | qBittorrent `/api/v2/transfer/info` |
 | `plex.lan`, `plex.wan` | Bande passante des flux | Tautulli `get_activity` |
+
+Sur un nœud, `docker.<tunnel>.clients` affiche qui passe par ce tunnel : un conteneur qui s'y rattache
+y apparaît seul, et son trafic compte aussitôt dans le débit du tunnel.
+
+Docker compte ce qui traverse l'interface d'un conteneur, ce qui a trois conséquences :
+
+- Plusieurs conteneurs derrière un même tunnel partagent son chiffre ; seul le module d'une application
+  (`qbittorrent.down`) les sépare.
+- Le débit d'un tunnel inclut le chiffrement du VPN et les échanges locaux avec ses ports publiés.
+- Hors VPN, ce qu'un conteneur reçoit mélange Internet et le réseau local. Sur un lien depuis Internet,
+  ce chiffre affirmerait plus qu'il ne sait : à réserver à un lien qui dit « total ».
+
+Seuls les tunnels et les conteneurs cités dans `topology` sont interrogés.
 
 Caddy compte une réponse quand elle se termine : un long flux (vidéo, WebSocket) ne s'y voit qu'à sa
 fin. Le point de métriques se lit seul : **ne jamais exposer l'API d'administration de Caddy
@@ -74,9 +88,10 @@ YAML. Elle n'écrit qu'après validation et ne fait qu'ajouter.
 | Cloudflare | routes du tunnel et machines visées |
 | Caddy | machines derrière le proxy (`upstreams_healthy`) |
 | AdGuard | nœud DNS |
-| Portainer | conteneurs qui sortent par `gluetun` |
+| Portainer | un nœud par tunnel `gluetun`, ses liens et ses mesures |
 | Frigate | caméras |
 
 Limites : une VM sans agent invité n'a pas d'adresse (`ip:` la donne à la main), et les liens que ces
-sources ignorent (MQTT, sauvegardes, montages) restent à déclarer. Sans section `topology`, les deux
+sources ignorent (MQTT, sauvegardes, montages) restent à déclarer, comme un conteneur hors VPN : tous
+ne font pas partie du schéma, la détection ne les propose pas. Sans section `topology`, les deux
 cartes affichent le graphe détecté, signalé comme tel.

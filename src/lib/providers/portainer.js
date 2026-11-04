@@ -26,15 +26,30 @@ export function mapContainers(containers, ignore = []) {
 		name: String(container.Names?.[0] ?? container.Id ?? '—').replace(/^\//, '')
 	}));
 	const gateways = named.filter((container) => /gluetun/i.test(container.Image ?? ''));
-	const gatewayIds = new Set(gateways.map((container) => container.Id));
-	const behind = named.filter((container) => {
-		const mode = String(container.HostConfig?.NetworkMode ?? '');
-		return mode.startsWith('container:') && gatewayIds.has(mode.slice('container:'.length));
-	});
+	/** @param {any} gateway */
+	const clientsOf = (gateway) =>
+		named
+			.filter(
+				(container) => String(container.HostConfig?.NetworkMode) === `container:${gateway.Id}`
+			)
+			.map((container) => container.name);
 	return {
 		vpn: gateways.length
-			? { gateways: gateways.length, clients: behind.map((container) => container.name) }
+			? {
+					tunnels: gateways.map((gateway) => ({
+						name: gateway.name,
+						clients: clientsOf(gateway)
+					}))
+				}
 			: null,
+		// De quoi relever les débits. Reste côté serveur : seule la carte Flux en reçoit le résultat.
+		refs: named
+			.filter((container) => container.State === 'running')
+			.map((container) => ({
+				name: container.name,
+				id: container.Id,
+				environment: container.environment
+			})),
 		total: named.length,
 		running: named.filter((container) => container.State === 'running').length,
 		failing: named
@@ -44,6 +59,77 @@ export function mapContainers(containers, ignore = []) {
 				return reason ? [{ name: container.name, reason }] : [];
 			})
 	};
+}
+
+const TRAFFIC_METRIC = /^docker\.(.+)\.(?:down|up)$/;
+const SHOWN_CLIENTS = 2;
+
+/**
+ * Octets reçus et envoyés d'après une réponse `stats`. Un conteneur derrière un tunnel n'a pas de
+ * réseau à lui, donc pas de compteur : son trafic est dans celui du tunnel.
+ * @param {any} stats
+ * @returns {{ down: number, up: number } | null}
+ */
+export function networkBytes(stats) {
+	const networks = /** @type {any[]} */ (Object.values(stats?.networks ?? {}));
+	if (!networks.length) return null;
+	return {
+		down: networks.reduce((sum, network) => sum + (network.rx_bytes ?? 0), 0),
+		up: networks.reduce((sum, network) => sum + (network.tx_bytes ?? 0), 0)
+	};
+}
+
+/**
+ * Conteneurs à relever : les tunnels, et ceux que la config cite. Pas les autres : inutile de tous
+ * les interroger à chaque relevé.
+ * @param {{ vpn?: { tunnels: { name: string }[] } | null, refs?: { name: string, id: string, environment: number }[] } | null} docker
+ * @param {(string | undefined)[]} [metrics] Les mesures citées dans la section `topology`.
+ */
+export function watchedContainers(docker, metrics = []) {
+	const names = new Set((docker?.vpn?.tunnels ?? []).map((tunnel) => tunnel.name));
+	for (const metric of metrics) {
+		const name = TRAFFIC_METRIC.exec(metric ?? '')?.[1];
+		if (name) names.add(name);
+	}
+	return (docker?.refs ?? []).filter((ref) => names.has(ref.name));
+}
+
+/**
+ * Qui passe par chaque tunnel : se met à jour seul quand un conteneur s'y rattache.
+ * @param {{ vpn?: { tunnels: { name: string, clients: string[] }[] } | null } | null} docker
+ * @returns {Record<string, string>}
+ */
+export function tunnelClients(docker) {
+	return Object.fromEntries(
+		(docker?.vpn?.tunnels ?? []).map(({ name, clients }) => {
+			const others = clients.length - SHOWN_CLIENTS;
+			const shown = clients.slice(0, SHOWN_CLIENTS).join(', ');
+			return [`docker.${name}.clients`, others > 0 ? `${shown} +${others}` : shown];
+		})
+	);
+}
+
+/**
+ * Lecture seule : relève les compteurs réseau des conteneurs demandés. Un relevé qui échoue ne donne
+ * rien pour ce conteneur, sans toucher aux autres.
+ * @param {{ url: string, key: string, insecure?: boolean }} options
+ * @param {ReturnType<typeof import('./json.js').jsonClient>} json
+ */
+export function createContainerTraffic({ url, key, insecure = false }, json) {
+	const settings = { headers: { 'X-API-Key': key }, insecure, label: 'Portainer' };
+	/** @param {{ name: string, id: string, environment: number }[]} refs */
+	return async (refs) =>
+		Object.fromEntries(
+			await Promise.all(
+				refs.map(async ({ name, id, environment }) => {
+					const path = `${url}/api/endpoints/${environment}/docker/containers/${id}/stats`;
+					const stats = await json(`${path}?stream=false&one-shot=true`, settings).catch(
+						() => null
+					);
+					return [name, networkBytes(stats)];
+				})
+			)
+		);
 }
 
 /**
@@ -56,9 +142,16 @@ export function createPortainer({ url, key, insecure = false, ignore }, json) {
 	return async () => {
 		const environments = await json(`${url}/api/endpoints`, settings);
 		const lists = await Promise.all(
-			environments.map((/** @type {any} */ environment) =>
-				json(`${url}/api/endpoints/${environment.Id}/docker/containers/json?all=1`, settings)
-			)
+			environments.map(async (/** @type {any} */ environment) => {
+				const list = await json(
+					`${url}/api/endpoints/${environment.Id}/docker/containers/json?all=1`,
+					settings
+				);
+				return list.map((/** @type {any} */ container) => ({
+					...container,
+					environment: environment.Id
+				}));
+			})
 		);
 		return mapContainers(lists.flat(), ignore);
 	};

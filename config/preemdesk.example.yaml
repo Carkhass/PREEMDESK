@@ -86,7 +86,9 @@ services:
 # Un lien vise un id de nœud, « host » ou le numéro d'un invité.
 # metric : mesure du débit du lien. Sans elle, le trait reste fin et sans chiffre.
 #   caddy.total, caddy.host.<nom>, caddy.target (sites dont le service pointe vers la cible),
+#   docker.<conteneur>.down, docker.<conteneur>.up (Portainer ; pour un tunnel, ses clients partagent le chiffre),
 #   qbittorrent.down, qbittorrent.up, plex.lan, plex.wan
+# Sur un nœud, docker.<tunnel>.clients affiche qui passe par ce tunnel.
 # views  : acces, entrant, sortant, stockage, maison (déduites de kind par défaut).
 topology:
   nodes:
@@ -97,7 +99,7 @@ topology:
     - { id: dns, kind: dns, name: ADGUARD, guest: 104, status: "check:AdGuard", metric: adguard.blocked }
     - { id: proxy, kind: proxy, name: CADDY, guest: 105 }
     - { id: nas, kind: nas, name: NAS, ip: 192.168.1.20, status: "service:Unraid", volume: nas }
-    - { id: vpn, kind: vpn, name: VPN, label: gluetun }
+    - { id: vpn-gluetun, kind: vpn, name: GLUETUN, metric: docker.gluetun.clients }
     - { id: cams, kind: device, name: CAMÉRAS ×2 }
   links:
     # Accès
@@ -111,11 +113,11 @@ topology:
     - { from: host, to: nas, kind: storage, label: NFS }
     # Sortant
     - { from: dns, to: internet, kind: dns, label: amont, views: [sortant] }
-    - { from: 102, to: vpn, kind: vpn, label: torrents, metric: qbittorrent.up }
-    - { from: vpn, to: internet, kind: vpn }
+    - { from: 102, to: vpn-gluetun, kind: vpn, metric: docker.gluetun.up }
+    - { from: vpn-gluetun, to: internet, kind: vpn, metric: docker.gluetun.up }
     # Entrant
-    - { from: internet, to: vpn, kind: vpn, views: [entrant] }
-    - { from: vpn, to: 102, kind: vpn, label: torrents, metric: qbittorrent.down, views: [entrant] }
+    - { from: internet, to: vpn-gluetun, kind: vpn, metric: docker.gluetun.down, views: [entrant] }
+    - { from: vpn-gluetun, to: 102, kind: vpn, metric: docker.gluetun.down, views: [entrant] }
     # Maison
     - { from: cams, to: 102, kind: rtsp, label: frigate }
 

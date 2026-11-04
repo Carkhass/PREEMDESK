@@ -17,7 +17,12 @@ import { jsonClient } from './json.js';
 import { createMedia } from './media.js';
 import { fetchMockWidgets } from './mock.js';
 import { createNetwork, tunnelRoutes } from './network.js';
-import { createPortainer } from './portainer.js';
+import {
+	createContainerTraffic,
+	createPortainer,
+	tunnelClients,
+	watchedContainers
+} from './portainer.js';
 import { createProxmox } from './proxmox.js';
 import { createQbittorrent } from './qbittorrent.js';
 import { createRates } from './rates.js';
@@ -189,6 +194,9 @@ function sources() {
 	const containers = providers.portainer
 		? shared(createPortainer(providers.portainer, json))
 		: undefined;
+	const containerTraffic = providers.portainer
+		? createContainerTraffic(providers.portainer, json)
+		: undefined;
 
 	const caddy = providers.caddy
 		? shared(createCaddy(providers.caddy, request), GRAPH_TTL_MS)
@@ -337,7 +345,7 @@ function sources() {
 
 		/** Le graphe et ses mesures : seulement ce qui a vraiment été relevé. */
 		const graph = shared(async () => {
-			const [pings, guests, node, storage, net, addresses, metrics, speed, plex] =
+			const [pings, guests, node, storage, net, addresses, metrics, speed, plex, docker] =
 				await Promise.all([
 					optional(ping),
 					optional(proxmox?.guests),
@@ -347,8 +355,16 @@ function sources() {
 					optional(proxmox?.addresses),
 					optional(caddy),
 					optional(qbittorrent?.speed),
-					optional(media.hasPlex ? found['plex-now'] : undefined)
+					optional(media.hasPlex ? found['plex-now'] : undefined),
+					optional(containers)
 				]);
+			const watched = watchedContainers(
+				docker,
+				(topology?.links ?? []).map((/** @type {any} */ link) => link.metric)
+			);
+			const traffic = await optional(
+				containerTraffic && watched.length ? () => containerTraffic(watched) : undefined
+			);
 			/** @type {Record<string, number | null>} */
 			const measures = {
 				'caddy.total': rates('caddy.total', metrics?.total),
@@ -359,6 +375,11 @@ function sources() {
 			};
 			for (const [host, bytes] of Object.entries(metrics?.hosts ?? {})) {
 				measures[`caddy.host.${host}`] = rates(`caddy.host.${host}`, bytes);
+			}
+			for (const { name } of watched) {
+				const bytes = traffic?.[name];
+				measures[`docker.${name}.down`] = rates(`docker.${name}.down`, bytes?.down);
+				measures[`docker.${name}.up`] = rates(`docker.${name}.up`, bytes?.up);
 			}
 			const guestRates = Object.fromEntries(
 				(guests?.guests ?? []).map((/** @type {any} */ guest) => [
@@ -375,7 +396,7 @@ function sources() {
 					node,
 					volumes: storage?.volumes,
 					checks: net?.checks,
-					metrics: net?.metrics,
+					metrics: { ...net?.metrics, ...tunnelClients(docker) },
 					measures,
 					guestRates,
 					addresses: addresses ?? {},
