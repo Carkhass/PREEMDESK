@@ -186,8 +186,8 @@
 
 	{#if demoLabel}<span class="demo font-mono text-micro">{demoLabel}</span>{/if}
 
-	<div class="tools ml-auto">
-		<div class="search">
+	<div class="tools cw-chain ml-auto">
+		<div class="search cw-chain-item">
 			<label class="contents">
 				<span class="font-mono text-[.8rem] text-acc" aria-hidden="true">&gt;_</span>
 				<span class="sr-only">Rechercher dans le tableau de bord</span>
@@ -209,15 +209,13 @@
 		{#if onedit}
 			<button
 				type="button"
-				class="gear edit"
+				class="gear edit cw-chain-item"
 				aria-label="Modifier la disposition"
 				aria-pressed={editing}
 				disabled={editing}
 				onclick={onedit}
 			>
 				<svg
-					width="18"
-					height="18"
 					viewBox="0 0 24 24"
 					fill="none"
 					stroke="currentColor"
@@ -228,10 +226,13 @@
 				</svg>
 			</button>
 		{/if}
-		<button type="button" class="gear" popovertarget="appearance" aria-label="Réglages d'apparence">
+		<button
+			type="button"
+			class="gear cw-chain-item"
+			popovertarget="appearance"
+			aria-label="Réglages d'apparence"
+		>
 			<svg
-				width="18"
-				height="18"
 				viewBox="0 0 24 24"
 				fill="none"
 				stroke="currentColor"
@@ -346,39 +347,34 @@
 		background: rgb(0 0 0 / 0.7);
 	}
 	.gear {
-		display: inline-flex;
-		align-items: center;
 		justify-content: center;
-		min-width: var(--hit);
-		min-height: var(--hit);
-		border: 1px solid var(--color-line);
-		background: #000;
+		min-height: 2.2rem;
+		min-width: 3.2rem;
 		color: var(--acc);
 	}
-	.gear:hover {
-		border-color: var(--acc);
+	.gear svg {
+		width: var(--icon);
+		height: var(--icon);
+	}
+	.gear:hover:not(:disabled) {
+		color: #fff;
 	}
 	.gear:disabled {
-		border-color: var(--acc);
-		background: var(--acc);
-		color: #000;
 		cursor: default;
 	}
 	.tools {
-		display: flex;
-		gap: 0.5rem;
+		flex-wrap: nowrap;
 	}
 	.search {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		min-height: var(--hit);
-		padding: 0 0.8rem;
-		border: 1px solid var(--color-line);
-		background: #000;
+		min-height: 2.2rem;
+		color: var(--color-label);
+		font-size: 0.8rem;
+		letter-spacing: normal;
+		cursor: text;
 	}
+	.search:hover,
 	.search:focus-within {
-		border-color: var(--sec);
+		background: color-mix(in srgb, var(--acc) 14%, transparent);
 	}
 	.search input {
 		width: clamp(10rem, 15vw, 20rem);
@@ -390,6 +386,12 @@
 	}
 	.search input::placeholder {
 		color: var(--color-label);
+	}
+	@media (pointer: coarse) {
+		.gear,
+		.search {
+			min-height: 44px;
+		}
 	}
 	@media (max-width: 1180px) {
 		/* Sous cette largeur, les colonnes s'empilent : la disposition se règle depuis un écran large. */

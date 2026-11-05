@@ -23,6 +23,9 @@ const SVG = 'http://www.w3.org/2000/svg';
 const COLORS = {
 	host: 'var(--acc)',
 	guest: 'var(--acc)',
+	internet: 'var(--d4)',
+	clients: 'var(--d4)',
+	device: 'var(--d3)',
 	proxy: 'var(--sec)',
 	dns: 'var(--sec)',
 	tunnel: 'var(--sec)',
@@ -257,9 +260,10 @@ function make(tag, className, parent) {
 
 /**
  * @param {SVGSVGElement} svg
- * @param {{ onpick: (id: string) => void }} events
+ * @param {{ onhover: (id: string | null) => void, onpick: (id: string | null) => void }} events
+ *   `onhover` : ce que le pointeur survole ; `onpick` : un clic, sur un nœud ou à côté (`null`).
  */
-export function createScene(svg, { onpick }) {
+export function createScene(svg, { onhover, onpick }) {
 	const stage = /** @type {HTMLElement} */ (svg.parentElement);
 	const groups = {
 		grid: make('g', '', svg),
@@ -397,6 +401,8 @@ export function createScene(svg, { onpick }) {
 			if (!shape) continue;
 			shape.g.style.setProperty('--c', node.color);
 			shape.g.classList.toggle('is-down', node.state === 'down');
+			shape.g.classList.toggle('is-off', node.state === 'off');
+			shape.g.classList.toggle('is-unwatched', Boolean(/** @type {any} */ (node).unwatched));
 			shape.g.classList.toggle('selected', node.id === selected);
 			shape.label.textContent = node.name.toUpperCase();
 			shape.label.classList.toggle('down', node.state === 'down');
@@ -628,18 +634,17 @@ export function createScene(svg, { onpick }) {
 			view.targetPitch = ((event.clientY - box.top) / box.height - 0.5) * -PITCH_MAX;
 			animate();
 		}
-		const id = nodeUnder(event.target);
-		if (id && id !== selected) onpick(id);
+		onhover(nodeUnder(event.target) ?? null);
 	}
 	function onleave() {
+		onhover(null);
 		view.targetYaw = 0;
 		view.targetPitch = 0;
 		animate();
 	}
 	/** @param {MouseEvent} event */
 	function onclick(event) {
-		const id = nodeUnder(event.target);
-		if (id) onpick(id);
+		onpick(nodeUnder(event.target) ?? null);
 	}
 	stage.addEventListener('pointermove', onmove);
 	stage.addEventListener('pointerleave', onleave);

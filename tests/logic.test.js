@@ -957,6 +957,69 @@ test("desk : seul ce qu'il affiche est à interroger, onglets compris", () => {
 	);
 });
 
+test('topologie : un nœud non surveillé ne déclenche plus rien', () => {
+	const graph = {
+		nodes: [
+			{ id: 'a', kind: 'proxy', name: 'A', status: 'service:Mort' },
+			{ id: 'b', kind: 'proxy', name: 'B' }
+		],
+		links: [{ from: 'b', to: 'a', kind: 'https' }]
+	};
+	const state = { services: [{ name: 'Mort', state: 'off' }] };
+	const watched = buildGraph(graph, state);
+	assert.equal(watched.nodes.find((n) => n.id === 'a')?.state, 'down');
+	assert.equal(watched.links[0].down, true);
+
+	const quiet = buildGraph(graph, { ...state, unwatched: ['a'] });
+	const node = quiet.nodes.find((n) => n.id === 'a');
+	assert.equal(node?.state, 'unknown');
+	assert.equal(node?.unwatched, true);
+	assert.equal(quiet.links[0].down, false);
+	assert.equal(quiet.nodes.find((n) => n.id === 'b')?.unwatched, false);
+});
+
+test('topologie : un invité éteint est gris, sans anomalie ni trait rouge', () => {
+	const { nodes, links } = buildGraph(
+		{
+			nodes: [
+				{ id: 'a', kind: 'guest', name: 'A', guest: '105' },
+				{ id: 'b', kind: 'proxy', name: 'B' }
+			],
+			links: [{ from: 'b', to: 'a', kind: 'https' }]
+		},
+		{ guests: [{ id: '105', name: 'a', status: 'stopped' }] }
+	);
+	assert.equal(nodes.find((n) => n.id === 'a')?.state, 'off');
+	assert.equal(links[0].down, false);
+});
+
+test("topologie : la liste se lit et s'écrit sans toucher au reste", () => {
+	const text = `# en-tête
+topology:
+  nodes:
+    - { id: a, kind: proxy, name: A } # gardé
+layouts:
+  desktop:
+    columns: [1fr]
+    widgets: []
+`;
+	const once = applyEdits(text, { unwatched: ['a', '105'] });
+	const { config, errors } = parseConfigText(once, {});
+	assert.deepEqual(errors, []);
+	assert.deepEqual(config.topology.unwatched, ['a', '105']);
+	assert.match(once, /# gardé/);
+	// Vide : la clé disparaît.
+	assert.doesNotMatch(applyEdits(once, { unwatched: [] }), /unwatched/);
+	// Sans section topologie, elle se crée, et le fichier reste valide.
+	const bare = applyEdits('layouts:\n  desktop:\n    columns: [1fr]\n    widgets: []\n', {
+		unwatched: ['105']
+	});
+	assert.deepEqual(parseConfigText(bare, {}).errors, []);
+	assert.deepEqual(parseConfigText(bare, {}).config.topology.unwatched, ['105']);
+	assert.equal(v.safeParse(EditsSchema, { revision: 1, unwatched: ['105'] }).success, true);
+	assert.equal(v.safeParse(EditsSchema, { revision: 1, unwatched: [''] }).success, false);
+});
+
 test('la recherche ignore la casse et les accents', () => {
 	assert.equal(normalize('  Caméra '), 'camera');
 	assert.equal(normalize(null), '');
@@ -1688,7 +1751,8 @@ test('topologie : un état vient de sa source, une source muette reste inconnue'
 	assert.equal(stateOf('service:Lent', state), 'up');
 	assert.equal(stateOf('service:Mort', state), 'down');
 	assert.equal(stateOf('check:Tunnel', state), 'down');
-	assert.equal(stateOf('guest:105', state), 'down');
+	// Un invité arrêté est éteint : Proxmox ne dit pas que c'est une panne.
+	assert.equal(stateOf('guest:105', state), 'off');
 	assert.equal(stateOf('guest:999', state), 'unknown');
 	assert.equal(stateOf('service:Web', {}), 'unknown');
 	assert.equal(stateOf(undefined, state), 'unknown');
@@ -1767,7 +1831,8 @@ test('graphe : invités, mesures et pannes lus par API, sans rien inventer', () 
 	assert.equal(target.rate, 3000);
 	assert.equal(plain.rate, null);
 	assert.equal(plain.text, '');
-	assert.equal(plain.down, true);
+	// Son invité est éteint, pas en panne : pas de trait rouge.
+	assert.equal(plain.down, false);
 	assert.deepEqual(result.lenses, ['acces', 'stockage', 'tout']);
 
 	// Proxmox muet : le graphe garde ses nœuds, sans état inventé ni lien vers des inconnus.

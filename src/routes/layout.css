@@ -42,6 +42,8 @@
 		font-size: calc(var(--base) * var(--ui-scale, 1));
 		/* Rampe de contrôle pour les cibles tactiles : jamais sous 44 px. */
 		--hit: max(2.75rem, 44px);
+		/* Taille unique des icônes dans leurs boutons. */
+		--icon: 1.4rem;
 		--cut: 0.75rem;
 		background: var(--color-void);
 		scrollbar-color: var(--color-line) var(--color-void);

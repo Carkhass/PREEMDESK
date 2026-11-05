@@ -248,7 +248,13 @@
 	 */
 	async function onChipKey(event, name) {
 		const parent = /** @type {Element} */ (event.currentTarget).closest('ul');
-		const columns = parent ? getComputedStyle(parent).gridTemplateColumns.split(' ').length : 1;
+		const tiles = /** @type {HTMLElement[]} */ ([
+			...(parent?.querySelectorAll('[data-cell]') ?? [])
+		]);
+		const columns = Math.max(
+			1,
+			tiles.filter((tile) => tile.offsetTop === tiles[0].offsetTop).length
+		);
 		const delta = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns }[
 			event.key
 		];
@@ -431,7 +437,7 @@
 						{#each manager.failing as dot (dot.name)}{@render pill(dot)}{/each}
 						{#each manager.tiles as service (service.name)}
 							<li
-								class="min-w-0"
+								class="tile min-w-0"
 								class:held={held === service.name}
 								data-search
 								data-cell={service.name}
@@ -712,35 +718,6 @@
 	:global(.still) .manager {
 		transition: none;
 	}
-	/* Dans une carte étroite ou sur téléphone, les gestionnaires s'empilent et la lecture redevient normale. */
-	@container (max-width: 34rem) {
-		.manager {
-			flex-basis: 100%;
-		}
-		.cells {
-			grid-auto-flow: row;
-			grid-template-rows: none;
-			grid-auto-rows: var(--row);
-			grid-template-columns: repeat(auto-fill, minmax(7.4rem, 1fr));
-		}
-	}
-	@media (max-width: 1180px) {
-		.board {
-			flex-direction: column;
-			flex-wrap: nowrap;
-		}
-		/* Sans flex : sa hauteur se calculerait sur une seule colonne, le double de ce qu'il faut. */
-		.manager,
-		.cells {
-			flex: none;
-		}
-		.cells {
-			grid-auto-flow: row;
-			grid-template-rows: none;
-			grid-auto-rows: var(--row);
-			grid-template-columns: repeat(auto-fill, minmax(7.4rem, 1fr));
-		}
-	}
 	.group {
 		display: inline-flex;
 		align-items: center;
@@ -819,5 +796,83 @@
 		width: 100%;
 		height: 0.7rem;
 		margin-top: 0.1rem;
+	}
+	/* Sur tablette ou téléphone, les gestionnaires s'empilent et les colonnes se règlent seules. */
+	@media (max-width: 1180px) {
+		.board {
+			flex-direction: column;
+			flex-wrap: nowrap;
+		}
+		/* Sans flex : sa hauteur se calculerait sur une seule colonne, le double de ce qu'il faut. */
+		.manager,
+		.cells {
+			flex: none;
+		}
+		.manager {
+			max-width: none;
+		}
+		.cells {
+			grid-template-rows: none;
+			grid-auto-rows: auto;
+			grid-template-columns: repeat(auto-fill, minmax(7.4rem, 1fr));
+		}
+		.board .chip {
+			min-height: var(--row);
+		}
+		.pill {
+			min-height: 1.6rem;
+		}
+		/* Toute la largeur pour l'en-tête : filtres sur une seule ligne, compteurs dessous. */
+		:global(.ml-auto:has(> .head-side)) {
+			flex-basis: 100%;
+			margin-left: 0;
+		}
+		.head-side {
+			justify-content: flex-end;
+			margin-top: 0.4rem;
+		}
+		.head-side .cw-chain {
+			display: flex;
+			flex-basis: 100%;
+			flex-wrap: nowrap;
+		}
+		.head-side :global(.cw-chain-item) {
+			flex: 1 1 auto;
+			justify-content: center;
+			padding-inline: 0.55rem;
+			letter-spacing: 0.04em;
+		}
+		.head-side :global(.cw-square) {
+			display: none;
+		}
+	}
+	/* Carte étroite : deux tuiles par rangée, trois pastilles, et une panne sur toute la largeur. */
+	@container (max-width: 34rem) {
+		.manager {
+			flex-basis: 100%;
+			max-width: none;
+		}
+		.cells {
+			grid-template-rows: none;
+			grid-auto-rows: auto;
+			grid-template-columns: repeat(6, minmax(0, 1fr));
+		}
+		.cells > .tile {
+			grid-column: span 3;
+		}
+		.board .chip {
+			min-height: var(--row);
+		}
+		.pill {
+			grid-column: span 2;
+			min-height: 1.6rem;
+			padding-inline: 0.3rem;
+		}
+		.pill.off {
+			grid-column: span 6;
+		}
+		.tile + .pill {
+			grid-column: 1 / span 2;
+		}
 	}
 </style>

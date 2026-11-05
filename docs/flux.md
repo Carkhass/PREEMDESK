@@ -20,6 +20,13 @@ Deux règles :
 `kind` : `internet`, `router`, `tunnel`, `proxy`, `dns`, `clients`, `host`, `guest`, `container`,
 `nas`, `vpn`, `device`, `broker`.
 
+Dans la Topologie, survoler un nœud affiche sa fiche, et un clic la verrouille : ni le survol ni le scanner
+n'y touchent plus. Un clic à côté, Échap ou le cadenas de la fiche la relâchent, et elle se relâche seule
+30 s après que le pointeur a quitté la carte.
+
+`topology.unwatched` liste les nœuds qu'on ne surveille plus (l'œil barré de la fiche Topologie l'écrit) :
+ils restent dessinés, mais sans anomalie ni trait rouge. Les alertes des services ne changent pas.
+
 `status` dit d'où vient l'état du nœud : `service:Nom`, `check:Nom`, `guest:ID` ou `container:Nom`.
 
 L'hôte et les invités Proxmox s'ajoutent seuls. Déclarer un nœud avec `guest: 105` lui donne l'état,

@@ -6,7 +6,7 @@ import { formatRate } from '#lib/format.js';
  *
  * Deux règles : le graphe n'affirme jamais une panne sans preuve, ni un débit sans mesure.
  *
- * @typedef {'up' | 'down' | 'unknown'} NodeState
+ * @typedef {'up' | 'down' | 'off' | 'unknown'} NodeState
  * @typedef {{ id: string, kind: string, name: string, label?: string, status?: string, guest?: string, ip?: string, metric?: string, volume?: string }} NodeConfig
  * @typedef {{ from: string, to: string, kind: string, label?: string, metric?: string, views?: string[] }} LinkConfig
  * @typedef {{ nodes?: NodeConfig[], links?: LinkConfig[], note?: string }} GraphConfig
@@ -18,6 +18,7 @@ import { formatRate } from '#lib/format.js';
  *   volumes?: any[],
  *   metrics?: Record<string, string | null>,
  *   containers?: { failing?: { name: string }[], refs?: { name: string }[] } | null,
+ *   unwatched?: string[],
  *   measures?: Record<string, number | null | undefined>,
  *   guestRates?: Record<string, number | null>,
  *   addresses?: Record<string, string>,
@@ -117,7 +118,8 @@ export function stateOf(reference, state) {
 	if (kind === 'guest') {
 		const guest = state.guests?.find((item) => item.id === name);
 		if (!guest) return 'unknown';
-		return guest.status === 'running' ? 'up' : 'down';
+		// Proxmox ne dit pas pourquoi un invité est arrêté : éteint n'est pas une panne.
+		return guest.status === 'running' ? 'up' : 'off';
 	}
 	if (kind === 'container') {
 		const { containers } = state;
@@ -169,6 +171,9 @@ function nodeView(config, state) {
 
 	const hosted = ip ? (state.hosted ?? []).filter((service) => service.ip === ip) : [];
 	const metric = config.metric ? state.metrics?.[config.metric] : null;
+	// On ne le surveille plus : plus rien n'est affirmé sur lui, et donc aucune panne.
+	const unwatched = state.unwatched?.includes(config.id) ?? false;
+	if (unwatched) nodeState = 'unknown';
 
 	return {
 		id: config.id,
@@ -178,6 +183,7 @@ function nodeView(config, state) {
 		sub: [config.label, typeLabel, shortIp(ip), metric, volume?.value].filter(Boolean).join(' · '),
 		ip: ip || '',
 		state: nodeState,
+		unwatched,
 		guest: config.guest ?? null,
 		cpu: guest ? guest.cpu : node ? node.cpu : null,
 		ram: guest ? Math.round(guest.memPct) : node ? node.ram : null,

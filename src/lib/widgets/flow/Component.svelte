@@ -45,7 +45,10 @@
 		tunnel: 'var(--sec)',
 		vpn: 'var(--sec)',
 		nas: 'var(--d3)',
-		dns: 'var(--color-label)',
+		dns: 'var(--sec)',
+		internet: 'var(--d4)',
+		clients: 'var(--d4)',
+		device: 'var(--d3)',
 		guest: 'var(--acc)',
 		host: 'var(--acc)',
 		broker: 'var(--d3)'
@@ -182,7 +185,11 @@
 	const kindOf = (kind) => KINDS[kind] ?? KINDS.other;
 	/** @param {any} node */
 	const nodeColor = (node) =>
-		node.state === 'down' ? 'var(--color-red)' : (NODE_COLORS[node.kind] ?? 'var(--color-line)');
+		node.state === 'down'
+			? 'var(--color-red)'
+			: node.state === 'off' || node.unwatched
+				? 'var(--color-label)'
+				: (NODE_COLORS[node.kind] ?? 'var(--color-line)');
 	const anyMeasured = $derived(links.some((/** @type {any} */ l) => l.rate != null));
 	/** Ce que dit l'épaisseur d'un trait, et où trouver les chiffres. */
 	const legendNote = $derived(
@@ -307,6 +314,7 @@
 									type="button"
 									class="node cw-halo"
 									class:off={node.state === 'down'}
+									class:unwatched={node.unwatched}
 									class:dim={lit && !lit.has(id)}
 									data-port={id}
 									data-search
@@ -497,6 +505,9 @@
 		border: 1px solid var(--c);
 		background: #000;
 		line-height: 1.15;
+	}
+	.node.unwatched {
+		opacity: 0.55;
 	}
 	.node.dim {
 		opacity: 0.35;

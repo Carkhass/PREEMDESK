@@ -257,8 +257,8 @@
 	}
 	svg {
 		display: block;
-		width: 1.45rem;
-		height: 1.45rem;
+		width: var(--icon);
+		height: var(--icon);
 		fill: none;
 		stroke: currentColor;
 		stroke-width: 2.2;

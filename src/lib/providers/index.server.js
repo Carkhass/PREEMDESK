@@ -409,6 +409,7 @@ function sources() {
 					checks: net?.checks,
 					metrics: { ...net?.metrics, ...tunnelClients(docker) },
 					containers: docker,
+					unwatched: topology?.unwatched,
 					measures,
 					guestRates,
 					addresses: addresses ?? {},

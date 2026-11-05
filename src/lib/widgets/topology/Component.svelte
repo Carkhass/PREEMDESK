@@ -2,11 +2,21 @@
 	import Panel from '#lib/ui/Panel.svelte';
 	import { createScene, isStill } from './scene.js';
 
-	/** @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading' }} */
-	let { data, status } = $props();
+	/**
+	 * @type {{
+	 *   data: any,
+	 *   status: 'ok' | 'warn' | 'down' | 'loading',
+	 *   onwatch?: (unwatched: string[]) => Promise<string | null>
+	 * }}
+	 */
+	let { data, status, onwatch } = $props();
 
 	const CYCLE_MS = 3500;
 	const TOUCH_HOLD_MS = 30000;
+	/** Le survol attend un peu : aller vers la fiche en traversant la scène ne change pas de cible. */
+	const HOVER_MS = 160;
+	/** Une fiche verrouillée se relâche seule, ce temps après que le pointeur a quitté la carte. */
+	const LOCK_MS = 30000;
 	/** @type {Record<string, { marks: string, label: string }>} */
 	const IMPACTS = {
 		critique: { marks: '▲▲▲', label: 'CRITIQUE' },
@@ -23,11 +33,41 @@
 	);
 
 	let wanted = $state('');
+	/** Cible verrouillée par un clic : ni le survol ni le scanner n'y touchent. @type {string | null} */
+	let locked = $state(null);
 	/** Curseur, doigt ou clavier dans la carte : le scanner laisse faire. */
 	let inside = $state(false);
 	/** @type {HTMLElement | undefined} */
 	let view = $state();
-	const selected = $derived(nodes.find((node) => node.id === wanted) ?? anomalies[0] ?? nodes[0]);
+	const selected = $derived(
+		nodes.find((node) => node.id === (locked ?? wanted)) ?? anomalies[0] ?? nodes[0]
+	);
+
+	/** @type {ReturnType<typeof setTimeout> | undefined} */
+	let hoverTimer;
+	/** @type {ReturnType<typeof setTimeout> | undefined} */
+	let lockTimer;
+
+	/** Un clic verrouille sa cible ; un clic sur la même, ou à côté, relâche. @param {string | null} id */
+	function pick(id) {
+		clearTimeout(hoverTimer);
+		clearTimeout(lockTimer);
+		locked = !id || id === locked ? null : id;
+		if (id) wanted = id;
+	}
+	/** @param {string | null} id */
+	function hover(id) {
+		clearTimeout(hoverTimer);
+		if (!id || locked) return;
+		hoverTimer = setTimeout(() => (wanted = id), HOVER_MS);
+	}
+	function keepLock() {
+		clearTimeout(lockTimer);
+	}
+	function releaseLockLater() {
+		clearTimeout(lockTimer);
+		if (locked) lockTimer = setTimeout(() => (locked = null), LOCK_MS);
+	}
 
 	/** @type {SVGSVGElement | undefined} */
 	let svg = $state();
@@ -36,9 +76,7 @@
 
 	$effect(() => {
 		if (!svg) return;
-		const created = createScene(svg, {
-			onpick: (id) => (wanted = id)
-		});
+		const created = createScene(svg, { onhover: hover, onpick: pick });
 		scene = created;
 		return () => {
 			created.destroy();
@@ -60,14 +98,26 @@
 		/** @param {PointerEvent} event */
 		const enter = (event) => {
 			clearTimeout(release);
+			keepLock();
 			inside = true;
 			// Un doigt ne « sort » jamais de la carte : la main revient au scanner après un moment.
-			if (event.pointerType !== 'mouse')
+			if (event.pointerType !== 'mouse') {
 				release = setTimeout(() => (inside = false), TOUCH_HOLD_MS);
+				releaseLockLater();
+			}
 		};
 		/** @param {PointerEvent} event */
 		const leave = (event) => {
-			if (event.pointerType === 'mouse') inside = false;
+			if (event.pointerType !== 'mouse') return;
+			inside = false;
+			releaseLockLater();
+		};
+		/** @param {KeyboardEvent} event */
+		const key = (event) => {
+			if (event.key === 'Escape' && locked) {
+				event.stopPropagation();
+				pick(null);
+			}
 		};
 		const focus = () => (inside = true);
 		const blur = () => (inside = false);
@@ -76,8 +126,12 @@
 		element.addEventListener('pointerleave', leave);
 		element.addEventListener('focusin', focus);
 		element.addEventListener('focusout', blur);
+		element.addEventListener('keydown', key);
 		return () => {
 			clearTimeout(release);
+			clearTimeout(hoverTimer);
+			clearTimeout(lockTimer);
+			element.removeEventListener('keydown', key);
 			element.removeEventListener('pointerenter', enter);
 			element.removeEventListener('pointerdown', enter);
 			element.removeEventListener('pointerleave', leave);
@@ -89,7 +143,7 @@
 	// Le scanner passe de cible en cible tant que le curseur est ailleurs. Une panne le retient :
 	// il ne parcourt plus que ce qui est tombé.
 	$effect(() => {
-		if (inside || !nodes.length || !svg) return;
+		if (inside || locked || !nodes.length || !svg) return;
 		const stage = svg;
 		const timer = setInterval(() => {
 			// Un desk caché n'a rien à scanner.
@@ -102,9 +156,33 @@
 	});
 
 	const down = $derived(selected?.state === 'down');
+	/** Rien à mesurer sur une machine à l'arrêt, en panne ou éteinte. */
+	const dark = $derived(down || selected?.state === 'off');
 	const stateText = $derived(
-		down ? 'HORS LIGNE' : selected?.state === 'up' ? 'EN LIGNE' : 'ÉTAT INCONNU'
+		selected?.unwatched
+			? 'NON SURVEILLÉ'
+			: down
+				? 'HORS LIGNE'
+				: selected?.state === 'off'
+					? 'ÉTEINT'
+					: selected?.state === 'up'
+						? 'EN LIGNE'
+						: 'ÉTAT INCONNU'
 	);
+
+	/** L'écriture en cours, et ce qui l'a empêchée. */
+	let watchBusy = $state(false);
+	let watchError = $state('');
+	async function toggleWatch() {
+		if (!selected || !onwatch) return;
+		const ids = nodes.filter((node) => node.unwatched).map((node) => node.id);
+		watchBusy = true;
+		watchError =
+			(await onwatch(
+				selected.unwatched ? ids.filter((id) => id !== selected.id) : [...ids, selected.id]
+			)) ?? '';
+		watchBusy = false;
+	}
 	const meters = $derived(
 		selected
 			? [
@@ -151,10 +229,14 @@
 							type="button"
 							class="target"
 							class:down={node.state === 'down'}
+							class:unwatched={node.unwatched}
+							class:off={node.state === 'off'}
+							class:locked={locked === node.id}
 							aria-pressed={selected?.id === node.id}
-							onclick={() => (wanted = node.id)}
+							onclick={() => pick(node.id)}
 						>
-							<span class="dot" class:unknown={node.state === 'unknown'}></span>
+							<span class="dot" class:unknown={node.state === 'unknown' || node.state === 'off'}
+							></span>
 							<span class="truncate">{node.name.toLowerCase()}</span>
 						</button>
 					{/each}
@@ -167,6 +249,47 @@
 				{#if selected}
 					<aside class="data font-mono" class:alert={down} aria-label="Fiche de {selected.name}">
 						<span class="data-tab">DATA</span>
+						<div class="fiche-tools">
+							<button
+								type="button"
+								class="tool"
+								aria-pressed={locked === selected.id}
+								title={locked === selected.id ? 'Relâcher la fiche' : 'Verrouiller la fiche'}
+								aria-label="{locked === selected.id
+									? 'Relâcher'
+									: 'Verrouiller'} la fiche de {selected.name}"
+								onclick={() => pick(selected.id)}
+							>
+								<svg viewBox="0 0 24 24" aria-hidden="true">
+									<rect x="5" y="11" width="14" height="10" />
+									<path
+										d={locked === selected.id
+											? 'M8 11V7a4 4 0 0 1 8 0v4'
+											: 'M8 11V7a4 4 0 0 1 7.5-2'}
+									/>
+								</svg>
+							</button>
+							{#if onwatch}
+								<button
+									type="button"
+									class="tool"
+									aria-pressed={selected.unwatched}
+									disabled={watchBusy}
+									title={selected.unwatched ? 'Surveiller à nouveau' : 'Arrêter de surveiller'}
+									aria-label="{selected.unwatched
+										? 'Surveiller à nouveau'
+										: 'Arrêter de surveiller'} {selected.name}"
+									onclick={toggleWatch}
+								>
+									<svg viewBox="0 0 24 24" aria-hidden="true">
+										<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z" />
+										<circle cx="12" cy="12" r="3" />
+										{#if selected.unwatched}<path d="M4 4l16 16" />{/if}
+									</svg>
+								</button>
+							{/if}
+						</div>
+						{#if watchError}<p class="watch-error" role="alert">{watchError}</p>{/if}
 						<div>
 							<small>RÉSULTAT DU SCAN</small>
 							<div class="who">{selected.name.toUpperCase()}</div>
@@ -186,12 +309,12 @@
 							{#each meters as meter (meter.label)}
 								<div class="meter extra">
 									<span>{meter.label}</span>
-									<div class="bar"><i style="width:{down ? 0 : meter.value}%"></i></div>
-									<b>{down ? '—' : `${meter.value} %`}</b>
+									<div class="bar"><i style="width:{dark ? 0 : meter.value}%"></i></div>
+									<b>{dark ? '—' : `${meter.value} %`}</b>
 								</div>
 							{/each}
 						{/if}
-						{#if infos && !down}
+						{#if infos && !dark}
 							<div class="extra">
 								<small>INFOS</small>
 								<div class="val">{infos}</div>
@@ -300,7 +423,7 @@
 		overflow: hidden;
 		cursor: crosshair;
 	}
-	svg {
+	.stage > svg {
 		position: absolute;
 		inset: 0;
 		width: 100%;
@@ -340,6 +463,14 @@
 	}
 	.stage :global(.node.is-down) {
 		--c: var(--color-red) !important;
+	}
+	/* Gris : éteint. Gris et transparent : on ne le surveille plus. */
+	.stage :global(.node.is-off),
+	.stage :global(.node.is-unwatched) {
+		--c: var(--color-label) !important;
+	}
+	.stage :global(.node.is-unwatched) {
+		opacity: 0.45;
 	}
 	.stage :global(.node.is-down .top),
 	.stage :global(.node.is-down .side) {
@@ -421,7 +552,68 @@
 		stroke: var(--color-red);
 	}
 
+	.fiche-tools {
+		position: absolute;
+		top: 0.25rem;
+		right: 0.35rem;
+		z-index: 1;
+		display: flex;
+		gap: 0.1rem;
+	}
+	/* Pas de cadre : l'icône est le bouton. Sur une fiche en alerte, elle reste bien lisible. */
+	.tool {
+		display: grid;
+		place-items: center;
+		width: max(2.1rem, 24px);
+		height: max(2.1rem, 24px);
+		color: var(--color-bright);
+		transition: color 0.12s;
+	}
+	.tool:hover:not(:disabled),
+	.tool:focus-visible {
+		color: var(--acc);
+	}
+	.tool:focus-visible {
+		outline: 1px solid var(--color-bright);
+	}
+	.tool[aria-pressed='true'] {
+		color: var(--acc);
+	}
+	.tool:disabled {
+		opacity: 0.5;
+	}
+	.tool svg {
+		width: var(--icon);
+		height: var(--icon);
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	@media (pointer: coarse) {
+		.tool {
+			width: 44px;
+			height: 44px;
+		}
+	}
+	.watch-error {
+		margin: 0;
+		color: var(--color-bright);
+		font-size: 0.68rem;
+	}
+	.target.off {
+		color: var(--color-label);
+	}
+	.target.unwatched {
+		color: var(--color-label);
+		opacity: 0.5;
+	}
+	.target.locked {
+		box-shadow: inset 2px 0 0 var(--acc);
+	}
 	.data {
+		position: relative;
 		flex: none;
 		width: 15.5rem;
 		display: flex;

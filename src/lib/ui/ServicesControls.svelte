@@ -102,8 +102,8 @@
 		padding: 0;
 	}
 	.pencil svg {
-		width: 1rem;
-		height: 1rem;
+		width: var(--icon);
+		height: var(--icon);
 		fill: none;
 		stroke: currentColor;
 		stroke-width: 2;

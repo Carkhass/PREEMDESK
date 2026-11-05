@@ -130,6 +130,16 @@ même grille : il affiche cette mesure partout, avec un graphique en fond de tui
 
 Un point d'état ne bat que s'il signale une anomalie, plus vite si elle est grave.
 
+## Formes et icônes
+
+Tout ce qui se clique dans une barre a la même forme : une chaîne d'étiquettes (`cw-chain`, `cw-chain-item`),
+angle droit à gauche de la première, diagonales ensuite. C'est vrai des desks, de `jack in`, des boutons de
+l'en-tête, des onglets et des filtres. Une commande de carte (`cw-card-action`) a la même forme, et sa couleur
+d'accent la distingue d'un filtre. Une icône dans un bouton fait toujours `var(--icon)`.
+
+Dans les schémas, le gris dit l'état : éteint en gris, non surveillé en gris et transparent. Une catégorie de
+nœud n'est donc jamais grise.
+
 ## Mode édition
 
 Le desk ne change que d'échelle : il se pose en entier sous la barre, sur une table, et sa mise en page reste exactement celle

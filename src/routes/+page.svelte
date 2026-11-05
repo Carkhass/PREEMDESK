@@ -313,6 +313,7 @@
 				message: arrangeMessage
 			};
 		}
+		if (type === 'topology' && data.edit.enabled) return { ...props, onwatch: saveUnwatched };
 		return type === 'terminal' ? { ...props, linkUp: streamUp && !lost } : props;
 	}
 
@@ -798,6 +799,19 @@
 		const next = change(tabsLayout, chosenTabsIndex);
 		if (editing) draft[scope] = next;
 		else quickLayout = next;
+	}
+
+	/**
+	 * Écrit les nœuds qu'on ne surveille plus, et remet aussitôt à jour les schémas.
+	 * @param {string[]} unwatched
+	 * @returns {Promise<string | null>} Le message d'erreur, ou rien si c'est écrit.
+	 */
+	async function saveUnwatched(unwatched) {
+		const error = await postEdits({ unwatched });
+		if (error) return error;
+		await invalidateAll();
+		await Promise.all(['topology', 'flow'].map((type) => poll(type)));
+		return null;
 	}
 
 	/** Hors du mode édition, le choix s'écrit à la fermeture de la liste. */
