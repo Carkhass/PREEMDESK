@@ -33,7 +33,8 @@ function endpointOf(item) {
  *   dockerIp?: string,
  *   guests?: GuestEntry[] | null,
  *   addresses?: Record<string, string>,
- *   hostIp?: string
+ *   hostIp?: string,
+ *   quietGuests?: string[]
  * }} state `items` : la section `services` du YAML, à plat.
  * @returns {{ services: any[], managers: Manager[] }}
  */
@@ -44,7 +45,8 @@ export function groupByManager({
 	dockerIp = '',
 	guests,
 	addresses = {},
-	hostIp = ''
+	hostIp = '',
+	quietGuests = []
 }) {
 	if (!containers && !guests) return { services, managers: [] };
 	const containerList = containers ?? [];
@@ -123,9 +125,11 @@ export function groupByManager({
 					.filter((guest) => !usedGuests.has(guest.id))
 					.map((guest) => {
 						const label = [guest.kind, guest.id].filter(Boolean).join(' ');
-						return guest.status === 'running'
-							? { name: guest.name, state: 'up', meta: label }
-							: { name: guest.name, state: 'stopped', meta: `${label} · éteint` };
+						if (guest.status === 'running') return { name: guest.name, state: 'up', meta: label };
+						// Proxmox ne dit pas pourquoi il est arrêté : c'est une panne, sauf arrêt déclaré.
+						return quietGuests.includes(guest.id)
+							? { name: guest.name, state: 'stopped', meta: `${label} · éteint` }
+							: { name: guest.name, state: 'off', meta: `${label} · arrêté` };
 					})
 			)
 		);

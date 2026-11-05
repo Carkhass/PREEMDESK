@@ -137,7 +137,7 @@ angle droit à gauche de la première, diagonales ensuite. C'est vrai des desks,
 l'en-tête, des onglets et des filtres. Une commande de carte (`cw-card-action`) a la même forme, et sa couleur
 d'accent la distingue d'un filtre. Une icône dans un bouton fait toujours `var(--icon)`.
 
-Dans les schémas, le gris dit l'état : éteint en gris, non surveillé en gris et transparent. Une catégorie de
+Dans les schémas, le gris dit l'état : déclaré éteint en gris, non surveillé en gris et transparent. Une catégorie de
 nœud n'est donc jamais grise.
 
 ## Mode édition

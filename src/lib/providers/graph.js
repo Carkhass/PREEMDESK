@@ -19,6 +19,7 @@ import { formatRate } from '#lib/format.js';
  *   metrics?: Record<string, string | null>,
  *   containers?: { failing?: { name: string }[], refs?: { name: string }[] } | null,
  *   unwatched?: string[],
+ *   switchedOff?: string[],
  *   measures?: Record<string, number | null | undefined>,
  *   guestRates?: Record<string, number | null>,
  *   addresses?: Record<string, string>,
@@ -118,8 +119,8 @@ export function stateOf(reference, state) {
 	if (kind === 'guest') {
 		const guest = state.guests?.find((item) => item.id === name);
 		if (!guest) return 'unknown';
-		// Proxmox ne dit pas pourquoi un invité est arrêté : éteint n'est pas une panne.
-		return guest.status === 'running' ? 'up' : 'off';
+		// Proxmox ne dit pas pourquoi un invité est arrêté : c'est une panne, sauf si on l'a déclaré éteint.
+		return guest.status === 'running' ? 'up' : 'down';
 	}
 	if (kind === 'container') {
 		const { containers } = state;
@@ -171,6 +172,8 @@ function nodeView(config, state) {
 
 	const hosted = ip ? (state.hosted ?? []).filter((service) => service.ip === ip) : [];
 	const metric = config.metric ? state.metrics?.[config.metric] : null;
+	// Déclaré éteint : l'arrêt est voulu. S'il se relance, il redevient simplement en ligne.
+	if (nodeState === 'down' && state.switchedOff?.includes(config.id)) nodeState = 'off';
 	// On ne le surveille plus : plus rien n'est affirmé sur lui, et donc aucune panne.
 	const unwatched = state.unwatched?.includes(config.id) ?? false;
 	if (unwatched) nodeState = 'unknown';
@@ -184,6 +187,7 @@ function nodeView(config, state) {
 		ip: ip || '',
 		state: nodeState,
 		unwatched,
+		switchedOff: state.switchedOff?.includes(config.id) ?? false,
 		guest: config.guest ?? null,
 		cpu: guest ? guest.cpu : node ? node.cpu : null,
 		ram: guest ? Math.round(guest.memPct) : node ? node.ram : null,

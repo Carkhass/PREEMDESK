@@ -57,6 +57,21 @@ const GRAPH_TTL_MS = 8000;
 const DISCOVERY_TTL_MS = 300000;
 
 /**
+ * Invités dont l'arrêt ne doit pas se voir comme une panne : déclarés éteints ou non surveillés.
+ * Un nœud peut les nommer par son identifiant ou par le numéro de l'invité qu'il représente.
+ * @param {any} topology
+ * @returns {string[]}
+ */
+function quietGuests(topology) {
+	const ids = [...(topology?.switchedOff ?? []), ...(topology?.unwatched ?? [])];
+	const nodes = topology?.nodes ?? [];
+	return ids.flatMap((id) => {
+		const node = nodes.find((/** @type {any} */ item) => item.id === id);
+		return node?.guest ? [id, node.guest] : [id];
+	});
+}
+
+/**
  * Où tourne chaque service et à quel nom il répond, d'après la section `services` de la config.
  * @param {any[] | undefined} groups
  * @returns {{ name: string, severity?: string, host?: string, ip?: string }[]}
@@ -245,7 +260,8 @@ function sources() {
 				dockerIp: ipOfUrl(providers.portainer?.url),
 				guests: guests?.guests,
 				addresses: addresses ?? {},
-				hostIp: proxmox?.hostIp
+				hostIp: proxmox?.hostIp,
+				quietGuests: quietGuests(config.topology)
 			});
 		};
 	}
@@ -410,6 +426,7 @@ function sources() {
 					metrics: { ...net?.metrics, ...tunnelClients(docker) },
 					containers: docker,
 					unwatched: topology?.unwatched,
+					switchedOff: topology?.switchedOff,
 					measures,
 					guestRates,
 					addresses: addresses ?? {},

@@ -24,8 +24,10 @@ Dans la Topologie, survoler un nœud affiche sa fiche, et un clic la verrouille 
 n'y touchent plus. Un clic à côté, Échap ou le cadenas de la fiche la relâchent, et elle se relâche seule
 30 s après que le pointeur a quitté la carte.
 
-`topology.unwatched` liste les nœuds qu'on ne surveille plus (l'œil barré de la fiche Topologie l'écrit) :
-ils restent dessinés, mais sans anomalie ni trait rouge. Les alertes des services ne changent pas.
+Un invité arrêté est en panne : Proxmox ne dit pas si c'est voulu. Le bouton marche/arrêt de la fiche Topologie
+le déclare éteint (`topology.switchedOff`) : il passe en gris, et redevient normal s'il se relance.
+L'œil barré (`topology.unwatched`) arrête de le surveiller : gris et transparent, quel que soit son état. Dans les
+deux cas, plus d'anomalie ni de trait rouge. Les alertes des services ne changent pas.
 
 `status` dit d'où vient l'état du nœud : `service:Nom`, `check:Nom`, `guest:ID` ou `container:Nom`.
 

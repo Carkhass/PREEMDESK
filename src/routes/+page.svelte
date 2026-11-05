@@ -313,7 +313,7 @@
 				message: arrangeMessage
 			};
 		}
-		if (type === 'topology' && data.edit.enabled) return { ...props, onwatch: saveUnwatched };
+		if (type === 'topology' && data.edit.enabled) return { ...props, onmark: saveNodeMarks };
 		return type === 'terminal' ? { ...props, linkUp: streamUp && !lost } : props;
 	}
 
@@ -391,11 +391,13 @@
 	let cells = $state({});
 	/** Taille de la fenêtre à la dernière mesure : en édition, elle seule peut changer la grille. */
 	let measuredFor = '';
+	let identityWidth = $state(0);
 	/** Hauteur retenue pour ce desk à cette taille de fenêtre. @type {number | undefined} */
 	let steadyRoom;
 	let steadyFor = '';
 	const MOBILE_MAX_WIDTH = 1180;
 	const MAX_CELL_TRIES = 4;
+	const MIN_IDENTITY_REM = 20;
 	const MIN_CELL_RATIO = 0.75;
 	const TABLE_MARGIN_REM = 0.75;
 
@@ -504,6 +506,15 @@
 			next = tighter;
 		}
 		cells[currentId] = next;
+		// Le logo prend la largeur de la première colonne, écart compris.
+		const second = desk.querySelector('[data-col="2"]');
+		const head = shell.querySelector('header');
+		const room =
+			second && head
+				? (second.getBoundingClientRect().left - head.getBoundingClientRect().left) / scale - rem
+				: 0;
+		// Une première colonne trop étroite ne contient pas le logo : il garde alors sa largeur.
+		identityWidth = room >= MIN_IDENTITY_REM * rem ? room : 0;
 	}
 	$effect(() => {
 		if (!desk || !sheet) return;
@@ -802,15 +813,16 @@
 	}
 
 	/**
-	 * Écrit les nœuds qu'on ne surveille plus, et remet aussitôt à jour les schémas.
-	 * @param {string[]} unwatched
+	 * Écrit les nœuds non surveillés ou déclarés éteints, et remet aussitôt à jour ce qui les affiche.
+	 * @param {'unwatched' | 'switchedOff'} field
+	 * @param {string[]} ids
 	 * @returns {Promise<string | null>} Le message d'erreur, ou rien si c'est écrit.
 	 */
-	async function saveUnwatched(unwatched) {
-		const error = await postEdits({ unwatched });
+	async function saveNodeMarks(field, ids) {
+		const error = await postEdits({ [field]: ids });
 		if (error) return error;
 		await invalidateAll();
-		await Promise.all(['topology', 'flow'].map((type) => poll(type)));
+		await Promise.all(['topology', 'flow', 'services'].map((type) => poll(type)));
 		return null;
 	}
 
@@ -1369,6 +1381,7 @@
 				onsearch={openFirstMatch}
 				onedit={data.edit.enabled ? startEditing : undefined}
 				{editing}
+				{identityWidth}
 			>
 				{#snippet nav()}
 					<DeskNav

@@ -17,7 +17,8 @@
 	 *   onsearch: () => void,
 	 *   onedit?: () => void,
 	 *   editing?: boolean,
-	 *   nav?: import('svelte').Snippet
+	 *   nav?: import('svelte').Snippet,
+	 *   identityWidth?: number
 	 * }}
 	 */
 	let {
@@ -34,8 +35,12 @@
 		onsearch,
 		onedit,
 		editing = false,
-		nav
+		nav,
+		identityWidth = 0
 	} = $props();
+
+	// Le logo occupe la largeur de la première colonne : la recherche démarre au bord de la deuxième.
+	const identityStyle = $derived(identityWidth ? `flex:none;width:${identityWidth}px` : undefined);
 
 	const GLYPHS = '!<>-_/[]{}=+*^?#01ABCDEFXYZ';
 	const COLORS = ['var(--acc)', 'var(--sec)', 'var(--color-pink)', 'var(--color-cyan)'];
@@ -151,7 +156,7 @@
 </script>
 
 <header class="head flex min-h-16 flex-wrap items-center gap-x-4 gap-y-3">
-	<div class="relative flex items-center gap-3.5">
+	<div class="identity relative flex items-center gap-3.5" style={identityStyle}>
 		{#if brand}
 			<img class="brand" src={brand} alt="" />
 		{:else}
@@ -159,14 +164,14 @@
 				<span class="font-mono text-[.8rem] font-bold text-black">PREEMDESK</span>
 			</div>
 		{/if}
-		<div class="logo-glitch" bind:this={logoBlock}>
+		<div class="logo-glitch min-w-0" bind:this={logoBlock}>
 			<h1
-				class="cw-fill-text title m-0 text-[2rem] leading-none font-bold tracking-[.2em]"
+				class="cw-fill-text title m-0 text-[1.75rem] leading-none font-bold tracking-[.16em]"
 				aria-label={title}
 			>
 				{logo}
 			</h1>
-			<p class="cw-label m-0 mt-1">
+			<p class="version cw-label m-0 mt-1">
 				v{version} · <span class="text-acc">{host}</span> · netrunner: choom
 			</p>
 		</div>
@@ -182,11 +187,7 @@
 		</span>
 	</div>
 
-	{@render nav?.()}
-
-	{#if demoLabel}<span class="demo font-mono text-micro">{demoLabel}</span>{/if}
-
-	<div class="tools cw-chain ml-auto">
+	<div class="search-chain cw-chain">
 		<div class="search cw-chain-item">
 			<label class="contents">
 				<span class="font-mono text-[.8rem] text-acc" aria-hidden="true">&gt;_</span>
@@ -206,6 +207,13 @@
 				{#if searchCount !== null}{searchCount || 'aucun'} résultat{searchCount > 1 ? 's' : ''}{/if}
 			</span>
 		</div>
+	</div>
+
+	{#if demoLabel}<span class="demo font-mono text-micro">{demoLabel}</span>{/if}
+
+	{@render nav?.()}
+
+	<div class="actions cw-chain">
 		{#if onedit}
 			<button
 				type="button"
@@ -281,10 +289,18 @@
 		);
 	}
 	.title {
-		/* Largeur stable pendant le décodage, aberration rouge/cyan du logo. */
-		text-shadow:
-			2px 0 0 rgb(255 26 26 / 0.7),
-			-2px 0 0 rgb(58 214 224 / 0.7);
+		/* Aberration rouge/cyan du logo, derrière le texte : une ombre de texte couvrirait le dégradé du thème. */
+		filter: drop-shadow(2px 0 0 rgb(255 26 26 / 0.7)) drop-shadow(-2px 0 0 rgb(58 214 224 / 0.7));
+	}
+	.identity {
+		max-width: 100%;
+	}
+	/* Elle ne pousse pas la recherche hors de l'alignement : au pire, sa fin s'efface. */
+	.version {
+		overflow: hidden;
+		letter-spacing: 0.08em;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.logo-glitch:global(.burst) {
 		animation: tag-glitch 0.42s steps(1) 1;
@@ -346,11 +362,23 @@
 		letter-spacing: 0.14em;
 		background: rgb(0 0 0 / 0.7);
 	}
+	/* Sur le fond de la page, plus sombre qu'une carte : il leur faut plus de présence. */
+	.gear,
+	.search {
+		background: rgb(255 255 255 / 0.13);
+	}
 	.gear {
 		justify-content: center;
 		min-height: 2.2rem;
 		min-width: 3.2rem;
 		color: var(--acc);
+	}
+	.gear:hover:not(:disabled) {
+		background: rgb(255 255 255 / 0.2);
+	}
+	.gear[aria-pressed='true'] {
+		background: var(--acc-fill);
+		color: #000;
 	}
 	.gear svg {
 		width: var(--icon);
@@ -362,10 +390,15 @@
 	.gear:disabled {
 		cursor: default;
 	}
-	.tools {
+	.actions {
 		flex-wrap: nowrap;
 	}
+	.search-chain {
+		flex: 1;
+		min-width: 12rem;
+	}
 	.search {
+		flex: 1;
 		min-height: 2.2rem;
 		color: var(--color-label);
 		font-size: 0.8rem;
@@ -377,7 +410,9 @@
 		background: color-mix(in srgb, var(--acc) 14%, transparent);
 	}
 	.search input {
-		width: clamp(10rem, 15vw, 20rem);
+		flex: 1;
+		min-width: 0;
+		width: 100%;
 		border: 0;
 		outline: none;
 		background: transparent;
@@ -404,17 +439,14 @@
 			padding: 1rem 1.25rem;
 			background: rgb(0 0 0 / 0.88);
 		}
-		.tools {
+		.search-chain,
+		.actions {
 			order: 1;
-			flex: 1 1 100%;
-			margin-left: 0;
 		}
-		.search {
-			flex: 1;
+		.search-chain {
+			flex: 1 1 60%;
 		}
 		.search input {
-			flex: 1;
-			width: auto;
 			font-size: 1rem;
 		}
 		.clock-block {

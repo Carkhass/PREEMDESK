@@ -132,6 +132,8 @@ const Topology = v.pipe(
 		note: v.optional(v.string()),
 		// Nœuds qu'on ne surveille plus : ni anomalie, ni trait rouge, et le scanner les laisse tranquilles.
 		unwatched: v.optional(v.array(TopologyId), []),
+		// Nœuds déclarés éteints : leur arrêt est voulu, ils passent en gris au lieu du rouge.
+		switchedOff: v.optional(v.array(TopologyId), []),
 		nodes: v.optional(v.array(TopologyNode), []),
 		links: v.optional(v.array(TopologyLink), [])
 	}),
@@ -268,6 +270,7 @@ export const EditsSchema = v.object({
 	),
 	appearance: v.optional(Appearance),
 	unwatched: v.optional(v.pipe(v.array(v.pipe(v.string(), v.nonEmpty(), v.maxLength(120))), v.maxLength(200))),
+	switchedOff: v.optional(v.pipe(v.array(v.pipe(v.string(), v.nonEmpty(), v.maxLength(120))), v.maxLength(200))),
 	serviceOrder: v.optional(
 		v.pipe(v.array(v.pipe(v.string(), v.nonEmpty(), v.maxLength(120))), v.maxLength(500))
 	),

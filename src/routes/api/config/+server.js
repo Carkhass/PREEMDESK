@@ -6,7 +6,7 @@ import { canEditConfig, getConfig, saveEdits } from '#lib/config/load.server.js'
 const MAX_BODY_BYTES = 64 * 1024;
 
 /**
- * Écrit dans le YAML la disposition, l'apparence, l'ordre des services, les nœuds non surveillés ou les gravités. Le schéma écarte tout autre champ :
+ * Écrit dans le YAML la disposition, l'apparence, l'ordre des services, les nœuds non surveillés ou éteints, ou les gravités. Le schéma écarte tout autre champ :
  * cette route ne peut ni lire ni changer une source ou une clé.
  */
 export async function POST({ request, url }) {

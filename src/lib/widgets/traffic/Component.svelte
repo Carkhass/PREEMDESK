@@ -68,6 +68,9 @@
 	/** Point survolé. @type {number | null} */
 	let hovered = $state(null);
 
+	/** Tout en haut du graphique, le pourcentage passe sous son sommet : il n'y a plus de place au-dessus. */
+	const PEAK_BELOW_Y = 18;
+
 	/** Une comète visite chaque courbe à tour de rôle : le même langage que les paquets de Flux. */
 	const COMET_DOTS = 12;
 	const COMET_GAP_S = 0.022;
@@ -246,6 +249,7 @@
 				<span class="dot" style="left:{label.x}%;top:{label.y}%;--c:{label.color}"></span>
 				<span
 					class="peak font-mono"
+					class:below={label.y < PEAK_BELOW_Y}
 					style="left:{Math.min(97, Math.max(3, label.x))}%;top:{label.y}%;color:{label.color}"
 					>{percent(label.value)}</span
 				>
@@ -292,6 +296,8 @@
 		background: currentColor;
 	}
 	.chart {
+		--plot-top: 0.4rem;
+		--plot-bottom: 1.4rem;
 		position: relative;
 		flex: 1;
 		min-height: 4.6rem;
@@ -303,16 +309,16 @@
 			min-height: 11rem;
 		}
 	}
-	/* Réserve en haut : même à 100 %, le pourcentage tient au-dessus de son sommet. */
+	/* Le tracé va presque jusqu'en haut : les hauts pourcentages passent sous leur sommet. */
 	svg {
 		position: absolute;
-		inset: 1.3rem 0 1.4rem;
+		inset: var(--plot-top) 0 var(--plot-bottom);
 		width: 100%;
-		height: calc(100% - 2.7rem);
+		height: calc(100% - var(--plot-top) - var(--plot-bottom));
 	}
 	.plot {
 		position: absolute;
-		inset: 1.3rem 0 1.4rem;
+		inset: var(--plot-top) 0 var(--plot-bottom);
 		z-index: 1;
 		cursor: crosshair;
 	}
@@ -323,10 +329,10 @@
 		background: var(--color-bright);
 		pointer-events: none;
 	}
-	/* Dans la réserve au-dessus du tracé : la lecture ne cache jamais la courbe. */
+	/* Tout en haut du tracé, le temps de la lecture. */
 	.reading {
 		position: absolute;
-		top: -1.3rem;
+		top: calc(-1 * var(--plot-top));
 		z-index: 2;
 		display: flex;
 		gap: 0.6rem;
@@ -349,7 +355,7 @@
 		background: var(--c);
 		transform: translate(-50%, -50%);
 	}
-	/* Le pourcentage reste accroché au-dessus de son sommet. */
+	/* Le pourcentage reste accroché à son sommet. */
 	.peak {
 		position: absolute;
 		pointer-events: none;
@@ -360,9 +366,12 @@
 		line-height: 1.25;
 		transform: translate(-50%, calc(-100% - 0.3rem));
 	}
+	.peak.below {
+		transform: translate(-50%, 0.3rem);
+	}
 	.comet {
 		position: absolute;
-		inset: 1.3rem 0 1.4rem;
+		inset: var(--plot-top) 0 var(--plot-bottom);
 		pointer-events: none;
 	}
 	.comet span {

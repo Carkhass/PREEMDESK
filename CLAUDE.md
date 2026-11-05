@@ -57,7 +57,7 @@ src/
     api/widgets/[id]/+server.js   # données d'un widget (serveur → client)
     api/version/+server.js        # révision de la config (hot-reload côté navigateur)
     api/stream/+server.js         # SSE
-    api/config/+server.js         # écriture du YAML : disposition, apparence, ordre des services, nœuds non surveillés, gravités, ajouts à la topologie, rien d'autre
+    api/config/+server.js         # écriture du YAML : disposition, apparence, ordre des services, nœuds non surveillés ou éteints, gravités, ajouts à la topologie, rien d'autre
     api/topology/+server.js       # ce que la détection propose d'ajouter à la topologie
 config/preemdesk.example.yaml     # exemple commenté (copié en preemdesk.yaml)
 docs/

@@ -814,12 +814,12 @@ test('gestionnaires : chaque service trouve sa place, le reste reste visible', (
 			['tache', 'stopped', 'Exited (0)']
 		]
 	);
-	// L'hôte Docker reste une pastille ; un invité éteint n'est pas une panne.
+	// L'hôte Docker reste une pastille ; un invité arrêté est en panne, faute de savoir si c'est voulu.
 	assert.deepEqual(
 		of('proxmox')?.dots.map((d) => [d.name, d.state, d.meta]),
 		[
 			['docker', 'up', 'LXC 102'],
-			['proxy', 'stopped', 'LXC 105 · éteint']
+			['proxy', 'off', 'LXC 105 · arrêté']
 		]
 	);
 	// La panne du conteneur prime sur le ping, et se compte.
@@ -830,6 +830,14 @@ test('gestionnaires : chaque service trouve sa place, le reste reste visible', (
 	assert.equal(of('portainer')?.total, 8);
 	assert.equal(of('proxmox')?.up, 4);
 	assert.equal(of('proxmox')?.total, 5);
+});
+
+test("gestionnaires : un invité déclaré éteint n'est plus une panne", () => {
+	const guests = [{ id: '105', name: 'proxy', kind: 'LXC', status: 'stopped' }];
+	const dots = (/** @type {string[]} */ quietGuests) =>
+		groupByManager({ services: [], guests, quietGuests }).managers[0].dots;
+	assert.equal(dots([])[0].state, 'off');
+	assert.deepEqual(dots(['105'])[0], { name: 'proxy', state: 'stopped', meta: 'LXC 105 · éteint' });
 });
 
 test('gestionnaires : sans gestionnaire, la liste reste à plat', () => {
@@ -978,19 +986,35 @@ test('topologie : un nœud non surveillé ne déclenche plus rien', () => {
 	assert.equal(quiet.nodes.find((n) => n.id === 'b')?.unwatched, false);
 });
 
-test('topologie : un invité éteint est gris, sans anomalie ni trait rouge', () => {
-	const { nodes, links } = buildGraph(
-		{
-			nodes: [
-				{ id: 'a', kind: 'guest', name: 'A', guest: '105' },
-				{ id: 'b', kind: 'proxy', name: 'B' }
-			],
-			links: [{ from: 'b', to: 'a', kind: 'https' }]
-		},
-		{ guests: [{ id: '105', name: 'a', status: 'stopped' }] }
-	);
-	assert.equal(nodes.find((n) => n.id === 'a')?.state, 'off');
-	assert.equal(links[0].down, false);
+test('topologie : un invité arrêté est en panne, sauf déclaré éteint', () => {
+	const graph = {
+		nodes: [
+			{ id: 'a', kind: 'guest', name: 'A', guest: '105' },
+			{ id: 'b', kind: 'proxy', name: 'B' }
+		],
+		links: [{ from: 'b', to: 'a', kind: 'https' }]
+	};
+	/** @param {string} status @param {string[]} [switchedOff] */
+	const of = (status, switchedOff) =>
+		buildGraph(graph, { guests: [{ id: '105', name: 'a', status }], switchedOff });
+
+	assert.equal(of('stopped').nodes.find((n) => n.id === 'a')?.state, 'down');
+	assert.equal(of('stopped').links[0].down, true);
+
+	const off = of('stopped', ['a']);
+	assert.equal(off.nodes.find((n) => n.id === 'a')?.state, 'off');
+	assert.equal(off.nodes.find((n) => n.id === 'a')?.switchedOff, true);
+	assert.equal(off.links[0].down, false);
+
+	// Relancé, il redevient simplement en ligne.
+	assert.equal(of('running', ['a']).nodes.find((n) => n.id === 'a')?.state, 'up');
+	// Non surveillé et déclaré éteint : non surveillé l'emporte.
+	const both = buildGraph(graph, {
+		guests: [{ id: '105', name: 'a', status: 'stopped' }],
+		switchedOff: ['a'],
+		unwatched: ['a']
+	});
+	assert.equal(both.nodes.find((n) => n.id === 'a')?.state, 'unknown');
 });
 
 test("topologie : la liste se lit et s'écrit sans toucher au reste", () => {
@@ -1003,10 +1027,12 @@ layouts:
     columns: [1fr]
     widgets: []
 `;
-	const once = applyEdits(text, { unwatched: ['a', '105'] });
+	const once = applyEdits(text, { unwatched: ['a', '105'], switchedOff: ['b'] });
 	const { config, errors } = parseConfigText(once, {});
 	assert.deepEqual(errors, []);
 	assert.deepEqual(config.topology.unwatched, ['a', '105']);
+	assert.deepEqual(config.topology.switchedOff, ['b']);
+	assert.equal(v.safeParse(EditsSchema, { revision: 1, switchedOff: ['b'] }).success, true);
 	assert.match(once, /# gardé/);
 	// Vide : la clé disparaît.
 	assert.doesNotMatch(applyEdits(once, { unwatched: [] }), /unwatched/);
@@ -1751,8 +1777,7 @@ test('topologie : un état vient de sa source, une source muette reste inconnue'
 	assert.equal(stateOf('service:Lent', state), 'up');
 	assert.equal(stateOf('service:Mort', state), 'down');
 	assert.equal(stateOf('check:Tunnel', state), 'down');
-	// Un invité arrêté est éteint : Proxmox ne dit pas que c'est une panne.
-	assert.equal(stateOf('guest:105', state), 'off');
+	assert.equal(stateOf('guest:105', state), 'down');
 	assert.equal(stateOf('guest:999', state), 'unknown');
 	assert.equal(stateOf('service:Web', {}), 'unknown');
 	assert.equal(stateOf(undefined, state), 'unknown');
@@ -1831,8 +1856,7 @@ test('graphe : invités, mesures et pannes lus par API, sans rien inventer', () 
 	assert.equal(target.rate, 3000);
 	assert.equal(plain.rate, null);
 	assert.equal(plain.text, '');
-	// Son invité est éteint, pas en panne : pas de trait rouge.
-	assert.equal(plain.down, false);
+	assert.equal(plain.down, true);
 	assert.deepEqual(result.lenses, ['acces', 'stockage', 'tout']);
 
 	// Proxmox muet : le graphe garde ses nœuds, sans état inventé ni lien vers des inconnus.

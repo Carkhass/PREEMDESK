@@ -19,9 +19,10 @@
 
 {#if background === 'crt'}
 	<div class="layer" aria-hidden="true">
+		<!-- La lueur grise d'un tube allumé, quel que soit le thème. -->
 		<div
 			class="layer"
-			style="background:radial-gradient(ellipse 70% 60% at 50% 45%, color-mix(in srgb, {stops[1]} 16%, #000), #000 72%)"
+			style="background:radial-gradient(ellipse 70% 60% at 50% 45%, #24262a, #000 72%)"
 		></div>
 		<div class="layer grille"></div>
 		<div class="roll"></div>

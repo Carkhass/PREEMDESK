@@ -6,10 +6,10 @@
 	 * @type {{
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
-	 *   onwatch?: (unwatched: string[]) => Promise<string | null>
+	 *   onmark?: (field: 'unwatched' | 'switchedOff', ids: string[]) => Promise<string | null>
 	 * }}
 	 */
-	let { data, status, onwatch } = $props();
+	let { data, status, onmark } = $props();
 
 	const CYCLE_MS = 3500;
 	const TOUCH_HOLD_MS = 30000;
@@ -173,13 +173,18 @@
 	/** L'écriture en cours, et ce qui l'a empêchée. */
 	let watchBusy = $state(false);
 	let watchError = $state('');
-	async function toggleWatch() {
-		if (!selected || !onwatch) return;
-		const ids = nodes.filter((node) => node.unwatched).map((node) => node.id);
+	/**
+	 * Ajoute ou retire le nœud affiché d'une des deux listes du YAML.
+	 * @param {'unwatched' | 'switchedOff'} field
+	 */
+	async function toggleMark(field) {
+		if (!selected || !onmark) return;
+		const ids = nodes.filter((node) => node[field]).map((node) => node.id);
 		watchBusy = true;
 		watchError =
-			(await onwatch(
-				selected.unwatched ? ids.filter((id) => id !== selected.id) : [...ids, selected.id]
+			(await onmark(
+				field,
+				selected[field] ? ids.filter((id) => id !== selected.id) : [...ids, selected.id]
 			)) ?? '';
 		watchBusy = false;
 	}
@@ -269,7 +274,24 @@
 									/>
 								</svg>
 							</button>
-							{#if onwatch}
+							{#if onmark && (down || selected.switchedOff) && !selected.unwatched}
+								<button
+									type="button"
+									class="tool"
+									aria-pressed={selected.switchedOff}
+									disabled={watchBusy}
+									title={selected.switchedOff ? 'Ne plus déclarer éteint' : 'Déclarer éteint'}
+									aria-label="{selected.switchedOff
+										? 'Ne plus déclarer éteint'
+										: 'Déclarer éteint'} {selected.name}"
+									onclick={() => toggleMark('switchedOff')}
+								>
+									<svg viewBox="0 0 24 24" aria-hidden="true">
+										<path d="M12 3v9M6.5 7a8 8 0 1 0 11 0" />
+									</svg>
+								</button>
+							{/if}
+							{#if onmark}
 								<button
 									type="button"
 									class="tool"
@@ -279,7 +301,7 @@
 									aria-label="{selected.unwatched
 										? 'Surveiller à nouveau'
 										: 'Arrêter de surveiller'} {selected.name}"
-									onclick={toggleWatch}
+									onclick={() => toggleMark('unwatched')}
 								>
 									<svg viewBox="0 0 24 24" aria-hidden="true">
 										<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z" />

@@ -16,6 +16,7 @@ import { FIRST_DESK_NAME } from '#lib/widgets/types.js';
  *   appearance?: Record<string, string | number | boolean>,
  *   serviceOrder?: string[],
  *   unwatched?: string[],
+ *   switchedOff?: string[],
  *   topology?: { nodes: Record<string, any>[], links: Record<string, any>[] },
  *   severities?: { services?: Record<string, string>, providers?: Record<string, string> }
  * }} ConfigEdits
@@ -168,7 +169,7 @@ function writeServiceOrder(doc, names) {
 export function applyEdits(text, edits) {
 	const doc = parseDocument(text);
 
-	const { layouts, appearance, severities, topology, serviceOrder, unwatched } = edits;
+	const { layouts, appearance, severities, topology, serviceOrder } = edits;
 	if (layouts?.desktop) writeLayout(doc, ['layouts', 'desktop'], layouts.desktop);
 	if (layouts?.wide) writeLayout(doc, ['layouts', 'wide'], layouts.wide);
 	if (layouts?.desks) writeDesks(doc, layouts.desks);
@@ -183,9 +184,11 @@ export function applyEdits(text, edits) {
 
 	if (serviceOrder) writeServiceOrder(doc, serviceOrder);
 
-	if (unwatched?.length) {
-		doc.setIn(['topology', 'unwatched'], doc.createNode(unwatched, { flow: true }));
-	} else if (unwatched) doc.deleteIn(['topology', 'unwatched']);
+	for (const field of /** @type {const} */ (['unwatched', 'switchedOff'])) {
+		const ids = edits[field];
+		if (ids?.length) doc.setIn(['topology', field], doc.createNode(ids, { flow: true }));
+		else if (ids) doc.deleteIn(['topology', field]);
+	}
 
 	if (topology) {
 		appendTopology(doc, 'nodes', topology.nodes, (node) => String(node.id));

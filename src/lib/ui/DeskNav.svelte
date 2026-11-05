@@ -37,9 +37,14 @@
 	.desks {
 		flex: none;
 	}
+	/* Sur le fond de la page, plus sombre qu'une carte : il leur faut plus de présence. */
 	.desk-btn {
 		min-height: 2.2rem;
+		background: rgb(255 255 255 / 0.13);
 		font-size: 0.72rem;
+	}
+	.desk-btn:hover {
+		background: rgb(255 255 255 / 0.2);
 	}
 	.desk-btn[aria-current='page'] {
 		background: var(--acc-fill);
