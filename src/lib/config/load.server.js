@@ -3,10 +3,19 @@ import { basename, dirname, resolve } from 'node:path';
 import { parseEnv } from 'node:util';
 import { CONFIG } from './defaults.js';
 import { parseConfigText } from './parse.js';
+import {
+	applyServices,
+	describeServices,
+	describeSources,
+	planSourceEdit,
+	removeSource,
+	resolveForTest,
+	setEnvValues
+} from './sources-file.js';
 import { applyEdits } from './write.js';
 
 const CONFIG_PATH = resolve(process.env.PREEMDESK_CONFIG ?? 'config/preemdesk.yaml');
-const ENV_PATH = resolve('.env');
+const ENV_PATH = resolve(process.env.PREEMDESK_ENV ?? '.env');
 const DEBOUNCE_MS = 150;
 /** Notre propre écriture a déjà été rechargée : la surveillance du fichier ne la compte pas deux fois. */
 const OWN_WRITE_MS = 1000;
@@ -20,10 +29,18 @@ let ownWriteAt = 0;
 /** Sur `globalThis` : le rechargement à chaud de Vite ne doit pas multiplier les surveillances. */
 const store = /** @type {{ __preemdeskConfig?: ConfigState }} */ (globalThis);
 
+function readEnvFile() {
+	return existsSync(ENV_PATH) ? parseEnv(readFileSync(ENV_PATH, 'utf8')) : {};
+}
+
 /** L'environnement du processus prime sur `.env` (Docker, par exemple). */
 function readEnv() {
-	const file = existsSync(ENV_PATH) ? parseEnv(readFileSync(ENV_PATH, 'utf8')) : {};
-	return { ...file, ...process.env };
+	return { ...readEnvFile(), ...process.env };
+}
+
+/** Le mot de passe des réglages. Sans lui, la page reste fermée. */
+export function readPassword() {
+	return readEnv().PREEMDESK_PASSWORD || undefined;
 }
 
 /**
@@ -93,11 +110,122 @@ export function saveEdits(edits) {
 	const { errors } = parseConfigText(next, readEnv());
 	if (errors.length) return { errors, revision: getConfig().revision };
 
+	writeConfigFile(next);
+	store.__preemdeskConfig = load(store.__preemdeskConfig);
+	return { errors: [], revision: store.__preemdeskConfig.revision };
+}
+
+/** @param {string} text */
+function writeConfigFile(text) {
 	const temporary = `${CONFIG_PATH}.tmp`;
 	ownWriteAt = Date.now();
 	copyFileSync(CONFIG_PATH, `${CONFIG_PATH}.bak`);
-	writeFileSync(temporary, next);
+	writeFileSync(temporary, text);
 	renameSync(temporary, CONFIG_PATH);
+}
+
+/** Lisible par son seul propriétaire : ce fichier contient toutes les clés. @param {string} text */
+function writeEnvFile(text) {
+	const temporary = `${ENV_PATH}.tmp`;
+	ownWriteAt = Date.now();
+	writeFileSync(temporary, text, { mode: 0o600 });
+	renameSync(temporary, ENV_PATH);
+}
+
+const configText = () => readFileSync(CONFIG_PATH, 'utf8');
+
+/** Sources et services pour la page de réglages, sans aucune valeur secrète. */
+export function readSettings() {
+	const text = configText();
+	return {
+		sources: describeSources(text, readEnvFile(), process.env),
+		services: describeServices(text),
+		revision: getConfig().revision
+	};
+}
+
+/**
+ * Écrit une source : le YAML est validé avec ses futures variables avant que rien ne change sur le disque.
+ * @param {string} id
+ * @param {Record<string, unknown>} values
+ * @returns {{ errors: { field: string, message: string }[], revision: number }}
+ */
+export function saveSource(id, values) {
+	const text = configText();
+	const envText = existsSync(ENV_PATH) ? readFileSync(ENV_PATH, 'utf8') : '';
+	const revision = getConfig().revision;
+	const plan = planSourceEdit(text, id, values, readEnvFile(), process.env);
+	if (plan.errors.length) return { errors: plan.errors, revision };
+
+	const nextEnv = setEnvValues(envText, plan.env);
+	if (nextEnv.errors.length) {
+		return {
+			errors: nextEnv.errors.map((name) => ({
+				field: 'env',
+				message: `${name} : valeur impossible à écrire dans .env`
+			})),
+			revision
+		};
+	}
+	const { errors } = parseConfigText(plan.text, { ...readEnv(), ...plan.env });
+	if (errors.length) {
+		return {
+			errors: errors.map(({ key, line, message }) => ({
+				field: key.replace(`providers.${id}.`, ''),
+				message: key.startsWith(`providers.${id}`)
+					? key.endsWith('.url') || key.endsWith('.href')
+						? 'adresse invalide : elle commence par http:// ou https://'
+						: message
+					: `${line ? `ligne ${line}, ` : ''}${key} : ${message}`
+			})),
+			revision
+		};
+	}
+	try {
+		if (Object.keys(plan.env).length) writeEnvFile(nextEnv.text);
+		if (plan.text !== text) writeConfigFile(plan.text);
+	} catch {
+		return { errors: [{ field: 'env', message: 'écriture impossible sur le disque' }], revision };
+	}
+	store.__preemdeskConfig = load(store.__preemdeskConfig);
+	return { errors: [], revision: store.__preemdeskConfig.revision };
+}
+
+/**
+ * Retire une source du YAML. Sa variable reste dans `.env` : la remettre ne demande pas de la retaper.
+ * @param {string} id
+ */
+export function deleteSource(id) {
+	writeConfigFile(removeSource(configText(), id));
+	store.__preemdeskConfig = load(store.__preemdeskConfig);
+	return { errors: [], revision: store.__preemdeskConfig.revision };
+}
+
+/**
+ * Valeurs réelles d'une source à tester, sans rien écrire.
+ * @param {string} id
+ * @param {Record<string, unknown>} values
+ */
+export function sourceToTest(id, values) {
+	return resolveForTest(configText(), id, values, readEnv());
+}
+
+/**
+ * @param {Parameters<typeof applyServices>[1]} groups
+ * @returns {{ errors: { field: string, message: string }[], revision: number }}
+ */
+export function saveServices(groups) {
+	const revision = getConfig().revision;
+	const { text, errors: invalid } = applyServices(configText(), groups);
+	if (invalid.length) return { errors: invalid, revision };
+	const { errors } = parseConfigText(text, readEnv());
+	if (errors.length) {
+		return {
+			errors: errors.map(({ key, message }) => ({ field: key, message })),
+			revision
+		};
+	}
+	writeConfigFile(text);
 	store.__preemdeskConfig = load(store.__preemdeskConfig);
 	return { errors: [], revision: store.__preemdeskConfig.revision };
 }

@@ -22,6 +22,7 @@ appearance:
   metricStyle: bars       # bars | chart (mesures du nœud)
   gaugeStyle: segments    # segments | neon (jauges crantées ou barres néon)
   effects: permanent      # permanent | state : logo calme tant qu'aucun incident n'est signalé
+  ticker: true            # bandeau NET//FEED en bas de l'écran
   lightMode: false       # petite machine : le mouvement s'arrête, pas les données ; les anomalies clignotent
   animations: true
   glitches: true

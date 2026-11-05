@@ -1,0 +1,109 @@
+import { request } from './http.server.js';
+import { splitLogin } from './json.js';
+
+const PROBE_TIMEOUT_MS = 6000;
+
+/**
+ * La requête la plus légère qui prouve qu'une source répond et accepte ses identifiants.
+ * @type {Record<string, (v: Record<string, any>) => { url: string, method?: string, headers?: Record<string, string>, body?: string, insecure?: boolean }>}
+ */
+const PROBES = {
+	proxmox: (v) => ({
+		url: `${v.url}/api2/json/version`,
+		headers: { Authorization: `PVEAPIToken=${v.token}` },
+		insecure: v.insecure === true
+	}),
+	portainer: (v) => ({
+		url: `${v.url}/api/endpoints`,
+		headers: { 'X-API-Key': v.key },
+		insecure: v.insecure === true
+	}),
+	sensors: (v) => ({ url: v.url }),
+	caddy: (v) => ({ url: v.url }),
+	frigate: (v) => ({ url: `${v.url}/api/version` }),
+	sonarr: (v) => ({ url: `${v.url}/api/v3/system/status`, headers: { 'X-Api-Key': v.key } }),
+	radarr: (v) => ({ url: `${v.url}/api/v3/system/status`, headers: { 'X-Api-Key': v.key } }),
+	overseerr: (v) => ({ url: `${v.url}/api/v1/request/count`, headers: { 'X-Api-Key': v.key } }),
+	audiobookshelf: (v) => ({
+		url: `${v.url}/api/libraries`,
+		headers: { Authorization: `Bearer ${v.key}` }
+	}),
+	tautulli: (v) => ({
+		url: `${v.url}/api/v2?apikey=${encodeURIComponent(v.key)}&cmd=get_server_info`
+	}),
+	qbittorrent: (v) => {
+		const { user, password } = splitLogin(v.login);
+		return {
+			url: `${v.url}/api/v2/auth/login`,
+			method: 'POST',
+			headers: { 'Content-Type': 'application/x-www-form-urlencoded', Referer: v.url },
+			body: new URLSearchParams({ username: user, password }).toString()
+		};
+	},
+	adguard: (v) => {
+		const { user, password } = splitLogin(v.login);
+		const basic = Buffer.from(`${user}:${password}`).toString('base64');
+		return { url: `${v.url}/control/status`, headers: { Authorization: `Basic ${basic}` } };
+	},
+	cloudflare: (v) => ({
+		url: `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(v.account)}/cfd_tunnel/${encodeURIComponent(v.tunnel)}`,
+		headers: { Authorization: `Bearer ${v.key}` }
+	})
+};
+
+/**
+ * Traduit une réponse. Le corps n'est jamais renvoyé tel quel : il pourrait contenir n'importe quoi.
+ * @param {string} id
+ * @param {{ status: number, body: string, ms: number }} response
+ * @returns {{ ok: boolean, message: string }}
+ */
+export function readProbe(id, { status, body, ms }) {
+	if (status === 401 || status === 403) return { ok: false, message: 'identifiants refusés' };
+	if (status === 404) return { ok: false, message: "ce service n'est pas à cette adresse" };
+	if (status >= 300 && status < 400) {
+		return { ok: false, message: `redirection (${status}) : vérifie l'adresse` };
+	}
+	if (status < 200 || status >= 300) return { ok: false, message: `réponse ${status}` };
+	// qBittorrent répond 200 même à un mauvais mot de passe.
+	if (id === 'qbittorrent' && !body.trim().startsWith('Ok')) {
+		return { ok: false, message: 'identifiants refusés' };
+	}
+	return { ok: true, message: `connecté en ${ms} ms` };
+}
+
+/**
+ * @param {any} error
+ * @returns {string}
+ */
+export function readProbeError(error) {
+	const code = error?.code ?? error?.cause?.code;
+	if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') return 'adresse introuvable';
+	if (code === 'ECONNREFUSED') return 'connexion refusée';
+	if (code === 'ERR_INVALID_URL') return 'adresse invalide';
+	if (code === 'ERR_INVALID_CHAR' || code === 'ERR_HTTP_INVALID_HEADER_VALUE') {
+		return 'valeur invalide';
+	}
+	if (String(code ?? '').includes('CERT') || code === 'DEPTH_ZERO_SELF_SIGNED_CERT') {
+		return 'certificat refusé';
+	}
+	if (error?.message === 'délai dépassé') return 'pas de réponse à temps';
+	return 'connexion impossible';
+}
+
+/**
+ * @param {string} id
+ * @param {Record<string, unknown>} values Valeurs réelles, secrets compris.
+ * @returns {Promise<{ ok: boolean, message: string }>}
+ */
+export async function probeSource(id, values) {
+	const build = PROBES[id];
+	if (!build) return { ok: false, message: 'source inconnue' };
+	try {
+		const { url, ...options } = build(values);
+		if (!/^https?:\/\//.test(url)) return { ok: false, message: 'adresse invalide' };
+		const response = await request(url, { ...options, timeoutMs: PROBE_TIMEOUT_MS });
+		return readProbe(id, response);
+	} catch (error) {
+		return { ok: false, message: readProbeError(error) };
+	}
+}

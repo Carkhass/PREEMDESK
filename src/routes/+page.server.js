@@ -51,7 +51,7 @@ export async function load({ url, cookies }) {
 				.map((id) => ({ id, severity: severityOf(id, config.providers) }))
 		},
 		widgets: await fetchWidgets(
-			[...types, 'node', 'ticker', 'alerts'],
+			[...types, 'node', 'alerts', ...(appearance.ticker ? ['ticker'] : [])],
 			offline,
 			appearance.trafficRange
 		),

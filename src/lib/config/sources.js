@@ -1,0 +1,170 @@
+/**
+ * Les sources que la page de réglages sait configurer. Ce catalogue suit le schéma de la config :
+ * le YAML reste la source de vérité, et un secret vit dans `.env`, sous le nom donné ici.
+ *
+ * @typedef {'url' | 'text' | 'secret' | 'bool' | 'list'} FieldKind
+ * @typedef {{ key: string, label: string, kind: FieldKind, required?: boolean, env?: string, help?: string, placeholder?: string }} SourceField
+ * @typedef {{ id: string, name: string, group: string, help: string, fields: SourceField[] }} Source
+ */
+
+/** @type {(env: string) => SourceField[]} */
+const urlAndKey = (env) => [
+	{ key: 'url', label: 'Adresse', kind: 'url', required: true },
+	{ key: 'key', label: "Clé d'API", kind: 'secret', required: true, env }
+];
+const LOGIN_HELP = 'Au format utilisateur!motdepasse.';
+
+/** @type {Source[]} */
+export const SOURCES = [
+	{
+		id: 'proxmox',
+		name: 'Proxmox',
+		group: 'Infrastructure',
+		help: 'Nœud, invités, stockage et charge. Un jeton en lecture seule suffit (rôle PVEAuditor).',
+		fields: [
+			{ key: 'url', label: 'Adresse', kind: 'url', required: true },
+			{ key: 'node', label: 'Nom du nœud', kind: 'text', required: true },
+			{
+				key: 'token',
+				label: 'Jeton',
+				kind: 'secret',
+				required: true,
+				env: 'PVE_TOKEN',
+				help: 'Au format utilisateur@pam!nom=valeur.'
+			},
+			{ key: 'insecure', label: 'Accepter un certificat auto-signé', kind: 'bool' },
+			{ key: 'href', label: 'Adresse à ouvrir', kind: 'url' },
+			{ key: 'storages', label: 'Volumes à afficher', kind: 'list', help: 'Tous si vide.' }
+		]
+	},
+	{
+		id: 'portainer',
+		name: 'Portainer',
+		group: 'Infrastructure',
+		help: 'Conteneurs Docker et leurs débits.',
+		fields: [
+			...urlAndKey('PORTAINER_KEY'),
+			{ key: 'insecure', label: 'Accepter un certificat auto-signé', kind: 'bool' },
+			{ key: 'ignore', label: 'Conteneurs à ignorer', kind: 'list' }
+		]
+	},
+	{
+		id: 'sensors',
+		name: 'Sondes',
+		group: 'Infrastructure',
+		help: 'Températures, par Node Exporter.',
+		fields: [{ key: 'url', label: 'Adresse des métriques', kind: 'url', required: true }]
+	},
+	{
+		id: 'sonarr',
+		name: 'Sonarr',
+		group: 'Médias',
+		help: 'Séries et sorties.',
+		fields: urlAndKey('SONARR_KEY')
+	},
+	{
+		id: 'radarr',
+		name: 'Radarr',
+		group: 'Médias',
+		help: 'Films et sorties.',
+		fields: urlAndKey('RADARR_KEY')
+	},
+	{
+		id: 'overseerr',
+		name: 'Overseerr',
+		group: 'Médias',
+		help: 'Requêtes en attente.',
+		fields: urlAndKey('OVERSEERR_KEY')
+	},
+	{
+		id: 'audiobookshelf',
+		name: 'Audiobookshelf',
+		group: 'Médias',
+		help: 'Livres audio.',
+		fields: urlAndKey('AUDIOBOOKSHELF_KEY')
+	},
+	{
+		id: 'tautulli',
+		name: 'Tautulli',
+		group: 'Médias',
+		help: 'Flux Plex en cours et historique.',
+		fields: urlAndKey('TAUTULLI_KEY')
+	},
+	{
+		id: 'qbittorrent',
+		name: 'qBittorrent',
+		group: 'Médias',
+		help: 'Torrents, et ceux qui sont bloqués.',
+		fields: [
+			{ key: 'url', label: 'Adresse', kind: 'url', required: true },
+			{
+				key: 'login',
+				label: 'Identifiants',
+				kind: 'secret',
+				required: true,
+				env: 'QBITTORRENT_LOGIN',
+				help: LOGIN_HELP
+			}
+		]
+	},
+	{
+		id: 'cloudflare',
+		name: 'Cloudflare',
+		group: 'Réseau',
+		help: 'État du tunnel et de ses routes. Un jeton en lecture seule suffit.',
+		fields: [
+			{
+				key: 'account',
+				label: 'Identifiant du compte',
+				kind: 'secret',
+				required: true,
+				env: 'CLOUDFLARE_ACCOUNTID'
+			},
+			{
+				key: 'tunnel',
+				label: 'Identifiant du tunnel',
+				kind: 'secret',
+				required: true,
+				env: 'CLOUDFLARE_TUNNELID'
+			},
+			{ key: 'key', label: 'Jeton', kind: 'secret', required: true, env: 'CLOUDFLARE_KEY' }
+		]
+	},
+	{
+		id: 'adguard',
+		name: 'AdGuard',
+		group: 'Réseau',
+		help: 'Requêtes DNS et blocages.',
+		fields: [
+			{ key: 'url', label: 'Adresse', kind: 'url', required: true },
+			{
+				key: 'login',
+				label: 'Identifiants',
+				kind: 'secret',
+				required: true,
+				env: 'ADGUARD_LOGIN',
+				help: LOGIN_HELP
+			}
+		]
+	},
+	{
+		id: 'caddy',
+		name: 'Caddy',
+		group: 'Réseau',
+		help: "Débits par service. Son point de métriques, jamais son API d'administration.",
+		fields: [{ key: 'url', label: 'Adresse des métriques', kind: 'url', required: true }]
+	},
+	{
+		id: 'frigate',
+		name: 'Frigate',
+		group: 'Maison',
+		help: 'Caméras et détections.',
+		fields: [
+			{ key: 'url', label: 'Adresse', kind: 'url', required: true },
+			{ key: 'href', label: 'Adresse à ouvrir', kind: 'url' }
+		]
+	}
+];
+
+/** @param {string} id */
+export const sourceById = (id) => SOURCES.find((source) => source.id === id);

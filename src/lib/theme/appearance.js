@@ -17,6 +17,7 @@ import { THEMES } from './themes.js';
  * @property {'1h' | '12h' | '24h' | '1w' | '1m' | '1y'} trafficRange
  * @property {string} terminalHide Sources du terminal masquées, séparées par des virgules.
  * @property {'permanent' | 'state'} effects
+ * @property {boolean} ticker
  * @property {boolean} lightMode
  * @property {boolean} animations
  * @property {boolean} glitches
@@ -51,6 +52,7 @@ export const DEFAULTS = {
 	trafficRange: '24h',
 	terminalHide: '',
 	effects: 'permanent',
+	ticker: true,
 	lightMode: false,
 	animations: true,
 	glitches: true,

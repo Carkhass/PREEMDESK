@@ -27,6 +27,7 @@ const Appearance = v.partial(
 		metricStyle: choice('metricStyle'),
 		gaugeStyle: choice('gaugeStyle'),
 		effects: choice('effects'),
+		ticker: v.boolean(),
 		lightMode: v.boolean(),
 		animations: v.boolean(),
 		glitches: v.boolean(),
@@ -243,6 +244,55 @@ const EditedLayout = v.object({
 			})
 		),
 		v.maxLength(40)
+	)
+});
+
+const FormText = v.pipe(v.string(), v.maxLength(2048));
+
+/** Le formulaire d'une source : le contenu de chaque champ est vérifié par le schéma de la config. */
+export const SourceEditSchema = v.object({
+	revision: v.number(),
+	id: v.pipe(v.string(), v.regex(/^[a-z]{1,32}$/)),
+	remove: v.optional(v.boolean()),
+	values: v.optional(
+		v.record(
+			v.pipe(v.string(), v.regex(/^[a-z]{1,32}$/)),
+			v.union([FormText, v.boolean(), v.pipe(v.array(FormText), v.maxLength(100))])
+		),
+		{}
+	)
+});
+
+export const SourceTestSchema = v.object({
+	id: SourceEditSchema.entries.id,
+	values: SourceEditSchema.entries.values
+});
+
+export const ServicesEditSchema = v.object({
+	revision: v.number(),
+	groups: v.pipe(
+		v.array(
+			v.object({
+				group: v.pipe(FormText, v.trim(), v.minLength(1), v.maxLength(40)),
+				items: v.pipe(
+					v.array(
+						v.object({
+							was: v.optional(FormText),
+							name: v.pipe(FormText, v.trim(), v.minLength(1), v.maxLength(40)),
+							href: FormText,
+							mono: v.optional(v.pipe(FormText, v.maxLength(4))),
+							meta: v.optional(FormText),
+							ping: v.optional(v.union([FormText, v.literal(false)])),
+							metric: v.optional(FormText),
+							container: v.optional(FormText),
+							guest: v.optional(v.union([FormText, v.number()]))
+						})
+					),
+					v.maxLength(500)
+				)
+			})
+		),
+		v.maxLength(50)
 	)
 });
 

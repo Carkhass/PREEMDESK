@@ -671,9 +671,18 @@
 	);
 	const liveLayout = $derived(deskViews[current].layout);
 	/** L'en-tête, le bandeau et l'onglet ALERTE sont sur tous les desks. */
-	const ALWAYS_WATCHED = ['node', 'ticker', 'alerts'];
+	const ALWAYS_WATCHED = ['node', 'alerts'];
 	const watched = $derived(
-		[...new Set([...visibleTypes(liveLayout), ...ALWAYS_WATCHED])].sort().join()
+		[
+			...new Set([
+				...visibleTypes(liveLayout),
+				...ALWAYS_WATCHED,
+				// Un bandeau masqué ne coûte plus rien.
+				...(appearance.ticker ? ['ticker'] : [])
+			])
+		]
+			.sort()
+			.join()
 	);
 
 	/**
@@ -1521,7 +1530,9 @@
 			</main>
 		</div>
 
-		<Ticker {...widgetProps('ticker')} />
+		{#if appearance.ticker}
+			<Ticker {...widgetProps('ticker')} />
+		{/if}
 	</div>
 
 	<AlertTab {incidents} {now} {appearance} onsee={seeIncidents} zoomed={table !== null} />

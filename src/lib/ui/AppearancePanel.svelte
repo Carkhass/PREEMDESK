@@ -30,7 +30,8 @@
 	}
 
 	/**
-	 * Quatre familles, réparties sur deux colonnes : le panneau se lit sans défiler sur un écran courant.
+	 * Une famille par sujet, réparties sur deux colonnes : le panneau se lit sans défiler sur un écran
+	 * courant. Une nouvelle option rejoint la famille de son sujet, ou en ouvre une si aucune ne convient.
 	 * @typedef {{ kind: 'themes', key: string, label: string }} Themes
 	 * @typedef {{ kind: 'choice', key: string, label: string, options: [string, string][] }} Choice
 	 * @typedef {{ kind: 'range', key: string, label: string, min: number, max: number, step: number }} Range
@@ -104,7 +105,18 @@
 						['chart', 'graphiques']
 					]
 				},
-				{ kind: 'toggle', key: 'cameras', label: 'Images des caméras' },
+				{ kind: 'toggle', key: 'ticker', label: 'Bandeau NET//FEED' }
+			]
+		},
+		{
+			title: 'Performances',
+			items: [
+				{
+					kind: 'toggle',
+					key: 'lightMode',
+					label: 'Mode léger',
+					note: "Le mouvement s'arrête, pas les données. Fond noir, sans halo ; une anomalie clignote."
+				},
 				{
 					kind: 'choice',
 					key: 'refreshRate',
@@ -114,18 +126,13 @@
 						['normal', 'normal'],
 						['eco', 'éco']
 					]
-				}
+				},
+				{ kind: 'toggle', key: 'cameras', label: 'Images des caméras' }
 			]
 		},
 		{
 			title: 'Effets',
 			items: [
-				{
-					kind: 'toggle',
-					key: 'lightMode',
-					label: 'Mode léger',
-					note: "Le mouvement s'arrête, pas les données. Fond noir, sans halo ; une anomalie clignote."
-				},
 				{ kind: 'toggle', key: 'animations', label: 'Animations' },
 				{ kind: 'toggle', key: 'glitches', label: 'Glitchs' },
 				{
@@ -199,6 +206,11 @@
 >
 	<div class="panel-head flex items-center justify-between gap-3">
 		<h2 class="cw-tag">RÉGLAGES</h2>
+		{#if onsave}
+			<a class="connect cw-card-action" href="/settings" data-sveltekit-reload data-active
+				>API ET SERVICES →</a
+			>
+		{/if}
 		<button
 			type="button"
 			class="close font-mono text-data"
@@ -570,6 +582,42 @@
 		font-size: 0.75rem;
 		font-weight: 700;
 		letter-spacing: 0.08em;
+	}
+	/*
+	 * Ouvre une autre page, et ne ressemble à aucune option : la seconde couleur du thème le met à part,
+	 * à la hauteur du titre voisin. Le panneau est un menu, où une commande perd sa forme : celle-ci la garde.
+	 */
+	.appearance .connect {
+		justify-content: center;
+		min-height: 0;
+		margin-right: auto;
+		padding: 0.25rem 1.1rem;
+		clip-path: polygon(0.5rem 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%);
+		background: color-mix(in srgb, var(--sec) 22%, transparent);
+		color: var(--sec);
+		font-size: 0.7rem;
+		font-weight: 700;
+		letter-spacing: 0.14em;
+	}
+	.appearance .connect:hover {
+		background: var(--sec);
+		color: #000;
+	}
+	@media (pointer: coarse) {
+		.appearance .connect {
+			min-height: var(--hit);
+		}
+	}
+	/* Trop étroit pour trois sur une ligne : le titre et FERMER restent ensemble, le lien passe dessous. */
+	@media (max-width: 30rem) {
+		.panel-head {
+			flex-wrap: wrap;
+		}
+		.appearance .connect {
+			order: 1;
+			flex: 1 0 100%;
+			margin-right: 0;
+		}
 	}
 	.note {
 		margin: 0.2rem 0 0.4rem;

@@ -1,4 +1,22 @@
 import { mock, test } from 'node:test';
+import { parseEnv } from 'node:util';
+import {
+	checkPassword,
+	createThrottle,
+	SESSION_MS,
+	signSession,
+	verifySession
+} from '#lib/auth/session.server.js';
+import {
+	applyServices,
+	describeServices,
+	describeSources,
+	planSourceEdit,
+	removeSource,
+	resolveForTest,
+	setEnvValues
+} from '#lib/config/sources-file.js';
+import { readProbe, readProbeError } from '#lib/providers/probe.server.js';
 import { createNodePick, PICK_RELEASE_MS } from '#lib/fx/node-pick.js';
 import { baseNodeId } from '#lib/widgets/flow/overview.js';
 import { moveTab, newDesk, toggleTab } from '#lib/widgets/edit.js';
@@ -2962,4 +2980,313 @@ test('le mode léger passe par-dessus les réglages sans toucher au reste', () =
 test("le mode léger se lit dans l'adresse", () => {
 	assert.equal(parseAppearance(new URLSearchParams('lightMode=1')).lightMode, true);
 	assert.equal(parseAppearance(new URLSearchParams('')).lightMode, false);
+});
+
+test('le mot de passe se compare exactement, et rien ne passe sans mot de passe défini', () => {
+	assert.equal(checkPassword('bon', 'bon'), true);
+	assert.equal(checkPassword('mauvais', 'bon'), false);
+	assert.equal(checkPassword('', 'bon'), false);
+	assert.equal(checkPassword('bon', undefined), false);
+	assert.equal(checkPassword(undefined, undefined), false);
+	assert.equal(checkPassword(['bon'], 'bon'), false);
+});
+
+test('une session se vérifie, expire, et meurt avec le mot de passe', () => {
+	const now = 1000000;
+	const cookie = signSession('secret', now);
+	assert.equal(verifySession(cookie, 'secret', now + 1), true);
+	assert.equal(verifySession(cookie, 'secret', now + SESSION_MS + 1), false);
+	assert.equal(verifySession(cookie, 'autre', now + 1), false);
+	assert.equal(verifySession(cookie, undefined, now + 1), false);
+	assert.equal(verifySession(undefined, 'secret', now + 1), false);
+	// Prolonger la session à la main casse la signature.
+	const [, mac] = cookie.split('.');
+	assert.equal(verifySession(`${now + 2 * SESSION_MS}.${mac}`, 'secret', now + 1), false);
+	assert.equal(verifySession('nimporte.quoi', 'secret', now + 1), false);
+	assert.equal(verifySession(`${cookie}.en-trop`, 'secret', now + 1), false);
+});
+
+test('les essais de mot de passe se bloquent puis se libèrent', () => {
+	const throttle = createThrottle({ max: 2, blockMs: 1000 });
+	assert.equal(throttle.wait(0), 0);
+	throttle.fail(0);
+	assert.equal(throttle.wait(0), 0);
+	throttle.fail(0);
+	assert.equal(throttle.wait(0), 1);
+	assert.equal(throttle.wait(1000), 0);
+});
+
+const SOURCES_YAML = `# ma config
+providers:
+  # les films
+  radarr: { url: http://10.0.0.1:7878, key: "\${RADARR_KEY}" }
+  sonarr: { url: http://10.0.0.1:8989, key: en-clair }
+  frigate: { url: http://10.0.0.2:5000 }
+layouts:
+  desktop: { columns: [1fr], widgets: [] }
+`;
+
+test('describeSources dit si un secret est défini, jamais sa valeur', () => {
+	const fileEnv = { RADARR_KEY: 'valeur-secrete' };
+	const sources = describeSources(SOURCES_YAML, fileEnv, {});
+	const text = JSON.stringify(sources);
+	assert.ok(!text.includes('valeur-secrete'));
+	assert.ok(!text.includes('en-clair'));
+	const radarr = sources.find((s) => s.id === 'radarr');
+	assert.deepEqual(radarr?.secrets.key, { set: true, env: 'RADARR_KEY', locked: false });
+	assert.equal(radarr?.values.url, 'http://10.0.0.1:7878');
+	assert.equal(sources.find((s) => s.id === 'sonarr')?.secrets.key.set, true);
+	assert.equal(sources.find((s) => s.id === 'portainer')?.configured, false);
+	// Imposée par le processus : pas modifiable depuis l'interface.
+	const locked = describeSources(SOURCES_YAML, {}, { RADARR_KEY: 'x' });
+	assert.equal(locked.find((s) => s.id === 'radarr')?.secrets.key.locked, true);
+});
+
+test('planSourceEdit écrit une clé dans .env et une référence dans le YAML', () => {
+	const plan = planSourceEdit(
+		SOURCES_YAML,
+		'radarr',
+		{ url: 'http://10.0.0.1:7878', key: 'nouvelle' },
+		{ RADARR_KEY: 'ancienne' },
+		{}
+	);
+	assert.deepEqual(plan.errors, []);
+	assert.deepEqual(plan.env, { RADARR_KEY: 'nouvelle' });
+	assert.ok(plan.text.includes('\${RADARR_KEY}'));
+	assert.ok(!plan.text.includes('nouvelle'));
+	assert.ok(plan.text.includes('# les films'), 'les commentaires restent');
+});
+
+test('une clé en clair dans le YAML passe dans .env quand on la change', () => {
+	const plan = planSourceEdit(
+		SOURCES_YAML,
+		'sonarr',
+		{ url: 'http://10.0.0.1:8989', key: 'neuve' },
+		{},
+		{}
+	);
+	assert.deepEqual(plan.env, { SONARR_KEY: 'neuve' });
+	assert.ok(plan.text.includes('\${SONARR_KEY}'));
+	assert.ok(!plan.text.includes('en-clair'));
+});
+
+test('un secret laissé vide reste inchangé, un champ optionnel vide disparaît', () => {
+	const plan = planSourceEdit(
+		SOURCES_YAML,
+		'radarr',
+		{ url: 'http://10.0.0.1:7878' },
+		{ RADARR_KEY: 'x' },
+		{}
+	);
+	assert.deepEqual(plan.errors, []);
+	assert.deepEqual(plan.env, {});
+	assert.ok(plan.text.includes('\${RADARR_KEY}'));
+	const frigate = planSourceEdit(
+		SOURCES_YAML.replace('5000 }', '5000, href: https://cam.example }'),
+		'frigate',
+		{ url: 'http://10.0.0.2:5000', href: '' },
+		{},
+		{}
+	);
+	assert.ok(!frigate.text.includes('href'));
+});
+
+test('une clé enregistrée ne part pas vers une nouvelle adresse sans être ressaisie', () => {
+	const env = { RADARR_KEY: 'secrete' };
+	const moved = { url: 'https://ailleurs.example' };
+	const plan = planSourceEdit(SOURCES_YAML, 'radarr', moved, env, {});
+	assert.equal(plan.errors[0]?.field, 'key');
+	assert.equal(plan.text, SOURCES_YAML, 'rien ne change');
+	const test1 = resolveForTest(SOURCES_YAML, 'radarr', moved, env);
+	assert.equal(test1.errors[0]?.field, 'key');
+	// Ressaisie, elle passe. Un simple changement de chemin n'est pas un déménagement.
+	assert.deepEqual(
+		planSourceEdit(SOURCES_YAML, 'radarr', { ...moved, key: 'retapee' }, env, {}).errors,
+		[]
+	);
+	assert.deepEqual(
+		planSourceEdit(SOURCES_YAML, 'radarr', { url: 'http://10.0.0.1:7878/radarr' }, env, {}).errors,
+		[]
+	);
+});
+
+test("une référence \${…} n'entre pas par l'interface : elle ferait sortir une autre clé", () => {
+	const env = { PVE_TOKEN: 'secret' };
+	const url = 'http://pirate.example/\${PVE_TOKEN}';
+	const plan = planSourceEdit(SOURCES_YAML, 'frigate', { url }, env, {});
+	assert.equal(plan.errors[0]?.field, 'url');
+	assert.equal(resolveForTest(SOURCES_YAML, 'frigate', { url }, env).errors[0]?.field, 'url');
+	const list = planSourceEdit(
+		SOURCES_YAML,
+		'portainer',
+		{ url: 'http://x.example', key: 'k', ignore: ['\${PVE_TOKEN}'] },
+		env,
+		{}
+	);
+	assert.equal(list.errors[0]?.field, 'ignore');
+	const services = applyServices(SOURCES_YAML, [
+		{ group: 'g', items: [{ name: 'A', href: 'http://x.example/\${PVE_TOKEN}' }] }
+	]);
+	assert.equal(services.errors[0]?.field, 'href');
+	// Celle déjà écrite dans le fichier reste permise.
+	const stored = SOURCES_YAML.replace('http://10.0.0.2:5000', '"${FRIGATE_URL}"');
+	assert.deepEqual(
+		planSourceEdit(stored, 'frigate', { url: '\${FRIGATE_URL}' }, { FRIGATE_URL: 'http://f' }, {})
+			.errors,
+		[]
+	);
+});
+
+test("une variable imposée ou réservée ne s'écrit pas", () => {
+	const imposed = planSourceEdit(
+		SOURCES_YAML,
+		'radarr',
+		{ url: 'http://10.0.0.1:7878', key: 'x' },
+		{},
+		{ RADARR_KEY: 'docker' }
+	);
+	assert.equal(imposed.errors[0]?.field, 'key');
+	const reserved = planSourceEdit(
+		SOURCES_YAML.replace('\${RADARR_KEY}', '\${PREEMDESK_PASSWORD}'),
+		'radarr',
+		{ url: 'http://10.0.0.1:7878', key: 'x' },
+		{},
+		{}
+	);
+	assert.equal(reserved.errors[0]?.field, 'key');
+});
+
+test('un champ obligatoire vide et une source inconnue sont refusés', () => {
+	assert.equal(
+		planSourceEdit(SOURCES_YAML, 'radarr', { url: '' }, { RADARR_KEY: 'x' }, {}).errors[0]?.field,
+		'url'
+	);
+	assert.equal(
+		planSourceEdit(SOURCES_YAML, 'portainer', { url: 'http://x' }, {}, {}).errors[0]?.field,
+		'key'
+	);
+	assert.equal(planSourceEdit(SOURCES_YAML, 'inconnue', {}, {}, {}).errors[0]?.field, 'id');
+});
+
+test('resolveForTest prend le secret enregistré quand le champ est vide', () => {
+	const { values, errors } = resolveForTest(
+		SOURCES_YAML,
+		'radarr',
+		{ url: 'http://10.0.0.1:7878' },
+		{ RADARR_KEY: 'secrete' }
+	);
+	assert.deepEqual(errors, []);
+	assert.equal(values.key, 'secrete');
+});
+
+test('removeSource retire la source et garde le reste', () => {
+	const next = removeSource(SOURCES_YAML, 'radarr');
+	assert.ok(!next.includes('radarr'));
+	assert.ok(next.includes('sonarr'));
+	assert.ok(next.includes('# ma config'));
+});
+
+test('setEnvValues garde le fichier et relit chaque valeur à l\u2019identique', () => {
+	const text = '# clés\nA=1\n\n# fin\nB=2\n';
+	const { text: next, errors } = setEnvValues(text, { A: 'neuf', C: 'ajout' });
+	assert.deepEqual(errors, []);
+	assert.ok(next.startsWith('# clés\nA=neuf\n'));
+	assert.ok(next.includes('# fin\nB=2\n'));
+	assert.equal(parseEnv(next).C, 'ajout');
+	for (const value of ['a b', 'a#b', "l'ami", 'x"y', 'a=b!c', 'user@pam!tok=1-2', '$HOME']) {
+		const result = setEnvValues('', { K: value });
+		assert.deepEqual(result.errors, [], value);
+		assert.equal(parseEnv(result.text).K, value);
+	}
+	assert.deepEqual(setEnvValues('', { K: 'a\'b"c`d' }).errors, ['K']);
+});
+
+const SERVICES_YAML = `services:
+  - group: medias # mes médias
+    items:
+      - { name: Plex, mono: PX, href: https://plex.example, severity: critique } # le mien
+      - { name: Sonarr, href: https://sonarr.example, ping: false }
+  - group: infra
+    items:
+      - { name: Proxmox, href: https://pve.example }
+serviceOrder: [Sonarr, Plex, Proxmox]
+topology:
+  nodes:
+    - { id: a, kind: guest, name: A, status: "service:Plex" }
+layouts:
+  desktop: { columns: [1fr], widgets: [] }
+`;
+
+test('applyServices garde gravité et commentaires, suit un renommage', () => {
+	const groups = describeServices(SERVICES_YAML);
+	groups[0].items[0] = { was: 'Plex', name: 'Jellyfin', mono: 'JF', href: 'https://plex.example' };
+	const { text, errors } = applyServices(SERVICES_YAML, /** @type {any} */ (groups));
+	assert.deepEqual(errors, []);
+	const after = describeServices(text);
+	assert.equal(after[0].items[0].name, 'Jellyfin');
+	assert.equal(after[0].items[0].severity, 'critique');
+	assert.equal(after[0].items[1].ping, false);
+	assert.ok(text.includes('# mes médias'));
+	assert.ok(text.includes('[ Sonarr, Jellyfin, Proxmox ]'));
+	assert.ok(text.includes('service:Jellyfin'));
+	assert.ok(!text.includes('service:Plex'));
+});
+
+test('applyServices ajoute, déplace, retire, et supprime un groupe vide', () => {
+	const groups = describeServices(SERVICES_YAML);
+	const [proxmox] = groups[1].items;
+	groups[1].items = [];
+	groups[0].items.push(proxmox);
+	groups.push({ group: 'maison', items: [{ name: 'Home', href: 'https://home.example' }] });
+	groups[0].items = groups[0].items.filter((item) => item.name !== 'Sonarr');
+	const { text, errors } = applyServices(SERVICES_YAML, groups);
+	assert.deepEqual(errors, []);
+	const after = describeServices(text);
+	assert.deepEqual(
+		after.map((g) => g.group),
+		['medias', 'maison']
+	);
+	assert.deepEqual(
+		after[0].items.map((i) => i.name),
+		['Plex', 'Proxmox']
+	);
+	assert.ok(text.includes('[ Plex, Proxmox ]'), "un service retiré quitte l'ordre manuel");
+});
+
+test('deux services de même nom sont refusés', () => {
+	const groups = [
+		{
+			group: 'g',
+			items: [
+				{ name: 'A', href: 'https://a.example' },
+				{ name: 'A', href: 'https://b.example' }
+			]
+		}
+	];
+	assert.equal(applyServices(SERVICES_YAML, groups).errors[0]?.field, 'name');
+});
+
+test('le résultat d\u2019un test ne renvoie jamais le corps de la réponse', () => {
+	assert.deepEqual(readProbe('sonarr', { status: 200, body: 'secret', ms: 12 }), {
+		ok: true,
+		message: 'connecté en 12 ms'
+	});
+	assert.equal(
+		readProbe('sonarr', { status: 401, body: 'secret', ms: 1 }).message,
+		'identifiants refusés'
+	);
+	assert.equal(readProbe('sonarr', { status: 500, body: 'secret', ms: 1 }).message, 'réponse 500');
+	assert.equal(readProbe('qbittorrent', { status: 200, body: 'Fails.', ms: 1 }).ok, false);
+	assert.equal(readProbe('qbittorrent', { status: 200, body: 'Ok.', ms: 1 }).ok, true);
+	assert.equal(readProbeError({ code: 'ECONNREFUSED' }), 'connexion refusée');
+	assert.equal(readProbeError({ code: 'DEPTH_ZERO_SELF_SIGNED_CERT' }), 'certificat refusé');
+	assert.equal(readProbeError(new Error('délai dépassé')), 'pas de réponse à temps');
+	assert.equal(readProbeError(new Error('http://secret.example refuse')), 'connexion impossible');
+});
+
+test("le bandeau s'affiche par défaut, et se masque depuis l'adresse", () => {
+	assert.equal(parseAppearance(new URLSearchParams('')).ticker, true);
+	assert.equal(parseAppearance(new URLSearchParams('ticker=0')).ticker, false);
+	// Le mode léger n'y touche pas : ce n'est pas lui qui décide de ce qui s'affiche.
+	assert.equal(appliedAppearance({ ...DEFAULTS, lightMode: true }).ticker, true);
 });

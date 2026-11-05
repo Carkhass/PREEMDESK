@@ -1,0 +1,23 @@
+import { error, json } from '@sveltejs/kit';
+import * as v from 'valibot';
+import { requireSession } from '#lib/auth/guard.server.js';
+import { deleteSource, getConfig, saveSource } from '#lib/config/load.server.js';
+import { SourceEditSchema } from '#lib/config/schema.js';
+import { sourceById } from '#lib/config/sources.js';
+
+/** Écrit ou retire une source. La réponse ne contient jamais de valeur. */
+export async function POST({ request, url, cookies }) {
+	requireSession(request, url, cookies);
+	const parsed = v.safeParse(SourceEditSchema, await request.json().catch(() => null));
+	if (!parsed.success) error(400, 'Modification invalide');
+	const { revision, id, remove, values } = parsed.output;
+	if (!sourceById(id)) error(400, 'Source inconnue');
+	if (revision !== getConfig().revision) {
+		error(409, 'La configuration a changé depuis le chargement de la page');
+	}
+	const result = remove ? deleteSource(id) : saveSource(id, values);
+	if (result.errors.length) {
+		return json({ ok: false, errors: result.errors, revision: result.revision }, { status: 422 });
+	}
+	return json({ ok: true, revision: result.revision });
+}

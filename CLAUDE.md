@@ -57,7 +57,9 @@ src/
     api/widgets/[id]/+server.js   # données d'un widget (serveur → client)
     api/version/+server.js        # révision de la config (hot-reload côté navigateur)
     api/stream/+server.js         # SSE
+    settings/+page.svelte         # sources et services, derrière le mot de passe PREEMDESK_PASSWORD de `.env`
     api/config/+server.js         # écriture du YAML : disposition, apparence, ordre des services, nœuds non surveillés ou éteints, gravités, ajouts à la topologie, rien d'autre
+    api/settings/                 # session, sources (YAML + `.env`), test de connexion, services : tout exige une session
     api/topology/+server.js       # ce que la détection propose d'ajouter à la topologie
 config/preemdesk.example.yaml     # exemple commenté (copié en preemdesk.yaml)
 docs/
@@ -122,10 +124,10 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   compactes, puis « +N ».
 - **Gravité des alertes** — Chacun établit sa propre liste : un tag par module dans le YAML (critique,
   alerte simple, info), puis dans l'interface de réglages au P3.
-- **Réglages des sources (P3)** — Page de paramètres pour ajouter et configurer ses API, services et widgets sans
+- **API et services (P3)** — Page de paramètres pour ajouter et configurer ses API, services et widgets sans
   ouvrir le YAML, qui reste la source de vérité (principe 1) : elle le réécrit en gardant les commentaires. Un test de
   connexion par source. Une clé saisie va dans `.env`, référencée par `${NOM_VAR}` ; le navigateur n'en reçoit jamais la
-  valeur, seulement « définie » ou non. Authentification obligatoire : sans elle, la page reste coupée.
+  valeur, seulement « définie » ou non. Mot de passe `PREEMDESK_PASSWORD` dans `.env` : sans lui, la page reste coupée. Fait : `/settings`.
 - **P3** — Mode édition : glisser-déposer, redimensionner, bibliothèque de widgets (dont `releases`
   en carte seule ou en onglet : la modularité est une des clés de l'interface),
   dispositions par résolution ; l'UI réécrit le YAML.
@@ -164,6 +166,9 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   terminal, sans jamais les exécuter lui-même. Modèle au choix : local (Docker), cloud gratuit, ou abonnement de l'utilisateur.
   Tempérament cyberpunk réglable, sympa sans en faire trop : « Choom, ton conteneur XXX fait un trait plat, j'ai un p'tit
   correctif preem pour toi si tu veux. »
+- **Catalogue de widgets** — Dresser la liste des services les plus utilisés sur les homelabs et fabriquer leurs cartes.
+- **Carte générée** — Pouvoir créer une carte pour tout service ajouté à la main, depuis le YAML ou les réglages. À voir si
+  c'est réalisable.
 - **Mode e-ink** — Pour liseuse ou écran à encre : noir et blanc franc, sans dégradé ni transparence ni animation,
   rafraîchissement lent et complet de la page. À valider sur un vrai écran.
 
@@ -171,8 +176,9 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
 
 - Commentaires et textes d'UI en **français** (i18n prévue en P5), identifiants en anglais.
 - Petits commits clairs ; ne jamais committer `config/preemdesk.yaml` ni `.env`.
+- Une nouvelle option de réglage rejoint le compartiment de son sujet dans le panneau, ou en ouvre un adapté.
 - Tests `node:test` pour la logique pure (config, règles d'alertes, formatage).
 - Tokens d'API **en lecture seule** quand le service le permet (Proxmox : rôle `PVEAuditor`).
-- Exposition : LAN uniquement par défaut (via Caddy) ; si exposé, derrière Cloudflare Access. Tant que
-  Preemdesk n'a pas d'authentification, quiconque l'atteint voit les images des caméras et peut modifier
-  la disposition (`PREEMDESK_READONLY=1` coupe l'écriture).
+- Exposition : LAN uniquement par défaut (via Caddy) ; si exposé, derrière Cloudflare Access. Seuls les réglages
+  des sources demandent un mot de passe : quiconque atteint le tableau de bord voit les images des caméras et peut
+  modifier la disposition (`PREEMDESK_READONLY=1` coupe l'écriture).

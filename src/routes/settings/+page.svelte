@@ -1,0 +1,432 @@
+<script>
+	import { invalidateAll } from '$app/navigation';
+	import { SOURCES } from '#lib/config/sources.js';
+	import Background from '#lib/theme/Background.svelte';
+	import { cardVars } from '#lib/theme/appearance.js';
+	import { themeVars } from '#lib/theme/themes.js';
+	import Panel from '#lib/ui/Panel.svelte';
+	import ServiceForm from '#lib/ui/settings/ServiceForm.svelte';
+	import SourceForm from '#lib/ui/settings/SourceForm.svelte';
+
+	let { data } = $props();
+
+	const rootStyle = $derived(
+		`${themeVars(data.appearance.theme)};${cardVars(data.appearance)};--glow:${data.appearance.glowLevel / 100}`
+	);
+
+	let tab = $state(/** @type {'sources' | 'services'} */ ('sources'));
+	/** Une seule fiche ouverte à la fois : la page reste lisible. */
+	let opened = $state(/** @type {string | null} */ (null));
+	/** @param {string} id */
+	const toggle = (id) => (opened = opened === id ? null : id);
+
+	let password = $state('');
+	let loginMessage = $state('');
+	let busy = $state(false);
+
+	/** @param {SubmitEvent} event */
+	async function login(event) {
+		event.preventDefault();
+		busy = true;
+		loginMessage = '';
+		const response = await fetch('/api/settings/session', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ password })
+		}).catch(() => null);
+		const result = await response?.json().catch(() => null);
+		password = '';
+		busy = false;
+		if (result?.ok) await invalidateAll();
+		else loginMessage = result?.message ?? 'Connexion impossible.';
+	}
+
+	async function logout() {
+		await fetch('/api/settings/session', { method: 'DELETE' }).catch(() => {});
+		opened = null;
+		await invalidateAll();
+	}
+
+	const sourceStates = $derived(
+		new Map((data.state === 'open' ? data.sources : []).map((source) => [source.id, source]))
+	);
+	const sourceGroups = $derived(
+		[...new Set(SOURCES.map((source) => source.group))].map((group) => ({
+			group,
+			sources: SOURCES.filter((source) => source.group === group)
+		}))
+	);
+	const services = $derived(data.state === 'open' ? data.services : []);
+	const serviceCount = $derived(services.reduce((sum, group) => sum + group.items.length, 0));
+	const configuredCount = $derived(
+		[...sourceStates.values()].filter((source) => source.configured).length
+	);
+
+	/** @param {unknown} url */
+	function hostOf(url) {
+		try {
+			return new URL(String(url)).host;
+		} catch {
+			return String(url ?? '');
+		}
+	}
+</script>
+
+<svelte:head>
+	<title>API et services · {data.title} · Preemdesk</title>
+</svelte:head>
+
+<div class="page" class:still={!data.appearance.animations} style={rootStyle}>
+	<Background
+		theme={data.appearance.theme}
+		background={data.appearance.background}
+		horizon={data.appearance.horizon}
+		scanlines={data.appearance.scanlines}
+	/>
+
+	<!-- Le fond reste, mais du texte et des formulaires passent devant : il ne doit pas gêner leur lecture. -->
+	<div class="veil"></div>
+
+	<div class="wrap">
+		<header class="top">
+			<h1 class="cw-tag">API ET SERVICES</h1>
+			<div class="ml-auto cw-chain">
+				{#if data.state === 'open'}
+					<button type="button" class="cmd cw-chain-item" onclick={logout}>SE DÉCONNECTER</button>
+				{/if}
+				<a class="cmd cw-chain-item" href="/" data-sveltekit-reload>← TABLEAU DE BORD</a>
+			</div>
+		</header>
+
+		{#if data.state === 'readonly'}
+			<Panel tag="LECTURE SEULE">
+				<p class="text">
+					L'écriture de la configuration est coupée : <code>PREEMDESK_READONLY</code> est posé, ou aucun
+					fichier de configuration n'existe.
+				</p>
+			</Panel>
+		{:else if data.state === 'unset'}
+			<Panel tag="MOT DE PASSE REQUIS">
+				<p class="text">
+					Cette page manipule tes clés d'API : elle reste fermée tant qu'aucun mot de passe n'est
+					défini. Ajoute cette ligne à ton fichier <code>.env</code>, puis recharge la page.
+				</p>
+				<pre class="code font-mono">PREEMDESK_PASSWORD=ton-mot-de-passe</pre>
+			</Panel>
+		{:else if data.state === 'login'}
+			<div class="narrow">
+				<Panel tag="ACCÈS">
+					<form class="login" onsubmit={login}>
+						<label class="field">
+							<span class="label">Mot de passe</span>
+							<!-- svelte-ignore a11y_autofocus -->
+							<input
+								class="input font-mono"
+								type="password"
+								autocomplete="current-password"
+								autofocus
+								required
+								bind:value={password}
+							/>
+						</label>
+						<div class="login-foot">
+							<p class="message" role="status">{loginMessage}</p>
+							<div class="cw-chain">
+								<button type="submit" class="cmd save cw-chain-item" disabled={busy || !password}
+									>ENTRER</button
+								>
+							</div>
+						</div>
+					</form>
+				</Panel>
+			</div>
+		{:else}
+			<div class="cw-chain" role="group" aria-label="Rubrique">
+				<button
+					type="button"
+					class="cmd cw-chain-item"
+					aria-pressed={tab === 'sources'}
+					onclick={() => ((tab = 'sources'), (opened = null))}
+					>API · {configuredCount}/{SOURCES.length}</button
+				>
+				<button
+					type="button"
+					class="cmd cw-chain-item"
+					aria-pressed={tab === 'services'}
+					onclick={() => ((tab = 'services'), (opened = null))}>SERVICES · {serviceCount}</button
+				>
+			</div>
+
+			{#if tab === 'sources'}
+				<p class="intro">
+					Le YAML reste la référence : ce que tu enregistres ici s'y écrit, en gardant ses
+					commentaires. Les clés vont dans <code>.env</code> et ne reviennent jamais jusqu'à cette page.
+				</p>
+				<div class="grid">
+					{#each sourceGroups as { group, sources } (group)}
+						<Panel tag={group.toUpperCase()}>
+							<ul class="rows">
+								{#each sources as source (source.id)}
+									{@const state = sourceStates.get(source.id)}
+									<li>
+										<button
+											type="button"
+											class="row"
+											aria-expanded={opened === source.id}
+											onclick={() => toggle(source.id)}
+										>
+											<span
+												class="cw-dot"
+												style="--dot:{state?.configured
+													? 'var(--color-green)'
+													: 'var(--color-line)'}"
+											></span>
+											<span class="row-name">{source.name}</span>
+											<span class="row-note font-mono">
+												{state?.configured
+													? hostOf(state.values.url) || 'configurée'
+													: 'non configurée'}
+											</span>
+										</button>
+										{#if opened === source.id && state}
+											<SourceForm
+												{source}
+												{state}
+												revision={data.revision}
+												onclose={() => (opened = null)}
+											/>
+										{/if}
+									</li>
+								{/each}
+							</ul>
+						</Panel>
+					{/each}
+				</div>
+			{:else}
+				<p class="intro">
+					Les services de la carte Services. Chacun est surveillé à son adresse, sauf indication
+					contraire.
+				</p>
+				<div class="cw-chain">
+					<button
+						type="button"
+						class="cmd cw-chain-item"
+						aria-expanded={opened === 'new'}
+						onclick={() => toggle('new')}>+ AJOUTER UN SERVICE</button
+					>
+				</div>
+				{#if opened === 'new'}
+					<div class="new">
+						<Panel tag="NOUVEAU SERVICE">
+							<ServiceForm
+								groups={services}
+								revision={data.revision}
+								onclose={() => (opened = null)}
+							/>
+						</Panel>
+					</div>
+				{/if}
+				<div class="grid">
+					{#each services as group (group.group)}
+						<Panel tag={group.group.toUpperCase()}>
+							<ul class="rows">
+								{#each group.items as item (item.name)}
+									<li>
+										<button
+											type="button"
+											class="row"
+											aria-expanded={opened === item.name}
+											onclick={() => toggle(item.name)}
+										>
+											<span class="row-name">{item.name}</span>
+											<span class="row-note font-mono">{hostOf(item.href)}</span>
+										</button>
+										{#if opened === item.name}
+											<ServiceForm
+												groups={services}
+												{item}
+												groupName={group.group}
+												revision={data.revision}
+												onclose={() => (opened = null)}
+											/>
+										{/if}
+									</li>
+								{/each}
+							</ul>
+						</Panel>
+					{/each}
+				</div>
+				{#if !services.length}
+					<p class="text">Aucun service pour l'instant.</p>
+				{/if}
+			{/if}
+		{/if}
+	</div>
+</div>
+
+<style>
+	.page {
+		position: relative;
+		min-height: 100dvh;
+	}
+	.veil {
+		position: fixed;
+		inset: 0;
+		background: rgb(0 0 0 / 0.65);
+	}
+	.wrap {
+		position: relative;
+		z-index: 1;
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		max-width: 88rem;
+		margin-inline: auto;
+		padding: 1.25rem;
+	}
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.75rem;
+	}
+	.new {
+		width: min(40rem, 100%);
+	}
+	.narrow {
+		width: min(26rem, 100%);
+		margin: 12vh auto 0;
+	}
+	.grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+		align-items: start;
+		gap: 1rem;
+	}
+	.intro {
+		max-width: 62ch;
+		margin: 0;
+		color: var(--color-ink);
+		font-size: 0.95rem;
+	}
+	.text {
+		margin: 0;
+		color: var(--color-ink);
+	}
+	code,
+	.code {
+		color: var(--acc);
+		font-family: var(--font-mono);
+		font-size: 0.85em;
+	}
+	.code {
+		margin: 0;
+		padding: 0.6rem 0.8rem;
+		overflow-x: auto;
+		background: #000;
+	}
+	.rows {
+		display: flex;
+		flex-direction: column;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.rows li + li {
+		border-top: 1px solid var(--color-line-soft);
+	}
+	.row {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		width: 100%;
+		min-height: var(--hit);
+		padding: 0 0.3rem;
+		color: var(--color-bright);
+		text-align: left;
+	}
+	.row:hover,
+	.row[aria-expanded='true'] {
+		background: rgb(255 255 255 / 0.07);
+	}
+	.row-name {
+		flex: none;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+	}
+	.row-note {
+		overflow: hidden;
+		margin-left: auto;
+		color: var(--color-label);
+		font-size: 0.72rem;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.login {
+		display: flex;
+		flex-direction: column;
+		gap: 0.8rem;
+	}
+	.login-foot {
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 0.8rem;
+	}
+	.message {
+		flex: 1;
+		margin: 0;
+		color: var(--color-red);
+		font-family: var(--font-mono);
+		font-size: 0.75rem;
+	}
+	.field {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+	}
+	.label {
+		color: var(--color-label);
+		font-family: var(--font-mono);
+		font-size: 0.72rem;
+	}
+	.input {
+		min-height: var(--hit);
+		padding: 0 0.6rem;
+		border: 1px solid var(--color-line);
+		background: #000;
+		color: var(--color-bright);
+		font-size: 0.85rem;
+	}
+	.input:focus-visible {
+		border-color: var(--acc);
+		outline: 1px solid var(--acc);
+	}
+	.cmd {
+		min-height: 2.2rem;
+		background: rgb(255 255 255 / 0.13);
+		color: var(--color-bright);
+		font-size: 0.72rem;
+	}
+	.cmd:hover:not(:disabled) {
+		background: rgb(255 255 255 / 0.2);
+		color: #fff;
+	}
+	.cmd:disabled {
+		opacity: 0.45;
+		cursor: default;
+	}
+	.cmd[aria-pressed='true'],
+	.cmd[aria-pressed='true']:hover,
+	.save,
+	.save:hover:not(:disabled) {
+		background: var(--acc-fill);
+		color: #000;
+		font-weight: 700;
+	}
+	@media (pointer: coarse) {
+		.cmd {
+			min-height: 44px;
+		}
+	}
+</style>
