@@ -19,6 +19,7 @@ import {
 import { DEFAULTS, appearanceQuery, cardVars, parseAppearance } from '#lib/theme/appearance.js';
 import { accentFill, retroCity, retroStars, themeVars, THEMES } from '#lib/theme/themes.js';
 import { scramble } from '#lib/fx/decode.js';
+import { keyframesStyle, motionKeyframes, pathPoints } from '#lib/fx/path-motion.js';
 import {
 	gridColumns,
 	groupRows,
@@ -2824,4 +2825,47 @@ test('fitSheet pose le desk entier sous la barre, sans jamais l’agrandir', () 
 	assert.ok(1500 * tall.scale <= 1080 - 64 - 24 + 0.001);
 	// Un petit desk garde sa taille.
 	assert.equal(fitSheet({ width: 800, height: 400 }, screen, 64, 12).scale, 1);
+});
+
+test('pathPoints suit les segments droits et courbes', () => {
+	assert.deepEqual(pathPoints('M0.0 100.0L100.0 0.0L200.0 50.0'), [
+		[0, 100],
+		[100, 0],
+		[200, 50]
+	]);
+	// Une courbe se découpe et finit exactement à son point d'arrivée.
+	const curve = pathPoints('M0 0C50 0 50 100 100 100L120 100');
+	assert.ok(curve.length > 6);
+	assert.deepEqual(curve[0], [0, 0]);
+	assert.deepEqual(curve.at(-2), [100, 100]);
+	assert.deepEqual(curve.at(-1), [120, 100]);
+	// Un tracé illisible ne produit rien plutôt que des NaN.
+	assert.deepEqual(pathPoints('M0 xL10 10'), []);
+	assert.deepEqual(pathPoints('C0 0 1 1 2 2'), []);
+	assert.deepEqual(pathPoints(''), []);
+});
+
+test('motionKeyframes garde une vitesse constante', () => {
+	// 30 px puis 10 px : le point intermédiaire tombe aux trois quarts du temps.
+	assert.equal(
+		motionKeyframes('a', 'M0.0 0.0L30.0 0.0L40.0 0.0'),
+		'@keyframes a{0.000%{transform:translate(0.0px,0.0px)}75.000%{transform:translate(30.0px,0.0px)}100.000%{transform:translate(40.0px,0.0px)}}'
+	);
+});
+
+test('motionKeyframes fait attendre au bout quand le trajet finit plus tôt', () => {
+	const rule = motionKeyframes('a', 'M0 0L10 0', 25);
+	assert.ok(rule.includes('25.000%{transform:translate(10.0px,0.0px)}'));
+	assert.ok(rule.endsWith('100%{transform:translate(10.0px,0.0px)}}'));
+});
+
+test('motionKeyframes ne produit rien pour un tracé sans longueur', () => {
+	assert.equal(motionKeyframes('a', ''), '');
+	assert.equal(motionKeyframes('a', 'M5 5L5 5'), '');
+	assert.ok(!motionKeyframes('a', 'M0 0L1 1').includes('NaN'));
+});
+
+test('keyframesStyle ignore les règles vides', () => {
+	assert.equal(keyframesStyle(['', '']), '');
+	assert.equal(keyframesStyle(['@keyframes a{}', '']), '<style>@keyframes a{}</style>');
 });

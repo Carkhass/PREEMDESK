@@ -1,5 +1,6 @@
 <script>
 	import { glitchCard } from '#lib/fx/glitch.js';
+	import { keyframesStyle, motionKeyframes } from '#lib/fx/path-motion.js';
 	import Panel from '#lib/ui/Panel.svelte';
 	import { layoutColumns, lensLinks } from './layout.js';
 	import { linkTip, litNodes, overview } from './overview.js';
@@ -190,6 +191,18 @@
 			: node.state === 'off' || node.unwatched
 				? 'var(--color-label)'
 				: (NODE_COLORS[node.kind] ?? 'var(--color-line)');
+	const uid = $props.id();
+	/** @param {number} i */
+	const motionName = (i) => `packet-${uid}-${i}`;
+	const packetStyle = $derived(
+		keyframesStyle(
+			routes.map((route, i) =>
+				route.packets.count || route.packetsBack.count
+					? motionKeyframes(motionName(i), route.d)
+					: ''
+			)
+		)
+	);
 	const anyMeasured = $derived(links.some((/** @type {any} */ l) => l.rate != null));
 	/** Ce que dit l'épaisseur d'un trait, et où trouver les chiffres. */
 	const legendNote = $derived(
@@ -268,6 +281,7 @@
 						{/each}
 					</svg>
 
+					{@html packetStyle}
 					{#each routes as route, i (i)}
 						{#each { length: route.packets.count } as _, p (p)}
 							<span
@@ -275,7 +289,7 @@
 								class:small={route.packets.small}
 								class:dim={!isLit(route)}
 								aria-hidden="true"
-								style="offset-path:path('{route.d}');--pc:{kindOf(route.kind)
+								style="--motion:{motionName(i)};--pc:{kindOf(route.kind)
 									.color};animation-duration:{route.packets.seconds.toFixed(2)}s;animation-delay:{(
 									(p / route.packets.count) *
 									route.packets.seconds
@@ -288,7 +302,7 @@
 								class:small={route.packetsBack.small}
 								class:dim={!isLit(route)}
 								aria-hidden="true"
-								style="offset-path:path('{route.d}');--pc:{kindOf(route.kind)
+								style="--motion:{motionName(i)};--pc:{kindOf(route.kind)
 									.color};animation-duration:{route.packetsBack.seconds.toFixed(
 									2
 								)}s;animation-delay:{(
@@ -452,9 +466,10 @@
 				color-mix(in srgb, var(--pc) min(100%, 100% * var(--glow)), transparent)
 		);
 		opacity: 0;
-		offset-anchor: center;
-		offset-rotate: 0deg;
-		animation: packet linear infinite;
+		translate: -50% -50%;
+		animation-name: var(--motion), packet-fade;
+		animation-timing-function: linear;
+		animation-iteration-count: infinite;
 	}
 	.packet.small {
 		width: 4px;
@@ -465,18 +480,14 @@
 				color-mix(in srgb, var(--pc) min(100%, 100% * var(--glow)), transparent)
 		);
 	}
-	@keyframes packet {
-		0% {
-			offset-distance: 0%;
+	@keyframes packet-fade {
+		0%,
+		100% {
 			opacity: 0;
 		}
 		8%,
 		92% {
 			opacity: 1;
-		}
-		100% {
-			offset-distance: 100%;
-			opacity: 0;
 		}
 	}
 	/* La colonne laisse passer le pointeur : un trait qui la traverse reste survolable. */

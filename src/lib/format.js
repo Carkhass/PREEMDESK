@@ -44,7 +44,7 @@ export function barWidth(value) {
 }
 
 /**
- * Tracé d'une courbe en pixels, pour qu'un élément la suive (`offset-path`). Valeurs 0–100.
+ * Tracé d'une courbe en pixels, pour qu'un élément la suive (`motionKeyframes`). Valeurs 0–100.
  * @param {unknown[]} values
  * @param {number} width
  * @param {number} height

@@ -1,5 +1,6 @@
 <script>
 	import { curvePath, percent, polylinePoints } from '#lib/format.js';
+	import { keyframesStyle, motionKeyframes } from '#lib/fx/path-motion.js';
 	import { glitchCard } from '#lib/fx/glitch.js';
 	import { applyAppearance } from '#lib/theme/apply.js';
 	import CardMenu from '#lib/ui/CardMenu.svelte';
@@ -76,6 +77,9 @@
 	const COMET_GAP_S = 0.022;
 	/** Le passage d'une courbe, pause comprise. Le tour complet en découle, voir @keyframes comet. */
 	const COMET_TURN_S = 11;
+	/** Part du tour où la comète traverse sa courbe. Même valeur que @keyframes comet-fade. */
+	const COMET_TRAVEL = 26.7;
+	const uid = $props.id();
 	/** @type {HTMLElement | undefined} */
 	let plot = $state();
 	let plotSize = $state({ width: 0, height: 0 });
@@ -96,9 +100,13 @@
 					{ key: 'io', color: 'var(--d3)', values: data.io }
 				].map((curve) => ({
 					...curve,
-					path: curvePath(curve.values, plotSize.width, plotSize.height)
+					path: curvePath(curve.values, plotSize.width, plotSize.height),
+					motion: `comet-${uid}-${curve.key}`
 				}))
 			: []
+	);
+	const cometStyle = $derived(
+		keyframesStyle(comets.map((c) => motionKeyframes(c.motion, c.path, COMET_TRAVEL)))
 	);
 
 	/** @param {PointerEvent} event */
@@ -208,13 +216,10 @@
 			/>
 		</svg>
 		{#if hovered === null}
+			{@html cometStyle}
 			{#each comets as comet, turn (comet.key)}
 				{#if comet.path}
-					<div
-						class="comet"
-						aria-hidden="true"
-						style="--path:path('{comet.path}');--c:{comet.color}"
-					>
+					<div class="comet" aria-hidden="true" style="--motion:{comet.motion};--c:{comet.color}">
 						{#each { length: COMET_DOTS } as _, i (i)}
 							<span
 								style="--size:{5 - (i * 3) / COMET_DOTS}px;--fade:{1 -
@@ -388,15 +393,14 @@
 				color-mix(in srgb, var(--c) min(100%, 100% * var(--glow)), transparent)
 		);
 		opacity: 0;
-		offset-path: var(--path);
-		offset-anchor: center;
-		offset-rotate: 0deg;
-		animation: comet linear infinite;
+		translate: -50% -50%;
+		animation-name: var(--motion), comet-fade;
+		animation-timing-function: linear;
+		animation-iteration-count: infinite;
 	}
 	/* Sur trois courbes, un tiers du tour : elle traverse la sienne, marque une pause, et passe la main. */
-	@keyframes comet {
+	@keyframes comet-fade {
 		0% {
-			offset-distance: 0%;
 			opacity: 0;
 		}
 		1%,
@@ -404,11 +408,9 @@
 			opacity: var(--fade);
 		}
 		26.7% {
-			offset-distance: 100%;
 			opacity: 0;
 		}
 		100% {
-			offset-distance: 100%;
 			opacity: 0;
 		}
 	}
