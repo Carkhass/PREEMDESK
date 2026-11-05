@@ -3,6 +3,27 @@
 
 	/** @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading' }} */
 	let { data, status } = $props();
+
+	/** Charger l'image un peu avant qu'elle n'arrive à l'écran, pour ne pas la voir vieillie. */
+	const NEAR_SCREEN = '200px';
+	/** @type {HTMLElement | undefined} */
+	let grid = $state();
+	let onScreen = $state(true);
+	$effect(() => {
+		if (!grid) return;
+		const observer = new IntersectionObserver(([entry]) => (onScreen = entry.isIntersecting), {
+			rootMargin: NEAR_SCREEN
+		});
+		observer.observe(grid);
+		return () => observer.disconnect();
+	});
+	/** @type {unknown} */
+	let lastShot;
+	/** Hors écran, l'image garde son adresse : le navigateur ne la retélécharge pas. */
+	const shot = $derived.by(() => {
+		if (onScreen) lastShot = data?.updated;
+		return lastShot;
+	});
 </script>
 
 <Panel
@@ -15,7 +36,7 @@
 		<a class="live font-mono text-[.7rem]" href={data.href}>LIVE →</a>
 	{/snippet}
 
-	<div class="grid min-h-32 flex-1 grid-cols-2 gap-2">
+	<div bind:this={grid} class="grid min-h-32 flex-1 grid-cols-2 gap-2">
 		{#each data.cams as cam (cam.name)}
 			<div class="cam cw-halo font-mono" style="--halo:var(--sec)" data-search>
 				<span class="absolute top-1.5 left-2 text-micro text-sec">{cam.name}</span>
@@ -25,8 +46,9 @@
 				{#if cam.id}
 					<img
 						class="shot"
-						src="/api/cameras/{encodeURIComponent(cam.id)}?t={data.updated}"
+						src="/api/cameras/{encodeURIComponent(cam.id)}?t={shot}"
 						alt="Dernière image de {cam.name}"
+						loading="lazy"
 					/>
 				{/if}
 				<span class="caption absolute bottom-1.5 left-2 text-micro text-bright"
