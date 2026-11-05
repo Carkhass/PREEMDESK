@@ -77,7 +77,7 @@
 		<h2 class="cw-tag">TOPOLOGIE</h2>
 		<button
 			type="button"
-			class="cw-card-action"
+			class="close cw-card-action"
 			popovertarget="edit-topology"
 			popovertargetaction="hide">FERMER</button
 		>
@@ -86,7 +86,7 @@
 		Lit les sources déjà configurées (Proxmox, Cloudflare, Caddy, AdGuard, Portainer, Frigate) et
 		propose ce qui manque au YAML. Les liens que ces sources ne connaissent pas restent à déclarer.
 	</p>
-	<button type="button" class="cmd" disabled={loading} onclick={detect}
+	<button type="button" class="cmd cw-card-action" disabled={loading} onclick={detect}
 		>{loading ? 'DÉTECTION…' : 'DÉTECTER LA TOPOLOGIE'}</button
 	>
 
@@ -121,7 +121,7 @@
 				{/each}
 			{/if}
 		</div>
-		<button type="button" class="cmd save" disabled={saving || !count} onclick={save}
+		<button type="button" class="cmd save cw-card-action" disabled={saving || !count} onclick={save}
 			>AJOUTER {count} ÉLÉMENT{count > 1 ? 'S' : ''} AU YAML</button
 		>
 	{/if}
@@ -150,6 +150,15 @@
 		gap: 1rem;
 		margin-bottom: 0.6rem;
 	}
+	.close {
+		min-height: 2.2rem;
+		background: rgb(255 255 255 / 0.13);
+		color: var(--color-bright);
+		font-size: 0.72rem;
+	}
+	.close:hover:not(:disabled) {
+		background: rgb(255 255 255 / 0.2);
+	}
 	.note {
 		margin: 0 0 0.6rem;
 		color: var(--color-label);
@@ -159,24 +168,22 @@
 		width: 100%;
 		min-height: max(2.25rem, 32px);
 		margin-bottom: 0.6rem;
-		border: 1px solid var(--color-line);
-		background: #000;
+		background: rgb(255 255 255 / 0.13);
 		color: var(--color-bright);
-		font: inherit;
-		font-weight: 700;
-		letter-spacing: 0.08em;
+		font-size: 0.72rem;
 		cursor: pointer;
 	}
 	.cmd:hover:not(:disabled) {
-		border-color: var(--acc);
+		background: rgb(255 255 255 / 0.2);
 	}
 	.cmd:disabled {
-		color: var(--color-label);
 		cursor: default;
 	}
-	.save {
+	.save,
+	.save:hover:not(:disabled) {
 		background: var(--acc-fill);
 		color: #000;
+		font-weight: 700;
 	}
 	h3 {
 		margin: 0.5rem 0 0.2rem;

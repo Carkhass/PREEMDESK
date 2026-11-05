@@ -71,20 +71,22 @@
 				<span>{TAB_LABELS[type]}</span>
 			</label>
 			{#if chosen}
-				<button
-					type="button"
-					class="cmd arrow"
-					disabled={position === 0}
-					aria-label="Avancer {TAB_LABELS[type]}"
-					onclick={() => onmove(type, -1)}>←</button
-				>
-				<button
-					type="button"
-					class="cmd arrow"
-					disabled={position === tabs.length - 1}
-					aria-label="Reculer {TAB_LABELS[type]}"
-					onclick={() => onmove(type, 1)}>→</button
-				>
+				<div class="cw-chain">
+					<button
+						type="button"
+						class="arrow cw-chain-item"
+						disabled={position === 0}
+						aria-label="Avancer {TAB_LABELS[type]}"
+						onclick={() => onmove(type, -1)}>←</button
+					>
+					<button
+						type="button"
+						class="arrow cw-chain-item"
+						disabled={position === tabs.length - 1}
+						aria-label="Reculer {TAB_LABELS[type]}"
+						onclick={() => onmove(type, 1)}>→</button
+					>
+				</div>
 			{/if}
 		</div>
 	{/each}
@@ -132,26 +134,18 @@
 		height: 1rem;
 		accent-color: var(--acc);
 	}
-	.cmd {
-		min-height: 2rem;
-		border: 1px solid var(--color-line);
-		background: #000;
-		color: var(--color-bright);
-		font: inherit;
-		font-weight: 700;
-	}
-	.cmd:hover:not(:disabled) {
-		border-color: var(--acc);
-	}
-	.cmd:disabled {
-		color: var(--color-label);
-	}
 	.arrow {
-		min-width: 2rem;
-		padding: 0;
+		min-width: 2.4rem;
+		min-height: 2rem;
+		justify-content: center;
+		padding-inline: 0.5rem;
+		color: var(--color-bright);
+	}
+	.arrow:disabled {
+		opacity: 0.45;
+		cursor: default;
 	}
 	@media (pointer: coarse) {
-		.cmd,
 		.arrow {
 			min-width: 44px;
 			min-height: 44px;

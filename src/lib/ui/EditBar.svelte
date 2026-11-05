@@ -71,49 +71,67 @@
 >
 	<strong class="title">MODE ÉDITION</strong>
 
-	<button type="button" class="cmd" popovertarget="edit-desks">DESKS</button>
+	<div class="cw-chain">
+		<button type="button" class="cmd cw-chain-item" popovertarget="edit-desks">DESKS</button>
+	</div>
 
-	<div class="group" role="group" aria-label="Disposition à modifier">
+	<div class="cw-chain" role="group" aria-label="Disposition à modifier">
 		<button
 			type="button"
-			class="cw-card-action"
+			class="cmd cw-chain-item"
 			aria-pressed={scope === 'desktop'}
 			onclick={() => onscope('desktop')}>BUREAU</button
 		>
 		<button
 			type="button"
-			class="cw-card-action"
+			class="cmd cw-chain-item"
 			aria-pressed={scope === 'wide'}
 			onclick={() => onscope('wide')}>GRAND ÉCRAN</button
 		>
 	</div>
 
-	<div class="group" role="group" aria-label="Colonnes">
-		<button type="button" class="cmd" disabled={!canRemoveColumn} onclick={onremovecolumn}
-			>− COLONNE</button
+	<div class="cw-chain" role="group" aria-label="Colonnes">
+		<button
+			type="button"
+			class="cmd cw-chain-item"
+			disabled={!canRemoveColumn}
+			onclick={onremovecolumn}>− COLONNE</button
 		>
-		<button type="button" class="cmd" disabled={!canAddColumn} onclick={onaddcolumn}
+		<button type="button" class="cmd cw-chain-item" disabled={!canAddColumn} onclick={onaddcolumn}
 			>+ COLONNE</button
 		>
 	</div>
 
-	<button type="button" class="cmd" popovertarget="edit-library">BIBLIOTHÈQUE</button>
-	<button type="button" class="cmd" popovertarget="edit-topology">TOPOLOGIE</button>
+	<div class="cw-chain">
+		<button type="button" class="cmd cw-chain-item" popovertarget="edit-library"
+			>BIBLIOTHÈQUE</button
+		>
+		<button type="button" class="cmd cw-chain-item" popovertarget="edit-topology">TOPOLOGIE</button>
+	</div>
 
 	<p class="message" role="status">{message}</p>
 
-	<button type="button" class="cmd" disabled={saving} onclick={oncancel}>ANNULER</button>
-	<button type="button" class="cmd save" disabled={saving} onclick={onsave}>
-		{saving ? 'ÉCRITURE…' : 'ENREGISTRER'}
-	</button>
+	<div class="cw-chain">
+		<button type="button" class="cmd cw-chain-item" disabled={saving} onclick={oncancel}
+			>ANNULER</button
+		>
+		<button type="button" class="cmd save cw-chain-item" disabled={saving} onclick={onsave}>
+			{saving ? 'ÉCRITURE…' : 'ENREGISTRER'}
+		</button>
+	</div>
 </div>
 
 <div id="edit-desks" popover class="library font-mono" role="dialog" aria-label="Desks">
 	<div class="group">
 		<strong class="title">DESKS</strong>
-		<button type="button" class="cmd close" popovertarget="edit-desks" popovertargetaction="hide"
-			>FERMER</button
-		>
+		<div class="close cw-chain">
+			<button
+				type="button"
+				class="cmd cw-chain-item"
+				popovertarget="edit-desks"
+				popovertargetaction="hide">FERMER</button
+			>
+		</div>
 	</div>
 	<div class="body">
 		{#each desks as desk, i (desk.id)}
@@ -127,49 +145,60 @@
 					onchange={(e) => onrenamedesk(i, e.currentTarget.value)}
 				/>
 				{#if i > 0}
-					<button
-						type="button"
-						class="cmd arrow"
-						disabled={i === 1}
-						aria-label="Avancer {desk.name}"
-						onclick={() => onmovedesk(i, -1)}>↑</button
-					>
-					<button
-						type="button"
-						class="cmd arrow"
-						disabled={i === desks.length - 1}
-						aria-label="Reculer {desk.name}"
-						onclick={() => onmovedesk(i, 1)}>↓</button
-					>
-					<button
-						type="button"
-						class="cmd arrow"
-						aria-label="Supprimer {desk.name}"
-						onclick={() => onremovedesk(i)}>✕</button
-					>
+					<div class="cw-chain">
+						<button
+							type="button"
+							class="cmd arrow cw-chain-item"
+							disabled={i === 1}
+							aria-label="Avancer {desk.name}"
+							onclick={() => onmovedesk(i, -1)}>↑</button
+						>
+						<button
+							type="button"
+							class="cmd arrow cw-chain-item"
+							disabled={i === desks.length - 1}
+							aria-label="Reculer {desk.name}"
+							onclick={() => onmovedesk(i, 1)}>↓</button
+						>
+						<button
+							type="button"
+							class="cmd arrow cw-chain-item"
+							aria-label="Supprimer {desk.name}"
+							onclick={() => onremovedesk(i)}>✕</button
+						>
+					</div>
 				{/if}
 			</div>
 		{/each}
 		<p class="note">
 			Le premier desk reste en tête. Annuler rétablit tout : rien n'est écrit avant ENREGISTRER.
 		</p>
-		<button type="button" class="cmd" onclick={onadddesk}>+ AJOUTER UN DESK</button>
+		<div class="cw-chain">
+			<button type="button" class="cmd cw-chain-item" onclick={onadddesk}>+ AJOUTER UN DESK</button>
+		</div>
 	</div>
 </div>
 
 <div id="edit-library" popover class="library font-mono" role="dialog" aria-label="Bibliothèque">
-	<div class="group" role="group" aria-label="Rubriques">
-		{#each TABS as item (item.id)}
+	<div class="group">
+		<div class="cw-chain" role="group" aria-label="Rubriques">
+			{#each TABS as item (item.id)}
+				<button
+					type="button"
+					class="cmd cw-chain-item"
+					aria-pressed={tab === item.id}
+					onclick={() => (tab = item.id)}>{item.label}</button
+				>
+			{/each}
+		</div>
+		<div class="close cw-chain">
 			<button
 				type="button"
-				class="cw-card-action"
-				aria-pressed={tab === item.id}
-				onclick={() => (tab = item.id)}>{item.label}</button
+				class="cmd cw-chain-item"
+				popovertarget="edit-library"
+				popovertargetaction="hide">FERMER</button
 			>
-		{/each}
-		<button type="button" class="cmd close" popovertarget="edit-library" popovertargetaction="hide"
-			>FERMER</button
-		>
+		</div>
 	</div>
 
 	<div class="body">
@@ -179,7 +208,9 @@
 					<span class="grow-1"
 						><span class="name">{item.title}</span><span class="note">{item.note}</span></span
 					>
-					<button type="button" class="cmd" onclick={item.onadd}>AJOUTER</button>
+					<div class="cw-chain">
+						<button type="button" class="cmd cw-chain-item" onclick={item.onadd}>AJOUTER</button>
+					</div>
 				</div>
 			{:else}
 				<p class="note">Toutes les cartes sont déjà sur le tableau.</p>
@@ -189,20 +220,22 @@
 			{#each mobile as item, i (item.type)}
 				<div class="row">
 					<span class="name grow-1">{item.title}</span>
-					<button
-						type="button"
-						class="cmd arrow"
-						disabled={i === 0}
-						aria-label="Monter {item.title}"
-						onclick={() => onmobile(item.type, -1)}>↑</button
-					>
-					<button
-						type="button"
-						class="cmd arrow"
-						disabled={i === mobile.length - 1}
-						aria-label="Descendre {item.title}"
-						onclick={() => onmobile(item.type, 1)}>↓</button
-					>
+					<div class="cw-chain">
+						<button
+							type="button"
+							class="cmd arrow cw-chain-item"
+							disabled={i === 0}
+							aria-label="Monter {item.title}"
+							onclick={() => onmobile(item.type, -1)}>↑</button
+						>
+						<button
+							type="button"
+							class="cmd arrow cw-chain-item"
+							disabled={i === mobile.length - 1}
+							aria-label="Descendre {item.title}"
+							onclick={() => onmobile(item.type, 1)}>↓</button
+						>
+					</div>
 				</div>
 			{/each}
 		{:else}
@@ -268,31 +301,39 @@
 		margin: 0;
 		color: var(--color-bright);
 	}
+	/* La forme des desks de l'en-tête : sur fond noir, une chaîne de carte manquerait de présence. */
 	.cmd {
-		min-height: var(--hit);
-		padding: 0 0.8rem;
-		border: 1px solid var(--color-line);
-		background: #000;
+		min-height: 2.2rem;
+		background: rgb(255 255 255 / 0.13);
 		color: var(--color-bright);
-		font-size: 0.75rem;
-		font-weight: 700;
-		letter-spacing: 0.08em;
+		font-size: 0.72rem;
 	}
 	.cmd:hover:not(:disabled) {
-		border-color: var(--acc);
+		background: rgb(255 255 255 / 0.2);
 		color: #fff;
 	}
 	.cmd:disabled {
-		color: var(--color-label);
+		opacity: 0.45;
 		cursor: default;
 	}
-	.save {
-		border-color: transparent;
+	.cmd:disabled:hover {
+		color: var(--color-bright);
+	}
+	.cmd[aria-pressed='true'],
+	.cmd[aria-pressed='true']:hover:not(:disabled),
+	.save,
+	.save:hover:not(:disabled) {
 		background: var(--acc-fill);
 		color: #000;
+		font-weight: 700;
 	}
 	.save:hover:not(:disabled) {
-		color: #000;
+		filter: brightness(1.15);
+	}
+	@media (pointer: coarse) {
+		.cmd {
+			min-height: 44px;
+		}
 	}
 	.library {
 		position: fixed;
@@ -346,8 +387,9 @@
 		margin: 0 0 0.5rem;
 	}
 	.arrow {
-		min-width: var(--hit);
-		padding: 0;
+		min-width: 2.6rem;
+		justify-content: center;
+		padding-inline: 0.6rem;
 	}
 	h3 {
 		margin: 0.7rem 0 0.3rem;
