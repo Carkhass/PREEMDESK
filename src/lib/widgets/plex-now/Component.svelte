@@ -112,12 +112,15 @@
 								<ul>
 									{#each recent as item, i (i)}
 										<li data-search>
+											{#if item.user && item.user !== '—'}
+												<span class="who" title={item.user}>{item.user}</span>
+											{/if}
 											<span class="name cw-clip" use:autoScroll={item.title}
 												><span>{item.title}</span></span
 											>
-											<span class="meta"
-												>{item.at ? elapsedLabel(Date.now() - item.at * 1000) : item.user}</span
-											>
+											{#if item.at}
+												<span class="meta">{elapsedLabel(Date.now() - item.at * 1000)}</span>
+											{/if}
 										</li>
 									{/each}
 								</ul>
@@ -210,9 +213,21 @@
 		min-height: 1.3rem;
 	}
 	.name {
+		flex: 1;
 		min-width: 0;
 		color: var(--color-bright);
 		font-size: 0.85rem;
+	}
+	/* Qui a regardé, en tête de ligne : court, pour laisser la place au titre. */
+	.who {
+		flex: none;
+		max-width: 7rem;
+		overflow: hidden;
+		color: var(--sec);
+		font-family: var(--font-mono);
+		font-size: 0.68rem;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.meta {
 		flex: none;
