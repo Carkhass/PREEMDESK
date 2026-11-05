@@ -15,6 +15,8 @@ const GUEST_D = 3.6;
 const CELL_W = 4;
 const CELL_D = 5.6;
 const LABEL_WIDTH_PER_CHAR = 6.4;
+/** De la ligne de base d'un libellé au milieu de ses lettres. */
+const LABEL_MIDDLE_PX = 4;
 const LABEL_LINE = 12;
 const LABEL_TRIES = 3;
 const SVG = 'http://www.w3.org/2000/svg';
@@ -552,13 +554,12 @@ export function createScene(svg, { onhover, onpick }) {
 		groups.aim.replaceChildren();
 		const node = placed.find((item) => item.id === selected);
 		if (!node) return;
-		// Le socle porte les invités : on le vise par son coin avant, resté libre, jamais en son milieu.
-		const [x, y] = node.plate
-			? toPx(node.x + node.w, node.y + node.d, node.base + node.h)
+		// Le socle porte les invités : on le vise sur son nom, jamais en son milieu.
+		const label = node.plate ? shapes.get(node.id)?.label : null;
+		const [x, y] = label?.getAttribute('x')
+			? [Number(label.getAttribute('x')), Number(label.getAttribute('y')) - LABEL_MIDDLE_PX]
 			: toPx(node.x + node.w / 2, node.y + node.d / 2, node.base + node.h / 2);
-		const r = node.plate
-			? 13
-			: Math.max(14, Math.min(34, Math.max(node.w, node.d, node.h) * fit.s * 0.6));
+		const r = Math.max(14, Math.min(34, Math.max(node.w, node.d, node.h) * fit.s * 0.6));
 		const alert = node.state === 'down' ? ' alert' : '';
 		const k = r + 8;
 		const leaderY = Math.min(size.h - 10, 40);
