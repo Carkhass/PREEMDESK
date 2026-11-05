@@ -1,5 +1,6 @@
 <script>
 	import { glitchCard } from '#lib/fx/glitch.js';
+	import { holdNodePick } from '#lib/fx/node-pick.js';
 	import { keyframesStyle, motionKeyframes } from '#lib/fx/path-motion.js';
 	import Panel from '#lib/ui/Panel.svelte';
 	import { layoutColumns, lensLinks } from './layout.js';
@@ -10,10 +11,12 @@
 	 * @type {{
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
-	 *   tabs?: import('svelte').Snippet
+	 *   tabs?: import('svelte').Snippet,
+	 *   picked?: string | null,
+	 *   nodePick?: ReturnType<typeof import('#lib/fx/node-pick.js').createNodePick>
 	 * }}
 	 */
-	let { data, status, tabs } = $props();
+	let { data, status, tabs, picked = null, nodePick } = $props();
 
 	const STORAGE_KEY = 'preemdesk.flow.lens';
 	/** @type {Record<string, string>} */
@@ -96,9 +99,9 @@
 	/** @type {any[]} */
 	let traced = $state([]);
 
-	/** Bloc survolé, et bloc épinglé par un clic : c'est ainsi qu'on vise au doigt et au clavier. */
+	/** Bloc survolé, et bloc épinglé par un clic, ici ou dans Topologie : on vise ainsi au doigt et au clavier. */
 	let hovered = $state(/** @type {string | null} */ (null));
-	let pinned = $state(/** @type {string | null} */ (null));
+	const pinned = $derived(picked);
 	/** @param {any} one @param {any} other */
 	const sameLink = (one, other) =>
 		one.from === other.from && one.to === other.to && one.kind === other.kind;
@@ -242,7 +245,7 @@
 			édition.
 		</p>
 	{:else}
-		<div class="flx">
+		<div class="flx" use:holdNodePick={nodePick}>
 			<div class="scroller">
 				<div
 					class="stage"
@@ -340,7 +343,7 @@
 										if (event.pointerType === 'mouse') hovered = id;
 									}}
 									onpointerleave={() => (hovered = null)}
-									onclick={() => (pinned = pinned === id ? null : id)}
+									onclick={() => nodePick?.toggle(id)}
 								>
 									<b>{node.name}</b>
 									<span class="sub"

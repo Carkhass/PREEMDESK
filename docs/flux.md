@@ -22,7 +22,12 @@ Deux règles :
 
 Dans la Topologie, survoler un nœud affiche sa fiche, et un clic la verrouille : ni le survol ni le scanner
 n'y touchent plus. Un clic à côté, Échap ou le cadenas de la fiche la relâchent, et elle se relâche seule
-30 s après que le pointeur a quitté la carte.
+15 s après que le pointeur a quitté la carte.
+
+Ce clic vaut aussi dans Flux, et dans l'autre sens : les deux widgets partagent la machine choisie, qui s'allume
+de chaque côté et se relâche en même temps. Le délai ne part qu'une fois le pointeur sorti des deux cartes. Une
+machine absente de la vue en cours de Flux n'y allume rien, et la vue ne change pas toute seule. Le survol et le
+scanner restent propres à chaque widget.
 
 Un invité arrêté est en panne : Proxmox ne dit pas si c'est voulu. Le bouton marche/arrêt de la fiche Topologie
 le déclare éteint (`topology.switchedOff`) : il passe en gris, et redevient normal s'il se relance.

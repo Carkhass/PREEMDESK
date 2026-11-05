@@ -15,6 +15,12 @@ import { formatRate } from '#lib/format.js';
 /** Sépare le nœud d'arrivée de son double, sans risque de collision avec un identifiant du YAML. */
 const OUT_SUFFIX = '|sortie';
 
+/**
+ * La machine derrière un identifiant de cette vue : son double d'arrivée désigne la même.
+ * @param {string} id
+ */
+export const baseNodeId = (id) => (id.endsWith(OUT_SUFFIX) ? id.slice(0, -OUT_SUFFIX.length) : id);
+
 /** @param {number | null | undefined} rate */
 const shown = (rate) => (rate == null ? '—' : formatRate(rate));
 

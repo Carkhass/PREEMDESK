@@ -54,6 +54,7 @@
 	import { WIDGETS } from '#lib/widgets/registry.js';
 	import { filterServices, sortServices } from '#lib/widgets/services/filter.js';
 	import Ticker from '#lib/widgets/ticker/Component.svelte';
+	import { createNodePick } from '#lib/fx/node-pick.js';
 
 	const CONFIG_CHECK_MS = 5000;
 	const MAX_STREAM_LINES = 200;
@@ -313,7 +314,12 @@
 				message: arrangeMessage
 			};
 		}
-		if (type === 'topology' && data.edit.enabled) return { ...props, onmark: saveNodeMarks };
+		if (type === 'topology' || type === 'flow') {
+			const linked = { ...props, picked: pickedNode, nodePick };
+			return type === 'topology' && data.edit.enabled
+				? { ...linked, onmark: saveNodeMarks }
+				: linked;
+		}
 		return type === 'terminal' ? { ...props, linkUp: streamUp && !lost } : props;
 	}
 
@@ -398,6 +404,9 @@
 	const MOBILE_MAX_WIDTH = 1180;
 	const MAX_CELL_TRIES = 4;
 	const MIN_IDENTITY_REM = 20;
+	/** La machine choisie d'un clic, la même dans Topologie et dans Flux. */
+	let pickedNode = $state(/** @type {string | null} */ (null));
+	const nodePick = createNodePick((id) => (pickedNode = id));
 	const MIN_CELL_RATIO = 0.75;
 	const TABLE_MARGIN_REM = 0.75;
 
@@ -507,12 +516,14 @@
 		}
 		cells[currentId] = next;
 		// Le logo prend la largeur de la première colonne, écart compris.
+		// Mesuré depuis le desk, pas depuis l'en-tête : pendant un glissement, le desk qui arrive est encore
+		// à côté, et l'écart avec l'en-tête vaudrait toute une page.
 		const second = desk.querySelector('[data-col="2"]');
-		const head = shell.querySelector('header');
-		const room =
-			second && head
-				? (second.getBoundingClientRect().left - head.getBoundingClientRect().left) / scale - rem
-				: 0;
+		const room = second
+			? (second.getBoundingClientRect().left - desk.getBoundingClientRect().left) / scale -
+				parseFloat(getComputedStyle(desk).paddingLeft) -
+				rem
+			: 0;
 		// Une première colonne trop étroite ne contient pas le logo : il garde alors sa largeur.
 		identityWidth = room >= MIN_IDENTITY_REM * rem ? room : 0;
 	}

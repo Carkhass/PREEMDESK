@@ -1,22 +1,24 @@
 <script>
+	import { holdNodePick } from '#lib/fx/node-pick.js';
 	import Panel from '#lib/ui/Panel.svelte';
+	import { baseNodeId } from '../flow/overview.js';
 	import { createScene, isStill } from './scene.js';
 
 	/**
 	 * @type {{
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
-	 *   onmark?: (field: 'unwatched' | 'switchedOff', ids: string[]) => Promise<string | null>
+	 *   onmark?: (field: 'unwatched' | 'switchedOff', ids: string[]) => Promise<string | null>,
+	 *   picked?: string | null,
+	 *   nodePick?: ReturnType<typeof import('#lib/fx/node-pick.js').createNodePick>
 	 * }}
 	 */
-	let { data, status, onmark } = $props();
+	let { data, status, onmark, picked = null, nodePick } = $props();
 
 	const CYCLE_MS = 3500;
 	const TOUCH_HOLD_MS = 30000;
 	/** Le survol attend un peu : aller vers la fiche en traversant la scène ne change pas de cible. */
 	const HOVER_MS = 160;
-	/** Une fiche verrouillée se relâche seule, ce temps après que le pointeur a quitté la carte. */
-	const LOCK_MS = 30000;
 	/** @type {Record<string, { marks: string, label: string }>} */
 	const IMPACTS = {
 		critique: { marks: '▲▲▲', label: 'CRITIQUE' },
@@ -33,8 +35,11 @@
 	);
 
 	let wanted = $state('');
-	/** Cible verrouillée par un clic : ni le survol ni le scanner n'y touchent. @type {string | null} */
-	let locked = $state(null);
+	/** Cible verrouillée par un clic, ici ou dans Flux : ni le survol ni le scanner n'y touchent. */
+	const locked = $derived.by(() => {
+		const id = picked && baseNodeId(picked);
+		return id && nodes.some((node) => node.id === id) ? id : null;
+	});
 	/** Curseur, doigt ou clavier dans la carte : le scanner laisse faire. */
 	let inside = $state(false);
 	/** @type {HTMLElement | undefined} */
@@ -45,14 +50,11 @@
 
 	/** @type {ReturnType<typeof setTimeout> | undefined} */
 	let hoverTimer;
-	/** @type {ReturnType<typeof setTimeout> | undefined} */
-	let lockTimer;
 
 	/** Un clic verrouille sa cible ; un clic sur la même, ou à côté, relâche. @param {string | null} id */
 	function pick(id) {
 		clearTimeout(hoverTimer);
-		clearTimeout(lockTimer);
-		locked = !id || id === locked ? null : id;
+		nodePick?.toggle(id === locked ? null : id);
 		if (id) wanted = id;
 	}
 	/** @param {string | null} id */
@@ -60,13 +62,6 @@
 		clearTimeout(hoverTimer);
 		if (!id || locked) return;
 		hoverTimer = setTimeout(() => (wanted = id), HOVER_MS);
-	}
-	function keepLock() {
-		clearTimeout(lockTimer);
-	}
-	function releaseLockLater() {
-		clearTimeout(lockTimer);
-		if (locked) lockTimer = setTimeout(() => (locked = null), LOCK_MS);
 	}
 
 	/** @type {SVGSVGElement | undefined} */
@@ -98,26 +93,16 @@
 		/** @param {PointerEvent} event */
 		const enter = (event) => {
 			clearTimeout(release);
-			keepLock();
 			inside = true;
 			// Un doigt ne « sort » jamais de la carte : la main revient au scanner après un moment.
 			if (event.pointerType !== 'mouse') {
 				release = setTimeout(() => (inside = false), TOUCH_HOLD_MS);
-				releaseLockLater();
 			}
 		};
 		/** @param {PointerEvent} event */
 		const leave = (event) => {
 			if (event.pointerType !== 'mouse') return;
 			inside = false;
-			releaseLockLater();
-		};
-		/** @param {KeyboardEvent} event */
-		const key = (event) => {
-			if (event.key === 'Escape' && locked) {
-				event.stopPropagation();
-				pick(null);
-			}
 		};
 		const focus = () => (inside = true);
 		const blur = () => (inside = false);
@@ -126,12 +111,9 @@
 		element.addEventListener('pointerleave', leave);
 		element.addEventListener('focusin', focus);
 		element.addEventListener('focusout', blur);
-		element.addEventListener('keydown', key);
 		return () => {
 			clearTimeout(release);
 			clearTimeout(hoverTimer);
-			clearTimeout(lockTimer);
-			element.removeEventListener('keydown', key);
 			element.removeEventListener('pointerenter', enter);
 			element.removeEventListener('pointerdown', enter);
 			element.removeEventListener('pointerleave', leave);
@@ -225,7 +207,7 @@
 			<code>topology.nodes</code>.
 		</p>
 	{:else}
-		<div class="view" bind:this={view}>
+		<div class="view" bind:this={view} use:holdNodePick={nodePick}>
 			<div class="layout">
 				<div class="targets font-mono">
 					<h3>CIBLES</h3>

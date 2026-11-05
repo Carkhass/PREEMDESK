@@ -1,4 +1,6 @@
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
+import { createNodePick, PICK_RELEASE_MS } from '#lib/fx/node-pick.js';
+import { baseNodeId } from '#lib/widgets/flow/overview.js';
 import { moveTab, newDesk, toggleTab } from '#lib/widgets/edit.js';
 import { fitSheet, gridCell, steadyHeight, visibleTypes } from '#lib/widgets/layout.js';
 import { scaleRefresh } from '#lib/theme/appearance.js';
@@ -2868,4 +2870,63 @@ test('motionKeyframes ne produit rien pour un tracé sans longueur', () => {
 test('keyframesStyle ignore les règles vides', () => {
 	assert.equal(keyframesStyle(['', '']), '');
 	assert.equal(keyframesStyle(['@keyframes a{}', '']), '<style>@keyframes a{}</style>');
+});
+
+test('un choix partagé se relâche 15 s après le départ du pointeur', () => {
+	mock.timers.enable({ apis: ['setTimeout'] });
+	try {
+		/** @type {(string | null)[]} */
+		const seen = [];
+		const pick = createNodePick((id) => seen.push(id));
+		assert.equal(PICK_RELEASE_MS, 15000);
+		pick.hold();
+		pick.toggle('unraid');
+		mock.timers.tick(60000);
+		assert.equal(pick.current, 'unraid', 'rien ne se relâche tant que le pointeur est là');
+		pick.letGo();
+		mock.timers.tick(14999);
+		assert.equal(pick.current, 'unraid');
+		// Passer d'une carte liée à l'autre repart de zéro.
+		pick.hold();
+		mock.timers.tick(60000);
+		assert.equal(pick.current, 'unraid');
+		pick.letGo();
+		mock.timers.tick(15000);
+		assert.equal(pick.current, null);
+		assert.deepEqual(seen, ['unraid', null]);
+	} finally {
+		mock.timers.reset();
+	}
+});
+
+test('un choix sans pointeur, au doigt par exemple, se relâche aussi', () => {
+	mock.timers.enable({ apis: ['setTimeout'] });
+	try {
+		const pick = createNodePick(() => {});
+		pick.hold();
+		pick.letGo();
+		pick.toggle('plex');
+		mock.timers.tick(15000);
+		assert.equal(pick.current, null);
+	} finally {
+		mock.timers.reset();
+	}
+});
+
+test('un clic sur la même cible, ou à côté, relâche', () => {
+	const pick = createNodePick(() => {});
+	pick.hold();
+	pick.toggle('a');
+	pick.toggle('b');
+	assert.equal(pick.current, 'b');
+	pick.toggle('b');
+	assert.equal(pick.current, null);
+	pick.toggle('a');
+	pick.toggle(null);
+	assert.equal(pick.current, null);
+});
+
+test("baseNodeId retrouve la machine derrière son double d'arrivée", () => {
+	assert.equal(baseNodeId('internet|sortie'), 'internet');
+	assert.equal(baseNodeId('unraid'), 'unraid');
 });
