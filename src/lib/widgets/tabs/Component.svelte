@@ -15,7 +15,7 @@
 	 *   searching?: boolean,
 	 *   frozenOf: (type: string) => string | null,
 	 *   badge: import('svelte').Snippet<[string]>,
-	 *   onchoose?: () => void
+	 *   onchoose?: (event: MouseEvent) => void
 	 * }}
 	 */
 	let {

@@ -22,7 +22,7 @@
 	 *   onspan: () => void,
 	 *   onbeside: () => void,
 	 *   onremove: () => void,
-	 *   ontabs?: () => void
+	 *   ontabs?: (event: MouseEvent) => void
 	 * }}
 	 */
 	let {

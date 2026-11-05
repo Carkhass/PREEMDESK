@@ -17,10 +17,11 @@ appearance:
   logoGlitch: 50          # fréquence du glitch du logo, 0–100
   trafficRange: 24h       # 1h | 12h | 24h | 1w | 1m | 1y
   terminalHide: ""        # sources masquées : ping,frigate,plex,qbittorrent,portainer,réseau,adguard,système
+  refreshRate: normal     # fast (2 fois plus souvent) | normal | eco (3 fois moins souvent)
   serviceSort: status     # status (alertes en tête) | config | name | custom (à la main, voir serviceOrder)
   metricStyle: bars       # bars | chart (mesures du nœud)
   gaugeStyle: segments    # segments | neon (jauges crantées ou barres néon)
-  effects: permanent      # permanent | state : logo et points sains calmes tant qu'aucun incident
+  effects: permanent      # permanent | state : logo calme tant qu'aucun incident n'est signalé
   animations: true
   glitches: true
   glow: true
@@ -64,6 +65,8 @@ providers:
 # `metric` ajoute une mesure à la carte d'un service : radarr.wanted, radarr.movies, sonarr.wanted,
 # sonarr.series, overseerr.pending, overseerr.total, audiobookshelf.books, qbittorrent.torrents,
 # plex.streams, portainer.containers, frigate.cameras, proxmox.guests, adguard.queries, adguard.blocked, cloudflare.routes
+# La carte classe seule chaque service sous Proxmox ou Portainer, par son nom ou son adresse.
+# container: ou guest: le précisent si besoin, ex. { name: Calibre, container: calibre-web, ... }.
 services:
   - group: medias
     items:
@@ -81,7 +84,7 @@ services:
 
 # Schémas FLUX et TOPOLOGIE : un seul graphe. Sans cette section, il est détecté depuis les sources.
 # Le mode édition (TOPOLOGIE) propose d'y ajouter ce que les sources connaissent.
-# status : service:Nom (section services), check:Nom (carte réseau) ou guest:ID (Proxmox).
+# status : service:Nom (section services), check:Nom (carte réseau), guest:ID (Proxmox) ou container:Nom (Portainer).
 # guest  : numéro de l'invité que ce nœud représente ; état, adresse et charge en viennent.
 # Un lien vise un id de nœud, « host » ou le numéro d'un invité.
 # metric : mesure du débit du lien. Sans elle, le trait reste fin et sans chiffre.

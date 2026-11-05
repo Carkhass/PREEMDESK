@@ -23,7 +23,7 @@ export function lensLinks(links, lens) {
 
 /**
  * Colonne de chaque nœud : le plus long chemin depuis une source. Un lien qui reviendrait en
- * arrière (VPN qui ressort vers Internet, dans la vue complète) ne compte pas : il ferait une boucle.
+ * arrière ne compte pas : il ferait une boucle.
  * @param {string[]} ids
  * @param {LayoutLink[]} links
  * @returns {Map<string, number>}
@@ -71,19 +71,14 @@ function ranks(ids, links) {
 /**
  * @param {LayoutNode[]} nodes Tous les nœuds du graphe ; seuls ceux de ces liens sont placés.
  * @param {LayoutLink[]} links Liens de la vue.
- * @param {{ internetFirst?: boolean }} [options] Dans la vue complète, Internet reste une source :
- *   ce qui y ressort (VPN, DNS amont) revient en arrière au lieu de tout pousser vers la droite.
  * @returns {string[][]} Identifiants, colonne par colonne, de haut en bas.
  */
-export function layoutColumns(nodes, links, { internetFirst = false } = {}) {
+export function layoutColumns(nodes, links) {
 	const used = new Set(links.flatMap((link) => [link.from, link.to]));
 	const placed = nodes.filter((node) => used.has(node.id));
 	const ids = placed.map((node) => node.id);
 	const kinds = new Map(placed.map((node) => [node.id, node.kind]));
-	const rank = ranks(
-		ids,
-		internetFirst ? links.filter((link) => kinds.get(link.to) !== 'internet') : links
-	);
+	const rank = ranks(ids, links);
 
 	const count = Math.max(0, ...rank.values()) + 1;
 	/** @type {string[][]} */

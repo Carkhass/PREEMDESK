@@ -22,6 +22,7 @@ import { THEMES } from './themes.js';
  * @property {boolean} glow
  * @property {boolean} servicesXl
  * @property {'status' | 'config' | 'name' | 'custom'} serviceSort
+ * @property {'fast' | 'normal' | 'eco'} refreshRate
  * @property {'bars' | 'chart'} metricStyle
  * @property {'segments' | 'neon'} gaugeStyle
  * @property {boolean} cameras
@@ -54,6 +55,7 @@ export const DEFAULTS = {
 	glow: true,
 	servicesXl: false,
 	serviceSort: 'status',
+	refreshRate: 'normal',
 	metricStyle: 'bars',
 	gaugeStyle: 'segments',
 	cameras: true,
@@ -73,6 +75,7 @@ export const CHOICES = {
 	cards: ['holo', 'glass'],
 	trafficRange: ['1h', '12h', '24h', '1w', '1m', '1y'],
 	serviceSort: ['status', 'config', 'name', 'custom'],
+	refreshRate: ['fast', 'normal', 'eco'],
 	metricStyle: ['bars', 'chart'],
 	gaugeStyle: ['segments', 'neon'],
 	effects: ['permanent', 'state']
@@ -141,4 +144,16 @@ export function cardVars({ background, cards, cardOpacity }) {
 		return `--card-bg:rgba(14,12,26,${(opacity * 0.8).toFixed(2)});--card-blur:blur(14px) saturate(160%)`;
 	}
 	return `--card-bg:rgba(0,0,0,${opacity});--card-blur:none`;
+}
+
+/** Multiplie l'intervalle de chaque carte. @type {Record<string, number>} */
+const REFRESH_FACTORS = { fast: 0.5, normal: 1, eco: 3 };
+
+/**
+ * Intervalle réel d'une carte, en secondes, selon le réglage Rafraîchissement.
+ * @param {number} seconds
+ * @param {string} [rate]
+ */
+export function scaleRefresh(seconds, rate = 'normal') {
+	return Math.max(1, seconds * (REFRESH_FACTORS[rate] ?? 1));
 }

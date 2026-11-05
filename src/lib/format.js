@@ -44,6 +44,23 @@ export function barWidth(value) {
 }
 
 /**
+ * Tracé d'une courbe en pixels, pour qu'un élément la suive (`offset-path`). Valeurs 0–100.
+ * @param {unknown[]} values
+ * @param {number} width
+ * @param {number} height
+ */
+export function curvePath(values, width, height) {
+	if (values.length < 2 || width <= 0 || height <= 0) return '';
+	const step = width / (values.length - 1);
+	return values
+		.map((value, i) => {
+			const level = isNumber(value) ? Math.min(100, Math.max(0, value)) : 0;
+			return `${i ? 'L' : 'M'}${(i * step).toFixed(1)} ${(((100 - level) / 100) * height).toFixed(1)}`;
+		})
+		.join('');
+}
+
+/**
  * Points d'une courbe SVG, valeurs 0–100 sur un repère `width` × 100.
  * Une valeur absente est traitée comme 0 pour ne jamais casser le tracé.
  * @param {unknown[]} values

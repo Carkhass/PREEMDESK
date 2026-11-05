@@ -42,11 +42,13 @@
 	} from '#lib/widgets/edit.js';
 	import {
 		fitSheet,
+		steadyHeight,
 		gridCell,
 		gridColumns,
 		groupRows,
 		resolveLayout,
-		slotKey
+		slotKey,
+		visibleTypes
 	} from '#lib/widgets/layout.js';
 	import { DEFAULT_TABS } from '#lib/widgets/types.js';
 	import { WIDGETS } from '#lib/widgets/registry.js';
@@ -136,7 +138,7 @@
 		let last = Date.now();
 		const wake = () => {
 			settlingUntil = Date.now() + SETTLE_MS;
-			Object.keys(data.refresh).forEach((type) => poll(type));
+			watched.split(',').forEach((type) => data.refresh[type] && poll(type));
 		};
 		const onVisible = () => {
 			if (!document.hidden) wake();
@@ -154,11 +156,22 @@
 		};
 	});
 
-	// Chaque widget à source réelle suit son propre rythme, fixé par la config.
+	// Chaque carte affichée suit son propre rythme. Ce qui n'est sur aucun écran n'est pas interrogé :
+	// en changeant de desk, ce qui revient se remet à jour tout de suite.
 	$effect(() => {
-		const timers = Object.entries(data.refresh).map(([type, seconds]) =>
-			setInterval(() => poll(type), Number(seconds) * 1000)
+		const types = watched.split(',').filter((type) => data.refresh[type]);
+		const timers = types.map((type) =>
+			setInterval(() => poll(type), Number(data.refresh[type]) * 1000)
 		);
+		untrack(() => {
+			const stale = types.filter(
+				(type) =>
+					Date.now() - (fresh[type]?.receivedAt ?? loadedAt) > Number(data.refresh[type]) * 1000
+			);
+			if (!stale.length) return;
+			settlingUntil = Date.now() + SETTLE_MS;
+			stale.forEach((type) => poll(type));
+		});
 		return () => timers.forEach(clearInterval);
 	});
 
@@ -363,6 +376,9 @@
 	let arrangingServices = $state(false);
 	let savingServiceOrder = $state(false);
 	let arrangeMessage = $state('');
+	let configErrorsHidden = $state(false);
+	/** Disposition du desk affiché, le temps d'un choix d'onglets hors du mode édition. @type {any} */
+	let quickLayout = $state(null);
 	let saving = $state(false);
 	let editMessage = $state('');
 	let settingsMessage = $state('');
@@ -374,6 +390,9 @@
 	let cells = $state({});
 	/** Taille de la fenêtre à la dernière mesure : en édition, elle seule peut changer la grille. */
 	let measuredFor = '';
+	/** Hauteur retenue pour ce desk à cette taille de fenêtre. @type {number | undefined} */
+	let steadyRoom;
+	let steadyFor = '';
 	const MOBILE_MAX_WIDTH = 1180;
 	const MAX_CELL_TRIES = 4;
 	const MIN_CELL_RATIO = 0.75;
@@ -459,15 +478,21 @@
 	 */
 	function measureCell() {
 		if (!desk || !shell || !sheet || innerWidth <= MOBILE_MAX_WIDTH) return;
+		const measuring = `${currentId}|${innerWidth}x${innerHeight}`;
+		if (measuring !== steadyFor) steadyRoom = undefined;
+		steadyFor = measuring;
 		measuredFor = `${innerWidth}x${innerHeight}`;
 		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
 		const target = CELL_REM * rem;
 		const scale = sheetScale();
-		const available =
+		const available = steadyHeight(
+			steadyRoom,
 			innerHeight -
-			(desk.getBoundingClientRect().top - sheet.getBoundingClientRect().top) / scale -
-			parseFloat(getComputedStyle(shell).paddingBottom) -
-			(sheet.offsetHeight - shell.offsetHeight);
+				(desk.getBoundingClientRect().top - sheet.getBoundingClientRect().top) / scale -
+				parseFloat(getComputedStyle(shell).paddingBottom) -
+				(sheet.offsetHeight - shell.offsetHeight)
+		);
+		steadyRoom = available;
 		let next = gridCell(available, target, rem);
 		for (let tries = 0; tries < MAX_CELL_TRIES; tries += 1) {
 			desk.style.setProperty('--cell', `${next}px`);
@@ -606,7 +631,7 @@
 				? i === current
 					? draft[scope]
 					: (scope === 'wide' && item.wide) || item.desktop
-				: (wide && item.wide) || item.desktop;
+				: (i === current && quickLayout) || (wide && item.wide) || item.desktop;
 			const layout = { ...chosen, mobile: editing ? draft.mobile : data.layouts.mobile };
 			const columns = resolveLayout(layout, appearance);
 			return {
@@ -619,6 +644,11 @@
 		})
 	);
 	const liveLayout = $derived(deskViews[current].layout);
+	/** L'en-tête, le bandeau et l'onglet ALERTE sont sur tous les desks. */
+	const ALWAYS_WATCHED = ['node', 'ticker', 'alerts'];
+	const watched = $derived(
+		[...new Set([...visibleTypes(liveLayout), ...ALWAYS_WATCHED])].sort().join()
+	);
 
 	/**
 	 * Ordre mobile éditable : les widgets connus de la config, puis ceux qu'elle n'a pas classés.
@@ -646,6 +676,7 @@
 		};
 		scope = wide && from.wide ? 'wide' : 'desktop';
 		severities = { services: {}, providers: {} };
+		quickLayout = null;
 		stopArranging();
 		editMessage = 'Attrape une carte ; sur le bord d’une autre, elle se place à côté.';
 	}
@@ -733,25 +764,74 @@
 		editMessage = `${name} supprimé du brouillon : ANNULER le rétablit.`;
 	}
 
-	/** Carte à onglets dont on choisit les onglets. @type {string | null} */
+	/** Carte à onglets dont on choisit les onglets, et le bouton d'où la liste s'ouvre. @type {string | null} */
 	let choosingTabs = $state(null);
+	/** @type {HTMLElement | null} */
+	let tabsAnchor = $state(null);
+	let tabsMessage = $state('');
+	const tabsLayout = $derived(editing ? draft[scope] : liveLayout);
 	const chosenTabsIndex = $derived(
-		editing && choosingTabs
-			? draft[scope].widgets.findIndex(
+		choosingTabs
+			? tabsLayout.widgets.findIndex(
 					(/** @type {any} */ widget) => slotKey(widget) === choosingTabs
 				)
 			: -1
 	);
 	const chosenTabs = $derived(
-		chosenTabsIndex === -1 ? [] : (draft[scope].widgets[chosenTabsIndex].tabs ?? DEFAULT_TABS)
+		chosenTabsIndex === -1 ? [] : (tabsLayout.widgets[chosenTabsIndex].tabs ?? DEFAULT_TABS)
 	);
 
-	/** @param {string} key */
-	async function openTabChooser(key) {
-		if (!editing) startEditing();
+	/**
+	 * @param {string} key
+	 * @param {EventTarget | null} anchor
+	 */
+	async function openTabChooser(key, anchor) {
 		choosingTabs = key;
+		tabsAnchor = /** @type {HTMLElement | null} */ (anchor);
 		await tick();
 		document.getElementById('edit-tabs')?.showPopover();
+	}
+
+	/** @param {(layout: any, index: number) => any} change */
+	function changeTabs(change) {
+		if (chosenTabsIndex === -1) return;
+		const next = change(tabsLayout, chosenTabsIndex);
+		if (editing) draft[scope] = next;
+		else quickLayout = next;
+	}
+
+	/** Hors du mode édition, le choix s'écrit à la fermeture de la liste. */
+	async function saveQuickTabs() {
+		if (editing || !quickLayout) return;
+		const isWide = wide && desks[current].wide;
+		const changed = placement(quickLayout);
+		const error = await postEdits({
+			layouts:
+				current === 0
+					? isWide
+						? { wide: changed }
+						: { desktop: { ...changed, name: desks[0].name } }
+					: {
+							desks: desks.slice(1).map((/** @type {any} */ item, /** @type {number} */ i) => {
+								const shown = i + 1 === current;
+								return {
+									id: item.id,
+									name: item.name,
+									...(shown && !isWide ? changed : placement(item.desktop)),
+									...(item.wide ? { wide: shown && isWide ? changed : placement(item.wide) } : {})
+								};
+							})
+						}
+		});
+		if (error) {
+			// Rien n'est écrit : la liste se rouvre, avec le choix en cours et la raison.
+			tabsMessage = error;
+			document.getElementById('edit-tabs')?.showPopover();
+			return;
+		}
+		tabsMessage = '';
+		await invalidateAll();
+		quickLayout = null;
 	}
 
 	/**
@@ -1198,7 +1278,9 @@
 				searching={!!query.trim()}
 				frozenOf={frozenFor}
 				badge={frozenBadge}
-				onchoose={data.edit.enabled && !editing ? () => openTabChooser(slot.key) : undefined}
+				onchoose={data.edit.enabled && !editing
+					? (/** @type {MouseEvent} */ event) => openTabChooser(slot.key, event.currentTarget)
+					: undefined}
 			/>
 		{:else}
 			<Component
@@ -1226,7 +1308,9 @@
 				onheight={(delta) => stepHeight(slot.index, delta)}
 				onspan={() => updateDraft((layout) => cycleSpan(layout, slot.index))}
 				onremove={() => updateDraft((layout) => removeWidget(layout, slot.index))}
-				ontabs={slot.type === 'tabs' ? () => openTabChooser(slot.key) : undefined}
+				ontabs={slot.type === 'tabs'
+					? (event) => openTabChooser(slot.key, event.currentTarget)
+					: undefined}
 			/>
 		{/if}
 	</div>
@@ -1282,8 +1366,13 @@
 				{/snippet}
 			</Header>
 
-			{#if data.configErrors.length}
+			{#if data.configErrors.length && !configErrorsHidden}
 				<div class="config-errors font-mono text-data" role="alert">
+					<button
+						type="button"
+						class="cw-card-action hide-errors"
+						onclick={() => (configErrorsHidden = true)}>MASQUER</button
+					>
 					<p class="m-0 font-bold">
 						Configuration invalide : {data.configIsExample
 							? "les données d'exemple restent affichées."
@@ -1395,20 +1484,22 @@
 
 	<AlertTab {incidents} {now} {appearance} onsee={seeIncidents} zoomed={table !== null} />
 
-	{#if editing}
+	{#if data.edit.enabled}
 		<TabChooser
 			tabs={chosenTabs}
 			available={data.edit.available}
+			anchor={tabsAnchor}
+			message={tabsMessage}
 			ontoggle={(type) => {
-				const index = chosenTabsIndex;
-				if (index !== -1) draft[scope] = toggleTab(draft[scope], index, type);
+				changeTabs((layout, index) => toggleTab(layout, index, type));
 				poll(type);
 			}}
-			onmove={(type, delta) => {
-				const index = chosenTabsIndex;
-				if (index !== -1) draft[scope] = moveTab(draft[scope], index, type, delta);
-			}}
+			onmove={(type, delta) => changeTabs((layout, index) => moveTab(layout, index, type, delta))}
+			onclose={saveQuickTabs}
 		/>
+	{/if}
+
+	{#if editing}
 		<TopologyDetect
 			onsave={async (topology) => {
 				const failure = await postEdits({ topology });
@@ -1541,11 +1632,20 @@
 	.skip:focus {
 		transform: none;
 	}
+	/* Hors du flux : un message d'erreur ne doit rien changer à la grille qu'il signale. */
 	.config-errors {
+		position: fixed;
+		right: 1rem;
+		bottom: 2.6rem;
+		left: 1rem;
+		z-index: 20;
 		padding: 0.6rem 0.9rem;
 		border: 1px solid var(--color-red);
 		background: #000;
 		color: var(--color-bright);
+	}
+	.hide-errors {
+		float: right;
 	}
 	/* Cible du lien d'évitement : le focus y passe sans encadrer tout le tableau. */
 	.viewport:focus {

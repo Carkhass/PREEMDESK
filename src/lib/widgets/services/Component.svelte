@@ -1,11 +1,12 @@
 <script>
 	import { tick } from 'svelte';
 	import { glitchCard } from '#lib/fx/glitch.js';
+	import { autoScroll } from '#lib/fx/auto-scroll.js';
 	import { startListDrag } from '#lib/fx/list-drag.js';
 	import { marquee } from '#lib/fx/marquee.js';
 	import { fitRange, polylinePoints } from '#lib/format.js';
 	import Panel from '#lib/ui/Panel.svelte';
-	import { filterServices, moveName, orderServices, sortServices } from './filter.js';
+	import { boardRows, filterServices, moveWithin, orderServices, sortServices } from './filter.js';
 
 	/**
 	 * @type {{
@@ -52,6 +53,10 @@
 	/** Groupe affiché, tous par défaut. @type {string | null} */
 	let group = $state(null);
 
+	/** Un filtre laisse de la place : autant s'en servir pour afficher la forme agrandie, sans plus. */
+	const filtering = $derived(!!group && !searching && !arranging);
+	const rich = $derived(!!options.xl || filtering);
+
 	/**
 	 * @param {MouseEvent} event
 	 * @param {string | null} next
@@ -76,18 +81,20 @@
 						order
 					)
 	);
+	const everything = $derived([
+		...(data?.services ?? []),
+		...(data?.managers ?? []).flatMap((/** @type {any} */ manager) => manager.dots)
+	]);
 	const counts = $derived(
 		data
 			? {
-					up: data.services.filter((/** @type {any} */ s) => s.state === 'up').length,
-					warn: data.services.filter((/** @type {any} */ s) => s.state === 'warn').length,
-					off: data.services.filter((/** @type {any} */ s) => s.state === 'off').length
+					up: everything.filter((s) => s.state === 'up').length,
+					warn: everything.filter((s) => s.state === 'warn').length,
+					off: everything.filter((s) => s.state === 'off').length
 				}
 			: null
 	);
 
-	/** @type {HTMLElement | undefined} */
-	let list = $state();
 	/** Service attrapé : sa place reste marquée pendant que sa copie suit le pointeur. @type {string | null} */
 	let held = $state(null);
 	let announcement = $state('');
@@ -95,17 +102,121 @@
 		if (!arranging) announcement = '';
 	});
 
-	const names = () => visible.map((/** @type {any} */ service) => service.name);
+	/** Par gestionnaire, s'il y en a. Ordonner à la main reste une liste à plat. */
+	const servicesByName = $derived(
+		new Map((data?.services ?? []).map((/** @type {any} */ s) => [s.name, s]))
+	);
+	const DOT_RANK = { off: 0, up: 1, stopped: 2 };
+	const managers = $derived(
+		(data?.managers ?? [])
+			.map((/** @type {any} */ manager) => {
+				const own = manager.services.flatMap((/** @type {string} */ name) => {
+					const service = servicesByName.get(name);
+					return service ? [service] : [];
+				});
+				// Le temps d'ordonner, tout est là, dans l'ordre choisi.
+				const tiles = arranging
+					? orderServices(own, order)
+					: sortServices(
+							filterServices(own, { group: searching ? null : group }),
+							options.sort,
+							order
+						);
+				// Un filtre de groupe ne cache jamais une panne.
+				const dots = [...manager.dots]
+					.filter((dot) => searching || !group || dot.state === 'off')
+					.sort(
+						(a, b) =>
+							DOT_RANK[/** @type {'off' | 'up' | 'stopped'} */ (a.state)] -
+							DOT_RANK[/** @type {'off' | 'up' | 'stopped'} */ (b.state)]
+					);
+				// Ce qui demande une action d'abord : une panne remonte en haut de sa colonne.
+				const isDown = (/** @type {any} */ dot) => dot.state === 'off';
+				return {
+					...manager,
+					tiles,
+					dots,
+					failing: dots.filter(isDown),
+					calm: dots.filter((dot) => !isDown(dot)),
+					count: tiles.length + dots.length,
+					alert:
+						dots.some(isDown) || tiles.some((/** @type {any} */ service) => service.state === 'off')
+				};
+			})
+			.filter((/** @type {any} */ manager) => manager.count)
+	);
+
+	/** Largeur minimale d'une cellule, en rem, écart compris : celle du nom le plus courant. */
+	const CELL_REM = 7.9;
+	const MANAGER_GAP_REM = 0.7;
+	/** Ce que le socle prend en largeur : ses marges et son liseré. */
+	const MANAGER_PADDING_REM = 1.1;
+
+	/** @type {HTMLElement | undefined} */
+	let board = $state();
+	/** Avant la première mesure (rendu serveur), une largeur courante : la carte ne s'étire pas au chargement. */
+	let boardWidth = $state(1100);
+	let rem = $state(16);
+	$effect(() => {
+		if (!board) return;
+		const element = board;
+		const fit = () => {
+			if (element.clientWidth) boardWidth = element.clientWidth;
+			rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+		};
+		fit();
+		const observer = new ResizeObserver(fit);
+		observer.observe(element);
+		return () => observer.disconnect();
+	});
+	const rows = $derived(
+		boardRows(
+			managers.map((/** @type {any} */ manager) => manager.count),
+			boardWidth - managers.length * MANAGER_PADDING_REM * rem,
+			CELL_REM * rem,
+			MANAGER_GAP_REM * rem
+		)
+	);
+	/** Colonnes d'un gestionnaire : c'est sa part de largeur, pour que toutes les cellules se valent. */
+	const columnsOf = (/** @type {number} */ count) => Math.ceil(count / rows);
+
+	/** Gestionnaire visé au survol ou au clavier, et celui épinglé : au doigt, il n'y a pas de survol. */
+	let aimed = $state(/** @type {string | null} */ (null));
+	let pinned = $state(/** @type {string | null} */ (null));
+	const openId = $derived.by(() => {
+		// Le temps d'ordonner, les colonnes ne bougent pas sous le pointeur.
+		const wanted = arranging ? null : (aimed ?? pinned);
+		return managers.some((/** @type {any} */ m) => m.id === wanted) ? wanted : null;
+	});
+
+	/** Le survol attend un instant : traverser la carte ne déploie pas tout ce qu'on croise. */
+	const AIM_MS = 90;
+	/** @type {ReturnType<typeof setTimeout> | undefined} */
+	let aimTimer;
+	/** @param {string | null} id */
+	function aim(id) {
+		clearTimeout(aimTimer);
+		aimTimer = setTimeout(() => (aimed = id), AIM_MS);
+	}
+
+	/** Les noms de chaque gestionnaire, dans l'ordre affiché ; sans gestionnaire, une seule liste. */
+	const nameGroups = () =>
+		managers.length
+			? managers.map((/** @type {any} */ manager) =>
+					manager.tiles.map((/** @type {any} */ service) => service.name)
+				)
+			: [visible.map((/** @type {any} */ service) => service.name)];
 
 	/**
 	 * @param {string} name
-	 * @param {number} index
+	 * @param {number} index Rang visé, parmi les tuiles de son gestionnaire.
 	 */
 	function place(name, index) {
-		const current = names();
-		if (current[index] === name) return;
-		onorder?.(moveName(current, name, index));
-		announcement = `${name} : place ${index + 1} sur ${current.length}`;
+		const siblings =
+			nameGroups().find((/** @type {string[]} */ names) => names.includes(name)) ?? [];
+		if (siblings[index] === name) return;
+		onorder?.(moveWithin(nameGroups(), name, index));
+		announcement = `${name} : place ${index + 1} sur ${siblings.length}`;
 	}
 
 	/**
@@ -113,12 +224,14 @@
 	 * @param {string} name
 	 */
 	function grab(event, name) {
-		if (!list || event.button !== 0) return;
+		const chipElement = /** @type {Element} */ (event.currentTarget);
+		const parent = /** @type {HTMLElement | null} */ (chipElement.closest('ul'));
+		if (!parent || event.button !== 0) return;
 		event.preventDefault();
-		const before = names();
+		const before = nameGroups().flat();
 		startListDrag(event, {
-			list,
-			item: /** @type {HTMLElement} */ (/** @type {Element} */ (event.currentTarget).parentElement),
+			list: parent,
+			item: /** @type {HTMLElement} */ (chipElement.parentElement),
 			onstart: () => (held = name),
 			oncell: (index) => place(name, index),
 			onend: (kept) => {
@@ -134,19 +247,21 @@
 	 * @param {string} name
 	 */
 	async function onChipKey(event, name) {
-		const columns = list ? getComputedStyle(list).gridTemplateColumns.split(' ').length : 1;
+		const parent = /** @type {Element} */ (event.currentTarget).closest('ul');
+		const columns = parent ? getComputedStyle(parent).gridTemplateColumns.split(' ').length : 1;
 		const delta = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns }[
 			event.key
 		];
 		if (!delta) return;
 		event.preventDefault();
 		event.stopPropagation();
-		const current = names();
-		place(name, Math.max(0, Math.min(current.indexOf(name) + delta, current.length - 1)));
+		const siblings =
+			nameGroups().find((/** @type {string[]} */ names) => names.includes(name)) ?? [];
+		place(name, Math.max(0, Math.min(siblings.indexOf(name) + delta, siblings.length - 1)));
 		// Déplacer un élément dans la page lui retire le focus.
 		await tick();
 		/** @type {HTMLElement | null | undefined} */ (
-			list?.querySelector(`[data-cell="${CSS.escape(name)}"] > .chip`)
+			parent?.querySelector(`[data-cell="${CSS.escape(name)}"] > .chip`)
 		)?.focus();
 	}
 
@@ -170,18 +285,168 @@
 	}
 </script>
 
-<Panel tag="SERVICES // {data?.services.length ?? '—'}" {status} hasData={!!data} {tabs}>
-	{#snippet aside()}
-		<span class="font-mono text-[.72rem] text-label">
-			<span class="text-green">{counts?.up} up</span> ·
-			<span class:cw-warn-text={counts?.warn}>{counts?.warn} warn</span> ·
-			<span class:cw-alert-text={counts?.off}>{counts?.off} off</span>
+{#snippet chip(/** @type {any} */ service)}
+	<!-- svelte-ignore a11y_no_static_element_interactions -->
+	<svelte:element
+		this={arranging ? 'button' : 'a'}
+		class="chip"
+		class:alert={service.state === 'off' || service.state === 'warn'}
+		class:warn={service.state === 'warn'}
+		href={arranging ? undefined : service.href}
+		type={arranging ? 'button' : undefined}
+		aria-label={arranging ? `Déplacer ${service.name}. Flèches du clavier.` : undefined}
+		style="--g:{groupColor(service.group)}"
+		onpointerdown={arranging ? (/** @type {PointerEvent} */ e) => grab(e, service.name) : undefined}
+		onkeydown={arranging
+			? (/** @type {KeyboardEvent} */ e) => onChipKey(e, service.name)
+			: undefined}
+		use:marquee={`${service.name} · ${service.meta}`}
+	>
+		<span class="mono-tile">{service.mono}</span>
+		<span class="min-w-0 flex-1">
+			<span class="cw-clip leading-tight font-semibold text-bright"
+				><span>{service.name}</span></span
+			>
+			<span class="meta cw-clip font-mono text-micro text-label"><span>{service.meta}</span></span>
+			{#if service.state === 'off' || service.state === 'warn'}
+				<span class="sr-only">{service.state === 'off' ? 'hors ligne' : 'en alerte'}</span>
+			{/if}
+			{#if options.xl || (filtering && managers.length)}
+				<svg class="spark" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+					<polyline
+						fill="none"
+						stroke={groupColor(service.group)}
+						stroke-width="1.2"
+						vector-effect="non-scaling-stroke"
+						points={polylinePoints(fitRange(service.spark), 100)}
+					/>
+				</svg>
+			{/if}
 		</span>
+		<span
+			class="cw-dot"
+			style="--dot:{STATES[/** @type {'up' | 'warn' | 'off' | 'unknown'} */ (service.state)]}"
+			title={service.state}
+		></span>
+	</svelte:element>
+{/snippet}
+
+<Panel tag="SERVICES // {data ? everything.length : '—'}" {status} hasData={!!data} {tabs}>
+	{#snippet aside()}
+		<div class="head-side">
+			{#if arranging}
+				<!-- À la place des filtres : les tuiles ne bougent pas en passant en mode ordonner. -->
+				<p class="m-0 font-mono text-micro text-label" role="status">
+					{message ||
+						announcement ||
+						'Glisse un service à sa place, ou Flèches du clavier. Échap annule.'}
+				</p>
+			{:else}
+				<div class="cw-chain" role="group" aria-label="Filtrer les services par groupe">
+					<button
+						type="button"
+						class="cw-chain-item"
+						aria-pressed={group === null}
+						onclick={(event) => chooseGroup(event, null)}>TOUS</button
+					>
+					{#each groups as item (item.id)}
+						<button
+							type="button"
+							class="cw-chain-item group"
+							style="--chain-on:{item.color}"
+							aria-pressed={group === item.id}
+							onclick={(event) => chooseGroup(event, group === item.id ? null : item.id)}
+						>
+							<span class="cw-square" style="--c:{group === item.id ? '#000' : item.color}"
+							></span>{item.label}
+						</button>
+					{/each}
+				</div>
+			{/if}
+			<span class="font-mono text-[.72rem] whitespace-nowrap text-label">
+				<span class="text-green">{counts?.up} up</span> ·
+				<span class:cw-warn-text={counts?.warn}>{counts?.warn} warn</span> ·
+				<span class:cw-alert-text={counts?.off}>{counts?.off} off</span>
+			</span>
+		</div>
 	{/snippet}
 
-	{#if visible.length}
+	{#if managers.length}
+		<div class="board" class:xl={rich} class:filtering bind:this={board} style="--rows:{rows}">
+			{#each managers as manager (manager.id)}
+				{@const isOpen = openId === manager.id}
+				<!-- svelte-ignore a11y_no_static_element_interactions -->
+				<section
+					class="manager cw-panel"
+					class:open={isOpen}
+					class:squeezed={openId && !isOpen}
+					style="--columns:{columnsOf(manager.count)}"
+					aria-label={manager.name}
+					onpointerenter={(event) => {
+						if (event.pointerType === 'mouse') aim(manager.id);
+					}}
+					onpointerleave={(event) => {
+						if (event.pointerType === 'mouse') aim(null);
+					}}
+					onfocusin={() => aim(manager.id)}
+					onfocusout={() => aim(null)}
+				>
+					<button
+						type="button"
+						class="manager-head font-mono"
+						class:alert={manager.alert}
+						aria-expanded={isOpen}
+						onclick={() => (pinned = pinned === manager.id ? null : manager.id)}
+					>
+						<b>{manager.name}</b>
+						<span>{manager.up}/{manager.total}</span>
+					</button>
+					<ul
+						class="cells m-0 list-none p-0"
+						class:arranging
+						aria-label={arranging ? `Ordre des services de ${manager.name}` : undefined}
+					>
+						{#snippet pill(/** @type {any} */ dot)}
+							<li
+								class="pill font-mono"
+								class:off={dot.state === 'off'}
+								class:stopped={dot.state === 'stopped'}
+								data-search
+							>
+								<span
+									class="cw-dot"
+									style="--dot:{dot.state === 'off'
+										? 'var(--color-red)'
+										: dot.state === 'up'
+											? 'var(--color-green)'
+											: 'var(--color-line)'}"
+								></span>
+								<span class="pill-text cw-clip" use:autoScroll={`${dot.name} · ${dot.meta}`}
+									><span
+										>{dot.name}{#if dot.meta}<span class="pill-meta"> · {dot.meta}</span>{/if}</span
+									></span
+								>
+							</li>
+						{/snippet}
+						{#each manager.failing as dot (dot.name)}{@render pill(dot)}{/each}
+						{#each manager.tiles as service (service.name)}
+							<li
+								class="min-w-0"
+								class:held={held === service.name}
+								data-search
+								data-cell={service.name}
+								animate:slide
+							>
+								{@render chip(service)}
+							</li>
+						{/each}
+						{#each manager.calm as dot (dot.name)}{@render pill(dot)}{/each}
+					</ul>
+				</section>
+			{/each}
+		</div>
+	{:else if visible.length}
 		<ul
-			bind:this={list}
 			class="grid-list m-0 list-none p-0"
 			class:xl={options.xl}
 			class:arranging
@@ -195,94 +460,12 @@
 					data-cell={service.name}
 					animate:slide
 				>
-					<!-- svelte-ignore a11y_no_static_element_interactions -->
-					<svelte:element
-						this={arranging ? 'button' : 'a'}
-						class="chip"
-						class:alert={service.state === 'off' || service.state === 'warn'}
-						class:warn={service.state === 'warn'}
-						href={arranging ? undefined : service.href}
-						type={arranging ? 'button' : undefined}
-						aria-label={arranging ? `Déplacer ${service.name}. Flèches du clavier.` : undefined}
-						style="--g:{groupColor(service.group)}"
-						onpointerdown={arranging
-							? (/** @type {PointerEvent} */ e) => grab(e, service.name)
-							: undefined}
-						onkeydown={arranging
-							? (/** @type {KeyboardEvent} */ e) => onChipKey(e, service.name)
-							: undefined}
-						use:marquee={`${service.name} · ${service.meta}`}
-					>
-						<span class="mono-tile">{service.mono}</span>
-						<span class="min-w-0 flex-1">
-							<span class="cw-clip leading-tight font-semibold text-bright"
-								><span>{service.name}</span></span
-							>
-							<span class="cw-clip font-mono text-micro text-label"
-								><span>{service.meta}</span></span
-							>
-							{#if service.state === 'off' || service.state === 'warn'}
-								<span class="sr-only">{service.state === 'off' ? 'hors ligne' : 'en alerte'}</span>
-							{/if}
-							{#if options.xl}
-								<svg
-									class="spark"
-									viewBox="0 0 100 100"
-									preserveAspectRatio="none"
-									aria-hidden="true"
-								>
-									<polyline
-										fill="none"
-										stroke={groupColor(service.group)}
-										stroke-width="1.2"
-										vector-effect="non-scaling-stroke"
-										points={polylinePoints(fitRange(service.spark), 100)}
-									/>
-								</svg>
-							{/if}
-						</span>
-						<span
-							class="cw-dot"
-							style="--dot:{STATES[
-								/** @type {'up' | 'warn' | 'off' | 'unknown'} */ (service.state)
-							]}"
-							title={service.state}
-						></span>
-					</svelte:element>
+					{@render chip(service)}
 				</li>
 			{/each}
 		</ul>
 	{:else}
 		<p class="m-0 py-2 font-mono text-data text-label">Aucun service dans cette rubrique.</p>
-	{/if}
-
-	{#if arranging}
-		<p class="mt-auto mb-0 font-mono text-micro text-label" role="status">
-			{message ||
-				announcement ||
-				'Glisse un service à sa place, ou Flèches du clavier. Échap annule.'}
-		</p>
-	{:else}
-		<div class="cw-chain groups mt-auto" role="group" aria-label="Filtrer les services par groupe">
-			<button
-				type="button"
-				class="cw-chain-item"
-				aria-pressed={group === null}
-				onclick={(event) => chooseGroup(event, null)}>TOUS</button
-			>
-			{#each groups as item (item.id)}
-				<button
-					type="button"
-					class="cw-chain-item group"
-					style="--chain-on:{item.color}"
-					aria-pressed={group === item.id}
-					onclick={(event) => chooseGroup(event, group === item.id ? null : item.id)}
-				>
-					<span class="cw-square" style="--c:{group === item.id ? '#000' : item.color}"
-					></span>{item.label}
-				</button>
-			{/each}
-		</div>
 	{/if}
 </Panel>
 
@@ -301,8 +484,13 @@
 		--chip-h: 3.6rem;
 	}
 	/* Ordonner : une tuile s'attrape partout, sa place reste marquée pendant que sa copie la suit. */
-	.grid-list.arranging {
+	.grid-list.arranging,
+	.cells.arranging {
 		position: relative;
+	}
+	/* Les pastilles n'ont pas de place à choisir : elles s'effacent le temps d'ordonner. */
+	.cells.arranging .pill {
+		opacity: 0.4;
 	}
 	.arranging .chip {
 		width: 100%;
@@ -335,9 +523,223 @@
 		cursor: grabbing;
 		box-shadow: 0 0.4rem 1rem rgb(0 0 0 / 0.7);
 	}
-	/* Le code couleur sert aussi de filtre : une seule rangée pour les deux rôles. */
-	.groups {
-		align-self: flex-start;
+	/* Par gestionnaire : chacun sur son socle, ses tuiles se lisent de gauche à droite puis vers le bas.
+	   Les colonnes prennent toute la largeur, et chacun en reçoit selon ce qu'il contient : la carte reste
+	   remplie. Viser un gestionnaire élargit ses colonnes aux dépens des autres : rien ne change de rangée,
+	   et la hauteur ne bouge pas. */
+	.board {
+		flex: 1;
+		container-type: inline-size;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.7rem;
+		--row: max(2rem, 24px);
+		/* Même dans une carte plus haute que son contenu, une tuile ne dépasse pas sa forme agrandie. */
+		--row-max: max(2.5rem, 24px);
+		--open: 1.4;
+		--squeeze: 0.78;
+		/* Retenu ici : le socle redéfinit --color-line pour son propre liseré. */
+		--tile-line: var(--color-line);
+	}
+	/* Agrandir : la même grille, assez haute pour afficher la mesure de chacun. La carte reste basse. */
+	.board.xl {
+		--row: var(--row-max);
+	}
+	/* Filtré, il reste peu d'objets : les socles se tiennent à ce qu'ils contiennent. */
+	.board.filtering {
+		align-items: flex-start;
+	}
+	.board.filtering .cells {
+		flex: none;
+	}
+	@media (pointer: coarse) {
+		.board,
+		.board.xl {
+			--row: max(2.75rem, 44px);
+			--row-max: var(--row);
+		}
+	}
+	.head-side {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 0.25rem 0.9rem;
+	}
+	.manager {
+		--cut: 0.5rem;
+		--card-bg: rgb(255 255 255 / 0.035);
+		--card-blur: none;
+		flex: calc(var(--columns) * var(--weight, 1)) 1 0;
+		max-width: calc(var(--columns) * var(--weight, 1) * 12rem + 1.1rem);
+		gap: 0.3rem;
+		padding: 0.4rem 0.5rem 0.5rem;
+		transition: flex-grow 0.18s ease-out;
+	}
+	.manager.open {
+		--weight: var(--open);
+		--color-line: var(--acc);
+	}
+	.manager.squeezed {
+		--weight: var(--squeeze);
+	}
+	.manager:has(.manager-head.alert) {
+		--color-line: var(--color-red);
+	}
+	.manager-head {
+		display: flex;
+		align-items: baseline;
+		gap: 0.5rem;
+		padding-right: 0.5rem;
+		color: var(--color-label);
+		font-size: 0.66rem;
+		text-align: left;
+		white-space: nowrap;
+	}
+	.manager-head span {
+		margin-left: auto;
+	}
+	.manager-head b {
+		overflow: hidden;
+		color: var(--color-bright);
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-overflow: ellipsis;
+		text-transform: uppercase;
+	}
+	.manager-head.alert b {
+		color: var(--color-red);
+	}
+	.manager-head:focus-visible {
+		outline: 2px solid var(--color-bright);
+		outline-offset: 1px;
+	}
+	.cells {
+		display: grid;
+		/* Une carte plus haute que son contenu : les cellules prennent la place, plutôt que de laisser un vide. */
+		flex: 1;
+		grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+		grid-template-rows: repeat(var(--rows), minmax(var(--row), var(--row-max)));
+		align-content: start;
+		gap: 0.2rem;
+	}
+	.board .chip {
+		gap: 0.35rem;
+		height: 100%;
+		min-height: 0;
+		padding: 0 0.4rem;
+		transition: opacity 0.16s;
+	}
+	/* Le socle fait le regroupement : la couleur du groupe reste sur le trait de gauche, sans bruit autour. */
+	.board .chip:not(.alert) {
+		border-color: var(--tile-line);
+		box-shadow: none;
+	}
+	.board .chip:not(.alert):hover {
+		border-color: var(--acc);
+	}
+	.board .mono-tile {
+		display: none;
+	}
+	/* Le graphique passe en fond de tuile : il informe sans demander de place. */
+	.board .spark {
+		position: absolute;
+		inset: auto 0 0;
+		width: 100%;
+		height: 60%;
+		margin: 0;
+		opacity: 0.4;
+		pointer-events: none;
+	}
+	/* Au repos, le nom seul. Déployé ou agrandi, il cède de la place à la mesure, dans la même hauteur. */
+	.board:not(.xl) .manager:not(.open) .meta {
+		display: none;
+	}
+	.board .chip :global(.cw-clip) {
+		font-size: 0.86rem;
+		line-height: 1.05;
+	}
+	.manager.open .chip :global(.cw-clip),
+	.board.xl .chip :global(.cw-clip) {
+		font-size: 0.74rem;
+	}
+	.board .chip .meta {
+		font-size: 0.6rem;
+	}
+	.manager.squeezed .chip,
+	.manager.squeezed .pill {
+		opacity: 0.6;
+	}
+	/* Pas un lien : ni cadre, ni survol. Elle dit seulement que ça tourne. */
+	.pill {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+		min-width: 0;
+		padding: 0 0.4rem;
+		border-left: 2px solid var(--tile-line);
+		color: var(--color-label);
+		font-size: 0.66rem;
+		transition: opacity 0.16s;
+	}
+	.pill-text {
+		flex: 1;
+		min-width: 0;
+	}
+	.pill-meta {
+		display: none;
+	}
+	.manager.open .pill-meta,
+	.board.xl .pill-meta,
+	.pill.off .pill-meta {
+		display: inline;
+	}
+	.pill.off {
+		border-left-color: var(--color-red);
+		color: var(--color-bright);
+	}
+	.pill.stopped {
+		opacity: 0.6;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.manager,
+		.manager-head,
+		.board .chip,
+		.pill {
+			transition: none;
+		}
+	}
+	:global(.still) .manager {
+		transition: none;
+	}
+	/* Dans une carte étroite ou sur téléphone, les gestionnaires s'empilent et la lecture redevient normale. */
+	@container (max-width: 34rem) {
+		.manager {
+			flex-basis: 100%;
+		}
+		.cells {
+			grid-auto-flow: row;
+			grid-template-rows: none;
+			grid-auto-rows: var(--row);
+			grid-template-columns: repeat(auto-fill, minmax(7.4rem, 1fr));
+		}
+	}
+	@media (max-width: 1180px) {
+		.board {
+			flex-direction: column;
+			flex-wrap: nowrap;
+		}
+		/* Sans flex : sa hauteur se calculerait sur une seule colonne, le double de ce qu'il faut. */
+		.manager,
+		.cells {
+			flex: none;
+		}
+		.cells {
+			grid-auto-flow: row;
+			grid-template-rows: none;
+			grid-auto-rows: var(--row);
+			grid-template-columns: repeat(auto-fill, minmax(7.4rem, 1fr));
+		}
 	}
 	.group {
 		display: inline-flex;

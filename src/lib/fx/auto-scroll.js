@@ -20,6 +20,8 @@ export function autoScroll(clip, text) {
 
 	const observer = new ResizeObserver(fit);
 	observer.observe(clip);
+	// Le texte peut changer de longueur sans que son cadre bouge.
+	if (clip.firstElementChild) observer.observe(clip.firstElementChild);
 	return {
 		/** @param {string} next */
 		update(next) {

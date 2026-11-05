@@ -2,7 +2,8 @@
 	import { glitchCard } from '#lib/fx/glitch.js';
 	import Panel from '#lib/ui/Panel.svelte';
 	import { layoutColumns, lensLinks } from './layout.js';
-	import { routeLinks } from './route.js';
+	import { linkTip, litNodes, overview } from './overview.js';
+	import { separateLabels, traceLinks } from './route.js';
 
 	/**
 	 * @type {{
@@ -23,7 +24,7 @@
 		maison: 'MAISON',
 		tout: 'TOUT'
 	};
-	/** @type {Record<string, { color: string, dash?: string, name: string, quiet?: boolean }>} */
+	/** @type {Record<string, { color: string, dash?: string, name: string, quiet?: boolean, thick?: boolean }>} */
 	const KINDS = {
 		https: { color: 'var(--acc)', name: 'requêtes' },
 		http: { color: 'var(--acc)', name: 'requêtes' },
@@ -32,7 +33,7 @@
 		storage: { color: 'var(--d3)', name: 'stockage' },
 		mount: { color: 'var(--color-label)', name: 'montage' },
 		backup: { color: 'var(--d3)', dash: '2 5', name: 'sauvegarde', quiet: true },
-		vpn: { color: 'var(--sec)', dash: '9 4', name: 'sortie VPN' },
+		vpn: { color: 'var(--sec)', name: 'sortie VPN', thick: true },
 		mqtt: { color: 'var(--color-label)', name: 'messages' },
 		rtsp: { color: 'var(--color-label)', name: 'vidéo' },
 		other: { color: 'var(--color-label)', name: 'flux local' }
@@ -61,6 +62,7 @@
 	/** @param {string} id */
 	function choose(id) {
 		if (id !== lens) glitchCard(stage ?? null);
+		aimed = null;
 		wanted = id;
 		try {
 			localStorage.setItem(STORAGE_KEY, id);
@@ -71,11 +73,15 @@
 
 	const lenses = $derived(/** @type {string[]} */ (data?.lenses ?? []));
 	const lens = $derived(wanted && lenses.includes(wanted) ? wanted : (lenses[0] ?? 'acces'));
-	const links = $derived(/** @type {any[]} */ (lensLinks(data?.links ?? [], lens)));
-	const nodesById = $derived(new Map((data?.nodes ?? []).map((/** @type {any} */ n) => [n.id, n])));
-	const columns = $derived(
-		layoutColumns(data?.nodes ?? [], links, { internetFirst: lens === 'tout' })
+	const isOverview = $derived(lens === 'tout');
+	const view = $derived(
+		isOverview
+			? overview(data?.nodes ?? [], data?.links ?? [])
+			: { nodes: data?.nodes ?? [], links: lensLinks(data?.links ?? [], lens) }
 	);
+	const links = $derived(/** @type {any[]} */ (view.links));
+	const nodesById = $derived(new Map(view.nodes.map((/** @type {any} */ n) => [n.id, n])));
+	const columns = $derived(layoutColumns(view.nodes, links));
 	const usedKinds = $derived([...new Set(links.map((/** @type {any} */ l) => l.kind))]);
 	const legend = $derived(
 		[...new Map(usedKinds.map((kind) => [KINDS[kind]?.name, KINDS[kind]])).values()].filter(Boolean)
@@ -84,7 +90,62 @@
 	/** @type {HTMLElement | undefined} */
 	let stage = $state();
 	/** @type {any[]} */
-	let routes = $state([]);
+	let traced = $state([]);
+
+	/** Bloc survolé, et bloc épinglé par un clic : c'est ainsi qu'on vise au doigt et au clavier. */
+	let hovered = $state(/** @type {string | null} */ (null));
+	let pinned = $state(/** @type {string | null} */ (null));
+	/** @param {any} one @param {any} other */
+	const sameLink = (one, other) =>
+		one.from === other.from && one.to === other.to && one.kind === other.kind;
+	/** Trait survolé, et où se trouve le pointeur dans la scène. */
+	let aimed = $state(/** @type {{ route: any, x: number, y: number } | null} */ (null));
+	/** Un bloc survolé passe avant un trait, et un trait survolé avant le bloc épinglé. */
+	const focus = $derived(hovered ?? (!aimed && pinned && nodesById.has(pinned) ? pinned : null));
+	// Relu à chaque relevé : un trait retombé à zéro perd son infobulle, même sous le pointeur.
+	const aimedRoute = $derived.by(() => {
+		const target = aimed?.route;
+		if (focus || !target) return null;
+		return traced.find((route) => route.rate && sameLink(route, target)) ?? null;
+	});
+	const lit = $derived(
+		aimedRoute ? new Set([aimedRoute.from, aimedRoute.to]) : litNodes(focus, links)
+	);
+	/** @param {any} link */
+	const isLit = (link) =>
+		aimedRoute ? sameLink(link, aimedRoute) : !focus || link.from === focus || link.to === focus;
+
+	/**
+	 * @param {PointerEvent} event
+	 * @param {any} route
+	 */
+	function aim(event, route) {
+		if (!stage) return;
+		const box = stage.getBoundingClientRect();
+		const scale = box.width / stage.offsetWidth || 1;
+		aimed = { route, x: (event.clientX - box.left) / scale, y: (event.clientY - box.top) / scale };
+	}
+	const tip = $derived.by(() => {
+		if (!aimed || !aimedRoute || !stage) return null;
+		const route = aimedRoute;
+		const { x, y } = aimed;
+		const nameOf = (/** @type {string} */ id) => /** @type {any} */ (nodesById.get(id))?.name ?? id;
+		return {
+			path: `${nameOf(route.from)} → ${nameOf(route.to)}`,
+			detail: linkTip(route, kindOf(route.kind).name),
+			// Vers l'intérieur de la scène : le bord la couperait.
+			style: `left:${x}px;top:${y}px;--tip-x:${x > stage.offsetWidth / 2 ? '-100%' : '0'};--tip-y:${y < stage.offsetHeight / 3 ? '0.8rem' : 'calc(-100% - 0.8rem)'}`
+		};
+	});
+
+	// La vue d'ensemble garde ses libellés pour le bloc visé : tous à la fois, ils se chevauchent.
+	const routes = $derived(
+		separateLabels(
+			traced.map((route) =>
+				isOverview && !(focus && isLit(route)) ? { ...route, text: '' } : route
+			)
+		)
+	);
 
 	/** Les traits partent des vrais bords des blocs, quelle que soit la taille de la carte. */
 	function measure() {
@@ -103,7 +164,7 @@
 				bottom: (box.bottom - origin.top) / scale
 			};
 		}
-		routes = routeLinks(rects, links, QUIET);
+		traced = traceLinks(rects, links, QUIET, stage.offsetHeight);
 	}
 
 	// Les données et la vue changent les blocs et leurs liens : on remesure.
@@ -123,6 +184,20 @@
 	const nodeColor = (node) =>
 		node.state === 'down' ? 'var(--color-red)' : (NODE_COLORS[node.kind] ?? 'var(--color-line)');
 	const anyMeasured = $derived(links.some((/** @type {any} */ l) => l.rate != null));
+	/** Ce que dit l'épaisseur d'un trait, et où trouver les chiffres. */
+	const legendNote = $derived(
+		[
+			anyMeasured
+				? isOverview
+					? 'épaisseur = mesuré · chiffres au survol'
+					: 'chiffre et épaisseur = mesuré'
+				: '',
+			'trait fin = non mesuré',
+			data?.detected ? 'détecté, non enregistré' : ''
+		]
+			.filter(Boolean)
+			.join(' · ')
+	);
 </script>
 
 <Panel tag="FLUX // {LENS_TITLES[lens] ?? 'RÉSEAU'}" {status} hasData={!!data} {tabs}>
@@ -163,6 +238,20 @@
 								stroke-width={route.width.toFixed(1)}
 								stroke-opacity={route.down ? 0.9 : route.measured ? 0.45 : 0.65}
 								stroke-dasharray={route.down ? '3 5' : kindOf(route.kind).dash}
+								class:dim={!isLit(route)}
+							/>
+						{/each}
+						{#each traced.filter((item) => item.rate) as route, i (i)}
+							<!-- svelte-ignore a11y_no_static_element_interactions -->
+							<path
+								class="hit"
+								d={route.d}
+								fill="none"
+								stroke="transparent"
+								stroke-width={Math.max(14, route.width + 8)}
+								onpointerenter={(event) => aim(event, route)}
+								onpointermove={(event) => aim(event, route)}
+								onpointerleave={() => (aimed = null)}
 							/>
 						{/each}
 						{#each routes as route, i (i)}
@@ -177,6 +266,7 @@
 							<span
 								class="packet"
 								class:small={route.packets.small}
+								class:dim={!isLit(route)}
 								aria-hidden="true"
 								style="offset-path:path('{route.d}');--pc:{kindOf(route.kind)
 									.color};animation-duration:{route.packets.seconds.toFixed(2)}s;animation-delay:{(
@@ -185,18 +275,50 @@
 								).toFixed(2)}s"
 							></span>
 						{/each}
+						{#each { length: route.packetsBack.count } as _, p (p)}
+							<span
+								class="packet back"
+								class:small={route.packetsBack.small}
+								class:dim={!isLit(route)}
+								aria-hidden="true"
+								style="offset-path:path('{route.d}');--pc:{kindOf(route.kind)
+									.color};animation-duration:{route.packetsBack.seconds.toFixed(
+									2
+								)}s;animation-delay:{(
+									(p / route.packetsBack.count) *
+									route.packetsBack.seconds
+								).toFixed(2)}s"
+							></span>
+						{/each}
 					{/each}
+
+					{#if tip}
+						<div class="tip font-mono" style={tip.style}>
+							<b>{tip.path}</b>
+							<span>{tip.detail}</span>
+						</div>
+					{/if}
 
 					{#each columns as column, c (c)}
 						<div class="column">
 							{#each column as id (id)}
 								{@const node = /** @type {any} */ (nodesById.get(id))}
-								<div
+								<button
+									type="button"
 									class="node cw-halo"
 									class:off={node.state === 'down'}
+									class:dim={lit && !lit.has(id)}
 									data-port={id}
 									data-search
 									style="--c:{nodeColor(node)};--halo:{nodeColor(node)}"
+									title={node.detail}
+									aria-pressed={pinned === id}
+									aria-label="{node.name} : montrer ses liens"
+									onpointerenter={(event) => {
+										if (event.pointerType === 'mouse') hovered = id;
+									}}
+									onpointerleave={() => (hovered = null)}
+									onclick={() => (pinned = pinned === id ? null : id)}
 								>
 									<b>{node.name}</b>
 									<span class="sub"
@@ -204,7 +326,7 @@
 											? 'HORS LIGNE'
 											: [node.sub, node.total].filter(Boolean).join(' · ')}</span
 									>
-								</div>
+								</button>
 							{/each}
 						</div>
 					{/each}
@@ -214,15 +336,14 @@
 			<div class="legend font-mono">
 				{#each legend as kind (kind.name)}
 					<span
-						><i style="border-top:2px {kind.dash ? 'dashed' : 'solid'} {kind.color}"
+						><i
+							style="border-top:{kind.thick ? 4 : 2}px {kind.dash
+								? 'dashed'
+								: 'solid'} {kind.color}"
 						></i>{kind.name}</span
 					>
 				{/each}
-				<span class="legend-note"
-					>{anyMeasured ? 'chiffre et épaisseur = mesuré · ' : ''}trait fin = non mesuré{data.detected
-						? ' · détecté, non enregistré'
-						: ''}</span
-				>
+				<span class="legend-note">{legendNote}</span>
 			</div>
 		</div>
 	{/if}
@@ -261,6 +382,43 @@
 		overflow: visible;
 		pointer-events: none;
 	}
+	path {
+		transition: opacity 0.12s;
+	}
+	path.dim {
+		opacity: 0.12;
+	}
+	/* Seuls les traits mesurés en ont une : un peu plus large qu'eux, pour ne pas viser au pixel près. */
+	.hit {
+		pointer-events: stroke;
+	}
+	.tip {
+		position: absolute;
+		z-index: 5;
+		display: flex;
+		flex-direction: column;
+		gap: 0.1rem;
+		padding: 0.25rem 0.5rem;
+		border: 1px solid var(--color-line);
+		background: #000;
+		color: var(--color-bright);
+		font-size: 0.68rem;
+		white-space: nowrap;
+		pointer-events: none;
+		transform: translate(var(--tip-x), var(--tip-y));
+	}
+	.tip b {
+		font-weight: 700;
+	}
+	.tip span {
+		color: var(--color-label);
+	}
+	.packet.dim {
+		visibility: hidden;
+	}
+	.packet.back {
+		animation-direction: reverse;
+	}
 	.rate {
 		font-family: var(--font-mono);
 		font-size: 0.68rem;
@@ -276,6 +434,7 @@
 		top: 0;
 		left: 0;
 		z-index: 2;
+		pointer-events: none;
 		width: 6px;
 		height: 6px;
 		background: var(--pc);
@@ -312,9 +471,11 @@
 			opacity: 0;
 		}
 	}
+	/* La colonne laisse passer le pointeur : un trait qui la traverse reste survolable. */
 	.column {
 		position: relative;
 		z-index: 3;
+		pointer-events: none;
 		display: grid;
 		grid-auto-rows: minmax(1.7rem, 1fr);
 		align-items: center;
@@ -326,12 +487,27 @@
 		display: flex;
 		flex-direction: column;
 		justify-content: center;
+		width: 100%;
+		pointer-events: auto;
 		min-width: 0;
+		text-align: left;
+		transition: opacity 0.12s;
 		min-height: 1.6rem;
 		padding: 0.15rem 0.55rem;
 		border: 1px solid var(--c);
 		background: #000;
 		line-height: 1.15;
+	}
+	.node.dim {
+		opacity: 0.35;
+	}
+	.node[aria-pressed='true'] {
+		outline: 1px solid var(--color-bright);
+		outline-offset: 1px;
+	}
+	.node:focus-visible {
+		outline: 2px solid var(--color-bright);
+		outline-offset: 1px;
 	}
 	.node b {
 		overflow: hidden;

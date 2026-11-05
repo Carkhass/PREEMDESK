@@ -23,6 +23,7 @@ const Appearance = v.partial(
 		trafficRange: choice('trafficRange'),
 		terminalHide: v.pipe(v.string(), v.regex(/^[\p{L},]*$/u)),
 		serviceSort: choice('serviceSort'),
+		refreshRate: choice('refreshRate'),
 		metricStyle: choice('metricStyle'),
 		gaugeStyle: choice('gaugeStyle'),
 		effects: choice('effects'),
@@ -64,7 +65,10 @@ const Service = v.object({
 	// `false` : pas de surveillance. Par défaut, c'est `href` qui est testé.
 	ping: v.optional(v.union([v.pipe(v.string(), v.url()), v.literal(false)])),
 	metric: v.optional(v.string()),
-	severity: Severity
+	severity: Severity,
+	// Ce qui fait tourner ce service, quand le nom et l'adresse ne suffisent pas à le trouver.
+	container: v.optional(v.string()),
+	guest: v.optional(v.union([v.string(), v.number()]))
 });
 
 const DeskId = v.pipe(v.string(), v.regex(/^[a-z0-9-]{1,32}$/));
@@ -93,7 +97,10 @@ const Widget = v.object({
 
 const StatusRef = v.pipe(
 	v.string(),
-	v.regex(/^(service|check|guest):.+/, 'attendu : service:Nom, check:Nom ou guest:ID')
+	v.regex(
+		/^(service|check|guest|container):.+/,
+		'attendu : service:Nom, check:Nom, guest:ID ou container:Nom'
+	)
 );
 const TopologyId = v.pipe(v.union([v.string(), v.number()]), v.transform(String));
 const TopologyNode = v.object({

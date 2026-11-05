@@ -16,6 +16,30 @@ export function containerProblem({ State: state, Status: status = '' }) {
 	return null;
 }
 
+/** @type {[RegExp, string][]} */
+const UPTIME_UNITS = [
+	[/^months?$/, 'mois'],
+	[/^weeks?$/, 'sem'],
+	[/^days?$/, 'j'],
+	[/^hours?$/, 'h'],
+	[/^minutes?$/, 'min'],
+	[/^seconds?$/, 's']
+];
+
+/**
+ * « Up 15 hours (healthy) » devient « 15 h » : assez court pour tenir sur une pastille.
+ * @param {string} status Le `Status` de Docker.
+ */
+export function shortStatus(status) {
+	if (!status.startsWith('Up ')) return /^Exited/.test(status) ? 'arrêté' : status;
+	const text = status.slice(3).replace(/\s*\(.*\)$/, '');
+	if (/^Less than/.test(text)) return '< 1 min';
+	const parts = /^(?:About )?(an?|\d+) (\w+)$/.exec(text);
+	const unit = parts && UPTIME_UNITS.find(([pattern]) => pattern.test(parts[2]));
+	if (!parts || !unit) return text;
+	return `${/\d/.test(parts[1]) ? parts[1] : '1'} ${unit[1]}`;
+}
+
 /**
  * @param {any[]} containers Réponse Docker, tous environnements confondus.
  * @param {string[]} [ignore] Conteneurs à ne pas signaler.
@@ -42,6 +66,22 @@ export function mapContainers(containers, ignore = []) {
 					}))
 				}
 			: null,
+		// Ce que la carte Services affiche : ni identifiant, ni image, ni adresse.
+		list: named
+			.filter((container) => !ignore.includes(container.name))
+			.map((container) => {
+				const reason = containerProblem(container);
+				return {
+					name: container.name,
+					state: reason ? 'failing' : container.State === 'running' ? 'running' : 'stopped',
+					...(reason ? { reason } : {}),
+					status: shortStatus(String(container.Status ?? '')),
+					ports: (container.Ports ?? []).flatMap((/** @type {any} */ port) =>
+						port.PublicPort ? [port.PublicPort] : []
+					),
+					gateway: /gluetun/i.test(container.Image ?? '')
+				};
+			}),
 		// De quoi relever les débits. Reste côté serveur : seule la carte Flux en reçoit le résultat.
 		refs: named
 			.filter((container) => container.State === 'running')

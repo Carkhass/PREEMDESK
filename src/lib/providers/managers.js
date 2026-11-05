@@ -1,0 +1,156 @@
+import { ipOfUrl } from './graph.js';
+
+/**
+ * Range les services sous ce qui les fait tourner. Rien n'est à déclarer pour voir un conteneur ou un
+ * invité : un service du YAML lui apporte son lien et sa mesure, et sans service il reste visible.
+ *
+ * @typedef {{ name: string, state: 'up' | 'off' | 'stopped', meta: string }} Dot
+ * @typedef {{ id: string, name: string, services: string[], dots: Dot[], up: number, total: number }} Manager
+ * @typedef {{ name: string, state: string, reason?: string, status?: string, ports?: number[], gateway?: boolean }} ContainerEntry
+ * @typedef {{ id: string, name: string, kind?: string, status?: string }} GuestEntry
+ */
+
+/** Sonarr, sonarr et son-arr sont le même nom. */
+const norm = (/** @type {unknown} */ name) =>
+	String(name)
+		.toLowerCase()
+		.replace(/[^a-z0-9]/g, '');
+
+/** @param {any} item Un service du YAML. */
+function endpointOf(item) {
+	const url = typeof item?.ping === 'string' ? item.ping : item?.href;
+	const ip = ipOfUrl(url);
+	if (!ip) return { ip: '', port: 0 };
+	const { port, protocol } = new URL(url);
+	return { ip, port: Number(port) || (protocol === 'https:' ? 443 : 80) };
+}
+
+/**
+ * @param {{
+ *   services: any[],
+ *   items?: any[],
+ *   containers?: ContainerEntry[] | null,
+ *   dockerIp?: string,
+ *   guests?: GuestEntry[] | null,
+ *   addresses?: Record<string, string>,
+ *   hostIp?: string
+ * }} state `items` : la section `services` du YAML, à plat.
+ * @returns {{ services: any[], managers: Manager[] }}
+ */
+export function groupByManager({
+	services,
+	items = [],
+	containers,
+	dockerIp = '',
+	guests,
+	addresses = {},
+	hostIp = ''
+}) {
+	if (!containers && !guests) return { services, managers: [] };
+	const containerList = containers ?? [];
+	const guestList = guests ?? [];
+	/** @type {Set<string>} */
+	const usedContainers = new Set();
+	/** @type {Set<string>} */
+	const usedGuests = new Set();
+	/** @type {string[]} */
+	const onProxmox = [];
+	/** @type {string[]} */
+	const onDocker = [];
+	/** @type {string[]} */
+	const elsewhere = [];
+
+	const merged = services.map((service) => {
+		const item = items.find((other) => other.name === service.name);
+		const { ip, port } = endpointOf(item);
+		const name = norm(service.name);
+		const container =
+			(item?.container && containerList.find((c) => c.name === item.container)) ||
+			containerList.find((c) => norm(c.name) === name) ||
+			// Un port publié par un tunnel appartient à ceux qui passent par lui, pas à ce service.
+			(ip && ip === dockerIp
+				? containerList.find((c) => !c.gateway && c.ports?.includes(port))
+				: undefined);
+		if (container) {
+			usedContainers.add(container.name);
+			onDocker.push(service.name);
+			return container.state === 'failing'
+				? { ...service, state: 'off', meta: container.reason ?? service.meta }
+				: service;
+		}
+
+		const guest =
+			(item?.guest != null && guestList.find((g) => g.id === String(item.guest))) ||
+			guestList.find((g) => norm(g.name) === name) ||
+			(ip && ip !== dockerIp ? guestList.find((g) => addresses[g.id] === ip) : undefined);
+		if (guest) {
+			usedGuests.add(guest.id);
+			onProxmox.push(service.name);
+		} else if (guests && ip && ip === hostIp) onProxmox.push(service.name);
+		else if (containers && ip && ip === dockerIp) onDocker.push(service.name);
+		else elsewhere.push(service.name);
+		return service;
+	});
+
+	const stateOfName = new Map(merged.map((service) => [service.name, service.state]));
+	/**
+	 * @param {string} id
+	 * @param {string} name
+	 * @param {string[]} names
+	 * @param {Dot[]} dots
+	 * @returns {Manager}
+	 */
+	const manager = (id, name, names, dots) => ({
+		id,
+		name,
+		services: names,
+		dots,
+		up:
+			names.filter((item) => stateOfName.get(item) === 'up').length +
+			dots.filter((dot) => dot.state === 'up').length,
+		total: names.length + dots.length
+	});
+
+	/** @type {Manager[]} */
+	const managers = [];
+	if (guests) {
+		managers.push(
+			manager(
+				'proxmox',
+				'Proxmox',
+				onProxmox,
+				guestList
+					.filter((guest) => !usedGuests.has(guest.id))
+					.map((guest) => {
+						const label = [guest.kind, guest.id].filter(Boolean).join(' ');
+						return guest.status === 'running'
+							? { name: guest.name, state: 'up', meta: label }
+							: { name: guest.name, state: 'stopped', meta: `${label} · éteint` };
+					})
+			)
+		);
+	}
+	if (containers) {
+		managers.push(
+			manager(
+				'portainer',
+				'Portainer',
+				onDocker,
+				containerList
+					.filter((container) => !usedContainers.has(container.name))
+					.map((container) => ({
+						name: container.name,
+						state:
+							container.state === 'failing'
+								? 'off'
+								: container.state === 'running'
+									? 'up'
+									: 'stopped',
+						meta: container.reason ?? container.status ?? ''
+					}))
+			)
+		);
+	}
+	if (elsewhere.length) managers.push(manager('other', 'Autres', elsewhere, []));
+	return { services: merged, managers };
+}

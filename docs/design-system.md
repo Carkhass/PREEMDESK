@@ -69,7 +69,7 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
 - **Glitch d'événement** (`cw-glitch` 0.42 s) sur un panneau quand un événement le concerne
   (ex. détection Frigate → panneau caméras) ; 0.21 s à l'appui sur un de ses boutons.
 - pastilles d'état qui pulsent,
-  curseur de terminal, bandeau NET//FEED défilant (45 s), tête de lecture du graphe 24 h.
+  curseur de terminal, bandeau NET//FEED défilant (45 s), comète qui visite tour à tour les courbes de la carte Charge 24 h.
 - Scanlines : overlay optionnel de lignes horizontales, sur tous les fonds, intensité 0–100 % (défaut 0).
 - Ouverture des réglages : un trait s'élargit depuis le bouton, la fenêtre se déroule, glitchs rouge/cyan
   à l'ouverture et à la fermeture (`holo-open` 0.34 s, `holo-close` 0.2 s).
@@ -115,6 +115,20 @@ Une coche (`glow`) et, si elle est cochée, un curseur de 10 à 200 % (`glowLeve
 `--glow` règle son rayon et sa force, `--no-glow` le retire quand la coche est décochée, filtre compris. Il suit le dessin de ce qu'il éclaire
 (un arc d'anneau reçoit un `drop-shadow`, pas une `box-shadow` sur sa boîte). Restent hors réglage les ombres utiles
 (carte attrapée, soulignés), le fond choisi et les effets de l'alerte critique, qui ont leurs propres interrupteurs.
+
+## Carte Services
+
+Les services se rangent sous leur gestionnaire (Proxmox, Portainer, autres), chacun sur son socle : une
+petite carte de la même famille que les autres, qui fait le regroupement. Ses objets se lisent de gauche à
+droite puis vers le bas. Le nombre de rangées est le plus petit qui tienne en largeur : la carte reste basse
+et remplie. Une tuile a un lien, une pastille n'en a pas : ni cadre, ni survol, et elle remonte si elle tombe.
+La couleur du groupe (médias, maison…) reste sur le trait de gauche de la tuile.
+
+Viser un gestionnaire élargit ses colonnes et affiche ce que ses objets ont à dire, pendant que les autres
+rétrécissent d'autant. Rien ne change de rangée, et la hauteur de la carte ne bouge pas. Agrandir garde la
+même grille : il affiche cette mesure partout, avec un graphique en fond de tuile.
+
+Un point d'état ne bat que s'il signale une anomalie, plus vite si elle est grave.
 
 ## Mode édition
 

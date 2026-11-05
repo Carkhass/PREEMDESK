@@ -103,7 +103,17 @@
 						['chart', 'graphiques']
 					]
 				},
-				{ kind: 'toggle', key: 'cameras', label: 'Images des caméras' }
+				{ kind: 'toggle', key: 'cameras', label: 'Images des caméras' },
+				{
+					kind: 'choice',
+					key: 'refreshRate',
+					label: 'Rafraîchissement',
+					options: [
+						['fast', 'vif'],
+						['normal', 'normal'],
+						['eco', 'éco']
+					]
+				}
 			]
 		},
 		{
@@ -120,10 +130,10 @@
 				{
 					kind: 'choice',
 					key: 'effects',
-					label: 'Glitch et statuts',
+					label: 'Logo animé',
 					options: [
-						['permanent', 'permanents'],
-						['state', "liés à l'état"]
+						['permanent', 'en permanence'],
+						['state', 'sur incident']
 					]
 				},
 				{ kind: 'range', key: 'artifacts', label: 'Artefacts du logo', min: 0, max: 100, step: 10 },

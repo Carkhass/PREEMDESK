@@ -25,6 +25,8 @@ import {
 } from './portainer.js';
 import { createProxmox } from './proxmox.js';
 import { createQbittorrent } from './qbittorrent.js';
+import { scaleRefresh } from '#lib/theme/appearance.js';
+import { groupByManager } from './managers.js';
 import { createRates } from './rates.js';
 import { createSensors } from './sensors.js';
 import { buildGraph, diffGraph, discoverGraph, ipOfUrl } from './graph.js';
@@ -212,14 +214,15 @@ function sources() {
 	if (ping) {
 		found.services = async () => {
 			const { services } = await ping();
-			const [summary, docker, totals, net, plex, cams, guests] = await Promise.all([
+			const [summary, docker, totals, net, plex, cams, guests, addresses] = await Promise.all([
 				optional(torrents),
 				optional(containers),
 				optional(counters),
 				optional(network),
 				optional(media.hasPlex ? found['plex-now'] : undefined),
 				optional(frigate ? () => frigate.cameras() : undefined),
-				optional(proxmox?.guests)
+				optional(proxmox?.guests),
+				optional(proxmox?.addresses)
 			]);
 			const measured = applyMetrics(services, {
 				'portainer.containers': docker ? `${docker.running}/${docker.total} actifs` : null,
@@ -235,7 +238,15 @@ function sources() {
 			const linked = [stuckTorrentsAlert(summary), containersAlert(docker)].filter(
 				(a) => a !== null
 			);
-			return { services: applyAlertsToServices(measured, linked) };
+			return groupByManager({
+				services: applyAlertsToServices(measured, linked),
+				items: config.services.flatMap((/** @type {any} */ group) => group.items),
+				containers: docker?.list,
+				dockerIp: ipOfUrl(providers.portainer?.url),
+				guests: guests?.guests,
+				addresses: addresses ?? {},
+				hostIp: proxmox?.hostIp
+			});
 		};
 	}
 
@@ -397,6 +408,7 @@ function sources() {
 					volumes: storage?.volumes,
 					checks: net?.checks,
 					metrics: { ...net?.metrics, ...tunnelClients(docker) },
+					containers: docker,
 					measures,
 					guestRates,
 					addresses: addresses ?? {},
@@ -424,16 +436,24 @@ function sources() {
 /**
  * Intervalle de chaque widget à source réelle, envoyé au navigateur. Le terminal n'en a pas :
  * il reçoit ses lignes en direct par `/api/stream`.
+ * @param {string} [rate] Le réglage Rafraîchissement ; celui de la config par défaut.
  * @returns {Record<string, number>}
  */
-export function refreshIntervals() {
+export function refreshIntervals(rate) {
 	const { config } = getConfig();
+	const appliedRate = rate ?? config.appearance?.refreshRate;
+	const placed = [config.layouts.desktop, ...(config.layouts.desks ?? [])].flatMap(
+		(/** @type {any} */ layout) => layout.widgets
+	);
 	/** @type {Record<string, number>} */
 	const intervals = {};
 	for (const type of Object.keys(sources().sources)) {
 		if (type === 'terminal') continue;
-		const slot = config.layouts.desktop.widgets.find((/** @type {any} */ w) => w.type === type);
-		intervals[type] = slot?.refresh ?? /** @type {any} */ (DEFAULT_REFRESH)[type] ?? 60;
+		const slot = placed.find((/** @type {any} */ w) => w.type === type && w.refresh);
+		intervals[type] = scaleRefresh(
+			slot?.refresh ?? /** @type {any} */ (DEFAULT_REFRESH)[type] ?? 60,
+			appliedRate
+		);
 	}
 	return intervals;
 }

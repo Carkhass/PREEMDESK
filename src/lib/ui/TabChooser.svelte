@@ -2,55 +2,73 @@
 	import { TAB_LABELS, TAB_TYPES } from '#lib/widgets/types.js';
 
 	/**
-	 * Choix des onglets d'une carte. Comme le reste du mode édition, rien n'est écrit avant ENREGISTRER.
+	 * Choix des onglets d'une carte : une liste, près du bouton qui l'ouvre. En mode édition, rien n'est
+	 * écrit avant ENREGISTRER ; sinon, l'écriture se fait à sa fermeture (`onclose`).
 	 * @type {{
 	 *   tabs: string[],
 	 *   available: string[],
+	 *   anchor?: HTMLElement | null,
+	 *   message?: string,
 	 *   ontoggle: (type: string) => void,
-	 *   onmove: (type: string, delta: -1 | 1) => void
+	 *   onmove: (type: string, delta: -1 | 1) => void,
+	 *   onclose?: () => void
 	 * }}
 	 */
-	let { tabs, available, ontoggle, onmove } = $props();
-
-	/** Assez hautes pour leur propre carte seulement : on dit pourquoi plutôt que de les cacher. */
-	const TOO_TALL = [
-		{ type: 'topology', label: 'TOPOLOGIE' },
-		{ type: 'services', label: 'SERVICES' },
-		{ type: 'terminal', label: 'TERMINAL' }
-	];
+	let { tabs, available, anchor = null, message = '', ontoggle, onmove, onclose } = $props();
 
 	/** @param {string} type */
 	const hasSource = (type) => !available.length || available.includes(type);
-	// Les onglets choisis d'abord, dans leur ordre ; puis le reste.
-	const rows = $derived([...tabs, ...TAB_TYPES.filter((type) => !tabs.includes(type))]);
+	// Les onglets choisis d'abord, dans leur ordre ; puis ce qu'on peut encore ajouter.
+	const rows = $derived([
+		...tabs,
+		...TAB_TYPES.filter((type) => !tabs.includes(type) && hasSource(type))
+	]);
+
+	/** @type {HTMLElement | undefined} */
+	let menu = $state();
+
+	const MARGIN_PX = 8;
+	/** Sous le bouton, ou au-dessus s'il n'y a pas la place. */
+	function place() {
+		if (!anchor || !menu) return;
+		const box = anchor.getBoundingClientRect();
+		const room = document.documentElement.clientWidth - menu.offsetWidth - MARGIN_PX;
+		const below = box.bottom + 4;
+		const fits = below + menu.offsetHeight <= innerHeight - MARGIN_PX;
+		menu.style.left = `${Math.max(MARGIN_PX, Math.min(box.left, room))}px`;
+		menu.style.top = `${fits ? below : Math.max(MARGIN_PX, box.top - menu.offsetHeight - 4)}px`;
+	}
+
+	/** @param {ToggleEvent} event */
+	function ontogglemenu(event) {
+		place();
+		if (event.newState === 'closed') onclose?.();
+	}
 </script>
 
 <div
+	bind:this={menu}
 	id="edit-tabs"
 	popover
-	class="chooser font-mono"
+	class="chooser cw-menu font-mono"
 	role="dialog"
 	aria-label="Onglets de la carte"
+	onbeforetoggle={place}
+	ontoggle={ontogglemenu}
 >
-	<div class="head">
-		<strong>ONGLETS DE CETTE CARTE</strong>
-		<button type="button" class="cmd" popovertarget="edit-tabs" popovertargetaction="hide"
-			>FERMER</button
-		>
-	</div>
+	{#if message}<p class="message" role="alert">{message}</p>{/if}
 	{#each rows as type (type)}
 		{@const chosen = tabs.includes(type)}
 		{@const position = tabs.indexOf(type)}
 		<div class="row">
-			<label class="pick" class:off={!hasSource(type)}>
+			<label class="pick">
 				<input
 					type="checkbox"
 					checked={chosen}
-					disabled={!hasSource(type) || (chosen && tabs.length === 1)}
+					disabled={chosen && tabs.length === 1}
 					onchange={() => ontoggle(type)}
 				/>
 				<span>{TAB_LABELS[type]}</span>
-				{#if !hasSource(type)}<small>aucune source configurée</small>{/if}
 			</label>
 			{#if chosen}
 				<button
@@ -70,47 +88,32 @@
 			{/if}
 		</div>
 	{/each}
-	{#each TOO_TALL as item (item.type)}
-		<div class="row">
-			<label class="pick off">
-				<input type="checkbox" disabled />
-				<span>{item.label}</span>
-				<small>trop haute pour un onglet</small>
-			</label>
-		</div>
-	{/each}
 </div>
 
 <style>
 	.chooser {
 		position: fixed;
-		inset: 4.5rem 1.25rem auto auto;
-		width: min(26rem, calc(100vw - 2.5rem));
-		max-height: calc(100dvh - 5.5rem);
+		inset: auto;
+		width: min(17rem, calc(100vw - 1rem));
+		max-height: calc(100dvh - 1rem);
 		margin: 0;
-		padding: 0.8rem;
+		padding: 0.2rem 0.5rem;
 		overflow-y: auto;
 		border: 1px solid var(--acc);
 		background: #08080c;
 		color: var(--color-ink);
-		font-size: 0.8rem;
+		font-size: 0.74rem;
 	}
-	.head {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 1rem;
-		margin-bottom: 0.5rem;
-	}
-	strong {
+	.message {
+		margin: 0.3rem 0;
 		color: var(--color-bright);
-		letter-spacing: 0.12em;
 	}
 	.row {
 		display: flex;
 		align-items: center;
-		gap: 0.4rem;
-		min-height: var(--hit);
+		gap: 0.25rem;
+	}
+	.row + .row {
 		border-top: 1px solid var(--color-line);
 	}
 	.pick {
@@ -129,17 +132,8 @@
 		height: 1rem;
 		accent-color: var(--acc);
 	}
-	.pick.off {
-		color: var(--color-label);
-		cursor: not-allowed;
-	}
-	small {
-		margin-left: auto;
-		font-size: 0.68rem;
-	}
 	.cmd {
-		min-height: var(--hit);
-		padding: 0 0.7rem;
+		min-height: 2rem;
 		border: 1px solid var(--color-line);
 		background: #000;
 		color: var(--color-bright);
@@ -153,7 +147,14 @@
 		color: var(--color-label);
 	}
 	.arrow {
-		min-width: var(--hit);
+		min-width: 2rem;
 		padding: 0;
+	}
+	@media (pointer: coarse) {
+		.cmd,
+		.arrow {
+			min-width: 44px;
+			min-height: 44px;
+		}
 	}
 </style>

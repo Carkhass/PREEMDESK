@@ -79,8 +79,8 @@ docs/
 | `guests` (LXC/VM, CPU, RAM) | Proxmox `/cluster/resources?type=vm` |
 | `storage` | Proxmox `/nodes/{n}/storage` + Unraid |
 | `counters` (films, séries, albums, livres, requêtes) | Radarr/Sonarr/Lidarr/ABS/Overseerr |
-| `services` (grille, statut + métrique courte, couleur par groupe) | ping HTTP + API |
-| `traffic` (24 h CPU/RAM/pression I/O, tête de lecture) | Proxmox `rrddata` |
+| `services` (par gestionnaire, statut + métrique courte, couleur par groupe) | ping HTTP + API, Proxmox, Portainer |
+| `traffic` (24 h CPU/RAM/pression I/O, comète qui visite chaque courbe) | Proxmox `rrddata` |
 | `flow` (chemins par vue : accès, entrant, sortant, stockage, maison ; débits mesurés) | graphe commun + Caddy, Docker (Portainer), qBittorrent, Tautulli (`docs/flux.md`) |
 | `topology` (scène isométrique : machines, fiche, ce qui tombe avec elles) | graphe commun + Proxmox, statuts (`docs/flux.md`) |
 | `plex-now` (s'adapte au nombre de flux simultanés) | Tautulli `get_activity` |
@@ -128,7 +128,7 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
 - **Hauteur des cartes** — Option `height` en cases d'une grille commune à toutes les colonnes (leurs bords tombent
   en face), avec une hauteur minimale par type de carte pour éviter les micro-cartes. Une carte s'adapte d'abord à sa hauteur (anneaux du nœud,
   polices des compteurs, affiche de Plex), et défile seulement si son contenu ne peut plus rétrécir.
-- **Ordre des services** — Ordre « custom » dans `services` : un crayon à côté de ce choix rend les tuiles déplaçables, sans passer par le mode édition ; VALIDER écrit dans le YAML (`serviceOrder`).
+- **Ordre des services** — Ordre « custom » dans `services` : un crayon à côté de ce choix rend les tuiles déplaçables dans leur gestionnaire, sans passer par le mode édition ; VALIDER écrit dans le YAML (`serviceOrder`).
 - **Après P3** — Vrai terminal (xterm.js, SSH côté serveur) : widget à part, désactivé par
   défaut, cibles déclarées en config, clés côté serveur, authentification obligatoire.
 - **Après P3 ou P4** — Assistant IA (à détailler), sollicité depuis un champ comme `jack in` ou un

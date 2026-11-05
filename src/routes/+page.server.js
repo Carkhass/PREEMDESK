@@ -55,7 +55,7 @@ export async function load({ url, cookies }) {
 			offline,
 			appearance.trafficRange
 		),
-		refresh: refreshIntervals(),
+		refresh: refreshIntervals(appearance.refreshRate),
 		configRevision: revision,
 		configErrors: errors,
 		configIsExample: config === CONFIG

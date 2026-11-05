@@ -1,6 +1,6 @@
 /**
  * @typedef {{ left: number, right: number, top: number, bottom: number }} Rect
- * @typedef {{ from: string, to: string, kind: string, rate?: number | null, text?: string, down?: boolean }} Link
+ * @typedef {{ from: string, to: string, kind: string, rate?: number | null, text?: string, down?: boolean, forward?: number | null, back?: number | null }} Link
  */
 
 const PORT_GAP = 5;
@@ -10,6 +10,9 @@ const LOUDEST_LOG = 4.5;
 const LABEL_LINE = 11;
 const LABEL_NEAR_X = 60;
 const PACKET_LEVELS = 3;
+/** Marge autour d'un bloc pour un trait qui passe à côté. */
+const LANE_MARGIN = 6;
+const NO_PACKETS = { count: 0, seconds: 0, small: true };
 
 /**
  * Épaisseur d'un lien : elle ne dit le débit que s'il a été mesuré. Sans mesure, trait fin.
@@ -45,15 +48,65 @@ export function packets(rate, quiet) {
 const middle = (rect) => (rect.top + rect.bottom) / 2;
 
 /**
+ * Hauteur libre la plus proche de celle voulue, dans une colonne que le trait doit traverser.
+ * @param {number} wanted
+ * @param {Rect[]} blocks
+ * @param {number} height Hauteur de la scène.
+ */
+function laneY(wanted, blocks, height) {
+	/** @param {number} y */
+	const isFree = (y) =>
+		y >= LANE_MARGIN &&
+		y <= height - LANE_MARGIN &&
+		!blocks.some((block) => y > block.top - LANE_MARGIN && y < block.bottom + LANE_MARGIN);
+	if (isFree(wanted)) return wanted;
+	const free = blocks
+		.flatMap((block) => [block.top - LANE_MARGIN, block.bottom + LANE_MARGIN])
+		.filter(isFree)
+		.sort((a, b) => Math.abs(a - wanted) - Math.abs(b - wanted));
+	// Colonne trop serrée : le trait passe derrière, les blocs restent lisibles.
+	return free[0] ?? wanted;
+}
+
+/**
+ * Passages d'un lien qui saute des colonnes : il les traverse à plat, entre leurs blocs.
+ * @param {{ x1: number, y1: number, x2: number, y2: number }} ends
+ * @param {Rect[]} blocks Tous les blocs.
+ * @param {number} height
+ * @returns {{ left: number, right: number, y: number }[]}
+ */
+function lanes({ x1, y1, x2, y2 }, blocks, height) {
+	/** @type {Map<number, Rect[]>} */
+	const columns = new Map();
+	for (const block of blocks) {
+		if (block.left < x1 || block.right > x2) continue;
+		const key = Math.round(block.left);
+		columns.set(key, [...(columns.get(key) ?? []), block]);
+	}
+	return [...columns.values()]
+		.sort((a, b) => a[0].left - b[0].left)
+		.map((column) => {
+			const left = Math.min(...column.map((block) => block.left));
+			const right = Math.max(...column.map((block) => block.right));
+			const progress = ((left + right) / 2 - x1) / (x2 - x1);
+			return { left, right, y: laneY(y1 + (y2 - y1) * progress, column, height) };
+		});
+}
+
+/**
  * Trace les liens en courbes, de droite à gauche des blocs. Chaque lien a sa place au départ et à
- * l'arrivée : deux traits ne se superposent jamais sur leur longueur.
+ * l'arrivée, et contourne les blocs qu'il croise en chemin. Les libellés restent à placer, selon ce
+ * qu'on veut en montrer (`separateLabels`).
  * @template {Link} T
  * @param {Record<string, Rect>} rects
  * @param {T[]} links
  * @param {string[]} [quietKinds]
+ * @param {number} [stageHeight] Sans elle, les traits restent sous le bloc le plus bas.
  */
-export function routeLinks(rects, links, quietKinds = []) {
+export function traceLinks(rects, links, quietKinds = [], stageHeight) {
 	const placed = links.filter((link) => rects[link.from] && rects[link.to]);
+	const blocks = Object.values(rects);
+	const height = stageHeight ?? Math.max(0, ...blocks.map((block) => block.bottom)) + LANE_MARGIN;
 
 	/**
 	 * Empile les liens sur un bord, chacun avec son épaisseur, centrés sur le bloc.
@@ -89,7 +142,7 @@ export function routeLinks(rects, links, quietKinds = []) {
 
 	const starts = ports('from', 'to');
 	const ends = ports('to', 'from');
-	const routes = placed.map((link) => {
+	return placed.map((link) => {
 		const a = rects[link.from];
 		const b = rects[link.to];
 		const y1 = starts.get(link) ?? middle(a);
@@ -100,19 +153,43 @@ export function routeLinks(rects, links, quietKinds = []) {
 		const x2 = forward ? b.left : b.right;
 		const bend = forward ? (x2 - x1) / 2 : -Math.max(40, Math.abs(x1 - x2) / 2);
 		const width = link.down ? THIN : thickness(link.rate);
+		const quiet = quietKinds.includes(link.kind);
+		const passes = forward ? lanes({ x1, y1, x2, y2 }, blocks, height) : [];
+		const twoWay = link.forward !== undefined;
+		const label = passes[Math.floor((passes.length - 1) / 2)];
+
+		let at = { x: x1, y: y1 };
+		let d = `M${x1.toFixed(1)} ${y1.toFixed(1)}`;
+		for (const stop of [...passes, { left: x2, right: x2, y: y2 }]) {
+			const half = forward ? (stop.left - at.x) / 2 : bend;
+			d += `C${(at.x + half).toFixed(1)} ${at.y.toFixed(1)} ${(stop.left - half).toFixed(1)} ${stop.y.toFixed(1)} ${stop.left.toFixed(1)} ${stop.y.toFixed(1)}`;
+			if (stop.right > stop.left) d += `L${stop.right.toFixed(1)} ${stop.y.toFixed(1)}`;
+			at = { x: stop.right, y: stop.y };
+		}
+
 		return {
 			...link,
-			d: `M${x1.toFixed(1)} ${y1.toFixed(1)}C${(x1 + bend).toFixed(1)} ${y1.toFixed(1)} ${(x2 - bend).toFixed(1)} ${y2.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`,
+			d,
 			width,
 			measured: link.rate != null,
-			x: (x1 + x2) / 2,
-			y: (y1 + y2) / 2 - width / 2 - 3,
-			packets: link.down
-				? { count: 0, seconds: 0, small: true }
-				: packets(link.rate, quietKinds.includes(link.kind))
+			x: label ? (label.left + label.right) / 2 : (x1 + x2) / 2,
+			y: (label ? label.y : (y1 + y2) / 2) - width / 2 - 3,
+			packets: link.down ? NO_PACKETS : packets(twoWay ? link.forward : link.rate, quiet),
+			// Un retour sans mesure n'affirme rien : le trait porte déjà un paquet neutre.
+			packetsBack:
+				link.down || !twoWay || link.back == null ? NO_PACKETS : packets(link.back, quiet)
 		};
 	});
-	return separateLabels(routes);
+}
+
+/**
+ * @template {Link} T
+ * @param {Record<string, Rect>} rects
+ * @param {T[]} links
+ * @param {string[]} [quietKinds]
+ */
+export function routeLinks(rects, links, quietKinds = []) {
+	return separateLabels(traceLinks(rects, links, quietKinds));
 }
 
 /**

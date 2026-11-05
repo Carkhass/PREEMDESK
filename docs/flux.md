@@ -20,6 +20,8 @@ Deux règles :
 `kind` : `internet`, `router`, `tunnel`, `proxy`, `dns`, `clients`, `host`, `guest`, `container`,
 `nas`, `vpn`, `device`, `broker`.
 
+`status` dit d'où vient l'état du nœud : `service:Nom`, `check:Nom`, `guest:ID` ou `container:Nom`.
+
 L'hôte et les invités Proxmox s'ajoutent seuls. Déclarer un nœud avec `guest: 105` lui donne l'état,
 l'adresse et la charge de cet invité, qui n'apparaît alors qu'une fois.
 
@@ -45,6 +47,12 @@ et `clients → proxy`, et jamais `dns → proxy`.
 Flux place les nœuds en colonnes en suivant le sens des liens de la vue, puis les ordonne pour limiter
 les croisements. Le DNS reste en marge, en bas de sa colonne. La Topologie place par zones : bordure à
 gauche, hôte et invités au centre, stockage et sorties à droite, appareils devant.
+
+La vue **Tout** réunit tous les sujets, avec trois règles pour qu'elle se lise de gauche à droite :
+Internet est aux deux bouts (ce qui en vient à gauche, ce qui y va à droite), deux liens opposés ne font
+qu'un trait, et les chiffres restent sur les blocs des tunnels ou s'affichent au survol. Dans toutes les
+vues, un lien qui saute des colonnes passe entre leurs blocs, et viser un bloc atténue ce qui ne le
+touche pas. Mesuré à zéro, un lien reste fin et n'affiche pas de chiffre.
 
 ## Mesures
 

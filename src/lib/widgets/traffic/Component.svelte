@@ -1,5 +1,5 @@
 <script>
-	import { percent, polylinePoints } from '#lib/format.js';
+	import { curvePath, percent, polylinePoints } from '#lib/format.js';
 	import { glitchCard } from '#lib/fx/glitch.js';
 	import { applyAppearance } from '#lib/theme/apply.js';
 	import CardMenu from '#lib/ui/CardMenu.svelte';
@@ -67,6 +67,36 @@
 	);
 	/** Point survolé. @type {number | null} */
 	let hovered = $state(null);
+
+	/** Une comète visite chaque courbe à tour de rôle : le même langage que les paquets de Flux. */
+	const COMET_DOTS = 12;
+	const COMET_GAP_S = 0.022;
+	/** Le passage d'une courbe, pause comprise. Le tour complet en découle, voir @keyframes comet. */
+	const COMET_TURN_S = 11;
+	/** @type {HTMLElement | undefined} */
+	let plot = $state();
+	let plotSize = $state({ width: 0, height: 0 });
+	$effect(() => {
+		if (!plot) return;
+		const element = plot;
+		const observer = new ResizeObserver(() => {
+			plotSize = { width: element.clientWidth, height: element.clientHeight };
+		});
+		observer.observe(element);
+		return () => observer.disconnect();
+	});
+	const comets = $derived(
+		data
+			? [
+					{ key: 'cpu', color: 'var(--acc)', values: data.cpu },
+					{ key: 'ram', color: 'var(--sec)', values: data.ram },
+					{ key: 'io', color: 'var(--d3)', values: data.io }
+				].map((curve) => ({
+					...curve,
+					path: curvePath(curve.values, plotSize.width, plotSize.height)
+				}))
+			: []
+	);
 
 	/** @param {PointerEvent} event */
 	function onmove(event) {
@@ -174,7 +204,29 @@
 				vector-effect="non-scaling-stroke"
 			/>
 		</svg>
+		{#if hovered === null}
+			{#each comets as comet, turn (comet.key)}
+				{#if comet.path}
+					<div
+						class="comet"
+						aria-hidden="true"
+						style="--path:path('{comet.path}');--c:{comet.color}"
+					>
+						{#each { length: COMET_DOTS } as _, i (i)}
+							<span
+								style="--size:{5 - (i * 3) / COMET_DOTS}px;--fade:{1 -
+									i / COMET_DOTS};animation-duration:{COMET_TURN_S *
+									comets.length}s;animation-delay:{(turn * COMET_TURN_S - i * COMET_GAP_S).toFixed(
+									3
+								)}s"
+							></span>
+						{/each}
+					</div>
+				{/if}
+			{/each}
+		{/if}
 		<div
+			bind:this={plot}
 			class="plot"
 			role="slider"
 			tabindex="0"
@@ -208,7 +260,6 @@
 				</span>
 			{/if}
 		</div>
-		<div class="playhead"></div>
 		<div class="axis font-mono text-micro text-label">
 			{#each axis as tick (tick)}<span>{tick}</span>{/each}
 			<span class="text-acc">now</span>
@@ -309,23 +360,47 @@
 		line-height: 1.25;
 		transform: translate(-50%, calc(-100% - 0.3rem));
 	}
-	.playhead {
+	.comet {
 		position: absolute;
-		top: 1.3rem;
-		bottom: 1.4rem;
+		inset: 1.3rem 0 1.4rem;
+		pointer-events: none;
+	}
+	.comet span {
+		position: absolute;
+		top: 0;
 		left: 0;
-		width: 2px;
-		background: var(--acc);
+		width: var(--size);
+		height: var(--size);
+		border-radius: 50%;
+		background: color-mix(in srgb, var(--c) 55%, #fff);
 		box-shadow: var(
 			--no-glow,
-			2px 0 calc(10px * var(--glow))
-				color-mix(in srgb, var(--acc) min(100%, 100% * var(--glow)), transparent)
+			0 0 calc(7px * var(--glow))
+				color-mix(in srgb, var(--c) min(100%, 100% * var(--glow)), transparent)
 		);
-		animation: playhead 14s linear infinite;
+		opacity: 0;
+		offset-path: var(--path);
+		offset-anchor: center;
+		offset-rotate: 0deg;
+		animation: comet linear infinite;
 	}
-	@keyframes playhead {
-		to {
-			transform: translateX(100cqw);
+	/* Sur trois courbes, un tiers du tour : elle traverse la sienne, marque une pause, et passe la main. */
+	@keyframes comet {
+		0% {
+			offset-distance: 0%;
+			opacity: 0;
+		}
+		1%,
+		25.5% {
+			opacity: var(--fade);
+		}
+		26.7% {
+			offset-distance: 100%;
+			opacity: 0;
+		}
+		100% {
+			offset-distance: 100%;
+			opacity: 0;
 		}
 	}
 	.axis {

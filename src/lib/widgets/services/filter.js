@@ -42,6 +42,38 @@ export function moveName(names, name, index) {
 	return [...rest.slice(0, to), name, ...rest.slice(to)];
 }
 
+/**
+ * Déplace un nom à l'intérieur de son groupe, et rend l'ordre complet : un service ne change pas de
+ * gestionnaire, et l'ordre des autres ne bouge pas.
+ * @param {string[][]} groups
+ * @param {string} name
+ * @param {number} index Rang visé dans son groupe.
+ * @returns {string[]}
+ */
+export function moveWithin(groups, name, index) {
+	return groups.flatMap((group) => (group.includes(name) ? moveName(group, name, index) : group));
+}
+
+/**
+ * Rangées de la carte : les gestionnaires sont côte à côte et se lisent de haut en bas. Le moins de
+ * rangées possible, donc la carte la moins haute, tant que les cellules gardent leur largeur.
+ * @param {number[]} counts Nombre d'objets de chaque gestionnaire.
+ * @param {number} width Largeur disponible.
+ * @param {number} cell Largeur minimale d'une cellule, écart compris.
+ * @param {number} [spacing] Écart entre deux gestionnaires.
+ * @returns {number}
+ */
+export function boardRows(counts, width, cell, spacing = 0) {
+	const shown = counts.filter((count) => count > 0);
+	const most = Math.max(1, ...shown);
+	const room = width - spacing * Math.max(0, shown.length - 1);
+	for (let rows = 1; rows < most; rows += 1) {
+		const columns = shown.reduce((sum, count) => sum + Math.ceil(count / rows), 0);
+		if (columns * cell <= room) return rows;
+	}
+	return most;
+}
+
 /** Rang d'affichage selon l'état : ce qui demande une action passe devant. */
 const STATE_RANK = { off: 0, warn: 1 };
 

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import { moveTab, newDesk, toggleTab } from '#lib/widgets/edit.js';
-import { fitSheet, gridCell } from '#lib/widgets/layout.js';
+import { fitSheet, gridCell, steadyHeight, visibleTypes } from '#lib/widgets/layout.js';
+import { scaleRefresh } from '#lib/theme/appearance.js';
 import * as v from 'valibot';
 import assert from 'node:assert/strict';
 import {
@@ -12,7 +13,8 @@ import {
 	fitRange,
 	formatBytes,
 	formatRate,
-	formatUptime
+	formatUptime,
+	curvePath
 } from '#lib/format.js';
 import { DEFAULTS, appearanceQuery, cardVars, parseAppearance } from '#lib/theme/appearance.js';
 import { accentFill, retroCity, retroStars, themeVars, THEMES } from '#lib/theme/themes.js';
@@ -82,6 +84,7 @@ import {
 	createContainerTraffic,
 	mapContainers,
 	networkBytes,
+	shortStatus,
 	tunnelClients,
 	watchedContainers
 } from '#lib/providers/portainer.js';
@@ -93,15 +96,25 @@ import {
 	mapTraffic,
 	reduceSeries
 } from '#lib/providers/proxmox.js';
-import { packets, routeLinks, separateLabels, thickness } from '#lib/widgets/flow/route.js';
+import { linkTip, litNodes, overview } from '#lib/widgets/flow/overview.js';
+import {
+	packets,
+	routeLinks,
+	separateLabels,
+	thickness,
+	traceLinks
+} from '#lib/widgets/flow/route.js';
 import { canServe, elapsedLabel, isFrozen } from '#lib/freshness.js';
 import { normalize } from '#lib/fx/search.js';
 import {
 	filterServices,
+	boardRows,
 	moveName,
+	moveWithin,
 	orderServices,
 	sortServices
 } from '#lib/widgets/services/filter.js';
+import { groupByManager } from '#lib/providers/managers.js';
 import { cellAt } from '#lib/fx/list-drag.js';
 import { findPeaks, peakLabels } from '#lib/widgets/traffic/peaks.js';
 import { fetchMockWidgets } from '#lib/providers/mock.js';
@@ -333,9 +346,6 @@ test('flux : colonnes suivant le sens des liens, DNS en marge', () => {
 	assert.equal(all.flat().length, 6);
 	assert.equal(new Set(all.flat()).size, 6);
 	assert.deepEqual(layoutColumns(nodes, []), []);
-	assert.ok(
-		layoutColumns(nodes, lensLinks(links, 'tout'), { internetFirst: true })[0].includes('net')
-	);
 });
 
 test("le classement remonte les services en panne et garde l'ordre du fichier à égalité", () => {
@@ -541,6 +551,410 @@ test('docker : le graphe chiffre le tunnel et y affiche ses clients', () => {
 	assert.equal(links[1].rate, null);
 	assert.equal(links[1].text, '');
 	assert.match(nodes.find((n) => n.id === 'g')?.sub ?? '', /qbittorrent/);
+});
+
+test('flux, vue complète : Internet aux deux bouts, un seul trait par paire de liens', () => {
+	const nodes = [
+		{ id: 'net', kind: 'internet', name: 'NET' },
+		{ id: 'cf', kind: 'tunnel', name: 'CF' },
+		{ id: 'box', kind: 'guest', name: 'BOX' },
+		{ id: 'vpn', kind: 'vpn', name: 'VPN', sub: 'qbittorrent' }
+	];
+	const links = [
+		{ from: 'net', to: 'cf', kind: 'tunnel' },
+		{ from: 'cf', to: 'box', kind: 'tunnel' },
+		{ from: 'box', to: 'vpn', kind: 'vpn', rate: 2048 },
+		{ from: 'vpn', to: 'net', kind: 'vpn', rate: 2048 },
+		{ from: 'net', to: 'vpn', kind: 'vpn', rate: 1024, views: ['entrant'] },
+		{ from: 'vpn', to: 'box', kind: 'vpn', rate: 1024, views: ['entrant'] }
+	];
+	const view = overview(nodes, links);
+
+	assert.equal(view.links.length, 4);
+	const toNet = view.links.find((l) => l.from === 'vpn');
+	// Le trait suit ce qui sort, et son retour est ce qui entre.
+	assert.equal(toNet?.to, 'net|sortie');
+	assert.equal(toNet?.forward, 2048);
+	assert.equal(toNet?.back, 1024);
+	assert.equal(toNet?.rate, 2048);
+	// Son débit est sur le bloc du tunnel : le trait n'a pas à le répéter.
+	assert.equal(toNet?.text, '');
+	assert.equal(view.links.find((l) => l.from === 'box')?.to, 'vpn');
+
+	// Plus de boucle : Internet part à gauche et finit à droite.
+	const columns = layoutColumns(view.nodes, view.links);
+	assert.ok(columns[0].includes('net'));
+	assert.ok(columns.at(-1)?.includes('net|sortie'));
+	assert.deepEqual(
+		['net', 'net|sortie'].map((id) => view.nodes.find((n) => n.id === id)?.sub),
+		['entrée', 'sortie']
+	);
+
+	// Le débit du tunnel passe sur son bloc, ses clients restent en infobulle.
+	const vpn = view.nodes.find((n) => n.id === 'vpn');
+	assert.equal(vpn?.sub, '↓1.0 Ko/s ↑2.0 Ko/s');
+	assert.equal(vpn?.detail, 'qbittorrent');
+
+	// Les données d'origine ne bougent pas : les autres vues s'en servent.
+	assert.equal(links.length, 6);
+	assert.equal(nodes[3].sub, 'qbittorrent');
+});
+
+test("flux, vue complète : sans mesure ni sortie, rien n'est inventé", () => {
+	const nodes = [
+		{ id: 'net', kind: 'internet', name: 'NET', sub: 'x' },
+		{ id: 'vpn', kind: 'vpn', name: 'VPN', sub: 'slskd' }
+	];
+	const silent = overview(nodes, [
+		{ from: 'vpn', to: 'net', kind: 'vpn', text: 'a' },
+		{ from: 'net', to: 'vpn', kind: 'vpn', views: ['entrant'] }
+	]);
+	assert.deepEqual(
+		silent.nodes.map((n) => n.id),
+		['net|sortie', 'vpn']
+	);
+	assert.equal(silent.nodes[0].sub, 'x');
+	assert.equal(silent.nodes[1].sub, 'slskd');
+	assert.equal(silent.links[0].rate, null);
+	assert.equal(silent.links[0].text, 'a');
+
+	// Deux natures différentes restent deux traits.
+	const two = overview(
+		[
+			{ id: 'a', kind: 'host' },
+			{ id: 'b', kind: 'nas' }
+		],
+		[
+			{ from: 'a', to: 'b', kind: 'storage' },
+			{ from: 'b', to: 'a', kind: 'backup' }
+		]
+	);
+	assert.equal(two.links.length, 2);
+
+	// Hors tunnel, les deux débits restent sur le trait ; le total d'un invité passe en infobulle.
+	const pair = overview(
+		[
+			{ id: 'a', kind: 'guest', sub: 'LXC 1', total: 'total 3 Ko/s' },
+			{ id: 'b', kind: 'guest' }
+		],
+		[
+			{ from: 'a', to: 'b', kind: 'other', rate: 2048 },
+			{ from: 'b', to: 'a', kind: 'other', rate: null, views: ['entrant'] }
+		]
+	);
+	assert.equal(pair.links[0].text, '↓— ↑2.0 Ko/s');
+	assert.equal(pair.nodes[0].total, '');
+	assert.equal(pair.nodes[0].sub, 'LXC 1');
+	assert.equal(pair.nodes[0].detail, 'LXC 1 · total 3 Ko/s');
+	assert.deepEqual(
+		overview([{ id: 'net', kind: 'internet' }], []).nodes.map((n) => n.id),
+		['net']
+	);
+});
+
+test("flux : l'infobulle d'un trait mesuré donne sa nature et son débit", () => {
+	assert.equal(linkTip({ text: '', hint: '↓1 ↑2' }, 'sortie VPN'), 'sortie VPN · ↓1 ↑2');
+	assert.equal(linkTip({ text: '1.0 Ko/s' }, 'requêtes'), 'requêtes · 1.0 Ko/s');
+
+	// Le débit retiré du trait d'un tunnel reste disponible pour son infobulle.
+	const view = overview(
+		[
+			{ id: 'g', kind: 'vpn' },
+			{ id: 'b', kind: 'guest' }
+		],
+		[
+			{ from: 'b', to: 'g', kind: 'vpn', rate: 2048 },
+			{ from: 'g', to: 'b', kind: 'vpn', rate: 1024, views: ['entrant'] }
+		]
+	);
+	assert.equal(view.links[0].text, '');
+	assert.equal(linkTip(view.links[0], 'sortie VPN'), 'sortie VPN · ↓1.0 Ko/s ↑2.0 Ko/s');
+});
+
+test('flux : viser un bloc allume ses voisins directs', () => {
+	const links = [
+		{ from: 'a', to: 'b' },
+		{ from: 'b', to: 'c' },
+		{ from: 'c', to: 'd' }
+	];
+	assert.equal(litNodes(null, links), null);
+	assert.deepEqual([...(litNodes('b', links) ?? [])].sort(), ['a', 'b', 'c']);
+});
+
+test('flux : un lien long contourne les blocs des colonnes traversées', () => {
+	/** @param {number} left @param {number} top */
+	const rect = (left, top) => ({ left, right: left + 100, top, bottom: top + 30 });
+	const rects = {
+		a: rect(0, 100),
+		// Pile sur la ligne droite entre a et c.
+		mid: rect(200, 100),
+		other: rect(200, 30),
+		c: rect(400, 100)
+	};
+	const [route] = traceLinks(rects, [{ from: 'a', to: 'c', kind: 'https' }], [], 200);
+	const stops = route.d.match(/L[\d.]+ ([\d.]+)/);
+	const y = Number(stops?.[1]);
+	assert.ok(y < 100 - 5 || y > 130 + 5, `le trait passe à ${y}`);
+	assert.ok(y < 30 - 5 || y > 60 + 5, `le trait passe à ${y}`);
+	assert.equal(route.y < y, true);
+
+	// Colonnes voisines : pas de détour.
+	const [near] = traceLinks(rects, [{ from: 'a', to: 'mid', kind: 'https' }], [], 200);
+	assert.doesNotMatch(near.d, /L/);
+	// Rien de libre : le trait passe derrière plutôt que hors de la scène.
+	const full = {
+		a: rect(0, 0),
+		mid: { left: 200, right: 300, top: 0, bottom: 60 },
+		c: rect(400, 0)
+	};
+	const [behind] = traceLinks(full, [{ from: 'a', to: 'c', kind: 'https' }], [], 60);
+	assert.match(behind.d, /L/);
+});
+
+test('flux : un trait à deux sens a des paquets dans chaque sens, selon ce qui est mesuré', () => {
+	const rects = {
+		a: { left: 0, right: 10, top: 0, bottom: 10 },
+		b: { left: 50, right: 60, top: 0, bottom: 10 }
+	};
+	const route = (/** @type {any} */ link) =>
+		traceLinks(rects, [{ from: 'a', to: 'b', kind: 'vpn', ...link }])[0];
+	assert.ok(route({ rate: 9000, forward: 9000, back: 8000 }).packetsBack.count > 0);
+	assert.equal(route({ rate: null, forward: null, back: null }).packetsBack.count, 0);
+	assert.equal(route({ rate: 0, forward: 0, back: 0 }).packets.count, 0);
+	assert.equal(route({ rate: 9000 }).packetsBack.count, 0);
+	assert.equal(route({ rate: 9000, forward: 9000, back: 8000, down: true }).packets.count, 0);
+});
+
+test("graphe : l'état d'un nœud peut venir d'un conteneur, sans panne affirmée sans preuve", () => {
+	const containers = {
+		failing: [{ name: 'casse' }],
+		refs: [{ name: 'caddy' }]
+	};
+	/** @param {string} reference @param {any} [docker] */
+	const of = (reference, docker = containers) => stateOf(reference, { containers: docker });
+	assert.equal(of('container:caddy'), 'up');
+	assert.equal(of('container:casse'), 'down');
+	// Arrêté proprement ou supprimé, ou Portainer muet : on ne sait pas.
+	assert.equal(of('container:parti'), 'unknown');
+	assert.equal(of('container:caddy', null), 'unknown');
+	assert.equal(
+		parseConfigText(
+			`topology:
+  nodes:
+    - { id: a, kind: proxy, name: A, status: "container:caddy" }
+layouts:
+  desktop:
+    columns: [1fr]
+    widgets: []
+`,
+			{}
+		).errors.length,
+		0
+	);
+});
+
+test('gestionnaires : chaque service trouve sa place, le reste reste visible', () => {
+	/** @param {string} name @param {string} [state] */
+	const service = (name, state = 'up') => ({ name, state, meta: '1 ms' });
+	const { managers, services } = groupByManager({
+		services: [
+			service('Sonarr'),
+			service('Calibre'),
+			service('Mon app'),
+			service('Plex'),
+			service('Domotique'),
+			service('Hyperviseur'),
+			service('NAS'),
+			service('Prowlarr'),
+			service('Web')
+		],
+		items: [
+			{ name: 'Sonarr', href: 'https://sonarr.example.com' },
+			{ name: 'Calibre', ping: 'http://10.0.0.21:8083', href: 'https://x.example.com' },
+			{ name: 'Mon app', href: 'https://y.example.com', container: 'autre-nom' },
+			{ name: 'Plex', ping: 'http://10.0.0.66:32400', href: 'https://p.example.com' },
+			{ name: 'Domotique', href: 'https://d.example.com', guest: 100 },
+			{ name: 'Hyperviseur', href: 'https://10.0.0.7:8006' },
+			{ name: 'NAS', href: 'http://10.0.0.2/' },
+			{ name: 'Prowlarr', ping: 'http://10.0.0.21:9696', href: 'https://z.example.com' },
+			{ name: 'Web', ping: 'http://10.0.0.21:9999', href: 'https://w.example.com' }
+		],
+		containers: [
+			{ name: 'sonarr', state: 'running' },
+			{ name: 'calibre-web', state: 'running', ports: [8083] },
+			{ name: 'autre-nom', state: 'failing', reason: 'arrêté, code 1' },
+			{ name: 'gluetun', state: 'running', ports: [9696], gateway: true },
+			{ name: 'caddy', state: 'failing', reason: 'unhealthy' },
+			{ name: 'tache', state: 'stopped', status: 'Exited (0)' }
+		],
+		dockerIp: '10.0.0.21',
+		guests: [
+			{ id: '100', name: 'haos', kind: 'VM', status: 'running' },
+			{ id: '101', name: 'plex-lxc', kind: 'LXC', status: 'running' },
+			{ id: '102', name: 'docker', kind: 'LXC', status: 'running' },
+			{ id: '105', name: 'proxy', kind: 'LXC', status: 'stopped' }
+		],
+		addresses: { 100: '10.0.0.60', 101: '10.0.0.66', 102: '10.0.0.21' },
+		hostIp: '10.0.0.7'
+	});
+	const of = (/** @type {string} */ id) => managers.find((m) => m.id === id);
+
+	// Par nom, par nom forcé, par port publié, ou à défaut par l'adresse de l'hôte Docker.
+	assert.deepEqual(of('portainer')?.services, ['Sonarr', 'Calibre', 'Mon app', 'Prowlarr', 'Web']);
+	// Par nom forcé, par adresse d'invité, ou parce que c'est l'hyperviseur lui-même.
+	assert.deepEqual(of('proxmox')?.services, ['Plex', 'Domotique', 'Hyperviseur']);
+	assert.deepEqual(of('other')?.services, ['NAS']);
+
+	// Ce qui n'a pas de service reste affiché ; le port d'un tunnel ne lui retire pas sa pastille.
+	assert.deepEqual(
+		of('portainer')?.dots.map((d) => [d.name, d.state, d.meta]),
+		[
+			['gluetun', 'up', ''],
+			['caddy', 'off', 'unhealthy'],
+			['tache', 'stopped', 'Exited (0)']
+		]
+	);
+	// L'hôte Docker reste une pastille ; un invité éteint n'est pas une panne.
+	assert.deepEqual(
+		of('proxmox')?.dots.map((d) => [d.name, d.state, d.meta]),
+		[
+			['docker', 'up', 'LXC 102'],
+			['proxy', 'stopped', 'LXC 105 · éteint']
+		]
+	);
+	// La panne du conteneur prime sur le ping, et se compte.
+	const app = services.find((s) => s.name === 'Mon app');
+	assert.equal(app?.state, 'off');
+	assert.equal(app?.meta, 'arrêté, code 1');
+	assert.equal(of('portainer')?.up, 5);
+	assert.equal(of('portainer')?.total, 8);
+	assert.equal(of('proxmox')?.up, 4);
+	assert.equal(of('proxmox')?.total, 5);
+});
+
+test('gestionnaires : sans gestionnaire, la liste reste à plat', () => {
+	const services = [{ name: 'A', state: 'up' }];
+	assert.deepEqual(groupByManager({ services }), { services, managers: [] });
+	const noDocker = groupByManager({ services, guests: [], items: [] });
+	assert.deepEqual(
+		noDocker.managers.map((m) => m.id),
+		['proxmox', 'other']
+	);
+});
+
+test('docker : la durée de marche tient sur une pastille', () => {
+	assert.equal(shortStatus('Up 15 hours'), '15 h');
+	assert.equal(shortStatus('Up 3 days (healthy)'), '3 j');
+	assert.equal(shortStatus('Up About an hour'), '1 h');
+	assert.equal(shortStatus('Up About a minute'), '1 min');
+	assert.equal(shortStatus('Up 2 weeks'), '2 sem');
+	assert.equal(shortStatus('Up 4 months'), '4 mois');
+	assert.equal(shortStatus('Up Less than a second'), '< 1 min');
+	assert.equal(shortStatus('Exited (0) 3 hours ago'), 'arrêté');
+	// Un format inconnu reste lisible plutôt que de disparaître.
+	assert.equal(shortStatus('Up longtemps'), 'longtemps');
+	assert.equal(shortStatus('Created'), 'Created');
+	assert.equal(shortStatus(''), '');
+});
+
+test('docker : la liste affichée ne garde ni identifiant ni conteneur ignoré', () => {
+	const { list } = mapContainers(
+		[
+			{
+				Id: 'secret',
+				Names: ['/web'],
+				Image: 'nginx',
+				State: 'running',
+				Status: 'Up 2 days',
+				Ports: [{ PublicPort: 80 }, { PrivatePort: 81 }]
+			},
+			{ Id: 'b', Names: ['/job'], State: 'exited', Status: 'Exited (1) now' },
+			{ Id: 'c', Names: ['/voulu'], State: 'exited', Status: 'Exited (2) now' },
+			{ Id: 'd', Names: ['/fini'], State: 'exited', Status: 'Exited (0) now' }
+		],
+		['voulu']
+	);
+	assert.deepEqual(list, [
+		{ name: 'web', state: 'running', status: '2 j', ports: [80], gateway: false },
+		{
+			name: 'job',
+			state: 'failing',
+			reason: 'arrêté, code 1',
+			status: 'arrêté',
+			ports: [],
+			gateway: false
+		},
+		{ name: 'fini', state: 'stopped', status: 'arrêté', ports: [], gateway: false }
+	]);
+});
+
+test('ordre custom : une tuile reste dans son gestionnaire, les autres ne bougent pas', () => {
+	const groups = [
+		['A', 'B', 'C'],
+		['D', 'E']
+	];
+	assert.deepEqual(moveWithin(groups, 'A', 2), ['B', 'C', 'A', 'D', 'E']);
+	assert.deepEqual(moveWithin(groups, 'E', 0), ['A', 'B', 'C', 'E', 'D']);
+	// Un rang au-delà de son groupe reste au bout de ce groupe.
+	assert.deepEqual(moveWithin(groups, 'D', 9), ['A', 'B', 'C', 'E', 'D']);
+	assert.deepEqual(moveWithin(groups, 'Parti', 0), ['A', 'B', 'C', 'D', 'E']);
+});
+
+test('services : le moins de rangées possible, tant que tout tient en largeur', () => {
+	// 7, 30 et 2 objets : à 4 rangées, 2 + 8 + 1 = 11 colonnes de 100.
+	assert.equal(boardRows([7, 30, 2], 1100, 100), 4);
+	// Plus de largeur : moins de rangées, donc une carte moins haute.
+	assert.equal(boardRows([7, 30, 2], 2000, 100), 2);
+	// L'écart entre gestionnaires compte.
+	assert.equal(boardRows([7, 30, 2], 1100, 100, 20), 5);
+	// Rien ne tient : un gestionnaire par colonne, au plus haut.
+	assert.equal(boardRows([3, 5], 50, 100), 5);
+	assert.equal(boardRows([], 1000, 100), 1);
+	assert.equal(boardRows([0, 4], 1000, 100), 1);
+});
+
+test('grille : un arrondi ne relance pas le calcul, un vrai changement si', () => {
+	assert.equal(steadyHeight(undefined, 900), 900);
+	assert.equal(steadyHeight(900, 901), 900);
+	assert.equal(steadyHeight(900, 899), 900);
+	assert.equal(steadyHeight(900, 902), 902);
+	assert.equal(steadyHeight(900, 850), 850);
+	// Le va-et-vient qui faisait trembler la page s'arrête à la première valeur.
+	let room = steadyHeight(undefined, 900);
+	for (const measured of [901, 900, 901, 900]) room = steadyHeight(room, measured);
+	assert.equal(room, 900);
+});
+
+test('charge : le tracé suivi par la comète est en pixels et borne ses valeurs', () => {
+	assert.equal(curvePath([0, 100, 50], 200, 100), 'M0.0 100.0L100.0 0.0L200.0 50.0');
+	assert.equal(curvePath([150, -5], 10, 10), 'M0.0 0.0L10.0 10.0');
+	// Une valeur absente ne casse pas le tracé ; sans place ni points, pas de tracé.
+	assert.equal(curvePath([null, 50], 10, 10), 'M0.0 10.0L10.0 5.0');
+	assert.equal(curvePath([50], 10, 10), '');
+	assert.equal(curvePath([1, 2], 0, 10), '');
+});
+
+test('rafraîchissement : le réglage change le rythme, sans descendre sous la seconde', () => {
+	assert.equal(scaleRefresh(10), 10);
+	assert.equal(scaleRefresh(10, 'normal'), 10);
+	assert.equal(scaleRefresh(10, 'fast'), 5);
+	assert.equal(scaleRefresh(10, 'eco'), 30);
+	assert.equal(scaleRefresh(1, 'fast'), 1);
+	assert.equal(scaleRefresh(10, 'inconnu'), 10);
+});
+
+test("desk : seul ce qu'il affiche est à interroger, onglets compris", () => {
+	assert.deepEqual(
+		visibleTypes({
+			widgets: [
+				{ type: 'node' },
+				{ type: 'tabs', tabs: ['flow', 'calendar'] },
+				{ type: 'tabs' },
+				{ type: 'flow' }
+			]
+		}),
+		['node', 'flow', 'calendar', 'traffic', 'releases']
+	);
 });
 
 test('la recherche ignore la casse et les accents', () => {

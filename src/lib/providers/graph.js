@@ -17,6 +17,7 @@ import { formatRate } from '#lib/format.js';
  *   node?: any,
  *   volumes?: any[],
  *   metrics?: Record<string, string | null>,
+ *   containers?: { failing?: { name: string }[], refs?: { name: string }[] } | null,
  *   measures?: Record<string, number | null | undefined>,
  *   guestRates?: Record<string, number | null>,
  *   addresses?: Record<string, string>,
@@ -117,6 +118,12 @@ export function stateOf(reference, state) {
 		const guest = state.guests?.find((item) => item.id === name);
 		if (!guest) return 'unknown';
 		return guest.status === 'running' ? 'up' : 'down';
+	}
+	if (kind === 'container') {
+		const { containers } = state;
+		// Arrêté proprement ou supprimé : rien ne prouve une panne.
+		if (containers?.failing?.some((item) => item.name === name)) return 'down';
+		return containers?.refs?.some((item) => item.name === name) ? 'up' : 'unknown';
 	}
 	return 'unknown';
 }
@@ -254,9 +261,8 @@ export function buildGraph(graph, state = {}, { detected = false } = {}) {
 				kind: link.kind,
 				views: viewsOf(link),
 				rate,
-				text: [link.label, metricText, rate == null ? '' : formatRate(rate)]
-					.filter(Boolean)
-					.join(' · '),
+				// Mesuré à zéro : le trait fin et l'absence de paquets le disent déjà.
+				text: [link.label, metricText, rate ? formatRate(rate) : ''].filter(Boolean).join(' · '),
 				down: from.state === 'down' || to.state === 'down'
 			}
 		];
