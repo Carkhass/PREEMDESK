@@ -299,6 +299,8 @@
 		class:alert={service.state === 'off' || service.state === 'warn'}
 		class:warn={service.state === 'warn'}
 		href={arranging ? undefined : service.href}
+		target={arranging ? undefined : '_blank'}
+		rel={arranging ? undefined : 'noopener noreferrer'}
 		type={arranging ? 'button' : undefined}
 		aria-label={arranging ? `Déplacer ${service.name}. Flèches du clavier.` : undefined}
 		style="--g:{groupColor(service.group)}"
@@ -559,6 +561,10 @@
 		flex: none;
 	}
 	@media (pointer: coarse) {
+		.manager-head {
+			align-items: center;
+			min-height: 44px;
+		}
 		.board,
 		.board.xl {
 			--row: max(2.75rem, 44px);

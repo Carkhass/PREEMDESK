@@ -33,7 +33,7 @@ export function heartbeat(p) {
 /**
  * Électrocardiogramme de moniteur : une tête balaie de gauche à droite et dessine la courbe, la
  * trace s'estompe derrière elle, et un petit espace efface l'ancien passage devant elle.
- * Sans animation, le tracé reste affiché, immobile.
+ * Sans animation, le tracé reste affiché, immobile, et se redessine d'un coup quand l'alerte se résout.
  * @param {HTMLCanvasElement} canvas
  * @param {{ head: HTMLElement | null | undefined, mode: 'alert' | 'back', still: boolean }} options
  */
@@ -103,7 +103,16 @@ export function ecg(canvas, options) {
 		}
 		if (points.length) stroke(points);
 		previous = points.at(-1) ?? previous;
-		if (head) head.style.transform = `translateX(${x}px)`;
+		// Le point suit le trait, crêtes comprises, comme le spot d'un vieux moniteur.
+		if (head && previous) head.style.transform = `translate(${x}px, ${previous[1]}px)`;
+	}
+
+	/** Le trait occupe toute la largeur d'un coup. */
+	function fill() {
+		context.clearRect(0, 0, width, height);
+		previous = null;
+		x = 0;
+		advance((width / PX_PER_SECOND) * 1.02);
 	}
 
 	function resize() {
@@ -116,10 +125,7 @@ export function ecg(canvas, options) {
 		canvas.height = Math.round(height * ratio);
 		context.setTransform(ratio, 0, 0, ratio, 0, 0);
 		context.lineJoin = 'round';
-		previous = null;
-		x = 0;
-		// Le trait occupe toute la largeur dès son apparition.
-		advance((width / PX_PER_SECOND) * 1.02);
+		fill();
 	}
 
 	/** @param {number} now */
@@ -144,6 +150,8 @@ export function ecg(canvas, options) {
 			if (next.mode !== mode) {
 				mode = next.mode;
 				nextBeat();
+				// Immobile, le trait ne se redessinerait jamais : il garderait la couleur de l'alerte.
+				if (still) fill();
 			}
 		},
 		destroy() {

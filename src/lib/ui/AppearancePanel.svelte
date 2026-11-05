@@ -1,4 +1,5 @@
 <script>
+	import { LIGHT_FORCED } from '#lib/theme/appearance.js';
 	import { applyAppearance } from '#lib/theme/apply.js';
 	import { accentFill, THEMES } from '#lib/theme/themes.js';
 
@@ -33,7 +34,7 @@
 	 * @typedef {{ kind: 'themes', key: string, label: string }} Themes
 	 * @typedef {{ kind: 'choice', key: string, label: string, options: [string, string][] }} Choice
 	 * @typedef {{ kind: 'range', key: string, label: string, min: number, max: number, step: number }} Range
-	 * @typedef {{ kind: 'toggle', key: string, label: string, slider?: { key: string, label: string, min: number, max: number, step: number } }} Toggle
+	 * @typedef {{ kind: 'toggle', key: string, label: string, note?: string, slider?: { key: string, label: string, min: number, max: number, step: number } }} Toggle
 	 * @type {{ title: string, items: (Themes | Choice | Range | Toggle)[], test?: boolean }[]}
 	 */
 	const GROUPS = [
@@ -119,6 +120,12 @@
 		{
 			title: 'Effets',
 			items: [
+				{
+					kind: 'toggle',
+					key: 'lightMode',
+					label: 'Mode léger',
+					note: "Le mouvement s'arrête, pas les données. Fond noir, sans halo ; une anomalie clignote."
+				},
 				{ kind: 'toggle', key: 'animations', label: 'Animations' },
 				{ kind: 'toggle', key: 'glitches', label: 'Glitchs' },
 				{
@@ -175,6 +182,8 @@
 
 	/** @param {string} key */
 	const read = (key) => /** @type {any} */ (appearance)[key];
+	/** Une option que le mode léger impose ne se règle plus. @param {string} key */
+	const forced = (key) => read('lightMode') && key in LIGHT_FORCED;
 </script>
 
 <svelte:window onresize={place} onscroll={place} />
@@ -208,12 +217,16 @@
 							<label class="toggle">
 								<input
 									type="checkbox"
-									checked={read(item.key)}
+									checked={read(item.key) && !forced(item.key)}
+									disabled={forced(item.key)}
 									onchange={(e) => update(item.key, e.currentTarget.checked)}
 								/>
 								<span>{item.label}</span>
 							</label>
-							{#if item.slider && read(item.key)}
+							{#if item.note && read(item.key)}
+								<p class="note font-mono">{item.note}</p>
+							{/if}
+							{#if item.slider && read(item.key) && !forced(item.key)}
 								<label class="level">
 									<span class="sr-only">{item.slider.label}</span>
 									<input
@@ -557,6 +570,12 @@
 		font-size: 0.75rem;
 		font-weight: 700;
 		letter-spacing: 0.08em;
+	}
+	.note {
+		margin: 0.2rem 0 0.4rem;
+		color: var(--color-label);
+		font-size: 0.68rem;
+		line-height: 1.4;
 	}
 	.save:disabled {
 		border: 1px solid var(--color-line);

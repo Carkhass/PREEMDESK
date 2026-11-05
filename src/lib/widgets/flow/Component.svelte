@@ -377,7 +377,8 @@
 <style>
 	.flx {
 		flex: 1;
-		min-height: 9rem;
+		/* Quatre lignes de blocs, sans sous-titre ni légende : en dessous, la carte les couperait. */
+		min-height: 7.6rem;
 		display: flex;
 		flex-direction: column;
 		gap: 0.3rem;

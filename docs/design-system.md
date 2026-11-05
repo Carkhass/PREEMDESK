@@ -89,6 +89,8 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
   intrusion, rythme lent et son restent en option.
 - Taille de l'interface : `scale`, 80–130 % (défaut 100), multiplie la taille racine.
 - Tout effet coupé si `prefers-reduced-motion` ou réglage `animations: false`.
+- Mode léger (`lightMode`) : fond noir, sans glow ni glitch ni scanlines, plus aucun mouvement. Seules les pastilles d'une
+  anomalie clignotent, à deux états, sauf sous `prefers-reduced-motion`.
 
 ## Grille et responsive
 - Desktop : 3 colonnes `24rem | 1fr | 26rem`, hauteur `100vh` moins en-tête et bandeau, gap 1rem.

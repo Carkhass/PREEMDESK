@@ -87,7 +87,7 @@
 		{#if onchoose}
 			<button
 				type="button"
-				class="cw-chain-item"
+				class="add cw-chain-item"
 				aria-label="Choisir les onglets de cette carte"
 				onclick={onchoose}>+</button
 			>
@@ -112,6 +112,12 @@
 </div>
 
 <style>
+	@media (pointer: coarse) {
+		.add {
+			min-width: 44px;
+			justify-content: center;
+		}
+	}
 	.body {
 		position: relative;
 		flex: 1;

@@ -18,7 +18,13 @@ import {
 	formatUptime,
 	curvePath
 } from '#lib/format.js';
-import { DEFAULTS, appearanceQuery, cardVars, parseAppearance } from '#lib/theme/appearance.js';
+import {
+	DEFAULTS,
+	appearanceQuery,
+	appliedAppearance,
+	cardVars,
+	parseAppearance
+} from '#lib/theme/appearance.js';
 import { accentFill, retroCity, retroStars, themeVars, THEMES } from '#lib/theme/themes.js';
 import { scramble } from '#lib/fx/decode.js';
 import { keyframesStyle, motionKeyframes, pathPoints } from '#lib/fx/path-motion.js';
@@ -2929,4 +2935,31 @@ test('un clic sur la même cible, ou à côté, relâche', () => {
 test("baseNodeId retrouve la machine derrière son double d'arrivée", () => {
 	assert.equal(baseNodeId('internet|sortie'), 'internet');
 	assert.equal(baseNodeId('unraid'), 'unraid');
+});
+
+test('le mode léger passe par-dessus les réglages sans toucher au reste', () => {
+	const mine = /** @type {typeof DEFAULTS} */ ({
+		...DEFAULTS,
+		background: 'crt',
+		scanlines: 25,
+		refreshRate: 'fast',
+		lightMode: true
+	});
+	const shown = appliedAppearance(mine);
+	assert.equal(shown.animations, false);
+	assert.equal(shown.glitches, false);
+	assert.equal(shown.glow, false);
+	assert.equal(shown.background, 'oled');
+	assert.equal(shown.scanlines, 0);
+	// Les données gardent leur rythme, et les réglages restent intacts pour la sortie du mode.
+	assert.equal(shown.refreshRate, 'fast');
+	assert.equal(mine.background, 'crt');
+	assert.equal(mine.animations, true);
+	const off = { ...DEFAULTS, lightMode: false };
+	assert.equal(appliedAppearance(off), off);
+});
+
+test("le mode léger se lit dans l'adresse", () => {
+	assert.equal(parseAppearance(new URLSearchParams('lightMode=1')).lightMode, true);
+	assert.equal(parseAppearance(new URLSearchParams('')).lightMode, false);
 });

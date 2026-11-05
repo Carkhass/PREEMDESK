@@ -122,6 +122,10 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   compactes, puis « +N ».
 - **Gravité des alertes** — Chacun établit sa propre liste : un tag par module dans le YAML (critique,
   alerte simple, info), puis dans l'interface de réglages au P3.
+- **Réglages des sources (P3)** — Page de paramètres pour ajouter et configurer ses API, services et widgets sans
+  ouvrir le YAML, qui reste la source de vérité (principe 1) : elle le réécrit en gardant les commentaires. Un test de
+  connexion par source. Une clé saisie va dans `.env`, référencée par `${NOM_VAR}` ; le navigateur n'en reçoit jamais la
+  valeur, seulement « définie » ou non. Authentification obligatoire : sans elle, la page reste coupée.
 - **P3** — Mode édition : glisser-déposer, redimensionner, bibliothèque de widgets (dont `releases`
   en carte seule ou en onglet : la modularité est une des clés de l'interface),
   dispositions par résolution ; l'UI réécrit le YAML.
@@ -131,22 +135,37 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
 - **Ordre des services** — Ordre « custom » dans `services` : un crayon à côté de ce choix rend les tuiles déplaçables dans leur gestionnaire, sans passer par le mode édition ; VALIDER écrit dans le YAML (`serviceOrder`).
 - **Après P3** — Vrai terminal (xterm.js, SSH côté serveur) : widget à part, désactivé par
   défaut, cibles déclarées en config, clés côté serveur, authentification obligatoire.
-- **Après P3 ou P4** — Assistant IA (à détailler), sollicité depuis un champ comme `jack in` ou un
-  widget dédié, et déclenché par certaines alertes. En lecture seule par défaut : il lit les
-  journaux des conteneurs et propose la marche à suivre, avec des commandes à copier-coller dans un
-  terminal, sans jamais les exécuter lui-même. Modèle au choix : local
-  (Docker), cloud gratuit, ou abonnement de l'utilisateur. Tempérament cyberpunk réglable, sympa
-  sans en faire trop : « Choom, ton conteneur XXX fait un trait plat, j'ai un p'tit correctif preem
-  pour toi si tu veux. »
 - **P4** — Fond rétro animé (grille qui défile doucement, éléments latéraux), version
   mobile alignée, « mode kiosque » pour petit écran dédié.
 - **Avant P5** — Audit de rapidité et de consommation (CPU, mémoire, réseau), desktop et mobile,
-  y compris sur petite machine (type Raspberry Pi), serveur comme navigateur. Prévoir un mode léger
-  dans les réglages, qui retire ce qui consomme le plus (fonds animés, halos, glitchs).
+  y compris sur petite machine (type Raspberry Pi), serveur comme navigateur. Mode léger
+  dans les réglages (`lightMode`), qui retire ce qui consomme le plus (fonds animés, halos, glitchs) : le mouvement s'arrête,
+  pas les données, qui continuent de se rafraîchir ; une anomalie clignote à deux états.
 - **Finitions, quand le reste sera quasi terminé** — Designer de jolis boutons pour les fenêtres et de vrais
   logos pour les services, plus vite reconnaissables que des initiales.
 - **P5** — Publication : i18n (FR/EN), README avec captures (dont `docs/sondes.md` et ses alternatives), licence, image Docker publique.
   Revoir aussi le nom et le vocabulaire (« preem », « choom », « netrunner » viennent de l'univers Cyberpunk) : aucun lien suggéré avec le jeu.
+
+## Idées à creuser
+
+À aborder une fois le chantier de base fini, c'est-à-dire tout ce qui précède la publication (P5).
+
+- **Caméras en grand** — Un bouton sur la carte la passe en live ou en images fixes. Un clic sur une caméra l'agrandit en
+  lightbox, avec une animation fluide : la caméra au centre, la chronologie à droite, les derniers événements en dessous, et un
+  lien pour ouvrir Frigate. Le serveur relaie la vidéo, le navigateur ne parle jamais à Frigate ; sans go2rtc ou sans
+  enregistrements, la lightbox s'en passe. API à reprendre : go2rtc en MSE, `recordings/summary`, `review`, `events`, `vod`
+  (vérifiées sur Frigate 0.17 ; l'adresse directe d'une caméra dans son interface reste à vérifier).
+- **Navigateur intégré** — Un clic sur un service ouvre son interface dans une grande lightbox, en iframe. Un service peut le
+  refuser par ses en-têtes (`X-Frame-Options`, `frame-ancestors`) : il faut alors le régler chez lui ou dans le reverse proxy,
+  ce qui l'expose un peu au clickjacking, sinon on retombe sur le nouvel onglet. Connexions et cookies restent à tester, service
+  par service : ils ne passent en iframe que si Preemdesk et le service partagent le même domaine.
+- **Assistant IA** — Sollicité depuis un champ comme `jack in` ou un widget dédié, et déclenché par certaines alertes. En lecture
+  seule par défaut : il lit les journaux des conteneurs et propose la marche à suivre, avec des commandes à copier-coller dans un
+  terminal, sans jamais les exécuter lui-même. Modèle au choix : local (Docker), cloud gratuit, ou abonnement de l'utilisateur.
+  Tempérament cyberpunk réglable, sympa sans en faire trop : « Choom, ton conteneur XXX fait un trait plat, j'ai un p'tit
+  correctif preem pour toi si tu veux. »
+- **Mode e-ink** — Pour liseuse ou écran à encre : noir et blanc franc, sans dégradé ni transparence ni animation,
+  rafraîchissement lent et complet de la page. À valider sur un vrai écran.
 
 ## Conventions
 

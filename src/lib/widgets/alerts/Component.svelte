@@ -19,7 +19,13 @@
 		<ul class="m-0 flex list-none flex-col gap-1 p-0">
 			{#each data.alerts as alert (alert.id ?? alert.title)}
 				<li data-search>
-					<svelte:element this={alert.href ? 'a' : 'div'} class="alert" href={alert.href}>
+					<svelte:element
+						this={alert.href ? 'a' : 'div'}
+						class="alert"
+						href={alert.href}
+						target={alert.href ? '_blank' : undefined}
+						rel={alert.href ? 'noopener noreferrer' : undefined}
+					>
 						<span
 							class="font-mono text-[.8rem] {alert.warn ? 'cw-warn-text' : 'cw-alert-text'}"
 							aria-hidden="true">!</span

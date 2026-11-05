@@ -7,7 +7,7 @@
 	import { applySearch } from '#lib/fx/search.js';
 	import { startSlotDrag } from '#lib/fx/slot-drag.js';
 	import { createMockLive } from '#lib/live.svelte.js';
-	import { cardVars } from '#lib/theme/appearance.js';
+	import { appliedAppearance, cardVars } from '#lib/theme/appearance.js';
 	import { themeVars } from '#lib/theme/themes.js';
 	import Background from '#lib/theme/Background.svelte';
 	import AlertTab from '#lib/ui/AlertTab.svelte';
@@ -69,7 +69,10 @@
 
 	let { data } = $props();
 
-	const appearance = $derived(data.appearance);
+	/** Les réglages, tels qu'ils s'écrivent dans le YAML. */
+	const settings = $derived(data.appearance);
+	/** Ce qui s'affiche : le mode léger passe par-dessus les réglages sans les changer. */
+	const appearance = $derived(appliedAppearance(settings));
 	let query = $state('');
 	/** @type {number | null} */
 	let searchCount = $state(null);
@@ -352,7 +355,7 @@
 		const services = data.widgets.services?.data?.services ?? [];
 		const matches = filterServices(services, { query });
 		const [first] = sortServices(matches, appearance.serviceSort, data.serviceOrder);
-		if (query.trim() && first) location.assign(first.href);
+		if (query.trim() && first) window.open(first.href, '_blank', 'noopener,noreferrer');
 	}
 
 	/** Grand écran : à partir de cette largeur, la disposition dédiée s'applique si elle existe. */
@@ -1230,8 +1233,8 @@
 	const pendingSettings = $derived(
 		Object.fromEntries(
 			Object.entries(data.appearanceDefaults)
-				.filter(([key, value]) => /** @type {any} */ (appearance)[key] !== value)
-				.map(([key]) => [key, /** @type {any} */ (appearance)[key]])
+				.filter(([key, value]) => /** @type {any} */ (settings)[key] !== value)
+				.map(([key]) => [key, /** @type {any} */ (settings)[key]])
 		)
 	);
 
@@ -1359,6 +1362,7 @@
 	bind:this={root}
 	class="desktop"
 	class:still={!appearance.animations}
+	class:light={appearance.lightMode}
 	class:no-glitch={!appearance.glitches}
 	class:no-glow={!appearance.glow}
 	class:fx-state={appearance.effects === 'state'}
@@ -1578,7 +1582,7 @@
 	{/if}
 
 	<AppearancePanel
-		{appearance}
+		appearance={settings}
 		{alertTest}
 		ontest={toggleAlertTest}
 		pending={Object.keys(pendingSettings).length}

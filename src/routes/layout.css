@@ -642,6 +642,24 @@
 	}
 }
 
+/*
+ * Mode léger : plus rien ne bouge, sauf une anomalie. Elle clignote à deux états plutôt que de pulser :
+ * deux images par seconde au lieu de soixante. prefers-reduced-motion garde le dernier mot.
+ */
+@media (prefers-reduced-motion: no-preference) {
+	.still.light .cw-dot[style*='warn'] {
+		animation: cw-blink 2s steps(1) infinite !important;
+	}
+	.still.light .cw-dot[style*='red'] {
+		animation: cw-blink 1s steps(1) infinite !important;
+	}
+}
+@keyframes cw-blink {
+	50% {
+		opacity: 0.25;
+	}
+}
+
 /* Dans un menu, une commande est une ligne de la liste, pas un bouton de plus. */
 .cw-menu .cw-card-action {
 	justify-content: flex-start;

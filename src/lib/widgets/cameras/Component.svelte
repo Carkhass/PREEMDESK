@@ -33,7 +33,12 @@
 	glitch={data?.event ?? false}
 >
 	{#snippet aside()}
-		<a class="live font-mono text-[.7rem]" href={data.href}>LIVE →</a>
+		<a
+			class="live font-mono text-[.7rem]"
+			href={data.href}
+			target="_blank"
+			rel="noopener noreferrer">LIVE →</a
+		>
 	{/snippet}
 
 	<div bind:this={grid} class="grid min-h-32 flex-1 grid-cols-2 gap-2">
@@ -71,6 +76,8 @@
 	.live {
 		display: inline-flex;
 		align-items: center;
+		justify-content: center;
+		min-width: var(--hit);
 		min-height: var(--hit);
 		margin-block: calc((var(--hit) - 1.2rem) / -2);
 	}

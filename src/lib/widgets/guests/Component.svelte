@@ -16,7 +16,7 @@
 	<ul class="list m-0 mt-1 min-h-0 flex-1 list-none overflow-y-auto p-0">
 		{#each data.guests as guest (guest.id)}
 			<li data-search>
-				<a href={data.href} class="row">
+				<a href={data.href} class="row" target="_blank" rel="noopener noreferrer">
 					<span class="font-mono text-[.72rem] text-acc">{guest.id}</span>
 					<span class="min-w-0">
 						<span class="flex items-baseline gap-2">

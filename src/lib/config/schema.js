@@ -27,6 +27,7 @@ const Appearance = v.partial(
 		metricStyle: choice('metricStyle'),
 		gaugeStyle: choice('gaugeStyle'),
 		effects: choice('effects'),
+		lightMode: v.boolean(),
 		animations: v.boolean(),
 		glitches: v.boolean(),
 		glow: v.boolean(),

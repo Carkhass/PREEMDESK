@@ -17,6 +17,7 @@ import { THEMES } from './themes.js';
  * @property {'1h' | '12h' | '24h' | '1w' | '1m' | '1y'} trafficRange
  * @property {string} terminalHide Sources du terminal masquées, séparées par des virgules.
  * @property {'permanent' | 'state'} effects
+ * @property {boolean} lightMode
  * @property {boolean} animations
  * @property {boolean} glitches
  * @property {boolean} glow
@@ -50,6 +51,7 @@ export const DEFAULTS = {
 	trafficRange: '24h',
 	terminalHide: '',
 	effects: 'permanent',
+	lightMode: false,
 	animations: true,
 	glitches: true,
 	glow: true,
@@ -90,6 +92,26 @@ export const RANGES = {
 	artifacts: [0, 100],
 	logoGlitch: [0, 100]
 };
+
+/** Ce que le mode léger impose : tout ce qui bouge ou se recompose. Les données continuent d'arriver. */
+export const LIGHT_FORCED = {
+	animations: false,
+	glitches: false,
+	glow: false,
+	background: 'oled',
+	scanlines: 0
+};
+
+/**
+ * L'apparence à l'écran. Les réglages eux-mêmes ne changent pas : quitter le mode léger les retrouve.
+ * @param {Appearance} appearance
+ * @returns {Appearance}
+ */
+export function appliedAppearance(appearance) {
+	return appearance.lightMode
+		? /** @type {Appearance} */ ({ ...appearance, ...LIGHT_FORCED })
+		: appearance;
+}
 
 /**
  * Lit les options dans l'adresse ; toute valeur invalide retombe sur le défaut.

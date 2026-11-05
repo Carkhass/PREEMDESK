@@ -220,7 +220,12 @@
 						<p>{incident.meta} · depuis {elapsedLabel(now - incident.since)}</p>
 						<div class="actions">
 							{#if incident.href}
-								<a class="action primary" href={incident.href}>OUVRIR</a>
+								<a
+									class="action primary"
+									href={incident.href}
+									target="_blank"
+									rel="noopener noreferrer">OUVRIR</a
+								>
 							{/if}
 							{#if !incident.fixed}
 								<button
@@ -280,12 +285,15 @@
 		position: absolute;
 		top: 0;
 		left: 0;
-		width: 3.8rem;
-		height: 100%;
-		margin-left: -1.9rem;
+		width: 1.9rem;
+		height: 1.9rem;
+		margin: -0.95rem 0 0 -0.95rem;
+		/* Le spot d'un vieux moniteur : un cœur presque blanc, un halo court et serré. */
 		background: radial-gradient(
-			ellipse closest-side,
-			color-mix(in srgb, var(--trace) 55%, transparent),
+			circle closest-side,
+			color-mix(in srgb, var(--trace) 45%, #fff) 0 14%,
+			var(--trace) 24%,
+			color-mix(in srgb, var(--trace) 35%, transparent) 48%,
 			transparent
 		);
 		mix-blend-mode: screen;

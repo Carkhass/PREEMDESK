@@ -427,6 +427,10 @@
 		.search {
 			min-height: 44px;
 		}
+		.search input {
+			align-self: stretch;
+			min-height: 44px;
+		}
 	}
 	@media (max-width: 1180px) {
 		/* Sous cette largeur, les colonnes s'empilent : la disposition se règle depuis un écran large. */
