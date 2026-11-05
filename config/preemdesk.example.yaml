@@ -8,7 +8,7 @@ locale: fr-FR
 appearance:
   theme: signature        # jaune | cyan | rose | signature | synthwave
   background: retro       # oled | crt | neon | retro
-  horizon: mountains      # mountains | city (fond retro)
+  horizon: mountains      # mountains | city | bay (fond retro : massifs, skyline, ville entre deux massifs)
   cards: holo             # holo | glass
   cardOpacity: 85         # 30–95 ; en dessous, contraste < 4.5:1 sur le soleil rétro
   scanlines: 0            # 0–100

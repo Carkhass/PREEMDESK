@@ -88,7 +88,8 @@ function lanes({ x1, y1, x2, y2 }, blocks, height) {
 		.map((column) => {
 			const left = Math.min(...column.map((block) => block.left));
 			const right = Math.max(...column.map((block) => block.right));
-			const progress = ((left + right) / 2 - x1) / (x2 - x1);
+			// Une scène encore sans largeur, sur un desk masqué : pas de division par zéro.
+			const progress = x2 > x1 ? ((left + right) / 2 - x1) / (x2 - x1) : 0;
 			return { left, right, y: laneY(y1 + (y2 - y1) * progress, column, height) };
 		});
 }

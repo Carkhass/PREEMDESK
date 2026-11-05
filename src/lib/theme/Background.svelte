@@ -1,20 +1,16 @@
 <script>
-	import { THEMES, neonStops, retroCity, retroStars } from './themes.js';
+	import RetroScene from './RetroScene.svelte';
+	import { THEMES, neonStops } from './themes.js';
 
 	/** @type {{ theme: string, background: string, horizon: string, scanlines: number }} */
 	let { theme, background, horizon, scanlines } = $props();
 
 	const t = $derived(THEMES[theme] ?? THEMES.signature);
 	const stops = $derived(neonStops(t));
-	const r = $derived(t.retro);
-	const stars = retroStars();
-	const city = retroCity();
+	const palette = $derived({ ...t.retro, acc: t.acc, sec: t.sec });
 
 	const NEON_ROWS = [0, 6, 14, 25, 40, 60, 86];
 	const NEON_RAYS = [-140, -90, -45, -10, 20, 50, 80, 110, 145, 190, 240];
-	const RETRO_ROWS = 'M0 0H100M0 4H100M0 10H100M0 19H100M0 31H100M0 47H100M0 68H100M0 94H100';
-	const RETRO_RAYS =
-		'M50 0L-150 100M50 0L-100 100M50 0L-55 100M50 0L-18 100M50 0L15 100M50 0L50 100M50 0L85 100M50 0L118 100M50 0L155 100M50 0L200 100M50 0L250 100';
 </script>
 
 {#if background === 'crt'}
@@ -64,62 +60,8 @@
 		</svg>
 	</div>
 {:else if background === 'retro'}
-	<div
-		class="layer"
-		aria-hidden="true"
-		style="--glow:{r
-			.sun[2]}88;background:linear-gradient(to bottom, #05010d 0%, {r.sky1} 40%, {r.sky2} 61.5%, #05010d 62%)"
-	>
-		<div class="stars" style="box-shadow:{stars}"></div>
-		<div class="sun-wrap">
-			<div
-				class="sun"
-				style="background:linear-gradient(to bottom, {r.sun[0]}, {r.sun[1]} 55%, {r.sun[2]})"
-			></div>
-		</div>
-		{#if horizon === 'mountains'}
-			<svg class="skyline" viewBox="0 0 1000 160" preserveAspectRatio="none">
-				<polygon
-					points="0,160 0,92 60,40 120,86 170,52 230,108 300,58 360,118 420,152 580,152 640,114 700,58 760,98 820,42 880,84 940,28 1000,66 1000,160"
-					fill="#0a0219"
-					stroke={r.grid}
-					stroke-width="1.5"
-					vector-effect="non-scaling-stroke"
-				/>
-				<path
-					d="M60 40L20 160M60 40L95 160M120 86L140 160M170 52L150 160M170 52L205 160M230 108L250 160M300 58L270 160M300 58L335 160M360 118L380 160M0 120L60 98L120 118L170 104L230 130L300 112L360 138L420 158M640 114L620 160M700 58L670 160M700 58L735 160M760 98L780 160M820 42L790 160M820 42L860 160M880 84L900 160M940 28L915 160M940 28L975 160M580 158L640 138L700 112L760 128L820 104L880 120L940 98L1000 116"
-					fill="none"
-					stroke={r.grid}
-					stroke-opacity=".55"
-					stroke-width="1"
-					vector-effect="non-scaling-stroke"
-				/>
-			</svg>
-		{:else}
-			<svg class="skyline" viewBox="0 0 1000 160" preserveAspectRatio="none">
-				{#each city as b (b.x)}
-					<rect
-						x={b.x}
-						y={b.y}
-						width={b.w}
-						height={b.h}
-						fill="#0a0219"
-						stroke={r.grid}
-						stroke-opacity=".6"
-						stroke-width="1"
-						vector-effect="non-scaling-stroke"
-					/>
-				{/each}
-			</svg>
-		{/if}
-		<div class="ground"></div>
-		<svg class="ground-grid" viewBox="0 0 100 100" preserveAspectRatio="none">
-			<g stroke={r.grid} stroke-width="1" fill="none" stroke-opacity=".8">
-				<path d={RETRO_ROWS} vector-effect="non-scaling-stroke" />
-				<path d={RETRO_RAYS} vector-effect="non-scaling-stroke" />
-			</g>
-		</svg>
-		<div class="horizon" style="background:{r.grid};box-shadow:0 0 16px 4px {r.grid}"></div>
+	<div class="layer" aria-hidden="true">
+		<RetroScene {palette} {horizon} />
 	</div>
 {/if}
 
@@ -184,65 +126,6 @@
 		width: 100%;
 		height: 55vh;
 		mask-image: linear-gradient(to top, #000, transparent);
-	}
-	.stars {
-		position: absolute;
-		top: 0;
-		left: 0;
-		width: 2px;
-		height: 2px;
-		border-radius: 50%;
-		animation: twinkle 4s ease-in-out infinite;
-	}
-	@keyframes twinkle {
-		50% {
-			opacity: 0.45;
-		}
-	}
-	.sun-wrap {
-		position: absolute;
-		top: 62%;
-		left: 50%;
-		width: 46vh;
-		height: 46vh;
-		border-radius: 50%;
-		transform: translate(-50%, -72%);
-		box-shadow:
-			0 0 9vh var(--glow),
-			0 0 2vh var(--glow);
-	}
-	.sun {
-		width: 100%;
-		height: 100%;
-		border-radius: 50%;
-		mask-image:
-			linear-gradient(to bottom, #000 48%, transparent 48%),
-			repeating-linear-gradient(to bottom, #000 0 1.6vh, transparent 1.6vh 2.4vh);
-		mask-composite: add;
-	}
-	.skyline {
-		position: absolute;
-		top: calc(62% - 18vh);
-		left: 0;
-		width: 100%;
-		height: 18vh;
-	}
-	.ground {
-		position: absolute;
-		inset: 62% 0 0;
-		background: linear-gradient(to bottom, #12021f, #000 80%);
-	}
-	.ground-grid {
-		position: absolute;
-		top: 62%;
-		left: 0;
-		width: 100%;
-		height: 38%;
-	}
-	.horizon {
-		position: absolute;
-		inset: 62% 0 auto;
-		height: 2px;
 	}
 	.scan {
 		position: fixed;

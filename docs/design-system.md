@@ -38,9 +38,10 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
   elles relèvent des scanlines.
 - **neon** : grille en perspective (SVG, 55vh, masque vers l'horizon) aux couleurs du thème
   (dégradé si le thème en a un), ligne d'horizon lumineuse, lueur dans le ciel ; ciel rose pour synthwave.
-- **retro** : ciel dégradé + étoiles qui scintillent, **soleil rayé** (moitié basse en bandes via
-  `mask-image` composé), halo, horizon **montagnes** (fil de fer) ou **ville** (skyline), sol avec grille
-  en perspective, ligne d'horizon néon. Palette par thème :
+- **retro** : un wallpaper synthwave dessiné une fois sur un canvas (`theme/retro-scene.js`), sans animation : soleil
+  à bandes dégressives, sol en grille, et un horizon au choix : **montagnes** (une vallée entre deux massifs en polygones),
+  **ville** (skyline, fenêtres, enseignes, sol mouillé) ou **baie** (une petite ville entre deux massifs). La scène s'élargit
+  selon l'écran, le soleil reste au centre. Palette par thème :
   - jaune : soleil `#fcee0a → #ff8a1f → #ff2a8a`, grille `#3ad6e0`
   - cyan / signature : soleil `#3ad6e0 → #9a6cff → #ff2a8a`, grille `#3ad6e0` / `#9a6cff`
   - rose : soleil `#fcee0a → #ff8a1f → #ff2a8a`, grille `#ff2a8a`

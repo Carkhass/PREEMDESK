@@ -60,7 +60,8 @@
 					label: 'Horizon',
 					options: [
 						['mountains', 'montagnes'],
-						['city', 'ville']
+						['city', 'ville'],
+						['bay', 'baie']
 					]
 				},
 				{

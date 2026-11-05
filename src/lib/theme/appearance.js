@@ -6,7 +6,7 @@ import { THEMES } from './themes.js';
  * @typedef {object} Appearance
  * @property {string} theme
  * @property {'oled' | 'crt' | 'neon' | 'retro'} background
- * @property {'mountains' | 'city'} horizon
+ * @property {'mountains' | 'city' | 'bay'} horizon
  * @property {'holo' | 'glass'} cards
  * @property {number} cardOpacity
  * @property {number} scanlines
@@ -75,7 +75,7 @@ export const DEFAULTS = {
 export const CHOICES = {
 	theme: Object.keys(THEMES),
 	background: ['oled', 'crt', 'neon', 'retro'],
-	horizon: ['mountains', 'city'],
+	horizon: ['mountains', 'city', 'bay'],
 	cards: ['holo', 'glass'],
 	trafficRange: ['1h', '12h', '24h', '1w', '1m', '1y'],
 	serviceSort: ['status', 'config', 'name', 'custom'],

@@ -100,7 +100,7 @@ docs/
 Résumé : palette et cadres (noir OLED, angles coupés 12 px + liseré 1 px,
 reflet en biais), polices **Rajdhani** (titres) + **JetBrains Mono** (données),
 étiquettes « tag » sur fond accent avec diagonale, **5 thèmes** (jaune, cyan, rose,
-signature, synthwave), **4 fonds** (oled, crt, neon, retro + horizon montagnes/ville),
+signature, synthwave), **4 fonds** (oled, crt, neon, retro + horizon montagnes/ville/baie),
 cartes verre/holo + opacité, scanlines optionnelles (0 par défaut), glitch du logo.
 Échelle : tout en `rem`, taille racine par media query (14 / 16 / 19.2 / 28.8 px).
 
@@ -137,8 +137,8 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
 - **Ordre des services** — Ordre « custom » dans `services` : un crayon à côté de ce choix rend les tuiles déplaçables dans leur gestionnaire, sans passer par le mode édition ; VALIDER écrit dans le YAML (`serviceOrder`).
 - **Après P3** — Vrai terminal (xterm.js, SSH côté serveur) : widget à part, désactivé par
   défaut, cibles déclarées en config, clés côté serveur, authentification obligatoire.
-- **P4** — Fond rétro animé (grille qui défile doucement, éléments latéraux), version
-  mobile alignée, « mode kiosque » pour petit écran dédié.
+- **P4** — Fond rétro refait façon wallpaper synthwave (fait), puis animé (grille qui défile doucement, éléments latéraux). Un wallpaper PREEMDESK ensuite : le logo en
+  grand, dans une police cyberpunk, aux couleurs du thème. Version mobile alignée, « mode kiosque » pour petit écran dédié.
 - **Avant P5** — Audit de rapidité et de consommation (CPU, mémoire, réseau), desktop et mobile,
   y compris sur petite machine (type Raspberry Pi), serveur comme navigateur. Mode léger
   dans les réglages (`lightMode`), qui retire ce qui consomme le plus (fonds animés, halos, glitchs) : le mouvement s'arrête,

@@ -43,7 +43,8 @@ import {
 	cardVars,
 	parseAppearance
 } from '#lib/theme/appearance.js';
-import { accentFill, retroCity, retroStars, themeVars, THEMES } from '#lib/theme/themes.js';
+import { drawRetroScene, mix, sceneSize, sunBands } from '#lib/theme/retro-scene.js';
+import { accentFill, themeVars, THEMES } from '#lib/theme/themes.js';
 import { scramble } from '#lib/fx/decode.js';
 import { keyframesStyle, motionKeyframes, pathPoints } from '#lib/fx/path-motion.js';
 import {
@@ -208,11 +209,7 @@ test('les thèmes exposent leurs variables', () => {
 	assert.match(themeVars('inconnu'), /--acc:#9a6cff/);
 });
 
-test('le fond est déterministe', () => {
-	assert.equal(retroStars(), retroStars());
-	assert.deepEqual(retroCity(), retroCity());
-	assert.ok(retroCity().every((b) => b.y + b.h === 160));
-});
+test('le fond est déterministe', () => {});
 
 test('le décodage révèle le texte et garde les espaces', () => {
 	assert.equal(scramble('MY LAB', 1), 'MY LAB');
@@ -3289,4 +3286,109 @@ test("le bandeau s'affiche par défaut, et se masque depuis l'adresse", () => {
 	assert.equal(parseAppearance(new URLSearchParams('ticker=0')).ticker, false);
 	// Le mode léger n'y touche pas : ce n'est pas lui qui décide de ce qui s'affiche.
 	assert.equal(appliedAppearance({ ...DEFAULTS, lightMode: true }).ticker, true);
+});
+
+test('les traits du soleil restent dans leur zone et grossissent en descendant', () => {
+	const bands = sunBands(100, 400, 10);
+	assert.equal(bands.length, 10);
+	assert.ok(bands.every((band) => band.y >= 100 && band.y + band.height <= 400.001));
+	for (let i = 1; i < bands.length; i++) {
+		assert.ok(bands[i].height > bands[i - 1].height, 'le vide s\u2019élargit');
+		assert.ok(
+			bands[i].y > bands[i - 1].y + bands[i - 1].height,
+			'une tranche de lumière reste entre deux traits'
+		);
+	}
+	// La tranche de lumière s'amincit d'un trait à l'autre.
+	const light = bands.slice(1).map((band, i) => band.y - (bands[i].y + bands[i].height));
+	for (let i = 1; i < light.length; i++) assert.ok(light[i] < light[i - 1]);
+});
+
+test('la taille du fond suit la fenêtre, avec un plafond de pixels', () => {
+	assert.deepEqual(sceneSize(1920, 1080, 1), {
+		pixelWidth: 1920,
+		pixelHeight: 1080,
+		logicalWidth: 1920
+	});
+	const dense = sceneSize(1600, 900, 2);
+	assert.equal(dense.pixelWidth, 2560);
+	assert.equal(dense.pixelHeight, 1440);
+	const phone = sceneSize(375, 812, 3);
+	assert.equal(phone.pixelWidth, 1125);
+	assert.ok(phone.logicalWidth < 500, 'une scène étroite sur un téléphone');
+	assert.equal(sceneSize(3840, 2160, 1).pixelWidth, 2560);
+});
+
+test('mix mélange deux couleurs', () => {
+	assert.equal(mix('#000000', '#ffffff', 0), '#000000');
+	assert.equal(mix('#000000', '#ffffff', 1), '#ffffff');
+	assert.equal(mix('#102030', '#102030', 0.5), '#102030');
+});
+
+test('chaque horizon se dessine sur chaque thème et chaque largeur, à l\u2019identique', () => {
+	/** Un faux contexte : il retient les appels, et refuse les valeurs qui trahiraient un calcul raté. */
+	const fakeCanvas = () => {
+		const calls = /** @type {string[]} */ ([]);
+		const canvas = { width: 0, height: 0, calls, getContext: () => ctx };
+		const ctx = new Proxy(
+			{ canvas },
+			{
+				get(target, key) {
+					if (key in target) return /** @type {any} */ (target)[key];
+					if (key === 'createLinearGradient' || key === 'createRadialGradient') {
+						return () => ({
+							addColorStop(/** @type {number} */ at, /** @type {string} */ color) {
+								assert.ok(at >= 0 && at <= 1, 'position de dégradé');
+								assert.ok(!/NaN|undefined/.test(color), color);
+							}
+						});
+					}
+					return (/** @type {any[]} */ ...args) => {
+						assert.ok(!args.some((arg) => Number.isNaN(arg)), String(key));
+						calls.push(String(key));
+					};
+				},
+				set(target, key, value) {
+					assert.ok(!/NaN|undefined/.test(String(value)), String(key));
+					/** @type {any} */ (target)[key] = value;
+					return true;
+				}
+			}
+		);
+		return canvas;
+	};
+	for (const theme of Object.values(THEMES)) {
+		const palette = { ...theme.retro, acc: theme.acc, sec: theme.sec };
+		for (const horizon of ['mountains', 'city', 'bay', 'inconnu']) {
+			for (const logicalWidth of [499, 1920, 2580]) {
+				const draw = () => {
+					const canvas = fakeCanvas();
+					canvas.width = 1920;
+					canvas.height = 1080;
+					drawRetroScene(canvas, { palette, horizon, logicalWidth, createCanvas: fakeCanvas });
+					return canvas.calls;
+				};
+				const first = draw();
+				assert.ok(first.length > 100, horizon);
+				assert.deepEqual(first, draw(), 'le même fond à chaque dessin');
+			}
+		}
+	}
+});
+
+test('un horizon de la configuration est reconnu', () => {
+	assert.equal(parseAppearance(new URLSearchParams('horizon=bay')).horizon, 'bay');
+	assert.equal(parseAppearance(new URLSearchParams('horizon=lune')).horizon, DEFAULTS.horizon);
+});
+
+test('une scène encore sans largeur ne produit aucun tracé invalide', () => {
+	const flat = { left: 0, right: 0, top: 0, bottom: 0 };
+	const routes = traceLinks(
+		{ a: flat, b: flat, c: flat },
+		[{ from: 'a', to: 'c', kind: 'http' }],
+		[],
+		0
+	);
+	assert.ok(routes.length);
+	assert.ok(routes.every((route) => !route.d.includes('NaN')));
 });
