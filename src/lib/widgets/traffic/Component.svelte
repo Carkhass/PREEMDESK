@@ -377,6 +377,8 @@
 	.comet {
 		position: absolute;
 		inset: var(--plot-top) 0 var(--plot-bottom);
+		/* Au bout de la courbe, un point déborde de la moitié de sa taille : la carte ferait défiler pour lui. */
+		overflow-x: clip;
 		pointer-events: none;
 	}
 	.comet span {
