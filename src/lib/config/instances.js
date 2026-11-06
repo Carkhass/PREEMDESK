@@ -1,0 +1,150 @@
+/**
+ * Sources nommées et cartes qui les choisissent. Une source est déclarée sous `providers.<nom>` ; son
+ * `kind` dit de quel service il s'agit, et vaut son nom s'il est absent (`providers.proxmox` reste un
+ * Proxmox). On peut donc en déclarer plusieurs du même service : `pve-garage: { kind: proxmox, … }`.
+ *
+ * Une carte choisit ses sources avec `sources: [nom, …]` ; sans elle, elle prend la source par défaut
+ * de chaque service, la première déclarée. Une carte d'hyperviseur n'en affiche qu'une ; une carte qui
+ * réunit plusieurs services (compteurs, réseau…) en accepte plusieurs, une par service.
+ *
+ * @typedef {{ name: string, kind: string, config: Record<string, any> }} Instance
+ */
+
+/** Nom d'une source : celui qu'on écrit dans `sources`, et dans les clés de données. */
+export const SOURCE_NAME = /^[a-z0-9][a-z0-9-]{0,31}$/;
+
+/** Services que Preemdesk sait lire. */
+export const KINDS = /** @type {const} */ ([
+	'proxmox',
+	'sensors',
+	'sonarr',
+	'radarr',
+	'overseerr',
+	'audiobookshelf',
+	'tautulli',
+	'qbittorrent',
+	'adguard',
+	'cloudflare',
+	'portainer',
+	'frigate',
+	'caddy'
+]);
+
+/**
+ * Les services qui alimentent chaque carte, et combien d'entre eux elle affiche à la fois.
+ * `one` : une seule source (un hyperviseur par carte). `many` : une source par service listé.
+ * Les cartes absentes d'ici (services, alertes, flux…) lisent toutes les sources par défaut.
+ * @type {Record<string, { kinds: string[], mode: 'one' | 'many' }>}
+ */
+export const CARD_SOURCES = {
+	node: { kinds: ['proxmox'], mode: 'one' },
+	guests: { kinds: ['proxmox'], mode: 'one' },
+	storage: { kinds: ['proxmox'], mode: 'one' },
+	traffic: { kinds: ['proxmox'], mode: 'one' },
+	'plex-now': { kinds: ['tautulli'], mode: 'one' },
+	cameras: { kinds: ['frigate'], mode: 'one' },
+	counters: { kinds: ['sonarr', 'radarr', 'overseerr', 'audiobookshelf'], mode: 'many' },
+	calendar: { kinds: ['sonarr', 'radarr'], mode: 'many' },
+	releases: { kinds: ['sonarr', 'radarr'], mode: 'many' },
+	network: { kinds: ['cloudflare', 'adguard'], mode: 'many' }
+};
+
+/**
+ * Les sources déclarées, dans l'ordre du fichier.
+ * @param {Record<string, any> | undefined} providers
+ * @returns {Instance[]}
+ */
+export function providerInstances(providers) {
+	return Object.entries(providers ?? {})
+		.filter(([, config]) => config && typeof config === 'object')
+		.map(([name, config]) => ({ name, kind: config.kind ?? name, config }));
+}
+
+/**
+ * La clé sous laquelle une carte reçoit ses données : son type, suivi de ses sources si elle en choisit.
+ * @param {string} type
+ * @param {string[] | undefined} [sources]
+ */
+export function dataKey(type, sources) {
+	return sources?.length ? `${type}@${sources.join('+')}` : type;
+}
+
+/** @param {string} key */
+export function parseDataKey(key) {
+	const [type, list] = key.split('@');
+	return { type, sources: list ? list.split('+') : [] };
+}
+
+/** @param {string} key */
+export const typeOfKey = (key) => key.split('@')[0];
+
+/**
+ * Ce qui cloche dans les sources choisies par une carte, ou `null`.
+ * @param {string} type
+ * @param {string[]} sources
+ * @param {Instance[]} instances
+ */
+export function sourcesProblem(type, sources, instances) {
+	const role = CARD_SOURCES[type];
+	if (!role) return 'cette carte lit toutes les sources : `sources` ne la concerne pas';
+	if (role.mode === 'one' && sources.length > 1) return 'cette carte affiche une seule source';
+	const seen = new Set();
+	for (const name of sources) {
+		const instance = instances.find((item) => item.name === name);
+		if (!instance) return `source inconnue : ${name} (à déclarer sous providers)`;
+		if (!role.kinds.includes(instance.kind)) {
+			const what = name === instance.kind ? name : `${name} (${instance.kind})`;
+			return `${what} ne convient pas : cette carte lit ${role.kinds.join(', ')}`;
+		}
+		if (seen.has(instance.kind)) return `deux sources ${instance.kind} : une seule par service`;
+		seen.add(instance.kind);
+	}
+	return null;
+}
+
+/**
+ * Les sources que lit une carte, sous la forme `{ service: config }` que les providers attendent.
+ * Par défaut, la première source de chaque service ; celles que la carte nomme prennent leur place.
+ * Les sondes vont avec le Proxmox par défaut : un autre hyperviseur s'en passe.
+ * @param {Instance[]} instances
+ * @param {string[]} [sources]
+ * @returns {Record<string, any>}
+ */
+export function providersView(instances, sources = []) {
+	/** @type {Record<string, any>} */
+	const view = {};
+	for (const instance of instances) view[instance.kind] ??= instance.config;
+	const defaultProxmox = view.proxmox;
+	for (const name of sources) {
+		const instance = instances.find((item) => item.name === name);
+		if (instance) view[instance.kind] = instance.config;
+	}
+	if (view.proxmox !== defaultProxmox) delete view.sensors;
+	return view;
+}
+
+/**
+ * Les cartes de la config dont les sources ne vont pas, avec leur chemin dans le fichier.
+ * @param {any} config Une config déjà validée.
+ * @returns {{ path: (string | number)[], message: string }[]}
+ */
+export function cardSourceErrors(config) {
+	const instances = providerInstances(config.providers);
+	const layouts = config.layouts ?? {};
+	/** @type {{ path: (string | number)[], widgets: any[] }[]} */
+	const lists = [];
+	for (const which of ['desktop', 'wide']) {
+		if (layouts[which]) lists.push({ path: ['layouts', which], widgets: layouts[which].widgets });
+	}
+	for (const [i, desk] of (layouts.desks ?? []).entries()) {
+		lists.push({ path: ['layouts', 'desks', i], widgets: desk.widgets });
+		if (desk.wide) lists.push({ path: ['layouts', 'desks', i, 'wide'], widgets: desk.wide.widgets });
+	}
+	return lists.flatMap(({ path, widgets }) =>
+		widgets.flatMap((/** @type {any} */ widget, /** @type {number} */ i) => {
+			if (!widget.sources?.length) return [];
+			const message = sourcesProblem(widget.type, widget.sources, instances);
+			return message ? [{ path: [...path, 'widgets', i, 'sources'], message }] : [];
+		})
+	);
+}

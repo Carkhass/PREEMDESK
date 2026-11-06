@@ -44,7 +44,8 @@ export function schemaAt(schema, path) {
 	let current = unwrap(schema);
 	for (const key of path) {
 		if (!current) return undefined;
-		if (current.entries) current = current.entries[key];
+		// Un objet à clés libres (`providers`) : les clés connues, sinon le schéma du reste.
+		if (current.entries) current = current.entries[key] ?? current.rest;
 		else if (current.type === 'array') current = current.item;
 		else if (current.type === 'record') current = current.value;
 		else return undefined;
@@ -141,6 +142,13 @@ export function explainIssue(issue, root, path) {
 		return `choix inconnu : attendu ${options.join(', ')}${near}`;
 	}
 	if (type === 'literal') return `attendu ${issue.expected}`;
+	// Une source sous un nom libre : son `kind` manque ou ne désigne aucun service connu.
+	if (type === 'variant') {
+		const kinds = (schemaAt(root, path.slice(0, -1))?.options ?? [])
+			.map((/** @type {any} */ option) => option.entries?.kind?.literal)
+			.filter(Boolean);
+		return `service inconnu : préciser kind, parmi ${kinds.join(', ')}`;
+	}
 	if (custom) return issue.message;
 	if (type in TYPES) return `attendu ${TYPES[type]}, trouvé ${kindOf(input)}`;
 

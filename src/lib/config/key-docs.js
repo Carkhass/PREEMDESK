@@ -58,7 +58,9 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'appearance.logoStyle': "Ancien réglage du fond logo, retiré : sans effet, il peut s'effacer.",
 
 	providers:
-		"Les sources de données, appelées par le serveur. Une clé s'écrit ${NOM_VARIABLE} et sa valeur va dans .env ; l'onglet API s'en charge.",
+		"Les sources de données, appelées par le serveur. Le nom d'une source est celui d'un service (proxmox, sonarr…), ou un nom libre avec kind pour en déclarer plusieurs. Une clé s'écrit ${NOM_VARIABLE} et sa valeur va dans .env.",
+	'providers.*.kind':
+		'Le service de cette source : facultatif quand la source porte son nom, obligatoire sous un nom libre (pve-garage: { kind: proxmox, … }).',
 	'providers.*.url': 'Adresse de la source, avec http:// ou https:// et le port.',
 	'providers.*.key': "Clé d'API, en référence ${NOM_VARIABLE} vers .env.",
 	'providers.*.login': 'Identifiants au format utilisateur!motdepasse, en référence ${NOM_VARIABLE} vers .env.',
@@ -151,6 +153,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.widgets.*.tabs': "Carte à onglets : les cartes qu'elle contient, dans l'ordre.",
 	'layout.widgets.*.refresh': 'Rafraîchissement de la carte, en secondes.',
 	'layout.widgets.*.options': 'Réglages propres au type de carte.',
+	'layout.widgets.*.sources':
+		'Les sources que lit la carte, par leur nom sous providers. Absent : la première de chaque service. Une carte nœud, invités, stockage ou charge en lit une seule ; deux cartes du même type peuvent lire deux sources différentes.',
 	'layout.widgets.*.options.stalledTorrentDays': 'Alertes : un torrent bloqué depuis plus de N jours est signalé. 30 par défaut.',
 	'layout.widgets.*.options.diskPercent': 'Alertes : un disque plein au-delà de ce % est signalé. 90 par défaut.',
 	'layout.widgets.*.options.diskCriticalPercent': "Alertes : au-delà de ce %, l'alerte devient critique. 97 par défaut.",
@@ -203,7 +207,7 @@ function schemaOf(path) {
 		if (!schema) return { schema: undefined, fallback: undefined };
 		/** @type {any} */
 		let next;
-		if (schema.entries) next = schema.entries[key];
+		if (schema.entries) next = schema.entries[key] ?? schema.rest;
 		else if (schema.type === 'array') next = schema.item;
 		else if (schema.type === 'record') next = schema.value;
 		({ schema, fallback } = unwrap(next));
@@ -231,6 +235,8 @@ const KINDS = {
 	strict_object: 'bloc',
 	loose_object: 'bloc',
 	record: 'bloc',
+	object_with_rest: 'bloc',
+	variant: 'bloc',
 	picklist: 'choix',
 	union: 'au choix',
 	literal: 'valeur fixe'

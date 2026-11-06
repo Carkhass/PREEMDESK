@@ -1,12 +1,18 @@
 import { error, json } from '@sveltejs/kit';
+import { parseDataKey } from '#lib/config/instances.js';
 import { getConfig } from '#lib/config/load.server.js';
-import { fetchWidget } from '#lib/providers/index.server.js';
+import { dataKeyProblem, fetchWidget } from '#lib/providers/index.server.js';
 import { DEFAULTS, parseAppearance } from '#lib/theme/appearance.js';
 import { WIDGET_TYPES } from '#lib/widgets/types.js';
 
-/** @type {import('./$types').RequestHandler} */
+/**
+ * Données d'une carte. `id` est son type, suivi de ses sources si elle en choisit : `node@pve-garage`.
+ * @type {import('./$types').RequestHandler}
+ */
 export async function GET({ params, url }) {
-	if (!WIDGET_TYPES.includes(params.id)) error(404, 'Widget inconnu');
+	const { type } = parseDataKey(params.id);
+	if (!WIDGET_TYPES.includes(type)) error(404, 'Widget inconnu');
+	if (dataKeyProblem(params.id)) error(404, 'Sources inconnues pour ce widget');
 	const offline = new Set((url.searchParams.get('offline') ?? '').split(',').filter(Boolean));
 	const { config, revision } = getConfig();
 	const { trafficRange } = parseAppearance(url.searchParams, {

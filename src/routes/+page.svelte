@@ -3,6 +3,7 @@
 	import { version } from '../../package.json';
 	import { goto, invalidateAll, replaceState } from '$app/navigation';
 	import { glitchCard } from '#lib/fx/glitch.js';
+	import { typeOfKey } from '#lib/config/instances.js';
 	import { elapsedLabel, isFrozen } from '#lib/freshness.js';
 	import { applySearch } from '#lib/fx/search.js';
 	import { startSlotDrag } from '#lib/fx/slot-drag.js';
@@ -100,12 +101,18 @@
 	/** Dernières données reçues, par widget. @type {Record<string, any>} */
 	let fresh = $state({});
 
-	/** @param {string} type */
-	async function poll(type) {
+	/**
+	 * Rythme d'une carte, d'après son type : `node@pve-garage` suit celui de `node`.
+	 * @param {string} key
+	 */
+	const refreshOf = (key) => data.refresh[typeOfKey(key)];
+
+	/** @param {string} key Clé de données : le type, suivi des sources de la carte si elle en choisit. */
+	async function poll(key) {
 		if (document.hidden) return;
 		try {
-			const response = await fetch(`/api/widgets/${type}${location.search}`);
-			if (response.ok) fresh[type] = { ...(await response.json()), receivedAt: Date.now() };
+			const response = await fetch(`/api/widgets/${encodeURIComponent(key)}${location.search}`);
+			if (response.ok) fresh[key] = { ...(await response.json()), receivedAt: Date.now() };
 		} catch {
 			// Serveur injoignable : `frozenFor` et l'onglet ALERTE le signalent, sans vider l'écran.
 		}
@@ -133,7 +140,7 @@
 		const widget = latest ?? data.widgets[type];
 		if (!widget?.data || typeof widget.age !== 'number') return null;
 		const updatedAt = (latest ? latest.receivedAt : loadedAt) - widget.age;
-		return isFrozen(updatedAt, data.refresh[type], now) ? elapsedLabel(now - updatedAt) : null;
+		return isFrozen(updatedAt, refreshOf(type), now) ? elapsedLabel(now - updatedAt) : null;
 	}
 
 	// Un onglet endormi ne relève rien : à son réveil, il se met à jour avant de juger.
@@ -142,7 +149,7 @@
 		let last = Date.now();
 		const wake = () => {
 			settlingUntil = Date.now() + SETTLE_MS;
-			watched.split(',').forEach((type) => data.refresh[type] && poll(type));
+			watched.split(',').forEach((key) => refreshOf(key) && poll(key));
 		};
 		const onVisible = () => {
 			if (!document.hidden) wake();
@@ -163,14 +170,11 @@
 	// Chaque carte affichée suit son propre rythme. Ce qui n'est sur aucun écran n'est pas interrogé :
 	// en changeant de desk, ce qui revient se remet à jour tout de suite.
 	$effect(() => {
-		const types = watched.split(',').filter((type) => data.refresh[type]);
-		const timers = types.map((type) =>
-			setInterval(() => poll(type), Number(data.refresh[type]) * 1000)
-		);
+		const keys = watched.split(',').filter((key) => refreshOf(key));
+		const timers = keys.map((key) => setInterval(() => poll(key), Number(refreshOf(key)) * 1000));
 		untrack(() => {
-			const stale = types.filter(
-				(type) =>
-					Date.now() - (fresh[type]?.receivedAt ?? loadedAt) > Number(data.refresh[type]) * 1000
+			const stale = keys.filter(
+				(key) => Date.now() - (fresh[key]?.receivedAt ?? loadedAt) > Number(refreshOf(key)) * 1000
 			);
 			if (!stale.length) return;
 			settlingUntil = Date.now() + SETTLE_MS;
@@ -303,10 +307,11 @@
 
 	/**
 	 * Données d'un widget : les plus récentes, avec les valeurs simulées des widgets factices.
-	 * @param {string} type
+	 * @param {string} key Clé de données : le type, suivi des sources de la carte si elle en choisit.
 	 */
-	function widgetProps(type) {
-		const props = baseProps(type);
+	function widgetProps(key) {
+		const type = typeOfKey(key);
+		const props = baseProps(key);
 		if (type === 'services') {
 			return {
 				...props,
@@ -326,9 +331,10 @@
 		return type === 'terminal' ? { ...props, linkUp: streamUp && !lost } : props;
 	}
 
-	/** @param {string} type */
-	function baseProps(type) {
-		const widget = fresh[type] ?? data.widgets[type];
+	/** @param {string} key */
+	function baseProps(key) {
+		const type = typeOfKey(key);
+		const widget = fresh[key] ?? data.widgets[key];
 		if (!widget?.data) return widget ?? { data: null, status: 'down' };
 		if (type === 'node' && widget.source === 'mock' && live.state.cpu !== null) {
 			return { ...widget, data: { ...widget.data, cpu: live.state.cpu } };
@@ -1185,7 +1191,9 @@
 			height: w.height ?? undefined,
 			beside: w.beside ?? undefined,
 			id: w.id ?? undefined,
-			tabs: w.tabs ?? undefined
+			tabs: w.tabs ?? undefined,
+			// Pas écrit : il distingue deux cartes du même type, pour que chacune garde son nœud YAML.
+			sources: w.sources ?? undefined
 		}))
 	});
 
@@ -1321,7 +1329,7 @@
 	{@const { Component, meta } = WIDGETS[slot.type]}
 	<div
 		class="slot"
-		class:frozen={frozenFor(slot.type)}
+		class:frozen={frozenFor(slot.dataKey)}
 		class:fill
 		class:placeholder={slot.key === draggingKey}
 		class:sized={slot.height}
@@ -1329,7 +1337,7 @@
 		data-slot={slot.index}
 		data-key={slot.key}
 	>
-		{@render frozenBadge(slot.type)}
+		{@render frozenBadge(slot.dataKey)}
 		{#if slot.type === 'tabs'}
 			<Component
 				options={slot.options}
@@ -1345,7 +1353,7 @@
 			/>
 		{:else}
 			<Component
-				{...widgetProps(slot.type)}
+				{...widgetProps(slot.dataKey)}
 				options={slot.options}
 				searching={!!query.trim()}
 				tabs={slot.type === 'services' ? servicesControls : undefined}

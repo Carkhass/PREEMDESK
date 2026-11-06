@@ -17,6 +17,14 @@ import {
 	setEnvValues
 } from '#lib/config/sources-file.js';
 import { guardRawEdit, plainSecrets } from '#lib/config/raw-edit.js';
+import {
+	cardSourceErrors,
+	dataKey,
+	parseDataKey,
+	providerInstances,
+	providersView,
+	sourcesProblem
+} from '#lib/config/instances.js';
 import { describeKey, documentedKeys, keysAt } from '#lib/config/key-docs.js';
 import { locate, pathAt } from '#lib/config/yaml-path.js';
 import { ConfigSchema } from '#lib/config/schema.js';
@@ -3901,4 +3909,119 @@ test('chaque description vise une clé qui existe encore dans le schéma', () =>
 		return describeKey(path)?.kind === undefined;
 	});
 	assert.deepEqual(orphans, []);
+});
+
+test('plusieurs sources du même service, chacune sous son nom', () => {
+	const providers = {
+		proxmox: { url: 'https://a:8006', node: 'a', token: 'x' },
+		sensors: { url: 'http://a:9100/metrics' },
+		'pve-garage': { kind: 'proxmox', url: 'https://b:8006', node: 'b', token: 'y' },
+		tautulli: { url: 'http://t', key: 'k' }
+	};
+	const instances = providerInstances(providers);
+	assert.deepEqual(
+		instances.map(({ name, kind }) => `${name}:${kind}`),
+		['proxmox:proxmox', 'sensors:sensors', 'pve-garage:proxmox', 'tautulli:tautulli']
+	);
+
+	// Par défaut, la première source de chaque service ; une carte peut nommer la sienne.
+	assert.equal(providersView(instances).proxmox.node, 'a');
+	assert.equal(providersView(instances).sensors.url, 'http://a:9100/metrics');
+	const garage = providersView(instances, ['pve-garage']);
+	assert.equal(garage.proxmox.node, 'b');
+	// Les sondes appartiennent au premier hyperviseur, pas au second.
+	assert.equal(garage.sensors, undefined);
+	assert.equal(garage.tautulli.url, 'http://t');
+
+	// Une clé de données par carte : deux cartes nœud ne se confondent pas.
+	assert.equal(dataKey('node'), 'node');
+	assert.equal(dataKey('node', ['pve-garage']), 'node@pve-garage');
+	assert.deepEqual(parseDataKey('counters@sonarr+radarr'), {
+		type: 'counters',
+		sources: ['sonarr', 'radarr']
+	});
+	assert.notEqual(slotKey({ type: 'node' }), slotKey({ type: 'node', sources: ['pve-garage'] }));
+
+	// Ce qu'une carte ne peut pas lire.
+	assert.equal(sourcesProblem('node', ['pve-garage'], instances), null);
+	assert.match(String(sourcesProblem('node', ['proxmox', 'pve-garage'], instances)), /une seule/);
+	assert.match(String(sourcesProblem('node', ['tautulli'], instances)), /ne convient pas/);
+	assert.match(String(sourcesProblem('node', ['nas'], instances)), /source inconnue : nas/);
+	assert.match(String(sourcesProblem('services', ['proxmox'], instances)), /toutes les sources/);
+});
+
+test('une carte qui nomme une source absente est signalée à sa ligne', () => {
+	const config = {
+		providers: { proxmox: { url: 'https://a', node: 'a', token: 'x' } },
+		layouts: {
+			desktop: { columns: ['1fr'], widgets: [{ type: 'node', col: 1, sources: ['nas'] }] },
+			desks: [{ name: 'B', columns: ['1fr'], widgets: [{ type: 'guests', col: 1 }] }]
+		}
+	};
+	assert.deepEqual(cardSourceErrors(config), [
+		{
+			path: ['layouts', 'desktop', 'widgets', 0, 'sources'],
+			message: 'source inconnue : nas (à déclarer sous providers)'
+		}
+	]);
+});
+
+test("l'éditeur YAML garde aussi les clés des sources nommées", () => {
+	const before = [
+		'providers:',
+		'  pve-garage: { kind: proxmox, url: https://b:8006, node: b, token: "${PVE2_TOKEN}" }',
+		''
+	].join('\n');
+	const env = { PVE2_TOKEN: 'secret' };
+	const plain = plainSecrets(before.replace('"${PVE2_TOKEN}"', 'root@pam!x=1'));
+	assert.deepEqual(
+		plain.map(({ key }) => key),
+		['providers.pve-garage.token']
+	);
+	assert.ok(!JSON.stringify(plain).includes('root@pam'));
+	const moved = guardRawEdit(
+		before,
+		before.replace('https://b:8006', 'https://ailleurs:8006'),
+		env
+	);
+	assert.deepEqual(
+		moved.map(({ key }) => key),
+		['providers.pve-garage.url']
+	);
+	// Recopier une référence sous un nouveau nom la ferait partir ailleurs.
+	const copied = guardRawEdit(
+		before,
+		`${before}  pve-autre: { kind: proxmox, url: https://c:8006, node: c, token: "\${PVE2_TOKEN}" }\n`,
+		env
+	);
+	assert.deepEqual(
+		copied.map(({ key }) => key),
+		['providers.pve-autre.token']
+	);
+});
+
+test('le mode édition retrouve chaque carte par ses sources, sans les écrire', () => {
+	const text = [
+		'layouts:',
+		'  desktop:',
+		'    columns: [1fr]',
+		'    widgets:',
+		'      - { type: node, col: 1 } # par défaut',
+		'      - { type: node, col: 1, sources: [pve-bis], refresh: 7 } # la seconde',
+		''
+	].join('\n');
+	const out = applyEdits(text, {
+		layouts: {
+			desktop: {
+				columns: ['1fr', '1fr'],
+				widgets: [
+					{ type: 'node', col: 2, sources: ['pve-bis'] },
+					{ type: 'node', col: 1 }
+				]
+			}
+		}
+	});
+	const lines = out.split('\n').filter((line) => line.includes('type: node'));
+	assert.match(lines[0], /col: 2, sources: \[ pve-bis \], refresh: 7 }.*la seconde/);
+	assert.match(lines[1], /col: 1 }.*par défaut/);
 });

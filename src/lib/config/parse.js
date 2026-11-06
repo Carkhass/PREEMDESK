@@ -1,6 +1,7 @@
 import * as v from 'valibot';
 import { Document, LineCounter, parseDocument } from 'yaml';
 import { explainIssue, explainYamlError } from './explain.js';
+import { cardSourceErrors } from './instances.js';
 import { interpolate } from './interpolate.js';
 import { ConfigSchema } from './schema.js';
 
@@ -61,7 +62,9 @@ export function parseConfigText(text, env) {
 				})
 				.filter(({ path }) => !unset.has(path.join('.')));
 
-	const errors = [...missing, ...invalid].map(({ path, message }) => ({
+	// Une config valide peut encore donner à une carte une source qui n'existe pas ou ne lui va pas.
+	const sourcing = result.success && !invalid.length ? cardSourceErrors(result.output) : [];
+	const errors = [...missing, ...invalid, ...sourcing].map(({ path, message }) => ({
 		key: path.join('.') || 'racine',
 		line: lineOf(path, doc, lines),
 		message

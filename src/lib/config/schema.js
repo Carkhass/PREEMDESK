@@ -1,3 +1,4 @@
+import { SOURCE_NAME } from '#lib/config/instances.js';
 import { LENSES, LINK_KINDS, NODE_KINDS } from '#lib/providers/graph.js';
 import * as v from 'valibot';
 import { CHOICES, RANGES } from '#lib/theme/appearance.js';
@@ -120,6 +121,13 @@ const Widget = v.object({
 	// Carte à onglets : les widgets qu'elle contient, dans l'ordre.
 	tabs: v.optional(TabList),
 	refresh: v.optional(v.pipe(v.number(), v.minValue(1))),
+	// Les sources que lit la carte, par leur nom sous `providers` ; sans elle, celles par défaut.
+	sources: v.optional(
+		v.pipe(
+			v.array(v.pipe(v.string(), v.regex(SOURCE_NAME, 'nom de source invalide'))),
+			v.minLength(1)
+		)
+	),
 	options: v.optional(v.record(v.string(), v.unknown()))
 });
 
@@ -179,6 +187,46 @@ const Layout = v.object({
 	widgets: v.array(Widget)
 });
 
+/** Les services que Preemdesk sait lire, et ce que chacun demande. */
+const PROVIDER_SCHEMAS = {
+	proxmox: Proxmox,
+	sensors: v.object({ url: Http }),
+	sonarr: KeyedService,
+	radarr: KeyedService,
+	overseerr: KeyedService,
+	audiobookshelf: KeyedService,
+	tautulli: KeyedService,
+	qbittorrent: LoginService,
+	adguard: LoginService,
+	cloudflare: v.object({ account: Secret, tunnel: Secret, key: Secret, severity: Severity }),
+	portainer: v.object({
+		url: Http,
+		key: Secret,
+		insecure: v.optional(v.boolean(), false),
+		ignore: v.optional(v.array(v.string())),
+		severity: Severity
+	}),
+	frigate: v.object({ url: Http, href: v.optional(Http), severity: Severity }),
+	// Point de métriques de Caddy, jamais son API d'administration.
+	caddy: v.object({ url: Http })
+};
+/** Sous le nom d'un service, `kind` est facultatif et ne peut être que lui. */
+const NAMED_PROVIDERS = Object.fromEntries(
+	Object.entries(PROVIDER_SCHEMAS).map(([kind, schema]) => [
+		kind,
+		v.optional(v.object({ ...schema.entries, kind: v.optional(v.literal(kind)) }))
+	])
+);
+/** Sous un autre nom, `kind` dit de quel service il s'agit. */
+const EXTRA_PROVIDER = v.variant(
+	'kind',
+	/** @type {any} */ (
+		Object.entries(PROVIDER_SCHEMAS).map(([kind, schema]) =>
+			v.object({ ...schema.entries, kind: v.literal(kind) })
+		)
+	)
+);
+
 export const ConfigSchema = v.object({
 	title: v.optional(v.string(), 'Preemdesk'),
 	// Image à la place du logo : adresse, ou chemin d'un fichier de `static/`.
@@ -190,33 +238,15 @@ export const ConfigSchema = v.object({
 	),
 	locale: v.optional(v.string(), 'fr-FR'),
 	appearance: v.optional(Appearance, {}),
+	// Une source par service sous son nom, ou plusieurs sous des noms choisis avec `kind` (voir instances.js).
 	providers: v.optional(
-		v.looseObject({
-			proxmox: v.optional(Proxmox),
-			sensors: v.optional(v.object({ url: Http })),
-			sonarr: v.optional(KeyedService),
-			radarr: v.optional(KeyedService),
-			overseerr: v.optional(KeyedService),
-			audiobookshelf: v.optional(KeyedService),
-			tautulli: v.optional(KeyedService),
-			qbittorrent: v.optional(LoginService),
-			adguard: v.optional(LoginService),
-			cloudflare: v.optional(
-				v.object({ account: Secret, tunnel: Secret, key: Secret, severity: Severity })
-			),
-			portainer: v.optional(
-				v.object({
-					url: Http,
-					key: Secret,
-					insecure: v.optional(v.boolean(), false),
-					ignore: v.optional(v.array(v.string())),
-					severity: Severity
-				})
-			),
-			frigate: v.optional(v.object({ url: Http, href: v.optional(Http), severity: Severity })),
-			// Point de métriques de Caddy, jamais son API d'administration.
-			caddy: v.optional(v.object({ url: Http }))
-		}),
+		v.pipe(
+			v.objectWithRest(NAMED_PROVIDERS, EXTRA_PROVIDER),
+			v.check(
+				(providers) => Object.keys(providers).every((name) => SOURCE_NAME.test(name)),
+				'nom de source invalide : minuscules, chiffres et tirets, 32 caractères au plus'
+			)
+		),
 		{}
 	),
 	services: v.optional(
@@ -271,7 +301,11 @@ const EditedLayout = v.object({
 				height: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100))),
 				beside: v.optional(v.boolean()),
 				id: v.optional(DeskId),
-				tabs: v.optional(TabList)
+				tabs: v.optional(TabList),
+				// Seulement pour reconnaître la carte dans le fichier : jamais écrit.
+				sources: v.optional(
+					v.pipe(v.array(v.pipe(v.string(), v.regex(SOURCE_NAME))), v.maxLength(20))
+				)
 			})
 		),
 		v.maxLength(40)

@@ -1,3 +1,9 @@
+import {
+	parseDataKey,
+	providerInstances,
+	providersView,
+	sourcesProblem
+} from '#lib/config/instances.js';
 import { getConfig } from '#lib/config/load.server.js';
 import { canServe } from '#lib/freshness.js';
 import {
@@ -111,7 +117,9 @@ function hostedServices(groups) {
  *   frigate: ReturnType<typeof createFrigate> | null,
  *   media: ReturnType<typeof createMedia>,
  *   proposal: (() => Promise<any>) | null,
- *   cache: Map<string, CacheEntry>
+ *   cache: Map<string, CacheEntry>,
+ *   instances: import('#lib/config/instances.js').Instance[],
+ *   views: Map<string, Omit<Sources, 'instances' | 'views'>>
  * }} Sources
  */
 
@@ -157,12 +165,43 @@ async function optional(load) {
 	}
 }
 
-/** @returns {Sources} */
+/**
+ * Les sources par défaut : la première de chaque service. Reconstruites à chaque révision de la config.
+ * @returns {Sources}
+ */
 function sources() {
 	const { config, revision } = getConfig();
 	if (current?.revision === revision) return current;
+	const instances = providerInstances(config.providers);
+	current = { ...build(config, revision, providersView(instances)), instances, views: new Map() };
+	return current;
+}
 
-	const providers = config.providers ?? {};
+/**
+ * Les sources d'une carte qui choisit les siennes (`sources: [pve-garage]`), construites à la demande.
+ * @param {string[]} names
+ * @returns {Omit<Sources, 'instances' | 'views'>}
+ */
+function sourcesFor(names) {
+	const base = sources();
+	const id = names.join('+');
+	let built = base.views.get(id);
+	if (!built) {
+		const { config, revision } = getConfig();
+		built = build(config, revision, providersView(base.instances, names));
+		base.views.set(id, built);
+	}
+	return built;
+}
+
+/**
+ * Toutes les données qu'on sait tirer d'un jeu de sources, une par service.
+ * @param {any} config
+ * @param {number} revision
+ * @param {Record<string, any>} providers
+ * @returns {Omit<Sources, 'instances' | 'views'>}
+ */
+function build(config, revision, providers) {
 	const slots = config.layouts.desktop.widgets;
 	/** @param {string} type */
 	const optionsOf = (type) =>
@@ -447,8 +486,7 @@ function sources() {
 		};
 	}
 
-	current = { revision, sources: found, frigate, media, proposal, cache: new Map() };
-	return current;
+	return { revision, sources: found, frigate, media, proposal, cache: new Map() };
 }
 
 /**
@@ -487,26 +525,29 @@ export function availableWidgets() {
 /**
  * Données prêtes à afficher d'un widget, sans jamais de clé d'API. Une source en panne donne
  * un état `down` ; un widget sans source réelle reste sur les données factices.
- * @param {string} type
+ * @param {string} key Le type de la carte, suivi de ses sources si elle en choisit (`node@pve-garage`).
  * @param {Set<string>} [offline] Sources simulées en panne (`?offline=`).
  * @param {string} [range] Durée du graphique de trafic.
  * @returns {Promise<{ data: any, status: 'ok' | 'down', source: 'live' | 'mock', age?: number }>}
  */
-export async function fetchWidget(type, offline = new Set(), range) {
-	const state = sources();
+export async function fetchWidget(key, offline = new Set(), range) {
+	const { type, sources: names } = parseDataKey(key);
+	const base = sources();
+	const state = names.length ? sourcesFor(names) : base;
 	const source = state.sources[type];
 	if (!source) return /** @type {any} */ (fetchMockWidgets([type], offline)[type]);
 	if (offline.has(type)) return { data: null, status: 'down', source: 'live' };
 
 	const refreshSeconds = refreshIntervals()[type] ?? 10;
 	const ttl = (refreshSeconds * 1000) / 2;
-	const key = type === 'traffic' ? `${type}:${range}` : type;
-	let entry = state.cache.get(key);
+	const cacheKey = type === 'traffic' ? `${key}:${range}` : key;
+	// Un seul cache, celui des sources par défaut : il repart à zéro avec la config.
+	let entry = base.cache.get(cacheKey);
 	if (!entry) {
 		entry = { at: 0, settled: null, failures: 0, loading: null };
-		state.cache.set(key, entry);
+		base.cache.set(cacheKey, entry);
 	}
-	if (!entry.loading && Date.now() - entry.at >= ttl) refresh(entry, type, () => source(range));
+	if (!entry.loading && Date.now() - entry.at >= ttl) refresh(entry, key, () => source(range));
 	// Une valeur récente part tout de suite : la page n'attend pas le service le plus lent.
 	// Une valeur trop vieille (personne n'a regardé depuis longtemps) n'est jamais servie.
 	const usable = entry.settled && canServe(Date.now() - entry.settled.fetchedAt, refreshSeconds);
@@ -545,14 +586,23 @@ function refresh(entry, type, load) {
 }
 
 /**
- * @param {string[]} types
+ * @param {string[]} keys Clés de données des cartes (voir `fetchWidget`).
  * @param {Set<string>} [offline]
  * @param {string} [range]
  */
-export async function fetchWidgets(types, offline, range) {
-	const unique = [...new Set(types)];
-	const results = await Promise.all(unique.map((type) => fetchWidget(type, offline, range)));
-	return Object.fromEntries(unique.map((type, i) => [type, results[i]]));
+export async function fetchWidgets(keys, offline, range) {
+	const unique = [...new Set(keys)];
+	const results = await Promise.all(unique.map((key) => fetchWidget(key, offline, range)));
+	return Object.fromEntries(unique.map((key, i) => [key, results[i]]));
+}
+
+/**
+ * Ce qui empêche une clé de données d'être servie, ou `null` : sources inconnues ou qui ne vont pas.
+ * @param {string} key
+ */
+export function dataKeyProblem(key) {
+	const { type, sources: names } = parseDataKey(key);
+	return names.length ? sourcesProblem(type, names, sources().instances) : null;
 }
 
 /**

@@ -72,6 +72,12 @@ docs/
   affiché proprement (jamais de `NaN`, cf. widget Proxmox cassé de Homepage).
 - Le composant reçoit `data`, `status` (`ok|warn|down|loading`) et le thème courant.
 - Chaque widget est indépendant : on peut l'afficher, le masquer ou le remplacer.
+- **Sources** : une source est déclarée sous `providers.<nom>` ; `kind` dit son service et vaut son nom par défaut,
+  ce qui permet plusieurs sources du même service (`pve-garage: { kind: proxmox, … }`). Une carte lit la première
+  source de chaque service, ou celles qu'elle nomme avec `sources: [...]` ; elle reçoit ses données sous sa clé
+  `type@sources` (`src/lib/config/instances.js`). Plusieurs cartes du même type peuvent ainsi lire des sources
+  différentes. À venir : réunir dans une carte plusieurs sources de services différents pour la même fonction
+  (Plex et Jellyfin dans la lecture en cours), par des adaptateurs qui rendent une forme commune.
 
 ## Widgets v1 (tous vus dans la maquette)
 

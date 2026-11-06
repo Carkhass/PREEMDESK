@@ -1,10 +1,11 @@
 import { parseDocument, isMap, isSeq } from 'yaml';
 import { FIRST_DESK_NAME } from '#lib/widgets/types.js';
+import { dataKey } from './instances.js';
 
 /**
  * Modifications que l'interface a le droit de demander. Rien d'autre n'est écrit : ni les sources,
  * ni leurs adresses, ni leurs clés.
- * @typedef {{ type: string, id?: string, tabs?: string[], col: number, row?: 'bottom', span?: number, grow?: number, height?: number, beside?: boolean }} EditedWidget
+ * @typedef {{ type: string, id?: string, tabs?: string[], col: number, row?: 'bottom', span?: number, grow?: number, height?: number, beside?: boolean, sources?: string[] }} EditedWidget
  * @typedef {{ name?: string, columns: string[], widgets: EditedWidget[] }} EditedLayout
  * @typedef {{
  *   layouts?: {
@@ -26,11 +27,13 @@ import { FIRST_DESK_NAME } from '#lib/widgets/types.js';
 const PLACEMENT = ['col', 'row', 'span', 'grow', 'height', 'beside', 'id', 'tabs'];
 
 /**
- * Identifie un widget : plusieurs cartes à onglets se distinguent par leur `id`.
+ * Identifie un widget : plusieurs cartes à onglets se distinguent par leur `id`, deux cartes du même
+ * type par leurs sources. Celles-ci ne servent qu'à reconnaître la carte : l'interface ne les écrit pas.
  * @param {string} type
  * @param {string | undefined} id
+ * @param {string[] | undefined} [sources]
  */
-const widgetKey = (type, id) => (id ? `${type}|${id}` : type);
+const widgetKey = (type, id, sources) => (id ? `${type}|${id}` : dataKey(type, sources));
 
 /**
  * Réécrit la liste des widgets en réutilisant leurs nœuds YAML : commentaires et options suivent.
@@ -48,15 +51,20 @@ function writeLayout(doc, path, layout) {
 	if (isSeq(current)) {
 		for (const item of current.items) {
 			if (isMap(item)) {
+				const sources = /** @type {any} */ (item.get('sources'))?.toJSON?.();
 				existing.set(
-					widgetKey(String(item.get('type')), /** @type {string | undefined} */ (item.get('id'))),
+					widgetKey(
+						String(item.get('type')),
+						/** @type {string | undefined} */ (item.get('id')),
+						Array.isArray(sources) ? sources.map(String) : undefined
+					),
 					item
 				);
 			}
 		}
 	}
 	const items = layout.widgets.map((widget) => {
-		const key = widgetKey(widget.type, widget.id);
+		const key = widgetKey(widget.type, widget.id, widget.sources);
 		const node = /** @type {any} */ (
 			existing.get(key) ?? doc.createNode({ type: widget.type }, { flow: true })
 		);

@@ -1,18 +1,20 @@
+import { dataKey } from '#lib/config/instances.js';
 import { DEFAULT_TABS, FIRST_DESK_ID, FIRST_DESK_NAME, MIN_HEIGHTS } from './types.js';
 
 /**
- * @typedef {{ type: string, id?: string, tabs?: string[], col: number, row?: 'bottom', span?: number, grow?: number, height?: number, beside?: boolean, options?: Record<string, unknown> }} SlotConfig
+ * @typedef {{ type: string, id?: string, tabs?: string[], col: number, row?: 'bottom', span?: number, grow?: number, height?: number, beside?: boolean, sources?: string[], options?: Record<string, unknown> }} SlotConfig
  * @typedef {{ columns: string[], widgets: SlotConfig[], mobile: string[] }} LayoutConfig
- * @typedef {{ type: string, options: Record<string, any>, order: number, index: number, key: string, grow: number, height: number | null, span: number, beside: boolean }} Slot
+ * @typedef {{ type: string, dataKey: string, options: Record<string, any>, order: number, index: number, key: string, grow: number, height: number | null, span: number, beside: boolean }} Slot
  * @typedef {{ main: Slot[], bottom: Slot[], band: Slot | null, covered: boolean }} Column
  */
 
 /**
- * Identité d'un widget dans une disposition, stable quand il change de place.
- * @param {{ type: string, id?: string }} widget
+ * Identité d'un widget dans une disposition, stable quand il change de place. Deux cartes du même
+ * type se distinguent par leur `id`, ou par leurs sources.
+ * @param {{ type: string, id?: string, sources?: string[] }} widget
  */
 export function slotKey(widget) {
-	return widget.id ? `${widget.type}|${widget.id}` : widget.type;
+	return widget.id ? `${widget.type}|${widget.id}` : dataKey(widget.type, widget.sources);
 }
 
 /**
@@ -56,7 +58,7 @@ export function toDesks(layouts) {
 }
 
 /**
- * Types de widgets affichés quelque part : sur tous les desks, onglets compris.
+ * Clés de données des cartes affichées quelque part : sur tous les desks, onglets compris.
  * @param {ReturnType<typeof toDesks>} desks
  * @param {import('#lib/theme/appearance.js').Appearance} appearance
  * @returns {string[]}
@@ -70,20 +72,24 @@ export function placedTypes(desks, appearance) {
 				...column.bottom,
 				...(column.band ? [column.band] : [])
 			])
-			.flatMap((slot) => (slot.type === 'tabs' ? slot.options.tabs : [slot.type]))
+			.flatMap((slot) => (slot.type === 'tabs' ? slot.options.tabs : [slot.dataKey]))
 	);
 }
 
 /**
- * Ce qu'un desk affiche : ses cartes, et tous les onglets de ses cartes à onglets.
- * @param {{ widgets: { type: string, tabs?: string[] }[] }} layout
+ * Ce qu'un desk affiche, en clés de données : ses cartes, et tous les onglets de ses cartes à onglets.
+ * @param {{ widgets: { type: string, tabs?: string[], sources?: string[] }[] }} layout
  * @returns {string[]}
  */
 export function visibleTypes(layout) {
 	return [
 		...new Set(
 			layout.widgets.flatMap((widget) =>
-				widget.type === 'tabs' ? (widget.tabs?.length ? widget.tabs : DEFAULT_TABS) : [widget.type]
+				widget.type === 'tabs'
+					? widget.tabs?.length
+						? widget.tabs
+						: DEFAULT_TABS
+					: [dataKey(widget.type, widget.sources)]
 			)
 		)
 	];
@@ -134,6 +140,8 @@ export function resolveLayout(layout, appearance) {
 		if (!column) continue;
 		const resolved = {
 			type,
+			// Où la carte prend ses données : son type, et ses sources si elle en choisit.
+			dataKey: dataKey(type, slot.sources),
 			options,
 			order,
 			index,

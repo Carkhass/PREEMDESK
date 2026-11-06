@@ -1,6 +1,7 @@
 import { LineCounter, parseDocument } from 'yaml';
 import { interpolate } from './interpolate.js';
-import { SOURCES } from './sources.js';
+import { providerInstances } from './instances.js';
+import { sourceById } from './sources.js';
 
 /**
  * Gardes de l'éditeur YAML des réglages. Une session ouverte voit le fichier, pas `.env` : rien de ce
@@ -72,17 +73,21 @@ export function plainSecrets(text) {
 	const { data, lineOf } = read(text);
 	/** @type {ConfigError[]} */
 	const found = [];
-	for (const source of SOURCES) {
-		const stored = data?.providers?.[source.id];
-		if (!stored || typeof stored !== 'object') continue;
+	// Toutes les sources, sous le nom d'un service ou sous un nom libre avec `kind`.
+	for (const { name, kind, config: stored } of providerInstances(data?.providers)) {
+		const source = sourceById(kind);
+		if (!source) continue;
 		for (const field of source.fields) {
 			const value = stored[field.key];
 			if (field.kind !== 'secret' || isBlank(value) || REFERENCE.test(String(value))) continue;
-			const path = ['providers', source.id, field.key];
+			const path = ['providers', name, field.key];
 			found.push({
 				key: path.join('.'),
 				line: lineOf(path),
-				message: `clé écrite en clair : la saisir dans l'onglet API (${source.name}), elle ira dans .env`
+				message:
+					name === kind
+						? `clé écrite en clair : la saisir dans l'onglet API (${source.name}), elle ira dans .env`
+						: 'clé écrite en clair : la mettre dans .env et la référencer ici en ${NOM_VARIABLE}'
 			});
 		}
 	}
@@ -114,22 +119,25 @@ export function guardRawEdit(before, after, env) {
 		});
 	}
 
-	for (const source of SOURCES) {
-		if (!source.fields.some((field) => field.key === 'url')) continue;
-		const old = previous.providers?.[source.id];
-		const now = next.data.providers?.[source.id];
-		if (!old || !now) continue;
+	for (const { name, kind, config: now } of providerInstances(next.data.providers)) {
+		const source = sourceById(kind);
+		if (!source?.fields.some((field) => field.key === 'url')) continue;
+		const old = previous.providers?.[name];
+		if (!old || typeof old !== 'object') continue;
 		const keyed = source.fields.some(
 			(field) => field.kind === 'secret' && !isBlank(old[field.key]) && !isBlank(now[field.key])
 		);
 		const from = originOf(interpolate(old.url, env));
 		const to = originOf(interpolate(now.url, env));
 		if (!keyed || !from || !to || from === to) continue;
-		const path = ['providers', source.id, 'url'];
+		const path = ['providers', name, 'url'];
 		errors.push({
 			key: path.join('.'),
 			line: next.lineOf(path),
-			message: `nouvelle adresse : ressaisir la clé de ${source.name} dans l'onglet API`
+			message:
+				name === kind
+					? `nouvelle adresse : ressaisir la clé de ${source.name} dans l'onglet API`
+					: 'nouvelle adresse : la clé de cette source se change dans .env, pas depuis cette page'
 		});
 	}
 	return errors.sort((a, b) => (a.line ?? Infinity) - (b.line ?? Infinity));
