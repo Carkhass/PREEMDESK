@@ -60,9 +60,15 @@
 	.plus {
 		font-size: 1rem;
 	}
+	/* Au doigt : cible de 44 px, fond sur la bande du milieu, comme les onglets des cartes. */
 	@media (pointer: coarse) {
 		.desk-btn {
 			min-height: 44px;
+		}
+		.desk-btn,
+		.desk-btn:hover,
+		.desk-btn[aria-current='page'] {
+			background-clip: padding-box;
 		}
 	}
 </style>

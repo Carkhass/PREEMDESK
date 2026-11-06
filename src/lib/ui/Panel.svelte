@@ -17,6 +17,7 @@
 	 *   aside?: import('svelte').Snippet,
 	 *   tabs?: import('svelte').Snippet,
 	 *   tagAction?: import('svelte').Snippet,
+	 *   tagMenu?: import('svelte').Snippet<[boolean]>,
 	 *   children: import('svelte').Snippet
 	 * }}
 	 */
@@ -32,6 +33,7 @@
 		aside,
 		tabs,
 		tagAction,
+		tagMenu,
 		children
 	} = $props();
 
@@ -63,11 +65,16 @@
 		<div class="flex flex-wrap items-center gap-x-3">
 			{#if bare?.strip}
 				{@render bare.strip()}
+				<!-- Sur téléphone, les vues de la carte suivent le menu des onglets, sous un nom court. -->
+				{#if ready && tagMenu}<span class="views-phone">{@render tagMenu(true)}</span>{/if}
 				{#if ready}{@render tagAction?.()}{/if}
 			{:else if !bare || !ready}
 				<span class="flex items-center gap-1">
+					<!-- Avec un menu de vues, l'étiquette laisse la place au menu sur téléphone, mais reste le
+					     titre de la carte pour un lecteur d'écran. -->
 					<h2
 						class="cw-tag"
+						class:views-wide-sr={ready && !!tagMenu}
 						style={down
 							? '--tag-bg:var(--color-red)'
 							: tagColor
@@ -76,6 +83,7 @@
 					>
 						{tag ?? label}
 					</h2>
+					{#if ready && tagMenu}<span class="views-phone">{@render tagMenu(false)}</span>{/if}
 					{#if ready}{@render tagAction?.()}{/if}
 				</span>
 			{/if}

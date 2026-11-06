@@ -561,7 +561,8 @@
 		flex: none;
 	}
 	@media (pointer: coarse) {
-		.manager-head {
+		/* `.board` en tête : la règle de base, plus bas, alignerait le texte en haut de la cible. */
+		.board .manager-head {
 			align-items: center;
 			min-height: 44px;
 		}
@@ -837,13 +838,16 @@
 			justify-content: flex-end;
 			margin-top: 0.4rem;
 		}
+		/* Les filtres tiennent sur une ligne ; trop nombreux, elle défile au doigt. */
 		.head-side .cw-chain {
 			display: flex;
 			flex-basis: 100%;
 			flex-wrap: nowrap;
+			overflow-x: auto;
+			scrollbar-width: none;
 		}
 		.head-side :global(.cw-chain-item) {
-			flex: 1 1 auto;
+			flex: 1 0 auto;
 			justify-content: center;
 			padding-inline: 0.55rem;
 			letter-spacing: 0.04em;

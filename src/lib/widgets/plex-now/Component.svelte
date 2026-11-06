@@ -99,7 +99,7 @@
 					use:autoScroll={data.idle}
 				>
 					<span
-						>AUCUN STREAM <span class="font-mono text-[.72rem] font-normal text-label"
+						>AUCUN STREAM <span class="idle-detail font-mono text-[.72rem] font-normal text-label"
 							>{data.idle}</span
 						></span
 					>
@@ -181,6 +181,22 @@
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
 		gap: 0 1.25rem;
+		container-type: inline-size;
+	}
+	/* Trop étroit pour deux colonnes (2 × 10rem + l'écart) : les listes s'empilent, un trait les sépare. */
+	@container (width < 21.25rem) {
+		.list + .list {
+			margin-top: 0.45rem;
+			padding-top: 0.45rem;
+			border-top: 1px solid var(--color-line);
+		}
+	}
+	/* Téléphone : l'état passe sous « AUCUN STREAM » au lieu de le faire défiler. */
+	@media (max-width: 640px) {
+		.idle-detail {
+			display: block;
+			margin-top: 0.15rem;
+		}
 	}
 	.list {
 		display: flex;

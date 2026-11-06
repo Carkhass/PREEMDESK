@@ -78,9 +78,11 @@
 
 	<div class="log font-mono" role="log" aria-live="off" aria-label="Journal des événements">
 		{#each lines as line, i (`${line.ts}-${i}`)}
-			<div class="truncate" data-search>
-				<span class="text-label">{line.ts}</span>
-				<span style="color:{KINDS[line.kind]}">{line.text}</span>
+			<div class="line" data-search>
+				<span class="ts text-label"
+					>{line.ts.slice(0, 5)}<span class="seconds">{line.ts.slice(5)}</span></span
+				>
+				<span class="text" style="color:{KINDS[line.kind]}">{line.text}</span>
 			</div>
 		{/each}
 		<div><span class="text-acc">{data.host}:~# </span><span class="cursor"></span></div>
@@ -128,10 +130,46 @@
 			opacity: 0;
 		}
 	}
+	.line {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.ts {
+		margin-right: 0.5ch;
+	}
 	@media (max-width: 1180px) {
 		.log {
 			height: 16rem;
 			flex: none;
+		}
+	}
+	/* Téléphone : l'heure sans les secondes, et le message passe à la ligne sous lui-même au lieu
+	   d'être coupé ; ce qui compte se lit en entier. */
+	@media (max-width: 640px) {
+		/* La plus vieille ligne, coupée par le haut du cadre, s'efface au lieu d'être tranchée. */
+		.log {
+			height: 20rem;
+			mask-image: linear-gradient(to bottom, transparent, #000 2.5rem);
+		}
+		.line {
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr);
+			gap: 0.6ch;
+			padding-block: 0.15rem;
+			white-space: normal;
+		}
+		.line + .line {
+			border-top: 1px solid rgb(255 255 255 / 0.05);
+		}
+		.ts {
+			margin: 0;
+		}
+		.seconds {
+			display: none;
+		}
+		.text {
+			overflow-wrap: anywhere;
 		}
 	}
 </style>

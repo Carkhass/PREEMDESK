@@ -2,6 +2,7 @@
 	import { tick } from 'svelte';
 	import { glitchCard } from '#lib/fx/glitch.js';
 	import BarePanel from '#lib/ui/BarePanel.svelte';
+	import ViewMenu from '#lib/ui/ViewMenu.svelte';
 	import { TAB_LABELS } from '#lib/widgets/types.js';
 
 	/**
@@ -15,7 +16,7 @@
 	 *   searching?: boolean,
 	 *   frozenOf: (type: string) => string | null,
 	 *   badge: import('svelte').Snippet<[string]>,
-	 *   onchoose?: (event: MouseEvent) => void
+	 *   onchoose?: (anchor: HTMLElement) => void
 	 * }}
 	 */
 	let {
@@ -73,7 +74,13 @@
 
 {#snippet strip()}
 	<!-- svelte-ignore a11y_interactive_supports_focus -->
-	<div class="cw-chain" role="tablist" aria-label="Onglets de la carte" tabindex="-1" {onkeydown}>
+	<div
+		class="views-wide cw-chain"
+		role="tablist"
+		aria-label="Onglets de la carte"
+		tabindex="-1"
+		{onkeydown}
+	>
 		{#each tabs as type (type)}
 			<button
 				type="button"
@@ -89,10 +96,23 @@
 				type="button"
 				class="add cw-chain-item"
 				aria-label="Choisir les onglets de cette carte"
-				onclick={onchoose}>+</button
+				onclick={(event) => onchoose(event.currentTarget)}>+</button
 			>
 		{/if}
 	</div>
+	<span class="views-phone">
+		<ViewMenu
+			id="views-{storageKey}"
+			label={TAB_LABELS[active] ?? active}
+			title="Onglets de la carte"
+			views={tabs.map((type) => ({ id: type, label: TAB_LABELS[type] ?? type }))}
+			current={active}
+			onselect={open}
+			extra={onchoose
+				? { label: '+ ONGLETS', title: 'Choisir les onglets de cette carte', onclick: onchoose }
+				: undefined}
+		/>
+	</span>
 {/snippet}
 
 <div class="body" class:frozen={frozenOf(active)} bind:this={body}>

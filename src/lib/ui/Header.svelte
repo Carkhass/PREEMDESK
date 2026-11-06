@@ -533,25 +533,24 @@
 		padding-left: 1.05rem;
 		clip-path: polygon(0.5rem 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%);
 	}
-	@media (min-width: 1181px) {
-		.search-chain:not(.filled, :focus-within) {
-			min-width: 3.2rem;
-			max-width: 3.2rem;
-		}
-		.search-chain:not(.filled, :focus-within) .search {
-			justify-content: center;
-			color: var(--acc);
-		}
-		/* Replié, le champ couvre tout le bouton : un clic n'importe où l'ouvre. */
-		.search-chain:not(.filled, :focus-within) input {
-			position: absolute;
-			inset: 0;
-			opacity: 0;
-			cursor: pointer;
-		}
-		.search-chain:not(.filled, :focus-within) .count {
-			display: none;
-		}
+	.search-chain:not(.filled, :focus-within) {
+		flex: none;
+		min-width: 3.2rem;
+		max-width: 3.2rem;
+	}
+	.search-chain:not(.filled, :focus-within) .search {
+		justify-content: center;
+		color: var(--acc);
+	}
+	/* Replié, le champ couvre tout le bouton : un clic n'importe où l'ouvre. */
+	.search-chain:not(.filled, :focus-within) input {
+		position: absolute;
+		inset: 0;
+		opacity: 0;
+		cursor: pointer;
+	}
+	.search-chain:not(.filled, :focus-within) .count {
+		display: none;
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.search-chain {
@@ -588,6 +587,14 @@
 		.search {
 			min-height: 44px;
 		}
+		.gear,
+		.gear:hover:not(:disabled),
+		.gear[aria-pressed='true'],
+		.search,
+		.search:hover,
+		.search:focus-within {
+			background-clip: padding-box;
+		}
 		.search input {
 			align-self: stretch;
 			min-height: 44px;
@@ -614,14 +621,26 @@
 			padding: 1rem 1.25rem;
 			background: rgb(0 0 0 / 0.88);
 		}
+		/* Deux lignes : le titre et l'horloge, puis les desks, la recherche et les réglages. Le
+		   pseudo-élément force le passage à la ligne ; sa marge négative annule l'écart qu'il ajoute. */
+		.head::before {
+			content: '';
+			order: 1;
+			flex-basis: 100%;
+			margin-top: -0.75rem;
+		}
+		.head > :global(.desks),
 		.search-chain,
 		.actions {
-			order: 1;
+			order: 2;
+		}
+		.demo {
+			order: 3;
 		}
 		.search-chain {
 			flex: 1 1 60%;
 			max-width: none;
-			margin-left: 0;
+			margin-left: auto;
 		}
 		.search input {
 			font-size: 1rem;
@@ -633,6 +652,31 @@
 		.time {
 			font-size: 1.6rem;
 			letter-spacing: 0.14em;
+		}
+		/* L'onglet ALERTE est fixé en haut : l'en-tête descend d'autant pour que le titre reste lisible. */
+		:global(body:has(.alert-dock)) .head {
+			padding-top: 5rem;
+		}
+	}
+	/* Téléphone : ni horloge (celle du téléphone suffit) ni recherche (trop peu de place pour mettre
+	   quoi que ce soit en évidence). Le titre a sa ligne ; les desks et, à droite, le bouton des
+	   réglages, celle du dessous. */
+	@media (max-width: 640px) {
+		.clock-block,
+		.search-chain {
+			display: none;
+		}
+		.identity {
+			flex-basis: 100%;
+		}
+		.actions {
+			margin-left: auto;
+		}
+		.actions > :first-child {
+			margin-left: 0;
+		}
+		:global(body:has(.alert-dock)) .head {
+			padding-top: 4.2rem;
 		}
 	}
 </style>

@@ -1340,7 +1340,7 @@
 				frozenOf={frozenFor}
 				badge={frozenBadge}
 				onchoose={data.edit.enabled && !editing
-					? (/** @type {MouseEvent} */ event) => openTabChooser(slot.key, event.currentTarget)
+					? (/** @type {HTMLElement} */ anchor) => openTabChooser(slot.key, anchor)
 					: undefined}
 			/>
 		{:else}

@@ -178,7 +178,8 @@
 			{/if}
 		</div>
 
-		<div class="tab-wrap" class:seen={phase === 'seen'} class:leaving>
+		<!-- `alert-dock` : l'en-tête mobile lui réserve sa place (voir Header.svelte). -->
+		<div class="tab-wrap alert-dock" class:seen={phase === 'seen'} class:leaving>
 			<button
 				class="tab"
 				type="button"

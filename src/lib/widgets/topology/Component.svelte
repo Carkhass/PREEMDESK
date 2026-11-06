@@ -712,35 +712,39 @@
 		letter-spacing: 0.06em;
 	}
 
-	/* Carte étroite : la liste part d'abord, puis la fiche passe sous la scène, réduite à l'essentiel. */
+	/* Carte moyenne : la liste part, la scène et la fiche se partagent la largeur. */
 	@container (max-width: 56rem) {
 		.targets {
 			display: none;
 		}
 	}
+	/* Téléphone : tout s'empile. La scène d'abord, plus haute ; la liste revient en bande de cibles à
+	   faire défiler du doigt, plus sûre que viser un petit bloc ; puis la fiche entière, à plat. */
 	@container (max-width: 34rem) {
 		.layout {
 			flex-direction: column;
-			gap: 0.4rem;
+			gap: 0.6rem;
 		}
 		.stage {
-			min-height: 9rem;
+			min-height: 15rem;
 		}
-		.data {
-			width: 100%;
-			flex-flow: row wrap;
-			align-items: baseline;
-			gap: 0.2rem 0.8rem;
-			padding: 0.3rem 0.6rem;
-			transform: none;
+		.targets {
+			order: 1;
+			display: flex;
+			width: auto;
+			flex-direction: row;
+			gap: 0.3rem;
+			overflow-x: auto;
+			overflow-y: hidden;
+			padding-bottom: 0.2rem;
 		}
-		.data-tab,
-		.data small,
-		.extra {
+		.targets h3 {
 			display: none;
 		}
-		.who {
-			font-size: 0.95rem;
+		.data {
+			order: 2;
+			width: 100%;
+			transform: none;
 		}
 	}
 </style>

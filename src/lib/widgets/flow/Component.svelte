@@ -3,6 +3,7 @@
 	import { holdNodePick } from '#lib/fx/node-pick.js';
 	import { keyframesStyle, motionKeyframes } from '#lib/fx/path-motion.js';
 	import Panel from '#lib/ui/Panel.svelte';
+	import ViewMenu from '#lib/ui/ViewMenu.svelte';
 	import { layoutColumns, lensLinks } from './layout.js';
 	import { linkTip, litNodes, overview } from './overview.js';
 	import { separateLabels, traceLinks } from './route.js';
@@ -224,9 +225,23 @@
 </script>
 
 <Panel tag="FLUX // {LENS_TITLES[lens] ?? 'RÉSEAU'}" {status} hasData={!!data} {tabs}>
+	{#snippet tagMenu(/** @type {boolean} */ bare)}
+		{#if lenses.length > 1}
+			<ViewMenu
+				id="flow-lenses"
+				label={bare ? (LENS_TITLES[lens] ?? lens) : `FLUX // ${LENS_TITLES[lens] ?? 'RÉSEAU'}`}
+				title="Vue du flux"
+				views={lenses.map((id) => ({ id, label: LENS_TITLES[id] ?? id }))}
+				current={lens}
+				onselect={choose}
+			/>
+		{:else if !bare}
+			<span class="cw-tag">FLUX // {LENS_TITLES[lens] ?? 'RÉSEAU'}</span>
+		{/if}
+	{/snippet}
 	{#snippet aside()}
 		{#if lenses.length > 1}
-			<div class="cw-chain justify-end" role="group" aria-label="Vue du flux">
+			<div class="views-wide cw-chain justify-end" role="group" aria-label="Vue du flux">
 				{#each lenses as id (id)}
 					<button
 						type="button"
@@ -580,6 +595,13 @@
 	@media (max-width: 1180px) {
 		.flx {
 			min-height: 22rem;
+		}
+	}
+	/* Téléphone : les vues passent dans l'étiquette (ViewMenu), le schéma se resserre et défile moins. */
+	@media (max-width: 640px) {
+		.stage {
+			min-width: 30rem;
+			column-gap: 1.5rem;
 		}
 	}
 	@container (max-height: 11.5rem) {

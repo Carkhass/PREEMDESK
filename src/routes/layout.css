@@ -42,6 +42,8 @@
 		font-size: calc(var(--base) * var(--ui-scale, 1));
 		/* Rampe de contrôle pour les cibles tactiles : jamais sous 44 px. */
 		--hit: max(2.75rem, 44px);
+		/* Hauteur visible d'un onglet ou d'une commande au doigt, dans sa cible de 44 px. */
+		--band: 2.1rem;
 		/* Taille unique des icônes dans leurs boutons. */
 		--icon: 1.4rem;
 		--cut: 0.75rem;
@@ -183,6 +185,35 @@
 	font-weight: 700;
 	letter-spacing: 0.14em;
 	clip-path: polygon(0 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%);
+
+	/* Au doigt, l'étiquette a exactement la hauteur de la bande des commandes posées à côté d'elle. */
+	@media (pointer: coarse) {
+		min-height: var(--band);
+		padding-block: 0;
+	}
+}
+
+/* Une seule des deux formes d'un même choix s'affiche : la chaîne sur grand écran, le menu dans
+   l'étiquette sur téléphone (voir ViewMenu). */
+.views-phone {
+	display: none;
+}
+@media (max-width: 640px) {
+	.views-wide {
+		display: none !important;
+	}
+	.views-phone {
+		display: contents;
+	}
+	/* Caché à l'œil, gardé pour un lecteur d'écran. */
+	.views-wide-sr {
+		position: absolute !important;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%) !important;
+		white-space: nowrap;
+	}
 }
 
 /* Onglets et filtres d'une carte : des étiquettes emboîtées par leurs diagonales. L'élément actif a le
@@ -228,8 +259,21 @@
 		color: #000;
 		font-weight: 700;
 	}
+	/* Au doigt, la cible fait 44 px mais le fond ne peint que la bande du milieu : des bordures
+	   transparentes en haut et en bas, hors du fond (`padding-box`). L'onglet garde la taille d'une
+	   étiquette, toute sa largeur et ses biseaux. Marche aussi avec un fond en dégradé. */
 	@media (pointer: coarse) {
 		min-height: 44px;
+		border-block: max(0px, (44px - var(--band)) / 2) solid transparent;
+		font-size: 0.74rem;
+
+		/* Chaque état redéclare tout le fond, ce qui remettrait le découpage à zéro. */
+		&,
+		&:hover,
+		&[aria-selected='true'],
+		&[aria-pressed='true'] {
+			background-clip: padding-box;
+		}
 	}
 }
 
@@ -265,8 +309,17 @@
 		background: color-mix(in srgb, var(--acc) 22%, transparent);
 		color: var(--acc);
 	}
+	/* Au doigt, même bande que les onglets : la commande tient sur la ligne de l'étiquette. */
 	@media (pointer: coarse) {
 		min-height: 44px;
+		border-block: max(0px, (44px - var(--band)) / 2) solid transparent;
+
+		&,
+		&:hover:not(:disabled),
+		&[aria-pressed='true'],
+		&[data-active] {
+			background-clip: padding-box;
+		}
 	}
 }
 

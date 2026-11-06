@@ -114,12 +114,21 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
   relais se fait d'un coup.
   Tout se centre sur une même hauteur, soulignée 0.75rem plus bas d'un liseré fin à l'accent. Le titre et l'horloge
   font 2.2rem ; le badge 3.5rem, la hauteur du titre et de sa ligne de version réunis (moins sur écran bas, voir Grille). La recherche se replie en `>_` et s'ouvre au clic, avec `/` ou Ctrl+K. Le centre reste vide : l'onglet
-  d'alerte y tombe sans rien couvrir. Sous 1180 px, les lignes s'empilent.
+  d'alerte y tombe sans rien couvrir. Sous 1180 px, deux lignes : le titre et l'horloge, puis les desks, la recherche
+  repliée et les réglages ; l'en-tête descend pour laisser sa place à l'onglet d'alerte. Sous 640 px, l'horloge
+  disparaît (celle du téléphone suffit) et la recherche ouverte prend une ligne entière avec les réglages.
 - Desktop : 3 colonnes `24rem | 1fr | 26rem`, hauteur `100vh` moins en-tête et bandeau, gap 1rem.
 - Taille racine : 16 px (1080p) · 14 px (≤1700 px de large ou ≤1050 px de haut) ·
   19.2 px (≥2400×1200, 1440p) · 28.8 px (≥3400×1950, 4K).
-- < 1180 px : une colonne, défilement. Mobile : anneaux sur une ligne, invités 3×2,
-  lancement rapide 4 colonnes, mini-terminal, barre d'onglets en bas (maquette Mobile à aligner sur v0.4).
+- < 1180 px : une colonne, défilement, ordre de `layouts.mobile`.
+- Au doigt (`pointer: coarse`), onglets, commandes et desks gardent une cible de 44 px, mais leur fond ne peint qu'une
+  bande centrée de `--band` (2.1rem, `background-clip: content-box`) : ils gardent la taille d'une étiquette et
+  tiennent sur sa ligne. L'étiquette prend la même hauteur.
+- Sous 640 px, une carte à plusieurs vues (carte à onglets, vues du flux) les range dans son étiquette : « CHARGE ▾ »,
+  « FLUX // ACCÈS ▾ » ouvrent la liste (`ViewMenu`, la chaîne restant en `.views-wide` sur grand écran). Les filtres
+  de Services restent en chaîne, sur une ligne qui défile. Panneau d'apparence en plein écran ; terminal sans
+  secondes, messages repliés sous eux-mêmes ; topologie empilée (scène, bande de cibles, fiche entière à plat) ;
+  schéma du flux resserré, qui défile en largeur.
 
 ## Onglets et filtres des cartes
 

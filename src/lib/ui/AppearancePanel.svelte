@@ -430,6 +430,16 @@
 			--control: var(--hit);
 		}
 	}
+	/* Téléphone : le panneau prend tout l'écran, quelle que soit la position de son bouton. */
+	@media (max-width: 640px) {
+		.appearance {
+			inset: 0;
+			width: 100%;
+			height: 100dvh;
+			max-height: 100dvh;
+			padding-bottom: max(1rem, env(safe-area-inset-bottom));
+		}
+	}
 	/* Le cadre, le titre et l'enregistrement restent en place : seul le corps défile. */
 	.panel-head {
 		flex: none;
@@ -691,6 +701,11 @@
 			order: 1;
 			flex: 1 0 100%;
 			margin-right: 0;
+		}
+		/* Cinq noms sur une ligne étroite : ils se serrent plutôt que d'être coupés. */
+		.theme-name {
+			font-size: 0.62rem;
+			letter-spacing: -0.02em;
 		}
 	}
 	.note {

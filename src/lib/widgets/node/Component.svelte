@@ -92,9 +92,13 @@
 		{/each}
 	</div>
 
-	<div class="flex items-center justify-between gap-3 font-mono text-data" data-search>
-		<span class="text-bright">{data.net}</span>
-		<span class="text-label">{data.pressure}</span>
+	<!-- Chaque mesure reste d'un bloc : faute de place, la seconde passe à la ligne, jamais une moitié d'unité. -->
+	<div
+		class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 font-mono text-data"
+		data-search
+	>
+		<span class="whitespace-nowrap text-bright">{data.net}</span>
+		<span class="ml-auto whitespace-nowrap text-label">{data.pressure}</span>
 	</div>
 </Panel>
 
