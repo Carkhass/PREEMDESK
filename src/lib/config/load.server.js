@@ -1,5 +1,5 @@
 import { copyFileSync, existsSync, readFileSync, renameSync, watch, writeFileSync } from 'node:fs';
-import { basename, dirname, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { parseEnv } from 'node:util';
 import { CONFIG } from './defaults.js';
 import { parseConfigText } from './parse.js';
@@ -16,6 +16,10 @@ import { applyEdits } from './write.js';
 
 const CONFIG_PATH = resolve(process.env.PREEMDESK_CONFIG ?? 'config/preemdesk.yaml');
 const ENV_PATH = resolve(process.env.PREEMDESK_ENV ?? '.env');
+/** Fonds personnels : à côté de la config, dans le même volume Docker, jamais dans `static/`. */
+export const WALLPAPER_DIR = resolve(
+	process.env.PREEMDESK_WALLPAPERS ?? join(dirname(CONFIG_PATH), 'wallpapers')
+);
 const DEBOUNCE_MS = 150;
 /** Notre propre écriture a déjà été rechargée : la surveillance du fichier ne la compte pas deux fois. */
 const OWN_WRITE_MS = 1000;

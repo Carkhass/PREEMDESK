@@ -1,13 +1,33 @@
 <script>
-	import RetroScene from './RetroScene.svelte';
+	import { drawLogoScene } from './logo-scene.js';
+	import { drawRetroScene } from './retro-scene.js';
+	import SceneCanvas from './SceneCanvas.svelte';
 	import { THEMES, neonStops } from './themes.js';
+	import { isWallpaperName, wallpaperUrl } from './wallpaper.js';
 
-	/** @type {{ theme: string, background: string, horizon: string, scanlines: number }} */
-	let { theme, background, horizon, scanlines } = $props();
+	/** @type {{ theme: string, background: string, horizon: string, logoStyle: string, wallpaper?: string, scanlines: number }} */
+	let { theme, background, horizon, logoStyle, wallpaper = '', scanlines } = $props();
 
 	const t = $derived(THEMES[theme] ?? THEMES.signature);
 	const stops = $derived(neonStops(t));
 	const palette = $derived({ ...t.retro, acc: t.acc, sec: t.sec });
+
+	/** Le dessin de chaque fond, refait quand le thème ou ses options changent. */
+	const paintRetro = $derived(
+		(/** @type {HTMLCanvasElement} */ canvas, /** @type {number} */ logicalWidth) =>
+			drawRetroScene(canvas, { palette, horizon, logicalWidth })
+	);
+	const paintLogo = $derived(
+		async (/** @type {HTMLCanvasElement} */ canvas, /** @type {number} */ logicalWidth) => {
+			// La devise est en JetBrains Mono : sans elle, le canvas prendrait une police de secours.
+			await document.fonts?.load('22px "JetBrains Mono"').catch(() => {});
+			drawLogoScene(canvas, {
+				theme: { acc: t.acc, sec: t.sec, stops: t.stops, sky1: t.retro.sky1, sky2: t.retro.sky2 },
+				style: logoStyle,
+				logicalWidth
+			});
+		}
+	);
 
 	const NEON_ROWS = [0, 6, 14, 25, 40, 60, 86];
 	const NEON_RAYS = [-140, -90, -45, -10, 20, 50, 80, 110, 145, 190, 240];
@@ -61,8 +81,22 @@
 	</div>
 {:else if background === 'retro'}
 	<div class="layer" aria-hidden="true">
-		<RetroScene {palette} {horizon} />
+		<SceneCanvas
+			paint={paintRetro}
+			base="linear-gradient(to bottom, #04010c, {palette.sky1} 26%, {palette.sky2} 50%, #05010d 60%)"
+		/>
 	</div>
+{:else if background === 'logo'}
+	<div class="layer" aria-hidden="true">
+		<SceneCanvas paint={paintLogo} base="#05040b" />
+	</div>
+{:else if background === 'custom'}
+	<!-- Image fixe, sans animation : elle couvre l'écran, rognée au besoin, centrée. -->
+	<div
+		class="layer wallpaper"
+		aria-hidden="true"
+		style:background-image={isWallpaperName(wallpaper) ? `url("${wallpaperUrl(wallpaper)}")` : null}
+	></div>
 {/if}
 
 {#if scanlines > 0}
@@ -76,6 +110,15 @@
 		z-index: 0;
 		pointer-events: none;
 		overflow: hidden;
+	}
+	/*
+	 * Fond personnel. Sur téléphone, la hauteur suit le plus grand viewport : la barre d'adresse qui
+	 * se replie ne redimensionne pas l'image. Sans image, un noir bleuté.
+	 */
+	.wallpaper {
+		bottom: auto;
+		height: 100lvh;
+		background: #05040b center / cover no-repeat;
 	}
 	/* Tube cathodique : phosphores verticaux. Les lignes horizontales restent aux scanlines. */
 	.grille {

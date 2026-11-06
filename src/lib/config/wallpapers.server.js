@@ -1,0 +1,90 @@
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+	checkWallpaper,
+	isWallpaperName,
+	MAX_WALLPAPERS,
+	sanitizeWallpaperName,
+	uniqueWallpaperName,
+	WALLPAPER_TYPES,
+	wallpaperType
+} from '#lib/theme/wallpaper.js';
+import { getConfig, saveEdits, WALLPAPER_DIR } from './load.server.js';
+
+/** Les images rangées, la plus récente d'abord. Tout fichier au nom inattendu est ignoré. */
+export function listWallpapers() {
+	/** @type {string[]} */
+	let names;
+	try {
+		names = readdirSync(WALLPAPER_DIR).filter(isWallpaperName);
+	} catch {
+		return [];
+	}
+	return names
+		.map((name) => {
+			const { size, mtimeMs } = statSync(join(WALLPAPER_DIR, name));
+			return { name, size, mtimeMs };
+		})
+		.sort((a, b) => b.mtimeMs - a.mtimeMs)
+		.map(({ name, size }) => ({ name, size }));
+}
+
+/**
+ * Range une image après l'avoir lue : format réel, taille, dimensions, nom assaini.
+ * @param {Uint8Array} bytes
+ * @param {string} original Nom d'origine, seulement pour en tirer un nom lisible.
+ * @returns {{ name: string, error: null } | { name: null, error: string, status: number }}
+ */
+export function addWallpaper(bytes, original) {
+	const { info, error } = checkWallpaper(bytes);
+	if (!info) return { name: null, error, status: 415 };
+	const existing = listWallpapers().map((item) => item.name);
+	if (existing.length >= MAX_WALLPAPERS) {
+		return {
+			name: null,
+			error: `Déjà ${MAX_WALLPAPERS} fonds : retires-en un avant d'en ajouter.`,
+			status: 409
+		};
+	}
+	const name = uniqueWallpaperName(
+		sanitizeWallpaperName(original, WALLPAPER_TYPES[info.type]),
+		existing
+	);
+	mkdirSync(WALLPAPER_DIR, { recursive: true });
+	const temporary = join(WALLPAPER_DIR, `.${name}.tmp`);
+	writeFileSync(temporary, bytes);
+	renameSync(temporary, join(WALLPAPER_DIR, name));
+	return { name, error: null };
+}
+
+/**
+ * Lit une image pour la servir.
+ * @param {string} name
+ */
+export function readWallpaper(name) {
+	const type = isWallpaperName(name) ? wallpaperType(name) : null;
+	if (!type) return null;
+	const path = join(WALLPAPER_DIR, name);
+	try {
+		const { size, mtimeMs } = statSync(path);
+		return { type, tag: `"${size.toString(36)}-${Math.floor(mtimeMs).toString(36)}"`, path };
+	} catch {
+		return null;
+	}
+}
+
+/** @param {string} path */
+export const wallpaperBytes = (path) => readFileSync(path);
+
+/**
+ * Retire une image. Si le YAML la désignait, il l'oublie aussi : il ne pointe jamais vers un fichier absent.
+ * @param {string} name
+ * @returns {{ removed: boolean, revision: number | null }}
+ */
+export function removeWallpaper(name) {
+	if (!readWallpaper(name)) return { removed: false, revision: null };
+	rmSync(join(WALLPAPER_DIR, name), { force: true });
+	if (getConfig().config.appearance?.wallpaper !== name) return { removed: true, revision: null };
+	const { errors, revision } = saveEdits({ appearance: { wallpaper: '' } });
+	return { removed: true, revision: errors.length ? null : revision };
+}

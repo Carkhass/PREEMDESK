@@ -7,7 +7,9 @@ locale: fr-FR
 
 appearance:
   theme: signature        # jaune | cyan | rose | signature | synthwave
-  background: retro       # oled | crt | neon | retro
+  background: retro       # oled | crt | neon | retro | logo | custom
+  logoStyle: fill        # fill | neon (fond logo : badge plein ou contour néon)
+  wallpaper: ""           # fond custom : image ajoutée depuis les réglages, rangée dans config/wallpapers/
   horizon: mountains      # mountains | city | bay (fond retro : massifs, skyline, ville entre deux massifs)
   cards: holo             # holo | glass
   cardOpacity: 85         # 30–95 ; en dessous, contraste < 4.5:1 sur le soleil rétro

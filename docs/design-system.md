@@ -47,8 +47,18 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
   - rose : soleil `#fcee0a → #ff8a1f → #ff2a8a`, grille `#ff2a8a`
   - synthwave : soleil `#ffd36e → #fd8083 → #ee227d`, grille `#30c0b7`
   - **P4** : animer (défilement doux de la grille, éléments latéraux).
+- **custom** (« image » dans le panneau) : une image de l'utilisateur, ajoutée depuis le compartiment Ambiance, en `cover`
+  centré, sans animation ; sur téléphone, haute de `100lvh` pour ne pas se redimensionner quand la barre d'adresse se
+  replie. JPEG, PNG ou WebP fixes, 16 Mo et 8192 px de côté au plus, 30 images au plus (`theme/wallpaper.js` : format lu
+  dans le contenu, nom assaini). Rangées dans `config/wallpapers/` (ou `PREEMDESK_WALLPAPERS`), servies par
+  `/api/wallpapers/[name]` ; le YAML retient le nom choisi (`appearance.wallpaper`) et l'oublie si l'image est retirée.
+  En production, `adapter-node` refuse les corps de plus de 512 Ko : lancer le serveur avec `BODY_SIZE_LIMIT=17M`.
 
 ## Cartes (panneaux)
+- **logo** : le badge PREEMDESK en grand (`theme/brand.js`, `theme/logo-scene.js`), au-dessus d'un sol en grille où il
+  se reflète, avec la devise et des repères de viseur aux coins. Badge **plein** (accent ou dégradé du thème, lignes de
+  balayage) ou **néon** (contour lumineux, franges rouge et cyan de l'identité). Le contour décalé prend la fin du dégradé,
+  ou la seconde couleur du thème. Dessiné une fois, comme le fond rétro.
 - Angles coupés haut-droit et bas-gauche, **12 px** (`clip-path`), liseré 1 px `#2a2a2a` par
   anneau `clip-path: polygon(evenodd, …)` (`@utility cw-ring`, 12.41 px sur la diagonale).
 - Reflet : `linear-gradient(160deg, rgb(255 255 255 / .07), transparent 45%)`.

@@ -2,6 +2,7 @@
 	import { LIGHT_FORCED } from '#lib/theme/appearance.js';
 	import { applyAppearance } from '#lib/theme/apply.js';
 	import { accentFill, THEMES } from '#lib/theme/themes.js';
+	import WallpaperPicker from './WallpaperPicker.svelte';
 
 	/**
 	 * @type {{
@@ -36,7 +37,8 @@
 	 * @typedef {{ kind: 'choice', key: string, label: string, options: [string, string][] }} Choice
 	 * @typedef {{ kind: 'range', key: string, label: string, min: number, max: number, step: number }} Range
 	 * @typedef {{ kind: 'toggle', key: string, label: string, note?: string, slider?: { key: string, label: string, min: number, max: number, step: number } }} Toggle
-	 * @type {{ title: string, items: (Themes | Choice | Range | Toggle)[], test?: boolean }[]}
+	 * @typedef {{ kind: 'wallpapers', key: string, label: string }} Wallpapers
+	 * @type {{ title: string, items: (Themes | Choice | Range | Toggle | Wallpapers)[], test?: boolean }[]}
 	 */
 	const GROUPS = [
 		{
@@ -51,9 +53,12 @@
 						['oled', 'oled'],
 						['crt', 'crt'],
 						['neon', 'néon'],
-						['retro', 'rétro']
+						['retro', 'rétro'],
+						['logo', 'logo'],
+						['custom', 'image']
 					]
 				},
+				{ kind: 'wallpapers', key: 'wallpaper', label: 'Image' },
 				{
 					kind: 'choice',
 					key: 'horizon',
@@ -62,6 +67,15 @@
 						['mountains', 'montagnes'],
 						['city', 'ville'],
 						['bay', 'baie']
+					]
+				},
+				{
+					kind: 'choice',
+					key: 'logoStyle',
+					label: 'Logo',
+					options: [
+						['fill', 'plein'],
+						['neon', 'néon']
 					]
 				},
 				{
@@ -188,6 +202,9 @@
 		panel.style.setProperty('--panel-top', `${Math.max(8, box.bottom + 8)}px`);
 	}
 
+	/** Une option propre à un fond ne s'affiche qu'avec lui. @type {Record<string, string>} */
+	const DEPENDS_ON = { horizon: 'retro', logoStyle: 'logo', wallpaper: 'custom' };
+
 	/** @param {string} key */
 	const read = (key) => /** @type {any} */ (appearance)[key];
 	/** Une option que le mode léger impose ne se règle plus. @param {string} key */
@@ -291,7 +308,15 @@
 									{/each}
 								</div>
 							</fieldset>
-						{:else if item.key !== 'horizon' || appearance.background === 'retro'}
+						{:else if item.kind === 'wallpapers'}
+							{#if appearance.background === DEPENDS_ON[item.key] && !forced('background')}
+								<WallpaperPicker
+									value={read(item.key)}
+									label={item.label}
+									onchoose={(name) => update(item.key, name)}
+								/>
+							{/if}
+						{:else if (DEPENDS_ON[item.key] ?? appearance.background) === appearance.background}
 							<fieldset class="field row wide">
 								<legend>{item.label}</legend>
 								<div class="segments">
@@ -428,12 +453,16 @@
 	legend {
 		padding: 0 0 0.3rem;
 	}
-	/* Un choix tient sur une ligne, libellé à gauche : légende retirée du flux pour s'aligner. */
+	/*
+	 * Un choix tient sur une ligne, libellé à gauche : légende retirée du flux pour s'aligner. Trop long
+	 * pour un téléphone (les six fonds), il passe sous son libellé plutôt que de déborder.
+	 */
 	.field.row {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 0.8rem;
+		gap: 0.3rem 0.8rem;
 		min-height: var(--control);
 	}
 	.field.row legend {

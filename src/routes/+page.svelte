@@ -1385,6 +1385,8 @@
 			theme={appearance.theme}
 			background={appearance.background}
 			horizon={appearance.horizon}
+			logoStyle={appearance.logoStyle}
+			wallpaper={appearance.wallpaper}
 			scanlines={appearance.scanlines}
 		/>
 

@@ -1,12 +1,15 @@
 import { THEMES } from './themes.js';
+import { isWallpaperName } from './wallpaper.js';
 
 /**
  * Options d'apparence et de blocs. Le YAML fixe les valeurs ; l'adresse de la page sert
  * d'aperçu non enregistré, jusqu'à ce que l'UI de réglages réécrive le YAML (P3).
  * @typedef {object} Appearance
  * @property {string} theme
- * @property {'oled' | 'crt' | 'neon' | 'retro'} background
+ * @property {'oled' | 'crt' | 'neon' | 'retro' | 'logo' | 'custom'} background
  * @property {'mountains' | 'city' | 'bay'} horizon
+ * @property {'fill' | 'neon'} logoStyle
+ * @property {string} wallpaper Image du fond `custom`, rangée à côté de la config ; vide sans image choisie.
  * @property {'holo' | 'glass'} cards
  * @property {number} cardOpacity
  * @property {number} scanlines
@@ -41,6 +44,8 @@ export const DEFAULTS = {
 	theme: 'signature',
 	background: 'retro',
 	horizon: 'mountains',
+	logoStyle: 'fill',
+	wallpaper: '',
 	cards: 'holo',
 	// Sous 85 %, les libellés passent sous 4.5:1 là où le soleil rétro est le plus clair.
 	cardOpacity: 85,
@@ -74,8 +79,9 @@ export const DEFAULTS = {
 /** @type {Record<string, string[]>} */
 export const CHOICES = {
 	theme: Object.keys(THEMES),
-	background: ['oled', 'crt', 'neon', 'retro'],
+	background: ['oled', 'crt', 'neon', 'retro', 'logo', 'custom'],
 	horizon: ['mountains', 'city', 'bay'],
+	logoStyle: ['fill', 'neon'],
 	cards: ['holo', 'glass'],
 	trafficRange: ['1h', '12h', '24h', '1w', '1m', '1y'],
 	serviceSort: ['status', 'config', 'name', 'custom'],
@@ -93,6 +99,12 @@ export const RANGES = {
 	scale: [80, 130],
 	artifacts: [0, 100],
 	logoGlitch: [0, 100]
+};
+
+/** Options en texte libre, et ce qu'elles acceptent. @type {Record<string, (raw: string) => boolean>} */
+export const PATTERNS = {
+	terminalHide: (raw) => /^[\p{L},]*$/u.test(raw),
+	wallpaper: (raw) => raw === '' || isWallpaperName(raw)
 };
 
 /** Ce que le mode léger impose : tout ce qui bouge ou se recompose. Les données continuent d'arriver. */
@@ -133,8 +145,8 @@ export function parseAppearance(params, defaults = DEFAULTS) {
 			const value = Number(raw);
 			const [min, max] = RANGES[key];
 			if (raw !== '' && Number.isFinite(value)) result[key] = Math.min(max, Math.max(min, value));
-		} else if (typeof fallback === 'string') {
-			if (/^[\p{L},]*$/u.test(raw)) result[key] = raw;
+		} else if (key in PATTERNS) {
+			if (PATTERNS[key](raw)) result[key] = raw;
 		} else if (typeof fallback === 'boolean') {
 			if (raw === '1' || raw === '0') result[key] = raw === '1';
 		}

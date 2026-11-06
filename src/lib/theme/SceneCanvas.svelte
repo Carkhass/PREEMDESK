@@ -1,29 +1,39 @@
 <script>
 	import { onMount } from 'svelte';
-	import { drawRetroScene, sceneSize } from './retro-scene.js';
+	import { sceneSize } from './retro-scene.js';
 
 	/** Un petit écart de hauteur, comme la barre d'adresse d'un téléphone, ne vaut pas un nouveau dessin. */
 	const REDRAW_HEIGHT_RATIO = 0.15;
 	const RESIZE_PAUSE_MS = 200;
 
 	/**
-	 * @type {{ palette: import('./retro-scene.js').Palette, horizon: string }}
+	 * Un fond dessiné une seule fois sur un canvas, puis redessiné seulement si la fenêtre ou ses
+	 * réglages changent. `paint` reçoit le canvas, déjà à la bonne taille, et la largeur de la scène.
+	 * @type {{ paint: (canvas: HTMLCanvasElement, logicalWidth: number) => void | Promise<void>, base: string }}
 	 */
-	let { palette, horizon } = $props();
+	let { paint, base } = $props();
 
 	/** @type {HTMLCanvasElement | undefined} */
 	let canvas = $state();
 	let drawn = { width: 0, height: 0 };
 	let mounted = $state(false);
+	let ticket = 0;
 
-	function draw() {
+	async function draw() {
 		if (!canvas) return;
 		const width = innerWidth;
 		const height = innerHeight;
 		const { pixelWidth, pixelHeight, logicalWidth } = sceneSize(width, height, devicePixelRatio);
+		const mine = ++ticket;
+		// Le dessin se fait à part : l'ancien fond reste affiché jusqu'au nouveau.
+		const next = document.createElement('canvas');
+		next.width = pixelWidth;
+		next.height = pixelHeight;
+		await paint(next, logicalWidth);
+		if (mine !== ticket || !canvas) return;
 		canvas.width = pixelWidth;
 		canvas.height = pixelHeight;
-		drawRetroScene(canvas, { palette, horizon, logicalWidth });
+		canvas.getContext('2d')?.drawImage(next, 0, 0);
 		drawn = { width, height };
 	}
 
@@ -48,22 +58,20 @@
 	});
 
 	$effect(() => {
-		void palette;
-		void horizon;
+		void paint;
 		if (mounted) draw();
 	});
 </script>
 
-<div class="scene" style="--sky1:{palette.sky1};--sky2:{palette.sky2}">
+<div class="scene" style="background:{base}">
 	<canvas bind:this={canvas}></canvas>
 </div>
 
 <style>
-	/* Le ciel du thème, le temps du premier dessin. */
+	/* Le fond retenu par le thème, le temps du premier dessin. */
 	.scene {
 		position: absolute;
 		inset: 0;
-		background: linear-gradient(to bottom, #04010c, var(--sky1) 26%, var(--sky2) 50%, #05010d 60%);
 	}
 	canvas {
 		display: block;

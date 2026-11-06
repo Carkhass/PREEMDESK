@@ -1,6 +1,7 @@
 import { LENSES, LINK_KINDS, NODE_KINDS } from '#lib/providers/graph.js';
 import * as v from 'valibot';
 import { CHOICES, RANGES } from '#lib/theme/appearance.js';
+import { isWallpaperName } from '#lib/theme/wallpaper.js';
 import { TAB_TYPES, WIDGET_TYPES } from '#lib/widgets/types.js';
 
 const range = (/** @type {string} */ key) =>
@@ -13,6 +14,14 @@ const Appearance = v.partial(
 		theme: choice('theme'),
 		background: choice('background'),
 		horizon: choice('horizon'),
+		logoStyle: choice('logoStyle'),
+		wallpaper: v.pipe(
+			v.string(),
+			v.check(
+				(name) => name === '' || isWallpaperName(name),
+				'nom de fichier invalide : minuscules, chiffres et tirets, en .jpg, .png ou .webp'
+			)
+		),
 		cards: choice('cards'),
 		cardOpacity: range('cardOpacity'),
 		scanlines: range('scanlines'),

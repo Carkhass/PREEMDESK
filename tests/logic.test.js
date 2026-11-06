@@ -44,7 +44,20 @@ import {
 	parseAppearance
 } from '#lib/theme/appearance.js';
 import { drawRetroScene, mix, sceneSize, sunBands } from '#lib/theme/retro-scene.js';
+import { badgeColors, drawLogoScene } from '#lib/theme/logo-scene.js';
+import { FRAME, LETTERS, parseOutline } from '#lib/theme/brand.js';
 import { accentFill, themeVars, THEMES } from '#lib/theme/themes.js';
+import {
+	checkWallpaper,
+	isWallpaperName,
+	MAX_WALLPAPER_BYTES,
+	MAX_WALLPAPER_SIDE,
+	readImageInfo,
+	sanitizeWallpaperName,
+	uniqueWallpaperName,
+	wallpaperType,
+	wallpaperUrl
+} from '#lib/theme/wallpaper.js';
 import { scramble } from '#lib/fx/decode.js';
 import { keyframesStyle, motionKeyframes, pathPoints } from '#lib/fx/path-motion.js';
 import {
@@ -3391,4 +3404,240 @@ test('une scène encore sans largeur ne produit aucun tracé invalide', () => {
 	);
 	assert.ok(routes.length);
 	assert.ok(routes.every((route) => !route.d.includes('NaN')));
+});
+
+test('le logo se lit en contours, creux compris', () => {
+	const frame = parseOutline(FRAME);
+	assert.equal(frame.length, 1);
+	assert.deepEqual(frame[0][0], [-67, -34]);
+	assert.deepEqual(frame[0].at(-1), [-67, 104]);
+	assert.equal(LETTERS.length, 9);
+	// P, R et D ont un creux : deux contours.
+	assert.deepEqual(
+		LETTERS.map((d) => parseOutline(d).length),
+		[2, 2, 1, 1, 1, 2, 1, 1, 1]
+	);
+	const points = LETTERS.flatMap((d) => parseOutline(d).flat());
+	assert.ok(points.every(([x, y]) => Number.isFinite(x) && y >= 0 && y <= 100));
+});
+
+test('le badge prend les couleurs du thème', () => {
+	assert.deepEqual(badgeColors({ acc: '#fcee0a', sec: '#3ad6e0', stops: null }), {
+		fill: ['#fcee0a'],
+		offset: '#3ad6e0',
+		line: ['#3ad6e0', '#fcee0a']
+	});
+	const stops = ['#3ad6e0', '#9a6cff', '#ff55a8'];
+	assert.equal(badgeColors({ acc: '#9a6cff', sec: '#3ad6e0', stops }).offset, '#ff55a8');
+});
+
+test('le fond logo se dessine sur chaque thème, chaque style et chaque largeur', () => {
+	const fake = () => {
+		const calls = /** @type {string[]} */ ([]);
+		const canvas = { width: 1920, height: 1080, calls, getContext: () => ctx };
+		const ctx = new Proxy(
+			{ canvas },
+			{
+				get(target, key) {
+					if (key in target) return /** @type {any} */ (target)[key];
+					if (String(key).startsWith('create')) return () => ({ addColorStop() {} });
+					return (/** @type {any[]} */ ...args) => {
+						assert.ok(!args.some((arg) => Number.isNaN(arg)), String(key));
+						calls.push(String(key));
+					};
+				},
+				set(target, key, value) {
+					assert.ok(!/NaN|undefined/.test(String(value)), String(key));
+					/** @type {any} */ (target)[key] = value;
+					return true;
+				}
+			}
+		);
+		return canvas;
+	};
+	for (const theme of Object.values(THEMES)) {
+		for (const style of ['fill', 'neon', 'inconnu']) {
+			for (const logicalWidth of [499, 1920, 2580]) {
+				const canvas = fake();
+				drawLogoScene(canvas, {
+					theme: { acc: theme.acc, sec: theme.sec, stops: theme.stops },
+					style,
+					logicalWidth,
+					createCanvas: fake
+				});
+				assert.ok(canvas.calls.length > 200, style);
+			}
+		}
+	}
+});
+
+test('les options de fond se lisent dans l\u2019adresse', () => {
+	assert.equal(parseAppearance(new URLSearchParams('background=logo')).background, 'logo');
+	assert.equal(parseAppearance(new URLSearchParams('logoStyle=neon')).logoStyle, 'neon');
+	assert.equal(parseAppearance(new URLSearchParams('logoStyle=gras')).logoStyle, 'fill');
+});
+
+/** Fichiers d'essai : juste l'en-tête que lit `readImageInfo`. */
+const wallpaperBytes = {
+	/** @param {number} width @param {number} height @param {{ animated?: boolean }} [options] */
+	png(width, height, { animated = false } = {}) {
+		const u32 = (/** @type {number} */ n) => [24, 16, 8, 0].map((shift) => (n >>> shift) & 0xff);
+		/** @param {string} kind @param {number[]} data */
+		const chunk = (kind, data) => [
+			...u32(data.length),
+			...[...kind].map((c) => c.charCodeAt(0)),
+			...data,
+			0,
+			0,
+			0,
+			0
+		];
+		return new Uint8Array([
+			...[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+			...chunk('IHDR', [...u32(width), ...u32(height), 8, 6, 0, 0, 0]),
+			...(animated ? chunk('acTL', [0, 0, 0, 2, 0, 0, 0, 0]) : []),
+			...chunk('IDAT', [1, 2, 3])
+		]);
+	},
+	/** @param {number} width @param {number} height */
+	jpeg(width, height) {
+		return new Uint8Array([
+			...[0xff, 0xd8],
+			...[0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0],
+			...[0xff, 0xdb, 0x00, 0x04, 0, 0],
+			...[0xff, 0xc0, 0x00, 0x11, 8, height >> 8, height & 0xff, width >> 8, width & 0xff, 3],
+			...[1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1],
+			...[0xff, 0xd9]
+		]);
+	},
+	/** @param {'VP8 ' | 'VP8L' | 'VP8X'} kind @param {number} width @param {number} height @param {boolean} [animated] */
+	webp(kind, width, height, animated = false) {
+		const bytes = new Uint8Array(40);
+		const text = (/** @type {string} */ s, /** @type {number} */ at) =>
+			bytes.set(
+				[...s].map((c) => c.charCodeAt(0)),
+				at
+			);
+		text('RIFF', 0);
+		text('WEBP', 8);
+		text(kind, 12);
+		if (kind === 'VP8 ') {
+			bytes.set([0x9d, 0x01, 0x2a, width & 0xff, width >> 8, height & 0xff, height >> 8], 23);
+		} else if (kind === 'VP8L') {
+			const bits = (width - 1) | ((height - 1) << 14);
+			bytes.set([0x2f, bits & 0xff, (bits >>> 8) & 0xff, (bits >>> 16) & 0xff, bits >>> 24], 20);
+		} else {
+			bytes[20] = animated ? 0x02 : 0;
+			const [w, h] = [width - 1, height - 1];
+			bytes.set([w & 0xff, (w >> 8) & 0xff, w >> 16, h & 0xff, (h >> 8) & 0xff, h >> 16], 24);
+		}
+		return bytes;
+	}
+};
+
+test('un fond se reconnaît à son contenu, pas à son nom', () => {
+	assert.deepEqual(readImageInfo(wallpaperBytes.png(3840, 2160)), {
+		type: 'image/png',
+		width: 3840,
+		height: 2160,
+		animated: false
+	});
+	assert.deepEqual(readImageInfo(wallpaperBytes.jpeg(5120, 1440)), {
+		type: 'image/jpeg',
+		width: 5120,
+		height: 1440,
+		animated: false
+	});
+	for (const kind of /** @type {const} */ (['VP8 ', 'VP8L', 'VP8X'])) {
+		const info = readImageInfo(wallpaperBytes.webp(kind, 1920, 1080));
+		assert.equal(info?.type, 'image/webp', kind);
+		assert.equal(info?.width, 1920, kind);
+		assert.equal(info?.height, 1080, kind);
+	}
+	const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>');
+	assert.equal(readImageInfo(svg), null);
+	assert.equal(readImageInfo(new TextEncoder().encode('GIF89a' + '\0'.repeat(40))), null);
+	// Une signature seule ne suffit pas.
+	assert.equal(readImageInfo(new Uint8Array([0xff, 0xd8, 0xff, 0x00])), null);
+});
+
+test('un fond trop lourd, trop grand, animé ou vide est refusé', () => {
+	assert.equal(checkWallpaper(wallpaperBytes.png(2560, 1440)).error, null);
+	assert.match(checkWallpaper(new Uint8Array()).error ?? '', /vide/);
+	assert.match(checkWallpaper(wallpaperBytes.png(MAX_WALLPAPER_SIDE + 1, 9)).error ?? '', /grande/);
+	assert.match(checkWallpaper(wallpaperBytes.png(0, 100)).error ?? '', /illisible/);
+	assert.match(
+		checkWallpaper(wallpaperBytes.png(800, 600, { animated: true })).error ?? '',
+		/animée/
+	);
+	assert.match(checkWallpaper(wallpaperBytes.webp('VP8X', 800, 600, true)).error ?? '', /animée/);
+	assert.match(
+		checkWallpaper(new TextEncoder().encode('bonjour')).error ?? '',
+		/JPEG, PNG ou WebP/
+	);
+	const heavy = new Uint8Array(MAX_WALLPAPER_BYTES + 1);
+	heavy.set(wallpaperBytes.png(100, 100));
+	assert.match(checkWallpaper(heavy).error ?? '', /lourde/);
+});
+
+test('le nom d\u2019un fond est assaini et ne sort jamais de son dossier', () => {
+	assert.equal(
+		sanitizeWallpaperName('Nuit à Néo-Tokyo (4K).PNG', 'png'),
+		'nuit-a-neo-tokyo-4k.png'
+	);
+	assert.equal(sanitizeWallpaperName('../../etc/passwd', 'jpg'), 'passwd.jpg');
+	assert.equal(sanitizeWallpaperName('C:\\Users\\moi\\fond.jpeg', 'jpg'), 'fond.jpg');
+	assert.equal(sanitizeWallpaperName('photo.svg', 'webp'), 'photo.webp');
+	assert.equal(sanitizeWallpaperName('…', 'png'), 'fond.png');
+	assert.equal(sanitizeWallpaperName('', 'png'), 'fond.png');
+	assert.ok(isWallpaperName(sanitizeWallpaperName('a'.repeat(300), 'jpg')));
+	for (const name of [
+		'../fond.jpg',
+		'fond.JPG',
+		'fond.svg',
+		'Fond.jpg',
+		'.jpg',
+		'a--b.png',
+		'x/fond.jpg'
+	]) {
+		assert.equal(isWallpaperName(name), false, name);
+	}
+	assert.equal(isWallpaperName('nuit-a-neo-tokyo-4k.png'), true);
+	assert.equal(uniqueWallpaperName('ville.jpg', []), 'ville.jpg');
+	assert.equal(uniqueWallpaperName('ville.jpg', ['ville.jpg', 'ville-2.jpg']), 'ville-3.jpg');
+	const long = `${'a'.repeat(60)}.jpg`;
+	assert.ok(isWallpaperName(uniqueWallpaperName(long, [long])));
+	assert.equal(wallpaperType('ville.webp'), 'image/webp');
+	assert.equal(wallpaperUrl('ville.jpg'), '/api/wallpapers/ville.jpg');
+});
+
+test('le fond image et son fichier se lisent dans l\u2019adresse et dans le YAML', () => {
+	const query = parseAppearance(new URLSearchParams('background=custom&wallpaper=ville-2.jpg'));
+	assert.equal(query.background, 'custom');
+	assert.equal(query.wallpaper, 'ville-2.jpg');
+	assert.equal(parseAppearance(new URLSearchParams('wallpaper=../.env')).wallpaper, '');
+	assert.equal(parseAppearance(new URLSearchParams('wallpaper=')).wallpaper, '');
+	assert.equal(
+		appearanceQuery({ ...DEFAULTS, background: 'custom', wallpaper: 'a.png' }),
+		'background=custom&wallpaper=a.png'
+	);
+	// Le mode léger repasse en noir ; l'image retenue reste dans les réglages.
+	const light = appliedAppearance({
+		...DEFAULTS,
+		background: 'custom',
+		wallpaper: 'a.png',
+		lightMode: true
+	});
+	assert.equal(light.background, 'oled');
+	assert.equal(light.wallpaper, 'a.png');
+
+	const yaml = (/** @type {string} */ wallpaper) =>
+		`appearance:\n  background: custom\n  wallpaper: ${wallpaper}\nlayouts:\n  desktop:\n    columns: [1fr]\n    widgets: []\n`;
+	const valid = parseConfigText(yaml('ville.jpg'), {});
+	assert.deepEqual(valid.errors, []);
+	assert.equal(valid.config.appearance.wallpaper, 'ville.jpg');
+	const invalid = parseConfigText(yaml('../secret.jpg'), {});
+	assert.ok(invalid.errors.some((error) => error.key === 'appearance.wallpaper'));
+	assert.ok(v.safeParse(EditsSchema, { revision: 1, appearance: { wallpaper: '' } }).success);
+	assert.ok(!v.safeParse(EditsSchema, { revision: 1, appearance: { wallpaper: 'x.gif' } }).success);
 });
