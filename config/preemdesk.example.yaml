@@ -16,6 +16,8 @@ appearance:
   scale: 100              # taille de l'interface, 80–130
   artifacts: 50           # fréquence des artefacts du logo, 0–100
   logoGlitch: 50          # fréquence du glitch du logo, 0–100
+  titleSeconds: 12        # le titre et le badge se relaient : durée du titre, 4–120 s
+  badgeSeconds: 4         # durée du badge, 0–30 s (0 : le titre reste seul)
   trafficRange: 24h       # 1h | 12h | 24h | 1w | 1m | 1y
   terminalHide: ""        # sources masquées : ping,frigate,plex,qbittorrent,portainer,réseau,adguard,système
   refreshRate: normal     # fast (2 fois plus souvent) | normal | eco (3 fois moins souvent)

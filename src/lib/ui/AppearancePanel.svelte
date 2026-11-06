@@ -35,7 +35,7 @@
 	 * courant. Une nouvelle option rejoint la famille de son sujet, ou en ouvre une si aucune ne convient.
 	 * @typedef {{ kind: 'themes', key: string, label: string }} Themes
 	 * @typedef {{ kind: 'choice', key: string, label: string, options: [string, string][] }} Choice
-	 * @typedef {{ kind: 'range', key: string, label: string, min: number, max: number, step: number }} Range
+	 * @typedef {{ kind: 'range', key: string, label: string, min: number, max: number, step: number, unit?: string, zero?: string }} Range
 	 * @typedef {{ kind: 'toggle', key: string, label: string, note?: string, slider?: { key: string, label: string, min: number, max: number, step: number } }} Toggle
 	 * @typedef {{ kind: 'wallpapers', key: string, label: string }} Wallpapers
 	 * @type {{ title: string, items: (Themes | Choice | Range | Toggle | Wallpapers)[], test?: boolean }[]}
@@ -157,7 +157,26 @@
 					]
 				},
 				{ kind: 'range', key: 'artifacts', label: 'Artefacts du logo', min: 0, max: 100, step: 10 },
-				{ kind: 'range', key: 'logoGlitch', label: 'Glitch du logo', min: 0, max: 100, step: 10 }
+				{ kind: 'range', key: 'logoGlitch', label: 'Glitch du logo', min: 0, max: 100, step: 10 },
+				{
+					kind: 'range',
+					key: 'titleSeconds',
+					label: 'Titre affiché',
+					min: 4,
+					max: 120,
+					step: 1,
+					unit: 's'
+				},
+				{
+					kind: 'range',
+					key: 'badgeSeconds',
+					label: 'Badge affiché',
+					min: 0,
+					max: 30,
+					step: 1,
+					unit: 's',
+					zero: 'jamais'
+				}
 			]
 		},
 		{
@@ -266,7 +285,11 @@
 							<label class="field wide">
 								<span class="line">
 									<span>{item.label}</span>
-									<span class="value font-mono">{read(item.key)} %</span>
+									<span class="value font-mono">
+										{item.zero && read(item.key) === 0
+											? item.zero
+											: `${read(item.key)} ${item.unit ?? '%'}`}
+									</span>
 								</span>
 								<input
 									class="range"

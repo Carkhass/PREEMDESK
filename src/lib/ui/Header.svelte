@@ -12,6 +12,8 @@
 	 *   demoLabel: string | null,
 	 *   artifacts: number,
 	 *   logoGlitch: number,
+	 *   titleSeconds?: number,
+	 *   badgeSeconds?: number,
 	 *   animations: boolean,
 	 *   query: string,
 	 *   searchCount: number | null,
@@ -30,6 +32,8 @@
 		demoLabel,
 		artifacts,
 		logoGlitch,
+		titleSeconds = 12,
+		badgeSeconds = 4,
 		animations,
 		query = $bindable(),
 		searchCount,
@@ -123,25 +127,31 @@
 
 	/** La face affichée : le titre de l'utilisateur ou le logo, à la même place. */
 	let face = $state(/** @type {'title' | 'logo'} */ ('title'));
-	const TITLE_MS = 12000;
-	const LOGO_MS = 4000;
 	/** Le changement de face tombe au cœur de la coupure, quand le bloc est le plus déchiré. */
 	const SWAP_AT_MS = 190;
 
 	// Le titre et le logo se relaient : le titre reste plus longtemps, c'est le nom de l'utilisateur.
 	// Une coupure de signal fait le relais (sans glitchs, un simple changement), et le titre se
-	// décode à chaque retour. Sans animation, le titre reste seul.
+	// décode à chaque retour. Sans animation, ou sans durée pour le badge, le titre reste seul.
 	$effect(() => {
 		const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		const block = logoBlock;
 		if (!animations || reduced || !block) return;
 		const text = title;
 		const tear = logoGlitch > 0;
+		const titleMs = titleSeconds * 1000;
+		const logoMs = badgeSeconds * 1000;
 		let stop = decode(text, 900, (value) => (decoded = value));
-		/** @type {ReturnType<typeof setTimeout>[]} */
-		let timers = [];
-		const later = (/** @type {() => void} */ fn, /** @type {number} */ ms) =>
-			timers.push(setTimeout(fn, ms));
+		// Chaque minuteur quitte l'ensemble en se déclenchant : la boucle tourne des jours sans rien accumuler.
+		/** @type {Set<ReturnType<typeof setTimeout>>} */
+		const timers = new Set();
+		const later = (/** @type {() => void} */ fn, /** @type {number} */ ms) => {
+			const id = setTimeout(() => {
+				timers.delete(id);
+				fn();
+			}, ms);
+			timers.add(id);
+		};
 
 		/** @param {'title' | 'logo'} next */
 		function swap(next) {
@@ -159,13 +169,13 @@
 			} else {
 				show();
 			}
-			later(() => swap(next === 'title' ? 'logo' : 'title'), next === 'title' ? TITLE_MS : LOGO_MS);
+			later(() => swap(next === 'title' ? 'logo' : 'title'), next === 'title' ? titleMs : logoMs);
 		}
-		later(() => swap('logo'), TITLE_MS);
+		if (logoMs > 0) later(() => swap('logo'), titleMs);
 
 		return () => {
 			timers.forEach(clearTimeout);
-			timers = [];
+			timers.clear();
 			stop();
 			decoded = null;
 			face = 'title';

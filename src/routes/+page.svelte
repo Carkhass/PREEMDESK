@@ -1400,6 +1400,8 @@
 				{demoLabel}
 				artifacts={appearance.glitches ? appearance.artifacts : 0}
 				logoGlitch={appearance.glitches ? appearance.logoGlitch : 0}
+				titleSeconds={appearance.titleSeconds}
+				badgeSeconds={appearance.badgeSeconds}
 				animations={appearance.animations && !calm}
 				bind:query
 				{searchCount}

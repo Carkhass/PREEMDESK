@@ -16,6 +16,8 @@ import { isWallpaperName } from './wallpaper.js';
  * @property {number} scale
  * @property {number} artifacts
  * @property {number} logoGlitch
+ * @property {number} titleSeconds Durée d'affichage du titre avant le relais du badge.
+ * @property {number} badgeSeconds Durée d'affichage du badge ; 0 : le titre reste seul.
  * @property {'1h' | '12h' | '24h' | '1w' | '1m' | '1y'} trafficRange
  * @property {string} terminalHide Sources du terminal masquées, séparées par des virgules.
  * @property {'permanent' | 'state'} effects
@@ -52,6 +54,8 @@ export const DEFAULTS = {
 	scale: 100,
 	artifacts: 50,
 	logoGlitch: 50,
+	titleSeconds: 12,
+	badgeSeconds: 4,
 	trafficRange: '24h',
 	terminalHide: '',
 	effects: 'permanent',
@@ -95,7 +99,9 @@ export const RANGES = {
 	glowLevel: [10, 200],
 	scale: [80, 130],
 	artifacts: [0, 100],
-	logoGlitch: [0, 100]
+	logoGlitch: [0, 100],
+	titleSeconds: [4, 120],
+	badgeSeconds: [0, 30]
 };
 
 /** Options en texte libre, et ce qu'elles acceptent. @type {Record<string, (raw: string) => boolean>} */

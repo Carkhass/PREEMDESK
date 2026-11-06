@@ -3664,3 +3664,16 @@ test('un ancien choix de style du fond logo ne casse pas la config', () => {
 	);
 	assert.ok(!('logoStyle' in DEFAULTS));
 });
+
+test('le titre et le badge se relaient selon des durées réglables, bornées', () => {
+	const shown = parseAppearance(new URLSearchParams(''));
+	assert.equal(shown.titleSeconds, 12);
+	assert.equal(shown.badgeSeconds, 4);
+	const custom = parseAppearance(new URLSearchParams('titleSeconds=30&badgeSeconds=0'));
+	assert.equal(custom.titleSeconds, 30);
+	// 0 : le badge ne revient plus, le titre reste seul.
+	assert.equal(custom.badgeSeconds, 0);
+	const wild = parseAppearance(new URLSearchParams('titleSeconds=1&badgeSeconds=900'));
+	assert.equal(wild.titleSeconds, 4);
+	assert.equal(wild.badgeSeconds, 30);
+});

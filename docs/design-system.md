@@ -106,9 +106,10 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
 ## Grille et responsive
 - En-tête : à gauche, l'identité et les desks (où je suis) ; à droite, la recherche, les boutons et l'horloge.
   L'identité occupe la largeur de la première colonne, pour que les desks démarrent au bord de la deuxième. Le titre
-  et le badge (ou le logo `brand`) s'y relaient : 12 s de titre, 4 s de badge, avec la coupure de signal du logo pour
-  passage, et le titre se décode à chaque retour. Sans animation (réglage, mode léger, mouvement réduit), le titre
-  reste seul ; sans glitchs, le relais se fait d'un coup.
+  et le badge (ou le logo `brand`) s'y relaient : 12 s de titre, 4 s de badge par défaut (`titleSeconds`, 4–120 ;
+  `badgeSeconds`, 0–30), avec la coupure de signal du logo pour passage, et le titre se décode à chaque retour. Sans
+  animation (réglage, mode léger, mouvement réduit) ou à `badgeSeconds: 0`, le titre reste seul ; sans glitchs, le
+  relais se fait d'un coup.
   Tout se pose sur une même ligne, soulignée 0.75rem plus bas d'un liseré fin à l'accent ; l'horloge reprend la taille
   du titre. La recherche se replie en `>_` et s'ouvre au clic, avec `/` ou Ctrl+K. Le centre reste vide : l'onglet
   d'alerte y tombe sans rien couvrir. Sous 1180 px, les lignes s'empilent.
