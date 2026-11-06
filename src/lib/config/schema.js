@@ -14,7 +14,8 @@ const Appearance = v.partial(
 		theme: choice('theme'),
 		background: choice('background'),
 		horizon: choice('horizon'),
-		logoStyle: choice('logoStyle'),
+		// Ancien choix du fond logo (plein ou néon), retiré : toléré pour ne pas casser une config qui l'a gardé.
+		logoStyle: v.optional(v.string()),
 		wallpaper: v.pipe(
 			v.string(),
 			v.check(

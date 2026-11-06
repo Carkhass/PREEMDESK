@@ -8,7 +8,6 @@ import { isWallpaperName } from './wallpaper.js';
  * @property {string} theme
  * @property {'oled' | 'crt' | 'neon' | 'retro' | 'logo' | 'custom'} background
  * @property {'mountains' | 'city' | 'bay'} horizon
- * @property {'fill' | 'neon'} logoStyle
  * @property {string} wallpaper Image du fond `custom`, rangée à côté de la config ; vide sans image choisie.
  * @property {'holo' | 'glass'} cards
  * @property {number} cardOpacity
@@ -44,7 +43,6 @@ export const DEFAULTS = {
 	theme: 'signature',
 	background: 'retro',
 	horizon: 'mountains',
-	logoStyle: 'fill',
 	wallpaper: '',
 	cards: 'holo',
 	// Sous 85 %, les libellés passent sous 4.5:1 là où le soleil rétro est le plus clair.
@@ -81,7 +79,6 @@ export const CHOICES = {
 	theme: Object.keys(THEMES),
 	background: ['oled', 'crt', 'neon', 'retro', 'logo', 'custom'],
 	horizon: ['mountains', 'city', 'bay'],
-	logoStyle: ['fill', 'neon'],
 	cards: ['holo', 'glass'],
 	trafficRange: ['1h', '12h', '24h', '1w', '1m', '1y'],
 	serviceSort: ['status', 'config', 'name', 'custom'],
@@ -93,7 +90,7 @@ export const CHOICES = {
 
 /** @type {Record<string, [number, number]>} */
 export const RANGES = {
-	cardOpacity: [30, 95],
+	cardOpacity: [30, 100],
 	scanlines: [0, 100],
 	glowLevel: [10, 200],
 	scale: [80, 130],
@@ -176,6 +173,8 @@ export function appearanceQuery(appearance, defaults = DEFAULTS) {
 export function cardVars({ background, cards, cardOpacity }) {
 	const opacity = cardOpacity / 100;
 	if (background === 'oled') return '--card-bg:#000;--card-blur:none';
+	// À 100 %, plus aucune transparence : le fond ne traverse plus les cartes, et le flou n'a plus rien à flouter.
+	if (opacity >= 1) return `--card-bg:${cards === 'glass' ? '#0e0c1a' : '#000'};--card-blur:none`;
 	if (cards === 'glass') {
 		return `--card-bg:rgba(14,12,26,${(opacity * 0.8).toFixed(2)});--card-blur:blur(14px) saturate(160%)`;
 	}

@@ -3,10 +3,9 @@ import { mix } from './retro-scene.js';
 
 /**
  * Le fond « logo » : le badge PREEMDESK en grand, posé au-dessus d'un sol en grille où il se reflète.
- * Dessiné une seule fois, aux couleurs du thème.
+ * Dessiné une seule fois, aux couleurs du thème : le badge plein, sur l'accent ou le dégradé.
  *
  * @typedef {{ acc: string, sec: string, stops: string[] | null, sky1?: string, sky2?: string }} BrandColors
- * @typedef {'fill' | 'neon'} LogoStyle
  */
 
 const H = 1080;
@@ -48,8 +47,7 @@ function trace(ctx, shapes) {
 export function badgeColors({ acc, sec, stops }) {
 	return {
 		fill: stops ?? [acc],
-		offset: stops ? stops[stops.length - 1] : sec,
-		line: stops ?? [sec, acc]
+		offset: stops ? stops[stops.length - 1] : sec
 	};
 }
 
@@ -92,9 +90,8 @@ function letters(ctx, paint) {
  * Le badge, dans le repère du logo.
  * @param {CanvasRenderingContext2D} ctx
  * @param {BrandColors} theme
- * @param {LogoStyle} style
  */
-function badge(ctx, theme, style) {
+function badge(ctx, theme) {
 	const colors = badgeColors(theme);
 	ctx.save();
 	ctx.translate(OFFSET, OFFSET);
@@ -103,49 +100,6 @@ function badge(ctx, theme, style) {
 	ctx.lineWidth = 3;
 	ctx.stroke();
 	ctx.restore();
-
-	if (style === 'neon') {
-		trace(ctx, FRAME_SHAPE);
-		ctx.fillStyle = DARK;
-		ctx.fill();
-		ctx.save();
-		ctx.strokeStyle = gradient(ctx, colors.line);
-		ctx.lineWidth = 4;
-		ctx.shadowColor = colors.line[Math.floor(colors.line.length / 2)];
-		ctx.shadowBlur = 18;
-		ctx.stroke();
-		ctx.restore();
-		for (const [x, y, w, h] of UNDERLINE) {
-			ctx.fillStyle = alpha(theme.sec, 0.85);
-			ctx.fillRect(x, y, w, h);
-		}
-		// Les franges rouge et cyan de l'identité, puis le tracé aux couleurs du thème.
-		for (const [dx, color, width] of [
-			[-3, 'rgba(255,26,26,0.55)', 3],
-			[3, 'rgba(58,214,224,0.55)', 3]
-		]) {
-			ctx.save();
-			ctx.translate(Number(dx), 0);
-			letters(ctx, (shape) => {
-				trace(ctx, shape);
-				ctx.strokeStyle = String(color);
-				ctx.lineWidth = Number(width);
-				ctx.stroke();
-			});
-			ctx.restore();
-		}
-		ctx.save();
-		ctx.shadowColor = colors.line[0];
-		ctx.shadowBlur = 10;
-		letters(ctx, (shape) => {
-			trace(ctx, shape);
-			ctx.strokeStyle = gradient(ctx, colors.line);
-			ctx.lineWidth = 4;
-			ctx.stroke();
-		});
-		ctx.restore();
-		return;
-	}
 
 	trace(ctx, FRAME_SHAPE);
 	ctx.fillStyle = gradient(ctx, colors.fill);
@@ -170,14 +124,13 @@ function badge(ctx, theme, style) {
 
 /**
  * @param {any} canvas
- * @param {{ theme: BrandColors, style: string, logicalWidth: number, createCanvas?: () => any }} options
+ * @param {{ theme: BrandColors, logicalWidth: number, createCanvas?: () => any }} options
  */
-export function drawLogoScene(canvas, { theme, style, logicalWidth: W, createCanvas }) {
+export function drawLogoScene(canvas, { theme, logicalWidth: W, createCanvas }) {
 	const ctx = canvas.getContext('2d');
 	if (!ctx) return;
 	const scale = canvas.height / H;
 	ctx.setTransform(scale, 0, 0, scale, 0, 0);
-	const look = style === 'neon' ? 'neon' : 'fill';
 	const glow = theme.stops ? theme.stops[1] : theme.acc;
 	const sky1 = theme.sky1 ?? '#140a3a';
 	const sky2 = theme.sky2 ?? '#5a1a6a';
@@ -229,7 +182,7 @@ export function drawLogoScene(canvas, { theme, style, logicalWidth: W, createCan
 	l.translate(W / 2, cy);
 	l.scale(s, s);
 	l.translate(-BADGE_CENTER.x, -BADGE_CENTER.y);
-	badge(l, theme, look);
+	badge(l, theme);
 	l.restore();
 	ctx.save();
 	ctx.beginPath();
@@ -297,7 +250,7 @@ export function drawLogoScene(canvas, { theme, style, logicalWidth: W, createCan
 	// Le badge lui-même.
 	ctx.save();
 	place();
-	badge(ctx, theme, look);
+	badge(ctx, theme);
 	ctx.restore();
 
 	// Des éclats de signal de part et d'autre, comme un écran qui décroche un instant.

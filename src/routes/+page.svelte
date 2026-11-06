@@ -400,13 +400,14 @@
 	let cells = $state({});
 	/** Taille de la fenêtre à la dernière mesure : en édition, elle seule peut changer la grille. */
 	let measuredFor = '';
+	/** Largeur de la première colonne : le logo et le titre l'occupent, les desks démarrent à la deuxième. */
 	let identityWidth = $state(0);
 	/** Hauteur retenue pour ce desk à cette taille de fenêtre. @type {number | undefined} */
 	let steadyRoom;
 	let steadyFor = '';
 	const MOBILE_MAX_WIDTH = 1180;
 	const MAX_CELL_TRIES = 4;
-	const MIN_IDENTITY_REM = 20;
+	const MIN_IDENTITY_REM = 16;
 	/** La machine choisie d'un clic, la même dans Topologie et dans Flux. */
 	let pickedNode = $state(/** @type {string | null} */ (null));
 	const nodePick = createNodePick((id) => (pickedNode = id));
@@ -518,7 +519,6 @@
 			next = tighter;
 		}
 		cells[currentId] = next;
-		// Le logo prend la largeur de la première colonne, écart compris.
 		// Mesuré depuis le desk, pas depuis l'en-tête : pendant un glissement, le desk qui arrive est encore
 		// à côté, et l'écart avec l'en-tête vaudrait toute une page.
 		const second = desk.querySelector('[data-col="2"]');
@@ -1385,7 +1385,6 @@
 			theme={appearance.theme}
 			background={appearance.background}
 			horizon={appearance.horizon}
-			logoStyle={appearance.logoStyle}
 			wallpaper={appearance.wallpaper}
 			scanlines={appearance.scanlines}
 		/>

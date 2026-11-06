@@ -81,7 +81,6 @@
 		theme={data.appearance.theme}
 		background={data.appearance.background}
 		horizon={data.appearance.horizon}
-		logoStyle={data.appearance.logoStyle}
 		scanlines={data.appearance.scanlines}
 	/>
 

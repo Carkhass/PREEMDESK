@@ -1,4 +1,5 @@
 <script>
+	import BrandBadge from './BrandBadge.svelte';
 	import { onMount } from 'svelte';
 	import { decode } from '#lib/fx/decode.js';
 
@@ -39,7 +40,7 @@
 		identityWidth = 0
 	} = $props();
 
-	// Le logo occupe la largeur de la première colonne : la recherche démarre au bord de la deuxième.
+	// Le logo et le titre occupent la première colonne : les desks démarrent au bord de la deuxième.
 	const identityStyle = $derived(identityWidth ? `flex:none;width:${identityWidth}px` : undefined);
 
 	const GLYPHS = '!<>-_/[]{}=+*^?#01ABCDEFXYZ';
@@ -120,21 +121,77 @@
 	let clock = $state(null);
 	let date = $state('');
 
+	/** La face affichée : le titre de l'utilisateur ou le logo, à la même place. */
+	let face = $state(/** @type {'title' | 'logo'} */ ('title'));
+	const TITLE_MS = 12000;
+	const LOGO_MS = 4000;
+	/** Le changement de face tombe au cœur de la coupure, quand le bloc est le plus déchiré. */
+	const SWAP_AT_MS = 190;
+
+	// Le titre et le logo se relaient : le titre reste plus longtemps, c'est le nom de l'utilisateur.
+	// Une coupure de signal fait le relais (sans glitchs, un simple changement), et le titre se
+	// décode à chaque retour. Sans animation, le titre reste seul.
 	$effect(() => {
 		const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-		if (!animations || reduced) return;
+		const block = logoBlock;
+		if (!animations || reduced || !block) return;
 		const text = title;
+		const tear = logoGlitch > 0;
 		let stop = decode(text, 900, (value) => (decoded = value));
-		const timer = setInterval(() => {
-			stop();
-			stop = decode(text, 700, (value) => (decoded = value));
-		}, 20000);
+		/** @type {ReturnType<typeof setTimeout>[]} */
+		let timers = [];
+		const later = (/** @type {() => void} */ fn, /** @type {number} */ ms) =>
+			timers.push(setTimeout(fn, ms));
+
+		/** @param {'title' | 'logo'} next */
+		function swap(next) {
+			const show = () => {
+				face = next;
+				if (next === 'title') {
+					stop();
+					stop = decode(text, 700, (value) => (decoded = value));
+				}
+			};
+			if (tear) {
+				block?.classList.add('burst');
+				later(show, SWAP_AT_MS);
+				later(() => block?.classList.remove('burst'), GLITCH_MS);
+			} else {
+				show();
+			}
+			later(() => swap(next === 'title' ? 'logo' : 'title'), next === 'title' ? TITLE_MS : LOGO_MS);
+		}
+		later(() => swap('logo'), TITLE_MS);
+
 		return () => {
+			timers.forEach(clearTimeout);
+			timers = [];
 			stop();
-			clearInterval(timer);
 			decoded = null;
+			face = 'title';
+			block.classList.remove('burst');
 		};
 	});
+
+	/** @type {HTMLInputElement | undefined} */
+	let searchInput = $state();
+
+	/**
+	 * `/` ou Ctrl+K ouvrent la recherche, comme dans un terminal ou un éditeur. `/` ne compte pas quand
+	 * on écrit déjà ailleurs : ce serait voler un caractère.
+	 * @param {KeyboardEvent} event
+	 */
+	function jackIn(event) {
+		const target = /** @type {HTMLElement | null} */ (event.target);
+		const typing =
+			!!target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+		const slash = event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey;
+		const commandK = event.key.toLowerCase() === 'k' && (event.ctrlKey || event.metaKey);
+		if ((slash && !typing) || commandK) {
+			event.preventDefault();
+			searchInput?.focus();
+		}
+	}
 
 	onMount(() => {
 		const tick = () => {
@@ -155,25 +212,30 @@
 	});
 </script>
 
-<header class="head flex min-h-16 flex-wrap items-center gap-x-4 gap-y-3">
-	<div class="identity relative flex items-center gap-3.5" style={identityStyle}>
-		{#if brand}
-			<img class="brand" src={brand} alt="" />
-		{:else}
-			<div class="mark">
-				<span class="font-mono text-[.8rem] font-bold text-black">PREEMDESK</span>
+<svelte:window onkeydown={jackIn} />
+
+<header class="head flex flex-wrap items-end gap-x-4 gap-y-3">
+	<div class="identity relative" style={identityStyle}>
+		<!-- Les deux faces occupent la même case : la plus large donne sa taille, rien ne bouge au relais. -->
+		<div class="logo-glitch slot" bind:this={logoBlock}>
+			<div class="face logo-face" class:off={face !== 'logo'} aria-hidden="true">
+				{#if brand}
+					<img class="brand" src={brand} alt="" />
+				{:else}
+					<BrandBadge />
+				{/if}
 			</div>
-		{/if}
-		<div class="logo-glitch min-w-0" bind:this={logoBlock}>
-			<h1
-				class="cw-fill-text title m-0 text-[1.75rem] leading-none font-bold tracking-[.16em]"
-				aria-label={title}
-			>
-				{logo}
-			</h1>
-			<p class="version cw-label m-0 mt-1">
-				v{version} · <span class="text-acc">{host}</span> · netrunner: choom
-			</p>
+			<div class="face title-face min-w-0" class:off={face !== 'title'}>
+				<h1
+					class="cw-fill-text title m-0 text-[1.75rem] leading-none font-bold tracking-[.16em]"
+					aria-label={title}
+				>
+					{logo}
+				</h1>
+				<p class="version cw-label m-0 mt-1">
+					v{version} · <span class="text-acc">{host}</span> · netrunner: choom
+				</p>
+			</div>
 		</div>
 		<span class="bits" aria-hidden="true">
 			{#each bits as bit (bit.id)}
@@ -187,31 +249,37 @@
 		</span>
 	</div>
 
-	<div class="search-chain cw-chain">
-		<div class="search cw-chain-item">
+	{@render nav?.()}
+
+	{#if demoLabel}<span class="demo font-mono text-micro">{demoLabel}</span>{/if}
+
+	<div class="search-chain cw-chain" class:filled={!!query}>
+		<div class="search cw-chain-item" title="Rechercher ( / )">
 			<label class="contents">
-				<span class="font-mono text-[.8rem] text-acc" aria-hidden="true">&gt;_</span>
+				<span class="prompt font-mono text-[.8rem] text-acc" aria-hidden="true">&gt;_</span>
 				<span class="sr-only">Rechercher dans le tableau de bord</span>
 				<input
+					bind:this={searchInput}
 					type="search"
 					placeholder="jack in // recherche…"
 					class="font-mono"
+					aria-keyshortcuts="/ Control+K"
 					bind:value={query}
 					onkeydown={(e) => {
 						if (e.key === 'Enter') onsearch();
-						if (e.key === 'Escape') query = '';
+						if (e.key === 'Escape') {
+							// Un premier Échap vide le champ, le second le replie.
+							if (query) query = '';
+							else e.currentTarget.blur();
+						}
 					}}
 				/>
 			</label>
-			<span class="font-mono text-micro whitespace-nowrap text-label" role="status">
+			<span class="count font-mono text-micro whitespace-nowrap text-label" role="status">
 				{#if searchCount !== null}{searchCount || 'aucun'} résultat{searchCount > 1 ? 's' : ''}{/if}
 			</span>
 		</div>
 	</div>
-
-	{#if demoLabel}<span class="demo font-mono text-micro">{demoLabel}</span>{/if}
-
-	{@render nav?.()}
 
 	<div class="actions cw-chain">
 		{#if onedit}
@@ -256,7 +324,8 @@
 	</div>
 
 	<div class="clock-block min-w-36 text-right">
-		<div class="cw-fill-text font-mono text-[1.9rem] leading-none font-medium">
+		<!-- Le reflet du bloc titre : même grande ligne, même petite ligne, posées sur le même rail. -->
+		<div class="time cw-fill-text font-mono text-[1.75rem] leading-none font-medium">
 			{clock ?? '--:--:--'}
 		</div>
 		<div class="cw-label mt-1 min-h-[1em]">{date}</div>
@@ -267,33 +336,42 @@
 	.brand {
 		flex: none;
 		width: auto;
-		max-width: 8rem;
-		height: 2.8rem;
+		max-width: 14rem;
+		height: 3rem;
 		object-fit: contain;
+		object-position: left bottom;
 	}
-	.mark {
-		flex: none;
+	/* Une seule case pour deux faces, posées sur le rail : seule l'une se voit à la fois. */
+	.slot {
 		display: grid;
-		place-items: center;
-		height: 2.8rem;
-		padding: 0 0.7rem;
-		letter-spacing: 0.08em;
-		background: var(--acc-fill);
-		clip-path: polygon(
-			0 0,
-			calc(100% - 10px) 0,
-			100% 10px,
-			100% 100%,
-			10px 100%,
-			0 calc(100% - 10px)
-		);
+		align-items: end;
+		min-width: 0;
+	}
+	.face {
+		grid-area: 1 / 1;
+		min-width: 0;
+	}
+	.logo-face {
+		display: flex;
+		align-items: flex-end;
+	}
+	.logo-face.off {
+		visibility: hidden;
+	}
+	/* Le titre caché reste lisible pour un lecteur d'écran : c'est le h1 de la page. */
+	.title-face.off {
+		opacity: 0;
+		pointer-events: none;
 	}
 	.title {
 		/* Aberration rouge/cyan du logo, derrière le texte : une ombre de texte couvrirait le dégradé du thème. */
 		filter: drop-shadow(2px 0 0 rgb(255 26 26 / 0.7)) drop-shadow(-2px 0 0 rgb(58 214 224 / 0.7));
 	}
+	/* Le badge prend la hauteur du titre et de sa ligne de version réunis : le relais ne fait rien bouger. */
 	.identity {
+		--badge-height: 3rem;
 		max-width: 100%;
+		min-width: 0;
 	}
 	/* Elle ne pousse pas la recherche hors de l'alignement : au pire, sa fin s'efface. */
 	.version {
@@ -393,9 +471,77 @@
 	.actions {
 		flex-wrap: nowrap;
 	}
+	/* Tout l'en-tête se pose sur une même ligne, du badge à la date ; un trait fin le souligne, un
+	   peu plus bas, pour le séparer des cartes sans coller au logo ni aux boutons. */
+	.head {
+		position: relative;
+		padding-bottom: 0.75rem;
+	}
+	.head::after {
+		content: '';
+		position: absolute;
+		right: 0;
+		bottom: -1px;
+		left: 0;
+		height: 1px;
+		background: linear-gradient(
+			90deg,
+			transparent,
+			color-mix(in srgb, var(--acc) 50%, transparent) 10%,
+			color-mix(in srgb, var(--acc) 50%, transparent) 90%,
+			transparent
+		);
+		pointer-events: none;
+	}
+
+	/* La recherche se range à droite, repliée en `>_` ; elle s'ouvre au clic, au focus, avec `/` ou
+	   Ctrl+K, et reste ouverte tant qu'elle contient quelque chose. Base nulle : ouverte, elle
+	   rétrécit avant que l'horloge passe à la ligne. */
 	.search-chain {
-		flex: 1;
-		min-width: 12rem;
+		flex: 1 1 0;
+		min-width: 10rem;
+		max-width: 19rem;
+		margin-left: auto;
+		transition:
+			min-width 0.25s ease-out,
+			max-width 0.25s ease-out;
+	}
+	.search {
+		position: relative;
+	}
+	/* La recherche et les boutons ne font qu'une chaîne : même espacement, même biseau entre eux. */
+	.search-chain {
+		margin-right: -1rem;
+	}
+	.actions > :first-child {
+		margin-left: -0.28rem;
+		padding-left: 1.05rem;
+		clip-path: polygon(0.5rem 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%);
+	}
+	@media (min-width: 1181px) {
+		.search-chain:not(.filled, :focus-within) {
+			min-width: 3.2rem;
+			max-width: 3.2rem;
+		}
+		.search-chain:not(.filled, :focus-within) .search {
+			justify-content: center;
+			color: var(--acc);
+		}
+		/* Replié, le champ couvre tout le bouton : un clic n'importe où l'ouvre. */
+		.search-chain:not(.filled, :focus-within) input {
+			position: absolute;
+			inset: 0;
+			opacity: 0;
+			cursor: pointer;
+		}
+		.search-chain:not(.filled, :focus-within) .count {
+			display: none;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.search-chain {
+			transition: none;
+		}
 	}
 	.search {
 		flex: 1;
@@ -447,8 +593,14 @@
 		.actions {
 			order: 1;
 		}
+		/* Les lignes s'empilent : chacune se centre. */
+		.head {
+			align-items: center;
+		}
 		.search-chain {
 			flex: 1 1 60%;
+			max-width: none;
+			margin-left: 0;
 		}
 		.search input {
 			font-size: 1rem;
@@ -456,7 +608,8 @@
 		.clock-block {
 			margin-left: auto;
 		}
-		.title {
+		.title,
+		.time {
 			font-size: 1.6rem;
 			letter-spacing: 0.14em;
 		}

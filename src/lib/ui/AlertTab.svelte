@@ -130,16 +130,26 @@
 		};
 	});
 
+	/** @type {HTMLElement | undefined} */
+	let root = $state();
+
 	/** @param {KeyboardEvent} event */
 	function onkeydown(event) {
 		if (event.key === 'Escape') open = false;
 	}
+
+	// Un clic ailleurs que sur l'onglet ou la carte la referme, comme un menu.
+	/** @param {PointerEvent} event */
+	function onpointerdown(event) {
+		if (open && !root?.contains(/** @type {Node} */ (event.target))) open = false;
+	}
 </script>
 
-<svelte:window {onkeydown} />
+<svelte:window {onkeydown} {onpointerdown} />
 
 {#if phase !== 'none'}
 	<div
+		bind:this={root}
 		class="alert-root"
 		class:slow={appearance.alertSlow}
 		class:back={phase === 'back'}

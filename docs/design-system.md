@@ -56,15 +56,15 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
 
 ## Cartes (panneaux)
 - **logo** : le badge PREEMDESK en grand (`theme/brand.js`, `theme/logo-scene.js`), au-dessus d'un sol en grille où il
-  se reflète, avec la devise et des repères de viseur aux coins. Badge **plein** (accent ou dégradé du thème, lignes de
-  balayage) ou **néon** (contour lumineux, franges rouge et cyan de l'identité). Le contour décalé prend la fin du dégradé,
+  se reflète, avec la devise et des repères de viseur aux coins. Badge plein, sur l'accent ou le dégradé du thème, avec ses lignes
+  de balayage. Le contour décalé prend la fin du dégradé,
   ou la seconde couleur du thème. Dessiné une fois, comme le fond rétro.
 - Angles coupés haut-droit et bas-gauche, **12 px** (`clip-path`), liseré 1 px `#2a2a2a` par
   anneau `clip-path: polygon(evenodd, …)` (`@utility cw-ring`, 12.41 px sur la diagonale).
 - Reflet : `linear-gradient(160deg, rgb(255 255 255 / .07), transparent 45%)`.
 - Petit triangle d'accent dans le coin haut-droit.
 - **holo** : `rgba(0,0,0,opacité)` net. **verre** : `rgba(14,12,26,opacité×0.8)` + `backdrop-filter: blur(14px) saturate(160%)`
-  (n'a d'effet que sur fond neon/retro). Opacité réglable 30–95 % (défaut 85 : en dessous, les libellés passent sous 4.5:1 là où le soleil rétro est le plus clair).
+  (n'a d'effet que sur fond neon/retro). Opacité réglable 30–100 % (100 : cartes opaques, sans flou) (défaut 85 : en dessous, les libellés passent sous 4.5:1 là où le soleil rétro est le plus clair).
 - Étiquette de titre (« tag ») : fond `--accFill`, texte noir, mono gras .7rem, interlettrage .14em,
   coupe en diagonale à droite (`polygon(0 0,100% 0,calc(100% - .5rem) 100%,0 100%)`). **Validé.**
 
@@ -104,6 +104,14 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
   anomalie clignotent, à deux états, sauf sous `prefers-reduced-motion`.
 
 ## Grille et responsive
+- En-tête : à gauche, l'identité et les desks (où je suis) ; à droite, la recherche, les boutons et l'horloge.
+  L'identité occupe la largeur de la première colonne, pour que les desks démarrent au bord de la deuxième. Le titre
+  et le badge (ou le logo `brand`) s'y relaient : 12 s de titre, 4 s de badge, avec la coupure de signal du logo pour
+  passage, et le titre se décode à chaque retour. Sans animation (réglage, mode léger, mouvement réduit), le titre
+  reste seul ; sans glitchs, le relais se fait d'un coup.
+  Tout se pose sur une même ligne, soulignée 0.75rem plus bas d'un liseré fin à l'accent ; l'horloge reprend la taille
+  du titre. La recherche se replie en `>_` et s'ouvre au clic, avec `/` ou Ctrl+K. Le centre reste vide : l'onglet
+  d'alerte y tombe sans rien couvrir. Sous 1180 px, les lignes s'empilent.
 - Desktop : 3 colonnes `24rem | 1fr | 26rem`, hauteur `100vh` moins en-tête et bandeau, gap 1rem.
 - Taille racine : 16 px (1080p) · 14 px (≤1700 px de large ou ≤1050 px de haut) ·
   19.2 px (≥2400×1200, 1440p) · 28.8 px (≥3400×1950, 4K).

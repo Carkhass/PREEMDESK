@@ -5,29 +5,36 @@
 	import { THEMES, neonStops } from './themes.js';
 	import { isWallpaperName, wallpaperUrl } from './wallpaper.js';
 
-	/** @type {{ theme: string, background: string, horizon: string, logoStyle: string, wallpaper?: string, scanlines: number }} */
-	let { theme, background, horizon, logoStyle, wallpaper = '', scanlines } = $props();
+	/** @type {{ theme: string, background: string, horizon: string, wallpaper?: string, scanlines: number }} */
+	let { theme, background, horizon, wallpaper = '', scanlines } = $props();
 
 	const t = $derived(THEMES[theme] ?? THEMES.signature);
 	const stops = $derived(neonStops(t));
 	const palette = $derived({ ...t.retro, acc: t.acc, sec: t.sec });
 
-	/** Le dessin de chaque fond, refait quand le thème ou ses options changent. */
-	const paintRetro = $derived(
-		(/** @type {HTMLCanvasElement} */ canvas, /** @type {number} */ logicalWidth) =>
-			drawRetroScene(canvas, { palette, horizon, logicalWidth })
-	);
-	const paintLogo = $derived(
-		async (/** @type {HTMLCanvasElement} */ canvas, /** @type {number} */ logicalWidth) => {
+	/**
+	 * Le dessin de chaque fond. Ses réglages sont lus ici, en créant la fonction, et non quand elle
+	 * dessine : c'est ce qui la refait, et le fond avec, quand le thème ou l'horizon changent.
+	 */
+	const paintRetro = $derived.by(() => {
+		const options = { palette, horizon };
+		return (/** @type {HTMLCanvasElement} */ canvas, /** @type {number} */ logicalWidth) =>
+			drawRetroScene(canvas, { ...options, logicalWidth });
+	});
+	const paintLogo = $derived.by(() => {
+		const colors = {
+			acc: t.acc,
+			sec: t.sec,
+			stops: t.stops,
+			sky1: t.retro.sky1,
+			sky2: t.retro.sky2
+		};
+		return async (/** @type {HTMLCanvasElement} */ canvas, /** @type {number} */ logicalWidth) => {
 			// La devise est en JetBrains Mono : sans elle, le canvas prendrait une police de secours.
 			await document.fonts?.load('22px "JetBrains Mono"').catch(() => {});
-			drawLogoScene(canvas, {
-				theme: { acc: t.acc, sec: t.sec, stops: t.stops, sky1: t.retro.sky1, sky2: t.retro.sky2 },
-				style: logoStyle,
-				logicalWidth
-			});
-		}
-	);
+			drawLogoScene(canvas, { theme: colors, logicalWidth });
+		};
+	});
 
 	const NEON_ROWS = [0, 6, 14, 25, 40, 60, 86];
 	const NEON_RAYS = [-140, -90, -45, -10, 20, 50, 80, 110, 145, 190, 240];

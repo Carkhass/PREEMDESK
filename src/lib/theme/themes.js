@@ -102,5 +102,8 @@ export function neonStops(theme) {
 export function themeVars(name) {
 	const theme = THEMES[name] ?? THEMES.signature;
 	const [third, fourth] = theme.data;
-	return `--acc:${theme.acc};--sec:${theme.sec};--d3:${third};--d4:${fourth};--acc-fill:${accentFill(theme)}`;
+	// Le badge du logo : le dégradé de l'accent, et la couleur qui tranche pour son contour décalé.
+	const [a, b, c] = theme.stops ?? [theme.acc, theme.acc, theme.acc];
+	const edge = theme.stops ? theme.stops[2] : theme.sec;
+	return `--acc:${theme.acc};--sec:${theme.sec};--d3:${third};--d4:${fourth};--acc-fill:${accentFill(theme)};--brand-a:${a};--brand-b:${b};--brand-c:${c};--brand-edge:${edge}`;
 }

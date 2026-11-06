@@ -71,15 +71,6 @@
 				},
 				{
 					kind: 'choice',
-					key: 'logoStyle',
-					label: 'Logo',
-					options: [
-						['fill', 'plein'],
-						['neon', 'néon']
-					]
-				},
-				{
-					kind: 'choice',
 					key: 'cards',
 					label: 'Cartes',
 					options: [
@@ -92,7 +83,7 @@
 					key: 'cardOpacity',
 					label: 'Opacité des cartes',
 					min: 30,
-					max: 95,
+					max: 100,
 					step: 5
 				},
 				{ kind: 'range', key: 'scanlines', label: 'Scanlines', min: 0, max: 100, step: 5 }
@@ -203,7 +194,7 @@
 	}
 
 	/** Une option propre à un fond ne s'affiche qu'avec lui. @type {Record<string, string>} */
-	const DEPENDS_ON = { horizon: 'retro', logoStyle: 'logo', wallpaper: 'custom' };
+	const DEPENDS_ON = { horizon: 'retro', wallpaper: 'custom' };
 
 	/** @param {string} key */
 	const read = (key) => /** @type {any} */ (appearance)[key];

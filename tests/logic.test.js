@@ -198,7 +198,7 @@ test("l'apparence rejette les valeurs invalides", () => {
 	);
 	assert.equal(parsed.theme, DEFAULTS.theme);
 	assert.equal(parsed.background, 'crt');
-	assert.equal(parsed.cardOpacity, 95);
+	assert.equal(parsed.cardOpacity, 100);
 	assert.equal(parsed.scanlines, DEFAULTS.scanlines);
 	assert.equal(parsed.cameras, DEFAULTS.cameras);
 });
@@ -220,6 +220,15 @@ test('les thèmes exposent leurs variables', () => {
 	assert.equal(accentFill(THEMES.jaune), '#fcee0a');
 	assert.match(accentFill(THEMES.signature), /linear-gradient/);
 	assert.match(themeVars('inconnu'), /--acc:#9a6cff/);
+	// Le badge : un thème sans dégradé garde son accent partout, et sa seconde couleur pour le contour.
+	assert.match(
+		themeVars('jaune'),
+		/--brand-a:#fcee0a;--brand-b:#fcee0a;--brand-c:#fcee0a;--brand-edge:#3ad6e0/
+	);
+	assert.match(
+		themeVars('signature'),
+		/--brand-a:#3ad6e0;--brand-b:#9a6cff;--brand-c:#ff55a8;--brand-edge:#ff55a8/
+	);
 });
 
 test('le fond est déterministe', () => {});
@@ -3424,8 +3433,7 @@ test('le logo se lit en contours, creux compris', () => {
 test('le badge prend les couleurs du thème', () => {
 	assert.deepEqual(badgeColors({ acc: '#fcee0a', sec: '#3ad6e0', stops: null }), {
 		fill: ['#fcee0a'],
-		offset: '#3ad6e0',
-		line: ['#3ad6e0', '#fcee0a']
+		offset: '#3ad6e0'
 	});
 	const stops = ['#3ad6e0', '#9a6cff', '#ff55a8'];
 	assert.equal(badgeColors({ acc: '#9a6cff', sec: '#3ad6e0', stops }).offset, '#ff55a8');
@@ -3456,25 +3464,20 @@ test('le fond logo se dessine sur chaque thème, chaque style et chaque largeur'
 		return canvas;
 	};
 	for (const theme of Object.values(THEMES)) {
-		for (const style of ['fill', 'neon', 'inconnu']) {
-			for (const logicalWidth of [499, 1920, 2580]) {
-				const canvas = fake();
-				drawLogoScene(canvas, {
-					theme: { acc: theme.acc, sec: theme.sec, stops: theme.stops },
-					style,
-					logicalWidth,
-					createCanvas: fake
-				});
-				assert.ok(canvas.calls.length > 200, style);
-			}
+		for (const logicalWidth of [499, 1920, 2580]) {
+			const canvas = fake();
+			drawLogoScene(canvas, {
+				theme: { acc: theme.acc, sec: theme.sec, stops: theme.stops },
+				logicalWidth,
+				createCanvas: fake
+			});
+			assert.ok(canvas.calls.length > 200, String(logicalWidth));
 		}
 	}
 });
 
 test('les options de fond se lisent dans l\u2019adresse', () => {
 	assert.equal(parseAppearance(new URLSearchParams('background=logo')).background, 'logo');
-	assert.equal(parseAppearance(new URLSearchParams('logoStyle=neon')).logoStyle, 'neon');
-	assert.equal(parseAppearance(new URLSearchParams('logoStyle=gras')).logoStyle, 'fill');
 });
 
 /** Fichiers d'essai : juste l'en-tête que lit `readImageInfo`. */
@@ -3640,4 +3643,24 @@ test('le fond image et son fichier se lisent dans l\u2019adresse et dans le YAML
 	assert.ok(invalid.errors.some((error) => error.key === 'appearance.wallpaper'));
 	assert.ok(v.safeParse(EditsSchema, { revision: 1, appearance: { wallpaper: '' } }).success);
 	assert.ok(!v.safeParse(EditsSchema, { revision: 1, appearance: { wallpaper: 'x.gif' } }).success);
+});
+
+test('à 100 %, les cartes deviennent opaques, sans flou', () => {
+	const glass = cardVars({ ...DEFAULTS, background: 'retro', cards: 'glass', cardOpacity: 100 });
+	assert.equal(glass, '--card-bg:#0e0c1a;--card-blur:none');
+	const holo = cardVars({ ...DEFAULTS, background: 'retro', cards: 'holo', cardOpacity: 100 });
+	assert.equal(holo, '--card-bg:#000;--card-blur:none');
+	assert.ok(
+		cardVars({ ...DEFAULTS, background: 'retro', cards: 'glass', cardOpacity: 95 }).includes(
+			'blur(14px)'
+		)
+	);
+});
+
+test('un ancien choix de style du fond logo ne casse pas la config', () => {
+	assert.equal(
+		parseAppearance(new URLSearchParams('logoStyle=neon')).background,
+		DEFAULTS.background
+	);
+	assert.ok(!('logoStyle' in DEFAULTS));
 });

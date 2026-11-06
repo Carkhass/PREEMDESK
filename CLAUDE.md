@@ -100,7 +100,7 @@ docs/
 Résumé : palette et cadres (noir OLED, angles coupés 12 px + liseré 1 px,
 reflet en biais), polices **Rajdhani** (titres) + **JetBrains Mono** (données),
 étiquettes « tag » sur fond accent avec diagonale, **5 thèmes** (jaune, cyan, rose,
-signature, synthwave), **5 fonds** (oled, crt, neon, retro + horizon montagnes/ville/baie, logo plein ou néon),
+signature, synthwave), **5 fonds** (oled, crt, neon, retro + horizon montagnes/ville/baie, logo),
 cartes verre/holo + opacité, scanlines optionnelles (0 par défaut), glitch du logo.
 Échelle : tout en `rem`, taille racine par media query (14 / 16 / 19.2 / 28.8 px).
 
