@@ -3,6 +3,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { parseEnv } from 'node:util';
 import { CONFIG } from './defaults.js';
 import { parseConfigText } from './parse.js';
+import { guardRawEdit, plainSecrets } from './raw-edit.js';
 import {
 	applyServices,
 	describeServices,
@@ -232,6 +233,39 @@ export function saveServices(groups) {
 	writeConfigFile(text);
 	store.__preemdeskConfig = load(store.__preemdeskConfig);
 	return { errors: [], revision: store.__preemdeskConfig.revision };
+}
+
+/**
+ * Le fichier tel quel, pour l'éditeur des réglages. Tant qu'une clé y est écrite en clair, il ne
+ * part pas : seules ses lignes sont signalées.
+ * @returns {{ text: string, revision: number, blocked: import('./parse.js').ConfigError[] }}
+ */
+export function readRawConfig() {
+	const text = configText();
+	const blocked = plainSecrets(text);
+	return { text: blocked.length ? '' : text, revision: getConfig().revision, blocked };
+}
+
+/**
+ * Vérifie le texte de l'éditeur et, s'il est valide et sans danger pour `.env`, l'écrit.
+ * @param {string} text
+ * @param {{ save: boolean }} options
+ * @returns {{ errors: import('./parse.js').ConfigError[], revision: number, saved: boolean }}
+ */
+export function checkRawConfig(text, { save }) {
+	const revision = getConfig().revision;
+	const env = readEnv();
+	const guard = guardRawEdit(configText(), text, env);
+	const { errors } = parseConfigText(text, env);
+	// Les deux listes peuvent nommer la même ligne : la garde passe avant.
+	const seen = new Set(guard.map(({ key }) => key));
+	const all = [...guard, ...errors.filter(({ key }) => !seen.has(key))].sort(
+		(a, b) => (a.line ?? Infinity) - (b.line ?? Infinity)
+	);
+	if (all.length || !save) return { errors: all, revision, saved: false };
+	writeConfigFile(text);
+	store.__preemdeskConfig = load(store.__preemdeskConfig);
+	return { errors: [], revision: store.__preemdeskConfig.revision, saved: true };
 }
 
 /** @returns {ConfigState} */

@@ -1,0 +1,521 @@
+<script>
+	import { onMount, untrack } from 'svelte';
+	import { invalidateAll } from '$app/navigation';
+	import Panel from '#lib/ui/Panel.svelte';
+
+	/**
+	 * Le fichier de config en entier, pour qui préfère le YAML aux fiches. Chaque frappe est vérifiée
+	 * par le serveur, qui seul connaît `.env` ; rien ne s'écrit tant qu'une erreur reste.
+	 * L'éditeur (CodeMirror) ne se charge qu'à l'ouverture de cet onglet.
+	 * @type {{ active: boolean, pageRevision: number }}
+	 */
+	let { active, pageRevision } = $props();
+
+	/** @typedef {{ key: string, line: number | null, message: string }} ConfigError */
+
+	const CHECK_DELAY_MS = 600;
+
+	/** @type {HTMLDivElement} */
+	let host;
+	/** @type {import('@codemirror/view').EditorView | undefined} */
+	let view;
+	/** @type {((text: string) => import('@codemirror/state').EditorState) | undefined} */
+	let makeState;
+	/** @type {typeof import('@codemirror/lint').setDiagnostics | undefined} */
+	let setDiagnostics;
+
+	let phase = $state(/** @type {'loading' | 'ready' | 'blocked' | 'failed'} */ ('loading'));
+	let blocked = $state(/** @type {ConfigError[]} */ ([]));
+	let errors = $state(/** @type {ConfigError[]} */ ([]));
+	let dirty = $state(false);
+	let checking = $state(false);
+	let saving = $state(false);
+	let conflict = $state(false);
+	let notice = $state('');
+	let revision = 0;
+	let original = '';
+	/** @type {ReturnType<typeof setTimeout> | undefined} */
+	let timer;
+
+	const text = () => view?.state.doc.toString() ?? '';
+
+	/** @param {ConfigError[]} list */
+	function mark(list) {
+		errors = list;
+		if (!view || !setDiagnostics) return;
+		const doc = view.state.doc;
+		const diagnostics = list.map(({ key, line, message }) => {
+			const at = doc.line(Math.min(Math.max(line ?? 1, 1), doc.lines));
+			return {
+				from: at.from,
+				to: at.to,
+				severity: /** @type {const} */ ('error'),
+				message: `${key} : ${message}`
+			};
+		});
+		view.dispatch(setDiagnostics(view.state, diagnostics));
+	}
+
+	/** @param {boolean} save */
+	async function post(save) {
+		const sent = text();
+		const response = await fetch('/api/settings/yaml', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ revision, text: sent, save })
+		}).catch(() => null);
+		const result = await response?.json().catch(() => null);
+		return { status: response?.status ?? 0, result, sent };
+	}
+
+	async function check() {
+		clearTimeout(timer);
+		checking = true;
+		const { status, result, sent } = await post(false);
+		checking = false;
+		if (status === 401) return invalidateAll();
+		// Le texte a changé pendant la vérification : une autre est déjà prévue.
+		if (sent !== text() || !result) return;
+		mark(result.errors ?? []);
+	}
+
+	function scheduleCheck() {
+		clearTimeout(timer);
+		timer = setTimeout(check, CHECK_DELAY_MS);
+	}
+
+	async function save() {
+		if (saving || !view) return true;
+		clearTimeout(timer);
+		saving = true;
+		notice = '';
+		const { status, result, sent } = await post(true);
+		saving = false;
+		if (status === 401) {
+			await invalidateAll();
+		} else if (status === 409) {
+			conflict = true;
+		} else if (result?.saved) {
+			original = sent;
+			revision = result.revision;
+			dirty = sent !== text();
+			mark([]);
+			notice = "Enregistré. L'ancienne version reste à côté, en .bak.";
+			await invalidateAll();
+		} else if (result?.errors) {
+			mark(result.errors);
+			notice = "Rien n'a été écrit : corrige les lignes signalées.";
+		} else {
+			notice = `Enregistrement refusé (${status || 'serveur injoignable'}).`;
+		}
+		return true;
+	}
+
+	async function load() {
+		const response = await fetch('/api/settings/yaml').catch(() => null);
+		if (response?.status === 401) return invalidateAll();
+		const result = await response?.json().catch(() => null);
+		if (!response?.ok || !result) {
+			phase = 'failed';
+			return;
+		}
+		revision = result.revision;
+		conflict = false;
+		notice = '';
+		if (result.blocked.length) {
+			blocked = result.blocked;
+			phase = 'blocked';
+			return;
+		}
+		blocked = [];
+		original = result.text;
+		dirty = false;
+		view?.setState(/** @type {NonNullable<typeof makeState>} */ (makeState)(result.text));
+		phase = 'ready';
+		await check();
+	}
+
+	/** Revient au fichier enregistré, en une étape que Ctrl+Z peut défaire. */
+	function revert() {
+		if (!view) return;
+		view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: original } });
+		notice = '';
+		view.focus();
+	}
+
+	/** @param {number | null} line */
+	function jump(line) {
+		if (!view || !line) return;
+		const at = view.state.doc.line(Math.min(line, view.state.doc.lines));
+		view.dispatch({ selection: { anchor: at.from }, scrollIntoView: true });
+		view.focus();
+	}
+
+	onMount(() => {
+		let cancelled = false;
+		(async () => {
+			const [{ basicSetup }, { EditorView, keymap }, { EditorState }, { indentWithTab }, cm] =
+				await Promise.all([
+					import('codemirror'),
+					import('@codemirror/view'),
+					import('@codemirror/state'),
+					import('@codemirror/commands'),
+					Promise.all([
+						import('@codemirror/lang-yaml'),
+						import('@codemirror/lint'),
+						import('@codemirror/language'),
+						import('@lezer/highlight')
+					])
+				]);
+			if (cancelled) return;
+			const [{ yaml }, lint, { HighlightStyle, indentUnit, syntaxHighlighting }, { tags }] = cm;
+			setDiagnostics = lint.setDiagnostics;
+
+			const style = HighlightStyle.define([
+				{ tag: tags.definition(tags.propertyName), color: 'var(--acc)' },
+				{ tag: tags.lineComment, color: 'var(--color-label)', fontStyle: 'italic' },
+				{ tag: tags.string, color: 'var(--color-green)' },
+				{ tag: tags.special(tags.string), color: 'var(--color-green)' },
+				{ tag: [tags.labelName, tags.typeName], color: 'var(--color-pink)' },
+				{ tag: [tags.separator, tags.meta], color: 'var(--color-label)' },
+				{ tag: tags.content, color: 'var(--color-bright)' }
+			]);
+
+			makeState = (doc) =>
+				EditorState.create({
+					doc,
+					extensions: [
+						basicSetup,
+						yaml(),
+						lint.lintGutter(),
+						indentUnit.of('  '),
+						EditorState.tabSize.of(2),
+						syntaxHighlighting(style),
+						keymap.of([
+							{ key: 'Mod-s', preventDefault: true, run: () => (save(), true) },
+							indentWithTab
+						]),
+						EditorView.contentAttributes.of({ 'aria-label': 'Fichier de configuration YAML' }),
+						EditorView.updateListener.of((update) => {
+							if (!update.docChanged) return;
+							dirty = update.state.doc.toString() !== original;
+							conflict = false;
+							scheduleCheck();
+						})
+					]
+				});
+			view = new EditorView({ parent: host, state: makeState('') });
+			await load();
+		})().catch(() => (phase = 'failed'));
+
+		/** @param {BeforeUnloadEvent} event */
+		const guard = (event) => {
+			if (dirty) event.preventDefault();
+		};
+		window.addEventListener('beforeunload', guard);
+		return () => {
+			cancelled = true;
+			clearTimeout(timer);
+			window.removeEventListener('beforeunload', guard);
+			view?.destroy();
+		};
+	});
+
+	// Une fiche de l'onglet API a écrit le fichier : sans modification en cours, on relit.
+	$effect(() => {
+		if (active && pageRevision !== untrack(() => revision) && phase === 'ready' && !dirty) load();
+	});
+
+	const status = $derived(
+		saving
+			? 'Enregistrement…'
+			: checking
+				? 'Vérification…'
+				: errors.length
+					? `${errors.length} erreur${errors.length > 1 ? 's' : ''}`
+					: dirty
+						? 'Valide, non enregistré'
+						: 'Valide, enregistré'
+	);
+</script>
+
+<div class="yaml">
+	<p class="intro">
+		Le fichier entier, commentaires compris. Chaque modification est vérifiée par le serveur, et
+		rien ne s'écrit tant qu'une ligne est en erreur. Les clés restent dans <code>.env</code> : ici,
+		seulement leurs références <code>${'{'}…{'}'}</code>. <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistre ;
+		<kbd>Échap</kbd> puis <kbd>Tab</kbd> quitte l'éditeur.
+	</p>
+
+	{#if phase === 'blocked'}
+		<Panel tag="CLÉS EN CLAIR" tagColor="var(--color-warn)">
+			<p class="text">
+				Le fichier contient des clés écrites en clair : il ne sera pas envoyé à cette page tant
+				qu'elles y restent. Ressaisis chacune dans l'onglet API, elle ira dans <code>.env</code>.
+			</p>
+			<ul class="issues">
+				{#each blocked as issue (issue.key)}
+					<li class="issue font-mono">
+						<span class="where">{issue.line ? `L${issue.line}` : '—'}</span>
+						<span>{issue.key}</span>
+					</li>
+				{/each}
+			</ul>
+		</Panel>
+	{:else if phase === 'failed'}
+		<Panel tag="FICHIER YAML" status="down" hasData={false}>
+			<p class="text">Lecture impossible.</p>
+		</Panel>
+	{/if}
+
+	<div class:hidden={phase === 'blocked' || phase === 'failed'}>
+		<Panel tag="FICHIER YAML">
+			{#snippet aside()}
+				<p
+					class="status font-mono"
+					class:bad={errors.length}
+					class:pending={dirty && !errors.length}
+					role="status"
+				>
+					{phase === 'loading' ? 'Chargement…' : status}
+				</p>
+			{/snippet}
+			<div class="editor" bind:this={host}></div>
+
+			{#if errors.length}
+				<ul class="issues" aria-label="Erreurs">
+					{#each errors as issue, i (`${issue.key}-${issue.line}-${i}`)}
+						<li>
+							<button
+								type="button"
+								class="issue jump font-mono"
+								disabled={!issue.line}
+								onclick={() => jump(issue.line)}
+							>
+								<span class="where">{issue.line ? `L${issue.line}` : '—'}</span>
+								<span class="key">{issue.key}</span>
+								<span class="what">{issue.message}</span>
+							</button>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+
+			<div class="foot">
+				<p class="notice font-mono" role="status">
+					{#if conflict}
+						Le fichier a changé ailleurs depuis son ouverture. RECHARGER reprend la version du
+						disque et abandonne tes modifications.
+					{:else}
+						{notice}
+					{/if}
+				</p>
+				<div class="cw-chain">
+					{#if conflict}
+						<button type="button" class="cmd cw-chain-item" onclick={load}>RECHARGER</button>
+					{/if}
+					<button
+						type="button"
+						class="cmd cw-chain-item"
+						disabled={!dirty || saving}
+						onclick={revert}>ANNULER LES MODIFICATIONS</button
+					>
+					<button
+						type="button"
+						class="cmd save cw-chain-item"
+						disabled={!dirty || saving || conflict || phase !== 'ready'}
+						onclick={save}>ENREGISTRER</button
+					>
+				</div>
+			</div>
+		</Panel>
+	</div>
+</div>
+
+<style>
+	.yaml {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+	}
+	.hidden {
+		display: none;
+	}
+	.intro {
+		max-width: 70ch;
+		margin: 0;
+		color: var(--color-ink);
+		font-size: 0.95rem;
+	}
+	.text {
+		margin: 0;
+		color: var(--color-ink);
+	}
+	code {
+		color: var(--acc);
+		font-family: var(--font-mono);
+		font-size: 0.85em;
+	}
+	kbd {
+		padding: 0 0.3em;
+		border: 1px solid var(--color-line);
+		color: var(--color-bright);
+		font-family: var(--font-mono);
+		font-size: 0.8em;
+	}
+	.status {
+		margin: 0;
+		color: var(--color-green);
+		font-size: 0.75rem;
+	}
+	.status.pending {
+		color: var(--color-warn);
+	}
+	.status.bad {
+		color: var(--color-red);
+	}
+	.editor {
+		height: max(22rem, calc(100dvh - 22rem));
+		border: 1px solid var(--color-line);
+		background: #000;
+	}
+	.editor :global(.cm-editor) {
+		height: 100%;
+		color: var(--color-bright);
+		font-size: 0.82rem;
+	}
+	.editor :global(.cm-editor.cm-focused) {
+		outline: 1px solid var(--acc);
+	}
+	.editor :global(.cm-scroller) {
+		font-family: var(--font-mono);
+		line-height: 1.55;
+	}
+	.editor :global(.cm-content) {
+		caret-color: var(--acc);
+	}
+	.editor :global(.cm-cursor) {
+		border-left-color: var(--acc);
+	}
+	.editor :global(.cm-gutters) {
+		border-right: 1px solid var(--color-line-soft);
+		background: #000;
+		color: var(--color-label);
+	}
+	.editor :global(.cm-activeLine),
+	.editor :global(.cm-activeLineGutter) {
+		background: rgb(255 255 255 / 0.05);
+	}
+	.editor :global(.cm-selectionBackground),
+	.editor :global(.cm-focused .cm-selectionBackground),
+	.editor :global(.cm-content ::selection) {
+		background: color-mix(in srgb, var(--acc) 30%, transparent) !important;
+	}
+	.editor :global(.cm-selectionMatch) {
+		background: rgb(255 255 255 / 0.1);
+	}
+	.editor :global(.cm-matchingBracket) {
+		outline: 1px solid var(--acc);
+		background: none;
+	}
+	.editor :global(.cm-foldPlaceholder) {
+		border: 1px solid var(--color-line);
+		background: #111;
+		color: var(--color-label);
+	}
+	.editor :global(.cm-lintRange-error) {
+		background-image: none;
+		text-decoration: underline wavy var(--color-red);
+		text-underline-offset: 3px;
+	}
+	.editor :global(.cm-tooltip),
+	.editor :global(.cm-panels) {
+		border: 1px solid var(--color-line);
+		background: #0a0a0a;
+		color: var(--color-bright);
+		font-family: var(--font-mono);
+	}
+	.editor :global(.cm-panels input),
+	.editor :global(.cm-panels button) {
+		min-height: 2rem;
+		border: 1px solid var(--color-line);
+		background: #000;
+		color: var(--color-bright);
+	}
+	.issues {
+		display: flex;
+		flex-direction: column;
+		max-height: 10rem;
+		margin: 0.6rem 0 0;
+		padding: 0;
+		overflow-y: auto;
+		list-style: none;
+	}
+	.issue {
+		display: flex;
+		align-items: baseline;
+		flex-wrap: wrap;
+		gap: 0.2rem 0.7rem;
+		width: 100%;
+		padding: 0.35rem 0.3rem;
+		color: var(--color-ink);
+		font-size: 0.75rem;
+		text-align: left;
+	}
+	.jump {
+		min-height: 2.2rem;
+	}
+	.jump:hover:not(:disabled) {
+		background: rgb(255 255 255 / 0.07);
+	}
+	.jump:disabled {
+		cursor: default;
+	}
+	.where {
+		min-width: 3.5ch;
+		color: var(--color-red);
+	}
+	.key {
+		color: var(--color-bright);
+	}
+	.foot {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 0.8rem;
+		margin-top: 0.8rem;
+	}
+	.notice {
+		flex: 1 1 20rem;
+		margin: 0;
+		color: var(--color-ink);
+		font-size: 0.75rem;
+	}
+	.cmd {
+		min-height: 2.2rem;
+		background: rgb(255 255 255 / 0.13);
+		color: var(--color-bright);
+		font-size: 0.72rem;
+	}
+	.cmd:hover:not(:disabled) {
+		background: rgb(255 255 255 / 0.2);
+		color: #fff;
+	}
+	.cmd:disabled {
+		opacity: 0.45;
+		cursor: default;
+	}
+	.save,
+	.save:hover:not(:disabled) {
+		background: var(--acc-fill);
+		color: #000;
+		font-weight: 700;
+	}
+	@media (pointer: coarse) {
+		.cmd,
+		.jump {
+			min-height: 44px;
+		}
+	}
+</style>

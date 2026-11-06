@@ -7,6 +7,7 @@
 	import Panel from '#lib/ui/Panel.svelte';
 	import ServiceForm from '#lib/ui/settings/ServiceForm.svelte';
 	import SourceForm from '#lib/ui/settings/SourceForm.svelte';
+	import YamlEditor from '#lib/ui/settings/YamlEditor.svelte';
 
 	let { data } = $props();
 
@@ -14,7 +15,9 @@
 		`${themeVars(data.appearance.theme)};${cardVars(data.appearance)};--glow:${data.appearance.glowLevel / 100}`
 	);
 
-	let tab = $state(/** @type {'sources' | 'services'} */ ('sources'));
+	let tab = $state(/** @type {'sources' | 'services' | 'yaml'} */ ('sources'));
+	/** L'éditeur YAML et son code ne se chargent qu'au premier passage sur son onglet. */
+	let yamlOpened = $state(false);
 	/** Une seule fiche ouverte à la fois : la page reste lisible. */
 	let opened = $state(/** @type {string | null} */ (null));
 	/** @param {string} id */
@@ -155,7 +158,20 @@
 					aria-pressed={tab === 'services'}
 					onclick={() => ((tab = 'services'), (opened = null))}>SERVICES · {serviceCount}</button
 				>
+				<button
+					type="button"
+					class="cmd cw-chain-item"
+					aria-pressed={tab === 'yaml'}
+					onclick={() => ((tab = 'yaml'), (opened = null), (yamlOpened = true))}>YAML</button
+				>
 			</div>
+
+			<!-- Une fois ouvert, l'éditeur reste monté : changer d'onglet ne perd pas ce qui est en cours. -->
+			{#if yamlOpened}
+				<div class:hidden={tab !== 'yaml'}>
+					<YamlEditor active={tab === 'yaml'} pageRevision={data.revision} />
+				</div>
+			{/if}
 
 			{#if tab === 'sources'}
 				<p class="intro">
@@ -202,7 +218,7 @@
 						</Panel>
 					{/each}
 				</div>
-			{:else}
+			{:else if tab === 'services'}
 				<p class="intro">
 					Les services de la carte Services. Chacun est surveillé à son adresse, sauf indication
 					contraire.
@@ -289,6 +305,9 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.75rem;
+	}
+	.hidden {
+		display: none;
 	}
 	.new {
 		width: min(40rem, 100%);

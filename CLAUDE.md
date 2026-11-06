@@ -57,9 +57,9 @@ src/
     api/widgets/[id]/+server.js   # données d'un widget (serveur → client)
     api/version/+server.js        # révision de la config (hot-reload côté navigateur)
     api/stream/+server.js         # SSE
-    settings/+page.svelte         # sources et services, derrière le mot de passe PREEMDESK_PASSWORD de `.env`
+    settings/+page.svelte         # sources, services et fichier YAML entier, derrière le mot de passe PREEMDESK_PASSWORD de `.env`
     api/config/+server.js         # écriture du YAML : disposition, apparence, ordre des services, nœuds non surveillés ou éteints, gravités, ajouts à la topologie, rien d'autre
-    api/settings/                 # session, sources (YAML + `.env`), test de connexion, services : tout exige une session
+    api/settings/                 # session, sources (YAML + `.env`), test de connexion, services, YAML entier : tout exige une session
     api/topology/+server.js       # ce que la détection propose d'ajouter à la topologie
 config/preemdesk.example.yaml     # exemple commenté (copié en preemdesk.yaml)
 docs/
@@ -128,6 +128,8 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   ouvrir le YAML, qui reste la source de vérité (principe 1) : elle le réécrit en gardant les commentaires. Un test de
   connexion par source. Une clé saisie va dans `.env`, référencée par `${NOM_VAR}` ; le navigateur n'en reçoit jamais la
   valeur, seulement « définie » ou non. Mot de passe `PREEMDESK_PASSWORD` dans `.env` : sans lui, la page reste coupée. Fait : `/settings`.
+  Onglet YAML : le fichier entier dans un éditeur, vérifié par le serveur à chaque frappe, écrit seulement sans erreur. Il refuse
+  ce qui ferait sortir une clé de `.env` : clé en clair, référence `${…}` nouvelle ou déplacée, nouvelle adresse pour une clé enregistrée.
 - **P3** — Mode édition : glisser-déposer, redimensionner, bibliothèque de widgets (dont `releases`
   en carte seule ou en onglet : la modularité est une des clés de l'interface),
   dispositions par résolution ; l'UI réécrit le YAML.

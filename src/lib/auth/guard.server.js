@@ -69,8 +69,9 @@ export function hasSession(cookies) {
  * @param {Request} request
  * @param {URL} url
  * @param {import('@sveltejs/kit').Cookies} cookies
+ * @param {{ maxBytes?: number }} [options]
  */
-export function requireSession(request, url, cookies) {
-	checkWriteRequest(request, url);
+export function requireSession(request, url, cookies, options) {
+	checkWriteRequest(request, url, options);
 	if (!hasSession(cookies)) error(401, 'Session expirée');
 }

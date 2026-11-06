@@ -16,6 +16,7 @@ import {
 	resolveForTest,
 	setEnvValues
 } from '#lib/config/sources-file.js';
+import { guardRawEdit, plainSecrets } from '#lib/config/raw-edit.js';
 import { readProbe, readProbeError } from '#lib/providers/probe.server.js';
 import { createNodePick, PICK_RELEASE_MS } from '#lib/fx/node-pick.js';
 import { baseNodeId } from '#lib/widgets/flow/overview.js';
@@ -3763,4 +3764,53 @@ test('le décodage du titre et le rythme du bandeau et des comètes se règlent'
 	assert.equal(paceVars(custom), '--ticker-pace:0.6;--comet-pace:1.6');
 	assert.equal(parseAppearance(new URLSearchParams('tickerSpeed=turbo')).tickerSpeed, 'normal');
 	assert.equal(parseAppearance(new URLSearchParams('decodeMs=99999')).decodeMs, 3000);
+});
+
+test("l'éditeur YAML refuse ce qui ferait sortir une clé de .env", () => {
+	const before = [
+		'title: Maison',
+		'providers:',
+		'  sonarr:',
+		'    url: http://sonarr.lan:8989',
+		'    key: ${SONARR_KEY}',
+		''
+	].join('\n');
+	const env = { SONARR_KEY: 'cle-de-sonarr' };
+	const keys = (/** @type {{ key: string }[]} */ list) => list.map(({ key }) => key);
+
+	// Un commentaire, un titre, une référence retirée : rien à redire.
+	assert.deepEqual(guardRawEdit(before, `# note\n${before.replace('Maison', 'Bureau')}`, env), []);
+	assert.deepEqual(guardRawEdit(before, before.replace(/ {4}key.*\n/, ''), env), []);
+
+	// Une référence déplacée afficherait la clé dans la page.
+	const moved = guardRawEdit(before, before.replace('title: Maison', 'title: ${SONARR_KEY}'), env);
+	assert.deepEqual(keys(moved), ['title']);
+	assert.equal(moved[0].line, 1);
+
+	// La même clé envoyée à une autre adresse.
+	const elsewhere = guardRawEdit(before, before.replace('sonarr.lan', 'ailleurs.example'), env);
+	assert.deepEqual(keys(elsewhere), ['providers.sonarr.url']);
+	assert.equal(elsewhere[0].line, 4);
+	// Changer de chemin sur la même machine est libre.
+	assert.deepEqual(guardRawEdit(before, before.replace(':8989', ':8989/sonarr'), env), []);
+
+	// Une clé en clair est refusée, et le message ne la recopie pas.
+	const plain = guardRawEdit(before, before.replace('${SONARR_KEY}', 'abc123secret'), env);
+	assert.deepEqual(keys(plain), ['providers.sonarr.key']);
+	assert.ok(!JSON.stringify(plain).includes('abc123secret'));
+
+	// Un YAML cassé ne révèle rien : la validation s'en charge.
+	assert.deepEqual(guardRawEdit(before, 'providers: [', env), []);
+});
+
+test("un fichier qui contient une clé en clair n'est pas envoyé à l'éditeur", () => {
+	const text =
+		'providers:\n  proxmox:\n    url: https://pve:8006\n    node: pve\n    token: root@pam!x=1\n';
+	const found = plainSecrets(text);
+	assert.deepEqual(
+		found.map(({ key, line }) => [key, line]),
+		[['providers.proxmox.token', 5]]
+	);
+	assert.ok(!JSON.stringify(found).includes('root@pam'));
+	assert.deepEqual(plainSecrets(text.replace('root@pam!x=1', '${PVE_TOKEN}')), []);
 });
