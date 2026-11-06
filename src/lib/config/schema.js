@@ -38,6 +38,9 @@ const Appearance = v.partial(
 		logoGlitch: range('logoGlitch'),
 		titleSeconds: range('titleSeconds'),
 		badgeSeconds: range('badgeSeconds'),
+		decodeMs: range('decodeMs'),
+		tickerSpeed: choice('tickerSpeed'),
+		cometSpeed: choice('cometSpeed'),
 		trafficRange: choice('trafficRange'),
 		terminalHide: v.pipe(
 			v.string(),

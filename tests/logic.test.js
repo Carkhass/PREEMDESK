@@ -41,6 +41,7 @@ import {
 	appearanceQuery,
 	appliedAppearance,
 	cardVars,
+	paceVars,
 	parseAppearance
 } from '#lib/theme/appearance.js';
 import { drawRetroScene, mix, sceneSize, sunBands } from '#lib/theme/retro-scene.js';
@@ -3748,4 +3749,18 @@ test("la suggestion ne retient qu'une vraie faute de frappe", () => {
 	assert.equal(closest('cardOpaciti', ['cardOpacity', 'cards']), 'cardOpacity');
 	assert.equal(closest('lava', ['oled', 'crt', 'neon', 'retro']), '');
 	assert.equal(editDistance('node', 'nodes'), 1);
+});
+
+test('le décodage du titre et le rythme du bandeau et des comètes se règlent', () => {
+	const shown = parseAppearance(new URLSearchParams(''));
+	assert.equal(shown.decodeMs, 900);
+	assert.equal(paceVars(shown), '--ticker-pace:1;--comet-pace:1');
+	const custom = parseAppearance(
+		new URLSearchParams('decodeMs=0&tickerSpeed=fast&cometSpeed=slow')
+	);
+	assert.equal(custom.decodeMs, 0);
+	// Plus rapide, l'animation dure moins longtemps.
+	assert.equal(paceVars(custom), '--ticker-pace:0.6;--comet-pace:1.6');
+	assert.equal(parseAppearance(new URLSearchParams('tickerSpeed=turbo')).tickerSpeed, 'normal');
+	assert.equal(parseAppearance(new URLSearchParams('decodeMs=99999')).decodeMs, 3000);
 });

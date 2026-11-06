@@ -81,6 +81,7 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
   (ex. détection Frigate → panneau caméras) ; 0.21 s à l'appui sur un de ses boutons.
 - pastilles d'état qui pulsent,
   curseur de terminal, bandeau NET//FEED défilant (45 s), comète qui visite tour à tour les courbes de la carte Charge 24 h.
+  Bandeau et comètes ont leur vitesse (`tickerSpeed`, `cometSpeed` : lent ×1.6, normal, rapide ×0.6 sur la durée).
 - Scanlines : overlay optionnel de lignes horizontales, sur tous les fonds, intensité 0–100 % (défaut 0).
 - Ouverture des réglages : un trait s'élargit depuis le bouton, la fenêtre se déroule, glitchs rouge/cyan
   à l'ouverture et à la fermeture (`holo-open` 0.34 s, `holo-close` 0.2 s).
@@ -107,7 +108,8 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
 - En-tête : à gauche, l'identité et les desks (où je suis) ; à droite, la recherche, les boutons et l'horloge.
   L'identité occupe la largeur de la première colonne, pour que les desks démarrent au bord de la deuxième. Le titre
   et le badge (ou le logo `brand`) s'y relaient : 12 s de titre, 4 s de badge par défaut (`titleSeconds`, 4–120 ;
-  `badgeSeconds`, 0–30), avec la coupure de signal du logo pour passage, et le titre se décode à chaque retour. Sans
+  `badgeSeconds`, 0–30), avec la coupure de signal du logo pour passage, et le titre se décode à chaque retour (`decodeMs`, 900 ms
+  à l'apparition, un peu moins aux retours ; 0 : il apparaît d'un coup). Sans
   animation (réglage, mode léger, mouvement réduit) ou à `badgeSeconds: 0`, le titre reste seul ; sans glitchs, le
   relais se fait d'un coup.
   Tout se centre sur une même hauteur, soulignée 0.75rem plus bas d'un liseré fin à l'accent. Le titre et l'horloge

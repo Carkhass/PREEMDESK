@@ -7,7 +7,7 @@
 	import { applySearch } from '#lib/fx/search.js';
 	import { startSlotDrag } from '#lib/fx/slot-drag.js';
 	import { createMockLive } from '#lib/live.svelte.js';
-	import { appliedAppearance, cardVars } from '#lib/theme/appearance.js';
+	import { appliedAppearance, cardVars, paceVars } from '#lib/theme/appearance.js';
 	import { themeVars } from '#lib/theme/themes.js';
 	import Background from '#lib/theme/Background.svelte';
 	import AlertTab from '#lib/ui/AlertTab.svelte';
@@ -1276,7 +1276,7 @@
 	}
 
 	const rootStyle = $derived(
-		`${themeVars(appearance.theme)};${cardVars(appearance)};--glow:${appearance.glowLevel / 100}`
+		`${themeVars(appearance.theme)};${cardVars(appearance)};${paceVars(appearance)};--glow:${appearance.glowLevel / 100}`
 	);
 	const sheetStyle = $derived(
 		table ? `--sheet-x:${table.x}px;--sheet-y:${table.y}px;--sheet-scale:${table.scale}` : ''
@@ -1414,6 +1414,7 @@
 				logoGlitch={appearance.glitches ? appearance.logoGlitch : 0}
 				titleSeconds={appearance.titleSeconds}
 				badgeSeconds={appearance.badgeSeconds}
+				decodeMs={appearance.decodeMs}
 				animations={appearance.animations && !calm}
 				bind:query
 				{searchCount}

@@ -49,7 +49,7 @@
 		gap: 3rem;
 		width: max-content;
 		white-space: nowrap;
-		animation: marquee 45s linear infinite;
+		animation: marquee calc(45s * var(--ticker-pace, 1)) linear infinite;
 	}
 	.ticker:hover .marquee {
 		animation-play-state: paused;

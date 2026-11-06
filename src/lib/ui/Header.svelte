@@ -14,6 +14,7 @@
 	 *   logoGlitch: number,
 	 *   titleSeconds?: number,
 	 *   badgeSeconds?: number,
+	 *   decodeMs?: number,
 	 *   animations: boolean,
 	 *   query: string,
 	 *   searchCount: number | null,
@@ -34,6 +35,7 @@
 		logoGlitch,
 		titleSeconds = 12,
 		badgeSeconds = 4,
+		decodeMs = 900,
 		animations,
 		query = $bindable(),
 		searchCount,
@@ -141,7 +143,10 @@
 		const tear = logoGlitch > 0;
 		const titleMs = titleSeconds * 1000;
 		const logoMs = badgeSeconds * 1000;
-		let stop = decode(text, 900, (value) => (decoded = value));
+		// Les retours du titre se décodent un peu plus vite que sa première apparition.
+		const decodeFor = (/** @type {number} */ ms) =>
+			ms > 0 ? decode(text, ms, (value) => (decoded = value)) : () => {};
+		let stop = decodeFor(decodeMs);
 		// Chaque minuteur quitte l'ensemble en se déclenchant : la boucle tourne des jours sans rien accumuler.
 		/** @type {Set<ReturnType<typeof setTimeout>>} */
 		const timers = new Set();
@@ -159,7 +164,7 @@
 				face = next;
 				if (next === 'title') {
 					stop();
-					stop = decode(text, 700, (value) => (decoded = value));
+					stop = decodeFor(Math.round(decodeMs * 0.78));
 				}
 			};
 			if (tear) {

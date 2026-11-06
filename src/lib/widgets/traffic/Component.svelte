@@ -223,10 +223,11 @@
 						{#each { length: COMET_DOTS } as _, i (i)}
 							<span
 								style="--size:{5 - (i * 3) / COMET_DOTS}px;--fade:{1 -
-									i / COMET_DOTS};animation-duration:{COMET_TURN_S *
-									comets.length}s;animation-delay:{(turn * COMET_TURN_S - i * COMET_GAP_S).toFixed(
-									3
-								)}s"
+									i / COMET_DOTS};animation-duration:calc({COMET_TURN_S *
+									comets.length}s * var(--comet-pace, 1));animation-delay:calc({(
+									turn * COMET_TURN_S -
+									i * COMET_GAP_S
+								).toFixed(3)}s * var(--comet-pace, 1))"
 							></span>
 						{/each}
 					</div>

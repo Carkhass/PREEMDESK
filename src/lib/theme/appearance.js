@@ -18,6 +18,9 @@ import { isWallpaperName } from './wallpaper.js';
  * @property {number} logoGlitch
  * @property {number} titleSeconds Durée d'affichage du titre avant le relais du badge.
  * @property {number} badgeSeconds Durée d'affichage du badge ; 0 : le titre reste seul.
+ * @property {number} decodeMs Durée du décodage du titre, en millisecondes ; 0 : il apparaît d'un coup.
+ * @property {'slow' | 'normal' | 'fast'} tickerSpeed Vitesse du bandeau NET//FEED.
+ * @property {'slow' | 'normal' | 'fast'} cometSpeed Vitesse des comètes de la carte Charge.
  * @property {'1h' | '12h' | '24h' | '1w' | '1m' | '1y'} trafficRange
  * @property {string} terminalHide Sources du terminal masquées, séparées par des virgules.
  * @property {'permanent' | 'state'} effects
@@ -56,6 +59,9 @@ export const DEFAULTS = {
 	logoGlitch: 50,
 	titleSeconds: 12,
 	badgeSeconds: 4,
+	decodeMs: 900,
+	tickerSpeed: 'normal',
+	cometSpeed: 'normal',
 	trafficRange: '24h',
 	terminalHide: '',
 	effects: 'permanent',
@@ -89,7 +95,9 @@ export const CHOICES = {
 	refreshRate: ['fast', 'normal', 'eco'],
 	metricStyle: ['bars', 'chart'],
 	gaugeStyle: ['segments', 'neon'],
-	effects: ['permanent', 'state']
+	effects: ['permanent', 'state'],
+	tickerSpeed: ['slow', 'normal', 'fast'],
+	cometSpeed: ['slow', 'normal', 'fast']
 };
 
 /** @type {Record<string, [number, number]>} */
@@ -101,7 +109,8 @@ export const RANGES = {
 	artifacts: [0, 100],
 	logoGlitch: [0, 100],
 	titleSeconds: [4, 120],
-	badgeSeconds: [0, 30]
+	badgeSeconds: [0, 30],
+	decodeMs: [0, 3000]
 };
 
 /** Options en texte libre, et ce qu'elles acceptent. @type {Record<string, (raw: string) => boolean>} */
@@ -185,6 +194,17 @@ export function cardVars({ background, cards, cardOpacity }) {
 		return `--card-bg:rgba(14,12,26,${(opacity * 0.8).toFixed(2)});--card-blur:blur(14px) saturate(160%)`;
 	}
 	return `--card-bg:rgba(0,0,0,${opacity});--card-blur:none`;
+}
+
+/** Multiplie la durée d'une animation qui défile : plus lent, elle dure plus longtemps. @type {Record<string, number>} */
+const PACES = { slow: 1.6, normal: 1, fast: 0.6 };
+
+/**
+ * Variables CSS du rythme des animations qui défilent.
+ * @param {Appearance} appearance
+ */
+export function paceVars({ tickerSpeed, cometSpeed }) {
+	return `--ticker-pace:${PACES[tickerSpeed] ?? 1};--comet-pace:${PACES[cometSpeed] ?? 1}`;
 }
 
 /** Multiplie l'intervalle de chaque carte. @type {Record<string, number>} */

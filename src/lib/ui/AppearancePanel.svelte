@@ -111,7 +111,17 @@
 						['chart', 'graphiques']
 					]
 				},
-				{ kind: 'toggle', key: 'ticker', label: 'Bandeau NET//FEED' }
+				{ kind: 'toggle', key: 'ticker', label: 'Bandeau NET//FEED' },
+				{
+					kind: 'choice',
+					key: 'tickerSpeed',
+					label: 'Vitesse du bandeau',
+					options: [
+						['slow', 'lent'],
+						['normal', 'normal'],
+						['fast', 'rapide']
+					]
+				}
 			]
 		},
 		{
@@ -176,6 +186,26 @@
 					step: 1,
 					unit: 's',
 					zero: 'jamais'
+				},
+				{
+					kind: 'range',
+					key: 'decodeMs',
+					label: 'Décodage du titre',
+					min: 0,
+					max: 3000,
+					step: 100,
+					unit: 'ms',
+					zero: 'aucun'
+				},
+				{
+					kind: 'choice',
+					key: 'cometSpeed',
+					label: 'Comètes de Charge',
+					options: [
+						['slow', 'lentes'],
+						['normal', 'normales'],
+						['fast', 'rapides']
+					]
 				}
 			]
 		},
