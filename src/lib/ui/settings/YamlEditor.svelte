@@ -164,11 +164,18 @@
 						import('@codemirror/lang-yaml'),
 						import('@codemirror/lint'),
 						import('@codemirror/language'),
-						import('@lezer/highlight')
+						import('@lezer/highlight'),
+						import('./yaml-help.js')
 					])
 				]);
 			if (cancelled) return;
-			const [{ yaml }, lint, { HighlightStyle, indentUnit, syntaxHighlighting }, { tags }] = cm;
+			const [
+				{ yaml },
+				lint,
+				{ HighlightStyle, indentUnit, syntaxHighlighting },
+				{ tags },
+				{ yamlHelp }
+			] = cm;
 			setDiagnostics = lint.setDiagnostics;
 
 			const style = HighlightStyle.define([
@@ -187,6 +194,7 @@
 					extensions: [
 						basicSetup,
 						yaml(),
+						yamlHelp,
 						lint.lintGutter(),
 						indentUnit.of('  '),
 						EditorState.tabSize.of(2),
@@ -243,8 +251,9 @@
 	<p class="intro">
 		Le fichier entier, commentaires compris. Chaque modification est vérifiée par le serveur, et
 		rien ne s'écrit tant qu'une ligne est en erreur. Les clés restent dans <code>.env</code> : ici,
-		seulement leurs références <code>${'{'}…{'}'}</code>. <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistre ;
-		<kbd>Échap</kbd> puis <kbd>Tab</kbd> quitte l'éditeur.
+		seulement leurs références <code>${'{'}…{'}'}</code>. Survole une clé pour savoir ce qu'elle
+		règle ; <kbd>Ctrl</kbd>+<kbd>Espace</kbd> propose les clés ou les valeurs possibles.
+		<kbd>Ctrl</kbd>+<kbd>S</kbd> enregistre ; <kbd>Échap</kbd> puis <kbd>Tab</kbd> quitte l'éditeur.
 	</p>
 
 	{#if phase === 'blocked'}
@@ -434,6 +443,40 @@
 		background: #0a0a0a;
 		color: var(--color-bright);
 		font-family: var(--font-mono);
+	}
+	.editor :global(.cm-keydoc) {
+		display: flex;
+		flex-direction: column;
+		gap: 0.3rem;
+		max-width: min(32rem, 80vw);
+		padding: 0.55rem 0.7rem;
+		font-size: 0.75rem;
+		line-height: 1.45;
+	}
+	.editor :global(.cm-keydoc p) {
+		margin: 0;
+	}
+	.editor :global(.cm-keydoc-path) {
+		color: var(--acc);
+	}
+	.editor :global(.cm-keydoc-text) {
+		color: var(--color-bright);
+		font-family: var(--font-display);
+		font-size: 0.9rem;
+	}
+	.editor :global(.cm-keydoc-facts),
+	.editor :global(.cm-keydoc-choices) {
+		color: var(--color-label);
+	}
+	.editor :global(.cm-tooltip-autocomplete ul li[aria-selected]) {
+		background: color-mix(in srgb, var(--acc) 30%, transparent);
+		color: var(--color-bright);
+	}
+	.editor :global(.cm-completionInfo) {
+		max-width: 22rem;
+		padding: 0.4rem 0.6rem;
+		font-family: var(--font-display);
+		font-size: 0.85rem;
 	}
 	.editor :global(.cm-panels input),
 	.editor :global(.cm-panels button) {

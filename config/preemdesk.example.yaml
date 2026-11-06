@@ -1,5 +1,6 @@
 # Preemdesk — exemple de configuration (copier en preemdesk.yaml)
 # Les secrets restent dans .env et s'écrivent ${NOM_VARIABLE}.
+# Réglages > YAML : survoler une clé affiche son rôle, ses valeurs et son défaut ; Ctrl+Espace les propose.
 
 title: MY//HOMELAB
 # logo: /mon-logo.png        # image à la place de PREEMDESK : adresse, ou fichier de static/
@@ -29,11 +30,13 @@ appearance:
   effects: permanent      # permanent | state : logo calme tant qu'aucun incident n'est signalé
   ticker: true            # bandeau NET//FEED en bas de l'écran
   tickerSpeed: normal     # slow | normal | fast
-  lightMode: false       # petite machine : le mouvement s'arrête, pas les données ; les anomalies clignotent
-  animations: true
-  glitches: true
-  glow: true
-  glowLevel: 100    # intensité du glow, de 10 à 200 %
+  lightMode: false        # petite machine : le mouvement s'arrête, pas les données ; les anomalies clignotent
+  animations: true        # le réglage « réduire les animations » du système prime
+  glitches: true          # glitchs du logo et des titres
+  glow: true              # halo lumineux
+  glowLevel: 100          # intensité du halo, 10–200 %
+  servicesXl: false       # tuiles de la carte Services en grand, avec leur métrique
+  cameras: true           # false : la carte Caméras n'affiche aucune image
   # Effets de l'alerte critique
   alertEcg: true          # tracé d'électrocardiogramme sous l'en-tête
   alertEdges: true        # bords de l'écran qui rougissent
@@ -102,6 +105,9 @@ services:
 # Sur un nœud, docker.<tunnel>.clients affiche qui passe par ce tunnel.
 # views  : acces, entrant, sortant, stockage, maison (déduites de kind par défaut).
 topology:
+  # note: texte libre affiché avec la topologie
+  # unwatched: [cams]       # nœuds qui ne sont plus surveillés : ni anomalie, ni trait rouge
+  # switchedOff: [nas]      # nœuds éteints exprès : gris au lieu du rouge
   nodes:
     - { id: internet, kind: internet, name: INTERNET }
     - { id: tunnel, kind: tunnel, name: CLOUDFLARE, status: "check:Tunnel Cloudflare", metric: cloudflare.routes }

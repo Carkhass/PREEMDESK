@@ -1,0 +1,287 @@
+import { DEFAULTS } from '#lib/theme/appearance.js';
+import { ConfigSchema } from './schema.js';
+
+/**
+ * Ce que veut dire chaque clé du YAML, pour l'aide de l'éditeur des réglages. Le texte dit le rôle ;
+ * les valeurs permises, les bornes et le défaut viennent du schéma, et restent donc à jour.
+ * Dans un chemin, `*` est un élément de liste ; `layout` vaut pour `layouts.desktop`,
+ * `layouts.wide`, chaque desk de `layouts.desks` et son `wide`.
+ */
+const DOCS = /** @type {Record<string, string>} */ ({
+	title: "Titre du tableau, dans l'en-tête et l'onglet du navigateur.",
+	logo: "Image à la place du logo PREEMDESK : une adresse http(s), ou le chemin d'un fichier de static/.",
+	locale: 'Langue des dates et des nombres, au format BCP 47 (fr-FR, en-GB…).',
+	appearance: "Apparence et effets. Le panneau d'apparence écrit ici ; une clé absente prend sa valeur par défaut.",
+	'appearance.theme': "Couleurs de l'interface : jaune, cyan, rose, signature (dégradé) ou synthwave.",
+	'appearance.background':
+		'Fond de la page : oled (noir), crt, neon, retro (soleil et horizon), logo, ou custom (image à soi).',
+	'appearance.wallpaper':
+		"Image du fond custom, ajoutée depuis le panneau d'apparence et rangée dans config/wallpapers/. Vide : aucune.",
+	'appearance.horizon': 'Horizon du fond retro : mountains (massifs), city (skyline) ou bay (ville entre deux massifs).',
+	'appearance.cards': 'Matière des cartes : holo (reflet holographique) ou glass (verre dépoli).',
+	'appearance.cardOpacity':
+		'Opacité des cartes, en %. Sous 85, les libellés passent sous le contraste 4.5:1 sur le soleil rétro.',
+	'appearance.scanlines': "Lignes de balayage façon écran cathodique, en %. 0 : aucune.",
+	'appearance.glowLevel': 'Intensité du halo lumineux, en %.',
+	'appearance.scale': "Taille de toute l'interface, en %.",
+	'appearance.artifacts': 'Fréquence des artefacts autour du logo, en %.',
+	'appearance.logoGlitch': 'Fréquence des rafales de glitch du logo, en %.',
+	'appearance.titleSeconds': "Le titre et le badge se relaient dans l'en-tête : durée du titre, en secondes.",
+	'appearance.badgeSeconds': 'Durée du badge, en secondes. 0 : le titre reste seul.',
+	'appearance.decodeMs': "Durée du décodage du titre, en millisecondes. 0 : il apparaît d'un coup.",
+	'appearance.tickerSpeed': 'Vitesse du bandeau NET//FEED : slow, normal ou fast.',
+	'appearance.cometSpeed': 'Vitesse des comètes de la carte Charge : slow, normal ou fast.',
+	'appearance.trafficRange': 'Période des courbes de la carte Charge : 1h, 12h, 24h, 1w (semaine), 1m (mois), 1y (an).',
+	'appearance.terminalHide':
+		'Sources masquées dans le terminal, séparées par des virgules sans espace (ex. ping,frigate).',
+	'appearance.serviceSort':
+		'Ordre de la carte Services : status (alertes en tête), config (ordre du fichier), name, ou custom (voir serviceOrder).',
+	'appearance.refreshRate':
+		'Rythme de rafraîchissement : fast (2 fois plus souvent), normal, ou eco (3 fois moins souvent).',
+	'appearance.metricStyle': 'Mesures du nœud en barres (bars) ou en courbes (chart).',
+	'appearance.gaugeStyle': 'Jauges crantées (segments) ou barres néon (neon).',
+	'appearance.effects': "permanent : effets toujours actifs. state : logo calme tant qu'aucun incident n'est signalé.",
+	'appearance.ticker': "Bandeau NET//FEED en bas de l'écran.",
+	'appearance.lightMode':
+		"Mode léger pour petite machine : le mouvement s'arrête, pas les données ; une anomalie clignote.",
+	'appearance.animations': "Animations de l'interface. Le réglage « réduire les animations » du système prime.",
+	'appearance.glitches': 'Glitchs du logo et des titres.',
+	'appearance.glow': 'Halo lumineux autour des éléments.',
+	'appearance.servicesXl': 'Tuiles de la carte Services en grand, avec leur métrique.',
+	'appearance.cameras': "Images des caméras. false : la carte Caméras n'affiche rien.",
+	'appearance.alertEcg': "Alerte critique : tracé d'électrocardiogramme sous l'en-tête.",
+	'appearance.alertEdges': "Alerte critique : les bords de l'écran rougissent.",
+	'appearance.alertBeacon': 'Alerte critique : faisceaux de gyrophare.',
+	'appearance.alertBreach': "Alerte critique : cible, balayage et fragments d'intrusion.",
+	'appearance.alertSlow': 'Alerte critique : rythme deux fois plus lent.',
+	'appearance.alertSound': "Alerte critique : bip à l'apparition (le navigateur exige un clic préalable).",
+	'appearance.logoStyle': "Ancien réglage du fond logo, retiré : sans effet, il peut s'effacer.",
+
+	providers:
+		"Les sources de données, appelées par le serveur. Une clé s'écrit ${NOM_VARIABLE} et sa valeur va dans .env ; l'onglet API s'en charge.",
+	'providers.*.url': 'Adresse de la source, avec http:// ou https:// et le port.',
+	'providers.*.key': "Clé d'API, en référence ${NOM_VARIABLE} vers .env.",
+	'providers.*.login': 'Identifiants au format utilisateur!motdepasse, en référence ${NOM_VARIABLE} vers .env.',
+	'providers.*.insecure': 'true : accepte un certificat auto-signé.',
+	'providers.*.href': "Adresse à ouvrir dans le navigateur, si elle diffère de celle qu'appelle le serveur.",
+	'providers.*.severity':
+		'Gravité des alertes de cette source : critique (onglet ALERTE), alerte (carte Alertes) ou info (journal).',
+	'providers.proxmox': 'Nœud, invités, stockage et charge. Un jeton en lecture seule suffit (rôle PVEAuditor).',
+	'providers.proxmox.node': 'Nom du nœud Proxmox à afficher.',
+	'providers.proxmox.token': 'Jeton au format utilisateur@pam!nom=valeur, en référence ${PVE_TOKEN} vers .env.',
+	'providers.proxmox.storages': 'Volumes à afficher dans la carte Stockage. Absent : tous.',
+	'providers.sensors': 'Températures du CPU et des disques, par Node Exporter (voir docs/sondes.md).',
+	'providers.sensors.url': 'Adresse des métriques de Node Exporter, en /metrics.',
+	'providers.sonarr': 'Séries, sorties et calendrier.',
+	'providers.radarr': 'Films, sorties et calendrier.',
+	'providers.overseerr': 'Requêtes en attente.',
+	'providers.audiobookshelf': 'Livres audio.',
+	'providers.tautulli': 'Flux Plex en cours et historique.',
+	'providers.qbittorrent': 'Torrents, et ceux qui sont bloqués.',
+	'providers.adguard': 'Requêtes DNS et blocages.',
+	'providers.cloudflare': 'État du tunnel et de ses routes. Un jeton en lecture seule suffit.',
+	'providers.cloudflare.account': 'Identifiant du compte Cloudflare, en référence vers .env.',
+	'providers.cloudflare.tunnel': 'Identifiant du tunnel, en référence vers .env.',
+	'providers.portainer': 'Conteneurs Docker et leurs débits.',
+	'providers.portainer.ignore': "Conteneurs à ignorer : ceux qu'on arrête exprès.",
+	'providers.frigate': 'Caméras et détections. Les images passent par Preemdesk, jamais en direct.',
+	'providers.caddy': "Débits par service. Son point de métriques (option per_host), jamais son API d'administration.",
+	'providers.caddy.url': 'Adresse des métriques de Caddy, en /metrics.',
+
+	services: 'La carte Services : des sections, chacune avec ses services.',
+	'services.*.group': 'Nom de la section.',
+	'services.*.items': 'Les services de la section.',
+	'services.*.items.*.name': 'Nom affiché, et identité du service pour serviceOrder et les liens de la topologie.',
+	'services.*.items.*.mono': 'Initiales de la tuile, 2 à 4 caractères.',
+	'services.*.items.*.href': "Adresse qu'ouvre un clic sur la tuile. Sans ping, c'est elle qui est surveillée.",
+	'services.*.items.*.meta': 'Petite ligne de texte sous le nom.',
+	'services.*.items.*.ping': 'Adresse à surveiller, si elle diffère de href. false : pas de surveillance.',
+	'services.*.items.*.metric':
+		"Mesure affichée sur la tuile : radarr.wanted, sonarr.series, qbittorrent.torrents, plex.streams… (liste en tête de la section services de l'exemple).",
+	'services.*.items.*.severity': 'Gravité quand le service tombe : critique, alerte ou info.',
+	'services.*.items.*.container': 'Conteneur Docker qui fait tourner ce service, quand son nom ne suffit pas à le trouver.',
+	'services.*.items.*.guest': 'Invité Proxmox (numéro ou nom) qui fait tourner ce service.',
+	serviceOrder:
+		"Ordre « custom » de la carte Services, écrit par son crayon. Les services qu'il ne cite pas viennent après.",
+
+	topology: 'Graphe commun aux cartes FLUX et TOPOLOGIE. Absent : il est détecté depuis les sources.',
+	'topology.note': 'Note libre, affichée avec la topologie.',
+	'topology.unwatched': 'Nœuds qui ne sont plus surveillés : ni anomalie, ni trait rouge.',
+	'topology.switchedOff': 'Nœuds éteints exprès : ils passent en gris au lieu du rouge.',
+	'topology.nodes': 'Les machines et services du graphe.',
+	'topology.nodes.*.id': 'Identifiant du nœud, que visent les liens.',
+	'topology.nodes.*.kind': 'Nature du nœud, qui fixe son icône et ses vues.',
+	'topology.nodes.*.name': 'Nom affiché.',
+	'topology.nodes.*.label': 'Seconde ligne, sous le nom.',
+	'topology.nodes.*.status':
+		'État du nœud : service:Nom (section services), check:Nom (carte réseau), guest:ID ou container:Nom.',
+	'topology.nodes.*.guest': "Numéro de l'invité Proxmox que représente ce nœud : état, adresse et charge en viennent.",
+	'topology.nodes.*.ip': 'Adresse, pour une machine sans agent invité ou hors de Proxmox.',
+	'topology.nodes.*.metric': 'Mesure affichée sur le nœud, ex. docker.<tunnel>.clients.',
+	'topology.nodes.*.volume': "Volume Proxmox dont l'occupation s'affiche.",
+	'topology.links': 'Les liens entre nœuds.',
+	'topology.links.*.from': "Départ : id d'un nœud, « host » ou numéro d'un invité.",
+	'topology.links.*.to': "Arrivée : id d'un nœud, « host » ou numéro d'un invité.",
+	'topology.links.*.kind': 'Nature du lien, qui fixe son trait et ses vues.',
+	'topology.links.*.label': 'Texte sur le lien.',
+	'topology.links.*.metric':
+		'Débit mesuré : caddy.total, caddy.host.<nom>, caddy.target, docker.<conteneur>.down ou .up, qbittorrent.down, plex.lan… Sans mesure, le trait reste fin.',
+	'topology.links.*.views': 'Vues où le lien apparaît. Absent : déduites de kind.',
+
+	layouts:
+		'Disposition des cartes, modifiable depuis le tableau en mode édition : Preemdesk réécrit alors ce fichier.',
+	'layouts.desktop': 'Le premier desk, en écran de bureau.',
+	'layouts.wide': 'Disposition dès 2400 px de large. Absent : celle de bureau.',
+	'layouts.mobile': "Sous 1180 px, les cartes s'empilent dans cet ordre.",
+	'layouts.mobile.widgets': "Types de cartes, dans l'ordre de la pile.",
+	'layouts.desks': "Les desks après le premier ; on passe de l'un à l'autre en glissant.",
+	'layout.id': 'Identifiant du desk : minuscules, chiffres et tirets.',
+	'layout.name': 'Nom du desk, dans le sélecteur.',
+	'layout.columns': 'Largeur de chaque colonne : en rem, ou 1fr pour partager la place restante.',
+	'layout.wide': 'Disposition de ce desk dès 2400 px de large.',
+	'layout.widgets': 'Les cartes du desk.',
+	'layout.widgets.*.type': 'Type de carte.',
+	'layout.widgets.*.col': 'Colonne, à partir de 1.',
+	'layout.widgets.*.row': 'bottom : la carte passe dans la rangée du bas.',
+	'layout.widgets.*.span': 'Largeur en colonnes. Au-delà de 1, la carte passe en bas du tableau.',
+	'layout.widgets.*.grow': 'Part de la hauteur libre que prend la carte, face aux autres extensibles.',
+	'layout.widgets.*.height': 'Hauteur en cases de la grille. Absent : la carte suit son contenu.',
+	'layout.widgets.*.beside': 'true : à côté de la carte précédente, sur la même rangée.',
+	'layout.widgets.*.id': 'Identité de la carte, quand le même type revient plusieurs fois.',
+	'layout.widgets.*.tabs': "Carte à onglets : les cartes qu'elle contient, dans l'ordre.",
+	'layout.widgets.*.refresh': 'Rafraîchissement de la carte, en secondes.',
+	'layout.widgets.*.options': 'Réglages propres au type de carte.',
+	'layout.widgets.*.options.stalledTorrentDays': 'Alertes : un torrent bloqué depuis plus de N jours est signalé. 30 par défaut.',
+	'layout.widgets.*.options.diskPercent': 'Alertes : un disque plein au-delà de ce % est signalé. 90 par défaut.',
+	'layout.widgets.*.options.diskCriticalPercent': "Alertes : au-delà de ce %, l'alerte devient critique. 97 par défaut.",
+	'layout.widgets.*.options.cams': 'Caméras : noms des caméras Frigate à afficher. Vide : toutes.'
+});
+
+/**
+ * Le chemin tel que l'écrit DOCS : chaque disposition de `layouts` devient `layout`.
+ * @param {string[]} path
+ */
+export function canonical(path) {
+	const [root, which, ...rest] = path;
+	if (root !== 'layouts') return path;
+	if (which === 'desks' && rest[0] === '*') {
+		const inner = rest.slice(1);
+		return inner[0] === 'wide' && inner.length > 1 ? ['layout', ...inner.slice(1)] : ['layout', ...inner];
+	}
+	if ((which === 'desktop' || which === 'wide') && rest.length) return ['layout', ...rest];
+	return path;
+}
+
+/** @param {string[]} path */
+function docOf(path) {
+	const parts = canonical(path);
+	const exact = DOCS[parts.join('.')];
+	if (exact) return exact;
+	// Les clés communes aux sources : `providers.*.url`.
+	if (parts[0] === 'providers' && parts.length === 3) return DOCS[`providers.*.${parts[2]}`];
+	return undefined;
+}
+
+/** Retire les enveloppes `optional` et garde leur valeur par défaut. @param {any} schema */
+function unwrap(schema) {
+	let current = schema;
+	let fallback;
+	while (current?.wrapped && /optional|nullable|nullish/.test(current.type)) {
+		if (current.default !== undefined && typeof current.default !== 'function') fallback = current.default;
+		current = current.wrapped;
+	}
+	return { schema: current, fallback };
+}
+
+/**
+ * Le schéma d'un chemin, `*` passant dans les listes.
+ * @param {string[]} path
+ */
+function schemaOf(path) {
+	let { schema, fallback } = unwrap(ConfigSchema);
+	for (const key of path) {
+		if (!schema) return { schema: undefined, fallback: undefined };
+		/** @type {any} */
+		let next;
+		if (schema.entries) next = schema.entries[key];
+		else if (schema.type === 'array') next = schema.item;
+		else if (schema.type === 'record') next = schema.value;
+		({ schema, fallback } = unwrap(next));
+	}
+	return { schema, fallback };
+}
+
+/** @param {any} schema */
+function choicesOf(schema) {
+	if (!schema) return [];
+	if (schema.type === 'picklist') return schema.options.map(String);
+	if (schema.type === 'boolean') return ['true', 'false'];
+	if (schema.type === 'literal') return [String(schema.literal)];
+	if (schema.type === 'union') return schema.options.flatMap(choicesOf);
+	return [];
+}
+
+/** @type {Record<string, string>} */
+const KINDS = {
+	string: 'texte',
+	number: 'nombre',
+	boolean: 'true ou false',
+	array: 'liste',
+	object: 'bloc',
+	strict_object: 'bloc',
+	loose_object: 'bloc',
+	record: 'bloc',
+	picklist: 'choix',
+	union: 'au choix',
+	literal: 'valeur fixe'
+};
+
+/**
+ * Tout ce que l'éditeur peut dire d'une clé.
+ * @param {string[]} path
+ * @returns {{ path: string, text: string | undefined, kind: string | undefined, choices: string[], range: [number, number] | null, fallback: string | null } | null}
+ */
+export function describeKey(path) {
+	const { schema, fallback } = schemaOf(path);
+	const text = docOf(path);
+	if (!schema && !text) return null;
+	const steps = /** @type {any[]} */ (schema?.pipe ?? []);
+	const low = steps.find((step) => step.type === 'min_value')?.requirement;
+	const high = steps.find((step) => step.type === 'max_value')?.requirement;
+	const appearance = path[0] === 'appearance' && path.length === 2 ? DEFAULTS[/** @type {keyof typeof DEFAULTS} */ (path[1])] : undefined;
+	const byDefault = appearance ?? fallback;
+	return {
+		path: path.join('.'),
+		text,
+		kind: schema ? KINDS[schema.type] : undefined,
+		choices: choicesOf(schema),
+		range: low !== undefined && high !== undefined ? [low, high] : null,
+		fallback:
+			byDefault === undefined || (typeof byDefault === 'object' && byDefault !== null)
+				? null
+				: byDefault === ''
+					? '(vide)'
+					: String(byDefault)
+	};
+}
+
+/**
+ * Les clés possibles dans un bloc, pour la complétion.
+ * @param {string[]} path
+ * @returns {{ key: string, text: string | undefined }[]}
+ */
+export function keysAt(path) {
+	const { schema } = schemaOf(path);
+	const fromSchema = schema?.entries ? Object.keys(schema.entries) : [];
+	// Les options de carte ne sont pas dans le schéma : elles viennent de DOCS.
+	const prefix = `${canonical(path).join('.')}.`;
+	const fromDocs = Object.keys(DOCS)
+		.filter((name) => name.startsWith(prefix) && !name.slice(prefix.length).includes('.'))
+		.map((name) => name.slice(prefix.length));
+	return [...new Set([...fromSchema, ...fromDocs])]
+		.filter((key) => key !== 'logoStyle')
+		.map((key) => ({ key, text: docOf([...path, key]) }));
+}
+
+/** Toutes les clés documentées, pour vérifier qu'aucune ne manque. */
+export const documentedKeys = () => Object.keys(DOCS);

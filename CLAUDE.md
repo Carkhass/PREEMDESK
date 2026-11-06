@@ -129,7 +129,8 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   connexion par source. Une clé saisie va dans `.env`, référencée par `${NOM_VAR}` ; le navigateur n'en reçoit jamais la
   valeur, seulement « définie » ou non. Mot de passe `PREEMDESK_PASSWORD` dans `.env` : sans lui, la page reste coupée. Fait : `/settings`.
   Onglet YAML : le fichier entier dans un éditeur, vérifié par le serveur à chaque frappe, écrit seulement sans erreur. Il refuse
-  ce qui ferait sortir une clé de `.env` : clé en clair, référence `${…}` nouvelle ou déplacée, nouvelle adresse pour une clé enregistrée.
+  ce qui ferait sortir une clé de `.env` : clé en clair, référence `${…}` nouvelle ou déplacée, nouvelle adresse pour une clé enregistrée. Survoler une clé
+  affiche son rôle, ses valeurs et son défaut ; Ctrl+Espace propose clés et valeurs (`src/lib/config/key-docs.js`).
 - **P3** — Mode édition : glisser-déposer, redimensionner, bibliothèque de widgets (dont `releases`
   en carte seule ou en onglet : la modularité est une des clés de l'interface),
   dispositions par résolution ; l'UI réécrit le YAML.
@@ -191,6 +192,9 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
 - Petits commits clairs ; ne jamais committer `config/preemdesk.yaml` ni `.env`.
 - Une nouvelle option de réglage rejoint le compartiment de son sujet dans le panneau, ou en ouvre un adapté.
 - Tests `node:test` pour la logique pure (config, règles d'alertes, formatage).
+- Chaque réglage ajouté, retiré, renommé ou changé (valeurs, bornes, défaut, effet) met à jour, dans le même commit, sa
+  description dans `src/lib/config/key-docs.js` et son commentaire dans `config/preemdesk.example.yaml`. Deux tests signalent
+  une clé sans description et une description sans clé ; le reste (texte périmé, options de carte hors schéma) se vérifie à la main.
 - Tokens d'API **en lecture seule** quand le service le permet (Proxmox : rôle `PVEAuditor`).
 - Exposition : LAN uniquement par défaut (via Caddy) ; si exposé, derrière Cloudflare Access. Seuls les réglages
   des sources demandent un mot de passe : quiconque atteint le tableau de bord voit les images des caméras et peut

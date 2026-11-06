@@ -17,6 +17,9 @@ import {
 	setEnvValues
 } from '#lib/config/sources-file.js';
 import { guardRawEdit, plainSecrets } from '#lib/config/raw-edit.js';
+import { describeKey, documentedKeys, keysAt } from '#lib/config/key-docs.js';
+import { locate, pathAt } from '#lib/config/yaml-path.js';
+import { ConfigSchema } from '#lib/config/schema.js';
 import { readProbe, readProbeError } from '#lib/providers/probe.server.js';
 import { createNodePick, PICK_RELEASE_MS } from '#lib/fx/node-pick.js';
 import { baseNodeId } from '#lib/widgets/flow/overview.js';
@@ -3813,4 +3816,89 @@ test("un fichier qui contient une clé en clair n'est pas envoyé à l'éditeur"
 	);
 	assert.ok(!JSON.stringify(found).includes('root@pam'));
 	assert.deepEqual(plainSecrets(text.replace('root@pam!x=1', '${PVE_TOKEN}')), []);
+});
+
+test("l'éditeur YAML retrouve la clé sous le curseur, en blocs comme entre accolades", () => {
+	const text = [
+		'appearance:',
+		'  theme: signature   # commentaire',
+		'providers:',
+		'  sonarr: { url: http://h:8989, key: "${SONARR_KEY}" }',
+		'layouts:',
+		'  desktop:',
+		'    widgets:',
+		'      - { type: alerts, col: 3, options: { diskPercent: 90 } }',
+		'      - type: node',
+		'        col: 1',
+		'  mobile:',
+		'    widgets: [node, alerts]',
+		''
+	].join('\n');
+	/** @param {string} needle @param {number} [shift] */
+	const at = (needle, shift = 1) => pathAt(text, text.indexOf(needle) + shift)?.path.join('.');
+	assert.equal(at('theme'), 'appearance.theme');
+	assert.equal(at('signature'), 'appearance.theme');
+	assert.equal(at('key:'), 'providers.sonarr.key');
+	assert.equal(at('diskPercent'), 'layouts.desktop.widgets.*.options.diskPercent');
+	assert.equal(at('col: 1'), 'layouts.desktop.widgets.*.col');
+	assert.equal(at('alerts]'), 'layouts.mobile.widgets.*');
+	assert.equal(pathAt(text, text.indexOf('commentaire') + 2), null);
+
+	// En cours de frappe : la clé commencée et le bloc qui la contient.
+	const typing = 'appearance:\n  theme: signature\n  car';
+	assert.deepEqual(locate(typing, typing.length), {
+		container: ['appearance'],
+		slot: 'key',
+		key: null,
+		partial: 'car',
+		from: typing.length - 3
+	});
+	const value = 'appearance:\n  theme: syn';
+	assert.equal(locate(value, value.length).key, 'theme');
+	assert.equal(locate(value, value.length).partial, 'syn');
+});
+
+test('chaque clé du schéma a sa description, avec bornes, choix et défaut', () => {
+	/** @type {string[]} */
+	const missing = [];
+	/** @param {any} schema @param {string[]} path */
+	const walk = (schema, path) => {
+		let current = schema;
+		while (current?.wrapped) current = current.wrapped;
+		if (path.length && !describeKey(path)?.text) missing.push(path.join('.'));
+		if (current?.entries) {
+			for (const [key, child] of Object.entries(current.entries)) walk(child, [...path, key]);
+		} else if (current?.type === 'array' && current.item?.entries) {
+			for (const [key, child] of Object.entries(current.item.entries)) {
+				walk(child, [...path, '*', key]);
+			}
+		}
+	};
+	walk(ConfigSchema, []);
+	assert.deepEqual(missing, []);
+
+	const opacity = describeKey(['appearance', 'cardOpacity']);
+	assert.deepEqual(opacity?.range, [30, 100]);
+	assert.equal(opacity?.fallback, '85');
+	assert.ok(describeKey(['appearance', 'theme'])?.choices.includes('synthwave'));
+	assert.ok(
+		describeKey(['layouts', 'desks', '*', 'widgets', '*', 'type'])?.choices.includes('node')
+	);
+	assert.equal(describeKey(['providers', 'radarr', 'url'])?.text?.startsWith('Adresse'), true);
+	assert.ok(
+		keysAt(['layouts', 'desktop', 'widgets', '*', 'options']).some(({ key }) => key === 'cams')
+	);
+	assert.ok(!keysAt(['appearance']).some(({ key }) => key === 'logoStyle'));
+});
+
+test('chaque description vise une clé qui existe encore dans le schéma', () => {
+	const orphans = documentedKeys().filter((name) => {
+		const parts = name.split('.');
+		// Les options de carte ne sont pas dans le schéma ; les clés communes aux sources se vérifient ailleurs.
+		if (parts.includes('options') && parts.at(-1) !== 'options') return false;
+		if (parts[0] === 'providers' && parts[1] === '*') return false;
+		const path = parts[0] === 'layout' ? ['layouts', 'desks', '*', ...parts.slice(1)] : parts;
+		return describeKey(path)?.kind === undefined;
+	});
+	assert.deepEqual(orphans, []);
 });
