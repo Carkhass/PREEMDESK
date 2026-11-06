@@ -111,7 +111,7 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
   animation (réglage, mode léger, mouvement réduit) ou à `badgeSeconds: 0`, le titre reste seul ; sans glitchs, le
   relais se fait d'un coup.
   Tout se centre sur une même hauteur, soulignée 0.75rem plus bas d'un liseré fin à l'accent. Le titre et l'horloge
-  font 2.2rem ; le badge 3.5rem, la hauteur du titre et de sa ligne de version réunis. La recherche se replie en `>_` et s'ouvre au clic, avec `/` ou Ctrl+K. Le centre reste vide : l'onglet
+  font 2.2rem ; le badge 3.5rem, la hauteur du titre et de sa ligne de version réunis (moins sur écran bas, voir Grille). La recherche se replie en `>_` et s'ouvre au clic, avec `/` ou Ctrl+K. Le centre reste vide : l'onglet
   d'alerte y tombe sans rien couvrir. Sous 1180 px, les lignes s'empilent.
 - Desktop : 3 colonnes `24rem | 1fr | 26rem`, hauteur `100vh` moins en-tête et bandeau, gap 1rem.
 - Taille racine : 16 px (1080p) · 14 px (≤1700 px de large ou ≤1050 px de haut) ·
@@ -130,6 +130,13 @@ rien (AGRANDIR, ORDRE, durée d'un graphique) gardent le filet de `cw-card-actio
 
 Toutes les colonnes partagent la même case de hauteur (`--cell`), calculée pour que l'écran en contienne un nombre exact. Une
 carte réglée fait un nombre de cases ; les autres s'arrondissent à la case supérieure (`calc-size`, Chrome et Edge).
+
+En desktop, la page ne défile pas. Si les cartes ne tiennent pas, la case rétrécit jusqu'à la moitié de sa taille : les
+hauteurs réglées deviennent des proportions, et chaque carte s'adapte, puis défile en dernier recours. La grille garde la plus
+grande case qui donne la page la plus basse : une colonne sans hauteur réglée ne rétrécit pas avec les cases.
+Écran bas (≥ 1181 px de large, ≤ 820 px de haut, ex. 1366×768, 1280×720) : densité serrée. Cartes à 0.7rem × 1rem de marge
+intérieure et 0.5rem d'écart, cartes qui remplissent leur colonne à 9rem minimum au lieu de 12, anneaux du nœud à 5.6rem,
+en-tête à sa taille d'avant (titre et horloge 1.75rem, badge 3rem).
 
 ## Glow
 

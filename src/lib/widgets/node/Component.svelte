@@ -164,6 +164,17 @@
 		border-radius: 50%;
 		text-align: center;
 	}
+	/* Écran bas : des anneaux plus petits, pour que la page tienne sans défiler. */
+	@media (min-width: 1181px) and (max-height: 820px) {
+		.gauge {
+			width: 5.6rem;
+			height: 5.6rem;
+		}
+		.gauge-in {
+			width: 4.6rem;
+			height: 4.6rem;
+		}
+	}
 	/* Les anneaux suivent la hauteur imposée à la carte. */
 	@container card (min-height: 1px) {
 		.gauge {

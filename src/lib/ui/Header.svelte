@@ -588,6 +588,16 @@
 			min-height: 44px;
 		}
 	}
+	/* Écran bas : l'en-tête reprend sa taille d'avant, chaque pixel va aux cartes. */
+	@media (min-width: 1181px) and (max-height: 820px) {
+		.identity {
+			--badge-height: 3rem;
+		}
+		.title,
+		.time {
+			font-size: 1.75rem;
+		}
+	}
 	@media (max-width: 1180px) {
 		/* Sous cette largeur, les colonnes s'empilent : la disposition se règle depuis un écran large. */
 		.edit {

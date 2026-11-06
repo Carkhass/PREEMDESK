@@ -411,7 +411,11 @@
 	/** La machine choisie d'un clic, la même dans Topologie et dans Flux. */
 	let pickedNode = $state(/** @type {string | null} */ (null));
 	const nodePick = createNodePick((id) => (pickedNode = id));
-	const MIN_CELL_RATIO = 0.75;
+	/**
+	 * Jusqu'où une case peut rétrécir pour que la page tienne sans défiler : sur un écran bas (1366×768,
+	 * 1280×720), les hauteurs réglées deviennent des proportions, et chaque carte s'adapte à la sienne.
+	 */
+	const MIN_CELL_RATIO = 0.5;
 	const TABLE_MARGIN_REM = 0.75;
 
 	/**
@@ -501,24 +505,32 @@
 		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
 		const target = CELL_REM * rem;
 		const scale = sheetScale();
+		// Arrondie à l'entier inférieur : une demi-case de trop ferait défiler la page d'un pixel.
 		const available = steadyHeight(
 			steadyRoom,
-			innerHeight -
-				(desk.getBoundingClientRect().top - sheet.getBoundingClientRect().top) / scale -
-				parseFloat(getComputedStyle(shell).paddingBottom) -
-				(sheet.offsetHeight - shell.offsetHeight)
+			Math.floor(
+				innerHeight -
+					(desk.getBoundingClientRect().top - sheet.getBoundingClientRect().top) / scale -
+					parseFloat(getComputedStyle(shell).paddingBottom) -
+					(sheet.offsetHeight - shell.offsetHeight)
+			)
 		);
 		steadyRoom = available;
 		let next = gridCell(available, target, rem);
+		// La plus grande case qui donne la page la plus basse : une colonne sans hauteur réglée ne
+		// rétrécit pas avec les cases, et les écraser ailleurs ne gagnerait rien.
+		let best = { cell: next, height: Infinity };
 		for (let tries = 0; tries < MAX_CELL_TRIES; tries += 1) {
 			desk.style.setProperty('--cell', `${next}px`);
 			const height = desk.getBoundingClientRect().height / scale;
-			if (height <= available + 1) break;
-			const tighter = (available + rem) / Math.ceil((height + rem) / next - 0.01);
-			if (tighter < target * MIN_CELL_RATIO) break;
-			next = tighter;
+			if (height < best.height - 1) best = { cell: next, height };
+			if (height <= available) break;
+			const floor = target * MIN_CELL_RATIO;
+			if (next <= floor) break;
+			next = Math.max(floor, (available + rem) / Math.ceil((height + rem) / next - 0.01));
 		}
-		cells[currentId] = next;
+		desk.style.setProperty('--cell', `${best.cell}px`);
+		cells[currentId] = best.cell;
 		// Mesuré depuis le desk, pas depuis l'en-tête : pendant un glissement, le desk qui arrive est encore
 		// à côté, et l'écart avec l'en-tête vaudrait toute une page.
 		const second = desk.querySelector('[data-col="2"]');
@@ -1858,6 +1870,14 @@
 	}
 	.bottom.single {
 		grid-template-columns: minmax(0, 1fr);
+	}
+
+	/* Écran bas : les cartes qui remplissent leur colonne descendent plus bas avant de défiler. */
+	@media (min-width: 1181px) and (max-height: 820px) {
+		.slot.fill,
+		.row.fill {
+			min-height: 9rem;
+		}
 	}
 
 	/* Hauteur imposée, en cases de la grille partagée (--cell). Le dernier rem rattrape l'écart entre deux cartes : un empilement de

@@ -162,6 +162,14 @@
 	}
 }
 
+/* Écran bas (1366×768, 1280×720) : la page doit tenir sans défiler, les cartes se serrent. */
+@media (min-width: 1181px) and (max-height: 820px) {
+	.cw-panel {
+		gap: 0.5rem;
+		padding: 0.7rem 1rem;
+	}
+}
+
 /* Étiquette de titre, coupée en diagonale à droite. */
 @utility cw-tag {
 	display: inline-flex;
