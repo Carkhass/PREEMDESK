@@ -1,0 +1,96 @@
+# Catalogue de cartes
+
+Liste des cartes de la bibliothèque (mode édition, P3) : celles qui existent, celles à ouvrir à d'autres services, et celles
+à fabriquer. Brainstorm de nov. 2026, à reprendre au fil des besoins.
+
+## Méthode
+
+- **Une carte par fonction, pas par service.** « Lecture en cours » sert à Plex comme à Jellyfin, « filtrage DNS » à AdGuard
+  comme à Pi-hole. Chaque carte a plusieurs sources, choisies dans la config : un nouveau service demande une source, pas
+  une carte (principe 7, rien de propre à un homelab).
+- **Chaque source** : appelée côté serveur, jeton en lecture seule quand le service le permet, test de connexion dans les
+  réglages, état `offline` propre en cas d'erreur.
+- **Chaque carte de service** est aussi un raccourci : son titre ouvre le service (voir « Cartes raccourcis » dans CLAUDE.md).
+
+Priorités : **★★★** présent dans la plupart des homelabs, **★★** courant, **★** de niche ou coûteux.
+
+## Existantes
+
+`node`, `guests`, `storage`, `counters`, `services`, `traffic`, `flow`, `topology`, `plex-now`, `cameras`, `terminal`,
+`alerts`, `network`, `calendar`, `releases`, `ticker`, `tabs`.
+
+## À ouvrir à d'autres sources
+
+| Carte | Sources actuelles | Sources à ajouter | Priorité |
+|---|---|---|---|
+| `plex-now` → lecture en cours | Tautulli | Jellyfin, Emby, Plex direct | ★★★ |
+| `node`, `guests`, `storage` → hyperviseur et NAS | Proxmox | Unraid, TrueNAS, Synology DSM, OpenMediaVault | ★★★ |
+| `network` → filtrage DNS | AdGuard | Pi-hole, Technitium | ★★★ |
+| téléchargements | qBittorrent | Transmission, Deluge, SABnzbd, NZBGet | ★★★ |
+| `counters`, `calendar`, `releases` | Radarr, Sonarr, Lidarr, Audiobookshelf | Readarr, Jellyseerr | ★★ |
+| `cameras` | Frigate | Scrypted, Blue Iris | ★ |
+
+## À fabriquer
+
+### Infra et supervision
+
+| Carte | Contenu | Sources | Priorité |
+|---|---|---|---|
+| Disponibilité | historique haut/bas par service, temps de réponse | Uptime Kuma | ★★★ |
+| Conteneurs | liste, état, CPU et RAM | Portainer, API Docker, Dockge | ★★★ |
+| Mises à jour | images en retard, versions | What's Up Docker, Diun | ★★★ |
+| Sauvegardes | dernière réussie, âge, taille ; alerte au-delà de N jours | Proxmox Backup Server, Duplicati, Restic | ★★ |
+| Santé des disques | SMART, températures | Scrutiny | ★★ |
+| Onduleur | charge, autonomie, état secteur | NUT | ★★ |
+| Métriques système | machine hors hyperviseur | Glances, Netdata | ★ |
+
+### Réseau et accès
+
+| Carte | Contenu | Sources | Priorité |
+|---|---|---|---|
+| Débit Internet | derniers tests, tendance | Speedtest Tracker | ★★★ |
+| Accès distant | pairs connectés, trafic | Tailscale, wg-easy | ★★ |
+| Reverse proxy | hôtes, certificats et expiration | Nginx Proxy Manager, Traefik (Caddy : déjà dans `flow`) | ★★ |
+| Routeur et pare-feu | débit WAN, clients | UniFi, OPNsense, pfSense | ★★ |
+| Sécurité | IP bannies, tentatives de connexion | CrowdSec, Authentik, Authelia | ★ |
+
+### Médias
+
+| Carte | Contenu | Sources | Priorité |
+|---|---|---|---|
+| Demandes | en attente, récentes (le total est déjà dans `counters`) | Overseerr, Jellyseerr | ★★★ |
+| Photos | photos, vidéos, espace utilisé | Immich | ★★ |
+| Indexeurs | santé des indexeurs | Prowlarr | ★★ |
+| Sous-titres | manquants | Bazarr | ★ |
+| Musique et livres | écoute ou lecture en cours | Navidrome, Kavita, Komga | ★ |
+
+### Maison
+
+| Carte | Contenu | Sources | Priorité |
+|---|---|---|---|
+| Home Assistant | entités choisies dans la config (températures, portes, consommation), lecture seule | Home Assistant | ★★★ |
+| Zigbee | appareils hors ligne, piles faibles | Zigbee2MQTT | ★ |
+
+### Documents et outils
+
+| Carte | Contenu | Sources | Priorité |
+|---|---|---|---|
+| Nextcloud | espace utilisé, utilisateurs actifs | Nextcloud | ★★ |
+| Paperless | documents en attente | Paperless-ngx | ★★ |
+| Forge Git | dépôts, activité, actions en échec | Gitea, Forgejo | ★ |
+
+### Génériques
+
+| Carte | Contenu | Sources | Priorité |
+|---|---|---|---|
+| Météo | conditions et prévisions | Open-Meteo (sans clé) | ★★★ |
+| Liens | favoris par groupe, pour ce qui n'a pas d'API | config | ★★ |
+| Flux RSS | derniers articles | Miniflux, FreshRSS, flux brut | ★★ |
+| Carte générée | n'importe quelle API JSON, champs choisis dans le YAML | config | ★ |
+
+## Ordre proposé
+
+1. Ouvrir les quatre cartes ★★★ existantes : lecture en cours, hyperviseur et NAS, filtrage DNS, téléchargements. Ce sont
+   celles qu'un nouvel utilisateur cherche en premier, et elles ne fonctionnent aujourd'hui qu'avec une source chacune.
+2. Disponibilité, Conteneurs, Mises à jour, Météo.
+3. Le reste, selon les demandes.

@@ -170,7 +170,8 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   Tautulli, sur PVE-DELL ouvre Proxmox. Dans Services, chaque socle (Proxmox, Portainer…) mène à son gestionnaire, par son
   nom ou une petite icône, sans rendre tout le socle cliquable. Nouvel onglet par défaut, lightbox avec le navigateur intégré.
   L'adresse vient de la config ; le lien se signale (icône ↗, survol, focus) et garde une cible de 44 px.
-- **Catalogue de widgets** — Dresser la liste des services les plus utilisés sur les homelabs et fabriquer leurs cartes.
+- **Catalogue de widgets** — Fabriquer les cartes des services les plus utilisés sur les homelabs : liste et priorités dans
+  `docs/catalogue.md`.
 - **Carte générée** — Pouvoir créer une carte pour tout service ajouté à la main, depuis le YAML ou les réglages. À voir si
   c'est réalisable.
 - **Fond rétro animé** — Une grille qui défile doucement, des éléments sur les côtés. Mis de côté : l'interface est déjà
