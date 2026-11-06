@@ -138,7 +138,7 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
 - **Après P3** — Vrai terminal (xterm.js, SSH côté serveur) : widget à part, désactivé par
   défaut, cibles déclarées en config, clés côté serveur, authentification obligatoire.
 - **P4** — Fond rétro refait façon wallpaper synthwave (fait). Wallpaper PREEMDESK (fond « logo », fait).
-  Une police complète dans le style du logo reste à créer. Version mobile alignée, « mode kiosque » pour petit écran dédié.
+  Version mobile alignée.
 - **Avant P5** — Audit de rapidité et de consommation (CPU, mémoire, réseau), desktop et mobile,
   y compris sur petite machine (type Raspberry Pi), serveur comme navigateur. Mode léger
   dans les réglages (`lightMode`), qui retire ce qui consomme le plus (fonds animés, halos, glitchs) : le mouvement s'arrête,
@@ -166,6 +166,10 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   terminal, sans jamais les exécuter lui-même. Modèle au choix : local (Docker), cloud gratuit, ou abonnement de l'utilisateur.
   Tempérament cyberpunk réglable, sympa sans en faire trop : « Choom, ton conteneur XXX fait un trait plat, j'ai un p'tit
   correctif preem pour toi si tu veux. »
+- **Cartes raccourcis** — Une carte dédiée à un service ouvre son interface : un clic sur le titre de PLEX // NOW ouvre
+  Tautulli, sur PVE-DELL ouvre Proxmox. Dans Services, chaque socle (Proxmox, Portainer…) mène à son gestionnaire, par son
+  nom ou une petite icône, sans rendre tout le socle cliquable. Nouvel onglet par défaut, lightbox avec le navigateur intégré.
+  L'adresse vient de la config ; le lien se signale (icône ↗, survol, focus) et garde une cible de 44 px.
 - **Catalogue de widgets** — Dresser la liste des services les plus utilisés sur les homelabs et fabriquer leurs cartes.
 - **Carte générée** — Pouvoir créer une carte pour tout service ajouté à la main, depuis le YAML ou les réglages. À voir si
   c'est réalisable.
@@ -173,6 +177,10 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   chargée, et le mouvement ajouterait du bruit visuel.
 - **Mode e-ink** — Pour liseuse ou écran à encre : noir et blanc franc, sans dégradé ni transparence ni animation,
   rafraîchissement lent et complet de la page. À valider sur un vrai écran.
+- **Mode kiosque** — Pour un petit écran dédié : sans boutons ni recherche, figé sur un desk ou qui les fait défiler.
+  À regarder avant la publication.
+- **Police du logo** — Une police complète dans le style du logo. Tout au fond du tiroir : à reprendre quand la
+  génération de polices saura tenir un dessin régulier.
 
 ## Conventions
 
