@@ -110,8 +110,8 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
   `badgeSeconds`, 0–30), avec la coupure de signal du logo pour passage, et le titre se décode à chaque retour. Sans
   animation (réglage, mode léger, mouvement réduit) ou à `badgeSeconds: 0`, le titre reste seul ; sans glitchs, le
   relais se fait d'un coup.
-  Tout se pose sur une même ligne, soulignée 0.75rem plus bas d'un liseré fin à l'accent ; l'horloge reprend la taille
-  du titre. La recherche se replie en `>_` et s'ouvre au clic, avec `/` ou Ctrl+K. Le centre reste vide : l'onglet
+  Tout se centre sur une même hauteur, soulignée 0.75rem plus bas d'un liseré fin à l'accent. Le titre et l'horloge
+  font 2.2rem ; le badge 3.5rem, la hauteur du titre et de sa ligne de version réunis. La recherche se replie en `>_` et s'ouvre au clic, avec `/` ou Ctrl+K. Le centre reste vide : l'onglet
   d'alerte y tombe sans rien couvrir. Sous 1180 px, les lignes s'empilent.
 - Desktop : 3 colonnes `24rem | 1fr | 26rem`, hauteur `100vh` moins en-tête et bandeau, gap 1rem.
 - Taille racine : 16 px (1080p) · 14 px (≤1700 px de large ou ≤1050 px de haut) ·

@@ -224,7 +224,7 @@
 
 <svelte:window onkeydown={jackIn} />
 
-<header class="head flex flex-wrap items-end gap-x-4 gap-y-3">
+<header class="head flex flex-wrap items-center gap-x-4 gap-y-3">
 	<div class="identity relative" style={identityStyle}>
 		<!-- Les deux faces occupent la même case : la plus large donne sa taille, rien ne bouge au relais. -->
 		<div class="logo-glitch slot" bind:this={logoBlock}>
@@ -237,7 +237,7 @@
 			</div>
 			<div class="face title-face min-w-0" class:off={face !== 'title'}>
 				<h1
-					class="cw-fill-text title m-0 text-[1.75rem] leading-none font-bold tracking-[.16em]"
+					class="cw-fill-text title m-0 text-[2.2rem] leading-none font-bold tracking-[.16em]"
 					aria-label={title}
 				>
 					{logo}
@@ -334,8 +334,8 @@
 	</div>
 
 	<div class="clock-block min-w-36 text-right">
-		<!-- Le reflet du bloc titre : même grande ligne, même petite ligne, posées sur le même rail. -->
-		<div class="time cw-fill-text font-mono text-[1.75rem] leading-none font-medium">
+		<!-- Le reflet du bloc titre : même grande ligne, même petite ligne, centrées sur la même hauteur. -->
+		<div class="time cw-fill-text font-mono text-[2.2rem] leading-none font-medium">
 			{clock ?? '--:--:--'}
 		</div>
 		<div class="cw-label mt-1 min-h-[1em]">{date}</div>
@@ -346,15 +346,15 @@
 	.brand {
 		flex: none;
 		width: auto;
-		max-width: 14rem;
-		height: 3rem;
+		max-width: 18rem;
+		height: var(--badge-height);
 		object-fit: contain;
 		object-position: left bottom;
 	}
-	/* Une seule case pour deux faces, posées sur le rail : seule l'une se voit à la fois. */
+	/* Une seule case pour deux faces, centrées l'une sur l'autre : seule l'une se voit à la fois. */
 	.slot {
 		display: grid;
-		align-items: end;
+		align-items: center;
 		min-width: 0;
 	}
 	.face {
@@ -379,7 +379,7 @@
 	}
 	/* Le badge prend la hauteur du titre et de sa ligne de version réunis : le relais ne fait rien bouger. */
 	.identity {
-		--badge-height: 3rem;
+		--badge-height: 3.5rem;
 		max-width: 100%;
 		min-width: 0;
 	}
@@ -602,10 +602,6 @@
 		.search-chain,
 		.actions {
 			order: 1;
-		}
-		/* Les lignes s'empilent : chacune se centre. */
-		.head {
-			align-items: center;
 		}
 		.search-chain {
 			flex: 1 1 60%;
