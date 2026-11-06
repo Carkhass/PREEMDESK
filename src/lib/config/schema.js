@@ -8,6 +8,12 @@ const range = (/** @type {string} */ key) =>
 	v.pipe(v.number(), v.minValue(RANGES[key][0]), v.maxValue(RANGES[key][1]));
 const choice = (/** @type {string} */ key) => v.picklist(CHOICES[key]);
 const Severity = v.optional(v.picklist(['critique', 'alerte', 'info']));
+// `v.url()` accepte « hote:8006 » (le schéma serait « hote: ») : on exige http ou https.
+const Http = v.pipe(
+	v.string(),
+	v.url(),
+	v.regex(/^https?:\/\//i, 'attendu une adresse qui commence par http:// ou https://')
+);
 
 const Appearance = v.partial(
 	v.strictObject({
@@ -33,7 +39,10 @@ const Appearance = v.partial(
 		titleSeconds: range('titleSeconds'),
 		badgeSeconds: range('badgeSeconds'),
 		trafficRange: choice('trafficRange'),
-		terminalHide: v.pipe(v.string(), v.regex(/^[\p{L},]*$/u)),
+		terminalHide: v.pipe(
+			v.string(),
+			v.regex(/^[\p{L},]*$/u, 'noms de sources séparés par des virgules, sans espace')
+		),
 		serviceSort: choice('serviceSort'),
 		refreshRate: choice('refreshRate'),
 		metricStyle: choice('metricStyle'),
@@ -56,17 +65,16 @@ const Appearance = v.partial(
 );
 
 const Proxmox = v.object({
-	url: v.pipe(v.string(), v.url()),
+	url: Http,
 	node: v.pipe(v.string(), v.nonEmpty()),
 	token: v.pipe(v.string(), v.nonEmpty()),
 	insecure: v.optional(v.boolean(), false),
-	href: v.optional(v.pipe(v.string(), v.url())),
+	href: v.optional(Http),
 	// Volumes à afficher, tous par défaut.
 	storages: v.optional(v.array(v.string())),
 	severity: Severity
 });
 
-const Http = v.pipe(v.string(), v.url());
 const Secret = v.pipe(v.string(), v.nonEmpty());
 const KeyedService = v.object({ url: Http, key: Secret, severity: Severity });
 const LoginService = v.object({ url: Http, login: Secret, severity: Severity });
@@ -74,10 +82,10 @@ const LoginService = v.object({ url: Http, login: Secret, severity: Severity });
 const Service = v.object({
 	name: v.pipe(v.string(), v.nonEmpty()),
 	mono: v.optional(v.string()),
-	href: v.pipe(v.string(), v.url()),
+	href: Http,
 	meta: v.optional(v.string()),
 	// `false` : pas de surveillance. Par défaut, c'est `href` qui est testé.
-	ping: v.optional(v.union([v.pipe(v.string(), v.url()), v.literal(false)])),
+	ping: v.optional(v.union([Http, v.literal(false)])),
 	metric: v.optional(v.string()),
 	severity: Severity,
 	// Ce qui fait tourner ce service, quand le nom et l'adresse ne suffisent pas à le trouver.
@@ -85,7 +93,10 @@ const Service = v.object({
 	guest: v.optional(v.union([v.string(), v.number()]))
 });
 
-const DeskId = v.pipe(v.string(), v.regex(/^[a-z0-9-]{1,32}$/));
+const DeskId = v.pipe(
+	v.string(),
+	v.regex(/^[a-z0-9-]{1,32}$/, 'minuscules, chiffres et tirets, 32 caractères au plus')
+);
 const DeskName = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(24));
 const TabList = v.pipe(v.array(v.picklist(TAB_TYPES)), v.minLength(1));
 
@@ -168,7 +179,12 @@ const Layout = v.object({
 export const ConfigSchema = v.object({
 	title: v.optional(v.string(), 'Preemdesk'),
 	// Image à la place du logo : adresse, ou chemin d'un fichier de `static/`.
-	logo: v.optional(v.pipe(v.string(), v.regex(/^(https?:\/\/|\/)/))),
+	logo: v.optional(
+		v.pipe(
+			v.string(),
+			v.regex(/^(https?:\/\/|\/)/, 'attendu une adresse http(s) ou un chemin qui commence par /')
+		)
+	),
 	locale: v.optional(v.string(), 'fr-FR'),
 	appearance: v.optional(Appearance, {}),
 	providers: v.optional(

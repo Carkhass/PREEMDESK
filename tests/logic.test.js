@@ -70,6 +70,7 @@ import {
 } from '#lib/widgets/layout.js';
 import { interpolate } from '#lib/config/interpolate.js';
 import { parseConfigText } from '#lib/config/parse.js';
+import { closest, editDistance } from '#lib/config/explain.js';
 import { EditsSchema } from '#lib/config/schema.js';
 import { applyMetrics, pingState } from '#lib/providers/http-ping.js';
 import { lineSource, visibleLines } from '#lib/widgets/terminal/sources.js';
@@ -3676,4 +3677,75 @@ test('le titre et le badge se relaient selon des durées réglables, bornées', 
 	const wild = parseAppearance(new URLSearchParams('titleSeconds=1&badgeSeconds=900'));
 	assert.equal(wild.titleSeconds, 4);
 	assert.equal(wild.badgeSeconds, 30);
+});
+
+test('une erreur de config se lit sans connaître valibot, et ne recopie jamais la valeur', () => {
+	const base = [
+		'title: T',
+		'providers:',
+		'  proxmox: { url: "https://pve:8006", node: pve, token: "${PVE}" }',
+		'appearance:',
+		'  cardOpacity: 85',
+		'layouts:',
+		'  desktop:',
+		'    columns: [1fr]',
+		'    widgets:',
+		'      - { type: node, col: 1 }',
+		''
+	].join('\n');
+	const env = { PVE: 'jeton-secret' };
+	/** @param {string} text @param {Record<string, string>} [vars] */
+	const first = (text, vars = env) => parseConfigText(text, vars).errors[0];
+
+	assert.deepEqual(parseConfigText(base, env).errors, []);
+	const typo = first(base.replace('cardOpacity: 85', 'cardOpaciti: 85'));
+	assert.equal(typo.line, 5);
+	assert.equal(typo.message, 'clé inconnue. Vouliez-vous dire « cardOpacity » ?');
+	assert.equal(
+		first(base.replace('cardOpacity: 85', 'cardOpacity: 300')).message,
+		'hors limites : attendu entre 30 et 100'
+	);
+	assert.equal(
+		first(base.replace('cardOpacity: 85', 'cardOpacity: beaucoup')).message,
+		'attendu un nombre, trouvé du texte'
+	);
+	assert.match(
+		first(base.replace('cardOpacity: 85', 'background: retr')).message,
+		/^choix inconnu : attendu oled, .*custom\. Vouliez-vous dire « retro » \?$/
+	);
+	assert.equal(first('title: T\n').message, 'clé obligatoire manquante');
+	// « hote:8006 » passe pour une adresse aux yeux de valibot ; pas aux nôtres.
+	assert.match(first(base.replace('https://pve:8006', 'pve:8006')).message, /http:\/\//);
+	// Les messages écrits dans le schéma restent tels quels.
+	assert.match(
+		first(base.replace('cardOpacity: 85', 'wallpaper: "A B.JPG"')).message,
+		/^nom de fichier/
+	);
+
+	// Variable absente : une seule erreur, pas une seconde « vide » qui n'apprendrait rien.
+	const unset = parseConfigText(base, {}).errors;
+	assert.equal(unset.length, 1);
+	assert.match(unset[0].message, /PVE absente/);
+
+	// Syntaxe : une phrase par ligne fautive, pas un code.
+	assert.equal(
+		first(base.replace('  cardOpacity', '\tcardOpacity')).message.startsWith('tabulation'),
+		true
+	);
+	assert.equal(
+		first(base.replace('title: T', 'title: a: b')).message.startsWith('deux-points'),
+		true
+	);
+
+	// Une valeur fautive, peut-être un secret une fois interpolée, n'apparaît jamais.
+	const leaky = base.replace('cardOpacity: 85', 'cardOpacity: "${PVE}"');
+	assert.ok(
+		parseConfigText(leaky, env).errors.every((error) => !error.message.includes('jeton-secret'))
+	);
+});
+
+test("la suggestion ne retient qu'une vraie faute de frappe", () => {
+	assert.equal(closest('cardOpaciti', ['cardOpacity', 'cards']), 'cardOpacity');
+	assert.equal(closest('lava', ['oled', 'crt', 'neon', 'retro']), '');
+	assert.equal(editDistance('node', 'nodes'), 1);
 });

@@ -1,5 +1,6 @@
 import * as v from 'valibot';
 import { Document, LineCounter, parseDocument } from 'yaml';
+import { explainIssue, explainYamlError } from './explain.js';
 import { interpolate } from './interpolate.js';
 import { ConfigSchema } from './schema.js';
 
@@ -31,13 +32,17 @@ export function parseConfigText(text, env) {
 	const lines = new LineCounter();
 	const doc = parseDocument(text, { lineCounter: lines });
 	if (doc.errors.length) {
+		// Une faute en entraîne souvent d'autres sur la même ligne : la première suffit.
+		const seen = new Set();
 		return {
 			config: null,
-			errors: doc.errors.map((error) => ({
-				key: 'yaml',
-				line: error.linePos?.[0].line ?? null,
-				message: error.code === 'BAD_INDENT' ? 'indentation incorrecte' : `syntaxe : ${error.code}`
-			}))
+			errors: doc.errors
+				.map((error) => ({
+					key: 'yaml',
+					line: error.linePos?.[0].line ?? null,
+					message: explainYamlError(error)
+				}))
+				.filter(({ line }) => !seen.has(line) && seen.add(line))
 		};
 	}
 
@@ -45,12 +50,16 @@ export function parseConfigText(text, env) {
 	const missing = [];
 	const raw = interpolate(doc.toJS(), env, missing);
 	const result = v.safeParse(ConfigSchema, raw);
+	// Une variable absente laisse une valeur vide : l'erreur de validation qui suit ne dirait rien de plus.
+	const unset = new Set(missing.map(({ path }) => path.join('.')));
 	const invalid = result.success
 		? []
-		: result.issues.map((issue) => ({
-				path: (issue.path ?? []).map((/** @type {{ key: any }} */ item) => item.key),
-				message: `attendu ${issue.expected ?? 'une autre valeur'}`
-			}));
+		: result.issues
+				.map((issue) => {
+					const path = (issue.path ?? []).map((/** @type {{ key: any }} */ item) => item.key);
+					return { path, message: explainIssue(issue, ConfigSchema, path) };
+				})
+				.filter(({ path }) => !unset.has(path.join('.')));
 
 	const errors = [...missing, ...invalid].map(({ path, message }) => ({
 		key: path.join('.') || 'racine',
