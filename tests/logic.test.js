@@ -37,6 +37,7 @@ import { scaleRefresh } from '#lib/theme/appearance.js';
 import * as v from 'valibot';
 import assert from 'node:assert/strict';
 import {
+	sparkPoints,
 	barWidth,
 	percent,
 	polylinePoints,
@@ -87,7 +88,7 @@ import { closest, editDistance } from '#lib/config/explain.js';
 import { EditsSchema } from '#lib/config/schema.js';
 import { applyMetrics, pingState } from '#lib/providers/http-ping.js';
 import { lineSource, visibleLines } from '#lib/widgets/terminal/sources.js';
-import { parseTemperatures } from '#lib/providers/sensors.js';
+import { createMinuteHistory, parseTemperatures } from '#lib/providers/sensors.js';
 import {
 	applyAlertsToServices,
 	buildAlerts,
@@ -4165,4 +4166,37 @@ test("une seconde source du même service s'ajoute depuis l'interface, avec sa p
 	assert.deepEqual(garage?.secrets.token, { set: true, env: 'PVE_GARAGE_TOKEN', locked: false });
 	assert.ok(states.some((state) => state.id === 'jellyfin' && !state.configured));
 	assert.ok(!JSON.stringify(states).includes('secret-b'));
+});
+
+test("les températures du nœud couvrent l'heure, une case par minute, quel que soit le rythme", () => {
+	const history = createMinuteHistory(60);
+	const start = Date.UTC(2026, 10, 7, 12, 0, 10);
+	// Trois relevés dans la même minute : le dernier compte.
+	history.add(start, 50, 40);
+	history.add(start + 5000, 52, 41);
+	let last = history.add(start + 20000, 55, 42);
+	assert.equal(last.first.length, 60);
+	assert.equal(last.first.at(-1), 55);
+	assert.equal(last.second.at(-1), 42);
+	assert.equal(last.first.filter((value) => value !== null).length, 1);
+	// Dix minutes sans relevé restent vides, rien n'est inventé.
+	last = history.add(start + 10 * 60000, 60, 43);
+	assert.equal(last.first.at(-1), 60);
+	assert.equal(last.first.at(-11), 55);
+	assert.deepEqual(last.first.slice(-10, -1), Array(9).fill(null));
+	// Au-delà de l'heure, la vieille minute sort.
+	last = history.add(start + 70 * 60000, 61, 44);
+	assert.equal(last.first.filter((value) => value !== null).length, 1);
+});
+
+test('la petite courbe saute les valeurs manquantes au lieu de tomber à zéro', () => {
+	const { line, area } = sparkPoints([null, null, 40, 50, null, 60], 100);
+	// Trois points seulement, placés à leur rang : x = 40, 60, 100.
+	assert.equal(line.split(' ').length, 3);
+	assert.ok(line.startsWith('40.0,'));
+	assert.ok(line.includes(' 60.0,'));
+	assert.ok(line.endsWith(' 100.0,10.0'));
+	assert.ok(area.startsWith('40.0,100 '));
+	assert.ok(area.endsWith(' 100.0,100'));
+	assert.deepEqual(sparkPoints([null, 5, null], 100), { line: '', area: '' });
 });

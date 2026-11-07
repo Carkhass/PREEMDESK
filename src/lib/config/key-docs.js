@@ -38,7 +38,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		'Ordre de la carte Services : status (alertes en tête), config (ordre du fichier), name, ou custom (voir serviceOrder).',
 	'appearance.refreshRate':
 		'Rythme de rafraîchissement : fast (2 fois plus souvent), normal, ou eco (3 fois moins souvent).',
-	'appearance.metricStyle': 'Mesures du nœud en barres (bars) ou en courbes (chart).',
+	'appearance.metricStyle':
+		'Mesures du nœud en barres (bars) ou en courbes (chart) : la dernière heure, une valeur par minute.',
 	'appearance.gaugeStyle': 'Jauges crantées (segments) ou barres néon (neon).',
 	'appearance.effects': "permanent : effets toujours actifs. state : logo calme tant qu'aucun incident n'est signalé.",
 	'appearance.ticker': "Bandeau NET//FEED en bas de l'écran.",

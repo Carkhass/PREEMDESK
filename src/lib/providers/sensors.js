@@ -1,7 +1,9 @@
 const CPU_CHIPS = ['coretemp', 'k10temp', 'zenpower'];
 const DISK_CHIPS = ['nvme', 'drivetemp'];
 const CPU_LABELS = ['package id 0', 'tctl', 'tdie'];
-const HISTORY = 32;
+/** Une heure de relevés, une case par minute : la même échelle que la RAM et le swap de Proxmox. */
+const HISTORY_MINUTES = 60;
+const MINUTE_MS = 60000;
 
 /**
  * Lignes d'une métrique au format texte de Prometheus.
@@ -60,24 +62,64 @@ export function parseTemperatures(text) {
 	};
 }
 
+/** @returns {any} */
+function sensorHolder() {
+	return globalThis;
+}
+
 /**
- * Lecture des sondes avec un petit historique. Sans réponse, les températures sont simplement
- * absentes : le reste du widget continue de s'afficher.
+ * Historique par adresse de sondes, sur `globalThis` : il survit à un enregistrement de la config,
+ * qui reconstruit les sources, et au rechargement à chaud de Vite.
+ * @type {Map<string, ReturnType<typeof createMinuteHistory>>}
+ */
+const histories = (sensorHolder().__preemdeskSensorHistory ??= new Map());
+
+/**
+ * Lecture des sondes avec l'historique de la dernière heure. Sans réponse, les températures sont
+ * simplement absentes : le reste du widget continue de s'afficher.
  * @param {string} url
  * @param {typeof import('./http.server.js').request} request
  */
 export function createSensors(url, request) {
-	/** @type {(number | null)[]} */
-	let cpuHistory = [];
-	/** @type {(number | null)[]} */
-	let diskHistory = [];
+	let history = histories.get(url);
+	if (!history) {
+		history = createMinuteHistory(HISTORY_MINUTES);
+		histories.set(url, history);
+	}
+	const kept = history;
 
 	return async () => {
 		const response = await request(url, { timeoutMs: 2000 }).catch(() => null);
 		if (response?.status !== 200) return null;
 		const { cpu, disk, diskLabel } = parseTemperatures(response.body);
-		cpuHistory = [...cpuHistory, cpu].slice(-HISTORY);
-		diskHistory = [...diskHistory, disk].slice(-HISTORY);
-		return { cpu, disk, diskLabel, cpuHistory, diskHistory };
+		const { first, second } = kept.add(Date.now(), cpu, disk);
+		return { cpu, disk, diskLabel, cpuHistory: first, diskHistory: second };
+	};
+}
+
+/**
+ * La dernière heure de deux mesures, une case par minute, quel que soit le rythme des relevés : un
+ * relevé remplace celui de sa minute, une minute sans relevé reste vide (`null`).
+ * @param {number} minutes
+ */
+export function createMinuteHistory(minutes) {
+	/** @type {Map<number, [number | null, number | null]>} */
+	const slots = new Map();
+	return {
+		/**
+		 * @param {number} now
+		 * @param {number | null} first
+		 * @param {number | null} second
+		 */
+		add(now, first, second) {
+			const minute = Math.floor(now / MINUTE_MS);
+			slots.set(minute, [first, second]);
+			for (const key of slots.keys()) if (key <= minute - minutes) slots.delete(key);
+			const range = Array.from({ length: minutes }, (_, i) => minute - minutes + 1 + i);
+			return {
+				first: range.map((key) => slots.get(key)?.[0] ?? null),
+				second: range.map((key) => slots.get(key)?.[1] ?? null)
+			};
+		}
 	};
 }

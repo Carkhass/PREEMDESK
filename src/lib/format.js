@@ -78,6 +78,27 @@ export function polylinePoints(values, width) {
 }
 
 /**
+ * Points d'une petite courbe, recadrée pour montrer sa forme : un point manquant n'est pas dessiné
+ * (pas de fausse chute à zéro), la courbe relie ceux qui l'entourent. `area` ferme la surface dessous.
+ * @param {unknown[]} values
+ * @param {number} width
+ * @returns {{ line: string, area: string }}
+ */
+export function sparkPoints(values, width) {
+	const none = { line: '', area: '' };
+	if (values.length < 2) return none;
+	const fitted = fitRange(values);
+	const step = width / (values.length - 1);
+	/** @type {[string, string][]} */
+	const points = values.flatMap((value, i) =>
+		isNumber(value) ? [[(i * step).toFixed(1), (100 - fitted[i]).toFixed(1)]] : []
+	);
+	if (points.length < 2) return none;
+	const line = points.map(([x, y]) => `${x},${y}`).join(' ');
+	return { line, area: `${points[0][0]},100 ${line} ${points.at(-1)?.[0]},100` };
+}
+
+/**
  * Recadre une série sur 10–90 pour en montrer la forme : la valeur exacte est affichée à
  * côté. Une amplitude sous `minSpan` reste presque plate, pour ne pas grossir du bruit.
  * @param {unknown[]} values

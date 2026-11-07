@@ -1,10 +1,10 @@
 <script>
-	import { fitRange, polylinePoints } from '#lib/format.js';
+	import { sparkPoints } from '#lib/format.js';
 
 	/** @type {{ values: unknown[], color: string, alert?: boolean }} */
 	let { values, color, alert = false } = $props();
 
-	const points = $derived(polylinePoints(fitRange(values), 100));
+	const points = $derived(sparkPoints(values, 100));
 </script>
 
 <svg
@@ -18,9 +18,9 @@
 	preserveAspectRatio="none"
 	aria-hidden="true"
 >
-	<polygon points="0,100 {points} 100,100" fill={color} fill-opacity=".14" />
+	<polygon points={points.area} fill={color} fill-opacity=".14" />
 	<polyline
-		{points}
+		points={points.line}
 		fill="none"
 		stroke={color}
 		stroke-width="1.5"
