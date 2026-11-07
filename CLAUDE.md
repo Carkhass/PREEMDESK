@@ -95,7 +95,7 @@ docs/
 | `cameras` | Frigate `/api/<cam>/latest.jpg`, événements |
 | `terminal` (journal qui défile) | flux d'événements agrégés (SSE) |
 | `alerts` | règles (ex. torrents bloqués > N jours, service down, disque > X %) |
-| `network` (ICE : tunnel, cert, DNS, pare-feu, VPN) | Cloudflare API, AdGuard `/control/stats`… |
+| `network` (ICE : tunnel, cert, DNS, pare-feu, VPN) | Cloudflare API ; filtres DNS additionnés : AdGuard `/control/stats`, Pi-hole 6 `/api/stats/summary` |
 | `calendar` | Sonarr/Radarr `calendar` |
 | `releases` (sorties sur 14 jours : films, séries, animés) | Sonarr/Radarr `calendar` |
 | `ticker` (bandeau NET//FEED) | flux d'événements |

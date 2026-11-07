@@ -25,6 +25,7 @@ export const KINDS = /** @type {const} */ ([
 	'jellyfin',
 	'qbittorrent',
 	'adguard',
+	'pihole',
 	'cloudflare',
 	'portainer',
 	'frigate',
@@ -48,7 +49,8 @@ export const CARD_SOURCES = {
 	counters: { kinds: ['sonarr', 'radarr', 'overseerr', 'audiobookshelf'], mode: 'many' },
 	calendar: { kinds: ['sonarr', 'radarr'], mode: 'many' },
 	releases: { kinds: ['sonarr', 'radarr'], mode: 'many' },
-	network: { kinds: ['cloudflare', 'adguard'], mode: 'many' }
+	// Le filtrage DNS additionne ses filtres : AdGuard et Pi-hole dans la même carte.
+	network: { kinds: ['cloudflare', 'adguard', 'pihole'], mode: 'many' }
 };
 
 /**

@@ -120,7 +120,7 @@ export function diffEvents(before, now, at = Date.now()) {
 		if (stats.length) {
 			lines.push({
 				kind: 'info',
-				text: `[adguard] ${stats.map((stat) => `${stat.label} ${stat.value}`).join(' · ')}`
+				text: `[dns] ${stats.map((stat) => `${stat.label} ${stat.value}`).join(' · ')}`
 			});
 		}
 		if (now.containers) {

@@ -1,10 +1,69 @@
 import { splitLogin } from './json.js';
+import { createPihole } from './pihole.js';
 
 /**
- * @param {{ tunnel?: any, tunnelConfig?: any, dns?: any, dnsStatus?: any, hasTunnel: boolean, hasDns: boolean }} data
- *   Une source en panne reste `undefined` et s'affiche en défaut.
+ * Un filtre DNS, quel qu'il soit (AdGuard, Pi-hole…), dans la forme que la carte réseau additionne.
+ * Une valeur inconnue reste `null` et s'affiche « — ».
+ * @typedef {{
+ *   name: string,
+ *   source: string,
+ *   reachable: boolean,
+ *   version: string | null,
+ *   running: boolean,
+ *   protection: boolean | null,
+ *   queries: number | null,
+ *   blocked: number | null,
+ *   latencyMs: number | null
+ * }} DnsFilter
  */
-export function mapNetwork({ tunnel, tunnelConfig, dns, dnsStatus, hasTunnel, hasDns }) {
+
+/**
+ * AdGuard Home dans la forme commune.
+ * @param {any} stats `/control/stats`
+ * @param {any} status `/control/status`
+ * @returns {DnsFilter}
+ */
+export function mapAdguard(stats, status) {
+	/** @param {unknown} value */
+	const count = (value) => (typeof value === 'number' ? value : null);
+	return {
+		name: 'AdGuard',
+		source: 'adguard',
+		reachable: Boolean(status),
+		version: status?.version ?? null,
+		running: Boolean(status?.running),
+		protection: status ? Boolean(status.protection_enabled) : null,
+		queries: count(stats?.num_dns_queries),
+		blocked: count(stats?.num_blocked_filtering),
+		latencyMs:
+			typeof stats?.avg_processing_time === 'number'
+				? Math.round(stats.avg_processing_time * 1000)
+				: null
+	};
+}
+
+/**
+ * @param {{
+ *   tunnel?: any,
+ *   tunnelConfig?: any,
+ *   hasTunnel: boolean,
+ *   filters?: DnsFilter[],
+ *   dns?: any,
+ *   dnsStatus?: any,
+ *   hasDns?: boolean
+ * }} data Une source en panne reste `undefined` et s'affiche en défaut. `dns` et `dnsStatus` : la
+ *   forme d'avant, AdGuard seul.
+ */
+export function mapNetwork({
+	tunnel,
+	tunnelConfig,
+	hasTunnel,
+	filters = [],
+	dns,
+	dnsStatus,
+	hasDns
+}) {
+	const dnsFilters = filters.length || !hasDns ? filters : [mapAdguard(dns, dnsStatus)];
 	/** @type {{ name: string, source: string, meta: string, ok: boolean }[]} */
 	const checks = [];
 	if (hasTunnel) {
@@ -27,56 +86,73 @@ export function mapNetwork({ tunnel, tunnelConfig, dns, dnsStatus, hasTunnel, ha
 			ok: (tunnel?.connections?.length ?? 0) > 0
 		});
 	}
-	if (hasDns) {
+	for (const filter of dnsFilters) {
 		checks.push({
-			name: 'AdGuard',
-			source: 'adguard',
-			meta: dnsStatus ? dnsStatus.version : 'injoignable',
-			ok: Boolean(dnsStatus?.running)
+			name: filter.name,
+			source: filter.source,
+			meta: filter.reachable ? (filter.version ?? 'en ligne') : 'injoignable',
+			ok: filter.reachable && filter.running
 		});
 		checks.push({
-			name: 'Protection DNS',
-			source: 'adguard',
-			meta: dnsStatus ? (dnsStatus.protection_enabled ? 'active' : 'coupée') : '—',
-			ok: Boolean(dnsStatus?.protection_enabled)
+			// Plusieurs filtres : chacun a sa ligne de protection, à son nom.
+			name: dnsFilters.length > 1 ? `Protection ${filter.name}` : 'Protection DNS',
+			source: filter.source,
+			meta: filter.protection === null ? '—' : filter.protection ? 'active' : 'coupée',
+			ok: filter.protection === true
 		});
 	}
 
-	const queries = dns?.num_dns_queries;
-	const blocked = dns?.num_blocked_filtering;
-	const stats = hasDns
+	// Les filtres s'additionnent : chacun voit sa part des requêtes de la maison.
+	/** @param {(filter: DnsFilter) => number | null} pick */
+	const total = (pick) => {
+		const known = /** @type {number[]} */ (
+			dnsFilters.map(pick).filter((value) => typeof value === 'number')
+		);
+		return known.length ? known.reduce((sum, value) => sum + value, 0) : null;
+	};
+	const queries = total((filter) => filter.queries);
+	const blocked = total((filter) => filter.blocked);
+	const latencies = /** @type {number[]} */ (
+		dnsFilters.map((filter) => filter.latencyMs).filter((value) => typeof value === 'number')
+	);
+	const latency = latencies.length
+		? Math.round(latencies.reduce((sum, value) => sum + value, 0) / latencies.length)
+		: null;
+	/** @param {number | null} value */
+	const formatCount = (value) => (value === null ? '—' : value.toLocaleString('fr-FR'));
+	/** @param {number | null} part @param {number | null} whole */
+	const share = (part, whole) =>
+		part !== null && whole ? `${((part / whole) * 100).toFixed(1)}%` : '—';
+	const stats = dnsFilters.length
 		? [
-				{
-					label: 'dns 24h',
-					value: typeof queries === 'number' ? queries.toLocaleString('fr-FR') : '—',
-					color: 'var(--acc)'
-				},
-				{
-					label: 'bloquées',
-					value: queries ? `${((blocked / queries) * 100).toFixed(1)}%` : '—',
-					color: 'var(--color-pink)'
-				},
+				{ label: 'dns 24h', value: formatCount(queries), color: 'var(--acc)' },
+				{ label: 'bloquées', value: share(blocked, queries), color: 'var(--color-pink)' },
 				{
 					label: 'latence',
-					value:
-						typeof dns?.avg_processing_time === 'number'
-							? `${Math.round(dns.avg_processing_time * 1000)} ms`
-							: '—',
+					value: latency === null ? '—' : `${latency} ms`,
 					color: 'var(--sec)'
 				}
 			]
 		: [];
 
+	/** @type {Record<string, string | null>} */
+	const metrics = {
+		'dns.queries': queries === null ? null : `${formatCount(queries)} req`,
+		'dns.blocked': queries === null ? null : `${share(blocked, queries)} bloquées`
+	};
+	for (const filter of dnsFilters) {
+		metrics[`${filter.source}.queries`] =
+			filter.queries === null ? null : `${formatCount(filter.queries)} req`;
+		metrics[`${filter.source}.blocked`] =
+			filter.queries === null ? null : `${share(filter.blocked, filter.queries)} bloquées`;
+	}
 	const routes = tunnelConfig?.config?.ingress?.length;
+	metrics['cloudflare.routes'] = routes ? `${routes - 1} routes` : null;
 	return {
 		state: checks.every((check) => check.ok) ? 'secure' : 'dégradé',
 		checks,
 		stats,
-		metrics: {
-			'adguard.queries': stats[0] ? `${stats[0].value} req` : null,
-			'adguard.blocked': stats[1] ? `${stats[1].value} bloquées` : null,
-			'cloudflare.routes': routes ? `${routes - 1} routes` : null
-		}
+		metrics
 	};
 }
 
@@ -98,8 +174,9 @@ export async function tunnelRoutes({ account, tunnel, key }, json) {
 /**
  * @param {any} providers `providers` de la config
  * @param {ReturnType<typeof import('./json.js').jsonClient>} json
+ * @param {typeof import('./http.server.js').request} request
  */
-export function createNetwork({ cloudflare, adguard }, json) {
+export function createNetwork({ cloudflare, adguard, pihole }, json, request) {
 	/** @template T @param {() => Promise<T>} load */
 	const safe = async (load) => {
 		try {
@@ -117,8 +194,10 @@ export function createNetwork({ cloudflare, adguard }, json) {
 		Authorization: `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}`
 	};
 
+	const readPihole = pihole ? createPihole(pihole, request) : null;
+
 	return async () => {
-		const [tunnel, tunnelConfig, dns, dnsStatus] = await Promise.all([
+		const [tunnel, tunnelConfig, dns, dnsStatus, piholeFilter] = await Promise.all([
 			cloudflare ? safe(() => json(base, { headers: cfHeaders, label: 'Cloudflare' })) : undefined,
 			cloudflare
 				? safe(() => json(`${base}/configurations`, { headers: cfHeaders, label: 'Cloudflare' }))
@@ -132,15 +211,17 @@ export function createNetwork({ cloudflare, adguard }, json) {
 				? safe(() =>
 						json(`${adguard.url}/control/status`, { headers: dnsHeaders, label: 'AdGuard' })
 					)
-				: undefined
+				: undefined,
+			readPihole ? readPihole() : undefined
 		]);
 		return mapNetwork({
 			tunnel: tunnel?.result,
 			tunnelConfig: tunnelConfig?.result,
-			dns,
-			dnsStatus,
 			hasTunnel: Boolean(cloudflare),
-			hasDns: Boolean(adguard)
+			filters: [
+				...(adguard ? [mapAdguard(dns, dnsStatus)] : []),
+				...(piholeFilter ? [piholeFilter] : [])
+			]
 		});
 	};
 }

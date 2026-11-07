@@ -145,7 +145,8 @@ import {
 	mapJellyfinHistory,
 	mapJellyfinSessions
 } from '#lib/providers/jellyfin.js';
-import { mapNetwork } from '#lib/providers/network.js';
+import { mapAdguard, mapNetwork } from '#lib/providers/network.js';
+import { createPihole, mapPihole } from '#lib/providers/pihole.js';
 import { mapTorrents } from '#lib/providers/qbittorrent.js';
 import {
 	containerProblem,
@@ -4199,4 +4200,83 @@ test('la petite courbe saute les valeurs manquantes au lieu de tomber à zéro',
 	assert.ok(area.startsWith('40.0,100 '));
 	assert.ok(area.endsWith(' 100.0,100'));
 	assert.deepEqual(sparkPoints([null, 5, null], 100), { line: '', area: '' });
+});
+
+test('filtrage DNS : AdGuard et Pi-hole additionnés dans la carte réseau', () => {
+	const pihole = mapPihole(
+		{ queries: { total: 300, blocked: 30 } },
+		{ blocking: 'enabled' },
+		{ version: { core: { local: { version: 'v6.1' } } } }
+	);
+	assert.equal(pihole.protection, true);
+	assert.equal(pihole.version, 'v6.1');
+	const adguard = mapAdguard(
+		{ num_dns_queries: 100, num_blocked_filtering: 20, avg_processing_time: 0.03 },
+		{ running: true, protection_enabled: true, version: 'v0.107' }
+	);
+	const net = mapNetwork({ hasTunnel: false, filters: [adguard, pihole] });
+	assert.deepEqual(
+		net.stats.map((stat) => stat.value),
+		['400', '12.5%', '30 ms']
+	);
+	assert.deepEqual(
+		net.checks.map((check) => check.name),
+		['AdGuard', 'Protection AdGuard', 'Pi-hole', 'Protection Pi-hole']
+	);
+	assert.equal(net.state, 'secure');
+	assert.equal(net.metrics['pihole.blocked'], '10.0% bloquées');
+	assert.equal(net.metrics['dns.queries'], '400 req');
+	// Seul, un filtre garde « Protection DNS » ; injoignable, il passe en défaut sans NaN.
+	const lone = mapNetwork({
+		hasTunnel: false,
+		filters: [mapPihole(undefined, undefined, undefined)]
+	});
+	assert.equal(lone.checks[1].name, 'Protection DNS');
+	assert.equal(lone.state, 'dégradé');
+	assert.deepEqual(
+		lone.stats.map((stat) => stat.value),
+		['—', '—', '—']
+	);
+	assert.ok(!JSON.stringify(lone).includes('NaN'));
+	// Masquer « adguard », comme avant, masque la ligne DNS du journal.
+	assert.deepEqual(visibleLines([{ text: '[dns] dns 24h 400' }], 'adguard'), []);
+});
+
+test('Pi-hole : une seule session, rouverte une fois quand elle expire', async () => {
+	/** @type {string[]} */
+	const calls = [];
+	let sessions = 0;
+	let expired = false;
+	/** @param {string} url @param {any} [options] */
+	const request = async (url, options = {}) => {
+		const path = new URL(url).pathname;
+		calls.push(`${options.method ?? 'GET'} ${path}`);
+		if (path === '/api/auth') {
+			sessions += 1;
+			return {
+				status: 200,
+				body: JSON.stringify({ session: { valid: true, sid: `s${sessions}` } })
+			};
+		}
+		if (expired && options.headers?.['X-FTL-SID'] === 's1') return { status: 401, body: '{}' };
+		const bodies = {
+			'/api/stats/summary': { queries: { total: 10, blocked: 2 } },
+			'/api/dns/blocking': { blocking: 'enabled' },
+			'/api/info/version': { version: {} }
+		};
+		return { status: 200, body: JSON.stringify(/** @type {any} */ (bodies)[path] ?? {}) };
+	};
+	const read = createPihole(
+		{ url: 'http://pihole.test', key: 'app' },
+		/** @type {any} */ (request)
+	);
+	const first = await read();
+	assert.equal(first.queries, 10);
+	await read();
+	assert.equal(sessions, 1);
+	expired = true;
+	const after = await read();
+	assert.equal(after.blocked, 2);
+	assert.equal(sessions, 2);
+	assert.equal(calls.filter((call) => call === 'POST /api/auth').length, 2);
 });

@@ -47,6 +47,13 @@ const PROBES = {
 		const basic = Buffer.from(`${user}:${password}`).toString('base64');
 		return { url: `${v.url}/control/status`, headers: { Authorization: `Basic ${basic}` } };
 	},
+	// La connexion elle-même : Pi-hole répond 401 à un mauvais mot de passe d'application.
+	pihole: (v) => ({
+		url: `${v.url}/api/auth`,
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ password: v.key })
+	}),
 	cloudflare: (v) => ({
 		url: `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(v.account)}/cfd_tunnel/${encodeURIComponent(v.tunnel)}`,
 		headers: { Authorization: `Bearer ${v.key}` }

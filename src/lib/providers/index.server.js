@@ -238,7 +238,9 @@ function build(config, revision, providers) {
 	if (frigate) found.cameras = () => frigate.cameras(optionsOf('cameras').cams);
 
 	const network =
-		providers.cloudflare || providers.adguard ? shared(createNetwork(providers, json)) : undefined;
+		providers.cloudflare || providers.adguard || providers.pihole
+			? shared(createNetwork(providers, json, request))
+			: undefined;
 	if (network) found.network = network;
 
 	const stalledDays = optionsOf('alerts').stalledTorrentDays ?? DEFAULT_STALLED_DAYS;

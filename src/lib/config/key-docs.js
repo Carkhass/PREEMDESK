@@ -84,6 +84,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		"Flux Jellyfin en cours et derniers vus, réunis avec ceux de Plex dans la carte de lecture. Clé d'API : Tableau de bord › Clés API.",
 	'providers.qbittorrent': 'Torrents, et ceux qui sont bloqués.',
 	'providers.adguard': 'Requêtes DNS et blocages.',
+	'providers.pihole':
+		"Requêtes DNS et blocages de Pi-hole 6, additionnés à ceux d'AdGuard. key : un mot de passe d'application (Réglages › API).",
 	'providers.cloudflare': 'État du tunnel et de ses routes. Un jeton en lecture seule suffit.',
 	'providers.cloudflare.account': 'Identifiant du compte Cloudflare, en référence vers .env.',
 	'providers.cloudflare.tunnel': 'Identifiant du tunnel, en référence vers .env.',

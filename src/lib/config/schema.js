@@ -199,6 +199,8 @@ const PROVIDER_SCHEMAS = {
 	jellyfin: KeyedService,
 	qbittorrent: LoginService,
 	adguard: LoginService,
+	// `key` : le mot de passe d'application de Pi-hole.
+	pihole: KeyedService,
 	cloudflare: v.object({ account: Secret, tunnel: Secret, key: Secret, severity: Severity }),
 	portainer: v.object({
 		url: Http,

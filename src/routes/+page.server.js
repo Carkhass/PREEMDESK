@@ -43,6 +43,7 @@ export async function load({ url, cookies }) {
 				'portainer',
 				'cloudflare',
 				'adguard',
+				'pihole',
 				'qbittorrent',
 				'frigate',
 				'tautulli',

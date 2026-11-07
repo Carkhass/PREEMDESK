@@ -9,6 +9,7 @@ const DEFAULT_SEVERITY = {
 	portainer: 'critique',
 	cloudflare: 'critique',
 	adguard: 'alerte',
+	pihole: 'alerte',
 	qbittorrent: 'alerte',
 	frigate: 'alerte',
 	tautulli: 'alerte',

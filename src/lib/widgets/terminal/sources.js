@@ -6,7 +6,7 @@ export const SOURCES = [
 	{ id: 'qbittorrent', label: 'qBittorrent' },
 	{ id: 'portainer', label: 'Conteneurs' },
 	{ id: 'réseau', label: 'Réseau' },
-	{ id: 'adguard', label: 'AdGuard' },
+	{ id: 'dns', label: 'Filtrage DNS' },
 	{ id: 'système', label: 'Nœud et système' }
 ];
 
@@ -27,6 +27,12 @@ export function lineSource(text) {
  * @param {string} hidden Sources masquées, séparées par des virgules.
  */
 export function visibleLines(lines, hidden) {
-	const masked = new Set(hidden.split(',').filter(Boolean));
+	// « adguard » : le nom d'avant de la source « dns », gardé pour les configs qui le masquaient.
+	const masked = new Set(
+		hidden
+			.split(',')
+			.filter(Boolean)
+			.map((id) => (id === 'adguard' ? 'dns' : id))
+	);
 	return lines.filter((line) => !masked.has(lineSource(line.text)));
 }

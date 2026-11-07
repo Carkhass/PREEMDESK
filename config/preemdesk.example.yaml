@@ -22,7 +22,7 @@ appearance:
   decodeMs: 900           # décodage du titre, 0–3000 ms (0 : il apparaît d'un coup)
   cometSpeed: normal      # slow | normal | fast : comètes de la carte Charge
   trafficRange: 24h       # 1h | 12h | 24h | 1w | 1m | 1y
-  terminalHide: ""        # sources masquées : ping,frigate,plex,qbittorrent,portainer,réseau,adguard,système
+  terminalHide: ""        # sources masquées : ping,frigate,plex,qbittorrent,portainer,réseau,dns,système
   refreshRate: normal     # fast (2 fois plus souvent) | normal | eco (3 fois moins souvent)
   serviceSort: status     # status (alertes en tête) | config | name | custom (à la main, voir serviceOrder)
   metricStyle: bars       # bars | chart (mesures du nœud ; chart : la dernière heure, une valeur par minute)
@@ -67,6 +67,8 @@ providers:
   # Identifiants au format utilisateur!motdepasse
   qbittorrent: { url: http://192.168.1.20:8080, login: "${QBITTORRENT_LOGIN}" }
   adguard:  { url: http://192.168.1.30, login: "${ADGUARD_LOGIN}" }
+  # Pi-hole 6 s'additionne à AdGuard dans la carte réseau (mot de passe d'application : Réglages › API).
+  # pihole: { url: http://pihole.lan, key: "${PIHOLE_KEY}" }
   cloudflare: { account: "${CLOUDFLARE_ACCOUNTID}", tunnel: "${CLOUDFLARE_TUNNELID}", key: "${CLOUDFLARE_KEY}" }
   # Conteneurs à ignorer : ceux qu'on arrête exprès.
   portainer: { url: https://192.168.1.20:9443, key: "${PORTAINER_KEY}", insecure: true, ignore: [] }
@@ -80,7 +82,8 @@ providers:
 
 # `metric` ajoute une mesure à la carte d'un service : radarr.wanted, radarr.movies, sonarr.wanted,
 # sonarr.series, overseerr.pending, overseerr.total, audiobookshelf.books, qbittorrent.torrents,
-# plex.streams, portainer.containers, frigate.cameras, proxmox.guests, adguard.queries, adguard.blocked, cloudflare.routes
+# plex.streams, portainer.containers, frigate.cameras, proxmox.guests, adguard.queries, adguard.blocked,
+# pihole.queries, pihole.blocked, dns.queries, dns.blocked (AdGuard et Pi-hole additionnés), cloudflare.routes
 # La carte classe seule chaque service sous Proxmox ou Portainer, par son nom ou son adresse.
 # container: ou guest: le précisent si besoin, ex. { name: Calibre, container: calibre-web, ... }.
 services:

@@ -155,6 +155,22 @@ export const SOURCES = [
 		]
 	},
 	{
+		id: 'pihole',
+		name: 'Pi-hole',
+		group: 'Réseau',
+		help: "Requêtes DNS et blocages, additionnés à ceux d'AdGuard dans la carte réseau. Pi-hole 6 : un mot de passe d'application, dans Réglages › API.",
+		fields: [
+			{ key: 'url', label: 'Adresse', kind: 'url', required: true },
+			{
+				key: 'key',
+				label: "Mot de passe d'application",
+				kind: 'secret',
+				required: true,
+				env: 'PIHOLE_KEY'
+			}
+		]
+	},
+	{
 		id: 'caddy',
 		name: 'Caddy',
 		group: 'Réseau',
