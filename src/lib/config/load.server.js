@@ -25,14 +25,18 @@ const DEBOUNCE_MS = 150;
 /** Notre propre écriture a déjà été rechargée : la surveillance du fichier ne la compte pas deux fois. */
 const OWN_WRITE_MS = 1000;
 
-let ownWriteAt = 0;
 
 /**
  * @typedef {{ config: any, revision: number, errors: import('./parse.js').ConfigError[] }} ConfigState
  */
 
-/** Sur `globalThis` : le rechargement à chaud de Vite ne doit pas multiplier les surveillances. */
-const store = /** @type {{ __preemdeskConfig?: ConfigState }} */ (globalThis);
+/**
+ * Sur `globalThis` : le rechargement à chaud de Vite ne doit pas multiplier les surveillances. La
+ * surveillance, lancée une fois, appelle toujours le `load` du code courant (`__preemdeskLoad`) : sinon
+ * elle relirait la config avec le schéma de son lancement, et refuserait un service ajouté depuis.
+ * @type {{ __preemdeskConfig?: ConfigState, __preemdeskLoad?: typeof load, __preemdeskOwnWriteAt?: number }}
+ */
+const store = /** @type {any} */ (globalThis);
 
 function readEnvFile() {
 	return existsSync(ENV_PATH) ? parseEnv(readFileSync(ENV_PATH, 'utf8')) : {};
@@ -81,10 +85,12 @@ function startWatching() {
 		const name = basename(path);
 		// On surveille le dossier : les éditeurs remplacent souvent le fichier en l'enregistrant.
 		const watcher = watch(dirname(path), (_, changed) => {
-			if (changed !== name || Date.now() - ownWriteAt < OWN_WRITE_MS) return;
+			if (changed !== name || Date.now() - (store.__preemdeskOwnWriteAt ?? 0) < OWN_WRITE_MS) {
+				return;
+			}
 			clearTimeout(timer);
 			timer = setTimeout(() => {
-				store.__preemdeskConfig = load(store.__preemdeskConfig);
+				store.__preemdeskConfig = (store.__preemdeskLoad ?? load)(store.__preemdeskConfig);
 			}, DEBOUNCE_MS);
 		});
 		watcher.unref();
@@ -97,6 +103,11 @@ function startWatching() {
 		// Pas de dossier de config : les valeurs par défaut restent en service.
 	}
 }
+
+// Ce module vient d'être (re)chargé : la surveillance prendra ce code. En développement, un schéma qui
+// change recharge ce module ; la config déjà lue est revérifiée tout de suite avec lui.
+store.__preemdeskLoad = load;
+if (store.__preemdeskConfig) store.__preemdeskConfig = load(store.__preemdeskConfig);
 
 /** L'interface peut-elle écrire ? Il faut un fichier à modifier, et `PREEMDESK_READONLY` non posé. */
 export function canEditConfig() {
@@ -123,7 +134,7 @@ export function saveEdits(edits) {
 /** @param {string} text */
 function writeConfigFile(text) {
 	const temporary = `${CONFIG_PATH}.tmp`;
-	ownWriteAt = Date.now();
+	store.__preemdeskOwnWriteAt = Date.now();
 	copyFileSync(CONFIG_PATH, `${CONFIG_PATH}.bak`);
 	writeFileSync(temporary, text);
 	renameSync(temporary, CONFIG_PATH);
@@ -132,7 +143,7 @@ function writeConfigFile(text) {
 /** Lisible par son seul propriétaire : ce fichier contient toutes les clés. @param {string} text */
 function writeEnvFile(text) {
 	const temporary = `${ENV_PATH}.tmp`;
-	ownWriteAt = Date.now();
+	store.__preemdeskOwnWriteAt = Date.now();
 	writeFileSync(temporary, text, { mode: 0o600 });
 	renameSync(temporary, ENV_PATH);
 }
