@@ -20,7 +20,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'appearance.horizon': 'Horizon du fond retro : mountains (massifs), city (skyline) ou bay (ville entre deux massifs).',
 	'appearance.cards': 'Matière des cartes : holo (reflet holographique) ou glass (verre dépoli).',
 	'appearance.cardOpacity':
-		'Opacité des cartes, en %. Sous 85, les libellés passent sous le contraste 4.5:1 sur le soleil rétro.',
+		'Opacité des cartes, en %. 100 : opaques. En verre, le flou reste visible presque jusqu’au bout et la carte rejoint le plein sans à-coup. Sous 85, les libellés passent sous le contraste 4.5:1 sur le soleil rétro.',
 	'appearance.scanlines': "Lignes de balayage façon écran cathodique, en %. 0 : aucune.",
 	'appearance.glowLevel': 'Intensité du halo lumineux, en %.',
 	'appearance.scale': "Taille de toute l'interface, en %.",
@@ -154,17 +154,20 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.widgets.*.row': 'bottom : la carte passe dans la rangée du bas.',
 	'layout.widgets.*.span': 'Largeur en colonnes. Au-delà de 1, la carte passe en bas du tableau.',
 	'layout.widgets.*.grow': 'Part de la hauteur libre que prend la carte, face aux autres extensibles.',
-	'layout.widgets.*.height': 'Hauteur en cases de la grille. Absent : la carte suit son contenu.',
+	'layout.widgets.*.height':
+		'Hauteur en cases de la grille : 40 rangées dans la hauteur de l’écran, les mêmes sur tous les desks. Absent : la carte suit son contenu.',
 	'layout.widgets.*.beside': 'true : à côté de la carte précédente, sur la même rangée.',
 	'layout.widgets.*.id': 'Identité de la carte, quand le même type revient plusieurs fois.',
 	'layout.widgets.*.tabs': "Carte à onglets : les cartes qu'elle contient, dans l'ordre.",
 	'layout.widgets.*.refresh': 'Rafraîchissement de la carte, en secondes.',
 	'layout.widgets.*.options': 'Réglages propres au type de carte.',
 	'layout.widgets.*.sources':
-		'Les sources que lit la carte, par leur nom sous providers. Absent : la première de chaque service. Une carte nœud, invités ou stockage lit un seul hyperviseur ou NAS (Proxmox ou Unraid : sources: [unraid]) ; deux cartes du même type peuvent lire deux sources différentes.',
+		'Les sources que lit la carte, par leur nom sous providers. Absent : la première de chaque service. Une carte nœud, invités ou stockage lit un seul hyperviseur ou NAS (Proxmox ou Unraid : sources: [unraid]) ; deux cartes du même type peuvent lire deux sources différentes. Hors du mode édition, le nom de la source dans le titre de la carte ouvre la liste des sources possibles et écrit ce choix ici.',
 	'layout.widgets.*.options.stalledTorrentDays': 'Alertes : un torrent bloqué depuis plus de N jours est signalé. 30 par défaut.',
 	'layout.widgets.*.options.diskPercent': 'Alertes : un disque plein au-delà de ce % est signalé. 90 par défaut.',
 	'layout.widgets.*.options.diskCriticalPercent': "Alertes : au-delà de ce %, l'alerte devient critique. 97 par défaut.",
+	'layout.widgets.*.options.disks':
+		"Hyperviseur : la température des disques quand la source la donne (Unraid). all : une mesure et sa courbe par disque (défaut) ; hottest : seulement le plus chaud.",
 	'layout.widgets.*.options.cams': 'Caméras : noms des caméras Frigate à afficher. Vide : toutes.'
 });
 

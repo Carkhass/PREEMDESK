@@ -1,4 +1,4 @@
-import { formatBytes, formatRate, formatUptime, ratio } from '#lib/format.js';
+import { formatBytes, formatRate, formatShare, formatUptime, ratio } from '#lib/format.js';
 import { ipOfUrl, pickAddress } from './graph.js';
 
 const STATUS_TTL_MS = 3000;
@@ -83,16 +83,10 @@ export function mapNode(status, rrd, node, temps = null) {
 		uptime: formatUptime(status.uptime),
 		cpu: Math.round((status.cpu ?? 0) * 100),
 		ram: Math.round(ram),
+		// Les gigaoctets vont dans l'anneau de la RAM : une barre de plus en dessous ferait doublon.
+		ramDetail: formatShare(status.memory?.used, status.memory?.total),
 		metrics: [
 			...temperatureMetrics(temps),
-			{
-				label: 'ram',
-				value: `${formatBytes(status.memory?.used, short)} / ${formatBytes(status.memory?.total, short)}`,
-				pct: ram,
-				color: 'var(--sec)',
-				warn: ram >= WARN_PERCENT,
-				history: history(rrd, (p) => (p.memtotal ? (p.memused / p.memtotal) * 100 : null))
-			},
 			{
 				label: 'swap',
 				value: `${formatBytes(status.swap?.used, short)} / ${formatBytes(status.swap?.total, short)}`,

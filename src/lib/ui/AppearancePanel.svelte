@@ -84,7 +84,8 @@
 					label: 'Opacité des cartes',
 					min: 30,
 					max: 100,
-					step: 5
+					// Au pour cent : près de 100, chaque cran compte.
+					step: 1
 				},
 				{ kind: 'range', key: 'scanlines', label: 'Scanlines', min: 0, max: 100, step: 5 }
 			]

@@ -132,6 +132,19 @@ export function formatBytes(bytes, { short = false } = {}) {
 }
 
 /**
+ * Une part et son total, courts, l'unité dite une fois quand c'est la même : « 1.2/3.7 G ».
+ * @param {unknown} used
+ * @param {unknown} total
+ */
+export function formatShare(used, total) {
+	const part = formatBytes(used, { short: true });
+	const whole = formatBytes(total, { short: true });
+	if (part === NO_VALUE || whole === NO_VALUE) return NO_VALUE;
+	const [value, unit] = part.split(' ');
+	return unit === whole.split(' ')[1] ? `${value}/${whole}` : `${part}/${whole}`;
+}
+
+/**
  * Débit lisible à partir d'octets par seconde.
  * @param {unknown} bytesPerSecond
  */

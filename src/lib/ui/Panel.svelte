@@ -1,12 +1,14 @@
 <script>
 	import { getContext } from 'svelte';
-	import { BARE_PANEL } from './panel-context.js';
+	import { BARE_PANEL, CARD_SOURCE } from './panel-context.js';
+	import SourceMenu from './SourceMenu.svelte';
 
 	/**
 	 * Cadre commun des widgets. Une source indisponible affiche un état hors ligne
 	 * propre : le contenu n'est jamais rendu sans données.
 	 * @type {{
 	 *   tag?: string,
+	 *   source?: string,
 	 *   label?: string,
 	 *   tagColor?: string,
 	 *   status?: 'ok' | 'warn' | 'down' | 'loading',
@@ -23,6 +25,7 @@
 	 */
 	let {
 		tag,
+		source,
 		label,
 		tagColor,
 		status = 'ok',
@@ -41,6 +44,18 @@
 	const bare = /** @type {{ strip?: import('svelte').Snippet } | undefined} */ (
 		getContext(BARE_PANEL)
 	);
+	/** La source, après l'étiquette : un menu quand la carte peut en lire une autre. */
+	const sourcing =
+		/** @type {{ picker: import('./panel-context.js').SourcePicker | null } | undefined} */ (
+			getContext(CARD_SOURCE)
+		);
+	const picker = $derived(
+		source && (sourcing?.picker?.choices.length ?? 0) > 1 ? sourcing?.picker : null
+	);
+	const menuId = $props.id();
+	/** @type {HTMLElement | undefined} */
+	let trigger = $state();
+
 	const ready = $derived(status !== 'down' && status !== 'loading' && hasData);
 	const down = $derived(status === 'down' || (status !== 'loading' && !hasData));
 
@@ -81,8 +96,19 @@
 								? `--tag-bg:${tagColor}`
 								: undefined}
 					>
-						{tag ?? label}
+						{tag ?? label}{#if source}
+							{' // '}{#if picker && ready}<button
+									bind:this={trigger}
+									type="button"
+									class="source-trigger"
+									popovertarget="{menuId}-source"
+									aria-label="Source : {source}. Changer de source"
+									>{source.toUpperCase()}<span class="caret" aria-hidden="true">▾</span></button
+								>{:else}{source.toUpperCase()}{/if}{/if}
 					</h2>
+					{#if picker && ready}
+						<SourceMenu id="{menuId}-source" anchor={trigger} {picker} current={source ?? ''} />
+					{/if}
 					{#if ready && tagMenu}<span class="views-phone">{@render tagMenu(false)}</span>{/if}
 					{#if ready}{@render tagAction?.()}{/if}
 				</span>
@@ -92,6 +118,7 @@
 		</div>
 	{/if}
 
+	{#if picker?.error}<p class="source-error font-mono" role="alert">{picker.error}</p>{/if}
 	{#if ready}
 		<div class="panel-body">{@render children()}</div>
 	{:else if status === 'loading'}
@@ -107,6 +134,47 @@
 </section>
 
 <style>
+	/* Le nom de la source se lit comme le reste de l'étiquette ; le triangle n'apparaît qu'au survol
+	   de la carte, au clavier, ou toujours au doigt, faute de survol. */
+	.source-trigger {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.2rem;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		letter-spacing: inherit;
+		cursor: pointer;
+	}
+	.source-trigger:hover,
+	.source-trigger:focus-visible {
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+	}
+	.source-trigger:focus-visible {
+		outline: 1px dashed currentColor;
+		outline-offset: 2px;
+	}
+	.caret {
+		opacity: 0;
+		transition: opacity 0.15s;
+	}
+	:global(.cw-panel:hover) .caret,
+	:global(.cw-panel:focus-within) .caret {
+		opacity: 1;
+	}
+	@media (hover: none) {
+		.caret {
+			opacity: 1;
+		}
+	}
+	.source-error {
+		margin: 0;
+		color: var(--color-red);
+		font-size: 0.72rem;
+	}
 	.glitch {
 		animation: cw-glitch 0.42s steps(1) 1;
 	}

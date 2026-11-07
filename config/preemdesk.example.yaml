@@ -150,14 +150,18 @@ topology:
 
 # Disposition, modifiable depuis le tableau (bouton à côté des réglages) : Preemdesk réécrit alors ce
 # fichier en gardant les commentaires, avec une copie en .bak. PREEMDESK_READONLY=1 coupe l'écriture.
-# Par widget : col, row: bottom, span (largeur en colonnes), height (hauteur en cases), grow (part de la hauteur libre),
+# Par widget : col, row: bottom, span (largeur en colonnes), height (hauteur en cases : 40 dans la hauteur de l'écran,
+# sur tous les desks), grow (part de la hauteur libre),
 # beside: true (à côté de la carte précédente). layouts.wide : disposition dès 2400 px de large.
 # type: tabs : une carte à onglets choisis (traffic, flow, releases, calendar, plex-now, cameras, network, storage).
 # layouts.desks : les desks après le premier, chacun avec son id, son nom, ses colonnes et ses cartes.
 # Disposition par résolution. `refresh` (secondes) règle le rythme d'un widget.
 # `sources: [nom, …]` : les sources que lit la carte, par leur nom sous providers. Deux cartes nœud
 # peuvent ainsi afficher deux hyperviseurs : { type: node, col: 1, sources: [pve-garage] }, ou un NAS
-# Unraid : { type: storage, col: 1, sources: [unraid] }.
+# Unraid : { type: storage, col: 1, sources: [unraid] }. Le nom de la source dans le titre d'une carte
+# ouvre aussi cette liste, et y écrit le choix.
+# Carte node (Hyperviseur) : options: { disks: all } donne une mesure et sa courbe par disque quand la
+# source les fournit (Unraid) ; disks: hottest garde le seul plus chaud.
 layouts:
   desktop:
     columns: [24rem, 1fr, 26rem]

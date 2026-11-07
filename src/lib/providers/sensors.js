@@ -106,28 +106,41 @@ export function createSensors(url, request) {
 }
 
 /**
- * La dernière heure de deux mesures, une case par minute, quel que soit le rythme des relevés : un
+ * La dernière heure de plusieurs mesures, une case par minute, quel que soit le rythme des relevés : un
  * relevé remplace celui de sa minute, une minute sans relevé reste vide (`null`).
  * @param {number} minutes
  */
 export function createMinuteHistory(minutes) {
-	/** @type {Map<number, [number | null, number | null]>} */
+	/** @type {Map<number, Record<string, number | null>>} */
 	const slots = new Map();
+
+	/**
+	 * Autant de séries que de noms : une par disque, par exemple. Un nom absent d'une minute y reste vide.
+	 * @param {number} now
+	 * @param {Record<string, number | null>} values
+	 * @returns {Record<string, (number | null)[]>}
+	 */
+	function record(now, values) {
+		const minute = Math.floor(now / MINUTE_MS);
+		slots.set(minute, values);
+		for (const key of slots.keys()) if (key <= minute - minutes) slots.delete(key);
+		const range = Array.from({ length: minutes }, (_, i) => minute - minutes + 1 + i);
+		const names = new Set([...slots.values()].flatMap((slot) => Object.keys(slot)));
+		return Object.fromEntries(
+			[...names].map((name) => [name, range.map((key) => slots.get(key)?.[name] ?? null)])
+		);
+	}
+
 	return {
+		record,
 		/**
 		 * @param {number} now
 		 * @param {number | null} first
 		 * @param {number | null} second
 		 */
 		add(now, first, second) {
-			const minute = Math.floor(now / MINUTE_MS);
-			slots.set(minute, [first, second]);
-			for (const key of slots.keys()) if (key <= minute - minutes) slots.delete(key);
-			const range = Array.from({ length: minutes }, (_, i) => minute - minutes + 1 + i);
-			return {
-				first: range.map((key) => slots.get(key)?.[0] ?? null),
-				second: range.map((key) => slots.get(key)?.[1] ?? null)
-			};
+			const series = record(now, { first, second });
+			return { first: series.first, second: series.second };
 		}
 	};
 }

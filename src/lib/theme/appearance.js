@@ -182,6 +182,15 @@ export function appearanceQuery(appearance, defaults = DEFAULTS) {
 }
 
 /**
+ * Opacité réelle d'une carte de verre pour un réglage entre 0 et 1. Le verre reste plus léger que le
+ * réglage sur presque toute la course (80 %), puis rattrape le plein en haut : 90 % → 0,78 ;
+ * 95 % → 0,87 ; 98 % → 0,94 ; 100 % → opaque. Sans ce rattrapage, 95 % donnait 0,76 et 100 % sautait
+ * d'un coup au plein.
+ * @param {number} opacity
+ */
+export const glassAlpha = (opacity) => 0.8 * opacity + 0.2 * opacity ** 12;
+
+/**
  * Variables CSS des cartes : noir pur sur fond OLED, sinon holo net ou verre flouté.
  * @param {Appearance} appearance
  */
@@ -191,7 +200,7 @@ export function cardVars({ background, cards, cardOpacity }) {
 	// À 100 %, plus aucune transparence : le fond ne traverse plus les cartes, et le flou n'a plus rien à flouter.
 	if (opacity >= 1) return `--card-bg:${cards === 'glass' ? '#0e0c1a' : '#000'};--card-blur:none`;
 	if (cards === 'glass') {
-		return `--card-bg:rgba(14,12,26,${(opacity * 0.8).toFixed(2)});--card-blur:blur(14px) saturate(160%)`;
+		return `--card-bg:rgba(14,12,26,${glassAlpha(opacity).toFixed(2)});--card-blur:blur(14px) saturate(160%)`;
 	}
 	return `--card-bg:rgba(0,0,0,${opacity});--card-blur:none`;
 }

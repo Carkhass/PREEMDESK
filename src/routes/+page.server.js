@@ -1,5 +1,6 @@
 import { CONFIG } from '#lib/config/defaults.js';
 import { canEditConfig, getConfig } from '#lib/config/load.server.js';
+import { providerInstances } from '#lib/config/instances.js';
 import { severityOf } from '#lib/providers/alerts.js';
 import { availableWidgets, fetchWidgets, refreshIntervals } from '#lib/providers/index.server.js';
 import { DEFAULTS, parseAppearance } from '#lib/theme/appearance.js';
@@ -32,6 +33,8 @@ export async function load({ url, cookies }) {
 		edit: {
 			enabled: canEditConfig(),
 			available: availableWidgets(),
+			// Le nom et le service de chaque source, pour le menu de source des cartes : rien d'autre.
+			sources: providerInstances(config.providers).map(({ name, kind }) => ({ name, kind })),
 			services: (config.services ?? []).flatMap((/** @type {any} */ group) =>
 				group.items.map((/** @type {any} */ item) => ({
 					name: item.name,

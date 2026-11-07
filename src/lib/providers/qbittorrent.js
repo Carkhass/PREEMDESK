@@ -1,3 +1,4 @@
+import { sharedSession } from './sessions.js';
 import { splitLogin } from './json.js';
 
 const DAY = 86400;
@@ -24,15 +25,13 @@ export function mapTorrents(torrents, stalledDays, now = Date.now() / 1000) {
 }
 
 /**
- * Client qBittorrent : session par cookie, rouverte quand elle expire.
+ * Client qBittorrent : session par cookie, partagée et rouverte quand elle expire.
  * @param {{ url: string, login: string }} options
  * @param {typeof import('./http.server.js').request} request
  */
 export function createQbittorrent({ url, login }, request) {
-	/** @type {string | null} */
-	let cookie = null;
-
-	async function open() {
+	// Une session partagée par tout le processus (voir `sessions.js`), rouverte quand elle expire.
+	const session = sharedSession(`qbittorrent|${url}|${login}`, async () => {
 		const { user, password } = splitLogin(login);
 		const { status, headers } = await request(`${url}/api/v2/auth/login`, {
 			method: 'POST',
@@ -42,17 +41,16 @@ export function createQbittorrent({ url, login }, request) {
 		const set = headers?.['set-cookie']?.[0];
 		if (status >= 400 || !set)
 			throw new Error(`qBittorrent a refusé la connexion (HTTP ${status})`);
-		cookie = set.split(';')[0];
-	}
+		return set.split(';')[0];
+	});
 
 	/** @param {string} path */
-	async function read(path) {
-		if (!cookie) await open();
-		const call = () => request(`${url}${path}`, { headers: { Cookie: cookie ?? '' } });
-		let response = await call();
-		if (response.status === 403) {
-			await open();
-			response = await call();
+	async function read(path, retry = true) {
+		const cookie = await session.get();
+		const response = await request(`${url}${path}`, { headers: { Cookie: cookie } });
+		if (response.status === 403 && retry) {
+			await session.expire(cookie);
+			return read(path, false);
 		}
 		if (response.status !== 200) throw new Error(`qBittorrent a répondu HTTP ${response.status}`);
 		return JSON.parse(response.body);

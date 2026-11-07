@@ -1,5 +1,5 @@
 import { parseDocument, isMap, isSeq } from 'yaml';
-import { FIRST_DESK_NAME } from '#lib/widgets/types.js';
+import { FIRST_DESK_ID, FIRST_DESK_NAME } from '#lib/widgets/types.js';
 import { dataKey } from './instances.js';
 
 /**
@@ -19,9 +19,14 @@ import { dataKey } from './instances.js';
  *   unwatched?: string[],
  *   switchedOff?: string[],
  *   topology?: { nodes: Record<string, any>[], links: Record<string, any>[] },
+ *   cardSources?: CardSourcesEdit,
  *   severities?: { services?: Record<string, string>, providers?: Record<string, string> }
  * }} ConfigEdits
+ * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, type: string, sources: string[] }} CardSourcesEdit
  */
+
+/** Une modification qui ne s'applique plus au fichier tel qu'il est : rien n'est écrit. */
+export class EditRefused extends Error {}
 
 /** Champs de placement : les autres (`options`, `refresh`) restent tels que dans le fichier. */
 const PLACEMENT = ['col', 'row', 'span', 'grow', 'height', 'beside', 'id', 'tabs'];
@@ -130,6 +135,43 @@ function writeDesks(doc, desks) {
 }
 
 /**
+ * Change les sources d'une seule carte, désignée par son desk, sa disposition et sa place. Vide : la
+ * carte revient aux sources par défaut. Deux cartes du même type ne lisent pas les mêmes sources sur
+ * une disposition : elles se confondraient.
+ * @param {import('yaml').Document} doc
+ * @param {CardSourcesEdit} edit
+ */
+function writeCardSources(doc, { desk, layout, index, type, sources }) {
+	/** @type {(string | number)[]} */
+	let path;
+	if (desk === FIRST_DESK_ID) path = ['layouts', layout];
+	else {
+		const desks = doc.getIn(['layouts', 'desks'], true);
+		const at = isSeq(desks)
+			? desks.items.findIndex(
+					(item, i) => isMap(item) && String(item.get('id') ?? `desk-${i + 2}`) === desk
+				)
+			: -1;
+		if (at === -1) throw new EditRefused('Ce desk n’existe plus dans le fichier.');
+		path = ['layouts', 'desks', at, ...(layout === 'wide' ? ['wide'] : [])];
+	}
+	const widgets = doc.getIn([...path, 'widgets'], true);
+	const card = isSeq(widgets) ? widgets.items[index] : undefined;
+	if (!isMap(card) || String(card.get('type')) !== type) {
+		throw new EditRefused('Cette carte a changé de place dans le fichier.');
+	}
+	const wanted = dataKey(type, sources);
+	const twin = /** @type {any[]} */ (isSeq(widgets) ? widgets.items : []).some((item, i) => {
+		if (i === index || !isMap(item) || String(item.get('type')) !== type || item.get('id')) return false;
+		const theirs = /** @type {any} */ (item.get('sources'))?.toJSON?.();
+		return dataKey(type, Array.isArray(theirs) ? theirs.map(String) : undefined) === wanted;
+	});
+	if (twin) throw new EditRefused('Une autre carte de ce type lit déjà cette source sur ce desk.');
+	if (sources.length) card.set('sources', doc.createNode(sources, { flow: true }));
+	else card.delete('sources');
+}
+
+/**
  * Ajoute à une liste de la topologie ce qu'elle n'a pas encore, sans toucher à ce qui s'y trouve.
  * @param {import('yaml').Document} doc
  * @param {string} name
@@ -191,6 +233,7 @@ export function applyEdits(text, edits) {
 	}
 
 	if (serviceOrder) writeServiceOrder(doc, serviceOrder);
+	if (edits.cardSources) writeCardSources(doc, edits.cardSources);
 
 	for (const field of /** @type {const} */ (['unwatched', 'switchedOff'])) {
 		const ids = edits[field];

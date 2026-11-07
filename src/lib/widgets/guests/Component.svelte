@@ -6,16 +6,11 @@
 	let { data, status } = $props();
 </script>
 
-<Panel
-	tag="GUESTS // {data?.source ? `${data.source.toUpperCase()} · ` : ''}{data?.guests.length ??
-		'—'}"
-	{status}
-	hasData={!!data}
-	class="!gap-0"
->
+<Panel tag="GUESTS" source={data?.source} {status} hasData={!!data} class="!gap-0">
 	{#snippet aside()}
 		<span class="font-mono text-[.7rem] text-green"
-			>{data.guests.filter((/** @type {any} */ g) => g.status !== 'stopped').length} running</span
+			>{data.guests.filter((/** @type {any} */ g) => g.status !== 'stopped').length}/{data.guests
+				.length} running</span
 		>
 	{/snippet}
 

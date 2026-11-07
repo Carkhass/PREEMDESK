@@ -3,9 +3,10 @@ import * as v from 'valibot';
 import { checkWriteRequest } from '#lib/auth/guard.server.js';
 import { EditsSchema } from '#lib/config/schema.js';
 import { getConfig, saveEdits } from '#lib/config/load.server.js';
+import { EditRefused } from '#lib/config/write.js';
 
 /**
- * Écrit dans le YAML la disposition, l'apparence, l'ordre des services, les nœuds non surveillés ou éteints, ou les gravités. Le schéma écarte tout autre champ :
+ * Écrit dans le YAML la disposition, les sources d'une carte, l'apparence, l'ordre des services, les nœuds non surveillés ou éteints, ou les gravités. Le schéma écarte tout autre champ :
  * cette route ne peut ni lire ni changer une source ou une clé.
  */
 export async function POST({ request, url }) {
@@ -20,7 +21,13 @@ export async function POST({ request, url }) {
 		error(409, 'La configuration a changé depuis le chargement de la page');
 	}
 
-	const result = saveEdits(edits);
+	let result;
+	try {
+		result = saveEdits(edits);
+	} catch (problem) {
+		if (problem instanceof EditRefused) return json({ ok: false, message: problem.message }, { status: 409 });
+		throw problem;
+	}
 	if (result.errors.length) {
 		return json({ ok: false, errors: result.errors }, { status: 422 });
 	}

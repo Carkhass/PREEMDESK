@@ -14,6 +14,11 @@ const MAX_GROW = 4;
 const NEW_COLUMN = '24rem';
 /** Côté d'une case de la grille d'édition : les colonnes s'y calent. */
 export const CELL_REM = 2;
+/**
+ * Rangées de la grille des hauteurs, les mêmes sur tous les desks et à toute résolution : une carte de
+ * n cases occupe toujours la même part de la hauteur de l'écran, d'un desk à l'autre.
+ */
+export const GRID_ROWS = 40;
 /** Écart entre deux cartes, en rem : la grille des hauteurs en tient compte (une carte de n cases fait n cases moins un écart). */
 export const GAP_REM = 0.75;
 /** Une carte plus étroite ne se partage pas : ses deux moitiés seraient illisibles. */

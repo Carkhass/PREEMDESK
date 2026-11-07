@@ -7,7 +7,7 @@
 	 * @type {{
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
-	 *   options?: { chart?: boolean },
+	 *   options?: { chart?: boolean, disks?: 'all' | 'hottest' },
 	 *   source?: 'live' | 'mock'
 	 * }}
 	 */
@@ -15,22 +15,40 @@
 
 	/** Rayon de l'anneau dans son repère de 100 : milieu du trait de 8,5 (voir `.arc circle`). */
 	const RING_RADIUS = 45.75;
+
+	/**
+	 * Les mesures sous les anneaux. Quand la source donne chaque disque (Unraid), ils suivent les
+	 * températures : une courbe par disque, ou seulement le plus chaud avec `disks: hottest`.
+	 */
+	const metrics = $derived.by(() => {
+		const disks = /** @type {any[]} */ (data?.disks ?? []);
+		if (!disks.length) return data?.metrics ?? [];
+		const hottest = disks.reduce((best, disk) =>
+			(disk.temp ?? -1) > (best.temp ?? -1) ? disk : best
+		);
+		const shown = options.disks === 'hottest' ? [{ ...hottest, label: 'disque + chaud' }] : disks;
+		const temps = data.metrics.filter((/** @type {any} */ metric) => metric.temp);
+		const others = data.metrics.filter((/** @type {any} */ metric) => !metric.temp);
+		return [...temps, ...shown, ...others];
+	});
 </script>
 
-<Panel tag="{data?.name ?? 'NŒUD'} // SYS" {status} hasData={!!data}>
+<!-- Le type de carte et sa source ; le nom de la machine vient juste dessous. -->
+<Panel tag="HYPERVISEUR" source={data?.source} {status} hasData={!!data} class="node-card">
 	{#snippet aside()}
 		<span class="flex items-center gap-1.5 font-mono text-[.7rem] text-green">
 			<span class="cw-dot"></span>{source === 'mock' ? 'DÉMO' : 'ONLINE'} · {data.uptime}
 		</span>
 	{/snippet}
 
-	<div data-search>
+	<!-- Le nom et sa fiche sur une ligne quand la place le permet, l'une sous l'autre sinon. -->
+	<div class="flex flex-wrap items-baseline gap-x-3" data-search>
 		<h3 class="m-0 text-xl font-bold tracking-[.12em] text-bright">{data.name}</h3>
 		<p class="cw-label m-0">{data.spec}</p>
 	</div>
 
-	<div class="flex justify-around py-1">
-		{#each [{ label: 'cpu', value: data.cpu, color: 'var(--acc)' }, { label: 'ram', value: data.ram, color: 'var(--sec)' }] as ring (ring.label)}
+	<div class="rings flex justify-around py-1">
+		{#each [{ label: 'cpu', value: data.cpu, color: 'var(--acc)', detail: null }, { label: 'ram', value: data.ram, color: 'var(--sec)', detail: data.ramDetail ?? null }] as ring (ring.label)}
 			<div class="gauge" data-search style="--ring:{ring.color}">
 				<svg class="arc track" viewBox="0 0 100 100" aria-hidden="true">
 					<circle cx="50" cy="50" r={RING_RADIUS} />
@@ -54,6 +72,8 @@
 							{percent(ring.value)}
 						</div>
 						<div class="cw-label">{ring.label}</div>
+						<!-- Les gigaoctets dans l'anneau : une barre de RAM en dessous ne dirait rien de plus. -->
+						{#if ring.detail}<div class="gauge-detail font-mono">{ring.detail}</div>{/if}
 					</div>
 				</div>
 			</div>
@@ -61,8 +81,9 @@
 	</div>
 
 	<div class="grid grid-cols-2 gap-x-4 gap-y-2.5">
-		{#each data.metrics as metric (metric.label)}
-			<div data-search>
+		{#each metrics as metric (metric.label)}
+			<!-- La courbe ou la barre tombe en bas de sa case : un libellé sur deux lignes ne décale rien. -->
+			<div class="flex flex-col" data-search>
 				<div class="flex items-center justify-between gap-2">
 					<span class="cw-label">{metric.label}</span>
 					<span
@@ -72,7 +93,7 @@
 					>
 				</div>
 				{#if options.chart && metric.history}
-					<div class="mt-1">
+					<div class="mt-auto pt-1">
 						<Sparkline
 							values={metric.history}
 							color={metric.warn ? 'var(--color-warn)' : metric.color}
@@ -80,12 +101,14 @@
 						/>
 					</div>
 				{:else}
-					<div
-						class="cw-seg mt-1.5"
-						class:cw-seg-alert={metric.warn}
-						style="--c:{metric.warn ? 'var(--color-warn)' : metric.color}"
-					>
-						<div style="width:{barWidth(metric.pct)}"></div>
+					<div class="mt-auto pt-1.5">
+						<div
+							class="cw-seg"
+							class:cw-seg-alert={metric.warn}
+							style="--c:{metric.warn ? 'var(--color-warn)' : metric.color}"
+						>
+							<div style="width:{barWidth(metric.pct)}"></div>
+						</div>
 					</div>
 				{/if}
 			</div>
@@ -103,6 +126,14 @@
 </Panel>
 
 <style>
+	/* Taille relative à l'anneau, qui est son conteneur : elle tient dedans à toutes les tailles. */
+	.gauge-detail {
+		margin-top: 0.1rem;
+		color: var(--color-bright);
+		font-size: clamp(0.5rem, 10cqi, 0.8rem);
+		line-height: 1.1;
+		white-space: nowrap;
+	}
 	.gauge {
 		position: relative;
 		display: grid;
@@ -110,6 +141,7 @@
 		width: 7rem;
 		height: 7rem;
 		border-radius: 50%;
+		container: gauge / inline-size;
 	}
 	/* Le disque noir passe sous les arcs : le glow de l'anneau se pose dessus. */
 	.gauge::before {
@@ -179,18 +211,28 @@
 			height: 4.6rem;
 		}
 	}
-	/* Les anneaux suivent la hauteur imposée à la carte. */
+	/* Hauteur imposée : les anneaux prennent la place que le reste laisse, et rétrécissent avant que
+	   la carte ne défile. Les écarts se resserrent un peu. */
 	@container card (min-height: 1px) {
+		:global(.node-card) {
+			gap: 0.5rem;
+		}
+		.rings {
+			flex: 1 1 0;
+			min-height: 4.4rem;
+			container-type: size;
+			align-items: center;
+		}
 		.gauge {
-			width: clamp(4.5rem, min(28cqh, 40cqw), 16rem);
-			height: clamp(4.5rem, min(28cqh, 40cqw), 16rem);
+			width: clamp(4.2rem, min(100cqh, 40cqw), 16rem);
+			height: clamp(4.2rem, min(100cqh, 40cqw), 16rem);
 		}
 		.gauge-in {
 			width: 83%;
 			height: 83%;
 		}
 		.gauge-value {
-			font-size: clamp(1.05rem, min(7.5cqh, 9cqw), 3.4rem);
+			font-size: clamp(0.95rem, 23cqi, 3.4rem);
 		}
 	}
 </style>

@@ -23,6 +23,7 @@ import {
 	parseDataKey,
 	providerInstances,
 	providersView,
+	sourceChoices,
 	sourcesProblem
 } from '#lib/config/instances.js';
 import { describeKey, documentedKeys, keysAt } from '#lib/config/key-docs.js';
@@ -46,6 +47,7 @@ import {
 	fitRange,
 	formatBytes,
 	formatRate,
+	formatShare,
 	formatUptime,
 	curvePath
 } from '#lib/format.js';
@@ -99,7 +101,8 @@ import {
 } from '#lib/providers/alerts.js';
 import { contrastOnBlack, oklabDistance } from '#lib/theme/color.js';
 import { heartbeat } from '#lib/fx/ecg.js';
-import { applyEdits } from '#lib/config/write.js';
+import { applyEdits, EditRefused } from '#lib/config/write.js';
+import { MIN_HEIGHTS } from '#lib/widgets/types.js';
 import {
 	addColumn,
 	addWidget,
@@ -147,6 +150,7 @@ import {
 } from '#lib/providers/jellyfin.js';
 import { mapAdguard, mapNetwork } from '#lib/providers/network.js';
 import { createPihole, mapPihole } from '#lib/providers/pihole.js';
+import { forgetSessions } from '#lib/providers/sessions.js';
 import { mapUnraidGuests, mapUnraidNode, mapUnraidStorage } from '#lib/providers/unraid.js';
 import { mapTorrents } from '#lib/providers/qbittorrent.js';
 import {
@@ -1332,14 +1336,14 @@ test('le nœud affiche les températures si elles existent, sinon ses mesures de
 	});
 	assert.deepEqual(
 		hot.metrics.map((m) => m.label),
-		['cpu temp', 'nvme temp', 'ram', 'swap']
+		['cpu temp', 'nvme temp', 'swap']
 	);
 	assert.equal(hot.metrics[0].value, '90 °C');
 	assert.equal(hot.metrics[0].warn, true);
 	const none = mapNode(STATUS, [], 'n');
 	assert.deepEqual(
 		none.metrics.map((m) => m.label),
-		['ram', 'swap', 'attente i/o', 'disque système']
+		['swap', 'attente i/o', 'disque système']
 	);
 });
 
@@ -2778,7 +2782,7 @@ test('hauteur des cartes : en cases, bornée par le minimum du type, et réversi
 	assert.equal(setHeight(layout, 1, 8).widgets[1].height, 8);
 	assert.equal(setHeight(layout, 1, 8.4).widgets[1].height, 8);
 	assert.equal(setHeight(layout, 1, 1).widgets[1].height, 4);
-	assert.equal(setHeight(layout, 0, 2).widgets[0].height, 11);
+	assert.equal(setHeight(layout, 0, 2).widgets[0].height, MIN_HEIGHTS.node);
 	assert.equal(setHeight(layout, 0, 500).widgets[0].height, 40);
 	assert.equal(setHeight(setHeight(layout, 1, 8), 1, null).widgets[1].height, undefined);
 	assert.equal(layout.widgets[1].height, undefined);
@@ -2788,7 +2792,7 @@ test('hauteur des cartes : en cases, bornée par le minimum du type, et réversi
 	assert.equal(columns[0].main[0].height, null);
 	// Un YAML écrit à la main passe aussi par le minimum.
 	const tiny = { ...layout, widgets: [{ type: 'node', col: 1, height: 1 }] };
-	assert.equal(resolveLayout(tiny, DEFAULTS)[0].main[0].height, 11);
+	assert.equal(resolveLayout(tiny, DEFAULTS)[0].main[0].height, MIN_HEIGHTS.node);
 
 	const written = applyEdits(EDITABLE, {
 		layouts: { desktop: { columns: ['1fr'], widgets: [{ type: 'alerts', col: 1, height: 8 }] } }
@@ -3684,6 +3688,16 @@ test('à 100 %, les cartes deviennent opaques, sans flou', () => {
 			'blur(14px)'
 		)
 	);
+	// Le verre monte sans à-coup jusqu'au plein : plus de saut entre 95 et 100 %.
+	const alpha = (/** @type {number} */ pct) =>
+		Number(
+			cardVars({ ...DEFAULTS, background: 'retro', cards: 'glass', cardOpacity: pct }).match(
+				/rgba\(14,12,26,([\d.]+)\)/
+			)?.[1]
+		);
+	assert.equal(alpha(30), 0.24);
+	assert.ok(alpha(95) >= 0.85 && alpha(99) >= 0.96);
+	for (let pct = 31; pct < 100; pct += 1) assert.ok(alpha(pct) >= alpha(pct - 1));
 });
 
 test('un ancien choix de style du fond logo ne casse pas la config', () => {
@@ -4244,6 +4258,7 @@ test('filtrage DNS : AdGuard et Pi-hole additionnés dans la carte réseau', () 
 });
 
 test('Pi-hole : une seule session, rouverte une fois quand elle expire', async () => {
+	forgetSessions();
 	/** @type {string[]} */
 	const calls = [];
 	let sessions = 0;
@@ -4274,6 +4289,14 @@ test('Pi-hole : une seule session, rouverte une fois quand elle expire', async (
 	const first = await read();
 	assert.equal(first.queries, 10);
 	await read();
+	assert.equal(sessions, 1);
+	// Un autre adaptateur pour la même source (config rechargée, carte qui nomme ses sources,
+	// rechargement à chaud) reprend la même session au lieu d'en ouvrir une.
+	const reloaded = createPihole(
+		{ url: 'http://pihole.test', key: 'app' },
+		/** @type {any} */ (request)
+	);
+	await Promise.all([reloaded(), read()]);
 	assert.equal(sessions, 1);
 	expired = true;
 	const after = await read();
@@ -4322,13 +4345,23 @@ test('Unraid : nœud, stockage et invités dans les formes de Proxmox', () => {
 	assert.equal(node.spec, '4c/4t · 4 Go · Unraid 7.3.2');
 	assert.equal(node.uptime, '2j 06h');
 	assert.equal(node.ram, 30);
+	// La RAM est dans l'anneau, avec ses gigaoctets : pas de barre en double.
 	assert.deepEqual(
 		node.metrics.map((metric) => metric.label),
-		['cpu temp', 'disque le + chaud', 'ram']
+		['cpu temp']
 	);
-	assert.equal(node.metrics[1].value, '41 °C');
+	assert.equal(node.ramDetail, '1.2/4 G');
 	assert.equal(node.net, '↓ 2.0 Ko/s · ↑ 1.0 Ko/s');
 	assert.ok(!JSON.stringify(node).includes('NaN'));
+	// Une mesure par disque, parité d'abord, chacune avec sa courbe.
+	assert.deepEqual(
+		node.disks.map((disk) => `${disk.label} ${disk.value}`),
+		['parity 38 °C', 'disk1 35 °C', 'disk2 41 °C']
+	);
+	assert.equal(
+		node.disks.some((disk) => disk.warn),
+		false
+	);
 
 	const storage = mapUnraidStorage(data);
 	assert.deepEqual(
@@ -4349,4 +4382,74 @@ test('Unraid : nœud, stockage et invités dans les formes de Proxmox', () => {
 	assert.equal(guests.guests[0].cpu, null);
 	assert.ok(!JSON.stringify(mapUnraidNode(undefined)).includes('NaN'));
 	assert.deepEqual(mapUnraidStorage(undefined).volumes.length, 1);
+});
+
+test('Le menu de source d’une carte : les choix, puis l’écriture pour cette carte seule', () => {
+	const instances = [
+		{ name: 'proxmox', kind: 'proxmox' },
+		{ name: 'unraid', kind: 'unraid' },
+		{ name: 'tautulli', kind: 'tautulli' }
+	];
+	assert.deepEqual(
+		sourceChoices('storage', instances).map((choice) => choice.name),
+		['proxmox', 'unraid']
+	);
+	// Une carte qui réunit ses services n'a rien à choisir.
+	assert.deepEqual(sourceChoices('plex-now', instances), []);
+
+	const text = [
+		'layouts:',
+		'  desktop:',
+		'    columns: [1fr]',
+		'    widgets:',
+		'      - { type: node, col: 1 } # le nœud',
+		'      - { type: storage, col: 1, sources: [unraid] }',
+		'  desks:',
+		'    - id: reseau',
+		'      name: RÉSEAU',
+		'      columns: [1fr]',
+		'      widgets:',
+		'        - { type: storage, col: 1 }',
+		''
+	].join('\n');
+	/** @type {import('#lib/config/write.js').CardSourcesEdit} */
+	const edit = { desk: 'main', layout: 'desktop', index: 0, type: 'node', sources: ['unraid'] };
+	const chosen = applyEdits(text, { cardSources: /** @type {any} */ (edit) });
+	assert.match(chosen, /- \{ type: node, col: 1, sources: \[ unraid \] \} # le nœud/);
+	assert.match(chosen, /type: storage, col: 1, sources: \[ unraid \]/);
+	// Un autre desk, par son identifiant.
+	assert.match(
+		applyEdits(text, {
+			cardSources: {
+				desk: 'reseau',
+				layout: 'desktop',
+				index: 0,
+				type: 'storage',
+				sources: ['unraid']
+			}
+		}),
+		/- \{ type: storage, col: 1, sources: \[ unraid \] \}\n$/
+	);
+	// La carte a bougé : rien n'est écrit.
+	assert.throws(() => applyEdits(text, { cardSources: { ...edit, index: 1 } }), EditRefused);
+	// Deux cartes Stockage sur la même source se confondraient.
+	assert.throws(
+		() =>
+			applyEdits(text.replace('type: node, col: 1', 'type: storage, col: 1'), {
+				cardSources: { ...edit, type: 'storage' }
+			}),
+		EditRefused
+	);
+});
+
+test('historique par minute : autant de séries que de noms, une minute absente reste vide', () => {
+	const history = createMinuteHistory(3);
+	const minute = 60_000;
+	history.record(0, { cpu: 50, 'disk:a': 30 });
+	const series = history.record(2 * minute, { cpu: 52, 'disk:b': 40 });
+	assert.deepEqual(series.cpu, [50, null, 52]);
+	assert.deepEqual(series['disk:a'], [30, null, null]);
+	assert.deepEqual(series['disk:b'], [null, null, 40]);
+	assert.equal(formatShare(1.2 * 1024 ** 3, 4 * 1024 ** 3), '1.2/4 G');
+	assert.equal(formatShare(512 * 1024 ** 2, 4 * 1024 ** 3), '512 M/4 G');
 });

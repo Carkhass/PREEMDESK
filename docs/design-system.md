@@ -141,11 +141,14 @@ rien (AGRANDIR, ORDRE, durée d'un graphique) gardent le filet de `cw-card-actio
 
 ## Grille
 
-Toutes les colonnes partagent la même case de hauteur (`--cell`), calculée pour que l'écran en contienne un nombre exact. Une
-carte réglée fait un nombre de cases ; les autres s'arrondissent à la case supérieure (`calc-size`, Chrome et Edge).
+Toutes les colonnes et tous les desks partagent la même case de hauteur (`--cell`) : l'écran en contient exactement
+`GRID_ROWS` (40), quelle que soit sa résolution. Une carte réglée fait un nombre de cases, et garde donc sa taille d'un desk à
+l'autre ; les autres s'arrondissent à la case supérieure (`calc-size`, Chrome et Edge). En édition, une colonne ne grandit pas
+au-delà des 40 cases.
 
-En desktop, la page ne défile pas. Si les cartes ne tiennent pas, la case rétrécit jusqu'à la moitié de sa taille : les
-hauteurs réglées deviennent des proportions, et chaque carte s'adapte, puis défile en dernier recours. La grille garde la plus
+En desktop, la page ne défile pas. Si les cartes d'un desk ne tiennent pas (YAML écrit à la main, cartes à hauteur naturelle
+trop hautes), ses cases rétrécissent en secours jusqu'à la moitié de leur taille, et le mode édition dit de combien de cases il
+dépasse : les hauteurs réglées deviennent des proportions, et chaque carte s'adapte, puis défile en dernier recours. La grille garde la plus
 grande case qui donne la page la plus basse : une colonne sans hauteur réglée ne rétrécit pas avec les cases.
 Écran bas (≥ 1181 px de large, ≤ 820 px de haut, ex. 1366×768, 1280×720) : densité serrée. Cartes à 0.7rem × 1rem de marge
 intérieure et 0.5rem d'écart, cartes qui remplissent leur colonne à 9rem minimum au lieu de 12, anneaux du nœud à 5.6rem,

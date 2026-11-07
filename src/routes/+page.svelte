@@ -3,7 +3,7 @@
 	import { version } from '../../package.json';
 	import { goto, invalidateAll, replaceState } from '$app/navigation';
 	import { glitchCard } from '#lib/fx/glitch.js';
-	import { typeOfKey } from '#lib/config/instances.js';
+	import { sourceChoices, typeOfKey } from '#lib/config/instances.js';
 	import { elapsedLabel, isFrozen } from '#lib/freshness.js';
 	import { applySearch } from '#lib/fx/search.js';
 	import { startSlotDrag } from '#lib/fx/slot-drag.js';
@@ -13,6 +13,7 @@
 	import Background from '#lib/theme/Background.svelte';
 	import AlertTab from '#lib/ui/AlertTab.svelte';
 	import AppearancePanel from '#lib/ui/AppearancePanel.svelte';
+	import CardSource from '#lib/ui/CardSource.svelte';
 	import DeskNav from '#lib/ui/DeskNav.svelte';
 	import EditBar from '#lib/ui/EditBar.svelte';
 	import TabChooser from '#lib/ui/TabChooser.svelte';
@@ -25,6 +26,7 @@
 		addWidget,
 		CELL_REM,
 		GAP_REM,
+		GRID_ROWS,
 		canSitBeside,
 		columnsMatch,
 		cycleSpan,
@@ -45,7 +47,6 @@
 	import {
 		fitSheet,
 		steadyHeight,
-		gridCell,
 		gridColumns,
 		groupRows,
 		resolveLayout,
@@ -405,6 +406,8 @@
 	let shell = $state();
 	/** Côté réel d'une case de hauteur par desk, en pixels ; absent tant qu'il n'est pas mesuré. @type {Record<string, number>} */
 	let cells = $state({});
+	/** Rangées en trop d'un desk qui ne tient pas dans la grille commune ; 0 s'il tient. @type {Record<string, number>} */
+	let overflowRows = $state({});
 	/** Taille de la fenêtre à la dernière mesure : en édition, elle seule peut changer la grille. */
 	let measuredFor = '';
 	/** Largeur de la première colonne : le logo et le titre l'occupent, les desks démarrent à la deuxième. */
@@ -499,9 +502,10 @@
 	let track = $state();
 
 	/**
-	 * Toutes les colonnes partagent la même grille : les bords des cartes tombent en face, en haut comme
-	 * en bas. Si une disposition dépasse de l'écran (réglée sur un autre), les cases se resserrent
-	 * plutôt que de faire défiler la page, jusqu'à la limite où les cartes deviendraient illisibles.
+	 * Tous les desks partagent la même grille : GRID_ROWS rangées dans la hauteur de l'écran, et les
+	 * bords des cartes tombent en face d'une colonne à l'autre. Un desk qui ne tient pas (écrit à la main,
+	 * ou des cartes à hauteur naturelle trop hautes) voit ses cases se resserrer plutôt que la page
+	 * défiler, en secours ; le mode édition dit de combien il dépasse.
 	 */
 	function measureCell() {
 		if (!desk || !shell || !sheet || innerWidth <= MOBILE_MAX_WIDTH) return;
@@ -510,7 +514,6 @@
 		steadyFor = measuring;
 		measuredFor = `${innerWidth}x${innerHeight}`;
 		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-		const target = CELL_REM * rem;
 		const scale = sheetScale();
 		// Arrondie à l'entier inférieur : une demi-case de trop ferait défiler la page d'un pixel.
 		const available = steadyHeight(
@@ -524,7 +527,8 @@
 		);
 		steadyRoom = available;
 		const gap = GAP_REM * rem;
-		let next = gridCell(available, target, gap);
+		const shared = (available + gap) / GRID_ROWS;
+		let next = shared;
 		// La plus grande case qui donne la page la plus basse : une colonne sans hauteur réglée ne
 		// rétrécit pas avec les cases, et les écraser ailleurs ne gagnerait rien.
 		let best = { cell: next, height: Infinity };
@@ -532,8 +536,12 @@
 			desk.style.setProperty('--cell', `${next}px`);
 			const height = desk.getBoundingClientRect().height / scale;
 			if (height < best.height - 1) best = { cell: next, height };
+			if (tries === 0) {
+				overflowRows[currentId] =
+					height <= available ? 0 : Math.ceil((height - available) / shared - 0.01);
+			}
 			if (height <= available) break;
-			const floor = target * MIN_CELL_RATIO;
+			const floor = shared * MIN_CELL_RATIO;
 			if (next <= floor) break;
 			next = Math.max(floor, (available + gap) / Math.ceil((height + gap) / next - 0.01));
 		}
@@ -557,6 +565,7 @@
 		// compte : sinon toutes les cartes changeraient de taille à chaque carte déplacée ou étirée.
 		const onChange = () => {
 			if (!untrack(() => editing) || measuredFor !== `${innerWidth}x${innerHeight}`) measureCell();
+			else checkOverflow();
 		};
 		const observer = new ResizeObserver(onChange);
 		observer.observe(desk);
@@ -567,6 +576,26 @@
 			removeEventListener('resize', onChange);
 		};
 	});
+	/**
+	 * En édition, les cases ne bougent pas, mais le dépassement se recompte à chaque carte réduite ou
+	 * agrandie : le message disparaît dès que le desk tient dans la grille.
+	 */
+	function checkOverflow() {
+		if (!desk || !cells[currentId]) return;
+		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+		const gap = GAP_REM * rem;
+		const rows = Math.ceil(
+			(desk.getBoundingClientRect().height / sheetScale() + gap) / cells[currentId] - 0.01
+		);
+		overflowRows[currentId] = Math.max(0, rows - GRID_ROWS);
+	}
+
+	/** Le desk affiché dépasse la grille commune : ses cases sont resserrées, et le mode édition le dit. */
+	const overflowNote = $derived(
+		overflowRows[currentId] > 0
+			? `Ce desk dépasse la grille de ${overflowRows[currentId]} case${overflowRows[currentId] > 1 ? 's' : ''} : ses cases sont resserrées. Réduis une carte d'autant pour qu'il retrouve la taille commune.`
+			: ''
+	);
 	/** @param {number} rem */
 	const cellPx = (rem) => cells[currentId] || CELL_REM * rem;
 
@@ -1028,7 +1057,9 @@
 			step: step * scale,
 			grid: {
 				measured: (/** @type {number} */ at) => measured.get(at) ?? 1,
-				total: rowsOf(desk?.getBoundingClientRect().height ?? 0),
+				// La grille commune : une colonne grandit jusqu'à GRID_ROWS cases, pas au-delà. Un desk qui
+				// dépasse déjà ne peut que rétrécir.
+				total: GRID_ROWS,
 				isFill: (/** @type {string} */ type) => Boolean(WIDGETS[type]?.meta.fill)
 			}
 		};
@@ -1176,10 +1207,62 @@
 		if (!response) return 'Serveur injoignable : rien n’a été écrit.';
 		if (response.ok) return null;
 		if (response.status === 409) {
-			return 'Le fichier a changé entre-temps : recharge la page pour repartir de sa version.';
+			const refused = await response.json().catch(() => null);
+			return (
+				refused?.message ??
+				'Le fichier a changé entre-temps : recharge la page pour repartir de sa version.'
+			);
 		}
 		if (response.status === 422) return 'Le fichier obtenu serait invalide : rien n’a été écrit.';
 		return `Écriture refusée (${response.status}) : rien n’a été écrit.`;
+	}
+
+	/** La carte dont la source s'écrit, et les refus par carte. */
+	let sourceBusy = $state('');
+	/** @type {Record<string, string>} */
+	let sourceErrors = $state({});
+
+	/**
+	 * Le menu de source d'une carte du desk affiché : seulement hors du mode édition, dont le brouillon
+	 * s'écrit d'un bloc, et quand la carte a vraiment le choix.
+	 * @param {any} slot
+	 * @returns {import('#lib/ui/panel-context.js').SourcePicker | null}
+	 */
+	function pickerFor(slot) {
+		if (!data.edit.enabled || editing || quickLayout) return null;
+		const choices = sourceChoices(slot.type, data.edit.sources ?? []);
+		if (choices.length < 2) return null;
+		return {
+			choices,
+			busy: sourceBusy === slot.key,
+			error: sourceErrors[slot.key] ?? '',
+			choose: (name) => chooseSource(slot, name)
+		};
+	}
+
+	/**
+	 * Écrit la source choisie dans le YAML, pour cette carte seule.
+	 * @param {any} slot
+	 * @param {string} name
+	 */
+	async function chooseSource(slot, name) {
+		sourceBusy = slot.key;
+		sourceErrors = { ...sourceErrors, [slot.key]: '' };
+		const error = await postEdits({
+			cardSources: {
+				desk: currentId,
+				layout: wide && desks[current]?.wide ? 'wide' : 'desktop',
+				index: slot.index,
+				type: slot.type,
+				sources: [name]
+			}
+		});
+		sourceBusy = '';
+		if (error) {
+			sourceErrors = { ...sourceErrors, [slot.key]: error };
+			return;
+		}
+		await invalidateAll();
 	}
 
 	/** @param {any} layout */
@@ -1355,12 +1438,14 @@
 					: undefined}
 			/>
 		{:else}
-			<Component
-				{...widgetProps(slot.dataKey)}
-				options={slot.options}
-				searching={!!query.trim()}
-				tabs={slot.type === 'services' ? servicesControls : undefined}
-			/>
+			<CardSource picker={active ? pickerFor(slot) : null}>
+				<Component
+					{...widgetProps(slot.dataKey)}
+					options={slot.options}
+					searching={!!query.trim()}
+					tabs={slot.type === 'services' ? servicesControls : undefined}
+				/>
+			</CardSource>
 		{/if}
 		{#if editing && active}
 			{@const title = meta.title}
@@ -1602,7 +1687,7 @@
 			canAddColumn={liveLayout.columns.length < MAX_COLUMNS}
 			canRemoveColumn={removeLastColumn(draft[scope]) !== draft[scope]}
 			{saving}
-			message={editMessage}
+			message={[overflowNote, editMessage].filter(Boolean).join(' ')}
 			onscope={chooseScope}
 			onaddcolumn={() => updateDraft(addColumn)}
 			onremovecolumn={() => updateDraft(removeLastColumn)}

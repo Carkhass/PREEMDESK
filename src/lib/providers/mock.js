@@ -179,6 +179,7 @@ const DATA = {
 		uptime: '12j 06h',
 		cpu: 13,
 		ram: 63,
+		ramDetail: '19.4/31 G',
 		metrics: [
 			{
 				label: 'cpu temp',
@@ -193,13 +194,6 @@ const DATA = {
 				pct: 52,
 				color: 'var(--acc)',
 				history: series(32, (i) => 50 + 3 * Math.sin(i / 5))
-			},
-			{
-				label: 'ram',
-				value: '19.4 / 31 G',
-				pct: 63,
-				color: 'var(--sec)',
-				history: series(32, (i) => 58 + 4 * Math.sin(i / 7))
 			},
 			{
 				label: 'swap',

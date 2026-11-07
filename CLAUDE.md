@@ -58,7 +58,7 @@ src/
     api/version/+server.js        # révision de la config (hot-reload côté navigateur)
     api/stream/+server.js         # SSE
     settings/+page.svelte         # sources, services et fichier YAML entier, derrière le mot de passe PREEMDESK_PASSWORD de `.env`
-    api/config/+server.js         # écriture du YAML : disposition, apparence, ordre des services, nœuds non surveillés ou éteints, gravités, ajouts à la topologie, rien d'autre
+    api/config/+server.js         # écriture du YAML : disposition, source d'une carte, apparence, ordre des services, nœuds non surveillés ou éteints, gravités, ajouts à la topologie, rien d'autre
     api/settings/                 # session, sources (YAML + `.env`), test de connexion, services, YAML entier : tout exige une session
     api/topology/+server.js       # ce que la détection propose d'ajouter à la topologie
 config/preemdesk.example.yaml     # exemple commenté (copié en preemdesk.yaml)
@@ -75,7 +75,8 @@ docs/
 - **Sources** : une source est déclarée sous `providers.<nom>` ; `kind` dit son service et vaut son nom par défaut,
   ce qui permet plusieurs sources du même service (`pve-garage: { kind: proxmox, … }`). Une carte lit la première
   source de chaque service, ou celles qu'elle nomme avec `sources: [...]` ; elle reçoit ses données sous sa clé
-  `type@sources` (`src/lib/config/instances.js`). Plusieurs cartes du même type peuvent ainsi lire des sources
+  `type@sources` (`src/lib/config/instances.js`). Une carte à source unique montre sa source dans son titre
+  (« STORAGE // UNRAID ») ; hors du mode édition, ce nom ouvre la liste des sources compatibles et écrit le choix. Plusieurs cartes du même type peuvent ainsi lire des sources
   différentes. Une carte réunit aussi plusieurs services pour la même fonction, chacun par un adaptateur qui rend
   une forme commune : Plex (Tautulli) et Jellyfin dans la lecture en cours (`mergeNowPlaying`).
 
@@ -83,7 +84,7 @@ docs/
 
 | Widget | Source |
 |---|---|
-| `node` (anneaux CPU/RAM, temp CPU/NVMe, RAM, swap, réseau) | Proxmox API `/nodes/{n}/status`, `rrddata` ; températures : Node Exporter (`docs/sondes.md`) ; ou Unraid (GraphQL) |
+| `node`, titré HYPERVISEUR (anneaux CPU/RAM, temp CPU/NVMe ou courbe de chaque disque, RAM, swap, réseau) | Proxmox API `/nodes/{n}/status`, `rrddata` ; températures : Node Exporter (`docs/sondes.md`) ; ou Unraid (GraphQL) |
 | `guests` (LXC/VM, CPU, RAM) | Proxmox `/cluster/resources?type=vm` ; ou Unraid : VM et conteneurs, sans CPU ni RAM par invité |
 | `storage` | Proxmox `/nodes/{n}/storage` ; ou Unraid : array, disques, pools, parité |
 | `counters` (films, séries, albums, livres, requêtes) | Radarr/Sonarr/Lidarr/ABS/Overseerr |
@@ -144,8 +145,9 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
 - **P3** — Mode édition : glisser-déposer, redimensionner, bibliothèque de widgets (dont `releases`
   en carte seule ou en onglet : la modularité est une des clés de l'interface),
   dispositions par résolution ; l'UI réécrit le YAML.
-- **Hauteur des cartes** — Option `height` en cases d'une grille commune à toutes les colonnes (leurs bords tombent
-  en face), avec une hauteur minimale par type de carte pour éviter les micro-cartes. Une carte s'adapte d'abord à sa hauteur (anneaux du nœud,
+- **Hauteur des cartes** — Option `height` en cases d'une grille commune à toutes les colonnes et à tous les desks
+  (40 rangées dans la hauteur de l'écran, `GRID_ROWS` : leurs bords tombent en face, une carte garde sa taille d'un desk
+  à l'autre). Un desk qui dépasse voit ses cases resserrées en secours, et le mode édition dit de combien, avec une hauteur minimale par type de carte pour éviter les micro-cartes. Une carte s'adapte d'abord à sa hauteur (anneaux du nœud,
   polices des compteurs, affiche de Plex), et défile seulement si son contenu ne peut plus rétrécir.
 - **Ordre des services** — Ordre « custom » dans `services` : un crayon à côté de ce choix rend les tuiles déplaçables dans leur gestionnaire, sans passer par le mode édition ; VALIDER écrit dans le YAML (`serviceOrder`).
 - **Après P3** — Vrai terminal (xterm.js, SSH côté serveur) : widget à part, désactivé par

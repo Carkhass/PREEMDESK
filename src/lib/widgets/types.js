@@ -21,7 +21,7 @@ export const WIDGET_TYPES = [
 
 /** Hauteur minimale de chaque carte, en cases de la grille : pas de micro-cartes. */
 export const MIN_HEIGHTS = {
-	node: 11,
+	node: 13,
 	guests: 5,
 	storage: 4,
 	counters: 3,

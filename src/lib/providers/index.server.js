@@ -66,8 +66,8 @@ const GRAPH_TTL_MS = 8000;
 const DISCOVERY_TTL_MS = 300000;
 
 /**
- * Ajoute aux données d'une carte le nom de la source qui les donne : Stockage et Invités le montrent
- * dans leur titre, puisqu'ils peuvent venir de Proxmox comme d'Unraid.
+ * Ajoute aux données d'une carte le nom de la source qui les donne : Hyperviseur, Stockage et Invités le
+ * montrent dans leur titre, puisqu'ils peuvent venir de Proxmox comme d'Unraid.
  * @param {() => Promise<any>} load
  * @param {string} name
  */
@@ -238,7 +238,7 @@ function build(config, revision, providers, named) {
 			)
 		: null;
 	if (proxmox) {
-		found.node = proxmox.node;
+		found.node = withSource(proxmox.node, providers.proxmox.sourceName ?? 'proxmox');
 		found.guests = withSource(proxmox.guests, providers.proxmox.sourceName ?? 'proxmox');
 		found.storage = withSource(proxmox.storage, providers.proxmox.sourceName ?? 'proxmox');
 		found.traffic = proxmox.traffic;
@@ -250,7 +250,7 @@ function build(config, revision, providers, named) {
 		HYPERVISORS.find((kind) => named.has(kind) && providers[kind]) ??
 		Object.keys(providers).find((kind) => HYPERVISORS.includes(kind));
 	if (unraid && hypervisor === 'unraid') {
-		found.node = unraid.node;
+		found.node = withSource(unraid.node, providers.unraid.sourceName ?? 'unraid');
 		found.guests = withSource(unraid.guests, providers.unraid.sourceName ?? 'unraid');
 		found.storage = withSource(unraid.storage, providers.unraid.sourceName ?? 'unraid');
 	}

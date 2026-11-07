@@ -398,6 +398,16 @@ export const EditsSchema = v.object({
 		})
 	),
 	appearance: v.optional(Appearance),
+	// La source d'une carte, choisie depuis son étiquette : la carte est désignée par sa place.
+	cardSources: v.optional(
+		v.object({
+			desk: DeskId,
+			layout: v.picklist(['desktop', 'wide']),
+			index: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(40)),
+			type: v.picklist(WIDGET_TYPES),
+			sources: v.pipe(v.array(v.pipe(v.string(), v.regex(SOURCE_NAME))), v.maxLength(20))
+		})
+	),
 	unwatched: v.optional(v.pipe(v.array(v.pipe(v.string(), v.nonEmpty(), v.maxLength(120))), v.maxLength(200))),
 	switchedOff: v.optional(v.pipe(v.array(v.pipe(v.string(), v.nonEmpty(), v.maxLength(120))), v.maxLength(200))),
 	serviceOrder: v.optional(

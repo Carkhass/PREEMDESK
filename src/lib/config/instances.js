@@ -67,6 +67,21 @@ export function providerInstances(providers) {
 }
 
 /**
+ * Les sources entre lesquelles une carte à source unique peut choisir, dans l'ordre du fichier.
+ * Vide pour une carte qui réunit plusieurs services : elle les lit tous.
+ * @param {string} type
+ * @param {{ name: string, kind: string }[]} instances
+ * @returns {{ name: string, kind: string }[]}
+ */
+export function sourceChoices(type, instances) {
+	const role = /** @type {Record<string, { kinds: string[], mode: string }>} */ (CARD_SOURCES)[type];
+	if (role?.mode !== 'one') return [];
+	return instances
+		.filter((instance) => role.kinds.includes(instance.kind))
+		.map(({ name, kind }) => ({ name, kind }));
+}
+
+/**
  * La clé sous laquelle une carte reçoit ses données : son type, suivi de ses sources si elle en choisit.
  * @param {string} type
  * @param {string[] | undefined} [sources]

@@ -1,4 +1,4 @@
-import { formatBytes, formatRate, formatUptime, ratio } from '#lib/format.js';
+import { formatBytes, formatRate, formatShare, formatUptime, ratio } from '#lib/format.js';
 import { keptHistory } from './sensors.js';
 
 /**
@@ -9,6 +9,9 @@ import { keptHistory } from './sensors.js';
 
 const WARN_PERCENT = 85;
 const KIB = 1024;
+/** Un disque dur souffre au-delà de 50 °C ; un SSD ou un NVMe du cache supporte plus. */
+const DISK_WARN_C = 50;
+const CACHE_WARN_C = 65;
 
 export const UNRAID_QUERY = `{
 	info {
@@ -47,10 +50,31 @@ const fromKib = (kib) => {
 /** Un disque qui va bien : statut correct et aucune erreur de lecture. @param {any} disk */
 const healthy = (disk) => (!disk.status || disk.status === 'DISK_OK') && !number(disk.numErrors);
 
+/** Couleurs des courbes de disques, dans l'ordre. */
+const DISK_COLORS = ['var(--color-violet)', 'var(--color-pink)', 'var(--sec)', 'var(--acc)'];
+
 /**
- * La carte Nœud.
+ * Les disques et leur température : parité, données, puis cache. `null` : à l'arrêt ou sans sonde.
+ * @param {any} array
+ * @returns {{ name: string, temp: number | null, limit: number }[]}
+ */
+function diskTemperatures(array) {
+	return [
+		...(array?.parities ?? []).map((/** @type {any} */ disk) => [disk, DISK_WARN_C]),
+		...(array?.disks ?? []).map((/** @type {any} */ disk) => [disk, DISK_WARN_C]),
+		...(array?.caches ?? []).map((/** @type {any} */ disk) => [disk, CACHE_WARN_C])
+	].map(([disk, limit]) => {
+		const temp = number(disk.temp) || null;
+		return { name: String(disk.name ?? '?'), temp: temp === null ? null : Math.round(temp), limit };
+	});
+}
+
+/**
+ * La carte Hyperviseur. La RAM est dans son anneau, avec ses gigaoctets ; chaque disque a sa courbe de
+ * température.
  * @param {any} data Réponse de `UNRAID_QUERY` (`data`).
- * @param {{ cpu: (number | null)[], disk: (number | null)[] }} [history] La dernière heure des températures.
+ * @param {{ cpu?: (number | null)[], disks?: Record<string, (number | null)[]> }} [history] La dernière
+ *   heure des températures.
  * @param {number} [now]
  */
 export function mapUnraidNode(data, history, now = Date.now()) {
@@ -63,23 +87,11 @@ export function mapUnraidNode(data, history, now = Date.now()) {
 	const swap = ratio(number(memory.swapUsed), swapTotal);
 	const booted = Date.parse(info.os?.uptime ?? '');
 	const cpuTemp = number(info.cpu?.packages?.temp?.[0]);
-	const disks = [...(array.disks ?? []), ...(array.parities ?? []), ...(array.caches ?? [])];
-	const temps = disks.map((disk) => number(disk.temp)).filter((value) => value !== null);
-	const hottest = temps.length ? Math.max(.../** @type {number[]} */ (temps)) : null;
 	const link =
 		(metrics.network ?? []).find(
 			(/** @type {any} */ item) => item.name !== 'lo' && item.operstate === 'up'
 		) ?? {};
 	const short = { short: true };
-	/** @param {string} label @param {number} value @param {(number | null)[] | undefined} points @param {string} color */
-	const temperature = (label, value, points, color) => ({
-		label,
-		value: `${Math.round(value)} °C`,
-		pct: value,
-		color,
-		warn: value >= 70,
-		history: points
-	});
 
 	return {
 		name: String(info.os?.hostname ?? 'unraid').toUpperCase(),
@@ -93,21 +105,21 @@ export function mapUnraidNode(data, history, now = Date.now()) {
 		uptime: Number.isNaN(booted) ? '—' : formatUptime((now - booted) / 1000),
 		cpu: Math.round(number(metrics.cpu?.percentTotal) ?? 0),
 		ram: Math.round(ram),
+		ramDetail: total === null ? null : formatShare((total * ram) / 100, total),
 		metrics: [
-			...(cpuTemp === null ? [] : [temperature('cpu temp', cpuTemp, history?.cpu, 'var(--acc)')]),
-			...(hottest === null
+			...(cpuTemp === null
 				? []
-				: [temperature('disque le + chaud', hottest, history?.disk, 'var(--color-violet)')]),
-			{
-				label: 'ram',
-				value:
-					total === null
-						? '—'
-						: `${formatBytes((total * ram) / 100, short)} / ${formatBytes(total, short)}`,
-				pct: ram,
-				color: 'var(--sec)',
-				warn: ram >= WARN_PERCENT
-			},
+				: [
+						{
+							label: 'cpu temp',
+							value: `${Math.round(cpuTemp)} °C`,
+							pct: cpuTemp,
+							color: 'var(--acc)',
+							warn: cpuTemp >= 70,
+							temp: true,
+							history: history?.cpu
+						}
+					]),
 			...(swapTotal > 0
 				? [
 						{
@@ -120,6 +132,16 @@ export function mapUnraidNode(data, history, now = Date.now()) {
 					]
 				: [])
 		],
+		// Une mesure par disque, dans la forme des autres : la carte les montre toutes, ou le plus chaud.
+		disks: diskTemperatures(array).map((disk, i) => ({
+			label: disk.name,
+			value: disk.temp === null ? 'au repos' : `${disk.temp} °C`,
+			pct: disk.temp ?? 0,
+			color: DISK_COLORS[i % DISK_COLORS.length],
+			warn: disk.temp !== null && disk.temp >= disk.limit,
+			temp: disk.temp,
+			history: history?.disks?.[disk.name]
+		})),
 		net: `↓ ${formatRate(number(link.rxSec))} · ↑ ${formatRate(number(link.txSec))}`,
 		pressure: `array ${String(array.state ?? '—').toLowerCase()}`
 	};
@@ -210,7 +232,7 @@ export function mapUnraidGuests(data, href) {
  * @param {ReturnType<typeof import('./json.js').jsonClient>} json
  */
 export function createUnraid(config, json) {
-	const history = keptHistory(`unraid:${config.url}`);
+	const history = keptHistory(`unraid-disks:${config.url}`);
 	/** Une requête pour les trois cartes : elles se rafraîchissent presque ensemble. */
 	/** @type {{ at: number, value: Promise<any> } | undefined} */
 	let hit;
@@ -234,14 +256,15 @@ export function createUnraid(config, json) {
 	return {
 		async node() {
 			const data = await load();
-			const disks = [...(data?.array?.disks ?? []), ...(data?.array?.parities ?? [])];
-			const temps = disks.map((disk) => number(disk.temp)).filter((value) => value !== null);
-			const points = history.add(
-				Date.now(),
-				number(data?.info?.cpu?.packages?.temp?.[0]),
-				temps.length ? Math.max(.../** @type {number[]} */ (temps)) : null
-			);
-			return mapUnraidNode(data, { cpu: points.first, disk: points.second });
+			const disks = diskTemperatures(data?.array);
+			const series = history.record(Date.now(), {
+				cpu: number(data?.info?.cpu?.packages?.temp?.[0]),
+				...Object.fromEntries(disks.map((disk) => [`disk:${disk.name}`, disk.temp]))
+			});
+			return mapUnraidNode(data, {
+				cpu: series.cpu,
+				disks: Object.fromEntries(disks.map((disk) => [disk.name, series[`disk:${disk.name}`]]))
+			});
 		},
 		async storage() {
 			return mapUnraidStorage(await load());

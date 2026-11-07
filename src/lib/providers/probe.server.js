@@ -120,6 +120,26 @@ export function readProbeError(error) {
 }
 
 /**
+ * Le test de Pi-hole ouvre une session : on la referme aussitôt, pour ne pas occuper une de ses places.
+ * @param {string} base
+ * @param {string} body
+ */
+async function closePiholeSession(base, body) {
+	let sid;
+	try {
+		sid = JSON.parse(body)?.session?.sid;
+	} catch {
+		return;
+	}
+	if (typeof sid !== 'string') return;
+	await request(`${base}/api/auth`, {
+		method: 'DELETE',
+		headers: { 'X-FTL-SID': sid },
+		timeoutMs: PROBE_TIMEOUT_MS
+	}).catch(() => {});
+}
+
+/**
  * @param {string} id
  * @param {Record<string, unknown>} values Valeurs réelles, secrets compris.
  * @returns {Promise<{ ok: boolean, message: string }>}
@@ -131,6 +151,7 @@ export async function probeSource(id, values) {
 		const { url, ...options } = build(values);
 		if (!/^https?:\/\//.test(url)) return { ok: false, message: 'adresse invalide' };
 		const response = await request(url, { ...options, timeoutMs: PROBE_TIMEOUT_MS });
+		if (id === 'pihole') await closePiholeSession(String(values.url), response.body);
 		return readProbe(id, response);
 	} catch (error) {
 		return { ok: false, message: readProbeError(error) };

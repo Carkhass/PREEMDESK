@@ -1,9 +1,10 @@
 /**
  * Pi-hole 6 : état du blocage et chiffres de la journée, dans la forme commune des filtres DNS.
  * On s'identifie avec un mot de passe d'application (`POST /api/auth`), puis l'identifiant de session
- * passe dans l'en-tête `X-FTL-SID`. Pi-hole limite le nombre de sessions ouvertes : on garde la même
- * et on ne se reconnecte que si elle est refusée.
+ * passe dans l'en-tête `X-FTL-SID`. Pi-hole limite le nombre de sessions ouvertes : une seule, partagée
+ * par tout le processus (`sessions.js`), qu'on ne rouvre que si elle est refusée.
  */
+import { sharedSession } from './sessions.js';
 
 /**
  * @param {any} summary `/api/stats/summary`
@@ -33,11 +34,8 @@ export function mapPihole(summary, blocking, version) {
  * @param {typeof import('./http.server.js').request} request
  */
 export function createPihole(config, request) {
-	/** `undefined` : pas encore connecté ; `null` : Pi-hole n'a pas de mot de passe. */
-	/** @type {string | null | undefined} */
-	let sid;
-
-	async function login() {
+	/** L'identifiant de session ; `null` : Pi-hole n'a pas de mot de passe. */
+	const session = sharedSession(`pihole|${config.url}|${config.key ?? ''}`, async () => {
 		const { status, body } = await request(`${config.url}/api/auth`, {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
@@ -45,14 +43,14 @@ export function createPihole(config, request) {
 			timeoutMs: 5000
 		});
 		if (status !== 200) throw new Error(`Pi-hole a refusé la connexion (HTTP ${status})`);
-		const session = JSON.parse(body)?.session ?? {};
-		if (!session.valid) throw new Error('Pi-hole a refusé la connexion');
-		sid = session.sid ?? null;
-	}
+		const answer = JSON.parse(body)?.session ?? {};
+		if (!answer.valid) throw new Error('Pi-hole a refusé la connexion');
+		return /** @type {string | null} */ (answer.sid ?? null);
+	});
 
 	/** @param {string} path */
 	async function get(path, retry = true) {
-		if (sid === undefined) await login();
+		const sid = await session.get();
 		const { status, body } = await request(`${config.url}${path}`, {
 			headers: sid ? { 'X-FTL-SID': sid } : {},
 			timeoutMs: 5000
@@ -61,7 +59,7 @@ export function createPihole(config, request) {
 		});
 		// Session expirée ou fermée : une seule reconnexion, pour ne pas en ouvrir à la chaîne.
 		if (status === 401 && retry) {
-			sid = undefined;
+			await session.expire(sid);
 			return get(path, false);
 		}
 		if (status !== 200) throw new Error(`Pi-hole a répondu HTTP ${status}`);
