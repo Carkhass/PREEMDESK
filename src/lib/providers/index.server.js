@@ -343,7 +343,11 @@ function build(config, revision, providers) {
 				proxmox && !node && { id: 'proxmox', name: 'Proxmox' },
 				torrents && !summary && { id: 'qbittorrent', name: 'qBittorrent' },
 				containers && !docker && { id: 'portainer', name: 'Portainer' },
-				media.hasPlex && !plex && { id: 'tautulli', name: 'Tautulli' },
+				media.hasPlex &&
+					!plex &&
+					(providers.tautulli
+						? { id: 'tautulli', name: 'Tautulli' }
+						: { id: 'jellyfin', name: 'Jellyfin' }),
 				frigate && !detections && { id: 'frigate', name: 'Frigate' }
 			].filter((source) => source !== null && source !== false && source !== undefined);
 			return {

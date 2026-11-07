@@ -22,6 +22,7 @@ export const KINDS = /** @type {const} */ ([
 	'overseerr',
 	'audiobookshelf',
 	'tautulli',
+	'jellyfin',
 	'qbittorrent',
 	'adguard',
 	'cloudflare',
@@ -41,7 +42,8 @@ export const CARD_SOURCES = {
 	guests: { kinds: ['proxmox'], mode: 'one' },
 	storage: { kinds: ['proxmox'], mode: 'one' },
 	traffic: { kinds: ['proxmox'], mode: 'one' },
-	'plex-now': { kinds: ['tautulli'], mode: 'one' },
+	// La lecture en cours réunit les lecteurs : Plex (par Tautulli) et Jellyfin dans la même carte.
+	'plex-now': { kinds: ['tautulli', 'jellyfin'], mode: 'many' },
 	cameras: { kinds: ['frigate'], mode: 'one' },
 	counters: { kinds: ['sonarr', 'radarr', 'overseerr', 'audiobookshelf'], mode: 'many' },
 	calendar: { kinds: ['sonarr', 'radarr'], mode: 'many' },
@@ -113,13 +115,16 @@ export function sourcesProblem(type, sources, instances) {
 export function providersView(instances, sources = []) {
 	/** @type {Record<string, any>} */
 	const view = {};
-	for (const instance of instances) view[instance.kind] ??= instance.config;
-	const defaultProxmox = view.proxmox;
+	// Chaque config garde le nom de sa source : une affiche ou une alerte doit pouvoir la retrouver.
+	/** @param {Instance} instance */
+	const named = (instance) => ({ ...instance.config, sourceName: instance.name });
+	for (const instance of instances) view[instance.kind] ??= named(instance);
+	const defaultProxmox = view.proxmox?.sourceName;
 	for (const name of sources) {
 		const instance = instances.find((item) => item.name === name);
-		if (instance) view[instance.kind] = instance.config;
+		if (instance) view[instance.kind] = named(instance);
 	}
-	if (view.proxmox !== defaultProxmox) delete view.sensors;
+	if (view.proxmox?.sourceName !== defaultProxmox) delete view.sensors;
 	return view;
 }
 

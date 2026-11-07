@@ -91,6 +91,13 @@ export const SOURCES = [
 		fields: urlAndKey('TAUTULLI_KEY')
 	},
 	{
+		id: 'jellyfin',
+		name: 'Jellyfin',
+		group: 'Médias',
+		help: "Flux en cours et derniers vus, avec ceux de Plex dans la même carte. Une clé d'API : Tableau de bord › Clés API.",
+		fields: urlAndKey('JELLYFIN_KEY')
+	},
+	{
 		id: 'qbittorrent',
 		name: 'qBittorrent',
 		group: 'Médias',

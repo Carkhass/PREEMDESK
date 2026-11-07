@@ -45,7 +45,8 @@ export async function load({ url, cookies }) {
 				'adguard',
 				'qbittorrent',
 				'frigate',
-				'tautulli'
+				'tautulli',
+				'jellyfin'
 			]
 				.filter((id) => config.providers?.[id])
 				.map((id) => ({ id, severity: severityOf(id, config.providers) }))

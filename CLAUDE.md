@@ -76,8 +76,8 @@ docs/
   ce qui permet plusieurs sources du même service (`pve-garage: { kind: proxmox, … }`). Une carte lit la première
   source de chaque service, ou celles qu'elle nomme avec `sources: [...]` ; elle reçoit ses données sous sa clé
   `type@sources` (`src/lib/config/instances.js`). Plusieurs cartes du même type peuvent ainsi lire des sources
-  différentes. À venir : réunir dans une carte plusieurs sources de services différents pour la même fonction
-  (Plex et Jellyfin dans la lecture en cours), par des adaptateurs qui rendent une forme commune.
+  différentes. Une carte réunit aussi plusieurs services pour la même fonction, chacun par un adaptateur qui rend
+  une forme commune : Plex (Tautulli) et Jellyfin dans la lecture en cours (`mergeNowPlaying`).
 
 ## Widgets v1 (tous vus dans la maquette)
 
@@ -91,7 +91,7 @@ docs/
 | `traffic` (24 h CPU/RAM/pression I/O, comète qui visite chaque courbe) | Proxmox `rrddata` |
 | `flow` (chemins par vue : accès, entrant, sortant, stockage, maison ; débits mesurés) | graphe commun + Caddy, Docker (Portainer), qBittorrent, Tautulli (`docs/flux.md`) |
 | `topology` (scène isométrique : machines, fiche, ce qui tombe avec elles) | graphe commun + Proxmox, statuts (`docs/flux.md`) |
-| `plex-now` (s'adapte au nombre de flux simultanés) | Tautulli `get_activity` |
+| `plex-now` (s'adapte au nombre de flux simultanés ; « LECTURE » quand plusieurs lecteurs) | Tautulli `get_activity`, Jellyfin `/Sessions` et journal d'activité |
 | `cameras` | Frigate `/api/<cam>/latest.jpg`, événements |
 | `terminal` (journal qui défile) | flux d'événements agrégés (SSE) |
 | `alerts` | règles (ex. torrents bloqués > N jours, service down, disque > X %) |

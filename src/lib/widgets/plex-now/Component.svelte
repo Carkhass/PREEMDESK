@@ -21,13 +21,26 @@
 	}
 </script>
 
-<Panel tag="PLEX // {streams.length ? `${streams.length} FLUX` : 'NOW'}" {status} hasData={!!data}>
+<!-- Un seul lecteur : son nom (PLEX, JELLYFIN). Plusieurs : LECTURE, et chaque ligne dit d'où elle vient. -->
+<Panel
+	tag="{data?.label ?? 'PLEX'} // {streams.length ? `${streams.length} FLUX` : 'NOW'}"
+	{status}
+	hasData={!!data}
+>
 	{#snippet aside()}
 		<span class="font-mono text-[.7rem] text-label">{data.source}</span>
 	{/snippet}
 
 	{#if single}
-		{@const details = `${single.user} · ${single.player} · ${single.decision} · ${single.state}`}
+		{@const details = [
+			data.mixed ? single.source : null,
+			single.user,
+			single.player,
+			single.decision,
+			single.state
+		]
+			.filter(Boolean)
+			.join(' · ')}
 		<div class="flex fit min-h-32 items-center gap-4" data-search>
 			{#if single.poster}
 				<img
@@ -71,7 +84,8 @@
 								use:autoScroll={stream.title}><span>{stream.title}</span></span
 							>
 							<span class="font-mono text-micro whitespace-nowrap text-label"
-								>{stream.user} · {stream.decision}</span
+								>{#if data.mixed}<span class="from">{stream.source}</span>
+								{/if}{stream.user} · {stream.decision}</span
 							>
 						</div>
 						<div
@@ -112,6 +126,12 @@
 								<ul>
 									{#each recent as item, i (i)}
 										<li data-search>
+											{#if data.mixed}
+												<!-- Plusieurs lecteurs : un carré de couleur dit d'où vient la ligne. -->
+												<span class="mark" data-source={item.source} title={item.source}
+													><span class="sr-only">{item.source}</span></span
+												>
+											{/if}
 											{#if item.user && item.user !== '—'}
 												<span class="who" title={item.user}>{item.user}</span>
 											{/if}
@@ -235,6 +255,24 @@
 		font-size: 0.85rem;
 	}
 	/* Qui a regardé, en tête de ligne : court, pour laisser la place au titre. */
+	/* La couleur de chaque lecteur : celle de sa marque, à peu près. */
+	.mark {
+		flex: none;
+		width: 0.4rem;
+		height: 0.4rem;
+		align-self: center;
+		background: var(--color-label);
+	}
+	.mark[data-source='plex'] {
+		background: var(--color-warn);
+	}
+	.mark[data-source='jellyfin'] {
+		background: var(--color-violet);
+	}
+	.from {
+		margin-right: 0.4ch;
+		color: var(--sec);
+	}
 	.who {
 		flex: none;
 		max-width: 7rem;

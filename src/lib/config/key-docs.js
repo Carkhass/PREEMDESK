@@ -79,6 +79,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'providers.overseerr': 'Requêtes en attente.',
 	'providers.audiobookshelf': 'Livres audio.',
 	'providers.tautulli': 'Flux Plex en cours et historique.',
+	'providers.jellyfin':
+		"Flux Jellyfin en cours et derniers vus, réunis avec ceux de Plex dans la carte de lecture. Clé d'API : Tableau de bord › Clés API.",
 	'providers.qbittorrent': 'Torrents, et ceux qui sont bloqués.',
 	'providers.adguard': 'Requêtes DNS et blocages.',
 	'providers.cloudflare': 'État du tunnel et de ses routes. Un jeton en lecture seule suffit.',

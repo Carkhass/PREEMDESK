@@ -131,7 +131,19 @@ import { layoutScene, placeLabels, sceneLinks } from '#lib/widgets/topology/scen
 import { diffEvents, tickerItems } from '#lib/providers/events.js';
 import { eventLabel, mapCameras } from '#lib/providers/frigate.js';
 import { jsonClient, splitLogin } from '#lib/providers/json.js';
-import { mapCalendar, mapCounters, mapPlex, mapReleases } from '#lib/providers/media.js';
+import {
+	mapCalendar,
+	mapCounters,
+	mapPlex,
+	mapReleases,
+	mergeNowPlaying
+} from '#lib/providers/media.js';
+import {
+	jellyfinHeaders,
+	jellyfinTitle,
+	mapJellyfinHistory,
+	mapJellyfinSessions
+} from '#lib/providers/jellyfin.js';
 import { mapNetwork } from '#lib/providers/network.js';
 import { mapTorrents } from '#lib/providers/qbittorrent.js';
 import {
@@ -1395,9 +1407,9 @@ test('Plex : plusieurs flux sont tous gardés, sans valeur cassée', () => {
 		]
 	);
 	assert.deepEqual(history.recent, [
-		{ title: 'Film', user: 'moi', at: 1700000000 },
-		{ title: 'Autre', user: 'toi', at: 1600000000 },
-		{ title: '—', user: '—', at: null }
+		{ title: 'Film', user: 'moi', at: 1700000000, source: 'plex' },
+		{ title: 'Autre', user: 'toi', at: 1600000000, source: 'plex' },
+		{ title: '—', user: '—', at: null, source: 'plex' }
 	]);
 	assert.equal(history.upcoming[0].when, '10 nov');
 });
@@ -4025,3 +4037,101 @@ test('le mode édition retrouve chaque carte par ses sources, sans les écrire',
 	assert.match(lines[0], /col: 2, sources: \[ pve-bis \], refresh: 7 }.*la seconde/);
 	assert.match(lines[1], /col: 1 }.*par défaut/);
 });
+
+test('Jellyfin : flux en cours et derniers vus dans la forme commune', () => {
+	assert.deepEqual(jellyfinHeaders('ab"c'), { Authorization: 'MediaBrowser Token="abc"' });
+	const sessions = [
+		{ Id: 'idle', UserName: 'bob' },
+		{
+			Id: 's1',
+			UserName: 'alice',
+			DeviceName: 'Salon',
+			NowPlayingItem: {
+				Type: 'Episode',
+				Name: 'Pilote',
+				SeriesName: 'Série',
+				SeriesId: 'serie',
+				SeriesPrimaryImageTag: 'tag',
+				RunTimeTicks: 1000
+			},
+			PlayState: { PositionTicks: 250, IsPaused: true, PlayMethod: 'Transcode' }
+		}
+	];
+	assert.deepEqual(mapJellyfinSessions(sessions, 'jellyfin'), [
+		{
+			id: 'jellyfin:jellyfin:s1',
+			title: 'Série - Pilote',
+			user: 'alice',
+			state: 'paused',
+			progress: 25,
+			decision: 'transcode',
+			player: 'Salon',
+			poster: true,
+			source: 'jellyfin'
+		}
+	]);
+	// Sans durée connue, pas de NaN.
+	const [noLength] = mapJellyfinSessions(
+		[{ Id: 'x', NowPlayingItem: { Type: 'Movie', Name: 'Film' }, PlayState: {} }],
+		'jf'
+	);
+	assert.equal(noLength.progress, 0);
+	assert.equal(noLength.decision, 'direct');
+	assert.equal(jellyfinTitle(undefined), '—');
+
+	const recent = mapJellyfinHistory(
+		[
+			{ Type: 'SessionStarted', ItemId: 'zz', UserId: 'u1', Date: '2026-11-07T10:00:00Z' },
+			{ Type: 'VideoPlaybackStopped', ItemId: 'm1', UserId: 'u1', Date: '2026-11-07T09:00:00Z' }
+		],
+		{ m1: { Type: 'Movie', Name: 'Film' } },
+		{ u1: 'alice' },
+		5
+	);
+	assert.deepEqual(recent, [
+		{
+			title: 'Film',
+			user: 'alice',
+			at: Date.parse('2026-11-07T09:00:00Z') / 1000,
+			source: 'jellyfin'
+		}
+	]);
+});
+
+test('la lecture en cours réunit Plex et Jellyfin dans une seule carte', () => {
+	const plex = mapPlex(
+		{
+			sessions: [
+				{ session_key: '1', full_title: 'Film', user: 'bob', transcode_decision: 'transcode' }
+			],
+			lan_bandwidth: 8000
+		},
+		[],
+		[{ full_title: 'Vieux', user: 'bob', stopped: 100 }]
+	);
+	const jelly = {
+		source: 'jellyfin',
+		streams: [{ id: 'jellyfin:jf:s', title: 'Épisode', decision: 'direct', source: 'jellyfin' }],
+		recent: [{ title: 'Récent', user: 'alice', at: 200, source: 'jellyfin' }]
+	};
+	const merged = mergeNowPlaying([plex, jelly], [], 5);
+	assert.equal(merged.label, 'LECTURE');
+	assert.equal(merged.mixed, true);
+	assert.equal(merged.source, 'tautulli · jellyfin');
+	assert.deepEqual(
+		merged.streams.map((stream) => stream.source),
+		['plex', 'jellyfin']
+	);
+	// Le plus récent d'abord, quel que soit le lecteur.
+	assert.deepEqual(
+		merged.recent.map((item) => item.title),
+		['Récent', 'Vieux']
+	);
+	assert.equal(merged.idle, 'idle · 1 transcodage');
+	assert.equal(merged.bandwidth.lan, 1000000);
+	// Un lecteur seul garde son nom.
+	assert.equal(mergeNowPlaying([jelly], [], 5).label, 'JELLYFIN');
+	assert.equal(mergeNowPlaying([plex], [], 5).label, 'PLEX');
+	assert.equal(mergeNowPlaying([plex], [], 5).mixed, false);
+});
+

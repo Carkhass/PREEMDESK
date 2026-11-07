@@ -1,4 +1,5 @@
 import { request } from './http.server.js';
+import { jellyfinHeaders } from './jellyfin.js';
 import { splitLogin } from './json.js';
 
 const PROBE_TIMEOUT_MS = 6000;
@@ -28,6 +29,7 @@ const PROBES = {
 		url: `${v.url}/api/libraries`,
 		headers: { Authorization: `Bearer ${v.key}` }
 	}),
+	jellyfin: (v) => ({ url: `${v.url}/System/Info`, headers: jellyfinHeaders(v.key) }),
 	tautulli: (v) => ({
 		url: `${v.url}/api/v2?apikey=${encodeURIComponent(v.key)}&cmd=get_server_info`
 	}),

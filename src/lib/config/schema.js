@@ -196,6 +196,7 @@ const PROVIDER_SCHEMAS = {
 	overseerr: KeyedService,
 	audiobookshelf: KeyedService,
 	tautulli: KeyedService,
+	jellyfin: KeyedService,
 	qbittorrent: LoginService,
 	adguard: LoginService,
 	cloudflare: v.object({ account: Secret, tunnel: Secret, key: Secret, severity: Severity }),

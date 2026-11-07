@@ -1,3 +1,5 @@
+import { createJellyfin } from './jellyfin.js';
+
 const PLEX_LIST_LENGTH = 5;
 const PLEX_EXTRAS_TTL_MS = 120000;
 const MONTHS = [
@@ -100,7 +102,8 @@ export function mapPlex(activity, upcoming = [], history = []) {
 		progress: Number(session.progress_percent) || 0,
 		decision: session.transcode_decision === 'transcode' ? 'transcode' : 'direct',
 		player: session.player ?? '',
-		poster: Boolean(posterOf(session))
+		poster: Boolean(posterOf(session)),
+		source: 'plex'
 	}));
 	const transcodes = Number(activity?.stream_count_transcode) || 0;
 	// Tautulli compte en kbit/s.
@@ -119,8 +122,42 @@ export function mapPlex(activity, upcoming = [], history = []) {
 			title: item.full_title ?? item.title ?? '—',
 			user: item.friendly_name ?? item.user ?? '—',
 			// En secondes, ce que donne Tautulli : l'écart se calcule à l'affichage.
-			at: Number(item.stopped || item.date) || null
+			at: Number(item.stopped || item.date) || null,
+			source: 'plex'
 		}))
+	};
+}
+
+/** Nom d'un lecteur dans l'étiquette de la carte. @type {Record<string, string>} */
+const PLAYER_LABELS = { tautulli: 'PLEX', jellyfin: 'JELLYFIN' };
+
+/**
+ * Réunit ce que disent les lecteurs : flux côte à côte, derniers vus mêlés du plus récent au plus
+ * ancien, débits additionnés. L'étiquette nomme le lecteur s'il est seul.
+ * @param {{ source: string, streams: any[], recent?: any[], bandwidth?: { lan: number, wan: number } }[]} parts
+ * @param {{ title: string, when: string, source: string }[]} upcoming
+ * @param {number} length Nombre de derniers vus gardés.
+ */
+export function mergeNowPlaying(parts, upcoming, length) {
+	const streams = parts.flatMap((part) => part.streams);
+	const transcodes = streams.filter((stream) => stream.decision === 'transcode').length;
+	const recent = parts
+		.flatMap((part) => part.recent ?? [])
+		.sort((a, b) => (b.at ?? 0) - (a.at ?? 0))
+		.slice(0, length);
+	const sources = parts.map((part) => part.source);
+	return {
+		source: sources.join(' · '),
+		label: sources.length === 1 ? (PLAYER_LABELS[sources[0]] ?? 'LECTURE') : 'LECTURE',
+		mixed: sources.length > 1,
+		streams,
+		bandwidth: {
+			lan: parts.reduce((sum, part) => sum + (part.bandwidth?.lan ?? 0), 0),
+			wan: parts.reduce((sum, part) => sum + (part.bandwidth?.wan ?? 0), 0)
+		},
+		idle: `idle · ${transcodes} transcodage${transcodes > 1 ? 's' : ''}`,
+		upcoming,
+		recent
 	};
 }
 
@@ -230,6 +267,9 @@ function startOfDay(date) {
  */
 export function createMedia(providers, json, request) {
 	const { sonarr, radarr, audiobookshelf: abs, overseerr, tautulli } = providers;
+	const jellyfin = providers.jellyfin
+		? createJellyfin(providers.jellyfin.sourceName ?? 'jellyfin', providers.jellyfin, json, request)
+		: null;
 	/** @param {any} p */
 	const arrHeaders = (p) => ({ 'X-Api-Key': p.key });
 	/** @template T @param {() => Promise<T>} load */
@@ -295,10 +335,13 @@ export function createMedia(providers, json, request) {
 		return response.data?.data ?? [];
 	});
 
+	const jellyfinHistoryOnce = slowly(async () => jellyfin?.history(PLEX_LIST_LENGTH) ?? []);
+
 	return {
 		hasCounters: Boolean(sonarr || radarr || abs || overseerr),
 		hasCalendar: Boolean(sonarr || radarr),
-		hasPlex: Boolean(tautulli),
+		// Un lecteur au moins : Plex (par Tautulli) ou Jellyfin.
+		hasPlex: Boolean(tautulli || jellyfin),
 
 		async counters() {
 			/** @type {Parameters<typeof mapCounters>[0]} */
@@ -353,22 +396,49 @@ export function createMedia(providers, json, request) {
 			return mapCounters(data);
 		},
 
+		/**
+		 * Lecture en cours, tous lecteurs réunis. Chacun est lu à part : un lecteur en panne laisse
+		 * les autres s'afficher, et la carte ne tombe que s'ils tombent tous.
+		 */
 		async plexNow() {
-			const [{ response }, upcoming, history] = await Promise.all([
-				json(`${tautulli.url}/api/v2?apikey=${tautulli.key}&cmd=get_activity`, {
-					label: 'Tautulli'
-				}),
-				sonarr || radarr ? upcomingOnce() : undefined,
-				historyOnce()
+			const players = [
+				tautulli &&
+					(async () => {
+						const [{ response }, history] = await Promise.all([
+							json(`${tautulli.url}/api/v2?apikey=${tautulli.key}&cmd=get_activity`, {
+								label: 'Tautulli'
+							}),
+							historyOnce()
+						]);
+						return mapPlex(response.data, [], history ?? []);
+					})(),
+				jellyfin &&
+					(async () => {
+						const [streams, recent] = await Promise.all([
+							jellyfin.streams(),
+							jellyfinHistoryOnce()
+						]);
+						return { source: 'jellyfin', streams, recent: recent ?? [] };
+					})()
+			].filter(Boolean);
+			const [results, upcoming] = await Promise.all([
+				Promise.allSettled(players),
+				sonarr || radarr ? upcomingOnce() : undefined
 			]);
-			return mapPlex(
-				response.data,
+			const parts = results.flatMap((result) =>
+				result.status === 'fulfilled' ? [result.value] : []
+			);
+			if (!parts.length) {
+				throw /** @type {PromiseRejectedResult} */ (results[0]).reason;
+			}
+			return mergeNowPlaying(
+				/** @type {any[]} */ (parts),
 				(upcoming?.items ?? []).slice(0, PLEX_LIST_LENGTH).map((item) => ({
 					title: item.title,
 					when: `${item.day} ${item.month}`,
 					source: item.source
 				})),
-				history ?? []
+				PLEX_LIST_LENGTH
 			);
 		},
 
@@ -380,6 +450,13 @@ export function createMedia(providers, json, request) {
 		 * @returns {Promise<{ buffer: Buffer, type: string } | null>}
 		 */
 		async poster(id) {
+			// `jellyfin:<source>:<session>` : un flux Jellyfin ; sinon, une session Plex de Tautulli.
+			if (id.startsWith('jellyfin:')) {
+				const [, name, session] = id.split(':');
+				return jellyfin && name === (providers.jellyfin.sourceName ?? 'jellyfin')
+					? jellyfin.poster(session)
+					: null;
+			}
 			if (!tautulli) return null;
 			const base = `${tautulli.url}/api/v2?apikey=${tautulli.key}`;
 			const { response } = await json(`${base}&cmd=get_activity`, { label: 'Tautulli' });

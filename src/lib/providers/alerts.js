@@ -11,7 +11,8 @@ const DEFAULT_SEVERITY = {
 	adguard: 'alerte',
 	qbittorrent: 'alerte',
 	frigate: 'alerte',
-	tautulli: 'alerte'
+	tautulli: 'alerte',
+	jellyfin: 'alerte'
 };
 
 /**
