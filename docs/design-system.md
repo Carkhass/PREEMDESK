@@ -117,7 +117,9 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
   d'alerte y tombe sans rien couvrir. Sous 1180 px, deux lignes : le titre et l'horloge, puis les desks, la recherche
   repliée et les réglages ; l'en-tête descend pour laisser sa place à l'onglet d'alerte. Sous 640 px, l'horloge
   disparaît (celle du téléphone suffit) et la recherche ouverte prend une ligne entière avec les réglages.
-- Desktop : 3 colonnes `24rem | 1fr | 26rem`, hauteur `100vh` moins en-tête et bandeau, gap 1rem.
+- Desktop : 3 colonnes `24rem | 1fr | 26rem`, hauteur `100vh` moins en-tête et bandeau, écart `--gap` de 0.75rem
+  (`GAP_REM`, que la grille des hauteurs reprend). Une carte de hauteur naturelle s'arrondit à la case suivante pour
+  aligner ses bords ; ce surplus se répartit entre ses lignes quand elle en a au moins trois, au lieu de rester en bas.
 - Taille racine : 16 px (1080p) · 14 px (≤1700 px de large ou ≤1050 px de haut) ·
   19.2 px (≥2400×1200, 1440p) · 28.8 px (≥3400×1950, 4K).
 - < 1180 px : une colonne, défilement, ordre de `layouts.mobile`.

@@ -14,6 +14,8 @@ const MAX_GROW = 4;
 const NEW_COLUMN = '24rem';
 /** Côté d'une case de la grille d'édition : les colonnes s'y calent. */
 export const CELL_REM = 2;
+/** Écart entre deux cartes, en rem : la grille des hauteurs en tient compte (une carte de n cases fait n cases moins un écart). */
+export const GAP_REM = 0.75;
 /** Une carte plus étroite ne se partage pas : ses deux moitiés seraient illisibles. */
 const MIN_SHARED_PX = 360;
 const SIDE_ZONE = 0.25;

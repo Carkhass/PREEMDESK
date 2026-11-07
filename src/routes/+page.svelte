@@ -24,6 +24,7 @@
 		addColumn,
 		addWidget,
 		CELL_REM,
+		GAP_REM,
 		canSitBeside,
 		columnsMatch,
 		cycleSpan,
@@ -522,7 +523,8 @@
 			)
 		);
 		steadyRoom = available;
-		let next = gridCell(available, target, rem);
+		const gap = GAP_REM * rem;
+		let next = gridCell(available, target, gap);
 		// La plus grande case qui donne la page la plus basse : une colonne sans hauteur réglée ne
 		// rétrécit pas avec les cases, et les écraser ailleurs ne gagnerait rien.
 		let best = { cell: next, height: Infinity };
@@ -533,7 +535,7 @@
 			if (height <= available) break;
 			const floor = target * MIN_CELL_RATIO;
 			if (next <= floor) break;
-			next = Math.max(floor, (available + rem) / Math.ceil((height + rem) / next - 0.01));
+			next = Math.max(floor, (available + gap) / Math.ceil((height + gap) / next - 0.01));
 		}
 		desk.style.setProperty('--cell', `${best.cell}px`);
 		cells[currentId] = best.cell;
@@ -1012,7 +1014,8 @@
 		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
 		const step = cellPx(rem);
 		const scale = sheetScale();
-		const rowsOf = (/** @type {number} */ height) => Math.round((height / scale + rem) / step);
+		const gap = GAP_REM * rem;
+		const rowsOf = (/** @type {number} */ height) => Math.round((height / scale + gap) / step);
 		/** @type {Map<number, number>} */
 		const measured = new Map();
 		for (const element of desk?.querySelectorAll('[data-slot]') ?? []) {
@@ -1284,7 +1287,7 @@
 	}
 
 	const rootStyle = $derived(
-		`${themeVars(appearance.theme)};${cardVars(appearance)};${paceVars(appearance)};--glow:${appearance.glowLevel / 100}`
+		`${themeVars(appearance.theme)};${cardVars(appearance)};${paceVars(appearance)};--glow:${appearance.glowLevel / 100};--gap:${GAP_REM}rem`
 	);
 	const sheetStyle = $derived(
 		table ? `--sheet-x:${table.x}px;--sheet-y:${table.y}px;--sheet-scale:${table.scale}` : ''
@@ -1763,7 +1766,7 @@
 		display: grid;
 		grid-template-columns: var(--grid-columns);
 		grid-template-rows: minmax(0, 1fr) auto;
-		gap: 1rem;
+		gap: var(--gap, 1rem);
 	}
 	/* Sans bandeau, la rangée du bas n'existe pas : son écart fausserait la grille d'autant. */
 	.desk:not(:has(> .band)) {
@@ -1795,7 +1798,7 @@
 	.row {
 		flex: none;
 		display: flex;
-		gap: 1rem;
+		gap: var(--gap, 1rem);
 		min-width: 0;
 	}
 	.row.fill {
@@ -1856,7 +1859,7 @@
 		grid-row: 1 / span var(--rows);
 		display: flex;
 		flex-direction: column;
-		gap: 1rem;
+		gap: var(--gap, 1rem);
 		min-width: 0;
 		min-height: 0;
 	}
@@ -1875,7 +1878,7 @@
 		flex: none;
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 1rem;
+		gap: var(--gap, 1rem);
 	}
 	.bottom.single {
 		grid-template-columns: minmax(0, 1fr);
@@ -1894,14 +1897,14 @@
 	@media (min-width: 1181px) {
 		.slot.sized {
 			flex: none;
-			height: calc(var(--h) * var(--cell, 2rem) - 1rem);
+			height: calc(var(--h) * var(--cell, 2rem) - var(--gap, 1rem));
 			min-height: 0;
 			container: card / size;
 		}
 		/* Une rangée prend la hauteur de sa plus haute carte, et ses cartes la remplissent. */
 		.fit {
 			flex: none;
-			height: calc(var(--h) * var(--cell, 2rem) - 1rem);
+			height: calc(var(--h) * var(--cell, 2rem) - var(--gap, 1rem));
 		}
 		.fit > .slot.sized {
 			height: auto;
@@ -1919,7 +1922,15 @@
 		.band > .slot:not(.sized),
 		.row:not(.fit, .fill),
 		.bottom:not(.fit) {
-			height: calc-size(auto, round(up, size + 1rem, var(--cell, 2rem)) - 1rem);
+			height: calc-size(
+				auto,
+				round(up, size + var(--gap, 1rem), var(--cell, 2rem)) - var(--gap, 1rem)
+			);
+		}
+		/* Ce que l'arrondi ajoute ne reste pas en bande vide sous le contenu : il se répartit entre les
+		   lignes d'une carte qui en a assez (le nœud), quelques pixels chacune. */
+		.column > .slot:not(.fill, .sized) > :global(.cw-panel:has(> .panel-body > :nth-child(3))) {
+			justify-content: space-between;
 		}
 	}
 
