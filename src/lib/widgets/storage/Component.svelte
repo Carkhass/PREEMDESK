@@ -6,7 +6,12 @@
 	let { data, status } = $props();
 </script>
 
-<Panel tag="STORAGE" {status} hasData={!!data}>
+<!-- La source dans le titre : la carte peut lire Proxmox comme Unraid, et un desk en montrer plusieurs. -->
+<Panel
+	tag={data?.source ? `STORAGE // ${data.source.toUpperCase()}` : 'STORAGE'}
+	{status}
+	hasData={!!data}
+>
 	{#snippet aside()}
 		<span class="font-mono text-[.7rem] text-label">{data.note}</span>
 	{/snippet}

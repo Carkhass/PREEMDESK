@@ -38,6 +38,17 @@ export const SOURCES = [
 		]
 	},
 	{
+		id: 'unraid',
+		name: 'Unraid',
+		group: 'Infrastructure',
+		help: 'NAS et hyperviseur : array, disques, VM et conteneurs. Unraid 7.2 et plus ; une clé au rôle Viewer suffit (Settings › Management Access › API Keys).',
+		fields: [
+			{ key: 'url', label: 'Adresse', kind: 'url', required: true },
+			{ key: 'key', label: "Clé d'API", kind: 'secret', required: true, env: 'UNRAID_KEY' },
+			{ key: 'insecure', label: 'Accepter un certificat auto-signé', kind: 'bool' }
+		]
+	},
+	{
 		id: 'portainer',
 		name: 'Portainer',
 		group: 'Infrastructure',

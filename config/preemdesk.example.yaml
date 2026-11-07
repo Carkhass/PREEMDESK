@@ -55,6 +55,8 @@ providers:
     token: ${PVE_TOKEN}           # ex. preemdesk@pve!dash=xxxxxxxx (rôle PVEAuditor)
     insecure: true                # certificat auto-signé
     # storages: [local-lvm]       # volumes à afficher, tous par défaut
+  # Unraid 7.2 et plus : clé au rôle Viewer (Settings › Management Access › API Keys).
+  # unraid: { url: http://nas.lan, key: "${UNRAID_KEY}" }
   # Températures du nœud : voir docs/sondes.md
   sensors:  { url: http://192.168.1.10:9100/metrics }
   tautulli: { url: http://192.168.1.20:8181, key: "${TAUTULLI_KEY}" }
@@ -154,7 +156,8 @@ topology:
 # layouts.desks : les desks après le premier, chacun avec son id, son nom, ses colonnes et ses cartes.
 # Disposition par résolution. `refresh` (secondes) règle le rythme d'un widget.
 # `sources: [nom, …]` : les sources que lit la carte, par leur nom sous providers. Deux cartes nœud
-# peuvent ainsi afficher deux hyperviseurs : { type: node, col: 1, sources: [pve-garage] }.
+# peuvent ainsi afficher deux hyperviseurs : { type: node, col: 1, sources: [pve-garage] }, ou un NAS
+# Unraid : { type: storage, col: 1, sources: [unraid] }.
 layouts:
   desktop:
     columns: [24rem, 1fr, 26rem]

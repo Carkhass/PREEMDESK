@@ -16,6 +16,7 @@ export const SOURCE_NAME = /^[a-z0-9][a-z0-9-]{0,31}$/;
 /** Services que Preemdesk sait lire. */
 export const KINDS = /** @type {const} */ ([
 	'proxmox',
+	'unraid',
 	'sensors',
 	'sonarr',
 	'radarr',
@@ -39,9 +40,10 @@ export const KINDS = /** @type {const} */ ([
  * @type {Record<string, { kinds: string[], mode: 'one' | 'many' }>}
  */
 export const CARD_SOURCES = {
-	node: { kinds: ['proxmox'], mode: 'one' },
-	guests: { kinds: ['proxmox'], mode: 'one' },
-	storage: { kinds: ['proxmox'], mode: 'one' },
+	// Un hyperviseur ou un NAS par carte : Proxmox ou Unraid.
+	node: { kinds: ['proxmox', 'unraid'], mode: 'one' },
+	guests: { kinds: ['proxmox', 'unraid'], mode: 'one' },
+	storage: { kinds: ['proxmox', 'unraid'], mode: 'one' },
 	traffic: { kinds: ['proxmox'], mode: 'one' },
 	// La lecture en cours réunit les lecteurs : Plex (par Tautulli) et Jellyfin dans la même carte.
 	'plex-now': { kinds: ['tautulli', 'jellyfin'], mode: 'many' },

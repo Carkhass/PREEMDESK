@@ -14,6 +14,14 @@ const PROBES = {
 		headers: { Authorization: `PVEAPIToken=${v.token}` },
 		insecure: v.insecure === true
 	}),
+	// La requête GraphQL la plus légère : le nom de la machine.
+	unraid: (v) => ({
+		url: `${v.url}/graphql`,
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json', 'x-api-key': v.key },
+		body: JSON.stringify({ query: '{ info { os { hostname } } }' }),
+		insecure: v.insecure === true
+	}),
 	portainer: (v) => ({
 		url: `${v.url}/api/endpoints`,
 		headers: { 'X-API-Key': v.key },
@@ -76,6 +84,18 @@ export function readProbe(id, { status, body, ms }) {
 	// qBittorrent répond 200 même à un mauvais mot de passe.
 	if (id === 'qbittorrent' && !body.trim().startsWith('Ok')) {
 		return { ok: false, message: 'identifiants refusés' };
+	}
+	// GraphQL répond 200 même quand il refuse : le refus est dans `errors`.
+	if (id === 'unraid') {
+		let answer;
+		try {
+			answer = JSON.parse(body);
+		} catch {
+			return { ok: false, message: "ce n'est pas l'API d'Unraid à cette adresse" };
+		}
+		if (answer?.errors?.length) return { ok: false, message: 'clé refusée ou API indisponible' };
+		if (!answer?.data?.info)
+			return { ok: false, message: "ce n'est pas l'API d'Unraid à cette adresse" };
 	}
 	return { ok: true, message: `connecté en ${ms} ms` };
 }

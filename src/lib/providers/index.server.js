@@ -30,6 +30,7 @@ import {
 	watchedContainers
 } from './portainer.js';
 import { createProxmox } from './proxmox.js';
+import { createUnraid } from './unraid.js';
 import { createQbittorrent } from './qbittorrent.js';
 import { scaleRefresh } from '#lib/theme/appearance.js';
 import { groupByManager } from './managers.js';
@@ -56,11 +57,21 @@ const DEFAULT_REFRESH = {
 	releases: 1800
 };
 const DEFAULT_STALLED_DAYS = 30;
+/** Les services qui peuvent tenir les cartes Nœud, Invités et Stockage. */
+const HYPERVISORS = ['proxmox', 'unraid'];
 const SHARED_TTL_MS = 15000;
 const FAILURES_BEFORE_DOWN = 3;
 const COUNTERS_TTL_MS = 120000;
 const GRAPH_TTL_MS = 8000;
 const DISCOVERY_TTL_MS = 300000;
+
+/**
+ * Ajoute aux données d'une carte le nom de la source qui les donne : Stockage et Invités le montrent
+ * dans leur titre, puisqu'ils peuvent venir de Proxmox comme d'Unraid.
+ * @param {() => Promise<any>} load
+ * @param {string} name
+ */
+const withSource = (load, name) => async () => ({ ...(await load()), source: name });
 
 /**
  * Invités dont l'arrêt ne doit pas se voir comme une panne : déclarés éteints ou non surveillés.
@@ -173,7 +184,11 @@ function sources() {
 	const { config, revision } = getConfig();
 	if (current?.revision === revision) return current;
 	const instances = providerInstances(config.providers);
-	current = { ...build(config, revision, providersView(instances)), instances, views: new Map() };
+	current = {
+		...build(config, revision, providersView(instances), new Set()),
+		instances,
+		views: new Map()
+	};
 	return current;
 }
 
@@ -188,7 +203,10 @@ function sourcesFor(names) {
 	let built = base.views.get(id);
 	if (!built) {
 		const { config, revision } = getConfig();
-		built = build(config, revision, providersView(base.instances, names));
+		const named = new Set(
+			names.map((name) => base.instances.find((item) => item.name === name)?.kind ?? '')
+		);
+		built = build(config, revision, providersView(base.instances, names), named);
 		base.views.set(id, built);
 	}
 	return built;
@@ -199,9 +217,10 @@ function sourcesFor(names) {
  * @param {any} config
  * @param {number} revision
  * @param {Record<string, any>} providers
+ * @param {Set<string>} named Les services que la carte nomme : ils passent avant les autres.
  * @returns {Omit<Sources, 'instances' | 'views'>}
  */
-function build(config, revision, providers) {
+function build(config, revision, providers, named) {
 	const slots = config.layouts.desktop.widgets;
 	/** @param {string} type */
 	const optionsOf = (type) =>
@@ -220,9 +239,20 @@ function build(config, revision, providers) {
 		: null;
 	if (proxmox) {
 		found.node = proxmox.node;
-		found.guests = proxmox.guests;
-		found.storage = proxmox.storage;
+		found.guests = withSource(proxmox.guests, providers.proxmox.sourceName ?? 'proxmox');
+		found.storage = withSource(proxmox.storage, providers.proxmox.sourceName ?? 'proxmox');
 		found.traffic = proxmox.traffic;
+	}
+	// L'hyperviseur des cartes Nœud, Invités et Stockage : celui que la carte nomme, sinon le premier
+	// déclaré. Unraid n'a pas d'historique sur 24 h : la carte Charge reste à Proxmox.
+	const unraid = providers.unraid ? createUnraid(providers.unraid, json) : null;
+	const hypervisor =
+		HYPERVISORS.find((kind) => named.has(kind) && providers[kind]) ??
+		Object.keys(providers).find((kind) => HYPERVISORS.includes(kind));
+	if (unraid && hypervisor === 'unraid') {
+		found.node = unraid.node;
+		found.guests = withSource(unraid.guests, providers.unraid.sourceName ?? 'unraid');
+		found.storage = withSource(unraid.storage, providers.unraid.sourceName ?? 'unraid');
 	}
 
 	const media = createMedia(providers, json, request);
@@ -329,20 +359,24 @@ function build(config, revision, providers) {
 		};
 	}
 
-	if (proxmox || ping || network || torrents || containers || frigate || media.hasPlex) {
+	if (proxmox || unraid || ping || network || torrents || containers || frigate || media.hasPlex) {
 		found.alerts = async () => {
-			const [pings, storage, node, net, summary, docker, plex, detections] = await Promise.all([
-				optional(ping),
-				optional(proxmox?.storage),
-				optional(proxmox?.node),
-				optional(network),
-				optional(torrents),
-				optional(containers),
-				optional(media.hasPlex ? found['plex-now'] : undefined),
-				optional(frigate?.events)
-			]);
+			const [pings, storage, node, net, summary, docker, plex, detections, nas] = await Promise.all(
+				[
+					optional(ping),
+					optional(proxmox?.storage),
+					optional(proxmox?.node),
+					optional(network),
+					optional(torrents),
+					optional(containers),
+					optional(media.hasPlex ? found['plex-now'] : undefined),
+					optional(frigate?.events),
+					optional(unraid?.storage)
+				]
+			);
 			const down = [
 				proxmox && !node && { id: 'proxmox', name: 'Proxmox' },
+				unraid && !nas && { id: 'unraid', name: 'Unraid' },
 				torrents && !summary && { id: 'qbittorrent', name: 'qBittorrent' },
 				containers && !docker && { id: 'portainer', name: 'Portainer' },
 				media.hasPlex &&
@@ -357,7 +391,14 @@ function build(config, revision, providers) {
 					buildAlerts(
 						{
 							services: pings?.services,
-							volumes: storage?.volumes,
+							// Les disques d'Unraid se surveillent aussi, à leur nom : « unraid disk1 ».
+							volumes: [
+								...(storage?.volumes ?? []),
+								...(nas?.volumes ?? []).map((/** @type {any} */ volume) => ({
+									...volume,
+									name: `unraid ${volume.name}`
+								}))
+							],
 							metrics: node?.metrics,
 							checks: net?.checks,
 							torrents: summary,

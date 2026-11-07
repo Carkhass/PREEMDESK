@@ -6,7 +6,13 @@
 	let { data, status } = $props();
 </script>
 
-<Panel tag="GUESTS // {data?.guests.length ?? '—'}" {status} hasData={!!data} class="!gap-0">
+<Panel
+	tag="GUESTS // {data?.source ? `${data.source.toUpperCase()} · ` : ''}{data?.guests.length ??
+		'—'}"
+	{status}
+	hasData={!!data}
+	class="!gap-0"
+>
 	{#snippet aside()}
 		<span class="font-mono text-[.7rem] text-green"
 			>{data.guests.filter((/** @type {any} */ g) => g.status !== 'stopped').length} running</span
@@ -23,27 +29,34 @@
 							<span class="min-w-0 truncate leading-tight font-semibold text-bright"
 								>{guest.name}</span
 							>
+							<!-- Ce qu'une source ne donne pas (Unraid : ni cœurs ni mémoire par invité) n'est pas affiché. -->
 							<span class="font-mono text-micro whitespace-nowrap text-label"
-								>{guest.kind} · {guest.cores}
-								{guest.cores > 1 ? 'cœurs' : 'cœur'} · {guest.mem}{guest.status === 'stopped'
-									? ' · arrêté'
-									: ''}</span
+								>{[
+									guest.kind,
+									guest.cores ? `${guest.cores} ${guest.cores > 1 ? 'cœurs' : 'cœur'}` : null,
+									guest.mem,
+									guest.status === 'stopped' ? 'arrêté' : null
+								]
+									.filter(Boolean)
+									.join(' · ')}</span
 							>
 						</span>
-						<span class="gauges font-mono text-micro text-label">
-							<span>RAM :</span>
-							<span
-								class="cw-seg"
-								style="--c:var(--sec)"
-								role="img"
-								aria-label="{Math.round(guest.memPct)} %"
-								title="RAM {Math.round(guest.memPct)} %"
-							>
-								<span style="width:{barWidth(guest.memPct)}"></span>
+						{#if guest.cpu !== null || guest.memPct !== null}
+							<span class="gauges font-mono text-micro text-label">
+								<span>RAM :</span>
+								<span
+									class="cw-seg"
+									style="--c:var(--sec)"
+									role="img"
+									aria-label="{Math.round(guest.memPct)} %"
+									title="RAM {Math.round(guest.memPct)} %"
+								>
+									<span style="width:{barWidth(guest.memPct)}"></span>
+								</span>
+								<span>CPU :</span>
+								<span class="value text-data text-bright">{percent(guest.cpu)}</span>
 							</span>
-							<span>CPU :</span>
-							<span class="value text-data text-bright">{percent(guest.cpu)}</span>
-						</span>
+						{/if}
 					</span>
 				</a>
 			</li>

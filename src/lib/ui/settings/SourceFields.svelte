@@ -37,9 +37,9 @@
 					autocomplete="new-password"
 					disabled={secret?.locked}
 					placeholder={secret?.locked
-						? "imposée par l'environnement du serveur"
+						? 'imposée par le serveur'
 						: secret?.set
-							? 'définie : laisse vide pour la garder'
+							? 'définie'
 							: 'à renseigner'}
 					aria-invalid={Boolean(errors[field.key])}
 					bind:value={form[field.key]}
@@ -55,10 +55,18 @@
 					bind:value={form[field.key]}
 				/>
 			{/if}
+			<!-- Une consigne de champ ne peut ni défiler ni passer à la ligne : l'explication va dessous. -->
 			{#if errors[field.key]}
 				<span class="error font-mono">{errors[field.key]}</span>
-			{:else if field.help}
-				<span class="hint">{field.help}</span>
+			{:else}
+				{#if field.help}<span class="hint">{field.help}</span>{/if}
+				{#if field.kind === 'secret' && secret?.locked}
+					<span class="hint"
+						>Imposée par l'environnement du serveur : elle ne se change pas ici.</span
+					>
+				{:else if field.kind === 'secret' && secret?.set}
+					<span class="hint">Laisse vide pour garder celle qui est enregistrée.</span>
+				{/if}
 			{/if}
 		</label>
 	{/if}

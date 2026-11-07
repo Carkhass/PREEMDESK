@@ -75,18 +75,26 @@ function sensorHolder() {
 const histories = (sensorHolder().__preemdeskSensorHistory ??= new Map());
 
 /**
+ * L'historique d'une heure attaché à une adresse, gardé d'une révision de la config à l'autre.
+ * @param {string} key
+ */
+export function keptHistory(key) {
+	let history = histories.get(key);
+	if (!history) {
+		history = createMinuteHistory(HISTORY_MINUTES);
+		histories.set(key, history);
+	}
+	return history;
+}
+
+/**
  * Lecture des sondes avec l'historique de la dernière heure. Sans réponse, les températures sont
  * simplement absentes : le reste du widget continue de s'afficher.
  * @param {string} url
  * @param {typeof import('./http.server.js').request} request
  */
 export function createSensors(url, request) {
-	let history = histories.get(url);
-	if (!history) {
-		history = createMinuteHistory(HISTORY_MINUTES);
-		histories.set(url, history);
-	}
-	const kept = history;
+	const kept = keptHistory(url);
 
 	return async () => {
 		const response = await request(url, { timeoutMs: 2000 }).catch(() => null);

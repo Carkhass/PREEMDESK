@@ -147,6 +147,7 @@ import {
 } from '#lib/providers/jellyfin.js';
 import { mapAdguard, mapNetwork } from '#lib/providers/network.js';
 import { createPihole, mapPihole } from '#lib/providers/pihole.js';
+import { mapUnraidGuests, mapUnraidNode, mapUnraidStorage } from '#lib/providers/unraid.js';
 import { mapTorrents } from '#lib/providers/qbittorrent.js';
 import {
 	containerProblem,
@@ -4279,4 +4280,73 @@ test('Pi-hole : une seule session, rouverte une fois quand elle expire', async (
 	assert.equal(after.blocked, 2);
 	assert.equal(sessions, 2);
 	assert.equal(calls.filter((call) => call === 'POST /api/auth').length, 2);
+});
+
+test('Unraid : nœud, stockage et invités dans les formes de Proxmox', () => {
+	const data = {
+		info: {
+			os: { hostname: 'nas', uptime: '2026-11-01T00:00:00Z' },
+			cpu: { cores: 4, threads: 4, packages: { temp: [48] } },
+			versions: { core: { unraid: '7.3.2' } }
+		},
+		metrics: {
+			cpu: { percentTotal: 1.6 },
+			// `used` compte le cache : c'est le pourcentage qui fait foi.
+			memory: {
+				total: 4 * 1024 ** 3,
+				used: 3.9 * 1024 ** 3,
+				percentTotal: 30,
+				swapTotal: 0,
+				swapUsed: 0
+			},
+			network: [
+				{ name: 'lo', rxSec: 0, txSec: 0, operstate: 'unknown' },
+				{ name: 'br0', rxSec: 2048, txSec: 1024, operstate: 'up' }
+			]
+		},
+		array: {
+			state: 'STARTED',
+			capacity: { kilobytes: { free: '1000', used: '3000', total: '4000' } },
+			disks: [
+				{ name: 'disk1', fsSize: 3000, fsUsed: 2900, temp: 35, status: 'DISK_OK', numErrors: 0 },
+				{ name: 'disk2', fsSize: 1000, fsUsed: 100, temp: 41, status: 'DISK_DSBL', numErrors: 0 }
+			],
+			parities: [{ name: 'parity', temp: 38, status: 'DISK_OK' }],
+			caches: []
+		},
+		vms: { domains: [{ name: 'Ubuntu', state: 'SHUTOFF' }] },
+		docker: { containers: [{ names: ['/files'], state: 'RUNNING' }] }
+	};
+	const node = mapUnraidNode(data, undefined, Date.parse('2026-11-03T06:00:00Z'));
+	assert.equal(node.name, 'NAS');
+	assert.equal(node.spec, '4c/4t · 4 Go · Unraid 7.3.2');
+	assert.equal(node.uptime, '2j 06h');
+	assert.equal(node.ram, 30);
+	assert.deepEqual(
+		node.metrics.map((metric) => metric.label),
+		['cpu temp', 'disque le + chaud', 'ram']
+	);
+	assert.equal(node.metrics[1].value, '41 °C');
+	assert.equal(node.net, '↓ 2.0 Ko/s · ↑ 1.0 Ko/s');
+	assert.ok(!JSON.stringify(node).includes('NaN'));
+
+	const storage = mapUnraidStorage(data);
+	assert.deepEqual(
+		storage.volumes.map((volume) => volume.name),
+		['array', 'disk1', 'disk2']
+	);
+	assert.equal(storage.volumes[0].pct, 75);
+	// Plein à 97 % : en alerte ; désactivé : en alerte aussi, même presque vide.
+	assert.equal(storage.volumes[1].alert, true);
+	assert.equal(storage.volumes[2].alert, true);
+	assert.equal(storage.note, 'started · 2 disques · parité ok');
+
+	const guests = mapUnraidGuests(data, 'http://nas');
+	assert.deepEqual(
+		guests.guests.map((guest) => `${guest.kind} ${guest.name} ${guest.status}`),
+		['VM Ubuntu stopped', 'Docker files running']
+	);
+	assert.equal(guests.guests[0].cpu, null);
+	assert.ok(!JSON.stringify(mapUnraidNode(undefined)).includes('NaN'));
+	assert.deepEqual(mapUnraidStorage(undefined).volumes.length, 1);
 });

@@ -83,9 +83,9 @@ docs/
 
 | Widget | Source |
 |---|---|
-| `node` (anneaux CPU/RAM, temp CPU/NVMe, RAM, swap, réseau) | Proxmox API `/nodes/{n}/status`, `rrddata` ; températures : Node Exporter (`docs/sondes.md`) |
-| `guests` (LXC/VM, CPU, RAM) | Proxmox `/cluster/resources?type=vm` |
-| `storage` | Proxmox `/nodes/{n}/storage` + Unraid |
+| `node` (anneaux CPU/RAM, temp CPU/NVMe, RAM, swap, réseau) | Proxmox API `/nodes/{n}/status`, `rrddata` ; températures : Node Exporter (`docs/sondes.md`) ; ou Unraid (GraphQL) |
+| `guests` (LXC/VM, CPU, RAM) | Proxmox `/cluster/resources?type=vm` ; ou Unraid : VM et conteneurs, sans CPU ni RAM par invité |
+| `storage` | Proxmox `/nodes/{n}/storage` ; ou Unraid : array, disques, pools, parité |
 | `counters` (films, séries, albums, livres, requêtes) | Radarr/Sonarr/Lidarr/ABS/Overseerr |
 | `services` (par gestionnaire, statut + métrique courte, couleur par groupe) | ping HTTP + API, Proxmox, Portainer |
 | `traffic` (24 h CPU/RAM/pression I/O, comète qui visite chaque courbe) | Proxmox `rrddata` |

@@ -6,6 +6,7 @@ const CONFIRM_MS = 20000;
 /** Gravité par défaut de chaque source. Le tag `severity` de la config la remplace. */
 const DEFAULT_SEVERITY = {
 	proxmox: 'critique',
+	unraid: 'critique',
 	portainer: 'critique',
 	cloudflare: 'critique',
 	adguard: 'alerte',

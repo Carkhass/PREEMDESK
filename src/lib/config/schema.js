@@ -190,6 +190,13 @@ const Layout = v.object({
 /** Les services que Preemdesk sait lire, et ce que chacun demande. */
 const PROVIDER_SCHEMAS = {
 	proxmox: Proxmox,
+	// Unraid 7.2 et plus : son API GraphQL, avec une clé au rôle Viewer.
+	unraid: v.object({
+		url: Http,
+		key: Secret,
+		insecure: v.optional(v.boolean(), false),
+		severity: Severity
+	}),
 	sensors: v.object({ url: Http }),
 	sonarr: KeyedService,
 	radarr: KeyedService,

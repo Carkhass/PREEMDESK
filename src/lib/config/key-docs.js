@@ -73,6 +73,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'providers.proxmox.node': 'Nom du nœud Proxmox à afficher.',
 	'providers.proxmox.token': 'Jeton au format utilisateur@pam!nom=valeur, en référence ${PVE_TOKEN} vers .env.',
 	'providers.proxmox.storages': 'Volumes à afficher dans la carte Stockage. Absent : tous.',
+	'providers.unraid':
+		'NAS et hyperviseur Unraid (7.2 et plus) : array, disques, VM et conteneurs. key : une clé au rôle Viewer.',
 	'providers.sensors': 'Températures du CPU et des disques, par Node Exporter (voir docs/sondes.md).',
 	'providers.sensors.url': 'Adresse des métriques de Node Exporter, en /metrics.',
 	'providers.sonarr': 'Séries, sorties et calendrier.',
@@ -159,7 +161,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.widgets.*.refresh': 'Rafraîchissement de la carte, en secondes.',
 	'layout.widgets.*.options': 'Réglages propres au type de carte.',
 	'layout.widgets.*.sources':
-		'Les sources que lit la carte, par leur nom sous providers. Absent : la première de chaque service. Une carte nœud, invités, stockage ou charge en lit une seule ; deux cartes du même type peuvent lire deux sources différentes.',
+		'Les sources que lit la carte, par leur nom sous providers. Absent : la première de chaque service. Une carte nœud, invités ou stockage lit un seul hyperviseur ou NAS (Proxmox ou Unraid : sources: [unraid]) ; deux cartes du même type peuvent lire deux sources différentes.',
 	'layout.widgets.*.options.stalledTorrentDays': 'Alertes : un torrent bloqué depuis plus de N jours est signalé. 30 par défaut.',
 	'layout.widgets.*.options.diskPercent': 'Alertes : un disque plein au-delà de ce % est signalé. 90 par défaut.',
 	'layout.widgets.*.options.diskCriticalPercent': "Alertes : au-delà de ce %, l'alerte devient critique. 97 par défaut.",

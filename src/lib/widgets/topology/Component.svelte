@@ -485,14 +485,17 @@
 			opacity: 0.45;
 		}
 	}
+	/* Assez épais pour se suivre d'une machine à l'autre, assez pâle pour rester sous les blocs. */
 	.stage :global(.link) {
 		fill: none;
 		stroke: var(--c);
-		stroke-opacity: 0.45;
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-opacity: 0.7;
 	}
 	.stage :global(.link.off) {
 		stroke: var(--color-red);
-		stroke-dasharray: 3 5;
+		stroke-dasharray: 4 6;
 		stroke-opacity: 0.9;
 	}
 	.stage :global(.label) {
@@ -624,16 +627,21 @@
 		flex-direction: column;
 		gap: 0.45rem;
 		padding: 0.5rem 0.7rem;
-		border: 1px solid color-mix(in srgb, var(--acc) 55%, transparent);
-		background: linear-gradient(170deg, color-mix(in srgb, var(--acc) 14%, #05050a), #05050a 60%);
+		/* Le liseré est dessiné à l'intérieur, derrière un bord transparent : penchée en 3D, la fiche
+		   peut perdre sa dernière colonne de pixels, et avec elle son bord droit. */
+		border: 1px solid transparent;
+		background: linear-gradient(170deg, color-mix(in srgb, var(--acc) 14%, #05050a), #05050a 60%)
+			padding-box;
+		box-shadow: inset 0 0 0 1px var(--line);
+		--line: color-mix(in srgb, var(--acc) 55%, transparent);
 		font-size: 0.7rem;
 		overflow: hidden;
 		transform: perspective(70rem) rotateY(-7deg);
 		transform-origin: right center;
 	}
 	.data.alert {
-		border-color: var(--color-red);
-		background: linear-gradient(170deg, rgb(255 26 26 / 0.22), #05050a 60%);
+		--line: var(--color-red);
+		background: linear-gradient(170deg, rgb(255 26 26 / 0.22), #05050a 60%) padding-box;
 	}
 	.data-tab {
 		align-self: flex-start;
