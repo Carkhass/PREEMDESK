@@ -26,6 +26,8 @@ export async function load({ url, cookies }) {
 			desks,
 			mobile: config.layouts.mobile?.widgets ?? []
 		},
+		// Le plateau en cases (phase 1 du chantier), à l'essai derrière `?plateau=1`.
+		plateau: url.searchParams.get('plateau') === '1',
 		// Desk demandé par l'adresse, pour l'afficher dès le premier rendu.
 		deskId: url.searchParams.get('desk'),
 		// Retenu d'une visite à l'autre : le grand écran n'a pas à clignoter au chargement.

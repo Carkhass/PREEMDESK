@@ -54,6 +54,7 @@
 		visibleTypes
 	} from '#lib/widgets/layout.js';
 	import { DEFAULT_TABS } from '#lib/widgets/types.js';
+	import { fromColumns, plateauSize } from '#lib/widgets/plateau.js';
 	import { WIDGETS } from '#lib/widgets/registry.js';
 	import { filterServices, sortServices } from '#lib/widgets/services/filter.js';
 	import Ticker from '#lib/widgets/ticker/Component.svelte';
@@ -700,6 +701,57 @@
 	/** Séparation en cours de réglage : les témoins d'égalité ne s'affichent qu'à ce moment. */
 	let adjustingColumns = $state(false);
 
+	/**
+	 * Le plateau (phase 1, derrière `?plateau=1`) : la surface du desk en cases de taille fixe, avec la
+	 * disposition en colonnes convertie à sa taille. Hors édition et au-dessus de la largeur mobile.
+	 */
+	let plateauBox = $state({ width: 0, height: 0, rem: 16 });
+	let windowWidth = $state(0);
+	const plateauOn = $derived(Boolean(data.plateau) && !editing && windowWidth > MOBILE_MAX_WIDTH);
+	const plateauGrid = $derived(
+		plateauBox.width
+			? plateauSize(plateauBox.width, plateauBox.height, plateauBox.rem, GAP_REM * plateauBox.rem)
+			: null
+	);
+	/** @param {string} type */
+	const isFillType = (type) => Boolean(WIDGETS[type]?.meta.fill);
+
+	/**
+	 * Mesure le plateau du desk affiché : sa taille en pixels, et la taille racine qui fixe celle des cases.
+	 * @param {HTMLElement} node
+	 * @param {boolean} active
+	 */
+	function measurePlateau(node, active) {
+		let on = active;
+		const read = () => {
+			if (!on || !node.clientWidth) return;
+			const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+			const next = { width: node.clientWidth, height: node.clientHeight, rem };
+			if (
+				next.width !== plateauBox.width ||
+				next.height !== plateauBox.height ||
+				next.rem !== plateauBox.rem
+			) {
+				plateauBox = next;
+			}
+		};
+		const observer = new ResizeObserver(read);
+		observer.observe(node);
+		read();
+		addEventListener('resize', read);
+		return {
+			/** @param {boolean} value */
+			update(value) {
+				on = value;
+				read();
+			},
+			destroy() {
+				observer.disconnect();
+				removeEventListener('resize', read);
+			}
+		};
+	}
+
 	const deskViews = $derived(
 		desks.map((/** @type {any} */ item, /** @type {number} */ i) => {
 			const chosen = editing
@@ -714,7 +766,11 @@
 				name: item.name,
 				layout,
 				columns,
-				hasBand: columns.some((column) => column.band)
+				hasBand: columns.some((column) => column.band),
+				plateau:
+					plateauOn && plateauGrid
+						? fromColumns(columns, layout.columns, plateauGrid, isFillType)
+						: null
 			};
 		})
 	);
@@ -1473,7 +1529,7 @@
 	</div>
 {/snippet}
 
-<svelte:window onkeydown={onDeskKey} />
+<svelte:window onkeydown={onDeskKey} bind:innerWidth={windowWidth} />
 
 <div
 	bind:this={root}
@@ -1570,7 +1626,26 @@
 								? `;--cell:${cells[view.id]}px`
 								: ''}"
 						>
-							{#if visited.includes(i)}
+							{#if visited.includes(i) && plateauOn}
+								<!-- Le plateau : chaque carte occupe son rectangle de cases. -->
+								<div
+									class="plateau"
+									use:measurePlateau={i === current}
+									style={plateauGrid
+										? `--cols:${plateauGrid.cols};--rows:${plateauGrid.rows}`
+										: undefined}
+									data-plateau={plateauGrid ? `${plateauGrid.cols}x${plateauGrid.rows}` : undefined}
+								>
+									{#each view.plateau?.cards ?? [] as card (card.key)}
+										<div
+											class="plateau-cell"
+											style="--x:{card.x + 1};--y:{card.y + 1};--w:{card.w};--hh:{card.h}"
+										>
+											{@render slotCard({ ...card, height: card.h }, false, i === current)}
+										</div>
+									{/each}
+								</div>
+							{:else if visited.includes(i)}
 								{#each view.columns as column, c (c)}
 									<div
 										class="column"
@@ -1852,6 +1927,32 @@
 		grid-template-columns: var(--grid-columns);
 		grid-template-rows: minmax(0, 1fr) auto;
 		gap: var(--gap, 1rem);
+	}
+	/* Le plateau prend tout le desk ; ses pistes se partagent la surface, une carte en couvre plusieurs. */
+	.plateau {
+		grid-column: 1 / -1;
+		grid-row: 1 / -1;
+		display: grid;
+		grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
+		grid-template-rows: repeat(var(--rows, 1), minmax(0, 1fr));
+		gap: var(--gap, 1rem);
+		min-width: 0;
+		min-height: 0;
+	}
+	.plateau-cell {
+		grid-column: var(--x) / span var(--w);
+		grid-row: var(--y) / span var(--hh);
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		min-height: 0;
+	}
+	/* La carte remplit son rectangle : la hauteur en cases des colonnes ne s'applique plus. */
+	.plateau-cell > :global(.slot.sized),
+	.plateau-cell > .slot.sized {
+		flex: 1;
+		height: auto;
+		min-height: 0;
 	}
 	/* Sans bandeau, la rangée du bas n'existe pas : son écart fausserait la grille d'autant. */
 	.desk:not(:has(> .band)) {

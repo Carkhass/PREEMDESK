@@ -149,6 +149,12 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   (40 rangées dans la hauteur de l'écran, `GRID_ROWS` : leurs bords tombent en face, une carte garde sa taille d'un desk
   à l'autre). Un desk qui dépasse voit ses cases resserrées en secours, et le mode édition dit de combien, avec une hauteur minimale par type de carte pour éviter les micro-cartes. Une carte s'adapte d'abord à sa hauteur (anneaux du nœud,
   polices des compteurs, affiche de Plex), et défile seulement si son contenu ne peut plus rétrécir.
+- **Plateau (en cours)** — Remplace les colonnes : la surface de l'écran découpée en cases de 1,5 rem (`src/lib/widgets/plateau.js`),
+  un écran plus grand en compte plus, aucune taille d'écran n'est imposée. Chaque carte occupe un rectangle de cases ;
+  agrandir une carte prend les cases libres, pousse puis rétrécit ses voisines jusqu'à leur minimum (`CARD_SIZES`), en cascade.
+  Maquette validée (artifact « Plateau Preemdesk »). Phase 1 faite : moteur, conversion des colonnes (`fromColumns`), affichage
+  derrière `?plateau=1`. À venir : mode édition et écriture du YAML (x, y, w, h), colonnes repères 1 à 5 avec Égaliser, une
+  disposition par taille de plateau, petits écrans et kiosque, puis bascule par défaut et retrait des colonnes.
 - **Ordre des services** — Ordre « custom » dans `services` : un crayon à côté de ce choix rend les tuiles déplaçables dans leur gestionnaire, sans passer par le mode édition ; VALIDER écrit dans le YAML (`serviceOrder`).
 - **Après P3** — Vrai terminal (xterm.js, SSH côté serveur) : widget à part, désactivé par
   défaut, cibles déclarées en config, clés côté serveur, authentification obligatoire.

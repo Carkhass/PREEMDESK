@@ -104,6 +104,16 @@ import { heartbeat } from '#lib/fx/ecg.js';
 import { applyEdits, EditRefused } from '#lib/config/write.js';
 import { MIN_HEIGHTS } from '#lib/widgets/types.js';
 import {
+	addCard as plateauAddCard,
+	distribute as plateauDistribute,
+	fits as plateauFits,
+	fromColumns as plateauFromColumns,
+	moveCard as plateauMoveCard,
+	moveEdge as plateauMoveEdge,
+	plateauSize,
+	scaleCards as plateauScale
+} from '#lib/widgets/plateau.js';
+import {
 	addColumn,
 	addWidget,
 	canSitBeside,
@@ -4452,4 +4462,128 @@ test('historique par minute : autant de séries que de noms, une minute absente 
 	assert.deepEqual(series['disk:b'], [null, null, 40]);
 	assert.equal(formatShare(1.2 * 1024 ** 3, 4 * 1024 ** 3), '1.2/4 G');
 	assert.equal(formatShare(512 * 1024 ** 2, 4 * 1024 ** 3), '512 M/4 G');
+});
+
+test('plateau : bords partagés, cascade jusqu’aux minimums, échange et ajout', () => {
+	const size = { cols: 78, rows: 40 };
+	/** @type {(...v: any[]) => any} */
+	const mk = (id, x, y, w, h, minW, minH) => ({ id, x, y, w, h, minW, minH });
+	const desk = [
+		mk('node', 0, 0, 20, 17, 14, 13),
+		mk('guests', 0, 17, 20, 12, 12, 7),
+		mk('storage', 0, 29, 20, 11, 12, 6),
+		mk('counters', 20, 0, 36, 5, 20, 4),
+		mk('services', 20, 5, 36, 18, 18, 8),
+		mk('tabs', 20, 23, 36, 9, 18, 7),
+		mk('plex', 20, 32, 18, 8, 12, 7),
+		mk('cams', 38, 32, 18, 8, 12, 7),
+		mk('alerts', 56, 0, 22, 9, 12, 5),
+		mk('terminal', 56, 9, 22, 19, 12, 7),
+		mk('network', 56, 28, 22, 12, 14, 9)
+	];
+	/** @type {(cards: any[], id: string) => any} */
+	const at = (cards, id) => cards.find((c) => c.id === id);
+	const index = (/** @type {string} */ id) => desk.findIndex((c) => c.id === id);
+	assert.ok(plateauFits(desk, size));
+	let r = plateauMoveEdge(desk, index('node'), 'right', 4, size);
+	assert.equal(r.applied, 4);
+	assert.deepEqual([at(r.cards, 'counters').x, at(r.cards, 'services').w], [24, 32]);
+	// En cascade : Compteurs et Services à leur minimum poussent Alertes et Terminal, 26 cases au plus.
+	r = plateauMoveEdge(desk, index('node'), 'right', 40, size);
+	assert.equal(r.applied, 26);
+	assert.ok(r.limited && plateauFits(r.cards, size));
+	r = plateauMoveEdge(desk, index('alerts'), 'left', 3, size);
+	assert.deepEqual([at(r.cards, 'alerts').x, at(r.cards, 'counters').w], [53, 33]);
+	// Réduire : la voisine collée reprend la place, sauf si on le refuse.
+	r = plateauMoveEdge(desk, index('alerts'), 'bottom', -3, size);
+	assert.deepEqual([at(r.cards, 'terminal').y, at(r.cards, 'terminal').h], [6, 22]);
+	r = plateauMoveEdge(desk, index('alerts'), 'bottom', -3, size, false);
+	assert.equal(at(r.cards, 'terminal').y, 9);
+	// Échange de deux cartes de même taille ; aucune place libre pour une autre.
+	let m = plateauMoveCard(desk, index('plex'), 38, 32, size);
+	assert.equal(m.kind, 'swap');
+	assert.equal(at(m.cards, 'cams').x, 20);
+	assert.equal(plateauMoveCard(desk, index('plex'), 50, 10, size).kind, 'blocked');
+	assert.equal(plateauAddCard(desk, mk('x', 0, 0, 14, 8, 12, 7), size), null);
+	// Aucune taille d'écran imposée : sur 22 × 12 cases, le nœud (min 14 × 13) tient en 20 × 12.
+	const tiny = { cols: 22, rows: 12 };
+	const alone = /** @type {any[]} */ (plateauAddCard([], mk('node', 0, 0, 20, 17, 14, 13), tiny));
+	assert.deepEqual([alone[0].w, alone[0].h], [20, 12]);
+	assert.ok(plateauFits(alone, tiny));
+	assert.ok(
+		plateauFits(plateauScale(desk, size, { cols: 156, rows: 80 }), { cols: 156, rows: 80 })
+	);
+	assert.deepEqual(plateauSize(1888, 968, 16, 12), { cols: 79, rows: 40 });
+});
+
+test('plateau : une disposition en colonnes devient un plateau plein, sans chevauchement', () => {
+	const size = { cols: 79, rows: 40 };
+	/** @type {(type: string, extra?: object) => any} */
+	const slot = (type, extra = {}) => ({
+		type,
+		height: null,
+		grow: 1,
+		span: 1,
+		beside: false,
+		...extra
+	});
+	const columns = [
+		{
+			main: [slot('node'), slot('guests'), slot('storage')],
+			bottom: [],
+			band: null,
+			covered: false
+		},
+		{
+			main: [
+				slot('counters', { height: 3 }),
+				slot('services', { height: 16 }),
+				slot('tabs', { height: 8 })
+			],
+			bottom: [slot('plex-now', { height: 9 }), slot('cameras')],
+			band: null,
+			covered: false
+		},
+		{
+			main: [slot('alerts'), slot('terminal'), slot('network')],
+			bottom: [],
+			band: null,
+			covered: false
+		}
+	];
+	const { cards, guides } = plateauFromColumns(
+		columns,
+		['24rem', '1fr', '26rem'],
+		size,
+		(t) => t === 'cameras'
+	);
+	assert.deepEqual(guides, [16, 62]);
+	assert.ok(plateauFits(cards, size));
+	// Chaque colonne remplit la hauteur ; les hauteurs réglées sont gardées.
+	for (const x of [0, 16, 62]) {
+		const column = cards.filter((c) => c.x === x || (x === 16 && c.x > 16 && c.x < 62));
+		assert.equal(Math.max(...column.map((c) => c.y + c.h)), 40);
+	}
+	assert.equal(cards.find((c) => c.type === 'services')?.h, 16);
+	// La rangée du bas : deux cartes côte à côte, en bas de la colonne du milieu.
+	const plex = /** @type {any} */ (cards.find((c) => c.type === 'plex-now'));
+	const cams = /** @type {any} */ (cards.find((c) => c.type === 'cameras'));
+	assert.equal(plex.y + plex.h, 40);
+	assert.equal(cams.x, plex.x + plex.w);
+	// Trop de cartes pour la hauteur : elles cèdent jusqu'à leur minimum, et tout reste sur le plateau.
+	const crowded = plateauFromColumns(
+		[
+			{
+				main: ['node', 'guests', 'storage', 'alerts', 'terminal', 'network'].map((t) => slot(t)),
+				bottom: [],
+				band: null,
+				covered: false
+			}
+		],
+		['1fr'],
+		{ cols: 20, rows: 30 },
+		() => false
+	);
+	assert.equal(Math.max(...crowded.cards.map((c) => c.y + c.h)), 30);
+	assert.deepEqual(plateauDistribute(10, [1, 1, 1]), [4, 3, 3]);
 });
