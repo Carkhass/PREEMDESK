@@ -4135,3 +4135,34 @@ test('la lecture en cours réunit Plex et Jellyfin dans une seule carte', () => 
 	assert.equal(mergeNowPlaying([plex], [], 5).mixed, false);
 });
 
+test("une seconde source du même service s'ajoute depuis l'interface, avec sa propre variable", () => {
+	const text = 'providers:\n  proxmox: { url: https://a:8006, node: a, token: "${PVE_TOKEN}" }\n';
+	const env = { PVE_TOKEN: 'x' };
+	const plan = planSourceEdit(
+		text,
+		'pve-garage',
+		{ url: 'https://b:8006', node: 'b', token: 'secret-b' },
+		env,
+		{},
+		'proxmox'
+	);
+	assert.deepEqual(plan.errors, []);
+	assert.deepEqual(plan.env, { PVE_GARAGE_TOKEN: 'secret-b' });
+	assert.match(plan.text, /pve-garage:/);
+	assert.match(plan.text, /kind: proxmox/);
+	assert.match(plan.text, /\$\{PVE_GARAGE_TOKEN\}/);
+	assert.ok(!plan.text.includes('secret-b'));
+
+	// Le nom d'une source déjà prise par un autre service est refusé.
+	const clash = planSourceEdit(text, 'proxmox', { url: 'http://x', key: 'k' }, env, {}, 'sonarr');
+	assert.match(clash.errors[0].message, /déjà une autre source/);
+
+	// La liste de l'onglet API : les sources du fichier sous leur nom, puis le reste du catalogue.
+	const states = describeSources(plan.text, { ...env, PVE_GARAGE_TOKEN: 'secret-b' }, {});
+	const garage = states.find((state) => state.id === 'pve-garage');
+	assert.equal(garage?.kind, 'proxmox');
+	assert.equal(garage?.configured, true);
+	assert.deepEqual(garage?.secrets.token, { set: true, env: 'PVE_GARAGE_TOKEN', locked: false });
+	assert.ok(states.some((state) => state.id === 'jellyfin' && !state.configured));
+	assert.ok(!JSON.stringify(states).includes('secret-b'));
+});

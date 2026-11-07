@@ -1,11 +1,13 @@
 <script>
 	import { untrack } from 'svelte';
+	import SourceFields from './SourceFields.svelte';
+	import { formValues, sourceValues } from './source-values.js';
 	import { refresh, send } from './send.js';
 
 	/**
 	 * @type {{
 	 *   source: import('#lib/config/sources.js').Source,
-	 *   state: { configured: boolean, values: Record<string, any>, secrets: Record<string, { set: boolean, env: string | null, locked: boolean }> },
+	 *   state: { id?: string, configured: boolean, values: Record<string, any>, secrets: Record<string, { set: boolean, env: string | null, locked: boolean }> },
 	 *   revision: number,
 	 *   onclose: () => void
 	 * }}
@@ -13,37 +15,16 @@
 	let { source, state: stored, revision, onclose } = $props();
 
 	/** Le formulaire part des valeurs reçues à l'ouverture ; un secret part toujours vide. */
-	let form = $state(
-		untrack(() =>
-			Object.fromEntries(
-				source.fields.map((field) => {
-					if (field.kind === 'secret') return [field.key, ''];
-					const value = stored.values[field.key];
-					if (field.kind === 'list') return [field.key, (value ?? []).join(', ')];
-					if (field.kind === 'bool') return [field.key, value === true];
-					return [field.key, value ?? ''];
-				})
-			)
-		)
-	);
+	let form = $state(untrack(() => formValues(source, stored)));
 	let errors = $state(/** @type {Record<string, string>} */ ({}));
 	let message = $state('');
 	let tone = $state(/** @type {'ok' | 'bad' | ''} */ (''));
 	let busy = $state(false);
 	let confirming = $state(false);
 
-	const values = () =>
-		Object.fromEntries(
-			source.fields.map((field) => [
-				field.key,
-				field.kind === 'list'
-					? String(form[field.key])
-							.split(',')
-							.map((item) => item.trim())
-							.filter(Boolean)
-					: form[field.key]
-			])
-		);
+	const values = () => sourceValues(source, form);
+	/** La source visée : son nom sous `providers`, et son service. */
+	const target = () => ({ id: stored.id ?? source.id, kind: source.id });
 
 	/** @param {string} text @param {'ok' | 'bad'} kind */
 	function say(text, kind) {
@@ -63,7 +44,7 @@
 		busy = true;
 		errors = {};
 		say('Essai en cours…', 'ok');
-		const result = await send('/api/settings/test', { id: source.id, values: values() });
+		const result = await send('/api/settings/test', { ...target(), values: values() });
 		busy = false;
 		if (result.errors?.length) showErrors(result.errors);
 		else say(result.message ?? (result.ok ? 'Connecté.' : 'Échec.'), result.ok ? 'ok' : 'bad');
@@ -77,7 +58,7 @@
 		message = '';
 		const result = await send('/api/settings/source', {
 			revision,
-			id: source.id,
+			...target(),
 			values: values()
 		});
 		busy = false;
@@ -91,7 +72,7 @@
 
 	async function remove() {
 		busy = true;
-		const result = await send('/api/settings/source', { revision, id: source.id, remove: true });
+		const result = await send('/api/settings/source', { revision, ...target(), remove: true });
 		busy = false;
 		confirming = false;
 		if (result.ok) {
@@ -103,53 +84,7 @@
 
 <form class="sheet" onsubmit={save} autocomplete="off">
 	<p class="help">{source.help}</p>
-	{#each source.fields as field (field.key)}
-		{@const secret = stored.secrets[field.key]}
-		{#if field.kind === 'bool'}
-			<label class="check">
-				<input type="checkbox" bind:checked={form[field.key]} />
-				<span>{field.label}</span>
-			</label>
-		{:else}
-			<label class="field">
-				<span class="label">
-					{field.label}{field.required ? ' *' : ''}
-					{#if secret?.env}<span class="env">.env : {secret.env}</span>{/if}
-				</span>
-				{#if field.kind === 'secret'}
-					<input
-						class="input font-mono"
-						class:wrong={errors[field.key]}
-						type="password"
-						autocomplete="new-password"
-						disabled={secret?.locked}
-						placeholder={secret?.locked
-							? "imposée par l'environnement du serveur"
-							: secret?.set
-								? 'définie : laisse vide pour la garder'
-								: 'à renseigner'}
-						aria-invalid={Boolean(errors[field.key])}
-						bind:value={form[field.key]}
-					/>
-				{:else}
-					<input
-						class="input font-mono"
-						class:wrong={errors[field.key]}
-						type="text"
-						inputmode={field.kind === 'url' ? 'url' : undefined}
-						placeholder={field.kind === 'url' ? 'http://192.168.1.10:8080' : ''}
-						aria-invalid={Boolean(errors[field.key])}
-						bind:value={form[field.key]}
-					/>
-				{/if}
-				{#if errors[field.key]}
-					<span class="error font-mono">{errors[field.key]}</span>
-				{:else if field.help}
-					<span class="hint">{field.help}</span>
-				{/if}
-			</label>
-		{/if}
-	{/each}
+	<SourceFields {source} {stored} bind:form {errors} />
 
 	<p class="status font-mono" class:ok={tone === 'ok'} class:bad={tone === 'bad'} role="status">
 		{message}
@@ -192,66 +127,6 @@
 		margin: 0;
 		color: var(--color-ink);
 		font-size: 0.9rem;
-	}
-	.field {
-		display: flex;
-		flex-direction: column;
-		gap: 0.25rem;
-	}
-	.label {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: space-between;
-		gap: 0 0.6rem;
-		color: var(--color-label);
-		font-family: var(--font-mono);
-		font-size: 0.72rem;
-	}
-	.env {
-		font-size: 0.68rem;
-	}
-	.input {
-		min-width: 0;
-		min-height: var(--hit);
-		padding: 0 0.6rem;
-		border: 1px solid var(--color-line);
-		background: #000;
-		color: var(--color-bright);
-		font-size: 0.82rem;
-	}
-	.input::placeholder {
-		color: var(--color-label);
-	}
-	.input:focus-visible {
-		border-color: var(--acc);
-		outline: 1px solid var(--acc);
-	}
-	.input:disabled {
-		opacity: 0.6;
-	}
-	.input.wrong {
-		border-color: var(--color-red);
-	}
-	.hint {
-		color: var(--color-label);
-		font-size: 0.8rem;
-	}
-	.error {
-		color: var(--color-red);
-		font-size: 0.72rem;
-	}
-	.check {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		min-height: var(--hit);
-		color: var(--color-bright);
-		font-size: 0.9rem;
-	}
-	.check input {
-		accent-color: var(--acc);
-		width: 1.1rem;
-		height: 1.1rem;
 	}
 	.status {
 		min-height: 1.1rem;

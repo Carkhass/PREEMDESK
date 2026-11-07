@@ -1,5 +1,6 @@
 <script>
 	import { untrack } from 'svelte';
+	import { SOURCES } from '#lib/config/sources.js';
 	import { refresh, send } from './send.js';
 
 	/** Mesures qu'un service peut afficher sur sa tuile. */
@@ -27,10 +28,12 @@
 	 *   item?: Record<string, any>,
 	 *   groupName?: string,
 	 *   revision: number,
-	 *   onclose: () => void
+	 *   sources?: { id: string, configured: boolean, values: Record<string, any>, secrets: Record<string, { set: boolean, env: string | null, locked: boolean }> }[],
+	 *   onclose: () => void,
+	 *   onsource?: (kind: string, from?: { href?: string, name?: string }) => void
 	 * }}
 	 */
-	let { groups, item, groupName, revision, onclose } = $props();
+	let { groups, item, groupName, revision, sources = [], onclose, onsource } = $props();
 
 	const start = untrack(() => item ?? {});
 	const originalName = start.name;
@@ -50,6 +53,14 @@
 	let message = $state('');
 	let busy = $state(false);
 	let confirming = $state(false);
+
+	/** Le service du catalogue qui porte ce nom, s'il y en a un : son API se connecte dans l'onglet API. */
+	const apiKind = $derived(
+		SOURCES.find((source) => source.name.toLowerCase() === form.name.trim().toLowerCase())?.id ?? ''
+	);
+	const apiConnected = $derived(
+		sources.some((source) => source.id === apiKind && source.configured)
+	);
 
 	/** Ce que devient cette fiche dans la liste complète ; `null` la retire. */
 	function nextGroups(removed = false) {
@@ -153,6 +164,7 @@
 
 <form class="sheet" onsubmit={save} autocomplete="off">
 	{@render field('Nom', 'name', { required: true })}
+
 	{@render field('Groupe', 'group', {
 		required: true,
 		list: 'service-groups',
@@ -179,6 +191,23 @@
 			required: true,
 			placeholder: 'http://192.168.1.10:8080'
 		})}
+	{/if}
+
+	{#if apiKind && onsource}
+		<!-- La tuile surveille le service ; ses données (flux, compteurs) passent par son API, onglet API. -->
+		<div class="api-note">
+			<p>
+				{form.name.trim()} a une API que Preemdesk sait lire{apiConnected
+					? ' : elle est connectée.'
+					: '. Connecte-la pour afficher ses données.'}
+			</p>
+			<button
+				type="button"
+				class="cmd"
+				onclick={() => onsource(apiKind, { href: form.href.trim(), name: form.name.trim() })}
+				>{apiConnected ? 'VOIR SON API' : 'CONNECTER SON API'}</button
+			>
+		</div>
 	{/if}
 
 	<details class="more">
@@ -227,6 +256,20 @@
 </form>
 
 <style>
+	.api-note {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.5rem;
+		padding: 0.6rem 0.7rem;
+		border-left: 2px solid var(--sec);
+		background: color-mix(in srgb, var(--sec) 10%, transparent);
+	}
+	.api-note p {
+		margin: 0;
+		color: var(--color-ink);
+		font-size: 0.85rem;
+	}
 	.sheet {
 		display: flex;
 		flex-direction: column;

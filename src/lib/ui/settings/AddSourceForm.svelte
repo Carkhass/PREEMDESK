@@ -1,0 +1,392 @@
+<script>
+	import { untrack } from 'svelte';
+	import { SOURCE_NAME } from '#lib/config/instances.js';
+	import { sourceById, SOURCES } from '#lib/config/sources.js';
+	import SourceFields from './SourceFields.svelte';
+	import { formValues, sourceValues } from './source-values.js';
+	import { refresh, send } from './send.js';
+
+	/**
+	 * Ajoute une API : on choisit le service dans le catalogue, on remplit sa connexion, et sa tuile
+	 * peut rejoindre la carte Services du même coup. Un second exemplaire d'un service déjà connecté
+	 * (un second Proxmox) reçoit un nom à lui, et sa clé une variable à ce nom.
+	 * @type {{
+	 *   taken: string[],
+	 *   groups: { group: string, items: Record<string, any>[] }[],
+	 *   revision: number,
+	 *   preset?: { kind: string, href?: string, name?: string } | null,
+	 *   onclose: () => void
+	 * }}
+	 */
+	let { taken, groups, revision, preset = null, onclose } = $props();
+
+	/** Les sources qui n'ont pas d'interface à ouvrir : pas de tuile par défaut. */
+	const NO_TILE = ['sensors', 'caddy', 'cloudflare'];
+	const catalogue = [...new Set(SOURCES.map((source) => source.group))].map((group) => ({
+		group,
+		sources: SOURCES.filter((source) => source.group === group)
+	}));
+
+	let kind = $state(untrack(() => preset?.kind ?? ''));
+	const source = $derived(kind ? sourceById(kind) : undefined);
+	/** Le premier nom libre : celui du service, sinon `service-2`, `service-3`… */
+	const freeName = $derived.by(() => {
+		if (!kind || !taken.includes(kind)) return kind;
+		let n = 2;
+		while (taken.includes(`${kind}-${n}`)) n += 1;
+		return `${kind}-${n}`;
+	});
+	let name = $state('');
+	let conn = $state(/** @type {Record<string, any>} */ ({}));
+	let withTile = $state(false);
+	let tile = $state({ name: '', group: '', href: '' });
+	/** L'adresse de la tuile suit celle de l'API tant qu'on ne la change pas. */
+	let tileHrefTouched = $state(false);
+	let errors = $state(/** @type {Record<string, string>} */ ({}));
+	let message = $state('');
+	let tone = $state(/** @type {'ok' | 'bad' | ''} */ (''));
+	let busy = $state(false);
+
+	// Un autre service choisi : tout repart de ses valeurs par défaut.
+	$effect(() => {
+		const chosen = source;
+		const fallback = freeName;
+		untrack(() => {
+			name = fallback;
+			conn = chosen ? formValues(chosen, undefined) : {};
+			if (chosen && preset?.href && chosen.fields.some((field) => field.key === 'url')) {
+				conn.url = preset.href;
+			}
+			const tileName =
+				preset?.name ??
+				(chosen?.name ?? '') + (fallback !== kind ? ` ${fallback.split('-').at(-1)}` : '');
+			// Une tuile de ce nom existe déjà : on ne la double pas.
+			const exists = groups.some((group) => group.items.some((item) => item.name === tileName));
+			withTile = Boolean(chosen && !NO_TILE.includes(chosen.id) && !exists);
+			tile = { name: tileName, group: guessGroup(chosen?.group), href: preset?.href ?? '' };
+			tileHrefTouched = Boolean(preset?.href);
+			errors = {};
+			message = '';
+		});
+	});
+
+	$effect(() => {
+		if (!tileHrefTouched) tile.href = String(conn.url ?? '');
+	});
+
+	/** Le groupe de Services qui ressemble à celui du catalogue (Médias → medias), sinon le premier. @param {string | undefined} group */
+	function guessGroup(group) {
+		const plain = (/** @type {string} */ text) =>
+			text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+		const wanted = plain(group ?? '').slice(0, 4);
+		return (
+			groups.find((item) => wanted && plain(item.group).startsWith(wanted))?.group ??
+			groups[0]?.group ??
+			'services'
+		);
+	}
+
+	const named = $derived(Boolean(kind) && taken.includes(kind));
+
+	/** @param {{ ok: boolean, message?: string, errors?: { field: string, message: string }[] }} result */
+	function showFailure(result) {
+		const list = result.errors ?? [];
+		errors = Object.fromEntries(list.map((error) => [error.field, error.message]));
+		const known = new Set(source?.fields.map((field) => field.key) ?? []);
+		const general = list.find((error) => !known.has(error.field));
+		message =
+			general?.message ??
+			(list.length ? 'À corriger avant de continuer.' : (result.message ?? 'Refusé.'));
+		tone = 'bad';
+	}
+
+	async function test() {
+		if (!source) return;
+		busy = true;
+		errors = {};
+		message = 'Essai en cours…';
+		tone = 'ok';
+		const result = await send('/api/settings/test', {
+			id: name,
+			kind,
+			values: sourceValues(source, conn)
+		});
+		busy = false;
+		if (result.errors?.length) showFailure(result);
+		else {
+			message = result.message ?? (result.ok ? 'Connecté.' : 'Échec.');
+			tone = result.ok ? 'ok' : 'bad';
+		}
+	}
+
+	/** La liste des services avec la nouvelle tuile, rangée dans son groupe. */
+	function groupsWithTile() {
+		/** @type {{ group: string, items: Record<string, any>[] }[]} */
+		const next = groups.map((group) => ({
+			group: group.group,
+			items: group.items.map(({ severity: _severity, ...item }) => ({ ...item, was: item.name }))
+		}));
+		const item = { name: tile.name.trim(), href: tile.href.trim() };
+		const home = next.find((group) => group.group === tile.group.trim());
+		if (home) home.items.push(item);
+		else next.push({ group: tile.group.trim(), items: [item] });
+		return next;
+	}
+
+	/** @param {SubmitEvent} event */
+	async function save(event) {
+		event.preventDefault();
+		if (!source) return;
+		errors = {};
+		message = '';
+		if (!SOURCE_NAME.test(name)) errors.name = 'minuscules, chiffres et tirets';
+		else if (taken.includes(name)) errors.name = 'ce nom est déjà pris';
+		if (withTile) {
+			if (!tile.name.trim()) errors.tileName = 'à renseigner';
+			if (!tile.group.trim()) errors.tileGroup = 'à renseigner';
+			if (!tile.href.trim()) errors.tileHref = 'à renseigner';
+		}
+		if (Object.keys(errors).length) return;
+		busy = true;
+		// La source d'abord : c'est elle qui vérifie la clé. Refusée, la tuile n'est pas écrite non plus.
+		const written = await send('/api/settings/source', {
+			revision,
+			id: name,
+			kind,
+			values: sourceValues(source, conn)
+		});
+		if (!written.ok) {
+			busy = false;
+			showFailure(written);
+			return;
+		}
+		if (withTile) {
+			const placed = await send('/api/settings/services', {
+				revision: /** @type {any} */ (written).revision,
+				groups: groupsWithTile()
+			});
+			if (!placed.ok) {
+				busy = false;
+				message = `API enregistrée, mais pas sa tuile : ${placed.message ?? placed.errors?.[0]?.message ?? 'refusée'}.`;
+				tone = 'bad';
+				await refresh();
+				return;
+			}
+		}
+		busy = false;
+		onclose();
+		await refresh();
+	}
+</script>
+
+<form class="sheet" onsubmit={save} autocomplete="off">
+	<label class="field">
+		<span class="label">Service *</span>
+		<select class="input font-mono" bind:value={kind}>
+			<option value="" disabled>Choisir…</option>
+			{#each catalogue as { group, sources } (group)}
+				<optgroup label={group}>
+					{#each sources as item (item.id)}
+						<option value={item.id}>{item.name}</option>
+					{/each}
+				</optgroup>
+			{/each}
+		</select>
+	</label>
+
+	{#if source}
+		<p class="help">{source.help}</p>
+		{#if named}
+			<label class="field">
+				<span class="label">Nom de la source *</span>
+				<input
+					class="input font-mono"
+					class:wrong={errors.name}
+					type="text"
+					bind:value={name}
+					aria-invalid={Boolean(errors.name)}
+				/>
+				{#if errors.name}
+					<span class="error font-mono">{errors.name}</span>
+				{:else}
+					<span class="hint"
+						>{source.name} est déjà connecté : celui-ci prend un autre nom, que ses cartes citeront.</span
+					>
+				{/if}
+			</label>
+		{/if}
+
+		<SourceFields {source} stored={undefined} bind:form={conn} {errors} />
+
+		<label class="check">
+			<input type="checkbox" bind:checked={withTile} />
+			<span>Ajouter sa tuile dans Services</span>
+		</label>
+		{#if withTile}
+			<div class="tile">
+				<label class="field">
+					<span class="label">Nom de la tuile *</span>
+					<input class="input font-mono" class:wrong={errors.tileName} bind:value={tile.name} />
+					{#if errors.tileName}<span class="error font-mono">{errors.tileName}</span>{/if}
+				</label>
+				<label class="field">
+					<span class="label">Groupe *</span>
+					<input
+						class="input font-mono"
+						class:wrong={errors.tileGroup}
+						list="add-source-groups"
+						bind:value={tile.group}
+					/>
+					<datalist id="add-source-groups">
+						{#each groups as group (group.group)}<option value={group.group}></option>{/each}
+					</datalist>
+					{#if errors.tileGroup}<span class="error font-mono">{errors.tileGroup}</span>{/if}
+				</label>
+				<label class="field">
+					<span class="label">Adresse à ouvrir *</span>
+					<input
+						class="input font-mono"
+						class:wrong={errors.tileHref}
+						bind:value={tile.href}
+						oninput={() => (tileHrefTouched = true)}
+					/>
+					{#if errors.tileHref}
+						<span class="error font-mono">{errors.tileHref}</span>
+					{:else}
+						<span class="hint"
+							>Celle de l'API par défaut. La tuile est surveillée à cette adresse.</span
+						>
+					{/if}
+				</label>
+			</div>
+		{/if}
+	{/if}
+
+	<p class="status font-mono" class:ok={tone === 'ok'} class:bad={tone === 'bad'} role="status">
+		{message}
+	</p>
+	<div class="foot">
+		<div class="cw-chain">
+			<button type="button" class="cmd cw-chain-item" disabled={busy || !source} onclick={test}
+				>TESTER</button
+			>
+			<button type="submit" class="cmd save cw-chain-item" disabled={busy || !source}
+				>ENREGISTRER</button
+			>
+		</div>
+		<div class="cw-chain ml-auto">
+			<button type="button" class="cmd cw-chain-item" onclick={onclose}>ANNULER</button>
+		</div>
+	</div>
+</form>
+
+<style>
+	.sheet {
+		display: flex;
+		flex-direction: column;
+		gap: 0.7rem;
+		padding: 0.7rem 0.3rem 0.9rem;
+	}
+	.help {
+		margin: 0;
+		color: var(--color-ink);
+		font-size: 0.9rem;
+	}
+	.field {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+	}
+	.label {
+		color: var(--color-label);
+		font-family: var(--font-mono);
+		font-size: 0.72rem;
+	}
+	.input {
+		min-width: 0;
+		min-height: var(--hit);
+		padding: 0 0.6rem;
+		border: 1px solid var(--color-line);
+		background: #000;
+		color: var(--color-bright);
+		font-size: 0.82rem;
+	}
+	.input:focus-visible {
+		border-color: var(--acc);
+		outline: 1px solid var(--acc);
+	}
+	.input.wrong {
+		border-color: var(--color-red);
+	}
+	.hint {
+		color: var(--color-label);
+		font-size: 0.8rem;
+	}
+	.error {
+		color: var(--color-red);
+		font-size: 0.72rem;
+	}
+	.check {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		min-height: var(--hit);
+		color: var(--color-bright);
+		font-size: 0.9rem;
+	}
+	.check input {
+		accent-color: var(--acc);
+		width: 1.1rem;
+		height: 1.1rem;
+	}
+	/* La tuile se lit comme une suite de la connexion, en retrait. */
+	.tile {
+		display: flex;
+		flex-direction: column;
+		gap: 0.7rem;
+		padding-left: 0.8rem;
+		border-left: 2px solid var(--sec);
+	}
+	.status {
+		min-height: 1.1rem;
+		margin: 0;
+		font-size: 0.75rem;
+	}
+	.status.ok {
+		color: var(--color-green);
+	}
+	.status.bad {
+		color: var(--color-red);
+	}
+	.foot {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	.cmd {
+		min-height: 2.2rem;
+		background: rgb(255 255 255 / 0.13);
+		color: var(--color-bright);
+		font-size: 0.72rem;
+	}
+	.cmd:hover:not(:disabled) {
+		background: rgb(255 255 255 / 0.2);
+		color: #fff;
+	}
+	.cmd:disabled {
+		opacity: 0.45;
+		cursor: default;
+	}
+	.save,
+	.save:hover:not(:disabled) {
+		background: var(--acc-fill);
+		color: #000;
+		font-weight: 700;
+	}
+	@media (pointer: coarse) {
+		.cmd {
+			min-height: 44px;
+		}
+	}
+</style>

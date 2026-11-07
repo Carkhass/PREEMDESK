@@ -1,0 +1,128 @@
+<script>
+	/**
+	 * Les champs d'une source, tels que le catalogue les décrit : ceux de l'onglet API et ceux de la
+	 * section Connexion d'un service sont les mêmes. Un secret arrive toujours vide ; vide, il reste tel
+	 * qu'enregistré.
+	 * @type {{
+	 *   source: import('#lib/config/sources.js').Source,
+	 *   stored: { secrets: Record<string, { set: boolean, env: string | null, locked: boolean }> } | undefined,
+	 *   form: Record<string, any>,
+	 *   errors: Record<string, string>,
+	 *   skip?: string[]
+	 * }}
+	 */
+	let { source, stored, form = $bindable(), errors, skip = [] } = $props();
+
+	const fields = $derived(source.fields.filter((field) => !skip.includes(field.key)));
+</script>
+
+{#each fields as field (field.key)}
+	{@const secret = stored?.secrets[field.key]}
+	{#if field.kind === 'bool'}
+		<label class="check">
+			<input type="checkbox" bind:checked={form[field.key]} />
+			<span>{field.label}</span>
+		</label>
+	{:else}
+		<label class="field">
+			<span class="label">
+				{field.label}{field.required ? ' *' : ''}
+				{#if secret?.env}<span class="env">.env : {secret.env}</span>{/if}
+			</span>
+			{#if field.kind === 'secret'}
+				<input
+					class="input font-mono"
+					class:wrong={errors[field.key]}
+					type="password"
+					autocomplete="new-password"
+					disabled={secret?.locked}
+					placeholder={secret?.locked
+						? "imposée par l'environnement du serveur"
+						: secret?.set
+							? 'définie : laisse vide pour la garder'
+							: 'à renseigner'}
+					aria-invalid={Boolean(errors[field.key])}
+					bind:value={form[field.key]}
+				/>
+			{:else}
+				<input
+					class="input font-mono"
+					class:wrong={errors[field.key]}
+					type="text"
+					inputmode={field.kind === 'url' ? 'url' : undefined}
+					placeholder={field.kind === 'url' ? 'http://192.168.1.10:8080' : ''}
+					aria-invalid={Boolean(errors[field.key])}
+					bind:value={form[field.key]}
+				/>
+			{/if}
+			{#if errors[field.key]}
+				<span class="error font-mono">{errors[field.key]}</span>
+			{:else if field.help}
+				<span class="hint">{field.help}</span>
+			{/if}
+		</label>
+	{/if}
+{/each}
+
+<style>
+	.field {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+	}
+	.label {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 0 0.6rem;
+		color: var(--color-label);
+		font-family: var(--font-mono);
+		font-size: 0.72rem;
+	}
+	.env {
+		font-size: 0.68rem;
+	}
+	.input {
+		min-width: 0;
+		min-height: var(--hit);
+		padding: 0 0.6rem;
+		border: 1px solid var(--color-line);
+		background: #000;
+		color: var(--color-bright);
+		font-size: 0.82rem;
+	}
+	.input::placeholder {
+		color: var(--color-label);
+	}
+	.input:focus-visible {
+		border-color: var(--acc);
+		outline: 1px solid var(--acc);
+	}
+	.input:disabled {
+		opacity: 0.6;
+	}
+	.input.wrong {
+		border-color: var(--color-red);
+	}
+	.hint {
+		color: var(--color-label);
+		font-size: 0.8rem;
+	}
+	.error {
+		color: var(--color-red);
+		font-size: 0.72rem;
+	}
+	.check {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		min-height: var(--hit);
+		color: var(--color-bright);
+		font-size: 0.9rem;
+	}
+	.check input {
+		accent-color: var(--acc);
+		width: 1.1rem;
+		height: 1.1rem;
+	}
+</style>

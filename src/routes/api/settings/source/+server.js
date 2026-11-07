@@ -11,11 +11,12 @@ export async function POST({ request, url, cookies }) {
 	const parsed = v.safeParse(SourceEditSchema, await request.json().catch(() => null));
 	if (!parsed.success) error(400, 'Modification invalide');
 	const { revision, id, remove, values } = parsed.output;
-	if (!sourceById(id)) error(400, 'Source inconnue');
+	const kind = parsed.output.kind ?? id;
+	if (!sourceById(kind)) error(400, 'Source inconnue');
 	if (revision !== getConfig().revision) {
 		error(409, 'La configuration a changé depuis le chargement de la page');
 	}
-	const result = remove ? deleteSource(id) : saveSource(id, values);
+	const result = remove ? deleteSource(id) : saveSource(id, values, kind);
 	if (result.errors.length) {
 		return json({ ok: false, errors: result.errors, revision: result.revision }, { status: 422 });
 	}

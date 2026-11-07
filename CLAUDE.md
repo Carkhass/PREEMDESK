@@ -134,6 +134,10 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   ouvrir le YAML, qui reste la source de vérité (principe 1) : elle le réécrit en gardant les commentaires. Un test de
   connexion par source. Une clé saisie va dans `.env`, référencée par `${NOM_VAR}` ; le navigateur n'en reçoit jamais la
   valeur, seulement « définie » ou non. Mot de passe `PREEMDESK_PASSWORD` dans `.env` : sans lui, la page reste coupée. Fait : `/settings`.
+  Onglet API : les sources configurées, et « + AJOUTER UNE API » (service choisi dans le catalogue `sources.js`, rien
+  d'autre à tenir). Une coche ajoute sa tuile dans Services : un seul ENREGISTRER écrit la source, puis la tuile. Un
+  second exemplaire d'un service prend un nom (`proxmox-2`) et une variable à ce nom (`PROXMOX_2_TOKEN`). La fiche d'un
+  service dont le nom est celui d'une source renvoie vers son API.
   Onglet YAML : le fichier entier dans un éditeur, vérifié par le serveur à chaque frappe, écrit seulement sans erreur. Il refuse
   ce qui ferait sortir une clé de `.env` : clé en clair, référence `${…}` nouvelle ou déplacée, nouvelle adresse pour une clé enregistrée. Survoler une clé
   affiche son rôle, ses valeurs et son défaut ; Ctrl+Espace propose clés et valeurs (`src/lib/config/key-docs.js`).

@@ -10,7 +10,9 @@ export async function POST({ request, url, cookies }) {
 	requireSession(request, url, cookies);
 	const parsed = v.safeParse(SourceTestSchema, await request.json().catch(() => null));
 	if (!parsed.success) error(400, 'Test invalide');
-	const { values, errors } = sourceToTest(parsed.output.id, parsed.output.values);
+	const { id, values: typed } = parsed.output;
+	const kind = parsed.output.kind ?? id;
+	const { values, errors } = sourceToTest(id, typed, kind);
 	if (errors.length) return json({ ok: false, errors, message: errors[0].message });
-	return json(await probeSource(parsed.output.id, values));
+	return json(await probeSource(kind, values));
 }

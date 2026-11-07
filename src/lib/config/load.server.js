@@ -155,11 +155,11 @@ export function readSettings() {
  * @param {Record<string, unknown>} values
  * @returns {{ errors: { field: string, message: string }[], revision: number }}
  */
-export function saveSource(id, values) {
+export function saveSource(id, values, kind = id) {
 	const text = configText();
 	const envText = existsSync(ENV_PATH) ? readFileSync(ENV_PATH, 'utf8') : '';
 	const revision = getConfig().revision;
-	const plan = planSourceEdit(text, id, values, readEnvFile(), process.env);
+	const plan = planSourceEdit(text, id, values, readEnvFile(), process.env, kind);
 	if (plan.errors.length) return { errors: plan.errors, revision };
 
 	const nextEnv = setEnvValues(envText, plan.env);
@@ -211,8 +211,8 @@ export function deleteSource(id) {
  * @param {string} id
  * @param {Record<string, unknown>} values
  */
-export function sourceToTest(id, values) {
-	return resolveForTest(configText(), id, values, readEnv());
+export function sourceToTest(id, values, kind = id) {
+	return resolveForTest(configText(), id, values, readEnv(), kind);
 }
 
 /**

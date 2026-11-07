@@ -318,7 +318,9 @@ const FormText = v.pipe(v.string(), v.maxLength(2048));
 /** Le formulaire d'une source : le contenu de chaque champ est vérifié par le schéma de la config. */
 export const SourceEditSchema = v.object({
 	revision: v.number(),
-	id: v.pipe(v.string(), v.regex(/^[a-z]{1,32}$/)),
+	// Le nom de la source sous `providers` ; son service, s'il n'est pas ce nom.
+	id: v.pipe(v.string(), v.regex(SOURCE_NAME)),
+	kind: v.optional(v.pipe(v.string(), v.regex(/^[a-z]{1,32}$/))),
 	remove: v.optional(v.boolean()),
 	values: v.optional(
 		v.record(
@@ -331,6 +333,7 @@ export const SourceEditSchema = v.object({
 
 export const SourceTestSchema = v.object({
 	id: SourceEditSchema.entries.id,
+	kind: SourceEditSchema.entries.kind,
 	values: SourceEditSchema.entries.values
 });
 

@@ -1,6 +1,7 @@
 import { parseEnv } from 'node:util';
 import { isMap, isSeq, parseDocument } from 'yaml';
 import { interpolate } from './interpolate.js';
+import { providerInstances } from './instances.js';
 import { sourceById, SOURCES } from './sources.js';
 
 /**
@@ -24,15 +25,30 @@ const TAUGHT_MESSAGE = "cette valeur ne peut pas contenir de référence ${…} 
 const isBlank = (value) => value === undefined || value === null || value === '';
 
 /**
- * L'état des sources, tel que l'interface a le droit de le voir.
+ * Variable de `.env` d'un secret. Sous le nom de son service, celle du catalogue (`PVE_TOKEN`) ; sous un
+ * nom libre, une variable à son nom (`pve-garage` → `PVE_GARAGE_TOKEN`) : deux sources ne se la
+ * disputent jamais.
+ * @param {import('./sources.js').SourceField} field
+ * @param {string} name
+ * @param {string} kind
+ */
+export function envNameFor(field, name, kind) {
+	if (name === kind && field.env) return field.env;
+	return `${name.toUpperCase().replace(/-/g, '_')}_${field.key.toUpperCase()}`;
+}
+
+/**
+ * L'état des sources, tel que l'interface a le droit de le voir : celles du fichier, sous leur nom,
+ * puis chaque service du catalogue qui n'a pas encore de source à son nom.
  * @param {string} text
  * @param {Record<string, string | undefined>} fileEnv
  * @param {Record<string, string | undefined>} processEnv
  */
 export function describeSources(text, fileEnv, processEnv) {
 	const raw = parseDocument(text).toJS() ?? {};
-	return SOURCES.map((source) => {
-		const stored = raw.providers?.[source.id];
+	/** @param {string} name @param {string} kind @param {Record<string, any> | undefined} stored */
+	const describe = (name, kind, stored) => {
+		const source = /** @type {import('./sources.js').Source} */ (sourceById(kind));
 		/** @type {Record<string, unknown>} */
 		const values = {};
 		/** @type {Record<string, SecretState>} */
@@ -40,18 +56,27 @@ export function describeSources(text, fileEnv, processEnv) {
 		for (const field of source.fields) {
 			const value = stored?.[field.key];
 			if (field.kind === 'secret') {
-				const name = REFERENCE.exec(String(value ?? ''))?.[1] ?? null;
+				const env = REFERENCE.exec(String(value ?? ''))?.[1] ?? null;
+				const target = env ?? envNameFor(field, name, kind);
 				secrets[field.key] = {
-					set: name ? !isBlank(processEnv[name] ?? fileEnv[name]) : !isBlank(value),
-					env: name ?? field.env ?? null,
-					locked: !isBlank(processEnv[name ?? field.env ?? ''])
+					set: env ? !isBlank(processEnv[env] ?? fileEnv[env]) : !isBlank(value),
+					env: target,
+					locked: !isBlank(processEnv[target])
 				};
 			} else {
 				values[field.key] = field.kind === 'list' ? (value ?? []) : (value ?? '');
 			}
 		}
-		return { id: source.id, configured: Boolean(stored), values, secrets };
-	});
+		return { id: name, kind, configured: Boolean(stored), values, secrets };
+	};
+	const declared = providerInstances(raw.providers).filter(({ kind }) => sourceById(kind));
+	const named = new Set(declared.map(({ name }) => name));
+	return [
+		...declared.map(({ name, kind, config }) => describe(name, kind, config)),
+		...SOURCES.filter((source) => !named.has(source.id)).map((source) =>
+			describe(source.id, source.id, undefined)
+		)
+	];
 }
 
 /** @param {unknown} url */
@@ -74,17 +99,30 @@ function originOf(url) {
  * @param {Record<string, string | undefined>} processEnv
  * @returns {{ text: string, env: Record<string, string>, errors: FieldError[] }}
  */
-export function planSourceEdit(text, id, typed, fileEnv, processEnv) {
-	const source = sourceById(id);
+export function planSourceEdit(text, id, typed, fileEnv, processEnv, kind = id) {
+	const source = sourceById(kind);
 	if (!source) return { text, env: {}, errors: [{ field: 'id', message: 'source inconnue' }] };
 	const doc = parseDocument(text);
-	const stored = /** @type {Record<string, unknown>} */ (doc.toJS()?.providers?.[id] ?? {});
+	const raw = doc.toJS() ?? {};
+	const existing = raw.providers?.[id];
+	const stored = /** @type {Record<string, unknown>} */ (existing ?? {});
+	if (existing && (existing.kind ?? id) !== kind) {
+		return { text, env: {}, errors: [{ field: 'id', message: `${id} est déjà une autre source` }] };
+	}
 	const mergedEnv = { ...fileEnv, ...processEnv };
 	/** @type {FieldError[]} */
 	const errors = [];
 	/** @type {Record<string, string>} */
 	const env = {};
 	const path = ['providers', id];
+	// Une source sous un nom libre dit de quel service elle est.
+	if (id !== kind) doc.setIn([...path, 'kind'], kind);
+	/** Les variables déjà citées ailleurs dans le fichier : une nouvelle source ne les reprend pas. */
+	const taken = new Set(
+		[...JSON.stringify({ ...raw, providers: { ...raw.providers, [id]: undefined } }).matchAll(
+			/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g
+		)].map((match) => match[1])
+	);
 
 	const url = source.fields.some((field) => field.key === 'url');
 	const before = originOf(interpolate(stored.url, mergedEnv));
@@ -95,7 +133,7 @@ export function planSourceEdit(text, id, typed, fileEnv, processEnv) {
 		const value = typed[field.key];
 		if (field.kind === 'secret') {
 			const current = stored[field.key];
-			const name = REFERENCE.exec(String(current ?? ''))?.[1] ?? field.env ?? '';
+			const name = REFERENCE.exec(String(current ?? ''))?.[1] ?? envNameFor(field, id, kind);
 			if (isBlank(value)) {
 				if (isBlank(current) && field.required) {
 					errors.push({ field: field.key, message: 'à renseigner' });
@@ -108,6 +146,11 @@ export function planSourceEdit(text, id, typed, fileEnv, processEnv) {
 				errors.push({ field: field.key, message: 'caractères non autorisés' });
 			} else if (RESERVED_ENV.test(name)) {
 				errors.push({ field: field.key, message: `${name} ne s'écrit pas depuis l'interface` });
+			} else if (taken.has(name) && !REFERENCE.test(String(current ?? ''))) {
+				errors.push({
+					field: field.key,
+					message: `${name} sert déjà à une autre source : choisis un autre nom`
+				});
 			} else if (!isBlank(processEnv[name])) {
 				errors.push({
 					field: field.key,
@@ -162,8 +205,8 @@ export function planSourceEdit(text, id, typed, fileEnv, processEnv) {
  * @param {Record<string, string | undefined>} env
  * @returns {{ values: Record<string, unknown>, errors: FieldError[] }}
  */
-export function resolveForTest(text, id, typed, env) {
-	const source = sourceById(id);
+export function resolveForTest(text, id, typed, env, kind = id) {
+	const source = sourceById(kind);
 	if (!source) return { values: {}, errors: [{ field: 'id', message: 'source inconnue' }] };
 	const stored = parseDocument(text).toJS()?.providers?.[id] ?? {};
 	const resolved = interpolate(stored, env);

@@ -1,10 +1,12 @@
 <script>
+	import { tick } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
-	import { SOURCES } from '#lib/config/sources.js';
+	import { sourceById, SOURCES } from '#lib/config/sources.js';
 	import Background from '#lib/theme/Background.svelte';
 	import { cardVars } from '#lib/theme/appearance.js';
 	import { themeVars } from '#lib/theme/themes.js';
 	import Panel from '#lib/ui/Panel.svelte';
+	import AddSourceForm from '#lib/ui/settings/AddSourceForm.svelte';
 	import ServiceForm from '#lib/ui/settings/ServiceForm.svelte';
 	import SourceForm from '#lib/ui/settings/SourceForm.svelte';
 	import YamlEditor from '#lib/ui/settings/YamlEditor.svelte';
@@ -22,6 +24,29 @@
 	let opened = $state(/** @type {string | null} */ (null));
 	/** @param {string} id */
 	const toggle = (id) => (opened = opened === id ? null : id);
+
+	/** Ce que le formulaire d'ajout reprend d'une tuile : son service, son adresse, son nom. */
+	let preset = $state(/** @type {{ kind: string, href?: string, name?: string } | null} */ (null));
+
+	/**
+	 * Depuis la fiche d'un service : sa source dans l'onglet API, ou le formulaire d'ajout prérempli.
+	 * @param {string} kind
+	 * @param {{ href?: string, name?: string }} [from]
+	 */
+	async function openSource(kind, from = {}) {
+		tab = 'sources';
+		const existing = sourceStates.get(kind);
+		if (existing?.configured) {
+			opened = kind;
+		} else {
+			preset = { kind, ...from };
+			opened = 'add-source';
+		}
+		await tick();
+		document
+			.getElementById(existing?.configured ? `source-${kind}` : 'add-source')
+			?.scrollIntoView({ block: 'center' });
+	}
 
 	let password = $state('');
 	let loginMessage = $state('');
@@ -53,12 +78,16 @@
 	const sourceStates = $derived(
 		new Map((data.state === 'open' ? data.sources : []).map((source) => [source.id, source]))
 	);
-	const sourceGroups = $derived(
-		[...new Set(SOURCES.map((source) => source.group))].map((group) => ({
-			group,
-			sources: SOURCES.filter((source) => source.group === group)
-		}))
-	);
+	/** Les sources configurées, rangées par groupe du catalogue ; les autres passent par l'ajout. */
+	const sourceGroups = $derived.by(() => {
+		const configured = [...sourceStates.values()].filter((state) => state.configured);
+		return [...new Set(SOURCES.map((source) => source.group))]
+			.map((group) => ({
+				group,
+				sources: configured.filter((state) => sourceById(state.kind)?.group === group)
+			}))
+			.filter(({ sources }) => sources.length);
+	});
 	const services = $derived(data.state === 'open' ? data.services : []);
 	const serviceCount = $derived(services.reduce((sum, group) => sum + group.items.length, 0));
 	const configuredCount = $derived(
@@ -149,8 +178,7 @@
 					type="button"
 					class="cmd cw-chain-item"
 					aria-pressed={tab === 'sources'}
-					onclick={() => ((tab = 'sources'), (opened = null))}
-					>API · {configuredCount}/{SOURCES.length}</button
+					onclick={() => ((tab = 'sources'), (opened = null))}>API · {configuredCount}</button
 				>
 				<button
 					type="button"
@@ -178,33 +206,55 @@
 					Le YAML reste la référence : ce que tu enregistres ici s'y écrit, en gardant ses
 					commentaires. Les clés vont dans <code>.env</code> et ne reviennent jamais jusqu'à cette page.
 				</p>
+				<div class="cw-chain">
+					<button
+						type="button"
+						class="cmd cw-chain-item"
+						id="add-source"
+						aria-expanded={opened === 'add-source'}
+						onclick={() => ((preset = null), toggle('add-source'))}>+ AJOUTER UNE API</button
+					>
+				</div>
+				{#if opened === 'add-source'}
+					<div class="new">
+						<Panel tag="NOUVELLE API">
+							<AddSourceForm
+								taken={[...sourceStates.values()]
+									.filter((state) => state.configured)
+									.map((state) => state.id)}
+								groups={services}
+								revision={data.revision}
+								{preset}
+								onclose={() => ((opened = null), (preset = null))}
+							/>
+						</Panel>
+					</div>
+				{/if}
 				<div class="grid">
 					{#each sourceGroups as { group, sources } (group)}
 						<Panel tag={group.toUpperCase()}>
 							<ul class="rows">
-								{#each sources as source (source.id)}
-									{@const state = sourceStates.get(source.id)}
+								{#each sources as state (state.id)}
+									{@const source = /** @type {import('#lib/config/sources.js').Source} */ (
+										sourceById(state.kind)
+									)}
 									<li>
 										<button
 											type="button"
 											class="row"
-											aria-expanded={opened === source.id}
-											onclick={() => toggle(source.id)}
+											id="source-{state.id}"
+											aria-expanded={opened === state.id}
+											onclick={() => toggle(state.id)}
 										>
-											<span
-												class="cw-dot"
-												style="--dot:{state?.configured
-													? 'var(--color-green)'
-													: 'var(--color-line)'}"
-											></span>
-											<span class="row-name">{source.name}</span>
+											<span class="cw-dot" style="--dot:var(--color-green)"></span>
+											<span class="row-name"
+												>{source.name}{state.id !== state.kind ? ` · ${state.id}` : ''}</span
+											>
 											<span class="row-note font-mono">
-												{state?.configured
-													? hostOf(state.values.url) || 'configurée'
-													: 'non configurée'}
+												{hostOf(state.values.url) || 'configurée'}
 											</span>
 										</button>
-										{#if opened === source.id && state}
+										{#if opened === state.id}
 											<SourceForm
 												{source}
 												{state}
@@ -218,6 +268,9 @@
 						</Panel>
 					{/each}
 				</div>
+				{#if !sourceGroups.length}
+					<p class="text">Aucune API connectée pour l'instant.</p>
+				{/if}
 			{:else if tab === 'services'}
 				<p class="intro">
 					Les services de la carte Services. Chacun est surveillé à son adresse, sauf indication
@@ -238,6 +291,8 @@
 								groups={services}
 								revision={data.revision}
 								onclose={() => (opened = null)}
+								sources={data.state === 'open' ? data.sources : []}
+								onsource={openSource}
 							/>
 						</Panel>
 					</div>
@@ -264,6 +319,8 @@
 												groupName={group.group}
 												revision={data.revision}
 												onclose={() => (opened = null)}
+												sources={data.state === 'open' ? data.sources : []}
+												onsource={openSource}
 											/>
 										{/if}
 									</li>
