@@ -22,6 +22,8 @@ import {
 	dataKey,
 	parseDataKey,
 	providerInstances,
+	cardLink,
+	openAddress,
 	providersView,
 	sourceChoices,
 	sourcesProblem
@@ -3815,6 +3817,10 @@ test('la lecture en cours réunit Plex et Jellyfin dans une seule carte', () => 
 	assert.equal(merged.label, 'LECTURE');
 	assert.equal(merged.mixed, true);
 	assert.equal(merged.source, 'tautulli · jellyfin');
+	assert.deepEqual(mergeNowPlaying([{ ...jelly, href: 'http://j.lan' }, plex], [], 5).origins, [
+		{ name: 'jellyfin', href: 'http://j.lan' },
+		{ name: 'tautulli', href: null }
+	]);
 	assert.deepEqual(
 		merged.streams.map((stream) => stream.source),
 		['plex', 'jellyfin']
@@ -4313,6 +4319,34 @@ test('plateau : poser une carte fait de la place, ou échange les rectangles sur
 	assert.ok(plateauFits(r.cards, size));
 	// Sur de la place libre, elle s'y pose simplement.
 	assert.equal(plateauPlace(roomy, 0, 0, 20, size).kind, 'move');
+});
+
+test('raccourcis : le titre ouvre le service d’une carte qui en lit un seul', () => {
+	const instances = providerInstances({
+		proxmox: { url: 'https://pve.lan:8006', node: 'a', token: 't' },
+		unraid: { url: 'http://nas.lan', href: 'https://nas.example.org', key: 'k' },
+		sonarr: { url: 'http://s.lan', key: 'k' },
+		radarr: { url: 'http://r.lan', key: 'k' },
+		tautulli: { url: 'http://t.lan', key: 'k' },
+		cloudflare: { account: 'a', tunnel: 't', key: 'k' },
+		qbittorrent: { url: 'http://user:pass@q.lan', login: 'l' }
+	});
+	// La première source déclarée, ou celle que la carte nomme ; `href` passe avant `url`.
+	assert.deepEqual(cardLink('node', instances), { href: 'https://pve.lan:8006', name: 'proxmox' });
+	assert.deepEqual(cardLink('node@unraid', instances), {
+		href: 'https://nas.example.org',
+		name: 'unraid'
+	});
+	// La lecture en cours mène à ses sources par leurs noms, pas par son titre.
+	assert.equal(cardLink('plex-now', instances), null);
+	// Plusieurs services, aucune carte de source, ou pas d'adresse : pas de lien.
+	assert.equal(cardLink('counters', instances), null);
+	assert.equal(cardLink('services', instances), null);
+	assert.equal(cardLink('network', instances), null);
+	// Une adresse qui porte des identifiants ne part pas au navigateur.
+	assert.equal(openAddress({ url: 'http://user:pass@q.lan' }), null);
+	assert.equal(openAddress({ url: 'http://q.lan' }), 'http://q.lan');
+	assert.equal(openAddress(undefined), null);
 });
 
 test('en-tête : la place des chaînes s’écrit, et disparaît quand elle redevient automatique', () => {

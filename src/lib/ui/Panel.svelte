@@ -46,9 +46,12 @@
 	);
 	/** La source, après l'étiquette : un menu quand la carte peut en lire une autre. */
 	const sourcing =
-		/** @type {{ picker: import('./panel-context.js').SourcePicker | null } | undefined} */ (
-			getContext(CARD_SOURCE)
-		);
+		/** @type {{
+		 *   picker: import('./panel-context.js').SourcePicker | null,
+		 *   link: { href: string, name: string } | null
+		 * } | undefined} */ (getContext(CARD_SOURCE));
+	/** Ce qu'ouvre le titre : le service de la carte, même hors ligne, quand on veut aller voir. */
+	const link = $derived(sourcing?.link ?? null);
 	const picker = $derived(
 		source && (sourcing?.picker?.choices.length ?? 0) > 1 ? sourcing?.picker : null
 	);
@@ -89,6 +92,7 @@
 					     titre de la carte pour un lecteur d'écran. -->
 					<h2
 						class="cw-tag"
+						class:linked={!!link}
 						class:views-wide-sr={ready && !!tagMenu}
 						style={down
 							? '--tag-bg:var(--color-red)'
@@ -96,7 +100,15 @@
 								? `--tag-bg:${tagColor}`
 								: undefined}
 					>
-						{tag ?? label}{#if source}
+						{#if link}<a
+								class="tag-link"
+								href={link.href}
+								target="_blank"
+								rel="noopener noreferrer"
+								title="Ouvrir {link.name}"
+								aria-label="{tag ?? label}, ouvrir {link.name} dans un nouvel onglet"
+								>{tag ?? label}</a
+							>{:else}{tag ?? label}{/if}{#if source}
 							{' // '}{#if picker && ready}<button
 									bind:this={trigger}
 									type="button"
@@ -156,6 +168,40 @@
 	.source-trigger:focus-visible {
 		outline: 1px dashed currentColor;
 		outline-offset: 2px;
+	}
+	/* Le titre est le raccourci vers le service : il se souligne au survol, et se cadre au clavier. */
+	.tag-link {
+		position: relative;
+		color: inherit;
+		text-decoration: none;
+	}
+	.tag-link:hover,
+	.tag-link:focus-visible {
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+	}
+	.tag-link:focus-visible {
+		outline: 1px dashed currentColor;
+		outline-offset: 2px;
+	}
+	/* Au doigt, 44 px de cible : comme les commandes, l'étiquette ne peint que la bande du milieu. */
+	@media (pointer: coarse) {
+		.linked {
+			min-height: 44px;
+			margin-block: calc((var(--band) - 44px) / 2);
+			border-block: calc((44px - var(--band)) / 2) solid transparent;
+			background-clip: padding-box;
+		}
+		.tag-link {
+			display: inline-flex;
+			align-items: center;
+			align-self: stretch;
+		}
+		.tag-link::after {
+			content: '';
+			position: absolute;
+			inset: calc((var(--band) - 44px) / 2) 0;
+		}
 	}
 	.caret {
 		opacity: 0;

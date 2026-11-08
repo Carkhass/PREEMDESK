@@ -14,6 +14,8 @@
 	const shown = $derived(streams.slice(0, MAX_ROWS));
 	const hidden = $derived(streams.length - shown.length);
 	const single = $derived(streams.length === 1 ? streams[0] : null);
+	/** Les sources de la carte : chaque nom ouvre son interface, quand elle est connue. */
+	const origins = $derived(data?.origins ?? [{ name: data?.source, href: null }]);
 
 	/** Sans image, le texte prend toute la largeur. @param {Event} event */
 	function hide(event) {
@@ -28,7 +30,16 @@
 	hasData={!!data}
 >
 	{#snippet aside()}
-		<span class="font-mono text-[.7rem] text-label">{data.source}</span>
+		<span class="font-mono text-[.7rem] text-label">
+			{#each origins as origin, i (origin.name)}{#if i}{' · '}{/if}{#if origin.href}<a
+						class="origin"
+						href={origin.href}
+						target="_blank"
+						rel="noopener noreferrer"
+						title="Ouvrir {origin.name}"
+						aria-label="Ouvrir {origin.name}, dans un nouvel onglet">{origin.name}</a
+					>{:else}{origin.name}{/if}{/each}
+		</span>
 	{/snippet}
 
 	{#if single}
@@ -169,6 +180,29 @@
 </Panel>
 
 <style>
+	.origin {
+		color: inherit;
+		text-decoration: none;
+	}
+	.origin:hover,
+	.origin:focus-visible {
+		color: var(--color-bright);
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+	}
+	.origin:focus-visible {
+		outline: 1px dashed currentColor;
+		outline-offset: 2px;
+	}
+	/* Au doigt, 44 px de cible sans agrandir la ligne. */
+	@media (pointer: coarse) {
+		.origin {
+			display: inline-flex;
+			align-items: center;
+			min-height: 44px;
+			margin-block: calc((44px - 1.2rem) / -2);
+		}
+	}
 	.cover {
 		flex: none;
 		width: 5.2rem;

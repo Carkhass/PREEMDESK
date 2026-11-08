@@ -45,6 +45,9 @@ appearance:
   alertSlow: false        # rythme deux fois plus lent
   alertSound: false       # bip à l'apparition (le navigateur exige un clic préalable)
 
+# Le titre d'une carte qui lit un seul service ouvre son interface, le nom d'une source celle de la lecture en cours,
+# et chaque socle de Services son gestionnaire.
+# L'adresse est `url` ; ajoute `href: https://…` à un provider si le navigateur doit passer par une autre.
 # Gravité : ajoute `severity: critique | alerte | info` à un service ou à un provider.
 # critique déclenche l'onglet ALERTE, alerte reste dans la carte Alertes, info reste au journal.
 # Par défaut, proxmox, portainer et cloudflare sont critiques, les autres sont en alerte.

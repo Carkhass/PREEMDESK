@@ -163,6 +163,10 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   BAS en édition) : en bas, le bandeau passe en haut et l'onglet d'alerte monte du bas ; la pile d'un écran étroit le
   garde en haut.
 - **Ordre des services** — Ordre « custom » dans `services` : un crayon à côté de ce choix rend les tuiles déplaçables dans leur gestionnaire, sans passer par le mode édition ; VALIDER écrit dans le YAML (`serviceOrder`).
+- **Cartes raccourcis** — Le titre d'une carte qui lit un seul service ouvre son interface, dans un nouvel onglet (`cardLink`).
+  Une carte qui réunit plusieurs services n'a pas de lien, sauf la lecture en cours, où le nom de chaque source mène à elle
+  (`origins`). Chaque socle de Services mène à son gestionnaire, par sa flèche ↗ seule. L'adresse est `href` de la source, sinon
+  `url` (`openAddress`). À venir, avec le navigateur intégré : la lightbox.
 - **Après P3** — Vrai terminal (xterm.js, SSH côté serveur) : widget à part, désactivé par
   défaut, cibles déclarées en config, clés côté serveur, authentification obligatoire.
 - **P4** — Fond rétro refait façon wallpaper synthwave (fait). Wallpaper PREEMDESK (fond « logo », fait).
@@ -194,10 +198,6 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   terminal, sans jamais les exécuter lui-même. Modèle au choix : local (Docker), cloud gratuit, ou abonnement de l'utilisateur.
   Tempérament cyberpunk réglable, sympa sans en faire trop : « Choom, ton conteneur XXX fait un trait plat, j'ai un p'tit
   correctif preem pour toi si tu veux. »
-- **Cartes raccourcis** — Une carte dédiée à un service ouvre son interface : un clic sur le titre de PLEX // NOW ouvre
-  Tautulli, sur PVE-DELL ouvre Proxmox. Dans Services, chaque socle (Proxmox, Portainer…) mène à son gestionnaire, par son
-  nom ou une petite icône, sans rendre tout le socle cliquable. Nouvel onglet par défaut, lightbox avec le navigateur intégré.
-  L'adresse vient de la config ; le lien se signale (icône ↗, survol, focus) et garde une cible de 44 px.
 - **Catalogue de widgets** — Fabriquer les cartes des services les plus utilisés sur les homelabs : liste et priorités dans
   `docs/catalogue.md`.
 - **Carte générée** — Pouvoir créer une carte pour tout service ajouté à la main, depuis le YAML ou les réglages. À voir si

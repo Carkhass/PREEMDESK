@@ -1727,7 +1727,10 @@
 					: undefined}
 			/>
 		{:else}
-			<CardSource picker={active ? pickerFor(slot) : null}>
+			<CardSource
+				picker={active ? pickerFor(slot) : null}
+				link={editing ? null : data.links[slot.dataKey]}
+			>
 				<Component
 					{...widgetProps(slot.dataKey)}
 					options={slot.options}

@@ -66,7 +66,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'providers.*.key': "Clé d'API, en référence ${NOM_VARIABLE} vers .env.",
 	'providers.*.login': 'Identifiants au format utilisateur!motdepasse, en référence ${NOM_VARIABLE} vers .env.',
 	'providers.*.insecure': 'true : accepte un certificat auto-signé.',
-	'providers.*.href': "Adresse à ouvrir dans le navigateur, si elle diffère de celle qu'appelle le serveur.",
+	'providers.*.href':
+		"Adresse qu'ouvre le titre de la carte de cette source, si elle diffère de celle qu'appelle le serveur (nom public, port de l'interface). Absente : url.",
 	'providers.*.severity':
 		'Gravité des alertes de cette source : critique (onglet ALERTE), alerte (carte Alertes) ou info (journal).',
 	'providers.proxmox': 'Nœud, invités, stockage et charge. Un jeton en lecture seule suffit (rôle PVEAuditor).',

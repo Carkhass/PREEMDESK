@@ -1,4 +1,5 @@
 import {
+	openAddress,
 	parseDataKey,
 	providerInstances,
 	providersView,
@@ -332,7 +333,11 @@ function build(config, revision, providers, named) {
 				guests: guests?.guests,
 				addresses: addresses ?? {},
 				hostIp: proxmox?.hostIp,
-				quietGuests: quietGuests(config.topology)
+				quietGuests: quietGuests(config.topology),
+				links: {
+					proxmox: openAddress(providers.proxmox),
+					portainer: openAddress(providers.portainer)
+				}
 			});
 		};
 	}

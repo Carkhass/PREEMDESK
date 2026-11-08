@@ -5,7 +5,7 @@ import { ipOfUrl } from './graph.js';
  * invité : un service du YAML lui apporte son lien et sa mesure, et sans service il reste visible.
  *
  * @typedef {{ name: string, state: 'up' | 'off' | 'stopped', meta: string }} Dot
- * @typedef {{ id: string, name: string, services: string[], dots: Dot[], up: number, total: number }} Manager
+ * @typedef {{ id: string, name: string, href?: string, services: string[], dots: Dot[], up: number, total: number }} Manager
  * @typedef {{ name: string, state: string, reason?: string, status?: string, ports?: number[], gateway?: boolean }} ContainerEntry
  * @typedef {{ id: string, name: string, kind?: string, status?: string }} GuestEntry
  */
@@ -34,8 +34,9 @@ function endpointOf(item) {
  *   guests?: GuestEntry[] | null,
  *   addresses?: Record<string, string>,
  *   hostIp?: string,
- *   quietGuests?: string[]
- * }} state `items` : la section `services` du YAML, à plat.
+ *   quietGuests?: string[],
+ *   links?: Record<string, string | null>
+ * }} state `items` : la section `services` du YAML, à plat. `links` : l'adresse de chaque gestionnaire.
  * @returns {{ services: any[], managers: Manager[] }}
  */
 export function groupByManager({
@@ -46,7 +47,8 @@ export function groupByManager({
 	guests,
 	addresses = {},
 	hostIp = '',
-	quietGuests = []
+	quietGuests = [],
+	links = {}
 }) {
 	if (!containers && !guests) return { services, managers: [] };
 	const containerList = containers ?? [];
@@ -105,6 +107,7 @@ export function groupByManager({
 	const manager = (id, name, names, dots) => ({
 		id,
 		name,
+		...(links[id] ? { href: links[id] } : {}),
 		services: names,
 		dots,
 		up:

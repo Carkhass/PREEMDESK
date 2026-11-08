@@ -80,8 +80,13 @@ const Proxmox = v.object({
 });
 
 const Secret = v.pipe(v.string(), v.nonEmpty());
-const KeyedService = v.object({ url: Http, key: Secret, severity: Severity });
-const LoginService = v.object({ url: Http, login: Secret, severity: Severity });
+const KeyedService = v.object({ url: Http, key: Secret, href: v.optional(Http), severity: Severity });
+const LoginService = v.object({
+	url: Http,
+	login: Secret,
+	href: v.optional(Http),
+	severity: Severity
+});
 
 const Service = v.object({
 	name: v.pipe(v.string(), v.nonEmpty()),
@@ -266,6 +271,7 @@ const PROVIDER_SCHEMAS = {
 		url: Http,
 		key: Secret,
 		insecure: v.optional(v.boolean(), false),
+		href: v.optional(Http),
 		severity: Severity
 	}),
 	sensors: v.object({ url: Http }),
@@ -279,12 +285,19 @@ const PROVIDER_SCHEMAS = {
 	adguard: LoginService,
 	// `key` : le mot de passe d'application de Pi-hole.
 	pihole: KeyedService,
-	cloudflare: v.object({ account: Secret, tunnel: Secret, key: Secret, severity: Severity }),
+	cloudflare: v.object({
+		account: Secret,
+		tunnel: Secret,
+		key: Secret,
+		href: v.optional(Http),
+		severity: Severity
+	}),
 	portainer: v.object({
 		url: Http,
 		key: Secret,
 		insecure: v.optional(v.boolean(), false),
 		ignore: v.optional(v.array(v.string())),
+		href: v.optional(Http),
 		severity: Severity
 	}),
 	frigate: v.object({ url: Http, href: v.optional(Http), severity: Severity }),

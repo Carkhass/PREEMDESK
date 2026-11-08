@@ -148,6 +148,52 @@ export function providersView(instances, sources = []) {
 }
 
 /**
+ * L'adresse qu'ouvre le navigateur pour une source : `href` si elle est déclarée, sinon celle
+ * qu'appelle le serveur. Elle part au navigateur : une adresse qui porte des identifiants n'en a pas.
+ * @param {{ href?: string, url?: string } | undefined} config
+ * @returns {string | null}
+ */
+export function openAddress(config) {
+	const address = config?.href ?? config?.url;
+	if (!address) return null;
+	try {
+		const { username, password } = new URL(address);
+		return username || password ? null : address;
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Ce qu'ouvre le titre d'une carte : son service, quand elle en lit un seul. Une carte qui en réunit
+ * plusieurs (compteurs, calendrier…) n'a pas de destination évidente, et une carte sans source non plus.
+ * La lecture en cours n'en a jamais : ce sont les noms de ses sources qui mènent à elles.
+ * @param {string} key La clé de données de la carte (`type@sources`).
+ * @param {Instance[]} instances
+ * @returns {{ href: string, name: string } | null}
+ */
+export function cardLink(key, instances) {
+	const { type, sources } = parseDataKey(key);
+	const role = /** @type {Record<string, { kinds: string[], mode: string }>} */ (CARD_SOURCES)[type];
+	if (!role || type === 'plex-now') return null;
+	// Sans `sources`, la première source de chaque service ; une carte à source unique garde la
+	// première déclarée, comme ses données.
+	const defaults = instances.filter(
+		(instance, i) =>
+			role.kinds.includes(instance.kind) &&
+			instances.findIndex((other) => other.kind === instance.kind) === i
+	);
+	const read = sources.length
+		? instances.filter((instance) => sources.includes(instance.name))
+		: role.mode === 'one'
+			? defaults.slice(0, 1)
+			: defaults;
+	if (read.length !== 1) return null;
+	const href = openAddress(read[0].config);
+	return href ? { href, name: read[0].name } : null;
+}
+
+/**
  * Les cartes de la config dont les sources ne vont pas, avec leur chemin dans le fichier.
  * @param {any} config Une config déjà validée.
  * @returns {{ path: (string | number)[], message: string }[]}

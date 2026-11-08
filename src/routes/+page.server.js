@@ -1,6 +1,6 @@
 import { CONFIG } from '#lib/config/defaults.js';
 import { canEditConfig, getConfig } from '#lib/config/load.server.js';
-import { providerInstances } from '#lib/config/instances.js';
+import { cardLink, providerInstances } from '#lib/config/instances.js';
 import { severityOf } from '#lib/providers/alerts.js';
 import { availableWidgets, fetchWidgets, refreshIntervals } from '#lib/providers/index.server.js';
 import { DEFAULTS, parseAppearance } from '#lib/theme/appearance.js';
@@ -13,6 +13,7 @@ export async function load({ url }) {
 	const appearance = parseAppearance(url.searchParams, appearanceDefaults);
 	const desks = toDesks(config.layouts);
 	const types = placedTypes(desks, appearance);
+	const instances = providerInstances(config.providers);
 	const offline = new Set((url.searchParams.get('offline') ?? '').split(',').filter(Boolean));
 
 	// Seuls des champs choisis partent au navigateur, jamais `config.providers`.
@@ -35,7 +36,7 @@ export async function load({ url }) {
 			enabled: canEditConfig(),
 			available: availableWidgets(),
 			// Le nom et le service de chaque source, pour le menu de source des cartes : rien d'autre.
-			sources: providerInstances(config.providers).map(({ name, kind }) => ({ name, kind })),
+			sources: instances.map(({ name, kind }) => ({ name, kind })),
 			services: (config.services ?? []).flatMap((/** @type {any} */ group) =>
 				group.items.map((/** @type {any} */ item) => ({
 					name: item.name,
@@ -56,6 +57,13 @@ export async function load({ url }) {
 				.filter((id) => config.providers?.[id])
 				.map((id) => ({ id, severity: severityOf(id, config.providers) }))
 		},
+		// Ce qu'ouvre le titre de chaque carte : l'adresse de son service, jamais sa clé.
+		links: Object.fromEntries(
+			[...new Set(types)].flatMap((key) => {
+				const link = cardLink(key, instances);
+				return link ? [[key, link]] : [];
+			})
+		),
 		widgets: await fetchWidgets(
 			[...types, 'node', 'alerts', ...(appearance.ticker ? ['ticker'] : [])],
 			offline,

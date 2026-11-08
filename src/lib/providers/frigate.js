@@ -18,12 +18,11 @@ export function eventLabel(event) {
 /**
  * @param {string[]} names Caméras connues de Frigate.
  * @param {any[]} events Du plus récent au plus ancien.
- * @param {{ href?: string, only?: string[], now?: number }} [options] `now` en secondes.
+ * @param {{ only?: string[], now?: number }} [options] `now` en secondes.
  */
-export function mapCameras(names, events, { href, only, now = Date.now() / 1000 } = {}) {
+export function mapCameras(names, events, { only, now = Date.now() / 1000 } = {}) {
 	const shown = only?.length ? names.filter((name) => only.includes(name)) : names;
 	return {
-		href,
 		updated: Math.round(now),
 		event: events.some((event) => now - event.start_time <= RECENT_SECONDS),
 		cams: shown.map((name) => {
@@ -39,11 +38,11 @@ export function mapCameras(names, events, { href, only, now = Date.now() / 1000 
 
 /**
  * Frigate n'a pas de clé. Le navigateur ne le contacte jamais : les images passent par le serveur.
- * @param {{ url: string, href?: string }} options
+ * @param {{ url: string }} options
  * @param {ReturnType<typeof import('./json.js').jsonClient>} json
  * @param {typeof import('./http.server.js').request} request
  */
-export function createFrigate({ url, href }, json, request) {
+export function createFrigate({ url }, json, request) {
 	const names = async () =>
 		Object.keys((await json(`${url}/api/config`, { label: 'Frigate' })).cameras ?? {});
 	/** @returns {Promise<any[]>} */
@@ -52,7 +51,7 @@ export function createFrigate({ url, href }, json, request) {
 	return {
 		events,
 		/** @param {string[]} [only] */
-		cameras: async (only) => mapCameras(await names(), await events(), { href, only }),
+		cameras: async (only) => mapCameras(await names(), await events(), { only }),
 		/**
 		 * Dernière image d'une caméra connue ; `null` pour tout autre nom.
 		 * @param {string} id

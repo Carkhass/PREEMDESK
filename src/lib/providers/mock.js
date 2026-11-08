@@ -288,7 +288,6 @@ const DATA = {
 		]
 	},
 	cameras: {
-		href: 'https://frigate.example.com',
 		cams: [{ name: 'CAM-01' }, { name: 'CAM-02' }]
 	},
 	terminal: {

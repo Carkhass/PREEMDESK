@@ -165,7 +165,7 @@ et l'onglet ALERTE monte du bord du bas au centre de l'en-tête, sa carte ouvert
 les cartes et l'en-tête. La pile d'un écran étroit défile : son en-tête reste en haut.
 
 L'étiquette d'une carte et les commandes posées à côté d'elle ont la même hauteur, `--tag-h` (1,6 rem). Une commande qui ne
-sert que de temps en temps (choix de source, DÉTECTER sur la topologie) n'apparaît qu'au survol de la carte, au clavier, ou
+sert que de temps en temps (choix de source, DÉTECTER sur la topologie, flèche ↗ d'un socle de Services) n'apparaît qu'au survol de la carte, au clavier, ou
 toujours au doigt.
 
 Une carte s'adapte d'abord à son rectangle (anneaux du nœud, polices des compteurs, affiche de Plex), et défile seulement si son

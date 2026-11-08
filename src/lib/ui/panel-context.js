@@ -2,7 +2,8 @@
 export const BARE_PANEL = Symbol('panneau sans étiquette');
 
 /**
- * Clé de contexte : le choix de la source d'une carte, posé par la page autour de chaque carte.
+ * Clé de contexte : le choix de la source d'une carte et ce qu'ouvre son titre, posés par la page
+ * autour de chaque carte.
  * @typedef {{
  *   choices: { name: string, kind: string }[],
  *   busy: boolean,

@@ -7,10 +7,19 @@
  * @typedef {{ id: string, name: string, group: string, help: string, fields: SourceField[] }} Source
  */
 
+/** @type {SourceField} */
+const OPEN_FIELD = {
+	key: 'href',
+	label: 'Adresse à ouvrir',
+	kind: 'url',
+	help: "Celle que suit le titre de la carte, si le navigateur n'atteint pas l'adresse ci-dessus."
+};
+
 /** @type {(env: string) => SourceField[]} */
 const urlAndKey = (env) => [
 	{ key: 'url', label: 'Adresse', kind: 'url', required: true },
-	{ key: 'key', label: "Clé d'API", kind: 'secret', required: true, env }
+	{ key: 'key', label: "Clé d'API", kind: 'secret', required: true, env },
+	OPEN_FIELD
 ];
 const LOGIN_HELP = 'Au format utilisateur!motdepasse.';
 
@@ -33,7 +42,7 @@ export const SOURCES = [
 				help: 'Au format utilisateur@pam!nom=valeur.'
 			},
 			{ key: 'insecure', label: 'Accepter un certificat auto-signé', kind: 'bool' },
-			{ key: 'href', label: 'Adresse à ouvrir', kind: 'url' },
+			OPEN_FIELD,
 			{ key: 'storages', label: 'Volumes à afficher', kind: 'list', help: 'Tous si vide.' }
 		]
 	},
@@ -45,7 +54,8 @@ export const SOURCES = [
 		fields: [
 			{ key: 'url', label: 'Adresse', kind: 'url', required: true },
 			{ key: 'key', label: "Clé d'API", kind: 'secret', required: true, env: 'UNRAID_KEY' },
-			{ key: 'insecure', label: 'Accepter un certificat auto-signé', kind: 'bool' }
+			{ key: 'insecure', label: 'Accepter un certificat auto-signé', kind: 'bool' },
+			OPEN_FIELD
 		]
 	},
 	{
@@ -122,7 +132,8 @@ export const SOURCES = [
 				required: true,
 				env: 'QBITTORRENT_LOGIN',
 				help: LOGIN_HELP
-			}
+			},
+			OPEN_FIELD
 		]
 	},
 	{
@@ -162,7 +173,8 @@ export const SOURCES = [
 				required: true,
 				env: 'ADGUARD_LOGIN',
 				help: LOGIN_HELP
-			}
+			},
+			OPEN_FIELD
 		]
 	},
 	{
@@ -178,7 +190,8 @@ export const SOURCES = [
 				kind: 'secret',
 				required: true,
 				env: 'PIHOLE_KEY'
-			}
+			},
+			OPEN_FIELD
 		]
 	},
 	{
@@ -195,7 +208,7 @@ export const SOURCES = [
 		help: 'Caméras et détections.',
 		fields: [
 			{ key: 'url', label: 'Adresse', kind: 'url', required: true },
-			{ key: 'href', label: 'Adresse à ouvrir', kind: 'url' }
+			OPEN_FIELD
 		]
 	}
 ];

@@ -1,3 +1,4 @@
+import { openAddress } from '#lib/config/instances.js';
 import { createJellyfin } from './jellyfin.js';
 
 const PLEX_LIST_LENGTH = 5;
@@ -134,7 +135,7 @@ const PLAYER_LABELS = { tautulli: 'PLEX', jellyfin: 'JELLYFIN' };
 /**
  * Réunit ce que disent les lecteurs : flux côte à côte, derniers vus mêlés du plus récent au plus
  * ancien, débits additionnés. L'étiquette nomme le lecteur s'il est seul.
- * @param {{ source: string, streams: any[], recent?: any[], bandwidth?: { lan: number, wan: number } }[]} parts
+ * @param {{ source: string, href?: string | null, streams: any[], recent?: any[], bandwidth?: { lan: number, wan: number } }[]} parts
  * @param {{ title: string, when: string, source: string }[]} upcoming
  * @param {number} length Nombre de derniers vus gardés.
  */
@@ -148,6 +149,8 @@ export function mergeNowPlaying(parts, upcoming, length) {
 	const sources = parts.map((part) => part.source);
 	return {
 		source: sources.join(' · '),
+		// Chaque source et l'adresse de son interface : leurs noms sont des raccourcis.
+		origins: parts.map((part) => ({ name: part.source, href: part.href ?? null })),
 		label: sources.length === 1 ? (PLAYER_LABELS[sources[0]] ?? 'LECTURE') : 'LECTURE',
 		mixed: sources.length > 1,
 		streams,
@@ -410,7 +413,7 @@ export function createMedia(providers, json, request) {
 							}),
 							historyOnce()
 						]);
-						return mapPlex(response.data, [], history ?? []);
+						return { ...mapPlex(response.data, [], history ?? []), href: openAddress(tautulli) };
 					})(),
 				jellyfin &&
 					(async () => {
@@ -418,7 +421,12 @@ export function createMedia(providers, json, request) {
 							jellyfin.streams(),
 							jellyfinHistoryOnce()
 						]);
-						return { source: 'jellyfin', streams, recent: recent ?? [] };
+						return {
+							source: 'jellyfin',
+							href: openAddress(providers.jellyfin),
+							streams,
+							recent: recent ?? []
+						};
 					})()
 			].filter(Boolean);
 			const [results, upcoming] = await Promise.all([

@@ -399,16 +399,29 @@
 					onfocusin={() => aim(manager.id)}
 					onfocusout={() => aim(null)}
 				>
-					<button
-						type="button"
-						class="manager-head font-mono"
-						class:alert={manager.alert}
-						aria-expanded={isOpen}
-						onclick={() => (pinned = pinned === manager.id ? null : manager.id)}
-					>
-						<b>{manager.name}</b>
-						<span>{manager.up}/{manager.total}</span>
-					</button>
+					<div class="manager-top">
+						<button
+							type="button"
+							class="manager-head font-mono"
+							class:alert={manager.alert}
+							aria-expanded={isOpen}
+							onclick={() => (pinned = pinned === manager.id ? null : manager.id)}
+						>
+							<b>{manager.name}</b>
+							<span>{manager.up}/{manager.total}</span>
+						</button>
+						{#if manager.href}
+							<a
+								class="manager-open font-mono"
+								href={manager.href}
+								target="_blank"
+								rel="noopener noreferrer"
+								title="Ouvrir {manager.name}"
+								aria-label="Ouvrir {manager.name}, dans un nouvel onglet"
+								><span aria-hidden="true">↗</span></a
+							>
+						{/if}
+					</div>
 					<ul
 						class="cells m-0 list-none p-0"
 						class:arranging
@@ -599,7 +612,57 @@
 	.manager:has(.manager-head.alert) {
 		--color-line: var(--color-red);
 	}
+	/* Le nom replie ou épingle le socle ; seule la petite flèche mène au gestionnaire. */
+	.manager-top {
+		display: flex;
+		align-items: baseline;
+		min-width: 0;
+	}
+	.manager-open {
+		position: relative;
+		flex: none;
+		padding: 0 0.15rem;
+		color: var(--color-label);
+		font-size: 0.72rem;
+		line-height: 1;
+		text-decoration: none;
+		opacity: 0;
+		transition: opacity 0.15s;
+	}
+	.manager:hover .manager-open,
+	.manager:focus-within .manager-open {
+		opacity: 1;
+	}
+	.manager-open:hover {
+		color: var(--acc);
+	}
+	.manager-open:focus-visible {
+		outline: 2px solid var(--color-bright);
+		outline-offset: 1px;
+	}
+	@media (hover: none) {
+		.manager-open {
+			opacity: 1;
+		}
+	}
+	/* Au doigt : 44 px autour de la flèche, sans la grossir. */
+	@media (pointer: coarse) {
+		.manager-top {
+			align-items: center;
+		}
+		.manager-open::after {
+			content: '';
+			position: absolute;
+			top: 50%;
+			left: 50%;
+			width: 44px;
+			height: 44px;
+			translate: -50% -50%;
+		}
+	}
 	.manager-head {
+		flex: 1;
+		min-width: 0;
 		display: flex;
 		align-items: baseline;
 		gap: 0.5rem;
