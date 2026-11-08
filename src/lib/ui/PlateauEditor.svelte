@@ -1,0 +1,305 @@
+<script>
+	import { onMount } from 'svelte';
+
+	const PADDING_PX = 5;
+
+	/**
+	 * Commandes d'une carte du plateau en mode édition. Elles la recouvrent : on l'attrape partout hors
+	 * de ses boutons pour la déplacer, et chacun de ses quatre bords se tire. Au clavier, sur la poignée :
+	 * les flèches la déplacent, Maj + flèches tirent les bords droit et bas, Alt + Maj + flèches les bords
+	 * gauche et haut, Suppr la retire.
+	 * @type {{
+	 *   title: string,
+	 *   index: number,
+	 *   w: number,
+	 *   h: number,
+	 *   ondrag: (event: PointerEvent) => void,
+	 *   onedge: (event: PointerEvent, edge: 'left' | 'right' | 'top' | 'bottom') => void,
+	 *   onmove: (dx: number, dy: number) => void,
+	 *   onresize: (edge: 'left' | 'right' | 'top' | 'bottom', delta: number) => void,
+	 *   onremove: () => void,
+	 *   ontabs?: (event: MouseEvent) => void
+	 * }}
+	 */
+	let { title, index, w, h, ondrag, onedge, onmove, onresize, onremove, ontabs } = $props();
+
+	/** @type {HTMLElement | undefined} */
+	let editor = $state();
+	/** L'étiquette de la carte, reprise à sa place : c'est elle qu'on attrape. */
+	let tag = $state({ text: '', style: '' });
+
+	onMount(() => {
+		const real = editor?.closest('[data-slot]')?.querySelector('h2.cw-tag');
+		if (!real || !editor) return;
+		const from = real.getBoundingClientRect();
+		const to = editor.getBoundingClientRect();
+		const scale = to.width / editor.offsetWidth || 1;
+		const red = getComputedStyle(real).getPropertyValue('--color-red');
+		const own = getComputedStyle(real).getPropertyValue('--tag-bg');
+		const background = own === red ? '' : own;
+		tag = {
+			text: real.textContent?.trim() ?? '',
+			style: [
+				`margin-left:${(from.left - to.left) / scale - PADDING_PX}px`,
+				`margin-top:${(from.top - to.top) / scale - PADDING_PX}px`,
+				background ? `--tag-bg:${background}` : ''
+			].join(';')
+		};
+	});
+
+	/** @type {('left' | 'right' | 'top' | 'bottom')[]} */
+	const EDGES = ['left', 'right', 'top', 'bottom'];
+
+	/** @type {Record<string, [number, number]>} */
+	const ARROWS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+
+	/** @param {KeyboardEvent} event */
+	function onkeydown(event) {
+		if (event.key === 'Delete') {
+			event.preventDefault();
+			onremove();
+			return;
+		}
+		const arrow = ARROWS[event.key];
+		if (!arrow) return;
+		event.preventDefault();
+		const [dx, dy] = arrow;
+		if (!event.shiftKey) {
+			onmove(dx, dy);
+			return;
+		}
+		// Maj : bord droit ou bas, qui grandit vers la droite et le bas. Alt + Maj : bord gauche ou
+		// haut, qui grandit vers la gauche et le haut.
+		if (event.altKey) onresize(dx ? 'left' : 'top', dx ? -dx : -dy);
+		else onresize(dx ? 'right' : 'bottom', dx || dy);
+	}
+
+	/** @param {PointerEvent} event */
+	function grab(event) {
+		const target = /** @type {Element} */ (event.target);
+		if (target.closest('.command, .edge')) return;
+		ondrag(event);
+	}
+</script>
+
+{#snippet icon(/** @type {string} */ path)}
+	<svg viewBox="0 0 24 24" aria-hidden="true">
+		<path d={path} />
+	</svg>
+{/snippet}
+
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<div class="editor" bind:this={editor} role="group" aria-label="Carte {title}" onpointerdown={grab}>
+	<button
+		type="button"
+		class="grip cw-tag"
+		style={tag.style}
+		data-handle={index}
+		aria-label="Déplacer {title}, {w} sur {h} cases. Flèches : déplacer. Maj + flèches : bords droit et bas. Alt + Maj + flèches : bords gauche et haut. Suppr : retirer."
+		{onkeydown}
+	>
+		<span class="dots" aria-hidden="true">⠿</span>
+		<span class="name">{tag.text || title.toUpperCase()}</span>
+	</button>
+
+	{#if ontabs}
+		<div class="tools font-mono">
+			<button
+				type="button"
+				class="command"
+				title="Onglets de la carte"
+				aria-label="Choisir les onglets de {title}"
+				onclick={ontabs}>{@render icon('M3 8h6l2-3h10v14H3z')}</button
+			>
+		</div>
+	{/if}
+
+	<button
+		type="button"
+		class="command remove"
+		title="Retirer"
+		aria-label="Retirer {title}"
+		onclick={onremove}>{@render icon('M6 6l12 12M18 6L6 18')}</button
+	>
+
+	<span class="size font-mono" aria-hidden="true">{w} × {h}</span>
+
+	<!-- Les bords se tirent à la souris ou au doigt ; le clavier passe par la poignée. -->
+	{#each EDGES as edge (edge)}
+		<div
+			class="edge {edge}"
+			role="presentation"
+			title="Tirer le bord"
+			onpointerdown={(event) => onedge(event, edge)}
+		></div>
+	{/each}
+</div>
+
+<style>
+	.editor {
+		--tool: max(2.25rem, 36px);
+		position: absolute;
+		inset: 0;
+		z-index: 6;
+		display: flex;
+		align-items: flex-start;
+		gap: 0.3rem;
+		padding: 5px;
+		overflow: hidden;
+		outline: 1px dashed var(--color-bright);
+		outline-offset: -1px;
+		background: rgb(0 0 0 / 0.62);
+		cursor: grab;
+		touch-action: none;
+	}
+	.grip {
+		flex: 0 1 auto;
+		gap: 0.4rem;
+		min-width: 0;
+		margin-right: auto;
+		border: 0;
+		cursor: grab;
+	}
+	.grip:focus-visible {
+		--tag-bg: #fff;
+		outline: none;
+	}
+	.dots {
+		font-size: 1rem;
+		line-height: 1;
+	}
+	/* Une étiquette plus large que la carte revient à la ligne plutôt que d'être coupée. */
+	.name {
+		white-space: normal;
+		overflow-wrap: anywhere;
+		text-align: left;
+	}
+	.tools {
+		flex: none;
+		display: flex;
+		border: 1px solid var(--color-bright);
+	}
+	.command {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: var(--tool);
+		height: var(--tool);
+		padding: 0;
+		border: 0;
+		background: #000;
+		color: var(--acc);
+		cursor: pointer;
+	}
+	.tools .command {
+		height: calc(var(--tool) - 2px);
+	}
+	svg {
+		display: block;
+		width: var(--icon);
+		height: var(--icon);
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2.2;
+		stroke-linecap: square;
+	}
+	.command:hover {
+		background: var(--acc);
+		color: #000;
+	}
+	.remove {
+		box-shadow: inset 0 0 0 1px var(--color-bright);
+		color: #fff;
+	}
+	.remove:hover {
+		background: #fff;
+		color: #000;
+	}
+	.grip,
+	.tools,
+	.remove {
+		position: relative;
+		z-index: 2;
+	}
+	.size {
+		position: absolute;
+		left: 50%;
+		bottom: 1rem;
+		transform: translateX(-50%);
+		padding: 0.1rem 0.45rem;
+		background: #000;
+		color: var(--color-bright);
+		font-size: 0.8rem;
+		font-variant-numeric: tabular-nums;
+		pointer-events: none;
+	}
+	/* Les quatre bords : une bande à attraper, et un trait qui s'allume au survol. */
+	.edge {
+		position: absolute;
+		z-index: 1;
+		touch-action: none;
+	}
+	.edge::after {
+		content: '';
+		position: absolute;
+		background: var(--color-bright);
+	}
+	.edge.left,
+	.edge.right {
+		top: 0.75rem;
+		bottom: 0.75rem;
+		width: 0.75rem;
+		cursor: ew-resize;
+	}
+	.edge.left {
+		left: 0;
+	}
+	.edge.right {
+		right: 0;
+	}
+	.edge.left::after,
+	.edge.right::after {
+		top: 50%;
+		width: 0.25rem;
+		height: 3.5rem;
+		max-height: 60%;
+		transform: translateY(-50%);
+	}
+	.edge.left::after {
+		left: 0.15rem;
+	}
+	.edge.right::after {
+		right: 0.15rem;
+	}
+	.edge.top,
+	.edge.bottom {
+		left: 0.75rem;
+		right: 0.75rem;
+		height: 0.75rem;
+		cursor: ns-resize;
+	}
+	.edge.top {
+		top: 0;
+	}
+	.edge.bottom {
+		bottom: 0;
+	}
+	.edge.top::after,
+	.edge.bottom::after {
+		left: 50%;
+		width: 3.5rem;
+		max-width: 60%;
+		height: 0.25rem;
+		transform: translateX(-50%);
+	}
+	.edge.top::after {
+		top: 0.15rem;
+	}
+	.edge.bottom::after {
+		bottom: 0.15rem;
+	}
+	.edge:hover::after {
+		background: #fff;
+		box-shadow: 0 0 0.6rem #fff;
+	}
+</style>

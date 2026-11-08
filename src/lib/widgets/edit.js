@@ -2,7 +2,7 @@ import { DEFAULT_TABS, MAX_HEIGHT, MIN_HEIGHTS } from './types.js';
 
 /**
  * Opérations du mode édition : chacune rend une nouvelle disposition, sans toucher à l'ancienne.
- * @typedef {import('./layout.js').SlotConfig} SlotConfig
+ * @typedef {import('./layout.js').SlotConfig & { col: number }} SlotConfig Une carte d'une disposition en colonnes.
  * @typedef {{ columns: string[], widgets: SlotConfig[] }} EditableLayout
  * @typedef {{ col: number, row?: 'bottom', index: number, side?: 'left' | 'right' }} DropTarget
  */

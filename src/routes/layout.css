@@ -44,6 +44,8 @@
 		--hit: max(2.75rem, 44px);
 		/* Hauteur visible d'un onglet ou d'une commande au doigt, dans sa cible de 44 px. */
 		--band: 2.1rem;
+		/* Hauteur commune de l'étiquette d'une carte et des commandes posées à côté d'elle. */
+		--tag-h: 1.6rem;
 		/* Taille unique des icônes dans leurs boutons. */
 		--icon: 1.4rem;
 		--cut: 0.75rem;
@@ -177,7 +179,8 @@
 	display: inline-flex;
 	align-items: center;
 	margin: 0;
-	padding: 0.25rem 0.8rem 0.25rem 0.55rem;
+	min-height: var(--tag-h);
+	padding: 0 0.8rem 0 0.55rem;
 	background: var(--tag-bg, var(--acc-fill));
 	color: #000;
 	font-family: var(--font-mono);
@@ -228,7 +231,7 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 0.4rem;
-	min-height: 1.6rem;
+	min-height: var(--tag-h);
 	margin-left: -0.28rem;
 	padding: 0 1rem 0 1.05rem;
 	background: rgb(255 255 255 / 0.07);
@@ -284,7 +287,7 @@
 	align-items: center;
 	justify-content: center;
 	gap: 0.4rem;
-	min-height: 1.7rem;
+	min-height: var(--tag-h);
 	padding: 0 1rem;
 	clip-path: polygon(0.5rem 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%);
 	background: rgb(255 255 255 / 0.07);

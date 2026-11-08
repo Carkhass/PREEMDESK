@@ -1,5 +1,6 @@
 <script>
-	import { onMount, tick, untrack } from 'svelte';
+	import { onMount, setContext, tick, untrack } from 'svelte';
+	import { TOPOLOGY_DETECT } from '#lib/ui/panel-context.js';
 	import { version } from '../../package.json';
 	import { goto, invalidateAll, replaceState } from '$app/navigation';
 	import { glitchCard } from '#lib/fx/glitch.js';
@@ -21,6 +22,7 @@
 	import Header from '#lib/ui/Header.svelte';
 	import ServicesControls from '#lib/ui/ServicesControls.svelte';
 	import SlotEditor from '#lib/ui/SlotEditor.svelte';
+	import PlateauEditor from '#lib/ui/PlateauEditor.svelte';
 	import {
 		addColumn,
 		addWidget,
@@ -54,7 +56,18 @@
 		visibleTypes
 	} from '#lib/widgets/layout.js';
 	import { DEFAULT_TABS } from '#lib/widgets/types.js';
-	import { fromColumns, plateauSize } from '#lib/widgets/plateau.js';
+	import {
+		addToPlateau,
+		cardsOf,
+		evenGuides,
+		moveCard as plateauMoveCard,
+		moveEdge as plateauMoveEdge,
+		onPlateau,
+		placeCard,
+		plateauSize,
+		snapToGuide,
+		widgetsOf
+	} from '#lib/widgets/plateau.js';
 	import { WIDGETS } from '#lib/widgets/registry.js';
 	import { filterServices, sortServices } from '#lib/widgets/services/filter.js';
 	import Ticker from '#lib/widgets/ticker/Component.svelte';
@@ -66,6 +79,8 @@
 	const SETTLE_MS = 8000;
 	const LOST_AFTER_FAILURES = 2;
 	const SLOT_MOVE_MS = 220;
+	/** Le pointeur se pose ce temps sur une case avant que le plateau montre où la carte irait. */
+	const PREVIEW_SETTLE_MS = 140;
 	const SLIDE_MS = 320;
 	const ZOOM_MS = 320;
 	const SWIPE_PX = 80;
@@ -556,8 +571,9 @@
 				parseFloat(getComputedStyle(desk).paddingLeft) -
 				rem
 			: 0;
-		// Une première colonne trop étroite ne contient pas le logo : il garde alors sa largeur.
-		identityWidth = room >= MIN_IDENTITY_REM * rem ? room : 0;
+		// Une première colonne trop étroite ne contient pas le logo : il garde alors sa largeur. Sur le
+		// plateau, c'est le premier repère qui compte (voir plus bas).
+		if (!plateauOn) identityWidth = room >= MIN_IDENTITY_REM * rem ? room : 0;
 	}
 	$effect(() => {
 		if (!desk || !sheet) return;
@@ -591,9 +607,52 @@
 		overflowRows[currentId] = Math.max(0, rows - GRID_ROWS);
 	}
 
+	let plateauBox = $state({ width: 0, height: 0, rem: 16 });
+	let windowWidth = $state(0);
+	// La carte Topologie propose la détection quand le YAML peut s'écrire.
+	setContext(TOPOLOGY_DETECT, {
+		get enabled() {
+			return data.edit.enabled;
+		}
+	});
+
+	/** Le plateau : à l'essai derrière `?plateau=1`, et dès qu'un desk est enregistré en plateau. */
+	const plateauWanted = $derived(
+		Boolean(data.plateau) ||
+			data.layouts.desks.some(
+				(/** @type {any} */ item) => item.desktop.plateau || item.wide?.plateau
+			)
+	);
+	const plateauOn = $derived(plateauWanted && windowWidth > MOBILE_MAX_WIDTH);
+
+	/**
+	 * Où les chaînes de l'en-tête s'aimantent : les bords du plateau et ses colonnes repères, ou les
+	 * bords des colonnes, en abscisses à l'écran.
+	 */
+	function headerSnapLines() {
+		const shown = /** @type {HTMLElement | null | undefined} */ (desk?.querySelector('.plateau'));
+		if (shown) {
+			const box = shown.getBoundingClientRect();
+			const guides = [...shown.querySelectorAll('.plateau-guide')].map(
+				(guide) => guide.getBoundingClientRect().left
+			);
+			return [box.left, ...guides, box.right];
+		}
+		return [...(desk?.querySelectorAll('[data-col]') ?? [])].flatMap((column) => {
+			const box = column.getBoundingClientRect();
+			return [box.left, box.right];
+		});
+	}
+
+	// Sur le plateau, le logo garde sa largeur : les chaînes de l'en-tête ne suivent pas les colonnes,
+	// elles ont leurs propres leviers.
+	$effect(() => {
+		if (plateauOn) identityWidth = 0;
+	});
+
 	/** Le desk affiché dépasse la grille commune : ses cases sont resserrées, et le mode édition le dit. */
 	const overflowNote = $derived(
-		overflowRows[currentId] > 0
+		!plateauOn && overflowRows[currentId] > 0
 			? `Ce desk dépasse la grille de ${overflowRows[currentId]} case${overflowRows[currentId] > 1 ? 's' : ''} : ses cases sont resserrées. Réduis une carte d'autant pour qu'il retrouve la taille commune.`
 			: ''
 	);
@@ -701,20 +760,39 @@
 	/** Séparation en cours de réglage : les témoins d'égalité ne s'affichent qu'à ce moment. */
 	let adjustingColumns = $state(false);
 
-	/**
-	 * Le plateau (phase 1, derrière `?plateau=1`) : la surface du desk en cases de taille fixe, avec la
-	 * disposition en colonnes convertie à sa taille. Hors édition et au-dessus de la largeur mobile.
-	 */
-	let plateauBox = $state({ width: 0, height: 0, rem: 16 });
-	let windowWidth = $state(0);
-	const plateauOn = $derived(Boolean(data.plateau) && !editing && windowWidth > MOBILE_MAX_WIDTH);
+	/** La grille de l'écran : la surface du desk en cases de taille fixe, plus nombreuses sur un grand écran. */
 	const plateauGrid = $derived(
 		plateauBox.width
 			? plateauSize(plateauBox.width, plateauBox.height, plateauBox.rem, GAP_REM * plateauBox.rem)
 			: null
 	);
+	/** La grille affichée : en édition, celle du brouillon, qui ne bouge pas pendant les gestes. */
+	const shownGrid = $derived(
+		editing && draft?.[scope]?.plateau
+			? { cols: draft[scope].plateau.cols, rows: draft[scope].plateau.rows }
+			: plateauGrid
+	);
 	/** @param {string} type */
 	const isFillType = (type) => Boolean(WIDGETS[type]?.meta.fill);
+
+	/**
+	 * Une disposition au format plateau, à la taille de l'écran : celle d'un plateau enregistré s'y met
+	 * à l'échelle, une disposition en colonnes y est convertie. Les réglages des cartes suivent.
+	 * @param {any} layout
+	 */
+	function toPlateauLayout(layout) {
+		if (!layout || !plateauGrid) return layout;
+		const columns = resolveLayout({ ...layout, mobile: [] }, appearance);
+		const { cards, guides } = onPlateau(columns, layout, plateauGrid, isFillType);
+		const widgets = [...cards]
+			.sort((a, b) => a.index - b.index)
+			.map((card) => {
+				const { col, row, span, grow, height, beside, x, y, w, h, ...rest } =
+					layout.widgets[card.index];
+				return { ...rest, x: card.x, y: card.y, w: card.w, h: card.h };
+			});
+		return { plateau: { cols: plateauGrid.cols, rows: plateauGrid.rows, guides }, widgets };
+	}
 
 	/**
 	 * Mesure le plateau du desk affiché : sa taille en pixels, et la taille racine qui fixe celle des cases.
@@ -767,10 +845,7 @@
 				layout,
 				columns,
 				hasBand: columns.some((column) => column.band),
-				plateau:
-					plateauOn && plateauGrid
-						? fromColumns(columns, layout.columns, plateauGrid, isFillType)
-						: null
+				plateau: plateauOn && shownGrid ? onPlateau(columns, layout, shownGrid, isFillType) : null
 			};
 		})
 	);
@@ -807,18 +882,30 @@
 	function startEditing() {
 		scrollTo(0, 0);
 		parked = copy(data.layouts.desks);
+		// Sur le plateau, chaque desk s'édite au format plateau, à la taille de cet écran.
+		if (plateauOn) {
+			parked = parked.map((/** @type {any} */ item) => ({
+				...item,
+				desktop: toPlateauLayout(item.desktop),
+				wide: item.wide ? toPlateauLayout(item.wide) : null
+			}));
+		}
 		const allWidgets = parked.flatMap((/** @type {any} */ item) => item.desktop.widgets);
 		const from = parked[Math.min(wantedDesk, parked.length - 1)];
 		draft = {
 			desktop: copy(from.desktop),
 			wide: copy(from.wide),
-			mobile: mobileOrder(data.layouts.mobile, allWidgets)
+			mobile: mobileOrder(data.layouts.mobile, allWidgets),
+			// La place des chaînes de l'en-tête, réglée par leurs leviers.
+			header: { ...data.layouts.header }
 		};
 		scope = wide && from.wide ? 'wide' : 'desktop';
 		severities = { services: {}, providers: {} };
 		quickLayout = null;
 		stopArranging();
-		editMessage = 'Attrape une carte ; sur le bord d’une autre, elle se place à côté.';
+		editMessage = plateauOn
+			? 'Attrape une carte pour la déplacer, tire un de ses bords pour la redimensionner : ses voisines suivent.'
+			: 'Attrape une carte ; sur le bord d’une autre, elle se place à côté.';
 	}
 
 	function stopEditing() {
@@ -847,14 +934,13 @@
 		if (!editing) startEditing();
 		parkDraft();
 		const number = parked.length + 1;
-		parked = [
-			...parked,
-			newDesk(
-				parked[0].desktop.columns,
-				parked.map((/** @type {any} */ item) => item.id),
-				number
-			)
-		];
+		const fresh = newDesk(
+			parked[0].desktop.columns ?? ['24rem', '1fr', '26rem'],
+			parked.map((/** @type {any} */ item) => item.id),
+			number
+		);
+		if (plateauOn) fresh.desktop = toPlateauLayout(fresh.desktop);
+		parked = [...parked, fresh];
 		await tick();
 		await goToDesk(parked.length - 1);
 		editMessage =
@@ -1163,6 +1249,338 @@
 		addEventListener('pointercancel', stop);
 	}
 
+	/** Le plateau du desk affiché en édition : sa grille, ses repères et sa place à l'écran. */
+	function plateauFrame() {
+		const element = /** @type {HTMLElement | null | undefined} */ (desk?.querySelector('.plateau'));
+		const layout = draft?.[scope];
+		if (!element || !layout?.plateau) return null;
+		return {
+			rect: element.getBoundingClientRect(),
+			grid: { cols: layout.plateau.cols, rows: layout.plateau.rows },
+			guides: /** @type {number[]} */ (layout.plateau.guides ?? [])
+		};
+	}
+
+	/**
+	 * Le pointeur, en cases du plateau.
+	 * @param {PointerEvent} event
+	 * @param {NonNullable<ReturnType<typeof plateauFrame>>} frame
+	 */
+	const cellAt = (event, frame) => ({
+		x: ((event.clientX - frame.rect.left) / frame.rect.width) * frame.grid.cols,
+		y: ((event.clientY - frame.rect.top) / frame.rect.height) * frame.grid.rows
+	});
+
+	/**
+	 * Pourquoi un bord s'arrête : le bord du plateau, le minimum de la carte, ou ses voisines.
+	 * @param {any} card
+	 * @param {'left' | 'right' | 'top' | 'bottom'} edge
+	 * @param {{ cols: number, rows: number }} grid
+	 * @param {boolean} shrinking
+	 */
+	function limitReason(card, edge, grid, shrinking) {
+		if (shrinking) {
+			return `déjà à sa taille minimale (${Math.min(card.minW, grid.cols)} × ${Math.min(card.minH, grid.rows)}).`;
+		}
+		const atBorder =
+			(edge === 'left' && card.x === 0) ||
+			(edge === 'top' && card.y === 0) ||
+			(edge === 'right' && card.x + card.w === grid.cols) ||
+			(edge === 'bottom' && card.y + card.h === grid.rows);
+		return atBorder
+			? 'bord du plateau atteint.'
+			: 'plus de place de ce côté, les voisines sont à leur taille minimale.';
+	}
+
+	/**
+	 * Tire un bord de carte : la carte prend les cases libres, puis pousse et rétrécit ses voisines.
+	 * @param {PointerEvent} event
+	 * @param {number} index
+	 * @param {'left' | 'right' | 'top' | 'bottom'} edge
+	 */
+	function dragPlateauEdge(event, index, edge) {
+		const frame = plateauFrame();
+		if (!frame) return;
+		event.preventDefault();
+		event.stopPropagation();
+		const original = cardsOf(draft[scope].widgets);
+		const base = original[index];
+		const title = titleOf(base.type);
+		const horizontal = edge === 'left' || edge === 'right';
+		const line =
+			edge === 'left'
+				? base.x
+				: edge === 'right'
+					? base.x + base.w
+					: edge === 'top'
+						? base.y
+						: base.y + base.h;
+		const start = cellAt(event, frame);
+		holdGesture();
+		const move = (/** @type {PointerEvent} */ moved) => {
+			const now = cellAt(moved, frame);
+			let to = line + Math.round(horizontal ? now.x - start.x : now.y - start.y);
+			if (horizontal) to = snapToGuide(to, frame.guides);
+			const shift = to - line;
+			const delta = edge === 'left' || edge === 'top' ? -shift : shift;
+			const result = plateauMoveEdge(original, index, edge, delta, frame.grid);
+			draft[scope] = { ...draft[scope], widgets: widgetsOf(result.cards) };
+			const card = result.cards[index];
+			editMessage = result.limited
+				? `${title} : ${limitReason(card, edge, frame.grid, delta < 0)}`
+				: `${title} : ${card.w} × ${card.h} cases`;
+		};
+		const stop = () => {
+			removeEventListener('pointermove', move);
+			removeEventListener('pointerup', stop);
+			removeEventListener('pointercancel', stop);
+			releaseGesture();
+		};
+		addEventListener('pointermove', move);
+		addEventListener('pointerup', stop);
+		addEventListener('pointercancel', stop);
+	}
+
+	/**
+	 * Attrape une carte du plateau : une copie suit le pointeur, sa place s'éclaire, et le plateau se
+	 * réorganise en direct à chaque case franchie. Les cartes recouvertes se décalent vers la place
+	 * libre, rétrécissent, ou échangent leur rectangle avec elle (`placeCard`). Échap annule.
+	 * @param {PointerEvent} event
+	 * @param {number} index
+	 */
+	function dragPlateauCard(event, index) {
+		const frame = plateauFrame();
+		const element = /** @type {HTMLElement | null} */ (
+			/** @type {HTMLElement} */ (event.currentTarget).closest('[data-slot]')
+		);
+		if (!frame || !element || !root) return;
+		event.preventDefault();
+		const host = root;
+		const snapshot = draft[scope];
+		const original = cardsOf(snapshot.widgets);
+		const card = original[index];
+		const title = titleOf(card.type);
+		const start = cellAt(event, frame);
+		const offset = { x: start.x - card.x, y: start.y - card.y };
+		const box = element.getBoundingClientRect();
+		// La copie vit hors du desk posé sur sa table : elle reprend elle-même son échelle.
+		const scale = box.width / element.offsetWidth || 1;
+		const grab = { x: event.clientX - box.left, y: event.clientY - box.top };
+		const from = { x: event.clientX, y: event.clientY };
+		/** @type {HTMLElement | null} */
+		let ghost = null;
+		let lastCell = '';
+		let shownCell = '';
+		/** @type {ReturnType<typeof setTimeout> | undefined} */
+		let settle;
+		/** @type {ReturnType<typeof placeCard> | null} */
+		let result = null;
+
+		function lift() {
+			ghost = /** @type {HTMLElement} */ (element?.cloneNode(true));
+			ghost.querySelector('.editor')?.remove();
+			ghost.querySelector('.frozen-badge')?.remove();
+			ghost.classList.add('slot-ghost');
+			ghost.removeAttribute('data-slot');
+			ghost.removeAttribute('data-key');
+			ghost.style.width = `${element?.offsetWidth}px`;
+			ghost.style.height = `${element?.offsetHeight}px`;
+			ghost.style.transformOrigin = '0 0';
+			host.append(ghost);
+			holdGesture();
+			draggingKey = slotKey(card);
+		}
+
+		const move = (/** @type {PointerEvent} */ moved) => {
+			if (!ghost) {
+				if (Math.hypot(moved.clientX - from.x, moved.clientY - from.y) < 5) return;
+				lift();
+			}
+			/** @type {HTMLElement} */ (ghost).style.transform =
+				`translate(${moved.clientX - grab.x}px, ${moved.clientY - grab.y}px) scale(${scale})`;
+			const now = cellAt(moved, frame);
+			let x = Math.round(now.x - offset.x);
+			const y = Math.round(now.y - offset.y);
+			// Le bord gauche ou droit s'aimante aux repères.
+			const left = snapToGuide(x, frame.guides);
+			const right = snapToGuide(x + card.w, frame.guides);
+			if (left !== x) x = left;
+			else if (right !== x + card.w) x = right - card.w;
+			// Le plateau ne se réorganise qu'une fois le pointeur posé un instant sur une case : en plein
+			// mouvement, les autres cartes ne sautent pas d'une solution à l'autre.
+			const cell = `${x},${y}`;
+			if (cell === lastCell) return;
+			lastCell = cell;
+			clearTimeout(settle);
+			settle = setTimeout(() => preview(x, y), PREVIEW_SETTLE_MS);
+		};
+		/**
+		 * Montre où la carte se poserait en (x, y). Une place impossible ne défait pas l'aperçu
+		 * précédent : les cartes ne reviennent pas en arrière pour rien.
+		 * @param {number} x
+		 * @param {number} y
+		 */
+		const preview = (x, y) => {
+			if (`${x},${y}` === shownCell) return;
+			const outcome = placeCard(original, index, x, y, frame.grid);
+			const kept = outcome.kind !== 'blocked' && outcome.kind !== 'none';
+			if (kept) {
+				result = outcome;
+				shownCell = `${x},${y}`;
+				updateDraft(() => ({ ...snapshot, widgets: widgetsOf(outcome.cards) }));
+			}
+			const other = outcome.with === undefined ? '' : titleOf(original[outcome.with].type);
+			const shifted = (outcome.moved ?? []).map((i) => titleOf(original[i].type));
+			editMessage =
+				outcome.kind === 'swap'
+					? `${title} et ${other} échangent leur place.`
+					: outcome.kind === 'make-room'
+						? `${title} prend la place ; ${shifted.join(', ')} ${shifted.length > 1 ? 'se décalent' : 'se décale'}.`
+						: outcome.kind === 'nearest'
+							? `${title} : la place visée est prise, elle ira à la place libre la plus proche.`
+							: outcome.kind === 'blocked'
+								? `${title} : pas de place ici, même en décalant les autres.`
+								: `${title} : colonne ${x + 1}, rangée ${y + 1}`;
+		};
+		/** @param {boolean} kept */
+		const stop = (kept) => {
+			removeEventListener('pointermove', move);
+			removeEventListener('pointerup', up);
+			removeEventListener('pointercancel', cancel);
+			removeEventListener('keydown', key);
+			clearTimeout(settle);
+			if (!ghost) return;
+			// Lâchée avant que l'aperçu ait suivi : la dernière case visée compte.
+			if (kept && lastCell && lastCell !== shownCell) {
+				const [x, y] = lastCell.split(',').map(Number);
+				preview(x, y);
+			}
+			/** @type {HTMLElement} */ (ghost).remove();
+			draggingKey = null;
+			if (!kept) {
+				draft[scope] = snapshot;
+				editMessage = `${title} : déplacement annulé.`;
+			}
+			tick().then(releaseGesture);
+		};
+		const up = () => stop(true);
+		const cancel = () => stop(false);
+		const key = (/** @type {KeyboardEvent} */ pressed) => {
+			if (pressed.key === 'Escape') stop(false);
+		};
+		addEventListener('pointermove', move);
+		addEventListener('pointerup', up);
+		addEventListener('pointercancel', cancel);
+		addEventListener('keydown', key);
+	}
+
+	/**
+	 * Au clavier : déplacer d'une case.
+	 * @param {number} index
+	 * @param {number} dx
+	 * @param {number} dy
+	 */
+	function nudgePlateau(index, dx, dy) {
+		const layout = draft[scope];
+		const cards = cardsOf(layout.widgets);
+		const card = cards[index];
+		const title = titleOf(card.type);
+		const result = plateauMoveCard(cards, index, card.x + dx, card.y + dy, layout.plateau);
+		if (result.kind === 'blocked' || result.kind === 'none') {
+			editMessage = `${title} : pas de place de ce côté.`;
+			return;
+		}
+		updateDraft((current) => ({ ...current, widgets: widgetsOf(result.cards) }));
+		const placed = result.cards[index];
+		editMessage =
+			result.kind === 'swap' && result.with !== undefined
+				? `${title} s'échange avec ${titleOf(cards[result.with].type)}.`
+				: `${title} : colonne ${placed.x + 1}, rangée ${placed.y + 1}`;
+	}
+
+	/**
+	 * Au clavier : tirer un bord d'une case.
+	 * @param {number} index
+	 * @param {'left' | 'right' | 'top' | 'bottom'} edge
+	 * @param {number} delta Positif : la carte grandit.
+	 */
+	function resizePlateau(index, edge, delta) {
+		const layout = draft[scope];
+		const result = plateauMoveEdge(cardsOf(layout.widgets), index, edge, delta, layout.plateau);
+		const card = result.cards[index];
+		const title = titleOf(card.type);
+		if (result.limited) {
+			editMessage = `${title} : ${limitReason(card, edge, layout.plateau, delta < 0)}`;
+			return;
+		}
+		draft[scope] = { ...layout, widgets: widgetsOf(result.cards) };
+		editMessage = `${title} : ${card.w} × ${card.h} cases`;
+	}
+
+	/** @param {number} index */
+	function removeFromPlateau(index) {
+		const title = titleOf(draft[scope].widgets[index]?.type);
+		updateDraft((layout) => ({
+			...layout,
+			widgets: layout.widgets.filter((/** @type {any} */ _, /** @type {number} */ i) => i !== index)
+		}));
+		editMessage = `${title} retirée : sa place est libre. La bibliothèque la propose de nouveau.`;
+	}
+
+	/**
+	 * Les colonnes repères : leur nombre, ou leur place.
+	 * @param {number[]} guides
+	 */
+	function setGuides(guides) {
+		const layout = draft[scope];
+		draft[scope] = { ...layout, plateau: { ...layout.plateau, guides } };
+	}
+
+	/**
+	 * Tire un repère : les bords des cartes s'y aimantent ensuite.
+	 * @param {PointerEvent} event
+	 * @param {number} at
+	 */
+	function dragGuide(event, at) {
+		const frame = plateauFrame();
+		if (!frame) return;
+		event.preventDefault();
+		event.stopPropagation();
+		holdGesture();
+		const move = (/** @type {PointerEvent} */ moved) => {
+			const x = Math.max(1, Math.min(frame.grid.cols - 1, Math.round(cellAt(moved, frame).x)));
+			const guides = [...draft[scope].plateau.guides];
+			guides[at] = x;
+			setGuides(guides);
+			editMessage = `Repère ${at + 1} : case ${x}`;
+		};
+		const stop = () => {
+			removeEventListener('pointermove', move);
+			removeEventListener('pointerup', stop);
+			removeEventListener('pointercancel', stop);
+			releaseGesture();
+		};
+		addEventListener('pointermove', move);
+		addEventListener('pointerup', stop);
+		addEventListener('pointercancel', stop);
+	}
+
+	/**
+	 * Au clavier : déplacer un repère d'une case.
+	 * @param {KeyboardEvent} event
+	 * @param {number} at
+	 */
+	function keyGuide(event, at) {
+		const step = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
+		if (!step) return;
+		event.preventDefault();
+		const { cols } = draft[scope].plateau;
+		const guides = [...draft[scope].plateau.guides];
+		guides[at] = Math.max(1, Math.min(cols - 1, guides[at] + step));
+		setGuides(guides);
+		editMessage = `Repère ${at + 1} : case ${guides[at]}`;
+	}
+
 	/**
 	 * Réglage au clavier ou retour à la hauteur automatique.
 	 * @param {number} index
@@ -1235,10 +1653,19 @@
 				title: titleOf(type),
 				note: type === 'tabs' ? 'plusieurs vues dans la place d’une seule' : '',
 				onadd: () => {
-					updateDraft((layout) => addWidget(layout, type));
+					if (draft[scope].plateau) {
+						const next = addToPlateau(draft[scope], type, DEFAULT_TABS);
+						if (!next) {
+							editMessage = `${titleOf(type)} : pas de place libre, même à sa taille minimale. Réduis d'abord une carte.`;
+							return;
+						}
+						updateDraft(() => next);
+					} else updateDraft((layout) => addWidget(layout, type));
 					if (!draft.mobile.includes(type)) draft.mobile = [...draft.mobile, type];
 					if (type !== 'tabs') poll(type);
-					editMessage = `${titleOf(type)} ajoutée en haut de la dernière colonne.`;
+					editMessage = draft[scope].plateau
+						? `${titleOf(type)} ajoutée à la première place libre.`
+						: `${titleOf(type)} ajoutée en haut de la dernière colonne.`;
 				}
 			});
 		}
@@ -1322,7 +1749,25 @@
 	}
 
 	/** @param {any} layout */
-	const placement = (layout) => ({
+	const placement = (layout) =>
+		layout.plateau
+			? {
+					plateau: layout.plateau,
+					widgets: layout.widgets.map((/** @type {any} */ w) => ({
+						type: w.type,
+						x: w.x,
+						y: w.y,
+						w: w.w,
+						h: w.h,
+						id: w.id ?? undefined,
+						tabs: w.tabs ?? undefined,
+						sources: w.sources ?? undefined
+					}))
+				}
+			: columnPlacement(layout);
+
+	/** @param {any} layout */
+	const columnPlacement = (layout) => ({
 		columns: layout.columns,
 		widgets: layout.widgets.map((/** @type {any} */ w) => ({
 			type: w.type,
@@ -1348,6 +1793,7 @@
 				desktop: { ...placement(first.desktop), name: first.name },
 				...(first.wide ? { wide: placement(first.wide) } : {}),
 				mobile: draft.mobile,
+				header: draft.header && Object.keys(draft.header).length ? draft.header : null,
 				desks: others.map((item) => ({
 					id: item.id,
 					name: item.name,
@@ -1466,7 +1912,8 @@
 {#snippet slotCard(
 	/** @type {any} */ slot,
 	/** @type {boolean} */ fill,
-	/** @type {boolean} */ active
+	/** @type {boolean} */ active,
+	/** @type {boolean} */ onBoard = false
 )}
 	{@const { Component, meta } = WIDGETS[slot.type]}
 	<div
@@ -1503,7 +1950,22 @@
 				/>
 			</CardSource>
 		{/if}
-		{#if editing && active}
+		{#if editing && active && onBoard}
+			<PlateauEditor
+				title={meta.title}
+				index={slot.index}
+				w={slot.w}
+				h={slot.h}
+				ondrag={(event) => dragPlateauCard(event, slot.index)}
+				onedge={(event, edge) => dragPlateauEdge(event, slot.index, edge)}
+				onmove={(dx, dy) => nudgePlateau(slot.index, dx, dy)}
+				onresize={(edge, delta) => resizePlateau(slot.index, edge, delta)}
+				onremove={() => removeFromPlateau(slot.index)}
+				ontabs={slot.type === 'tabs'
+					? (event) => openTabChooser(slot.key, event.currentTarget)
+					: undefined}
+			/>
+		{:else if editing && active}
 			{@const title = meta.title}
 			<SlotEditor
 				{title}
@@ -1571,9 +2033,20 @@
 				bind:query
 				{searchCount}
 				onsearch={openFirstMatch}
-				onedit={data.edit.enabled ? startEditing : undefined}
+				onedit={data.edit.enabled && !(plateauWanted && !plateauOn) ? startEditing : undefined}
 				{editing}
 				{identityWidth}
+				places={editing ? draft.header : data.layouts.header}
+				snapLines={headerSnapLines}
+				onplace={editing
+					? (chain, value) => {
+							draft.header = { ...draft.header, [chain]: value };
+							editMessage =
+								value === null
+									? `${chain === 'desks' ? 'Les desks' : 'La recherche et les réglages'} reprennent leur place automatique.`
+									: `${chain === 'desks' ? 'Les desks' : 'La recherche et les réglages'} : à ${Math.round(value * 100)} % de la largeur.`;
+						}
+					: undefined}
 			>
 				{#snippet nav()}
 					<DeskNav
@@ -1631,19 +2104,32 @@
 								<div
 									class="plateau"
 									use:measurePlateau={i === current}
-									style={plateauGrid
-										? `--cols:${plateauGrid.cols};--rows:${plateauGrid.rows}`
+									style={shownGrid
+										? `--cols:${shownGrid.cols};--rows:${shownGrid.rows}`
 										: undefined}
-									data-plateau={plateauGrid ? `${plateauGrid.cols}x${plateauGrid.rows}` : undefined}
+									data-plateau={shownGrid ? `${shownGrid.cols}x${shownGrid.rows}` : undefined}
 								>
 									{#each view.plateau?.cards ?? [] as card (card.key)}
 										<div
 											class="plateau-cell"
 											style="--x:{card.x + 1};--y:{card.y + 1};--w:{card.w};--hh:{card.h}"
 										>
-											{@render slotCard({ ...card, height: card.h }, false, i === current)}
+											{@render slotCard({ ...card, height: card.h }, false, i === current, true)}
 										</div>
 									{/each}
+									{#if editing && i === current}
+										{#each view.plateau?.guides ?? [] as guide, at (at)}
+											<div class="plateau-guide" style="--gx:{guide + 1}">
+												<button
+													type="button"
+													class="guide-handle"
+													aria-label="Repère {at + 1}, case {guide}. Flèches gauche et droite."
+													onpointerdown={(event) => dragGuide(event, at)}
+													onkeydown={(event) => keyGuide(event, at)}
+												></button>
+											</div>
+										{/each}
+									{/if}
 								</div>
 							{:else if visited.includes(i)}
 								{#each view.columns as column, c (c)}
@@ -1739,7 +2225,7 @@
 		/>
 	{/if}
 
-	{#if editing}
+	{#if data.edit.enabled}
 		<TopologyDetect
 			onsave={async (topology) => {
 				const failure = await postEdits({ topology });
@@ -1747,6 +2233,8 @@
 				return failure;
 			}}
 		/>
+	{/if}
+	{#if editing}
 		<EditBar
 			{scope}
 			{library}
@@ -1776,6 +2264,20 @@
 			onrenamedesk={renameDesk}
 			onmovedesk={moveDesk}
 			onremovedesk={removeDesk}
+			guides={draft?.[scope]?.plateau
+				? {
+						count: (draft[scope].plateau.guides?.length ?? 0) + 1,
+						onchoose: (/** @type {number} */ count) => {
+							setGuides(evenGuides(draft[scope].plateau.cols, count));
+							editMessage = `${count} colonne${count > 1 ? 's' : ''} repère${count > 1 ? 's' : ''}, à égale distance.`;
+						},
+						onequalize: () => {
+							const count = (draft[scope].plateau.guides?.length ?? 0) + 1;
+							setGuides(evenGuides(draft[scope].plateau.cols, count));
+							editMessage = `Repères à égale distance : ${count} colonne${count > 1 ? 's' : ''} d'environ ${Math.floor(draft[scope].plateau.cols / count)} cases.`;
+						}
+					}
+				: null}
 		/>
 	{/if}
 
@@ -1946,6 +2448,42 @@
 		flex-direction: column;
 		min-width: 0;
 		min-height: 0;
+	}
+	/* En édition, les cases du plateau se voient. */
+	.desk.editing .plateau {
+		outline: 1px dashed rgb(255 255 255 / 0.28);
+		background-image:
+			linear-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1px),
+			linear-gradient(90deg, rgb(255 255 255 / 0.08) 1px, transparent 1px);
+		background-size: calc((100% + var(--gap, 1rem)) / var(--cols))
+			calc((100% + var(--gap, 1rem)) / var(--rows));
+	}
+	.plateau-guide {
+		position: relative;
+		z-index: 7;
+		grid-column: var(--gx);
+		grid-row: 1 / -1;
+		width: 0;
+		border-left: 1px dashed color-mix(in srgb, var(--sec) 70%, transparent);
+		pointer-events: none;
+	}
+	.guide-handle {
+		position: absolute;
+		top: -0.2rem;
+		left: 0;
+		width: max(1.75rem, 28px);
+		height: max(1.4rem, 22px);
+		transform: translateX(-50%);
+		border: 0;
+		background: var(--sec);
+		clip-path: polygon(0 0, 100% 0, 50% 100%);
+		cursor: ew-resize;
+		pointer-events: auto;
+		touch-action: none;
+	}
+	.guide-handle:focus-visible {
+		outline: none;
+		background: #fff;
 	}
 	/* La carte remplit son rectangle : la hauteur en cases des colonnes ne s'applique plus. */
 	.plateau-cell > :global(.slot.sized),

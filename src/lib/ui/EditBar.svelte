@@ -25,7 +25,8 @@
 	 *   onrenamedesk: (index: number, name: string) => void,
 	 *   onmovedesk: (index: number, delta: -1 | 1) => void,
 	 *   onremovedesk: (index: number) => void,
-	 *   motionMs: number
+	 *   motionMs: number,
+	 *   guides?: { count: number, onchoose: (count: number) => void, onequalize: () => void } | null
 	 * }}
 	 */
 	let {
@@ -50,7 +51,8 @@
 		onrenamedesk,
 		onmovedesk,
 		onremovedesk,
-		motionMs
+		motionMs,
+		guides = null
 	} = $props();
 
 	const TABS = [
@@ -90,23 +92,39 @@
 		>
 	</div>
 
-	<div class="cw-chain" role="group" aria-label="Colonnes">
-		<button
-			type="button"
-			class="cmd cw-chain-item"
-			disabled={!canRemoveColumn}
-			onclick={onremovecolumn}>− COLONNE</button
-		>
-		<button type="button" class="cmd cw-chain-item" disabled={!canAddColumn} onclick={onaddcolumn}
-			>+ COLONNE</button
-		>
-	</div>
+	{#if guides}
+		<!-- Plateau : des colonnes repères, où les bords des cartes s'aimantent ; les cartes restent libres. -->
+		<div class="cw-chain" role="group" aria-label="Colonnes repères">
+			<span class="cmd cw-chain-item legend" aria-hidden="true">COLONNES</span>
+			{#each [1, 2, 3, 4, 5] as count (count)}
+				<button
+					type="button"
+					class="cmd cw-chain-item"
+					aria-pressed={guides.count === count}
+					aria-label="{count} colonne{count > 1 ? 's' : ''} repère{count > 1 ? 's' : ''}"
+					onclick={() => guides.onchoose(count)}>{count}</button
+				>
+			{/each}
+			<button type="button" class="cmd cw-chain-item" onclick={guides.onequalize}>ÉGALISER</button>
+		</div>
+	{:else}
+		<div class="cw-chain" role="group" aria-label="Colonnes">
+			<button
+				type="button"
+				class="cmd cw-chain-item"
+				disabled={!canRemoveColumn}
+				onclick={onremovecolumn}>− COLONNE</button
+			>
+			<button type="button" class="cmd cw-chain-item" disabled={!canAddColumn} onclick={onaddcolumn}
+				>+ COLONNE</button
+			>
+		</div>
+	{/if}
 
 	<div class="cw-chain">
 		<button type="button" class="cmd cw-chain-item" popovertarget="edit-library"
 			>BIBLIOTHÈQUE</button
 		>
-		<button type="button" class="cmd cw-chain-item" popovertarget="edit-topology">TOPOLOGIE</button>
 	</div>
 
 	<p class="message" role="status">{message}</p>
@@ -307,6 +325,12 @@
 		background: rgb(255 255 255 / 0.13);
 		color: var(--color-bright);
 		font-size: 0.72rem;
+	}
+	/* Le nom du groupe, dans la chaîne : il ne se clique pas. */
+	.legend {
+		background: rgb(255 255 255 / 0.05);
+		color: var(--color-label);
+		cursor: default;
 	}
 	.cmd:hover:not(:disabled) {
 		background: rgb(255 255 255 / 0.2);

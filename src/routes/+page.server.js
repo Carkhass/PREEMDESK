@@ -24,7 +24,8 @@ export async function load({ url, cookies }) {
 		serviceOrder: config.serviceOrder ?? [],
 		layouts: {
 			desks,
-			mobile: config.layouts.mobile?.widgets ?? []
+			mobile: config.layouts.mobile?.widgets ?? [],
+			header: config.layouts.header ?? null
 		},
 		// Le plateau en cases (phase 1 du chantier), à l'essai derrière `?plateau=1`.
 		plateau: url.searchParams.get('plateau') === '1',

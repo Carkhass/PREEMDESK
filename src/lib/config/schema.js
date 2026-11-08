@@ -104,9 +104,33 @@ const DeskId = v.pipe(
 const DeskName = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(24));
 const TabList = v.pipe(v.array(v.picklist(TAB_TYPES)), v.minLength(1));
 
+/** Une position ou une taille sur le plateau, en cases. */
+const Cell = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(400));
+const Cells = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(400));
+
+/** Le plateau d'une disposition : sa taille en cases quand elle a été réglée, et ses colonnes repères. */
+const Plateau = v.object({
+	cols: Cells,
+	rows: Cells,
+	guides: v.optional(v.pipe(v.array(Cells), v.maxLength(4)))
+});
+
+/** Une place dans l'en-tête : la part de sa largeur où commence la chaîne, de 0 à 1. */
+const HeaderPlace = v.pipe(v.number(), v.minValue(0), v.maxValue(1));
+const HeaderPlaces = v.object({
+	desks: v.optional(v.nullable(HeaderPlace)),
+	tools: v.optional(v.nullable(HeaderPlace))
+});
+
 const Widget = v.object({
 	type: v.picklist(WIDGET_TYPES),
-	col: v.pipe(v.number(), v.integer(), v.minValue(1)),
+	// Disposition en colonnes : la colonne de la carte, à partir de 1.
+	col: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
+	// Disposition en plateau : le rectangle de cases de la carte.
+	x: v.optional(Cell),
+	y: v.optional(Cell),
+	w: v.optional(Cells),
+	h: v.optional(Cells),
 	row: v.optional(v.literal('bottom')),
 	// Largeur en colonnes : au-delà de 1, la carte passe en bas du tableau.
 	span: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
@@ -181,11 +205,40 @@ const Topology = v.pipe(
 	}, "un lien vise un nœud inconnu : attendu un id de nœud, « host » ou le numéro d'un invité")
 );
 
-const Layout = v.object({
-	name: v.optional(DeskName),
-	columns: v.pipe(v.array(v.string()), v.minLength(1)),
+/**
+ * Une disposition est en colonnes (`columns`, et `col` sur chaque carte) ou en plateau (`plateau`, et
+ * `x`, `y`, `w`, `h` sur chaque carte).
+ * @param {{ columns?: string[], plateau?: unknown, widgets: { col?: number, x?: number, y?: number, w?: number, h?: number }[] }} layout
+ */
+export function layoutProblem(layout) {
+	if (layout.plateau) {
+		const loose = layout.widgets.findIndex(
+			(w) => w.x === undefined || w.y === undefined || w.w === undefined || w.h === undefined
+		);
+		return loose === -1 ? null : `carte ${loose + 1} : sur un plateau, chaque carte demande x, y, w et h`;
+	}
+	if (!layout.columns?.length) return 'columns ou plateau : la disposition doit en avoir un';
+	const loose = layout.widgets.findIndex((w) => w.col === undefined);
+	return loose === -1 ? null : `carte ${loose + 1} : en colonnes, chaque carte demande col`;
+}
+
+const LayoutFields = {
+	columns: v.optional(v.pipe(v.array(v.string()), v.minLength(1))),
+	plateau: v.optional(Plateau),
 	widgets: v.array(Widget)
-});
+};
+const checkLayout = v.check(
+	(/** @type {any} */ layout) => layoutProblem(layout) === null,
+	(issue) => layoutProblem(/** @type {any} */ (issue.input)) ?? 'disposition invalide'
+);
+
+const Layout = v.pipe(
+	v.object({
+		name: v.optional(DeskName),
+		...LayoutFields
+	}),
+	checkLayout
+);
 
 /** Les services que Preemdesk sait lire, et ce que chacun demande. */
 const PROVIDER_SCHEMAS = {
@@ -271,17 +324,21 @@ export const ConfigSchema = v.object({
 		// Disposition à partir de 2400 px de large ; sans elle, celle de bureau s'applique.
 		wide: v.optional(Layout),
 		mobile: v.optional(v.object({ widgets: v.array(v.string()) }), { widgets: [] }),
+		// Place des deux chaînes de l'en-tête (desks ; recherche et réglages), en part de sa largeur.
+		header: v.optional(HeaderPlaces),
 		// Les desks après le premier, qui reste `desktop` : on passe de l'un à l'autre en glissant.
 		desks: v.optional(
 			v.pipe(
 				v.array(
-					v.object({
-						id: v.optional(DeskId),
-						name: DeskName,
-						columns: v.pipe(v.array(v.string()), v.minLength(1)),
-						widgets: v.array(Widget),
-						wide: v.optional(Layout)
-					})
+					v.pipe(
+						v.object({
+							id: v.optional(DeskId),
+							name: DeskName,
+							...LayoutFields,
+							wide: v.optional(Layout)
+						}),
+						checkLayout
+					)
 				),
 				v.check(
 					(desks) => new Set(desks.map((desk) => desk.id).filter(Boolean)).size === desks.filter((desk) => desk.id).length,
@@ -295,16 +352,23 @@ export const ConfigSchema = v.object({
 const SeverityValue = v.picklist(['critique', 'alerte', 'info']);
 const EditedLayout = v.object({
 	name: v.optional(DeskName),
-	columns: v.pipe(
-		v.array(v.pipe(v.string(), v.regex(/^(1fr|\d+(\.\d+)?rem)$/))),
-		v.minLength(1),
-		v.maxLength(6)
+	columns: v.optional(
+		v.pipe(
+			v.array(v.pipe(v.string(), v.regex(/^(1fr|\d+(\.\d+)?rem)$/))),
+			v.minLength(1),
+			v.maxLength(6)
+		)
 	),
+	plateau: v.optional(Plateau),
 	widgets: v.pipe(
 		v.array(
 			v.object({
 				type: v.picklist(WIDGET_TYPES),
-				col: v.pipe(v.number(), v.integer(), v.minValue(1)),
+				col: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
+				x: v.optional(Cell),
+				y: v.optional(Cell),
+				w: v.optional(Cells),
+				h: v.optional(Cells),
 				row: v.optional(v.literal('bottom')),
 				span: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
 				grow: v.optional(v.pipe(v.number(), v.minValue(1), v.maxValue(10))),
@@ -382,6 +446,7 @@ export const EditsSchema = v.object({
 			desktop: v.optional(EditedLayout),
 			wide: v.optional(v.nullable(EditedLayout)),
 			mobile: v.optional(v.pipe(v.array(v.picklist(WIDGET_TYPES)), v.maxLength(40))),
+			header: v.optional(v.nullable(HeaderPlaces)),
 			desks: v.optional(
 				v.pipe(
 					v.array(

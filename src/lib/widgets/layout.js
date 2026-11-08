@@ -2,9 +2,10 @@ import { dataKey } from '#lib/config/instances.js';
 import { DEFAULT_TABS, FIRST_DESK_ID, FIRST_DESK_NAME, MIN_HEIGHTS } from './types.js';
 
 /**
- * @typedef {{ type: string, id?: string, tabs?: string[], col: number, row?: 'bottom', span?: number, grow?: number, height?: number, beside?: boolean, sources?: string[], options?: Record<string, unknown> }} SlotConfig
- * @typedef {{ columns: string[], widgets: SlotConfig[], mobile: string[] }} LayoutConfig
- * @typedef {{ type: string, dataKey: string, options: Record<string, any>, order: number, index: number, key: string, grow: number, height: number | null, span: number, beside: boolean }} Slot
+ * @typedef {{ type: string, id?: string, tabs?: string[], col?: number, row?: 'bottom', span?: number, grow?: number, height?: number, beside?: boolean, x?: number, y?: number, w?: number, h?: number, sources?: string[], options?: Record<string, unknown> }} SlotConfig
+ * @typedef {{ cols: number, rows: number, guides?: number[] }} PlateauConfig
+ * @typedef {{ columns?: string[], plateau?: PlateauConfig, widgets: SlotConfig[], mobile: string[] }} LayoutConfig
+ * @typedef {{ type: string, dataKey: string, options: Record<string, any>, order: number, index: number, key: string, grow: number, height: number | null, span: number, beside: boolean, x?: number, y?: number, w?: number, h?: number }} Slot
  * @typedef {{ main: Slot[], bottom: Slot[], band: Slot | null, covered: boolean }} Column
  */
 
@@ -36,11 +37,14 @@ export function groupRows(slots) {
 /**
  * Les desks de la config, le premier d'abord. Une config sans `desks` en a un seul.
  * @param {any} layouts `layouts` de la config
- * @returns {{ id: string, name: string, desktop: { columns: string[], widgets: SlotConfig[] }, wide: { columns: string[], widgets: SlotConfig[] } | null }[]}
+ * @returns {{ id: string, name: string, desktop: { columns?: string[], plateau?: PlateauConfig, widgets: SlotConfig[] }, wide: { columns?: string[], plateau?: PlateauConfig, widgets: SlotConfig[] } | null }[]}
  */
 export function toDesks(layouts) {
 	/** @param {any} layout */
-	const plain = (layout) => ({ columns: layout.columns, widgets: layout.widgets });
+	const plain = (layout) =>
+		layout.plateau
+			? { plateau: layout.plateau, widgets: layout.widgets }
+			: { columns: layout.columns, widgets: layout.widgets };
 	return [
 		{
 			id: FIRST_DESK_ID,
@@ -99,7 +103,7 @@ export function visibleTypes(layout) {
  * Colonnes CSS : une colonne `1fr` peut rétrécir sous la largeur de son contenu.
  * @param {string[]} columns
  */
-export function gridColumns(columns) {
+export function gridColumns(columns = ['1fr']) {
 	return columns.map((column) => (column === '1fr' ? 'minmax(0, 1fr)' : column)).join(' ');
 }
 
@@ -112,10 +116,20 @@ export function gridColumns(columns) {
 export function resolveLayout(layout, appearance) {
 	const { servicesXl, serviceSort, metricStyle, trafficRange, terminalHide } = appearance;
 
+	// Une disposition en plateau se lit comme une seule colonne, de haut en bas puis de gauche à
+	// droite : c'est l'ordre du téléphone, et celui de l'ancien rendu.
 	/** @type {Column[]} */
-	const columns = layout.columns.map(() => ({ main: [], bottom: [], band: null, covered: false }));
+	const columns = (layout.plateau ? ['1fr'] : (layout.columns ?? ['1fr'])).map(() => ({
+		main: [],
+		bottom: [],
+		band: null,
+		covered: false
+	}));
+	const entries = [...layout.widgets.entries()];
+	if (layout.plateau)
+		entries.sort(([, a], [, b]) => (a.y ?? 0) - (b.y ?? 0) || (a.x ?? 0) - (b.x ?? 0));
 
-	for (const [index, slot] of layout.widgets.entries()) {
+	for (const [index, slot] of entries) {
 		const { type } = slot;
 		/** @type {Record<string, any>} */
 		const options = { ...slot.options };
@@ -136,7 +150,7 @@ export function resolveLayout(layout, appearance) {
 
 		const position = layout.mobile.indexOf(type);
 		const order = position === -1 ? layout.mobile.length : position;
-		const column = columns[slot.col - 1];
+		const column = layout.plateau ? columns[0] : columns[(slot.col ?? 1) - 1];
 		if (!column) continue;
 		const resolved = {
 			type,
@@ -152,9 +166,14 @@ export function resolveLayout(layout, appearance) {
 				? Math.max(slot.height, /** @type {Record<string, number>} */ (MIN_HEIGHTS)[type] ?? 1)
 				: null,
 			span: 1,
-			beside: Boolean(slot.beside)
+			beside: Boolean(slot.beside),
+			...(layout.plateau ? { x: slot.x, y: slot.y, w: slot.w, h: slot.h } : {})
 		};
-		const start = slot.col - 1;
+		if (layout.plateau) {
+			column.main.push(resolved);
+			continue;
+		}
+		const start = (slot.col ?? 1) - 1;
 		const end = start + (slot.span ?? 1);
 		const range = columns.slice(start, end);
 		// Une carte étalée prend le bas de ses colonnes, si elles sont là et encore libres.

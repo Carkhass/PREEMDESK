@@ -141,6 +141,22 @@ rien (AGRANDIR, ORDRE, durée d'un graphique) gardent le filet de `cw-card-actio
 
 ## Grille
 
+**Plateau (en cours).** La surface de l'écran se découpe en cases de 1,5 rem, écart compris : un écran plus grand en compte plus,
+et aucune taille n'est imposée. Chaque carte occupe un rectangle de cases ; en édition, on la déplace par son étiquette et on tire
+ses quatre bords. Agrandir une carte prend d'abord les cases libres, puis pousse ses voisines, puis les rétrécit jusqu'à leur
+minimum (`CARD_SIZES`), en cascade ; réduire une carte rend sa place à la voisine collée à elle. Les colonnes repères (1 à 5,
+ÉGALISER) aimantent les bords à une case près, et le logo s'aligne sur le premier. Déposer une carte sur d'autres leur fait
+de la place : elles se décalent vers la place libre, sinon rétrécissent, sinon échangent leur rectangle avec elle ; une copie
+suit le pointeur, et le plateau montre où elle irait dès que le pointeur se pose 140 ms sur une case (`PREVIEW_SETTLE_MS`) : en
+plein mouvement, rien ne saute. Une place impossible garde l'aperçu précédent ; Échap annule. En édition, chaque chaîne de
+l'en-tête a un levier ⇔ posé au-dessus d'elle, qui la tire de gauche à droite : c'est le bord de la chaîne qui s'aimante aux
+repères, à 12 px près. L'en-tête tient sur une ligne : l'horloge bute au bord droit, rien ne passe à la ligne. Sur le plateau,
+le logo garde sa largeur et les chaînes ne suivent pas les colonnes repères.
+
+L'étiquette d'une carte et les commandes posées à côté d'elle ont la même hauteur, `--tag-h` (1,6 rem). Une commande qui ne
+sert que de temps en temps (choix de source, DÉTECTER sur la topologie) n'apparaît qu'au survol de la carte, au clavier, ou
+toujours au doigt. Ce qui suit décrit les colonnes, encore en place.
+
 Toutes les colonnes et tous les desks partagent la même case de hauteur (`--cell`) : l'écran en contient exactement
 `GRID_ROWS` (40), quelle que soit sa résolution. Une carte réglée fait un nombre de cases, et garde donc sa taille d'un desk à
 l'autre ; les autres s'arrondissent à la case supérieure (`calc-size`, Chrome et Edge). En édition, une colonne ne grandit pas

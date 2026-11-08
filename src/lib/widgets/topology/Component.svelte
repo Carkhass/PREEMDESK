@@ -1,6 +1,8 @@
 <script>
 	import { holdNodePick } from '#lib/fx/node-pick.js';
+	import { getContext } from 'svelte';
 	import Panel from '#lib/ui/Panel.svelte';
+	import { TOPOLOGY_DETECT } from '#lib/ui/panel-context.js';
 	import { baseNodeId } from '../flow/overview.js';
 	import { createScene, isStill } from './scene.js';
 
@@ -182,9 +184,26 @@
 	const infos = $derived(
 		selected ? [selected.sub, selected.total].filter(Boolean).join(' · ') : ''
 	);
+
+	/** @type {{ enabled: boolean } | undefined} */
+	const detection = getContext(TOPOLOGY_DETECT);
 </script>
 
-<Panel tag="TOPOLOGIE // HOMELAB" {status} hasData={!!data}>
+<!-- La détection propose ce qui manque au YAML : son bouton n'apparaît qu'au survol de la carte. -->
+{#snippet tagAction()}
+	{#if detection?.enabled}
+		<button
+			type="button"
+			class="detect cw-card-action"
+			popovertarget="edit-topology"
+			title="Détecter la topologie"
+			aria-label="Détecter la topologie : ce que les sources connaissent et que le YAML ne décrit pas encore"
+			>DÉTECTER</button
+		>
+	{/if}
+{/snippet}
+
+<Panel tag="TOPOLOGIE // HOMELAB" {status} hasData={!!data} {tagAction}>
 	{#snippet aside()}
 		<span
 			class="font-mono text-[.7rem]"
@@ -347,6 +366,20 @@
 </Panel>
 
 <style>
+	/* Comme le triangle du choix de source : visible au survol de la carte, au clavier, ou au doigt. */
+	.detect {
+		opacity: 0;
+		transition: opacity 0.15s;
+	}
+	:global(.cw-panel:hover) .detect,
+	:global(.cw-panel:focus-within) .detect {
+		opacity: 1;
+	}
+	@media (hover: none) {
+		.detect {
+			opacity: 1;
+		}
+	}
 	.alarm {
 		color: var(--color-red);
 	}

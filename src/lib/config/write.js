@@ -1,17 +1,19 @@
-import { parseDocument, isMap, isSeq } from 'yaml';
+import { parseDocument, isMap, isScalar, isSeq } from 'yaml';
 import { FIRST_DESK_ID, FIRST_DESK_NAME } from '#lib/widgets/types.js';
 import { dataKey } from './instances.js';
 
 /**
  * Modifications que l'interface a le droit de demander. Rien d'autre n'est écrit : ni les sources,
  * ni leurs adresses, ni leurs clés.
- * @typedef {{ type: string, id?: string, tabs?: string[], col: number, row?: 'bottom', span?: number, grow?: number, height?: number, beside?: boolean, sources?: string[] }} EditedWidget
- * @typedef {{ name?: string, columns: string[], widgets: EditedWidget[] }} EditedLayout
+ * @typedef {{ type: string, id?: string, tabs?: string[], col?: number, row?: 'bottom', span?: number, grow?: number, height?: number, beside?: boolean, x?: number, y?: number, w?: number, h?: number, sources?: string[] }} EditedWidget
+ * @typedef {{ cols: number, rows: number, guides?: number[] }} EditedPlateau
+ * @typedef {{ name?: string, columns?: string[], plateau?: EditedPlateau, widgets: EditedWidget[] }} EditedLayout
  * @typedef {{
  *   layouts?: {
  *     desktop?: EditedLayout,
  *     wide?: EditedLayout | null,
  *     mobile?: string[],
+ *     header?: { desks?: number | null, tools?: number | null } | null,
  *     desks?: (EditedLayout & { id: string, name: string, wide?: EditedLayout })[]
  *   },
  *   appearance?: Record<string, string | number | boolean>,
@@ -29,7 +31,8 @@ import { dataKey } from './instances.js';
 export class EditRefused extends Error {}
 
 /** Champs de placement : les autres (`options`, `refresh`) restent tels que dans le fichier. */
-const PLACEMENT = ['col', 'row', 'span', 'grow', 'height', 'beside', 'id', 'tabs'];
+const COLUMN_PLACEMENT = ['col', 'row', 'span', 'grow', 'height', 'beside'];
+const PLATEAU_PLACEMENT = ['x', 'y', 'w', 'h'];
 
 /**
  * Identifie un widget : plusieurs cartes à onglets se distinguent par leur `id`, deux cartes du même
@@ -50,7 +53,27 @@ function writeLayout(doc, path, layout) {
 	if (layout.name && (layout.name !== FIRST_DESK_NAME || doc.hasIn([...path, 'name']))) {
 		doc.setIn([...path, 'name'], layout.name);
 	}
-	doc.setIn([...path, 'columns'], doc.createNode(layout.columns, { flow: true }));
+	// Un plateau remplace les colonnes : la disposition ne garde que l'un des deux formats.
+	if (layout.plateau) {
+		const { cols, rows, guides } = layout.plateau;
+		const value = doc.createNode(guides?.length ? { cols, rows, guides } : { cols, rows }, {
+			flow: true
+		});
+		// À la place des colonnes dans le fichier, pas à la fin : la disposition se lit dans l'ordre.
+		const map = doc.getIn(path, true);
+		const pair = isMap(map)
+			? map.items.find((item) => isScalar(item.key) && item.key.value === 'columns')
+			: undefined;
+		if (pair) {
+			pair.key = doc.createNode('plateau');
+			pair.value = value;
+		} else doc.setIn([...path, 'plateau'], value);
+	} else {
+		doc.setIn([...path, 'columns'], doc.createNode(layout.columns ?? ['1fr'], { flow: true }));
+		doc.deleteIn([...path, 'plateau']);
+	}
+	const placement = layout.plateau ? PLATEAU_PLACEMENT : COLUMN_PLACEMENT;
+	const dropped = layout.plateau ? COLUMN_PLACEMENT : PLATEAU_PLACEMENT;
 	const current = doc.getIn([...path, 'widgets'], true);
 	const existing = new Map();
 	if (isSeq(current)) {
@@ -75,7 +98,8 @@ function writeLayout(doc, path, layout) {
 		);
 		// Ancien réglage du bloc central : il n'a plus de sens.
 		node.delete('center');
-		for (const field of PLACEMENT) {
+		for (const field of dropped) node.delete(field);
+		for (const field of [...placement, 'id', 'tabs']) {
 			const value = /** @type {any} */ (widget)[field];
 			// Les valeurs par défaut restent implicites : le fichier ne se charge pas pour rien.
 			const implicit =
@@ -128,7 +152,7 @@ function writeDesks(doc, desks) {
 	}
 	desks.forEach((desk, i) => {
 		const path = ['layouts', 'desks', i];
-		writeLayout(doc, path, { columns: desk.columns, widgets: desk.widgets });
+		writeLayout(doc, path, { columns: desk.columns, plateau: desk.plateau, widgets: desk.widgets });
 		if (desk.wide) writeLayout(doc, [...path, 'wide'], desk.wide);
 		else doc.deleteIn([...path, 'wide']);
 	});
@@ -226,6 +250,15 @@ export function applyEdits(text, edits) {
 	if (layouts?.wide === null) doc.deleteIn(['layouts', 'wide']);
 	if (layouts?.mobile) {
 		doc.setIn(['layouts', 'mobile', 'widgets'], doc.createNode(layouts.mobile, { flow: true }));
+	}
+	// La place des chaînes de l'en-tête : absente, elles se rangent d'elles-mêmes.
+	if (layouts && 'header' in layouts) {
+		const places = Object.fromEntries(
+			Object.entries(layouts.header ?? {}).filter(([, value]) => typeof value === 'number')
+		);
+		if (Object.keys(places).length) {
+			doc.setIn(['layouts', 'header'], doc.createNode(places, { flow: true }));
+		} else doc.deleteIn(['layouts', 'header']);
 	}
 
 	for (const [key, value] of Object.entries(appearance ?? {})) {

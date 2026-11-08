@@ -155,6 +155,11 @@ topology:
 # beside: true (à côté de la carte précédente). layouts.wide : disposition dès 2400 px de large.
 # type: tabs : une carte à onglets choisis (traffic, flow, releases, calendar, plex-now, cameras, network, storage).
 # layouts.desks : les desks après le premier, chacun avec son id, son nom, ses colonnes et ses cartes.
+# Plateau (en cours, à l'essai avec ?plateau=1) : à la place de columns, plateau: { cols, rows, guides } donne la
+# surface de l'écran en cases de 1,5 rem, et chaque carte prend x, y, w, h, ex. { type: node, x: 0, y: 0, w: 16, h: 16 }.
+# Le mode édition l'écrit lui-même ; un plateau se met à l'échelle sur un écran d'une autre taille.
+# layouts.header: { desks: 0.2, tools: 0.7 } place les chaînes de l'en-tête, en part de sa largeur ; leurs leviers
+# le règlent en mode édition. Absent : elles se rangent d'elles-mêmes.
 # Disposition par résolution. `refresh` (secondes) règle le rythme d'un widget.
 # `sources: [nom, …]` : les sources que lit la carte, par leur nom sous providers. Deux cartes nœud
 # peuvent ainsi afficher deux hyperviseurs : { type: node, col: 1, sources: [pve-garage] }, ou un NAS

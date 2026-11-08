@@ -11,3 +11,6 @@ export const BARE_PANEL = Symbol('panneau sans étiquette');
  * }} SourcePicker
  */
 export const CARD_SOURCE = Symbol('source de la carte');
+
+/** Clé de contexte : la page offre la détection de la topologie quand elle peut écrire le YAML. */
+export const TOPOLOGY_DETECT = Symbol('détection de la topologie');

@@ -28,7 +28,7 @@ import {
 } from '#lib/config/instances.js';
 import { describeKey, documentedKeys, keysAt } from '#lib/config/key-docs.js';
 import { locate, pathAt } from '#lib/config/yaml-path.js';
-import { ConfigSchema } from '#lib/config/schema.js';
+import { ConfigSchema, layoutProblem } from '#lib/config/schema.js';
 import { readProbe, readProbeError } from '#lib/providers/probe.server.js';
 import { createNodePick, PICK_RELEASE_MS } from '#lib/fx/node-pick.js';
 import { baseNodeId } from '#lib/widgets/flow/overview.js';
@@ -110,6 +110,7 @@ import {
 	fromColumns as plateauFromColumns,
 	moveCard as plateauMoveCard,
 	moveEdge as plateauMoveEdge,
+	placeCard as plateauPlace,
 	plateauSize,
 	scaleCards as plateauScale
 } from '#lib/widgets/plateau.js';
@@ -4516,6 +4517,42 @@ test('plateau : bords partagés, cascade jusqu’aux minimums, échange et ajout
 	assert.deepEqual(plateauSize(1888, 968, 16, 12), { cols: 79, rows: 40 });
 });
 
+test('plateau : le YAML passe des colonnes au plateau, à la place des colonnes et sans leurs champs', () => {
+	const text = [
+		'layouts:',
+		'  desktop:',
+		'    name: DESK',
+		'    columns: [24rem, 1fr] # deux colonnes',
+		'    widgets:',
+		'      - { type: node, col: 1, height: 12 }',
+		'      - { type: alerts, col: 2, options: { diskPercent: 80 } }',
+		''
+	].join('\n');
+	const next = applyEdits(text, {
+		layouts: {
+			desktop: {
+				name: 'DESK',
+				plateau: { cols: 78, rows: 39, guides: [16] },
+				widgets: [
+					{ type: 'node', x: 0, y: 0, w: 16, h: 12 },
+					{ type: 'alerts', x: 16, y: 0, w: 20, h: 8 }
+				]
+			}
+		}
+	});
+	assert.match(next, /name: DESK\n {4}plateau: \{ cols: 78, rows: 39, guides: \[ 16 \] \}/);
+	assert.doesNotMatch(next, /columns|col:|height:/);
+	assert.match(next, /- \{ type: node, x: 0, y: 0, w: 16, h: 12 \}/);
+	// Les réglages de la carte la suivent.
+	assert.match(next, /type: alerts, options: \{ diskPercent: 80 \}, x: 16, y: 0, w: 20, h: 8/);
+	assert.equal(
+		layoutProblem({ plateau: { cols: 1, rows: 1 }, widgets: [{ x: 0 }] }),
+		'carte 1 : sur un plateau, chaque carte demande x, y, w et h'
+	);
+	assert.equal(layoutProblem({ columns: ['1fr'], widgets: [{ col: 1 }] }), null);
+	assert.match(String(layoutProblem({ widgets: [] })), /columns ou plateau/);
+});
+
 test('plateau : une disposition en colonnes devient un plateau plein, sans chevauchement', () => {
 	const size = { cols: 79, rows: 40 };
 	/** @type {(type: string, extra?: object) => any} */
@@ -4586,4 +4623,32 @@ test('plateau : une disposition en colonnes devient un plateau plein, sans cheva
 	);
 	assert.equal(Math.max(...crowded.cards.map((c) => c.y + c.h)), 30);
 	assert.deepEqual(plateauDistribute(10, [1, 1, 1]), [4, 3, 3]);
+});
+
+test('plateau : poser une carte fait de la place, ou échange les rectangles sur un plateau plein', () => {
+	const size = { cols: 78, rows: 40 };
+	/** @type {(...v: any[]) => any} */
+	const mk = (id, x, y, w, h, minW, minH) => ({ id, x, y, w, h, minW, minH });
+	// Plein, et la carte recouverte ne peut rétrécir d'aucun côté : les deux échangent leurs
+	// rectangles, chacune à la taille de l'autre.
+	const full = [mk('a', 0, 0, 30, 40, 10, 10), mk('b', 30, 0, 48, 40, 20, 10)];
+	let r = plateauPlace(full, 0, 39, 0, size);
+	assert.equal(r.kind, 'swap');
+	assert.deepEqual([r.cards[0].x, r.cards[0].w, r.cards[1].x, r.cards[1].w], [30, 48, 0, 30]);
+	assert.ok(plateauFits(r.cards, size));
+	// De la place : la carte recouverte se décale vers la place libre la plus proche.
+	const roomy = [mk('node', 0, 0, 16, 16, 12, 13), mk('services', 20, 0, 50, 20, 18, 8)];
+	r = plateauPlace(roomy, 0, 20, 0, size);
+	assert.equal(r.kind, 'make-room');
+	assert.deepEqual([r.cards[1].x, r.cards[1].y], [20, 16]);
+	assert.ok(plateauFits(r.cards, size));
+	// Sur de la place libre, elle s'y pose simplement.
+	assert.equal(plateauPlace(roomy, 0, 0, 20, size).kind, 'move');
+});
+
+test('en-tête : la place des chaînes s’écrit, et disparaît quand elle redevient automatique', () => {
+	const text = 'layouts:\n  desktop:\n    columns: [1fr]\n    widgets: []\n';
+	const placed = applyEdits(text, { layouts: { header: { desks: 0.2, tools: null } } });
+	assert.match(placed, /header: \{ desks: 0\.2 \}/);
+	assert.doesNotMatch(applyEdits(placed, { layouts: { header: null } }), /header/);
 });

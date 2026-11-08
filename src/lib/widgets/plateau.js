@@ -338,7 +338,9 @@ export function addCard(cards, card, size) {
 /**
  * Une disposition portée sur un autre plateau, à l'échelle : positions et tailles proportionnelles,
  * minimums respectés dans la limite du plateau.
- * @param {Card[]} cards @param {Size} from @param {Size} to
+ * @template {Card} T
+ * @param {T[]} cards @param {Size} from @param {Size} to
+ * @returns {T[]}
  */
 export function scaleCards(cards, from, to) {
 	const sx = to.cols / from.cols;
@@ -499,4 +501,202 @@ export function fromColumns(columns, widths, size, isFill) {
 		});
 	});
 	return { cards, guides: starts.slice(1) };
+}
+
+/**
+ * Une disposition posée sur la grille de l'écran : un plateau enregistré à une autre taille s'y met à
+ * l'échelle, une disposition en colonnes y est convertie.
+ * @template {{ type: string, height: number | null, grow: number, span: number, x?: number, y?: number, w?: number, h?: number }} S
+ * @param {{ main: S[], bottom: S[], band: (S & { span: number }) | null, covered: boolean }[]} columns
+ *   La disposition résolue (`resolveLayout`).
+ * @param {{ columns?: string[], plateau?: { cols: number, rows: number, guides?: number[] } }} layout
+ * @param {Size} grid
+ * @param {(type: string) => boolean} isFill
+ * @returns {{ cards: (S & Card)[], guides: number[] }}
+ */
+export function onPlateau(columns, layout, grid, isFill) {
+	if (!layout.plateau) return fromColumns(columns, layout.columns ?? ['1fr'], grid, isFill);
+	const from = layout.plateau;
+	const cards = columns[0].main.map((slot) => {
+		const { min } = sizeOf(slot.type);
+		return /** @type {S & Card} */ ({
+			...slot,
+			x: slot.x ?? 0,
+			y: slot.y ?? 0,
+			w: slot.w ?? 1,
+			h: slot.h ?? 1,
+			minW: min[0],
+			minH: min[1]
+		});
+	});
+	const same = from.cols === grid.cols && from.rows === grid.rows;
+	return {
+		cards: same ? cards : scaleCards(cards, from, grid),
+		guides: (from.guides ?? []).map((g) => (same ? g : Math.round((g * grid.cols) / from.cols)))
+	};
+}
+
+/**
+ * Les cartes d'une disposition en plateau, avec leur minimum : la forme que le moteur attend.
+ * @template {{ type: string, x?: number, y?: number, w?: number, h?: number }} W
+ * @param {W[]} widgets
+ * @returns {(W & Card)[]}
+ */
+export function cardsOf(widgets) {
+	return widgets.map((widget) => {
+		const { min } = sizeOf(widget.type);
+		return /** @type {W & Card} */ ({
+			...widget,
+			x: widget.x ?? 0,
+			y: widget.y ?? 0,
+			w: widget.w ?? min[0],
+			h: widget.h ?? min[1],
+			minW: min[0],
+			minH: min[1]
+		});
+	});
+}
+
+/**
+ * Le chemin inverse : les cartes sans les minimums ajoutés pour le moteur.
+ * @template {Card} C
+ * @param {C[]} cards
+ */
+export function widgetsOf(cards) {
+	return cards.map(({ minW, minH, ...widget }) => widget);
+}
+
+/**
+ * Ajoute une carte au plateau, à la place libre la plus haute puis la plus à gauche, en taille d'ajout
+ * ou à son minimum. Une carte à onglets prend une identité à elle. `null` s'il n'y a de place nulle part.
+ * @param {{ plateau: { cols: number, rows: number, guides?: number[] }, widgets: any[] }} layout
+ * @param {string} type
+ * @param {string[]} [tabs] Onglets d'une nouvelle carte à onglets.
+ */
+export function addToPlateau(layout, type, tabs = []) {
+	/** @type {Record<string, any>} */
+	const widget = { type };
+	if (type === 'tabs') {
+		const taken = new Set(layout.widgets.map((other) => other.id));
+		let rank = layout.widgets.filter((other) => other.type === 'tabs').length + 1;
+		while (taken.has(`tabs-${rank}`)) rank += 1;
+		widget.id = `tabs-${rank}`;
+		widget.tabs = [...tabs];
+	}
+	const { min, def } = sizeOf(type);
+	const next = addCard(
+		cardsOf(layout.widgets),
+		{ ...widget, x: 0, y: 0, w: def[0], h: def[1], minW: min[0], minH: min[1] },
+		layout.plateau
+	);
+	return next ? { ...layout, widgets: widgetsOf(next) } : null;
+}
+
+/**
+ * Les colonnes repères à égale distance : `count` colonnes, donc `count - 1` repères.
+ * @param {number} cols
+ * @param {number} count
+ */
+export function evenGuides(cols, count) {
+	return Array.from({ length: Math.max(0, count - 1) }, (_, i) =>
+		Math.round((cols * (i + 1)) / count)
+	);
+}
+
+/**
+ * Un bord qui tombe à une case d'un repère s'y colle.
+ * @param {number} line
+ * @param {number[]} guides
+ */
+export function snapToGuide(line, guides) {
+	for (const guide of guides) if (Math.abs(line - guide) <= 1) return guide;
+	return line;
+}
+
+/**
+ * Pose une carte en (x, y) en faisant de la place. Les cartes qu'elle recouvre se décalent vers la
+ * place libre la plus proche (souvent celle qu'elle vient de quitter), sinon rétrécissent du côté qui
+ * leur laisse le plus de surface, sans passer sous leur minimum. Sur un plateau plein, la carte et
+ * celle qu'elle recouvre le plus échangent leurs rectangles, chacune à la taille de l'autre. En
+ * dernier recours, elle prend la place libre la plus proche.
+ * @param {Card[]} cards @param {number} index @param {number} x @param {number} y @param {Size} size
+ * @returns {{ cards: Card[], kind: 'none' | 'move' | 'make-room' | 'swap' | 'nearest' | 'blocked', moved?: number[], with?: number }}
+ */
+export function placeCard(cards, index, x, y, size) {
+	const card = cards[index];
+	if (!card) return { cards, kind: 'none' };
+	x = Math.max(0, Math.min(size.cols - card.w, x));
+	y = Math.max(0, Math.min(size.rows - card.h, y));
+	if (x === card.x && y === card.y) return { cards, kind: 'none' };
+	const target = { x, y, w: card.w, h: card.h };
+	const work = fitMins(cards, size).map((c, i) => (i === index ? { ...c, x, y } : { ...c }));
+	const hit = work
+		.map((c, i) => ({ i, area: i === index ? 0 : overlapArea(c, target) }))
+		.filter((item) => item.area > 0)
+		.sort((a, b) => b.area - a.area)
+		.map((item) => item.i);
+	if (!hit.length) return { cards: restoreMins(work, cards), kind: 'move' };
+	/** Échange des rectangles avec la carte la plus recouverte ; `null` si l'une n'y tient pas. */
+	const swapRects = () => {
+		const other = cards[hit[0]];
+		const swapped = cards.map((c, i) =>
+			i === index
+				? { ...c, x: other.x, y: other.y, w: other.w, h: other.h }
+				: i === hit[0]
+					? { ...c, x: card.x, y: card.y, w: card.w, h: card.h }
+					: c
+		);
+		return fits(swapped, size)
+			? { cards: swapped, kind: /** @type {const} */ ('swap'), with: hit[0] }
+			: null;
+	};
+	// Une seule carte touchée, de la même taille : un échange se lit mieux qu'un décalage.
+	if (hit.length === 1 && cards[hit[0]].w === card.w && cards[hit[0]].h === card.h) {
+		return swapRects() ?? moveCard(cards, index, x, y, size);
+	}
+	const fallback = () => swapRects() ?? moveCard(cards, index, x, y, size);
+	for (const i of hit) {
+		const other = work[i];
+		// Se décaler sans trop s'éloigner : à la distance d'une carte au plus.
+		const spot = nearestFree(work, i, other, other.x, other.y, size);
+		if (spot && spot.distance <= card.w + card.h) {
+			work[i] = { ...other, x: spot.x, y: spot.y };
+			continue;
+		}
+		const cut = trimAway(other, target);
+		if (cut) {
+			work[i] = cut;
+			continue;
+		}
+		if (spot) {
+			work[i] = { ...other, x: spot.x, y: spot.y };
+			continue;
+		}
+		return fallback();
+	}
+	const next = restoreMins(work, cards);
+	return fits(next, size) ? { cards: next, kind: 'make-room', moved: hit } : fallback();
+}
+
+/** @param {{ x: number, y: number, w: number, h: number }} a @param {{ x: number, y: number, w: number, h: number }} b */
+function overlapArea(a, b) {
+	const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+	const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+	return w > 0 && h > 0 ? w * h : 0;
+}
+
+/**
+ * Le plus grand morceau d'une carte qui ne touche plus `target` : à gauche, à droite, au-dessus ou
+ * au-dessous, à son minimum au moins. `null` s'il n'y en a pas.
+ * @param {Card} card @param {{ x: number, y: number, w: number, h: number }} target
+ */
+function trimAway(card, target) {
+	const options = [
+		{ ...card, w: target.x - card.x },
+		{ ...card, x: target.x + target.w, w: card.x + card.w - (target.x + target.w) },
+		{ ...card, h: target.y - card.y },
+		{ ...card, y: target.y + target.h, h: card.y + card.h - (target.y + target.h) }
+	].filter((c) => c.w >= c.minW && c.h >= c.minH && !overlaps(c, target));
+	if (!options.length) return null;
+	return options.sort((a, b) => b.w * b.h - a.w * a.h)[0];
 }
