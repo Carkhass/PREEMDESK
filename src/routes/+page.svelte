@@ -625,6 +625,14 @@
 	);
 	const plateauOn = $derived(plateauWanted && windowWidth > MOBILE_MAX_WIDTH);
 
+	/** Les blocs de l'en-tête, tels que le mode édition les nomme. */
+	const HEADER_BLOCKS = {
+		logo: 'Le logo',
+		desks: 'Les desks',
+		tools: 'La recherche et les réglages',
+		clock: "L'horloge"
+	};
+
 	/**
 	 * Où les chaînes de l'en-tête s'aimantent : les bords du plateau et ses colonnes repères, ou les
 	 * bords des colonnes, en abscisses à l'écran.
@@ -2039,12 +2047,13 @@
 				places={editing ? draft.header : data.layouts.header}
 				snapLines={headerSnapLines}
 				onplace={editing
-					? (chain, value) => {
-							draft.header = { ...draft.header, [chain]: value };
+					? (block, value) => {
+							draft.header = { ...draft.header, [block]: value };
+							const name = HEADER_BLOCKS[block];
 							editMessage =
 								value === null
-									? `${chain === 'desks' ? 'Les desks' : 'La recherche et les réglages'} reprennent leur place automatique.`
-									: `${chain === 'desks' ? 'Les desks' : 'La recherche et les réglages'} : à ${Math.round(value * 100)} % de la largeur.`;
+									? `${name} : place automatique.`
+									: `${name} : à ${Math.round(value * 100)} % de la largeur.`;
 						}
 					: undefined}
 			>

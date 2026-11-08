@@ -148,10 +148,17 @@ minimum (`CARD_SIZES`), en cascade ; réduire une carte rend sa place à la vois
 ÉGALISER) aimantent les bords à une case près, et le logo s'aligne sur le premier. Déposer une carte sur d'autres leur fait
 de la place : elles se décalent vers la place libre, sinon rétrécissent, sinon échangent leur rectangle avec elle ; une copie
 suit le pointeur, et le plateau montre où elle irait dès que le pointeur se pose 140 ms sur une case (`PREVIEW_SETTLE_MS`) : en
-plein mouvement, rien ne saute. Une place impossible garde l'aperçu précédent ; Échap annule. En édition, chaque chaîne de
-l'en-tête a un levier ⇔ posé au-dessus d'elle, qui la tire de gauche à droite : c'est le bord de la chaîne qui s'aimante aux
-repères, à 12 px près. L'en-tête tient sur une ligne : l'horloge bute au bord droit, rien ne passe à la ligne. Sur le plateau,
-le logo garde sa largeur et les chaînes ne suivent pas les colonnes repères.
+plein mouvement, rien ne saute. Une place impossible garde l'aperçu précédent ; Échap annule.
+
+En édition, l'en-tête devient quatre blocs, dans cet ordre : le logo, les desks, la recherche avec les réglages, l'horloge.
+Chacun se tire de gauche à droite comme une carte, encadré en pointillé ; ses bords s'aimantent à 12 px près aux bords de
+l'en-tête et aux colonnes repères. Le logo emmène les desks collés à lui, l'horloge la recherche collée à elle ; tirés seuls,
+les desks ou la recherche se détachent. Les autres blocs sont poussés au contact, jusqu'aux bords ; aucun n'en recouvre un
+autre. Sans place réglée, les desks suivent le logo, et la recherche suit
+l'horloge. Pendant le réglage, seuls les desks restent cliquables : la recherche et les boutons sont inertes, et le texte ne se
+sélectionne pas. Au clavier, les flèches vont d'un repère à l'autre et Suppr rend
+la place automatique. L'en-tête tient sur une ligne ; sur le plateau, le logo garde sa largeur et les blocs ne suivent pas les
+colonnes repères.
 
 L'étiquette d'une carte et les commandes posées à côté d'elle ont la même hauteur, `--tag-h` (1,6 rem). Une commande qui ne
 sert que de temps en temps (choix de source, DÉTECTER sur la topologie) n'apparaît qu'au survol de la carte, au clavier, ou

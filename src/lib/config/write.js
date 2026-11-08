@@ -13,7 +13,7 @@ import { dataKey } from './instances.js';
  *     desktop?: EditedLayout,
  *     wide?: EditedLayout | null,
  *     mobile?: string[],
- *     header?: { desks?: number | null, tools?: number | null } | null,
+ *     header?: { logo?: number | null, desks?: number | null, tools?: number | null, clock?: number | null } | null,
  *     desks?: (EditedLayout & { id: string, name: string, wide?: EditedLayout })[]
  *   },
  *   appearance?: Record<string, string | number | boolean>,

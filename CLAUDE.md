@@ -157,8 +157,9 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   YAML (`plateau: { cols, rows, guides }`, `x, y, w, h` sur chaque carte). Un desk passe au plateau en l'éditant avec
   `?plateau=1` ; enregistré ainsi, il s'affiche en plateau sans paramètre, mis à l'échelle sur un autre écran. Déposer une
   carte fait de la place (`placeCard`) : les cartes recouvertes se décalent, rétrécissent, ou échangent leur rectangle, en
-  direct sous une copie qui suit le pointeur. Les chaînes de l'en-tête (desks ; recherche et réglages) ont chacune un levier
-  en mode édition, aimanté aux repères (`layouts.header`). La détection de la topologie est un bouton de sa carte. À venir : une
+  direct sous une copie qui suit le pointeur. En édition, l'en-tête devient quatre blocs (logo, desks, recherche et réglages,
+  horloge) qu'on tire de gauche à droite, aimantés aux bords et aux repères (`layouts.header`). La détection de la topologie
+  est un bouton de sa carte. À venir : une
   disposition par taille de plateau, petits écrans et kiosque, puis bascule par défaut et retrait des colonnes.
 - **Ordre des services** — Ordre « custom » dans `services` : un crayon à côté de ce choix rend les tuiles déplaçables dans leur gestionnaire, sans passer par le mode édition ; VALIDER écrit dans le YAML (`serviceOrder`).
 - **Après P3** — Vrai terminal (xterm.js, SSH côté serveur) : widget à part, désactivé par

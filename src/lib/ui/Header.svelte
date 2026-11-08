@@ -23,9 +23,9 @@
 	 *   editing?: boolean,
 	 *   nav?: import('svelte').Snippet,
 	 *   identityWidth?: number,
-	 *   places?: { desks?: number | null, tools?: number | null } | null,
+	 *   places?: Partial<Record<'logo' | 'desks' | 'tools' | 'clock', number | null>> | null,
 	 *   snapLines?: () => number[],
-	 *   onplace?: (chain: 'desks' | 'tools', value: number | null) => void
+	 *   onplace?: (block: 'logo' | 'desks' | 'tools' | 'clock', value: number | null) => void
 	 * }}
 	 */
 	let {
@@ -52,10 +52,21 @@
 		onplace
 	} = $props();
 
-	/** Un levier aimanté se colle à un repère à moins de 12 px. */
+	/** Un bloc aimanté se colle à un repère ou à un bord à moins de 12 px. */
 	const SNAP_PX = 12;
-	/** Au clavier, sans repère de ce côté, un levier avance de 16 px. */
+	/** Au clavier, sans repère de ce côté, un bloc avance de 16 px. */
 	const STEP_PX = 16;
+	/** Sous ce déplacement, c'est un clic : les boutons du bloc restent utilisables en édition. */
+	const DRAG_PX = 5;
+	/** Les quatre blocs de l'en-tête, dans leur ordre, qui ne change pas. */
+	const BLOCKS = /** @type {const} */ (['logo', 'desks', 'tools', 'clock']);
+	/** @type {Record<(typeof BLOCKS)[number], string>} */
+	const BLOCK_NAMES = {
+		logo: 'le logo',
+		desks: 'les desks',
+		tools: 'la recherche et les réglages',
+		clock: "l'horloge"
+	};
 
 	/** @type {HTMLElement | undefined} */
 	let head = $state();
@@ -70,43 +81,124 @@
 	/** @type {HTMLElement | undefined} */
 	let demoBox = $state();
 	let wideScreen = $state(false);
-	/** Marges qui posent les chaînes à leur place ; `null` pour les outils : à droite, comme avant. */
-	let margins = $state({ desks: 0, tools: /** @type {number | null} */ (null) });
+	/** Le bloc qu'on tire, mis en avant. @type {string | null} */
+	let moving = $state(null);
+	/**
+	 * Marge gauche de chaque bloc, qui le pose à sa place ; `null` tant que rien n'est mesuré : la
+	 * recherche et l'horloge restent alors à droite, comme avant.
+	 * @type {Record<(typeof BLOCKS)[number], number> | null}
+	 */
+	let margins = $state(null);
+
+	/** @param {(typeof BLOCKS)[number]} block */
+	const elementOf = (block) =>
+		block === 'logo'
+			? identityBox
+			: block === 'desks'
+				? desksSlot
+				: block === 'tools'
+					? toolsSlot
+					: clockBox;
 
 	/**
-	 * Pose les deux chaînes là où elles ont été réglées, sans qu'elles passent sur le logo, l'une sur
-	 * l'autre, ni sur l'horloge.
+	 * Ce qu'il faut pour placer les blocs : la largeur de l'en-tête, celle de chaque bloc, l'écart qui
+	 * les sépare, et la place où chacun se range de lui-même.
 	 */
-	function place() {
-		if (!head || !identityBox || !desksSlot || !toolsSlot || !clockBox || !wideScreen) {
-			margins = { desks: 0, tools: null };
-			return;
-		}
-		const box = head.getBoundingClientRect();
-		const scale = box.width / head.offsetWidth || 1;
+	function measure() {
+		const elements = BLOCKS.map(elementOf);
+		if (!head || !wideScreen || elements.some((element) => !element)) return null;
 		const width = head.offsetWidth;
 		const gap = parseFloat(getComputedStyle(head).columnGap) || 0;
-		const identityRight = (identityBox.getBoundingClientRect().right - box.left) / scale;
-		const desksNatural = identityRight + gap;
+		const widths = elements.map((element) => /** @type {HTMLElement} */ (element).offsetWidth);
+		// Le badge de démonstration se tient entre les desks et la recherche.
 		const demo = demoBox ? demoBox.offsetWidth + gap : 0;
-		const toolsMax = width - clockBox.offsetWidth - gap - toolsSlot.offsetWidth - 1;
-		const desksMax = Math.max(desksNatural, toolsMax - gap - demo - desksSlot.offsetWidth);
-		const wantedDesks = typeof places?.desks === 'number' ? places.desks * width : desksNatural;
-		const desksLeft = Math.min(desksMax, Math.max(desksNatural, wantedDesks));
-		const cursor = desksLeft + desksSlot.offsetWidth + gap + demo;
-		const toolsLeft =
-			typeof places?.tools === 'number'
-				? Math.min(Math.max(cursor, toolsMax), Math.max(cursor, places.tools * width))
-				: null;
+		/** L'écart avant le bloc `i`. @param {number} i */
+		const space = (i) => gap + (i === 2 ? demo : 0);
+		const natural = [0, widths[0] + gap, 0, width - widths[3]];
+		natural[2] = natural[3] - gap - widths[2];
+		return { width, widths, space, natural };
+	}
+
+	/**
+	 * Les places voulues, en pixels. Sans réglage, le logo est à gauche et l'horloge à droite ; les
+	 * desks suivent le logo, la recherche et les réglages suivent l'horloge, où qu'ils soient.
+	 * @param {NonNullable<ReturnType<typeof measure>>} m
+	 * @param {Partial<Record<number, number>>} [held] Une place imposée, en pixels, par indice de bloc.
+	 */
+	function wantedOf(m, held = {}) {
+		const { width, widths, space } = m;
+		/** @param {number} i */
+		const set = (i) => {
+			if (held[i] !== undefined) return held[i];
+			const value = places?.[BLOCKS[i]];
+			return typeof value === 'number' ? value * width : null;
+		};
+		const logo = set(0) ?? 0;
+		const clock = set(3) ?? width - widths[3];
+		return [
+			logo,
+			set(1) ?? logo + widths[0] + space(1),
+			set(2) ?? clock - space(3) - widths[2],
+			clock
+		];
+	}
+
+	/**
+	 * Range les blocs dans leur ordre, sans chevauchement et dans l'en-tête. Le bloc `held`, qu'on tire,
+	 * passe en premier : ses voisins s'écartent devant lui, jusqu'aux bords.
+	 * @param {number[]} wanted
+	 * @param {NonNullable<ReturnType<typeof measure>>} m
+	 * @param {number} [held]
+	 */
+	function arrange(wanted, m, held = -1) {
+		const { width, widths, space } = m;
+		const lefts = [...wanted];
+		if (held >= 0) {
+			let min = 0;
+			for (let j = 0; j < held; j += 1) min += widths[j] + space(j + 1);
+			let max = width - widths[held];
+			for (let j = held + 1; j < BLOCKS.length; j += 1) max -= widths[j] + space(j);
+			lefts[held] = Math.min(max, Math.max(min, lefts[held]));
+		}
+		lefts[0] = Math.max(0, lefts[0]);
+		for (let i = 1; i < BLOCKS.length; i += 1) {
+			if (i === held) continue;
+			lefts[i] = Math.max(lefts[i], lefts[i - 1] + widths[i - 1] + space(i));
+		}
+		lefts[3] = Math.min(lefts[3], width - widths[3]);
+		for (let i = 2; i >= 0; i -= 1) {
+			if (i === held) continue;
+			lefts[i] = Math.min(lefts[i], lefts[i + 1] - space(i + 1) - widths[i]);
+		}
+		lefts[0] = Math.max(0, lefts[0]);
+		return lefts;
+	}
+
+	/**
+	 * Pose les quatre blocs à leur place réglée, dans leur ordre, sans qu'aucun en recouvre un autre ni
+	 * sorte de l'en-tête. Sans place réglée : le logo à gauche, les desks à sa suite, la recherche et
+	 * les réglages contre l'horloge, l'horloge à droite.
+	 */
+	function place() {
+		const m = measure();
+		if (!m) {
+			margins = null;
+			return;
+		}
+		const lefts = arrange(wantedOf(m), m);
+		const { widths, space } = m;
 		margins = {
-			desks: Math.round(desksLeft - desksNatural),
-			tools: toolsLeft === null ? null : Math.round(toolsLeft - cursor)
+			logo: Math.round(lefts[0]),
+			desks: Math.round(lefts[1] - (lefts[0] + widths[0] + space(1))),
+			tools: Math.round(lefts[2] - (lefts[1] + widths[1] + space(2))),
+			clock: Math.round(lefts[3] - (lefts[2] + widths[2] + space(3)))
 		};
 	}
 
 	$effect(() => {
-		// Ce qui déplace les chaînes : leur place réglée, la largeur du logo, le mode édition.
-		void [places?.desks, places?.tools, identityWidth, editing, wideScreen];
+		// Ce qui déplace les blocs : leur place réglée, la largeur du logo, le mode édition.
+		void [places?.logo, places?.desks, places?.tools, places?.clock, identityWidth, editing];
+		void wideScreen;
 		place();
 	});
 
@@ -118,26 +210,25 @@
 		};
 		sync();
 		query.addEventListener('change', sync);
+		// La recherche qui s'ouvre, un desk de plus : un bloc change de largeur, tout se recale.
 		const observer = new ResizeObserver(() => place());
-		if (head) observer.observe(head);
+		for (const element of [head, ...BLOCKS.map(elementOf)]) if (element) observer.observe(element);
 		return () => {
 			query.removeEventListener('change', sync);
 			observer.disconnect();
 		};
 	});
 
-	/**
-	 * Les repères où un levier s'aimante, en pixels depuis le bord gauche de l'en-tête.
-	 */
+	/** Où un bloc s'aimante, en pixels depuis le bord gauche de l'en-tête : ses bords, et les repères. */
 	function snapsInHead() {
 		if (!head) return [];
 		const box = head.getBoundingClientRect();
 		const scale = box.width / head.offsetWidth || 1;
-		return snapLines().map((x) => (x - box.left) / scale);
+		return [0, head.offsetWidth, ...snapLines().map((x) => (x - box.left) / scale)];
 	}
 
 	/**
-	 * Le bord gauche ou droit d'une chaîne qui tombe près d'un repère s'y colle.
+	 * Le bord gauche ou droit d'un bloc qui tombe près d'un repère s'y colle.
 	 * @param {number} left
 	 * @param {number} width
 	 * @param {number[]} snaps
@@ -150,29 +241,71 @@
 		return left;
 	}
 
+	/** @param {number} left */
+	const share = (left) =>
+		Math.round((Math.max(0, left) / /** @type {HTMLElement} */ (head).offsetWidth) * 1000) / 1000;
+
 	/**
-	 * Tire une chaîne par son levier, de gauche à droite.
+	 * En édition, un bloc se tire de gauche à droite, comme une carte. Un simple clic garde son effet :
+	 * on peut toujours changer de desk ou ouvrir les réglages.
 	 * @param {PointerEvent} event
-	 * @param {'desks' | 'tools'} chain
+	 * @param {(typeof BLOCKS)[number]} block
 	 */
-	function dragChain(event, chain) {
-		const slot = chain === 'desks' ? desksSlot : toolsSlot;
-		if (!head || !slot || !onplace) return;
-		event.preventDefault();
+	function grabBlock(event, block) {
+		const element = elementOf(block);
+		if (!editing || !onplace || !head || !element || !wideScreen || event.button !== 0) return;
 		const box = head.getBoundingClientRect();
 		const scale = box.width / head.offsetWidth || 1;
-		const grab = (event.clientX - slot.getBoundingClientRect().left) / scale;
-		const width = head.offsetWidth;
+		const startX = event.clientX;
+		const startLeft = (element.getBoundingClientRect().left - box.left) / scale;
+		const blockWidth = element.offsetWidth;
 		const snaps = snapsInHead();
-		const chainWidth = slot.offsetWidth;
+		const held = BLOCKS.indexOf(block);
+		// Le logo emmène les desks collés à lui, l'horloge la recherche collée à elle ; l'inverse non :
+		// tirés seuls, les desks ou la recherche se détachent, et ne poussent leur voisin qu'au contact.
+		const start = measure();
+		const startLefts = start ? arrange(wantedOf(start), start) : [];
+		const glued = new Set([held]);
+		if (start) {
+			const touching = (/** @type {number} */ i) =>
+				startLefts[i + 1] - (startLefts[i] + start.widths[i]) <= start.space(i + 1) + 2;
+			if (block === 'logo' && touching(0)) glued.add(1);
+			if (block === 'clock' && touching(2)) glued.add(2);
+		}
+		let dragging = false;
 		const move = (/** @type {PointerEvent} */ moved) => {
-			const left = snapLeft((moved.clientX - box.left) / scale - grab, chainWidth, snaps);
-			onplace?.(chain, Math.round((Math.max(0, left) / width) * 1000) / 1000);
+			const dx = (moved.clientX - startX) / scale;
+			if (!dragging && Math.abs(dx) < DRAG_PX) return;
+			if (!dragging) {
+				dragging = true;
+				moving = block;
+			}
+			moved.preventDefault();
+			// Le bloc tiré pousse ses voisins : eux aussi gardent la place où il les a mis.
+			const m = measure();
+			if (!m) return;
+			const shift = snapLeft(startLeft + dx, blockWidth, snaps) - startLeft;
+			/** @type {Record<number, number>} */
+			const forced = {};
+			for (const i of glued) forced[i] = startLefts[i] + shift;
+			const wanted = wantedOf(m, forced);
+			const lefts = arrange(wanted, m, held);
+			// Un voisin qui suit garde sa place automatique ; ceux qu'on a déplacés ou poussés en prennent une.
+			BLOCKS.forEach((name, i) => {
+				if (glued.has(i) || Math.abs(lefts[i] - wanted[i]) > 0.5) onplace?.(name, share(lefts[i]));
+			});
 		};
 		const stop = () => {
 			removeEventListener('pointermove', move);
 			removeEventListener('pointerup', stop);
 			removeEventListener('pointercancel', stop);
+			if (!dragging) return;
+			moving = null;
+			// Le bloc a été tiré : le clic qui suit aussitôt le lâcher ne déclenche pas son bouton. Il
+			// arrive dans la même tâche que le lâcher ; passé ce moment, plus rien n'est intercepté.
+			const swallow = (/** @type {MouseEvent} */ click) => click.stopPropagation();
+			addEventListener('click', swallow, { capture: true, once: true });
+			setTimeout(() => removeEventListener('click', swallow, { capture: true }));
 		};
 		addEventListener('pointermove', move);
 		addEventListener('pointerup', stop);
@@ -182,14 +315,14 @@
 	/**
 	 * Au clavier : d'un repère au suivant, Suppr pour la place automatique.
 	 * @param {KeyboardEvent} event
-	 * @param {'desks' | 'tools'} chain
+	 * @param {(typeof BLOCKS)[number]} block
 	 */
-	function keyChain(event, chain) {
-		const slot = chain === 'desks' ? desksSlot : toolsSlot;
-		if (!head || !slot || !onplace) return;
+	function keyBlock(event, block) {
+		const element = elementOf(block);
+		if (!head || !element || !onplace || event.target !== event.currentTarget) return;
 		if (event.key === 'Delete' || event.key === 'Backspace') {
 			event.preventDefault();
-			onplace(chain, null);
+			onplace(block, null);
 			return;
 		}
 		const step = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
@@ -197,14 +330,39 @@
 		event.preventDefault();
 		const box = head.getBoundingClientRect();
 		const scale = box.width / head.offsetWidth || 1;
-		const left = (slot.getBoundingClientRect().left - box.left) / scale;
-		const snaps = snapsInHead().sort((a, b) => a - b);
+		const left = (element.getBoundingClientRect().left - box.left) / scale;
+		const width = element.offsetWidth;
+		// Les places où le bloc peut se caler, par son bord gauche ou son bord droit.
+		const stops = snapsInHead()
+			.flatMap((line) => [line, line - width])
+			.sort((a, b) => a - b);
 		const next =
 			step > 0
-				? (snaps.find((line) => line > left + 1) ?? left + STEP_PX)
-				: ([...snaps].reverse().find((line) => line < left - 1) ?? left - STEP_PX);
-		onplace(chain, Math.round((Math.max(0, next) / head.offsetWidth) * 1000) / 1000);
+				? (stops.find((line) => line > left + 1) ?? left + STEP_PX)
+				: ([...stops].reverse().find((line) => line < left - 1) ?? left - STEP_PX);
+		onplace(block, share(next));
 	}
+
+	/**
+	 * Ce qu'un bloc reçoit en édition : il se tire, se règle au clavier, et se signale comme tel.
+	 * @param {(typeof BLOCKS)[number]} block
+	 */
+	const blockProps = (block) =>
+		editing && onplace && wideScreen
+			? {
+					tabindex: 0,
+					role: 'group',
+					'aria-label': `${BLOCK_NAMES[block]} : tirer de gauche à droite, ou flèches gauche et droite d'un repère à l'autre ; Suppr pour sa place automatique.`,
+					onpointerdown: (/** @type {PointerEvent} */ event) => grabBlock(event, block),
+					onkeydown: (/** @type {KeyboardEvent} */ event) => keyBlock(event, block)
+				}
+			: {};
+
+	/** En édition sur grand écran, l'en-tête se règle : ses blocs se tirent. */
+	const arranging = $derived(editing && !!onplace && wideScreen);
+
+	/** @param {(typeof BLOCKS)[number]} block */
+	const marginOf = (block) => (margins ? `margin-left:${margins[block]}px` : '');
 
 	// Le logo et le titre occupent la première colonne : les desks démarrent au bord de la deuxième.
 	const identityStyle = $derived(identityWidth ? `flex:none;width:${identityWidth}px` : undefined);
@@ -389,21 +547,16 @@
 
 <svelte:window onkeydown={jackIn} />
 
-{#snippet lever(/** @type {'desks' | 'tools'} */ chain, /** @type {string} */ what)}
-	{#if editing && onplace}
-		<button
-			type="button"
-			class="lever cw-chain-item"
-			title="Tirer pour déplacer {what}"
-			aria-label="Déplacer {what}. Flèches : d'un repère de colonne à l'autre ; Suppr : place automatique."
-			onpointerdown={(event) => dragChain(event, chain)}
-			onkeydown={(event) => keyChain(event, chain)}>⇔</button
-		>
-	{/if}
-{/snippet}
-
-<header class="head flex flex-wrap items-center gap-x-4 gap-y-3" bind:this={head}>
-	<div class="identity relative" style={identityStyle} bind:this={identityBox}>
+<!-- En édition, le logo, les desks, la recherche avec les réglages, et l'horloge deviennent des blocs
+     qu'on tire de gauche à droite ; ils s'aimantent aux bords et aux colonnes repères. -->
+<header class="head flex flex-wrap items-center gap-x-4 gap-y-3" class:arranging bind:this={head}>
+	<div
+		class="identity head-block relative"
+		class:moving={moving === 'logo'}
+		style="{identityStyle ?? ''};{marginOf('logo')}"
+		bind:this={identityBox}
+		{...blockProps('logo')}
+	>
 		<!-- Les deux faces occupent la même case : la plus large donne sa taille, rien ne bouge au relais. -->
 		<div class="logo-glitch slot" bind:this={logoBlock}>
 			<div class="face logo-face" class:off={face !== 'logo'} aria-hidden="true">
@@ -438,20 +591,27 @@
 	</div>
 
 	<!-- Chaque chaîne a son levier en mode édition : on la tire de gauche à droite, elle s'aimante aux colonnes. -->
-	<div class="chain-slot" bind:this={desksSlot} style="margin-left:{margins.desks}px">
-		{@render lever('desks', 'les desks')}
+	<div
+		class="chain-slot head-block"
+		class:moving={moving === 'desks'}
+		bind:this={desksSlot}
+		style={marginOf('desks')}
+		{...blockProps('desks')}
+	>
 		{@render nav?.()}
 	</div>
 
 	{#if demoLabel}<span class="demo font-mono text-micro" bind:this={demoBox}>{demoLabel}</span>{/if}
 
 	<div
-		class="chain-slot tools-slot"
+		class="chain-slot tools-slot head-block"
+		class:moving={moving === 'tools'}
+		class:placed={!!margins}
 		bind:this={toolsSlot}
-		style={margins.tools === null ? undefined : `margin-left:${margins.tools}px`}
+		style={marginOf('tools')}
+		{...blockProps('tools')}
 	>
-		{@render lever('tools', 'la recherche et les réglages')}
-		<div class="search-chain cw-chain" class:filled={!!query}>
+		<div class="search-chain cw-chain" class:filled={!!query} inert={arranging}>
 			<div class="search cw-chain-item" title="Rechercher ( / )">
 				<label class="contents">
 					<span class="prompt font-mono text-[.8rem] text-acc" aria-hidden="true">&gt;_</span>
@@ -481,7 +641,7 @@
 			</div>
 		</div>
 
-		<div class="actions cw-chain">
+		<div class="actions cw-chain" inert={arranging}>
 			{#if onedit}
 				<button
 					type="button"
@@ -524,7 +684,13 @@
 		</div>
 	</div>
 
-	<div class="clock-block min-w-36 text-right" bind:this={clockBox}>
+	<div
+		class="clock-block head-block min-w-36 text-right"
+		class:moving={moving === 'clock'}
+		bind:this={clockBox}
+		style={marginOf('clock')}
+		{...blockProps('clock')}
+	>
 		<!-- Le reflet du bloc titre : même grande ligne, même petite ligne, centrées sur la même hauteur. -->
 		<div class="time cw-fill-text font-mono text-[2.2rem] leading-none font-medium">
 			{clock ?? '--:--:--'}
@@ -692,28 +858,49 @@
 			margin-right: 0;
 		}
 	}
-	/* Le levier se tient au-dessus de sa chaîne, contre son bord gauche : il ne prend aucune place,
-	   et c'est la chaîne elle-même qui s'aligne sur les repères, en édition comme ensuite. */
-	.lever {
-		position: absolute;
-		bottom: calc(100% + 0.3rem);
-		left: 0;
-		justify-content: center;
-		min-width: 2.2rem;
-		min-height: 1.3rem;
-		margin: 0;
-		padding: 0 0.6rem;
-		background: color-mix(in srgb, var(--sec) 30%, transparent);
-		color: var(--sec);
-		font-size: 0.95rem;
-		cursor: ew-resize;
-		touch-action: none;
+	/* En édition, chaque bloc se montre comme une carte qu'on attrape : un cadre en pointillé, un voile,
+	   et le cadre s'allume quand on le tire ou qu'il a le focus. */
+	.arranging .head-block {
+		position: relative;
+		cursor: grab;
+		touch-action: pan-y;
+		user-select: none;
+		-webkit-user-select: none;
 	}
-	.lever:hover,
-	.lever:focus-visible {
-		background: var(--sec);
-		color: #000;
+	/* Pendant le réglage, seuls les desks restent cliquables : la recherche ne s'ouvre pas, les
+	   boutons ne partent pas, tout le bloc sert à le tirer. */
+	.arranging .tools-slot :global(*),
+	.arranging .identity :global(*),
+	.arranging .clock-block :global(*) {
+		pointer-events: none;
+	}
+	.arranging .head-block::after {
+		content: '';
+		position: absolute;
+		inset: -0.35rem -0.45rem;
+		outline: 1px dashed var(--color-bright);
+		background: rgb(255 255 255 / 0.05);
+		pointer-events: none;
+	}
+	.arranging .head-block.moving,
+	.arranging .head-block:focus-visible {
 		outline: none;
+		cursor: grabbing;
+	}
+	.arranging .head-block.moving::after,
+	.arranging .head-block:focus-visible::after {
+		outline: 1px solid var(--sec);
+		background: color-mix(in srgb, var(--sec) 12%, transparent);
+		box-shadow: 0 0 0.8rem color-mix(in srgb, var(--sec) 45%, transparent);
+	}
+	/* Sur grand écran, chaque bloc garde sa largeur : ce sont leurs marges qui les placent. */
+	@media (min-width: 1181px) {
+		.head-block {
+			flex: none;
+		}
+		.tools-slot.placed {
+			margin-left: 0;
+		}
 	}
 	/* Tout l'en-tête se pose sur une même ligne, du badge à la date ; un trait fin le souligne, un
 	   peu plus bas, pour le séparer des cartes sans coller au logo ni aux boutons. */
