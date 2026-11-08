@@ -1,0 +1,25 @@
+# Preemdesk derrière un reverse proxy. À renseigner, dans un `.env` voisin ou les variables de la pile Portainer :
+#
+#   PREEMDESK_IMAGE   l'image à lancer (construite avec `docker build -t preemdesk:local .`, ou tirée d'un registre)
+#   PREEMDESK_ORIGIN  l'adresse publique, avec https:// et sans / final (ex. https://desk.example.org)
+#   PREEMDESK_DATA    le dossier hôte des données, ./data par défaut
+#   PREEMDESK_PORT    le port hôte, 3000 par défaut
+#
+# Le dossier des données contient `preemdesk.yaml` et `.env` (à partir de config/preemdesk.example.yaml et .env.example),
+# puis les notes et les fonds d'écran. Il doit être inscriptible par l'utilisateur 1000 du conteneur :
+#   mkdir -p data && chown -R 1000:1000 data
+#
+# Preemdesk n'a pas de mot de passe général : ne l'exposer que sur le réseau local, ou derrière une authentification.
+services:
+  preemdesk:
+    image: ${PREEMDESK_IMAGE:?l'image à lancer}
+    # Pour construire sur place depuis ce dépôt, décommenter :
+    # build: .
+    container_name: preemdesk
+    restart: unless-stopped
+    environment:
+      ORIGIN: ${PREEMDESK_ORIGIN:?l'adresse publique, avec https://}
+    volumes:
+      - ${PREEMDESK_DATA:-./data}:/data
+    ports:
+      - '${PREEMDESK_PORT:-3000}:3000'

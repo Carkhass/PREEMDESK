@@ -37,7 +37,8 @@ est dans `docs/maquette/` : c'est la **référence visuelle**, pas du code à co
 - Validation de config : `valibot` (ou `zod`) avec messages d'erreur clairs (ligne/clé).
 - Temps réel : endpoints serveur + **SSE** (`/api/stream`) pour terminal/flux/alertes ;
   polling par widget (intervalle configurable) avec cache serveur.
-- Déploiement : image Docker (`node:22-alpine`), `docker-compose.yml`, derrière Caddy.
+- Déploiement : image Docker (`node:22-alpine`), `docker-compose.yml`, derrière Caddy. Le YAML, `.env`, les notes et les fonds
+  vivent dans le volume `/data`, jamais dans l'image (`.dockerignore`).
 
 ## Arborescence visée
 
@@ -174,7 +175,7 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   git. `notes.dir` pointe ailleurs : un coffre Obsidian monté dans le conteneur, ou tout dossier de `.md`, sans rien imposer.
   Le fichier est lu à chaque relevé, écrit d'un coup ; une version plus récente n'est jamais écrasée sans le dire. L'API n'accepte
   que les fichiers nommés par une carte : le reste du coffre lui reste fermé.
-- **Après P3** — Vrai terminal (xterm.js, SSH côté serveur) : widget à part, désactivé par
+- **P4, à faire** — Vrai terminal (xterm.js, SSH côté serveur) : widget à part, désactivé par
   défaut, cibles déclarées en config, clés côté serveur, authentification obligatoire.
 - **P4** — Fond rétro refait façon wallpaper synthwave (fait). Wallpaper PREEMDESK (fond « logo », fait).
   Version mobile alignée (fait : en-tête, cibles tactiles, vues dans l'étiquette, voir `docs/design-system.md`). Au doigt, un
@@ -183,6 +184,7 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   y compris sur petite machine (type Raspberry Pi), serveur comme navigateur. Mode léger
   dans les réglages (`lightMode`), qui retire ce qui consomme le plus (fonds animés, halos, glitchs) : le mouvement s'arrête,
   pas les données, qui continuent de se rafraîchir ; une anomalie clignote à deux états.
+- **Avant P5, application de bureau** — Vérifier la compatibilité de Preemdesk avec Tauri ou un outil du même genre.
 - **Finitions, quand le reste sera quasi terminé** — Designer de jolis boutons pour les fenêtres et de vrais
   logos pour les services, plus vite reconnaissables que des initiales.
 - **P5** — Publication : i18n (FR/EN), README avec captures (dont `docs/sondes.md` et ses alternatives), licence, image Docker publique.
@@ -209,8 +211,10 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   correctif preem pour toi si tu veux. »
 - **Catalogue de widgets** — Fabriquer les cartes des services les plus utilisés sur les homelabs : liste et priorités dans
   `docs/catalogue.md`.
-- **Carte générée** — Pouvoir créer une carte pour tout service ajouté à la main, depuis le YAML ou les réglages. À voir si
-  c'est réalisable.
+- **Carte générée** — Pour les services sans adaptateur : Preemdesk interroge la source côté serveur, montre les champs reçus, et
+  l'utilisateur choisit ceux à afficher dans la configuration de la carte, depuis le YAML ou les réglages. Elle réduirait le
+  catalogue aux services très répandus. À étudier après Docker et le navigateur intégré, avec des modèles de cartes selon les
+  services qu'elles serviraient.
 - **Fond rétro animé** — Une grille qui défile doucement, des éléments sur les côtés. Mis de côté : l'interface est déjà
   chargée, et le mouvement ajouterait du bruit visuel.
 - **Mode e-ink** — Pour liseuse ou écran à encre : noir et blanc franc, sans dégradé ni transparence ni animation,

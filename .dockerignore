@@ -1,0 +1,22 @@
+# Rien de propre à un homelab ne doit entrer dans l'image : ni secrets, ni config, ni notes locales.
+.env
+.env.*
+*.env
+config/preemdesk.yaml
+config/*.bak
+config/*.tmp
+config/wallpapers/
+config/notes/
+docs/
+notes.md
+notes.md.bak
+
+# Reconstruit dans l'image, ou inutile pour la construire.
+.git/
+.github/
+.claude/
+.impeccable/
+.svelte-kit/
+build/
+node_modules/
+tests/
