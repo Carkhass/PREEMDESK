@@ -118,6 +118,8 @@ const Plateau = v.object({
 /** Une place dans l'en-tête : la part de sa largeur où commence la chaîne, de 0 à 1. */
 const HeaderPlace = v.pipe(v.number(), v.minValue(0), v.maxValue(1));
 const HeaderPlaces = v.object({
+	// Le bord de l'écran où se pose l'en-tête ; en haut par défaut.
+	side: v.optional(v.picklist(['top', 'bottom'])),
 	logo: v.optional(v.nullable(HeaderPlace)),
 	desks: v.optional(v.nullable(HeaderPlace)),
 	tools: v.optional(v.nullable(HeaderPlace)),
@@ -340,7 +342,8 @@ export const ConfigSchema = v.object({
 		// Disposition à partir de 2400 px de large ; sans elle, celle de bureau s'applique.
 		wide: v.optional(Layout),
 		mobile: v.optional(v.object({ widgets: v.array(v.string()) }), { widgets: [] }),
-		// Place des blocs de l'en-tête (logo, desks, recherche et réglages, horloge), en part de sa largeur.
+		// L'en-tête : son bord (`side`), et la place de ses blocs (logo, desks, recherche et réglages,
+		// horloge), en part de sa largeur.
 		header: v.optional(HeaderPlaces),
 		// Les desks après le premier, qui reste `desktop` : on passe de l'un à l'autre en glissant.
 		desks: v.optional(

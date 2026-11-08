@@ -159,7 +159,9 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   VIDER et OUBLIER à l'appui. Sur un écran étroit, le plateau s'affiche si sa disposition y tient, sinon la pile ; `?kiosk=1`
   retire l'en-tête et le bandeau. L'ancien format en colonnes (`columns`, `col`, `height`…) se lit encore : il se convertit
   à l'affichage (`fromColumns`) et passe au plateau au premier enregistrement. `layouts.wide` n'est plus lu. Maquette
-  d'origine : artifact « Plateau Preemdesk ». À venir : l'en-tête en haut ou en bas, puis sur les côtés.
+  d'origine : artifact « Plateau Preemdesk ». L'en-tête se pose en haut ou en bas (`layouts.header.side`, EN-TÊTE HAUT /
+  BAS en édition) : en bas, le bandeau passe en haut et l'onglet d'alerte monte du bas ; la pile d'un écran étroit le
+  garde en haut. À venir : l'en-tête sur les côtés.
 - **Ordre des services** — Ordre « custom » dans `services` : un crayon à côté de ce choix rend les tuiles déplaçables dans leur gestionnaire, sans passer par le mode édition ; VALIDER écrit dans le YAML (`serviceOrder`).
 - **Après P3** — Vrai terminal (xterm.js, SSH côté serveur) : widget à part, désactivé par
   défaut, cibles déclarées en config, clés côté serveur, authentification obligatoire.

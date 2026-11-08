@@ -20,6 +20,7 @@
 	 *   onmovedesk: (index: number, delta: -1 | 1) => void,
 	 *   onremovedesk: (index: number) => void,
 	 *   motionMs: number,
+	 *   header?: { side: 'top' | 'bottom', onchoose: (side: 'top' | 'bottom') => void } | null,
 	 *   guides?: { count: number, onchoose: (count: number) => void, onequalize: () => void } | null,
 	 *   screen?: { label: string, actions: { label: string, onclick: () => void, pressed?: boolean }[] } | null
 	 * }}
@@ -42,6 +43,7 @@
 		onremovedesk,
 		motionMs,
 		guides = null,
+		header = null,
 		screen = null
 	} = $props();
 
@@ -51,6 +53,11 @@
 		{ id: 'severity', label: 'GRAVITÉ' }
 	];
 	const LEVELS = ['critique', 'alerte', 'info'];
+	/** @type {{ side: 'top' | 'bottom', label: string }[]} */
+	const SIDES = [
+		{ side: 'top', label: 'HAUT' },
+		{ side: 'bottom', label: 'BAS' }
+	];
 	let tab = $state('cards');
 </script>
 
@@ -96,6 +103,22 @@
 				>
 			{/each}
 			<button type="button" class="cmd cw-chain-item" onclick={guides.onequalize}>ÉGALISER</button>
+		</div>
+	{/if}
+
+	{#if header}
+		<!-- Le bord de l'écran où se pose l'en-tête, pour tous les desks. -->
+		<div class="cw-chain" role="group" aria-label="Place de l'en-tête">
+			<span class="cmd cw-chain-item legend" aria-hidden="true">EN-TÊTE</span>
+			{#each SIDES as { side, label } (side)}
+				<button
+					type="button"
+					class="cmd cw-chain-item"
+					aria-pressed={header.side === side}
+					aria-label="En-tête en {label.toLowerCase()}"
+					onclick={() => header.onchoose(side)}>{label}</button
+				>
+			{/each}
 		</div>
 	{/if}
 

@@ -161,6 +161,8 @@ topology:
 # l'écran affiché. ?kiosk=1 dans l'adresse retire l'en-tête et le bandeau, pour un écran dédié.
 # layouts.header: { logo: 0, desks: 0.2, tools: 0.7, clock: 0.9 } place les blocs de l'en-tête, en part de sa largeur ;
 # en mode édition, on les tire de gauche à droite, aimantés aux bords et aux colonnes. Absent : chacun se range de lui-même.
+# side: bottom y pose l'en-tête en bas de l'écran, et le bandeau en haut (défaut : top ; la pile d'un écran étroit le
+# garde en haut). En mode édition : EN-TÊTE HAUT / BAS.
 # Ancien format, encore lu : columns: [24rem, 1fr] et col, row, span, height, beside sur chaque carte. Il se convertit
 # en plateau à l'affichage, et passe au format plateau au premier enregistrement depuis le mode édition.
 # `sources: [nom, …]` : les sources que lit la carte, par leur nom sous providers. Deux cartes nœud

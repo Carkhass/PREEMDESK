@@ -25,7 +25,8 @@
 	 *   places?: Partial<Record<'logo' | 'desks' | 'tools' | 'clock', number | null>> | null,
 	 *   snapLines?: () => number[],
 	 *   onplace?: (block: 'logo' | 'desks' | 'tools' | 'clock', value: number | null) => void,
-	 *   editAnywhere?: boolean
+	 *   editAnywhere?: boolean,
+	 *   low?: boolean
 	 * }}
 	 */
 	let {
@@ -49,7 +50,8 @@
 		places = null,
 		snapLines = () => [],
 		onplace,
-		editAnywhere = false
+		editAnywhere = false,
+		low = false
 	} = $props();
 
 	/** Un bloc aimanté se colle à un repère ou à un bord à moins de 12 px. */
@@ -550,6 +552,7 @@
 	class="head flex flex-wrap items-center gap-x-4 gap-y-3"
 	class:arranging
 	class:edit-anywhere={editAnywhere}
+	class:low
 	bind:this={head}
 >
 	<div
@@ -927,6 +930,16 @@
 		pointer-events: none;
 	}
 
+	/* En bas de l'écran, l'en-tête se retourne : le trait passe au-dessus, du côté des cartes. */
+	.head.low {
+		padding-top: 0.75rem;
+		padding-bottom: 0;
+	}
+	.head.low::after {
+		top: -1px;
+		bottom: auto;
+	}
+
 	/* La recherche se range à droite, repliée en `>_` ; elle s'ouvre au clic, au focus, avec `/` ou
 	   Ctrl+K, et reste ouverte tant qu'elle contient quelque chose. Base nulle : ouverte, elle
 	   rétrécit avant que l'horloge passe à la ligne. */
@@ -1080,6 +1093,15 @@
 		:global(body:has(.alert-dock)) .head {
 			padding-top: 5rem;
 		}
+		/* En bas, la plaque touche le bord du bas, et l'onglet ALERTE monte de ce bord. */
+		.head.low {
+			margin: 0 -1.25rem -1rem;
+			padding: 1rem 1.25rem;
+		}
+		:global(body:has(.alert-dock)) .head.low {
+			padding-top: 1rem;
+			padding-bottom: 5rem;
+		}
 	}
 	/* Téléphone : ni horloge (celle du téléphone suffit) ni recherche (trop peu de place pour mettre
 	   quoi que ce soit en évidence). Le titre a sa ligne ; les desks et, à droite, le bouton des
@@ -1100,6 +1122,10 @@
 		}
 		:global(body:has(.alert-dock)) .head {
 			padding-top: 4.2rem;
+		}
+		:global(body:has(.alert-dock)) .head.low {
+			padding-top: 1rem;
+			padding-bottom: 4.2rem;
 		}
 	}
 </style>

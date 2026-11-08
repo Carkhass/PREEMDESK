@@ -4320,6 +4320,14 @@ test('en-tête : la place des chaînes s’écrit, et disparaît quand elle rede
 	const placed = applyEdits(text, { layouts: { header: { desks: 0.2, tools: null } } });
 	assert.match(placed, /header: \{ desks: 0\.2 \}/);
 	assert.doesNotMatch(applyEdits(placed, { layouts: { header: null } }), /header/);
+	// En bas, le bord s'écrit ; en haut, c'est le défaut : rien à écrire.
+	const low = applyEdits(text, { layouts: { header: { side: 'bottom', desks: 0.2 } } });
+	assert.match(low, /header: \{ side: bottom, desks: 0\.2 \}/);
+	assert.doesNotMatch(applyEdits(text, { layouts: { header: { side: 'top' } } }), /header/);
+	assert.equal(
+		v.safeParse(EditsSchema, { revision: 1, layouts: { header: { side: 'left' } } }).success,
+		false
+	);
 });
 
 test('plateau : chaque écran prend la disposition la plus proche de sa taille', () => {

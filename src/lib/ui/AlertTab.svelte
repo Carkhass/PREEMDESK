@@ -16,10 +16,11 @@
 	 *   now: number,
 	 *   appearance: import('#lib/theme/appearance.js').Appearance,
 	 *   onsee: (ids: string[]) => void,
-	 *   zoomed?: boolean
+	 *   zoomed?: boolean,
+	 *   low?: boolean
 	 * }}
 	 */
-	let { incidents, now, appearance, onsee, zoomed = false } = $props();
+	let { incidents, now, appearance, onsee, zoomed = false, low = false } = $props();
 
 	const unseen = $derived(incidents.filter((incident) => !incident.seen));
 	const toSee = $derived(unseen.filter((incident) => !incident.fixed));
@@ -87,17 +88,23 @@
 	});
 
 	// Le trait se cale entre l'en-tête et les cartes, et suit la page si elle défile.
+	// L'en-tête en bas : le trait passe entre les cartes et lui.
 	function place() {
-		const header = document.querySelector('.head');
-		const top = header?.getBoundingClientRect().bottom ?? 80;
-		const below = document.querySelector('main')?.getBoundingClientRect().top ?? top + 16;
+		const header = document.querySelector('.head')?.getBoundingClientRect();
+		const main = document.querySelector('main')?.getBoundingClientRect();
+		if (low && header && main) {
+			lineY = Math.round((main.bottom + header.top) / 2);
+			return;
+		}
+		const top = header?.bottom ?? 80;
+		const below = main?.top ?? top + 16;
 		lineY = Math.max(16, Math.round((top + below) / 2));
 	}
 	const showLine = $derived(phase === 'back' || (phase === 'live' && appearance.alertEcg));
 	const shown = $derived(phase !== 'none');
 	$effect(() => {
 		if (!shown) return;
-		void zoomed;
+		void [zoomed, low];
 		place();
 		// Le desk se pose sur sa table ou la quitte : le trait se recale à l'arrivée.
 		const settled = setTimeout(place, ZOOM_SETTLE_MS);
@@ -153,6 +160,7 @@
 		class="alert-root"
 		class:slow={appearance.alertSlow}
 		class:back={phase === 'back'}
+		class:low
 		style="--line-y:{lineY}px"
 	>
 		<div class="fx" aria-hidden="true">
@@ -625,6 +633,58 @@
 			grid-column: 1;
 			grid-row: auto;
 			margin-top: 0.4rem;
+		}
+	}
+
+	/* L'en-tête en bas : l'onglet monte du bord du bas, dans son centre, et sa carte s'ouvre au-dessus. */
+	.low .tab-wrap {
+		top: auto;
+		bottom: 0;
+		transform-origin: bottom;
+	}
+	.low .tab-wrap.leaving {
+		translate: -50% 130%;
+	}
+	.low .tab {
+		background: linear-gradient(to top, #d40000, var(--color-red));
+		clip-path: polygon(1.2rem 0, calc(100% - 1.2rem) 0, 100% 100%, 0 100%);
+		animation-name: tab-up;
+	}
+	.low.back .tab {
+		background: linear-gradient(to top, #3f8f33, var(--color-green));
+	}
+	@keyframes tab-up {
+		0% {
+			transform: translateY(110%);
+		}
+		25% {
+			transform: translate(-7px, 30%);
+			filter: drop-shadow(4px 0 0 #3ad6e0);
+		}
+		50% {
+			transform: translate(5px, 0);
+			clip-path: inset(20% 0 30% 0);
+		}
+		75% {
+			transform: translate(-2px, 0);
+		}
+	}
+	.low .card {
+		top: auto;
+		bottom: 4rem;
+		border-top: 1px solid var(--color-red);
+		border-bottom: 0;
+		box-shadow: 0 -0.8rem 2.5rem rgb(255 26 26 / 0.45);
+		transform-origin: bottom;
+	}
+	.low .seen ~ .card {
+		top: auto;
+		bottom: 2.6rem;
+	}
+	@media (max-width: 640px) {
+		.low .card {
+			top: auto;
+			bottom: 3.2rem;
 		}
 	}
 </style>

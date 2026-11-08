@@ -159,6 +159,11 @@ l'horloge. Pendant le réglage, seuls les desks restent cliquables : la recherch
 sélectionne pas. Au clavier, les flèches vont d'un repère à l'autre et Suppr rend
 la place automatique. L'en-tête tient sur une ligne ; hors édition, les blocs ne suivent pas les colonnes repères.
 
+L'en-tête se pose en haut ou en bas de l'écran (`layouts.header.side`, EN-TÊTE HAUT / BAS dans la barre d'édition, pour tous
+les desks). En bas, la page se retourne : le bandeau passe en haut, le trait de l'en-tête au-dessus de lui, du côté des cartes,
+et l'onglet ALERTE monte du bord du bas au centre de l'en-tête, sa carte ouverte au-dessus ; le tracé de l'alerte passe entre
+les cartes et l'en-tête. La pile d'un écran étroit défile : son en-tête reste en haut.
+
 L'étiquette d'une carte et les commandes posées à côté d'elle ont la même hauteur, `--tag-h` (1,6 rem). Une commande qui ne
 sert que de temps en temps (choix de source, DÉTECTER sur la topologie) n'apparaît qu'au survol de la carte, au clavier, ou
 toujours au doigt.

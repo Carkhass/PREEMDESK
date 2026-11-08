@@ -14,7 +14,7 @@ import { dataKey } from './instances.js';
  *     desktop?: EditedLayout,
  *     wide?: EditedLayout | null,
  *     mobile?: string[],
- *     header?: { logo?: number | null, desks?: number | null, tools?: number | null, clock?: number | null } | null,
+ *     header?: { side?: 'top' | 'bottom', logo?: number | null, desks?: number | null, tools?: number | null, clock?: number | null } | null,
  *     desks?: (EditedLayout & { id: string, name: string, wide?: EditedLayout })[]
  *   },
  *   appearance?: Record<string, string | number | boolean>,
@@ -288,10 +288,13 @@ export function applyEdits(text, edits) {
 	if (layouts?.mobile) {
 		doc.setIn(['layouts', 'mobile', 'widgets'], doc.createNode(layouts.mobile, { flow: true }));
 	}
-	// La place des chaînes de l'en-tête : absente, elles se rangent d'elles-mêmes.
+	// L'en-tête : en haut et ses blocs rangés d'eux-mêmes, sauf réglage. Seul ce qui s'écarte du
+	// défaut s'écrit.
 	if (layouts && 'header' in layouts) {
 		const places = Object.fromEntries(
-			Object.entries(layouts.header ?? {}).filter(([, value]) => typeof value === 'number')
+			Object.entries(layouts.header ?? {}).filter(
+				([key, value]) => typeof value === 'number' || (key === 'side' && value === 'bottom')
+			)
 		);
 		if (Object.keys(places).length) {
 			doc.setIn(['layouts', 'header'], doc.createNode(places, { flow: true }));

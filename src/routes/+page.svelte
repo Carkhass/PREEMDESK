@@ -477,6 +477,13 @@
 	 * toujours : c'est là qu'on crée la disposition d'un petit écran.
 	 */
 	const plateauOn = $derived.by(() => plateauWanted && Boolean(deskViews[current]?.onBoard));
+	/**
+	 * L'en-tête en bas : le bandeau passe en haut, l'onglet d'alerte monte du bas. Seulement sur le
+	 * plateau : la pile d'un écran étroit défile, et son en-tête reste en haut.
+	 */
+	const headerLow = $derived(
+		plateauOn && (editing ? draft?.header?.side : data.layouts.header?.side) === 'bottom'
+	);
 
 	/**
 	 * La disposition de cet écran, en édition : sa taille, et de quoi la vider ou l'oublier.
@@ -1761,6 +1768,7 @@
 	class:gauges-neon={appearance.gaugeStyle === 'neon'}
 	class:on-table={table}
 	class:under-bar={editing && !table}
+	class:head-low={headerLow}
 	style="{rootStyle};--bar-h:{barHeight}px;--zoom-ms:{zoomMs}ms"
 >
 	<div class="sheet" bind:this={sheet} style={sheetStyle}>
@@ -1793,6 +1801,7 @@
 					onsearch={openFirstMatch}
 					onedit={data.edit.enabled ? startEditing : undefined}
 					editAnywhere={plateauWanted}
+					low={headerLow}
 					{editing}
 					places={editing ? draft.header : data.layouts.header}
 					snapLines={headerSnapLines}
@@ -1914,7 +1923,14 @@
 		{/if}
 	</div>
 
-	<AlertTab {incidents} {now} {appearance} onsee={seeIncidents} zoomed={table !== null} />
+	<AlertTab
+		{incidents}
+		{now}
+		{appearance}
+		onsee={seeIncidents}
+		zoomed={table !== null}
+		low={headerLow && !data.kiosk}
+	/>
 
 	{#if data.edit.enabled}
 		<TabChooser
@@ -1965,6 +1981,18 @@
 			onmovedesk={moveDesk}
 			onremovedesk={removeDesk}
 			screen={screenBar}
+			header={plateauOn && !data.kiosk
+				? {
+						side: draft.header?.side ?? 'top',
+						onchoose: (/** @type {'top' | 'bottom'} */ side) => {
+							draft.header = { ...draft.header, side };
+							editMessage =
+								side === 'bottom'
+									? 'En-tête en bas : le bandeau passe en haut.'
+									: 'En-tête en haut.';
+						}
+					}
+				: null}
 			guides={draft?.[scope]?.plateau
 				? {
 						count: (draft[scope].plateau.guides?.length ?? 0) + 1,
@@ -2000,6 +2028,15 @@
 		display: flex;
 		flex-direction: column;
 		min-height: 100dvh;
+	}
+	/* L'en-tête en bas, le bandeau en haut : la page se lit à l'envers, les cartes restent au milieu. */
+	.head-low .shell > :global(.head) {
+		order: 1;
+	}
+	.head-low .sheet > :global(.ticker) {
+		order: -1;
+		border-top: 0;
+		border-bottom: 1px solid var(--color-line);
 	}
 	.sheet {
 		flex: 1 0 auto;

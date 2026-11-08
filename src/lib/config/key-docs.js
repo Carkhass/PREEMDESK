@@ -145,7 +145,9 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layouts.mobile':
 		"Sous 1180 px, quand l'écran n'a pas de disposition à sa taille, les cartes s'empilent dans cet ordre.",
 	'layouts.header':
-		"Place des blocs de l'en-tête, réglée en mode édition en les tirant de gauche à droite. Absente : chacun se range de lui-même.",
+		"L'en-tête : son bord, et la place de ses blocs, réglée en mode édition en les tirant de gauche à droite. Absente : en haut, chaque bloc rangé de lui-même.",
+	'layouts.header.side':
+		"Bord de l'écran où se pose l'en-tête : top (en haut) ou bottom (en bas, le bandeau passe alors en haut). Sur la pile d'un écran étroit, il reste en haut. Défaut : top.",
 	'layouts.header.logo': "Début du logo et du titre, en part de la largeur de l'en-tête (0 à 1). Absent : à gauche.",
 	'layouts.header.desks': "Début de la chaîne des desks, en part de la largeur de l'en-tête (0 à 1). Absent : après le logo.",
 	'layouts.header.tools': "Début de la recherche et des réglages, en part de la largeur de l'en-tête (0 à 1). Absent : contre l'horloge.",
