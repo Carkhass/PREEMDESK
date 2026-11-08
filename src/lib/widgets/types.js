@@ -16,6 +16,8 @@ export const WIDGET_TYPES = [
 	'network',
 	'calendar',
 	'releases',
+	'downloads',
+	'notes',
 	'ticker'
 ];
 
@@ -37,6 +39,8 @@ export const MIN_HEIGHTS = {
 	network: 9,
 	calendar: 5,
 	releases: 6,
+	downloads: 8,
+	notes: 5,
 	ticker: 2
 };
 export const MAX_HEIGHT = 40;
@@ -50,7 +54,9 @@ export const TAB_TYPES = [
 	'plex-now',
 	'cameras',
 	'network',
-	'storage'
+	'storage',
+	'downloads',
+	'notes'
 ];
 
 /** @type {Record<string, string>} */
@@ -62,7 +68,9 @@ export const TAB_LABELS = {
 	'plex-now': 'PLEX',
 	cameras: 'CAMÉRAS',
 	network: 'ICE',
-	storage: 'STOCKAGE'
+	storage: 'STOCKAGE',
+	downloads: 'TORRENTS',
+	notes: 'NOTES'
 };
 
 export const DEFAULT_TABS = ['traffic', 'flow', 'releases'];

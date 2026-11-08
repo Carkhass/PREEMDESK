@@ -734,3 +734,10 @@
 .cw-menu .cw-card-action:hover:not(:disabled) {
 	background: rgb(255 255 255 / 0.1);
 }
+
+/* Au doigt, seul le texte de la carte active défile (voir `touchCard`). */
+@media (hover: none) {
+	[data-slot]:not(.touched) .cw-clip.run > * {
+		animation: none;
+	}
+}

@@ -16,6 +16,8 @@ import {
 import { applyEdits } from './write.js';
 
 const CONFIG_PATH = resolve(process.env.PREEMDESK_CONFIG ?? 'config/preemdesk.yaml');
+/** Le dossier de la config : les notes et les fonds personnels vivent à côté d'elle. */
+export const CONFIG_DIR = dirname(CONFIG_PATH);
 const ENV_PATH = resolve(process.env.PREEMDESK_ENV ?? '.env');
 /** Fonds personnels : à côté de la config, dans le même volume Docker, jamais dans `static/`. */
 export const WALLPAPER_DIR = resolve(

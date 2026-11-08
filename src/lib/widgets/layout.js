@@ -11,11 +11,13 @@ import { DEFAULT_TABS, FIRST_DESK_ID, FIRST_DESK_NAME, MIN_HEIGHTS } from './typ
 
 /**
  * Identité d'un widget dans une disposition, stable quand il change de place. Deux cartes du même
- * type se distinguent par leur `id`, ou par leurs sources.
- * @param {{ type: string, id?: string, sources?: string[] }} widget
+ * type se distinguent par leur `id`, par leurs sources, ou par leur fichier pour des notes.
+ * @param {{ type: string, id?: string, sources?: string[], options?: Record<string, unknown> }} widget
  */
 export function slotKey(widget) {
-	return widget.id ? `${widget.type}|${widget.id}` : dataKey(widget.type, widget.sources);
+	if (widget.id) return `${widget.type}|${widget.id}`;
+	if (widget.type === 'notes' && widget.options?.file) return `notes|${widget.options.file}`;
+	return dataKey(widget.type, widget.sources);
 }
 
 /**

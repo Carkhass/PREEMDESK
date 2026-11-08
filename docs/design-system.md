@@ -121,6 +121,9 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
 - Taille racine : 16 px (1080p) · 14 px (≤1700 px de large ou ≤1050 px de haut) ·
   19.2 px (≥2400×1200, 1440p) · 28.8 px (≥3400×1950, 4K).
 - < 1180 px : le plateau si la disposition la plus proche y tient, sinon une pile qui défile, dans l'ordre de `layouts.mobile`.
+- Au doigt (`hover: none`), le premier tap active une carte (son liseré passe à l'accent) sans déclencher ce qu'elle contient :
+  un tap maladroit en faisant défiler n'ouvre rien. Une fois active, la carte répond, et ses textes trop longs défilent ; un tap
+  ailleurs ou un changement de desk la désactive.
 - Au doigt (`pointer: coarse`), onglets, commandes et desks gardent une cible de 44 px, mais leur fond ne peint qu'une
   bande centrée de `--band` (2.1rem, `background-clip: content-box`) : ils gardent la taille d'une étiquette et
   tiennent sur sa ligne. L'étiquette prend la même hauteur.
@@ -143,7 +146,7 @@ rien (AGRANDIR, ORDRE, durée d'un graphique) gardent le filet de `cw-card-actio
 et aucune taille n'est imposée. Un desk peut avoir une disposition par taille d'écran (`screens`) : chaque écran prend la plus
 proche de la sienne, mise à l'échelle. Sous 1180 px, le plateau s'affiche si cette disposition y tient sans passer sous les
 minimums ; sinon, la pile qui défile. En kiosque (`?kiosk=1`), ni en-tête ni bandeau : le plateau prend tout l'écran. Chaque carte occupe un rectangle de cases ; en édition, on la déplace par son étiquette et on tire
-ses quatre bords. Agrandir une carte prend d'abord les cases libres, puis pousse ses voisines, puis les rétrécit jusqu'à leur
+ses quatre bords ou ses quatre coins, qui changent largeur et hauteur à la fois. Agrandir une carte prend d'abord les cases libres, puis pousse ses voisines, puis les rétrécit jusqu'à leur
 minimum (`CARD_SIZES`), en cascade ; réduire une carte rend sa place à la voisine collée à elle. Les colonnes repères (1 à 5,
 ÉGALISER) aimantent les bords à une case près. Déposer une carte sur d'autres leur fait
 de la place : elles se décalent vers la place libre, sinon rétrécissent, sinon échangent leur rectangle avec elle ; une copie

@@ -5,7 +5,9 @@ import {
 	providersView,
 	sourcesProblem
 } from '#lib/config/instances.js';
-import { getConfig } from '#lib/config/load.server.js';
+import { canEditConfig, getConfig } from '#lib/config/load.server.js';
+import { noteFilesOf } from '#lib/notes.js';
+import { notesDir, readNotes } from './notes.server.js';
 import { canServe } from '#lib/freshness.js';
 import {
 	applyAlertsToServices,
@@ -48,6 +50,8 @@ const DEFAULT_REFRESH = {
 	'plex-now': 10,
 	cameras: 10,
 	services: 30,
+	notes: 30,
+	downloads: 10,
 	alerts: 10,
 	ticker: 30,
 	storage: 60,
@@ -279,6 +283,17 @@ function build(config, revision, providers, named) {
 		? createQbittorrent(providers.qbittorrent, request)
 		: null;
 	const torrents = qbittorrent ? shared(() => qbittorrent.summary(stalledDays)) : undefined;
+	if (qbittorrent) {
+		found.downloads = withSource(
+			() => qbittorrent.downloads(stalledDays),
+			providers.qbittorrent.sourceName ?? 'qbittorrent'
+		);
+	}
+	// Les notes ne dépendent d'aucun service : la carte marche sans rien déclarer.
+	found.notes = async () => ({
+		writable: canEditConfig(),
+		files: readNotes(notesDir(config), noteFilesOf(config))
+	});
 
 	const containers = providers.portainer
 		? shared(createPortainer(providers.portainer, json))
@@ -607,6 +622,14 @@ export async function fetchWidget(key, offline = new Set(), range) {
 		? /** @type {NonNullable<CacheEntry['settled']>} */ (entry.settled)
 		: await /** @type {Promise<NonNullable<CacheEntry['settled']>>} */ (entry.loading);
 	return { ...result, age: Date.now() - fetchedAt };
+}
+
+/**
+ * Oublie le dernier relevé d'une carte : ses données viennent de changer ici même.
+ * @param {string} key
+ */
+export function forgetWidget(key) {
+	sources().cache.delete(key);
 }
 
 /**

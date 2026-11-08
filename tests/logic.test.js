@@ -1,3 +1,6 @@
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { mock, test } from 'node:test';
 import { parseEnv } from 'node:util';
 import {
@@ -106,6 +109,7 @@ import {
 	fromColumns as plateauFromColumns,
 	moveCard as plateauMoveCard,
 	moveEdge as plateauMoveEdge,
+	moveEdges as plateauMoveEdges,
 	placeCard as plateauPlace,
 	pickVariant as plateauPick,
 	plateauSize,
@@ -127,6 +131,14 @@ import { layoutColumns, lensLinks } from '#lib/widgets/flow/layout.js';
 import { layoutScene, placeLabels, sceneLinks } from '#lib/widgets/topology/scene.js';
 import { diffEvents, tickerItems } from '#lib/providers/events.js';
 import { eventLabel, mapCameras } from '#lib/providers/frigate.js';
+import {
+	isNoteFile,
+	noteFilesOf,
+	noteTitle,
+	parseInline,
+	parseNote,
+	toggleTask
+} from '#lib/notes.js';
 import { jsonClient, splitLogin } from '#lib/providers/json.js';
 import {
 	mapCalendar,
@@ -145,7 +157,8 @@ import { mapAdguard, mapNetwork } from '#lib/providers/network.js';
 import { createPihole, mapPihole } from '#lib/providers/pihole.js';
 import { forgetSessions } from '#lib/providers/sessions.js';
 import { mapUnraidGuests, mapUnraidNode, mapUnraidStorage } from '#lib/providers/unraid.js';
-import { mapTorrents } from '#lib/providers/qbittorrent.js';
+import { mapDownloads, mapTorrents } from '#lib/providers/qbittorrent.js';
+import { NoteConflict, readNote, writeNote } from '#lib/providers/notes.server.js';
 import {
 	containerProblem,
 	createContainerTraffic,
@@ -4321,6 +4334,263 @@ test('plateau : poser une carte fait de la place, ou échange les rectangles sur
 	assert.equal(plateauPlace(roomy, 0, 0, 20, size).kind, 'move');
 });
 
+test('téléchargements : en cours, bloqués, derniers terminés', () => {
+	const now = 1000 * 86400;
+	const waiting = [
+		{
+			hash: 'a',
+			name: 'Lent',
+			state: 'downloading',
+			progress: 0.5,
+			dlspeed: 10,
+			eta: 60,
+			added_on: 1
+		},
+		{
+			hash: 'b',
+			name: 'Vif',
+			state: 'forcedDL',
+			progress: 0.1,
+			dlspeed: 90,
+			eta: 8640000,
+			added_on: 1
+		},
+		{
+			hash: 'c',
+			name: 'Récent',
+			state: 'stalledDL',
+			progress: 0.2,
+			last_activity: now - 86400,
+			added_on: 1
+		},
+		{
+			hash: 'd',
+			name: 'Ancien',
+			state: 'stalledDL',
+			progress: 0.3,
+			last_activity: now - 40 * 86400,
+			added_on: 1
+		},
+		{
+			hash: 'e',
+			name: 'Cassé',
+			state: 'error',
+			progress: 0.4,
+			last_activity: -1,
+			added_on: now - 86400 * 2
+		},
+		{ hash: 'f', name: 'En file', state: 'queuedDL', progress: 0, added_on: 1 },
+		// Présent dans deux filtres de qBittorrent : compté une seule fois.
+		{
+			hash: 'e',
+			name: 'Cassé',
+			state: 'error',
+			progress: 0.4,
+			last_activity: -1,
+			added_on: now - 86400 * 2
+		}
+	];
+	const finished = Array.from({ length: 7 }, (_, i) => ({
+		hash: `t${i}`,
+		name: `T${i}`,
+		size: 10,
+		completion_on: now - i * 3600
+	}));
+	const result = mapDownloads(waiting, [...finished, { hash: 'x', completion_on: -1 }], 30, now);
+	assert.deepEqual(
+		result.active.map((item) => item.name),
+		['Vif', 'Lent']
+	);
+	assert.equal(result.active[0].eta, null);
+	assert.equal(result.active[1].eta, 60);
+	assert.deepEqual(
+		result.stalled.map((item) => item.name),
+		['Ancien', 'Cassé', 'Récent']
+	);
+	assert.deepEqual(
+		result.stalled.map((item) => item.old),
+		[true, false, false]
+	);
+	assert.equal(result.stalled[1].broken, true);
+	assert.equal(result.stalledCount, 3);
+	assert.deepEqual(
+		result.done.map((item) => item.name),
+		['T0', 'T1', 'T2', 'T3', 'T4']
+	);
+	assert.equal(result.done[1].agoMs, 3600000);
+	assert.equal(mapDownloads([], finished, 30, now, { count: 2 }).done.length, 2);
+	assert.equal(mapDownloads([], finished, 30, now, { count: 20 }).done.length, 7);
+	// Une catégorie masquée libère ses rangs ; ne compte que ce qui reste.
+	const sorted = [
+		{ hash: '1', name: 'Doublon', category: 'cross-seed-link', size: 1, completion_on: now },
+		{ hash: '2', name: 'Film', category: 'radarr', size: 1, completion_on: now - 10 },
+		{ hash: '3', name: 'Sans', size: 1, completion_on: now - 20 }
+	];
+	assert.deepEqual(
+		mapDownloads([], sorted, 30, now, { hidden: ['cross-seed-link'] }).done.map(
+			(item) => item.name
+		),
+		['Film', 'Sans']
+	);
+	assert.deepEqual(
+		mapDownloads([], sorted, 30, now, { hidden: [''] }).done.map((item) => item.name),
+		['Doublon', 'Film']
+	);
+	const yaml =
+		'providers:\n  qbittorrent: { url: http://q, login: a }\n  sonarr: { url: http://s, key: k }\nlayouts:\n  desktop: { columns: [1fr], widgets: [] }\n';
+	const hiding = { source: 'qbittorrent', categories: ['cross-seed-link', 'a b'] };
+	const written = applyEdits(yaml, { downloadsDone: hiding });
+	assert.match(written, /hideCategories:|hideCategories/);
+	assert.doesNotMatch(
+		applyEdits(written, { downloadsDone: { source: 'qbittorrent', categories: [] } }),
+		/hideCategories/
+	);
+	assert.throws(
+		() => applyEdits(yaml, { downloadsDone: { source: 'sonarr', categories: ['x'] } }),
+		/n.existe plus/
+	);
+	assert.equal(
+		v.safeParse(EditsSchema, { revision: 1, downloadsDone: { source: '../x', categories: [] } })
+			.success,
+		false
+	);
+});
+
+test('téléchargements : le nombre de derniers terminés', () => {
+	const yaml =
+		'providers:\n  qbittorrent: { url: http://q, login: a }\nlayouts:\n  desktop: { columns: [1fr], widgets: [] }\n';
+	const edit = (/** @type {number} */ count) => ({
+		downloadsDone: { source: 'qbittorrent', count }
+	});
+	const ten = applyEdits(yaml, edit(10));
+	assert.match(ten, /doneCount: 10/);
+	// 5 est le défaut : rien à écrire, et rien ne change aux catégories.
+	assert.doesNotMatch(applyEdits(ten, edit(5)), /doneCount/);
+	for (const [count, ok] of [
+		[1, true],
+		[20, true],
+		[0, false],
+		[21, false],
+		[2.5, false]
+	]) {
+		const parsed = v.safeParse(EditsSchema, {
+			revision: 1,
+			downloadsDone: { source: 'qbittorrent', count }
+		});
+		assert.equal(parsed.success, ok, String(count));
+	}
+});
+
+test('notes : un fichier reste dans son dossier', () => {
+	for (const good of ['notes.md', 'Courses.MD', 'Projets/Maison.md', 'a b/é.md']) {
+		assert.equal(isNoteFile(good), true, good);
+	}
+	for (const bad of [
+		'../x.md',
+		'a/../../x.md',
+		'/etc/x.md',
+		'C:/x.md',
+		'a\\b.md',
+		'x.txt',
+		'.md/..',
+		12,
+		undefined
+	]) {
+		assert.equal(isNoteFile(bad), false, String(bad));
+	}
+	const config = {
+		layouts: {
+			desktop: { widgets: [{ type: 'notes', options: { file: 'A.md' } }, { type: 'node' }] },
+			desks: [
+				{
+					widgets: [{ type: 'notes', options: { file: '../hors.md' } }],
+					screens: [{ widgets: [{ type: 'notes', options: { file: 'B.md' } }] }]
+				}
+			]
+		}
+	};
+	assert.deepEqual(noteFilesOf(config), ['notes.md', 'A.md', 'B.md']);
+	assert.equal(noteTitle('notes.md'), 'notes');
+	assert.equal(noteTitle('Projets/Maison.md'), 'Maison');
+});
+
+test('notes : le Markdown devient des blocs, jamais du HTML', () => {
+	const text = [
+		'---',
+		'tags: [a]',
+		'---',
+		'# Titre',
+		'',
+		'- [ ] à faire',
+		'  - [x] **fait**',
+		'- simple',
+		'1. un',
+		'> citation',
+		'ligne une',
+		'ligne deux',
+		'```',
+		'# pas un titre',
+		'```',
+		'---'
+	].join('\n');
+	const blocks = /** @type {any[]} */ (parseNote(text));
+	assert.deepEqual(
+		blocks.map((block) => block.type),
+		['heading', 'task', 'task', 'item', 'item', 'quote', 'paragraph', 'code', 'rule']
+	);
+	assert.equal(blocks[1].line, 5);
+	assert.deepEqual([blocks[2].checked, blocks[2].depth], [true, 1]);
+	assert.equal(blocks[4].mark, '1.');
+	assert.equal(blocks[6].parts[0].v, 'ligne une ligne deux');
+	assert.equal(blocks[7].text, '# pas un titre');
+	assert.deepEqual(
+		parseInline('**g** et *i* et `c`').map((part) => part.t),
+		['bold', 'text', 'italic', 'text', 'code']
+	);
+	assert.deepEqual(parseInline('[[Page|Alias]]'), [{ t: 'wiki', v: 'Alias' }]);
+	assert.deepEqual(parseInline('[a](https://x.org)'), [
+		{ t: 'link', v: 'a', href: 'https://x.org' }
+	]);
+	// Seul http(s) fait un lien.
+	assert.deepEqual(parseInline('[a](javascript:alert)'), [
+		{ t: 'text', v: '[a](javascript:alert)' }
+	]);
+	assert.deepEqual(parseInline('<b>x</b>'), [{ t: 'text', v: '<b>x</b>' }]);
+	// La ponctuation reste dans la phrase.
+	assert.deepEqual(parseInline('voir https://x.org.'), [
+		{ t: 'text', v: 'voir ' },
+		{ t: 'link', v: 'https://x.org', href: 'https://x.org' },
+		{ t: 'text', v: '.' }
+	]);
+});
+
+test('notes : le fichier s’écrit d’un coup, et rien n’écrase une version plus récente', () => {
+	const dir = mkdtempSync(join(tmpdir(), 'preemdesk-notes-'));
+	try {
+		assert.deepEqual(readNote(dir, 'absente.md'), { text: '', mtime: 0 });
+		const first = writeNote(dir, 'Projets/Maison.md', 'un', 0);
+		assert.equal(readNote(dir, 'Projets/Maison.md').text, 'un');
+		// Modifiée ailleurs entre-temps : refusé, sauf à le demander.
+		assert.throws(() => writeNote(dir, 'Projets/Maison.md', 'deux', first.mtime + 1), NoteConflict);
+		assert.equal(readNote(dir, 'Projets/Maison.md').text, 'un');
+		writeNote(dir, 'Projets/Maison.md', 'deux', first.mtime + 1, true);
+		assert.equal(readNote(dir, 'Projets/Maison.md').text, 'deux');
+		// Rien de temporaire ne reste à côté, et personne ne sort du dossier.
+		assert.deepEqual(readdirSync(join(dir, 'Projets')), ['Maison.md']);
+		assert.throws(() => writeNote(dir, '../hors.md', 'x', 0, true), /hors de son dossier/);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test('notes : cocher une tâche ne touche qu’à sa ligne', () => {
+	const text = 'intro\r\n- [ ] a\n  * [X] b\nfin';
+	assert.equal(toggleTask(text, 1), 'intro\r\n- [x] a\n  * [X] b\nfin');
+	assert.equal(toggleTask(text, 2), 'intro\r\n- [ ] a\n  * [ ] b\nfin');
+	assert.equal(toggleTask(text, 0), text);
+	assert.equal(toggleTask(text, 99), text);
+});
+
 test('raccourcis : le titre ouvre le service d’une carte qui en lit un seul', () => {
 	const instances = providerInstances({
 		proxmox: { url: 'https://pve.lan:8006', node: 'a', token: 't' },
@@ -4347,6 +4617,65 @@ test('raccourcis : le titre ouvre le service d’une carte qui en lit un seul', 
 	assert.equal(openAddress({ url: 'http://user:pass@q.lan' }), null);
 	assert.equal(openAddress({ url: 'http://q.lan' }), 'http://q.lan');
 	assert.equal(openAddress(undefined), null);
+});
+
+test('plateau : un coin change la largeur et la hauteur à la fois', () => {
+	const size = { cols: 40, rows: 40 };
+	/** @type {(type: string, x: number, y: number, w: number, h: number, minW?: number, minH?: number) => any} */
+	const card = (type, x, y, w, h, minW = 4, minH = 4) => ({ type, x, y, w, h, minW, minH });
+	// Les deux à la fois, dans la place libre.
+	let result = plateauMoveEdges(
+		[card('a', 0, 0, 10, 10)],
+		0,
+		[
+			{ edge: 'right', delta: 5 },
+			{ edge: 'bottom', delta: 3 }
+		],
+		size
+	);
+	assert.deepEqual(
+		[result.cards[0].x, result.cards[0].y, result.cards[0].w, result.cards[0].h],
+		[0, 0, 15, 13]
+	);
+	assert.equal(result.limited, null);
+	// Le coin haut gauche : la carte s'étend vers le haut et la gauche, son coin opposé ne bouge pas.
+	result = plateauMoveEdges(
+		[card('a', 10, 10, 10, 10)],
+		0,
+		[
+			{ edge: 'left', delta: 4 },
+			{ edge: 'top', delta: 2 }
+		],
+		size
+	);
+	assert.deepEqual(
+		[result.cards[0].x, result.cards[0].y, result.cards[0].w, result.cards[0].h],
+		[6, 8, 14, 12]
+	);
+	// Rétrécir s'arrête au minimum, et le dit.
+	result = plateauMoveEdges(
+		[card('a', 0, 0, 10, 10)],
+		0,
+		[
+			{ edge: 'right', delta: -8 },
+			{ edge: 'bottom', delta: 0 }
+		],
+		size
+	);
+	assert.equal(result.cards[0].w, 4);
+	assert.deepEqual(result.limited, { edge: 'right', delta: -8 });
+	// Le plateau reste valide quand une voisine doit céder sa place.
+	result = plateauMoveEdges(
+		[card('a', 0, 0, 10, 10), card('b', 10, 0, 10, 10)],
+		0,
+		[
+			{ edge: 'right', delta: 3 },
+			{ edge: 'bottom', delta: 3 }
+		],
+		size
+	);
+	assert.ok(plateauFits(result.cards, size));
+	assert.deepEqual([result.cards[0].w, result.cards[0].h], [13, 13]);
 });
 
 test('en-tête : la place des chaînes s’écrit, et disparaît quand elle redevient automatique', () => {

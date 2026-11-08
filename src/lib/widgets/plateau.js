@@ -40,6 +40,8 @@ export const CARD_SIZES = {
 	network: { min: [12, MIN_HEIGHTS.network], def: [18, 13] },
 	calendar: { min: [12, MIN_HEIGHTS.calendar], def: [18, 9] },
 	releases: { min: [12, MIN_HEIGHTS.releases], def: [18, 10] },
+	downloads: { min: [14, MIN_HEIGHTS.downloads], def: [18, 16] },
+	notes: { min: [10, MIN_HEIGHTS.notes], def: [18, 10] },
 	ticker: { min: [16, 2], def: [40, 2] }
 };
 
@@ -259,6 +261,31 @@ export function moveEdge(cards, index, edge, delta, size, follow = true) {
 		if (next) return { cards: next, applied: d, limited: d !== delta };
 	}
 	return { cards, applied: 0, limited: delta !== 0 };
+}
+
+/**
+ * Déplace plusieurs bords d'une même carte, par exemple les deux bords d'un coin. L'ordre peut
+ * compter (une voisine en diagonale) : si le premier bloque, l'autre ordre a sa chance.
+ * @param {Card[]} cards
+ * @param {number} index
+ * @param {{ edge: Edge, delta: number }[]} moves
+ * @param {Size} size
+ * @returns {{ cards: Card[], limited: { edge: Edge, delta: number } | null }}
+ */
+export function moveEdges(cards, index, moves, size) {
+	const run = (/** @type {{ edge: Edge, delta: number }[]} */ ordered) =>
+		ordered.reduce(
+			(state, { edge, delta }) => {
+				if (!delta) return state;
+				const result = moveEdge(state.cards, index, edge, delta, size);
+				return { cards: result.cards, limited: result.limited ? { edge, delta } : state.limited };
+			},
+			{ cards, limited: /** @type {{ edge: Edge, delta: number } | null} */ (null) }
+		);
+	const first = run(moves);
+	if (!first.limited || moves.length < 2) return first;
+	const second = run([...moves].reverse());
+	return second.limited ? first : second;
 }
 
 /**

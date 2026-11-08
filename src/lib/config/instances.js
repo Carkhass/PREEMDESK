@@ -10,6 +10,10 @@
  * @typedef {{ name: string, kind: string, config: Record<string, any> }} Instance
  */
 
+/** Les derniers téléchargements terminés que montre sa carte, par défaut et au plus. */
+export const DEFAULT_DONE_COUNT = 5;
+export const MAX_DONE_COUNT = 20;
+
 /** Nom d'une source : celui qu'on écrit dans `sources`, et dans les clés de données. */
 export const SOURCE_NAME = /^[a-z0-9][a-z0-9-]{0,31}$/;
 
@@ -48,6 +52,7 @@ export const CARD_SOURCES = {
 	// La lecture en cours réunit les lecteurs : Plex (par Tautulli) et Jellyfin dans la même carte.
 	'plex-now': { kinds: ['tautulli', 'jellyfin'], mode: 'many' },
 	cameras: { kinds: ['frigate'], mode: 'one' },
+	downloads: { kinds: ['qbittorrent'], mode: 'one' },
 	counters: { kinds: ['sonarr', 'radarr', 'overseerr', 'audiobookshelf'], mode: 'many' },
 	calendar: { kinds: ['sonarr', 'radarr'], mode: 'many' },
 	releases: { kinds: ['sonarr', 'radarr'], mode: 'many' },

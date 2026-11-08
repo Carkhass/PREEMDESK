@@ -61,6 +61,7 @@ src/
     api/config/+server.js         # écriture du YAML : disposition, source d'une carte, apparence, ordre des services, nœuds non surveillés ou éteints, gravités, ajouts à la topologie, rien d'autre
     api/settings/                 # session, sources (YAML + `.env`), test de connexion, services, YAML entier : tout exige une session
     api/topology/+server.js       # ce que la détection propose d'ajouter à la topologie
+    api/notes/+server.js          # écriture d'une note : seuls les fichiers nommés par une carte
 config/preemdesk.example.yaml     # exemple commenté (copié en preemdesk.yaml)
 docs/
 ```
@@ -99,6 +100,8 @@ docs/
 | `network` (ICE : tunnel, cert, DNS, pare-feu, VPN) | Cloudflare API ; filtres DNS additionnés : AdGuard `/control/stats`, Pi-hole 6 `/api/stats/summary` |
 | `calendar` | Sonarr/Radarr `calendar` |
 | `releases` (sorties sur 14 jours : films, séries, animés) | Sonarr/Radarr `calendar` |
+| `downloads` (en cours, bloqués, derniers terminés : nombre et catégories au choix) | qBittorrent `torrents/info` filtré |
+| `notes` (Markdown, tâches à cocher, édition dans la carte) | fichiers `.md` dans `notes.dir` (coffre Obsidian possible), `/api/notes` |
 | `ticker` (bandeau NET//FEED) | flux d'événements |
 | `tabs` (carte à onglets choisis : charge, flux, sorties…) | les widgets qu'elle contient |
 
@@ -150,7 +153,7 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   polices des compteurs, affiche de Plex), et défile seulement si son contenu ne peut plus rétrécir.
 - **Plateau** — La disposition : la surface de l'écran découpée en cases de 1,5 rem (`src/lib/widgets/plateau.js`), un
   écran plus grand en compte plus, aucune taille d'écran n'est imposée. Chaque carte occupe un rectangle de cases
-  (`plateau: { cols, rows, guides }`, `x, y, w, h` sur chaque carte). En édition : déplacer, tirer les quatre bords, ajouter,
+  (`plateau: { cols, rows, guides }`, `x, y, w, h` sur chaque carte). En édition : déplacer, tirer les quatre bords et les quatre coins, ajouter,
   retirer, au clavier aussi ; agrandir une carte prend les cases libres, pousse puis rétrécit ses voisines jusqu'à leur
   minimum, en cascade ; déposer une carte fait de la place (`placeCard`) sous une copie qui suit le pointeur. Colonnes
   repères 1 à 5 et Égaliser, où les bords s'aimantent. L'en-tête devient quatre blocs (logo, desks, recherche et réglages,
@@ -167,10 +170,15 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   Une carte qui réunit plusieurs services n'a pas de lien, sauf la lecture en cours, où le nom de chaque source mène à elle
   (`origins`). Chaque socle de Services mène à son gestionnaire, par sa flèche ↗ seule. L'adresse est `href` de la source, sinon
   `url` (`openAddress`). À venir, avec le navigateur intégré : la lightbox.
+- **Notes** — Une carte, un fichier Markdown (`options.file`, `notes.md` par défaut) dans `config/notes/`, hors du YAML et hors
+  git. `notes.dir` pointe ailleurs : un coffre Obsidian monté dans le conteneur, ou tout dossier de `.md`, sans rien imposer.
+  Le fichier est lu à chaque relevé, écrit d'un coup ; une version plus récente n'est jamais écrasée sans le dire. L'API n'accepte
+  que les fichiers nommés par une carte : le reste du coffre lui reste fermé.
 - **Après P3** — Vrai terminal (xterm.js, SSH côté serveur) : widget à part, désactivé par
   défaut, cibles déclarées en config, clés côté serveur, authentification obligatoire.
 - **P4** — Fond rétro refait façon wallpaper synthwave (fait). Wallpaper PREEMDESK (fond « logo », fait).
-  Version mobile alignée (fait : en-tête, cibles tactiles, vues dans l'étiquette, voir `docs/design-system.md`).
+  Version mobile alignée (fait : en-tête, cibles tactiles, vues dans l'étiquette, voir `docs/design-system.md`). Au doigt, un
+  premier tap active une carte : son contenu ne répond qu'ensuite, et ses textes trop longs défilent.
 - **Avant P5** — Audit de rapidité et de consommation (CPU, mémoire, réseau), desktop et mobile,
   y compris sur petite machine (type Raspberry Pi), serveur comme navigateur. Mode léger
   dans les réglages (`lightMode`), qui retire ce qui consomme le plus (fonds animés, halos, glitchs) : le mouvement s'arrête,
@@ -178,6 +186,7 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
 - **Finitions, quand le reste sera quasi terminé** — Designer de jolis boutons pour les fenêtres et de vrais
   logos pour les services, plus vite reconnaissables que des initiales.
 - **P5** — Publication : i18n (FR/EN), README avec captures (dont `docs/sondes.md` et ses alternatives), licence, image Docker publique.
+  Le guide d'utilisation devra expliquer comment relier la carte Notes à Obsidian ou un outil semblable (`notes.dir`, coffre monté dans le conteneur).
   Revoir aussi le nom et le vocabulaire (« preem », « choom », « netrunner » viennent de l'univers Cyberpunk) : aucun lien suggéré avec le jeu.
 
 ## Idées à creuser
@@ -209,6 +218,10 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
 - **En-tête latéral** — L'en-tête à gauche ou à droite de l'écran (`side: left | right`) : les quatre blocs empilés en
   colonne, qu'on tire de haut en bas, et le plateau qui gagne la hauteur perdue. À voir : l'onglet d'alerte et le bandeau
   de ce côté-là, et une largeur qui laisse lire l'horloge et les desks.
+- **Bibliothèque des cartes** — La rendre plus claire en mode édition, avec une courte description sous chaque nom, comme celle
+  de la carte à onglets.
+- **Desks depuis l'en-tête** — Renommer, réordonner et supprimer les desks dans un menu ouvert par le + de la barre des desks, sans
+  passer par le mode édition et son bouton DESKS.
 - **Mode kiosque** — Pour un petit écran dédié : sans boutons ni recherche, figé sur un desk ou qui les fait défiler.
   À regarder avant la publication.
 - **Police du logo** — Une police complète dans le style du logo. Tout au fond du tiroir : à reprendre quand la

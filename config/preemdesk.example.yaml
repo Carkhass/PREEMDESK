@@ -48,6 +48,13 @@ appearance:
 # Le titre d'une carte qui lit un seul service ouvre son interface, le nom d'une source celle de la lecture en cours,
 # et chaque socle de Services son gestionnaire.
 # L'adresse est `url` ; ajoute `href: https://…` à un provider si le navigateur doit passer par une autre.
+# Carte Téléchargements : `hideCategories: [cross-seed]` sur qbittorrent écarte ces catégories de la liste des terminés
+# et `doneCount: 10` choisit combien en montrer, de 1 à 20, 5 par défaut. Les deux se règlent depuis la carte, par le petit
+# menu à côté de DERNIERS TERMINÉS.
+# Carte Notes : des fichiers Markdown, dans config/notes/ par défaut. Pour les partager avec Obsidian (ou tout outil
+# qui lit un dossier de .md), monte le coffre dans le conteneur et décommente :
+# notes: { dir: /vault }
+# Chaque carte lit `options: { file: Courses.md }` (notes.md par défaut), relatif à ce dossier.
 # Gravité : ajoute `severity: critique | alerte | info` à un service ou à un provider.
 # critique déclenche l'onglet ALERTE, alerte reste dans la carte Alertes, info reste au journal.
 # Par défaut, proxmox, portainer et cloudflare sont critiques, les autres sont en alerte.

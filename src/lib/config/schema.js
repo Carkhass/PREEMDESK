@@ -1,4 +1,4 @@
-import { SOURCE_NAME } from '#lib/config/instances.js';
+import { MAX_DONE_COUNT, SOURCE_NAME } from '#lib/config/instances.js';
 import { LENSES, LINK_KINDS, NODE_KINDS } from '#lib/providers/graph.js';
 import * as v from 'valibot';
 import { CHOICES, RANGES } from '#lib/theme/appearance.js';
@@ -264,6 +264,13 @@ const Layout = v.pipe(
 );
 
 /** Les services que Preemdesk sait lire, et ce que chacun demande. */
+const DoneCount = v.pipe(
+	v.number(),
+	v.integer(),
+	v.minValue(1),
+	v.maxValue(MAX_DONE_COUNT, `au plus ${MAX_DONE_COUNT}`)
+);
+
 const PROVIDER_SCHEMAS = {
 	proxmox: Proxmox,
 	// Unraid 7.2 et plus : son API GraphQL, avec une clé au rôle Viewer.
@@ -281,7 +288,13 @@ const PROVIDER_SCHEMAS = {
 	audiobookshelf: KeyedService,
 	tautulli: KeyedService,
 	jellyfin: KeyedService,
-	qbittorrent: LoginService,
+	qbittorrent: v.object({
+		...LoginService.entries,
+		// Catégories écartées de la liste des terminés (les doublons de cross-seed, par exemple).
+		hideCategories: v.optional(v.array(v.string())),
+		// Combien de derniers terminés montre la carte.
+		doneCount: v.optional(DoneCount)
+	}),
 	adguard: LoginService,
 	// `key` : le mot de passe d'application de Pi-hole.
 	pihole: KeyedService,
@@ -332,6 +345,8 @@ export const ConfigSchema = v.object({
 	),
 	locale: v.optional(v.string(), 'fr-FR'),
 	appearance: v.optional(Appearance, {}),
+	// Les notes : un dossier de fichiers Markdown, à côté de la config ou ailleurs (un coffre Obsidian).
+	notes: v.optional(v.object({ dir: v.optional(v.pipe(v.string(), v.nonEmpty())) })),
 	// Une source par service sous son nom, ou plusieurs sous des noms choisis avec `kind` (voir instances.js).
 	providers: v.optional(
 		v.pipe(
@@ -510,6 +525,16 @@ export const EditsSchema = v.object({
 			sources: v.pipe(v.array(v.pipe(v.string(), v.regex(SOURCE_NAME))), v.maxLength(20)),
 			// La disposition d'un autre écran (`screens`), à partir de 1 ; absent : la principale.
 			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
+		})
+	),
+	// Le réglage des derniers terminés de la carte Téléchargements : catégories écartées, nombre.
+	downloadsDone: v.optional(
+		v.object({
+			source: v.pipe(v.string(), v.regex(SOURCE_NAME)),
+			categories: v.optional(
+				v.pipe(v.array(v.pipe(v.string(), v.maxLength(120))), v.maxLength(200))
+			),
+			count: v.optional(DoneCount)
 		})
 	),
 	unwatched: v.optional(v.pipe(v.array(v.pipe(v.string(), v.nonEmpty(), v.maxLength(120))), v.maxLength(200))),

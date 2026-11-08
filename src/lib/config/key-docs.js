@@ -62,6 +62,10 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		"Les sources de données, appelées par le serveur. Le nom d'une source est celui d'un service (proxmox, sonarr…), ou un nom libre avec kind pour en déclarer plusieurs. Une clé s'écrit ${NOM_VARIABLE} et sa valeur va dans .env.",
 	'providers.*.kind':
 		'Le service de cette source : facultatif quand la source porte son nom, obligatoire sous un nom libre (pve-garage: { kind: proxmox, … }).',
+	notes:
+		"Où vivent les notes : des fichiers Markdown ordinaires, que rien n'oblige à relier à autre chose.",
+	'notes.dir':
+		"Dossier des notes. Un coffre Obsidian, monté dans le conteneur, les rend communes aux deux. Relatif : à partir du dossier de la config. Défaut : notes, à côté de la config.",
 	'providers.*.url': 'Adresse de la source, avec http:// ou https:// et le port.',
 	'providers.*.key': "Clé d'API, en référence ${NOM_VARIABLE} vers .env.",
 	'providers.*.login': 'Identifiants au format utilisateur!motdepasse, en référence ${NOM_VARIABLE} vers .env.',
@@ -73,6 +77,10 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'providers.proxmox': 'Nœud, invités, stockage et charge. Un jeton en lecture seule suffit (rôle PVEAuditor).',
 	'providers.proxmox.node': 'Nom du nœud Proxmox à afficher.',
 	'providers.proxmox.token': 'Jeton au format utilisateur@pam!nom=valeur, en référence ${PVE_TOKEN} vers .env.',
+	'providers.qbittorrent.hideCategories':
+		"Catégories écartées de la liste des terminés de la carte Téléchargements, par exemple celle de cross-seed. Réglable depuis la carte. Absente : toutes.",
+	'providers.qbittorrent.doneCount':
+		'Combien de derniers terminés montre la carte Téléchargements, de 1 à 20. Réglable depuis la carte. 5 par défaut.',
 	'providers.proxmox.storages': 'Volumes à afficher dans la carte Stockage. Absent : tous.',
 	'providers.unraid':
 		'NAS et hyperviseur Unraid (7.2 et plus) : array, disques, VM et conteneurs. key : une clé au rôle Viewer.',
@@ -185,6 +193,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.widgets.*.options': 'Réglages propres au type de carte.',
 	'layout.widgets.*.sources':
 		'Les sources que lit la carte, par leur nom sous providers. Absent : la première de chaque service. Une carte nœud, invités ou stockage lit un seul hyperviseur ou NAS (Proxmox ou Unraid : sources: [unraid]) ; deux cartes du même type peuvent lire deux sources différentes. Hors du mode édition, le nom de la source dans le titre de la carte ouvre la liste des sources possibles et écrit ce choix ici.',
+	'layout.widgets.*.options.file':
+		"Notes : le fichier Markdown de la carte, relatif au dossier des notes (Courses.md, Projets/Maison.md). notes.md par défaut.",
 	'layout.widgets.*.options.stalledTorrentDays': 'Alertes : un torrent bloqué depuis plus de N jours est signalé. 30 par défaut.',
 	'layout.widgets.*.options.diskPercent': 'Alertes : un disque plein au-delà de ce % est signalé. 90 par défaut.',
 	'layout.widgets.*.options.diskCriticalPercent': "Alertes : au-delà de ce %, l'alerte devient critique. 97 par défaut.",

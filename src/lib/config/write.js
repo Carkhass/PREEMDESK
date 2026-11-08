@@ -1,6 +1,6 @@
 import { parseDocument, isMap, isScalar, isSeq } from 'yaml';
 import { FIRST_DESK_ID, FIRST_DESK_NAME } from '#lib/widgets/types.js';
-import { dataKey } from './instances.js';
+import { DEFAULT_DONE_COUNT, dataKey } from './instances.js';
 
 /**
  * Modifications que l'interface a le droit de demander. Rien d'autre n'est écrit : ni les sources,
@@ -23,6 +23,7 @@ import { dataKey } from './instances.js';
  *   switchedOff?: string[],
  *   topology?: { nodes: Record<string, any>[], links: Record<string, any>[] },
  *   cardSources?: CardSourcesEdit,
+ *   downloadsDone?: { source: string, categories?: string[], count?: number },
  *   severities?: { services?: Record<string, string>, providers?: Record<string, string> }
  * }} ConfigEdits
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, type: string, sources: string[], screen?: number }} CardSourcesEdit
@@ -233,6 +234,23 @@ function writeCardSources(doc, { desk, layout, index, type, sources, screen }) {
 }
 
 /**
+ * Les derniers terminés de la carte Téléchargements, réglés sur la source qu'elle lit. Seul ce qui
+ * s'écarte du défaut s'écrit.
+ * @param {import('yaml').Document} doc
+ * @param {{ source: string, categories?: string[], count?: number }} edit
+ */
+function writeDownloadsDone(doc, { source, categories, count }) {
+	const provider = doc.getIn(['providers', source], true);
+	if (!isMap(provider) || String(provider.get('kind') ?? source) !== 'qbittorrent') {
+		throw new EditRefused('Cette source n’existe plus dans le fichier.');
+	}
+	if (categories?.length) provider.set('hideCategories', doc.createNode(categories, { flow: true }));
+	else if (categories) provider.delete('hideCategories');
+	if (count === DEFAULT_DONE_COUNT) provider.delete('doneCount');
+	else if (count) provider.set('doneCount', count);
+}
+
+/**
  * Ajoute à une liste de la topologie ce qu'elle n'a pas encore, sans toucher à ce qui s'y trouve.
  * @param {import('yaml').Document} doc
  * @param {string} name
@@ -307,6 +325,7 @@ export function applyEdits(text, edits) {
 
 	if (serviceOrder) writeServiceOrder(doc, serviceOrder);
 	if (edits.cardSources) writeCardSources(doc, edits.cardSources);
+	if (edits.downloadsDone) writeDownloadsDone(doc, edits.downloadsDone);
 
 	for (const field of /** @type {const} */ (['unwatched', 'switchedOff'])) {
 		const ids = edits[field];

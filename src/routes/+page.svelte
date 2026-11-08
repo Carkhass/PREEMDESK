@@ -1,6 +1,6 @@
 <script>
 	import { onMount, setContext, tick, untrack } from 'svelte';
-	import { TOPOLOGY_DETECT } from '#lib/ui/panel-context.js';
+	import { CONFIG_EDITS, TOPOLOGY_DETECT } from '#lib/ui/panel-context.js';
 	import { version } from '../../package.json';
 	import { goto, invalidateAll, replaceState } from '$app/navigation';
 	import { glitchCard } from '#lib/fx/glitch.js';
@@ -30,6 +30,7 @@
 		evenGuides,
 		moveCard as plateauMoveCard,
 		moveEdge as plateauMoveEdge,
+		moveEdges as plateauMoveEdges,
 		onPlateau,
 		pickVariant,
 		placeCard,
@@ -366,6 +367,34 @@
 	let serviceOrderDraft = $state(null);
 	/** Les tuiles de la carte Services s'attrapent. Le reste du desk ne bouge pas. */
 	let arrangingServices = $state(false);
+	/** La carte activée au doigt ; `null` sans carte active. @type {string | null} */
+	let touchedKey = $state(null);
+	$effect(() => {
+		// Une carte d'un autre desk peut porter la même clé : changer de desk la désactive.
+		void current;
+		touchedKey = null;
+	});
+
+	/**
+	 * Au doigt, le premier tap active la carte sans toucher à ce qu'elle contient : un tap maladroit en
+	 * faisant défiler n'ouvre rien, et la carte active lance ses défilements. Le clavier passe toujours.
+	 * @param {MouseEvent} event
+	 * @param {string} key
+	 */
+	function touchCard(event, key) {
+		if (editing || arrangingServices || event.detail === 0 || key === touchedKey) return;
+		if (!matchMedia('(hover: none)').matches) return;
+		event.preventDefault();
+		event.stopPropagation();
+		touchedKey = key;
+	}
+
+	/** Un tap hors de la carte active la désactive. @param {MouseEvent} event */
+	function leaveTouchedCard(event) {
+		if (touchedKey === null) return;
+		const card = /** @type {Element} */ (event.target).closest?.('[data-slot]');
+		if (/** @type {HTMLElement | null} */ (card)?.dataset.key !== touchedKey) touchedKey = null;
+	}
 	let savingServiceOrder = $state(false);
 	let arrangeMessage = $state('');
 	let configErrorsHidden = $state(false);
@@ -460,6 +489,17 @@
 	let plateauBox = $state({ width: 0, height: 0, rem: 16 });
 	let windowWidth = $state(0);
 	// La carte Topologie propose la détection quand le YAML peut s'écrire.
+	setContext(CONFIG_EDITS, {
+		get enabled() {
+			return data.edit.enabled;
+		},
+		/** @param {Record<string, unknown>} edits */
+		save: async (edits) => {
+			const problem = await postEdits(edits);
+			if (!problem) await invalidateAll();
+			return problem;
+		}
+	});
 	setContext(TOPOLOGY_DETECT, {
 		get enabled() {
 			return data.edit.enabled;
@@ -1138,12 +1178,12 @@
 	}
 
 	/**
-	 * Tire un bord de carte : la carte prend les cases libres, puis pousse et rétrécit ses voisines.
+	 * Tire un bord ou un coin de carte : la carte prend les cases libres, puis pousse et rétrécit ses voisines.
 	 * @param {PointerEvent} event
 	 * @param {number} index
-	 * @param {'left' | 'right' | 'top' | 'bottom'} edge
+	 * @param {('left' | 'right' | 'top' | 'bottom')[]} edges Un bord, ou les deux d'un coin.
 	 */
-	function dragPlateauEdge(event, index, edge) {
+	function dragPlateauEdges(event, index, edges) {
 		const frame = plateauFrame();
 		if (!frame) return;
 		event.preventDefault();
@@ -1151,8 +1191,7 @@
 		const original = cardsOf(draft[scope].widgets);
 		const base = original[index];
 		const title = titleOf(base.type);
-		const horizontal = edge === 'left' || edge === 'right';
-		const line =
+		const lineOf = (/** @type {'left' | 'right' | 'top' | 'bottom'} */ edge) =>
 			edge === 'left'
 				? base.x
 				: edge === 'right'
@@ -1164,15 +1203,19 @@
 		holdGesture();
 		const move = (/** @type {PointerEvent} */ moved) => {
 			const now = cellAt(moved, frame);
-			let to = line + Math.round(horizontal ? now.x - start.x : now.y - start.y);
-			if (horizontal) to = snapToGuide(to, frame.guides);
-			const shift = to - line;
-			const delta = edge === 'left' || edge === 'top' ? -shift : shift;
-			const result = plateauMoveEdge(original, index, edge, delta, frame.grid);
+			const moves = edges.map((edge) => {
+				const horizontal = edge === 'left' || edge === 'right';
+				const line = lineOf(edge);
+				let to = line + Math.round(horizontal ? now.x - start.x : now.y - start.y);
+				if (horizontal) to = snapToGuide(to, frame.guides);
+				const shift = to - line;
+				return { edge, delta: edge === 'left' || edge === 'top' ? -shift : shift };
+			});
+			const result = plateauMoveEdges(original, index, moves, frame.grid);
 			draft[scope] = { ...draft[scope], widgets: widgetsOf(result.cards) };
 			const card = result.cards[index];
 			editMessage = result.limited
-				? `${title} : ${limitReason(card, edge, frame.grid, delta < 0)}`
+				? `${title} : ${limitReason(card, result.limited.edge, frame.grid, result.limited.delta < 0)}`
 				: `${title} : ${card.w} × ${card.h} cases`;
 		};
 		const stop = () => {
@@ -1707,6 +1750,8 @@
 		class:frozen={frozenFor(slot.dataKey)}
 		class:fill
 		class:placeholder={slot.key === draggingKey}
+		class:touched={active && slot.key === touchedKey}
+		onclickcapture={(event) => touchCard(event, slot.key)}
 		class:sized={slot.height}
 		style="--order:{slot.order};--grow:{slot.grow};--h:{slot.height ?? 0}"
 		data-slot={slot.index}
@@ -1746,7 +1791,7 @@
 				w={slot.w}
 				h={slot.h}
 				ondrag={(event) => dragPlateauCard(event, slot.index)}
-				onedge={(event, edge) => dragPlateauEdge(event, slot.index, edge)}
+				onedge={(event, edges) => dragPlateauEdges(event, slot.index, edges)}
 				onmove={(dx, dy) => nudgePlateau(slot.index, dx, dy)}
 				onresize={(edge, delta) => resizePlateau(slot.index, edge, delta)}
 				onremove={() => removeFromPlateau(slot.index)}
@@ -1758,7 +1803,7 @@
 	</div>
 {/snippet}
 
-<svelte:window onkeydown={onDeskKey} bind:innerWidth={windowWidth} />
+<svelte:window onkeydown={onDeskKey} onclick={leaveTouchedCard} bind:innerWidth={windowWidth} />
 
 <div
 	bind:this={root}
@@ -2082,6 +2127,10 @@
 	/* Carte figée : l'information reste lisible, mais ne se fait plus passer pour du direct. */
 	.slot {
 		position: relative;
+	}
+	/* La carte activée au doigt : son liseré prend l'accent. */
+	.slot.touched :global(.cw-panel) {
+		--color-line: var(--acc);
 	}
 	.slot.frozen :global(section) {
 		filter: grayscale(0.9);

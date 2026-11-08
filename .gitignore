@@ -13,3 +13,4 @@ config/*.tmp
 docs/homelab.md
 docs/local/
 config/wallpapers/
+config/notes/

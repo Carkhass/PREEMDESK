@@ -13,5 +13,12 @@ export const BARE_PANEL = Symbol('panneau sans étiquette');
  */
 export const CARD_SOURCE = Symbol('source de la carte');
 
+/**
+ * Clé de contexte : écrire une modification du YAML depuis une carte, puis relire la page.
+ * `save` rend le message d'erreur, ou `null`.
+ * @typedef {{ enabled: boolean, save: (edits: Record<string, unknown>) => Promise<string | null> }} ConfigEdits
+ */
+export const CONFIG_EDITS = Symbol('écriture de la config');
+
 /** Clé de contexte : la page offre la détection de la topologie quand elle peut écrire le YAML. */
 export const TOPOLOGY_DETECT = Symbol('détection de la topologie');

@@ -36,8 +36,12 @@
 <!-- Le type de carte et sa source ; le nom de la machine vient juste dessous. -->
 <Panel tag="HYPERVISEUR" source={data?.source} {status} hasData={!!data} class="node-card">
 	{#snippet aside()}
-		<span class="flex items-center gap-1.5 font-mono text-[.7rem] text-green">
-			<span class="cw-dot"></span>{source === 'mock' ? 'DÉMO' : 'ONLINE'} · {data.uptime}
+		<!-- L'état et sa durée l'un sous l'autre : la mention tient à côté de l'étiquette. -->
+		<span class="online font-mono text-[.7rem] text-green">
+			<span class="flex items-center gap-1.5">
+				<span class="cw-dot"></span>{source === 'mock' ? 'DÉMO' : 'ONLINE'}
+			</span>
+			<span>{data.uptime}</span>
 		</span>
 	{/snippet}
 
@@ -126,6 +130,13 @@
 </Panel>
 
 <style>
+	.online {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		line-height: 1.1;
+		white-space: nowrap;
+	}
 	/* Taille relative à l'anneau, qui est son conteneur : elle tient dedans à toutes les tailles. */
 	.gauge-detail {
 		margin-top: 0.1rem;

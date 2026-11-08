@@ -5,7 +5,7 @@
 
 	/**
 	 * Commandes d'une carte du plateau en mode édition. Elles la recouvrent : on l'attrape partout hors
-	 * de ses boutons pour la déplacer, et chacun de ses quatre bords se tire. Au clavier, sur la poignée :
+	 * de ses boutons pour la déplacer ; chacun de ses quatre bords et de ses quatre coins se tire. Au clavier, sur la poignée :
 	 * les flèches la déplacent, Maj + flèches tirent les bords droit et bas, Alt + Maj + flèches les bords
 	 * gauche et haut, Suppr la retire.
 	 * @type {{
@@ -14,7 +14,7 @@
 	 *   w: number,
 	 *   h: number,
 	 *   ondrag: (event: PointerEvent) => void,
-	 *   onedge: (event: PointerEvent, edge: 'left' | 'right' | 'top' | 'bottom') => void,
+	 *   onedge: (event: PointerEvent, edges: ('left' | 'right' | 'top' | 'bottom')[]) => void,
 	 *   onmove: (dx: number, dy: number) => void,
 	 *   onresize: (edge: 'left' | 'right' | 'top' | 'bottom', delta: number) => void,
 	 *   onremove: () => void,
@@ -50,6 +50,14 @@
 	/** @type {('left' | 'right' | 'top' | 'bottom')[]} */
 	const EDGES = ['left', 'right', 'top', 'bottom'];
 
+	/** Un coin tire deux bords à la fois : la largeur et la hauteur. @type {['left' | 'right', 'top' | 'bottom'][]} */
+	const CORNERS = [
+		['left', 'top'],
+		['right', 'top'],
+		['left', 'bottom'],
+		['right', 'bottom']
+	];
+
 	/** @type {Record<string, [number, number]>} */
 	const ARROWS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 
@@ -77,7 +85,7 @@
 	/** @param {PointerEvent} event */
 	function grab(event) {
 		const target = /** @type {Element} */ (event.target);
-		if (target.closest('.command, .edge')) return;
+		if (target.closest('.command, .edge, .corner')) return;
 		ondrag(event);
 	}
 </script>
@@ -130,7 +138,15 @@
 			class="edge {edge}"
 			role="presentation"
 			title="Tirer le bord"
-			onpointerdown={(event) => onedge(event, edge)}
+			onpointerdown={(event) => onedge(event, [edge])}
+		></div>
+	{/each}
+	{#each CORNERS as [side, end] (`${side}-${end}`)}
+		<div
+			class="corner {side} {end}"
+			role="presentation"
+			title="Tirer le coin"
+			onpointerdown={(event) => onedge(event, [side, end])}
 		></div>
 	{/each}
 </div>
@@ -301,5 +317,68 @@
 	.edge:hover::after {
 		background: #fff;
 		box-shadow: 0 0 0.6rem #fff;
+	}
+	/* Les quatre coins : dans l'angle laissé libre par les bords, au-dessus des boutons voisins. */
+	.corner {
+		position: absolute;
+		z-index: 3;
+		width: 0.75rem;
+		height: 0.75rem;
+		touch-action: none;
+	}
+	.corner.left {
+		left: 0;
+	}
+	.corner.right {
+		right: 0;
+	}
+	.corner.top {
+		top: 0;
+	}
+	.corner.bottom {
+		bottom: 0;
+	}
+	.corner.left.top,
+	.corner.right.bottom {
+		cursor: nwse-resize;
+	}
+	.corner.right.top,
+	.corner.left.bottom {
+		cursor: nesw-resize;
+	}
+	/* Un angle dessiné, comme les traits des bords. */
+	.corner::after {
+		content: '';
+		position: absolute;
+		width: 0.55rem;
+		height: 0.55rem;
+		border: 0 solid var(--color-bright);
+	}
+	.corner.left::after {
+		left: 0.15rem;
+		border-left-width: 0.2rem;
+	}
+	.corner.right::after {
+		right: 0.15rem;
+		border-right-width: 0.2rem;
+	}
+	.corner.top::after {
+		top: 0.15rem;
+		border-top-width: 0.2rem;
+	}
+	.corner.bottom::after {
+		bottom: 0.15rem;
+		border-bottom-width: 0.2rem;
+	}
+	.corner:hover::after {
+		border-color: #fff;
+		filter: drop-shadow(0 0 0.3rem #fff);
+	}
+	/* Au doigt, les coins du bas s'élargissent : ceux du haut laissent leurs boutons accessibles. */
+	@media (pointer: coarse) {
+		.corner.bottom {
+			width: 1.75rem;
+			height: 1.75rem;
+		}
 	}
 </style>

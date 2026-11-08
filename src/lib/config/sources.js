@@ -124,6 +124,12 @@ export const SOURCES = [
 		group: 'Médias',
 		help: 'Torrents, et ceux qui sont bloqués.',
 		fields: [
+			{
+				key: 'hideCategories',
+				label: 'Catégories masquées des terminés',
+				kind: 'list',
+				help: 'Se règle aussi depuis la carte Téléchargements.'
+			},
 			{ key: 'url', label: 'Adresse', kind: 'url', required: true },
 			{
 				key: 'login',

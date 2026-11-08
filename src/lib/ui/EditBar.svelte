@@ -422,6 +422,11 @@
 		font-size: 0.72rem;
 		letter-spacing: 0.16em;
 	}
+	/* Dans la liste qui défile, un cadre posé à l'extérieur du champ serait coupé à gauche. */
+	input[type='text']:focus-visible,
+	select:focus-visible {
+		outline-offset: -2px;
+	}
 	input[type='text'] {
 		min-height: var(--hit);
 		padding: 0 0.5rem;

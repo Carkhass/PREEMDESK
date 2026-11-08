@@ -287,6 +287,46 @@ const DATA = {
 			{ title: 'Documentaire', user: 'alice', at: Math.floor(Date.now() / 1000) - 180000 }
 		]
 	},
+	downloads: {
+		source: 'demo',
+		down: 12400000,
+		up: 830000,
+		activeCount: 2,
+		stalledCount: 2,
+		stalledDays: 30,
+		active: [
+			{
+				id: 'a',
+				name: 'Distribution.Linux.Stable.amd64.iso',
+				progress: 0.62,
+				speed: 9800000,
+				eta: 840
+			},
+			{ id: 'b', name: 'Documentaire.Espace.2160p', progress: 0.14, speed: 2600000, eta: null }
+		],
+		stalled: [
+			{
+				id: 'c',
+				name: 'Archive.Rare.Sans.Sources',
+				progress: 0.41,
+				agoMs: 8100000000,
+				old: true,
+				broken: false
+			},
+			{
+				id: 'd',
+				name: 'Série.Ancienne.S01',
+				progress: 0.88,
+				agoMs: 259200000,
+				old: false,
+				broken: false
+			}
+		],
+		done: [
+			{ id: 'e', name: 'Film.Du.Week-end.1080p', size: 4200000000, agoMs: 5400000 },
+			{ id: 'f', name: 'Album.Studio.FLAC', size: 620000000, agoMs: 86400000 }
+		]
+	},
 	cameras: {
 		cams: [{ name: 'CAM-01' }, { name: 'CAM-02' }]
 	},
