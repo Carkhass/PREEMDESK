@@ -142,7 +142,9 @@ rien (AGRANDIR, ORDRE, durée d'un graphique) gardent le filet de `cw-card-actio
 ## Grille
 
 **Plateau (en cours).** La surface de l'écran se découpe en cases de 1,5 rem, écart compris : un écran plus grand en compte plus,
-et aucune taille n'est imposée. Chaque carte occupe un rectangle de cases ; en édition, on la déplace par son étiquette et on tire
+et aucune taille n'est imposée. Un desk peut avoir une disposition par taille d'écran (`screens`) : chaque écran prend la plus
+proche de la sienne, mise à l'échelle. Sous 1180 px, le plateau s'affiche si cette disposition y tient sans passer sous les
+minimums ; sinon, la pile qui défile. En kiosque (`?kiosk=1`), ni en-tête ni bandeau : le plateau prend tout l'écran. Chaque carte occupe un rectangle de cases ; en édition, on la déplace par son étiquette et on tire
 ses quatre bords. Agrandir une carte prend d'abord les cases libres, puis pousse ses voisines, puis les rétrécit jusqu'à leur
 minimum (`CARD_SIZES`), en cascade ; réduire une carte rend sa place à la voisine collée à elle. Les colonnes repères (1 à 5,
 ÉGALISER) aimantent les bords à une case près, et le logo s'aligne sur le premier. Déposer une carte sur d'autres leur fait

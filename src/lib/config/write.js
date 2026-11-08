@@ -7,7 +7,8 @@ import { dataKey } from './instances.js';
  * ni leurs adresses, ni leurs clés.
  * @typedef {{ type: string, id?: string, tabs?: string[], col?: number, row?: 'bottom', span?: number, grow?: number, height?: number, beside?: boolean, x?: number, y?: number, w?: number, h?: number, sources?: string[] }} EditedWidget
  * @typedef {{ cols: number, rows: number, guides?: number[] }} EditedPlateau
- * @typedef {{ name?: string, columns?: string[], plateau?: EditedPlateau, widgets: EditedWidget[] }} EditedLayout
+ * @typedef {{ plateau: EditedPlateau, widgets: EditedWidget[] }} EditedScreen
+ * @typedef {{ name?: string, columns?: string[], plateau?: EditedPlateau, widgets: EditedWidget[], screens?: EditedScreen[] }} EditedLayout
  * @typedef {{
  *   layouts?: {
  *     desktop?: EditedLayout,
@@ -24,7 +25,7 @@ import { dataKey } from './instances.js';
  *   cardSources?: CardSourcesEdit,
  *   severities?: { services?: Record<string, string>, providers?: Record<string, string> }
  * }} ConfigEdits
- * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, type: string, sources: string[] }} CardSourcesEdit
+ * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, type: string, sources: string[], screen?: number }} CardSourcesEdit
  */
 
 /** Une modification qui ne s'applique plus au fichier tel qu'il est : rien n'est écrit. */
@@ -48,8 +49,10 @@ const widgetKey = (type, id, sources) => (id ? `${type}|${id}` : dataKey(type, s
  * @param {import('yaml').Document} doc
  * @param {(string | number)[]} path
  * @param {EditedLayout} layout
+ * @param {Map<string, any>} [fallback] Cartes d'une autre disposition du même desk : une carte qui
+ *   n'existe pas encore ici en reprend les réglages (`options`, `refresh`).
  */
-function writeLayout(doc, path, layout) {
+function writeLayout(doc, path, layout, fallback = new Map()) {
 	if (layout.name && (layout.name !== FIRST_DESK_NAME || doc.hasIn([...path, 'name']))) {
 		doc.setIn([...path, 'name'], layout.name);
 	}
@@ -93,8 +96,12 @@ function writeLayout(doc, path, layout) {
 	}
 	const items = layout.widgets.map((widget) => {
 		const key = widgetKey(widget.type, widget.id, widget.sources);
+		const borrowed = fallback.get(key);
 		const node = /** @type {any} */ (
-			existing.get(key) ?? doc.createNode({ type: widget.type }, { flow: true })
+			existing.get(key) ??
+				(borrowed
+					? doc.createNode(borrowed.toJSON(), { flow: true })
+					: doc.createNode({ type: widget.type }, { flow: true }))
 		);
 		// Ancien réglage du bloc central : il n'a plus de sens.
 		node.delete('center');
@@ -119,6 +126,30 @@ function writeLayout(doc, path, layout) {
 		seq.items = items;
 		doc.setIn([...path, 'widgets'], seq);
 	}
+	if (layout.screens !== undefined) writeScreens(doc, path, layout.screens, existing);
+}
+
+/**
+ * Les dispositions d'une même page pour d'autres tailles d'écran. Chacune garde ses nœuds YAML d'un
+ * enregistrement à l'autre, par sa place dans la liste ; une carte nouvelle reprend les réglages de
+ * la même carte dans la disposition principale.
+ * @param {import('yaml').Document} doc
+ * @param {(string | number)[]} path
+ * @param {EditedScreen[]} screens
+ * @param {Map<string, any>} main
+ */
+function writeScreens(doc, path, screens, main) {
+	if (!screens.length) {
+		doc.deleteIn([...path, 'screens']);
+		return;
+	}
+	const current = doc.getIn([...path, 'screens'], true);
+	const kept = isSeq(current) ? current.items.slice(0, screens.length) : [];
+	while (kept.length < screens.length) kept.push(doc.createNode({ plateau: null, widgets: [] }));
+	const seq = /** @type {any} */ (doc.createNode([]));
+	seq.items = kept;
+	doc.setIn([...path, 'screens'], seq);
+	screens.forEach((screen, i) => writeLayout(doc, [...path, 'screens', i], screen, main));
 }
 
 /**
@@ -152,7 +183,12 @@ function writeDesks(doc, desks) {
 	}
 	desks.forEach((desk, i) => {
 		const path = ['layouts', 'desks', i];
-		writeLayout(doc, path, { columns: desk.columns, plateau: desk.plateau, widgets: desk.widgets });
+		writeLayout(doc, path, {
+			columns: desk.columns,
+			plateau: desk.plateau,
+			widgets: desk.widgets,
+			screens: desk.screens
+		});
 		if (desk.wide) writeLayout(doc, [...path, 'wide'], desk.wide);
 		else doc.deleteIn([...path, 'wide']);
 	});
@@ -165,7 +201,7 @@ function writeDesks(doc, desks) {
  * @param {import('yaml').Document} doc
  * @param {CardSourcesEdit} edit
  */
-function writeCardSources(doc, { desk, layout, index, type, sources }) {
+function writeCardSources(doc, { desk, layout, index, type, sources, screen }) {
 	/** @type {(string | number)[]} */
 	let path;
 	if (desk === FIRST_DESK_ID) path = ['layouts', layout];
@@ -179,6 +215,7 @@ function writeCardSources(doc, { desk, layout, index, type, sources }) {
 		if (at === -1) throw new EditRefused('Ce desk n’existe plus dans le fichier.');
 		path = ['layouts', 'desks', at, ...(layout === 'wide' ? ['wide'] : [])];
 	}
+	if (screen) path = [...path, 'screens', screen - 1];
 	const widgets = doc.getIn([...path, 'widgets'], true);
 	const card = isSeq(widgets) ? widgets.items[index] : undefined;
 	if (!isMap(card) || String(card.get('type')) !== type) {

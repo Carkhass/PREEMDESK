@@ -111,7 +111,9 @@ import {
 	moveCard as plateauMoveCard,
 	moveEdge as plateauMoveEdge,
 	placeCard as plateauPlace,
+	pickVariant as plateauPick,
 	plateauSize,
+	sameScreen as plateauSameScreen,
 	scaleCards as plateauScale
 } from '#lib/widgets/plateau.js';
 import {
@@ -4651,4 +4653,72 @@ test('en-tête : la place des chaînes s’écrit, et disparaît quand elle rede
 	const placed = applyEdits(text, { layouts: { header: { desks: 0.2, tools: null } } });
 	assert.match(placed, /header: \{ desks: 0\.2 \}/);
 	assert.doesNotMatch(applyEdits(placed, { layouts: { header: null } }), /header/);
+});
+
+test('plateau : chaque écran prend la disposition la plus proche de sa taille', () => {
+	const variants = [
+		{ plateau: { cols: 86, rows: 39 } },
+		{ plateau: { cols: 38, rows: 22 } },
+		{ plateau: { cols: 146, rows: 78 } }
+	];
+	assert.equal(plateauPick(variants, { cols: 84, rows: 40 }), 0);
+	assert.equal(plateauPick(variants, { cols: 40, rows: 20 }), 1);
+	assert.equal(plateauPick(variants, { cols: 150, rows: 80 }), 2);
+	// Une disposition en colonnes n'a pas de taille : rien à choisir, elle se convertit.
+	assert.equal(plateauPick([{}], { cols: 80, rows: 40 }), -1);
+	// À 10 % près, c'est le même écran : une fenêtre un peu plus petite ne crée rien de neuf.
+	assert.ok(plateauSameScreen({ cols: 86, rows: 39 }, { cols: 80, rows: 37 }));
+	assert.ok(!plateauSameScreen({ cols: 86, rows: 39 }, { cols: 38, rows: 22 }));
+});
+
+test('plateau : les écrans s’écrivent sous la disposition, et reprennent les réglages des cartes', () => {
+	const text = [
+		'layouts:',
+		'  desktop:',
+		'    plateau: { cols: 86, rows: 39 }',
+		'    widgets:',
+		'      - { type: alerts, options: { diskPercent: 80 }, x: 0, y: 0, w: 20, h: 10 }',
+		''
+	].join('\n');
+	const next = applyEdits(text, {
+		layouts: {
+			desktop: {
+				plateau: { cols: 86, rows: 39 },
+				widgets: [{ type: 'alerts', x: 0, y: 0, w: 20, h: 10 }],
+				screens: [
+					{
+						plateau: { cols: 38, rows: 22 },
+						widgets: [{ type: 'alerts', x: 0, y: 0, w: 38, h: 22 }]
+					}
+				]
+			}
+		}
+	});
+	assert.match(next, /screens:\n {6}- plateau: \{ cols: 38, rows: 22 \}/);
+	assert.match(next, /type: alerts, options: \{ diskPercent: 80 \}, x: 0, y: 0, w: 38, h: 22/);
+	// Le menu de source vise la carte de cet écran.
+	const sourced = applyEdits(next, {
+		cardSources: {
+			desk: 'main',
+			layout: 'desktop',
+			index: 0,
+			type: 'alerts',
+			sources: ['proxmox'],
+			screen: 1
+		}
+	});
+	const [mainPart, screenPart] = sourced.split('screens:');
+	assert.doesNotMatch(mainPart, /proxmox/);
+	assert.match(screenPart, /sources: \[ proxmox \]/);
+	// Sans écran, la liste disparaît.
+	const none = applyEdits(next, {
+		layouts: {
+			desktop: {
+				plateau: { cols: 86, rows: 39 },
+				widgets: [{ type: 'alerts', x: 0, y: 0, w: 20, h: 10 }],
+				screens: []
+			}
+		}
+	});
+	assert.doesNotMatch(none, /screens/);
 });

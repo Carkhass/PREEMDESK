@@ -63,7 +63,10 @@
 		moveCard as plateauMoveCard,
 		moveEdge as plateauMoveEdge,
 		onPlateau,
+		pickVariant,
 		placeCard,
+		fits as plateauFits,
+		sameScreen,
 		plateauSize,
 		snapToGuide,
 		widgetsOf
@@ -619,11 +622,53 @@
 	/** Le plateau : à l'essai derrière `?plateau=1`, et dès qu'un desk est enregistré en plateau. */
 	const plateauWanted = $derived(
 		Boolean(data.plateau) ||
+			Boolean(data.kiosk) ||
 			data.layouts.desks.some(
 				(/** @type {any} */ item) => item.desktop.plateau || item.wide?.plateau
 			)
 	);
-	const plateauOn = $derived(plateauWanted && windowWidth > MOBILE_MAX_WIDTH);
+	/**
+	 * Le desk affiché est-il sur le plateau ? Sur grand écran, toujours ; sur un écran étroit, seulement
+	 * si sa disposition y tient sans passer sous les minimums (sinon, la pile habituelle). En édition,
+	 * toujours : c'est là qu'on crée la disposition d'un petit écran.
+	 */
+	const plateauOn = $derived.by(() => plateauWanted && Boolean(deskViews[current]?.onBoard));
+
+	/**
+	 * La disposition de cet écran, en édition : sa taille, et de quoi la vider ou l'oublier.
+	 */
+	const screenBar = $derived.by(() => {
+		const item = editing ? parked[current] : null;
+		const layout = draft?.[scope];
+		if (!item?.variants || !layout?.plateau) return null;
+		const { cols, rows } = layout.plateau;
+		/** @type {{ label: string, onclick: () => void, pressed?: boolean }[]} */
+		const actions = [
+			{
+				label: 'VIDER',
+				onclick: () => {
+					updateDraft((current) => ({ ...current, widgets: [] }));
+					editMessage = 'Plateau vidé : ajoute les cartes voulues depuis la bibliothèque.';
+				}
+			}
+		];
+		if (typeof item.target === 'number' && item.target > 0) {
+			actions.push({
+				label: 'OUBLIER',
+				pressed: item.forget,
+				onclick: () => {
+					item.forget = !item.forget;
+					editMessage = item.forget
+						? `La disposition de cet écran (${cols} × ${rows}) sera retirée à l'enregistrement : il reprendra la plus proche.`
+						: 'La disposition de cet écran est gardée.';
+				}
+			});
+		}
+		return {
+			label: `ÉCRAN ${cols} × ${rows}${item.target === 'new' ? ' · NOUVEAU' : ''}`,
+			actions
+		};
+	});
 
 	/** Les blocs de l'en-tête, tels que le mode édition les nomme. */
 	const HEADER_BLOCKS = {
@@ -784,6 +829,66 @@
 	const isFillType = (type) => Boolean(WIDGETS[type]?.meta.fill);
 
 	/**
+	 * Ce qu'on édite d'un desk sur cet écran : la disposition de sa taille (à 10 % près) si elle existe,
+	 * sinon une nouvelle, partie de la plus proche à l'échelle, ou d'un plateau vide si celle-ci n'y
+	 * tient pas. Les dispositions enregistrées restent à part, pour l'enregistrement.
+	 * @param {any} item
+	 */
+	function editableScreen(item) {
+		const grid = /** @type {{ cols: number, rows: number }} */ (plateauGrid);
+		const { screens = [], ...main } = item.desktop;
+		const variants = [main, ...screens];
+		const nearest = pickVariant(variants, grid);
+		/** @type {number | 'new'} */
+		const target =
+			nearest === -1 ? 0 : sameScreen(variants[nearest].plateau, grid) ? nearest : 'new';
+		let desktop = toPlateauLayout(variants[Math.max(0, nearest)]);
+		if (target === 'new' && !plateauFits(cardsOf(desktop.widgets), grid)) {
+			desktop = { ...desktop, widgets: [] };
+		}
+		return {
+			...item,
+			variants,
+			target,
+			forget: false,
+			// Ce qu'on a ouvert : une disposition d'écran laissée telle quelle ne s'enregistre pas.
+			opened: JSON.stringify(placement(desktop)),
+			desktop,
+			wide: item.wide ? toPlateauLayout(item.wide) : null
+		};
+	}
+
+	/**
+	 * Ce qui s'enregistre d'un desk : sa disposition principale et ses écrans, avec celle de cet écran
+	 * remplacée, ajoutée, ou oubliée.
+	 * @param {any} item
+	 */
+	function deskPlacement(item) {
+		if (!item.variants) return placement(item.desktop);
+		let [main, ...screens] = item.variants;
+		const untouched = JSON.stringify(placement(item.desktop)) === item.opened;
+		if (item.forget && typeof item.target === 'number' && item.target > 0) {
+			screens = screens.filter(
+				(/** @type {any} */ _, /** @type {number} */ i) => i !== item.target - 1
+			);
+		} else if (untouched) {
+			// Rien de réglé sur cet écran : les dispositions enregistrées restent telles quelles.
+		} else if (item.target === 'new') screens = [...screens, item.desktop];
+		else if (item.target === 0) main = item.desktop;
+		else {
+			screens = screens.map((/** @type {any} */ screen, /** @type {number} */ i) =>
+				i === item.target - 1 ? item.desktop : screen
+			);
+		}
+		return {
+			...placement(main),
+			...(main.plateau
+				? { screens: screens.map((/** @type {any} */ screen) => placement(screen)) }
+				: {})
+		};
+	}
+
+	/**
 	 * Une disposition au format plateau, à la taille de l'écran : celle d'un plateau enregistré s'y met
 	 * à l'échelle, une disposition en colonnes y est convertie. Les réglages des cartes suivent.
 	 * @param {any} layout
@@ -811,6 +916,19 @@
 		let on = active;
 		const read = () => {
 			if (!on || !node.clientWidth) return;
+			// Sous la largeur mobile, la page n'a pas de hauteur fixe : le plateau prend ce qui reste de
+			// l'écran sous l'en-tête.
+			if (innerWidth <= MOBILE_MAX_WIDTH) {
+				// En édition, la barre pousse la page vers le bas : le plateau garde la hauteur qu'il aura
+				// sans elle, et la page défile sous la barre.
+				const bar = root ? parseFloat(getComputedStyle(root).paddingTop) || 0 : 0;
+				const top = node.getBoundingClientRect().top + scrollY - bar;
+				const height = Math.max(240, innerHeight - top - 16);
+				node.style.height = `${height}px`;
+				// Ce qui suit le plateau (marge, bandeau) ne doit pas faire défiler la page.
+				const over = document.documentElement.scrollHeight - bar - innerHeight;
+				if (over > 0) node.style.height = `${Math.max(240, height - over)}px`;
+			} else node.style.height = '';
 			const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
 			const next = { width: node.clientWidth, height: node.clientHeight, rem };
 			if (
@@ -845,15 +963,33 @@
 					? draft[scope]
 					: (scope === 'wide' && item.wide) || item.desktop
 				: (i === current && quickLayout) || (wide && item.wide) || item.desktop;
-			const layout = { ...chosen, mobile: editing ? draft.mobile : data.layouts.mobile };
+			// Hors édition, l'écran prend la disposition la plus proche de sa taille : la principale ou
+			// l'un de ses écrans.
+			const variants = [chosen, ...(chosen?.screens ?? [])];
+			const variant =
+				!editing && plateauWanted && plateauGrid
+					? Math.max(0, pickVariant(variants, plateauGrid))
+					: 0;
+			const { screens, ...picked } = variants[variant] ?? chosen;
+			const layout = { ...picked, mobile: editing ? draft.mobile : data.layouts.mobile };
 			const columns = resolveLayout(layout, appearance);
+			const plateau =
+				plateauWanted && shownGrid ? onPlateau(columns, layout, shownGrid, isFillType) : null;
+			const onBoard = Boolean(
+				plateau &&
+				(editing ||
+					windowWidth > MOBILE_MAX_WIDTH ||
+					plateauFits(plateau.cards, /** @type {{ cols: number, rows: number }} */ (shownGrid)))
+			);
 			return {
 				id: item.id,
 				name: item.name,
 				layout,
+				variant,
 				columns,
 				hasBand: columns.some((column) => column.band),
-				plateau: plateauOn && shownGrid ? onPlateau(columns, layout, shownGrid, isFillType) : null
+				plateau,
+				onBoard
 			};
 		})
 	);
@@ -891,12 +1027,14 @@
 		scrollTo(0, 0);
 		parked = copy(data.layouts.desks);
 		// Sur le plateau, chaque desk s'édite au format plateau, à la taille de cet écran.
-		if (plateauOn) {
-			parked = parked.map((/** @type {any} */ item) => ({
-				...item,
-				desktop: toPlateauLayout(item.desktop),
-				wide: item.wide ? toPlateauLayout(item.wide) : null
-			}));
+		if (plateauWanted && plateauGrid) {
+			parked = parked.map((/** @type {any} */ item) => editableScreen(item));
+			const shown = parked[Math.min(wantedDesk, parked.length - 1)];
+			if (shown.target === 'new') {
+				editMessage = shown.desktop.widgets.length
+					? `Cet écran (${plateauGrid.cols} × ${plateauGrid.rows} cases) n'a pas encore sa disposition : tu pars de la plus proche, à l'échelle. Elle s'enregistrera pour les écrans de cette taille.`
+					: `Ta disposition ne tient pas sur cet écran (${plateauGrid.cols} × ${plateauGrid.rows} cases) : tu pars d'un plateau vide. Ajoute les cartes voulues depuis la bibliothèque.`;
+			}
 		}
 		const allWidgets = parked.flatMap((/** @type {any} */ item) => item.desktop.widgets);
 		const from = parked[Math.min(wantedDesk, parked.length - 1)];
@@ -911,6 +1049,7 @@
 		severities = { services: {}, providers: {} };
 		quickLayout = null;
 		stopArranging();
+		if (editMessage.startsWith('Cet écran') || editMessage.startsWith('Ta disposition')) return;
 		editMessage = plateauOn
 			? 'Attrape une carte pour la déplacer, tire un de ses bords pour la redimensionner : ses voisines suivent.'
 			: 'Attrape une carte ; sur le bord d’une autre, elle se place à côté.';
@@ -947,7 +1086,18 @@
 			parked.map((/** @type {any} */ item) => item.id),
 			number
 		);
-		if (plateauOn) fresh.desktop = toPlateauLayout(fresh.desktop);
+		// Sur le plateau, le nouveau desk naît à la taille de cet écran, avec ce que la barre d'édition en
+		// montre (taille, VIDER) ; il n'a rien d'enregistré, il s'enregistre donc tel quel.
+		if (plateauWanted && plateauGrid) {
+			const desktop = toPlateauLayout(fresh.desktop);
+			Object.assign(fresh, {
+				desktop,
+				variants: [desktop],
+				target: 0,
+				forget: false,
+				opened: null
+			});
+		}
 		parked = [...parked, fresh];
 		await tick();
 		await goToDesk(parked.length - 1);
@@ -1745,7 +1895,8 @@
 				layout: wide && desks[current]?.wide ? 'wide' : 'desktop',
 				index: slot.index,
 				type: slot.type,
-				sources: [name]
+				sources: [name],
+				screen: deskViews[current]?.variant || undefined
 			}
 		});
 		sourceBusy = '';
@@ -1798,14 +1949,14 @@
 		const [first, ...others] = parked;
 		const error = await postEdits({
 			layouts: {
-				desktop: { ...placement(first.desktop), name: first.name },
+				desktop: { ...deskPlacement(first), name: first.name },
 				...(first.wide ? { wide: placement(first.wide) } : {}),
 				mobile: draft.mobile,
 				header: draft.header && Object.keys(draft.header).length ? draft.header : null,
 				desks: others.map((item) => ({
 					id: item.id,
 					name: item.name,
-					...placement(item.desktop),
+					...deskPlacement(item),
 					...(item.wide ? { wide: placement(item.wide) } : {})
 				}))
 			},
@@ -2026,46 +2177,49 @@
 		<a class="skip font-mono" href="#desk">Aller au tableau de bord</a>
 
 		<div class="shell" bind:this={shell}>
-			<Header
-				title={data.title}
-				brand={data.brand}
-				host={data.widgets.node?.data?.name?.toLowerCase() ?? '—'}
-				{version}
-				{demoLabel}
-				artifacts={appearance.glitches ? appearance.artifacts : 0}
-				logoGlitch={appearance.glitches ? appearance.logoGlitch : 0}
-				titleSeconds={appearance.titleSeconds}
-				badgeSeconds={appearance.badgeSeconds}
-				decodeMs={appearance.decodeMs}
-				animations={appearance.animations && !calm}
-				bind:query
-				{searchCount}
-				onsearch={openFirstMatch}
-				onedit={data.edit.enabled && !(plateauWanted && !plateauOn) ? startEditing : undefined}
-				{editing}
-				{identityWidth}
-				places={editing ? draft.header : data.layouts.header}
-				snapLines={headerSnapLines}
-				onplace={editing
-					? (block, value) => {
-							draft.header = { ...draft.header, [block]: value };
-							const name = HEADER_BLOCKS[block];
-							editMessage =
-								value === null
-									? `${name} : place automatique.`
-									: `${name} : à ${Math.round(value * 100)} % de la largeur.`;
-						}
-					: undefined}
-			>
-				{#snippet nav()}
-					<DeskNav
-						{desks}
-						{current}
-						onselect={goToDesk}
-						onadd={data.edit.enabled ? addDesk : undefined}
-					/>
-				{/snippet}
-			</Header>
+			{#if !data.kiosk}
+				<Header
+					title={data.title}
+					brand={data.brand}
+					host={data.widgets.node?.data?.name?.toLowerCase() ?? '—'}
+					{version}
+					{demoLabel}
+					artifacts={appearance.glitches ? appearance.artifacts : 0}
+					logoGlitch={appearance.glitches ? appearance.logoGlitch : 0}
+					titleSeconds={appearance.titleSeconds}
+					badgeSeconds={appearance.badgeSeconds}
+					decodeMs={appearance.decodeMs}
+					animations={appearance.animations && !calm}
+					bind:query
+					{searchCount}
+					onsearch={openFirstMatch}
+					onedit={data.edit.enabled ? startEditing : undefined}
+					editAnywhere={plateauWanted}
+					{editing}
+					{identityWidth}
+					places={editing ? draft.header : data.layouts.header}
+					snapLines={headerSnapLines}
+					onplace={editing
+						? (block, value) => {
+								draft.header = { ...draft.header, [block]: value };
+								const name = HEADER_BLOCKS[block];
+								editMessage =
+									value === null
+										? `${name} : place automatique.`
+										: `${name} : à ${Math.round(value * 100)} % de la largeur.`;
+							}
+						: undefined}
+				>
+					{#snippet nav()}
+						<DeskNav
+							{desks}
+							{current}
+							onselect={goToDesk}
+							onadd={data.edit.enabled ? addDesk : undefined}
+						/>
+					{/snippet}
+				</Header>
+			{/if}
 
 			{#if data.configErrors.length && !configErrorsHidden}
 				<div class="config-errors font-mono text-data" role="alert">
@@ -2108,7 +2262,16 @@
 								? `;--cell:${cells[view.id]}px`
 								: ''}"
 						>
-							{#if visited.includes(i) && plateauOn}
+							{#if visited.includes(i) && plateauWanted && !view.onBoard}
+								<!-- Écran étroit sans disposition à sa taille : la pile habituelle, et un plateau
+								     invisible qui garde la mesure de l'écran. -->
+								<div
+									class="plateau probe"
+									use:measurePlateau={i === current}
+									aria-hidden="true"
+								></div>
+							{/if}
+							{#if visited.includes(i) && view.onBoard}
 								<!-- Le plateau : chaque carte occupe son rectangle de cases. -->
 								<div
 									class="plateau"
@@ -2212,7 +2375,7 @@
 			</main>
 		</div>
 
-		{#if appearance.ticker}
+		{#if appearance.ticker && !data.kiosk}
 			<Ticker {...widgetProps('ticker')} />
 		{/if}
 	</div>
@@ -2273,6 +2436,7 @@
 			onrenamedesk={renameDesk}
 			onmovedesk={moveDesk}
 			onremovedesk={removeDesk}
+			screen={screenBar}
 			guides={draft?.[scope]?.plateau
 				? {
 						count: (draft[scope].plateau.guides?.length ?? 0) + 1,
@@ -2493,6 +2657,16 @@
 	.guide-handle:focus-visible {
 		outline: none;
 		background: #fff;
+	}
+	/* Le plateau qui ne sert qu'à mesurer l'écran, sous une pile : il ne se voit ni ne se touche. */
+	.plateau.probe {
+		position: absolute;
+		inset: 0 1.25rem auto;
+		visibility: hidden;
+		pointer-events: none;
+	}
+	.desk {
+		position: relative;
 	}
 	/* La carte remplit son rectangle : la hauteur en cases des colonnes ne s'applique plus. */
 	.plateau-cell > :global(.slot.sized),

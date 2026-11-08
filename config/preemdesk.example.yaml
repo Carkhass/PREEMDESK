@@ -158,6 +158,9 @@ topology:
 # Plateau (en cours, à l'essai avec ?plateau=1) : à la place de columns, plateau: { cols, rows, guides } donne la
 # surface de l'écran en cases de 1,5 rem, et chaque carte prend x, y, w, h, ex. { type: node, x: 0, y: 0, w: 16, h: 16 }.
 # Le mode édition l'écrit lui-même ; un plateau se met à l'échelle sur un écran d'une autre taille.
+# screens: [ { plateau: { cols: 38, rows: 22 }, widgets: [ { type: node, x: 0, y: 0, w: 38, h: 22 } ] } ] donne à un desk
+# en plateau une disposition pour une autre taille d'écran ; chaque écran prend la plus proche. ?kiosk=1 dans l'adresse
+# retire l'en-tête et le bandeau, pour un écran dédié.
 # layouts.header: { logo: 0, desks: 0.2, tools: 0.7, clock: 0.9 } place les blocs de l'en-tête, en part de sa largeur ;
 # en mode édition, on les tire de gauche à droite, aimantés aux bords et aux colonnes. Absent : chacun se range de lui-même.
 # Disposition par résolution. `refresh` (secondes) règle le rythme d'un widget.

@@ -29,6 +29,8 @@ export async function load({ url, cookies }) {
 		},
 		// Le plateau en cases (phase 1 du chantier), à l'essai derrière `?plateau=1`.
 		plateau: url.searchParams.get('plateau') === '1',
+		// Écran dédié (`?kiosk=1`) : ni en-tête ni bandeau, le plateau prend tout l'écran.
+		kiosk: url.searchParams.get('kiosk') === '1',
 		// Desk demandé par l'adresse, pour l'afficher dès le premier rendu.
 		deskId: url.searchParams.get('desk'),
 		// Retenu d'une visite à l'autre : le grand écran n'a pas à clignoter au chargement.

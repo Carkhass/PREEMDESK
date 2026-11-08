@@ -25,7 +25,8 @@
 	 *   identityWidth?: number,
 	 *   places?: Partial<Record<'logo' | 'desks' | 'tools' | 'clock', number | null>> | null,
 	 *   snapLines?: () => number[],
-	 *   onplace?: (block: 'logo' | 'desks' | 'tools' | 'clock', value: number | null) => void
+	 *   onplace?: (block: 'logo' | 'desks' | 'tools' | 'clock', value: number | null) => void,
+	 *   editAnywhere?: boolean
 	 * }}
 	 */
 	let {
@@ -49,7 +50,8 @@
 		identityWidth = 0,
 		places = null,
 		snapLines = () => [],
-		onplace
+		onplace,
+		editAnywhere = false
 	} = $props();
 
 	/** Un bloc aimanté se colle à un repère ou à un bord à moins de 12 px. */
@@ -549,7 +551,12 @@
 
 <!-- En édition, le logo, les desks, la recherche avec les réglages, et l'horloge deviennent des blocs
      qu'on tire de gauche à droite ; ils s'aimantent aux bords et aux colonnes repères. -->
-<header class="head flex flex-wrap items-center gap-x-4 gap-y-3" class:arranging bind:this={head}>
+<header
+	class="head flex flex-wrap items-center gap-x-4 gap-y-3"
+	class:arranging
+	class:edit-anywhere={editAnywhere}
+	bind:this={head}
+>
 	<div
 		class="identity head-block relative"
 		class:moving={moving === 'logo'}
@@ -1027,8 +1034,9 @@
 		}
 	}
 	@media (max-width: 1180px) {
-		/* Sous cette largeur, les colonnes s'empilent : la disposition se règle depuis un écran large. */
-		.edit {
+		/* Sous cette largeur, les colonnes s'empilent : la disposition se règle depuis un écran large.
+		   Sur le plateau, chaque écran peut régler la sienne : le bouton reste. */
+		.head:not(.edit-anywhere) .edit {
 			display: none;
 		}
 		/* Le soleil rétro passe derrière l'en-tête : plaque sombre pour garder le contraste. */

@@ -700,3 +700,38 @@ function trimAway(card, target) {
 	if (!options.length) return null;
 	return options.sort((a, b) => b.w * b.h - a.w * a.h)[0];
 }
+
+/**
+ * Parmi les dispositions d'un desk (la principale, puis ses écrans), celle à afficher sur cette
+ * grille : la plus proche en proportion, largeur et hauteur comptées à part. -1 si aucune n'est en
+ * plateau (une disposition en colonnes se convertit alors).
+ * @param {{ plateau?: { cols: number, rows: number } }[]} variants
+ * @param {Size} grid
+ */
+export function pickVariant(variants, grid) {
+	let best = -1;
+	let distance = Infinity;
+	variants.forEach((variant, i) => {
+		if (!variant.plateau) return;
+		const d =
+			Math.abs(Math.log(variant.plateau.cols / grid.cols)) +
+			Math.abs(Math.log(variant.plateau.rows / grid.rows));
+		if (d < distance) {
+			distance = d;
+			best = i;
+		}
+	});
+	return best;
+}
+
+/**
+ * Le même écran, à 10 % près (deux cases au moins) : redimensionner un peu la fenêtre ne crée pas une
+ * nouvelle disposition.
+ * @param {{ cols: number, rows: number }} plateau
+ * @param {Size} grid
+ */
+export function sameScreen(plateau, grid) {
+	const near = (/** @type {number} */ a, /** @type {number} */ b) =>
+		Math.abs(a - b) <= Math.max(2, b * 0.1);
+	return near(plateau.cols, grid.cols) && near(plateau.rows, grid.rows);
+}

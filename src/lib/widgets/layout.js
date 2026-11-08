@@ -37,13 +37,17 @@ export function groupRows(slots) {
 /**
  * Les desks de la config, le premier d'abord. Une config sans `desks` en a un seul.
  * @param {any} layouts `layouts` de la config
- * @returns {{ id: string, name: string, desktop: { columns?: string[], plateau?: PlateauConfig, widgets: SlotConfig[] }, wide: { columns?: string[], plateau?: PlateauConfig, widgets: SlotConfig[] } | null }[]}
+ * @returns {{ id: string, name: string, desktop: { columns?: string[], plateau?: PlateauConfig, widgets: SlotConfig[], screens?: { plateau: PlateauConfig, widgets: SlotConfig[] }[] }, wide: { columns?: string[], plateau?: PlateauConfig, widgets: SlotConfig[] } | null }[]}
  */
 export function toDesks(layouts) {
 	/** @param {any} layout */
 	const plain = (layout) =>
 		layout.plateau
-			? { plateau: layout.plateau, widgets: layout.widgets }
+			? {
+					plateau: layout.plateau,
+					widgets: layout.widgets,
+					...(layout.screens?.length ? { screens: layout.screens } : {})
+				}
 			: { columns: layout.columns, widgets: layout.widgets };
 	return [
 		{
@@ -68,7 +72,12 @@ export function toDesks(layouts) {
  * @returns {string[]}
  */
 export function placedTypes(desks, appearance) {
-	const layouts = desks.flatMap((desk) => [desk.desktop, ...(desk.wide ? [desk.wide] : [])]);
+	// Toutes les dispositions d'un desk, écrans compris : chacune peut être celle qui s'affiche.
+	const layouts = desks.flatMap((desk) => [
+		desk.desktop,
+		...(desk.desktop.screens ?? []),
+		...(desk.wide ? [desk.wide] : [])
+	]);
 	return layouts.flatMap((layout) =>
 		resolveLayout({ ...layout, mobile: [] }, appearance)
 			.flatMap((column) => [

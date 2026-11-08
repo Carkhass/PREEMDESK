@@ -26,7 +26,8 @@
 	 *   onmovedesk: (index: number, delta: -1 | 1) => void,
 	 *   onremovedesk: (index: number) => void,
 	 *   motionMs: number,
-	 *   guides?: { count: number, onchoose: (count: number) => void, onequalize: () => void } | null
+	 *   guides?: { count: number, onchoose: (count: number) => void, onequalize: () => void } | null,
+	 *   screen?: { label: string, actions: { label: string, onclick: () => void, pressed?: boolean }[] } | null
 	 * }}
 	 */
 	let {
@@ -52,7 +53,8 @@
 		onmovedesk,
 		onremovedesk,
 		motionMs,
-		guides = null
+		guides = null,
+		screen = null
 	} = $props();
 
 	const TABS = [
@@ -91,6 +93,21 @@
 			onclick={() => onscope('wide')}>GRAND ÉCRAN</button
 		>
 	</div>
+
+	{#if screen}
+		<!-- La disposition de cet écran : chaque taille d'écran peut avoir la sienne. -->
+		<div class="cw-chain" role="group" aria-label="Disposition de cet écran">
+			<span class="cmd cw-chain-item legend">{screen.label}</span>
+			{#each screen.actions as action (action.label)}
+				<button
+					type="button"
+					class="cmd cw-chain-item"
+					aria-pressed={action.pressed ?? undefined}
+					onclick={action.onclick}>{action.label}</button
+				>
+			{/each}
+		</div>
+	{/if}
 
 	{#if guides}
 		<!-- Plateau : des colonnes repères, où les bords des cartes s'aimantent ; les cartes restent libres. -->

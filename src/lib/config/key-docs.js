@@ -153,6 +153,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.id': 'Identifiant du desk : minuscules, chiffres et tirets.',
 	'layout.name': 'Nom du desk, dans le sélecteur.',
 	'layout.columns': 'Largeur de chaque colonne : en rem, ou 1fr pour partager la place restante.',
+	'layout.screens':
+		"Plateau : la même disposition pour d'autres tailles d'écran. Chaque écran prend la plus proche de la sienne, mise à l'échelle ; le mode édition crée celle de l'écran affiché. 8 au plus.",
 	'layout.plateau':
 		"Disposition en plateau, à la place de columns : la surface de l'écran en cases de 1,5 rem. Chaque carte y prend x, y, w et h.",
 	'layout.plateau.cols': "Largeur du plateau en cases, à l'écran où la disposition a été réglée. Ailleurs, elle s'y adapte à l'échelle.",
@@ -191,6 +193,15 @@ const DOCS = /** @type {Record<string, string>} */ ({
  * @param {string[]} path
  */
 export function canonical(path) {
+	const parts = layoutPath(path);
+	// Les cartes et le plateau d'un écran se décrivent comme ceux de la disposition.
+	return parts[0] === 'layout' && parts[1] === 'screens' && parts[2] === '*' && parts.length > 3
+		? ['layout', ...parts.slice(3)]
+		: parts;
+}
+
+/** @param {string[]} path */
+function layoutPath(path) {
 	const [root, which, ...rest] = path;
 	if (root !== 'layouts') return path;
 	if (which === 'desks' && rest[0] === '*') {

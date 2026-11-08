@@ -213,6 +213,16 @@ const Topology = v.pipe(
  * @param {{ columns?: string[], plateau?: unknown, widgets: { col?: number, x?: number, y?: number, w?: number, h?: number }[] }} layout
  */
 export function layoutProblem(layout) {
+	const screens = /** @type {{ plateau?: unknown, widgets: any[] }[] | undefined} */ (
+		/** @type {any} */ (layout).screens
+	);
+	if (screens?.length && !layout.plateau) return 'screens : seulement pour une disposition en plateau';
+	for (const [i, screen] of (screens ?? []).entries()) {
+		const loose = screen.widgets.findIndex(
+			(w) => w.x === undefined || w.y === undefined || w.w === undefined || w.h === undefined
+		);
+		if (loose !== -1) return `écran ${i + 1}, carte ${loose + 1} : chaque carte demande x, y, w et h`;
+	}
 	if (layout.plateau) {
 		const loose = layout.widgets.findIndex(
 			(w) => w.x === undefined || w.y === undefined || w.w === undefined || w.h === undefined
@@ -227,7 +237,11 @@ export function layoutProblem(layout) {
 const LayoutFields = {
 	columns: v.optional(v.pipe(v.array(v.string()), v.minLength(1))),
 	plateau: v.optional(Plateau),
-	widgets: v.array(Widget)
+	widgets: v.array(Widget),
+	// La même disposition pour d'autres tailles d'écran : chaque écran prend la plus proche de la sienne.
+	screens: v.optional(
+		v.pipe(v.array(v.object({ plateau: Plateau, widgets: v.array(Widget) })), v.maxLength(8))
+	)
 };
 const checkLayout = v.check(
 	(/** @type {any} */ layout) => layoutProblem(layout) === null,
@@ -352,6 +366,31 @@ export const ConfigSchema = v.object({
 });
 
 const SeverityValue = v.picklist(['critique', 'alerte', 'info']);
+const EditedWidgets = v.pipe(
+	v.array(
+		v.object({
+			type: v.picklist(WIDGET_TYPES),
+			col: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
+			x: v.optional(Cell),
+			y: v.optional(Cell),
+			w: v.optional(Cells),
+			h: v.optional(Cells),
+			row: v.optional(v.literal('bottom')),
+			span: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
+			grow: v.optional(v.pipe(v.number(), v.minValue(1), v.maxValue(10))),
+			height: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100))),
+			beside: v.optional(v.boolean()),
+			id: v.optional(DeskId),
+			tabs: v.optional(TabList),
+			// Seulement pour reconnaître la carte dans le fichier : jamais écrit.
+			sources: v.optional(
+				v.pipe(v.array(v.pipe(v.string(), v.regex(SOURCE_NAME))), v.maxLength(20))
+			)
+		})
+	),
+	v.maxLength(40)
+);
+
 const EditedLayout = v.object({
 	name: v.optional(DeskName),
 	columns: v.optional(
@@ -362,29 +401,9 @@ const EditedLayout = v.object({
 		)
 	),
 	plateau: v.optional(Plateau),
-	widgets: v.pipe(
-		v.array(
-			v.object({
-				type: v.picklist(WIDGET_TYPES),
-				col: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
-				x: v.optional(Cell),
-				y: v.optional(Cell),
-				w: v.optional(Cells),
-				h: v.optional(Cells),
-				row: v.optional(v.literal('bottom')),
-				span: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
-				grow: v.optional(v.pipe(v.number(), v.minValue(1), v.maxValue(10))),
-				height: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100))),
-				beside: v.optional(v.boolean()),
-				id: v.optional(DeskId),
-				tabs: v.optional(TabList),
-				// Seulement pour reconnaître la carte dans le fichier : jamais écrit.
-				sources: v.optional(
-					v.pipe(v.array(v.pipe(v.string(), v.regex(SOURCE_NAME))), v.maxLength(20))
-				)
-			})
-		),
-		v.maxLength(40)
+	widgets: EditedWidgets,
+	screens: v.optional(
+		v.pipe(v.array(v.object({ plateau: Plateau, widgets: EditedWidgets })), v.maxLength(8))
 	)
 });
 
@@ -472,7 +491,9 @@ export const EditsSchema = v.object({
 			layout: v.picklist(['desktop', 'wide']),
 			index: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(40)),
 			type: v.picklist(WIDGET_TYPES),
-			sources: v.pipe(v.array(v.pipe(v.string(), v.regex(SOURCE_NAME))), v.maxLength(20))
+			sources: v.pipe(v.array(v.pipe(v.string(), v.regex(SOURCE_NAME))), v.maxLength(20)),
+			// La disposition d'un autre écran (`screens`), à partir de 1 ; absent : la principale.
+			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
 		})
 	),
 	unwatched: v.optional(v.pipe(v.array(v.pipe(v.string(), v.nonEmpty(), v.maxLength(120))), v.maxLength(200))),
