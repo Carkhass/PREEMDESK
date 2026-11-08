@@ -21,6 +21,8 @@
 	let current = $state((() => url)());
 	let address = $state((() => url)());
 	let loaded = $state(false);
+	/** Change à chaque actualisation : l'iframe repart de zéro, et l'écran d'attente revient. */
+	let attempt = $state(0);
 	/** L'animation d'ouverture est finie : jusque-là, seul l'écran de connexion se montre. */
 	let booted = $state(false);
 	const shown = $derived(loaded && booted);
@@ -60,7 +62,7 @@
 	});
 
 	$effect(() => {
-		void current;
+		void [current, attempt];
 		loaded = false;
 		const timer = setTimeout(() => (loaded = true), REVEAL_MS);
 		return () => clearTimeout(timer);
@@ -114,6 +116,17 @@
 			/>
 		</form>
 		<div class="actions">
+			<button
+				type="button"
+				class="cw-card-action refresh"
+				title="Actualiser"
+				aria-label="Actualiser"
+				onclick={() => (attempt += 1)}
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<path d="M20 12a8 8 0 0 1-14 5.3L4 15M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M4 20v-5h5" />
+				</svg>
+			</button>
 			<a
 				class="cw-card-action"
 				href={current}
@@ -148,7 +161,7 @@
 				</p>
 			</div>
 		{/if}
-		{#key current}
+		{#key `${current}|${attempt}`}
 			<iframe
 				class:shown
 				title="Interface de {name}"
@@ -323,6 +336,17 @@
 	.actions a {
 		text-decoration: none;
 	}
+	.refresh {
+		padding-inline: 0.75rem;
+	}
+	.refresh svg {
+		width: 0.9rem;
+		height: 0.9rem;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2.2;
+		stroke-linecap: square;
+	}
 	.view {
 		position: relative;
 		flex: 1;
@@ -375,6 +399,9 @@
 		}
 	}
 	@media (pointer: coarse) {
+		.refresh {
+			min-width: 44px;
+		}
 		input {
 			min-height: 44px;
 			font-size: 1rem;
