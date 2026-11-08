@@ -161,7 +161,7 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   à l'affichage (`fromColumns`) et passe au plateau au premier enregistrement. `layouts.wide` n'est plus lu. Maquette
   d'origine : artifact « Plateau Preemdesk ». L'en-tête se pose en haut ou en bas (`layouts.header.side`, EN-TÊTE HAUT /
   BAS en édition) : en bas, le bandeau passe en haut et l'onglet d'alerte monte du bas ; la pile d'un écran étroit le
-  garde en haut. À venir : l'en-tête sur les côtés.
+  garde en haut.
 - **Ordre des services** — Ordre « custom » dans `services` : un crayon à côté de ce choix rend les tuiles déplaçables dans leur gestionnaire, sans passer par le mode édition ; VALIDER écrit dans le YAML (`serviceOrder`).
 - **Après P3** — Vrai terminal (xterm.js, SSH côté serveur) : widget à part, désactivé par
   défaut, cibles déclarées en config, clés côté serveur, authentification obligatoire.
@@ -206,6 +206,9 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   chargée, et le mouvement ajouterait du bruit visuel.
 - **Mode e-ink** — Pour liseuse ou écran à encre : noir et blanc franc, sans dégradé ni transparence ni animation,
   rafraîchissement lent et complet de la page. À valider sur un vrai écran.
+- **En-tête latéral** — L'en-tête à gauche ou à droite de l'écran (`side: left | right`) : les quatre blocs empilés en
+  colonne, qu'on tire de haut en bas, et le plateau qui gagne la hauteur perdue. À voir : l'onglet d'alerte et le bandeau
+  de ce côté-là, et une largeur qui laisse lire l'horloge et les desks.
 - **Mode kiosque** — Pour un petit écran dédié : sans boutons ni recherche, figé sur un desk ou qui les fait défiler.
   À regarder avant la publication.
 - **Police du logo** — Une police complète dans le style du logo. Tout au fond du tiroir : à reprendre quand la
