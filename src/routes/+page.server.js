@@ -7,7 +7,7 @@ import { DEFAULTS, parseAppearance } from '#lib/theme/appearance.js';
 import { placedTypes, toDesks } from '#lib/widgets/layout.js';
 
 /** @type {import('./$types').PageServerLoad} */
-export async function load({ url, cookies }) {
+export async function load({ url }) {
 	const { config, revision, errors } = getConfig();
 	const appearanceDefaults = { ...DEFAULTS, ...config.appearance };
 	const appearance = parseAppearance(url.searchParams, appearanceDefaults);
@@ -27,14 +27,10 @@ export async function load({ url, cookies }) {
 			mobile: config.layouts.mobile?.widgets ?? [],
 			header: config.layouts.header ?? null
 		},
-		// Le plateau en cases (phase 1 du chantier), à l'essai derrière `?plateau=1`.
-		plateau: url.searchParams.get('plateau') === '1',
 		// Écran dédié (`?kiosk=1`) : ni en-tête ni bandeau, le plateau prend tout l'écran.
 		kiosk: url.searchParams.get('kiosk') === '1',
 		// Desk demandé par l'adresse, pour l'afficher dès le premier rendu.
 		deskId: url.searchParams.get('desk'),
-		// Retenu d'une visite à l'autre : le grand écran n'a pas à clignoter au chargement.
-		wideHint: cookies.get('preemdesk-wide') === '1',
 		edit: {
 			enabled: canEditConfig(),
 			available: availableWidgets(),

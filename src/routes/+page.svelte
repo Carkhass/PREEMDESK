@@ -7,7 +7,6 @@
 	import { sourceChoices, typeOfKey } from '#lib/config/instances.js';
 	import { elapsedLabel, isFrozen } from '#lib/freshness.js';
 	import { applySearch } from '#lib/fx/search.js';
-	import { startSlotDrag } from '#lib/fx/slot-drag.js';
 	import { createMockLive } from '#lib/live.svelte.js';
 	import { appliedAppearance, cardVars, paceVars } from '#lib/theme/appearance.js';
 	import { themeVars } from '#lib/theme/themes.js';
@@ -21,40 +20,9 @@
 	import TopologyDetect from '#lib/ui/TopologyDetect.svelte';
 	import Header from '#lib/ui/Header.svelte';
 	import ServicesControls from '#lib/ui/ServicesControls.svelte';
-	import SlotEditor from '#lib/ui/SlotEditor.svelte';
 	import PlateauEditor from '#lib/ui/PlateauEditor.svelte';
-	import {
-		addColumn,
-		addWidget,
-		CELL_REM,
-		GAP_REM,
-		GRID_ROWS,
-		canSitBeside,
-		columnsMatch,
-		cycleSpan,
-		MAX_COLUMNS,
-		moveInOrder,
-		moveTab,
-		moveWidget,
-		newDesk,
-		nudgeWidget,
-		removeLastColumn,
-		removeWidget,
-		moveEdge,
-		resizeColumns,
-		setHeight,
-		toggleBeside,
-		toggleTab
-	} from '#lib/widgets/edit.js';
-	import {
-		fitSheet,
-		steadyHeight,
-		gridColumns,
-		groupRows,
-		resolveLayout,
-		slotKey,
-		visibleTypes
-	} from '#lib/widgets/layout.js';
+	import { GAP_REM, moveInOrder, moveTab, newDesk, toggleTab } from '#lib/widgets/edit.js';
+	import { fitSheet, resolveLayout, slotKey, visibleTypes } from '#lib/widgets/layout.js';
 	import { DEFAULT_TABS } from '#lib/widgets/types.js';
 	import {
 		addToPlateau,
@@ -385,19 +353,6 @@
 		if (query.trim() && first) window.open(first.href, '_blank', 'noopener,noreferrer');
 	}
 
-	/** Grand écran : à partir de cette largeur, la disposition dédiée s'applique si elle existe. */
-	let wide = $state(untrack(() => data.wideHint));
-	onMount(() => {
-		const query = matchMedia('(min-width: 2400px)');
-		const sync = () => {
-			wide = query.matches;
-			document.cookie = `preemdesk-wide=${wide ? 1 : 0}; path=/; max-age=31536000; samesite=lax`;
-		};
-		sync();
-		query.addEventListener('change', sync);
-		return () => query.removeEventListener('change', sync);
-	});
-
 	/** Brouillon du mode édition, rien n'est écrit avant ENREGISTRER. @type {any} */
 	let draft = $state(null);
 	/** Les desks en cours d'édition. Celui qui est affiché vit dans `draft`. @type {any[]} */
@@ -423,28 +378,10 @@
 	let deskElements = $state([]);
 	/** @type {HTMLElement | undefined} */
 	let shell = $state();
-	/** Côté réel d'une case de hauteur par desk, en pixels ; absent tant qu'il n'est pas mesuré. @type {Record<string, number>} */
-	let cells = $state({});
-	/** Rangées en trop d'un desk qui ne tient pas dans la grille commune ; 0 s'il tient. @type {Record<string, number>} */
-	let overflowRows = $state({});
-	/** Taille de la fenêtre à la dernière mesure : en édition, elle seule peut changer la grille. */
-	let measuredFor = '';
-	/** Largeur de la première colonne : le logo et le titre l'occupent, les desks démarrent à la deuxième. */
-	let identityWidth = $state(0);
-	/** Hauteur retenue pour ce desk à cette taille de fenêtre. @type {number | undefined} */
-	let steadyRoom;
-	let steadyFor = '';
 	const MOBILE_MAX_WIDTH = 1180;
-	const MAX_CELL_TRIES = 4;
-	const MIN_IDENTITY_REM = 16;
 	/** La machine choisie d'un clic, la même dans Topologie et dans Flux. */
 	let pickedNode = $state(/** @type {string | null} */ (null));
 	const nodePick = createNodePick((id) => (pickedNode = id));
-	/**
-	 * Jusqu'où une case peut rétrécir pour que la page tienne sans défiler : sur un écran bas (1366×768,
-	 * 1280×720), les hauteurs réglées deviennent des proportions, et chaque carte s'adapte à la sienne.
-	 */
-	const MIN_CELL_RATIO = 0.5;
 	const TABLE_MARGIN_REM = 0.75;
 
 	/**
@@ -520,96 +457,6 @@
 	/** @type {HTMLElement | undefined} */
 	let track = $state();
 
-	/**
-	 * Tous les desks partagent la même grille : GRID_ROWS rangées dans la hauteur de l'écran, et les
-	 * bords des cartes tombent en face d'une colonne à l'autre. Un desk qui ne tient pas (écrit à la main,
-	 * ou des cartes à hauteur naturelle trop hautes) voit ses cases se resserrer plutôt que la page
-	 * défiler, en secours ; le mode édition dit de combien il dépasse.
-	 */
-	function measureCell() {
-		if (!desk || !shell || !sheet || innerWidth <= MOBILE_MAX_WIDTH) return;
-		const measuring = `${currentId}|${innerWidth}x${innerHeight}`;
-		if (measuring !== steadyFor) steadyRoom = undefined;
-		steadyFor = measuring;
-		measuredFor = `${innerWidth}x${innerHeight}`;
-		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-		const scale = sheetScale();
-		// Arrondie à l'entier inférieur : une demi-case de trop ferait défiler la page d'un pixel.
-		const available = steadyHeight(
-			steadyRoom,
-			Math.floor(
-				innerHeight -
-					(desk.getBoundingClientRect().top - sheet.getBoundingClientRect().top) / scale -
-					parseFloat(getComputedStyle(shell).paddingBottom) -
-					(sheet.offsetHeight - shell.offsetHeight)
-			)
-		);
-		steadyRoom = available;
-		const gap = GAP_REM * rem;
-		const shared = (available + gap) / GRID_ROWS;
-		let next = shared;
-		// La plus grande case qui donne la page la plus basse : une colonne sans hauteur réglée ne
-		// rétrécit pas avec les cases, et les écraser ailleurs ne gagnerait rien.
-		let best = { cell: next, height: Infinity };
-		for (let tries = 0; tries < MAX_CELL_TRIES; tries += 1) {
-			desk.style.setProperty('--cell', `${next}px`);
-			const height = desk.getBoundingClientRect().height / scale;
-			if (height < best.height - 1) best = { cell: next, height };
-			if (tries === 0) {
-				overflowRows[currentId] =
-					height <= available ? 0 : Math.ceil((height - available) / shared - 0.01);
-			}
-			if (height <= available) break;
-			const floor = shared * MIN_CELL_RATIO;
-			if (next <= floor) break;
-			next = Math.max(floor, (available + gap) / Math.ceil((height + gap) / next - 0.01));
-		}
-		desk.style.setProperty('--cell', `${best.cell}px`);
-		cells[currentId] = best.cell;
-		// Mesuré depuis le desk, pas depuis l'en-tête : pendant un glissement, le desk qui arrive est encore
-		// à côté, et l'écart avec l'en-tête vaudrait toute une page.
-		const second = desk.querySelector('[data-col="2"]');
-		const room = second
-			? (second.getBoundingClientRect().left - desk.getBoundingClientRect().left) / scale -
-				parseFloat(getComputedStyle(desk).paddingLeft) -
-				rem
-			: 0;
-		// Une première colonne trop étroite ne contient pas le logo : il garde alors sa largeur. Sur le
-		// plateau, c'est le premier repère qui compte (voir plus bas).
-		if (!plateauOn) identityWidth = room >= MIN_IDENTITY_REM * rem ? room : 0;
-	}
-	$effect(() => {
-		if (!desk || !sheet) return;
-		measureCell();
-		// La fenêtre ou le contenu change de taille : la grille se recale. En édition, seule la fenêtre
-		// compte : sinon toutes les cartes changeraient de taille à chaque carte déplacée ou étirée.
-		const onChange = () => {
-			if (!untrack(() => editing) || measuredFor !== `${innerWidth}x${innerHeight}`) measureCell();
-			else checkOverflow();
-		};
-		const observer = new ResizeObserver(onChange);
-		observer.observe(desk);
-		observer.observe(sheet);
-		addEventListener('resize', onChange);
-		return () => {
-			observer.disconnect();
-			removeEventListener('resize', onChange);
-		};
-	});
-	/**
-	 * En édition, les cases ne bougent pas, mais le dépassement se recompte à chaque carte réduite ou
-	 * agrandie : le message disparaît dès que le desk tient dans la grille.
-	 */
-	function checkOverflow() {
-		if (!desk || !cells[currentId]) return;
-		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-		const gap = GAP_REM * rem;
-		const rows = Math.ceil(
-			(desk.getBoundingClientRect().height / sheetScale() + gap) / cells[currentId] - 0.01
-		);
-		overflowRows[currentId] = Math.max(0, rows - GRID_ROWS);
-	}
-
 	let plateauBox = $state({ width: 0, height: 0, rem: 16 });
 	let windowWidth = $state(0);
 	// La carte Topologie propose la détection quand le YAML peut s'écrire.
@@ -619,14 +466,11 @@
 		}
 	});
 
-	/** Le plateau : à l'essai derrière `?plateau=1`, et dès qu'un desk est enregistré en plateau. */
-	const plateauWanted = $derived(
-		Boolean(data.plateau) ||
-			Boolean(data.kiosk) ||
-			data.layouts.desks.some(
-				(/** @type {any} */ item) => item.desktop.plateau || item.wide?.plateau
-			)
-	);
+	/**
+	 * Le plateau est la seule disposition. Une disposition encore en colonnes, écrite à la main ou d'avant
+	 * le plateau, s'y convertit à l'affichage ; elle passe au format plateau en l'enregistrant.
+	 */
+	const plateauWanted = true;
 	/**
 	 * Le desk affiché est-il sur le plateau ? Sur grand écran, toujours ; sur un écran étroit, seulement
 	 * si sa disposition y tient sans passer sous les minimums (sinon, la pile habituelle). En édition,
@@ -691,26 +535,8 @@
 			);
 			return [box.left, ...guides, box.right];
 		}
-		return [...(desk?.querySelectorAll('[data-col]') ?? [])].flatMap((column) => {
-			const box = column.getBoundingClientRect();
-			return [box.left, box.right];
-		});
+		return [];
 	}
-
-	// Sur le plateau, le logo garde sa largeur : les chaînes de l'en-tête ne suivent pas les colonnes,
-	// elles ont leurs propres leviers.
-	$effect(() => {
-		if (plateauOn) identityWidth = 0;
-	});
-
-	/** Le desk affiché dépasse la grille commune : ses cases sont resserrées, et le mode édition le dit. */
-	const overflowNote = $derived(
-		!plateauOn && overflowRows[currentId] > 0
-			? `Ce desk dépasse la grille de ${overflowRows[currentId]} case${overflowRows[currentId] > 1 ? 's' : ''} : ses cases sont resserrées. Réduis une carte d'autant pour qu'il retrouve la taille commune.`
-			: ''
-	);
-	/** @param {number} rem */
-	const cellPx = (rem) => cells[currentId] || CELL_REM * rem;
 
 	/** L'adresse dit le desk affiché : elle se recharge et se partage telle quelle. @param {number} index */
 	function syncDeskUrl(index) {
@@ -738,12 +564,10 @@
 		const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		if (!appearance.animations || reduced) {
 			await tick();
-			measureCell();
 			return;
 		}
 		sliding = { from, to: index };
 		await tick();
-		measureCell();
 		// Les cartes qui arrivent glitchent en léger décalé, comme un signal qui se recale.
 		desk?.querySelectorAll('section').forEach((card, i) => {
 			setTimeout(() => glitchCard(card), 40 + i * CARD_GLITCH_STEP_MS);
@@ -810,8 +634,6 @@
 
 	/** Carte attrapée : sa place reste marquée dans l'aperçu. @type {string | null} */
 	let draggingKey = $state(null);
-	/** Séparation en cours de réglage : les témoins d'égalité ne s'affichent qu'à ce moment. */
-	let adjustingColumns = $state(false);
 
 	/** La grille de l'écran : la surface du desk en cases de taille fixe, plus nombreuses sur un grand écran. */
 	const plateauGrid = $derived(
@@ -854,7 +676,8 @@
 			// Ce qu'on a ouvert : une disposition d'écran laissée telle quelle ne s'enregistre pas.
 			opened: JSON.stringify(placement(desktop)),
 			desktop,
-			wide: item.wide ? toPlateauLayout(item.wide) : null
+			// L'ancienne disposition de grand écran n'est plus lue : elle reste telle quelle dans le fichier.
+			wide: null
 		};
 	}
 
@@ -961,8 +784,8 @@
 			const chosen = editing
 				? i === current
 					? draft[scope]
-					: (scope === 'wide' && item.wide) || item.desktop
-				: (i === current && quickLayout) || (wide && item.wide) || item.desktop;
+					: item.desktop
+				: (i === current && quickLayout) || item.desktop;
 			// Hors édition, l'écran prend la disposition la plus proche de sa taille : la principale ou
 			// l'un de ses écrans.
 			const variants = [chosen, ...(chosen?.screens ?? [])];
@@ -986,8 +809,12 @@
 				name: item.name,
 				layout,
 				variant,
-				columns,
-				hasBand: columns.some((column) => column.band),
+				// Sur un écran étroit sans disposition à sa taille : les cartes en pile, dans l'ordre mobile.
+				stack: columns.flatMap((column) => [
+					...column.main,
+					...column.bottom,
+					...(column.band ? [column.band] : [])
+				]),
 				plateau,
 				onBoard
 			};
@@ -1045,7 +872,7 @@
 			// La place des chaînes de l'en-tête, réglée par leurs leviers.
 			header: { ...data.layouts.header }
 		};
-		scope = wide && from.wide ? 'wide' : 'desktop';
+		scope = 'desktop';
 		severities = { services: {}, providers: {} };
 		quickLayout = null;
 		stopArranging();
@@ -1060,8 +887,6 @@
 		parked = [];
 		wantedDesk = Math.min(wantedDesk, data.layouts.desks.length - 1);
 		syncDeskUrl(wantedDesk);
-		// Fin de l'édition : la grille reprend sa mesure, seulement maintenant.
-		tick().then(measureCell);
 	}
 
 	/** Range le brouillon du desk affiché avant d'en quitter l'édition. */
@@ -1082,7 +907,6 @@
 		parkDraft();
 		const number = parked.length + 1;
 		const fresh = newDesk(
-			parked[0].desktop.columns ?? ['24rem', '1fr', '26rem'],
 			parked.map((/** @type {any} */ item) => item.id),
 			number
 		);
@@ -1201,24 +1025,17 @@
 	/** Hors du mode édition, le choix s'écrit à la fermeture de la liste. */
 	async function saveQuickTabs() {
 		if (editing || !quickLayout) return;
-		const isWide = wide && desks[current].wide;
 		const changed = placement(quickLayout);
 		const error = await postEdits({
 			layouts:
 				current === 0
-					? isWide
-						? { wide: changed }
-						: { desktop: { ...changed, name: desks[0].name } }
+					? { desktop: { ...changed, name: desks[0].name } }
 					: {
-							desks: desks.slice(1).map((/** @type {any} */ item, /** @type {number} */ i) => {
-								const shown = i + 1 === current;
-								return {
-									id: item.id,
-									name: item.name,
-									...(shown && !isWide ? changed : placement(item.desktop)),
-									...(item.wide ? { wide: shown && isWide ? changed : placement(item.wide) } : {})
-								};
-							})
+							desks: desks.slice(1).map((/** @type {any} */ item, /** @type {number} */ i) => ({
+								id: item.id,
+								name: item.name,
+								...(i + 1 === current ? changed : placement(item.desktop))
+							}))
 						}
 		});
 		if (error) {
@@ -1268,143 +1085,6 @@
 			);
 			move.id = 'slot-move';
 		}
-	}
-
-	/** @param {'desktop' | 'wide'} next */
-	function chooseScope(next) {
-		if (next === 'wide' && !draft.wide) {
-			draft.wide = JSON.parse(JSON.stringify(draft.desktop));
-			editMessage =
-				'Grand écran : part de la disposition de bureau, pour 2400 px de large et plus.';
-		}
-		scope = next;
-	}
-
-	/**
-	 * Attrape une carte : le brouillon suit en direct, et revient à son état si on annule.
-	 * @param {PointerEvent} event
-	 * @param {number} index
-	 */
-	function dragSlot(event, index) {
-		if (!desk || !root) return;
-		const element = /** @type {HTMLElement | null} */ (
-			/** @type {HTMLElement} */ (event.currentTarget).closest('[data-slot]')
-		);
-		if (!element) return;
-		const key = slotKey(draft[scope].widgets[index]);
-		const snapshot = draft[scope];
-		startSlotDrag(event, {
-			desk,
-			root,
-			element,
-			onstart: () => {
-				holdGesture();
-				draggingKey = key;
-			},
-			onpreview: (target) => {
-				updateDraft((layout) => {
-					const from = layout.widgets.findIndex(
-						(/** @type {any} */ widget) => slotKey(widget) === key
-					);
-					return moveWidget(layout, from, target);
-				});
-			},
-			onend: (kept) => {
-				draggingKey = null;
-				if (!kept) draft[scope] = snapshot;
-				tick().then(releaseGesture);
-			}
-		});
-	}
-
-	/**
-	 * @param {number} index
-	 * @param {'up' | 'down' | 'left' | 'right'} direction
-	 * @param {string} title
-	 */
-	async function nudgeSlot(index, direction, title) {
-		const moved = draft[scope].widgets[index];
-		const key = slotKey(moved);
-		updateDraft((layout) => nudgeWidget(layout, index, direction));
-		const after = draft[scope].widgets.findIndex((/** @type {any} */ w) => slotKey(w) === key);
-		editMessage = `${title} : colonne ${draft[scope].widgets[after].col}`;
-		// Les cartes sont recréées : le focus clavier suit la poignée.
-		await tick();
-		/** @type {HTMLElement | null | undefined} */ (
-			desk?.querySelector(`[data-handle="${after}"]`)
-		)?.focus();
-	}
-
-	/**
-	 * État de la colonne d'une carte, lu au début d'un geste pour rester le même jusqu'à la fin.
-	 * @param {number} index
-	 */
-	function gridAt(index) {
-		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-		const step = cellPx(rem);
-		const scale = sheetScale();
-		const gap = GAP_REM * rem;
-		const rowsOf = (/** @type {number} */ height) => Math.round((height / scale + gap) / step);
-		/** @type {Map<number, number>} */
-		const measured = new Map();
-		for (const element of desk?.querySelectorAll('[data-slot]') ?? []) {
-			measured.set(
-				Number(/** @type {HTMLElement} */ (element).dataset.slot),
-				rowsOf(element.getBoundingClientRect().height)
-			);
-		}
-		return {
-			step: step * scale,
-			grid: {
-				measured: (/** @type {number} */ at) => measured.get(at) ?? 1,
-				// La grille commune : une colonne grandit jusqu'à GRID_ROWS cases, pas au-delà. Un desk qui
-				// dépasse déjà ne peut que rétrécir.
-				total: GRID_ROWS,
-				isFill: (/** @type {string} */ type) => Boolean(WIDGETS[type]?.meta.fill)
-			}
-		};
-	}
-
-	/**
-	 * Tire un bord de carte : la frontière suit le pointeur, en cases, et rien d'autre ne bouge. La grille
-	 * reste figée pendant le geste, sans quoi toutes les cartes changeraient de taille sous le pointeur.
-	 * @param {PointerEvent} event
-	 * @param {number} index
-	 * @param {string} title
-	 * @param {'top' | 'bottom'} edge
-	 */
-	function dragEdge(event, index, title, edge) {
-		const slot = /** @type {HTMLElement} */ (event.currentTarget).closest('[data-slot]');
-		if (!slot) return;
-		event.preventDefault();
-		event.stopPropagation();
-		const start = event.clientY;
-		const original = draft[scope];
-		const { step, grid } = gridAt(index);
-		holdGesture();
-		const move = (/** @type {PointerEvent} */ moved) => {
-			const delta = (moved.clientY - start) / step;
-			const next = moveEdge(original, index, edge, delta, grid);
-			draft[scope] = next;
-			const { height } = next.widgets[index];
-			const stuck =
-				Math.round(delta) !== 0 &&
-				next.widgets.every((w, i) => w.height === original.widgets[i].height);
-			editMessage = stuck
-				? `${title} : plus de place de ce côté, réduis d'abord une carte voisine.`
-				: height
-					? `${title} : ${height} cases de haut`
-					: editMessage;
-		};
-		const stop = () => {
-			removeEventListener('pointermove', move);
-			removeEventListener('pointerup', stop);
-			removeEventListener('pointercancel', stop);
-			releaseGesture();
-		};
-		addEventListener('pointermove', move);
-		addEventListener('pointerup', stop);
-		addEventListener('pointercancel', stop);
 	}
 
 	/** Le plateau du desk affiché en édition : sa grille, ses repères et sa place à l'écran. */
@@ -1739,60 +1419,6 @@
 		editMessage = `Repère ${at + 1} : case ${guides[at]}`;
 	}
 
-	/**
-	 * Réglage au clavier ou retour à la hauteur automatique.
-	 * @param {number} index
-	 * @param {number | null} delta
-	 */
-	function stepHeight(index, delta) {
-		if (delta === null) {
-			updateDraft((layout) => setHeight(layout, index, null));
-			return;
-		}
-		const { grid } = gridAt(index);
-		updateDraft((layout) => moveEdge(layout, index, 'bottom', delta, grid));
-	}
-
-	/**
-	 * @param {PointerEvent} event
-	 * @param {number} gutter
-	 */
-	function dragGutter(event, gutter) {
-		event.preventDefault();
-		const start = event.clientX;
-		const original = draft[scope].columns;
-		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) * sheetScale();
-		adjustingColumns = true;
-		holdGesture();
-		const move = (/** @type {PointerEvent} */ moved) => {
-			const columns = resizeColumns(original, gutter, (moved.clientX - start) / rem);
-			draft[scope] = { ...draft[scope], columns };
-		};
-		const stop = () => {
-			adjustingColumns = false;
-			removeEventListener('pointermove', move);
-			removeEventListener('pointerup', stop);
-			removeEventListener('pointercancel', stop);
-			releaseGesture();
-		};
-		addEventListener('pointermove', move);
-		addEventListener('pointerup', stop);
-		addEventListener('pointercancel', stop);
-	}
-
-	/**
-	 * @param {KeyboardEvent} event
-	 * @param {number} gutter
-	 */
-	function keyGutter(event, gutter) {
-		const delta = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
-		if (!delta) return;
-		event.preventDefault();
-		adjustingColumns = true;
-		const columns = resizeColumns(draft[scope].columns, gutter, delta * CELL_REM);
-		draft[scope] = { ...draft[scope], columns };
-	}
-
 	/** @param {string} type */
 	const titleOf = (type) => WIDGETS[type]?.meta.title ?? type;
 
@@ -1811,19 +1437,15 @@
 				title: titleOf(type),
 				note: type === 'tabs' ? 'plusieurs vues dans la place d’une seule' : '',
 				onadd: () => {
-					if (draft[scope].plateau) {
-						const next = addToPlateau(draft[scope], type, DEFAULT_TABS);
-						if (!next) {
-							editMessage = `${titleOf(type)} : pas de place libre, même à sa taille minimale. Réduis d'abord une carte.`;
-							return;
-						}
-						updateDraft(() => next);
-					} else updateDraft((layout) => addWidget(layout, type));
+					const next = addToPlateau(draft[scope], type, DEFAULT_TABS);
+					if (!next) {
+						editMessage = `${titleOf(type)} : pas de place libre, même à sa taille minimale. Réduis d'abord une carte.`;
+						return;
+					}
+					updateDraft(() => next);
 					if (!draft.mobile.includes(type)) draft.mobile = [...draft.mobile, type];
 					if (type !== 'tabs') poll(type);
-					editMessage = draft[scope].plateau
-						? `${titleOf(type)} ajoutée à la première place libre.`
-						: `${titleOf(type)} ajoutée en haut de la dernière colonne.`;
+					editMessage = `${titleOf(type)} ajoutée à la première place libre.`;
 				}
 			});
 		}
@@ -1892,7 +1514,7 @@
 		const error = await postEdits({
 			cardSources: {
 				desk: currentId,
-				layout: wide && desks[current]?.wide ? 'wide' : 'desktop',
+				layout: 'desktop',
 				index: slot.index,
 				type: slot.type,
 				sources: [name],
@@ -1950,14 +1572,12 @@
 		const error = await postEdits({
 			layouts: {
 				desktop: { ...deskPlacement(first), name: first.name },
-				...(first.wide ? { wide: placement(first.wide) } : {}),
 				mobile: draft.mobile,
 				header: draft.header && Object.keys(draft.header).length ? draft.header : null,
 				desks: others.map((item) => ({
 					id: item.id,
 					name: item.name,
-					...deskPlacement(item),
-					...(item.wide ? { wide: placement(item.wide) } : {})
+					...deskPlacement(item)
 				}))
 			},
 			severities
@@ -2124,28 +1744,6 @@
 					? (event) => openTabChooser(slot.key, event.currentTarget)
 					: undefined}
 			/>
-		{:else if editing && active}
-			{@const title = meta.title}
-			<SlotEditor
-				{title}
-				index={slot.index}
-				height={slot.height}
-				span={slot.span}
-				canSpan={liveLayout.columns.length > 1}
-				beside={slot.beside}
-				canBeside={canSitBeside(draft[scope], slot.index)}
-				ondrag={(event) => dragSlot(event, slot.index)}
-				onbeside={() => updateDraft((layout) => toggleBeside(layout, slot.index))}
-				onnudge={(direction) => nudgeSlot(slot.index, direction, title)}
-				onresize={(event) => dragEdge(event, slot.index, title, 'bottom')}
-				onresizetop={(event) => dragEdge(event, slot.index, title, 'top')}
-				onheight={(delta) => stepHeight(slot.index, delta)}
-				onspan={() => updateDraft((layout) => cycleSpan(layout, slot.index))}
-				onremove={() => updateDraft((layout) => removeWidget(layout, slot.index))}
-				ontabs={slot.type === 'tabs'
-					? (event) => openTabChooser(slot.key, event.currentTarget)
-					: undefined}
-			/>
 		{/if}
 	</div>
 {/snippet}
@@ -2196,7 +1794,6 @@
 					onedit={data.edit.enabled ? startEditing : undefined}
 					editAnywhere={plateauWanted}
 					{editing}
-					{identityWidth}
 					places={editing ? draft.header : data.layouts.header}
 					snapLines={headerSnapLines}
 					onplace={editing
@@ -2258,9 +1855,6 @@
 							class:editing
 							class:off={sliding ? i !== sliding.from && i !== sliding.to : i !== current}
 							inert={i !== current}
-							style="--grid-columns:{gridColumns(view.layout.columns)}{cells[view.id]
-								? `;--cell:${cells[view.id]}px`
-								: ''}"
 						>
 							{#if visited.includes(i) && plateauWanted && !view.onBoard}
 								<!-- Écran étroit sans disposition à sa taille : la pile habituelle, et un plateau
@@ -2304,69 +1898,9 @@
 									{/if}
 								</div>
 							{:else if visited.includes(i)}
-								{#each view.columns as column, c (c)}
-									<div
-										class="column"
-										data-col={c + 1}
-										style="--c:{c + 1};--rows:{view.hasBand && !column.covered ? 2 : 1}"
-									>
-										{#each groupRows(column.main) as row (row[0].key)}
-											{#if row.length === 1}
-												{@render slotCard(row[0], WIDGETS[row[0].type].meta.fill, i === current)}
-											{:else}
-												{@const growing = row.filter((slot) => WIDGETS[slot.type].meta.fill)}
-												{@const sized = tallest(row)}
-												<div
-													class="row"
-													class:fill={growing.length && !sized}
-													class:fit={sized}
-													style="--grow:{Math.max(
-														1,
-														...growing.map((slot) => slot.grow)
-													)};--h:{sized}"
-													data-row
-												>
-													{#each row as slot (slot.key)}
-														{@render slotCard(slot, false, i === current)}
-													{/each}
-												</div>
-											{/if}
-										{/each}
-										{#if column.bottom.length}
-											<div
-												class="bottom"
-												class:single={column.bottom.length < 2}
-												class:fit={tallest(column.bottom)}
-												style="--h:{tallest(column.bottom)}"
-												data-bottom
-											>
-												{#each column.bottom as slot (slot.key)}
-													{@render slotCard(slot, false, i === current)}
-												{/each}
-											</div>
-										{/if}
-										{#if editing && i === current && c < view.columns.length - 1}
-											<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-											<div
-												class="gutter"
-												class:matched={adjustingColumns && columnsMatch(view.layout.columns)}
-												role="separator"
-												aria-orientation="vertical"
-												aria-label="Largeur des colonnes {c + 1} et {c +
-													2}. Flèches gauche et droite."
-												aria-valuenow={parseFloat(view.layout.columns[c]) || 0}
-												tabindex="0"
-												onpointerdown={(event) => dragGutter(event, c)}
-												onkeydown={(event) => keyGutter(event, c)}
-												onblur={() => (adjustingColumns = false)}
-											></div>
-										{/if}
-									</div>
-									{#if column.band}
-										<div class="band" style="--c:{c + 1};--span:{column.band.span}">
-											{@render slotCard(column.band, false, i === current)}
-										</div>
-									{/if}
+								<!-- Écran étroit sans disposition à sa taille : les cartes en pile, dans l'ordre mobile. -->
+								{#each view.stack as slot (slot.key)}
+									{@render slotCard(slot, false, i === current)}
 								{/each}
 							{/if}
 						</div>
@@ -2408,7 +1942,6 @@
 	{/if}
 	{#if editing}
 		<EditBar
-			{scope}
 			{library}
 			mobile={mobileList}
 			services={data.edit.services.map((/** @type {any} */ item) => ({
@@ -2419,13 +1952,8 @@
 				...item,
 				severity: severities.providers[item.id] ?? item.severity
 			}))}
-			canAddColumn={liveLayout.columns.length < MAX_COLUMNS}
-			canRemoveColumn={removeLastColumn(draft[scope]) !== draft[scope]}
 			{saving}
-			message={[overflowNote, editMessage].filter(Boolean).join(' ')}
-			onscope={chooseScope}
-			onaddcolumn={() => updateDraft(addColumn)}
-			onremovecolumn={() => updateDraft(removeLastColumn)}
+			message={editMessage}
 			onmobile={(type, delta) => (draft.mobile = moveInOrder(draft.mobile, type, delta))}
 			onseverity={(kind, id, severity) => (severities[kind][id] = severity)}
 			oncancel={stopEditing}
@@ -2599,9 +2127,8 @@
 		min-width: 0;
 		padding-inline: 1.25rem;
 		display: grid;
-		grid-template-columns: var(--grid-columns);
-		grid-template-rows: minmax(0, 1fr) auto;
-		gap: var(--gap, 1rem);
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: minmax(0, 1fr);
 	}
 	/* Le plateau prend tout le desk ; ses pistes se partagent la surface, une carte en couvre plusieurs. */
 	.plateau {
@@ -2668,29 +2195,11 @@
 	.desk {
 		position: relative;
 	}
-	/* La carte remplit son rectangle : la hauteur en cases des colonnes ne s'applique plus. */
-	.plateau-cell > :global(.slot.sized),
-	.plateau-cell > .slot.sized {
+	/* La carte remplit son rectangle, et devient un conteneur pour adapter son contenu à sa taille. */
+	.plateau-cell > .slot {
 		flex: 1;
-		height: auto;
 		min-height: 0;
-	}
-	/* Sans bandeau, la rangée du bas n'existe pas : son écart fausserait la grille d'autant. */
-	.desk:not(:has(> .band)) {
-		grid-template-rows: minmax(0, 1fr);
-	}
-	/* En édition, les commandes ont besoin de place dans les cartes. */
-	.desk.editing .slot {
-		min-height: 3.6rem;
-	}
-	/* La grille de cases sur laquelle les colonnes se calent. */
-	.desk.editing .column,
-	.desk.editing .band {
-		outline: 1px dashed rgb(255 255 255 / 0.28);
-		background-image:
-			linear-gradient(rgb(255 255 255 / 0.09) 1px, transparent 1px),
-			linear-gradient(90deg, rgb(255 255 255 / 0.09) 1px, transparent 1px);
-		background-size: 2rem var(--cell, 2rem);
+		container: card / size;
 	}
 	/* L'emplacement de la carte attrapée : blanc, seul à trancher sur tous les thèmes. */
 	.slot.placeholder {
@@ -2702,74 +2211,6 @@
 	.slot.placeholder > :global(*) {
 		visibility: hidden;
 	}
-	.row {
-		flex: none;
-		display: flex;
-		gap: var(--gap, 1rem);
-		min-width: 0;
-	}
-	.row.fill {
-		flex: var(--grow, 1) 1 0;
-		min-height: 12rem;
-	}
-	.row > .slot {
-		flex: 1 1 0;
-	}
-	.band {
-		grid-column: var(--c) / span var(--span);
-		grid-row: 2;
-		display: flex;
-		flex-direction: column;
-		min-width: 0;
-	}
-	.gutter {
-		position: absolute;
-		top: 0;
-		right: -0.8rem;
-		bottom: 0;
-		z-index: 7;
-		width: 0.6rem;
-		background: rgb(255 255 255 / 0.45);
-		cursor: col-resize;
-		touch-action: none;
-	}
-	.gutter:hover,
-	.gutter:focus-visible {
-		background: #fff;
-	}
-	/* La première et la dernière colonne sont égales : les deux séparations le montrent ensemble. */
-	.gutter.matched {
-		background: #fff;
-		box-shadow:
-			0 0 0.5rem #fff,
-			0 0 1.4rem rgb(255 255 255 / 0.6);
-	}
-	.gutter.matched::after {
-		content: '=';
-		position: absolute;
-		top: 50%;
-		left: 50%;
-		display: grid;
-		place-items: center;
-		width: 1.8rem;
-		height: 1.8rem;
-		background: #fff;
-		color: #000;
-		font-family: var(--font-mono);
-		font-size: 1.2rem;
-		font-weight: 700;
-		transform: translate(-50%, -50%);
-	}
-	.column {
-		position: relative;
-		grid-column: var(--c);
-		grid-row: 1 / span var(--rows);
-		display: flex;
-		flex-direction: column;
-		gap: var(--gap, 1rem);
-		min-width: 0;
-		min-height: 0;
-	}
 	.slot {
 		flex: none;
 		display: flex;
@@ -2777,90 +2218,15 @@
 		min-width: 0;
 		min-height: 0;
 	}
-	.slot.fill {
-		flex: var(--grow, 1) 1 0;
-		min-height: 12rem;
-	}
-	.bottom {
-		flex: none;
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: var(--gap, 1rem);
-	}
-	.bottom.single {
-		grid-template-columns: minmax(0, 1fr);
-	}
-
-	/* Écran bas : les cartes qui remplissent leur colonne descendent plus bas avant de défiler. */
-	@media (min-width: 1181px) and (max-height: 820px) {
-		.slot.fill,
-		.row.fill {
-			min-height: 9rem;
-		}
-	}
-
-	/* Hauteur imposée, en cases de la grille partagée (--cell). Le dernier rem rattrape l'écart entre deux cartes : un empilement de
-	   cartes réglées reste calé sur la grille. La carte devient un conteneur pour adapter son contenu. */
-	@media (min-width: 1181px) {
-		.slot.sized {
-			flex: none;
-			height: calc(var(--h) * var(--cell, 2rem) - var(--gap, 1rem));
-			min-height: 0;
-			container: card / size;
-		}
-		/* Une rangée prend la hauteur de sa plus haute carte, et ses cartes la remplissent. */
-		.fit {
-			flex: none;
-			height: calc(var(--h) * var(--cell, 2rem) - var(--gap, 1rem));
-		}
-		.fit > .slot.sized {
-			height: auto;
-		}
-		.row > .slot.sized {
-			flex: 1 1 0;
-		}
-		.bottom.fit {
-			grid-template-rows: minmax(0, 1fr);
-		}
-
-		/* Les cartes sans hauteur réglée s'arrondissent à la case supérieure : leurs bords tombent en face
-		   de ceux des autres colonnes. Sans calc-size (Firefox, Safari), elles gardent leur hauteur. */
-		.column > .slot:not(.fill, .sized),
-		.band > .slot:not(.sized),
-		.row:not(.fit, .fill),
-		.bottom:not(.fit) {
-			height: calc-size(
-				auto,
-				round(up, size + var(--gap, 1rem), var(--cell, 2rem)) - var(--gap, 1rem)
-			);
-		}
-		/* Ce que l'arrondi ajoute ne reste pas en bande vide sous le contenu : il se répartit entre les
-		   lignes d'une carte qui en a assez (le nœud), quelques pixels chacune. */
-		.column > .slot:not(.fill, .sized) > :global(.cw-panel:has(> .panel-body > :nth-child(3))) {
-			justify-content: space-between;
-		}
-	}
-
-	/* Sous 1180 px : une seule colonne qui défile, dans l'ordre mobile de la config. */
+	/* Sous 1180 px, sans disposition à la taille de l'écran : une seule colonne qui défile, dans l'ordre
+	   mobile de la config. */
 	@media (max-width: 1180px) {
 		.desk:not(.off) {
 			display: flex;
 			flex-direction: column;
 		}
-		.column,
-		.bottom,
-		.band,
-		.row {
-			display: contents;
-		}
-		.gutter {
-			display: none;
-		}
 		.slot {
 			order: var(--order);
-		}
-		.slot.fill {
-			flex: none;
 		}
 	}
 </style>

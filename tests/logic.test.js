@@ -33,7 +33,7 @@ import { readProbe, readProbeError } from '#lib/providers/probe.server.js';
 import { createNodePick, PICK_RELEASE_MS } from '#lib/fx/node-pick.js';
 import { baseNodeId } from '#lib/widgets/flow/overview.js';
 import { moveTab, newDesk, toggleTab } from '#lib/widgets/edit.js';
-import { fitSheet, gridCell, steadyHeight, visibleTypes } from '#lib/widgets/layout.js';
+import { fitSheet, visibleTypes } from '#lib/widgets/layout.js';
 import { scaleRefresh } from '#lib/theme/appearance.js';
 import * as v from 'valibot';
 import assert from 'node:assert/strict';
@@ -76,14 +76,7 @@ import {
 } from '#lib/theme/wallpaper.js';
 import { scramble } from '#lib/fx/decode.js';
 import { keyframesStyle, motionKeyframes, pathPoints } from '#lib/fx/path-motion.js';
-import {
-	gridColumns,
-	groupRows,
-	placedTypes,
-	resolveLayout,
-	slotKey,
-	toDesks
-} from '#lib/widgets/layout.js';
+import { placedTypes, resolveLayout, slotKey, toDesks } from '#lib/widgets/layout.js';
 import { interpolate } from '#lib/config/interpolate.js';
 import { parseConfigText } from '#lib/config/parse.js';
 import { closest, editDistance } from '#lib/config/explain.js';
@@ -105,6 +98,7 @@ import { applyEdits, EditRefused } from '#lib/config/write.js';
 import { MIN_HEIGHTS } from '#lib/widgets/types.js';
 import {
 	addCard as plateauAddCard,
+	addToPlateau as plateauAddTo,
 	distribute as plateauDistribute,
 	fits as plateauFits,
 	fromColumns as plateauFromColumns,
@@ -116,23 +110,7 @@ import {
 	sameScreen as plateauSameScreen,
 	scaleCards as plateauScale
 } from '#lib/widgets/plateau.js';
-import {
-	addColumn,
-	addWidget,
-	canSitBeside,
-	setHeight,
-	columnsMatch,
-	toggleBeside,
-	cycleSpan,
-	dropTarget,
-	moveInOrder,
-	moveWidget,
-	nudgeWidget,
-	removeLastColumn,
-	removeWidget,
-	resizeColumns,
-	moveEdge
-} from '#lib/widgets/edit.js';
+import { moveInOrder } from '#lib/widgets/edit.js';
 import {
 	buildGraph,
 	diffGraph,
@@ -1013,18 +991,6 @@ test('services : le moins de rangées possible, tant que tout tient en largeur',
 	assert.equal(boardRows([0, 4], 1000, 100), 1);
 });
 
-test('grille : un arrondi ne relance pas le calcul, un vrai changement si', () => {
-	assert.equal(steadyHeight(undefined, 900), 900);
-	assert.equal(steadyHeight(900, 901), 900);
-	assert.equal(steadyHeight(900, 899), 900);
-	assert.equal(steadyHeight(900, 902), 902);
-	assert.equal(steadyHeight(900, 850), 850);
-	// Le va-et-vient qui faisait trembler la page s'arrête à la première valeur.
-	let room = steadyHeight(undefined, 900);
-	for (const measured of [901, 900, 901, 900]) room = steadyHeight(room, measured);
-	assert.equal(room, 900);
-});
-
 test('charge : le tracé suivi par la comète est en pixels et borne ses valeurs', () => {
 	assert.equal(curvePath([0, 100, 50], 200, 100), 'M0.0 100.0L100.0 0.0L200.0 50.0');
 	assert.equal(curvePath([150, -5], 10, 10), 'M0.0 0.0L10.0 10.0');
@@ -1159,7 +1125,6 @@ test('les formats restent lisibles et sans NaN', () => {
 	assert.equal(formatUptime(86400 * 12 + 3600 * 6), '12j 06h');
 	assert.equal(formatUptime(3600 + 60 * 5), '1h 05m');
 	assert.equal(formatUptime(null), '—');
-	assert.equal(gridColumns(['24rem', '1fr']), '24rem minmax(0, 1fr)');
 });
 
 test('interpolation : secret remplacé, variable absente signalée sans valeur', () => {
@@ -2167,15 +2132,12 @@ test('desks : une config sans desks en a un seul, les suivants gardent leur id',
 });
 
 test('desks : un nouveau desk arrive avec les alertes et le terminal', () => {
-	const desk = newDesk(['24rem', '1fr', '26rem'], ['main', 'desk-3'], 3);
+	const desk = newDesk(['main', 'desk-3'], 3);
 	assert.equal(desk.id, 'desk-4');
 	assert.equal(desk.name, 'DESK 3');
 	assert.deepEqual(
-		desk.desktop.widgets.map((w) => [w.type, w.col]),
-		[
-			['alerts', 3],
-			['terminal', 3]
-		]
+		desk.desktop.widgets.map((w) => w.type),
+		['alerts', 'terminal']
 	);
 });
 
@@ -2190,9 +2152,16 @@ test('onglets : choix, ordre, et toujours au moins un', () => {
 	assert.deepEqual(less.widgets[0].tabs, ['traffic']);
 	assert.deepEqual(moveTab(base, 0, 'traffic', -1).widgets[0].tabs, ['traffic', 'flow']);
 
-	// Plusieurs cartes à onglets : chacune a son identité.
-	const two = addWidget(addWidget(base, 'tabs'), 'tabs');
-	const ids = two.widgets.filter((w) => w.type === 'tabs').map((w) => w.id);
+	// Plusieurs cartes à onglets sur un plateau : chacune a son identité.
+	const board = {
+		plateau: { cols: 78, rows: 40 },
+		widgets: [{ type: 'tabs', id: 'tabs-1', x: 0, y: 0, w: 20, h: 10 }]
+	};
+	const one = /** @type {any} */ (plateauAddTo(board, 'tabs', ['traffic']));
+	const two = /** @type {any} */ (plateauAddTo(one, 'tabs', ['traffic']));
+	const ids = two.widgets
+		.filter((/** @type {any} */ w) => w.type === 'tabs')
+		.map((/** @type {any} */ w) => w.id);
 	assert.equal(new Set(ids).size, 3);
 });
 
@@ -2248,17 +2217,6 @@ layouts:
 		layouts: { desktop: { name: 'DESK', columns: ['1fr'], widgets: [] } }
 	});
 	assert.doesNotMatch(plain, /name:/);
-});
-
-test('grille : la hauteur disponible tombe sur un nombre exact de cases', () => {
-	for (const available of [799, 817, 917, 1100, 640]) {
-		const cell = gridCell(available, 28, 14);
-		const rows = (available + 14) / cell;
-		assert.ok(Math.abs(rows - Math.round(rows)) < 1e-9);
-		// La case reste proche de sa taille visée.
-		assert.ok(Math.abs(cell - 28) <= 14 / Math.round(rows) + 1);
-	}
-	assert.equal(gridCell(0, 28, 14), 14);
 });
 
 test('débits : deux relevés font une mesure, un redémarrage ne fait pas de pic', () => {
@@ -2575,93 +2533,9 @@ test('schéma des modifications : aucune source ni champ inconnu ne passe', () =
 	);
 });
 
-test('édition : déplacer, retirer, ajouter et étaler une carte', () => {
-	const layout = {
-		columns: ['24rem', '1fr', '26rem'],
-		widgets: [
-			{ type: 'node', col: 1 },
-			{ type: 'guests', col: 1 },
-			{ type: 'services', col: 2 },
-			{ type: 'plex-now', col: 2, row: /** @type {const} */ ('bottom') },
-			{ type: 'alerts', col: 3 }
-		]
-	};
-	/** @param {typeof layout} l @param {number} col */
-	const names = (l, col) => l.widgets.filter((w) => w.col === col && !w.row).map((w) => w.type);
-
-	const moved = moveWidget(layout, 0, { col: 3, index: 0 });
-	assert.deepEqual(names(moved, 3), ['node', 'alerts']);
-	assert.deepEqual(names(moved, 1), ['guests']);
-	assert.deepEqual(names(moveWidget(layout, 0, { col: 3, index: 9 }), 3), ['alerts', 'node']);
-	assert.deepEqual(names(moveWidget(layout, 1, { col: 1, index: 0 }), 1), ['guests', 'node']);
-	assert.equal(
-		moveWidget(layout, 2, { col: 2, row: 'bottom', index: 0 }).widgets[2].type,
-		'services'
-	);
-	assert.deepEqual(names(layout, 1), ['node', 'guests'], "l'original ne bouge pas");
-
-	assert.deepEqual(names(nudgeWidget(layout, 0, 'down'), 1), ['guests', 'node']);
-	assert.equal(nudgeWidget(layout, 0, 'up'), layout);
-	assert.equal(nudgeWidget(layout, 0, 'left'), layout);
-	assert.deepEqual(names(nudgeWidget(layout, 0, 'right'), 2), ['node', 'services']);
-
-	assert.equal(removeWidget(layout, 0).widgets.length, 4);
-	const added = addWidget(layout, 'releases');
-	assert.deepEqual(
-		added.widgets.find((w) => w.type === 'releases'),
-		{ type: 'releases', col: 3 }
-	);
-
-	const spread = cycleSpan(layout, 2);
-	assert.equal(spread.widgets[2].span, 2);
-	assert.equal(spread.widgets[2].row, 'bottom');
-	assert.equal(cycleSpan(spread, 2).widgets[2].span, undefined);
-});
-
-test('édition : colonnes et ordre mobile', () => {
-	const columns = ['24rem', '1fr', '26rem'];
-	assert.deepEqual(resizeColumns(columns, 0, 2), ['26rem', '1fr', '26rem']);
-	assert.deepEqual(resizeColumns(columns, 1, 2), ['24rem', '1fr', '24rem']);
-	assert.deepEqual(resizeColumns(columns, 0, -99), ['14rem', '1fr', '26rem']);
-	assert.deepEqual(resizeColumns(['1fr', '1fr'], 0, 2), ['1fr', '1fr']);
-
-	const layout = { columns, widgets: [{ type: 'node', col: 1 }] };
-	const more = addColumn(layout);
-	assert.equal(more.columns.length, 4);
-	assert.equal(addColumn(more).columns.length, 4);
-	assert.equal(removeLastColumn(more).columns.length, 3);
-	const used = { columns, widgets: [{ type: 'node', col: 3 }] };
-	assert.equal(removeLastColumn(used), used);
-
+test('édition : ordre mobile', () => {
 	assert.deepEqual(moveInOrder(['a', 'b'], 'b', -1), ['b', 'a']);
 	assert.deepEqual(moveInOrder(['a', 'b'], 'a', -1), ['a', 'b']);
-});
-
-test('édition : la cible de dépôt suit le pointeur', () => {
-	const columns = [
-		{
-			col: 1,
-			left: 0,
-			right: 100,
-			slots: [
-				{ top: 0, bottom: 100 },
-				{ top: 110, bottom: 200 }
-			]
-		},
-		{
-			col: 2,
-			left: 110,
-			right: 300,
-			slots: [],
-			bottom: { left: 110, right: 300, top: 400, bottom: 500, slots: [{ left: 110, right: 200 }] }
-		}
-	];
-	assert.deepEqual(dropTarget({ x: 50, y: 10 }, columns), { col: 1, index: 0 });
-	assert.deepEqual(dropTarget({ x: 50, y: 60 }, columns), { col: 1, index: 1 });
-	assert.deepEqual(dropTarget({ x: 50, y: 500 }, columns), { col: 1, index: 2 });
-	assert.deepEqual(dropTarget({ x: 120, y: 450 }, columns), { col: 2, row: 'bottom', index: 0 });
-	assert.deepEqual(dropTarget({ x: 280, y: 450 }, columns), { col: 2, row: 'bottom', index: 1 });
-	assert.equal(dropTarget({ x: 105, y: 10 }, columns), null);
 });
 
 test('disposition : carte étalée, carte détachée, grand écran', () => {
@@ -2695,213 +2569,6 @@ test('disposition : carte étalée, carte détachée, grand écran', () => {
 	assert.deepEqual(toDesks(config.layouts)[0].wide?.columns, ['1fr']);
 	assert.deepEqual(toDesks(config.layouts)[0].desktop.columns, base.columns);
 	assert.equal(toDesks({ desktop: base })[0].wide, null);
-});
-
-test('côte à côte : une carte rejoint une rangée sans toucher aux autres', () => {
-	const layout = {
-		columns: ['24rem', '1fr', '24rem'],
-		widgets: [
-			{ type: 'counters', col: 2 },
-			{ type: 'services', col: 2 },
-			{ type: 'traffic', col: 2 },
-			{ type: 'alerts', col: 3 }
-		]
-	};
-	/** @param {any} l */
-	const rows = (l) =>
-		groupRows(l.widgets.filter((/** @type {any} */ w) => w.col === 2)).map((r) =>
-			r.map((/** @type {any} */ w) => w.type).join('+')
-		);
-
-	const right = moveWidget(layout, 3, { col: 2, index: 1, side: 'right' });
-	assert.deepEqual(rows(right), ['counters', 'services+alerts', 'traffic']);
-
-	const left = moveWidget(layout, 3, { col: 2, index: 1, side: 'left' });
-	assert.deepEqual(rows(left), ['counters', 'alerts+services', 'traffic']);
-
-	// Sortir la tête d'une rangée : sa voisine reste, seule et en tête.
-	const from = left.widgets.findIndex((w) => w.type === 'alerts');
-	assert.deepEqual(rows(moveWidget(left, from, { col: 3, index: 0 })), [
-		'counters',
-		'services',
-		'traffic'
-	]);
-	assert.deepEqual(rows(removeWidget(left, from)), ['counters', 'services', 'traffic']);
-
-	// Viser le milieu d'une rangée la laisse entière : la carte passe après.
-	const between = moveWidget(right, 0, { col: 2, index: 1 });
-	assert.deepEqual(rows(between), ['services+alerts', 'counters', 'traffic']);
-
-	assert.equal(canSitBeside(layout, 0), false);
-	assert.equal(canSitBeside(layout, 1), true);
-	assert.equal(toggleBeside(layout, 0), layout);
-	assert.deepEqual(rows(toggleBeside(layout, 1)), ['counters+services', 'traffic']);
-	assert.deepEqual(rows(toggleBeside(toggleBeside(layout, 1), 1)), [
-		'counters',
-		'services',
-		'traffic'
-	]);
-	assert.equal(slotKey({ type: 'traffic' }), 'traffic');
-	assert.equal(slotKey({ type: 'tabs', id: 'tabs-2' }), 'tabs|tabs-2');
-});
-
-test("côte à côte : le bord d'une carte large la partage, pas celui d'une étroite", () => {
-	const box = (
-		/** @type {number} */ left,
-		/** @type {number} */ right,
-		/** @type {boolean} */ beside
-	) => ({
-		left,
-		right,
-		top: 0,
-		bottom: 100,
-		beside
-	});
-	const columns = [{ col: 1, left: 0, right: 900, slots: [box(0, 800, false)] }];
-	assert.deepEqual(dropTarget({ x: 50, y: 50 }, columns), { col: 1, index: 0, side: 'left' });
-	assert.deepEqual(dropTarget({ x: 750, y: 50 }, columns), { col: 1, index: 0, side: 'right' });
-	assert.deepEqual(dropTarget({ x: 400, y: 20 }, columns), { col: 1, index: 0 });
-	assert.deepEqual(dropTarget({ x: 400, y: 80 }, columns), { col: 1, index: 1 });
-
-	const narrow = [{ col: 1, left: 0, right: 300, slots: [box(0, 300, false)] }];
-	assert.deepEqual(dropTarget({ x: 10, y: 20 }, narrow), { col: 1, index: 0 });
-
-	// Sur une rangée, le haut vise avant sa tête et le bas après sa dernière carte.
-	const row = [{ col: 1, left: 0, right: 900, slots: [box(0, 300, false), box(310, 610, true)] }];
-	assert.deepEqual(dropTarget({ x: 400, y: 20 }, row), { col: 1, index: 0 });
-	assert.deepEqual(dropTarget({ x: 100, y: 80 }, row), { col: 1, index: 2 });
-});
-
-test('colonnes : égalité signalée, largeur calée sur les cases', () => {
-	assert.equal(columnsMatch(['26rem', '1fr', '26rem']), true);
-	assert.equal(columnsMatch(['24rem', '1fr', '26rem']), false);
-	assert.equal(columnsMatch(['24rem', '24rem']), false);
-	assert.equal(columnsMatch(['1fr', '24rem', '1fr']), false);
-	assert.deepEqual(resizeColumns(['24rem', '1fr', '24rem'], 0, 2), ['26rem', '1fr', '24rem']);
-	assert.deepEqual(resizeColumns(['24rem', '1fr', '24rem'], 0, 1.2), ['26rem', '1fr', '24rem']);
-	assert.deepEqual(resizeColumns(['24rem', '1fr', '24rem'], 1, 2), ['24rem', '1fr', '22rem']);
-});
-
-test('hauteur des cartes : en cases, bornée par le minimum du type, et réversible', () => {
-	/** @type {any} */
-	const layout = {
-		columns: ['1fr'],
-		mobile: [],
-		widgets: [
-			{ type: 'node', col: 1 },
-			{ type: 'alerts', col: 1 }
-		]
-	};
-	assert.equal(setHeight(layout, 1, 8).widgets[1].height, 8);
-	assert.equal(setHeight(layout, 1, 8.4).widgets[1].height, 8);
-	assert.equal(setHeight(layout, 1, 1).widgets[1].height, 4);
-	assert.equal(setHeight(layout, 0, 2).widgets[0].height, MIN_HEIGHTS.node);
-	assert.equal(setHeight(layout, 0, 500).widgets[0].height, 40);
-	assert.equal(setHeight(setHeight(layout, 1, 8), 1, null).widgets[1].height, undefined);
-	assert.equal(layout.widgets[1].height, undefined);
-
-	const columns = resolveLayout({ ...setHeight(layout, 1, 8), mobile: [] }, DEFAULTS);
-	assert.equal(columns[0].main[1].height, 8);
-	assert.equal(columns[0].main[0].height, null);
-	// Un YAML écrit à la main passe aussi par le minimum.
-	const tiny = { ...layout, widgets: [{ type: 'node', col: 1, height: 1 }] };
-	assert.equal(resolveLayout(tiny, DEFAULTS)[0].main[0].height, MIN_HEIGHTS.node);
-
-	const written = applyEdits(EDITABLE, {
-		layouts: { desktop: { columns: ['1fr'], widgets: [{ type: 'alerts', col: 1, height: 8 }] } }
-	});
-	assert.equal(parseConfigText(written, ENV).config.layouts.desktop.widgets[0].height, 8);
-	assert.ok(written.includes('# règles'));
-});
-
-test('redimensionner : la frontière se déplace, le total ne change jamais', () => {
-	/** @type {any} */
-	const layout = {
-		columns: ['1fr'],
-		widgets: [
-			{ type: 'counters', col: 1, height: 4 },
-			{ type: 'services', col: 1 },
-			{ type: 'tabs', col: 1, height: 8 },
-			{ type: 'plex-now', col: 1, row: 'bottom', height: 7 },
-			{ type: 'releases', col: 1, row: 'bottom' }
-		]
-	};
-	const rows = [4, 12, 8, 7, 7];
-	const grid = {
-		measured: (/** @type {number} */ i) => rows[i],
-		total: 31,
-		isFill: () => false
-	};
-	const heights = (/** @type {any} */ l) => l.widgets.map((/** @type {any} */ w) => w.height);
-	const move = (
-		/** @type {number} */ i,
-		/** @type {'top' | 'bottom'} */ edge,
-		/** @type {number} */ d
-	) => heights(moveEdge(layout, i, edge, d, grid));
-
-	// Le bas de la carte à onglets descend : la rangée du dessous cède, sans passer sous son minimum.
-	assert.deepEqual(move(2, 'bottom', 1), [4, undefined, 9, 6, undefined]);
-	assert.deepEqual(move(2, 'bottom', 9), [4, undefined, 9, 6, undefined]);
-	// Il remonte : la rangée du dessous reprend la place, les services restent en place.
-	assert.deepEqual(move(2, 'bottom', -2), [4, undefined, 6, 9, undefined]);
-	// Le haut de la carte descend : les services, sans hauteur, reçoivent la place et se figent.
-	assert.deepEqual(move(2, 'top', 1), [4, 13, 7, 7, undefined]);
-	// Il remonte : les services ne descendent pas sous leur contenu, les compteurs cèdent.
-	assert.deepEqual(move(2, 'top', -1), [3, undefined, 9, 7, undefined]);
-	assert.deepEqual(move(2, 'top', -9), [3, undefined, 9, 7, undefined]);
-	// Le bas des compteurs descend : les services ne peuvent rien céder, la carte suivante si.
-	assert.deepEqual(move(0, 'bottom', 1), [5, undefined, 7, 7, undefined]);
-	// Le haut de la première carte ne bouge pas.
-	assert.deepEqual(move(0, 'top', 3), [4, undefined, 8, 7, undefined]);
-	// Le bas de la dernière rangée, sans place libre, reste où il est.
-	assert.deepEqual(move(3, 'bottom', 2), [4, undefined, 8, 7, undefined]);
-	assert.deepEqual(move(3, 'bottom', -1), [4, undefined, 8, 6, undefined]);
-
-	// Dans tous les cas, la somme des rangées reste la même ou diminue, jamais elle ne déborde.
-	for (const [i, edge, d] of /** @type {[number, 'top' | 'bottom', number][]} */ ([
-		[2, 'bottom', 5],
-		[2, 'top', -5],
-		[0, 'bottom', 9],
-		[1, 'bottom', 2],
-		[3, 'top', -4]
-	])) {
-		const next = moveEdge(layout, i, edge, d, grid).widgets;
-		const value = (/** @type {number} */ at) => next[at].height ?? rows[at];
-		// La rangée du bas a la hauteur de sa carte réglée : sa voisine la remplit.
-		assert.ok(value(0) + value(1) + value(2) + value(3) <= 31);
-	}
-
-	// Avec de la place libre sous la pile, elle est prise d'abord.
-	const roomy = { ...grid, total: 34 };
-	assert.deepEqual(heights(moveEdge(layout, 3, 'bottom', 2, roomy)), [
-		4,
-		undefined,
-		8,
-		9,
-		undefined
-	]);
-	// Une rangée suit le minimum de sa carte la plus exigeante : ici, rien à céder.
-	const tight = {
-		...layout,
-		widgets: layout.widgets.map((/** @type {any} */ w, /** @type {number} */ i) =>
-			i === 4 ? { ...w, type: 'cameras' } : w
-		)
-	};
-	assert.deepEqual(heights(moveEdge(tight, 2, 'bottom', 2, grid)), [4, undefined, 8, 7, undefined]);
-	// Une carte extensible absorbe sans se figer.
-	const withFill = {
-		columns: ['1fr'],
-		widgets: [
-			{ type: 'node', col: 1, height: 12 },
-			{ type: 'guests', col: 1 }
-		]
-	};
-	const fillGrid = {
-		measured: () => 12,
-		total: 24,
-		isFill: (/** @type {string} */ t) => t === 'guests'
-	};
-	assert.deepEqual(heights(moveEdge(withFill, 0, 'bottom', 2, fillGrid)), [14, undefined]);
 });
 
 test('fitSheet pose le desk entier sous la barre, sans jamais l’agrandir', () => {

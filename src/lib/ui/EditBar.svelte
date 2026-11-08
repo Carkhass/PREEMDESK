@@ -2,20 +2,14 @@
 	import { fly } from 'svelte/transition';
 
 	/**
-	 * Barre du mode édition : portée de la disposition, bibliothèque, enregistrement.
+	 * Barre du mode édition : disposition de cet écran, colonnes repères, bibliothèque, enregistrement.
 	 * @type {{
-	 *   scope: 'desktop' | 'wide',
 	 *   library: { key: string, title: string, note: string, onadd: () => void }[],
 	 *   mobile: { type: string, title: string }[],
 	 *   services: { name: string, severity: string }[],
 	 *   providers: { id: string, severity: string }[],
-	 *   canAddColumn: boolean,
-	 *   canRemoveColumn: boolean,
 	 *   saving: boolean,
 	 *   message: string,
-	 *   onscope: (scope: 'desktop' | 'wide') => void,
-	 *   onaddcolumn: () => void,
-	 *   onremovecolumn: () => void,
 	 *   onmobile: (type: string, delta: -1 | 1) => void,
 	 *   onseverity: (kind: 'services' | 'providers', id: string, severity: string) => void,
 	 *   oncancel: () => void,
@@ -31,18 +25,12 @@
 	 * }}
 	 */
 	let {
-		scope,
 		library,
 		mobile,
 		services,
 		providers,
-		canAddColumn,
-		canRemoveColumn,
 		saving,
 		message,
-		onscope,
-		onaddcolumn,
-		onremovecolumn,
 		onmobile,
 		onseverity,
 		oncancel,
@@ -79,21 +67,6 @@
 		<button type="button" class="cmd cw-chain-item" popovertarget="edit-desks">DESKS</button>
 	</div>
 
-	<div class="cw-chain" role="group" aria-label="Disposition à modifier">
-		<button
-			type="button"
-			class="cmd cw-chain-item"
-			aria-pressed={scope === 'desktop'}
-			onclick={() => onscope('desktop')}>BUREAU</button
-		>
-		<button
-			type="button"
-			class="cmd cw-chain-item"
-			aria-pressed={scope === 'wide'}
-			onclick={() => onscope('wide')}>GRAND ÉCRAN</button
-		>
-	</div>
-
 	{#if screen}
 		<!-- La disposition de cet écran : chaque taille d'écran peut avoir la sienne. -->
 		<div class="cw-chain" role="group" aria-label="Disposition de cet écran">
@@ -123,18 +96,6 @@
 				>
 			{/each}
 			<button type="button" class="cmd cw-chain-item" onclick={guides.onequalize}>ÉGALISER</button>
-		</div>
-	{:else}
-		<div class="cw-chain" role="group" aria-label="Colonnes">
-			<button
-				type="button"
-				class="cmd cw-chain-item"
-				disabled={!canRemoveColumn}
-				onclick={onremovecolumn}>− COLONNE</button
-			>
-			<button type="button" class="cmd cw-chain-item" disabled={!canAddColumn} onclick={onaddcolumn}
-				>+ COLONNE</button
-			>
 		</div>
 	{/if}
 

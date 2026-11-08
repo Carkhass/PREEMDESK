@@ -106,7 +106,7 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
 
 ## Grille et responsive
 - En-tête : à gauche, l'identité et les desks (où je suis) ; à droite, la recherche, les boutons et l'horloge.
-  L'identité occupe la largeur de la première colonne, pour que les desks démarrent au bord de la deuxième. Le titre
+  En édition, ces quatre blocs se placent à la main (voir Grille). Le titre
   et le badge (ou le logo `brand`) s'y relaient : 12 s de titre, 4 s de badge par défaut (`titleSeconds`, 4–120 ;
   `badgeSeconds`, 0–30), avec la coupure de signal du logo pour passage, et le titre se décode à chaque retour (`decodeMs`, 900 ms
   à l'apparition, un peu moins aux retours ; 0 : il apparaît d'un coup). Sans
@@ -117,12 +117,10 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
   d'alerte y tombe sans rien couvrir. Sous 1180 px, deux lignes : le titre et l'horloge, puis les desks, la recherche
   repliée et les réglages ; l'en-tête descend pour laisser sa place à l'onglet d'alerte. Sous 640 px, l'horloge
   disparaît (celle du téléphone suffit) et la recherche ouverte prend une ligne entière avec les réglages.
-- Desktop : 3 colonnes `24rem | 1fr | 26rem`, hauteur `100vh` moins en-tête et bandeau, écart `--gap` de 0.75rem
-  (`GAP_REM`, que la grille des hauteurs reprend). Une carte de hauteur naturelle s'arrondit à la case suivante pour
-  aligner ses bords ; ce surplus se répartit entre ses lignes quand elle en a au moins trois, au lieu de rester en bas.
+- Desktop : le plateau, hauteur `100vh` moins en-tête et bandeau, écart `--gap` de 0.75rem (`GAP_REM`), voir Grille.
 - Taille racine : 16 px (1080p) · 14 px (≤1700 px de large ou ≤1050 px de haut) ·
   19.2 px (≥2400×1200, 1440p) · 28.8 px (≥3400×1950, 4K).
-- < 1180 px : une colonne, défilement, ordre de `layouts.mobile`.
+- < 1180 px : le plateau si la disposition la plus proche y tient, sinon une pile qui défile, dans l'ordre de `layouts.mobile`.
 - Au doigt (`pointer: coarse`), onglets, commandes et desks gardent une cible de 44 px, mais leur fond ne peint qu'une
   bande centrée de `--band` (2.1rem, `background-clip: content-box`) : ils gardent la taille d'une étiquette et
   tiennent sur sa ligne. L'étiquette prend la même hauteur.
@@ -141,42 +139,36 @@ rien (AGRANDIR, ORDRE, durée d'un graphique) gardent le filet de `cw-card-actio
 
 ## Grille
 
-**Plateau (en cours).** La surface de l'écran se découpe en cases de 1,5 rem, écart compris : un écran plus grand en compte plus,
+**Plateau.** La surface de l'écran se découpe en cases de 1,5 rem, écart compris : un écran plus grand en compte plus,
 et aucune taille n'est imposée. Un desk peut avoir une disposition par taille d'écran (`screens`) : chaque écran prend la plus
 proche de la sienne, mise à l'échelle. Sous 1180 px, le plateau s'affiche si cette disposition y tient sans passer sous les
 minimums ; sinon, la pile qui défile. En kiosque (`?kiosk=1`), ni en-tête ni bandeau : le plateau prend tout l'écran. Chaque carte occupe un rectangle de cases ; en édition, on la déplace par son étiquette et on tire
 ses quatre bords. Agrandir une carte prend d'abord les cases libres, puis pousse ses voisines, puis les rétrécit jusqu'à leur
 minimum (`CARD_SIZES`), en cascade ; réduire une carte rend sa place à la voisine collée à elle. Les colonnes repères (1 à 5,
-ÉGALISER) aimantent les bords à une case près, et le logo s'aligne sur le premier. Déposer une carte sur d'autres leur fait
+ÉGALISER) aimantent les bords à une case près. Déposer une carte sur d'autres leur fait
 de la place : elles se décalent vers la place libre, sinon rétrécissent, sinon échangent leur rectangle avec elle ; une copie
 suit le pointeur, et le plateau montre où elle irait dès que le pointeur se pose 140 ms sur une case (`PREVIEW_SETTLE_MS`) : en
 plein mouvement, rien ne saute. Une place impossible garde l'aperçu précédent ; Échap annule.
 
 En édition, l'en-tête devient quatre blocs, dans cet ordre : le logo, les desks, la recherche avec les réglages, l'horloge.
 Chacun se tire de gauche à droite comme une carte, encadré en pointillé ; ses bords s'aimantent à 12 px près aux bords de
-l'en-tête et aux colonnes repères. Le logo emmène les desks collés à lui, l'horloge la recherche collée à elle ; tirés seuls,
+l'en-tête et aux colonnes repères du plateau. Le logo emmène les desks collés à lui, l'horloge la recherche collée à elle ; tirés seuls,
 les desks ou la recherche se détachent. Les autres blocs sont poussés au contact, jusqu'aux bords ; aucun n'en recouvre un
-autre. Sans place réglée, les desks suivent le logo, et la recherche suit
+autre. Les places s'écrivent en fractions de la largeur (`layouts.header`). Sans place réglée, les desks suivent le logo, et la recherche suit
 l'horloge. Pendant le réglage, seuls les desks restent cliquables : la recherche et les boutons sont inertes, et le texte ne se
 sélectionne pas. Au clavier, les flèches vont d'un repère à l'autre et Suppr rend
-la place automatique. L'en-tête tient sur une ligne ; sur le plateau, le logo garde sa largeur et les blocs ne suivent pas les
-colonnes repères.
+la place automatique. L'en-tête tient sur une ligne ; hors édition, les blocs ne suivent pas les colonnes repères.
 
 L'étiquette d'une carte et les commandes posées à côté d'elle ont la même hauteur, `--tag-h` (1,6 rem). Une commande qui ne
 sert que de temps en temps (choix de source, DÉTECTER sur la topologie) n'apparaît qu'au survol de la carte, au clavier, ou
-toujours au doigt. Ce qui suit décrit les colonnes, encore en place.
+toujours au doigt.
 
-Toutes les colonnes et tous les desks partagent la même case de hauteur (`--cell`) : l'écran en contient exactement
-`GRID_ROWS` (40), quelle que soit sa résolution. Une carte réglée fait un nombre de cases, et garde donc sa taille d'un desk à
-l'autre ; les autres s'arrondissent à la case supérieure (`calc-size`, Chrome et Edge). En édition, une colonne ne grandit pas
-au-delà des 40 cases.
+Une carte s'adapte d'abord à son rectangle (anneaux du nœud, polices des compteurs, affiche de Plex), et défile seulement si son
+contenu ne peut plus rétrécir. L'ancien format en colonnes (`columns`, `col`, `height`) se lit encore : il se convertit à
+l'affichage (`fromColumns`) et s'écrit en plateau au premier enregistrement.
 
-En desktop, la page ne défile pas. Si les cartes d'un desk ne tiennent pas (YAML écrit à la main, cartes à hauteur naturelle
-trop hautes), ses cases rétrécissent en secours jusqu'à la moitié de leur taille, et le mode édition dit de combien de cases il
-dépasse : les hauteurs réglées deviennent des proportions, et chaque carte s'adapte, puis défile en dernier recours. La grille garde la plus
-grande case qui donne la page la plus basse : une colonne sans hauteur réglée ne rétrécit pas avec les cases.
 Écran bas (≥ 1181 px de large, ≤ 820 px de haut, ex. 1366×768, 1280×720) : densité serrée. Cartes à 0.7rem × 1rem de marge
-intérieure et 0.5rem d'écart, cartes qui remplissent leur colonne à 9rem minimum au lieu de 12, anneaux du nœud à 5.6rem,
+intérieure et 0.5rem d'écart, anneaux du nœud à 5.6rem,
 en-tête à sa taille d'avant (titre et horloge 1.75rem, badge 3rem).
 
 ## Glow

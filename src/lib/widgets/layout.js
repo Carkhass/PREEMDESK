@@ -19,22 +19,6 @@ export function slotKey(widget) {
 }
 
 /**
- * Regroupe les cartes d'une colonne en rangées : une carte `beside` rejoint la précédente.
- * @template {{ beside?: boolean }} T
- * @param {T[]} slots
- * @returns {T[][]}
- */
-export function groupRows(slots) {
-	/** @type {T[][]} */
-	const rows = [];
-	for (const slot of slots) {
-		if (slot.beside && rows.length) rows[rows.length - 1].push(slot);
-		else rows.push([slot]);
-	}
-	return rows;
-}
-
-/**
  * Les desks de la config, le premier d'abord. Une config sans `desks` en a un seul.
  * @param {any} layouts `layouts` de la config
  * @returns {{ id: string, name: string, desktop: { columns?: string[], plateau?: PlateauConfig, widgets: SlotConfig[], screens?: { plateau: PlateauConfig, widgets: SlotConfig[] }[] }, wide: { columns?: string[], plateau?: PlateauConfig, widgets: SlotConfig[] } | null }[]}
@@ -106,14 +90,6 @@ export function visibleTypes(layout) {
 			)
 		)
 	];
-}
-
-/**
- * Colonnes CSS : une colonne `1fr` peut rétrécir sous la largeur de son contenu.
- * @param {string[]} columns
- */
-export function gridColumns(columns = ['1fr']) {
-	return columns.map((column) => (column === '1fr' ? 'minmax(0, 1fr)' : column)).join(' ');
 }
 
 /**
@@ -198,29 +174,6 @@ export function resolveLayout(layout, appearance) {
 		}
 	}
 	return columns;
-}
-
-/**
- * Côté réel d'une case de hauteur. L'écran fait rarement un nombre exact de cases : on en prend le
- * nombre le plus proche et on répartit l'écart, pour que la grille tombe juste en haut comme en bas.
- * @param {number} available Hauteur disponible pour les cartes.
- * @param {number} cellTarget Côté visé d'une case.
- * @param {number} gap Écart entre deux cartes.
- */
-export function gridCell(available, cellTarget, gap) {
-	const rows = Math.max(1, Math.round((available + gap) / cellTarget));
-	return (available + gap) / rows;
-}
-
-/**
- * Garde la hauteur disponible d'avant si elle n'a bougé que d'un arrondi. Sinon la grille recalcule ses
- * cases, la page change de hauteur d'un pixel, ce qui change l'arrondi : tout tremble sans fin.
- * @param {number | undefined} steady
- * @param {number} measured
- * @param {number} [slack] En pixels.
- */
-export function steadyHeight(steady, measured, slack = 1.5) {
-	return steady !== undefined && Math.abs(steady - measured) <= slack ? steady : measured;
 }
 
 /**

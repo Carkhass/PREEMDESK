@@ -150,52 +150,51 @@ topology:
 
 # Disposition, modifiable depuis le tableau (bouton à côté des réglages) : Preemdesk réécrit alors ce
 # fichier en gardant les commentaires, avec une copie en .bak. PREEMDESK_READONLY=1 coupe l'écriture.
-# Par widget : col, row: bottom, span (largeur en colonnes), height (hauteur en cases : 40 dans la hauteur de l'écran,
-# sur tous les desks), grow (part de la hauteur libre),
-# beside: true (à côté de la carte précédente). layouts.wide : disposition dès 2400 px de large.
+# Plateau : la surface de l'écran en cases de 1,5 rem ; un écran plus grand en compte plus. plateau: { cols, rows,
+# guides } dit l'écran où la disposition a été réglée (ailleurs, elle se met à l'échelle) et ses colonnes repères.
+# Chaque carte prend un rectangle de cases : x, y (case en haut à gauche, à partir de 0), w, h (largeur, hauteur).
 # type: tabs : une carte à onglets choisis (traffic, flow, releases, calendar, plex-now, cameras, network, storage).
-# layouts.desks : les desks après le premier, chacun avec son id, son nom, ses colonnes et ses cartes.
-# Plateau (en cours, à l'essai avec ?plateau=1) : à la place de columns, plateau: { cols, rows, guides } donne la
-# surface de l'écran en cases de 1,5 rem, et chaque carte prend x, y, w, h, ex. { type: node, x: 0, y: 0, w: 16, h: 16 }.
-# Le mode édition l'écrit lui-même ; un plateau se met à l'échelle sur un écran d'une autre taille.
+# `refresh` (secondes) règle le rythme d'une carte.
+# layouts.desks : les desks après le premier, chacun avec son id, son nom, son plateau et ses cartes.
 # screens: [ { plateau: { cols: 38, rows: 22 }, widgets: [ { type: node, x: 0, y: 0, w: 38, h: 22 } ] } ] donne à un desk
-# en plateau une disposition pour une autre taille d'écran ; chaque écran prend la plus proche. ?kiosk=1 dans l'adresse
-# retire l'en-tête et le bandeau, pour un écran dédié.
+# une disposition pour une autre taille d'écran ; chaque écran prend la plus proche. Le mode édition crée celle de
+# l'écran affiché. ?kiosk=1 dans l'adresse retire l'en-tête et le bandeau, pour un écran dédié.
 # layouts.header: { logo: 0, desks: 0.2, tools: 0.7, clock: 0.9 } place les blocs de l'en-tête, en part de sa largeur ;
 # en mode édition, on les tire de gauche à droite, aimantés aux bords et aux colonnes. Absent : chacun se range de lui-même.
-# Disposition par résolution. `refresh` (secondes) règle le rythme d'un widget.
+# Ancien format, encore lu : columns: [24rem, 1fr] et col, row, span, height, beside sur chaque carte. Il se convertit
+# en plateau à l'affichage, et passe au format plateau au premier enregistrement depuis le mode édition.
 # `sources: [nom, …]` : les sources que lit la carte, par leur nom sous providers. Deux cartes nœud
-# peuvent ainsi afficher deux hyperviseurs : { type: node, col: 1, sources: [pve-garage] }, ou un NAS
-# Unraid : { type: storage, col: 1, sources: [unraid] }. Le nom de la source dans le titre d'une carte
+# peuvent ainsi afficher deux hyperviseurs : { type: node, sources: [pve-garage], … }, ou un NAS
+# Unraid : { type: storage, sources: [unraid], … }. Le nom de la source dans le titre d'une carte
 # ouvre aussi cette liste, et y écrit le choix.
 # Carte node (Hyperviseur) : options: { disks: all } donne une mesure et sa courbe par disque quand la
 # source les fournit (Unraid) ; disks: hottest garde le seul plus chaud.
 layouts:
   desktop:
-    columns: [24rem, 1fr, 26rem]
+    plateau: { cols: 78, rows: 39, guides: [16, 61] }   # réglé sur un écran 1080p ; ailleurs, à l'échelle
     widgets:
-      - { type: node,     col: 1, refresh: 5 }
-      - { type: guests,   col: 1 }
-      - { type: storage,  col: 1 }
-      - { type: counters, col: 2 }
-      - { type: services, col: 2 }
-      - { type: tabs,     col: 2, tabs: [traffic, flow, releases] }
-      - { type: plex-now, col: 2, row: bottom }
-      - { type: cameras,  col: 2, row: bottom, options: { cams: [] } }   # toutes par défaut
-      - { type: alerts,   col: 3, options: { stalledTorrentDays: 30, diskPercent: 90, diskCriticalPercent: 97 } }
-      - { type: terminal, col: 3 }
-      - { type: network,  col: 3 }
+      - { type: node,     refresh: 5, x: 0,  y: 0,  w: 16, h: 18 }
+      - { type: guests,   x: 0,  y: 18, w: 16, h: 12 }
+      - { type: storage,  x: 0,  y: 30, w: 16, h: 9 }
+      - { type: counters, x: 16, y: 0,  w: 45, h: 4 }
+      - { type: services, x: 16, y: 4,  w: 45, h: 17 }
+      - { type: tabs,     tabs: [traffic, flow, releases], x: 16, y: 21, w: 45, h: 9 }
+      - { type: plex-now, x: 16, y: 30, w: 23, h: 9 }
+      - { type: cameras,  options: { cams: [] }, x: 39, y: 30, w: 22, h: 9 }   # toutes par défaut
+      - { type: alerts,   options: { stalledTorrentDays: 30, diskPercent: 90, diskCriticalPercent: 97 }, x: 61, y: 0, w: 17, h: 8 }
+      - { type: terminal, x: 61, y: 8,  w: 17, h: 18 }
+      - { type: network,  x: 61, y: 26, w: 17, h: 13 }
   desks:
     - id: reseau
       name: RÉSEAU
-      columns: [24rem, 1fr, 26rem]
+      plateau: { cols: 78, rows: 39, guides: [16, 61] }
       widgets:
-        - { type: network, col: 1 }
-        - { type: guests, col: 1 }
-        - { type: storage, col: 1 }
-        - { type: topology, col: 2, height: 18 }
-        - { type: flow, col: 2 }
-        - { type: alerts, col: 3 }
-        - { type: terminal, col: 3 }
+        - { type: network,  x: 0,  y: 0,  w: 16, h: 16 }
+        - { type: guests,   x: 0,  y: 16, w: 16, h: 13 }
+        - { type: storage,  x: 0,  y: 29, w: 16, h: 10 }
+        - { type: topology, x: 16, y: 0,  w: 45, h: 18 }
+        - { type: flow,     x: 16, y: 18, w: 45, h: 21 }
+        - { type: alerts,   x: 61, y: 0,  w: 17, h: 8 }
+        - { type: terminal, x: 61, y: 8,  w: 17, h: 31 }
   mobile:
     widgets: [node, alerts, guests, tabs, terminal]

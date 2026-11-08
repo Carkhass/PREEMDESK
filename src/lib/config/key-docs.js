@@ -139,9 +139,11 @@ const DOCS = /** @type {Record<string, string>} */ ({
 
 	layouts:
 		'Disposition des cartes, modifiable depuis le tableau en mode édition : Preemdesk réécrit alors ce fichier.',
-	'layouts.desktop': 'Le premier desk, en écran de bureau.',
-	'layouts.wide': 'Disposition dès 2400 px de large. Absent : celle de bureau.',
-	'layouts.mobile': "Sous 1180 px, les cartes s'empilent dans cet ordre.",
+	'layouts.desktop': 'Le premier desk.',
+	'layouts.wide':
+		"N'est plus lue : un grand écran prend la disposition la plus proche de sa taille (screens), que le mode édition crée sur cet écran.",
+	'layouts.mobile':
+		"Sous 1180 px, quand l'écran n'a pas de disposition à sa taille, les cartes s'empilent dans cet ordre.",
 	'layouts.header':
 		"Place des blocs de l'en-tête, réglée en mode édition en les tirant de gauche à droite. Absente : chacun se range de lui-même.",
 	'layouts.header.logo': "Début du logo et du titre, en part de la largeur de l'en-tête (0 à 1). Absent : à gauche.",
@@ -152,11 +154,12 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layouts.desks': "Les desks après le premier ; on passe de l'un à l'autre en glissant.",
 	'layout.id': 'Identifiant du desk : minuscules, chiffres et tirets.',
 	'layout.name': 'Nom du desk, dans le sélecteur.',
-	'layout.columns': 'Largeur de chaque colonne : en rem, ou 1fr pour partager la place restante.',
+	'layout.columns':
+		"Ancien format en colonnes, encore lu et converti en plateau à l'affichage : largeur de chaque colonne, en rem ou 1fr. Enregistrer depuis le mode édition passe au plateau.",
 	'layout.screens':
 		"Plateau : la même disposition pour d'autres tailles d'écran. Chaque écran prend la plus proche de la sienne, mise à l'échelle ; le mode édition crée celle de l'écran affiché. 8 au plus.",
 	'layout.plateau':
-		"Disposition en plateau, à la place de columns : la surface de l'écran en cases de 1,5 rem. Chaque carte y prend x, y, w et h.",
+		"La surface de l'écran en cases de 1,5 rem : un écran plus grand en compte plus. Chaque carte y prend x, y, w et h.",
 	'layout.plateau.cols': "Largeur du plateau en cases, à l'écran où la disposition a été réglée. Ailleurs, elle s'y adapte à l'échelle.",
 	'layout.plateau.rows': "Hauteur du plateau en cases, à l'écran où la disposition a été réglée.",
 	'layout.plateau.guides': 'Colonnes repères, en cases depuis la gauche : les bords des cartes s’y aimantent. 4 au plus (5 colonnes).',
@@ -164,16 +167,15 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.widgets.*.y': 'Plateau : rangée de la case en haut à gauche de la carte, à partir de 0.',
 	'layout.widgets.*.w': 'Plateau : largeur de la carte, en cases.',
 	'layout.widgets.*.h': 'Plateau : hauteur de la carte, en cases.',
-	'layout.wide': 'Disposition de ce desk dès 2400 px de large.',
+	'layout.wide': "N'est plus lue : voir screens.",
 	'layout.widgets': 'Les cartes du desk.',
 	'layout.widgets.*.type': 'Type de carte.',
-	'layout.widgets.*.col': 'Colonnes : colonne de la carte, à partir de 1.',
-	'layout.widgets.*.row': 'bottom : la carte passe dans la rangée du bas.',
-	'layout.widgets.*.span': 'Largeur en colonnes. Au-delà de 1, la carte passe en bas du tableau.',
-	'layout.widgets.*.grow': 'Part de la hauteur libre que prend la carte, face aux autres extensibles.',
-	'layout.widgets.*.height':
-		'Hauteur en cases de la grille : 40 rangées dans la hauteur de l’écran, les mêmes sur tous les desks. Absent : la carte suit son contenu.',
-	'layout.widgets.*.beside': 'true : à côté de la carte précédente, sur la même rangée.',
+	'layout.widgets.*.col': "Ancien format en colonnes, converti en plateau à l'affichage : colonne de la carte, à partir de 1.",
+	'layout.widgets.*.row': "Ancien format en colonnes, converti en plateau à l'affichage : bottom, la carte passe dans la rangée du bas.",
+	'layout.widgets.*.span': "Ancien format en colonnes, converti en plateau à l'affichage : largeur en colonnes ; au-delà de 1, la carte passe en bas.",
+	'layout.widgets.*.grow': "Ancien format en colonnes, converti en plateau à l'affichage : part de la hauteur libre que prend la carte.",
+	'layout.widgets.*.height': "Ancien format en colonnes, converti en plateau à l'affichage : hauteur de la carte, en rangées. Absent : celle de son contenu.",
+	'layout.widgets.*.beside': "Ancien format en colonnes, converti en plateau à l'affichage : true, à côté de la carte précédente.",
 	'layout.widgets.*.id': 'Identité de la carte, quand le même type revient plusieurs fois.',
 	'layout.widgets.*.tabs': "Carte à onglets : les cartes qu'elle contient, dans l'ordre.",
 	'layout.widgets.*.refresh': 'Rafraîchissement de la carte, en secondes.',

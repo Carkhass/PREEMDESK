@@ -20,9 +20,9 @@ est dans `docs/maquette/` : c'est la **référence visuelle**, pas du code à co
 2. **Aucune clé d'API ne part au navigateur.** Toutes les API (Proxmox, *arr, Plex…) sont
    appelées côté serveur ; le client ne reçoit que des données prêtes à afficher.
 3. **Modulaire** : tout bloc est un *widget* (composant + provider serveur) déclaré dans un
-   registre. La disposition est une grille décrite dans la config, **par desk et par résolution**.
-4. **Pas de défilement en desktop** : la page tient sur un écran (1080p, 1440p, 4K) ;
-   en dessous de ~1180 px, les colonnes s'empilent et la page défile (mobile).
+   registre. La disposition est un plateau de cases décrit dans la config, **par desk et par taille d'écran**.
+4. **Pas de défilement en desktop** : la page tient sur un écran (1080p, 1440p, 4K), sans taille minimale imposée ;
+   en dessous de ~1180 px, sans disposition à la taille de l'écran, les cartes s'empilent et la page défile (mobile).
 5. **Animations soignées mais sobres en CPU** (CSS d'abord, rAF ensuite, pas de lib lourde),
    et `prefers-reduced-motion` + réglage « animations » toujours respectés.
 6. **Accessible** : vraies balises (`<a>`, `<button>`, `<label>`), cibles ≥ 44 px,
@@ -144,25 +144,22 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   affiche son rôle, ses valeurs et son défaut ; Ctrl+Espace propose clés et valeurs (`src/lib/config/key-docs.js`).
 - **P3** — Mode édition : glisser-déposer, redimensionner, bibliothèque de widgets (dont `releases`
   en carte seule ou en onglet : la modularité est une des clés de l'interface),
-  dispositions par résolution ; l'UI réécrit le YAML.
-- **Hauteur des cartes** — Option `height` en cases d'une grille commune à toutes les colonnes et à tous les desks
-  (40 rangées dans la hauteur de l'écran, `GRID_ROWS` : leurs bords tombent en face, une carte garde sa taille d'un desk
-  à l'autre). Un desk qui dépasse voit ses cases resserrées en secours, et le mode édition dit de combien, avec une hauteur minimale par type de carte pour éviter les micro-cartes. Une carte s'adapte d'abord à sa hauteur (anneaux du nœud,
+  dispositions par taille d'écran ; l'UI réécrit le YAML (fait, voir Plateau).
+- **Taille des cartes** — Une hauteur et une largeur minimales par type de carte (`CARD_SIZES`), contre les micro-cartes,
+  qui tombent à la taille du plateau sur un écran plus petit. Une carte s'adapte d'abord à son rectangle (anneaux du nœud,
   polices des compteurs, affiche de Plex), et défile seulement si son contenu ne peut plus rétrécir.
-- **Plateau (en cours)** — Remplace les colonnes : la surface de l'écran découpée en cases de 1,5 rem (`src/lib/widgets/plateau.js`),
-  un écran plus grand en compte plus, aucune taille d'écran n'est imposée. Chaque carte occupe un rectangle de cases ;
-  agrandir une carte prend les cases libres, pousse puis rétrécit ses voisines jusqu'à leur minimum (`CARD_SIZES`), en cascade.
-  Maquette validée (artifact « Plateau Preemdesk »). Fait : moteur, conversion des colonnes (`fromColumns`, `onPlateau`), mode
-  édition (déplacer, tirer les quatre bords, ajouter, retirer, clavier) avec colonnes repères 1 à 5 et Égaliser, écriture du
-  YAML (`plateau: { cols, rows, guides }`, `x, y, w, h` sur chaque carte). Un desk passe au plateau en l'éditant avec
-  `?plateau=1` ; enregistré ainsi, il s'affiche en plateau sans paramètre, mis à l'échelle sur un autre écran. Déposer une
-  carte fait de la place (`placeCard`) : les cartes recouvertes se décalent, rétrécissent, ou échangent leur rectangle, en
-  direct sous une copie qui suit le pointeur. En édition, l'en-tête devient quatre blocs (logo, desks, recherche et réglages,
-  horloge) qu'on tire de gauche à droite, aimantés aux bords et aux repères (`layouts.header`). La détection de la topologie
-  est un bouton de sa carte. Chaque taille d'écran peut avoir sa disposition (`screens:` sous la disposition) : l'écran
-  prend la plus proche de la sienne, à l'échelle ; le mode édition modifie celle de cet écran (à 10 % près) ou en crée une,
+- **Plateau** — La disposition : la surface de l'écran découpée en cases de 1,5 rem (`src/lib/widgets/plateau.js`), un
+  écran plus grand en compte plus, aucune taille d'écran n'est imposée. Chaque carte occupe un rectangle de cases
+  (`plateau: { cols, rows, guides }`, `x, y, w, h` sur chaque carte). En édition : déplacer, tirer les quatre bords, ajouter,
+  retirer, au clavier aussi ; agrandir une carte prend les cases libres, pousse puis rétrécit ses voisines jusqu'à leur
+  minimum, en cascade ; déposer une carte fait de la place (`placeCard`) sous une copie qui suit le pointeur. Colonnes
+  repères 1 à 5 et Égaliser, où les bords s'aimantent. L'en-tête devient quatre blocs (logo, desks, recherche et réglages,
+  horloge) qu'on tire de gauche à droite (`layouts.header`). Chaque taille d'écran peut avoir sa disposition (`screens:`) :
+  l'écran prend la plus proche, à l'échelle ; le mode édition modifie celle de cet écran (à 10 % près) ou en crée une,
   VIDER et OUBLIER à l'appui. Sur un écran étroit, le plateau s'affiche si sa disposition y tient, sinon la pile ; `?kiosk=1`
-  retire l'en-tête et le bandeau. À venir : bascule par défaut et retrait des colonnes, puis l'en-tête en haut ou en bas.
+  retire l'en-tête et le bandeau. L'ancien format en colonnes (`columns`, `col`, `height`…) se lit encore : il se convertit
+  à l'affichage (`fromColumns`) et passe au plateau au premier enregistrement. `layouts.wide` n'est plus lu. Maquette
+  d'origine : artifact « Plateau Preemdesk ». À venir : l'en-tête en haut ou en bas, puis sur les côtés.
 - **Ordre des services** — Ordre « custom » dans `services` : un crayon à côté de ce choix rend les tuiles déplaçables dans leur gestionnaire, sans passer par le mode édition ; VALIDER écrit dans le YAML (`serviceOrder`).
 - **Après P3** — Vrai terminal (xterm.js, SSH côté serveur) : widget à part, désactivé par
   défaut, cibles déclarées en config, clés côté serveur, authentification obligatoire.

@@ -22,7 +22,6 @@
 	 *   onedit?: () => void,
 	 *   editing?: boolean,
 	 *   nav?: import('svelte').Snippet,
-	 *   identityWidth?: number,
 	 *   places?: Partial<Record<'logo' | 'desks' | 'tools' | 'clock', number | null>> | null,
 	 *   snapLines?: () => number[],
 	 *   onplace?: (block: 'logo' | 'desks' | 'tools' | 'clock', value: number | null) => void,
@@ -47,7 +46,6 @@
 		onedit,
 		editing = false,
 		nav,
-		identityWidth = 0,
 		places = null,
 		snapLines = () => [],
 		onplace,
@@ -199,7 +197,7 @@
 
 	$effect(() => {
 		// Ce qui déplace les blocs : leur place réglée, la largeur du logo, le mode édition.
-		void [places?.logo, places?.desks, places?.tools, places?.clock, identityWidth, editing];
+		void [places?.logo, places?.desks, places?.tools, places?.clock, editing];
 		void wideScreen;
 		place();
 	});
@@ -365,9 +363,6 @@
 
 	/** @param {(typeof BLOCKS)[number]} block */
 	const marginOf = (block) => (margins ? `margin-left:${margins[block]}px` : '');
-
-	// Le logo et le titre occupent la première colonne : les desks démarrent au bord de la deuxième.
-	const identityStyle = $derived(identityWidth ? `flex:none;width:${identityWidth}px` : undefined);
 
 	const GLYPHS = '!<>-_/[]{}=+*^?#01ABCDEFXYZ';
 	const COLORS = ['var(--acc)', 'var(--sec)', 'var(--color-pink)', 'var(--color-cyan)'];
@@ -560,7 +555,7 @@
 	<div
 		class="identity head-block relative"
 		class:moving={moving === 'logo'}
-		style="{identityStyle ?? ''};{marginOf('logo')}"
+		style={marginOf('logo')}
 		bind:this={identityBox}
 		{...blockProps('logo')}
 	>
