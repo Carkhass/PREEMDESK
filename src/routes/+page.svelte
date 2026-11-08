@@ -12,6 +12,8 @@
 	import { themeVars } from '#lib/theme/themes.js';
 	import Background from '#lib/theme/Background.svelte';
 	import AlertTab from '#lib/ui/AlertTab.svelte';
+	import ServiceFrame from '#lib/ui/ServiceFrame.svelte';
+	import { canFrame } from '#lib/frame.js';
 	import AppearancePanel from '#lib/ui/AppearancePanel.svelte';
 	import CardSource from '#lib/ui/CardSource.svelte';
 	import DeskNav from '#lib/ui/DeskNav.svelte';
@@ -387,6 +389,27 @@
 		event.preventDefault();
 		event.stopPropagation();
 		touchedKey = key;
+	}
+
+	/** L'adresse du service ouvert dans la page ; `null` sans fenêtre. @type {string | null} */
+	let framed = $state(null);
+
+	/**
+	 * Un lien de service, dans une carte ou une alerte, s'ouvre dans la page si le réglage le demande.
+	 * Ctrl, Maj ou le clic du milieu gardent le nouvel onglet ; les liens écrits dans une note aussi.
+	 * @param {MouseEvent} event
+	 */
+	function openInFrame(event) {
+		if (!appearance.frameLinks || editing || event.defaultPrevented) return;
+		if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
+			return;
+		const link = /** @type {Element} */ (event.target).closest?.('a[target="_blank"][href]');
+		if (!link || link.hasAttribute('data-external') || !link.closest('[data-slot], .alert-root'))
+			return;
+		const url = /** @type {HTMLAnchorElement} */ (link).href;
+		if (!canFrame(url, location.protocol, data.frameRefused)) return;
+		event.preventDefault();
+		framed = url;
 	}
 
 	/** Un tap hors de la carte active la désactive. @param {MouseEvent} event */
@@ -1803,7 +1826,14 @@
 	</div>
 {/snippet}
 
-<svelte:window onkeydown={onDeskKey} onclick={leaveTouchedCard} bind:innerWidth={windowWidth} />
+<svelte:window
+	onkeydown={onDeskKey}
+	onclick={(event) => {
+		leaveTouchedCard(event);
+		openInFrame(event);
+	}}
+	bind:innerWidth={windowWidth}
+/>
 
 <div
 	bind:this={root}
@@ -2056,6 +2086,15 @@
 						}
 					}
 				: null}
+		/>
+	{/if}
+
+	{#if framed}
+		<ServiceFrame
+			url={framed}
+			refused={data.frameRefused}
+			animated={appearance.animations && !calm}
+			onclose={() => (framed = null)}
 		/>
 	{/if}
 

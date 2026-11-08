@@ -48,6 +48,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'appearance.animations': "Animations de l'interface. Le réglage « réduire les animations » du système prime.",
 	'appearance.glitches': 'Glitchs du logo et des titres.',
 	'appearance.glow': 'Halo lumineux autour des éléments.',
+	'appearance.frameLinks':
+		"Les liens vers les services s'ouvrent dans une lightbox, sans quitter le tableau de bord. Désactivé : un nouvel onglet. Défaut : false.",
 	'appearance.servicesXl': 'Tuiles de la carte Services en grand, avec leur métrique.',
 	'appearance.cameras': "Images des caméras. false : la carte Caméras n'affiche rien.",
 	'appearance.alertEcg': "Alerte critique : tracé d'électrocardiogramme sous l'en-tête.",
@@ -113,6 +115,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'services.*.items.*.mono': 'Initiales de la tuile, 2 à 4 caractères.',
 	'services.*.items.*.href': "Adresse qu'ouvre un clic sur la tuile. Sans ping, c'est elle qui est surveillée.",
 	'services.*.items.*.meta': 'Petite ligne de texte sous le nom.',
+	'services.*.items.*.frame':
+		"false : ce service s'ouvre toujours dans un onglet, s'il refuse d'être intégré à une page. Absent : il suit le réglage général.",
 	'services.*.items.*.ping': 'Adresse à surveiller, si elle diffère de href. false : pas de surveillance.',
 	'services.*.items.*.metric':
 		"Mesure affichée sur la tuile : radarr.wanted, sonarr.series, qbittorrent.torrents, plex.streams… (liste en tête de la section services de l'exemple).",

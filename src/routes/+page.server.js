@@ -1,6 +1,7 @@
 import { CONFIG } from '#lib/config/defaults.js';
 import { canEditConfig, getConfig } from '#lib/config/load.server.js';
 import { cardLink, providerInstances } from '#lib/config/instances.js';
+import { refusedOrigins } from '#lib/frame.js';
 import { severityOf } from '#lib/providers/alerts.js';
 import { availableWidgets, fetchWidgets, refreshIntervals } from '#lib/providers/index.server.js';
 import { DEFAULTS, parseAppearance } from '#lib/theme/appearance.js';
@@ -57,6 +58,7 @@ export async function load({ url }) {
 				.filter((id) => config.providers?.[id])
 				.map((id) => ({ id, severity: severityOf(id, config.providers) }))
 		},
+		frameRefused: refusedOrigins(config),
 		// Ce qu'ouvre le titre de chaque carte : l'adresse de son service, jamais sa clé.
 		links: Object.fromEntries(
 			[...new Set(types)].flatMap((key) => {

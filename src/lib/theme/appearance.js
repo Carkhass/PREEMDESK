@@ -30,6 +30,7 @@ import { isWallpaperName } from './wallpaper.js';
  * @property {boolean} glitches
  * @property {boolean} glow
  * @property {boolean} servicesXl
+ * @property {boolean} frameLinks Les liens de service s'ouvrent dans la page plutôt qu'un onglet.
  * @property {'status' | 'config' | 'name' | 'custom'} serviceSort
  * @property {'fast' | 'normal' | 'eco'} refreshRate
  * @property {'bars' | 'chart'} metricStyle
@@ -71,6 +72,7 @@ export const DEFAULTS = {
 	glitches: true,
 	glow: true,
 	servicesXl: false,
+	frameLinks: false,
 	serviceSort: 'status',
 	refreshRate: 'normal',
 	metricStyle: 'bars',

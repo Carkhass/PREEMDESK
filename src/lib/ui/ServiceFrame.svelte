@@ -1,0 +1,391 @@
+<script>
+	import { onMount } from 'svelte';
+	import { canFrame, normalizeAddress } from '#lib/frame.js';
+
+	/** Sans réponse de l'iframe après ce délai, on montre quand même ce qu'elle affiche. */
+	const REVEAL_MS = 6000;
+	const BOOT_MS = 900;
+	const GAP_PX = 8;
+	/** En dessous, l'en-tête tient sur deux lignes : la fenêtre prend tout l'écran. */
+	const FULL_WIDTH_PX = 1180;
+
+	/**
+	 * L'interface d'un service dans une fenêtre posée sous l'en-tête : le logo et l'heure restent visibles.
+	 * @type {{ url: string, refused: string[], animated: boolean, onclose: () => void }}
+	 */
+	let { url, refused, animated, onclose } = $props();
+
+	/** @type {HTMLDialogElement | undefined} */
+	let dialog = $state();
+	// L'adresse d'ouverture, reprise une fois : ensuite, c'est le champ qui la change.
+	let current = $state((() => url)());
+	let address = $state((() => url)());
+	let loaded = $state(false);
+	/** L'animation d'ouverture est finie : jusque-là, seul l'écran de connexion se montre. */
+	let booted = $state(false);
+	const shown = $derived(loaded && booted);
+	let place = $state({ top: 0, bottom: 0, side: 0 });
+
+	const host = $derived(new URL(current).hostname);
+	/** Le nom du service : le premier mot de son adresse, s'il en a un. */
+	const name = $derived(/^[\d.]+$/.test(host) ? host : host.split('.')[0].toUpperCase());
+
+	/** Mesure ce qu'il faut laisser visible : l'en-tête et le bandeau, en haut ou en bas selon la config. */
+	function measure() {
+		const head = document.querySelector('.head')?.getBoundingClientRect();
+		const ticker = document.querySelector('.ticker')?.getBoundingClientRect();
+		if (!head || innerWidth <= FULL_WIDTH_PX) {
+			place = { top: 0, bottom: 0, side: 0 };
+			return;
+		}
+		const low = head.top > innerHeight / 2;
+		place = {
+			top: Math.round((low ? (ticker?.bottom ?? 0) : head.bottom) + GAP_PX),
+			bottom: Math.round(innerHeight - (low ? head.top : (ticker?.top ?? innerHeight)) + GAP_PX),
+			side: Math.round(head.left)
+		};
+	}
+
+	onMount(() => {
+		measure();
+		if (!animated || matchMedia('(prefers-reduced-motion: reduce)').matches) booted = true;
+		dialog?.showModal();
+		addEventListener('resize', measure);
+		// Un onglet en arrière-plan ne joue pas l'animation : le service ne doit pas l'attendre indéfiniment.
+		const boot = setTimeout(() => (booted = true), BOOT_MS);
+		return () => {
+			clearTimeout(boot);
+			removeEventListener('resize', measure);
+		};
+	});
+
+	$effect(() => {
+		void current;
+		loaded = false;
+		const timer = setTimeout(() => (loaded = true), REVEAL_MS);
+		return () => clearTimeout(timer);
+	});
+
+	/** Le fond, autour de la fenêtre, referme aussi. @param {MouseEvent} event */
+	function onclick(event) {
+		if (event.target === dialog) dialog?.close();
+	}
+
+	/** @param {SubmitEvent} event */
+	function go(event) {
+		event.preventDefault();
+		const target = normalizeAddress(address);
+		if (!target) return;
+		address = target;
+		if (canFrame(target, location.protocol, refused)) {
+			current = target;
+			return;
+		}
+		// Ce que la page ne peut pas contenir part dans un onglet.
+		open(target, '_blank', 'noopener');
+		dialog?.close();
+	}
+</script>
+
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+<dialog
+	bind:this={dialog}
+	class="frame"
+	class:full={!place.side}
+	aria-label="Service {name}"
+	style="--top:{place.top}px;--bottom:{place.bottom}px;--side:{place.side}px"
+	{onclick}
+	onclose={() => onclose()}
+	onanimationend={(event) => {
+		if (event.animationName.endsWith('frame-door')) booted = true;
+	}}
+>
+	<div class="bar">
+		<span class="cw-tag name">{name}</span>
+		<form class="address" onsubmit={go}>
+			<input
+				class="font-mono"
+				type="text"
+				inputmode="url"
+				autocomplete="off"
+				spellcheck="false"
+				aria-label="Adresse"
+				bind:value={address}
+			/>
+		</form>
+		<div class="actions">
+			<a
+				class="cw-card-action"
+				href={current}
+				target="_blank"
+				rel="noopener noreferrer"
+				title="Page vide ou refusée : l'ouvrir dans un onglet"
+				onclick={() => dialog?.close()}>OUVRIR ↗</a
+			>
+			<!-- svelte-ignore a11y_autofocus -->
+			<button type="button" class="cw-card-action" autofocus onclick={() => dialog?.close()}
+				>FERMER</button
+			>
+		</div>
+	</div>
+	{#if animated && !booted}
+		<!-- L'ouverture : quatre équerres gagnent les coins, puis deux volets s'écartent. -->
+		<div class="deploy" aria-hidden="true">
+			<span class="door top"></span>
+			<span class="door bottom"></span>
+			<span class="corner tl"></span>
+			<span class="corner tr"></span>
+			<span class="corner bl"></span>
+			<span class="corner br"></span>
+		</div>
+	{/if}
+	<div class="view">
+		{#if !shown}
+			<!-- L'écran d'attente : il tient la place du service pendant l'allumage et le chargement. -->
+			<div class="waiting" class:moving={animated}>
+				<p class="loading font-mono" role="status">
+					CONNEXION // {name}<span class="cursor" aria-hidden="true">_</span>
+				</p>
+			</div>
+		{/if}
+		{#key current}
+			<iframe
+				class:shown
+				title="Interface de {name}"
+				src={current}
+				referrerpolicy="no-referrer"
+				allow="fullscreen; clipboard-read; clipboard-write"
+				onload={() => (loaded = true)}
+			></iframe>
+		{/key}
+	</div>
+</dialog>
+
+<style>
+	.frame {
+		position: fixed;
+		inset: var(--top) var(--side) var(--bottom);
+		width: auto;
+		max-width: none;
+		height: auto;
+		max-height: none;
+		margin: 0;
+		padding: 0;
+		overflow: hidden;
+		border: 1px solid var(--acc);
+		background: #08080c;
+		color: var(--color-ink);
+	}
+	.frame[open] {
+		display: flex;
+		flex-direction: column;
+	}
+	.frame.full {
+		border: 0;
+	}
+	/* Le voile s'arrête à l'en-tête et au bandeau : ils restent lisibles derrière la fenêtre. */
+	.frame::backdrop {
+		background: linear-gradient(
+			to bottom,
+			transparent var(--top, 0),
+			rgb(0 0 0 / 0.72) var(--top, 0),
+			rgb(0 0 0 / 0.72) calc(100% - var(--bottom, 0px)),
+			transparent calc(100% - var(--bottom, 0px))
+		);
+	}
+	/* L'ouverture n'anime que des transformations et l'opacité : la carte graphique s'en charge seule. */
+	.deploy {
+		position: absolute;
+		inset: 0;
+		z-index: 2;
+		overflow: hidden;
+		pointer-events: none;
+		animation: frame-fade 0.12s ease-out both;
+	}
+	@keyframes frame-fade {
+		from {
+			opacity: 0;
+		}
+	}
+	.door {
+		position: absolute;
+		left: 0;
+		right: 0;
+		height: 50%;
+		background: #08080c;
+		will-change: transform;
+		animation: frame-door 0.46s cubic-bezier(0.76, 0, 0.24, 1) 0.2s both;
+	}
+	.door.top {
+		--to: -101%;
+		top: 0;
+		border-bottom: 1px solid var(--acc);
+		box-shadow: var(--no-glow, 0 0 calc(1rem * var(--glow)) var(--acc));
+	}
+	.door.bottom {
+		--to: 101%;
+		bottom: 0;
+		border-top: 1px solid var(--acc);
+		box-shadow: var(--no-glow, 0 0 calc(1rem * var(--glow)) var(--acc));
+	}
+	@keyframes frame-door {
+		to {
+			transform: translateY(var(--to));
+		}
+	}
+	.corner {
+		position: absolute;
+		z-index: 1;
+		width: 1.6rem;
+		height: 1.6rem;
+		border: 0 solid var(--acc);
+		will-change: transform, opacity;
+		animation: frame-corner 0.62s cubic-bezier(0.16, 1, 0.3, 1) both;
+	}
+	.corner.tl {
+		--x: 34vw;
+		--y: 30vh;
+		top: 0.4rem;
+		left: 0.4rem;
+		border-width: 2px 0 0 2px;
+	}
+	.corner.tr {
+		--x: -34vw;
+		--y: 30vh;
+		top: 0.4rem;
+		right: 0.4rem;
+		border-width: 2px 2px 0 0;
+	}
+	.corner.bl {
+		--x: 34vw;
+		--y: -30vh;
+		bottom: 0.4rem;
+		left: 0.4rem;
+		border-width: 0 0 2px 2px;
+	}
+	.corner.br {
+		--x: -34vw;
+		--y: -30vh;
+		bottom: 0.4rem;
+		right: 0.4rem;
+		border-width: 0 2px 2px 0;
+	}
+	@keyframes frame-corner {
+		0% {
+			opacity: 0;
+			transform: translate(var(--x), var(--y));
+		}
+		20% {
+			opacity: 1;
+		}
+		80% {
+			opacity: 1;
+		}
+		100% {
+			opacity: 0;
+			transform: none;
+		}
+	}
+	.bar {
+		flex: none;
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		min-height: 3rem;
+		padding: 0.4rem 0.6rem;
+	}
+	.name {
+		flex: none;
+	}
+	.address {
+		flex: 1;
+		min-width: 0;
+	}
+	input {
+		display: block;
+		width: 100%;
+		min-height: var(--tag-h);
+		padding: 0 0.5rem;
+		border: 1px solid var(--color-line);
+		background: #000;
+		color: var(--color-bright);
+		font-size: 0.75rem;
+	}
+	input:focus-visible {
+		outline: 1px solid var(--acc);
+		outline-offset: -1px;
+	}
+	.actions {
+		flex: none;
+		display: flex;
+		gap: 0.3rem;
+	}
+	.actions a {
+		text-decoration: none;
+	}
+	.view {
+		position: relative;
+		flex: 1;
+		min-height: 0;
+		background: #000;
+	}
+	.waiting {
+		position: absolute;
+		inset: 0;
+		overflow: hidden;
+		background:
+			linear-gradient(color-mix(in srgb, var(--acc) 7%, transparent) 1px, transparent 1px) 0 0 /
+				100% 2rem,
+			linear-gradient(90deg, color-mix(in srgb, var(--acc) 7%, transparent) 1px, transparent 1px) 0
+				0 / 2rem 100%;
+	}
+	.loading {
+		position: absolute;
+		inset: 50% 0 auto;
+		margin: 0;
+		color: var(--acc);
+		font-size: 0.85rem;
+		letter-spacing: 0.2em;
+		text-align: center;
+	}
+	.moving .cursor {
+		animation: frame-cursor 0.8s steps(1) infinite;
+	}
+	@keyframes frame-cursor {
+		50% {
+			opacity: 0;
+		}
+	}
+	iframe {
+		position: relative;
+		display: block;
+		width: 100%;
+		height: 100%;
+		border: 0;
+		opacity: 0;
+		transition: opacity 0.2s;
+	}
+	iframe.shown {
+		opacity: 1;
+	}
+	/* Sur téléphone, le nom laisse la place à l'adresse et aux commandes. */
+	@media (max-width: 640px) {
+		.name {
+			display: none;
+		}
+	}
+	@media (pointer: coarse) {
+		input {
+			min-height: 44px;
+			font-size: 1rem;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.moving .cursor {
+			animation: none;
+		}
+		iframe {
+			transition: none;
+		}
+	}
+</style>

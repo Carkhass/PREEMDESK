@@ -101,7 +101,8 @@
 	{#each parts as part, i (i)}{#if part.t === 'link'}<a
 				href={part.href}
 				target="_blank"
-				rel="noopener noreferrer">{part.v}</a
+				rel="noopener noreferrer"
+				data-external>{part.v}</a
 			>{:else if part.t === 'bold'}<strong>{part.v}</strong>{:else if part.t === 'italic'}<em
 				>{part.v}</em
 			>{:else if part.t === 'strike'}<s>{part.v}</s>{:else if part.t === 'code'}<code>{part.v}</code

@@ -442,11 +442,25 @@
 											? 'var(--color-green)'
 											: 'var(--color-line)'}"
 								></span>
-								<span class="pill-text cw-clip" use:autoScroll={`${dot.name} · ${dot.meta}`}
-									><span
-										>{dot.name}{#if dot.meta}<span class="pill-meta"> · {dot.meta}</span>{/if}</span
-									></span
-								>
+								{#if dot.state === 'off'}
+									<!-- En panne : le nom reste en place, seule la raison défile. -->
+									<span class="pill-text">
+										<span class="pill-name cw-clip" use:autoScroll={dot.name}
+											><span>{dot.name}</span></span
+										>
+										<span class="pill-why cw-clip" use:autoScroll={dot.meta}
+											><span>{dot.meta}</span></span
+										>
+									</span>
+								{:else}
+									<span class="pill-text cw-clip" use:autoScroll={`${dot.name} · ${dot.meta}`}
+										><span
+											>{dot.name}{#if dot.meta}<span class="pill-meta">
+													· {dot.meta}</span
+												>{/if}</span
+										></span
+									>
+								{/if}
 							</li>
 						{/snippet}
 						{#each manager.failing as dot (dot.name)}{@render pill(dot)}{/each}
@@ -774,6 +788,17 @@
 		border-left-color: var(--color-red);
 		color: var(--color-bright);
 	}
+	.pill-name,
+	.pill-why {
+		line-height: 1.15;
+	}
+	.pill-name {
+		font-weight: 700;
+	}
+	.pill-why {
+		color: var(--color-label);
+		font-size: 0.62rem;
+	}
 	.pill.stopped {
 		opacity: 0.6;
 	}
@@ -943,6 +968,7 @@
 		}
 		.pill.off {
 			grid-column: span 6;
+			min-height: 2.2rem;
 		}
 		.tile + .pill {
 			grid-column: 1 / span 2;

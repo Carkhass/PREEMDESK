@@ -131,6 +131,7 @@ import { layoutColumns, lensLinks } from '#lib/widgets/flow/layout.js';
 import { layoutScene, placeLabels, sceneLinks } from '#lib/widgets/topology/scene.js';
 import { diffEvents, tickerItems } from '#lib/providers/events.js';
 import { eventLabel, mapCameras } from '#lib/providers/frigate.js';
+import { canFrame, normalizeAddress, refusedOrigins } from '#lib/frame.js';
 import {
 	isNoteFile,
 	noteFilesOf,
@@ -4589,6 +4590,37 @@ test('notes : cocher une tâche ne touche qu’à sa ligne', () => {
 	assert.equal(toggleTask(text, 2), 'intro\r\n- [ ] a\n  * [ ] b\nfin');
 	assert.equal(toggleTask(text, 0), text);
 	assert.equal(toggleTask(text, 99), text);
+});
+
+test('navigateur intégré : ce qui peut s’ouvrir dans la page', () => {
+	assert.equal(canFrame('https://s.example.org/', 'https:'), true);
+	assert.equal(canFrame('http://s.example.org/', 'http:'), true);
+	// Une page en https ne peut pas contenir une page en http.
+	assert.equal(canFrame('http://10.0.0.1:8080/', 'https:'), false);
+	assert.equal(canFrame('javascript:alert(1)', 'https:'), false);
+	assert.equal(canFrame('pas une adresse', 'https:'), false);
+	const config = {
+		services: [
+			{
+				items: [
+					{ name: 'A', href: 'https://a.example.org/app', frame: false },
+					{ name: 'B', href: 'https://b.example.org' },
+					{ name: 'C', href: 'invalide', frame: false }
+				]
+			}
+		]
+	};
+	const refused = refusedOrigins(config);
+	assert.deepEqual(refused, ['https://a.example.org']);
+	assert.equal(canFrame('https://a.example.org/autre/page', 'https:', refused), false);
+	assert.equal(canFrame('https://b.example.org/', 'https:', refused), true);
+	assert.deepEqual(refusedOrigins({}), []);
+	assert.equal(normalizeAddress(' sonarr.example.org/queue '), 'https://sonarr.example.org/queue');
+	assert.equal(normalizeAddress('nas.lan:8080'), 'https://nas.lan:8080/');
+	assert.equal(normalizeAddress('http://10.0.0.1:81/x'), 'http://10.0.0.1:81/x');
+	assert.equal(normalizeAddress('javascript:alert(1)'), null);
+	assert.equal(normalizeAddress('deux mots'), null);
+	assert.equal(normalizeAddress(''), null);
 });
 
 test('raccourcis : le titre ouvre le service d’une carte qui en lit un seul', () => {

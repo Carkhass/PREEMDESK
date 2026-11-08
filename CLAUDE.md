@@ -175,6 +175,10 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   git. `notes.dir` pointe ailleurs : un coffre Obsidian monté dans le conteneur, ou tout dossier de `.md`, sans rien imposer.
   Le fichier est lu à chaque relevé, écrit d'un coup ; une version plus récente n'est jamais écrasée sans le dire. L'API n'accepte
   que les fichiers nommés par une carte : le reste du coffre lui reste fermé.
+- **Navigateur intégré** — Réglage « Ouvrir les services dans la page » (`frameLinks`) : les liens de service s'ouvrent dans une
+  fenêtre en iframe posée sous l'en-tête (`ServiceFrame`), avec un champ d'adresse ; un nouvel onglet reste possible par son bouton, Ctrl ou le clic du milieu. Un navigateur
+  ne signale pas une iframe refusée : `canFrame` écarte le http sous https, `frame: false` exclut un service, le reste se règle dans
+  le reverse proxy (`X-Frame-Options`, `frame-ancestors`). Connexions et cookies : seulement sur le même domaine, en https.
 - **P4, à faire** — Vrai terminal (xterm.js, SSH côté serveur) : widget à part, désactivé par
   défaut, cibles déclarées en config, clés côté serveur, authentification obligatoire.
 - **P4** — Fond rétro refait façon wallpaper synthwave (fait). Wallpaper PREEMDESK (fond « logo », fait).
@@ -200,10 +204,6 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   lien pour ouvrir Frigate. Le serveur relaie la vidéo, le navigateur ne parle jamais à Frigate ; sans go2rtc ou sans
   enregistrements, la lightbox s'en passe. API à reprendre : go2rtc en MSE, `recordings/summary`, `review`, `events`, `vod`
   (vérifiées sur Frigate 0.17 ; l'adresse directe d'une caméra dans son interface reste à vérifier).
-- **Navigateur intégré** — Un clic sur un service ouvre son interface dans une grande lightbox, en iframe. Un service peut le
-  refuser par ses en-têtes (`X-Frame-Options`, `frame-ancestors`) : il faut alors le régler chez lui ou dans le reverse proxy,
-  ce qui l'expose un peu au clickjacking, sinon on retombe sur le nouvel onglet. Connexions et cookies restent à tester, service
-  par service : ils ne passent en iframe que si Preemdesk et le service partagent le même domaine.
 - **Assistant IA** — Sollicité depuis un champ comme `jack in` ou un widget dédié, et déclenché par certaines alertes. En lecture
   seule par défaut : il lit les journaux des conteneurs et propose la marche à suivre, avec des commandes à copier-coller dans un
   terminal, sans jamais les exécuter lui-même. Modèle au choix : local (Docker), cloud gratuit, ou abonnement de l'utilisateur.

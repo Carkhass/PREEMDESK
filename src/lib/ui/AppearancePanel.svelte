@@ -112,6 +112,7 @@
 						['chart', 'graphiques']
 					]
 				},
+				{ kind: 'toggle', key: 'frameLinks', label: 'Ouvrir les services dans la page' },
 				{ kind: 'toggle', key: 'ticker', label: 'Bandeau NET//FEED' },
 				{
 					kind: 'choice',

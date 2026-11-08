@@ -58,6 +58,7 @@ const Appearance = v.partial(
 		glitches: v.boolean(),
 		glow: v.boolean(),
 		servicesXl: v.boolean(),
+		frameLinks: v.boolean(),
 		cameras: v.boolean(),
 		alertEcg: v.boolean(),
 		alertEdges: v.boolean(),
@@ -95,6 +96,8 @@ const Service = v.object({
 	meta: v.optional(v.string()),
 	// `false` : pas de surveillance. Par défaut, c'est `href` qui est testé.
 	ping: v.optional(v.union([Http, v.literal(false)])),
+	// `false` : ce service s'ouvre toujours dans un onglet, jamais dans la page.
+	frame: v.optional(v.boolean()),
 	metric: v.optional(v.string()),
 	severity: Severity,
 	// Ce qui fait tourner ce service, quand le nom et l'adresse ne suffisent pas à le trouver.
