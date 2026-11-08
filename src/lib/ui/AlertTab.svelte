@@ -17,10 +17,11 @@
 	 *   appearance: import('#lib/theme/appearance.js').Appearance,
 	 *   onsee: (ids: string[]) => void,
 	 *   zoomed?: boolean,
-	 *   low?: boolean
+	 *   low?: boolean,
+	 *   dockTop?: number
 	 * }}
 	 */
-	let { incidents, now, appearance, onsee, zoomed = false, low = false } = $props();
+	let { incidents, now, appearance, onsee, zoomed = false, low = false, dockTop = 0 } = $props();
 
 	const unseen = $derived(incidents.filter((incident) => !incident.seen));
 	const toSee = $derived(unseen.filter((incident) => !incident.fixed));
@@ -161,7 +162,7 @@
 		class:slow={appearance.alertSlow}
 		class:back={phase === 'back'}
 		class:low
-		style="--line-y:{lineY}px"
+		style="--line-y:{lineY}px;--dock-top:{dockTop}px"
 	>
 		<div class="fx" aria-hidden="true">
 			{#if phase === 'live' && appearance.alertBeacon && !still}
@@ -425,9 +426,10 @@
 	}
 
 	/* L'onglet ne bouge pas : seul son halo respire, au rythme des bords. */
+	/* En édition, l'onglet pend sous la barre au lieu de la couvrir (`--dock-top`). */
 	.tab-wrap {
 		position: fixed;
-		top: 0;
+		top: var(--dock-top, 0px);
 		left: 50%;
 		z-index: 30;
 		translate: -50% 0;
@@ -509,11 +511,11 @@
 	/* Grande carte */
 	.card {
 		position: fixed;
-		top: 4rem;
+		top: calc(var(--dock-top, 0px) + 4rem);
 		left: 50%;
 		z-index: 29;
 		width: min(46rem, calc(100vw - 1.5rem));
-		max-height: calc(100dvh - 5rem);
+		max-height: calc(100dvh - var(--dock-top, 0px) - 5rem);
 		overflow-y: auto;
 		padding: 1rem 1.2rem 1.2rem;
 		border: 1px solid var(--color-red);
@@ -525,7 +527,7 @@
 		animation: card-in 0.34s linear both;
 	}
 	.seen ~ .card {
-		top: 2.6rem;
+		top: calc(var(--dock-top, 0px) + 2.6rem);
 	}
 	@keyframes card-in {
 		0% {
@@ -624,7 +626,7 @@
 			font-size: 1.25rem;
 		}
 		.card {
-			top: 3.2rem;
+			top: calc(var(--dock-top, 0px) + 3.2rem);
 		}
 		.incident {
 			grid-template-columns: minmax(0, 1fr);

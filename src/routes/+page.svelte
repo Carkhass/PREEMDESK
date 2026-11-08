@@ -1930,6 +1930,7 @@
 		onsee={seeIncidents}
 		zoomed={table !== null}
 		low={headerLow && !data.kiosk}
+		dockTop={editing ? barHeight : 0}
 	/>
 
 	{#if data.edit.enabled}
