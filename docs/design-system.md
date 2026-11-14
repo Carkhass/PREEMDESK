@@ -204,6 +204,25 @@ même grille : il affiche cette mesure partout, avec un graphique en fond de tui
 
 Un point d'état ne bat que s'il signale une anomalie, plus vite si elle est grave.
 
+## Zone extérieure
+
+Vue de l'extérieur, la page reste la même, en affichage seul : un « · extérieur » à la secondaire, dans la ligne sous
+le logo, le rappelle. Le mode édition, l'ajout de desk, le lien vers API ET SERVICES et LOCKED disparaissent ; la carte
+Notes dit « Notes masquées hors du réseau local », les caméras gardent leur place et leurs noms sans leurs images. La
+page de réglages, elle, s'ouvre sur HORS DU RÉSEAU LOCAL. `?zone=outside` montre cet aperçu depuis chez soi.
+
+## Carte Terminal
+
+Par défaut, le journal qui défile, avec LOCKED dans l'en-tête, en gris : un état plutôt qu'une commande. LOCKED ▾ ouvre,
+sous lui, le mot de passe du terminal et UNLOCK. Déverrouillée, la carte devient le shell, avec LOCK pour seule commande :
+LOCK la rend au journal. L'étiquette devient SHELL // MACHINE ▾, comme la source d'Hyperviseur : la machine se choisit là,
+et une machine à l'empreinte non validée reste grisée, avec sa raison. Sans machine prête, la carte donne le chemin exact
+dans les réglages, lien compris. Le shell reprend les couleurs du thème (curseur à
+l'accent, sélection à la secondaire, gris des libellés pour le noir clair) sur le fond de la carte, en JetBrains Mono. Il
+se connecte dès le déverrouillage, et de nouveau au rechargement de la page tant que le verrou tient. Maj+Échap rend la
+main à LOCK : le Tab du shell ne retient personne. Au doigt, une barre de touches (CTRL, ÉCHAP, TAB, flèches) suit l'écran, en cibles de 44 px.
+Pas de LOCKED en kiosque, ni sans mot de passe du terminal : la carte reste le journal d'avant.
+
 ## Formes et icônes
 
 Tout ce qui se clique dans une barre a la même forme : une chaîne d'étiquettes (`cw-chain`, `cw-chain-item`),

@@ -5,8 +5,13 @@
 #   PREEMDESK_DATA    le dossier hôte des données, ./data par défaut
 #   PREEMDESK_PORT    le port hôte, 3000 par défaut
 #
+# Les mots de passe peuvent aussi passer ici plutôt que dans data/.env (voir `environment` plus bas) :
+#   PREEMDESK_PASSWORD           celui de la page API et services ; sans lui, elle reste fermée
+#   PREEMDESK_TERMINAL_PASSWORD  celui du terminal ; sans lui, le terminal reste un journal
+#
 # Le dossier des données contient `preemdesk.yaml` et `.env` (à partir de config/preemdesk.example.yaml et .env.example),
-# puis les notes, les fonds d'écran et l'historique que Preemdesk garde (history/). Il doit être inscriptible par l'utilisateur 1000 du conteneur :
+# puis les notes, les fonds d'écran, l'historique que Preemdesk garde (history/) et les clés SSH du terminal
+# (ssh/, en 600). Il doit être inscriptible par l'utilisateur 1000 du conteneur :
 #   mkdir -p data && chown -R 1000:1000 data
 #
 # Preemdesk n'a pas de mot de passe général : ne l'exposer que sur le réseau local, ou derrière une authentification.
@@ -19,6 +24,9 @@ services:
     restart: unless-stopped
     environment:
       ORIGIN: ${PREEMDESK_ORIGIN:?l'adresse publique, avec https://}
+      # Facultatif : une variable l'emporte sur data/.env, et ne se change plus depuis les réglages.
+      # PREEMDESK_PASSWORD: ${PREEMDESK_PASSWORD}
+      # PREEMDESK_TERMINAL_PASSWORD: ${PREEMDESK_TERMINAL_PASSWORD}
     volumes:
       - ${PREEMDESK_DATA:-./data}:/data
     ports:

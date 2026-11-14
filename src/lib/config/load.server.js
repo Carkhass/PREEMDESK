@@ -44,9 +44,13 @@ function readEnvFile() {
 	return existsSync(ENV_PATH) ? parseEnv(readFileSync(ENV_PATH, 'utf8')) : {};
 }
 
-/** L'environnement du processus prime sur `.env` (Docker, par exemple). */
+/**
+ * L'environnement du processus prime sur `.env` (docker-compose, pile Portainer). Une variable vide ne
+ * compte pas : une ligne de docker-compose décommentée sans valeur ne masque pas celle du fichier.
+ */
 function readEnv() {
-	return { ...readEnvFile(), ...process.env };
+	const defined = Object.entries(process.env).filter(([, value]) => value !== '');
+	return { ...readEnvFile(), ...Object.fromEntries(defined) };
 }
 
 /** Le mot de passe des réglages. Sans lui, la page reste fermée. */
