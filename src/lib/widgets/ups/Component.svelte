@@ -1,7 +1,6 @@
 <script>
 	import { runtimeLabel } from '#lib/providers/nut.js';
 	import Panel from '#lib/ui/Panel.svelte';
-	import Sparkline from '#lib/ui/Sparkline.svelte';
 	import { onMount } from 'svelte';
 	import Arc from './Arc.svelte';
 
@@ -87,8 +86,11 @@
 	/** @param {number | null} value @param {number} [digits] */
 	const fixed = (value, digits = 0) => (value === null ? '—' : value.toFixed(digits));
 
+	/** Le repère du tracé : 100 de large, le haut et le bas gardent un peu d'air pour les étiquettes. */
+	const PLOT = { width: 100, top: 14, bottom: 86 };
+
 	/**
-	 * Ce que dit la courbe : depuis quand elle est relevée (une heure au plus), ses extrêmes et son unité.
+	 * La courbe de consommation : ses points, la part de l'heure encore sans relevé, ses extrêmes.
 	 * @param {any} ups
 	 */
 	function trendOf(ups) {
@@ -97,11 +99,29 @@
 		const first = values.findIndex((value) => value !== null);
 		const known = /** @type {number[]} */ (values.filter((value) => value !== null));
 		if (known.length < 2) return null;
+		const min = Math.min(...known);
+		const max = Math.max(...known);
+		// Une consommation stable reste presque plate : quelques watts ne remplissent pas le graphique.
+		const span = Math.max(max - min, max * 0.15, 1);
+		const low = Math.max(0, min - (span - (max - min)) / 2);
+		const step = PLOT.width / (values.length - 1);
+		const y = (/** @type {number} */ value) =>
+			PLOT.bottom - ((value - low) / span) * (PLOT.bottom - PLOT.top);
+		const points = values
+			.flatMap((value, i) =>
+				value === null ? [] : [`${(i * step).toFixed(2)},${y(value).toFixed(2)}`]
+			)
+			.join(' ');
+		const startX = first * step;
 		return {
+			points,
+			area: `${startX.toFixed(2)},100 ${points} ${PLOT.width},100`,
+			// La part de l'heure d'avant le premier relevé, en % de la largeur.
+			gap: (startX / PLOT.width) * 100,
 			minutes: values.length - first,
-			min: Math.round(Math.min(...known)),
-			max: Math.round(Math.max(...known)),
-			unit: ups.trendUnit === 'W' ? ' W' : ' %'
+			min: Math.round(min),
+			max: Math.round(max),
+			unit: ups.trendUnit === 'W' ? 'W' : '%'
 		};
 	}
 </script>
@@ -165,7 +185,9 @@
 						</div>
 					</div>
 
-					<dl class="stats font-mono">
+					<!-- Une ligne de relevés : la consommation à gauche, les tensions à droite. Ce que l'onduleur
+					     ne mesure pas n'est pas affiché : pas de « — V ». -->
+					<dl class="readout font-mono">
 						<div>
 							<dt class="cw-label">conso</dt>
 							<dd
@@ -181,43 +203,53 @@
 									>{/if}
 							</dd>
 						</div>
-						<!-- Ce que l'onduleur ne mesure pas n'est pas affiché : pas de « — V ». -->
-						{#if ups.inputVoltage !== null}
-							<div>
-								<dt class="cw-label">entrée</dt>
-								<dd>{fixed(ups.inputVoltage)} V</dd>
-							</div>
-						{/if}
-						{#if ups.outputVoltage !== null}
-							<div>
-								<dt class="cw-label">sortie</dt>
-								<dd>{fixed(ups.outputVoltage)} V</dd>
-							</div>
-						{/if}
-						{#if ups.temperature !== null}
-							<div>
-								<dt class="cw-label">temp</dt>
-								<dd>{fixed(ups.temperature)} °C</dd>
-							</div>
-						{/if}
+						<div class="volts">
+							{#if ups.inputVoltage !== null}
+								<div>
+									<dt class="cw-label">entrée</dt>
+									<dd>{fixed(ups.inputVoltage)} V</dd>
+								</div>
+							{/if}
+							{#if ups.outputVoltage !== null}
+								<div>
+									<dt class="cw-label">sortie</dt>
+									<dd>{fixed(ups.outputVoltage)} V</dd>
+								</div>
+							{/if}
+							{#if ups.temperature !== null}
+								<div>
+									<dt class="cw-label">temp</dt>
+									<dd>{fixed(ups.temperature)} °C</dd>
+								</div>
+							{/if}
+						</div>
 					</dl>
 
 					{#if trend}
-						<!-- La consommation minute par minute : la dernière heure, ou depuis le premier relevé. -->
-						<figure class="trend font-mono">
-							<figcaption class="cw-label">
-								<span
-									>conso · {trend.minutes >= 60
-										? 'dernière heure'
-										: `depuis ${trend.minutes} min`}</span
-								>
-								<span>min {trend.min} · max {trend.max}{trend.unit}</span>
+						<!-- La consommation minute par minute sur l'heure : elle prend toute la hauteur qui reste. -->
+						<figure
+							class="trend font-mono"
+							aria-label="Consommation de la dernière heure : de {trend.min} à {trend.max} {trend.unit}"
+						>
+							<div class="plot">
+								{#if trend.gap > 0}
+									<div class="pending" style="width:{trend.gap}%">
+										{#if trend.gap > 30}<span>relevé depuis {trend.minutes} min</span>{/if}
+									</div>
+								{/if}
+								<svg viewBox="0 0 {PLOT.width} 100" preserveAspectRatio="none" aria-hidden="true">
+									<polygon points={trend.area} />
+									<polyline points={trend.points} />
+								</svg>
+								<span class="tick top">{trend.max} {trend.unit}</span>
+								<span class="tick bottom">{trend.min}</span>
+							</div>
+							<figcaption class="axis">
+								<span>−1 h</span><span>maintenant</span>
 							</figcaption>
-							<Sparkline values={ups.history.power} color="var(--acc)" />
-							<p class="axis" aria-hidden="true">
-								<span>−60 min</span><span>maintenant</span>
-							</p>
 						</figure>
+					{:else}
+						<p class="cw-label waiting">courbe de conso : premier relevé dans une minute</p>
 					{/if}
 
 					{#if ups.replace || ups.overload || ups.bypass || (ups.charging && ups.state === 'line')}
@@ -237,15 +269,20 @@
 </Panel>
 
 <style>
+	/* La carte se remplit : la courbe prend la hauteur que les chiffres laissent. */
 	.list {
+		flex: 1;
+		min-height: 0;
 		display: flex;
 		flex-direction: column;
 		gap: 0.9rem;
 	}
 	.ups {
+		flex: 1;
+		min-height: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 0.6rem;
+		gap: 0.55rem;
 		min-width: 0;
 		container-type: inline-size;
 	}
@@ -263,10 +300,13 @@
 		align-items: center;
 		gap: 1rem;
 	}
+	/* La batterie s'étire, les chiffres se calent contre le bord droit. */
 	.battery {
 		position: relative;
-		flex: 0 1 9rem;
+		flex: 1 1 9rem;
 		min-width: 5rem;
+		max-width: 22rem;
+		margin-right: auto;
 		display: flex;
 		align-items: center;
 	}
@@ -331,24 +371,31 @@
 		font-size: 0.9rem;
 		color: var(--color-label);
 	}
-	.stats {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
-		gap: 0.4rem 0.75rem;
+	.readout {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 0.2rem 1rem;
 		margin: 0;
-	}
-	.stats div {
-		min-width: 0;
+		padding-top: 0.3rem;
 		border-top: 1px solid var(--color-line);
-		padding-top: 0.2rem;
 	}
-	.stats dd {
+	.readout div {
+		display: flex;
+		align-items: baseline;
+		gap: 0.45rem;
+		min-width: 0;
+	}
+	.readout .volts {
+		gap: 1rem;
+	}
+	.readout dd {
 		margin: 0;
 		color: var(--color-bright);
 		font-size: 0.85rem;
 		white-space: nowrap;
 	}
-	.stats small {
+	.readout small {
 		margin-left: 0.35rem;
 		color: var(--color-label);
 		font-size: 0.7rem;
@@ -358,23 +405,91 @@
 		overflow-wrap: anywhere;
 	}
 	.trend {
+		flex: 1;
+		min-height: 4rem;
+		display: flex;
+		flex-direction: column;
 		margin: 0;
 	}
-	.trend figcaption,
+	.plot {
+		position: relative;
+		flex: 1;
+		min-height: 2.5rem;
+		border: 1px solid var(--color-line-soft);
+	}
+	svg {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+	}
+	polygon {
+		fill: var(--acc);
+		fill-opacity: 0.12;
+	}
+	polyline {
+		fill: none;
+		stroke: var(--acc);
+		stroke-width: 1.5;
+		vector-effect: non-scaling-stroke;
+		filter: var(
+			--no-glow,
+			drop-shadow(
+				0 0 calc(0.2rem * var(--glow))
+					color-mix(in srgb, var(--acc) min(100%, 55% * var(--glow)), transparent)
+			)
+		);
+	}
+	/* L'heure pas encore relevée : hachurée, pour qu'on ne la prenne pas pour une conso nulle. */
+	.pending {
+		position: absolute;
+		inset: 0 auto 0 0;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding: 0 0.5rem;
+		background: repeating-linear-gradient(
+			135deg,
+			color-mix(in srgb, var(--color-line) 70%, transparent) 0 1px,
+			transparent 1px 7px
+		);
+		color: var(--color-label);
+		font-size: 0.65rem;
+		letter-spacing: 0.08em;
+		text-align: center;
+	}
+	/* Les extrêmes à gauche : à droite passe le relevé le plus récent, celui qu'on regarde. */
+	.tick {
+		position: absolute;
+		left: 0.3rem;
+		padding: 0 0.2rem;
+		background: rgb(0 0 0 / 0.65);
+		color: var(--color-label);
+		font-size: 0.65rem;
+		line-height: 1;
+	}
+	.tick.top {
+		top: 0.2rem;
+	}
+	.tick.bottom {
+		bottom: 0.2rem;
+	}
 	.axis {
 		display: flex;
-		flex-wrap: wrap;
 		justify-content: space-between;
-		gap: 0 0.75rem;
-	}
-	.trend figcaption {
-		margin-bottom: 0.15rem;
-	}
-	.axis {
-		margin: 0.1rem 0 0;
+		margin-top: 0.15rem;
 		color: var(--color-label);
 		font-size: 0.6rem;
 		letter-spacing: 0.08em;
+	}
+	.waiting {
+		margin: 0;
+	}
+	/* Empilée (téléphone), la carte ne reçoit pas de hauteur : la courbe fixe la sienne. */
+	@media (max-width: 1180px) {
+		.trend {
+			min-height: 7rem;
+		}
 	}
 	.flags {
 		display: flex;
