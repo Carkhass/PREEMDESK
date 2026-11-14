@@ -600,10 +600,13 @@ export function widgetsOf(cards) {
  * @param {{ plateau: { cols: number, rows: number, guides?: number[] }, widgets: any[] }} layout
  * @param {string} type
  * @param {string[]} [tabs] Onglets d'une nouvelle carte à onglets.
+ * @param {string[]} [sources] La source d'une carte posée en plus d'une autre du même type.
  */
-export function addToPlateau(layout, type, tabs = []) {
+export function addToPlateau(layout, type, tabs = [], sources = []) {
 	/** @type {Record<string, any>} */
 	const widget = { type };
+	// Une deuxième carte du même type lit une autre source : elle la nomme.
+	if (sources.length) widget.sources = [...sources];
 	if (type === 'tabs') {
 		const taken = new Set(layout.widgets.map((other) => other.id));
 		let rank = layout.widgets.filter((other) => other.type === 'tabs').length + 1;

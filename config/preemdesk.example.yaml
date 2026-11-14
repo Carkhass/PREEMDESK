@@ -183,6 +183,11 @@ topology:
 # peuvent ainsi afficher deux hyperviseurs : { type: node, sources: [pve-garage], … }, ou un NAS
 # Unraid : { type: storage, sources: [unraid], … }. Le nom de la source dans le titre d'une carte
 # ouvre aussi cette liste, et y écrit le choix.
+# Règle : une carte qui lit une seule source (Hyperviseur, Invités, Stockage, Caméras, Téléchargements,
+# Onduleur) peut se poser plusieurs fois sur un desk, une fois par source, jamais deux fois la même. La
+# bibliothèque du mode édition la repropose tant qu'il reste une source libre, et le choix de source du
+# titre écarte celles déjà affichées. Les autres cartes (Services, Compteurs, Flux…) réunissent toutes
+# leurs sources : une seule par desk, sauf la carte à onglets.
 # Carte node (Hyperviseur) : options: { disks: all } donne une mesure et sa courbe par disque quand la
 # source les fournit (Unraid) ; disks: hottest garde le seul plus chaud.
 layouts:

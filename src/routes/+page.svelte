@@ -4,7 +4,13 @@
 	import { version } from '../../package.json';
 	import { goto, invalidateAll, replaceState } from '$app/navigation';
 	import { glitchCard } from '#lib/fx/glitch.js';
-	import { sourceChoices, typeOfKey } from '#lib/config/instances.js';
+	import {
+		freeSources,
+		mobileKey,
+		parseDataKey,
+		sourceChoices,
+		typeOfKey
+	} from '#lib/config/instances.js';
 	import { elapsedLabel, isFrozen } from '#lib/freshness.js';
 	import { applySearch } from '#lib/fx/search.js';
 	import { createMockLive } from '#lib/live.svelte.js';
@@ -915,11 +921,11 @@
 	/**
 	 * Ordre mobile éditable : les widgets connus de la config, puis ceux qu'elle n'a pas classés.
 	 * @param {string[]} order
-	 * @param {{ type: string }[]} widgets
+	 * @param {{ type: string, sources?: string[] }[]} widgets
 	 */
 	function mobileOrder(order, widgets) {
-		const known = order.filter((type) => WIDGETS[type]);
-		const placed = widgets.map((widget) => widget.type);
+		const known = order.filter((key) => WIDGETS[typeOfKey(key)]);
+		const placed = widgets.map((widget) => mobileKey(widget));
 		return [...new Set([...known, ...placed])];
 	}
 
@@ -1512,33 +1518,59 @@
 		const placed = draft[scope].widgets;
 		const usable = (/** @type {string} */ type) =>
 			type === 'tabs' || !data.edit.available.length || data.edit.available.includes(type);
+		const instances = data.edit.sources ?? [];
 		const entries = [];
+		/**
+		 * @param {string} type
+		 * @param {string[]} sources La source d'une carte posée en plus d'une autre du même type.
+		 */
+		const add = (type, sources) => {
+			const next = addToPlateau(draft[scope], type, DEFAULT_TABS, sources);
+			const name = sources.length ? `${titleOf(type)} (${sources[0]})` : titleOf(type);
+			if (!next) {
+				editMessage = `${name} : pas de place libre, même à sa taille minimale. Réduis d'abord une carte.`;
+				return;
+			}
+			updateDraft(() => next);
+			const key = mobileKey({ type, sources });
+			if (!draft.mobile.includes(key)) draft.mobile = [...draft.mobile, key];
+			if (type !== 'tabs') poll(key);
+			editMessage = `${name} ajoutée à la première place libre.`;
+		};
 		for (const type of Object.keys(WIDGETS)) {
 			if (type === 'ticker' || !usable(type)) continue;
-			// Une carte à onglets peut se répéter ; les autres n'ont qu'une place par desk.
-			if (type !== 'tabs' && placed.some((/** @type {any} */ w) => w.type === type)) continue;
-			entries.push({
-				key: type,
-				title: titleOf(type),
-				note: type === 'tabs' ? 'plusieurs vues dans la place d’une seule' : '',
-				onadd: () => {
-					const next = addToPlateau(draft[scope], type, DEFAULT_TABS);
-					if (!next) {
-						editMessage = `${titleOf(type)} : pas de place libre, même à sa taille minimale. Réduis d'abord une carte.`;
-						return;
-					}
-					updateDraft(() => next);
-					if (!draft.mobile.includes(type)) draft.mobile = [...draft.mobile, type];
-					if (type !== 'tabs') poll(type);
-					editMessage = `${titleOf(type)} ajoutée à la première place libre.`;
-				}
-			});
+			const shown = placed.some((/** @type {any} */ w) => w.type === type);
+			if (!shown || type === 'tabs') {
+				entries.push({
+					key: type,
+					title: titleOf(type),
+					note: type === 'tabs' ? 'plusieurs vues dans la place d’une seule' : '',
+					onadd: () => add(type, [])
+				});
+				continue;
+			}
+			// Déjà sur le desk : une carte à source unique revient pour chaque source qu'elle n'affiche pas
+			// encore (un deuxième hyperviseur). Les autres n'ont qu'une place par desk.
+			for (const name of freeSources(type, placed, instances)) {
+				entries.push({
+					key: `${type}@${name}`,
+					title: titleOf(type),
+					note: `source ${name}`,
+					onadd: () => add(type, [name])
+				});
+			}
 		}
 		return entries;
 	});
 
 	const mobileList = $derived(
-		(draft?.mobile ?? []).map((/** @type {string} */ type) => ({ type, title: titleOf(type) }))
+		(draft?.mobile ?? []).map((/** @type {string} */ key) => {
+			const { type, sources } = parseDataKey(key);
+			return {
+				type: key,
+				title: sources.length ? `${titleOf(type)} (${sources[0]})` : titleOf(type)
+			};
+		})
 	);
 
 	/**
@@ -1578,7 +1610,10 @@
 	 */
 	function pickerFor(slot) {
 		if (!data.edit.enabled || editing || quickLayout) return null;
-		const choices = sourceChoices(slot.type, data.edit.sources ?? []);
+		const instances = data.edit.sources ?? [];
+		// Une source déjà affichée par une autre carte du desk ne se propose pas : jamais deux fois la même.
+		const free = new Set(freeSources(slot.type, liveLayout.widgets, instances, slot.index));
+		const choices = sourceChoices(slot.type, instances).filter((choice) => free.has(choice.name));
 		if (choices.length < 2) return null;
 		return {
 			choices,

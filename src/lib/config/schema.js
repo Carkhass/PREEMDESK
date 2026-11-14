@@ -510,7 +510,23 @@ export const EditsSchema = v.object({
 		v.object({
 			desktop: v.optional(EditedLayout),
 			wide: v.optional(v.nullable(EditedLayout)),
-			mobile: v.optional(v.pipe(v.array(v.picklist(WIDGET_TYPES)), v.maxLength(40))),
+			// Un type, ou un type suivi de sa source (`node@unraid`) quand le desk en a deux.
+			mobile: v.optional(
+				v.pipe(
+					v.array(
+						v.pipe(
+							v.string(),
+							v.check(
+								(key) =>
+									WIDGET_TYPES.includes(key.split('@')[0]) &&
+									(key.split('@')[1] ?? '').split('+').every((name) => name === '' || SOURCE_NAME.test(name)),
+								'carte inconnue'
+							)
+						)
+					),
+					v.maxLength(40)
+				)
+			),
 			header: v.optional(v.nullable(HeaderPlaces)),
 			desks: v.optional(
 				v.pipe(

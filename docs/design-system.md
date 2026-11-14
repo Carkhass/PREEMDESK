@@ -212,6 +212,13 @@ nœud n'est donc jamais grise.
 
 ## Mode édition
 
+**Une carte par source.** La bibliothèque propose chaque carte une fois par desk. Une carte qui lit une seule source
+(Hyperviseur, Invités, Stockage, Caméras, Téléchargements, Onduleur) revient tant qu'il reste une source qu'aucune carte
+du desk n'affiche, avec sa mention « source unraid » : deux hyperviseurs côte à côte, jamais deux fois le même. Le choix de
+source, dans le titre d'une carte, écarte de même celles du desk (`freeSources`). Une carte qui réunit ses sources
+(Services, Compteurs, Flux…) n'a qu'une place ; la carte à onglets seule se répète. Sur téléphone, chacune garde sa
+ligne dans l'ordre d'empilement (`node@unraid`).
+
 Le desk ne change que d'échelle : il se pose en entier sous la barre, sur une table, et sa mise en page reste exactement celle
 qui s'affichera. Les positions lues à l'écran se divisent donc par son échelle réelle (`sheetScale`) avant de servir à la grille
 ou à un geste. Sous 1180 px, rien n'est réduit : la page passe sous la barre et défile.

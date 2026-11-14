@@ -89,6 +89,46 @@ export function sourceChoices(type, instances) {
 }
 
 /**
+ * La source que lit une carte à source unique : celle qu'elle nomme, sinon la première déclarée pour son
+ * type. `null` pour une carte qui réunit plusieurs services, ou sans source possible.
+ * @param {{ type: string, sources?: string[] }} widget
+ * @param {{ name: string, kind: string }[]} instances
+ * @returns {string | null}
+ */
+export function cardSource(widget, instances) {
+	const choices = sourceChoices(widget.type, instances);
+	if (!choices.length) return null;
+	return widget.sources?.[0] ?? choices[0].name;
+}
+
+/**
+ * Les sources qu'une nouvelle carte de ce type peut encore lire sur un desk : une même source ne
+ * s'affiche jamais deux fois. `except` écarte une carte du compte, celle dont on change la source.
+ * @param {string} type
+ * @param {{ type: string, sources?: string[] }[]} widgets Les cartes du desk.
+ * @param {{ name: string, kind: string }[]} instances
+ * @param {number} [except] L'index d'une carte à ne pas compter.
+ * @returns {string[]}
+ */
+export function freeSources(type, widgets, instances, except = -1) {
+	const taken = new Set(
+		widgets
+			.filter((widget, i) => i !== except && widget.type === type)
+			.map((widget) => cardSource(widget, instances))
+	);
+	return sourceChoices(type, instances)
+		.map((choice) => choice.name)
+		.filter((name) => !taken.has(name));
+}
+
+/**
+ * La place d'une carte dans l'ordre du téléphone : son type, suivi de sa source si elle en nomme une.
+ * Deux cartes Hyperviseur du même desk s'y rangent chacune à sa place.
+ * @param {{ type: string, sources?: string[] }} widget
+ */
+export const mobileKey = (widget) => dataKey(widget.type, widget.sources);
+
+/**
  * La clé sous laquelle une carte reçoit ses données : son type, suivi de ses sources si elle en choisit.
  * @param {string} type
  * @param {string[] | undefined} [sources]

@@ -1,4 +1,4 @@
-import { dataKey } from '#lib/config/instances.js';
+import { dataKey, mobileKey } from '#lib/config/instances.js';
 import { DEFAULT_TABS, FIRST_DESK_ID, FIRST_DESK_NAME, MIN_HEIGHTS } from './types.js';
 
 /**
@@ -135,7 +135,9 @@ export function resolveLayout(layout, appearance) {
 		// Services agrandis : les compteurs cèdent de la hauteur.
 		if (type === 'counters') options.compact = servicesXl;
 
-		const position = layout.mobile.indexOf(type);
+		// Une carte qui nomme sa source a sa place à elle ; sinon, celle de son type.
+		const own = layout.mobile.indexOf(mobileKey(slot));
+		const position = own === -1 ? layout.mobile.indexOf(type) : own;
 		const order = position === -1 ? layout.mobile.length : position;
 		const column = layout.plateau ? columns[0] : columns[(slot.col ?? 1) - 1];
 		if (!column) continue;
