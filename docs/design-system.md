@@ -137,8 +137,9 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
 
 Toujours le style **Chaîne** (`cw-chain`, `cw-chain-item`) : des étiquettes emboîtées par leurs diagonales, à la place et à la
 taille de l'étiquette de titre. L'élément actif prend le fond de l'étiquette, ou sa propre couleur avec `--chain-on` (groupes
-de services). Un changement d'onglet, de filtre ou de desk déclenche le glitch de la carte. Les commandes qui ne filtrent
-rien (AGRANDIR, ORDRE, durée d'un graphique) gardent le filet de `cw-card-action`.
+de services). Un changement d'onglet, de filtre ou de desk déclenche le glitch de la carte, puis celui de chaque cadre qu'elle
+contient (les socles de Services), à 35 ms d'écart. Les commandes qui ne filtrent rien (AGRANDIR, ORDRE, durée d'un graphique)
+gardent le filet de `cw-card-action`.
 
 ## Grille
 

@@ -3,7 +3,7 @@
 	import { CONFIG_EDITS, TOPOLOGY_DETECT } from '#lib/ui/panel-context.js';
 	import { version } from '../../package.json';
 	import { goto, invalidateAll, replaceState } from '$app/navigation';
-	import { glitchCard } from '#lib/fx/glitch.js';
+	import { GLITCH_STEP_MS, glitchSection } from '#lib/fx/glitch.js';
 	import {
 		freeSources,
 		mobileKey,
@@ -64,7 +64,6 @@
 	const SLIDE_MS = 320;
 	const ZOOM_MS = 320;
 	const SWIPE_PX = 80;
-	const CARD_GLITCH_STEP_MS = 35;
 
 	let { data } = $props();
 
@@ -657,7 +656,7 @@
 		await tick();
 		// Les cartes qui arrivent glitchent en léger décalé, comme un signal qui se recale.
 		desk?.querySelectorAll('section').forEach((card, i) => {
-			setTimeout(() => glitchCard(card), 40 + i * CARD_GLITCH_STEP_MS);
+			setTimeout(() => glitchSection(card), 40 + i * GLITCH_STEP_MS);
 		});
 		const forward = index > from;
 		const slide = track?.animate(
