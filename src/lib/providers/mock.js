@@ -306,7 +306,7 @@ const DATA = {
 					'output.voltage': '230.0'
 				},
 				{
-					load: series(60, (i) => 16 + Math.round(4 * Math.sin(i / 7) + (i % 5 === 0 ? 3 : 0))),
+					power: series(60, (i) => 80 + Math.round(20 * Math.sin(i / 7) + (i % 5 === 0 ? 14 : 0))),
 					charge: series(60, () => 100)
 				}
 			)

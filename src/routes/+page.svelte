@@ -1378,7 +1378,13 @@
 				draft[scope] = snapshot;
 				editMessage = `${title} : déplacement annulé.`;
 			}
-			tick().then(releaseGesture);
+			tick().then(() => {
+				releaseGesture();
+				// Une carte peut saluer sa nouvelle place (l'onduleur fait jaillir un arc).
+				if (kept && element) {
+					dispatchEvent(new CustomEvent('preemdesk:card-drop', { detail: { element } }));
+				}
+			});
 		};
 		const up = () => stop(true);
 		const cancel = () => stop(false);

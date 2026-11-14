@@ -110,7 +110,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'providers.nut':
 		"Onduleurs, par un serveur NUT (Synology, QNAP, TrueNAS, OPNsense, paquet nut de Debian ou Proxmox). Coupure et batterie faible : alertes critiques.",
 	'providers.nut.host': 'Le serveur NUT : hôte, ou hôte:port (3493 par défaut), sans http://. Aucun identifiant.',
-	'providers.nut.ups': 'Le nom de l’onduleur dans NUT (upsc -l). Absent : tous ceux du serveur.',
+	'providers.nut.ups': 'Le nom de l’onduleur dans NUT, que donne upsc -l tapé sur la machine où NUT est installé. Absent : tous ceux du serveur.',
 
 	services: 'La carte Services : des sections, chacune avec ses services.',
 	'services.*.group': 'Nom de la section.',

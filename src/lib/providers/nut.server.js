@@ -80,7 +80,7 @@ export async function readNut(address, only) {
 }
 
 /**
- * La source d'une carte Onduleur. Une heure de charge et de batterie par onduleur, gardée sur le serveur.
+ * La source d'une carte Onduleur. Une heure de consommation et de batterie par onduleur, gardée sur le serveur.
  * @param {{ host: string, ups?: string }} config
  */
 export function createNut(config) {
@@ -89,13 +89,12 @@ export function createNut(config) {
 		const now = Date.now();
 		return {
 			ups: upses.map(({ name, vars }) => {
+				const current = mapUps(name, vars);
 				const series = keptHistory(`nut:${config.host}:${name}`).record(now, {
-					load: Number(vars['ups.load'] ?? NaN),
-					charge: Number(vars['battery.charge'] ?? NaN)
+					power: current.power ?? current.load,
+					charge: current.charge
 				});
-				const clean = (/** @type {(number | null)[]} */ values) =>
-					values.map((value) => (Number.isFinite(value) ? value : null));
-				return mapUps(name, vars, { load: clean(series.load), charge: clean(series.charge) });
+				return mapUps(name, vars, { power: series.power, charge: series.charge });
 			})
 		};
 	};

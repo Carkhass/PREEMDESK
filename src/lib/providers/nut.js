@@ -84,7 +84,8 @@ export function upsState(status) {
  * de la charge et de sa puissance nominale (`estimated`), sinon absente : jamais inventée.
  * @param {string} name
  * @param {Record<string, string>} vars
- * @param {{ load?: (number | null)[], charge?: (number | null)[] }} [history]
+ * @param {{ power?: (number | null)[], charge?: (number | null)[] }} [history] La dernière heure, une
+ *   valeur par minute : la consommation (en watts, ou en % de charge si l'onduleur ne donne pas de watts).
  */
 export function mapUps(name, vars, history = {}) {
 	const load = number(vars['ups.load']);
@@ -92,10 +93,13 @@ export function mapUps(name, vars, history = {}) {
 	const measured = number(vars['ups.realpower']);
 	const power =
 		measured ?? (load !== null && nominal !== null ? Math.round((load / 100) * nominal) : null);
-	const model = [vars['device.mfr'] ?? vars['ups.mfr'], vars['device.model'] ?? vars['ups.model']]
-		.filter(Boolean)
-		.join(' ')
-		.trim();
+	const maker = (vars['device.mfr'] ?? vars['ups.mfr'] ?? '').trim();
+	const named = (vars['device.model'] ?? vars['ups.model'] ?? '').trim();
+	// « Eaton 3S 850 » contient déjà son fabricant : pas de « EATON Eaton 3S 850 ».
+	const model =
+		maker && !named.toLowerCase().startsWith(maker.toLowerCase())
+			? `${maker} ${named}`.trim()
+			: named || maker;
 	return {
 		name,
 		model: model || name,
@@ -111,7 +115,9 @@ export function mapUps(name, vars, history = {}) {
 		outputVoltage: number(vars['output.voltage']),
 		batteryVoltage: number(vars['battery.voltage']),
 		temperature: number(vars['ups.temperature'] ?? vars['battery.temperature']),
-		history: { load: history.load ?? [], charge: history.charge ?? [] }
+		// La courbe suit la consommation : en watts si on les connaît, sinon en % de charge.
+		trendUnit: power !== null ? 'W' : '%',
+		history: { power: history.power ?? [], charge: history.charge ?? [] }
 	};
 }
 

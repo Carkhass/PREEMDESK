@@ -2,6 +2,8 @@
 	import { runtimeLabel } from '#lib/providers/nut.js';
 	import Panel from '#lib/ui/Panel.svelte';
 	import Sparkline from '#lib/ui/Sparkline.svelte';
+	import { onMount } from 'svelte';
+	import Arc from './Arc.svelte';
 
 	/** @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading' }} */
 	let { data, status } = $props();
@@ -26,8 +28,82 @@
 			.find(Boolean)
 	);
 
+	/** Une coupure qui dure grésille de temps en temps ; plus vite quand la batterie est faible. */
+	const CRACKLE_MS = { battery: 3600, low: 1800 };
+
+	/** @type {HTMLElement | undefined} */
+	let list = $state();
+	/** @type {Record<string, Arc>} */
+	const arcs = $state({});
+	/** Le dernier état vu de chaque onduleur : le passage sur batterie, ou son retour, fait jaillir l'arc. */
+	/** @type {Map<string, string>} */
+	const seen = new Map();
+
+	/** Les réglages des animations, le mode léger et le mouvement réduit coupent l'arc. */
+	const moving = () =>
+		Boolean(list) &&
+		!list?.closest('.still') &&
+		!matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+	/** @param {'burst' | 'crackle'} kind @param {string} [name] Un onduleur, sinon tous. */
+	function spark(kind, name) {
+		if (!moving()) return;
+		for (const [key, arc] of Object.entries(arcs)) if (!name || key === name) arc?.fire(kind);
+	}
+
+	$effect(() => {
+		for (const ups of upses) {
+			const powered =
+				ups.state === 'line' ? 'line' : ups.state === 'battery' || ups.state === 'low' ? 'cut' : '';
+			const before = seen.get(ups.name);
+			seen.set(ups.name, powered);
+			if (before && powered && before !== powered) spark('burst', ups.name);
+		}
+	});
+
+	// Le grésillement, tant que dure la coupure.
+	$effect(() => {
+		const cut =
+			upses.find((ups) => ups.state === 'low') ?? upses.find((ups) => ups.state === 'battery');
+		if (!cut) return;
+		const timer = setInterval(
+			() => spark('crackle', cut.name),
+			CRACKLE_MS[/** @type {'battery' | 'low'} */ (cut.state)]
+		);
+		return () => clearInterval(timer);
+	});
+
+	// Déposée dans l'éditeur après un déplacement : la carte se rebranche, avec son étincelle.
+	onMount(() => {
+		/** @param {Event} event */
+		const dropped = (event) => {
+			const element = /** @type {CustomEvent<{ element: HTMLElement }>} */ (event).detail?.element;
+			if (list && element?.contains(list)) spark('burst');
+		};
+		addEventListener('preemdesk:card-drop', dropped);
+		return () => removeEventListener('preemdesk:card-drop', dropped);
+	});
+
 	/** @param {number | null} value @param {number} [digits] */
 	const fixed = (value, digits = 0) => (value === null ? '—' : value.toFixed(digits));
+
+	/**
+	 * Ce que dit la courbe : depuis quand elle est relevée (une heure au plus), ses extrêmes et son unité.
+	 * @param {any} ups
+	 */
+	function trendOf(ups) {
+		/** @type {(number | null)[]} */
+		const values = ups.history.power;
+		const first = values.findIndex((value) => value !== null);
+		const known = /** @type {number[]} */ (values.filter((value) => value !== null));
+		if (known.length < 2) return null;
+		return {
+			minutes: values.length - first,
+			min: Math.round(Math.min(...known)),
+			max: Math.round(Math.max(...known)),
+			unit: ups.trendUnit === 'W' ? ' W' : ' %'
+		};
+	}
 </script>
 
 <Panel tag="ONDULEUR" source={data?.source} {status} hasData={!!data}>
@@ -41,15 +117,16 @@
 	{/snippet}
 
 	{#if upses.length}
-		<div class="list">
+		<div class="list" bind:this={list}>
 			{#each upses as ups (ups.name)}
 				{@const state = STATES[ups.state]}
 				{@const charge = ups.charge ?? 0}
 				{@const alarm = ups.state === 'battery' || ups.state === 'low'}
+				{@const trend = trendOf(ups)}
 				<article class="ups" style="--c:{state.color}" data-search>
 					{#if upses.length > 1 || ups.model !== ups.name}
 						<h3 class="cw-label model">
-							<span class="cw-clip">{ups.model}</span>
+							<span class="model-name">{ups.model}</span>
 							{#if upses.length > 1}<span style="color:{state.color}">{state.label}</span>{/if}
 						</h3>
 					{/if}
@@ -72,6 +149,7 @@
 								{/each}
 							</div>
 							<span class="cap" aria-hidden="true"></span>
+							<Arc bind:this={arcs[ups.name]} />
 						</div>
 						<div class="figures font-mono">
 							<p class="big">
@@ -98,13 +176,18 @@
 								{#if ups.power !== null}{ups.estimated ? '≈ ' : ''}{ups.power} W{:else}{fixed(
 										ups.load
 									)} %{/if}
-								{#if ups.power !== null && ups.load !== null}<small>{fixed(ups.load)} %</small>{/if}
+								{#if ups.power !== null && ups.load !== null}<small
+										title="Part de la puissance de l'onduleur">{fixed(ups.load)} %</small
+									>{/if}
 							</dd>
 						</div>
-						<div>
-							<dt class="cw-label">entrée</dt>
-							<dd>{fixed(ups.inputVoltage)} V</dd>
-						</div>
+						<!-- Ce que l'onduleur ne mesure pas n'est pas affiché : pas de « — V ». -->
+						{#if ups.inputVoltage !== null}
+							<div>
+								<dt class="cw-label">entrée</dt>
+								<dd>{fixed(ups.inputVoltage)} V</dd>
+							</div>
+						{/if}
 						{#if ups.outputVoltage !== null}
 							<div>
 								<dt class="cw-label">sortie</dt>
@@ -119,11 +202,22 @@
 						{/if}
 					</dl>
 
-					{#if ups.history.load.filter((/** @type {number | null} */ v) => v !== null).length > 1}
-						<div class="trend">
-							<p class="cw-label">charge · 1 h</p>
-							<Sparkline values={ups.history.load} color="var(--acc)" />
-						</div>
+					{#if trend}
+						<!-- La consommation minute par minute : la dernière heure, ou depuis le premier relevé. -->
+						<figure class="trend font-mono">
+							<figcaption class="cw-label">
+								<span
+									>conso · {trend.minutes >= 60
+										? 'dernière heure'
+										: `depuis ${trend.minutes} min`}</span
+								>
+								<span>min {trend.min} · max {trend.max}{trend.unit}</span>
+							</figcaption>
+							<Sparkline values={ups.history.power} color="var(--acc)" />
+							<p class="axis" aria-hidden="true">
+								<span>−60 min</span><span>maintenant</span>
+							</p>
+						</figure>
 					{/if}
 
 					{#if ups.replace || ups.overload || ups.bypass || (ups.charging && ups.state === 'line')}
@@ -170,6 +264,7 @@
 		gap: 1rem;
 	}
 	.battery {
+		position: relative;
 		flex: 0 1 9rem;
 		min-width: 5rem;
 		display: flex;
@@ -258,8 +353,28 @@
 		color: var(--color-label);
 		font-size: 0.7rem;
 	}
-	.trend p {
-		margin: 0 0 0.15rem;
+	.model-name {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.trend {
+		margin: 0;
+	}
+	.trend figcaption,
+	.axis {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 0 0.75rem;
+	}
+	.trend figcaption {
+		margin-bottom: 0.15rem;
+	}
+	.axis {
+		margin: 0.1rem 0 0;
+		color: var(--color-label);
+		font-size: 0.6rem;
+		letter-spacing: 0.08em;
 	}
 	.flags {
 		display: flex;

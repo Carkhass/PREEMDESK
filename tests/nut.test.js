@@ -52,6 +52,13 @@ test('NUT : état, puissance et autonomie', () => {
 
 	const ups = mapUps('eaton', VARS);
 	assert.equal(ups.model, 'EATON 5E 850i');
+	// Un modèle qui contient déjà son fabricant ne le répète pas.
+	assert.equal(
+		mapUps('x', { 'device.mfr': 'EATON', 'device.model': 'Eaton 3S 850' }).model,
+		'Eaton 3S 850'
+	);
+	assert.equal(ups.trendUnit, 'W');
+	assert.equal(mapUps('x', { 'ups.load': '20' }).trendUnit, '%');
 	// Pas de puissance mesurée : déduite de la charge et de la puissance nominale, et signalée.
 	assert.equal(ups.power, 96);
 	assert.equal(ups.estimated, true);

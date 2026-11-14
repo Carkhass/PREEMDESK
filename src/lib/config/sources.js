@@ -224,7 +224,7 @@ export const SOURCES = [
 				key: 'ups',
 				label: 'Onduleur',
 				kind: 'text',
-				help: 'Son nom dans NUT (upsc -l). Vide : tous ceux du serveur.'
+				help: "Vide : tous les onduleurs de ce serveur. Sinon, son nom dans NUT, que donne la commande upsc -l tapée dans un terminal de la machine où NUT est installé."
 			}
 		]
 	},
