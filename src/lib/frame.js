@@ -1,3 +1,12 @@
+import { openAddress } from '#lib/config/instances.js';
+
+/**
+ * Les services dont l'interface plante dans une page d'une autre origine, quels que soient les en-têtes du
+ * reverse proxy : qBittorrent 5 lit `window.parent.qBittorrent` au démarrage, et reste vide, sans torrents.
+ * Leurs liens s'ouvrent dans un onglet.
+ */
+const UNFRAMEABLE_KINDS = ['qbittorrent'];
+
 /**
  * Un lien de service peut-il s'ouvrir dans la page ? Un navigateur ne dit pas à une page si une iframe
  * a été refusée : on écarte ce qui est certain, et le reste garde un bouton pour ouvrir un onglet.
@@ -35,20 +44,30 @@ export function normalizeAddress(text) {
 	}
 }
 
+/** @param {string | null | undefined} href */
+function originOf(href) {
+	try {
+		return [new URL(/** @type {string} */ (href)).origin];
+	} catch {
+		return [];
+	}
+}
+
 /**
- * Les origines des services qui ne s'ouvrent pas dans la page.
+ * Les origines des services qui ne s'ouvrent pas dans la page : ceux marqués `frame: false`, et ceux
+ * dont l'interface ne le supporte pas.
  * @param {any} config
  * @returns {string[]}
  */
 export function refusedOrigins(config) {
-	return (config.services ?? [])
+	const marked = (config.services ?? [])
 		.flatMap((/** @type {any} */ group) => group.items ?? [])
 		.filter((/** @type {any} */ item) => item.frame === false)
-		.flatMap((/** @type {any} */ item) => {
-			try {
-				return [new URL(item.href).origin];
-			} catch {
-				return [];
-			}
-		});
+		.flatMap((/** @type {any} */ item) => originOf(item.href));
+	const unframeable = Object.entries(config.providers ?? {})
+		.filter(([name, source]) =>
+			UNFRAMEABLE_KINDS.includes(/** @type {any} */ (source)?.kind ?? name)
+		)
+		.flatMap(([, source]) => originOf(openAddress(source)));
+	return [...new Set([...marked, ...unframeable])];
 }

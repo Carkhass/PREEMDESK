@@ -5,6 +5,8 @@
 	/** Sans réponse de l'iframe après ce délai, on montre quand même ce qu'elle affiche. */
 	const REVEAL_MS = 6000;
 	const BOOT_MS = 900;
+	/** Si l'animation de fermeture ne joue pas (onglet en arrière-plan), la fenêtre se ferme quand même. */
+	const OFF_MS = 600;
 	const GAP_PX = 8;
 	/** En dessous, l'en-tête tient sur deux lignes : la fenêtre prend tout l'écran. */
 	const FULL_WIDTH_PX = 1180;
@@ -27,6 +29,10 @@
 	let booted = $state(false);
 	const shown = $derived(loaded && booted);
 	let place = $state({ top: 0, bottom: 0, side: 0 });
+	/** La fenêtre s'éteint comme un vieil écran, puis se ferme. */
+	let closing = $state(false);
+	/** @type {ReturnType<typeof setTimeout> | undefined} */
+	let offTimer;
 
 	const host = $derived(new URL(current).hostname);
 	/** Le nom du service : le premier mot de son adresse, s'il en a un. */
@@ -68,9 +74,20 @@
 		return () => clearTimeout(timer);
 	});
 
+	/** Ferme la fenêtre : extinction d'abord, si les animations sont permises. */
+	function shutdown() {
+		if (closing) return;
+		if (!animated || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			dialog?.close();
+			return;
+		}
+		closing = true;
+		offTimer = setTimeout(() => dialog?.close(), OFF_MS);
+	}
+
 	/** Le fond, autour de la fenêtre, referme aussi. @param {MouseEvent} event */
 	function onclick(event) {
-		if (event.target === dialog) dialog?.close();
+		if (event.target === dialog) shutdown();
 	}
 
 	/** @param {SubmitEvent} event */
@@ -85,7 +102,7 @@
 		}
 		// Ce que la page ne peut pas contenir part dans un onglet.
 		open(target, '_blank', 'noopener');
-		dialog?.close();
+		shutdown();
 	}
 </script>
 
@@ -94,12 +111,22 @@
 	bind:this={dialog}
 	class="frame"
 	class:full={!place.side}
+	class:closing
 	aria-label="Service {name}"
 	style="--top:{place.top}px;--bottom:{place.bottom}px;--side:{place.side}px"
 	{onclick}
-	onclose={() => onclose()}
+	onclose={() => {
+		clearTimeout(offTimer);
+		onclose();
+	}}
+	oncancel={(event) => {
+		// Échap : la même extinction qu'un clic sur FERMER.
+		event.preventDefault();
+		shutdown();
+	}}
 	onanimationend={(event) => {
 		if (event.animationName.endsWith('frame-door')) booted = true;
+		if (event.target === dialog && event.animationName.endsWith('frame-off')) dialog?.close();
 	}}
 >
 	<div class="bar">
@@ -133,12 +160,10 @@
 				target="_blank"
 				rel="noopener noreferrer"
 				title="Page vide ou refusée : l'ouvrir dans un onglet"
-				onclick={() => dialog?.close()}>OUVRIR ↗</a
+				onclick={shutdown}>OUVRIR ↗</a
 			>
 			<!-- svelte-ignore a11y_autofocus -->
-			<button type="button" class="cw-card-action" autofocus onclick={() => dialog?.close()}
-				>FERMER</button
-			>
+			<button type="button" class="cw-card-action" autofocus onclick={shutdown}>FERMER</button>
 		</div>
 	</div>
 	{#if animated && !booted}
@@ -152,6 +177,7 @@
 			<span class="corner br"></span>
 		</div>
 	{/if}
+	{#if closing}<span class="beam" aria-hidden="true"></span>{/if}
 	<div class="view">
 		{#if !shown}
 			<!-- L'écran d'attente : il tient la place du service pendant l'allumage et le chargement. -->
@@ -205,6 +231,58 @@
 			rgb(0 0 0 / 0.72) calc(100% - var(--bottom, 0px)),
 			transparent calc(100% - var(--bottom, 0px))
 		);
+	}
+	/* L'extinction d'un tube cathodique : l'image s'écrase en une ligne lumineuse, puis en un point
+	   qui s'éteint. Transformations et opacité seules, comme l'ouverture. */
+	.frame.closing {
+		pointer-events: none;
+		animation: frame-off 0.46s both;
+	}
+	.frame.closing::backdrop {
+		animation: frame-veil 0.46s ease-in both;
+	}
+	@keyframes frame-off {
+		0% {
+			transform: none;
+			animation-timing-function: cubic-bezier(0.7, 0, 0.84, 0);
+		}
+		45% {
+			transform: scale(1, 0.004);
+			animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+		}
+		80% {
+			transform: scale(0.004, 0.004);
+			opacity: 1;
+		}
+		100% {
+			transform: scale(0.004, 0.004);
+			opacity: 0;
+		}
+	}
+	@keyframes frame-veil {
+		to {
+			opacity: 0;
+		}
+	}
+	/* Le faisceau : tout l'écran blanchit pendant qu'il s'écrase, comme le phosphore qui sature. */
+	.beam {
+		position: absolute;
+		inset: 0;
+		z-index: 3;
+		background: color-mix(in srgb, var(--acc) 35%, #fff);
+		pointer-events: none;
+		animation: frame-beam 0.46s both;
+	}
+	@keyframes frame-beam {
+		0% {
+			opacity: 0;
+		}
+		40% {
+			opacity: 1;
+		}
+		100% {
+			opacity: 1;
+		}
 	}
 	/* L'ouverture n'anime que des transformations et l'opacité : la carte graphique s'en charge seule. */
 	.deploy {

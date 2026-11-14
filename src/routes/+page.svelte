@@ -92,6 +92,12 @@
 
 	/** Dernières données reçues, par widget. @type {Record<string, any>} */
 	let fresh = $state({});
+	// La page vient de se recharger (durée de la carte Charge, desk, config) : ses données sont les plus
+	// récentes, et un relevé d'avant, pris avec d'autres réglages, ne doit plus passer devant.
+	$effect.pre(() => {
+		void data;
+		fresh = {};
+	});
 
 	/**
 	 * Rythme d'une carte, d'après son type : `node@pve-garage` suit celui de `node`.

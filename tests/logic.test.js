@@ -4615,6 +4615,18 @@ test('navigateur intégré : ce qui peut s’ouvrir dans la page', () => {
 	assert.equal(canFrame('https://a.example.org/autre/page', 'https:', refused), false);
 	assert.equal(canFrame('https://b.example.org/', 'https:', refused), true);
 	assert.deepEqual(refusedOrigins({}), []);
+	// qBittorrent plante dans une iframe : sa source l'exclut d'elle-même, par son adresse à ouvrir.
+	const torrents = {
+		providers: {
+			qbittorrent: { url: 'http://10.0.0.5:8080', href: 'https://qbit.example.org' },
+			seedbox: { kind: 'qbittorrent', url: 'https://seed.example.org' },
+			sonarr: { url: 'https://sonarr.example.org' }
+		}
+	};
+	assert.deepEqual(refusedOrigins(torrents), [
+		'https://qbit.example.org',
+		'https://seed.example.org'
+	]);
 	assert.equal(normalizeAddress(' sonarr.example.org/queue '), 'https://sonarr.example.org/queue');
 	assert.equal(normalizeAddress('nas.lan:8080'), 'https://nas.lan:8080/');
 	assert.equal(normalizeAddress('http://10.0.0.1:81/x'), 'http://10.0.0.1:81/x');
