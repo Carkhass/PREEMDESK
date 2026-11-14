@@ -26,7 +26,8 @@
 	 *   snapLines?: () => number[],
 	 *   onplace?: (block: 'logo' | 'desks' | 'tools' | 'clock', value: number | null) => void,
 	 *   editAnywhere?: boolean,
-	 *   low?: boolean
+	 *   low?: boolean,
+	 *   outside?: boolean
 	 * }}
 	 */
 	let {
@@ -48,6 +49,7 @@
 		editing = false,
 		nav,
 		places = null,
+		outside = false,
 		snapLines = () => [],
 		onplace,
 		editAnywhere = false,
@@ -579,7 +581,11 @@
 					{logo}
 				</h1>
 				<p class="version cw-label m-0 mt-1">
-					v{version} · <span class="text-acc">{host}</span> · netrunner: choom
+					v{version} · <span class="text-acc">{host}</span> · netrunner: choom{#if outside}{' · '}<span
+							class="outside"
+							title="Visite de l'extérieur : un affichage, sans terminal, réglages ni écriture"
+							>extérieur</span
+						>{/if}
 				</p>
 			</div>
 		</div>
@@ -1127,5 +1133,9 @@
 			padding-top: 1rem;
 			padding-bottom: 4.2rem;
 		}
+	}
+	/* Vu de l'extérieur : un rappel discret que la page n'est qu'un affichage. */
+	.outside {
+		color: var(--sec);
 	}
 </style>

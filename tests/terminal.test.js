@@ -140,6 +140,11 @@ test('terminal : le WebSocket refuse une autre origine, un navigateur verrouill�
 		}).status,
 		'404'
 	);
+	// De l'extérieur, la porte reste fermée, même déverrouillé.
+	const lan = { host: 'desk.lan', origin: 'http://desk.lan', cookie };
+	assert.equal(knock(lan, undefined, '203.0.113.9').status, '403');
+	assert.equal(knock({ ...lan, 'cf-ray': '8f00aa' }).status, '403');
+	assert.equal(knock({ ...lan, cookie: `${cookie}; preemdesk_zone=outside` }).status, '403');
 	lock(token);
 });
 

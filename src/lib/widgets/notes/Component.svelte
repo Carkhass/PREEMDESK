@@ -144,6 +144,8 @@
 			class="editor font-mono"
 			aria-label="Texte de la note, en Markdown"
 			spellcheck="false"></textarea>
+	{:else if data?.hidden}
+		<p class="empty font-mono">Notes masquées hors du réseau local.</p>
 	{:else if !note}
 		<p class="empty font-mono">
 			Fichier invalide : `options.file` attend un chemin relatif en .md.

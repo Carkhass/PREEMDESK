@@ -3,6 +3,7 @@ import { announce } from '#lib/providers/events.server.js';
 import { SOCKET_PATH, parseClientMessage, sizeOf } from './protocol.js';
 import { openShell } from './ssh.server.js';
 import { UNLOCK_COOKIE, cookieValue, isUnlocked, sshTargets, touch } from './unlock.server.js';
+import { PREVIEW_COOKIE, visitZone } from '#lib/zones.server.js';
 
 /**
  * Le shell du terminal, par WebSocket : SvelteKit n'en sert pas, le serveur HTTP (`server.js` en
@@ -86,6 +87,16 @@ export function handleUpgrade(request, socket, head) {
 	const url = new URL(request.url ?? '/', 'http://local');
 	if (url.pathname !== SOCKET_PATH) return false;
 	if (!sameOrigin(request)) return refuse(socket, 403, 'Forbidden');
+	// Le shell n'existe que sur le réseau local : de l'extérieur, la porte reste fermée.
+	const zone = visitZone({
+		peer: request.socket?.remoteAddress,
+		header: (name) => {
+			const value = request.headers[name];
+			return Array.isArray(value) ? value.join(', ') : value;
+		},
+		preview: cookieValue(request.headers.cookie, PREVIEW_COOKIE)
+	});
+	if (zone === 'outside') return refuse(socket, 403, 'Forbidden');
 	const token = cookieValue(request.headers.cookie, UNLOCK_COOKIE);
 	if (!token || !isUnlocked(token)) return refuse(socket, 401, 'Unauthorized');
 	const target = sshTargets().find((item) => item.name === url.searchParams.get('target'));

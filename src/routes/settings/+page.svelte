@@ -136,7 +136,14 @@
 			</div>
 		</header>
 
-		{#if data.state === 'readonly'}
+		{#if data.state === 'outside'}
+			<Panel tag="HORS DU RÉSEAU LOCAL">
+				<p class="text">
+					Cette page manipule tes clés d'API : elle ne s'ouvre que depuis ton réseau local. De
+					l'extérieur, Preemdesk reste un affichage.
+				</p>
+			</Panel>
+		{:else if data.state === 'readonly'}
 			<Panel tag="LECTURE SEULE">
 				<p class="text">
 					L'écriture de la configuration est coupée : <code>PREEMDESK_READONLY</code> est posé, ou aucun

@@ -1,0 +1,150 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+// Ni la vraie config ni le vrai `.env` : ce processus de test a les siens, vides.
+process.env.PREEMDESK_CONFIG = join(tmpdir(), 'preemdesk-test-absent.yaml');
+process.env.PREEMDESK_ENV = join(tmpdir(), 'preemdesk-test-absent.env');
+
+const { DEFAULT_LAN, inRanges, parseAddress, parseRange, zoneAllows, zoneOf } =
+	await import('#lib/zones.js');
+const { handle } = await import('../src/hooks.server.js');
+const { parseConfigText } = await import('#lib/config/parse.js');
+
+/**
+ * @param {string | null} peer
+ * @param {Record<string, string>} [headers]
+ * @param {{ lan?: string[], proxies?: string[] }} [ranges]
+ */
+const zone = (peer, headers = {}, ranges = {}) =>
+	zoneOf({ peer, header: (name) => headers[name] ?? null, ...ranges });
+
+test('zones : les adresses et les plages, IPv4 comme IPv6', () => {
+	assert.equal(parseAddress('192.168.1.5')?.version, 4);
+	assert.equal(parseAddress('::ffff:192.168.1.5')?.version, 4, 'IPv4 écrite en IPv6');
+	assert.equal(parseAddress('[fd00::1]')?.version, 6);
+	assert.equal(parseAddress('fe80::1%eth0')?.version, 6);
+	for (const bad of ['', 'localhost', '256.1.1.1', '1.2.3', '1::2::3', 'g::1', null]) {
+		assert.equal(parseAddress(bad), null, String(bad));
+	}
+	assert.ok(parseRange('192.168.1.0/24'));
+	assert.ok(parseRange('192.168.1.42'), 'une adresse seule vaut pour elle-même');
+	for (const bad of ['192.168.1.0/33', '10.0.0.0/8/1', '10.0.0.0/x', 'fd00::/129']) {
+		assert.equal(parseRange(bad), null, bad);
+	}
+	const home = /** @type {any} */ (parseAddress('192.168.1.42'));
+	assert.ok(inRanges(home, ['192.168.1.0/24']));
+	assert.ok(!inRanges(home, ['192.168.10.0/24']));
+	assert.ok(!inRanges(home, ['fd00::/8']), 'une IPv4 ne tombe pas dans une plage IPv6');
+	assert.ok(inRanges(/** @type {any} */ (parseAddress('fd12:3456::1')), DEFAULT_LAN));
+});
+
+test('zones : d’où vient une visite', () => {
+	// Directement depuis le réseau local, ou la machine elle-même.
+	assert.equal(zone('192.168.1.20'), 'lan');
+	assert.equal(zone('::1'), 'lan');
+	assert.equal(zone('::ffff:192.168.1.20'), 'lan');
+	// Par Caddy, dans son réseau Docker : c'est l'adresse qu'il a vue qui compte.
+	assert.equal(zone('172.18.0.5', { 'x-forwarded-for': '192.168.1.20' }), 'lan');
+	assert.equal(zone('172.18.0.5', { 'x-forwarded-for': '203.0.113.9' }), 'outside');
+	// Par un tunnel Cloudflare, toujours dehors, même arrivé d'une adresse locale.
+	assert.equal(zone('172.18.0.9', { 'cf-connecting-ip': '192.168.1.20' }), 'outside');
+	assert.equal(zone('192.168.1.20', { 'cf-ray': '8f00aa' }), 'outside');
+	// Un visiteur direct ne choisit pas son adresse.
+	assert.equal(zone('203.0.113.9', { 'x-forwarded-for': '192.168.1.42' }), 'outside');
+	// Seule la dernière adresse vient du proxy ; les premières, du visiteur.
+	assert.equal(zone('172.18.0.5', { 'x-forwarded-for': '192.168.1.42, 203.0.113.9' }), 'outside');
+	// Illisible : dehors.
+	assert.equal(zone(null), 'outside');
+	assert.equal(zone('172.18.0.5', { 'x-forwarded-for': 'n/importe quoi' }), 'outside');
+	// Un VPN maillé (Tailscale) relie ses propres appareils.
+	assert.equal(zone('100.101.102.103'), 'lan');
+});
+
+test('zones : un réseau local restreint laisse dehors les invités, même derrière Caddy', () => {
+	const ranges = { lan: ['192.168.1.0/24'] };
+	assert.equal(zone('172.18.0.5', { 'x-forwarded-for': '192.168.1.20' }, ranges), 'lan');
+	assert.equal(zone('172.18.0.5', { 'x-forwarded-for': '192.168.50.3' }, ranges), 'outside');
+	assert.equal(zone('192.168.50.3', {}, ranges), 'outside');
+	// Les proxys crus se règlent à part.
+	const strict = { lan: ['192.168.1.0/24'], proxies: ['172.18.0.5'] };
+	assert.equal(zone('172.18.0.6', { 'x-forwarded-for': '192.168.1.20' }, strict), 'outside');
+});
+
+test('zones : ce que l’extérieur garde se nomme', () => {
+	assert.ok(zoneAllows(undefined, 'cameras', 'lan'));
+	assert.ok(!zoneAllows(undefined, 'cameras', 'outside'));
+	assert.ok(zoneAllows({ outside: ['cameras'] }, 'cameras', 'outside'));
+	assert.ok(!zoneAllows({ outside: ['cameras'] }, 'notes', 'outside'));
+});
+
+test('zones : la config se vérifie', () => {
+	/** @param {string} text */
+	const errorsOf = (text) =>
+		parseConfigText(text, {}).errors.filter((error) => String(error.key).startsWith('zones'));
+	assert.deepEqual(
+		errorsOf('zones: { lan: [192.168.1.0/24, "fd00::/8"], outside: [cameras] }'),
+		[]
+	);
+	assert.ok(errorsOf('zones: { lan: [192.168.1.0/33] }').length);
+	assert.ok(errorsOf('zones: { outside: [terminal] }').length, 'le terminal ne sort jamais');
+});
+
+/**
+ * Une requête passée au hook, vue d'une adresse.
+ * @param {string} path
+ * @param {{ method?: string, peer?: string, headers?: Record<string, string>, cookie?: string }} [options]
+ */
+async function visit(path, { method = 'GET', peer = '192.168.1.20', headers = {}, cookie } = {}) {
+	const url = new URL(`http://desk.lan${path}`);
+	/** @type {Map<string, string>} */
+	const jar = new Map(cookie ? [['preemdesk_zone', cookie]] : []);
+	const event = /** @type {any} */ ({
+		url,
+		request: new Request(url, { method, headers }),
+		getClientAddress: () => peer,
+		cookies: {
+			get: (/** @type {string} */ name) => jar.get(name),
+			set: (/** @type {string} */ name, /** @type {string} */ value) => jar.set(name, value),
+			delete: (/** @type {string} */ name) => jar.delete(name)
+		},
+		locals: {}
+	});
+	let resolved = false;
+	const response = await handle({
+		event,
+		resolve: async () => {
+			resolved = true;
+			return new Response('ok');
+		}
+	});
+	return { status: response.status, resolved, zone: event.locals.zone, jar };
+}
+
+test('zones : de l’extérieur, un affichage seulement', async () => {
+	const outside = { peer: '203.0.113.9' };
+	assert.equal((await visit('/', outside)).resolved, true, 'la page s’affiche');
+	assert.equal((await visit('/api/widgets/node', outside)).resolved, true);
+	assert.equal((await visit('/api/settings/source', outside)).status, 403);
+	assert.equal((await visit('/api/terminal', outside)).status, 403);
+	assert.equal((await visit('/api/config', { ...outside, method: 'POST' })).status, 403);
+	assert.equal((await visit('/api/notes', { ...outside, method: 'POST' })).status, 403);
+	assert.equal((await visit('/api/cameras/salon', outside)).status, 403);
+	// Du réseau local, rien ne change.
+	const home = await visit('/api/config', { method: 'POST' });
+	assert.equal(home.resolved, true);
+	assert.equal(home.zone, 'lan');
+});
+
+test('zones : l’aperçu de l’extérieur ne fait que retirer des droits', async () => {
+	const preview = await visit('/?zone=outside');
+	assert.equal(preview.zone, 'outside');
+	assert.equal(preview.jar.get('preemdesk_zone'), 'outside');
+	assert.equal((await visit('/api/terminal', { cookie: 'outside' })).status, 403);
+	const back = await visit('/?zone=lan', { cookie: 'outside' });
+	assert.equal(back.zone, 'lan');
+	assert.ok(!back.jar.has('preemdesk_zone'));
+	// Un visiteur extérieur ne devient jamais local.
+	assert.equal((await visit('/?zone=lan', { peer: '203.0.113.9' })).zone, 'outside');
+});

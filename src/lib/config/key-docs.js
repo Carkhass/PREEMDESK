@@ -122,6 +122,15 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'providers.ssh.fingerprint':
 		'L’empreinte validée de la machine (SHA256:…), donnée par TESTER dans les réglages. Sans elle, aucun shell ne s’ouvre ; si la machine en présente une autre, la connexion est refusée avant tout identifiant.',
 
+	zones:
+		'D’où vient une visite. Du réseau local, tout est permis ; de l’extérieur (Cloudflare, ou une adresse hors du réseau local), Preemdesk n’est qu’un affichage : ni terminal, ni réglages, ni écriture. Dans le doute, une visite est extérieure. ?zone=outside montre la page comme l’extérieur la voit, ?zone=lan revient.',
+	'zones.lan':
+		'Les adresses du réseau local, en plages (192.168.1.0/24). Défaut : les plages privées, la boucle locale et celle des VPN maillés (100.64.0.0/10). À restreindre pour laisser dehors un réseau d’invités.',
+	'zones.proxies':
+		'Les proxys dont l’en-tête X-Forwarded-For est cru (Caddy, dans son réseau Docker). Défaut : les plages privées. Un visiteur qui se connecte sans eux est jugé sur sa propre adresse.',
+	'zones.outside':
+		'Ce que l’extérieur voit en plus de l’affichage : cameras (les images des caméras), notes. Défaut : rien.',
+
 	services: 'La carte Services : des sections, chacune avec ses services.',
 	'services.*.group': 'Nom de la section.',
 	'services.*.items': 'Les services de la section.',

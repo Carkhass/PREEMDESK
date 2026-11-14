@@ -1981,6 +1981,7 @@
 					title={data.title}
 					brand={data.brand}
 					host={data.widgets.node?.data?.name?.toLowerCase() ?? '—'}
+					outside={data.zone === 'outside'}
 					{version}
 					{demoLabel}
 					artifacts={appearance.glitches ? appearance.artifacts : 0}

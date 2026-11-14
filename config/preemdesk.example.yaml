@@ -101,6 +101,16 @@ providers:
   # Une carte choisit la sienne avec `sources: [pve-garage]` ; sans `sources`, elle prend la première.
   # pve-garage: { kind: proxmox, url: https://pve-02.lan:8006, node: pve-02, token: "${PVE2_TOKEN}" }
 
+# Exposition. Une visite du réseau local a tout ; de l'extérieur (passée par Cloudflare, ou d'une adresse
+# hors du réseau local), Preemdesk n'est qu'un affichage : ni terminal, ni réglages, ni écriture, ni images
+# des caméras ni notes, sauf si `outside` les nomme. Dans le doute, une visite est extérieure. Tout est
+# facultatif. ?zone=outside montre la page comme l'extérieur la voit, ?zone=lan revient. Exposé, Preemdesk
+# reste derrière une authentification (Cloudflare Access) : les zones ne remplacent pas un mot de passe.
+# zones:
+#   lan: [192.168.1.0/24]      # défaut : les plages privées et les VPN maillés (100.64.0.0/10)
+#   proxies: [172.16.0.0/12]   # défaut : les plages privées ; ceux dont l'en-tête X-Forwarded-For est cru
+#   outside: [cameras]         # défaut : rien ; cameras, notes
+
 # `metric` ajoute une mesure à la carte d'un service : radarr.wanted, radarr.movies, sonarr.wanted,
 # sonarr.series, overseerr.pending, overseerr.total, audiobookshelf.books, qbittorrent.torrents,
 # plex.streams, portainer.containers, frigate.cameras, proxmox.guests, adguard.queries, adguard.blocked,

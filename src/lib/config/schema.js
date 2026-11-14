@@ -5,6 +5,7 @@ import { CHOICES, RANGES } from '#lib/theme/appearance.js';
 import { isWallpaperName } from '#lib/theme/wallpaper.js';
 import { TAB_TYPES, WIDGET_TYPES } from '#lib/widgets/types.js';
 import { MACHINE_ID, MAX_MACHINES } from '#lib/widgets/traffic/machines.js';
+import { OUTSIDE_EXTRAS, parseRange } from '#lib/zones.js';
 
 const range = (/** @type {string} */ key) =>
 	v.pipe(v.number(), v.minValue(RANGES[key][0]), v.maxValue(RANGES[key][1]));
@@ -82,6 +83,11 @@ const Proxmox = v.object({
 });
 
 const Secret = v.pipe(v.string(), v.nonEmpty());
+/** Une adresse ou une plage, IPv4 ou IPv6 : `192.168.1.0/24`, `fd00::/8`, `192.168.1.42`. */
+const AddressRange = v.pipe(
+	v.string(),
+	v.check((text) => parseRange(text) !== null, 'attendu une adresse ou une plage, ex. 192.168.1.0/24')
+);
 const KeyedService = v.object({ url: Http, key: Secret, href: v.optional(Http), severity: Severity });
 const LoginService = v.object({
 	url: Http,
@@ -392,7 +398,15 @@ export const ConfigSchema = v.object({
 	appearance: v.optional(Appearance, {}),
 	// Les notes : un dossier de fichiers Markdown, à côté de la config ou ailleurs (un coffre Obsidian).
 	notes: v.optional(v.object({ dir: v.optional(v.pipe(v.string(), v.nonEmpty())) })),
-
+	// D'où vient une visite : le réseau local, où tout est permis, ou l'extérieur, où Preemdesk n'est
+	// qu'un affichage (src/lib/zones.js). Tout est facultatif : par défaut, les plages privées.
+	zones: v.optional(
+		v.object({
+			lan: v.optional(v.array(AddressRange)),
+			proxies: v.optional(v.array(AddressRange)),
+			outside: v.optional(v.array(v.picklist(OUTSIDE_EXTRAS)))
+		})
+	),
 	// Une source par service sous son nom, ou plusieurs sous des noms choisis avec `kind` (voir instances.js).
 	providers: v.optional(
 		v.pipe(

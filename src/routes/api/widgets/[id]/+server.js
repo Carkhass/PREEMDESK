@@ -4,12 +4,13 @@ import { getConfig } from '#lib/config/load.server.js';
 import { dataKeyProblem, fetchWidget } from '#lib/providers/index.server.js';
 import { DEFAULTS, parseAppearance } from '#lib/theme/appearance.js';
 import { WIDGET_TYPES } from '#lib/widgets/types.js';
+import { screenWidget } from '#lib/zones.server.js';
 
 /**
  * Données d'une carte. `id` est son type, suivi de ses sources si elle en choisit : `node@pve-garage`.
  * @type {import('./$types').RequestHandler}
  */
-export async function GET({ params, url }) {
+export async function GET({ params, url, locals }) {
 	const { type } = parseDataKey(params.id);
 	if (!WIDGET_TYPES.includes(type)) error(404, 'Widget inconnu');
 	if (dataKeyProblem(params.id)) error(404, 'Sources inconnues pour ce widget');
@@ -19,6 +20,10 @@ export async function GET({ params, url }) {
 		...DEFAULTS,
 		...config.appearance
 	});
-	const widget = await fetchWidget(params.id, offline, trafficRange);
+	const widget = screenWidget(
+		type,
+		await fetchWidget(params.id, offline, trafficRange),
+		locals.zone
+	);
 	return json({ ...widget, revision });
 }

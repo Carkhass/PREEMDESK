@@ -1,5 +1,6 @@
 import { startHistory } from '#lib/providers/index.server.js';
 import { handleUpgrade } from '#lib/terminal/socket.server.js';
+import { PREVIEW_COOKIE, allowedIn, visitZone } from '#lib/zones.server.js';
 
 /**
  * Au démarrage du serveur : le relevé de fond des historiques commence tout de suite, sans attendre
@@ -18,4 +19,55 @@ export async function init() {
 			`[preemdesk] historique : ${error instanceof Error ? error.message : String(error)}`
 		);
 	}
+}
+
+/** Fermés à l'extérieur, quoi qu'il arrive : les clés d'API et le shell. */
+const CLOSED_OUTSIDE = [/^\/api\/settings(\/|$)/, /^\/api\/terminal(\/|$)/];
+const READING = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/**
+ * Chaque requête reçoit sa zone (`event.locals.zone`). De l'extérieur, Preemdesk n'est qu'un
+ * affichage : les réglages et le terminal sont fermés, rien ne s'écrit, et les images des caméras ne
+ * partent que si `zones.outside` les nomme. La page de réglages le dit elle-même.
+ * @type {import('@sveltejs/kit/hooks').Handle}
+ */
+export async function handle({ event, resolve }) {
+	const preview = event.url.searchParams.get('zone');
+	if (preview === 'outside') {
+		event.cookies.set(PREVIEW_COOKIE, 'outside', { path: '/', httpOnly: true, sameSite: 'strict' });
+	} else if (preview === 'lan') {
+		event.cookies.delete(PREVIEW_COOKIE, { path: '/' });
+	}
+	let peer = null;
+	try {
+		peer = event.getClientAddress();
+	} catch {
+		peer = null;
+	}
+	const previewing =
+		preview === 'outside' || (preview !== 'lan' && event.cookies.get(PREVIEW_COOKIE) === 'outside');
+	event.locals.zone = visitZone({
+		peer,
+		header: (name) => event.request.headers.get(name),
+		preview: previewing ? 'outside' : null
+	});
+
+	if (event.locals.zone === 'outside') {
+		const { pathname } = event.url;
+		const refuse = (/** @type {string} */ message) =>
+			new Response(JSON.stringify({ ok: false, message }), {
+				status: 403,
+				headers: { 'Content-Type': 'application/json' }
+			});
+		if (CLOSED_OUTSIDE.some((path) => path.test(pathname))) {
+			return refuse('Fermé hors du réseau local.');
+		}
+		if (!READING.has(event.request.method)) {
+			return refuse('Lecture seule hors du réseau local.');
+		}
+		if (pathname.startsWith('/api/cameras/') && !allowedIn('cameras', 'outside')) {
+			return refuse('Caméras masquées hors du réseau local.');
+		}
+	}
+	return resolve(event);
 }

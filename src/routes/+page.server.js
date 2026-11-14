@@ -6,19 +6,31 @@ import { severityOf } from '#lib/providers/alerts.js';
 import { availableWidgets, fetchWidgets, refreshIntervals } from '#lib/providers/index.server.js';
 import { DEFAULTS, parseAppearance } from '#lib/theme/appearance.js';
 import { placedTypes, toDesks } from '#lib/widgets/layout.js';
+import { allowedIn, screenWidget } from '#lib/zones.server.js';
 
 /** @type {import('./$types').PageServerLoad} */
-export async function load({ url }) {
+export async function load({ url, locals }) {
 	const { config, revision, errors } = getConfig();
+	const { zone } = locals;
 	const appearanceDefaults = { ...DEFAULTS, ...config.appearance };
 	const appearance = parseAppearance(url.searchParams, appearanceDefaults);
+	// De l'extérieur, les images des caméras restent chez soi, sauf si `zones.outside` les nomme.
+	if (!allowedIn('cameras', zone)) appearance.cameras = false;
 	const desks = toDesks(config.layouts);
 	const types = placedTypes(desks, appearance);
 	const instances = providerInstances(config.providers);
 	const offline = new Set((url.searchParams.get('offline') ?? '').split(',').filter(Boolean));
 
+	const widgets = await fetchWidgets(
+		[...types, 'node', 'alerts', ...(appearance.ticker ? ['ticker'] : [])],
+		offline,
+		appearance.trafficRange
+	);
+
 	// Seuls des champs choisis partent au navigateur, jamais `config.providers`.
 	return {
+		// D'où vient la visite : de l'extérieur, la page n'est qu'un affichage (src/lib/zones.js).
+		zone,
 		title: config.title,
 		brand: config.logo ?? null,
 		appearance,
@@ -34,7 +46,7 @@ export async function load({ url }) {
 		// Desk demandé par l'adresse, pour l'afficher dès le premier rendu.
 		deskId: url.searchParams.get('desk'),
 		edit: {
-			enabled: canEditConfig(),
+			enabled: canEditConfig() && zone === 'lan',
 			available: availableWidgets(),
 			// Le nom et le service de chaque source, pour le menu de source des cartes : rien d'autre.
 			sources: instances.map(({ name, kind }) => ({ name, kind })),
@@ -66,10 +78,11 @@ export async function load({ url }) {
 				return link ? [[key, link]] : [];
 			})
 		),
-		widgets: await fetchWidgets(
-			[...types, 'node', 'alerts', ...(appearance.ticker ? ['ticker'] : [])],
-			offline,
-			appearance.trafficRange
+		widgets: Object.fromEntries(
+			Object.entries(widgets).map(([key, result]) => [
+				key,
+				screenWidget(key.split('@')[0], result, zone)
+			])
 		),
 		refresh: refreshIntervals(appearance.refreshRate),
 		configRevision: revision,
