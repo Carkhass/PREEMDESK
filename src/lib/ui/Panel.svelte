@@ -98,7 +98,8 @@
 				{#if ready && tagMenu}<span class="views-phone">{@render tagMenu(true)}</span>{/if}
 				{#if ready}{@render tagAction?.()}{/if}
 			{:else if !bare || !ready}
-				<span class="flex items-center gap-1">
+				<!-- Sur une carte étroite, les commandes passent sous l'étiquette au lieu de sortir du cadre. -->
+				<span class="flex flex-wrap items-center gap-1">
 					<!-- Avec un menu de vues, l'étiquette laisse la place au menu sur téléphone, mais reste le
 					     titre de la carte pour un lecteur d'écran. -->
 					<h2

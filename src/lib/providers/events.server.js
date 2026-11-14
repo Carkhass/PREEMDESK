@@ -66,6 +66,19 @@ export function startEvents(collect, revision) {
 }
 
 export const eventLines = () => store().lines;
+
+/**
+ * Ajoute une ligne au journal tout de suite, sans attendre le prochain relevé : ce que fait le terminal
+ * (déverrouillage, sessions ouvertes et fermées) s'y lit au moment où ça arrive.
+ * @param {string} kind
+ * @param {string} text
+ */
+export function announce(kind, text) {
+	const state = store();
+	const line = { kind, text, ts: new Date().toLocaleTimeString('fr-FR') };
+	state.lines = [...state.lines, line].slice(-MAX_LINES);
+	for (const listener of state.listeners) listener([line]);
+}
 export const lastSnapshot = () => store().snapshot;
 
 /**

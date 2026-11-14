@@ -1,0 +1,266 @@
+<script>
+	import { FitAddon } from '@xterm/addon-fit';
+	import { Terminal } from '@xterm/xterm';
+	import '@xterm/xterm/css/xterm.css';
+	import { KEYS, SOCKET_PATH, withCtrl } from '#lib/terminal/protocol.js';
+
+	/**
+	 * Le shell d'une machine, dans la carte Terminal déverrouillée : xterm.js d'un côté, le WebSocket du
+	 * serveur de l'autre, qui tient la session SSH. Ce composant et xterm.js ne se chargent qu'au premier
+	 * passage en SHELL : une carte restée en journal ne coûte rien de plus.
+	 * @type {{
+	 *   target: string,
+	 *   onlocked: () => void,
+	 *   onexit: () => void
+	 * }}
+	 */
+	let { target, onlocked, onexit } = $props();
+
+	/** @type {HTMLElement | undefined} */
+	let screen = $state();
+	let phase = $state(/** @type {'connecting' | 'ready' | 'closed' | 'error'} */ ('connecting'));
+	let note = $state('');
+	/** Ctrl de la barre du téléphone : la prochaine lettre part avec lui. */
+	let ctrl = $state(false);
+	/** Relancer la connexion : RECONNECTER incrémente ce compteur. */
+	let attempt = $state(0);
+	/** @type {(text: string) => void} */
+	let sendKeys = () => {};
+
+	/** Les couleurs de la carte, pour que le shell parle le même langage que le reste. */
+	function themeOf(/** @type {HTMLElement} */ element) {
+		const css = getComputedStyle(element);
+		const read = (/** @type {string} */ name, /** @type {string} */ fallback) =>
+			css.getPropertyValue(name).trim() || fallback;
+		const acc = read('--acc', '#fcee0a');
+		const sec = read('--sec', '#3ad6e0');
+		return {
+			background: '#00000000',
+			foreground: read('--color-ink', '#b4b4b4'),
+			cursor: acc,
+			cursorAccent: '#000000',
+			selectionBackground: `${sec}55`,
+			black: '#0b0b10',
+			red: '#ff4d5e',
+			green: read('--color-green', '#7ad46a'),
+			yellow: '#fcee0a',
+			blue: '#5aa9ff',
+			magenta: '#ff55a8',
+			cyan: '#3ad6e0',
+			white: '#d4d4d4',
+			// Le gris des libellés, pas plus sombre : il reste lisible sur le noir.
+			brightBlack: read('--color-label', '#8a8a8a'),
+			brightRed: '#ff7a86',
+			brightGreen: '#a4e896',
+			brightYellow: '#fff57a',
+			brightBlue: '#8cc4ff',
+			brightMagenta: '#ff8cc6',
+			brightCyan: '#7ae8ef',
+			brightWhite: '#ffffff'
+		};
+	}
+
+	/** Un refus avant l'ouverture : le verrou est-il retombé, ou la machine refusée ? */
+	async function explainRefusal() {
+		const answer = await fetch('/api/terminal')
+			.then((response) => response.json())
+			.catch(() => null);
+		if (answer && !answer.unlocked) onlocked();
+		else note ||= 'connexion refusée par le serveur';
+	}
+
+	$effect(() => {
+		void attempt;
+		const element = /** @type {HTMLElement} */ (screen);
+		phase = 'connecting';
+		note = '';
+		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+		const term = new Terminal({
+			fontFamily: getComputedStyle(element).fontFamily,
+			fontSize: Math.round(rem * 0.78),
+			lineHeight: 1.15,
+			theme: themeOf(element),
+			allowTransparency: true,
+			cursorBlink: true,
+			scrollback: 3000
+		});
+		const fit = new FitAddon();
+		term.loadAddon(fit);
+		term.open(element);
+		fit.fit();
+
+		// Maj+Échap rend la main à la page : sans ça, Tab resterait prisonnier du shell.
+		term.attachCustomKeyEventHandler((event) => {
+			if (event.type === 'keydown' && event.key === 'Escape' && event.shiftKey) {
+				term.blur();
+				onexit();
+				return false;
+			}
+			return true;
+		});
+
+		const url = new URL(SOCKET_PATH, location.href);
+		url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+		url.searchParams.set('target', target);
+		url.searchParams.set('cols', String(term.cols));
+		url.searchParams.set('rows', String(term.rows));
+		const ws = new WebSocket(url);
+		ws.binaryType = 'arraybuffer';
+		let opened = false;
+
+		/** @param {string} text */
+		const send = (text) => {
+			if (ws.readyState === WebSocket.OPEN && opened) ws.send(JSON.stringify({ t: 'd', d: text }));
+		};
+		sendKeys = (text) => {
+			send(text);
+			term.focus();
+		};
+
+		ws.onmessage = (event) => {
+			if (typeof event.data !== 'string') {
+				term.write(new Uint8Array(event.data));
+				return;
+			}
+			const message = JSON.parse(event.data);
+			if (message.t === 'ready') {
+				opened = true;
+				phase = 'ready';
+				ws.send(JSON.stringify({ t: 'r', cols: term.cols, rows: term.rows }));
+				term.focus();
+			} else if (message.t === 'error') {
+				phase = 'error';
+				note = message.message;
+			} else if (message.t === 'locked') onlocked();
+		};
+		ws.onclose = () => {
+			if (!opened && phase !== 'error') {
+				phase = 'error';
+				explainRefusal();
+			} else if (phase === 'ready') phase = 'closed';
+		};
+
+		const typing = term.onData((text) => {
+			send(ctrl ? withCtrl(text) : text);
+			ctrl = false;
+		});
+		const resizing = term.onResize(({ cols, rows }) => {
+			if (opened && ws.readyState === WebSocket.OPEN) {
+				ws.send(JSON.stringify({ t: 'r', cols, rows }));
+			}
+		});
+		const observer = new ResizeObserver(() => {
+			// Masqué (vue JOURNAL), le cadre n'a pas de taille : la fenêtre du shell garde la sienne.
+			if (element.clientWidth && element.clientHeight) fit.fit();
+		});
+		observer.observe(element);
+
+		return () => {
+			observer.disconnect();
+			typing.dispose();
+			resizing.dispose();
+			ws.close();
+			term.dispose();
+		};
+	});
+
+	const BAR = [
+		{ id: 'esc', label: 'ÉCHAP' },
+		{ id: 'tab', label: 'TAB' },
+		{ id: 'up', label: '↑' },
+		{ id: 'down', label: '↓' },
+		{ id: 'left', label: '←' },
+		{ id: 'right', label: '→' }
+	];
+</script>
+
+<div class="shell">
+	<div bind:this={screen} class="screen font-mono" aria-label="Shell de {target}"></div>
+	{#if phase !== 'ready'}
+		<div class="phase font-mono" role="status">
+			{#if phase === 'connecting'}
+				<span>connexion à {target}…</span>
+			{:else}
+				<span class:bad={phase === 'error'}
+					>{phase === 'closed'
+						? `session fermée sur ${target}`
+						: note || 'connexion impossible'}</span
+				>
+				<button type="button" class="cw-card-action" onclick={() => attempt++}>RECONNECTER</button>
+			{/if}
+		</div>
+	{/if}
+	<!-- Au doigt, les touches qu'un clavier de téléphone n'a pas. -->
+	<div class="bar" role="group" aria-label="Touches du shell">
+		<button type="button" class="cw-card-action" aria-pressed={ctrl} onclick={() => (ctrl = !ctrl)}
+			>CTRL</button
+		>
+		{#each BAR as key (key.id)}
+			<button type="button" class="cw-card-action" onclick={() => sendKeys(KEYS[key.id])}
+				>{key.label}</button
+			>
+		{/each}
+	</div>
+</div>
+
+<style>
+	.shell {
+		position: relative;
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		gap: 0.4rem;
+		min-width: 0;
+		min-height: 0;
+	}
+	/* min-width 0 : la largeur vient de la carte, xterm.js s'y ajuste, et non l'inverse. */
+	.screen {
+		flex: 1;
+		min-width: 0;
+		min-height: 0;
+		overflow: hidden;
+	}
+	.screen :global(.xterm) {
+		height: 100%;
+	}
+	.screen :global(.xterm-viewport) {
+		background: transparent !important;
+	}
+	.phase {
+		position: absolute;
+		inset: auto 0 0 0;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.25rem 0.75rem;
+		padding: 0.4rem 0.5rem;
+		border-top: 1px solid var(--color-line);
+		background: color-mix(in srgb, #000 82%, transparent);
+		color: var(--color-label);
+		font-size: 0.72rem;
+	}
+	.bad {
+		color: var(--color-red);
+	}
+	.bar {
+		display: none;
+		flex-wrap: wrap;
+		gap: 0.25rem;
+	}
+	@media (pointer: coarse) {
+		.bar {
+			display: flex;
+		}
+		.bar button {
+			min-width: 44px;
+			min-height: 44px;
+		}
+	}
+	/* Cartes empilées : une hauteur à lui, la largeur reste celle de la carte. */
+	@media (max-width: 1180px) {
+		.shell {
+			height: 20rem;
+		}
+	}
+</style>

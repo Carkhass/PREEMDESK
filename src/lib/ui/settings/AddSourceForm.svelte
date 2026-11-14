@@ -44,6 +44,11 @@
 	let tileHrefTouched = $state(false);
 	let errors = $state(/** @type {Record<string, string>} */ ({}));
 	let message = $state('');
+	/**
+	 * Ce que le test propose de reprendre dans un champ : l'empreinte d'une machine SSH, à valider.
+	 * @type {{ field: string, value: string, label: string } | null}
+	 */
+	let suggest = $state(null);
 	let tone = $state(/** @type {'ok' | 'bad' | ''} */ (''));
 	let busy = $state(false);
 
@@ -112,6 +117,7 @@
 			values: sourceValues(source, conn)
 		});
 		busy = false;
+		suggest = result.suggest ?? null;
 		if (result.errors?.length) showFailure(result);
 		else {
 			message = result.message ?? (result.ok ? 'Connecté.' : 'Échec.');
@@ -270,6 +276,19 @@
 			<button type="button" class="cmd cw-chain-item" disabled={busy || !source} onclick={test}
 				>TESTER</button
 			>
+			{#if suggest}
+				{@const { field, value, label } = suggest}
+				<button
+					type="button"
+					class="cmd cw-chain-item"
+					onclick={() => {
+						conn[field] = value;
+						suggest = null;
+						message = 'Reprise dans le formulaire : TESTER à nouveau, puis ENREGISTRER.';
+						tone = 'ok';
+					}}>{label}</button
+				>
+			{/if}
 			<button type="submit" class="cmd save cw-chain-item" disabled={busy || !source}
 				>ENREGISTRER</button
 			>

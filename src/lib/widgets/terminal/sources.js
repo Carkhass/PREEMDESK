@@ -7,6 +7,7 @@ export const SOURCES = [
 	{ id: 'portainer', label: 'Conteneurs' },
 	{ id: 'réseau', label: 'Réseau' },
 	{ id: 'dns', label: 'Filtrage DNS' },
+	{ id: 'terminal', label: 'Sessions du terminal' },
 	{ id: 'système', label: 'Nœud et système' }
 ];
 

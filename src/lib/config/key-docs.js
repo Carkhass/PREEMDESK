@@ -111,6 +111,16 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		"Onduleurs, par un serveur NUT (Synology, QNAP, TrueNAS, OPNsense, paquet nut de Debian ou Proxmox). Coupure et batterie faible : alertes critiques.",
 	'providers.nut.host': 'Le serveur NUT : hôte, ou hôte:port (3493 par défaut), sans http://. Aucun identifiant.',
 	'providers.nut.ups': 'Le nom de l’onduleur dans NUT, que donne upsc -l tapé sur la machine où NUT est installé. Absent : tous ceux du serveur.',
+	'providers.ssh':
+		'Une machine du terminal, ouverte en shell une fois le terminal déverrouillé (PREEMDESK_TERMINAL_PASSWORD dans .env). Plusieurs : un nom libre et kind: ssh.',
+	'providers.ssh.host': 'La machine : hôte, ou hôte:port (22 par défaut), sans ssh://.',
+	'providers.ssh.user': 'L’utilisateur de la session.',
+	'providers.ssh.keyFile':
+		'Le chemin de la clé privée, absolu ou relatif au dossier de la config (ssh/id_ed25519 : /data/ssh/id_ed25519 en Docker). Elle ne quitte jamais le serveur.',
+	'providers.ssh.passphrase': 'La phrase de passe de la clé, en référence vers .env.',
+	'providers.ssh.password': 'Un mot de passe, sans clé privée, en référence vers .env.',
+	'providers.ssh.fingerprint':
+		'L’empreinte validée de la machine (SHA256:…), donnée par TESTER dans les réglages. Sans elle, aucun shell ne s’ouvre ; si la machine en présente une autre, la connexion est refusée avant tout identifiant.',
 
 	services: 'La carte Services : des sections, chacune avec ses services.',
 	'services.*.group': 'Nom de la section.',

@@ -54,6 +54,14 @@ export function readPassword() {
 	return readEnv().PREEMDESK_PASSWORD || undefined;
 }
 
+/** Le mot de passe du terminal, à part de celui des réglages. Sans lui, le terminal reste un journal. */
+export function readTerminalPassword() {
+	return readEnv().PREEMDESK_TERMINAL_PASSWORD || undefined;
+}
+
+/** `PREEMDESK_READONLY` posé : rien ne s'écrit, et aucun shell ne s'ouvre. */
+export const isReadOnly = () => !!readEnv().PREEMDESK_READONLY;
+
 /**
  * Recharge la config. Si le fichier est invalide, la dernière version valide reste en
  * service et les erreurs sont signalées dans l'interface.
@@ -113,8 +121,7 @@ if (store.__preemdeskConfig) store.__preemdeskConfig = load(store.__preemdeskCon
 
 /** L'interface peut-elle écrire ? Il faut un fichier à modifier, et `PREEMDESK_READONLY` non posé. */
 export function canEditConfig() {
-	const flag = readEnv().PREEMDESK_READONLY;
-	return existsSync(CONFIG_PATH) && !flag;
+	return existsSync(CONFIG_PATH) && !isReadOnly();
 }
 
 /**

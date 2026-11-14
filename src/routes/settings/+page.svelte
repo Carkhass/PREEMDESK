@@ -70,7 +70,13 @@
 	}
 
 	async function logout() {
-		await fetch('/api/settings/session', { method: 'DELETE' }).catch(() => {});
+		// En JSON : sans type, SvelteKit prendrait ce DELETE pour un formulaire d'un autre site, et le
+		// refuserait en http sur le réseau local ; la session resterait ouverte.
+		await fetch('/api/settings/session', {
+			method: 'DELETE',
+			headers: { 'Content-Type': 'application/json' },
+			body: '{}'
+		}).catch(() => {});
 		opened = null;
 		await invalidateAll();
 	}

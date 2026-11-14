@@ -331,7 +331,9 @@
 				? { ...linked, onmark: saveNodeMarks }
 				: linked;
 		}
-		return type === 'terminal' ? { ...props, linkUp: streamUp && !lost } : props;
+		return type === 'terminal'
+			? { ...props, linkUp: streamUp && !lost, kiosk: !!data.kiosk }
+			: props;
 	}
 
 	/** @param {string} key */

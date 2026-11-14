@@ -22,7 +22,7 @@ appearance:
   decodeMs: 900           # décodage du titre, 0–3000 ms (0 : il apparaît d'un coup)
   cometSpeed: normal      # slow | normal | fast : comètes de la carte Ressources
   trafficRange: 24h       # 1h | 12h | 24h | 1w | 1m | 1y
-  terminalHide: ""        # sources masquées : ping,frigate,plex,qbittorrent,portainer,réseau,dns,système
+  terminalHide: ""        # sources masquées : ping,frigate,plex,qbittorrent,portainer,réseau,dns,terminal,système
   refreshRate: normal     # fast (2 fois plus souvent) | normal | eco (3 fois moins souvent)
   serviceSort: status     # status (alertes en tête) | config | name | custom (à la main, voir serviceOrder)
   metricStyle: bars       # bars | chart (mesures du nœud ; chart : la dernière heure, une valeur par minute)
@@ -90,6 +90,11 @@ providers:
   # Onduleur par NUT (Synology, QNAP, TrueNAS, OPNsense, paquet nut de Debian ou Proxmox) : hôte ou hôte:port,
   # 3493 par défaut, sans identifiant. `ups` : son nom (upsc -l) ; absent, tous ceux du serveur. Voir docs/sondes.md.
   # nut: { host: 192.168.1.10, ups: eaton }
+  # Une machine du terminal, ouverte en shell une fois déverrouillé (PREEMDESK_TERMINAL_PASSWORD dans .env).
+  # keyFile : la clé privée, relative à ce dossier (ssh/id_ed25519 : /data/ssh/id_ed25519 en Docker), ou
+  # password: "${SSH_PASSWORD}". fingerprint : l'empreinte de la machine, donnée et validée par TESTER dans
+  # les réglages ; sans elle, aucun shell ne s'ouvre. Plusieurs machines : un nom libre et kind: ssh.
+  # ssh: { host: 192.168.1.10, user: root, keyFile: ssh/id_ed25519, fingerprint: "SHA256:…" }
   # Point de métriques de Caddy (option per_host), jamais son API d'administration.
   # caddy: { url: "http://192.168.1.26:9180/metrics" }
   # Plusieurs sources du même service : un nom libre (minuscules, chiffres, tirets) et `kind`.
