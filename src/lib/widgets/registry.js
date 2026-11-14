@@ -36,6 +36,8 @@ import Downloads from './downloads/Component.svelte';
 import { meta as downloadsMeta } from './downloads/meta.js';
 import Notes from './notes/Component.svelte';
 import { meta as notesMeta } from './notes/meta.js';
+import Ups from './ups/Component.svelte';
+import { meta as upsMeta } from './ups/meta.js';
 
 /**
  * @typedef {object} WidgetMeta
@@ -66,5 +68,6 @@ export const WIDGETS = {
 	releases: { meta: releasesMeta, Component: Releases },
 	downloads: { meta: downloadsMeta, Component: Downloads },
 	notes: { meta: notesMeta, Component: Notes },
+	ups: { meta: upsMeta, Component: Ups },
 	ticker: { meta: tickerMeta, Component: Ticker }
 };

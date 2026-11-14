@@ -1,3 +1,5 @@
+import { upsAlerts } from './nut.js';
+
 const DEFAULT_DISK_PERCENT = 90;
 const DEFAULT_DISK_CRITICAL_PERCENT = 97;
 /** Une panne ne compte qu'après ce délai : une réponse perdue ne déclenche pas d'alarme. */
@@ -14,7 +16,8 @@ const DEFAULT_SEVERITY = {
 	qbittorrent: 'alerte',
 	frigate: 'alerte',
 	tautulli: 'alerte',
-	jellyfin: 'alerte'
+	jellyfin: 'alerte',
+	nut: 'alerte'
 };
 
 /**
@@ -102,13 +105,14 @@ export function applyAlertsToServices(services, alerts) {
  *   checks?: any[],
  *   torrents?: any,
  *   containers?: any,
+ *   ups?: any[],
  *   down?: { id: string, name: string }[]
  * }} state
  * @param {{ diskPercent?: number, diskCriticalPercent?: number, providers?: Record<string, any> }} [options]
  * @returns {Alert[]}
  */
 export function buildAlerts(
-	{ services, volumes, metrics, checks, torrents, containers, down },
+	{ services, volumes, metrics, checks, torrents, containers, ups, down },
 	options = {}
 ) {
 	const diskPercent = options.diskPercent ?? DEFAULT_DISK_PERCENT;
@@ -161,6 +165,9 @@ export function buildAlerts(
 			flappy: true
 		});
 	}
+
+	// Coupure de courant, batterie faible : toujours critique. Batterie à remplacer : selon la source.
+	alerts.push(...upsAlerts(ups, severityOf('nut', providers)));
 
 	for (const source of down ?? []) {
 		alerts.push({

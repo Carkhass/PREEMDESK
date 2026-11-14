@@ -1,0 +1,179 @@
+/**
+ * Onduleurs, lus par NUT (Network UPS Tools) : le standard des homelabs, intégré à Synology, QNAP, TrueNAS,
+ * pfSense, OPNsense, et en paquet sur Debian et Proxmox. Ici, la logique pure : le dialogue réseau est
+ * dans `nut.server.js`.
+ */
+
+export const NUT_PORT = 3493;
+
+/**
+ * L'hôte et le port d'un serveur NUT, écrits `nas.lan` ou `nas.lan:3493`.
+ * @param {string} address
+ * @returns {{ host: string, port: number } | null}
+ */
+export function parseNutAddress(address) {
+	const value = String(address ?? '').trim();
+	const match = /^(\[[^\]]+\]|[^:\s/]+)(?::(\d{1,5}))?$/.exec(value);
+	if (!match) return null;
+	const port = match[2] ? Number(match[2]) : NUT_PORT;
+	if (port < 1 || port > 65535) return null;
+	return { host: match[1].replace(/^\[|\]$/g, ''), port };
+}
+
+/** Une valeur entre guillemets du protocole, ses échappements défaits. @param {string} text */
+const unquote = (text) => text.replace(/\\(.)/g, '$1');
+
+/**
+ * Les onduleurs d'un serveur, d'après la réponse à `LIST UPS`.
+ * @param {string} text
+ * @returns {{ name: string, description: string }[]}
+ */
+export function parseUpsList(text) {
+	return [...text.matchAll(/^UPS (\S+) "((?:[^"\\]|\\.)*)"$/gm)].map((m) => ({
+		name: m[1],
+		description: unquote(m[2])
+	}));
+}
+
+/**
+ * Les variables d'un onduleur, d'après la réponse à `LIST VAR`.
+ * @param {string} text
+ * @returns {Record<string, string>}
+ */
+export function parseUpsVars(text) {
+	return Object.fromEntries(
+		[...text.matchAll(/^VAR \S+ (\S+) "((?:[^"\\]|\\.)*)"$/gm)].map((m) => [m[1], unquote(m[2])])
+	);
+}
+
+/** @param {string | undefined} value */
+function number(value) {
+	if (value === undefined || value === '') return null;
+	const parsed = Number(value);
+	return Number.isFinite(parsed) ? parsed : null;
+}
+
+/**
+ * L'état d'un onduleur, d'après `ups.status` (« OL CHRG », « OB DISCHRG », « OB LB »…).
+ * `low` passe avant `battery` : c'est le moment où les machines s'éteignent.
+ * @param {string | undefined} status
+ */
+export function upsState(status) {
+	const flags = new Set(
+		String(status ?? '')
+			.split(/\s+/)
+			.filter(Boolean)
+	);
+	/** @type {'line' | 'battery' | 'low' | 'off' | 'unknown'} */
+	let state = 'unknown';
+	if (flags.has('OL')) state = 'line';
+	if (flags.has('OB')) state = 'battery';
+	if (flags.has('LB')) state = 'low';
+	if (flags.has('OFF')) state = 'off';
+	return {
+		state,
+		charging: flags.has('CHRG'),
+		replace: flags.has('RB'),
+		overload: flags.has('OVER'),
+		bypass: flags.has('BYPASS')
+	};
+}
+
+/**
+ * Ce que montre la carte d'un onduleur. La puissance est mesurée si l'onduleur la donne, sinon déduite
+ * de la charge et de sa puissance nominale (`estimated`), sinon absente : jamais inventée.
+ * @param {string} name
+ * @param {Record<string, string>} vars
+ * @param {{ load?: (number | null)[], charge?: (number | null)[] }} [history]
+ */
+export function mapUps(name, vars, history = {}) {
+	const load = number(vars['ups.load']);
+	const nominal = number(vars['ups.realpower.nominal']);
+	const measured = number(vars['ups.realpower']);
+	const power =
+		measured ?? (load !== null && nominal !== null ? Math.round((load / 100) * nominal) : null);
+	const model = [vars['device.mfr'] ?? vars['ups.mfr'], vars['device.model'] ?? vars['ups.model']]
+		.filter(Boolean)
+		.join(' ')
+		.trim();
+	return {
+		name,
+		model: model || name,
+		...upsState(vars['ups.status']),
+		charge: number(vars['battery.charge']),
+		// En secondes.
+		runtime: number(vars['battery.runtime']),
+		load,
+		power,
+		estimated: measured === null && power !== null,
+		nominal,
+		inputVoltage: number(vars['input.voltage']),
+		outputVoltage: number(vars['output.voltage']),
+		batteryVoltage: number(vars['battery.voltage']),
+		temperature: number(vars['ups.temperature'] ?? vars['battery.temperature']),
+		history: { load: history.load ?? [], charge: history.charge ?? [] }
+	};
+}
+
+/**
+ * L'autonomie, en clair : « 42 min », « 1 h 05 ».
+ * @param {number | null} seconds
+ */
+export function runtimeLabel(seconds) {
+	if (seconds === null || !Number.isFinite(seconds) || seconds < 0) return '—';
+	const minutes = Math.floor(seconds / 60);
+	if (minutes < 60) return `${minutes} min`;
+	return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`;
+}
+
+/**
+ * Les alertes d'un onduleur. Une coupure de courant est toujours critique : c'est le moment d'agir.
+ * @param {ReturnType<typeof mapUps>[] | null | undefined} upses
+ * @param {'critique' | 'alerte' | 'info'} severity Gravité de la source, pour la batterie à remplacer.
+ */
+export function upsAlerts(upses, severity) {
+	return (upses ?? []).flatMap((ups) => {
+		const meta = [
+			ups.charge !== null && `batterie ${Math.round(ups.charge)} %`,
+			ups.runtime !== null && `autonomie ${runtimeLabel(ups.runtime)}`
+		]
+			.filter(Boolean)
+			.join(' · ');
+		/** @type {{ id: string, title: string, meta: string, severity: 'critique' | 'alerte' | 'info', warn?: boolean }[]} */
+		const alerts = [];
+		if (ups.state === 'low') {
+			alerts.push({
+				id: `ups:${ups.name}:power`,
+				title: `Onduleur ${ups.name} : batterie faible`,
+				meta,
+				severity: 'critique'
+			});
+		} else if (ups.state === 'battery') {
+			alerts.push({
+				id: `ups:${ups.name}:power`,
+				title: `Onduleur ${ups.name} sur batterie`,
+				meta,
+				severity: 'critique'
+			});
+		}
+		if (ups.overload) {
+			alerts.push({
+				id: `ups:${ups.name}:overload`,
+				title: `Onduleur ${ups.name} en surcharge`,
+				meta: ups.load !== null ? `charge ${Math.round(ups.load)} %` : '',
+				severity: 'alerte',
+				warn: true
+			});
+		}
+		if (ups.replace) {
+			alerts.push({
+				id: `ups:${ups.name}:battery`,
+				title: `Onduleur ${ups.name} : batterie à remplacer`,
+				meta: ups.model,
+				severity,
+				warn: true
+			});
+		}
+		return alerts;
+	});
+}

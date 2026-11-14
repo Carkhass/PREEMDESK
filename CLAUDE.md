@@ -103,6 +103,7 @@ docs/
 | `releases` (sorties sur 14 jours : films, séries, animés) | Sonarr/Radarr `calendar` |
 | `downloads` (en cours, bloqués, derniers terminés : nombre et catégories au choix) | qBittorrent `torrents/info` filtré |
 | `notes` (Markdown, tâches à cocher, édition dans la carte) | fichiers `.md` dans `notes.dir` (coffre Obsidian possible), `/api/notes` |
+| `ups` (onduleur : batterie, autonomie, conso, secteur ou batterie ; coupure = alerte critique) | NUT, port 3493, lecture seule (`docs/sondes.md`) |
 | `ticker` (bandeau NET//FEED) | flux d'événements |
 | `tabs` (carte à onglets choisis : charge, flux, sorties…) | les widgets qu'elle contient |
 
@@ -181,6 +182,9 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   le reverse proxy (`X-Frame-Options`, `frame-ancestors`). Connexions et cookies : seulement sur le même domaine, en https.
 - **P4, à faire** — Vrai terminal (xterm.js, SSH côté serveur) : widget à part, désactivé par
   défaut, cibles déclarées en config, clés côté serveur, authentification obligatoire.
+  Animation des socles et tuiles de la carte service qui semble un peu saccadée.
+  Carte charge qui indique des graphiques de charge cpu/ram/io... Mais il faut préciser quel hardware est monitoré.
+  Ajoute la possibilité de mettre plusieurs cartes node/HYPERVISEUR sur le même desk (jamais 2x le même).
 - **P4** — Fond rétro refait façon wallpaper synthwave (fait). Wallpaper PREEMDESK (fond « logo », fait).
   Version mobile alignée (fait : en-tête, cibles tactiles, vues dans l'étiquette, voir `docs/design-system.md`). Au doigt, un
   premier tap active une carte : son contenu ne répond qu'ensuite, et ses textes trop longs défilent.
@@ -215,8 +219,6 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   l'utilisateur choisit ceux à afficher dans la configuration de la carte, depuis le YAML ou les réglages. Elle réduirait le
   catalogue aux services très répandus. À étudier après Docker et le navigateur intégré, avec des modèles de cartes selon les
   services qu'elles serviraient.
-- **Fond rétro animé** — Une grille qui défile doucement, des éléments sur les côtés. Mis de côté : l'interface est déjà
-  chargée, et le mouvement ajouterait du bruit visuel.
 - **Mode e-ink** — Pour liseuse ou écran à encre : noir et blanc franc, sans dégradé ni transparence ni animation,
   rafraîchissement lent et complet de la page. À valider sur un vrai écran.
 - **En-tête latéral** — L'en-tête à gauche ou à droite de l'écran (`side: left | right`) : les quatre blocs empilés en

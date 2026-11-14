@@ -17,7 +17,7 @@ Priorités : **★★★** présent dans la plupart des homelabs, **★★** cou
 ## Existantes
 
 `node`, `guests`, `storage`, `counters`, `services`, `traffic`, `flow`, `topology`, `plex-now`, `cameras`, `terminal`,
-`alerts`, `network`, `calendar`, `releases`, `downloads`, `notes`, `ticker`, `tabs`.
+`alerts`, `network`, `calendar`, `releases`, `downloads`, `notes`, `ups`, `ticker`, `tabs`.
 
 ## À ouvrir à d'autres sources
 
@@ -29,6 +29,7 @@ Priorités : **★★★** présent dans la plupart des homelabs, **★★** cou
 | `downloads` → téléchargements | qBittorrent | Transmission, Deluge, SABnzbd, NZBGet | ★★★ |
 | `counters`, `calendar`, `releases` | Radarr, Sonarr, Lidarr, Audiobookshelf | Readarr, Jellyseerr | ★★ |
 | `cameras` | Frigate | Scrypted, Blue Iris | ★ |
+| `ups` → onduleur | NUT | apcupsd (Unraid, onduleurs APC) | ★★ |
 
 ## À fabriquer
 
@@ -41,7 +42,6 @@ Priorités : **★★★** présent dans la plupart des homelabs, **★★** cou
 | Mises à jour | images en retard, versions | What's Up Docker, Diun | ★★★ |
 | Sauvegardes | dernière réussie, âge, taille ; alerte au-delà de N jours | Proxmox Backup Server, Duplicati, Restic | ★★ |
 | Santé des disques | SMART, températures | Scrutiny | ★★ |
-| Onduleur | charge, autonomie, état secteur | NUT | ★★ |
 | Métriques système | machine hors hyperviseur | Glances, Netdata | ★ |
 
 ### Réseau et accès

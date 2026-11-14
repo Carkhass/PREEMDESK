@@ -26,6 +26,33 @@ Preemdesk lit les sondes `coretemp`, `k10temp` et `zenpower` (processeur), `nvme
 **Sécurité :** ces mesures sont lisibles sans mot de passe par toute machine qui atteint le
 port 9100. Limite ce port au réseau local, et ne l'expose jamais sur Internet.
 
+## Onduleur : NUT
+
+La carte Onduleur lit un serveur NUT (Network UPS Tools) : batterie, autonomie, consommation, tension, et l'état
+secteur ou batterie. Une coupure et une batterie faible lèvent une alerte critique.
+
+- **Synology, QNAP, TrueNAS, OPNsense, pfSense** : NUT est intégré. Active le « serveur UPS réseau » et autorise
+  l'adresse de la machine qui fait tourner Preemdesk.
+- **Debian, Proxmox** (paquet `nut`) : dans `/etc/nut/upsd.conf`, fais écouter le serveur sur le réseau, puis
+  redémarre `nut-server`.
+
+```
+LISTEN 0.0.0.0 3493
+```
+
+```yaml
+providers:
+  nut:
+    host: 192.168.1.10      # ou 192.168.1.10:3493
+    ups: eaton              # facultatif : le nom donné par `upsc -l`
+```
+
+Lire les variables ne demande aucun identifiant, et Preemdesk n'envoie jamais de commande à l'onduleur.
+
+**Sécurité :** n'importe quelle machine qui atteint le port 3493 lit ces valeurs. Limite-le à l'hôte de
+Preemdesk dans le pare-feu, et ne l'expose jamais sur Internet. Si Preemdesk tourne dans Docker, c'est l'adresse
+de l'hôte Docker qu'il faut autoriser.
+
 ## Autres pistes (pas encore prises en charge)
 
 | Source | Pour | Contre |

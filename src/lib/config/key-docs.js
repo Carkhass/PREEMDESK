@@ -107,6 +107,10 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'providers.frigate': 'Caméras et détections. Les images passent par Preemdesk, jamais en direct.',
 	'providers.caddy': "Débits par service. Son point de métriques (option per_host), jamais son API d'administration.",
 	'providers.caddy.url': 'Adresse des métriques de Caddy, en /metrics.',
+	'providers.nut':
+		"Onduleurs, par un serveur NUT (Synology, QNAP, TrueNAS, OPNsense, paquet nut de Debian ou Proxmox). Coupure et batterie faible : alertes critiques.",
+	'providers.nut.host': 'Le serveur NUT : hôte, ou hôte:port (3493 par défaut), sans http://. Aucun identifiant.',
+	'providers.nut.ups': 'Le nom de l’onduleur dans NUT (upsc -l). Absent : tous ceux du serveur.',
 
 	services: 'La carte Services : des sections, chacune avec ses services.',
 	'services.*.group': 'Nom de la section.',

@@ -1,4 +1,5 @@
 import { buildGraph } from './graph.js';
+import { mapUps } from './nut.js';
 
 /**
  * Données factices de la maquette, servies avec le contrat d'un vrai provider.
@@ -285,6 +286,30 @@ const DATA = {
 			{ title: 'Film du soir', user: 'alice', at: Math.floor(Date.now() / 1000) - 7200 },
 			{ title: 'Série S01E04', user: 'bob', at: Math.floor(Date.now() / 1000) - 86400 },
 			{ title: 'Documentaire', user: 'alice', at: Math.floor(Date.now() / 1000) - 180000 }
+		]
+	},
+	// Un Eaton de 850 VA sur secteur, la batterie pleine ; la charge suit la journée.
+	ups: {
+		source: 'demo',
+		ups: [
+			mapUps(
+				'eaton',
+				{
+					'device.mfr': 'EATON',
+					'device.model': '5E 850i',
+					'ups.status': 'OL',
+					'ups.load': '18',
+					'ups.realpower.nominal': '480',
+					'battery.charge': '100',
+					'battery.runtime': '1830',
+					'input.voltage': '231.0',
+					'output.voltage': '230.0'
+				},
+				{
+					load: series(60, (i) => 16 + Math.round(4 * Math.sin(i / 7) + (i % 5 === 0 ? 3 : 0))),
+					charge: series(60, () => 100)
+				}
+			)
 		]
 	},
 	downloads: {

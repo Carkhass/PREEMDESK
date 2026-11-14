@@ -208,6 +208,27 @@ export const SOURCES = [
 		fields: [{ key: 'url', label: 'Adresse des métriques', kind: 'url', required: true }]
 	},
 	{
+		id: 'nut',
+		name: 'Onduleur (NUT)',
+		group: 'Maison',
+		help: "Batterie, autonomie, consommation et coupures, par NUT : le serveur d'onduleurs de Synology, QNAP, TrueNAS, OPNsense, ou le paquet nut de Debian et Proxmox. Aucun identifiant : autorise seulement l'adresse de Preemdesk sur le port 3493.",
+		fields: [
+			{
+				key: 'host',
+				label: 'Serveur NUT',
+				kind: 'text',
+				required: true,
+				placeholder: '192.168.1.10 ou nas.lan:3493'
+			},
+			{
+				key: 'ups',
+				label: 'Onduleur',
+				kind: 'text',
+				help: 'Son nom dans NUT (upsc -l). Vide : tous ceux du serveur.'
+			}
+		]
+	},
+	{
 		id: 'frigate',
 		name: 'Frigate',
 		group: 'Maison',

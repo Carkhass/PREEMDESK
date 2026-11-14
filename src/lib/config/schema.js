@@ -318,7 +318,17 @@ const PROVIDER_SCHEMAS = {
 	}),
 	frigate: v.object({ url: Http, href: v.optional(Http), severity: Severity }),
 	// Point de métriques de Caddy, jamais son API d'administration.
-	caddy: v.object({ url: Http })
+	caddy: v.object({ url: Http }),
+	// Un serveur NUT (onduleurs) : `hote` ou `hote:port`, 3493 par défaut. Lire ne demande aucun identifiant.
+	nut: v.object({
+		host: v.pipe(
+			v.string(),
+			v.regex(/^(\[[^\]]+\]|[^:\s/]+)(:\d{1,5})?$/, 'attendu un hôte, ou hôte:port, sans http://')
+		),
+		ups: v.optional(v.pipe(v.string(), v.nonEmpty())),
+		href: v.optional(Http),
+		severity: Severity
+	})
 };
 /** Sous le nom d'un service, `kind` est facultatif et ne peut être que lui. */
 const NAMED_PROVIDERS = Object.fromEntries(

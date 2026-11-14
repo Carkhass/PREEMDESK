@@ -34,7 +34,8 @@ export const KINDS = /** @type {const} */ ([
 	'cloudflare',
 	'portainer',
 	'frigate',
-	'caddy'
+	'caddy',
+	'nut'
 ]);
 
 /**
@@ -53,6 +54,7 @@ export const CARD_SOURCES = {
 	'plex-now': { kinds: ['tautulli', 'jellyfin'], mode: 'many' },
 	cameras: { kinds: ['frigate'], mode: 'one' },
 	downloads: { kinds: ['qbittorrent'], mode: 'one' },
+	ups: { kinds: ['nut'], mode: 'one' },
 	counters: { kinds: ['sonarr', 'radarr', 'overseerr', 'audiobookshelf'], mode: 'many' },
 	calendar: { kinds: ['sonarr', 'radarr'], mode: 'many' },
 	releases: { kinds: ['sonarr', 'radarr'], mode: 'many' },

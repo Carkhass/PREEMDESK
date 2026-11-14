@@ -35,6 +35,7 @@ import {
 import { createProxmox } from './proxmox.js';
 import { createUnraid } from './unraid.js';
 import { createQbittorrent } from './qbittorrent.js';
+import { createNut } from './nut.server.js';
 import { scaleRefresh } from '#lib/theme/appearance.js';
 import { groupByManager } from './managers.js';
 import { createRates } from './rates.js';
@@ -52,6 +53,7 @@ const DEFAULT_REFRESH = {
 	services: 30,
 	notes: 30,
 	downloads: 10,
+	ups: 10,
 	alerts: 10,
 	ticker: 30,
 	storage: 60,
@@ -289,6 +291,9 @@ function build(config, revision, providers, named) {
 			providers.qbittorrent.sourceName ?? 'qbittorrent'
 		);
 	}
+	// Un onduleur par NUT : son état sert aussi aux alertes et au relevé de fond.
+	const nut = providers.nut ? shared(createNut(providers.nut), 5000) : undefined;
+	if (nut) found.ups = withSource(nut, providers.nut.sourceName ?? 'nut');
 	// Les notes ne dépendent d'aucun service : la carte marche sans rien déclarer.
 	found.notes = async () => ({
 		writable: canEditConfig(),
@@ -366,7 +371,12 @@ function build(config, revision, providers, named) {
 			optional(containers),
 			optional(network),
 			optional(media.hasPlex ? found['plex-now'] : undefined),
-			optional(proxmox?.node)
+			optional(proxmox?.node),
+			// Unraid ne garde pas d'historique des températures : ce relevé le tient à jour pendant qu'aucune
+			// page n'est ouverte, comme les sondes de Proxmox.
+			optional(unraid?.node),
+			// L'heure de charge et de batterie de l'onduleur, elle aussi tenue sans page ouverte.
+			optional(nut)
 		]);
 		return {
 			services: pings?.services,
@@ -379,10 +389,20 @@ function build(config, revision, providers, named) {
 		};
 	}
 
-	if (proxmox || unraid || ping || network || torrents || containers || frigate || media.hasPlex) {
+	if (
+		proxmox ||
+		unraid ||
+		ping ||
+		network ||
+		torrents ||
+		containers ||
+		frigate ||
+		nut ||
+		media.hasPlex
+	) {
 		found.alerts = async () => {
-			const [pings, storage, node, net, summary, docker, plex, detections, nas] = await Promise.all(
-				[
+			const [pings, storage, node, net, summary, docker, plex, detections, nas, power] =
+				await Promise.all([
 					optional(ping),
 					optional(proxmox?.storage),
 					optional(proxmox?.node),
@@ -391,9 +411,9 @@ function build(config, revision, providers, named) {
 					optional(containers),
 					optional(media.hasPlex ? found['plex-now'] : undefined),
 					optional(frigate?.events),
-					optional(unraid?.storage)
-				]
-			);
+					optional(unraid?.storage),
+					optional(nut)
+				]);
 			const down = [
 				proxmox && !node && { id: 'proxmox', name: 'Proxmox' },
 				unraid && !nas && { id: 'unraid', name: 'Unraid' },
@@ -404,7 +424,8 @@ function build(config, revision, providers, named) {
 					(providers.tautulli
 						? { id: 'tautulli', name: 'Tautulli' }
 						: { id: 'jellyfin', name: 'Jellyfin' }),
-				frigate && !detections && { id: 'frigate', name: 'Frigate' }
+				frigate && !detections && { id: 'frigate', name: 'Frigate' },
+				nut && !power && { id: 'nut', name: 'Onduleur (NUT)' }
 			].filter((source) => source !== null && source !== false && source !== undefined);
 			return {
 				alerts: tracker.update(
@@ -423,6 +444,7 @@ function build(config, revision, providers, named) {
 							checks: net?.checks,
 							torrents: summary,
 							containers: docker,
+							ups: power?.ups,
 							down: /** @type {{ id: string, name: string }[]} */ (down)
 						},
 						{ ...optionsOf('alerts'), providers }

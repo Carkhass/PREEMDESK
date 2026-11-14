@@ -251,7 +251,7 @@
 												>{source.name}{state.id !== state.kind ? ` · ${state.id}` : ''}</span
 											>
 											<span class="row-note font-mono">
-												{hostOf(state.values.url) || 'configurée'}
+												{hostOf(state.values.url) || state.values.host || 'configurée'}
 											</span>
 										</button>
 										{#if opened === state.id}

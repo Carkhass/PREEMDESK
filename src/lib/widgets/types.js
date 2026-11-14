@@ -18,6 +18,7 @@ export const WIDGET_TYPES = [
 	'releases',
 	'downloads',
 	'notes',
+	'ups',
 	'ticker'
 ];
 
@@ -41,6 +42,7 @@ export const MIN_HEIGHTS = {
 	releases: 6,
 	downloads: 8,
 	notes: 5,
+	ups: 6,
 	ticker: 2
 };
 export const MAX_HEIGHT = 40;
@@ -56,7 +58,8 @@ export const TAB_TYPES = [
 	'network',
 	'storage',
 	'downloads',
-	'notes'
+	'notes',
+	'ups'
 ];
 
 /** @type {Record<string, string>} */
@@ -70,7 +73,8 @@ export const TAB_LABELS = {
 	network: 'ICE',
 	storage: 'STOCKAGE',
 	downloads: 'TORRENTS',
-	notes: 'NOTES'
+	notes: 'NOTES',
+	ups: 'ONDULEUR'
 };
 
 export const DEFAULT_TABS = ['traffic', 'flow', 'releases'];
