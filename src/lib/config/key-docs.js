@@ -208,7 +208,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.widgets.*.options.diskCriticalPercent': "Alertes : au-delà de ce %, l'alerte devient critique. 97 par défaut.",
 	'layout.widgets.*.options.disks':
 		"Hyperviseur : la température des disques quand la source la donne (Unraid). all : une mesure et sa courbe par disque (défaut) ; hottest : seulement le plus chaud.",
-	'layout.widgets.*.options.cams': 'Caméras : noms des caméras Frigate à afficher. Vide : toutes.'
+	'layout.widgets.*.options.cams':
+		'Caméras : noms des caméras Frigate de cette carte. Vide : celles qu’aucune autre carte Caméras du desk ne nomme. Une caméra n’est jamais sur deux cartes du même desk. Se règle depuis la carte (CAMÉRAS ▾).'
 });
 
 /**

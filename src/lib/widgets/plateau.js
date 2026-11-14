@@ -607,13 +607,19 @@ export function addToPlateau(layout, type, tabs = [], sources = []) {
 	const widget = { type };
 	// Une deuxième carte du même type lit une autre source : elle la nomme.
 	if (sources.length) widget.sources = [...sources];
-	if (type === 'tabs') {
+	// Une carte à onglets, ou une deuxième carte Caméras sur la même source, prend une identité à elle :
+	// sans elle, le fichier ne saurait pas laquelle est laquelle.
+	const twin =
+		!sources.length &&
+		type === 'cameras' &&
+		layout.widgets.some((other) => other.type === type && !other.sources?.length);
+	if (type === 'tabs' || twin) {
 		const taken = new Set(layout.widgets.map((other) => other.id));
-		let rank = layout.widgets.filter((other) => other.type === 'tabs').length + 1;
-		while (taken.has(`tabs-${rank}`)) rank += 1;
-		widget.id = `tabs-${rank}`;
-		widget.tabs = [...tabs];
+		let rank = layout.widgets.filter((other) => other.type === type).length + 1;
+		while (taken.has(`${type}-${rank}`)) rank += 1;
+		widget.id = `${type}-${rank}`;
 	}
+	if (type === 'tabs') widget.tabs = [...tabs];
 	const { min, def } = sizeOf(type);
 	const next = addCard(
 		cardsOf(layout.widgets),

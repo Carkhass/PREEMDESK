@@ -272,7 +272,8 @@ function build(config, revision, providers, named) {
 	if (media.hasPlex) found['plex-now'] = shared(media.plexNow);
 
 	const frigate = providers.frigate ? createFrigate(providers.frigate, json, request) : null;
-	if (frigate) found.cameras = () => frigate.cameras(optionsOf('cameras').cams);
+	// Toutes les caméras : chaque carte Caméras garde les siennes (`options.cams`, voir layout.js).
+	if (frigate) found.cameras = () => frigate.cameras();
 
 	const network =
 		providers.cloudflare || providers.adguard || providers.pihole

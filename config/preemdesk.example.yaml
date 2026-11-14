@@ -188,6 +188,9 @@ topology:
 # bibliothèque du mode édition la repropose tant qu'il reste une source libre, et le choix de source du
 # titre écarte celles déjà affichées. Les autres cartes (Services, Compteurs, Flux…) réunissent toutes
 # leurs sources : une seule par desk, sauf la carte à onglets.
+# Caméras : plusieurs cartes sur un même Frigate, chacune ses caméras (options: { cams: [porte, jardin] },
+# ou le menu CAMÉRAS ▾ de la carte). Celle qui n'en nomme aucune montre le reste ; une caméra n'est
+# jamais sur deux cartes du même desk. Une deuxième carte prend un id (cameras-2) pour se distinguer.
 # Carte node (Hyperviseur) : options: { disks: all } donne une mesure et sa courbe par disque quand la
 # source les fournit (Unraid) ; disks: hottest garde le seul plus chaud.
 layouts:
@@ -201,7 +204,7 @@ layouts:
       - { type: services, x: 16, y: 4,  w: 45, h: 17 }
       - { type: tabs,     tabs: [traffic, flow, releases], x: 16, y: 21, w: 45, h: 9 }
       - { type: plex-now, x: 16, y: 30, w: 23, h: 9 }
-      - { type: cameras,  options: { cams: [] }, x: 39, y: 30, w: 22, h: 9 }   # toutes par défaut
+      - { type: cameras,  options: { cams: [] }, x: 39, y: 30, w: 22, h: 9 }   # vide : celles des autres cartes en moins
       - { type: alerts,   options: { stalledTorrentDays: 30, diskPercent: 90, diskCriticalPercent: 97 }, x: 61, y: 0, w: 17, h: 8 }
       - { type: terminal, x: 61, y: 8,  w: 17, h: 18 }
       - { type: network,  x: 61, y: 26, w: 17, h: 13 }

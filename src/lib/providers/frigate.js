@@ -30,7 +30,11 @@ export function mapCameras(names, events, { only, now = Date.now() / 1000 } = {}
 			return {
 				id: name,
 				name: name.toUpperCase(),
-				caption: last ? `${eventLabel(last)} · ${clock(last.start_time)}` : 'aucun événement récent'
+				caption: last
+					? `${eventLabel(last)} · ${clock(last.start_time)}`
+					: 'aucun événement récent',
+				// Une détection toute fraîche : la carte qui montre cette caméra s'anime, pas les autres.
+				recent: Boolean(last && now - last.start_time <= RECENT_SECONDS)
 			};
 		})
 	};

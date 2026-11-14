@@ -351,7 +351,12 @@
 		}
 		// Images masquées : la carte garde sa place et ses noms, rien d'autre ne part à l'affichage.
 		if (type === 'cameras' && !appearance.cameras) {
-			const cams = widget.data.cams.map((/** @type {any} */ { name }) => ({ name }));
+			const cams = widget.data.cams.map((/** @type {any} */ { id, name, recent }) => ({
+				id,
+				name,
+				recent,
+				hidden: true
+			}));
 			return { ...widget, data: { ...widget.data, cams, event: null } };
 		}
 		if (type === 'cameras' && widget.source === 'mock') {
@@ -1549,6 +1554,22 @@
 				});
 				continue;
 			}
+			// Caméras : une carte de plus tant qu'il reste plus de caméras que de cartes. Elle arrive vide,
+			// et se remplit par son menu CAMÉRAS, hors du mode édition.
+			if (type === 'cameras') {
+				const cards = placed.filter(
+					(/** @type {any} */ w) => w.type === 'cameras' && !w.sources?.length
+				);
+				const known = (fresh.cameras ?? data.widgets.cameras)?.data?.cams?.length ?? 0;
+				if (cards.length && known > cards.length) {
+					entries.push({
+						key: 'cameras+',
+						title: titleOf(type),
+						note: 'd’autres caméras',
+						onadd: () => add(type, [])
+					});
+				}
+			}
 			// Déjà sur le desk : une carte à source unique revient pour chaque source qu'elle n'affiche pas
 			// encore (un deuxième hyperviseur). Les autres n'ont qu'une place par desk.
 			for (const name of freeSources(type, placed, instances)) {
@@ -1647,6 +1668,26 @@
 			return;
 		}
 		await invalidateAll();
+	}
+
+	/**
+	 * Écrit les caméras d'une carte Caméras. Rend le refus du serveur, ou une chaîne vide.
+	 * @param {any} slot
+	 * @param {string[]} cams
+	 */
+	async function chooseCams(slot, cams) {
+		const error = await postEdits({
+			cardCams: {
+				desk: currentId,
+				layout: 'desktop',
+				index: slot.index,
+				cams,
+				screen: deskViews[current]?.variant || undefined
+			}
+		});
+		if (error) return error;
+		await invalidateAll();
+		return '';
 	}
 
 	/** @param {any} layout */
@@ -1851,6 +1892,9 @@
 					options={slot.options}
 					searching={!!query.trim()}
 					tabs={slot.type === 'services' ? servicesControls : undefined}
+					oncams={slot.type === 'cameras' && active && data.edit.enabled && !editing
+						? (/** @type {string[]} */ cams) => chooseCams(slot, cams)
+						: undefined}
 				/>
 			</CardSource>
 		{/if}

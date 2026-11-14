@@ -1,8 +1,49 @@
 <script>
 	import Panel from '#lib/ui/Panel.svelte';
+	import CameraMenu from './CameraMenu.svelte';
 
-	/** @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading' }} */
-	let { data, status } = $props();
+	/**
+	 * `options.cams` : les caméras de la carte. Sans elles, `rest` dit si elle montre celles que les autres
+	 * cartes du desk ne nomment pas (`taken`) ; une carte à onglets n'en sait rien et les montre toutes.
+	 * @type {{
+	 *   data: any,
+	 *   status: 'ok' | 'warn' | 'down' | 'loading',
+	 *   options?: { cams?: string[], taken?: string[], rest?: boolean },
+	 *   oncams?: (cams: string[]) => Promise<string>
+	 * }}
+	 */
+	let { data, status, options = {}, oncams } = $props();
+
+	const menuId = $props.id();
+	/** @type {HTMLElement | undefined} */
+	let trigger = $state();
+	let busy = $state(false);
+	let problem = $state('');
+
+	/** @param {any} cam */
+	const idOf = (cam) => String(cam.id ?? cam.name);
+	const chosen = $derived(options.cams ?? []);
+	const taken = $derived(options.taken ?? []);
+	const shown = $derived(
+		/** @type {any[]} */ (data?.cams ?? []).filter((cam) =>
+			chosen.length
+				? chosen.includes(idOf(cam))
+				: options.rest !== false && !taken.includes(idOf(cam))
+		)
+	);
+	/** Une détection fraîche sur une de ses caméras : la carte s'anime, pas ses voisines. */
+	const glitch = $derived(
+		shown.some((cam) => cam.recent) ||
+			(data?.event === true && !shown.some((cam) => 'recent' in cam))
+	);
+
+	/** @param {string[]} cams */
+	async function choose(cams) {
+		if (!oncams) return;
+		busy = true;
+		problem = (await oncams(cams)) ?? '';
+		busy = false;
+	}
 
 	/** Charger l'image un peu avant qu'elle n'arrive à l'écran, pour ne pas la voir vieillie. */
 	const NEAR_SCREEN = '200px';
@@ -26,44 +67,94 @@
 	});
 </script>
 
-<Panel
-	tag="FRIGATE // {data?.cams.length ?? '—'} CAM"
-	{status}
-	hasData={!!data}
-	glitch={data?.event ?? false}
->
-	<div bind:this={grid} class="grid min-h-32 flex-1 grid-cols-2 gap-2">
-		{#each data.cams as cam (cam.name)}
-			<div class="cam cw-halo font-mono" style="--halo:var(--sec)" data-search>
-				<span class="absolute top-1.5 left-2 text-micro text-sec">{cam.name}</span>
-				<span class="absolute top-1.5 right-2 flex items-center gap-1 text-micro text-sec">
-					<span class="cw-dot" style="--dot:var(--sec)"></span>REC
-				</span>
-				{#if cam.id}
-					<img
-						class="shot"
-						src="/api/cameras/{encodeURIComponent(cam.id)}?t={shot}"
-						alt="Dernière image de {cam.name}"
-						loading="lazy"
-					/>
-				{/if}
-				<span class="caption absolute bottom-1.5 left-2 text-micro text-bright"
-					>{cam.caption ?? '[snapshot live]'}</span
-				>
-				<svg viewBox="0 0 40 40" class="corners" aria-hidden="true">
-					<path
-						d="M2 12V2h10M28 2h10v10M38 28v10H28M12 38H2V28"
-						fill="none"
-						stroke="var(--sec)"
-						stroke-width="1.5"
-					/>
-				</svg>
-			</div>
-		{/each}
-	</div>
+<Panel tag="FRIGATE // {data ? shown.length : '—'} CAM" {status} hasData={!!data} {glitch}>
+	{#snippet aside()}
+		{#if oncams && data?.cams?.length > 1}
+			<button
+				bind:this={trigger}
+				type="button"
+				class="pick font-mono"
+				popovertarget="{menuId}-cams"
+				aria-label="Choisir les caméras de cette carte : {shown.length} sur {data.cams.length}"
+				>CAMÉRAS<span aria-hidden="true">▾</span></button
+			>
+			<CameraMenu
+				id="{menuId}-cams"
+				anchor={trigger}
+				cams={data.cams.map((/** @type {any} */ cam) => ({ id: idOf(cam), name: cam.name }))}
+				{chosen}
+				{taken}
+				{busy}
+				error={problem}
+				onchange={choose}
+			/>
+		{/if}
+	{/snippet}
+
+	{#if shown.length}
+		<div bind:this={grid} class="grid min-h-32 flex-1 grid-cols-2 gap-2">
+			{#each shown as cam (cam.name)}
+				<div class="cam cw-halo font-mono" style="--halo:var(--sec)" data-search>
+					<span class="absolute top-1.5 left-2 text-micro text-sec">{cam.name}</span>
+					<span class="absolute top-1.5 right-2 flex items-center gap-1 text-micro text-sec">
+						<span class="cw-dot" style="--dot:var(--sec)"></span>REC
+					</span>
+					{#if cam.id && !cam.hidden}
+						<img
+							class="shot"
+							src="/api/cameras/{encodeURIComponent(cam.id)}?t={shot}"
+							alt="Dernière image de {cam.name}"
+							loading="lazy"
+						/>
+					{/if}
+					<span class="caption absolute bottom-1.5 left-2 text-micro text-bright"
+						>{cam.caption ?? '[snapshot live]'}</span
+					>
+					<svg viewBox="0 0 40 40" class="corners" aria-hidden="true">
+						<path
+							d="M2 12V2h10M28 2h10v10M38 28v10H28M12 38H2V28"
+							fill="none"
+							stroke="var(--sec)"
+							stroke-width="1.5"
+						/>
+					</svg>
+				</div>
+			{/each}
+		</div>
+	{:else}
+		<p class="cw-label none">
+			{oncams
+				? 'Aucune caméra sur cette carte : choisis-les avec CAMÉRAS ▾.'
+				: 'Aucune caméra sur cette carte : choisis-les hors du mode édition.'}
+		</p>
+	{/if}
 </Panel>
 
 <style>
+	.pick {
+		display: inline-flex;
+		gap: 0.25rem;
+		align-items: baseline;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--sec);
+		font-size: 0.7rem;
+		letter-spacing: 0.12em;
+		cursor: pointer;
+	}
+	.pick:focus-visible {
+		outline: 1px solid var(--sec);
+		outline-offset: 2px;
+	}
+	@media (pointer: coarse) {
+		.pick {
+			min-height: 44px;
+		}
+	}
+	.none {
+		margin: 0;
+	}
 	.shot {
 		position: absolute;
 		inset: 0;

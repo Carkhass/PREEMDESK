@@ -95,6 +95,22 @@ export function visibleTypes(layout) {
 }
 
 /**
+ * La part d'une carte Caméras parmi celles du desk. `taken` : les caméras que d'autres cartes nomment.
+ * `rest` : cette carte ne nomme rien et montre ce qui reste ; une deuxième carte vide attend son choix.
+ * @param {{ type: string, options?: Record<string, any> }[]} widgets
+ * @param {number} index
+ */
+export function cameraShare(widgets, index) {
+	const named = (/** @type {any} */ widget) =>
+		widget.type === 'cameras' && Array.isArray(widget.options?.cams) && widget.options.cams.length;
+	const taken = widgets.flatMap((widget, i) =>
+		i !== index && named(widget) ? /** @type {string[]} */ (widget.options?.cams) : []
+	);
+	const firstOpen = widgets.findIndex((widget) => widget.type === 'cameras' && !named(widget));
+	return { taken, rest: !named(widgets[index]) && firstOpen === index };
+}
+
+/**
  * Applique les réglages à une disposition : options des cartes, ordre d'empilement sur mobile.
  * @param {LayoutConfig} layout
  * @param {import('#lib/theme/appearance.js').Appearance} appearance
@@ -132,6 +148,9 @@ export function resolveLayout(layout, appearance) {
 		if (type === 'node') options.chart = metricStyle === 'chart';
 		if (type === 'traffic') options.range = trafficRange;
 		if (type === 'terminal') options.hide = terminalHide;
+		// Plusieurs cartes Caméras : chacune montre celles qu'elle nomme ; la première qui n'en nomme
+		// aucune montre les autres, jamais deux fois la même caméra.
+		if (type === 'cameras') Object.assign(options, cameraShare(layout.widgets, index));
 		// Services agrandis : les compteurs cèdent de la hauteur.
 		if (type === 'counters') options.compact = servicesXl;
 

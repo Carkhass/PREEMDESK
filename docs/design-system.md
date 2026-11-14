@@ -216,7 +216,10 @@ nœud n'est donc jamais grise.
 (Hyperviseur, Invités, Stockage, Caméras, Téléchargements, Onduleur) revient tant qu'il reste une source qu'aucune carte
 du desk n'affiche, avec sa mention « source unraid » : deux hyperviseurs côte à côte, jamais deux fois le même. Le choix de
 source, dans le titre d'une carte, écarte de même celles du desk (`freeSources`). Une carte qui réunit ses sources
-(Services, Compteurs, Flux…) n'a qu'une place ; la carte à onglets seule se répète. Sur téléphone, chacune garde sa
+(Services, Compteurs, Flux…) n'a qu'une place ; la carte à onglets seule se répète. La carte Caméras se répète aussi sur une
+même source Frigate, par caméras : chacune nomme les siennes (`options.cams`, menu CAMÉRAS ▾ de la carte), celle qui n'en
+nomme aucune montre le reste, et une caméra n'est jamais sur deux cartes du desk. La bibliothèque en repropose une tant
+qu'il y a plus de caméras que de cartes ; elle arrive vide, et se remplit par son menu. Sur téléphone, chacune garde sa
 ligne dans l'ordre d'empilement (`node@unraid`).
 
 Le desk ne change que d'échelle : il se pose en entier sous la barre, sur une table, et sa mise en page reste exactement celle

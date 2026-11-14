@@ -23,10 +23,12 @@ import { DEFAULT_DONE_COUNT, dataKey } from './instances.js';
  *   switchedOff?: string[],
  *   topology?: { nodes: Record<string, any>[], links: Record<string, any>[] },
  *   cardSources?: CardSourcesEdit,
+ *   cardCams?: CardCamsEdit,
  *   downloadsDone?: { source: string, categories?: string[], count?: number },
  *   severities?: { services?: Record<string, string>, providers?: Record<string, string> }
  * }} ConfigEdits
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, type: string, sources: string[], screen?: number }} CardSourcesEdit
+ * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, cams: string[], screen?: number }} CardCamsEdit
  */
 
 /** Une modification qui ne s'applique plus au fichier tel qu'il est : rien n'est écrit. */
@@ -38,7 +40,7 @@ const PLATEAU_PLACEMENT = ['x', 'y', 'w', 'h'];
 
 /**
  * Identifie un widget : plusieurs cartes à onglets se distinguent par leur `id`, deux cartes du même
- * type par leurs sources. Celles-ci ne servent qu'à reconnaître la carte : l'interface ne les écrit pas.
+ * type par leurs sources. L'interface n'écrit les sources que d'une carte nouvelle, qui en a besoin.
  * @param {string} type
  * @param {string | undefined} id
  * @param {string[] | undefined} [sources]
@@ -104,6 +106,11 @@ function writeLayout(doc, path, layout, fallback = new Map()) {
 					? doc.createNode(borrowed.toJSON(), { flow: true })
 					: doc.createNode({ type: widget.type }, { flow: true }))
 		);
+		// Une carte posée en plus d'une autre du même type nomme sa source : sans elle, les deux liraient
+		// la même. Une carte déjà dans le fichier a été reconnue par ses sources, qui ne changent pas.
+		if (widget.sources?.length && !node.has('sources')) {
+			node.set('sources', doc.createNode(widget.sources, { flow: true }));
+		}
 		// Ancien réglage du bloc central : il n'a plus de sens.
 		node.delete('center');
 		for (const field of dropped) node.delete(field);
@@ -196,13 +203,12 @@ function writeDesks(doc, desks) {
 }
 
 /**
- * Change les sources d'une seule carte, désignée par son desk, sa disposition et sa place. Vide : la
- * carte revient aux sources par défaut. Deux cartes du même type ne lisent pas les mêmes sources sur
- * une disposition : elles se confondraient.
+ * Une carte du fichier, désignée par son desk, sa disposition, l'écran éventuel et sa place. Refuse si
+ * elle n'est plus là, ou plus du même type : le fichier a changé depuis l'affichage.
  * @param {import('yaml').Document} doc
- * @param {CardSourcesEdit} edit
+ * @param {{ desk: string, layout: 'desktop' | 'wide', index: number, type: string, screen?: number }} where
  */
-function writeCardSources(doc, { desk, layout, index, type, sources, screen }) {
+function findCard(doc, { desk, layout, index, type, screen }) {
 	/** @type {(string | number)[]} */
 	let path;
 	if (desk === FIRST_DESK_ID) path = ['layouts', layout];
@@ -222,6 +228,45 @@ function writeCardSources(doc, { desk, layout, index, type, sources, screen }) {
 	if (!isMap(card) || String(card.get('type')) !== type) {
 		throw new EditRefused('Cette carte a changé de place dans le fichier.');
 	}
+	return { widgets: /** @type {any} */ (widgets), card: /** @type {any} */ (card) };
+}
+
+/**
+ * Les caméras d'une carte Caméras. Vide : elle montre celles qu'aucune autre carte du desk ne nomme.
+ * Une caméra déjà nommée par une autre carte du desk est refusée : jamais deux fois la même.
+ * @param {import('yaml').Document} doc
+ * @param {CardCamsEdit} edit
+ */
+function writeCardCams(doc, { desk, layout, index, cams, screen }) {
+	const { widgets, card } = findCard(doc, { desk, layout, index, type: 'cameras', screen });
+	const elsewhere = new Set(
+		/** @type {any[]} */ (widgets.items).flatMap((item, i) => {
+			if (i === index || !isMap(item) || String(item.get('type')) !== 'cameras') return [];
+			const theirs = /** @type {any} */ (item.getIn(['options', 'cams'])) ?.toJSON?.();
+			return Array.isArray(theirs) ? theirs.map(String) : [];
+		})
+	);
+	const clash = cams.find((cam) => elsewhere.has(cam));
+	if (clash) throw new EditRefused(`La caméra ${clash} est déjà sur une autre carte de ce desk.`);
+	const options = card.get('options', true);
+	if (cams.length) {
+		if (isMap(options)) options.set('cams', doc.createNode(cams, { flow: true }));
+		else card.set('options', doc.createNode({ cams }, { flow: true }));
+	} else if (isMap(options)) {
+		options.delete('cams');
+		if (!options.items.length) card.delete('options');
+	}
+}
+
+/**
+ * Change les sources d'une seule carte, désignée par son desk, sa disposition et sa place. Vide : la
+ * carte revient aux sources par défaut. Deux cartes du même type ne lisent pas les mêmes sources sur
+ * une disposition : elles se confondraient.
+ * @param {import('yaml').Document} doc
+ * @param {CardSourcesEdit} edit
+ */
+function writeCardSources(doc, { desk, layout, index, type, sources, screen }) {
+	const { widgets, card } = findCard(doc, { desk, layout, index, type, screen });
 	const wanted = dataKey(type, sources);
 	const twin = /** @type {any[]} */ (isSeq(widgets) ? widgets.items : []).some((item, i) => {
 		if (i === index || !isMap(item) || String(item.get('type')) !== type || item.get('id')) return false;
@@ -325,6 +370,7 @@ export function applyEdits(text, edits) {
 
 	if (serviceOrder) writeServiceOrder(doc, serviceOrder);
 	if (edits.cardSources) writeCardSources(doc, edits.cardSources);
+	if (edits.cardCams) writeCardCams(doc, edits.cardCams);
 	if (edits.downloadsDone) writeDownloadsDone(doc, edits.downloadsDone);
 
 	for (const field of /** @type {const} */ (['unwatched', 'switchedOff'])) {

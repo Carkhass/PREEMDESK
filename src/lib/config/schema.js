@@ -426,7 +426,7 @@ const EditedWidgets = v.pipe(
 			beside: v.optional(v.boolean()),
 			id: v.optional(DeskId),
 			tabs: v.optional(TabList),
-			// Seulement pour reconnaître la carte dans le fichier : jamais écrit.
+			// Reconnaît la carte dans le fichier ; écrit seulement pour une carte nouvelle (un deuxième hyperviseur).
 			sources: v.optional(
 				v.pipe(v.array(v.pipe(v.string(), v.regex(SOURCE_NAME))), v.maxLength(20))
 			)
@@ -553,6 +553,19 @@ export const EditsSchema = v.object({
 			type: v.picklist(WIDGET_TYPES),
 			sources: v.pipe(v.array(v.pipe(v.string(), v.regex(SOURCE_NAME))), v.maxLength(20)),
 			// La disposition d'un autre écran (`screens`), à partir de 1 ; absent : la principale.
+			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
+		})
+	),
+	// Les caméras d'une carte Caméras, choisies depuis la carte : la carte est désignée par sa place.
+	cardCams: v.optional(
+		v.object({
+			desk: DeskId,
+			layout: v.picklist(['desktop', 'wide']),
+			index: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(40)),
+			cams: v.pipe(
+				v.array(v.pipe(v.string(), v.nonEmpty(), v.maxLength(64))),
+				v.maxLength(50)
+			),
 			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
 		})
 	),
