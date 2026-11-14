@@ -89,7 +89,9 @@
 	aria-busy={status === 'loading'}
 >
 	{#if !ready || (bare ? bare.strip || tabs || aside : tag)}
-		<div class="flex flex-wrap items-center gap-x-3">
+		<!-- Étiquette, commandes et onglets au même pas : 0,25 rem, qui fait 12 px visibles entre deux biseaux.
+		     Seuls les onglets d’une chaîne s’emboîtent. La légende, poussée à droite, garde sa distance. -->
+		<div class="head flex flex-wrap items-center">
 			{#if bare?.strip}
 				{@render bare.strip()}
 				<!-- Sur téléphone, les vues de la carte suivent le menu des onglets, sous un nom court. -->
@@ -137,7 +139,7 @@
 				</span>
 			{/if}
 			{@render tabs?.()}
-			{#if ready && aside}<div class="ml-auto min-w-0">{@render aside()}</div>{/if}
+			{#if ready && aside}<div class="ml-auto min-w-0 pl-2">{@render aside()}</div>{/if}
 		</div>
 	{/if}
 
@@ -157,6 +159,10 @@
 </section>
 
 <style>
+	/* Le même écart partout dans l'en-tête, entre l'étiquette et ses commandes comme entre deux commandes. */
+	.head {
+		column-gap: 0.25rem;
+	}
 	/* Le nom de la source se lit comme le reste de l'étiquette ; le triangle n'apparaît qu'au survol
 	   de la carte, au clavier, ou toujours au doigt, faute de survol. */
 	.source-trigger {

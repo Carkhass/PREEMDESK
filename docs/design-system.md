@@ -141,6 +141,9 @@ de services). Un changement d'onglet, de filtre ou de desk déclenche le glitch 
 contient (les socles de Services), à 35 ms d'écart. Les commandes qui ne filtrent rien (AGRANDIR, ORDRE, durée d'un graphique)
 gardent le filet de `cw-card-action`.
 
+Dans l'en-tête d'une carte, un seul écart : 0,25 rem entre l'étiquette, chaque commande et une chaîne prise en bloc, soit 12 px
+visibles entre deux biseaux. Seuls les onglets d'une même chaîne s'emboîtent. La légende, poussée à droite, garde 0,5 rem.
+
 ## Grille
 
 **Plateau.** La surface de l'écran se découpe en cases de 1,5 rem, écart compris : un écran plus grand en compte plus,
