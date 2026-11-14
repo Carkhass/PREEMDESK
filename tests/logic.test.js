@@ -1010,8 +1010,8 @@ test('services : le moins de rangées possible, tant que tout tient en largeur',
 test('charge : le tracé suivi par la comète est en pixels et borne ses valeurs', () => {
 	assert.equal(curvePath([0, 100, 50], 200, 100), 'M0.0 100.0L100.0 0.0L200.0 50.0');
 	assert.equal(curvePath([150, -5], 10, 10), 'M0.0 0.0L10.0 10.0');
-	// Une valeur absente ne casse pas le tracé ; sans place ni points, pas de tracé.
-	assert.equal(curvePath([null, 50], 10, 10), 'M0.0 10.0L10.0 5.0');
+	// Une valeur absente n'est pas dessinée à zéro ; sans place ni deux points, pas de tracé.
+	assert.equal(curvePath([null, 50], 10, 10), '');
 	assert.equal(curvePath([50], 10, 10), '');
 	assert.equal(curvePath([1, 2], 0, 10), '');
 });

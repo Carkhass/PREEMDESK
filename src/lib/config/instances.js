@@ -49,8 +49,9 @@ export const CARD_SOURCES = {
 	node: { kinds: ['proxmox', 'unraid'], mode: 'one' },
 	guests: { kinds: ['proxmox', 'unraid'], mode: 'one' },
 	storage: { kinds: ['proxmox', 'unraid'], mode: 'one' },
-	// La charge réunit les machines qu'elle nomme, de toutes les sources Proxmox (`options.machines`).
-	traffic: { kinds: ['proxmox'], mode: 'many' },
+	// Ressources réunit les machines qu'elle nomme (`options.machines`), de toutes les sources Proxmox
+	// et Unraid.
+	traffic: { kinds: ['proxmox', 'unraid'], mode: 'many' },
 	// La lecture en cours réunit les lecteurs : Plex (par Tautulli) et Jellyfin dans la même carte.
 	'plex-now': { kinds: ['tautulli', 'jellyfin'], mode: 'many' },
 	cameras: { kinds: ['frigate'], mode: 'one' },

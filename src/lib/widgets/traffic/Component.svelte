@@ -73,6 +73,8 @@
 		data?.machines?.find((/** @type {any} */ m) => m.id === data.default)?.name ?? 'son nœud'
 	);
 	const caption = $derived(single ? (shown[0]?.name ?? '') : `${shown.length} machines`);
+	/** Unraid ne donne pas de pression i/o : sans aucune courbe i/o, la légende ne l'annonce pas. */
+	const withIo = $derived(shown.some((/** @type {any} */ machine) => machine.io));
 
 	/** @param {(number | null)[] | null | undefined} values */
 	const last = (values) => (values ? percent(values.findLast((value) => value !== null)) : '—');
@@ -136,7 +138,7 @@
 			{/if}
 			<span class="legend text-acc">cpu</span>
 			<span class="legend text-sec">ram</span>
-			<span class="legend io">pression i/o</span>
+			{#if withIo}<span class="legend io">pression i/o</span>{/if}
 		</span>
 	{/snippet}
 
@@ -144,7 +146,9 @@
 		{@const machine = shown[0]}
 		{#if machine && !machine.missing}
 			<Chart {machine} {range} label="Ressources de {machine.name}" />
-			<div class="flex items-center justify-between gap-3 font-mono text-[.7rem] text-label">
+			<div
+				class="flex flex-wrap items-center justify-between gap-x-3 font-mono text-[.7rem] text-label"
+			>
 				{#if topPeak}
 					<span
 						>pic i/o <span class="io">{percent(topPeak.value)}</span>
@@ -173,7 +177,7 @@
 							<span class="now">
 								<span class="text-acc">{last(machine.cpu)}</span>
 								<span class="text-sec">{last(machine.ram)}</span>
-								<span class="io">{last(machine.io)}</span>
+								{#if machine.io}<span class="io">{last(machine.io)}</span>{/if}
 							</span>
 						{/if}
 					</div>

@@ -1,5 +1,5 @@
 <script>
-	import { curvePath, percent, polylinePoints } from '#lib/format.js';
+	import { curvePath, gapLines, percent } from '#lib/format.js';
 	import { keyframesStyle, motionKeyframes } from '#lib/fx/path-motion.js';
 	import { findPeaks, peakLabels } from './peaks.js';
 	import { axisTicks, clock } from './time.js';
@@ -20,7 +20,10 @@
 	const WIDTH = 470;
 	const GRID = `M0 25H${WIDTH}M0 50H${WIDTH}M0 75H${WIDTH}M117 0V100M235 0V100M352 0V100`;
 
-	const ram = $derived(polylinePoints(machine.ram, WIDTH));
+	// Un relevé manquant (machine éteinte, historique encore court) laisse un trou, pas une chute à zéro.
+	const ram = $derived(gapLines(machine.ram, WIDTH));
+	const cpu = $derived(gapLines(machine.cpu, WIDTH));
+	const io = $derived(machine.io ? gapLines(machine.io, WIDTH) : null);
 	const labels = $derived(
 		compact
 			? []
@@ -115,24 +118,24 @@
 <div class="chart" class:compact>
 	<svg viewBox="0 0 {WIDTH} 100" preserveAspectRatio="none" aria-hidden="true">
 		<path d={GRID} stroke="var(--color-line-soft)" vector-effect="non-scaling-stroke" />
-		<polygon points="0,100 {ram} {WIDTH},100" fill="var(--sec)" fill-opacity=".08" />
-		<polyline
-			points={ram}
+		<path d={ram.area} fill="var(--sec)" fill-opacity=".08" />
+		<path
+			d={ram.line}
 			fill="none"
 			stroke="var(--sec)"
 			stroke-width="1.5"
 			vector-effect="non-scaling-stroke"
 		/>
-		<polyline
-			points={polylinePoints(machine.cpu, WIDTH)}
+		<path
+			d={cpu.line}
 			fill="none"
 			stroke="var(--acc)"
 			stroke-width="1.5"
 			vector-effect="non-scaling-stroke"
 		/>
-		{#if machine.io}
-			<polyline
-				points={polylinePoints(machine.io, WIDTH)}
+		{#if io}
+			<path
+				d={io.line}
 				fill="none"
 				stroke="var(--d3)"
 				stroke-width="1.5"

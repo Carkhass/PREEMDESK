@@ -211,7 +211,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.widgets.*.options.cams':
 		'Caméras : noms des caméras Frigate de cette carte. Vide : celles qu’aucune autre carte Caméras du desk ne nomme. Une caméra n’est jamais sur deux cartes du même desk. Se règle depuis la carte (CAMÉRAS ▾).',
 	'layout.widgets.*.options.machines':
-		'Ressources : les machines de la carte, une ligne de courbes chacune, dans cet ordre. Le nœud d’une source Proxmox par son nom (proxmox), un de ses invités par source/numéro (proxmox/101). Absent : le nœud de la première source Proxmox. 30 au plus. Se règle depuis la carte, hors du mode édition (le nom de la machine ▾).'
+		'Ressources : les machines de la carte, une ligne de courbes chacune, dans cet ordre. Le nœud d’une source Proxmox par son nom (proxmox), un de ses invités par source/numéro (proxmox/101), une source Unraid par son nom (unraid), sans pression i/o. Unraid ne garde pas d’historique : Preemdesk le relève chaque minute dans history/, à côté de la config, et l’a d’autant plus long qu’il tourne depuis longtemps. Absent : le nœud de la première source Proxmox, sinon Unraid. 30 au plus. Se règle depuis la carte, hors du mode édition (le nom de la machine ▾).'
 });
 
 /**

@@ -35,6 +35,9 @@ export const UNRAID_QUERY = `{
 	docker { containers { names state } }
 }`;
 
+/** Ce que Preemdesk relève en fond pour garder l'historique de la carte Ressources. */
+export const UNRAID_SAMPLE_QUERY = `{ metrics { cpu { percentTotal } memory { percentTotal } } }`;
+
 /** @param {unknown} value */
 const number = (value) => {
 	const parsed = typeof value === 'string' ? Number(value) : value;
@@ -254,6 +257,28 @@ export function createUnraid(config, json) {
 	};
 
 	return {
+		/**
+		 * Le relevé de fond de la carte Ressources : CPU et RAM seulement, sans rien de ce que la grande
+		 * requête lit des disques. Unraid ne donne pas de pression i/o.
+		 * @returns {Promise<{ cpu: number | null, ram: number | null }>}
+		 */
+		async sample() {
+			const answer = await json(`${config.url}/graphql`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json', 'x-api-key': config.key },
+				body: JSON.stringify({ query: UNRAID_SAMPLE_QUERY }),
+				insecure: config.insecure === true,
+				label: 'Unraid'
+			});
+			const metrics = answer?.data?.metrics;
+			if (!metrics) throw new Error('Unraid a refusé la requête');
+			return { cpu: number(metrics.cpu?.percentTotal), ram: number(metrics.memory?.percentTotal) };
+		},
+		/** Le nom de la machine et sa description, pour la carte Ressources. */
+		async about() {
+			const node = mapUnraidNode(await load());
+			return { name: node.name, note: node.spec };
+		},
 		async node() {
 			const data = await load();
 			const disks = diskTemperatures(data?.array);

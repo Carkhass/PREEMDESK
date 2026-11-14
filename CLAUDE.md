@@ -91,7 +91,7 @@ docs/
 | `storage` | Proxmox `/nodes/{n}/storage` ; ou Unraid : array, disques, pools, parité |
 | `counters` (films, séries, albums, livres, requêtes) | Radarr/Sonarr/Lidarr/ABS/Overseerr |
 | `services` (par gestionnaire, statut + métrique courte, couleur par groupe) | ping HTTP + API, Proxmox, Portainer |
-| `traffic`, titré RESSOURCES (CPU/RAM/pression I/O de 1 h à 1 an ; une machine en grand avec sa comète, ou une ligne par machine choisie : nœud, VM, LXC) | Proxmox `rrddata` du nœud et de chaque invité |
+| `traffic`, titré RESSOURCES (CPU/RAM/pression I/O de 1 h à 1 an ; une machine en grand avec sa comète, ou une ligne par machine choisie : nœud, VM, LXC, Unraid) | Proxmox `rrddata` du nœud et de chaque invité ; Unraid relevé chaque minute par Preemdesk, historique dans `/data/history` (`src/lib/history`) |
 | `flow` (chemins par vue : accès, entrant, sortant, stockage, maison ; débits mesurés) | graphe commun + Caddy, Docker (Portainer), qBittorrent, Tautulli (`docs/flux.md`) |
 | `topology` (scène isométrique : machines, fiche, ce qui tombe avec elles) | graphe commun + Proxmox, statuts (`docs/flux.md`) |
 | `plex-now` (s'adapte au nombre de flux simultanés ; « LECTURE » quand plusieurs lecteurs) | Tautulli `get_activity`, Jellyfin `/Sessions` et journal d'activité |
@@ -186,8 +186,9 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   remesurent une fois le socle posé, pas à chaque image, et la mesure d'une tuile glisse au pas du socle).
   Carte charge qui indique des graphiques de charge cpu/ram/io... Mais il faut préciser quel hardware est monitoré
   (fait, renommée RESSOURCES : « machine » et son nom à côté des courbes, visibles aussi dans un onglet ; plusieurs machines, nœuds, VM ou LXC,
-  une ligne de courbes chacune, choisies sur la carte). À venir : Unraid et d'autres machines, avec un historique que
-  Preemdesk garde dans `/data` ; plus tard, une source Prometheus en option.
+  une ligne de courbes chacune, choisies sur la carte ; Unraid aussi, fait, avec un historique que Preemdesk relève en fond et
+  garde dans `/data/history`, à la minute sur 24 h, à la demi-heure sur un mois, par 6 h sur un an). À venir : d'autres
+  machines (Node Exporter sur tout Linux, par le même historique) ; plus tard, une source Prometheus en option.
   Plusieurs cartes node/HYPERVISEUR sur le même desk, jamais 2x le même (fait, pour toute carte à source unique :
   la bibliothèque la repropose pour chaque source libre, le choix de source écarte celles du desk, `freeSources`).
 - **P4** — Fond rétro refait façon wallpaper synthwave (fait). Wallpaper PREEMDESK (fond « logo », fait).

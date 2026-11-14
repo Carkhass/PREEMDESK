@@ -224,8 +224,9 @@ source, dans le titre d'une carte, écarte de même celles du desk (`freeSources
 même source Frigate, par caméras : chacune nomme les siennes (`options.cams`, menu CAMÉRAS ▾ de la carte), celle qui n'en
 nomme aucune montre le reste, et une caméra n'est jamais sur deux cartes du desk. La bibliothèque en repropose une tant
 qu'il y a plus de caméras que de cartes ; elle arrive vide, et se remplit par son menu. La carte Ressources réunit ses machines
-dans une seule carte : une ligne de courbes par machine choisie (le nœud d'une source, ou une VM, un LXC), par le nom de la
-machine ▾ hors du mode édition (`options.machines`). Une nouvelle carte à onglets ne reprend pas les vues déjà sur le desk.
+dans une seule carte : une ligne de courbes par machine choisie (le nœud d'une source, une VM, un LXC, ou Unraid), par le nom de la
+machine ▾ hors du mode édition (`options.machines`). Une courbe sans relevé s'interrompt, sans tomber à zéro ; la
+pression i/o, qu'Unraid ne donne pas, disparaît alors de la légende. Une nouvelle carte à onglets ne reprend pas les vues déjà sur le desk.
 Sur téléphone, chacune garde sa ligne dans l'ordre d'empilement (`node@unraid`).
 
 Le desk ne change que d'échelle : il se pose en entier sous la barre, sur une table, et sa mise en page reste exactement celle

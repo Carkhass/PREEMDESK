@@ -6,7 +6,7 @@
 #   PREEMDESK_PORT    le port hôte, 3000 par défaut
 #
 # Le dossier des données contient `preemdesk.yaml` et `.env` (à partir de config/preemdesk.example.yaml et .env.example),
-# puis les notes et les fonds d'écran. Il doit être inscriptible par l'utilisateur 1000 du conteneur :
+# puis les notes, les fonds d'écran et l'historique que Preemdesk garde (history/). Il doit être inscriptible par l'utilisateur 1000 du conteneur :
 #   mkdir -p data && chown -R 1000:1000 data
 #
 # Preemdesk n'a pas de mot de passe général : ne l'exposer que sur le réseau local, ou derrière une authentification.

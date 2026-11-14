@@ -8,7 +8,7 @@ RUN npm run build
 
 FROM node:22-alpine
 WORKDIR /app
-# Le YAML, `.env`, les notes et les fonds vivent dans /data : un volume, jamais dans l'image.
+# Le YAML, `.env`, les notes, les fonds et l'historique vivent dans /data : un volume, jamais dans l'image.
 # BODY_SIZE_LIMIT : un fond d'écran peut peser 16 Mo.
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \

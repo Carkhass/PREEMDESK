@@ -6,7 +6,8 @@ const RRD_TTL_MS = 60000;
 const DISCOVERY_TTL_MS = 300000;
 const WARN_PERCENT = 85;
 const HOT_CELSIUS = 80;
-const TRAFFIC_POINTS = 96;
+/** Les points d'une courbe de la carte Ressources, quelle que soit la durée. */
+export const TRAFFIC_POINTS = 96;
 /** @type {Record<string, string>} */
 const RANGE_TIMEFRAMES = {
 	'1h': 'hour',

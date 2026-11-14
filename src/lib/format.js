@@ -52,12 +52,61 @@ export function barWidth(value) {
 export function curvePath(values, width, height) {
 	if (values.length < 2 || width <= 0 || height <= 0) return '';
 	const step = width / (values.length - 1);
-	return values
-		.map((value, i) => {
-			const level = isNumber(value) ? Math.min(100, Math.max(0, value)) : 0;
-			return `${i ? 'L' : 'M'}${(i * step).toFixed(1)} ${(((100 - level) / 100) * height).toFixed(1)}`;
-		})
-		.join('');
+	// Une valeur absente n'est pas une chute à zéro : la comète passe d'un relevé au suivant.
+	const points = values.flatMap((value, i) =>
+		isNumber(value)
+			? [
+					`${(i * step).toFixed(1)} ${(((100 - Math.min(100, Math.max(0, value))) / 100) * height).toFixed(1)}`
+				]
+			: []
+	);
+	return points.length < 2 ? '' : points.map((point, i) => `${i ? 'L' : 'M'}${point}`).join('');
+}
+
+/**
+ * Une courbe en morceaux, valeurs 0–100 sur un repère `width` × 100 : une valeur absente coupe la courbe
+ * au lieu de la faire tomber à zéro, et un relevé isolé devient un court trait à sa hauteur. `area`
+ * ferme la surface sous chaque morceau.
+ * @param {unknown[]} values
+ * @param {number} width
+ * @returns {{ line: string, area: string }}
+ */
+export function gapLines(values, width) {
+	if (values.length < 2) return { line: '', area: '' };
+	const step = width / (values.length - 1);
+	/** @type {[number, number][][]} */
+	const runs = [];
+	values.forEach((value, i) => {
+		if (!isNumber(value)) return;
+		const point = /** @type {[number, number]} */ ([
+			i * step,
+			100 - Math.min(100, Math.max(0, value))
+		]);
+		const run = runs.at(-1);
+		const last = run?.at(-1);
+		if (run && last && Math.abs(last[0] - (i - 1) * step) < 1e-6) run.push(point);
+		else runs.push([point]);
+	});
+	/** @param {number} n */
+	const at = (n) => n.toFixed(1);
+	const pieces = runs.map((run) => {
+		if (run.length > 1) return run;
+		const [[x, y]] = run;
+		return [
+			/** @type {[number, number]} */ ([Math.max(0, x - step / 2), y]),
+			/** @type {[number, number]} */ ([Math.min(width, x + step / 2), y])
+		];
+	});
+	const trace = (/** @type {[number, number][]} */ run) =>
+		run.map(([x, y], i) => `${i ? 'L' : 'M'}${at(x)} ${at(y)}`).join('');
+	return {
+		line: pieces.map(trace).join(''),
+		area: pieces
+			.map(
+				(run) => `M${at(run[0][0])} 100L${trace(run).slice(1)}L${at(run[run.length - 1][0])} 100Z`
+			)
+			.join('')
+	};
 }
 
 /**

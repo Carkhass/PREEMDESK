@@ -193,7 +193,10 @@ topology:
 # jamais sur deux cartes du même desk. Une deuxième carte prend un id (cameras-2) pour se distinguer.
 # Ressources : options: { machines: [proxmox, proxmox/101, pve-garage] } donne une ligne de courbes (cpu, ram,
 # pression i/o) par machine : le nœud d'une source Proxmox par son nom, un invité (VM ou LXC) par
-# source/numéro. Sans choix, le nœud de la première source. Le nom de la machine ▾, sur la carte, ouvre
+# source/numéro, une source Unraid par son nom (sans pression i/o). Unraid ne garde pas d'historique :
+# Preemdesk le relève lui-même, chaque minute, dans history/ à côté de ce fichier (le volume /data en
+# Docker) ; ses courbes s'allongent avec le temps, jusqu'à un an. Sans choix, le nœud de la première
+# source Proxmox, sinon Unraid. Le nom de la machine ▾, sur la carte, ouvre
 # ce choix hors du mode édition. Une seule carte Ressources par desk ; dans une carte à onglets, elle montre
 # le nœud par défaut.
 # Carte node (Hyperviseur) : options: { disks: all } donne une mesure et sa courbe par disque quand la

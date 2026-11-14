@@ -35,6 +35,9 @@ import {
 import { createProxmox } from './proxmox.js';
 import { parseMachine, trafficMachinesOf } from '#lib/widgets/traffic/machines.js';
 import { createUnraid } from './unraid.js';
+import { archiveOf, startRecorder } from '#lib/history/recorder.server.js';
+import { recordedTraffic } from '#lib/history/archive.js';
+import { rangeOf } from '#lib/widgets/traffic/time.js';
 import { createQbittorrent } from './qbittorrent.js';
 import { createNut } from './nut.server.js';
 import { scaleRefresh } from '#lib/theme/appearance.js';
@@ -137,6 +140,7 @@ function hostedServices(groups) {
  *   media: ReturnType<typeof createMedia>,
  *   proposal: (() => Promise<any>) | null,
  *   proxmox: ReturnType<typeof createProxmox> | null,
+ *   unraid: ReturnType<typeof createUnraid> | null,
  *   cache: Map<string, CacheEntry>,
  *   instances: import('#lib/config/instances.js').Instance[],
  *   views: Map<string, Omit<Sources, 'instances' | 'views'>>
@@ -222,48 +226,105 @@ function sourcesFor(names) {
 }
 
 /**
- * Le client Proxmox d'une source, par son nom : celui de la vue en cours, sinon celui de sa propre vue.
- * @param {string} name
- * @param {string} own La source de la vue en cours
- * @param {ReturnType<typeof createProxmox>} client Son client
- * @returns {ReturnType<typeof createProxmox> | null}
+ * @typedef {{
+ *   main: string,
+ *   proxmox?: { name: string, client: ReturnType<typeof createProxmox> },
+ *   unraid?: { name: string, client: ReturnType<typeof createUnraid> }
+ * }} TrafficOwn
+ * Les sources d'une vue que la carte Ressources lit d'abord, leurs clients déjà construits, et sa
+ * première machine.
  */
-function proxmoxNamed(name, own, client) {
-	if (name === own) return client;
+
+/**
+ * Le client d'une source par son nom, s'il est de ce service : celui de la vue en cours quand c'est la
+ * sienne, sinon celui de sa propre vue.
+ * @template {'proxmox' | 'unraid'} K
+ * @param {K} kind
+ * @param {string} name
+ * @param {TrafficOwn} own
+ * @returns {NonNullable<TrafficOwn[K]>['client'] | null}
+ */
+function clientNamed(kind, name, own) {
+	const mine = own[kind];
+	if (mine?.name === name) return mine.client;
 	const instance = sources().instances.find((item) => item.name === name);
-	return instance?.kind === 'proxmox' ? sourcesFor([name]).proxmox : null;
+	return instance?.kind === kind ? /** @type {any} */ (sourcesFor([name])[kind]) : null;
 }
 
 /**
- * La carte Ressources : le nœud de sa source, chaque machine que les cartes Ressources de la config nomment, et
- * celles qu'on peut choisir. Sans réponse du nœud, la carte tombe comme avant ; une autre machine sans
- * réponse manque seulement à la liste, et la carte le dit sur sa ligne.
- * @param {any} config
- * @param {string} own La source de la carte
- * @param {ReturnType<typeof createProxmox>} client
- * @param {string} [range]
+ * Les machines que Preemdesk relève lui-même pour la carte Ressources : chaque source Unraid déclarée,
+ * puisqu'Unraid ne garde aucun historique (`#lib/history`).
+ * @returns {import('#lib/history/recorder.server.js').Target[]}
  */
-async function loadTraffic(config, own, client, range = '24h') {
-	const node = { ...(await client.traffic(range)), id: own };
-	const others = trafficMachinesOf(config).filter((id) => id !== own);
-	const read = await Promise.all(
-		others.map(async (id) => {
-			const machine = parseMachine(id);
-			const proxmox = machine && proxmoxNamed(machine.source, own, client);
-			if (!machine || !proxmox) return null;
-			const load = machine.vmid
-				? () => proxmox.guestTraffic(machine.vmid, range)
-				: () => proxmox.traffic(range);
-			const traffic = await optional(load);
-			return traffic && { ...traffic, id };
-		})
+function historyTargets() {
+	return sources()
+		.instances.filter((item) => item.kind === 'unraid')
+		.flatMap(({ name }) => {
+			const unraid = sourcesFor([name]).unraid;
+			return unraid ? [{ id: name, sample: unraid.sample }] : [];
+		});
+}
+
+/** Lance le relevé de fond des historiques que Preemdesk tient lui-même. */
+export function startHistory() {
+	startRecorder(historyTargets);
+}
+
+/**
+ * Les courbes d'une source Unraid, relevées par Preemdesk. Son nom et sa description se gardent avec
+ * l'historique : ils restent quand Unraid ne répond plus.
+ * @param {string} name
+ * @param {ReturnType<typeof createUnraid>} unraid
+ * @param {string} range
+ */
+async function unraidTraffic(name, unraid, range) {
+	startHistory();
+	const archive = archiveOf(name);
+	const about = await optional(unraid.about);
+	if (about) archive.describe(about);
+	return recordedTraffic(
+		archive,
+		rangeOf(range),
+		{ name, kind: 'Unraid' },
+		Math.floor(Date.now() / 1000)
 	);
-	const names = sources()
-		.instances.filter((item) => item.kind === 'proxmox')
-		.map((item) => item.name);
-	const choices = await Promise.all(
-		names.map(async (name) => {
-			const list = (await optional(proxmoxNamed(name, own, client)?.machines)) ?? [];
+}
+
+/**
+ * Les courbes d'une machine par son identifiant : le nœud ou un invité d'une source Proxmox, ou une
+ * source Unraid. `null` pour une machine inconnue.
+ * @param {string} id
+ * @param {TrafficOwn} own
+ * @param {string} range
+ */
+async function machineTraffic(id, own, range) {
+	const machine = parseMachine(id);
+	if (!machine) return null;
+	const proxmox = clientNamed('proxmox', machine.source, own);
+	if (proxmox) {
+		return machine.vmid ? proxmox.guestTraffic(machine.vmid, range) : proxmox.traffic(range);
+	}
+	const unraid = machine.vmid ? null : clientNamed('unraid', machine.source, own);
+	return unraid ? unraidTraffic(machine.source, unraid, range) : null;
+}
+
+/**
+ * Ce que la carte Ressources propose à cocher : le nœud et les invités de chaque source Proxmox, et
+ * chaque source Unraid.
+ * @param {TrafficOwn} own
+ */
+async function trafficChoices(own) {
+	const lists = await Promise.all(
+		sources().instances.map(async ({ name, kind }) => {
+			if (kind === 'unraid') {
+				const unraid = clientNamed('unraid', name, own);
+				if (!unraid) return [];
+				const about = await optional(unraid.about);
+				const label = about?.name ?? archiveOf(name).meta.name ?? name.toUpperCase();
+				return [{ id: name, name: label, kind: 'Unraid', running: true, source: name }];
+			}
+			if (kind !== 'proxmox') return [];
+			const list = (await optional(clientNamed('proxmox', name, own)?.machines)) ?? [];
 			return list.map((item) => ({
 				...item,
 				id: item.id ? `${name}/${item.id}` : name,
@@ -271,11 +332,34 @@ async function loadTraffic(config, own, client, range = '24h') {
 			}));
 		})
 	);
+	return lists.flat();
+}
+
+/**
+ * La carte Ressources : la machine de sa source (le nœud Proxmox, sinon Unraid), chaque machine que les
+ * cartes Ressources de la config nomment, et celles qu'on peut choisir. Sans réponse de la première, la
+ * carte tombe comme avant ; une autre machine sans réponse manque seulement à la liste, et la carte le
+ * dit sur sa ligne.
+ * @param {any} config
+ * @param {TrafficOwn} own Les sources de la carte
+ * @param {string} [range]
+ */
+async function loadTraffic(config, own, range = '24h') {
+	const { main } = own;
+	const first = await machineTraffic(main, own, range);
+	if (!first) throw new Error('aucune machine à relever');
+	const others = trafficMachinesOf(config).filter((id) => id !== main);
+	const read = await Promise.all(
+		others.map(async (id) => {
+			const traffic = await optional(() => machineTraffic(id, own, range));
+			return traffic && { ...traffic, id };
+		})
+	);
 	return {
 		range,
-		default: own,
-		machines: [node, ...read.filter(Boolean)],
-		choices: choices.flat()
+		default: main,
+		machines: [{ ...first, id: main }, ...read.filter(Boolean)],
+		choices: await trafficChoices(own)
 	};
 }
 
@@ -308,12 +392,26 @@ function build(config, revision, providers, named) {
 		found.node = withSource(proxmox.node, providers.proxmox.sourceName ?? 'proxmox');
 		found.guests = withSource(proxmox.guests, providers.proxmox.sourceName ?? 'proxmox');
 		found.storage = withSource(proxmox.storage, providers.proxmox.sourceName ?? 'proxmox');
-		const own = providers.proxmox.sourceName ?? 'proxmox';
-		found.traffic = (range) => loadTraffic(config, own, proxmox, range);
 	}
 	// L'hyperviseur des cartes Nœud, Invités et Stockage : celui que la carte nomme, sinon le premier
-	// déclaré. Unraid n'a pas d'historique sur 24 h : la carte Ressources reste à Proxmox.
+	// déclaré.
 	const unraid = providers.unraid ? createUnraid(providers.unraid, json) : null;
+	// La carte Ressources : Proxmox garde son historique, Preemdesk tient celui d'Unraid.
+	if (proxmox || unraid) {
+		// Sa première machine : la source Unraid qu'elle nomme seule, sinon le nœud Proxmox.
+		const first = unraid && (!proxmox || (named.has('unraid') && !named.has('proxmox')));
+		/** @type {TrafficOwn} */
+		const own = {
+			main: first
+				? (providers.unraid.sourceName ?? 'unraid')
+				: (providers.proxmox.sourceName ?? 'proxmox'),
+			...(proxmox && {
+				proxmox: { name: providers.proxmox.sourceName ?? 'proxmox', client: proxmox }
+			}),
+			...(unraid && { unraid: { name: providers.unraid.sourceName ?? 'unraid', client: unraid } })
+		};
+		found.traffic = (range) => loadTraffic(config, own, range);
+	}
 	const hypervisor =
 		HYPERVISORS.find((kind) => named.has(kind) && providers[kind]) ??
 		Object.keys(providers).find((kind) => HYPERVISORS.includes(kind));
@@ -637,7 +735,7 @@ function build(config, revision, providers, named) {
 		};
 	}
 
-	return { revision, sources: found, frigate, media, proposal, proxmox, cache: new Map() };
+	return { revision, sources: found, frigate, media, proposal, proxmox, unraid, cache: new Map() };
 }
 
 /**
