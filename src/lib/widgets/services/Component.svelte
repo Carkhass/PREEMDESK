@@ -573,6 +573,8 @@
 		--row-max: max(2.5rem, 24px);
 		--open: 1.4;
 		--squeeze: 0.78;
+		/* Un seul pas pour tout ce qui bouge à l'ouverture d'un socle : largeur, texte, mesure. */
+		--open-time: 0.18s;
 		/* Retenu ici : le socle redéfinit --color-line pour son propre liseré. */
 		--tile-line: var(--color-line);
 	}
@@ -614,7 +616,10 @@
 		max-width: calc(var(--columns) * var(--weight, 1) * 12rem + 1.1rem);
 		gap: 0.3rem;
 		padding: 0.4rem 0.5rem 0.5rem;
-		transition: flex-grow 0.18s ease-out;
+		/* La largeur maximale suit le même pas : sans transition, elle sauterait d'un coup. */
+		transition:
+			flex-grow var(--open-time) ease-out,
+			max-width var(--open-time) ease-out;
 	}
 	.manager.open {
 		--weight: var(--open);
@@ -756,6 +761,29 @@
 	.board .chip .meta {
 		font-size: 0.6rem;
 	}
+	/* Un socle qui s'ouvre : le nom rapetisse et la mesure se glisse dessous à son pas, au lieu d'apparaître
+	   d'un coup. Des animations, pas des transitions : elles ne jouent qu'à l'ouverture. AGRANDIR ou un
+	   filtre changent la grille d'un coup, et le texte avec elle ; agrandi, tout est déjà là. */
+	.board:not(.xl) .manager.open .chip :global(.cw-clip) {
+		animation: name-in var(--open-time) ease-out;
+	}
+	.board:not(.xl) .manager.open .chip .meta {
+		animation: meta-in var(--open-time) ease-out;
+	}
+	@keyframes name-in {
+		from {
+			font-size: 0.86rem;
+		}
+	}
+	@keyframes meta-in {
+		from {
+			max-height: 0;
+			opacity: 0;
+		}
+		to {
+			max-height: 1.2em;
+		}
+	}
 	.manager.squeezed .chip,
 	.manager.squeezed .pill {
 		opacity: 0.6;
@@ -784,6 +812,15 @@
 	.pill.off .pill-meta {
 		display: inline;
 	}
+	/* Une mesure qui s'ajoute au nom d'une pastille apparaît en fondu, avec l'ouverture du socle. */
+	.board:not(.xl) .manager.open .pill:not(.off) .pill-meta {
+		animation: reveal var(--open-time) ease-out;
+	}
+	@keyframes reveal {
+		from {
+			opacity: 0;
+		}
+	}
 	.pill.off {
 		border-left-color: var(--color-red);
 		color: var(--color-bright);
@@ -803,15 +840,17 @@
 		opacity: 0.6;
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.manager,
+		.board {
+			--open-time: 0s;
+		}
 		.manager-head,
 		.board .chip,
 		.pill {
 			transition: none;
 		}
 	}
-	:global(.still) .manager {
-		transition: none;
+	:global(.still) .board {
+		--open-time: 0s;
 	}
 	.group {
 		display: inline-flex;
