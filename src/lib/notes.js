@@ -1,3 +1,5 @@
+import { configWidgets } from '#lib/config/instances.js';
+
 /**
  * Notes en Markdown, sans dépendance ni `{@html}` : le texte devient des blocs que le composant
  * affiche lui-même. Le fichier reste du Markdown ordinaire, lisible et modifiable par Obsidian.
@@ -42,12 +44,7 @@ export const noteTitle = (file) => file.replace(/\.md$/i, '').split('/').pop();
  * @returns {string[]}
  */
 export function noteFilesOf(config) {
-	const { desktop, wide, desks = [] } = config.layouts ?? {};
-	const layouts = [desktop, wide, ...desks, ...desks.map((/** @type {any} */ d) => d.wide)]
-		.filter(Boolean)
-		.flatMap((/** @type {any} */ layout) => [layout, ...(layout.screens ?? [])]);
-	const named = layouts
-		.flatMap((/** @type {any} */ layout) => layout.widgets ?? [])
+	const named = configWidgets(config)
 		.filter((/** @type {any} */ widget) => widget.type === 'notes')
 		.map((/** @type {any} */ widget) => widget.options?.file)
 		.filter(isNoteFile);

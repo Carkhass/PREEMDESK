@@ -202,7 +202,7 @@
 				{
 					kind: 'choice',
 					key: 'cometSpeed',
-					label: 'Comètes de Charge',
+					label: 'Comètes de Ressources',
 					options: [
 						['slow', 'lentes'],
 						['normal', 'normales'],

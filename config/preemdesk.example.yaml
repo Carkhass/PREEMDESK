@@ -20,7 +20,7 @@ appearance:
   titleSeconds: 12        # le titre et le badge se relaient : durée du titre, 4–120 s
   badgeSeconds: 4         # durée du badge, 0–30 s (0 : le titre reste seul)
   decodeMs: 900           # décodage du titre, 0–3000 ms (0 : il apparaît d'un coup)
-  cometSpeed: normal      # slow | normal | fast : comètes de la carte Charge
+  cometSpeed: normal      # slow | normal | fast : comètes de la carte Ressources
   trafficRange: 24h       # 1h | 12h | 24h | 1w | 1m | 1y
   terminalHide: ""        # sources masquées : ping,frigate,plex,qbittorrent,portainer,réseau,dns,système
   refreshRate: normal     # fast (2 fois plus souvent) | normal | eco (3 fois moins souvent)
@@ -191,6 +191,11 @@ topology:
 # Caméras : plusieurs cartes sur un même Frigate, chacune ses caméras (options: { cams: [porte, jardin] },
 # ou le menu CAMÉRAS ▾ de la carte). Celle qui n'en nomme aucune montre le reste ; une caméra n'est
 # jamais sur deux cartes du même desk. Une deuxième carte prend un id (cameras-2) pour se distinguer.
+# Ressources : options: { machines: [proxmox, proxmox/101, pve-garage] } donne une ligne de courbes (cpu, ram,
+# pression i/o) par machine : le nœud d'une source Proxmox par son nom, un invité (VM ou LXC) par
+# source/numéro. Sans choix, le nœud de la première source. Le nom de la machine ▾, sur la carte, ouvre
+# ce choix hors du mode édition. Une seule carte Ressources par desk ; dans une carte à onglets, elle montre
+# le nœud par défaut.
 # Carte node (Hyperviseur) : options: { disks: all } donne une mesure et sa courbe par disque quand la
 # source les fournit (Unraid) ; disks: hottest garde le seul plus chaud.
 layouts:

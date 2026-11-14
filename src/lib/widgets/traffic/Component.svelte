@@ -1,50 +1,40 @@
 <script>
-	import { curvePath, percent, polylinePoints } from '#lib/format.js';
-	import { keyframesStyle, motionKeyframes } from '#lib/fx/path-motion.js';
+	import { getContext } from 'svelte';
+	import { percent } from '#lib/format.js';
 	import { glitchCard } from '#lib/fx/glitch.js';
 	import { applyAppearance } from '#lib/theme/apply.js';
 	import CardMenu from '#lib/ui/CardMenu.svelte';
+	import CheckMenu from '#lib/ui/CheckMenu.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
-	import { findPeaks, peakLabels } from './peaks.js';
+	import { BARE_PANEL } from '#lib/ui/panel-context.js';
+	import Chart from './Chart.svelte';
+	import { machinesOf, shownMachines } from './machines.js';
+	import { findPeaks } from './peaks.js';
+	import { RANGES, ago, axisTicks, rangeOf } from './time.js';
 
 	/**
+	 * La charge des machines que la carte nomme (`options.machines`) : une seule en grand, plusieurs en
+	 * liste, chacune avec ses trois courbes. Sans choix, le nœud de sa source.
 	 * @type {{
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
 	 *   tabs?: import('svelte').Snippet,
-	 *   options?: { range?: string }
+	 *   options?: { range?: string, machines?: string[] },
+	 *   onmachines?: (machines: string[]) => Promise<string>
 	 * }}
 	 */
-	let { data, status, tabs, options = {} } = $props();
+	let { data, status, tabs, options = {}, onmachines } = $props();
 
-	/** Durées proposées, avec leur longueur en heures. */
-	const RANGES = [
-		{ id: '1h', label: '1 H', hours: 1 },
-		{ id: '12h', label: '12 H', hours: 12 },
-		{ id: '24h', label: '24 H', hours: 24 },
-		{ id: '1w', label: '1 SEM', hours: 168 },
-		{ id: '1m', label: '1 MOIS', hours: 720 },
-		{ id: '1y', label: '1 AN', hours: 8760 }
-	];
-	const range = $derived(
-		RANGES.find((r) => r.id === (data?.range ?? options.range ?? '24h')) ?? RANGES[2]
-	);
-
-	/** @param {number} hours */
-	function ago(hours) {
-		if (hours < 2) return `${Math.round(hours * 60)}m`;
-		if (hours < 48) return `${Math.round(hours)}h`;
-		if (hours < 1440) return `${Math.round(hours / 24)}j`;
-		return `${Math.round(hours / 730)} mois`;
-	}
-
-	const axis = $derived([1, 0.75, 0.5, 0.25].map((part) => `-${ago(range.hours * part)}`));
+	const range = $derived(rangeOf(data?.range ?? options.range));
+	const chosen = $derived(machinesOf(options));
+	const shown = $derived(data ? shownMachines(data, chosen) : []);
+	const single = $derived(shown.length <= 1);
 
 	/**
 	 * @param {MouseEvent} event
 	 * @param {string} id
 	 */
-	async function choose(event, id) {
+	async function chooseRange(event, id) {
 		const button = /** @type {HTMLElement} */ (event.currentTarget);
 		const menu = /** @type {HTMLElement} */ (button.closest('[popover]'));
 		const opener = document.querySelector(`[popovertarget="${menu.id}"]`);
@@ -53,121 +43,76 @@
 		glitchCard(opener);
 	}
 
-	const WIDTH = 470;
-	const GRID = `M0 25H${WIDTH}M0 50H${WIDTH}M0 75H${WIDTH}M117 0V100M235 0V100M352 0V100`;
+	/** Dans un onglet, le titre disparaît : la machine se nomme alors à côté des courbes. */
+	const bare = !!getContext(BARE_PANEL);
+	let busy = $state(false);
+	let problem = $state('');
 
-	const ram = $derived(data ? polylinePoints(data.ram, WIDTH) : '');
-	const labels = $derived(
-		data
-			? peakLabels([
-					{ values: data.io, color: 'var(--d3)' },
-					{ values: data.cpu, color: 'var(--acc)' },
-					{ values: data.ram, color: 'var(--sec)' }
-				])
-			: []
-	);
-	/** Point survolé. @type {number | null} */
-	let hovered = $state(null);
+	/** @param {string[]} machines */
+	async function chooseMachines(machines) {
+		if (!onmachines) return;
+		busy = true;
+		problem = (await onmachines(machines)) ?? '';
+		busy = false;
+	}
 
-	/** Tout en haut du graphique, le pourcentage passe sous son sommet : il n'y a plus de place au-dessus. */
-	const PEAK_BELOW_Y = 18;
-
-	/** Une comète visite chaque courbe à tour de rôle : le même langage que les paquets de Flux. */
-	const COMET_DOTS = 12;
-	const COMET_GAP_S = 0.022;
-	/** Le passage d'une courbe, pause comprise. Le tour complet en découle, voir @keyframes comet. */
-	const COMET_TURN_S = 11;
-	/** Part du tour où la comète traverse sa courbe. Même valeur que @keyframes comet-fade. */
-	const COMET_TRAVEL = 26.7;
-	const uid = $props.id();
-	/** @type {HTMLElement | undefined} */
-	let plot = $state();
-	let plotSize = $state({ width: 0, height: 0 });
-	$effect(() => {
-		if (!plot) return;
-		const element = plot;
-		const observer = new ResizeObserver(() => {
-			plotSize = { width: element.clientWidth, height: element.clientHeight };
-		});
-		observer.observe(element);
-		return () => observer.disconnect();
+	/** Le choix, regroupé par source quand il y en a plusieurs. */
+	const choices = $derived.by(() => {
+		const list = /** @type {any[]} */ (data?.choices ?? []);
+		const grouped = new Set(list.map((item) => item.source)).size > 1;
+		return list.map((item) => ({
+			id: item.id,
+			name: item.name,
+			note: [item.id.includes('/') ? `${item.kind} ${item.id.split('/')[1]}` : item.kind]
+				.concat(item.running ? [] : ['arrêt'])
+				.join(' · '),
+			group: grouped ? item.source : undefined
+		}));
 	});
-	const comets = $derived(
-		data
-			? [
-					{ key: 'cpu', color: 'var(--acc)', values: data.cpu },
-					{ key: 'ram', color: 'var(--sec)', values: data.ram },
-					{ key: 'io', color: 'var(--d3)', values: data.io }
-				].map((curve) => ({
-					...curve,
-					path: curvePath(curve.values, plotSize.width, plotSize.height),
-					motion: `comet-${uid}-${curve.key}`
-				}))
-			: []
+	const defaultName = $derived(
+		data?.machines?.find((/** @type {any} */ m) => m.id === data.default)?.name ?? 'son nœud'
 	);
-	const cometStyle = $derived(
-		keyframesStyle(comets.map((c) => motionKeyframes(c.motion, c.path, COMET_TRAVEL)))
-	);
+	const caption = $derived(single ? (shown[0]?.name ?? '') : `${shown.length} machines`);
 
-	/** @param {PointerEvent} event */
-	function onmove(event) {
-		const box = /** @type {HTMLElement} */ (event.currentTarget).getBoundingClientRect();
-		const position = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
-		hovered = Math.round(position * (data.cpu.length - 1));
-	}
-
-	/**
-	 * Au clavier, les flèches déplacent le même curseur que la souris.
-	 * @param {KeyboardEvent} event
-	 */
-	function onkey(event) {
-		const last = data.cpu.length - 1;
-		const current = hovered ?? last;
-		/** @type {Record<string, number>} */
-		const targets = {
-			ArrowLeft: Math.max(0, current - 1),
-			ArrowRight: Math.min(last, current + 1),
-			Home: 0,
-			End: last
-		};
-		if (!(event.key in targets)) return;
-		event.preventDefault();
-		hovered = targets[event.key];
-	}
-
-	/** @param {number | null | undefined} seconds */
-	function clock(seconds) {
-		if (typeof seconds !== 'number') return '—';
-		const date = new Date(seconds * 1000);
-		const time = date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-		const day = date.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
-		if (range.hours >= 8760) return day;
-		if (range.hours > 24) return `${day} ${time}`;
-		return date.getDate() === new Date().getDate() ? time : `hier ${time}`;
-	}
-
-	const reading = $derived.by(() => {
-		if (hovered === null || !data || hovered >= data.cpu.length) return null;
-		const x = (hovered / Math.max(1, data.cpu.length - 1)) * 100;
-		return {
-			x,
-			time: clock(data.times?.[hovered]),
-			cpu: percent(data.cpu[hovered]),
-			ram: percent(data.ram[hovered]),
-			io: percent(data.io[hovered])
-		};
-	});
+	/** @param {(number | null)[] | null | undefined} values */
+	const last = (values) => (values ? percent(values.findLast((value) => value !== null)) : '—');
 
 	const topPeak = $derived.by(() => {
-		if (!data) return null;
-		const [peak] = findPeaks(data.io);
+		const io = shown[0]?.io;
+		if (!single || !io) return null;
+		const [peak] = findPeaks(io);
 		if (!peak) return null;
-		const position = (data.io.length - 1 - peak.index) / Math.max(1, data.io.length - 1);
+		const position = (io.length - 1 - peak.index) / Math.max(1, io.length - 1);
 		return { value: peak.value, when: ago(position * range.hours) };
 	});
 </script>
 
-<Panel tag="CHARGE" {status} hasData={!!data} {tabs}>
+{#snippet machineMenu(/** @type {string} */ id, /** @type {HTMLElement | undefined} */ anchor)}
+	<CheckMenu
+		{id}
+		{anchor}
+		title="Machines de la carte"
+		items={choices}
+		{chosen}
+		hint={chosen.length
+			? 'Une ligne par machine cochée, dans l’ordre où tu les coches.'
+			: `Rien de coché : la carte montre ${defaultName}.`}
+		{busy}
+		error={problem}
+		onchange={chooseMachines}
+	/>
+{/snippet}
+
+<!-- Comme la source d'Hyperviseur ou de Stockage : la machine suit l'étiquette, et ouvre le choix. -->
+<Panel
+	tag="RESSOURCES"
+	source={caption || undefined}
+	sourceMenu={onmachines && choices.length > 1 ? machineMenu : undefined}
+	sourceLabel="Machines de la carte : {caption}. Les choisir"
+	{status}
+	hasData={!!data}
+	{tabs}
+>
 	{#snippet tagAction()}
 		<CardMenu id="traffic-range" label={range.label} title="Durée du graphique : {range.label}">
 			{#each RANGES as option (option.id)}
@@ -175,121 +120,95 @@
 					type="button"
 					class="cw-card-action text-left"
 					aria-pressed={option.id === range.id}
-					onclick={(e) => choose(e, option.id)}>{option.label}</button
+					onclick={(e) => chooseRange(e, option.id)}>{option.label}</button
 				>
 			{/each}
 		</CardMenu>
 	{/snippet}
 
 	{#snippet aside()}
-		<span class="flex flex-wrap gap-x-3 font-mono text-[.72rem]">
+		<!-- Centrés, pas sur la ligne de base : celle d'une légende serait son trait de couleur, sans texte. -->
+		<span class="flex flex-wrap items-center justify-end gap-x-3 font-mono text-[.72rem] leading-5">
+			{#if bare && caption}
+				<span class="machine" data-search>
+					{#if single}<span class="text-label">machine</span>{' '}{/if}<b>{caption}</b>
+				</span>
+			{/if}
 			<span class="legend text-acc">cpu</span>
 			<span class="legend text-sec">ram</span>
-			<span class="legend text-pink">pression i/o</span>
+			<span class="legend io">pression i/o</span>
 		</span>
 	{/snippet}
 
-	<div class="chart">
-		<svg viewBox="0 0 {WIDTH} 100" preserveAspectRatio="none" aria-hidden="true">
-			<path d={GRID} stroke="var(--color-line-soft)" vector-effect="non-scaling-stroke" />
-			<polygon points="0,100 {ram} {WIDTH},100" fill="var(--sec)" fill-opacity=".08" />
-			<polyline
-				points={ram}
-				fill="none"
-				stroke="var(--sec)"
-				stroke-width="1.5"
-				vector-effect="non-scaling-stroke"
-			/>
-			<polyline
-				points={polylinePoints(data.cpu, WIDTH)}
-				fill="none"
-				stroke="var(--acc)"
-				stroke-width="1.5"
-				vector-effect="non-scaling-stroke"
-			/>
-			<polyline
-				points={polylinePoints(data.io, WIDTH)}
-				fill="none"
-				stroke="var(--d3)"
-				stroke-width="1.5"
-				vector-effect="non-scaling-stroke"
-			/>
-		</svg>
-		{#if hovered === null}
-			{@html cometStyle}
-			{#each comets as comet, turn (comet.key)}
-				{#if comet.path}
-					<div class="comet" aria-hidden="true" style="--motion:{comet.motion};--c:{comet.color}">
-						{#each { length: COMET_DOTS } as _, i (i)}
-							<span
-								style="--size:{5 - (i * 3) / COMET_DOTS}px;--fade:{1 -
-									i / COMET_DOTS};animation-duration:calc({COMET_TURN_S *
-									comets.length}s * var(--comet-pace, 1));animation-delay:calc({(
-									turn * COMET_TURN_S -
-									i * COMET_GAP_S
-								).toFixed(3)}s * var(--comet-pace, 1))"
-							></span>
-						{/each}
-					</div>
+	{#if single}
+		{@const machine = shown[0]}
+		{#if machine && !machine.missing}
+			<Chart {machine} {range} label="Ressources de {machine.name}" />
+			<div class="flex items-center justify-between gap-3 font-mono text-[.7rem] text-label">
+				{#if topPeak}
+					<span
+						>pic i/o <span class="io">{percent(topPeak.value)}</span>
+						il y a {topPeak.when}</span
+					>
+				{:else}
+					<span>{machine.io ? 'aucun pic i/o' : 'pression i/o non relevée'}</span>
 				{/if}
-			{/each}
+				<span>{machine.note}</span>
+			</div>
+		{:else}
+			<p class="cw-label m-0">
+				{machine?.name ?? 'Cette machine'} ne répond pas, ou n’existe plus.
+			</p>
 		{/if}
-		<div
-			bind:this={plot}
-			class="plot"
-			role="slider"
-			tabindex="0"
-			aria-label="Lecture du graphique"
-			aria-valuemin="0"
-			aria-valuemax={data.cpu.length - 1}
-			aria-valuenow={hovered ?? data.cpu.length - 1}
-			aria-valuetext={reading
-				? `${reading.time} : cpu ${reading.cpu}, ram ${reading.ram}, pression ${reading.io}`
-				: 'Déplacer avec les flèches'}
-			onpointermove={onmove}
-			onpointerleave={() => (hovered = null)}
-			onkeydown={onkey}
-			onblur={() => (hovered = null)}
-		>
-			{#each labels as label (label.key)}
-				<span class="dot" style="left:{label.x}%;top:{label.y}%;--c:{label.color}"></span>
-				<span
-					class="peak font-mono"
-					class:below={label.y < PEAK_BELOW_Y}
-					style="left:{Math.min(97, Math.max(3, label.x))}%;top:{label.y}%;color:{label.color}"
-					>{percent(label.value)}</span
-				>
+	{:else}
+		<ul class="machines m-0 list-none p-0">
+			{#each shown as machine (machine.id)}
+				<li class="row">
+					<div class="row-head font-mono" data-search>
+						<b class="name">{machine.name}</b>
+						{#if machine.missing}
+							<span class="text-label">ne répond pas, ou n’existe plus</span>
+						{:else}
+							<span class="note text-label">{machine.note}</span>
+							<span class="now">
+								<span class="text-acc">{last(machine.cpu)}</span>
+								<span class="text-sec">{last(machine.ram)}</span>
+								<span class="io">{last(machine.io)}</span>
+							</span>
+						{/if}
+					</div>
+					{#if !machine.missing}
+						<Chart {machine} {range} label="Ressources de {machine.name}" compact />
+					{/if}
+				</li>
 			{/each}
-			{#if reading}
-				<span class="cursor" style="left:{reading.x}%"></span>
-				<span class="reading font-mono" class:flip={reading.x > 60} style="left:{reading.x}%">
-					<span class="text-bright">{reading.time}</span>
-					<span class="text-acc">cpu {reading.cpu}</span>
-					<span class="text-sec">ram {reading.ram}</span>
-					<span class="text-pink">i/o {reading.io}</span>
-				</span>
-			{/if}
-		</div>
+		</ul>
 		<div class="axis font-mono text-micro text-label">
-			{#each axis as tick (tick)}<span>{tick}</span>{/each}
+			{#each axisTicks(range) as tick (tick)}<span>{tick}</span>{/each}
 			<span class="text-acc">now</span>
 		</div>
-	</div>
-
-	<div class="flex items-center justify-between gap-3 font-mono text-[.7rem] text-label">
-		{#if topPeak}
-			<span
-				>pic i/o <span class="text-pink">{percent(topPeak.value)}</span>
-				il y a {topPeak.when}</span
-			>
-		{:else}
-			<span>aucun pic i/o</span>
-		{/if}
-		<span>{data.note}</span>
-	</div>
+	{/if}
 </Panel>
 
 <style>
+	/* Dans un onglet, la machine ouvre la ligne des courbes, séparée d'elles : pas une courbe de plus. */
+	.machine {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		padding-right: 0.75rem;
+		border-right: 1px solid var(--color-line);
+		white-space: nowrap;
+	}
+	.machine b {
+		color: var(--color-bright);
+		font-weight: 700;
+		letter-spacing: 0.08em;
+	}
+	/* La pression i/o a la couleur de sa courbe, la troisième du thème, pas un rose fixe. */
+	.io {
+		color: var(--d3);
+	}
 	.legend {
 		display: inline-flex;
 		align-items: center;
@@ -301,126 +220,49 @@
 		height: 2px;
 		background: currentColor;
 	}
-	.chart {
-		--plot-top: 0.4rem;
-		--plot-bottom: 1.4rem;
-		position: relative;
-		flex: 1;
-		min-height: 4.6rem;
-		container-type: size;
-	}
-	/* Empilé, le graphique ne reçoit pas de hauteur de sa colonne : il fixe la sienne. */
-	@media (max-width: 1180px) {
-		.chart {
-			min-height: 11rem;
-		}
-	}
-	/* Le tracé va presque jusqu'en haut : les hauts pourcentages passent sous leur sommet. */
-	svg {
-		position: absolute;
-		inset: var(--plot-top) 0 var(--plot-bottom);
-		width: 100%;
-		height: calc(100% - var(--plot-top) - var(--plot-bottom));
-	}
-	.plot {
-		position: absolute;
-		inset: var(--plot-top) 0 var(--plot-bottom);
-		z-index: 1;
-		cursor: crosshair;
-	}
-	.cursor {
-		position: absolute;
-		inset: 0 auto 0 0;
-		width: 1px;
-		background: var(--color-bright);
-		pointer-events: none;
-	}
-	/* Tout en haut du tracé, le temps de la lecture. */
-	.reading {
-		position: absolute;
-		top: calc(-1 * var(--plot-top));
-		z-index: 2;
+	/* Une ligne par machine : elles se partagent la hauteur, et la liste défile s'il en manque. */
+	.machines {
 		display: flex;
-		gap: 0.6rem;
-		padding: 0 0.35rem;
-		border: 1px solid var(--color-line);
-		background: #000;
+		flex: 1;
+		flex-direction: column;
+		gap: 0.45rem;
+		min-height: 0;
+		overflow-y: auto;
+	}
+	.row {
+		display: flex;
+		flex: 1 0 auto;
+		flex-direction: column;
+		gap: 0.1rem;
+		min-height: 3.8rem;
+		padding-left: 0.5rem;
+		border-left: 2px solid var(--color-line);
+	}
+	.row-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0 0.6rem;
 		font-size: 0.68rem;
-		line-height: 1.5;
-		white-space: nowrap;
-		pointer-events: none;
+		line-height: 1.3;
 	}
-	.reading.flip {
-		transform: translateX(-100%);
+	.name {
+		color: var(--color-bright);
+		font-size: 0.74rem;
+		letter-spacing: 0.08em;
 	}
-	.dot {
-		position: absolute;
-		pointer-events: none;
-		width: 0.35rem;
-		height: 0.35rem;
-		background: var(--c);
-		transform: translate(-50%, -50%);
+	.note {
+		min-width: 0;
 	}
-	/* Le pourcentage reste accroché à son sommet. */
-	.peak {
-		position: absolute;
-		pointer-events: none;
-		padding: 0 0.2rem;
-		background: rgb(0 0 0 / 0.8);
-		font-size: 0.68rem;
-		font-weight: 700;
-		line-height: 1.25;
-		transform: translate(-50%, calc(-100% - 0.3rem));
-	}
-	.peak.below {
-		transform: translate(-50%, 0.3rem);
-	}
-	.comet {
-		position: absolute;
-		inset: var(--plot-top) 0 var(--plot-bottom);
-		/* Au bout de la courbe, un point déborde de la moitié de sa taille : la carte ferait défiler pour lui. */
-		overflow-x: clip;
-		pointer-events: none;
-	}
-	.comet span {
-		position: absolute;
-		top: 0;
-		left: 0;
-		width: var(--size);
-		height: var(--size);
-		border-radius: 50%;
-		background: color-mix(in srgb, var(--c) 55%, #fff);
-		box-shadow: var(
-			--no-glow,
-			0 0 calc(7px * var(--glow))
-				color-mix(in srgb, var(--c) min(100%, 100% * var(--glow)), transparent)
-		);
-		opacity: 0;
-		translate: -50% -50%;
-		animation-name: var(--motion), comet-fade;
-		animation-timing-function: linear;
-		animation-iteration-count: infinite;
-	}
-	/* Sur trois courbes, un tiers du tour : elle traverse la sienne, marque une pause, et passe la main. */
-	@keyframes comet-fade {
-		0% {
-			opacity: 0;
-		}
-		1%,
-		25.5% {
-			opacity: var(--fade);
-		}
-		26.7% {
-			opacity: 0;
-		}
-		100% {
-			opacity: 0;
-		}
+	/* Les dernières valeurs, dans l'ordre et les couleurs de la légende. */
+	.now {
+		display: flex;
+		gap: 0.5rem;
+		margin-left: auto;
 	}
 	.axis {
-		position: absolute;
-		inset: auto 0 0;
 		display: flex;
 		justify-content: space-between;
+		padding-left: calc(0.5rem + 2px);
 	}
 </style>

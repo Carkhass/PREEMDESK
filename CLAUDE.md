@@ -91,7 +91,7 @@ docs/
 | `storage` | Proxmox `/nodes/{n}/storage` ; ou Unraid : array, disques, pools, parité |
 | `counters` (films, séries, albums, livres, requêtes) | Radarr/Sonarr/Lidarr/ABS/Overseerr |
 | `services` (par gestionnaire, statut + métrique courte, couleur par groupe) | ping HTTP + API, Proxmox, Portainer |
-| `traffic` (24 h CPU/RAM/pression I/O, comète qui visite chaque courbe) | Proxmox `rrddata` |
+| `traffic`, titré RESSOURCES (CPU/RAM/pression I/O de 1 h à 1 an ; une machine en grand avec sa comète, ou une ligne par machine choisie : nœud, VM, LXC) | Proxmox `rrddata` du nœud et de chaque invité |
 | `flow` (chemins par vue : accès, entrant, sortant, stockage, maison ; débits mesurés) | graphe commun + Caddy, Docker (Portainer), qBittorrent, Tautulli (`docs/flux.md`) |
 | `topology` (scène isométrique : machines, fiche, ce qui tombe avec elles) | graphe commun + Proxmox, statuts (`docs/flux.md`) |
 | `plex-now` (s'adapte au nombre de flux simultanés ; « LECTURE » quand plusieurs lecteurs) | Tautulli `get_activity`, Jellyfin `/Sessions` et journal d'activité |
@@ -182,8 +182,12 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   le reverse proxy (`X-Frame-Options`, `frame-ancestors`). Connexions et cookies : seulement sur le même domaine, en https.
 - **P4, à faire** — Vrai terminal (xterm.js, SSH côté serveur) : widget à part, désactivé par
   défaut, cibles déclarées en config, clés côté serveur, authentification obligatoire.
-  Animation des socles et tuiles de la carte service qui semble un peu saccadée.
-  Carte charge qui indique des graphiques de charge cpu/ram/io... Mais il faut préciser quel hardware est monitoré.
+  Animation des socles et tuiles de la carte service qui semble un peu saccadée (fait : les textes défilants se
+  remesurent une fois le socle posé, pas à chaque image, et la mesure d'une tuile glisse au pas du socle).
+  Carte charge qui indique des graphiques de charge cpu/ram/io... Mais il faut préciser quel hardware est monitoré
+  (fait, renommée RESSOURCES : « machine » et son nom à côté des courbes, visibles aussi dans un onglet ; plusieurs machines, nœuds, VM ou LXC,
+  une ligne de courbes chacune, choisies sur la carte). À venir : Unraid et d'autres machines, avec un historique que
+  Preemdesk garde dans `/data` ; plus tard, une source Prometheus en option.
   Plusieurs cartes node/HYPERVISEUR sur le même desk, jamais 2x le même (fait, pour toute carte à source unique :
   la bibliothèque la repropose pour chaque source libre, le choix de source écarte celles du desk, `freeSources`).
 - **P4** — Fond rétro refait façon wallpaper synthwave (fait). Wallpaper PREEMDESK (fond « logo », fait).

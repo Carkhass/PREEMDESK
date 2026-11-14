@@ -1,0 +1,346 @@
+<script>
+	import { curvePath, percent, polylinePoints } from '#lib/format.js';
+	import { keyframesStyle, motionKeyframes } from '#lib/fx/path-motion.js';
+	import { findPeaks, peakLabels } from './peaks.js';
+	import { axisTicks, clock } from './time.js';
+
+	/**
+	 * Les courbes d'une machine : CPU, RAM et pression i/o, avec la lecture au survol ou au clavier.
+	 * En grand (une seule machine), les sommets portent leur pourcentage, une comète visite chaque
+	 * courbe et l'axe du temps suit ; en ligne (`compact`), le graphique se contente des courbes.
+	 * @type {{
+	 *   machine: { cpu: (number | null)[], ram: (number | null)[], io: (number | null)[] | null, times?: (number | null)[] },
+	 *   range: import('./time.js').Range,
+	 *   label: string,
+	 *   compact?: boolean
+	 * }}
+	 */
+	let { machine, range, label, compact = false } = $props();
+
+	const WIDTH = 470;
+	const GRID = `M0 25H${WIDTH}M0 50H${WIDTH}M0 75H${WIDTH}M117 0V100M235 0V100M352 0V100`;
+
+	const ram = $derived(polylinePoints(machine.ram, WIDTH));
+	const labels = $derived(
+		compact
+			? []
+			: peakLabels([
+					...(machine.io ? [{ values: machine.io, color: 'var(--d3)' }] : []),
+					{ values: machine.cpu, color: 'var(--acc)' },
+					{ values: machine.ram, color: 'var(--sec)' }
+				])
+	);
+	/** Point survolé. @type {number | null} */
+	let hovered = $state(null);
+
+	/** Tout en haut du graphique, le pourcentage passe sous son sommet : il n'y a plus de place au-dessus. */
+	const PEAK_BELOW_Y = 18;
+
+	/** Une comète visite chaque courbe à tour de rôle : le même langage que les paquets de Flux. */
+	const COMET_DOTS = 12;
+	const COMET_GAP_S = 0.022;
+	/** Le passage d'une courbe, pause comprise. Le tour complet en découle, voir @keyframes comet. */
+	const COMET_TURN_S = 11;
+	/** Part du tour où la comète traverse sa courbe. Même valeur que @keyframes comet-fade. */
+	const COMET_TRAVEL = 26.7;
+	const uid = $props.id();
+	/** @type {HTMLElement | undefined} */
+	let plot = $state();
+	let plotSize = $state({ width: 0, height: 0 });
+	$effect(() => {
+		if (!plot || compact) return;
+		const element = plot;
+		const observer = new ResizeObserver(() => {
+			plotSize = { width: element.clientWidth, height: element.clientHeight };
+		});
+		observer.observe(element);
+		return () => observer.disconnect();
+	});
+	const comets = $derived(
+		compact
+			? []
+			: [
+					{ key: 'cpu', color: 'var(--acc)', values: machine.cpu },
+					{ key: 'ram', color: 'var(--sec)', values: machine.ram },
+					...(machine.io ? [{ key: 'io', color: 'var(--d3)', values: machine.io }] : [])
+				].map((curve) => ({
+					...curve,
+					path: curvePath(curve.values, plotSize.width, plotSize.height),
+					motion: `comet-${uid}-${curve.key}`
+				}))
+	);
+	const cometStyle = $derived(
+		keyframesStyle(comets.map((c) => motionKeyframes(c.motion, c.path, COMET_TRAVEL)))
+	);
+
+	/** @param {PointerEvent} event */
+	function onmove(event) {
+		const box = /** @type {HTMLElement} */ (event.currentTarget).getBoundingClientRect();
+		const position = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
+		hovered = Math.round(position * (machine.cpu.length - 1));
+	}
+
+	/**
+	 * Au clavier, les flèches déplacent le même curseur que la souris.
+	 * @param {KeyboardEvent} event
+	 */
+	function onkey(event) {
+		const last = machine.cpu.length - 1;
+		const current = hovered ?? last;
+		/** @type {Record<string, number>} */
+		const targets = {
+			ArrowLeft: Math.max(0, current - 1),
+			ArrowRight: Math.min(last, current + 1),
+			Home: 0,
+			End: last
+		};
+		if (!(event.key in targets)) return;
+		event.preventDefault();
+		hovered = targets[event.key];
+	}
+
+	const reading = $derived.by(() => {
+		if (hovered === null || hovered >= machine.cpu.length) return null;
+		const x = (hovered / Math.max(1, machine.cpu.length - 1)) * 100;
+		return {
+			x,
+			time: clock(machine.times?.[hovered], range),
+			cpu: percent(machine.cpu[hovered]),
+			ram: percent(machine.ram[hovered]),
+			io: machine.io ? percent(machine.io[hovered]) : '—'
+		};
+	});
+</script>
+
+<div class="chart" class:compact>
+	<svg viewBox="0 0 {WIDTH} 100" preserveAspectRatio="none" aria-hidden="true">
+		<path d={GRID} stroke="var(--color-line-soft)" vector-effect="non-scaling-stroke" />
+		<polygon points="0,100 {ram} {WIDTH},100" fill="var(--sec)" fill-opacity=".08" />
+		<polyline
+			points={ram}
+			fill="none"
+			stroke="var(--sec)"
+			stroke-width="1.5"
+			vector-effect="non-scaling-stroke"
+		/>
+		<polyline
+			points={polylinePoints(machine.cpu, WIDTH)}
+			fill="none"
+			stroke="var(--acc)"
+			stroke-width="1.5"
+			vector-effect="non-scaling-stroke"
+		/>
+		{#if machine.io}
+			<polyline
+				points={polylinePoints(machine.io, WIDTH)}
+				fill="none"
+				stroke="var(--d3)"
+				stroke-width="1.5"
+				vector-effect="non-scaling-stroke"
+			/>
+		{/if}
+	</svg>
+	{#if hovered === null && comets.length}
+		{@html cometStyle}
+		{#each comets as comet, turn (comet.key)}
+			{#if comet.path}
+				<div class="comet" aria-hidden="true" style="--motion:{comet.motion};--c:{comet.color}">
+					{#each { length: COMET_DOTS } as _, i (i)}
+						<span
+							style="--size:{5 - (i * 3) / COMET_DOTS}px;--fade:{1 -
+								i / COMET_DOTS};animation-duration:calc({COMET_TURN_S *
+								comets.length}s * var(--comet-pace, 1));animation-delay:calc({(
+								turn * COMET_TURN_S -
+								i * COMET_GAP_S
+							).toFixed(3)}s * var(--comet-pace, 1))"
+						></span>
+					{/each}
+				</div>
+			{/if}
+		{/each}
+	{/if}
+	<div
+		bind:this={plot}
+		class="plot"
+		role="slider"
+		tabindex="0"
+		aria-label={label}
+		aria-valuemin="0"
+		aria-valuemax={machine.cpu.length - 1}
+		aria-valuenow={hovered ?? machine.cpu.length - 1}
+		aria-valuetext={reading
+			? `${reading.time} : cpu ${reading.cpu}, ram ${reading.ram}, pression ${reading.io}`
+			: 'Déplacer avec les flèches'}
+		onpointermove={onmove}
+		onpointerleave={() => (hovered = null)}
+		onkeydown={onkey}
+		onblur={() => (hovered = null)}
+	>
+		{#each labels as peak (peak.key)}
+			<span class="dot" style="left:{peak.x}%;top:{peak.y}%;--c:{peak.color}"></span>
+			<span
+				class="peak font-mono"
+				class:below={peak.y < PEAK_BELOW_Y}
+				style="left:{Math.min(97, Math.max(3, peak.x))}%;top:{peak.y}%;color:{peak.color}"
+				>{percent(peak.value)}</span
+			>
+		{/each}
+		{#if reading}
+			<span class="cursor" style="left:{reading.x}%"></span>
+			<span class="reading font-mono" class:flip={reading.x > 60} style="left:{reading.x}%">
+				<span class="text-bright">{reading.time}</span>
+				<span class="text-acc">cpu {reading.cpu}</span>
+				<span class="text-sec">ram {reading.ram}</span>
+				<span class="io">i/o {reading.io}</span>
+			</span>
+		{/if}
+	</div>
+	{#if !compact}
+		<div class="axis font-mono text-micro text-label">
+			{#each axisTicks(range) as tick (tick)}<span>{tick}</span>{/each}
+			<span class="text-acc">now</span>
+		</div>
+	{/if}
+</div>
+
+<style>
+	.chart {
+		--plot-top: 0.4rem;
+		--plot-bottom: 1.4rem;
+		position: relative;
+		flex: 1;
+		min-height: 4.6rem;
+		container-type: size;
+	}
+	/* En ligne, sans axe ni pourcentages au-dessus : les courbes prennent toute la hauteur. */
+	.chart.compact {
+		--plot-top: 0.15rem;
+		--plot-bottom: 0.15rem;
+		min-height: 2.6rem;
+	}
+	/* Empilé, le graphique ne reçoit pas de hauteur de sa colonne : il fixe la sienne. */
+	@media (max-width: 1180px) {
+		.chart:not(.compact) {
+			min-height: 11rem;
+		}
+		.chart.compact {
+			min-height: 4rem;
+		}
+	}
+	/* Le tracé va presque jusqu'en haut : les hauts pourcentages passent sous leur sommet. */
+	svg {
+		position: absolute;
+		inset: var(--plot-top) 0 var(--plot-bottom);
+		width: 100%;
+		height: calc(100% - var(--plot-top) - var(--plot-bottom));
+	}
+	.plot {
+		position: absolute;
+		inset: var(--plot-top) 0 var(--plot-bottom);
+		z-index: 1;
+		cursor: crosshair;
+	}
+	.plot:focus-visible {
+		outline: 1px solid var(--color-bright);
+		outline-offset: 2px;
+	}
+	.cursor {
+		position: absolute;
+		inset: 0 auto 0 0;
+		width: 1px;
+		background: var(--color-bright);
+		pointer-events: none;
+	}
+	/* Tout en haut du tracé, le temps de la lecture. */
+	.reading {
+		position: absolute;
+		top: calc(-1 * var(--plot-top));
+		z-index: 2;
+		display: flex;
+		gap: 0.6rem;
+		padding: 0 0.35rem;
+		border: 1px solid var(--color-line);
+		background: #000;
+		font-size: 0.68rem;
+		line-height: 1.5;
+		white-space: nowrap;
+		pointer-events: none;
+	}
+	/* La pression i/o garde partout la couleur de sa courbe : la troisième du thème. */
+	.io {
+		color: var(--d3);
+	}
+	.reading.flip {
+		transform: translateX(-100%);
+	}
+	.dot {
+		position: absolute;
+		pointer-events: none;
+		width: 0.35rem;
+		height: 0.35rem;
+		background: var(--c);
+		transform: translate(-50%, -50%);
+	}
+	/* Le pourcentage reste accroché à son sommet. */
+	.peak {
+		position: absolute;
+		pointer-events: none;
+		padding: 0 0.2rem;
+		background: rgb(0 0 0 / 0.8);
+		font-size: 0.68rem;
+		font-weight: 700;
+		line-height: 1.25;
+		transform: translate(-50%, calc(-100% - 0.3rem));
+	}
+	.peak.below {
+		transform: translate(-50%, 0.3rem);
+	}
+	.comet {
+		position: absolute;
+		inset: var(--plot-top) 0 var(--plot-bottom);
+		/* Au bout de la courbe, un point déborde de la moitié de sa taille : la carte ferait défiler pour lui. */
+		overflow-x: clip;
+		pointer-events: none;
+	}
+	.comet span {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: var(--size);
+		height: var(--size);
+		border-radius: 50%;
+		background: color-mix(in srgb, var(--c) 55%, #fff);
+		box-shadow: var(
+			--no-glow,
+			0 0 calc(7px * var(--glow))
+				color-mix(in srgb, var(--c) min(100%, 100% * var(--glow)), transparent)
+		);
+		opacity: 0;
+		translate: -50% -50%;
+		animation-name: var(--motion), comet-fade;
+		animation-timing-function: linear;
+		animation-iteration-count: infinite;
+	}
+	/* Sur trois courbes, un tiers du tour : elle traverse la sienne, marque une pause, et passe la main. */
+	@keyframes comet-fade {
+		0% {
+			opacity: 0;
+		}
+		1%,
+		25.5% {
+			opacity: var(--fade);
+		}
+		26.7% {
+			opacity: 0;
+		}
+		100% {
+			opacity: 0;
+		}
+	}
+	.axis {
+		position: absolute;
+		inset: auto 0 0;
+		display: flex;
+		justify-content: space-between;
+	}
+</style>

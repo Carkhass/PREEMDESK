@@ -80,7 +80,7 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
 - **Glitch d'événement** (`cw-glitch` 0.42 s) sur un panneau quand un événement le concerne
   (ex. détection Frigate → panneau caméras) ; 0.21 s à l'appui sur un de ses boutons.
 - pastilles d'état qui pulsent,
-  curseur de terminal, bandeau NET//FEED défilant (45 s), comète qui visite tour à tour les courbes de la carte Charge 24 h.
+  curseur de terminal, bandeau NET//FEED défilant (45 s), comète qui visite tour à tour les courbes de la carte Ressources.
   Bandeau et comètes ont leur vitesse (`tickerSpeed`, `cometSpeed` : lent ×1.6, normal, rapide ×0.6 sur la durée).
 - Scanlines : overlay optionnel de lignes horizontales, sur tous les fonds, intensité 0–100 % (défaut 0).
 - Ouverture des réglages : un trait s'élargit depuis le bouton, la fenêtre se déroule, glitchs rouge/cyan
@@ -127,7 +127,7 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
 - Au doigt (`pointer: coarse`), onglets, commandes et desks gardent une cible de 44 px, mais leur fond ne peint qu'une
   bande centrée de `--band` (2.1rem, `background-clip: content-box`) : ils gardent la taille d'une étiquette et
   tiennent sur sa ligne. L'étiquette prend la même hauteur.
-- Sous 640 px, une carte à plusieurs vues (carte à onglets, vues du flux) les range dans son étiquette : « CHARGE ▾ »,
+- Sous 640 px, une carte à plusieurs vues (carte à onglets, vues du flux) les range dans son étiquette : « RESSOURCES ▾ »,
   « FLUX // ACCÈS ▾ » ouvrent la liste (`ViewMenu`, la chaîne restant en `.views-wide` sur grand écran). Les filtres
   de Services restent en chaîne, sur une ligne qui défile. Panneau d'apparence en plein écran ; terminal sans
   secondes, messages repliés sous eux-mêmes ; topologie empilée (scène, bande de cibles, fiche entière à plat) ;
@@ -219,8 +219,10 @@ source, dans le titre d'une carte, écarte de même celles du desk (`freeSources
 (Services, Compteurs, Flux…) n'a qu'une place ; la carte à onglets seule se répète. La carte Caméras se répète aussi sur une
 même source Frigate, par caméras : chacune nomme les siennes (`options.cams`, menu CAMÉRAS ▾ de la carte), celle qui n'en
 nomme aucune montre le reste, et une caméra n'est jamais sur deux cartes du desk. La bibliothèque en repropose une tant
-qu'il y a plus de caméras que de cartes ; elle arrive vide, et se remplit par son menu. Sur téléphone, chacune garde sa
-ligne dans l'ordre d'empilement (`node@unraid`).
+qu'il y a plus de caméras que de cartes ; elle arrive vide, et se remplit par son menu. La carte Ressources réunit ses machines
+dans une seule carte : une ligne de courbes par machine choisie (le nœud d'une source, ou une VM, un LXC), par le nom de la
+machine ▾ hors du mode édition (`options.machines`). Une nouvelle carte à onglets ne reprend pas les vues déjà sur le desk.
+Sur téléphone, chacune garde sa ligne dans l'ordre d'empilement (`node@unraid`).
 
 Le desk ne change que d'échelle : il se pose en entier sous la barre, sur une table, et sa mise en page reste exactement celle
 qui s'affichera. Les positions lues à l'écran se divisent donc par son échelle réelle (`sheetScale`) avant de servir à la grille

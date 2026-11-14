@@ -259,17 +259,27 @@ const DATA = {
 			service('Homepage', 'HP', 'legacy', 'home', 'outils')
 		]
 	},
+	// Démo : une seule machine, rien à choisir.
 	traffic: {
-		cpu: series(
-			48,
-			(i) => 8 + 4 * Math.sin(i / 3) + (i === 20 || i === 34 ? 14 : 0) + (i % 7 === 0 ? 5 : 0)
-		),
-		ram: series(48, (i) => 58 + 4 * Math.sin(i / 9) + (i > 40 ? 3 : 0)),
-		io: series(48, (i) =>
-			i === 21 ? 81 : i === 22 ? 33 : i === 35 ? 85 : i === 36 ? 28 : i % 5 === 0 ? 9 : 4
-		),
-		times: series(48, (i) => Math.floor(Date.now() / 1000) - (47 - i) * 1800),
-		note: 'swap 0 · swappiness 10'
+		default: 'demo',
+		machines: [
+			{
+				id: 'demo',
+				name: 'NODE-01',
+				kind: 'nœud',
+				cpu: series(
+					48,
+					(i) => 8 + 4 * Math.sin(i / 3) + (i === 20 || i === 34 ? 14 : 0) + (i % 7 === 0 ? 5 : 0)
+				),
+				ram: series(48, (i) => 58 + 4 * Math.sin(i / 9) + (i > 40 ? 3 : 0)),
+				io: series(48, (i) =>
+					i === 21 ? 81 : i === 22 ? 33 : i === 35 ? 85 : i === 36 ? 28 : i % 5 === 0 ? 9 : 4
+				),
+				times: series(48, (i) => Math.floor(Date.now() / 1000) - (47 - i) * 1800),
+				note: 'swap 0 · swappiness 10'
+			}
+		],
+		choices: [{ id: 'demo', name: 'NODE-01', kind: 'nœud', running: true, source: 'demo' }]
 	},
 	flow: DEMO_GRAPH,
 	topology: DEMO_GRAPH,

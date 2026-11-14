@@ -20,6 +20,8 @@
 	 *   tabs?: import('svelte').Snippet,
 	 *   tagAction?: import('svelte').Snippet,
 	 *   tagMenu?: import('svelte').Snippet<[boolean]>,
+	 *   sourceMenu?: import('svelte').Snippet<[string, HTMLElement | undefined]>,
+	 *   sourceLabel?: string,
 	 *   children: import('svelte').Snippet
 	 * }}
 	 */
@@ -37,6 +39,8 @@
 		tabs,
 		tagAction,
 		tagMenu,
+		sourceMenu,
+		sourceLabel,
 		children
 	} = $props();
 
@@ -55,6 +59,11 @@
 	const picker = $derived(
 		source && (sourcing?.picker?.choices.length ?? 0) > 1 ? sourcing?.picker : null
 	);
+	/**
+	 * Le menu propre à la carte, derrière le même nom après l'étiquette : les machines de Ressources.
+	 * Il reçoit l'identifiant de son popover et le bouton d'où il s'ouvre.
+	 */
+	const ownMenu = $derived(!picker && source ? sourceMenu : undefined);
 	const menuId = $props.id();
 	/** @type {HTMLElement | undefined} */
 	let trigger = $state();
@@ -109,17 +118,19 @@
 								aria-label="{tag ?? label}, ouvrir {link.name} dans un nouvel onglet"
 								>{tag ?? label}</a
 							>{:else}{tag ?? label}{/if}{#if source}
-							{' // '}{#if picker && ready}<button
+							{' // '}{#if (picker || ownMenu) && ready}<button
 									bind:this={trigger}
 									type="button"
 									class="source-trigger"
 									popovertarget="{menuId}-source"
-									aria-label="Source : {source}. Changer de source"
+									aria-label={sourceLabel ?? `Source : ${source}. Changer de source`}
 									>{source.toUpperCase()}<span class="caret" aria-hidden="true">▾</span></button
 								>{:else}{source.toUpperCase()}{/if}{/if}
 					</h2>
 					{#if picker && ready}
 						<SourceMenu id="{menuId}-source" anchor={trigger} {picker} current={source ?? ''} />
+					{:else if ownMenu && ready}
+						{@render ownMenu(`${menuId}-source`, trigger)}
 					{/if}
 					{#if ready && tagMenu}<span class="views-phone">{@render tagMenu(false)}</span>{/if}
 					{#if ready}{@render tagAction?.()}{/if}

@@ -1,6 +1,6 @@
 <script>
 	import Panel from '#lib/ui/Panel.svelte';
-	import CameraMenu from './CameraMenu.svelte';
+	import CheckMenu from '#lib/ui/CheckMenu.svelte';
 
 	/**
 	 * `options.cams` : les caméras de la carte. Sans elles, `rest` dit si elle montre celles que les autres
@@ -78,12 +78,25 @@
 				aria-label="Choisir les caméras de cette carte : {shown.length} sur {data.cams.length}"
 				>CAMÉRAS<span aria-hidden="true">▾</span></button
 			>
-			<CameraMenu
+			<!-- Une caméra qu'une autre carte du desk nomme reste visible mais grisée : jamais deux fois la
+			     même. Tout décocher rend la carte aux caméras que personne ne nomme. -->
+			<CheckMenu
 				id="{menuId}-cams"
 				anchor={trigger}
-				cams={data.cams.map((/** @type {any} */ cam) => ({ id: idOf(cam), name: cam.name }))}
+				title="Caméras de la carte"
+				items={data.cams.map((/** @type {any} */ cam) => {
+					const elsewhere = taken.includes(idOf(cam));
+					return {
+						id: idOf(cam),
+						name: cam.name,
+						note: elsewhere ? 'autre carte' : undefined,
+						disabled: elsewhere ? 'Déjà sur une autre carte de ce desk' : undefined
+					};
+				})}
 				{chosen}
-				{taken}
+				hint={chosen.length
+					? 'La carte montre les caméras cochées.'
+					: 'Rien de coché : la carte montre celles qu’aucune autre carte ne montre.'}
 				{busy}
 				error={problem}
 				onchange={choose}

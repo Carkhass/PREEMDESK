@@ -20,7 +20,7 @@ import { isWallpaperName } from './wallpaper.js';
  * @property {number} badgeSeconds Durée d'affichage du badge ; 0 : le titre reste seul.
  * @property {number} decodeMs Durée du décodage du titre, en millisecondes ; 0 : il apparaît d'un coup.
  * @property {'slow' | 'normal' | 'fast'} tickerSpeed Vitesse du bandeau NET//FEED.
- * @property {'slow' | 'normal' | 'fast'} cometSpeed Vitesse des comètes de la carte Charge.
+ * @property {'slow' | 'normal' | 'fast'} cometSpeed Vitesse des comètes de la carte Ressources.
  * @property {'1h' | '12h' | '24h' | '1w' | '1m' | '1y'} trafficRange
  * @property {string} terminalHide Sources du terminal masquées, séparées par des virgules.
  * @property {'permanent' | 'state'} effects

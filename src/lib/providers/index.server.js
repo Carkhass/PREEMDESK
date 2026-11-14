@@ -33,6 +33,7 @@ import {
 	watchedContainers
 } from './portainer.js';
 import { createProxmox } from './proxmox.js';
+import { parseMachine, trafficMachinesOf } from '#lib/widgets/traffic/machines.js';
 import { createUnraid } from './unraid.js';
 import { createQbittorrent } from './qbittorrent.js';
 import { createNut } from './nut.server.js';
@@ -135,6 +136,7 @@ function hostedServices(groups) {
  *   frigate: ReturnType<typeof createFrigate> | null,
  *   media: ReturnType<typeof createMedia>,
  *   proposal: (() => Promise<any>) | null,
+ *   proxmox: ReturnType<typeof createProxmox> | null,
  *   cache: Map<string, CacheEntry>,
  *   instances: import('#lib/config/instances.js').Instance[],
  *   views: Map<string, Omit<Sources, 'instances' | 'views'>>
@@ -220,6 +222,64 @@ function sourcesFor(names) {
 }
 
 /**
+ * Le client Proxmox d'une source, par son nom : celui de la vue en cours, sinon celui de sa propre vue.
+ * @param {string} name
+ * @param {string} own La source de la vue en cours
+ * @param {ReturnType<typeof createProxmox>} client Son client
+ * @returns {ReturnType<typeof createProxmox> | null}
+ */
+function proxmoxNamed(name, own, client) {
+	if (name === own) return client;
+	const instance = sources().instances.find((item) => item.name === name);
+	return instance?.kind === 'proxmox' ? sourcesFor([name]).proxmox : null;
+}
+
+/**
+ * La carte Ressources : le nœud de sa source, chaque machine que les cartes Ressources de la config nomment, et
+ * celles qu'on peut choisir. Sans réponse du nœud, la carte tombe comme avant ; une autre machine sans
+ * réponse manque seulement à la liste, et la carte le dit sur sa ligne.
+ * @param {any} config
+ * @param {string} own La source de la carte
+ * @param {ReturnType<typeof createProxmox>} client
+ * @param {string} [range]
+ */
+async function loadTraffic(config, own, client, range = '24h') {
+	const node = { ...(await client.traffic(range)), id: own };
+	const others = trafficMachinesOf(config).filter((id) => id !== own);
+	const read = await Promise.all(
+		others.map(async (id) => {
+			const machine = parseMachine(id);
+			const proxmox = machine && proxmoxNamed(machine.source, own, client);
+			if (!machine || !proxmox) return null;
+			const load = machine.vmid
+				? () => proxmox.guestTraffic(machine.vmid, range)
+				: () => proxmox.traffic(range);
+			const traffic = await optional(load);
+			return traffic && { ...traffic, id };
+		})
+	);
+	const names = sources()
+		.instances.filter((item) => item.kind === 'proxmox')
+		.map((item) => item.name);
+	const choices = await Promise.all(
+		names.map(async (name) => {
+			const list = (await optional(proxmoxNamed(name, own, client)?.machines)) ?? [];
+			return list.map((item) => ({
+				...item,
+				id: item.id ? `${name}/${item.id}` : name,
+				source: name
+			}));
+		})
+	);
+	return {
+		range,
+		default: own,
+		machines: [node, ...read.filter(Boolean)],
+		choices: choices.flat()
+	};
+}
+
+/**
  * Toutes les données qu'on sait tirer d'un jeu de sources, une par service.
  * @param {any} config
  * @param {number} revision
@@ -248,10 +308,11 @@ function build(config, revision, providers, named) {
 		found.node = withSource(proxmox.node, providers.proxmox.sourceName ?? 'proxmox');
 		found.guests = withSource(proxmox.guests, providers.proxmox.sourceName ?? 'proxmox');
 		found.storage = withSource(proxmox.storage, providers.proxmox.sourceName ?? 'proxmox');
-		found.traffic = proxmox.traffic;
+		const own = providers.proxmox.sourceName ?? 'proxmox';
+		found.traffic = (range) => loadTraffic(config, own, proxmox, range);
 	}
 	// L'hyperviseur des cartes Nœud, Invités et Stockage : celui que la carte nomme, sinon le premier
-	// déclaré. Unraid n'a pas d'historique sur 24 h : la carte Charge reste à Proxmox.
+	// déclaré. Unraid n'a pas d'historique sur 24 h : la carte Ressources reste à Proxmox.
 	const unraid = providers.unraid ? createUnraid(providers.unraid, json) : null;
 	const hypervisor =
 		HYPERVISORS.find((kind) => named.has(kind) && providers[kind]) ??
@@ -576,7 +637,7 @@ function build(config, revision, providers, named) {
 		};
 	}
 
-	return { revision, sources: found, frigate, media, proposal, cache: new Map() };
+	return { revision, sources: found, frigate, media, proposal, proxmox, cache: new Map() };
 }
 
 /**

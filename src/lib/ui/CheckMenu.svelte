@@ -1,19 +1,21 @@
 <script>
 	/**
-	 * Le choix des caméras d'une carte. Une caméra qu'une autre carte du desk nomme reste visible mais
-	 * grisée : jamais deux fois la même. Tout décocher rend la carte aux caméras que personne ne nomme.
+	 * Une liste à cocher ouverte depuis une carte : les caméras d'une carte Caméras, les machines d'une
+	 * carte Ressources. Un élément grisé reste visible, avec sa raison. Les éléments d'un même `group` se
+	 * suivent sous son nom.
 	 * @type {{
 	 *   id: string,
 	 *   anchor: HTMLElement | undefined,
-	 *   cams: { id: string, name: string }[],
+	 *   title: string,
+	 *   items: { id: string, name: string, note?: string, disabled?: string, group?: string }[],
 	 *   chosen: string[],
-	 *   taken: string[],
+	 *   hint: string,
 	 *   busy: boolean,
 	 *   error: string,
-	 *   onchange: (cams: string[]) => void
+	 *   onchange: (chosen: string[]) => void
 	 * }}
 	 */
-	let { id, anchor, cams, chosen, taken, busy, error, onchange } = $props();
+	let { id, anchor, title, items, chosen, hint, busy, error, onchange } = $props();
 
 	/** @type {HTMLElement | undefined} */
 	let menu = $state();
@@ -26,9 +28,9 @@
 		menu.style.left = `${Math.max(8, Math.min(box.left, room))}px`;
 	}
 
-	/** @param {string} cam */
-	function toggle(cam) {
-		onchange(chosen.includes(cam) ? chosen.filter((name) => name !== cam) : [...chosen, cam]);
+	/** @param {string} item */
+	function toggle(item) {
+		onchange(chosen.includes(item) ? chosen.filter((other) => other !== item) : [...chosen, item]);
 	}
 </script>
 
@@ -38,29 +40,27 @@
 	popover
 	class="menu font-mono"
 	role="group"
-	aria-label="Caméras de cette carte"
+	aria-label={title}
 	onbeforetoggle={place}
 	ontoggle={place}
 >
-	<p class="head cw-label">Caméras de la carte</p>
-	{#each cams as cam (cam.id)}
-		{@const elsewhere = taken.includes(cam.id)}
-		<label class:elsewhere title={elsewhere ? 'Déjà sur une autre carte de ce desk' : undefined}>
+	<p class="head cw-label">{title}</p>
+	{#each items as item, i (item.id)}
+		{#if item.group && item.group !== items[i - 1]?.group}
+			<p class="group cw-label">{item.group}</p>
+		{/if}
+		<label class:off={!!item.disabled} title={item.disabled || undefined}>
 			<input
 				type="checkbox"
-				checked={chosen.includes(cam.id)}
-				disabled={busy || elsewhere}
-				onchange={() => toggle(cam.id)}
+				checked={chosen.includes(item.id)}
+				disabled={busy || !!item.disabled}
+				onchange={() => toggle(item.id)}
 			/>
-			<span>{cam.name}</span>
-			{#if elsewhere}<small>autre carte</small>{/if}
+			<span>{item.name}</span>
+			{#if item.note}<small>{item.note}</small>{/if}
 		</label>
 	{/each}
-	<p class="hint">
-		{chosen.length ? '' : 'Rien de coché : '}la carte montre {chosen.length
-			? 'les caméras cochées'
-			: 'celles qu’aucune autre carte ne montre'}.
-	</p>
+	<p class="hint">{hint}</p>
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
 </div>
 
@@ -94,6 +94,10 @@
 	.head {
 		margin: 0.2rem 0 0.15rem;
 	}
+	.group {
+		margin: 0.45rem 0 0.1rem;
+		color: var(--sec);
+	}
 	label {
 		display: flex;
 		align-items: center;
@@ -102,12 +106,14 @@
 		overflow-wrap: anywhere;
 		cursor: pointer;
 	}
-	label.elsewhere {
+	label.off {
 		color: var(--color-label);
 		cursor: not-allowed;
 	}
 	small {
+		flex: none;
 		margin-left: auto;
+		color: var(--color-label);
 		font-size: 0.65rem;
 	}
 	input {

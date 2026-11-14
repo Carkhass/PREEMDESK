@@ -49,7 +49,8 @@ export const CARD_SOURCES = {
 	node: { kinds: ['proxmox', 'unraid'], mode: 'one' },
 	guests: { kinds: ['proxmox', 'unraid'], mode: 'one' },
 	storage: { kinds: ['proxmox', 'unraid'], mode: 'one' },
-	traffic: { kinds: ['proxmox'], mode: 'one' },
+	// La charge réunit les machines qu'elle nomme, de toutes les sources Proxmox (`options.machines`).
+	traffic: { kinds: ['proxmox'], mode: 'many' },
 	// La lecture en cours réunit les lecteurs : Plex (par Tautulli) et Jellyfin dans la même carte.
 	'plex-now': { kinds: ['tautulli', 'jellyfin'], mode: 'many' },
 	cameras: { kinds: ['frigate'], mode: 'one' },
@@ -119,6 +120,19 @@ export function freeSources(type, widgets, instances, except = -1) {
 	return sourceChoices(type, instances)
 		.map((choice) => choice.name)
 		.filter((name) => !taken.has(name));
+}
+
+/**
+ * Toutes les cartes de la config : chaque desk, chaque disposition et chaque écran.
+ * @param {any} config
+ * @returns {any[]}
+ */
+export function configWidgets(config) {
+	const { desktop, wide, desks = [] } = config.layouts ?? {};
+	return [desktop, wide, ...desks, ...desks.map((/** @type {any} */ desk) => desk.wide)]
+		.filter(Boolean)
+		.flatMap((/** @type {any} */ layout) => [layout, ...(layout.screens ?? [])])
+		.flatMap((/** @type {any} */ layout) => layout.widgets ?? []);
 }
 
 /**

@@ -168,36 +168,99 @@ export function mapStorage(storages, only) {
 }
 
 /**
- * @param {any[]} allPoints `/nodes/{n}/rrddata`, sur la période demandée
- * @param {any} status `/nodes/{n}/status`
- * @param {string} [range]
+ * Les trois courbes de la carte Ressources, ramenées à `TRAFFIC_POINTS` points.
+ * @param {any[]} allPoints Un historique `rrddata`, sur la période demandée
+ * @param {string} range
+ * @param {{ cpu: (p: any) => unknown, ram: (p: any) => unknown, io: (p: any) => unknown }} pick
  */
-export function mapTraffic(allPoints, status, range = '24h') {
+function trafficSeries(allPoints, range, pick) {
 	// Proxmox n'a pas de période de 12 h : on garde la fin de celle de 24 h.
 	const lastTime = allPoints.at(-1)?.time ?? 0;
 	const rrd = range === '12h' ? allPoints.filter((p) => p.time >= lastTime - 43200) : allPoints;
 	return {
-		range,
-		cpu: reduceSeries(
-			history(rrd, (p) => toPercent(p.cpu)),
-			TRAFFIC_POINTS
-		),
-		ram: reduceSeries(
-			history(rrd, (p) => (p.memtotal ? (p.memused / p.memtotal) * 100 : null)),
-			TRAFFIC_POINTS
-		),
-		// Proxmox donne la pression déjà en pourcentage, contrairement à `iowait` (0 à 1).
-		io: reduceSeries(
-			history(rrd, (p) => p.pressureiosome ?? toPercent(p.iowait)),
-			TRAFFIC_POINTS
-		),
+		cpu: reduceSeries(history(rrd, pick.cpu), TRAFFIC_POINTS),
+		ram: reduceSeries(history(rrd, pick.ram), TRAFFIC_POINTS),
+		io: reduceSeries(history(rrd, pick.io), TRAFFIC_POINTS),
 		// Le maximum d'une tranche de temps en est la fin : l'heure reste exacte.
 		times: reduceSeries(
 			history(rrd, (p) => p.time),
 			TRAFFIC_POINTS
-		),
+		)
+	};
+}
+
+/**
+ * @param {any[]} allPoints `/nodes/{n}/rrddata`, sur la période demandée
+ * @param {any} status `/nodes/{n}/status`
+ * @param {string} [range]
+ * @param {string} [node] La machine relevée : la carte dit de qui sont ces courbes.
+ */
+export function mapTraffic(allPoints, status, range = '24h', node = '') {
+	return {
+		range,
+		name: node.toUpperCase(),
+		kind: 'nœud',
+		...trafficSeries(allPoints, range, {
+			cpu: (p) => toPercent(p.cpu),
+			ram: (p) => (p.memtotal ? (p.memused / p.memtotal) * 100 : null),
+			// Proxmox donne la pression déjà en pourcentage, contrairement à `iowait` (0 à 1).
+			io: (p) => p.pressureiosome ?? toPercent(p.iowait)
+		}),
 		note: `swap ${formatBytes(status.swap?.used, { short: true })}`
 	};
+}
+
+/**
+ * La charge d'un invité. Son CPU se compte sur les cœurs qu'il a reçus, pas sur ceux du nœud : une VM
+ * à 2 cœurs qui en occupe un est à 50 %. Avant Proxmox 9, un invité n'a pas de pression i/o.
+ * @param {any[]} allPoints `/nodes/{n}/{qemu|lxc}/{vmid}/rrddata`, sur la période demandée
+ * @param {any} guest Son entrée de `/cluster/resources`
+ * @param {string} [range]
+ */
+export function mapGuestTraffic(allPoints, guest, range = '24h') {
+	const kind = guest.type === 'qemu' ? 'VM' : 'LXC';
+	const series = trafficSeries(allPoints, range, {
+		cpu: (p) => toPercent(p.cpu),
+		ram: (p) => (p.maxmem ? (p.mem / p.maxmem) * 100 : null),
+		io: (p) => p.pressureiosome
+	});
+	return {
+		range,
+		name: String(guest.name ?? guest.vmid).toUpperCase(),
+		kind,
+		...series,
+		// Sans aucun relevé de pression, la courbe n'est pas tracée : pas de ligne plate trompeuse.
+		io: series.io.some((value) => value !== null) ? series.io : null,
+		note: [
+			`${kind} ${guest.vmid}`,
+			guest.maxcpu ? `${guest.maxcpu} cœur${guest.maxcpu > 1 ? 's' : ''}` : null,
+			guest.maxmem ? formatBytes(guest.maxmem) : null
+		]
+			.filter(Boolean)
+			.join(' · ')
+	};
+}
+
+/**
+ * Les machines qu'une source Proxmox propose à la carte Ressources : son nœud, puis ses invités.
+ * Les identifiants restent ceux de la source : la carte y ajoute le nom de la source.
+ * @param {string} node
+ * @param {any[]} resources `/cluster/resources?type=vm`
+ * @returns {{ id: string, name: string, kind: string, running: boolean }[]}
+ */
+export function mapMachines(node, resources) {
+	return [
+		{ id: '', name: node.toUpperCase(), kind: 'nœud', running: true },
+		...resources
+			.filter((guest) => !guest.template)
+			.sort((a, b) => a.vmid - b.vmid)
+			.map((guest) => ({
+				id: String(guest.vmid),
+				name: String(guest.name ?? guest.vmid).toUpperCase(),
+				kind: guest.type === 'qemu' ? 'VM' : 'LXC',
+				running: guest.status === 'running'
+			}))
+	];
 }
 
 /**
@@ -320,6 +383,28 @@ export function createProxmox(options, request, readSensors) {
 		storage: async () => mapStorage(await get(`${nodePath}/storage`, RRD_TTL_MS), options.storages),
 		/** @param {string} [range] */
 		traffic: async (range = '24h') =>
-			mapTraffic(await rrd(RANGE_TIMEFRAMES[range] ?? 'day'), await status(), range)
+			mapTraffic(await rrd(RANGE_TIMEFRAMES[range] ?? 'day'), await status(), range, node),
+		/** Le nœud et les invités, au choix de la carte Ressources. */
+		machines: async () => mapMachines(node, await get('/cluster/resources?type=vm', STATUS_TTL_MS)),
+		/**
+		 * La charge d'un invité, lue sur le nœud qui l'héberge : dans une grappe, ce n'est pas toujours
+		 * celui de la source.
+		 * @param {string} vmid
+		 * @param {string} [range]
+		 */
+		guestTraffic: async (vmid, range = '24h') => {
+			const resources = await get('/cluster/resources?type=vm', STATUS_TTL_MS);
+			const guest = resources.find(
+				(/** @type {any} */ item) => String(item.vmid) === vmid && !item.template
+			);
+			if (!guest) throw new Error(`Invité ${vmid} introuvable`);
+			const kind = guest.type === 'qemu' ? 'qemu' : 'lxc';
+			const timeframe = RANGE_TIMEFRAMES[range] ?? 'day';
+			const points = await get(
+				`/nodes/${encodeURIComponent(guest.node)}/${kind}/${guest.vmid}/rrddata?timeframe=${timeframe}&cf=AVERAGE`,
+				RRD_TTL_MS
+			);
+			return mapGuestTraffic(points, guest, range);
+		}
 	};
 }

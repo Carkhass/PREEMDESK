@@ -4,8 +4,18 @@ import { cardSource, freeSources, mobileKey } from '#lib/config/instances.js';
 import { DEFAULTS } from '#lib/theme/appearance.js';
 import { cameraShare, resolveLayout } from '#lib/widgets/layout.js';
 import { addToPlateau } from '#lib/widgets/plateau.js';
+import { DEFAULT_TABS, defaultTabs } from '#lib/widgets/types.js';
 import { EditRefused, applyEdits } from '#lib/config/write.js';
 import { mapCameras } from '#lib/providers/frigate.js';
+import { mapGuestTraffic, mapMachines } from '#lib/providers/proxmox.js';
+import {
+	machinesOf,
+	parseMachine,
+	shownMachines,
+	trafficMachinesOf
+} from '#lib/widgets/traffic/machines.js';
+import { EditsSchema } from '#lib/config/schema.js';
+import * as v from 'valibot';
 
 const INSTANCES = [
 	{ name: 'proxmox', kind: 'proxmox' },
@@ -151,4 +161,137 @@ test('une détection récente anime la carte de sa caméra seulement', () => {
 			['jardin', true]
 		]
 	);
+});
+
+test('une nouvelle carte à onglets prend les vues que le desk n’affiche pas encore', () => {
+	// Rien sur le desk : les onglets par défaut.
+	assert.deepEqual(defaultTabs([]), DEFAULT_TABS);
+	// Ressources est posée seule : la carte à onglets prend la vue suivante à la place.
+	assert.deepEqual(defaultTabs([{ type: 'traffic' }]), ['flow', 'releases', 'calendar']);
+	// Une autre carte à onglets montre déjà les siennes : pas de doublon.
+	assert.deepEqual(defaultTabs([{ type: 'tabs', tabs: ['traffic', 'releases'] }]), [
+		'flow',
+		'calendar',
+		'plex-now'
+	]);
+	// Une vue sans source n'est pas proposée.
+	assert.deepEqual(
+		defaultTabs([], (type) => type !== 'traffic'),
+		['flow', 'releases', 'calendar']
+	);
+});
+
+test('Ressources : chaque machine se nomme par sa source, et un invité par son numéro', () => {
+	assert.deepEqual(parseMachine('proxmox'), { source: 'proxmox', vmid: '' });
+	assert.deepEqual(parseMachine('pve-garage/101'), { source: 'pve-garage', vmid: '101' });
+	for (const bad of ['', 'Proxmox', 'proxmox/', 'proxmox/abc', '../etc', 'proxmox/1/2', 42]) {
+		assert.equal(parseMachine(bad), null, String(bad));
+	}
+	// Doublons et identifiants invalides écartés ; l'ordre de la carte est gardé.
+	assert.deepEqual(machinesOf({ machines: ['proxmox/101', 'proxmox', 'proxmox/101', 'x y'] }), [
+		'proxmox/101',
+		'proxmox'
+	]);
+
+	// Le serveur relève toutes les machines que les cartes Charge nomment, sur tous les desks.
+	const config = {
+		layouts: {
+			desktop: { widgets: [{ type: 'traffic', options: { machines: ['proxmox/101'] } }] },
+			desks: [
+				{
+					widgets: [
+						{ type: 'traffic', options: { machines: ['proxmox', 'proxmox/101'] } },
+						{ type: 'node', options: { machines: ['proxmox/999'] } }
+					]
+				}
+			]
+		}
+	};
+	assert.deepEqual(trafficMachinesOf(config), ['proxmox/101', 'proxmox']);
+
+	// Sans choix, la carte montre le nœud par défaut ; une machine sans relevé garde sa ligne.
+	const data = {
+		default: 'proxmox',
+		machines: [
+			{ id: 'proxmox', name: 'PVE' },
+			{ id: 'proxmox/101', name: 'PLEX' }
+		]
+	};
+	assert.deepEqual(
+		shownMachines(data, []).map((m) => m.name),
+		['PVE']
+	);
+	assert.deepEqual(
+		shownMachines(data, ['proxmox/101', 'proxmox/404']).map((m) => [m.name, !!m.missing]),
+		[
+			['PLEX', false],
+			['PROXMOX/404', true]
+		]
+	);
+});
+
+test('Ressources : la courbe d’un invité se compte sur ses propres cœurs et sa mémoire', () => {
+	const guest = { vmid: 101, name: 'plex', type: 'lxc', maxcpu: 4, maxmem: 2 * 1024 ** 3 };
+	const points = [
+		{ time: 1000, cpu: 0.5, mem: 1024 ** 3, maxmem: 2 * 1024 ** 3, pressureiosome: 3 },
+		{ time: 1060, cpu: 0.25, mem: 512 * 1024 ** 2, maxmem: 2 * 1024 ** 3, pressureiosome: 1 }
+	];
+	const traffic = mapGuestTraffic(points, guest);
+	assert.equal(traffic.name, 'PLEX');
+	assert.deepEqual(traffic.cpu, [50, 25]);
+	assert.deepEqual(traffic.ram, [50, 25]);
+	assert.deepEqual(traffic.io, [3, 1]);
+	assert.equal(traffic.note, 'LXC 101 · 4 cœurs · 2 Go');
+	// Sans pression relevée (Proxmox 8), pas de courbe i/o plutôt qu'une ligne plate.
+	const old = mapGuestTraffic(
+		points.map(({ pressureiosome, ...point }) => point),
+		{ ...guest, type: 'qemu' }
+	);
+	assert.equal(old.io, null);
+	assert.equal(old.kind, 'VM');
+
+	// Au choix : le nœud d'abord, puis les invités dans l'ordre, sans les modèles.
+	assert.deepEqual(
+		mapMachines('pve-dell', [
+			{ vmid: 105, name: 'docker', type: 'lxc', status: 'stopped' },
+			{ vmid: 100, name: 'ha', type: 'qemu', status: 'running' },
+			{ vmid: 900, name: 'modele', type: 'qemu', template: 1 }
+		]).map((m) => `${m.id}:${m.name}:${m.kind}:${m.running}`),
+		[':PVE-DELL:nœud:true', '100:HA:VM:true', '105:DOCKER:LXC:false']
+	);
+});
+
+test('Ressources : le choix des machines s’écrit sur la carte, et vide la rend au nœud par défaut', () => {
+	const text = [
+		'layouts:',
+		'  desktop:',
+		'    plateau: { cols: 60, rows: 40 }',
+		'    widgets:',
+		'      - { type: traffic, x: 0, y: 0, w: 30, h: 10 } # charge',
+		''
+	].join('\n');
+	const edit = {
+		desk: 'main',
+		layout: /** @type {const} */ ('desktop'),
+		index: 0,
+		machines: ['proxmox', 'proxmox/101']
+	};
+	const saved = applyEdits(text, { cardMachines: edit });
+	assert.match(
+		saved,
+		/- \{ type: traffic, x: 0, y: 0, w: 30, h: 10, options: \{ machines: \[ proxmox, proxmox\/101 \] \} \} # charge/
+	);
+	const cleared = applyEdits(saved, { cardMachines: { ...edit, machines: [] } });
+	assert.match(cleared, /- \{ type: traffic, x: 0, y: 0, w: 30, h: 10 \} # charge/);
+	// Une autre carte à cette place : rien n'est écrit.
+	assert.throws(
+		() => applyEdits(text.replace('type: traffic', 'type: node'), { cardMachines: edit }),
+		EditRefused
+	);
+	// L'API refuse un identifiant qui n'en est pas un, ou un doublon.
+	const check = (/** @type {string[]} */ machines) =>
+		v.safeParse(EditsSchema, { revision: 1, cardMachines: { ...edit, machines } }).success;
+	assert.equal(check(['proxmox/101']), true);
+	assert.equal(check(['../etc']), false);
+	assert.equal(check(['proxmox', 'proxmox']), false);
 });

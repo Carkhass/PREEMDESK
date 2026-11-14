@@ -30,8 +30,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'appearance.badgeSeconds': 'Durée du badge, en secondes. 0 : le titre reste seul.',
 	'appearance.decodeMs': "Durée du décodage du titre, en millisecondes. 0 : il apparaît d'un coup.",
 	'appearance.tickerSpeed': 'Vitesse du bandeau NET//FEED : slow, normal ou fast.',
-	'appearance.cometSpeed': 'Vitesse des comètes de la carte Charge : slow, normal ou fast.',
-	'appearance.trafficRange': 'Période des courbes de la carte Charge : 1h, 12h, 24h, 1w (semaine), 1m (mois), 1y (an).',
+	'appearance.cometSpeed': 'Vitesse des comètes de la carte Ressources : slow, normal ou fast.',
+	'appearance.trafficRange': 'Période des courbes de la carte Ressources : 1h, 12h, 24h, 1w (semaine), 1m (mois), 1y (an).',
 	'appearance.terminalHide':
 		'Sources masquées dans le terminal, séparées par des virgules sans espace (ex. ping,frigate).',
 	'appearance.serviceSort':
@@ -209,7 +209,9 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.widgets.*.options.disks':
 		"Hyperviseur : la température des disques quand la source la donne (Unraid). all : une mesure et sa courbe par disque (défaut) ; hottest : seulement le plus chaud.",
 	'layout.widgets.*.options.cams':
-		'Caméras : noms des caméras Frigate de cette carte. Vide : celles qu’aucune autre carte Caméras du desk ne nomme. Une caméra n’est jamais sur deux cartes du même desk. Se règle depuis la carte (CAMÉRAS ▾).'
+		'Caméras : noms des caméras Frigate de cette carte. Vide : celles qu’aucune autre carte Caméras du desk ne nomme. Une caméra n’est jamais sur deux cartes du même desk. Se règle depuis la carte (CAMÉRAS ▾).',
+	'layout.widgets.*.options.machines':
+		'Ressources : les machines de la carte, une ligne de courbes chacune, dans cet ordre. Le nœud d’une source Proxmox par son nom (proxmox), un de ses invités par source/numéro (proxmox/101). Absent : le nœud de la première source Proxmox. 30 au plus. Se règle depuis la carte, hors du mode édition (le nom de la machine ▾).'
 });
 
 /**

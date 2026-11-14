@@ -64,7 +64,7 @@ export const TAB_TYPES = [
 
 /** @type {Record<string, string>} */
 export const TAB_LABELS = {
-	traffic: 'CHARGE',
+	traffic: 'RESSOURCES',
 	flow: 'FLUX',
 	releases: 'SORTIES',
 	calendar: 'À VENIR',
@@ -78,5 +78,28 @@ export const TAB_LABELS = {
 };
 
 export const DEFAULT_TABS = ['traffic', 'flow', 'releases'];
+
+/**
+ * Les onglets d'une nouvelle carte à onglets : ceux par défaut, sans les vues déjà sur le desk (seules ou
+ * dans une autre carte à onglets), complétés par les suivantes de `TAB_TYPES` que le desk peut afficher.
+ * @param {{ type: string, tabs?: string[] }[]} widgets Les cartes du desk.
+ * @param {(type: string) => boolean} [usable] Une vue dont la source est déclarée.
+ * @returns {string[]}
+ */
+export function defaultTabs(widgets, usable = () => true) {
+	const shown = new Set(
+		widgets.flatMap((widget) =>
+			widget.type === 'tabs' ? (widget.tabs ?? DEFAULT_TABS) : [widget.type]
+		)
+	);
+	const free = (/** @type {string} */ type) => !shown.has(type) && usable(type);
+	const tabs = DEFAULT_TABS.filter(free);
+	for (const type of TAB_TYPES) {
+		if (tabs.length >= DEFAULT_TABS.length) break;
+		if (free(type) && !tabs.includes(type)) tabs.push(type);
+	}
+	// Tout est déjà sur le desk : la carte arrive quand même remplie, ses onglets se changent par son +.
+	return tabs.length ? tabs : [...DEFAULT_TABS];
+}
 export const FIRST_DESK_ID = 'main';
 export const FIRST_DESK_NAME = 'DESK';

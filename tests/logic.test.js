@@ -1637,6 +1637,8 @@ test('durée du trafic : 12 h garde la fin de la journée, et la valeur est vali
 	const half = mapTraffic(points, STATUS, '12h');
 	assert.equal(half.cpu.length, 3);
 	assert.equal(half.range, '12h');
+	// La carte nomme la machine dont elle trace la charge.
+	assert.equal(mapTraffic(points, STATUS, '24h', 'pve-dell').name, 'PVE-DELL');
 	assert.equal(parseAppearance(new URLSearchParams('trafficRange=1y')).trafficRange, '1y');
 	assert.equal(parseAppearance(new URLSearchParams('trafficRange=2j')).trafficRange, '24h');
 });

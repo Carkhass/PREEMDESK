@@ -31,7 +31,7 @@
 	import PlateauEditor from '#lib/ui/PlateauEditor.svelte';
 	import { GAP_REM, moveInOrder, moveTab, newDesk, toggleTab } from '#lib/widgets/edit.js';
 	import { fitSheet, resolveLayout, slotKey, visibleTypes } from '#lib/widgets/layout.js';
-	import { DEFAULT_TABS } from '#lib/widgets/types.js';
+	import { DEFAULT_TABS, defaultTabs } from '#lib/widgets/types.js';
 	import {
 		addToPlateau,
 		cardsOf,
@@ -98,7 +98,7 @@
 
 	/** Dernières données reçues, par widget. @type {Record<string, any>} */
 	let fresh = $state({});
-	// La page vient de se recharger (durée de la carte Charge, desk, config) : ses données sont les plus
+	// La page vient de se recharger (durée de la carte Ressources, desk, config) : ses données sont les plus
 	// récentes, et un relevé d'avant, pris avec d'autres réglages, ne doit plus passer devant.
 	$effect.pre(() => {
 		void data;
@@ -1530,7 +1530,7 @@
 		 * @param {string[]} sources La source d'une carte posée en plus d'une autre du même type.
 		 */
 		const add = (type, sources) => {
-			const next = addToPlateau(draft[scope], type, DEFAULT_TABS, sources);
+			const next = addToPlateau(draft[scope], type, defaultTabs(placed, usable), sources);
 			const name = sources.length ? `${titleOf(type)} (${sources[0]})` : titleOf(type);
 			if (!next) {
 				editMessage = `${name} : pas de place libre, même à sa taille minimale. Réduis d'abord une carte.`;
@@ -1682,6 +1682,26 @@
 				layout: 'desktop',
 				index: slot.index,
 				cams,
+				screen: deskViews[current]?.variant || undefined
+			}
+		});
+		if (error) return error;
+		await invalidateAll();
+		return '';
+	}
+
+	/**
+	 * Écrit les machines d'une carte Ressources. Rend le refus du serveur, ou une chaîne vide.
+	 * @param {any} slot
+	 * @param {string[]} machines
+	 */
+	async function chooseMachines(slot, machines) {
+		const error = await postEdits({
+			cardMachines: {
+				desk: currentId,
+				layout: 'desktop',
+				index: slot.index,
+				machines,
 				screen: deskViews[current]?.variant || undefined
 			}
 		});
@@ -1894,6 +1914,9 @@
 					tabs={slot.type === 'services' ? servicesControls : undefined}
 					oncams={slot.type === 'cameras' && active && data.edit.enabled && !editing
 						? (/** @type {string[]} */ cams) => chooseCams(slot, cams)
+						: undefined}
+					onmachines={slot.type === 'traffic' && active && data.edit.enabled && !editing
+						? (/** @type {string[]} */ machines) => chooseMachines(slot, machines)
 						: undefined}
 				/>
 			</CardSource>

@@ -24,11 +24,13 @@ import { DEFAULT_DONE_COUNT, dataKey } from './instances.js';
  *   topology?: { nodes: Record<string, any>[], links: Record<string, any>[] },
  *   cardSources?: CardSourcesEdit,
  *   cardCams?: CardCamsEdit,
+ *   cardMachines?: CardMachinesEdit,
  *   downloadsDone?: { source: string, categories?: string[], count?: number },
  *   severities?: { services?: Record<string, string>, providers?: Record<string, string> }
  * }} ConfigEdits
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, type: string, sources: string[], screen?: number }} CardSourcesEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, cams: string[], screen?: number }} CardCamsEdit
+ * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, machines: string[], screen?: number }} CardMachinesEdit
  */
 
 /** Une modification qui ne s'applique plus au fichier tel qu'il est : rien n'est écrit. */
@@ -259,6 +261,24 @@ function writeCardCams(doc, { desk, layout, index, cams, screen }) {
 }
 
 /**
+ * Les machines d'une carte Ressources, dans l'ordre de ses lignes. Vide : elle revient au nœud de sa source.
+ * Deux cartes peuvent montrer la même machine : rien ne se confond, chacune a ses lignes.
+ * @param {import('yaml').Document} doc
+ * @param {CardMachinesEdit} edit
+ */
+function writeCardMachines(doc, { desk, layout, index, machines, screen }) {
+	const { card } = findCard(doc, { desk, layout, index, type: 'traffic', screen });
+	const options = card.get('options', true);
+	if (machines.length) {
+		if (isMap(options)) options.set('machines', doc.createNode(machines, { flow: true }));
+		else card.set('options', doc.createNode({ machines }, { flow: true }));
+	} else if (isMap(options)) {
+		options.delete('machines');
+		if (!options.items.length) card.delete('options');
+	}
+}
+
+/**
  * Change les sources d'une seule carte, désignée par son desk, sa disposition et sa place. Vide : la
  * carte revient aux sources par défaut. Deux cartes du même type ne lisent pas les mêmes sources sur
  * une disposition : elles se confondraient.
@@ -371,6 +391,7 @@ export function applyEdits(text, edits) {
 	if (serviceOrder) writeServiceOrder(doc, serviceOrder);
 	if (edits.cardSources) writeCardSources(doc, edits.cardSources);
 	if (edits.cardCams) writeCardCams(doc, edits.cardCams);
+	if (edits.cardMachines) writeCardMachines(doc, edits.cardMachines);
 	if (edits.downloadsDone) writeDownloadsDone(doc, edits.downloadsDone);
 
 	for (const field of /** @type {const} */ (['unwatched', 'switchedOff'])) {

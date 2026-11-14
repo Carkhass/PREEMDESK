@@ -4,6 +4,7 @@ import * as v from 'valibot';
 import { CHOICES, RANGES } from '#lib/theme/appearance.js';
 import { isWallpaperName } from '#lib/theme/wallpaper.js';
 import { TAB_TYPES, WIDGET_TYPES } from '#lib/widgets/types.js';
+import { MACHINE_ID, MAX_MACHINES } from '#lib/widgets/traffic/machines.js';
 
 const range = (/** @type {string} */ key) =>
 	v.pipe(v.number(), v.minValue(RANGES[key][0]), v.maxValue(RANGES[key][1]));
@@ -565,6 +566,20 @@ export const EditsSchema = v.object({
 			cams: v.pipe(
 				v.array(v.pipe(v.string(), v.nonEmpty(), v.maxLength(64))),
 				v.maxLength(50)
+			),
+			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
+		})
+	),
+	// Les machines d'une carte Ressources, choisies depuis la carte : le nœud d'une source ou un de ses invités.
+	cardMachines: v.optional(
+		v.object({
+			desk: DeskId,
+			layout: v.picklist(['desktop', 'wide']),
+			index: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(40)),
+			machines: v.pipe(
+				v.array(v.pipe(v.string(), v.regex(MACHINE_ID))),
+				v.maxLength(MAX_MACHINES),
+				v.check((list) => new Set(list).size === list.length, 'Une machine en double')
 			),
 			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
 		})
