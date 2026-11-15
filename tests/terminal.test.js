@@ -11,12 +11,11 @@ delete process.env.PREEMDESK_READONLY;
 
 const { KEYS, MAX_INPUT, parseClientMessage, sizeOf, withCtrl } =
 	await import('#lib/terminal/protocol.js');
-const { fingerprintOf, parseSshHost, sshErrorText } = await import('#lib/terminal/ssh.server.js');
+const { SHELL_HOME, shellCommand, shellEnv } = await import('#lib/terminal/shell.server.js');
+const { machinesOf } = await import('#lib/terminal/machines.js');
 const { IDLE_MS, MAX_MS, cookieValue, isUnlocked, lock, touch, unlock, terminalAvailable } =
 	await import('#lib/terminal/unlock.server.js');
-const { handleUpgrade } = await import('#lib/terminal/socket.server.js');
-const { parseConfigText } = await import('#lib/config/parse.js');
-const { SOURCES } = await import('#lib/config/sources.js');
+const { SHELL_HINT, handleUpgrade } = await import('#lib/terminal/socket.server.js');
 
 test('terminal : seuls les messages prévus passent, bornés', () => {
 	assert.deepEqual(parseClientMessage('{"t":"d","d":"ls\\r"}'), { t: 'd', d: 'ls\r' });
@@ -53,23 +52,74 @@ test('terminal : les touches du téléphone et Ctrl', () => {
 	assert.equal(KEYS.esc, '\x1b');
 });
 
-test('terminal : empreinte au format OpenSSH, adresse et erreurs lisibles', () => {
-	assert.equal(
-		fingerprintOf(Buffer.from('abc')),
-		'SHA256:ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0'
+test('terminal : le shell local ne reçoit rien des secrets de Preemdesk', () => {
+	const env = shellEnv(
+		{
+			PATH: '/usr/bin:/bin',
+			LANG: 'fr_FR.UTF-8',
+			PREEMDESK_PASSWORD: 'secret-1',
+			PREEMDESK_TERMINAL_PASSWORD: 'secret-2',
+			PVE_TOKEN: 'secret-3',
+			HOME: '/home/node'
+		},
+		'/data/home',
+		'/bin/bash'
 	);
-	assert.deepEqual(parseSshHost('pve.lan'), { host: 'pve.lan', port: 22 });
-	assert.deepEqual(parseSshHost('192.168.1.10:2222'), { host: '192.168.1.10', port: 2222 });
-	assert.deepEqual(parseSshHost('[fd00::1]:22'), { host: 'fd00::1', port: 22 });
-	for (const bad of ['', 'ssh://pve', 'a b', 'pve:70000', 'pve:0', ':22']) {
-		assert.equal(parseSshHost(bad), null, bad);
-	}
-	assert.match(sshErrorText({ level: 'client-authentication' }), /identifiants refusés/);
-	assert.match(sshErrorText({ code: 'ECONNREFUSED' }), /refusée/);
-	assert.match(sshErrorText({ code: 'ENOENT' }), /clé privée introuvable/);
-	assert.match(sshErrorText(new Error('Cannot parse privateKey: bad passphrase')), /illisible/);
-	// Rien de ce que dit l'erreur ne passe tel quel : elle pourrait citer une clé.
-	assert.equal(sshErrorText(new Error('secret-123')), 'connexion impossible');
+	assert.equal(env.PATH, '/usr/bin:/bin');
+	assert.equal(env.LANG, 'fr_FR.UTF-8');
+	assert.equal(env.HOME, '/data/home', 'son dossier personnel, dans le volume');
+	assert.equal(env.TERM, 'xterm-256color');
+	assert.ok(
+		!Object.values(env).some((value) => value.startsWith('secret')),
+		'ni mot de passe ni clé'
+	);
+	assert.ok(SHELL_HOME.endsWith('home'));
+	// Windows ne distingue pas la casse : deux variables du même nom cassent la liste de PowerShell.
+	const windows = shellEnv(
+		{ Path: 'C:\Windows', SystemRoot: 'C:\Windows', windir: 'C:\Windows' },
+		'C:\home',
+		'powershell.exe'
+	);
+	const names = Object.keys(windows).map((name) => name.toUpperCase());
+	assert.equal(new Set(names).size, names.length);
+	// bash si l'image l'a, sinon sh ; PowerShell en développement sous Windows.
+	assert.deepEqual(
+		shellCommand('linux', () => true),
+		{ file: '/bin/bash', args: ['-l'] }
+	);
+	assert.deepEqual(
+		shellCommand('linux', () => false),
+		{ file: '/bin/sh', args: ['-l'] }
+	);
+	assert.equal(shellCommand('win32').file, 'powershell.exe');
+	// L'astuce arrive en gris, et se referme : l'invite du shell garde ses couleurs.
+	assert.ok(SHELL_HINT.startsWith('\x1b[90m') && SHELL_HINT.endsWith('\x1b[0m\r\n'));
+});
+
+test('terminal : les machines que Preemdesk connaît, en une commande à coller', () => {
+	assert.deepEqual(
+		machinesOf({
+			proxmox: { url: 'https://192.168.1.10:8006', node: 'pve', token: 'x' },
+			portainer: { url: 'https://192.168.1.20:9443', key: 'x' },
+			unraid: { url: 'http://nas.lan', key: 'x' },
+			'pve-garage': { kind: 'proxmox', url: 'https://[fd00::7]:8006', node: 'pve-02', token: 'x' },
+			// Le même hôte deux fois ne fait qu'un bouton ; un service sans machine n'en fait pas.
+			'docker-bis': { kind: 'portainer', url: 'https://192.168.1.20:9443', key: 'y' },
+			radarr: { url: 'http://192.168.1.20:7878', key: 'x' },
+			nut: { host: '192.168.1.10' }
+		}),
+		[
+			{ name: 'PVE', role: 'nœud Proxmox', command: 'ssh root@192.168.1.10' },
+			{ name: 'PORTAINER', role: 'hôte Docker', command: 'ssh root@192.168.1.20' },
+			{ name: 'UNRAID', role: 'Unraid', command: 'ssh root@nas.lan' },
+			{ name: 'PVE-02', role: 'nœud Proxmox', command: 'ssh root@fd00::7' }
+		]
+	);
+	assert.deepEqual(machinesOf(undefined), []);
+	assert.deepEqual(
+		machinesOf({ proxmox: { url: 'pas une adresse', node: 'pve', token: 'x' } }),
+		[]
+	);
 });
 
 test('terminal : le déverrouillage tombe avec l’inactivité, l’âge et le mot de passe', () => {
@@ -110,9 +160,9 @@ test('terminal : le cookie se lit dans l’en-tête brut', () => {
 	assert.equal(cookieValue(undefined, 'preemdesk_terminal'), undefined);
 });
 
-test('terminal : le WebSocket refuse une autre origine, un navigateur verrouillé, une machine inconnue', () => {
+test('terminal : le WebSocket refuse une autre origine, un navigateur verrouillé, l’extérieur', () => {
 	/** @param {Record<string, string>} headers @param {string} [url] @param {string} [peer] */
-	const knock = (headers, url = '/api/terminal/socket?target=pve', peer = '192.168.1.20') => {
+	const knock = (headers, url = '/api/terminal/socket?cols=80&rows=24', peer = '192.168.1.20') => {
 		let answer = '';
 		const socket = /** @type {any} */ ({ end: (/** @type {string} */ text) => (answer = text) });
 		const request = { url, headers, socket: { remoteAddress: peer } };
@@ -129,16 +179,15 @@ test('terminal : le WebSocket refuse une autre origine, un navigateur verrouill�
 	assert.equal(knock({ host: 'desk.lan', origin: 'http://desk.lan' }).status, '401');
 	const token = unlock();
 	const cookie = `preemdesk_terminal=${token}`;
-	assert.equal(knock({ host: 'desk.lan', origin: 'http://desk.lan', cookie }).status, '404');
-	// Derrière un proxy, l'hôte public est celui que le proxy transmet.
+	// Derrière un proxy, l'hôte public est celui que le proxy transmet : une autre origine reste dehors.
 	assert.equal(
 		knock({
 			host: 'preemdesk:3000',
 			'x-forwarded-host': 'desk.example.org',
-			origin: 'https://desk.example.org',
+			origin: 'https://ailleurs.example.org',
 			cookie
 		}).status,
-		'404'
+		'403'
 	);
 	// De l'extérieur, la porte reste fermée, même déverrouillé.
 	const lan = { host: 'desk.lan', origin: 'http://desk.lan', cookie };
@@ -146,29 +195,4 @@ test('terminal : le WebSocket refuse une autre origine, un navigateur verrouill�
 	assert.equal(knock({ ...lan, 'cf-ray': '8f00aa' }).status, '403');
 	assert.equal(knock({ ...lan, cookie: `${cookie}; preemdesk_zone=outside` }).status, '403');
 	lock(token);
-});
-
-test('terminal : une source SSH demande un identifiant, et une empreinte au bon format', () => {
-	const fingerprint = `SHA256:${'A'.repeat(43)}`;
-	/** @param {string} source */
-	const errorsOf = (source) =>
-		parseConfigText(`providers:\n  ${source}\n`, {}).errors.filter((error) =>
-			String(error.key).startsWith('providers')
-		);
-	assert.deepEqual(
-		errorsOf(
-			`ssh: { host: "pve.lan:22", user: root, keyFile: ssh/id_ed25519, fingerprint: "${fingerprint}" }`
-		),
-		[]
-	);
-	assert.deepEqual(errorsOf('pve-ssh: { kind: ssh, host: pve.lan, user: root, password: x }'), []);
-	assert.ok(errorsOf('ssh: { host: pve.lan, user: root }').length, 'sans clé ni mot de passe');
-	assert.ok(errorsOf('ssh: { host: "ssh://pve", user: root, password: x }').length);
-	assert.ok(errorsOf('ssh: { host: pve.lan, user: root, password: x, fingerprint: md5 }').length);
-	// La page de réglages la connaît, avec des champs en camelCase comme le YAML.
-	const ssh = SOURCES.find((source) => source.id === 'ssh');
-	assert.deepEqual(
-		ssh?.fields.map((field) => field.key),
-		['host', 'user', 'keyFile', 'passphrase', 'password', 'fingerprint']
-	);
 });

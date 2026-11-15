@@ -335,39 +335,9 @@ const PROVIDER_SCHEMAS = {
 		ups: v.optional(v.pipe(v.string(), v.nonEmpty())),
 		href: v.optional(Http),
 		severity: Severity
-	}),
-	// Une machine du terminal, par SSH : une clé privée (un chemin) ou un mot de passe, et l'empreinte
-	// de la machine, validée depuis les réglages. Sans elle, aucun shell ne s'ouvre.
-	ssh: v.object({
-			host: v.pipe(
-				v.string(),
-				v.regex(
-					/^(\[[^\]]+\]|[^:\s/[\]]+)(:\d{1,5})?$/,
-					'attendu un hôte, ou hôte:port (22 par défaut), sans ssh://'
-				)
-			),
-			user: v.pipe(v.string(), v.nonEmpty('attendu un utilisateur')),
-			keyFile: v.optional(v.pipe(v.string(), v.nonEmpty())),
-			passphrase: v.optional(Secret),
-			password: v.optional(Secret),
-			fingerprint: v.optional(
-				v.pipe(
-					v.string(),
-					v.regex(/^SHA256:[A-Za-z0-9+/]{43}$/, 'attendu une empreinte SHA256:…, donnée par TESTER')
-				)
-			)
-		})
+	})
 };
 
-/**
- * Les sources SSH sans identifiant : une clé privée ou un mot de passe est attendu (vérifié ici, les
- * schémas de `PROVIDER_SCHEMAS` restant de simples objets).
- * @param {Record<string, any>} providers
- */
-const sshWithoutLogin = (providers) =>
-	Object.entries(providers).filter(
-		([name, config]) => (config?.kind ?? name) === 'ssh' && !config.keyFile && !config.password
-	);
 /** Sous le nom d'un service, `kind` est facultatif et ne peut être que lui. */
 const NAMED_PROVIDERS = Object.fromEntries(
 	Object.entries(PROVIDER_SCHEMAS).map(([kind, schema]) => [
@@ -414,11 +384,6 @@ export const ConfigSchema = v.object({
 			v.check(
 				(providers) => Object.keys(providers).every((name) => SOURCE_NAME.test(name)),
 				'nom de source invalide : minuscules, chiffres et tirets, 32 caractères au plus'
-			),
-			v.check(
-				(providers) => sshWithoutLogin(providers).length === 0,
-				(issue) =>
-					`source ${sshWithoutLogin(/** @type {any} */ (issue.input))[0]?.[0]} : attendu une clé privée (keyFile) ou un mot de passe (password)`
 			)
 		),
 		{}
@@ -514,8 +479,7 @@ export const SourceEditSchema = v.object({
 	remove: v.optional(v.boolean()),
 	values: v.optional(
 		v.record(
-			// Le nom d'un champ, en camelCase comme dans le YAML (`keyFile`).
-			v.pipe(v.string(), v.regex(/^[a-z][a-zA-Z]{0,31}$/)),
+			v.pipe(v.string(), v.regex(/^[a-z]{1,32}$/)),
 			v.union([FormText, v.boolean(), v.pipe(v.array(FormText), v.maxLength(100))])
 		),
 		{}

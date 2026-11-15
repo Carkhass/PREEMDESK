@@ -1,24 +1,23 @@
 import { error, json } from '@sveltejs/kit';
 import { checkPassword } from '#lib/auth/session.server.js';
-import { readTerminalPassword } from '#lib/config/load.server.js';
+import { getConfig, readTerminalPassword } from '#lib/config/load.server.js';
 import { announce } from '#lib/providers/events.server.js';
 import { closeShells } from '#lib/terminal/socket.server.js';
-import { parseSshHost } from '#lib/terminal/ssh.server.js';
+import { machinesOf } from '#lib/terminal/machines.js';
 import {
 	IDLE_MS,
 	MAX_MS,
 	UNLOCK_COOKIE,
 	isUnlocked,
 	lock,
-	sshTargets,
 	terminalAvailable,
 	unlock,
 	unlockThrottle
 } from '#lib/terminal/unlock.server.js';
 
 /**
- * Le verrou du terminal. GET : peut-il s'ouvrir, l'est-il pour ce navigateur, et vers quelles
- * machines (seulement une fois ouvert). POST : UNLOCK. DELETE : LOCK.
+ * Le verrou du terminal. GET : peut-il s'ouvrir, l'est-il pour ce navigateur, et les machines que
+ * Preemdesk connaît, à proposer sous le shell (seulement une fois ouvert). POST : UNLOCK. DELETE : LOCK.
  */
 
 /**
@@ -58,14 +57,7 @@ export function GET({ cookies }) {
 		available,
 		unlocked,
 		idleMinutes: IDLE_MS / 60000,
-		targets: unlocked
-			? sshTargets().map(({ name, config }) => ({
-					name,
-					host: parseSshHost(String(config.host ?? ''))?.host ?? '',
-					user: config.user,
-					ready: !!config.fingerprint
-				}))
-			: []
+		machines: unlocked ? machinesOf(getConfig().config.providers) : []
 	});
 }
 

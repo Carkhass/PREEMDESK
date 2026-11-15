@@ -2,7 +2,6 @@ import { request } from './http.server.js';
 import { jellyfinHeaders } from './jellyfin.js';
 import { splitLogin } from './json.js';
 import { readNut } from './nut.server.js';
-import { probeSsh } from '#lib/terminal/ssh.server.js';
 
 const PROBE_TIMEOUT_MS = 6000;
 
@@ -172,11 +171,10 @@ async function probeNut(values) {
 /**
  * @param {string} id
  * @param {Record<string, unknown>} values Valeurs réelles, secrets compris.
- * @returns {Promise<{ ok: boolean, message: string, suggest?: { field: string, value: string, label: string } }>}
+ * @returns {Promise<{ ok: boolean, message: string }>}
  */
 export async function probeSource(id, values) {
 	if (id === 'nut') return probeNut(values);
-	if (id === 'ssh') return probeSsh(/** @type {any} */ (values));
 	const build = PROBES[id];
 	if (!build) return { ok: false, message: 'source inconnue' };
 	try {

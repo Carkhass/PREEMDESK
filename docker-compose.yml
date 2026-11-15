@@ -10,8 +10,8 @@
 #   PREEMDESK_TERMINAL_PASSWORD  celui du terminal ; sans lui, le terminal reste un journal
 #
 # Le dossier des données contient `preemdesk.yaml` et `.env` (à partir de config/preemdesk.example.yaml et .env.example),
-# puis les notes, les fonds d'écran, l'historique que Preemdesk garde (history/) et les clés SSH du terminal
-# (ssh/, en 600). Il doit être inscriptible par l'utilisateur 1000 du conteneur :
+# puis les notes, les fonds d'écran, l'historique que Preemdesk garde (history/) et le dossier personnel du
+# shell du terminal (home/ : clés SSH, known_hosts). Il doit être inscriptible par l'utilisateur 1000 du conteneur :
 #   mkdir -p data && chown -R 1000:1000 data
 #
 # Preemdesk n'a pas de mot de passe général : ne l'exposer que sur le réseau local, ou derrière une authentification.

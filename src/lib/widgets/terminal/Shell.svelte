@@ -5,16 +5,17 @@
 	import { KEYS, SOCKET_PATH, withCtrl } from '#lib/terminal/protocol.js';
 
 	/**
-	 * Le shell d'une machine, dans la carte Terminal déverrouillée : xterm.js d'un côté, le WebSocket du
-	 * serveur de l'autre, qui tient la session SSH. Ce composant et xterm.js ne se chargent qu'au premier
-	 * passage en SHELL : une carte restée en journal ne coûte rien de plus.
+	 * Le shell de Preemdesk, dans la carte Terminal déverrouillée : xterm.js d'un côté, le WebSocket du
+	 * serveur de l'autre, qui tient le pseudo-terminal. Ce composant et xterm.js ne se chargent qu'au
+	 * déverrouillage : une carte restée en journal ne coûte rien de plus. Sous le shell, les machines que
+	 * Preemdesk connaît : un clic colle leur commande, sans la lancer.
 	 * @type {{
-	 *   target: string,
+	 *   machines: { name: string, role: string, command: string }[],
 	 *   onlocked: () => void,
 	 *   onexit: () => void
 	 * }}
 	 */
-	let { target, onlocked, onexit } = $props();
+	let { machines, onlocked, onexit } = $props();
 
 	/** @type {HTMLElement | undefined} */
 	let screen = $state();
@@ -101,7 +102,6 @@
 
 		const url = new URL(SOCKET_PATH, location.href);
 		url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-		url.searchParams.set('target', target);
 		url.searchParams.set('cols', String(term.cols));
 		url.searchParams.set('rows', String(term.rows));
 		const ws = new WebSocket(url);
@@ -122,7 +122,15 @@
 				term.write(new Uint8Array(event.data));
 				return;
 			}
-			const message = JSON.parse(event.data);
+			/** @type {any} */
+			let message;
+			try {
+				message = JSON.parse(event.data);
+			} catch {
+				// Pas un avis : du texte du shell, affiché plutôt que perdu.
+				term.write(event.data);
+				return;
+			}
 			if (message.t === 'ready') {
 				opened = true;
 				phase = 'ready';
@@ -175,19 +183,32 @@
 </script>
 
 <div class="shell">
-	<div bind:this={screen} class="screen font-mono" aria-label="Shell de {target}"></div>
+	<div bind:this={screen} class="screen font-mono" aria-label="Shell de Preemdesk"></div>
 	{#if phase !== 'ready'}
 		<div class="phase font-mono" role="status">
 			{#if phase === 'connecting'}
-				<span>connexion à {target}…</span>
+				<span>ouverture du shell…</span>
 			{:else}
 				<span class:bad={phase === 'error'}
-					>{phase === 'closed'
-						? `session fermée sur ${target}`
-						: note || 'connexion impossible'}</span
+					>{phase === 'closed' ? 'session fermée' : note || 'shell indisponible'}</span
 				>
 				<button type="button" class="cw-card-action" onclick={() => attempt++}>RECONNECTER</button>
 			{/if}
+		</div>
+	{/if}
+	{#if machines.length}
+		<!-- Un clic colle la commande sans la lancer : on corrige le compte si besoin, puis Entrée. -->
+		<div class="machines" role="group" aria-label="Machines connues">
+			{#each machines as machine (machine.command)}
+				<button
+					type="button"
+					class="cw-card-action"
+					disabled={phase !== 'ready'}
+					aria-label="Coller {machine.command} ({machine.role} {machine.name}), sans le lancer"
+					title="{machine.command} · {machine.role}"
+					onclick={() => sendKeys(machine.command)}>{machine.name}</button
+				>
+			{/each}
 		</div>
 	{/if}
 	<!-- Au doigt, les touches qu'un clavier de téléphone n'a pas. -->
@@ -243,6 +264,11 @@
 	.bad {
 		color: var(--color-red);
 	}
+	.machines {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem;
+	}
 	.bar {
 		display: none;
 		flex-wrap: wrap;
@@ -252,7 +278,8 @@
 		.bar {
 			display: flex;
 		}
-		.bar button {
+		.bar button,
+		.machines button {
 			min-width: 44px;
 			min-height: 44px;
 		}

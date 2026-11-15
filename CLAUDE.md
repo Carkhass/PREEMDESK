@@ -39,7 +39,7 @@ est dans `docs/maquette/` : c'est la **référence visuelle**, pas du code à co
   polling par widget (intervalle configurable) avec cache serveur. Le shell du terminal passe par un **WebSocket**, que
   SvelteKit ne sert pas : `server.js` (production) et un plugin de `vite.config.js` (dev) le confient à `src/lib/terminal`.
 - Déploiement : image Docker (`node:22-alpine`, `node server.js`), `docker-compose.yml`, derrière Caddy. Le YAML, `.env`, les
-  notes, les fonds, l'historique et les clés SSH du terminal vivent dans le volume `/data`, jamais dans l'image (`.dockerignore`).
+  notes, les fonds, l'historique et le dossier personnel du shell (`home/`) vivent dans le volume `/data`, jamais dans l'image (`.dockerignore`).
 
 ## Arborescence visée
 
@@ -54,7 +54,7 @@ src/
     theme/         # thèmes, fonds (oled/crt/neon/retro), tokens
     fx/            # glitch, decode, marquee, recherche
     history/       # historique tenu par Preemdesk (Unraid), relevé en fond, gardé dans /data/history
-    terminal/      # shell SSH : protocole, verrou (UNLOCK), connexion ssh2, WebSocket
+    terminal/      # shell local : protocole, verrou (UNLOCK), pseudo-terminal, machines connues, WebSocket
     zones.js       # d'où vient une visite : réseau local (tout) ou extérieur (un affichage)
     ui/            # cadre commun, en-tête, panneau de réglages
   routes/
@@ -103,7 +103,7 @@ docs/
 | `topology` (scène isométrique : machines, fiche, ce qui tombe avec elles) | graphe commun + Proxmox, statuts (`docs/flux.md`) |
 | `plex-now` (s'adapte au nombre de flux simultanés ; « LECTURE » quand plusieurs lecteurs) | Tautulli `get_activity`, Jellyfin `/Sessions` et journal d'activité |
 | `cameras` | Frigate `/api/<cam>/latest.jpg`, événements |
-| `terminal` (journal qui défile ; déverrouillé, un shell SSH) | flux d'événements agrégés (SSE) ; sources `kind: ssh` par WebSocket |
+| `terminal` (journal qui défile ; déverrouillé, le shell de Preemdesk) | flux d'événements agrégés (SSE) ; pseudo-terminal par WebSocket |
 | `alerts` | règles (ex. torrents bloqués > N jours, service down, disque > X %) |
 | `network` (ICE : tunnel, cert, DNS, pare-feu, VPN) | Cloudflare API ; filtres DNS additionnés : AdGuard `/control/stats`, Pi-hole 6 `/api/stats/summary` |
 | `calendar` | Sonarr/Radarr `calendar` |
@@ -187,19 +187,18 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   fenêtre en iframe posée sous l'en-tête (`ServiceFrame`), avec un champ d'adresse ; un nouvel onglet reste possible par son bouton, Ctrl ou le clic du milieu. Un navigateur
   ne signale pas une iframe refusée : `canFrame` écarte le http sous https, `frame: false` exclut un service, le reste se règle dans
   le reverse proxy (`X-Frame-Options`, `frame-ancestors`). Connexions et cookies : seulement sur le même domaine, en https.
-- **P4, à faire** — Vrai terminal (fait, V1 : xterm.js ; SSH côté serveur par `ssh2` ; WebSocket, par `server.js` autour
-  d'adapter-node, SvelteKit n'en servant pas). La carte TERMINAL reste le journal qui défile, LOCKED : UNLOCK demande un mot
-  de passe dédié (`PREEMDESK_TERMINAL_PASSWORD` dans `.env` ; sans lui, pas d'UNLOCK) et la carte devient le shell, pour ce
-  navigateur seul, refermé par LOCK, 15 min sans frappe, 8 h au plus, un nouveau mot de passe ou `PREEMDESK_READONLY`. Les
-  cibles sont des sources `kind: ssh` (clé privée dans `/data`, ou mot de passe dans `.env`) : TESTER, dans les réglages,
-  lit d'abord l'empreinte de la machine sans s'identifier, VALIDER la recopie ; sans elle, ou si elle change, aucun shell.
-  La machine se choisit depuis le titre (SHELL // PVE ▾), le choix reste à ce navigateur. Le journal trace chaque
-  déverrouillage, refus et session. Shell seul : une vue des journaux deviendrait un enfer avec beaucoup de services.
-  Décidé, à faire : SHELL devient le shell local du conteneur (client OpenSSH dans l'image, dossier personnel dans
-  `/data/home` pour les clés, `known_hosts`, `~/.ssh/config` et l'historique), on y tape soi-même `ssh root@pve` ; les
-  sources SSH disparaissent. L'invite : une ligne d'aide grise à l'ouverture (« ssh root@ip, ou choisis une machine
-  ci-dessous »), et les machines que Preemdesk connaît déjà (Proxmox, hôte Docker, Unraid) en boutons sous le shell, dont
-  la commande se colle sans être lancée ; les consoles en contexte suivront le même chemin.
+- **P4, à faire** — Vrai terminal (fait : xterm.js ; un pseudo-terminal côté serveur, `@homebridge/node-pty-prebuilt-multiarch`,
+  livré compilé pour Alpine, ARM et Windows ; WebSocket, par `server.js` autour d'adapter-node, SvelteKit n'en servant pas).
+  La carte TERMINAL reste le journal qui défile, LOCKED : UNLOCK demande un mot de passe dédié (`PREEMDESK_TERMINAL_PASSWORD`
+  dans `.env` ; sans lui, pas d'UNLOCK) et la carte devient SHELL // PREEMDESK, pour ce navigateur seul, refermé par LOCK,
+  15 min sans frappe, 8 h au plus, un nouveau mot de passe ou `PREEMDESK_READONLY`. C'est le shell de la machine où tourne
+  Preemdesk (bash et OpenSSH dans l'image ; PowerShell en dev sous Windows) : on y tape soi-même `ssh root@…`, OpenSSH
+  gère les empreintes. Son dossier personnel vit dans `/data/home` (clés, `known_hosts`, `~/.ssh/config`, historique) ;
+  il ne reçoit aucune variable de Preemdesk, mais lit `/data` comme Preemdesk : déverrouiller, c'est être administrateur.
+  Une ligne d'aide grise ouvre chaque session ; sous le shell, les machines que Preemdesk connaît (nœuds Proxmox, hôtes
+  Docker de Portainer, Unraid, par l'hôte de leur adresse) en boutons qui collent `ssh root@hôte` sans le lancer. Le journal
+  trace chaque déverrouillage, refus et session. Shell seul : une vue des journaux deviendrait un enfer avec beaucoup de
+  services. Les consoles en contexte suivront le chemin des boutons.
   À voir plus tard : une double authentification (TOTP) au déverrouillage ; une session qui survit au rechargement (tmux).
   Animation des socles et tuiles de la carte service qui semble un peu saccadée (fait : les textes défilants se
   remesurent une fois le socle posé, pas à chaque image, et la mesure d'une tuile glisse au pas du socle).
@@ -222,7 +221,9 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   logos pour les services, plus vite reconnaissables que des initiales.
 - **P5** — Publication : i18n (FR/EN), README avec captures (dont `docs/sondes.md` et ses alternatives), licence, image Docker publique.
   Le guide d'utilisation part de `docs/guide.md` (brouillon tenu à jour : installation, secrets, zones, terminal, et la
-  liste des **fonctions pratiques**, qui servira au README). Il devra expliquer comment relier la carte Notes à Obsidian ou un outil semblable (`notes.dir`, coffre monté dans le conteneur),
+  liste des **fonctions pratiques**, qui servira au README). À faire avant de publier : une passe sur tout le projet
+  (code, CLAUDE.md, design system, key-docs) pour retrouver les fonctions pratiques oubliées dans cette liste, celles
+  d'avant la convention surtout. Il devra expliquer comment relier la carte Notes à Obsidian ou un outil semblable (`notes.dir`, coffre monté dans le conteneur),
   et la règle des cartes : une carte à source unique se pose une fois par source (deux hyperviseurs, jamais deux fois le
   même), une carte qui réunit ses sources une seule fois par desk (voir `docs/design-system.md`, Mode édition).
   Revoir aussi le nom et le vocabulaire (« preem », « choom », « netrunner » viennent de l'univers Cyberpunk) : aucun lien suggéré avec le jeu.

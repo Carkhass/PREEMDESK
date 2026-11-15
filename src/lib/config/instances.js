@@ -35,8 +35,7 @@ export const KINDS = /** @type {const} */ ([
 	'portainer',
 	'frigate',
 	'caddy',
-	'nut',
-	'ssh'
+	'nut'
 ]);
 
 /**

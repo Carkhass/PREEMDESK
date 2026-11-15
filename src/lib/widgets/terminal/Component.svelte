@@ -51,16 +51,16 @@
 
 	/**
 	 * Le verrou. Le terminal reste un journal, LOCKED ; UNLOCK, avec le mot de passe du terminal,
-	 * ouvre le shell pour ce navigateur seul. Sans mot de passe dans `.env`, ou en kiosque, rien de tout
-	 * ça ne s'affiche.
+	 * ouvre le shell de Preemdesk pour ce navigateur seul. Sans mot de passe dans `.env`, en kiosque ou
+	 * de l'extérieur, rien de tout ça ne s'affiche.
 	 * @type {{
 	 *   available: boolean,
 	 *   unlocked: boolean,
 	 *   idleMinutes: number,
-	 *   targets: { name: string, host: string, user: string, ready: boolean }[]
+	 *   machines: { name: string, role: string, command: string }[]
 	 * }}
 	 */
-	let access = $state({ available: false, unlocked: false, idleMinutes: 15, targets: [] });
+	let access = $state({ available: false, unlocked: false, idleMinutes: 15, machines: [] });
 	let password = $state('');
 	let unlockMessage = $state('');
 	let busy = $state(false);
@@ -68,14 +68,6 @@
 	/** @type {HTMLElement | undefined} */
 	let card = $state();
 
-	/** La machine choisie, gardée par ce navigateur : un choix de passage, pas un réglage. */
-	const TARGET_KEY = 'preemdesk.terminal.target';
-	let chosenTarget = $state('');
-	const target = $derived(
-		access.targets.find((item) => item.name === chosenTarget && item.ready) ??
-			access.targets.find((item) => item.ready) ??
-			access.targets[0]
-	);
 	/** Déverrouillé, le terminal devient le shell ; LOCK le rend au journal. */
 	const shellView = $derived(access.unlocked);
 
@@ -93,11 +85,6 @@
 	}
 
 	onMount(() => {
-		try {
-			chosenTarget = localStorage.getItem(TARGET_KEY) ?? '';
-		} catch {
-			chosenTarget = '';
-		}
 		if (source !== 'mock' && !kiosk) readAccess();
 	});
 
@@ -154,57 +141,17 @@
 		await glitch();
 	}
 
-	/** @param {string} name */
-	function chooseTarget(name) {
-		chosenTarget = name;
-		try {
-			localStorage.setItem(TARGET_KEY, name);
-		} catch {
-			// Navigation privée : le choix vaut pour cette page.
-		}
-		document.getElementById(`${uid}-target`)?.hidePopover();
-		glitch();
-	}
-
 	/** Maj+Échap, depuis le shell : la main revient à l'en-tête de la carte, sur LOCK. */
 	function leaveShell() {
 		document.getElementById(`${uid}-lock`)?.focus();
 	}
 </script>
 
-{#snippet targetMenu(/** @type {string} */ id, /** @type {HTMLElement | undefined} */ anchor)}
-	<div
-		{id}
-		popover
-		class="menu font-mono"
-		role="group"
-		aria-label="Machine du shell"
-		ontoggle={(event) => place(/** @type {HTMLElement} */ (event.currentTarget), anchor)}
-	>
-		<p class="cw-label m-0">Machine du shell</p>
-		{#each access.targets as item (item.name)}
-			<button
-				type="button"
-				class="target"
-				aria-pressed={item.name === target?.name}
-				disabled={!item.ready}
-				title={item.ready ? undefined : 'Empreinte à valider dans les réglages'}
-				onclick={() => chooseTarget(item.name)}
-			>
-				<span>{item.name}</span>
-				<small>{item.ready ? `${item.user}@${item.host}` : 'empreinte à valider'}</small>
-			</button>
-		{/each}
-	</div>
-{/snippet}
-
 <div bind:this={card} class="contents">
 	<Panel
 		tag={shellView ? 'SHELL' : `TERMINAL // ${linkState}`}
 		tagColor={!shellView && linkState === 'COUPÉ' ? 'var(--color-red)' : undefined}
-		source={shellView ? target?.name : undefined}
-		sourceMenu={shellView && access.targets.length > 1 ? targetMenu : undefined}
-		sourceLabel="Machine du shell : {target?.name}. En choisir une autre"
+		source={shellView ? 'PREEMDESK' : undefined}
 		{status}
 		hasData={!!data}
 	>
@@ -242,7 +189,8 @@
 						class="cw-card-action lock"
 						popovertarget="{uid}-unlock"
 						aria-label="LOCKED : déverrouiller le terminal"
-						title="Terminal verrouillé : UNLOCK ouvre un shell vers tes machines">LOCKED ▾</button
+						title="Terminal verrouillé : UNLOCK ouvre le shell de Preemdesk, d’où joindre tes machines"
+						>LOCKED ▾</button
 					>
 					<form
 						id="{uid}-unlock"
@@ -281,26 +229,12 @@
 			{#if !shellView}<span class="font-mono text-[.7rem] text-label">{data.host}</span>{/if}
 		{/snippet}
 
-		{#if shellView && target?.ready}
+		{#if shellView}
 			<div class="view">
-				{#key target.name}
-					{#await import('./Shell.svelte') then { default: Shell }}
-						<Shell target={target.name} onlocked={locked} onexit={leaveShell} />
-					{/await}
-				{/key}
+				{#await import('./Shell.svelte') then { default: Shell }}
+					<Shell machines={access.machines} onlocked={locked} onexit={leaveShell} />
+				{/await}
 			</div>
-		{:else if shellView}
-			<!-- Le chemin exact, lien compris : une machine s'ajoute comme une API, pas ailleurs. -->
-			<p class="empty font-mono">
-				{#if access.targets.length}
-					Aucune machine à l’empreinte validée. Dans
-					<a href="/settings">Réglages › API</a>, ouvre ta source Terminal (SSH) : TESTER, puis
-					VALIDER CETTE EMPREINTE, puis ENREGISTRER.
-				{:else}
-					Aucune machine pour l’instant. Dans <a href="/settings">Réglages › API</a> : + AJOUTER UNE API,
-					choisis Terminal (SSH), puis TESTER, VALIDER CETTE EMPREINTE et ENREGISTRER.
-				{/if}
-			</p>
 		{/if}
 
 		<div
@@ -333,16 +267,6 @@
 	}
 	.hidden {
 		display: none !important;
-	}
-	.empty {
-		margin: 0;
-		color: var(--color-label);
-		font-size: 0.74rem;
-		line-height: 1.6;
-		overflow-wrap: anywhere;
-	}
-	.empty a {
-		color: var(--sec);
 	}
 	/* LOCKED se lit comme un état, pas comme une commande parmi d'autres. */
 	.lock {
@@ -397,35 +321,7 @@
 		color: var(--color-label);
 		font-size: 0.65rem;
 	}
-	.target {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 0.75rem;
-		min-height: 1.9rem;
-		padding: 0 0.4rem;
-		border: 1px solid transparent;
-		background: none;
-		color: inherit;
-		font: inherit;
-		text-align: left;
-		cursor: pointer;
-	}
-	.target[aria-pressed='true'] {
-		border-color: var(--acc);
-		color: var(--color-bright);
-	}
-	.target:disabled {
-		color: var(--color-label);
-		cursor: not-allowed;
-	}
-	.target small {
-		color: var(--color-label);
-		font-size: 0.65rem;
-		overflow-wrap: anywhere;
-	}
 	@media (pointer: coarse) {
-		.target,
 		.field input {
 			min-height: 44px;
 		}

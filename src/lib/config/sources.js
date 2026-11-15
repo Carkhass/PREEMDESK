@@ -229,44 +229,6 @@ export const SOURCES = [
 		]
 	},
 	{
-		id: 'ssh',
-		name: 'Terminal (SSH)',
-		group: 'Terminal',
-		help: "Une machine que le terminal ouvre en shell, une fois déverrouillé (PREEMDESK_TERMINAL_PASSWORD dans .env). Une clé privée rangée à côté de la config, ou un mot de passe. TESTER donne d'abord l'empreinte de la machine : compare-la avec ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub sur la machine, puis valide-la.",
-		fields: [
-			{
-				key: 'host',
-				label: 'Machine',
-				kind: 'text',
-				required: true,
-				placeholder: '192.168.1.10 ou pve.lan:22'
-			},
-			{ key: 'user', label: 'Utilisateur', kind: 'text', required: true, placeholder: 'root' },
-			{
-				key: 'keyFile',
-				label: 'Clé privée',
-				kind: 'text',
-				placeholder: 'ssh/id_ed25519',
-				help: 'Son chemin, à côté de la config : ssh/id_ed25519 vise /data/ssh/id_ed25519 en Docker.'
-			},
-			{ key: 'passphrase', label: 'Phrase de passe de la clé', kind: 'secret', env: 'SSH_PASSPHRASE' },
-			{
-				key: 'password',
-				label: 'Mot de passe',
-				kind: 'secret',
-				env: 'SSH_PASSWORD',
-				help: 'Sans clé privée seulement.'
-			},
-			{
-				key: 'fingerprint',
-				label: 'Empreinte validée',
-				kind: 'text',
-				placeholder: 'SHA256:…',
-				help: 'Donnée par TESTER. Sans elle, aucun shell ne s’ouvre ; si elle change, la connexion est refusée.'
-			}
-		]
-	},
-	{
 		id: 'frigate',
 		name: 'Frigate',
 		group: 'Maison',

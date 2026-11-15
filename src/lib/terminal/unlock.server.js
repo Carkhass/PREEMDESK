@@ -1,6 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { getConfig, isReadOnly, readTerminalPassword } from '#lib/config/load.server.js';
-import { providerInstances } from '#lib/config/instances.js';
+import { isReadOnly, readTerminalPassword } from '#lib/config/load.server.js';
 import { createThrottle } from '#lib/auth/session.server.js';
 
 /**
@@ -31,19 +30,6 @@ function store() {
 
 /** Le terminal peut-il s'ouvrir : un mot de passe à lui, et l'écriture permise. */
 export const terminalAvailable = () => !!readTerminalPassword() && !isReadOnly();
-
-/**
- * Les machines du terminal : les sources `kind: ssh`, dans l'ordre du fichier.
- * @returns {{ name: string, config: import('./ssh.server.js').SshTarget }[]}
- */
-export function sshTargets() {
-	return providerInstances(getConfig().config.providers)
-		.filter((instance) => instance.kind === 'ssh')
-		.map(({ name, config }) => ({
-			name,
-			config: /** @type {import('./ssh.server.js').SshTarget} */ (config)
-		}));
-}
 
 /**
  * Un nouveau déverrouillage, après vérification du mot de passe par l'appelant.

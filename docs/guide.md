@@ -10,6 +10,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Zones : réseau local et extérieur.** Une seule installation, deux visages : tout depuis chez soi, un simple
   affichage depuis l'extérieur (voir [Zones](#zones--réseau-local-et-extérieur)). `?zone=outside` montre la page comme
   l'extérieur la voit, `?zone=lan` revient.
+- **Terminal :** le journal en direct devient, après UNLOCK et son mot de passe à lui, le shell de Preemdesk ; tes
+  machines connues y sont à un clic, la commande collée sans être lancée (voir [Le terminal](#le-terminal)).
 - **Aucune clé au navigateur.** Toutes les API sont appelées par le serveur ; la page de réglages dit seulement si une clé
   est définie, jamais sa valeur.
 - **Un fichier de config, rechargé à chaud.** `preemdesk.yaml` reste la source de vérité ; ce qu'on règle dans l'interface
@@ -44,7 +46,7 @@ L'image ne contient rien de propre à une installation. Tout vit dans le dossier
 | `notes/` | Les notes de la carte Notes (ou un autre dossier, `notes.dir`) |
 | `wallpapers/` | Les fonds ajoutés depuis les réglages |
 | `history/` | L'historique que Preemdesk garde lui-même (Unraid) |
-| `ssh/` | Les clés du terminal |
+| `home/` | Le dossier personnel du shell du terminal : clés SSH, `known_hosts`, historique |
 
 Le dossier doit être inscriptible par l'utilisateur 1000 du conteneur : `chown -R 1000:1000 data`.
 
@@ -105,5 +107,22 @@ Par défaut, la carte Terminal est un journal qui défile : ce qui se passe dans
 navigateur seul. LOCK le referme, comme 15 minutes sans rien taper. Le journal note chaque déverrouillage, chaque refus
 et chaque session. Le terminal n'existe que depuis le réseau local.
 
-Le shell évolue : il deviendra le shell de Preemdesk lui-même, d'où l'on tape `ssh root@192.168.1.10` vers ses
-machines, avec les machines connues proposées en un clic. Cette partie de la notice suivra.
+C'est le shell de Preemdesk lui-même (de son conteneur, en Docker). On y joint ses machines comme partout :
+
+```bash
+ssh root@192.168.1.10
+```
+
+Sous le shell, les machines que Preemdesk connaît déjà (nœuds Proxmox, hôte Docker de Portainer, Unraid) ont chacune un
+bouton : un clic colle la commande sans la lancer, on corrige le compte si besoin, puis Entrée. Pour ne plus taper de
+mot de passe, une clé, une fois, depuis ce shell :
+
+```bash
+ssh-keygen -t ed25519
+ssh-copy-id root@192.168.1.10
+```
+
+Clés, `known_hosts`, `~/.ssh/config` (pour des alias comme `ssh pve`) et historique vivent dans `data/home/` : ils
+survivent aux mises à jour. Le shell ne reçoit aucune variable de Preemdesk, mais il lit son dossier de données, `.env`
+compris : déverrouiller le terminal, c'est en être l'administrateur. Un mot de passe long, donc, et jamais d'exposition
+sans authentification devant.

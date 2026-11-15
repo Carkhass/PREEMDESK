@@ -4,12 +4,7 @@ import { invalidateAll } from '$app/navigation';
  * Envoie un formulaire de réglages et traduit la réponse.
  * @param {string} url
  * @param {unknown} body
- * @returns {Promise<{
- *   ok: boolean,
- *   message?: string,
- *   errors?: { field: string, message: string }[],
- *   suggest?: { field: string, value: string, label: string }
- * }>} `suggest` : une valeur que le test propose de reprendre (l'empreinte d'une machine SSH).
+ * @returns {Promise<{ ok: boolean, message?: string, errors?: { field: string, message: string }[] }>}
  */
 export async function send(url, body) {
 	const response = await fetch(url, {

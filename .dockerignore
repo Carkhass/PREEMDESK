@@ -8,6 +8,7 @@ config/*.tmp
 config/wallpapers/
 config/notes/
 config/history/
+config/home/
 docs/
 notes.md
 notes.md.bak

@@ -21,11 +21,6 @@
 	let tone = $state(/** @type {'ok' | 'bad' | ''} */ (''));
 	let busy = $state(false);
 	let confirming = $state(false);
-	/**
-	 * Ce que le test propose de reprendre dans un champ : l'empreinte d'une machine SSH, à valider.
-	 * @type {{ field: string, value: string, label: string } | null}
-	 */
-	let suggest = $state(null);
 
 	const values = () => sourceValues(source, form);
 	/** La source visée : son nom sous `providers`, et son service. */
@@ -51,7 +46,6 @@
 		say('Essai en cours…', 'ok');
 		const result = await send('/api/settings/test', { ...target(), values: values() });
 		busy = false;
-		suggest = result.suggest ?? null;
 		if (result.errors?.length) showErrors(result.errors);
 		else say(result.message ?? (result.ok ? 'Connecté.' : 'Échec.'), result.ok ? 'ok' : 'bad');
 	}
@@ -98,18 +92,6 @@
 	<div class="foot">
 		<div class="cw-chain">
 			<button type="button" class="cmd cw-chain-item" disabled={busy} onclick={test}>TESTER</button>
-			{#if suggest}
-				{@const { field, value, label } = suggest}
-				<button
-					type="button"
-					class="cmd cw-chain-item"
-					onclick={() => {
-						form[field] = value;
-						suggest = null;
-						say('Reprise dans le formulaire : ENREGISTRER pour la garder, puis TESTER.', 'ok');
-					}}>{label}</button
-				>
-			{/if}
 			<button type="submit" class="cmd save cw-chain-item" disabled={busy}>ENREGISTRER</button>
 		</div>
 		<div class="cw-chain ml-auto">

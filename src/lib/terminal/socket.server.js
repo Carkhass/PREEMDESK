@@ -1,15 +1,23 @@
 import { WebSocketServer } from 'ws';
 import { announce } from '#lib/providers/events.server.js';
 import { SOCKET_PATH, parseClientMessage, sizeOf } from './protocol.js';
-import { openShell } from './ssh.server.js';
-import { UNLOCK_COOKIE, cookieValue, isUnlocked, sshTargets, touch } from './unlock.server.js';
+import { openLocalShell } from './shell.server.js';
+import { UNLOCK_COOKIE, cookieValue, isUnlocked, touch } from './unlock.server.js';
 import { PREVIEW_COOKIE, visitZone } from '#lib/zones.server.js';
 
 /**
  * Le shell du terminal, par WebSocket : SvelteKit n'en sert pas, le serveur HTTP (`server.js` en
  * production, un plugin Vite en développement) passe ici les demandes de `SOCKET_PATH`. Une session
- * n'ouvre que si le navigateur a déverrouillé le terminal, depuis cette page, vers une machine connue.
+ * n'ouvre que si le navigateur a déverrouillé le terminal, depuis cette page et le réseau local.
  */
+
+/**
+ * La première ligne d'une session, en gris : comment joindre une machine, et comment rendre la main.
+ * Envoyée avant tout ce que dit le shell, elle ne se mêle jamais à son invite.
+ */
+export const SHELL_HINT =
+	'\x1b[90mAstuce : ssh root@ip pour joindre une machine ; les boutons sous le shell collent celles que ' +
+	'Preemdesk connaît, sans rien lancer. Maj+Échap rend la main à la page.\x1b[0m\r\n';
 
 /** Au-delà, la sortie du shell attend que le navigateur ait suivi (un `cat` d'un gros fichier). */
 const BUFFER_LIMIT = 1024 * 1024;
@@ -99,28 +107,21 @@ export function handleUpgrade(request, socket, head) {
 	if (zone === 'outside') return refuse(socket, 403, 'Forbidden');
 	const token = cookieValue(request.headers.cookie, UNLOCK_COOKIE);
 	if (!token || !isUnlocked(token)) return refuse(socket, 401, 'Unauthorized');
-	const target = sshTargets().find((item) => item.name === url.searchParams.get('target'));
-	if (!target) return refuse(socket, 404, 'Not Found');
 
 	const { wss } = store();
-	wss.handleUpgrade(request, socket, head, (ws) =>
-		runSession(ws, token, target, sizeOf(url.searchParams))
-	);
+	wss.handleUpgrade(request, socket, head, (ws) => runSession(ws, token, sizeOf(url.searchParams)));
 	return true;
 }
 
 /**
  * @param {import('ws').WebSocket} ws
  * @param {string} token
- * @param {{ name: string, config: import('./ssh.server.js').SshTarget }} target
  * @param {{ cols: number, rows: number }} size
  */
-function runSession(ws, token, target, size) {
+function runSession(ws, token, size) {
 	const { sessions } = store();
-	/** @type {import('ssh2').ClientChannel | null} */
-	let stream = null;
-	/** @type {import('ssh2').Client | null} */
-	let client = null;
+	/** @type {import('@homebridge/node-pty-prebuilt-multiarch').IPty | null} */
+	let shell = null;
 	let closed = false;
 
 	/** @type {Session} */
@@ -135,55 +136,58 @@ function runSession(ws, token, target, size) {
 			if (reason === 'locked' && ws.readyState === ws.OPEN)
 				ws.send(JSON.stringify({ t: 'locked' }));
 			ws.close(1000, reason);
-			client?.end();
-			if (stream) announce('muted', `[terminal] session fermée sur ${target.name}`);
+			if (shell) {
+				try {
+					shell.kill();
+				} catch {
+					// Déjà terminé.
+				}
+				announce('muted', '[terminal] session fermée');
+			}
 		}
 	};
 	sessions.add(session);
 	ws.on('close', () => session.close('closed'));
 	ws.on('error', () => session.close('error'));
 
-	openShell(target.config, size).then(
+	openLocalShell(size).then(
 		(opened) => {
 			if (closed) {
-				opened.client.end();
+				opened.kill();
 				return;
 			}
-			({ stream, client } = opened);
-			const shell = opened.stream;
-			announce('info', `[terminal] session ouverte sur ${target.name}`);
+			shell = opened;
+			announce('info', '[terminal] session ouverte');
 			ws.send(JSON.stringify({ t: 'ready' }));
+			// La sortie du shell part en binaire : un message texte, pour la page, est un avis en JSON.
+			ws.send(Buffer.from(SHELL_HINT));
 
-			/** @param {Buffer} chunk */
-			const forward = (chunk) => {
+			opened.onData((chunk) => {
 				if (ws.readyState !== ws.OPEN) return;
-				ws.send(chunk);
+				ws.send(Buffer.from(chunk));
 				if (ws.bufferedAmount <= BUFFER_LIMIT) return;
-				shell.pause();
+				opened.pause();
 				const resume = setInterval(() => {
 					if (ws.bufferedAmount > BUFFER_LIMIT && ws.readyState === ws.OPEN) return;
 					clearInterval(resume);
-					shell.resume();
+					opened.resume();
 				}, RESUME_CHECK_MS);
-			};
-			shell.on('data', forward);
-			shell.stderr.on('data', forward);
-			shell.on('close', () => session.close('end'));
-			opened.client.on('close', () => session.close('end'));
+			});
+			opened.onExit(() => session.close('end'));
 
 			ws.on('message', (raw, binary) => {
 				const message = parseClientMessage(binary ? null : raw.toString());
 				if (!message) return;
 				if (message.t === 'd') {
 					touch(token);
-					shell.write(message.d);
-				} else shell.setWindow(message.rows, message.cols, 0, 0);
+					opened.write(message.d);
+				} else opened.resize(message.cols, message.rows);
 			});
 		},
 		(error) => {
 			if (closed) return;
 			ws.send(JSON.stringify({ t: 'error', message: error.message }));
-			announce('alert', `[terminal] ${target.name} : ${error.message}`);
+			announce('alert', `[terminal] ${error.message}`);
 			session.close('failed');
 		}
 	);
