@@ -1,7 +1,8 @@
 import { CONFIG } from '#lib/config/defaults.js';
 import { canEditConfig, getConfig } from '#lib/config/load.server.js';
 import { cardLink, providerInstances } from '#lib/config/instances.js';
-import { refusedOrigins } from '#lib/frame.js';
+import { frameOrigins, refusedOrigins } from '#lib/frame.js';
+import { untrustedOrigins } from '#lib/frame.server.js';
 import { severityOf } from '#lib/providers/alerts.js';
 import { availableWidgets, fetchWidgets, refreshIntervals } from '#lib/providers/index.server.js';
 import { DEFAULTS, parseAppearance } from '#lib/theme/appearance.js';
@@ -21,11 +22,16 @@ export async function load({ url, locals }) {
 	const instances = providerInstances(config.providers);
 	const offline = new Set((url.searchParams.get('offline') ?? '').split(',').filter(Boolean));
 
-	const widgets = await fetchWidgets(
-		[...types, 'node', 'alerts', ...(appearance.ticker ? ['ticker'] : [])],
-		offline,
-		appearance.trafficRange
-	);
+	// Les certificats des services, vérifiés pendant que les cartes se remplissent : ceux qu'un
+	// navigateur refuserait s'ouvriront dans un onglet, pas dans la page.
+	const [widgets, untrusted] = await Promise.all([
+		fetchWidgets(
+			[...types, 'node', 'alerts', ...(appearance.ticker ? ['ticker'] : [])],
+			offline,
+			appearance.trafficRange
+		),
+		untrustedOrigins(frameOrigins(config))
+	]);
 
 	// Seuls des champs choisis partent au navigateur, jamais `config.providers`.
 	return {
@@ -70,7 +76,7 @@ export async function load({ url, locals }) {
 				.filter((id) => config.providers?.[id])
 				.map((id) => ({ id, severity: severityOf(id, config.providers) }))
 		},
-		frameRefused: refusedOrigins(config),
+		frameRefused: [...new Set([...refusedOrigins(config), ...untrusted])],
 		// Ce qu'ouvre le titre de chaque carte : l'adresse de son service, jamais sa clé.
 		links: Object.fromEntries(
 			[...new Set(types)].flatMap((key) => {

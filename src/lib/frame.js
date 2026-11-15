@@ -44,6 +44,23 @@ export function normalizeAddress(text) {
 	}
 }
 
+/**
+ * Les origines en https que la page peut ouvrir dans sa fenêtre : les tuiles de service et l'adresse
+ * de chaque source (titre des cartes, invités, gestionnaires). Le serveur vérifie leur certificat
+ * (`frame.server.js`).
+ * @param {any} config
+ * @returns {string[]}
+ */
+export function frameOrigins(config) {
+	const tiles = (config.services ?? [])
+		.flatMap((/** @type {any} */ group) => group.items ?? [])
+		.flatMap((/** @type {any} */ item) => originOf(item.href));
+	const sources = Object.values(config.providers ?? {}).flatMap((source) =>
+		originOf(openAddress(source))
+	);
+	return [...new Set([...tiles, ...sources])].filter((origin) => origin.startsWith('https:'));
+}
+
 /** @param {string | null | undefined} href */
 function originOf(href) {
 	try {

@@ -36,7 +36,8 @@ appearance:
   glow: true              # halo lumineux
   glowLevel: 100          # intensité du halo, 10–200 %
   servicesXl: false       # tuiles de la carte Services en grand, avec leur métrique
-  frameLinks: false       # true : les liens de service s'ouvrent dans une lightbox (frame: false sur un service l'exclut)
+  frameLinks: false       # true : les liens de service s'ouvrent dans une lightbox (frame: false sur un service l'exclut,
+                          # un certificat auto-signé ou expiré aussi)
   cameras: true           # false : la carte Caméras n'affiche aucune image
   # Effets de l'alerte critique
   alertEcg: true          # tracé d'électrocardiogramme sous l'en-tête

@@ -49,7 +49,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'appearance.glitches': 'Glitchs du logo et des titres.',
 	'appearance.glow': 'Halo lumineux autour des éléments.',
 	'appearance.frameLinks':
-		"Les liens vers les services s'ouvrent dans une lightbox, sans quitter le tableau de bord. Désactivé : un nouvel onglet. Défaut : false.",
+		"Les liens vers les services s'ouvrent dans une lightbox, sans quitter le tableau de bord. Un service au certificat refusé (auto-signé, expiré) s'ouvre quand même dans un onglet. Désactivé : un nouvel onglet. Défaut : false.",
 	'appearance.servicesXl': 'Tuiles de la carte Services en grand, avec leur métrique.',
 	'appearance.cameras': "Images des caméras. false : la carte Caméras n'affiche rien.",
 	'appearance.alertEcg': "Alerte critique : tracé d'électrocardiogramme sous l'en-tête.",

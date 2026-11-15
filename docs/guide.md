@@ -23,8 +23,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Une carte par source.** Deux hyperviseurs, deux cartes : le nom de la source, dans le titre, ouvre le choix.
 - **Le titre ouvre le service.** Le titre d'une carte qui lit un seul service ouvre son interface dans un nouvel onglet.
 - **Navigateur intégré.** Réglage « Ouvrir les services dans la page » : ils s'ouvrent dans une fenêtre sous l'en-tête.
-  Ceux au certificat auto-signé (`insecure: true`) s'ouvrent dans un onglet : dans la page, ils lui feraient perdre son
-  cadenas.
+  Le serveur vérifie d'abord le certificat de chaque service : auto-signé, expiré ou au mauvais nom, il s'ouvre dans un
+  onglet, car dans la page il lui ferait perdre son cadenas. Une autorité de certification à soi : `NODE_EXTRA_CA_CERTS`.
 - **Desks**, qu'on parcourt aux flèches du clavier ou d'un glissement du doigt.
 - **Recherche** dans l'en-tête : tout ce qui ne la mentionne pas s'estompe.
 - **Une disposition par taille d'écran.** Le mode édition règle celle de l'écran en cours ; un autre écran prend la plus
@@ -76,6 +76,7 @@ pas.
 | `PREEMDESK_PASSWORD` | Mot de passe de la page API et services. Sans lui, elle reste fermée. |
 | `PREEMDESK_TERMINAL_PASSWORD` | Mot de passe du terminal, à part. Sans lui, le terminal reste un journal, et LOCKED le dit. |
 | `PREEMDESK_READONLY=1` | Coupe toute écriture depuis l'interface, et le terminal. |
+| `NODE_EXTRA_CA_CERTS=/data/ca.pem` | Une autorité de certification à soi : le serveur la reconnaît alors, comme ton navigateur, et ses services s'ouvrent dans la page. |
 
 ## Zones : réseau local et extérieur
 
