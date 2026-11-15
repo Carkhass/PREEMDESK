@@ -68,7 +68,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		"Où vivent les notes : des fichiers Markdown ordinaires, que rien n'oblige à relier à autre chose.",
 	'notes.dir':
 		"Dossier des notes. Un coffre Obsidian, monté dans le conteneur, les rend communes aux deux. Relatif : à partir du dossier de la config. Défaut : notes, à côté de la config.",
-	'providers.*.url': 'Adresse de la source, avec http:// ou https:// et le port.',
+	'providers.*.url': "Adresse de la source, avec http:// ou https:// et le port : IP et port, adresse du reverse proxy, ou nom du conteneur sur le réseau Docker de Preemdesk (http://sonarr:8989). Par nom de conteneur, ajoute un href public pour les liens.",
 	'providers.*.key': "Clé d'API, en référence ${NOM_VARIABLE} vers .env.",
 	'providers.*.login': 'Identifiants au format utilisateur!motdepasse, en référence ${NOM_VARIABLE} vers .env.',
 	'providers.*.insecure':
@@ -132,7 +132,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'services.*.items.*.meta': 'Petite ligne de texte sous le nom.',
 	'services.*.items.*.frame':
 		"false : ce service s'ouvre toujours dans un onglet, s'il refuse d'être intégré à une page. Absent : il suit le réglage général.",
-	'services.*.items.*.ping': 'Adresse à surveiller, si elle diffère de href. false : pas de surveillance.',
+	'services.*.items.*.ping': 'Adresse à surveiller, si elle diffère de href : IP et port, ou nom de conteneur (http://seerr:5055), qui range aussi le service sous Portainer. false : pas de surveillance.',
 	'services.*.items.*.metric':
 		"Mesure affichée sur la tuile : radarr.wanted, sonarr.series, qbittorrent.torrents, plex.streams… (liste en tête de la section services de l'exemple).",
 	'services.*.items.*.severity': 'Gravité quand le service tombe : critique, alerte ou info.',

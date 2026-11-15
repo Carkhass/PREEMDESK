@@ -88,6 +88,10 @@ docs/
   (« STORAGE // UNRAID ») ; hors du mode édition, ce nom ouvre la liste des sources compatibles et écrit le choix. Plusieurs cartes du même type peuvent ainsi lire des sources
   différentes. Une carte réunit aussi plusieurs services pour la même fonction, chacun par un adaptateur qui rend
   une forme commune : Plex (Tautulli) et Jellyfin dans la lecture en cours (`mergeNowPlaying`).
+- **Adresses** : une source ou un ping se joint par IP et port, par son reverse proxy, ou par nom de conteneur sur le
+  réseau Docker de Preemdesk, ports fermés (`http://sonarr:8989`). L'hôte Docker se retrouve alors par son nom parmi
+  les invités de Proxmox (`src/lib/providers/places.js`) : rangement sous Portainer, débit `caddy.target`, détection,
+  bouton SSH. Rien ne suppose qu'un port soit publié.
 
 ## Widgets v1 (tous vus dans la maquette)
 

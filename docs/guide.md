@@ -20,6 +20,10 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Éditeur YAML guidé.** Dans Réglages › YAML, survoler une clé donne son rôle, ses valeurs et son défaut ; Ctrl+Espace
   propose clés et valeurs ; rien n'est écrit tant qu'il reste une erreur.
 - **TESTER une source** avant de l'enregistrer, depuis Réglages › API.
+- **Des services aux ports fermés.** Une source ou un ping se joint par IP et port, par l'adresse de son reverse proxy,
+  ou par le nom de son conteneur quand Preemdesk partage son réseau Docker (`http://sonarr:8989`). Preemdesk
+  retrouve alors l'hôte Docker par son nom chez Proxmox, et range ces services sous Portainer comme les autres
+  (voir [Joindre les services par leur nom](#joindre-les-services-par-leur-nom)).
 - **Une carte par source.** Deux hyperviseurs, deux cartes : le nom de la source, dans le titre, ouvre le choix.
 - **Le titre ouvre le service.** Le titre d'une carte qui lit un seul service ouvre son interface dans un nouvel onglet.
 - **Navigateur intégré.** Réglage « Ouvrir les services dans la page » : ils s'ouvrent dans une fenêtre sous l'en-tête.
@@ -52,6 +56,20 @@ L'image ne contient rien de propre à une installation. Tout vit dans le dossier
 | `home/` | Le dossier personnel du shell du terminal : clés SSH, `known_hosts`, historique |
 
 Le dossier doit être inscriptible par l'utilisateur 1000 du conteneur : `chown -R 1000:1000 data`.
+
+### Joindre les services par leur nom
+
+Derrière un reverse proxy, les conteneurs n'ont pas besoin de publier leurs ports. Branche Preemdesk sur leur réseau
+Docker (`networks:` dans le compose) et donne à chaque source le nom de son conteneur et son port interne :
+`url: http://sonarr:8989`, `ping: http://seerr:5055`. Un service qui passe par un tunnel VPN se joint par le nom du
+tunnel (`http://gluetun:9696`).
+
+- Le navigateur, lui, ne connaît pas ces noms : garde un `href` public par source (`href: https://sonarr.example.org`)
+  pour ses liens.
+- Joint ainsi, Portainer ne dit plus l'IP de l'hôte Docker. Preemdesk la retrouve par le nom de l'hôte, que Docker
+  donne, parmi les invités de Proxmox : un LXC ou une VM porte par défaut le nom de son invité. Sans Proxmox, les
+  services restent rangés sous Portainer, mais le bouton SSH de l'hôte Docker disparaît.
+- Les adresses par IP et port publié marchent toujours, et les deux façons peuvent se mêler.
 
 ### Secrets : variables du conteneur et `.env`
 

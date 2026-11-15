@@ -39,6 +39,11 @@ deux cas, plus d'anomalie ni de trait rouge. Les alertes des services ne changen
 L'hôte et les invités Proxmox s'ajoutent seuls. Déclarer un nœud avec `guest: 105` lui donne l'état,
 l'adresse et la charge de cet invité, qui n'apparaît alors qu'une fois.
 
+Un proxy qui tourne dans un conteneur n'est pas un invité : il prend l'état de son conteneur
+(`status: container:caddy`), et l'invité qui l'héberge reste une cible comme les autres (`proxy → 102`).
+Un tunnel qui joint les conteneurs par leur nom, sur le même réseau Docker, ne passe pas par le proxy :
+son lien va directement à la machine des conteneurs (`tunnel → 102`).
+
 **Liens** : `from`, `to`, `kind`, et au besoin `label`, `metric`, `views`. Un bout est un `id` de nœud,
 `host`, ou le numéro d'un invité.
 
@@ -112,6 +117,10 @@ YAML. Elle n'écrit qu'après validation et ne fait qu'ajouter.
 | AdGuard | nœud DNS |
 | Portainer | un nœud par tunnel `gluetun`, ses liens et ses mesures |
 | Frigate | caméras |
+
+Une adresse par nom de conteneur (route du tunnel, upstream de Caddy) mène à l'hôte Docker, retrouvé par son nom
+chez Proxmox ; un Caddy joint par son nom de conteneur devient un nœud `status: container:caddy`, et une route du
+tunnel ne passe par lui que si elle le nomme.
 
 Limites : une VM sans agent invité n'a pas d'adresse (`ip:` la donne à la main), et les liens que ces
 sources ignorent (MQTT, sauvegardes, montages) restent à déclarer, comme un conteneur hors VPN : tous

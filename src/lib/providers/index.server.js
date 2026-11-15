@@ -45,6 +45,7 @@ import { groupByManager } from './managers.js';
 import { createRates } from './rates.js';
 import { createSensors } from './sensors.js';
 import { buildGraph, diffGraph, discoverGraph, ipOfUrl } from './graph.js';
+import { containerOfUrl, dockerHostIp, placeResolver } from './places.js';
 
 /** Secondes entre deux rafraîchissements, sauf `refresh` dans la config. */
 const DEFAULT_REFRESH = {
@@ -102,9 +103,10 @@ function quietGuests(topology) {
 /**
  * Où tourne chaque service et à quel nom il répond, d'après la section `services` de la config.
  * @param {any[] | undefined} groups
+ * @param {(url: unknown) => string} [resolve] L'IP derrière une adresse, nom de conteneur compris.
  * @returns {{ name: string, severity?: string, host?: string, ip?: string }[]}
  */
-function hostedServices(groups) {
+function hostedServices(groups, resolve = (url) => ipOfUrl(/** @type {any} */ (url))) {
 	/** @param {unknown} url */
 	const hostOf = (url) => {
 		try {
@@ -118,7 +120,7 @@ function hostedServices(groups) {
 			name: item.name,
 			severity: item.severity,
 			host: hostOf(item.href),
-			ip: ipOfUrl(typeof item.ping === 'string' ? item.ping : item.href)
+			ip: resolve(typeof item.ping === 'string' ? item.ping : item.href)
 		}))
 	);
 }
@@ -139,6 +141,7 @@ function hostedServices(groups) {
  *   frigate: ReturnType<typeof createFrigate> | null,
  *   media: ReturnType<typeof createMedia>,
  *   proposal: (() => Promise<any>) | null,
+ *   places: () => Promise<{ dockerIp: string, resolve: (url: unknown) => string }>,
  *   proxmox: ReturnType<typeof createProxmox> | null,
  *   unraid: ReturnType<typeof createUnraid> | null,
  *   cache: Map<string, CacheEntry>,
@@ -466,6 +469,24 @@ function build(config, revision, providers, named) {
 	const containerTraffic = providers.portainer
 		? createContainerTraffic(providers.portainer, json)
 		: undefined;
+	/**
+	 * Où tournent les services joints par nom de conteneur : l'hôte Docker, retrouvé par l'adresse de
+	 * Portainer ou par son nom parmi les invités de Proxmox (`places.js`).
+	 */
+	const places = shared(async () => {
+		const [docker, guests, addresses] = await Promise.all([
+			optional(containers),
+			optional(proxmox?.guests),
+			optional(proxmox?.addresses)
+		]);
+		const dockerIp = dockerHostIp({
+			portainerUrl: providers.portainer?.url,
+			hosts: docker?.hosts,
+			guests: guests?.guests,
+			addresses: addresses ?? {}
+		});
+		return { dockerIp, resolve: placeResolver({ dockerIp, containers: docker?.list }) };
+	});
 
 	const caddy = providers.caddy
 		? shared(createCaddy(providers.caddy, request), GRAPH_TTL_MS)
@@ -509,7 +530,12 @@ function build(config, revision, providers, named) {
 				services: applyAlertsToServices(measured, linked),
 				items: config.services.flatMap((/** @type {any} */ group) => group.items),
 				containers: docker?.list,
-				dockerIp: ipOfUrl(providers.portainer?.url),
+				dockerIp: dockerHostIp({
+					portainerUrl: providers.portainer?.url,
+					hosts: docker?.hosts,
+					guests: guests?.guests,
+					addresses: addresses ?? {}
+				}),
 				guests: guests?.guests,
 				addresses: addresses ?? {},
 				hostIp: proxmox?.hostIp,
@@ -626,11 +652,10 @@ function build(config, revision, providers, named) {
 	if (Object.keys(found).length) {
 		const { topology } = config;
 		const hostName = providers.proxmox?.node?.toUpperCase();
-		const hosted = hostedServices(config.services);
 
 		/** Ce que les sources configurées savent de la forme du homelab. */
 		const detect = shared(async () => {
-			const [guests, addresses, gateway, storages, tunnelRules, metrics, docker, cams] =
+			const [guests, addresses, gateway, storages, tunnelRules, metrics, docker, cams, place] =
 				await Promise.all([
 					optional(proxmox?.guests),
 					optional(proxmox?.addresses),
@@ -639,9 +664,13 @@ function build(config, revision, providers, named) {
 					optional(tunnelServices),
 					optional(caddy),
 					optional(containers),
-					optional(frigate ? () => frigate.cameras() : undefined)
+					optional(frigate ? () => frigate.cameras() : undefined),
+					optional(places)
 				]);
 			const vpn = /** @type {any} */ (docker)?.vpn;
+			const resolve =
+				place?.resolve ?? ((/** @type {unknown} */ url) => ipOfUrl(/** @type {any} */ (url)));
+			const caddyContainer = containerOfUrl(providers.caddy?.url, docker?.list)?.name;
 			return discoverGraph({
 				hasHost: Boolean(proxmox),
 				hostIp: proxmox?.hostIp,
@@ -650,17 +679,24 @@ function build(config, revision, providers, named) {
 				gateway: gateway ?? '',
 				storages: storages ?? [],
 				tunnel: tunnelRules ? { name: 'CLOUDFLARE', services: tunnelRules } : null,
-				caddy: metrics ? { ip: ipOfUrl(providers.caddy?.url), upstreams: metrics.upstreams } : null,
-				adguardIp: providers.adguard ? ipOfUrl(providers.adguard.url) : '',
-				vpn: vpn ? { ...vpn, ip: ipOfUrl(providers.portainer?.url) } : null,
-				cameras: cams ? { ip: ipOfUrl(providers.frigate?.url), count: cams.cams.length } : null,
-				hosted
+				caddy: metrics
+					? {
+							ip: resolve(providers.caddy?.url),
+							upstreams: metrics.upstreams,
+							...(caddyContainer ? { container: caddyContainer } : {})
+						}
+					: null,
+				adguardIp: providers.adguard ? resolve(providers.adguard.url) : '',
+				vpn: vpn ? { ...vpn, ip: place?.dockerIp ?? ipOfUrl(providers.portainer?.url) } : null,
+				cameras: cams ? { ip: resolve(providers.frigate?.url), count: cams.cams.length } : null,
+				hosted: hostedServices(config.services, resolve),
+				resolve
 			});
 		}, DISCOVERY_TTL_MS);
 
 		/** Le graphe et ses mesures : seulement ce qui a vraiment été relevé. */
 		const graph = shared(async () => {
-			const [pings, guests, node, storage, net, addresses, metrics, speed, plex, docker] =
+			const [pings, guests, node, storage, net, addresses, metrics, speed, plex, docker, place] =
 				await Promise.all([
 					optional(ping),
 					optional(proxmox?.guests),
@@ -671,7 +707,8 @@ function build(config, revision, providers, named) {
 					optional(caddy),
 					optional(qbittorrent?.speed),
 					optional(media.hasPlex ? found['plex-now'] : undefined),
-					optional(containers)
+					optional(containers),
+					optional(places)
 				]);
 			const watched = watchedContainers(
 				docker,
@@ -718,7 +755,7 @@ function build(config, revision, providers, named) {
 					measures,
 					guestRates,
 					addresses: addresses ?? {},
-					hosted,
+					hosted: hostedServices(config.services, place?.resolve),
 					hostName,
 					hostIp: proxmox?.hostIp,
 					hasHost: Boolean(proxmox)
@@ -735,7 +772,17 @@ function build(config, revision, providers, named) {
 		};
 	}
 
-	return { revision, sources: found, frigate, media, proposal, proxmox, unraid, cache: new Map() };
+	return {
+		revision,
+		sources: found,
+		frigate,
+		media,
+		proposal,
+		places,
+		proxmox,
+		unraid,
+		cache: new Map()
+	};
 }
 
 /**
@@ -887,6 +934,14 @@ export function seeAlert(id) {
 	const known = tracker.see(id);
 	if (known) sources().cache.delete('alerts');
 	return known;
+}
+
+/**
+ * L'IP de l'hôte Docker, pour le bouton SSH du terminal quand Portainer est joint par son nom de
+ * conteneur. `''` si on ne la connaît pas.
+ */
+export async function dockerHostAddress() {
+	return (await optional(sources().places))?.dockerIp ?? '';
 }
 
 /** Ce que la détection propose d'ajouter à la topologie déclarée. */

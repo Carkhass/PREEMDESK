@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { providerInstances } from '#lib/config/instances.js';
 
 /**
@@ -27,15 +28,30 @@ function hostOf(url) {
 }
 
 /**
+ * L'hôte où se connecter. Portainer joint par son nom de conteneur (`https://portainer:9443`, réseau
+ * Docker sans port publié) ne désigne pas l'hôte Docker mais son conteneur : on prend l'IP de l'hôte
+ * retrouvée par ailleurs, et sans elle, pas de bouton.
+ * @param {string} kind
+ * @param {string | null} host
+ * @param {string} dockerHost
+ */
+function machineHost(kind, host, dockerHost) {
+	if (kind !== 'portainer' || !host || isIP(host)) return host;
+	if (dockerHost) return dockerHost;
+	return host.includes('.') ? host : null;
+}
+
+/**
  * @param {Record<string, any> | undefined} providers La section `providers` de la config.
+ * @param {{ dockerHost?: string }} [known] L'IP de l'hôte Docker, si on la connaît (`places.js`).
  * @returns {{ name: string, role: string, command: string }[]}
  */
-export function machinesOf(providers) {
+export function machinesOf(providers, { dockerHost = '' } = {}) {
 	/** @type {Set<string>} */
 	const seen = new Set();
 	return providerInstances(providers).flatMap(({ name, kind, config }) => {
 		const role = MACHINE_KINDS[kind];
-		const host = role ? hostOf(config.url) : null;
+		const host = role ? machineHost(kind, hostOf(config.url), dockerHost) : null;
 		if (!role || !host || seen.has(host)) return [];
 		seen.add(host);
 		// Un nœud Proxmox a son nom ; les autres, celui de leur source.

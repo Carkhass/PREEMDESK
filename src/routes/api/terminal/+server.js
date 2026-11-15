@@ -4,6 +4,7 @@ import { getConfig, readTerminalPassword } from '#lib/config/load.server.js';
 import { announce } from '#lib/providers/events.server.js';
 import { closeShells } from '#lib/terminal/socket.server.js';
 import { machinesOf } from '#lib/terminal/machines.js';
+import { dockerHostAddress } from '#lib/providers/index.server.js';
 import {
 	IDLE_MS,
 	MAX_MS,
@@ -52,7 +53,7 @@ function cookieOptions(url, request) {
 }
 
 /** @type {import('./$types').RequestHandler} */
-export function GET({ cookies }) {
+export async function GET({ cookies }) {
 	const closedBy = terminalClosedBy();
 	const available = closedBy === null;
 	const unlocked = available && isUnlocked(cookies.get(UNLOCK_COOKIE));
@@ -61,7 +62,9 @@ export function GET({ cookies }) {
 		closedBy,
 		unlocked,
 		idleMinutes: IDLE_MS / 60000,
-		machines: unlocked ? machinesOf(getConfig().config.providers) : []
+		machines: unlocked
+			? machinesOf(getConfig().config.providers, { dockerHost: await dockerHostAddress() })
+			: []
 	});
 }
 

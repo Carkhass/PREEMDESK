@@ -1,4 +1,5 @@
 import { ipOfUrl } from './graph.js';
+import { containerOfUrl } from './places.js';
 
 /**
  * Range les services sous ce qui les fait tourner. Rien n'est à déclarer pour voir un conteneur ou un
@@ -68,9 +69,16 @@ export function groupByManager({
 		const item = items.find((other) => other.name === service.name);
 		const { ip, port } = endpointOf(item);
 		const name = norm(service.name);
+		// Une adresse qui nomme un conteneur (`http://seerr:5055`, réseau Docker sans port publié).
+		const addressed = containerOfUrl(
+			typeof item?.ping === 'string' ? item.ping : item?.href,
+			containerList
+		);
 		const container =
 			(item?.container && containerList.find((c) => c.name === item.container)) ||
 			containerList.find((c) => norm(c.name) === name) ||
+			// Un tunnel prête son réseau à d'autres : ce qui passe par lui n'est pas lui.
+			(addressed && !addressed.gateway ? addressed : undefined) ||
 			// Un port publié par un tunnel appartient à ceux qui passent par lui, pas à ce service.
 			(ip && ip === dockerIp
 				? containerList.find((c) => !c.gateway && c.ports?.includes(port))
@@ -81,6 +89,11 @@ export function groupByManager({
 			return container.state === 'failing'
 				? { ...service, state: 'off', meta: container.reason ?? service.meta }
 				: service;
+		}
+		// Joint par le nom d'un tunnel (`http://gluetun:9696`) : il tourne dans Docker, derrière lui.
+		if (addressed) {
+			onDocker.push(service.name);
+			return service;
 		}
 
 		const guest =

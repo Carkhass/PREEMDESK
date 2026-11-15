@@ -50,6 +50,8 @@ appearance:
 # Le titre d'une carte qui lit un seul service ouvre son interface, le nom d'une source celle de la lecture en cours,
 # et chaque socle de Services son gestionnaire.
 # L'adresse est `url` ; ajoute `href: https://…` à un provider si le navigateur doit passer par une autre.
+# Derrière un reverse proxy, sans port publié : `url: http://sonarr:8989`, le nom du conteneur sur le réseau Docker
+# de Preemdesk, avec un `href` public pour les liens (voir docs/guide.md, Joindre les services par leur nom).
 # Carte Téléchargements : `hideCategories: [cross-seed]` sur qbittorrent écarte ces catégories de la liste des terminés
 # et `doneCount: 10` choisit combien en montrer, de 1 à 20, 5 par défaut. Les deux se règlent depuis la carte, par le petit
 # menu à côté de DERNIERS TERMINÉS.
@@ -111,7 +113,8 @@ providers:
 # sonarr.series, overseerr.pending, overseerr.total, audiobookshelf.books, qbittorrent.torrents,
 # plex.streams, portainer.containers, frigate.cameras, proxmox.guests, adguard.queries, adguard.blocked,
 # pihole.queries, pihole.blocked, dns.queries, dns.blocked (AdGuard et Pi-hole additionnés), cloudflare.routes
-# La carte classe seule chaque service sous Proxmox ou Portainer, par son nom ou son adresse.
+# La carte classe seule chaque service sous Proxmox ou Portainer, par son nom ou son adresse (IP et port, ou nom de
+# conteneur : ping: http://sonarr:8989).
 # container: ou guest: le précisent si besoin, ex. { name: Calibre, container: calibre-web, ... }.
 services:
   - group: medias

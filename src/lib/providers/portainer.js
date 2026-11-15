@@ -193,6 +193,20 @@ export function createPortainer({ url, key, insecure = false, ignore }, json) {
 				}));
 			})
 		);
-		return mapContainers(lists.flat(), ignore);
+		// Le nom de chaque hôte Docker : de quoi le retrouver parmi les invités de Proxmox quand
+		// Portainer est joint par son nom de conteneur (`places.js`). Reste côté serveur.
+		const hosts = await Promise.all(
+			environments.map(async (/** @type {any} */ environment) => {
+				const known = environment.Snapshots?.[0]?.DockerSnapshotRaw?.Info?.Name;
+				const name =
+					known ??
+					(await json(`${url}/api/endpoints/${environment.Id}/docker/info`, settings).then(
+						(/** @type {any} */ info) => info?.Name,
+						() => undefined
+					));
+				return { name: String(name ?? '') };
+			})
+		);
+		return { ...mapContainers(lists.flat(), ignore), hosts };
 	};
 }

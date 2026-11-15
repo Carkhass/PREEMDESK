@@ -1,4 +1,5 @@
 import { formatRate } from '#lib/format.js';
+import { hostOfUrl } from './places.js';
 
 /**
  * Le graphe du homelab, commun à Flux et à Topologie : les liens viennent de la config ou de la
@@ -346,16 +347,19 @@ export function ipOfUrl(url) {
  *   gateway?: string,
  *   storages?: { name: string, type: string, server: string }[],
  *   tunnel?: { name: string, services: string[] } | null,
- *   caddy?: { ip: string, upstreams: string[] } | null,
+ *   caddy?: { ip: string, upstreams: string[], container?: string } | null,
  *   adguardIp?: string,
  *   vpn?: { ip: string, tunnels: { name: string, clients: string[] }[] } | null,
  *   cameras?: { ip: string, count: number } | null,
- *   hosted?: { name: string, ip?: string }[]
- * }} found
+ *   hosted?: { name: string, ip?: string }[],
+ *   resolve?: (url: string) => string
+ * }} found `resolve` : l'IP derrière une adresse, nom de conteneur compris (`places.js`). `caddy.container` :
+ * Caddy tourne dans ce conteneur, et n'est donc pas un invité.
  * @returns {{ nodes: NodeConfig[], links: LinkConfig[] }}
  */
 export function discoverGraph(found) {
 	const { addresses = {}, guests = [], hosted = [] } = found;
+	const resolve = found.resolve ?? ((/** @type {string} */ url) => ipOfUrl(url));
 	/** @type {NodeConfig[]} */
 	const nodes = [];
 	/** @type {LinkConfig[]} */
@@ -409,16 +413,22 @@ export function discoverGraph(found) {
 	const target = (ip) => (ip ? (nasByIp.get(ip) ?? machine(ip)) : null);
 
 	if (found.caddy) {
-		const guest = guestByIp.get(found.caddy.ip);
+		// Un Caddy en conteneur n'est pas l'invité qui l'héberge : celui-ci reste une cible.
+		const { container } = found.caddy;
+		const guest = container ? undefined : guestByIp.get(found.caddy.ip);
 		nodes.push({
 			id: 'proxy',
 			kind: 'proxy',
 			name: 'CADDY',
-			...(guest ? { guest } : { ip: found.caddy.ip })
+			...(container
+				? { label: 'Docker', status: `container:${container}` }
+				: guest
+					? { guest }
+					: { ip: found.caddy.ip })
 		});
 		links.push({ from: 'home', to: 'proxy', kind: 'https', metric: 'caddy.total' });
 		const targets = new Set(
-			found.caddy.upstreams.map((upstream) => target(upstream.split(':')[0])).filter(Boolean)
+			found.caddy.upstreams.map((upstream) => target(resolve(`http://${upstream}`))).filter(Boolean)
 		);
 		for (const to of targets) {
 			if (to && to !== guest) {
@@ -437,11 +447,16 @@ export function discoverGraph(found) {
 		});
 		links.push({ from: 'internet', to: 'tunnel', kind: 'tunnel' });
 		const proxyIp = found.caddy?.ip;
+		const proxyContainer = found.caddy?.container;
 		/** @type {Map<string, number>} */
 		const counts = new Map();
 		for (const service of found.tunnel.services) {
-			const ip = ipOfUrl(service);
-			const to = ip && ip === proxyIp ? 'proxy' : target(ip);
+			const ip = resolve(service);
+			// Un Caddy en conteneur partage l'IP de son hôte : seul son nom dit qu'une route passe par lui.
+			const viaProxy = proxyContainer
+				? hostOfUrl(service) === proxyContainer.toLowerCase()
+				: Boolean(ip) && ip === proxyIp;
+			const to = viaProxy ? 'proxy' : target(ip);
 			if (to) counts.set(to, (counts.get(to) ?? 0) + 1);
 		}
 		for (const [to, count] of counts) {
