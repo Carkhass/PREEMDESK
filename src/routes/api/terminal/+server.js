@@ -11,13 +11,15 @@ import {
 	isUnlocked,
 	lock,
 	terminalAvailable,
+	terminalClosedBy,
 	unlock,
 	unlockThrottle
 } from '#lib/terminal/unlock.server.js';
 
 /**
- * Le verrou du terminal. GET : peut-il s'ouvrir, l'est-il pour ce navigateur, et les machines que
- * Preemdesk connaît, à proposer sous le shell (seulement une fois ouvert). POST : UNLOCK. DELETE : LOCK.
+ * Le verrou du terminal. GET : peut-il s'ouvrir (sinon, pourquoi), l'est-il pour ce navigateur, et
+ * les machines que Preemdesk connaît, à proposer sous le shell (seulement une fois ouvert).
+ * POST : UNLOCK. DELETE : LOCK.
  */
 
 /**
@@ -51,10 +53,12 @@ function cookieOptions(url, request) {
 
 /** @type {import('./$types').RequestHandler} */
 export function GET({ cookies }) {
-	const available = terminalAvailable();
+	const closedBy = terminalClosedBy();
+	const available = closedBy === null;
 	const unlocked = available && isUnlocked(cookies.get(UNLOCK_COOKIE));
 	return json({
 		available,
+		closedBy,
 		unlocked,
 		idleMinutes: IDLE_MS / 60000,
 		machines: unlocked ? machinesOf(getConfig().config.providers) : []

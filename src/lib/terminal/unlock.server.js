@@ -28,8 +28,20 @@ function store() {
 	return holder.__preemdeskUnlock;
 }
 
+/**
+ * Ce qui tient le terminal fermé, que la carte dit à la place du formulaire : pas de mot de passe à
+ * lui, ou l'écriture coupée. `null` s'il peut s'ouvrir. (De l'extérieur, la garde des zones répond
+ * avant : la carte le sait à son refus.)
+ * @returns {'password' | 'readonly' | null}
+ */
+export function terminalClosedBy() {
+	if (!readTerminalPassword()) return 'password';
+	if (isReadOnly()) return 'readonly';
+	return null;
+}
+
 /** Le terminal peut-il s'ouvrir : un mot de passe à lui, et l'écriture permise. */
-export const terminalAvailable = () => !!readTerminalPassword() && !isReadOnly();
+export const terminalAvailable = () => terminalClosedBy() === null;
 
 /**
  * Un nouveau déverrouillage, après vérification du mot de passe par l'appelant.

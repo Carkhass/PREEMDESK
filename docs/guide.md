@@ -11,7 +11,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   affichage depuis l'extérieur (voir [Zones](#zones--réseau-local-et-extérieur)). `?zone=outside` montre la page comme
   l'extérieur la voit, `?zone=lan` revient.
 - **Terminal :** le journal en direct devient, après UNLOCK et son mot de passe à lui, le shell de Preemdesk ; tes
-  machines connues y sont à un clic, la commande collée sans être lancée (voir [Le terminal](#le-terminal)).
+  machines connues y sont à un clic, la commande collée sans être lancée. Fermé, son LOCKED dit pourquoi : pas de mot
+  de passe, lecture seule, ou visite de l'extérieur (voir [Le terminal](#le-terminal)).
 - **Aucune clé au navigateur.** Toutes les API sont appelées par le serveur ; la page de réglages dit seulement si une clé
   est définie, jamais sa valeur.
 - **Un fichier de config, rechargé à chaud.** `preemdesk.yaml` reste la source de vérité ; ce qu'on règle dans l'interface
@@ -50,29 +51,28 @@ L'image ne contient rien de propre à une installation. Tout vit dans le dossier
 
 Le dossier doit être inscriptible par l'utilisateur 1000 du conteneur : `chown -R 1000:1000 data`.
 
-### Secrets : `.env` ou variables d'environnement
+### Secrets : variables du conteneur et `.env`
 
-Rien à importer : `.env` est un fichier du dossier des données. Quand on enregistre une clé dans Réglages › API,
-Preemdesk l'y écrit lui-même (il crée le fichier s'il manque, lisible par son seul propriétaire).
+Les clés d'API vivent dans `data/.env`, et Preemdesk les y écrit lui-même : quand on enregistre une clé dans
+Réglages › API, il crée le fichier s'il manque, lisible par son seul propriétaire. Rien à importer.
 
-Une seule chose à poser à la main avant le premier lancement : le mot de passe des réglages, sans lequel la page
-API et services reste fermée. Deux façons, au choix :
-
-- une ligne dans `data/.env` : `PREEMDESK_PASSWORD=…` ;
-- une variable d'environnement du conteneur, dans `docker-compose.yml` ou la pile Portainer :
+Les deux mots de passe de Preemdesk, eux, se posent à la main avant le premier lancement, en variables du conteneur :
+dans `docker-compose.yml`, ou dans les variables d'environnement de la pile Portainer, puis on redéploie.
 
 ```yaml
 environment:
-  PREEMDESK_PASSWORD: ${PREEMDESK_PASSWORD}
-  PREEMDESK_TERMINAL_PASSWORD: ${PREEMDESK_TERMINAL_PASSWORD}
+  PREEMDESK_PASSWORD: ${PREEMDESK_PASSWORD:-}
+  PREEMDESK_TERMINAL_PASSWORD: ${PREEMDESK_TERMINAL_PASSWORD:-}
 ```
 
-Une variable d'environnement l'emporte sur `.env` : une clé passée ainsi ne se change plus depuis les réglages.
+Hors Docker (en dev, en Node seul), une ligne dans `.env` fait la même chose : `PREEMDESK_PASSWORD=…`. Une variable
+du conteneur l'emporte sur `.env`, et une clé passée ainsi ne se change plus depuis les réglages ; vide, elle ne compte
+pas.
 
 | Variable | Rôle |
 |---|---|
 | `PREEMDESK_PASSWORD` | Mot de passe de la page API et services. Sans lui, elle reste fermée. |
-| `PREEMDESK_TERMINAL_PASSWORD` | Mot de passe du terminal, à part. Sans lui, le terminal reste un journal. |
+| `PREEMDESK_TERMINAL_PASSWORD` | Mot de passe du terminal, à part. Sans lui, le terminal reste un journal, et LOCKED le dit. |
 | `PREEMDESK_READONLY=1` | Coupe toute écriture depuis l'interface, et le terminal. |
 
 ## Zones : réseau local et extérieur
@@ -102,10 +102,11 @@ un équivalent.
 
 ## Le terminal
 
-Par défaut, la carte Terminal est un journal qui défile : ce qui se passe dans le homelab, en direct. Avec
-`PREEMDESK_TERMINAL_PASSWORD`, un bouton LOCKED apparaît ; UNLOCK, avec ce mot de passe, en fait un shell, pour ce
-navigateur seul. LOCK le referme, comme 15 minutes sans rien taper. Le journal note chaque déverrouillage, chaque refus
-et chaque session. Le terminal n'existe que depuis le réseau local.
+Par défaut, la carte Terminal est un journal qui défile : ce qui se passe dans le homelab, en direct. Son bouton
+LOCKED ouvre UNLOCK : avec le mot de passe du terminal (`PREEMDESK_TERMINAL_PASSWORD`), la carte devient un shell, pour
+ce navigateur seul. LOCK le referme, comme 15 minutes sans rien taper. Le journal note chaque déverrouillage, chaque
+refus et chaque session. Le terminal n'existe que depuis le réseau local ; quand il ne peut pas s'ouvrir, LOCKED dit
+pourquoi : pas de mot de passe, `PREEMDESK_READONLY`, ou une visite de l'extérieur.
 
 C'est le shell de Preemdesk lui-même (de son conteneur, en Docker). On y joint ses machines comme partout :
 
@@ -123,6 +124,7 @@ ssh-copy-id root@192.168.1.10
 ```
 
 Clés, `known_hosts`, `~/.ssh/config` (pour des alias comme `ssh pve`) et historique vivent dans `data/home/` : ils
-survivent aux mises à jour. Le shell ne reçoit aucune variable de Preemdesk, mais il lit son dossier de données, `.env`
-compris : déverrouiller le terminal, c'est en être l'administrateur. Un mot de passe long, donc, et jamais d'exposition
+survivent aux mises à jour. Le shell ne reçoit aucune variable de Preemdesk, mais il tourne sous le même compte : il
+peut lire son dossier de données, `.env` compris, et ses variables (par `/proc`). Déverrouiller le terminal, c'est en
+être l'administrateur. Un mot de passe long, donc, et jamais d'exposition
 sans authentification devant.

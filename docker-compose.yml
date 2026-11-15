@@ -1,13 +1,15 @@
-# Preemdesk derrière un reverse proxy. À renseigner, dans un `.env` voisin ou les variables de la pile Portainer :
+# Preemdesk derrière un reverse proxy. À renseigner dans les variables de la pile Portainer, ou dans un `.env` à côté de
+# ce fichier (pas celui de data/) :
 #
-#   PREEMDESK_IMAGE   l'image à lancer (construite avec `docker build -t preemdesk:local .`, ou tirée d'un registre)
-#   PREEMDESK_ORIGIN  l'adresse publique, avec https:// et sans / final (ex. https://desk.example.org)
-#   PREEMDESK_DATA    le dossier hôte des données, ./data par défaut
-#   PREEMDESK_PORT    le port hôte, 3000 par défaut
+#   PREEMDESK_IMAGE              l'image à lancer (construite avec `docker build -t preemdesk:local .`, ou tirée d'un registre)
+#   PREEMDESK_ORIGIN             l'adresse publique, avec https:// et sans / final (ex. https://desk.example.org)
+#   PREEMDESK_DATA               le dossier hôte des données, ./data par défaut
+#   PREEMDESK_PORT               le port hôte, 3000 par défaut
+#   PREEMDESK_PASSWORD           le mot de passe de la page API et services ; sans lui, elle reste fermée
+#   PREEMDESK_TERMINAL_PASSWORD  celui du terminal, à part ; sans lui, le terminal reste un journal
 #
-# Les mots de passe peuvent aussi passer ici plutôt que dans data/.env (voir `environment` plus bas) :
-#   PREEMDESK_PASSWORD           celui de la page API et services ; sans lui, elle reste fermée
-#   PREEMDESK_TERMINAL_PASSWORD  celui du terminal ; sans lui, le terminal reste un journal
+# Les deux mots de passe passent au conteneur par `environment`, plus bas : c'est leur place. data/.env les accepte
+# aussi (en dev, ou hors Docker), mais une variable du conteneur l'emporte.
 #
 # Le dossier des données contient `preemdesk.yaml` et `.env` (à partir de config/preemdesk.example.yaml et .env.example),
 # puis les notes, les fonds d'écran, l'historique que Preemdesk garde (history/) et le dossier personnel du
@@ -24,9 +26,9 @@ services:
     restart: unless-stopped
     environment:
       ORIGIN: ${PREEMDESK_ORIGIN:?l'adresse publique, avec https://}
-      # Facultatif : une variable l'emporte sur data/.env, et ne se change plus depuis les réglages.
-      # PREEMDESK_PASSWORD: ${PREEMDESK_PASSWORD}
-      # PREEMDESK_TERMINAL_PASSWORD: ${PREEMDESK_TERMINAL_PASSWORD}
+      # Les mots de passe de Preemdesk. Laissés vides, ils ne comptent pas : data/.env prend le relais.
+      PREEMDESK_PASSWORD: ${PREEMDESK_PASSWORD:-}
+      PREEMDESK_TERMINAL_PASSWORD: ${PREEMDESK_TERMINAL_PASSWORD:-}
     volumes:
       - ${PREEMDESK_DATA:-./data}:/data
     ports:

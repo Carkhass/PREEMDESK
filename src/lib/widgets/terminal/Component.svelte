@@ -51,16 +51,24 @@
 
 	/**
 	 * Le verrou. Le terminal reste un journal, LOCKED ; UNLOCK, avec le mot de passe du terminal,
-	 * ouvre le shell de Preemdesk pour ce navigateur seul. Sans mot de passe dans `.env`, en kiosque ou
-	 * de l'extérieur, rien de tout ça ne s'affiche.
+	 * ouvre le shell de Preemdesk pour ce navigateur seul. Quand il ne peut pas s'ouvrir, LOCKED dit
+	 * pourquoi (`closedBy`) : pas de mot de passe à lui, l'écriture coupée, ou une visite de
+	 * l'extérieur, que l'API refuse. En kiosque, rien de tout ça.
 	 * @type {{
 	 *   available: boolean,
+	 *   closedBy: 'password' | 'readonly' | 'outside' | null,
 	 *   unlocked: boolean,
 	 *   idleMinutes: number,
 	 *   machines: { name: string, role: string, command: string }[]
 	 * }}
 	 */
-	let access = $state({ available: false, unlocked: false, idleMinutes: 15, machines: [] });
+	let access = $state({
+		available: false,
+		closedBy: null,
+		unlocked: false,
+		idleMinutes: 15,
+		machines: []
+	});
 	let password = $state('');
 	let unlockMessage = $state('');
 	let busy = $state(false);
@@ -72,10 +80,14 @@
 	const shellView = $derived(access.unlocked);
 
 	async function readAccess() {
-		const answer = await fetch('/api/terminal')
-			.then((response) => (response.ok ? response.json() : null))
-			.catch(() => null);
-		if (answer) access = answer;
+		const response = await fetch('/api/terminal').catch(() => null);
+		// La garde des zones refuse le terminal à l'extérieur : c'est la seule à répondre 403 ici.
+		if (response?.status === 403) {
+			access = { ...access, available: false, closedBy: 'outside', unlocked: false, machines: [] };
+			return;
+		}
+		const answer = response?.ok ? await response.json().catch(() => null) : null;
+		if (answer) access = { closedBy: null, ...answer };
 	}
 
 	/** Le cadre change de contenu : le même glitch qu'un changement d'onglet. */
@@ -89,16 +101,18 @@
 	});
 
 	/**
-	 * Place un menu sous le bouton qui l'ouvre, dans l'écran.
-	 * @param {HTMLElement} menu
-	 * @param {Element | null | undefined} opener
+	 * Place le menu de LOCKED sous son bouton, dans l'écran, et donne la main à son champ.
+	 * @param {Event} event
 	 */
-	function place(menu, opener) {
+	function placeMenu(event) {
+		const menu = /** @type {HTMLElement} */ (event.currentTarget);
+		const opener = document.querySelector(`[popovertarget="${uid}-unlock"]`);
 		if (!opener) return;
 		const box = opener.getBoundingClientRect();
 		const room = document.documentElement.clientWidth - menu.offsetWidth - 8;
 		menu.style.top = `${box.bottom + 4}px`;
 		menu.style.left = `${Math.max(8, Math.min(box.left, room))}px`;
+		if (menu.matches(':popover-open')) menu.querySelector('input')?.focus();
 	}
 
 	/** @param {SubmitEvent} event */
@@ -174,7 +188,7 @@
 					{/each}
 				</CardMenu>
 			{/if}
-			{#if access.available && !kiosk}
+			{#if (access.available || access.closedBy) && !kiosk}
 				{#if access.unlocked}
 					<button
 						id="{uid}-lock"
@@ -183,6 +197,43 @@
 						title="Reverrouiller : le shell se ferme, le terminal redevient un journal"
 						onclick={lock}>LOCK</button
 					>
+				{:else if !access.available}
+					<button
+						type="button"
+						class="cw-card-action lock"
+						popovertarget="{uid}-unlock"
+						aria-label="LOCKED : pourquoi le terminal ne s'ouvre pas"
+						title="Terminal fermé : pourquoi">LOCKED ▾</button
+					>
+					<div
+						id="{uid}-unlock"
+						popover
+						class="menu font-mono"
+						role="note"
+						aria-label="Pourquoi le terminal ne s'ouvre pas"
+						ontoggle={placeMenu}
+					>
+						<span class="cw-label">Shell indisponible</span>
+						{#if access.closedBy === 'outside'}
+							<p class="why">
+								Le shell ne s'ouvre que depuis le réseau local, et cette visite vient de
+								l'extérieur.
+							</p>
+						{:else if access.closedBy === 'readonly'}
+							<p class="why">
+								<code>PREEMDESK_READONLY</code> est posé : Preemdesk n'écrit rien et n'ouvre aucun shell.
+							</p>
+						{:else}
+							<p class="why">
+								Le shell s'ouvre avec un mot de passe à lui, et il n'y en a pas encore.
+							</p>
+							<p class="why">
+								Ajoute <code>PREEMDESK_TERMINAL_PASSWORD</code> aux variables du conteneur
+								(docker-compose, pile Portainer, puis redéploie), ou à <code>.env</code> hors Docker ;
+								recharge ensuite la page.
+							</p>
+						{/if}
+					</div>
 				{:else}
 					<button
 						type="button"
@@ -198,11 +249,7 @@
 						class="menu font-mono"
 						aria-label="Déverrouiller le terminal"
 						onsubmit={unlock}
-						ontoggle={(event) => {
-							const menu = /** @type {HTMLElement} */ (event.currentTarget);
-							place(menu, document.querySelector(`[popovertarget="${uid}-unlock"]`));
-							if (menu.matches(':popover-open')) menu.querySelector('input')?.focus();
-						}}
+						ontoggle={placeMenu}
 					>
 						<label class="field">
 							<span class="cw-label">Mot de passe du terminal</span>
@@ -320,6 +367,15 @@
 		margin: 0;
 		color: var(--color-label);
 		font-size: 0.65rem;
+	}
+	.why {
+		margin: 0;
+		line-height: 1.5;
+		overflow-wrap: anywhere;
+	}
+	.why code {
+		color: var(--acc);
+		font: inherit;
 	}
 	@media (pointer: coarse) {
 		.field input {

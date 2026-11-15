@@ -13,8 +13,17 @@ const { KEYS, MAX_INPUT, parseClientMessage, sizeOf, withCtrl } =
 	await import('#lib/terminal/protocol.js');
 const { SHELL_HOME, shellCommand, shellEnv } = await import('#lib/terminal/shell.server.js');
 const { machinesOf } = await import('#lib/terminal/machines.js');
-const { IDLE_MS, MAX_MS, cookieValue, isUnlocked, lock, touch, unlock, terminalAvailable } =
-	await import('#lib/terminal/unlock.server.js');
+const {
+	IDLE_MS,
+	MAX_MS,
+	cookieValue,
+	isUnlocked,
+	lock,
+	touch,
+	unlock,
+	terminalAvailable,
+	terminalClosedBy
+} = await import('#lib/terminal/unlock.server.js');
 const { SHELL_HINT, handleUpgrade } = await import('#lib/terminal/socket.server.js');
 
 test('terminal : seuls les messages prévus passent, bornés', () => {
@@ -152,6 +161,20 @@ test('terminal : le déverrouillage tombe avec l’inactivité, l’âge et le m
 	const readonly = unlock(now);
 	assert.ok(!isUnlocked(readonly, now + 1000), 'en lecture seule, aucun shell');
 	delete process.env.PREEMDESK_READONLY;
+});
+
+test('terminal : fermé, il dit pourquoi', () => {
+	assert.equal(terminalClosedBy(), null);
+	process.env.PREEMDESK_READONLY = '1';
+	assert.equal(terminalClosedBy(), 'readonly');
+	// Sans mot de passe, c'est lui qui manque d'abord : la lecture seule n'y changerait rien.
+	process.env.PREEMDESK_TERMINAL_PASSWORD = '';
+	assert.equal(terminalClosedBy(), 'password');
+	delete process.env.PREEMDESK_READONLY;
+	assert.equal(terminalClosedBy(), 'password');
+	assert.ok(!terminalAvailable());
+	process.env.PREEMDESK_TERMINAL_PASSWORD = 'mot-de-passe-de-test';
+	assert.ok(terminalAvailable());
 });
 
 test('terminal : le cookie se lit dans l’en-tête brut', () => {

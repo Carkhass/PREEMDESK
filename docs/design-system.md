@@ -220,7 +220,9 @@ boutons, un par machine connue (son nom, la commande en info-bulle), colle `ssh 
 l'accent, sélection à la secondaire, gris des libellés pour le noir clair) sur le fond de la carte, en JetBrains Mono. Il
 se connecte dès le déverrouillage, et de nouveau au rechargement de la page tant que le verrou tient. Maj+Échap rend la
 main à LOCK : le Tab du shell ne retient personne. Au doigt, une barre de touches (CTRL, ÉCHAP, TAB, flèches) suit l'écran, en cibles de 44 px.
-Pas de LOCKED en kiosque, ni sans mot de passe du terminal : la carte reste le journal d'avant.
+Pas de LOCKED en kiosque. Quand le shell ne peut pas s'ouvrir (pas de mot de passe du terminal, lecture seule, visite de
+l'extérieur), LOCKED ▾ reste à sa place et ouvre, au lieu du formulaire, la raison et la marche à suivre, les variables à
+l'accent.
 
 ## Formes et icônes
 

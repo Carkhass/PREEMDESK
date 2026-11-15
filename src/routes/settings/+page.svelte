@@ -154,9 +154,9 @@
 			<Panel tag="MOT DE PASSE REQUIS">
 				<p class="text">
 					Cette page manipule tes clés d'API : elle reste fermée tant qu'aucun mot de passe n'est
-					défini. Ajoute cette ligne à ton fichier <code>.env</code>, ou la variable
-					<code>PREEMDESK_PASSWORD</code> à ton conteneur (docker-compose, pile Portainer), puis recharge
-					la page.
+					défini. Ajoute la variable <code>PREEMDESK_PASSWORD</code> à ton conteneur
+					(docker-compose, pile Portainer, puis redéploie), ou cette ligne à ton fichier
+					<code>.env</code> hors Docker ; recharge ensuite la page.
 				</p>
 				<pre class="code font-mono">PREEMDESK_PASSWORD=ton-mot-de-passe</pre>
 			</Panel>
