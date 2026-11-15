@@ -54,8 +54,13 @@ function originOf(href) {
 }
 
 /**
- * Les origines des services qui ne s'ouvrent pas dans la page : ceux marqués `frame: false`, et ceux
- * dont l'interface ne le supporte pas.
+ * Les origines des services qui ne s'ouvrent pas dans la page : ceux marqués `frame: false`, ceux
+ * dont l'interface ne le supporte pas, et ceux au certificat auto-signé.
+ *
+ * Un certificat auto-signé (`insecure: true`) : sans exception dans le navigateur, la fenêtre resterait
+ * vide ; avec une exception acceptée un jour (le cas de Proxmox, de Portainer), elle s'ouvrirait, et
+ * toute la page perdrait son cadenas (« contenu actif avec des erreurs de certificat »). Seulement
+ * quand l'adresse à ouvrir est celle de l'API : un `href` vers un autre hôte a son propre certificat.
  * @param {any} config
  * @returns {string[]}
  */
@@ -64,10 +69,18 @@ export function refusedOrigins(config) {
 		.flatMap((/** @type {any} */ group) => group.items ?? [])
 		.filter((/** @type {any} */ item) => item.frame === false)
 		.flatMap((/** @type {any} */ item) => originOf(item.href));
-	const unframeable = Object.entries(config.providers ?? {})
+	const sources = Object.entries(config.providers ?? {});
+	const unframeable = sources
 		.filter(([name, source]) =>
 			UNFRAMEABLE_KINDS.includes(/** @type {any} */ (source)?.kind ?? name)
 		)
 		.flatMap(([, source]) => originOf(openAddress(source)));
-	return [...new Set([...marked, ...unframeable])];
+	const selfSigned = sources
+		.map(([, source]) => /** @type {any} */ (source))
+		.filter((source) => source?.insecure === true)
+		.flatMap((source) => {
+			const api = originOf(source.url);
+			return originOf(openAddress(source)).filter((origin) => api.includes(origin));
+		});
+	return [...new Set([...marked, ...unframeable, ...selfSigned])];
 }

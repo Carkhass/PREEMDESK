@@ -23,6 +23,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Une carte par source.** Deux hyperviseurs, deux cartes : le nom de la source, dans le titre, ouvre le choix.
 - **Le titre ouvre le service.** Le titre d'une carte qui lit un seul service ouvre son interface dans un nouvel onglet.
 - **Navigateur intégré.** Réglage « Ouvrir les services dans la page » : ils s'ouvrent dans une fenêtre sous l'en-tête.
+  Ceux au certificat auto-signé (`insecure: true`) s'ouvrent dans un onglet : dans la page, ils lui feraient perdre son
+  cadenas.
 - **Desks**, qu'on parcourt aux flèches du clavier ou d'un glissement du doigt.
 - **Recherche** dans l'en-tête : tout ce qui ne la mentionne pas s'estompe.
 - **Une disposition par taille d'écran.** Le mode édition règle celle de l'écran en cours ; un autre écran prend la plus

@@ -4629,6 +4629,21 @@ test('navigateur intégré : ce qui peut s’ouvrir dans la page', () => {
 		'https://qbit.example.org',
 		'https://seed.example.org'
 	]);
+	// Un certificat auto-signé : dans la page, il casserait son cadenas. Un `href` vers un autre hôte,
+	// lui, a son propre certificat, et s'ouvre dans la page.
+	const selfSigned = {
+		providers: {
+			portainer: { url: 'https://10.0.0.20:9443', insecure: true },
+			proxmox: { url: 'https://10.0.0.10:8006/', insecure: true, href: 'https://pve.example.org' },
+			unraid: { url: 'https://10.0.0.30', insecure: true, href: 'https://10.0.0.30/Dashboard' },
+			sonarr: { url: 'https://sonarr.example.org' }
+		}
+	};
+	assert.deepEqual(refusedOrigins(selfSigned), ['https://10.0.0.20:9443', 'https://10.0.0.30']);
+	assert.equal(
+		canFrame('https://10.0.0.20:9443/#!/home', 'https:', refusedOrigins(selfSigned)),
+		false
+	);
 	assert.equal(normalizeAddress(' sonarr.example.org/queue '), 'https://sonarr.example.org/queue');
 	assert.equal(normalizeAddress('nas.lan:8080'), 'https://nas.lan:8080/');
 	assert.equal(normalizeAddress('http://10.0.0.1:81/x'), 'http://10.0.0.1:81/x');

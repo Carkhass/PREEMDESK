@@ -64,7 +64,7 @@ providers:
     url: https://192.168.1.10:8006
     node: pve-01
     token: ${PVE_TOKEN}           # ex. preemdesk@pve!dash=xxxxxxxx (rôle PVEAuditor)
-    insecure: true                # certificat auto-signé
+    insecure: true                # certificat auto-signé (son interface s'ouvre alors dans un onglet)
     # storages: [local-lvm]       # volumes à afficher, tous par défaut
   # Unraid 7.2 et plus : clé au rôle Viewer (Settings › Management Access › API Keys).
   # unraid: { url: http://nas.lan, key: "${UNRAID_KEY}" }

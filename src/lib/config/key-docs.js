@@ -71,7 +71,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'providers.*.url': 'Adresse de la source, avec http:// ou https:// et le port.',
 	'providers.*.key': "Clé d'API, en référence ${NOM_VARIABLE} vers .env.",
 	'providers.*.login': 'Identifiants au format utilisateur!motdepasse, en référence ${NOM_VARIABLE} vers .env.',
-	'providers.*.insecure': 'true : accepte un certificat auto-signé.',
+	'providers.*.insecure':
+		'true : accepte un certificat auto-signé. Son interface s’ouvre alors dans un onglet, jamais dans la page : elle lui ferait perdre son cadenas.',
 	'providers.*.href':
 		"Adresse qu'ouvre le titre de la carte de cette source, si elle diffère de celle qu'appelle le serveur (nom public, port de l'interface). Absente : url.",
 	'providers.*.severity':

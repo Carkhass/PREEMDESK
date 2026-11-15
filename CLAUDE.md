@@ -185,7 +185,8 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   que les fichiers nommés par une carte : le reste du coffre lui reste fermé.
 - **Navigateur intégré** — Réglage « Ouvrir les services dans la page » (`frameLinks`) : les liens de service s'ouvrent dans une
   fenêtre en iframe posée sous l'en-tête (`ServiceFrame`), avec un champ d'adresse ; un nouvel onglet reste possible par son bouton, Ctrl ou le clic du milieu. Un navigateur
-  ne signale pas une iframe refusée : `canFrame` écarte le http sous https, `frame: false` exclut un service, le reste se règle dans
+  ne signale pas une iframe refusée : `canFrame` écarte le http sous https, `frame: false` exclut un service, une source `insecure: true` (certificat
+  auto-signé) s'exclut d'elle-même, car elle ferait perdre son cadenas à la page ; le reste se règle dans
   le reverse proxy (`X-Frame-Options`, `frame-ancestors`). Connexions et cookies : seulement sur le même domaine, en https.
 - **P4, à faire** — Vrai terminal (fait : xterm.js ; un pseudo-terminal côté serveur, `@homebridge/node-pty-prebuilt-multiarch`,
   livré compilé pour Alpine, ARM et Windows ; WebSocket, par `server.js` autour d'adapter-node, SvelteKit n'en servant pas).
