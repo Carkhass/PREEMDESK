@@ -5,6 +5,7 @@
  * par tout le processus (`sessions.js`), qu'on ne rouvre que si elle est refusée.
  */
 import { sharedSession } from './sessions.js';
+import { unreachable } from './json.js';
 
 /**
  * @param {any} summary `/api/stats/summary`
@@ -55,7 +56,7 @@ export function createPihole(config, request) {
 			headers: sid ? { 'X-FTL-SID': sid } : {},
 			timeoutMs: 5000
 		}).catch((error) => {
-			throw new Error(`Pi-hole injoignable (${error.code ?? 'réseau'})`);
+			throw new Error(unreachable('Pi-hole', error));
 		});
 		// Session expirée ou fermée : une seule reconnexion, pour ne pas en ouvrir à la chaîne.
 		if (status === 401 && retry) {

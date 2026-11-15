@@ -12,11 +12,23 @@ export function jsonClient(request) {
 	return async function json(url, { label, ...options } = {}) {
 		const name = label ?? new URL(url).hostname;
 		const { status, body } = await request(url, options).catch((error) => {
-			throw new Error(`${name} injoignable (${error.code ?? 'réseau'})`);
+			throw new Error(unreachable(name, error));
 		});
 		if (status !== 200) throw new Error(`${name} a répondu HTTP ${status}`);
 		return JSON.parse(body);
 	};
+}
+
+/**
+ * Ce qu'on dit d'une requête qui n'a pas abouti. Un délai dépassé dit où il est tombé (résolution du
+ * nom, connexion, réponse) : le service est peut-être lent, pas injoignable.
+ * @param {string} name
+ * @param {any} error
+ */
+export function unreachable(name, error) {
+	return error?.code === 'ETIMEDOUT'
+		? `${name} : ${error.message}`
+		: `${name} injoignable (${error?.code ?? 'réseau'})`;
 }
 
 /**

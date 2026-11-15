@@ -219,14 +219,68 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
 - **P4** — Fond rétro refait façon wallpaper synthwave (fait). Wallpaper PREEMDESK (fond « logo », fait).
   Version mobile alignée (fait : en-tête, cibles tactiles, vues dans l'étiquette, voir `docs/design-system.md`). Au doigt, un
   premier tap active une carte : son contenu ne répond qu'ensuite, et ses textes trop longs défilent.
+- **Audit du 15 nov. 2026** — Deux rapports de Fable : l'un lu dans le code (`1453c7b`), l'autre observé sur l'instance
+  en service (détail dans `docs/local/audit_Fable_15-11-26*.md`, hors git). Rien de bloquant en LAN derrière Caddy. Dans l'ordre :
+  1. **Délais intermittents** (« Frigate injoignable (réseau) », qui était le délai de 4 s). Fait : le délai porte
+     `ETIMEDOUT` et dit où il tombe (« délai dépassé (résolution du nom | connexion | réponse) »), et le plantage de
+     `fetchWidget` qu'il déclenchait est corrigé (`widget-cache.js`). Reste : lire les journaux de prod pour savoir si
+     c'est la résolution des noms de conteneur (refaite à chaque appel, `agent: false`) ou le service.
+  2. **Premier affichage.** Le rendu serveur attend toutes les cartes : un service lent coûte son délai (5,2 s mesurées).
+     Rendre avec le cache et laisser le reste en `loading`, ou plafonner l'attente à 1 s. Une carte qui nomme la source par
+     défaut est relevée deux fois (`node` et `node@proxmox`, deux clés de cache) : ramener la clé à sa forme courte.
+  3. **Trafic reçu par le serveur** : 2,9 Go en 4 h 30 pour 52 Mo émis. Mesurer par source avant de corriger. Suspects :
+     `qbittorrent.summary` lit tous les torrents (`torrents/info` sans filtre, des milliers pour certains) toutes les 15 s ; chaque image
+     de caméra relit `/api/config` de Frigate (32 Ko) en plus de l'image (257 Ko en `h=480`) ; chaque affiche relit
+     l'activité de Tautulli.
+  4. **Une panne, une alerte.** Pi-hole hors ligne en donne trois : regrouper par service, et taire ce qui découle d'un
+     service qui ne répond plus. Le lien alerte → service passe par la source ou `metric`, pas par un nom qui contient
+     `qbit` ; les seuils (`stalledTorrentDays`, disques) quittent la première carte `alerts` pour une section globale.
+  5. **Sécurité, avant publication.**
+     - Zones : derrière un proxy sans `X-Forwarded-For`, Docker Desktop ou rootless, un visiteur extérieur passe pour
+       local. Refuser le LAN à une connexion venue d'un proxy sans cet en-tête, montrer la zone détectée dans les réglages,
+       l'écrire au démarrage ; `100.64.0.0/10` (Tailscale) à reconsidérer comme local par défaut.
+     - En-têtes globaux (`hooks.server.js`) : `frame-ancestors 'self'`, `Referrer-Policy: same-origin`, `nosniff`, puis une CSP.
+     - Images relayées en `image/*` seulement, avec `nosniff` (les affiches gardent le type donné par Tautulli) ; clé
+       Tautulli encodée dans l'adresse.
+     - Contrôle d'origine en un seul endroit : recopié quatre fois, `new URL(origin)` sans `try` (`Origin: null` donne
+       500), absent de `/api/alerts/see`.
+     - Réponses amont plafonnées (quelques Mo) et échéance totale, pas seulement un délai d'inactivité (`http.server.js`).
+     - Frein aux mots de passe par adresse et à délai croissant, plutôt qu'un blocage commun à tous.
+     - De l'extérieur, les caméras ne disent plus rien : ni image, ni légende (« person · <caméra> »), ni ligne de détection
+       dans le journal, sauf `zones.outside`. Fermer ou réduire `/api/topology` et `/api/stream` (le journal porte les
+       déverrouillages du terminal) ; vérifier que `/settings` n'y montre que la page fermée.
+  6. **Un module par source**, avant d'ouvrir le catalogue : `build()` connaît chaque service par son nom, et ajouter
+     une source touche huit fichiers. Chacune déclarera ses champs, son test, ses gravités et ce qu'elle fournit par fonction
+     (hyperviseur, lecture en cours…), assemblées par une boucle ; puis un guide « écrire une source ».
+  7. **i18n en amont.** Le serveur envoie des données brutes (nombres, codes d'état, horodatages), le navigateur les met en
+     forme : textes et pluriels faits côté serveur (`alerts.js`), `'fr-FR'` en dur, heure du journal. Gravités du YAML en
+     anglais (`critical | warning | info`), les mots français toujours acceptés. `TZ` dans le `docker-compose.yml` fourni.
+  8. **Dépôt et CI.** Une licence dès maintenant (le dépôt est public) ; `prettier --check` et `svelte-check` dans la CI ;
+     image amd64 et arm64, versions numérotées et journal des changements ; `CLAUDE.md.bak`, `docs/Design/`,
+     `config/*.bak-*` ignorés ; `preemdesk.yaml` créé au premier lancement depuis l'exemple ; une ligne de démarrage
+     (version, commit, config chargée, nombre de sources).
+  9. **Consommation**, avec l'audit avant P5 : image de caméra à la taille de la carte (`h`, `quality`), plus espacée en
+     mode léger ; HTML et JSON compressés (`encode zstd gzip` dans le Caddyfile du guide, ou dans `server.js`) ; `.env`
+     relu à chaque `readEnv()`, à mettre en cache ; connexions réutilisées, à mesurer.
+  10. **Écriture du YAML** : commentaires et données tiennent, mais chaque `{ … }` écrit sur plusieurs lignes revient sur
+      une seule, même loin de ce qui a changé (constaté en prod). À garder, ou à dire dans le guide.
+  11. **Finitions.** Cibles sous 44 px (flèches ↗ des socles, « Changer de source », « Machines de la carte », titres-liens) ;
+      un nom accessible au champ de l'en-tête et aux boutons AJOUTER (« Ajouter Onduleur ») ; la bibliothèque ouverte
+      cache la moitié du plateau.
+  12. **Code.** Découper `+page.svelte` (2 477 lignes ; polling et fraîcheur en module testable sans navigateur),
+      `Header.svelte`, la carte Services et `tests/logic.test.js` par domaine ; types tirés du schéma valibot
+      (`v.InferOutput`) contre les 168 `any` ; invite `preemdesk@homelab` en dur sans Proxmox.
 - **Avant P5** — Audit de rapidité et de consommation (CPU, mémoire, réseau), desktop et mobile,
   y compris sur petite machine (type Raspberry Pi), serveur comme navigateur. Mode léger
   dans les réglages (`lightMode`), qui retire ce qui consomme le plus (fonds animés, halos, glitchs) : le mouvement s'arrête,
   pas les données, qui continuent de se rafraîchir ; une anomalie clignote à deux états.
 - **Avant P5, application de bureau** — Vérifier la compatibilité de Preemdesk avec Tauri ou un outil du même genre.
 - **Finitions, quand le reste sera quasi terminé** — Designer de jolis boutons pour les fenêtres et de vrais
-  logos pour les services, plus vite reconnaissables que des initiales.
-- **P5** — Publication : i18n (FR/EN), README avec captures (dont `docs/sondes.md` et ses alternatives), licence, image Docker publique.
+  logos pour les services, plus vite reconnaissables que des initiales : un jeu existant (Dashboard Icons, selfh.st),
+  le nom de l'icône dans le YAML.
+- **P5** — Publication : i18n (FR/EN), README avec captures (dont `docs/sondes.md` et ses alternatives) et un `docker run`
+  d'une ligne, licence, image Docker publique. `CONTRIBUTING`, `SECURITY.md` avec le modèle de menace (zones, terminal),
+  et une démo en ligne, en lecture seule, sur les données factices.
   Le guide d'utilisation part de `docs/guide.md` (brouillon tenu à jour : installation, secrets, zones, terminal, et la
   liste des **fonctions pratiques**, qui servira au README). À faire avant de publier : une passe sur tout le projet
   (code, CLAUDE.md, design system, key-docs) pour retrouver les fonctions pratiques oubliées dans cette liste, celles
@@ -251,11 +305,11 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   Tempérament cyberpunk réglable, sympa sans en faire trop : « Choom, ton conteneur XXX fait un trait plat, j'ai un p'tit
   correctif preem pour toi si tu veux. »
 - **Catalogue de widgets** — Fabriquer les cartes des services les plus utilisés sur les homelabs : liste et priorités dans
-  `docs/catalogue.md`.
+  `docs/catalogue.md`. Une source Prometheus ou Glances générique en couvrirait beaucoup d'un coup ; Kubernetes ensuite.
 - **Carte générée** — Pour les services sans adaptateur : Preemdesk interroge la source côté serveur, montre les champs reçus, et
   l'utilisateur choisit ceux à afficher dans la configuration de la carte, depuis le YAML ou les réglages. Elle réduirait le
   catalogue aux services très répandus. À étudier après Docker et le navigateur intégré, avec des modèles de cartes selon les
-  services qu'elles serviraient.
+  services qu'elles serviraient. Et une carte iframe pour le reste.
 - **Mode e-ink** — Pour liseuse ou écran à encre : noir et blanc franc, sans dégradé ni transparence ni animation,
   rafraîchissement lent et complet de la page. À valider sur un vrai écran.
 - **En-tête latéral** — L'en-tête à gauche ou à droite de l'écran (`side: left | right`) : les quatre blocs empilés en
@@ -266,7 +320,25 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
 - **Desks depuis l'en-tête** — Renommer, réordonner et supprimer les desks dans un menu ouvert par le + de la barre des desks, sans
   passer par le mode édition et son bouton DESKS.
 - **Mode kiosque** — Pour un petit écran dédié : sans boutons ni recherche, figé sur un desk ou qui les fait défiler.
-  À regarder avant la publication.
+  À regarder avant la publication. Contre le marquage d'un écran OLED allumé en permanence : un léger déplacement
+  périodique, ou une veille programmée.
+- **Authentification générale** — Optionnelle : un mot de passe pour toute la page, ou la confiance dans l'en-tête d'un
+  proxy d'authentification (Authelia, Authentik, Cloudflare Access), sans gérer de comptes. C'est la première question
+  posée à un dashboard publié.
+- **Docker sans Portainer** — Découverte par le socket Docker (ou un proxy de socket en lecture seule) et des étiquettes
+  sur les conteneurs, comme Homepage : moins de config.
+- **Notifications sortantes** — Les alertes vers ntfy, Gotify, Discord ou un webhook : le moteur existe, il manque la
+  sortie, qui sert quand on ne regarde pas le dashboard.
+- **Page d'accueil du navigateur** — Carte liens et favoris, recherche web dans le champ de l'en-tête (moteur au choix),
+  météo, date et salutation sans clé (Open-Meteo), application installable (PWA : manifeste et icônes).
+- **Confort** — Import depuis Homepage (`services.yaml`, `widgets.yaml`) ; schéma JSON du YAML tiré du schéma valibot,
+  pour VS Code ; sauvegarde et restauration de la config, plusieurs générations de `.bak` ; historique des alertes et de
+  la disponibilité, périodes de maintenance, sourdine ; `/api/health` détaillé et `/metrics` Prometheus ; thème
+  personnalisé (accent dans le YAML, CSS utilisateur, fort contraste).
+- **Actions** — Démarrer ou arrêter un conteneur, Wake-on-LAN : désactivées par défaut et derrière un mot de passe, car
+  elles demandent des jetons en écriture, contre la règle des jetons en lecture seule.
+- **Terminal facultatif** — Une variable qui le retire complètement, voire une image sans pseudo-terminal : déverrouillé,
+  il donne les clés SSH de `/data/home`, et tout le monde n'en veut pas.
 - **Secrets** — Deux progrès possibles. Les mots de passe des réglages et du terminal gardés sous forme d'empreinte
   (scrypt) plutôt qu'en clair : un `.env` volé ne révélerait aucun mot de passe ; un écran de premier lancement les
   créerait, et retirerait la dernière étape à la main de l'installation. Et des variables `*_FILE`

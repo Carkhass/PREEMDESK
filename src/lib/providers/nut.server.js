@@ -23,7 +23,9 @@ export function nutSession({ host, port }, talk) {
 			reject(error);
 		};
 		socket.setEncoding('utf8');
-		socket.setTimeout(TIMEOUT_MS, () => fail(new Error('délai dépassé')));
+		socket.setTimeout(TIMEOUT_MS, () =>
+			fail(Object.assign(new Error('délai dépassé'), { code: 'ETIMEDOUT' }))
+		);
 		socket.on('error', fail);
 		socket.on('data', (chunk) => {
 			buffer += chunk;

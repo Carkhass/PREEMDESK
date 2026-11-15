@@ -1,5 +1,6 @@
 import http from 'node:http';
 import https from 'node:https';
+import { isIP } from 'node:net';
 
 /**
  * Requête GET côté serveur. `insecure` accepte un certificat auto-signé ; `headersOnly`
@@ -70,7 +71,18 @@ function send(url, options) {
 				res.on('error', reject);
 			}
 		);
-		req.on('timeout', () => req.destroy(new Error('délai dépassé')));
+		// Où tombe le délai : un nom de conteneur lent à résoudre n'est pas un service lent à répondre.
+		let phase = isIP(new URL(url).hostname.replace(/^\[|\]$/g, ''))
+			? 'connexion'
+			: 'résolution du nom';
+		req.on('socket', (socket) => {
+			socket.once('lookup', () => (phase = 'connexion'));
+			socket.once('connect', () => (phase = 'réponse'));
+		});
+		req.on('timeout', () => {
+			const error = Object.assign(new Error(`délai dépassé (${phase})`), { code: 'ETIMEDOUT' });
+			req.destroy(error);
+		});
 		req.on('error', reject);
 		req.end(payload);
 	});

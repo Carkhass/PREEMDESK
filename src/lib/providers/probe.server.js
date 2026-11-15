@@ -116,7 +116,7 @@ export function readProbeError(error) {
 	if (String(code ?? '').includes('CERT') || code === 'DEPTH_ZERO_SELF_SIGNED_CERT') {
 		return 'certificat refusé';
 	}
-	if (error?.message === 'délai dépassé') return 'pas de réponse à temps';
+	if (code === 'ETIMEDOUT') return 'pas de réponse à temps';
 	return 'connexion impossible';
 }
 

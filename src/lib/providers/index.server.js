@@ -8,7 +8,7 @@ import {
 import { canEditConfig, getConfig } from '#lib/config/load.server.js';
 import { noteFilesOf } from '#lib/notes.js';
 import { notesDir, readNotes } from './notes.server.js';
-import { canServe } from '#lib/freshness.js';
+import { emptyEntry, readEntry } from './widget-cache.js';
 import {
 	applyAlertsToServices,
 	buildAlerts,
@@ -72,7 +72,6 @@ const DEFAULT_STALLED_DAYS = 30;
 /** Les services qui peuvent tenir les cartes Nœud, Invités et Stockage. */
 const HYPERVISORS = ['proxmox', 'unraid'];
 const SHARED_TTL_MS = 15000;
-const FAILURES_BEFORE_DOWN = 3;
 const COUNTERS_TTL_MS = 120000;
 const GRAPH_TTL_MS = 8000;
 const DISCOVERY_TTL_MS = 300000;
@@ -127,15 +126,6 @@ function hostedServices(groups, resolve = (url) => ipOfUrl(/** @type {any} */ (u
 
 /**
  * @typedef {{
- *   at: number,
- *   settled: { data: any, status: 'ok' | 'down', source: 'live', fetchedAt: number } | null,
- *   failures: number,
- *   loading: Promise<any> | null
- * }} CacheEntry
- */
-
-/**
- * @typedef {{
  *   revision: number,
  *   sources: Record<string, (range?: string) => Promise<any>>,
  *   frigate: ReturnType<typeof createFrigate> | null,
@@ -144,7 +134,7 @@ function hostedServices(groups, resolve = (url) => ipOfUrl(/** @type {any} */ (u
  *   places: () => Promise<{ dockerIp: string, resolve: (url: unknown) => string }>,
  *   proxmox: ReturnType<typeof createProxmox> | null,
  *   unraid: ReturnType<typeof createUnraid> | null,
- *   cache: Map<string, CacheEntry>,
+ *   cache: Map<string, import('./widget-cache.js').CacheEntry>,
  *   instances: import('#lib/config/instances.js').Instance[],
  *   views: Map<string, Omit<Sources, 'instances' | 'views'>>
  * }} Sources
@@ -840,17 +830,10 @@ export async function fetchWidget(key, offline = new Set(), range) {
 	// Un seul cache, celui des sources par défaut : il repart à zéro avec la config.
 	let entry = base.cache.get(cacheKey);
 	if (!entry) {
-		entry = { at: 0, settled: null, failures: 0, loading: null };
+		entry = emptyEntry();
 		base.cache.set(cacheKey, entry);
 	}
-	if (!entry.loading && Date.now() - entry.at >= ttl) refresh(entry, key, () => source(range));
-	// Une valeur récente part tout de suite : la page n'attend pas le service le plus lent.
-	// Une valeur trop vieille (personne n'a regardé depuis longtemps) n'est jamais servie.
-	const usable = entry.settled && canServe(Date.now() - entry.settled.fetchedAt, refreshSeconds);
-	const { fetchedAt, ...result } = usable
-		? /** @type {NonNullable<CacheEntry['settled']>} */ (entry.settled)
-		: await /** @type {Promise<NonNullable<CacheEntry['settled']>>} */ (entry.loading);
-	return { ...result, age: Date.now() - fetchedAt };
+	return readEntry(entry, { ttl, refreshSeconds, label: key, load: () => source(range) });
 }
 
 /**
@@ -859,34 +842,6 @@ export async function fetchWidget(key, offline = new Set(), range) {
  */
 export function forgetWidget(key) {
 	sources().cache.delete(key);
-}
-
-/**
- * Relève une source. Une coupure isolée ne s'affiche pas : la carte ne passe hors ligne
- * qu'après plusieurs échecs de suite.
- * @param {CacheEntry} entry
- * @param {string} type
- * @param {() => Promise<any>} load
- */
-function refresh(entry, type, load) {
-	entry.at = Date.now();
-	entry.loading = load().then(
-		(data) => {
-			entry.settled = { data, status: 'ok', source: 'live', fetchedAt: Date.now() };
-			entry.failures = 0;
-			entry.loading = null;
-			return entry.settled;
-		},
-		(error) => {
-			entry.failures += 1;
-			console.error(`[preemdesk] ${type} : ${error.message} (échec ${entry.failures})`);
-			if (!entry.settled || entry.failures >= FAILURES_BEFORE_DOWN) {
-				entry.settled = { data: null, status: 'down', source: 'live', fetchedAt: Date.now() };
-			}
-			entry.loading = null;
-			return entry.settled;
-		}
-	);
 }
 
 /**

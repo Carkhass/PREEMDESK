@@ -3030,7 +3030,7 @@ test('le résultat d\u2019un test ne renvoie jamais le corps de la réponse', ()
 	assert.equal(readProbe('qbittorrent', { status: 200, body: 'Ok.', ms: 1 }).ok, true);
 	assert.equal(readProbeError({ code: 'ECONNREFUSED' }), 'connexion refusée');
 	assert.equal(readProbeError({ code: 'DEPTH_ZERO_SELF_SIGNED_CERT' }), 'certificat refusé');
-	assert.equal(readProbeError(new Error('délai dépassé')), 'pas de réponse à temps');
+	assert.equal(readProbeError({ code: 'ETIMEDOUT' }), 'pas de réponse à temps');
 	assert.equal(readProbeError(new Error('http://secret.example refuse')), 'connexion impossible');
 });
 
