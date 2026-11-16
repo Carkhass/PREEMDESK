@@ -1,17 +1,76 @@
 <script>
 	import { barWidth, percent } from '#lib/format.js';
+	import CardMenu from '#lib/ui/CardMenu.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import Sparkline from '#lib/ui/Sparkline.svelte';
+	import Beat from './Beat.svelte';
+	import Level from './Level.svelte';
+	import { CPU_VIEWS, RAM_VIEWS, viewsOf } from './views.js';
 
 	/**
 	 * @type {{
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
-	 *   options?: { chart?: boolean, disks?: 'all' | 'hottest' },
-	 *   source?: 'live' | 'mock'
+	 *   options?: { chart?: boolean, disks?: 'all' | 'hottest', cpu?: string, ram?: string },
+	 *   source?: 'live' | 'mock',
+	 *   onviews?: (views: { cpu: string, ram: string }) => Promise<string>
 	 * }}
 	 */
-	let { data, status, options = {}, source } = $props();
+	let { data, status, options = {}, source, onviews } = $props();
+
+	const menuId = $props.id();
+	const views = $derived(viewsOf(options));
+	let busy = $state(false);
+	let problem = $state('');
+
+	/** Le CPU et la RAM, chacun dans la vue que la carte a choisie. */
+	const meters = $derived(
+		data
+			? [
+					{
+						key: 'cpu',
+						label: 'cpu',
+						value: data.cpu,
+						color: 'var(--acc)',
+						detail: null,
+						view: views.cpu
+					},
+					{
+						key: 'ram',
+						label: 'ram',
+						value: data.ram,
+						color: 'var(--sec)',
+						detail: data.ramDetail ?? null,
+						view: views.ram
+					}
+				]
+			: []
+	);
+	const rings = $derived(meters.filter((meter) => meter.view === 'ring'));
+	const traces = $derived(meters.filter((meter) => meter.view !== 'ring'));
+	/** Le plafond de la RAM, pour sa vue en niveau : « 32 Go » dans « 17,6 / 32 Go ». */
+	const ceiling = $derived(
+		String(data?.ramDetail ?? '')
+			.split('/')[1]
+			?.trim() ?? ''
+	);
+
+	/**
+	 * @param {Event} event
+	 * @param {'cpu' | 'ram'} which
+	 * @param {string} view
+	 */
+	async function choose(event, which, view) {
+		// Après l'attente, l'événement ne connaît plus son bouton : on retient le menu tout de suite.
+		const menu = /** @type {HTMLElement | null} */ (
+			/** @type {HTMLElement} */ (event.currentTarget).closest('[popover]')
+		);
+		if (!onviews || view === views[which]) return;
+		busy = true;
+		problem = (await onviews({ ...views, [which]: view })) ?? '';
+		busy = false;
+		if (!problem) menu?.hidePopover();
+	}
 
 	/** Rayon de l'anneau dans son repère de 100 : milieu du trait de 8,5 (voir `.arc circle`). */
 	const RING_RADIUS = 45.75;
@@ -35,6 +94,25 @@
 
 <!-- Le type de carte et sa source ; le nom de la machine vient juste dessous. -->
 <Panel tag="HYPERVISEUR" source={data?.source} {status} hasData={!!data} class="node-card">
+	{#snippet tagAction()}
+		{#if onviews}
+			<CardMenu id="{menuId}-views" label="VUES" title="Vues du CPU et de la RAM de cette carte">
+				{#each [{ key: /** @type {const} */ ('cpu'), title: 'CPU', list: CPU_VIEWS }, { key: /** @type {const} */ ('ram'), title: 'RAM', list: RAM_VIEWS }] as group (group.key)}
+					<span class="cw-label views-title">{group.title}</span>
+					{#each group.list as view (view.id)}
+						<button
+							type="button"
+							class="cw-card-action text-left"
+							aria-pressed={views[group.key] === view.id}
+							disabled={busy}
+							onclick={(e) => choose(e, group.key, view.id)}>{view.label}</button
+						>
+					{/each}
+				{/each}
+				{#if problem}<p class="views-error font-mono" role="alert">{problem}</p>{/if}
+			</CardMenu>
+		{/if}
+	{/snippet}
 	{#snippet aside()}
 		<!-- L'état et sa durée l'un sous l'autre : la mention tient à côté de l'étiquette. -->
 		<span class="online font-mono text-[.7rem] text-green">
@@ -51,34 +129,61 @@
 		<p class="cw-label m-0">{data.spec}</p>
 	</div>
 
-	<div class="rings flex justify-around py-1">
-		{#each [{ label: 'cpu', value: data.cpu, color: 'var(--acc)', detail: null }, { label: 'ram', value: data.ram, color: 'var(--sec)', detail: data.ramDetail ?? null }] as ring (ring.label)}
-			<div class="gauge" data-search style="--ring:{ring.color}">
-				<svg class="arc track" viewBox="0 0 100 100" aria-hidden="true">
-					<circle cx="50" cy="50" r={RING_RADIUS} />
-				</svg>
-				<!-- À part : le halo suit le seul arc allumé, à l'intérieur comme à l'extérieur de l'anneau. -->
-				<svg class="arc lit" viewBox="0 0 100 100" aria-hidden="true">
-					<circle
-						cx="50"
-						cy="50"
-						r={RING_RADIUS}
-						pathLength="100"
-						stroke-dasharray="{parseFloat(barWidth(ring.value))} 100"
-					/>
-				</svg>
-				<div class="gauge-in">
-					<div>
-						<div
-							class="gauge-value font-mono text-[1.6rem] leading-tight"
-							style="color:{ring.color}"
-						>
-							{percent(ring.value)}
+	<!-- Deux anneaux côte à côte, comme toujours ; une vue en trait prend la place qui reste, à côté d'un
+	     anneau quand la carte est large, en dessous sinon. -->
+	<div class="meters" class:paired={rings.length === 2}>
+		{#if rings.length}
+			<div class="rings flex justify-around py-1">
+				{#each rings as ring (ring.key)}
+					<div class="gauge" data-search style="--ring:{ring.color}">
+						<svg class="arc track" viewBox="0 0 100 100" aria-hidden="true">
+							<circle cx="50" cy="50" r={RING_RADIUS} />
+						</svg>
+						<!-- À part : le halo suit le seul arc allumé, à l'intérieur comme à l'extérieur de l'anneau. -->
+						<svg class="arc lit" viewBox="0 0 100 100" aria-hidden="true">
+							<circle
+								cx="50"
+								cy="50"
+								r={RING_RADIUS}
+								pathLength="100"
+								stroke-dasharray="{parseFloat(barWidth(ring.value))} 100"
+							/>
+						</svg>
+						<div class="gauge-in">
+							<div>
+								<div
+									class="gauge-value font-mono text-[1.6rem] leading-tight"
+									style="color:{ring.color}"
+								>
+									{percent(ring.value)}
+								</div>
+								<div class="cw-label">{ring.label}</div>
+								<!-- Les gigaoctets dans l'anneau : une barre de RAM en dessous ne dirait rien de plus. -->
+								{#if ring.detail}<div class="gauge-detail font-mono">{ring.detail}</div>{/if}
+							</div>
 						</div>
-						<div class="cw-label">{ring.label}</div>
-						<!-- Les gigaoctets dans l'anneau : une barre de RAM en dessous ne dirait rien de plus. -->
-						{#if ring.detail}<div class="gauge-detail font-mono">{ring.detail}</div>{/if}
 					</div>
+				{/each}
+			</div>
+		{/if}
+		{#each traces as meter (meter.key)}
+			<div class="trace" data-search>
+				<div class="trace-head">
+					<span class="cw-label">{meter.label}</span>
+					{#if meter.detail}<span class="trace-detail font-mono">{meter.detail}</span>{/if}
+					<span
+						class="trace-value font-mono"
+						class:cw-warn-text={(meter.value ?? 0) >= 90}
+						style="color:{(meter.value ?? 0) >= 90 ? 'var(--color-warn)' : meter.color}"
+						>{percent(meter.value)}</span
+					>
+				</div>
+				<div class="trace-plot">
+					{#if meter.view === 'beat'}
+						<Beat value={meter.value} />
+					{:else}
+						<Level value={meter.value} history={data.ramHistory ?? []} {ceiling} />
+					{/if}
 				</div>
 			</div>
 		{/each}
@@ -130,6 +235,55 @@
 </Panel>
 
 <style>
+	.views-title {
+		padding: 0.35rem 0.5rem 0.1rem;
+	}
+	.views-error {
+		max-width: 16rem;
+		margin: 0.3rem 0.5rem;
+		font-size: 0.7rem;
+		color: var(--color-red);
+	}
+	.meters {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.75rem 1rem;
+	}
+	.meters > .rings {
+		flex: 1 1 auto;
+	}
+	/* Un anneau seul ne s'étale pas : il laisse la largeur à la vue en trait. */
+	.meters:not(.paired) > .rings {
+		flex: 0 0 auto;
+	}
+	.trace {
+		flex: 1 1 14rem;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.3rem;
+	}
+	.trace-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0 0.6rem;
+	}
+	.trace-detail {
+		font-size: 0.75rem;
+		color: var(--color-bright);
+	}
+	.trace-value {
+		margin-left: auto;
+		font-size: 1.5rem;
+		line-height: 1;
+		font-variant-numeric: tabular-nums;
+		text-shadow: var(--no-glow, 0 0 0.7rem color-mix(in srgb, currentColor 45%, transparent));
+	}
+	.trace-plot {
+		height: 4.25rem;
+	}
 	.online {
 		display: flex;
 		flex-direction: column;
@@ -228,8 +382,17 @@
 		:global(.node-card) {
 			gap: 0.5rem;
 		}
-		.rings {
+		.meters {
 			flex: 1 1 0;
+			min-height: 4.4rem;
+			align-items: stretch;
+		}
+		/* Une vue en trait ne rétrécit pas sous sa tête et son tracé : la carte défile plutôt qu'elle ne
+		   les écrase sur les mesures du dessous. */
+		.meters:has(.trace) {
+			min-height: min-content;
+		}
+		.rings {
 			min-height: 4.4rem;
 			container-type: size;
 			align-items: center;
@@ -237,6 +400,19 @@
 		.gauge {
 			width: clamp(4.2rem, min(100cqh, 40cqw), 16rem);
 			height: clamp(4.2rem, min(100cqh, 40cqw), 16rem);
+		}
+		/* Un anneau seul, à côté d'une vue en trait : sa propre case, et il la remplit. */
+		.meters:not(.paired) > .rings {
+			flex: 0 0 min(42%, 16rem);
+		}
+		.meters:not(.paired) .gauge {
+			width: clamp(4.2rem, min(100cqh, 100cqw), 16rem);
+			height: clamp(4.2rem, min(100cqh, 100cqw), 16rem);
+		}
+		.trace-plot {
+			flex: 1 1 0;
+			height: auto;
+			min-height: 2.5rem;
 		}
 		.gauge-in {
 			width: 83%;

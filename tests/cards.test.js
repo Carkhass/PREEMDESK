@@ -321,3 +321,49 @@ test('seuils en repli : la carte Alertes compte sur n’importe quel desk, écra
 	assert.deepEqual(firstOptions(layouts, 'alerts'), { stalledTorrentDays: 12 });
 	assert.deepEqual(firstOptions({ desktop: { plateau, widgets: [] } }, 'alerts'), {});
 });
+
+test('Hyperviseur : les vues du CPU et de la RAM s’écrivent sur la carte, l’anneau ne s’écrit pas', async () => {
+	const { viewsOf, beatsPerMinute, strain } = await import('#lib/widgets/node/views.js');
+	assert.deepEqual(viewsOf(undefined), { cpu: 'ring', ram: 'ring' });
+	assert.deepEqual(viewsOf({ cpu: 'beat', ram: 'level' }), { cpu: 'beat', ram: 'level' });
+	assert.deepEqual(
+		viewsOf({ cpu: 'jauge', ram: 7 }),
+		{ cpu: 'ring', ram: 'ring' },
+		'inconnue : anneau'
+	);
+	// Un vrai cœur : 40 battements par minute au repos, 180 à fond ; vert puis orange à 90 %.
+	assert.equal(beatsPerMinute(0), 40);
+	assert.equal(beatsPerMinute(1), 180);
+	assert.equal(beatsPerMinute(2), 180);
+	assert.equal(strain(0), 0);
+	assert.equal(strain(0.9), 1);
+
+	const text = [
+		'layouts:',
+		'  desktop:',
+		'    plateau: { cols: 60, rows: 40 }',
+		'    widgets:',
+		'      - { type: node, x: 0, y: 0, w: 20, h: 12, options: { disks: hottest } } # hyperviseur',
+		''
+	].join('\n');
+	const edit = { desk: 'main', layout: /** @type {const} */ ('desktop'), index: 0 };
+	const saved = applyEdits(text, { cardViews: { ...edit, cpu: 'beat', ram: 'ring' } });
+	assert.match(saved, /options: \{ disks: hottest, cpu: beat \} \} # hyperviseur/);
+	const back = applyEdits(saved, { cardViews: { ...edit, cpu: 'ring', ram: 'ring' } });
+	assert.match(back, /options: \{ disks: hottest \} \} # hyperviseur/);
+	const bare = applyEdits(text.replace(', options: { disks: hottest }', ''), {
+		cardViews: { ...edit, cpu: 'ring', ram: 'level' }
+	});
+	assert.match(bare, /h: 12, options: \{ ram: level \} \} # hyperviseur/);
+	assert.throws(
+		() =>
+			applyEdits(text.replace('type: node', 'type: traffic'), {
+				cardViews: { ...edit, cpu: 'beat', ram: 'ring' }
+			}),
+		EditRefused
+	);
+	const check = (/** @type {any} */ views) =>
+		v.safeParse(EditsSchema, { revision: 1, cardViews: { ...edit, ...views } }).success;
+	assert.equal(check({ cpu: 'beat', ram: 'level' }), true);
+	assert.equal(check({ cpu: 'scope', ram: 'level' }), false, 'pas encore au lot 1');
+});

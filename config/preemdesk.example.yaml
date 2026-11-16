@@ -230,7 +230,9 @@ topology:
 # ce choix hors du mode édition. Une seule carte Ressources par desk ; dans une carte à onglets, elle montre
 # le nœud par défaut.
 # Carte node (Hyperviseur) : options: { disks: all } donne une mesure et sa courbe par disque quand la
-# source les fournit (Unraid) ; disks: hottest garde le seul plus chaud.
+# source les fournit (Unraid) ; disks: hottest garde le seul plus chaud. cpu et ram choisissent leur vue : cpu: ring
+# (anneau, défaut) ou beat (battement de cœur, plus rapide et orange à mesure que la charge monte), ram: ring ou
+# level (niveau sur la dernière heure). Se règlent aussi par VUES ▾ sur la carte.
 layouts:
   desktop:
     plateau: { cols: 78, rows: 39, guides: [16, 61] }   # réglé sur un écran 1080p ; ailleurs, à l'échelle

@@ -100,6 +100,8 @@ export function mapNode(status, rrd, node, temps = null) {
 		ram: Math.round(ram),
 		// Les gigaoctets vont dans l'anneau de la RAM : une barre de plus en dessous ferait doublon.
 		ramDetail: formatShare(status.memory?.used, status.memory?.total),
+		// La dernière heure de la RAM, pour sa vue en niveau.
+		ramHistory: history(rrd, (p) => (p.memtotal ? (p.memused / p.memtotal) * 100 : null)),
 		metrics: [
 			...temperatureMetrics(temps),
 			{

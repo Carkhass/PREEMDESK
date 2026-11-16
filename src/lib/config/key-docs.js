@@ -191,6 +191,10 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.widgets.*.options.diskCriticalPercent': 'Ancienne place de alerts.diskCriticalPercent, lue quand la section alerts ne le dit pas.',
 	'layout.widgets.*.options.disks':
 		"Hyperviseur : la température des disques quand la source la donne (Unraid). all : une mesure et sa courbe par disque (défaut) ; hottest : seulement le plus chaud.",
+	'layout.widgets.*.options.cpu':
+		'Hyperviseur : la vue du CPU. ring : anneau (défaut) ; beat : battement de cœur, 40 par minute au repos et en vert, jusqu’à 180, irrégulier et orange, à pleine charge. Se règle depuis la carte (VUES ▾).',
+	'layout.widgets.*.options.ram':
+		'Hyperviseur : la vue de la RAM. ring : anneau (défaut) ; level : niveau sur la dernière heure, sous le plafond de la machine. Se règle depuis la carte (VUES ▾).',
 	'layout.widgets.*.options.cams':
 		'Caméras : noms des caméras Frigate de cette carte. Vide : celles qu’aucune autre carte Caméras du desk ne nomme. Une caméra n’est jamais sur deux cartes du même desk. Se règle depuis la carte (CAMÉRAS ▾).',
 	'layout.widgets.*.options.machines':

@@ -99,7 +99,7 @@ docs/
 
 | Widget | Source |
 |---|---|
-| `node`, titré HYPERVISEUR (anneaux CPU/RAM, temp CPU/NVMe ou courbe de chaque disque, RAM, swap, réseau) | Proxmox API `/nodes/{n}/status`, `rrddata` ; températures : Node Exporter (`docs/sondes.md`) ; ou Unraid (GraphQL) |
+| `node`, titré HYPERVISEUR (CPU et RAM en anneaux, battement de cœur ou niveau, au choix par VUES ▾, temp CPU/NVMe ou courbe de chaque disque, RAM, swap, réseau) | Proxmox API `/nodes/{n}/status`, `rrddata` ; températures : Node Exporter (`docs/sondes.md`) ; ou Unraid (GraphQL) |
 | `guests` (LXC/VM, CPU, RAM) | Proxmox `/cluster/resources?type=vm` ; ou Unraid : VM et conteneurs, sans CPU ni RAM par invité |
 | `storage` | Proxmox `/nodes/{n}/storage` ; ou Unraid : array, disques, pools, parité |
 | `counters` (films, séries, albums, livres, requêtes) | Radarr/Sonarr/Lidarr/ABS/Overseerr |
@@ -219,6 +219,12 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   machines (Node Exporter sur tout Linux, par le même historique) ; plus tard, une source Prometheus en option.
   Plusieurs cartes node/HYPERVISEUR sur le même desk, jamais 2x le même (fait, pour toute carte à source unique :
   la bibliothèque la repropose pour chaque source libre, le choix de source écarte celles du desk, `freeSources`).
+- **Vues de l'hyperviseur** — Chaque carte choisit la vue du CPU et de la RAM (`options.cpu`, `options.ram`, menu VUES ▾),
+  les anneaux par défaut. Lot 1 fait : battement de cœur pour le CPU (40 à 180 par minute, du vert à l'orange, seul le
+  rythme dit la charge), niveau sur la dernière heure pour la RAM. Maquette : artifact « Maquettes Hyperviseur ». À
+  venir : lot 2, l'oscilloscope à rémanence et les lignes de crête, qui demandent la charge de chaque cœur (Node
+  Exporter ; Unraid à vérifier ; l'API de Proxmox n'a que le total) ; lot 3, la matrice mémoire (RAM des invités
+  Proxmox, cache du noyau par Node Exporter).
 - **P4** — Fond rétro refait façon wallpaper synthwave (fait). Wallpaper PREEMDESK (fond « logo », fait).
   Version mobile alignée (fait : en-tête, cibles tactiles, vues dans l'étiquette, voir `docs/design-system.md`). Au doigt, un
   premier tap active une carte : son contenu ne répond qu'ensuite, et ses textes trop longs défilent.

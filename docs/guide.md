@@ -29,6 +29,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   retrouve alors l'hôte Docker par son nom chez Proxmox, et range ces services sous Portainer comme les autres
   (voir [Joindre les services par leur nom](#joindre-les-services-par-leur-nom)).
 - **Une carte par source.** Deux hyperviseurs, deux cartes : le nom de la source, dans le titre, ouvre le choix.
+- **Vues de l'hyperviseur.** VUES ▾, sur la carte Hyperviseur, change la vue du CPU (anneau ou battement de cœur) et de
+  la RAM (anneau ou niveau sur la dernière heure), carte par carte.
 - **Le titre ouvre le service.** Le titre d'une carte qui lit un seul service ouvre son interface dans un nouvel onglet.
 - **Navigateur intégré.** Réglage « Ouvrir les services dans la page » : ils s'ouvrent dans une fenêtre sous l'en-tête.
   Le serveur vérifie d'abord le certificat de chaque service : auto-signé, expiré ou au mauvais nom, il s'ouvre dans un
