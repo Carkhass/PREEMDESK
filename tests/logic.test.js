@@ -1649,6 +1649,16 @@ test('une alerte rejoint sa tuile par la source : mesure, nom, puis bout de nom'
 	assert.equal(applyAlertsToServices([{ name: 'qBit', state: 'up' }], [stuck])[0].state, 'warn');
 	assert.equal(tileOf([{ name: 'Proxmox 2' }, { name: 'Proxmox' }], 'proxmox')?.name, 'Proxmox');
 	assert.equal(tileOf([{ name: 'Plex' }], 'pihole'), null);
+	// Par un bout du nom, seulement s'il n'y a qu'une tuile pour répondre.
+	assert.equal(tileOf([{ name: 'qBit' }], 'qbittorrent')?.name, 'qBit');
+	assert.equal(tileOf([{ name: 'qBit' }, { name: 'qBittorrent VPN' }], 'qbittorrent'), null);
+	assert.equal(
+		tileOf(
+			[{ name: 'qBit' }, { name: 'qBittorrent VPN', metric: 'qbittorrent.torrents' }],
+			'qbittorrent'
+		)?.name,
+		'qBittorrent VPN'
+	);
 });
 
 test("journal : seuls les changements s'écrivent, avec un bilan périodique", () => {
