@@ -70,3 +70,26 @@ test('délai : il porte un code et dit où il est tombé', async (t) => {
 	assert.equal(unreachable('Frigate', { code: 'ENOTFOUND' }), 'Frigate injoignable (ENOTFOUND)');
 	assert.equal(unreachable('Frigate', {}), 'Frigate injoignable (réseau)');
 });
+
+test('réponses : gzip demandé et décompressé, une réponse trop lourde refusée', async (t) => {
+	const { gzipSync } = await import('node:zlib');
+	const small = gzipSync(JSON.stringify({ ok: true }));
+	// 40 Mo de zéros tiennent en quelques dizaines de Ko compressés.
+	const bomb = gzipSync(Buffer.alloc(40 * 1024 * 1024));
+	const server = createServer((req, res) => {
+		if (req.headers['accept-encoding'] !== 'gzip') return res.end('brut');
+		res.setHeader('Content-Encoding', 'gzip');
+		res.end(req.url === '/bombe' ? bomb : small);
+	});
+	await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(undefined)));
+	t.after(() => server.close());
+	const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
+
+	const { body } = await request(`http://127.0.0.1:${port}/`);
+	assert.deepEqual(JSON.parse(body), { ok: true });
+	await assert.rejects(request(`http://127.0.0.1:${port}/bombe`), { code: 'ETOOBIG' });
+	assert.equal(
+		unreachable('Caddy', { code: 'ETOOBIG', message: 'réponse trop lourde' }),
+		'Caddy : réponse trop lourde'
+	);
+});

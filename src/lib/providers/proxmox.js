@@ -3,6 +3,20 @@ import { ipOfUrl, pickAddress } from './graph.js';
 
 const STATUS_TTL_MS = 3000;
 const RRD_TTL_MS = 60000;
+/**
+ * Une courbe garde `TRAFFIC_POINTS` points : sur 24 h, un point vaut 15 min. La relire chaque minute
+ * (1 440 points, près de 700 Ko pour le nœud) n'apporterait rien.
+ * @type {Record<string, number>}
+ */
+const RRD_TTL_BY_TIMEFRAME = {
+	hour: RRD_TTL_MS,
+	day: 5 * 60000,
+	week: 30 * 60000,
+	month: 30 * 60000,
+	year: 30 * 60000
+};
+/** @param {string} timeframe */
+export const rrdTtl = (timeframe) => RRD_TTL_BY_TIMEFRAME[timeframe] ?? RRD_TTL_MS;
 const DISCOVERY_TTL_MS = 300000;
 const WARN_PERCENT = 85;
 const HOT_CELSIUS = 80;
@@ -314,7 +328,7 @@ export function createProxmox(options, request, readSensors) {
 	const status = () => get(`${nodePath}/status`, STATUS_TTL_MS);
 	/** @param {string} timeframe */
 	const rrd = (timeframe) =>
-		get(`${nodePath}/rrddata?timeframe=${timeframe}&cf=AVERAGE`, RRD_TTL_MS);
+		get(`${nodePath}/rrddata?timeframe=${timeframe}&cf=AVERAGE`, rrdTtl(timeframe));
 
 	const hostIp = ipOfUrl(url);
 
@@ -403,7 +417,7 @@ export function createProxmox(options, request, readSensors) {
 			const timeframe = RANGE_TIMEFRAMES[range] ?? 'day';
 			const points = await get(
 				`/nodes/${encodeURIComponent(guest.node)}/${kind}/${guest.vmid}/rrddata?timeframe=${timeframe}&cf=AVERAGE`,
-				RRD_TTL_MS
+				rrdTtl(timeframe)
 			);
 			return mapGuestTraffic(points, guest, range);
 		}

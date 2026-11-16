@@ -21,12 +21,13 @@ export function jsonClient(request) {
 
 /**
  * Ce qu'on dit d'une requête qui n'a pas abouti. Un délai dépassé dit où il est tombé (résolution du
- * nom, connexion, réponse) : le service est peut-être lent, pas injoignable.
+ * nom, connexion, réponse) : le service est peut-être lent, pas injoignable. Une réponse trop lourde
+ * le dit aussi.
  * @param {string} name
  * @param {any} error
  */
 export function unreachable(name, error) {
-	return error?.code === 'ETIMEDOUT'
+	return error?.code === 'ETIMEDOUT' || error?.code === 'ETOOBIG'
 		? `${name} : ${error.message}`
 		: `${name} injoignable (${error?.code ?? 'réseau'})`;
 }

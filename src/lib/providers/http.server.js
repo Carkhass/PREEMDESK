@@ -1,6 +1,10 @@
 import http from 'node:http';
 import https from 'node:https';
 import { isIP } from 'node:net';
+import { createGunzip } from 'node:zlib';
+
+/** Au-delà, décompressée comprise, une réponse est refusée : la liste entière de qBittorrent pèse quelques Mo. */
+const MAX_BODY_BYTES = 32 * 1024 * 1024;
 
 /**
  * Requête GET côté serveur. `insecure` accepte un certificat auto-signé ; `headersOnly`
@@ -46,7 +50,14 @@ function send(url, options) {
 			url,
 			// Sans `agent` partagé : réutiliser une connexion que le serveur vient de fermer fait échouer la
 			// requête (ECONNRESET), ce qui arrive vite avec un widget qui interroge toutes les 5 s.
-			{ method, headers, rejectUnauthorized: !insecure, timeout: timeoutMs, agent: false },
+			{
+				method,
+				// Compressées, les métriques de Caddy ou les courbes de Proxmox pèsent 5 à 20 fois moins.
+				headers: { 'Accept-Encoding': 'gzip', ...headers },
+				rejectUnauthorized: !insecure,
+				timeout: timeoutMs,
+				agent: false
+			},
 			(res) => {
 				const status = res.statusCode ?? 0;
 				const ms = Math.round(performance.now() - started);
@@ -55,10 +66,25 @@ function send(url, options) {
 					resolve({ status, body: '', ms, headers: res.headers });
 					return;
 				}
+				const body = res.headers['content-encoding'] === 'gzip' ? res.pipe(createGunzip()) : res;
 				/** @type {Buffer[]} */
 				const chunks = [];
-				res.on('data', (chunk) => chunks.push(chunk));
-				res.on('end', () => {
+				let size = 0;
+				body.on('data', (chunk) => {
+					size += chunk.length;
+					// Une réponse énorme, ou une petite qui se décompresse en énorme, n'occupe pas la mémoire.
+					if (size > MAX_BODY_BYTES) {
+						// La réponse a commencé : détruire la requête ne remonterait pas cette erreur.
+						reject(Object.assign(new Error('réponse trop lourde'), { code: 'ETOOBIG' }));
+						body.destroy();
+						req.destroy();
+						return;
+					}
+					chunks.push(chunk);
+				});
+				res.on('error', reject);
+				if (body !== res) body.on('error', reject);
+				body.on('end', () => {
 					const buffer = Buffer.concat(chunks);
 					resolve({
 						status,
@@ -68,7 +94,6 @@ function send(url, options) {
 						buffer: binary ? buffer : undefined
 					});
 				});
-				res.on('error', reject);
 			}
 		);
 		// Où tombe le délai : un nom de conteneur lent à résoudre n'est pas un service lent à répondre.

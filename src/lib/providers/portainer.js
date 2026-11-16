@@ -1,5 +1,6 @@
 /** Arrêts demandés : `docker stop` envoie SIGTERM (143), ce n'est pas une panne. */
 const CLEAN_EXIT = new Set([0, 143]);
+const HOST_NAME_TTL_MS = 10 * 60 * 1000;
 
 /**
  * Raison pour laquelle un conteneur mérite une alerte, ou `null` s'il va bien.
@@ -179,8 +180,26 @@ export function createContainerTraffic({ url, key, insecure = false }, json) {
  */
 export function createPortainer({ url, key, insecure = false, ignore }, json) {
 	const settings = { headers: { 'X-API-Key': key }, insecure, label: 'Portainer' };
+	/** Le nom de chaque hôte Docker, par environnement : il ne change presque jamais. */
+	/** @type {Map<unknown, { at: number, name: Promise<string> }>} */
+	const hostNames = new Map();
+	/** @param {any} environment */
+	const hostName = (environment) => {
+		// Un Portainer trop ancien pour `excludeSnapshots` les renvoie quand même : autant s'en servir.
+		const known = environment.Snapshots?.[0]?.DockerSnapshotRaw?.Info?.Name;
+		if (known) return known;
+		const hit = hostNames.get(environment.Id);
+		if (hit && Date.now() - hit.at < HOST_NAME_TTL_MS) return hit.name;
+		const name = json(`${url}/api/endpoints/${environment.Id}/docker/info`, settings).then(
+			(/** @type {any} */ info) => String(info?.Name ?? ''),
+			() => (hostNames.delete(environment.Id), '')
+		);
+		hostNames.set(environment.Id, { at: Date.now(), name });
+		return name;
+	};
 	return async () => {
-		const environments = await json(`${url}/api/endpoints`, settings);
+		// Sans leurs snapshots : 1 Ko au lieu de 170, relus toutes les 15 s.
+		const environments = await json(`${url}/api/endpoints?excludeSnapshots=true`, settings);
 		const lists = await Promise.all(
 			environments.map(async (/** @type {any} */ environment) => {
 				const list = await json(
@@ -196,16 +215,9 @@ export function createPortainer({ url, key, insecure = false, ignore }, json) {
 		// Le nom de chaque hôte Docker : de quoi le retrouver parmi les invités de Proxmox quand
 		// Portainer est joint par son nom de conteneur (`places.js`). Reste côté serveur.
 		const hosts = await Promise.all(
-			environments.map(async (/** @type {any} */ environment) => {
-				const known = environment.Snapshots?.[0]?.DockerSnapshotRaw?.Info?.Name;
-				const name =
-					known ??
-					(await json(`${url}/api/endpoints/${environment.Id}/docker/info`, settings).then(
-						(/** @type {any} */ info) => info?.Name,
-						() => undefined
-					));
-				return { name: String(name ?? '') };
-			})
+			environments.map(async (/** @type {any} */ environment) => ({
+				name: String((await hostName(environment)) ?? '')
+			}))
 		);
 		return { ...mapContainers(lists.flat(), ignore), hosts };
 	};

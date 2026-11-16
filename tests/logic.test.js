@@ -163,6 +163,7 @@ import { NoteConflict, readNote, writeNote } from '#lib/providers/notes.server.j
 import {
 	containerProblem,
 	createContainerTraffic,
+	createPortainer,
 	mapContainers,
 	networkBytes,
 	shortStatus,
@@ -175,7 +176,8 @@ import {
 	mapNode,
 	mapStorage,
 	mapTraffic,
-	reduceSeries
+	reduceSeries,
+	rrdTtl
 } from '#lib/providers/proxmox.js';
 import { linkTip, litNodes, overview } from '#lib/widgets/flow/overview.js';
 import {
@@ -4887,4 +4889,34 @@ test('caméras : une image à la taille de la vignette, sans relire la config à
 		'http://frigate.test/api/salon/latest.jpg?height=240&h=240',
 		'http://frigate.test/api/salon/latest.jpg?height=240&h=240'
 	]);
+});
+
+test('Portainer : les environnements sans snapshots, le nom de l’hôte relu rarement', async () => {
+	/** @type {string[]} */
+	const asked = [];
+	const read = createPortainer(
+		{ url: 'https://portainer.test', key: 'k' },
+		/** @type {any} */ (
+			async (/** @type {string} */ url) => {
+				asked.push(url.replace('https://portainer.test', ''));
+				if (url.endsWith('/api/endpoints?excludeSnapshots=true')) return [{ Id: 2 }];
+				if (url.endsWith('/docker/info')) return { Name: 'docker-host' };
+				return [];
+			}
+		)
+	);
+	assert.deepEqual((await read()).hosts, [{ name: 'docker-host' }]);
+	await read();
+	assert.equal(asked.filter((path) => path.endsWith('/docker/info')).length, 1);
+	assert.ok(
+		asked.every((path) => !path.endsWith('/api/endpoints')),
+		'jamais les snapshots'
+	);
+});
+
+test('Proxmox : une courbe longue se relit moins souvent qu’une courte', () => {
+	assert.equal(rrdTtl('hour'), 60000);
+	assert.equal(rrdTtl('day'), 300000);
+	assert.equal(rrdTtl('year'), 1800000);
+	assert.equal(rrdTtl('inconnu'), 60000);
 });

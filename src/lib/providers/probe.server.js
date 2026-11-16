@@ -117,6 +117,7 @@ export function readProbeError(error) {
 		return 'certificat refusé';
 	}
 	if (code === 'ETIMEDOUT') return 'pas de réponse à temps';
+	if (code === 'ETOOBIG') return 'réponse trop lourde';
 	return 'connexion impossible';
 }
 

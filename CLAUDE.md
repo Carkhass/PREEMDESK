@@ -236,7 +236,10 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
      arrivait à chaque fois ; 15 à 30 Ko désormais), et la liste des caméras n'est plus relue pour chaque image. Reste, du
      plus lourd au plus léger : métriques de Caddy
      (400 Ko toutes les 8 s, 2,4 Mo/min) ; Portainer (`/api/endpoints`, 170 Ko de snapshots relus toutes les 15 s) ;
-     courbe Proxmox sur 24 h (680 Ko par minute) ; chaque affiche relit l'activité de Tautulli.
+     courbe Proxmox sur 24 h (680 Ko par minute). Fait aussi : réponses demandées en gzip (Caddy 400 → 18 Ko, Proxmox
+     680 → 124 Ko), Portainer sans snapshots (`excludeSnapshots`, 1 Ko ; le nom de l'hôte par `/docker/info`, toutes les
+     dix minutes), courbes Proxmox relues selon leur durée (1 h : chaque minute ; 24 h : 5 min ; au-delà : 30 min).
+     Reste : chaque affiche relit l'activité de Tautulli ; remesurer depuis le conteneur une fois l'image déployée.
   4. **Une panne, une alerte.** Pi-hole hors ligne en donne trois : regrouper par service, et taire ce qui découle d'un
      service qui ne répond plus. Le lien alerte → service passe par la source ou `metric`, pas par un nom qui contient
      `qbit` ; les seuils (`stalledTorrentDays`, disques) quittent la première carte `alerts` pour une section globale.
@@ -249,7 +252,8 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
        Tautulli encodée dans l'adresse.
      - Contrôle d'origine en un seul endroit : recopié quatre fois, `new URL(origin)` sans `try` (`Origin: null` donne
        500), absent de `/api/alerts/see`.
-     - Réponses amont plafonnées (quelques Mo) et échéance totale, pas seulement un délai d'inactivité (`http.server.js`).
+     - Échéance totale pour les réponses amont, pas seulement un délai d'inactivité (`http.server.js`) ; le plafond de
+       taille est fait (32 Mo, décompressée comprise).
      - Frein aux mots de passe par adresse et à délai croissant, plutôt qu'un blocage commun à tous.
      - De l'extérieur, les caméras ne disent plus rien : ni image, ni légende (« person · <caméra> »), ni ligne de détection
        dans le journal, sauf `zones.outside`. Fermer ou réduire `/api/topology` et `/api/stream` (le journal porte les
