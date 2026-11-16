@@ -1,10 +1,9 @@
 /**
  * Le fond rétro : un wallpaper synthwave dessiné une seule fois sur un canvas, sans rien qui tourne
  * ensuite. La scène se compose sur une hauteur fixe et s'élargit selon l'écran : le soleil reste au
- * centre, et les massifs ou les immeubles suivent les bords, du téléphone à l'écran ultra-large.
+ * centre, et les massifs suivent les bords, du téléphone à l'écran ultra-large.
  *
  * @typedef {{ acc: string, sec: string, sun: [string, string, string], sky1: string, sky2: string, grid: string }} Palette
- * @typedef {'mountains' | 'city' | 'bay'} Horizon
  * @typedef {{ ctx: CanvasRenderingContext2D, W: number, t: Palette, layer: () => any }} Scene
  */
 
@@ -322,289 +321,47 @@ function range({ ctx, W }, rnd, hz, points, style) {
 }
 
 /**
- * Une rangée d'immeubles, fenêtres comprises.
- * @param {CanvasRenderingContext2D} ctx
+ * Le soleil dans une vallée, entre deux massifs.
  * @param {Scene} scene
- * @param {() => number} rnd
- * @param {number} hz
- * @param {{ x0?: number, x1?: number, height: (x: number) => number, minW: number, maxW: number, gap?: number, body: string, cell: [number, number], lit: number, dim: number, sign?: number, roofs: number }} options
  */
-function buildings(ctx, { W, t }, rnd, hz, options) {
-	const {
-		x0 = -20,
-		x1 = W + 20,
-		height,
-		minW,
-		maxW,
-		gap = 3,
-		body,
-		cell,
-		lit,
-		dim,
-		sign = 0
-	} = options;
-	const colors = ['#ffd98a', '#ffd98a', '#ffffff', t.sun[0], t.sec, t.acc];
-	let x = x0;
-	while (x < x1) {
-		const w = minW + rnd() * (maxW - minW);
-		const h = height(x + w / 2) * (0.62 + rnd() * 0.38);
-		const top = hz - h;
-		const shade = mix(body, '#000000', rnd() * 0.28);
-		ctx.fillStyle = shade;
-		ctx.fillRect(x, top, w, h + 1);
-
-		// Le côté qui reçoit la lumière du soleil.
-		ctx.fillStyle = alpha(t.sun[2], 0.28 * dim);
-		ctx.fillRect(x + w / 2 < W / 2 ? x + w - 2 : x, top, 2, h);
-
-		const roof = rnd();
-		if (roof < options.roofs * 0.45) {
-			const roofWidth = w * (0.42 + rnd() * 0.3);
-			const roofHeight = 8 + rnd() * 26 * dim;
-			ctx.fillStyle = shade;
-			ctx.fillRect(x + (w - roofWidth) / 2, top - roofHeight, roofWidth, roofHeight);
-		} else if (roof < options.roofs) {
-			const antennaX = x + w * (0.25 + rnd() * 0.5);
-			const antennaHeight = 16 + rnd() * 70 * dim;
-			ctx.fillStyle = mix(body, t.sky2, 0.25);
-			ctx.fillRect(antennaX, top - antennaHeight, 2, antennaHeight);
-			ctx.fillStyle = '#ff3b4d';
-			ctx.fillRect(antennaX - 1, top - antennaHeight - 2, 4, 3);
-		}
-
-		// Chaque immeuble a sa teinte dominante.
-		const main = colors[Math.floor(rnd() * colors.length)];
-		const [cellW, cellH] = cell;
-		const margin = cellW * 0.8;
-		const density = lit * (0.55 + rnd() * 0.9);
-		for (let wy = top + margin; wy < hz - cellH; wy += cellH) {
-			const floorOn = rnd() > 0.08;
-			for (let wx = x + margin; wx < x + w - margin - cellW * 0.6; wx += cellW) {
-				if (!floorOn || rnd() > density) continue;
-				const pick = rnd() > 0.82 ? colors[Math.floor(rnd() * colors.length)] : main;
-				ctx.fillStyle = alpha(pick, (0.45 + rnd() * 0.55) * dim);
-				ctx.fillRect(wx, wy, cellW * 0.58, cellH * 0.56);
-			}
-		}
-
-		if (sign && rnd() < sign && w > 34 && h > 120) {
-			const signHeight = 60 + rnd() * Math.min(150, h - 80);
-			const signY = top + 18 + rnd() * 24;
-			const color = rnd() > 0.5 ? t.acc : t.sec;
-			ctx.save();
-			ctx.shadowColor = color;
-			ctx.shadowBlur = 14;
-			ctx.fillStyle = color;
-			ctx.fillRect(x + 5, signY, 7, signHeight);
-			ctx.restore();
-			ctx.fillStyle = 'rgba(0,0,0,0.55)';
-			for (let k = signY + 5; k < signY + signHeight - 3; k += 11) {
-				ctx.fillRect(x + 6, k, 5, 2);
-			}
-		}
-		x += w + gap * rnd();
-	}
+function mountains(scene) {
+	const { W, t } = scene;
+	const hz = 640;
+	const rnd = seeded(21);
+	const fit = Math.min(1, Math.max(0.55, W / FULL_WIDTH));
+	const r = Math.min(330, W * 0.42);
+	sky(scene, hz, 3);
+	sun(scene, { cy: hz - 130 * (r / 330), r, hz, bands: 11, from: -0.62 });
+	/** @param {number} peak */
+	const envelope = (peak) => (/** @type {number} */ x) => {
+		const d = Math.abs(x - W / 2) / (W / 2);
+		return d < 0.26 ? 0 : peak * fit * Math.min(1, (d - 0.26) / 0.5) ** 0.75;
+	};
+	range(scene, rnd, hz, ridge(rnd, -60, W + 60, 96, envelope(250)), {
+		body: mix(t.sky1, '#000000', 0.25),
+		rim: t.sky2,
+		edge: mix(t.grid, t.sky2, 0.42),
+		glow: 6,
+		ridgeWidth: 1.5,
+		edgeAlpha: 0.28
+	});
+	range(scene, rnd, hz, ridge(rnd, -80, W + 80, 150, envelope(400)), {
+		body: '#070212',
+		rim: mix(t.sky2, t.sun[2], 0.4),
+		edge: t.grid
+	});
+	ground(scene, hz);
+	reflection(scene, hz, r, 300);
+	grid(scene, hz);
+	horizonLine(scene, t.grid, hz);
 }
-
-/**
- * Le reflet de ce qui est déjà dessiné au-dessus de l'horizon, sur un sol mouillé.
- * @param {Scene} scene
- * @param {number} hz
- * @param {number} length
- * @param {number} strength
- */
-function wetReflection({ ctx, W, layer }, hz, length, strength) {
-	const copy = layer();
-	const c = copy.getContext('2d');
-	c.setTransform(1, 0, 0, 1, 0, 0);
-	c.drawImage(ctx.canvas, 0, 0);
-	ctx.save();
-	ctx.beginPath();
-	ctx.rect(0, hz, W, length);
-	ctx.clip();
-	ctx.translate(0, hz * 2);
-	ctx.scale(1, -1);
-	ctx.globalAlpha = strength;
-	ctx.drawImage(copy, 0, 0, W, H);
-	ctx.restore();
-	const fade = ctx.createLinearGradient(0, hz, 0, hz + length);
-	fade.addColorStop(0, 'rgba(4,1,12,0.05)');
-	fade.addColorStop(1, 'rgba(4,1,12,1)');
-	ctx.fillStyle = fade;
-	ctx.fillRect(0, hz, W, length);
-}
-
-/** @type {Record<Horizon, (scene: Scene) => void>} */
-const SCENES = {
-	// Le soleil dans une vallée, entre deux massifs.
-	mountains(scene) {
-		const { W, t } = scene;
-		const hz = 640;
-		const rnd = seeded(21);
-		const fit = Math.min(1, Math.max(0.55, W / FULL_WIDTH));
-		const r = Math.min(330, W * 0.42);
-		sky(scene, hz, 3);
-		sun(scene, { cy: hz - 130 * (r / 330), r, hz, bands: 11, from: -0.62 });
-		/** @param {number} peak */
-		const envelope = (peak) => (/** @type {number} */ x) => {
-			const d = Math.abs(x - W / 2) / (W / 2);
-			return d < 0.26 ? 0 : peak * fit * Math.min(1, (d - 0.26) / 0.5) ** 0.75;
-		};
-		range(scene, rnd, hz, ridge(rnd, -60, W + 60, 96, envelope(250)), {
-			body: mix(t.sky1, '#000000', 0.25),
-			rim: t.sky2,
-			edge: mix(t.grid, t.sky2, 0.42),
-			glow: 6,
-			ridgeWidth: 1.5,
-			edgeAlpha: 0.28
-		});
-		range(scene, rnd, hz, ridge(rnd, -80, W + 80, 150, envelope(400)), {
-			body: '#070212',
-			rim: mix(t.sky2, t.sun[2], 0.4),
-			edge: t.grid
-		});
-		ground(scene, hz);
-		reflection(scene, hz, r, 300);
-		grid(scene, hz);
-		horizonLine(scene, t.grid, hz);
-	},
-	// Une skyline dense devant le soleil, sur un sol mouillé.
-	city(scene) {
-		const { ctx, W, t, layer } = scene;
-		const hz = 730;
-		const rnd = seeded(58);
-		const r = Math.min(340, W * 0.44);
-		sky(scene, hz, 5);
-		sun(scene, { cy: hz - 300, r, hz, bands: 13, from: -0.55 });
-		const city = layer();
-		const c = city.getContext('2d');
-		/** @param {number} x */
-		const offCenter = (x) => Math.min(1, Math.abs(x - W / 2) / (W / 2));
-		buildings(c, scene, rnd, hz, {
-			height: (x) => 230 + 130 * (1 - offCenter(x)) ** 1.2,
-			minW: 30,
-			maxW: 66,
-			gap: 2,
-			body: mix(t.sky2, t.sky1, 0.6),
-			cell: [4, 6],
-			lit: 0.2,
-			dim: 0.42,
-			roofs: 0.7
-		});
-		buildings(c, scene, rnd, hz, {
-			height: (x) => {
-				const d = offCenter(x);
-				return 150 + 330 * Math.abs(Math.sin(d * 3.1 + 0.2)) * (0.45 + d * 0.55);
-			},
-			minW: 42,
-			maxW: 88,
-			body: mix(t.sky1, '#000000', 0.42),
-			cell: [5, 8],
-			lit: 0.28,
-			dim: 0.72,
-			roofs: 0.7,
-			sign: 0.14
-		});
-		buildings(c, scene, rnd, hz, {
-			height: (x) => {
-				const d = offCenter(x);
-				return 110 + 300 * d ** 1.5 + 90 * (1 - d) ** 3;
-			},
-			minW: 66,
-			maxW: 138,
-			gap: 2,
-			body: '#05010e',
-			cell: [6, 9],
-			lit: 0.3,
-			dim: 0.95,
-			roofs: 0.6,
-			sign: 0.3
-		});
-		ctx.drawImage(city, 0, 0, W, H);
-		ground(scene, hz);
-		wetReflection(scene, hz, H - hz, 0.5);
-		grid(scene, hz, { rows: 12, gap: 170, strength: 0.72 });
-		horizonLine(scene, t.acc, hz, 14);
-	},
-	// Une petite ville au pied du soleil, entre deux massifs.
-	bay(scene) {
-		const { ctx, W, t, layer } = scene;
-		const hz = 650;
-		const rnd = seeded(91);
-		const fit = Math.min(1, Math.max(0.55, W / FULL_WIDTH));
-		const r = Math.min(330, W * 0.42);
-		sky(scene, hz, 13);
-		sun(scene, { cy: hz - 190 * (r / 330), r, hz, bands: 12, from: -0.6 });
-		/**
-		 * @param {number} peak
-		 * @param {number} open
-		 */
-		const envelope = (peak, open) => (/** @type {number} */ x) => {
-			const d = Math.abs(x - W / 2) / (W / 2);
-			return d < open ? 0 : peak * fit * Math.min(1, (d - open) / 0.48) ** 0.8;
-		};
-		range(scene, rnd, hz, ridge(rnd, -70, W + 70, 108, envelope(290, 0.3)), {
-			body: mix(t.sky1, '#000000', 0.25),
-			rim: t.sky2,
-			edge: mix(t.grid, t.sky2, 0.4),
-			glow: 6,
-			ridgeWidth: 1.5,
-			edgeAlpha: 0.3
-		});
-		range(scene, rnd, hz, ridge(rnd, -90, W + 90, 158, envelope(440, 0.42)), {
-			body: '#070212',
-			rim: mix(t.sky2, t.sun[2], 0.45),
-			edge: t.grid
-		});
-		const halfCity = Math.min(460, W * 0.42);
-		/** @param {number} x */
-		const dome = (x) => {
-			const d = Math.abs(x - W / 2) / halfCity;
-			return d >= 1 ? 0 : 60 + 340 * (1 - d) ** 1.3;
-		};
-		const city = layer();
-		const c = city.getContext('2d');
-		buildings(c, scene, rnd, hz, {
-			x0: W / 2 - halfCity,
-			x1: W / 2 + halfCity * 0.95,
-			height: (x) => dome(x) * 0.8,
-			minW: 22,
-			maxW: 46,
-			gap: 2,
-			body: mix(t.sky1, '#000000', 0.15),
-			cell: [5, 7],
-			lit: 0.3,
-			dim: 0.55,
-			roofs: 0.75
-		});
-		buildings(c, scene, rnd, hz, {
-			x0: W / 2 - halfCity * 0.91,
-			x1: W / 2 + halfCity * 0.87,
-			height: dome,
-			minW: 28,
-			maxW: 62,
-			gap: 2,
-			body: '#05010e',
-			cell: [6, 9],
-			lit: 0.42,
-			dim: 1,
-			roofs: 0.7,
-			sign: 0.24
-		});
-		ctx.drawImage(city, 0, 0, W, H);
-		ground(scene, hz);
-		wetReflection(scene, hz, 300, 0.55);
-		grid(scene, hz, { strength: 0.82 });
-		horizonLine(scene, t.grid, hz, 16);
-	}
-};
 
 /**
  * Dessine le fond. `createCanvas` existe pour les tests, où le DOM manque.
  * @param {any} canvas
- * @param {{ palette: Palette, horizon: string, logicalWidth: number, createCanvas?: () => any }} options
+ * @param {{ palette: Palette, logicalWidth: number, createCanvas?: () => any }} options
  */
-export function drawRetroScene(canvas, { palette, horizon, logicalWidth, createCanvas }) {
+export function drawRetroScene(canvas, { palette, logicalWidth, createCanvas }) {
 	const ctx = canvas.getContext('2d');
 	if (!ctx) return;
 	const scale = canvas.height / H;
@@ -616,6 +373,5 @@ export function drawRetroScene(canvas, { palette, horizon, logicalWidth, createC
 		return made;
 	};
 	ctx.setTransform(scale, 0, 0, scale, 0, 0);
-	const draw = SCENES[/** @type {Horizon} */ (horizon)] ?? SCENES.mountains;
-	draw({ ctx, W: logicalWidth, t: palette, layer });
+	mountains({ ctx, W: logicalWidth, t: palette, layer });
 }

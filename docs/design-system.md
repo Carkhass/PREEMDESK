@@ -39,18 +39,21 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
 - **neon** : grille en perspective (SVG, 55vh, masque vers l'horizon) aux couleurs du thème
   (dégradé si le thème en a un), ligne d'horizon lumineuse, lueur dans le ciel ; ciel rose pour synthwave.
 - **retro** : un wallpaper synthwave dessiné une fois sur un canvas (`theme/retro-scene.js`), sans animation : soleil
-  à bandes dégressives, sol en grille, et un horizon au choix : **montagnes** (une vallée entre deux massifs en polygones),
-  **ville** (skyline, fenêtres, enseignes, sol mouillé) ou **baie** (une petite ville entre deux massifs). La scène s'élargit
-  selon l'écran, le soleil reste au centre. Palette par thème :
+  à bandes dégressives, sol en grille, et une vallée entre deux massifs en polygones (les horizons ville et baie, et le fond
+  logo, sont retirés). La scène s'élargit selon l'écran, le soleil reste au centre. Palette par thème :
   - jaune : soleil `#fcee0a → #ff8a1f → #ff2a8a`, grille `#3ad6e0`
   - cyan / signature : soleil `#3ad6e0 → #9a6cff → #ff2a8a`, grille `#3ad6e0` / `#9a6cff`
   - rose : soleil `#fcee0a → #ff8a1f → #ff2a8a`, grille `#ff2a8a`
   - synthwave : soleil `#ffd36e → #fd8083 → #ee227d`, grille `#30c0b7`
   - **P4** : animer (défilement doux de la grille, éléments latéraux).
-- **custom** (« image » dans le panneau) : une image de l'utilisateur, ajoutée depuis le compartiment Ambiance, en `cover`
-  centré, sans animation ; sur téléphone, haute de `100lvh` pour ne pas se redimensionner quand la barre d'adresse se
+- **custom** (« image » dans le panneau) : une image en `cover` centré, sans animation, choisie dans une grille de vignettes.
+  D'abord les cinq fonds livrés (`static/wallpapers`, WebP de 2560 px et vignettes de 384 px, déclarés dans
+  `NATIVE_WALLPAPERS` : circuit, métal, vague, ville floue, mégapole ; nommés sans extension dans le YAML,
+  `wallpaper: circuit`), puis celles de l'utilisateur, ajoutées depuis le compartiment Ambiance ; sur téléphone, haute de `100lvh` pour ne pas se redimensionner quand la barre d'adresse se
   replie. JPEG, PNG ou WebP fixes, 16 Mo et 8192 px de côté au plus, 30 images au plus (`theme/wallpaper.js` : format lu
-  dans le contenu, nom assaini). Rangées dans `config/wallpapers/` (ou `PREEMDESK_WALLPAPERS`), servies par
+  dans le contenu, nom assaini). Chacune a sa vignette WebP de 384 px, faite par le navigateur à l'ajout (ou à la première
+  ouverture de la grille pour une image plus ancienne), vérifiée par le serveur (256 Ko et 640 px au plus) et rangée dans
+  `config/wallpapers/thumbs/`. Rangées dans `config/wallpapers/` (ou `PREEMDESK_WALLPAPERS`), servies par
   `/api/wallpapers/[name]` ; le YAML retient le nom choisi (`appearance.wallpaper`) et l'oublie si l'image est retirée.
   En production, `adapter-node` refuse les corps de plus de 512 Ko : lancer le serveur avec `BODY_SIZE_LIMIT=17M`.
 

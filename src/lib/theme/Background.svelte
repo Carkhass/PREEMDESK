@@ -1,12 +1,11 @@
 <script>
-	import { drawLogoScene } from './logo-scene.js';
 	import { drawRetroScene } from './retro-scene.js';
 	import SceneCanvas from './SceneCanvas.svelte';
 	import { THEMES, neonStops } from './themes.js';
-	import { isWallpaperName, wallpaperUrl } from './wallpaper.js';
+	import { isWallpaperChoice, wallpaperUrl } from './wallpaper.js';
 
-	/** @type {{ theme: string, background: string, horizon: string, wallpaper?: string, scanlines: number }} */
-	let { theme, background, horizon, wallpaper = '', scanlines } = $props();
+	/** @type {{ theme: string, background: string, wallpaper?: string, scanlines: number }} */
+	let { theme, background, wallpaper = '', scanlines } = $props();
 
 	const t = $derived(THEMES[theme] ?? THEMES.signature);
 	const stops = $derived(neonStops(t));
@@ -14,26 +13,12 @@
 
 	/**
 	 * Le dessin de chaque fond. Ses réglages sont lus ici, en créant la fonction, et non quand elle
-	 * dessine : c'est ce qui la refait, et le fond avec, quand le thème ou l'horizon changent.
+	 * dessine : c'est ce qui la refait, et le fond avec, quand le thème change.
 	 */
 	const paintRetro = $derived.by(() => {
-		const options = { palette, horizon };
+		const options = { palette };
 		return (/** @type {HTMLCanvasElement} */ canvas, /** @type {number} */ logicalWidth) =>
 			drawRetroScene(canvas, { ...options, logicalWidth });
-	});
-	const paintLogo = $derived.by(() => {
-		const colors = {
-			acc: t.acc,
-			sec: t.sec,
-			stops: t.stops,
-			sky1: t.retro.sky1,
-			sky2: t.retro.sky2
-		};
-		return async (/** @type {HTMLCanvasElement} */ canvas, /** @type {number} */ logicalWidth) => {
-			// La devise est en JetBrains Mono : sans elle, le canvas prendrait une police de secours.
-			await document.fonts?.load('22px "JetBrains Mono"').catch(() => {});
-			drawLogoScene(canvas, { theme: colors, logicalWidth });
-		};
 	});
 
 	const NEON_ROWS = [0, 6, 14, 25, 40, 60, 86];
@@ -93,16 +78,14 @@
 			base="linear-gradient(to bottom, #04010c, {palette.sky1} 26%, {palette.sky2} 50%, #05010d 60%)"
 		/>
 	</div>
-{:else if background === 'logo'}
-	<div class="layer" aria-hidden="true">
-		<SceneCanvas paint={paintLogo} base="#05040b" />
-	</div>
 {:else if background === 'custom'}
 	<!-- Image fixe, sans animation : elle couvre l'écran, rognée au besoin, centrée. -->
 	<div
 		class="layer wallpaper"
 		aria-hidden="true"
-		style:background-image={isWallpaperName(wallpaper) ? `url("${wallpaperUrl(wallpaper)}")` : null}
+		style:background-image={isWallpaperChoice(wallpaper)
+			? `url("${wallpaperUrl(wallpaper)}")`
+			: null}
 	></div>
 {/if}
 

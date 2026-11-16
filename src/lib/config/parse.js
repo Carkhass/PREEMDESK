@@ -50,6 +50,8 @@ export function parseConfigText(text, env) {
 	/** @type {{ path: (string | number)[], message: string }[]} */
 	const missing = [];
 	const raw = interpolate(doc.toJS(), env, missing);
+	// Le fond logo est retiré : une config qui l'a gardé retrouve le fond rétro.
+	if (raw?.appearance?.background === 'logo') raw.appearance.background = 'retro';
 	const result = v.safeParse(ConfigSchema, raw);
 	// Une variable absente laisse une valeur vide : l'erreur de validation qui suit ne dirait rien de plus.
 	const unset = new Set(missing.map(({ path }) => path.join('.')));

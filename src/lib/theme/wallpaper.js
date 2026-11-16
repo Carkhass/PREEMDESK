@@ -9,6 +9,26 @@ export const MAX_WALLPAPER_BYTES = 16 * 1024 * 1024;
 export const MAX_WALLPAPER_SIDE = 8192;
 /** Le dossier ne grossit pas sans fin. */
 export const MAX_WALLPAPERS = 30;
+/**
+ * La vignette d'une image ajoutée : faite par le navigateur (un canvas suffit, le serveur n'a aucune
+ * bibliothèque d'images), vérifiée par le serveur, qui la range à côté.
+ */
+export const THUMB_WIDTH = 384;
+export const MAX_THUMB_BYTES = 256 * 1024;
+export const MAX_THUMB_SIDE = 640;
+
+/**
+ * Une vignette acceptable : une vraie image, fixe, petite.
+ * @param {Uint8Array} bytes
+ * @returns {string | null} Ce qui ne va pas, ou `null`.
+ */
+export function thumbProblem(bytes) {
+	if (bytes.length > MAX_THUMB_BYTES) return 'Vignette trop lourde.';
+	const { info, error } = checkWallpaper(bytes);
+	if (!info) return error;
+	if (info.width > MAX_THUMB_SIDE || info.height > MAX_THUMB_SIDE) return 'Vignette trop grande.';
+	return null;
+}
 
 /** Formats acceptés et leur extension. Ni GIF ni SVG : l'un bouge, l'autre peut porter du script. */
 export const WALLPAPER_TYPES = /** @type {const} */ ({
@@ -25,8 +45,45 @@ const MAX_STEM = 60;
 /** @param {string} name */
 export const isWallpaperName = (name) => name.length <= MAX_STEM + 5 && WALLPAPER_NAME.test(name);
 
-/** Adresse servie par `/api/wallpapers/[name]`. @param {string} name */
-export const wallpaperUrl = (name) => `/api/wallpapers/${encodeURIComponent(name)}`;
+/**
+ * Les fonds livrés avec Preemdesk, dans `static/wallpapers` (WebP, 2560 px, et leur vignette) : on les
+ * choisit par leur nom, sans extension, ce qui les distingue des images ajoutées.
+ */
+export const NATIVE_WALLPAPERS = /** @type {const} */ ([
+	{ id: 'circuit', label: 'circuit' },
+	{ id: 'synthetic', label: 'métal' },
+	{ id: 'mesh', label: 'vague' },
+	{ id: 'city-bokeh', label: 'ville floue' },
+	{ id: 'cybercity-bokeh', label: 'mégapole' }
+]);
+
+/** @param {string} name */
+export const isNativeWallpaper = (name) => NATIVE_WALLPAPERS.some((item) => item.id === name);
+
+/** Un fond qu'on peut choisir : livré, ou ajouté. @param {string} name */
+export const isWallpaperChoice = (name) => isNativeWallpaper(name) || isWallpaperName(name);
+
+/**
+ * Adresse de l'image : les fonds livrés sont des fichiers statiques, les ajoutés passent par
+ * `/api/wallpapers/[name]`.
+ * @param {string} name
+ */
+export const wallpaperUrl = (name) =>
+	isNativeWallpaper(name)
+		? `/wallpapers/${name}.webp`
+		: `/api/wallpapers/${encodeURIComponent(name)}`;
+
+/**
+ * La vignette d'un fond : celle livrée, celle rangée pour une image ajoutée, sinon l'image elle-même.
+ * @param {string} name
+ * @param {boolean} [stored] Une vignette est rangée pour cette image ajoutée.
+ */
+export const wallpaperThumb = (name, stored = false) =>
+	isNativeWallpaper(name)
+		? `/wallpapers/thumbs/${name}.webp`
+		: stored
+			? `${wallpaperUrl(name)}/thumb`
+			: wallpaperUrl(name);
 
 /**
  * Type d'un fichier d'après son nom rangé.

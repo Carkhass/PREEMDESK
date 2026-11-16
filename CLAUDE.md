@@ -125,7 +125,7 @@ docs/
 Résumé : palette et cadres (noir OLED, angles coupés 12 px + liseré 1 px,
 reflet en biais), polices **Rajdhani** (titres) + **JetBrains Mono** (données),
 étiquettes « tag » sur fond accent avec diagonale, **5 thèmes** (jaune, cyan, rose,
-signature, synthwave), **5 fonds** (oled, crt, neon, retro + horizon montagnes/ville/baie, logo),
+signature, synthwave), **5 fonds** (oled, crt, neon, retro et ses montagnes, image : 5 livrées ou la sienne),
 cartes verre/holo + opacité, scanlines optionnelles (0 par défaut), glitch du logo.
 Échelle : tout en `rem`, taille racine par media query (14 / 16 / 19.2 / 28.8 px).
 
@@ -229,7 +229,7 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   compteurs entre deux relevés, ou Unraid ; l'API de Proxmox n'a que le total, la vue n'a alors qu'une onde ou une
   ligne). Lot 3 fait : matrice mémoire (`ramParts` : RAM des invités Proxmox, l'hôte pour le reste, cache du noyau par
   Node Exporter ; Unraid : système, cache, libre).
-- **P4** — Fond rétro refait façon wallpaper synthwave (fait). Wallpaper PREEMDESK (fond « logo », fait).
+- **P4** — Fond rétro refait façon wallpaper synthwave (fait). Wallpaper PREEMDESK (fond « logo », fait, puis retiré avec les horizons ville et baie). Cinq fonds livrés en image (fait).
   Version mobile alignée (fait : en-tête, cibles tactiles, vues dans l'étiquette, voir `docs/design-system.md`). Au doigt, un
   premier tap active une carte : son contenu ne répond qu'ensuite, et ses textes trop longs défilent.
 - **Audit du 15 nov. 2026** — Deux rapports de Fable : l'un lu dans le code (`1453c7b`), l'autre observé sur l'instance

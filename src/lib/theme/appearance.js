@@ -1,13 +1,12 @@
 import { THEMES } from './themes.js';
-import { isWallpaperName } from './wallpaper.js';
+import { isWallpaperChoice } from './wallpaper.js';
 
 /**
  * Options d'apparence et de blocs. Le YAML fixe les valeurs ; l'adresse de la page sert
  * d'aperçu non enregistré, jusqu'à ce que l'UI de réglages réécrive le YAML (P3).
  * @typedef {object} Appearance
  * @property {string} theme
- * @property {'oled' | 'crt' | 'neon' | 'retro' | 'logo' | 'custom'} background
- * @property {'mountains' | 'city' | 'bay'} horizon
+ * @property {'oled' | 'crt' | 'neon' | 'retro' | 'custom'} background
  * @property {string} wallpaper Image du fond `custom`, rangée à côté de la config ; vide sans image choisie.
  * @property {'holo' | 'glass'} cards
  * @property {number} cardOpacity
@@ -52,7 +51,6 @@ import { isWallpaperName } from './wallpaper.js';
 export const DEFAULTS = {
 	theme: 'signature',
 	background: 'retro',
-	horizon: 'mountains',
 	wallpaper: '',
 	cards: 'holo',
 	// Sous 85 %, les libellés passent sous 4.5:1 là où le soleil rétro est le plus clair.
@@ -97,8 +95,7 @@ export const DEFAULTS = {
 /** @type {Record<string, string[]>} */
 export const CHOICES = {
 	theme: Object.keys(THEMES),
-	background: ['oled', 'crt', 'neon', 'retro', 'logo', 'custom'],
-	horizon: ['mountains', 'city', 'bay'],
+	background: ['oled', 'crt', 'neon', 'retro', 'custom'],
 	cards: ['holo', 'glass'],
 	trafficRange: ['1h', '12h', '24h', '1w', '1m', '1y'],
 	serviceSort: ['status', 'config', 'name', 'custom'],
@@ -128,7 +125,7 @@ export const RANGES = {
 /** Options en texte libre, et ce qu'elles acceptent. @type {Record<string, (raw: string) => boolean>} */
 export const PATTERNS = {
 	terminalHide: (raw) => /^[\p{L},]*$/u.test(raw),
-	wallpaper: (raw) => raw === '' || isWallpaperName(raw)
+	wallpaper: (raw) => raw === '' || isWallpaperChoice(raw)
 };
 
 /** Ce que le mode léger impose : tout ce qui bouge ou se recompose. Les données continuent d'arriver. */

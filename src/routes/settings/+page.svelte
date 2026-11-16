@@ -127,7 +127,6 @@
 	<Background
 		theme={data.appearance.theme}
 		background={data.appearance.background}
-		horizon={data.appearance.horizon}
 		scanlines={data.appearance.scanlines}
 	/>
 

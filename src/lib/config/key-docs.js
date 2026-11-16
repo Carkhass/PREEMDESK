@@ -15,10 +15,10 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	appearance: "Apparence et effets. Le panneau d'apparence écrit ici ; une clé absente prend sa valeur par défaut.",
 	'appearance.theme': "Couleurs de l'interface : jaune, cyan, rose, signature (dégradé) ou synthwave.",
 	'appearance.background':
-		'Fond de la page : oled (noir), crt, neon, retro (soleil et horizon), logo, ou custom (image à soi).',
+		'Fond de la page : oled (noir), crt, neon, retro (soleil et montagnes), ou custom (une image : un fond livré ou la sienne, voir wallpaper). logo, retiré, se lit comme retro.',
 	'appearance.wallpaper':
-		"Image du fond custom, ajoutée depuis le panneau d'apparence et rangée dans config/wallpapers/. Vide : aucune.",
-	'appearance.horizon': 'Horizon du fond retro : mountains (massifs), city (skyline) ou bay (ville entre deux massifs).',
+		"Image du fond custom : un fond livré avec Preemdesk (circuit, synthetic, mesh, city-bokeh, cybercity-bokeh), ou une image ajoutée depuis le panneau d'apparence et rangée dans config/wallpapers/. Vide : aucune.",
+	'appearance.horizon': 'Retiré : le fond retro n’a plus que ses montagnes. Toléré, sans effet.',
 	'appearance.cards': 'Matière des cartes : holo (reflet holographique) ou glass (verre dépoli).',
 	'appearance.cardOpacity':
 		'Opacité des cartes, en %. 100 : opaques. En verre, le flou reste visible presque jusqu’au bout et la carte rejoint le plein sans à-coup. Sous 85, les libellés passent sous le contraste 4.5:1 sur le soleil rétro.',
@@ -40,9 +40,9 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'appearance.refreshRate':
 		'Rythme de rafraîchissement : fast (2 fois plus souvent), normal, ou eco (3 fois moins souvent).',
 	'appearance.cpuView':
-		'La vue du CPU des cartes Hyperviseur : ring (anneau, défaut) ou beat (battement de cœur, 40 par minute au repos et en vert, jusqu’à 180, plus haut et orange, à pleine charge), scope (oscilloscope : une onde par cœur, additionnées, avec rémanence) ou ridges (lignes de crête : une ligne par cœur sur les dernières minutes). Ces deux vues lisent la charge de chaque cœur (Node Exporter dans providers.sensors, ou Unraid) ; sans elle, une seule onde ou une seule ligne, celle du total. Une carte peut nommer la sienne (options.cpu).',
+		'La vue du CPU des cartes Hyperviseur : ring (anneau, défaut) ou beat (battement de cœur, 40 par minute au repos et en vert, jusqu’à 180, plus haut et orange, à pleine charge), scope (oscilloscope : une onde par cœur, additionnées, avec rémanence) ou ridges (lignes de crête : une ligne par cœur sur les dernières minutes). Ces deux vues lisent la charge de chaque cœur (Node Exporter dans providers.sensors, ou Unraid, vérifié sur 7.4) ; sans elle, une seule onde ou une seule ligne, celle du total. Une carte peut nommer la sienne (options.cpu).',
 	'appearance.ramView':
-		'La vue de la RAM des cartes Hyperviseur : ring (anneau, défaut), level (niveau sur la dernière heure, sous le plafond de la machine) ou matrix (matrice : des cases rangées par propriétaire, invités, hôte, cache du noyau et libre ; le cache vient de Node Exporter, les invités de Proxmox, Unraid ne donne que système, cache et libre). Une carte peut nommer la sienne (options.ram).',
+		'La vue de la RAM des cartes Hyperviseur : ring (anneau, défaut), level (niveau sur la dernière heure, sous le plafond de la machine) ou matrix (matrice : des cases rangées par propriétaire, invités, hôte, cache du noyau et libre ; le cache vient de Node Exporter, les invités de Proxmox, Unraid, vérifié sur 7.4, ne donne que système, cache et libre ; sans détail, utilisée et libre). Une carte peut nommer la sienne (options.ram).',
 	'appearance.metricStyle':
 		"Mesures de l'hyperviseur en barres (bars) ou en courbes (chart) : la dernière heure, une valeur par minute.",
 	'appearance.gaugeStyle': 'Jauges crantées (segments) ou barres néon (neon).',

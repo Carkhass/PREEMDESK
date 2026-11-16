@@ -54,21 +54,10 @@
 						['crt', 'crt'],
 						['neon', 'néon'],
 						['retro', 'rétro'],
-						['logo', 'logo'],
 						['custom', 'image']
 					]
 				},
 				{ kind: 'wallpapers', key: 'wallpaper', label: 'Image' },
-				{
-					kind: 'choice',
-					key: 'horizon',
-					label: 'Horizon',
-					options: [
-						['mountains', 'montagnes'],
-						['city', 'ville'],
-						['bay', 'baie']
-					]
-				},
 				{
 					kind: 'choice',
 					key: 'cards',
@@ -272,7 +261,7 @@
 	}
 
 	/** Une option propre à un fond ne s'affiche qu'avec lui. @type {Record<string, string>} */
-	const DEPENDS_ON = { horizon: 'retro', wallpaper: 'custom' };
+	const DEPENDS_ON = { wallpaper: 'custom' };
 
 	/** @param {string} key */
 	const read = (key) => /** @type {any} */ (appearance)[key];

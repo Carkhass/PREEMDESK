@@ -4,7 +4,7 @@ import * as v from 'valibot';
 import { Http, Severity, SeverityWord } from '#lib/sources/common.js';
 import { SOURCES } from '#lib/sources/index.js';
 import { CHOICES, RANGES } from '#lib/theme/appearance.js';
-import { isWallpaperName } from '#lib/theme/wallpaper.js';
+import { isWallpaperChoice } from '#lib/theme/wallpaper.js';
 import { TAB_TYPES, WIDGET_TYPES } from '#lib/widgets/types.js';
 import { MACHINE_ID, MAX_MACHINES } from '#lib/widgets/traffic/machines.js';
 import { OUTSIDE_EXTRAS, parseRange } from '#lib/zones.js';
@@ -17,14 +17,14 @@ const Appearance = v.partial(
 	v.strictObject({
 		theme: choice('theme'),
 		background: choice('background'),
-		horizon: choice('horizon'),
-		// Ancien choix du fond logo (plein ou néon), retiré : toléré pour ne pas casser une config qui l'a gardé.
+		// Anciens réglages des fonds retirés (horizon ville ou baie, style du logo) : tolérés, sans effet.
+		horizon: v.optional(v.string()),
 		logoStyle: v.optional(v.string()),
 		wallpaper: v.pipe(
 			v.string(),
 			v.check(
-				(name) => name === '' || isWallpaperName(name),
-				'nom de fichier invalide : minuscules, chiffres et tirets, en .jpg, .png ou .webp'
+				(name) => name === '' || isWallpaperChoice(name),
+				'fond inconnu : un fond livré (circuit, synthetic, mesh, city-bokeh, cybercity-bokeh) ou un fichier en minuscules, chiffres et tirets, en .jpg, .png ou .webp'
 			)
 		),
 		cards: choice('cards'),

@@ -2,19 +2,26 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import {
 		MAX_WALLPAPER_BYTES,
+		MAX_THUMB_SIDE,
 		MAX_WALLPAPER_SIDE,
+		NATIVE_WALLPAPERS,
+		THUMB_WIDTH,
 		WALLPAPER_TYPES,
+		wallpaperThumb,
 		wallpaperUrl
 	} from '#lib/theme/wallpaper.js';
 
 	/**
-	 * Les fonds personnels : les choisir, en ajouter depuis ses fichiers, en retirer. Le choix passe par
-	 * l'adresse comme les autres réglages, et n'arrive dans le YAML qu'à l'enregistrement.
+	 * Les images de fond : celles livrées avec Preemdesk d'abord, puis les siennes, qu'on ajoute depuis
+	 * ses fichiers ou qu'on retire. Le choix passe par l'adresse comme les autres réglages, et n'arrive
+	 * dans le YAML qu'à l'enregistrement.
 	 * @type {{ value: string, label: string, onchoose: (name: string) => void }}
 	 */
 	let { value, label, onchoose } = $props();
 
-	let wallpapers = $state(/** @type {{ name: string, size: number }[] | null} */ (null));
+	let wallpapers = $state(
+		/** @type {{ name: string, size: number, thumb: boolean }[] | null} */ (null)
+	);
 	let editable = $state(false);
 	let busy = $state(false);
 	let message = $state('');
@@ -36,6 +43,51 @@
 		const body = await response.json();
 		wallpapers = body.wallpapers;
 		editable = body.editable;
+		// Les images ajoutées avant les vignettes reçoivent la leur, une à une, sans bloquer la grille.
+		if (editable) {
+			for (const item of body.wallpapers) if (!item.thumb) await storeThumb(item.name);
+		}
+	}
+
+	/**
+	 * Une vignette WebP de l'image, faite par le navigateur : le serveur n'a pas de quoi redimensionner.
+	 * @param {Blob} source
+	 * @returns {Promise<Blob | null>}
+	 */
+	async function makeThumb(source) {
+		const bitmap = await createImageBitmap(source);
+		const width = Math.min(THUMB_WIDTH, bitmap.width);
+		const height = Math.min(MAX_THUMB_SIDE, Math.round((bitmap.height * width) / bitmap.width));
+		const canvas = document.createElement('canvas');
+		canvas.width = width;
+		canvas.height = height;
+		canvas.getContext('2d')?.drawImage(bitmap, 0, 0, width, height);
+		bitmap.close();
+		return new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.75));
+	}
+
+	/**
+	 * Fait et range la vignette d'une image ajoutée. Un échec ne dit rien : la grille montre alors
+	 * l'image elle-même, comme avant.
+	 * @param {string} name
+	 * @param {Blob} [file] L'image qu'on vient d'envoyer, sans la retélécharger.
+	 */
+	async function storeThumb(name, file) {
+		try {
+			const source = file ?? (await (await fetch(wallpaperUrl(name))).blob());
+			const thumb = await makeThumb(source);
+			if (!thumb) return;
+			const response = await fetch(`${wallpaperUrl(name)}/thumb`, {
+				method: 'PUT',
+				headers: { 'Content-Type': thumb.type },
+				body: thumb
+			});
+			if (!response.ok) return;
+			const item = wallpapers?.find((entry) => entry.name === name);
+			if (item) item.thumb = true;
+		} catch {
+			// Image illisible ici ou serveur muet : on garde l'image entière.
+		}
 	}
 
 	$effect(() => {
@@ -81,6 +133,7 @@
 				wallpapers = body.wallpapers;
 				last = body.name;
 				message = '';
+				await storeThumb(body.name, file);
 			} else {
 				message = `${file.name} : ${await refusal(response)}`;
 			}
@@ -127,6 +180,7 @@
 	}
 
 	const selected = $derived(wallpapers?.find((item) => item.name === value));
+	const native = $derived(NATIVE_WALLPAPERS.find((item) => item.id === value));
 </script>
 
 <fieldset class="field wide wallpapers">
@@ -135,6 +189,22 @@
 		<p class="note font-mono">Lecture des fonds…</p>
 	{:else}
 		<div class="grid">
+			{#each NATIVE_WALLPAPERS as item (item.id)}
+				<label class="thumb" title={item.label}>
+					<input
+						class="sr-only"
+						type="radio"
+						name="wallpaper"
+						value={item.id}
+						checked={value === item.id}
+						onchange={() => {
+							message = '';
+							onchoose(item.id);
+						}}
+					/>
+					<img src={wallpaperThumb(item.id)} alt={item.label} decoding="async" />
+				</label>
+			{/each}
 			{#each wallpapers as item (item.name)}
 				<label class="thumb" title={item.name}>
 					<input
@@ -148,7 +218,12 @@
 							onchoose(item.name);
 						}}
 					/>
-					<img src={wallpaperUrl(item.name)} alt={item.name} loading="lazy" decoding="async" />
+					<img
+						src={wallpaperThumb(item.name, item.thumb)}
+						alt={item.name}
+						loading="lazy"
+						decoding="async"
+					/>
 				</label>
 			{/each}
 			{#if editable}
@@ -167,7 +242,11 @@
 			{/if}
 		</div>
 
-		{#if selected}
+		{#if native}
+			<div class="current">
+				<span class="name font-mono">{native.label} · livré avec Preemdesk</span>
+			</div>
+		{:else if selected}
 			<div class="current">
 				<span class="name font-mono">{selected.name}</span>
 				{#if editable}
@@ -185,14 +264,7 @@
 		{/if}
 
 		<p class="note font-mono" role="status">
-			{message ||
-				(wallpapers.length
-					? selected
-						? ''
-						: 'Choisis une image.'
-					: editable
-						? 'Aucune image pour l’instant : ajoute la tienne.'
-						: 'Aucune image : l’écriture est désactivée sur ce tableau de bord.')}
+			{message || (selected || native ? '' : 'Choisis une image.')}
 			{#if editable && !message}
 				JPEG, PNG ou WebP fixe, {MAX_MB} Mo et {MAX_WALLPAPER_SIDE} px au plus.
 			{/if}

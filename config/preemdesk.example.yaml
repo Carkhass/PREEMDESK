@@ -8,9 +8,9 @@ locale: fr-FR
 
 appearance:
   theme: signature        # jaune | cyan | rose | signature | synthwave
-  background: retro       # oled | crt | neon | retro | logo | custom
-  wallpaper: ""           # fond custom : image ajoutée depuis les réglages, rangée dans config/wallpapers/
-  horizon: mountains      # mountains | city | bay (fond retro : massifs, skyline, ville entre deux massifs)
+  background: retro       # oled | crt | neon | retro | custom (une image : voir wallpaper)
+  wallpaper: ""           # fond custom : un fond livré (circuit, synthetic, mesh, city-bokeh, cybercity-bokeh)
+                          # ou une image ajoutée depuis les réglages, rangée dans config/wallpapers/
   cards: holo             # holo | glass
   cardOpacity: 85         # 30–100 (100 : cartes opaques) ; en dessous, contraste < 4.5:1 sur le soleil rétro
   scanlines: 0            # 0–100

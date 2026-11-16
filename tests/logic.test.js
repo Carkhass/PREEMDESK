@@ -65,7 +65,6 @@ import {
 	parseAppearance
 } from '#lib/theme/appearance.js';
 import { drawRetroScene, mix, sceneSize, sunBands } from '#lib/theme/retro-scene.js';
-import { badgeColors, drawLogoScene } from '#lib/theme/logo-scene.js';
 import { FRAME, LETTERS, parseOutline } from '#lib/theme/brand.js';
 import { accentFill, themeVars, THEMES } from '#lib/theme/themes.js';
 import {
@@ -3249,7 +3248,7 @@ test('mix mélange deux couleurs', () => {
 	assert.equal(mix('#102030', '#102030', 0.5), '#102030');
 });
 
-test('chaque horizon se dessine sur chaque thème et chaque largeur, à l\u2019identique', () => {
+test('le fond rétro se dessine sur chaque thème et chaque largeur, à l\u2019identique', () => {
 	/** Un faux contexte : il retient les appels, et refuse les valeurs qui trahiraient un calcul raté. */
 	const fakeCanvas = () => {
 		const calls = /** @type {string[]} */ ([]);
@@ -3283,26 +3282,19 @@ test('chaque horizon se dessine sur chaque thème et chaque largeur, à l\u2019i
 	};
 	for (const theme of Object.values(THEMES)) {
 		const palette = { ...theme.retro, acc: theme.acc, sec: theme.sec };
-		for (const horizon of ['mountains', 'city', 'bay', 'inconnu']) {
-			for (const logicalWidth of [499, 1920, 2580]) {
-				const draw = () => {
-					const canvas = fakeCanvas();
-					canvas.width = 1920;
-					canvas.height = 1080;
-					drawRetroScene(canvas, { palette, horizon, logicalWidth, createCanvas: fakeCanvas });
-					return canvas.calls;
-				};
-				const first = draw();
-				assert.ok(first.length > 100, horizon);
-				assert.deepEqual(first, draw(), 'le même fond à chaque dessin');
-			}
+		for (const logicalWidth of [499, 1920, 2580]) {
+			const draw = () => {
+				const canvas = fakeCanvas();
+				canvas.width = 1920;
+				canvas.height = 1080;
+				drawRetroScene(canvas, { palette, logicalWidth, createCanvas: fakeCanvas });
+				return canvas.calls;
+			};
+			const first = draw();
+			assert.ok(first.length > 100, String(logicalWidth));
+			assert.deepEqual(first, draw(), 'le même fond à chaque dessin');
 		}
 	}
-});
-
-test('un horizon de la configuration est reconnu', () => {
-	assert.equal(parseAppearance(new URLSearchParams('horizon=bay')).horizon, 'bay');
-	assert.equal(parseAppearance(new URLSearchParams('horizon=lune')).horizon, DEFAULTS.horizon);
 });
 
 test('une scène encore sans largeur ne produit aucun tracé invalide', () => {
@@ -3332,54 +3324,18 @@ test('le logo se lit en contours, creux compris', () => {
 	assert.ok(points.every(([x, y]) => Number.isFinite(x) && y >= 0 && y <= 100));
 });
 
-test('le badge prend les couleurs du thème', () => {
-	assert.deepEqual(badgeColors({ acc: '#fcee0a', sec: '#3ad6e0', stops: null }), {
-		fill: ['#fcee0a'],
-		offset: '#3ad6e0'
-	});
-	const stops = ['#3ad6e0', '#9a6cff', '#ff55a8'];
-	assert.equal(badgeColors({ acc: '#9a6cff', sec: '#3ad6e0', stops }).offset, '#ff55a8');
-});
-
-test('le fond logo se dessine sur chaque thème, chaque style et chaque largeur', () => {
-	const fake = () => {
-		const calls = /** @type {string[]} */ ([]);
-		const canvas = { width: 1920, height: 1080, calls, getContext: () => ctx };
-		const ctx = new Proxy(
-			{ canvas },
-			{
-				get(target, key) {
-					if (key in target) return /** @type {any} */ (target)[key];
-					if (String(key).startsWith('create')) return () => ({ addColorStop() {} });
-					return (/** @type {any[]} */ ...args) => {
-						assert.ok(!args.some((arg) => Number.isNaN(arg)), String(key));
-						calls.push(String(key));
-					};
-				},
-				set(target, key, value) {
-					assert.ok(!/NaN|undefined/.test(String(value)), String(key));
-					/** @type {any} */ (target)[key] = value;
-					return true;
-				}
-			}
-		);
-		return canvas;
-	};
-	for (const theme of Object.values(THEMES)) {
-		for (const logicalWidth of [499, 1920, 2580]) {
-			const canvas = fake();
-			drawLogoScene(canvas, {
-				theme: { acc: theme.acc, sec: theme.sec, stops: theme.stops },
-				logicalWidth,
-				createCanvas: fake
-			});
-			assert.ok(canvas.calls.length > 200, String(logicalWidth));
-		}
-	}
-});
-
 test('les options de fond se lisent dans l\u2019adresse', () => {
-	assert.equal(parseAppearance(new URLSearchParams('background=logo')).background, 'logo');
+	assert.equal(parseAppearance(new URLSearchParams('background=crt')).background, 'crt');
+	// Le fond logo est retiré : dans l'adresse, il retombe sur le défaut.
+	assert.equal(
+		parseAppearance(new URLSearchParams('background=logo')).background,
+		DEFAULTS.background
+	);
+	assert.equal(parseAppearance(new URLSearchParams('wallpaper=circuit')).wallpaper, 'circuit');
+	assert.equal(
+		parseAppearance(new URLSearchParams('wallpaper=inconnu')).wallpaper,
+		DEFAULTS.wallpaper
+	);
 });
 
 /** Fichiers d'essai : juste l'en-tête que lit `readImageInfo`. */
@@ -3575,6 +3531,14 @@ test('un ancien choix de style du fond logo ne casse pas la config', () => {
 		DEFAULTS.background
 	);
 	assert.ok(!('logoStyle' in DEFAULTS));
+	// Les fonds retirés : logo devient rétro, l'horizon ville ou baie est toléré, sans effet.
+	const { config, errors } = parseConfigText(
+		'appearance:\n  background: logo\n  horizon: city\n  wallpaper: circuit\nlayouts:\n  desktop:\n    columns: [1fr]\n    widgets: []\n',
+		{}
+	);
+	assert.deepEqual(errors, []);
+	assert.equal(config?.appearance.background, 'retro');
+	assert.equal(config?.appearance.wallpaper, 'circuit');
 });
 
 test('le titre et le badge se relaient selon des durées réglables, bornées', () => {
@@ -3630,7 +3594,7 @@ test('une erreur de config se lit sans connaître valibot, et ne recopie jamais 
 	// Les messages écrits dans le schéma restent tels quels.
 	assert.match(
 		first(base.replace('cardOpacity: 85', 'wallpaper: "A B.JPG"')).message,
-		/^nom de fichier/
+		/^fond inconnu/
 	);
 
 	// Variable absente : une seule erreur, pas une seconde « vide » qui n'apprendrait rien.
@@ -5238,4 +5202,67 @@ test('Hyperviseur : charge par cœur, cache du noyau et RAM par propriétaire', 
 		['système 30', 'cache du noyau 60', 'libre 10']
 	);
 	assert.equal(mapUnraidNode(undefined).cores, null);
+});
+
+test('Unraid sans charge par cœur ni cache : la carte se replie sur la requête simple', async () => {
+	const { createUnraid, UNRAID_QUERY, UNRAID_BASIC_QUERY } =
+		await import('#lib/providers/unraid.js');
+	/** @type {string[]} */
+	const asked = [];
+	/** @param {string} _url @param {{ body: string }} options */
+	const json = async (_url, { body }) => {
+		const { query } = JSON.parse(body);
+		asked.push(query === UNRAID_QUERY ? 'complète' : query === UNRAID_BASIC_QUERY ? 'simple' : '?');
+		if (query === UNRAID_QUERY) throw new Error('Unraid a répondu HTTP 400');
+		return {
+			data: { metrics: { cpu: { percentTotal: 12 }, memory: { total: 100, percentTotal: 40 } } }
+		};
+	};
+	const unraid = createUnraid({ url: 'http://nas', key: 'k' }, /** @type {any} */ (json));
+	const node = await unraid.node();
+	assert.equal(node.cpu, 12);
+	assert.equal(node.cores, null);
+	assert.equal(node.ramParts, null);
+	await new Promise((resolve) => setTimeout(resolve, 3100));
+	await unraid.node();
+	// Le refus est retenu : la requête complète n'est plus redemandée.
+	assert.deepEqual(asked, ['complète', 'simple', 'simple']);
+});
+
+test('un service muet est réessayé une fois avant de passer au rouge', async () => {
+	const { createPing } = await import('#lib/providers/http-ping.js');
+	let calls = 0;
+	// Muet au premier essai (réseau Docker pas encore branché), joignable au second.
+	const request = async () => {
+		calls += 1;
+		if (calls === 1) throw new Error('ETIMEDOUT');
+		return { status: 200, ms: 12, body: '' };
+	};
+	const ping = createPing(
+		[{ group: 'g', items: [{ name: 'Radarr', href: 'http://radarr:7878' }] }],
+		/** @type {any} */ (request),
+		0
+	);
+	const { services } = await ping();
+	assert.equal(services[0].state, 'up');
+	assert.equal(calls, 2);
+	// Toujours muet : rouge, après deux essais.
+	const down = createPing(
+		[{ group: 'g', items: [{ name: 'Sonarr', href: 'http://sonarr:8989' }] }],
+		/** @type {any} */ (async () => null),
+		0
+	);
+	assert.equal((await down()).services[0].state, 'off');
+});
+
+test('une vignette de fond est une petite image fixe', async () => {
+	const { thumbProblem, wallpaperThumb, MAX_THUMB_SIDE } = await import('#lib/theme/wallpaper.js');
+	assert.equal(thumbProblem(wallpaperBytes.png(384, 216)), null);
+	assert.match(thumbProblem(wallpaperBytes.png(MAX_THUMB_SIDE + 1, 9)) ?? '', /grande/);
+	assert.match(thumbProblem(new TextEncoder().encode('<svg></svg>')) ?? '', /image/);
+	assert.match(thumbProblem(new Uint8Array(300 * 1024)) ?? '', /lourde/);
+	// Livrée, rangée, ou l'image elle-même tant qu'elle n'a pas la sienne.
+	assert.equal(wallpaperThumb('circuit'), '/wallpapers/thumbs/circuit.webp');
+	assert.equal(wallpaperThumb('nuit.jpg', true), '/api/wallpapers/nuit.jpg/thumb');
+	assert.equal(wallpaperThumb('nuit.jpg'), '/api/wallpapers/nuit.jpg');
 });

@@ -2091,7 +2091,6 @@
 		<Background
 			theme={appearance.theme}
 			background={appearance.background}
-			horizon={appearance.horizon}
 			wallpaper={appearance.wallpaper}
 			scanlines={appearance.scanlines}
 		/>
