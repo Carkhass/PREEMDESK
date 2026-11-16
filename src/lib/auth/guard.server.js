@@ -1,8 +1,19 @@
 import { error } from '@sveltejs/kit';
 import { canEditConfig, readPassword } from '#lib/config/load.server.js';
+import { sameOrigin } from './origin.js';
 import { SESSION_COOKIE, verifySession } from './session.server.js';
 
 const MAX_BODY_BYTES = 64 * 1024;
+
+/**
+ * Seule cette page peut écrire, déverrouiller ou marquer : refuse toute autre origine.
+ * @param {Request} request
+ * @param {URL} url
+ */
+export function checkOrigin(request, url) {
+	const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? url.host;
+	if (!sameOrigin(request.headers.get('origin'), host)) error(403, 'Origine refusée');
+}
 
 /**
  * Vérifie qu'un corps vient bien de cette page : un autre site ne doit pas pouvoir agir depuis
@@ -18,9 +29,7 @@ export function checkWriteRequest(
 	{ accept = 'json', maxBytes = MAX_BODY_BYTES } = {}
 ) {
 	if (!canEditConfig()) error(403, 'Écriture de la configuration désactivée');
-	const origin = request.headers.get('origin');
-	const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? url.host;
-	if (!origin || new URL(origin).host !== host) error(403, 'Origine refusée');
+	checkOrigin(request, url);
 	const type = request.headers.get('content-type') ?? '';
 	if (accept === 'json' && !type.startsWith('application/json')) error(415, 'JSON attendu');
 	if (accept === 'image' && !type.startsWith('image/')) error(415, 'Image attendue');

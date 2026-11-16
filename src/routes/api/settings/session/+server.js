@@ -1,5 +1,5 @@
 import { error, json } from '@sveltejs/kit';
-import { checkWriteRequest } from '#lib/auth/guard.server.js';
+import { checkOrigin, checkWriteRequest } from '#lib/auth/guard.server.js';
 import {
 	checkPassword,
 	createThrottle,
@@ -51,9 +51,7 @@ export async function POST({ request, url, cookies }) {
 
 /** Ferme la session. */
 export function DELETE({ request, url, cookies }) {
-	const origin = request.headers.get('origin');
-	const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? url.host;
-	if (!origin || new URL(origin).host !== host) error(403, 'Origine refusée');
+	checkOrigin(request, url);
 	cookies.delete(SESSION_COOKIE, { path: '/' });
 	return json({ ok: true });
 }

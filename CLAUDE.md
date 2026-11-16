@@ -248,11 +248,9 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
      - Zones : derrière un proxy sans `X-Forwarded-For`, Docker Desktop ou rootless, un visiteur extérieur passe pour
        local. Refuser le LAN à une connexion venue d'un proxy sans cet en-tête, montrer la zone détectée dans les réglages,
        l'écrire au démarrage ; `100.64.0.0/10` (Tailscale) à reconsidérer comme local par défaut.
-     - En-têtes globaux (`hooks.server.js`) : `frame-ancestors 'self'`, `Referrer-Policy: same-origin`, `nosniff`, puis une CSP.
-     - Images relayées en `image/*` seulement, avec `nosniff` (les affiches gardent le type donné par Tautulli) ; clé
-       Tautulli encodée dans l'adresse.
-     - Contrôle d'origine en un seul endroit : recopié quatre fois, `new URL(origin)` sans `try` (`Origin: null` donne
-       500), absent de `/api/alerts/see`.
+     - Fait : en-têtes globaux (`hooks.server.js` : `frame-ancestors 'self'`, `Referrer-Policy: same-origin`, `nosniff`) ;
+       affiches relayées en `image/*` seulement, clé Tautulli encodée ; contrôle d'origine en un seul endroit
+       (`checkOrigin`, `sameOrigin` : `Origin: null` refusé, `/api/alerts/see` couvert). Reste : une CSP complète.
      - Échéance totale pour les réponses amont, pas seulement un délai d'inactivité (`http.server.js`) ; le plafond de
        taille est fait (32 Mo, décompressée comprise).
      - Frein aux mots de passe par adresse et à délai croissant, plutôt qu'un blocage commun à tous.

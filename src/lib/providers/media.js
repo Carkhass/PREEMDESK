@@ -344,7 +344,7 @@ export function createMedia(providers, json, request) {
 	const upcomingOnce = slowly(calendar);
 	const historyOnce = slowly(async () => {
 		const { response } = await json(
-			`${tautulli.url}/api/v2?apikey=${tautulli.key}&cmd=get_history&length=${PLEX_LIST_LENGTH}`,
+			`${tautulli.url}/api/v2?apikey=${encodeURIComponent(tautulli.key)}&cmd=get_history&length=${PLEX_LIST_LENGTH}`,
 			{ label: 'Tautulli' }
 		);
 		return response.data?.data ?? [];
@@ -433,9 +433,12 @@ export function createMedia(providers, json, request) {
 				tautulli &&
 					(async () => {
 						const [{ response }, history] = await Promise.all([
-							json(`${tautulli.url}/api/v2?apikey=${tautulli.key}&cmd=get_activity`, {
-								label: 'Tautulli'
-							}),
+							json(
+								`${tautulli.url}/api/v2?apikey=${encodeURIComponent(tautulli.key)}&cmd=get_activity`,
+								{
+									label: 'Tautulli'
+								}
+							),
 							historyOnce()
 						]);
 						return { ...mapPlex(response.data, [], history ?? []), href: openAddress(tautulli) };
@@ -492,7 +495,7 @@ export function createMedia(providers, json, request) {
 					: null;
 			}
 			if (!tautulli) return null;
-			const base = `${tautulli.url}/api/v2?apikey=${tautulli.key}`;
+			const base = `${tautulli.url}/api/v2?apikey=${encodeURIComponent(tautulli.key)}`;
 			const { response } = await json(`${base}&cmd=get_activity`, { label: 'Tautulli' });
 			const session = response.data.sessions?.find(
 				(/** @type {any} */ item) => String(item.session_key) === id

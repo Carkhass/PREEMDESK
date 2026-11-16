@@ -1,4 +1,5 @@
 import { error, json } from '@sveltejs/kit';
+import { checkOrigin } from '#lib/auth/guard.server.js';
 import { checkPassword } from '#lib/auth/session.server.js';
 import { getConfig, readTerminalPassword } from '#lib/config/load.server.js';
 import { announce } from '#lib/providers/events.server.js';
@@ -22,18 +23,6 @@ import {
  * les machines que Preemdesk connaît, à proposer sous le shell (seulement une fois ouvert).
  * POST : UNLOCK. DELETE : LOCK.
  */
-
-/**
- * Seule cette page peut déverrouiller : un autre site ne doit pas pouvoir essayer des mots de passe
- * depuis le navigateur d'un visiteur.
- * @param {Request} request
- * @param {URL} url
- */
-function checkOrigin(request, url) {
-	const origin = request.headers.get('origin');
-	const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? url.host;
-	if (!origin || new URL(origin).host !== host) error(403, 'Origine refusée');
-}
 
 /**
  * Le cookie ne part que vers l'API du terminal, jamais lisible par la page.

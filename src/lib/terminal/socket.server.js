@@ -4,6 +4,7 @@ import { SOCKET_PATH, parseClientMessage, sizeOf } from './protocol.js';
 import { openLocalShell } from './shell.server.js';
 import { UNLOCK_COOKIE, cookieValue, isUnlocked, touch } from './unlock.server.js';
 import { PREVIEW_COOKIE, visitZone } from '#lib/zones.server.js';
+import { sameOrigin } from '#lib/auth/origin.js';
 
 /**
  * Le shell du terminal, par WebSocket : SvelteKit n'en sert pas, le serveur HTTP (`server.js` en
@@ -63,15 +64,11 @@ export function closeShells(token) {
  * navigateur d'un visiteur déverrouillé.
  * @param {import('node:http').IncomingMessage} request
  */
-function sameOrigin(request) {
+function fromThisPage(request) {
 	const origin = request.headers.origin;
 	const forwarded = request.headers['x-forwarded-host'];
 	const host = (Array.isArray(forwarded) ? forwarded[0] : forwarded) ?? request.headers.host;
-	try {
-		return !!origin && !!host && new URL(origin).host === host;
-	} catch {
-		return false;
-	}
+	return sameOrigin(origin, host);
 }
 
 /**
@@ -94,7 +91,7 @@ function refuse(socket, status, text) {
 export function handleUpgrade(request, socket, head) {
 	const url = new URL(request.url ?? '/', 'http://local');
 	if (url.pathname !== SOCKET_PATH) return false;
-	if (!sameOrigin(request)) return refuse(socket, 403, 'Forbidden');
+	if (!fromThisPage(request)) return refuse(socket, 403, 'Forbidden');
 	// Le shell n'existe que sur le réseau local : de l'extérieur, la porte reste fermée.
 	const zone = visitZone({
 		peer: request.socket?.remoteAddress,

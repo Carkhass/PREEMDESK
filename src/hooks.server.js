@@ -40,7 +40,7 @@ const READING = new Set(['GET', 'HEAD', 'OPTIONS']);
  * partent que si `zones.outside` les nomme. La page de réglages le dit elle-même.
  * @type {import('@sveltejs/kit/hooks').Handle}
  */
-export async function handle({ event, resolve }) {
+async function route({ event, resolve }) {
 	const preview = event.url.searchParams.get('zone');
 	if (preview === 'outside') {
 		event.cookies.set(PREVIEW_COOKIE, 'outside', { path: '/', httpOnly: true, sameSite: 'strict' });
@@ -79,4 +79,23 @@ export async function handle({ event, resolve }) {
 		}
 	}
 	return resolve(event);
+}
+
+/**
+ * En-têtes communs à toutes les réponses : la page ne s'affiche que dans son propre cadre (le navigateur
+ * intégré l'y met), ne dit pas aux services ouverts d'où l'on vient, et un fichier garde le type annoncé.
+ */
+const SECURITY_HEADERS = {
+	'Content-Security-Policy': "frame-ancestors 'self'",
+	'Referrer-Policy': 'same-origin',
+	'X-Content-Type-Options': 'nosniff'
+};
+
+/** @type {import('@sveltejs/kit/hooks').Handle} */
+export async function handle(input) {
+	const response = await route(input);
+	for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+		if (!response.headers.has(name)) response.headers.set(name, value);
+	}
+	return response;
 }

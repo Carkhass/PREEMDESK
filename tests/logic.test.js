@@ -5005,3 +5005,13 @@ test('config : les seuils des alertes, bornés, le critique au-dessus du simple'
 	);
 	assert.ok(parseConfigText(`alerts:\n  stalledTorrentDays: 0\n${base}`, {}).errors.length);
 });
+
+test('origine : seule cette page, et une origine illisible est refusée', async () => {
+	const { sameOrigin } = await import('#lib/auth/origin.js');
+	assert.equal(sameOrigin('https://dash.example.com', 'dash.example.com'), true);
+	assert.equal(sameOrigin('http://localhost:5173', 'localhost:5173'), true);
+	assert.equal(sameOrigin('https://evil.example', 'dash.example.com'), false);
+	assert.equal(sameOrigin('null', 'dash.example.com'), false);
+	assert.equal(sameOrigin(null, 'dash.example.com'), false);
+	assert.equal(sameOrigin('https://dash.example.com', null), false);
+});
