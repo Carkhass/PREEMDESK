@@ -323,7 +323,8 @@ test('seuils en repli : la carte Alertes compte sur n’importe quel desk, écra
 });
 
 test('Hyperviseur : les vues du CPU et de la RAM s’écrivent sur la carte, l’anneau ne s’écrit pas', async () => {
-	const { viewsOf, beatsPerMinute, strain } = await import('#lib/widgets/node/views.js');
+	const { viewsOf, beatsPerMinute, beatHeight, strain } =
+		await import('#lib/widgets/node/views.js');
 	assert.deepEqual(viewsOf(undefined), { cpu: 'ring', ram: 'ring' });
 	assert.deepEqual(viewsOf({ cpu: 'beat', ram: 'level' }), { cpu: 'beat', ram: 'level' });
 	assert.deepEqual(
@@ -335,6 +336,9 @@ test('Hyperviseur : les vues du CPU et de la RAM s’écrivent sur la carte, l�
 	assert.equal(beatsPerMinute(0), 40);
 	assert.equal(beatsPerMinute(1), 180);
 	assert.equal(beatsPerMinute(2), 180);
+	// Plus haut à mesure que la charge monte, sans jamais sortir du cadre.
+	assert.ok(beatHeight(1) > beatHeight(0.5) && beatHeight(0.5) > beatHeight(0));
+	assert.ok(beatHeight(0) >= 0.4 && beatHeight(5) <= 1);
 	assert.equal(strain(0), 0);
 	assert.equal(strain(0.9), 1);
 

@@ -41,6 +41,13 @@ export const beatsPerMinute = (load) =>
 	REST_BPM + Math.min(1, Math.max(0, load)) * (FULL_BPM - REST_BPM);
 
 /**
+ * La hauteur du battement pour une charge, en part de la place : un battement franc au repos, qui
+ * monte presque jusqu'en haut à pleine charge.
+ * @param {number} load
+ */
+export const beatHeight = (load) => 0.45 + Math.min(1, Math.max(0, load)) * 0.53;
+
+/**
  * Où en est la couleur, du vert (0, tout va bien) à l'orange (1) : atteint à 90 % de charge.
  * @param {number} load
  */

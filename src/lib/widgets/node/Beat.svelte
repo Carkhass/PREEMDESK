@@ -1,7 +1,7 @@
 <script>
 	import { untrack } from 'svelte';
 	import { heartbeat } from '#lib/fx/ecg.js';
-	import { beatsPerMinute, strain } from './views.js';
+	import { beatHeight, beatsPerMinute, strain } from './views.js';
 
 	/**
 	 * Le CPU en battement de cœur : 40 battements par minute au repos, en vert, jusqu'à 180, plus
@@ -18,6 +18,8 @@
 	const PERSISTENCE_S = 4;
 	const FRAME_MS = 33;
 	const SMOOTH_S = 2;
+	/** Les sommets du battement (`heartbeat`) : creux Q, pic R, creux S. */
+	const PEAKS = [0.39, 0.42, 0.45];
 
 	/** @type {HTMLCanvasElement | undefined} */
 	let canvas = $state();
@@ -63,7 +65,8 @@
 			// Plus la charge monte, plus les battements sont rapprochés, irréguliers et nerveux.
 			const jitter = 1 + (Math.random() - 0.5) * load * 0.35;
 			beatPx = ((PX_PER_SECOND * 60) / beatsPerMinute(load)) * jitter;
-			amplitude = 0.8 + (Math.random() - 0.5) * load * 0.3;
+			// Et plus hauts : un cœur qui force cogne plus fort.
+			amplitude = beatHeight(load) * (1 + (Math.random() - 0.5) * load * 0.08);
 			color = mix(green, warn, strain(load));
 		}
 
@@ -88,7 +91,9 @@
 			context.fillStyle = `rgba(0,0,0,${1 - Math.exp(-seconds / PERSISTENCE_S)})`;
 			context.fillRect(0, 0, width, height);
 			context.globalCompositeOperation = 'source-over';
-			const base = height * 0.62;
+			// La ligne de base assez bas pour que le pic d'un cœur à fond touche presque le haut, le creux
+			// qui le suit restant dans le cadre.
+			const base = height * 0.74;
 			let points = previous ? [previous] : [];
 			for (let moved = 0; moved < seconds * PX_PER_SECOND; moved += STEP_PX) {
 				x += STEP_PX;
@@ -98,7 +103,16 @@
 					points = [];
 				}
 				context.clearRect(x + 1, 0, ERASE_PX, height);
+				const from = phase;
 				phase += STEP_PX / beatPx;
+				// Le pic ne fait qu'un ou deux pixels de large : échantillonné au hasard du pas, il sortait
+				// tantôt entier, tantôt rogné. Le tracé passe donc par chacun de ses sommets.
+				for (const key of PEAKS) {
+					if (from < key && key <= phase) {
+						const at = x - STEP_PX + ((key - from) / (phase - from)) * STEP_PX;
+						points.push([at, base - heartbeat(key) * amplitude * base * 0.95]);
+					}
+				}
 				if (phase >= 1) {
 					phase -= 1;
 					// Chaque battement garde sa couleur : la trace montre la montée de la charge.
