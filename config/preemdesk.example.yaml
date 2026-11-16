@@ -113,6 +113,8 @@ providers:
 # sonarr.series, overseerr.pending, overseerr.total, audiobookshelf.books, qbittorrent.torrents,
 # plex.streams, portainer.containers, frigate.cameras, proxmox.guests, adguard.queries, adguard.blocked,
 # pihole.queries, pihole.blocked, dns.queries, dns.blocked (AdGuard et Pi-hole additionnés), cloudflare.routes
+# Elle relie aussi la tuile à sa source : une tuile tombée réunit les alertes de sa source en une ligne, et une
+# alerte de la source (torrents bloqués, conteneurs en panne) la signale. Sans metric, le nom suffit : Pi-hole, qBit.
 # La carte classe seule chaque service sous Proxmox ou Portainer, par son nom ou son adresse (IP et port, ou nom de
 # conteneur : ping: http://sonarr:8989).
 # container: ou guest: le précisent si besoin, ex. { name: Calibre, container: calibre-web, ... }.

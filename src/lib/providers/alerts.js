@@ -35,6 +35,36 @@ const DEFAULT_SEVERITY = {
  * }} Alert
  */
 
+const RANK = { info: 0, alerte: 1, critique: 2 };
+
+/** @param {unknown} text */
+const compact = (text) =>
+	String(text ?? '')
+		.toLowerCase()
+		.replace(/[^a-z0-9]/g, '');
+
+/**
+ * La tuile de Services d'une source : celle qui en lit une mesure (`metric: qbittorrent.torrents`),
+ * sinon celle qui porte son nom (« Pi-hole » pour `pihole`), sinon celle dont le nom contient le sien
+ * ou y est contenu (« qBit »).
+ * @param {any[] | undefined} services
+ * @param {string} source
+ * @returns {any | null}
+ */
+export function tileOf(services, source) {
+	const list = services ?? [];
+	const id = compact(source);
+	return (
+		list.find((service) => String(service.metric ?? '').startsWith(`${source}.`)) ??
+		list.find((service) => compact(service.name) === id) ??
+		list.find((service) => {
+			const name = compact(service.name);
+			return name.length >= 4 && id.length >= 4 && (name.includes(id) || id.includes(name));
+		}) ??
+		null
+	);
+}
+
 /**
  * @param {string} source
  * @param {Record<string, any>} [providers] `providers` de la config.
@@ -59,7 +89,7 @@ export function stuckTorrentsAlert(torrents) {
 	return {
 		title: `${stuck.length} téléchargement${stuck.length > 1 ? 's' : ''} bloqué${stuck.length > 1 ? 's' : ''} depuis plus de ${torrents.stalledDays} j`,
 		meta: `qbittorrent · stalledDL · ${names}${stuck.length > 2 ? '…' : ''}`,
-		service: 'qbit',
+		service: 'qbittorrent',
 		short: `${stuck.length} bloqué${stuck.length > 1 ? 's' : ''}`
 	};
 }
@@ -88,8 +118,13 @@ export function containersAlert(containers) {
  * @param {{ service?: string, short?: string }[]} alerts
  */
 export function applyAlertsToServices(services, alerts) {
+	const marks = new Map();
+	for (const alert of alerts) {
+		const tile = alert.service && tileOf(services, alert.service);
+		if (tile && !marks.has(tile)) marks.set(tile, alert);
+	}
 	return services.map((service) => {
-		const alert = alerts.find((a) => a.service && service.name.toLowerCase().includes(a.service));
+		const alert = marks.get(service);
 		if (!alert || service.state === 'off') return service;
 		return { ...service, state: 'warn', meta: alert.short ?? service.meta };
 	});
@@ -153,7 +188,7 @@ export function buildAlerts(
 			id: 'torrents',
 			warn: true,
 			severity: severityOf('qbittorrent', providers),
-			href: services?.find((service) => service.name.toLowerCase().includes(stuck.service))?.href
+			href: tileOf(services, stuck.service)?.href
 		});
 	}
 	if (docker) {
@@ -161,7 +196,7 @@ export function buildAlerts(
 			...docker,
 			id: 'containers',
 			severity: severityOf('portainer', providers),
-			href: services?.find((service) => service.name.toLowerCase().includes(docker.service))?.href,
+			href: tileOf(services, docker.service)?.href,
 			flappy: true
 		});
 	}
@@ -169,12 +204,29 @@ export function buildAlerts(
 	// Coupure de courant, batterie faible : toujours critique. Batterie à remplacer : selon la source.
 	alerts.push(...upsAlerts(ups, severityOf('nut', providers)));
 
+	/**
+	 * Une panne, une alerte : la tuile tombée d'une source garde seule sa ligne, à la plus haute gravité.
+	 * @param {string} source
+	 * @param {Severity} severity
+	 * @param {string} note
+	 */
+	const joinTile = (source, severity, note) => {
+		const tile = tileOf(services, source);
+		const alert = tile?.state === 'off' && alerts.find((a) => a.id === `service:${tile.name}`);
+		if (!alert) return false;
+		if (RANK[severity] > RANK[alert.severity]) alert.severity = severity;
+		if (!alert.meta?.includes(note)) alert.meta = alert.meta ? `${alert.meta} · ${note}` : note;
+		return true;
+	};
+
 	for (const source of down ?? []) {
+		const severity = severityOf(source.id, providers);
+		if (joinTile(source.id, severity, 'API injoignable aussi')) continue;
 		alerts.push({
 			id: `source:${source.id}`,
 			title: `${source.name} injoignable`,
 			meta: 'la source ne répond plus à Preemdesk',
-			severity: severityOf(source.id, providers),
+			severity,
 			flappy: true
 		});
 	}
@@ -204,12 +256,17 @@ export function buildAlerts(
 	}
 
 	for (const check of checks ?? []) {
-		if (!check.ok) {
+		// Une valeur qu'on ne peut plus lire n'est pas une panne : la source muette a déjà la sienne.
+		if (!check.ok && !check.unknown) {
+			const severity = severityOf(check.source, providers);
+			const note =
+				check.meta === 'injoignable' ? 'API injoignable aussi' : `${check.name} : ${check.meta}`;
+			if (joinTile(check.source, severity, note)) continue;
 			alerts.push({
 				id: `check:${check.name}`,
 				title: `${check.name} en défaut`,
 				meta: check.meta,
-				severity: severityOf(check.source, providers),
+				severity,
 				flappy: true
 			});
 		}

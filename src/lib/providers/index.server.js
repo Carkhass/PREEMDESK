@@ -502,7 +502,11 @@ function build(config, revision, providers, named) {
 				optional(proxmox?.guests),
 				optional(proxmox?.addresses)
 			]);
-			const measured = applyMetrics(services, {
+			const linked = [stuckTorrentsAlert(summary), containersAlert(docker)].filter(
+				(a) => a !== null
+			);
+			// Avant les mesures, qui retirent `metric` : une alerte retrouve sa tuile par elle.
+			const measured = applyMetrics(applyAlertsToServices(services, linked), {
 				'portainer.containers': docker ? `${docker.running}/${docker.total} actifs` : null,
 				...totals?.metrics,
 				...net?.metrics,
@@ -513,11 +517,8 @@ function build(config, revision, providers, named) {
 				'frigate.cameras': cams ? `${cams.cams.length} caméras` : null,
 				'proxmox.guests': guests ? `${guests.guests.length} invités` : null
 			});
-			const linked = [stuckTorrentsAlert(summary), containersAlert(docker)].filter(
-				(a) => a !== null
-			);
 			return groupByManager({
-				services: applyAlertsToServices(measured, linked),
+				services: measured,
 				items: config.services.flatMap((/** @type {any} */ group) => group.items),
 				containers: docker?.list,
 				dockerIp: dockerHostIp({

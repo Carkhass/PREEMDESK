@@ -240,9 +240,10 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
      680 → 124 Ko), Portainer sans snapshots (`excludeSnapshots`, 1 Ko ; le nom de l'hôte par `/docker/info`, toutes les
      dix minutes), courbes Proxmox relues selon leur durée (1 h : chaque minute ; 24 h : 5 min ; au-delà : 30 min).
      Reste : chaque affiche relit l'activité de Tautulli ; remesurer depuis le conteneur une fois l'image déployée.
-  4. **Une panne, une alerte.** Pi-hole hors ligne en donne trois : regrouper par service, et taire ce qui découle d'un
-     service qui ne répond plus. Le lien alerte → service passe par la source ou `metric`, pas par un nom qui contient
-     `qbit` ; les seuils (`stalledTorrentDays`, disques) quittent la première carte `alerts` pour une section globale.
+  4. **Une panne, une alerte.** Pi-hole hors ligne en donnait trois. Fait : une valeur illisible (protection DNS,
+     connexions du tunnel) n'alerte plus ; une tuile tombée réunit les alertes de sa source en une ligne, à la plus haute
+     gravité ; une alerte retrouve sa tuile par `metric`, puis par le nom (`tileOf`, `alerts.js`). Reste : les seuils
+     (`stalledTorrentDays`, disques) quittent la première carte `alerts` pour une section globale.
   5. **Sécurité, avant publication.**
      - Zones : derrière un proxy sans `X-Forwarded-For`, Docker Desktop ou rootless, un visiteur extérieur passe pour
        local. Refuser le LAN à une connexion venue d'un proxy sans cet en-tête, montrer la zone détectée dans les réglages,
@@ -337,6 +338,12 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   sur les conteneurs, comme Homepage : moins de config.
 - **Notifications sortantes** — Les alertes vers ntfy, Gotify, Discord ou un webhook : le moteur existe, il manque la
   sortie, qui sert quand on ne regarde pas le dashboard.
+- **Flux, sens des liens** — Deux points laissés en l'état (nov. 2026). Le stockage : un montage ou un partage non
+  mesuré porte une particule neutre dans le sens déclaré (de Plex vers Unraid), alors qu'il lit autant qu'il écrit ;
+  à reprendre avec la mesure de NFS par Node Exporter (`--collector.mountstats`), qui donnera l'aller et le retour,
+  comme Caddy. La vue Sortant : les flux distants d'un lecteur (`plex.wan`) n'apparaissent que dans Accès ; un second
+  lien `machine → internet` les y montrerait, à condition que le sens des paquets d'un lecteur suive l'orientation du
+  lien et que Tout ne compte pas deux fois les mêmes octets.
 - **Carte Lecture élargie** — La carte `plex-now` est déjà celle de la fonction « lecture en cours » (Plex par
   Tautulli, Jellyfin), pas d'un service : pas de carte Plex à part. L'élargir à tout ce qui se lit : la musique (Navidrome
   par `getNowPlaying` de Subsonic ; Plexamp passe déjà par Tautulli, la musique de Jellyfin par Jellyfin), les livres

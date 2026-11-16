@@ -64,7 +64,8 @@ export function mapNetwork({
 	hasDns
 }) {
 	const dnsFilters = filters.length || !hasDns ? filters : [mapAdguard(dns, dnsStatus)];
-	/** @type {{ name: string, source: string, meta: string, ok: boolean }[]} */
+	/** `unknown` : la valeur ne se lit plus, sa source muette ; affichée en défaut, sans alerte à elle. */
+	/** @type {{ name: string, source: string, meta: string, ok: boolean, unknown?: boolean }[]} */
 	const checks = [];
 	if (hasTunnel) {
 		const rules = tunnelConfig?.config?.ingress;
@@ -83,7 +84,8 @@ export function mapNetwork({
 			name: 'Connexions du tunnel',
 			source: 'cloudflare',
 			meta: tunnel ? String(tunnel.connections?.length ?? 0) : '—',
-			ok: (tunnel?.connections?.length ?? 0) > 0
+			ok: (tunnel?.connections?.length ?? 0) > 0,
+			unknown: !tunnel
 		});
 	}
 	for (const filter of dnsFilters) {
@@ -98,7 +100,8 @@ export function mapNetwork({
 			name: dnsFilters.length > 1 ? `Protection ${filter.name}` : 'Protection DNS',
 			source: filter.source,
 			meta: filter.protection === null ? '—' : filter.protection ? 'active' : 'coupée',
-			ok: filter.protection === true
+			ok: filter.protection === true,
+			unknown: filter.protection === null
 		});
 	}
 

@@ -95,7 +95,8 @@ import {
 	containersAlert,
 	createAlertTracker,
 	severityOf,
-	stuckTorrentsAlert
+	stuckTorrentsAlert,
+	tileOf
 } from '#lib/providers/alerts.js';
 import { contrastOnBlack, oklabDistance } from '#lib/theme/color.js';
 import { heartbeat } from '#lib/fx/ecg.js';
@@ -1578,6 +1579,76 @@ test('une alerte liée à un service le marque, sans masquer une panne', () => {
 	const off = applyAlertsToServices([{ name: 'qBittorrent', state: 'off', meta: 'x' }], [stuck]);
 	assert.equal(off[0].state, 'off');
 	assert.equal(stuckTorrentsAlert({ stuck: [], stalledDays: 30 }), null);
+});
+
+test('une panne, une alerte : la tuile tombée réunit sa source, et l’inconnu n’alerte pas', () => {
+	const pihole = {
+		name: 'Pi-hole',
+		source: 'pihole',
+		reachable: false,
+		version: null,
+		running: false,
+		protection: null,
+		queries: null,
+		blocked: null,
+		latencyMs: null
+	};
+	const { checks } = mapNetwork({ hasTunnel: false, filters: [pihole] });
+	const providers = { pihole: { severity: 'critique' } };
+
+	// Tuile tombée : une seule ligne, à la gravité la plus haute.
+	const one = buildAlerts(
+		{
+			services: [{ name: 'Pi-hole', state: 'off', meta: 'hors ligne', severity: 'alerte' }],
+			checks
+		},
+		{ providers }
+	);
+	assert.deepEqual(
+		one.map((a) => [a.title, a.severity, a.meta]),
+		[['Pi-hole ne répond plus', 'critique', 'hors ligne · API injoignable aussi']]
+	);
+
+	// Sans tuile : la source seule, sans la protection qu'on ne peut plus lire.
+	assert.deepEqual(
+		buildAlerts({ checks }).map((a) => a.title),
+		['Pi-hole en défaut']
+	);
+
+	// Une source tombée rejoint sa tuile par sa mesure, quel que soit son nom.
+	const merged = buildAlerts({
+		services: [{ name: 'Hyperviseur', state: 'off', meta: 'hors ligne', metric: 'proxmox.guests' }],
+		down: [{ id: 'proxmox', name: 'Proxmox' }]
+	});
+	assert.deepEqual(
+		merged.map((a) => [a.title, a.severity]),
+		[['Hyperviseur ne répond plus', 'critique']]
+	);
+	// Tuile en ligne : chaque panne garde sa ligne.
+	assert.equal(
+		buildAlerts({
+			services: [{ name: 'Proxmox', state: 'up', meta: '1 ms' }],
+			down: [{ id: 'proxmox', name: 'Proxmox' }]
+		}).length,
+		1
+	);
+});
+
+test('une alerte rejoint sa tuile par la source : mesure, nom, puis bout de nom', () => {
+	const stuck = stuckTorrentsAlert({ stuck: ['A'], stalledDays: 30 });
+	assert.ok(stuck);
+	const [torrents, other] = applyAlertsToServices(
+		[
+			{ name: 'Torrents', state: 'up', meta: '1 ms', metric: 'qbittorrent.torrents' },
+			{ name: 'qBit', state: 'up', meta: '1 ms' }
+		],
+		[stuck]
+	);
+	assert.equal(torrents.state, 'warn');
+	assert.equal(other.state, 'up');
+	assert.equal(applyAlertsToServices([{ name: 'qBit', state: 'up' }], [stuck])[0].state, 'warn');
+	assert.equal(tileOf([{ name: 'Proxmox 2' }, { name: 'Proxmox' }], 'proxmox')?.name, 'Proxmox');
+	assert.equal(tileOf([{ name: 'Plex' }], 'pihole'), null);
 });
 
 test("journal : seuls les changements s'écrivent, avec un bilan périodique", () => {
