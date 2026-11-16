@@ -1,0 +1,208 @@
+<script>
+	/**
+	 * Le CPU en lignes de crête : une ligne par cœur, le temps de gauche à droite, les lignes de devant
+	 * cachent celles de derrière. Un pic isolé : un cœur sature ; une chaîne de montagnes : tout travaille.
+	 * Les lignes naissent des relevés reçus par la page, à droite, et glissent vers la gauche ; sans
+	 * charge par cœur, une seule ligne, celle du total.
+	 * @type {{ value: number | null | undefined, cores?: number[] | null }}
+	 */
+	let { value, cores = null } = $props();
+
+	const SAMPLES = 36;
+	/** Au-delà, les cœurs voisins se partagent une ligne : on lit encore le relief. */
+	const MAX_LINES = 16;
+	const FRAME_MS = 66;
+	const DEFAULT_STEP_MS = 5000;
+
+	/** @type {HTMLCanvasElement | undefined} */
+	let canvas = $state();
+
+	/** Les charges de 0 à 1, une par ligne : moyenne des cœurs qui la partagent. */
+	const lines = $derived.by(() => {
+		const all = (cores?.length ? cores : [value ?? 0]).map((v) =>
+			Math.min(1, Math.max(0, (v ?? 0) / 100))
+		);
+		const size = Math.ceil(all.length / MAX_LINES);
+		return Array.from({ length: Math.ceil(all.length / size) }, (_, k) => {
+			const group = all.slice(k * size, (k + 1) * size);
+			return { label: `c${k * size}`, load: group.reduce((a, b) => a + b, 0) / group.length };
+		});
+	});
+
+	/** Les relevés reçus, du plus ancien au plus récent. @type {{ at: number, loads: number[] }[]} */
+	let samples = [];
+	/** @type {() => void} */
+	let redraw = () => {};
+	$effect(() => {
+		const loads = lines.map((line) => line.load);
+		// Un autre nombre de lignes (autre source) : l'historique d'avant ne se lit plus.
+		if (samples.length && samples[0].loads.length !== loads.length) samples = [];
+		samples = [...samples, { at: performance.now(), loads }].slice(-SAMPLES);
+		redraw();
+	});
+
+	$effect(() => {
+		if (!canvas) return;
+		const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
+		const style = getComputedStyle(canvas);
+		const accent = style.getPropertyValue('--acc').trim() || '#fcee0a';
+		const warn = style.getPropertyValue('--color-warn').trim() || '#ff9f1c';
+		const label = style.getPropertyValue('--color-label').trim() || '#8a8a8a';
+		const bright = style.getPropertyValue('--color-bright').trim() || '#e2e2e2';
+		const font = style.getPropertyValue('--font-mono').trim() || 'monospace';
+		const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+		const isStill = () => reduced.matches || !!canvas?.closest('.still, .light') || document.hidden;
+		let width = 0;
+		let height = 0;
+		let last = 0;
+		let frameId = 0;
+
+		/** L'écart moyen entre deux relevés, pour le glissement et l'axe. */
+		function step() {
+			if (samples.length < 2) return DEFAULT_STEP_MS;
+			return (samples[samples.length - 1].at - samples[0].at) / (samples.length - 1);
+		}
+
+		/** @param {number} seconds */
+		const ago = (seconds) =>
+			seconds >= 90 ? `−${Math.round(seconds / 60)} min` : `−${Math.round(seconds)} s`;
+
+		/** @param {number} frac Où en est le glissement vers le relevé suivant, de 0 à 1. */
+		function draw(frac) {
+			if (!width) return;
+			context.clearRect(0, 0, width, height);
+			const count = samples.at(-1)?.loads.length ?? 0;
+			if (!count) return;
+			context.font = `500 9px ${font}`;
+			// La colonne de gauche : le nom de chaque cœur et sa charge du moment.
+			const left = Math.ceil(context.measureText(`${lines.at(-1)?.label ?? 'c0'} 100%`).width) + 8;
+			const skew = 2.5;
+			const foot = 14;
+			const peak = Math.min(40, height * 0.3);
+			const gap = count > 1 ? (height - peak - foot - 4) / (count - 1) : 0;
+			const span = width - left - 4 - (count - 1) * skew;
+			const dx = span / (SAMPLES - 2);
+			context.textBaseline = 'middle';
+			const now = samples.at(-1)?.loads ?? [];
+			const busiest = now.indexOf(Math.max(...now));
+			/** @type {{ k: number, base: number, hot: boolean }[]} */
+			const rows = [];
+			for (let k = 0; k < count; k++) {
+				const base = count > 1 ? peak + 2 + k * gap : height - foot - 4;
+				const x0 = left + k * skew;
+				// Le plus récent à droite ; ceux d'avant glissent vers la gauche.
+				const points = samples.map((sample, i) => [
+					x0 + (SAMPLES - samples.length + i - frac) * dx,
+					base - Math.pow(sample.loads[k], 0.9) * peak
+				]);
+				const path = () => {
+					context.beginPath();
+					context.moveTo(points[0][0], points[0][1]);
+					for (let i = 1; i < points.length - 1; i++) {
+						context.quadraticCurveTo(
+							points[i][0],
+							points[i][1],
+							(points[i][0] + points[i + 1][0]) / 2,
+							(points[i][1] + points[i + 1][1]) / 2
+						);
+					}
+					context.lineTo(points[points.length - 1][0], points[points.length - 1][1]);
+				};
+				context.save();
+				context.beginPath();
+				context.rect(x0, 0, span, height);
+				context.clip();
+				// La ligne de devant efface ce qui passe derrière elle.
+				path();
+				context.lineTo(points[points.length - 1][0], base + gap + 3);
+				context.lineTo(points[0][0], base + gap + 3);
+				context.closePath();
+				context.globalCompositeOperation = 'destination-out';
+				context.fill();
+				context.globalCompositeOperation = 'source-over';
+				const hot = (samples.at(-1)?.loads[k] ?? 0) >= 0.88;
+				path();
+				context.strokeStyle = hot ? warn : accent;
+				context.globalAlpha = count > 1 ? 0.45 + (0.55 * k) / (count - 1) : 1;
+				context.lineWidth = 1.4;
+				context.stroke();
+				context.restore();
+				context.globalAlpha = 1;
+				rows.push({ k, base, hot });
+			}
+			// Quand les lignes se serrent, tous les noms ne tiennent pas : les cœurs qui saturent et le
+			// plus chargé d'abord, puis ceux qui trouvent encore leur place.
+			/** @type {number[]} */
+			const placed = [];
+			const first = (/** @type {{ k: number, hot: boolean }} */ row) =>
+				row.hot || row.k === busiest ? 0 : 1;
+			for (const row of [...rows].sort((a, b) => first(a) - first(b))) {
+				if (placed.some((y) => Math.abs(y - row.base) < 10)) continue;
+				placed.push(row.base);
+				context.fillStyle = row.hot ? warn : row.k === busiest ? bright : label;
+				context.fillText(lines[row.k]?.label ?? '', 2, row.base);
+				const share = `${Math.round((now[row.k] ?? 0) * 100)}%`;
+				context.fillText(share, left - 6 - context.measureText(share).width, row.base);
+			}
+			context.fillStyle = label;
+			context.textBaseline = 'alphabetic';
+			if (samples.length > 1)
+				context.fillText(ago(((samples.length - 1) * step()) / 1000), left, height - 2);
+			context.fillText(
+				'maintenant',
+				width - 4 - context.measureText('maintenant').width,
+				height - 2
+			);
+		}
+
+		redraw = () => draw(0);
+
+		function resize() {
+			if (!canvas) return;
+			const ratio = Math.min(devicePixelRatio || 1, 2);
+			const box = canvas.getBoundingClientRect();
+			if (!box.width) return;
+			width = box.width;
+			height = box.height;
+			canvas.width = Math.round(width * ratio);
+			canvas.height = Math.round(height * ratio);
+			context.setTransform(ratio, 0, 0, ratio, 0, 0);
+			draw(0);
+		}
+
+		/** @param {number} now */
+		function frame(now) {
+			frameId = requestAnimationFrame(frame);
+			// Figées, les lignes ne glissent pas : elles sautent d'un relevé au suivant.
+			if (isStill() || now - last < FRAME_MS || samples.length < 2) return;
+			last = now;
+			draw(Math.min(1, (now - (samples.at(-1)?.at ?? now)) / step()));
+		}
+
+		const observer = new ResizeObserver(resize);
+		observer.observe(canvas);
+		frameId = requestAnimationFrame(frame);
+		return () => {
+			cancelAnimationFrame(frameId);
+			observer.disconnect();
+			redraw = () => {};
+		};
+	});
+</script>
+
+<div class="ridges" aria-hidden="true">
+	<canvas bind:this={canvas}></canvas>
+</div>
+
+<style>
+	.ridges {
+		height: 100%;
+		min-height: 4rem;
+		overflow: hidden;
+	}
+	canvas {
+		display: block;
+		width: 100%;
+		height: 100%;
+	}
+</style>

@@ -99,7 +99,7 @@ docs/
 
 | Widget | Source |
 |---|---|
-| `node`, titré HYPERVISEUR (CPU et RAM en anneaux, battement de cœur ou niveau, au choix dans Affichage, temp CPU/NVMe ou courbe de chaque disque, RAM, swap, réseau) | Proxmox API `/nodes/{n}/status`, `rrddata` ; températures : Node Exporter (`docs/sondes.md`) ; ou Unraid (GraphQL) |
+| `node`, titré HYPERVISEUR (CPU et RAM en anneaux, battement, oscilloscope, crêtes, niveau ou matrice, au choix dans Affichage, temp CPU/NVMe ou courbe de chaque disque, RAM, swap, réseau) | Proxmox API `/nodes/{n}/status`, `rrddata` ; températures : Node Exporter (`docs/sondes.md`) ; ou Unraid (GraphQL) |
 | `guests` (LXC/VM, CPU, RAM) | Proxmox `/cluster/resources?type=vm` ; ou Unraid : VM et conteneurs, sans CPU ni RAM par invité |
 | `storage` | Proxmox `/nodes/{n}/storage` ; ou Unraid : array, disques, pools, parité |
 | `counters` (films, séries, albums, livres, requêtes) | Radarr/Sonarr/Lidarr/ABS/Overseerr |
@@ -223,11 +223,12 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   Plusieurs cartes node/HYPERVISEUR sur le même desk, jamais 2x le même (fait, pour toute carte à source unique :
   la bibliothèque la repropose pour chaque source libre, le choix de source écarte celles du desk, `freeSources`).
 - **Vues de l'hyperviseur** — La vue du CPU et de la RAM se règle dans Affichage (`cpuView`, `ramView`) ; une carte peut
-  nommer les siennes (`options.cpu`, `options.ram`). Les anneaux par défaut. Lot 1 fait : battement de cœur pour le CPU (40 à 180 par minute, du vert à l'orange, seul le
-  rythme dit la charge), niveau sur la dernière heure pour la RAM. Maquette : artifact « Maquettes Hyperviseur ». À
-  venir : lot 2, l'oscilloscope à rémanence et les lignes de crête, qui demandent la charge de chaque cœur (Node
-  Exporter ; Unraid à vérifier ; l'API de Proxmox n'a que le total) ; lot 3, la matrice mémoire (RAM des invités
-  Proxmox, cache du noyau par Node Exporter).
+  nommer les siennes (`options.cpu`, `options.ram`). `nodeStacked` (`options.stacked`) les pose l'un sous l'autre. Les anneaux par défaut. Lot 1 fait : battement de cœur pour le CPU (40 à 180 par minute, du vert à l'orange, seul le
+  rythme dit la charge), niveau sur la dernière heure pour la RAM. Maquette : artifact « Maquettes Hyperviseur ». Lot 2
+  fait : oscilloscope à rémanence et lignes de crête, sur la charge de chaque cœur (`cores` : Node Exporter, par ses
+  compteurs entre deux relevés, ou Unraid ; l'API de Proxmox n'a que le total, la vue n'a alors qu'une onde ou une
+  ligne). Lot 3 fait : matrice mémoire (`ramParts` : RAM des invités Proxmox, l'hôte pour le reste, cache du noyau par
+  Node Exporter ; Unraid : système, cache, libre).
 - **P4** — Fond rétro refait façon wallpaper synthwave (fait). Wallpaper PREEMDESK (fond « logo », fait).
   Version mobile alignée (fait : en-tête, cibles tactiles, vues dans l'étiquette, voir `docs/design-system.md`). Au doigt, un
   premier tap active une carte : son contenu ne répond qu'ensuite, et ses textes trop longs défilent.

@@ -1326,6 +1326,8 @@ test('les sondes donnent la température du processeur et du disque', () => {
 
 test('le nœud affiche les températures si elles existent, sinon ses mesures de repli', () => {
 	const hot = mapNode(STATUS, [], 'n', {
+		cores: null,
+		cache: null,
 		cpu: 90,
 		disk: 50,
 		diskLabel: 'nvme temp',
@@ -5173,4 +5175,67 @@ test('onglet GRAVITÉ : toute source déclarée qui a une gravité, sous son nom
 		{ id: 'nut', severity: 'warning' }
 	]);
 	assert.deepEqual(severityChoices(undefined), []);
+});
+
+test('Hyperviseur : charge par cœur, cache du noyau et RAM par propriétaire', async () => {
+	const { coreLoads, parseKernelCache, readCpuCounters } =
+		await import('#lib/providers/sensors.js');
+	const { ramParts } = await import('#lib/providers/proxmox.js');
+	const { mapUnraidNode } = await import('#lib/providers/unraid.js');
+	/** @param {number} idle0 @param {number} user0 @param {number} idle1 @param {number} user1 */
+	const scrape = (idle0, user0, idle1, user1) =>
+		[
+			`node_cpu_seconds_total{cpu="0",mode="idle"} ${idle0}`,
+			`node_cpu_seconds_total{cpu="0",mode="user"} ${user0}`,
+			`node_cpu_seconds_total{cpu="1",mode="idle"} ${idle1}`,
+			`node_cpu_seconds_total{cpu="1",mode="iowait"} 0`,
+			`node_cpu_seconds_total{cpu="1",mode="user"} ${user1}`
+		].join('\n');
+	const before = readCpuCounters(scrape(100, 100, 100, 100));
+	// Cœur 0 : 9 s de travail sur 10 ; cœur 1 : 1 sur 10.
+	assert.deepEqual(
+		coreLoads(before, readCpuCounters(scrape(101, 109, 109, 101)))?.map(Math.round),
+		[90, 10]
+	);
+	assert.equal(coreLoads(undefined, before), null);
+	assert.equal(coreLoads(before, before), null);
+	assert.equal(
+		parseKernelCache(
+			'node_memory_Cached_bytes 6e9\nnode_memory_Buffers_bytes 1e9\nnode_memory_SReclaimable_bytes 1e9\nnode_memory_MemTotal_bytes 32e9'
+		),
+		8e9
+	);
+	assert.equal(parseKernelCache(''), null);
+
+	const status = { memory: { used: 20, total: 32 } };
+	const guests = [
+		{ node: 'n', status: 'running', name: 'docker', mem: 6 },
+		{ node: 'n', status: 'running', name: 'media', mem: 10 },
+		{ node: 'n', status: 'stopped', name: 'off', mem: 4 },
+		{ node: 'other', status: 'running', name: 'away', mem: 4 }
+	];
+	assert.deepEqual(
+		ramParts(status, guests, 'n', 9)?.map((part) => `${part.name} ${part.bytes} ${part.kind}`),
+		['media 10 guest', 'docker 6 guest', 'hôte 4 host', 'cache du noyau 9 cache', 'libre 3 free']
+	);
+	// Des invités qui déclarent plus que l'utilisé sont ramenés à lui ; le cache ne dépasse pas le libre.
+	const crowded = ramParts({ memory: { used: 8, total: 10 } }, guests, 'n', 50) ?? [];
+	assert.deepEqual(
+		crowded.map((part) => part.bytes),
+		[5, 3, 0, 2, 0]
+	);
+	assert.equal(ramParts({}, guests, 'n', null), null);
+
+	const unraid = mapUnraidNode({
+		metrics: {
+			cpu: { percentTotal: 20, cpus: [{ percentTotal: 30 }, { percentTotal: 10 }] },
+			memory: { total: 100, used: 90, free: 10, buffcache: 60, percentTotal: 30 }
+		}
+	});
+	assert.deepEqual(unraid.cores, [30, 10]);
+	assert.deepEqual(
+		unraid.ramParts?.map((part) => `${part.name} ${part.bytes}`),
+		['système 30', 'cache du noyau 60', 'libre 10']
+	);
+	assert.equal(mapUnraidNode(undefined).cores, null);
 });

@@ -26,8 +26,11 @@ appearance:
   refreshRate: normal     # fast (2 fois plus souvent) | normal | eco (3 fois moins souvent)
   serviceSort: status     # status (alertes en tête) | config | name | custom (à la main, voir serviceOrder)
   metricStyle: bars       # bars | chart (mesures de l'hyperviseur ; chart : la dernière heure, une valeur par minute)
-  cpuView: ring           # ring | beat (CPU de l'hyperviseur ; beat : battement de cœur, plus rapide et orange avec la charge)
-  ramView: ring           # ring | level (RAM de l'hyperviseur ; level : niveau sur la dernière heure)
+  cpuView: ring           # ring | beat | scope | ridges (CPU de l'hyperviseur ; beat : battement de cœur, plus rapide et
+                          # orange avec la charge ; scope : oscilloscope, ridges : lignes de crête, une onde ou une ligne
+                          # par cœur avec Node Exporter ou Unraid, celle du total sinon)
+  ramView: ring           # ring | level | matrix (RAM de l'hyperviseur ; level : niveau sur la dernière heure ;
+                          # matrix : des cases par propriétaire, invités, hôte, cache du noyau, libre)
   gaugeStyle: segments    # segments | neon (jauges crantées ou barres néon)
   effects: permanent      # permanent | state : logo calme tant qu'aucun incident n'est signalé
   ticker: true            # bandeau NET//FEED en bas de l'écran
@@ -40,6 +43,7 @@ appearance:
   servicesXl: false       # tuiles de la carte Services en grand, avec leur métrique
   frameLinks: false       # true : les liens de service s'ouvrent dans une lightbox (frame: false sur un service l'exclut,
                           # un certificat auto-signé ou expiré aussi)
+  nodeStacked: false      # true : CPU et RAM de l'hyperviseur l'un sous l'autre, sur toute la largeur
   smallCards: false       # true : une carte peut être plus petite que son contenu, qui défile ; false : en édition,
                           # elle ne descend pas sous la hauteur où il tient, et grandit d'elle-même s'il déborde
   cameras: true           # false : la carte Caméras n'affiche aucune image
@@ -235,8 +239,9 @@ topology:
 # le nœud par défaut.
 # Carte node (Hyperviseur) : options: { disks: all } donne une mesure et sa courbe par disque quand la
 # source les fournit (Unraid) ; disks: hottest garde le seul plus chaud. cpu et ram choisissent leur vue : cpu: ring
-# (anneau, défaut) ou beat (battement de cœur, plus rapide et orange à mesure que la charge monte), ram: ring ou
-# level (niveau sur la dernière heure). Absentes : les réglages cpuView et ramView de appearance.
+# (anneau, défaut), beat (battement de cœur, plus rapide et orange à mesure que la charge monte), scope
+# (oscilloscope) ou ridges (lignes de crête) ; ram: ring, level (niveau sur la dernière heure) ou matrix (matrice).
+# stacked: true les pose l'un sous l'autre. Absentes : les réglages cpuView, ramView et nodeStacked de appearance.
 layouts:
   desktop:
     plateau: { cols: 78, rows: 39, guides: [16, 61] }   # réglé sur un écran 1080p ; ailleurs, à l'échelle

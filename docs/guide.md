@@ -32,9 +32,12 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Des cartes qui ne défilent pas.** En mode édition, une carte au contenu fixe (hyperviseur, compteurs, onduleur,
   réseau, stockage) ne descend pas sous la hauteur où tout tient, et grandit d'elle-même si elle déborde. « Cartes plus
   petites que leur contenu », dans Affichage, rend la main : la carte descend au minimum de son type et défile.
-- **Vues de l'hyperviseur.** Dans Affichage, « CPU de l'hyperviseur » (anneau ou battement de cœur) et « RAM de
-  l'hyperviseur » (anneau ou niveau sur la dernière heure). Une carte peut garder les siennes dans le YAML (`options.cpu`,
-  `options.ram`).
+- **Vues de l'hyperviseur.** Dans Affichage, « CPU de l'hyperviseur » (anneau, battement de cœur, oscilloscope ou lignes
+  de crête) et « RAM de l'hyperviseur » (anneau, niveau sur la dernière heure ou matrice). L'oscilloscope et les crêtes
+  montrent chaque cœur avec Node Exporter (`docs/sondes.md`) ou Unraid, le total seul sinon. Dans la matrice, survoler une
+  case nomme son propriétaire : un invité, l'hôte, le cache du noyau ou le libre. « CPU et RAM de l'hyperviseur l'un sous
+  l'autre » les pose chacun sur toute la largeur. Une carte peut garder ses vues dans le YAML (`options.cpu`, `options.ram`,
+  `options.stacked`).
 - **Le titre ouvre le service.** Le titre d'une carte qui lit un seul service ouvre son interface dans un nouvel onglet.
 - **Navigateur intégré.** Réglage « Ouvrir les services dans la page » : ils s'ouvrent dans une fenêtre sous l'en-tête.
   Le serveur vérifie d'abord le certificat de chaque service : auto-signé, expiré ou au mauvais nom, il s'ouvre dans un

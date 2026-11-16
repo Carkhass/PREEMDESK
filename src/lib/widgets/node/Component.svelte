@@ -4,19 +4,31 @@
 	import Sparkline from '#lib/ui/Sparkline.svelte';
 	import Beat from './Beat.svelte';
 	import Level from './Level.svelte';
+	import Matrix from './Matrix.svelte';
+	import Ridges from './Ridges.svelte';
+	import Scope from './Scope.svelte';
 	import { viewsOf } from './views.js';
 
 	/**
 	 * @type {{
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
-	 *   options?: { chart?: boolean, disks?: 'all' | 'hottest', cpu?: string, ram?: string },
+	 *   options?: { chart?: boolean, disks?: 'all' | 'hottest', cpu?: string, ram?: string, stacked?: boolean },
 	 *   source?: 'live' | 'mock'
 	 * }}
 	 */
 	let { data, status, options = {}, source } = $props();
 
 	const views = $derived(viewsOf(options));
+
+	/** Le cœur le plus chargé, pour les vues par cœur : « c3 max 41 % ». */
+	const busiest = $derived.by(() => {
+		const cores = /** @type {number[] | null} */ (data?.cores ?? null);
+		// Les crêtes écrivent la charge de chaque cœur à côté de son nom : rien à répéter en tête.
+		if (!cores?.length || views.cpu !== 'scope') return null;
+		const top = cores.indexOf(Math.max(...cores));
+		return `c${top} max ${Math.round(cores[top])} %`;
+	});
 
 	/** Le CPU et la RAM, chacun dans la vue que la carte a choisie. */
 	const meters = $derived(
@@ -27,7 +39,7 @@
 						label: 'cpu',
 						value: data.cpu,
 						color: 'var(--acc)',
-						detail: null,
+						detail: busiest,
 						view: views.cpu
 					},
 					{
@@ -90,7 +102,7 @@
 
 	<!-- Deux anneaux côte à côte, comme toujours ; une vue en trait prend la place qui reste, à côté d'un
 	     anneau quand la carte est large, en dessous sinon. -->
-	<div class="meters" class:paired={rings.length === 2}>
+	<div class="meters" class:paired={rings.length === 2} class:stacked={options.stacked}>
 		{#if rings.length}
 			<div class="rings flex justify-around py-1">
 				{#each rings as ring (ring.key)}
@@ -126,7 +138,7 @@
 			</div>
 		{/if}
 		{#each traces as meter (meter.key)}
-			<div class="trace" data-search>
+			<div class="trace" class:over={meter.view === 'ridges'} data-search>
 				<div class="trace-head">
 					<span class="cw-label">{meter.label}</span>
 					{#if meter.detail}<span class="trace-detail font-mono">{meter.detail}</span>{/if}
@@ -137,9 +149,20 @@
 						>{percent(meter.value)}</span
 					>
 				</div>
-				<div class="trace-plot">
+				<div
+					class="trace-plot"
+					class:tall={meter.view === 'ridges' || meter.view === 'matrix'}
+					class:ridges-plot={meter.view === 'ridges'}
+					class:matrix-plot={meter.view === 'matrix'}
+				>
 					{#if meter.view === 'beat'}
 						<Beat value={meter.value} />
+					{:else if meter.view === 'scope'}
+						<Scope value={meter.value} cores={data.cores} />
+					{:else if meter.view === 'ridges'}
+						<Ridges value={meter.value} cores={data.cores} />
+					{:else if meter.view === 'matrix'}
+						<Matrix value={meter.value} parts={data.ramParts} />
 					{:else}
 						<Level value={meter.value} history={data.ramHistory ?? []} {ceiling} />
 					{/if}
@@ -215,6 +238,19 @@
 		flex-direction: column;
 		gap: 0.3rem;
 	}
+	/* L'un sous l'autre : chaque vue en trait prend toute la largeur. */
+	.meters.stacked > .trace {
+		flex-basis: 100%;
+	}
+	/* Les crêtes gardent leur haut libre pour le pic de la ligne du fond : la tête s'y pose, plutôt que
+	   de laisser deux vides l'un sous l'autre. */
+	.trace.over > .trace-head {
+		position: relative;
+		z-index: 1;
+	}
+	.trace.over > .trace-plot {
+		margin-top: -1.25rem;
+	}
 	.trace-head {
 		display: flex;
 		flex-wrap: wrap;
@@ -234,6 +270,10 @@
 	}
 	.trace-plot {
 		height: 4.25rem;
+	}
+	/* Une ligne par cœur, ou une matrice et sa légende : il leur faut plus de hauteur. */
+	.trace-plot.tall {
+		height: 7rem;
 	}
 	/* Rien ici ne défile en largeur : tout passe à la ligne. Sous une mise à l'échelle d'écran (125 %,
 	   150 %), un arrondi d'un pixel suffisait à faire apparaître une barre de défilement horizontale. */
@@ -389,6 +429,15 @@
 			flex: 1 1 0;
 			height: auto;
 			min-height: 2.5rem;
+		}
+		/* Une ligne par cœur : en dessous, le relief ne se lit plus. La carte grandit plutôt. */
+		.meters .trace-plot.ridges-plot {
+			min-height: 6rem;
+		}
+		/* La matrice ne descend pas sous ses cases et sa légende : en dessous, la légende passait sur les
+		   mesures. La carte défile, ou grandit en édition. */
+		.meters .trace-plot.matrix-plot {
+			min-height: min-content;
 		}
 		.gauge-in {
 			width: 83%;

@@ -5,11 +5,14 @@
 
 export const CPU_VIEWS = /** @type {const} */ ([
 	{ id: 'ring', label: 'Anneau' },
-	{ id: 'beat', label: 'Battement' }
+	{ id: 'beat', label: 'Battement' },
+	{ id: 'scope', label: 'Oscilloscope' },
+	{ id: 'ridges', label: 'Crêtes' }
 ]);
 export const RAM_VIEWS = /** @type {const} */ ([
 	{ id: 'ring', label: 'Anneau' },
-	{ id: 'level', label: 'Niveau' }
+	{ id: 'level', label: 'Niveau' },
+	{ id: 'matrix', label: 'Matrice' }
 ]);
 
 /** @typedef {typeof CPU_VIEWS[number]['id']} CpuView */

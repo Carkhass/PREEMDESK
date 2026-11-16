@@ -20,8 +20,8 @@ export const UNRAID_QUERY = `{
 		versions { core { unraid } }
 	}
 	metrics {
-		cpu { percentTotal }
-		memory { total percentTotal swapTotal swapUsed }
+		cpu { percentTotal cpus { percentTotal } }
+		memory { total used free buffcache percentTotal swapTotal swapUsed }
 		network { name rxSec txSec operstate }
 	}
 	array {
@@ -73,6 +73,22 @@ function diskTemperatures(array) {
 }
 
 /**
+ * Qui occupe la RAM : Unraid ne la donne pas par invité, seulement le système, le cache et le libre.
+ * @param {any} memory `metrics.memory`
+ */
+function unraidRamParts(memory) {
+	const total = number(memory.total);
+	const free = number(memory.free);
+	const cache = number(memory.buffcache);
+	if (!total || free === null || cache === null) return null;
+	return [
+		{ name: 'système', bytes: Math.max(0, total - free - cache), kind: 'host' },
+		{ name: 'cache du noyau', bytes: cache, kind: 'cache' },
+		{ name: 'libre', bytes: free, kind: 'free' }
+	];
+}
+
+/**
  * La carte Hyperviseur. La RAM est dans son anneau, avec ses gigaoctets ; chaque disque a sa courbe de
  * température.
  * @param {any} data Réponse de `UNRAID_QUERY` (`data`).
@@ -109,6 +125,10 @@ export function mapUnraidNode(data, history, now = Date.now()) {
 		cpu: Math.round(number(metrics.cpu?.percentTotal) ?? 0),
 		ram: Math.round(ram),
 		ramDetail: total === null ? null : formatShare((total * ram) / 100, total),
+		cores: (metrics.cpu?.cpus ?? []).length
+			? metrics.cpu.cpus.map((/** @type {any} */ core) => number(core.percentTotal) ?? 0)
+			: null,
+		ramParts: unraidRamParts(memory),
 		metrics: [
 			...(cpuTemp === null
 				? []

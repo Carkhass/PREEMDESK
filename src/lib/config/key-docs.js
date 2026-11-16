@@ -40,9 +40,9 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'appearance.refreshRate':
 		'Rythme de rafraîchissement : fast (2 fois plus souvent), normal, ou eco (3 fois moins souvent).',
 	'appearance.cpuView':
-		'La vue du CPU des cartes Hyperviseur : ring (anneau, défaut) ou beat (battement de cœur, 40 par minute au repos et en vert, jusqu’à 180, plus haut et orange, à pleine charge). Une carte peut nommer la sienne (options.cpu).',
+		'La vue du CPU des cartes Hyperviseur : ring (anneau, défaut) ou beat (battement de cœur, 40 par minute au repos et en vert, jusqu’à 180, plus haut et orange, à pleine charge), scope (oscilloscope : une onde par cœur, additionnées, avec rémanence) ou ridges (lignes de crête : une ligne par cœur sur les dernières minutes). Ces deux vues lisent la charge de chaque cœur (Node Exporter dans providers.sensors, ou Unraid) ; sans elle, une seule onde ou une seule ligne, celle du total. Une carte peut nommer la sienne (options.cpu).',
 	'appearance.ramView':
-		'La vue de la RAM des cartes Hyperviseur : ring (anneau, défaut) ou level (niveau sur la dernière heure, sous le plafond de la machine). Une carte peut nommer la sienne (options.ram).',
+		'La vue de la RAM des cartes Hyperviseur : ring (anneau, défaut), level (niveau sur la dernière heure, sous le plafond de la machine) ou matrix (matrice : des cases rangées par propriétaire, invités, hôte, cache du noyau et libre ; le cache vient de Node Exporter, les invités de Proxmox, Unraid ne donne que système, cache et libre). Une carte peut nommer la sienne (options.ram).',
 	'appearance.metricStyle':
 		"Mesures de l'hyperviseur en barres (bars) ou en courbes (chart) : la dernière heure, une valeur par minute.",
 	'appearance.gaugeStyle': 'Jauges crantées (segments) ou barres néon (neon).',
@@ -53,6 +53,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'appearance.animations': "Animations de l'interface. Le réglage « réduire les animations » du système prime.",
 	'appearance.glitches': 'Glitchs du logo et des titres.',
 	'appearance.glow': 'Halo lumineux autour des éléments.',
+	'appearance.nodeStacked':
+		"true : sur les cartes Hyperviseur, le CPU et la RAM l'un sous l'autre, chacun sur toute la largeur (fait pour le battement, l'oscilloscope, les crêtes, le niveau et la matrice). false (défaut) : côte à côte quand la carte est assez large. Une carte peut nommer le sien (options.stacked).",
 	'appearance.smallCards':
 		"true : en mode édition, une carte peut descendre jusqu'au minimum de son type, et son contenu défile. false (défaut) : elle ne descend pas sous la hauteur où son contenu tient, et grandit d'elle-même s'il déborde.",
 	'appearance.frameLinks':
@@ -198,9 +200,11 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.widgets.*.options.disks':
 		"Hyperviseur : la température des disques quand la source la donne (Unraid). all : une mesure et sa courbe par disque (défaut) ; hottest : seulement le plus chaud.",
 	'layout.widgets.*.options.cpu':
-		'Hyperviseur : la vue du CPU. ring : anneau (défaut) ; beat : battement de cœur, 40 par minute au repos et en vert, jusqu’à 180, irrégulier et orange, à pleine charge. Absente : le réglage appearance.cpuView.',
+		'Hyperviseur : la vue du CPU. ring : anneau (défaut) ; beat : battement de cœur, 40 par minute au repos et en vert, jusqu’à 180, irrégulier et orange, à pleine charge ; scope : oscilloscope ; ridges : lignes de crête (voir appearance.cpuView). Absente : le réglage appearance.cpuView.',
 	'layout.widgets.*.options.ram':
-		'Hyperviseur : la vue de la RAM. ring : anneau (défaut) ; level : niveau sur la dernière heure, sous le plafond de la machine. Absente : le réglage appearance.ramView.',
+		'Hyperviseur : la vue de la RAM. ring : anneau (défaut) ; level : niveau sur la dernière heure, sous le plafond de la machine ; matrix : matrice, par propriétaire. Absente : le réglage appearance.ramView.',
+	'layout.widgets.*.options.stacked':
+		"Hyperviseur : true, le CPU et la RAM l'un sous l'autre ; false, côte à côte. Absente : le réglage appearance.nodeStacked.",
 	'layout.widgets.*.options.cams':
 		'Caméras : noms des caméras Frigate de cette carte. Vide : celles qu’aucune autre carte Caméras du desk ne nomme. Une caméra n’est jamais sur deux cartes du même desk. Se règle depuis la carte (CAMÉRAS ▾).',
 	'layout.widgets.*.options.machines':

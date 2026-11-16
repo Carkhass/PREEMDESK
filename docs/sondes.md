@@ -21,7 +21,8 @@ providers:
 ```
 
 Preemdesk lit les sondes `coretemp`, `k10temp` et `zenpower` (processeur), `nvme` et `drivetemp`
-(disque).
+(disque). Dans la même réponse, il lit aussi la charge de chaque cœur (`node_cpu_seconds_total`, pour l'oscilloscope et
+les lignes de crête) et le cache du noyau (`node_memory_Cached_bytes` et voisins, pour la matrice de la RAM).
 
 **Sécurité :** ces mesures sont lisibles sans mot de passe par toute machine qui atteint le
 port 9100. Limite ce port au réseau local, et ne l'expose jamais sur Internet.

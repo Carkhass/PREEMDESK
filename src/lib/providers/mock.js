@@ -181,6 +181,16 @@ const DATA = {
 		cpu: 13,
 		ram: 63,
 		ramDetail: '19.4/31 G',
+		cores: [22, 4, 9, 31, 6, 12, 3, 18, 7, 41, 5, 2],
+		ramParts: [
+			{ name: 'media', bytes: 6.2e9, kind: 'guest' },
+			{ name: 'docker', bytes: 4.8e9, kind: 'guest' },
+			{ name: 'home-assistant', bytes: 2.1e9, kind: 'guest' },
+			{ name: 'adguard', bytes: 0.5e9, kind: 'guest' },
+			{ name: 'hôte', bytes: 2.6e9, kind: 'host' },
+			{ name: 'cache du noyau', bytes: 6.4e9, kind: 'cache' },
+			{ name: 'libre', bytes: 8.7e9, kind: 'free' }
+		],
 		metrics: [
 			{
 				label: 'cpu temp',

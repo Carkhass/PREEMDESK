@@ -62,6 +62,58 @@ export function parseTemperatures(text) {
 	};
 }
 
+/**
+ * Les compteurs de temps de chaque cœur : ce qu'il a passé à attendre (`idle`, `iowait`) et en tout.
+ * @param {string} text
+ * @returns {Record<string, { idle: number, total: number }>}
+ */
+export function readCpuCounters(text) {
+	/** @type {Record<string, { idle: number, total: number }>} */
+	const cores = {};
+	for (const { labels, value } of readMetric(text, 'node_cpu_seconds_total')) {
+		const core = (cores[labels.cpu] ??= { idle: 0, total: 0 });
+		core.total += value;
+		if (labels.mode === 'idle' || labels.mode === 'iowait') core.idle += value;
+	}
+	return cores;
+}
+
+/**
+ * La charge de chaque cœur entre deux relevés, en %, dans l'ordre des cœurs ; `null` sans relevé
+ * précédent ou si les compteurs n'ont pas bougé.
+ * @param {Record<string, { idle: number, total: number }> | undefined} before
+ * @param {Record<string, { idle: number, total: number }>} after
+ * @returns {number[] | null}
+ */
+export function coreLoads(before, after) {
+	if (!before) return null;
+	const ids = Object.keys(after).sort((a, b) => Number(a) - Number(b));
+	const loads = ids.map((id) => {
+		const spent = after[id].total - (before[id]?.total ?? NaN);
+		const idle = after[id].idle - (before[id]?.idle ?? NaN);
+		return spent > 0 ? Math.min(100, Math.max(0, (1 - idle / spent) * 100)) : NaN;
+	});
+	return loads.length && loads.every(Number.isFinite) ? loads : null;
+}
+
+/**
+ * Le cache du noyau, en octets : ce que `free` range sous « buff/cache ».
+ * @param {string} text
+ */
+export function parseKernelCache(text) {
+	const names = [
+		'node_memory_Cached_bytes',
+		'node_memory_Buffers_bytes',
+		'node_memory_SReclaimable_bytes'
+	];
+	const values = text
+		.split('\n')
+		.filter((line) => names.some((name) => line.startsWith(`${name} `)))
+		.map((line) => Number(line.split(' ')[1]))
+		.filter(Number.isFinite);
+	return values.length ? values.reduce((a, b) => a + b, 0) : null;
+}
+
 /** @returns {any} */
 function sensorHolder() {
 	return globalThis;
@@ -73,6 +125,13 @@ function sensorHolder() {
  * @type {Map<string, ReturnType<typeof createMinuteHistory>>}
  */
 const histories = (sensorHolder().__preemdeskSensorHistory ??= new Map());
+/**
+ * Les compteurs du dernier relevé de chaque adresse, et la charge qu'ils ont donnée : deux relevés
+ * trop proches (deux cartes à la fois) gardent la charge d'avant.
+ * @type {Map<string, { at: number, counters: ReturnType<typeof readCpuCounters>, cores: number[] | null }>}
+ */
+const lastCounters = (sensorHolder().__preemdeskCpuCounters ??= new Map());
+const MIN_RATE_MS = 1000;
 
 /**
  * L'historique d'une heure attaché à une adresse, gardé d'une révision de la config à l'autre.
@@ -100,8 +159,24 @@ export function createSensors(url, request) {
 		const response = await request(url, { timeoutMs: 2000 }).catch(() => null);
 		if (response?.status !== 200) return null;
 		const { cpu, disk, diskLabel } = parseTemperatures(response.body);
-		const { first, second } = kept.add(Date.now(), cpu, disk);
-		return { cpu, disk, diskLabel, cpuHistory: first, diskHistory: second };
+		const now = Date.now();
+		const { first, second } = kept.add(now, cpu, disk);
+		const counters = readCpuCounters(response.body);
+		const last = lastCounters.get(url);
+		let cores = last?.cores ?? null;
+		if (!last || now - last.at >= MIN_RATE_MS) {
+			cores = coreLoads(last?.counters, counters);
+			lastCounters.set(url, { at: now, counters, cores });
+		}
+		return {
+			cpu,
+			disk,
+			diskLabel,
+			cpuHistory: first,
+			diskHistory: second,
+			cores,
+			cache: parseKernelCache(response.body)
+		};
 	};
 }
 

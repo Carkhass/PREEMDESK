@@ -118,7 +118,9 @@
 					label: "CPU de l'hyperviseur",
 					options: [
 						['ring', 'anneau'],
-						['beat', 'battement']
+						['beat', 'battement'],
+						['scope', 'oscilloscope'],
+						['ridges', 'crêtes']
 					]
 				},
 				{
@@ -127,8 +129,14 @@
 					label: "RAM de l'hyperviseur",
 					options: [
 						['ring', 'anneau'],
-						['level', 'niveau']
+						['level', 'niveau'],
+						['matrix', 'matrice']
 					]
+				},
+				{
+					kind: 'toggle',
+					key: 'nodeStacked',
+					label: "CPU et RAM de l'hyperviseur l'un sous l'autre"
 				},
 				{ kind: 'toggle', key: 'frameLinks', label: 'Ouvrir les services dans la page' },
 				{ kind: 'toggle', key: 'smallCards', label: 'Cartes plus petites que leur contenu' },

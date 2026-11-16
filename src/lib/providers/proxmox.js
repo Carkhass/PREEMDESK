@@ -72,12 +72,51 @@ function temperatureMetrics(temps) {
 }
 
 /**
+ * Qui occupe la RAM de l'hôte : chaque invité en marche, l'hôte (le reste de ce qui est utilisé), le
+ * cache du noyau quand Node Exporter le donne, puis le libre. Des invités qui déclarent plus que
+ * l'utilisé (un ballon, une VM sans agent) sont ramenés à lui.
+ * @param {any} status `/nodes/{n}/status`
+ * @param {any[]} resources `/cluster/resources?type=vm`
+ * @param {string} node
+ * @param {number | null | undefined} cache
+ * @returns {{ name: string, bytes: number, kind: 'guest' | 'host' | 'cache' | 'free' }[] | null}
+ */
+export function ramParts(status, resources, node, cache) {
+	const total = status.memory?.total;
+	if (!total) return null;
+	const used = Math.min(status.memory?.used ?? 0, total);
+	const guests = resources
+		.filter((guest) => guest.node === node && guest.status === 'running' && !guest.template)
+		.sort((a, b) => (b.mem ?? 0) - (a.mem ?? 0))
+		.map((guest) => ({
+			name: String(guest.name ?? guest.vmid),
+			bytes: Math.max(0, guest.mem ?? 0)
+		}));
+	const declared = guests.reduce((sum, guest) => sum + guest.bytes, 0);
+	const scale = declared > used ? used / declared : 1;
+	const kernel = Math.min(Math.max(0, cache ?? 0), total - used);
+	return [
+		...guests.map((guest) => ({
+			...guest,
+			bytes: guest.bytes * scale,
+			kind: /** @type {const} */ ('guest')
+		})),
+		{ name: 'hôte', bytes: used - declared * scale, kind: /** @type {const} */ ('host') },
+		...(kernel
+			? [{ name: 'cache du noyau', bytes: kernel, kind: /** @type {const} */ ('cache') }]
+			: []),
+		{ name: 'libre', bytes: total - used - kernel, kind: /** @type {const} */ ('free') }
+	];
+}
+
+/**
  * @param {any} status `/nodes/{n}/status`
  * @param {any[]} rrd `/nodes/{n}/rrddata`, sur une heure
  * @param {string} node
  * @param {Awaited<ReturnType<ReturnType<typeof import('./sensors.js').createSensors>>>} [temps]
+ * @param {any[]} [resources] `/cluster/resources?type=vm`, pour la RAM des invités
  */
-export function mapNode(status, rrd, node, temps = null) {
+export function mapNode(status, rrd, node, temps = null, resources = []) {
 	const ram = ratio(status.memory?.used, status.memory?.total);
 	const swap = ratio(status.swap?.used, status.swap?.total);
 	const root = ratio(status.rootfs?.used, status.rootfs?.total);
@@ -102,6 +141,9 @@ export function mapNode(status, rrd, node, temps = null) {
 		ramDetail: formatShare(status.memory?.used, status.memory?.total),
 		// La dernière heure de la RAM, pour sa vue en niveau.
 		ramHistory: history(rrd, (p) => (p.memtotal ? (p.memused / p.memtotal) * 100 : null)),
+		// Pour l'oscilloscope et les crêtes : l'API de Proxmox n'a que le total, Node Exporter chaque cœur.
+		cores: temps?.cores ?? null,
+		ramParts: ramParts(status, resources, node, temps?.cache),
 		metrics: [
 			...temperatureMetrics(temps),
 			{
@@ -394,7 +436,13 @@ export function createProxmox(options, request, readSensors) {
 				}));
 		},
 		node: async () =>
-			mapNode(await status(), await rrd('hour'), node, (await readSensors?.()) ?? null),
+			mapNode(
+				await status(),
+				await rrd('hour'),
+				node,
+				(await readSensors?.()) ?? null,
+				await get('/cluster/resources?type=vm', STATUS_TTL_MS).catch(() => [])
+			),
 		guests: async () =>
 			mapGuests(await get('/cluster/resources?type=vm', STATUS_TTL_MS), options.href ?? url),
 		storage: async () => mapStorage(await get(`${nodePath}/storage`, RRD_TTL_MS), options.storages),

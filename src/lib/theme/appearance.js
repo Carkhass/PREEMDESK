@@ -31,12 +31,13 @@ import { isWallpaperName } from './wallpaper.js';
  * @property {boolean} glow
  * @property {boolean} servicesXl
  * @property {boolean} frameLinks Les liens de service s'ouvrent dans la page plutôt qu'un onglet.
+ * @property {boolean} nodeStacked Le CPU et la RAM des cartes Hyperviseur l'un sous l'autre.
  * @property {boolean} smallCards Une carte peut être plus petite que son contenu, qui défile alors.
  * @property {'status' | 'config' | 'name' | 'custom'} serviceSort
  * @property {'fast' | 'normal' | 'eco'} refreshRate
  * @property {'bars' | 'chart'} metricStyle
- * @property {'ring' | 'beat'} cpuView La vue du CPU des cartes Hyperviseur.
- * @property {'ring' | 'level'} ramView La vue de la RAM des cartes Hyperviseur.
+ * @property {'ring' | 'beat' | 'scope' | 'ridges'} cpuView La vue du CPU des cartes Hyperviseur.
+ * @property {'ring' | 'level' | 'matrix'} ramView La vue de la RAM des cartes Hyperviseur.
  * @property {'segments' | 'neon'} gaugeStyle
  * @property {boolean} cameras
  * @property {boolean} alertEcg
@@ -77,6 +78,7 @@ export const DEFAULTS = {
 	servicesXl: false,
 	frameLinks: false,
 	smallCards: false,
+	nodeStacked: false,
 	serviceSort: 'status',
 	refreshRate: 'normal',
 	metricStyle: 'bars',
@@ -102,8 +104,8 @@ export const CHOICES = {
 	serviceSort: ['status', 'config', 'name', 'custom'],
 	refreshRate: ['fast', 'normal', 'eco'],
 	metricStyle: ['bars', 'chart'],
-	cpuView: ['ring', 'beat'],
-	ramView: ['ring', 'level'],
+	cpuView: ['ring', 'beat', 'scope', 'ridges'],
+	ramView: ['ring', 'level', 'matrix'],
 	gaugeStyle: ['segments', 'neon'],
 	effects: ['permanent', 'state'],
 	tickerSpeed: ['slow', 'normal', 'fast'],
