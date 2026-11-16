@@ -345,6 +345,12 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   l'utilisateur choisit ceux à afficher dans la configuration de la carte, depuis le YAML ou les réglages. Elle réduirait le
   catalogue aux services très répandus. À étudier après Docker et le navigateur intégré, avec des modèles de cartes selon les
   services qu'elles serviraient. Et une carte iframe pour le reste.
+- **Interface texte** — Un mode « terminal » pour toute la page : aucune jauge, courbe ni anneau, seulement des libellés
+  et des chiffres en police mono, façon interface de terminal (TUI). Proche du mode léger et du mode e-ink, mais assumé
+  comme une esthétique à part.
+- **Cartes repliées en chiffres** — Une carte trop petite pour ses graphiques (anneaux, battement, courbes) les remplace par
+  une liste de chiffres, au lieu de défiler ou de grandir : une autre réponse que le minimum mesuré (`FIT_CONTENT`), à
+  confronter avec lui.
 - **Mode e-ink** — Pour liseuse ou écran à encre : noir et blanc franc, sans dégradé ni transparence ni animation,
   rafraîchissement lent et complet de la page. À valider sur un vrai écran.
 - **En-tête latéral** — L'en-tête à gauche ou à droite de l'écran (`side: left | right`) : les quatre blocs empilés en

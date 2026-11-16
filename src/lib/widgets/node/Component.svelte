@@ -207,8 +207,9 @@
 	.meters:not(.paired) > .rings {
 		flex: 0 0 auto;
 	}
+	/* Assez étroite pour tenir à côté d'un anneau seul : la carte ne garde pas une moitié vide. */
 	.trace {
-		flex: 1 1 14rem;
+		flex: 1 1 9rem;
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
@@ -378,11 +379,11 @@
 		}
 		/* Un anneau seul, à côté d'une vue en trait : sa propre case, et il la remplit. */
 		.meters:not(.paired) > .rings {
-			flex: 0 0 min(42%, 16rem);
+			flex: 0 0 min(36%, 11rem);
 		}
 		.meters:not(.paired) .gauge {
-			width: clamp(4.2rem, min(100cqh, 100cqw), 16rem);
-			height: clamp(4.2rem, min(100cqh, 100cqw), 16rem);
+			width: clamp(4.2rem, min(100cqh, 100cqw), 11rem);
+			height: clamp(4.2rem, min(100cqh, 100cqw), 11rem);
 		}
 		.trace-plot {
 			flex: 1 1 0;
