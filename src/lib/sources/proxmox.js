@@ -44,5 +44,7 @@ export default {
 		headers: { Authorization: `PVEAPIToken=${values.token}` },
 		insecure: values.insecure === true
 	}),
-	machine: 'nœud Proxmox'
+	machine: 'nœud Proxmox',
+	cards: ['node', 'guests', 'storage', 'traffic'],
+	metrics: ['proxmox.guests']
 };

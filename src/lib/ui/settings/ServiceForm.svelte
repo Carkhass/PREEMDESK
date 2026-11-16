@@ -5,29 +5,13 @@
 	import { groupsWithout, sourceOfTile } from './linked.js';
 
 	/** Mesures qu'un service peut afficher sur sa tuile. */
+	// Les mesures des sources (`metrics` dans leur fiche), et celles qui en additionnent plusieurs.
 	const METRICS = [
-		'adguard.blocked',
-		'adguard.queries',
-		'audiobookshelf.books',
-		'cloudflare.routes',
+		...SOURCES.flatMap((source) => source.metrics ?? []),
 		'dns.blocked',
 		'dns.queries',
-		'frigate.cameras',
-		'lidarr.albums',
-		'lidarr.wanted',
-		'overseerr.pending',
-		'overseerr.total',
-		'pihole.blocked',
-		'pihole.queries',
-		'plex.streams',
-		'portainer.containers',
-		'proxmox.guests',
-		'qbittorrent.torrents',
-		'radarr.movies',
-		'radarr.wanted',
-		'sonarr.series',
-		'sonarr.wanted'
-	];
+		'plex.streams'
+	].sort();
 
 	/**
 	 * @type {{

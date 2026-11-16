@@ -12,5 +12,7 @@ export default {
 	probe: (values) => ({
 		url: `${values.url}/api/libraries`,
 		headers: { Authorization: `Bearer ${values.key}` }
-	})
+	}),
+	cards: ['counters'],
+	metrics: ['audiobookshelf.books']
 };

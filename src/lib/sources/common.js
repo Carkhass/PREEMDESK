@@ -18,12 +18,15 @@ import * as v from 'valibot';
  *   probe?: (values: Record<string, any>) => ProbeRequest,
  *   accept?: (body: string) => { ok: false, message: string } | null,
  *   machine?: string,
+ *   cards?: string[],
+ *   metrics?: string[],
  *   frame?: false
  * }} Source
  * Une fiche : `fields` pour la page de réglages, `schema` pour le YAML, `docs` pour l'éditeur (`''` : la
  * source elle-même), `severity` par défaut de ses alertes, `probe` la requête la plus légère qui prouve
  * qu'elle répond (`accept` lit les réponses 200 qui sont des refus), `machine` si son hôte est une
- * machine où se connecter, `frame: false` si son interface refuse de s'ouvrir dans la page.
+ * machine où se connecter, `frame: false` si son interface refuse de s'ouvrir dans la page, `cards`
+ * les cartes qu'elle alimente, `metrics` les mesures qu'elle offre aux tuiles de Services.
  */
 
 export const Severity = v.optional(v.picklist(['critique', 'alerte', 'info']));

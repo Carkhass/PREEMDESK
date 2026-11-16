@@ -28,5 +28,7 @@ export default {
 			url: `${values.url}/control/status`,
 			headers: { Authorization: basicAuth(user, password) }
 		};
-	}
+	},
+	cards: ['network'],
+	metrics: ['adguard.queries', 'adguard.blocked']
 };

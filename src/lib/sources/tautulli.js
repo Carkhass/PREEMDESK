@@ -12,5 +12,6 @@ export default {
 	severity: 'alerte',
 	probe: (values) => ({
 		url: `${values.url}/api/v2?apikey=${encodeURIComponent(values.key)}&cmd=get_server_info`
-	})
+	}),
+	cards: ['plex-now']
 };

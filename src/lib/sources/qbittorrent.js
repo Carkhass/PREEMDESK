@@ -1,7 +1,9 @@
 import * as v from 'valibot';
-import { MAX_DONE_COUNT } from '#lib/config/instances.js';
 import { splitLogin } from '#lib/providers/json.js';
 import { LOGIN_HELP, LoginService, OPEN_FIELD } from './common.js';
+
+/** Combien de derniers terminés la carte Téléchargements montre, au plus. */
+export const MAX_DONE_COUNT = 20;
 
 /** @type {import('./common.js').Source} */
 export default {
@@ -62,5 +64,7 @@ export default {
 	accept: (body) =>
 		body.trim().startsWith('Ok') ? null : { ok: false, message: 'identifiants refusés' },
 	// Son interface refuse de s'afficher dans le cadre d'une autre page.
-	frame: false
+	frame: false,
+	cards: ['downloads'],
+	metrics: ['qbittorrent.torrents']
 };

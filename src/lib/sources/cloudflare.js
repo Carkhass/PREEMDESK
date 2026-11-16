@@ -40,5 +40,7 @@ export default {
 	probe: (values) => ({
 		url: `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(values.account)}/cfd_tunnel/${encodeURIComponent(values.tunnel)}`,
 		headers: { Authorization: `Bearer ${values.key}` }
-	})
+	}),
+	cards: ['network'],
+	metrics: ['cloudflare.routes']
 };

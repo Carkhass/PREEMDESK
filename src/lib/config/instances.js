@@ -9,39 +9,50 @@
  *
  * @typedef {{ name: string, kind: string, config: Record<string, any> }} Instance
  */
+import { SOURCES } from '#lib/sources/index.js';
 
 /** Les derniers téléchargements terminés que montre sa carte, par défaut et au plus. */
 export const DEFAULT_DONE_COUNT = 5;
-export const MAX_DONE_COUNT = 20;
+export { MAX_DONE_COUNT } from '#lib/sources/qbittorrent.js';
 
 /** Nom d'une source : celui qu'on écrit dans `sources`, et dans les clés de données. */
 export const SOURCE_NAME = /^[a-z0-9][a-z0-9-]{0,31}$/;
 
 /**
- * Les services qui alimentent chaque carte, et combien d'entre eux elle affiche à la fois.
- * `one` : une seule source (un hyperviseur par carte). `many` : une source par service listé.
- * Les cartes absentes d'ici (services, alertes, flux…) lisent toutes les sources par défaut.
+ * Combien de sources chaque carte affiche à la fois. `one` : une seule (un hyperviseur par carte).
+ * `many` : une par service. Les cartes absentes d'ici (services, alertes, flux…) lisent toutes les
+ * sources par défaut.
+ */
+const CARD_MODES = /** @type {const} */ ({
+	// Un hyperviseur ou un NAS par carte : Proxmox ou Unraid.
+	node: 'one',
+	guests: 'one',
+	storage: 'one',
+	// Ressources réunit les machines qu'elle nomme (`options.machines`), de toutes les sources.
+	traffic: 'many',
+	// La lecture en cours réunit les lecteurs : Plex (par Tautulli) et Jellyfin dans la même carte.
+	'plex-now': 'many',
+	cameras: 'one',
+	downloads: 'one',
+	ups: 'one',
+	counters: 'many',
+	calendar: 'many',
+	releases: 'many',
+	// Le filtrage DNS additionne ses filtres : AdGuard et Pi-hole dans la même carte.
+	network: 'many'
+});
+
+/**
+ * Les services qui alimentent chaque carte (`cards` dans leur fiche), dans l'ordre du registre, et
+ * combien d'entre eux elle affiche à la fois.
  * @type {Record<string, { kinds: string[], mode: 'one' | 'many' }>}
  */
-export const CARD_SOURCES = {
-	// Un hyperviseur ou un NAS par carte : Proxmox ou Unraid.
-	node: { kinds: ['proxmox', 'unraid'], mode: 'one' },
-	guests: { kinds: ['proxmox', 'unraid'], mode: 'one' },
-	storage: { kinds: ['proxmox', 'unraid'], mode: 'one' },
-	// Ressources réunit les machines qu'elle nomme (`options.machines`), de toutes les sources Proxmox
-	// et Unraid.
-	traffic: { kinds: ['proxmox', 'unraid'], mode: 'many' },
-	// La lecture en cours réunit les lecteurs : Plex (par Tautulli) et Jellyfin dans la même carte.
-	'plex-now': { kinds: ['tautulli', 'jellyfin'], mode: 'many' },
-	cameras: { kinds: ['frigate'], mode: 'one' },
-	downloads: { kinds: ['qbittorrent'], mode: 'one' },
-	ups: { kinds: ['nut'], mode: 'one' },
-	counters: { kinds: ['sonarr', 'radarr', 'lidarr', 'overseerr', 'audiobookshelf'], mode: 'many' },
-	calendar: { kinds: ['sonarr', 'radarr', 'lidarr'], mode: 'many' },
-	releases: { kinds: ['sonarr', 'radarr', 'lidarr'], mode: 'many' },
-	// Le filtrage DNS additionne ses filtres : AdGuard et Pi-hole dans la même carte.
-	network: { kinds: ['cloudflare', 'adguard', 'pihole'], mode: 'many' }
-};
+export const CARD_SOURCES = Object.fromEntries(
+	Object.entries(CARD_MODES).map(([card, mode]) => [
+		card,
+		{ kinds: SOURCES.filter((source) => source.cards?.includes(card)).map(({ id }) => id), mode }
+	])
+);
 
 /**
  * Les sources déclarées, dans l'ordre du fichier.

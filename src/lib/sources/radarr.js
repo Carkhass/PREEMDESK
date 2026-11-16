@@ -12,5 +12,7 @@ export default {
 	probe: (values) => ({
 		url: `${values.url}/api/v3/system/status`,
 		headers: { 'X-Api-Key': values.key }
-	})
+	}),
+	cards: ['counters', 'calendar', 'releases'],
+	metrics: ['radarr.movies', 'radarr.wanted']
 };

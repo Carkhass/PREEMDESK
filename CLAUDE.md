@@ -49,7 +49,7 @@ src/
     config/        # chargement YAML, interpolation ${ENV}, schéma, hot-reload (load.server.js)
     providers/     # 1 module par source : proxmox.js, arr.js, plex.js, tautulli.js,
                    # adguard.js, frigate.js, qbittorrent.js, cloudflare.js, http-ping.js
-    sources/       # 1 fiche par source : champs, schéma, docs, gravité, test ; index.js les réunit,
+    sources/       # 1 fiche par source : champs, schéma, docs, gravité, test, cartes, mesures ; index.js les réunit,
                    # <nom>.server.js pour ce qui ne tourne que côté serveur (test de NUT)
     widgets/       # 1 dossier par widget : Component.svelte + meta.js (taille, options)
     widgets/registry.js
@@ -270,7 +270,7 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
 `build()` lu : ~60 lignes sur 440 en sortiraient (le reste croise les sources : Services, alertes, journal,
      graphe). Source d'essai : Lidarr (compteurs, calendrier, sorties), 8 fichiers touchés au lieu de 12 ou 13 ; restent
      évitables les cartes qu'alimente une source (`CARD_SOURCES`) et ses mesures de tuile (`ServiceForm`), que la fiche
-     pourrait déclarer : c'est la phase 2, réduite à ça. Les fonctions abstraites (hyperviseur, lecture, DNS) attendent
+     pourrait déclarer : c'est la phase 2, réduite à ça (faite : `cards` et `metrics` dans la fiche). Les fonctions abstraites (hyperviseur, lecture, DNS) attendent
      un besoin réel ; les défauts croisés en route (seuils lus sur le premier desk, tuile trouvée par sous-chaîne) dans
      des commits à part ; le guide « écrire une source » en dernier, court, sur l'exemple de Lidarr.
   7. **i18n en amont.** Le serveur envoie des données brutes (nombres, codes d'état, horodatages), le navigateur les met en

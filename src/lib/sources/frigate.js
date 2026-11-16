@@ -11,5 +11,7 @@ export default {
 	schema: v.object({ url: Http, href: v.optional(Http), severity: Severity }),
 	docs: { '': 'Caméras et détections. Les images passent par Preemdesk, jamais en direct.' },
 	severity: 'alerte',
-	probe: (values) => ({ url: `${values.url}/api/version` })
+	probe: (values) => ({ url: `${values.url}/api/version` }),
+	cards: ['cameras'],
+	metrics: ['frigate.cameras']
 };

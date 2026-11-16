@@ -30,5 +30,6 @@ export default {
 		headers: { 'X-API-Key': values.key },
 		insecure: values.insecure === true
 	}),
-	machine: 'hôte Docker'
+	machine: 'hôte Docker',
+	metrics: ['portainer.containers']
 };

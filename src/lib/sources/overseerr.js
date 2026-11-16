@@ -12,5 +12,7 @@ export default {
 	probe: (values) => ({
 		url: `${values.url}/api/v1/request/count`,
 		headers: { 'X-Api-Key': values.key }
-	})
+	}),
+	cards: ['counters'],
+	metrics: ['overseerr.pending', 'overseerr.total']
 };

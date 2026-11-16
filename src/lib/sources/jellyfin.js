@@ -13,5 +13,6 @@ export default {
 		'': "Flux Jellyfin en cours et derniers vus, réunis avec ceux de Plex dans la carte de lecture. Clé d'API : Tableau de bord › Clés API."
 	},
 	severity: 'alerte',
-	probe: (values) => ({ url: `${values.url}/System/Info`, headers: jellyfinHeaders(values.key) })
+	probe: (values) => ({ url: `${values.url}/System/Info`, headers: jellyfinHeaders(values.key) }),
+	cards: ['plex-now']
 };

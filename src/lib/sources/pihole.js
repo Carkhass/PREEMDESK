@@ -30,5 +30,7 @@ export default {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({ password: values.key })
-	})
+	}),
+	cards: ['network'],
+	metrics: ['pihole.queries', 'pihole.blocked']
 };

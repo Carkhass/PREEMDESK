@@ -47,5 +47,6 @@ export default {
 		}
 		return null;
 	},
-	machine: 'Unraid'
+	machine: 'Unraid',
+	cards: ['node', 'guests', 'storage', 'traffic']
 };
