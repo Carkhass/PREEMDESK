@@ -147,16 +147,34 @@ un équivalent.
 
 ## CSP : ce que la page peut charger
 
-Chaque page dit au navigateur ce qu'il peut exécuter et charger : les scripts de Preemdesk seuls, des connexions vers
-lui seul, des images de lui seul (plus l'adresse de `logo`), des iframes vers n'importe quel site pour le navigateur
-intégré. Un script glissé dans la page par un bug ne s'exécute pas, et ne peut rien envoyer ailleurs.
+Preemdesk envoie avec chaque page une **Content Security Policy** (CSP) : la liste de ce que le navigateur a le droit
+d'exécuter et de charger. Ici : les scripts de Preemdesk seuls, des connexions vers lui seul (API, journal en direct,
+WebSocket du terminal), des images de lui seul (plus l'adresse de `logo`), des iframes vers n'importe quelle adresse
+http(s) pour le navigateur intégré. Un script glissé dans la page, par un bug ou par un intermédiaire, ne s'exécute pas,
+et ne peut rien envoyer ailleurs. Rien à régler dans le cas courant.
 
-**Un proxy qui réécrit la page** y glisse des scripts sans le jeton de la page : ils sont bloqués, et la console du
-navigateur le dit. Avec Cloudflare : Rocket Loader, masquage des adresses e-mail, Web Analytics injecté, à couper pour ce
-domaine. Si tu ne peux pas, `PREEMDESK_CSP=off` en variable du conteneur retire la CSP (la page reste interdite dans le
-cadre d'un autre site). HSTS se règle dans le reverse proxy.
+**La reconnaître.** Une partie de la page manque ou ne réagit plus, alors que le serveur répond. La console du
+navigateur (F12, onglet Console) affiche une ligne rouge du genre « Refused to execute inline script because it violates
+the following Content Security Policy directive… » ou « Refused to load the image… ». Elle nomme la directive refusée
+(`script-src`, `img-src`, `connect-src`…) et, souvent, l'adresse bloquée. La CSP réellement reçue se lit dans l'onglet
+Réseau : la page, puis son en-tête de réponse `Content-Security-Policy`.
 
-Les Safari d'avant iOS 15.4 n'ont pas été testés ; le WebSocket du terminal y est nommé en clair pour eux.
+**Les causes, et quoi faire :**
+
+| Ce qui arrive | Pourquoi | Quoi faire |
+|---|---|---|
+| Un script refusé (`script-src`), venu de `cloudflare` ou `cdn-cgi` | Cloudflare réécrit la page : Rocket Loader, masquage des adresses e-mail, Web Analytics injecté automatiquement, détections JavaScript anti-robots | Couper ces fonctions pour le domaine de Preemdesk, ou les exclure de son seul hôte par une règle de configuration. |
+| Un script refusé, venu d'un autre intermédiaire | Un proxy qui injecte du code (`sub_filter` de Nginx, extension de Traefik ou de Caddy, antivirus ou proxy d'entreprise qui inspecte le HTTPS) | Le désactiver pour l'hôte de Preemdesk. |
+| L'image de `logo` absente (`img-src`) | Son adresse est illisible, ou passe par une redirection vers un autre site | Mettre le fichier dans `static/` et écrire `logo: /mon-logo.svg`, ou donner l'adresse finale de l'image. |
+| Le terminal ne se connecte pas (`connect-src`) | Le proxy change le nom d'hôte entre le navigateur et Preemdesk | Faire transmettre l'en-tête `Host` d'origine (c'est le cas par défaut avec Caddy). |
+| Des lignes de refus sans rien de cassé | Une extension du navigateur (bloqueur de pubs, gestionnaire de mots de passe) | Rien : la page n'est pas touchée. |
+
+**En dernier recours**, `PREEMDESK_CSP=off` en variable du conteneur (docker-compose, pile Portainer), puis redéployer :
+les pages partent sans CSP. Seule reste l'interdiction de les afficher dans le cadre d'un autre site. Preemdesk marche
+comme avant, sans la protection contre un script injecté : à réserver au proxy qu'on ne peut pas régler.
+
+HSTS (forcer le HTTPS) se règle dans le reverse proxy, pas dans Preemdesk. Les Safari d'avant iOS 15.4 n'ont pas été
+testés ; le WebSocket du terminal y est nommé en clair pour eux.
 
 ## Le terminal
 
