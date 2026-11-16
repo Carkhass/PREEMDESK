@@ -9,6 +9,7 @@ import caddy from './caddy.js';
 import cloudflare from './cloudflare.js';
 import frigate from './frigate.js';
 import jellyfin from './jellyfin.js';
+import lidarr from './lidarr.js';
 import nut from './nut.js';
 import overseerr from './overseerr.js';
 import pihole from './pihole.js';
@@ -29,6 +30,7 @@ export const SOURCES = [
 	sensors,
 	sonarr,
 	radarr,
+	lidarr,
 	overseerr,
 	audiobookshelf,
 	tautulli,

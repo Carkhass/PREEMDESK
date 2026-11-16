@@ -13,6 +13,8 @@
 		'dns.blocked',
 		'dns.queries',
 		'frigate.cameras',
+		'lidarr.albums',
+		'lidarr.wanted',
 		'overseerr.pending',
 		'overseerr.total',
 		'pihole.blocked',

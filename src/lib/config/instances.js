@@ -36,9 +36,9 @@ export const CARD_SOURCES = {
 	cameras: { kinds: ['frigate'], mode: 'one' },
 	downloads: { kinds: ['qbittorrent'], mode: 'one' },
 	ups: { kinds: ['nut'], mode: 'one' },
-	counters: { kinds: ['sonarr', 'radarr', 'overseerr', 'audiobookshelf'], mode: 'many' },
-	calendar: { kinds: ['sonarr', 'radarr'], mode: 'many' },
-	releases: { kinds: ['sonarr', 'radarr'], mode: 'many' },
+	counters: { kinds: ['sonarr', 'radarr', 'lidarr', 'overseerr', 'audiobookshelf'], mode: 'many' },
+	calendar: { kinds: ['sonarr', 'radarr', 'lidarr'], mode: 'many' },
+	releases: { kinds: ['sonarr', 'radarr', 'lidarr'], mode: 'many' },
 	// Le filtrage DNS additionne ses filtres : AdGuard et Pi-hole dans la même carte.
 	network: { kinds: ['cloudflare', 'adguard', 'pihole'], mode: 'many' }
 };

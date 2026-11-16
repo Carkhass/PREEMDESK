@@ -26,7 +26,7 @@ const WEEKDAYS = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'];
 const count = (value) => (typeof value === 'number' ? value.toLocaleString('fr-FR') : '—');
 
 /**
- * @param {{ movies?: any[], moviesWanted?: number, series?: any[], seriesWanted?: number, books?: number, requests?: any }} data
+ * @param {{ movies?: any[], moviesWanted?: number, series?: any[], seriesWanted?: number, artists?: any[], albumsWanted?: number, books?: number, requests?: any }} data
  *   Une source absente ou en panne reste `undefined` : sa case disparaît ou affiche « — ».
  */
 export function mapCounters(data) {
@@ -46,6 +46,14 @@ export function mapCounters(data) {
 			value: count(data.series?.length),
 			sub: `sonarr · ${count(data.seriesWanted)} wanted`,
 			color: 'var(--acc)'
+		});
+	}
+	if ('artists' in data) {
+		items.push({
+			label: 'albums',
+			value: count(albumsOf(data.artists)),
+			sub: `lidarr · ${count(data.albumsWanted)} wanted`,
+			color: 'var(--sec)'
 		});
 	}
 	if ('books' in data) {
@@ -73,12 +81,28 @@ export function mapCounters(data) {
 			'radarr.movies': measure(data.movies?.filter((movie) => movie.hasFile).length, 'films'),
 			'sonarr.wanted': measure(data.seriesWanted, 'wanted'),
 			'sonarr.series': measure(data.series?.length, 'séries'),
+			'lidarr.wanted': measure(data.albumsWanted, 'wanted'),
+			'lidarr.albums': measure(albumsOf(data.artists), 'albums'),
 			'overseerr.pending': measure(data.requests?.pending, 'en attente'),
 			'overseerr.total': measure(data.requests?.total, 'requêtes'),
 			'audiobookshelf.books': measure(data.books, 'livres')
 		}
 	};
 }
+
+/**
+ * Les albums que suit Lidarr, additionnés par artiste (`statistics.albumCount` : ceux d'une sortie
+ * surveillée, avec ou sans fichier, comme Sonarr compte ses séries).
+ * @param {any[] | undefined} artists
+ */
+const albumsOf = (artists) =>
+	artists?.reduce((sum, artist) => sum + (Number(artist.statistics?.albumCount) || 0), 0);
+
+/**
+ * Un album à paraître : « artiste — album ».
+ * @param {any} album
+ */
+const albumTitle = (album) => `${album.artist?.artistName ?? '—'} — ${album.title}`;
 
 /**
  * Affiche d'une session : celle de la série pour un épisode, sinon celle du film.
@@ -177,12 +201,13 @@ export function mergeNowPlaying(parts, upcoming, length) {
 }
 
 /**
- * Sorties à venir de Sonarr et Radarr, par date.
+ * Sorties à venir de Sonarr, Radarr et Lidarr, par date.
  * @param {any[]} episodes
  * @param {any[]} movies
  * @param {Date} [now]
+ * @param {any[]} [albums]
  */
-export function mapCalendar(episodes, movies, now = new Date()) {
+export function mapCalendar(episodes, movies, now = new Date(), albums = []) {
 	const entries = [
 		...episodes.map((episode) => ({
 			date: new Date(episode.airDateUtc ?? episode.airDate),
@@ -193,7 +218,12 @@ export function mapCalendar(episodes, movies, now = new Date()) {
 			const release = movie.digitalRelease ?? movie.physicalRelease ?? movie.inCinemas;
 			const label = movie.digitalRelease || movie.physicalRelease ? 'radarr' : 'radarr · en salle';
 			return release ? [{ date: new Date(release), title: movie.title, source: label }] : [];
-		})
+		}),
+		...albums.map((album) => ({
+			date: new Date(album.releaseDate),
+			title: albumTitle(album),
+			source: 'lidarr'
+		}))
 	]
 		.filter(({ date }) => !Number.isNaN(date.getTime()) && date >= startOfDay(now))
 		.sort((a, b) => a.date.getTime() - b.date.getTime())
@@ -215,9 +245,13 @@ export function mapCalendar(episodes, movies, now = new Date()) {
  * marque comme telle.
  * @param {any[]} episodes
  * @param {any[]} movies
- * @param {{ now?: Date, days?: number }} [options]
+ * @param {{ now?: Date, days?: number, albums?: any[] }} [options]
  */
-export function mapReleases(episodes, movies, { now = new Date(), days = RELEASE_DAYS } = {}) {
+export function mapReleases(
+	episodes,
+	movies,
+	{ now = new Date(), days = RELEASE_DAYS, albums = [] } = {}
+) {
 	const first = startOfDay(now);
 	const entries = [
 		...episodes.map((episode) => ({
@@ -238,7 +272,13 @@ export function mapReleases(episodes, movies, { now = new Date(), days = RELEASE
 						}
 					]
 				: [];
-		})
+		}),
+		...albums.map((album) => ({
+			date: new Date(album.releaseDate),
+			title: albumTitle(album),
+			kind: 'album',
+			ready: (Number(album.statistics?.trackFileCount) || 0) > 0
+		}))
 	].filter(({ date }) => !Number.isNaN(date.getTime()));
 
 	return {
@@ -281,7 +321,7 @@ function startOfDay(date) {
  * @param {typeof import('./http.server.js').request} request
  */
 export function createMedia(providers, json, request) {
-	const { sonarr, radarr, audiobookshelf: abs, overseerr, tautulli } = providers;
+	const { sonarr, radarr, lidarr, audiobookshelf: abs, overseerr, tautulli } = providers;
 	const jellyfin = providers.jellyfin
 		? createJellyfin(providers.jellyfin.sourceName ?? 'jellyfin', providers.jellyfin, json, request)
 		: null;
@@ -303,7 +343,7 @@ export function createMedia(providers, json, request) {
 
 	async function loadCalendar() {
 		const range = calendarRange();
-		const [episodes, movies] = await Promise.all([
+		const [episodes, movies, albums] = await Promise.all([
 			sonarr
 				? safe(() =>
 						json(`${sonarr.url}/api/v3/calendar?${range}&includeSeries=true`, {
@@ -315,14 +355,21 @@ export function createMedia(providers, json, request) {
 				? safe(() =>
 						json(`${radarr.url}/api/v3/calendar?${range}`, { headers: arrHeaders(radarr) })
 					)
+				: [],
+			lidarr
+				? safe(() =>
+						json(`${lidarr.url}/api/v1/calendar?${range}&includeArtist=true`, {
+							headers: arrHeaders(lidarr)
+						})
+					)
 				: []
 		]);
-		return { episodes: episodes ?? [], movies: movies ?? [] };
+		return { episodes: episodes ?? [], movies: movies ?? [], albums: albums ?? [] };
 	}
 
 	async function calendar() {
-		const { episodes, movies } = await loadCalendar();
-		return mapCalendar(episodes, movies);
+		const { episodes, movies, albums } = await loadCalendar();
+		return mapCalendar(episodes, movies, undefined, albums);
 	}
 
 	/**
@@ -353,8 +400,8 @@ export function createMedia(providers, json, request) {
 	const jellyfinHistoryOnce = slowly(async () => jellyfin?.history(PLEX_LIST_LENGTH) ?? []);
 
 	return {
-		hasCounters: Boolean(sonarr || radarr || abs || overseerr),
-		hasCalendar: Boolean(sonarr || radarr),
+		hasCounters: Boolean(sonarr || radarr || lidarr || abs || overseerr),
+		hasCalendar: Boolean(sonarr || radarr || lidarr),
 		// Un lecteur au moins : Plex (par Tautulli) ou Jellyfin.
 		hasPlex: Boolean(tautulli || jellyfin),
 
@@ -394,6 +441,17 @@ export function createMedia(providers, json, request) {
 					),
 					safe(() => json(`${sonarr.url}/api/v3/wanted/missing?pageSize=1`, { headers })).then(
 						(v) => (data.seriesWanted = v?.totalRecords)
+					)
+				);
+			}
+			if (lidarr) {
+				const headers = arrHeaders(lidarr);
+				jobs.push(
+					safe(() => json(`${lidarr.url}/api/v1/artist`, { headers })).then(
+						(v) => (data.artists = v)
+					),
+					safe(() => json(`${lidarr.url}/api/v1/wanted/missing?pageSize=1`, { headers })).then(
+						(v) => (data.albumsWanted = v?.totalRecords)
 					)
 				);
 			}
@@ -460,7 +518,7 @@ export function createMedia(providers, json, request) {
 			].filter(Boolean);
 			const [results, upcoming] = await Promise.all([
 				Promise.allSettled(players),
-				sonarr || radarr ? upcomingOnce() : undefined
+				sonarr || radarr || lidarr ? upcomingOnce() : undefined
 			]);
 			const parts = results.flatMap((result) =>
 				result.status === 'fulfilled' ? [result.value] : []
@@ -512,8 +570,8 @@ export function createMedia(providers, json, request) {
 		},
 
 		async releases() {
-			const { episodes, movies } = await loadCalendar();
-			return mapReleases(episodes, movies);
+			const { episodes, movies, albums } = await loadCalendar();
+			return mapReleases(episodes, movies, { albums });
 		}
 	};
 }

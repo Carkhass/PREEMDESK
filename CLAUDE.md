@@ -267,11 +267,12 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
      Phase 1 faite : une fiche par source (`src/lib/sources`), d'où se déduisent le catalogue des réglages, le schéma, les
      tests de connexion, les gravités, les descriptions des clés, `frame: false` et les machines du terminal. Restent les
      données factices (`mock.js`, rangées par carte, pas par source : elles suivront les fonctions). Ensuite, dans l'ordre :
-     lire `build()` en entier et chiffrer ce qui en partirait ; ajouter une vraie source du catalogue (Glances ou Navidrome)
-     et compter les fichiers touchés ; phase 2 seulement pour les fonctions qui ont déjà deux sources (hyperviseur, lecture,
-     filtrage DNS, compteurs et calendrier), avec un test avant/après sur données factices, horloge figée ; les défauts
-     croisés en route (seuils lus sur le premier desk, tuile trouvée par sous-chaîne) dans des commits à part ; le guide
-     en dernier, court.
+`build()` lu : ~60 lignes sur 440 en sortiraient (le reste croise les sources : Services, alertes, journal,
+     graphe). Source d'essai : Lidarr (compteurs, calendrier, sorties), 8 fichiers touchés au lieu de 12 ou 13 ; restent
+     évitables les cartes qu'alimente une source (`CARD_SOURCES`) et ses mesures de tuile (`ServiceForm`), que la fiche
+     pourrait déclarer : c'est la phase 2, réduite à ça. Les fonctions abstraites (hyperviseur, lecture, DNS) attendent
+     un besoin réel ; les défauts croisés en route (seuils lus sur le premier desk, tuile trouvée par sous-chaîne) dans
+     des commits à part ; le guide « écrire une source » en dernier, court, sur l'exemple de Lidarr.
   7. **i18n en amont.** Le serveur envoie des données brutes (nombres, codes d'état, horodatages), le navigateur les met en
      forme : textes et pluriels faits côté serveur (`alerts.js`), `'fr-FR'` en dur, heure du journal. Gravités du YAML en
      anglais (`critical | warning | info`), les mots français toujours acceptés. `TZ` dans le `docker-compose.yml` fourni.

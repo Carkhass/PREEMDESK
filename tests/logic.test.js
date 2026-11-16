@@ -5060,3 +5060,35 @@ test('origine : seule cette page, et une origine illisible est refusée', async 
 	assert.equal(sameOrigin(null, 'dash.example.com'), false);
 	assert.equal(sameOrigin('https://dash.example.com', null), false);
 });
+
+test('Lidarr : albums additionnés par artiste, calendrier et sorties', () => {
+	const counters = mapCounters({
+		artists: [{ statistics: { albumCount: 12 } }, { statistics: { albumCount: 3 } }, {}],
+		albumsWanted: 4
+	});
+	assert.deepEqual(counters.items[0], {
+		label: 'albums',
+		value: '15',
+		sub: 'lidarr · 4 wanted',
+		color: 'var(--sec)'
+	});
+	assert.equal(counters.metrics['lidarr.albums'], '15 albums');
+	assert.equal(mapCounters({ artists: undefined }).items[0].value, '—', 'Lidarr en panne');
+
+	const now = new Date('2026-11-03T12:00:00');
+	const albums = [
+		{
+			title: 'Disque',
+			releaseDate: '2026-11-04T00:00:00Z',
+			artist: { artistName: 'Groupe' },
+			statistics: { trackFileCount: 0 }
+		}
+	];
+	const { items } = mapCalendar([], [], now, albums);
+	assert.deepEqual(
+		items.map((i) => `${i.title} ${i.source}`),
+		['Groupe — Disque lidarr']
+	);
+	const { days } = mapReleases([], [], { now, albums });
+	assert.deepEqual(days[1].items, [{ title: 'Groupe — Disque', kind: 'album', ready: false }]);
+});
