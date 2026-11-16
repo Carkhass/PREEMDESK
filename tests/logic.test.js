@@ -5111,7 +5111,7 @@ test('journal : chaque ligne porte son heure en millisecondes, sans fuseau', asy
 	const { announce, eventLines } = await import('#lib/providers/events.server.js');
 	const before = Date.now();
 	announce('info', '[essai] une ligne');
-	const line = eventLines().at(-1);
+	const line = /** @type {{ at: number }} */ (eventLines().at(-1));
 	assert.equal(typeof line.at, 'number');
 	assert.ok(line.at >= before && line.at <= Date.now());
 	assert.equal('ts' in line, false);
