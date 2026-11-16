@@ -195,6 +195,9 @@
 
 	onMount(() => {
 		if (data.widgets.terminal?.source !== 'live') return;
+		// Le premier rendu ne l'a pas attendu (journal froid, au redémarrage) : sans relevé à son rythme,
+		// il resterait en « Synchronisation… ». On le demande une fois ; le flux fait le reste.
+		if (data.widgets.terminal.status === 'loading') poll('terminal');
 		const source = new EventSource('/api/stream');
 		source.onopen = () => (streamUp = true);
 		source.onerror = () => (streamUp = false);
