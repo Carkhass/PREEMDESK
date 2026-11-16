@@ -1,4 +1,5 @@
 import { upsAlerts } from './nut.js';
+import { providerInstances } from '#lib/config/instances.js';
 import { SOURCES } from '#lib/sources/index.js';
 
 const DEFAULT_DISK_PERCENT = 90;
@@ -63,6 +64,19 @@ export function tileOf(services, source) {
  * @param {any[]} tiles
  */
 const onlyOne = (tiles) => (tiles.length === 1 ? tiles[0] : null);
+
+/**
+ * Les sources dont la gravité se règle (onglet GRAVITÉ du mode édition) : chacune de celles déclarées
+ * dont la fiche a une gravité, sous son nom, avec la sienne ou celle de son service par défaut.
+ * @param {Record<string, any> | undefined} providers `providers` de la config.
+ * @returns {{ id: string, severity: Severity }[]}
+ */
+export function severityChoices(providers) {
+	const graded = new Set(SOURCES.filter((source) => source.severity).map((source) => source.id));
+	return providerInstances(providers)
+		.filter(({ kind }) => graded.has(kind))
+		.map(({ name, kind, config }) => ({ id: name, severity: config.severity ?? severityOf(kind) }));
+}
 
 /**
  * @param {string} source

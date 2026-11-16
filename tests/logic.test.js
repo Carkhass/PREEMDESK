@@ -95,6 +95,7 @@ import {
 	containersAlert,
 	createAlertTracker,
 	severityOf,
+	severityChoices,
 	stuckTorrentsAlert,
 	tileOf
 } from '#lib/providers/alerts.js';
@@ -5155,4 +5156,21 @@ layouts:
 		!v.safeParse(EditsSchema, { revision: 1, severities: { providers: { proxmox: 'grave' } } })
 			.success
 	);
+});
+
+test('onglet GRAVITÉ : toute source déclarée qui a une gravité, sous son nom', () => {
+	const choices = severityChoices({
+		proxmox: { url: 'x' },
+		'pve-garage': { kind: 'proxmox', url: 'x', severity: 'info' },
+		unraid: { url: 'x' },
+		nut: { host: 'x' },
+		sonarr: { url: 'x', key: 'x' }
+	});
+	assert.deepEqual(choices, [
+		{ id: 'proxmox', severity: 'critical' },
+		{ id: 'pve-garage', severity: 'info' },
+		{ id: 'unraid', severity: 'critical' },
+		{ id: 'nut', severity: 'warning' }
+	]);
+	assert.deepEqual(severityChoices(undefined), []);
 });

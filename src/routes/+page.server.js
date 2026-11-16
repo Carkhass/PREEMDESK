@@ -3,7 +3,7 @@ import { canEditConfig, getConfig } from '#lib/config/load.server.js';
 import { cardLink, providerInstances } from '#lib/config/instances.js';
 import { frameOrigins, refusedOrigins } from '#lib/frame.js';
 import { untrustedOrigins } from '#lib/frame.server.js';
-import { severityOf } from '#lib/providers/alerts.js';
+import { severityChoices } from '#lib/providers/alerts.js';
 import { availableWidgets, fetchWidgets, refreshIntervals } from '#lib/providers/index.server.js';
 import { DEFAULTS, parseAppearance } from '#lib/theme/appearance.js';
 import { placedTypes, toDesks } from '#lib/widgets/layout.js';
@@ -66,19 +66,7 @@ export async function load({ url, locals }) {
 					severity: item.severity ?? 'warning'
 				}))
 			),
-			providers: [
-				'proxmox',
-				'portainer',
-				'cloudflare',
-				'adguard',
-				'pihole',
-				'qbittorrent',
-				'frigate',
-				'tautulli',
-				'jellyfin'
-			]
-				.filter((id) => config.providers?.[id])
-				.map((id) => ({ id, severity: severityOf(id, config.providers) }))
+			providers: severityChoices(config.providers)
 		},
 		frameRefused: [...new Set([...refusedOrigins(config), ...untrusted])],
 		// Ce qu'ouvre le titre de chaque carte : l'adresse de son service, jamais sa clé.
