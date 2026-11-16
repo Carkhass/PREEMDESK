@@ -144,15 +144,35 @@ const lastForwarded = (header) =>
  */
 export function zoneOf({ peer, header, lan = DEFAULT_LAN, proxies = DEFAULT_LAN }) {
 	if (header('cf-connecting-ip') || header('cf-ray')) return 'outside';
+	const visitor = visitorOf({ peer, header, proxies });
+	return visitor && inRanges(visitor, lan) ? 'lan' : 'outside';
+}
+
+/**
+ * La clé d'une adresse pour le frein des mots de passe. En IPv6, un visiteur dispose de tout son /64 :
+ * c'est lui qui compte, pas chacune de ses adresses.
+ * @param {ReturnType<typeof parseAddress>} address
+ */
+export const addressKey = (address) =>
+	!address
+		? 'inconnue'
+		: address.version === 4
+			? `4:${address.value}`
+			: `6:${BigInt(address.value) >> 64n}`;
+
+/**
+ * L'adresse du visiteur : celle que transmet un proxy connu, sinon celle de la connexion, ou `null`.
+ * Seul un proxy est cru sur parole (Caddy, dans son réseau Docker) ; un visiteur qui se connecte
+ * directement ne choisit pas son adresse.
+ * @param {{ peer: string | null | undefined, header: (name: string) => string | null | undefined, proxies?: string[] }} visit
+ */
+export function visitorOf({ peer, header, proxies = DEFAULT_LAN }) {
 	const direct = parseAddress(peer);
-	if (!direct) return 'outside';
-	// Seul un proxy est cru sur parole (Caddy, dans son réseau Docker) ; un visiteur qui se connecte
-	// directement ne choisit pas son adresse.
+	if (!direct) return null;
 	const forwarded = inRanges(direct, proxies)
 		? lastForwarded(header('x-forwarded-for'))
 		: undefined;
-	const visitor = forwarded ? parseAddress(forwarded) : direct;
-	return visitor && inRanges(visitor, lan) ? 'lan' : 'outside';
+	return forwarded ? parseAddress(forwarded) : direct;
 }
 
 /**

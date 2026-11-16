@@ -93,3 +93,20 @@ test('réponses : gzip demandé et décompressé, une réponse trop lourde refus
 		'Caddy : réponse trop lourde'
 	);
 });
+
+test('réponses : une échéance totale, même quand le service lâche un octet de temps en temps', async (t) => {
+	const server = createServer((req, res) => {
+		res.writeHead(200);
+		const drip = setInterval(() => res.write('.'), 20);
+		res.on('close', () => clearInterval(drip));
+	});
+	await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(undefined)));
+	t.after(() => server.close());
+	const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
+	const started = Date.now();
+	await assert.rejects(request(`http://127.0.0.1:${port}/`, { timeoutMs: 50 }), {
+		code: 'ETIMEDOUT',
+		message: 'délai total dépassé'
+	});
+	assert.ok(Date.now() - started < 1000);
+});

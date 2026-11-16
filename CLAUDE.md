@@ -251,9 +251,9 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
      - Fait : en-têtes globaux (`hooks.server.js` : `frame-ancestors 'self'`, `Referrer-Policy: same-origin`, `nosniff`) ;
        affiches relayées en `image/*` seulement, clé Tautulli encodée ; contrôle d'origine en un seul endroit
        (`checkOrigin`, `sameOrigin` : `Origin: null` refusé, `/api/alerts/see` couvert). Reste : une CSP complète.
-     - Échéance totale pour les réponses amont, pas seulement un délai d'inactivité (`http.server.js`) ; le plafond de
-       taille est fait (32 Mo, décompressée comprise).
-     - Frein aux mots de passe par adresse et à délai croissant, plutôt qu'un blocage commun à tous.
+     - Fait : échéance totale des réponses amont (4 fois le délai d'inactivité, `http.server.js`), plafond de 32 Mo ;
+       frein aux mots de passe par adresse (`visitorOf`, un /64 en IPv6), 5 essais puis 1 min doublée à chaque échec,
+       1 h au plus.
      - De l'extérieur, les caméras ne disent plus rien : ni image, ni légende (« person · <caméra> »), ni ligne de détection
        dans le journal, sauf `zones.outside`. Fermer ou réduire `/api/topology` et `/api/stream` (le journal porte les
        déverrouillages du terminal) ; vérifier que `/settings` n'y montre que la page fermée.

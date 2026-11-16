@@ -3,7 +3,7 @@ import { frameOrigins } from '#lib/frame.js';
 import { untrustedOrigins } from '#lib/frame.server.js';
 import { startHistory } from '#lib/providers/index.server.js';
 import { handleUpgrade } from '#lib/terminal/socket.server.js';
-import { PREVIEW_COOKIE, allowedIn, visitZone } from '#lib/zones.server.js';
+import { PREVIEW_COOKIE, allowedIn, visitZone, visitorKey } from '#lib/zones.server.js';
 
 /**
  * Au démarrage du serveur : le relevé de fond des historiques commence tout de suite, sans attendre
@@ -55,6 +55,10 @@ async function route({ event, resolve }) {
 	}
 	const previewing =
 		preview === 'outside' || (preview !== 'lan' && event.cookies.get(PREVIEW_COOKIE) === 'outside');
+	event.locals.visitor = visitorKey({
+		peer,
+		header: (name) => event.request.headers.get(name)
+	});
 	event.locals.zone = visitZone({
 		peer,
 		header: (name) => event.request.headers.get(name),

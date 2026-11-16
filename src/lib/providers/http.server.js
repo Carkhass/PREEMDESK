@@ -28,6 +28,9 @@ function isReset(error) {
 	return error?.code === 'ECONNRESET' || error?.message === 'socket hang up';
 }
 
+/** L'échéance totale d'une requête, en multiple de son délai d'inactivité. */
+const TOTAL_FACTOR = 4;
+
 /**
  * @param {string} url
  * @param {NonNullable<Parameters<typeof request>[1]>} options
@@ -44,7 +47,19 @@ function send(url, options) {
 		binary = false
 	} = options;
 	const started = performance.now();
-	return new Promise((resolve, reject) => {
+	return new Promise((done, fail) => {
+		/** @type {NodeJS.Timeout | undefined} */
+		let deadline;
+		/** @param {any} value */
+		const resolve = (value) => {
+			clearTimeout(deadline);
+			done(value);
+		};
+		/** @param {any} error */
+		const reject = (error) => {
+			clearTimeout(deadline);
+			fail(error);
+		};
 		const client = url.startsWith('https:') ? https : http;
 		const req = client.request(
 			url,
@@ -108,6 +123,12 @@ function send(url, options) {
 			const error = Object.assign(new Error(`délai dépassé (${phase})`), { code: 'ETIMEDOUT' });
 			req.destroy(error);
 		});
+		// Le délai ci-dessus compte l'inactivité : un service qui lâche un octet de temps en temps la repousse
+		// sans fin. L'échéance totale coupe quand même.
+		deadline = setTimeout(() => {
+			reject(Object.assign(new Error('délai total dépassé'), { code: 'ETIMEDOUT' }));
+			req.destroy();
+		}, timeoutMs * TOTAL_FACTOR);
 		req.on('error', reject);
 		req.end(payload);
 	});

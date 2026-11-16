@@ -1,5 +1,5 @@
 import { getConfig } from '#lib/config/load.server.js';
-import { DEFAULT_LAN, zoneAllows, zoneOf } from './zones.js';
+import { DEFAULT_LAN, addressKey, visitorOf, zoneAllows, zoneOf } from './zones.js';
 
 /** `?zone=outside` montre la page comme l'extérieur la voit, jusqu'à `?zone=lan` : pour vérifier. */
 export const PREVIEW_COOKIE = 'preemdesk_zone';
@@ -23,6 +23,13 @@ export function visitZone({ preview, ...visit }) {
 	});
 	return preview === 'outside' ? 'outside' : detected;
 }
+
+/**
+ * Qui frappe : la clé de l'adresse du visiteur, pour le frein des mots de passe.
+ * @param {{ peer: string | null | undefined, header: (name: string) => string | null | undefined }} visit
+ */
+export const visitorKey = (visit) =>
+	addressKey(visitorOf({ ...visit, proxies: getConfig().config.zones?.proxies ?? DEFAULT_LAN }));
 
 /**
  * Ce que l'extérieur garde en plus de l'affichage (`zones.outside`).

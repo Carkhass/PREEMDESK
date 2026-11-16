@@ -28,11 +28,11 @@ function cookieOptions(url, request) {
 }
 
 /** Ouvre une session. Sans mot de passe dans `.env`, rien ne peut s'ouvrir. */
-export async function POST({ request, url, cookies }) {
+export async function POST({ request, url, cookies, locals }) {
 	checkWriteRequest(request, url);
 	const password = readPassword();
 	if (!password) error(403, 'Aucun mot de passe défini');
-	const wait = throttle.wait();
+	const wait = throttle.wait(locals.visitor);
 	if (wait)
 		return json(
 			{ ok: false, message: `Trop d'essais : réessaie dans ${wait} s.` },
@@ -41,10 +41,10 @@ export async function POST({ request, url, cookies }) {
 
 	const body = await request.json().catch(() => null);
 	if (!checkPassword(body?.password, password)) {
-		throttle.fail();
+		throttle.fail(locals.visitor);
 		return json({ ok: false, message: 'Mot de passe incorrect.' }, { status: 401 });
 	}
-	throttle.succeed();
+	throttle.succeed(locals.visitor);
 	cookies.set(SESSION_COOKIE, signSession(password), cookieOptions(url, request));
 	return json({ ok: true });
 }

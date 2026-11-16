@@ -2864,14 +2864,59 @@ test('une session se vérifie, expire, et meurt avec le mot de passe', () => {
 	assert.equal(verifySession(`${cookie}.en-trop`, 'secret', now + 1), false);
 });
 
-test('les essais de mot de passe se bloquent puis se libèrent', () => {
-	const throttle = createThrottle({ max: 2, blockMs: 1000 });
-	assert.equal(throttle.wait(0), 0);
-	throttle.fail(0);
-	assert.equal(throttle.wait(0), 0);
-	throttle.fail(0);
-	assert.equal(throttle.wait(0), 1);
-	assert.equal(throttle.wait(1000), 0);
+test('les essais de mot de passe se freinent par adresse, de plus en plus', () => {
+	const throttle = createThrottle({
+		max: 2,
+		blockMs: 1000,
+		maxBlockMs: 3000,
+		forgetMs: 60_000,
+		maxEntries: 2
+	});
+	assert.equal(throttle.wait('a', 0), 0);
+	throttle.fail('a', 0);
+	assert.equal(throttle.wait('a', 0), 0);
+	throttle.fail('a', 0);
+	assert.equal(throttle.wait('a', 0), 1);
+	// Le voisin n'attend pas.
+	assert.equal(throttle.wait('b', 0), 0);
+	assert.equal(throttle.wait('a', 1000), 0);
+	// Chaque nouvel échec double l'attente, jusqu'au plafond.
+	throttle.fail('a', 1000);
+	assert.equal(throttle.wait('a', 1000), 2);
+	throttle.fail('a', 3000);
+	assert.equal(throttle.wait('a', 3000), 3);
+	// Longtemps après, l'adresse repart de zéro ; un succès aussi.
+	assert.equal(throttle.wait('a', 100_000), 0);
+	throttle.fail('a', 100_000);
+	assert.equal(throttle.wait('a', 100_000), 0);
+	throttle.fail('b', 0);
+	throttle.succeed('b');
+	assert.equal(throttle.wait('b', 0), 0);
+	// La mémoire reste bornée : la plus ancienne s'oublie.
+	throttle.fail('c', 100_000);
+	throttle.fail('c', 100_000);
+	throttle.fail('d', 100_000);
+	throttle.fail('e', 100_000);
+	assert.equal(throttle.wait('c', 100_000), 0);
+});
+
+test('visiteur : un proxy connu donne l’adresse, un /64 compte pour un en IPv6', async () => {
+	const { addressKey, parseAddress, visitorOf } = await import('#lib/zones.js');
+	const header = (/** @type {string} */ name) =>
+		name === 'x-forwarded-for' ? '203.0.113.9, 198.51.100.4' : null;
+	assert.deepEqual(visitorOf({ peer: '10.0.0.30', header }), parseAddress('198.51.100.4'));
+	// Une connexion directe ne choisit pas son adresse.
+	assert.deepEqual(visitorOf({ peer: '198.51.100.7', header }), parseAddress('198.51.100.7'));
+	assert.equal(visitorOf({ peer: null, header }), null);
+	assert.equal(
+		addressKey(parseAddress('2001:db8:1:2::5')),
+		addressKey(parseAddress('2001:db8:1:2:ffff::9'))
+	);
+	assert.notEqual(
+		addressKey(parseAddress('2001:db8:1:2::5')),
+		addressKey(parseAddress('2001:db8:1:3::5'))
+	);
+	assert.equal(addressKey(null), 'inconnue');
 });
 
 const SOURCES_YAML = `# ma config

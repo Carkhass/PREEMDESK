@@ -58,11 +58,11 @@ export async function GET({ cookies }) {
 }
 
 /** @type {import('./$types').RequestHandler} */
-export async function POST({ request, url, cookies }) {
+export async function POST({ request, url, cookies, locals }) {
 	checkOrigin(request, url);
 	if (!terminalAvailable()) error(403, 'Terminal désactivé');
 	const throttle = unlockThrottle();
-	const wait = throttle.wait();
+	const wait = throttle.wait(locals.visitor);
 	if (wait) {
 		return json(
 			{ ok: false, message: `Trop d'essais : réessaie dans ${wait} s.` },
@@ -71,11 +71,11 @@ export async function POST({ request, url, cookies }) {
 	}
 	const body = await request.json().catch(() => null);
 	if (!checkPassword(body?.password, readTerminalPassword())) {
-		throttle.fail();
+		throttle.fail(locals.visitor);
 		announce('alert', '[terminal] UNLOCK refusé : mot de passe incorrect');
 		return json({ ok: false, message: 'Mot de passe incorrect.' }, { status: 401 });
 	}
-	throttle.succeed();
+	throttle.succeed(locals.visitor);
 	lock(cookies.get(UNLOCK_COOKIE));
 	cookies.set(UNLOCK_COOKIE, unlock(), cookieOptions(url, request));
 	announce('info', '[terminal] déverrouillé');
