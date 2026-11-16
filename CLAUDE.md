@@ -154,7 +154,8 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   Onglet API : les sources configurées, et « + AJOUTER UNE API » (service choisi dans le catalogue `sources.js`, rien
   d'autre à tenir). Une coche ajoute sa tuile dans Services : un seul ENREGISTRER écrit la source, puis la tuile. Un
   second exemplaire d'un service prend un nom (`proxmox-2`) et une variable à ce nom (`PROXMOX_2_TOKEN`). La fiche d'un
-  service dont le nom est celui d'une source renvoie vers son API.
+  service dont le nom est celui d'une source renvoie vers son API ; retirer l'une propose de retirer l'autre
+  (`src/lib/ui/settings/linked.js`).
   Onglet YAML : le fichier entier dans un éditeur, vérifié par le serveur à chaque frappe, écrit seulement sans erreur. Il refuse
   ce qui ferait sortir une clé de `.env` : clé en clair, référence `${…}` nouvelle ou déplacée, nouvelle adresse pour une clé enregistrée. Survoler une clé
   affiche son rôle, ses valeurs et son défaut ; Ctrl+Espace propose clés et valeurs (`src/lib/config/key-docs.js`).

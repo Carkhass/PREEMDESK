@@ -1,7 +1,8 @@
 <script>
 	import { untrack } from 'svelte';
-	import { SOURCES } from '#lib/config/sources.js';
+	import { SOURCES, sourceById } from '#lib/config/sources.js';
 	import { refresh, send } from './send.js';
+	import { groupsWithout, sourceOfTile } from './linked.js';
 
 	/** Mesures qu'un service peut afficher sur sa tuile. */
 	const METRICS = [
@@ -32,7 +33,7 @@
 	 *   item?: Record<string, any>,
 	 *   groupName?: string,
 	 *   revision: number,
-	 *   sources?: { id: string, configured: boolean, values: Record<string, any>, secrets: Record<string, { set: boolean, env: string | null, locked: boolean }> }[],
+	 *   sources?: { id: string, kind: string, configured: boolean, values: Record<string, any>, secrets: Record<string, { set: boolean, env: string | null, locked: boolean }> }[],
 	 *   onclose: () => void,
 	 *   onsource?: (kind: string, from?: { href?: string, name?: string }) => void
 	 * }}
@@ -65,9 +66,11 @@
 	const apiConnected = $derived(
 		sources.some((source) => source.id === apiKind && source.configured)
 	);
+	/** L'API ajoutée avec cette tuile : retirer la tuile propose de la retirer aussi. */
+	const linked = $derived(originalName ? sourceOfTile(sources, sourceById, originalName) : null);
 
-	/** Ce que devient cette fiche dans la liste complète ; `null` la retire. */
-	function nextGroups(removed = false) {
+	/** Ce que devient la liste complète avec cette fiche. */
+	function nextGroups() {
 		const edited = {
 			was: originalName,
 			name: form.name.trim(),
@@ -80,13 +83,7 @@
 			guest: form.guest.trim() || undefined
 		};
 		const target = form.group.trim();
-		const next = groups.map((group) => ({
-			group: group.group,
-			items: group.items
-				.filter((other) => other.name !== originalName)
-				.map(({ severity: _severity, ...other }) => ({ ...other, was: other.name }))
-		}));
-		if (removed) return next;
+		const next = groupsWithout(groups, originalName);
 		const home = next.find((group) => group.group === target);
 		if (home) {
 			// Il garde sa place s'il reste dans son groupe.
@@ -130,15 +127,38 @@
 		} else showFailure(result);
 	}
 
-	async function remove() {
+	/** @param {boolean} [withApi] Retire aussi l'API ajoutée avec la tuile. */
+	async function remove(withApi = false) {
 		busy = true;
-		const result = await send('/api/settings/services', { revision, groups: nextGroups(true) });
+		let current = revision;
+		if (withApi && linked) {
+			const dropped = await send('/api/settings/source', {
+				revision,
+				id: linked.id,
+				kind: linked.kind,
+				remove: true
+			});
+			if (!dropped.ok) {
+				busy = false;
+				confirming = false;
+				showFailure(dropped);
+				return;
+			}
+			current = /** @type {any} */ (dropped).revision;
+		}
+		const result = await send('/api/settings/services', {
+			revision: current,
+			groups: groupsWithout(groups, originalName)
+		});
 		busy = false;
 		confirming = false;
 		if (result.ok) {
 			onclose();
 			await refresh();
-		} else showFailure(result);
+		} else {
+			showFailure(result);
+			if (current !== revision) await refresh();
+		}
 	}
 </script>
 
@@ -239,9 +259,25 @@
 		</div>
 		<div class="cw-chain ml-auto">
 			{#if item}
-				{#if confirming}
-					<button type="button" class="cmd danger cw-chain-item" disabled={busy} onclick={remove}
-						>CONFIRMER</button
+				{#if confirming && linked}
+					<button
+						type="button"
+						class="cmd danger cw-chain-item"
+						disabled={busy}
+						onclick={() => remove(true)}>TUILE ET API</button
+					>
+					<button type="button" class="cmd cw-chain-item" disabled={busy} onclick={() => remove()}
+						>TUILE SEULE</button
+					>
+					<button type="button" class="cmd cw-chain-item" onclick={() => (confirming = false)}
+						>GARDER</button
+					>
+				{:else if confirming}
+					<button
+						type="button"
+						class="cmd danger cw-chain-item"
+						disabled={busy}
+						onclick={() => remove()}>CONFIRMER</button
 					>
 					<button type="button" class="cmd cw-chain-item" onclick={() => (confirming = false)}
 						>GARDER</button

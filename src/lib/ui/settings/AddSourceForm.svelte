@@ -4,6 +4,7 @@
 	import { sourceById, SOURCES } from '#lib/config/sources.js';
 	import SourceFields from './SourceFields.svelte';
 	import { formValues, sourceValues } from './source-values.js';
+	import { tileNameOf } from './linked.js';
 	import { refresh, send } from './send.js';
 
 	/**
@@ -57,9 +58,7 @@
 			if (chosen && preset?.href && chosen.fields.some((field) => field.key === 'url')) {
 				conn.url = preset.href;
 			}
-			const tileName =
-				preset?.name ??
-				(chosen?.name ?? '') + (fallback !== kind ? ` ${fallback.split('-').at(-1)}` : '');
+			const tileName = preset?.name ?? (chosen ? tileNameOf(chosen.name, fallback, kind) : '');
 			// Une tuile de ce nom existe déjà : on ne la double pas.
 			const exists = groups.some((group) => group.items.some((item) => item.name === tileName));
 			withTile = Boolean(chosen && !NO_TILE.includes(chosen.id) && !exists);

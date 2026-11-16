@@ -20,6 +20,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Éditeur YAML guidé.** Dans Réglages › YAML, survoler une clé donne son rôle, ses valeurs et son défaut ; Ctrl+Espace
   propose clés et valeurs ; rien n'est écrit tant qu'il reste une erreur.
 - **TESTER une source** avant de l'enregistrer, depuis Réglages › API.
+- **Une API et sa tuile se retirent ensemble.** Retirer une API dont la tuile est dans Services (ou l'inverse) propose
+  API ET TUILE, API SEULE ou GARDER. Elles vont ensemble par le nom que l'ajout donne à la tuile : « Pi-hole » pour
+  `pihole`, « Proxmox 2 » pour `proxmox-2`.
 - **Des services aux ports fermés.** Une source ou un ping se joint par IP et port, par l'adresse de son reverse proxy,
   ou par le nom de son conteneur quand Preemdesk partage son réseau Docker (`http://sonarr:8989`). Preemdesk
   retrouve alors l'hôte Docker par son nom chez Proxmox, et range ces services sous Portainer comme les autres

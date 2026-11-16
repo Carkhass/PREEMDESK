@@ -3,16 +3,18 @@
 	import SourceFields from './SourceFields.svelte';
 	import { formValues, sourceValues } from './source-values.js';
 	import { refresh, send } from './send.js';
+	import { groupsWithout, tileNameOf, tileNamed } from './linked.js';
 
 	/**
 	 * @type {{
 	 *   source: import('#lib/config/sources.js').Source,
 	 *   state: { id?: string, configured: boolean, values: Record<string, any>, secrets: Record<string, { set: boolean, env: string | null, locked: boolean }> },
 	 *   revision: number,
+	 *   groups?: import('./linked.js').Groups,
 	 *   onclose: () => void
 	 * }}
 	 */
-	let { source, state: stored, revision, onclose } = $props();
+	let { source, state: stored, revision, groups = [], onclose } = $props();
 
 	/** Le formulaire part des valeurs reçues à l'ouverture ; un secret part toujours vide. */
 	let form = $state(untrack(() => formValues(source, stored)));
@@ -25,6 +27,10 @@
 	const values = () => sourceValues(source, form);
 	/** La source visée : son nom sous `providers`, et son service. */
 	const target = () => ({ id: stored.id ?? source.id, kind: source.id });
+	/** Sa tuile dans Services, ajoutée avec elle : retirer l'API propose de la retirer aussi. */
+	const tile = $derived(
+		stored.configured ? tileNamed(groups, tileNameOf(source.name, target().id, source.id)) : null
+	);
 
 	/** @param {string} text @param {'ok' | 'bad'} kind */
 	function say(text, kind) {
@@ -70,9 +76,23 @@
 		else say(result.message ?? 'Refusé.', 'bad');
 	}
 
-	async function remove() {
+	/** @param {boolean} [withTile] Retire aussi sa tuile de Services. */
+	async function remove(withTile = false) {
 		busy = true;
 		const result = await send('/api/settings/source', { revision, ...target(), remove: true });
+		if (result.ok && withTile && tile) {
+			const cleared = await send('/api/settings/services', {
+				revision: /** @type {any} */ (result).revision,
+				groups: groupsWithout(groups, tile.name)
+			});
+			if (!cleared.ok) {
+				busy = false;
+				confirming = false;
+				say(`API retirée, mais pas sa tuile : ${cleared.message ?? 'refusée'}.`, 'bad');
+				await refresh();
+				return;
+			}
+		}
 		busy = false;
 		confirming = false;
 		if (result.ok) {
@@ -96,9 +116,25 @@
 		</div>
 		<div class="cw-chain ml-auto">
 			{#if stored.configured}
-				{#if confirming}
-					<button type="button" class="cmd danger cw-chain-item" disabled={busy} onclick={remove}
-						>CONFIRMER</button
+				{#if confirming && tile}
+					<button
+						type="button"
+						class="cmd danger cw-chain-item"
+						disabled={busy}
+						onclick={() => remove(true)}>API ET TUILE</button
+					>
+					<button type="button" class="cmd cw-chain-item" disabled={busy} onclick={() => remove()}
+						>API SEULE</button
+					>
+					<button type="button" class="cmd cw-chain-item" onclick={() => (confirming = false)}
+						>GARDER</button
+					>
+				{:else if confirming}
+					<button
+						type="button"
+						class="cmd danger cw-chain-item"
+						disabled={busy}
+						onclick={() => remove()}>CONFIRMER</button
 					>
 					<button type="button" class="cmd cw-chain-item" onclick={() => (confirming = false)}
 						>GARDER</button

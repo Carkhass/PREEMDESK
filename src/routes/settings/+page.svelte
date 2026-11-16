@@ -274,6 +274,7 @@
 												{source}
 												{state}
 												revision={data.revision}
+												groups={services}
 												onclose={() => (opened = null)}
 											/>
 										{/if}
