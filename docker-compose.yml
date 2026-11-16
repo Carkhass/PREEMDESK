@@ -7,6 +7,7 @@
 #   PREEMDESK_PORT               le port hôte, 3000 par défaut
 #   PREEMDESK_PASSWORD           le mot de passe de la page API et services ; sans lui, elle reste fermée
 #   PREEMDESK_TERMINAL_PASSWORD  celui du terminal, à part ; sans lui, le terminal reste un journal
+#   PREEMDESK_CSP=off            retire la CSP des pages, si ton proxy y injecte des scripts (voir docs/guide.md)
 #
 # Les deux mots de passe passent au conteneur par `environment`, plus bas : c'est leur place. data/.env les accepte
 # aussi (en dev, ou hors Docker), mais une variable du conteneur l'emporte.
@@ -29,6 +30,7 @@ services:
       # Les mots de passe de Preemdesk. Laissés vides, ils ne comptent pas : data/.env prend le relais.
       PREEMDESK_PASSWORD: ${PREEMDESK_PASSWORD:-}
       PREEMDESK_TERMINAL_PASSWORD: ${PREEMDESK_TERMINAL_PASSWORD:-}
+      PREEMDESK_CSP: ${PREEMDESK_CSP:-}
     volumes:
       - ${PREEMDESK_DATA:-./data}:/data
     ports:

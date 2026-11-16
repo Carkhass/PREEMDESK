@@ -99,6 +99,7 @@ pas.
 | `PREEMDESK_TERMINAL_PASSWORD` | Mot de passe du terminal, à part. Sans lui, le terminal reste un journal, et LOCKED le dit. |
 | `PREEMDESK_READONLY=1` | Coupe toute écriture depuis l'interface, et le terminal. |
 | `NODE_EXTRA_CA_CERTS=/data/ca.pem` | Une autorité de certification à soi : le serveur la reconnaît alors, comme ton navigateur, et ses services s'ouvrent dans la page. |
+| `PREEMDESK_CSP=off` | Retire la CSP des pages, si ton proxy y injecte des scripts qu'elle bloque (voir [CSP](#csp--ce-que-la-page-peut-charger)). |
 
 ## Zones : réseau local et extérieur
 
@@ -143,6 +144,19 @@ terminal (déverrouillages, refus).
 
 Les zones ne remplacent pas une authentification : un Preemdesk exposé sur Internet reste derrière Cloudflare Access ou
 un équivalent.
+
+## CSP : ce que la page peut charger
+
+Chaque page dit au navigateur ce qu'il peut exécuter et charger : les scripts de Preemdesk seuls, des connexions vers
+lui seul, des images de lui seul (plus l'adresse de `logo`), des iframes vers n'importe quel site pour le navigateur
+intégré. Un script glissé dans la page par un bug ne s'exécute pas, et ne peut rien envoyer ailleurs.
+
+**Un proxy qui réécrit la page** y glisse des scripts sans le jeton de la page : ils sont bloqués, et la console du
+navigateur le dit. Avec Cloudflare : Rocket Loader, masquage des adresses e-mail, Web Analytics injecté, à couper pour ce
+domaine. Si tu ne peux pas, `PREEMDESK_CSP=off` en variable du conteneur retire la CSP (la page reste interdite dans le
+cadre d'un autre site). HSTS se règle dans le reverse proxy.
+
+Les Safari d'avant iOS 15.4 n'ont pas été testés ; le WebSocket du terminal y est nommé en clair pour eux.
 
 ## Le terminal
 

@@ -250,7 +250,10 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
        et la règle, de l'extérieur aussi (le mot « extérieur » de l'en-tête y mène) ; le démarrage l'écrit au journal.
      - Fait : en-têtes globaux (`hooks.server.js` : `frame-ancestors 'self'`, `Referrer-Policy: same-origin`, `nosniff`) ;
        affiches relayées en `image/*` seulement, clé Tautulli encodée ; contrôle d'origine en un seul endroit
-       (`checkOrigin`, `sameOrigin` : `Origin: null` refusé, `/api/alerts/see` couvert). Reste : une CSP complète.
+       (`checkOrigin`, `sameOrigin` : `Origin: null` refusé, `/api/alerts/see` couvert). Fait aussi : CSP complète
+       (`csp` dans vite.config.js, nonce des scripts, styles en ligne permis ; `src/lib/csp.js` y ajoute le WebSocket et
+       l'origine de `logo`), `Permissions-Policy`, `PREEMDESK_CSP=off` pour un proxy qui injecte ses scripts. Vérifiée
+       sur le build ; pas sur les Safari d'avant iOS 15.4, ni à travers Cloudflare (Rocket Loader et autres, dans le guide).
      - Fait : échéance totale des réponses amont (4 fois le délai d'inactivité, `http.server.js`), plafond de 32 Mo ;
        frein aux mots de passe par adresse (`visitorOf`, un /64 en IPv6), 5 essais puis 1 min doublée à chaque échec,
        1 h au plus.
@@ -283,7 +286,7 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
 - **Avant P5, application de bureau** — Vérifier la compatibilité de Preemdesk avec Tauri ou un outil du même genre.
 - **Finitions, quand le reste sera quasi terminé** — Designer de jolis boutons pour les fenêtres et de vrais
   logos pour les services, plus vite reconnaissables que des initiales : un jeu existant (Dashboard Icons, selfh.st),
-  le nom de l'icône dans le YAML.
+  le nom de l'icône dans le YAML. Servies par Preemdesk, ou leur site ajouté à `img-src` de la CSP.
 - **P5** — Publication : i18n (FR/EN), README avec captures (dont `docs/sondes.md` et ses alternatives) et un `docker run`
   d'une ligne, licence, image Docker publique. `CONTRIBUTING`, `SECURITY.md` avec le modèle de menace (zones, terminal),
   et une démo en ligne, en lecture seule, sur les données factices.

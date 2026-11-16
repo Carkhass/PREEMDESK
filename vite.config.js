@@ -31,7 +31,33 @@ export default defineConfig({
 				// Mode runes pour le projet, pas pour les bibliothèques.
 				runes: ({ filename }) => (filename.includes('node_modules') ? undefined : true)
 			},
-			adapter: adapter()
+			adapter: adapter(),
+			// La CSP des pages (src/lib/csp.js la complète, PREEMDESK_CSP=off la retire). Un nonce pour les
+			// scripts ; les styles en ligne restent permis : Svelte pose des style="--x:…" partout, et
+			// 'unsafe-inline' n'a d'effet que sans nonce dans style-src, ce que SvelteKit respecte.
+			csp: {
+				mode: 'auto',
+				directives: {
+					'default-src': ['self'],
+					// Svelte rend `onerror="this.__e=event"` sur une image qui écoute ses erreurs (affiche de
+					// Lecture), pour les rejouer à l'hydratation : ce seul attribut, par son empreinte.
+					'script-src': [
+						'self',
+						'unsafe-hashes',
+						'sha256-7dQwUgLau1NFCCGjfn9FsYptB6ZtWxJin6VohGIu20I='
+					],
+					'style-src': ['self', 'unsafe-inline'],
+					'img-src': ['self', 'data:', 'blob:'],
+					'font-src': ['self', 'data:'],
+					'connect-src': ['self'],
+					// Le navigateur intégré ouvre n'importe quelle adresse tapée dans son champ.
+					'frame-src': ['self', 'http:', 'https:'],
+					'frame-ancestors': ['self'],
+					'object-src': ['none'],
+					'base-uri': ['self'],
+					'form-action': ['self']
+				}
+			}
 		})
 	]
 });

@@ -63,6 +63,9 @@ export function readTerminalPassword() {
 	return readEnv().PREEMDESK_TERMINAL_PASSWORD || undefined;
 }
 
+/** `PREEMDESK_CSP=off` : la page part sans sa CSP, pour un proxy qui injecte ses propres scripts. */
+export const isCspOff = () => /^(off|0|false)$/i.test(readEnv().PREEMDESK_CSP ?? '');
+
 /** `PREEMDESK_READONLY` posé : rien ne s'écrit, et aucun shell ne s'ouvre. */
 export const isReadOnly = () => !!readEnv().PREEMDESK_READONLY;
 

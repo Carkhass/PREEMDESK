@@ -1,4 +1,5 @@
-import { getConfig } from '#lib/config/load.server.js';
+import { getConfig, isCspOff } from '#lib/config/load.server.js';
+import { FRAME_ONLY, completeCsp } from '#lib/csp.js';
 import { frameOrigins } from '#lib/frame.js';
 import { untrustedOrigins } from '#lib/frame.server.js';
 import { startHistory } from '#lib/providers/index.server.js';
@@ -97,13 +98,14 @@ async function route({ event, resolve }) {
 }
 
 /**
- * En-têtes communs à toutes les réponses : la page ne s'affiche que dans son propre cadre (le navigateur
- * intégré l'y met), ne dit pas aux services ouverts d'où l'on vient, et un fichier garde le type annoncé.
+ * En-têtes communs à toutes les réponses : la page ne dit pas aux services ouverts d'où l'on vient, un
+ * fichier garde le type annoncé, et ni caméra, ni micro, ni position ne sont demandés à son nom (services
+ * du navigateur intégré compris). HSTS reste l'affaire du reverse proxy.
  */
 const SECURITY_HEADERS = {
-	'Content-Security-Policy': "frame-ancestors 'self'",
 	'Referrer-Policy': 'same-origin',
-	'X-Content-Type-Options': 'nosniff'
+	'X-Content-Type-Options': 'nosniff',
+	'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()'
 };
 
 /** @type {import('@sveltejs/kit/hooks').Handle} */
@@ -111,6 +113,19 @@ export async function handle(input) {
 	const response = await route(input);
 	for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
 		if (!response.headers.has(name)) response.headers.set(name, value);
+	}
+	// La CSP complète vient de SvelteKit, sur les pages seulement ; le reste garde son cadre.
+	const policy = response.headers.get('Content-Security-Policy');
+	if (!policy || isCspOff()) {
+		response.headers.set('Content-Security-Policy', FRAME_ONLY);
+	} else {
+		response.headers.set(
+			'Content-Security-Policy',
+			completeCsp(policy, {
+				host: input.event.request.headers.get('host') ?? input.event.url.host,
+				logo: getConfig().config.logo
+			})
+		);
 	}
 	return response;
 }
