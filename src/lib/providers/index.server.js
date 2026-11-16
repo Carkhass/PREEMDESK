@@ -370,6 +370,8 @@ function build(config, revision, providers, named) {
 	const optionsOf = (type) =>
 		slots.find((/** @type {any} */ slot) => slot.type === type)?.options ?? {};
 	const json = jsonClient(request);
+	// La section `alerts` l'emporte ; les options de la première carte Alertes restent lues en repli.
+	const thresholds = { ...optionsOf('alerts'), ...config.alerts };
 
 	/** @type {Record<string, (range?: string) => Promise<any>>} */
 	const found = {};
@@ -433,7 +435,7 @@ function build(config, revision, providers, named) {
 			: undefined;
 	if (network) found.network = network;
 
-	const stalledDays = optionsOf('alerts').stalledTorrentDays ?? DEFAULT_STALLED_DAYS;
+	const stalledDays = thresholds.stalledTorrentDays ?? DEFAULT_STALLED_DAYS;
 	const qbittorrent = providers.qbittorrent
 		? createQbittorrent(providers.qbittorrent, request)
 		: null;
@@ -624,7 +626,7 @@ function build(config, revision, providers, named) {
 							ups: power?.ups,
 							down: /** @type {{ id: string, name: string }[]} */ (down)
 						},
-						{ ...optionsOf('alerts'), providers }
+						{ ...thresholds, providers }
 					)
 				)
 			};

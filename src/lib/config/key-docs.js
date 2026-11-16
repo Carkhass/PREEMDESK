@@ -66,6 +66,12 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		'Le service de cette source : facultatif quand la source porte son nom, obligatoire sous un nom libre (pve-garage: { kind: proxmox, … }).',
 	notes:
 		"Où vivent les notes : des fichiers Markdown ordinaires, que rien n'oblige à relier à autre chose.",
+	alerts:
+		'Seuils des alertes, communs à tout le tableau, quelle que soit la carte qui les affiche. Ils remplacent les options de la carte Alertes, qui restent lues en repli.',
+	'alerts.stalledTorrentDays': 'Un torrent bloqué depuis plus de N jours est signalé, de 1 à 365. 30 par défaut.',
+	'alerts.diskPercent': 'Un disque plein au-delà de ce %, de 1 à 100, est signalé. 90 par défaut.',
+	'alerts.diskCriticalPercent':
+		"Au-delà de ce %, l'alerte de disque devient critique ; au-dessus de diskPercent. 97 par défaut.",
 	'notes.dir':
 		"Dossier des notes. Un coffre Obsidian, monté dans le conteneur, les rend communes aux deux. Relatif : à partir du dossier de la config. Défaut : notes, à côté de la config.",
 	'providers.*.url': "Adresse de la source, avec http:// ou https:// et le port : IP et port, adresse du reverse proxy, ou nom du conteneur sur le réseau Docker de Preemdesk (http://sonarr:8989). Par nom de conteneur, ajoute un href public pour les liens.",
@@ -214,9 +220,9 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		'Les sources que lit la carte, par leur nom sous providers. Absent : la première de chaque service. Une carte nœud, invités ou stockage lit un seul hyperviseur ou NAS (Proxmox ou Unraid : sources: [unraid]) ; deux cartes du même type peuvent lire deux sources différentes, jamais la même (Hyperviseur, Invités, Stockage, Caméras, Téléchargements, Onduleur ; les cartes qui réunissent leurs sources n’ont qu’une place par desk). Hors du mode édition, le nom de la source dans le titre de la carte ouvre la liste des sources possibles et écrit ce choix ici.',
 	'layout.widgets.*.options.file':
 		"Notes : le fichier Markdown de la carte, relatif au dossier des notes (Courses.md, Projets/Maison.md). notes.md par défaut.",
-	'layout.widgets.*.options.stalledTorrentDays': 'Alertes : un torrent bloqué depuis plus de N jours est signalé. 30 par défaut.',
-	'layout.widgets.*.options.diskPercent': 'Alertes : un disque plein au-delà de ce % est signalé. 90 par défaut.',
-	'layout.widgets.*.options.diskCriticalPercent': "Alertes : au-delà de ce %, l'alerte devient critique. 97 par défaut.",
+	'layout.widgets.*.options.stalledTorrentDays': 'Ancienne place de alerts.stalledTorrentDays, lue quand la section alerts ne le dit pas.',
+	'layout.widgets.*.options.diskPercent': 'Ancienne place de alerts.diskPercent, lue quand la section alerts ne le dit pas.',
+	'layout.widgets.*.options.diskCriticalPercent': 'Ancienne place de alerts.diskCriticalPercent, lue quand la section alerts ne le dit pas.',
 	'layout.widgets.*.options.disks':
 		"Hyperviseur : la température des disques quand la source la donne (Unraid). all : une mesure et sa courbe par disque (défaut) ; hottest : seulement le plus chaud.",
 	'layout.widgets.*.options.cams':

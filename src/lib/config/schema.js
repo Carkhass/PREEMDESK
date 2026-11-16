@@ -368,6 +368,23 @@ export const ConfigSchema = v.object({
 	appearance: v.optional(Appearance, {}),
 	// Les notes : un dossier de fichiers Markdown, à côté de la config ou ailleurs (un coffre Obsidian).
 	notes: v.optional(v.object({ dir: v.optional(v.pipe(v.string(), v.nonEmpty())) })),
+	// Seuils des alertes, communs à toutes les cartes. Les options d'une carte `alerts` restent lues en repli.
+	alerts: v.optional(
+		v.pipe(
+			v.object({
+				stalledTorrentDays: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(365))),
+				diskPercent: v.optional(v.pipe(v.number(), v.minValue(1), v.maxValue(100))),
+				diskCriticalPercent: v.optional(v.pipe(v.number(), v.minValue(1), v.maxValue(100)))
+			}),
+			v.check(
+				({ diskPercent, diskCriticalPercent }) =>
+					diskPercent === undefined ||
+					diskCriticalPercent === undefined ||
+					diskCriticalPercent > diskPercent,
+				'diskCriticalPercent doit dépasser diskPercent'
+			)
+		)
+	),
 	// D'où vient une visite : le réseau local, où tout est permis, ou l'extérieur, où Preemdesk n'est
 	// qu'un affichage (src/lib/zones.js). Tout est facultatif : par défaut, les plages privées.
 	zones: v.optional(

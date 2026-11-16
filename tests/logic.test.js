@@ -4993,3 +4993,15 @@ test('Proxmox : une courbe longue se relit moins souvent qu’une courte', () =>
 	assert.equal(rrdTtl('year'), 1800000);
 	assert.equal(rrdTtl('inconnu'), 60000);
 });
+
+test('config : les seuils des alertes, bornés, le critique au-dessus du simple', () => {
+	const base = 'layouts:\n  desktop:\n    columns: [1fr]\n    widgets: []\n';
+	const ok = parseConfigText(`alerts:\n  stalledTorrentDays: 14\n  diskPercent: 85\n${base}`, {});
+	assert.deepEqual(ok.errors, []);
+	assert.deepEqual(ok.config.alerts, { stalledTorrentDays: 14, diskPercent: 85 });
+	assert.ok(
+		parseConfigText(`alerts:\n  diskPercent: 95\n  diskCriticalPercent: 90\n${base}`, {}).errors
+			.length
+	);
+	assert.ok(parseConfigText(`alerts:\n  stalledTorrentDays: 0\n${base}`, {}).errors.length);
+});

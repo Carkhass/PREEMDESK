@@ -60,6 +60,11 @@ appearance:
 # notes: { dir: /vault }
 # Chaque carte lit `options: { file: Courses.md }` (notes.md par défaut), relatif à ce dossier.
 # Gravité : ajoute `severity: critique | alerte | info` à un service ou à un provider.
+# Seuils des alertes, communs à tout le tableau (défauts ci-dessous). Ils remplacent les options d'une carte alerts.
+# alerts:
+#   stalledTorrentDays: 30   # torrent bloqué depuis plus de N jours, de 1 à 365
+#   diskPercent: 90          # disque signalé au-delà de ce %
+#   diskCriticalPercent: 97  # alerte critique au-delà, au-dessus de diskPercent
 # critique déclenche l'onglet ALERTE, alerte reste dans la carte Alertes, info reste au journal.
 # Par défaut, proxmox, portainer et cloudflare sont critiques, les autres sont en alerte.
 providers:
@@ -230,7 +235,7 @@ layouts:
       - { type: tabs,     tabs: [traffic, flow, releases], x: 16, y: 21, w: 45, h: 9 }
       - { type: plex-now, x: 16, y: 30, w: 23, h: 9 }
       - { type: cameras,  options: { cams: [] }, x: 39, y: 30, w: 22, h: 9 }   # vide : celles des autres cartes en moins
-      - { type: alerts,   options: { stalledTorrentDays: 30, diskPercent: 90, diskCriticalPercent: 97 }, x: 61, y: 0, w: 17, h: 8 }
+      - { type: alerts,   x: 61, y: 0, w: 17, h: 8 }
       - { type: terminal, x: 61, y: 8,  w: 17, h: 18 }
       - { type: network,  x: 61, y: 26, w: 17, h: 13 }
   desks:

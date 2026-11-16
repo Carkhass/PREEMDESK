@@ -242,8 +242,8 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
      Reste : chaque affiche relit l'activité de Tautulli ; remesurer depuis le conteneur une fois l'image déployée.
   4. **Une panne, une alerte.** Pi-hole hors ligne en donnait trois. Fait : une valeur illisible (protection DNS,
      connexions du tunnel) n'alerte plus ; une tuile tombée réunit les alertes de sa source en une ligne, à la plus haute
-     gravité ; une alerte retrouve sa tuile par `metric`, puis par le nom (`tileOf`, `alerts.js`). Reste : les seuils
-     (`stalledTorrentDays`, disques) quittent la première carte `alerts` pour une section globale.
+     gravité ; une alerte retrouve sa tuile par `metric`, puis par le nom (`tileOf`, `alerts.js`). Les seuils
+     (`stalledTorrentDays`, disques) vivent dans la section `alerts:`, la carte Alertes lue en repli.
   5. **Sécurité, avant publication.**
      - Zones : derrière un proxy sans `X-Forwarded-For`, Docker Desktop ou rootless, un visiteur extérieur passe pour
        local. Refuser le LAN à une connexion venue d'un proxy sans cet en-tête, montrer la zone détectée dans les réglages,
