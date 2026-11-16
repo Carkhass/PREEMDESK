@@ -46,13 +46,13 @@ test('détection : les flux d’un lecteur vont à sa machine, depuis la maison 
 			{ id: '101', name: 'plex' },
 			{ id: '102', name: 'docker' }
 		],
-		addresses: { 101: '10.0.0.166', 102: '10.0.0.201' }
+		addresses: { 101: '10.0.0.60', 102: '10.0.0.50' }
 	};
 	const found = discoverGraph({
 		...base,
 		players: [
-			{ name: 'Plex', metric: 'plex', ip: '10.0.0.166' },
-			{ name: 'Jellyfin', metric: 'jellyfin', ip: '10.0.0.201' },
+			{ name: 'Plex', metric: 'plex', ip: '10.0.0.60' },
+			{ name: 'Jellyfin', metric: 'jellyfin', ip: '10.0.0.50' },
 			{ name: 'Ailleurs', metric: 'jellyfin', ip: '10.0.0.99' }
 		]
 	});
@@ -74,8 +74,8 @@ test('détection : les flux d’un lecteur vont à sa machine, depuis la maison 
 	const shared = discoverGraph({
 		...base,
 		players: [
-			{ name: 'Plex', metric: 'plex', ip: '10.0.0.166' },
-			{ name: 'Jellyfin', metric: 'jellyfin', ip: '10.0.0.166' }
+			{ name: 'Plex', metric: 'plex', ip: '10.0.0.60' },
+			{ name: 'Jellyfin', metric: 'jellyfin', ip: '10.0.0.60' }
 		]
 	});
 	assert.deepEqual(
@@ -92,7 +92,7 @@ test('détection : les flux d’un lecteur vont à sa machine, depuis la maison 
 			],
 			links: [{ from: 'home', to: '101', kind: 'http', label: 'plex direct', metric: 'plex.lan' }]
 		},
-		discoverGraph({ ...base, players: [{ name: 'Plex', metric: 'plex', ip: '10.0.0.166' }] })
+		discoverGraph({ ...base, players: [{ name: 'Plex', metric: 'plex', ip: '10.0.0.60' }] })
 	);
 	assert.deepEqual(
 		proposal.links.map((link) => `${link.from}>${link.to} ${link.metric}`),

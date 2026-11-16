@@ -35,7 +35,7 @@ test('adresses : l’hôte Docker, par l’adresse de Portainer ou par son nom c
 		{ id: '101', name: 'plex' },
 		{ id: '102', name: 'Docker-Frigate' }
 	];
-	const addresses = { 101: '10.0.0.166', 102: '10.0.0.201' };
+	const addresses = { 101: '10.0.0.60', 102: '10.0.0.50' };
 	const hosts = [{ name: 'docker-frigate' }];
 	// Joint par IP : l'adresse le dit.
 	assert.equal(
@@ -45,7 +45,7 @@ test('adresses : l’hôte Docker, par l’adresse de Portainer ou par son nom c
 	// Joint par son nom de conteneur : l'invité qui porte le nom de l'hôte Docker.
 	assert.equal(
 		dockerHostIp({ portainerUrl: 'https://portainer:9443', hosts, guests, addresses }),
-		'10.0.0.201'
+		'10.0.0.50'
 	);
 	assert.equal(dockerHostIp({ portainerUrl: 'https://portainer:9443', hosts, guests }), '');
 	assert.equal(dockerHostIp({ portainerUrl: 'https://portainer:9443', guests, addresses }), '');
@@ -53,11 +53,11 @@ test('adresses : l’hôte Docker, par l’adresse de Portainer ou par son nom c
 });
 
 test('adresses : l’IP derrière une adresse, nom de conteneur compris', () => {
-	const resolve = placeResolver({ dockerIp: '10.0.0.201', containers });
-	assert.equal(resolve('http://10.0.0.7:8006'), '10.0.0.7');
-	assert.equal(resolve('10.0.0.7:8006'), '10.0.0.7');
-	assert.equal(resolve('http://seerr:5055'), '10.0.0.201');
-	assert.equal(resolve('gluetun:9696'), '10.0.0.201');
+	const resolve = placeResolver({ dockerIp: '10.0.0.50', containers });
+	assert.equal(resolve('http://10.0.0.11:8006'), '10.0.0.11');
+	assert.equal(resolve('10.0.0.11:8006'), '10.0.0.11');
+	assert.equal(resolve('http://seerr:5055'), '10.0.0.50');
+	assert.equal(resolve('gluetun:9696'), '10.0.0.50');
 	assert.equal(resolve('https://seerr.example.org'), '', 'le reverse proxy ne dit pas où');
 	assert.equal(resolve('http://inconnu:80'), '');
 	assert.equal(placeResolver({ containers })('http://seerr:5055'), '', 'hôte inconnu');
@@ -97,21 +97,21 @@ test('gestionnaires : un service joint par nom de conteneur se range sous Portai
 });
 
 test('graphe : Caddy dans un conteneur, et des routes par nom de conteneur', () => {
-	const resolve = placeResolver({ dockerIp: '10.0.0.201', containers });
+	const resolve = placeResolver({ dockerIp: '10.0.0.50', containers });
 	const found = discoverGraph({
 		guests: [
 			{ id: '100', name: 'haos' },
 			{ id: '102', name: 'docker' }
 		],
-		addresses: { 100: '10.0.0.200', 102: '10.0.0.201' },
+		addresses: { 100: '10.0.0.30', 102: '10.0.0.50' },
 		tunnel: {
 			name: 'CF',
 			services: ['http://seerr:5055', 'http://calibre-web:8083', 'http://caddy:80']
 		},
 		caddy: {
-			ip: '10.0.0.201',
+			ip: '10.0.0.50',
 			container: 'caddy',
-			upstreams: ['seerr:5055', '10.0.0.200:8123', 'gluetun:9865']
+			upstreams: ['seerr:5055', '10.0.0.30:8123', 'gluetun:9865']
 		},
 		resolve
 	});
@@ -129,21 +129,21 @@ test('graphe : Caddy dans un conteneur, et des routes par nom de conteneur', () 
 
 test('terminal : Portainer joint par son nom de conteneur désigne l’hôte Docker', () => {
 	const providers = {
-		proxmox: { url: 'https://10.0.0.7:8006', node: 'pve' },
+		proxmox: { url: 'https://10.0.0.11:8006', node: 'pve' },
 		portainer: { url: 'https://portainer:9443' }
 	};
 	assert.deepEqual(
-		machinesOf(providers, { dockerHost: '10.0.0.201' }).map((m) => m.command),
-		['ssh root@10.0.0.7', 'ssh root@10.0.0.201']
+		machinesOf(providers, { dockerHost: '10.0.0.50' }).map((m) => m.command),
+		['ssh root@10.0.0.11', 'ssh root@10.0.0.50']
 	);
 	// Sans l'IP de l'hôte, pas de bouton plutôt qu'un `ssh root@portainer` qui viserait le conteneur.
 	assert.deepEqual(
 		machinesOf(providers).map((m) => m.command),
-		['ssh root@10.0.0.7']
+		['ssh root@10.0.0.11']
 	);
 	// Joint par IP : rien ne change.
 	assert.deepEqual(
-		machinesOf({ portainer: { url: 'https://10.0.0.20:9443' } }, { dockerHost: '10.0.0.201' }).map(
+		machinesOf({ portainer: { url: 'https://10.0.0.20:9443' } }, { dockerHost: '10.0.0.50' }).map(
 			(m) => m.command
 		),
 		['ssh root@10.0.0.20']
