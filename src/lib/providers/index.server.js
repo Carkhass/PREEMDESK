@@ -875,10 +875,11 @@ export function dataKeyProblem(key) {
 /**
  * Image d'une caméra, servie par notre serveur : Frigate reste invisible du navigateur.
  * @param {string} id
+ * @param {number} [height] Un palier de `CAMERA_HEIGHTS` (`frigate.js`).
  * @returns {Promise<Buffer | null>}
  */
-export function cameraImage(id) {
-	return sources().frigate?.image(id) ?? Promise.resolve(null);
+export function cameraImage(id, height) {
+	return sources().frigate?.image(id, height) ?? Promise.resolve(null);
 }
 
 /**

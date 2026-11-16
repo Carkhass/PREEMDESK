@@ -40,6 +40,22 @@ export function mapCameras(names, events, { only, now = Date.now() / 1000 } = {}
 	};
 }
 
+/** Les hauteurs d'image qu'on demande à Frigate : une vignette n'a pas besoin de l'image entière. */
+export const CAMERA_HEIGHTS = [240, 360, 480, 720];
+
+/**
+ * La hauteur d'image à demander pour une vignette de `px` pixels réels : le premier palier qui la couvre.
+ * @param {unknown} px
+ */
+export function cameraHeight(px) {
+	const wanted = Number(px);
+	if (!Number.isFinite(wanted) || wanted <= 0) return 360;
+	return CAMERA_HEIGHTS.find((height) => height >= wanted) ?? CAMERA_HEIGHTS.at(-1);
+}
+
+/** La liste des caméras change rarement : elle n'est pas relue pour chaque image. */
+const NAMES_TTL_MS = 60000;
+
 /**
  * Frigate n'a pas de clé. Le navigateur ne le contacte jamais : les images passent par le serveur.
  * @param {{ url: string }} options
@@ -47,8 +63,18 @@ export function mapCameras(names, events, { only, now = Date.now() / 1000 } = {}
  * @param {typeof import('./http.server.js').request} request
  */
 export function createFrigate({ url }, json, request) {
-	const names = async () =>
-		Object.keys((await json(`${url}/api/config`, { label: 'Frigate' })).cameras ?? {});
+	/** @type {{ at: number, list: Promise<string[]> } | undefined} */
+	let known;
+	const names = () => {
+		if (!known || Date.now() - known.at >= NAMES_TTL_MS) {
+			const list = json(`${url}/api/config`, { label: 'Frigate' }).then((config) =>
+				Object.keys(config.cameras ?? {})
+			);
+			known = { at: Date.now(), list };
+			list.catch(() => (known = undefined));
+		}
+		return known.list;
+	};
 	/** @returns {Promise<any[]>} */
 	const events = () => json(`${url}/api/events?limit=20`, { label: 'Frigate' });
 
@@ -59,11 +85,13 @@ export function createFrigate({ url }, json, request) {
 		/**
 		 * Dernière image d'une caméra connue ; `null` pour tout autre nom.
 		 * @param {string} id
+		 * @param {number} [height] Un palier de `CAMERA_HEIGHTS`.
 		 */
-		async image(id) {
+		async image(id, height = 360) {
 			if (!(await names()).includes(id)) return null;
+			// `height` depuis Frigate 0.14, `h` avant : chacun ignore l'autre.
 			const { status, buffer } = await request(
-				`${url}/api/${encodeURIComponent(id)}/latest.jpg?h=480`,
+				`${url}/api/${encodeURIComponent(id)}/latest.jpg?height=${height}&h=${height}`,
 				{ binary: true, timeoutMs: 5000 }
 			);
 			return status === 200 ? (buffer ?? null) : null;

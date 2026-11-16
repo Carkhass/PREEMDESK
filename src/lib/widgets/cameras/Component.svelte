@@ -1,6 +1,7 @@
 <script>
 	import Panel from '#lib/ui/Panel.svelte';
 	import CheckMenu from '#lib/ui/CheckMenu.svelte';
+	import { cameraHeight } from '#lib/providers/frigate.js';
 
 	/**
 	 * `options.cams` : les caméras de la carte. Sans elles, `rest` dit si elle montre celles que les autres
@@ -58,6 +59,14 @@
 		observer.observe(grid);
 		return () => observer.disconnect();
 	});
+	let gridHeight = $state(0);
+	/** Une image à la hauteur de la vignette, en pixels réels, plutôt que l'image entière de la caméra. */
+	const imageHeight = $derived(
+		cameraHeight(
+			(gridHeight / Math.max(1, Math.ceil(shown.length / 2))) *
+				(typeof devicePixelRatio === 'number' ? devicePixelRatio : 1)
+		)
+	);
 	/** @type {unknown} */
 	let lastShot;
 	/** Hors écran, l'image garde son adresse : le navigateur ne la retélécharge pas. */
@@ -105,17 +114,22 @@
 	{/snippet}
 
 	{#if shown.length}
-		<div bind:this={grid} class="grid min-h-32 flex-1 grid-cols-2 gap-2">
+		<div
+			bind:this={grid}
+			bind:clientHeight={gridHeight}
+			class="grid min-h-32 flex-1 grid-cols-2 gap-2"
+		>
 			{#each shown as cam (cam.name)}
 				<div class="cam cw-halo font-mono" style="--halo:var(--sec)" data-search>
 					<span class="absolute top-1.5 left-2 text-micro text-sec">{cam.name}</span>
 					<span class="absolute top-1.5 right-2 flex items-center gap-1 text-micro text-sec">
 						<span class="cw-dot" style="--dot:var(--sec)"></span>REC
 					</span>
-					{#if cam.id && !cam.hidden}
+					<!-- Une fois la vignette mesurée : sinon l'image partirait deux fois, à deux tailles. -->
+					{#if cam.id && !cam.hidden && gridHeight}
 						<img
 							class="shot"
-							src="/api/cameras/{encodeURIComponent(cam.id)}?t={shot}"
+							src="/api/cameras/{encodeURIComponent(cam.id)}?t={shot}&h={imageHeight}"
 							alt="Dernière image de {cam.name}"
 							loading="lazy"
 						/>

@@ -231,8 +231,10 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
      l'en-tête, ce qui doublait une carte `node@proxmox`.
   3. **Trafic reçu par le serveur** : 2,9 Go en 4 h 30 pour 52 Mo émis ; mesuré source par source, page ouverte, environ
      22 Mo/min. Fait : le bilan des torrents (13 Mo/min avec des milliers de torrents) lit `filter=downloading`, et la
-     liste entière, pour le total, toutes les dix minutes. Reste, du plus lourd au plus léger : caméras (3,5 Mo/min :
-     image de 257 Ko en `h=480`, plus `/api/config` de Frigate, 32 Ko, relu pour chaque image) ; métriques de Caddy
+     liste entière, pour le total, toutes les dix minutes. Fait aussi : les caméras (3,5 Mo/min) demandent une image à la
+     hauteur de la vignette, par paliers (`height`, que Frigate attend depuis 0.14, et `h` avant : l'image entière, 250 Ko,
+     arrivait à chaque fois ; 15 à 30 Ko désormais), et la liste des caméras n'est plus relue pour chaque image. Reste, du
+     plus lourd au plus léger : métriques de Caddy
      (400 Ko toutes les 8 s, 2,4 Mo/min) ; Portainer (`/api/endpoints`, 170 Ko de snapshots relus toutes les 15 s) ;
      courbe Proxmox sur 24 h (680 Ko par minute) ; chaque affiche relit l'activité de Tautulli.
   4. **Une panne, une alerte.** Pi-hole hors ligne en donne trois : regrouper par service, et taire ce qui découle d'un
@@ -262,8 +264,7 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
      image amd64 et arm64, versions numérotées et journal des changements ; `CLAUDE.md.bak`, `docs/Design/`,
      `config/*.bak-*` ignorés ; `preemdesk.yaml` créé au premier lancement depuis l'exemple ; une ligne de démarrage
      (version, commit, config chargée, nombre de sources).
-  9. **Consommation**, avec l'audit avant P5 : image de caméra à la taille de la carte (`h`, `quality`), plus espacée en
-     mode léger ; HTML et JSON compressés (`encode zstd gzip` dans le Caddyfile du guide, ou dans `server.js`) ; `.env`
+  9. **Consommation**, avec l'audit avant P5 : image de caméra plus espacée en mode léger ; HTML et JSON compressés (`encode zstd gzip` dans le Caddyfile du guide, ou dans `server.js`) ; `.env`
      relu à chaque `readEnv()`, à mettre en cache ; connexions réutilisées, à mesurer.
   10. **Écriture du YAML** : commentaires et données tiennent, mais chaque `{ … }` écrit sur plusieurs lignes revient sur
       une seule, même loin de ce qui a changé (constaté en prod). À garder, ou à dire dans le guide.

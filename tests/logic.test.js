@@ -130,7 +130,7 @@ import { createRates } from '#lib/providers/rates.js';
 import { layoutColumns, lensLinks } from '#lib/widgets/flow/layout.js';
 import { layoutScene, placeLabels, sceneLinks } from '#lib/widgets/topology/scene.js';
 import { diffEvents, tickerItems } from '#lib/providers/events.js';
-import { eventLabel, mapCameras } from '#lib/providers/frigate.js';
+import { cameraHeight, createFrigate, eventLabel, mapCameras } from '#lib/providers/frigate.js';
 import { canFrame, normalizeAddress, refusedOrigins } from '#lib/frame.js';
 import {
 	isNoteFile,
@@ -4853,4 +4853,38 @@ test('plateau : les écrans s’écrivent sous la disposition, et reprennent les
 		}
 	});
 	assert.doesNotMatch(none, /screens/);
+});
+
+test('caméras : une image à la taille de la vignette, sans relire la config à chaque image', async () => {
+	assert.equal(cameraHeight(170), 240);
+	assert.equal(cameraHeight(300), 360);
+	assert.equal(cameraHeight(5000), 720);
+	assert.equal(cameraHeight('n’importe quoi'), 360);
+	assert.equal(cameraHeight(-1), 360);
+
+	/** @type {string[]} */
+	const asked = [];
+	const frigate = createFrigate(
+		{ url: 'http://frigate.test' },
+		/** @type {any} */ (
+			async (/** @type {string} */ url) => {
+				asked.push(url);
+				return { cameras: { salon: {} } };
+			}
+		),
+		/** @type {any} */ (
+			async (/** @type {string} */ url) => {
+				asked.push(url);
+				return { status: 200, buffer: Buffer.from('jpg') };
+			}
+		)
+	);
+	await frigate.image('salon', 240);
+	await frigate.image('salon', 240);
+	assert.equal(await frigate.image('ailleurs'), null);
+	assert.deepEqual(asked, [
+		'http://frigate.test/api/config',
+		'http://frigate.test/api/salon/latest.jpg?height=240&h=240',
+		'http://frigate.test/api/salon/latest.jpg?height=240&h=240'
+	]);
 });
