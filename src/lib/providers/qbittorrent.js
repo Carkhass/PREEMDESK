@@ -10,20 +10,27 @@ const BROKEN_STATES = ['error', 'missingFiles'];
 /** Une liste plus longue ne se lit plus : le reste se compte. */
 const MAX_LISTED = 30;
 const HIDDEN_LOOKBACK = 300;
+const TOTAL_TTL_MS = 10 * 60 * 1000;
 
 /**
  * Bilan des torrents : un téléchargement bloqué compte s'il n'a rien reçu depuis `stalledDays`.
- * @param {any[]} torrents
+ * @param {any[]} torrents Les torrents inachevés suffisent (`filter=downloading`).
  * @param {number} stalledDays
  * @param {number} [now] Secondes.
+ * @param {number} [total] Tous les torrents, terminés compris ; par défaut, ceux de la liste.
  */
-export function mapTorrents(torrents, stalledDays, now = Date.now() / 1000) {
+export function mapTorrents(
+	torrents,
+	stalledDays,
+	now = Date.now() / 1000,
+	total = torrents.length
+) {
 	const stuck = torrents
 		.filter((torrent) => torrent.state === 'stalledDL')
 		.filter((torrent) => now - (torrent.last_activity || torrent.added_on) >= stalledDays * DAY)
 		.map((torrent) => torrent.name);
 	return {
-		total: torrents.length,
+		total,
 		downloading: torrents.filter((torrent) =>
 			['downloading', 'forcedDL', 'metaDL'].includes(torrent.state)
 		).length,
@@ -125,6 +132,18 @@ export function createQbittorrent(
 		return JSON.parse(response.body);
 	}
 
+	/**
+	 * Le nombre de torrents ne bouge qu'au rythme des ajouts. Leur liste entière pèse des Mo pour des
+	 * milliers de torrents : elle ne se relit que toutes les dix minutes.
+	 */
+	let counted = { at: -Infinity, total: 0 };
+	async function total() {
+		if (Date.now() - counted.at >= TOTAL_TTL_MS) {
+			counted = { at: Date.now(), total: (await read('/api/v2/torrents/info')).length };
+		}
+		return counted.total;
+	}
+
 	return {
 		/** Débits en cours, en octets par seconde. */
 		speed: async () => {
@@ -132,7 +151,13 @@ export function createQbittorrent(
 			return { down: info.dl_info_speed ?? 0, up: info.up_info_speed ?? 0 };
 		},
 		/** @param {number} stalledDays */
-		summary: async (stalledDays) => mapTorrents(await read('/api/v2/torrents/info'), stalledDays),
+		summary: async (stalledDays) => {
+			const [waiting, all] = await Promise.all([
+				read('/api/v2/torrents/info?filter=downloading'),
+				total()
+			]);
+			return mapTorrents(waiting, stalledDays, undefined, all);
+		},
 		/**
 		 * Filtrés par qBittorrent : une bibliothèque de milliers de torrents ne transite pas à chaque relevé.
 		 * @param {number} stalledDays

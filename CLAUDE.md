@@ -229,10 +229,12 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   2. **Premier affichage.** Fait : le rendu serveur n'attend plus une carte qu'une seconde (`FIRST_RENDER_WAIT_MS`),
      puis la laisse en `loading` et le navigateur la redemande aussitôt ; `node` n'est plus relevé en permanence pour
      l'en-tête, ce qui doublait une carte `node@proxmox`.
-  3. **Trafic reçu par le serveur** : 2,9 Go en 4 h 30 pour 52 Mo émis. Mesurer par source avant de corriger. Suspects :
-     `qbittorrent.summary` lit tous les torrents (`torrents/info` sans filtre, des milliers pour certains) toutes les 15 s ; chaque image
-     de caméra relit `/api/config` de Frigate (32 Ko) en plus de l'image (257 Ko en `h=480`) ; chaque affiche relit
-     l'activité de Tautulli.
+  3. **Trafic reçu par le serveur** : 2,9 Go en 4 h 30 pour 52 Mo émis ; mesuré source par source, page ouverte, environ
+     22 Mo/min. Fait : le bilan des torrents (13 Mo/min avec des milliers de torrents) lit `filter=downloading`, et la
+     liste entière, pour le total, toutes les dix minutes. Reste, du plus lourd au plus léger : caméras (3,5 Mo/min :
+     image de 257 Ko en `h=480`, plus `/api/config` de Frigate, 32 Ko, relu pour chaque image) ; métriques de Caddy
+     (400 Ko toutes les 8 s, 2,4 Mo/min) ; Portainer (`/api/endpoints`, 170 Ko de snapshots relus toutes les 15 s) ;
+     courbe Proxmox sur 24 h (680 Ko par minute) ; chaque affiche relit l'activité de Tautulli.
   4. **Une panne, une alerte.** Pi-hole hors ligne en donne trois : regrouper par service, et taire ce qui découle d'un
      service qui ne répond plus. Le lien alerte → service passe par la source ou `metric`, pas par un nom qui contient
      `qbit` ; les seuils (`stalledTorrentDays`, disques) quittent la première carte `alerts` pour une section globale.

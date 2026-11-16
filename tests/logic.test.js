@@ -158,7 +158,7 @@ import { mapAdguard, mapNetwork } from '#lib/providers/network.js';
 import { createPihole, mapPihole } from '#lib/providers/pihole.js';
 import { forgetSessions } from '#lib/providers/sessions.js';
 import { mapUnraidGuests, mapUnraidNode, mapUnraidStorage } from '#lib/providers/unraid.js';
-import { mapDownloads, mapTorrents } from '#lib/providers/qbittorrent.js';
+import { createQbittorrent, mapDownloads, mapTorrents } from '#lib/providers/qbittorrent.js';
 import { NoteConflict, readNote, writeNote } from '#lib/providers/notes.server.js';
 import {
 	containerProblem,
@@ -1458,6 +1458,39 @@ test('qBittorrent : seul un téléchargement bloqué depuis assez longtemps comp
 	assert.deepEqual(summary.stuck, ['vieux', 'jamais']);
 	assert.equal(summary.downloading, 1);
 	assert.equal(summary.total, 5);
+});
+
+test('qBittorrent : le bilan lit les inachevés, la liste entière seulement pour le total', async () => {
+	/** @type {string[]} */
+	const paths = [];
+	const library = [
+		{ name: 'bloqué', state: 'stalledDL', last_activity: 1 },
+		{ name: 'fini 1', state: 'stalledUP' },
+		{ name: 'fini 2', state: 'uploading' }
+	];
+	const client = createQbittorrent(
+		{ url: 'http://qbit.test', login: 'a!b' },
+		/** @type {any} */ (
+			async (/** @type {string} */ url) => {
+				const path = url.replace('http://qbit.test', '');
+				paths.push(path);
+				if (path === '/api/v2/auth/login') {
+					return { status: 200, body: 'Ok.', headers: { 'set-cookie': ['SID=x; path=/'] } };
+				}
+				const list = path.endsWith('filter=downloading') ? library.slice(0, 1) : library;
+				return { status: 200, body: JSON.stringify(list), headers: {} };
+			}
+		)
+	);
+	const first = await client.summary(30);
+	assert.deepEqual([first.total, first.stuck], [3, ['bloqué']]);
+	await client.summary(30);
+	const reads = paths.filter((path) => path.startsWith('/api/v2/torrents/info'));
+	assert.deepEqual(reads, [
+		'/api/v2/torrents/info?filter=downloading',
+		'/api/v2/torrents/info',
+		'/api/v2/torrents/info?filter=downloading'
+	]);
 });
 
 test('réseau : routes du tunnel sans la règle finale, panne visible', () => {
