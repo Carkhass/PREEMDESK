@@ -49,6 +49,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'appearance.animations': "Animations de l'interface. Le réglage « réduire les animations » du système prime.",
 	'appearance.glitches': 'Glitchs du logo et des titres.',
 	'appearance.glow': 'Halo lumineux autour des éléments.',
+	'appearance.smallCards':
+		"true : en mode édition, une carte peut descendre jusqu'au minimum de son type, et son contenu défile. false (défaut) : elle ne descend pas sous la hauteur où son contenu tient, et grandit d'elle-même s'il déborde.",
 	'appearance.frameLinks':
 		"Les liens vers les services s'ouvrent dans une lightbox, sans quitter le tableau de bord. Un service au certificat refusé (auto-signé, expiré) s'ouvre quand même dans un onglet. Désactivé : un nouvel onglet. Défaut : false.",
 	'appearance.servicesXl': 'Tuiles de la carte Services en grand, avec leur métrique.',

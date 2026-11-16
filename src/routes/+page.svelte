@@ -46,7 +46,8 @@
 		sameScreen,
 		plateauSize,
 		snapToGuide,
-		widgetsOf
+		widgetsOf,
+		FIT_CONTENT
 	} from '#lib/widgets/plateau.js';
 	import { WIDGETS } from '#lib/widgets/registry.js';
 	import { filterServices, sortServices } from '#lib/widgets/services/filter.js';
@@ -1238,7 +1239,7 @@
 		if (!frame) return;
 		event.preventDefault();
 		event.stopPropagation();
-		const original = cardsOf(draft[scope].widgets);
+		const original = editCards(draft[scope].widgets);
 		const base = original[index];
 		const title = titleOf(base.type);
 		const lineOf = (/** @type {'left' | 'right' | 'top' | 'bottom'} */ edge) =>
@@ -1295,7 +1296,7 @@
 		event.preventDefault();
 		const host = root;
 		const snapshot = draft[scope];
-		const original = cardsOf(snapshot.widgets);
+		const original = editCards(snapshot.widgets);
 		const card = original[index];
 		const title = titleOf(card.type);
 		const start = cellAt(event, frame);
@@ -1426,7 +1427,7 @@
 	 */
 	function nudgePlateau(index, dx, dy) {
 		const layout = draft[scope];
-		const cards = cardsOf(layout.widgets);
+		const cards = editCards(layout.widgets);
 		const card = cards[index];
 		const title = titleOf(card.type);
 		const result = plateauMoveCard(cards, index, card.x + dx, card.y + dy, layout.plateau);
@@ -1450,7 +1451,7 @@
 	 */
 	function resizePlateau(index, edge, delta) {
 		const layout = draft[scope];
-		const result = plateauMoveEdge(cardsOf(layout.widgets), index, edge, delta, layout.plateau);
+		const result = plateauMoveEdge(editCards(layout.widgets), index, edge, delta, layout.plateau);
 		const card = result.cards[index];
 		const title = titleOf(card.type);
 		if (result.limited) {
@@ -1460,6 +1461,119 @@
 		draft[scope] = { ...layout, widgets: widgetsOf(result.cards) };
 		editMessage = `${title} : ${card.w} × ${card.h} cases`;
 	}
+
+	/**
+	 * La hauteur, en cases, où le contenu de chaque carte tient : mesurée en édition, elle devient son
+	 * minimum. Le réglage « cartes plus petites que leur contenu » rend les minimums fixes par type.
+	 * @type {Record<string, number>}
+	 */
+	let measuredMin = $state({});
+	/** Combien de fois chaque carte a grandi d’elle-même pendant cette édition : trois fois au plus. */
+	let autoGrown = new Map();
+
+	/**
+	 * Les cartes du plateau, avec leur minimum : celui du type, ou celui que leur contenu demande.
+	 * @param {any[]} widgets
+	 */
+	function editCards(widgets) {
+		const cards = cardsOf(widgets);
+		if (appearance.smallCards) return cards;
+		return cards.map((card) =>
+			FIT_CONTENT.has(card.type)
+				? {
+						...card,
+						// Jamais au-dessus de sa hauteur actuelle : une carte déjà trop petite ne bloque pas le
+						// plateau, elle ne peut seulement plus rétrécir.
+						minH: Math.max(card.minH, Math.min(measuredMin[slotKey(card)] ?? 0, card.h))
+					}
+				: card
+		);
+	}
+
+	/**
+	 * Ce qui manque à une carte pour que son contenu tienne, en cases ; 0 s'il tient.
+	 * @param {HTMLElement} element
+	 * @param {number} rows
+	 */
+	function missingCells(element, rows) {
+		const body = /** @type {HTMLElement} */ (element.querySelector('.panel-body') ?? element);
+		const extra = body.scrollHeight - body.clientHeight;
+		if (extra <= 1 || !rows) return 0;
+		return Math.ceil(extra / (element.offsetHeight / rows));
+	}
+
+	/**
+	 * Après chaque modification du plateau : retient la hauteur où chaque carte tient, et fait grandir
+	 * celle qui déborde, si la place le permet.
+	 */
+	function fitContents() {
+		const layout = draft?.[scope];
+		if (!layout?.plateau || !root) return;
+		let cards = editCards(layout.widgets);
+		/** @type {Record<string, number>} */
+		const records = { ...measuredMin };
+		/** @type {{ index: number, missing: number }[]} */
+		const short = [];
+		cards.forEach((card, index) => {
+			if (!FIT_CONTENT.has(card.type)) return;
+			const element = /** @type {HTMLElement | null} */ (
+				root?.querySelector(`[data-slot="${index}"]`)
+			);
+			if (!element) return;
+			const key = slotKey(card);
+			const missing = missingCells(element, card.h);
+			if (missing) {
+				records[key] = card.h + missing;
+				short.push({ index, missing });
+			} else if ((records[key] ?? 0) > card.h) delete records[key];
+		});
+		measuredMin = records;
+		cards = editCards(layout.widgets);
+		/** @type {string[]} */
+		const grown = [];
+		/** @type {string[]} */
+		const stuck = [];
+		for (const { index, missing } of short) {
+			const key = slotKey(cards[index]);
+			const tries = autoGrown.get(key) ?? 0;
+			if (tries >= 3) continue;
+			const down = plateauMoveEdge(cards, index, 'bottom', missing, layout.plateau);
+			const result = down.limited
+				? plateauMoveEdge(cards, index, 'top', missing, layout.plateau)
+				: down;
+			if (result.limited) stuck.push(titleOf(cards[index].type));
+			else {
+				// Seules les fois où elle a grandi comptent : une carte bloquée réessaie quand la place se libère.
+				autoGrown.set(key, tries + 1);
+				cards = result.cards;
+				grown.push(titleOf(cards[index].type));
+			}
+		}
+		if (grown.length) {
+			draft[scope] = { ...layout, widgets: widgetsOf(cards) };
+			editMessage =
+				grown.length > 1
+					? `${grown.join(', ')} : agrandies pour que leur contenu tienne.`
+					: `${grown[0]} : agrandie pour que son contenu tienne.`;
+		} else if (stuck.length) {
+			editMessage =
+				stuck.length > 1
+					? `${stuck.join(', ')} : leur contenu ne tient pas, et la place manque pour les agrandir.`
+					: `${stuck[0]} : son contenu ne tient pas, et la place manque pour l'agrandir.`;
+		}
+	}
+
+	// En édition, chaque modification du plateau est suivie d'une mesure, une fois la page redessinée.
+	$effect(() => {
+		if (!editing || appearance.smallCards) return;
+		void draft?.[scope]?.widgets;
+		let cancelled = false;
+		tick().then(() => requestAnimationFrame(() => !cancelled && untrack(fitContents)));
+		return () => (cancelled = true);
+	});
+	$effect(() => {
+		if (!editing) autoGrown = new Map();
+	});
 
 	/** @param {number} index */
 	function removeFromPlateau(index) {

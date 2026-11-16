@@ -46,6 +46,13 @@ export const CARD_SIZES = {
 	ticker: { min: [16, 2], def: [40, 2] }
 };
 
+/**
+ * Les cartes au contenu fixe, qui ne devraient jamais défiler : en édition, leur minimum est la hauteur
+ * où leur contenu tient (sauf `smallCards`). Les cartes faites d'une liste qui peut s'allonger (services,
+ * alertes, invités, journal…) défilent, elles, par nature.
+ */
+export const FIT_CONTENT = new Set(['node', 'counters', 'ups', 'network', 'storage']);
+
 /** @param {string} type */
 export const sizeOf = (type) => CARD_SIZES[type] ?? { min: [10, 4], def: [16, 8] };
 

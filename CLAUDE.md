@@ -166,7 +166,10 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   dispositions par taille d'écran ; l'UI réécrit le YAML (fait, voir Plateau).
 - **Taille des cartes** — Une hauteur et une largeur minimales par type de carte (`CARD_SIZES`), contre les micro-cartes,
   qui tombent à la taille du plateau sur un écran plus petit. Une carte s'adapte d'abord à son rectangle (anneaux du nœud,
-  polices des compteurs, affiche de Plex), et défile seulement si son contenu ne peut plus rétrécir.
+  polices des compteurs, affiche de Plex), et défile seulement si son contenu ne peut plus rétrécir. Les cartes au contenu
+  fixe (`FIT_CONTENT` : hyperviseur, compteurs, onduleur, réseau, stockage) ne défilent pas : en édition, chacune mesure la
+  hauteur où son contenu tient, n'en descend plus, et grandit d'elle-même si elle déborde et que la place le permet. Les
+  cartes faites d'une liste (services, alertes…) défilent par nature. Réglage `smallCards` : les minimums fixes d'avant.
 - **Plateau** — La disposition : la surface de l'écran découpée en cases de 1,5 rem (`src/lib/widgets/plateau.js`), un
   écran plus grand en compte plus, aucune taille d'écran n'est imposée. Chaque carte occupe un rectangle de cases
   (`plateau: { cols, rows, guides }`, `x, y, w, h` sur chaque carte). En édition : déplacer, tirer les quatre bords et les quatre coins, ajouter,

@@ -38,6 +38,8 @@ appearance:
   servicesXl: false       # tuiles de la carte Services en grand, avec leur métrique
   frameLinks: false       # true : les liens de service s'ouvrent dans une lightbox (frame: false sur un service l'exclut,
                           # un certificat auto-signé ou expiré aussi)
+  smallCards: false       # true : une carte peut être plus petite que son contenu, qui défile ; false : en édition,
+                          # elle ne descend pas sous la hauteur où il tient, et grandit d'elle-même s'il déborde
   cameras: true           # false : la carte Caméras n'affiche aucune image
   # Effets de l'alerte critique
   alertEcg: true          # tracé d'électrocardiogramme sous l'en-tête

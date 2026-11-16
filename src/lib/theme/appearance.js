@@ -31,6 +31,7 @@ import { isWallpaperName } from './wallpaper.js';
  * @property {boolean} glow
  * @property {boolean} servicesXl
  * @property {boolean} frameLinks Les liens de service s'ouvrent dans la page plutôt qu'un onglet.
+ * @property {boolean} smallCards Une carte peut être plus petite que son contenu, qui défile alors.
  * @property {'status' | 'config' | 'name' | 'custom'} serviceSort
  * @property {'fast' | 'normal' | 'eco'} refreshRate
  * @property {'bars' | 'chart'} metricStyle
@@ -73,6 +74,7 @@ export const DEFAULTS = {
 	glow: true,
 	servicesXl: false,
 	frameLinks: false,
+	smallCards: false,
 	serviceSort: 'status',
 	refreshRate: 'normal',
 	metricStyle: 'bars',

@@ -57,6 +57,7 @@ const Appearance = v.partial(
 		glow: v.boolean(),
 		servicesXl: v.boolean(),
 		frameLinks: v.boolean(),
+		smallCards: v.boolean(),
 		cameras: v.boolean(),
 		alertEcg: v.boolean(),
 		alertEdges: v.boolean(),

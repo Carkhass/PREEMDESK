@@ -29,6 +29,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   retrouve alors l'hôte Docker par son nom chez Proxmox, et range ces services sous Portainer comme les autres
   (voir [Joindre les services par leur nom](#joindre-les-services-par-leur-nom)).
 - **Une carte par source.** Deux hyperviseurs, deux cartes : le nom de la source, dans le titre, ouvre le choix.
+- **Des cartes qui ne défilent pas.** En mode édition, une carte au contenu fixe (hyperviseur, compteurs, onduleur,
+  réseau, stockage) ne descend pas sous la hauteur où tout tient, et grandit d'elle-même si elle déborde. « Cartes plus
+  petites que leur contenu », dans Affichage, rend la main : la carte descend au minimum de son type et défile.
 - **Vues de l'hyperviseur.** VUES ▾, sur la carte Hyperviseur, change la vue du CPU (anneau ou battement de cœur) et de
   la RAM (anneau ou niveau sur la dernière heure), carte par carte.
 - **Le titre ouvre le service.** Le titre d'une carte qui lit un seul service ouvre son interface dans un nouvel onglet.
