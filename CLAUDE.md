@@ -226,9 +226,9 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
      `ETIMEDOUT` et dit où il tombe (« délai dépassé (résolution du nom | connexion | réponse) »), et le plantage de
      `fetchWidget` qu'il déclenchait est corrigé (`widget-cache.js`). Reste : lire les journaux de prod pour savoir si
      c'est la résolution des noms de conteneur (refaite à chaque appel, `agent: false`) ou le service.
-  2. **Premier affichage.** Le rendu serveur attend toutes les cartes : un service lent coûte son délai (5,2 s mesurées).
-     Rendre avec le cache et laisser le reste en `loading`, ou plafonner l'attente à 1 s. Une carte qui nomme la source par
-     défaut est relevée deux fois (`node` et `node@proxmox`, deux clés de cache) : ramener la clé à sa forme courte.
+  2. **Premier affichage.** Fait : le rendu serveur n'attend plus une carte qu'une seconde (`FIRST_RENDER_WAIT_MS`),
+     puis la laisse en `loading` et le navigateur la redemande aussitôt ; `node` n'est plus relevé en permanence pour
+     l'en-tête, ce qui doublait une carte `node@proxmox`.
   3. **Trafic reçu par le serveur** : 2,9 Go en 4 h 30 pour 52 Mo émis. Mesurer par source avant de corriger. Suspects :
      `qbittorrent.summary` lit tous les torrents (`torrents/info` sans filtre, des milliers pour certains) toutes les 15 s ; chaque image
      de caméra relit `/api/config` de Frigate (32 Ko) en plus de l'image (257 Ko en `h=480`) ; chaque affiche relit

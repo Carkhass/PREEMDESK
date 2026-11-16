@@ -9,6 +9,9 @@ import { DEFAULTS, parseAppearance } from '#lib/theme/appearance.js';
 import { placedTypes, toDesks } from '#lib/widgets/layout.js';
 import { allowedIn, screenWidget } from '#lib/zones.server.js';
 
+/** Le premier rendu n'attend pas plus une carte : un service lent coûtait son délai entier à la page. */
+const FIRST_RENDER_WAIT_MS = 1000;
+
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ url, locals }) {
 	const { config, revision, errors } = getConfig();
@@ -28,7 +31,8 @@ export async function load({ url, locals }) {
 		fetchWidgets(
 			[...types, 'node', 'alerts', ...(appearance.ticker ? ['ticker'] : [])],
 			offline,
-			appearance.trafficRange
+			appearance.trafficRange,
+			FIRST_RENDER_WAIT_MS
 		),
 		untrustedOrigins(frameOrigins(config))
 	]);

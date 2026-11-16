@@ -31,6 +31,23 @@ export async function readEntry(entry, { ttl, refreshSeconds, label, load }) {
 }
 
 /**
+ * Le résultat s'il arrive à temps, sinon `fallback` ; le relevé continue et remplit le cache.
+ * @template T, F
+ * @param {Promise<T>} promise
+ * @param {number} ms
+ * @param {F} fallback
+ * @returns {Promise<T | F>}
+ */
+export function within(promise, ms, fallback) {
+	/** @type {ReturnType<typeof setTimeout> | undefined} */
+	let timer;
+	const late = new Promise((resolve) => (timer = setTimeout(() => resolve(fallback), ms)));
+	return Promise.race([promise, /** @type {Promise<F>} */ (late)]).finally(() =>
+		clearTimeout(timer)
+	);
+}
+
+/**
  * Relève une source. La carte ne passe hors ligne qu'après plusieurs échecs de suite.
  * @param {CacheEntry} entry
  * @param {string} label

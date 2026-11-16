@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { emptyEntry, readEntry } from '#lib/providers/widget-cache.js';
+import { emptyEntry, readEntry, within } from '#lib/providers/widget-cache.js';
 import { request } from '#lib/providers/http.server.js';
 import { jsonClient, unreachable } from '#lib/providers/json.js';
 
@@ -43,6 +43,14 @@ test('cache : un relevé raté sur une vieille valeur ne laisse pas le suivant s
 	const fresh = await readEntry(entry, failing);
 	assert.equal(fresh.data, 'neuf');
 	assert.equal(calls, 3);
+});
+
+test('premier rendu : une carte lente part en loading, une rapide part telle quelle', async () => {
+	const loading = { status: 'loading' };
+	assert.equal(await within(Promise.resolve('prêt'), 50, loading), 'prêt');
+	const slow = new Promise((resolve) => setTimeout(() => resolve('tard'), 200));
+	assert.equal(await within(slow, 20, loading), loading);
+	assert.equal(await slow, 'tard', 'le relevé continue');
 });
 
 test('délai : il porte un code et dit où il est tombé', async (t) => {

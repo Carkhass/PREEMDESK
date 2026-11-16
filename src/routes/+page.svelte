@@ -177,7 +177,10 @@
 		const timers = keys.map((key) => setInterval(() => poll(key), Number(refreshOf(key)) * 1000));
 		untrack(() => {
 			const stale = keys.filter(
-				(key) => Date.now() - (fresh[key]?.receivedAt ?? loadedAt) > Number(refreshOf(key)) * 1000
+				(key) =>
+					// Le premier rendu ne l'a pas attendue : on la demande tout de suite.
+					(!fresh[key] && data.widgets[key]?.status === 'loading') ||
+					Date.now() - (fresh[key]?.receivedAt ?? loadedAt) > Number(refreshOf(key)) * 1000
 			);
 			if (!stale.length) return;
 			settlingUntil = Date.now() + SETTLE_MS;
@@ -909,8 +912,11 @@
 		})
 	);
 	const liveLayout = $derived(deskViews[current].layout);
-	/** L'en-tête, le bandeau et l'onglet ALERTE sont sur tous les desks. */
-	const ALWAYS_WATCHED = ['node', 'alerts'];
+	/**
+	 * L'onglet ALERTE est sur tous les desks. L'en-tête ne lit que le nom de l'hôte, au chargement : le
+	 * relever ici doublait une carte qui nomme sa source (`node` et `node@proxmox`).
+	 */
+	const ALWAYS_WATCHED = ['alerts'];
 	const watched = $derived(
 		[
 			...new Set([

@@ -8,7 +8,7 @@ import {
 import { canEditConfig, getConfig } from '#lib/config/load.server.js';
 import { noteFilesOf } from '#lib/notes.js';
 import { notesDir, readNotes } from './notes.server.js';
-import { emptyEntry, readEntry } from './widget-cache.js';
+import { emptyEntry, readEntry, within } from './widget-cache.js';
 import {
 	applyAlertsToServices,
 	buildAlerts,
@@ -848,10 +848,18 @@ export function forgetWidget(key) {
  * @param {string[]} keys Clés de données des cartes (voir `fetchWidget`).
  * @param {Set<string>} [offline]
  * @param {string} [range]
+ * @param {number} [waitMs] Au-delà, une carte part en `loading` : un service lent ou éteint ne
+ *   retient pas toute la page, et le navigateur la redemande aussitôt.
  */
-export async function fetchWidgets(keys, offline, range) {
+export async function fetchWidgets(keys, offline, range, waitMs = Infinity) {
 	const unique = [...new Set(keys)];
-	const results = await Promise.all(unique.map((key) => fetchWidget(key, offline, range)));
+	const loading = /** @type {const} */ ({ data: null, status: 'loading', source: 'live' });
+	const results = await Promise.all(
+		unique.map((key) => {
+			const result = fetchWidget(key, offline, range);
+			return Number.isFinite(waitMs) ? within(result, waitMs, loading) : result;
+		})
+	);
 	return Object.fromEntries(unique.map((key, i) => [key, results[i]]));
 }
 
