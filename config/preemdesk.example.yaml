@@ -139,7 +139,8 @@ services:
 # metric : mesure du débit du lien. Sans elle, le trait reste fin et sans chiffre.
 #   caddy.total, caddy.host.<nom>, caddy.target (sites dont le service pointe vers la cible),
 #   docker.<conteneur>.down, docker.<conteneur>.up (Portainer ; pour un tunnel, ses clients partagent le chiffre),
-#   qbittorrent.down, qbittorrent.up, plex.lan, plex.wan
+#   qbittorrent.down, qbittorrent.up, plex.lan, plex.wan, jellyfin.lan, jellyfin.wan, media.lan, media.wan
+#   (media : tous les lecteurs additionnés)
 # Sur un nœud, docker.<tunnel>.clients affiche qui passe par ce tunnel.
 # views  : acces, entrant, sortant, stockage, maison (déduites de kind par défaut).
 topology:

@@ -645,18 +645,29 @@ function build(config, revision, providers, named) {
 
 		/** Ce que les sources configurées savent de la forme du homelab. */
 		const detect = shared(async () => {
-			const [guests, addresses, gateway, storages, tunnelRules, metrics, docker, cams, place] =
-				await Promise.all([
-					optional(proxmox?.guests),
-					optional(proxmox?.addresses),
-					optional(proxmox?.gateway),
-					optional(proxmox?.shares),
-					optional(tunnelServices),
-					optional(caddy),
-					optional(containers),
-					optional(frigate ? () => frigate.cameras() : undefined),
-					optional(places)
-				]);
+			const [
+				guests,
+				addresses,
+				gateway,
+				storages,
+				tunnelRules,
+				metrics,
+				docker,
+				cams,
+				place,
+				plexIp
+			] = await Promise.all([
+				optional(proxmox?.guests),
+				optional(proxmox?.addresses),
+				optional(proxmox?.gateway),
+				optional(proxmox?.shares),
+				optional(tunnelServices),
+				optional(caddy),
+				optional(containers),
+				optional(frigate ? () => frigate.cameras() : undefined),
+				optional(places),
+				optional(providers.tautulli ? media.plexServer : undefined)
+			]);
 			const vpn = /** @type {any} */ (docker)?.vpn;
 			const resolve =
 				place?.resolve ?? ((/** @type {unknown} */ url) => ipOfUrl(/** @type {any} */ (url)));
@@ -679,6 +690,13 @@ function build(config, revision, providers, named) {
 				adguardIp: providers.adguard ? resolve(providers.adguard.url) : '',
 				vpn: vpn ? { ...vpn, ip: place?.dockerIp ?? ipOfUrl(providers.portainer?.url) } : null,
 				cameras: cams ? { ip: resolve(providers.frigate?.url), count: cams.cams.length } : null,
+				// Les lecteurs et où ils tournent : leurs flux locaux et distants s'y rattachent.
+				players: [
+					...(plexIp ? [{ name: 'Plex', metric: 'plex', ip: plexIp }] : []),
+					...(providers.jellyfin
+						? [{ name: 'Jellyfin', metric: 'jellyfin', ip: resolve(providers.jellyfin.url) }]
+						: [])
+				],
 				hosted: hostedServices(config.services, resolve),
 				resolve
 			});
@@ -712,8 +730,12 @@ function build(config, revision, providers, named) {
 				'caddy.total': rates('caddy.total', metrics?.total),
 				'qbittorrent.down': speed?.down ?? null,
 				'qbittorrent.up': speed?.up ?? null,
-				'plex.lan': plex?.bandwidth?.lan ?? null,
-				'plex.wan': plex?.bandwidth?.wan ?? null
+				'media.lan': plex?.bandwidth?.lan ?? null,
+				'media.wan': plex?.bandwidth?.wan ?? null,
+				'plex.lan': plex?.bandwidthBy?.tautulli?.lan ?? null,
+				'plex.wan': plex?.bandwidthBy?.tautulli?.wan ?? null,
+				'jellyfin.lan': plex?.bandwidthBy?.jellyfin?.lan ?? null,
+				'jellyfin.wan': plex?.bandwidthBy?.jellyfin?.wan ?? null
 			};
 			for (const [host, bytes] of Object.entries(metrics?.hosts ?? {})) {
 				measures[`caddy.host.${host}`] = rates(`caddy.host.${host}`, bytes);

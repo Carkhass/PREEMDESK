@@ -82,7 +82,9 @@ touche pas. Mesuré à zéro, un lien reste fin et n'affiche pas de chiffre.
 | `caddy.target` | Sites dont le service pointe vers la cible du lien | idem + section `services` |
 | `docker.<conteneur>.down`, `docker.<conteneur>.up` | Débit reçu et envoyé par un conteneur | Portainer, `/containers/{id}/stats` |
 | `qbittorrent.down`, `qbittorrent.up` | Débit reçu et envoyé en cours | qBittorrent `/api/v2/transfer/info` |
-| `plex.lan`, `plex.wan` | Bande passante des flux | Tautulli `get_activity` |
+| `plex.lan`, `plex.wan` | Bande passante des flux de Plex, à la maison et sur Internet | Tautulli `get_activity` |
+| `jellyfin.lan`, `jellyfin.wan` | Idem pour Jellyfin : débit du transcodage, sinon du fichier ; local ou distant d'après l'adresse du lecteur | Jellyfin `/Sessions` |
+| `media.lan`, `media.wan` | Tous les lecteurs additionnés | les deux |
 
 Sur un nœud, `docker.<tunnel>.clients` affiche qui passe par ce tunnel : un conteneur qui s'y rattache
 y apparaît seul, et son trafic compte aussitôt dans le débit du tunnel.
@@ -98,7 +100,7 @@ Docker compte ce qui traverse l'interface d'un conteneur, ce qui a trois conséq
 Seuls les tunnels et les conteneurs cités dans `topology` sont interrogés.
 
 Caddy compte une réponse quand elle se termine : un long flux (vidéo, WebSocket) ne s'y voit qu'à sa
-fin. Le point de métriques se lit seul : **ne jamais exposer l'API d'administration de Caddy
+fin. Le débit d'un lecteur vient donc du lecteur lui-même (`plex.wan`, `jellyfin.wan`). Le point de métriques se lit seul : **ne jamais exposer l'API d'administration de Caddy
 (`:2019`)**, qui permet d'écrire et n'a pas d'authentification.
 
 À venir, en option : cloudflared (`--metrics`), NFS (node-exporter `--collector.mountstats`), débit
@@ -117,6 +119,7 @@ YAML. Elle n'écrit qu'après validation et ne fait qu'ajouter.
 | AdGuard | nœud DNS |
 | Portainer | un nœud par tunnel `gluetun`, ses liens et ses mesures |
 | Frigate | caméras |
+| Tautulli, Jellyfin | la machine du lecteur (`get_server_info` pour Plex), ses flux depuis la maison et depuis Internet |
 
 Une adresse par nom de conteneur (route du tunnel, upstream de Caddy) mène à l'hôte Docker, retrouvé par son nom
 chez Proxmox ; un Caddy joint par son nom de conteneur devient un nœud `status: container:caddy`, et une route du

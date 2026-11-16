@@ -351,10 +351,12 @@ export function ipOfUrl(url) {
  *   adguardIp?: string,
  *   vpn?: { ip: string, tunnels: { name: string, clients: string[] }[] } | null,
  *   cameras?: { ip: string, count: number } | null,
+ *   players?: { name: string, metric: string, ip: string }[],
  *   hosted?: { name: string, ip?: string }[],
  *   resolve?: (url: string) => string
  * }} found `resolve` : l'IP derrière une adresse, nom de conteneur compris (`places.js`). `caddy.container` :
- * Caddy tourne dans ce conteneur, et n'est donc pas un invité.
+ * Caddy tourne dans ce conteneur, et n'est donc pas un invité. `players` : les lecteurs (Plex, Jellyfin) et
+ * leur machine, où se rattachent leurs flux locaux (`plex.lan`) et distants (`plex.wan`).
  * @returns {{ nodes: NodeConfig[], links: LinkConfig[] }}
  */
 export function discoverGraph(found) {
@@ -371,13 +373,19 @@ export function discoverGraph(found) {
 	const machine = (ip) =>
 		!ip ? null : (guestByIp.get(ip) ?? (ip === found.hostIp ? 'host' : null));
 
-	if (found.tunnel || found.vpn || found.adguardIp) {
+	const players = (found.players ?? []).flatMap((player) => {
+		const to = machine(player.ip);
+		return to ? [{ ...player, to }] : [];
+	});
+	if (found.tunnel || found.vpn || found.adguardIp || players.length) {
 		nodes.push({ id: 'internet', kind: 'internet', name: 'INTERNET' });
 	}
 	if (found.gateway) {
 		nodes.push({ id: 'router', kind: 'router', name: 'ROUTEUR', ip: found.gateway });
 	}
-	if (found.caddy || found.adguardIp) nodes.push({ id: 'home', kind: 'clients', name: 'MAISON' });
+	if (found.caddy || found.adguardIp || players.length) {
+		nodes.push({ id: 'home', kind: 'clients', name: 'MAISON' });
+	}
 
 	// Stockage : chaque serveur NFS ou SMB déclaré dans Proxmox.
 	/** @type {Map<string, { name: string, type: string }[]>} */
@@ -509,6 +517,38 @@ export function discoverGraph(found) {
 		});
 		const to = machine(found.cameras.ip);
 		if (to) links.push({ from: 'cams', to, kind: 'rtsp', label: 'frigate' });
+	}
+
+	// Les flux d'un lecteur, mesurés par lui-même : ceux de la maison, et ceux qui partent sur Internet.
+	// Un long flux vidéo ne se voit pas chez Caddy, qui ne compte une réponse qu'une fois finie.
+	for (const { name, metric, to } of players) {
+		const label = name.toLowerCase();
+		const local = {
+			from: 'home',
+			to,
+			kind: 'http',
+			label: `${label} local`,
+			metric: `${metric}.lan`
+		};
+		const remote = {
+			from: 'internet',
+			to,
+			kind: 'https',
+			label: `${label} distant`,
+			metric: `${metric}.wan`
+		};
+		// Deux lecteurs sur la même machine : un seul trait par nature, qui additionne leurs débits.
+		for (const link of [local, remote]) {
+			const twin = links.find((other) => linkKey(other) === linkKey(link));
+			if (!twin) links.push(link);
+			else if (twin.metric !== link.metric) {
+				const side = link === local ? 'lan' : 'wan';
+				Object.assign(twin, {
+					metric: `media.${side}`,
+					label: link === local ? 'lecture locale' : 'lecture distante'
+				});
+			}
+		}
 	}
 
 	const broker = guests.find((guest) => /mqtt|mosquitto/i.test(guest.name));

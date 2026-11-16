@@ -337,6 +337,12 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   sur les conteneurs, comme Homepage : moins de config.
 - **Notifications sortantes** — Les alertes vers ntfy, Gotify, Discord ou un webhook : le moteur existe, il manque la
   sortie, qui sert quand on ne regarde pas le dashboard.
+- **Carte Lecture élargie** — La carte `plex-now` est déjà celle de la fonction « lecture en cours » (Plex par
+  Tautulli, Jellyfin), pas d'un service : pas de carte Plex à part. L'élargir à tout ce qui se lit : la musique (Navidrome
+  par `getNowPlaying` de Subsonic ; Plexamp passe déjà par Tautulli, la musique de Jellyfin par Jellyfin), les livres
+  audio (sessions d'écoute d'Audiobookshelf), chaque flux marqué vidéo, musique ou livre. Et une source Plex directe
+  (`/status/sessions`, jeton Plex) pour qui n'a pas Tautulli, au même titre qu'un adaptateur de plus. La clé `plex-now`
+  reste lisible dans les YAML existants.
 - **Page d'accueil du navigateur** — Carte liens et favoris, recherche web dans le champ de l'en-tête (moteur au choix),
   météo, date et salutation sans clé (Open-Meteo), application installable (PWA : manifeste et icônes).
 - **Confort** — Import depuis Homepage (`services.yaml`, `widgets.yaml`) ; schéma JSON du YAML tiré du schéma valibot,

@@ -158,6 +158,18 @@ export function mergeNowPlaying(parts, upcoming, length) {
 			lan: parts.reduce((sum, part) => sum + (part.bandwidth?.lan ?? 0), 0),
 			wan: parts.reduce((sum, part) => sum + (part.bandwidth?.wan ?? 0), 0)
 		},
+		// Le débit de chaque lecteur : `plex.wan` ne compte que Plex, `media.wan` les additionne tous.
+		bandwidthBy: parts.reduce(
+			(/** @type {Record<string, { lan: number, wan: number }>} */ by, part) => {
+				const sum = by[part.source] ?? { lan: 0, wan: 0 };
+				by[part.source] = {
+					lan: sum.lan + (part.bandwidth?.lan ?? 0),
+					wan: sum.wan + (part.bandwidth?.wan ?? 0)
+				};
+				return by;
+			},
+			{}
+		),
 		idle: `idle · ${transcodes} transcodage${transcodes > 1 ? 's' : ''}`,
 		upcoming,
 		recent
@@ -346,6 +358,19 @@ export function createMedia(providers, json, request) {
 		// Un lecteur au moins : Plex (par Tautulli) ou Jellyfin.
 		hasPlex: Boolean(tautulli || jellyfin),
 
+		/**
+		 * L'adresse du serveur Plex, telle que Tautulli la connaît : la détection y rattache ses flux.
+		 * @returns {Promise<string>}
+		 */
+		async plexServer() {
+			if (!tautulli) return '';
+			const { response } = await json(
+				`${tautulli.url}/api/v2?apikey=${encodeURIComponent(tautulli.key)}&cmd=get_server_info`,
+				{ label: 'Tautulli' }
+			);
+			return String(response?.data?.pms_ip ?? '');
+		},
+
 		async counters() {
 			/** @type {Parameters<typeof mapCounters>[0]} */
 			const data = {};
@@ -417,7 +442,7 @@ export function createMedia(providers, json, request) {
 					})(),
 				jellyfin &&
 					(async () => {
-						const [streams, recent] = await Promise.all([
+						const [{ streams, bandwidth }, recent] = await Promise.all([
 							jellyfin.streams(),
 							jellyfinHistoryOnce()
 						]);
@@ -425,6 +450,7 @@ export function createMedia(providers, json, request) {
 							source: 'jellyfin',
 							href: openAddress(providers.jellyfin),
 							streams,
+							bandwidth,
 							recent: recent ?? []
 						};
 					})()

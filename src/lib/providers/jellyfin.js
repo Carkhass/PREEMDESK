@@ -4,6 +4,8 @@
  * les anciennes façons (`X-Emby-Token`, `?api_key=`), et celle-ci marche aussi avec les versions d'avant.
  */
 
+import { DEFAULT_LAN, inRanges, parseAddress } from '#lib/zones.js';
+
 /** Une session sans activité depuis plus longtemps n'est plus un flux. */
 const ACTIVE_WITHIN_SECONDS = 960;
 const TICKS_PER_SECOND = 10_000_000;
@@ -63,6 +65,33 @@ export function mapJellyfinSessions(sessions, name) {
 }
 
 /**
+ * Ce que débitent les flux, en octets par seconde, séparé comme chez Tautulli entre réseau local et
+ * Internet, d'après l'adresse du lecteur. Jellyfin donne le débit du transcodage, sinon celui du fichier.
+ * Un lecteur en pause ne débite rien ; une adresse illisible compte comme locale, faute de preuve.
+ * @param {any[]} sessions Réponse de `/Sessions`.
+ * @returns {{ lan: number, wan: number }}
+ */
+export function jellyfinBandwidth(sessions) {
+	let lan = 0;
+	let wan = 0;
+	for (const session of sessions ?? []) {
+		const item = session?.NowPlayingItem;
+		if (!item || session.PlayState?.IsPaused) continue;
+		const bits =
+			Number(session.TranscodingInfo?.Bitrate) ||
+			(item.MediaStreams ?? []).reduce(
+				(/** @type {number} */ sum, /** @type {any} */ stream) =>
+					sum + (Number(stream?.BitRate) || 0),
+				0
+			);
+		const address = parseAddress(session.RemoteEndPoint);
+		if (address && !inRanges(address, DEFAULT_LAN)) wan += bits / 8;
+		else lan += bits / 8;
+	}
+	return { lan, wan };
+}
+
+/**
  * Les derniers vus, d'après le journal d'activité : une entrée par fin de lecture.
  * @param {any[]} entries Réponse de `/System/ActivityLog/Entries` (`Items`), la plus récente d'abord.
  * @param {Record<string, any>} items Éléments vus, par identifiant.
@@ -93,10 +122,13 @@ export function createJellyfin(name, config, json, request) {
 	const get = (path) => json(`${config.url}${path}`, { headers, label: 'Jellyfin' });
 
 	return {
-		/** Flux en cours et nombre de transcodages. */
+		/** Flux en cours, et ce qu'ils débitent. */
 		async streams() {
 			const sessions = await get(`/Sessions?activeWithinSeconds=${ACTIVE_WITHIN_SECONDS}`);
-			return mapJellyfinSessions(sessions, name);
+			return {
+				streams: mapJellyfinSessions(sessions, name),
+				bandwidth: jellyfinBandwidth(sessions)
+			};
 		},
 
 		/** @param {number} length */
