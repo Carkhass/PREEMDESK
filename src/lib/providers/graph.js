@@ -232,16 +232,39 @@ const viewsOf = (link) => link.views ?? [LENS_OF_KIND[link.kind] ?? 'maison'];
  * @param {LinkConfig} link
  * @param {{ ip: string } | undefined} target
  * @param {GraphState} state
+ * @param {string} [part] `.sent` : les seules requêtes, pour une mesure de Caddy.
  * @returns {number | null}
  */
-function measureOf(link, target, state) {
+function measureOf(link, target, state, part = '') {
 	if (!link.metric) return null;
 	const measures = state.measures ?? {};
-	if (link.metric !== 'caddy.target') return measures[link.metric] ?? null;
-	if (measures['caddy.total'] == null || !target?.ip) return null;
+	if (link.metric !== 'caddy.target') return measures[`${link.metric}${part}`] ?? null;
+	if (measures[`caddy.total${part}`] == null || !target?.ip) return null;
 	return (state.hosted ?? [])
 		.filter((service) => service.ip === target.ip && service.host)
-		.reduce((sum, service) => sum + (measures[`caddy.host.${service.host}`] ?? 0), 0);
+		.reduce((sum, service) => sum + (measures[`caddy.host.${service.host}${part}`] ?? 0), 0);
+}
+
+/** Les lecteurs envoient, les clients reçoivent : leurs octets remontent le lien. */
+const SERVED = /^(plex|jellyfin|media)\./;
+
+/**
+ * Le sens des octets d'un lien, quand il n'est pas celui du lien. Un lien d'accès va de qui se connecte
+ * vers qui sert ; ce qu'on y mesure revient surtout en réponse. Les paquets suivent les octets :
+ * `forward` du début vers la fin du lien, `back` en retour. Rien quand le lien dit déjà le sens.
+ * @param {LinkConfig} link
+ * @param {{ ip: string } | undefined} target
+ * @param {GraphState} state
+ * @param {number | null} rate
+ * @returns {{ forward?: number | null, back?: number | null }}
+ */
+function directionOf(link, target, state, rate) {
+	if (rate == null || !link.metric) return {};
+	if (SERVED.test(link.metric)) return { forward: 0, back: rate };
+	if (!link.metric.startsWith('caddy.')) return {};
+	// Caddy compte requêtes et réponses : les requêtes à l'aller, les réponses au retour.
+	const sent = measureOf(link, target, state, '.sent');
+	return sent == null ? {} : { forward: sent, back: Math.max(0, rate - sent) };
 }
 
 /**
@@ -272,6 +295,7 @@ export function buildGraph(graph, state = {}, { detected = false } = {}) {
 				kind: link.kind,
 				views: viewsOf(link),
 				rate,
+				...directionOf(link, to, state, rate),
 				// Mesuré à zéro : le trait fin et l'absence de paquets le disent déjà.
 				text: [link.label, metricText, rate ? formatRate(rate) : ''].filter(Boolean).join(' · '),
 				down: from.state === 'down' || to.state === 'down'

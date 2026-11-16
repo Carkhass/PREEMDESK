@@ -99,3 +99,37 @@ test('détection : les flux d’un lecteur vont à sa machine, depuis la maison 
 		['internet>101 plex.wan']
 	);
 });
+
+test('flux : les paquets suivent les octets, pas le sens du lien', async () => {
+	const { buildGraph } = await import('#lib/providers/graph.js');
+	const graph = {
+		nodes: [
+			{ id: 'internet', kind: 'internet', name: 'INTERNET' },
+			{ id: 'home', kind: 'clients', name: 'MAISON' },
+			{ id: 'proxy', kind: 'proxy', name: 'CADDY' },
+			{ id: 'plex', kind: 'host', name: 'PLEX' },
+			{ id: 'vpn', kind: 'vpn', name: 'VPN' }
+		],
+		links: [
+			{ from: 'internet', to: 'plex', kind: 'https', metric: 'plex.wan' },
+			{ from: 'home', to: 'proxy', kind: 'https', metric: 'caddy.total' },
+			{ from: 'vpn', to: 'internet', kind: 'vpn', metric: 'docker.gluetun.up' }
+		]
+	};
+	const measures = {
+		'plex.wan': 500_000,
+		'caddy.total': 9000,
+		'caddy.total.sent': 1000,
+		'docker.gluetun.up': 300
+	};
+	const [plex, caddy, vpn] = buildGraph(graph, { measures }).links;
+	// Le lecteur envoie : tout revient vers les clients, le trait garde son débit.
+	assert.deepEqual([plex.rate, plex.forward, plex.back], [500_000, 0, 500_000]);
+	// Caddy : les requêtes à l'aller, les réponses au retour.
+	assert.deepEqual([caddy.rate, caddy.forward, caddy.back], [9000, 1000, 8000]);
+	// Un lien déjà déclaré dans le sens des données ne change pas.
+	assert.equal(vpn.forward, undefined);
+	// Requêtes pas encore mesurées : un seul sens, comme avant.
+	const [, early] = buildGraph(graph, { measures: { 'caddy.total': 9000 } }).links;
+	assert.equal(early.forward, undefined);
+});

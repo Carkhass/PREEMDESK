@@ -2111,7 +2111,9 @@ test('caddy : octets par site, sans les relevés ni sans per_host', () => {
 	].join('\n');
 	assert.deepEqual(parseCaddyMetrics(text), {
 		hosts: { 'a.test': 160 },
+		requests: { 'a.test': 10 },
 		total: 160,
+		requestTotal: 10,
 		upstreams: ['10.0.0.5:80']
 	});
 	const noPerHost = parseCaddyMetrics('caddy_http_response_size_bytes_sum{code="200"} 100');

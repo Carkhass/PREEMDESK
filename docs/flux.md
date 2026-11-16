@@ -86,6 +86,11 @@ touche pas. Mesuré à zéro, un lien reste fin et n'affiche pas de chiffre.
 | `jellyfin.lan`, `jellyfin.wan` | Idem pour Jellyfin : débit du transcodage, sinon du fichier ; local ou distant d'après l'adresse du lecteur | Jellyfin `/Sessions` |
 | `media.lan`, `media.wan` | Tous les lecteurs additionnés | les deux |
 
+Les paquets suivent les octets, pas le sens du lien. Un lien d'accès va de qui se connecte vers qui sert,
+mais ce qu'on y mesure revient surtout en réponse : les flux d'un lecteur (`plex.*`, `jellyfin.*`, `media.*`)
+remontent le lien, et Caddy, qui compte à part requêtes et réponses, envoie ses paquets dans les deux sens. Le
+trait, son épaisseur et son chiffre restent ceux du débit total.
+
 Sur un nœud, `docker.<tunnel>.clients` affiche qui passe par ce tunnel : un conteneur qui s'y rattache
 y apparaît seul, et son trafic compte aussitôt dans le débit du tunnel.
 

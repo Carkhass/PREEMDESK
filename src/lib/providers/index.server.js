@@ -728,6 +728,8 @@ function build(config, revision, providers, named) {
 			/** @type {Record<string, number | null>} */
 			const measures = {
 				'caddy.total': rates('caddy.total', metrics?.total),
+				// Les requêtes seules : les réponses, le reste, vont dans l'autre sens (`directionOf`).
+				'caddy.total.sent': rates('caddy.total.sent', metrics?.requestTotal),
 				'qbittorrent.down': speed?.down ?? null,
 				'qbittorrent.up': speed?.up ?? null,
 				'media.lan': plex?.bandwidth?.lan ?? null,
@@ -739,6 +741,10 @@ function build(config, revision, providers, named) {
 			};
 			for (const [host, bytes] of Object.entries(metrics?.hosts ?? {})) {
 				measures[`caddy.host.${host}`] = rates(`caddy.host.${host}`, bytes);
+				measures[`caddy.host.${host}.sent`] = rates(
+					`caddy.host.${host}.sent`,
+					metrics?.requests?.[host] ?? 0
+				);
 			}
 			for (const { name } of watched) {
 				const bytes = traffic?.[name];
