@@ -1,0 +1,78 @@
+import * as v from 'valibot';
+
+/**
+ * Ce que les fiches des sources partagent : les formes de leur config et leurs champs habituels.
+ *
+ * @typedef {'url' | 'text' | 'secret' | 'bool' | 'list'} FieldKind
+ * @typedef {{ key: string, label: string, kind: FieldKind, required?: boolean, env?: string, help?: string, placeholder?: string }} SourceField
+ * @typedef {{ url: string, method?: string, headers?: Record<string, string>, body?: string, insecure?: boolean }} ProbeRequest
+ * @typedef {{
+ *   id: string,
+ *   name: string,
+ *   group: string,
+ *   help: string,
+ *   fields: SourceField[],
+ *   schema: v.ObjectSchema<any, any>,
+ *   docs: Record<string, string>,
+ *   severity?: 'critique' | 'alerte' | 'info',
+ *   probe?: (values: Record<string, any>) => ProbeRequest,
+ *   accept?: (body: string) => { ok: false, message: string } | null,
+ *   machine?: string,
+ *   frame?: false
+ * }} Source
+ * Une fiche : `fields` pour la page de réglages, `schema` pour le YAML, `docs` pour l'éditeur (`''` : la
+ * source elle-même), `severity` par défaut de ses alertes, `probe` la requête la plus légère qui prouve
+ * qu'elle répond (`accept` lit les réponses 200 qui sont des refus), `machine` si son hôte est une
+ * machine où se connecter, `frame: false` si son interface refuse de s'ouvrir dans la page.
+ */
+
+export const Severity = v.optional(v.picklist(['critique', 'alerte', 'info']));
+// `v.url()` accepte « hote:8006 » (le schéma serait « hote: ») : on exige http ou https.
+export const Http = v.pipe(
+	v.string(),
+	v.url(),
+	v.regex(/^https?:\/\//i, 'attendu une adresse qui commence par http:// ou https://')
+);
+export const Secret = v.pipe(v.string(), v.nonEmpty());
+export const KeyedService = v.object({
+	url: Http,
+	key: Secret,
+	href: v.optional(Http),
+	severity: Severity
+});
+export const LoginService = v.object({
+	url: Http,
+	login: Secret,
+	href: v.optional(Http),
+	severity: Severity
+});
+
+/** @type {SourceField} */
+export const OPEN_FIELD = {
+	key: 'href',
+	label: 'Adresse à ouvrir',
+	kind: 'url',
+	help: "Celle que suit le titre de la carte, si le navigateur n'atteint pas l'adresse ci-dessus."
+};
+/** @type {SourceField} */
+export const INSECURE_FIELD = {
+	key: 'insecure',
+	label: 'Accepter un certificat auto-signé',
+	kind: 'bool'
+};
+export const LOGIN_HELP = 'Au format utilisateur!motdepasse.';
+
+/** @type {(env: string) => SourceField[]} */
+export const urlAndKey = (env) => [
+	{ key: 'url', label: 'Adresse', kind: 'url', required: true },
+	{ key: 'key', label: "Clé d'API", kind: 'secret', required: true, env },
+	OPEN_FIELD
+];
+
+/**
+ * `utilisateur!motdepasse` en en-tête Basic. `btoa` : la fiche se lit aussi dans le navigateur.
+ * @param {string} user
+ * @param {string} password
+ */
+export const basicAuth = (user, password) =>
+	`Basic ${btoa(String.fromCharCode(...new TextEncoder().encode(`${user}:${password}`)))}`;

@@ -1,0 +1,46 @@
+/**
+ * Les sources que Preemdesk sait lire : une fiche par service (voir common.js). Tout ce qui les liste
+ * (catalogue des réglages, schéma du YAML, tests de connexion, gravités, descriptions des clés) se
+ * déduit d'ici. L'ordre est celui du catalogue.
+ */
+import adguard from './adguard.js';
+import audiobookshelf from './audiobookshelf.js';
+import caddy from './caddy.js';
+import cloudflare from './cloudflare.js';
+import frigate from './frigate.js';
+import jellyfin from './jellyfin.js';
+import nut from './nut.js';
+import overseerr from './overseerr.js';
+import pihole from './pihole.js';
+import portainer from './portainer.js';
+import proxmox from './proxmox.js';
+import qbittorrent from './qbittorrent.js';
+import radarr from './radarr.js';
+import sensors from './sensors.js';
+import sonarr from './sonarr.js';
+import tautulli from './tautulli.js';
+import unraid from './unraid.js';
+
+/** @type {import('./common.js').Source[]} */
+export const SOURCES = [
+	proxmox,
+	unraid,
+	portainer,
+	sensors,
+	sonarr,
+	radarr,
+	overseerr,
+	audiobookshelf,
+	tautulli,
+	jellyfin,
+	qbittorrent,
+	cloudflare,
+	adguard,
+	pihole,
+	caddy,
+	nut,
+	frigate
+];
+
+/** @param {string} id */
+export const sourceById = (id) => SOURCES.find((source) => source.id === id);

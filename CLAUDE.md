@@ -49,6 +49,8 @@ src/
     config/        # chargement YAML, interpolation ${ENV}, schéma, hot-reload (load.server.js)
     providers/     # 1 module par source : proxmox.js, arr.js, plex.js, tautulli.js,
                    # adguard.js, frigate.js, qbittorrent.js, cloudflare.js, http-ping.js
+    sources/       # 1 fiche par source : champs, schéma, docs, gravité, test ; index.js les réunit,
+                   # <nom>.server.js pour ce qui ne tourne que côté serveur (test de NUT)
     widgets/       # 1 dossier par widget : Component.svelte + meta.js (taille, options)
     widgets/registry.js
     theme/         # thèmes, fonds (oled/crt/neon/retro), tokens
@@ -262,6 +264,14 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   6. **Un module par source**, avant d'ouvrir le catalogue : `build()` connaît chaque service par son nom, et ajouter
      une source touche huit fichiers. Chacune déclarera ses champs, son test, ses gravités et ce qu'elle fournit par fonction
      (hyperviseur, lecture en cours…), assemblées par une boucle ; puis un guide « écrire une source ».
+     Phase 1 faite : une fiche par source (`src/lib/sources`), d'où se déduisent le catalogue des réglages, le schéma, les
+     tests de connexion, les gravités, les descriptions des clés, `frame: false` et les machines du terminal. Restent les
+     données factices (`mock.js`, rangées par carte, pas par source : elles suivront les fonctions). Ensuite, dans l'ordre :
+     lire `build()` en entier et chiffrer ce qui en partirait ; ajouter une vraie source du catalogue (Glances ou Navidrome)
+     et compter les fichiers touchés ; phase 2 seulement pour les fonctions qui ont déjà deux sources (hyperviseur, lecture,
+     filtrage DNS, compteurs et calendrier), avec un test avant/après sur données factices, horloge figée ; les défauts
+     croisés en route (seuils lus sur le premier desk, tuile trouvée par sous-chaîne) dans des commits à part ; le guide
+     en dernier, court.
   7. **i18n en amont.** Le serveur envoie des données brutes (nombres, codes d'état, horodatages), le navigateur les met en
      forme : textes et pluriels faits côté serveur (`alerts.js`), `'fr-FR'` en dur, heure du journal. Gravités du YAML en
      anglais (`critical | warning | info`), les mots français toujours acceptés. `TZ` dans le `docker-compose.yml` fourni.

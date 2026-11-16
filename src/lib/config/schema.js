@@ -1,6 +1,8 @@
 import { MAX_DONE_COUNT, SOURCE_NAME } from '#lib/config/instances.js';
 import { LENSES, LINK_KINDS, NODE_KINDS } from '#lib/providers/graph.js';
 import * as v from 'valibot';
+import { Http, Severity } from '#lib/sources/common.js';
+import { SOURCES } from '#lib/sources/index.js';
 import { CHOICES, RANGES } from '#lib/theme/appearance.js';
 import { isWallpaperName } from '#lib/theme/wallpaper.js';
 import { TAB_TYPES, WIDGET_TYPES } from '#lib/widgets/types.js';
@@ -10,13 +12,6 @@ import { OUTSIDE_EXTRAS, parseRange } from '#lib/zones.js';
 const range = (/** @type {string} */ key) =>
 	v.pipe(v.number(), v.minValue(RANGES[key][0]), v.maxValue(RANGES[key][1]));
 const choice = (/** @type {string} */ key) => v.picklist(CHOICES[key]);
-const Severity = v.optional(v.picklist(['critique', 'alerte', 'info']));
-// `v.url()` accepte « hote:8006 » (le schéma serait « hote: ») : on exige http ou https.
-const Http = v.pipe(
-	v.string(),
-	v.url(),
-	v.regex(/^https?:\/\//i, 'attendu une adresse qui commence par http:// ou https://')
-);
 
 const Appearance = v.partial(
 	v.strictObject({
@@ -71,31 +66,11 @@ const Appearance = v.partial(
 	})
 );
 
-const Proxmox = v.object({
-	url: Http,
-	node: v.pipe(v.string(), v.nonEmpty()),
-	token: v.pipe(v.string(), v.nonEmpty()),
-	insecure: v.optional(v.boolean(), false),
-	href: v.optional(Http),
-	// Volumes à afficher, tous par défaut.
-	storages: v.optional(v.array(v.string())),
-	severity: Severity
-});
-
-const Secret = v.pipe(v.string(), v.nonEmpty());
 /** Une adresse ou une plage, IPv4 ou IPv6 : `192.168.1.0/24`, `fd00::/8`, `192.168.1.42`. */
 const AddressRange = v.pipe(
 	v.string(),
 	v.check((text) => parseRange(text) !== null, 'attendu une adresse ou une plage, ex. 192.168.1.0/24')
 );
-const KeyedService = v.object({ url: Http, key: Secret, href: v.optional(Http), severity: Severity });
-const LoginService = v.object({
-	url: Http,
-	login: Secret,
-	href: v.optional(Http),
-	severity: Severity
-});
-
 const Service = v.object({
 	name: v.pipe(v.string(), v.nonEmpty()),
 	mono: v.optional(v.string()),
@@ -273,7 +248,6 @@ const Layout = v.pipe(
 	checkLayout
 );
 
-/** Les services que Preemdesk sait lire, et ce que chacun demande. */
 const DoneCount = v.pipe(
 	v.number(),
 	v.integer(),
@@ -281,62 +255,8 @@ const DoneCount = v.pipe(
 	v.maxValue(MAX_DONE_COUNT, `au plus ${MAX_DONE_COUNT}`)
 );
 
-const PROVIDER_SCHEMAS = {
-	proxmox: Proxmox,
-	// Unraid 7.2 et plus : son API GraphQL, avec une clé au rôle Viewer.
-	unraid: v.object({
-		url: Http,
-		key: Secret,
-		insecure: v.optional(v.boolean(), false),
-		href: v.optional(Http),
-		severity: Severity
-	}),
-	sensors: v.object({ url: Http }),
-	sonarr: KeyedService,
-	radarr: KeyedService,
-	overseerr: KeyedService,
-	audiobookshelf: KeyedService,
-	tautulli: KeyedService,
-	jellyfin: KeyedService,
-	qbittorrent: v.object({
-		...LoginService.entries,
-		// Catégories écartées de la liste des terminés (les doublons de cross-seed, par exemple).
-		hideCategories: v.optional(v.array(v.string())),
-		// Combien de derniers terminés montre la carte.
-		doneCount: v.optional(DoneCount)
-	}),
-	adguard: LoginService,
-	// `key` : le mot de passe d'application de Pi-hole.
-	pihole: KeyedService,
-	cloudflare: v.object({
-		account: Secret,
-		tunnel: Secret,
-		key: Secret,
-		href: v.optional(Http),
-		severity: Severity
-	}),
-	portainer: v.object({
-		url: Http,
-		key: Secret,
-		insecure: v.optional(v.boolean(), false),
-		ignore: v.optional(v.array(v.string())),
-		href: v.optional(Http),
-		severity: Severity
-	}),
-	frigate: v.object({ url: Http, href: v.optional(Http), severity: Severity }),
-	// Point de métriques de Caddy, jamais son API d'administration.
-	caddy: v.object({ url: Http }),
-	// Un serveur NUT (onduleurs) : `hote` ou `hote:port`, 3493 par défaut. Lire ne demande aucun identifiant.
-	nut: v.object({
-		host: v.pipe(
-			v.string(),
-			v.regex(/^(\[[^\]]+\]|[^:\s/]+)(:\d{1,5})?$/, 'attendu un hôte, ou hôte:port, sans http://')
-		),
-		ups: v.optional(v.pipe(v.string(), v.nonEmpty())),
-		href: v.optional(Http),
-		severity: Severity
-	})
-};
+/** La forme de chaque source, tirée de sa fiche (src/lib/sources). */
+const PROVIDER_SCHEMAS = Object.fromEntries(SOURCES.map((source) => [source.id, source.schema]));
 
 /** Sous le nom d'un service, `kind` est facultatif et ne peut être que lui. */
 const NAMED_PROVIDERS = Object.fromEntries(

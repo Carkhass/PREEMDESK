@@ -1,4 +1,5 @@
 import { DEFAULTS } from '#lib/theme/appearance.js';
+import { SOURCES } from '#lib/sources/index.js';
 import { ConfigSchema } from './schema.js';
 
 /**
@@ -83,41 +84,6 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		"Adresse qu'ouvre le titre de la carte de cette source, si elle diffère de celle qu'appelle le serveur (nom public, port de l'interface). Absente : url.",
 	'providers.*.severity':
 		'Gravité des alertes de cette source : critique (onglet ALERTE), alerte (carte Alertes) ou info (journal).',
-	'providers.proxmox': 'Nœud, invités, stockage et charge. Un jeton en lecture seule suffit (rôle PVEAuditor).',
-	'providers.proxmox.node': 'Nom du nœud Proxmox à afficher.',
-	'providers.proxmox.token': 'Jeton au format utilisateur@pam!nom=valeur, en référence ${PVE_TOKEN} vers .env.',
-	'providers.qbittorrent.hideCategories':
-		"Catégories écartées de la liste des terminés de la carte Téléchargements, par exemple celle de cross-seed. Réglable depuis la carte. Absente : toutes.",
-	'providers.qbittorrent.doneCount':
-		'Combien de derniers terminés montre la carte Téléchargements, de 1 à 20. Réglable depuis la carte. 5 par défaut.',
-	'providers.proxmox.storages': 'Volumes à afficher dans la carte Stockage. Absent : tous.',
-	'providers.unraid':
-		'NAS et hyperviseur Unraid (7.2 et plus) : array, disques, VM et conteneurs. key : une clé au rôle Viewer.',
-	'providers.sensors': 'Températures du CPU et des disques, par Node Exporter (voir docs/sondes.md).',
-	'providers.sensors.url': 'Adresse des métriques de Node Exporter, en /metrics.',
-	'providers.sonarr': 'Séries, sorties et calendrier.',
-	'providers.radarr': 'Films, sorties et calendrier.',
-	'providers.overseerr': 'Requêtes en attente.',
-	'providers.audiobookshelf': 'Livres audio.',
-	'providers.tautulli': 'Flux Plex en cours et historique.',
-	'providers.jellyfin':
-		"Flux Jellyfin en cours et derniers vus, réunis avec ceux de Plex dans la carte de lecture. Clé d'API : Tableau de bord › Clés API.",
-	'providers.qbittorrent': 'Torrents, et ceux qui sont bloqués.',
-	'providers.adguard': 'Requêtes DNS et blocages.',
-	'providers.pihole':
-		"Requêtes DNS et blocages de Pi-hole 6, additionnés à ceux d'AdGuard. key : un mot de passe d'application (Réglages › API).",
-	'providers.cloudflare': 'État du tunnel et de ses routes. Un jeton en lecture seule suffit.',
-	'providers.cloudflare.account': 'Identifiant du compte Cloudflare, en référence vers .env.',
-	'providers.cloudflare.tunnel': 'Identifiant du tunnel, en référence vers .env.',
-	'providers.portainer': 'Conteneurs Docker et leurs débits.',
-	'providers.portainer.ignore': "Conteneurs à ignorer : ceux qu'on arrête exprès.",
-	'providers.frigate': 'Caméras et détections. Les images passent par Preemdesk, jamais en direct.',
-	'providers.caddy': "Débits par service. Son point de métriques (option per_host), jamais son API d'administration.",
-	'providers.caddy.url': 'Adresse des métriques de Caddy, en /metrics.',
-	'providers.nut':
-		"Onduleurs, par un serveur NUT (Synology, QNAP, TrueNAS, OPNsense, paquet nut de Debian ou Proxmox). Coupure et batterie faible : alertes critiques.",
-	'providers.nut.host': 'Le serveur NUT : hôte, ou hôte:port (3493 par défaut), sans http://. Aucun identifiant.',
-	'providers.nut.ups': 'Le nom de l’onduleur dans NUT, que donne upsc -l tapé sur la machine où NUT est installé. Absent : tous ceux du serveur.',
 
 
 	zones:
@@ -230,6 +196,13 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.widgets.*.options.machines':
 		'Ressources : les machines de la carte, une ligne de courbes chacune, dans cet ordre. Le nœud d’une source Proxmox par son nom (proxmox), un de ses invités par source/numéro (proxmox/101), une source Unraid par son nom (unraid), sans pression i/o. Unraid ne garde pas d’historique : Preemdesk le relève chaque minute dans history/, à côté de la config, et l’a d’autant plus long qu’il tourne depuis longtemps. Absent : le nœud de la première source Proxmox, sinon Unraid. 30 au plus. Se règle depuis la carte, hors du mode édition (le nom de la machine ▾).'
 });
+
+// Les clés propres à chaque source viennent de sa fiche : `''` décrit la source elle-même.
+for (const source of SOURCES) {
+	for (const [key, text] of Object.entries(source.docs)) {
+		DOCS[key ? `providers.${source.id}.${key}` : `providers.${source.id}`] = text;
+	}
+}
 
 /**
  * Le chemin tel que l'écrit DOCS : chaque disposition de `layouts` devient `layout`.

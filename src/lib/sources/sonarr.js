@@ -1,0 +1,16 @@
+import { KeyedService, urlAndKey } from './common.js';
+
+/** @type {import('./common.js').Source} */
+export default {
+	id: 'sonarr',
+	name: 'Sonarr',
+	group: 'Médias',
+	help: 'Séries et sorties.',
+	fields: urlAndKey('SONARR_KEY'),
+	schema: KeyedService,
+	docs: { '': 'Séries, sorties et calendrier.' },
+	probe: (values) => ({
+		url: `${values.url}/api/v3/system/status`,
+		headers: { 'X-Api-Key': values.key }
+	})
+};

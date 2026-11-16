@@ -1,0 +1,17 @@
+import { jellyfinHeaders } from '#lib/providers/jellyfin.js';
+import { KeyedService, urlAndKey } from './common.js';
+
+/** @type {import('./common.js').Source} */
+export default {
+	id: 'jellyfin',
+	name: 'Jellyfin',
+	group: 'Médias',
+	help: "Flux en cours et derniers vus, avec ceux de Plex dans la même carte. Une clé d'API : Tableau de bord › Clés API.",
+	fields: urlAndKey('JELLYFIN_KEY'),
+	schema: KeyedService,
+	docs: {
+		'': "Flux Jellyfin en cours et derniers vus, réunis avec ceux de Plex dans la carte de lecture. Clé d'API : Tableau de bord › Clés API."
+	},
+	severity: 'alerte',
+	probe: (values) => ({ url: `${values.url}/System/Info`, headers: jellyfinHeaders(values.key) })
+};

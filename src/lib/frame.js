@@ -1,11 +1,12 @@
 import { openAddress } from '#lib/config/instances.js';
+import { SOURCES } from '#lib/sources/index.js';
 
 /**
  * Les services dont l'interface plante dans une page d'une autre origine, quels que soient les en-têtes du
  * reverse proxy : qBittorrent 5 lit `window.parent.qBittorrent` au démarrage, et reste vide, sans torrents.
  * Leurs liens s'ouvrent dans un onglet.
  */
-const UNFRAMEABLE_KINDS = ['qbittorrent'];
+const UNFRAMEABLE_KINDS = SOURCES.filter((source) => source.frame === false).map(({ id }) => id);
 
 /**
  * Un lien de service peut-il s'ouvrir dans la page ? Un navigateur ne dit pas à une page si une iframe

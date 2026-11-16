@@ -1,24 +1,15 @@
 import { upsAlerts } from './nut.js';
+import { SOURCES } from '#lib/sources/index.js';
 
 const DEFAULT_DISK_PERCENT = 90;
 const DEFAULT_DISK_CRITICAL_PERCENT = 97;
 /** Une panne ne compte qu'après ce délai : une réponse perdue ne déclenche pas d'alarme. */
 const CONFIRM_MS = 20000;
 
-/** Gravité par défaut de chaque source. Le tag `severity` de la config la remplace. */
-const DEFAULT_SEVERITY = {
-	proxmox: 'critique',
-	unraid: 'critique',
-	portainer: 'critique',
-	cloudflare: 'critique',
-	adguard: 'alerte',
-	pihole: 'alerte',
-	qbittorrent: 'alerte',
-	frigate: 'alerte',
-	tautulli: 'alerte',
-	jellyfin: 'alerte',
-	nut: 'alerte'
-};
+/** Gravité par défaut de chaque source, tirée de sa fiche. Le tag `severity` de la config la remplace. */
+const DEFAULT_SEVERITY = Object.fromEntries(
+	SOURCES.filter((source) => source.severity).map((source) => [source.id, source.severity])
+);
 
 /**
  * @typedef {'critique' | 'alerte' | 'info'} Severity

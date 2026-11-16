@@ -1,5 +1,6 @@
 import { isIP } from 'node:net';
 import { providerInstances } from '#lib/config/instances.js';
+import { SOURCES } from '#lib/sources/index.js';
 
 /**
  * Les machines que Preemdesk connaît déjà, proposées sous le shell : un clic colle la commande, sans
@@ -7,12 +8,12 @@ import { providerInstances } from '#lib/config/instances.js';
  * `~/.ssh/config`), puis la lance.
  */
 
-/** Les services qui désignent une machine où l'on peut se connecter : leur hôte, et ce qu'il est. */
-const MACHINE_KINDS = /** @type {Record<string, string>} */ ({
-	proxmox: 'nœud Proxmox',
-	portainer: 'hôte Docker',
-	unraid: 'Unraid'
-});
+/** Les services qui désignent une machine où l'on peut se connecter (`machine` dans leur fiche). */
+const MACHINE_KINDS = /** @type {Record<string, string>} */ (
+	Object.fromEntries(
+		SOURCES.filter((source) => source.machine).map((source) => [source.id, source.machine])
+	)
+);
 
 /**
  * L'hôte d'une adresse, sans crochets IPv6 ; `null` si elle n'en a pas.

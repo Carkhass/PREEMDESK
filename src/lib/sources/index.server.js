@@ -1,0 +1,14 @@
+/**
+ * Ce que certaines sources font seulement côté serveur, à côté de leur fiche : un test qui ne passe
+ * pas par HTTP (`probe`), ou un ménage après le test (`afterProbe`).
+ */
+import * as nut from './nut.server.js';
+import * as pihole from './pihole.server.js';
+
+/**
+ * @type {Record<string, {
+ *   probe?: (values: Record<string, unknown>, readError: (error: unknown) => string) => Promise<{ ok: boolean, message: string }>,
+ *   afterProbe?: (values: Record<string, unknown>, body: string, timeoutMs: number) => Promise<void>
+ * }>}
+ */
+export const SERVER_PARTS = { nut, pihole };

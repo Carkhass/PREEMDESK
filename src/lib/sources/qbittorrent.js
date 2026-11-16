@@ -1,0 +1,66 @@
+import * as v from 'valibot';
+import { MAX_DONE_COUNT } from '#lib/config/instances.js';
+import { splitLogin } from '#lib/providers/json.js';
+import { LOGIN_HELP, LoginService, OPEN_FIELD } from './common.js';
+
+/** @type {import('./common.js').Source} */
+export default {
+	id: 'qbittorrent',
+	name: 'qBittorrent',
+	group: 'Médias',
+	help: 'Torrents, et ceux qui sont bloqués.',
+	fields: [
+		{
+			key: 'hideCategories',
+			label: 'Catégories masquées des terminés',
+			kind: 'list',
+			help: 'Se règle aussi depuis la carte Téléchargements.'
+		},
+		{ key: 'url', label: 'Adresse', kind: 'url', required: true },
+		{
+			key: 'login',
+			label: 'Identifiants',
+			kind: 'secret',
+			required: true,
+			env: 'QBITTORRENT_LOGIN',
+			help: LOGIN_HELP
+		},
+		OPEN_FIELD
+	],
+	schema: v.object({
+		...LoginService.entries,
+		// Catégories écartées de la liste des terminés (les doublons de cross-seed, par exemple).
+		hideCategories: v.optional(v.array(v.string())),
+		// Combien de derniers terminés montre la carte.
+		doneCount: v.optional(
+			v.pipe(
+				v.number(),
+				v.integer(),
+				v.minValue(1),
+				v.maxValue(MAX_DONE_COUNT, `au plus ${MAX_DONE_COUNT}`)
+			)
+		)
+	}),
+	docs: {
+		'': 'Torrents, et ceux qui sont bloqués.',
+		hideCategories:
+			'Catégories écartées de la liste des terminés de la carte Téléchargements, par exemple celle de cross-seed. Réglable depuis la carte. Absente : toutes.',
+		doneCount:
+			'Combien de derniers terminés montre la carte Téléchargements, de 1 à 20. Réglable depuis la carte. 5 par défaut.'
+	},
+	severity: 'alerte',
+	probe: (values) => {
+		const { user, password } = splitLogin(values.login);
+		return {
+			url: `${values.url}/api/v2/auth/login`,
+			method: 'POST',
+			headers: { 'Content-Type': 'application/x-www-form-urlencoded', Referer: values.url },
+			body: new URLSearchParams({ username: user, password }).toString()
+		};
+	},
+	// qBittorrent répond 200 même à un mauvais mot de passe.
+	accept: (body) =>
+		body.trim().startsWith('Ok') ? null : { ok: false, message: 'identifiants refusés' },
+	// Son interface refuse de s'afficher dans le cadre d'une autre page.
+	frame: false
+};

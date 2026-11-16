@@ -17,27 +17,6 @@ export const MAX_DONE_COUNT = 20;
 /** Nom d'une source : celui qu'on écrit dans `sources`, et dans les clés de données. */
 export const SOURCE_NAME = /^[a-z0-9][a-z0-9-]{0,31}$/;
 
-/** Services que Preemdesk sait lire. */
-export const KINDS = /** @type {const} */ ([
-	'proxmox',
-	'unraid',
-	'sensors',
-	'sonarr',
-	'radarr',
-	'overseerr',
-	'audiobookshelf',
-	'tautulli',
-	'jellyfin',
-	'qbittorrent',
-	'adguard',
-	'pihole',
-	'cloudflare',
-	'portainer',
-	'frigate',
-	'caddy',
-	'nut'
-]);
-
 /**
  * Les services qui alimentent chaque carte, et combien d'entre eux elle affiche à la fois.
  * `one` : une seule source (un hyperviseur par carte). `many` : une source par service listé.
