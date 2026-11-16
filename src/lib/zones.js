@@ -6,15 +6,14 @@
  */
 
 /**
- * Le réseau local par défaut : les plages privées, la boucle locale, et celle des VPN maillés
- * (Tailscale, 100.64.0.0/10), qui relient ses propres appareils.
+ * Le réseau local par défaut : les plages privées et la boucle locale. Pas 100.64.0.0/10 : Tailscale
+ * l'utilise, mais aussi les opérateurs (CGNAT) et d'autres VPN ; on l'ajoute soi-même à `zones.lan`.
  */
 export const DEFAULT_LAN = [
 	'10.0.0.0/8',
 	'172.16.0.0/12',
 	'192.168.0.0/16',
 	'127.0.0.0/8',
-	'100.64.0.0/10',
 	'::1/128',
 	'fc00::/7',
 	'fe80::/10'
@@ -129,24 +128,50 @@ const lastForwarded = (header) =>
 		.at(-1);
 
 /**
- * La zone d'une visite.
+ * La zone d'une visite, et pourquoi.
  * - Passée par Cloudflare (tunnel ou proxy, qui ajoute `cf-connecting-ip`) : extérieure, toujours.
  * - Sinon, l'adresse du visiteur : celle que transmet un proxy (`X-Forwarded-For`, si la connexion
  *   vient de `proxies`), ou celle de la connexion. Dans `lan` : locale ; ailleurs, ou illisible :
  *   extérieure.
+ * - `strict` (proxies déclarés) : une connexion d'un proxy sans `X-Forwarded-For` est extérieure.
+ *   Sans lui, impossible de distinguer un proxy muet d'un voisin du réseau local.
  * @param {{
  *   peer: string | null | undefined,
  *   header: (name: string) => string | null | undefined,
  *   lan?: string[],
- *   proxies?: string[]
+ *   proxies?: string[],
+ *   strict?: boolean
  * }} visit
+ * @returns {{ zone: Zone, reason: 'cloudflare' | 'unreadable' | 'silent-proxy' | 'lan' | 'outside-lan', address: string | null, proxied: boolean }}
+ */
+export function explainVisit({
+	peer,
+	header,
+	lan = DEFAULT_LAN,
+	proxies = DEFAULT_LAN,
+	strict = false
+}) {
+	const direct = parseAddress(peer);
+	const forwarded =
+		direct && inRanges(direct, proxies) ? lastForwarded(header('x-forwarded-for')) : undefined;
+	const address = forwarded ?? (direct ? String(peer) : null);
+	const proxied = forwarded !== undefined;
+	const visitor = forwarded ? parseAddress(forwarded) : direct;
+	/** @param {Zone} zone @param {any} reason */
+	const result = (zone, reason) => ({ zone, reason, address, proxied });
+	if (header('cf-connecting-ip') || header('cf-ray')) return result('outside', 'cloudflare');
+	if (!visitor) return result('outside', 'unreadable');
+	if (strict && !proxied && direct && inRanges(direct, proxies))
+		return result('outside', 'silent-proxy');
+	return inRanges(visitor, lan) ? result('lan', 'lan') : result('outside', 'outside-lan');
+}
+
+/**
+ * La zone d'une visite (voir `explainVisit`).
+ * @param {Parameters<typeof explainVisit>[0]} visit
  * @returns {Zone}
  */
-export function zoneOf({ peer, header, lan = DEFAULT_LAN, proxies = DEFAULT_LAN }) {
-	if (header('cf-connecting-ip') || header('cf-ray')) return 'outside';
-	const visitor = visitorOf({ peer, header, proxies });
-	return visitor && inRanges(visitor, lan) ? 'lan' : 'outside';
-}
+export const zoneOf = (visit) => explainVisit(visit).zone;
 
 /**
  * La clé d'une adresse pour le frein des mots de passe. En IPv6, un visiteur dispose de tout son /64 :
@@ -183,3 +208,15 @@ export function visitorOf({ peer, header, proxies = DEFAULT_LAN }) {
  */
 export const zoneAllows = (zones, extra, zone) =>
 	zone === 'lan' || (Array.isArray(zones?.outside) && zones.outside.includes(extra));
+
+/**
+ * La ligne des zones écrite au démarrage : ce qui est local, et de qui `X-Forwarded-For` est cru.
+ * @param {any} zones
+ */
+export function zonesSummary(zones) {
+	const lan = zones?.lan ? zones.lan.join(', ') : 'plages privées (défaut)';
+	const proxies = zones?.proxies
+		? `proxies ${zones.proxies.join(', ')}, une connexion d'eux sans X-Forwarded-For est extérieure`
+		: 'proxies non déclarés : X-Forwarded-For cru de tout le réseau local';
+	return `zones : réseau local ${lan} ; ${proxies}`;
+}

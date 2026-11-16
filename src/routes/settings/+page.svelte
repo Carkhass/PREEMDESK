@@ -13,6 +13,15 @@
 
 	let { data } = $props();
 
+	/** Pourquoi la visite est locale ou extérieure, en clair. */
+	const REASONS = {
+		cloudflare: 'passée par Cloudflare, donc extérieure',
+		unreadable: 'adresse illisible, donc extérieure',
+		'silent-proxy': 'venue d’un proxy déclaré sans X-Forwarded-For, donc extérieure',
+		lan: 'dans zones.lan',
+		'outside-lan': 'hors de zones.lan'
+	};
+
 	const rootStyle = $derived(
 		`${themeVars(data.appearance.theme)};${cardVars(data.appearance)};--glow:${data.appearance.glowLevel / 100}`
 	);
@@ -142,6 +151,19 @@
 					Cette page manipule tes clés d'API : elle ne s'ouvre que depuis ton réseau local. De
 					l'extérieur, Preemdesk reste un affichage.
 				</p>
+				{#if data.visit.preview}
+					<p class="text">
+						C'est un aperçu : <a href="/settings?zone=lan" data-sveltekit-reload>?zone=lan</a> revient
+						à la zone détectée.
+					</p>
+				{:else if data.visit.reason === 'outside-lan'}
+					<p class="text">
+						Si cette adresse est l'un de tes appareils (Tailscale, un autre VPN, un second réseau),
+						ajoute sa plage à <code>zones.lan</code> dans le YAML, puis recharge la page :
+					</p>
+					<pre class="code font-mono">zones:
+  lan: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 127.0.0.0/8, "::1/128", "fc00::/7", "fe80::/10", 100.64.0.0/10]</pre>
+				{/if}
 			</Panel>
 		{:else if data.state === 'readonly'}
 			<Panel tag="LECTURE SEULE">
@@ -350,6 +372,15 @@
 				{/if}
 			{/if}
 		{/if}
+		<p class="visit cw-label">
+			Ta visite : <span class="font-mono">{data.visit.address ?? 'adresse inconnue'}</span>{data
+				.visit.proxied
+				? ', transmise par le proxy'
+				: ''}, {data.visit.preview ? 'aperçu ?zone=outside' : REASONS[data.visit.reason]} · zone {data
+				.visit.zone === 'lan'
+				? 'locale'
+				: 'extérieure'}
+		</p>
 	</div>
 </div>
 
@@ -400,6 +431,10 @@
 		margin: 0;
 		color: var(--color-ink);
 		font-size: 0.95rem;
+	}
+	.visit {
+		margin: 0;
+		overflow-wrap: anywhere;
 	}
 	.text {
 		margin: 0;

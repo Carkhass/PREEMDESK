@@ -109,10 +109,16 @@ providers:
 # des caméras ni notes, sauf si `outside` les nomme. Dans le doute, une visite est extérieure. Tout est
 # facultatif. ?zone=outside montre la page comme l'extérieur la voit, ?zone=lan revient. Exposé, Preemdesk
 # reste derrière une authentification (Cloudflare Access) : les zones ne remplacent pas un mot de passe.
+# La page de réglages montre l'adresse vue et la zone jugée, de l'extérieur aussi ; le démarrage l'écrit au journal.
 # zones:
-#   lan: [192.168.1.0/24]      # défaut : les plages privées et les VPN maillés (100.64.0.0/10)
-#   proxies: [172.16.0.0/12]   # défaut : les plages privées ; ceux dont l'en-tête X-Forwarded-For est cru
+#   lan: [192.168.1.0/24]      # remplace le défaut : les plages privées et la boucle locale
+#   proxies: [172.16.0.0/12]   # défaut : les plages privées ; ceux dont l'en-tête X-Forwarded-For est cru.
+#                              # Déclarés, une connexion de l'un d'eux sans cet en-tête est extérieure
+#                              # (Docker Desktop, Docker rootless : tout semble venir d'une passerelle locale).
 #   outside: [cameras]         # défaut : rien ; cameras, notes
+# Tailscale (100.64.0.0/10, partagée avec d'autres réseaux) n'est pas local par défaut. Pour l'y mettre :
+# zones:
+#   lan: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 127.0.0.0/8, "::1/128", "fc00::/7", "fe80::/10", 100.64.0.0/10]
 
 # `metric` ajoute une mesure à la carte d'un service : radarr.wanted, radarr.movies, sonarr.wanted,
 # sonarr.series, overseerr.pending, overseerr.total, audiobookshelf.books, qbittorrent.torrents,

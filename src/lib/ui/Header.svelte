@@ -581,10 +581,11 @@
 					{logo}
 				</h1>
 				<p class="version cw-label m-0 mt-1">
-					v{version} · <span class="text-acc">{host}</span> · netrunner: choom{#if outside}{' · '}<span
+					v{version} · <span class="text-acc">{host}</span> · netrunner: choom{#if outside}{' · '}<a
 							class="outside"
-							title="Visite de l'extérieur : un affichage, sans terminal, réglages ni écriture"
-							>extérieur</span
+							href="/settings"
+							title="Visite de l'extérieur : un affichage, sans terminal, réglages ni écriture. Pourquoi ?"
+							>extérieur</a
 						>{/if}
 				</p>
 			</div>
@@ -1137,5 +1138,7 @@
 	/* Vu de l'extérieur : un rappel discret que la page n'est qu'un affichage. */
 	.outside {
 		color: var(--sec);
+		text-decoration: underline dotted;
+		text-underline-offset: 0.2em;
 	}
 </style>

@@ -123,9 +123,9 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	zones:
 		'D’où vient une visite. Du réseau local, tout est permis ; de l’extérieur (Cloudflare, ou une adresse hors du réseau local), Preemdesk n’est qu’un affichage : ni terminal, ni réglages, ni écriture. Dans le doute, une visite est extérieure. ?zone=outside montre la page comme l’extérieur la voit, ?zone=lan revient.',
 	'zones.lan':
-		'Les adresses du réseau local, en plages (192.168.1.0/24). Défaut : les plages privées, la boucle locale et celle des VPN maillés (100.64.0.0/10). À restreindre pour laisser dehors un réseau d’invités.',
+		'Les adresses du réseau local, en plages (192.168.1.0/24). Remplace le défaut : les plages privées et la boucle locale. Tailscale (100.64.0.0/10) n’en fait pas partie, car d’autres réseaux utilisent cette plage : ajoute-la, avec le reste du défaut, si tu l’utilises. À restreindre pour laisser dehors un réseau d’invités. La page de réglages montre l’adresse vue et la zone, de l’extérieur aussi.',
 	'zones.proxies':
-		'Les proxys dont l’en-tête X-Forwarded-For est cru (Caddy, dans son réseau Docker). Défaut : les plages privées. Un visiteur qui se connecte sans eux est jugé sur sa propre adresse.',
+		'Les proxys dont l’en-tête X-Forwarded-For est cru (Caddy, dans son réseau Docker). Défaut : les plages privées. Un visiteur qui se connecte sans eux est jugé sur sa propre adresse. Déclarés, une connexion de l’un d’eux sans cet en-tête devient extérieure : utile derrière Docker Desktop ou Docker rootless, où tout semble venir d’une passerelle locale.',
 	'zones.outside':
 		'Ce que l’extérieur voit en plus de l’affichage : cameras (les images des caméras), notes. Défaut : rien.',
 

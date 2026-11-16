@@ -6,6 +6,8 @@ declare global {
 			zone: 'lan' | 'outside';
 			/** L'adresse du visiteur, en clé : le frein des mots de passe compte par elle. */
 			visitor: string;
+			/** Comment la zone a été jugée : affichée par la page de réglages, de l'extérieur aussi. */
+			visit: ReturnType<typeof import('./lib/zones.server.js').visitZone>;
 		}
 	}
 }

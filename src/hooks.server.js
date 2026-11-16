@@ -4,6 +4,7 @@ import { untrustedOrigins } from '#lib/frame.server.js';
 import { startHistory } from '#lib/providers/index.server.js';
 import { handleUpgrade } from '#lib/terminal/socket.server.js';
 import { PREVIEW_COOKIE, allowedIn, visitZone, visitorKey } from '#lib/zones.server.js';
+import { zonesSummary } from '#lib/zones.js';
 
 /**
  * Au démarrage du serveur : le relevé de fond des historiques commence tout de suite, sans attendre
@@ -24,6 +25,11 @@ export async function init() {
 		);
 	}
 	try {
+		console.log(`[preemdesk] ${zonesSummary(getConfig().config.zones)}`);
+	} catch {
+		// Une config illisible le dit déjà elle-même.
+	}
+	try {
 		untrustedOrigins(frameOrigins(getConfig().config)).catch(() => {});
 	} catch {
 		// La page refera la vérification.
@@ -31,7 +37,11 @@ export async function init() {
 }
 
 /** Fermés à l'extérieur, quoi qu'il arrive : les clés d'API et le shell. */
-const CLOSED_OUTSIDE = [/^\/api\/settings(\/|$)/, /^\/api\/terminal(\/|$)/];
+const CLOSED_OUTSIDE = [
+	/^\/api\/settings(\/|$)/,
+	/^\/api\/terminal(\/|$)/,
+	/^\/api\/topology(\/|$)/
+];
 const READING = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**
@@ -59,11 +69,12 @@ async function route({ event, resolve }) {
 		peer,
 		header: (name) => event.request.headers.get(name)
 	});
-	event.locals.zone = visitZone({
+	event.locals.visit = visitZone({
 		peer,
 		header: (name) => event.request.headers.get(name),
 		preview: previewing ? 'outside' : null
 	});
+	event.locals.zone = event.locals.visit.zone;
 
 	if (event.locals.zone === 'outside') {
 		const { pathname } = event.url;

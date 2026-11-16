@@ -245,18 +245,17 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
      gravité ; une alerte retrouve sa tuile par `metric`, puis par le nom (`tileOf`, `alerts.js`). Les seuils
      (`stalledTorrentDays`, disques) vivent dans la section `alerts:`, la carte Alertes lue en repli.
   5. **Sécurité, avant publication.**
-     - Zones : derrière un proxy sans `X-Forwarded-For`, Docker Desktop ou rootless, un visiteur extérieur passe pour
-       local. Refuser le LAN à une connexion venue d'un proxy sans cet en-tête, montrer la zone détectée dans les réglages,
-       l'écrire au démarrage ; `100.64.0.0/10` (Tailscale) à reconsidérer comme local par défaut.
+     - Fait : zones. `100.64.0.0/10` (Tailscale, CGNAT) n'est plus local par défaut ; `zones.proxies` déclarés, une
+       connexion de l'un d'eux sans `X-Forwarded-For` est extérieure (`explainVisit`) ; `/settings` montre l'adresse vue
+       et la règle, de l'extérieur aussi (le mot « extérieur » de l'en-tête y mène) ; le démarrage l'écrit au journal.
      - Fait : en-têtes globaux (`hooks.server.js` : `frame-ancestors 'self'`, `Referrer-Policy: same-origin`, `nosniff`) ;
        affiches relayées en `image/*` seulement, clé Tautulli encodée ; contrôle d'origine en un seul endroit
        (`checkOrigin`, `sameOrigin` : `Origin: null` refusé, `/api/alerts/see` couvert). Reste : une CSP complète.
      - Fait : échéance totale des réponses amont (4 fois le délai d'inactivité, `http.server.js`), plafond de 32 Mo ;
        frein aux mots de passe par adresse (`visitorOf`, un /64 en IPv6), 5 essais puis 1 min doublée à chaque échec,
        1 h au plus.
-     - De l'extérieur, les caméras ne disent plus rien : ni image, ni légende (« person · <caméra> »), ni ligne de détection
-       dans le journal, sauf `zones.outside`. Fermer ou réduire `/api/topology` et `/api/stream` (le journal porte les
-       déverrouillages du terminal) ; vérifier que `/settings` n'y montre que la page fermée.
+     - Fait : de l'extérieur, les caméras ne disent plus rien (ni image, ni légende, ni ligne `[frigate]`), le journal perd
+       les lignes `[terminal]` (`screenLines`), `/api/topology` est fermé, `/settings` ne montre que la page fermée.
   6. **Un module par source**, avant d'ouvrir le catalogue : `build()` connaît chaque service par son nom, et ajouter
      une source touche huit fichiers. Chacune déclarera ses champs, son test, ses gravités et ce qu'elle fournit par fonction
      (hyperviseur, lecture en cours…), assemblées par une boucle ; puis un guide « écrire une source ».

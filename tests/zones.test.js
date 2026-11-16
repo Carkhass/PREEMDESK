@@ -7,15 +7,24 @@ import { join } from 'node:path';
 process.env.PREEMDESK_CONFIG = join(tmpdir(), 'preemdesk-test-absent.yaml');
 process.env.PREEMDESK_ENV = join(tmpdir(), 'preemdesk-test-absent.env');
 
-const { DEFAULT_LAN, inRanges, parseAddress, parseRange, zoneAllows, zoneOf } =
-	await import('#lib/zones.js');
+const {
+	DEFAULT_LAN,
+	explainVisit,
+	inRanges,
+	parseAddress,
+	parseRange,
+	zoneAllows,
+	zoneOf,
+	zonesSummary
+} = await import('#lib/zones.js');
+const { screenLines, screenWidget } = await import('#lib/zones.server.js');
 const { handle } = await import('../src/hooks.server.js');
 const { parseConfigText } = await import('#lib/config/parse.js');
 
 /**
  * @param {string | null} peer
  * @param {Record<string, string>} [headers]
- * @param {{ lan?: string[], proxies?: string[] }} [ranges]
+ * @param {{ lan?: string[], proxies?: string[], strict?: boolean }} [ranges]
  */
 const zone = (peer, headers = {}, ranges = {}) =>
 	zoneOf({ peer, header: (name) => headers[name] ?? null, ...ranges });
@@ -58,8 +67,70 @@ test('zones : d’où vient une visite', () => {
 	// Illisible : dehors.
 	assert.equal(zone(null), 'outside');
 	assert.equal(zone('172.18.0.5', { 'x-forwarded-for': 'n/importe quoi' }), 'outside');
-	// Un VPN maillé (Tailscale) relie ses propres appareils.
-	assert.equal(zone('100.101.102.103'), 'lan');
+	// La plage de Tailscale sert aussi aux opérateurs (CGNAT) : dehors, sauf si zones.lan la nomme.
+	assert.equal(zone('100.101.102.103'), 'outside');
+	assert.equal(zone('100.101.102.103', {}, { lan: [...DEFAULT_LAN, '100.64.0.0/10'] }), 'lan');
+});
+
+test('zones : un proxy déclaré qui se tait ne fait pas passer l’extérieur pour local', () => {
+	const strict = { proxies: ['172.18.0.5'], strict: true };
+	const visit = (
+		/** @type {Record<string, string>} */ headers,
+		/** @type {any} */ ranges = strict
+	) => explainVisit({ peer: '172.18.0.5', header: (name) => headers[name] ?? null, ...ranges });
+	assert.deepEqual(visit({}), {
+		zone: 'outside',
+		reason: 'silent-proxy',
+		address: '172.18.0.5',
+		proxied: false
+	});
+	assert.deepEqual(visit({ 'x-forwarded-for': '192.168.1.20' }), {
+		zone: 'lan',
+		reason: 'lan',
+		address: '192.168.1.20',
+		proxied: true
+	});
+	// Sans proxies déclarés, impossible de le distinguer d'un voisin : local, comme avant.
+	assert.equal(visit({}, {}).zone, 'lan');
+	// Un voisin direct, hors des proxies, reste local.
+	assert.equal(zone('192.168.1.20', {}, strict), 'lan');
+	assert.match(zonesSummary(undefined), /non déclarés/);
+	assert.match(zonesSummary({ proxies: ['172.18.0.5'] }), /172\.18\.0\.5/);
+});
+
+test('zones : de l’extérieur, ni caméras ni déverrouillages dans le journal', () => {
+	const lines = [
+		{ text: '[ping] sonarr injoignable' },
+		{ text: '[terminal] UNLOCK refusé : mot de passe incorrect' },
+		{ text: '[frigate] person · entree' }
+	];
+	assert.equal(screenLines(lines, 'lan').length, 3);
+	assert.deepEqual(
+		screenLines(lines, 'outside').map((line) => line.text),
+		['[ping] sonarr injoignable']
+	);
+	const cameras = screenWidget(
+		'cameras',
+		{
+			status: 'ok',
+			data: {
+				cams: [{ id: 'entree', name: 'Entrée', caption: 'person · 12:04', recent: 1 }],
+				event: true
+			}
+		},
+		'outside'
+	);
+	assert.deepEqual(cameras.data, {
+		cams: [{ id: 'entree', name: 'Entrée', hidden: true }],
+		event: null
+	});
+	const terminal = screenWidget(
+		'terminal',
+		{ status: 'ok', data: { host: 'h', lines } },
+		'outside'
+	);
+	assert.equal(terminal.data.lines.length, 1);
+	assert.equal(screenWidget('cameras', { data: { cams: [] } }, 'lan').data.cams.length, 0);
 });
 
 test('zones : un réseau local restreint laisse dehors les invités, même derrière Caddy', () => {

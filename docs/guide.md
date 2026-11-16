@@ -9,7 +9,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 
 - **Zones : réseau local et extérieur.** Une seule installation, deux visages : tout depuis chez soi, un simple
   affichage depuis l'extérieur (voir [Zones](#zones--réseau-local-et-extérieur)). `?zone=outside` montre la page comme
-  l'extérieur la voit, `?zone=lan` revient.
+  l'extérieur la voit, `?zone=lan` revient. Le mot « extérieur » de l'en-tête mène à `/settings`, qui dit pourquoi :
+  l'adresse vue et la règle appliquée.
 - **Terminal :** le journal en direct devient, après UNLOCK et son mot de passe à lui, le shell de Preemdesk ; tes
   machines connues y sont à un clic, la commande collée sans être lancée. Fermé, son LOCKED dit pourquoi : pas de mot
   de passe, lecture seule, ou visite de l'extérieur (voir [Le terminal](#le-terminal)).
@@ -111,15 +112,34 @@ Une visite est extérieure si elle passe par Cloudflare (tunnel ou proxy), ou si
 local. Derrière un reverse proxy comme Caddy, c'est l'adresse qu'il a vue qui compte. Dans le doute, une visite est
 extérieure.
 
-Rien à configurer dans le cas courant : le réseau local, ce sont les plages privées et celles des VPN maillés
-(Tailscale). Pour aller plus loin :
+Rien à configurer dans le cas courant : le réseau local, ce sont les plages privées et la boucle locale. Pour aller plus
+loin :
 
 ```yaml
 zones:
-  lan: [192.168.1.0/24]      # restreindre le réseau local, pour laisser dehors un réseau d'invités
+  lan: [192.168.1.0/24]      # remplace le défaut : restreindre le réseau local, pour laisser dehors un réseau d'invités
   proxies: [172.16.0.0/12]   # les proxys dont l'en-tête X-Forwarded-For est cru
   outside: [cameras]         # ce que l'extérieur peut voir en plus : cameras, notes
 ```
+
+**Tailscale.** Sa plage, `100.64.0.0/10`, sert aussi aux opérateurs et à d'autres VPN : elle n'est pas locale par
+défaut. Une visite par l'adresse `100.x` d'une machine est donc extérieure ; par un routeur de sous-réseau Tailscale, elle
+arrive en général avec l'adresse locale du routeur, déjà locale. Pour rendre ton tailnet local, garde le défaut et ajoute
+sa plage :
+
+```yaml
+zones:
+  lan: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 127.0.0.0/8, "::1/128", "fc00::/7", "fe80::/10", 100.64.0.0/10]
+```
+
+**Docker Desktop, Docker rootless.** Tous les visiteurs y semblent venir d'une passerelle locale, extérieurs compris.
+Derrière un proxy, déclare-le dans `proxies` : une connexion de lui sans `X-Forwarded-For` devient extérieure.
+
+**Vérifier.** La page de réglages (`/settings`, ou le mot « extérieur » de l'en-tête) montre l'adresse vue et la zone
+jugée, de l'extérieur aussi ; au démarrage, le journal du conteneur écrit le réseau local et les proxies retenus.
+
+De l'extérieur, la carte Caméras garde ses noms mais ni image ni légende, et le journal perd les lignes des caméras et du
+terminal (déverrouillages, refus).
 
 Les zones ne remplacent pas une authentification : un Preemdesk exposé sur Internet reste derrière Cloudflare Access ou
 un équivalent.

@@ -93,7 +93,7 @@ export function handleUpgrade(request, socket, head) {
 	if (url.pathname !== SOCKET_PATH) return false;
 	if (!fromThisPage(request)) return refuse(socket, 403, 'Forbidden');
 	// Le shell n'existe que sur le réseau local : de l'extérieur, la porte reste fermée.
-	const zone = visitZone({
+	const { zone } = visitZone({
 		peer: request.socket?.remoteAddress,
 		header: (name) => {
 			const value = request.headers[name];
