@@ -35,6 +35,15 @@ export const UNRAID_QUERY = `{
 	docker { containers { names state } }
 }`;
 
+/**
+ * La même requête sans la charge de chaque cœur ni le cache (`cpus`, `used`, `free`, `buffcache`),
+ * vérifiés sur Unraid 7.4 : une version qui ne les connaîtrait pas refuse toute la requête (HTTP 400).
+ */
+export const UNRAID_BASIC_QUERY = UNRAID_QUERY.replace(' cpus { percentTotal }', '').replace(
+	' used free buffcache',
+	''
+);
+
 /** Ce que Preemdesk relève en fond pour garder l'historique de la carte Ressources. */
 export const UNRAID_SAMPLE_QUERY = `{ metrics { cpu { percentTotal } memory { percentTotal } } }`;
 
@@ -259,15 +268,28 @@ export function createUnraid(config, json) {
 	/** Une requête pour les trois cartes : elles se rafraîchissent presque ensemble. */
 	/** @type {{ at: number, value: Promise<any> } | undefined} */
 	let hit;
-	const load = () => {
-		if (hit && Date.now() - hit.at < 3000) return hit.value;
-		const value = json(`${config.url}/graphql`, {
+	/** Unraid a refusé la requête complète : la version simple, sans vues par cœur ni cache. */
+	let basic = false;
+	/** @param {string} query */
+	const ask = (query) =>
+		json(`${config.url}/graphql`, {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json', 'x-api-key': config.key },
-			body: JSON.stringify({ query: UNRAID_QUERY }),
+			body: JSON.stringify({ query }),
 			insecure: config.insecure === true,
 			label: 'Unraid'
-		}).then((answer) => {
+		});
+	const load = () => {
+		if (hit && Date.now() - hit.at < 3000) return hit.value;
+		const value = (
+			basic
+				? ask(UNRAID_BASIC_QUERY)
+				: ask(UNRAID_QUERY).catch((error) => {
+						if (!String(error?.message).includes('HTTP 400')) throw error;
+						basic = true;
+						return ask(UNRAID_BASIC_QUERY);
+					})
+		).then((answer) => {
 			if (answer?.errors?.length && !answer.data) throw new Error('Unraid a refusé la requête');
 			return answer.data;
 		});

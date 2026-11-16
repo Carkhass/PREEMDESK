@@ -1,5 +1,10 @@
 const HISTORY = 16;
 const TIMEOUT_MS = 3000;
+/**
+ * Un service muet est réessayé une fois avant de passer au rouge : au démarrage du conteneur, le
+ * réseau Docker partagé peut n'être branché qu'après quelques secondes, et un raté isolé ne dit rien.
+ */
+export const RETRY_MS = 3000;
 
 /**
  * Résultat d'un test HTTP. Toute réponse sous 500 prouve que le service tourne : une page
@@ -32,8 +37,9 @@ export function applyMetrics(services, values) {
 /**
  * @param {any[]} groups `services` de la config
  * @param {typeof import('./http.server.js').request} request
+ * @param {number} [retryMs]
  */
-export function createPing(groups, request) {
+export function createPing(groups, request, retryMs = RETRY_MS) {
 	/** @type {Map<string, number[]>} */
 	const latencies = new Map();
 
@@ -54,11 +60,14 @@ export function createPing(groups, request) {
 			return { ...base, state: 'unknown', meta: item.meta ?? 'non surveillé', spark: [] };
 		}
 		// Aucun identifiant n'est envoyé : accepter un certificat auto-signé ne risque rien ici.
-		const result = await request(item.ping ?? item.href, {
-			timeoutMs: TIMEOUT_MS,
-			insecure: true,
-			headersOnly: true
-		}).catch(() => null);
+		const ask = () =>
+			request(item.ping ?? item.href, {
+				timeoutMs: TIMEOUT_MS,
+				insecure: true,
+				headersOnly: true
+			}).catch(() => null);
+		const result =
+			(await ask()) ?? (await new Promise((resolve) => setTimeout(resolve, retryMs)).then(ask));
 		const { state, meta } = pingState(result?.status ?? null, result?.ms);
 		const spark = [...(latencies.get(item.name) ?? []), result?.ms ?? 0].slice(-HISTORY);
 		latencies.set(item.name, spark);
