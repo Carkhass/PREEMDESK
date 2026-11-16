@@ -23,8 +23,9 @@
 
 	/** @type {HTMLCanvasElement | undefined} */
 	let canvas = $state();
-	/** @type {HTMLElement | undefined} */
-	let head = $state();
+	/** Le spot du balayage, sur un calque à part : même repère que le tracé, il ne peut pas s'en écarter. */
+	/** @type {HTMLCanvasElement | undefined} */
+	let spot = $state();
 
 	/** @param {string} hex `#rrggbb` */
 	const channels = (hex) =>
@@ -39,8 +40,9 @@
 		`rgb(${from.map((c, i) => Math.round(c + (to[i] - c) * t)).join(',')})`;
 
 	$effect(() => {
-		if (!canvas) return;
+		if (!canvas || !spot) return;
 		const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
+		const spotContext = /** @type {CanvasRenderingContext2D} */ (spot.getContext('2d'));
 		const style = getComputedStyle(canvas);
 		const green = channels(style.getPropertyValue('--color-green').trim() || '#7ad46a');
 		const warn = channels(style.getPropertyValue('--color-warn').trim() || '#ff9f1c');
@@ -127,11 +129,19 @@
 			}
 			stroke(points);
 			previous = points.at(-1) ?? previous;
-			if (head && previous) {
-				head.style.transform = `translate(${x}px, ${previous[1]}px)`;
-				head.style.background = color;
-				head.style.boxShadow = `0 0 8px ${color}`;
-			}
+			drawSpot();
+		}
+
+		/** Le point lumineux, au bout exact du trait ; effacé quand le tracé est figé. */
+		function drawSpot() {
+			spotContext.clearRect(0, 0, width, height);
+			if (!previous || isStill()) return;
+			spotContext.beginPath();
+			spotContext.arc(previous[0], previous[1], 3, 0, Math.PI * 2);
+			spotContext.fillStyle = color;
+			spotContext.shadowColor = color;
+			spotContext.shadowBlur = 8;
+			spotContext.fill();
 		}
 
 		/** Toute la largeur d'un coup : à l'ouverture, au redimensionnement, et sans animation. */
@@ -150,9 +160,13 @@
 			if (!box.width) return;
 			width = box.width;
 			height = box.height;
-			canvas.width = Math.round(width * ratio);
-			canvas.height = Math.round(height * ratio);
+			for (const layer of [canvas, spot]) {
+				if (!layer) continue;
+				layer.width = Math.round(width * ratio);
+				layer.height = Math.round(height * ratio);
+			}
 			context.setTransform(ratio, 0, 0, ratio, 0, 0);
+			spotContext.setTransform(ratio, 0, 0, ratio, 0, 0);
 			context.lineJoin = 'round';
 			fill();
 		}
@@ -168,6 +182,7 @@
 				if (!wasStill || Math.abs(target - load) > 0.02) {
 					load = target;
 					fill();
+					drawSpot();
 				}
 				wasStill = true;
 				last = now;
@@ -193,12 +208,14 @@
 
 <div class="beat" aria-hidden="true">
 	<canvas bind:this={canvas}></canvas>
-	<i class="head" bind:this={head}></i>
+	<canvas class="spot" bind:this={spot}></canvas>
 </div>
 
 <style>
 	.beat {
 		position: relative;
+		/* Le halo du trait et du spot, au bord droit, ne fait pas défiler la carte en largeur. */
+		overflow: hidden;
 		height: 100%;
 		min-height: 2.5rem;
 		border-bottom: 1px solid var(--color-line-soft);
@@ -208,21 +225,8 @@
 		width: 100%;
 		height: 100%;
 	}
-	.head {
+	.spot {
 		position: absolute;
-		left: -3px;
-		top: -3px;
-		width: 6px;
-		height: 6px;
-		border-radius: 50%;
-	}
-	:global(.still) .head,
-	:global(.light) .head {
-		display: none;
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.head {
-			display: none;
-		}
+		inset: 0;
 	}
 </style>

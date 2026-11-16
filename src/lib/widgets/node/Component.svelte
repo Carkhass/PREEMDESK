@@ -202,7 +202,7 @@
 					>
 				</div>
 				{#if options.chart && metric.history}
-					<div class="mt-auto pt-1">
+					<div class="node-metric-bar mt-auto pt-1">
 						<Sparkline
 							values={metric.history}
 							color={metric.warn ? 'var(--color-warn)' : metric.color}
@@ -210,7 +210,7 @@
 						/>
 					</div>
 				{:else}
-					<div class="mt-auto pt-1.5">
+					<div class="node-metric-bar mt-auto pt-1.5">
 						<div
 							class="cw-seg"
 							class:cw-seg-alert={metric.warn}
@@ -226,7 +226,7 @@
 
 	<!-- Chaque mesure reste d'un bloc : faute de place, la seconde passe à la ligne, jamais une moitié d'unité. -->
 	<div
-		class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 font-mono text-data"
+		class="node-foot flex flex-wrap items-center justify-between gap-x-3 gap-y-1 font-mono text-data"
 		data-search
 	>
 		<span class="whitespace-nowrap text-bright">{data.net}</span>
@@ -378,6 +378,26 @@
 	}
 	/* Hauteur imposée : les anneaux prennent la place que le reste laisse, et rétrécissent avant que
 	   la carte ne défile. Les écarts se resserrent un peu. */
+	/* Carte basse : tout se resserre avant que la carte ne défile. Le chiffre de chaque vue en trait
+	   rapetisse ; les mesures du dessous gardent leur valeur et perdent leur courbe ou leur barre. */
+	@container card (max-height: 26rem) {
+		:global(.node-card) {
+			gap: 0.4rem;
+		}
+		.trace-value {
+			font-size: 1.15rem;
+		}
+		/* Plus précis que la règle de la hauteur imposée, plus bas dans le fichier : celle-ci l'emporte. */
+		.meters .trace-plot {
+			min-height: 1.75rem;
+		}
+		.node-metric-bar {
+			display: none;
+		}
+		.node-foot {
+			font-size: 0.7rem;
+		}
+	}
 	@container card (min-height: 1px) {
 		:global(.node-card) {
 			gap: 0.5rem;

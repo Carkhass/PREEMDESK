@@ -91,6 +91,8 @@
 	}
 	.plot {
 		position: relative;
+		/* La place du point et de son halo, au bout de la ligne : la carte ne défile pas en largeur. */
+		margin-right: 4px;
 		flex: 1;
 		min-height: 1.6rem;
 	}
