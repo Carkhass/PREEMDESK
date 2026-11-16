@@ -133,7 +133,8 @@ export function cameraShare(widgets, index) {
  * @returns {Column[]}
  */
 export function resolveLayout(layout, appearance) {
-	const { servicesXl, serviceSort, metricStyle, trafficRange, terminalHide } = appearance;
+	const { servicesXl, serviceSort, metricStyle, cpuView, ramView, trafficRange, terminalHide } =
+		appearance;
 
 	// Une disposition en plateau se lit comme une seule colonne, de haut en bas puis de gauche à
 	// droite : c'est l'ordre du téléphone, et celui de l'ancien rendu.
@@ -161,7 +162,12 @@ export function resolveLayout(layout, appearance) {
 			options.xl = servicesXl;
 			options.sort = serviceSort;
 		}
-		if (type === 'node') options.chart = metricStyle === 'chart';
+		if (type === 'node') {
+			options.chart = metricStyle === 'chart';
+			// Les vues du réglage, sauf si la carte nomme les siennes dans le YAML.
+			options.cpu ??= cpuView;
+			options.ram ??= ramView;
+		}
 		if (type === 'traffic') options.range = trafficRange;
 		if (type === 'terminal') options.hide = terminalHide;
 		// Plusieurs cartes Caméras : chacune montre celles qu'elle nomme ; la première qui n'en nomme

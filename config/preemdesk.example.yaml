@@ -26,6 +26,8 @@ appearance:
   refreshRate: normal     # fast (2 fois plus souvent) | normal | eco (3 fois moins souvent)
   serviceSort: status     # status (alertes en tête) | config | name | custom (à la main, voir serviceOrder)
   metricStyle: bars       # bars | chart (mesures du nœud ; chart : la dernière heure, une valeur par minute)
+  cpuView: ring           # ring | beat (CPU du nœud ; beat : battement de cœur, plus rapide et orange avec la charge)
+  ramView: ring           # ring | level (RAM du nœud ; level : niveau sur la dernière heure)
   gaugeStyle: segments    # segments | neon (jauges crantées ou barres néon)
   effects: permanent      # permanent | state : logo calme tant qu'aucun incident n'est signalé
   ticker: true            # bandeau NET//FEED en bas de l'écran
@@ -234,7 +236,7 @@ topology:
 # Carte node (Hyperviseur) : options: { disks: all } donne une mesure et sa courbe par disque quand la
 # source les fournit (Unraid) ; disks: hottest garde le seul plus chaud. cpu et ram choisissent leur vue : cpu: ring
 # (anneau, défaut) ou beat (battement de cœur, plus rapide et orange à mesure que la charge monte), ram: ring ou
-# level (niveau sur la dernière heure). Se règlent aussi par VUES ▾ sur la carte.
+# level (niveau sur la dernière heure). Absentes : les réglages cpuView et ramView de appearance.
 layouts:
   desktop:
     plateau: { cols: 78, rows: 39, guides: [16, 61] }   # réglé sur un écran 1080p ; ailleurs, à l'échelle

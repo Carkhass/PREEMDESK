@@ -1,27 +1,22 @@
 <script>
 	import { barWidth, percent } from '#lib/format.js';
-	import CardMenu from '#lib/ui/CardMenu.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import Sparkline from '#lib/ui/Sparkline.svelte';
 	import Beat from './Beat.svelte';
 	import Level from './Level.svelte';
-	import { CPU_VIEWS, RAM_VIEWS, viewsOf } from './views.js';
+	import { viewsOf } from './views.js';
 
 	/**
 	 * @type {{
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
 	 *   options?: { chart?: boolean, disks?: 'all' | 'hottest', cpu?: string, ram?: string },
-	 *   source?: 'live' | 'mock',
-	 *   onviews?: (views: { cpu: string, ram: string }) => Promise<string>
+	 *   source?: 'live' | 'mock'
 	 * }}
 	 */
-	let { data, status, options = {}, source, onviews } = $props();
+	let { data, status, options = {}, source } = $props();
 
-	const menuId = $props.id();
 	const views = $derived(viewsOf(options));
-	let busy = $state(false);
-	let problem = $state('');
 
 	/** Le CPU et la RAM, chacun dans la vue que la carte a choisie. */
 	const meters = $derived(
@@ -55,23 +50,6 @@
 			?.trim() ?? ''
 	);
 
-	/**
-	 * @param {Event} event
-	 * @param {'cpu' | 'ram'} which
-	 * @param {string} view
-	 */
-	async function choose(event, which, view) {
-		// Après l'attente, l'événement ne connaît plus son bouton : on retient le menu tout de suite.
-		const menu = /** @type {HTMLElement | null} */ (
-			/** @type {HTMLElement} */ (event.currentTarget).closest('[popover]')
-		);
-		if (!onviews || view === views[which]) return;
-		busy = true;
-		problem = (await onviews({ ...views, [which]: view })) ?? '';
-		busy = false;
-		if (!problem) menu?.hidePopover();
-	}
-
 	/** Rayon de l'anneau dans son repère de 100 : milieu du trait de 8,5 (voir `.arc circle`). */
 	const RING_RADIUS = 45.75;
 
@@ -94,25 +72,6 @@
 
 <!-- Le type de carte et sa source ; le nom de la machine vient juste dessous. -->
 <Panel tag="HYPERVISEUR" source={data?.source} {status} hasData={!!data} class="node-card">
-	{#snippet tagAction()}
-		{#if onviews}
-			<CardMenu id="{menuId}-views" label="VUES" title="Vues du CPU et de la RAM de cette carte">
-				{#each [{ key: /** @type {const} */ ('cpu'), title: 'CPU', list: CPU_VIEWS }, { key: /** @type {const} */ ('ram'), title: 'RAM', list: RAM_VIEWS }] as group (group.key)}
-					<span class="cw-label views-title">{group.title}</span>
-					{#each group.list as view (view.id)}
-						<button
-							type="button"
-							class="cw-card-action text-left"
-							aria-pressed={views[group.key] === view.id}
-							disabled={busy}
-							onclick={(e) => choose(e, group.key, view.id)}>{view.label}</button
-						>
-					{/each}
-				{/each}
-				{#if problem}<p class="views-error font-mono" role="alert">{problem}</p>{/if}
-			</CardMenu>
-		{/if}
-	{/snippet}
 	{#snippet aside()}
 		<!-- L'état et sa durée l'un sous l'autre : la mention tient à côté de l'étiquette. -->
 		<span class="online font-mono text-[.7rem] text-green">
@@ -235,15 +194,6 @@
 </Panel>
 
 <style>
-	.views-title {
-		padding: 0.35rem 0.5rem 0.1rem;
-	}
-	.views-error {
-		max-width: 16rem;
-		margin: 0.3rem 0.5rem;
-		font-size: 0.7rem;
-		color: var(--color-red);
-	}
 	.meters {
 		display: flex;
 		flex-wrap: wrap;
@@ -283,6 +233,11 @@
 	}
 	.trace-plot {
 		height: 4.25rem;
+	}
+	/* Rien ici ne défile en largeur : tout passe à la ligne. Sous une mise à l'échelle d'écran (125 %,
+	   150 %), un arrondi d'un pixel suffisait à faire apparaître une barre de défilement horizontale. */
+	:global(.node-card .panel-body) {
+		overflow-x: hidden;
 	}
 	.online {
 		display: flex;

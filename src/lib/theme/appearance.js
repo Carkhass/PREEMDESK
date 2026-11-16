@@ -35,6 +35,8 @@ import { isWallpaperName } from './wallpaper.js';
  * @property {'status' | 'config' | 'name' | 'custom'} serviceSort
  * @property {'fast' | 'normal' | 'eco'} refreshRate
  * @property {'bars' | 'chart'} metricStyle
+ * @property {'ring' | 'beat'} cpuView La vue du CPU des cartes Hyperviseur.
+ * @property {'ring' | 'level'} ramView La vue de la RAM des cartes Hyperviseur.
  * @property {'segments' | 'neon'} gaugeStyle
  * @property {boolean} cameras
  * @property {boolean} alertEcg
@@ -78,6 +80,8 @@ export const DEFAULTS = {
 	serviceSort: 'status',
 	refreshRate: 'normal',
 	metricStyle: 'bars',
+	cpuView: 'ring',
+	ramView: 'ring',
 	gaugeStyle: 'segments',
 	cameras: true,
 	alertEcg: true,
@@ -98,6 +102,8 @@ export const CHOICES = {
 	serviceSort: ['status', 'config', 'name', 'custom'],
 	refreshRate: ['fast', 'normal', 'eco'],
 	metricStyle: ['bars', 'chart'],
+	cpuView: ['ring', 'beat'],
+	ramView: ['ring', 'level'],
 	gaugeStyle: ['segments', 'neon'],
 	effects: ['permanent', 'state'],
 	tickerSpeed: ['slow', 'normal', 'fast'],

@@ -7,7 +7,6 @@ import { CHOICES, RANGES } from '#lib/theme/appearance.js';
 import { isWallpaperName } from '#lib/theme/wallpaper.js';
 import { TAB_TYPES, WIDGET_TYPES } from '#lib/widgets/types.js';
 import { MACHINE_ID, MAX_MACHINES } from '#lib/widgets/traffic/machines.js';
-import { CPU_VIEWS, RAM_VIEWS } from '#lib/widgets/node/views.js';
 import { OUTSIDE_EXTRAS, parseRange } from '#lib/zones.js';
 
 const range = (/** @type {string} */ key) =>
@@ -48,6 +47,8 @@ const Appearance = v.partial(
 		serviceSort: choice('serviceSort'),
 		refreshRate: choice('refreshRate'),
 		metricStyle: choice('metricStyle'),
+		cpuView: choice('cpuView'),
+		ramView: choice('ramView'),
 		gaugeStyle: choice('gaugeStyle'),
 		effects: choice('effects'),
 		ticker: v.boolean(),
@@ -526,17 +527,6 @@ export const EditsSchema = v.object({
 		})
 	),
 	// Les machines d'une carte Ressources, choisies depuis la carte : le nœud d'une source ou un de ses invités.
-	// Les vues du CPU et de la RAM d'une carte Hyperviseur.
-	cardViews: v.optional(
-		v.object({
-			desk: DeskId,
-			layout: v.picklist(['desktop', 'wide']),
-			index: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(40)),
-			cpu: v.picklist(CPU_VIEWS.map((view) => view.id)),
-			ram: v.picklist(RAM_VIEWS.map((view) => view.id)),
-			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
-		})
-	),
 	cardMachines: v.optional(
 		v.object({
 			desk: DeskId,

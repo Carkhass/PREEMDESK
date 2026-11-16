@@ -322,7 +322,7 @@ test('seuils en repli : la carte Alertes compte sur n’importe quel desk, écra
 	assert.deepEqual(firstOptions({ desktop: { plateau, widgets: [] } }, 'alerts'), {});
 });
 
-test('Hyperviseur : les vues du CPU et de la RAM s’écrivent sur la carte, l’anneau ne s’écrit pas', async () => {
+test('Hyperviseur : les vues du CPU et de la RAM viennent des réglages, la carte peut nommer les siennes', async () => {
 	const { viewsOf, beatsPerMinute, beatHeight, strain } =
 		await import('#lib/widgets/node/views.js');
 	assert.deepEqual(viewsOf(undefined), { cpu: 'ring', ram: 'ring' });
@@ -342,32 +342,19 @@ test('Hyperviseur : les vues du CPU et de la RAM s’écrivent sur la carte, l�
 	assert.equal(strain(0), 0);
 	assert.equal(strain(0.9), 1);
 
-	const text = [
-		'layouts:',
-		'  desktop:',
-		'    plateau: { cols: 60, rows: 40 }',
-		'    widgets:',
-		'      - { type: node, x: 0, y: 0, w: 20, h: 12, options: { disks: hottest } } # hyperviseur',
-		''
-	].join('\n');
-	const edit = { desk: 'main', layout: /** @type {const} */ ('desktop'), index: 0 };
-	const saved = applyEdits(text, { cardViews: { ...edit, cpu: 'beat', ram: 'ring' } });
-	assert.match(saved, /options: \{ disks: hottest, cpu: beat \} \} # hyperviseur/);
-	const back = applyEdits(saved, { cardViews: { ...edit, cpu: 'ring', ram: 'ring' } });
-	assert.match(back, /options: \{ disks: hottest \} \} # hyperviseur/);
-	const bare = applyEdits(text.replace(', options: { disks: hottest }', ''), {
-		cardViews: { ...edit, cpu: 'ring', ram: 'level' }
-	});
-	assert.match(bare, /h: 12, options: \{ ram: level \} \} # hyperviseur/);
-	assert.throws(
-		() =>
-			applyEdits(text.replace('type: node', 'type: traffic'), {
-				cardViews: { ...edit, cpu: 'beat', ram: 'ring' }
-			}),
-		EditRefused
-	);
-	const check = (/** @type {any} */ views) =>
-		v.safeParse(EditsSchema, { revision: 1, cardViews: { ...edit, ...views } }).success;
-	assert.equal(check({ cpu: 'beat', ram: 'level' }), true);
-	assert.equal(check({ cpu: 'scope', ram: 'level' }), false, 'pas encore au lot 1');
+	const layout = {
+		plateau: { cols: 60, rows: 40, guides: [] },
+		widgets: [
+			{ type: 'node', x: 0, y: 0, w: 16, h: 16 },
+			{ type: 'node', sources: ['unraid'], x: 16, y: 0, w: 16, h: 16, options: { ram: 'ring' } }
+		],
+		mobile: []
+	};
+	const options = resolveLayout(layout, { ...DEFAULTS, cpuView: 'beat', ramView: 'level' })
+		.flatMap((column) => column.main)
+		.map((slot) => [slot.options.cpu, slot.options.ram]);
+	assert.deepEqual(options, [
+		['beat', 'level'],
+		['beat', 'ring']
+	]);
 });

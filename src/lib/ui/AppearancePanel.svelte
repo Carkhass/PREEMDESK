@@ -112,6 +112,24 @@
 						['chart', 'graphiques']
 					]
 				},
+				{
+					kind: 'choice',
+					key: 'cpuView',
+					label: 'CPU du nœud',
+					options: [
+						['ring', 'anneau'],
+						['beat', 'battement']
+					]
+				},
+				{
+					kind: 'choice',
+					key: 'ramView',
+					label: 'RAM du nœud',
+					options: [
+						['ring', 'anneau'],
+						['level', 'niveau']
+					]
+				},
 				{ kind: 'toggle', key: 'frameLinks', label: 'Ouvrir les services dans la page' },
 				{ kind: 'toggle', key: 'smallCards', label: 'Cartes plus petites que leur contenu' },
 				{ kind: 'toggle', key: 'ticker', label: 'Bandeau NET//FEED' },

@@ -25,14 +25,12 @@ import { DEFAULT_DONE_COUNT, dataKey } from './instances.js';
  *   cardSources?: CardSourcesEdit,
  *   cardCams?: CardCamsEdit,
  *   cardMachines?: CardMachinesEdit,
- *   cardViews?: CardViewsEdit,
  *   downloadsDone?: { source: string, categories?: string[], count?: number },
  *   severities?: { services?: Record<string, string>, providers?: Record<string, string> }
  * }} ConfigEdits
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, type: string, sources: string[], screen?: number }} CardSourcesEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, cams: string[], screen?: number }} CardCamsEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, machines: string[], screen?: number }} CardMachinesEdit
- * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, cpu: string, ram: string, screen?: number }} CardViewsEdit
  */
 
 /** Une modification qui ne s'applique plus au fichier tel qu'il est : rien n'est écrit. */
@@ -281,26 +279,6 @@ function writeCardMachines(doc, { desk, layout, index, machines, screen }) {
 }
 
 /**
- * Les vues du CPU et de la RAM d'une carte Hyperviseur. L'anneau, la vue par défaut, ne s'écrit pas.
- * @param {import('yaml').Document} doc
- * @param {CardViewsEdit} edit
- */
-function writeCardViews(doc, { desk, layout, index, cpu, ram, screen }) {
-	const { card } = findCard(doc, { desk, layout, index, type: 'node', screen });
-	let options = card.get('options', true);
-	for (const [key, view] of /** @type {const} */ ([['cpu', cpu], ['ram', ram]])) {
-		if (view !== 'ring') {
-			if (!isMap(options)) {
-				card.set('options', doc.createNode({}, { flow: true }));
-				options = card.get('options', true);
-			}
-			/** @type {any} */ (options).set(key, view);
-		} else if (isMap(options)) options.delete(key);
-	}
-	if (isMap(options) && !options.items.length) card.delete('options');
-}
-
-/**
  * Change les sources d'une seule carte, désignée par son desk, sa disposition et sa place. Vide : la
  * carte revient aux sources par défaut. Deux cartes du même type ne lisent pas les mêmes sources sur
  * une disposition : elles se confondraient.
@@ -414,7 +392,6 @@ export function applyEdits(text, edits) {
 	if (edits.cardSources) writeCardSources(doc, edits.cardSources);
 	if (edits.cardCams) writeCardCams(doc, edits.cardCams);
 	if (edits.cardMachines) writeCardMachines(doc, edits.cardMachines);
-	if (edits.cardViews) writeCardViews(doc, edits.cardViews);
 	if (edits.downloadsDone) writeDownloadsDone(doc, edits.downloadsDone);
 
 	for (const field of /** @type {const} */ (['unwatched', 'switchedOff'])) {

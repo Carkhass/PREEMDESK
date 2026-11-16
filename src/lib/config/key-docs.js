@@ -39,6 +39,10 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		'Ordre de la carte Services : status (alertes en tête), config (ordre du fichier), name, ou custom (voir serviceOrder).',
 	'appearance.refreshRate':
 		'Rythme de rafraîchissement : fast (2 fois plus souvent), normal, ou eco (3 fois moins souvent).',
+	'appearance.cpuView':
+		'La vue du CPU des cartes Hyperviseur : ring (anneau, défaut) ou beat (battement de cœur, 40 par minute au repos et en vert, jusqu’à 180, plus haut et orange, à pleine charge). Une carte peut nommer la sienne (options.cpu).',
+	'appearance.ramView':
+		'La vue de la RAM des cartes Hyperviseur : ring (anneau, défaut) ou level (niveau sur la dernière heure, sous le plafond de la machine). Une carte peut nommer la sienne (options.ram).',
 	'appearance.metricStyle':
 		'Mesures du nœud en barres (bars) ou en courbes (chart) : la dernière heure, une valeur par minute.',
 	'appearance.gaugeStyle': 'Jauges crantées (segments) ou barres néon (neon).',
@@ -194,9 +198,9 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.widgets.*.options.disks':
 		"Hyperviseur : la température des disques quand la source la donne (Unraid). all : une mesure et sa courbe par disque (défaut) ; hottest : seulement le plus chaud.",
 	'layout.widgets.*.options.cpu':
-		'Hyperviseur : la vue du CPU. ring : anneau (défaut) ; beat : battement de cœur, 40 par minute au repos et en vert, jusqu’à 180, irrégulier et orange, à pleine charge. Se règle depuis la carte (VUES ▾).',
+		'Hyperviseur : la vue du CPU. ring : anneau (défaut) ; beat : battement de cœur, 40 par minute au repos et en vert, jusqu’à 180, irrégulier et orange, à pleine charge. Absente : le réglage appearance.cpuView.',
 	'layout.widgets.*.options.ram':
-		'Hyperviseur : la vue de la RAM. ring : anneau (défaut) ; level : niveau sur la dernière heure, sous le plafond de la machine. Se règle depuis la carte (VUES ▾).',
+		'Hyperviseur : la vue de la RAM. ring : anneau (défaut) ; level : niveau sur la dernière heure, sous le plafond de la machine. Absente : le réglage appearance.ramView.',
 	'layout.widgets.*.options.cams':
 		'Caméras : noms des caméras Frigate de cette carte. Vide : celles qu’aucune autre carte Caméras du desk ne nomme. Une caméra n’est jamais sur deux cartes du même desk. Se règle depuis la carte (CAMÉRAS ▾).',
 	'layout.widgets.*.options.machines':
