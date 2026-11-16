@@ -272,7 +272,8 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
      évitables les cartes qu'alimente une source (`CARD_SOURCES`) et ses mesures de tuile (`ServiceForm`), que la fiche
      pourrait déclarer : c'est la phase 2, réduite à ça (faite : `cards` et `metrics` dans la fiche). Les fonctions abstraites (hyperviseur, lecture, DNS) attendent
      un besoin réel ; les défauts croisés en route (seuils lus sur le premier desk, tuile trouvée par sous-chaîne) dans
-     des commits à part ; le guide « écrire une source » en dernier, court, sur l'exemple de Lidarr.
+     des commits à part (faits) ; le guide « écrire une source » en dernier, court, sur l'exemple de Lidarr (fait :
+     `docs/sources.md`).
   7. **i18n en amont.** Le serveur envoie des données brutes (nombres, codes d'état, horodatages), le navigateur les met en
      forme : textes et pluriels faits côté serveur (`alerts.js`), `'fr-FR'` en dur, heure du journal. Gravités du YAML en
      anglais (`critical | warning | info`), les mots français toujours acceptés. `TZ` dans le `docker-compose.yml` fourni.
