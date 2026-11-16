@@ -12,7 +12,7 @@ const DEFAULT_SEVERITY = Object.fromEntries(
 );
 
 /**
- * @typedef {'critique' | 'alerte' | 'info'} Severity
+ * @typedef {import('#lib/sources/common.js').Severity} Severity
  * @typedef {{
  *   id: string,
  *   title: string,
@@ -26,7 +26,7 @@ const DEFAULT_SEVERITY = Object.fromEntries(
  * }} Alert
  */
 
-const RANK = { info: 0, alerte: 1, critique: 2 };
+const RANK = { info: 0, warning: 1, critical: 2 };
 
 /** @param {unknown} text */
 const compact = (text) =>
@@ -73,7 +73,7 @@ export function severityOf(source, providers = {}) {
 	return (
 		providers[source]?.severity ??
 		/** @type {Record<string, Severity>} */ (DEFAULT_SEVERITY)[source] ??
-		'alerte'
+		'warning'
 	);
 }
 
@@ -162,7 +162,7 @@ export function buildAlerts(
 				title: `${service.name} ne répond plus`,
 				meta: service.meta,
 				href: service.href,
-				severity: service.severity ?? 'alerte',
+				severity: service.severity ?? 'warning',
 				flappy: true
 			});
 		} else if (service.state === 'warn') {
@@ -172,7 +172,7 @@ export function buildAlerts(
 				title: `${service.name} répond mal`,
 				meta: service.meta,
 				href: service.href,
-				severity: service.severity === 'info' ? 'info' : 'alerte',
+				severity: service.severity === 'info' ? 'info' : 'warning',
 				flappy: true,
 				warn: true
 			});
@@ -236,7 +236,7 @@ export function buildAlerts(
 				id: `disk:${volume.name}`,
 				title: `Stockage ${volume.name} à ${Math.round(volume.pct)} %`,
 				meta: volume.value,
-				severity: volume.pct >= diskCritical ? 'critique' : 'alerte',
+				severity: volume.pct >= diskCritical ? 'critical' : 'warning',
 				warn: volume.pct < diskCritical
 			});
 		}
@@ -248,7 +248,7 @@ export function buildAlerts(
 				id: `metric:${metric.label}`,
 				title: `Nœud : ${metric.label} élevée`,
 				meta: metric.value,
-				severity: 'alerte',
+				severity: 'warning',
 				warn: true
 			});
 		}
@@ -305,7 +305,7 @@ export function createAlertTracker(clock = Date.now) {
 				result.push({ ...alert, seen: entry.seen, ageMs: now - entry.since });
 			}
 			return result.sort(
-				(a, b) => Number(b.severity === 'critique') - Number(a.severity === 'critique')
+				(a, b) => Number(b.severity === 'critical') - Number(a.severity === 'critical')
 			);
 		},
 

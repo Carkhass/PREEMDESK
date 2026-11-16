@@ -38,6 +38,6 @@ export default {
 		ups: 'Le nom de l’onduleur dans NUT, que donne upsc -l tapé sur la machine où NUT est installé. Absent : tous ceux du serveur.'
 	},
 	// NUT ne parle pas HTTP : son test est dans nut.server.js.
-	severity: 'alerte',
+	severity: 'warning',
 	cards: ['ups']
 };

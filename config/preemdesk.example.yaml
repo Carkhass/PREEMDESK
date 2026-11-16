@@ -59,14 +59,15 @@ appearance:
 # qui lit un dossier de .md), monte le coffre dans le conteneur et décommente :
 # notes: { dir: /vault }
 # Chaque carte lit `options: { file: Courses.md }` (notes.md par défaut), relatif à ce dossier.
-# Gravité : ajoute `severity: critique | alerte | info` à un service ou à un provider.
+# Gravité : ajoute `severity: critical | warning | info` à un service ou à un provider (critique et alerte,
+# les mots d'avant, restent acceptés).
 # Seuils des alertes, communs à tout le tableau (défauts ci-dessous). Ils remplacent les options d'une carte alerts.
 # alerts:
 #   stalledTorrentDays: 30   # torrent bloqué depuis plus de N jours, de 1 à 365
 #   diskPercent: 90          # disque signalé au-delà de ce %
 #   diskCriticalPercent: 97  # alerte critique au-delà, au-dessus de diskPercent
-# critique déclenche l'onglet ALERTE, alerte reste dans la carte Alertes, info reste au journal.
-# Par défaut, proxmox, portainer et cloudflare sont critiques, les autres sont en alerte.
+# critical déclenche l'onglet ALERTE, warning reste dans la carte Alertes, info reste au journal.
+# Par défaut, proxmox, unraid, portainer et cloudflare sont critical, les autres warning.
 providers:
   proxmox:
     url: https://192.168.1.10:8006
@@ -139,7 +140,7 @@ services:
     items:
       - { name: Proxmox, mono: PV, href: https://pve.example.com }  # sans ping : href est testé
       - { name: Jeu, mono: MC, href: https://jeu.example.com, ping: false }  # non surveillé
-      - { name: Coffre, mono: CF, href: https://coffre.example.com, severity: critique }
+      - { name: Coffre, mono: CF, href: https://coffre.example.com, severity: critical }
 
 # Ordre « custom » de la carte Services, écrit par son crayon. Les services qu'il ne cite pas
 # viennent après, dans l'ordre du fichier.

@@ -74,18 +74,18 @@ test('NUT : état, puissance et autonomie', () => {
 
 test('NUT : une coupure est critique, une batterie usée suit la gravité de la source', () => {
 	const onLine = mapUps('eaton', VARS);
-	assert.deepEqual(upsAlerts([onLine], 'alerte'), []);
+	assert.deepEqual(upsAlerts([onLine], 'warning'), []);
 	const cut = upsAlerts([mapUps('eaton', { ...VARS, 'ups.status': 'OB DISCHRG' })], 'info');
 	assert.equal(cut.length, 1);
-	assert.equal(cut[0].severity, 'critique');
+	assert.equal(cut[0].severity, 'critical');
 	assert.match(cut[0].title, /sur batterie/);
 	assert.match(cut[0].meta, /batterie 87 % · autonomie 25 min/);
-	const low = upsAlerts([mapUps('eaton', { ...VARS, 'ups.status': 'OB LB' })], 'alerte');
+	const low = upsAlerts([mapUps('eaton', { ...VARS, 'ups.status': 'OB LB' })], 'warning');
 	assert.match(low[0].title, /batterie faible/);
-	const worn = upsAlerts([mapUps('eaton', { ...VARS, 'ups.status': 'OL RB' })], 'alerte');
+	const worn = upsAlerts([mapUps('eaton', { ...VARS, 'ups.status': 'OL RB' })], 'warning');
 	assert.deepEqual(
 		worn.map((alert) => alert.severity),
-		['alerte']
+		['warning']
 	);
 	// Passées par buildAlerts : la batterie à remplacer en « info » disparaît, la coupure reste.
 	const built = buildAlerts(

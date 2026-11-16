@@ -22,7 +22,7 @@ export default {
 	docs: {
 		'': "Requêtes DNS et blocages de Pi-hole 6, additionnés à ceux d'AdGuard. key : un mot de passe d'application (Réglages › API)."
 	},
-	severity: 'alerte',
+	severity: 'warning',
 	// La connexion elle-même : Pi-hole répond 401 à un mauvais mot de passe d'application. La session
 	// ouverte est refermée aussitôt (pihole.server.js).
 	probe: (values) => ({

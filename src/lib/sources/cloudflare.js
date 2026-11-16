@@ -36,7 +36,7 @@ export default {
 		account: 'Identifiant du compte Cloudflare, en référence vers .env.',
 		tunnel: 'Identifiant du tunnel, en référence vers .env.'
 	},
-	severity: 'critique',
+	severity: 'critical',
 	probe: (values) => ({
 		url: `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(values.account)}/cfd_tunnel/${encodeURIComponent(values.tunnel)}`,
 		headers: { Authorization: `Bearer ${values.key}` }

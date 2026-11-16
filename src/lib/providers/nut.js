@@ -135,7 +135,7 @@ export function runtimeLabel(seconds) {
 /**
  * Les alertes d'un onduleur. Une coupure de courant est toujours critique : c'est le moment d'agir.
  * @param {ReturnType<typeof mapUps>[] | null | undefined} upses
- * @param {'critique' | 'alerte' | 'info'} severity Gravité de la source, pour la batterie à remplacer.
+ * @param {import('#lib/sources/common.js').Severity} severity Gravité de la source, pour la batterie à remplacer.
  */
 export function upsAlerts(upses, severity) {
 	return (upses ?? []).flatMap((ups) => {
@@ -145,21 +145,21 @@ export function upsAlerts(upses, severity) {
 		]
 			.filter(Boolean)
 			.join(' · ');
-		/** @type {{ id: string, title: string, meta: string, severity: 'critique' | 'alerte' | 'info', warn?: boolean }[]} */
+		/** @type {{ id: string, title: string, meta: string, severity: import('#lib/sources/common.js').Severity, warn?: boolean }[]} */
 		const alerts = [];
 		if (ups.state === 'low') {
 			alerts.push({
 				id: `ups:${ups.name}:power`,
 				title: `Onduleur ${ups.name} : batterie faible`,
 				meta,
-				severity: 'critique'
+				severity: 'critical'
 			});
 		} else if (ups.state === 'battery') {
 			alerts.push({
 				id: `ups:${ups.name}:power`,
 				title: `Onduleur ${ups.name} sur batterie`,
 				meta,
-				severity: 'critique'
+				severity: 'critical'
 			});
 		}
 		if (ups.overload) {
@@ -167,7 +167,7 @@ export function upsAlerts(upses, severity) {
 				id: `ups:${ups.name}:overload`,
 				title: `Onduleur ${ups.name} en surcharge`,
 				meta: ups.load !== null ? `charge ${Math.round(ups.load)} %` : '',
-				severity: 'alerte',
+				severity: 'warning',
 				warn: true
 			});
 		}

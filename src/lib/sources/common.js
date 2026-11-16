@@ -4,6 +4,7 @@ import * as v from 'valibot';
  * Ce que les fiches des sources partagent : les formes de leur config et leurs champs habituels.
  *
  * @typedef {'url' | 'text' | 'secret' | 'bool' | 'list'} FieldKind
+ * @typedef {'critical' | 'warning' | 'info'} Severity
  * @typedef {{ key: string, label: string, kind: FieldKind, required?: boolean, env?: string, help?: string, placeholder?: string }} SourceField
  * @typedef {{ url: string, method?: string, headers?: Record<string, string>, body?: string, insecure?: boolean }} ProbeRequest
  * @typedef {{
@@ -14,7 +15,7 @@ import * as v from 'valibot';
  *   fields: SourceField[],
  *   schema: v.ObjectSchema<any, any>,
  *   docs: Record<string, string>,
- *   severity?: 'critique' | 'alerte' | 'info',
+ *   severity?: Severity,
  *   probe?: (values: Record<string, any>) => ProbeRequest,
  *   accept?: (body: string) => { ok: false, message: string } | null,
  *   machine?: string,
@@ -29,7 +30,19 @@ import * as v from 'valibot';
  * les cartes qu'elle alimente, `metrics` les mesures qu'elle offre aux tuiles de Services.
  */
 
-export const Severity = v.optional(v.picklist(['critique', 'alerte', 'info']));
+/** Les gravités, dans l'ordre : ce que le YAML écrit, et ce que le code compare. */
+export const SEVERITIES = /** @type {const} */ (['critical', 'warning', 'info']);
+/** Les mots français d'avant, acceptés pour toujours. */
+const FRENCH = /** @type {Record<string, Severity>} */ ({
+	critique: 'critical',
+	alerte: 'warning'
+});
+/** Une gravité écrite dans le YAML, en anglais ou en français : toujours rendue en anglais. */
+export const SeverityWord = v.pipe(
+	v.picklist([...SEVERITIES, 'critique', 'alerte']),
+	v.transform((word) => /** @type {Severity} */ (FRENCH[word] ?? word))
+);
+export const Severity = v.optional(SeverityWord);
 // `v.url()` accepte « hote:8006 » (le schéma serait « hote: ») : on exige http ou https.
 export const Http = v.pipe(
 	v.string(),

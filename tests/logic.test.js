@@ -1598,19 +1598,19 @@ test('une panne, une alerte : la tuile tombée réunit sa source, et l’inconnu
 		latencyMs: null
 	};
 	const { checks } = mapNetwork({ hasTunnel: false, filters: [pihole] });
-	const providers = { pihole: { severity: 'critique' } };
+	const providers = { pihole: { severity: 'critical' } };
 
 	// Tuile tombée : une seule ligne, à la gravité la plus haute.
 	const one = buildAlerts(
 		{
-			services: [{ name: 'Pi-hole', state: 'off', meta: 'hors ligne', severity: 'alerte' }],
+			services: [{ name: 'Pi-hole', state: 'off', meta: 'hors ligne', severity: 'warning' }],
 			checks
 		},
 		{ providers }
 	);
 	assert.deepEqual(
 		one.map((a) => [a.title, a.severity, a.meta]),
-		[['Pi-hole ne répond plus', 'critique', 'hors ligne · API injoignable aussi']]
+		[['Pi-hole ne répond plus', 'critical', 'hors ligne · API injoignable aussi']]
 	);
 
 	// Sans tuile : la source seule, sans la protection qu'on ne peut plus lire.
@@ -1626,7 +1626,7 @@ test('une panne, une alerte : la tuile tombée réunit sa source, et l’inconnu
 	});
 	assert.deepEqual(
 		merged.map((a) => [a.title, a.severity]),
-		[['Hyperviseur ne répond plus', 'critique']]
+		[['Hyperviseur ne répond plus', 'critical']]
 	);
 	// Tuile en ligne : chaque panne garde sa ligne.
 	assert.equal(
@@ -1880,18 +1880,18 @@ test('la durée écoulée se lit en clair', () => {
 });
 
 test('gravité : défauts par source, tag de la config prioritaire, info jamais en alerte', () => {
-	assert.equal(severityOf('proxmox'), 'critique');
-	assert.equal(severityOf('qbittorrent'), 'alerte');
+	assert.equal(severityOf('proxmox'), 'critical');
+	assert.equal(severityOf('qbittorrent'), 'warning');
 	assert.equal(severityOf('proxmox', { proxmox: { severity: 'info' } }), 'info');
-	assert.equal(severityOf('inconnue'), 'alerte');
+	assert.equal(severityOf('inconnue'), 'warning');
 
 	const alerts = buildAlerts(
 		{
 			down: [{ id: 'proxmox', name: 'Proxmox' }],
 			services: [
-				{ name: 'Coffre', state: 'off', meta: 'hors ligne', severity: 'critique' },
+				{ name: 'Coffre', state: 'off', meta: 'hors ligne', severity: 'critical' },
 				{ name: 'Jeu', state: 'off', meta: 'hors ligne', severity: 'info' },
-				{ name: 'Lent', state: 'warn', meta: 'HTTP 503', severity: 'critique' }
+				{ name: 'Lent', state: 'warn', meta: 'HTTP 503', severity: 'critical' }
 			],
 			checks: [{ name: 'Tunnel', source: 'cloudflare', ok: false, meta: 'down' }],
 			volumes: [{ name: 'nas', pct: 98, value: '' }]
@@ -1900,12 +1900,12 @@ test('gravité : défauts par source, tag de la config prioritaire, info jamais 
 	);
 	/** @param {string} id */
 	const level = (id) => alerts.find((a) => a.id === id)?.severity;
-	assert.equal(level('source:proxmox'), 'critique');
-	assert.equal(level('service:Coffre'), 'critique');
+	assert.equal(level('source:proxmox'), 'critical');
+	assert.equal(level('service:Coffre'), 'critical');
 	assert.equal(level('service:Jeu'), undefined);
-	assert.equal(level('service:Lent'), 'alerte');
-	assert.equal(level('check:Tunnel'), 'critique');
-	assert.equal(level('disk:nas'), 'critique');
+	assert.equal(level('service:Lent'), 'warning');
+	assert.equal(level('check:Tunnel'), 'critical');
+	assert.equal(level('disk:nas'), 'critical');
 });
 
 test('suivi des alertes : confirmation, vu, puis réarmement si la situation change', () => {
@@ -1916,7 +1916,7 @@ test('suivi des alertes : confirmation, vu, puis réarmement si la situation cha
 		id: 'x',
 		title,
 		meta: '',
-		severity: /** @type {const} */ ('critique'),
+		severity: /** @type {const} */ ('critical'),
 		flappy
 	});
 
@@ -1941,8 +1941,8 @@ test('suivi des alertes : confirmation, vu, puis réarmement si la situation cha
 	assert.equal(tracker.update([alert('Panne aggravée')]).length, 0);
 
 	const order = createAlertTracker(() => 0).update([
-		{ id: 'a', title: 'a', meta: '', severity: 'alerte' },
-		{ id: 'c', title: 'c', meta: '', severity: 'critique' }
+		{ id: 'a', title: 'a', meta: '', severity: 'warning' },
+		{ id: 'c', title: 'c', meta: '', severity: 'critical' }
 	]);
 	assert.deepEqual(
 		order.map((a) => a.id),
@@ -2020,7 +2020,7 @@ test('graphe : invités, mesures et pannes lus par API, sans rien inventer', () 
 		guestRates: { 100: 2048 },
 		measures: { 'caddy.total': 5000, 'caddy.host.web.test': 3000 },
 		hosted: [
-			{ name: 'Web', host: 'web.test', ip: '10.0.0.21', severity: 'critique' },
+			{ name: 'Web', host: 'web.test', ip: '10.0.0.21', severity: 'critical' },
 			{ name: 'Autre', host: 'autre.test', ip: '10.0.0.21' }
 		]
 	};
@@ -2035,14 +2035,14 @@ test('graphe : invités, mesures et pannes lus par API, sans rien inventer', () 
 	assert.equal(node('100')?.name, 'a');
 	assert.equal(node('100')?.total, 'total 2.0 Ko/s');
 	assert.equal(node('100')?.services, 2);
-	assert.equal(node('100')?.impact, 'critique');
+	assert.equal(node('100')?.impact, 'critical');
 	assert.equal(node('nas')?.state, 'down');
 	assert.equal(node('nas')?.full, 66);
 	assert.equal(node('tun')?.sub, '8 routes');
 	assert.equal(node('host')?.name, 'PVE');
 	// Le proxy et l'hôte portent ce qui tombe avec eux.
 	assert.equal(node('proxy')?.services, 2);
-	assert.equal(node('host')?.impact, 'critique');
+	assert.equal(node('host')?.impact, 'critical');
 
 	// Un lien sans mesure n'a pas de chiffre ; un invité inconnu n'a pas de lien.
 	assert.equal(result.links.length, 5);
@@ -2638,7 +2638,8 @@ test('écriture du YAML : commentaires, secrets et options restent en place', ()
 	assert.ok(!('span' in widgets[2]));
 	assert.equal(widgets[3].type, 'releases');
 	assert.equal(config.appearance.theme, 'cyan');
-	assert.equal(config.services[0].items[0].severity, 'critique');
+	// Le mot français d'avant, écrit tel quel, se relit en anglais.
+	assert.equal(config.services[0].items[0].severity, 'critical');
 	assert.equal(config.providers.proxmox.severity, 'info');
 	assert.ok(!('absent' in config.providers));
 
@@ -5115,4 +5116,43 @@ test('journal : chaque ligne porte son heure en millisecondes, sans fuseau', asy
 	assert.equal(typeof line.at, 'number');
 	assert.ok(line.at >= before && line.at <= Date.now());
 	assert.equal('ts' in line, false);
+});
+
+test('gravités : écrites en anglais ou en français, lues partout en anglais', async () => {
+	const v = await import('valibot');
+	const { EditsSchema } = await import('#lib/config/schema.js');
+	const yaml = `providers:
+  proxmox: { url: http://10.0.0.10:8006, node: pve, token: x, severity: critique }
+  pihole: { url: http://10.0.0.11, key: x, severity: warning }
+services:
+  - group: infra
+    items:
+      - { name: Coffre, href: http://10.0.0.20, severity: alerte }
+      - { name: Web, href: http://10.0.0.21, severity: critical }
+layouts:
+  desktop: { plateau: { cols: 10, rows: 10 }, widgets: [] }
+`;
+	const { config, errors } = parseConfigText(yaml, {});
+	assert.deepEqual(errors, []);
+	assert.equal(severityOf('proxmox', config.providers), 'critical');
+	assert.equal(severityOf('pihole', config.providers), 'warning');
+	assert.deepEqual(
+		config.services[0].items.map((/** @type {any} */ item) => item.severity),
+		['warning', 'critical']
+	);
+	// Une alerte critique le reste de bout en bout : la tuile tombée de Web part en critique.
+	const alerts = buildAlerts({
+		services: [{ name: 'Web', state: 'off', meta: 'hors ligne', severity: 'critical' }]
+	});
+	assert.equal(alerts[0].severity, 'critical');
+	// L'interface envoie l'anglais ; un mot français reçu est converti avant d'être écrit.
+	const edits = v.parse(EditsSchema, {
+		revision: 1,
+		severities: { providers: { proxmox: 'critique' } }
+	});
+	assert.equal(edits.severities?.providers?.proxmox, 'critical');
+	assert.ok(
+		!v.safeParse(EditsSchema, { revision: 1, severities: { providers: { proxmox: 'grave' } } })
+			.success
+	);
 });

@@ -271,7 +271,7 @@
 	const incidents = $derived.by(() => {
 		const base = alertsWidget?.receivedAt ?? loadedAt;
 		const list = alertList
-			.filter((/** @type {any} */ alert) => alert.severity === 'critique')
+			.filter((/** @type {any} */ alert) => alert.severity === 'critical')
 			.map((/** @type {any} */ alert) => ({
 				...alert,
 				seen: alert.seen || seenHere.includes(alert.id),

@@ -50,7 +50,7 @@ export default {
 		doneCount:
 			'Combien de derniers terminés montre la carte Téléchargements, de 1 à 20. Réglable depuis la carte. 5 par défaut.'
 	},
-	severity: 'alerte',
+	severity: 'warning',
 	probe: (values) => {
 		const { user, password } = splitLogin(values.login);
 		return {

@@ -93,8 +93,8 @@ const ROLES = {
 	broker: 'Messages'
 };
 
-const SEVERITIES = ['info', 'alerte', 'critique'];
-const DEFAULT_SERVICE_SEVERITY = 'alerte';
+const SEVERITIES = ['info', 'warning', 'critical'];
+const DEFAULT_SERVICE_SEVERITY = 'warning';
 
 /**
  * @param {string | undefined} reference `service:Nom`, `check:Nom` ou `guest:ID`

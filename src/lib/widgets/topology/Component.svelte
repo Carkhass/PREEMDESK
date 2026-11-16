@@ -23,8 +23,8 @@
 	const HOVER_MS = 160;
 	/** @type {Record<string, { marks: string, label: string }>} */
 	const IMPACTS = {
-		critique: { marks: '▲▲▲', label: 'CRITIQUE' },
-		alerte: { marks: '▲▲△', label: 'ALERTE' },
+		critical: { marks: '▲▲▲', label: 'CRITIQUE' },
+		warning: { marks: '▲▲△', label: 'ALERTE' },
 		info: { marks: '▲△△', label: 'INFO' }
 	};
 

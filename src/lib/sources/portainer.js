@@ -24,7 +24,7 @@ export default {
 		'': 'Conteneurs Docker et leurs débits.',
 		ignore: "Conteneurs à ignorer : ceux qu'on arrête exprès."
 	},
-	severity: 'critique',
+	severity: 'critical',
 	probe: (values) => ({
 		url: `${values.url}/api/endpoints`,
 		headers: { 'X-API-Key': values.key },

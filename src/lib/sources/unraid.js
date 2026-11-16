@@ -24,7 +24,7 @@ export default {
 	docs: {
 		'': 'NAS et hyperviseur Unraid (7.2 et plus) : array, disques, VM et conteneurs. key : une clé au rôle Viewer.'
 	},
-	severity: 'critique',
+	severity: 'critical',
 	// La requête GraphQL la plus légère : le nom de la machine.
 	probe: (values) => ({
 		url: `${values.url}/graphql`,

@@ -1,7 +1,7 @@
 import { MAX_DONE_COUNT, SOURCE_NAME } from '#lib/config/instances.js';
 import { LENSES, LINK_KINDS, NODE_KINDS } from '#lib/providers/graph.js';
 import * as v from 'valibot';
-import { Http, Severity } from '#lib/sources/common.js';
+import { Http, Severity, SeverityWord } from '#lib/sources/common.js';
 import { SOURCES } from '#lib/sources/index.js';
 import { CHOICES, RANGES } from '#lib/theme/appearance.js';
 import { isWallpaperName } from '#lib/theme/wallpaper.js';
@@ -363,7 +363,7 @@ export const ConfigSchema = v.object({
 	})
 });
 
-const SeverityValue = v.picklist(['critique', 'alerte', 'info']);
+const SeverityValue = SeverityWord;
 const EditedWidgets = v.pipe(
 	v.array(
 		v.object({

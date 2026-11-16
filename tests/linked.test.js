@@ -8,7 +8,7 @@ const groups = [
 	{
 		group: 'système',
 		items: [
-			{ name: 'Proxmox', href: 'https://pve.example.org', severity: 'critique' },
+			{ name: 'Proxmox', href: 'https://pve.example.org', severity: 'critical' },
 			{ name: 'Proxmox 2', href: 'https://pve2.example.org' },
 			{ name: 'Pi-hole', href: 'https://dns.example.org/admin/' }
 		]

@@ -44,7 +44,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   Preemdesk tient lui-même un historique d'un an.
 - **Notes en Markdown**, éditées dans la carte, dans un dossier à soi (un coffre Obsidian, par exemple : `notes.dir`).
 - **Ordre des services à la main :** le crayon, à côté de l'ordre « custom » de la carte Services.
-- **Gravité des alertes** réglable par service (critique, alerte, info).
+- **Gravité des alertes** réglable par service : `critical`, `warning` ou `info` dans le YAML (`critique` et `alerte`
+  restent acceptés), montrées en français dans l'interface.
 
 ## Installer avec Docker
 

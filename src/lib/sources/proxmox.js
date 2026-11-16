@@ -38,7 +38,7 @@ export default {
 		token: 'Jeton au format utilisateur@pam!nom=valeur, en référence ${PVE_TOKEN} vers .env.',
 		storages: 'Volumes à afficher dans la carte Stockage. Absent : tous.'
 	},
-	severity: 'critique',
+	severity: 'critical',
 	probe: (values) => ({
 		url: `${values.url}/api2/json/version`,
 		headers: { Authorization: `PVEAPIToken=${values.token}` },

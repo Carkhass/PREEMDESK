@@ -10,7 +10,7 @@ export default {
 	fields: [{ key: 'url', label: 'Adresse', kind: 'url', required: true }, OPEN_FIELD],
 	schema: v.object({ url: Http, href: v.optional(Http), severity: Severity }),
 	docs: { '': 'Caméras et détections. Les images passent par Preemdesk, jamais en direct.' },
-	severity: 'alerte',
+	severity: 'warning',
 	probe: (values) => ({ url: `${values.url}/api/version` }),
 	cards: ['cameras'],
 	metrics: ['frigate.cameras']

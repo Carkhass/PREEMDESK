@@ -9,7 +9,7 @@ export default {
 	fields: urlAndKey('TAUTULLI_KEY'),
 	schema: KeyedService,
 	docs: { '': 'Flux Plex en cours et historique.' },
-	severity: 'alerte',
+	severity: 'warning',
 	probe: (values) => ({
 		url: `${values.url}/api/v2?apikey=${encodeURIComponent(values.key)}&cmd=get_server_info`
 	}),

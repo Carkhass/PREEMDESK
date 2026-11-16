@@ -52,7 +52,12 @@
 		{ id: 'mobile', label: 'ORDRE MOBILE' },
 		{ id: 'severity', label: 'GRAVITÉ' }
 	];
-	const LEVELS = ['critique', 'alerte', 'info'];
+	/** Les gravités que l'on choisit, écrites en anglais dans le YAML, montrées en français. */
+	const LEVELS = [
+		{ id: 'critical', label: 'critique' },
+		{ id: 'warning', label: 'alerte' },
+		{ id: 'info', label: 'info' }
+	];
 	/** @type {{ side: 'top' | 'bottom', label: string }[]} */
 	const SIDES = [
 		{ side: 'top', label: 'HAUT' },
@@ -269,8 +274,8 @@
 				<label class="row">
 					<span class="name grow-1">{label}</span>
 					<select value={severity} onchange={(e) => onchange(e.currentTarget.value)}>
-						{#each LEVELS as level (level)}
-							<option value={level}>{level}</option>
+						{#each LEVELS as level (level.id)}
+							<option value={level.id}>{level.label}</option>
 						{/each}
 					</select>
 				</label>

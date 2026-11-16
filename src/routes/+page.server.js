@@ -63,7 +63,7 @@ export async function load({ url, locals }) {
 			services: (config.services ?? []).flatMap((/** @type {any} */ group) =>
 				group.items.map((/** @type {any} */ item) => ({
 					name: item.name,
-					severity: item.severity ?? 'alerte'
+					severity: item.severity ?? 'warning'
 				}))
 			),
 			providers: [

@@ -83,7 +83,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'providers.*.href':
 		"Adresse qu'ouvre le titre de la carte de cette source, si elle diffère de celle qu'appelle le serveur (nom public, port de l'interface). Absente : url.",
 	'providers.*.severity':
-		'Gravité des alertes de cette source : critique (onglet ALERTE), alerte (carte Alertes) ou info (journal).',
+		'Gravité des alertes de cette source : critical (onglet ALERTE), warning (carte Alertes) ou info (journal). critique et alerte, les mots d’avant, restent acceptés.',
 
 
 	zones:
@@ -107,7 +107,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'services.*.items.*.ping': 'Adresse à surveiller, si elle diffère de href : IP et port, ou nom de conteneur (http://seerr:5055), qui range aussi le service sous Portainer. false : pas de surveillance.',
 	'services.*.items.*.metric':
 		"Mesure affichée sur la tuile : radarr.wanted, sonarr.series, qbittorrent.torrents, plex.streams… (liste en tête de la section services de l'exemple). Relie aussi la tuile à sa source pour les alertes ; sans elle, le nom suffit.",
-	'services.*.items.*.severity': 'Gravité quand le service tombe : critique, alerte ou info.',
+	'services.*.items.*.severity': 'Gravité quand le service tombe : critical, warning ou info (critique et alerte restent acceptés).',
 	'services.*.items.*.container': 'Conteneur Docker qui fait tourner ce service, quand son nom ne suffit pas à le trouver.',
 	'services.*.items.*.guest': 'Invité Proxmox (numéro ou nom) qui fait tourner ce service.',
 	serviceOrder:

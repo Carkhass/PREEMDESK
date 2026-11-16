@@ -32,7 +32,7 @@
 						>
 						<span class="min-w-0">
 							<span class="block leading-tight text-bright">
-								{#if alert.severity === 'critique'}<span class="cw-alert-text font-mono text-micro"
+								{#if alert.severity === 'critical'}<span class="cw-alert-text font-mono text-micro"
 										>CRITIQUE</span
 									>{/if}
 								{alert.title}

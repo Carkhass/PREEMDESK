@@ -277,7 +277,8 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
   7. **i18n en amont.** Le serveur envoie des données brutes (nombres, codes d'état, horodatages), le navigateur les met en
      forme : textes et pluriels faits côté serveur (`alerts.js`), `'fr-FR'` en dur, heure du journal. Lot A fait : le journal
      et la dernière détection des caméras envoient l'heure en millisecondes (`at`, `seen`), le navigateur l'écrit dans
-     son fuseau (le conteneur tourne en UTC : le journal retardait d'une heure). Restent : gravités en anglais (lot B),
+     son fuseau (le conteneur tourne en UTC : le journal retardait d'une heure). Lot B fait : gravités `critical | warning | info`
+     dans le YAML et le code, `critique` et `alerte` acceptés et convertis (`SeverityWord`). Reste :
      catalogue de messages `t()` pour alertes et journal (lot C, côté serveur aussi, pour les notifications sortantes) ;
      la clé `locale` du YAML n'est lue nulle part. Gravités du YAML en
      anglais (`critical | warning | info`), les mots français toujours acceptés. `TZ` dans le `docker-compose.yml` fourni.
