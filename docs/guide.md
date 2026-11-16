@@ -32,8 +32,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Des cartes qui ne défilent pas.** En mode édition, une carte au contenu fixe (hyperviseur, compteurs, onduleur,
   réseau, stockage) ne descend pas sous la hauteur où tout tient, et grandit d'elle-même si elle déborde. « Cartes plus
   petites que leur contenu », dans Affichage, rend la main : la carte descend au minimum de son type et défile.
-- **Vues de l'hyperviseur.** Dans Affichage, « CPU du nœud » (anneau ou battement de cœur) et « RAM du nœud » (anneau
-  ou niveau sur la dernière heure). Une carte peut garder les siennes dans le YAML (`options.cpu`, `options.ram`).
+- **Vues de l'hyperviseur.** Dans Affichage, « CPU de l'hyperviseur » (anneau ou battement de cœur) et « RAM de
+  l'hyperviseur » (anneau ou niveau sur la dernière heure). Une carte peut garder les siennes dans le YAML (`options.cpu`,
+  `options.ram`).
 - **Le titre ouvre le service.** Le titre d'une carte qui lit un seul service ouvre son interface dans un nouvel onglet.
 - **Navigateur intégré.** Réglage « Ouvrir les services dans la page » : ils s'ouvrent dans une fenêtre sous l'en-tête.
   Le serveur vérifie d'abord le certificat de chaque service : auto-signé, expiré ou au mauvais nom, il s'ouvre dans un

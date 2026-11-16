@@ -44,7 +44,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'appearance.ramView':
 		'La vue de la RAM des cartes Hyperviseur : ring (anneau, défaut) ou level (niveau sur la dernière heure, sous le plafond de la machine). Une carte peut nommer la sienne (options.ram).',
 	'appearance.metricStyle':
-		'Mesures du nœud en barres (bars) ou en courbes (chart) : la dernière heure, une valeur par minute.',
+		"Mesures de l'hyperviseur en barres (bars) ou en courbes (chart) : la dernière heure, une valeur par minute.",
 	'appearance.gaugeStyle': 'Jauges crantées (segments) ou barres néon (neon).',
 	'appearance.effects': "permanent : effets toujours actifs. state : logo calme tant qu'aucun incident n'est signalé.",
 	'appearance.ticker': "Bandeau NET//FEED en bas de l'écran.",

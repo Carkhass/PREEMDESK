@@ -106,7 +106,7 @@
 				{
 					kind: 'choice',
 					key: 'metricStyle',
-					label: 'Mesures du nœud',
+					label: "Mesures de l'hyperviseur",
 					options: [
 						['bars', 'barres'],
 						['chart', 'graphiques']
@@ -115,7 +115,7 @@
 				{
 					kind: 'choice',
 					key: 'cpuView',
-					label: 'CPU du nœud',
+					label: "CPU de l'hyperviseur",
 					options: [
 						['ring', 'anneau'],
 						['beat', 'battement']
@@ -124,7 +124,7 @@
 				{
 					kind: 'choice',
 					key: 'ramView',
-					label: 'RAM du nœud',
+					label: "RAM de l'hyperviseur",
 					options: [
 						['ring', 'anneau'],
 						['level', 'niveau']

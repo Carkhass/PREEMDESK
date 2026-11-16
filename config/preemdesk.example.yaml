@@ -25,9 +25,9 @@ appearance:
   terminalHide: ""        # sources masquées : ping,frigate,plex,qbittorrent,portainer,réseau,dns,terminal,système
   refreshRate: normal     # fast (2 fois plus souvent) | normal | eco (3 fois moins souvent)
   serviceSort: status     # status (alertes en tête) | config | name | custom (à la main, voir serviceOrder)
-  metricStyle: bars       # bars | chart (mesures du nœud ; chart : la dernière heure, une valeur par minute)
-  cpuView: ring           # ring | beat (CPU du nœud ; beat : battement de cœur, plus rapide et orange avec la charge)
-  ramView: ring           # ring | level (RAM du nœud ; level : niveau sur la dernière heure)
+  metricStyle: bars       # bars | chart (mesures de l'hyperviseur ; chart : la dernière heure, une valeur par minute)
+  cpuView: ring           # ring | beat (CPU de l'hyperviseur ; beat : battement de cœur, plus rapide et orange avec la charge)
+  ramView: ring           # ring | level (RAM de l'hyperviseur ; level : niveau sur la dernière heure)
   gaugeStyle: segments    # segments | neon (jauges crantées ou barres néon)
   effects: permanent      # permanent | state : logo calme tant qu'aucun incident n'est signalé
   ticker: true            # bandeau NET//FEED en bas de l'écran
