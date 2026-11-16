@@ -100,6 +100,7 @@ pas.
 | `PREEMDESK_READONLY=1` | Coupe toute écriture depuis l'interface, et le terminal. |
 | `NODE_EXTRA_CA_CERTS=/data/ca.pem` | Une autorité de certification à soi : le serveur la reconnaît alors, comme ton navigateur, et ses services s'ouvrent dans la page. |
 | `PREEMDESK_CSP=off` | Retire la CSP des pages, si ton proxy y injecte des scripts qu'elle bloque (voir [CSP](#csp--ce-que-la-page-peut-charger)). |
+| `TZ=Europe/Paris` | Le fuseau des journaux du conteneur (`docker logs`). La page n'en dépend pas : elle affiche chaque heure dans le fuseau du navigateur. |
 
 ## Zones : réseau local et extérieur
 

@@ -1522,6 +1522,10 @@ test('caméras : dernier événement par caméra, filtre et événement récent'
 	assert.equal(cams.event, true);
 	assert.match(cams.cams[0].caption, /person · 86 %/);
 	assert.equal(cams.cams[1].caption, 'aucun événement récent');
+	// L'heure part brute, en millisecondes : le navigateur l'écrit dans son fuseau, pas le conteneur.
+	assert.equal(cams.cams[0].caption, 'person · 86 %');
+	assert.equal(cams.cams[0].seen, 1_000_000);
+	assert.equal(cams.cams[1].seen, undefined);
 	assert.equal(mapCameras(['A', 'B'], events, { now: 2000 }).event, false);
 	assert.deepEqual(
 		mapCameras(['A', 'B'], [], { only: ['B'], now: 1 }).cams.map((c) => c.id),
@@ -5101,4 +5105,14 @@ test('Lidarr : albums additionnés par artiste, calendrier et sorties', () => {
 	);
 	const { days } = mapReleases([], [], { now, albums });
 	assert.deepEqual(days[1].items, [{ title: 'Groupe — Disque', kind: 'album', ready: false }]);
+});
+
+test('journal : chaque ligne porte son heure en millisecondes, sans fuseau', async () => {
+	const { announce, eventLines } = await import('#lib/providers/events.server.js');
+	const before = Date.now();
+	announce('info', '[essai] une ligne');
+	const line = eventLines().at(-1);
+	assert.equal(typeof line.at, 'number');
+	assert.ok(line.at >= before && line.at <= Date.now());
+	assert.equal('ts' in line, false);
 });

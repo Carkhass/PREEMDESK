@@ -5,7 +5,7 @@
  */
 export function createMockLive(feed) {
 	const state = $state({
-		/** @type {{ kind: string, text: string, ts: string }[] | null} */
+		/** @type {{ kind: string, text: string, at: number }[] | null} */
 		lines: null,
 		/** @type {number | null} */
 		cpu: null,
@@ -13,7 +13,7 @@ export function createMockLive(feed) {
 	});
 
 	/**
-	 * @param {{ kind: string, text: string, ts: string }[]} initialLines
+	 * @param {{ kind: string, text: string, at: number }[]} initialLines
 	 */
 	function start(initialLines) {
 		if (!feed.length) return () => {};
@@ -24,8 +24,7 @@ export function createMockLive(feed) {
 			state.cameraEvent = false;
 			if (tick % 2 === 0) {
 				const line = feed[next % feed.length];
-				const ts = new Date().toLocaleTimeString('fr-FR');
-				lines = [...lines, { ...line, ts }].slice(-60);
+				lines = [...lines, { ...line, at: Date.now() }].slice(-60);
 				state.lines = lines;
 				state.cameraEvent = line.kind === 'alert';
 				next += 1;

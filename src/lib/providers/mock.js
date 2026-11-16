@@ -369,7 +369,8 @@ const DATA = {
 		host: 'root@pve-01',
 		lines: Array.from({ length: 60 }, (_, i) => ({
 			...FEED[i % FEED.length],
-			ts: `01:${String(30 + Math.floor(i / 6)).padStart(2, '0')}:${String((i % 6) * 10).padStart(2, '0')}`
+			// Les dix dernières minutes, une ligne toutes les dix secondes.
+			at: Date.now() - (60 - i) * 10000
 		})),
 		feed: FEED
 	},

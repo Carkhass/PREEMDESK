@@ -1,9 +1,5 @@
 const RECENT_SECONDS = 30;
 
-/** @param {number} seconds */
-const clock = (seconds) =>
-	new Date(seconds * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-
 /**
  * @param {any} event
  * @returns {string} Ex. « person · 86 % ».
@@ -30,9 +26,9 @@ export function mapCameras(names, events, { only, now = Date.now() / 1000 } = {}
 			return {
 				id: name,
 				name: name.toUpperCase(),
-				caption: last
-					? `${eventLabel(last)} · ${clock(last.start_time)}`
-					: 'aucun événement récent',
+				caption: last ? eventLabel(last) : 'aucun événement récent',
+				// L'heure de la détection, en millisecondes : le navigateur l'écrit dans son fuseau.
+				...(last && { seen: last.start_time * 1000 }),
 				// Une détection toute fraîche : la carte qui montre cette caméra s'anime, pas les autres.
 				recent: Boolean(last && now - last.start_time <= RECENT_SECONDS)
 			};

@@ -9,7 +9,7 @@ const MAX_LINES = 200;
  * de Vite ne doit pas lancer plusieurs relevés.
  * @type {{
  *   __preemdeskEvents?: {
- *     lines: { ts: string, kind: string, text: string }[],
+ *     lines: { at: number, kind: string, text: string }[],
  *     listeners: Set<(lines: any[]) => void>,
  *     timer?: ReturnType<typeof setInterval>,
  *     snapshot: import('./events.js').Snapshot | null,
@@ -48,9 +48,10 @@ export function startEvents(collect, revision) {
 			const { lines, snapshot } = diffEvents(state.snapshot, await collect());
 			state.snapshot = snapshot;
 			if (!lines.length) return;
+			// L'heure en millisecondes : le navigateur l'affiche dans son fuseau, pas dans celui du conteneur.
 			const stamped = lines.map(({ time, ...line }) => ({
 				...line,
-				ts: (time ? new Date(time * 1000) : new Date()).toLocaleTimeString('fr-FR')
+				at: time ? time * 1000 : Date.now()
 			}));
 			state.lines = [...state.lines, ...stamped].slice(-MAX_LINES);
 			for (const listener of state.listeners) listener(stamped);
@@ -75,7 +76,7 @@ export const eventLines = () => store().lines;
  */
 export function announce(kind, text) {
 	const state = store();
-	const line = { kind, text, ts: new Date().toLocaleTimeString('fr-FR') };
+	const line = { kind, text, at: Date.now() };
 	state.lines = [...state.lines, line].slice(-MAX_LINES);
 	for (const listener of state.listeners) listener([line]);
 }

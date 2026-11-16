@@ -21,11 +21,13 @@
 	const linkState = $derived(source === 'mock' ? 'DÉMO' : linkUp ? 'LIVE' : 'COUPÉ');
 
 	const SHOWN_LINES = 60;
+	/** L'heure d'une ligne, dans le fuseau de ce navigateur. @param {number} at */
+	const clock = (at) => new Date(at).toLocaleTimeString('fr-FR');
 	const hidden = $derived((options.hide ?? '').split(',').filter(Boolean));
 	const lines = $derived(
 		data
 			? visibleLines(
-					/** @type {{ ts: string, kind: string, text: string }[]} */ (data.lines),
+					/** @type {{ at: number, kind: string, text: string }[]} */ (data.lines),
 					options.hide ?? ''
 				).slice(-SHOWN_LINES)
 			: []
@@ -291,10 +293,11 @@
 			aria-live="off"
 			aria-label="Journal des événements"
 		>
-			{#each lines as line, i (`${line.ts}-${i}`)}
+			{#each lines as line, i (`${line.at}-${i}`)}
 				<div class="line" data-search>
 					<span class="ts text-label"
-						>{line.ts.slice(0, 5)}<span class="seconds">{line.ts.slice(5)}</span></span
+						>{clock(line.at).slice(0, 5)}<span class="seconds">{clock(line.at).slice(5)}</span
+						></span
 					>
 					<span class="text" style="color:{KINDS[line.kind]}">{line.text}</span>
 				</div>

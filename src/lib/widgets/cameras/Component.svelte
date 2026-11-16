@@ -15,6 +15,10 @@
 	 */
 	let { data, status, options = {}, oncams } = $props();
 
+	/** L'heure d'une détection, dans le fuseau de ce navigateur. @param {number} at */
+	const clock = (at) =>
+		new Date(at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+
 	const menuId = $props.id();
 	/** @type {HTMLElement | undefined} */
 	let trigger = $state();
@@ -135,7 +139,7 @@
 						/>
 					{/if}
 					<span class="caption absolute bottom-1.5 left-2 text-micro text-bright"
-						>{cam.caption ?? '[snapshot live]'}</span
+						>{cam.caption ?? '[snapshot live]'}{cam.seen ? ` · ${clock(cam.seen)}` : ''}</span
 					>
 					<svg viewBox="0 0 40 40" class="corners" aria-hidden="true">
 						<path

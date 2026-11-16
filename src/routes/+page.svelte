@@ -189,7 +189,7 @@
 		return () => timers.forEach(clearInterval);
 	});
 
-	/** Journal reçu en direct. @type {{ ts: string, kind: string, text: string }[] | null} */
+	/** Journal reçu en direct. @type {{ at: number, kind: string, text: string }[] | null} */
 	let streamLines = $state(null);
 	let streamUp = $state(true);
 

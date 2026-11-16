@@ -31,6 +31,8 @@ services:
       PREEMDESK_PASSWORD: ${PREEMDESK_PASSWORD:-}
       PREEMDESK_TERMINAL_PASSWORD: ${PREEMDESK_TERMINAL_PASSWORD:-}
       PREEMDESK_CSP: ${PREEMDESK_CSP:-}
+      # Le fuseau des journaux du conteneur. La page, elle, affiche les heures dans celui du navigateur.
+      # TZ: Europe/Paris
     volumes:
       - ${PREEMDESK_DATA:-./data}:/data
     ports:
