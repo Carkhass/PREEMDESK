@@ -295,3 +295,29 @@ test('Ressources : le choix des machines s’écrit sur la carte, et vide la ren
 	assert.equal(check(['../etc']), false);
 	assert.equal(check(['proxmox', 'proxmox']), false);
 });
+
+test('seuils en repli : la carte Alertes compte sur n’importe quel desk, écrans compris', async () => {
+	const { firstOptions } = await import('#lib/widgets/layout.js');
+	const card = (/** @type {string} */ type, /** @type {any} */ options = undefined) => ({
+		type,
+		x: 0,
+		y: 0,
+		w: 4,
+		h: 4,
+		...(options ? { options } : {})
+	});
+	const plateau = { cols: 10, rows: 10 };
+	const layouts = {
+		desktop: { plateau, widgets: [card('alerts'), card('node')] },
+		desks: [
+			{
+				name: 'deux',
+				plateau,
+				widgets: [card('node')],
+				screens: [{ plateau, widgets: [card('alerts', { stalledTorrentDays: 12 })] }]
+			}
+		]
+	};
+	assert.deepEqual(firstOptions(layouts, 'alerts'), { stalledTorrentDays: 12 });
+	assert.deepEqual(firstOptions({ desktop: { plateau, widgets: [] } }, 'alerts'), {});
+});

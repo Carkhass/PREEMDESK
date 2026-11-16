@@ -38,6 +38,7 @@ import { createUnraid } from './unraid.js';
 import { archiveOf, startRecorder } from '#lib/history/recorder.server.js';
 import { recordedTraffic } from '#lib/history/archive.js';
 import { rangeOf } from '#lib/widgets/traffic/time.js';
+import { firstOptions } from '#lib/widgets/layout.js';
 import { createQbittorrent } from './qbittorrent.js';
 import { createNut } from './nut.server.js';
 import { scaleRefresh } from '#lib/theme/appearance.js';
@@ -365,13 +366,10 @@ async function loadTraffic(config, own, range = '24h') {
  * @returns {Omit<Sources, 'instances' | 'views'>}
  */
 function build(config, revision, providers, named) {
-	const slots = config.layouts.desktop.widgets;
-	/** @param {string} type */
-	const optionsOf = (type) =>
-		slots.find((/** @type {any} */ slot) => slot.type === type)?.options ?? {};
 	const json = jsonClient(request);
-	// La section `alerts` l'emporte ; les options de la première carte Alertes restent lues en repli.
-	const thresholds = { ...optionsOf('alerts'), ...config.alerts };
+	// La section `alerts` l'emporte ; les options de la première carte Alertes, sur n'importe quel desk,
+	// restent lues en repli.
+	const thresholds = { ...firstOptions(config.layouts, 'alerts'), ...config.alerts };
 
 	/** @type {Record<string, (range?: string) => Promise<any>>} */
 	const found = {};

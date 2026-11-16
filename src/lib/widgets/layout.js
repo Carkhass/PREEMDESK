@@ -52,6 +52,22 @@ export function toDesks(layouts) {
 }
 
 /**
+ * Les options de la première carte d'un type qui en porte, sur tous les desks, leurs écrans et leurs
+ * dispositions larges : une carte Alertes posée ailleurs que sur le premier desk compte aussi.
+ * @param {any} layouts `layouts` de la config
+ * @param {string} type
+ * @returns {Record<string, any>}
+ */
+export function firstOptions(layouts, type) {
+	const slots = toDesks(layouts).flatMap(({ desktop, wide }) =>
+		[desktop, ...(desktop.screens ?? []), ...(wide ? [wide] : [])].flatMap(
+			(layout) => layout.widgets
+		)
+	);
+	return slots.find((slot) => slot.type === type && slot.options)?.options ?? {};
+}
+
+/**
  * Clés de données des cartes affichées quelque part : sur tous les desks, onglets compris.
  * @param {ReturnType<typeof toDesks>} desks
  * @param {import('#lib/theme/appearance.js').Appearance} appearance
