@@ -43,7 +43,11 @@ export const CARD_SIZES = {
 	downloads: { min: [14, MIN_HEIGHTS.downloads], def: [18, 16] },
 	notes: { min: [10, MIN_HEIGHTS.notes], def: [18, 10] },
 	ups: { min: [12, MIN_HEIGHTS.ups], def: [18, 9] },
-	ticker: { min: [16, 2], def: [40, 2] }
+	ticker: { min: [16, 2], def: [40, 2] },
+	// Une température et une icône tiennent dans 8 × 6 cases ; plus grandes, elles montrent les heures, puis les jours.
+	weather: { min: [8, MIN_HEIGHTS.weather], def: [16, 10] },
+	// Une rangée d'initiales tient dans 8 × 5 ; plus grande, chaque lien a son nom.
+	links: { min: [8, MIN_HEIGHTS.links], def: [16, 7] }
 };
 
 /**
@@ -51,7 +55,7 @@ export const CARD_SIZES = {
  * où leur contenu tient (sauf `smallCards`). Les cartes faites d'une liste qui peut s'allonger (services,
  * alertes, invités, journal…) défilent, elles, par nature.
  */
-export const FIT_CONTENT = new Set(['node', 'counters', 'ups', 'network', 'storage']);
+export const FIT_CONTENT = new Set(['node', 'counters', 'ups', 'network', 'storage', 'weather']);
 
 /** @param {string} type */
 export const sizeOf = (type) => CARD_SIZES[type] ?? { min: [10, 4], def: [16, 8] };

@@ -12,7 +12,7 @@
 		typeOfKey
 	} from '#lib/config/instances.js';
 	import { elapsedLabel, isFrozen, staleKeys, updatedAtOf } from '#lib/freshness.js';
-	import { applySearch } from '#lib/fx/search.js';
+	import { applySearch, normalize } from '#lib/fx/search.js';
 	import { createMockLive } from '#lib/live.svelte.js';
 	import { appliedAppearance, cardVars, paceVars } from '#lib/theme/appearance.js';
 	import { themeVars } from '#lib/theme/themes.js';
@@ -379,7 +379,13 @@
 		const services = data.widgets.services?.data?.services ?? [];
 		const matches = filterServices(services, { query });
 		const [first] = sortServices(matches, appearance.serviceSort, data.serviceOrder);
-		if (query.trim() && first) window.open(first.href, '_blank', 'noopener,noreferrer');
+		// À défaut d'un service, le premier lien de la carte Liens dont le nom répond.
+		const needle = normalize(query);
+		const link = /** @type {any[]} */ ((fresh.links ?? data.widgets.links)?.data?.groups ?? [])
+			.flatMap((group) => group.items)
+			.find((item) => normalize(item.name).includes(needle));
+		const href = first?.href ?? link?.href;
+		if (needle && href) window.open(href, '_blank', 'noopener,noreferrer');
 	}
 
 	/** Brouillon du mode édition, rien n'est écrit avant ENREGISTRER. @type {any} */
@@ -942,7 +948,8 @@
 				...visibleTypes(liveLayout),
 				...ALWAYS_WATCHED,
 				// Un bandeau masqué ne coûte plus rien.
-				...(appearance.ticker ? ['ticker'] : [])
+				...(appearance.ticker ? ['ticker'] : []),
+				...(data.headerWeather ? ['weather'] : [])
 			])
 		]
 			.sort()
@@ -1506,15 +1513,27 @@
 	}
 
 	/**
-	 * Ce qui manque à une carte pour que son contenu tienne, en cases ; 0 s'il tient.
+	 * Le nombre de cases où le contenu d'une carte tient tout juste : plus que sa hauteur si elle déborde,
+	 * moins si de la place reste libre sous lui. Mesuré à chaque fois, pour qu'un minimum pris quand la
+	 * carte était plus étroite (ses lignes passaient à la ligne) ne lui reste pas une fois élargie.
 	 * @param {HTMLElement} element
 	 * @param {number} rows
 	 */
-	function missingCells(element, rows) {
+	function neededCells(element, rows) {
 		const body = /** @type {HTMLElement} */ (element.querySelector('.panel-body') ?? element);
+		if (!rows) return rows;
+		// Dans le repère de l'écran : le desk posé sur sa table est réduit, ses cases aussi.
+		const cell = element.getBoundingClientRect().height / rows;
 		const extra = body.scrollHeight - body.clientHeight;
-		if (extra <= 1 || !rows) return 0;
-		return Math.ceil(extra / (element.offsetHeight / rows));
+		// `scrollHeight` et `offsetHeight` ignorent la réduction de la table : même repère.
+		if (extra > 1) return rows + Math.ceil(extra / (element.offsetHeight / rows));
+		const bottom = Math.max(
+			...[...body.children].map((child) => child.getBoundingClientRect().bottom)
+		);
+		const end =
+			body.getBoundingClientRect().bottom - parseFloat(getComputedStyle(body).paddingBottom);
+		const spare = Number.isFinite(bottom) ? end - bottom : 0;
+		return rows - Math.max(0, Math.floor(spare / cell));
 	}
 
 	/**
@@ -1536,11 +1555,9 @@
 			);
 			if (!element) return;
 			const key = slotKey(card);
-			const missing = missingCells(element, card.h);
-			if (missing) {
-				records[key] = card.h + missing;
-				short.push({ index, missing });
-			} else if ((records[key] ?? 0) > card.h) delete records[key];
+			const needed = neededCells(element, card.h);
+			records[key] = needed;
+			if (needed > card.h) short.push({ index, missing: needed - card.h });
 		});
 		measuredMin = records;
 		cards = editCards(layout.widgets);
@@ -2085,6 +2102,9 @@
 				<Header
 					title={data.title}
 					brand={data.brand}
+					weather={data.headerWeather
+						? ((fresh.weather ?? data.widgets.weather)?.data ?? null)
+						: null}
 					host={data.widgets.node?.data?.name?.toLowerCase() ?? '—'}
 					outside={data.zone === 'outside'}
 					{version}

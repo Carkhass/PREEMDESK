@@ -332,6 +332,52 @@ const DATA = {
 			)
 		]
 	},
+	// Un après-midi d'averses, la pluie qui s'arrête le soir ; la semaine se refroidit.
+	weather: {
+		source: 'demo',
+		place: 'Lyon',
+		temp: 11,
+		feels: 8,
+		humidity: 82,
+		wind: 18,
+		night: false,
+		kind: 'rain',
+		label: 'averses',
+		rainSoon: { inHours: 2, pct: 70 },
+		hours: series(12, (i) => i).map((i) => ({
+			at: Date.now() + i * 3_600_000,
+			temp: [11, 11, 12, 12, 11, 10, 9, 9, 8, 8, 7, 7][i],
+			rain: [20, 40, 70, 80, 50, 20, 0, 0, 0, 0, 0, 0][i],
+			kind: i < 5 ? 'rain' : i < 8 ? 'cloudy' : 'clear'
+		})),
+		days: [
+			{ min: 6, max: 13, rain: 60, kind: 'rain' },
+			{ min: 5, max: 12, rain: 20, kind: 'cloudy' },
+			{ min: 4, max: 15, rain: 0, kind: 'clear' },
+			{ min: -2, max: 3, rain: 40, kind: 'snow' },
+			{ min: 3, max: 9, rain: 70, kind: 'storm' }
+		].map((day, i) => ({ ...day, at: Date.now() + (i + 1) * 86_400_000 }))
+	},
+	links: {
+		source: 'demo',
+		groups: [
+			{
+				group: 'Dev',
+				items: [
+					{ name: 'GitHub', href: 'https://github.com', abbr: 'GH' },
+					{ name: 'Doc Svelte', href: 'https://svelte.dev/docs', abbr: 'SV' },
+					{ name: 'Doc Proxmox', href: 'https://pve.proxmox.com/wiki', abbr: 'PX' }
+				]
+			},
+			{
+				group: 'Perso',
+				items: [
+					{ name: 'Open-Meteo', href: 'https://open-meteo.com' },
+					{ name: 'Selfh.st', href: 'https://selfh.st' }
+				]
+			}
+		]
+	},
 	downloads: {
 		source: 'demo',
 		down: 12400000,

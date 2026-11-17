@@ -19,7 +19,9 @@ export const WIDGET_TYPES = [
 	'downloads',
 	'notes',
 	'ups',
-	'ticker'
+	'ticker',
+	'weather',
+	'links'
 ];
 
 /** Hauteur minimale de chaque carte, en cases de la grille : pas de micro-cartes. */
@@ -43,7 +45,10 @@ export const MIN_HEIGHTS = {
 	downloads: 8,
 	notes: 5,
 	ups: 6,
-	ticker: 2
+	ticker: 2,
+	// Petites par nature : elles se glissent dans un coin de n'importe quel desk.
+	weather: 6,
+	links: 5
 };
 export const MAX_HEIGHT = 40;
 
@@ -59,7 +64,9 @@ export const TAB_TYPES = [
 	'storage',
 	'downloads',
 	'notes',
-	'ups'
+	'ups',
+	'weather',
+	'links'
 ];
 
 /** @type {Record<string, string>} */
@@ -74,7 +81,9 @@ export const TAB_LABELS = {
 	storage: 'STOCKAGE',
 	downloads: 'TORRENTS',
 	notes: 'NOTES',
-	ups: 'ONDULEUR'
+	ups: 'ONDULEUR',
+	weather: 'MÉTÉO',
+	links: 'LIENS'
 };
 
 export const DEFAULT_TABS = ['traffic', 'flow', 'releases'];

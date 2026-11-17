@@ -124,6 +124,7 @@
 					]
 				},
 				{ kind: 'toggle', key: 'frameLinks', label: 'Ouvrir les services dans la page' },
+				{ kind: 'toggle', key: 'headerWeather', label: "Météo dans l'en-tête" },
 				{ kind: 'toggle', key: 'smallCards', label: 'Cartes plus petites que leur contenu' },
 				{ kind: 'toggle', key: 'ticker', label: 'Bandeau NET//FEED' },
 				{

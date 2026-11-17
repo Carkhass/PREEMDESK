@@ -17,6 +17,9 @@ import { DEFAULT_TABS, FIRST_DESK_ID, FIRST_DESK_NAME, MIN_HEIGHTS } from './typ
 export function slotKey(widget) {
 	if (widget.id) return `${widget.type}|${widget.id}`;
 	if (widget.type === 'notes' && widget.options?.file) return `notes|${widget.options.file}`;
+	// Deux cartes Liens sur un desk : chacune ses groupes.
+	const groups = /** @type {string[] | undefined} */ (widget.options?.groups);
+	if (widget.type === 'links' && groups?.length) return `links|${groups.join('+')}`;
 	return dataKey(widget.type, widget.sources);
 }
 

@@ -49,6 +49,7 @@ appearance:
   frameLinks: false       # true : les liens de service s'ouvrent dans une lightbox (frame: false sur un service l'exclut,
                           # un certificat auto-signé ou expiré aussi)
   nodeStacked: false      # true : CPU et RAM de l'hyperviseur l'un sous l'autre, sur toute la largeur
+  headerWeather: false    # true : la météo sous l'horloge, sur la ligne de la date (il faut une source weather)
   smallCards: false       # true : une carte peut être plus petite que son contenu, qui défile ; false : en édition,
                           # elle ne descend pas sous la hauteur où il tient, et grandit d'elle-même s'il déborde
   cameras: true           # false : la carte Caméras n'affiche aucune image
@@ -110,6 +111,7 @@ providers:
   portainer: { url: https://192.168.1.20:9443, key: "${PORTAINER_KEY}", insecure: true, ignore: [] }
   # Frigate n'a pas de clé. Ses images passent par Preemdesk : voir « Exposition » ci-dessous.
   frigate:  { url: http://192.168.1.20:5000, href: https://frigate.example.com }
+  weather:  { city: Lyon }   # Open-Meteo, sans clé ; ou lat: 45.76, lon: 4.84 (et name: pour le nom affiché)
   # Onduleur par NUT (Synology, QNAP, TrueNAS, OPNsense, paquet nut de Debian ou Proxmox) : hôte ou hôte:port,
   # 3493 par défaut, sans identifiant. `ups` : son nom (upsc -l) ; absent, tous ceux du serveur. Voir docs/sondes.md.
   # nut: { host: 192.168.1.10, ups: eaton }
@@ -134,6 +136,14 @@ providers:
 # Tailscale (100.64.0.0/10, partagée avec d'autres réseaux) n'est pas local par défaut. Pour l'y mettre :
 # zones:
 #   lan: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 127.0.0.0/8, "::1/128", "fc00::/7", "fe80::/10", 100.64.0.0/10]
+
+# Liens : des favoris rangés par groupe, sans statut ni ping (carte LIENS ; options.groups pour n'en montrer que
+# certains). abbr : 3 lettres au plus à la place des initiales. La recherche de l'en-tête les trouve, Entrée ouvre.
+# bookmarks:
+#   - group: Dev
+#     items:
+#       - { name: GitHub, href: https://github.com, abbr: GH }
+#       - { name: Doc Svelte, href: https://svelte.dev/docs }
 
 # Notifications : les alertes partent même sans page ouverte (une veille toutes les minutes). Une alerte
 # qui naît, s'aggrave ou se rétablit part une fois, plusieurs à la fois ensemble ; un redémarrage ne

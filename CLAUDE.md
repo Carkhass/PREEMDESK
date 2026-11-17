@@ -103,7 +103,7 @@ docs/
 | `guests` (LXC/VM, CPU, RAM) | Proxmox `/cluster/resources?type=vm` ; ou Unraid : VM et conteneurs, sans CPU ni RAM par invité |
 | `storage` | Proxmox `/nodes/{n}/storage` ; ou Unraid : array, disques, pools, parité |
 | `counters` (films, séries, albums, livres, requêtes) | Radarr/Sonarr/Lidarr/ABS/Overseerr |
-| `services` (par gestionnaire, statut + métrique courte, couleur par groupe) | ping HTTP + API, Proxmox, Portainer |
+| `services` (par gestionnaire, statut + métrique courte, couleur par groupe ; à gauche, une matrice d'une case par service) | ping HTTP + API, Proxmox, Portainer |
 | `traffic`, titré RESSOURCES (CPU/RAM/pression I/O de 1 h à 1 an ; une machine en grand avec sa comète, ou une ligne par machine choisie : nœud, VM, LXC, Unraid) | Proxmox `rrddata` du nœud et de chaque invité ; Unraid relevé chaque minute par Preemdesk, historique dans `/data/history` (`src/lib/history`) |
 | `flow` (chemins par vue : accès, entrant, sortant, stockage, maison ; débits mesurés) | graphe commun + Caddy, Docker (Portainer), qBittorrent, Tautulli (`docs/flux.md`) |
 | `topology` (scène isométrique : machines, fiche, ce qui tombe avec elles) | graphe commun + Proxmox, statuts (`docs/flux.md`) |
@@ -118,6 +118,8 @@ docs/
 | `notes` (Markdown, tâches à cocher, édition dans la carte) | fichiers `.md` dans `notes.dir` (coffre Obsidian possible), `/api/notes` |
 | `ups` (onduleur : batterie, autonomie, conso, secteur ou batterie ; coupure = alerte critique) | NUT, port 3493, lecture seule (`docs/sondes.md`) |
 | `ticker` (bandeau NET//FEED) | flux d'événements |
+| `weather`, titré MÉTÉO (le temps qu'il fait ; puis les heures, puis 5 jours, selon sa largeur et la hauteur qu'il a sur le plateau ; en option sous l'horloge, `headerWeather`) | Open-Meteo, sans clé : une ville (`city`) ou des coordonnées |
+| `links`, titré LIENS (favoris par groupe : initiales en petit, noms en grand ; `options.groups`) | section `bookmarks` du YAML, sans source |
 | `tabs` (carte à onglets choisis : charge, flux, sorties…) | les widgets qu'elle contient |
 
 ## Design system → `docs/design-system.md`

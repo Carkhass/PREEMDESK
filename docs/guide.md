@@ -7,6 +7,11 @@
 
 Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 
+- **Météo.** Une source `weather` (une ville, sans clé : Open-Meteo) et sa carte MÉTÉO, qui montre le temps qu'il fait,
+  puis les prochaines heures, puis 5 jours, selon la place qu'on lui donne. Le réglage « Météo dans l'en-tête » la met
+  sous l'horloge.
+- **Liens.** Des favoris rangés par groupe (`bookmarks`) dans une carte LIENS : des initiales en petit, les noms en
+  grand. La recherche de l'en-tête les trouve, et Entrée ouvre le premier service, ou à défaut le premier lien.
 - **Notifications.** Les alertes partent vers Discord, Telegram, ntfy, Gotify ou un webhook, même sans page ouverte ;
   RÉGLAGES › API ET SERVICES envoie un essai (voir [Notifications](#notifications)).
 - **Accès à la page.** Un mot de passe pour toute la page, l'en-tête d'un proxy d'authentification (Cloudflare Access,
@@ -47,6 +52,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   s'en passe, la carte reste affichée. Dans la matrice, survoler une case nomme son propriétaire : un invité, l'hôte, le
   cache du noyau ou le libre. « L'un sous l'autre » les pose chacun sur toute la largeur.
   Une carte peut garder ses vues dans le YAML (`options.cpu`, `options.ram`, `options.stacked`).
+- **Matrice des services.** À gauche de la carte Services, une case par service, une teinte de vert par gestionnaire ;
+  une panne passe au rouge, une alerte à l'orange. Survoler une case nomme le service, son gestionnaire et son état.
 - **Le titre ouvre le service.** Le titre d'une carte qui lit un seul service ouvre son interface dans un nouvel onglet.
 - **Navigateur intégré.** Réglage « Ouvrir les services dans la page » : ils s'ouvrent dans une fenêtre sous l'en-tête.
   Le serveur vérifie d'abord le certificat de chaque service : auto-signé, expiré ou au mauvais nom, il s'ouvre dans un

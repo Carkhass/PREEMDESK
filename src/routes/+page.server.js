@@ -22,6 +22,10 @@ export async function load({ url, locals }) {
 	if (!allowedIn('cameras', zone)) appearance.cameras = false;
 	const desks = toDesks(config.layouts);
 	const types = placedTypes(desks, appearance);
+	// La météo de l'en-tête : seulement d'une vraie source, ou de la démo, jamais une météo factice
+	// glissée au milieu de vraies données.
+	const headerWeather =
+		appearance.headerWeather && (availableWidgets().includes('weather') || config === CONFIG);
 	const instances = providerInstances(config.providers);
 	const offline = new Set((url.searchParams.get('offline') ?? '').split(',').filter(Boolean));
 
@@ -29,7 +33,13 @@ export async function load({ url, locals }) {
 	// navigateur refuserait s'ouvriront dans un onglet, pas dans la page.
 	const [widgets, untrusted] = await Promise.all([
 		fetchWidgets(
-			[...types, 'node', 'alerts', ...(appearance.ticker ? ['ticker'] : [])],
+			[
+				...types,
+				'node',
+				'alerts',
+				...(appearance.ticker ? ['ticker'] : []),
+				...(headerWeather ? ['weather'] : [])
+			],
 			offline,
 			appearance.trafficRange,
 			FIRST_RENDER_WAIT_MS
@@ -87,6 +97,7 @@ export async function load({ url, locals }) {
 		refresh: refreshIntervals(appearance.refreshRate, appearance.lightMode),
 		configRevision: revision,
 		configErrors: errors,
-		configIsExample: config === CONFIG
+		configIsExample: config === CONFIG,
+		headerWeather
 	};
 }

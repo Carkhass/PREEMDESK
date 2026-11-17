@@ -42,6 +42,7 @@ import { rangeOf } from '#lib/widgets/traffic/time.js';
 import { firstOptions } from '#lib/widgets/layout.js';
 import { createQbittorrent } from './qbittorrent.js';
 import { createNut } from './nut.server.js';
+import { createWeather } from './weather.js';
 import { scaleRefresh } from '#lib/theme/appearance.js';
 import { groupByManager } from './managers.js';
 import { createRates } from './rates.js';
@@ -64,6 +65,9 @@ const DEFAULT_REFRESH = {
 	notes: 30,
 	downloads: 10,
 	ups: 10,
+	// La météo change lentement, et Open-Meteo demande de ne pas l'interroger sans cesse.
+	weather: 900,
+	links: 300,
 	alerts: 10,
 	ticker: 30,
 	storage: 60,
@@ -451,6 +455,15 @@ function build(config, revision, providers, named) {
 	// Un onduleur par NUT : son état sert aussi aux alertes et au relevé de fond.
 	const nut = providers.nut ? shared(createNut(providers.nut), 5000) : undefined;
 	if (nut) found.ups = withSource(nut, providers.nut.sourceName ?? 'nut');
+	// La météo, par Open-Meteo : sans clé, une ville ou des coordonnées.
+	if (providers.weather) {
+		found.weather = withSource(
+			createWeather(providers.weather, json),
+			providers.weather.sourceName ?? 'weather'
+		);
+	}
+	// Les liens ne viennent d'aucun service : la section `bookmarks` du YAML, telle quelle.
+	if (config.bookmarks?.length) found.links = async () => ({ groups: config.bookmarks });
 	// Les notes ne dépendent d'aucun service : la carte marche sans rien déclarer.
 	found.notes = async () => ({
 		writable: canEditConfig(),

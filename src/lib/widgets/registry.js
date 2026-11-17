@@ -38,6 +38,10 @@ import Notes from './notes/Component.svelte';
 import { meta as notesMeta } from './notes/meta.js';
 import Ups from './ups/Component.svelte';
 import { meta as upsMeta } from './ups/meta.js';
+import Weather from './weather/Component.svelte';
+import { meta as weatherMeta } from './weather/meta.js';
+import Links from './links/Component.svelte';
+import { meta as linksMeta } from './links/meta.js';
 
 /**
  * @typedef {object} WidgetMeta
@@ -69,5 +73,7 @@ export const WIDGETS = {
 	downloads: { meta: downloadsMeta, Component: Downloads },
 	notes: { meta: notesMeta, Component: Notes },
 	ups: { meta: upsMeta, Component: Ups },
-	ticker: { meta: tickerMeta, Component: Ticker }
+	ticker: { meta: tickerMeta, Component: Ticker },
+	weather: { meta: weatherMeta, Component: Weather },
+	links: { meta: linksMeta, Component: Links }
 };

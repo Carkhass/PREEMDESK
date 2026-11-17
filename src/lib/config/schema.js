@@ -62,6 +62,7 @@ const Appearance = v.partial(
 		frameLinks: v.boolean(),
 		smallCards: v.boolean(),
 		nodeStacked: v.boolean(),
+		headerWeather: v.boolean(),
 		cameras: v.boolean(),
 		alertEcg: v.boolean(),
 		alertEdges: v.boolean(),
@@ -323,6 +324,27 @@ export const ConfigSchema = v.object({
 	appearance: v.optional(Appearance, {}),
 	// Les notes : un dossier de fichiers Markdown, à côté de la config ou ailleurs (un coffre Obsidian).
 	notes: v.optional(v.object({ dir: v.optional(v.pipe(v.string(), v.nonEmpty())) })),
+	// Les liens de la carte LIENS : des groupes de favoris, sans statut ni ping.
+	bookmarks: v.optional(
+		v.pipe(
+			v.array(
+				v.object({
+					group: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(40)),
+					items: v.pipe(
+						v.array(
+							v.object({
+								name: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(60)),
+								href: NotifyUrl,
+								abbr: v.optional(v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(3)))
+							})
+						),
+						v.maxLength(100)
+					)
+				})
+			),
+			v.maxLength(30)
+		)
+	),
 	// Où partent les alertes (src/lib/notify) : une destination par service, les secrets dans `.env`.
 	notify: v.optional(v.pipe(v.array(NotifyDestination), v.maxLength(10))),
 	// Seuils des alertes, communs à toutes les cartes. Les options d'une carte `alerts` restent lues en repli.

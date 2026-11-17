@@ -1,4 +1,5 @@
 <script>
+	import WeatherIcon from '#lib/widgets/weather/WeatherIcon.svelte';
 	import BrandBadge from './BrandBadge.svelte';
 	import { onMount } from 'svelte';
 	import { decode } from '#lib/fx/decode.js';
@@ -27,7 +28,8 @@
 	 *   onplace?: (block: 'logo' | 'desks' | 'tools' | 'clock', value: number | null) => void,
 	 *   editAnywhere?: boolean,
 	 *   low?: boolean,
-	 *   outside?: boolean
+	 *   outside?: boolean,
+	 *   weather?: { temp: number | null, kind: string, night?: boolean, label: string, place: string } | null
 	 * }}
 	 */
 	let {
@@ -53,7 +55,8 @@
 		snapLines = () => [],
 		onplace,
 		editAnywhere = false,
-		low = false
+		low = false,
+		weather = null
 	} = $props();
 
 	/** Un bloc aimanté se colle à un repère ou à un bord à moins de 12 px. */
@@ -557,6 +560,8 @@
 	class:low
 	bind:this={head}
 >
+	<!-- Une ombre douce derrière le logo et l'horloge : leur texte reste lisible sur n'importe quel fond. -->
+	<span class="vignette" aria-hidden="true"></span>
 	<div
 		class="identity head-block relative"
 		class:moving={moving === 'logo'}
@@ -707,11 +712,36 @@
 		<div class="time cw-fill-text font-mono text-[2.2rem] leading-none font-medium">
 			{clock ?? '--:--:--'}
 		</div>
-		<div class="cw-label mt-1 min-h-[1em]">{date}</div>
+		<!-- Une ligne en flex : l'icône de la météo se centre sur le texte, sans décaler sa ligne de base. -->
+		<div class="date-line cw-label mt-1 min-h-[1em]">
+			{#if weather}
+				<!-- La météo d'un coup d'œil, sur la ligne de la date (réglage headerWeather). -->
+				<span class="weather" title="{weather.place} : {weather.label}"
+					><WeatherIcon kind={weather.kind} night={weather.night} size="1.15em" /><span
+						class="weather-temp">{typeof weather.temp === 'number' ? `${weather.temp}°` : '—'}</span
+					></span
+				><span aria-hidden="true">·</span>
+			{/if}<span>{date}</span>
+		</div>
 	</div>
 </header>
 
 <style>
+	.date-line {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 0 0.45em;
+	}
+	.weather {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25em;
+	}
+	.weather-temp {
+		color: var(--acc);
+	}
 	.brand {
 		flex: none;
 		width: auto;
@@ -918,7 +948,19 @@
 	   peu plus bas, pour le séparer des cartes sans coller au logo ni aux boutons. */
 	.head {
 		position: relative;
+		isolation: isolate;
 		padding-bottom: 0.75rem;
+	}
+	/* Sous le contenu de l'en-tête (isolation), sur le fond : un voile sombre à chaque bout, qui s'efface
+	   vers le centre. Centré en hauteur, il suit l'en-tête posé en haut comme en bas. */
+	.vignette {
+		position: absolute;
+		inset: -1.5rem 0 -1rem;
+		z-index: -1;
+		pointer-events: none;
+		background:
+			radial-gradient(ellipse 30rem 8rem at 0 50%, rgb(0 0 0 / 0.7), transparent 75%),
+			radial-gradient(ellipse 30rem 8rem at 100% 50%, rgb(0 0 0 / 0.7), transparent 75%);
 	}
 	.head::after {
 		content: '';
@@ -995,6 +1037,15 @@
 			transition: none;
 		}
 	}
+	/* Un halo sombre détache le gris d'un fond clair ou animé ; sur le noir, il ne se voit pas.
+	   Pas sur le logo ni l'horloge : leur texte transparent (dégradé) laisserait voir l'ombre. */
+	.version,
+	.date-line,
+	.search {
+		text-shadow:
+			0 0 0.12em rgb(0 0 0 / 0.95),
+			0 0 0.5em rgb(0 0 0 / 0.85);
+	}
 	.search {
 		flex: 1;
 		min-height: 2.2rem;
@@ -1052,6 +1103,10 @@
 		/* Sous cette largeur, les colonnes s'empilent : la disposition se règle depuis un écran large.
 		   Sur le plateau, chaque écran peut régler la sienne : le bouton reste. */
 		.head:not(.edit-anywhere) .edit {
+			display: none;
+		}
+		/* L'en-tête a déjà sa plaque sombre : pas de voile en plus. */
+		.vignette {
 			display: none;
 		}
 		/* Le soleil rétro passe derrière l'en-tête : plaque sombre pour garder le contraste. */

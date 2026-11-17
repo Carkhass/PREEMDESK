@@ -1996,3 +1996,53 @@ test('Unraid : un disque de l’array n’alerte qu’au seuil critique, l’arr
 	// disk1 à 92 % : rien ; disk2 à 98 % : critique ; le cache à 95 % : alerte ; l'array à 68 % : rien.
 	assert.deepEqual(titles, ['Stockage disk2 à 98 %', 'Stockage cache à 95 %']);
 });
+
+test('météo : Open-Meteo devient le temps qu’il fait, les prochaines heures et 5 jours', async () => {
+	const { mapWeather, weatherKind } = await import('#lib/providers/weather.js');
+	assert.equal(weatherKind(0).kind, 'clear');
+	assert.equal(weatherKind(81).label, 'averses');
+	assert.equal(weatherKind(95).kind, 'storm');
+	const now = Date.UTC(2026, 10, 17, 14, 30);
+	const hour0 = Date.UTC(2026, 10, 17, 14) / 1000;
+	const raw = {
+		current: {
+			temperature_2m: 11.4,
+			apparent_temperature: 8.2,
+			relative_humidity_2m: 82,
+			weather_code: 80,
+			wind_speed_10m: 17.6,
+			is_day: 1
+		},
+		hourly: {
+			// Une heure déjà passée, puis l'heure en cours : la carte part de celle-ci.
+			time: Array.from({ length: 16 }, (_, i) => hour0 + (i - 1) * 3600),
+			temperature_2m: Array.from({ length: 16 }, (_, i) => 10 + (i % 3)),
+			precipitation_probability: [90, 10, 20, 70, ...Array(12).fill(0)],
+			weather_code: Array(16).fill(61)
+		},
+		daily: {
+			time: Array.from({ length: 6 }, (_, i) => hour0 + i * 86400),
+			temperature_2m_min: [5, 6, 4, 3, -2, 1],
+			temperature_2m_max: [12, 13, 12, 15, 3, 9],
+			precipitation_probability_max: [80, 60, 20, 0, 40, 70],
+			weather_code: [80, 61, 3, 0, 73, 95]
+		}
+	};
+	const weather = mapWeather(raw, 'Lyon', now);
+	assert.equal(weather.temp, 11);
+	assert.equal(weather.feels, 8);
+	assert.equal(weather.label, 'averses');
+	assert.equal(weather.hours.length, 12);
+	assert.equal(weather.hours[0].at, hour0 * 1000);
+	// La pluie à 70 % tombe deux heures après l'heure en cours (l'heure passée, à 90 %, ne compte plus).
+	assert.deepEqual(weather.rainSoon, { inHours: 2, pct: 70 });
+	assert.deepEqual(
+		weather.days.map((day) => day.kind),
+		['rain', 'cloudy', 'clear', 'snow', 'storm']
+	);
+	// Une réponse vide ne donne ni NaN ni plantage.
+	const empty = mapWeather({}, 'Nulle part', now);
+	assert.equal(empty.temp, null);
+	assert.deepEqual(empty.hours, []);
+	assert.equal(empty.rainSoon, null);
+});

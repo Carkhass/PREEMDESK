@@ -35,6 +35,8 @@ const CARD_MODES = /** @type {const} */ ({
 	cameras: 'one',
 	downloads: 'one',
 	ups: 'one',
+	// Une ville par carte : deux lieux, deux cartes.
+	weather: 'one',
 	counters: 'many',
 	calendar: 'many',
 	releases: 'many',

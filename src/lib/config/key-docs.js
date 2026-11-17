@@ -59,6 +59,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'appearance.glow': 'Halo lumineux autour des éléments.',
 	'appearance.nodeStacked':
 		"true : sur les cartes Hyperviseur, le CPU et la RAM l'un sous l'autre, chacun sur toute la largeur (fait pour le battement, l'oscilloscope, les crêtes, le niveau et la matrice). false (défaut) : côte à côte quand la carte est assez large. Défaut des cartes qui ne nomment pas la leur ; la roue crantée de chaque carte écrit la sienne (options.stacked).",
+	'appearance.headerWeather':
+		'true : la météo (icône et température) sur la ligne de la date, sous l’horloge. Il faut une source weather. false par défaut.',
 	'appearance.smallCards':
 		"true : en mode édition, une carte peut descendre jusqu'au minimum de son type, et son contenu défile. false (défaut) : elle ne descend pas sous la hauteur où son contenu tient, et grandit d'elle-même s'il déborde.",
 	'appearance.frameLinks':
@@ -114,6 +116,14 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'auth.header':
 		'L’en-tête où un proxy d’authentification transmet la personne connectée : Cf-Access-Authenticated-User-Email (Cloudflare Access), Remote-User (Authelia), X-authentik-username (Authentik). Cru seulement d’un proxy déclaré dans zones.proxies : n’importe qui peut écrire cet en-tête lui-même. Absent : seul le mot de passe ouvre.',
 
+	bookmarks:
+		'Les liens de la carte LIENS : des groupes (group), chacun ses liens (items : name, href, et abbr, 3 lettres au plus, à la place des initiales). Sans statut ni ping : pour ce qui n’est pas un service à surveiller. Une carte LIENS montre tous les groupes, ou ceux qu’elle nomme (options.groups). La recherche de l’en-tête les trouve.',
+	'bookmarks.*.group': 'Le nom du groupe, en tête de ses liens : Dev, Perso…',
+	'bookmarks.*.items': 'Les liens du groupe, dans cet ordre.',
+	'bookmarks.*.items.*.name': 'Le nom du lien, tel qu’il s’affiche et que la recherche le trouve.',
+	'bookmarks.*.items.*.href': 'Son adresse, http:// ou https://. Elle s’ouvre dans un nouvel onglet, ou dans la page avec frameLinks.',
+	'bookmarks.*.items.*.abbr':
+		'Jusqu’à 3 lettres à la place des initiales, sur une petite carte (GH pour GitHub). Absent : les initiales du nom.',
 	notify:
 		'Où partent les alertes, même sans page ouverte : une liste de destinations. kind : discord (url du webhook du salon), telegram (token du bot, chat : l’identifiant de la conversation), ntfy (url du sujet, token facultatif), gotify (url du serveur, token de l’application), webhook (url : un POST JSON). min : warning (défaut, tout ce que montre la carte Alertes) ou critical. name : son nom dans le journal. Une alerte qui naît, s’aggrave ou se rétablit part une fois ; plusieurs à la fois partent ensemble. Les secrets dans .env : url: "${DISCORD_WEBHOOK}". Réglages › API ET SERVICES envoie un essai.',
 
@@ -223,6 +233,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		"Hyperviseur : les mesures sous le CPU et la RAM. bars : barres ; chart : courbes de la dernière heure. Absente : le réglage appearance.metricStyle. Se règle depuis la roue crantée de la carte.",
 	'layout.widgets.*.options.cams':
 		'Caméras : noms des caméras Frigate de cette carte. Vide : celles qu’aucune autre carte Caméras du desk ne nomme. Une caméra n’est jamais sur deux cartes du même desk. Se règle depuis la carte (CAMÉRAS ▾).',
+	'layout.widgets.*.options.groups':
+		'Liens : les groupes de bookmarks que montre cette carte, par leur nom. Absent : tous.',
 	'layout.widgets.*.options.machines':
 		'Ressources : les machines de la carte, une ligne de courbes chacune, dans cet ordre. Le nœud d’une source Proxmox par son nom (proxmox), un de ses invités par source/numéro (proxmox/101), une source Unraid par son nom (unraid), sans pression i/o. Unraid ne garde pas d’historique : Preemdesk le relève chaque minute dans history/, à côté de la config, et l’a d’autant plus long qu’il tourne depuis longtemps. Absent : le nœud de la première source Proxmox, sinon Unraid. 30 au plus. Se règle depuis la carte, hors du mode édition (le nom de la machine ▾).'
 });
