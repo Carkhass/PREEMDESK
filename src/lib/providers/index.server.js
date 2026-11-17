@@ -49,6 +49,9 @@ import { buildGraph, diffGraph, discoverGraph, ipOfUrl } from './graph.js';
 import { containerOfUrl, dockerHostIp, placeResolver } from './places.js';
 
 /** Secondes entre deux rafraîchissements, sauf `refresh` dans la config. */
+/** Mode léger : une image de caméra toutes les 30 s au lieu de 10 (15 à 30 Ko chacune, par caméra). */
+const LIGHT_CAMERA_FACTOR = 3;
+
 const DEFAULT_REFRESH = {
 	node: 5,
 	guests: 10,
@@ -808,9 +811,10 @@ function build(config, revision, providers, named) {
  * Intervalle de chaque widget à source réelle, envoyé au navigateur. Le terminal n'en a pas :
  * il reçoit ses lignes en direct par `/api/stream`.
  * @param {string} [rate] Le réglage Rafraîchissement ; celui de la config par défaut.
+ * @param {boolean} [light] Mode léger : les images des caméras, le plus lourd, s'espacent.
  * @returns {Record<string, number>}
  */
-export function refreshIntervals(rate) {
+export function refreshIntervals(rate, light = false) {
 	const { config } = getConfig();
 	const appliedRate = rate ?? config.appearance?.refreshRate;
 	const placed = [config.layouts.desktop, ...(config.layouts.desks ?? [])].flatMap(
@@ -821,10 +825,11 @@ export function refreshIntervals(rate) {
 	for (const type of Object.keys(sources().sources)) {
 		if (type === 'terminal') continue;
 		const slot = placed.find((/** @type {any} */ w) => w.type === type && w.refresh);
-		intervals[type] = scaleRefresh(
+		const seconds = scaleRefresh(
 			slot?.refresh ?? /** @type {any} */ (DEFAULT_REFRESH)[type] ?? 60,
 			appliedRate
 		);
+		intervals[type] = light && type === 'cameras' ? seconds * LIGHT_CAMERA_FACTOR : seconds;
 	}
 	return intervals;
 }

@@ -299,8 +299,11 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
      (version de `package.json`, commit passé à l'image par `PREEMDESK_COMMIT`, config lue, nombre de sources).
      Reste : une licence avant d'ouvrir le dépôt (privé à ce jour ; AGPL-3.0 conseillée, ou MIT) ; image arm64,
      versions numérotées et journal des changements, avant la publication.
-  9. **Consommation**, avec l'audit avant P5 : image de caméra plus espacée en mode léger ; HTML et JSON compressés (`encode zstd gzip` dans le Caddyfile du guide, ou dans `server.js`) ; `.env`
-     relu à chaque `readEnv()`, à mettre en cache ; connexions réutilisées, à mesurer.
+  9. **Consommation.** Mesuré en prod le 17 nov. (`/proc/net/dev` du conteneur, 2 min, 15 sources) : 0,66 Mo/min
+     reçus (22 Mo/min à l'audit), 90 Ko/min émis, 0,5 % de CPU, 47 Mo de mémoire. Fait : image de caméra trois fois
+     plus espacée en mode léger (`LIGHT_CAMERA_FACTOR`) ; `.env` relu seulement s'il a changé (date et taille) ;
+     compression laissée à Caddy (`encode zstd gzip`, dans le guide). Connexions réutilisées : pas la peine à ce niveau
+     de CPU.
   10. **Écriture du YAML** : commentaires et données tiennent, mais chaque `{ … }` écrit sur plusieurs lignes revient sur
       une seule, même loin de ce qui a changé (constaté en prod). À garder, ou à dire dans le guide.
   11. **Finitions.** Cibles sous 44 px (flèches ↗ des socles, « Changer de source », « Machines de la carte », titres-liens) ;

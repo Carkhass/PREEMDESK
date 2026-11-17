@@ -53,7 +53,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Réglages d'apparence dans l'adresse :** un favori garde thème, fond et options.
 - **Fonds en image :** Fond « image » ouvre des vignettes : cinq fonds livrés avec Preemdesk, puis les tiens, ajoutés
   par le bouton + (`?background=custom&wallpaper=circuit` pour en essayer un).
-- **Mode léger** (réglage « Mode léger ») : le mouvement s'arrête, pas les données.
+- **Mode léger** (réglage « Mode léger ») : le mouvement s'arrête, pas les données ; les images des caméras
+  arrivent trois fois moins souvent.
 - **Ressources :** plusieurs machines sur une carte, choisies depuis son titre ; pour Unraid, qui n'en garde pas,
   Preemdesk tient lui-même un historique d'un an.
 - **Notes en Markdown**, éditées dans la carte, dans un dossier à soi (un coffre Obsidian, par exemple : `notes.dir`).
@@ -78,6 +79,9 @@ Le dossier doit être inscriptible par l'utilisateur 1000 du conteneur : `chown 
 
 Au démarrage, le journal du conteneur dit la version et le commit qui tournent, la config lue et son nombre de
 sources : la première ligne à regarder après une mise à jour.
+
+Derrière Caddy, `encode zstd gzip` dans le bloc du site compresse les pages et les données envoyées au navigateur :
+utile de l'extérieur, sur une connexion mobile. Preemdesk ne compresse pas lui-même.
 
 ### Joindre les services par leur nom
 

@@ -53,7 +53,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'appearance.effects': "permanent : effets toujours actifs. state : logo calme tant qu'aucun incident n'est signalé.",
 	'appearance.ticker': "Bandeau NET//FEED en bas de l'écran.",
 	'appearance.lightMode':
-		"Mode léger pour petite machine : le mouvement s'arrête, pas les données ; une anomalie clignote.",
+		"Mode léger pour petite machine : le mouvement s'arrête, pas les données ; une anomalie clignote ; les images des caméras s'espacent (trois fois moins souvent).",
 	'appearance.animations': "Animations de l'interface. Le réglage « réduire les animations » du système prime.",
 	'appearance.glitches': 'Glitchs du logo et des titres.',
 	'appearance.glow': 'Halo lumineux autour des éléments.',

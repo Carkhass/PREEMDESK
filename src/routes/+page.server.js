@@ -82,7 +82,7 @@ export async function load({ url, locals }) {
 				screenWidget(key.split('@')[0], result, zone)
 			])
 		),
-		refresh: refreshIntervals(appearance.refreshRate),
+		refresh: refreshIntervals(appearance.refreshRate, appearance.lightMode),
 		configRevision: revision,
 		configErrors: errors,
 		configIsExample: config === CONFIG

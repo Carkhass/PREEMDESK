@@ -1,4 +1,12 @@
-import { copyFileSync, existsSync, readFileSync, renameSync, watch, writeFileSync } from 'node:fs';
+import {
+	copyFileSync,
+	existsSync,
+	readFileSync,
+	renameSync,
+	statSync,
+	watch,
+	writeFileSync
+} from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { parseEnv } from 'node:util';
 import { CONFIG, starterYaml } from './defaults.js';
@@ -40,8 +48,26 @@ const OWN_WRITE_MS = 1000;
  */
 const store = /** @type {any} */ (globalThis);
 
+/**
+ * `.env` lu, et la date et la taille du fichier qui l'ont donné. La garde de chaque requête le consulte
+ * (`isCspOff`) : il n'est relu et reparsé que s'il a changé, à la main comme par les réglages.
+ * @type {{ stamp: string, values: NodeJS.Dict<string> } | null}
+ */
+let envCache = null;
+
 function readEnvFile() {
-	return existsSync(ENV_PATH) ? parseEnv(readFileSync(ENV_PATH, 'utf8')) : {};
+	let stat;
+	try {
+		stat = statSync(ENV_PATH);
+	} catch {
+		return {};
+	}
+	const stamp = `${stat.mtimeMs}:${stat.size}`;
+	const cached =
+		envCache?.stamp === stamp
+			? envCache
+			: (envCache = { stamp, values: parseEnv(readFileSync(ENV_PATH, 'utf8')) });
+	return { ...cached.values };
 }
 
 /**
@@ -180,6 +206,8 @@ function writeEnvFile(text) {
 	store.__preemdeskOwnWriteAt = Date.now();
 	writeFileSync(temporary, text, { mode: 0o600 });
 	renameSync(temporary, ENV_PATH);
+	// Deux écritures dans la même milliseconde, de même taille, garderaient sinon l'ancienne lecture.
+	envCache = null;
 }
 
 const configText = () => readFileSync(CONFIG_PATH, 'utf8');

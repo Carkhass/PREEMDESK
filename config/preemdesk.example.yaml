@@ -39,7 +39,8 @@ appearance:
   effects: permanent      # permanent | state : logo calme tant qu'aucun incident n'est signalé
   ticker: true            # bandeau NET//FEED en bas de l'écran
   tickerSpeed: normal     # slow | normal | fast
-  lightMode: false        # petite machine : le mouvement s'arrête, pas les données ; les anomalies clignotent
+  lightMode: false        # petite machine : le mouvement s'arrête, pas les données ; les anomalies clignotent ;
+                          # les images des caméras arrivent trois fois moins souvent
   animations: true        # le réglage « réduire les animations » du système prime
   glitches: true          # glitchs du logo et des titres
   glow: true              # halo lumineux
