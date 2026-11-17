@@ -14,12 +14,80 @@
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
 	 *   options?: { chart?: boolean, disks?: 'all' | 'hottest', cpu?: string, ram?: string, stacked?: boolean },
-	 *   source?: 'live' | 'mock'
+	 *   source?: 'live' | 'mock',
+	 *   onviews?: (views: Record<string, string | boolean>) => Promise<string>
 	 * }}
 	 */
-	let { data, status, options = {}, source } = $props();
+	let { data, status, options = {}, source, onviews } = $props();
 
 	const views = $derived(viewsOf(options));
+
+	/** Les réglages de la carte, dans sa roue crantée : chaque groupe et ses valeurs. */
+	const SETTINGS = [
+		{
+			key: 'metrics',
+			label: 'Mesures',
+			options: [
+				['bars', 'barres'],
+				['chart', 'graphiques']
+			]
+		},
+		{
+			key: 'cpu',
+			label: 'CPU',
+			options: [
+				['ring', 'anneau'],
+				['beat', 'battement'],
+				['scope', 'oscilloscope'],
+				['ridges', 'crêtes']
+			]
+		},
+		{
+			key: 'ram',
+			label: 'RAM',
+			options: [
+				['ring', 'anneau'],
+				['level', 'niveau'],
+				['matrix', 'matrice']
+			]
+		}
+	];
+	const menuId = $props.id();
+	/** La valeur montrée de chaque réglage : celle de la carte, ou le défaut. */
+	const current = $derived(
+		/** @type {Record<string, string | boolean>} */ ({
+			metrics: options.chart ? 'chart' : 'bars',
+			cpu: views.cpu,
+			ram: views.ram,
+			stacked: !!options.stacked
+		})
+	);
+	let busy = $state(false);
+	let problem = $state('');
+	/** @type {HTMLElement | undefined} */
+	let gear = $state();
+	/** @type {HTMLElement | undefined} */
+	let menu = $state();
+
+	/** Sous la roue, sans sortir de l'écran : le menu vit hors du découpage de la carte. */
+	function place() {
+		if (!gear || !menu) return;
+		const box = gear.getBoundingClientRect();
+		const room = document.documentElement.clientWidth - menu.offsetWidth - 8;
+		menu.style.top = `${box.bottom + 6}px`;
+		menu.style.left = `${Math.max(8, Math.min(box.left, room))}px`;
+	}
+
+	/**
+	 * @param {string} key
+	 * @param {string | boolean} value
+	 */
+	async function choose(key, value) {
+		if (!onviews || busy || current[key] === value) return;
+		busy = true;
+		problem = (await onviews({ [key]: value })) ?? '';
+		busy = false;
+	}
 
 	/** Le cœur le plus chargé, pour les vues par cœur : « c3 max 41 % ». */
 	const busiest = $derived.by(() => {
@@ -82,8 +150,93 @@
 	});
 </script>
 
+{#snippet settings()}
+	<button
+		bind:this={gear}
+		type="button"
+		class="gear cw-card-action"
+		popovertarget="{menuId}-views"
+		title="Options de la carte"
+		aria-label="Options de la carte"
+	>
+		<svg viewBox="0 0 24 24" aria-hidden="true">
+			<circle cx="12" cy="12" r="3" />
+			<path
+				d="M12 2.5l1.6 2.6 3-.8.8 3 2.6 1.6-1.4 2.7 1.4 2.7-2.6 1.6-.8 3-3-.8L12 21.5l-1.6-2.6-3 .8-.8-3-2.6-1.6 1.4-2.7-1.4-2.7 2.6-1.6.8-3 3 .8z"
+			/>
+		</svg>
+	</button>
+	<!-- Le même panneau que les réglages de l'en-tête (cw-settings), réduit à cette carte. -->
+	<div
+		bind:this={menu}
+		id="{menuId}-views"
+		popover
+		role="dialog"
+		class="cw-panel cw-menu cw-settings views-panel"
+		aria-label="Options de la carte"
+		onbeforetoggle={place}
+		ontoggle={place}
+	>
+		<div class="panel-head flex items-center justify-between gap-3">
+			<h2 class="cw-tag">OPTIONS</h2>
+			<button
+				type="button"
+				class="close font-mono text-data"
+				popovertarget="{menuId}-views"
+				popovertargetaction="hide">FERMER</button
+			>
+		</div>
+		<div class="views-body">
+			<div class="group" role="group" aria-label="Hyperviseur">
+				<h3 class="group-title font-mono">Hyperviseur</h3>
+				<div class="group-body">
+					{#each SETTINGS as setting (setting.key)}
+						<fieldset class="field row wide" disabled={busy}>
+							<legend>{setting.label}</legend>
+							<div class="segments">
+								{#each setting.options as [value, text] (value)}
+									<label class="segment">
+										<input
+											class="sr-only"
+											type="radio"
+											name="{menuId}-{setting.key}"
+											{value}
+											checked={current[setting.key] === value}
+											onchange={() => choose(setting.key, value)}
+										/>
+										<span class="font-mono">{text}</span>
+									</label>
+								{/each}
+							</div>
+						</fieldset>
+					{/each}
+					<label class="toggle wide">
+						<input
+							type="checkbox"
+							checked={!!current.stacked}
+							disabled={busy}
+							onchange={(e) => choose('stacked', e.currentTarget.checked)}
+						/>
+						<span>CPU et RAM l'un sous l'autre</span>
+					</label>
+				</div>
+			</div>
+			<p class="foot m-0 font-mono text-micro leading-snug text-label" role="status">
+				{problem || 'Pour cette carte seule, écrit tout de suite dans le YAML.'}
+			</p>
+		</div>
+	</div>
+{/snippet}
+
 <!-- Le type de carte et sa source ; le nom de la machine vient juste dessous. -->
-<Panel tag="HYPERVISEUR" source={data?.source} {status} hasData={!!data} class="node-card">
+<Panel
+	tag="HYPERVISEUR"
+	source={data?.source}
+	{status}
+	hasData={!!data}
+	class="node-card"
+	tagAction={onviews ? settings : undefined}
+>
 	{#snippet aside()}
 		<!-- L'état et sa durée l'un sous l'autre : la mention tient à côté de l'étiquette. -->
 		<span class="online font-mono text-[.7rem] text-green">
@@ -446,5 +599,58 @@
 		.gauge-value {
 			font-size: clamp(0.95rem, 23cqi, 3.4rem);
 		}
+	}
+
+	/*
+	 * La roue crantée : discrète, elle apparaît au survol de la carte, au clavier, et menu ouvert. Sans
+	 * fondu : une opacité qui glisse, à côté de l'étiquette en biais, laissait Chrome repeindre celle-ci
+	 * en rectangle à la sortie du survol.
+	 */
+	.gear {
+		display: grid;
+		place-items: center;
+		min-width: var(--hit);
+		padding: 0;
+		visibility: hidden;
+	}
+	.gear svg {
+		width: var(--icon);
+		height: var(--icon);
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linejoin: round;
+	}
+	/* Au clavier : visible dès que le focus entre dans la carte (le titre d'abord), donc atteignable. */
+	:global(.node-card:hover) .gear,
+	:global(.node-card:focus-within) .gear,
+	:global(.node-card:has(:popover-open)) .gear {
+		visibility: visible;
+	}
+	/* Au doigt, pas de survol : la roue reste visible. */
+	@media (hover: none) {
+		.gear {
+			visibility: visible;
+		}
+	}
+	.views-panel {
+		position: fixed;
+		inset: auto;
+		width: min(26rem, calc(100vw - 1rem));
+		margin: 0;
+		border: 0;
+	}
+	.views-body {
+		display: flex;
+		flex-direction: column;
+		gap: 0.6rem;
+		padding-top: 0.9rem;
+	}
+	.views-body .group {
+		margin-bottom: 0;
+	}
+	.foot {
+		padding-top: 0.6rem;
+		border-top: 1px solid var(--color-line);
 	}
 </style>

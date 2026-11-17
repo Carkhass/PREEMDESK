@@ -541,6 +541,21 @@ export const EditsSchema = v.object({
 			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
 		})
 	),
+	// Les vues d'une carte Hyperviseur, choisies depuis sa roue crantée : seules celles données changent.
+	cardViews: v.optional(
+		v.object({
+			desk: DeskId,
+			layout: v.picklist(['desktop', 'wide']),
+			index: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(40)),
+			views: v.strictObject({
+				cpu: v.optional(choice('cpuView')),
+				ram: v.optional(choice('ramView')),
+				stacked: v.optional(v.boolean()),
+				metrics: v.optional(choice('metricStyle'))
+			}),
+			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
+		})
+	),
 	// Le réglage des derniers terminés de la carte Téléchargements : catégories écartées, nombre.
 	downloadsDone: v.optional(
 		v.object({

@@ -222,8 +222,9 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   machines (Node Exporter sur tout Linux, par le même historique) ; plus tard, une source Prometheus en option.
   Plusieurs cartes node/HYPERVISEUR sur le même desk, jamais 2x le même (fait, pour toute carte à source unique :
   la bibliothèque la repropose pour chaque source libre, le choix de source écarte celles du desk, `freeSources`).
-- **Vues de l'hyperviseur** — La vue du CPU et de la RAM se règle dans Affichage (`cpuView`, `ramView`) ; une carte peut
-  nommer les siennes (`options.cpu`, `options.ram`). `nodeStacked` (`options.stacked`) les pose l'un sous l'autre. Les anneaux par défaut. Lot 1 fait : battement de cœur pour le CPU (40 à 180 par minute, du vert à l'orange, seul le
+- **Vues de l'hyperviseur** — Mesures, CPU, RAM et « l'un sous l'autre » se règlent par carte, dans sa roue crantée à
+  droite du titre (`options.metrics`, `cpu`, `ram`, `stacked`, écrits par `cardViews`) ; `metricStyle`, `cpuView`,
+  `ramView` et `nodeStacked` de `appearance` restent le défaut des cartes sans les leurs, hors du panneau Affichage. Les anneaux par défaut. Lot 1 fait : battement de cœur pour le CPU (40 à 180 par minute, du vert à l'orange, seul le
   rythme dit la charge), niveau sur la dernière heure pour la RAM. Maquette : artifact « Maquettes Hyperviseur ». Lot 2
   fait : oscilloscope à rémanence et lignes de crête, sur la charge de chaque cœur (`cores` : Node Exporter, par ses
   compteurs entre deux relevés, ou Unraid ; l'API de Proxmox n'a que le total, la vue n'a alors qu'une onde ou une

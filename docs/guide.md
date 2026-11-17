@@ -32,13 +32,14 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Des cartes qui ne défilent pas.** En mode édition, une carte au contenu fixe (hyperviseur, compteurs, onduleur,
   réseau, stockage) ne descend pas sous la hauteur où tout tient, et grandit d'elle-même si elle déborde. « Cartes plus
   petites que leur contenu », dans Affichage, rend la main : la carte descend au minimum de son type et défile.
-- **Vues de l'hyperviseur.** Dans Affichage, « CPU de l'hyperviseur » (anneau, battement de cœur, oscilloscope ou lignes
-  de crête) et « RAM de l'hyperviseur » (anneau, niveau sur la dernière heure ou matrice). L'oscilloscope et les crêtes
+- **Vues de l'hyperviseur.** La roue crantée, à droite du titre de la carte, règle cette carte seule : les mesures (barres
+  ou graphiques), le CPU (anneau, battement de cœur, oscilloscope ou lignes de crête), la RAM (anneau, niveau sur la
+  dernière heure ou matrice), et les deux l'un sous l'autre. L'oscilloscope et les crêtes
   montrent chaque cœur avec Node Exporter (`docs/sondes.md`) ou Unraid (vérifié sur 7.4), le total seul sinon. La
   matrice détaille la RAM avec Node Exporter (cache du noyau) ou Unraid (vérifié sur 7.4) ; sinon, « utilisée » et
   « libre ». Une version d'Unraid qui ne connaîtrait pas ces champs les refuse : Preemdesk le voit au premier refus et
   s'en passe, la carte reste affichée. Dans la matrice, survoler une case nomme son propriétaire : un invité, l'hôte, le
-  cache du noyau ou le libre. « CPU et RAM de l'hyperviseur l'un sous l'autre » les pose chacun sur toute la largeur.
+  cache du noyau ou le libre. « L'un sous l'autre » les pose chacun sur toute la largeur.
   Une carte peut garder ses vues dans le YAML (`options.cpu`, `options.ram`, `options.stacked`).
 - **Le titre ouvre le service.** Le titre d'une carte qui lit un seul service ouvre son interface dans un nouvel onglet.
 - **Navigateur intégré.** Réglage « Ouvrir les services dans la page » : ils s'ouvrent dans une fenêtre sous l'en-tête.

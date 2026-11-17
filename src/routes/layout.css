@@ -726,6 +726,141 @@
 	}
 }
 
+/*
+ * Panneaux de réglages : celui de l'en-tête (AppearancePanel) et ceux des cartes (roue crantée de
+ * l'Hyperviseur). Mêmes groupes, choix segmentés et coches, pour qu'ils se ressemblent.
+ */
+.cw-settings {
+	--control: max(2.25rem, 32px);
+	--card-bg: #08080c;
+	color: var(--color-ink);
+}
+/* Au doigt, les commandes reprennent leur taille de cible tactile. */
+@media (pointer: coarse) {
+	.cw-settings {
+		--control: var(--hit);
+	}
+}
+/* Liseré d'accent : le panneau se détache des cartes qu'il recouvre. */
+.cw-settings::before {
+	background: var(--acc);
+}
+/* Le titre et FERMER restent en place au-dessus du corps. */
+.cw-settings .panel-head {
+	flex: none;
+	margin: -0.4rem -1.1rem -0.75rem;
+	padding: 0 1.1rem 0.5rem;
+	border-bottom: 1px solid var(--color-line);
+}
+.cw-settings .close {
+	min-height: var(--hit);
+	padding: 0 0.5rem;
+	color: var(--color-label);
+	letter-spacing: 0.14em;
+}
+.cw-settings .close:hover {
+	color: #fff;
+}
+.cw-settings .group {
+	display: flex;
+	flex-direction: column;
+	gap: 0.6rem;
+	margin-bottom: 1.1rem;
+	break-inside: avoid;
+}
+.cw-settings .group-title {
+	margin: 0;
+	color: var(--color-bright);
+	font-size: 0.72rem;
+	font-weight: 700;
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+}
+.cw-settings .group-body {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.55rem 1rem;
+}
+.cw-settings .wide {
+	grid-column: 1 / -1;
+}
+.cw-settings .field {
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	font-size: 0.85rem;
+}
+.cw-settings legend {
+	padding: 0 0 0.3rem;
+}
+/*
+ * Un choix tient sur une ligne, libellé à gauche : légende retirée du flux pour s'aligner. Trop long
+ * pour un téléphone (les six fonds), il passe sous son libellé plutôt que de déborder.
+ */
+.cw-settings .field.row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.3rem 0.8rem;
+	min-height: var(--control);
+}
+.cw-settings .field.row legend {
+	float: left;
+	padding: 0;
+	line-height: var(--control);
+}
+.cw-settings .segments {
+	display: flex;
+	margin-left: auto;
+	border: 1px solid var(--color-line);
+}
+.cw-settings .segment {
+	cursor: pointer;
+}
+.cw-settings .segment + .segment {
+	border-left: 1px solid var(--color-line);
+}
+.cw-settings .segment span {
+	display: grid;
+	place-items: center;
+	min-height: calc(var(--control) - 2px);
+	padding: 0 0.6rem;
+	color: var(--color-label);
+	font-size: 0.72rem;
+	white-space: nowrap;
+}
+.cw-settings .segment:hover span {
+	color: #fff;
+}
+/* Sélection en clair, comme les actions des cartes : le texte s'allume, sans aplat de couleur. */
+.cw-settings .segment input:checked + span {
+	background: rgb(255 255 255 / 0.1);
+	color: #fff;
+	font-weight: 700;
+	box-shadow: inset 0 -2px 0 var(--acc);
+}
+.cw-settings .segment input:focus-visible + span {
+	outline: 2px solid var(--sec);
+	outline-offset: -2px;
+}
+.cw-settings .toggle {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	min-height: var(--control);
+	color: var(--color-bright);
+	font-size: 0.85rem;
+	cursor: pointer;
+}
+.cw-settings .toggle input {
+	flex: none;
+	width: 1rem;
+	height: 1rem;
+	accent-color: var(--acc);
+}
+
 /* Dans un menu, une commande est une ligne de la liste, pas un bouton de plus. */
 .cw-menu .cw-card-action {
 	justify-content: flex-start;

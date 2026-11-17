@@ -171,8 +171,8 @@ export function resolveLayout(layout, appearance) {
 			options.sort = serviceSort;
 		}
 		if (type === 'node') {
-			options.chart = metricStyle === 'chart';
-			// Les vues du réglage, sauf si la carte nomme les siennes dans le YAML.
+			// Les vues du réglage, sauf si la carte nomme les siennes (sa roue crantée les écrit).
+			options.chart = (options.metrics ?? metricStyle) === 'chart';
 			options.cpu ??= cpuView;
 			options.ram ??= ramView;
 			options.stacked ??= nodeStacked;

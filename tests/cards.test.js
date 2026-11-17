@@ -296,6 +296,37 @@ test('Ressources : le choix des machines s’écrit sur la carte, et vide la ren
 	assert.equal(check(['proxmox', 'proxmox']), false);
 });
 
+test('Hyperviseur : la roue crantée écrit la vue choisie sur la carte, et garde les autres', () => {
+	const text = [
+		'layouts:',
+		'  desktop:',
+		'    plateau: { cols: 60, rows: 40 }',
+		'    widgets:',
+		'      - { type: node, x: 0, y: 0, w: 20, h: 12, options: { disks: hottest } } # hyperviseur',
+		''
+	].join('\n');
+	const at = { desk: 'main', layout: /** @type {const} */ ('desktop'), index: 0 };
+	const once = applyEdits(text, { cardViews: { ...at, views: { cpu: 'scope' } } });
+	const twice = applyEdits(once, { cardViews: { ...at, views: { stacked: true } } });
+	assert.match(
+		twice,
+		/- \{ type: node, x: 0, y: 0, w: 20, h: 12, options: \{ disks: hottest, cpu: scope, stacked: true \} \} # hyperviseur/
+	);
+	assert.throws(
+		() =>
+			applyEdits(text.replace('type: node', 'type: traffic'), {
+				cardViews: { ...at, views: { cpu: 'scope' } }
+			}),
+		EditRefused
+	);
+	// L'API refuse une vue inconnue, ou une clé qui n'est pas une vue.
+	const check = (/** @type {any} */ views) =>
+		v.safeParse(EditsSchema, { revision: 1, cardViews: { ...at, views } }).success;
+	assert.equal(check({ ram: 'matrix', metrics: 'chart' }), true);
+	assert.equal(check({ cpu: 'donut' }), false);
+	assert.equal(check({ file: '../etc' }), false);
+});
+
 test('seuils en repli : la carte Alertes compte sur n’importe quel desk, écrans compris', async () => {
 	const { firstOptions } = await import('#lib/widgets/layout.js');
 	const card = (/** @type {string} */ type, /** @type {any} */ options = undefined) => ({

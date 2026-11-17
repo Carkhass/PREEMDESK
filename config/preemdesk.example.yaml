@@ -25,6 +25,8 @@ appearance:
   terminalHide: ""        # sources masquées : ping,frigate,plex,qbittorrent,portainer,réseau,dns,terminal,système
   refreshRate: normal     # fast (2 fois plus souvent) | normal | eco (3 fois moins souvent)
   serviceSort: status     # status (alertes en tête) | config | name | custom (à la main, voir serviceOrder)
+  # Les quatre réglages de l'hyperviseur qui suivent valent pour les cartes qui ne nomment pas les leurs (options) :
+  # la roue crantée de la carte écrit les siennes.
   metricStyle: bars       # bars | chart (mesures de l'hyperviseur ; chart : la dernière heure, une valeur par minute)
   cpuView: ring           # ring | beat | scope | ridges (CPU de l'hyperviseur ; beat : battement de cœur, plus rapide et
                           # orange avec la charge ; scope : oscilloscope, ridges : lignes de crête, une onde ou une ligne
@@ -241,7 +243,8 @@ topology:
 # source les fournit (Unraid) ; disks: hottest garde le seul plus chaud. cpu et ram choisissent leur vue : cpu: ring
 # (anneau, défaut), beat (battement de cœur, plus rapide et orange à mesure que la charge monte), scope
 # (oscilloscope) ou ridges (lignes de crête) ; ram: ring, level (niveau sur la dernière heure) ou matrix (matrice).
-# stacked: true les pose l'un sous l'autre. Absentes : les réglages cpuView, ramView et nodeStacked de appearance.
+# stacked: true les pose l'un sous l'autre ; metrics: bars ou chart, les mesures. Absentes : les réglages cpuView,
+# ramView, nodeStacked et metricStyle de appearance. La roue crantée, à droite du titre de la carte, les écrit ici.
 layouts:
   desktop:
     plateau: { cols: 78, rows: 39, guides: [16, 61] }   # réglé sur un écran 1080p ; ailleurs, à l'échelle

@@ -1834,6 +1834,27 @@
 		return '';
 	}
 
+	/**
+	 * Écrit une vue d'une carte Hyperviseur, choisie dans sa roue crantée. Rend le refus du serveur, ou une
+	 * chaîne vide.
+	 * @param {any} slot
+	 * @param {Record<string, string | boolean>} views
+	 */
+	async function chooseViews(slot, views) {
+		const error = await postEdits({
+			cardViews: {
+				desk: currentId,
+				layout: 'desktop',
+				index: slot.index,
+				views,
+				screen: deskViews[current]?.variant || undefined
+			}
+		});
+		if (error) return error;
+		await invalidateAll();
+		return '';
+	}
+
 	/** @param {any} layout */
 	const placement = (layout) =>
 		layout.plateau
@@ -2041,6 +2062,9 @@
 						: undefined}
 					onmachines={slot.type === 'traffic' && active && data.edit.enabled && !editing
 						? (/** @type {string[]} */ machines) => chooseMachines(slot, machines)
+						: undefined}
+					onviews={slot.type === 'node' && active && data.edit.enabled && !editing
+						? (/** @type {Record<string, string | boolean>} */ views) => chooseViews(slot, views)
 						: undefined}
 				/>
 			</CardSource>

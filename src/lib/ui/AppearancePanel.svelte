@@ -92,41 +92,6 @@
 						['neon', 'néon']
 					]
 				},
-				{
-					kind: 'choice',
-					key: 'metricStyle',
-					label: "Mesures de l'hyperviseur",
-					options: [
-						['bars', 'barres'],
-						['chart', 'graphiques']
-					]
-				},
-				{
-					kind: 'choice',
-					key: 'cpuView',
-					label: "CPU de l'hyperviseur",
-					options: [
-						['ring', 'anneau'],
-						['beat', 'battement'],
-						['scope', 'oscilloscope'],
-						['ridges', 'crêtes']
-					]
-				},
-				{
-					kind: 'choice',
-					key: 'ramView',
-					label: "RAM de l'hyperviseur",
-					options: [
-						['ring', 'anneau'],
-						['level', 'niveau'],
-						['matrix', 'matrice']
-					]
-				},
-				{
-					kind: 'toggle',
-					key: 'nodeStacked',
-					label: "CPU et RAM de l'hyperviseur l'un sous l'autre"
-				},
 				{ kind: 'toggle', key: 'frameLinks', label: 'Ouvrir les services dans la page' },
 				{ kind: 'toggle', key: 'smallCards', label: 'Cartes plus petites que leur contenu' },
 				{ kind: 'toggle', key: 'ticker', label: 'Bandeau NET//FEED' },
@@ -276,7 +241,7 @@
 	id="appearance"
 	popover
 	role="dialog"
-	class="cw-panel cw-menu appearance"
+	class="cw-panel cw-menu cw-settings appearance"
 	aria-label="Réglages"
 	onbeforetoggle={place}
 >
@@ -432,8 +397,6 @@
 
 <style>
 	.appearance {
-		--control: max(2.25rem, 32px);
-		--card-bg: #08080c;
 		position: fixed;
 		inset: var(--panel-top, 5.5rem) 1.25rem auto auto;
 		width: min(52rem, calc(100vw - 2.5rem));
@@ -441,12 +404,6 @@
 		margin: 0;
 		border: 0;
 		color: var(--color-ink);
-	}
-	/* Au doigt, les commandes reprennent leur taille de cible tactile. */
-	@media (pointer: coarse) {
-		.appearance {
-			--control: var(--hit);
-		}
 	}
 	/* Téléphone : le panneau prend tout l'écran, quelle que soit la position de son bouton. */
 	@media (max-width: 640px) {
@@ -457,13 +414,6 @@
 			max-height: 100dvh;
 			padding-bottom: max(1rem, env(safe-area-inset-bottom));
 		}
-	}
-	/* Le cadre, le titre et l'enregistrement restent en place : seul le corps défile. */
-	.panel-head {
-		flex: none;
-		margin: -0.4rem -1.1rem -0.75rem;
-		padding: 0 1.1rem 0.5rem;
-		border-bottom: 1px solid var(--color-line);
 	}
 	.settings-body {
 		flex: 1;
@@ -487,60 +437,6 @@
 	}
 	.panel-foot p {
 		flex: 1 1 14rem;
-	}
-	.group {
-		display: flex;
-		flex-direction: column;
-		gap: 0.6rem;
-		margin-bottom: 1.1rem;
-		break-inside: avoid;
-	}
-	.group-title {
-		margin: 0;
-		color: var(--color-bright);
-		font-size: 0.72rem;
-		font-weight: 700;
-		letter-spacing: 0.16em;
-		text-transform: uppercase;
-	}
-	.group-body {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 0.55rem 1rem;
-	}
-	.wide {
-		grid-column: 1 / -1;
-	}
-	/* Liseré d'accent : le panneau se détache des cartes qu'il recouvre. */
-	.appearance::before {
-		background: var(--acc);
-	}
-	.field {
-		min-width: 0;
-		margin: 0;
-		padding: 0;
-		border: 0;
-		font-size: 0.85rem;
-	}
-	legend {
-		padding: 0 0 0.3rem;
-	}
-	/*
-	 * Un choix tient sur une ligne, libellé à gauche : légende retirée du flux pour s'aligner. Trop long
-	 * pour un téléphone (les six fonds), il passe sous son libellé plutôt que de déborder.
-	 */
-	.field.row {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.3rem 0.8rem;
-		min-height: var(--control);
-	}
-	.field.row legend {
-		float: left;
-		padding: 0;
-		line-height: var(--control);
 	}
 	.line {
 		display: flex;
@@ -596,49 +492,6 @@
 	.theme input:focus-visible ~ .swatch {
 		outline: 2px solid var(--sec);
 	}
-	.segments {
-		display: flex;
-		margin-left: auto;
-		border: 1px solid var(--color-line);
-	}
-	.segment {
-		cursor: pointer;
-	}
-	.segment + .segment {
-		border-left: 1px solid var(--color-line);
-	}
-	.segment span {
-		display: grid;
-		place-items: center;
-		min-height: calc(var(--control) - 2px);
-		padding: 0 0.6rem;
-		color: var(--color-label);
-		font-size: 0.72rem;
-		white-space: nowrap;
-	}
-	.segment:hover span {
-		color: #fff;
-	}
-	/* Sélection en clair, comme les actions des cartes : le texte s'allume, sans aplat de couleur. */
-	.segment input:checked + span {
-		background: rgb(255 255 255 / 0.1);
-		color: #fff;
-		font-weight: 700;
-		box-shadow: inset 0 -2px 0 var(--acc);
-	}
-	.segment input:focus-visible + span {
-		outline: 2px solid var(--sec);
-		outline-offset: -2px;
-	}
-	.toggle {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		min-height: var(--control);
-		color: var(--color-bright);
-		font-size: 0.85rem;
-		cursor: pointer;
-	}
 	/* Le curseur d'une coche, à côté d'elle : il apparaît sans décaler le reste du panneau. */
 	.level {
 		display: flex;
@@ -655,12 +508,6 @@
 		flex: none;
 		min-width: 3.2em;
 		text-align: right;
-	}
-	.toggle input {
-		flex: none;
-		width: 1rem;
-		height: 1rem;
-		accent-color: var(--acc);
 	}
 	.test {
 		min-height: var(--control);
@@ -737,14 +584,5 @@
 		background: none;
 		color: var(--color-label);
 		cursor: default;
-	}
-	.close {
-		min-height: var(--hit);
-		padding: 0 0.5rem;
-		color: var(--color-label);
-		letter-spacing: 0.14em;
-	}
-	.close:hover {
-		color: #fff;
 	}
 </style>
