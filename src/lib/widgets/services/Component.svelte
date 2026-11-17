@@ -2,6 +2,7 @@
 	import { tick } from 'svelte';
 	import { glitchCard } from '#lib/fx/glitch.js';
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
+	import Matrix from './Matrix.svelte';
 	import { startListDrag } from '#lib/fx/list-drag.js';
 	import { marquee } from '#lib/fx/marquee.js';
 	import { fitRange, polylinePoints } from '#lib/format.js';
@@ -150,15 +151,23 @@
 		(data?.managers ?? []).length
 			? data.managers.map((/** @type {any} */ manager) => ({
 					name: manager.name,
-					states: [
+					items: [
 						...manager.services.flatMap((/** @type {string} */ name) => {
 							const service = servicesByName.get(name);
-							return service ? [service.state] : [];
+							return service ? [{ name, state: service.state }] : [];
 						}),
-						...manager.dots.map((/** @type {any} */ dot) => dot.state)
+						...manager.dots.map((/** @type {any} */ dot) => ({ name: dot.name, state: dot.state }))
 					]
 				}))
-			: [{ name: '', states: (data?.services ?? []).map((/** @type {any} */ s) => s.state) }]
+			: [
+					{
+						name: '',
+						items: (data?.services ?? []).map((/** @type {any} */ s) => ({
+							name: s.name,
+							state: s.state
+						}))
+					}
+				]
 	);
 
 	/** À voir : les pannes, puis ce qui se dégrade. Le reste se tait. */
@@ -414,26 +423,14 @@
 				<b>{counts.up}</b><span>/ {everything.length}</span>
 				<em class="font-mono">en ligne</em>
 			</p>
-			<div class="segments" aria-hidden="true">
-				{#each blocks as block, i (i)}
-					<span class="block" style="--n:{block.states.length}">
-						{#each block.states as state, j (j)}
-							<i class="seg {state}"></i>
-						{/each}
-					</span>
-				{/each}
-			</div>
-			<p class="legend m-0 font-mono">
-				{#each blocks.filter((/** @type {any} */ block) => block.name) as block (block.name)}
-					<span>{block.name} {block.states.length}</span>
-				{/each}
-				<span>
+			<Matrix {blocks} />
+			{#if issues.length}
+				<p class="legend m-0 font-mono">
 					<span class:cw-warn-text={counts.warn}>{counts.warn} warn</span> ·
 					<span class:cw-alert-text={counts.off}>{counts.off} off</span>
-				</span>
-			</p>
-			<h3 class="watch m-0 font-mono">À VOIR // {issues.length}</h3>
-			{#if issues.length}
+				</p>
+				<!-- La liste de ce qui ne va pas, chacun vers son interface : seulement s'il y a quelque chose. -->
+				<h3 class="watch m-0 font-mono">À VOIR // {issues.length}</h3>
 				<ul class="issues m-0 list-none p-0">
 					{#each issues.slice(0, MAX_ISSUES) as issue (issue.from + issue.name)}
 						<li>
@@ -582,35 +579,6 @@
 		letter-spacing: 0.16em;
 		text-transform: uppercase;
 	}
-	.segments {
-		display: flex;
-		gap: 0.35rem;
-		height: 0.85rem;
-	}
-	.block {
-		flex: var(--n) 1 0;
-		display: flex;
-		gap: 2px;
-		min-width: 0;
-	}
-	.seg {
-		flex: 1;
-		min-width: 1px;
-		background: color-mix(in srgb, var(--color-green) 80%, transparent);
-	}
-	.seg.warn {
-		background: var(--color-warn);
-		box-shadow: var(--no-glow, 0 0 calc(0.5rem * var(--glow)) var(--color-warn));
-	}
-	.seg.off {
-		background: var(--color-red);
-		box-shadow: var(--no-glow, 0 0 calc(0.5rem * var(--glow)) var(--color-red));
-	}
-	.seg.unknown,
-	.seg.stopped {
-		background: none;
-		box-shadow: inset 0 0 0 1px var(--color-line);
-	}
 	.legend {
 		display: flex;
 		flex-wrap: wrap;
@@ -618,9 +586,6 @@
 		color: var(--color-label);
 		font-size: 0.62rem;
 		letter-spacing: 0.06em;
-	}
-	.legend > :last-child {
-		flex-basis: 100%;
 	}
 	.watch {
 		margin-top: 0.3rem;
@@ -836,8 +801,9 @@
 		outline-offset: -2px;
 	}
 	/* Le nom passe avant la mesure : elle rétrécit d'abord, puis disparaît sous 10 rem. */
+	/* Il rétrécit aussi, en dernier (sinon un nom très long pousse le voyant hors de la ligne), et défile. */
 	.name {
-		flex: 0 0 auto;
+		flex: 0 1 auto;
 		max-width: 100%;
 		min-width: 0;
 	}
@@ -853,7 +819,7 @@
 		translate: 0 0.25rem;
 	}
 	.meta {
-		flex: 0 1 auto;
+		flex: 0 8 auto;
 		max-width: 60%;
 		min-width: 0;
 		color: var(--color-label);
