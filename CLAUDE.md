@@ -315,9 +315,11 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   12. **Code.** Fait : l'invite du journal suit le nœud de la première source Proxmox, quel que soit son nom, sinon
       le titre (`promptHost`) ; l'âge d'une donnée et les cartes à redemander sortent de la page (`updatedAtOf`,
       `staleKeys` dans `freshness.js`), testés dans `tests/freshness.test.js`, premier fichier découpé de
-      `logic.test.js`. Reste : découper `+page.svelte` (2 637 lignes : mode édition, plateau, desks),
-      `Header.svelte` (1 144), la carte Services (1 051) et `tests/logic.test.js` (5 250) par domaine ; types tirés
-      du schéma valibot (`v.InferOutput`) contre les ~390 `any`.
+      `logic.test.js`, ensuite découpé par domaine (`config`, `providers`, `widgets`, `theme`, le reste dans `logic`) ;
+      les écritures d'une carte réunies (`writeCard`), l'envoi au serveur en module testé (`ui/post-edits.js`).
+      Reste, à faire au fil des modifications plutôt que d'un bloc : les gestes du mode édition dans
+      `+page.svelte` (2 580 lignes), `Header.svelte` (1 144), la carte Services (1 051) ; types tirés du schéma
+      valibot (`v.InferOutput`) contre les ~390 `any`.
 - **Avant P5** — Audit de rapidité et de consommation (CPU, mémoire, réseau), desktop et mobile,
   y compris sur petite machine (type Raspberry Pi), serveur comme navigateur. Mode léger
   dans les réglages (`lightMode`), qui retire ce qui consomme le plus (fonds animés, halos, glitchs) : le mouvement s'arrête,
