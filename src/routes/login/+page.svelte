@@ -1,5 +1,4 @@
 <script>
-	import Background from '#lib/theme/Background.svelte';
 	import { cardVars } from '#lib/theme/appearance.js';
 	import { themeVars } from '#lib/theme/themes.js';
 	import Panel from '#lib/ui/Panel.svelte';
@@ -36,13 +35,6 @@
 <svelte:head><title>{data.title} · Accès</title></svelte:head>
 
 <div class="page" class:still={!data.appearance.animations} style={rootStyle}>
-	<Background
-		theme={data.appearance.theme}
-		background={data.appearance.background}
-		scanlines={data.appearance.scanlines}
-	/>
-	<div class="veil"></div>
-
 	<main class="narrow">
 		<p class="brand font-mono">{data.title}</p>
 		<Panel tag="ACCÈS">
@@ -80,14 +72,16 @@
 </div>
 
 <style>
+	/*
+	 * L'image d'accueil de Preemdesk, le logo en haut, la grille en bas : la carte se pose sur la grille,
+	 * sous l'horizon (62 % de l'image). Le fond garde la couleur des coins de l'image, là où elle s'arrête.
+	 */
+	/* La place au-dessus de la carte est un espacement de la page : une marge de la carte la ferait descendre. */
 	.page {
 		position: relative;
 		min-height: 100dvh;
-	}
-	.veil {
-		position: fixed;
-		inset: 0;
-		background: rgb(0 0 0 / 0.65);
+		padding: max(66dvh, 18rem) 0 2rem;
+		background: #04020c url('/login.webp') center top / cover no-repeat;
 	}
 	.narrow {
 		position: relative;
@@ -96,7 +90,14 @@
 		flex-direction: column;
 		gap: 0.75rem;
 		width: min(26rem, calc(100% - 2rem));
-		margin: 18vh auto 0;
+		margin: 0 auto;
+	}
+	/* Plus haut que large (téléphone en portrait) : l'image entière en haut, la carte dessous, sans recadrer le logo. */
+	@media (max-aspect-ratio: 4/3) {
+		.page {
+			padding-top: calc(56.25vw + 1.5rem);
+			background-size: 100% auto;
+		}
 	}
 	.brand {
 		margin: 0;

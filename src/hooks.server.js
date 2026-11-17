@@ -1,3 +1,4 @@
+import { redirect } from '@sveltejs/kit';
 import { existsSync, readFileSync } from 'node:fs';
 import { openWithoutAuth, pageAuth, returnPath } from '#lib/auth/page-auth.js';
 import {
@@ -148,11 +149,11 @@ async function route({ event, resolve }) {
 				headers: { 'Content-Type': 'application/json' }
 			});
 		}
-		const to = returnPath(`${pathname}${event.url.search}`);
-		return new Response(null, {
-			status: 303,
-			headers: { Location: `/login?to=${encodeURIComponent(to)}` }
-		});
+		// `redirect` et non une réponse faite main : SvelteKit y joint les cookies posés plus haut (l'aperçu
+		// `?zone=outside`, sans lequel /login jugerait la visite locale et renverrait ici, en boucle), et
+		// répond à une navigation de la page (`__data.json`) d'une redirection qu'elle sait suivre.
+		const to = returnPath(`${pathname.replace(/\/__data\.json$/, '') || '/'}${event.url.search}`);
+		redirect(303, `/login?to=${encodeURIComponent(to)}`);
 	}
 	// Une session d'accès se prolonge à chaque visite, au plus une fois par jour.
 	if (session && password && pageSessionAging(cookie)) {
