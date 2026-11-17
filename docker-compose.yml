@@ -7,6 +7,7 @@
 #   PREEMDESK_PORT               le port hôte, 3000 par défaut
 #   PREEMDESK_PASSWORD           le mot de passe de la page API et services ; sans lui, elle reste fermée
 #   PREEMDESK_TERMINAL_PASSWORD  celui du terminal, à part ; sans lui, le terminal reste un journal
+#   PREEMDESK_AUTH_PASSWORD      celui de la page entière, à part ; sans lui (ni auth.header), la page reste ouverte
 #   PREEMDESK_CSP=off            retire la CSP des pages, si ton proxy y injecte des scripts (voir docs/guide.md)
 #
 # Les deux mots de passe passent au conteneur par `environment`, plus bas : c'est leur place. data/.env les accepte
@@ -17,7 +18,8 @@
 # shell du terminal (home/ : clés SSH, known_hosts). Il doit être inscriptible par l'utilisateur 1000 du conteneur :
 #   mkdir -p data && chown -R 1000:1000 data
 #
-# Preemdesk n'a pas de mot de passe général : ne l'exposer que sur le réseau local, ou derrière une authentification.
+# Exposé hors du réseau local, mets-le derrière une authentification : PREEMDESK_AUTH_PASSWORD, ou un proxy
+# d'authentification (Cloudflare Access, Authelia) avec auth.header dans le YAML.
 services:
   preemdesk:
     image: ${PREEMDESK_IMAGE:?l'image à lancer}
@@ -30,6 +32,7 @@ services:
       # Les mots de passe de Preemdesk. Laissés vides, ils ne comptent pas : data/.env prend le relais.
       PREEMDESK_PASSWORD: ${PREEMDESK_PASSWORD:-}
       PREEMDESK_TERMINAL_PASSWORD: ${PREEMDESK_TERMINAL_PASSWORD:-}
+      PREEMDESK_AUTH_PASSWORD: ${PREEMDESK_AUTH_PASSWORD:-}
       PREEMDESK_CSP: ${PREEMDESK_CSP:-}
       # Le fuseau des journaux du conteneur. La page, elle, affiche les heures dans celui du navigateur.
       # TZ: Europe/Paris

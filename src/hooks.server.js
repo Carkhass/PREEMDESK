@@ -1,9 +1,18 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { openWithoutAuth, pageAuth, returnPath } from '#lib/auth/page-auth.js';
+import {
+	PAGE_COOKIE,
+	pageCookieOptions,
+	pageSessionAging,
+	signSession,
+	verifySession
+} from '#lib/auth/session.server.js';
 import {
 	CONFIG_PATH,
 	createConfigIfMissing,
 	getConfig,
-	isCspOff
+	isCspOff,
+	readAuthPassword
 } from '#lib/config/load.server.js';
 import { FRAME_ONLY, completeCsp } from '#lib/csp.js';
 import { frameOrigins } from '#lib/frame.js';
@@ -67,6 +76,18 @@ export async function init() {
 	}
 }
 
+/** Une adresse qui envoie l'en-tête du proxy sans en être un : dit une fois par adresse. */
+const spoofers = new Set();
+/** @param {string | null} peer */
+function warnSpoofed(peer) {
+	const key = peer ?? '?';
+	if (spoofers.has(key) || spoofers.size > 100) return;
+	spoofers.add(key);
+	console.warn(
+		`[preemdesk] auth : en-tête d'identité reçu de ${key}, qui n'est pas un proxy déclaré (zones.proxies) : ignoré`
+	);
+}
+
 /** Fermés à l'extérieur, quoi qu'il arrive : les clés d'API et le shell. */
 const CLOSED_OUTSIDE = [
 	/^\/api\/settings(\/|$)/,
@@ -107,8 +128,42 @@ async function route({ event, resolve }) {
 	});
 	event.locals.zone = event.locals.visit.zone;
 
+	const { pathname } = event.url;
+	const password = readAuthPassword();
+	const cookie = event.cookies.get(PAGE_COOKIE);
+	const session = verifySession(cookie, password, Date.now(), 'page');
+	const auth = pageAuth(getConfig().config, {
+		zone: event.locals.zone,
+		peer,
+		header: (name) => event.request.headers.get(name),
+		password: !!password,
+		session
+	});
+	event.locals.auth = auth;
+	if (auth.spoofed) warnSpoofed(peer);
+	if (!auth.ok && !openWithoutAuth(pathname)) {
+		if (pathname.startsWith('/api/')) {
+			return new Response(JSON.stringify({ ok: false, message: 'Identification requise.' }), {
+				status: 401,
+				headers: { 'Content-Type': 'application/json' }
+			});
+		}
+		const to = returnPath(`${pathname}${event.url.search}`);
+		return new Response(null, {
+			status: 303,
+			headers: { Location: `/login?to=${encodeURIComponent(to)}` }
+		});
+	}
+	// Une session d'accès se prolonge à chaque visite, au plus une fois par jour.
+	if (session && password && pageSessionAging(cookie)) {
+		event.cookies.set(
+			PAGE_COOKIE,
+			signSession(password, Date.now(), 'page'),
+			pageCookieOptions(event.url, event.request)
+		);
+	}
+
 	if (event.locals.zone === 'outside') {
-		const { pathname } = event.url;
 		const refuse = (/** @type {string} */ message) =>
 			new Response(JSON.stringify({ ok: false, message }), {
 				status: 403,
@@ -117,7 +172,8 @@ async function route({ event, resolve }) {
 		if (CLOSED_OUTSIDE.some((path) => path.test(pathname))) {
 			return refuse('Fermé hors du réseau local.');
 		}
-		if (!READING.has(event.request.method)) {
+		// La connexion est une écriture, et c'est de l'extérieur qu'elle sert le plus.
+		if (!READING.has(event.request.method) && pathname !== '/api/auth') {
 			return refuse('Lecture seule hors du réseau local.');
 		}
 		if (pathname.startsWith('/api/cameras/') && !allowedIn('cameras', 'outside')) {

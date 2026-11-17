@@ -84,6 +84,11 @@ export function readPassword() {
 	return readEnv().PREEMDESK_PASSWORD || undefined;
 }
 
+/** Le mot de passe de la page entière, à part des deux autres. Sans lui, la page reste ouverte. */
+export function readAuthPassword() {
+	return readEnv().PREEMDESK_AUTH_PASSWORD || undefined;
+}
+
 /** Le mot de passe du terminal, à part de celui des réglages. Sans lui, le terminal reste un journal. */
 export function readTerminalPassword() {
 	return readEnv().PREEMDESK_TERMINAL_PASSWORD || undefined;

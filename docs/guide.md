@@ -7,6 +7,10 @@
 
 Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 
+- **Accès à la page.** Un mot de passe pour toute la page, l'en-tête d'un proxy d'authentification (Cloudflare Access,
+  Authelia), ou les deux ; l'extérieur seulement, ou tout le monde (voir [Accès à la page](#accès-à-la-page)). Après
+  la connexion, on revient sur la page demandée, desk compris.
+
 - **Zones : réseau local et extérieur.** Une seule installation, deux visages : tout depuis chez soi, un simple
   affichage depuis l'extérieur (voir [Zones](#zones--réseau-local-et-extérieur)). `?zone=outside` montre la page comme
   l'extérieur la voit, `?zone=lan` revient. Le mot « extérieur » de l'en-tête mène à `/settings`, qui dit pourquoi :
@@ -102,13 +106,14 @@ tunnel (`http://gluetun:9696`).
 Les clés d'API vivent dans `data/.env`, et Preemdesk les y écrit lui-même : quand on enregistre une clé dans
 Réglages › API, il crée le fichier s'il manque, lisible par son seul propriétaire. Rien à importer.
 
-Les deux mots de passe de Preemdesk, eux, se posent à la main avant le premier lancement, en variables du conteneur :
+Les mots de passe de Preemdesk, eux, se posent à la main avant le premier lancement, en variables du conteneur :
 dans `docker-compose.yml`, ou dans les variables d'environnement de la pile Portainer, puis on redéploie.
 
 ```yaml
 environment:
   PREEMDESK_PASSWORD: ${PREEMDESK_PASSWORD:-}
   PREEMDESK_TERMINAL_PASSWORD: ${PREEMDESK_TERMINAL_PASSWORD:-}
+  PREEMDESK_AUTH_PASSWORD: ${PREEMDESK_AUTH_PASSWORD:-}
 ```
 
 Hors Docker (en dev, en Node seul), une ligne dans `.env` fait la même chose : `PREEMDESK_PASSWORD=…`. Une variable
@@ -119,10 +124,41 @@ pas.
 |---|---|
 | `PREEMDESK_PASSWORD` | Mot de passe de la page API et services. Sans lui, elle reste fermée. |
 | `PREEMDESK_TERMINAL_PASSWORD` | Mot de passe du terminal, à part. Sans lui, le terminal reste un journal, et LOCKED le dit. |
+| `PREEMDESK_AUTH_PASSWORD` | Mot de passe de la page entière, à part des deux autres (voir [Accès à la page](#accès-à-la-page)). Sans lui, la page reste ouverte. |
 | `PREEMDESK_READONLY=1` | Coupe toute écriture depuis l'interface, et le terminal. |
 | `NODE_EXTRA_CA_CERTS=/data/ca.pem` | Une autorité de certification à soi : le serveur la reconnaît alors, comme ton navigateur, et ses services s'ouvrent dans la page. |
 | `PREEMDESK_CSP=off` | Retire la CSP des pages, si ton proxy y injecte des scripts qu'elle bloque (voir [CSP](#csp--ce-que-la-page-peut-charger)). |
 | `TZ=Europe/Paris` | Le fuseau des journaux du conteneur (`docker logs`). La page n'en dépend pas : elle affiche chaque heure dans le fuseau du navigateur. |
+
+## Accès à la page
+
+Preemdesk peut demander qu'on s'identifie avant d'afficher quoi que ce soit : pages, données, flux, images. Deux
+moyens, seuls ou ensemble. Sans aucun, la page reste ouverte, comme avant.
+
+- **Un mot de passe** (`PREEMDESK_AUTH_PASSWORD`, variable du conteneur) : un écran ACCÈS le demande, puis la session
+  dure 30 jours, prolongée à chaque visite. Cinq erreurs, et l'adresse attend une minute, doublée à chaque nouvel échec.
+  RÉGLAGES › SE DÉCONNECTER ferme la session de ce navigateur. Il n'y a pas de comptes : c'est une porte.
+- **Un proxy d'authentification** devant Preemdesk (Cloudflare Access, Authelia, Authentik…), qui transmet la personne
+  connectée dans un en-tête : `auth.header` le nomme. Preemdesk ne le croit que venu d'un proxy déclaré dans
+  `zones.proxies` (l'adresse de Caddy) : n'importe qui peut écrire cet en-tête lui-même, et le journal signale une
+  adresse qui essaie. RÉGLAGES affiche alors « connecté : » et son nom.
+
+`auth.zones` dit qui doit s'identifier : `outside` (par défaut), les visites de l'extérieur seulement, et les écrans de la
+maison restent libres ; `all`, tout le monde. S'identifier ne change pas ce que permet chaque zone : de l'extérieur, une
+fois entré, on voit l'affichage, sans terminal, réglages ni écriture.
+
+```yaml
+auth:
+  zones: outside
+  header: Cf-Access-Authenticated-User-Email   # Cloudflare Access
+zones:
+  proxies: [10.0.0.5]                         # Caddy, dans son réseau Docker
+```
+
+**Avec Cloudflare Access**, derrière un tunnel Cloudflare : dans Zero Trust, une application Self-hosted sur l'adresse
+publique de Preemdesk, avec une règle (ton e-mail, par exemple). Cloudflare demande la connexion avant même d'atteindre
+ton réseau, puis transmet l'e-mail dans `Cf-Access-Authenticated-User-Email`. Le réseau local, qui ne passe pas par le
+tunnel, reste libre avec `zones: outside`.
 
 ## Zones : réseau local et extérieur
 

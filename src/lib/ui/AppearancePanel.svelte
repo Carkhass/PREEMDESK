@@ -11,10 +11,22 @@
 	 *   ontest: () => void,
 	 *   pending: number,
 	 *   onsave?: () => Promise<boolean>,
-	 *   saveMessage: string
+	 *   saveMessage: string,
+	 *   auth?: { via: 'proxy' | 'password' | null, user: string | null }
 	 * }}
 	 */
-	let { appearance, alertTest, ontest, pending, onsave, saveMessage } = $props();
+	let { appearance, alertTest, ontest, pending, onsave, saveMessage, auth } = $props();
+
+	/** Ferme l'accès de ce navigateur, puis l'écran de verrouillage s'affiche. */
+	async function logout() {
+		// En JSON : sans type, SvelteKit prendrait ce DELETE pour un formulaire d'un autre site.
+		await fetch('/api/auth', {
+			method: 'DELETE',
+			headers: { 'Content-Type': 'application/json' },
+			body: '{}'
+		}).catch(() => null);
+		location.reload();
+	}
 
 	/** Le temps de lire ENREGISTRÉ avant que le panneau se ferme. */
 	const SAVED_PAUSE_MS = 500;
@@ -394,6 +406,15 @@
 	</div>
 
 	<div class="panel-foot">
+		{#if auth?.via}
+			<!-- Qui est entré, et comment en sortir : seule une session par mot de passe se ferme ici. -->
+			<p class="who m-0 font-mono text-micro text-label">
+				{auth.via === 'proxy' ? `connecté : ${auth.user}` : 'connecté par mot de passe'}
+				{#if auth.via === 'password'}
+					<button type="button" class="logout font-mono" onclick={logout}>SE DÉCONNECTER</button>
+				{/if}
+			</p>
+		{/if}
 		<p class="m-0 font-mono text-micro leading-snug text-label" role="status">
 			{saveMessage ||
 				(onsave
@@ -597,6 +618,23 @@
 		color: var(--color-label);
 		font-size: 0.68rem;
 		line-height: 1.4;
+	}
+	.who {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+		flex-basis: 100%;
+		overflow-wrap: anywhere;
+	}
+	.logout {
+		min-height: var(--hit);
+		padding: 0 0.5rem;
+		color: var(--color-label);
+		letter-spacing: 0.14em;
+	}
+	.logout:hover {
+		color: #fff;
 	}
 	.save:disabled {
 		border: 1px solid var(--color-line);

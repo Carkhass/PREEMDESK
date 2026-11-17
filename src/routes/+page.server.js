@@ -69,6 +69,8 @@ export async function load({ url, locals }) {
 			providers: severityChoices(config.providers)
 		},
 		frameRefused: [...new Set([...refusedOrigins(config), ...untrusted])],
+		// Comment cette visite est identifiée : pour « connecté : … » et la déconnexion, rien d'autre.
+		auth: { via: locals.auth.via, user: locals.auth.user },
 		// Ce qu'ouvre le titre de chaque carte : l'adresse de son service, jamais sa clé.
 		links: Object.fromEntries(
 			[...new Set(types)].flatMap((key) => {

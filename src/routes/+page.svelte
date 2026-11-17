@@ -2326,6 +2326,7 @@
 		pending={Object.keys(pendingSettings).length}
 		onsave={data.edit.enabled ? saveSettings : undefined}
 		saveMessage={settingsMessage}
+		auth={data.auth}
 	/>
 </div>
 

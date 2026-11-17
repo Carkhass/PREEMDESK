@@ -135,6 +135,15 @@ providers:
 # zones:
 #   lan: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 127.0.0.0/8, "::1/128", "fc00::/7", "fe80::/10", 100.64.0.0/10]
 
+# Accès à la page. Un mot de passe (PREEMDESK_AUTH_PASSWORD, variable du conteneur, à part de ceux des
+# réglages et du terminal), l'en-tête d'un proxy d'authentification, ou les deux. Sans aucun, la page reste
+# ouverte. Une session par mot de passe dure 30 jours, prolongée à chaque visite.
+# auth:
+#   zones: outside             # outside (défaut) : l'extérieur seulement ; all : tout le monde
+#   header: Cf-Access-Authenticated-User-Email   # Cloudflare Access ; Remote-User (Authelia),
+#                              # X-authentik-username (Authentik). Cru seulement d'un proxy de zones.proxies,
+#                              # qu'il faut alors déclarer (l'adresse de Caddy).
+
 # `metric` ajoute une mesure à la carte d'un service : radarr.wanted, radarr.movies, sonarr.wanted,
 # sonarr.series, lidarr.albums, lidarr.wanted, overseerr.pending, overseerr.total, audiobookshelf.books, qbittorrent.torrents,
 # plex.streams, portainer.containers, frigate.cameras, proxmox.guests, adguard.queries, adguard.blocked,

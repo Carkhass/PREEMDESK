@@ -107,6 +107,12 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'zones.outside':
 		'Ce que l’extérieur voit en plus de l’affichage : cameras (les images des caméras), notes. Défaut : rien.',
 
+	auth: 'L’accès à la page : un mot de passe (PREEMDESK_AUTH_PASSWORD, variable du conteneur), l’en-tête d’un proxy d’authentification (header), ou les deux. Sans aucun, la page reste ouverte. S’identifier ne change pas ce que permet chaque zone.',
+	'auth.zones':
+		'Qui doit s’identifier : outside (défaut), les visites de l’extérieur seulement, la maison reste libre ; all, tout le monde, réseau local compris.',
+	'auth.header':
+		'L’en-tête où un proxy d’authentification transmet la personne connectée : Cf-Access-Authenticated-User-Email (Cloudflare Access), Remote-User (Authelia), X-authentik-username (Authentik). Cru seulement d’un proxy déclaré dans zones.proxies : n’importe qui peut écrire cet en-tête lui-même. Absent : seul le mot de passe ouvre.',
+
 	services: 'La carte Services : des sections, chacune avec ses services.',
 	'services.*.group': 'Nom de la section.',
 	'services.*.items': 'Les services de la section.',

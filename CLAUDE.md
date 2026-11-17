@@ -320,6 +320,12 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
       Reste, à faire au fil des modifications plutôt que d'un bloc : les gestes du mode édition dans
       `+page.svelte` (2 580 lignes), `Header.svelte` (1 144), la carte Services (1 051) ; types tirés du schéma
       valibot (`v.InferOutput`) contre les ~390 `any`.
+- **Authentification générale** (faite) — Optionnelle : un mot de passe pour toute la page (`PREEMDESK_AUTH_PASSWORD`,
+  session de 30 jours prolongée à chaque visite, cookie `page` distinct de celui des réglages), l'en-tête d'un proxy
+  d'authentification (`auth.header` : Cloudflare Access, Authelia, Authentik), cru seulement d'un proxy de
+  `zones.proxies`, ou les deux ; `auth.zones` : l'extérieur seulement (défaut) ou tout le monde. Pas de comptes. Garde
+  dans `hooks.server.js` (`pageAuth`, `src/lib/auth/page-auth.js`), écran `/login`, `/api/auth`. Le WebSocket du
+  terminal ne passe pas par la garde : il garde son propre mot de passe.
 - **Avant P5** — Audit de rapidité et de consommation (CPU, mémoire, réseau), desktop et mobile,
   y compris sur petite machine (type Raspberry Pi), serveur comme navigateur. Mode léger
   dans les réglages (`lightMode`), qui retire ce qui consomme le plus (fonds animés, halos, glitchs) : le mouvement s'arrête,
@@ -378,9 +384,6 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
 - **Mode kiosque** — Pour un petit écran dédié : sans boutons ni recherche, figé sur un desk ou qui les fait défiler.
   À regarder avant la publication. Contre le marquage d'un écran OLED allumé en permanence : un léger déplacement
   périodique, ou une veille programmée.
-- **Authentification générale** — Optionnelle : un mot de passe pour toute la page, ou la confiance dans l'en-tête d'un
-  proxy d'authentification (Authelia, Authentik, Cloudflare Access), sans gérer de comptes. C'est la première question
-  posée à un dashboard publié.
 - **Docker sans Portainer** — Découverte par le socket Docker (ou un proxy de socket en lecture seule) et des étiquettes
   sur les conteneurs, comme Homepage : moins de config.
 - **Notifications sortantes** — Les alertes vers ntfy, Gotify, Discord ou un webhook : le moteur existe, il manque la

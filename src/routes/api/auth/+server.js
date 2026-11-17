@@ -1,0 +1,51 @@
+import { error, json } from '@sveltejs/kit';
+import { checkOrigin } from '#lib/auth/guard.server.js';
+import {
+	checkPassword,
+	createThrottle,
+	PAGE_COOKIE,
+	pageCookieOptions,
+	signSession
+} from '#lib/auth/session.server.js';
+import { readAuthPassword } from '#lib/config/load.server.js';
+
+/** À part de celui des réglages : un essai ici ne bloque pas l'autre porte. */
+const throttle = createThrottle();
+
+/** Ouvre l'accès à la page. Sans `PREEMDESK_AUTH_PASSWORD`, rien à ouvrir. */
+export async function POST({ request, url, cookies, locals }) {
+	// Pas checkWriteRequest : se connecter n'écrit rien dans la config, et doit marcher en lecture seule.
+	checkOrigin(request, url);
+	if (!(request.headers.get('content-type') ?? '').startsWith('application/json')) {
+		error(415, 'JSON attendu');
+	}
+	const password = readAuthPassword();
+	if (!password) error(403, 'Aucun mot de passe de page défini');
+	const wait = throttle.wait(locals.visitor);
+	if (wait) {
+		return json(
+			{ ok: false, message: `Trop d'essais : réessaie dans ${wait} s.` },
+			{ status: 429 }
+		);
+	}
+	const body = await request.json().catch(() => null);
+	if (!checkPassword(body?.password, password)) {
+		throttle.fail(locals.visitor);
+		console.warn(`[preemdesk] auth : mot de passe de page refusé (${locals.visitor})`);
+		return json({ ok: false, message: 'Mot de passe incorrect.' }, { status: 401 });
+	}
+	throttle.succeed(locals.visitor);
+	cookies.set(
+		PAGE_COOKIE,
+		signSession(password, Date.now(), 'page'),
+		pageCookieOptions(url, request)
+	);
+	return json({ ok: true });
+}
+
+/** Ferme l'accès de ce navigateur. */
+export function DELETE({ request, url, cookies }) {
+	checkOrigin(request, url);
+	cookies.delete(PAGE_COOKIE, { path: '/' });
+	return json({ ok: true });
+}

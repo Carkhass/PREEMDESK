@@ -8,6 +8,8 @@ declare global {
 			visitor: string;
 			/** Comment la zone a été jugée : affichée par la page de réglages, de l'extérieur aussi. */
 			visit: ReturnType<typeof import('./lib/zones.server.js').visitZone>;
+			/** L'accès à la page : identifié ou non, et par quel moyen (voir src/lib/auth/page-auth.js). */
+			auth: import('./lib/auth/page-auth.js').PageAuth;
 		}
 	}
 }

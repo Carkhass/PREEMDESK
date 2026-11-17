@@ -320,6 +320,16 @@ export const ConfigSchema = v.object({
 			outside: v.optional(v.array(v.picklist(OUTSIDE_EXTRAS)))
 		})
 	),
+	// L'accès à la page (src/lib/auth/page-auth.js) : qui doit s'identifier, et l'en-tête d'un proxy
+	// d'authentification. Le mot de passe, lui, vit dans PREEMDESK_AUTH_PASSWORD.
+	auth: v.optional(
+		v.object({
+			zones: v.optional(v.picklist(['outside', 'all'])),
+			header: v.optional(
+				v.pipe(v.string(), v.regex(/^[A-Za-z0-9-]{1,64}$/, 'un nom d’en-tête HTTP'))
+			)
+		})
+	),
 	// Une source par service sous son nom, ou plusieurs sous des noms choisis avec `kind` (voir instances.js).
 	providers: v.optional(
 		v.pipe(

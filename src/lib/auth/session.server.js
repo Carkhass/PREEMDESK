@@ -1,22 +1,50 @@
 import { createHash, createHmac, scryptSync, timingSafeEqual } from 'node:crypto';
 
 /**
- * Session des réglages : un cookie signé, sans rien à stocker côté serveur. La signature dépend du
- * mot de passe, si bien qu'en changer dans `.env` ferme toutes les sessions ouvertes.
+ * Sessions : un cookie signé, sans rien à stocker côté serveur. La signature dépend du mot de passe,
+ * si bien qu'en changer ferme toutes les sessions ouvertes. Deux usages, chacun son cookie, sa durée
+ * et sa signature : les réglages (`settings`) et l'accès à la page (`page`) ; un cookie de l'un ne
+ * vaut jamais pour l'autre, même avec le même mot de passe.
  */
 export const SESSION_COOKIE = 'preemdesk_session';
 export const SESSION_MS = 12 * 60 * 60 * 1000;
+/** L'accès à la page : un tableau de bord se consulte tous les jours, la session se prolonge à chaque visite. */
+export const PAGE_COOKIE = 'preemdesk_auth';
+export const PAGE_SESSION_MS = 30 * 24 * 60 * 60 * 1000;
 
-/** @type {{ password: string, key: Buffer } | undefined} */
-let cachedKey;
+/** @typedef {'settings' | 'page'} SessionKind */
 
-/** Coûteuse à calculer : un cookie volé ne permet pas d'essayer des mots de passe à la chaîne. @param {string} password */
+/** @param {SessionKind} kind */
+const durationOf = (kind) => (kind === 'page' ? PAGE_SESSION_MS : SESSION_MS);
+
+/**
+ * Une clé par mot de passe : coûteuse à calculer (un cookie volé ne permet pas d'essayer des mots de
+ * passe à la chaîne), donc gardée, pour ne pas la recalculer à chaque requête.
+ * @type {Map<string, Buffer>}
+ */
+const keys = new Map();
+
+/** @param {string} password */
 function keyOf(password) {
-	if (cachedKey?.password !== password) {
-		cachedKey = { password, key: scryptSync(password, 'preemdesk-session', 32) };
+	let key = keys.get(password);
+	if (!key) {
+		key = scryptSync(password, 'preemdesk-session', 32);
+		// Quelques mots de passe au plus (page, réglages, et l'ancien après un changement).
+		if (keys.size >= 4) keys.delete(keys.keys().next().value ?? '');
+		keys.set(password, key);
 	}
-	return cachedKey.key;
+	return key;
 }
+
+/**
+ * @param {string} password
+ * @param {SessionKind} kind
+ * @param {string} expires
+ */
+const macOf = (password, kind, expires) =>
+	createHmac('sha256', keyOf(password))
+		.update(kind === 'settings' ? expires : `${kind}:${expires}`)
+		.digest();
 
 /** @param {string} text */
 const digest = (text) => createHash('sha256').update(text).digest();
@@ -34,25 +62,55 @@ export function checkPassword(given, expected) {
 /**
  * @param {string} password
  * @param {number} [now]
+ * @param {SessionKind} [kind]
  */
-export function signSession(password, now = Date.now()) {
-	const expires = String(now + SESSION_MS);
-	return `${expires}.${createHmac('sha256', keyOf(password)).update(expires).digest('hex')}`;
+export function signSession(password, now = Date.now(), kind = 'settings') {
+	const expires = String(now + durationOf(kind));
+	return `${expires}.${macOf(password, kind, expires).toString('hex')}`;
 }
 
 /**
  * @param {string | undefined} cookie
  * @param {string | undefined} password
  * @param {number} [now]
+ * @param {SessionKind} [kind]
  */
-export function verifySession(cookie, password, now = Date.now()) {
+export function verifySession(cookie, password, now = Date.now(), kind = 'settings') {
 	if (!cookie || !password) return false;
 	const [expires, mac, ...rest] = cookie.split('.');
 	if (!expires || !mac || rest.length || !/^\d+$/.test(expires)) return false;
 	if (Number(expires) <= now) return false;
-	const expected = createHmac('sha256', keyOf(password)).update(expires).digest();
+	const expected = macOf(password, kind, expires);
 	const received = Buffer.from(mac, 'hex');
 	return received.length === expected.length && timingSafeEqual(received, expected);
+}
+
+/**
+ * Une session d'accès à prolonger : valide, et ouverte (ou prolongée) il y a plus d'un jour. Sans
+ * ce délai, chaque requête réécrirait le cookie.
+ * @param {string | undefined} cookie
+ * @param {number} [now]
+ */
+export function pageSessionAging(cookie, now = Date.now()) {
+	const expires = Number(String(cookie ?? '').split('.')[0]);
+	return Number.isFinite(expires) && expires - PAGE_SESSION_MS < now - 24 * 60 * 60 * 1000;
+}
+
+/**
+ * Les options du cookie d'accès. `lax` : on revient sur la page depuis un lien (un favori, Cloudflare
+ * Access) sans se reconnecter. Sur le réseau local en http, un cookie `secure` ne reviendrait jamais.
+ * @param {URL} url
+ * @param {Request} request
+ */
+export function pageCookieOptions(url, request) {
+	const forwarded = request.headers.get('x-forwarded-proto');
+	return {
+		path: '/',
+		httpOnly: true,
+		sameSite: /** @type {const} */ ('lax'),
+		secure: (forwarded ?? url.protocol.replace(':', '')) === 'https',
+		maxAge: PAGE_SESSION_MS / 1000
+	};
 }
 
 /**
