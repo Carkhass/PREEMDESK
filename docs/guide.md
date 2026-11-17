@@ -155,7 +155,8 @@ notify:
 | `webhook` | `url` : un POST JSON (`opened`, `resolved`, `text`), pour n8n ou Home Assistant. |
 
 `min: critical` ne garde que les alertes critiques (par défaut : toutes). Les adresses de webhook et les jetons sont
-des secrets : dans `.env`, référencés par `${…}`. RÉGLAGES › API ET SERVICES liste les destinations, sans leur adresse,
+des secrets : dans `.env`, référencés par `${…}`, chacun dans une variable propre aux notifications (l'éditeur YAML
+refuse d'y envoyer la clé d'une source ou un mot de passe de Preemdesk). RÉGLAGES › API ET SERVICES liste les destinations, sans leur adresse,
 avec un bouton ENVOYER UN ESSAI ; le journal (TERMINAL) note chaque envoi et chaque échec. Les messages passent par le
 service choisi : ils ne contiennent que des noms, des valeurs et des liens, jamais de clé.
 

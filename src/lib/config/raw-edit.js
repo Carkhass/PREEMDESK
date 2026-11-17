@@ -95,6 +95,31 @@ export function plainSecrets(text) {
 }
 
 /**
+ * Une référence dans `notify` (l'adresse d'un webhook, un jeton de bot) : les notifications n'ont pas
+ * d'onglet, elles s'écrivent ici. Mais leurs valeurs partent vers une adresse choisie dans ce même
+ * fichier : la clé d'une source, ou un mot de passe de Preemdesk, y partiraient aussi. Permise donc si
+ * elle occupe toute la valeur et nomme une variable qui ne sert qu'aux notifications.
+ * @param {string} value
+ * @param {unknown} next
+ * @param {unknown} previous
+ * @returns {string | null} `null` si elle est permise, sinon pourquoi.
+ */
+function notifyReference(value, next, previous) {
+	if (!REFERENCE.test(value)) {
+		return 'dans notify, une référence occupe toute la valeur : url: "${DISCORD_WEBHOOK}"';
+	}
+	const name = value.slice(2, -1);
+	const elsewhere = (/** @type {any} */ data) =>
+		[...strings({ ...data, notify: undefined })].some(({ value: other }) =>
+			other.includes(`\${${name}}`)
+		);
+	if (name.startsWith('PREEMDESK_') || elsewhere(next) || elsewhere(previous)) {
+		return `dans notify, une variable qui ne sert qu'aux notifications : ${name} sert déjà ailleurs`;
+	}
+	return null;
+}
+
+/**
  * Ce que la version proposée ferait sortir de `.env`, comparée au fichier actuel.
  * Une erreur nomme une clé et une ligne, jamais une valeur.
  * @param {string} before Le fichier sur le disque.
@@ -111,10 +136,13 @@ export function guardRawEdit(before, after, env) {
 
 	for (const { path, value } of strings(next.data)) {
 		if (!HAS_REFERENCE.test(value) || at(previous, path) === value) continue;
+		const notifyProblem = path[0] === 'notify' ? notifyReference(value, next.data, previous) : '';
+		if (notifyProblem === null) continue;
 		errors.push({
 			key: path.join('.') || 'racine',
 			line: next.lineOf(path),
 			message:
+				notifyProblem ||
 				"référence ${…} nouvelle ou déplacée : elle pourrait afficher une clé, à régler dans l'onglet API ou dans le fichier"
 		});
 	}
