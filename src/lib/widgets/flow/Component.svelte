@@ -7,6 +7,8 @@
 	import { layoutColumns, lensLinks } from './layout.js';
 	import { linkTip, litNodes, overview } from './overview.js';
 	import { separateLabels, traceLinks } from './route.js';
+	import { getContext } from 'svelte';
+	import { TOPOLOGY_DETECT } from '#lib/ui/panel-context.js';
 
 	/**
 	 * @type {{
@@ -146,12 +148,16 @@
 		};
 	});
 
+	/** Les blocs de la scène : un libellé ne passe jamais dessous. @type {import('./route.js').Rect[]} */
+	let boxes = $state([]);
+
 	// La vue d'ensemble garde ses libellés pour le bloc visé : tous à la fois, ils se chevauchent.
 	const routes = $derived(
 		separateLabels(
 			traced.map((route) =>
 				isOverview && !(focus && isLit(route)) ? { ...route, text: '' } : route
-			)
+			),
+			boxes
 		)
 	);
 
@@ -173,6 +179,7 @@
 			};
 		}
 		traced = traceLinks(rects, links, QUIET, stage.offsetHeight);
+		boxes = Object.values(rects);
 	}
 
 	// Les données et la vue changent les blocs et leurs liens : on remesure.
@@ -222,9 +229,26 @@
 			.filter(Boolean)
 			.join(' · ')
 	);
+
+	/** La détection du graphe commun, la même que sur Topologie : seulement si la config peut s'écrire. */
+	const detection = /** @type {{ enabled: boolean } | undefined} */ (getContext(TOPOLOGY_DETECT));
 </script>
 
-<Panel tag="FLUX // {LENS_TITLES[lens] ?? 'RÉSEAU'}" {status} hasData={!!data} {tabs}>
+<!-- Comme sur Topologie : la détection, au survol de la carte, pour compléter le graphe commun. -->
+{#snippet tagAction()}
+	{#if detection?.enabled}
+		<button
+			type="button"
+			class="detect cw-card-action"
+			popovertarget="edit-topology"
+			title="Détecter"
+			aria-label="Détecter : ce que les sources connaissent et que le YAML ne décrit pas encore"
+			>DÉTECTER</button
+		>
+	{/if}
+{/snippet}
+
+<Panel tag="FLUX // {LENS_TITLES[lens] ?? 'RÉSEAU'}" {status} hasData={!!data} {tabs} {tagAction}>
 	{#snippet tagMenu(/** @type {boolean} */ bare)}
 		{#if lenses.length > 1}
 			<ViewMenu
@@ -256,8 +280,8 @@
 
 	{#if !data.nodes?.length}
 		<p class="m-0 py-2 font-mono text-data text-label">
-			Rien à dessiner : déclare <code>topology.nodes</code> dans ta config, ou lance la détection en mode
-			édition.
+			Rien à dessiner : déclare <code>topology.nodes</code> dans ta config, ou lance DÉTECTER (au survol
+			de cette carte).
 		</p>
 	{:else}
 		<div class="flx" use:holdNodePick={nodePick}>
@@ -390,6 +414,20 @@
 </Panel>
 
 <style>
+	/* Comme sur Topologie : visible au survol de la carte, au clavier, ou au doigt. */
+	.detect {
+		opacity: 0;
+		transition: opacity 0.15s;
+	}
+	:global(.cw-panel:hover) .detect,
+	:global(.cw-panel:focus-within) .detect {
+		opacity: 1;
+	}
+	@media (hover: none) {
+		.detect {
+			opacity: 1;
+		}
+	}
 	.flx {
 		flex: 1;
 		/* Quatre lignes de blocs, sans sous-titre ni légende : en dessous, la carte les couperait. */

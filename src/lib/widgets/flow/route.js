@@ -9,6 +9,8 @@ const THICKEST = 14;
 const LOUDEST_LOG = 4.5;
 const LABEL_LINE = 11;
 const LABEL_NEAR_X = 60;
+/** La largeur d'un caractère des libellés (mono, 0,68rem, gras), pour savoir où tombe un texte. */
+const LABEL_CHAR = 7;
 const PACKET_LEVELS = 3;
 /** Marge autour d'un bloc pour un trait qui passe à côté. */
 const LANE_MARGIN = 6;
@@ -194,24 +196,40 @@ export function routeLinks(rects, links, quietKinds = []) {
 }
 
 /**
- * Écarte les textes qui se chevauchent ; celui qui n'a plus de place n'est pas écrit.
+ * Écarte les textes qui se chevauchent, et ceux qui tomberaient sur un bloc : ils cherchent une place
+ * juste en dessous, puis au-dessus ; celui qui n'en trouve pas n'est pas écrit, plutôt que caché.
  * @template {{ text?: string, x: number, y: number, down?: boolean }} R
  * @param {R[]} routes
+ * @param {Rect[]} [boxes] Les blocs de la scène, dans le même repère.
  */
-export function separateLabels(routes) {
+export function separateLabels(routes, boxes = []) {
 	/** @type {{ x: number, y: number }[]} */
 	const taken = [];
 	const order = [...routes].sort((a, b) => a.y - b.y);
 	const shown = new Map();
 	for (const route of order) {
 		if (!route.text || route.down) continue;
-		let { y } = route;
-		const clash = () =>
-			taken.find(
+		// Le texte est centré sur `x`, sa ligne de base sur `y` : sa boîte, à peu près.
+		const half = (route.text.length * LABEL_CHAR) / 2 + 2;
+		/** @param {number} y */
+		const onBox = (y) =>
+			boxes.some(
+				(box) =>
+					route.x + half > box.left &&
+					route.x - half < box.right &&
+					y + 3 > box.top &&
+					y - LABEL_LINE < box.bottom
+			);
+		/** @param {number} y */
+		const clash = (y) =>
+			onBox(y) ||
+			taken.some(
 				(other) => Math.abs(other.x - route.x) < LABEL_NEAR_X && Math.abs(other.y - y) < LABEL_LINE
 			);
-		for (let tries = 0; clash() && tries < 2; tries += 1) y += LABEL_LINE;
-		if (clash()) continue;
+		const y = [0, 1, 2, -1, -2]
+			.map((step) => route.y + step * LABEL_LINE)
+			.find((candidate) => !clash(candidate));
+		if (y === undefined) continue;
 		taken.push({ x: route.x, y });
 		shown.set(route, y);
 	}

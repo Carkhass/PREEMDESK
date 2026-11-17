@@ -912,3 +912,17 @@ test('plateau : chaque écran prend la disposition la plus proche de sa taille',
 	assert.ok(plateauSameScreen({ cols: 86, rows: 39 }, { cols: 80, rows: 37 }));
 	assert.ok(!plateauSameScreen({ cols: 86, rows: 39 }, { cols: 38, rows: 22 }));
 });
+
+test('flux : un libellé ne passe jamais sous un bloc, il se pose à côté ou se tait', () => {
+	const box = { left: 80, right: 200, top: 40, bottom: 70 };
+	// « 8 routes » tomberait dans le bloc : il descend sous lui… ou monte au-dessus.
+	const [moved] = separateLabels([{ x: 120, y: 60, text: '8 routes' }], [box]);
+	assert.ok(moved.y > 70 + 3 || moved.y - 11 < 40);
+	assert.equal(moved.text, '8 routes');
+	// Coincé entre deux blocs serrés : il se tait plutôt que d'être caché.
+	const tight = [
+		{ left: 0, right: 400, top: 0, bottom: 39 },
+		{ left: 0, right: 400, top: 41, bottom: 200 }
+	];
+	assert.equal(separateLabels([{ x: 120, y: 40, text: 'x' }], tight)[0].text, '');
+});
