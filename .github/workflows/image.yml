@@ -1,4 +1,4 @@
-# À chaque changement de code sur main : les tests, puis l'image, publiée sur le registre GitHub (GHCR).
+# À chaque changement de code sur main : format, types et tests, puis l'image, publiée sur le registre GitHub (GHCR).
 name: Image Docker
 
 on:
@@ -24,6 +24,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run lint
+      - run: npm run check
       - run: npm test
 
       - uses: docker/setup-buildx-action@v3
@@ -46,5 +48,6 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: PREEMDESK_COMMIT=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

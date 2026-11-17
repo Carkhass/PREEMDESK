@@ -1,3 +1,5 @@
+import { stringify } from 'yaml';
+
 /**
  * Configuration du premier lancement, sans `config/preemdesk.yaml` : disposition complète
  * sur données factices. Rien ici n'est propre à un homelab réel.
@@ -62,3 +64,13 @@ export const CONFIG = {
 		}
 	}
 };
+
+/**
+ * Le YAML écrit au premier lancement : cette même démo, pour que les réglages et le mode édition aient
+ * un fichier à modifier. Pas l'exemple commenté, dont les sources factices s'afficheraient en rouge.
+ */
+export const starterYaml = () =>
+	`# Preemdesk : config créée au premier lancement, sur données factices.
+# Ajoute tes sources depuis les réglages (/settings), ou ici : chaque clé est décrite dans
+# config/preemdesk.example.yaml, dans le dépôt de Preemdesk.
+${stringify(CONFIG)}`;

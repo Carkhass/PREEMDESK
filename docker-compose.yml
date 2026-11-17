@@ -12,7 +12,7 @@
 # Les deux mots de passe passent au conteneur par `environment`, plus bas : c'est leur place. data/.env les accepte
 # aussi (en dev, ou hors Docker), mais une variable du conteneur l'emporte.
 #
-# Le dossier des données contient `preemdesk.yaml` et `.env` (à partir de config/preemdesk.example.yaml et .env.example),
+# Le dossier des données contient `preemdesk.yaml` (écrit au premier lancement, sinon) et `.env` (voir .env.example),
 # puis les notes, les fonds d'écran, l'historique que Preemdesk garde (history/) et le dossier personnel du
 # shell du terminal (home/ : clés SSH, known_hosts). Il doit être inscriptible par l'utilisateur 1000 du conteneur :
 #   mkdir -p data && chown -R 1000:1000 data

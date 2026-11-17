@@ -1,4 +1,10 @@
-import { getConfig, isCspOff } from '#lib/config/load.server.js';
+import { existsSync, readFileSync } from 'node:fs';
+import {
+	CONFIG_PATH,
+	createConfigIfMissing,
+	getConfig,
+	isCspOff
+} from '#lib/config/load.server.js';
 import { FRAME_ONLY, completeCsp } from '#lib/csp.js';
 import { frameOrigins } from '#lib/frame.js';
 import { untrustedOrigins } from '#lib/frame.server.js';
@@ -7,9 +13,19 @@ import { handleUpgrade } from '#lib/terminal/socket.server.js';
 import { PREVIEW_COOKIE, allowedIn, visitZone, visitorKey } from '#lib/zones.server.js';
 import { zonesSummary } from '#lib/zones.js';
 
+/** La version de `package.json`, lancé depuis le dossier de l'application (`/app` dans l'image). */
+function version() {
+	try {
+		return `v${JSON.parse(readFileSync('package.json', 'utf8')).version}`;
+	} catch {
+		return 'version inconnue';
+	}
+}
+
 /**
- * Au démarrage du serveur : le relevé de fond des historiques commence tout de suite, sans attendre
- * qu'un navigateur ouvre le tableau de bord, et les certificats des services se vérifient déjà, pour
+ * Au démarrage du serveur : une ligne dit quelle version tourne, sur quelle config, et un premier
+ * lancement écrit la config de démo. Le relevé de fond des historiques commence tout de suite, sans
+ * attendre qu'un navigateur ouvre le tableau de bord, et les certificats des services se vérifient déjà, pour
  * la première page. Une config illisible ne doit pas empêcher le démarrage.
  *
  * Le terminal parle par WebSocket, que SvelteKit ne sert pas : le serveur HTTP (`server.js`, ou le
@@ -18,6 +34,20 @@ import { zonesSummary } from '#lib/zones.js';
  */
 export async function init() {
 	/** @type {any} */ (globalThis).__preemdeskUpgrade = handleUpgrade;
+	const created = createConfigIfMissing();
+	try {
+		const { config, errors } = getConfig();
+		const file = existsSync(CONFIG_PATH)
+			? `${CONFIG_PATH}${created ? ' (créée : démo)' : ''}`
+			: 'absente, démo en mémoire';
+		const problems = errors.length ? `, ${errors.length} erreur(s)` : '';
+		console.log(
+			`[preemdesk] ${version()} (${process.env.PREEMDESK_COMMIT?.slice(0, 7) || 'commit inconnu'}), ` +
+				`config ${file}${problems}, ${Object.keys(config.providers ?? {}).length} source(s)`
+		);
+	} catch {
+		// Une config illisible le dit déjà elle-même.
+	}
 	try {
 		startHistory();
 	} catch (error) {

@@ -66,7 +66,7 @@ L'image ne contient rien de propre à une installation. Tout vit dans le dossier
 
 | Dans `/data` | Ce que c'est |
 |---|---|
-| `preemdesk.yaml` | La config, à partir de `config/preemdesk.example.yaml` |
+| `preemdesk.yaml` | La config. Absente, Preemdesk écrit la démo au premier lancement ; chaque clé est décrite dans `config/preemdesk.example.yaml` |
 | `.env` | Les secrets : clés d'API, mots de passe |
 | `notes/` | Les notes de la carte Notes (ou un autre dossier, `notes.dir`) |
 | `wallpapers/` | Les fonds ajoutés depuis les réglages |
@@ -74,6 +74,9 @@ L'image ne contient rien de propre à une installation. Tout vit dans le dossier
 | `home/` | Le dossier personnel du shell du terminal : clés SSH, `known_hosts`, historique |
 
 Le dossier doit être inscriptible par l'utilisateur 1000 du conteneur : `chown -R 1000:1000 data`.
+
+Au démarrage, le journal du conteneur dit la version et le commit qui tournent, la config lue et son nombre de
+sources : la première ligne à regarder après une mise à jour.
 
 ### Joindre les services par leur nom
 

@@ -8,8 +8,11 @@ build/
 config/preemdesk.yaml
 config/*.bak
 config/*.tmp
+config/*.bak-*
+CLAUDE.md.bak
+docs/Design/
 
-# Données propres au homelab : jamais dans le dépôt public
+# Données propres au homelab : jamais dans le dépôt, qui sera public
 docs/homelab.md
 docs/local/
 docs/divers/

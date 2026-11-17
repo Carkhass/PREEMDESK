@@ -202,7 +202,7 @@ import { groupByManager } from '#lib/providers/managers.js';
 import { cellAt } from '#lib/fx/list-drag.js';
 import { findPeaks, peakLabels } from '#lib/widgets/traffic/peaks.js';
 import { fetchMockWidgets } from '#lib/providers/mock.js';
-import { CONFIG } from '#lib/config/defaults.js';
+import { CONFIG, starterYaml } from '#lib/config/defaults.js';
 
 const layout = { ...toDesks(CONFIG.layouts)[0].desktop, mobile: CONFIG.layouts.mobile.widgets };
 /** @param {Partial<typeof DEFAULTS>} over */
@@ -5265,4 +5265,11 @@ test('une vignette de fond est une petite image fixe', async () => {
 	assert.equal(wallpaperThumb('circuit'), '/wallpapers/thumbs/circuit.webp');
 	assert.equal(wallpaperThumb('nuit.jpg', true), '/api/wallpapers/nuit.jpg/thumb');
 	assert.equal(wallpaperThumb('nuit.jpg'), '/api/wallpapers/nuit.jpg');
+});
+
+test('la config écrite au premier lancement est la démo, valide', () => {
+	const { config, errors } = parseConfigText(starterYaml(), {});
+	assert.deepEqual(errors, []);
+	assert.equal(config.title, CONFIG.title);
+	assert.deepEqual(config.providers, {});
 });

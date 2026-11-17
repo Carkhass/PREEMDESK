@@ -72,7 +72,7 @@ src/
     api/terminal/+server.js       # verrou du terminal : état, UNLOCK (mot de passe du terminal), LOCK
   hooks.server.js                 # au démarrage : relevé de fond, WebSocket ; à chaque requête : sa zone et sa garde
 server.js                         # production : le serveur d'adapter-node, plus le WebSocket du terminal
-config/preemdesk.example.yaml     # exemple commenté (copié en preemdesk.yaml)
+config/preemdesk.example.yaml     # exemple commenté ; sans preemdesk.yaml, le premier lancement écrit la démo
 docs/
 ```
 
@@ -133,7 +133,7 @@ cartes verre/holo + opacité, scanlines optionnelles (0 par défaut), glitch du 
 
 Services, IP, ports, URL, reverse proxy Caddy, contraintes réseau, projet de référence pour
 les conventions et les effets. Fichier **local, hors git** : le
-dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans un fichier versionné.
+dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preemdesk.yaml`, jamais dans un fichier versionné.
 
 ## Feuille de route
 
@@ -292,10 +292,12 @@ dépôt est public, ces valeurs vont dans `config/preemdesk.yaml`, jamais dans u
      catalogue de messages `t()` pour alertes et journal (lot C, côté serveur aussi, pour les notifications sortantes) ;
      la clé `locale` du YAML n'est lue nulle part. Gravités du YAML en
      anglais (`critical | warning | info`), les mots français toujours acceptés. `TZ` dans le `docker-compose.yml` fourni.
-  8. **Dépôt et CI.** Une licence dès maintenant (le dépôt est public) ; `prettier --check` et `svelte-check` dans la CI ;
-     image amd64 et arm64, versions numérotées et journal des changements ; `CLAUDE.md.bak`, `docs/Design/`,
-     `config/*.bak-*` ignorés ; `preemdesk.yaml` créé au premier lancement depuis l'exemple ; une ligne de démarrage
-     (version, commit, config chargée, nombre de sources).
+  8. **Dépôt et CI.** Fait : `prettier --check` et `svelte-check` dans la CI, avant les tests ; `CLAUDE.md.bak`,
+     `docs/Design/`, `config/*.bak-*` ignorés ; `preemdesk.yaml` absent, le premier lancement écrit la démo
+     (`starterYaml`, pas l'exemple, dont les sources factices s'afficheraient en rouge) ; une ligne de démarrage
+     (version de `package.json`, commit passé à l'image par `PREEMDESK_COMMIT`, config lue, nombre de sources).
+     Reste : une licence avant d'ouvrir le dépôt (privé à ce jour ; AGPL-3.0 conseillée, ou MIT) ; image arm64,
+     versions numérotées et journal des changements, avant la publication.
   9. **Consommation**, avec l'audit avant P5 : image de caméra plus espacée en mode léger ; HTML et JSON compressés (`encode zstd gzip` dans le Caddyfile du guide, ou dans `server.js`) ; `.env`
      relu à chaque `readEnv()`, à mettre en cache ; connexions réutilisées, à mesurer.
   10. **Écriture du YAML** : commentaires et données tiennent, mais chaque `{ … }` écrit sur plusieurs lignes revient sur

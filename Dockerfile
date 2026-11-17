@@ -40,5 +40,8 @@ VOLUME /data
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD wget -qO- http://127.0.0.1:3000/api/version > /dev/null || exit 1
+# Le commit de l'image, pour la ligne de démarrage. En dernier : il change à chaque build.
+ARG PREEMDESK_COMMIT=""
+ENV PREEMDESK_COMMIT=$PREEMDESK_COMMIT
 # server.js : le serveur d'adapter-node, plus le WebSocket du terminal.
 CMD ["node", "server.js"]

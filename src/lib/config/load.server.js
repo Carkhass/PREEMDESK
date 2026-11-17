@@ -1,7 +1,7 @@
 import { copyFileSync, existsSync, readFileSync, renameSync, watch, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { parseEnv } from 'node:util';
-import { CONFIG } from './defaults.js';
+import { CONFIG, starterYaml } from './defaults.js';
 import { parseConfigText } from './parse.js';
 import { guardRawEdit, plainSecrets } from './raw-edit.js';
 import {
@@ -15,7 +15,7 @@ import {
 } from './sources-file.js';
 import { applyEdits } from './write.js';
 
-const CONFIG_PATH = resolve(process.env.PREEMDESK_CONFIG ?? 'config/preemdesk.yaml');
+export const CONFIG_PATH = resolve(process.env.PREEMDESK_CONFIG ?? 'config/preemdesk.yaml');
 /** Le dossier de la config : les notes et les fonds personnels vivent à côté d'elle. */
 export const CONFIG_DIR = dirname(CONFIG_PATH);
 const ENV_PATH = resolve(process.env.PREEMDESK_ENV ?? '.env');
@@ -125,6 +125,24 @@ function startWatching() {
 // change recharge ce module ; la config déjà lue est revérifiée tout de suite avec lui.
 store.__preemdeskLoad = load;
 if (store.__preemdeskConfig) store.__preemdeskConfig = load(store.__preemdeskConfig);
+
+/**
+ * Premier lancement : sans YAML, Preemdesk écrit la démo par défaut, que les réglages pourront
+ * modifier. Un fichier existant n'est jamais touché (`wx` échoue s'il est là).
+ * @returns {boolean} Le fichier vient d'être créé.
+ */
+export function createConfigIfMissing() {
+	if (existsSync(CONFIG_PATH) || isReadOnly()) return false;
+	try {
+		writeFileSync(CONFIG_PATH, starterYaml(), { flag: 'wx' });
+		return true;
+	} catch (error) {
+		console.error(
+			`[preemdesk] config non créée : ${error instanceof Error ? error.message : String(error)}`
+		);
+		return false;
+	}
+}
 
 /** L'interface peut-elle écrire ? Il faut un fichier à modifier, et `PREEMDESK_READONLY` non posé. */
 export function canEditConfig() {
