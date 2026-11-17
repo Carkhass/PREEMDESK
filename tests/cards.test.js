@@ -389,3 +389,28 @@ test('Hyperviseur : les vues du CPU et de la RAM viennent des réglages, la cart
 		['beat', 'ring']
 	]);
 });
+
+test('écriture du YAML : ce qui n’a pas changé garde son texte, { … } sur plusieurs lignes compris', () => {
+	const text = [
+		'# Ma config',
+		'title: X',
+		'providers:',
+		'  proxmox: {',
+		'    url: https://pve.example,',
+		'    node: pve',
+		'  }',
+		'  sonarr:   { url: http://sonarr:8989, key: "${SONARR_KEY}" }   # aligné',
+		'appearance:',
+		'  theme: cyan        # couleur',
+		'  scanlines: 0',
+		''
+	].join('\n');
+	const saved = applyEdits(text, { appearance: { theme: 'rose' } });
+	// Seule la ligne du thème change ; le reste est mot pour mot celui du fichier.
+	assert.equal(saved, text.replace('theme: cyan        # couleur', 'theme: rose # couleur'));
+	// Une indentation inhabituelle (4 espaces) : l'écriture de la bibliothèque, mais juste.
+	const wide = text
+		.replace('  theme: cyan', '    theme: cyan')
+		.replace('  scanlines', '    scanlines');
+	assert.match(applyEdits(wide, { appearance: { theme: 'rose' } }), /theme: rose/);
+});

@@ -1,6 +1,7 @@
 import { parseDocument, isMap, isScalar, isSeq } from 'yaml';
 import { FIRST_DESK_ID, FIRST_DESK_NAME } from '#lib/widgets/types.js';
 import { DEFAULT_DONE_COUNT, dataKey } from './instances.js';
+import { keepFormat } from './keep-format.js';
 
 /**
  * Modifications que l'interface a le droit de demander. Rien d'autre n'est écrit : ni les sources,
@@ -438,5 +439,5 @@ export function applyEdits(text, edits) {
 		}
 	}
 
-	return doc.toString({ lineWidth: 0 });
+	return keepFormat(text, parseDocument(text), doc, { lineWidth: 0 });
 }

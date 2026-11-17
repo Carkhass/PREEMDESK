@@ -1,6 +1,7 @@
 import { parseEnv } from 'node:util';
 import { isMap, isSeq, parseDocument } from 'yaml';
 import { interpolate } from './interpolate.js';
+import { keepFormat } from './keep-format.js';
 import { providerInstances } from './instances.js';
 import { sourceById, SOURCES } from './sources.js';
 
@@ -194,7 +195,7 @@ export function planSourceEdit(text, id, typed, fileEnv, processEnv, kind = id) 
 			doc.setIn([...path, field.key], textValue);
 		}
 	}
-	return { text: errors.length ? text : doc.toString(), env, errors };
+	return { text: errors.length ? text : keepFormat(text, parseDocument(text), doc), env, errors };
 }
 
 /**
@@ -250,7 +251,7 @@ export function resolveForTest(text, id, typed, env, kind = id) {
 export function removeSource(text, id) {
 	const doc = parseDocument(text);
 	doc.deleteIn(['providers', id]);
-	return doc.toString();
+	return keepFormat(text, parseDocument(text), doc);
 }
 
 /** @param {string} value */
@@ -416,5 +417,5 @@ export function applyServices(text, groups) {
 			if (target) node.set('status', `service:${target}`);
 		}
 	}
-	return { text: doc.toString(), errors: [] };
+	return { text: keepFormat(text, parseDocument(text), doc), errors: [] };
 }

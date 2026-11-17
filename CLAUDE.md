@@ -304,8 +304,10 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
      plus espacée en mode léger (`LIGHT_CAMERA_FACTOR`) ; `.env` relu seulement s'il a changé (date et taille) ;
      compression laissée à Caddy (`encode zstd gzip`, dans le guide). Connexions réutilisées : pas la peine à ce niveau
      de CPU.
-  10. **Écriture du YAML** : commentaires et données tiennent, mais chaque `{ … }` écrit sur plusieurs lignes revient sur
-      une seule, même loin de ce qui a changé (constaté en prod). À garder, ou à dire dans le guide.
+  10. **Écriture du YAML.** Fait : chaque écriture (`write.js`, `sources-file.js`) passe par `keepFormat`, qui reprend
+      le texte d'origine de tout bloc dont les données n'ont pas changé (sections, puis clés, de proche en proche) ; un
+      `{ … }` sur plusieurs lignes, un alignement ou un commentaire loin de la modification restent tels quels. Relu, le
+      résultat doit donner les mêmes données que l'écriture de la bibliothèque, sinon c'est elle qui sert.
   11. **Finitions.** Cibles sous 44 px (flèches ↗ des socles, « Changer de source », « Machines de la carte », titres-liens) ;
       un nom accessible au champ de l'en-tête et aux boutons AJOUTER (« Ajouter Onduleur ») ; la bibliothèque ouverte
       cache la moitié du plateau.
