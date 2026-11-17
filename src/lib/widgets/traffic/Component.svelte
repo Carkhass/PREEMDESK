@@ -105,6 +105,15 @@
 	/>
 {/snippet}
 
+{#snippet legend()}
+	<!-- Centrés, pas sur la ligne de base : celle d'une légende serait son trait de couleur, sans texte. -->
+	<span class="flex flex-wrap items-center justify-end gap-x-3 font-mono text-[.72rem] leading-5">
+		<span class="legend text-acc">cpu</span>
+		<span class="legend text-sec">ram</span>
+		{#if withIo}<span class="legend io">pression i/o</span>{/if}
+	</span>
+{/snippet}
+
 <!-- Comme la source d'Hyperviseur ou de Stockage : la machine suit l'étiquette, et ouvre le choix. -->
 <Panel
 	tag="RESSOURCES"
@@ -128,17 +137,16 @@
 		</CardMenu>
 	{/snippet}
 
+	<!-- En haut à droite, la machine quand l'étiquette ne la nomme pas (dans un onglet) ; la légende d'une
+	     machine seule descend sous ses courbes, celle de plusieurs reste en haut. -->
 	{#snippet aside()}
-		<!-- Centrés, pas sur la ligne de base : celle d'une légende serait son trait de couleur, sans texte. -->
-		<span class="flex flex-wrap items-center justify-end gap-x-3 font-mono text-[.72rem] leading-5">
+		<span class="flex flex-wrap items-center justify-end gap-x-3">
 			{#if bare && caption}
-				<span class="machine" data-search>
+				<span class="machine font-mono" data-search>
 					{#if single}<span class="text-label">machine</span>{' '}{/if}<b>{caption}</b>
 				</span>
 			{/if}
-			<span class="legend text-acc">cpu</span>
-			<span class="legend text-sec">ram</span>
-			{#if withIo}<span class="legend io">pression i/o</span>{/if}
+			{#if !single}{@render legend()}{/if}
 		</span>
 	{/snippet}
 
@@ -149,15 +157,18 @@
 			<div
 				class="flex flex-wrap items-center justify-between gap-x-3 font-mono text-[.7rem] text-label"
 			>
-				{#if topPeak}
-					<span
-						>pic i/o <span class="io">{percent(topPeak.value)}</span>
-						il y a {topPeak.when}</span
-					>
-				{:else}
-					<span>{machine.io ? 'aucun pic i/o' : 'pression i/o non relevée'}</span>
-				{/if}
-				<span>{machine.note}</span>
+				<span class="flex flex-wrap gap-x-2">
+					{#if topPeak}
+						<span
+							>pic i/o <span class="io">{percent(topPeak.value)}</span>
+							il y a {topPeak.when}</span
+						>
+					{:else}
+						<span>{machine.io ? 'aucun pic i/o' : 'pression i/o non relevée'}</span>
+					{/if}
+					{#if machine.note}<span aria-hidden="true">·</span><span>{machine.note}</span>{/if}
+				</span>
+				{@render legend()}
 			</div>
 		{:else}
 			<p class="cw-label m-0">
@@ -195,14 +206,9 @@
 </Panel>
 
 <style>
-	/* Dans un onglet, la machine ouvre la ligne des courbes, séparée d'elles : pas une courbe de plus. */
 	.machine {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.4rem;
-		padding-right: 0.75rem;
-		border-right: 1px solid var(--color-line);
-		white-space: nowrap;
+		font-size: 0.72rem;
+		line-height: 1.25rem;
 	}
 	.machine b {
 		color: var(--color-bright);
