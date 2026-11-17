@@ -198,20 +198,23 @@ export function mapUnraidStorage(data) {
 			color: alert ? 'var(--color-warn)' : i % 2 ? 'var(--sec)' : 'var(--acc)'
 		};
 	};
-	const parts = [...(array.disks ?? []), ...(array.caches ?? [])].filter((disk) =>
-		number(disk.fsSize)
-	);
+	const parts = [
+		...(array.disks ?? []).map((/** @type {any} */ disk) => ({ disk, member: true })),
+		...(array.caches ?? []).map((/** @type {any} */ disk) => ({ disk, member: false }))
+	].filter(({ disk }) => number(disk.fsSize));
 	const volumes = [
 		volume('array', fromKib(capacity.used), fromKib(capacity.total), 0, array.state === 'STARTED'),
-		...parts.map((disk, i) =>
-			volume(
+		...parts.map(({ disk, member }, i) => ({
+			...volume(
 				String(disk.name ?? '?'),
 				fromKib(disk.fsUsed),
 				fromKib(disk.fsSize),
 				i + 1,
 				healthy(disk)
-			)
-		)
+			),
+			// Un disque de l'array se remplit exprès, l'un après l'autre : seul le seuil critique compte.
+			...(member ? { member: true } : {})
+		}))
 	];
 	const parities = array.parities ?? [];
 	const parity = parities.length

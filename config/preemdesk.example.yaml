@@ -77,7 +77,7 @@ appearance:
 # Seuils des alertes, communs à tout le tableau (défauts ci-dessous). Ils remplacent les options d'une carte alerts.
 # alerts:
 #   stalledTorrentDays: 30   # torrent bloqué depuis plus de N jours, de 1 à 365
-#   diskPercent: 90          # disque signalé au-delà de ce %
+#   diskPercent: 90          # disque signalé au-delà de ce % (un disque d'array Unraid : au seuil critique seulement)
 #   diskCriticalPercent: 97  # alerte critique au-delà, au-dessus de diskPercent
 # critical déclenche l'onglet ALERTE, warning reste dans la carte Alertes, info reste au journal.
 # Par défaut, proxmox, unraid, portainer et cloudflare sont critical, les autres warning.

@@ -82,7 +82,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	alerts:
 		'Seuils des alertes, communs à tout le tableau, quelle que soit la carte qui les affiche. Ils remplacent les options de la carte Alertes, qui restent lues en repli.',
 	'alerts.stalledTorrentDays': 'Un torrent bloqué depuis plus de N jours est signalé, de 1 à 365. 30 par défaut.',
-	'alerts.diskPercent': 'Un disque plein au-delà de ce %, de 1 à 100, est signalé. 90 par défaut.',
+	'alerts.diskPercent':
+		'Un disque plein au-delà de ce %, de 1 à 100, est signalé. 90 par défaut. Les disques de données d’un array Unraid, qui se remplissent l’un après l’autre, ne comptent qu’à diskCriticalPercent : l’array entier dit s’il reste de la place.',
 	'alerts.diskCriticalPercent':
 		"Au-delà de ce %, l'alerte de disque devient critique ; au-dessus de diskPercent. 97 par défaut.",
 	'notes.dir':

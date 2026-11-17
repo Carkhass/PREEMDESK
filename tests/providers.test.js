@@ -1978,3 +1978,21 @@ test('Hyperviseur : charge par cœur, cache du noyau et RAM par propriétaire', 
 	);
 	assert.equal(mapUnraidNode(undefined).cores, null);
 });
+
+test('Unraid : un disque de l’array n’alerte qu’au seuil critique, l’array et les caches comme d’habitude', () => {
+	const kib = (/** @type {number} */ to) => to * 1024 ** 3;
+	const storage = mapUnraidStorage({
+		array: {
+			state: 'STARTED',
+			capacity: { kilobytes: { used: kib(15), total: kib(22) } },
+			disks: [
+				{ name: 'disk1', fsSize: kib(16), fsUsed: kib(14.7), status: 'DISK_OK' },
+				{ name: 'disk2', fsSize: kib(6), fsUsed: kib(5.9), status: 'DISK_OK' }
+			],
+			caches: [{ name: 'cache', fsSize: kib(1), fsUsed: kib(0.95), status: 'DISK_OK' }]
+		}
+	});
+	const titles = buildAlerts({ volumes: storage.volumes }).map((alert) => alert.title);
+	// disk1 à 92 % : rien ; disk2 à 98 % : critique ; le cache à 95 % : alerte ; l'array à 68 % : rien.
+	assert.deepEqual(titles, ['Stockage disk2 à 98 %', 'Stockage cache à 95 %']);
+});

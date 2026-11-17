@@ -245,6 +245,10 @@ export function buildAlerts(
 	}
 
 	for (const volume of volumes ?? []) {
+		// Un disque de données d'un array Unraid se remplit exprès, l'un après l'autre (fill-up,
+		// high-water) : l'array entier dit s'il reste de la place, le disque seul n'alerte qu'au seuil
+		// critique, où une écriture liée à lui risque d'échouer.
+		if (volume.member && volume.pct < diskCritical) continue;
 		if (volume.pct >= diskPercent) {
 			alerts.push({
 				id: `disk:${volume.name}`,
