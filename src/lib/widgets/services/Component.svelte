@@ -30,7 +30,7 @@
 		onorder,
 		message = ''
 	} = $props();
-	/** Présent le temps d'ordonner les services : les tuiles s'attrapent. */
+	/** Présent le temps d'ordonner les services : les lignes s'attrapent. */
 	const arranging = $derived(!!onorder);
 
 	/** Couleur de groupe, couleur d'état. */
@@ -44,18 +44,17 @@
 		up: 'var(--color-green)',
 		warn: 'var(--color-warn)',
 		off: 'var(--color-red)',
-		unknown: 'var(--color-line)'
+		unknown: 'var(--color-line)',
+		stopped: 'var(--color-line)'
 	};
+	/** @param {string} state */
+	const stateColor = (state) => STATES[/** @type {keyof STATES} */ (state)] ?? STATES.unknown;
 
 	/** @param {string} group */
 	const groupColor = (group) => GROUPS.find((g) => g.id === group)?.color ?? 'var(--acc)';
 
 	/** Groupe affiché, tous par défaut. @type {string | null} */
 	let group = $state(null);
-
-	/** Un filtre laisse de la place : autant s'en servir pour afficher la forme agrandie, sans plus. */
-	const filtering = $derived(!!group && !searching && !arranging);
-	const rich = $derived(!!options.xl || filtering);
 
 	/**
 	 * @param {MouseEvent} event
@@ -85,15 +84,11 @@
 		...(data?.services ?? []),
 		...(data?.managers ?? []).flatMap((/** @type {any} */ manager) => manager.dots)
 	]);
-	const counts = $derived(
-		data
-			? {
-					up: everything.filter((s) => s.state === 'up').length,
-					warn: everything.filter((s) => s.state === 'warn').length,
-					off: everything.filter((s) => s.state === 'off').length
-				}
-			: null
-	);
+	const counts = $derived({
+		up: everything.filter((s) => s.state === 'up').length,
+		warn: everything.filter((s) => s.state === 'warn').length,
+		off: everything.filter((s) => s.state === 'off').length
+	});
 
 	/** Service attrapé : sa place reste marquée pendant que sa copie suit le pointeur. @type {string | null} */
 	let held = $state(null);
@@ -102,11 +97,12 @@
 		if (!arranging) announcement = '';
 	});
 
-	/** Par gestionnaire, s'il y en a. Ordonner à la main reste une liste à plat. */
 	const servicesByName = $derived(
 		new Map((data?.services ?? []).map((/** @type {any} */ s) => [s.name, s]))
 	);
 	const DOT_RANK = { off: 0, up: 1, stopped: 2 };
+	/** @param {any} dot */
+	const isDown = (dot) => dot.state === 'off';
 	const managers = $derived(
 		(data?.managers ?? [])
 			.map((/** @type {any} */ manager) => {
@@ -130,86 +126,111 @@
 							DOT_RANK[/** @type {'off' | 'up' | 'stopped'} */ (a.state)] -
 							DOT_RANK[/** @type {'off' | 'up' | 'stopped'} */ (b.state)]
 					);
-				// Ce qui demande une action d'abord : une panne remonte en haut de sa colonne.
-				const isDown = (/** @type {any} */ dot) => dot.state === 'off';
 				return {
 					...manager,
+					own,
 					tiles,
-					dots,
+					// Ce qui demande une action d'abord : une panne remonte en haut de sa colonne.
 					failing: dots.filter(isDown),
 					calm: dots.filter((dot) => !isDown(dot)),
-					count: tiles.length + dots.length,
-					alert:
-						dots.some(isDown) || tiles.some((/** @type {any} */ service) => service.state === 'off')
+					count: tiles.length + dots.length
 				};
 			})
 			.filter((/** @type {any} */ manager) => manager.count)
 	);
+	/** Sans gestionnaire, une seule liste, sans titre. */
+	const sections = $derived(
+		managers.length || !visible.length
+			? managers
+			: [{ id: 'all', name: '', tiles: visible, failing: [], calm: [], count: visible.length }]
+	);
 
-	/** Largeur minimale d'une cellule, en rem, écart compris : celle du nom le plus courant. */
-	const CELL_REM = 7.9;
-	const MANAGER_GAP_REM = 0.7;
-	/** Ce que le socle prend en largeur : ses marges et son liseré. */
-	const MANAGER_PADDING_REM = 1.1;
+	/** Une barre crantée : un cran par service, en blocs par gestionnaire, filtre ou pas. */
+	const blocks = $derived(
+		(data?.managers ?? []).length
+			? data.managers.map((/** @type {any} */ manager) => ({
+					name: manager.name,
+					states: [
+						...manager.services.flatMap((/** @type {string} */ name) => {
+							const service = servicesByName.get(name);
+							return service ? [service.state] : [];
+						}),
+						...manager.dots.map((/** @type {any} */ dot) => dot.state)
+					]
+				}))
+			: [{ name: '', states: (data?.services ?? []).map((/** @type {any} */ s) => s.state) }]
+	);
+
+	/** À voir : les pannes, puis ce qui se dégrade. Le reste se tait. */
+	const MAX_ISSUES = 3;
+	const issues = $derived.by(() => {
+		const all = [
+			...(data?.managers ?? []).flatMap((/** @type {any} */ manager) => [
+				...manager.services.flatMap((/** @type {string} */ name) => {
+					const service = servicesByName.get(name);
+					return service ? [{ ...service, from: manager.name }] : [];
+				}),
+				...manager.dots.map((/** @type {any} */ dot) => ({ ...dot, from: manager.name }))
+			]),
+			...((data?.managers ?? []).length ? [] : (data?.services ?? []))
+		].filter((s) => s.state === 'off' || s.state === 'warn');
+		return all.sort((a, b) => Number(b.state === 'off') - Number(a.state === 'off'));
+	});
+
+	/** Largeur minimale d'une ligne, en rem, écart compris : le nom seul, ou le nom et sa mesure. */
+	const CELL_REM = $derived(options.xl ? 15 : 12);
+	const MANAGER_GAP_REM = 1;
 
 	/** @type {HTMLElement | undefined} */
 	let board = $state();
 	/** Avant la première mesure (rendu serveur), une largeur courante : la carte ne s'étire pas au chargement. */
-	let boardWidth = $state(1100);
+	let boardWidth = $state(900);
 	let rem = $state(16);
 	$effect(() => {
 		if (!board) return;
 		const element = board;
 		const fit = () => {
 			if (element.clientWidth) boardWidth = element.clientWidth;
+			if (element.clientHeight) boardHeight = element.clientHeight;
 			rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+			coarse = matchMedia('(pointer: coarse)').matches;
 		};
 		fit();
 		const observer = new ResizeObserver(fit);
 		observer.observe(element);
 		return () => observer.disconnect();
 	});
-	const rows = $derived(
-		boardRows(
-			managers.map((/** @type {any} */ manager) => manager.count),
-			boardWidth - managers.length * MANAGER_PADDING_REM * rem,
-			CELL_REM * rem,
-			MANAGER_GAP_REM * rem
-		)
-	);
-	/** Colonnes d'un gestionnaire : c'est sa part de largeur, pour que toutes les cellules se valent. */
+	let boardHeight = $state(0);
+	let coarse = $state(false);
+	/** Largeur sous laquelle une ligne ne garde que son nom. */
+	const NAME_REM = 8;
+	/** Hauteur d'une ligne et du titre d'un gestionnaire, comme dans le style. */
+	const rowPx = $derived(coarse ? Math.max(2.75 * rem, 44) : (options.xl ? 2.3 : 1.75) * rem);
+	/**
+	 * Le moins de rangées où chaque ligne garde sa mesure ; si la carte n'est pas assez haute pour ça, autant
+	 * de rangées qu'elle en tient, mais jamais au point de couper les noms : la carte défile alors.
+	 */
+	const rows = $derived.by(() => {
+		const counts = sections.map((/** @type {any} */ section) => section.count);
+		const gap = MANAGER_GAP_REM * rem;
+		const withMeta = boardRows(counts, boardWidth, CELL_REM * rem, gap);
+		const nameOnly = boardRows(counts, boardWidth, NAME_REM * rem, gap);
+		if (!boardHeight) return withMeta;
+		const fitting = Math.max(1, Math.floor((boardHeight - 1.6 * rem) / rowPx));
+		return Math.max(nameOnly, Math.min(withMeta, fitting));
+	});
+	/** Colonnes d'un gestionnaire : c'est sa part de largeur, pour que toutes les lignes se valent. */
 	const columnsOf = (/** @type {number} */ count) => Math.ceil(count / rows);
 
-	/** Gestionnaire visé au survol ou au clavier, et celui épinglé : au doigt, il n'y a pas de survol. */
-	let aimed = $state(/** @type {string | null} */ (null));
-	let pinned = $state(/** @type {string | null} */ (null));
-	const openId = $derived.by(() => {
-		// Le temps d'ordonner, les colonnes ne bougent pas sous le pointeur.
-		const wanted = arranging ? null : (aimed ?? pinned);
-		return managers.some((/** @type {any} */ m) => m.id === wanted) ? wanted : null;
-	});
-
-	/** Le survol attend un instant : traverser la carte ne déploie pas tout ce qu'on croise. */
-	const AIM_MS = 90;
-	/** @type {ReturnType<typeof setTimeout> | undefined} */
-	let aimTimer;
-	/** @param {string | null} id */
-	function aim(id) {
-		clearTimeout(aimTimer);
-		aimTimer = setTimeout(() => (aimed = id), AIM_MS);
-	}
-
-	/** Les noms de chaque gestionnaire, dans l'ordre affiché ; sans gestionnaire, une seule liste. */
+	/** Les noms de chaque gestionnaire, dans l'ordre affiché. */
 	const nameGroups = () =>
-		managers.length
-			? managers.map((/** @type {any} */ manager) =>
-					manager.tiles.map((/** @type {any} */ service) => service.name)
-				)
-			: [visible.map((/** @type {any} */ service) => service.name)];
+		sections.map((/** @type {any} */ section) =>
+			section.tiles.map((/** @type {any} */ service) => service.name)
+		);
 
 	/**
 	 * @param {string} name
-	 * @param {number} index Rang visé, parmi les tuiles de son gestionnaire.
+	 * @param {number} index Rang visé, parmi les lignes de son gestionnaire.
 	 */
 	function place(name, index) {
 		const siblings =
@@ -224,14 +245,14 @@
 	 * @param {string} name
 	 */
 	function grab(event, name) {
-		const chipElement = /** @type {Element} */ (event.currentTarget);
-		const parent = /** @type {HTMLElement | null} */ (chipElement.closest('ul'));
+		const lineElement = /** @type {Element} */ (event.currentTarget);
+		const parent = /** @type {HTMLElement | null} */ (lineElement.closest('ul'));
 		if (!parent || event.button !== 0) return;
 		event.preventDefault();
 		const before = nameGroups().flat();
 		startListDrag(event, {
 			list: parent,
-			item: /** @type {HTMLElement} */ (chipElement.parentElement),
+			item: /** @type {HTMLElement} */ (lineElement.parentElement),
 			onstart: () => (held = name),
 			oncell: (index) => place(name, index),
 			onend: (kept) => {
@@ -242,20 +263,21 @@
 	}
 
 	/**
-	 * Flèches : d'une place à gauche ou à droite, d'une rangée en haut ou en bas.
+	 * Les lignes se lisent de haut en bas, puis colonne après colonne : Haut et Bas d'une place,
+	 * Gauche et Droite d'une colonne.
 	 * @param {KeyboardEvent} event
 	 * @param {string} name
 	 */
-	async function onChipKey(event, name) {
+	async function onLineKey(event, name) {
 		const parent = /** @type {Element} */ (event.currentTarget).closest('ul');
-		const tiles = /** @type {HTMLElement[]} */ ([
+		const lines = /** @type {HTMLElement[]} */ ([
 			...(parent?.querySelectorAll('[data-cell]') ?? [])
 		]);
-		const columns = Math.max(
+		const perColumn = Math.max(
 			1,
-			tiles.filter((tile) => tile.offsetTop === tiles[0].offsetTop).length
+			lines.filter((line) => line.offsetLeft === lines[0].offsetLeft).length
 		);
-		const delta = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns }[
+		const delta = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -perColumn, ArrowRight: perColumn }[
 			event.key
 		];
 		if (!delta) return;
@@ -267,12 +289,12 @@
 		// Déplacer un élément dans la page lui retire le focus.
 		await tick();
 		/** @type {HTMLElement | null | undefined} */ (
-			parent?.querySelector(`[data-cell="${CSS.escape(name)}"] > .chip`)
+			parent?.querySelector(`[data-cell="${CSS.escape(name)}"] > .line`)
 		)?.focus();
 	}
 
 	/**
-	 * Une tuile glisse vers sa nouvelle place, le temps d'ordonner. Le `flip` de Svelte compte en pixels
+	 * Une ligne glisse vers sa nouvelle place, le temps d'ordonner. Le `flip` de Svelte compte en pixels
 	 * d'écran, faux sur le desk réduit : ici, le trajet se ramène à l'échelle de la carte.
 	 * @param {HTMLElement} node
 	 * @param {{ from: DOMRect, to: DOMRect }} rects
@@ -291,13 +313,14 @@
 	}
 </script>
 
-{#snippet chip(/** @type {any} */ service)}
+{#snippet line(/** @type {any} */ service)}
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<svelte:element
 		this={arranging ? 'button' : 'a'}
-		class="chip"
-		class:alert={service.state === 'off' || service.state === 'warn'}
+		class="line"
 		class:warn={service.state === 'warn'}
+		class:off={service.state === 'off'}
+		class:idle={service.state === 'unknown'}
 		href={arranging ? undefined : service.href}
 		target={arranging ? undefined : '_blank'}
 		rel={arranging ? undefined : 'noopener noreferrer'}
@@ -306,44 +329,54 @@
 		style="--g:{groupColor(service.group)}"
 		onpointerdown={arranging ? (/** @type {PointerEvent} */ e) => grab(e, service.name) : undefined}
 		onkeydown={arranging
-			? (/** @type {KeyboardEvent} */ e) => onChipKey(e, service.name)
+			? (/** @type {KeyboardEvent} */ e) => onLineKey(e, service.name)
 			: undefined}
 		use:marquee={`${service.name} · ${service.meta}`}
 	>
-		<span class="mono-tile">{service.mono}</span>
-		<span class="min-w-0 flex-1">
-			<span class="cw-clip leading-tight font-semibold text-bright"
-				><span>{service.name}</span></span
-			>
-			<span class="meta cw-clip font-mono text-micro text-label"><span>{service.meta}</span></span>
-			{#if service.state === 'off' || service.state === 'warn'}
-				<span class="sr-only">{service.state === 'off' ? 'hors ligne' : 'en alerte'}</span>
-			{/if}
-			{#if options.xl || (filtering && managers.length)}
-				<svg class="spark" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-					<polyline
-						fill="none"
-						stroke={groupColor(service.group)}
-						stroke-width="1.2"
-						vector-effect="non-scaling-stroke"
-						points={polylinePoints(fitRange(service.spark), 100)}
-					/>
-				</svg>
-			{/if}
-		</span>
-		<span
-			class="cw-dot"
-			style="--dot:{STATES[/** @type {'up' | 'warn' | 'off' | 'unknown'} */ (service.state)]}"
-			title={service.state}
-		></span>
+		<span class="name cw-clip"><span>{service.name}</span></span>
+		<span class="leader" aria-hidden="true"></span>
+		<span class="meta cw-clip font-mono"><span>{service.meta}</span></span>
+		{#if service.state === 'off' || service.state === 'warn'}
+			<span class="sr-only">{service.state === 'off' ? 'hors ligne' : 'en alerte'}</span>
+		{/if}
+		{#if options.xl}
+			<svg class="spark" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+				<polyline
+					fill="none"
+					stroke={groupColor(service.group)}
+					stroke-width="1.2"
+					vector-effect="non-scaling-stroke"
+					points={polylinePoints(fitRange(service.spark), 100)}
+				/>
+			</svg>
+		{/if}
+		<span class="cw-dot" style="--dot:{stateColor(service.state)}" title={service.state}></span>
 	</svelte:element>
+{/snippet}
+
+{#snippet pod(/** @type {any} */ dot)}
+	<!-- Pas un lien : ni trait de groupe, ni survol. Elle dit seulement que ça tourne. -->
+	<li
+		class="pod font-mono"
+		class:off={dot.state === 'off'}
+		class:stopped={dot.state === 'stopped'}
+		data-search
+	>
+		<span class="name cw-clip" use:autoScroll={dot.name}><span>{dot.name}</span></span>
+		<span class="leader" aria-hidden="true"></span>
+		{#if dot.meta}
+			<span class="meta cw-clip" use:autoScroll={dot.meta}><span>{dot.meta}</span></span>
+		{/if}
+		{#if dot.state === 'off'}<span class="sr-only">hors ligne</span>{/if}
+		<span class="cw-dot" style="--dot:{stateColor(dot.state)}"></span>
+	</li>
 {/snippet}
 
 <Panel tag="SERVICES // {data ? everything.length : '—'}" {status} hasData={!!data} {tabs}>
 	{#snippet aside()}
 		<div class="head-side">
 			{#if arranging}
-				<!-- À la place des filtres : les tuiles ne bougent pas en passant en mode ordonner. -->
+				<!-- À la place des filtres : les lignes ne bougent pas en passant en mode ordonner. -->
 				<p class="m-0 font-mono text-micro text-label" role="status">
 					{message ||
 						announcement ||
@@ -371,100 +404,107 @@
 					{/each}
 				</div>
 			{/if}
-			<span class="font-mono text-[.72rem] whitespace-nowrap text-label">
-				<span class="text-green">{counts?.up} up</span> ·
-				<span class:cw-warn-text={counts?.warn}>{counts?.warn} warn</span> ·
-				<span class:cw-alert-text={counts?.off}>{counts?.off} off</span>
-			</span>
 		</div>
 	{/snippet}
 
-	{#if managers.length}
-		<div class="board" class:xl={rich} class:filtering bind:this={board} style="--rows:{rows}">
-			{#each managers as manager (manager.id)}
-				{@const isOpen = openId === manager.id}
-				<!-- svelte-ignore a11y_no_static_element_interactions -->
-				<section
-					class="manager cw-panel"
-					class:open={isOpen}
-					class:squeezed={openId && !isOpen}
-					style="--columns:{columnsOf(manager.count)}"
-					aria-label={manager.name}
-					onpointerenter={(event) => {
-						if (event.pointerType === 'mouse') aim(manager.id);
-					}}
-					onpointerleave={(event) => {
-						if (event.pointerType === 'mouse') aim(null);
-					}}
-					onfocusin={() => aim(manager.id)}
-					onfocusout={() => aim(null)}
-				>
-					<div class="manager-top">
-						<button
-							type="button"
-							class="manager-head font-mono"
-							class:alert={manager.alert}
-							aria-expanded={isOpen}
-							onclick={() => (pinned = pinned === manager.id ? null : manager.id)}
-						>
-							<b>{manager.name}</b>
-							<span>{manager.up}/{manager.total}</span>
-						</button>
-						{#if manager.href}
-							<a
-								class="manager-open font-mono"
-								href={manager.href}
-								target="_blank"
-								rel="noopener noreferrer"
-								title="Ouvrir {manager.name}"
-								aria-label="Ouvrir {manager.name}, dans un nouvel onglet"
-								><span aria-hidden="true">↗</span></a
+	<div class="registry">
+		<!-- Le bilan : ce qui va bien se compte, ce qui ne va pas se nomme. -->
+		<aside class="summary" aria-label="Bilan des services">
+			<p class="tally m-0">
+				<b>{counts.up}</b><span>/ {everything.length}</span>
+				<em class="font-mono">en ligne</em>
+			</p>
+			<div class="segments" aria-hidden="true">
+				{#each blocks as block, i (i)}
+					<span class="block" style="--n:{block.states.length}">
+						{#each block.states as state, j (j)}
+							<i class="seg {state}"></i>
+						{/each}
+					</span>
+				{/each}
+			</div>
+			<p class="legend m-0 font-mono">
+				{#each blocks.filter((/** @type {any} */ block) => block.name) as block (block.name)}
+					<span>{block.name} {block.states.length}</span>
+				{/each}
+				<span>
+					<span class:cw-warn-text={counts.warn}>{counts.warn} warn</span> ·
+					<span class:cw-alert-text={counts.off}>{counts.off} off</span>
+				</span>
+			</p>
+			<h3 class="watch m-0 font-mono">À VOIR // {issues.length}</h3>
+			{#if issues.length}
+				<ul class="issues m-0 list-none p-0">
+					{#each issues.slice(0, MAX_ISSUES) as issue (issue.from + issue.name)}
+						<li>
+							<svelte:element
+								this={issue.href ? 'a' : 'div'}
+								class="issue"
+								class:off={issue.state === 'off'}
+								href={issue.href}
+								target={issue.href ? '_blank' : undefined}
+								rel={issue.href ? 'noopener noreferrer' : undefined}
 							>
-						{/if}
-					</div>
-					<ul
-						class="cells m-0 list-none p-0"
-						class:arranging
-						aria-label={arranging ? `Ordre des services de ${manager.name}` : undefined}
-					>
-						{#snippet pill(/** @type {any} */ dot)}
-							<li
-								class="pill font-mono"
-								class:off={dot.state === 'off'}
-								class:stopped={dot.state === 'stopped'}
-								data-search
-							>
-								<span
-									class="cw-dot"
-									style="--dot:{dot.state === 'off'
-										? 'var(--color-red)'
-										: dot.state === 'up'
-											? 'var(--color-green)'
-											: 'var(--color-line)'}"
-								></span>
-								{#if dot.state === 'off'}
-									<!-- En panne : le nom reste en place, seule la raison défile. -->
-									<span class="pill-text">
-										<span class="pill-name cw-clip" use:autoScroll={dot.name}
-											><span>{dot.name}</span></span
-										>
-										<span class="pill-why cw-clip" use:autoScroll={dot.meta}
-											><span>{dot.meta}</span></span
-										>
+								<span class="glyph font-mono" aria-hidden="true"
+									>{issue.state === 'off' ? '×' : '!'}</span
+								>
+								<span class="issue-text">
+									<span class="issue-head">
+										<b class="cw-clip" use:autoScroll={issue.name}><span>{issue.name}</span></b>
+										{#if issue.from}<small class="font-mono">{issue.from}</small>{/if}
 									</span>
-								{:else}
-									<span class="pill-text cw-clip" use:autoScroll={`${dot.name} · ${dot.meta}`}
+									<span class="cw-clip font-mono" use:autoScroll={issue.meta}
 										><span
-											>{dot.name}{#if dot.meta}<span class="pill-meta">
-													· {dot.meta}</span
-												>{/if}</span
+											>{issue.meta || (issue.state === 'off' ? 'hors ligne' : 'en alerte')}</span
 										></span
 									>
-								{/if}
-							</li>
-						{/snippet}
-						{#each manager.failing as dot (dot.name)}{@render pill(dot)}{/each}
-						{#each manager.tiles as service (service.name)}
+								</span>
+							</svelte:element>
+						</li>
+					{/each}
+				</ul>
+				{#if issues.length > MAX_ISSUES}
+					<p class="m-0 font-mono text-micro text-label">
+						+{issues.length - MAX_ISSUES} autres, en tête de leur colonne
+					</p>
+				{/if}
+			{:else}
+				<p class="calm m-0 font-mono">Rien à signaler.</p>
+			{/if}
+		</aside>
+
+		<div class="board" class:xl={options.xl} bind:this={board} style="--rows:{rows}">
+			{#each sections as section (section.id)}
+				<section
+					class="manager"
+					style="--columns:{columnsOf(section.count)}"
+					aria-label={section.name || 'Services'}
+				>
+					{#if section.name}
+						<div class="manager-top font-mono">
+							<b>{section.name}</b>
+							<span class="rule" aria-hidden="true"></span>
+							<span class="text-label">{section.up}/{section.total}</span>
+							{#if section.href}
+								<a
+									class="manager-open"
+									href={section.href}
+									target="_blank"
+									rel="noopener noreferrer"
+									title="Ouvrir {section.name}"
+									aria-label="Ouvrir {section.name}, dans un nouvel onglet"
+									><span aria-hidden="true">↗</span></a
+								>
+							{/if}
+						</div>
+					{/if}
+					<ul
+						class="lines m-0 list-none p-0"
+						class:arranging
+						aria-label={arranging ? `Ordre des services de ${section.name}` : undefined}
+					>
+						{#each section.failing as dot (dot.name)}{@render pod(dot)}{/each}
+						{#each section.tiles as service (service.name)}
 							<li
 								class="tile min-w-0"
 								class:held={held === service.name}
@@ -472,134 +512,27 @@
 								data-cell={service.name}
 								animate:slide
 							>
-								{@render chip(service)}
+								{@render line(service)}
 							</li>
 						{/each}
-						{#each manager.calm as dot (dot.name)}{@render pill(dot)}{/each}
+						{#each section.calm as dot (dot.name)}{@render pod(dot)}{/each}
 					</ul>
 				</section>
+			{:else}
+				<p class="m-0 py-2 font-mono text-data text-label">Aucun service dans cette rubrique.</p>
 			{/each}
 		</div>
-	{:else if visible.length}
-		<ul
-			class="grid-list m-0 list-none p-0"
-			class:xl={options.xl}
-			class:arranging
-			aria-label={arranging ? 'Ordre des services' : undefined}
-		>
-			{#each visible as service (service.name)}
-				<li
-					class="min-w-0"
-					class:held={held === service.name}
-					data-search
-					data-cell={service.name}
-					animate:slide
-				>
-					{@render chip(service)}
-				</li>
-			{/each}
-		</ul>
-	{:else}
-		<p class="m-0 py-2 font-mono text-data text-label">Aucun service dans cette rubrique.</p>
-	{/if}
+	</div>
 </Panel>
 
 <style>
-	/* Tous les services restent visibles : la grille ne défile jamais. */
-	.grid-list {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(11.2rem, 1fr));
-		gap: 0.5rem;
-		align-content: start;
-		--chip-h: max(2.9rem, 44px);
-	}
-	.grid-list.xl {
-		grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
-		gap: 0.4rem;
-		--chip-h: 3.6rem;
-	}
-	/* Ordonner : une tuile s'attrape partout, sa place reste marquée pendant que sa copie la suit. */
-	.grid-list.arranging,
-	.cells.arranging {
-		position: relative;
-	}
-	/* Les pastilles n'ont pas de place à choisir : elles s'effacent le temps d'ordonner. */
-	.cells.arranging .pill {
-		opacity: 0.4;
-	}
-	.arranging .chip {
-		width: 100%;
-		text-align: left;
-		cursor: grab;
-		touch-action: none;
-	}
-	.arranging .chip:focus-visible {
-		outline: 2px solid var(--color-bright);
-		outline-offset: 1px;
-	}
-	.arranging .held .chip {
-		outline: 1px dashed var(--color-bright);
-		outline-offset: -1px;
-	}
-	.arranging .held .chip > :global(*) {
-		visibility: hidden;
-	}
-	.arranging :global(.list-ghost) {
-		position: absolute;
-		top: 0;
-		left: 0;
-		z-index: 2;
-		pointer-events: none;
-	}
-	:global(.list-ghost) .chip {
-		height: 100%;
-		background: #08080c;
-		border-color: var(--acc);
-		cursor: grabbing;
-		box-shadow: 0 0.4rem 1rem rgb(0 0 0 / 0.7);
-	}
-	/* Par gestionnaire : chacun sur son socle, ses tuiles se lisent de gauche à droite puis vers le bas.
-	   Les colonnes prennent toute la largeur, et chacun en reçoit selon ce qu'il contient : la carte reste
-	   remplie. Viser un gestionnaire élargit ses colonnes aux dépens des autres : rien ne change de rangée,
-	   et la hauteur ne bouge pas. */
-	.board {
+	/* Le bilan à gauche, le registre à droite : tous les services restent visibles, rien ne défile. */
+	.registry {
 		flex: 1;
 		container-type: inline-size;
 		display: flex;
-		flex-wrap: wrap;
-		gap: 0.7rem;
-		--row: max(2rem, 24px);
-		/* Même dans une carte plus haute que son contenu, une tuile ne dépasse pas sa forme agrandie. */
-		--row-max: max(2.5rem, 24px);
-		--open: 1.4;
-		--squeeze: 0.78;
-		/* Un seul pas pour tout ce qui bouge à l'ouverture d'un socle : largeur, texte, mesure. */
-		--open-time: 0.18s;
-		/* Retenu ici : le socle redéfinit --color-line pour son propre liseré. */
-		--tile-line: var(--color-line);
-	}
-	/* Agrandir : la même grille, assez haute pour afficher la mesure de chacun. La carte reste basse. */
-	.board.xl {
-		--row: var(--row-max);
-	}
-	/* Filtré, il reste peu d'objets : les socles se tiennent à ce qu'ils contiennent. */
-	.board.filtering {
-		align-items: flex-start;
-	}
-	.board.filtering .cells {
-		flex: none;
-	}
-	@media (pointer: coarse) {
-		/* `.board` en tête : la règle de base, plus bas, alignerait le texte en haut de la cible. */
-		.board .manager-head {
-			align-items: center;
-			min-height: 44px;
-		}
-		.board,
-		.board.xl {
-			--row: max(2.75rem, 44px);
-			--row-max: var(--row);
-		}
+		gap: 1.4rem;
+		min-height: 0;
 	}
 	.head-side {
 		display: flex;
@@ -608,34 +541,209 @@
 		justify-content: flex-end;
 		gap: 0.25rem 0.9rem;
 	}
-	.manager {
-		--cut: 0.5rem;
-		--card-bg: rgb(255 255 255 / 0.035);
-		--card-blur: none;
-		flex: calc(var(--columns) * var(--weight, 1)) 1 0;
-		max-width: calc(var(--columns) * var(--weight, 1) * 12rem + 1.1rem);
-		gap: 0.3rem;
-		padding: 0.4rem 0.5rem 0.5rem;
-		/* La largeur maximale suit le même pas : sans transition, elle sauterait d'un coup. */
-		transition:
-			flex-grow var(--open-time) ease-out,
-			max-width var(--open-time) ease-out;
+	.group {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		text-transform: uppercase;
 	}
-	.manager.open {
-		--weight: var(--open);
-		--color-line: var(--acc);
+
+	/* Bilan */
+	.summary {
+		flex: none;
+		width: 13rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		min-width: 0;
 	}
-	.manager.squeezed {
-		--weight: var(--squeeze);
-	}
-	.manager:has(.manager-head.alert) {
-		--color-line: var(--color-red);
-	}
-	/* Le nom replie ou épingle le socle ; seule la petite flèche mène au gestionnaire. */
-	.manager-top {
+	.tally {
 		display: flex;
 		align-items: baseline;
+		gap: 0.45rem;
+		font-family: var(--font-display);
+		line-height: 0.85;
+	}
+	.tally b {
+		color: var(--color-bright);
+		font-size: 3.4rem;
+		font-weight: 700;
+	}
+	.tally span {
+		color: var(--color-label);
+		font-size: 1.4rem;
+		font-weight: 600;
+	}
+	.tally em {
+		margin-left: auto;
+		color: var(--color-green);
+		font-size: 0.64rem;
+		font-style: normal;
+		letter-spacing: 0.16em;
+		text-transform: uppercase;
+	}
+	.segments {
+		display: flex;
+		gap: 0.35rem;
+		height: 0.85rem;
+	}
+	.block {
+		flex: var(--n) 1 0;
+		display: flex;
+		gap: 2px;
 		min-width: 0;
+	}
+	.seg {
+		flex: 1;
+		min-width: 1px;
+		background: color-mix(in srgb, var(--color-green) 80%, transparent);
+	}
+	.seg.warn {
+		background: var(--color-warn);
+		box-shadow: var(--no-glow, 0 0 calc(0.5rem * var(--glow)) var(--color-warn));
+	}
+	.seg.off {
+		background: var(--color-red);
+		box-shadow: var(--no-glow, 0 0 calc(0.5rem * var(--glow)) var(--color-red));
+	}
+	.seg.unknown,
+	.seg.stopped {
+		background: none;
+		box-shadow: inset 0 0 0 1px var(--color-line);
+	}
+	.legend {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.1rem 0.8rem;
+		color: var(--color-label);
+		font-size: 0.62rem;
+		letter-spacing: 0.06em;
+	}
+	.legend > :last-child {
+		flex-basis: 100%;
+	}
+	.watch {
+		margin-top: 0.3rem;
+		color: var(--color-label);
+		font-size: 0.64rem;
+		font-weight: 500;
+		letter-spacing: 0.16em;
+	}
+	.issues {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+	}
+	.issue {
+		--state: var(--color-warn);
+		display: flex;
+		min-height: max(2.6rem, 44px);
+		color: var(--color-ink);
+		text-decoration: none;
+		clip-path: polygon(0 0, calc(100% - 0.5rem) 0, 100% 0.5rem, 100% 100%, 0 100%);
+	}
+	.issue.off {
+		--state: var(--color-red);
+	}
+	.glyph {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 1.5rem;
+		background: var(--state);
+		color: #000;
+		font-size: 0.95rem;
+		font-weight: 700;
+	}
+	.issue-text {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		gap: 0.1rem;
+		padding: 0.3rem 0.6rem;
+		background: color-mix(in srgb, var(--state) 12%, transparent);
+		color: var(--color-ink);
+		font-size: 0.68rem;
+	}
+	a.issue:hover .issue-text {
+		background: color-mix(in srgb, var(--state) 22%, transparent);
+	}
+	a.issue:focus-visible {
+		outline: 2px solid var(--color-bright);
+		outline-offset: 1px;
+	}
+	.issue-head {
+		display: flex;
+		align-items: baseline;
+		gap: 0.5rem;
+		min-width: 0;
+	}
+	.issue-head b {
+		flex: 1;
+		color: var(--state);
+		font-size: 1.05rem;
+		font-weight: 700;
+		line-height: 1.1;
+	}
+	.issue-head small {
+		flex: none;
+		color: var(--color-label);
+		font-size: 0.58rem;
+		letter-spacing: 0.12em;
+	}
+	.calm {
+		color: var(--color-green);
+		font-size: 0.7rem;
+	}
+
+	/* Registre : les gestionnaires côte à côte, leurs lignes de haut en bas puis colonne après colonne.
+	   Le moins de rangées qui tienne en largeur : la carte reste basse et remplie. */
+	.board {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		align-items: flex-start;
+		gap: 1rem;
+		--row: max(1.75rem, 24px);
+	}
+	.board.xl {
+		--row: max(2.3rem, 24px);
+	}
+	.manager {
+		flex: var(--columns) 1 0;
+		min-width: 0;
+		max-width: calc(var(--columns) * 17rem);
+		display: flex;
+		flex-direction: column;
+		gap: 0.45rem;
+	}
+	.manager + .manager {
+		padding-left: 1rem;
+		border-left: 1px solid var(--color-line-soft);
+	}
+	.manager-top {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		min-width: 0;
+		font-size: 0.66rem;
+		white-space: nowrap;
+	}
+	.manager-top b {
+		overflow: hidden;
+		color: var(--color-bright);
+		font-weight: 700;
+		letter-spacing: 0.14em;
+		text-overflow: ellipsis;
+		text-transform: uppercase;
+	}
+	.rule {
+		flex: 1;
+		min-width: 0.8rem;
+		height: 1px;
+		background: var(--color-line);
 	}
 	.manager-open {
 		position: relative;
@@ -666,9 +774,6 @@
 	}
 	/* Au doigt : 44 px autour de la flèche, sans la grossir. */
 	@media (pointer: coarse) {
-		.manager-top {
-			align-items: center;
-		}
 		.manager-open::after {
 			content: '';
 			position: absolute;
@@ -678,285 +783,245 @@
 			height: 44px;
 			translate: -50% -50%;
 		}
+		.board,
+		.board.xl {
+			--row: max(2.75rem, 44px);
+		}
 	}
-	.manager-head {
-		flex: 1;
-		min-width: 0;
-		display: flex;
-		align-items: baseline;
-		gap: 0.5rem;
-		padding-right: 0.5rem;
-		color: var(--color-label);
-		font-size: 0.66rem;
-		text-align: left;
-		white-space: nowrap;
-	}
-	.manager-head span {
-		margin-left: auto;
-	}
-	.manager-head b {
-		overflow: hidden;
-		color: var(--color-bright);
-		font-weight: 700;
-		letter-spacing: 0.06em;
-		text-overflow: ellipsis;
-		text-transform: uppercase;
-	}
-	.manager-head.alert b {
-		color: var(--color-red);
-	}
-	.manager-head:focus-visible {
-		outline: 2px solid var(--color-bright);
-		outline-offset: 1px;
-	}
-	.cells {
+	.lines {
 		display: grid;
-		/* Une carte plus haute que son contenu : les cellules prennent la place, plutôt que de laisser un vide. */
-		flex: 1;
+		grid-auto-flow: column;
 		grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-		grid-template-rows: repeat(var(--rows), minmax(var(--row), var(--row-max)));
+		grid-template-rows: repeat(var(--rows), var(--row));
+		column-gap: 1rem;
 		align-content: start;
-		gap: 0.2rem;
 	}
-	.board .chip {
-		gap: 0.35rem;
-		height: 100%;
-		min-height: 0;
-		padding: 0 0.4rem;
-		transition: opacity 0.16s;
+	.tile,
+	.pod {
+		container: line / inline-size;
 	}
-	/* Le socle fait le regroupement : la couleur du groupe reste sur le trait de gauche, sans bruit autour. */
-	.board .chip:not(.alert) {
-		border-color: var(--tile-line);
-		box-shadow: none;
-	}
-	.board .chip:not(.alert):hover {
-		border-color: var(--acc);
-	}
-	.board .mono-tile {
-		display: none;
-	}
-	/* Le graphique passe en fond de tuile : il informe sans demander de place. */
-	.board .spark {
-		position: absolute;
-		inset: auto 0 0;
-		width: 100%;
-		height: 60%;
-		margin: 0;
-		opacity: 0.4;
-		pointer-events: none;
-	}
-	/* Au repos, le nom seul. Déployé ou agrandi, il cède de la place à la mesure, dans la même hauteur. */
-	.board:not(.xl) .manager:not(.open) .meta {
-		display: none;
-	}
-	.board .chip :global(.cw-clip) {
-		font-size: 0.86rem;
-		line-height: 1.05;
-	}
-	.manager.open .chip :global(.cw-clip),
-	.board.xl .chip :global(.cw-clip) {
-		font-size: 0.74rem;
-	}
-	.board .chip .meta {
-		font-size: 0.6rem;
-	}
-	/* Un socle qui s'ouvre : le nom rapetisse et la mesure se glisse dessous à son pas, au lieu d'apparaître
-	   d'un coup. Des animations, pas des transitions : elles ne jouent qu'à l'ouverture. AGRANDIR ou un
-	   filtre changent la grille d'un coup, et le texte avec elle ; agrandi, tout est déjà là. */
-	.board:not(.xl) .manager.open .chip :global(.cw-clip) {
-		animation: name-in var(--open-time) ease-out;
-	}
-	.board:not(.xl) .manager.open .chip .meta {
-		animation: meta-in var(--open-time) ease-out;
-	}
-	@keyframes name-in {
-		from {
-			font-size: 0.86rem;
-		}
-	}
-	@keyframes meta-in {
-		from {
-			max-height: 0;
-			opacity: 0;
-		}
-		to {
-			max-height: 1.2em;
-		}
-	}
-	.manager.squeezed .chip,
-	.manager.squeezed .pill {
-		opacity: 0.6;
-	}
-	/* Pas un lien : ni cadre, ni survol. Elle dit seulement que ça tourne. */
-	.pill {
-		display: flex;
-		align-items: center;
-		gap: 0.35rem;
-		min-width: 0;
-		padding: 0 0.4rem;
-		border-left: 2px solid var(--tile-line);
-		color: var(--color-label);
-		font-size: 0.66rem;
-		transition: opacity 0.16s;
-	}
-	.pill-text {
-		flex: 1;
-		min-width: 0;
-	}
-	.pill-meta {
-		display: none;
-	}
-	.manager.open .pill-meta,
-	.board.xl .pill-meta,
-	.pill.off .pill-meta {
-		display: inline;
-	}
-	/* Une mesure qui s'ajoute au nom d'une pastille apparaît en fondu, avec l'ouverture du socle. */
-	.board:not(.xl) .manager.open .pill:not(.off) .pill-meta {
-		animation: reveal var(--open-time) ease-out;
-	}
-	@keyframes reveal {
-		from {
-			opacity: 0;
-		}
-	}
-	.pill.off {
-		border-left-color: var(--color-red);
-		color: var(--color-bright);
-	}
-	.pill-name,
-	.pill-why {
-		line-height: 1.15;
-	}
-	.pill-name {
-		font-weight: 700;
-	}
-	.pill-why {
-		color: var(--color-label);
-		font-size: 0.62rem;
-	}
-	.pill.stopped {
-		opacity: 0.6;
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.board {
-			--open-time: 0s;
-		}
-		.manager-head,
-		.board .chip,
-		.pill {
-			transition: none;
-		}
-	}
-	:global(.still) .board {
-		--open-time: 0s;
-	}
-	.group {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.4rem;
-		text-transform: uppercase;
-	}
-	.chip {
+
+	/* Une ligne : trait de groupe, nom, pointillés, mesure, voyant. */
+	.line,
+	.pod {
 		position: relative;
 		display: flex;
 		align-items: center;
-		gap: 0.6rem;
+		gap: 0.45rem;
 		min-width: 0;
-		min-height: var(--chip-h);
-		padding: 0.3rem 0.6rem;
-		background: linear-gradient(
-			90deg,
-			color-mix(in srgb, var(--g) 10%, transparent),
-			rgb(0 0 0 / 0.55) 60%
-		);
-		border: 1px solid color-mix(in srgb, var(--g) 30%, var(--color-line));
-		box-shadow: var(
-			--no-glow,
-			0 0 calc(0.5rem * var(--glow))
-				color-mix(in srgb, var(--g) min(100%, 16% * var(--glow)), transparent)
-		);
-		color: var(--color-ink);
+		height: 100%;
+		padding: 0 0.3rem 0 0.55rem;
+		color: var(--color-bright);
 	}
-	/* Hors ligne en rouge, à surveiller en orange : l'état remplace le trait de groupe, pas la tuile. */
-	.chip.alert {
-		--state: var(--color-red);
-		border-color: var(--state);
-		background: linear-gradient(
-			90deg,
-			color-mix(in srgb, var(--state) 16%, transparent),
-			rgb(0 0 0 / 0.55) 60%
-		);
-		box-shadow: var(
-			--no-glow,
-			inset 0 0 calc(0.9rem * var(--glow))
-				color-mix(in srgb, var(--state) min(100%, 12% * var(--glow)), transparent),
-			0 0 calc(0.6rem * var(--glow))
-				color-mix(in srgb, var(--state) min(100%, 28% * var(--glow)), transparent)
-		);
+	.line {
+		width: 100%;
+		text-decoration: none;
+		transition: background 0.12s;
 	}
-	.chip.warn {
-		--state: var(--color-warn);
-	}
-	.chip.alert::before {
-		background: var(--state);
-	}
-	.chip:hover {
-		border-color: var(--acc);
-		color: #fff;
-	}
-	.chip::before {
+	.line::before {
 		content: '';
 		position: absolute;
-		inset: 0 auto 0 0;
-		width: 2px;
+		top: 50%;
+		left: 0;
+		width: 3px;
+		height: 1.05rem;
+		translate: 0 -50%;
 		background: var(--g);
 	}
-	.mono-tile {
+	.line:hover {
+		background: color-mix(in srgb, var(--acc) 14%, transparent);
+	}
+	.line:focus-visible {
+		outline: 2px solid var(--color-bright);
+		outline-offset: -2px;
+	}
+	/* Le nom passe avant la mesure : elle rétrécit d'abord, puis disparaît sous 10 rem. */
+	.name {
+		flex: 0 0 auto;
+		max-width: 100%;
+		min-width: 0;
+	}
+	.line .name {
+		font-size: 0.98rem;
+		font-weight: 600;
+		line-height: 1.1;
+	}
+	.leader {
+		flex: 1 1 0.6rem;
+		min-width: 0.6rem;
+		border-bottom: 1px dotted var(--color-line);
+		translate: 0 0.25rem;
+	}
+	.meta {
+		flex: 0 1 auto;
+		max-width: 60%;
+		min-width: 0;
+		color: var(--color-label);
+		font-size: 0.66rem;
+	}
+	/* Une ligne trop étroite garde son nom : la mesure revient avec AGRANDIR ou plus de place. */
+	@container line (max-width: 10rem) {
+		.leader,
+		.meta {
+			display: none;
+		}
+		.name {
+			flex: 1;
+		}
+	}
+	.line .cw-dot,
+	.pod .cw-dot {
 		flex: none;
-		display: grid;
-		place-items: center;
-		width: 1.9rem;
-		height: 1.9rem;
-		border: 1px solid var(--g);
-		color: var(--g);
-		font-family: var(--font-mono);
-		font-size: 0.7rem;
+	}
+	/* L'état passe devant le groupe : la ligne entière prend sa couleur, avec un signe pour qui ne la voit pas. */
+	.line.warn,
+	.line.off {
+		--state: var(--color-warn);
+		background: color-mix(in srgb, var(--state) 12%, transparent);
+		color: var(--state);
+	}
+	.line.off {
+		--state: var(--color-red);
+	}
+	.line.warn::before,
+	.line.off::before {
+		background: var(--state);
+	}
+	.line.warn .meta,
+	.line.off .meta {
+		color: var(--state);
+	}
+	.line.warn .name::before {
+		content: '! ';
+	}
+	.line.off .name::before {
+		content: '× ';
+	}
+	.line.idle {
+		color: var(--color-label);
+	}
+	/* Conteneurs sans lien : en mono, plus discrets, sans trait de groupe. */
+	.pod {
+		color: var(--color-ink);
+		font-size: 0.72rem;
+	}
+	.pod .meta {
+		font-size: 0.62rem;
+	}
+	.pod .leader {
+		border-bottom-color: var(--color-line-soft);
+	}
+	.pod:not(.off) .cw-dot {
+		opacity: 0.65;
+	}
+	.pod.off {
+		background: color-mix(in srgb, var(--color-red) 12%, transparent);
+		color: var(--color-red);
 		font-weight: 700;
 	}
-	.spark {
-		display: block;
-		width: 100%;
-		height: 0.7rem;
-		margin-top: 0.1rem;
+	.pod.off .meta {
+		color: var(--color-red);
 	}
-	/* Sur tablette ou téléphone, les gestionnaires s'empilent et les colonnes se règlent seules. */
-	@media (max-width: 1180px) {
+	.pod.stopped {
+		opacity: 0.6;
+	}
+	/* Agrandi : le graphique passe en fond de ligne, il informe sans demander de place. */
+	.spark {
+		position: absolute;
+		inset: auto 0 0;
+		width: 100%;
+		height: 70%;
+		opacity: 0.35;
+		pointer-events: none;
+	}
+
+	/* Ordonner : une ligne s'attrape partout, sa place reste marquée pendant que sa copie la suit. */
+	.lines.arranging {
+		position: relative;
+	}
+	/* Les conteneurs n'ont pas de place à choisir : ils s'effacent le temps d'ordonner. */
+	.lines.arranging .pod {
+		opacity: 0.4;
+	}
+	.arranging .line {
+		text-align: left;
+		cursor: grab;
+		touch-action: none;
+	}
+	.arranging .held .line {
+		outline: 1px dashed var(--color-bright);
+		outline-offset: -1px;
+	}
+	.arranging .held .line > :global(*) {
+		visibility: hidden;
+	}
+	.arranging :global(.list-ghost) {
+		position: absolute;
+		top: 0;
+		left: 0;
+		z-index: 2;
+		pointer-events: none;
+	}
+	:global(.list-ghost) .line {
+		background: #08080c;
+		outline: 1px solid var(--acc);
+		cursor: grabbing;
+		box-shadow: 0 0.4rem 1rem rgb(0 0 0 / 0.7);
+	}
+
+	/* Carte étroite, tablette ou téléphone : le bilan passe au-dessus, les gestionnaires s'empilent. */
+	@container (max-width: 40rem) {
+		.registry {
+			flex-direction: column;
+		}
+		.summary {
+			width: auto;
+		}
+	}
+	@container (max-width: 34rem) {
 		.board {
 			flex-direction: column;
-			flex-wrap: nowrap;
-		}
-		/* Sans flex : sa hauteur se calculerait sur une seule colonne, le double de ce qu'il faut. */
-		.manager,
-		.cells {
-			flex: none;
+			align-items: stretch;
 		}
 		.manager {
 			max-width: none;
 		}
-		.cells {
+		.manager + .manager {
+			padding-left: 0;
+			border-left: 0;
+		}
+		.lines {
+			grid-auto-flow: row;
 			grid-template-rows: none;
-			grid-auto-rows: auto;
-			grid-template-columns: repeat(auto-fill, minmax(7.4rem, 1fr));
+			grid-auto-rows: var(--row);
+			grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
 		}
-		.board .chip {
-			min-height: var(--row);
+	}
+	@media (max-width: 1180px) {
+		.registry {
+			flex-direction: column;
 		}
-		.pill {
-			min-height: 1.6rem;
+		.summary {
+			width: auto;
 		}
-		/* Toute la largeur pour l'en-tête : filtres sur une seule ligne, compteurs dessous. */
+		.board {
+			flex-direction: column;
+			align-items: stretch;
+		}
+		.manager {
+			max-width: none;
+		}
+		.manager + .manager {
+			padding-left: 0;
+			border-left: 0;
+		}
+		.lines {
+			grid-auto-flow: row;
+			grid-template-rows: none;
+			grid-auto-rows: var(--row);
+			grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+		}
+		/* Toute la largeur pour l'en-tête : filtres sur une seule ligne. */
 		:global(.ml-auto:has(> .head-side)) {
 			flex-basis: 100%;
 			margin-left: 0;
@@ -981,36 +1046,6 @@
 		}
 		.head-side :global(.cw-square) {
 			display: none;
-		}
-	}
-	/* Carte étroite : deux tuiles par rangée, trois pastilles, et une panne sur toute la largeur. */
-	@container (max-width: 34rem) {
-		.manager {
-			flex-basis: 100%;
-			max-width: none;
-		}
-		.cells {
-			grid-template-rows: none;
-			grid-auto-rows: auto;
-			grid-template-columns: repeat(6, minmax(0, 1fr));
-		}
-		.cells > .tile {
-			grid-column: span 3;
-		}
-		.board .chip {
-			min-height: var(--row);
-		}
-		.pill {
-			grid-column: span 2;
-			min-height: 1.6rem;
-			padding-inline: 0.3rem;
-		}
-		.pill.off {
-			grid-column: span 6;
-			min-height: 2.2rem;
-		}
-		.tile + .pill {
-			grid-column: 1 / span 2;
 		}
 	}
 </style>

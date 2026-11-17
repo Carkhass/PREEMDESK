@@ -195,15 +195,23 @@ Une coche (`glow`) et, si elle est cochée, un curseur de 10 à 200 % (`glowLeve
 
 ## Carte Services
 
-Les services se rangent sous leur gestionnaire (Proxmox, Portainer, autres), chacun sur son socle : une
-petite carte de la même famille que les autres, qui fait le regroupement. Ses objets se lisent de gauche à
-droite puis vers le bas. Le nombre de rangées est le plus petit qui tienne en largeur : la carte reste basse
-et remplie. Une tuile a un lien, une pastille n'en a pas : ni cadre, ni survol, et elle remonte si elle tombe.
-La couleur du groupe (médias, maison…) reste sur le trait de gauche de la tuile.
+Un registre, pas une mosaïque de boîtes : ce qui va bien se compte, ce qui ne va pas se nomme. Maquette :
+artifact « Maquettes Services » (pistes A et B réunies).
 
-Viser un gestionnaire élargit ses colonnes et affiche ce que ses objets ont à dire, pendant que les autres
-rétrécissent d'autant. Rien ne change de rangée, et la hauteur de la carte ne bouge pas. Agrandir garde la
-même grille : il affiche cette mesure partout, avec un graphique en fond de tuile.
+À gauche, le bilan : « 38 / 40 » en grand, une barre crantée (un cran par service, en blocs par
+gestionnaire, à la couleur de son état ; non surveillé ou arrêté : cran creux), puis À VOIR : les pannes,
+puis ce qui se dégrade, trois au plus (« +N autres »), chacune avec son signe (× ou !), son gestionnaire et
+sa mesure. Rien à signaler : une ligne verte.
+
+À droite, les gestionnaires (Proxmox, Portainer, autres) côte à côte, séparés d'un filet, leur titre suivi
+d'un trait, du compte et de la flèche ↗. Une ligne par service : trait de groupe, nom en Rajdhani,
+pointillés, mesure en mono, voyant. Les lignes se lisent de haut en bas, puis colonne après colonne. Le
+nombre de rangées est le plus petit où chaque ligne garde sa mesure ; si la carte n'est pas assez haute,
+autant de rangées qu'elle en tient, sans jamais couper un nom (la carte défile alors). Le nom passe avant
+la mesure : elle rétrécit d'abord, et disparaît sous 10 rem de large. Un conteneur sans lien est une ligne
+mono plus discrète, sans trait de groupe, et remonte en tête s'il tombe. Une alerte teint toute la ligne
+(orange ou rouge) et préfixe le nom de ! ou ×. Agrandir élargit les lignes pour que chacune montre sa
+mesure, avec un graphique en fond.
 
 Un point d'état ne bat que s'il signale une anomalie, plus vite si elle est grave.
 
