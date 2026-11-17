@@ -1,0 +1,914 @@
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { baseNodeId, linkTip, litNodes, overview } from '#lib/widgets/flow/overview.js';
+import { moveTab, newDesk, toggleTab, moveInOrder } from '#lib/widgets/edit.js';
+import {
+	fitSheet,
+	visibleTypes,
+	placedTypes,
+	resolveLayout,
+	toDesks
+} from '#lib/widgets/layout.js';
+import { DEFAULTS, parseAppearance } from '#lib/theme/appearance.js';
+import * as v from 'valibot';
+import assert from 'node:assert/strict';
+import { parseConfigText } from '#lib/config/parse.js';
+import { lineSource, visibleLines } from '#lib/widgets/terminal/sources.js';
+import {
+	addCard as plateauAddCard,
+	addToPlateau as plateauAddTo,
+	distribute as plateauDistribute,
+	fits as plateauFits,
+	fromColumns as plateauFromColumns,
+	moveCard as plateauMoveCard,
+	moveEdge as plateauMoveEdge,
+	moveEdges as plateauMoveEdges,
+	placeCard as plateauPlace,
+	pickVariant as plateauPick,
+	plateauSize,
+	sameScreen as plateauSameScreen,
+	scaleCards as plateauScale
+} from '#lib/widgets/plateau.js';
+import { layoutColumns, lensLinks } from '#lib/widgets/flow/layout.js';
+import { layoutScene, placeLabels, sceneLinks } from '#lib/widgets/topology/scene.js';
+import {
+	packets,
+	routeLinks,
+	separateLabels,
+	thickness,
+	traceLinks
+} from '#lib/widgets/flow/route.js';
+import {
+	filterServices,
+	boardRows,
+	moveName,
+	moveWithin,
+	orderServices,
+	sortServices
+} from '#lib/widgets/services/filter.js';
+import { findPeaks, peakLabels } from '#lib/widgets/traffic/peaks.js';
+import { CONFIG } from '#lib/config/defaults.js';
+
+const layout = { ...toDesks(CONFIG.layouts)[0].desktop, mobile: CONFIG.layouts.mobile.widgets };
+
+/** @param {Partial<typeof DEFAULTS>} over */
+const types = (over) =>
+	resolveLayout(layout, { ...DEFAULTS, ...over }).flatMap((c) =>
+		[...c.main, ...c.bottom].map((s) => s.type)
+	);
+
+test('la disposition applique les réglages', () => {
+	assert.ok(types({}).includes('tabs'));
+	// Masquer les images ne retire pas la carte : sa place appartient à la disposition.
+	assert.ok(types({ cameras: false }).includes('cameras'));
+
+	const xl = resolveLayout(layout, { ...DEFAULTS, servicesXl: true });
+	const services = xl[1].main.find((s) => s.type === 'services');
+	assert.equal(services?.options.xl, true);
+	// Le mode agrandi garde la carte à onglets.
+	assert.ok(xl[1].main.some((s) => s.type === 'tabs'));
+});
+
+test('sur mobile, les alertes passent en premier', () => {
+	const slots = resolveLayout(layout, DEFAULTS).flatMap((c) => [...c.main, ...c.bottom]);
+	const first = slots.reduce((a, b) => (b.order < a.order ? b : a));
+	assert.equal(first.type, 'alerts');
+});
+
+test('le filtre de services combine rubrique et recherche', () => {
+	const services = [
+		{ name: 'Plex', group: 'medias', meta: 'films' },
+		{ name: 'Frigate', group: 'maison', meta: '2 caméras' },
+		{ name: 'Caddy', group: 'infra', meta: '27 routes' }
+	];
+	assert.equal(filterServices(services, {}).length, 3);
+	assert.deepEqual(
+		filterServices(services, { group: 'maison' }).map((s) => s.name),
+		['Frigate']
+	);
+	assert.deepEqual(
+		filterServices(services, { query: ' CAMÉ ' }).map((s) => s.name),
+		['Frigate']
+	);
+	assert.equal(filterServices(services, { group: 'medias', query: 'caddy' }).length, 0);
+});
+
+test('les pics ignorent le bruit et les valeurs absentes', () => {
+	const flat = Array.from({ length: 12 }, (_, i) => (i % 2 ? 11 : 9));
+	assert.deepEqual(findPeaks(flat), []);
+	const values = [5, 5, 5, 5, 40, 5, NaN, 5, 5, 90, 5, 5, null, 5];
+	assert.deepEqual(findPeaks(values), [
+		{ index: 9, value: 90 },
+		{ index: 4, value: 40 }
+	]);
+	assert.deepEqual(findPeaks([]), []);
+});
+
+test('une étiquette de pic suit son sommet et ne chevauche pas une plus haute', () => {
+	/** @param {number} at @param {number} value */
+	const peak = (at, value) => Array.from({ length: 21 }, (_, i) => (i === at ? value : 2));
+	const [label] = peakLabels([{ values: peak(10, 80), color: 'a' }]);
+	assert.equal(label.x, 50);
+	assert.equal(label.y, 20);
+	const labels = peakLabels([
+		{ values: peak(10, 80), color: 'a' },
+		{ values: peak(10, 75), color: 'b' },
+		{ values: peak(10, 20), color: 'c' }
+	]);
+	assert.deepEqual(
+		labels.map((l) => l.color),
+		['a', 'c']
+	);
+});
+
+test('flux : chaque lien a sa place, et seul ce qui est mesuré est épais', () => {
+	const rects = {
+		a: { left: 0, right: 50, top: 0, bottom: 40 },
+		b: { left: 200, right: 250, top: 0, bottom: 20 },
+		c: { left: 200, right: 250, top: 30, bottom: 50 }
+	};
+	const routes = routeLinks(rects, [
+		{ from: 'a', to: 'b', kind: 'https', rate: 2000000, text: '2 Mo/s' },
+		{ from: 'a', to: 'c', kind: 'dns', text: 'résolution' },
+		{ from: 'a', to: 'absent', kind: 'https' }
+	]);
+	assert.equal(routes.length, 2);
+	assert.notEqual(routes[0].d.split('C')[0], routes[1].d.split('C')[0]);
+	assert.ok(routes[0].width > routes[1].width);
+	assert.equal(routes[1].width, thickness(null));
+	assert.equal(routes[1].measured, false);
+	assert.equal(routes[0].text, '2 Mo/s');
+
+	// Un lien qui retourne en arrière part à gauche de sa source.
+	const back = routeLinks(rects, [{ from: 'b', to: 'a', kind: 'vpn' }]);
+	assert.match(back[0].d, /^M200\.0 /);
+	// Un lien tombé reste fin et ne transporte plus rien.
+	const off = routeLinks(rects, [{ from: 'a', to: 'b', kind: 'https', rate: 900000, down: true }]);
+	assert.equal(off[0].width, thickness(null));
+	assert.equal(off[0].packets.count, 0);
+});
+
+test('flux : paquets et épaisseur ne disent le débit que mesuré', () => {
+	assert.equal(thickness(null), thickness(0));
+	assert.ok(thickness(50_000_000) <= 14);
+	assert.deepEqual(packets(0, false).count, 0);
+	assert.equal(packets(null, false).count, 1);
+	assert.equal(packets(null, false).small, true);
+	assert.ok(packets(50_000_000, false).count > packets(3000, false).count);
+	assert.equal(packets(50_000_000, true).count, 1);
+});
+
+test('flux : deux textes voisins ne se chevauchent pas', () => {
+	const near = { x: 100, y: 50, text: 'a' };
+	const result = separateLabels([near, { x: 110, y: 52, text: 'b' }, { x: 400, y: 50, text: 'c' }]);
+	assert.ok(Math.abs(result[0].y - result[1].y) >= 11);
+	assert.equal(result[2].y, 50);
+	assert.equal(separateLabels([{ x: 0, y: 0, text: 'x', down: true }])[0].text, '');
+});
+
+test('flux : colonnes suivant le sens des liens, DNS en marge', () => {
+	const nodes = [
+		{ id: 'net', kind: 'internet' },
+		{ id: 'home', kind: 'clients' },
+		{ id: 'tun', kind: 'tunnel' },
+		{ id: 'dns', kind: 'dns' },
+		{ id: 'proxy', kind: 'proxy' },
+		{ id: '102', kind: 'guest' },
+		{ id: 'loin', kind: 'guest' }
+	];
+	const links = [
+		{ from: 'net', to: 'tun', views: ['acces'] },
+		{ from: 'tun', to: '102', views: ['acces'] },
+		{ from: 'home', to: 'dns', views: ['acces'] },
+		{ from: 'home', to: 'proxy', views: ['acces'] },
+		{ from: 'proxy', to: '102', views: ['acces'] },
+		{ from: '102', to: 'net', views: ['sortant'] }
+	];
+	const columns = layoutColumns(nodes, lensLinks(links, 'acces'));
+	assert.deepEqual([...columns[0]].sort(), ['home', 'net']);
+	assert.deepEqual([...columns[1]].sort(), ['dns', 'proxy', 'tun']);
+	assert.equal(columns[1].at(-1), 'dns');
+	assert.deepEqual(columns[2], ['102']);
+	assert.equal(columns.flat().includes('loin'), false);
+
+	// Une boucle (la vue complète) ne bloque pas le placement, et chaque nœud y figure une fois.
+	const all = layoutColumns(nodes, lensLinks(links, 'tout'));
+	assert.equal(all.flat().length, 6);
+	assert.equal(new Set(all.flat()).size, 6);
+	assert.deepEqual(layoutColumns(nodes, []), []);
+});
+
+test("le classement remonte les services en panne et garde l'ordre du fichier à égalité", () => {
+	const services = [
+		{ name: 'Zeta', state: 'up' },
+		{ name: 'Alpha', state: 'up' },
+		{ name: 'Beta', state: 'warn' },
+		{ name: 'Gamma', state: 'off' }
+	];
+	/** @param {string} [mode] */
+	const names = (mode) => sortServices(services, mode).map((s) => s.name);
+	assert.deepEqual(names(), ['Gamma', 'Beta', 'Zeta', 'Alpha']);
+	assert.deepEqual(names('config'), ['Zeta', 'Alpha', 'Beta', 'Gamma']);
+	assert.deepEqual(names('name'), ['Alpha', 'Beta', 'Gamma', 'Zeta']);
+});
+
+test('ordre custom : suit la liste, les services non cités viennent après', () => {
+	const services = [{ name: 'A' }, { name: 'B' }, { name: 'C' }, { name: 'D' }];
+	/** @param {any[]} list */
+	const names = (list) => list.map((s) => s.name);
+	assert.deepEqual(names(orderServices(services, ['C', 'Parti', 'A'])), ['C', 'A', 'B', 'D']);
+	assert.deepEqual(names(sortServices(services, 'custom', ['D'])), ['D', 'A', 'B', 'C']);
+	assert.deepEqual(names(sortServices(services, 'custom')), ['A', 'B', 'C', 'D']);
+	assert.deepEqual(names(services), ['A', 'B', 'C', 'D']);
+});
+
+test('ordre custom : déplacer un nom décale les autres, sans sortir de la liste', () => {
+	const list = ['A', 'B', 'C', 'D'];
+	assert.deepEqual(moveName(list, 'A', 2), ['B', 'C', 'A', 'D']);
+	assert.deepEqual(moveName(list, 'D', 0), ['D', 'A', 'B', 'C']);
+	assert.deepEqual(moveName(list, 'B', 99), ['A', 'C', 'D', 'B']);
+	assert.deepEqual(moveName(list, 'B', -1), ['B', 'A', 'C', 'D']);
+	assert.equal(moveName(list, 'Parti', 0), list);
+});
+
+test('flux, vue complète : Internet aux deux bouts, un seul trait par paire de liens', () => {
+	const nodes = [
+		{ id: 'net', kind: 'internet', name: 'NET' },
+		{ id: 'cf', kind: 'tunnel', name: 'CF' },
+		{ id: 'box', kind: 'guest', name: 'BOX' },
+		{ id: 'vpn', kind: 'vpn', name: 'VPN', sub: 'qbittorrent' }
+	];
+	const links = [
+		{ from: 'net', to: 'cf', kind: 'tunnel' },
+		{ from: 'cf', to: 'box', kind: 'tunnel' },
+		{ from: 'box', to: 'vpn', kind: 'vpn', rate: 2048 },
+		{ from: 'vpn', to: 'net', kind: 'vpn', rate: 2048 },
+		{ from: 'net', to: 'vpn', kind: 'vpn', rate: 1024, views: ['entrant'] },
+		{ from: 'vpn', to: 'box', kind: 'vpn', rate: 1024, views: ['entrant'] }
+	];
+	const view = overview(nodes, links);
+
+	assert.equal(view.links.length, 4);
+	const toNet = view.links.find((l) => l.from === 'vpn');
+	// Le trait suit ce qui sort, et son retour est ce qui entre.
+	assert.equal(toNet?.to, 'net|sortie');
+	assert.equal(toNet?.forward, 2048);
+	assert.equal(toNet?.back, 1024);
+	assert.equal(toNet?.rate, 2048);
+	// Son débit est sur le bloc du tunnel : le trait n'a pas à le répéter.
+	assert.equal(toNet?.text, '');
+	assert.equal(view.links.find((l) => l.from === 'box')?.to, 'vpn');
+
+	// Plus de boucle : Internet part à gauche et finit à droite.
+	const columns = layoutColumns(view.nodes, view.links);
+	assert.ok(columns[0].includes('net'));
+	assert.ok(columns.at(-1)?.includes('net|sortie'));
+	assert.deepEqual(
+		['net', 'net|sortie'].map((id) => view.nodes.find((n) => n.id === id)?.sub),
+		['entrée', 'sortie']
+	);
+
+	// Le débit du tunnel passe sur son bloc, ses clients restent en infobulle.
+	const vpn = view.nodes.find((n) => n.id === 'vpn');
+	assert.equal(vpn?.sub, '↓1.0 Ko/s ↑2.0 Ko/s');
+	assert.equal(vpn?.detail, 'qbittorrent');
+
+	// Les données d'origine ne bougent pas : les autres vues s'en servent.
+	assert.equal(links.length, 6);
+	assert.equal(nodes[3].sub, 'qbittorrent');
+});
+
+test("flux, vue complète : sans mesure ni sortie, rien n'est inventé", () => {
+	const nodes = [
+		{ id: 'net', kind: 'internet', name: 'NET', sub: 'x' },
+		{ id: 'vpn', kind: 'vpn', name: 'VPN', sub: 'slskd' }
+	];
+	const silent = overview(nodes, [
+		{ from: 'vpn', to: 'net', kind: 'vpn', text: 'a' },
+		{ from: 'net', to: 'vpn', kind: 'vpn', views: ['entrant'] }
+	]);
+	assert.deepEqual(
+		silent.nodes.map((n) => n.id),
+		['net|sortie', 'vpn']
+	);
+	assert.equal(silent.nodes[0].sub, 'x');
+	assert.equal(silent.nodes[1].sub, 'slskd');
+	assert.equal(silent.links[0].rate, null);
+	assert.equal(silent.links[0].text, 'a');
+
+	// Deux natures différentes restent deux traits.
+	const two = overview(
+		[
+			{ id: 'a', kind: 'host' },
+			{ id: 'b', kind: 'nas' }
+		],
+		[
+			{ from: 'a', to: 'b', kind: 'storage' },
+			{ from: 'b', to: 'a', kind: 'backup' }
+		]
+	);
+	assert.equal(two.links.length, 2);
+
+	// Hors tunnel, les deux débits restent sur le trait ; le total d'un invité passe en infobulle.
+	const pair = overview(
+		[
+			{ id: 'a', kind: 'guest', sub: 'LXC 1', total: 'total 3 Ko/s' },
+			{ id: 'b', kind: 'guest' }
+		],
+		[
+			{ from: 'a', to: 'b', kind: 'other', rate: 2048 },
+			{ from: 'b', to: 'a', kind: 'other', rate: null, views: ['entrant'] }
+		]
+	);
+	assert.equal(pair.links[0].text, '↓— ↑2.0 Ko/s');
+	assert.equal(pair.nodes[0].total, '');
+	assert.equal(pair.nodes[0].sub, 'LXC 1');
+	assert.equal(pair.nodes[0].detail, 'LXC 1 · total 3 Ko/s');
+	assert.deepEqual(
+		overview([{ id: 'net', kind: 'internet' }], []).nodes.map((n) => n.id),
+		['net']
+	);
+});
+
+test("flux : l'infobulle d'un trait mesuré donne sa nature et son débit", () => {
+	assert.equal(linkTip({ text: '', hint: '↓1 ↑2' }, 'sortie VPN'), 'sortie VPN · ↓1 ↑2');
+	assert.equal(linkTip({ text: '1.0 Ko/s' }, 'requêtes'), 'requêtes · 1.0 Ko/s');
+
+	// Le débit retiré du trait d'un tunnel reste disponible pour son infobulle.
+	const view = overview(
+		[
+			{ id: 'g', kind: 'vpn' },
+			{ id: 'b', kind: 'guest' }
+		],
+		[
+			{ from: 'b', to: 'g', kind: 'vpn', rate: 2048 },
+			{ from: 'g', to: 'b', kind: 'vpn', rate: 1024, views: ['entrant'] }
+		]
+	);
+	assert.equal(view.links[0].text, '');
+	assert.equal(linkTip(view.links[0], 'sortie VPN'), 'sortie VPN · ↓1.0 Ko/s ↑2.0 Ko/s');
+});
+
+test('flux : viser un bloc allume ses voisins directs', () => {
+	const links = [
+		{ from: 'a', to: 'b' },
+		{ from: 'b', to: 'c' },
+		{ from: 'c', to: 'd' }
+	];
+	assert.equal(litNodes(null, links), null);
+	assert.deepEqual([...(litNodes('b', links) ?? [])].sort(), ['a', 'b', 'c']);
+});
+
+test('flux : un lien long contourne les blocs des colonnes traversées', () => {
+	/** @param {number} left @param {number} top */
+	const rect = (left, top) => ({ left, right: left + 100, top, bottom: top + 30 });
+	const rects = {
+		a: rect(0, 100),
+		// Pile sur la ligne droite entre a et c.
+		mid: rect(200, 100),
+		other: rect(200, 30),
+		c: rect(400, 100)
+	};
+	const [route] = traceLinks(rects, [{ from: 'a', to: 'c', kind: 'https' }], [], 200);
+	const stops = route.d.match(/L[\d.]+ ([\d.]+)/);
+	const y = Number(stops?.[1]);
+	assert.ok(y < 100 - 5 || y > 130 + 5, `le trait passe à ${y}`);
+	assert.ok(y < 30 - 5 || y > 60 + 5, `le trait passe à ${y}`);
+	assert.equal(route.y < y, true);
+
+	// Colonnes voisines : pas de détour.
+	const [near] = traceLinks(rects, [{ from: 'a', to: 'mid', kind: 'https' }], [], 200);
+	assert.doesNotMatch(near.d, /L/);
+	// Rien de libre : le trait passe derrière plutôt que hors de la scène.
+	const full = {
+		a: rect(0, 0),
+		mid: { left: 200, right: 300, top: 0, bottom: 60 },
+		c: rect(400, 0)
+	};
+	const [behind] = traceLinks(full, [{ from: 'a', to: 'c', kind: 'https' }], [], 60);
+	assert.match(behind.d, /L/);
+});
+
+test('flux : un trait à deux sens a des paquets dans chaque sens, selon ce qui est mesuré', () => {
+	const rects = {
+		a: { left: 0, right: 10, top: 0, bottom: 10 },
+		b: { left: 50, right: 60, top: 0, bottom: 10 }
+	};
+	const route = (/** @type {any} */ link) =>
+		traceLinks(rects, [{ from: 'a', to: 'b', kind: 'vpn', ...link }])[0];
+	assert.ok(route({ rate: 9000, forward: 9000, back: 8000 }).packetsBack.count > 0);
+	assert.equal(route({ rate: null, forward: null, back: null }).packetsBack.count, 0);
+	assert.equal(route({ rate: 0, forward: 0, back: 0 }).packets.count, 0);
+	assert.equal(route({ rate: 9000 }).packetsBack.count, 0);
+	assert.equal(route({ rate: 9000, forward: 9000, back: 8000, down: true }).packets.count, 0);
+});
+
+test('ordre custom : une tuile reste dans son gestionnaire, les autres ne bougent pas', () => {
+	const groups = [
+		['A', 'B', 'C'],
+		['D', 'E']
+	];
+	assert.deepEqual(moveWithin(groups, 'A', 2), ['B', 'C', 'A', 'D', 'E']);
+	assert.deepEqual(moveWithin(groups, 'E', 0), ['A', 'B', 'C', 'E', 'D']);
+	// Un rang au-delà de son groupe reste au bout de ce groupe.
+	assert.deepEqual(moveWithin(groups, 'D', 9), ['A', 'B', 'C', 'E', 'D']);
+	assert.deepEqual(moveWithin(groups, 'Parti', 0), ['A', 'B', 'C', 'D', 'E']);
+});
+
+test('services : le moins de rangées possible, tant que tout tient en largeur', () => {
+	// 7, 30 et 2 objets : à 4 rangées, 2 + 8 + 1 = 11 colonnes de 100.
+	assert.equal(boardRows([7, 30, 2], 1100, 100), 4);
+	// Plus de largeur : moins de rangées, donc une carte moins haute.
+	assert.equal(boardRows([7, 30, 2], 2000, 100), 2);
+	// L'écart entre gestionnaires compte.
+	assert.equal(boardRows([7, 30, 2], 1100, 100, 20), 5);
+	// Rien ne tient : un gestionnaire par colonne, au plus haut.
+	assert.equal(boardRows([3, 5], 50, 100), 5);
+	assert.equal(boardRows([], 1000, 100), 1);
+	assert.equal(boardRows([0, 4], 1000, 100), 1);
+});
+
+test("desk : seul ce qu'il affiche est à interroger, onglets compris", () => {
+	assert.deepEqual(
+		visibleTypes({
+			widgets: [
+				{ type: 'node' },
+				{ type: 'tabs', tabs: ['flow', 'calendar'] },
+				{ type: 'tabs' },
+				{ type: 'flow' }
+			]
+		}),
+		['node', 'flow', 'calendar', 'traffic', 'releases']
+	);
+});
+
+test('terminal : masquer une source garde les autres, et le nœud tombe dans « système »', () => {
+	assert.equal(lineSource('[frigate] person · A'), 'frigate');
+	assert.equal(lineSource('[réseau] AdGuard en défaut'), 'réseau');
+	assert.equal(lineSource('[pve-01] cpu 3 %'), 'système');
+	const lines = [{ text: '[frigate] a' }, { text: '[ping] b' }, { text: '[pve] c' }];
+	assert.deepEqual(visibleLines(lines, 'frigate,système'), [{ text: '[ping] b' }]);
+	assert.equal(visibleLines(lines, '').length, 3);
+	const query = new URLSearchParams('terminalHide=frigate,r%C3%A9seau');
+	assert.equal(parseAppearance(query).terminalHide, 'frigate,réseau');
+	const invalid = new URLSearchParams('terminalHide=%3Cscript%3E');
+	assert.equal(parseAppearance(invalid).terminalHide, '');
+});
+
+test('desks : une config sans desks en a un seul, les suivants gardent leur id', () => {
+	const base = { columns: ['1fr'], widgets: [{ type: 'node', col: 1 }] };
+	const one = toDesks({ desktop: base });
+	assert.equal(one.length, 1);
+	assert.equal(one[0].name, 'DESK');
+	const many = toDesks({
+		desktop: { ...base, name: 'MAISON' },
+		desks: [
+			{ id: 'reseau', name: 'RÉSEAU', ...base, wide: base },
+			{ name: 'TROIS', ...base }
+		]
+	});
+	assert.deepEqual(
+		many.map((desk) => [desk.id, desk.name]),
+		[
+			['main', 'MAISON'],
+			['reseau', 'RÉSEAU'],
+			['desk-3', 'TROIS']
+		]
+	);
+	assert.deepEqual(many[1].wide?.columns, ['1fr']);
+
+	// Tout ce qui s'affiche quelque part est chargé, onglets compris.
+	const types = placedTypes(
+		toDesks({
+			desktop: {
+				columns: ['1fr'],
+				widgets: [{ type: 'tabs', col: 1, tabs: ['flow', 'releases'] }]
+			},
+			desks: [{ name: 'B', columns: ['1fr'], widgets: [{ type: 'topology', col: 1 }] }]
+		}),
+		DEFAULTS
+	);
+	assert.deepEqual(types, ['flow', 'releases', 'topology']);
+
+	// La config par défaut est valide et montre plusieurs desks.
+	assert.equal(toDesks(CONFIG.layouts).length, 2);
+	const parsed = parseConfigText(
+		`layouts:
+  desktop:
+    name: A
+    columns: [1fr]
+    widgets:
+      - { type: tabs, col: 1, tabs: [flow, traffic] }
+  desks:
+    - { id: reseau, name: B, columns: [1fr], widgets: [{ type: flow, col: 1 }] }
+`,
+		{}
+	);
+	assert.deepEqual(parsed.errors, []);
+	assert.deepEqual(parsed.config.layouts.desktop.widgets[0].tabs, ['flow', 'traffic']);
+	const refused = parseConfigText(
+		`layouts:
+  desktop:
+    columns: [1fr]
+    widgets:
+      - { type: tabs, col: 1, tabs: [topology] }
+`,
+		{}
+	);
+	assert.equal(refused.errors.length, 1);
+});
+
+test('desks : un nouveau desk arrive avec les alertes et le terminal', () => {
+	const desk = newDesk(['main', 'desk-3'], 3);
+	assert.equal(desk.id, 'desk-4');
+	assert.equal(desk.name, 'DESK 3');
+	assert.deepEqual(
+		desk.desktop.widgets.map((w) => w.type),
+		['alerts', 'terminal']
+	);
+});
+
+test('onglets : choix, ordre, et toujours au moins un', () => {
+	const base = {
+		columns: ['1fr'],
+		widgets: [{ type: 'tabs', id: 'a', col: 1, tabs: ['flow', 'traffic'] }]
+	};
+	const more = toggleTab(base, 0, 'releases');
+	assert.deepEqual(more.widgets[0].tabs, ['flow', 'traffic', 'releases']);
+	const less = toggleTab(toggleTab(base, 0, 'flow'), 0, 'traffic');
+	assert.deepEqual(less.widgets[0].tabs, ['traffic']);
+	assert.deepEqual(moveTab(base, 0, 'traffic', -1).widgets[0].tabs, ['traffic', 'flow']);
+
+	// Plusieurs cartes à onglets sur un plateau : chacune a son identité.
+	const board = {
+		plateau: { cols: 78, rows: 40 },
+		widgets: [{ type: 'tabs', id: 'tabs-1', x: 0, y: 0, w: 20, h: 10 }]
+	};
+	const one = /** @type {any} */ (plateauAddTo(board, 'tabs', ['traffic']));
+	const two = /** @type {any} */ (plateauAddTo(one, 'tabs', ['traffic']));
+	const ids = two.widgets
+		.filter((/** @type {any} */ w) => w.type === 'tabs')
+		.map((/** @type {any} */ w) => w.id);
+	assert.equal(new Set(ids).size, 3);
+});
+
+test('topologie : scène placée par zones, étiquettes sans chevauchement', () => {
+	/** @param {number} count */
+	const nodes = (count) => [
+		{ id: 'host', kind: 'host', name: 'PVE' },
+		{ id: 'router', kind: 'router', name: 'BOX' },
+		{ id: 'net', kind: 'internet', name: 'NET' },
+		{ id: 'nas', kind: 'nas', name: 'NAS', full: 66 },
+		{ id: 'cam', kind: 'device', name: 'CAM' },
+		...Array.from({ length: count }, (_, i) => ({
+			id: String(100 + i),
+			kind: 'guest',
+			name: `g${i}`,
+			guest: String(100 + i),
+			ram: i * 3
+		}))
+	];
+	for (const count of [0, 3, 12, 30]) {
+		const placed = layoutScene(nodes(count));
+		const plate = placed.find((node) => node.plate);
+		assert.ok(plate);
+		assert.equal(placed.length, count + 5);
+		for (const guest of placed.filter((node) => node.onPlate)) {
+			assert.ok(guest.x >= plate.x && guest.x + guest.w <= plate.x + plate.w, 'dans le plateau');
+			assert.ok(guest.y >= plate.y && guest.y + guest.d <= plate.y + plate.d, 'dans le plateau');
+			assert.ok(Number.isFinite(guest.h) && guest.h > 0);
+		}
+		// Aucune machine ne se chevauche avec une autre hors du plateau.
+		const free = placed.filter((node) => !node.onPlate);
+		for (const a of free) {
+			for (const b of free) {
+				if (a === b) continue;
+				const apart = a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.d <= b.y || b.y + b.d <= a.y;
+				assert.ok(apart, `${a.id} et ${b.id} se chevauchent à ${count} invités`);
+			}
+		}
+	}
+	const placed = layoutScene(nodes(3));
+	const lines = sceneLinks(placed, [
+		{ from: '100', to: '101' },
+		{ from: '100', to: 'nas' },
+		{ from: 'host', to: 'nas' }
+	]);
+	// Entre invités : rien. Vers l'extérieur : rapporté à l'hôte, une seule fois.
+	const hostNas = lines.filter(({ from, to }) => [from.id, to.id].sort().join() === 'host,nas');
+	assert.equal(hostNas.length, 1);
+	assert.equal(
+		lines.some(({ from, to }) => from.onPlate || to.onPlate),
+		false
+	);
+
+	const heights = placeLabels([
+		{ id: 'a', x: 100, y: 100, width: 60, priority: 2 },
+		{ id: 'b', x: 110, y: 100, width: 60, priority: 4 },
+		{ id: 'c', x: 500, y: 100, width: 60, priority: 1 }
+	]);
+	assert.equal(heights.get('b'), 100);
+	assert.equal(heights.get('a'), 88);
+	assert.equal(heights.get('c'), 100);
+	const crowded = placeLabels(
+		Array.from({ length: 6 }, (_, i) => ({ id: String(i), x: 100, y: 100, width: 60, priority: i }))
+	);
+	assert.equal([...crowded.values()].filter((y) => y === null).length, 3);
+});
+
+test('édition : ordre mobile', () => {
+	assert.deepEqual(moveInOrder(['a', 'b'], 'b', -1), ['b', 'a']);
+	assert.deepEqual(moveInOrder(['a', 'b'], 'a', -1), ['a', 'b']);
+});
+
+test('disposition : carte étalée, carte détachée, grand écran', () => {
+	const base = {
+		columns: ['24rem', '1fr', '26rem'],
+		mobile: [],
+		widgets: [
+			{ type: 'node', col: 1, grow: 2 },
+			{ type: 'releases', col: 1 },
+			{ type: 'tabs', col: 2, tabs: ['flow', 'traffic'] },
+			{ type: 'alerts', col: 2, row: /** @type {const} */ ('bottom'), span: 2 }
+		]
+	};
+	const columns = resolveLayout(base, DEFAULTS);
+	assert.equal(columns[0].main[0].grow, 2);
+	assert.equal(columns[0].main[1].type, 'releases');
+	assert.deepEqual(columns[1].main[0].options.tabs, ['flow', 'traffic']);
+	assert.equal(columns[1].band?.type, 'alerts');
+	assert.equal(columns[1].band?.span, 2);
+	assert.equal(columns[2].covered, true);
+	assert.equal(columns[0].covered, false);
+
+	// Trop large ou zone déjà prise : la carte reste dans sa colonne plutôt que de disparaître.
+	const tooWide = {
+		...base,
+		widgets: [{ type: 'alerts', col: 3, row: /** @type {const} */ ('bottom'), span: 2 }]
+	};
+	assert.equal(resolveLayout(tooWide, DEFAULTS)[2].bottom[0].type, 'alerts');
+
+	const config = { layouts: { desktop: base, wide: { columns: ['1fr'], widgets: [] } } };
+	assert.deepEqual(toDesks(config.layouts)[0].wide?.columns, ['1fr']);
+	assert.deepEqual(toDesks(config.layouts)[0].desktop.columns, base.columns);
+	assert.equal(toDesks({ desktop: base })[0].wide, null);
+});
+
+test('fitSheet pose le desk entier sous la barre, sans jamais l’agrandir', () => {
+	const screen = { width: 1920, height: 1080 };
+	const fitted = fitSheet({ width: 1920, height: 1080 }, screen, 64, 12);
+	assert.ok(fitted.y >= 64 + 12);
+	assert.ok(fitted.y + 1080 * fitted.scale <= 1080 - 12 + 0.001);
+	assert.ok(fitted.x > 0);
+	assert.equal(fitted.x, (1920 - 1920 * fitted.scale) / 2);
+	// Un desk plus haut que l'écran rentre lui aussi.
+	const tall = fitSheet({ width: 1920, height: 1500 }, screen, 64, 12);
+	assert.ok(1500 * tall.scale <= 1080 - 64 - 24 + 0.001);
+	// Un petit desk garde sa taille.
+	assert.equal(fitSheet({ width: 800, height: 400 }, screen, 64, 12).scale, 1);
+	// La bibliothèque ouverte à droite : le desk se réduit à sa gauche, entier.
+	const beside = fitSheet({ width: 1920, height: 1080 }, screen, 64, 12, 400);
+	assert.ok(beside.x + 1920 * beside.scale <= 1920 - 400 - 12 + 0.001);
+	assert.ok(beside.scale < fitted.scale && beside.scale >= 0.7);
+	// Sur un écran étroit, il ne descend pas sous 70 % : la bibliothèque en couvre un bord.
+	const narrow = fitSheet({ width: 1280, height: 720 }, { width: 1280, height: 720 }, 64, 12, 600);
+	assert.equal(narrow.scale, 0.7);
+	assert.equal(narrow.x, 12);
+});
+
+test("baseNodeId retrouve la machine derrière son double d'arrivée", () => {
+	assert.equal(baseNodeId('internet|sortie'), 'internet');
+	assert.equal(baseNodeId('unraid'), 'unraid');
+});
+
+test('une scène encore sans largeur ne produit aucun tracé invalide', () => {
+	const flat = { left: 0, right: 0, top: 0, bottom: 0 };
+	const routes = traceLinks(
+		{ a: flat, b: flat, c: flat },
+		[{ from: 'a', to: 'c', kind: 'http' }],
+		[],
+		0
+	);
+	assert.ok(routes.length);
+	assert.ok(routes.every((route) => !route.d.includes('NaN')));
+});
+
+test('plateau : bords partagés, cascade jusqu’aux minimums, échange et ajout', () => {
+	const size = { cols: 78, rows: 40 };
+	/** @type {(...v: any[]) => any} */
+	const mk = (id, x, y, w, h, minW, minH) => ({ id, x, y, w, h, minW, minH });
+	const desk = [
+		mk('node', 0, 0, 20, 17, 14, 13),
+		mk('guests', 0, 17, 20, 12, 12, 7),
+		mk('storage', 0, 29, 20, 11, 12, 6),
+		mk('counters', 20, 0, 36, 5, 20, 4),
+		mk('services', 20, 5, 36, 18, 18, 8),
+		mk('tabs', 20, 23, 36, 9, 18, 7),
+		mk('plex', 20, 32, 18, 8, 12, 7),
+		mk('cams', 38, 32, 18, 8, 12, 7),
+		mk('alerts', 56, 0, 22, 9, 12, 5),
+		mk('terminal', 56, 9, 22, 19, 12, 7),
+		mk('network', 56, 28, 22, 12, 14, 9)
+	];
+	/** @type {(cards: any[], id: string) => any} */
+	const at = (cards, id) => cards.find((c) => c.id === id);
+	const index = (/** @type {string} */ id) => desk.findIndex((c) => c.id === id);
+	assert.ok(plateauFits(desk, size));
+	let r = plateauMoveEdge(desk, index('node'), 'right', 4, size);
+	assert.equal(r.applied, 4);
+	assert.deepEqual([at(r.cards, 'counters').x, at(r.cards, 'services').w], [24, 32]);
+	// En cascade : Compteurs et Services à leur minimum poussent Alertes et Terminal, 26 cases au plus.
+	r = plateauMoveEdge(desk, index('node'), 'right', 40, size);
+	assert.equal(r.applied, 26);
+	assert.ok(r.limited && plateauFits(r.cards, size));
+	r = plateauMoveEdge(desk, index('alerts'), 'left', 3, size);
+	assert.deepEqual([at(r.cards, 'alerts').x, at(r.cards, 'counters').w], [53, 33]);
+	// Réduire : la voisine collée reprend la place, sauf si on le refuse.
+	r = plateauMoveEdge(desk, index('alerts'), 'bottom', -3, size);
+	assert.deepEqual([at(r.cards, 'terminal').y, at(r.cards, 'terminal').h], [6, 22]);
+	r = plateauMoveEdge(desk, index('alerts'), 'bottom', -3, size, false);
+	assert.equal(at(r.cards, 'terminal').y, 9);
+	// Échange de deux cartes de même taille ; aucune place libre pour une autre.
+	let m = plateauMoveCard(desk, index('plex'), 38, 32, size);
+	assert.equal(m.kind, 'swap');
+	assert.equal(at(m.cards, 'cams').x, 20);
+	assert.equal(plateauMoveCard(desk, index('plex'), 50, 10, size).kind, 'blocked');
+	assert.equal(plateauAddCard(desk, mk('x', 0, 0, 14, 8, 12, 7), size), null);
+	// Aucune taille d'écran imposée : sur 22 × 12 cases, le nœud (min 14 × 13) tient en 20 × 12.
+	const tiny = { cols: 22, rows: 12 };
+	const alone = /** @type {any[]} */ (plateauAddCard([], mk('node', 0, 0, 20, 17, 14, 13), tiny));
+	assert.deepEqual([alone[0].w, alone[0].h], [20, 12]);
+	assert.ok(plateauFits(alone, tiny));
+	assert.ok(
+		plateauFits(plateauScale(desk, size, { cols: 156, rows: 80 }), { cols: 156, rows: 80 })
+	);
+	assert.deepEqual(plateauSize(1888, 968, 16, 12), { cols: 79, rows: 40 });
+});
+
+test('plateau : une disposition en colonnes devient un plateau plein, sans chevauchement', () => {
+	const size = { cols: 79, rows: 40 };
+	/** @type {(type: string, extra?: object) => any} */
+	const slot = (type, extra = {}) => ({
+		type,
+		height: null,
+		grow: 1,
+		span: 1,
+		beside: false,
+		...extra
+	});
+	const columns = [
+		{
+			main: [slot('node'), slot('guests'), slot('storage')],
+			bottom: [],
+			band: null,
+			covered: false
+		},
+		{
+			main: [
+				slot('counters', { height: 3 }),
+				slot('services', { height: 16 }),
+				slot('tabs', { height: 8 })
+			],
+			bottom: [slot('plex-now', { height: 9 }), slot('cameras')],
+			band: null,
+			covered: false
+		},
+		{
+			main: [slot('alerts'), slot('terminal'), slot('network')],
+			bottom: [],
+			band: null,
+			covered: false
+		}
+	];
+	const { cards, guides } = plateauFromColumns(
+		columns,
+		['24rem', '1fr', '26rem'],
+		size,
+		(t) => t === 'cameras'
+	);
+	assert.deepEqual(guides, [16, 62]);
+	assert.ok(plateauFits(cards, size));
+	// Chaque colonne remplit la hauteur ; les hauteurs réglées sont gardées.
+	for (const x of [0, 16, 62]) {
+		const column = cards.filter((c) => c.x === x || (x === 16 && c.x > 16 && c.x < 62));
+		assert.equal(Math.max(...column.map((c) => c.y + c.h)), 40);
+	}
+	assert.equal(cards.find((c) => c.type === 'services')?.h, 16);
+	// La rangée du bas : deux cartes côte à côte, en bas de la colonne du milieu.
+	const plex = /** @type {any} */ (cards.find((c) => c.type === 'plex-now'));
+	const cams = /** @type {any} */ (cards.find((c) => c.type === 'cameras'));
+	assert.equal(plex.y + plex.h, 40);
+	assert.equal(cams.x, plex.x + plex.w);
+	// Trop de cartes pour la hauteur : elles cèdent jusqu'à leur minimum, et tout reste sur le plateau.
+	const crowded = plateauFromColumns(
+		[
+			{
+				main: ['node', 'guests', 'storage', 'alerts', 'terminal', 'network'].map((t) => slot(t)),
+				bottom: [],
+				band: null,
+				covered: false
+			}
+		],
+		['1fr'],
+		{ cols: 20, rows: 30 },
+		() => false
+	);
+	assert.equal(Math.max(...crowded.cards.map((c) => c.y + c.h)), 30);
+	assert.deepEqual(plateauDistribute(10, [1, 1, 1]), [4, 3, 3]);
+});
+
+test('plateau : poser une carte fait de la place, ou échange les rectangles sur un plateau plein', () => {
+	const size = { cols: 78, rows: 40 };
+	/** @type {(...v: any[]) => any} */
+	const mk = (id, x, y, w, h, minW, minH) => ({ id, x, y, w, h, minW, minH });
+	// Plein, et la carte recouverte ne peut rétrécir d'aucun côté : les deux échangent leurs
+	// rectangles, chacune à la taille de l'autre.
+	const full = [mk('a', 0, 0, 30, 40, 10, 10), mk('b', 30, 0, 48, 40, 20, 10)];
+	let r = plateauPlace(full, 0, 39, 0, size);
+	assert.equal(r.kind, 'swap');
+	assert.deepEqual([r.cards[0].x, r.cards[0].w, r.cards[1].x, r.cards[1].w], [30, 48, 0, 30]);
+	assert.ok(plateauFits(r.cards, size));
+	// De la place : la carte recouverte se décale vers la place libre la plus proche.
+	const roomy = [mk('node', 0, 0, 16, 16, 12, 13), mk('services', 20, 0, 50, 20, 18, 8)];
+	r = plateauPlace(roomy, 0, 20, 0, size);
+	assert.equal(r.kind, 'make-room');
+	assert.deepEqual([r.cards[1].x, r.cards[1].y], [20, 16]);
+	assert.ok(plateauFits(r.cards, size));
+	// Sur de la place libre, elle s'y pose simplement.
+	assert.equal(plateauPlace(roomy, 0, 0, 20, size).kind, 'move');
+});
+
+test('plateau : un coin change la largeur et la hauteur à la fois', () => {
+	const size = { cols: 40, rows: 40 };
+	/** @type {(type: string, x: number, y: number, w: number, h: number, minW?: number, minH?: number) => any} */
+	const card = (type, x, y, w, h, minW = 4, minH = 4) => ({ type, x, y, w, h, minW, minH });
+	// Les deux à la fois, dans la place libre.
+	let result = plateauMoveEdges(
+		[card('a', 0, 0, 10, 10)],
+		0,
+		[
+			{ edge: 'right', delta: 5 },
+			{ edge: 'bottom', delta: 3 }
+		],
+		size
+	);
+	assert.deepEqual(
+		[result.cards[0].x, result.cards[0].y, result.cards[0].w, result.cards[0].h],
+		[0, 0, 15, 13]
+	);
+	assert.equal(result.limited, null);
+	// Le coin haut gauche : la carte s'étend vers le haut et la gauche, son coin opposé ne bouge pas.
+	result = plateauMoveEdges(
+		[card('a', 10, 10, 10, 10)],
+		0,
+		[
+			{ edge: 'left', delta: 4 },
+			{ edge: 'top', delta: 2 }
+		],
+		size
+	);
+	assert.deepEqual(
+		[result.cards[0].x, result.cards[0].y, result.cards[0].w, result.cards[0].h],
+		[6, 8, 14, 12]
+	);
+	// Rétrécir s'arrête au minimum, et le dit.
+	result = plateauMoveEdges(
+		[card('a', 0, 0, 10, 10)],
+		0,
+		[
+			{ edge: 'right', delta: -8 },
+			{ edge: 'bottom', delta: 0 }
+		],
+		size
+	);
+	assert.equal(result.cards[0].w, 4);
+	assert.deepEqual(result.limited, { edge: 'right', delta: -8 });
+	// Le plateau reste valide quand une voisine doit céder sa place.
+	result = plateauMoveEdges(
+		[card('a', 0, 0, 10, 10), card('b', 10, 0, 10, 10)],
+		0,
+		[
+			{ edge: 'right', delta: 3 },
+			{ edge: 'bottom', delta: 3 }
+		],
+		size
+	);
+	assert.ok(plateauFits(result.cards, size));
+	assert.deepEqual([result.cards[0].w, result.cards[0].h], [13, 13]);
+});
+
+test('plateau : chaque écran prend la disposition la plus proche de sa taille', () => {
+	const variants = [
+		{ plateau: { cols: 86, rows: 39 } },
+		{ plateau: { cols: 38, rows: 22 } },
+		{ plateau: { cols: 146, rows: 78 } }
+	];
+	assert.equal(plateauPick(variants, { cols: 84, rows: 40 }), 0);
+	assert.equal(plateauPick(variants, { cols: 40, rows: 20 }), 1);
+	assert.equal(plateauPick(variants, { cols: 150, rows: 80 }), 2);
+	// Une disposition en colonnes n'a pas de taille : rien à choisir, elle se convertit.
+	assert.equal(plateauPick([{}], { cols: 80, rows: 40 }), -1);
+	// À 10 % près, c'est le même écran : une fenêtre un peu plus petite ne crée rien de neuf.
+	assert.ok(plateauSameScreen({ cols: 86, rows: 39 }, { cols: 80, rows: 37 }));
+	assert.ok(!plateauSameScreen({ cols: 86, rows: 39 }, { cols: 38, rows: 22 }));
+});
