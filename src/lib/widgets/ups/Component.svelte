@@ -188,7 +188,8 @@
 					<!-- Une ligne de relevés : la consommation à gauche, les tensions à droite. Ce que l'onduleur
 					     ne mesure pas n'est pas affiché : pas de « — V ». -->
 					<dl class="readout font-mono">
-						<div>
+						<!-- De la couleur de la courbe : la conso sert aussi de légende au graphique. -->
+						<div class="conso">
 							<dt class="cw-label">conso</dt>
 							<dd
 								title={ups.estimated
@@ -229,6 +230,7 @@
 						<!-- La consommation minute par minute sur l'heure : elle prend toute la hauteur qui reste. -->
 						<figure
 							class="trend font-mono"
+							data-stretch
 							aria-label="Consommation de la dernière heure : de {trend.min} à {trend.max} {trend.unit}"
 						>
 							<div class="plot">
@@ -470,6 +472,10 @@
 	}
 	.tick.top {
 		top: 0.2rem;
+	}
+	.conso dt,
+	.conso dd {
+		color: var(--acc);
 	}
 	.tick.bottom {
 		bottom: 0.2rem;

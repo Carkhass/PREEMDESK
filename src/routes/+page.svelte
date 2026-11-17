@@ -1532,7 +1532,17 @@
 		);
 		const end =
 			body.getBoundingClientRect().bottom - parseFloat(getComputedStyle(body).paddingBottom);
-		const spare = Number.isFinite(bottom) ? end - bottom : 0;
+		// Un élément `data-stretch` (la courbe de l'onduleur) prend la place qui reste : elle compte comme libre
+		// jusqu'à sa hauteur minimale.
+		const slack = [...body.querySelectorAll('[data-stretch]')].reduce((sum, node) => {
+			const el = /** @type {HTMLElement} */ (node);
+			const scale = el.getBoundingClientRect().height / (el.offsetHeight || 1);
+			return (
+				sum +
+				Math.max(0, el.offsetHeight - (parseFloat(getComputedStyle(el).minHeight) || 0)) * scale
+			);
+		}, 0);
+		const spare = (Number.isFinite(bottom) ? end - bottom : 0) + slack;
 		return rows - Math.max(0, Math.floor(spare / cell));
 	}
 
