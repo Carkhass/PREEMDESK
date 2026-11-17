@@ -484,11 +484,17 @@
 			return;
 		}
 		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+		// La bibliothèque ouverte prend sa largeur à droite : le desk se réduit à sa gauche.
+		const library = document.getElementById('edit-library');
+		const libraryAside = library?.matches(':popover-open')
+			? innerWidth - library.getBoundingClientRect().left
+			: 0;
 		table = fitSheet(
 			{ width: sheet.offsetWidth, height: sheet.offsetHeight },
 			{ width: innerWidth, height: innerHeight },
 			barHeight,
-			TABLE_MARGIN_REM * rem
+			TABLE_MARGIN_REM * rem,
+			libraryAside
 		);
 	}
 
@@ -510,9 +516,17 @@
 		const bar = document.getElementById('edit-bar');
 		if (bar) observer.observe(bar);
 		addEventListener('resize', fitTable);
+		// La bibliothèque naît avec la barre d'édition, après cet effet : on l'écoute depuis le document,
+		// en capture, puisque `toggle` ne remonte pas.
+		/** @param {Event} event */
+		const onLibrary = (event) => {
+			if (/** @type {HTMLElement} */ (event.target).id === 'edit-library') fitTable();
+		};
+		document.addEventListener('toggle', onLibrary, true);
 		return () => {
 			observer.disconnect();
 			removeEventListener('resize', fitTable);
+			document.removeEventListener('toggle', onLibrary, true);
 		};
 	});
 

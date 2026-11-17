@@ -2734,6 +2734,14 @@ test('fitSheet pose le desk entier sous la barre, sans jamais l’agrandir', () 
 	assert.ok(1500 * tall.scale <= 1080 - 64 - 24 + 0.001);
 	// Un petit desk garde sa taille.
 	assert.equal(fitSheet({ width: 800, height: 400 }, screen, 64, 12).scale, 1);
+	// La bibliothèque ouverte à droite : le desk se réduit à sa gauche, entier.
+	const beside = fitSheet({ width: 1920, height: 1080 }, screen, 64, 12, 400);
+	assert.ok(beside.x + 1920 * beside.scale <= 1920 - 400 - 12 + 0.001);
+	assert.ok(beside.scale < fitted.scale && beside.scale >= 0.7);
+	// Sur un écran étroit, il ne descend pas sous 70 % : la bibliothèque en couvre un bord.
+	const narrow = fitSheet({ width: 1280, height: 720 }, { width: 1280, height: 720 }, 64, 12, 600);
+	assert.equal(narrow.scale, 0.7);
+	assert.equal(narrow.x, 12);
 });
 
 test('pathPoints suit les segments droits et courbes', () => {

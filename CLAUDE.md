@@ -308,9 +308,10 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
       le texte d'origine de tout bloc dont les données n'ont pas changé (sections, puis clés, de proche en proche) ; un
       `{ … }` sur plusieurs lignes, un alignement ou un commentaire loin de la modification restent tels quels. Relu, le
       résultat doit donner les mêmes données que l'écriture de la bibliothèque, sinon c'est elle qui sert.
-  11. **Finitions.** Cibles sous 44 px (flèches ↗ des socles, « Changer de source », « Machines de la carte », titres-liens) ;
-      un nom accessible au champ de l'en-tête et aux boutons AJOUTER (« Ajouter Onduleur ») ; la bibliothèque ouverte
-      cache la moitié du plateau.
+  11. **Finitions.** Fait : au doigt, le nom de la source dans l'étiquette (« Changer de source », « Machines de la
+      carte ») porte une zone de 44 px, comme les titres-liens et les flèches ↗ ; les boutons AJOUTER se nomment
+      « Ajouter Onduleur » (le champ de l'en-tête l'était déjà) ; bibliothèque ouverte, le desk se réduit à sa gauche
+      (`fitSheet`, `aside`), sans descendre sous 70 % (`ASIDE_MIN_SCALE`) : au-delà, elle en couvre un bord.
   12. **Code.** Découper `+page.svelte` (2 477 lignes ; polling et fraîcheur en module testable sans navigateur),
       `Header.svelte`, la carte Services et `tests/logic.test.js` par domaine ; types tirés du schéma valibot
       (`v.InferOutput`) contre les 168 `any` ; invite `preemdesk@homelab` en dur sans Proxmox.

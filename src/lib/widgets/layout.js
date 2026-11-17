@@ -237,13 +237,28 @@ export function resolveLayout(layout, appearance) {
  * @param {{ width: number, height: number }} screen
  * @param {number} bar Hauteur de la barre.
  * @param {number} margin
+ * @param {number} [aside] La largeur prise à droite par un panneau ouvert (la bibliothèque) : le desk
+ *   se pose à sa gauche, sans descendre sous `ASIDE_MIN_SCALE` ; au-delà, le panneau en couvre un bord.
  */
-export function fitSheet(sheet, screen, bar, margin) {
-	const room = { width: screen.width - margin * 2, height: screen.height - bar - margin * 2 };
-	const scale = Math.min(1, room.width / sheet.width, room.height / sheet.height);
+export function fitSheet(sheet, screen, bar, margin, aside = 0) {
+	/** @param {number} width */
+	const fit = (width) =>
+		Math.min(
+			1,
+			(width - margin * 2) / sheet.width,
+			(screen.height - bar - margin * 2) / sheet.height
+		);
+	const whole = fit(screen.width);
+	const scale = aside
+		? Math.max(fit(screen.width - aside), Math.min(whole, ASIDE_MIN_SCALE))
+		: whole;
+	const width = aside ? screen.width - aside : screen.width;
 	return {
 		scale,
-		x: (screen.width - sheet.width * scale) / 2,
+		x: Math.max(aside ? margin : 0, (width - sheet.width * scale) / 2),
 		y: bar + (screen.height - bar - sheet.height * scale) / 2
 	};
 }
+
+/** Sous cette échelle, les cartes d'un desk réduit à côté de la bibliothèque ne se liraient plus. */
+export const ASIDE_MIN_SCALE = 0.7;

@@ -215,10 +215,16 @@
 			align-items: center;
 			align-self: stretch;
 		}
-		.tag-link::after {
+		.tag-link::after,
+		.source-trigger::after {
 			content: '';
 			position: absolute;
 			inset: calc((var(--band) - 44px) / 2) 0;
+		}
+		/* Le nom de la source aussi : 17 px de texte, 44 px de cible. */
+		.source-trigger {
+			position: relative;
+			align-self: stretch;
 		}
 	}
 	.caret {

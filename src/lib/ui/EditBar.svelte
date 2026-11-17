@@ -233,7 +233,12 @@
 						><span class="name">{item.title}</span><span class="note">{item.note}</span></span
 					>
 					<div class="cw-chain">
-						<button type="button" class="cmd cw-chain-item" onclick={item.onadd}>AJOUTER</button>
+						<button
+							type="button"
+							class="cmd cw-chain-item"
+							aria-label="Ajouter {item.title}"
+							onclick={item.onadd}>AJOUTER</button
+						>
 					</div>
 				</div>
 			{:else}
@@ -368,7 +373,8 @@
 	.library {
 		position: fixed;
 		inset: 4.5rem 1.25rem auto auto;
-		width: min(28rem, calc(100vw - 2.5rem));
+		/* Plus étroite qu'un panneau de réglages : le desk se réduit à sa gauche (voir fitSheet). */
+		width: min(24rem, calc(100vw - 2.5rem));
 		max-height: calc(100dvh - 5.5rem);
 		margin: 0;
 		padding: 0.8rem;
