@@ -10,6 +10,8 @@ import { isWallpaperChoice } from './wallpaper.js';
  * @property {string} wallpaper Image du fond `custom`, rangée à côté de la config ; vide sans image choisie.
  * @property {'holo' | 'glass'} cards
  * @property {number} cardOpacity
+ * @property {number} cardEdge Épaisseur du trait des cartes, en pixels.
+ * @property {'line' | 'accent' | 'second'} cardEdgeColor Couleur du trait : gris discret, ou une couleur du thème.
  * @property {number} scanlines
  * @property {number} glowLevel
  * @property {number} scale
@@ -55,6 +57,8 @@ export const DEFAULTS = {
 	cards: 'holo',
 	// Sous 85 %, les libellés passent sous 4.5:1 là où le soleil rétro est le plus clair.
 	cardOpacity: 85,
+	cardEdge: 1,
+	cardEdgeColor: 'line',
 	scanlines: 0,
 	glowLevel: 100,
 	scale: 100,
@@ -97,6 +101,7 @@ export const CHOICES = {
 	theme: Object.keys(THEMES),
 	background: ['oled', 'crt', 'neon', 'retro', 'custom'],
 	cards: ['holo', 'glass'],
+	cardEdgeColor: ['line', 'accent', 'second'],
 	trafficRange: ['1h', '12h', '24h', '1w', '1m', '1y'],
 	serviceSort: ['status', 'config', 'name', 'custom'],
 	refreshRate: ['fast', 'normal', 'eco'],
@@ -112,6 +117,7 @@ export const CHOICES = {
 /** @type {Record<string, [number, number]>} */
 export const RANGES = {
 	cardOpacity: [30, 100],
+	cardEdge: [1, 4],
 	scanlines: [0, 100],
 	glowLevel: [10, 200],
 	scale: [80, 130],
@@ -200,10 +206,15 @@ export function appearanceQuery(appearance, defaults = DEFAULTS) {
 export const glassAlpha = (opacity) => 0.8 * opacity + 0.2 * opacity ** 12;
 
 /**
- * Variables CSS des cartes : noir pur sur fond OLED, sinon holo net ou verre flouté.
+ * Variables CSS des cartes : noir pur sur fond OLED, sinon holo net ou verre flouté ; puis leur trait.
  * @param {Appearance} appearance
  */
-export function cardVars({ background, cards, cardOpacity }) {
+export function cardVars(appearance) {
+	return `${cardFill(appearance)};${edgeVars(appearance)}`;
+}
+
+/** @param {Appearance} appearance */
+function cardFill({ background, cards, cardOpacity }) {
 	const opacity = cardOpacity / 100;
 	if (background === 'oled') return '--card-bg:#000;--card-blur:none';
 	// À 100 %, plus aucune transparence : le fond ne traverse plus les cartes, et le flou n'a plus rien à flouter.
@@ -212,6 +223,15 @@ export function cardVars({ background, cards, cardOpacity }) {
 		return `--card-bg:rgba(14,12,26,${glassAlpha(opacity).toFixed(2)});--card-blur:blur(14px) saturate(160%)`;
 	}
 	return `--card-bg:rgba(0,0,0,${opacity});--card-blur:none`;
+}
+
+/** Couleur du trait selon le réglage ; le gris n'en pose pas, pour que l'accent d'une carte touchée passe. */
+const EDGE_COLORS = { line: '', accent: 'var(--acc)', second: 'var(--sec)' };
+
+/** @param {Appearance} appearance */
+function edgeVars({ cardEdge, cardEdgeColor }) {
+	const color = EDGE_COLORS[cardEdgeColor] ?? '';
+	return `--edge-w:${cardEdge}px${color ? `;--edge-c:${color}` : ''}`;
 }
 
 /** Multiplie la durée d'une animation qui défile : plus lent, elle dure plus longtemps. @type {Record<string, number>} */

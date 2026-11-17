@@ -29,6 +29,8 @@ const Appearance = v.partial(
 		),
 		cards: choice('cards'),
 		cardOpacity: range('cardOpacity'),
+		cardEdge: range('cardEdge'),
+		cardEdgeColor: choice('cardEdgeColor'),
 		scanlines: range('scanlines'),
 		glowLevel: range('glowLevel'),
 		scale: range('scale'),

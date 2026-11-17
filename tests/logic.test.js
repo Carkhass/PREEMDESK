@@ -256,6 +256,14 @@ test('les cartes suivent le fond et le style', () => {
 	assert.match(cardVars({ ...DEFAULTS, background: 'oled' }), /--card-bg:#000/);
 	assert.match(cardVars(DEFAULTS), /--card-bg:rgba\(0,0,0,0\.85\)/);
 	assert.match(cardVars({ ...DEFAULTS, cards: 'glass' }), /blur\(14px\)/);
+	// Le trait : gris discret sans couleur posée (une carte touchée garde son accent), sinon celle du thème.
+	assert.match(cardVars(DEFAULTS), /--edge-w:1px/);
+	assert.doesNotMatch(cardVars(DEFAULTS), /--edge-c/);
+	assert.match(
+		cardVars({ ...DEFAULTS, cardEdge: 3, cardEdgeColor: 'second' }),
+		/--edge-w:3px;--edge-c:var\(--sec\)/
+	);
+	assert.equal(parseAppearance(new URLSearchParams('cardEdge=9')).cardEdge, 4);
 });
 
 test('les thèmes exposent leurs variables', () => {
@@ -3505,9 +3513,9 @@ test('le fond image et son fichier se lisent dans l\u2019adresse et dans le YAML
 
 test('à 100 %, les cartes deviennent opaques, sans flou', () => {
 	const glass = cardVars({ ...DEFAULTS, background: 'retro', cards: 'glass', cardOpacity: 100 });
-	assert.equal(glass, '--card-bg:#0e0c1a;--card-blur:none');
+	assert.ok(glass.startsWith('--card-bg:#0e0c1a;--card-blur:none;'));
 	const holo = cardVars({ ...DEFAULTS, background: 'retro', cards: 'holo', cardOpacity: 100 });
-	assert.equal(holo, '--card-bg:#000;--card-blur:none');
+	assert.ok(holo.startsWith('--card-bg:#000;--card-blur:none;'));
 	assert.ok(
 		cardVars({ ...DEFAULTS, background: 'retro', cards: 'glass', cardOpacity: 95 }).includes(
 			'blur(14px)'

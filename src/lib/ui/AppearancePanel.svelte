@@ -76,6 +76,25 @@
 					// Au pour cent : près de 100, chaque cran compte.
 					step: 1
 				},
+				{
+					kind: 'choice',
+					key: 'cardEdgeColor',
+					label: 'Trait des cartes',
+					options: [
+						['line', 'discret'],
+						['accent', 'principal'],
+						['second', 'secondaire']
+					]
+				},
+				{
+					kind: 'range',
+					key: 'cardEdge',
+					label: 'Épaisseur du trait',
+					min: 1,
+					max: 4,
+					step: 1,
+					unit: 'px'
+				},
 				{ kind: 'range', key: 'scanlines', label: 'Scanlines', min: 0, max: 100, step: 5 }
 			]
 		},

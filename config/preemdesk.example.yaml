@@ -13,6 +13,8 @@ appearance:
                           # ou une image ajoutée depuis les réglages, rangée dans config/wallpapers/
   cards: holo             # holo | glass
   cardOpacity: 85         # 30–100 (100 : cartes opaques) ; en dessous, contraste < 4.5:1 sur le soleil rétro
+  cardEdgeColor: line     # line (trait gris discret) | accent (couleur principale du thème) | second (secondaire)
+  cardEdge: 1             # épaisseur du trait des cartes, 1–4 px
   scanlines: 0            # 0–100
   scale: 100              # taille de l'interface, 80–130
   artifacts: 50           # fréquence des artefacts du logo, 0–100

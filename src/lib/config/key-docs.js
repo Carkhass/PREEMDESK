@@ -22,6 +22,10 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'appearance.cards': 'Matière des cartes : holo (reflet holographique) ou glass (verre dépoli).',
 	'appearance.cardOpacity':
 		'Opacité des cartes, en %. 100 : opaques. En verre, le flou reste visible presque jusqu’au bout et la carte rejoint le plein sans à-coup. Sous 85, les libellés passent sous le contraste 4.5:1 sur le soleil rétro.',
+	'appearance.cardEdgeColor':
+		'Couleur du trait qui entoure les cartes : line (gris discret, défaut), accent (couleur principale du thème, comme le panneau Réglages) ou second (couleur secondaire du thème).',
+	'appearance.cardEdge':
+		'Épaisseur du trait qui entoure les cartes, de 1 à 4 px (1 par défaut). Les panneaux de réglages gardent un trait fin.',
 	'appearance.scanlines': "Lignes de balayage façon écran cathodique, en %. 0 : aucune.",
 	'appearance.glowLevel': 'Intensité du halo lumineux, en %.',
 	'appearance.scale': "Taille de toute l'interface, en %.",

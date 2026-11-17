@@ -63,7 +63,9 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
   de balayage. Le contour décalé prend la fin du dégradé,
   ou la seconde couleur du thème. Dessiné une fois, comme le fond rétro.
 - Angles coupés haut-droit et bas-gauche, **12 px** (`clip-path`), liseré 1 px `#2a2a2a` par
-  anneau `clip-path: polygon(evenodd, …)` (`@utility cw-ring`, 12.41 px sur la diagonale).
+  anneau `clip-path: polygon(evenodd, …)` (`@utility cw-ring`, 12.41 px sur la diagonale). Réglable dans Ambiance : couleur (`cardEdgeColor` :
+  gris, principale ou secondaire du thème) et épaisseur (`cardEdge`, 1 à 4 px, `--edge-w`, `--edge-c`) ; les
+  panneaux de réglages (`cw-settings`) gardent 1 px à l'accent.
 - Reflet : `linear-gradient(160deg, rgb(255 255 255 / .07), transparent 45%)`.
 - Petit triangle d'accent dans le coin haut-droit.
 - **holo** : `rgba(0,0,0,opacité)` net. **verre** : `rgba(14,12,26,opacité×0.8)` + `backdrop-filter: blur(14px) saturate(160%)`
