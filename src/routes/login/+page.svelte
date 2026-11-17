@@ -36,8 +36,11 @@
 
 <div class="page" class:still={!data.appearance.animations} style={rootStyle}>
 	<main class="narrow">
-		<p class="brand font-mono">{data.title}</p>
 		<Panel tag="ACCÈS">
+			{#snippet aside()}
+				<!-- Le nom du tableau de bord, à droite de l'étiquette, comme l'état d'une carte. -->
+				<p class="brand font-mono">{data.title}</p>
+			{/snippet}
 			{#if data.password}
 				<form class="login" onsubmit={login}>
 					<label class="field">
@@ -73,8 +76,8 @@
 
 <style>
 	/*
-	 * L'image d'accueil de Preemdesk, le logo en haut, la grille en bas : la carte se pose sur la grille,
-	 * sous l'horizon (63 % de l'image), loin de la phrase (46 %). Le fond garde la couleur des coins de l'image, là où elle s'arrête.
+	 * L'image d'accueil de Preemdesk, le logo en haut : la carte se pose dans le tiers bas. Au-delà de
+	 * l'image, un fond sombre.
 	 */
 	/* La place au-dessus de la carte est un espacement de la page : une marge de la carte la ferait descendre. */
 	.page {
@@ -99,12 +102,14 @@
 			background-size: 100% auto;
 		}
 	}
+	/* Un titre long revient à la ligne, aligné à droite, plutôt que de pousser l'étiquette. */
 	.brand {
 		margin: 0;
 		color: var(--color-bright);
-		font-size: 1.1rem;
+		font-size: 0.85rem;
 		font-weight: 700;
 		letter-spacing: 0.14em;
+		text-align: right;
 		overflow-wrap: anywhere;
 	}
 	.login {
