@@ -169,9 +169,13 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
 - **Taille des cartes** — Une hauteur et une largeur minimales par type de carte (`CARD_SIZES`), contre les micro-cartes,
   qui tombent à la taille du plateau sur un écran plus petit. Une carte s'adapte d'abord à son rectangle (anneaux du nœud,
   polices des compteurs, affiche de Plex), et défile seulement si son contenu ne peut plus rétrécir. Les cartes au contenu
-  fixe (`FIT_CONTENT` : hyperviseur, compteurs, onduleur, réseau, stockage) ne défilent pas : en édition, chacune mesure la
+  fixe (`FIT_CONTENT` : hyperviseur, compteurs, onduleur, réseau, stockage, météo, lecture) ne défilent pas : en édition, chacune mesure la
   hauteur où son contenu tient, n'en descend plus, et grandit d'elle-même si elle déborde et que la place le permet. Les
   cartes faites d'une liste (services, alertes…) défilent par nature. Réglage `smallCards` : les minimums fixes d'avant.
+  Un élément `data-stretch` (courbe de l'onduleur, listes de la lecture) compte comme place libre jusqu'à sa hauteur
+  minimale. À faire : un moyen de vérifier les minimums de largeur et de hauteur de toutes les cartes, présentes et à
+  venir (par exemple un test dans le navigateur qui réduit chacune, données factices, et signale ce qui déborde, se coupe
+  ou passe à la ligne) : le défaut revient souvent (onduleur bloqué à 16 cases, compteurs à 28 de large).
 - **Plateau** — La disposition : la surface de l'écran découpée en cases de 1,5 rem (`src/lib/widgets/plateau.js`), un
   écran plus grand en compte plus, aucune taille d'écran n'est imposée. Chaque carte occupe un rectangle de cases
   (`plateau: { cols, rows, guides }`, `x, y, w, h` sur chaque carte). En édition : déplacer, tirer les quatre bords et les quatre coins, ajouter,
@@ -300,7 +304,8 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
      (`starterYaml`, pas l'exemple, dont les sources factices s'afficheraient en rouge) ; une ligne de démarrage
      (version de `package.json`, commit passé à l'image par `PREEMDESK_COMMIT`, config lue, nombre de sources).
      Fait aussi : image amd64 et arm64 (le build en JavaScript tourne sans émulation, `$BUILDPLATFORM`) ; un tag
-     `v0.2.0` publie `0.2.0` et `0.2`, `latest` suit main ; `CHANGELOG.md`. Publier une version : `npm version
+     `v0.2.0` publie `0.2.0` et `0.2` en amd64 et arm64, `latest` suit main en amd64 seul (l'émulation arm64 à chaque
+     version, pas à chaque push) ; `CHANGELOG.md`. Publier une version : `npm version
      minor` (ou `patch`), compléter le journal, `git push --follow-tags`. Reste : une licence avant d'ouvrir le dépôt
      (privé à ce jour ; AGPL-3.0 conseillée, ou MIT).
   9. **Consommation.** Mesuré en prod le 17 nov. (`/proc/net/dev` du conteneur, 2 min, 15 sources) : 0,66 Mo/min
