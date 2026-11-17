@@ -113,6 +113,9 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'auth.header':
 		'L’en-tête où un proxy d’authentification transmet la personne connectée : Cf-Access-Authenticated-User-Email (Cloudflare Access), Remote-User (Authelia), X-authentik-username (Authentik). Cru seulement d’un proxy déclaré dans zones.proxies : n’importe qui peut écrire cet en-tête lui-même. Absent : seul le mot de passe ouvre.',
 
+	notify:
+		'Où partent les alertes, même sans page ouverte : une liste de destinations. kind : discord (url du webhook du salon), telegram (token du bot, chat : l’identifiant de la conversation), ntfy (url du sujet, token facultatif), gotify (url du serveur, token de l’application), webhook (url : un POST JSON). min : warning (défaut, tout ce que montre la carte Alertes) ou critical. name : son nom dans le journal. Une alerte qui naît, s’aggrave ou se rétablit part une fois ; plusieurs à la fois partent ensemble. Les secrets dans .env : url: "${DISCORD_WEBHOOK}". Réglages › API ET SERVICES envoie un essai.',
+
 	services: 'La carte Services : des sections, chacune avec ses services.',
 	'services.*.group': 'Nom de la section.',
 	'services.*.items': 'Les services de la section.',

@@ -7,6 +7,8 @@
 
 Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 
+- **Notifications.** Les alertes partent vers Discord, Telegram, ntfy, Gotify ou un webhook, même sans page ouverte ;
+  RÉGLAGES › API ET SERVICES envoie un essai (voir [Notifications](#notifications)).
 - **Accès à la page.** Un mot de passe pour toute la page, l'en-tête d'un proxy d'authentification (Cloudflare Access,
   Authelia), ou les deux ; l'extérieur seulement, ou tout le monde (voir [Accès à la page](#accès-à-la-page)). Après
   la connexion, on revient sur la page demandée, desk compris.
@@ -129,6 +131,33 @@ pas.
 | `NODE_EXTRA_CA_CERTS=/data/ca.pem` | Une autorité de certification à soi : le serveur la reconnaît alors, comme ton navigateur, et ses services s'ouvrent dans la page. |
 | `PREEMDESK_CSP=off` | Retire la CSP des pages, si ton proxy y injecte des scripts qu'elle bloque (voir [CSP](#csp--ce-que-la-page-peut-charger)). |
 | `TZ=Europe/Paris` | Le fuseau des journaux du conteneur (`docker logs`). La page n'en dépend pas : elle affiche chaque heure dans le fuseau du navigateur. |
+
+## Notifications
+
+Une veille de fond relève les alertes toutes les minutes, page ouverte ou non, et envoie ce qui a changé : une alerte
+qui naît, qui s'aggrave (d'alerte à critique) ou qui se rétablit (« rétabli après 12 min »). Elle reprend les règles de
+la carte Alertes : gravités, une panne une alerte, et un service qui clignote ne part qu'une fois confirmé. Plusieurs
+changements à la fois partent dans un seul message. Ce qui est parti est retenu dans `notify-state.json`, à côté de la
+config : un redémarrage ne renvoie pas les alertes en cours.
+
+```yaml
+notify:
+  - { kind: discord, url: "${DISCORD_WEBHOOK}" }
+  - { kind: telegram, token: "${TELEGRAM_TOKEN}", chat: "123456789", min: critical }
+```
+
+| `kind` | Ce qu'il faut |
+|---|---|
+| `discord` | `url` : le webhook d'un salon (paramètres du salon › Intégrations › Webhooks). Chaque alerte en carte colorée. |
+| `telegram` | `token` : celui d'un bot (@BotFather) ; `chat` : l'identifiant de la conversation. |
+| `ntfy` | `url` : le sujet (`https://ntfy.sh/mon-sujet`, ou ton serveur) ; `token` facultatif. |
+| `gotify` | `url` : le serveur ; `token` : celui de l'application. |
+| `webhook` | `url` : un POST JSON (`opened`, `resolved`, `text`), pour n8n ou Home Assistant. |
+
+`min: critical` ne garde que les alertes critiques (par défaut : toutes). Les adresses de webhook et les jetons sont
+des secrets : dans `.env`, référencés par `${…}`. RÉGLAGES › API ET SERVICES liste les destinations, sans leur adresse,
+avec un bouton ENVOYER UN ESSAI ; le journal (TERMINAL) note chaque envoi et chaque échec. Les messages passent par le
+service choisi : ils ne contiennent que des noms, des valeurs et des liens, jamais de clé.
 
 ## Accès à la page
 

@@ -326,6 +326,12 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   `zones.proxies`, ou les deux ; `auth.zones` : l'extérieur seulement (défaut) ou tout le monde. Pas de comptes. Garde
   dans `hooks.server.js` (`pageAuth`, `src/lib/auth/page-auth.js`), écran `/login`, `/api/auth`. Le WebSocket du
   terminal ne passe pas par la garde : il garde son propre mot de passe.
+- **Notifications sortantes** (faites) — Une veille de fond (`src/lib/notify/notify.server.js`, lancée par `init`)
+  relève `fetchWidget('alerts')` chaque minute, donc avec le cache et le filtre anti-clignotement de la carte, et envoie
+  ce qui naît, s'aggrave ou se rétablit (`notifyChanges`) : Discord, Telegram, ntfy, Gotify, webhook (`notifyRequest`,
+  pur et testé). Données factices ou relevé tombé : rien ne part. Mémoire dans `notify-state.json`. `notify:` dans le
+  YAML, `min` par destination ; essai depuis `/settings` (`/api/settings/notify`). À venir sur cette veille : rappel
+  d'une alerte qui dure, heures calmes, sourdine pendant une maintenance, destinations ajoutées depuis l'interface.
 - **Avant P5** — Audit de rapidité et de consommation (CPU, mémoire, réseau), desktop et mobile,
   y compris sur petite machine (type Raspberry Pi), serveur comme navigateur. Mode léger
   dans les réglages (`lightMode`), qui retire ce qui consomme le plus (fonds animés, halos, glitchs) : le mouvement s'arrête,
@@ -386,8 +392,6 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   périodique, ou une veille programmée.
 - **Docker sans Portainer** — Découverte par le socket Docker (ou un proxy de socket en lecture seule) et des étiquettes
   sur les conteneurs, comme Homepage : moins de config.
-- **Notifications sortantes** — Les alertes vers ntfy, Gotify, Discord ou un webhook : le moteur existe, il manque la
-  sortie, qui sert quand on ne regarde pas le dashboard.
 - **Flux, sens des liens** — Deux points laissés en l'état (nov. 2026). Le stockage : un montage ou un partage non
   mesuré porte une particule neutre dans le sens déclaré (de Plex vers Unraid), alors qu'il lit autant qu'il écrit ;
   à reprendre avec la mesure de NFS par Node Exporter (`--collector.mountstats`), qui donnera l'aller et le retour,

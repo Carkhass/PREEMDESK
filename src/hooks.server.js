@@ -18,6 +18,7 @@ import {
 import { FRAME_ONLY, completeCsp } from '#lib/csp.js';
 import { frameOrigins } from '#lib/frame.js';
 import { untrustedOrigins } from '#lib/frame.server.js';
+import { startNotify } from '#lib/notify/notify.server.js';
 import { startHistory } from '#lib/providers/index.server.js';
 import { handleUpgrade } from '#lib/terminal/socket.server.js';
 import { PREVIEW_COOKIE, allowedIn, visitZone, visitorKey } from '#lib/zones.server.js';
@@ -60,6 +61,7 @@ export async function init() {
 	}
 	try {
 		startHistory();
+		startNotify();
 	} catch (error) {
 		console.error(
 			`[preemdesk] historique : ${error instanceof Error ? error.message : String(error)}`

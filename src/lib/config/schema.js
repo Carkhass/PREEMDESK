@@ -77,6 +77,35 @@ const AddressRange = v.pipe(
 	v.string(),
 	v.check((text) => parseRange(text) !== null, 'attendu une adresse ou une plage, ex. 192.168.1.0/24')
 );
+/** Une adresse http(s), après interpolation de `${VAR}`. */
+const NotifyUrl = v.pipe(v.string(), v.regex(/^https?:\/\/\S+$/, 'une adresse http:// ou https://'));
+const NotifyCommon = {
+	min: v.optional(v.picklist(['warning', 'critical'])),
+	name: v.optional(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(40)))
+};
+const NotifyDestination = v.variant('kind', [
+	v.object({ kind: v.literal('discord'), url: NotifyUrl, ...NotifyCommon }),
+	v.object({ kind: v.literal('webhook'), url: NotifyUrl, ...NotifyCommon }),
+	v.object({
+		kind: v.literal('ntfy'),
+		url: NotifyUrl,
+		token: v.optional(v.pipe(v.string(), v.nonEmpty())),
+		...NotifyCommon
+	}),
+	v.object({
+		kind: v.literal('gotify'),
+		url: NotifyUrl,
+		token: v.pipe(v.string(), v.nonEmpty()),
+		...NotifyCommon
+	}),
+	v.object({
+		kind: v.literal('telegram'),
+		token: v.pipe(v.string(), v.regex(/^\d+:[\w-]+$/, 'un jeton de bot : 123456:ABC…')),
+		chat: v.union([v.pipe(v.string(), v.nonEmpty()), v.number()]),
+		...NotifyCommon
+	})
+]);
+
 const Service = v.object({
 	name: v.pipe(v.string(), v.nonEmpty()),
 	mono: v.optional(v.string()),
@@ -294,6 +323,8 @@ export const ConfigSchema = v.object({
 	appearance: v.optional(Appearance, {}),
 	// Les notes : un dossier de fichiers Markdown, à côté de la config ou ailleurs (un coffre Obsidian).
 	notes: v.optional(v.object({ dir: v.optional(v.pipe(v.string(), v.nonEmpty())) })),
+	// Où partent les alertes (src/lib/notify) : une destination par service, les secrets dans `.env`.
+	notify: v.optional(v.pipe(v.array(NotifyDestination), v.maxLength(10))),
 	// Seuils des alertes, communs à toutes les cartes. Les options d'une carte `alerts` restent lues en repli.
 	alerts: v.optional(
 		v.pipe(

@@ -57,6 +57,28 @@
 			?.scrollIntoView({ block: 'center' });
 	}
 
+	/** La destination en cours d'essai, et le résultat de chacune. */
+	let testing = $state(/** @type {number | null} */ (null));
+	let notifyResults = $state(/** @type {Record<number, { ok: boolean, message: string }>} */ ({}));
+
+	/** @param {number} index */
+	async function testNotify(index) {
+		testing = index;
+		const response = await fetch('/api/settings/notify', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ index })
+		}).catch(() => null);
+		const result = await response?.json().catch(() => null);
+		notifyResults = {
+			...notifyResults,
+			[index]: result?.message
+				? { ok: !!result.ok, message: result.message }
+				: { ok: false, message: 'Essai impossible.' }
+		};
+		testing = null;
+	}
+
 	let password = $state('');
 	let loginMessage = $state('');
 	let busy = $state(false);
@@ -308,6 +330,45 @@
 				{#if !sourceGroups.length}
 					<p class="text">Aucune API connectée pour l'instant.</p>
 				{/if}
+				<!-- Où partent les alertes : déclarées dans le YAML (notify), essayées d'ici. -->
+				<div class="grid">
+					<Panel tag="NOTIFICATIONS">
+						{#if data.notify?.length}
+							<ul class="rows">
+								{#each data.notify as destination (destination.index)}
+									{@const result = notifyResults[destination.index]}
+									<li class="notify-row">
+										<span class="row-name">{destination.label}</span>
+										<span class="row-note font-mono"
+											>{destination.kind} · {destination.min === 'critical'
+												? 'alertes critiques'
+												: 'toutes les alertes'}</span
+										>
+										<div class="cw-chain">
+											<button
+												type="button"
+												class="cmd cw-chain-item"
+												disabled={testing !== null}
+												onclick={() => testNotify(destination.index)}
+												>{testing === destination.index ? 'ENVOI…' : 'ENVOYER UN ESSAI'}</button
+											>
+										</div>
+										{#if result}
+											<p class="notify-result font-mono" class:failed={!result.ok} role="status">
+												{result.message}
+											</p>
+										{/if}
+									</li>
+								{/each}
+							</ul>
+						{:else}
+							<p class="text">
+								Aucune destination. Les alertes partent vers Discord, Telegram, ntfy, Gotify ou un
+								webhook une fois déclarées sous <code>notify:</code> dans le YAML (onglet YAML).
+							</p>
+						{/if}
+					</Panel>
+				</div>
 			{:else if tab === 'services'}
 				<p class="intro">
 					Les services de la carte Services. Chacun est surveillé à son adresse, sauf indication
@@ -414,6 +475,25 @@
 	}
 	.new {
 		width: min(40rem, 100%);
+	}
+	.notify-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem 0.8rem;
+		padding: 0.4rem 0;
+	}
+	.notify-row .row-note {
+		flex: 1 1 8rem;
+	}
+	.notify-result {
+		flex-basis: 100%;
+		margin: 0;
+		color: var(--color-green);
+		font-size: 0.72rem;
+	}
+	.notify-result.failed {
+		color: var(--color-red);
 	}
 	.narrow {
 		width: min(26rem, 100%);

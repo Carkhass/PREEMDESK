@@ -1,5 +1,6 @@
 import { hasSession } from '#lib/auth/guard.server.js';
 import { canEditConfig, getConfig, readPassword, readSettings } from '#lib/config/load.server.js';
+import { destinationLabel } from '#lib/notify/notify.js';
 import { appliedAppearance, DEFAULTS } from '#lib/theme/appearance.js';
 
 /**
@@ -19,5 +20,18 @@ export function load({ cookies, setHeaders, locals }) {
 	if (!canEditConfig()) return { ...base, state: /** @type {const} */ ('readonly') };
 	if (!readPassword()) return { ...base, state: /** @type {const} */ ('unset') };
 	if (!hasSession(cookies)) return { ...base, state: /** @type {const} */ ('login') };
-	return { ...base, state: /** @type {const} */ ('open'), ...readSettings() };
+	return {
+		...base,
+		state: /** @type {const} */ ('open'),
+		...readSettings(),
+		// Les destinations des notifications : leur nom, leur service et leur gravité, jamais leur adresse.
+		notify: (config.notify ?? []).map(
+			(/** @type {any} */ destination, /** @type {number} */ index) => ({
+				index,
+				label: destinationLabel(destination, index),
+				kind: String(destination.kind),
+				min: destination.min === 'critical' ? 'critical' : 'warning'
+			})
+		)
+	};
 }
