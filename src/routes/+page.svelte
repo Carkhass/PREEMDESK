@@ -53,6 +53,7 @@
 	import { filterServices, sortServices } from '#lib/widgets/services/filter.js';
 	import Ticker from '#lib/widgets/ticker/Component.svelte';
 	import { createNodePick } from '#lib/fx/node-pick.js';
+	import { postEdits as sendEdits } from '#lib/ui/post-edits.js';
 
 	const CONFIG_CHECK_MS = 5000;
 	const MAX_STREAM_LINES = 200;
@@ -1733,28 +1734,10 @@
 	);
 
 	/**
-	 * Envoie des modifications au serveur. Il refuse si le fichier a changé depuis le chargement.
+	 * Envoie des modifications au serveur, à la révision lue par la page.
 	 * @param {Record<string, unknown>} edits
-	 * @returns {Promise<string | null>} Le message d'erreur, ou rien si c'est écrit.
 	 */
-	async function postEdits(edits) {
-		const response = await fetch('/api/config', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ revision: data.configRevision, ...edits })
-		}).catch(() => null);
-		if (!response) return 'Serveur injoignable : rien n’a été écrit.';
-		if (response.ok) return null;
-		if (response.status === 409) {
-			const refused = await response.json().catch(() => null);
-			return (
-				refused?.message ??
-				'Le fichier a changé entre-temps : recharge la page pour repartir de sa version.'
-			);
-		}
-		if (response.status === 422) return 'Le fichier obtenu serait invalide : rien n’a été écrit.';
-		return `Écriture refusée (${response.status}) : rien n’a été écrit.`;
-	}
+	const postEdits = (edits) => sendEdits(data.configRevision, edits);
 
 	/** La carte dont la source s'écrit, et les refus par carte. */
 	let sourceBusy = $state('');
@@ -1809,58 +1792,19 @@
 	}
 
 	/**
-	 * Écrit les caméras d'une carte Caméras. Rend le refus du serveur, ou une chaîne vide.
+	 * Écrit un choix fait depuis une carte du desk affiché (ses caméras, ses machines, ses vues), pour
+	 * cette carte seule. Rend le refus du serveur, ou une chaîne vide.
 	 * @param {any} slot
-	 * @param {string[]} cams
+	 * @param {'cardCams' | 'cardMachines' | 'cardViews'} edit
+	 * @param {Record<string, unknown>} values
 	 */
-	async function chooseCams(slot, cams) {
+	async function writeCard(slot, edit, values) {
 		const error = await postEdits({
-			cardCams: {
+			[edit]: {
 				desk: currentId,
 				layout: 'desktop',
 				index: slot.index,
-				cams,
-				screen: deskViews[current]?.variant || undefined
-			}
-		});
-		if (error) return error;
-		await invalidateAll();
-		return '';
-	}
-
-	/**
-	 * Écrit les machines d'une carte Ressources. Rend le refus du serveur, ou une chaîne vide.
-	 * @param {any} slot
-	 * @param {string[]} machines
-	 */
-	async function chooseMachines(slot, machines) {
-		const error = await postEdits({
-			cardMachines: {
-				desk: currentId,
-				layout: 'desktop',
-				index: slot.index,
-				machines,
-				screen: deskViews[current]?.variant || undefined
-			}
-		});
-		if (error) return error;
-		await invalidateAll();
-		return '';
-	}
-
-	/**
-	 * Écrit une vue d'une carte Hyperviseur, choisie dans sa roue crantée. Rend le refus du serveur, ou une
-	 * chaîne vide.
-	 * @param {any} slot
-	 * @param {Record<string, string | boolean>} views
-	 */
-	async function chooseViews(slot, views) {
-		const error = await postEdits({
-			cardViews: {
-				desk: currentId,
-				layout: 'desktop',
-				index: slot.index,
-				views,
+				...values,
 				screen: deskViews[current]?.variant || undefined
 			}
 		});
@@ -2072,13 +2016,14 @@
 					searching={!!query.trim()}
 					tabs={slot.type === 'services' ? servicesControls : undefined}
 					oncams={slot.type === 'cameras' && active && data.edit.enabled && !editing
-						? (/** @type {string[]} */ cams) => chooseCams(slot, cams)
+						? (/** @type {string[]} */ cams) => writeCard(slot, 'cardCams', { cams })
 						: undefined}
 					onmachines={slot.type === 'traffic' && active && data.edit.enabled && !editing
-						? (/** @type {string[]} */ machines) => chooseMachines(slot, machines)
+						? (/** @type {string[]} */ machines) => writeCard(slot, 'cardMachines', { machines })
 						: undefined}
 					onviews={slot.type === 'node' && active && data.edit.enabled && !editing
-						? (/** @type {Record<string, string | boolean>} */ views) => chooseViews(slot, views)
+						? (/** @type {Record<string, string | boolean>} */ views) =>
+								writeCard(slot, 'cardViews', { views })
 						: undefined}
 				/>
 			</CardSource>

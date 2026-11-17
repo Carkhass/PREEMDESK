@@ -542,3 +542,36 @@ test('un service muet est réessayé une fois avant de passer au rouge', async (
 	);
 	assert.equal((await down()).services[0].state, 'off');
 });
+
+test('écriture du YAML depuis la page : chaque refus du serveur se dit en clair', async () => {
+	const { postEdits } = await import('#lib/ui/post-edits.js');
+	/** @param {number} status @param {unknown} [body] */
+	const reply = (status, body) =>
+		/** @type {typeof fetch} */ (
+			async () => /** @type {any} */ ({ ok: status < 300, status, json: async () => body })
+		);
+	assert.equal(await postEdits(3, {}, reply(200)), null);
+	assert.match(
+		(await postEdits(3, {}, reply(409, { message: 'Carte déplacée.' }))) ?? '',
+		/Carte déplacée/
+	);
+	assert.match((await postEdits(3, {}, reply(409))) ?? '', /recharge la page/);
+	assert.match((await postEdits(3, {}, reply(422))) ?? '', /invalide/);
+	assert.match((await postEdits(3, {}, reply(500))) ?? '', /refusée \(500\)/);
+	const down = /** @type {typeof fetch} */ (() => Promise.reject(new Error('réseau')));
+	assert.match((await postEdits(3, {}, down)) ?? '', /injoignable/);
+	// La révision lue par la page part avec les modifications.
+	/** @type {any} */
+	let sent;
+	await postEdits(
+		7,
+		{ appearance: { theme: 'rose' } },
+		/** @type {any} */ (
+			async (/** @type {unknown} */ _, /** @type {any} */ init) => {
+				sent = JSON.parse(init.body);
+				return { ok: true, status: 200 };
+			}
+		)
+	);
+	assert.deepEqual(sent, { revision: 7, appearance: { theme: 'rose' } });
+});
