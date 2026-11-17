@@ -90,6 +90,10 @@ L'image ne contient rien de propre à une installation. Tout vit dans le dossier
 
 Le dossier doit être inscriptible par l'utilisateur 1000 du conteneur : `chown -R 1000:1000 data`.
 
+L'image existe pour amd64 et arm64 (Raspberry Pi 4 et 5, en 64 bits), sous trois noms : `latest`, le dernier état
+de la branche principale ; `0.2.3`, une version précise ; `0.2`, la dernière correction de cette version. `latest` suit
+tout ; `0.2` ne prend que les corrections. Ce qui change d'une version à l'autre est dans `CHANGELOG.md`.
+
 Au démarrage, le journal du conteneur dit la version et le commit qui tournent, la config lue et son nombre de
 sources : la première ligne à regarder après une mise à jour.
 

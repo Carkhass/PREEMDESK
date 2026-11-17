@@ -1,0 +1,22 @@
+# Journal des changements
+
+Les versions suivent [SemVer](https://semver.org/lang/fr/) : avant 1.0, une version mineure peut changer le YAML,
+toujours relu sans perte (l'ancien format se convertit au premier enregistrement).
+
+## 0.2.0 — 17 novembre 2026
+
+Première version numérotée : tout ce qui a été construit depuis le 3 novembre.
+
+- Plateau en cases, mode édition, dispositions par taille d'écran, en-tête en haut ou en bas.
+- Sources Proxmox, Unraid, *arr, Tautulli, Jellyfin, Frigate, qBittorrent, AdGuard, Pi-hole, Cloudflare, Caddy,
+  Portainer, NUT, Node Exporter, Open-Meteo ; plusieurs sources du même service.
+- Cartes : hyperviseur et ses vues, invités, stockage, services en matrice, ressources, flux, topologie, lecture en
+  cours, caméras, terminal et shell, alertes, réseau, calendrier, sorties, téléchargements, notes, onduleur, météo,
+  liens, onglets.
+- Réglages des sources et du YAML depuis l'interface, zones (réseau local ou extérieur), authentification de la page,
+  notifications sortantes (Discord, Telegram, ntfy, Gotify, webhook).
+- Image Docker amd64 et arm64.
+
+## 0.1.0
+
+Version de départ, jamais publiée.

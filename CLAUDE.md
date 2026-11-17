@@ -299,8 +299,10 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
      `docs/Design/`, `config/*.bak-*` ignorés ; `preemdesk.yaml` absent, le premier lancement écrit la démo
      (`starterYaml`, pas l'exemple, dont les sources factices s'afficheraient en rouge) ; une ligne de démarrage
      (version de `package.json`, commit passé à l'image par `PREEMDESK_COMMIT`, config lue, nombre de sources).
-     Reste : une licence avant d'ouvrir le dépôt (privé à ce jour ; AGPL-3.0 conseillée, ou MIT) ; image arm64,
-     versions numérotées et journal des changements, avant la publication.
+     Fait aussi : image amd64 et arm64 (le build en JavaScript tourne sans émulation, `$BUILDPLATFORM`) ; un tag
+     `v0.2.0` publie `0.2.0` et `0.2`, `latest` suit main ; `CHANGELOG.md`. Publier une version : `npm version
+     minor` (ou `patch`), compléter le journal, `git push --follow-tags`. Reste : une licence avant d'ouvrir le dépôt
+     (privé à ce jour ; AGPL-3.0 conseillée, ou MIT).
   9. **Consommation.** Mesuré en prod le 17 nov. (`/proc/net/dev` du conteneur, 2 min, 15 sources) : 0,66 Mo/min
      reçus (22 Mo/min à l'audit), 90 Ko/min émis, 0,5 % de CPU, 47 Mo de mémoire. Fait : image de caméra trois fois
      plus espacée en mode léger (`LIGHT_CAMERA_FACTOR`) ; `.env` relu seulement s'il a changé (date et taille) ;

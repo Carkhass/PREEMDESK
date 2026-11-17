@@ -1,5 +1,6 @@
 # Construit l'application, puis ne garde que ce qu'il faut pour la faire tourner.
-FROM node:22-alpine AS build
+# Le build ne produit que du JavaScript : il tourne sur la machine qui construit, sans émulation pour arm64.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
