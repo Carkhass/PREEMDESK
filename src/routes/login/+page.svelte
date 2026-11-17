@@ -74,14 +74,14 @@
 <style>
 	/*
 	 * L'image d'accueil de Preemdesk, le logo en haut, la grille en bas : la carte se pose sur la grille,
-	 * sous l'horizon (62 % de l'image). Le fond garde la couleur des coins de l'image, là où elle s'arrête.
+	 * sous l'horizon (63 % de l'image), loin de la phrase (46 %). Le fond garde la couleur des coins de l'image, là où elle s'arrête.
 	 */
 	/* La place au-dessus de la carte est un espacement de la page : une marge de la carte la ferait descendre. */
 	.page {
 		position: relative;
 		min-height: 100dvh;
 		padding: max(66dvh, 18rem) 0 2rem;
-		background: #04020c url('/login.webp') center top / cover no-repeat;
+		background: #04030a url('/login.webp') center top / cover no-repeat;
 	}
 	.narrow {
 		position: relative;
@@ -95,7 +95,7 @@
 	/* Plus haut que large (téléphone en portrait) : l'image entière en haut, la carte dessous, sans recadrer le logo. */
 	@media (max-aspect-ratio: 4/3) {
 		.page {
-			padding-top: calc(56.25vw + 1.5rem);
+			padding-top: calc(55.8vw + 1.5rem);
 			background-size: 100% auto;
 		}
 	}
