@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { containerOfUrl, dockerHostIp, hostOfUrl, placeResolver } from '#lib/providers/places.js';
 import { groupByManager } from '#lib/providers/managers.js';
 import { discoverGraph } from '#lib/providers/graph.js';
-import { machinesOf } from '#lib/terminal/machines.js';
+import { machinesOf, promptHost } from '#lib/terminal/machines.js';
 
 const containers = [
 	{ name: 'seerr', state: 'running' },
@@ -148,4 +148,14 @@ test('terminal : Portainer joint par son nom de conteneur désigne l’hôte Doc
 		),
 		['ssh root@10.0.0.20']
 	);
+});
+
+test('invite du journal : le nœud Proxmox, quel que soit le nom de la source, sinon le titre', () => {
+	assert.equal(
+		promptHost({ providers: { 'pve-garage': { kind: 'proxmox', node: 'pve-dell' } } }),
+		'pve-dell'
+	);
+	assert.equal(promptHost({ title: 'MY//HOMELAB', providers: { unraid: {} } }), 'my-homelab');
+	assert.equal(promptHost({ title: 'Ça déménage !' }), 'ca-demenage');
+	assert.equal(promptHost({}), 'homelab');
 });

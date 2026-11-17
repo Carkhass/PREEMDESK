@@ -11,7 +11,7 @@
 		sourceChoices,
 		typeOfKey
 	} from '#lib/config/instances.js';
-	import { elapsedLabel, isFrozen } from '#lib/freshness.js';
+	import { elapsedLabel, isFrozen, staleKeys, updatedAtOf } from '#lib/freshness.js';
 	import { applySearch } from '#lib/fx/search.js';
 	import { createMockLive } from '#lib/live.svelte.js';
 	import { appliedAppearance, cardVars, paceVars } from '#lib/theme/appearance.js';
@@ -140,10 +140,8 @@
 	 */
 	function frozenFor(type) {
 		if (!watching || now < settlingUntil) return null;
-		const latest = fresh[type];
-		const widget = latest ?? data.widgets[type];
-		if (!widget?.data || typeof widget.age !== 'number') return null;
-		const updatedAt = (latest ? latest.receivedAt : loadedAt) - widget.age;
+		const updatedAt = updatedAtOf(fresh[type], data.widgets[type], loadedAt);
+		if (updatedAt === null) return null;
 		return isFrozen(updatedAt, refreshOf(type), now) ? elapsedLabel(now - updatedAt) : null;
 	}
 
@@ -177,11 +175,13 @@
 		const keys = watched.split(',').filter((key) => refreshOf(key));
 		const timers = keys.map((key) => setInterval(() => poll(key), Number(refreshOf(key)) * 1000));
 		untrack(() => {
-			const stale = keys.filter(
-				(key) =>
-					// Le premier rendu ne l'a pas attendue : on la demande tout de suite.
-					(!fresh[key] && data.widgets[key]?.status === 'loading') ||
-					Date.now() - (fresh[key]?.receivedAt ?? loadedAt) > Number(refreshOf(key)) * 1000
+			const stale = staleKeys(
+				keys,
+				fresh,
+				data.widgets,
+				(key) => Number(refreshOf(key)),
+				loadedAt,
+				Date.now()
 			);
 			if (!stale.length) return;
 			settlingUntil = Date.now() + SETTLE_MS;

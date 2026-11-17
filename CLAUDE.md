@@ -312,9 +312,12 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
       carte ») porte une zone de 44 px, comme les titres-liens et les flèches ↗ ; les boutons AJOUTER se nomment
       « Ajouter Onduleur » (le champ de l'en-tête l'était déjà) ; bibliothèque ouverte, le desk se réduit à sa gauche
       (`fitSheet`, `aside`), sans descendre sous 70 % (`ASIDE_MIN_SCALE`) : au-delà, elle en couvre un bord.
-  12. **Code.** Découper `+page.svelte` (2 477 lignes ; polling et fraîcheur en module testable sans navigateur),
-      `Header.svelte`, la carte Services et `tests/logic.test.js` par domaine ; types tirés du schéma valibot
-      (`v.InferOutput`) contre les 168 `any` ; invite `preemdesk@homelab` en dur sans Proxmox.
+  12. **Code.** Fait : l'invite du journal suit le nœud de la première source Proxmox, quel que soit son nom, sinon
+      le titre (`promptHost`) ; l'âge d'une donnée et les cartes à redemander sortent de la page (`updatedAtOf`,
+      `staleKeys` dans `freshness.js`), testés dans `tests/freshness.test.js`, premier fichier découpé de
+      `logic.test.js`. Reste : découper `+page.svelte` (2 637 lignes : mode édition, plateau, desks),
+      `Header.svelte` (1 144), la carte Services (1 051) et `tests/logic.test.js` (5 250) par domaine ; types tirés
+      du schéma valibot (`v.InferOutput`) contre les ~390 `any`.
 - **Avant P5** — Audit de rapidité et de consommation (CPU, mémoire, réseau), desktop et mobile,
   y compris sur petite machine (type Raspberry Pi), serveur comme navigateur. Mode léger
   dans les réglages (`lightMode`), qui retire ce qui consomme le plus (fonds animés, halos, glitchs) : le mouvement s'arrête,

@@ -60,3 +60,22 @@ export function machinesOf(providers, { dockerHost = '' } = {}) {
 		return [{ name: label, role, command: `ssh root@${host}` }];
 	});
 }
+
+/**
+ * Le nom de l'invite du journal (`preemdesk@…`) : le nœud de la première source Proxmox, quel que soit
+ * son nom ; sans Proxmox, le titre du tableau de bord en minuscules (`MY//HOMELAB` → `my-homelab`).
+ * @param {any} config
+ */
+export function promptHost(config) {
+	const node = providerInstances(config.providers).find(
+		(source) => source.kind === 'proxmox' && source.config.node
+	)?.config.node;
+	if (node) return String(node);
+	const title = String(config.title ?? '')
+		.toLowerCase()
+		.normalize('NFD')
+		.replace(/[̀-ͯ]/g, '')
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-|-$/g, '');
+	return title || 'homelab';
+}

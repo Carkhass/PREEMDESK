@@ -36,3 +36,39 @@ export function elapsedLabel(ms) {
 	if (seconds < 86400) return `${Math.floor(seconds / 3600)} h`;
 	return `${Math.floor(seconds / 86400)} j`;
 }
+
+/**
+ * @typedef {{ data?: unknown, age?: number, status?: string }} Served Une carte telle que le serveur la rend :
+ *   `age`, l'âge de sa donnée au moment de la réponse.
+ */
+
+/**
+ * L'instant, dans le temps du navigateur, où la donnée d'une carte a été relevée : son dernier relevé
+ * s'il y en a un, sinon celle du rendu de la page. `null` sans donnée ni âge.
+ * @param {(Served & { receivedAt: number }) | undefined} latest
+ * @param {Served | undefined} initial
+ * @param {number} loadedAt L'instant du rendu de la page.
+ */
+export function updatedAtOf(latest, initial, loadedAt) {
+	const widget = latest ?? initial;
+	if (!widget?.data || typeof widget.age !== 'number') return null;
+	return (latest ? latest.receivedAt : loadedAt) - widget.age;
+}
+
+/**
+ * Les cartes à redemander tout de suite : jamais reçues alors que le premier rendu ne les a pas
+ * attendues, ou plus vieilles que leur rythme (un desk qui revient, un onglet qui se réveille).
+ * @param {string[]} keys
+ * @param {Record<string, { receivedAt: number }>} fresh Les derniers relevés, par carte.
+ * @param {Record<string, Served>} initial Les cartes du rendu de la page.
+ * @param {(key: string) => number} refreshOf Le rythme d'une carte, en secondes.
+ * @param {number} loadedAt
+ * @param {number} now
+ */
+export function staleKeys(keys, fresh, initial, refreshOf, loadedAt, now) {
+	return keys.filter(
+		(key) =>
+			(!fresh[key] && initial[key]?.status === 'loading') ||
+			now - (fresh[key]?.receivedAt ?? loadedAt) > refreshOf(key) * 1000
+	);
+}

@@ -188,7 +188,6 @@ import {
 	thickness,
 	traceLinks
 } from '#lib/widgets/flow/route.js';
-import { canServe, elapsedLabel, isFrozen } from '#lib/freshness.js';
 import { normalize } from '#lib/fx/search.js';
 import {
 	filterServices,
@@ -1868,27 +1867,6 @@ test('Plex : une affiche est annoncée seulement si la session en a une', () => 
 	assert.ok(!JSON.stringify(streams).includes('/library'));
 });
 
-test("une donnée n'est figée qu'après plusieurs relevés manqués", () => {
-	const now = 1000000;
-	// Rythme de 60 s : figé après 3 minutes.
-	assert.equal(isFrozen(now - 170000, 60, now), false);
-	assert.equal(isFrozen(now - 190000, 60, now), true);
-	// Rythme de 5 s : le plancher de 20 s s'applique.
-	assert.equal(isFrozen(now - 19000, 5, now), false);
-	assert.equal(isFrozen(now - 21000, 5, now), true);
-	// Sans date ni rythme (données factices, terminal) : jamais figé.
-	assert.equal(isFrozen(undefined, 60, now), false);
-	assert.equal(isFrozen(now - 999999, undefined, now), false);
-});
-
-test('la durée écoulée se lit en clair', () => {
-	assert.equal(elapsedLabel(45000), '45 s');
-	assert.equal(elapsedLabel(240000), '4 min');
-	assert.equal(elapsedLabel(7200000), '2 h');
-	assert.equal(elapsedLabel(259200000), '3 j');
-	assert.equal(elapsedLabel(-5), '0 s');
-});
-
 test('gravité : défauts par source, tag de la config prioritaire, info jamais en alerte', () => {
 	assert.equal(severityOf('proxmox'), 'critical');
 	assert.equal(severityOf('qbittorrent'), 'warning');
@@ -2563,23 +2541,6 @@ test("palette des thèmes : lisible sur noir, séries distinctes, loin des coule
 			})
 		);
 	}
-});
-
-test('une valeur encore servie ne déclenche jamais NO SIGNAL, à aucun rythme', () => {
-	for (const refresh of [5, 10, 15, 30, 60, 300, 1800]) {
-		const now = 1_000_000_000;
-		for (let age = 0; age < refresh * 6000; age += 500) {
-			if (canServe(age, refresh)) {
-				assert.equal(
-					isFrozen(now - age, refresh, now),
-					false,
-					`rythme ${refresh} s, âge ${age} ms`
-				);
-			}
-		}
-	}
-	assert.equal(canServe(19000, 10), true);
-	assert.equal(canServe(20000, 10), false);
 });
 
 const EDITABLE = `# En-tête gardé

@@ -7,6 +7,7 @@ import {
 } from '#lib/config/instances.js';
 import { canEditConfig, getConfig } from '#lib/config/load.server.js';
 import { noteFilesOf } from '#lib/notes.js';
+import { promptHost } from '#lib/terminal/machines.js';
 import { notesDir, readNotes } from './notes.server.js';
 import { emptyEntry, readEntry, within } from './widget-cache.js';
 import {
@@ -634,8 +635,7 @@ function build(config, revision, providers, named) {
 		};
 		found.terminal = async () => {
 			await startEvents(collect, revision);
-			const name = providers.proxmox?.node ?? 'homelab';
-			return { host: `preemdesk@${name}`, lines: eventLines() };
+			return { host: `preemdesk@${promptHost(config)}`, lines: eventLines() };
 		};
 		found.ticker = async () => {
 			await startEvents(collect, revision);
