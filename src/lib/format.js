@@ -2,6 +2,20 @@
 export const NO_VALUE = '—';
 
 /**
+ * Le titre d'un épisode : « Série : Nom S03E12 », sans numéros « Série : Nom », sans nom « Série S03E12 ».
+ * @param {string} show
+ * @param {unknown} season
+ * @param {unknown} episode
+ * @param {string} [name]
+ */
+export function episodeTitle(show, season, episode, name) {
+	const known = (/** @type {unknown} */ n) => n != null && n !== '' && Number.isFinite(Number(n));
+	const pad = (/** @type {unknown} */ n) => String(n).padStart(2, '0');
+	const code = known(season) && known(episode) ? `S${pad(season)}E${pad(episode)}` : '';
+	return [name ? `${show} : ${name}` : show, code].filter(Boolean).join(' ');
+}
+
+/**
  * @param {unknown} value
  * @returns {value is number}
  */

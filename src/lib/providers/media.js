@@ -1,7 +1,8 @@
 import { openAddress } from '#lib/config/instances.js';
+import { episodeTitle } from '#lib/format.js';
 import { createJellyfin } from './jellyfin.js';
 
-const PLEX_LIST_LENGTH = 5;
+const PLEX_LIST_LENGTH = 20;
 const PLEX_EXTRAS_TTL_MS = 120000;
 const MONTHS = [
 	'jan',
@@ -114,6 +115,21 @@ function posterOf(session) {
 }
 
 /**
+ * Un titre de Tautulli : un épisode porte le nom de sa série, le sien et son code (S03E12).
+ * @param {any} item Une session de `get_activity` ou une ligne de `get_history`.
+ */
+function titleOf(item) {
+	if (item?.media_type === 'episode' && item.grandparent_title)
+		return episodeTitle(
+			item.grandparent_title,
+			item.parent_media_index,
+			item.media_index,
+			item.title
+		);
+	return item?.full_title ?? item?.title ?? '—';
+}
+
+/**
  * @param {any} activity `data` de Tautulli `get_activity`
  * @param {{ title: string, when: string, source: string }[]} [upcoming]
  * @param {any[]} [history] `data.data` de Tautulli `get_history`, le plus récent d'abord.
@@ -121,7 +137,7 @@ function posterOf(session) {
 export function mapPlex(activity, upcoming = [], history = []) {
 	const streams = (activity?.sessions ?? []).map((/** @type {any} */ session) => ({
 		id: String(session.session_key ?? session.session_id ?? session.full_title),
-		title: session.full_title ?? session.title ?? '—',
+		title: titleOf(session),
 		user: session.friendly_name ?? session.user ?? '—',
 		state: session.state ?? 'playing',
 		progress: Number(session.progress_percent) || 0,
@@ -144,7 +160,7 @@ export function mapPlex(activity, upcoming = [], history = []) {
 		idle: `idle · ${transcodes} transcodage${transcodes > 1 ? 's' : ''}`,
 		upcoming,
 		recent: history.map((item) => ({
-			title: item.full_title ?? item.title ?? '—',
+			title: titleOf(item),
 			user: item.friendly_name ?? item.user ?? '—',
 			// En secondes, ce que donne Tautulli : l'écart se calcule à l'affichage.
 			at: Number(item.stopped || item.date) || null,
@@ -153,12 +169,9 @@ export function mapPlex(activity, upcoming = [], history = []) {
 	};
 }
 
-/** Nom d'un lecteur dans l'étiquette de la carte. @type {Record<string, string>} */
-const PLAYER_LABELS = { tautulli: 'PLEX', jellyfin: 'JELLYFIN' };
-
 /**
  * Réunit ce que disent les lecteurs : flux côte à côte, derniers vus mêlés du plus récent au plus
- * ancien, débits additionnés. L'étiquette nomme le lecteur s'il est seul.
+ * ancien, débits additionnés.
  * @param {{ source: string, href?: string | null, streams: any[], recent?: any[], bandwidth?: { lan: number, wan: number } }[]} parts
  * @param {{ title: string, when: string, source: string }[]} upcoming
  * @param {number} length Nombre de derniers vus gardés.
@@ -175,7 +188,6 @@ export function mergeNowPlaying(parts, upcoming, length) {
 		source: sources.join(' · '),
 		// Chaque source et l'adresse de son interface : leurs noms sont des raccourcis.
 		origins: parts.map((part) => ({ name: part.source, href: part.href ?? null })),
-		label: sources.length === 1 ? (PLAYER_LABELS[sources[0]] ?? 'LECTURE') : 'LECTURE',
 		mixed: sources.length > 1,
 		streams,
 		bandwidth: {

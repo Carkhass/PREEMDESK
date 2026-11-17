@@ -4,6 +4,7 @@
  * les anciennes façons (`X-Emby-Token`, `?api_key=`), et celle-ci marche aussi avec les versions d'avant.
  */
 
+import { episodeTitle } from '#lib/format.js';
 import { DEFAULT_LAN, inRanges, parseAddress } from '#lib/zones.js';
 
 /** Une session sans activité depuis plus longtemps n'est plus un flux. */
@@ -19,12 +20,13 @@ export const jellyfinHeaders = (key) => ({
 });
 
 /**
- * Le titre d'un élément, à la manière de Tautulli : « Série - Épisode » ou le nom seul.
+ * Le titre d'un élément, à la manière de Tautulli : « Série : Épisode S01E03 » ou le nom seul.
  * @param {any} item
  */
 export function jellyfinTitle(item) {
 	if (!item) return '—';
-	if (item.Type === 'Episode' && item.SeriesName) return `${item.SeriesName} - ${item.Name}`;
+	if (item.Type === 'Episode' && item.SeriesName)
+		return episodeTitle(item.SeriesName, item.ParentIndexNumber, item.IndexNumber, item.Name);
 	if (item.Type === 'Audio' && item.AlbumArtist) return `${item.AlbumArtist} - ${item.Name}`;
 	return item.Name ?? '—';
 }

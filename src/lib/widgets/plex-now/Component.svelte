@@ -23,9 +23,9 @@
 	}
 </script>
 
-<!-- Un seul lecteur : son nom (PLEX, JELLYFIN). Plusieurs : LECTURE, et chaque ligne dit d'où elle vient. -->
+<!-- LECTURE, quel que soit le lecteur : ses sources se nomment à droite, et chaque ligne dit d'où elle vient. -->
 <Panel
-	tag="{data?.label ?? 'PLEX'} // {streams.length ? `${streams.length} FLUX` : 'NOW'}"
+	tag="LECTURE // {streams.length ? `${streams.length} FLUX` : 'NOW'}"
 	{status}
 	hasData={!!data}
 >
@@ -134,7 +134,7 @@
 						{#if recent.length}
 							<div class="list">
 								<h3 class="cw-label">derniers flux</h3>
-								<ul>
+								<ul data-stretch>
 									{#each recent as item, i (i)}
 										<li data-search>
 											{#if data.mixed}
@@ -160,7 +160,7 @@
 						{#if upcoming.length}
 							<div class="list">
 								<h3 class="cw-label">à venir</h3>
-								<ul>
+								<ul data-stretch>
 									{#each upcoming as item, i (i)}
 										<li data-search>
 											<span class="name cw-clip" use:autoScroll={item.title}
@@ -262,10 +262,11 @@
 		margin: 0 0 0.15rem;
 		font-weight: 400;
 	}
-	/* Une ligne qui ne tient pas passe à la colonne suivante, cachée : jamais de ligne coupée en deux. */
+	/* Une ligne qui ne tient pas passe à la colonne suivante, cachée : jamais de ligne coupée en deux. La hauteur
+	   de la carte dit combien de lignes se voient, une au moins : en édition, c'est son minimum. */
 	ul {
 		flex: 1;
-		min-height: 0;
+		min-height: 1.3rem;
 		display: flex;
 		flex-flow: column wrap;
 		align-content: flex-start;

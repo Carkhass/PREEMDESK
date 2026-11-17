@@ -1478,7 +1478,7 @@ test('Jellyfin : flux en cours et derniers vus dans la forme commune', () => {
 	assert.deepEqual(mapJellyfinSessions(sessions, 'jellyfin'), [
 		{
 			id: 'jellyfin:jellyfin:s1',
-			title: 'Série - Pilote',
+			title: 'Série : Pilote',
 			user: 'alice',
 			state: 'paused',
 			progress: 25,
@@ -1496,6 +1496,32 @@ test('Jellyfin : flux en cours et derniers vus dans la forme commune', () => {
 	assert.equal(noLength.progress, 0);
 	assert.equal(noLength.decision, 'direct');
 	assert.equal(jellyfinTitle(undefined), '—');
+	assert.equal(
+		jellyfinTitle({
+			Type: 'Episode',
+			SeriesName: 'Série',
+			Name: 'Pilote',
+			ParentIndexNumber: 1,
+			IndexNumber: 3
+		}),
+		'Série : Pilote S01E03'
+	);
+	assert.equal(
+		jellyfinTitle({ Type: 'Episode', SeriesName: 'Série', Name: 'Spécial' }),
+		'Série : Spécial'
+	);
+	// Tautulli : l'épisode porte son nom et son code, en lecture comme dans les derniers flux.
+	const episode = {
+		media_type: 'episode',
+		grandparent_title: 'Série',
+		title: 'Pilote',
+		parent_media_index: '3',
+		media_index: '12',
+		full_title: 'Série - Pilote'
+	};
+	const tautulli = mapPlex({ sessions: [episode] }, [], [{ ...episode, stopped: 1 }]);
+	assert.equal(tautulli.streams[0].title, 'Série : Pilote S03E12');
+	assert.equal(tautulli.recent[0].title, 'Série : Pilote S03E12');
 
 	const recent = mapJellyfinHistory(
 		[
@@ -1533,7 +1559,6 @@ test('la lecture en cours réunit Plex et Jellyfin dans une seule carte', () => 
 		recent: [{ title: 'Récent', user: 'alice', at: 200, source: 'jellyfin' }]
 	};
 	const merged = mergeNowPlaying([plex, jelly], [], 5);
-	assert.equal(merged.label, 'LECTURE');
 	assert.equal(merged.mixed, true);
 	assert.equal(merged.source, 'tautulli · jellyfin');
 	assert.deepEqual(mergeNowPlaying([{ ...jelly, href: 'http://j.lan' }, plex], [], 5).origins, [
@@ -1551,9 +1576,6 @@ test('la lecture en cours réunit Plex et Jellyfin dans une seule carte', () => 
 	);
 	assert.equal(merged.idle, 'idle · 1 transcodage');
 	assert.equal(merged.bandwidth.lan, 1000000);
-	// Un lecteur seul garde son nom.
-	assert.equal(mergeNowPlaying([jelly], [], 5).label, 'JELLYFIN');
-	assert.equal(mergeNowPlaying([plex], [], 5).label, 'PLEX');
 	assert.equal(mergeNowPlaying([plex], [], 5).mixed, false);
 });
 

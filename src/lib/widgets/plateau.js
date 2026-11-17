@@ -55,7 +55,15 @@ export const CARD_SIZES = {
  * où leur contenu tient (sauf `smallCards`). Les cartes faites d'une liste qui peut s'allonger (services,
  * alertes, invités, journal…) défilent, elles, par nature.
  */
-export const FIT_CONTENT = new Set(['node', 'counters', 'ups', 'network', 'storage', 'weather']);
+export const FIT_CONTENT = new Set([
+	'node',
+	'counters',
+	'ups',
+	'network',
+	'storage',
+	'weather',
+	'plex-now'
+]);
 
 /** @param {string} type */
 export const sizeOf = (type) => CARD_SIZES[type] ?? { min: [10, 4], def: [16, 8] };
