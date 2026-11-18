@@ -53,6 +53,19 @@ import { createSensors } from './sensors.js';
 import { buildGraph, diffGraph, discoverGraph, ipOfUrl } from './graph.js';
 import { containerOfUrl, dockerHostIp, placeResolver } from './places.js';
 
+/** Une alerte critique en cours, d'après la carte Alertes et son cache (données réelles seulement). */
+async function criticalAlert() {
+	try {
+		const result = await fetchWidget('alerts');
+		return (
+			result?.source === 'live' &&
+			(result.data?.alerts ?? []).some((/** @type {any} */ alert) => alert.severity === 'critical')
+		);
+	} catch {
+		return false;
+	}
+}
+
 /** Les fichiers de phrases lus, gardés tant qu'ils ne changent pas. @type {Map<string, { stamp: string, lines: string[] }>} */
 const phraseFiles = new Map();
 /** Au-delà, un fichier de phrases est ignoré : 256 Ko, des milliers de lignes. */
@@ -700,6 +713,8 @@ function build(config, revision, providers, named) {
 		found.ticker = async () => {
 			const items = feedItems ? await feedItems() : [];
 			const base = items.length ? { items } : homelab ? await homelab() : { items: [] };
+			// Pendant une alerte critique, pas de blague : une phrase sur l'onduleur « chargé à 100 % » mentirait.
+			if (await criticalAlert()) return { ...base, phrases: [] };
 			const phrases = fileFeeds
 				.map((feed) => ({
 					source: feed.name ?? feed.file.replace(/\.txt$/, '').toUpperCase(),

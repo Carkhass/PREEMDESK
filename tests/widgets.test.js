@@ -950,4 +950,16 @@ test('bandeau : une phrase maison toutes les N infos, sans répétition avant le
 	const alone = startRotation();
 	assert.equal(nextEntry(alone, [], phrases)?.source, 'CHOOM');
 	assert.equal(nextEntry(startRotation(), [], []), null);
+
+	// Une étiquette en tête de ligne devient le nom ; sans texte après elle, la ligne reste entière.
+	const { labelled } = await import('#lib/widgets/ticker/rotation.js');
+	assert.deepEqual(labelled('[SYS//NET] Intrusion bloquée.', 'CHOOM'), {
+		source: 'SYS//NET',
+		title: 'Intrusion bloquée.'
+	});
+	assert.deepEqual(labelled('Sans étiquette.', 'CHOOM'), {
+		source: 'CHOOM',
+		title: 'Sans étiquette.'
+	});
+	assert.deepEqual(labelled('[SEUL]', 'CHOOM'), { source: 'CHOOM', title: '[SEUL]' });
 });

@@ -73,7 +73,6 @@
 		{#if item && status !== 'down'}
 			{#key turn}
 				<div class="line" in:slide={{ y: -24 }} out:slide={{ y: 24 }}>
-					<span class="diamond" aria-hidden="true"></span>
 					{#if item.href}
 						<a
 							class="entry"
@@ -144,7 +143,7 @@
 		display: flex;
 		gap: 0.4rem;
 		min-width: 0;
-		min-height: var(--hit, 2.4rem);
+		/* Toute la hauteur du bandeau, centré comme NET//FEED : une cible de 44 px le décentrait de 3 px. */
 		align-self: stretch;
 		align-items: center;
 		color: var(--color-label);
@@ -174,11 +173,17 @@
 		min-width: 0;
 		color: var(--color-bright);
 	}
-	.diamond {
-		flex: none;
+	/* Le losange devant le nom, centré sur ses capitales et non sur la boîte de la ligne : celle-ci le laissait
+	   un pixel trop bas ou trop haut selon l'écran. */
+	.source::before {
+		content: '';
+		display: inline-block;
 		width: 0.4rem;
 		height: 0.4rem;
+		margin-right: 0.6rem;
 		background: var(--acc);
 		transform: rotate(45deg);
+		vertical-align: calc(0.36em - 0.2rem);
+		vertical-align: calc(0.5cap - 0.2rem);
 	}
 </style>

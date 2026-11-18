@@ -141,7 +141,8 @@ providers:
 # info à la fois, « NOM : titre », qui reste quelques secondes puis glisse ; un clic ouvre l'article. Sans flux,
 # le bandeau montre l'état du homelab. name : facultatif, le titre du flux sinon.
 # file : à la place d'url, des phrases maison dans un fichier à côté de la config, une par ligne (# : commentaire),
-# glissées au hasard toutes les `every` infos (5 par défaut), sans répétition avant d'avoir fait le tour.
+# glissées au hasard toutes les `every` infos (5 par défaut), sans répétition avant d'avoir fait le tour ; muettes
+# pendant une alerte critique. Une ligne « [SYS//NET] texte » prend son étiquette pour nom.
 # feeds:
 #   - { name: KORBEN, url: https://korben.info/feed }
 #   - { name: SELFH.ST, url: https://selfh.st/rss/ }

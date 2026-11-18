@@ -123,7 +123,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'feeds.*.name': 'Le nom du flux devant chaque titre, 30 caractères au plus : KORBEN, LE MONDE… Absent : le titre du flux.',
 	'feeds.*.url': 'L’adresse du flux, http:// ou https:// (les redirections sont suivies).',
 	'feeds.*.file':
-		'À la place d’url : un fichier de phrases maison, à côté de la config (choom.txt, sans dossier), une par ligne ; les lignes vides et celles qui commencent par # sont ignorées. Relu quand il change. Ses phrases se glissent entre les infos, au hasard, sans répétition avant d’avoir fait le tour. name : le nom devant chaque phrase (absent : celui du fichier, en capitales).',
+		'À la place d’url : un fichier de phrases maison, à côté de la config (choom.txt, sans dossier), une par ligne ; les lignes vides et celles qui commencent par # sont ignorées. Relu quand il change. Ses phrases se glissent entre les infos, au hasard, sans répétition avant d’avoir fait le tour, et se taisent pendant une alerte critique. name : le nom devant chaque phrase (absent : celui du fichier, en capitales) ; une ligne qui commence par une étiquette, [SYS//NET] texte, prend cette étiquette pour nom.',
 	'feeds.*.every':
 		'Avec file : une phrase toutes les combien d’infos, de 1 à 50 (défaut 5). Sans flux ni homelab, les phrases passent seules.',
 	bookmarks:

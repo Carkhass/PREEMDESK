@@ -175,7 +175,8 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   Un élément `data-stretch` (courbe de l'onduleur, listes de la lecture) compte comme place libre jusqu'à sa hauteur
   minimale. À faire : un moyen de vérifier les minimums de largeur et de hauteur de toutes les cartes, présentes et à
   venir (par exemple un test dans le navigateur qui réduit chacune, données factices, et signale ce qui déborde, se coupe
-  ou passe à la ligne) : le défaut revient souvent (onduleur bloqué à 16 cases, compteurs à 28 de large).
+  ou passe à la ligne) : le défaut revient souvent (onduleur bloqué à 16 cases, compteurs à 28 de large). Une fois les
+  cartes prévues faites (catalogue), pour ne pas le refaire.
 - **Plateau** — La disposition : la surface de l'écran découpée en cases de 1,5 rem (`src/lib/widgets/plateau.js`), un
   écran plus grand en compte plus, aucune taille d'écran n'est imposée. Chaque carte occupe un rectangle de cases
   (`plateau: { cols, rows, guides }`, `x, y, w, h` sur chaque carte). En édition : déplacer, tirer les quatre bords et les quatre coins, ajouter,
@@ -405,8 +406,8 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   comme `docs/catalogue.md`), par ordre alphabétique dans chacune, et un champ de recherche.
 - **Panneau des réglages** — À revoir entièrement : il est devenu un fourre-tout. Le réorganiser par sujet, avec une passe
   de design (`/impeccable`).
-- **Liens par défaut** — Sans section `bookmarks`, la carte LIENS pourrait montrer les services déjà déclarés (chaque source
-  et sa tuile, par gestionnaire), donc rien à écrire pour une première page d'accueil ; et la démo, quelques favoris d'exemple.
+- **Liens par défaut** — Quelques favoris d'exemple dans la démo du premier lancement (`starterYaml`), pour montrer la
+  carte LIENS ; pas les services, que la carte Services montre déjà.
 - **Desks depuis l'en-tête** — Renommer, réordonner et supprimer les desks dans un menu ouvert par le + de la barre des desks, sans
   passer par le mode édition et son bouton DESKS.
 - **Mode kiosque** — Pour un petit écran dédié : sans boutons ni recherche, figé sur un desk ou qui les fait défiler.

@@ -1,11 +1,22 @@
 /**
  * L'ordre du bandeau : les infos à la suite, et toutes les `every` infos une phrase maison, tirée au hasard sans
- * en répéter une avant d'avoir fait le tour de son fichier. Sans infos, les phrases seules, à tour de rôle.
+ * en répéter une avant d'avoir fait le tour de son fichier. Sans infos, les phrases seules, à tour de rôle. Une phrase
+ * qui commence par une étiquette, `[SYS//NET] texte`, la prend pour nom à la place de celui du fichier.
  *
  * @typedef {{ source: string, title: string, href: string | null }} Entry
  * @typedef {{ source: string, every: number, lines: string[] }} Phrases
  * @typedef {{ index: number, turn: number, counts: number[], decks: number[][] }} Rotation
  */
+
+/**
+ * `[SYS//NET] Tentative d'intrusion…` : l'étiquette devient le nom, le reste le texte.
+ * @param {string} line
+ * @param {string} fallback Le nom du fichier.
+ */
+export function labelled(line, fallback) {
+	const match = line.match(/^\[([^\]]{1,30})\]\s*(\S.*)$/);
+	return match ? { source: match[1].trim(), title: match[2] } : { source: fallback, title: line };
+}
 
 /** @returns {Rotation} */
 export const startRotation = () => ({ index: -1, turn: 0, counts: [], decks: [] });
@@ -34,7 +45,7 @@ export function nextEntry(rotation, items, phrases, random = Math.random) {
 		const line = /** @type {number} */ (deck.pop());
 		rotation.decks[p] = deck;
 		rotation.counts[p] = 0;
-		return { source, title: lines[line], href: null };
+		return { ...labelled(lines[line], source), href: null };
 	};
 
 	if (!items.length) {
