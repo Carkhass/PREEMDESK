@@ -160,6 +160,9 @@ export function resolveLayout(layout, appearance) {
 	if (layout.plateau)
 		entries.sort(([, a], [, b]) => (a.y ?? 0) - (b.y ?? 0) || (a.x ?? 0) - (b.x ?? 0));
 
+	// Deux cartes identiques écrites à la main dans le YAML : la seconde prend son rang dans sa clé,
+	// sans quoi le rendu plante (clé en double).
+	const seen = new Set();
 	for (const [index, slot] of entries) {
 		const { type } = slot;
 		/** @type {Record<string, any>} */
@@ -201,7 +204,7 @@ export function resolveLayout(layout, appearance) {
 			options,
 			order,
 			index,
-			key: slotKey(slot),
+			key: seen.has(slotKey(slot)) ? `${slotKey(slot)}#${index}` : slotKey(slot),
 			grow: slot.grow ?? 1,
 			// Le minimum vaut aussi pour un YAML écrit à la main.
 			height: slot.height
@@ -211,6 +214,7 @@ export function resolveLayout(layout, appearance) {
 			beside: Boolean(slot.beside),
 			...(layout.plateau ? { x: slot.x, y: slot.y, w: slot.w, h: slot.h } : {})
 		};
+		seen.add(resolved.key);
 		if (layout.plateau) {
 			column.main.push(resolved);
 			continue;
