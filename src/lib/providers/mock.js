@@ -494,7 +494,7 @@ const DATA = {
 			'minecraft bedrock · offline',
 			'prowlarr · 400 grabs · 0 échec',
 			'backups · dim. 05:00 → NAS + SSD'
-		]
+		].map((title) => ({ source: 'HOMELAB', title, href: null }))
 	}
 };
 

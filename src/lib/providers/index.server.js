@@ -20,6 +20,7 @@ import {
 import { createCaddy } from './caddy.js';
 import { eventLines, lastSnapshot, startEvents } from './events.server.js';
 import { tickerItems } from './events.js';
+import { createFeeds } from './feeds.js';
 import { createFrigate } from './frigate.js';
 import { request } from './http.server.js';
 import { applyMetrics, createPing } from './http-ping.js';
@@ -652,7 +653,24 @@ function build(config, revision, providers, named) {
 		};
 		found.ticker = async () => {
 			await startEvents(collect, revision);
-			return { items: tickerItems(lastSnapshot()) };
+			return {
+				items: tickerItems(lastSnapshot()).map((title) => ({
+					source: 'HOMELAB',
+					title,
+					href: null
+				}))
+			};
+		};
+	}
+
+	// Des flux déclarés : le bandeau devient un fil d'actualité. Tous tombés, il revient au homelab.
+	if (config.feeds?.length) {
+		const feedItems = createFeeds(config.feeds, request);
+		const homelab = found.ticker;
+		found.ticker = async () => {
+			const items = await feedItems();
+			if (items.length) return { items };
+			return homelab ? homelab() : { items: [] };
 		};
 	}
 

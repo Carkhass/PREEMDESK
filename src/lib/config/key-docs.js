@@ -34,7 +34,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'appearance.titleSeconds': "Le titre et le badge se relaient dans l'en-tête : durée du titre, en secondes.",
 	'appearance.badgeSeconds': 'Durée du badge, en secondes. 0 : le titre reste seul.',
 	'appearance.decodeMs': "Durée du décodage du titre, en millisecondes. 0 : il apparaît d'un coup.",
-	'appearance.tickerSpeed': 'Vitesse du bandeau NET//FEED : slow, normal ou fast.',
+	'appearance.tickerSpeed':
+		'Rythme du bandeau NET//FEED : combien de temps chaque info reste avant la suivante. normal : 6 s, plus un peu pour un long titre (15 s au plus) ; slow : 1,6 fois plus ; fast : 0,6 fois.',
 	'appearance.cometSpeed': 'Vitesse des comètes de la carte Ressources : slow, normal ou fast.',
 	'appearance.trafficRange': 'Période des courbes de la carte Ressources : 1h, 12h, 24h, 1w (semaine), 1m (mois), 1y (an).',
 	'appearance.terminalHide':
@@ -51,7 +52,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		"Mesures de l'hyperviseur en barres (bars) ou en courbes (chart) : la dernière heure, une valeur par minute. Défaut des cartes qui ne nomment pas la leur ; la roue crantée de chaque carte écrit la sienne (options.metrics).",
 	'appearance.gaugeStyle': 'Jauges crantées (segments) ou barres néon (neon).',
 	'appearance.effects': "permanent : effets toujours actifs. state : logo calme tant qu'aucun incident n'est signalé.",
-	'appearance.ticker': "Bandeau NET//FEED en bas de l'écran.",
+	'appearance.ticker':
+		"Bandeau NET//FEED en bas de l'écran : une info à la fois, celles des flux (feeds), sinon celles du homelab.",
 	'appearance.lightMode':
 		"Mode léger pour petite machine : le mouvement s'arrête, pas les données ; une anomalie clignote ; les images des caméras s'espacent (trois fois moins souvent).",
 	'appearance.animations': "Animations de l'interface. Le réglage « réduire les animations » du système prime.",
@@ -116,6 +118,10 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'auth.header':
 		'L’en-tête où un proxy d’authentification transmet la personne connectée : Cf-Access-Authenticated-User-Email (Cloudflare Access), Remote-User (Authelia), X-authentik-username (Authentik). Cru seulement d’un proxy déclaré dans zones.proxies : n’importe qui peut écrire cet en-tête lui-même. Absent : seul le mot de passe ouvre.',
 
+	feeds:
+		'Le fil d’actualité du bandeau NET//FEED : des flux RSS ou Atom, lus par le serveur tous les quarts d’heure. Une info à la fois, « NOM : titre », mêlées à tour de rôle, les plus récentes d’abord (10 par flux) ; un clic ouvre l’article. Sans flux, ou s’ils sont tous injoignables, le bandeau montre l’état du homelab. 20 flux au plus.',
+	'feeds.*.name': 'Le nom du flux devant chaque titre, 30 caractères au plus : KORBEN, LE MONDE… Absent : le titre du flux.',
+	'feeds.*.url': 'L’adresse du flux, http:// ou https:// (les redirections sont suivies).',
 	bookmarks:
 		'Les liens de la carte LIENS : des groupes (group), chacun ses liens (items : name, href, et abbr, 3 lettres au plus, à la place des initiales). Sans statut ni ping : pour ce qui n’est pas un service à surveiller. Une carte LIENS montre tous les groupes, ou ceux qu’elle nomme (options.groups). La recherche de l’en-tête les trouve.',
 	'bookmarks.*.group': 'Le nom du groupe, en tête de ses liens : Dev, Perso…',

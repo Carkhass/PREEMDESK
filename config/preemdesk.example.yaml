@@ -38,7 +38,7 @@ appearance:
   gaugeStyle: segments    # segments | neon (jauges crantées ou barres néon)
   effects: permanent      # permanent | state : logo calme tant qu'aucun incident n'est signalé
   ticker: true            # bandeau NET//FEED en bas de l'écran
-  tickerSpeed: normal     # slow | normal | fast
+  tickerSpeed: normal     # slow | normal | fast : le temps que chaque info reste
   lightMode: false        # petite machine : le mouvement s'arrête, pas les données ; les anomalies clignotent ;
                           # les images des caméras arrivent trois fois moins souvent
   animations: true        # le réglage « réduire les animations » du système prime
@@ -136,6 +136,13 @@ providers:
 # Tailscale (100.64.0.0/10, partagée avec d'autres réseaux) n'est pas local par défaut. Pour l'y mettre :
 # zones:
 #   lan: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 127.0.0.0/8, "::1/128", "fc00::/7", "fe80::/10", 100.64.0.0/10]
+
+# Fil d'actualité du bandeau NET//FEED : des flux RSS ou Atom, lus par le serveur tous les quarts d'heure. Une
+# info à la fois, « NOM : titre », qui reste quelques secondes puis glisse ; un clic ouvre l'article. Sans flux,
+# le bandeau montre l'état du homelab. name : facultatif, le titre du flux sinon.
+# feeds:
+#   - { name: KORBEN, url: https://korben.info/feed }
+#   - { name: SELFH.ST, url: https://selfh.st/rss/ }
 
 # Liens : des favoris rangés par groupe, sans statut ni ping (carte LIENS ; options.groups pour n'en montrer que
 # certains). abbr : 3 lettres au plus à la place des initiales. La recherche de l'en-tête les trouve, Entrée ouvre.

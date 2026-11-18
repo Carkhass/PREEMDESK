@@ -117,7 +117,7 @@ docs/
 | `downloads` (en cours, bloqués, derniers terminés : nombre et catégories au choix) | qBittorrent `torrents/info` filtré |
 | `notes` (Markdown, tâches à cocher, édition dans la carte) | fichiers `.md` dans `notes.dir` (coffre Obsidian possible), `/api/notes` |
 | `ups` (onduleur : batterie, autonomie, conso, secteur ou batterie ; coupure = alerte critique) | NUT, port 3493, lecture seule (`docs/sondes.md`) |
-| `ticker` (bandeau NET//FEED) | flux d'événements |
+| `ticker` (bandeau NET//FEED : une info à la fois, « SOURCE : titre », qui glisse vers le bas ; un clic ouvre l'article) | flux RSS ou Atom (`feeds:`), lus par le serveur ; sans flux, l'état du homelab |
 | `weather`, titré MÉTÉO (le temps qu'il fait ; puis les heures, puis 5 jours, selon sa largeur et la hauteur qu'il a sur le plateau ; en option sous l'horloge, `headerWeather`) | Open-Meteo, sans clé : une ville (`city`) ou des coordonnées |
 | `links`, titré LIENS (favoris par groupe : initiales en petit, noms en grand ; `options.groups`) | section `bookmarks` du YAML, sans source |
 | `tabs` (carte à onglets choisis : charge, flux, sorties…) | les widgets qu'elle contient |
@@ -348,8 +348,9 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   Navigateur, fait le 18 nov. (build local, desk réel, mesuré par le temps processeur de l'onglet, mode léger 4 %) : de
   58 % à 10 % d'un cœur. Toute animation CSS active fait recalculer la page à chaque image de l'écran (165 Hz ici) : les
   textes coupés ne défilent plus qu'au survol de leur carte (au doigt, la carte touchée), une seule comète à la fois et
-  aucune hors de l'écran, les vignettes des fonds à l'ouverture du panneau. Reste le bandeau NET//FEED, 8 à 9 points à
-  lui seul (par paliers, il saccadait et brouillait le texte) : il deviendra un vrai fil d'actualité, voir Idées. Le
+  aucune hors de l'écran, les vignettes des fonds à l'ouverture du panneau. Le bandeau NET//FEED pesait 8 à 9 points à
+  lui seul (par paliers, il saccadait et brouillait le texte) : devenu un fil d'actualité, il ne bouge plus qu'à la
+  relève d'une info (fait). Le
   réseau (120 Ko/min sans caméras) et le premier affichage (0,5 s) n'appelaient rien. Reste : un vrai téléphone, un
   Raspberry Pi, Firefox, et le serveur sur petite machine.
 - **Avant P5, application de bureau** — Vérifier la compatibilité de Preemdesk avec Tauri ou un outil du même genre.
@@ -402,10 +403,10 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
 - **Bibliothèque des cartes** — La rendre plus claire en mode édition, avec une courte description sous chaque nom, comme celle
   de la carte à onglets. Avec le catalogue qui grandit : les ranger par catégorie (infra, réseau, médias, maison, outils,
   comme `docs/catalogue.md`), par ordre alphabétique dans chacune, et un champ de recherche.
-- **Bandeau en fil d'actualité** — NET//FEED tiré de vrais flux (RSS, Atom, et les événements du homelab comme une source
-  parmi d'autres) : « NOM DU FLUX : titre de l'article », une info à la fois, qui reste quelques secondes puis glisse
-  pour laisser la place à la suivante ; un clic ouvre l'article. Flux lus par le serveur, texte seul. Bonus : plus aucune
-  animation continue, le bandeau ne coûte plus rien entre deux infos.
+- **Panneau des réglages** — À revoir entièrement : il est devenu un fourre-tout. Le réorganiser par sujet, avec une passe
+  de design (`/impeccable`).
+- **Liens par défaut** — Sans section `bookmarks`, la carte LIENS pourrait montrer les services déjà déclarés (chaque source
+  et sa tuile, par gestionnaire), donc rien à écrire pour une première page d'accueil ; et la démo, quelques favoris d'exemple.
 - **Desks depuis l'en-tête** — Renommer, réordonner et supprimer les desks dans un menu ouvert par le + de la barre des desks, sans
   passer par le mode édition et son bouton DESKS.
 - **Mode kiosque** — Pour un petit écran dédié : sans boutons ni recherche, figé sur un desk ou qui les fait défiler.

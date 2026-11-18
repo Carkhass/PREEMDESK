@@ -324,6 +324,18 @@ export const ConfigSchema = v.object({
 	appearance: v.optional(Appearance, {}),
 	// Les notes : un dossier de fichiers Markdown, à côté de la config ou ailleurs (un coffre Obsidian).
 	notes: v.optional(v.object({ dir: v.optional(v.pipe(v.string(), v.nonEmpty())) })),
+	// Les flux d'actualité du bandeau NET//FEED : RSS ou Atom, lus par le serveur.
+	feeds: v.optional(
+		v.pipe(
+			v.array(
+				v.object({
+					name: v.optional(v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(30))),
+					url: NotifyUrl
+				})
+			),
+			v.maxLength(20)
+		)
+	),
 	// Les liens de la carte LIENS : des groupes de favoris, sans statut ni ping.
 	bookmarks: v.optional(
 		v.pipe(

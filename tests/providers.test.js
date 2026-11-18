@@ -2068,3 +2068,70 @@ test('météo : Open-Meteo devient le temps qu’il fait, les prochaines heures 
 	assert.deepEqual(empty.hours, []);
 	assert.equal(empty.rainSoon, null);
 });
+
+test('les flux du bandeau : RSS, Atom, texte seul, liens http(s), mêlés et gardés', async () => {
+	const { parseFeed, mixFeeds, createFeeds } = await import('#lib/providers/feeds.js');
+	const rss = `<?xml version="1.0"?><rss><channel><title>Le Blog</title>
+		<item><title><![CDATA[Claude &amp; <b>Svelte</b>]]></title><link>/billet-1</link>
+			<pubDate>Tue, 17 Nov 2026 10:00:00 GMT</pubDate></item>
+		<item><title>Piège &#8217;&lt;script&gt;alert(1)&lt;/script&gt;</title><link>javascript:alert(1)</link></item>
+		<item><title></title><link>https://vide.example</link></item>
+	</channel></rss>`;
+	const blog = parseFeed(rss, 'https://blog.example/feed');
+	assert.equal(blog.title, 'Le Blog');
+	assert.deepEqual(blog.items[0], {
+		title: 'Claude & Svelte',
+		href: 'https://blog.example/billet-1',
+		at: Date.parse('2026-11-17T10:00:00Z')
+	});
+	// Les balises échappées disparaissent, un lien qui n'est pas http(s) aussi ; un titre vide ne compte pas.
+	assert.deepEqual(blog.items[1], { title: 'Piège ’alert(1)', href: null, at: null });
+	assert.equal(blog.items.length, 2);
+
+	const atom = `<feed xmlns="http://www.w3.org/2005/Atom"><title type="text">Atome</title>
+		<entry><title>Premier</title><link rel="self" href="https://x.example/self"/>
+			<link rel="alternate" href="https://x.example/premier"/><updated>2026-11-16T08:00:00Z</updated></entry></feed>`;
+	const parsed = parseFeed(atom);
+	assert.equal(parsed.title, 'Atome');
+	assert.equal(parsed.items[0].href, 'https://x.example/premier');
+
+	// Le plus récent de chaque flux d'abord, à tour de rôle.
+	const mixed = mixFeeds([
+		{
+			name: 'A',
+			items: [
+				{ title: 'a1', href: null, at: 1 },
+				{ title: 'a2', href: null, at: 2 }
+			]
+		},
+		{ name: 'B', items: [{ title: 'b1', href: null, at: 5 }] }
+	]);
+	assert.deepEqual(
+		mixed.map((item) => `${item.source}:${item.title}`),
+		['A:a2', 'B:b1', 'A:a1']
+	);
+
+	// Une redirection suivie ; relu dans le quart d'heure, le flux sort du cache ; tombé, il garde ses titres.
+	let calls = 0;
+	let down = false;
+	/** @type {any} */
+	const request = async (/** @type {string} */ url) => {
+		calls++;
+		if (down) throw new Error('injoignable');
+		if (url === 'http://feed.example/rss')
+			return { status: 301, headers: { location: 'https://feed.example/rss' }, body: '' };
+		return { status: 200, headers: {}, body: rss };
+	};
+	const read = createFeeds([{ url: 'http://feed.example/rss' }], request);
+	const first = await read();
+	assert.equal(first[0].source, 'Le Blog');
+	assert.equal(first[0].href, 'https://feed.example/billet-1');
+	assert.equal(calls, 2);
+	await read();
+	assert.equal(calls, 2);
+	const named = createFeeds([{ name: 'KORBEN', url: 'https://feed.example/rss' }], request);
+	down = true;
+	assert.deepEqual(await named(), []);
+	down = false;
+	assert.equal((await named())[0].source, 'KORBEN');
+});
