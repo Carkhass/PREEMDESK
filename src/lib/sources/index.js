@@ -22,6 +22,8 @@ import sonarr from './sonarr.js';
 import tautulli from './tautulli.js';
 import unraid from './unraid.js';
 import weather from './weather.js';
+import speedtestTracker from './speedtest-tracker.js';
+import myspeed from './myspeed.js';
 
 /** @type {import('./common.js').Source[]} */
 export const SOURCES = [
@@ -43,7 +45,9 @@ export const SOURCES = [
 	caddy,
 	nut,
 	frigate,
-	weather
+	weather,
+	speedtestTracker,
+	myspeed
 ];
 
 /** @param {string} id */

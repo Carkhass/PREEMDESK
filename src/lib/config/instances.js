@@ -41,7 +41,9 @@ const CARD_MODES = /** @type {const} */ ({
 	calendar: 'many',
 	releases: 'many',
 	// Le filtrage DNS additionne ses filtres : AdGuard et Pi-hole dans la même carte.
-	network: 'many'
+	network: 'many',
+	// La latence, mesurée par Preemdesk, et le débit d'un outil de test (Speedtest Tracker ou MySpeed).
+	speed: 'many'
 });
 
 /**

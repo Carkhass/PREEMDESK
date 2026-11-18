@@ -43,6 +43,12 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Des cartes qui ne défilent pas.** En mode édition, une carte au contenu fixe (hyperviseur, compteurs, onduleur,
   réseau, stockage) ne descend pas sous la hauteur où tout tient, et grandit d'elle-même si elle déborde. « Cartes plus
   petites que leur contenu », dans Affichage, rend la main : la carte descend au minimum de son type et défile.
+- **Débit et latence.** La carte DÉBIT mesure la latence sans rien installer : deux fois par minute, Preemdesk ouvre
+  une connexion vers chaque cible de `latency:` (1.1.1.1 par défaut) et garde latence, gigue et pertes. Avec
+  `speedtest:`, il fait aussi un test de débit LibreSpeed (une fois par jour par défaut ; rien n'est envoyé à
+  librespeed.org), et TESTER en lance un tout de suite. Le test consomme du débit : près d'1 Go sur une fibre. Qui
+  a déjà Speedtest Tracker ou MySpeed le déclare comme source : la carte lit ses tests. Une cible injoignable fait
+  une alerte critique ; latence élevée, pertes, débit sous la moitié de l'habitude ou test raté, une alerte orange.
 - **Fil d'actualité.** Le bandeau NET//FEED lit les flux RSS ou Atom de `feeds:` (le nom de chacun devant ses titres),
   une info à la fois ; le survol la garde, un clic ouvre l'article. Le réglage « Vitesse du bandeau » règle le temps de
   chaque info. Sans flux, il montre l'état du homelab. Un fichier de phrases maison (`{ name: CHOOM, file: choom.txt }`,

@@ -21,7 +21,8 @@ export const WIDGET_TYPES = [
 	'ups',
 	'ticker',
 	'weather',
-	'links'
+	'links',
+	'speed'
 ];
 
 /** Hauteur minimale de chaque carte, en cases de la grille : pas de micro-cartes. */
@@ -48,7 +49,8 @@ export const MIN_HEIGHTS = {
 	ticker: 2,
 	// Petites par nature : elles se glissent dans un coin de n'importe quel desk.
 	weather: 6,
-	links: 5
+	links: 5,
+	speed: 6
 };
 export const MAX_HEIGHT = 40;
 
@@ -66,7 +68,8 @@ export const TAB_TYPES = [
 	'notes',
 	'ups',
 	'weather',
-	'links'
+	'links',
+	'speed'
 ];
 
 /** @type {Record<string, string>} */
@@ -83,7 +86,8 @@ export const TAB_LABELS = {
 	notes: 'NOTES',
 	ups: 'ONDULEUR',
 	weather: 'MÉTÉO',
-	links: 'LIENS'
+	links: 'LIENS',
+	speed: 'DÉBIT'
 };
 
 export const DEFAULT_TABS = ['traffic', 'flow', 'releases'];

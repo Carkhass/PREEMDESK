@@ -20,6 +20,7 @@ import { frameOrigins } from '#lib/frame.js';
 import { untrustedOrigins } from '#lib/frame.server.js';
 import { startNotify } from '#lib/notify/notify.server.js';
 import { startHistory } from '#lib/providers/index.server.js';
+import { startSpeedtest } from '#lib/providers/speedtest.server.js';
 import { handleUpgrade } from '#lib/terminal/socket.server.js';
 import { PREVIEW_COOKIE, allowedIn, visitZone, visitorKey } from '#lib/zones.server.js';
 import { zonesSummary } from '#lib/zones.js';
@@ -62,6 +63,8 @@ export async function init() {
 	try {
 		startHistory();
 		startNotify();
+		// Le test de débit ne part que si `speedtest:` est dans le YAML, relu à chaque vérification.
+		startSpeedtest(() => getConfig().config.speedtest);
 	} catch (error) {
 		console.error(
 			`[preemdesk] historique : ${error instanceof Error ? error.message : String(error)}`

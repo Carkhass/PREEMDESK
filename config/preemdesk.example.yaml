@@ -115,6 +115,10 @@ providers:
   # Onduleur par NUT (Synology, QNAP, TrueNAS, OPNsense, paquet nut de Debian ou Proxmox) : hôte ou hôte:port,
   # 3493 par défaut, sans identifiant. `ups` : son nom (upsc -l) ; absent, tous ceux du serveur. Voir docs/sondes.md.
   # nut: { host: 192.168.1.10, ups: eaton }
+  # Débit lu dans un outil de test déjà installé (carte DÉBIT), si `speedtest:` n'est pas là : Speedtest Tracker par
+  # un jeton en lecture seule (droit « Read Results », /admin/api-tokens), ou MySpeed (mot de passe s'il en demande un).
+  # speedtest-tracker: { url: http://192.168.1.20:8080, key: "${SPEEDTEST_TRACKER_TOKEN}" }
+  # myspeed: { url: http://192.168.1.20:5216, password: "${MYSPEED_PASSWORD}" }
   # Point de métriques de Caddy (option per_host), jamais son API d'administration.
   # caddy: { url: "http://192.168.1.26:9180/metrics" }
   # Plusieurs sources du même service : un nom libre (minuscules, chiffres, tirets) et `kind`.
@@ -136,6 +140,21 @@ providers:
 # Tailscale (100.64.0.0/10, partagée avec d'autres réseaux) n'est pas local par défaut. Pour l'y mettre :
 # zones:
 #   lan: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 127.0.0.0/8, "::1/128", "fc00::/7", "fe80::/10", 100.64.0.0/10]
+
+# Latence de la carte DÉBIT : Preemdesk ouvre une connexion TCP vers chaque cible deux fois par minute (pas de
+# ping ICMP) et garde latence, gigue et pertes dans history/. Absent : 1.1.1.1:443, dès qu'une carte DÉBIT est
+# posée. port : 443 par défaut ; un port ouvert de la cible (80 pour une box).
+# latency:
+#   - { name: INTERNET, host: 1.1.1.1 }
+#   - { name: BOX, host: 192.168.1.1, port: 80 }
+
+# Test de débit de la carte DÉBIT (protocole LibreSpeed, rien n'est envoyé à librespeed.org). Il consomme du
+# débit, environ 8 s à pleine vitesse dans chaque sens (près d'1 Go sur une fibre à 1 Gb/s) : absent, aucun test.
+# server : auto (le plus proche), un serveur public (son numéro ou son nom), ou l'adresse de son propre LibreSpeed.
+# speedtest:
+#   every: 24        # heures entre deux tests, 1 à 168
+#   server: auto
+#   seconds: 8       # durée de chaque sens, 3 à 15
 
 # Fil d'actualité du bandeau NET//FEED : des flux RSS ou Atom, lus par le serveur tous les quarts d'heure. Une
 # info à la fois, « NOM : titre », qui reste quelques secondes puis glisse ; un clic ouvre l'article. Sans flux,

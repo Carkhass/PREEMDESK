@@ -2135,3 +2135,143 @@ test('les flux du bandeau : RSS, Atom, texte seul, liens http(s), mêlés et gar
 	down = false;
 	assert.equal((await named())[0].source, 'KORBEN');
 });
+
+test('latence : médiane, gigue et pertes de quelques connexions', async () => {
+	const { latencyStats, measureLatency } = await import('#lib/providers/latency.js');
+	assert.deepEqual(latencyStats([10, 12, 11, null, 30]), { ms: 11.5, jitter: 7.3, loss: 20 });
+	assert.deepEqual(latencyStats([null, null]), { ms: null, jitter: null, loss: 100 });
+	assert.deepEqual(latencyStats([8]), { ms: 8, jitter: 0, loss: 0 });
+	const times = [20, 22, 21, 23, 20];
+	/** @type {any} */
+	const fake = async () => times.shift() ?? null;
+	assert.deepEqual(await measureLatency({ host: 'x', port: 443 }, fake), {
+		ms: 21,
+		jitter: 2,
+		loss: 0
+	});
+});
+
+test('test de débit : le protocole de LibreSpeed contre un serveur local', async () => {
+	const { createServer } = await import('node:http');
+	const { runSpeedtest, serverUrl, ownServer } = await import('#lib/providers/speedtest.server.js');
+	assert.equal(
+		serverUrl(
+			{ name: 'x', server: '//a.example/backend', dlURL: 'garbage.php', ulURL: '', pingURL: '' },
+			'garbage.php'
+		),
+		'https://a.example/backend/garbage.php'
+	);
+	assert.equal(
+		serverUrl(ownServer('http://box:8080'), 'backend/empty.php'),
+		'http://box:8080/backend/empty.php'
+	);
+
+	const chunk = Buffer.alloc(64 * 1024, 7);
+	const server = createServer((req, res) => {
+		if (req.url?.startsWith('/backend/garbage.php')) {
+			res.writeHead(200);
+			let sent = 0;
+			const push = () => {
+				while (sent < 25 * 1024 * 1024 && res.write(chunk)) sent += chunk.length;
+				if (sent >= 25 * 1024 * 1024) res.end();
+			};
+			res.on('drain', push);
+			push();
+			return;
+		}
+		req.resume();
+		req.on('end', () => res.end());
+	});
+	await new Promise((done) => server.listen(0, '127.0.0.1', () => done(null)));
+	const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
+	try {
+		const result = await runSpeedtest({ server: `http://127.0.0.1:${port}/`, seconds: 0.6 });
+		assert.ok(result.down > 0, `descente ${result.down}`);
+		assert.ok(result.up > 0, `montée ${result.up}`);
+		assert.ok(result.ping !== null);
+		assert.equal(result.server, `127.0.0.1:${port}`);
+	} finally {
+		server.closeAllConnections();
+		server.close();
+	}
+});
+
+test('débit : alertes (coupure critique, le reste orange) et lecture de Speedtest Tracker et MySpeed', async () => {
+	const { speedAlerts } = await import('#lib/providers/latency.js');
+	const { mapTracker, mapMySpeed } = await import('#lib/providers/speedsources.js');
+	const target = (/** @type {string} */ name, /** @type {any} */ now) => ({
+		name,
+		host: `${name}:443`,
+		now
+	});
+	const alerts = speedAlerts({
+		targets: [
+			target('INTERNET', { ms: null, jitter: null, loss: 100 }),
+			target('BOX', { ms: 140, jitter: 3, loss: 20 }),
+			target('DNS', { ms: 12, jitter: 1, loss: 0 }),
+			target('NEUF', null)
+		],
+		speedtest: { last: { down: 300 }, down: [900, 950, 920, 300], error: null, running: false }
+	});
+	assert.deepEqual(
+		alerts.map((alert) => [alert.id, alert.severity, alert.meta]),
+		[
+			['latency:INTERNET', 'critical', 'INTERNET:443'],
+			['latency:BOX', 'warning', '140 ms · pertes 20 %'],
+			['speedtest:down', 'warning', '300 Mb/s, d’habitude 920 Mb/s']
+		]
+	);
+	// Trop peu de tests pour une médiane, ou un débit normal : rien ; un test raté : orange.
+	assert.deepEqual(speedAlerts({ speedtest: { last: { down: 10 }, down: [900, 10] } }), []);
+	assert.equal(
+		speedAlerts({ speedtest: { error: 'injoignable', running: false } })[0].severity,
+		'warning'
+	);
+
+	// Speedtest Tracker : octets par seconde, le plus récent d'abord, les tests ratés écartés.
+	const tracker = mapTracker({
+		data: [
+			{
+				status: 'completed',
+				download: 117_500_000,
+				upload: 75_000_000,
+				ping: 9.4,
+				created_at: '2026-11-18T10:00:00Z',
+				data: { ping: { jitter: 0.6 }, server: { name: 'Paris' } }
+			},
+			{ status: 'failed', download: null, upload: null, created_at: '2026-11-18T09:00:00Z' },
+			{
+				status: 'completed',
+				download: 115_000_000,
+				upload: 74_000_000,
+				ping: 10,
+				created_at: '2026-11-17T10:00:00Z'
+			}
+		]
+	});
+	assert.deepEqual(tracker.last, {
+		at: Date.parse('2026-11-18T10:00:00Z'),
+		down: 940,
+		up: 600,
+		ping: 9.4,
+		jitter: 0.6,
+		server: 'Paris'
+	});
+	assert.deepEqual(tracker.down, [920, 940]);
+
+	// MySpeed : déjà en Mb/s ; un test raté vaut -1 et porte son erreur.
+	const myspeed = mapMySpeed([
+		{
+			download: 512.3,
+			upload: 98.1,
+			ping: 12,
+			jitter: 1.2,
+			serverName: 'Lyon',
+			created: '2026-11-18T08:00:00Z'
+		},
+		{ download: -1, upload: -1, ping: -1, error: 'timeout', created: '2026-11-18T07:00:00Z' }
+	]);
+	assert.equal(myspeed.last?.down, 512.3);
+	assert.equal(myspeed.down.length, 1);
+	assert.equal(mapMySpeed(null).last, null);
+});

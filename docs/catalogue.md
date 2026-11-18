@@ -17,7 +17,7 @@ Priorités : **★★★** présent dans la plupart des homelabs, **★★** cou
 ## Existantes
 
 `node`, `guests`, `storage`, `counters`, `services`, `traffic`, `flow`, `topology`, `plex-now`, `cameras`, `terminal`,
-`alerts`, `network`, `calendar`, `releases`, `downloads`, `notes`, `ups`, `ticker`, `tabs`, `weather`, `links`.
+`alerts`, `network`, `calendar`, `releases`, `downloads`, `notes`, `ups`, `ticker`, `tabs`, `weather`, `links`, `speed`.
 
 ## À ouvrir à d'autres sources
 
@@ -48,7 +48,7 @@ Priorités : **★★★** présent dans la plupart des homelabs, **★★** cou
 
 | Carte | Contenu | Sources | Priorité |
 |---|---|---|---|
-| Débit Internet | derniers tests, tendance, latence et gigue ; occupation du réseau local (Wi-Fi, Ethernet) si la source la donne | Speedtest Tracker, LibreSpeed, Gatus ou ping du serveur ; UniFi, routeur | ★★★ |
+| Débit Internet | fait (`speed`) : latence mesurée par Preemdesk, test LibreSpeed fait par Preemdesk, ou Speedtest Tracker et MySpeed ; alertes. Reste : occupation du réseau local (UniFi, routeur) | UniFi, routeur | ★ |
 | Accès distant | pairs connectés, trafic | Tailscale, wg-easy | ★★ |
 | Reverse proxy | hôtes, certificats et expiration | Nginx Proxy Manager, Traefik (Caddy : déjà dans `flow`) | ★★ |
 | Box et routeur | débit WAN, clients, Wi-Fi, état de la ligne | Freebox OS, Livebox, OpenWrt, UniFi, OPNsense, pfSense | ★★ |

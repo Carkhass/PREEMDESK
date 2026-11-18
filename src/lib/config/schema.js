@@ -325,6 +325,32 @@ export const ConfigSchema = v.object({
 	appearance: v.optional(Appearance, {}),
 	// Les notes : un dossier de fichiers Markdown, à côté de la config ou ailleurs (un coffre Obsidian).
 	notes: v.optional(v.object({ dir: v.optional(v.pipe(v.string(), v.nonEmpty())) })),
+	// Les cibles de latence de la carte Débit, sondées par Preemdesk (une connexion TCP chronométrée).
+	latency: v.optional(
+		v.pipe(
+			v.array(
+				v.object({
+					name: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(30)),
+					host: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(253)),
+					port: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(65535)))
+				})
+			),
+			v.maxLength(8)
+		)
+	),
+	// Le test de débit de la carte Débit (protocole LibreSpeed), fait par Preemdesk : seulement s'il est là.
+	speedtest: v.optional(
+		v.object({
+			every: v.optional(v.pipe(v.number(), v.minValue(1), v.maxValue(168))),
+			server: v.optional(
+				v.union([
+					v.pipe(v.number(), v.integer()),
+					v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(200))
+				])
+			),
+			seconds: v.optional(v.pipe(v.number(), v.minValue(3), v.maxValue(15)))
+		})
+	),
 	// Les flux d'actualité du bandeau NET//FEED : RSS ou Atom, lus par le serveur.
 	feeds: v.optional(
 		v.pipe(

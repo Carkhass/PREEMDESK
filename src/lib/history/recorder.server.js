@@ -5,7 +5,7 @@ import { createArchive } from './archive.js';
 
 /** Les historiques vivent à côté de la config, dans le volume `/data` de Docker, jamais dans l'image. */
 export const HISTORY_DIR = resolve(process.env.PREEMDESK_HISTORY ?? join(CONFIG_DIR, 'history'));
-/** Les mesures gardées pour chaque machine. */
+/** Les mesures gardées pour une machine ; une autre cible (la latence) déclare les siennes. */
 const MEASURES = ['cpu', 'ram'];
 /** Deux relevés par minute : la moyenne de la minute ne dépend pas d'un seul instant. */
 const SAMPLE_MS = 30000;
@@ -13,8 +13,9 @@ const SAMPLE_MS = 30000;
 const SAVE_EVERY = 10;
 
 /**
- * @typedef {{ id: string, sample: () => Promise<Record<string, number | null>> }} Target
- * Une machine à relever : son identifiant (celui de la carte Ressources) et sa lecture.
+ * @typedef {{ id: string, measures?: string[], sample: () => Promise<Record<string, number | null>> }} Target
+ * Une cible à relever : son identifiant (celui de la carte Ressources pour une machine), ses mesures
+ * (cpu et ram par défaut) et sa lecture.
  */
 
 /**
@@ -46,10 +47,11 @@ function store() {
 const fileOf = (id) => join(HISTORY_DIR, `${id.replaceAll('/', '_')}.json`);
 
 /**
- * L'historique d'une machine, relu de son fichier la première fois.
+ * L'historique d'une cible, relu de son fichier la première fois.
  * @param {string} id
+ * @param {string[]} [measures]
  */
-export function archiveOf(id) {
+export function archiveOf(id, measures = MEASURES) {
 	const { archives } = store();
 	let archive = archives.get(id);
 	if (!archive) {
@@ -60,7 +62,7 @@ export function archiveOf(id) {
 		} catch {
 			saved = undefined;
 		}
-		archive = createArchive(MEASURES, saved);
+		archive = createArchive(measures, saved);
 		archives.set(id, archive);
 	}
 	return archive;
@@ -112,7 +114,7 @@ export function startRecorder(targets) {
 		await Promise.all(
 			list.map(async (target) => {
 				const values = await target.sample().catch(() => null);
-				if (values) archiveOf(target.id).add(now, values);
+				if (values) archiveOf(target.id, target.measures).add(now, values);
 			})
 		);
 		state.ticks += 1;

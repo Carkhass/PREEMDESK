@@ -358,6 +358,40 @@ const DATA = {
 			{ min: 3, max: 9, rain: 70, kind: 'storm' }
 		].map((day, i) => ({ ...day, at: Date.now() + (i + 1) * 86_400_000 }))
 	},
+	// Deux cibles : Internet (un DNS public) et la box, sur 24 h ; un pic en fin d'après-midi.
+	speed: {
+		hours: 24,
+		speedtest: {
+			last: {
+				at: Date.now() - 3 * 3600_000,
+				down: 942.3,
+				up: 612.8,
+				ping: 9.1,
+				jitter: 0.8,
+				server: 'Paris, France'
+			},
+			running: false,
+			error: null,
+			every: 24,
+			// Un test par jour : entre deux, les tranches restent vides.
+			down: Array.from({ length: 48 }, (_, i) => (i % 8 === 0 ? 900 + 40 * Math.sin(i) : null)),
+			up: Array.from({ length: 48 }, (_, i) => (i % 8 === 0 ? 600 + 20 * Math.sin(i) : null))
+		},
+		targets: [
+			{ name: 'INTERNET', host: '1.1.1.1:443', base: 12, spread: 3, peak: 38 },
+			{ name: 'BOX', host: '192.168.1.1:80', base: 1.2, spread: 0.4, peak: 2.5 }
+		].map(({ name, host, base, spread, peak }) => ({
+			name,
+			host,
+			now: { ms: base, jitter: spread / 2, loss: 0, at: Date.now() },
+			times: series(48, (i) => Math.floor(Date.now() / 1000) - (47 - i) * 1800),
+			ms: series(48, (i) =>
+				i === 34 ? peak : Math.round((base + spread * Math.sin(i / 4)) * 10) / 10
+			),
+			loss: series(48, (i) => (i === 34 ? 20 : 0)),
+			since: Math.floor(Date.now() / 1000) - 86400
+		}))
+	},
 	links: {
 		source: 'demo',
 		groups: [

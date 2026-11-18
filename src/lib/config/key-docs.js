@@ -118,6 +118,19 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'auth.header':
 		'L’en-tête où un proxy d’authentification transmet la personne connectée : Cf-Access-Authenticated-User-Email (Cloudflare Access), Remote-User (Authelia), X-authentik-username (Authentik). Cru seulement d’un proxy déclaré dans zones.proxies : n’importe qui peut écrire cet en-tête lui-même. Absent : seul le mot de passe ouvre.',
 
+	latency:
+		'Les cibles de latence de la carte DÉBIT, sondées par Preemdesk deux fois par minute : cinq connexions TCP chronométrées (pas de ping ICMP, aucun droit spécial), d’où la latence médiane, la gigue et les pertes, gardées dans history/ (24 h à la minute, un mois, un an). Absent : 1.1.1.1:443 (INTERNET), dès qu’une carte DÉBIT est posée ; sans carte ni cible, rien ne part. 8 cibles au plus.',
+	'latency.*.name': 'Le nom de la cible sur la carte, 30 caractères au plus : INTERNET, BOX…',
+	'latency.*.host': 'Son adresse : une IP ou un nom (1.1.1.1, la box 192.168.1.1, un serveur).',
+	'latency.*.port': 'Le port où ouvrir la connexion, 443 par défaut : un port ouvert (80 ou 443 pour une box). Fermé, la cible paraît injoignable.',
+	speedtest:
+		'Le test de débit de la carte DÉBIT, fait par Preemdesk avec le protocole de LibreSpeed (6 connexions en descente, 3 en montée), sans rien envoyer à librespeed.org. Il consomme réellement du débit : environ 8 s à pleine vitesse dans chaque sens, soit près d’1 Go en descente sur une fibre à 1 Gb/s. Absent : aucun test. Le résultat est gardé dans history/ ; le bouton TESTER de la carte en lance un tout de suite.',
+	'speedtest.every':
+		'Un test toutes les combien d’heures, de 1 à 168 (défaut 24). Les serveurs publics sont offerts par des hébergeurs et des bénévoles : rester raisonnable.',
+	'speedtest.server':
+		'Le serveur : auto (défaut, le plus proche de la liste publique de librespeed.org), un serveur public par son numéro ou une partie de son nom (Paris), ou l’adresse de son propre LibreSpeed (http://192.168.1.10:8080, image ghcr.io/librespeed/speedtest).',
+	'speedtest.seconds':
+		'La durée de chaque sens, de 3 à 15 s (défaut 8) : plus long, plus juste et plus de données consommées.',
 	feeds:
 		'Le fil d’actualité du bandeau NET//FEED : des flux RSS ou Atom, lus par le serveur tous les quarts d’heure. Une info à la fois, « NOM : titre », mêlées à tour de rôle, les plus récentes d’abord (10 par flux) ; un clic ouvre l’article. Sans flux, ou s’ils sont tous injoignables, le bandeau montre l’état du homelab. 20 flux au plus.',
 	'feeds.*.name': 'Le nom du flux devant chaque titre, 30 caractères au plus : KORBEN, LE MONDE… Absent : le titre du flux.',

@@ -23,6 +23,9 @@ import { createCaddy } from './caddy.js';
 import { eventLines, lastSnapshot, startEvents } from './events.server.js';
 import { tickerItems } from './events.js';
 import { createFeeds, parsePhrases } from './feeds.js';
+import { SPEED_ID, SPEED_MEASURES, speedState } from './speedtest.server.js';
+import { createSpeedSource } from './speedsources.js';
+import { LATENCY_MEASURES, latencyId, latencyTargetsOf, measureLatency } from './latency.js';
 import { createFrigate } from './frigate.js';
 import { request } from './http.server.js';
 import { applyMetrics, createPing } from './http-ping.js';
@@ -108,6 +111,7 @@ const DEFAULT_REFRESH = {
 	// La météo change lentement, et Open-Meteo demande de ne pas l'interroger sans cesse.
 	weather: 900,
 	links: 300,
+	speed: 30,
 	alerts: 10,
 	ticker: 30,
 	storage: 60,
@@ -299,12 +303,86 @@ function clientNamed(kind, name, own) {
  * @returns {import('#lib/history/recorder.server.js').Target[]}
  */
 function historyTargets() {
-	return sources()
+	const machines = sources()
 		.instances.filter((item) => item.kind === 'unraid')
 		.flatMap(({ name }) => {
 			const unraid = sourcesFor([name]).unraid;
 			return unraid ? [{ id: name, sample: unraid.sample }] : [];
 		});
+	// La latence de chaque cible, deux fois par minute : la dernière mesure sert aussi au chiffre du moment.
+	const latency = latencyTargetsOf(getConfig().config).map((target) => ({
+		id: latencyId(target.name),
+		measures: LATENCY_MEASURES,
+		sample: () => measureLatency(target)
+	}));
+	return [...machines, ...latency];
+}
+
+/**
+ * Le chiffre du moment d'une cible : sa dernière minute mesurée, tirée de l'historique (il survit à tout).
+ * @param {import('#lib/history/archive.js').Archive} archive
+ * @param {number} now
+ */
+function latestLatency(archive, now) {
+	const { ms, jitter, loss } = archive.series(1, now);
+	for (let i = loss.length - 1; i >= 0; i--) {
+		if (loss[i] !== null) return { ms: ms[i], jitter: jitter[i], loss: loss[i] };
+	}
+	return null;
+}
+
+/**
+ * La carte Débit : chaque cible de latence, son chiffre du moment et ses courbes sur 24 h ; le débit, du test de
+ * Preemdesk (`speedtest:`), sinon d'un outil de test déclaré comme source.
+ * @param {any} config
+ * @param {(() => Promise<any>) | null} [source] Speedtest Tracker ou MySpeed.
+ */
+async function speedData(config, source = null) {
+	startHistory();
+	const now = Math.floor(Date.now() / 1000);
+	const targets = latencyTargetsOf(config).map((target) => ({
+		target,
+		archive: archiveOf(latencyId(target.name), LATENCY_MEASURES)
+	}));
+	// Un historique jeune s'affiche sur la durée qu'il couvre : 1 h, puis 6 h, puis 24 h, jamais une courbe vide.
+	const oldest = Math.min(now, ...targets.map(({ archive }) => archive.since() ?? now));
+	const age = (now - oldest) / 3600;
+	const hours = age < 1 ? 1 : age < 6 ? 6 : 24;
+	const tests = archiveOf(SPEED_ID, SPEED_MEASURES);
+	// Le débit des 30 derniers jours, test après test : la tendance de la ligne.
+	const month = tests.series(24 * 30, now);
+	return {
+		hours,
+		speedtest: config.speedtest
+			? {
+					...speedState(),
+					every: config.speedtest.every ?? 24,
+					down: month.down,
+					up: month.up
+				}
+			: source
+				? await source().catch((error) => ({
+						last: null,
+						down: [],
+						up: [],
+						running: false,
+						every: null,
+						error: error instanceof Error ? error.message : 'injoignable'
+					}))
+				: null,
+		targets: targets.map(({ target, archive }) => {
+			const { times, ms, loss } = archive.series(hours, now);
+			return {
+				name: target.name,
+				host: `${target.host}:${target.port}`,
+				now: latestLatency(archive, now),
+				times,
+				ms,
+				loss,
+				since: archive.since()
+			};
+		})
+	};
 }
 
 /** Lance le relevé de fond des historiques que Preemdesk tient lui-même. */
@@ -504,6 +582,17 @@ function build(config, revision, providers, named) {
 	}
 	// Les liens ne viennent d'aucun service : la section `bookmarks` du YAML, telle quelle.
 	if (config.bookmarks?.length) found.links = async () => ({ groups: config.bookmarks });
+	// Débit et latence : la latence, Preemdesk la mesure lui-même ; rien à déclarer.
+	// Le débit d'un outil de test, quand Preemdesk ne le mesure pas lui-même : le premier déclaré des deux.
+	const speedKind = ['speedtest-tracker', 'myspeed'].find((kind) => providers[kind]);
+	const speedSource = speedKind
+		? createSpeedSource(
+				/** @type {'speedtest-tracker' | 'myspeed'} */ (speedKind),
+				providers[speedKind],
+				json
+			)
+		: null;
+	found.speed = () => speedData(config, speedSource);
 	// Les notes ne dépendent d'aucun service : la carte marche sans rien déclarer.
 	found.notes = async () => ({
 		writable: canEditConfig(),
@@ -632,10 +721,14 @@ function build(config, revision, providers, named) {
 		containers ||
 		frigate ||
 		nut ||
-		media.hasPlex
+		media.hasPlex ||
+		// La latence et le débit alertent aussi : une coupure d'Internet se voit sans autre source.
+		latencyTargetsOf(config).length ||
+		speedSource ||
+		config.speedtest
 	) {
 		found.alerts = async () => {
-			const [pings, storage, node, net, summary, docker, plex, detections, nas, power] =
+			const [pings, storage, node, net, summary, docker, plex, detections, nas, power, speed] =
 				await Promise.all([
 					optional(ping),
 					optional(proxmox?.storage),
@@ -646,7 +739,8 @@ function build(config, revision, providers, named) {
 					optional(media.hasPlex ? found['plex-now'] : undefined),
 					optional(frigate?.events),
 					optional(unraid?.storage),
-					optional(nut)
+					optional(nut),
+					optional(found.speed)
 				]);
 			const down = [
 				proxmox && !node && { id: 'proxmox', name: 'Proxmox' },
@@ -679,6 +773,7 @@ function build(config, revision, providers, named) {
 							torrents: summary,
 							containers: docker,
 							ups: power?.ups,
+							speed,
 							down: /** @type {{ id: string, name: string }[]} */ (down)
 						},
 						{ ...thresholds, providers }
