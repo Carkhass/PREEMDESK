@@ -113,7 +113,7 @@ docs/
 | `alerts` | règles (ex. torrents bloqués > N jours, service down, disque > X %) |
 | `network` (ICE : tunnel, cert, DNS, pare-feu, VPN) | Cloudflare API ; filtres DNS additionnés : AdGuard `/control/stats`, Pi-hole 6 `/api/stats/summary` |
 | `calendar` | Sonarr/Radarr `calendar` |
-| `releases` (sorties sur 14 jours : films, séries, animés) | Sonarr/Radarr `calendar` |
+| `releases` (sorties sur 14 jours : films, séries, animés ; ou vue MOIS, du mois dernier aux deux suivants, un clic sur un jour liste ses sorties) | Sonarr/Radarr `calendar` |
 | `downloads` (en cours, bloqués, derniers terminés : nombre et catégories au choix) | qBittorrent `torrents/info` filtré |
 | `notes` (Markdown, tâches à cocher, édition dans la carte) | fichiers `.md` dans `notes.dir` (coffre Obsidian possible), `/api/notes` |
 | `ups` (onduleur : batterie, autonomie, conso, secteur ou batterie ; coupure = alerte critique) | NUT, port 3493, lecture seule (`docs/sondes.md`) |

@@ -6,6 +6,7 @@ import { EditsSchema } from '#lib/config/schema.js';
 import { readProbe, readProbeError } from '#lib/providers/probe.server.js';
 import { parseAppearance } from '#lib/theme/appearance.js';
 import * as v from 'valibot';
+import { monthDays } from '#lib/widgets/releases/month.js';
 import assert from 'node:assert/strict';
 import { parseConfigText } from '#lib/config/parse.js';
 import { applyMetrics, pingState } from '#lib/providers/http-ping.js';
@@ -948,7 +949,7 @@ test("journal : seuls les changements s'écrivent, avec un bilan périodique", (
 
 test('sorties : rangées par jour, animés distingués, hors période ignorées', () => {
 	const now = new Date('2026-11-03T12:00:00');
-	const { days } = mapReleases(
+	const { days, today, entries } = mapReleases(
 		[
 			{
 				airDateUtc: '2026-11-03T18:00:00',
@@ -981,6 +982,28 @@ test('sorties : rangées par jour, animés distingués, hors période ignorées'
 		['anime', 'movie']
 	);
 	assert.equal(days.flatMap((d) => d.items).length, 3);
+	// La vue mois : chaque sortie datée, triée, même hors des 14 jours ; aujourd'hui côté serveur.
+	assert.equal(today, '2026-11-03');
+	assert.deepEqual(
+		entries.map((e) => [e.day, e.title]),
+		[
+			['2026-11-03', 'Série S01E02'],
+			['2026-11-05', 'Film'],
+			['2026-11-05', 'Animé S01E03'],
+			['2027-01-05', 'Loin S01E01']
+		]
+	);
+});
+
+test('sorties : un mois en semaines entières, du lundi au dimanche', () => {
+	// Novembre 2026 commence un dimanche : six semaines, du lundi 26 octobre au dimanche 6 décembre.
+	const days = monthDays(2026, 10);
+	assert.equal(days.length, 42);
+	assert.deepEqual([days[0].key, days.at(-1)?.key], ['2026-10-26', '2026-12-06']);
+	assert.equal(days.filter((d) => d.inMonth).length, 30);
+	assert.equal(days[6].weekend, true);
+	// Février 2027 commence un lundi : quatre semaines pile.
+	assert.equal(monthDays(2027, 1).length, 28);
 });
 
 test('durée du trafic : 12 h garde la fin de la journée, et la valeur est validée', () => {

@@ -12,6 +12,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   sous l'horloge.
 - **Liens.** Des favoris rangés par groupe (`bookmarks`) dans une carte LIENS : des initiales en petit, les noms en
   grand. La recherche de l'en-tête les trouve, et Entrée ouvre le premier service, ou à défaut le premier lien.
+- **Sorties au mois.** La carte SORTIES passe de 14 J à MOIS par le menu à côté de son étiquette (choix gardé par le
+  navigateur) : un calendrier avec un point par sortie, de la couleur de son genre ; un clic sur un jour liste ses
+  sorties dessous. ‹ et › vont du mois dernier aux deux mois suivants.
 - **Bibliothèque des cartes.** En mode édition, BIBLIOTHÈQUE range les cartes par rubrique (infra, réseau, médias,
   maison, outils), par ordre alphabétique, avec une ligne de description sous chaque nom. Le champ du haut filtre en
   tapant, par nom, description ou rubrique, sans se soucier des accents.

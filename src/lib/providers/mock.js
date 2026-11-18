@@ -1,3 +1,4 @@
+import { dayKey } from '#lib/format.js';
 import { buildGraph } from './graph.js';
 import { mapUps } from './nut.js';
 
@@ -518,7 +519,22 @@ const DATA = {
 						: i % 4 === 0
 							? [{ title: 'Animé S01E09', kind: 'anime', ready: false }]
 							: []
-		}))
+		})),
+		today: dayKey(new Date()),
+		entries: Array.from({ length: 70 }, (_, i) => i - 20).flatMap((offset) => {
+			const day = dayKey(new Date(Date.now() + offset * 86400000));
+			const ready = offset < 0;
+			return offset % 3 === 0
+				? [{ day, title: 'Série S02E06', kind: 'series', ready }]
+				: offset % 5 === 0
+					? [
+							{ day, title: 'Film', kind: 'movie', ready },
+							{ day, title: 'Animé S01E09', kind: 'anime', ready }
+						]
+					: offset % 11 === 0
+						? [{ day, title: 'Artiste — Album', kind: 'album', ready }]
+						: [];
+		})
 	},
 	ticker: {
 		items: [

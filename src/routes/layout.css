@@ -889,7 +889,8 @@
 	}
 }
 @media (hover: hover) {
-	[data-slot]:not(:hover, :focus-within) .cw-clip.run > * {
+	[data-slot]:not(:hover, :focus-within) .cw-clip.run > *,
+	[data-slot]:not(:hover, :focus-within) .track.roll {
 		animation: none;
 	}
 }

@@ -2,6 +2,13 @@
 export const NO_VALUE = '—';
 
 /**
+ * Un jour en `AAAA-MM-JJ`, dans le fuseau de qui l'appelle : la clé commune des jours du calendrier.
+ * @param {Date} date
+ */
+export const dayKey = (date) =>
+	`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+/**
  * Le titre d'un épisode : « Série : Nom S03E12 », sans numéros « Série : Nom », sans nom « Série S03E12 ».
  * @param {string} show
  * @param {unknown} season

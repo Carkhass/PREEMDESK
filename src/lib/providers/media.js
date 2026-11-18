@@ -1,5 +1,5 @@
 import { openAddress } from '#lib/config/instances.js';
-import { episodeTitle } from '#lib/format.js';
+import { dayKey, episodeTitle } from '#lib/format.js';
 import { createJellyfin } from './jellyfin.js';
 
 const PLEX_LIST_LENGTH = 20;
@@ -307,7 +307,12 @@ export function mapReleases(
 					.filter(({ date }) => sameDay(date, day))
 					.map(({ title, kind, ready }) => ({ title, kind, ready }))
 			};
-		})
+		}),
+		// Pour la vue mois : tout ce que la source a rendu, jour par jour, et aujourd'hui côté serveur.
+		today: dayKey(first),
+		entries: entries
+			.sort((a, b) => a.date.getTime() - b.date.getTime())
+			.map(({ date, title, kind, ready }) => ({ day: dayKey(date), title, kind, ready }))
 	};
 }
 
@@ -349,8 +354,12 @@ export function createMedia(providers, json, request) {
 	};
 
 	function calendarRange(now = new Date()) {
-		const end = new Date(now.getTime() + CALENDAR_DAYS * 86400000);
-		return `start=${now.toISOString().slice(0, 10)}&end=${end.toISOString().slice(0, 10)}`;
+		// Du mois dernier aux deux mois qui viennent : la vue mois de Sorties y navigue. À venir garde
+		// ses 60 jours, et ne montre rien d'avant aujourd'hui.
+		const start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+		const end = new Date(now.getFullYear(), now.getMonth() + 3, 0);
+		const far = new Date(now.getTime() + CALENDAR_DAYS * 86400000);
+		return `start=${dayKey(start)}&end=${dayKey(far > end ? far : end)}`;
 	}
 
 	async function loadCalendar() {
