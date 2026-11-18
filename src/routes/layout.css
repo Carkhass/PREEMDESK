@@ -621,12 +621,13 @@
 	}
 }
 
+/* Une pause à chaque bout (un cinquième du tour, une seconde au moins) : le temps de lire le début, puis la fin. */
 @keyframes cw-marquee {
 	0%,
-	12% {
+	20% {
 		transform: translateX(0);
 	}
-	88%,
+	80%,
 	100% {
 		transform: translateX(var(--shift, 0));
 	}
@@ -879,9 +880,16 @@
 	background: rgb(255 255 255 / 0.1);
 }
 
-/* Au doigt, seul le texte de la carte active défile (voir `touchCard`). */
+/* Un texte coupé ne défile que dans la carte qu'on regarde : au doigt, la carte active (voir `touchCard`) ;
+   à la souris, la carte survolée, ou celle où est le clavier. Treize textes qui défilent ensemble occupaient
+   le navigateur à chaque image (audit du 18 nov.). */
 @media (hover: none) {
 	[data-slot]:not(.touched) .cw-clip.run > * {
+		animation: none;
+	}
+}
+@media (hover: hover) {
+	[data-slot]:not(:hover, :focus-within) .cw-clip.run > * {
 		animation: none;
 	}
 }

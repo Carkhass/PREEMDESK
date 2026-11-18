@@ -43,6 +43,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Des cartes qui ne défilent pas.** En mode édition, une carte au contenu fixe (hyperviseur, compteurs, onduleur,
   réseau, stockage) ne descend pas sous la hauteur où tout tient, et grandit d'elle-même si elle déborde. « Cartes plus
   petites que leur contenu », dans Affichage, rend la main : la carte descend au minimum de son type et défile.
+- **Textes coupés.** Un nom trop long pour sa place se termine en fondu ; il défile quand on survole sa carte (ou
+  qu'on y arrive au clavier), avec une pause à chaque bout. Au doigt, c'est la carte touchée qui défile.
 - **Vues de l'hyperviseur.** La roue crantée, à droite du titre de la carte, règle cette carte seule : les mesures (barres
   ou graphiques), le CPU (anneau, battement de cœur, oscilloscope ou lignes de crête), la RAM (anneau, niveau sur la
   dernière heure ou matrice), et les deux l'un sous l'autre. L'oscilloscope et les crêtes

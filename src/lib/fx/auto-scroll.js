@@ -51,7 +51,8 @@ export function autoScroll(clip, text) {
 			if (clip.title !== title) clip.title = title;
 			clip.classList.toggle('run', clipped && !still);
 			if (!clipped) return;
-			const values = { '--shift': `${-shift}px`, '--marquee-time': `${Math.max(3, shift / 20)}s` };
+			// 25 px par seconde sur les trois cinquièmes du tour, le reste en pauses : cinq secondes au moins.
+			const values = { '--shift': `${-shift}px`, '--marquee-time': `${Math.max(5, shift / 15)}s` };
 			for (const [name, value] of Object.entries(values)) {
 				if (clip.style.getPropertyValue(name) !== value) clip.style.setProperty(name, value);
 			}

@@ -246,6 +246,8 @@
 		applyAppearance(appearance, key, value);
 	}
 
+	/** Ouvert au moins une fois : ce qu'il charge attend jusque-là. */
+	let opened = $state(false);
 	/** @type {HTMLElement | undefined} */
 	let panel = $state();
 
@@ -276,6 +278,7 @@
 	class="cw-panel cw-menu cw-settings appearance"
 	aria-label="Réglages"
 	onbeforetoggle={place}
+	ontoggle={(event) => (opened ||= /** @type {ToggleEvent} */ (event).newState === 'open')}
 >
 	<div class="panel-head flex items-center justify-between gap-3">
 		<h2 class="cw-tag">RÉGLAGES</h2>
@@ -368,7 +371,8 @@
 								</div>
 							</fieldset>
 						{:else if item.kind === 'wallpapers'}
-							{#if appearance.background === DEPENDS_ON[item.key] && !forced('background')}
+							<!-- Les vignettes ne se chargent qu'à la première ouverture du panneau, pas avec la page. -->
+							{#if opened && appearance.background === DEPENDS_ON[item.key] && !forced('background')}
 								<WallpaperPicker
 									value={read(item.key)}
 									label={item.label}

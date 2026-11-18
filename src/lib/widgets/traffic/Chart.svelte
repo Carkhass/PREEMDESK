@@ -42,10 +42,28 @@
 	/** Une comète visite chaque courbe à tour de rôle : le même langage que les paquets de Flux. */
 	const COMET_DOTS = 12;
 	const COMET_GAP_S = 0.022;
-	/** Le passage d'une courbe, pause comprise. Le tour complet en découle, voir @keyframes comet. */
+	/** Le passage d'une courbe, pause comprise : puis la comète passe à la suivante. */
 	const COMET_TURN_S = 11;
-	/** Part du tour où la comète traverse sa courbe. Même valeur que @keyframes comet-fade. */
-	const COMET_TRAVEL = 26.7;
+	/** Part du passage où la comète traverse sa courbe. Même valeur que @keyframes comet-fade. */
+	const COMET_TRAVEL = 80;
+	/**
+	 * Une seule comète existe à la fois, et aucune hors de l'écran : chacune de ses animations, même
+	 * invisible, ferait recalculer chaque image (audit du 18 nov. : 72 animations pour une comète vue).
+	 */
+	let turn = $state(0);
+	let visible = $state(true);
+	/** @type {HTMLElement | undefined} */
+	let root = $state();
+	$effect(() => {
+		if (!root || compact) return;
+		const observer = new IntersectionObserver(([entry]) => (visible = entry.isIntersecting));
+		observer.observe(root);
+		return () => observer.disconnect();
+	});
+	/** @param {AnimationEvent} event La fin de la tête de la comète : la courbe suivante prend la main. */
+	function nextTurn(event) {
+		if (event.animationName.endsWith('comet-fade')) turn += 1;
+	}
 	const uid = $props.id();
 	/** @type {HTMLElement | undefined} */
 	let plot = $state();
@@ -72,6 +90,8 @@
 					motion: `comet-${uid}-${curve.key}`
 				}))
 	);
+	/** Une courbe sans tracé (pas encore de relevé) passe son tour. */
+	const traced = $derived(comets.filter((comet) => comet.path));
 	const cometStyle = $derived(
 		keyframesStyle(comets.map((c) => motionKeyframes(c.motion, c.path, COMET_TRAVEL)))
 	);
@@ -115,7 +135,7 @@
 	});
 </script>
 
-<div class="chart" class:compact>
+<div class="chart" class:compact bind:this={root}>
 	<svg viewBox="0 0 {WIDTH} 100" preserveAspectRatio="none" aria-hidden="true">
 		<path d={GRID} stroke="var(--color-line-soft)" vector-effect="non-scaling-stroke" />
 		<path d={ram.area} fill="var(--sec)" fill-opacity=".08" />
@@ -143,24 +163,23 @@
 			/>
 		{/if}
 	</svg>
-	{#if hovered === null && comets.length}
+	{#if hovered === null && visible && traced.length}
 		{@html cometStyle}
-		{#each comets as comet, turn (comet.key)}
-			{#if comet.path}
-				<div class="comet" aria-hidden="true" style="--motion:{comet.motion};--c:{comet.color}">
-					{#each { length: COMET_DOTS } as _, i (i)}
-						<span
-							style="--size:{5 - (i * 3) / COMET_DOTS}px;--fade:{1 -
-								i / COMET_DOTS};animation-duration:calc({COMET_TURN_S *
-								comets.length}s * var(--comet-pace, 1));animation-delay:calc({(
-								turn * COMET_TURN_S -
-								i * COMET_GAP_S
-							).toFixed(3)}s * var(--comet-pace, 1))"
-						></span>
-					{/each}
-				</div>
-			{/if}
-		{/each}
+		{@const comet = traced[turn % traced.length]}
+		{#key turn}
+			<div class="comet" aria-hidden="true" style="--motion:{comet.motion};--c:{comet.color}">
+				{#each { length: COMET_DOTS } as _, i (i)}
+					<span
+						style="--size:{5 - (i * 3) / COMET_DOTS}px;--fade:{1 -
+							i /
+								COMET_DOTS};animation-duration:calc({COMET_TURN_S}s * var(--comet-pace, 1));animation-delay:calc({(
+							-i * COMET_GAP_S
+						).toFixed(3)}s * var(--comet-pace, 1))"
+						onanimationend={i === 0 ? nextTurn : undefined}
+					></span>
+				{/each}
+			</div>
+		{/key}
 	{/if}
 	<div
 		bind:this={plot}
@@ -322,18 +341,18 @@
 		translate: -50% -50%;
 		animation-name: var(--motion), comet-fade;
 		animation-timing-function: linear;
-		animation-iteration-count: infinite;
+		animation-iteration-count: 1;
 	}
-	/* Sur trois courbes, un tiers du tour : elle traverse la sienne, marque une pause, et passe la main. */
+	/* Elle traverse sa courbe, marque une pause, et passe la main à la suivante. */
 	@keyframes comet-fade {
 		0% {
 			opacity: 0;
 		}
-		1%,
-		25.5% {
+		3%,
+		76.5% {
 			opacity: var(--fade);
 		}
-		26.7% {
+		80% {
 			opacity: 0;
 		}
 		100% {
