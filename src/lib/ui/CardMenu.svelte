@@ -7,22 +7,33 @@
 	 *   label: string,
 	 *   title: string,
 	 *   children: import('svelte').Snippet,
-	 *   trigger?: import('svelte').Snippet
+	 *   trigger?: import('svelte').Snippet,
+	 *   onopen?: () => void
 	 * }}
 	 * `trigger` : le contenu du bouton à la place de « label ▾ », sans son allure de commande.
 	 */
-	let { id, label, title, children, trigger } = $props();
+	let { id, label, title, children, trigger, onopen } = $props();
 
 	/** @type {HTMLElement | undefined} */
 	let button = $state();
 	/** @type {HTMLElement | undefined} */
 	let menu = $state();
 
+	// Un contenu qui arrive après l'ouverture (une liste lue au serveur) change sa hauteur : il se replace.
+	$effect(() => {
+		if (!menu) return;
+		const observer = new ResizeObserver(place);
+		observer.observe(menu);
+		return () => observer.disconnect();
+	});
+
 	function place() {
 		if (!button || !menu) return;
 		const box = button.getBoundingClientRect();
 		const room = document.documentElement.clientWidth - menu.offsetWidth - 8;
-		menu.style.top = `${box.bottom + 4}px`;
+		// Près du bas de l'écran, le menu remonte plutôt que de sortir de la page.
+		const floor = innerHeight - menu.offsetHeight - 8;
+		menu.style.top = `${Math.max(8, Math.min(box.bottom + 4, floor))}px`;
 		menu.style.left = `${Math.max(8, Math.min(box.left, room))}px`;
 	}
 </script>
@@ -44,7 +55,10 @@
 	role="group"
 	aria-label={title}
 	onbeforetoggle={place}
-	ontoggle={place}
+	ontoggle={(event) => {
+		place();
+		if (event.newState === 'open') onopen?.();
+	}}
 >
 	{@render children()}
 </div>

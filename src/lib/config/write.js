@@ -26,6 +26,7 @@ import { keepFormat } from './keep-format.js';
  *   cardSources?: CardSourcesEdit,
  *   cardCams?: CardCamsEdit,
  *   cardMachines?: CardMachinesEdit,
+ *   cardEntities?: CardEntitiesEdit,
  *   cardViews?: CardViewsEdit,
  *   downloadsDone?: { source: string, categories?: string[], count?: number },
  *   severities?: { services?: Record<string, string>, providers?: Record<string, string> }
@@ -33,6 +34,7 @@ import { keepFormat } from './keep-format.js';
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, type: string, sources: string[], screen?: number }} CardSourcesEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, cams: string[], screen?: number }} CardCamsEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, machines: string[], screen?: number }} CardMachinesEdit
+ * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, entities: string[], screen?: number }} CardEntitiesEdit
  * @typedef {{ cpu?: string, ram?: string, stacked?: boolean, metrics?: string }} NodeViews
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, views: NodeViews, screen?: number }} CardViewsEdit
  */
@@ -283,6 +285,39 @@ function writeCardMachines(doc, { desk, layout, index, machines, screen }) {
 }
 
 /**
+ * Les entités d'une carte Maison, dans l'ordre donné. Une entité déjà écrite sous sa forme longue
+ * (`{ entity, name, alert }`) la garde : seul le choix change, pas ce qu'on avait réglé à la main.
+ * @param {import('yaml').Document} doc
+ * @param {CardEntitiesEdit} edit
+ */
+function writeCardEntities(doc, { desk, layout, index, entities, screen }) {
+	const { card } = findCard(doc, { desk, layout, index, type: 'home', screen });
+	const options = card.get('options', true);
+	const before = isMap(options) ? options.get('entities', true) : null;
+	/** @type {Map<string, unknown>} */
+	const kept = new Map();
+	if (isSeq(before)) {
+		for (const item of before.items) {
+			const id = isScalar(item) ? item.value : isMap(item) ? item.get('entity') : null;
+			if (typeof id === 'string') kept.set(id, item);
+		}
+	}
+	if (!entities.length) {
+		if (isMap(options)) {
+			options.delete('entities');
+			if (!options.items.length) card.delete('options');
+		}
+		return;
+	}
+	const list = /** @type {import('yaml').YAMLSeq<unknown>} */ (doc.createNode([]));
+	for (const id of entities) list.add(kept.get(id) ?? doc.createNode(id));
+	// Une liste de chaînes tient sur une ligne ; avec des formes longues, une entité par ligne.
+	list.flow = entities.every((id) => !isMap(kept.get(id)));
+	if (isMap(options)) options.set('entities', list);
+	else card.set('options', doc.createNode({ entities: list }, { flow: true }));
+}
+
+/**
  * Les vues d'une carte Hyperviseur, choisies depuis sa roue crantée : seules celles données changent.
  * @param {import('yaml').Document} doc
  * @param {CardViewsEdit} edit
@@ -408,6 +443,7 @@ export function applyEdits(text, edits) {
 	if (edits.cardSources) writeCardSources(doc, edits.cardSources);
 	if (edits.cardCams) writeCardCams(doc, edits.cardCams);
 	if (edits.cardMachines) writeCardMachines(doc, edits.cardMachines);
+	if (edits.cardEntities) writeCardEntities(doc, edits.cardEntities);
 	if (edits.cardViews) writeCardViews(doc, edits.cardViews);
 	if (edits.downloadsDone) writeDownloadsDone(doc, edits.downloadsDone);
 

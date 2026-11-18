@@ -1825,7 +1825,7 @@
 	 * Écrit un choix fait depuis une carte du desk affiché (ses caméras, ses machines, ses vues), pour
 	 * cette carte seule. Rend le refus du serveur, ou une chaîne vide.
 	 * @param {any} slot
-	 * @param {'cardCams' | 'cardMachines' | 'cardViews'} edit
+	 * @param {'cardCams' | 'cardMachines' | 'cardViews' | 'cardEntities'} edit
 	 * @param {Record<string, unknown>} values
 	 */
 	async function writeCard(slot, edit, values) {
@@ -2050,6 +2050,9 @@
 						: undefined}
 					onmachines={slot.type === 'traffic' && active && data.edit.enabled && !editing
 						? (/** @type {string[]} */ machines) => writeCard(slot, 'cardMachines', { machines })
+						: undefined}
+					onentities={slot.type === 'home' && active && data.edit.enabled && !editing
+						? (/** @type {string[]} */ entities) => writeCard(slot, 'cardEntities', { entities })
 						: undefined}
 					onviews={slot.type === 'node' && active && data.edit.enabled && !editing
 						? (/** @type {Record<string, string | boolean>} */ views) =>

@@ -414,3 +414,38 @@ test('écriture du YAML : ce qui n’a pas changé garde son texte, { … } sur 
 		.replace('  scanlines', '    scanlines');
 	assert.match(applyEdits(wide, { appearance: { theme: 'rose' } }), /theme: rose/);
 });
+
+test('Maison : le menu ENTITÉS écrit le choix, et garde les noms et seuils déjà écrits', () => {
+	const text = [
+		'layouts:',
+		'  desktop:',
+		'    plateau: { cols: 60, rows: 40 }',
+		'    widgets:',
+		'      - type: home',
+		'        x: 0',
+		'        y: 0',
+		'        w: 20',
+		'        h: 12',
+		'        options:',
+		'          entities:',
+		'            - sensor.a',
+		'            - { entity: sensor.b, name: Bureau, alert: { above: 28 } }',
+		''
+	].join('\n');
+	const edit = { desk: 'main', layout: /** @type {const} */ ('desktop'), index: 0 };
+	const saved = applyEdits(text, { cardEntities: { ...edit, entities: ['sensor.b', 'light.c'] } });
+	assert.match(
+		saved,
+		/- \{ entity: sensor\.b, name: Bureau, alert: \{ above: 28 \} \}\n\s+- light\.c/
+	);
+	assert.doesNotMatch(saved, /sensor\.a/);
+	const flat = applyEdits(text, { cardEntities: { ...edit, entities: ['sensor.a', 'light.c'] } });
+	assert.match(flat, /entities: \[ sensor\.a, light\.c \]/);
+	const cleared = applyEdits(saved, { cardEntities: { ...edit, entities: [] } });
+	assert.doesNotMatch(cleared, /options/);
+	const check = (/** @type {string[]} */ entities) =>
+		v.safeParse(EditsSchema, { revision: 1, cardEntities: { ...edit, entities } }).success;
+	assert.equal(check(['sensor.salon_temperature']), true);
+	assert.equal(check(['../etc']), false);
+	assert.equal(check(['light.a', 'light.a']), false);
+});

@@ -7,6 +7,7 @@ import { CHOICES, RANGES } from '#lib/theme/appearance.js';
 import { isWallpaperChoice } from '#lib/theme/wallpaper.js';
 import { TAB_TYPES, WIDGET_TYPES } from '#lib/widgets/types.js';
 import { MACHINE_ID, MAX_MACHINES } from '#lib/widgets/traffic/machines.js';
+import { ENTITY_ID, MAX_ENTITIES } from '#lib/providers/homeassistant.js';
 import { OUTSIDE_EXTRAS, parseRange } from '#lib/zones.js';
 
 const range = (/** @type {string} */ key) =>
@@ -649,6 +650,20 @@ export const EditsSchema = v.object({
 				v.array(v.pipe(v.string(), v.regex(MACHINE_ID))),
 				v.maxLength(MAX_MACHINES),
 				v.check((list) => new Set(list).size === list.length, 'Une machine en double')
+			),
+			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
+		})
+	),
+	// Les entités d'une carte Maison, choisies depuis son menu ENTITÉS, dans leur ordre.
+	cardEntities: v.optional(
+		v.object({
+			desk: DeskId,
+			layout: v.picklist(['desktop', 'wide']),
+			index: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(40)),
+			entities: v.pipe(
+				v.array(v.pipe(v.string(), v.regex(ENTITY_ID))),
+				v.maxLength(MAX_ENTITIES),
+				v.check((list) => new Set(list).size === list.length, 'Une entité en double')
 			),
 			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
 		})

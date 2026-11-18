@@ -98,7 +98,8 @@ function warnSpoofed(peer) {
 const CLOSED_OUTSIDE = [
 	/^\/api\/settings(\/|$)/,
 	/^\/api\/terminal(\/|$)/,
-	/^\/api\/topology(\/|$)/
+	/^\/api\/topology(\/|$)/,
+	/^\/api\/home(\/|$)/
 ];
 const READING = new Set(['GET', 'HEAD', 'OPTIONS']);
 

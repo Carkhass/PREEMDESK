@@ -9,6 +9,9 @@
 
 /** Ce qu'une carte nomme au plus : au-delà, ce n'est plus une carte mais un tableau de bord. */
 export const MAX_ENTITIES = 40;
+/** L'identifiant d'une entité : `domaine.objet`. */
+export const ENTITY_ID = /^[a-z_]+\.[a-z0-9_]+$/;
+
 /** Les noms gardés par ligne du résumé, pour sa liste au clic. */
 const NAMES = 100;
 
@@ -189,3 +192,32 @@ export function createHomeAssistant(config, json, wanted) {
 			wanted()
 		);
 }
+
+/**
+ * Toutes les entités, pour le menu qui les choisit : identifiant, nom et domaine, rangées par domaine puis
+ * par nom. Demandée à l'ouverture du menu seulement, jamais relevée.
+ * @param {any[]} states
+ * @returns {{ id: string, name: string, domain: string }[]}
+ */
+export function mapCatalog(states) {
+	return (Array.isArray(states) ? states : [])
+		.filter((s) => typeof s?.entity_id === 'string' && s.entity_id.includes('.'))
+		.map((s) => ({
+			id: s.entity_id,
+			name: String(s.attributes?.friendly_name ?? s.entity_id),
+			domain: s.entity_id.split('.')[0]
+		}))
+		.sort((a, b) => a.domain.localeCompare(b.domain) || a.name.localeCompare(b.name, 'fr'));
+}
+
+/**
+ * @param {{ url: string, key: string }} config
+ * @param {(url: string, options: { headers?: Record<string, string>, label?: string }) => Promise<any>} json
+ */
+export const createHomeCatalog = (config, json) => async () =>
+	mapCatalog(
+		await json(`${config.url}/api/states`, {
+			headers: { Authorization: `Bearer ${config.key}` },
+			label: 'Home Assistant'
+		})
+	);

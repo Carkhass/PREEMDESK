@@ -50,7 +50,7 @@ import { firstOptions } from '#lib/widgets/layout.js';
 import { createQbittorrent } from './qbittorrent.js';
 import { createNut } from './nut.server.js';
 import { createWeather } from './weather.js';
-import { createHomeAssistant, wantedEntities } from './homeassistant.js';
+import { createHomeAssistant, createHomeCatalog, wantedEntities } from './homeassistant.js';
 import { scaleRefresh } from '#lib/theme/appearance.js';
 import { groupByManager } from './managers.js';
 import { createRates } from './rates.js';
@@ -187,6 +187,7 @@ function hostedServices(groups, resolve = (url) => ipOfUrl(/** @type {any} */ (u
  *   frigate: ReturnType<typeof createFrigate> | null,
  *   media: ReturnType<typeof createMedia>,
  *   proposal: (() => Promise<any>) | null,
+ *   homeCatalog: (() => Promise<{ id: string, name: string, domain: string }[]>) | null,
  *   places: () => Promise<{ dockerIp: string, resolve: (url: unknown) => string }>,
  *   proxmox: ReturnType<typeof createProxmox> | null,
  *   unraid: ReturnType<typeof createUnraid> | null,
@@ -990,6 +991,7 @@ function build(config, revision, providers, named) {
 		frigate,
 		media,
 		proposal,
+		homeCatalog: providers.homeassistant ? createHomeCatalog(providers.homeassistant, json) : null,
 		places,
 		proxmox,
 		unraid,
@@ -1135,4 +1137,14 @@ export async function dockerHostAddress() {
 /** Ce que la détection propose d'ajouter à la topologie déclarée. */
 export function proposeTopology() {
 	return sources().proposal?.() ?? Promise.resolve({ nodes: [], links: [], total: 0 });
+}
+
+/**
+ * Toutes les entités Home Assistant d'une carte Maison, pour son menu ENTITÉS : celles de la source qu'elle
+ * nomme, sinon de la première.
+ * @param {string[]} names
+ */
+export function homeCatalog(names = []) {
+	const built = names.length ? sourcesFor(names) : sources();
+	return built.homeCatalog?.() ?? Promise.resolve([]);
 }

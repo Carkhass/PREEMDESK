@@ -1,6 +1,7 @@
 <script>
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
 	import { MAX_ENTITIES, entityOf } from '#lib/providers/homeassistant.js';
+	import { normalize } from '#lib/fx/search.js';
 	import CardMenu from '#lib/ui/CardMenu.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 
@@ -12,10 +13,11 @@
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
 	 *   tabs?: import('svelte').Snippet,
-	 *   options?: { entities?: import('#lib/providers/homeassistant.js').EntitySpec[] }
+	 *   options?: { entities?: import('#lib/providers/homeassistant.js').EntitySpec[] },
+	 *   onentities?: (entities: string[]) => Promise<string>
 	 * }}
 	 */
-	let { data, status, tabs, options = {} } = $props();
+	let { data, status, tabs, options = {}, onentities } = $props();
 
 	const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 
@@ -76,6 +78,85 @@
 		})
 	);
 
+	// Le menu ENTITÉS : toutes les entités de Home Assistant, demandées à son ouverture seulement.
+	const DOMAINS = /** @type {Record<string, string>} */ ({
+		sensor: 'Capteurs',
+		binary_sensor: 'Détecteurs',
+		light: 'Lumières',
+		switch: 'Interrupteurs',
+		climate: 'Thermostats',
+		cover: 'Volets',
+		lock: 'Serrures',
+		person: 'Personnes',
+		device_tracker: 'Appareils suivis',
+		fan: 'Ventilateurs',
+		input_boolean: 'Interrupteurs virtuels',
+		input_number: 'Nombres',
+		number: 'Nombres'
+	});
+	/** Au-delà, la liste demande d'affiner la recherche plutôt que d'afficher des milliers de cases. */
+	const SHOWN = 300;
+	/** @type {{ id: string, name: string, domain: string }[] | null} */
+	let catalog = $state(null);
+	let loadProblem = $state('');
+	let query = $state('');
+	/** @type {string[]} */
+	let picked = $state([]);
+	let saving = $state(false);
+	let saveProblem = $state('');
+	/** @type {HTMLInputElement | undefined} */
+	let search = $state();
+	const chosenIds = $derived(
+		/** @type {string[]} */ (
+			(options.entities ?? []).map((spec) => entityOf(spec)?.entity).filter(Boolean)
+		)
+	);
+
+	async function openPicker() {
+		picked = [...chosenIds];
+		query = '';
+		saveProblem = '';
+		requestAnimationFrame(() => search?.focus());
+		if (catalog) return;
+		loadProblem = '';
+		const at = data?.source ? `?sources=${encodeURIComponent(data.source)}` : '';
+		const response = await fetch(`/api/home/entities${at}`).catch(() => null);
+		if (response?.ok) catalog = await response.json();
+		else loadProblem = response ? await response.text() : 'Preemdesk injoignable';
+	}
+	/** Sans accents ni majuscules, comme la recherche de l'en-tête. */
+	const matches = $derived.by(() => {
+		const needle = normalize(query);
+		const list = (catalog ?? []).filter(
+			(e) => !needle || normalize(`${e.name} ${e.id} ${DOMAINS[e.domain] ?? ''}`).includes(needle)
+		);
+		return { total: list.length, shown: list.slice(0, SHOWN) };
+	});
+	const groups = $derived.by(() => {
+		/** @type {Map<string, { id: string, name: string, domain: string }[]>} */
+		const map = new Map();
+		for (const e of matches.shown) map.set(e.domain, [...(map.get(e.domain) ?? []), e]);
+		// Les domaines que la carte sait lire d'abord, dans l'ordre de DOMAINS ; le reste (automatisations…) ensuite.
+		const known = Object.keys(DOMAINS);
+		const rank = (/** @type {string} */ d) => (known.includes(d) ? known.indexOf(d) : known.length);
+		return [...map]
+			.sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
+			.map(([domain, items]) => ({ domain, label: DOMAINS[domain] ?? domain, items }));
+	});
+	/** @param {string} id */
+	function toggle(id) {
+		picked = picked.includes(id) ? picked.filter((p) => p !== id) : [...picked, id];
+	}
+	/** @param {MouseEvent} event */
+	async function save(event) {
+		if (!onentities || picked.length > MAX_ENTITIES) return;
+		const menu = /** @type {HTMLElement} */ (event.currentTarget).closest('[popover]');
+		saving = true;
+		saveProblem = await onentities(picked);
+		saving = false;
+		if (!saveProblem) /** @type {HTMLElement | null} */ (menu)?.hidePopover();
+	}
+
 	/** @param {any} entity */
 	const toneOf = (entity) =>
 		entity.missing || entity.text === 'indisponible'
@@ -88,6 +169,68 @@
 </script>
 
 <Panel tag="MAISON" source={data?.source} {status} hasData={!!data} {tabs}>
+	{#snippet tagAction()}
+		{#if onentities}
+			<CardMenu
+				id="{uid}-entities"
+				label="ENTITÉS"
+				title="Choisir les entités de la carte"
+				onopen={openPicker}
+			>
+				<div class="picker font-mono">
+					<input
+						bind:this={search}
+						type="search"
+						placeholder="Chercher : salon, temperature, light…"
+						aria-label="Chercher une entité"
+						bind:value={query}
+					/>
+					<div class="choices">
+						{#if loadProblem}
+							<p class="m-0 bad">{loadProblem}</p>
+						{:else if !catalog}
+							<p class="m-0 text-label">Lecture de Home Assistant…</p>
+						{:else}
+							{#each groups as group (group.domain)}
+								<p class="domain m-0">{group.label}</p>
+								{#each group.items as item (item.id)}
+									<label class="choice">
+										<input
+											type="checkbox"
+											checked={picked.includes(item.id)}
+											onchange={() => toggle(item.id)}
+										/>
+										<span class="min-w-0"
+											><span class="block">{item.name}</span><span class="id block text-label"
+												>{item.id}</span
+											></span
+										>
+									</label>
+								{/each}
+							{:else}
+								<p class="m-0 text-label">Aucune entité pour cette recherche.</p>
+							{/each}
+							{#if matches.total > SHOWN}
+								<p class="m-0 text-label">{matches.total - SHOWN} de plus : affine la recherche.</p>
+							{/if}
+						{/if}
+					</div>
+					{#if saveProblem}<p class="m-0 bad">{saveProblem}</p>{/if}
+					<div class="actions">
+						<span class="text-label" class:bad={picked.length > MAX_ENTITIES}
+							>{picked.length} / {MAX_ENTITIES}</span
+						>
+						<button
+							type="button"
+							class="cw-card-action"
+							disabled={saving || picked.length > MAX_ENTITIES}
+							onclick={save}>{saving ? '…' : 'VALIDER'}</button
+						>
+					</div>
+				</div>
+			</CardMenu>
+		{/if}
+	{/snippet}
 	{#if summary}
 		<ul class="summary m-0 list-none p-0 font-mono">
 			{#each lines as line (line.id)}
@@ -141,7 +284,8 @@
 		</ul>
 	{:else if summary && !options.entities?.length}
 		<p class="hint m-0 font-mono text-micro text-label">
-			Des entités à suivre ? <code>options.entities</code> sur la carte, dans le YAML.
+			Des entités à suivre ? {onentities ? 'ENTITÉS, à côté du titre, ou' : ''}
+			<code>options.entities</code> dans le YAML.
 		</p>
 	{/if}
 </Panel>
@@ -241,6 +385,67 @@
 	}
 	.state small {
 		font-size: 0.7rem;
+	}
+	/* Le menu ENTITÉS : la recherche, la liste par domaine qui défile, le compte et VALIDER. */
+	.picker {
+		display: flex;
+		flex-direction: column;
+		gap: 0.4rem;
+		width: min(24rem, calc(100vw - 2rem));
+		font-size: 0.75rem;
+	}
+	.picker input[type='search'] {
+		min-height: var(--hit);
+		padding: 0 0.5rem;
+		border: 1px solid var(--color-line);
+		background: #000;
+		color: var(--color-bright);
+		font: inherit;
+	}
+	.picker input[type='search']:focus-visible {
+		outline-offset: -2px;
+	}
+	.choices {
+		max-height: min(22rem, 60dvh);
+		overflow-y: auto;
+	}
+	.domain {
+		margin-top: 0.5rem;
+		color: var(--acc);
+		font-size: 0.68rem;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+	}
+	.choice {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		min-height: 2.2rem;
+		padding: 0.15rem 0;
+		border-top: 1px solid var(--color-line-soft);
+		cursor: pointer;
+	}
+	.choice input {
+		flex: none;
+		accent-color: var(--acc);
+	}
+	.id {
+		font-size: 0.65rem;
+		overflow-wrap: anywhere;
+	}
+	.actions {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+	}
+	.bad {
+		color: var(--color-red);
+	}
+	@media (pointer: coarse) {
+		.choice {
+			min-height: 44px;
+		}
 	}
 	.hint code {
 		color: var(--color-bright);
