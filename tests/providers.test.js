@@ -2462,4 +2462,6 @@ test('Home Assistant : alertes des entités choisies, d’elles-mêmes ou par se
 	);
 	// Une entité qu'aucune carte ne nomme n'alerte pas, même un détecteur de fumée.
 	assert.equal(homeAlerts(home, [], now).length, 0);
+	// `alert: false` coupe aussi l'alerte d'un détecteur de danger.
+	assert.equal(homeAlerts(home, [{ entity: 'binary_sensor.fumee', alert: false }], now).length, 0);
 });

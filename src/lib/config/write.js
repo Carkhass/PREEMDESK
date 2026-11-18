@@ -27,6 +27,7 @@ import { keepFormat } from './keep-format.js';
  *   cardCams?: CardCamsEdit,
  *   cardMachines?: CardMachinesEdit,
  *   cardEntities?: CardEntitiesEdit,
+ *   cardAlerts?: CardAlertsEdit,
  *   cardViews?: CardViewsEdit,
  *   downloadsDone?: { source: string, categories?: string[], count?: number },
  *   severities?: { services?: Record<string, string>, providers?: Record<string, string> }
@@ -35,6 +36,7 @@ import { keepFormat } from './keep-format.js';
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, cams: string[], screen?: number }} CardCamsEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, machines: string[], screen?: number }} CardMachinesEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, entities: string[], screen?: number }} CardEntitiesEdit
+ * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, alerts: Record<string, false | null | { above?: number, below?: number, open?: number, severity?: 'critical' | 'warning' }>, screen?: number }} CardAlertsEdit
  * @typedef {{ cpu?: string, ram?: string, stacked?: boolean, metrics?: string }} NodeViews
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, views: NodeViews, screen?: number }} CardViewsEdit
  */
@@ -318,6 +320,33 @@ function writeCardEntities(doc, { desk, layout, index, entities, screen }) {
 }
 
 /**
+ * Les alertes des entités d'une carte Maison, réglées depuis son menu ALERTES. Une entité sans règle
+ * redevient une simple chaîne, sauf si elle garde un nom à elle ; une entité absente de la carte est ignorée.
+ * @param {import('yaml').Document} doc
+ * @param {CardAlertsEdit} edit
+ */
+function writeCardAlerts(doc, { desk, layout, index, alerts, screen }) {
+	const { card } = findCard(doc, { desk, layout, index, type: 'home', screen });
+	const options = card.get('options', true);
+	const list = isMap(options) ? options.get('entities', true) : null;
+	if (!isSeq(list)) return;
+	list.items = list.items.map((item) => {
+		const id = isScalar(item) ? item.value : isMap(item) ? item.get('entity') : null;
+		if (typeof id !== 'string' || !(id in alerts)) return item;
+		const rule = alerts[id];
+		const name = isMap(item) ? item.get('name') : undefined;
+		if (rule === null && name === undefined) return doc.createNode(id);
+		const node = isMap(item) ? item : doc.createNode({ entity: id }, { flow: true });
+		if (rule === null) node.delete('alert');
+		else node.set('alert', doc.createNode(rule, { flow: true }));
+		node.flow = true;
+		return node;
+	});
+	// Une liste de chaînes tient sur une ligne ; avec des formes longues, une entité par ligne.
+	list.flow = list.items.every((item) => !isMap(item));
+}
+
+/**
  * Les vues d'une carte Hyperviseur, choisies depuis sa roue crantée : seules celles données changent.
  * @param {import('yaml').Document} doc
  * @param {CardViewsEdit} edit
@@ -444,6 +473,7 @@ export function applyEdits(text, edits) {
 	if (edits.cardCams) writeCardCams(doc, edits.cardCams);
 	if (edits.cardMachines) writeCardMachines(doc, edits.cardMachines);
 	if (edits.cardEntities) writeCardEntities(doc, edits.cardEntities);
+	if (edits.cardAlerts) writeCardAlerts(doc, edits.cardAlerts);
 	if (edits.cardViews) writeCardViews(doc, edits.cardViews);
 	if (edits.downloadsDone) writeDownloadsDone(doc, edits.downloadsDone);
 

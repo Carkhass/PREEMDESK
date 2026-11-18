@@ -3,8 +3,8 @@
  * en tire un résumé (lumières, ouvertures, mouvements, présences) et l'état des entités que
  * nomment les cartes ; le reste ne part pas au navigateur.
  *
- * @typedef {string | { entity: string, name?: string, alert?: EntityAlert }} EntitySpec
- * @typedef {{ id: string, name: string, domain: string, active: boolean | null, value: number | null, unit: string, text: string, target: number | null, since?: number | null, kind?: string, alarm?: true, missing?: true, curve?: (number | null)[] | null }} Entity
+ * @typedef {string | { entity: string, name?: string, alert?: EntityAlert | false }} EntitySpec
+ * @typedef {{ id: string, name: string, domain: string, active: boolean | null, value: number | null, unit: string, text: string, target: number | null, since?: number | null, kind?: string, on?: string, alarm?: true, missing?: true, curve?: (number | null)[] | null }} Entity
  * @typedef {{ above?: number, below?: number, open?: number, severity?: 'critical' | 'warning' | 'info' }} EntityAlert
  */
 
@@ -18,7 +18,7 @@ const NAMES = 100;
 
 const OPENINGS = new Set(['door', 'window', 'garage_door', 'opening']);
 /** Ce qui alerte de soi, toujours critique : un détecteur de danger qui se déclenche. */
-const DANGERS = /** @type {Record<string, string>} */ ({
+export const DANGERS = /** @type {Record<string, string>} */ ({
 	smoke: 'fumée détectée',
 	gas: 'gaz détecté',
 	carbon_monoxide: 'monoxyde de carbone détecté',
@@ -98,6 +98,7 @@ export function readEntity(state, name) {
 			return {
 				...base,
 				active: on,
+				on: yes,
 				text: on ? yes : no,
 				...(on && DANGERS[kind] ? { alarm: true } : {})
 			};
@@ -106,17 +107,19 @@ export function readEntity(state, name) {
 		case 'switch':
 		case 'fan':
 		case 'input_boolean':
-			return { ...base, active: on, text: on ? 'allumé' : 'éteint' };
+			return { ...base, active: on, on: 'allumé', text: on ? 'allumé' : 'éteint' };
 		case 'lock':
 			return {
 				...base,
 				active: raw !== 'locked',
+				on: 'ouverte',
 				text: raw === 'locked' ? 'verrouillée' : 'ouverte'
 			};
 		case 'cover':
 			return {
 				...base,
 				active: raw !== 'closed',
+				on: 'ouvert',
 				text: raw === 'closed' ? 'fermé' : raw === 'open' ? 'ouvert' : raw
 			};
 		case 'person':
@@ -124,12 +127,14 @@ export function readEntity(state, name) {
 			return {
 				...base,
 				active: raw === 'home',
+				on: 'présent',
 				text: raw === 'home' ? 'présent' : raw === 'not_home' ? 'absent' : raw
 			};
 		case 'climate':
 			return {
 				...base,
 				active: raw !== 'off',
+				on: 'en marche',
 				value: numberOf(attrs.current_temperature),
 				target: numberOf(attrs.temperature),
 				unit: '°',
@@ -301,10 +306,10 @@ export const createHomeCatalog = (config, json) => async () =>
 /**
  * Les entités des cartes Maison, avec leur nom et leurs seuils : la forme longue du YAML.
  * @param {any[]} widgets
- * @returns {{ entity: string, name?: string, alert?: EntityAlert }[]}
+ * @returns {{ entity: string, name?: string, alert?: EntityAlert | false }[]}
  */
 export function entitySpecs(widgets) {
-	/** @type {Map<string, { entity: string, name?: string, alert?: EntityAlert }>} */
+	/** @type {Map<string, { entity: string, name?: string, alert?: EntityAlert | false }>} */
 	const specs = new Map();
 	for (const widget of widgets) {
 		if (!Array.isArray(widget?.options?.entities)) continue;
@@ -326,7 +331,7 @@ const short = (value) => String(Math.round(value * 10) / 10).replace('.', ',');
  * gaz, de monoxyde ou de fuite qui se déclenche, critique. Par seuil, dans le YAML (`alert:`) : au-dessus,
  * en dessous, ou ouvert depuis plus de N minutes ; orange par défaut.
  * @param {{ entities?: Record<string, Entity> } | undefined} home
- * @param {{ entity: string, name?: string, alert?: EntityAlert }[]} specs
+ * @param {{ entity: string, name?: string, alert?: EntityAlert | false }[]} specs
  * @param {number} [now]
  * @returns {{ id: string, title: string, meta: string, severity: 'critical' | 'warning' | 'info' }[]}
  */
@@ -336,6 +341,8 @@ export function homeAlerts(home, specs, now = Date.now()) {
 	for (const spec of specs) {
 		const entity = home?.entities?.[spec.entity];
 		if (!entity || entity.missing) continue;
+		// `alert: false` : aucune alerte, pas même celle d'un détecteur de danger.
+		if (spec.alert === false) continue;
 		const name = spec.name ?? entity.name;
 		const rule = spec.alert ?? {};
 		const severity = rule.severity ?? 'warning';

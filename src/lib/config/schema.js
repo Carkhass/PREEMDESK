@@ -668,6 +668,33 @@ export const EditsSchema = v.object({
 			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
 		})
 	),
+	// Les alertes des entités d'une carte Maison, réglées depuis son menu ALERTES : une règle, false
+	// (aucune, pas même un détecteur de danger) ou null (le défaut).
+	cardAlerts: v.optional(
+		v.object({
+			desk: DeskId,
+			layout: v.picklist(['desktop', 'wide']),
+			index: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(40)),
+			alerts: v.pipe(
+				v.record(
+					v.pipe(v.string(), v.regex(ENTITY_ID)),
+					v.nullable(
+						v.union([
+							v.literal(false),
+							v.strictObject({
+								above: v.optional(v.pipe(v.number(), v.finite())),
+								below: v.optional(v.pipe(v.number(), v.finite())),
+								open: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(10080))),
+								severity: v.optional(v.picklist(['critical', 'warning']))
+							})
+						])
+					)
+				),
+				v.check((alerts) => Object.keys(alerts).length <= MAX_ENTITIES, 'Trop d’entités')
+			),
+			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
+		})
+	),
 	// Les vues d'une carte Hyperviseur, choisies depuis sa roue crantée : seules celles données changent.
 	cardViews: v.optional(
 		v.object({

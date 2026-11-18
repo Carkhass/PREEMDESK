@@ -449,3 +449,63 @@ test('Maison : le menu ENTITÉS écrit le choix, et garde les noms et seuils dé
 	assert.equal(check(['../etc']), false);
 	assert.equal(check(['light.a', 'light.a']), false);
 });
+
+test('Maison : le menu ALERTES écrit les seuils, et les retire', () => {
+	const text = [
+		'layouts:',
+		'  desktop:',
+		'    plateau: { cols: 60, rows: 40 }',
+		'    widgets:',
+		'      - type: home',
+		'        x: 0',
+		'        y: 0',
+		'        w: 20',
+		'        h: 12',
+		'        options:',
+		'          entities: [ sensor.a, binary_sensor.fumee, light.c ]',
+		''
+	].join('\n');
+	const edit = { desk: 'main', layout: /** @type {const} */ ('desktop'), index: 0 };
+	const saved = applyEdits(text, {
+		cardAlerts: {
+			...edit,
+			alerts: {
+				'sensor.a': { above: 28.5, severity: 'critical' },
+				'binary_sensor.fumee': false,
+				'light.c': null,
+				'sensor.absent': { below: 1 }
+			}
+		}
+	});
+	assert.match(saved, /- \{ entity: sensor\.a, alert: \{ above: 28\.5, severity: critical \} \}/);
+	assert.match(saved, /- \{ entity: binary_sensor\.fumee, alert: false \}/);
+	assert.match(saved, /- light\.c\n/);
+	assert.doesNotMatch(saved, /absent/);
+	// Sans règle, l'entité redevient une chaîne, et la liste tient sur une ligne.
+	const back = applyEdits(saved, {
+		cardAlerts: { ...edit, alerts: { 'sensor.a': null, 'binary_sensor.fumee': null } }
+	});
+	assert.match(back, /entities: \[ sensor\.a, binary_sensor\.fumee, light\.c \]/);
+	const check = (/** @type {any} */ alerts) =>
+		v.safeParse(EditsSchema, { revision: 1, cardAlerts: { ...edit, alerts } }).success;
+	assert.equal(check({ 'sensor.a': { open: 30, severity: 'warning' } }), true);
+	assert.equal(check({ 'sensor.a': { open: 0 } }), false);
+	assert.equal(check({ 'sensor.a': { above: 1, extra: 2 } }), false);
+	assert.equal(check({ '../etc': null }), false);
+});
+
+test('deux cartes identiques écrites à la main gardent chacune leur clé', () => {
+	const layout = {
+		plateau: { cols: 40, rows: 20 },
+		mobile: [],
+		widgets: [
+			{ type: 'ups', x: 0, y: 0, w: 10, h: 10 },
+			{ type: 'ups', x: 10, y: 0, w: 10, h: 10 }
+		]
+	};
+	const keys = resolveLayout(layout, DEFAULTS)
+		.flatMap((column) => column.main)
+		.map((slot) => slot.key);
+	assert.equal(new Set(keys).size, 2);
+	assert.equal(keys[0], 'ups');
+});

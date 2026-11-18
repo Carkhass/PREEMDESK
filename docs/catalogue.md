@@ -69,7 +69,7 @@ Priorités : **★★★** présent dans la plupart des homelabs, **★★** cou
 
 | Carte | Contenu | Sources | Priorité |
 |---|---|---|---|
-| Home Assistant | fait (`home`) : résumé de la maison, entités choisies depuis la carte, courbes sur 24 h, alertes (détecteurs, seuils), lecture seule. Reste : seuils réglés depuis la carte | Home Assistant | ★★★ |
+| Home Assistant | fait (`home`) : résumé de la maison, entités choisies depuis la carte, courbes sur 24 h, alertes (détecteurs, seuils réglés depuis la carte), lecture seule | Home Assistant | ★★★ |
 | Zigbee | appareils hors ligne, piles faibles | Zigbee2MQTT | ★ |
 
 ### Documents et outils

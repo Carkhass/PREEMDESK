@@ -310,7 +310,8 @@ topology:
 # chacune lue selon son type (capteur avec sa courbe sur 24 h, porte, lumière, thermostat, personne…), 40 au plus ;
 # ENTITÉS ▾, sur la carte, les choisit. Une alerte par entité : { entity: sensor.cave, alert: { above: 28 } },
 # { below: 15 }, { open: 30 } (ouverte depuis 30 min) ; orange, ou severity: critical. Un détecteur de fumée, de gaz,
-# de monoxyde ou de fuite choisi alerte de lui-même, en critique.
+# de monoxyde ou de fuite choisi alerte de lui-même, en critique (alert: false l'en empêche). ALERTES ▾, sur la
+# carte, règle tout cela sans ouvrir le YAML.
 # Carte node (Hyperviseur) : options: { disks: all } donne une mesure et sa courbe par disque quand la
 # source les fournit (Unraid) ; disks: hottest garde le seul plus chaud. cpu et ram choisissent leur vue : cpu: ring
 # (anneau, défaut), beat (battement de cœur, plus rapide et orange à mesure que la charge monte), scope
