@@ -1,11 +1,12 @@
 <script>
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
 	import { MAX_ENTITIES, entityOf } from '#lib/providers/homeassistant.js';
+	import CardMenu from '#lib/ui/CardMenu.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 
 	/**
 	 * La maison, par Home Assistant, en lecture seule. En haut, le résumé de toute la maison : lumières
-	 * allumées, portes et fenêtres ouvertes, mouvements, présences, entités indisponibles. Dessous, les
+	 * allumées, portes et fenêtres ouvertes, mouvements, présences. Dessous, les
 	 * entités que la carte nomme (`options.entities`), chacune lue selon son type.
 	 * @type {{
 	 *   data: any,
@@ -18,23 +19,50 @@
 
 	const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 
+	const uid = $props.id();
 	const summary = $derived(data?.summary);
+	/** @param {number} n @param {string} one @param {string} many */
+	const plural = (n, one, many) => (n > 1 ? many : one);
+	/** Chaque ligne dit ce qu'elle compte ; un clic en donne la liste. */
 	const lines = $derived(
 		summary
 			? [
-					{ id: 'lights', label: 'lumières', ...summary.lights, tone: 'on' },
-					{ id: 'open', label: 'ouvertures', ...summary.open, tone: 'warn' },
-					{ id: 'motion', label: 'mouvements', ...summary.motion, tone: 'on' },
 					{
-						id: 'people',
-						label: 'présents',
-						...summary.people,
-						shown: summary.people.total
-							? `${summary.people.count}/${summary.people.total}`
-							: undefined,
+						id: 'lights',
+						...summary.lights,
+						label: plural(summary.lights.count, 'lumière allumée', 'lumières allumées'),
 						tone: 'on'
 					},
-					{ id: 'unavailable', label: 'indisponibles', ...summary.unavailable, tone: 'warn' }
+					{
+						id: 'open',
+						...summary.open,
+						label: plural(
+							summary.open.count,
+							'porte ou fenêtre ouverte',
+							'portes ou fenêtres ouvertes'
+						),
+						tone: 'warn'
+					},
+					{
+						id: 'motion',
+						...summary.motion,
+						label: plural(
+							summary.motion.count,
+							'capteur de mouvement actif',
+							'capteurs de mouvement actifs'
+						),
+						tone: 'on'
+					},
+					...(summary.people.total
+						? [
+								{
+									id: 'people',
+									...summary.people,
+									label: `${plural(summary.people.count, 'présent', 'présents')} sur ${summary.people.total}`,
+									tone: 'on'
+								}
+							]
+						: [])
 				]
 			: []
 	);
@@ -63,14 +91,28 @@
 	{#if summary}
 		<ul class="summary m-0 list-none p-0 font-mono">
 			{#each lines as line (line.id)}
-				<li
-					class="line"
-					class:hot={line.count > 0}
-					data-tone={line.tone}
-					title={line.names?.length ? line.names.join(', ') : undefined}
-					data-search
-				>
-					<b>{line.shown ?? line.count}</b><span class="text-label">{line.label}</span>
+				<li class="line" class:hot={line.count > 0} data-tone={line.tone} data-search>
+					{#snippet text()}
+						<b>{line.count}</b>
+						<span class="text-label">{line.label}</span>
+					{/snippet}
+					{#if line.names?.length}
+						<CardMenu
+							id="{uid}-{line.id}"
+							label={line.label}
+							title="{line.count} {line.label} : la liste"
+							trigger={text}
+						>
+							<ul class="names m-0 list-none p-0 font-mono">
+								{#each line.names as name, i (i)}<li>{name}</li>{/each}
+								{#if line.count > line.names.length}
+									<li class="text-label">et {line.count - line.names.length} de plus</li>
+								{/if}
+							</ul>
+						</CardMenu>
+					{:else}
+						{@render text()}
+					{/if}
 				</li>
 			{/each}
 		</ul>
@@ -114,11 +156,24 @@
 		margin-bottom: 0.5rem;
 		border-bottom: 1px solid var(--color-line);
 	}
-	.line {
+	.line,
+	.line :global(.trigger) {
 		display: inline-flex;
 		align-items: baseline;
 		gap: 0.35rem;
 		font-size: 0.7rem;
+	}
+	.line :global(.trigger:hover .text-label) {
+		color: var(--color-bright);
+		text-decoration: underline dotted;
+	}
+	.names {
+		max-height: 16rem;
+		min-width: 12rem;
+		padding: 0.2rem 0.4rem;
+		overflow-y: auto;
+		font-size: 0.72rem;
+		line-height: 1.6;
 	}
 	.line b {
 		color: var(--color-label);

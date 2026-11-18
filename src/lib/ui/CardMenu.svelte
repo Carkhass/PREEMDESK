@@ -6,10 +6,12 @@
 	 *   id: string,
 	 *   label: string,
 	 *   title: string,
-	 *   children: import('svelte').Snippet
+	 *   children: import('svelte').Snippet,
+	 *   trigger?: import('svelte').Snippet
 	 * }}
+	 * `trigger` : le contenu du bouton à la place de « label ▾ », sans son allure de commande.
 	 */
-	let { id, label, title, children } = $props();
+	let { id, label, title, children, trigger } = $props();
 
 	/** @type {HTMLElement | undefined} */
 	let button = $state();
@@ -28,10 +30,11 @@
 <button
 	bind:this={button}
 	type="button"
-	class="cw-card-action"
+	class={trigger ? 'trigger' : 'cw-card-action'}
 	data-active
 	popovertarget={id}
-	aria-label={title}>{label} ▾</button
+	aria-label={title}
+	>{#if trigger}{@render trigger()}{:else}{label} ▾{/if}</button
 >
 <div
 	bind:this={menu}
@@ -47,6 +50,15 @@
 </div>
 
 <style>
+	.trigger {
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
 	.menu {
 		position: fixed;
 		inset: auto;

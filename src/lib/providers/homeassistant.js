@@ -1,6 +1,6 @@
 /**
  * Home Assistant, en lecture seule : `/api/states` donne l'état de toutes les entités d'un coup. Le serveur
- * en tire un résumé (lumières, ouvertures, mouvements, présences, indisponibles) et l'état des entités que
+ * en tire un résumé (lumières, ouvertures, mouvements, présences) et l'état des entités que
  * nomment les cartes ; le reste ne part pas au navigateur.
  *
  * @typedef {string | { entity: string, name?: string }} EntitySpec
@@ -9,8 +9,8 @@
 
 /** Ce qu'une carte nomme au plus : au-delà, ce n'est plus une carte mais un tableau de bord. */
 export const MAX_ENTITIES = 40;
-/** Les noms gardés par ligne du résumé, pour l'infobulle et la recherche. */
-const NAMES = 12;
+/** Les noms gardés par ligne du résumé, pour sa liste au clic. */
+const NAMES = 100;
 
 const OPENINGS = new Set(['door', 'window', 'garage_door', 'opening']);
 const PRESENCE = new Set(['motion', 'occupancy', 'presence']);
@@ -146,8 +146,9 @@ export function mapHome(states, wanted = []) {
 			people: {
 				...line((s) => domainOf(s) === 'person' && s.state === 'home'),
 				total: people.length
-			},
-			unavailable: line((s) => s.state === 'unavailable')
+			}
+			// Pas les indisponibles : appareils débranchés et intégrations à moitié réglées, des dizaines chez
+			// chacun. Seule une entité choisie qui le devient se signale, sur sa tuile.
 		},
 		entities: Object.fromEntries(
 			wanted.slice(0, MAX_ENTITIES * 4).map((id) => {

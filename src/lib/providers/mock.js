@@ -366,8 +366,7 @@ const DATA = {
 			lights: { count: 3, names: ['Salon', 'Cuisine', 'Bureau'] },
 			open: { count: 1, names: ['Fenêtre chambre'] },
 			motion: { count: 0, names: [] },
-			people: { count: 1, total: 2, names: ['Alex'] },
-			unavailable: { count: 2, names: ['Capteur cave', 'Prise garage'] }
+			people: { count: 1, total: 2, names: ['Alex'] }
 		},
 		entities: Object.fromEntries(
 			[

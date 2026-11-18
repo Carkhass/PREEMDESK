@@ -2333,8 +2333,8 @@ test('Home Assistant : résumé de la maison, entités lues selon leur domaine',
 		'switch.absente'
 	]);
 	assert.deepEqual(
-		[summary.lights.count, summary.open.count, summary.motion.count, summary.unavailable.count],
-		[1, 1, 0, 1]
+		[summary.lights.count, summary.open.count, summary.motion.count, 'unavailable' in summary],
+		[1, 1, 0, false]
 	);
 	assert.deepEqual([summary.people.count, summary.people.total], [1, 2]);
 	assert.deepEqual(summary.lights.names, ['Salon']);
