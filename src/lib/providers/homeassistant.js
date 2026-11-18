@@ -3,8 +3,9 @@
  * en tire un résumé (lumières, ouvertures, mouvements, présences) et l'état des entités que
  * nomment les cartes ; le reste ne part pas au navigateur.
  *
- * @typedef {string | { entity: string, name?: string }} EntitySpec
- * @typedef {{ id: string, name: string, domain: string, active: boolean | null, value: number | null, unit: string, text: string, target: number | null, missing?: true }} Entity
+ * @typedef {string | { entity: string, name?: string, alert?: EntityAlert }} EntitySpec
+ * @typedef {{ id: string, name: string, domain: string, active: boolean | null, value: number | null, unit: string, text: string, target: number | null, since?: number | null, kind?: string, alarm?: true, missing?: true, curve?: (number | null)[] | null }} Entity
+ * @typedef {{ above?: number, below?: number, open?: number, severity?: 'critical' | 'warning' | 'info' }} EntityAlert
  */
 
 /** Ce qu'une carte nomme au plus : au-delà, ce n'est plus une carte mais un tableau de bord. */
@@ -16,6 +17,13 @@ export const ENTITY_ID = /^[a-z_]+\.[a-z0-9_]+$/;
 const NAMES = 100;
 
 const OPENINGS = new Set(['door', 'window', 'garage_door', 'opening']);
+/** Ce qui alerte de soi, toujours critique : un détecteur de danger qui se déclenche. */
+const DANGERS = /** @type {Record<string, string>} */ ({
+	smoke: 'fumée détectée',
+	gas: 'gaz détecté',
+	carbon_monoxide: 'monoxyde de carbone détecté',
+	moisture: 'fuite d’eau détectée'
+});
 const PRESENCE = new Set(['motion', 'occupancy', 'presence']);
 
 /** @param {EntitySpec} spec */
@@ -61,7 +69,10 @@ export function readEntity(state, name) {
 		value: /** @type {number | null} */ (null),
 		unit: '',
 		text: raw,
-		target: /** @type {number | null} */ (null)
+		target: /** @type {number | null} */ (null),
+		// Depuis quand l'entité est dans cet état : une porte ouverte depuis longtemps alerte.
+		since: Date.parse(state.last_changed) || null,
+		kind: String(attrs.device_class ?? '')
 	};
 	if (raw === 'unavailable' || raw === 'unknown') return { ...base, text: 'indisponible' };
 	const on = raw === 'on';
@@ -80,10 +91,16 @@ export function readEntity(state, name) {
 					? ['détecté', 'rien']
 					: kind === 'moisture'
 						? ['fuite', 'sec']
-						: kind === 'smoke' || kind === 'gas'
+						: DANGERS[kind]
 							? ['alarme', 'normal']
 							: ['actif', 'inactif'];
-			return { ...base, active: on, text: on ? yes : no };
+			// Un détecteur de danger déclenché : la tuile passe au rouge, comme son alerte.
+			return {
+				...base,
+				active: on,
+				text: on ? yes : no,
+				...(on && DANGERS[kind] ? { alarm: true } : {})
+			};
 		}
 		case 'light':
 		case 'switch':
@@ -169,7 +186,7 @@ export function mapHome(states, wanted = []) {
 								unit: '',
 								text: 'introuvable',
 								target: null,
-								missing: true
+								missing: /** @type {true} */ (true)
 							}
 				];
 			})
@@ -183,14 +200,73 @@ export function mapHome(states, wanted = []) {
  * @param {() => string[]} wanted Relu à chaque fois : une entité ajoutée au YAML arrive sans redémarrage.
  */
 export function createHomeAssistant(config, json, wanted) {
-	return async () =>
-		mapHome(
-			await json(`${config.url}/api/states`, {
-				headers: { Authorization: `Bearer ${config.key}` },
-				label: 'Home Assistant'
-			}),
+	const headers = { Authorization: `Bearer ${config.key}` };
+	/** @type {{ at: number, key: string, curves: Record<string, (number | null)[]> } | undefined} */
+	let kept;
+	return async () => {
+		const home = mapHome(
+			await json(`${config.url}/api/states`, { headers, label: 'Home Assistant' }),
 			wanted()
 		);
+		// Les courbes : les entités chiffrées seules, relues toutes les 5 minutes. Une histoire qui
+		// ne répond pas laisse les tuiles sans courbe, jamais la carte en panne.
+		const numeric = Object.values(home.entities)
+			.filter((e) => e.value !== null && CURVED.has(e.domain))
+			.map((e) => e.id)
+			.slice(0, MAX_ENTITIES);
+		const key = numeric.join(',');
+		if (numeric.length && (!kept || kept.key !== key || Date.now() - kept.at > CURVE_TTL_MS)) {
+			const now = Date.now();
+			const start = new Date(now - CURVE_HOURS * 3600_000).toISOString();
+			const url = `${config.url}/api/history/period/${encodeURIComponent(start)}?filter_entity_id=${numeric.join(',')}&minimal_response&no_attributes`;
+			const history = await json(url, { headers, label: 'Home Assistant' }).catch(() => null);
+			kept = { at: now, key, curves: history ? curvesOf(history, now) : (kept?.curves ?? {}) };
+		}
+		for (const id of numeric) {
+			/** @type {Entity} */ (home.entities[id]).curve = kept?.curves[id] ?? null;
+		}
+		return home;
+	};
+}
+
+/** Les domaines dont l'état est un nombre qui se trace. */
+const CURVED = new Set(['sensor', 'number', 'input_number']);
+export const CURVE_HOURS = 24;
+/** Une demi-heure par point : 48 points sur 24 h, assez pour la forme d'une journée. */
+export const CURVE_POINTS = 48;
+const CURVE_TTL_MS = 5 * 60_000;
+
+/**
+ * L'historique de Home Assistant (`/api/history/period`, une liste de changements par entité) en
+ * courbes régulières : à chaque point, la dernière valeur connue. Avant la première, rien.
+ * @param {any[]} history
+ * @param {number} now
+ * @returns {Record<string, (number | null)[]>}
+ */
+export function curvesOf(history, now) {
+	const step = (CURVE_HOURS * 3600_000) / CURVE_POINTS;
+	const start = now - CURVE_HOURS * 3600_000;
+	/** @type {Record<string, (number | null)[]>} */
+	const curves = {};
+	for (const changes of Array.isArray(history) ? history : []) {
+		if (!Array.isArray(changes) || !changes.length) continue;
+		// En réponse minimale, seul le premier changement porte l'identifiant.
+		const id = changes[0]?.entity_id;
+		if (typeof id !== 'string') continue;
+		const points = changes
+			.map((c) => ({ at: Date.parse(c.last_changed ?? c.last_updated), value: numberOf(c.state) }))
+			.filter((c) => Number.isFinite(c.at))
+			.sort((a, b) => a.at - b.at);
+		let i = 0;
+		/** @type {number | null} */
+		let last = null;
+		curves[id] = Array.from({ length: CURVE_POINTS }, (_, n) => {
+			const end = start + (n + 1) * step;
+			while (i < points.length && points[i].at <= end) last = points[i++].value;
+			return last;
+		});
+	}
+	return curves;
 }
 
 /**
@@ -221,3 +297,88 @@ export const createHomeCatalog = (config, json) => async () =>
 			label: 'Home Assistant'
 		})
 	);
+
+/**
+ * Les entités des cartes Maison, avec leur nom et leurs seuils : la forme longue du YAML.
+ * @param {any[]} widgets
+ * @returns {{ entity: string, name?: string, alert?: EntityAlert }[]}
+ */
+export function entitySpecs(widgets) {
+	/** @type {Map<string, { entity: string, name?: string, alert?: EntityAlert }>} */
+	const specs = new Map();
+	for (const widget of widgets) {
+		if (!Array.isArray(widget?.options?.entities)) continue;
+		for (const raw of widget.options.entities) {
+			const spec = entityOf(raw);
+			if (typeof spec?.entity !== 'string') continue;
+			const before = specs.get(spec.entity);
+			specs.set(spec.entity, { ...spec, alert: before?.alert ?? spec.alert });
+		}
+	}
+	return [...specs.values()];
+}
+
+/** @param {number} value */
+const short = (value) => String(Math.round(value * 10) / 10).replace('.', ',');
+
+/**
+ * Les alertes de la maison, sur les entités choisies seulement. D'elles-mêmes : un détecteur de fumée, de
+ * gaz, de monoxyde ou de fuite qui se déclenche, critique. Par seuil, dans le YAML (`alert:`) : au-dessus,
+ * en dessous, ou ouvert depuis plus de N minutes ; orange par défaut.
+ * @param {{ entities?: Record<string, Entity> } | undefined} home
+ * @param {{ entity: string, name?: string, alert?: EntityAlert }[]} specs
+ * @param {number} [now]
+ * @returns {{ id: string, title: string, meta: string, severity: 'critical' | 'warning' | 'info' }[]}
+ */
+export function homeAlerts(home, specs, now = Date.now()) {
+	/** @type {{ id: string, title: string, meta: string, severity: 'critical' | 'warning' | 'info' }[]} */
+	const alerts = [];
+	for (const spec of specs) {
+		const entity = home?.entities?.[spec.entity];
+		if (!entity || entity.missing) continue;
+		const name = spec.name ?? entity.name;
+		const rule = spec.alert ?? {};
+		const severity = rule.severity ?? 'warning';
+		const danger = entity.domain === 'binary_sensor' && DANGERS[entity.kind ?? ''];
+		if (danger && entity.active) {
+			alerts.push({
+				id: `home:${entity.id}`,
+				title: `${name} : ${danger}`,
+				meta: entity.id,
+				severity: 'critical'
+			});
+			continue;
+		}
+		const value = entity.value;
+		if (value !== null && rule.above !== undefined && value > rule.above) {
+			alerts.push({
+				id: `home:${entity.id}`,
+				title:
+					`${name} : ${short(value)} ${entity.unit}`.trim() + `, au-dessus de ${short(rule.above)}`,
+				meta: entity.id,
+				severity
+			});
+		} else if (value !== null && rule.below !== undefined && value < rule.below) {
+			alerts.push({
+				id: `home:${entity.id}`,
+				title:
+					`${name} : ${short(value)} ${entity.unit}`.trim() +
+					`, en dessous de ${short(rule.below)}`,
+				meta: entity.id,
+				severity
+			});
+		}
+		if (rule.open !== undefined && entity.active && entity.since) {
+			const minutes = Math.floor((now - entity.since) / 60_000);
+			if (minutes >= rule.open) {
+				alerts.push({
+					id: `home:${entity.id}:open`,
+					title: `${name} : ${entity.text} depuis ${minutes >= 120 ? `${Math.floor(minutes / 60)} h` : `${minutes} min`}`,
+					meta: entity.id,
+					severity
+				});
+			}
+		}
+	}
+	return alerts;
+}

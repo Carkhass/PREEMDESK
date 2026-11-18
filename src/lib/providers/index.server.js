@@ -50,7 +50,12 @@ import { firstOptions } from '#lib/widgets/layout.js';
 import { createQbittorrent } from './qbittorrent.js';
 import { createNut } from './nut.server.js';
 import { createWeather } from './weather.js';
-import { createHomeAssistant, createHomeCatalog, wantedEntities } from './homeassistant.js';
+import {
+	createHomeAssistant,
+	createHomeCatalog,
+	entitySpecs,
+	wantedEntities
+} from './homeassistant.js';
 import { scaleRefresh } from '#lib/theme/appearance.js';
 import { groupByManager } from './managers.js';
 import { createRates } from './rates.js';
@@ -738,23 +743,37 @@ function build(config, revision, providers, named) {
 		// La latence et le débit alertent aussi : une coupure d'Internet se voit sans autre source.
 		latencyTargetsOf(config).length ||
 		speedSource ||
-		config.speedtest
+		config.speedtest ||
+		found.home
 	) {
 		found.alerts = async () => {
-			const [pings, storage, node, net, summary, docker, plex, detections, nas, power, speed] =
-				await Promise.all([
-					optional(ping),
-					optional(proxmox?.storage),
-					optional(proxmox?.node),
-					optional(network),
-					optional(torrents),
-					optional(containers),
-					optional(media.hasPlex ? found['plex-now'] : undefined),
-					optional(frigate?.events),
-					optional(unraid?.storage),
-					optional(nut),
-					optional(found.speed)
-				]);
+			const [
+				pings,
+				storage,
+				node,
+				net,
+				summary,
+				docker,
+				plex,
+				detections,
+				nas,
+				power,
+				speed,
+				home
+			] = await Promise.all([
+				optional(ping),
+				optional(proxmox?.storage),
+				optional(proxmox?.node),
+				optional(network),
+				optional(torrents),
+				optional(containers),
+				optional(media.hasPlex ? found['plex-now'] : undefined),
+				optional(frigate?.events),
+				optional(unraid?.storage),
+				optional(nut),
+				optional(found.speed),
+				optional(found.home)
+			]);
 			const down = [
 				proxmox && !node && { id: 'proxmox', name: 'Proxmox' },
 				unraid && !nas && { id: 'unraid', name: 'Unraid' },
@@ -766,7 +785,8 @@ function build(config, revision, providers, named) {
 						? { id: 'tautulli', name: 'Tautulli' }
 						: { id: 'jellyfin', name: 'Jellyfin' }),
 				frigate && !detections && { id: 'frigate', name: 'Frigate' },
-				nut && !power && { id: 'nut', name: 'Onduleur (NUT)' }
+				nut && !power && { id: 'nut', name: 'Onduleur (NUT)' },
+				found.home && !home && { id: 'homeassistant', name: 'Home Assistant' }
 			].filter((source) => source !== null && source !== false && source !== undefined);
 			return {
 				alerts: tracker.update(
@@ -787,6 +807,7 @@ function build(config, revision, providers, named) {
 							containers: docker,
 							ups: power?.ups,
 							speed,
+							home: home ? { data: home, specs: entitySpecs(configWidgets(config)) } : undefined,
 							down: /** @type {{ id: string, name: string }[]} */ (down)
 						},
 						{ ...thresholds, providers }

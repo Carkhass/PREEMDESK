@@ -1,5 +1,6 @@
 import { upsAlerts } from './nut.js';
 import { speedAlerts } from './latency.js';
+import { homeAlerts } from './homeassistant.js';
 import { providerInstances } from '#lib/config/instances.js';
 import { SOURCES } from '#lib/sources/index.js';
 
@@ -156,13 +157,14 @@ export function applyAlertsToServices(services, alerts) {
  *   containers?: any,
  *   ups?: any[],
  *   speed?: any,
+ *   home?: { data: any, specs: any[] },
  *   down?: { id: string, name: string }[]
  * }} state
  * @param {{ diskPercent?: number, diskCriticalPercent?: number, providers?: Record<string, any> }} [options]
  * @returns {Alert[]}
  */
 export function buildAlerts(
-	{ services, volumes, metrics, checks, torrents, containers, ups, speed, down },
+	{ services, volumes, metrics, checks, torrents, containers, ups, speed, home, down },
 	options = {}
 ) {
 	const diskPercent = options.diskPercent ?? DEFAULT_DISK_PERCENT;
@@ -219,6 +221,7 @@ export function buildAlerts(
 	// Coupure de courant, batterie faible : toujours critique. Batterie à remplacer : selon la source.
 	alerts.push(...upsAlerts(ups, severityOf('nut', providers)));
 	alerts.push(...speedAlerts(speed));
+	if (home) alerts.push(...homeAlerts(home.data, home.specs));
 
 	/**
 	 * Une panne, une alerte : la tuile tombée d'une source garde seule sa ligne, à la plus haute gravité.

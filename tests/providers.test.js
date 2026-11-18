@@ -7,7 +7,13 @@ import { readProbe, readProbeError } from '#lib/providers/probe.server.js';
 import { parseAppearance } from '#lib/theme/appearance.js';
 import * as v from 'valibot';
 import { monthDays } from '#lib/widgets/releases/month.js';
-import { mapHome, wantedEntities } from '#lib/providers/homeassistant.js';
+import {
+	curvesOf,
+	entitySpecs,
+	homeAlerts,
+	mapHome,
+	wantedEntities
+} from '#lib/providers/homeassistant.js';
 import assert from 'node:assert/strict';
 import { parseConfigText } from '#lib/config/parse.js';
 import { applyMetrics, pingState } from '#lib/providers/http-ping.js';
@@ -2365,4 +2371,95 @@ test('Home Assistant : les entités nommées par les cartes, sans doublon', () =
 		]),
 		['sensor.a', 'light.b']
 	);
+});
+
+test('Home Assistant : l’historique devient une courbe régulière, la dernière valeur à chaque point', () => {
+	const now = Date.parse('2026-11-18T12:00:00Z');
+	const at = (/** @type {number} */ hoursAgo) => new Date(now - hoursAgo * 3600_000).toISOString();
+	const curves = curvesOf(
+		[
+			[
+				{ entity_id: 'sensor.t', state: '20', last_changed: at(23) },
+				{ state: '22.5', last_changed: at(12) },
+				{ state: 'unavailable', last_changed: at(6) },
+				{ state: '21', last_changed: at(1) }
+			],
+			[]
+		],
+		now
+	);
+	const curve = curves['sensor.t'];
+	assert.equal(curve.length, 48);
+	// Avant le premier relevé, rien ; ensuite la dernière valeur connue, une coupure laisse un trou.
+	assert.equal(curve[0], null);
+	assert.equal(curve[2], 20);
+	assert.equal(curve[24], 22.5);
+	assert.equal(curve[40], null);
+	assert.equal(curve[47], 21);
+	assert.deepEqual(curvesOf(/** @type {any} */ ('pas une liste'), now), {});
+});
+
+test('Home Assistant : alertes des entités choisies, d’elles-mêmes ou par seuil', () => {
+	const now = Date.parse('2026-11-18T12:00:00Z');
+	const ago = (/** @type {number} */ minutes) => new Date(now - minutes * 60_000).toISOString();
+	const home = mapHome(
+		[
+			{
+				entity_id: 'binary_sensor.fumee',
+				state: 'on',
+				attributes: { device_class: 'smoke', friendly_name: 'Fumée' }
+			},
+			{ entity_id: 'binary_sensor.fuite', state: 'off', attributes: { device_class: 'moisture' } },
+			{ entity_id: 'sensor.cave', state: '31.4', attributes: { unit_of_measurement: '°C' } },
+			{ entity_id: 'sensor.frigo', state: '2', attributes: { unit_of_measurement: '°C' } },
+			{
+				entity_id: 'binary_sensor.porte',
+				state: 'on',
+				last_changed: ago(45),
+				attributes: { device_class: 'door', friendly_name: 'Porte' }
+			},
+			{
+				entity_id: 'binary_sensor.fenetre',
+				state: 'on',
+				last_changed: ago(5),
+				attributes: { device_class: 'window' }
+			},
+			{ entity_id: 'binary_sensor.autre', state: 'on', attributes: { device_class: 'smoke' } }
+		],
+		[
+			'binary_sensor.fumee',
+			'binary_sensor.fuite',
+			'sensor.cave',
+			'sensor.frigo',
+			'binary_sensor.porte',
+			'binary_sensor.fenetre'
+		]
+	);
+	const specs = entitySpecs([
+		{
+			type: 'home',
+			options: {
+				entities: [
+					'binary_sensor.fumee',
+					'binary_sensor.fuite',
+					{ entity: 'sensor.cave', name: 'Cave', alert: { above: 28, severity: 'critical' } },
+					{ entity: 'sensor.frigo', alert: { below: 3 } },
+					{ entity: 'binary_sensor.porte', alert: { open: 30 } },
+					{ entity: 'binary_sensor.fenetre', alert: { open: 30 } }
+				]
+			}
+		}
+	]);
+	const alerts = homeAlerts(home, specs, now);
+	assert.deepEqual(
+		alerts.map((a) => [a.id, a.severity, a.title]),
+		[
+			['home:binary_sensor.fumee', 'critical', 'Fumée : fumée détectée'],
+			['home:sensor.cave', 'critical', 'Cave : 31,4 °C, au-dessus de 28'],
+			['home:sensor.frigo', 'warning', 'sensor.frigo : 2 °C, en dessous de 3'],
+			['home:binary_sensor.porte:open', 'warning', 'Porte : ouverte depuis 45 min']
+		]
+	);
+	// Une entité qu'aucune carte ne nomme n'alerte pas, même un détecteur de fumée.
+	assert.equal(homeAlerts(home, [], now).length, 0);
 });

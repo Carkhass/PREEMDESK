@@ -1,6 +1,7 @@
 <script>
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
 	import { MAX_ENTITIES, entityOf } from '#lib/providers/homeassistant.js';
+	import { sparkPoints } from '#lib/format.js';
 	import { normalize } from '#lib/fx/search.js';
 	import CardMenu from '#lib/ui/CardMenu.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
@@ -159,13 +160,15 @@
 
 	/** @param {any} entity */
 	const toneOf = (entity) =>
-		entity.missing || entity.text === 'indisponible'
-			? 'warn'
-			: entity.active === true
-				? 'on'
-				: entity.active === false
-					? 'off'
-					: 'value';
+		entity.alarm
+			? 'alarm'
+			: entity.missing || entity.text === 'indisponible'
+				? 'warn'
+				: entity.active === true
+					? 'on'
+					: entity.active === false
+						? 'off'
+						: 'value';
 </script>
 
 <Panel tag="MAISON" source={data?.source} {status} hasData={!!data} {tabs}>
@@ -265,7 +268,14 @@
 		<ul class="entities m-0 list-none p-0">
 			{#each entities as entity (entity.id)}
 				{@const tone = toneOf(entity)}
+				{@const curve = entity.curve ? sparkPoints(entity.curve, 100) : null}
 				<li class="entity" data-tone={tone} data-search>
+					{#if curve?.line}
+						<svg class="curve" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+							<polygon points={curve.area} />
+							<polyline points={curve.line} />
+						</svg>
+					{/if}
 					<span class="name cw-clip text-label" use:autoScroll={entity.name}
 						><span>{entity.name}</span></span
 					>
@@ -343,6 +353,8 @@
 	}
 	.entity {
 		--c: var(--color-bright);
+		position: relative;
+		isolation: isolate;
 		display: flex;
 		flex-direction: column;
 		gap: 0.15rem;
@@ -357,8 +369,30 @@
 	.entity[data-tone='off'] {
 		--c: var(--color-line);
 	}
+	.entity[data-tone='alarm'] {
+		--c: var(--color-red);
+	}
 	.entity[data-tone='warn'] {
 		--c: var(--color-warn);
+	}
+	/* Les dernières 24 h en filigrane, sous la valeur. */
+	.curve {
+		position: absolute;
+		inset: 35% 0 0 0;
+		z-index: -1;
+		width: 100%;
+		height: 65%;
+		opacity: 0.45;
+	}
+	.curve polygon {
+		fill: var(--c);
+		fill-opacity: 0.12;
+	}
+	.curve polyline {
+		fill: none;
+		stroke: var(--c);
+		stroke-width: 1.25;
+		vector-effect: non-scaling-stroke;
 	}
 	.name {
 		font-size: 0.7rem;

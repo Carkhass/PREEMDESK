@@ -16,9 +16,13 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   navigateur) : un calendrier avec un point par sortie, de la couleur de son genre ; un clic sur un jour liste ses
   sorties dessous. ‹ et › vont du mois dernier aux deux mois suivants.
 - **Maison.** Une source `homeassistant` et sa carte MAISON : sans rien régler, le résumé de toute la maison (lumières
-  allumées, portes et fenêtres ouvertes, mouvements, présences, entités indisponibles ; leurs noms au survol). Avec
-  `options.entities` sur la carte, les entités choisies, chacune lue selon son type. En lecture seule : crée le jeton
-  sur un utilisateur Home Assistant dédié, non administrateur.
+  allumées, portes et fenêtres ouvertes, capteurs de mouvement actifs, présents) ; un clic sur une ligne en donne la
+  liste. ENTITÉS ▾, à côté du titre, choisit les entités à suivre (recherche, une case par entité) et l'écrit dans
+  `options.entities` ; chacune est lue selon son type, avec la courbe de ses 24 dernières heures pour un capteur
+  chiffré. Alertes : un détecteur de fumée, de gaz, de monoxyde ou de fuite choisi qui se déclenche est critique ; un
+  seuil par entité dans le YAML (`alert: { above: 28 }`, `{ below: 15 }`, `{ open: 30 }` pour une porte ouverte
+  depuis 30 min), orange par défaut ou `severity: critical`. En lecture seule : crée le jeton sur un utilisateur Home
+  Assistant dédié, non administrateur.
 - **Bibliothèque des cartes.** En mode édition, BIBLIOTHÈQUE range les cartes par rubrique (infra, réseau, médias,
   maison, outils), par ordre alphabétique, avec une ligne de description sous chaque nom. Le champ du haut filtre en
   tapant, par nom, description ou rubrique, sans se soucier des accents.
