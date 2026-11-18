@@ -7,6 +7,7 @@ config/*.bak
 config/*.tmp
 config/wallpapers/
 config/notes/
+config/*.txt
 config/history/
 config/home/
 docs/

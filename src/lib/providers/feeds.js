@@ -121,6 +121,21 @@ export function parseFeed(xml, base = 'https://invalid/') {
 	return { title: textOf(inner(head, 'title') ?? ''), items };
 }
 
+/** Les phrases d'un fichier gardées au plus, et leur longueur : un bandeau, pas un roman. */
+const MAX_PHRASES = 1000;
+
+/**
+ * Les phrases d'un fichier maison : une par ligne ; les lignes vides et celles qui commencent par # sont ignorées.
+ * @param {string} text
+ */
+export const parsePhrases = (text) =>
+	text
+		.split('\n')
+		.map((line) => line.trim())
+		.filter((line) => line && !line.startsWith('#'))
+		.map((line) => (line.length > MAX_TITLE ? `${line.slice(0, MAX_TITLE - 1)}…` : line))
+		.slice(0, MAX_PHRASES);
+
 /**
  * Les flux mêlés : le plus récent de chacun, puis le suivant, et ainsi de suite. Un flux bavard ne cache pas les autres.
  * @param {{ name: string, items: FeedItem[] }[]} feeds

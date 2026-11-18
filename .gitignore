@@ -18,5 +18,7 @@ docs/local/
 docs/divers/
 config/wallpapers/
 config/notes/
+# Les phrases maison du bandeau (feeds: - { file }), propres à chacun.
+config/*.txt
 config/history/
 config/home/

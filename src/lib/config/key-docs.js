@@ -122,6 +122,10 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		'Le fil d’actualité du bandeau NET//FEED : des flux RSS ou Atom, lus par le serveur tous les quarts d’heure. Une info à la fois, « NOM : titre », mêlées à tour de rôle, les plus récentes d’abord (10 par flux) ; un clic ouvre l’article. Sans flux, ou s’ils sont tous injoignables, le bandeau montre l’état du homelab. 20 flux au plus.',
 	'feeds.*.name': 'Le nom du flux devant chaque titre, 30 caractères au plus : KORBEN, LE MONDE… Absent : le titre du flux.',
 	'feeds.*.url': 'L’adresse du flux, http:// ou https:// (les redirections sont suivies).',
+	'feeds.*.file':
+		'À la place d’url : un fichier de phrases maison, à côté de la config (choom.txt, sans dossier), une par ligne ; les lignes vides et celles qui commencent par # sont ignorées. Relu quand il change. Ses phrases se glissent entre les infos, au hasard, sans répétition avant d’avoir fait le tour. name : le nom devant chaque phrase (absent : celui du fichier, en capitales).',
+	'feeds.*.every':
+		'Avec file : une phrase toutes les combien d’infos, de 1 à 50 (défaut 5). Sans flux ni homelab, les phrases passent seules.',
 	bookmarks:
 		'Les liens de la carte LIENS : des groupes (group), chacun ses liens (items : name, href, et abbr, 3 lettres au plus, à la place des initiales). Sans statut ni ping : pour ce qui n’est pas un service à surveiller. Une carte LIENS montre tous les groupes, ou ceux qu’elle nomme (options.groups). La recherche de l’en-tête les trouve.',
 	'bookmarks.*.group': 'Le nom du groupe, en tête de ses liens : Dev, Perso…',
@@ -298,6 +302,14 @@ function unwrap(schema) {
 }
 
 /**
+ * Les formes d'un schéma : les siennes s'il est au choix (`union`), sinon lui seul.
+ * @param {any} schema
+ * @returns {any[]}
+ */
+const shapesOf = (schema) =>
+	schema?.type === 'union' ? schema.options.map((/** @type {any} */ option) => unwrap(option).schema) : [schema];
+
+/**
  * Le schéma d'un chemin, `*` passant dans les listes.
  * @param {string[]} path
  */
@@ -308,6 +320,9 @@ function schemaOf(path) {
 		/** @type {any} */
 		let next;
 		if (schema.entries) next = schema.entries[key] ?? schema.rest;
+		// Une forme au choix (un flux web ou un fichier) : la clé est celle de la forme qui la connaît.
+		else if (schema.type === 'union')
+			next = shapesOf(schema).find((shape) => shape?.entries?.[key])?.entries[key];
 		else if (schema.type === 'array') next = schema.item;
 		else if (schema.type === 'record') next = schema.value;
 		({ schema, fallback } = unwrap(next));
@@ -378,7 +393,7 @@ export function describeKey(path) {
  */
 export function keysAt(path) {
 	const { schema } = schemaOf(path);
-	const fromSchema = schema?.entries ? Object.keys(schema.entries) : [];
+	const fromSchema = shapesOf(schema).flatMap((shape) => (shape?.entries ? Object.keys(shape.entries) : []));
 	// Les options de carte ne sont pas dans le schéma : elles viennent de DOCS.
 	const prefix = `${canonical(path).join('.')}.`;
 	const fromDocs = Object.keys(DOCS)

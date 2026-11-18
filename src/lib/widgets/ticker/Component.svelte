@@ -1,19 +1,34 @@
 <script>
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
+	import { untrack } from 'svelte';
 	import { fly } from 'svelte/transition';
+	import { nextEntry, startRotation } from './rotation.js';
 
 	/**
 	 * Le bandeau NET//FEED : une info à la fois, « SOURCE : titre », celles des flux d'actualité ou, sans flux,
-	 * celles du homelab. Chacune reste le temps de la lire, puis glisse vers le bas et la suivante arrive par le
+	 * celles du homelab, et de temps en temps une phrase maison (`feeds: - { file }`). Chacune reste le temps de la lire, puis glisse vers le bas et la suivante arrive par le
 	 * haut. Entre deux relèves, rien ne bouge : le bandeau ne coûte plus rien au navigateur.
 	 * @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading' }}
 	 */
 	let { data, status } = $props();
 
-	/** @type {{ source: string, title: string, href: string | null }[]} */
+	/** @type {import('./rotation.js').Entry[]} */
 	const items = $derived(data?.items ?? []);
-	let index = $state(0);
-	const item = $derived(items.length ? items[index % items.length] : null);
+	/** @type {import('./rotation.js').Phrases[]} */
+	const phrases = $derived(data?.phrases ?? []);
+	const rotation = startRotation();
+	/** @type {import('./rotation.js').Entry | null} */
+	let item = $state(null);
+	/** Le numéro de la relève : chaque info est un nouvel élément, qui glisse en arrivant comme en partant. */
+	let turn = $state(0);
+	const advance = () => {
+		item = nextEntry(rotation, items, phrases);
+		turn += 1;
+	};
+	// La première info dès que les données arrivent.
+	$effect(() => {
+		if (!item && (items.length || phrases.length)) untrack(advance);
+	});
 
 	/** Survolé ou au clavier : l'info reste, le temps de la lire ou de l'ouvrir. */
 	let held = $state(false);
@@ -28,8 +43,13 @@
 	}
 
 	$effect(() => {
-		if (!item || held || items.length < 2) return;
-		const timer = setTimeout(() => (index = (index + 1) % items.length), holdMs(item.title));
+		if (!item || held) return;
+		// Les données relues (toutes les 30 s) ne relancent pas le compte à rebours de l'info affichée.
+		const count = untrack(
+			() => items.length + phrases.reduce((sum, feed) => sum + feed.lines.length, 0)
+		);
+		if (count < 2) return;
+		const timer = setTimeout(advance, holdMs(item.title));
 		return () => clearTimeout(timer);
 	});
 
@@ -51,7 +71,7 @@
 	<h2 class="label m-0 font-mono text-[.7rem] font-bold tracking-[.14em] text-black">NET//FEED</h2>
 	<div class="window font-mono text-[.72rem]">
 		{#if item && status !== 'down'}
-			{#key index}
+			{#key turn}
 				<div class="line" in:slide={{ y: -24 }} out:slide={{ y: 24 }}>
 					<span class="diamond" aria-hidden="true"></span>
 					{#if item.href}
@@ -77,7 +97,8 @@
 					{/if}
 				</div>
 			{/key}
-		{:else}
+		{:else if status === 'down' || (data && !items.length && !phrases.length)}
+			<!-- Pendant le premier chargement, rien : « hors ligne » serait faux. -->
 			<p class="line m-0 text-label">HORS LIGNE · flux indisponible</p>
 		{/if}
 	</div>

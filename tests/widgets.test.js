@@ -926,3 +926,28 @@ test('flux : un libellé ne passe jamais sous un bloc, il se pose à côté ou s
 	];
 	assert.equal(separateLabels([{ x: 120, y: 40, text: 'x' }], tight)[0].text, '');
 });
+
+test('bandeau : une phrase maison toutes les N infos, sans répétition avant le tour complet', async () => {
+	const { nextEntry, startRotation } = await import('#lib/widgets/ticker/rotation.js');
+	const items = ['a', 'b', 'c'].map((title) => ({
+		source: 'K',
+		title,
+		href: `https://x/${title}`
+	}));
+	const phrases = [{ source: 'CHOOM', every: 2, lines: ['p1', 'p2', 'p3'] }];
+	const rotation = startRotation();
+	const seen = Array.from({ length: 12 }, () => nextEntry(rotation, items, phrases)?.title);
+	// Deux infos, une phrase, et ainsi de suite ; les infos reprennent où elles en étaient.
+	assert.deepEqual(
+		seen.map((title) => (title?.startsWith('p') ? 'P' : title)),
+		['a', 'b', 'P', 'c', 'a', 'P', 'b', 'c', 'P', 'a', 'b', 'P']
+	);
+	// Les trois premières phrases sont les trois du fichier, chacune une fois.
+	const firstTurn = seen.filter((title) => title?.startsWith('p')).slice(0, 3);
+	assert.deepEqual([...firstTurn].sort(), ['p1', 'p2', 'p3']);
+
+	// Sans infos : les phrases seules ; sans rien : rien.
+	const alone = startRotation();
+	assert.equal(nextEntry(alone, [], phrases)?.source, 'CHOOM');
+	assert.equal(nextEntry(startRotation(), [], []), null);
+});

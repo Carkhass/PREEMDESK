@@ -5,7 +5,9 @@ import {
 	providersView,
 	sourcesProblem
 } from '#lib/config/instances.js';
-import { canEditConfig, getConfig } from '#lib/config/load.server.js';
+import { readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { CONFIG_DIR, canEditConfig, getConfig } from '#lib/config/load.server.js';
 import { noteFilesOf } from '#lib/notes.js';
 import { promptHost } from '#lib/terminal/machines.js';
 import { notesDir, readNotes } from './notes.server.js';
@@ -20,7 +22,7 @@ import {
 import { createCaddy } from './caddy.js';
 import { eventLines, lastSnapshot, startEvents } from './events.server.js';
 import { tickerItems } from './events.js';
-import { createFeeds } from './feeds.js';
+import { createFeeds, parsePhrases } from './feeds.js';
 import { createFrigate } from './frigate.js';
 import { request } from './http.server.js';
 import { applyMetrics, createPing } from './http-ping.js';
@@ -51,6 +53,30 @@ import { createSensors } from './sensors.js';
 import { buildGraph, diffGraph, discoverGraph, ipOfUrl } from './graph.js';
 import { containerOfUrl, dockerHostIp, placeResolver } from './places.js';
 
+/** Les fichiers de phrases lus, gardés tant qu'ils ne changent pas. @type {Map<string, { stamp: string, lines: string[] }>} */
+const phraseFiles = new Map();
+/** Au-delà, un fichier de phrases est ignoré : 256 Ko, des milliers de lignes. */
+const MAX_PHRASE_BYTES = 256 * 1024;
+
+/**
+ * Les phrases d'un fichier à côté de la config, relu seulement s'il a changé. Absent ou trop gros : aucune.
+ * @param {string} file Un nom sans dossier, vérifié par le schéma.
+ */
+function phrasesIn(file) {
+	const full = join(CONFIG_DIR, file);
+	try {
+		const { mtimeMs, size } = statSync(full);
+		if (size > MAX_PHRASE_BYTES) return [];
+		const stamp = `${mtimeMs}:${size}`;
+		const hit = phraseFiles.get(full);
+		if (hit?.stamp === stamp) return hit.lines;
+		const lines = parsePhrases(readFileSync(full, 'utf8'));
+		phraseFiles.set(full, { stamp, lines });
+		return lines;
+	} catch {
+		return [];
+	}
+}
 /** Secondes entre deux rafraîchissements, sauf `refresh` dans la config. */
 /** Mode léger : une image de caméra toutes les 30 s au lieu de 10 (15 à 30 Ko chacune, par caméra). */
 const LIGHT_CAMERA_FACTOR = 3;
@@ -663,14 +689,25 @@ function build(config, revision, providers, named) {
 		};
 	}
 
-	// Des flux déclarés : le bandeau devient un fil d'actualité. Tous tombés, il revient au homelab.
-	if (config.feeds?.length) {
-		const feedItems = createFeeds(config.feeds, request);
+	// Des flux déclarés : le bandeau devient un fil d'actualité. Tous tombés, il revient au homelab. Les phrases
+	// maison (`file:`) partent avec les infos : le navigateur les glisse entre elles, au hasard.
+	const feeds = /** @type {any[]} */ (config.feeds ?? []);
+	const webFeeds = feeds.filter((feed) => 'url' in feed);
+	const fileFeeds = feeds.filter((feed) => 'file' in feed);
+	if (webFeeds.length || fileFeeds.length) {
+		const feedItems = webFeeds.length ? createFeeds(webFeeds, request) : null;
 		const homelab = found.ticker;
 		found.ticker = async () => {
-			const items = await feedItems();
-			if (items.length) return { items };
-			return homelab ? homelab() : { items: [] };
+			const items = feedItems ? await feedItems() : [];
+			const base = items.length ? { items } : homelab ? await homelab() : { items: [] };
+			const phrases = fileFeeds
+				.map((feed) => ({
+					source: feed.name ?? feed.file.replace(/\.txt$/, '').toUpperCase(),
+					every: feed.every ?? 5,
+					lines: phrasesIn(feed.file)
+				}))
+				.filter((feed) => feed.lines.length);
+			return { ...base, phrases };
 		};
 	}
 

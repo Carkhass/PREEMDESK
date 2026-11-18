@@ -80,6 +80,7 @@ const AddressRange = v.pipe(
 );
 /** Une adresse http(s), après interpolation de `${VAR}`. */
 const NotifyUrl = v.pipe(v.string(), v.regex(/^https?:\/\/\S+$/, 'une adresse http:// ou https://'));
+const FeedName = v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(30));
 const NotifyCommon = {
 	min: v.optional(v.picklist(['warning', 'critical'])),
 	name: v.optional(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(40)))
@@ -328,10 +329,18 @@ export const ConfigSchema = v.object({
 	feeds: v.optional(
 		v.pipe(
 			v.array(
-				v.object({
-					name: v.optional(v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(30))),
-					url: NotifyUrl
-				})
+				v.union([
+					v.object({ name: v.optional(FeedName), url: NotifyUrl }),
+					// Des phrases maison, une par ligne, dans un fichier à côté de la config : glissées entre les infos.
+					v.object({
+						name: v.optional(FeedName),
+						file: v.pipe(
+							v.string(),
+							v.regex(/^[\w-]+(\.[\w-]+)*\.txt$/, 'un nom de fichier .txt, sans dossier (choom.txt)')
+						),
+						every: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(50)))
+					})
+				])
 			),
 			v.maxLength(20)
 		)
