@@ -49,6 +49,8 @@ import { meta as linksMeta } from './links/meta.js';
  * @typedef {object} WidgetMeta
  * @property {string} type
  * @property {string} title
+ * @property {string} [category] Sa rubrique dans la bibliothèque (`CARD_CATEGORIES`).
+ * @property {string} [description] Une ligne sous son nom dans la bibliothèque.
  * @property {{ min: { w: number, h: number }, default: { w: number, h: number } }} size Cases de grille.
  * @property {boolean} fill Occupe la hauteur restante de sa colonne.
  * @property {Record<string, unknown>} options Options et valeurs par défaut.

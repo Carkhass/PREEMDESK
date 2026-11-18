@@ -116,3 +116,12 @@ export function defaultTabs(widgets, usable = () => true) {
 }
 export const FIRST_DESK_ID = 'main';
 export const FIRST_DESK_NAME = 'DESK';
+
+/** Les rubriques de la bibliothèque du mode édition, dans cet ordre ; chaque `meta.js` dit la sienne. */
+export const CARD_CATEGORIES = [
+	{ id: 'infra', label: 'INFRA' },
+	{ id: 'network', label: 'RÉSEAU' },
+	{ id: 'media', label: 'MÉDIAS' },
+	{ id: 'home', label: 'MAISON' },
+	{ id: 'tools', label: 'OUTILS' }
+];

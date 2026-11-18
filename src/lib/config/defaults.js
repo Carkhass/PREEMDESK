@@ -10,6 +10,24 @@ export const CONFIG = {
 	appearance: {},
 	providers: {},
 	services: [],
+	// Quelques favoris pour montrer la carte LIENS : les services, la carte Services les montre déjà.
+	bookmarks: [
+		{
+			group: 'Homelab',
+			items: [
+				{ name: 'Selfh.st', href: 'https://selfh.st' },
+				{ name: 'Awesome Selfhosted', href: 'https://awesome-selfhosted.net', abbr: 'AS' },
+				{ name: 'Doc Proxmox', href: 'https://pve.proxmox.com/wiki', abbr: 'PX' }
+			]
+		},
+		{
+			group: 'Outils',
+			items: [
+				{ name: 'GitHub', href: 'https://github.com', abbr: 'GH' },
+				{ name: 'Open-Meteo', href: 'https://open-meteo.com' }
+			]
+		}
+	],
 	layouts: {
 		desktop: {
 			columns: ['24rem', '1fr', '26rem'],
@@ -39,7 +57,8 @@ export const CONFIG = {
 					{ type: 'topology', col: 2, height: 18 },
 					{ type: 'flow', col: 2 },
 					{ type: 'alerts', col: 3 },
-					{ type: 'terminal', col: 3 }
+					{ type: 'terminal', col: 3 },
+					{ type: 'links', col: 3 }
 				]
 			}
 		],
@@ -59,7 +78,8 @@ export const CONFIG = {
 				'network',
 				'counters',
 				'plex-now',
-				'cameras'
+				'cameras',
+				'links'
 			]
 		}
 	}

@@ -249,6 +249,10 @@ nœud n'est donc jamais grise.
 
 ## Mode édition
 
+**Bibliothèque.** Rangée par rubrique (`CARD_CATEGORIES` dans `types.js`), dans l'ordre alphabétique de chacune, avec un
+champ de recherche. Chaque carte déclare sa rubrique et sa ligne de description dans son `meta.js` (`category`,
+`description`) ; un test refuse une carte qui n'a pas les deux.
+
 **Une carte par source.** La bibliothèque propose chaque carte une fois par desk. Une carte qui lit une seule source
 (Hyperviseur, Invités, Stockage, Caméras, Téléchargements, Onduleur) revient tant qu'il reste une source qu'aucune carte
 du desk n'affiche, avec sa mention « source unraid » : deux hyperviseurs côte à côte, jamais deux fois le même. Le choix de

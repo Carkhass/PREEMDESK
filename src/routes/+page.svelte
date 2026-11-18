@@ -1715,7 +1715,8 @@
 				entries.push({
 					key: type,
 					title: titleOf(type),
-					note: type === 'tabs' ? 'plusieurs vues dans la place d’une seule' : '',
+					note: WIDGETS[type].meta.description ?? '',
+					category: WIDGETS[type].meta.category,
 					onadd: () => add(type, [])
 				});
 				continue;
@@ -1732,6 +1733,7 @@
 						key: 'cameras+',
 						title: titleOf(type),
 						note: 'd’autres caméras',
+						category: WIDGETS[type].meta.category,
 						onadd: () => add(type, [])
 					});
 				}
@@ -1743,6 +1745,7 @@
 					key: `${type}@${name}`,
 					title: titleOf(type),
 					note: `source ${name}`,
+					category: WIDGETS[type].meta.category,
 					onadd: () => add(type, [name])
 				});
 			}

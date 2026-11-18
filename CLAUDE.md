@@ -78,7 +78,7 @@ docs/
 
 ## Contrat d'un widget
 
-- `meta.js` : `type`, `title`, tailles min/par défaut (cases de grille), options et défauts.
+- `meta.js` : `type`, `title`, `category` et `description` (sa rubrique et sa ligne dans la bibliothèque), tailles min/par défaut (cases de grille), options et défauts.
 - `provider` serveur : `async fetch(options, ctx) → data` ; erreurs → état `offline`
   affiché proprement (jamais de `NaN`, cf. widget Proxmox cassé de Homepage).
 - Le composant reçoit `data`, `status` (`ok|warn|down|loading`) et le thème courant.
@@ -165,7 +165,8 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   ce qui ferait sortir une clé de `.env` : clé en clair, référence `${…}` nouvelle ou déplacée, nouvelle adresse pour une clé enregistrée. Survoler une clé
   affiche son rôle, ses valeurs et son défaut ; Ctrl+Espace propose clés et valeurs (`src/lib/config/key-docs.js`).
 - **P3** — Mode édition : glisser-déposer, redimensionner, bibliothèque de widgets (dont `releases`
-  en carte seule ou en onglet : la modularité est une des clés de l'interface),
+  en carte seule ou en onglet : la modularité est une des clés de l'interface ; rangée par rubrique, alphabétique, avec
+  une description sous chaque nom et un champ de recherche, fait),
   dispositions par taille d'écran ; l'UI réécrit le YAML (fait, voir Plateau).
 - **Taille des cartes** — Une hauteur et une largeur minimales par type de carte (`CARD_SIZES`), contre les micro-cartes,
   qui tombent à la taille du plateau sur un écran plus petit. Une carte s'adapte d'abord à son rectangle (anneaux du nœud,
@@ -303,7 +304,7 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
      anglais (`critical | warning | info`), les mots français toujours acceptés. `TZ` dans le `docker-compose.yml` fourni.
   8. **Dépôt et CI.** Fait : `prettier --check` et `svelte-check` dans la CI, avant les tests ; `CLAUDE.md.bak`,
      `docs/Design/`, `config/*.bak-*` ignorés ; `preemdesk.yaml` absent, le premier lancement écrit la démo
-     (`starterYaml`, pas l'exemple, dont les sources factices s'afficheraient en rouge) ; une ligne de démarrage
+     (`starterYaml`, pas l'exemple, dont les sources factices s'afficheraient en rouge ; quelques favoris d'exemple pour la carte LIENS) ; une ligne de démarrage
      (version de `package.json`, commit passé à l'image par `PREEMDESK_COMMIT`, config lue, nombre de sources).
      Fait aussi : image amd64 et arm64 (le build en JavaScript tourne sans émulation, `$BUILDPLATFORM`) ; un tag
      `v0.2.0` publie `0.2.0` et `0.2` en amd64 et arm64, `latest` suit main en amd64 seul (l'émulation arm64 à chaque
@@ -402,13 +403,8 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
 - **En-tête latéral** — L'en-tête à gauche ou à droite de l'écran (`side: left | right`) : les quatre blocs empilés en
   colonne, qu'on tire de haut en bas, et le plateau qui gagne la hauteur perdue. À voir : l'onglet d'alerte et le bandeau
   de ce côté-là, et une largeur qui laisse lire l'horloge et les desks.
-- **Bibliothèque des cartes** — La rendre plus claire en mode édition, avec une courte description sous chaque nom, comme celle
-  de la carte à onglets. Avec le catalogue qui grandit : les ranger par catégorie (infra, réseau, médias, maison, outils,
-  comme `docs/catalogue.md`), par ordre alphabétique dans chacune, et un champ de recherche.
 - **Panneau des réglages** — À revoir entièrement : il est devenu un fourre-tout. Le réorganiser par sujet, avec une passe
   de design (`/impeccable`).
-- **Liens par défaut** — Quelques favoris d'exemple dans la démo du premier lancement (`starterYaml`), pour montrer la
-  carte LIENS ; pas les services, que la carte Services montre déjà.
 - **Desks depuis l'en-tête** — Renommer, réordonner et supprimer les desks dans un menu ouvert par le + de la barre des desks, sans
   passer par le mode édition et son bouton DESKS.
 - **Mode kiosque** — Pour un petit écran dédié : sans boutons ni recherche, figé sur un desk ou qui les fait défiler.

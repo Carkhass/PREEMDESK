@@ -1,7 +1,8 @@
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { baseNodeId, linkTip, litNodes, overview } from '#lib/widgets/flow/overview.js';
-import { moveTab, newDesk, toggleTab, moveInOrder } from '#lib/widgets/edit.js';
+import { libraryGroups, moveTab, newDesk, toggleTab, moveInOrder } from '#lib/widgets/edit.js';
+import { CARD_CATEGORIES, WIDGET_TYPES } from '#lib/widgets/types.js';
 import {
 	fitSheet,
 	visibleTypes,
@@ -962,4 +963,36 @@ test('bandeau : une phrase maison toutes les N infos, sans répétition avant le
 		title: 'Sans étiquette.'
 	});
 	assert.deepEqual(labelled('[SEUL]', 'CHOOM'), { source: 'CHOOM', title: '[SEUL]' });
+});
+
+test('bibliothèque : chaque carte a sa rubrique et sa description', async () => {
+	const ids = CARD_CATEGORIES.map((c) => c.id);
+	for (const type of WIDGET_TYPES) {
+		const { meta } = await import(`#lib/widgets/${type}/meta.js`);
+		assert.ok(ids.includes(meta.category ?? ''), `${type} : rubrique`);
+		assert.ok(meta.description, `${type} : description`);
+	}
+});
+
+test('bibliothèque : rangée par rubrique, alphabétique, filtrée sans accents', () => {
+	const entries = [
+		{ title: 'Réseau', note: 'DNS', category: 'network' },
+		{ title: 'Stockage', note: 'disques', category: 'infra' },
+		{ title: 'Hyperviseur', note: 'CPU', category: 'infra' },
+		{ title: 'Débit', note: 'latence', category: 'network' }
+	];
+	assert.deepEqual(
+		libraryGroups(entries, '').map((g) => [g.id, g.entries.map((e) => e.title)]),
+		[
+			['infra', ['Hyperviseur', 'Stockage']],
+			['network', ['Débit', 'Réseau']]
+		]
+	);
+	assert.deepEqual(
+		libraryGroups(entries, 'DEBIT').flatMap((g) => g.entries.map((e) => e.title)),
+		['Débit']
+	);
+	// Le nom d'une rubrique la trouve entière.
+	assert.equal(libraryGroups(entries, 'réseau')[0].entries.length, 2);
+	assert.deepEqual(libraryGroups(entries, 'zzz'), []);
 });

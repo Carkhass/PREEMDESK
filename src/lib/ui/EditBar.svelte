@@ -1,10 +1,11 @@
 <script>
 	import { fly } from 'svelte/transition';
+	import { libraryGroups } from '#lib/widgets/edit.js';
 
 	/**
 	 * Barre du mode édition : disposition de cet écran, colonnes repères, bibliothèque, enregistrement.
 	 * @type {{
-	 *   library: { key: string, title: string, note: string, onadd: () => void }[],
+	 *   library: { key: string, title: string, note: string, category?: string, onadd: () => void }[],
 	 *   mobile: { type: string, title: string }[],
 	 *   services: { name: string, severity: string }[],
 	 *   providers: { id: string, severity: string }[],
@@ -46,6 +47,10 @@
 		header = null,
 		screen = null
 	} = $props();
+
+	/** La recherche dans la bibliothèque : par nom, description ou rubrique. */
+	let query = $state('');
+	const groups = $derived(libraryGroups(library, query));
 
 	const TABS = [
 		{ id: 'cards', label: 'CARTES' },
@@ -227,22 +232,38 @@
 
 	<div class="body">
 		{#if tab === 'cards'}
-			{#each library as item (item.key)}
-				<div class="row">
-					<span class="grow-1"
-						><span class="name">{item.title}</span><span class="note">{item.note}</span></span
-					>
-					<div class="cw-chain">
-						<button
-							type="button"
-							class="cmd cw-chain-item"
-							aria-label="Ajouter {item.title}"
-							onclick={item.onadd}>AJOUTER</button
+			{#if library.length}
+				<input
+					class="find"
+					type="search"
+					placeholder="Chercher une carte…"
+					aria-label="Chercher une carte"
+					bind:value={query}
+				/>
+			{/if}
+			{#each groups as group (group.id)}
+				<h3>{group.label}</h3>
+				{#each group.entries as item (item.key)}
+					<div class="row">
+						<span class="grow-1"
+							><span class="name">{item.title}</span><span class="note">{item.note}</span></span
 						>
+						<div class="cw-chain">
+							<button
+								type="button"
+								class="cmd cw-chain-item"
+								aria-label="Ajouter {item.title}"
+								onclick={item.onadd}>AJOUTER</button
+							>
+						</div>
 					</div>
-				</div>
+				{/each}
 			{:else}
-				<p class="note">Toutes les cartes sont déjà sur le tableau.</p>
+				<p class="note">
+					{library.length
+						? `Aucune carte pour « ${query.trim()} ».`
+						: 'Toutes les cartes sont déjà sur le tableau.'}
+				</p>
 			{/each}
 		{:else if tab === 'mobile'}
 			<p class="note">Ordre d'empilement sous 1180 px de large.</p>
@@ -436,6 +457,20 @@
 	/* Dans la liste qui défile, un cadre posé à l'extérieur du champ serait coupé à gauche. */
 	input[type='text']:focus-visible,
 	select:focus-visible {
+		outline-offset: -2px;
+	}
+	.find {
+		box-sizing: border-box;
+		width: 100%;
+		min-height: var(--hit);
+		margin-bottom: 0.2rem;
+		padding: 0 0.5rem;
+		border: 1px solid var(--color-line);
+		background: #000;
+		color: var(--color-bright);
+		font: inherit;
+	}
+	.find:focus-visible {
 		outline-offset: -2px;
 	}
 	input[type='text'] {

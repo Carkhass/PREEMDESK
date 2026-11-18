@@ -1,4 +1,5 @@
-import { DEFAULT_TABS } from './types.js';
+import { normalize } from '#lib/fx/search.js';
+import { CARD_CATEGORIES, DEFAULT_TABS } from './types.js';
 
 /**
  * Opérations du mode édition qui ne tiennent pas au plateau lui-même (voir `plateau.js`) : les onglets
@@ -84,4 +85,24 @@ export function moveInOrder(order, type, delta) {
 	const next = [...order];
 	[next[at], next[to]] = [next[to], next[at]];
 	return next;
+}
+
+/**
+ * La bibliothèque rangée : par rubrique, dans l'ordre de `CARD_CATEGORIES`, par ordre alphabétique dans
+ * chacune ; seulement ce que la recherche trouve (nom, description, rubrique, sans accents ni majuscules).
+ * @template {{ title: string, note: string, category?: string }} E
+ * @param {E[]} entries
+ * @param {string} query
+ * @returns {{ id: string, label: string, entries: E[] }[]}
+ */
+export function libraryGroups(entries, query) {
+	const needle = normalize(query);
+	return CARD_CATEGORIES.map(({ id, label }) => ({
+		id,
+		label,
+		entries: entries
+			.filter((entry) => (entry.category ?? 'tools') === id)
+			.filter((entry) => normalize(`${entry.title} ${entry.note} ${label}`).includes(needle))
+			.sort((a, b) => a.title.localeCompare(b.title, 'fr') || a.note.localeCompare(b.note, 'fr'))
+	})).filter((group) => group.entries.length);
 }

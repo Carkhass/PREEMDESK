@@ -12,6 +12,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   sous l'horloge.
 - **Liens.** Des favoris rangés par groupe (`bookmarks`) dans une carte LIENS : des initiales en petit, les noms en
   grand. La recherche de l'en-tête les trouve, et Entrée ouvre le premier service, ou à défaut le premier lien.
+- **Bibliothèque des cartes.** En mode édition, BIBLIOTHÈQUE range les cartes par rubrique (infra, réseau, médias,
+  maison, outils), par ordre alphabétique, avec une ligne de description sous chaque nom. Le champ du haut filtre en
+  tapant, par nom, description ou rubrique, sans se soucier des accents.
 - **Notifications.** Les alertes partent vers Discord, Telegram, ntfy, Gotify ou un webhook, même sans page ouverte ;
   RÉGLAGES › API ET SERVICES envoie un essai (voir [Notifications](#notifications)).
 - **Accès à la page.** Un mot de passe pour toute la page, l'en-tête d'un proxy d'authentification (Cloudflare Access,
