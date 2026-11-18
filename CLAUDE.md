@@ -345,6 +345,13 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   y compris sur petite machine (type Raspberry Pi), serveur comme navigateur. Mode léger
   dans les réglages (`lightMode`), qui retire ce qui consomme le plus (fonds animés, halos, glitchs) : le mouvement s'arrête,
   pas les données, qui continuent de se rafraîchir ; une anomalie clignote à deux états.
+  Navigateur, fait le 18 nov. (build local, desk réel, mesuré par le temps processeur de l'onglet, mode léger 4 %) : de
+  58 % à 10 % d'un cœur. Toute animation CSS active fait recalculer la page à chaque image de l'écran (165 Hz ici) : les
+  textes coupés ne défilent plus qu'au survol de leur carte (au doigt, la carte touchée), une seule comète à la fois et
+  aucune hors de l'écran, les vignettes des fonds à l'ouverture du panneau. Reste le bandeau NET//FEED, 8 à 9 points à
+  lui seul (par paliers, il saccadait et brouillait le texte) : il deviendra un vrai fil d'actualité, voir Idées. Le
+  réseau (120 Ko/min sans caméras) et le premier affichage (0,5 s) n'appelaient rien. Reste : un vrai téléphone, un
+  Raspberry Pi, Firefox, et le serveur sur petite machine.
 - **Avant P5, application de bureau** — Vérifier la compatibilité de Preemdesk avec Tauri ou un outil du même genre.
 - **Finitions, quand le reste sera quasi terminé** — Designer de jolis boutons pour les fenêtres et de vrais
   logos pour les services, plus vite reconnaissables que des initiales : un jeu existant (Dashboard Icons, selfh.st),
@@ -393,7 +400,12 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   colonne, qu'on tire de haut en bas, et le plateau qui gagne la hauteur perdue. À voir : l'onglet d'alerte et le bandeau
   de ce côté-là, et une largeur qui laisse lire l'horloge et les desks.
 - **Bibliothèque des cartes** — La rendre plus claire en mode édition, avec une courte description sous chaque nom, comme celle
-  de la carte à onglets.
+  de la carte à onglets. Avec le catalogue qui grandit : les ranger par catégorie (infra, réseau, médias, maison, outils,
+  comme `docs/catalogue.md`), par ordre alphabétique dans chacune, et un champ de recherche.
+- **Bandeau en fil d'actualité** — NET//FEED tiré de vrais flux (RSS, Atom, et les événements du homelab comme une source
+  parmi d'autres) : « NOM DU FLUX : titre de l'article », une info à la fois, qui reste quelques secondes puis glisse
+  pour laisser la place à la suivante ; un clic ouvre l'article. Flux lus par le serveur, texte seul. Bonus : plus aucune
+  animation continue, le bandeau ne coûte plus rien entre deux infos.
 - **Desks depuis l'en-tête** — Renommer, réordonner et supprimer les desks dans un menu ouvert par le + de la barre des desks, sans
   passer par le mode édition et son bouton DESKS.
 - **Mode kiosque** — Pour un petit écran dédié : sans boutons ni recherche, figé sur un desk ou qui les fait défiler.

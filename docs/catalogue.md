@@ -17,7 +17,7 @@ Priorités : **★★★** présent dans la plupart des homelabs, **★★** cou
 ## Existantes
 
 `node`, `guests`, `storage`, `counters`, `services`, `traffic`, `flow`, `topology`, `plex-now`, `cameras`, `terminal`,
-`alerts`, `network`, `calendar`, `releases`, `downloads`, `notes`, `ups`, `ticker`, `tabs`.
+`alerts`, `network`, `calendar`, `releases`, `downloads`, `notes`, `ups`, `ticker`, `tabs`, `weather`, `links`.
 
 ## À ouvrir à d'autres sources
 
@@ -48,10 +48,10 @@ Priorités : **★★★** présent dans la plupart des homelabs, **★★** cou
 
 | Carte | Contenu | Sources | Priorité |
 |---|---|---|---|
-| Débit Internet | derniers tests, tendance | Speedtest Tracker | ★★★ |
+| Débit Internet | derniers tests, tendance, latence et gigue ; occupation du réseau local (Wi-Fi, Ethernet) si la source la donne | Speedtest Tracker, LibreSpeed, Gatus ou ping du serveur ; UniFi, routeur | ★★★ |
 | Accès distant | pairs connectés, trafic | Tailscale, wg-easy | ★★ |
 | Reverse proxy | hôtes, certificats et expiration | Nginx Proxy Manager, Traefik (Caddy : déjà dans `flow`) | ★★ |
-| Routeur et pare-feu | débit WAN, clients | UniFi, OPNsense, pfSense | ★★ |
+| Box et routeur | débit WAN, clients, Wi-Fi, état de la ligne | Freebox OS, Livebox, OpenWrt, UniFi, OPNsense, pfSense | ★★ |
 | Sécurité | IP bannies, tentatives de connexion | CrowdSec, Authentik, Authelia | ★ |
 
 ### Médias
