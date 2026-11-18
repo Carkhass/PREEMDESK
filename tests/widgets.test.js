@@ -746,6 +746,31 @@ test('plateau : bords partagés, cascade jusqu’aux minimums, échange et ajout
 	assert.deepEqual(plateauSize(1888, 968, 16, 12), { cols: 79, rows: 40 });
 });
 
+test('plateau : à l’échelle d’un écran plus bas, la carte du bas reste sur le plateau', () => {
+	const from = { cols: 86, rows: 39 };
+	const to = { cols: 86, rows: 34 };
+	const cards = [
+		{ type: 'links', x: 0, y: 0, w: 18, h: 26, minW: 8, minH: 6 },
+		{ type: 'node', x: 0, y: 26, w: 18, h: 13, minW: 12, minH: 13 }
+	];
+	const out = plateauScale(cards, from, to);
+	assert.ok(plateauFits(out, to));
+	// L'hyperviseur garde son minimum : c'est la carte du dessus qui rétrécit.
+	assert.deepEqual(
+		out.map((c) => [c.y, c.h]),
+		[
+			[0, 21],
+			[21, 13]
+		]
+	);
+	// Sur une suite d'écrans, tout tient toujours.
+	for (const rows of [30, 33, 36, 42, 50]) {
+		for (const cols of [60, 75, 86, 100]) {
+			assert.ok(plateauFits(plateauScale(cards, from, { cols, rows }), { cols, rows }));
+		}
+	}
+});
+
 test('plateau : une disposition en colonnes devient un plateau plein, sans chevauchement', () => {
 	const size = { cols: 79, rows: 40 };
 	/** @type {(type: string, extra?: object) => any} */

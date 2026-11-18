@@ -393,13 +393,35 @@ export function addCard(cards, card, size) {
 export function scaleCards(cards, from, to) {
 	const sx = to.cols / from.cols;
 	const sy = to.rows / from.rows;
-	return cards.map((c) => {
-		const x = Math.round(c.x * sx);
-		const y = Math.round(c.y * sy);
-		const w = Math.max(Math.min(c.minW, to.cols), Math.round((c.x + c.w) * sx) - x);
-		const h = Math.max(Math.min(c.minH, to.rows), Math.round((c.y + c.h) * sy) - y);
-		return { ...c, x, y, w: Math.min(w, to.cols), h: Math.min(h, to.rows) };
+	// D'abord les proportions seules : rien ne déborde ni ne se chevauche. Remonter une carte à son minimum
+	// sur place la faisait sortir du plateau (celle du bas) ou mordre sur sa voisine.
+	let work = cards.map((c) => {
+		const x = Math.min(Math.round(c.x * sx), to.cols - 1);
+		const y = Math.min(Math.round(c.y * sy), to.rows - 1);
+		const w = Math.max(1, Math.min(Math.round((c.x + c.w) * sx), to.cols) - x);
+		const h = Math.max(1, Math.min(Math.round((c.y + c.h) * sy), to.rows) - y);
+		// Le temps de la remise à niveau, une carte trop petite ne bloque pas les autres.
+		return { ...c, x, y, w, h, minW: Math.min(c.minW, w), minH: Math.min(c.minH, h) };
 	});
+	// Puis chaque carte retrouve son minimum en poussant ou en rétrécissant ses voisines, comme un geste.
+	cards.forEach((c, i) => {
+		for (const [size, edges] of /** @type {const} */ ([
+			['h', ['bottom', 'top']],
+			['w', ['right', 'left']]
+		])) {
+			const wanted = Math.min(size === 'h' ? c.minH : c.minW, size === 'h' ? to.rows : to.cols);
+			for (const edge of edges) {
+				const missing = wanted - work[i][size];
+				if (missing > 0)
+					work = /** @type {typeof work} */ (moveEdge(work, i, edge, missing, to).cards);
+			}
+			const card = work[i];
+			work[i] = { ...card, [size === 'h' ? 'minH' : 'minW']: Math.min(wanted, card[size]) };
+		}
+	});
+	return /** @type {T[]} */ (
+		work.map((card, i) => ({ ...card, minW: cards[i].minW, minH: cards[i].minH }))
+	);
 }
 
 /**
