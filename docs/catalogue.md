@@ -17,7 +17,8 @@ Priorités : **★★★** présent dans la plupart des homelabs, **★★** cou
 ## Existantes
 
 `node`, `guests`, `storage`, `counters`, `services`, `traffic`, `flow`, `topology`, `plex-now`, `cameras`, `terminal`,
-`alerts`, `network`, `calendar`, `releases`, `downloads`, `notes`, `ups`, `ticker`, `tabs`, `weather`, `links`, `speed`.
+`alerts`, `network`, `calendar`, `releases`, `downloads`, `notes`, `ups`, `ticker`, `tabs`, `weather`, `links`, `speed`,
+`home`.
 
 ## À ouvrir à d'autres sources
 
@@ -68,7 +69,7 @@ Priorités : **★★★** présent dans la plupart des homelabs, **★★** cou
 
 | Carte | Contenu | Sources | Priorité |
 |---|---|---|---|
-| Home Assistant | entités choisies dans la config (températures, portes, consommation), lecture seule | Home Assistant | ★★★ |
+| Home Assistant | fait (`home`) : résumé de la maison et entités choisies, lecture seule. Reste : choix des entités depuis la carte, courbes, alertes | Home Assistant | ★★★ |
 | Zigbee | appareils hors ligne, piles faibles | Zigbee2MQTT | ★ |
 
 ### Documents et outils

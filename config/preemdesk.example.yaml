@@ -119,6 +119,9 @@ providers:
   # un jeton en lecture seule (droit « Read Results », /admin/api-tokens), ou MySpeed (mot de passe s'il en demande un).
   # speedtest-tracker: { url: http://192.168.1.20:8080, key: "${SPEEDTEST_TRACKER_TOKEN}" }
   # myspeed: { url: http://192.168.1.20:5216, password: "${MYSPEED_PASSWORD}" }
+  # Home Assistant (carte MAISON) : un jeton longue durée (Profil › Sécurité), créé sur un utilisateur dédié non
+  # administrateur, car un jeton ne se limite pas à la lecture. Preemdesk ne fait que lire /api/states.
+  # homeassistant: { url: http://192.168.1.30:8123, key: "${HOMEASSISTANT_TOKEN}" }
   # Point de métriques de Caddy (option per_host), jamais son API d'administration.
   # caddy: { url: "http://192.168.1.26:9180/metrics" }
   # Plusieurs sources du même service : un nom libre (minuscules, chiffres, tirets) et `kind`.
@@ -302,6 +305,9 @@ topology:
 # source Proxmox, sinon Unraid. Le nom de la machine ▾, sur la carte, ouvre
 # ce choix hors du mode édition. Une seule carte Ressources par desk ; dans une carte à onglets, elle montre
 # le nœud par défaut.
+# Maison : sans options, le résumé de toute la maison (lumières allumées, ouvertures, mouvements, présences,
+# indisponibles). options: { entities: [sensor.salon_temperature, { entity: light.salon, name: Salon }] } y ajoute
+# ces entités, chacune lue selon son type (capteur, porte, lumière, thermostat, personne…), 40 au plus.
 # Carte node (Hyperviseur) : options: { disks: all } donne une mesure et sa courbe par disque quand la
 # source les fournit (Unraid) ; disks: hottest garde le seul plus chaud. cpu et ram choisissent leur vue : cpu: ring
 # (anneau, défaut), beat (battement de cœur, plus rapide et orange à mesure que la charge monte), scope

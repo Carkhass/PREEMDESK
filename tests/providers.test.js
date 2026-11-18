@@ -7,6 +7,7 @@ import { readProbe, readProbeError } from '#lib/providers/probe.server.js';
 import { parseAppearance } from '#lib/theme/appearance.js';
 import * as v from 'valibot';
 import { monthDays } from '#lib/widgets/releases/month.js';
+import { mapHome, wantedEntities } from '#lib/providers/homeassistant.js';
 import assert from 'node:assert/strict';
 import { parseConfigText } from '#lib/config/parse.js';
 import { applyMetrics, pingState } from '#lib/providers/http-ping.js';
@@ -2297,4 +2298,71 @@ test('débit : alertes (coupure critique, le reste orange) et lecture de Speedte
 	assert.equal(myspeed.last?.down, 512.3);
 	assert.equal(myspeed.down.length, 1);
 	assert.equal(mapMySpeed(null).last, null);
+});
+
+test('Home Assistant : résumé de la maison, entités lues selon leur domaine', () => {
+	const states = [
+		{ entity_id: 'light.salon', state: 'on', attributes: { friendly_name: 'Salon' } },
+		{ entity_id: 'light.cuisine', state: 'off', attributes: {} },
+		{
+			entity_id: 'binary_sensor.porte',
+			state: 'on',
+			attributes: { device_class: 'door', friendly_name: 'Porte' }
+		},
+		{ entity_id: 'binary_sensor.couloir', state: 'off', attributes: { device_class: 'motion' } },
+		{ entity_id: 'person.alex', state: 'home', attributes: {} },
+		{ entity_id: 'person.sam', state: 'not_home', attributes: {} },
+		{ entity_id: 'sensor.cave', state: 'unavailable', attributes: {} },
+		{
+			entity_id: 'sensor.temp',
+			state: '21.37',
+			attributes: { unit_of_measurement: '°C', friendly_name: 'Température' }
+		},
+		{
+			entity_id: 'climate.salon',
+			state: 'heat',
+			attributes: { current_temperature: 20.5, temperature: 21 }
+		},
+		{ notAnEntity: true }
+	];
+	const { summary, entities } = mapHome(states, [
+		'sensor.temp',
+		'binary_sensor.porte',
+		'climate.salon',
+		'sensor.cave',
+		'switch.absente'
+	]);
+	assert.deepEqual(
+		[summary.lights.count, summary.open.count, summary.motion.count, summary.unavailable.count],
+		[1, 1, 0, 1]
+	);
+	assert.deepEqual([summary.people.count, summary.people.total], [1, 2]);
+	assert.deepEqual(summary.lights.names, ['Salon']);
+	assert.deepEqual(
+		[entities['sensor.temp'].value, entities['sensor.temp'].unit, entities['sensor.temp'].name],
+		[21.37, '°C', 'Température']
+	);
+	assert.deepEqual(
+		[entities['binary_sensor.porte'].active, entities['binary_sensor.porte'].text],
+		[true, 'ouverte']
+	);
+	assert.deepEqual([entities['climate.salon'].value, entities['climate.salon'].target], [20.5, 21]);
+	assert.equal(entities['sensor.cave'].text, 'indisponible');
+	assert.equal(entities['sensor.cave'].value, null);
+	assert.equal(entities['switch.absente'].missing, true);
+	// Ce qu'aucune carte ne nomme ne part pas au navigateur.
+	assert.equal(entities['light.cuisine'], undefined);
+	// Une réponse illisible ne fait rien tomber.
+	assert.equal(mapHome(/** @type {any} */ (null), []).summary.lights.count, 0);
+});
+
+test('Home Assistant : les entités nommées par les cartes, sans doublon', () => {
+	assert.deepEqual(
+		wantedEntities([
+			{ type: 'home', options: { entities: ['sensor.a', { entity: 'light.b', name: 'B' }] } },
+			{ type: 'home', options: { entities: ['sensor.a', 'pas-une-entite', 42] } },
+			{ type: 'node' }
+		]),
+		['sensor.a', 'light.b']
+	);
 });

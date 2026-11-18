@@ -15,6 +15,10 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Sorties au mois.** La carte SORTIES passe de 14 J à MOIS par le menu à côté de son étiquette (choix gardé par le
   navigateur) : un calendrier avec un point par sortie, de la couleur de son genre ; un clic sur un jour liste ses
   sorties dessous. ‹ et › vont du mois dernier aux deux mois suivants.
+- **Maison.** Une source `homeassistant` et sa carte MAISON : sans rien régler, le résumé de toute la maison (lumières
+  allumées, portes et fenêtres ouvertes, mouvements, présences, entités indisponibles ; leurs noms au survol). Avec
+  `options.entities` sur la carte, les entités choisies, chacune lue selon son type. En lecture seule : crée le jeton
+  sur un utilisateur Home Assistant dédié, non administrateur.
 - **Bibliothèque des cartes.** En mode édition, BIBLIOTHÈQUE range les cartes par rubrique (infra, réseau, médias,
   maison, outils), par ordre alphabétique, avec une ligne de description sous chaque nom. Le champ du haut filtre en
   tapant, par nom, description ou rubrique, sans se soucier des accents.

@@ -1,4 +1,5 @@
 import {
+	configWidgets,
 	openAddress,
 	parseDataKey,
 	providerInstances,
@@ -49,6 +50,7 @@ import { firstOptions } from '#lib/widgets/layout.js';
 import { createQbittorrent } from './qbittorrent.js';
 import { createNut } from './nut.server.js';
 import { createWeather } from './weather.js';
+import { createHomeAssistant, wantedEntities } from './homeassistant.js';
 import { scaleRefresh } from '#lib/theme/appearance.js';
 import { groupByManager } from './managers.js';
 import { createRates } from './rates.js';
@@ -112,6 +114,7 @@ const DEFAULT_REFRESH = {
 	weather: 900,
 	links: 300,
 	speed: 30,
+	home: 30,
 	alerts: 10,
 	ticker: 30,
 	storage: 60,
@@ -578,6 +581,15 @@ function build(config, revision, providers, named) {
 		found.weather = withSource(
 			createWeather(providers.weather, json),
 			providers.weather.sourceName ?? 'weather'
+		);
+	}
+	// Home Assistant : un résumé de la maison, et les entités que nomment les cartes Maison.
+	if (providers.homeassistant) {
+		found.home = withSource(
+			createHomeAssistant(providers.homeassistant, json, () =>
+				wantedEntities(configWidgets(config))
+			),
+			providers.homeassistant.sourceName ?? 'homeassistant'
 		);
 	}
 	// Les liens ne viennent d'aucun service : la section `bookmarks` du YAML, telle quelle.

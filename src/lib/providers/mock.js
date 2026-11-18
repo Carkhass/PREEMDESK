@@ -360,6 +360,38 @@ const DATA = {
 		].map((day, i) => ({ ...day, at: Date.now() + (i + 1) * 86_400_000 }))
 	},
 	// Deux cibles : Internet (un DNS public) et la box, sur 24 h ; un pic en fin d'après-midi.
+	home: {
+		source: 'homeassistant',
+		summary: {
+			lights: { count: 3, names: ['Salon', 'Cuisine', 'Bureau'] },
+			open: { count: 1, names: ['Fenêtre chambre'] },
+			motion: { count: 0, names: [] },
+			people: { count: 1, total: 2, names: ['Alex'] },
+			unavailable: { count: 2, names: ['Capteur cave', 'Prise garage'] }
+		},
+		entities: Object.fromEntries(
+			[
+				['sensor.salon_temperature', 'Salon', 'sensor', null, 21.4, '°C', '', null],
+				['sensor.consommation', 'Consommation', 'sensor', null, 412, 'W', '', null],
+				[
+					'binary_sensor.porte_entree',
+					'Porte d’entrée',
+					'binary_sensor',
+					false,
+					null,
+					'',
+					'fermée',
+					null
+				],
+				['light.salon', 'Lumière salon', 'light', true, null, '', 'allumé', null],
+				['climate.salon', 'Thermostat', 'climate', true, 20.5, '°', 'heat', 21],
+				['person.alex', 'Alex', 'person', true, null, '', 'présent', null]
+			].map(([id, name, domain, active, value, unit, text, target]) => [
+				id,
+				{ id, name, domain, active, value, unit, text, target }
+			])
+		)
+	},
 	speed: {
 		hours: 24,
 		speedtest: {

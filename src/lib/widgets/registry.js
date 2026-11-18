@@ -40,6 +40,8 @@ import Ups from './ups/Component.svelte';
 import { meta as upsMeta } from './ups/meta.js';
 import Speed from './speed/Component.svelte';
 import { meta as speedMeta } from './speed/meta.js';
+import Home from './home/Component.svelte';
+import { meta as homeMeta } from './home/meta.js';
 import Weather from './weather/Component.svelte';
 import { meta as weatherMeta } from './weather/meta.js';
 import Links from './links/Component.svelte';
@@ -80,5 +82,6 @@ export const WIDGETS = {
 	ticker: { meta: tickerMeta, Component: Ticker },
 	weather: { meta: weatherMeta, Component: Weather },
 	speed: { meta: speedMeta, Component: Speed },
+	home: { meta: homeMeta, Component: Home },
 	links: { meta: linksMeta, Component: Links }
 };

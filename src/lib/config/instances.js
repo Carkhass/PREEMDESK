@@ -37,6 +37,8 @@ const CARD_MODES = /** @type {const} */ ({
 	ups: 'one',
 	// Une ville par carte : deux lieux, deux cartes.
 	weather: 'one',
+	// Une maison par carte : la première source Home Assistant, ou celle que la carte nomme.
+	home: 'one',
 	counters: 'many',
 	calendar: 'many',
 	releases: 'many',

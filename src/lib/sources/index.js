@@ -8,6 +8,7 @@ import audiobookshelf from './audiobookshelf.js';
 import caddy from './caddy.js';
 import cloudflare from './cloudflare.js';
 import frigate from './frigate.js';
+import homeassistant from './homeassistant.js';
 import jellyfin from './jellyfin.js';
 import lidarr from './lidarr.js';
 import nut from './nut.js';
@@ -45,6 +46,7 @@ export const SOURCES = [
 	caddy,
 	nut,
 	frigate,
+	homeassistant,
 	weather,
 	speedtestTracker,
 	myspeed

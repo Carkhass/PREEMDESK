@@ -1,0 +1,193 @@
+<script>
+	import { autoScroll } from '#lib/fx/auto-scroll.js';
+	import { MAX_ENTITIES, entityOf } from '#lib/providers/homeassistant.js';
+	import Panel from '#lib/ui/Panel.svelte';
+
+	/**
+	 * La maison, par Home Assistant, en lecture seule. En haut, le résumé de toute la maison : lumières
+	 * allumées, portes et fenêtres ouvertes, mouvements, présences, entités indisponibles. Dessous, les
+	 * entités que la carte nomme (`options.entities`), chacune lue selon son type.
+	 * @type {{
+	 *   data: any,
+	 *   status: 'ok' | 'warn' | 'down' | 'loading',
+	 *   tabs?: import('svelte').Snippet,
+	 *   options?: { entities?: import('#lib/providers/homeassistant.js').EntitySpec[] }
+	 * }}
+	 */
+	let { data, status, tabs, options = {} } = $props();
+
+	const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+
+	const summary = $derived(data?.summary);
+	const lines = $derived(
+		summary
+			? [
+					{ id: 'lights', label: 'lumières', ...summary.lights, tone: 'on' },
+					{ id: 'open', label: 'ouvertures', ...summary.open, tone: 'warn' },
+					{ id: 'motion', label: 'mouvements', ...summary.motion, tone: 'on' },
+					{
+						id: 'people',
+						label: 'présents',
+						...summary.people,
+						shown: summary.people.total
+							? `${summary.people.count}/${summary.people.total}`
+							: undefined,
+						tone: 'on'
+					},
+					{ id: 'unavailable', label: 'indisponibles', ...summary.unavailable, tone: 'warn' }
+				]
+			: []
+	);
+
+	/** Les entités de cette carte, dans l'ordre du YAML, avec le nom qu'elle leur donne. */
+	const entities = $derived(
+		(options.entities ?? []).slice(0, MAX_ENTITIES).flatMap((spec) => {
+			const { entity, name } = entityOf(spec) ?? {};
+			const found = entity ? data?.entities?.[entity] : null;
+			return found ? [{ ...found, name: name ?? found.name }] : [];
+		})
+	);
+
+	/** @param {any} entity */
+	const toneOf = (entity) =>
+		entity.missing || entity.text === 'indisponible'
+			? 'warn'
+			: entity.active === true
+				? 'on'
+				: entity.active === false
+					? 'off'
+					: 'value';
+</script>
+
+<Panel tag="MAISON" source={data?.source} {status} hasData={!!data} {tabs}>
+	{#if summary}
+		<ul class="summary m-0 list-none p-0 font-mono">
+			{#each lines as line (line.id)}
+				<li
+					class="line"
+					class:hot={line.count > 0}
+					data-tone={line.tone}
+					title={line.names?.length ? line.names.join(', ') : undefined}
+					data-search
+				>
+					<b>{line.shown ?? line.count}</b><span class="text-label">{line.label}</span>
+				</li>
+			{/each}
+		</ul>
+	{/if}
+
+	{#if entities.length}
+		<ul class="entities m-0 list-none p-0">
+			{#each entities as entity (entity.id)}
+				{@const tone = toneOf(entity)}
+				<li class="entity" data-tone={tone} data-search>
+					<span class="name cw-clip text-label" use:autoScroll={entity.name}
+						><span>{entity.name}</span></span
+					>
+					<span class="state font-mono">
+						{#if entity.value !== null && tone !== 'warn'}
+							<b>{number.format(entity.value)}</b><small>{entity.unit}</small>
+							{#if entity.target !== null}
+								<small class="text-label">→ {number.format(entity.target)}{entity.unit}</small>
+							{/if}
+						{:else}
+							<b class="word">{entity.text}</b>
+						{/if}
+					</span>
+				</li>
+			{/each}
+		</ul>
+	{:else if summary && !options.entities?.length}
+		<p class="hint m-0 font-mono text-micro text-label">
+			Des entités à suivre ? <code>options.entities</code> sur la carte, dans le YAML.
+		</p>
+	{/if}
+</Panel>
+
+<style>
+	/* Le résumé : une ligne de chiffres, chacun avec son mot ; allumé quand il y a quelque chose. */
+	.summary {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.3rem 1rem;
+		padding-bottom: 0.5rem;
+		margin-bottom: 0.5rem;
+		border-bottom: 1px solid var(--color-line);
+	}
+	.line {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 0.35rem;
+		font-size: 0.7rem;
+	}
+	.line b {
+		color: var(--color-label);
+		font-size: 1.1rem;
+		font-weight: 600;
+		line-height: 1;
+	}
+	.line.hot[data-tone='on'] b {
+		color: var(--acc);
+	}
+	.line.hot[data-tone='warn'] b {
+		color: var(--color-warn);
+	}
+	/* Les entités : des tuiles qui se rangent selon la largeur de la carte ; la liste défile si besoin. */
+	.entities {
+		flex: 1;
+		min-height: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+		align-content: start;
+		gap: 0.4rem;
+		overflow-y: auto;
+	}
+	.entity {
+		--c: var(--color-bright);
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
+		min-width: 0;
+		padding: 0.3rem 0.5rem;
+		border-left: 2px solid var(--c);
+		background: rgb(0 0 0 / 0.35);
+	}
+	.entity[data-tone='on'] {
+		--c: var(--acc);
+	}
+	.entity[data-tone='off'] {
+		--c: var(--color-line);
+	}
+	.entity[data-tone='warn'] {
+		--c: var(--color-warn);
+	}
+	.name {
+		font-size: 0.7rem;
+	}
+	.state {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0 0.25rem;
+		color: var(--c);
+	}
+	.entity[data-tone='off'] .state {
+		color: var(--color-label);
+	}
+	.state b {
+		font-size: 1.15rem;
+		font-weight: 600;
+		line-height: 1.1;
+	}
+	.state b.word {
+		font-size: 0.85rem;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+	}
+	.state small {
+		font-size: 0.7rem;
+	}
+	.hint code {
+		color: var(--color-bright);
+	}
+</style>
