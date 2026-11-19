@@ -1,7 +1,7 @@
 <script>
 	import Panel from '#lib/ui/Panel.svelte';
 	import CheckMenu from '#lib/ui/CheckMenu.svelte';
-	import CardOptions from '#lib/ui/CardOptions.svelte';
+	import CardMenu from '#lib/ui/CardMenu.svelte';
 	import { CAMERA_EVERY, cameraHeight } from '#lib/providers/frigate.js';
 
 	/**
@@ -104,56 +104,48 @@
 
 	const EVERY_LABELS = /** @type {Record<number, string>} */ ({
 		0: 'LIVE',
-		1: '1 s',
-		5: '5 s',
-		10: '10 s',
-		30: '30 s',
-		60: '1 min',
-		300: '5 min'
+		1: '1 S',
+		5: '5 S',
+		10: '10 S',
+		30: '30 S',
+		60: '1 MIN',
+		300: '5 MIN'
 	});
-	let everyBusy = $state(false);
 	let everyProblem = $state('');
-	/** @param {number} value */
-	async function chooseEvery(value) {
-		if (!onevery || everyBusy || value === (every ?? 10)) return;
-		everyBusy = true;
+	/**
+	 * Le menu se ferme au choix, comme la durée de Ressources ; un refus d'écrire s'y affiche.
+	 * @param {MouseEvent} event
+	 * @param {number} value
+	 */
+	async function chooseEvery(event, value) {
+		const menu = /** @type {HTMLElement} */ (event.currentTarget).closest('[popover]');
+		if (!onevery || value === (every ?? 10))
+			return /** @type {HTMLElement} */ (menu)?.hidePopover();
 		everyProblem = (await onevery(value)) ?? '';
-		everyBusy = false;
+		if (!everyProblem) /** @type {HTMLElement} */ (menu)?.hidePopover();
 	}
 </script>
 
-{#snippet settings()}
-	<CardOptions
-		id="{menuId}-options"
-		foot={everyProblem || 'Pour cette carte seule, écrit tout de suite dans le YAML.'}
+{#snippet cadence()}
+	<CardMenu
+		id="{menuId}-every"
+		label={EVERY_LABELS[every ?? 10]}
+		title="Images des caméras : {EVERY_LABELS[every ?? 10]}"
+		onopen={() => (everyProblem = '')}
 	>
-		<div class="group" role="group" aria-label="Caméras">
-			<h3 class="group-title font-mono">Caméras</h3>
-			<div class="group-body">
-				<fieldset class="field row wide" disabled={everyBusy}>
-					<legend>Images</legend>
-					<div class="segments">
-						{#each CAMERA_EVERY as value (value)}
-							<label class="segment">
-								<input
-									class="sr-only"
-									type="radio"
-									name="{menuId}-every"
-									{value}
-									checked={(every ?? 10) === value}
-									onchange={() => chooseEvery(value)}
-								/>
-								<span class="font-mono">{EVERY_LABELS[value]}</span>
-							</label>
-						{/each}
-					</div>
-				</fieldset>
-				<p class="wide m-0 font-mono text-micro text-label">
-					LIVE : le flux de Frigate, relayé par Preemdesk, tant que la carte est à l'écran.
-				</p>
-			</div>
-		</div>
-	</CardOptions>
+		{#each CAMERA_EVERY as value (value)}
+			<button
+				type="button"
+				class="cw-card-action text-left"
+				aria-pressed={value === (every ?? 10)}
+				title={value === 0
+					? 'Le flux de Frigate, relayé par Preemdesk, tant que la carte est à l’écran'
+					: undefined}
+				onclick={(event) => chooseEvery(event, value)}>{EVERY_LABELS[value]}</button
+			>
+		{/each}
+		{#if everyProblem}<p class="problem m-0 font-mono text-micro">{everyProblem}</p>{/if}
+	</CardMenu>
 {/snippet}
 
 <Panel
@@ -161,8 +153,7 @@
 	{status}
 	hasData={!!data}
 	{glitch}
-	class="cw-options-card"
-	tagAction={onevery ? settings : undefined}
+	tagAction={onevery ? cadence : undefined}
 >
 	{#snippet aside()}
 		{#if oncams && data?.cams?.length > 1}
@@ -270,6 +261,11 @@
 	}
 	.none {
 		margin: 0;
+	}
+	.problem {
+		max-width: 14rem;
+		padding: 0.3rem 0.5rem;
+		color: var(--color-red);
 	}
 	.shot {
 		position: absolute;

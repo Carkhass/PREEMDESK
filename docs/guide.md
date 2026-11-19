@@ -104,7 +104,7 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Réglages d'apparence dans l'adresse :** un favori garde thème, fond et options. Les options choisies sur une carte
   (ORDRE et AGRANDIR de Services, durée de Ressources, sources du Terminal) s'écrivent dans le YAML et restent sur
   tout appareil ; de l'extérieur ou en lecture seule, elles ne vivent que dans l'adresse.
-- **Caméras en direct :** la roue crantée de la carte Caméras règle sa cadence : LIVE (le flux de Frigate, relayé par
+- **Caméras en direct :** le menu « 10 S ▾ » de la carte Caméras règle sa cadence : LIVE (le flux de Frigate, relayé par
   Preemdesk tant que la carte est à l'écran), puis une image toutes les 1, 5, 10 ou 30 s, 1 ou 5 min.
 - **Frigate protégé par un mot de passe :** sa source accepte des identifiants (`utilisateur!motdepasse`, rôle viewer
   de préférence) pour son port authentifié, 8971, et « certificat auto-signé » s'il le faut ; Preemdesk ouvre une
