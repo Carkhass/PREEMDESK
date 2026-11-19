@@ -1,4 +1,5 @@
 <script>
+	import SuggestInput from './SuggestInput.svelte';
 	import { untrack } from 'svelte';
 	import { SOURCE_NAME } from '#lib/config/instances.js';
 	import { sourceById, SOURCES } from '#lib/config/sources.js';
@@ -73,17 +74,24 @@
 		if (!tileHrefTouched) tile.href = String(conn.url ?? '');
 	});
 
-	/** Le groupe de Services qui ressemble à celui du catalogue (Médias → medias), sinon le premier. @param {string | undefined} group */
+	/** Le groupe de Services qui ressemble à celui du catalogue (Médias → medias), sinon un groupe à son nom
+	 * (Réseau → réseau), créé à l'enregistrement. @param {string | undefined} group */
 	function guessGroup(group) {
 		const plain = (/** @type {string} */ text) =>
 			text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 		const wanted = plain(group ?? '').slice(0, 4);
 		return (
 			groups.find((item) => wanted && plain(item.group).startsWith(wanted))?.group ??
-			groups[0]?.group ??
-			'services'
+			(group ? group.toLowerCase() : (groups[0]?.group ?? 'services'))
 		);
 	}
+	/** Les groupes proposés : ceux de Services, et celui que la source suggère s'il n'y est pas encore. */
+	const groupChoices = $derived([
+		...new Set([
+			...groups.map((group) => group.group),
+			...(source ? [guessGroup(source.group)] : [])
+		])
+	]);
 
 	const named = $derived(Boolean(kind) && taken.includes(kind));
 
@@ -230,15 +238,13 @@
 				</label>
 				<label class="field">
 					<span class="label">Groupe *</span>
-					<input
-						class="input font-mono"
-						class:wrong={errors.tileGroup}
-						list="add-source-groups"
+					<SuggestInput
+						id="add-source-groups"
+						title="Groupes de Services"
+						options={groupChoices}
+						wrong={Boolean(errors.tileGroup)}
 						bind:value={tile.group}
 					/>
-					<datalist id="add-source-groups">
-						{#each groups as group (group.group)}<option value={group.group}></option>{/each}
-					</datalist>
 					{#if errors.tileGroup}<span class="error font-mono">{errors.tileGroup}</span>{/if}
 				</label>
 				<label class="field">

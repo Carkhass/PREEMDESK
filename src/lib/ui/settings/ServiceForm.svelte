@@ -1,5 +1,6 @@
 <script>
 	import { untrack } from 'svelte';
+	import SuggestInput from './SuggestInput.svelte';
 	import { SOURCES, sourceById } from '#lib/config/sources.js';
 	import { refresh, send } from './send.js';
 	import { groupsWithout, sourceOfTile } from './linked.js';
@@ -151,19 +152,29 @@
 {#snippet field(
 	/** @type {string} */ label,
 	/** @type {'name' | 'group' | 'href' | 'ping' | 'mono' | 'meta' | 'metric' | 'container' | 'guest'} */ key,
-	/** @type {{ required?: boolean, hint?: string, list?: string, placeholder?: string }} */ options = {}
+	/** @type {{ required?: boolean, hint?: string, suggest?: string[], placeholder?: string }} */ options = {}
 )}
 	<label class="field">
 		<span class="label">{label}{options.required ? ' *' : ''}</span>
-		<input
-			class="input font-mono"
-			class:wrong={errors[key]}
-			type="text"
-			list={options.list}
-			placeholder={options.placeholder}
-			aria-invalid={Boolean(errors[key])}
-			bind:value={form[key]}
-		/>
+		{#if options.suggest}
+			<SuggestInput
+				id="service-{key}"
+				title={label}
+				options={options.suggest}
+				wrong={Boolean(errors[key])}
+				placeholder={options.placeholder}
+				bind:value={form[key]}
+			/>
+		{:else}
+			<input
+				class="input font-mono"
+				class:wrong={errors[key]}
+				type="text"
+				placeholder={options.placeholder}
+				aria-invalid={Boolean(errors[key])}
+				bind:value={form[key]}
+			/>
+		{/if}
 		{#if errors[key]}
 			<span class="error font-mono">{errors[key]}</span>
 		{:else if options.hint}
@@ -177,12 +188,9 @@
 
 	{@render field('Groupe', 'group', {
 		required: true,
-		list: 'service-groups',
+		suggest: groups.map((group) => group.group),
 		hint: 'Un groupe existant, ou un nouveau nom.'
 	})}
-	<datalist id="service-groups">
-		{#each groups as group (group.group)}<option value={group.group}></option>{/each}
-	</datalist>
 	{@render field('Adresse à ouvrir', 'href', {
 		required: true,
 		placeholder: 'https://service.example.com'
@@ -227,10 +235,7 @@
 				hint: 'Deux lettres, en attendant les logos.'
 			})}
 			{@render field('Texte de la tuile', 'meta')}
-			{@render field('Mesure de la tuile', 'metric', { list: 'service-metrics' })}
-			<datalist id="service-metrics">
-				{#each METRICS as metric (metric)}<option value={metric}></option>{/each}
-			</datalist>
+			{@render field('Mesure de la tuile', 'metric', { suggest: METRICS })}
 			{@render field('Conteneur Docker', 'container', {
 				hint: 'Quand le nom et l’adresse ne suffisent pas à le trouver.'
 			})}
