@@ -91,27 +91,30 @@ function writeLayout(doc, path, layout, fallback = new Map()) {
 	const placement = layout.plateau ? PLATEAU_PLACEMENT : COLUMN_PLACEMENT;
 	const dropped = layout.plateau ? COLUMN_PLACEMENT : PLATEAU_PLACEMENT;
 	const current = doc.getIn([...path, 'widgets'], true);
+	// Deux cartes identiques dans le fichier : chacune garde son nœud, dans l'ordre, sans quoi elles
+	// prendraient toutes deux la place de la dernière.
+	/** @type {Map<string, any[]>} */
 	const existing = new Map();
 	if (isSeq(current)) {
 		for (const item of current.items) {
 			if (isMap(item)) {
 				const sources = /** @type {any} */ (item.get('sources'))?.toJSON?.();
-				existing.set(
-					widgetKey(
-						String(item.get('type')),
-						/** @type {string | undefined} */ (item.get('id')),
-						Array.isArray(sources) ? sources.map(String) : undefined
-					),
-					item
+				const key = widgetKey(
+					String(item.get('type')),
+					/** @type {string | undefined} */ (item.get('id')),
+					Array.isArray(sources) ? sources.map(String) : undefined
 				);
+				existing.set(key, [...(existing.get(key) ?? []), item]);
 			}
 		}
 	}
+	// Pour les écrans de ce desk : le premier nœud de chaque carte, avant que la liste ne les prenne.
+	const known = new Map([...existing].map(([key, nodes]) => [key, nodes[0]]));
 	const items = layout.widgets.map((widget) => {
 		const key = widgetKey(widget.type, widget.id, widget.sources);
 		const borrowed = fallback.get(key);
 		const node = /** @type {any} */ (
-			existing.get(key) ??
+			existing.get(key)?.shift() ??
 				(borrowed
 					? doc.createNode(borrowed.toJSON(), { flow: true })
 					: doc.createNode({ type: widget.type }, { flow: true }))
@@ -144,7 +147,7 @@ function writeLayout(doc, path, layout, fallback = new Map()) {
 		seq.items = items;
 		doc.setIn([...path, 'widgets'], seq);
 	}
-	if (layout.screens !== undefined) writeScreens(doc, path, layout.screens, existing);
+	if (layout.screens !== undefined) writeScreens(doc, path, layout.screens, known);
 }
 
 /**

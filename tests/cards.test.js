@@ -509,3 +509,28 @@ test('deux cartes identiques écrites à la main gardent chacune leur clé', () 
 	assert.equal(new Set(keys).size, 2);
 	assert.equal(keys[0], 'ups');
 });
+
+test('deux cartes identiques enregistrées gardent chacune leur place et leurs options', () => {
+	const text = [
+		'layouts:',
+		'  desktop:',
+		'    plateau: { cols: 40, rows: 30 }',
+		'    widgets:',
+		'      - { type: notes, x: 0, y: 0, w: 10, h: 10, options: { file: a.md } }',
+		'      - { type: notes, x: 0, y: 10, w: 10, h: 10, options: { file: b.md } }',
+		''
+	].join('\n');
+	const saved = applyEdits(text, {
+		layouts: {
+			desktop: {
+				plateau: { cols: 40, rows: 30 },
+				widgets: [
+					{ type: 'notes', x: 0, y: 0, w: 12, h: 10 },
+					{ type: 'notes', x: 0, y: 10, w: 8, h: 10 }
+				]
+			}
+		}
+	});
+	assert.match(saved, /w: 12, h: 10, options: \{ file: a\.md \}/);
+	assert.match(saved, /y: 10, w: 8, h: 10, options: \{ file: b\.md \}/);
+});
