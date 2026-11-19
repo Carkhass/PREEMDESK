@@ -39,6 +39,8 @@ const CARD_MODES = /** @type {const} */ ({
 	weather: 'one',
 	// Une maison par carte : la première source Home Assistant, ou celle que la carte nomme.
 	home: 'one',
+	// Une box par carte : la première source Freebox, ou celle que la carte nomme.
+	router: 'one',
 	counters: 'many',
 	calendar: 'many',
 	releases: 'many',

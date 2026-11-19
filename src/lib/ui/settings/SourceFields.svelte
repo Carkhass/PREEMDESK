@@ -1,4 +1,5 @@
 <script>
+	import { send } from './send.js';
 	/**
 	 * Les champs d'une source, tels que le catalogue les décrit : ceux de l'onglet API et ceux de la
 	 * section Connexion d'un service sont les mêmes. Un secret arrive toujours vide ; vide, il reste tel
@@ -14,6 +15,55 @@
 	let { source, stored, form = $bindable(), errors, skip = [] } = $props();
 
 	const fields = $derived(source.fields.filter((field) => !skip.includes(field.key)));
+
+	// L'appairage d'une Freebox : la box affiche la demande, on la valide sur son écran. Le jeton reste au
+	// serveur ; le champ reçoit seulement sa référence, que l'enregistrement échange contre lui.
+	let pairing = $state('');
+	let pairNote = $state('');
+	let pairBad = $state(false);
+	async function pair() {
+		pairBad = false;
+		pairNote = 'Demande envoyée…';
+		pairing = 'wait';
+		const started = await send('/api/settings/freebox', { url: String(form.url ?? '').trim() });
+		if (!started.ok) {
+			pairing = '';
+			pairBad = true;
+			pairNote = started.message ?? 'Refusé.';
+			return;
+		}
+		const id = /** @type {any} */ (started).id;
+		pairNote = 'Valide d’un ✓ sur l’écran de la Freebox…';
+		const until = Date.now() + 3 * 60_000;
+		while (Date.now() < until) {
+			await new Promise((resolve) => setTimeout(resolve, 2000));
+			const result = /** @type {any} */ (await send('/api/settings/freebox', { id }));
+			if (!result.ok) {
+				pairing = '';
+				pairBad = true;
+				pairNote = result.message ?? 'Serveur injoignable.';
+				return;
+			}
+			if (result.status === 'pending') continue;
+			if (result.status === 'granted') {
+				form.key = `pairing:${id}`;
+				pairNote = 'Appairée. ENREGISTRER garde le jeton (dans .env).';
+			} else {
+				pairBad = true;
+				pairNote =
+					result.status === 'denied'
+						? 'Refusée sur la box.'
+						: result.status === 'timeout'
+							? 'Pas de réponse sur la box à temps : recommence.'
+							: 'Appairage perdu : recommence.';
+			}
+			pairing = '';
+			return;
+		}
+		pairBad = true;
+		pairNote = 'Toujours rien sur la box : recommence.';
+		pairing = '';
+	}
 </script>
 
 {#each fields as field (field.key)}
@@ -60,6 +110,18 @@
 				<span class="error font-mono">{errors[field.key]}</span>
 			{:else}
 				{#if field.help}<span class="hint">{field.help}</span>{/if}
+				{#if source.id === 'freebox' && field.key === 'key'}
+					<span class="pair">
+						<button
+							type="button"
+							class="cw-card-action"
+							disabled={Boolean(pairing) || !String(form.url ?? '').trim()}
+							onclick={pair}>{pairing ? '…' : 'APPAIRER'}</button
+						>
+						{#if pairNote}<span class="hint" class:bad={pairBad} aria-live="polite">{pairNote}</span
+							>{/if}
+					</span>
+				{/if}
 				{#if field.kind === 'secret' && secret?.locked}
 					<span class="hint"
 						>Imposée par l'environnement du serveur : elle ne se change pas ici.</span
@@ -119,6 +181,15 @@
 	.error {
 		color: var(--color-red);
 		font-size: 0.72rem;
+	}
+	.pair {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.3rem 0.6rem;
+	}
+	.bad {
+		color: var(--color-red);
 	}
 	.check {
 		display: flex;

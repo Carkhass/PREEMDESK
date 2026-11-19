@@ -56,6 +56,7 @@ import {
 	entitySpecs,
 	wantedEntities
 } from './homeassistant.js';
+import { createFreebox } from './freebox.server.js';
 import { scaleRefresh } from '#lib/theme/appearance.js';
 import { groupByManager } from './managers.js';
 import { createRates } from './rates.js';
@@ -120,6 +121,7 @@ const DEFAULT_REFRESH = {
 	links: 300,
 	speed: 30,
 	home: 30,
+	router: 10,
 	alerts: 10,
 	ticker: 30,
 	storage: 60,
@@ -589,6 +591,14 @@ function build(config, revision, providers, named) {
 			providers.weather.sourceName ?? 'weather'
 		);
 	}
+	// La box : Freebox OS. Un seul relevé à la fois pour la carte, les alertes et le flux, sans quoi
+	// chaque appel ajouterait un point aux courbes du débit.
+	if (providers.freebox) {
+		found.router = withSource(
+			shared(createFreebox(providers.freebox), 8000),
+			providers.freebox.sourceName ?? 'freebox'
+		);
+	}
 	// Home Assistant : un résumé de la maison, et les entités que nomment les cartes Maison.
 	if (providers.homeassistant) {
 		found.home = withSource(
@@ -744,7 +754,8 @@ function build(config, revision, providers, named) {
 		latencyTargetsOf(config).length ||
 		speedSource ||
 		config.speedtest ||
-		found.home
+		found.home ||
+		found.router
 	) {
 		found.alerts = async () => {
 			const [
@@ -759,7 +770,8 @@ function build(config, revision, providers, named) {
 				nas,
 				power,
 				speed,
-				home
+				home,
+				router
 			] = await Promise.all([
 				optional(ping),
 				optional(proxmox?.storage),
@@ -772,7 +784,8 @@ function build(config, revision, providers, named) {
 				optional(unraid?.storage),
 				optional(nut),
 				optional(found.speed),
-				optional(found.home)
+				optional(found.home),
+				optional(found.router)
 			]);
 			const down = [
 				proxmox && !node && { id: 'proxmox', name: 'Proxmox' },
@@ -786,7 +799,8 @@ function build(config, revision, providers, named) {
 						: { id: 'jellyfin', name: 'Jellyfin' }),
 				frigate && !detections && { id: 'frigate', name: 'Frigate' },
 				nut && !power && { id: 'nut', name: 'Onduleur (NUT)' },
-				found.home && !home && { id: 'homeassistant', name: 'Home Assistant' }
+				found.home && !home && { id: 'homeassistant', name: 'Home Assistant' },
+				found.router && !router && { id: 'freebox', name: 'Freebox' }
 			].filter((source) => source !== null && source !== false && source !== undefined);
 			return {
 				alerts: tracker.update(
@@ -808,6 +822,7 @@ function build(config, revision, providers, named) {
 							ups: power?.ups,
 							speed,
 							home: home ? { data: home, specs: entitySpecs(configWidgets(config)) } : undefined,
+							router,
 							down: /** @type {{ id: string, name: string }[]} */ (down)
 						},
 						{ ...thresholds, providers }
@@ -920,20 +935,33 @@ function build(config, revision, providers, named) {
 
 		/** Le graphe et ses mesures : seulement ce qui a vraiment été relevé. */
 		const graph = shared(async () => {
-			const [pings, guests, node, storage, net, addresses, metrics, speed, plex, docker, place] =
-				await Promise.all([
-					optional(ping),
-					optional(proxmox?.guests),
-					optional(proxmox?.node),
-					optional(proxmox?.storage),
-					optional(network),
-					optional(proxmox?.addresses),
-					optional(caddy),
-					optional(qbittorrent?.speed),
-					optional(media.hasPlex ? found['plex-now'] : undefined),
-					optional(containers),
-					optional(places)
-				]);
+			const [
+				pings,
+				guests,
+				node,
+				storage,
+				net,
+				addresses,
+				metrics,
+				speed,
+				plex,
+				docker,
+				place,
+				router
+			] = await Promise.all([
+				optional(ping),
+				optional(proxmox?.guests),
+				optional(proxmox?.node),
+				optional(proxmox?.storage),
+				optional(network),
+				optional(proxmox?.addresses),
+				optional(caddy),
+				optional(qbittorrent?.speed),
+				optional(media.hasPlex ? found['plex-now'] : undefined),
+				optional(containers),
+				optional(places),
+				optional(found.router)
+			]);
 			const watched = watchedContainers(
 				docker,
 				(topology?.links ?? []).map((/** @type {any} */ link) => link.metric)
@@ -948,6 +976,8 @@ function build(config, revision, providers, named) {
 				'caddy.total.sent': rates('caddy.total.sent', metrics?.requestTotal),
 				'qbittorrent.down': speed?.down ?? null,
 				'qbittorrent.up': speed?.up ?? null,
+				'router.down': router?.down ?? null,
+				'router.up': router?.up ?? null,
 				'media.lan': plex?.bandwidth?.lan ?? null,
 				'media.wan': plex?.bandwidth?.wan ?? null,
 				'plex.lan': plex?.bandwidthBy?.tautulli?.lan ?? null,

@@ -7,6 +7,7 @@ import adguard from './adguard.js';
 import audiobookshelf from './audiobookshelf.js';
 import caddy from './caddy.js';
 import cloudflare from './cloudflare.js';
+import freebox from './freebox.js';
 import frigate from './frigate.js';
 import homeassistant from './homeassistant.js';
 import jellyfin from './jellyfin.js';
@@ -41,6 +42,7 @@ export const SOURCES = [
 	jellyfin,
 	qbittorrent,
 	cloudflare,
+	freebox,
 	adguard,
 	pihole,
 	caddy,

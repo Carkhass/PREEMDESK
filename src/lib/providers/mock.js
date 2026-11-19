@@ -391,6 +391,34 @@ const DATA = {
 			])
 		)
 	},
+	// Une Freebox en fibre, un soir : la ligne bien occupée en réception.
+	router: {
+		source: 'freebox',
+		state: 'up',
+		media: 'ftth',
+		down: 38_400_000,
+		up: 2_100_000,
+		maxDown: 1_000_000_000,
+		maxUp: 87_500_000,
+		history: {
+			down: Array.from({ length: 60 }, (_, i) => Math.round(2e7 + 1.8e7 * Math.sin(i / 7) ** 2)),
+			up: Array.from({ length: 60 }, (_, i) => Math.round(1.5e6 + 8e5 * Math.cos(i / 9) ** 2))
+		},
+		devices: {
+			online: 14,
+			known: 31,
+			wifi: 9,
+			names: ['Box TV', 'Console', 'NAS', 'PC bureau', 'Téléphone Alex', 'Téléphone Sam']
+		},
+		wifi: {
+			enabled: true,
+			bands: [
+				{ name: '2,4 GHz', active: true },
+				{ name: '5 GHz', active: true }
+			]
+		},
+		box: { model: 'Freebox', uptime: 1_036_800, temp: 52, fan: 1800 }
+	},
 	speed: {
 		hours: 24,
 		speedtest: {

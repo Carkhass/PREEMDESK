@@ -52,7 +52,7 @@ Priorités : **★★★** présent dans la plupart des homelabs, **★★** cou
 | Débit Internet | fait (`speed`) : latence mesurée par Preemdesk, test LibreSpeed fait par Preemdesk, ou Speedtest Tracker et MySpeed ; alertes. Reste : occupation du réseau local (UniFi, routeur) | UniFi, routeur | ★ |
 | Accès distant | pairs connectés, trafic | Tailscale, wg-easy | ★★ |
 | Reverse proxy | hôtes, certificats et expiration | Nginx Proxy Manager, Traefik (Caddy : déjà dans `flow`) | ★★ |
-| Box et routeur | débit WAN, clients, Wi-Fi, état de la ligne | Freebox OS, Livebox, OpenWrt, UniFi, OPNsense, pfSense | ★★ |
+| Box et routeur | fait pour la Freebox (`router`, carte BOX) : ligne, débit en direct, appareils, Wi-Fi, alerte de coupure, débit du lien Internet pour FLUX. Reste : Livebox, OpenWrt, UniFi, OPNsense, pfSense, par un adaptateur qui rend la même forme (`mapRouter`) | Freebox OS, Livebox, OpenWrt, UniFi, OPNsense, pfSense | ★★ |
 | Sécurité | IP bannies, tentatives de connexion | CrowdSec, Authentik, Authelia | ★ |
 
 ### Médias

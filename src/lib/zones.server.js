@@ -74,6 +74,10 @@ export function screenWidget(type, result, zone) {
 		}));
 		return { ...result, data: { cams, event: null } };
 	}
+	// La box : de l'extérieur, le nombre d'appareils connectés, jamais leurs noms.
+	if (type === 'router' && zone !== 'lan' && result?.data?.devices) {
+		return { ...result, data: { ...result.data, devices: { ...result.data.devices, names: [] } } };
+	}
 	if (type === 'terminal' && zone !== 'lan' && result?.data?.lines) {
 		return { ...result, data: { ...result.data, lines: screenLines(result.data.lines, zone) } };
 	}

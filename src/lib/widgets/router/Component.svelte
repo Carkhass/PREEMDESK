@@ -1,0 +1,294 @@
+<script>
+	import { formatUptime, sparkPoints } from '#lib/format.js';
+	import CardMenu from '#lib/ui/CardMenu.svelte';
+	import Panel from '#lib/ui/Panel.svelte';
+
+	/**
+	 * La box, en lecture seule : la ligne et son état, le débit en direct face à la capacité de
+	 * l'abonnement (avec ses dix dernières minutes), les appareils connectés, le Wi-Fi et la box.
+	 * @type {{
+	 *   data: any,
+	 *   status: 'ok' | 'warn' | 'down' | 'loading',
+	 *   tabs?: import('svelte').Snippet
+	 * }}
+	 */
+	let { data, status, tabs } = $props();
+
+	const uid = $props.id();
+	const whole = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
+	const decimal = new Intl.NumberFormat(undefined, {
+		minimumFractionDigits: 1,
+		maximumFractionDigits: 1
+	});
+	const MEDIA = /** @type {Record<string, string>} */ ({
+		ftth: 'FIBRE',
+		xdsl: 'ADSL / VDSL',
+		backup_4g: '4G'
+	});
+	const STATES = /** @type {Record<string, string>} */ ({
+		up: 'EN SERVICE',
+		going_up: 'CONNEXION…',
+		going_down: 'DÉCONNEXION…',
+		down: 'COUPÉE'
+	});
+	const tone = $derived(data?.state === 'up' ? 'ok' : data?.state === 'going_up' ? 'warn' : 'down');
+
+	/** En bits, comme les abonnements : kb/s, Mb/s, Gb/s. @param {number | null | undefined} bytes */
+	function bits(bytes) {
+		if (typeof bytes !== 'number' || !Number.isFinite(bytes)) return { value: '—', unit: '' };
+		const b = bytes * 8;
+		/** @param {number} n @param {boolean} round */
+		const shown = (n, round) => (round ? whole : decimal).format(n);
+		if (b >= 1e9) return { value: shown(b / 1e9, b >= 1e10), unit: 'Gb/s' };
+		if (b >= 1e6) return { value: shown(b / 1e6, b >= 1e8), unit: 'Mb/s' };
+		return { value: whole.format(b / 1e3), unit: 'kb/s' };
+	}
+
+	const rows = $derived(
+		data
+			? [
+					{
+						id: 'down',
+						arrow: '↓',
+						label: 'Reçu',
+						now: data.down,
+						max: data.maxDown,
+						curve: data.history?.down
+					},
+					{
+						id: 'up',
+						arrow: '↑',
+						label: 'Envoyé',
+						now: data.up,
+						max: data.maxUp,
+						curve: data.history?.up
+					}
+				]
+			: []
+	);
+	/** @param {number | null} now @param {number | null} max */
+	const share = (now, max) => (now !== null && max ? Math.min(100, (now / max) * 100) : 0);
+</script>
+
+<Panel tag="BOX" source={data?.source} {status} hasData={!!data} {tabs}>
+	{#if data}
+		<div class="box font-mono">
+			<p class="line m-0" data-tone={tone}>
+				<span class="dot" aria-hidden="true"></span>
+				<b>{MEDIA[data.media] ?? 'LIGNE'}</b>
+				<span>{STATES[data.state] ?? data.state}</span>
+			</p>
+
+			<ul class="rates m-0 list-none p-0">
+				{#each rows as row (row.id)}
+					{@const now = bits(row.now)}
+					{@const curve = row.curve ? sparkPoints(row.curve, 100) : null}
+					<li class="rate" data-dir={row.id}>
+						{#if curve?.line}
+							<svg
+								class="curve"
+								viewBox="0 0 100 100"
+								preserveAspectRatio="none"
+								aria-hidden="true"
+							>
+								<polygon points={curve.area} />
+								<polyline points={curve.line} />
+							</svg>
+						{/if}
+						<span class="text-label">{row.arrow} {row.label}</span>
+						<span class="value"><b>{now.value}</b><small>{now.unit}</small></span>
+						{#if row.max}
+							<span class="bar" aria-hidden="true"
+								><i style:width="{share(row.now, row.max)}%"></i></span
+							>
+							<small class="text-label">sur {bits(row.max).value} {bits(row.max).unit}</small>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+
+			<ul class="facts m-0 list-none p-0">
+				{#if data.devices}
+					<li>
+						{#snippet devices()}
+							<b>{data.devices.online}</b>
+							<span class="text-label"
+								>{data.devices.online > 1 ? 'appareils connectés' : 'appareil connecté'}{data
+									.devices.wifi !== null
+									? ` · ${data.devices.wifi} en Wi-Fi`
+									: ''}</span
+							>
+						{/snippet}
+						{#if data.devices.names?.length}
+							<CardMenu
+								id="{uid}-devices"
+								label="appareils"
+								title="{data.devices.online} appareils connectés : la liste"
+								trigger={devices}
+							>
+								<ul class="names m-0 list-none p-0 font-mono">
+									{#each data.devices.names as name, i (i)}<li>{name}</li>{/each}
+									{#if data.devices.online > data.devices.names.length}
+										<li class="text-label">
+											et {data.devices.online - data.devices.names.length} de plus
+										</li>
+									{/if}
+								</ul>
+							</CardMenu>
+						{:else}
+							{@render devices()}
+						{/if}
+					</li>
+				{/if}
+				{#if data.wifi}
+					<li>
+						<span class="text-label">Wi-Fi</span>
+						{#if !data.wifi.enabled}
+							<b class="off">COUPÉ</b>
+						{:else}
+							{#each data.wifi.bands as band (band.name)}
+								<span class="band" class:off={!band.active}>{band.name}</span>
+							{/each}
+						{/if}
+					</li>
+				{/if}
+				{#if data.box}
+					<li>
+						<span class="text-label">{data.box.model || 'Box'}</span>
+						{#if data.box.temp !== null}<b>{data.box.temp} °C</b>{/if}
+						{#if data.box.uptime !== null}
+							<span class="text-label">· allumée depuis {formatUptime(data.box.uptime)}</span>
+						{/if}
+					</li>
+				{/if}
+			</ul>
+		</div>
+	{/if}
+</Panel>
+
+<style>
+	.box {
+		display: flex;
+		flex-direction: column;
+		gap: 0.6rem;
+		font-size: 0.75rem;
+	}
+	.line {
+		--c: var(--color-green);
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		color: var(--c);
+		letter-spacing: 0.08em;
+	}
+	.line[data-tone='warn'] {
+		--c: var(--color-warn);
+	}
+	.line[data-tone='down'] {
+		--c: var(--color-red);
+	}
+	.line b {
+		font-size: 0.9rem;
+	}
+	.dot {
+		width: 0.55rem;
+		height: 0.55rem;
+		border-radius: 50%;
+		background: var(--c);
+		box-shadow: var(--no-glow, 0 0 calc(0.5rem * var(--glow)) var(--c));
+	}
+	.rates {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+		gap: 0.4rem;
+	}
+	.rate {
+		--c: var(--acc);
+		position: relative;
+		isolation: isolate;
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
+		min-width: 0;
+		padding: 0.35rem 0.5rem;
+		border-left: 2px solid var(--c);
+		background: rgb(0 0 0 / 0.35);
+	}
+	.rate[data-dir='up'] {
+		--c: var(--color-bright);
+	}
+	/* Les dix dernières minutes en filigrane, sous la valeur. */
+	.curve {
+		position: absolute;
+		inset: 35% 0 0 0;
+		z-index: -1;
+		width: 100%;
+		height: 65%;
+		opacity: 0.45;
+	}
+	.curve polygon {
+		fill: var(--c);
+		fill-opacity: 0.12;
+	}
+	.curve polyline {
+		fill: none;
+		stroke: var(--c);
+		stroke-width: 1.25;
+		vector-effect: non-scaling-stroke;
+	}
+	.value {
+		display: flex;
+		align-items: baseline;
+		gap: 0.25rem;
+		color: var(--c);
+	}
+	.value b {
+		font-size: 1.35rem;
+		font-weight: 600;
+		line-height: 1.1;
+	}
+	.bar {
+		height: 3px;
+		background: var(--color-line);
+	}
+	.bar i {
+		display: block;
+		height: 100%;
+		background: var(--c);
+	}
+	.facts {
+		display: flex;
+		flex-direction: column;
+		gap: 0.3rem;
+	}
+	.facts li,
+	.facts :global(.trigger) {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0 0.4rem;
+	}
+	.facts :global(.trigger:hover .text-label) {
+		color: var(--color-bright);
+		text-decoration: underline dotted;
+	}
+	.facts b {
+		color: var(--color-bright);
+		font-size: 0.95rem;
+	}
+	.band {
+		color: var(--color-green);
+	}
+	.off {
+		color: var(--color-label);
+		text-decoration: line-through;
+	}
+	.names {
+		max-height: 16rem;
+		min-width: 12rem;
+		padding: 0.2rem 0.4rem;
+		overflow-y: auto;
+		font-size: 0.72rem;
+		line-height: 1.6;
+	}
+</style>

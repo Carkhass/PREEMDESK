@@ -1,0 +1,134 @@
+/**
+ * La box, par l'API de Freebox OS, en lecture seule : la ligne, son débit en direct face à sa capacité,
+ * les appareils du réseau local, le Wi-Fi et la box elle-même. Ici, rien que des fonctions pures : la
+ * session et l'appairage vivent dans `freebox.server.js`.
+ */
+
+/** Combien de relevés gardent la courbe du débit : dix minutes à un relevé toutes les dix secondes. */
+export const RATE_POINTS = 60;
+
+/** Les bandes du Wi-Fi, dans leurs mots. */
+const BANDS = /** @type {Record<string, string>} */ ({
+	'2d4g': '2,4 GHz',
+	'5g': '5 GHz',
+	'6g': '6 GHz',
+	'60g': '60 GHz'
+});
+
+/** @param {unknown} value */
+const num = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
+
+/**
+ * La température la plus haute de la box : les anciennes la donnent par champ (`temp_cpum`…), les
+ * récentes dans une liste de capteurs.
+ * @param {any} system
+ */
+function hottest(system) {
+	const listed = Array.isArray(system?.sensors)
+		? system.sensors
+				.filter((/** @type {any} */ s) => String(s?.id ?? '').startsWith('temp'))
+				.map((/** @type {any} */ s) => num(s?.value))
+		: [];
+	const named = ['temp_cpum', 'temp_cpub', 'temp_sw', 'temp_t1', 'temp_t2'].map((key) =>
+		num(system?.[key])
+	);
+	const all = [...listed, ...named].filter((t) => t !== null);
+	return all.length ? Math.max(.../** @type {number[]} */ (all)) : null;
+}
+
+/** @param {any} system */
+function fanOf(system) {
+	const listed = Array.isArray(system?.fans)
+		? system.fans.map((/** @type {any} */ f) => num(f?.value))
+		: [];
+	const all = [...listed, num(system?.fan_rpm)].filter((rpm) => rpm !== null);
+	return all.length ? Math.max(.../** @type {number[]} */ (all)) : null;
+}
+
+/**
+ * Ce que la carte BOX affiche, à partir des réponses de Freebox OS. Les débits sont en octets par seconde,
+ * comme le reste de Preemdesk (la box donne la capacité de la ligne en bits).
+ * @param {{ connection: any, hosts?: any[] | null, system?: any, wifi?: { config: any, aps: any[] } | null }} replies
+ */
+export function mapRouter({ connection, hosts, system, wifi }) {
+	const known = Array.isArray(hosts) ? hosts.filter(Boolean) : null;
+	const online = known?.filter((h) => h?.active || h?.reachable) ?? null;
+	const kind = (/** @type {any} */ h) => h?.access_point?.connectivity_type;
+	const maxDown = num(connection?.bandwidth_down);
+	const maxUp = num(connection?.bandwidth_up);
+	return {
+		state: String(connection?.state ?? 'down'),
+		media: connection?.media ? String(connection.media) : null,
+		down: num(connection?.rate_down),
+		up: num(connection?.rate_up),
+		maxDown: maxDown === null ? null : maxDown / 8,
+		maxUp: maxUp === null ? null : maxUp / 8,
+		devices: online
+			? {
+					online: online.length,
+					known: /** @type {any[]} */ (known).length,
+					wifi: online.some((h) => kind(h))
+						? online.filter((h) => kind(h) === 'wifi').length
+						: null,
+					// Les noms, pour la liste au clic : ceux du réseau local, jamais envoyés hors de lui (zones).
+					names: online
+						.map((h) => String(h?.primary_name || h?.vendor_name || h?.id || ''))
+						.filter(Boolean)
+						.sort((a, b) => a.localeCompare(b))
+						.slice(0, 100)
+				}
+			: null,
+		wifi: wifi
+			? {
+					enabled: wifi.config?.enabled !== false,
+					bands: (wifi.aps ?? []).map((ap) => ({
+						name: BANDS[ap?.config?.band] ?? String(ap?.name ?? ''),
+						active: ap?.status?.state === 'active'
+					}))
+				}
+			: null,
+		box: system
+			? {
+					model: String(system.model_info?.pretty_name ?? system.board_name ?? ''),
+					uptime: num(system.uptime_val),
+					temp: hottest(system),
+					fan: fanOf(system)
+				}
+			: null
+	};
+}
+
+/**
+ * Les alertes de la box : une ligne coupée est critique, une reconnexion en cours un avertissement. Une
+ * box injoignable, elle, passe par l'alerte commune d'une source tombée.
+ * @param {{ state: string } | null | undefined} router
+ * @param {string} name Le nom de la box dans le titre.
+ * @returns {{ id: string, title: string, meta: string, severity: 'critical' | 'warning' }[]}
+ */
+export function routerAlerts(router, name = 'Box') {
+	if (!router || router.state === 'up') return [];
+	const going = router.state === 'going_up';
+	return [
+		{
+			id: 'router:line',
+			title: going
+				? `${name} : connexion Internet en cours de rétablissement`
+				: `${name} : connexion Internet coupée`,
+			meta: router.state,
+			severity: going ? 'warning' : 'critical'
+		}
+	];
+}
+
+/**
+ * Ajoute un relevé aux courbes du débit, sans dépasser `RATE_POINTS`.
+ * @param {{ down: (number | null)[], up: (number | null)[] }} history
+ * @param {number | null} down
+ * @param {number | null} up
+ */
+export function pushRates(history, down, up) {
+	return {
+		down: [...history.down, down].slice(-RATE_POINTS),
+		up: [...history.up, up].slice(-RATE_POINTS)
+	};
+}

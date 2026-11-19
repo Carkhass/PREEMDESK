@@ -23,7 +23,8 @@ export const WIDGET_TYPES = [
 	'weather',
 	'links',
 	'speed',
-	'home'
+	'home',
+	'router'
 ];
 
 /** Hauteur minimale de chaque carte, en cases de la grille : pas de micro-cartes. */
@@ -52,7 +53,8 @@ export const MIN_HEIGHTS = {
 	weather: 6,
 	links: 5,
 	speed: 6,
-	home: 6
+	home: 6,
+	router: 7
 };
 export const MAX_HEIGHT = 40;
 
@@ -72,7 +74,8 @@ export const TAB_TYPES = [
 	'weather',
 	'links',
 	'speed',
-	'home'
+	'home',
+	'router'
 ];
 
 /** @type {Record<string, string>} */
@@ -91,7 +94,8 @@ export const TAB_LABELS = {
 	weather: 'MÉTÉO',
 	links: 'LIENS',
 	speed: 'DÉBIT',
-	home: 'MAISON'
+	home: 'MAISON',
+	router: 'BOX'
 };
 
 export const DEFAULT_TABS = ['traffic', 'flow', 'releases'];

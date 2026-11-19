@@ -15,6 +15,13 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Sorties au mois.** La carte SORTIES passe de 14 J à MOIS par le menu à côté de son étiquette (choix gardé par le
   navigateur) : un calendrier avec un point par sortie, de la couleur de son genre ; un clic sur un jour liste ses
   sorties dessous. ‹ et › vont du mois dernier aux deux mois suivants.
+- **Box.** Une source `freebox` et sa carte BOX : la ligne (fibre ou ADSL, en service ou coupée), le débit reçu et
+  envoyé en direct face à la capacité de l'abonnement, avec ses dix dernières minutes, les appareils connectés (liste
+  au clic), le Wi-Fi par bande, la température de la box. Dans les réglages, APPAIRER demande l'accès à la box : on
+  le valide d'un ✓ sur l'écran de la Freebox, puis ENREGISTRER ; le jeton va dans `.env` sans passer par le
+  navigateur. Retire ensuite tous ses droits à l'app dans Freebox OS (Paramètres › Gestion des accès ›
+  Applications) : lire n'en demande aucun. Ligne coupée : alerte critique. Pour la carte FLUX, `router.down` et
+  `router.up` donnent le débit réel du lien Internet.
 - **Maison.** Une source `homeassistant` et sa carte MAISON : sans rien régler, le résumé de toute la maison (lumières
   allumées, portes et fenêtres ouvertes, capteurs de mouvement actifs, présents) ; un clic sur une ligne en donne la
   liste. ENTITÉS ▾, à côté du titre, choisit les entités à suivre (recherche, une case par entité) et l'écrit dans
