@@ -1,11 +1,51 @@
 <script>
-	import { runtimeLabel } from '#lib/providers/nut.js';
+	import { UPS_RANGES, runtimeLabel } from '#lib/providers/nut.js';
+	import CardMenu from '#lib/ui/CardMenu.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import { onMount } from 'svelte';
 	import Arc from './Arc.svelte';
 
-	/** @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading' }} */
-	let { data, status } = $props();
+	/**
+	 * @type {{
+	 *   data: any,
+	 *   status: 'ok' | 'warn' | 'down' | 'loading',
+	 *   options?: { range?: number },
+	 *   onrange?: (range: number | null) => Promise<string>
+	 * }}
+	 */
+	let { data, status, options = {}, onrange } = $props();
+
+	const uid = $props.id();
+	/** La durée de la courbe, en heures : celle de la carte, 1 h sinon. */
+	const range = $derived(UPS_RANGES.includes(options.range ?? 1) ? (options.range ?? 1) : 1);
+	/** @type {Record<number, { label: string, axis: string, words: string }>} */
+	const RANGE_LABELS = {
+		1: { label: '1 H', axis: '−1 h', words: 'de la dernière heure' },
+		6: { label: '6 H', axis: '−6 h', words: 'des 6 dernières heures' },
+		24: { label: '24 H', axis: '−24 h', words: 'des dernières 24 h' },
+		168: { label: '7 J', axis: '−7 j', words: 'des 7 derniers jours' },
+		720: { label: '30 J', axis: '−30 j', words: 'des 30 derniers jours' },
+		8760: { label: '1 AN', axis: '−1 an', words: 'de la dernière année' }
+	};
+	let rangeProblem = $state('');
+	/**
+	 * Le menu se ferme au choix, comme la durée de Ressources ; un refus d'écrire s'y affiche.
+	 * @param {MouseEvent} event
+	 * @param {number} value
+	 */
+	async function chooseRange(event, value) {
+		const menu = /** @type {HTMLElement} */ (event.currentTarget).closest('[popover]');
+		if (!onrange || value === range) return /** @type {HTMLElement} */ (menu)?.hidePopover();
+		rangeProblem = (await onrange(value === 1 ? null : value)) ?? '';
+		if (!rangeProblem) /** @type {HTMLElement} */ (menu)?.hidePopover();
+	}
+	/** Depuis quand l'onduleur est relevé, en mots : « 12 min », « 3 h », « 5 j ». @param {number} seconds */
+	const ageOf = (seconds) =>
+		seconds < 3600
+			? `${Math.max(1, Math.round(seconds / 60))} min`
+			: seconds < 86400
+				? `${Math.round(seconds / 3600)} h`
+				: `${Math.round(seconds / 86400)} j`;
 
 	/** Dix éléments de batterie : assez pour lire la charge d'un coup d'œil. */
 	const CELLS = 10;
@@ -95,7 +135,7 @@
 	 */
 	function trendOf(ups) {
 		/** @type {(number | null)[]} */
-		const values = ups.history.power;
+		const values = ups.ranges?.[range] ?? ups.history.power;
 		const first = values.findIndex((value) => value !== null);
 		const known = /** @type {number[]} */ (values.filter((value) => value !== null));
 		if (known.length < 2) return null;
@@ -116,9 +156,9 @@
 		return {
 			points,
 			area: `${startX.toFixed(2)},100 ${points} ${PLOT.width},100`,
-			// La part de l'heure d'avant le premier relevé, en % de la largeur.
+			// La part de la durée d'avant le premier relevé, en % de la largeur.
 			gap: (startX / PLOT.width) * 100,
-			minutes: values.length - first,
+			age: ups.since ? ageOf(Date.now() / 1000 - ups.since) : `${values.length - first} min`,
 			min: Math.round(min),
 			max: Math.round(max),
 			unit: ups.trendUnit === 'W' ? 'W' : '%'
@@ -126,7 +166,32 @@
 	}
 </script>
 
-<Panel tag="ONDULEUR" source={data?.source} {status} hasData={!!data}>
+{#snippet durations()}
+	<CardMenu
+		id="{uid}-range"
+		label={RANGE_LABELS[range].label}
+		title="Durée de la courbe : {RANGE_LABELS[range].label}"
+		onopen={() => (rangeProblem = '')}
+	>
+		{#each UPS_RANGES as value (value)}
+			<button
+				type="button"
+				class="cw-card-action text-left"
+				aria-pressed={value === range}
+				onclick={(event) => chooseRange(event, value)}>{RANGE_LABELS[value].label}</button
+			>
+		{/each}
+		{#if rangeProblem}<p class="problem m-0 font-mono text-micro">{rangeProblem}</p>{/if}
+	</CardMenu>
+{/snippet}
+
+<Panel
+	tag="ONDULEUR"
+	source={data?.source}
+	{status}
+	hasData={!!data}
+	tagAction={onrange && upses.some((ups) => ups.ranges) ? durations : undefined}
+>
 	{#snippet aside()}
 		{#if worst}
 			{@const state = STATES[worst.state]}
@@ -227,16 +292,17 @@
 					</dl>
 
 					{#if trend}
-						<!-- La consommation minute par minute sur l'heure : elle prend toute la hauteur qui reste. -->
+						<!-- La consommation sur la durée choisie : elle prend toute la hauteur qui reste. -->
 						<figure
 							class="trend font-mono"
 							data-stretch
-							aria-label="Consommation de la dernière heure : de {trend.min} à {trend.max} {trend.unit}"
+							aria-label="Consommation {RANGE_LABELS[range]
+								.words} : de {trend.min} à {trend.max} {trend.unit}"
 						>
 							<div class="plot">
 								{#if trend.gap > 0}
 									<div class="pending" style="width:{trend.gap}%">
-										{#if trend.gap > 30}<span>relevé depuis {trend.minutes} min</span>{/if}
+										{#if trend.gap > 30}<span>relevé depuis {trend.age}</span>{/if}
 									</div>
 								{/if}
 								<svg viewBox="0 0 {PLOT.width} 100" preserveAspectRatio="none" aria-hidden="true">
@@ -247,7 +313,7 @@
 								<span class="tick bottom">{trend.min}</span>
 							</div>
 							<figcaption class="axis">
-								<span>−1 h</span><span>maintenant</span>
+								<span>{RANGE_LABELS[range].axis}</span><span>maintenant</span>
 							</figcaption>
 						</figure>
 					{:else}
@@ -521,5 +587,10 @@
 		.big {
 			font-size: 1.25rem;
 		}
+	}
+	.problem {
+		max-width: 14rem;
+		padding: 0.3rem 0.5rem;
+		color: var(--color-red);
 	}
 </style>

@@ -339,7 +339,17 @@ function historyTargets() {
 		measures: LATENCY_MEASURES,
 		sample: () => measureLatency(target)
 	}));
-	return [...machines, ...latency];
+	// Chaque onduleur, page fermée aussi : sa lecture tient elle-même son historique, rien à ajouter ici.
+	const upses = sources()
+		.instances.filter((item) => item.kind === 'nut')
+		.map(({ name }) => ({
+			id: `nut-${name}`,
+			sample: async () => {
+				await sourcesFor([name]).sources.ups?.();
+				return null;
+			}
+		}));
+	return [...machines, ...latency, ...upses];
 }
 
 /**

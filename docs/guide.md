@@ -106,6 +106,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   gauche à droite ; le bord gauche d'un bloc s'aimante au bord gauche des cartes, son bord droit à leur bord droit :
   la barre des desks se cale pile sur la carte en dessous. Collée contre les desks, la recherche et ses boutons
   rejoignent leur chaîne : `>_` prend un biseau et s'emboîte sous le `+`.
+- **Historique de l'onduleur.** Sa consommation est gardée par Preemdesk, relevée en fond même page fermée, jusqu'à
+  un an : « 1 H ▾ », à côté du titre de la carte, choisit la durée de la courbe (1 h, 6 h, 24 h, 7 j, 30 j, 1 an).
 - **Règles et cadenas du mode édition.** Une règle sur chaque bord du plateau compte les cases depuis le milieu (0) :
   de quoi aligner ou centrer des cartes. Le cadenas, à côté du X d'une carte (ou L sur sa poignée), fige sa place et sa
   taille : on ne la déplace plus, et agrandir ou déposer une voisine ne la pousse pas.

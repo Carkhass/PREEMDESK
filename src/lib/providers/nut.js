@@ -183,3 +183,6 @@ export function upsAlerts(upses, severity) {
 		return alerts;
 	});
 }
+
+/** Les durées de la courbe d'un onduleur, en heures : de l'heure à l'année, comme la carte Ressources. */
+export const UPS_RANGES = [1, 6, 24, 168, 720, 8760];

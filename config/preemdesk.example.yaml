@@ -118,6 +118,8 @@ providers:
   # Onduleur par NUT (Synology, QNAP, TrueNAS, OPNsense, paquet nut de Debian ou Proxmox) : hôte ou hôte:port,
   # 3493 par défaut, sans identifiant. `ups` : son nom (upsc -l) ; absent, tous ceux du serveur. Voir docs/sondes.md.
   # nut: { host: 192.168.1.10, ups: eaton }
+  # La conso de chaque onduleur est gardée dans /data/history, jusqu'à un an ; sur la carte, options: { range: 168 }
+  # (heures : 1, 6, 24, 168, 720, 8760) choisit la durée de sa courbe, que son menu « 1 H ▾ » écrit aussi.
   # Débit lu dans un outil de test déjà installé (carte DÉBIT), si `speedtest:` n'est pas là : Speedtest Tracker par
   # un jeton en lecture seule (droit « Read Results », /admin/api-tokens), ou MySpeed (mot de passe s'il en demande un).
   # speedtest-tracker: { url: http://192.168.1.20:8080, key: "${SPEEDTEST_TRACKER_TOKEN}" }

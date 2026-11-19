@@ -134,6 +134,26 @@ test('la cadence des images d’une carte Caméras s’écrit, et se retire', ()
 	assert.equal(check(7), false);
 });
 
+test('la durée de la courbe d’une carte Onduleur s’écrit, et 1 h ne s’écrit pas', () => {
+	const text = [
+		'layouts:',
+		'  desktop:',
+		'    plateau: { cols: 60, rows: 40 }',
+		'    widgets:',
+		'      - { type: ups, x: 0, y: 0, w: 18, h: 9 }',
+		''
+	].join('\n');
+	const edit = { desk: 'main', layout: /** @type {const} */ ('desktop'), index: 0 };
+	const year = applyEdits(text, { cardRange: { ...edit, range: 8760 } });
+	assert.match(year, /options: \{ range: 8760 \}/);
+	const back = applyEdits(year, { cardRange: { ...edit, range: null } });
+	assert.doesNotMatch(back, /options/);
+	const check = (/** @type {unknown} */ range) =>
+		v.safeParse(EditsSchema, { revision: 1, cardRange: { ...edit, range } }).success;
+	assert.equal(check(168), true);
+	assert.equal(check(48), false);
+});
+
 test('le choix des caméras d’une carte s’écrit, sans doubler celles d’une autre', () => {
 	const text = [
 		'layouts:',

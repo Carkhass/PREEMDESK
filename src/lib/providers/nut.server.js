@@ -1,6 +1,6 @@
 import net from 'node:net';
-import { keptHistory } from './sensors.js';
-import { mapUps, parseNutAddress, parseUpsList, parseUpsVars } from './nut.js';
+import { archiveOf } from '#lib/history/recorder.server.js';
+import { UPS_RANGES, mapUps, parseNutAddress, parseUpsList, parseUpsVars } from './nut.js';
 
 const TIMEOUT_MS = 4000;
 /** Au-delà, un serveur bavard ou piégé ne remplit pas la mémoire. */
@@ -81,22 +81,42 @@ export async function readNut(address, only) {
 	});
 }
 
+/** Les mesures gardées pour un onduleur. */
+const UPS_MEASURES = ['power', 'charge'];
+
 /**
- * La source d'une carte Onduleur. Une heure de consommation et de batterie par onduleur, gardée sur le serveur.
+ * L'historique d'un onduleur, dans `/data/history` comme ceux de la carte Ressources : à la minute sur
+ * 24 h, à la demi-heure sur un mois, par 6 h sur un an ; il survit à un redémarrage.
+ * @param {string} host
+ * @param {string} name
+ */
+const upsArchive = (host, name) =>
+	archiveOf(`ups_${host}_${name}`.replace(/[^A-Za-z0-9_.-]/g, '_'), UPS_MEASURES);
+
+/**
+ * La source d'une carte Onduleur. Chaque lecture compte dans l'historique de l'onduleur ; la carte reçoit
+ * la courbe de chaque durée (`UPS_RANGES`) et en montre une, celle de son menu.
  * @param {{ host: string, ups?: string }} config
  */
 export function createNut(config) {
 	return async () => {
 		const upses = await readNut(config.host, config.ups);
-		const now = Date.now();
+		const now = Math.floor(Date.now() / 1000);
 		return {
 			ups: upses.map(({ name, vars }) => {
 				const current = mapUps(name, vars);
-				const series = keptHistory(`nut:${config.host}:${name}`).record(now, {
-					power: current.power ?? current.load,
-					charge: current.charge
-				});
-				return mapUps(name, vars, { power: series.power, charge: series.charge });
+				const archive = upsArchive(config.host, name);
+				archive.add(now, { power: current.power ?? current.load, charge: current.charge });
+				const ranges = Object.fromEntries(
+					UPS_RANGES.map((hours) => [hours, archive.series(hours, now).power])
+				);
+				const hour = archive.series(1, now);
+				return {
+					...mapUps(name, vars, { power: hour.power, charge: hour.charge }),
+					ranges,
+					// Depuis quand l'onduleur est relevé, en secondes : avant, la courbe est vide.
+					since: archive.since()
+				};
 			})
 		};
 	};

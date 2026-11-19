@@ -238,6 +238,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.widgets.*.tabs': "Carte à onglets : les cartes qu'elle contient, dans l'ordre.",
 	'layout.widgets.*.refresh': 'Rafraîchissement de la carte, en secondes.',
 	'layout.widgets.*.options': 'Réglages propres au type de carte.',
+	'layout.widgets.*.options.range':
+		'Onduleur : durée de la courbe de consommation, en heures : 1, 6, 24, 168 (7 j), 720 (30 j) ou 8760 (1 an). Absent : 1 h. Se choisit depuis la carte (1 H ▾).',
 	'layout.widgets.*.sources':
 		'Les sources que lit la carte, par leur nom sous providers. Absent : la première de chaque service. Une carte nœud, invités ou stockage lit un seul hyperviseur ou NAS (Proxmox ou Unraid : sources: [unraid]) ; deux cartes du même type peuvent lire deux sources différentes, jamais la même (Hyperviseur, Invités, Stockage, Caméras, Téléchargements, Onduleur ; les cartes qui réunissent leurs sources n’ont qu’une place par desk). Hors du mode édition, le nom de la source dans le titre de la carte ouvre la liste des sources possibles et écrit ce choix ici.',
 	'layout.widgets.*.options.file':

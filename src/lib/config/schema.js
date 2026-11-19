@@ -1,3 +1,4 @@
+import { UPS_RANGES } from '#lib/providers/nut.js';
 import { MAX_DONE_COUNT, SOURCE_NAME } from '#lib/config/instances.js';
 import { LENSES, LINK_KINDS, NODE_KINDS } from '#lib/providers/graph.js';
 import * as v from 'valibot';
@@ -653,6 +654,16 @@ export const EditsSchema = v.object({
 			layout: v.picklist(['desktop', 'wide']),
 			index: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(40)),
 			every: v.nullable(v.picklist(CAMERA_EVERY)),
+			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
+		})
+	),
+	// La durée de la courbe d'une carte Onduleur, choisie dans son menu ; null revient à 1 h.
+	cardRange: v.optional(
+		v.object({
+			desk: DeskId,
+			layout: v.picklist(['desktop', 'wide']),
+			index: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(40)),
+			range: v.nullable(v.picklist(UPS_RANGES)),
 			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
 		})
 	),

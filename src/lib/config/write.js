@@ -26,6 +26,7 @@ import { keepFormat } from './keep-format.js';
  *   cardSources?: CardSourcesEdit,
  *   cardCams?: CardCamsEdit,
  *   cardEvery?: CardEveryEdit,
+ *   cardRange?: CardRangeEdit,
  *   cardMachines?: CardMachinesEdit,
  *   cardEntities?: CardEntitiesEdit,
  *   cardAlerts?: CardAlertsEdit,
@@ -36,6 +37,7 @@ import { keepFormat } from './keep-format.js';
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, type: string, sources: string[], screen?: number }} CardSourcesEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, cams: string[], screen?: number }} CardCamsEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, every: number | null, screen?: number }} CardEveryEdit
+ * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, range: number | null, screen?: number }} CardRangeEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, machines: string[], screen?: number }} CardMachinesEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, entities: string[], screen?: number }} CardEntitiesEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, alerts: Record<string, false | null | { above?: number, below?: number, open?: number, severity?: 'critical' | 'warning' }>, screen?: number }} CardAlertsEdit
@@ -259,6 +261,23 @@ function writeCardEvery(doc, { desk, layout, index, every, screen }) {
 		else card.set('options', doc.createNode({ every }, { flow: true }));
 	} else if (isMap(options)) {
 		options.delete('every');
+		if (!options.items.length) card.delete('options');
+	}
+}
+
+/**
+ * La durée de la courbe d'une carte Onduleur, en heures ; `null` la ramène à 1 h, sans rien écrire.
+ * @param {import('yaml').Document} doc
+ * @param {CardRangeEdit} edit
+ */
+function writeCardRange(doc, { desk, layout, index, range, screen }) {
+	const { card } = findCard(doc, { desk, layout, index, type: 'ups', screen });
+	const options = card.get('options', true);
+	if (range !== null && range !== 1) {
+		if (isMap(options)) options.set('range', range);
+		else card.set('options', doc.createNode({ range }, { flow: true }));
+	} else if (isMap(options)) {
+		options.delete('range');
 		if (!options.items.length) card.delete('options');
 	}
 }
@@ -494,6 +513,7 @@ export function applyEdits(text, edits) {
 	if (edits.cardSources) writeCardSources(doc, edits.cardSources);
 	if (edits.cardCams) writeCardCams(doc, edits.cardCams);
 	if (edits.cardEvery) writeCardEvery(doc, edits.cardEvery);
+	if (edits.cardRange) writeCardRange(doc, edits.cardRange);
 	if (edits.cardMachines) writeCardMachines(doc, edits.cardMachines);
 	if (edits.cardEntities) writeCardEntities(doc, edits.cardEntities);
 	if (edits.cardAlerts) writeCardAlerts(doc, edits.cardAlerts);

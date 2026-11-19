@@ -13,9 +13,10 @@ const SAMPLE_MS = 30000;
 const SAVE_EVERY = 10;
 
 /**
- * @typedef {{ id: string, measures?: string[], sample: () => Promise<Record<string, number | null>> }} Target
+ * @typedef {{ id: string, measures?: string[], sample: () => Promise<Record<string, number | null> | null> }} Target
  * Une cible à relever : son identifiant (celui de la carte Ressources pour une machine), ses mesures
- * (cpu et ram par défaut) et sa lecture.
+ * (cpu et ram par défaut) et sa lecture. Une lecture qui rend `null` n'ajoute rien : l'onduleur tient
+ * son historique lui-même, sa cible ne sert qu'à le lire page fermée.
  */
 
 /**
