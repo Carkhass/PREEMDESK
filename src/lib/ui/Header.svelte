@@ -96,6 +96,10 @@
 	 * @type {Record<(typeof BLOCKS)[number], number> | null}
 	 */
 	let margins = $state(null);
+	/** La recherche collée aux desks : les deux chaînes n'en font qu'une. */
+	let joined = $state(false);
+	/** Le chevauchement de deux maillons d'une chaîne (`cw-chain-item`, `margin-left`). */
+	const CHAIN_OVERLAP_REM = 0.28;
 
 	/** @param {(typeof BLOCKS)[number]} block */
 	const elementOf = (block) =>
@@ -202,13 +206,20 @@
 		}
 		const lefts = arrange(wantedOf(m), m);
 		const { widths, space } = m;
+		const tools = lefts[2] - (lefts[1] + widths[1] + space(2));
+		// Collée aux desks (et sans badge de démo entre eux), la recherche rejoint leur chaîne : l'écart
+		// de l'en-tête disparaît et `>_` s'emboîte sous le `+`, du même biseau que deux onglets. L'horloge
+		// rattrape ce recul pour ne pas bouger.
+		joined = !demoBox && tools < 1;
+		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+		const overlap = joined ? space(2) + CHAIN_OVERLAP_REM * rem : 0;
 		// Sans arrondi : arrondies au pixel, les marges s'ajoutaient d'un bloc à l'autre et décalaient un bloc
 		// aligné sur une carte.
 		margins = {
 			logo: lefts[0],
 			desks: lefts[1] - (lefts[0] + widths[0] + space(1)),
-			tools: lefts[2] - (lefts[1] + widths[1] + space(2)),
-			clock: lefts[3] - (lefts[2] + widths[2] + space(3))
+			tools: tools - overlap,
+			clock: lefts[3] - (lefts[2] + widths[2] + space(3)) + overlap
 		};
 	}
 
@@ -645,6 +656,7 @@
 		class="chain-slot tools-slot head-block"
 		class:moving={moving === 'tools'}
 		class:placed={!!margins}
+		class:joined
 		bind:this={toolsSlot}
 		style={marginOf('tools')}
 		{...blockProps('tools')}
@@ -1031,6 +1043,12 @@
 	}
 	.actions > :first-child {
 		margin-left: -0.28rem;
+		padding-left: 1.05rem;
+		clip-path: polygon(0.5rem 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%);
+	}
+	/* Collée aux desks, la recherche est un maillon de plus, biseautée à gauche ; son chevauchement est
+	   déjà dans la marge du bloc. */
+	.joined .search {
 		padding-left: 1.05rem;
 		clip-path: polygon(0.5rem 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%);
 	}

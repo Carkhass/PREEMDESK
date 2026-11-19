@@ -166,7 +166,8 @@ plein mouvement, rien ne saute. Une place impossible garde l'aperçu précédent
 
 En édition, l'en-tête devient quatre blocs, dans cet ordre : le logo, les desks, la recherche avec les réglages, l'horloge.
 Chacun se tire de gauche à droite comme une carte, encadré en pointillé ; ses bords s'aimantent à 12 px près aux bords de
-l'en-tête, du plateau et de ses cartes : un bloc s'aligne sur la carte posée sous lui. Le logo emmène les desks collés à lui, l'horloge la recherche collée à elle ; tirés seuls,
+l'en-tête, du plateau et de ses cartes : un bloc s'aligne sur la carte posée sous lui. Collée contre les desks (sans badge de démo entre eux), la recherche
+rejoint leur chaîne : l'écart disparaît, `>_` prend le biseau d'un onglet, l'horloge ne bouge pas. Le logo emmène les desks collés à lui, l'horloge la recherche collée à elle ; tirés seuls,
 les desks ou la recherche se détachent. Les autres blocs sont poussés au contact, jusqu'aux bords ; aucun n'en recouvre un
 autre. Les places s'écrivent en fractions de la largeur (`layouts.header`). Sans place réglée, les desks suivent le logo, et la recherche suit
 l'horloge. Pendant le réglage, seuls les desks restent cliquables : la recherche et les boutons sont inertes, et le texte ne se

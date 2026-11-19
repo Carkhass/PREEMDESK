@@ -16,11 +16,14 @@
 	 *   taken: string[],
 	 *   groups: { group: string, items: Record<string, any>[] }[],
 	 *   revision: number,
+	 *   states?: Map<string, { secrets: Record<string, { set: boolean, env: string | null, locked: boolean }> }>,
 	 *   preset?: { kind: string, href?: string, name?: string } | null,
 	 *   onclose: () => void
 	 * }}
+	 * `states` : ce que le serveur sait des clés de chaque service, dont celles qu'impose l'environnement
+	 * du conteneur. Leur champ se grise, rien à saisir.
 	 */
-	let { taken, groups, revision, preset = null, onclose } = $props();
+	let { taken, groups, revision, states, preset = null, onclose } = $props();
 
 	/** Les sources qui n'ont pas d'interface à ouvrir : pas de tuile par défaut. */
 	const NO_TILE = ['sensors', 'caddy', 'cloudflare'];
@@ -223,7 +226,7 @@
 			</label>
 		{/if}
 
-		<SourceFields {source} stored={undefined} bind:form={conn} {errors} />
+		<SourceFields {source} stored={states?.get(name)} bind:form={conn} {errors} />
 
 		<label class="check">
 			<input type="checkbox" bind:checked={withTile} />

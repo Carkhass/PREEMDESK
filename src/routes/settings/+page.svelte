@@ -282,6 +282,7 @@
 									.map((state) => state.id)}
 								groups={services}
 								revision={data.revision}
+								states={sourceStates}
 								{preset}
 								onclose={() => ((opened = null), (preset = null))}
 							/>
