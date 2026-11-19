@@ -24,7 +24,7 @@
 	 *   editing?: boolean,
 	 *   nav?: import('svelte').Snippet,
 	 *   places?: Partial<Record<'logo' | 'desks' | 'tools' | 'clock', number | null>> | null,
-	 *   snapLines?: () => number[],
+	 *   snapLines?: () => { starts: number[], ends: number[] },
 	 *   onplace?: (block: 'logo' | 'desks' | 'tools' | 'clock', value: number | null) => void,
 	 *   editAnywhere?: boolean,
 	 *   low?: boolean,
@@ -52,7 +52,7 @@
 		nav,
 		places = null,
 		outside = false,
-		snapLines = () => [],
+		snapLines = () => ({ starts: [], ends: [] }),
 		onplace,
 		editAnywhere = false,
 		low = false,
@@ -108,15 +108,23 @@
 					: clockBox;
 
 	/**
+	 * Une largeur sans arrondi au pixel : `offsetWidth` en est un, et décalait d'un pixel un bloc aligné
+	 * sur une carte.
+	 * @param {HTMLElement} element
+	 */
+	const exactWidth = (element) =>
+		parseFloat(getComputedStyle(element).width) || element.offsetWidth;
+
+	/**
 	 * Ce qu'il faut pour placer les blocs : la largeur de l'en-tête, celle de chaque bloc, l'écart qui
 	 * les sépare, et la place où chacun se range de lui-même.
 	 */
 	function measure() {
 		const elements = BLOCKS.map(elementOf);
 		if (!head || !wideScreen || elements.some((element) => !element)) return null;
-		const width = head.offsetWidth;
+		const width = exactWidth(head);
 		const gap = parseFloat(getComputedStyle(head).columnGap) || 0;
-		const widths = elements.map((element) => /** @type {HTMLElement} */ (element).offsetWidth);
+		const widths = elements.map((element) => exactWidth(/** @type {HTMLElement} */ (element)));
 		// Le badge de démonstration se tient entre les desks et la recherche.
 		const demo = demoBox ? demoBox.offsetWidth + gap : 0;
 		/** L'écart avant le bloc `i`. @param {number} i */
@@ -194,11 +202,13 @@
 		}
 		const lefts = arrange(wantedOf(m), m);
 		const { widths, space } = m;
+		// Sans arrondi : arrondies au pixel, les marges s'ajoutaient d'un bloc à l'autre et décalaient un bloc
+		// aligné sur une carte.
 		margins = {
-			logo: Math.round(lefts[0]),
-			desks: Math.round(lefts[1] - (lefts[0] + widths[0] + space(1))),
-			tools: Math.round(lefts[2] - (lefts[1] + widths[1] + space(2))),
-			clock: Math.round(lefts[3] - (lefts[2] + widths[2] + space(3)))
+			logo: lefts[0],
+			desks: lefts[1] - (lefts[0] + widths[0] + space(1)),
+			tools: lefts[2] - (lefts[1] + widths[1] + space(2)),
+			clock: lefts[3] - (lefts[2] + widths[2] + space(3))
 		};
 	}
 
@@ -226,31 +236,41 @@
 		};
 	});
 
-	/** Où un bloc s'aimante, en pixels depuis le bord gauche de l'en-tête : ses bords, et les repères. */
+	/**
+	 * Où un bloc s'aimante, en pixels depuis le bord gauche de l'en-tête : son bord gauche aux bords gauches
+	 * (de l'en-tête, du plateau, des cartes), son bord droit aux bords droits. Un bloc s'aligne ainsi sur
+	 * la carte posée sous lui, sans se coller par erreur au bord de sa voisine, à un écart de là.
+	 */
 	function snapsInHead() {
-		if (!head) return [];
+		if (!head) return { starts: [], ends: [] };
 		const box = head.getBoundingClientRect();
-		const scale = box.width / head.offsetWidth || 1;
-		return [0, head.offsetWidth, ...snapLines().map((x) => (x - box.left) / scale)];
+		const scale = box.width / exactWidth(head) || 1;
+		const lines = snapLines();
+		const inHead = (/** @type {number} */ x) => (x - box.left) / scale;
+		return {
+			starts: [0, ...lines.starts.map(inHead)],
+			ends: [exactWidth(head), ...lines.ends.map(inHead)]
+		};
 	}
 
 	/**
-	 * Le bord gauche ou droit d'un bloc qui tombe près d'un repère s'y colle.
+	 * Le bord gauche ou droit d'un bloc qui tombe près d'une ligne de son côté s'y colle : la plus proche.
 	 * @param {number} left
 	 * @param {number} width
-	 * @param {number[]} snaps
+	 * @param {{ starts: number[], ends: number[] }} snaps
 	 */
 	function snapLeft(left, width, snaps) {
-		for (const line of snaps) {
-			if (Math.abs(left - line) <= SNAP_PX) return line;
-			if (Math.abs(left + width - line) <= SNAP_PX) return line - width;
-		}
-		return left;
+		const options = [
+			...snaps.starts.map((line) => ({ to: line, gap: Math.abs(left - line) })),
+			...snaps.ends.map((line) => ({ to: line - width, gap: Math.abs(left + width - line) }))
+		].filter((option) => option.gap <= SNAP_PX);
+		return options.length ? options.sort((a, b) => a.gap - b.gap)[0].to : left;
 	}
 
 	/** @param {number} left */
+	// Au cent-millième : au millième, l'arrondi décalait d'un pixel un bloc aligné sur une carte.
 	const share = (left) =>
-		Math.round((Math.max(0, left) / /** @type {HTMLElement} */ (head).offsetWidth) * 1000) / 1000;
+		Math.round((Math.max(0, left) / exactWidth(/** @type {HTMLElement} */ (head))) * 1e5) / 1e5;
 
 	/**
 	 * En édition, un bloc se tire de gauche à droite, comme une carte. Un simple clic garde son effet :
@@ -262,10 +282,10 @@
 		const element = elementOf(block);
 		if (!editing || !onplace || !head || !element || !wideScreen || event.button !== 0) return;
 		const box = head.getBoundingClientRect();
-		const scale = box.width / head.offsetWidth || 1;
+		const scale = box.width / exactWidth(head) || 1;
 		const startX = event.clientX;
 		const startLeft = (element.getBoundingClientRect().left - box.left) / scale;
-		const blockWidth = element.offsetWidth;
+		const blockWidth = exactWidth(element);
 		const snaps = snapsInHead();
 		const held = BLOCKS.indexOf(block);
 		// Le logo emmène les desks collés à lui, l'horloge la recherche collée à elle ; l'inverse non :
@@ -336,13 +356,14 @@
 		if (!step) return;
 		event.preventDefault();
 		const box = head.getBoundingClientRect();
-		const scale = box.width / head.offsetWidth || 1;
+		const scale = box.width / exactWidth(head) || 1;
 		const left = (element.getBoundingClientRect().left - box.left) / scale;
-		const width = element.offsetWidth;
+		const width = exactWidth(element);
 		// Les places où le bloc peut se caler, par son bord gauche ou son bord droit.
-		const stops = snapsInHead()
-			.flatMap((line) => [line, line - width])
-			.sort((a, b) => a - b);
+		const snaps = snapsInHead();
+		const stops = [...snaps.starts, ...snaps.ends.map((line) => line - width)].sort(
+			(a, b) => a - b
+		);
 		const next =
 			step > 0
 				? (stops.find((line) => line > left + 1) ?? left + STEP_PX)
@@ -552,7 +573,7 @@
 <svelte:window onkeydown={jackIn} />
 
 <!-- En édition, le logo, les desks, la recherche avec les réglages, et l'horloge deviennent des blocs
-     qu'on tire de gauche à droite ; ils s'aimantent aux bords de l'en-tête et du plateau. -->
+     qu'on tire de gauche à droite ; ils s'aimantent aux bords de l'en-tête, du plateau et de ses cartes. -->
 <header
 	class="head flex flex-wrap items-center gap-x-4 gap-y-3"
 	class:arranging

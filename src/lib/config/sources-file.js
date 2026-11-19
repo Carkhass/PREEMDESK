@@ -136,6 +136,17 @@ export function planSourceEdit(text, id, typed, fileEnv, processEnv, kind = id) 
 			const current = stored[field.key];
 			const name = REFERENCE.exec(String(current ?? ''))?.[1] ?? envNameFor(field, id, kind);
 			if (isBlank(value)) {
+				// Une clé imposée par l'environnement du serveur (docker-compose) ne se saisit pas : la source
+				// la référence, et c'est tout.
+				if (!isBlank(processEnv[name]) && !REFERENCE.test(String(current ?? ''))) {
+					if (taken.has(name)) {
+						errors.push({
+							field: field.key,
+							message: `${name} sert déjà à une autre source : choisis un autre nom`
+						});
+					} else doc.setIn([...path, field.key], `\${${name}}`);
+					continue;
+				}
 				if (isBlank(current) && field.required) {
 					errors.push({ field: field.key, message: 'à renseigner' });
 				} else if (moved) {
@@ -204,9 +215,12 @@ export function planSourceEdit(text, id, typed, fileEnv, processEnv, kind = id) 
  * @param {string} id
  * @param {Record<string, unknown>} typed
  * @param {Record<string, string | undefined>} env
+ * @param {string} [kind]
+ * @param {Record<string, string | undefined>} [imposed] L'environnement du serveur : une clé qu'il impose
+ *   sert à une source pas encore enregistrée, comme `planSourceEdit` l'y référencera.
  * @returns {{ values: Record<string, unknown>, errors: FieldError[] }}
  */
-export function resolveForTest(text, id, typed, env, kind = id) {
+export function resolveForTest(text, id, typed, env, kind = id, imposed = {}) {
 	const source = sourceById(kind);
 	if (!source) return { values: {}, errors: [{ field: 'id', message: 'source inconnue' }] };
 	const stored = parseDocument(text).toJS()?.providers?.[id] ?? {};
@@ -224,7 +238,9 @@ export function resolveForTest(text, id, typed, env, kind = id) {
 				if (moved) {
 					errors.push({ field: field.key, message: "l'adresse a changé : ressaisis cette valeur" });
 				}
-				values[field.key] = resolved[field.key];
+				values[field.key] =
+					resolved[field.key] ??
+					(stored[field.key] === undefined ? imposed[envNameFor(field, id, kind)] : undefined);
 			} else values[field.key] = value;
 			if (isBlank(values[field.key]) && field.required) {
 				errors.push({ field: field.key, message: 'à renseigner' });

@@ -475,7 +475,7 @@ test('Proxmox : le nœud se mappe sans NaN, même sur une réponse incomplète',
 	assert.equal(node.name, 'PVE-01');
 	assert.equal(node.cpu, 14);
 	assert.equal(node.ram, 48);
-	assert.match(node.spec, /6c\/12t · 31 Go · Proxmox VE 9\.1/);
+	assert.match(node.spec, /Proxmox VE 9\.1 · 6c\/12t · 31 Go/);
 	assert.match(node.net, /1\.0 Ko\/s/);
 	assert.ok(!JSON.stringify(mapNode({}, [], 'x')).includes('NaN'));
 });
@@ -1756,7 +1756,7 @@ test('Unraid : nœud, stockage et invités dans les formes de Proxmox', () => {
 	};
 	const node = mapUnraidNode(data, undefined, Date.parse('2026-11-03T06:00:00Z'));
 	assert.equal(node.name, 'NAS');
-	assert.equal(node.spec, '4c/4t · 4 Go · Unraid 7.3.2');
+	assert.equal(node.spec, 'Unraid 7.3.2 · 4c/4t · 4 Go');
 	assert.equal(node.uptime, '2j 06h');
 	assert.equal(node.ram, 30);
 	// La RAM est dans l'anneau, avec ses gigaoctets : pas de barre en double.

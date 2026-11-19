@@ -102,6 +102,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Recherche** dans l'en-tête : tout ce qui ne la mentionne pas s'estompe.
 - **Sourdine des alertes.** La cloche d'une alerte, ou SOURDINE ▾ pour toutes : 30 min, 1 h, 4 h ou jusqu'à demain
   8 h, sans bandeau ni notification (voir Notifications).
+- **En-tête aligné sur les cartes.** En mode édition, le logo, les desks, la recherche et l'horloge se tirent de
+  gauche à droite ; le bord gauche d'un bloc s'aimante au bord gauche des cartes, son bord droit à leur bord droit :
+  la barre des desks se cale pile sur la carte en dessous.
 - **Règles et cadenas du mode édition.** Une règle sur chaque bord du plateau compte les cases depuis le milieu (0) :
   de quoi aligner ou centrer des cartes. Le cadenas, à côté du X d'une carte (ou L sur sa poignée), fige sa place et sa
   taille : on ne la déplace plus, et agrandir ou déposer une voisine ne la pousse pas.

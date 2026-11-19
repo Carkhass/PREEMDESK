@@ -177,7 +177,7 @@ const DEMO_GRAPH = buildGraph(
 const DATA = {
 	node: {
 		name: 'NODE-01',
-		spec: '6c/12t · 31 Go · Proxmox VE',
+		spec: 'Proxmox VE · 6c/12t · 31 Go',
 		uptime: '12j 06h',
 		cpu: 13,
 		ram: 63,

@@ -432,6 +432,30 @@ test('describeSources dit si un secret est défini, jamais sa valeur', () => {
 	assert.equal(locked.find((s) => s.id === 'radarr')?.secrets.key.locked, true);
 });
 
+test('planSourceEdit : une clé imposée par le conteneur se référence sans être saisie', () => {
+	const plan = planSourceEdit(
+		'providers: {}\n',
+		'homeassistant',
+		{ url: 'http://10.0.0.5:8123', key: '' },
+		{},
+		{ HOMEASSISTANT_TOKEN: 'du-conteneur' }
+	);
+	assert.deepEqual(plan.errors, []);
+	assert.deepEqual(plan.env, {});
+	assert.match(plan.text, /key: "?\$\{HOMEASSISTANT_TOKEN\}/);
+	// TESTER s'en sert aussi, avant même l'enregistrement.
+	const tested = resolveForTest(
+		'providers: {}\n',
+		'homeassistant',
+		{ url: 'http://10.0.0.5:8123', key: '' },
+		{},
+		'homeassistant',
+		{ HOMEASSISTANT_TOKEN: 'du-conteneur' }
+	);
+	assert.deepEqual([tested.errors, tested.values.key], [[], 'du-conteneur']);
+	assert.ok(!plan.text.includes('du-conteneur'));
+});
+
 test('planSourceEdit écrit une clé dans .env et une référence dans le YAML', () => {
 	const plan = planSourceEdit(
 		SOURCES_YAML,

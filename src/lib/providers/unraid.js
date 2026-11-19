@@ -124,9 +124,9 @@ export function mapUnraidNode(data, history, now = Date.now()) {
 	return {
 		name: String(info.os?.hostname ?? 'unraid').toUpperCase(),
 		spec: [
+			info.versions?.core?.unraid ? `Unraid ${info.versions.core.unraid}` : 'Unraid',
 			info.cpu?.cores ? `${info.cpu.cores}c/${info.cpu.threads ?? info.cpu.cores}t` : null,
-			formatBytes(total),
-			info.versions?.core?.unraid ? `Unraid ${info.versions.core.unraid}` : 'Unraid'
+			formatBytes(total)
 		]
 			.filter(Boolean)
 			.join(' · '),

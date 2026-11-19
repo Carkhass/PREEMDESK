@@ -290,7 +290,7 @@ export function deleteSource(id) {
  * @param {Record<string, unknown>} values
  */
 export function sourceToTest(id, values, kind = id) {
-	return resolveForTest(configText(), id, values, readEnv(), kind);
+	return resolveForTest(configText(), id, values, readEnv(), kind, process.env);
 }
 
 /**

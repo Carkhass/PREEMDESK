@@ -674,15 +674,22 @@
 	};
 
 	/**
-	 * Où les chaînes de l'en-tête s'aimantent : les bords du plateau, en abscisses à l'écran.
+	 * Où les chaînes de l'en-tête s'aimantent : les bords du plateau et ceux de ses cartes, en abscisses à
+	 * l'écran.
 	 */
 	function headerSnapLines() {
 		const shown = /** @type {HTMLElement | null | undefined} */ (desk?.querySelector('.plateau'));
-		if (shown) {
-			const box = shown.getBoundingClientRect();
-			return [box.left, box.right];
-		}
-		return [];
+		if (!shown) return { starts: [], ends: [] };
+		const box = shown.getBoundingClientRect();
+		// Les bords des cartes aussi : un bloc s'aligne sur la carte posée sous lui.
+		const cells = [...shown.querySelectorAll('.plateau-cell')].map((cell) =>
+			cell.getBoundingClientRect()
+		);
+		const unique = (/** @type {number[]} */ xs) => [...new Set(xs)];
+		return {
+			starts: unique([box.left, ...cells.map((rect) => rect.left)]),
+			ends: unique([box.right, ...cells.map((rect) => rect.right)])
+		};
 	}
 
 	/** L'adresse dit le desk affiché : elle se recharge et se partage telle quelle. @param {number} index */

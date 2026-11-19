@@ -127,10 +127,11 @@ export function mapNode(status, rrd, node, temps = null, resources = []) {
 
 	return {
 		name: node.toUpperCase(),
+		// Le système d'abord, puis cœurs et mémoire : la fiche se lit pareil d'une source à l'autre.
 		spec: [
+			version ? `Proxmox VE ${version}` : 'Proxmox VE',
 			status.cpuinfo ? `${status.cpuinfo.cores}c/${status.cpuinfo.cpus}t` : null,
-			formatBytes(status.memory?.total),
-			version ? `Proxmox VE ${version}` : 'Proxmox VE'
+			formatBytes(status.memory?.total)
 		]
 			.filter(Boolean)
 			.join(' · '),

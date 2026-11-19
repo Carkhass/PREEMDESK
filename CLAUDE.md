@@ -180,8 +180,11 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   minimale (`neededCells`, `src/lib/widgets/fit.js`). Banc d'essai fait : `/dev/cards` (dev seulement, `?run=1`) pose
   chaque carte sur les données de démo dans une case du plateau, la réduit pas à pas et dresse le tableau de ses
   minimums réels (rien ne défile, ne déborde ni n'est tronqué), de la mesure du mode édition, et de ce qui cloche à son
-  minimum déclaré. Il a trouvé l'hyperviseur bloqué à sa propre hauteur (vues sans `data-stretch`). À suivre : un
-  affichage condensé par carte (graphiques en chiffres), puis des minimums plus bas.
+  minimum déclaré. Il a trouvé l'hyperviseur bloqué à sa propre hauteur (vues sans `data-stretch`). Affichage condensé, carte par
+  carte : Stockage fait (forme serrée quand ses volumes manquent de place : 9 → 7 cases pour trois ;
+  étiré, texte et barres grandissent jusqu'à ×1,4, puis les lignes s'espacent). Règle pour toutes les cartes : une
+  carte étirée comble sa hauteur, une carte trop courte se condense, ni vide ni défilement. À suivre :
+  onduleur, BOX, débit, météo, hyperviseur en crêtes et matrice ; puis des minimums plus bas.
 - **Plateau** — La disposition : la surface de l'écran découpée en cases de 1,5 rem (`src/lib/widgets/plateau.js`), un
   écran plus grand en compte plus, aucune taille d'écran n'est imposée. Chaque carte occupe un rectangle de cases
   (`plateau: { cols, rows }`, `x, y, w, h` sur chaque carte, `locked`). En édition : déplacer, tirer les quatre bords et les quatre coins, ajouter,

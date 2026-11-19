@@ -247,8 +247,8 @@
 		</span>
 	{/snippet}
 
-	<!-- Le nom et sa fiche sur une ligne quand la place le permet, l'une sous l'autre sinon. -->
-	<div class="flex flex-wrap items-baseline gap-x-3" data-search>
+	<!-- Le nom, et sa fiche toujours dessous : deux hyperviseurs côte à côte gardent leurs vues alignées. -->
+	<div class="flex flex-col gap-0.5" data-search>
 		<h3 class="m-0 text-xl font-bold tracking-[.12em] text-bright">{data.name}</h3>
 		<p class="cw-label m-0">{data.spec}</p>
 	</div>
