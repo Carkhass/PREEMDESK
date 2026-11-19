@@ -156,20 +156,22 @@ et aucune taille n'est imposée. Un desk peut avoir une disposition par taille d
 proche de la sienne, mise à l'échelle. Sous 1180 px, le plateau s'affiche si cette disposition y tient sans passer sous les
 minimums ; sinon, la pile qui défile. En kiosque (`?kiosk=1`), ni en-tête ni bandeau : le plateau prend tout l'écran. Chaque carte occupe un rectangle de cases ; en édition, on la déplace par son étiquette et on tire
 ses quatre bords ou ses quatre coins, qui changent largeur et hauteur à la fois. Agrandir une carte prend d'abord les cases libres, puis pousse ses voisines, puis les rétrécit jusqu'à leur
-minimum (`CARD_SIZES`), en cascade ; réduire une carte rend sa place à la voisine collée à elle. Les colonnes repères (1 à 5,
-ÉGALISER) aimantent les bords à une case près. Déposer une carte sur d'autres leur fait
+minimum (`CARD_SIZES`), en cascade ; réduire une carte rend sa place à la voisine collée à elle. Une règle fine longe chaque bord du
+plateau, graduée en cases : un trait par case, un plus long et son nombre toutes les 5, 0 au milieu (en accent). Le cadenas,
+à côté du X, verrouille la place et la taille d'une carte : contour plein à l'accent, plus de bords à tirer, et ses voisines
+ne la poussent ni ne la rétrécissent ; une carte déposée dessus prend la place libre la plus proche. Déposer une carte sur d'autres leur fait
 de la place : elles se décalent vers la place libre, sinon rétrécissent, sinon échangent leur rectangle avec elle ; une copie
 suit le pointeur, et le plateau montre où elle irait dès que le pointeur se pose 140 ms sur une case (`PREVIEW_SETTLE_MS`) : en
 plein mouvement, rien ne saute. Une place impossible garde l'aperçu précédent ; Échap annule.
 
 En édition, l'en-tête devient quatre blocs, dans cet ordre : le logo, les desks, la recherche avec les réglages, l'horloge.
 Chacun se tire de gauche à droite comme une carte, encadré en pointillé ; ses bords s'aimantent à 12 px près aux bords de
-l'en-tête et aux colonnes repères du plateau. Le logo emmène les desks collés à lui, l'horloge la recherche collée à elle ; tirés seuls,
+l'en-tête et du plateau. Le logo emmène les desks collés à lui, l'horloge la recherche collée à elle ; tirés seuls,
 les desks ou la recherche se détachent. Les autres blocs sont poussés au contact, jusqu'aux bords ; aucun n'en recouvre un
 autre. Les places s'écrivent en fractions de la largeur (`layouts.header`). Sans place réglée, les desks suivent le logo, et la recherche suit
 l'horloge. Pendant le réglage, seuls les desks restent cliquables : la recherche et les boutons sont inertes, et le texte ne se
-sélectionne pas. Au clavier, les flèches vont d'un repère à l'autre et Suppr rend
-la place automatique. L'en-tête tient sur une ligne ; hors édition, les blocs ne suivent pas les colonnes repères.
+sélectionne pas. Au clavier, les flèches vont d'un bord à l'autre et Suppr rend
+la place automatique. L'en-tête tient sur une ligne.
 
 L'en-tête se pose en haut ou en bas de l'écran (`layouts.header.side`, EN-TÊTE HAUT / BAS dans la barre d'édition, pour tous
 les desks). En bas, la page se retourne : le bandeau passe en haut, le trait de l'en-tête au-dessus de lui, du côté des cartes,

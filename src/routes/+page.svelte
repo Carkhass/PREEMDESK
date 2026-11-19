@@ -29,13 +29,13 @@
 	import Header from '#lib/ui/Header.svelte';
 	import ServicesControls from '#lib/ui/ServicesControls.svelte';
 	import PlateauEditor from '#lib/ui/PlateauEditor.svelte';
+	import PlateauRulers from '#lib/ui/PlateauRulers.svelte';
 	import { GAP_REM, moveInOrder, moveTab, newDesk, toggleTab } from '#lib/widgets/edit.js';
 	import { fitSheet, resolveLayout, slotKey, visibleTypes } from '#lib/widgets/layout.js';
 	import { DEFAULT_TABS, defaultTabs } from '#lib/widgets/types.js';
 	import {
 		addToPlateau,
 		cardsOf,
-		evenGuides,
 		moveCard as plateauMoveCard,
 		moveEdge as plateauMoveEdge,
 		moveEdges as plateauMoveEdges,
@@ -45,7 +45,6 @@
 		fits as plateauFits,
 		sameScreen,
 		plateauSize,
-		snapToGuide,
 		widgetsOf,
 		FIT_CONTENT
 	} from '#lib/widgets/plateau.js';
@@ -650,17 +649,13 @@
 	};
 
 	/**
-	 * Où les chaînes de l'en-tête s'aimantent : les bords du plateau et ses colonnes repères, ou les
-	 * bords des colonnes, en abscisses à l'écran.
+	 * Où les chaînes de l'en-tête s'aimantent : les bords du plateau, en abscisses à l'écran.
 	 */
 	function headerSnapLines() {
 		const shown = /** @type {HTMLElement | null | undefined} */ (desk?.querySelector('.plateau'));
 		if (shown) {
 			const box = shown.getBoundingClientRect();
-			const guides = [...shown.querySelectorAll('.plateau-guide')].map(
-				(guide) => guide.getBoundingClientRect().left
-			);
-			return [box.left, ...guides, box.right];
+			return [box.left, box.right];
 		}
 		return [];
 	}
@@ -846,7 +841,7 @@
 	function toPlateauLayout(layout) {
 		if (!layout || !plateauGrid) return layout;
 		const columns = resolveLayout({ ...layout, mobile: [] }, appearance);
-		const { cards, guides } = onPlateau(columns, layout, plateauGrid, isFillType);
+		const { cards } = onPlateau(columns, layout, plateauGrid, isFillType);
 		const widgets = [...cards]
 			.sort((a, b) => a.index - b.index)
 			.map((card) => {
@@ -854,7 +849,7 @@
 					layout.widgets[card.index];
 				return { ...rest, x: card.x, y: card.y, w: card.w, h: card.h };
 			});
-		return { plateau: { cols: plateauGrid.cols, rows: plateauGrid.rows, guides }, widgets };
+		return { plateau: { cols: plateauGrid.cols, rows: plateauGrid.rows }, widgets };
 	}
 
 	/**
@@ -1218,15 +1213,14 @@
 		}
 	}
 
-	/** Le plateau du desk affiché en édition : sa grille, ses repères et sa place à l'écran. */
+	/** Le plateau du desk affiché en édition : sa grille et sa place à l'écran. */
 	function plateauFrame() {
 		const element = /** @type {HTMLElement | null | undefined} */ (desk?.querySelector('.plateau'));
 		const layout = draft?.[scope];
 		if (!element || !layout?.plateau) return null;
 		return {
 			rect: element.getBoundingClientRect(),
-			grid: { cols: layout.plateau.cols, rows: layout.plateau.rows },
-			guides: /** @type {number[]} */ (layout.plateau.guides ?? [])
+			grid: { cols: layout.plateau.cols, rows: layout.plateau.rows }
 		};
 	}
 
@@ -1290,8 +1284,7 @@
 			const moves = edges.map((edge) => {
 				const horizontal = edge === 'left' || edge === 'right';
 				const line = lineOf(edge);
-				let to = line + Math.round(horizontal ? now.x - start.x : now.y - start.y);
-				if (horizontal) to = snapToGuide(to, frame.guides);
+				const to = line + Math.round(horizontal ? now.x - start.x : now.y - start.y);
 				const shift = to - line;
 				return { edge, delta: edge === 'left' || edge === 'top' ? -shift : shift };
 			});
@@ -1371,13 +1364,8 @@
 			/** @type {HTMLElement} */ (ghost).style.transform =
 				`translate(${moved.clientX - grab.x}px, ${moved.clientY - grab.y}px) scale(${scale})`;
 			const now = cellAt(moved, frame);
-			let x = Math.round(now.x - offset.x);
+			const x = Math.round(now.x - offset.x);
 			const y = Math.round(now.y - offset.y);
-			// Le bord gauche ou droit s'aimante aux repères.
-			const left = snapToGuide(x, frame.guides);
-			const right = snapToGuide(x + card.w, frame.guides);
-			if (left !== x) x = left;
-			else if (right !== x + card.w) x = right - card.w;
 			// Le plateau ne se réorganise qu'une fois le pointeur posé un instant sur une case : en plein
 			// mouvement, les autres cartes ne sautent pas d'une solution à l'autre.
 			const cell = `${x},${y}`;
@@ -1639,57 +1627,22 @@
 	}
 
 	/**
-	 * Les colonnes repères : leur nombre, ou leur place.
-	 * @param {number[]} guides
+	 * Verrouille une carte, ou la libère : verrouillée, elle ne bouge plus, et ses voisines ne la poussent pas.
+	 * @param {number} index
 	 */
-	function setGuides(guides) {
+	function toggleLock(index) {
 		const layout = draft[scope];
-		draft[scope] = { ...layout, plateau: { ...layout.plateau, guides } };
-	}
-
-	/**
-	 * Tire un repère : les bords des cartes s'y aimantent ensuite.
-	 * @param {PointerEvent} event
-	 * @param {number} at
-	 */
-	function dragGuide(event, at) {
-		const frame = plateauFrame();
-		if (!frame) return;
-		event.preventDefault();
-		event.stopPropagation();
-		holdGesture();
-		const move = (/** @type {PointerEvent} */ moved) => {
-			const x = Math.max(1, Math.min(frame.grid.cols - 1, Math.round(cellAt(moved, frame).x)));
-			const guides = [...draft[scope].plateau.guides];
-			guides[at] = x;
-			setGuides(guides);
-			editMessage = `Repère ${at + 1} : case ${x}`;
+		const locked = !layout.widgets[index]?.locked;
+		draft[scope] = {
+			...layout,
+			widgets: layout.widgets.map((/** @type {any} */ w, /** @type {number} */ i) =>
+				i === index ? { ...w, locked: locked || undefined } : w
+			)
 		};
-		const stop = () => {
-			removeEventListener('pointermove', move);
-			removeEventListener('pointerup', stop);
-			removeEventListener('pointercancel', stop);
-			releaseGesture();
-		};
-		addEventListener('pointermove', move);
-		addEventListener('pointerup', stop);
-		addEventListener('pointercancel', stop);
-	}
-
-	/**
-	 * Au clavier : déplacer un repère d'une case.
-	 * @param {KeyboardEvent} event
-	 * @param {number} at
-	 */
-	function keyGuide(event, at) {
-		const step = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
-		if (!step) return;
-		event.preventDefault();
-		const { cols } = draft[scope].plateau;
-		const guides = [...draft[scope].plateau.guides];
-		guides[at] = Math.max(1, Math.min(cols - 1, guides[at] + step));
-		setGuides(guides);
-		editMessage = `Repère ${at + 1} : case ${guides[at]}`;
+		const title = titleOf(layout.widgets[index]?.type);
+		editMessage = locked
+			? `${title} verrouillée : ni déplacée, ni redimensionnée, ni poussée.`
+			: `${title} libérée.`;
 	}
 
 	/** @param {string} type */
@@ -1867,6 +1820,7 @@
 						y: w.y,
 						w: w.w,
 						h: w.h,
+						locked: w.locked || undefined,
 						id: w.id ?? undefined,
 						tabs: w.tabs ?? undefined,
 						sources: w.sources ?? undefined
@@ -2090,6 +2044,8 @@
 				onmove={(dx, dy) => nudgePlateau(slot.index, dx, dy)}
 				onresize={(edge, delta) => resizePlateau(slot.index, edge, delta)}
 				onremove={() => removeFromPlateau(slot.index)}
+				locked={!!draft?.[scope]?.widgets[slot.index]?.locked}
+				onlock={() => toggleLock(slot.index)}
 				ontabs={slot.type === 'tabs'
 					? (event) => openTabChooser(slot.key, event.currentTarget)
 					: undefined}
@@ -2245,18 +2201,8 @@
 											{@render slotCard({ ...card, height: card.h }, false, i === current, true)}
 										</div>
 									{/each}
-									{#if editing && i === current}
-										{#each view.plateau?.guides ?? [] as guide, at (at)}
-											<div class="plateau-guide" style="--gx:{guide + 1}">
-												<button
-													type="button"
-													class="guide-handle"
-													aria-label="Repère {at + 1}, case {guide}. Flèches gauche et droite."
-													onpointerdown={(event) => dragGuide(event, at)}
-													onkeydown={(event) => keyGuide(event, at)}
-												></button>
-											</div>
-										{/each}
+									{#if editing && i === current && shownGrid}
+										<PlateauRulers cols={shownGrid.cols} rows={shownGrid.rows} />
 									{/if}
 								</div>
 							{:else if visited.includes(i)}
@@ -2344,20 +2290,6 @@
 								side === 'bottom'
 									? 'En-tête en bas : le bandeau passe en haut.'
 									: 'En-tête en haut.';
-						}
-					}
-				: null}
-			guides={draft?.[scope]?.plateau
-				? {
-						count: (draft[scope].plateau.guides?.length ?? 0) + 1,
-						onchoose: (/** @type {number} */ count) => {
-							setGuides(evenGuides(draft[scope].plateau.cols, count));
-							editMessage = `${count} colonne${count > 1 ? 's' : ''} repère${count > 1 ? 's' : ''}, à égale distance.`;
-						},
-						onequalize: () => {
-							const count = (draft[scope].plateau.guides?.length ?? 0) + 1;
-							setGuides(evenGuides(draft[scope].plateau.cols, count));
-							editMessage = `Repères à égale distance : ${count} colonne${count > 1 ? 's' : ''} d'environ ${Math.floor(draft[scope].plateau.cols / count)} cases.`;
 						}
 					}
 				: null}
@@ -2556,39 +2488,13 @@
 	}
 	/* En édition, les cases du plateau se voient. */
 	.desk.editing .plateau {
+		position: relative;
 		outline: 1px dashed rgb(255 255 255 / 0.28);
 		background-image:
 			linear-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1px),
 			linear-gradient(90deg, rgb(255 255 255 / 0.08) 1px, transparent 1px);
 		background-size: calc((100% + var(--gap, 1rem)) / var(--cols))
 			calc((100% + var(--gap, 1rem)) / var(--rows));
-	}
-	.plateau-guide {
-		position: relative;
-		z-index: 7;
-		grid-column: var(--gx);
-		grid-row: 1 / -1;
-		width: 0;
-		border-left: 1px dashed color-mix(in srgb, var(--sec) 70%, transparent);
-		pointer-events: none;
-	}
-	.guide-handle {
-		position: absolute;
-		top: -0.2rem;
-		left: 0;
-		width: max(1.75rem, 28px);
-		height: max(1.4rem, 22px);
-		transform: translateX(-50%);
-		border: 0;
-		background: var(--sec);
-		clip-path: polygon(0 0, 100% 0, 50% 100%);
-		cursor: ew-resize;
-		pointer-events: auto;
-		touch-action: none;
-	}
-	.guide-handle:focus-visible {
-		outline: none;
-		background: #fff;
 	}
 	/* Le plateau qui ne sert qu'à mesurer l'écran, sous une pile : il ne se voit ni ne se touche. */
 	.plateau.probe {

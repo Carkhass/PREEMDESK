@@ -137,10 +137,11 @@ const TabList = v.pipe(v.array(v.picklist(TAB_TYPES)), v.minLength(1));
 const Cell = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(400));
 const Cells = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(400));
 
-/** Le plateau d'une disposition : sa taille en cases quand elle a été réglée, et ses colonnes repères. */
+/** Le plateau d'une disposition : sa taille en cases quand elle a été réglée. */
 const Plateau = v.object({
 	cols: Cells,
 	rows: Cells,
+	// Les anciennes colonnes repères : lues sans erreur, plus utilisées, retirées au prochain enregistrement.
 	guides: v.optional(v.pipe(v.array(Cells), v.maxLength(4)))
 });
 
@@ -164,6 +165,8 @@ const Widget = v.object({
 	y: v.optional(Cell),
 	w: v.optional(Cells),
 	h: v.optional(Cells),
+	// Verrouillée en mode édition : ni déplacée, ni redimensionnée, ni poussée par ses voisines.
+	locked: v.optional(v.boolean()),
 	row: v.optional(v.literal('bottom')),
 	// Largeur en colonnes : au-delà de 1, la carte passe en bas du tableau.
 	span: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
@@ -491,6 +494,7 @@ const EditedWidgets = v.pipe(
 			y: v.optional(Cell),
 			w: v.optional(Cells),
 			h: v.optional(Cells),
+			locked: v.optional(v.boolean()),
 			row: v.optional(v.literal('bottom')),
 			span: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
 			grow: v.optional(v.pipe(v.number(), v.minValue(1), v.maxValue(10))),

@@ -276,9 +276,10 @@ topology:
 
 # Disposition, modifiable depuis le tableau (bouton à côté des réglages) : Preemdesk réécrit alors ce
 # fichier en gardant les commentaires, avec une copie en .bak. PREEMDESK_READONLY=1 coupe l'écriture.
-# Plateau : la surface de l'écran en cases de 1,5 rem ; un écran plus grand en compte plus. plateau: { cols, rows,
-# guides } dit l'écran où la disposition a été réglée (ailleurs, elle se met à l'échelle) et ses colonnes repères.
-# Chaque carte prend un rectangle de cases : x, y (case en haut à gauche, à partir de 0), w, h (largeur, hauteur).
+# Plateau : la surface de l'écran en cases de 1,5 rem ; un écran plus grand en compte plus. plateau: { cols, rows }
+# dit l'écran où la disposition a été réglée (ailleurs, elle se met à l'échelle). Chaque carte prend un rectangle de
+# cases : x, y (case en haut à gauche, à partir de 0), w, h (largeur, hauteur) ; locked: true la verrouille en édition
+# (cadenas) : ni déplacée, ni redimensionnée, ni poussée par ses voisines.
 # type: tabs : une carte à onglets choisis (traffic, flow, releases, calendar, plex-now, cameras, network, storage).
 # `refresh` (secondes) règle le rythme d'une carte.
 # layouts.desks : les desks après le premier, chacun avec son id, son nom, son plateau et ses cartes.
@@ -328,7 +329,7 @@ topology:
 # ramView, nodeStacked et metricStyle de appearance. La roue crantée, à droite du titre de la carte, les écrit ici.
 layouts:
   desktop:
-    plateau: { cols: 78, rows: 39, guides: [16, 61] }   # réglé sur un écran 1080p ; ailleurs, à l'échelle
+    plateau: { cols: 78, rows: 39 }   # réglé sur un écran 1080p ; ailleurs, à l'échelle
     widgets:
       - { type: node,     refresh: 5, x: 0,  y: 0,  w: 16, h: 18 }
       - { type: guests,   x: 0,  y: 18, w: 16, h: 12 }
@@ -344,7 +345,7 @@ layouts:
   desks:
     - id: reseau
       name: RÉSEAU
-      plateau: { cols: 78, rows: 39, guides: [16, 61] }
+      plateau: { cols: 78, rows: 39 }
       widgets:
         - { type: network,  x: 0,  y: 0,  w: 16, h: 16 }
         - { type: guests,   x: 0,  y: 16, w: 16, h: 13 }

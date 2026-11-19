@@ -552,7 +552,7 @@
 <svelte:window onkeydown={jackIn} />
 
 <!-- En édition, le logo, les desks, la recherche avec les réglages, et l'horloge deviennent des blocs
-     qu'on tire de gauche à droite ; ils s'aimantent aux bords et aux colonnes repères. -->
+     qu'on tire de gauche à droite ; ils s'aimantent aux bords de l'en-tête et du plateau. -->
 <header
 	class="head flex flex-wrap items-center gap-x-4 gap-y-3"
 	class:arranging

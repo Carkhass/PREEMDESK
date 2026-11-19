@@ -183,10 +183,12 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   cartes prévues faites (catalogue), pour ne pas le refaire.
 - **Plateau** — La disposition : la surface de l'écran découpée en cases de 1,5 rem (`src/lib/widgets/plateau.js`), un
   écran plus grand en compte plus, aucune taille d'écran n'est imposée. Chaque carte occupe un rectangle de cases
-  (`plateau: { cols, rows, guides }`, `x, y, w, h` sur chaque carte). En édition : déplacer, tirer les quatre bords et les quatre coins, ajouter,
+  (`plateau: { cols, rows }`, `x, y, w, h` sur chaque carte, `locked`). En édition : déplacer, tirer les quatre bords et les quatre coins, ajouter,
   retirer, au clavier aussi ; agrandir une carte prend les cases libres, pousse puis rétrécit ses voisines jusqu'à leur
-  minimum, en cascade ; déposer une carte fait de la place (`placeCard`) sous une copie qui suit le pointeur. Colonnes
-  repères 1 à 5 et Égaliser, où les bords s'aimantent. L'en-tête devient quatre blocs (logo, desks, recherche et réglages,
+  minimum, en cascade ; déposer une carte fait de la place (`placeCard`) sous une copie qui suit le pointeur. Une règle
+  sur chaque bord du plateau, graduée en cases, 0 au milieu (`PlateauRulers`) ; un cadenas à côté du X verrouille la
+  place et la taille d'une carte (`locked: true`) : ni tirée, ni poussée, ni délogée. Les colonnes repères ne sont plus
+  (`guides`, lue sans erreur, retirée à l'enregistrement). L'en-tête devient quatre blocs (logo, desks, recherche et réglages,
   horloge) qu'on tire de gauche à droite (`layouts.header`). Chaque taille d'écran peut avoir sa disposition (`screens:`) :
   l'écran prend la plus proche, à l'échelle ; le mode édition modifie celle de cet écran (à 10 % près) ou en crée une,
   VIDER et OUBLIER à l'appui. Sur un écran étroit, le plateau s'affiche si sa disposition y tient, sinon la pile ; `?kiosk=1`

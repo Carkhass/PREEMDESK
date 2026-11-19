@@ -7,7 +7,7 @@ import { keepFormat } from './keep-format.js';
  * Modifications que l'interface a le droit de demander. Rien d'autre n'est écrit : ni les sources,
  * ni leurs adresses, ni leurs clés.
  * @typedef {{ type: string, id?: string, tabs?: string[], col?: number, row?: 'bottom', span?: number, grow?: number, height?: number, beside?: boolean, x?: number, y?: number, w?: number, h?: number, sources?: string[] }} EditedWidget
- * @typedef {{ cols: number, rows: number, guides?: number[] }} EditedPlateau
+ * @typedef {{ cols: number, rows: number }} EditedPlateau
  * @typedef {{ plateau: EditedPlateau, widgets: EditedWidget[] }} EditedScreen
  * @typedef {{ name?: string, columns?: string[], plateau?: EditedPlateau, widgets: EditedWidget[], screens?: EditedScreen[] }} EditedLayout
  * @typedef {{
@@ -48,7 +48,7 @@ export class EditRefused extends Error {}
 
 /** Champs de placement : les autres (`options`, `refresh`) restent tels que dans le fichier. */
 const COLUMN_PLACEMENT = ['col', 'row', 'span', 'grow', 'height', 'beside'];
-const PLATEAU_PLACEMENT = ['x', 'y', 'w', 'h'];
+const PLATEAU_PLACEMENT = ['x', 'y', 'w', 'h', 'locked'];
 
 /**
  * Identifie un widget : plusieurs cartes à onglets se distinguent par leur `id`, deux cartes du même
@@ -73,10 +73,8 @@ function writeLayout(doc, path, layout, fallback = new Map()) {
 	}
 	// Un plateau remplace les colonnes : la disposition ne garde que l'un des deux formats.
 	if (layout.plateau) {
-		const { cols, rows, guides } = layout.plateau;
-		const value = doc.createNode(guides?.length ? { cols, rows, guides } : { cols, rows }, {
-			flow: true
-		});
+		const { cols, rows } = layout.plateau;
+		const value = doc.createNode({ cols, rows }, { flow: true });
 		// À la place des colonnes dans le fichier, pas à la fin : la disposition se lit dans l'ordre.
 		const map = doc.getIn(path, true);
 		const pair = isMap(map)
@@ -136,7 +134,8 @@ function writeLayout(doc, path, layout, fallback = new Map()) {
 				value === undefined ||
 				(field === 'span' && value === 1) ||
 				(field === 'grow' && value === 1) ||
-				(field === 'beside' && !value);
+				(field === 'beside' && !value) ||
+				(field === 'locked' && !value);
 			if (implicit) node.delete(field);
 			else if (field === 'tabs') node.set(field, doc.createNode(value, { flow: true }));
 			else node.set(field, value);

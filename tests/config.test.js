@@ -1065,7 +1065,7 @@ test('plateau : le YAML passe des colonnes au plateau, à la place des colonnes 
 		layouts: {
 			desktop: {
 				name: 'DESK',
-				plateau: { cols: 78, rows: 39, guides: [16] },
+				plateau: { cols: 78, rows: 39 },
 				widgets: [
 					{ type: 'node', x: 0, y: 0, w: 16, h: 12 },
 					{ type: 'alerts', x: 16, y: 0, w: 20, h: 8 }
@@ -1073,7 +1073,7 @@ test('plateau : le YAML passe des colonnes au plateau, à la place des colonnes 
 			}
 		}
 	});
-	assert.match(next, /name: DESK\n {4}plateau: \{ cols: 78, rows: 39, guides: \[ 16 \] \}/);
+	assert.match(next, /name: DESK\n {4}plateau: \{ cols: 78, rows: 39 \}/);
 	assert.doesNotMatch(next, /columns|col:|height:/);
 	assert.match(next, /- \{ type: node, x: 0, y: 0, w: 16, h: 12 \}/);
 	// Les réglages de la carte la suivent.

@@ -806,13 +806,12 @@ test('plateau : une disposition en colonnes devient un plateau plein, sans cheva
 			covered: false
 		}
 	];
-	const { cards, guides } = plateauFromColumns(
+	const { cards } = plateauFromColumns(
 		columns,
 		['24rem', '1fr', '26rem'],
 		size,
 		(t) => t === 'cameras'
 	);
-	assert.deepEqual(guides, [16, 62]);
 	assert.ok(plateauFits(cards, size));
 	// Chaque colonne remplit la hauteur ; les hauteurs réglées sont gardées.
 	for (const x of [0, 16, 62]) {
@@ -1020,4 +1019,41 @@ test('bibliothèque : rangée par rubrique, alphabétique, filtrée sans accents
 	// Le nom d'une rubrique la trouve entière.
 	assert.equal(libraryGroups(entries, 'réseau')[0].entries.length, 2);
 	assert.deepEqual(libraryGroups(entries, 'zzz'), []);
+});
+
+test('plateau : une carte verrouillée ne bouge ni ne change de taille', () => {
+	const size = { cols: 40, rows: 20 };
+	/** @type {(type: string, x: number, y: number, w: number, h: number, locked?: boolean) => any} */
+	const card = (type, x, y, w, h, locked = false) => ({
+		type,
+		x,
+		y,
+		w,
+		h,
+		minW: 4,
+		minH: 4,
+		locked
+	});
+	const box = (/** @type {any} */ c) => [c.x, c.y, c.w, c.h];
+	// Elle-même : ni tirée, ni déplacée.
+	const alone = [card('a', 0, 0, 10, 10, true)];
+	assert.equal(plateauMoveEdge(alone, 0, 'right', 5, size).applied, 0);
+	assert.equal(plateauMoveCard(alone, 0, 5, 5, size).kind, 'blocked');
+	assert.equal(plateauPlace(alone, 0, 5, 5, size).kind, 'blocked');
+	// Sa voisine grandit jusqu'à elle, sans la pousser ni la rétrécir.
+	let cards = [card('a', 0, 0, 10, 10), card('b', 10, 0, 10, 10, true)];
+	let result = plateauMoveEdge(cards, 0, 'right', 6, size);
+	assert.equal(result.applied, 0);
+	assert.deepEqual(box(result.cards[1]), [10, 0, 10, 10]);
+	// Une voisine qui rétrécit ne lui laisse pas la place.
+	result = plateauMoveEdge(cards, 0, 'right', -3, size);
+	assert.deepEqual(box(result.cards[1]), [10, 0, 10, 10]);
+	// Posée dessus, une carte ne la déloge pas : elle prend la place libre la plus proche.
+	cards = [card('a', 30, 0, 10, 10), card('b', 0, 0, 10, 10, true)];
+	const placed = plateauPlace(cards, 0, 2, 0, size);
+	assert.deepEqual(box(placed.cards[1]), [0, 0, 10, 10]);
+	assert.ok(plateauFits(placed.cards, size));
+	// Un échange avec elle est refusé.
+	cards = [card('a', 20, 0, 10, 10), card('b', 0, 0, 10, 10, true)];
+	assert.deepEqual(box(plateauMoveCard(cards, 0, 0, 0, size).cards[1]), [0, 0, 10, 10]);
 });

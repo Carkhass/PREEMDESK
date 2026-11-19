@@ -11,7 +11,7 @@ import { MIN_HEIGHTS } from './types.js';
  * voisine qui la touche.
  *
  * @typedef {{ cols: number, rows: number }} Size
- * @typedef {{ x: number, y: number, w: number, h: number, minW: number, minH: number, [key: string]: any }} Card
+ * @typedef {{ x: number, y: number, w: number, h: number, minW: number, minH: number, locked?: boolean, [key: string]: any }} Card
  * @typedef {'left' | 'right' | 'top' | 'bottom'} Edge
  */
 
@@ -175,6 +175,7 @@ const blockersOf = (cards, self, from, to, y0, y1) =>
  */
 function pushOnly(frame, card, amount) {
 	if (amount <= 0) return true;
+	if (card.locked) return false;
 	if (card.x + card.w + amount > frame.span) return false;
 	const right = card.x + card.w;
 	for (const other of blockersOf(
@@ -198,6 +199,7 @@ function pushOnly(frame, card, amount) {
  */
 function makeRoom(frame, card, amount) {
 	if (amount <= 0) return true;
+	if (card.locked) return false;
 	const trial = frame.cards.map((c) => ({ ...c }));
 	if (pushOnly({ ...frame, cards: trial }, trial[frame.cards.indexOf(card)], amount)) {
 		frame.cards.forEach((c, i) => Object.assign(c, trial[i]));
@@ -247,7 +249,7 @@ function shrink(frame, card, amount, follow) {
 	card.w -= amount;
 	if (!follow) return true;
 	const neighbours = frame.cards.filter(
-		(c) => c !== card && c.x === right && c.y < card.y + card.h && c.y + c.h > card.y
+		(c) => c !== card && !c.locked && c.x === right && c.y < card.y + card.h && c.y + c.h > card.y
 	);
 	for (const other of neighbours) {
 		if (!blockersOf(frame.cards, other, right - amount, right, other.y, other.y + other.h).length) {
@@ -279,6 +281,7 @@ export function moveEdge(cards, index, edge, delta, size, follow = true) {
 		return fits(next, size) ? next : null;
 	};
 	if (!cards[index]) return { cards, applied: 0, limited: false };
+	if (cards[index].locked) return { cards, applied: 0, limited: delta !== 0 };
 	const step = delta > 0 ? -1 : 1;
 	for (let d = delta; d !== 0; d += step) {
 		const next = attempt(d);
@@ -341,6 +344,7 @@ export function nearestFree(cards, index, dims, x, y, size) {
 export function moveCard(cards, index, x, y, size) {
 	const card = cards[index];
 	if (!card) return { cards, kind: 'none' };
+	if (card.locked) return { cards, kind: 'blocked' };
 	x = Math.max(0, Math.min(size.cols - card.w, x));
 	y = Math.max(0, Math.min(size.rows - card.h, y));
 	if (x === card.x && y === card.y) return { cards, kind: 'none' };
@@ -349,7 +353,7 @@ export function moveCard(cards, index, x, y, size) {
 	if (!hit.length) {
 		return { cards: cards.map((c, i) => (i === index ? { ...c, x, y } : c)), kind: 'move' };
 	}
-	if (hit.length === 1) {
+	if (hit.length === 1 && !cards[hit[0]].locked) {
 		const other = cards[hit[0]];
 		const swapped = cards.map((c, i) =>
 			i === index
@@ -518,7 +522,7 @@ export function columnHeights(items, rows) {
  * @param {string[]} widths
  * @param {Size} size
  * @param {(type: string) => boolean} isFill Une carte qui remplit sa colonne.
- * @returns {{ cards: (S & Card)[], guides: number[] }}
+ * @returns {{ cards: (S & Card)[] }}
  */
 export function fromColumns(columns, widths, size, isFill) {
 	const cellsWide = columnCells(widths, size.cols);
@@ -573,7 +577,7 @@ export function fromColumns(columns, widths, size, isFill) {
 			y += heights[r];
 		});
 	});
-	return { cards, guides: starts.slice(1) };
+	return { cards };
 }
 
 /**
@@ -582,10 +586,10 @@ export function fromColumns(columns, widths, size, isFill) {
  * @template {{ type: string, height: number | null, grow: number, span: number, x?: number, y?: number, w?: number, h?: number }} S
  * @param {{ main: S[], bottom: S[], band: (S & { span: number }) | null, covered: boolean }[]} columns
  *   La disposition résolue (`resolveLayout`).
- * @param {{ columns?: string[], plateau?: { cols: number, rows: number, guides?: number[] } }} layout
+ * @param {{ columns?: string[], plateau?: { cols: number, rows: number } }} layout
  * @param {Size} grid
  * @param {(type: string) => boolean} isFill
- * @returns {{ cards: (S & Card)[], guides: number[] }}
+ * @returns {{ cards: (S & Card)[] }}
  */
 export function onPlateau(columns, layout, grid, isFill) {
 	if (!layout.plateau) return fromColumns(columns, layout.columns ?? ['1fr'], grid, isFill);
@@ -603,10 +607,7 @@ export function onPlateau(columns, layout, grid, isFill) {
 		});
 	});
 	const same = from.cols === grid.cols && from.rows === grid.rows;
-	return {
-		cards: same ? cards : scaleCards(cards, from, grid),
-		guides: (from.guides ?? []).map((g) => (same ? g : Math.round((g * grid.cols) / from.cols)))
-	};
+	return { cards: same ? cards : scaleCards(cards, from, grid) };
 }
 
 /**
@@ -642,7 +643,7 @@ export function widgetsOf(cards) {
 /**
  * Ajoute une carte au plateau, à la place libre la plus haute puis la plus à gauche, en taille d'ajout
  * ou à son minimum. Une carte à onglets prend une identité à elle. `null` s'il n'y a de place nulle part.
- * @param {{ plateau: { cols: number, rows: number, guides?: number[] }, widgets: any[] }} layout
+ * @param {{ plateau: { cols: number, rows: number }, widgets: any[] }} layout
  * @param {string} type
  * @param {string[]} [tabs] Onglets d'une nouvelle carte à onglets.
  * @param {string[]} [sources] La source d'une carte posée en plus d'une autre du même type.
@@ -675,27 +676,6 @@ export function addToPlateau(layout, type, tabs = [], sources = []) {
 }
 
 /**
- * Les colonnes repères à égale distance : `count` colonnes, donc `count - 1` repères.
- * @param {number} cols
- * @param {number} count
- */
-export function evenGuides(cols, count) {
-	return Array.from({ length: Math.max(0, count - 1) }, (_, i) =>
-		Math.round((cols * (i + 1)) / count)
-	);
-}
-
-/**
- * Un bord qui tombe à une case d'un repère s'y colle.
- * @param {number} line
- * @param {number[]} guides
- */
-export function snapToGuide(line, guides) {
-	for (const guide of guides) if (Math.abs(line - guide) <= 1) return guide;
-	return line;
-}
-
-/**
  * Pose une carte en (x, y) en faisant de la place. Les cartes qu'elle recouvre se décalent vers la
  * place libre la plus proche (souvent celle qu'elle vient de quitter), sinon rétrécissent du côté qui
  * leur laisse le plus de surface, sans passer sous leur minimum. Sur un plateau plein, la carte et
@@ -707,6 +687,7 @@ export function snapToGuide(line, guides) {
 export function placeCard(cards, index, x, y, size) {
 	const card = cards[index];
 	if (!card) return { cards, kind: 'none' };
+	if (card.locked) return { cards, kind: 'blocked' };
 	x = Math.max(0, Math.min(size.cols - card.w, x));
 	y = Math.max(0, Math.min(size.rows - card.h, y));
 	if (x === card.x && y === card.y) return { cards, kind: 'none' };
@@ -718,6 +699,8 @@ export function placeCard(cards, index, x, y, size) {
 		.sort((a, b) => b.area - a.area)
 		.map((item) => item.i);
 	if (!hit.length) return { cards: restoreMins(work, cards), kind: 'move' };
+	// Sur une carte verrouillée : rien ne lui fait de place, la carte prend la place libre la plus proche.
+	if (hit.some((i) => cards[i].locked)) return moveCard(cards, index, x, y, size);
 	/** Échange des rectangles avec la carte la plus recouverte ; `null` si l'une n'y tient pas. */
 	const swapRects = () => {
 		const other = cards[hit[0]];

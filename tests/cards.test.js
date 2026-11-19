@@ -66,7 +66,7 @@ test('enregistrer le plateau écrit la source d’une carte posée en plus', () 
 });
 
 test('une carte posée en plus nomme sa source, et a sa place dans l’ordre du téléphone', () => {
-	const layout = { plateau: { cols: 60, rows: 40, guides: [] }, widgets: [] };
+	const layout = { plateau: { cols: 60, rows: 40 }, widgets: [] };
 	const first = addToPlateau(layout, 'node');
 	assert.ok(first);
 	const second = /** @type {any} */ (addToPlateau(first, 'node', [], ['unraid']));
@@ -105,7 +105,7 @@ test('plusieurs cartes Caméras : chacune ses caméras, la première vide montre
 	assert.deepEqual(cameraShare(widgets, 2), { taken: ['jardin'], rest: false });
 
 	// Une deuxième carte Caméras sur la même source prend une identité à elle.
-	const layout = { plateau: { cols: 60, rows: 40, guides: [] }, widgets: [] };
+	const layout = { plateau: { cols: 60, rows: 40 }, widgets: [] };
 	const one = /** @type {any} */ (addToPlateau(layout, 'cameras'));
 	const two = /** @type {any} */ (addToPlateau(one, 'cameras'));
 	assert.deepEqual(
@@ -394,7 +394,7 @@ test('Hyperviseur : les vues du CPU et de la RAM viennent des réglages, la cart
 	assert.equal(strain(0.9), 1);
 
 	const layout = {
-		plateau: { cols: 60, rows: 40, guides: [] },
+		plateau: { cols: 60, rows: 40 },
 		widgets: [
 			{ type: 'node', x: 0, y: 0, w: 16, h: 16 },
 			{ type: 'node', sources: ['unraid'], x: 16, y: 0, w: 16, h: 16, options: { ram: 'ring' } }

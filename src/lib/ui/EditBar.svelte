@@ -3,7 +3,7 @@
 	import { libraryGroups } from '#lib/widgets/edit.js';
 
 	/**
-	 * Barre du mode édition : disposition de cet écran, colonnes repères, bibliothèque, enregistrement.
+	 * Barre du mode édition : disposition de cet écran, bibliothèque, enregistrement.
 	 * @type {{
 	 *   library: { key: string, title: string, note: string, category?: string, onadd: () => void }[],
 	 *   mobile: { type: string, title: string }[],
@@ -22,7 +22,6 @@
 	 *   onremovedesk: (index: number) => void,
 	 *   motionMs: number,
 	 *   header?: { side: 'top' | 'bottom', onchoose: (side: 'top' | 'bottom') => void } | null,
-	 *   guides?: { count: number, onchoose: (count: number) => void, onequalize: () => void } | null,
 	 *   screen?: { label: string, actions: { label: string, onclick: () => void, pressed?: boolean }[] } | null
 	 * }}
 	 */
@@ -43,7 +42,6 @@
 		onmovedesk,
 		onremovedesk,
 		motionMs,
-		guides = null,
 		header = null,
 		screen = null
 	} = $props();
@@ -96,23 +94,6 @@
 					onclick={action.onclick}>{action.label}</button
 				>
 			{/each}
-		</div>
-	{/if}
-
-	{#if guides}
-		<!-- Plateau : des colonnes repères, où les bords des cartes s'aimantent ; les cartes restent libres. -->
-		<div class="cw-chain" role="group" aria-label="Colonnes repères">
-			<span class="cmd cw-chain-item legend" aria-hidden="true">COLONNES</span>
-			{#each [1, 2, 3, 4, 5] as count (count)}
-				<button
-					type="button"
-					class="cmd cw-chain-item"
-					aria-pressed={guides.count === count}
-					aria-label="{count} colonne{count > 1 ? 's' : ''} repère{count > 1 ? 's' : ''}"
-					onclick={() => guides.onchoose(count)}>{count}</button
-				>
-			{/each}
-			<button type="button" class="cmd cw-chain-item" onclick={guides.onequalize}>ÉGALISER</button>
 		</div>
 	{/if}
 

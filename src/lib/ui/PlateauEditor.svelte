@@ -7,7 +7,8 @@
 	 * Commandes d'une carte du plateau en mode édition. Elles la recouvrent : on l'attrape partout hors
 	 * de ses boutons pour la déplacer ; chacun de ses quatre bords et de ses quatre coins se tire. Au clavier, sur la poignée :
 	 * les flèches la déplacent, Maj + flèches tirent les bords droit et bas, Alt + Maj + flèches les bords
-	 * gauche et haut, Suppr la retire.
+	 * gauche et haut, L la verrouille ou la libère, Suppr la retire. Verrouillée, elle ne se déplace ni ne
+	 * se tire : seuls son cadenas et son X répondent.
 	 * @type {{
 	 *   title: string,
 	 *   index: number,
@@ -18,10 +19,25 @@
 	 *   onmove: (dx: number, dy: number) => void,
 	 *   onresize: (edge: 'left' | 'right' | 'top' | 'bottom', delta: number) => void,
 	 *   onremove: () => void,
+	 *   locked?: boolean,
+	 *   onlock: () => void,
 	 *   ontabs?: (event: MouseEvent) => void
 	 * }}
 	 */
-	let { title, index, w, h, ondrag, onedge, onmove, onresize, onremove, ontabs } = $props();
+	let {
+		title,
+		index,
+		w,
+		h,
+		ondrag,
+		onedge,
+		onmove,
+		onresize,
+		onremove,
+		locked = false,
+		onlock,
+		ontabs
+	} = $props();
 
 	/** @type {HTMLElement | undefined} */
 	let editor = $state();
@@ -68,8 +84,13 @@
 			onremove();
 			return;
 		}
+		if (event.key === 'l' || event.key === 'L') {
+			event.preventDefault();
+			onlock();
+			return;
+		}
 		const arrow = ARROWS[event.key];
-		if (!arrow) return;
+		if (!arrow || locked) return;
 		event.preventDefault();
 		const [dx, dy] = arrow;
 		if (!event.shiftKey) {
@@ -85,7 +106,7 @@
 	/** @param {PointerEvent} event */
 	function grab(event) {
 		const target = /** @type {Element} */ (event.target);
-		if (target.closest('.command, .edge, .corner')) return;
+		if (locked || target.closest('.command, .edge, .corner')) return;
 		ondrag(event);
 	}
 </script>
@@ -97,16 +118,25 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="editor" bind:this={editor} role="group" aria-label="Carte {title}" onpointerdown={grab}>
+<div
+	class="editor"
+	class:locked
+	bind:this={editor}
+	role="group"
+	aria-label="Carte {title}"
+	onpointerdown={grab}
+>
 	<button
 		type="button"
 		class="grip cw-tag"
 		style={tag.style}
 		data-handle={index}
-		aria-label="Déplacer {title}, {w} sur {h} cases. Flèches : déplacer. Maj + flèches : bords droit et bas. Alt + Maj + flèches : bords gauche et haut. Suppr : retirer."
+		aria-label={locked
+			? `${title}, verrouillée, ${w} sur ${h} cases. L : libérer. Suppr : retirer.`
+			: `Déplacer ${title}, ${w} sur ${h} cases. Flèches : déplacer. Maj + flèches : bords droit et bas. Alt + Maj + flèches : bords gauche et haut. L : verrouiller. Suppr : retirer.`}
 		{onkeydown}
 	>
-		<span class="dots" aria-hidden="true">⠿</span>
+		{#if !locked}<span class="dots" aria-hidden="true">⠿</span>{/if}
 		<span class="name">{tag.text || title.toUpperCase()}</span>
 	</button>
 
@@ -124,6 +154,19 @@
 
 	<button
 		type="button"
+		class="command lock"
+		aria-pressed={locked}
+		title={locked
+			? 'Libérer : la carte se déplace de nouveau'
+			: 'Verrouiller sa place et sa taille'}
+		aria-label="{locked ? 'Libérer' : 'Verrouiller'} {title}"
+		onclick={onlock}
+		>{@render icon(
+			locked ? 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z' : 'M7 11V8a5 5 0 0 1 9.6-2M5 11h14v10H5z'
+		)}</button
+	>
+	<button
+		type="button"
 		class="command remove"
 		title="Retirer"
 		aria-label="Retirer {title}"
@@ -133,7 +176,7 @@
 	<span class="size font-mono" aria-hidden="true">{w} × {h}</span>
 
 	<!-- Les bords se tirent à la souris ou au doigt ; le clavier passe par la poignée. -->
-	{#each EDGES as edge (edge)}
+	{#each locked ? [] : EDGES as edge (edge)}
 		<div
 			class="edge {edge}"
 			role="presentation"
@@ -141,7 +184,7 @@
 			onpointerdown={(event) => onedge(event, [edge])}
 		></div>
 	{/each}
-	{#each CORNERS as [side, end] (`${side}-${end}`)}
+	{#each locked ? [] : CORNERS as [side, end] (`${side}-${end}`)}
 		<div
 			class="corner {side} {end}"
 			role="presentation"
@@ -231,8 +274,26 @@
 		background: #fff;
 		color: #000;
 	}
+	.lock {
+		box-shadow: inset 0 0 0 1px var(--color-bright);
+		color: var(--color-bright);
+	}
+	.lock[aria-pressed='true'] {
+		background: var(--acc);
+		color: #000;
+	}
+	/* Verrouillée : plus rien ne s'attrape, le pointeur le dit ; le contour se fait plein. */
+	.editor.locked,
+	.editor.locked .grip {
+		cursor: not-allowed;
+	}
+	.editor.locked {
+		outline-style: solid;
+		outline-color: var(--acc);
+	}
 	.grip,
 	.tools,
+	.lock,
 	.remove {
 		position: relative;
 		z-index: 2;

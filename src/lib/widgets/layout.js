@@ -3,7 +3,7 @@ import { DEFAULT_TABS, FIRST_DESK_ID, FIRST_DESK_NAME, MIN_HEIGHTS } from './typ
 
 /**
  * @typedef {{ type: string, id?: string, tabs?: string[], col?: number, row?: 'bottom', span?: number, grow?: number, height?: number, beside?: boolean, x?: number, y?: number, w?: number, h?: number, sources?: string[], options?: Record<string, unknown> }} SlotConfig
- * @typedef {{ cols: number, rows: number, guides?: number[] }} PlateauConfig
+ * @typedef {{ cols: number, rows: number }} PlateauConfig
  * @typedef {{ columns?: string[], plateau?: PlateauConfig, widgets: SlotConfig[], mobile: string[] }} LayoutConfig
  * @typedef {{ type: string, dataKey: string, options: Record<string, any>, order: number, index: number, key: string, grow: number, height: number | null, span: number, beside: boolean, x?: number, y?: number, w?: number, h?: number }} Slot
  * @typedef {{ main: Slot[], bottom: Slot[], band: Slot | null, covered: boolean }} Column

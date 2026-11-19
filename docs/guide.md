@@ -100,6 +100,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   onglet, car dans la page il lui ferait perdre son cadenas. Une autorité de certification à soi : `NODE_EXTRA_CA_CERTS`.
 - **Desks**, qu'on parcourt aux flèches du clavier ou d'un glissement du doigt.
 - **Recherche** dans l'en-tête : tout ce qui ne la mentionne pas s'estompe.
+- **Règles et cadenas du mode édition.** Une règle sur chaque bord du plateau compte les cases depuis le milieu (0) :
+  de quoi aligner ou centrer des cartes. Le cadenas, à côté du X d'une carte (ou L sur sa poignée), fige sa place et sa
+  taille : on ne la déplace plus, et agrandir ou déposer une voisine ne la pousse pas.
 - **Une disposition par taille d'écran.** Le mode édition règle celle de l'écran en cours ; un autre écran prend la plus
   proche, à l'échelle.
 - **Écran dédié :** `?kiosk=1` retire l'en-tête et le bandeau.
