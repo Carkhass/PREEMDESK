@@ -100,6 +100,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   onglet, car dans la page il lui ferait perdre son cadenas. Une autorité de certification à soi : `NODE_EXTRA_CA_CERTS`.
 - **Desks**, qu'on parcourt aux flèches du clavier ou d'un glissement du doigt.
 - **Recherche** dans l'en-tête : tout ce qui ne la mentionne pas s'estompe.
+- **Sourdine des alertes.** La cloche d'une alerte, ou SOURDINE ▾ pour toutes : 30 min, 1 h, 4 h ou jusqu'à demain
+  8 h, sans bandeau ni notification (voir Notifications).
 - **Règles et cadenas du mode édition.** Une règle sur chaque bord du plateau compte les cases depuis le milieu (0) :
   de quoi aligner ou centrer des cartes. Le cadenas, à côté du X d'une carte (ou L sur sa poignée), fige sa place et sa
   taille : on ne la déplace plus, et agrandir ou déposer une voisine ne la pousse pas.
@@ -201,6 +203,13 @@ qui naît, qui s'aggrave (d'alerte à critique) ou qui se rétablit (« rétabli
 la carte Alertes : gravités, une panne une alerte, et un service qui clignote ne part qu'une fois confirmé. Plusieurs
 changements à la fois partent dans un seul message. Ce qui est parti est retenu dans `notify-state.json`, à côté de la
 config : un redémarrage ne renvoie pas les alertes en cours.
+
+**Sourdine.** Pendant une maintenance, la carte Alertes coupe le bruit : la cloche d'une ligne met cette alerte en
+sourdine, SOURDINE ▾ dans son titre les coupe toutes, pour 30 min, 1 h, 4 h ou jusqu'à demain 8 h. Une alerte en
+sourdine reste listée, en gris, avec l'heure de fin ; elle ne monte plus en bandeau et ne part plus en notification,
+même quand elle se rétablit. Née pendant la sourdine et toujours là à la fin, elle part alors. RÉACTIVER (ou TOUT
+RÉACTIVER) lève la sourdine plus tôt. Les sourdines tiennent dans `mute.json`, à côté de la config : elles survivent à
+un redémarrage, et s'arrêtent d'elles-mêmes. Du réseau local seulement, et pas avec `PREEMDESK_READONLY`.
 
 ```yaml
 notify:

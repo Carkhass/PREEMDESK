@@ -121,3 +121,28 @@ test('notifications : Telegram, ntfy, Gotify et webhook ont chacun leur forme', 
 	);
 	assert.match(JSON.parse(String(essai.init.body)).embeds[0].description, /essai/);
 });
+
+test('sourdine : une alerte en sourdine se tait, puis parle si elle dure', async () => {
+	const { muteAlerts, setMute } = await import('#lib/providers/mute.js');
+	const fire = { id: 'smoke', title: 'Fumée', severity: 'critical' };
+	const t0 = 1_000_000;
+	// Déjà envoyée, puis en sourdine : rien ne part, même rétablie pendant la sourdine.
+	let known = notifyChanges({}, [fire], t0).next;
+	const mutes = setMute({}, 'smoke', t0 + 60_000, t0);
+	let step = notifyChanges(known, muteAlerts([fire], mutes, t0 + 1), t0 + 1);
+	assert.equal(step.opened.length + step.resolved.length, 0);
+	step = notifyChanges(step.next, [], t0 + 2);
+	assert.deepEqual(step.resolved, []);
+	// Née pendant la sourdine : silence, puis l'alerte part si elle dure après.
+	step = notifyChanges({}, muteAlerts([fire], mutes, t0 + 3), t0 + 3);
+	assert.deepEqual([step.opened, step.next], [[], {}]);
+	step = notifyChanges(step.next, muteAlerts([fire], mutes, t0 + 70_000), t0 + 70_000);
+	assert.equal(step.opened.length, 1);
+	// Tout couper, puis tout réactiver : les sourdines de chaque alerte partent avec.
+	let all = setMute(mutes, '*', t0 + 30_000, t0);
+	assert.equal(muteAlerts([{ id: 'x' }], all, t0)[0].muted, t0 + 30_000);
+	all = setMute(all, '*', null, t0);
+	assert.deepEqual(all, { ids: {} });
+	// Une sourdine passée ne compte plus.
+	assert.equal(muteAlerts([fire], mutes, t0 + 60_001)[0].muted, undefined);
+});

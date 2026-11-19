@@ -18,10 +18,21 @@
 	 *   onsee: (ids: string[]) => void,
 	 *   zoomed?: boolean,
 	 *   low?: boolean,
-	 *   dockTop?: number
+	 *   dockTop?: number,
+	 *   hushed?: number
 	 * }}
+	 * `hushed` : les incidents en sourdine. Le bandeau s'en va alors sans « rétabli » : rien ne l'est.
 	 */
-	let { incidents, now, appearance, onsee, zoomed = false, low = false, dockTop = 0 } = $props();
+	let {
+		incidents,
+		now,
+		appearance,
+		onsee,
+		zoomed = false,
+		low = false,
+		dockTop = 0,
+		hushed = 0
+	} = $props();
 
 	const unseen = $derived(incidents.filter((incident) => !incident.seen));
 	const toSee = $derived(unseen.filter((incident) => !incident.fixed));
@@ -53,6 +64,7 @@
 	$effect(() => {
 		const count = incidents.length;
 		const waiting = unseen;
+		const quiet = hushed > 0;
 		untrack(() => {
 			const fresh = waiting.filter((incident) => !announced.has(incident.id));
 			for (const incident of incidents) announced.add(incident.id);
@@ -71,6 +83,10 @@
 				phase = 'seen';
 				leaving = false;
 				fading = false;
+			} else if (quiet && (phase === 'live' || phase === 'seen')) {
+				clearTimers();
+				open = false;
+				phase = 'none';
 			} else if (phase === 'live' || phase === 'seen') {
 				open = false;
 				phase = 'back';

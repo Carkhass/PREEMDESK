@@ -278,12 +278,36 @@
 
 	const alertsWidget = $derived(fresh.alerts ?? data.widgets.alerts);
 	const alertList = $derived(alertsWidget?.data?.alerts ?? []);
+	/** Les incidents critiques en sourdine : le bandeau les tait. */
+	const hushed = $derived(
+		alertList.filter((/** @type {any} */ alert) => alert.severity === 'critical' && alert.muted)
+			.length
+	);
+
+	/**
+	 * Met une alerte, ou toutes (`*`), en sourdine jusqu'à `until`, ou la lève (`null`). Rend le refus du
+	 * serveur, ou une chaîne vide.
+	 * @param {string} id
+	 * @param {number | null} until
+	 */
+	async function muteAlert(id, until) {
+		const response = await fetch('/api/alerts/mute', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ id, until })
+		}).catch(() => null);
+		if (!response) return 'Serveur injoignable';
+		if (!response.ok)
+			return (await response.text().catch(() => '')) || `Refusé (${response.status})`;
+		await poll('alerts');
+		return '';
+	}
 
 	// Les incidents critiques réels, plus le serveur coupé et le test éventuel.
 	const incidents = $derived.by(() => {
 		const base = alertsWidget?.receivedAt ?? loadedAt;
 		const list = alertList
-			.filter((/** @type {any} */ alert) => alert.severity === 'critical')
+			.filter((/** @type {any} */ alert) => alert.severity === 'critical' && !alert.muted)
 			.map((/** @type {any} */ alert) => ({
 				...alert,
 				seen: alert.seen || seenHere.includes(alert.id),
@@ -2026,6 +2050,7 @@
 						? (/** @type {string[]} */ entities, /** @type {Record<string, any>} */ alerts) =>
 								writeCard(slot, { cardEntities: { entities }, cardAlerts: { alerts } })
 						: undefined}
+					onmute={slot.type === 'alerts' && data.edit.enabled && !editing ? muteAlert : undefined}
 					onviews={slot.type === 'node' && active && data.edit.enabled && !editing
 						? (/** @type {Record<string, string | boolean>} */ views) =>
 								writeCard(slot, { cardViews: { views } })
@@ -2227,6 +2252,7 @@
 		{now}
 		{appearance}
 		onsee={seeIncidents}
+		{hushed}
 		zoomed={table !== null}
 		low={headerLow && !data.kiosk}
 		dockTop={editing ? barHeight : 0}

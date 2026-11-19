@@ -6,8 +6,8 @@ import { elapsedLabel } from '#lib/freshness.js';
  * (`notify.server.js`) relève, envoie et retient.
  *
  * @typedef {'warning' | 'critical'} Level
- * @typedef {{ id: string, title: string, meta?: string, href?: string, severity: string }} Alert
- * @typedef {{ title: string, severity: Level, since: number }} Known
+ * @typedef {{ id: string, title: string, meta?: string, href?: string, severity: string, muted?: number }} Alert
+ * @typedef {{ title: string, severity: Level, since: number, muted?: boolean }} Known
  * @typedef {{ id: string, title: string, meta?: string, href?: string, severity: Level, worse?: boolean }} Opened
  * @typedef {{ id: string, title: string, severity: Level, durationMs: number }} Resolved
  * @typedef {{ opened: Opened[], resolved: Resolved[], test?: boolean }} Batch
@@ -27,7 +27,9 @@ const RANK = { warning: 1, critical: 2 };
 
 /**
  * Ce qui naît, s'aggrave ou disparaît, et l'état à retenir pour le prochain passage. Une alerte
- * d'information ne part jamais ; une alerte qui passe de warning à critical repart, marquée.
+ * d'information ne part jamais ; une alerte qui passe de warning à critical repart, marquée. Une alerte
+ * en sourdine (`muted`) ne dit rien : déjà envoyée, elle reste retenue et se tait, même rétablie ; pas
+ * encore envoyée, elle partira si elle dure après la sourdine.
  * @param {Record<string, Known>} previous
  * @param {Alert[]} alerts
  * @param {number} now
@@ -42,6 +44,10 @@ export function notifyChanges(previous, alerts, now) {
 		if (!RANK[alert.severity]) continue;
 		const severity = /** @type {Level} */ (alert.severity);
 		const known = previous[alert.id];
+		if (alert.muted) {
+			if (known) next[alert.id] = { ...known, muted: true };
+			continue;
+		}
 		next[alert.id] = { title: alert.title, severity, since: known?.since ?? now };
 		const { id, title, meta, href } = alert;
 		if (!known) opened.push({ id, title, meta, href, severity });
@@ -50,7 +56,7 @@ export function notifyChanges(previous, alerts, now) {
 		}
 	}
 	const resolved = Object.entries(previous)
-		.filter(([id]) => !next[id])
+		.filter(([id, known]) => !next[id] && !known.muted)
 		.map(([id, known]) => ({
 			id,
 			title: known.title,

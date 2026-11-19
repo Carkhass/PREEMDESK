@@ -1,3 +1,5 @@
+import { muteAlerts } from './mute.js';
+import { currentMutes } from './mute.server.js';
 import {
 	configWidgets,
 	openAddress,
@@ -1110,6 +1112,29 @@ export function availableWidgets() {
  * @returns {Promise<{ data: any, status: 'ok' | 'down', source: 'live' | 'mock', age?: number }>}
  */
 export async function fetchWidget(key, offline = new Set(), range) {
+	const result = await readWidget(key, offline, range);
+	// La sourdine se lit à chaque fois, après le cache : posée ou expirée, elle compte tout de suite.
+	if (parseDataKey(key).type !== 'alerts' || !Array.isArray(result?.data?.alerts)) return result;
+	const mutes = currentMutes();
+	const now = Date.now();
+	return {
+		...result,
+		data: {
+			...result.data,
+			alerts: muteAlerts(result.data.alerts, mutes, now),
+			// La sourdine générale, même sans alerte en cours : la carte dit jusqu'à quand.
+			muteAll: mutes.all && mutes.all > now ? mutes.all : 0
+		}
+	};
+}
+
+/**
+ * @param {string} key
+ * @param {Set<string>} offline
+ * @param {string} [range]
+ * @returns {Promise<any>}
+ */
+async function readWidget(key, offline, range) {
 	const { type, sources: names } = parseDataKey(key);
 	const base = sources();
 	const state = names.length ? sourcesFor(names) : base;

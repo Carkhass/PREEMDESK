@@ -527,11 +527,13 @@ const DATA = {
 	alerts: {
 		alerts: [
 			{
+				id: 'torrents',
 				title: '9 téléchargements bloqués depuis 3 mois',
 				meta: 'qbittorrent · stalledDL · Titre A, Titre B…',
 				href: 'https://qbit.example.com'
 			},
 			{
+				id: 'service:DroppedNeedle',
 				title: 'DroppedNeedle attend sa configuration',
 				meta: 'slskd + bibliothèque + clé api',
 				href: 'https://musicseerr.example.com'

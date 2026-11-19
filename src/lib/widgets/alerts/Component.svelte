@@ -1,24 +1,135 @@
 <script>
+	import CardMenu from '#lib/ui/CardMenu.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 
-	/** @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading' }} */
-	let { data, status } = $props();
+	/**
+	 * Les alertes en cours. Celles en sourdine (`muted` : sa fin) restent listées, en gris et en dernier :
+	 * elles ne montent plus en bandeau et ne partent plus en notification. SOURDINE ▾ les coupe toutes ;
+	 * la cloche d'une ligne, elle seule.
+	 * @type {{
+	 *   data: any,
+	 *   status: 'ok' | 'warn' | 'down' | 'loading',
+	 *   onmute?: (id: string, until: number | null) => Promise<string>
+	 * }}
+	 */
+	let { data, status, onmute } = $props();
+
+	const uid = $props.id();
+	const alerts = $derived(/** @type {any[]} */ (data?.alerts ?? []));
+	const active = $derived(alerts.filter((alert) => !alert.muted));
+	const hushed = $derived(alerts.filter((alert) => alert.muted));
+	const muteAll = $derived(/** @type {number} */ (data?.muteAll ?? 0));
 
 	// Neutre à zéro, orange pour ce qui se dégrade, rouge dès que quelque chose est tombé.
 	const tagColor = $derived.by(() => {
-		const alerts = data?.alerts ?? [];
-		if (!alerts.length) return undefined;
-		return alerts.some((/** @type {any} */ alert) => !alert.warn)
-			? 'var(--color-red)'
-			: 'var(--color-warn)';
+		if (!active.length) return undefined;
+		return active.some((alert) => !alert.warn) ? 'var(--color-red)' : 'var(--color-warn)';
 	});
+
+	/** Les durées proposées ; « demain 8 h » se compte à l'heure de ce navigateur. */
+	const DURATIONS = /** @type {const} */ ([
+		['30 MIN', 30],
+		['1 H', 60],
+		['4 H', 240],
+		['JUSQU’À DEMAIN 8 H', 'morning']
+	]);
+	/** @param {number | 'morning'} choice */
+	function untilOf(choice) {
+		if (choice !== 'morning') return Date.now() + choice * 60_000;
+		const morning = new Date();
+		morning.setDate(morning.getDate() + 1);
+		morning.setHours(8, 0, 0, 0);
+		return morning.getTime();
+	}
+	/** « 14:30 », ou « mar. 08:00 » un autre jour. @param {number} at */
+	function endOf(at) {
+		const day = new Date(at).toDateString() !== new Date().toDateString();
+		return new Date(at).toLocaleTimeString(undefined, {
+			...(day ? { weekday: 'short' } : {}),
+			hour: '2-digit',
+			minute: '2-digit'
+		});
+	}
+
+	let problem = $state('');
+	/**
+	 * Le menu se ferme au choix ; un refus s'y affiche.
+	 * @param {MouseEvent} event
+	 * @param {string} id
+	 * @param {number | null} until
+	 */
+	async function choose(event, id, until) {
+		if (!onmute) return;
+		const menu = /** @type {HTMLElement} */ (event.currentTarget).closest('[popover]');
+		problem = await onmute(id, until);
+		if (!problem) /** @type {HTMLElement | null} */ (menu)?.hidePopover();
+	}
 </script>
 
-<Panel tag="ALERTES // {data?.alerts.length ?? '—'}" {tagColor} {status} hasData={!!data}>
-	{#if data.alerts.length}
+{#snippet choices(/** @type {string} */ id, /** @type {number} */ muted)}
+	{#each DURATIONS as [label, choice] (label)}
+		<button
+			type="button"
+			class="cw-card-action text-left"
+			onclick={(event) => choose(event, id, untilOf(choice))}>{label}</button
+		>
+	{/each}
+	{#if muted}
+		<button
+			type="button"
+			class="cw-card-action text-left"
+			onclick={(event) => choose(event, id, null)}
+			>{id === '*' ? 'TOUT RÉACTIVER' : 'RÉACTIVER'}</button
+		>
+	{/if}
+	{#if problem}<p class="problem m-0 font-mono text-micro">{problem}</p>{/if}
+{/snippet}
+
+{#snippet sourdine()}
+	<CardMenu
+		id="{uid}-all"
+		label={muteAll ? `SOURDINE · ${endOf(muteAll)}` : 'SOURDINE'}
+		title={muteAll
+			? `Toutes les alertes en sourdine jusqu'à ${endOf(muteAll)}`
+			: 'Couper toutes les alertes : ni bandeau, ni notification'}
+		onopen={() => (problem = '')}
+	>
+		{@render choices('*', muteAll || hushed.length)}
+	</CardMenu>
+{/snippet}
+
+{#snippet bell(/** @type {any} */ alert)}
+	<CardMenu
+		id="{uid}-{alert.id}"
+		label=""
+		title={alert.muted
+			? `${alert.title} : en sourdine jusqu'à ${endOf(alert.muted)}`
+			: `Mettre en sourdine : ${alert.title}`}
+		onopen={() => (problem = '')}
+	>
+		{#snippet trigger()}
+			<span class="bell" class:on={alert.muted}>
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4" />
+					{#if alert.muted}<path d="M3 3l18 18" />{/if}
+				</svg>
+			</span>
+		{/snippet}
+		{@render choices(alert.id, alert.muted)}
+	</CardMenu>
+{/snippet}
+
+<Panel
+	tag="ALERTES // {data ? active.length : '—'}"
+	{tagColor}
+	{status}
+	hasData={!!data}
+	tagAction={onmute ? sourdine : undefined}
+>
+	{#if alerts.length}
 		<ul class="m-0 flex list-none flex-col gap-1 p-0">
-			{#each data.alerts as alert (alert.id ?? alert.title)}
-				<li data-search>
+			{#each [...active, ...hushed] as alert (alert.id ?? alert.title)}
+				<li class="row" class:muted={alert.muted} data-search>
 					<svelte:element
 						this={alert.href ? 'a' : 'div'}
 						class="alert"
@@ -27,19 +138,28 @@
 						rel={alert.href ? 'noopener noreferrer' : undefined}
 					>
 						<span
-							class="font-mono text-[.8rem] {alert.warn ? 'cw-warn-text' : 'cw-alert-text'}"
+							class="font-mono text-[.8rem] {alert.muted
+								? 'text-label'
+								: alert.warn
+									? 'cw-warn-text'
+									: 'cw-alert-text'}"
 							aria-hidden="true">!</span
 						>
 						<span class="min-w-0">
-							<span class="block leading-tight text-bright">
-								{#if alert.severity === 'critical'}<span class="cw-alert-text font-mono text-micro"
-										>CRITIQUE</span
+							<span class="title block leading-tight">
+								{#if alert.severity === 'critical' && !alert.muted}<span
+										class="cw-alert-text font-mono text-micro">CRITIQUE</span
 									>{/if}
 								{alert.title}
 							</span>
-							<span class="block truncate font-mono text-micro text-label">{alert.meta}</span>
+							<span class="block truncate font-mono text-micro text-label"
+								>{alert.muted
+									? `en sourdine jusqu'à ${endOf(alert.muted)} · `
+									: ''}{alert.meta}</span
+							>
 						</span>
 					</svelte:element>
+					{#if onmute && alert.id}{@render bell(alert)}{/if}
 				</li>
 			{/each}
 		</ul>
@@ -49,7 +169,14 @@
 </Panel>
 
 <style>
+	.row {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.3rem;
+	}
 	.alert {
+		flex: 1;
+		min-width: 0;
 		display: flex;
 		align-items: flex-start;
 		gap: 0.7rem;
@@ -57,7 +184,49 @@
 		padding: 0.2rem 0;
 		color: var(--color-ink);
 	}
+	.title {
+		color: var(--color-bright);
+	}
 	.alert:hover span {
 		color: #fff;
+	}
+	/* En sourdine : en gris, rien ne crie. */
+	.muted .title {
+		color: var(--color-label);
+	}
+	/* La cloche : discrète jusqu'au survol de la ligne, toujours là au doigt et au clavier. */
+	.bell {
+		display: grid;
+		place-items: center;
+		width: 2rem;
+		min-height: var(--hit);
+		color: var(--color-label);
+		opacity: 0.45;
+	}
+	.row:hover .bell,
+	.bell.on,
+	.row:focus-within .bell {
+		opacity: 1;
+	}
+	.bell:hover {
+		color: var(--acc);
+	}
+	.bell svg {
+		width: 1rem;
+		height: 1rem;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+	}
+	@media (pointer: coarse) {
+		.bell {
+			width: 44px;
+			opacity: 1;
+		}
+	}
+	.problem {
+		max-width: 14rem;
+		padding: 0.3rem 0.5rem;
+		color: var(--color-red);
 	}
 </style>
