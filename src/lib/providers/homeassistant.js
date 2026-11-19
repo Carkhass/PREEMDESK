@@ -275,19 +275,33 @@ export function curvesOf(history, now) {
 }
 
 /**
- * Toutes les entités, pour le menu qui les choisit : identifiant, nom et domaine, rangées par domaine puis
- * par nom. Demandée à l'ouverture du menu seulement, jamais relevée.
+ * Ce qu'une entité peut surveiller : `danger` (détecteur, critique d'office), `numeric` (seuils, en
+ * `unit`), `on` (le mot de son état actif, pour « ouverte depuis plus de »). Tout vide : rien.
+ * @param {{ domain: string, kind?: string, value: number | null, active: boolean | null, on?: string, unit: string }} entity
+ */
+export function watchOf(entity) {
+	const danger = (entity.domain === 'binary_sensor' && DANGERS[entity.kind ?? '']) || '';
+	return {
+		danger,
+		numeric: entity.value !== null,
+		on: entity.active !== null && !danger ? (entity.on ?? 'actif') : '',
+		unit: entity.unit
+	};
+}
+
+/**
+ * Toutes les entités, pour le menu qui les choisit : identifiant, nom, domaine et ce qu'elle peut
+ * surveiller (`watchOf`), rangées par domaine puis par nom. Demandée à l'ouverture du menu seulement.
  * @param {any[]} states
- * @returns {{ id: string, name: string, domain: string }[]}
+ * @returns {({ id: string, name: string, domain: string } & ReturnType<typeof watchOf>)[]}
  */
 export function mapCatalog(states) {
 	return (Array.isArray(states) ? states : [])
 		.filter((s) => typeof s?.entity_id === 'string' && s.entity_id.includes('.'))
-		.map((s) => ({
-			id: s.entity_id,
-			name: String(s.attributes?.friendly_name ?? s.entity_id),
-			domain: s.entity_id.split('.')[0]
-		}))
+		.map((s) => {
+			const entity = readEntity(s);
+			return { id: entity.id, name: entity.name, domain: entity.domain, ...watchOf(entity) };
+		})
 		.sort((a, b) => a.domain.localeCompare(b.domain) || a.name.localeCompare(b.name, 'fr'));
 }
 

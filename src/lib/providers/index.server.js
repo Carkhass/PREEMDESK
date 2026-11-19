@@ -201,7 +201,8 @@ function hostedServices(groups, resolve = (url) => ipOfUrl(/** @type {any} */ (u
  *   unraid: ReturnType<typeof createUnraid> | null,
  *   cache: Map<string, import('./widget-cache.js').CacheEntry>,
  *   instances: import('#lib/config/instances.js').Instance[],
- *   views: Map<string, Omit<Sources, 'instances' | 'views'>>
+ *   views: Map<string, Omit<Sources, 'instances' | 'views' | 'key'>>,
+ *   key: string
  * }} Sources
  */
 
@@ -256,11 +257,18 @@ async function optional(load) {
 function sources() {
 	const { config, revision } = getConfig();
 	if (current?.revision === revision) return current;
+	// L'apparence et l'ordre des services ne changent aucune donnée : écrits, ils gardent les relevés en cache.
+	const key = JSON.stringify({ ...config, appearance: null, serviceOrder: null });
+	if (current?.key === key) {
+		current.revision = revision;
+		return current;
+	}
 	const instances = providerInstances(config.providers);
 	current = {
 		...build(config, revision, providersView(instances), new Set()),
 		instances,
-		views: new Map()
+		views: new Map(),
+		key
 	};
 	return current;
 }
@@ -268,7 +276,7 @@ function sources() {
 /**
  * Les sources d'une carte qui choisit les siennes (`sources: [pve-garage]`), construites à la demande.
  * @param {string[]} names
- * @returns {Omit<Sources, 'instances' | 'views'>}
+ * @returns {Omit<Sources, 'instances' | 'views' | 'key'>}
  */
 function sourcesFor(names) {
 	const base = sources();
@@ -503,7 +511,7 @@ async function loadTraffic(config, own, range = '24h') {
  * @param {number} revision
  * @param {Record<string, any>} providers
  * @param {Set<string>} named Les services que la carte nomme : ils passent avant les autres.
- * @returns {Omit<Sources, 'instances' | 'views'>}
+ * @returns {Omit<Sources, 'instances' | 'views' | 'key'>}
  */
 function build(config, revision, providers, named) {
 	const json = jsonClient(request);

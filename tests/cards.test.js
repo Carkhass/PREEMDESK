@@ -470,7 +470,7 @@ test('Maison : le menu ENTITÉS écrit le choix, et garde les noms et seuils dé
 	assert.equal(check(['light.a', 'light.a']), false);
 });
 
-test('Maison : le menu ALERTES écrit les seuils, et les retire', () => {
+test('Maison : la colonne ALARME écrit les seuils, et les retire', () => {
 	const text = [
 		'layouts:',
 		'  desktop:',

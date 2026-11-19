@@ -1834,21 +1834,23 @@
 
 	/**
 	 * Écrit un choix fait depuis une carte du desk affiché (ses caméras, ses machines, ses vues), pour
-	 * cette carte seule. Rend le refus du serveur, ou une chaîne vide.
+	 * cette carte seule, en une écriture même s'il en touche plusieurs. Rend le refus du serveur, ou une
+	 * chaîne vide.
 	 * @param {any} slot
-	 * @param {'cardCams' | 'cardEvery' | 'cardMachines' | 'cardViews' | 'cardEntities' | 'cardAlerts'} edit
-	 * @param {Record<string, unknown>} values
+	 * @param {Partial<Record<'cardCams' | 'cardEvery' | 'cardMachines' | 'cardViews' | 'cardEntities' | 'cardAlerts', Record<string, unknown>>>} edits
 	 */
-	async function writeCard(slot, edit, values) {
-		const error = await postEdits({
-			[edit]: {
-				desk: currentId,
-				layout: 'desktop',
-				index: slot.index,
-				...values,
-				screen: deskViews[current]?.variant || undefined
-			}
-		});
+	async function writeCard(slot, edits) {
+		const at = {
+			desk: currentId,
+			layout: 'desktop',
+			index: slot.index,
+			screen: deskViews[current]?.variant || undefined
+		};
+		const error = await postEdits(
+			Object.fromEntries(
+				Object.entries(edits).map(([edit, values]) => [edit, { ...at, ...values }])
+			)
+		);
 		if (error) return error;
 		await invalidateAll();
 		return '';
@@ -2058,24 +2060,21 @@
 					searching={!!query.trim()}
 					tabs={slot.type === 'services' ? servicesControls : undefined}
 					oncams={slot.type === 'cameras' && active && data.edit.enabled && !editing
-						? (/** @type {string[]} */ cams) => writeCard(slot, 'cardCams', { cams })
+						? (/** @type {string[]} */ cams) => writeCard(slot, { cardCams: { cams } })
 						: undefined}
 					onevery={slot.type === 'cameras' && active && data.edit.enabled && !editing
-						? (/** @type {number | null} */ every) => writeCard(slot, 'cardEvery', { every })
+						? (/** @type {number | null} */ every) => writeCard(slot, { cardEvery: { every } })
 						: undefined}
 					onmachines={slot.type === 'traffic' && active && data.edit.enabled && !editing
-						? (/** @type {string[]} */ machines) => writeCard(slot, 'cardMachines', { machines })
+						? (/** @type {string[]} */ machines) => writeCard(slot, { cardMachines: { machines } })
 						: undefined}
 					onentities={slot.type === 'home' && active && data.edit.enabled && !editing
-						? (/** @type {string[]} */ entities) => writeCard(slot, 'cardEntities', { entities })
-						: undefined}
-					onalerts={slot.type === 'home' && active && data.edit.enabled && !editing
-						? (/** @type {Record<string, any>} */ alerts) =>
-								writeCard(slot, 'cardAlerts', { alerts })
+						? (/** @type {string[]} */ entities, /** @type {Record<string, any>} */ alerts) =>
+								writeCard(slot, { cardEntities: { entities }, cardAlerts: { alerts } })
 						: undefined}
 					onviews={slot.type === 'node' && active && data.edit.enabled && !editing
 						? (/** @type {Record<string, string | boolean>} */ views) =>
-								writeCard(slot, 'cardViews', { views })
+								writeCard(slot, { cardViews: { views } })
 						: undefined}
 				/>
 			</CardSource>

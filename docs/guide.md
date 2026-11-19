@@ -28,8 +28,10 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   `options.entities` ; chacune est lue selon son type, avec la courbe de ses 24 dernières heures pour un capteur
   chiffré. Alertes : un détecteur de fumée, de gaz, de monoxyde ou de fuite choisi qui se déclenche est critique ; un
   seuil par entité dans le YAML (`alert: { above: 28 }`, `{ below: 15 }`, `{ open: 30 }` pour une porte ouverte
-  depuis 30 min), orange par défaut ou `severity: critical`. ALERTES ▾, à côté d'ENTITÉS, règle ces seuils depuis la
-  carte : une case par entité, ses seuils dessous, et la même case coupe l'alerte d'un détecteur (`alert: false`). En lecture seule : crée le jeton sur un utilisateur Home
+  depuis 30 min), orange par défaut ou `severity: critical`. ENTITÉS ▾ règle ces seuils depuis la carte : à côté
+  de la case de chaque entité, une case ALARME, ses seuils dessous ; la même case coupe l'alerte d'un détecteur
+  (`alert: false`), et cocher l'alarme d'une entité l'ajoute à la carte. Celles de la carte sont en tête du menu,
+  sous SUR LA CARTE : leurs alarmes se règlent sans les chercher. Un seul VALIDER écrit le tout. En lecture seule : crée le jeton sur un utilisateur Home
   Assistant dédié, non administrateur.
 - **Bibliothèque des cartes.** En mode édition, BIBLIOTHÈQUE range les cartes par rubrique (infra, réseau, médias,
   maison, outils), par ordre alphabétique, avec une ligne de description sous chaque nom. Le champ du haut filtre en

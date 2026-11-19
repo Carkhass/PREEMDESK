@@ -680,7 +680,7 @@ export const EditsSchema = v.object({
 			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
 		})
 	),
-	// Les alertes des entités d'une carte Maison, réglées depuis son menu ALERTES : une règle, false
+	// Les alertes des entités d'une carte Maison, réglées depuis la colonne ALARME de son menu ENTITÉS : une règle, false
 	// (aucune, pas même un détecteur de danger) ou null (le défaut).
 	cardAlerts: v.optional(
 		v.object({

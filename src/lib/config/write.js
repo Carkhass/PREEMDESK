@@ -343,7 +343,7 @@ function writeCardEntities(doc, { desk, layout, index, entities, screen }) {
 }
 
 /**
- * Les alertes des entités d'une carte Maison, réglées depuis son menu ALERTES. Une entité sans règle
+ * Les alertes des entités d'une carte Maison, réglées depuis la colonne ALARME de son menu ENTITÉS. Une entité sans règle
  * redevient une simple chaîne, sauf si elle garde un nom à elle ; une entité absente de la carte est ignorée.
  * @param {import('yaml').Document} doc
  * @param {CardAlertsEdit} edit

@@ -1,6 +1,6 @@
 <script>
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
-	import { DANGERS, MAX_ENTITIES, entityOf } from '#lib/providers/homeassistant.js';
+	import { MAX_ENTITIES, entityOf } from '#lib/providers/homeassistant.js';
 	import { sparkPoints } from '#lib/format.js';
 	import { normalize } from '#lib/fx/search.js';
 	import CardMenu from '#lib/ui/CardMenu.svelte';
@@ -15,11 +15,10 @@
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
 	 *   tabs?: import('svelte').Snippet,
 	 *   options?: { entities?: import('#lib/providers/homeassistant.js').EntitySpec[] },
-	 *   onentities?: (entities: string[]) => Promise<string>,
-	 *   onalerts?: (alerts: Record<string, any>) => Promise<string>
+	 *   onentities?: (entities: string[], alerts: Record<string, any>) => Promise<string>
 	 * }}
 	 */
-	let { data, status, tabs, options = {}, onentities, onalerts } = $props();
+	let { data, status, tabs, options = {}, onentities } = $props();
 
 	const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 
@@ -80,7 +79,8 @@
 		})
 	);
 
-	// Le menu ENTITÉS : toutes les entités de Home Assistant, demandées à son ouverture seulement.
+	// Le menu ENTITÉS : toutes les entités de Home Assistant, demandées à son ouverture seulement. Chaque
+	// ligne se coche pour la carte et, si l'entité peut alerter, pour l'alarme, avec ses seuils dessous.
 	const DOMAINS = /** @type {Record<string, string>} */ ({
 		sensor: 'Capteurs',
 		binary_sensor: 'Détecteurs',
@@ -98,12 +98,20 @@
 	});
 	/** Au-delà, la liste demande d'affiner la recherche plutôt que d'afficher des milliers de cases. */
 	const SHOWN = 300;
-	/** @type {{ id: string, name: string, domain: string }[] | null} */
+	/** @typedef {{ id: string, name: string, domain: string, danger: string, numeric: boolean, on: string, unit: string }} Item */
+	/** @typedef {{ checked: boolean | null, above: string, below: string, open: string, critical: boolean }} Rule */
+	/** @type {Item[] | null} */
 	let catalog = $state(null);
 	let loadProblem = $state('');
 	let query = $state('');
 	/** @type {string[]} */
 	let picked = $state([]);
+	/** Les entités de la carte à l'ouverture : leur rubrique, en tête, ne bouge pas pendant qu'on coche. */
+	/** @type {string[]} */
+	let onCard = $state([]);
+	/** L'alarme de chaque entité ; `checked: null`, celle par défaut (oui pour un détecteur de danger). */
+	/** @type {Record<string, Rule>} */
+	let rules = $state({});
 	let saving = $state(false);
 	let saveProblem = $state('');
 	/** @type {HTMLInputElement | undefined} */
@@ -113,9 +121,31 @@
 			(options.entities ?? []).map((spec) => entityOf(spec)?.entity).filter(Boolean)
 		)
 	);
+	/** @param {unknown} n */
+	const field = (n) => (typeof n === 'number' ? String(n).replace('.', ',') : '');
 
 	async function openPicker() {
 		picked = [...chosenIds];
+		onCard = [...chosenIds];
+		rules = Object.fromEntries(
+			(options.entities ?? []).flatMap((spec) => {
+				const { entity, alert } = entityOf(spec) ?? {};
+				if (!entity) return [];
+				const set = alert || {};
+				return [
+					[
+						entity,
+						{
+							checked: alert === false ? false : alert ? true : null,
+							above: field(set.above),
+							below: field(set.below),
+							open: field(set.open),
+							critical: set.severity === 'critical'
+						}
+					]
+				];
+			})
+		);
 		query = '';
 		saveProblem = '';
 		requestAnimationFrame(() => search?.focus());
@@ -132,69 +162,47 @@
 		const list = (catalog ?? []).filter(
 			(e) => !needle || normalize(`${e.name} ${e.id} ${DOMAINS[e.domain] ?? ''}`).includes(needle)
 		);
-		return { total: list.length, shown: list.slice(0, SHOWN) };
+		const rest = list.filter((e) => !onCard.includes(e.id));
+		return {
+			// Celles de la carte, dans l'ordre de la carte : de quoi régler leurs alarmes sans les chercher.
+			card: list
+				.filter((e) => onCard.includes(e.id))
+				.sort((a, b) => onCard.indexOf(a.id) - onCard.indexOf(b.id)),
+			total: rest.length,
+			shown: rest.slice(0, SHOWN)
+		};
 	});
 	const groups = $derived.by(() => {
-		/** @type {Map<string, { id: string, name: string, domain: string }[]>} */
+		/** @type {Map<string, Item[]>} */
 		const map = new Map();
 		for (const e of matches.shown) map.set(e.domain, [...(map.get(e.domain) ?? []), e]);
 		// Les domaines que la carte sait lire d'abord, dans l'ordre de DOMAINS ; le reste (automatisations…) ensuite.
 		const known = Object.keys(DOMAINS);
 		const rank = (/** @type {string} */ d) => (known.includes(d) ? known.indexOf(d) : known.length);
-		return [...map]
-			.sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
-			.map(([domain, items]) => ({ domain, label: DOMAINS[domain] ?? domain, items }));
+		return [
+			...(matches.card.length ? [{ domain: '', label: 'Sur la carte', items: matches.card }] : []),
+			...[...map]
+				.sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
+				.map(([domain, items]) => ({ domain, label: DOMAINS[domain] ?? domain, items }))
+		];
 	});
 	/** @param {string} id */
 	function toggle(id) {
 		picked = picked.includes(id) ? picked.filter((p) => p !== id) : [...picked, id];
 	}
-	/** @param {MouseEvent} event */
-	async function save(event) {
-		if (!onentities || picked.length > MAX_ENTITIES) return;
-		const menu = /** @type {HTMLElement} */ (event.currentTarget).closest('[popover]');
-		saving = true;
-		saveProblem = await onentities(picked);
-		saving = false;
-		if (!saveProblem) /** @type {HTMLElement | null} */ (menu)?.hidePopover();
-	}
-
-	// Le menu ALERTES : une ligne par entité de la carte qui peut alerter, cochée si elle alerte.
-	/** @typedef {{ id: string, name: string, unit: string, danger: string, numeric: boolean, on: string, checked: boolean, above: string, below: string, open: string, critical: boolean }} Rule */
-	/** @type {Rule[]} */
-	let rules = $state([]);
-	let alertSaving = $state(false);
-	let alertProblem = $state('');
-	/** @param {unknown} n */
-	const field = (n) => (typeof n === 'number' ? String(n).replace('.', ',') : '');
-	function openAlerts() {
-		alertProblem = '';
-		const specs = new Map(
-			(options.entities ?? []).map((spec) => [entityOf(spec)?.entity, entityOf(spec)?.alert])
-		);
-		rules = entities.flatMap((entity) => {
-			const danger = (entity.domain === 'binary_sensor' && DANGERS[entity.kind ?? '']) || '';
-			const numeric = entity.value !== null;
-			const on = entity.active !== null && !danger ? (entity.on ?? 'actif') : '';
-			if (!danger && !numeric && !on) return [];
-			const rule = specs.get(entity.id);
-			const set = rule || {};
-			return [
-				{
-					id: entity.id,
-					name: entity.name,
-					unit: entity.unit,
-					danger,
-					numeric,
-					on,
-					checked: danger ? rule !== false : !!rule,
-					above: field(set.above),
-					below: field(set.below),
-					open: field(set.open),
-					critical: set.severity === 'critical'
-				}
-			];
-		});
+	/** @param {Item} item */
+	const watches = (item) => Boolean(item.danger || item.numeric || item.on);
+	/** Une alarme ne vaut que pour une entité de la carte. @param {Item} item */
+	const alarmOn = (item) =>
+		watches(item) && picked.includes(item.id) && (rules[item.id]?.checked ?? !!item.danger);
+	/** Cocher l'alarme d'une entité absente de la carte l'y ajoute. @param {Item} item */
+	function toggleAlarm(item) {
+		const on = !alarmOn(item);
+		rules[item.id] = {
+			...(rules[item.id] ?? { above: '', below: '', open: '', critical: false }),
+			checked: on
+		};
+		if (on && !picked.includes(item.id)) picked = [...picked, item.id];
 	}
 	/** Un champ vide ne compte pas ; « 21,5 » vaut 21.5. @param {string} text */
 	const parsed = (text) => {
@@ -202,33 +210,38 @@
 		return text.trim() && Number.isFinite(n) ? n : undefined;
 	};
 	/** @param {MouseEvent} event */
-	async function saveAlerts(event) {
-		if (!onalerts) return;
+	async function save(event) {
+		if (!onentities || !catalog || picked.length > MAX_ENTITIES) return;
+		const byId = new Map(catalog.map((item) => [item.id, item]));
+		// Une entité que Home Assistant ne connaît plus garde ce que le YAML dit d'elle.
 		/** @type {Record<string, any>} */
 		const alerts = {};
-		for (const rule of rules) {
-			if (rule.danger) {
-				alerts[rule.id] = rule.checked ? null : false;
+		for (const id of picked) {
+			const item = byId.get(id);
+			if (!item) continue;
+			if (item.danger) {
+				alerts[id] = alarmOn(item) ? null : false;
 				continue;
 			}
-			const above = rule.numeric ? parsed(rule.above) : undefined;
-			const below = rule.numeric ? parsed(rule.below) : undefined;
-			const open = rule.on ? parsed(rule.open) : undefined;
+			const rule = rules[id];
+			const above = rule && item.numeric ? parsed(rule.above) : undefined;
+			const below = rule && item.numeric ? parsed(rule.below) : undefined;
+			const open = rule && item.on ? parsed(rule.open) : undefined;
 			const set = {
 				...(above !== undefined ? { above } : {}),
 				...(below !== undefined ? { below } : {}),
 				...(open !== undefined ? { open: Math.max(1, Math.round(open)) } : {})
 			};
-			alerts[rule.id] =
-				rule.checked && Object.keys(set).length
-					? { ...set, ...(rule.critical ? { severity: 'critical' } : {}) }
+			alerts[id] =
+				alarmOn(item) && Object.keys(set).length
+					? { ...set, ...(rule?.critical ? { severity: 'critical' } : {}) }
 					: null;
 		}
 		const menu = /** @type {HTMLElement} */ (event.currentTarget).closest('[popover]');
-		alertSaving = true;
-		alertProblem = await onalerts(alerts);
-		alertSaving = false;
-		if (!alertProblem) /** @type {HTMLElement | null} */ (menu)?.hidePopover();
+		saving = true;
+		saveProblem = await onentities(picked, alerts);
+		saving = false;
+		if (!saveProblem) /** @type {HTMLElement | null} */ (menu)?.hidePopover();
 	}
 
 	/** @param {any} entity */
@@ -244,13 +257,70 @@
 						: 'value';
 </script>
 
+{#snippet row(/** @type {Item} */ item)}
+	{@const alarm = alarmOn(item)}
+	{@const rule = rules[item.id]}
+	<div class="row">
+		<label class="choice">
+			<input type="checkbox" checked={picked.includes(item.id)} onchange={() => toggle(item.id)} />
+			<span class="min-w-0"
+				><span class="block">{item.name}</span><span class="id block text-label"
+					>{item.id}{#if item.danger}
+						· critique : {item.danger}{/if}</span
+				></span
+			>
+		</label>
+		{#if watches(item)}
+			<label class="alarm" title="Alarme : {item.name}">
+				<input
+					type="checkbox"
+					checked={alarm}
+					onchange={() => toggleAlarm(item)}
+					aria-label="Alarme : {item.name}"
+				/>
+			</label>
+		{/if}
+		{#if alarm && !item.danger && rule}
+			<div class="limits">
+				{#if item.numeric}
+					<label
+						>au-dessus de <input
+							inputmode="decimal"
+							bind:value={rule.above}
+							aria-label="{item.name} : au-dessus de"
+						/>{item.unit}</label
+					>
+					<label
+						>en dessous de <input
+							inputmode="decimal"
+							bind:value={rule.below}
+							aria-label="{item.name} : en dessous de"
+						/>{item.unit}</label
+					>
+				{/if}
+				{#if item.on}
+					<label
+						>{item.on} depuis plus de
+						<input
+							inputmode="numeric"
+							bind:value={rule.open}
+							aria-label="{item.name} : {item.on} depuis plus de, en minutes"
+						/>min</label
+					>
+				{/if}
+				<label><input type="checkbox" bind:checked={rule.critical} /> critique, orange sinon</label>
+			</div>
+		{/if}
+	</div>
+{/snippet}
+
 <Panel tag="MAISON" source={data?.source} {status} hasData={!!data} {tabs}>
 	{#snippet tagAction()}
 		{#if onentities}
 			<CardMenu
 				id="{uid}-entities"
 				label="ENTITÉS"
-				title="Choisir les entités de la carte"
+				title="Choisir les entités de la carte et leurs alarmes"
 				onopen={openPicker}
 			>
 				<div class="picker font-mono">
@@ -261,6 +331,9 @@
 						aria-label="Chercher une entité"
 						bind:value={query}
 					/>
+					<p class="cols m-0 text-label" aria-hidden="true">
+						<span>CARTE</span><span>ALARME</span>
+					</p>
 					<div class="choices">
 						{#if loadProblem}
 							<p class="m-0 bad">{loadProblem}</p>
@@ -270,18 +343,7 @@
 							{#each groups as group (group.domain)}
 								<p class="domain m-0">{group.label}</p>
 								{#each group.items as item (item.id)}
-									<label class="choice">
-										<input
-											type="checkbox"
-											checked={picked.includes(item.id)}
-											onchange={() => toggle(item.id)}
-										/>
-										<span class="min-w-0"
-											><span class="block">{item.name}</span><span class="id block text-label"
-												>{item.id}</span
-											></span
-										>
-									</label>
+									{@render row(item)}
 								{/each}
 							{:else}
 								<p class="m-0 text-label">Aucune entité pour cette recherche.</p>
@@ -293,81 +355,15 @@
 					</div>
 					{#if saveProblem}<p class="m-0 bad">{saveProblem}</p>{/if}
 					<div class="actions">
-						<span class="text-label" class:bad={picked.length > MAX_ENTITIES}
-							>{picked.length} / {MAX_ENTITIES}</span
+						<span class="text-label"
+							><span class:bad={picked.length > MAX_ENTITIES}>{picked.length} / {MAX_ENTITIES}</span
+							> · alarme sans seuil : rien</span
 						>
 						<button
 							type="button"
 							class="cw-card-action"
-							disabled={saving || picked.length > MAX_ENTITIES}
+							disabled={saving || !catalog || picked.length > MAX_ENTITIES}
 							onclick={save}>{saving ? '…' : 'VALIDER'}</button
-						>
-					</div>
-				</div>
-			</CardMenu>
-		{/if}
-		{#if onalerts && entities.length}
-			<CardMenu
-				id="{uid}-alerts"
-				label="ALERTES"
-				title="Régler les alertes des entités"
-				onopen={openAlerts}
-			>
-				<div class="picker font-mono">
-					<div class="choices">
-						{#each rules as rule (rule.id)}
-							<div class="rule">
-								<label class="choice">
-									<input type="checkbox" bind:checked={rule.checked} />
-									<span class="min-w-0"
-										><span class="block">{rule.name}</span>{#if rule.danger}<span
-												class="id block text-label">critique : {rule.danger}</span
-											>{/if}</span
-									>
-								</label>
-								{#if rule.checked && !rule.danger}
-									<div class="limits">
-										{#if rule.numeric}
-											<label
-												>au-dessus de <input
-													inputmode="decimal"
-													bind:value={rule.above}
-													aria-label="{rule.name} : au-dessus de"
-												/>{rule.unit}</label
-											>
-											<label
-												>en dessous de <input
-													inputmode="decimal"
-													bind:value={rule.below}
-													aria-label="{rule.name} : en dessous de"
-												/>{rule.unit}</label
-											>
-										{/if}
-										{#if rule.on}
-											<label
-												>{rule.on} depuis plus de
-												<input
-													inputmode="numeric"
-													bind:value={rule.open}
-													aria-label="{rule.name} : {rule.on} depuis plus de, en minutes"
-												/>min</label
-											>
-										{/if}
-										<label
-											><input type="checkbox" bind:checked={rule.critical} /> critique, orange sinon</label
-										>
-									</div>
-								{/if}
-							</div>
-						{:else}
-							<p class="m-0 text-label">Aucune entité de la carte ne peut alerter.</p>
-						{/each}
-					</div>
-					{#if alertProblem}<p class="m-0 bad">{alertProblem}</p>{/if}
-					<div class="actions">
-						<span class="text-label">Cochée sans seuil : pas d'alerte.</span>
-						<button type="button" class="cw-card-action" disabled={alertSaving} onclick={saveAlerts}
-							>{alertSaving ? '…' : 'VALIDER'}</button
 						>
 					</div>
 				</div>
@@ -565,7 +561,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.4rem;
-		width: min(24rem, calc(100vw - 2rem));
+		width: min(28rem, calc(100vw - 2rem));
 		font-size: 0.75rem;
 	}
 	.picker input[type='search'] {
@@ -590,18 +586,43 @@
 		letter-spacing: 0.14em;
 		text-transform: uppercase;
 	}
-	.choice {
+	/* Deux colonnes : la carte à gauche, avec le nom ; l'alarme à droite, sous son en-tête. */
+	.cols {
+		display: flex;
+		justify-content: space-between;
+		font-size: 0.62rem;
+		letter-spacing: 0.14em;
+	}
+	.cols span:last-child,
+	.alarm {
+		width: 3.75rem;
+		text-align: center;
+	}
+	.row {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		border-top: 1px solid var(--color-line-soft);
+	}
+	.choice,
+	.alarm {
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
 		min-height: 2.2rem;
 		padding: 0.15rem 0;
-		border-top: 1px solid var(--color-line-soft);
 		cursor: pointer;
+	}
+	.alarm {
+		justify-content: center;
+		align-self: stretch;
 	}
 	.choice input {
 		flex: none;
 		accent-color: var(--acc);
+	}
+	.alarm input {
+		accent-color: var(--color-red);
 	}
 	.id {
 		font-size: 0.65rem;
@@ -616,8 +637,9 @@
 	.bad {
 		color: var(--color-red);
 	}
-	/* Le menu ALERTES : sous chaque entité cochée, ses seuils. */
+	/* Sous une alarme cochée, ses seuils, sur toute la largeur de la ligne. */
 	.limits {
+		grid-column: 1 / -1;
 		display: grid;
 		justify-items: start;
 		gap: 0.3rem;
@@ -648,7 +670,8 @@
 		}
 	}
 	@media (pointer: coarse) {
-		.choice {
+		.choice,
+		.alarm {
 			min-height: 44px;
 		}
 	}

@@ -11,6 +11,7 @@ import {
 	curvesOf,
 	entitySpecs,
 	homeAlerts,
+	mapCatalog,
 	mapHome,
 	wantedEntities
 } from '#lib/providers/homeassistant.js';
@@ -2519,4 +2520,18 @@ test('Home Assistant : alertes des entités choisies, d’elles-mêmes ou par se
 	assert.equal(homeAlerts(home, [], now).length, 0);
 	// `alert: false` coupe aussi l'alerte d'un détecteur de danger.
 	assert.equal(homeAlerts(home, [{ entity: 'binary_sensor.fumee', alert: false }], now).length, 0);
+});
+
+test('mapCatalog : ce que chaque entité peut surveiller, pour la colonne ALARME', () => {
+	const [smoke, door, light, temp] = mapCatalog([
+		{ entity_id: 'binary_sensor.fumee', state: 'off', attributes: { device_class: 'smoke' } },
+		{ entity_id: 'light.salon', state: 'on', attributes: {} },
+		{ entity_id: 'sensor.temp', state: '21.5', attributes: { unit_of_measurement: '°C' } },
+		{ entity_id: 'binary_sensor.porte', state: 'off', attributes: { device_class: 'door' } }
+	]).sort((a, b) => a.id.localeCompare(b.id));
+	assert.equal(smoke.id, 'binary_sensor.fumee');
+	assert.ok(smoke.danger && !smoke.on && !smoke.numeric);
+	assert.deepEqual([door.on, door.danger, door.numeric], ['ouverte', '', false]);
+	assert.deepEqual([light.on, light.numeric], ['allumé', false]);
+	assert.deepEqual([temp.numeric, temp.unit, temp.on], [true, '°C', '']);
 });
