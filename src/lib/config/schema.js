@@ -8,6 +8,7 @@ import { isWallpaperChoice } from '#lib/theme/wallpaper.js';
 import { TAB_TYPES, WIDGET_TYPES } from '#lib/widgets/types.js';
 import { MACHINE_ID, MAX_MACHINES } from '#lib/widgets/traffic/machines.js';
 import { ENTITY_ID, MAX_ENTITIES } from '#lib/providers/homeassistant.js';
+import { CAMERA_EVERY } from '#lib/providers/frigate.js';
 import { OUTSIDE_EXTRAS, parseRange } from '#lib/zones.js';
 
 const range = (/** @type {string} */ key) =>
@@ -637,6 +638,17 @@ export const EditsSchema = v.object({
 				v.array(v.pipe(v.string(), v.nonEmpty(), v.maxLength(64))),
 				v.maxLength(50)
 			),
+			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
+		})
+	),
+	// La cadence des images d'une carte Caméras, choisie dans sa roue crantée : 0 pour le direct, null
+	// pour la cadence de la carte (son rafraîchissement).
+	cardEvery: v.optional(
+		v.object({
+			desk: DeskId,
+			layout: v.picklist(['desktop', 'wide']),
+			index: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(40)),
+			every: v.nullable(v.picklist(CAMERA_EVERY)),
 			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
 		})
 	),

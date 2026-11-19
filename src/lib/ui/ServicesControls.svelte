@@ -1,6 +1,6 @@
 <script>
 	import { glitchCard } from '#lib/fx/glitch.js';
-	import { applyAppearance } from '#lib/theme/apply.js';
+	import { chooseAppearance } from '#lib/theme/apply.js';
 
 	/**
 	 * `onarrange` n'est donné que si l'on peut écrire le YAML : sans lui, pas de crayon.
@@ -10,10 +10,31 @@
 	 *   saving?: boolean,
 	 *   onarrange?: () => void,
 	 *   onvalidate?: () => void,
-	 *   oncancel?: () => void
+	 *   oncancel?: () => void,
+	 *   onrecheck?: () => Promise<void>
 	 * }}
+	 * `onrecheck` : le bouton ↻, qui revérifie les services tout de suite.
 	 */
-	let { appearance, arranging = false, saving = false, onarrange, onvalidate, oncancel } = $props();
+	let {
+		appearance,
+		arranging = false,
+		saving = false,
+		onarrange,
+		onvalidate,
+		oncancel,
+		onrecheck
+	} = $props();
+
+	let checking = $state(false);
+	/** @param {MouseEvent} event */
+	async function recheck(event) {
+		if (!onrecheck || checking) return;
+		const button = /** @type {Element} */ (event.currentTarget);
+		checking = true;
+		await onrecheck();
+		checking = false;
+		glitchCard(button);
+	}
 
 	/** @type {Record<string, { label: string, next: string }>} */
 	const SORTS = {
@@ -31,7 +52,7 @@
 	 */
 	async function act(event, key, value) {
 		const button = /** @type {Element} */ (event.currentTarget);
-		await applyAppearance(appearance, key, value);
+		await chooseAppearance(key, value);
 		glitchCard(button);
 	}
 
@@ -65,6 +86,22 @@
 		aria-label="Ordre des services : {sort.label}. Changer d'ordre."
 		onclick={(e) => act(e, 'serviceSort', sort.next)}>ORDRE : {sort.label}</button
 	>
+	{#if onrecheck}
+		<button
+			type="button"
+			class="cw-card-action recheck"
+			class:spin={checking}
+			disabled={arranging || checking}
+			title="Revérifier les services maintenant"
+			aria-label="Revérifier les services maintenant"
+			aria-busy={checking}
+			onclick={recheck}
+		>
+			<svg viewBox="0 0 24 24" aria-hidden="true">
+				<path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" />
+			</svg>
+		</button>
+	{/if}
 	{#if arranging}
 		<!-- VALIDER tombe sous le pointeur, à la place du crayon. -->
 		<button
@@ -95,6 +132,38 @@
 </div>
 
 <style>
+	.recheck {
+		display: grid;
+		place-items: center;
+		min-width: var(--hit);
+		padding: 0;
+	}
+	.recheck svg {
+		width: var(--icon);
+		height: var(--icon);
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	/* Tourne le temps de la vérification ; sans mouvement, le bouton grisé suffit à le dire. */
+	.spin svg {
+		animation: recheck-spin 0.8s linear infinite;
+	}
+	@keyframes recheck-spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.spin svg {
+			animation: none;
+		}
+	}
+	:global(.still) .spin svg {
+		animation: none;
+	}
 	.pencil {
 		display: grid;
 		place-items: center;

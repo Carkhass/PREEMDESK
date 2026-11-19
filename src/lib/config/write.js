@@ -25,6 +25,7 @@ import { keepFormat } from './keep-format.js';
  *   topology?: { nodes: Record<string, any>[], links: Record<string, any>[] },
  *   cardSources?: CardSourcesEdit,
  *   cardCams?: CardCamsEdit,
+ *   cardEvery?: CardEveryEdit,
  *   cardMachines?: CardMachinesEdit,
  *   cardEntities?: CardEntitiesEdit,
  *   cardAlerts?: CardAlertsEdit,
@@ -34,6 +35,7 @@ import { keepFormat } from './keep-format.js';
  * }} ConfigEdits
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, type: string, sources: string[], screen?: number }} CardSourcesEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, cams: string[], screen?: number }} CardCamsEdit
+ * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, every: number | null, screen?: number }} CardEveryEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, machines: string[], screen?: number }} CardMachinesEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, entities: string[], screen?: number }} CardEntitiesEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, alerts: Record<string, false | null | { above?: number, below?: number, open?: number, severity?: 'critical' | 'warning' }>, screen?: number }} CardAlertsEdit
@@ -242,6 +244,24 @@ function findCard(doc, { desk, layout, index, type, screen }) {
 		throw new EditRefused('Cette carte a changé de place dans le fichier.');
 	}
 	return { widgets: /** @type {any} */ (widgets), card: /** @type {any} */ (card) };
+}
+
+/**
+ * La cadence des images d'une carte Caméras : `options.every`, en secondes, 0 pour le direct ; `null`
+ * la retire, la carte reprend son rafraîchissement.
+ * @param {import('yaml').Document} doc
+ * @param {CardEveryEdit} edit
+ */
+function writeCardEvery(doc, { desk, layout, index, every, screen }) {
+	const { card } = findCard(doc, { desk, layout, index, type: 'cameras', screen });
+	const options = card.get('options', true);
+	if (every !== null) {
+		if (isMap(options)) options.set('every', every);
+		else card.set('options', doc.createNode({ every }, { flow: true }));
+	} else if (isMap(options)) {
+		options.delete('every');
+		if (!options.items.length) card.delete('options');
+	}
 }
 
 /**
@@ -474,6 +494,7 @@ export function applyEdits(text, edits) {
 	if (serviceOrder) writeServiceOrder(doc, serviceOrder);
 	if (edits.cardSources) writeCardSources(doc, edits.cardSources);
 	if (edits.cardCams) writeCardCams(doc, edits.cardCams);
+	if (edits.cardEvery) writeCardEvery(doc, edits.cardEvery);
 	if (edits.cardMachines) writeCardMachines(doc, edits.cardMachines);
 	if (edits.cardEntities) writeCardEntities(doc, edits.cardEntities);
 	if (edits.cardAlerts) writeCardAlerts(doc, edits.cardAlerts);

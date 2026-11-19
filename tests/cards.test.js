@@ -114,6 +114,26 @@ test('plusieurs cartes Caméras : chacune ses caméras, la première vide montre
 	);
 });
 
+test('la cadence des images d’une carte Caméras s’écrit, et se retire', () => {
+	const text = [
+		'layouts:',
+		'  desktop:',
+		'    plateau: { cols: 60, rows: 40 }',
+		'    widgets:',
+		'      - { type: cameras, x: 0, y: 0, w: 18, h: 9, options: { cams: [porte] } }',
+		''
+	].join('\n');
+	const edit = { desk: 'main', layout: /** @type {const} */ ('desktop'), index: 0 };
+	const live = applyEdits(text, { cardEvery: { ...edit, every: 0 } });
+	assert.match(live, /options: \{ cams: \[ porte \], every: 0 \}/);
+	const back = applyEdits(live, { cardEvery: { ...edit, every: null } });
+	assert.match(back, /options: \{ cams: \[ porte \] \}/);
+	const check = (/** @type {unknown} */ every) =>
+		v.safeParse(EditsSchema, { revision: 1, cardEvery: { ...edit, every } }).success;
+	assert.equal(check(30), true);
+	assert.equal(check(7), false);
+});
+
 test('le choix des caméras d’une carte s’écrit, sans doubler celles d’une autre', () => {
 	const text = [
 		'layouts:',

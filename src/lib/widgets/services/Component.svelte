@@ -443,7 +443,7 @@
 								rel={issue.href ? 'noopener noreferrer' : undefined}
 							>
 								<span class="glyph font-mono" aria-hidden="true"
-									>{issue.state === 'off' ? '×' : '!'}</span
+									>{#if issue.state === 'off'}<span class="dead">xP</span>{:else}!{/if}</span
 								>
 								<span class="issue-text">
 									<span class="issue-head">
@@ -609,6 +609,12 @@
 	}
 	.issue.off {
 		--state: var(--color-red);
+	}
+	.dead {
+		display: inline-block;
+		font-size: 0.8rem;
+		letter-spacing: 0.05em;
+		transform: rotate(90deg);
 	}
 	.glyph {
 		flex: none;
@@ -860,8 +866,16 @@
 	.line.warn .name::before {
 		content: '! ';
 	}
+	/* Hors ligne : « xP », yeux en croix et langue tirée, tourné pour regarder vers le haut. Une croix seule
+	   se lisait comme un bouton pour fermer. */
 	.line.off .name::before {
-		content: '× ';
+		content: 'xP';
+		display: inline-block;
+		margin-right: 0.35em;
+		font-family: var(--font-mono);
+		font-size: 0.8em;
+		font-weight: 700;
+		transform: rotate(90deg);
 	}
 	.line.idle {
 		color: var(--color-label);

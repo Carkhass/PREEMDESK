@@ -1,7 +1,8 @@
 <script>
 	import Panel from '#lib/ui/Panel.svelte';
 	import CheckMenu from '#lib/ui/CheckMenu.svelte';
-	import { cameraHeight } from '#lib/providers/frigate.js';
+	import CardOptions from '#lib/ui/CardOptions.svelte';
+	import { CAMERA_EVERY, cameraHeight } from '#lib/providers/frigate.js';
 
 	/**
 	 * `options.cams` : les caméras de la carte. Sans elles, `rest` dit si elle montre celles que les autres
@@ -9,11 +10,13 @@
 	 * @type {{
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
-	 *   options?: { cams?: string[], taken?: string[], rest?: boolean },
-	 *   oncams?: (cams: string[]) => Promise<string>
+	 *   options?: { cams?: string[], taken?: string[], rest?: boolean, every?: number },
+	 *   oncams?: (cams: string[]) => Promise<string>,
+	 *   onevery?: (every: number | null) => Promise<string>
 	 * }}
+	 * `options.every` : une image toutes les N secondes, 0 pour le direct ; absent, au rythme de la carte.
 	 */
-	let { data, status, options = {}, oncams } = $props();
+	let { data, status, options = {}, oncams, onevery } = $props();
 
 	/** L'heure d'une détection, dans le fuseau de ce navigateur. @param {number} at */
 	const clock = (at) =>
@@ -71,16 +74,96 @@
 				(typeof devicePixelRatio === 'number' ? devicePixelRatio : 1)
 		)
 	);
+	/** La cadence choisie : 0 pour le direct, N secondes, ou rien (au rythme de la carte). */
+	const every = $derived(
+		typeof options.every === 'number' && CAMERA_EVERY.includes(options.every) ? options.every : null
+	);
+	let visible = $state(true);
+	$effect(() => {
+		const update = () => (visible = !document.hidden);
+		update();
+		document.addEventListener('visibilitychange', update);
+		return () => document.removeEventListener('visibilitychange', update);
+	});
+	/** Le direct seulement à l'écran et onglet visible : ailleurs, la dernière image, et Frigate se repose. */
+	const live = $derived(every === 0 && onScreen && visible);
+	// Une image toutes les N secondes, à l'écran seulement : un compteur que l'adresse de l'image suit.
+	let tick = $state(0);
+	$effect(() => {
+		if (!every || !onScreen || !visible) return;
+		const timer = setInterval(() => (tick += 1), every * 1000);
+		return () => clearInterval(timer);
+	});
 	/** @type {unknown} */
 	let lastShot;
 	/** Hors écran, l'image garde son adresse : le navigateur ne la retélécharge pas. */
 	const shot = $derived.by(() => {
-		if (onScreen) lastShot = data?.updated;
+		if (onScreen) lastShot = every ? `${data?.updated}-${tick}` : data?.updated;
 		return lastShot;
 	});
+
+	const EVERY_LABELS = /** @type {Record<number, string>} */ ({
+		0: 'LIVE',
+		1: '1 s',
+		5: '5 s',
+		10: '10 s',
+		30: '30 s',
+		60: '1 min',
+		300: '5 min'
+	});
+	let everyBusy = $state(false);
+	let everyProblem = $state('');
+	/** @param {number} value */
+	async function chooseEvery(value) {
+		if (!onevery || everyBusy || value === (every ?? 10)) return;
+		everyBusy = true;
+		everyProblem = (await onevery(value)) ?? '';
+		everyBusy = false;
+	}
 </script>
 
-<Panel tag="FRIGATE // {data ? shown.length : '—'} CAM" {status} hasData={!!data} {glitch}>
+{#snippet settings()}
+	<CardOptions
+		id="{menuId}-options"
+		foot={everyProblem || 'Pour cette carte seule, écrit tout de suite dans le YAML.'}
+	>
+		<div class="group" role="group" aria-label="Caméras">
+			<h3 class="group-title font-mono">Caméras</h3>
+			<div class="group-body">
+				<fieldset class="field row wide" disabled={everyBusy}>
+					<legend>Images</legend>
+					<div class="segments">
+						{#each CAMERA_EVERY as value (value)}
+							<label class="segment">
+								<input
+									class="sr-only"
+									type="radio"
+									name="{menuId}-every"
+									{value}
+									checked={(every ?? 10) === value}
+									onchange={() => chooseEvery(value)}
+								/>
+								<span class="font-mono">{EVERY_LABELS[value]}</span>
+							</label>
+						{/each}
+					</div>
+				</fieldset>
+				<p class="wide m-0 font-mono text-micro text-label">
+					LIVE : le flux de Frigate, relayé par Preemdesk, tant que la carte est à l'écran.
+				</p>
+			</div>
+		</div>
+	</CardOptions>
+{/snippet}
+
+<Panel
+	tag="FRIGATE // {data ? shown.length : '—'} CAM"
+	{status}
+	hasData={!!data}
+	{glitch}
+	class="cw-options-card"
+	tagAction={onevery ? settings : undefined}
+>
 	{#snippet aside()}
 		{#if oncams && data?.cams?.length > 1}
 			<button
@@ -133,8 +216,10 @@
 					{#if cam.id && !cam.hidden && gridHeight}
 						<img
 							class="shot"
-							src="/api/cameras/{encodeURIComponent(cam.id)}?t={shot}&h={imageHeight}"
-							alt="Dernière image de {cam.name}"
+							src={live
+								? `/api/cameras/${encodeURIComponent(cam.id)}/live?h=${imageHeight}`
+								: `/api/cameras/${encodeURIComponent(cam.id)}?t=${shot}&h=${imageHeight}`}
+							alt="{live ? 'Direct' : 'Dernière image'} de {cam.name}"
 							loading="lazy"
 						/>
 					{/if}

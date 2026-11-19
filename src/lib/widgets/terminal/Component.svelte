@@ -1,7 +1,7 @@
 <script>
 	import { onMount, tick } from 'svelte';
 	import { glitchCard } from '#lib/fx/glitch.js';
-	import { applyAppearance } from '#lib/theme/apply.js';
+	import { chooseAppearance } from '#lib/theme/apply.js';
 	import CardMenu from '#lib/ui/CardMenu.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import { SOURCES, visibleLines } from './sources.js';
@@ -39,7 +39,7 @@
 	 */
 	function toggle(id, shown) {
 		const next = shown ? hidden.filter((other) => other !== id) : [...hidden, id];
-		applyAppearance(undefined, 'terminalHide', next.join(','));
+		chooseAppearance('terminalHide', next.join(','));
 	}
 
 	/** @type {Record<string, string>} */

@@ -89,6 +89,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   Une carte peut garder ses vues dans le YAML (`options.cpu`, `options.ram`, `options.stacked`).
 - **Matrice des services.** À gauche de la carte Services, une case par service, une teinte de vert par gestionnaire ;
   une panne passe au rouge, une alerte à l'orange. Survoler une case nomme le service, son gestionnaire et son état.
+- **Revérifier les services :** ↻, dans la carte Services, relance tout de suite le test de chaque service, après une
+  correction, sans attendre le prochain relevé ; la carte Alertes suit. Du réseau local seulement.
+- **Service hors ligne :** « xP », yeux en croix et langue tirée ; « ! » pour un service en alerte.
 - **Le titre ouvre le service.** Le titre d'une carte qui lit un seul service ouvre son interface dans un nouvel onglet.
 - **Navigateur intégré.** Réglage « Ouvrir les services dans la page » : ils s'ouvrent dans une fenêtre sous l'en-tête.
   Le serveur vérifie d'abord le certificat de chaque service : auto-signé, expiré ou au mauvais nom, il s'ouvre dans un
@@ -98,7 +101,14 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Une disposition par taille d'écran.** Le mode édition règle celle de l'écran en cours ; un autre écran prend la plus
   proche, à l'échelle.
 - **Écran dédié :** `?kiosk=1` retire l'en-tête et le bandeau.
-- **Réglages d'apparence dans l'adresse :** un favori garde thème, fond et options.
+- **Réglages d'apparence dans l'adresse :** un favori garde thème, fond et options. Les options choisies sur une carte
+  (ORDRE et AGRANDIR de Services, durée de Ressources, sources du Terminal) s'écrivent dans le YAML et restent sur
+  tout appareil ; de l'extérieur ou en lecture seule, elles ne vivent que dans l'adresse.
+- **Caméras en direct :** la roue crantée de la carte Caméras règle sa cadence : LIVE (le flux de Frigate, relayé par
+  Preemdesk tant que la carte est à l'écran), puis une image toutes les 1, 5, 10 ou 30 s, 1 ou 5 min.
+- **Frigate protégé par un mot de passe :** sa source accepte des identifiants (`utilisateur!motdepasse`, rôle viewer
+  de préférence) pour son port authentifié, 8971, et « certificat auto-signé » s'il le faut ; Preemdesk ouvre une
+  session et la rouvre quand elle expire. Sans identifiants, le port interne 5000 reste lu sans connexion.
 - **Fonds en image :** Fond « image » ouvre des vignettes : cinq fonds livrés avec Preemdesk, puis les tiens, ajoutés
   par le bouton + (`?background=custom&wallpaper=circuit` pour en essayer un).
 - **Mode léger** (réglage « Mode léger ») : le mouvement s'arrête, pas les données ; les images des caméras

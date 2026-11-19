@@ -1830,13 +1830,9 @@ test('caméras : une image à la taille de la vignette, sans relire la config à
 		/** @type {any} */ (
 			async (/** @type {string} */ url) => {
 				asked.push(url);
-				return { cameras: { salon: {} } };
-			}
-		),
-		/** @type {any} */ (
-			async (/** @type {string} */ url) => {
-				asked.push(url);
-				return { status: 200, buffer: Buffer.from('jpg') };
+				return url.endsWith('/api/config')
+					? { status: 200, body: JSON.stringify({ cameras: { salon: {} } }) }
+					: { status: 200, buffer: Buffer.from('jpg') };
 			}
 		)
 	);
@@ -1848,6 +1844,65 @@ test('caméras : une image à la taille de la vignette, sans relire la config à
 		'http://frigate.test/api/salon/latest.jpg?height=240&h=240',
 		'http://frigate.test/api/salon/latest.jpg?height=240&h=240'
 	]);
+	// Le direct : seulement pour une caméra connue de Frigate.
+	assert.deepEqual(await frigate.liveUrl('salon', 360), {
+		url: 'http://frigate.test/api/salon?fps=5&height=360&h=360',
+		headers: {},
+		insecure: false
+	});
+	assert.equal(await frigate.liveUrl('ailleurs'), null);
+});
+
+test('Frigate : avec des identifiants, une session par cookie, rouverte quand elle expire', async () => {
+	forgetSessions();
+	/** @type {string[]} */
+	const asked = [];
+	let logins = 0;
+	let refuse = false;
+	const frigate = createFrigate(
+		{ url: 'https://frigate.test:8971', login: 'vue!secret', insecure: true },
+		/** @type {any} */ (
+			async (/** @type {string} */ url, /** @type {any} */ options) => {
+				const path = url.replace('https://frigate.test:8971', '');
+				asked.push(
+					`${path} ${options?.headers?.Cookie ?? ''} ${options?.insecure ? 'insecure' : ''}`.trim()
+				);
+				if (path === '/api/login') {
+					const { user, password } = JSON.parse(options.body);
+					if (user !== 'vue' || password !== 'secret') return { status: 401, headers: {} };
+					logins += 1;
+					return {
+						status: 200,
+						headers: { 'set-cookie': [`frigate_token=t${logins}; Path=/; HttpOnly`] }
+					};
+				}
+				if (refuse && options?.headers?.Cookie === 'frigate_token=t1') {
+					return { status: 401, body: '' };
+				}
+				return { status: 200, body: '0.16.2-abc' };
+			}
+		)
+	);
+	assert.equal(await frigate.version(), '0.16.2-abc');
+	// Le jeton expire : Frigate refuse, la session se rouvre une fois, sans erreur.
+	refuse = true;
+	assert.equal(await frigate.version(), '0.16.2-abc');
+	assert.equal(logins, 2);
+	assert.deepEqual(asked, [
+		'/api/login  insecure',
+		'/api/version frigate_token=t1 insecure',
+		'/api/version frigate_token=t1 insecure',
+		'/api/login  insecure',
+		'/api/version frigate_token=t2 insecure'
+	]);
+	// De mauvais identifiants se disent clairement.
+	forgetSessions();
+	const wrong = createFrigate(
+		{ url: 'https://frigate.test:8971', login: 'vue!faux' },
+		/** @type {any} */ (async () => ({ status: 401, headers: {} }))
+	);
+	await assert.rejects(wrong.version(), /identifiants refusés/);
+	forgetSessions();
 });
 
 test('Portainer : les environnements sans snapshots, le nom de l’hôte relu rarement', async () => {

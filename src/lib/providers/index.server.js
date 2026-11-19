@@ -195,6 +195,7 @@ function hostedServices(groups, resolve = (url) => ipOfUrl(/** @type {any} */ (u
  *   media: ReturnType<typeof createMedia>,
  *   proposal: (() => Promise<any>) | null,
  *   homeCatalog: (() => Promise<{ id: string, name: string, domain: string }[]>) | null,
+ *   recheck: () => void,
  *   places: () => Promise<{ dockerIp: string, resolve: (url: unknown) => string }>,
  *   proxmox: ReturnType<typeof createProxmox> | null,
  *   unraid: ReturnType<typeof createUnraid> | null,
@@ -217,18 +218,20 @@ const tracker = /** @type {ReturnType<typeof createAlertTracker>} */ (holder.__p
  * @template T
  * @param {() => Promise<T>} load
  * @param {number} [ttl]
- * @returns {() => Promise<T>}
+ * @returns {(() => Promise<T>) & { forget: () => void }}
  */
 function shared(load, ttl = SHARED_TTL_MS) {
 	/** @type {{ at: number, value: Promise<T> } | undefined} */
 	let hit;
-	return () => {
+	const read = () => {
 		if (hit && Date.now() - hit.at < ttl) return hit.value;
 		const value = load();
 		hit = { at: Date.now(), value };
 		value.catch(() => (hit = undefined));
 		return value;
 	};
+	// Oublie le dernier relevé : le prochain appel relève pour de vrai (bouton ↻ de Services).
+	return Object.assign(read, { forget: () => (hit = undefined) });
 }
 
 /**
@@ -560,7 +563,7 @@ function build(config, revision, providers, named) {
 	}
 	if (media.hasPlex) found['plex-now'] = shared(media.plexNow);
 
-	const frigate = providers.frigate ? createFrigate(providers.frigate, json, request) : null;
+	const frigate = providers.frigate ? createFrigate(providers.frigate, request) : null;
 	// Toutes les caméras : chaque carte Caméras garde les siennes (`options.cams`, voir layout.js).
 	if (frigate) found.cameras = () => frigate.cameras();
 
@@ -1043,6 +1046,11 @@ function build(config, revision, providers, named) {
 		media,
 		proposal,
 		homeCatalog: providers.homeassistant ? createHomeCatalog(providers.homeassistant, json) : null,
+		// Revérifier les services : les pings et Portainer relèvent au prochain appel, sans attendre.
+		recheck: () => {
+			ping?.forget();
+			containers?.forget();
+		},
 		places,
 		proxmox,
 		unraid,
@@ -1114,6 +1122,19 @@ export async function fetchWidget(key, offline = new Set(), range) {
 }
 
 /**
+ * Revérifie les services tout de suite (bouton ↻ de la carte Services) : pings et conteneurs relevés à
+ * nouveau, cartes Services et Alertes oubliées. Rend les données fraîches de la carte Services.
+ */
+export async function recheckServices() {
+	const base = sources();
+	base.recheck();
+	for (const key of [...base.cache.keys()]) {
+		if (key === 'services' || key === 'alerts') base.cache.delete(key);
+	}
+	return fetchWidget('services');
+}
+
+/**
  * Oublie le dernier relevé d'une carte : ses données viennent de changer ici même.
  * @param {string} key
  */
@@ -1157,6 +1178,15 @@ export function dataKeyProblem(key) {
  */
 export function cameraImage(id, height) {
 	return sources().frigate?.image(id, height) ?? Promise.resolve(null);
+}
+
+/**
+ * Le direct d'une caméra : l'adresse du MJPEG de Frigate et sa session, que seul notre serveur ouvre.
+ * @param {string} id
+ * @param {number} [height]
+ */
+export function cameraLiveUrl(id, height) {
+	return sources().frigate?.liveUrl(id, height) ?? Promise.resolve(null);
 }
 
 /**

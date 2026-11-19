@@ -2,7 +2,7 @@
 	import { getContext } from 'svelte';
 	import { percent } from '#lib/format.js';
 	import { glitchCard } from '#lib/fx/glitch.js';
-	import { applyAppearance } from '#lib/theme/apply.js';
+	import { chooseAppearance } from '#lib/theme/apply.js';
 	import CardMenu from '#lib/ui/CardMenu.svelte';
 	import CheckMenu from '#lib/ui/CheckMenu.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
@@ -39,7 +39,7 @@
 		const menu = /** @type {HTMLElement} */ (button.closest('[popover]'));
 		const opener = document.querySelector(`[popovertarget="${menu.id}"]`);
 		menu.hidePopover();
-		await applyAppearance(undefined, 'trafficRange', id);
+		await chooseAppearance('trafficRange', id);
 		glitchCard(opener);
 	}
 

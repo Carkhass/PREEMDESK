@@ -108,7 +108,7 @@ docs/
 | `flow` (chemins par vue : accès, entrant, sortant, stockage, maison ; débits mesurés) | graphe commun + Caddy, Docker (Portainer), qBittorrent, Tautulli (`docs/flux.md`) |
 | `topology` (scène isométrique : machines, fiche, ce qui tombe avec elles) | graphe commun + Proxmox, statuts (`docs/flux.md`) |
 | `plex-now` (s'adapte au nombre de flux simultanés ; « LECTURE » quand plusieurs lecteurs) | Tautulli `get_activity`, Jellyfin `/Sessions` et journal d'activité |
-| `cameras` | Frigate `/api/<cam>/latest.jpg`, événements |
+| `cameras` (cadence par carte dans sa roue crantée : LIVE, 1 s à 5 min, `options.every`) | Frigate `/api/<cam>/latest.jpg`, événements ; direct : MJPEG `/api/<cam>` relayé par `/api/cameras/<id>/live` |
 | `terminal` (journal qui défile ; déverrouillé, le shell de Preemdesk) | flux d'événements agrégés (SSE) ; pseudo-terminal par WebSocket |
 | `alerts` | règles (ex. torrents bloqués > N jours, service down, disque > X %) |
 | `network` (ICE : tunnel, cert, DNS, pare-feu, VPN) | Cloudflare API ; filtres DNS additionnés : AdGuard `/control/stats`, Pi-hole 6 `/api/stats/summary` |
@@ -376,7 +376,7 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
 ## Idées à creuser
 
 À aborder une fois le chantier de base fini, c'est-à-dire tout ce qui précède la publication (P5).
-
+- **un "TOP"** pour voir les processus d'un hyperviseur/lxc/vm ?
 - **Caméras en grand** — Un bouton sur la carte la passe en live ou en images fixes. Un clic sur une caméra l'agrandit en
   lightbox, avec une animation fluide : la caméra au centre, la chronologie à droite, les derniers événements en dessous, et un
   lien pour ouvrir Frigate. Le serveur relaie la vidéo, le navigateur ne parle jamais à Frigate ; sans go2rtc ou sans

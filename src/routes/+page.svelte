@@ -123,6 +123,17 @@
 		}
 	}
 
+	/** Bouton ↻ de Services : le serveur revérifie tout de suite, puis la carte Alertes suit. */
+	async function recheckServices() {
+		try {
+			const response = await fetch('/api/services/recheck', { method: 'POST' });
+			if (response.ok) fresh.services = { ...(await response.json()), receivedAt: Date.now() };
+		} catch {
+			// Serveur injoignable : la carte le dit déjà.
+		}
+		if (watched.split(',').includes('alerts')) await poll('alerts');
+	}
+
 	/** Horloge de la fraîcheur. @type {number} */
 	let now = $state(Date.now());
 	let watching = $state(false);
@@ -1825,7 +1836,7 @@
 	 * Écrit un choix fait depuis une carte du desk affiché (ses caméras, ses machines, ses vues), pour
 	 * cette carte seule. Rend le refus du serveur, ou une chaîne vide.
 	 * @param {any} slot
-	 * @param {'cardCams' | 'cardMachines' | 'cardViews' | 'cardEntities' | 'cardAlerts'} edit
+	 * @param {'cardCams' | 'cardEvery' | 'cardMachines' | 'cardViews' | 'cardEntities' | 'cardAlerts'} edit
 	 * @param {Record<string, unknown>} values
 	 */
 	async function writeCard(slot, edit, values) {
@@ -2000,6 +2011,7 @@
 		onarrange={data.edit.enabled && !editing ? () => (arrangingServices = true) : undefined}
 		onvalidate={saveServiceOrder}
 		oncancel={stopArranging}
+		onrecheck={data.zone === 'lan' ? recheckServices : undefined}
 	/>
 {/snippet}
 {#snippet slotCard(
@@ -2047,6 +2059,9 @@
 					tabs={slot.type === 'services' ? servicesControls : undefined}
 					oncams={slot.type === 'cameras' && active && data.edit.enabled && !editing
 						? (/** @type {string[]} */ cams) => writeCard(slot, 'cardCams', { cams })
+						: undefined}
+					onevery={slot.type === 'cameras' && active && data.edit.enabled && !editing
+						? (/** @type {number | null} */ every) => writeCard(slot, 'cardEvery', { every })
 						: undefined}
 					onmachines={slot.type === 'traffic' && active && data.edit.enabled && !editing
 						? (/** @type {string[]} */ machines) => writeCard(slot, 'cardMachines', { machines })
