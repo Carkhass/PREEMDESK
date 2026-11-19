@@ -177,10 +177,11 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   hauteur où son contenu tient, n'en descend plus, et grandit d'elle-même si elle déborde et que la place le permet. Les
   cartes faites d'une liste (services, alertes…) défilent par nature. Réglage `smallCards` : les minimums fixes d'avant.
   Un élément `data-stretch` (courbe de l'onduleur, listes de la lecture) compte comme place libre jusqu'à sa hauteur
-  minimale. À faire : un moyen de vérifier les minimums de largeur et de hauteur de toutes les cartes, présentes et à
-  venir (par exemple un test dans le navigateur qui réduit chacune, données factices, et signale ce qui déborde, se coupe
-  ou passe à la ligne) : le défaut revient souvent (onduleur bloqué à 16 cases, compteurs à 28 de large). Une fois les
-  cartes prévues faites (catalogue), pour ne pas le refaire.
+  minimale (`neededCells`, `src/lib/widgets/fit.js`). Banc d'essai fait : `/dev/cards` (dev seulement, `?run=1`) pose
+  chaque carte sur les données de démo dans une case du plateau, la réduit pas à pas et dresse le tableau de ses
+  minimums réels (rien ne défile, ne déborde ni n'est tronqué), de la mesure du mode édition, et de ce qui cloche à son
+  minimum déclaré. Il a trouvé l'hyperviseur bloqué à sa propre hauteur (vues sans `data-stretch`). À suivre : un
+  affichage condensé par carte (graphiques en chiffres), puis des minimums plus bas.
 - **Plateau** — La disposition : la surface de l'écran découpée en cases de 1,5 rem (`src/lib/widgets/plateau.js`), un
   écran plus grand en compte plus, aucune taille d'écran n'est imposée. Chaque carte occupe un rectangle de cases
   (`plateau: { cols, rows }`, `x, y, w, h` sur chaque carte, `locked`). En édition : déplacer, tirer les quatre bords et les quatre coins, ajouter,

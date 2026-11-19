@@ -30,6 +30,7 @@
 	import ServicesControls from '#lib/ui/ServicesControls.svelte';
 	import PlateauEditor from '#lib/ui/PlateauEditor.svelte';
 	import PlateauRulers from '#lib/ui/PlateauRulers.svelte';
+	import { neededCells } from '#lib/widgets/fit.js';
 	import { GAP_REM, moveInOrder, moveTab, newDesk, toggleTab } from '#lib/widgets/edit.js';
 	import { fitSheet, resolveLayout, slotKey, visibleTypes } from '#lib/widgets/layout.js';
 	import { DEFAULT_TABS, defaultTabs } from '#lib/widgets/types.js';
@@ -1533,40 +1534,6 @@
 					}
 				: card
 		);
-	}
-
-	/**
-	 * Le nombre de cases où le contenu d'une carte tient tout juste : plus que sa hauteur si elle déborde,
-	 * moins si de la place reste libre sous lui. Mesuré à chaque fois, pour qu'un minimum pris quand la
-	 * carte était plus étroite (ses lignes passaient à la ligne) ne lui reste pas une fois élargie.
-	 * @param {HTMLElement} element
-	 * @param {number} rows
-	 */
-	function neededCells(element, rows) {
-		const body = /** @type {HTMLElement} */ (element.querySelector('.panel-body') ?? element);
-		if (!rows) return rows;
-		// Dans le repère de l'écran : le desk posé sur sa table est réduit, ses cases aussi.
-		const cell = element.getBoundingClientRect().height / rows;
-		const extra = body.scrollHeight - body.clientHeight;
-		// `scrollHeight` et `offsetHeight` ignorent la réduction de la table : même repère.
-		if (extra > 1) return rows + Math.ceil(extra / (element.offsetHeight / rows));
-		const bottom = Math.max(
-			...[...body.children].map((child) => child.getBoundingClientRect().bottom)
-		);
-		const end =
-			body.getBoundingClientRect().bottom - parseFloat(getComputedStyle(body).paddingBottom);
-		// Un élément `data-stretch` (la courbe de l'onduleur) prend la place qui reste : elle compte comme libre
-		// jusqu'à sa hauteur minimale.
-		const slack = [...body.querySelectorAll('[data-stretch]')].reduce((sum, node) => {
-			const el = /** @type {HTMLElement} */ (node);
-			const scale = el.getBoundingClientRect().height / (el.offsetHeight || 1);
-			return (
-				sum +
-				Math.max(0, el.offsetHeight - (parseFloat(getComputedStyle(el).minHeight) || 0)) * scale
-			);
-		}, 0);
-		const spare = (Number.isFinite(bottom) ? end - bottom : 0) + slack;
-		return rows - Math.max(0, Math.floor(spare / cell));
 	}
 
 	/**

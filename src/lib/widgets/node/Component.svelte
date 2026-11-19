@@ -255,7 +255,13 @@
 
 	<!-- Deux anneaux côte à côte, comme toujours ; une vue en trait prend la place qui reste, à côté d'un
 	     anneau quand la carte est large, en dessous sinon. -->
-	<div class="meters" class:paired={rings.length === 2} class:stacked={options.stacked}>
+	<!-- `data-stretch` : en mode édition, la place qu'elles prennent au-delà de leur minimum compte comme libre. -->
+	<div
+		class="meters"
+		class:paired={rings.length === 2}
+		class:stacked={options.stacked}
+		data-stretch
+	>
 		{#if rings.length}
 			<div class="rings flex justify-around py-1">
 				{#each rings as ring (ring.key)}
