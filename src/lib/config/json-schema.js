@@ -47,4 +47,14 @@ function describe(node, path) {
 	for (const list of ['anyOf', 'oneOf', 'allOf']) {
 		for (const option of node[list] ?? []) describe(option, path);
 	}
+	// Le serveur remplace `${VAR}` avant de vérifier : un champ à motif (adresse…) accepte aussi une référence.
+	if (node.type === 'string' && node.pattern) {
+		const { description, ...rest } = node;
+		for (const key of Object.keys(node)) delete node[key];
+		Object.assign(node, description ? { description } : {}, {
+			anyOf: [rest, { type: 'string', pattern: REFERENCE }]
+		});
+	}
 }
+
+const REFERENCE = '\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}';

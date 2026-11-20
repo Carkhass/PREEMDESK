@@ -1414,4 +1414,10 @@ test('schéma JSON du YAML : tiré du schéma, décrit par key-docs, sources au 
 	assert.match(web.description, /moteur/);
 	assert.ok(schema.properties.providers.additionalProperties, 'pve-garage: { kind: proxmox }');
 	assert.ok(JSON.stringify(schema).length > 10_000);
+	const url = schema.properties.notify.items.oneOf[0].properties.url;
+	const accepts = (/** @type {string} */ text) =>
+		url.anyOf.some((/** @type {any} */ option) => new RegExp(option.pattern).test(text));
+	assert.ok(accepts('${DISCORD_WEBHOOK}'), 'une référence à .env passe');
+	assert.ok(accepts('https://exemple.test/hook'));
+	assert.ok(!accepts('discord.com/hook'));
 });
