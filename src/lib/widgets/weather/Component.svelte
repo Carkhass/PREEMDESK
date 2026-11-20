@@ -4,8 +4,9 @@
 
 	/**
 	 * La météo d'un lieu. Elle s'adapte à sa largeur : petite, le temps qu'il fait ; moyenne, en plus les
-	 * prochaines heures ; large, en plus les 5 jours. Sur le plateau, sa hauteur compte aussi : ce qui ne
-	 * tient pas ne s'affiche pas, plutôt que de faire défiler la carte.
+	 * prochaines heures ; large, en plus les 5 jours. Sur le plateau, sa hauteur compte aussi, en CSS
+	 * (`@container card`, la mesure du mode édition le voit) : ce qui ne tient pas ne s'affiche pas, et
+	 * étirée, la courbe des heures grandit.
 	 * @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading' }}
 	 */
 	let { data, status } = $props();
@@ -38,24 +39,11 @@
 		return { points, step, low, high: Math.max(...temps), rain };
 	});
 
-	/** Hauteurs, en rem, à partir desquelles les heures puis les jours tiennent sous le temps qu'il fait. */
-	const HOURS_REM = 9.5;
-	const DAYS_REM = 14.5;
 	/** @type {HTMLElement | undefined} */
 	let box = $state();
-	/** La hauteur offerte par la carte, en rem ; sans limite hors du plateau (la pile du téléphone). */
-	let room = $state(Infinity);
 	/** La température monte à droite de l'étiquette si elle a la place, sans la toucher. */
 	let beside = $state(false);
 	$effect(() => {
-		const body = /** @type {HTMLElement | null | undefined} */ (box?.closest('.panel-body'));
-		if (!body) return;
-		// La carte peut naître hors du plateau puis y être posée : on regarde où elle est à chaque mesure.
-		const observer = new ResizeObserver(() => {
-			room = box?.closest('.plateau-cell')
-				? body.clientHeight / parseFloat(getComputedStyle(document.documentElement).fontSize)
-				: Infinity;
-		});
 		const tag = box?.closest('.cw-panel')?.querySelector('.cw-tag');
 		const measureBeside = () => {
 			const main = box?.querySelector('.main');
@@ -68,11 +56,7 @@
 		const sides = new ResizeObserver(measureBeside);
 		if (tag) sides.observe(tag);
 		sides.observe(/** @type {HTMLElement} */ (box));
-		observer.observe(body);
-		return () => {
-			observer.disconnect();
-			sides.disconnect();
-		};
+		return () => sides.disconnect();
 	});
 
 	const rainText = $derived(
@@ -85,14 +69,7 @@
 </script>
 
 <Panel tag="MÉTÉO" source={data?.place?.toUpperCase()} {status} hasData={!!data}>
-	<div
-		class="weather"
-		class:no-hours={room < HOURS_REM}
-		class:no-days={room < DAYS_REM}
-		class:beside
-		bind:this={box}
-		data-search
-	>
+	<div class="weather" class:beside bind:this={box} data-search>
 		<div class="now">
 			<!-- L'icône et la température grandissent avec la largeur de la carte ; moyenne ou large, elles
 			     montent à droite de l'étiquette, le temps qu'il fait dessous. -->
@@ -177,7 +154,7 @@
 		min-width: 0;
 	}
 	/* La température monte dans l'en-tête de la carte : son corps ne doit pas la rogner. Elle n'a pas à
-	   défiler, ce qui ne tient pas en hauteur se retire (no-hours, no-days). */
+	   défiler, ce qui ne tient pas en hauteur se retire. */
 	:global(.plateau-cell .panel-body:has(> .weather)) {
 		overflow: visible;
 	}
@@ -358,11 +335,35 @@
 			display: grid;
 		}
 	}
-	/* Pas la hauteur : ni les heures, ni les jours, quelle que soit la largeur. */
-	.no-hours .hours,
-	.no-hours .ticks,
-	.no-hours .legend,
-	.no-days .days {
-		display: none;
+	/* Sur le plateau, la carte comble sa hauteur : la courbe des heures prend la place, jusqu'à 9 rem. */
+	:global(.plateau-cell) .weather {
+		flex: 1 1 auto;
+		min-height: 0;
+	}
+	:global(.plateau-cell) .hours {
+		flex: 1 1 2.8rem;
+		min-height: 2.8rem;
+		max-height: 9rem;
+	}
+	/* Pas la hauteur, quelle que soit la largeur : la carte entière, soit le corps plus 4,4 rem d'en-tête et de
+	   marges. D'abord la courbe sans sa légende et fine, puis plus de courbe ; les jours, plus tôt. */
+	@container card (max-height: 14.5rem) {
+		.weather .legend {
+			display: none;
+		}
+		.weather .hours {
+			min-height: 1rem;
+		}
+	}
+	@container card (max-height: 11.1rem) {
+		.weather .hours,
+		.weather .ticks {
+			display: none;
+		}
+	}
+	@container card (max-height: 18.875rem) {
+		.weather .days {
+			display: none;
+		}
 	}
 </style>

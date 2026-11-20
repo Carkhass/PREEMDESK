@@ -11,7 +11,10 @@
 export function neededCells(element, rows) {
 	const body = /** @type {HTMLElement} */ (element.querySelector('.panel-body') ?? element);
 	if (!rows) return rows;
-	const extra = body.scrollHeight - body.clientHeight;
+	const scrolls = (/** @type {Element} */ node) =>
+		/(auto|scroll)/.test(getComputedStyle(node).overflowY);
+	// Un corps qui ne défile pas (la météo laisse sa température monter dans l'en-tête) ne déborde pas.
+	const extra = scrolls(body) ? body.scrollHeight - body.clientHeight : 0;
 	// `scrollHeight` et `offsetHeight` ignorent la réduction de la table : même repère.
 	if (extra > 1) return rows + Math.ceil(extra / (element.offsetHeight / rows));
 
@@ -26,9 +29,7 @@ export function neededCells(element, rows) {
 			!node.closest('[popover]')
 	);
 	// Ce qui peut défiler : le corps de la carte, et ses listes (les cibles du débit).
-	const scrollers = [body, ...element.querySelectorAll('*')].filter(
-		(node) => node === body || /(auto|scroll)/.test(getComputedStyle(node).overflowY)
-	);
+	const scrollers = [body, ...element.querySelectorAll('*')].filter(scrolls);
 	const { flex, height } = element.style;
 	const fits = (/** @type {number} */ r) => {
 		element.style.flex = 'none';
@@ -43,6 +44,8 @@ export function neededCells(element, rows) {
 	};
 	let low = 1;
 	let high = rows;
+	// Coupée par son cadre sans défiler : elle grandit jusqu'à ce que tout tienne.
+	while (!fits(high) && high < rows * 2) high += 1;
 	while (low < high) {
 		const mid = Math.floor((low + high) / 2);
 		if (fits(mid)) high = mid;

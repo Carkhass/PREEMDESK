@@ -606,6 +606,37 @@
 			font-size: clamp(0.95rem, 23cqi, 3.4rem);
 		}
 	}
+	/* Carte courte, crêtes et matrice se condensent (après la règle du dessus, qu'elles remplacent) :
+	   d'abord un relief plus bas et une matrice sans légende, puis plus de tracé, la tête garde le chiffre. */
+	@container card (max-height: 26rem) {
+		.meters .trace-plot.ridges-plot {
+			min-height: 3.5rem;
+		}
+		.matrix-plot :global(.readout) {
+			display: none;
+		}
+	}
+	@container card (max-height: 20rem) {
+		.meters .trace-plot.ridges-plot,
+		.meters .trace-plot.matrix-plot {
+			display: none;
+		}
+	}
+	/* L'un sous l'autre, les deux tracés s'additionnent : ils se condensent plus tôt. */
+	@container card (max-height: 31rem) {
+		.meters.stacked .trace-plot.ridges-plot {
+			min-height: 3.5rem;
+		}
+		.meters.stacked .matrix-plot :global(.readout) {
+			display: none;
+		}
+	}
+	@container card (max-height: 22rem) {
+		.meters.stacked .trace-plot.ridges-plot,
+		.meters.stacked .trace-plot.matrix-plot {
+			display: none;
+		}
+	}
 
 	/*
 	 * La roue crantée : discrète, elle apparaît au survol de la carte, au clavier, et menu ouvert. Sans

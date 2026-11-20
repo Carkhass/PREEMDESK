@@ -186,8 +186,11 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   se condense (graphiques en chiffres) ; ni vide ni défilement. Faits, minimum à leur largeur d'ajout : Stockage 8 cases
   (taille du texte et des barres en `cqh` selon la place de chaque volume), Onduleur 8 (11 avant ; la courbe devient
   « 1 H : min–max », batterie plus fine, modèle masqué), BOX 9 (12 ; débits plus grands étirée, étiquette et débit sur
-  une ligne, infos à la suite), Débit 10 (13 ; chaque cible perd sa courbe, puis gigue et pertes). À suivre : météo,
-  lecture en cours (mesures approchées : elles s'adaptent en JavaScript), hyperviseur en crêtes et matrice.
+  une ligne, infos à la suite), Débit 10 (13 ; chaque cible perd sa courbe, puis gigue et pertes), Météo 6 (10 ; ses
+  formes passées du JavaScript au CSS : courbe sans légende, puis sans courbe ; étirée, la courbe grandit), Lecture 7
+  (texte et interligne des listes en `cqh` selon la place de chaque ligne), Hyperviseur en crêtes et matrice 10 côte à
+  côte (14), 11 l'un sous l'autre (18 à 21 ; relief plus bas et matrice sans légende, puis CPU et RAM en chiffres).
+  Un corps qui ne défile pas (la météo) n'est pas compté comme débordant ; une carte coupée sans défiler grandit.
 - **Plateau** — La disposition : la surface de l'écran découpée en cases de 1,5 rem (`src/lib/widgets/plateau.js`), un
   écran plus grand en compte plus, aucune taille d'écran n'est imposée. Chaque carte occupe un rectangle de cases
   (`plateau: { cols, rows }`, `x, y, w, h` sur chaque carte, `locked`). En édition : déplacer, tirer les quatre bords et les quatre coins, ajouter,

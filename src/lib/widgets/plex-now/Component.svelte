@@ -134,7 +134,7 @@
 						{#if recent.length}
 							<div class="list">
 								<h3 class="cw-label">derniers flux</h3>
-								<ul data-stretch>
+								<ul data-stretch style="--n:{recent.length}">
 									{#each recent as item, i (i)}
 										<li data-search>
 											{#if data.mixed}
@@ -160,7 +160,7 @@
 						{#if upcoming.length}
 							<div class="list">
 								<h3 class="cw-label">à venir</h3>
-								<ul data-stretch>
+								<ul data-stretch style="--n:{upcoming.length}">
 									{#each upcoming as item, i (i)}
 										<li data-search>
 											<span class="name cw-clip" use:autoScroll={item.title}
@@ -329,6 +329,23 @@
 	}
 	/* L'affiche suit la hauteur imposée à la carte. */
 	@container card (min-height: 1px) {
+		/* Chaque liste comble sa part : le texte et l'interligne suivent la place de chaque ligne (`--n`),
+		   jusqu'à ×1,4 ; au plus serré, les lignes en trop passent dans la colonne cachée. */
+		.list ul {
+			justify-content: space-evenly;
+			container-type: size;
+		}
+		.list li {
+			--f: clamp(0.85rem, 100cqh / var(--n) / 1.7, 1.2rem);
+			min-height: calc(var(--f) * 1.55);
+		}
+		.list .name {
+			font-size: var(--f);
+		}
+		.list .meta,
+		.list .who {
+			font-size: calc(var(--f) * 0.8);
+		}
 		.fit {
 			flex: 1;
 			min-height: 0;
