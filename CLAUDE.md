@@ -272,7 +272,8 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
      c'est la résolution des noms de conteneur (refaite à chaque appel, `agent: false`) ou le service.
   2. **Premier affichage.** Fait : le rendu serveur n'attend plus une carte qu'une seconde (`FIRST_RENDER_WAIT_MS`),
      puis la laisse en `loading` et le navigateur la redemande aussitôt ; `node` n'est plus relevé en permanence pour
-     l'en-tête, ce qui doublait une carte `node@proxmox`.
+     l'en-tête, ce qui doublait une carte `node@proxmox`. Fait aussi : sur un écran large, la pile du rendu serveur (qui ne connaît pas l'écran) ne se montre
+     plus ; l'en-tête et le fond restent, une étiquette « >_ JACK IN » attend que le plateau soit mesuré.
   3. **Trafic reçu par le serveur** : 2,9 Go en 4 h 30 pour 52 Mo émis ; mesuré source par source, page ouverte, environ
      22 Mo/min. Fait : le bilan des torrents (13 Mo/min avec des milliers de torrents) lit `filter=downloading`, et la
      liste entière, pour le total, toutes les dix minutes. Fait aussi : les caméras (3,5 Mo/min) demandent une image à la

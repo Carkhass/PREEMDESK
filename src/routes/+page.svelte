@@ -2193,6 +2193,7 @@
 				tabindex="-1"
 				class="viewport"
 				class:clipped={sliding}
+				class:unmeasured={!plateauGrid}
 				ontouchstart={onSwipeStart}
 				ontouchend={onSwipeEnd}
 			>
@@ -2482,6 +2483,50 @@
 	}
 	.viewport.clipped {
 		overflow: hidden;
+	}
+	/*
+	 * Le serveur ne connaît pas l'écran : il rend la pile, que le plateau remplace dès que le navigateur
+	 * l'a mesuré. Sur un écran large, elle ne doit pas se montrer : les cartes attendent, l'en-tête et le
+	 * fond restent. Sur un écran étroit, la pile est la bonne.
+	 */
+	@media (min-width: 1181px) {
+		.viewport > .track {
+			transition: opacity 0.25s ease-out;
+		}
+		.viewport.unmeasured > .track {
+			opacity: 0;
+			pointer-events: none;
+		}
+		.viewport.unmeasured::before {
+			/* Une étiquette, lisible sur tous les fonds. Au centre de l'écran, pas de `main` : la pile
+			   invisible le fait bien plus haut que l'écran. */
+			content: '>_ jack in';
+			position: fixed;
+			z-index: 1;
+			top: 50%;
+			left: 50%;
+			translate: -50% -50%;
+			padding: 0.45rem 1.1rem 0.45rem 0.9rem;
+			background: var(--acc-fill);
+			color: #000;
+			clip-path: polygon(0 0, 100% 0, calc(100% - 0.6rem) 100%, 0 100%);
+			font-family: var(--font-mono);
+			font-size: 0.85rem;
+			font-weight: 700;
+			letter-spacing: 0.3em;
+			text-transform: uppercase;
+			animation: jack-in 1s steps(2, jump-none) infinite;
+		}
+	}
+	@keyframes jack-in {
+		50% {
+			opacity: 0.35;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.viewport.unmeasured::before {
+			animation: none;
+		}
 	}
 	.track {
 		flex: 1;
