@@ -108,6 +108,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Recherche** dans l'en-tête : tout ce qui ne la mentionne pas s'estompe. Entrée ouvre le premier service ou lien
   qui répond ; sinon, avec un moteur choisi (Affichage, « Recherche web »), la recherche part sur le web. Un `?` en
   tête (`?prix ssd`) y va d'emblée.
+- **Le YAML dans VS Code.** Avec l'extension YAML de Red Hat, une ligne en tête du fichier,
+  `# yaml-language-server: $schema=http://<preemdesk>/preemdesk.schema.json`, donne la complétion des clés et des
+  valeurs, les fautes soulignées et la description de chaque clé au survol, comme l'onglet YAML des réglages.
 - **Installable.** Le navigateur propose « Installer Preemdesk » (Chrome, Edge ; « Sur l'écran d'accueil » sur iOS) :
   il s'ouvre alors dans sa propre fenêtre, sans barre d'adresse, avec son icône.
 - **Sourdine des alertes.** La cloche d'une alerte, ou SOURDINE ▾ pour toutes : 30 min, 1 h, 4 h ou jusqu'à demain
@@ -221,6 +224,19 @@ pas.
 `/api/health` répond `{ status, uptime, config }` : `ok`, ou `degraded` quand le YAML a des erreurs (la dernière
 version valide reste en service). Le HEALTHCHECK de l'image l'interroge, un Uptime Kuma aussi ; il reste ouvert sans
 mot de passe, et ne donne la version et le commit qu'au réseau local.
+
+`/metrics` donne à un Prometheus ce que Preemdesk sait, du réseau local seulement : `preemdesk_service_up` et
+`preemdesk_service_latency_seconds` par service (étiquettes `name`, `group`), `preemdesk_alerts` par gravité (hors
+sourdine), `preemdesk_alerts_muted`, `preemdesk_config_errors`. Il lit le cache des cartes : un relevé fréquent
+n'interroge pas plus les services. En démo, seules les lignes de Preemdesk.
+
+```yaml
+# prometheus.yml
+scrape_configs:
+  - job_name: preemdesk
+    static_configs:
+      - targets: ['preemdesk:3000']
+```
 
 ## Notifications
 

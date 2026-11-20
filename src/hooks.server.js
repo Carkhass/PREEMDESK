@@ -91,7 +91,8 @@ const CLOSED_OUTSIDE = [
 	/^\/api\/settings(\/|$)/,
 	/^\/api\/terminal(\/|$)/,
 	/^\/api\/topology(\/|$)/,
-	/^\/api\/home(\/|$)/
+	/^\/api\/home(\/|$)/,
+	/^\/metrics$/
 ];
 const READING = new Set(['GET', 'HEAD', 'OPTIONS']);
 

@@ -37,6 +37,7 @@
 		"@tailwindcss/vite": "^4.3.4",
 		"@types/node": "^22.20.5",
 		"@types/ws": "^8.18.2",
+		"@valibot/to-json-schema": "^1.8.0",
 		"@xterm/addon-fit": "^0.11.0",
 		"@xterm/xterm": "^6.0.0",
 		"codemirror": "^6.0.2",

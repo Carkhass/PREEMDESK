@@ -64,6 +64,8 @@ src/
     api/widgets/[id]/+server.js   # données d'un widget (serveur → client)
     api/version/+server.js        # révision de la config (hot-reload côté navigateur)
     api/health/+server.js         # état de santé (HEALTHCHECK, Uptime Kuma), ouvert sans mot de passe
+    metrics/+server.js            # mesures pour Prometheus, du réseau local seulement
+    preemdesk.schema.json/        # schéma JSON du YAML pour les éditeurs (src/lib/config/json-schema.js)
     api/stream/+server.js         # SSE
     settings/+page.svelte         # sources, services et fichier YAML entier, derrière le mot de passe PREEMDESK_PASSWORD (variable du conteneur, ou `.env`)
     api/config/+server.js         # écriture du YAML : disposition, source d'une carte, apparence, ordre des services, nœuds non surveillés ou éteints, gravités, ajouts à la topologie, rien d'autre
@@ -451,8 +453,8 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
 - **Page d'accueil du navigateur** — Faits : carte LIENS, météo, recherche web dans le champ de l'en-tête
   (`webSearch`, « ?mots » pour forcer), application installable (manifeste et icônes dans `static/`). Reste : salutation.
 - **Confort** — Import depuis Homepage (`services.yaml`, `widgets.yaml`) ; schéma JSON du YAML tiré du schéma valibot,
-  pour VS Code ; sauvegarde et restauration de la config, plusieurs générations de `.bak` ; historique des alertes et de
-  la disponibilité, périodes de maintenance planifiées ; `/api/health` détaillé et `/metrics` Prometheus ; thème
+  pour VS Code (fait : `/preemdesk.schema.json`, descriptions de key-docs) ; sauvegarde et restauration de la config, plusieurs générations de `.bak` ; historique des alertes et de
+  la disponibilité, périodes de maintenance planifiées ; `/api/health` et `/metrics` Prometheus (faits) ; thème
   personnalisé (accent dans le YAML, CSS utilisateur, fort contraste).
 - **Actions** — Démarrer ou arrêter un conteneur, Wake-on-LAN : désactivées par défaut et derrière un mot de passe, car
   elles demandent des jetons en écriture, contre la règle des jetons en lecture seule.

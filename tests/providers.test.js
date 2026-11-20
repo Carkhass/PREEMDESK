@@ -2535,3 +2535,31 @@ test('mapCatalog : ce que chaque entité peut surveiller, pour la colonne ALARME
 	assert.deepEqual([light.on, light.numeric], ['allumé', false]);
 	assert.deepEqual([temp.numeric, temp.unit, temp.on], [true, '°C', '']);
 });
+
+test('/metrics : services, latences et alertes au format Prometheus', async () => {
+	const { prometheusText } = await import('#lib/providers/metrics.js');
+	const text = prometheusText({
+		configErrors: 1,
+		services: [
+			{ name: 'Sonarr', group: 'medias', state: 'up', spark: [20, 42] },
+			{ name: 'Mi"x\\', state: 'off', spark: [0] },
+			{ name: 'Lent', state: 'warn', spark: [900] },
+			{ name: 'Muet', state: 'unknown', spark: [] }
+		],
+		alerts: [{ severity: 'critical' }, { severity: 'warning', muted: 123 }]
+	});
+	assert.match(text, /^preemdesk_config_errors 1$/m);
+	assert.match(text, /^preemdesk_service_up\{name="Sonarr",group="medias"\} 1$/m);
+	assert.match(text, /^preemdesk_service_up\{name="Mi\\"x\\\\"\} 0$/m);
+	assert.match(text, /^preemdesk_service_up\{name="Lent"\} 0$/m);
+	assert.doesNotMatch(text, /Muet/);
+	assert.match(text, /^preemdesk_service_latency_seconds\{name="Sonarr",group="medias"\} 0\.042$/m);
+	assert.doesNotMatch(text, /latency_seconds\{name="Mi/);
+	assert.match(text, /^preemdesk_alerts\{severity="critical"\} 1$/m);
+	assert.match(text, /^preemdesk_alerts\{severity="warning"\} 0$/m);
+	assert.match(text, /^preemdesk_alerts_muted 1$/m);
+	// Démo ou relevé tombé : Preemdesk seul.
+	const bare = prometheusText({ configErrors: 0, services: null, alerts: null });
+	assert.doesNotMatch(bare, /preemdesk_(service|alerts)/);
+	assert.ok(bare.endsWith('\n'));
+});

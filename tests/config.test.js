@@ -1405,3 +1405,13 @@ test('secrets : NOM_FILE donne NOM, sans le saut de ligne final', async () => {
 	});
 	assert.deepEqual(found, { PREEMDESK_PASSWORD: 's3cret' });
 });
+
+test('schéma JSON du YAML : tiré du schéma, décrit par key-docs, sources au nom libre', async () => {
+	const { configJsonSchema } = await import('#lib/config/json-schema.js');
+	const schema = /** @type {any} */ (configJsonSchema());
+	const web = schema.properties.appearance.properties.webSearch;
+	assert.ok(web.enum.includes('duckduckgo'));
+	assert.match(web.description, /moteur/);
+	assert.ok(schema.properties.providers.additionalProperties, 'pve-garage: { kind: proxmox }');
+	assert.ok(JSON.stringify(schema).length > 10_000);
+});

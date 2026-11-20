@@ -10,6 +10,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 - Écran dédié : desks qui tournent (`rotate=`), décalage contre le marquage (`shift=1`), veille la nuit (`sleep=`).
 - Les desks se renomment, se réordonnent et se suppriment depuis le + de leur barre.
 - Recherche web depuis le champ de l'en-tête (`webSearch`) ; Preemdesk s'installe comme une application (PWA).
+- Schéma JSON du YAML pour les éditeurs (`/preemdesk.schema.json`) ; mesures pour Prometheus (`/metrics`).
+- Premier affichage : sur un écran large, la pile du rendu serveur ne se montre plus.
 
 ## 0.2.0 — 17 novembre 2026
 

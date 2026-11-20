@@ -1,6 +1,8 @@
 # Preemdesk — exemple de configuration (copier en preemdesk.yaml)
 # Les secrets restent dans .env et s'écrivent ${NOM_VARIABLE}.
 # Réglages > YAML : survoler une clé affiche son rôle, ses valeurs et son défaut ; Ctrl+Espace les propose.
+# Dans VS Code (extension YAML de Red Hat), la ligne suivante, adresse de Preemdesk complétée, fait de même :
+# yaml-language-server: $schema=http://preemdesk:3000/preemdesk.schema.json
 
 title: MY//HOMELAB
 # logo: /mon-logo.png        # image à la place de PREEMDESK : adresse, ou fichier de static/

@@ -47,7 +47,8 @@ export function pageAuth(config, visit) {
 
 /**
  * Ce qui reste ouvert sans être identifié : l'écran de connexion, son API, la révision de la config
- * (un nombre) et l'état de santé, que le HEALTHCHECK de Docker interroge (sans version de l'extérieur).
+ * (un nombre), l'état de santé, que le HEALTHCHECK de Docker interroge (sans version de l'extérieur), et le
+ * schéma du YAML, que l'éditeur lit (le format, rien de ce homelab).
  * @param {string} pathname
  */
 export const openWithoutAuth = (pathname) =>
@@ -55,7 +56,8 @@ export const openWithoutAuth = (pathname) =>
 	pathname.startsWith('/login/') ||
 	pathname === '/api/auth' ||
 	pathname === '/api/version' ||
-	pathname === '/api/health';
+	pathname === '/api/health' ||
+	pathname === '/preemdesk.schema.json';
 
 /**
  * L'adresse où revenir après la connexion : un chemin de ce site, jamais une adresse ailleurs.
