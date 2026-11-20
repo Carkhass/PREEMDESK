@@ -1,19 +1,23 @@
 <script>
 	import { UPS_RANGES, runtimeLabel } from '#lib/providers/nut.js';
+	import CardGear from '#lib/ui/CardGear.svelte';
 	import CardMenu from '#lib/ui/CardMenu.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import { onMount } from 'svelte';
+	import { CARD_FIELDS, hiddenOf } from '../fields.js';
 	import Arc from './Arc.svelte';
 
 	/**
 	 * @type {{
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
-	 *   options?: { range?: number },
-	 *   onrange?: (range: number | null) => Promise<string>
+	 *   options?: { range?: number, hide?: string[] },
+	 *   onrange?: (range: number | null) => Promise<string>,
+	 *   onhide?: (hide: string[]) => Promise<string>
 	 * }}
 	 */
-	let { data, status, options = {}, onrange } = $props();
+	let { data, status, options = {}, onrange, onhide } = $props();
+	const hidden = $derived(hiddenOf('ups', options.hide));
 
 	const uid = $props.id();
 	/** La durée de la courbe, en heures : celle de la carte, 1 h sinon. */
@@ -166,6 +170,11 @@
 	}
 </script>
 
+{#snippet actions()}
+	{#if onrange && !hidden.has('trend') && upses.some((ups) => ups.ranges)}{@render durations()}{/if}
+	{#if onhide}<CardGear title="Onduleur" fields={CARD_FIELDS.ups} {hidden} {onhide} />{/if}
+{/snippet}
+
 {#snippet durations()}
 	<CardMenu
 		id="{uid}-range"
@@ -190,7 +199,7 @@
 	source={data?.source}
 	{status}
 	hasData={!!data}
-	tagAction={onrange && upses.some((ups) => ups.ranges) ? durations : undefined}
+	tagAction={onrange || onhide ? actions : undefined}
 >
 	{#snippet aside()}
 		{#if worst}
@@ -209,7 +218,7 @@
 				{@const alarm = ups.state === 'battery' || ups.state === 'low'}
 				{@const trend = trendOf(ups)}
 				<article class="ups" style="--c:{state.color}" data-search>
-					{#if upses.length > 1 || ups.model !== ups.name}
+					{#if (upses.length > 1 || ups.model !== ups.name) && !hidden.has('model')}
 						<h3 class="cw-label model" class:solo={upses.length === 1}>
 							<span class="model-name">{ups.model}</span>
 							{#if upses.length > 1}<span style="color:{state.color}">{state.label}</span>{/if}
@@ -218,24 +227,26 @@
 
 					<div class="main">
 						<!-- La batterie : ses éléments s'allument selon la charge ; sur batterie, elle se vide sous les yeux. -->
-						<div
-							class="battery"
-							class:alarm
-							class:charging={ups.charging && !alarm}
-							role="meter"
-							aria-label="Charge de la batterie"
-							aria-valuemin="0"
-							aria-valuemax="100"
-							aria-valuenow={ups.charge ?? undefined}
-						>
-							<div class="cells">
-								{#each Array.from({ length: CELLS }, (_, i) => i) as i (i)}
-									<span class:on={charge >= ((i + 0.5) * 100) / CELLS}></span>
-								{/each}
+						{#if !hidden.has('battery')}
+							<div
+								class="battery"
+								class:alarm
+								class:charging={ups.charging && !alarm}
+								role="meter"
+								aria-label="Charge de la batterie"
+								aria-valuemin="0"
+								aria-valuemax="100"
+								aria-valuenow={ups.charge ?? undefined}
+							>
+								<div class="cells">
+									{#each Array.from({ length: CELLS }, (_, i) => i) as i (i)}
+										<span class:on={charge >= ((i + 0.5) * 100) / CELLS}></span>
+									{/each}
+								</div>
+								<span class="cap" aria-hidden="true"></span>
+								<Arc bind:this={arcs[ups.name]} />
 							</div>
-							<span class="cap" aria-hidden="true"></span>
-							<Arc bind:this={arcs[ups.name]} />
-						</div>
+						{/if}
 						<div class="figures font-mono">
 							<p class="big">
 								<span class="value">{fixed(ups.charge)}</span><span class="unit">%</span>
@@ -252,46 +263,50 @@
 
 					<!-- Une ligne de relevés : la consommation à gauche, les tensions à droite. Ce que l'onduleur
 					     ne mesure pas n'est pas affiché : pas de « — V ». -->
-					<dl class="readout font-mono">
-						<!-- De la couleur de la courbe : la conso sert aussi de légende au graphique. -->
-						<div class="conso">
-							<dt class="cw-label">conso</dt>
-							<dd
-								title={ups.estimated
-									? 'Déduite de la charge et de la puissance nominale'
-									: undefined}
-							>
-								{#if ups.power !== null}{ups.estimated ? '≈ ' : ''}{ups.power} W{:else}{fixed(
-										ups.load
-									)} %{/if}
-								{#if ups.power !== null && ups.load !== null}<small
-										title="Part de la puissance de l'onduleur">{fixed(ups.load)} %</small
-									>{/if}
-							</dd>
-						</div>
-						<div class="volts">
-							{#if ups.inputVoltage !== null}
-								<div>
-									<dt class="cw-label">entrée</dt>
-									<dd>{fixed(ups.inputVoltage)} V</dd>
-								</div>
-							{/if}
-							{#if ups.outputVoltage !== null}
-								<div>
-									<dt class="cw-label">sortie</dt>
-									<dd>{fixed(ups.outputVoltage)} V</dd>
-								</div>
-							{/if}
-							{#if ups.temperature !== null}
-								<div>
-									<dt class="cw-label">temp</dt>
-									<dd>{fixed(ups.temperature)} °C</dd>
-								</div>
-							{/if}
-						</div>
-					</dl>
+					{#if !hidden.has('readout')}
+						<dl class="readout font-mono">
+							<!-- De la couleur de la courbe : la conso sert aussi de légende au graphique. -->
+							<div class="conso">
+								<dt class="cw-label">conso</dt>
+								<dd
+									title={ups.estimated
+										? 'Déduite de la charge et de la puissance nominale'
+										: undefined}
+								>
+									{#if ups.power !== null}{ups.estimated ? '≈ ' : ''}{ups.power} W{:else}{fixed(
+											ups.load
+										)} %{/if}
+									{#if ups.power !== null && ups.load !== null}<small
+											title="Part de la puissance de l'onduleur">{fixed(ups.load)} %</small
+										>{/if}
+								</dd>
+							</div>
+							<div class="volts">
+								{#if ups.inputVoltage !== null}
+									<div>
+										<dt class="cw-label">entrée</dt>
+										<dd>{fixed(ups.inputVoltage)} V</dd>
+									</div>
+								{/if}
+								{#if ups.outputVoltage !== null}
+									<div>
+										<dt class="cw-label">sortie</dt>
+										<dd>{fixed(ups.outputVoltage)} V</dd>
+									</div>
+								{/if}
+								{#if ups.temperature !== null}
+									<div>
+										<dt class="cw-label">temp</dt>
+										<dd>{fixed(ups.temperature)} °C</dd>
+									</div>
+								{/if}
+							</div>
+						</dl>
+					{/if}
 
-					{#if trend}
+					{#if hidden.has('trend')}
+						<!-- Courbe masquée : rien à sa place. -->
+					{:else if trend}
 						<!-- La consommation sur la durée choisie : elle prend toute la hauteur qui reste. -->
 						<figure
 							class="trend font-mono"

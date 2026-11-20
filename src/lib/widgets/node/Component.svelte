@@ -1,5 +1,6 @@
 <script>
 	import { barWidth, percent } from '#lib/format.js';
+	import CardGear from '#lib/ui/CardGear.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import Sparkline from '#lib/ui/Sparkline.svelte';
 	import Beat from './Beat.svelte';
@@ -7,18 +8,21 @@
 	import Matrix from './Matrix.svelte';
 	import Ridges from './Ridges.svelte';
 	import Scope from './Scope.svelte';
+	import { CARD_FIELDS, hiddenOf } from '../fields.js';
 	import { viewsOf } from './views.js';
 
 	/**
 	 * @type {{
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
-	 *   options?: { chart?: boolean, disks?: 'all' | 'hottest', cpu?: string, ram?: string, stacked?: boolean },
+	 *   options?: { chart?: boolean, disks?: 'all' | 'hottest', cpu?: string, ram?: string, stacked?: boolean, hide?: string[] },
 	 *   source?: 'live' | 'mock',
-	 *   onviews?: (views: Record<string, string | boolean>) => Promise<string>
+	 *   onviews?: (views: Record<string, string | boolean>) => Promise<string>,
+	 *   onhide?: (hide: string[]) => Promise<string>
 	 * }}
 	 */
-	let { data, status, options = {}, source, onviews } = $props();
+	let { data, status, options = {}, source, onviews, onhide } = $props();
+	const hidden = $derived(hiddenOf('node', options.hide));
 
 	const views = $derived(viewsOf(options));
 
@@ -64,19 +68,6 @@
 	);
 	let busy = $state(false);
 	let problem = $state('');
-	/** @type {HTMLElement | undefined} */
-	let gear = $state();
-	/** @type {HTMLElement | undefined} */
-	let menu = $state();
-
-	/** Sous la roue, sans sortir de l'écran : le menu vit hors du découpage de la carte. */
-	function place() {
-		if (!gear || !menu) return;
-		const box = gear.getBoundingClientRect();
-		const room = document.documentElement.clientWidth - menu.offsetWidth - 8;
-		menu.style.top = `${box.bottom + 6}px`;
-		menu.style.left = `${Math.max(8, Math.min(box.left, room))}px`;
-	}
 
 	/**
 	 * @param {string} key
@@ -151,81 +142,37 @@
 </script>
 
 {#snippet settings()}
-	<button
-		bind:this={gear}
-		type="button"
-		class="gear cw-card-action"
-		popovertarget="{menuId}-views"
-		title="Options de la carte"
-		aria-label="Options de la carte"
-	>
-		<svg viewBox="0 0 24 24" aria-hidden="true">
-			<circle cx="12" cy="12" r="3" />
-			<path
-				d="M12 2.5l1.6 2.6 3-.8.8 3 2.6 1.6-1.4 2.7 1.4 2.7-2.6 1.6-.8 3-3-.8L12 21.5l-1.6-2.6-3 .8-.8-3-2.6-1.6 1.4-2.7-1.4-2.7 2.6-1.6.8-3 3 .8z"
-			/>
-		</svg>
-	</button>
-	<!-- Le même panneau que les réglages de l'en-tête (cw-settings), réduit à cette carte. -->
-	<div
-		bind:this={menu}
-		id="{menuId}-views"
-		popover
-		role="dialog"
-		class="cw-panel cw-menu cw-settings views-panel"
-		aria-label="Options de la carte"
-		onbeforetoggle={place}
-		ontoggle={place}
-	>
-		<div class="panel-head flex items-center justify-between gap-3">
-			<h2 class="cw-tag">OPTIONS</h2>
-			<button
-				type="button"
-				class="close font-mono text-data"
-				popovertarget="{menuId}-views"
-				popovertargetaction="hide">FERMER</button
-			>
-		</div>
-		<div class="views-body">
-			<div class="group" role="group" aria-label="Hyperviseur">
-				<h3 class="group-title font-mono">Hyperviseur</h3>
-				<div class="group-body">
-					{#each SETTINGS as setting (setting.key)}
-						<fieldset class="field row wide" disabled={busy}>
-							<legend>{setting.label}</legend>
-							<div class="segments">
-								{#each setting.options as [value, text] (value)}
-									<label class="segment">
-										<input
-											class="sr-only"
-											type="radio"
-											name="{menuId}-{setting.key}"
-											{value}
-											checked={current[setting.key] === value}
-											onchange={() => choose(setting.key, value)}
-										/>
-										<span class="font-mono">{text}</span>
-									</label>
-								{/each}
-							</div>
-						</fieldset>
+	<CardGear title="Hyperviseur" fields={CARD_FIELDS.node} {hidden} {onhide} {problem}>
+		{#each SETTINGS as setting (setting.key)}
+			<fieldset class="field row wide" disabled={busy}>
+				<legend>{setting.label}</legend>
+				<div class="segments">
+					{#each setting.options as [value, text] (value)}
+						<label class="segment">
+							<input
+								class="sr-only"
+								type="radio"
+								name="{menuId}-{setting.key}"
+								{value}
+								checked={current[setting.key] === value}
+								onchange={() => choose(setting.key, value)}
+							/>
+							<span class="font-mono">{text}</span>
+						</label>
 					{/each}
-					<label class="toggle wide">
-						<input
-							type="checkbox"
-							checked={!!current.stacked}
-							disabled={busy}
-							onchange={(e) => choose('stacked', e.currentTarget.checked)}
-						/>
-						<span>CPU et RAM l'un sous l'autre</span>
-					</label>
 				</div>
-			</div>
-			<p class="foot m-0 font-mono text-micro leading-snug text-label" role="status">
-				{problem || 'Pour cette carte seule, écrit tout de suite dans le YAML.'}
-			</p>
-		</div>
-	</div>
+			</fieldset>
+		{/each}
+		<label class="toggle wide">
+			<input
+				type="checkbox"
+				checked={!!current.stacked}
+				disabled={busy}
+				onchange={(e) => choose('stacked', e.currentTarget.checked)}
+			/>
+			<span>CPU et RAM l'un sous l'autre</span>
+		</label>
+	</CardGear>
 {/snippet}
 
 <!-- Le type de carte et sa source ; le nom de la machine vient juste dessous. -->
@@ -235,7 +182,7 @@
 	{status}
 	hasData={!!data}
 	class="node-card"
-	tagAction={onviews ? settings : undefined}
+	tagAction={onviews || onhide ? settings : undefined}
 >
 	{#snippet aside()}
 		<!-- L'état et sa durée l'un sous l'autre : la mention tient à côté de l'étiquette. -->
@@ -250,7 +197,7 @@
 	<!-- Le nom, et sa fiche toujours dessous : deux hyperviseurs côte à côte gardent leurs vues alignées. -->
 	<div class="flex flex-col gap-0.5" data-search>
 		<h3 class="m-0 text-xl font-bold tracking-[.12em] text-bright">{data.name}</h3>
-		<p class="cw-label m-0">{data.spec}</p>
+		{#if !hidden.has('spec')}<p class="cw-label m-0">{data.spec}</p>{/if}
 	</div>
 
 	<!-- Deux anneaux côte à côte, comme toujours ; une vue en trait prend la place qui reste, à côté d'un
@@ -330,49 +277,53 @@
 		{/each}
 	</div>
 
-	<div class="grid grid-cols-2 gap-x-4 gap-y-2.5">
-		{#each metrics as metric (metric.label)}
-			<!-- La courbe ou la barre tombe en bas de sa case : un libellé sur deux lignes ne décale rien. -->
-			<div class="flex flex-col" data-search>
-				<div class="flex items-center justify-between gap-2">
-					<span class="cw-label">{metric.label}</span>
-					<span
-						class="font-mono text-[.8rem] whitespace-nowrap {metric.warn
-							? 'cw-warn-text'
-							: 'text-bright'}">{metric.value}</span
-					>
-				</div>
-				{#if options.chart && metric.history}
-					<div class="node-metric-bar mt-auto pt-1">
-						<Sparkline
-							values={metric.history}
-							color={metric.warn ? 'var(--color-warn)' : metric.color}
-							alert={metric.warn}
-						/>
-					</div>
-				{:else}
-					<div class="node-metric-bar mt-auto pt-1.5">
-						<div
-							class="cw-seg"
-							class:cw-seg-alert={metric.warn}
-							style="--c:{metric.warn ? 'var(--color-warn)' : metric.color}"
+	{#if !hidden.has('metrics')}
+		<div class="grid grid-cols-2 gap-x-4 gap-y-2.5">
+			{#each metrics as metric (metric.label)}
+				<!-- La courbe ou la barre tombe en bas de sa case : un libellé sur deux lignes ne décale rien. -->
+				<div class="flex flex-col" data-search>
+					<div class="flex items-center justify-between gap-2">
+						<span class="cw-label">{metric.label}</span>
+						<span
+							class="font-mono text-[.8rem] whitespace-nowrap {metric.warn
+								? 'cw-warn-text'
+								: 'text-bright'}">{metric.value}</span
 						>
-							<div style="width:{barWidth(metric.pct)}"></div>
-						</div>
 					</div>
-				{/if}
-			</div>
-		{/each}
-	</div>
+					{#if options.chart && metric.history}
+						<div class="node-metric-bar mt-auto pt-1">
+							<Sparkline
+								values={metric.history}
+								color={metric.warn ? 'var(--color-warn)' : metric.color}
+								alert={metric.warn}
+							/>
+						</div>
+					{:else}
+						<div class="node-metric-bar mt-auto pt-1.5">
+							<div
+								class="cw-seg"
+								class:cw-seg-alert={metric.warn}
+								style="--c:{metric.warn ? 'var(--color-warn)' : metric.color}"
+							>
+								<div style="width:{barWidth(metric.pct)}"></div>
+							</div>
+						</div>
+					{/if}
+				</div>
+			{/each}
+		</div>
+	{/if}
 
-	<!-- Chaque mesure reste d'un bloc : faute de place, la seconde passe à la ligne, jamais une moitié d'unité. -->
-	<div
-		class="node-foot flex flex-wrap items-center justify-between gap-x-3 gap-y-1 font-mono text-data"
-		data-search
-	>
-		<span class="whitespace-nowrap text-bright">{data.net}</span>
-		<span class="ml-auto whitespace-nowrap text-label">{data.pressure}</span>
-	</div>
+	{#if !hidden.has('foot')}
+		<!-- Chaque mesure reste d'un bloc : faute de place, la seconde passe à la ligne, jamais une moitié d'unité. -->
+		<div
+			class="node-foot flex flex-wrap items-center justify-between gap-x-3 gap-y-1 font-mono text-data"
+			data-search
+		>
+			<span class="whitespace-nowrap text-bright">{data.net}</span>
+			<span class="ml-auto whitespace-nowrap text-label">{data.pressure}</span>
+		</div>
+	{/if}
 </Panel>
 
 <style>
@@ -636,58 +587,5 @@
 		.meters.stacked .trace-plot.matrix-plot {
 			display: none;
 		}
-	}
-
-	/*
-	 * La roue crantée : discrète, elle apparaît au survol de la carte, au clavier, et menu ouvert. Sans
-	 * fondu : une opacité qui glisse, à côté de l'étiquette en biais, laissait Chrome repeindre celle-ci
-	 * en rectangle à la sortie du survol.
-	 */
-	.gear {
-		display: grid;
-		place-items: center;
-		min-width: var(--hit);
-		padding: 0;
-		visibility: hidden;
-	}
-	.gear svg {
-		width: var(--icon);
-		height: var(--icon);
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 2;
-		stroke-linejoin: round;
-	}
-	/* Au clavier : visible dès que le focus entre dans la carte (le titre d'abord), donc atteignable. */
-	:global(.node-card:hover) .gear,
-	:global(.node-card:focus-within) .gear,
-	:global(.node-card:has(:popover-open)) .gear {
-		visibility: visible;
-	}
-	/* Au doigt, pas de survol : la roue reste visible. */
-	@media (hover: none) {
-		.gear {
-			visibility: visible;
-		}
-	}
-	.views-panel {
-		position: fixed;
-		inset: auto;
-		width: min(26rem, calc(100vw - 1rem));
-		margin: 0;
-		border: 0;
-	}
-	.views-body {
-		display: flex;
-		flex-direction: column;
-		gap: 0.6rem;
-		padding-top: 0.9rem;
-	}
-	.views-body .group {
-		margin-bottom: 0;
-	}
-	.foot {
-		padding-top: 0.6rem;
-		border-top: 1px solid var(--color-line);
 	}
 </style>

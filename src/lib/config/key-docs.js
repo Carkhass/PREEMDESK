@@ -238,6 +238,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.widgets.*.tabs': "Carte à onglets : les cartes qu'elle contient, dans l'ordre.",
 	'layout.widgets.*.refresh': 'Rafraîchissement de la carte, en secondes.',
 	'layout.widgets.*.options': 'Réglages propres au type de carte.',
+	'layout.widgets.*.options.hide':
+		'Les blocs que la carte masque, choisis dans sa roue crantée (AFFICHER). Hyperviseur : spec (caractéristiques), metrics (températures, swap, disques), foot (réseau et charge) ; Onduleur : model, battery (batterie dessinée), readout (conso, tensions, température), trend (courbe) ; BOX : rates (débits), devices, wifi, box (modèle, température, allumée depuis). Absente : tout se voit. Les alertes de la carte restent affichées.',
 	'layout.widgets.*.options.range':
 		'Onduleur : durée de la courbe de consommation, en heures : 1, 6, 24, 168 (7 j), 720 (30 j) ou 8760 (1 an). Absent : 1 h. Se choisit depuis la carte (1 H ▾).',
 	'layout.widgets.*.sources':

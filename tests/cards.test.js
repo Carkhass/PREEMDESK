@@ -367,6 +367,40 @@ test('Hyperviseur : la roue crantée écrit la vue choisie sur la carte, et gard
 	assert.equal(check({ file: '../etc' }), false);
 });
 
+test('roue crantée : ce qu’une carte masque s’écrit dans options.hide, vide l’efface', () => {
+	const text = [
+		'layouts:',
+		'  desktop:',
+		'    plateau: { cols: 60, rows: 40 }',
+		'    widgets:',
+		'      - { type: ups, x: 0, y: 0, w: 18, h: 8, options: { range: 24 } }',
+		'      - { type: router, x: 18, y: 0, w: 18, h: 9 }',
+		''
+	].join('\n');
+	const at = { desk: 'main', layout: /** @type {const} */ ('desktop') };
+	const hidden = applyEdits(text, {
+		cardHide: { ...at, index: 0, type: 'ups', hide: ['trend', 'battery'] }
+	});
+	assert.match(hidden, /options: \{ range: 24, hide: \[ trend, battery \] \}/);
+	const router = applyEdits(text, {
+		cardHide: { ...at, index: 1, type: 'router', hide: ['wifi'] }
+	});
+	assert.match(router, /h: 9, options: \{ hide: \[ wifi \] \} \}/);
+	const back = applyEdits(router, { cardHide: { ...at, index: 1, type: 'router', hide: [] } });
+	assert.match(back, /- \{ type: router, x: 18, y: 0, w: 18, h: 9 \}/);
+	assert.throws(
+		() => applyEdits(text, { cardHide: { ...at, index: 1, type: 'ups', hide: ['trend'] } }),
+		EditRefused
+	);
+	// L'API refuse un bloc que la carte ne connaît pas, ou un doublon.
+	const check = (/** @type {string} */ type, /** @type {string[]} */ hide) =>
+		v.safeParse(EditsSchema, { revision: 1, cardHide: { ...at, index: 0, type, hide } }).success;
+	assert.equal(check('ups', ['model', 'readout']), true);
+	assert.equal(check('ups', ['wifi']), false);
+	assert.equal(check('ups', ['trend', 'trend']), false);
+	assert.equal(check('weather', []), false);
+});
+
 test('seuils en repli : la carte Alertes compte sur n’importe quel desk, écrans compris', async () => {
 	const { firstOptions } = await import('#lib/widgets/layout.js');
 	const card = (/** @type {string} */ type, /** @type {any} */ options = undefined) => ({

@@ -245,6 +245,10 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   machines (Node Exporter sur tout Linux, par le même historique) ; plus tard, une source Prometheus en option.
   Plusieurs cartes node/HYPERVISEUR sur le même desk, jamais 2x le même (fait, pour toute carte à source unique :
   la bibliothèque la repropose pour chaque source libre, le choix de source écarte celles du desk, `freeSources`).
+- **Roue crantée des cartes** — Une roue commune (`src/lib/ui/CardGear.svelte`), à droite du titre, hors du mode
+  édition : AFFICHER coche les blocs de la carte, écrits dans `options.hide` (`cardHide`, clés permises par
+  `CARD_FIELDS`, `src/lib/widgets/fields.js`) ; une carte peut y ajouter ses réglages (les vues de l'Hyperviseur).
+  Faites : Hyperviseur, Onduleur, BOX. Les alertes d'une carte ne se masquent pas. À suivre : les autres cartes.
 - **Vues de l'hyperviseur** — Mesures, CPU, RAM et « l'un sous l'autre » se règlent par carte, dans sa roue crantée à
   droite du titre (`options.metrics`, `cpu`, `ram`, `stacked`, écrits par `cardViews`) ; `metricStyle`, `cpuView`,
   `ramView` et `nodeStacked` de `appearance` restent le défaut des cartes sans les leurs, hors du panneau Affichage. Les anneaux par défaut. Lot 1 fait : battement de cœur pour le CPU (40 à 180 par minute, du vert à l'orange, seul le

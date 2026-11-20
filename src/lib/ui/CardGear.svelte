@@ -1,0 +1,167 @@
+<script>
+	/**
+	 * La roue crantée d'une carte, à droite de son titre : ce qu'elle montre (une case par bloc, `fields`),
+	 * et ses réglages propres en plus (`children`, les vues de l'Hyperviseur). Chaque choix s'écrit tout de
+	 * suite dans le YAML, pour cette carte seule. Le même panneau que les réglages de l'en-tête.
+	 * @type {{
+	 *   title: string,
+	 *   fields?: [string, string][],
+	 *   hidden?: Set<string>,
+	 *   onhide?: (hide: string[]) => Promise<string>,
+	 *   problem?: string,
+	 *   children?: import('svelte').Snippet
+	 * }}
+	 */
+	let { title, fields = [], hidden = new Set(), onhide, problem = '', children } = $props();
+
+	const menuId = $props.id();
+	let busy = $state(false);
+	let failure = $state('');
+	/** @type {HTMLElement | undefined} */
+	let gear = $state();
+	/** @type {HTMLElement | undefined} */
+	let menu = $state();
+
+	/** Sous la roue, sans sortir de l'écran : le menu vit hors du découpage de la carte. */
+	function place() {
+		if (!gear || !menu) return;
+		const box = gear.getBoundingClientRect();
+		const room = document.documentElement.clientWidth - menu.offsetWidth - 8;
+		menu.style.top = `${box.bottom + 6}px`;
+		menu.style.left = `${Math.max(8, Math.min(box.left, room))}px`;
+	}
+
+	/** @param {string} key @param {boolean} shown */
+	async function toggle(key, shown) {
+		if (!onhide || busy) return;
+		busy = true;
+		const next = fields.map(([k]) => k).filter((k) => (k === key ? !shown : hidden.has(k)));
+		failure = (await onhide(next)) ?? '';
+		busy = false;
+	}
+</script>
+
+<button
+	bind:this={gear}
+	type="button"
+	class="gear cw-card-action"
+	popovertarget="{menuId}-gear"
+	title="Options de la carte"
+	aria-label="Options de la carte"
+>
+	<svg viewBox="0 0 24 24" aria-hidden="true">
+		<circle cx="12" cy="12" r="3" />
+		<path
+			d="M12 2.5l1.6 2.6 3-.8.8 3 2.6 1.6-1.4 2.7 1.4 2.7-2.6 1.6-.8 3-3-.8L12 21.5l-1.6-2.6-3 .8-.8-3-2.6-1.6 1.4-2.7-1.4-2.7 2.6-1.6.8-3 3 .8z"
+		/>
+	</svg>
+</button>
+<div
+	bind:this={menu}
+	id="{menuId}-gear"
+	popover
+	role="dialog"
+	class="cw-panel cw-menu cw-settings gear-panel"
+	aria-label="Options de la carte"
+	onbeforetoggle={place}
+	ontoggle={place}
+>
+	<div class="panel-head flex items-center justify-between gap-3">
+		<h2 class="cw-tag">OPTIONS</h2>
+		<button
+			type="button"
+			class="close font-mono text-data"
+			popovertarget="{menuId}-gear"
+			popovertargetaction="hide">FERMER</button
+		>
+	</div>
+	<div class="gear-body">
+		<div class="group" role="group" aria-label={title}>
+			<h3 class="group-title font-mono">{title}</h3>
+			<div class="group-body">
+				{@render children?.()}
+				{#if fields.length}
+					<fieldset class="field wide shown" disabled={busy}>
+						<legend>Afficher</legend>
+						{#each fields as [key, label] (key)}
+							<label class="toggle wide">
+								<input
+									type="checkbox"
+									checked={!hidden.has(key)}
+									onchange={(e) => toggle(key, e.currentTarget.checked)}
+								/>
+								<span>{label}</span>
+							</label>
+						{/each}
+					</fieldset>
+				{/if}
+			</div>
+		</div>
+		<p class="foot m-0 font-mono text-micro leading-snug text-label" role="status">
+			{problem || failure || 'Pour cette carte seule, écrit tout de suite dans le YAML.'}
+		</p>
+	</div>
+</div>
+
+<style>
+	/*
+	 * Discrète, elle apparaît au survol de la carte, au clavier, et menu ouvert. Sans fondu : une opacité
+	 * qui glisse, à côté de l'étiquette en biais, laissait Chrome repeindre celle-ci en rectangle à la
+	 * sortie du survol.
+	 */
+	.gear {
+		display: grid;
+		place-items: center;
+		min-width: var(--hit);
+		padding: 0;
+		visibility: hidden;
+	}
+	.gear svg {
+		width: var(--icon);
+		height: var(--icon);
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linejoin: round;
+	}
+	/* Au clavier : visible dès que le focus entre dans la carte (le titre d'abord), donc atteignable. */
+	:global(.cw-panel:hover) .gear,
+	:global(.cw-panel:focus-within) .gear,
+	:global(.cw-panel:has(:popover-open)) .gear {
+		visibility: visible;
+	}
+	/* Au doigt, pas de survol : la roue reste visible. */
+	@media (hover: none) {
+		.gear {
+			visibility: visible;
+		}
+	}
+	.gear-panel {
+		position: fixed;
+		inset: auto;
+		width: min(26rem, calc(100vw - 1rem));
+		margin: 0;
+		border: 0;
+	}
+	.gear-body {
+		display: flex;
+		flex-direction: column;
+		gap: 0.6rem;
+		padding-top: 0.9rem;
+	}
+	.gear-body .group {
+		margin-bottom: 0;
+	}
+	.shown {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+	.foot {
+		padding-top: 0.6rem;
+		border-top: 1px solid var(--color-line);
+	}
+</style>

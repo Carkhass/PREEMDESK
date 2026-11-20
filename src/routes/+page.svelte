@@ -31,6 +31,7 @@
 	import PlateauEditor from '#lib/ui/PlateauEditor.svelte';
 	import PlateauRulers from '#lib/ui/PlateauRulers.svelte';
 	import { neededCells } from '#lib/widgets/fit.js';
+	import { CARD_FIELDS } from '#lib/widgets/fields.js';
 	import { GAP_REM, moveInOrder, moveTab, newDesk, toggleTab } from '#lib/widgets/edit.js';
 	import { fitSheet, resolveLayout, slotKey, visibleTypes } from '#lib/widgets/layout.js';
 	import { DEFAULT_TABS, defaultTabs } from '#lib/widgets/types.js';
@@ -1788,7 +1789,7 @@
 	 * cette carte seule, en une écriture même s'il en touche plusieurs. Rend le refus du serveur, ou une
 	 * chaîne vide.
 	 * @param {any} slot
-	 * @param {Partial<Record<'cardCams' | 'cardEvery' | 'cardRange' | 'cardMachines' | 'cardViews' | 'cardEntities' | 'cardAlerts', Record<string, unknown>>>} edits
+	 * @param {Partial<Record<'cardCams' | 'cardEvery' | 'cardRange' | 'cardMachines' | 'cardViews' | 'cardHide' | 'cardEntities' | 'cardAlerts', Record<string, unknown>>>} edits
 	 */
 	async function writeCard(slot, edits) {
 		const at = {
@@ -2031,6 +2032,10 @@
 					onviews={slot.type === 'node' && active && data.edit.enabled && !editing
 						? (/** @type {Record<string, string | boolean>} */ views) =>
 								writeCard(slot, { cardViews: { views } })
+						: undefined}
+					onhide={CARD_FIELDS[slot.type] && active && data.edit.enabled && !editing
+						? (/** @type {string[]} */ hide) =>
+								writeCard(slot, { cardHide: { type: slot.type, hide } })
 						: undefined}
 				/>
 			</CardSource>

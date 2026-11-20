@@ -7,6 +7,7 @@ import { SOURCES } from '#lib/sources/index.js';
 import { CHOICES, RANGES } from '#lib/theme/appearance.js';
 import { isWallpaperChoice } from '#lib/theme/wallpaper.js';
 import { TAB_TYPES, WIDGET_TYPES } from '#lib/widgets/types.js';
+import { CARD_FIELDS } from '#lib/widgets/fields.js';
 import { MACHINE_ID, MAX_MACHINES } from '#lib/widgets/traffic/machines.js';
 import { ENTITY_ID, MAX_ENTITIES } from '#lib/providers/homeassistant.js';
 import { CAMERA_EVERY } from '#lib/providers/frigate.js';
@@ -736,6 +737,25 @@ export const EditsSchema = v.object({
 			}),
 			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
 		})
+	),
+	// Ce qu'une carte masque, choisi dans sa roue crantée : des blocs qu'elle connaît (`CARD_FIELDS`), sans doublon.
+	cardHide: v.optional(
+		v.pipe(
+			v.object({
+				desk: DeskId,
+				layout: v.picklist(['desktop', 'wide']),
+				index: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(40)),
+				type: v.picklist(Object.keys(CARD_FIELDS)),
+				hide: v.pipe(v.array(v.string()), v.maxLength(20)),
+				screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
+			}),
+			v.check(
+				({ type, hide }) =>
+					new Set(hide).size === hide.length &&
+					hide.every((key) => CARD_FIELDS[type].some(([known]) => known === key)),
+				'Un bloc inconnu de cette carte'
+			)
+		)
 	),
 	// Le réglage des derniers terminés de la carte Téléchargements : catégories écartées, nombre.
 	downloadsDone: v.optional(

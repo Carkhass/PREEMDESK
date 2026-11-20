@@ -1,7 +1,9 @@
 <script>
 	import { formatUptime, sparkPoints } from '#lib/format.js';
+	import CardGear from '#lib/ui/CardGear.svelte';
 	import CardMenu from '#lib/ui/CardMenu.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
+	import { CARD_FIELDS, hiddenOf } from '../fields.js';
 
 	/**
 	 * La box, en lecture seule : la ligne et son état, le débit en direct face à la capacité de
@@ -9,10 +11,13 @@
 	 * @type {{
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
-	 *   tabs?: import('svelte').Snippet
+	 *   tabs?: import('svelte').Snippet,
+	 *   options?: { hide?: string[] },
+	 *   onhide?: (hide: string[]) => Promise<string>
 	 * }}
 	 */
-	let { data, status, tabs } = $props();
+	let { data, status, tabs, options = {}, onhide } = $props();
+	const hidden = $derived(hiddenOf('router', options.hide));
 
 	const uid = $props.id();
 	const whole = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
@@ -70,7 +75,18 @@
 	const share = (now, max) => (now !== null && max ? Math.min(100, (now / max) * 100) : 0);
 </script>
 
-<Panel tag="BOX" source={data?.source} {status} hasData={!!data} {tabs}>
+{#snippet gear()}
+	<CardGear title="BOX" fields={CARD_FIELDS.router} {hidden} {onhide} />
+{/snippet}
+
+<Panel
+	tag="BOX"
+	source={data?.source}
+	{status}
+	hasData={!!data}
+	{tabs}
+	tagAction={onhide ? gear : undefined}
+>
 	{#if data}
 		<div class="box font-mono">
 			<p class="line m-0" data-tone={tone}>
@@ -80,36 +96,38 @@
 			</p>
 
 			<!-- `data-stretch` : étirée, la carte agrandit ses tuiles ; en édition, cette place compte comme libre. -->
-			<ul class="rates m-0 list-none p-0" data-stretch>
-				{#each rows as row (row.id)}
-					{@const now = bits(row.now)}
-					{@const curve = row.curve ? sparkPoints(row.curve, 100) : null}
-					<li class="rate" data-dir={row.id}>
-						{#if curve?.line}
-							<svg
-								class="curve"
-								viewBox="0 0 100 100"
-								preserveAspectRatio="none"
-								aria-hidden="true"
-							>
-								<polygon points={curve.area} />
-								<polyline points={curve.line} />
-							</svg>
-						{/if}
-						<span class="text-label">{row.arrow} {row.label}</span>
-						<span class="value"><b>{now.value}</b><small>{now.unit}</small></span>
-						{#if row.max}
-							<span class="bar" aria-hidden="true"
-								><i style:width="{share(row.now, row.max)}%"></i></span
-							>
-							<small class="cap text-label">sur {bits(row.max).value} {bits(row.max).unit}</small>
-						{/if}
-					</li>
-				{/each}
-			</ul>
+			{#if !hidden.has('rates')}
+				<ul class="rates m-0 list-none p-0" data-stretch>
+					{#each rows as row (row.id)}
+						{@const now = bits(row.now)}
+						{@const curve = row.curve ? sparkPoints(row.curve, 100) : null}
+						<li class="rate" data-dir={row.id}>
+							{#if curve?.line}
+								<svg
+									class="curve"
+									viewBox="0 0 100 100"
+									preserveAspectRatio="none"
+									aria-hidden="true"
+								>
+									<polygon points={curve.area} />
+									<polyline points={curve.line} />
+								</svg>
+							{/if}
+							<span class="text-label">{row.arrow} {row.label}</span>
+							<span class="value"><b>{now.value}</b><small>{now.unit}</small></span>
+							{#if row.max}
+								<span class="bar" aria-hidden="true"
+									><i style:width="{share(row.now, row.max)}%"></i></span
+								>
+								<small class="cap text-label">sur {bits(row.max).value} {bits(row.max).unit}</small>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			{/if}
 
 			<ul class="facts m-0 list-none p-0">
-				{#if data.devices}
+				{#if data.devices && !hidden.has('devices')}
 					<li>
 						{#snippet devices()}
 							<b>{data.devices.online}</b>
@@ -141,7 +159,7 @@
 						{/if}
 					</li>
 				{/if}
-				{#if data.wifi}
+				{#if data.wifi && !hidden.has('wifi')}
 					<li>
 						<span class="text-label">Wi-Fi</span>
 						{#if !data.wifi.enabled}
@@ -153,7 +171,7 @@
 						{/if}
 					</li>
 				{/if}
-				{#if data.box}
+				{#if data.box && !hidden.has('box')}
 					<li>
 						<span class="text-label">{data.box.model || 'Box'}</span>
 						{#if data.box.temp !== null}<b>{data.box.temp} °C</b>{/if}

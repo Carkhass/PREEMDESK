@@ -329,6 +329,8 @@ topology:
 # (oscilloscope) ou ridges (lignes de crête) ; ram: ring, level (niveau sur la dernière heure) ou matrix (matrice).
 # stacked: true les pose l'un sous l'autre ; metrics: bars ou chart, les mesures. Absentes : les réglages cpuView,
 # ramView, nodeStacked et metricStyle de appearance. La roue crantée, à droite du titre de la carte, les écrit ici.
+# Hyperviseur, Onduleur et BOX : options: { hide: [trend, battery] } masque des blocs de la carte (liste dans la
+# description de la clé) ; sa roue crantée, case AFFICHER, l'écrit ici.
 layouts:
   desktop:
     plateau: { cols: 78, rows: 39 }   # réglé sur un écran 1080p ; ailleurs, à l'échelle

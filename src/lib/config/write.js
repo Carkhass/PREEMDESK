@@ -31,6 +31,7 @@ import { keepFormat } from './keep-format.js';
  *   cardEntities?: CardEntitiesEdit,
  *   cardAlerts?: CardAlertsEdit,
  *   cardViews?: CardViewsEdit,
+ *   cardHide?: CardHideEdit,
  *   downloadsDone?: { source: string, categories?: string[], count?: number },
  *   severities?: { services?: Record<string, string>, providers?: Record<string, string> }
  * }} ConfigEdits
@@ -43,6 +44,7 @@ import { keepFormat } from './keep-format.js';
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, alerts: Record<string, false | null | { above?: number, below?: number, open?: number, severity?: 'critical' | 'warning' }>, screen?: number }} CardAlertsEdit
  * @typedef {{ cpu?: string, ram?: string, stacked?: boolean, metrics?: string }} NodeViews
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, views: NodeViews, screen?: number }} CardViewsEdit
+ * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, type: string, hide: string[], screen?: number }} CardHideEdit
  */
 
 /** Une modification qui ne s'applique plus au fichier tel qu'il est : rien n'est écrit. */
@@ -400,6 +402,24 @@ function writeCardViews(doc, { desk, layout, index, views, screen }) {
 }
 
 /**
+ * Ce qu'une carte masque (`options.hide`) ; vide, la clé s'efface, et `options` avec si elle reste vide.
+ * @param {import('yaml').Document} doc
+ * @param {CardHideEdit} edit
+ */
+function writeCardHide(doc, { desk, layout, index, type, hide, screen }) {
+	const { card } = findCard(doc, { desk, layout, index, type, screen });
+	const options = card.get('options', true);
+	if (hide.length) {
+		const list = doc.createNode(hide, { flow: true });
+		if (isMap(options)) options.set('hide', list);
+		else card.set('options', doc.createNode({ hide }, { flow: true }));
+	} else if (isMap(options)) {
+		options.delete('hide');
+		if (!options.items.length) card.delete('options');
+	}
+}
+
+/**
  * Change les sources d'une seule carte, désignée par son desk, sa disposition et sa place. Vide : la
  * carte revient aux sources par défaut. Deux cartes du même type ne lisent pas les mêmes sources sur
  * une disposition : elles se confondraient.
@@ -518,6 +538,7 @@ export function applyEdits(text, edits) {
 	if (edits.cardEntities) writeCardEntities(doc, edits.cardEntities);
 	if (edits.cardAlerts) writeCardAlerts(doc, edits.cardAlerts);
 	if (edits.cardViews) writeCardViews(doc, edits.cardViews);
+	if (edits.cardHide) writeCardHide(doc, edits.cardHide);
 	if (edits.downloadsDone) writeDownloadsDone(doc, edits.downloadsDone);
 
 	for (const field of /** @type {const} */ (['unwatched', 'switchedOff'])) {

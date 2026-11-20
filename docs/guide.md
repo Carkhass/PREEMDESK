@@ -80,6 +80,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   `[SYS//NET] texte` s'affiche sous ce nom. Pendant une alerte critique, les phrases se taisent.
 - **Textes coupés.** Un nom trop long pour sa place se termine en fondu ; il défile quand on survole sa carte (ou
   qu'on y arrive au clavier), avec une pause à chaque bout. Au doigt, c'est la carte touchée qui défile.
+- **Ce que montre une carte.** Hyperviseur, Onduleur et BOX ont une roue crantée à droite de leur titre, visible au
+  survol : AFFICHER y coche les blocs de la carte (la courbe de l'onduleur, le Wi-Fi de la box…). Pour cette carte
+  seule, écrit dans le YAML (`options.hide`) ; une carte allégée descend plus bas en mode édition. Les alertes restent.
 - **Vues de l'hyperviseur.** La roue crantée, à droite du titre de la carte, règle cette carte seule : les mesures (barres
   ou graphiques), le CPU (anneau, battement de cœur, oscilloscope ou lignes de crête), la RAM (anneau, niveau sur la
   dernière heure ou matrice), et les deux l'un sous l'autre. L'oscilloscope et les crêtes
