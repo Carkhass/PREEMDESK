@@ -575,3 +575,36 @@ test('écriture du YAML depuis la page : chaque refus du serveur se dit en clair
 	);
 	assert.deepEqual(sent, { revision: 7, appearance: { theme: 'rose' } });
 });
+
+test('kiosque : rotation, décalage et veille lus dans l’adresse', async () => {
+	const { kioskOptions, isAsleep } = await import('#lib/kiosk.js');
+	const of = (/** @type {string} */ query) => kioskOptions(new URLSearchParams(query));
+	assert.deepEqual(of(''), { rotate: 0, shift: false, sleep: null });
+	assert.equal(of('rotate=3').rotate, 10, '10 s au moins');
+	assert.equal(of('rotate=abc').rotate, 0);
+	assert.equal(of('shift=1').shift, true);
+	assert.deepEqual(of('sleep=23:30-6').sleep, { from: 1410, to: 360 });
+	assert.equal(of('sleep=25-6').sleep, null);
+	assert.equal(of('sleep=7-7').sleep, null);
+	const at = (/** @type {number} */ h, m = 0) => new Date(2026, 0, 1, h, m);
+	const night = of('sleep=23-7').sleep;
+	assert.ok(isAsleep(night, at(23)) && isAsleep(night, at(3)) && !isAsleep(night, at(7)));
+	assert.ok(!isAsleep(night, at(12)));
+	const day = of('sleep=9-17').sleep;
+	assert.ok(isAsleep(day, at(9)) && !isAsleep(day, at(17)) && !isAsleep(day, at(8, 59)));
+});
+
+test('recherche de l’en-tête : un service d’abord, puis le web si un moteur est choisi', async () => {
+	const { searchTarget } = await import('#lib/fx/search.js');
+	const local = (/** @type {string} */ text) =>
+		text === 'sonarr' ? 'https://sonarr.lan' : undefined;
+	assert.equal(searchTarget('sonarr', 'duckduckgo', local), 'https://sonarr.lan');
+	assert.equal(
+		searchTarget('mot clé', 'duckduckgo', local),
+		'https://duckduckgo.com/?q=mot%20cl%C3%A9'
+	);
+	assert.equal(searchTarget('mot', 'off', local), undefined, 'sans moteur, rien ne part');
+	assert.equal(searchTarget(' ?sonarr', 'qwant', local), 'https://www.qwant.com/?q=sonarr');
+	assert.equal(searchTarget('?', 'google', local), undefined);
+	assert.equal(searchTarget('   ', 'google', local), undefined);
+});

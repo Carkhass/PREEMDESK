@@ -1,5 +1,5 @@
 import { redirect } from '@sveltejs/kit';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { openWithoutAuth, pageAuth, returnPath } from '#lib/auth/page-auth.js';
 import {
 	PAGE_COOKIE,
@@ -24,15 +24,7 @@ import { startSpeedtest } from '#lib/providers/speedtest.server.js';
 import { handleUpgrade } from '#lib/terminal/socket.server.js';
 import { PREVIEW_COOKIE, allowedIn, visitZone, visitorKey } from '#lib/zones.server.js';
 import { zonesSummary } from '#lib/zones.js';
-
-/** La version de `package.json`, lancé depuis le dossier de l'application (`/app` dans l'image). */
-function version() {
-	try {
-		return `v${JSON.parse(readFileSync('package.json', 'utf8')).version}`;
-	} catch {
-		return 'version inconnue';
-	}
-}
+import { version } from '#lib/version.server.js';
 
 /**
  * Au démarrage du serveur : une ligne dit quelle version tourne, sur quelle config, et un premier

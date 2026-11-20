@@ -12,7 +12,7 @@
 		typeOfKey
 	} from '#lib/config/instances.js';
 	import { elapsedLabel, isFrozen, staleKeys, updatedAtOf } from '#lib/freshness.js';
-	import { applySearch, normalize } from '#lib/fx/search.js';
+	import { applySearch, normalize, searchTarget } from '#lib/fx/search.js';
 	import { createMockLive } from '#lib/live.svelte.js';
 	import { appliedAppearance, cardVars, paceVars } from '#lib/theme/appearance.js';
 	import { themeVars } from '#lib/theme/themes.js';
@@ -27,6 +27,7 @@
 	import TabChooser from '#lib/ui/TabChooser.svelte';
 	import TopologyDetect from '#lib/ui/TopologyDetect.svelte';
 	import Header from '#lib/ui/Header.svelte';
+	import Kiosk from '#lib/ui/Kiosk.svelte';
 	import ServicesControls from '#lib/ui/ServicesControls.svelte';
 	import PlateauEditor from '#lib/ui/PlateauEditor.svelte';
 	import PlateauRulers from '#lib/ui/PlateauRulers.svelte';
@@ -412,16 +413,18 @@
 
 	/** Entrée dans la recherche : ouvre le premier service trouvé. */
 	function openFirstMatch() {
-		const services = data.widgets.services?.data?.services ?? [];
-		const matches = filterServices(services, { query });
-		const [first] = sortServices(matches, appearance.serviceSort, data.serviceOrder);
-		// À défaut d'un service, le premier lien de la carte Liens dont le nom répond.
-		const needle = normalize(query);
-		const link = /** @type {any[]} */ ((fresh.links ?? data.widgets.links)?.data?.groups ?? [])
-			.flatMap((group) => group.items)
-			.find((item) => normalize(item.name).includes(needle));
-		const href = first?.href ?? link?.href;
-		if (needle && href) window.open(href, '_blank', 'noopener,noreferrer');
+		const href = searchTarget(query, appearance.webSearch, (text) => {
+			const services = data.widgets.services?.data?.services ?? [];
+			const matches = filterServices(services, { query: text });
+			const needle = normalize(text);
+			const [first] = sortServices(matches, appearance.serviceSort, data.serviceOrder);
+			// À défaut d'un service, le premier lien de la carte Liens dont le nom répond.
+			const link = /** @type {any[]} */ ((fresh.links ?? data.widgets.links)?.data?.groups ?? [])
+				.flatMap((group) => group.items)
+				.find((item) => normalize(item.name).includes(needle));
+			return first?.href ?? link?.href;
+		});
+		if (href) window.open(href, '_blank', 'noopener,noreferrer');
 	}
 
 	/** Brouillon du mode édition, rien n'est écrit avant ENREGISTRER. @type {any} */
@@ -1808,6 +1811,26 @@
 		return '';
 	}
 
+	/**
+	 * Les desks renommés, réordonnés ou supprimés depuis le + de leur barre. Le desk affiché reste
+	 * affiché, à sa nouvelle place ; supprimé, la page revient au premier.
+	 * @param {{ id: string, name: string }[]} list
+	 */
+	async function manageDesks(list) {
+		const shownId = currentId;
+		const error = await postEdits({ deskList: list });
+		if (error) return error;
+		await invalidateAll();
+		const index = Math.max(
+			0,
+			desks.findIndex((/** @type {any} */ item) => item.id === shownId)
+		);
+		wantedDesk = index;
+		visited = [...new Set([...visited, index])];
+		syncDeskUrl(index);
+		return '';
+	}
+
 	/** @param {any} layout */
 	const placement = (layout) =>
 		layout.plateau
@@ -2138,6 +2161,7 @@
 							{current}
 							onselect={goToDesk}
 							onadd={data.edit.enabled ? addDesk : undefined}
+							onmanage={data.edit.enabled && !editing ? manageDesks : undefined}
 						/>
 					{/snippet}
 				</Header>
@@ -2304,6 +2328,12 @@
 		/>
 	{/if}
 
+	<Kiosk
+		options={data.screenOptions}
+		paused={editing || !!framed}
+		onnext={() => goToDesk((current + 1) % desks.length)}
+	/>
+
 	{#if framed}
 		<ServiceFrame
 			url={framed}
@@ -2374,6 +2404,8 @@
 		position: relative;
 		z-index: 2;
 		flex: 1;
+		/* `?shift=1` : quelques pixels de décalage, changés toutes les deux minutes (Kiosk.svelte). */
+		translate: var(--kiosk-shift, none);
 		display: flex;
 		flex-direction: column;
 		gap: 1rem;

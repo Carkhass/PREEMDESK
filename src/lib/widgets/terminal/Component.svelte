@@ -58,7 +58,7 @@
 	 * l'extérieur, que l'API refuse. En kiosque, rien de tout ça.
 	 * @type {{
 	 *   available: boolean,
-	 *   closedBy: 'password' | 'readonly' | 'outside' | null,
+	 *   closedBy: 'off' | 'password' | 'readonly' | 'outside' | null,
 	 *   unlocked: boolean,
 	 *   idleMinutes: number,
 	 *   machines: { name: string, role: string, command: string }[]
@@ -190,7 +190,7 @@
 					{/each}
 				</CardMenu>
 			{/if}
-			{#if (access.available || access.closedBy) && !kiosk}
+			{#if (access.available || (access.closedBy && access.closedBy !== 'off')) && !kiosk}
 				{#if access.unlocked}
 					<button
 						id="{uid}-lock"

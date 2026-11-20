@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { isReadOnly, readTerminalPassword } from '#lib/config/load.server.js';
+import { isReadOnly, isTerminalOff, readTerminalPassword } from '#lib/config/load.server.js';
 import { createThrottle } from '#lib/auth/session.server.js';
 
 /**
@@ -32,9 +32,10 @@ function store() {
  * Ce qui tient le terminal fermé, que la carte dit à la place du formulaire : pas de mot de passe à
  * lui, ou l'écriture coupée. `null` s'il peut s'ouvrir. (De l'extérieur, la garde des zones répond
  * avant : la carte le sait à son refus.)
- * @returns {'password' | 'readonly' | null}
+ * @returns {'off' | 'password' | 'readonly' | null}
  */
 export function terminalClosedBy() {
+	if (isTerminalOff()) return 'off';
 	if (!readTerminalPassword()) return 'password';
 	if (isReadOnly()) return 'readonly';
 	return null;
@@ -72,6 +73,7 @@ export function isUnlocked(token, now = Date.now()) {
 	const stale =
 		!password ||
 		isReadOnly() ||
+		isTerminalOff() ||
 		entry.key !== digest(password) ||
 		now - entry.active > IDLE_MS ||
 		now - entry.created > MAX_MS;

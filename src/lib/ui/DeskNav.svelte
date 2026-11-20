@@ -1,14 +1,76 @@
 <script>
 	/**
-	 * Le sélecteur de desks : un numéro et un nom, comme les bureaux d'un système.
+	 * Le sélecteur de desks : un numéro et un nom, comme les bureaux d'un système. Hors du mode édition,
+	 * le + ouvre leur menu (`onmanage`) : renommer, réordonner, supprimer, écrit tout de suite ; un
+	 * nouveau desk passe toujours par le mode édition (`onadd`), où il reçoit ses cartes.
 	 * @type {{
 	 *   desks: { id: string, name: string }[],
 	 *   current: number,
 	 *   onselect: (index: number) => void,
-	 *   onadd?: () => void
+	 *   onadd?: () => void,
+	 *   onmanage?: (list: { id: string, name: string }[]) => Promise<string>
 	 * }}
 	 */
-	let { desks, current, onselect, onadd } = $props();
+	let { desks, current, onselect, onadd, onmanage } = $props();
+
+	const menuId = $props.id();
+	let busy = $state(false);
+	let failure = $state('');
+	/** Le desk dont la suppression attend sa confirmation. @type {string | null} */
+	let removing = $state(null);
+	/** @type {HTMLElement | undefined} */
+	let plus = $state();
+	/** @type {HTMLElement | undefined} */
+	let menu = $state();
+
+	/** Sous le +, ou au-dessus faute de place (en-tête en bas), sans sortir de l'écran. */
+	function place() {
+		if (!plus || !menu) return;
+		const box = plus.getBoundingClientRect();
+		const room = document.documentElement.clientWidth - menu.offsetWidth - 8;
+		const below = box.bottom + 6 + menu.offsetHeight < innerHeight;
+		menu.style.top = `${below ? box.bottom + 6 : Math.max(8, box.top - 6 - menu.offsetHeight)}px`;
+		menu.style.left = `${Math.max(8, Math.min(box.left, room))}px`;
+	}
+
+	/** @param {{ id: string, name: string }[]} list */
+	async function write(list) {
+		if (!onmanage || busy) return;
+		busy = true;
+		failure = (await onmanage(list)) ?? '';
+		busy = false;
+		removing = null;
+	}
+
+	const plain = () => desks.map(({ id, name }) => ({ id, name }));
+
+	/** @param {number} index @param {string} name */
+	function rename(index, name) {
+		const clean = name.trim().toUpperCase().slice(0, 24);
+		if (!clean || clean === desks[index].name) return;
+		write(plain().map((desk, i) => (i === index ? { ...desk, name: clean } : desk)));
+	}
+
+	/** @param {number} index @param {-1 | 1} delta */
+	function move(index, delta) {
+		const list = plain();
+		[list[index], list[index + delta]] = [list[index + delta], list[index]];
+		write(list);
+	}
+
+	/** Un premier clic arme la suppression, à la même place ; le second la confirme. @param {number} index */
+	function remove(index) {
+		if (removing !== desks[index].id) {
+			removing = desks[index].id;
+			return;
+		}
+		write(plain().filter((_, i) => i !== index));
+	}
+
+	function create() {
+		menu?.hidePopover();
+		onadd?.();
+	}
 </script>
 
 <nav class="desks cw-chain" aria-label="Desks">
@@ -22,7 +84,16 @@
 			<span class="num">{i + 1}</span>{desk.name}
 		</button>
 	{/each}
-	{#if onadd}
+	{#if onmanage}
+		<button
+			bind:this={plus}
+			type="button"
+			class="desk-btn plus cw-chain-item"
+			aria-label="Gérer les desks"
+			title="Renommer, réordonner, supprimer, ajouter"
+			popovertarget="{menuId}-desks">+</button
+		>
+	{:else if onadd}
 		<button
 			type="button"
 			class="desk-btn plus cw-chain-item"
@@ -31,6 +102,87 @@
 		>
 	{/if}
 </nav>
+
+{#if onmanage}
+	<div
+		bind:this={menu}
+		id="{menuId}-desks"
+		popover
+		role="dialog"
+		class="cw-panel cw-menu cw-settings desks-panel"
+		aria-label="Desks"
+		onbeforetoggle={place}
+		ontoggle={(e) => {
+			place();
+			if (e.newState === 'closed') removing = null;
+		}}
+	>
+		<div class="panel-head flex items-center justify-between gap-3">
+			<h2 class="cw-tag">DESKS</h2>
+			<button
+				type="button"
+				class="close font-mono text-data"
+				popovertarget="{menuId}-desks"
+				popovertargetaction="hide">FERMER</button
+			>
+		</div>
+		<ol class="rows" aria-busy={busy}>
+			{#each desks as desk, i (desk.id)}
+				<li class="row">
+					<span class="row-num font-mono">{i + 1}</span>
+					<input
+						class="name font-mono"
+						value={desk.name}
+						maxlength="24"
+						aria-label="Nom du desk {i + 1}"
+						disabled={busy}
+						onchange={(e) => rename(i, e.currentTarget.value)}
+						onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+					/>
+					{#if i > 0}
+						<button
+							type="button"
+							class="act"
+							aria-label="Monter {desk.name}"
+							disabled={busy || i === 1}
+							onclick={() => move(i, -1)}>↑</button
+						>
+						<button
+							type="button"
+							class="act"
+							aria-label="Descendre {desk.name}"
+							disabled={busy || i === desks.length - 1}
+							onclick={() => move(i, 1)}>↓</button
+						>
+						<button
+							type="button"
+							class="act remove font-mono"
+							class:confirm={removing === desk.id}
+							aria-label={removing === desk.id
+								? `Confirmer la suppression de ${desk.name}`
+								: `Supprimer ${desk.name}`}
+							disabled={busy}
+							onclick={() => remove(i)}>{removing === desk.id ? 'OUI ?' : '✕'}</button
+						>
+					{:else}
+						<span class="first font-mono text-micro text-label">premier, fixe</span>
+					{/if}
+				</li>
+			{/each}
+		</ol>
+		{#if onadd}
+			<button type="button" class="new font-mono text-data" disabled={busy} onclick={create}
+				>+ NOUVEAU DESK</button
+			>
+		{/if}
+		<p class="foot m-0 font-mono text-micro leading-snug text-label" role="status">
+			{failure ||
+				(removing
+					? 'Ses cartes partent avec lui. OUI ? confirme.'
+					: 'Écrit tout de suite dans le YAML. Un nouveau desk s’ouvre en mode édition.')}
+		</p>
+	</div>
+{/if}
 
 <style>
 	/* La forme des onglets de carte, en plus grand : c'est la navigation de toute la page. */
@@ -59,6 +211,82 @@
 	}
 	.plus {
 		font-size: 1rem;
+	}
+	.desks-panel {
+		position: fixed;
+		inset: auto;
+		width: min(24rem, calc(100vw - 1rem));
+		margin: 0;
+		border: 0;
+	}
+	.rows {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+		margin: 0;
+		padding: 0.9rem 0 0.6rem;
+		list-style: none;
+	}
+	.row {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+	}
+	.row-num {
+		width: 1.2rem;
+		color: var(--color-bright);
+		font-weight: 700;
+		text-align: right;
+	}
+	.name {
+		flex: 1;
+		min-width: 0;
+		min-height: var(--hit);
+		padding: 0 0.5rem;
+		border: 1px solid var(--color-line);
+		background: rgb(0 0 0 / 0.4);
+		color: var(--color-bright);
+		font-size: 0.8rem;
+		text-transform: uppercase;
+	}
+	.name:focus-visible {
+		border-color: var(--acc);
+		outline: none;
+	}
+	.act {
+		min-width: var(--hit);
+		min-height: var(--hit);
+		border: 1px solid var(--color-line);
+		background: transparent;
+		color: var(--color-bright);
+	}
+	.act:hover:not(:disabled),
+	.new:hover:not(:disabled) {
+		border-color: var(--acc);
+	}
+	.act:disabled {
+		opacity: 0.35;
+	}
+	.remove.confirm {
+		background: var(--color-red);
+		color: #000;
+		font-weight: 700;
+	}
+	.first {
+		width: calc(var(--hit) * 3 + 0.8rem);
+		text-align: center;
+	}
+	.new {
+		width: 100%;
+		min-height: var(--hit);
+		margin-bottom: 0.6rem;
+		border: 1px dashed var(--color-line);
+		background: transparent;
+		color: var(--color-bright);
+	}
+	.foot {
+		padding-top: 0.6rem;
+		border-top: 1px solid var(--color-line);
 	}
 	/* Au doigt : cible de 44 px, fond sur la bande du milieu, comme les onglets des cartes. */
 	@media (pointer: coarse) {

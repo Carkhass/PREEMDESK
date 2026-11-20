@@ -6,7 +6,7 @@ import { Http, Severity, SeverityWord } from '#lib/sources/common.js';
 import { SOURCES } from '#lib/sources/index.js';
 import { CHOICES, RANGES } from '#lib/theme/appearance.js';
 import { isWallpaperChoice } from '#lib/theme/wallpaper.js';
-import { TAB_TYPES, WIDGET_TYPES } from '#lib/widgets/types.js';
+import { FIRST_DESK_ID, TAB_TYPES, WIDGET_TYPES } from '#lib/widgets/types.js';
 import { CARD_FIELDS } from '#lib/widgets/fields.js';
 import { MACHINE_ID, MAX_MACHINES } from '#lib/widgets/traffic/machines.js';
 import { ENTITY_ID, MAX_ENTITIES } from '#lib/providers/homeassistant.js';
@@ -67,6 +67,7 @@ const Appearance = v.partial(
 		smallCards: v.boolean(),
 		nodeStacked: v.boolean(),
 		headerWeather: v.boolean(),
+		webSearch: choice('webSearch'),
 		cameras: v.boolean(),
 		alertEcg: v.boolean(),
 		alertEdges: v.boolean(),
@@ -755,6 +756,17 @@ export const EditsSchema = v.object({
 					hide.every((key) => CARD_FIELDS[type].some(([known]) => known === key)),
 				'Un bloc inconnu de cette carte'
 			)
+		)
+	),
+	// Les desks depuis le + de leur barre : leurs noms, leur ordre ; un desk absent est supprimé. Le premier
+	// reste le premier, et aucun desk ne naît ici (le mode édition s'en charge).
+	deskList: v.optional(
+		v.pipe(
+			v.array(v.object({ id: DeskId, name: DeskName })),
+			v.minLength(1),
+			v.maxLength(12),
+			v.check((list) => list[0].id === FIRST_DESK_ID, 'Le premier desk reste le premier'),
+			v.check((list) => new Set(list.map(({ id }) => id)).size === list.length, 'Un desk en double')
 		)
 	),
 	// Le réglage des derniers terminés de la carte Téléchargements : catégories écartées, nombre.

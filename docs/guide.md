@@ -102,8 +102,14 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Navigateur intégré.** Réglage « Ouvrir les services dans la page » : ils s'ouvrent dans une fenêtre sous l'en-tête.
   Le serveur vérifie d'abord le certificat de chaque service : auto-signé, expiré ou au mauvais nom, il s'ouvre dans un
   onglet, car dans la page il lui ferait perdre son cadenas. Une autorité de certification à soi : `NODE_EXTRA_CA_CERTS`.
-- **Desks**, qu'on parcourt aux flèches du clavier ou d'un glissement du doigt.
-- **Recherche** dans l'en-tête : tout ce qui ne la mentionne pas s'estompe.
+- **Desks**, qu'on parcourt aux flèches du clavier ou d'un glissement du doigt. Le + de leur barre ouvre leur menu :
+  renommer, monter, descendre, supprimer (deux clics, à la même place), écrit tout de suite, sans passer par le mode
+  édition ; + NOUVEAU DESK l'ouvre, pour y poser des cartes.
+- **Recherche** dans l'en-tête : tout ce qui ne la mentionne pas s'estompe. Entrée ouvre le premier service ou lien
+  qui répond ; sinon, avec un moteur choisi (Affichage, « Recherche web »), la recherche part sur le web. Un `?` en
+  tête (`?prix ssd`) y va d'emblée.
+- **Installable.** Le navigateur propose « Installer Preemdesk » (Chrome, Edge ; « Sur l'écran d'accueil » sur iOS) :
+  il s'ouvre alors dans sa propre fenêtre, sans barre d'adresse, avec son icône.
 - **Sourdine des alertes.** La cloche d'une alerte, ou SOURDINE ▾ pour toutes : 30 min, 1 h, 4 h ou jusqu'à demain
   8 h, sans bandeau ni notification (voir Notifications).
 - **En-tête aligné sur les cartes.** En mode édition, le logo, les desks, la recherche et l'horloge se tirent de
@@ -117,7 +123,11 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   taille : on ne la déplace plus, et agrandir ou déposer une voisine ne la pousse pas.
 - **Une disposition par taille d'écran.** Le mode édition règle celle de l'écran en cours ; un autre écran prend la plus
   proche, à l'échelle.
-- **Écran dédié :** `?kiosk=1` retire l'en-tête et le bandeau.
+- **Écran dédié :** `?kiosk=1` retire l'en-tête et le bandeau. S'y ajoutent, au choix : `rotate=60` passe au desk
+  suivant toutes les 60 s (10 s au moins ; pas tant qu'on touche l'écran depuis moins longtemps, ni en mode édition) ;
+  `shift=1` décale la page de quelques pixels toutes les deux minutes, contre le marquage d'un OLED ; `sleep=23-7` (ou
+  `23:30-6:45`) passe l'écran au noir pendant ces heures, et un toucher le rallume 5 min. Exemple :
+  `/?kiosk=1&desk=reseau&rotate=60&shift=1&sleep=23-7`.
 - **Réglages d'apparence dans l'adresse :** un favori garde thème, fond et options. Les options choisies sur une carte
   (ORDRE et AGRANDIR de Services, durée de Ressources, sources du Terminal) s'écrivent dans le YAML et restent sur
   tout appareil ; de l'extérieur ou en lecture seule, elles ne vivent que dans l'adresse.
@@ -202,9 +212,15 @@ pas.
 | `PREEMDESK_TERMINAL_PASSWORD` | Mot de passe du terminal, à part. Sans lui, le terminal reste un journal, et LOCKED le dit. |
 | `PREEMDESK_AUTH_PASSWORD` | Mot de passe de la page entière, à part des deux autres (voir [Accès à la page](#accès-à-la-page)). Sans lui, la page reste ouverte. |
 | `PREEMDESK_READONLY=1` | Coupe toute écriture depuis l'interface, et le terminal. |
+| `PREEMDESK_TERMINAL=off` | Retire le shell : la carte Terminal n'est plus qu'un journal, sans LOCKED. Pour qui ne veut pas d'un shell qui donne les clés SSH de `/data/home`. |
+| `NOM_FILE=/run/secrets/nom` | Lit `NOM` dans un fichier (secrets Docker, Vault, SOPS), sans le saut de ligne final : `PREEMDESK_PASSWORD_FILE`, ou n'importe quelle clé référencée dans le YAML. Variable du conteneur seulement, jamais dans `.env` ; `NOM` posé l'emporte ; lu au démarrage. |
 | `NODE_EXTRA_CA_CERTS=/data/ca.pem` | Une autorité de certification à soi : le serveur la reconnaît alors, comme ton navigateur, et ses services s'ouvrent dans la page. |
 | `PREEMDESK_CSP=off` | Retire la CSP des pages, si ton proxy y injecte des scripts qu'elle bloque (voir [CSP](#csp--ce-que-la-page-peut-charger)). |
 | `TZ=Europe/Paris` | Le fuseau des journaux du conteneur (`docker logs`). La page n'en dépend pas : elle affiche chaque heure dans le fuseau du navigateur. |
+
+`/api/health` répond `{ status, uptime, config }` : `ok`, ou `degraded` quand le YAML a des erreurs (la dernière
+version valide reste en service). Le HEALTHCHECK de l'image l'interroge, un Uptime Kuma aussi ; il reste ouvert sans
+mot de passe, et ne donne la version et le commit qu'au réseau local.
 
 ## Notifications
 

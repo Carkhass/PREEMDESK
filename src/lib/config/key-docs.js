@@ -63,6 +63,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		"true : sur les cartes Hyperviseur, le CPU et la RAM l'un sous l'autre, chacun sur toute la largeur (fait pour le battement, l'oscilloscope, les crêtes, le niveau et la matrice). false (défaut) : côte à côte quand la carte est assez large. Défaut des cartes qui ne nomment pas la leur ; la roue crantée de chaque carte écrit la sienne (options.stacked).",
 	'appearance.headerWeather':
 		'true : la météo (icône et température) sur la ligne de la date, sous l’horloge. Il faut une source weather. false par défaut.',
+	'appearance.webSearch':
+		"Entrée dans le champ de recherche de l'en-tête, quand aucun service ni lien ne répond : la recherche part sur ce moteur, dans un nouvel onglet. Un ? en tête y va d'emblée. off (défaut) | duckduckgo | google | qwant | startpage | brave.",
 	'appearance.smallCards':
 		"true : en mode édition, une carte peut descendre jusqu'au minimum de son type, et son contenu défile. false (défaut) : elle ne descend pas sous la hauteur où son contenu tient, et grandit d'elle-même s'il déborde.",
 	'appearance.frameLinks':

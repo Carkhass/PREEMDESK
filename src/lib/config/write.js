@@ -32,6 +32,7 @@ import { keepFormat } from './keep-format.js';
  *   cardAlerts?: CardAlertsEdit,
  *   cardViews?: CardViewsEdit,
  *   cardHide?: CardHideEdit,
+ *   deskList?: { id: string, name: string }[],
  *   downloadsDone?: { source: string, categories?: string[], count?: number },
  *   severities?: { services?: Record<string, string>, providers?: Record<string, string> }
  * }} ConfigEdits
@@ -218,6 +219,30 @@ function writeDesks(doc, desks) {
 		if (desk.wide) writeLayout(doc, [...path, 'wide'], desk.wide);
 		else doc.deleteIn([...path, 'wide']);
 	});
+}
+
+/**
+ * Renomme, réordonne et supprime les desks, sans toucher à leurs cartes : chaque desk garde son nœud
+ * YAML. Un desk inconnu du fichier est refusé (il a changé depuis l'affichage).
+ * @param {import('yaml').Document} doc
+ * @param {{ id: string, name: string }[]} list Le premier desk d'abord.
+ */
+function writeDeskList(doc, [first, ...others]) {
+	doc.setIn(['layouts', 'desktop', 'name'], first.name);
+	const current = doc.getIn(['layouts', 'desks'], true);
+	const existing = new Map(
+		(isSeq(current) ? current.items : []).flatMap((item, i) =>
+			isMap(item) ? [[String(item.get('id') ?? `desk-${i + 2}`), item]] : []
+		)
+	);
+	const items = others.map(({ id, name }) => {
+		const node = /** @type {any} */ (existing.get(id));
+		if (!node) throw new EditRefused('Ce desk n’existe plus dans le fichier.');
+		node.set('name', name);
+		return node;
+	});
+	if (!items.length) doc.deleteIn(['layouts', 'desks']);
+	else /** @type {any} */ (current).items = items;
 }
 
 /**
@@ -539,6 +564,7 @@ export function applyEdits(text, edits) {
 	if (edits.cardAlerts) writeCardAlerts(doc, edits.cardAlerts);
 	if (edits.cardViews) writeCardViews(doc, edits.cardViews);
 	if (edits.cardHide) writeCardHide(doc, edits.cardHide);
+	if (edits.deskList) writeDeskList(doc, edits.deskList);
 	if (edits.downloadsDone) writeDownloadsDone(doc, edits.downloadsDone);
 
 	for (const field of /** @type {const} */ (['unwatched', 'switchedOff'])) {

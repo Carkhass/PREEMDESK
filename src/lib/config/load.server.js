@@ -76,7 +76,37 @@ function readEnvFile() {
  */
 function readEnv() {
 	const defined = Object.entries(process.env).filter(([, value]) => value !== '');
-	return { ...readEnvFile(), ...Object.fromEntries(defined) };
+	return { ...readEnvFile(), ...secretFiles(), ...Object.fromEntries(defined) };
+}
+
+/** @type {Record<string, string> | undefined} */
+let secretCache;
+
+/**
+ * `NOM_FILE=/run/secrets/…` (secrets Docker, Vault, SOPS) : `NOM` prend le contenu du fichier, sans le
+ * saut de ligne final. Lu seulement dans les variables du processus, jamais dans `.env`, que les réglages
+ * écrivent : sinon ils pourraient faire lire n'importe quel fichier au serveur. `NOM` posé l'emporte.
+ * shortcut: lu une fois par démarrage, comme les secrets Docker ; un secret changé demande un redémarrage.
+ */
+const secretFiles = () => (secretCache ??= secretFilesOf(process.env));
+
+/**
+ * @param {NodeJS.Dict<string>} env
+ * @returns {Record<string, string>}
+ */
+export function secretFilesOf(env) {
+	/** @type {Record<string, string>} */
+	const found = {};
+	for (const [key, path] of Object.entries(env)) {
+		const name = key.endsWith('_FILE') ? key.slice(0, -5) : '';
+		if (!name || !path) continue;
+		try {
+			found[name] = readFileSync(path, 'utf8').replace(/\r?\n$/, '');
+		} catch (err) {
+			console.error(`[preemdesk] ${key} : fichier illisible (${/** @type {any} */ (err).code ?? err})`);
+		}
+	}
+	return found;
 }
 
 /** Le mot de passe des réglages. Sans lui, la page reste fermée. */
@@ -99,6 +129,9 @@ export const isCspOff = () => /^(off|0|false)$/i.test(readEnv().PREEMDESK_CSP ??
 
 /** `PREEMDESK_READONLY` posé : rien ne s'écrit, et aucun shell ne s'ouvre. */
 export const isReadOnly = () => !!readEnv().PREEMDESK_READONLY;
+
+/** `PREEMDESK_TERMINAL=off` : pas de shell du tout, la carte Terminal n'est plus qu'un journal. */
+export const isTerminalOff = () => /^(off|0|false)$/i.test(readEnv().PREEMDESK_TERMINAL ?? '');
 
 /**
  * Recharge la config. Si le fichier est invalide, la dernière version valide reste en

@@ -1,3 +1,4 @@
+import { kioskOptions } from '#lib/kiosk.js';
 import { CONFIG } from '#lib/config/defaults.js';
 import { canEditConfig, getConfig } from '#lib/config/load.server.js';
 import { cardLink, providerInstances } from '#lib/config/instances.js';
@@ -63,6 +64,8 @@ export async function load({ url, locals }) {
 		},
 		// Écran dédié (`?kiosk=1`) : ni en-tête ni bandeau, le plateau prend tout l'écran.
 		kiosk: url.searchParams.get('kiosk') === '1',
+		// Rotation des desks, décalage contre le marquage, veille : par l'adresse de chaque écran.
+		screenOptions: kioskOptions(url.searchParams),
 		// Desk demandé par l'adresse, pour l'afficher dès le premier rendu.
 		deskId: url.searchParams.get('desk'),
 		edit: {

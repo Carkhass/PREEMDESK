@@ -177,6 +177,16 @@ test('terminal : fermé, il dit pourquoi', () => {
 	assert.ok(terminalAvailable());
 });
 
+test('terminal : PREEMDESK_TERMINAL=off le retire, déverrouillage compris', () => {
+	const now = Date.now();
+	const token = unlock(now);
+	process.env.PREEMDESK_TERMINAL = 'off';
+	assert.equal(terminalClosedBy(), 'off');
+	assert.ok(!isUnlocked(token, now + 1000));
+	delete process.env.PREEMDESK_TERMINAL;
+	assert.equal(terminalClosedBy(), null);
+});
+
 test('terminal : le cookie se lit dans l’en-tête brut', () => {
 	assert.equal(cookieValue('a=1; preemdesk_terminal=xyz; b=2', 'preemdesk_terminal'), 'xyz');
 	assert.equal(cookieValue('preemdesk_terminal_old=1', 'preemdesk_terminal'), undefined);

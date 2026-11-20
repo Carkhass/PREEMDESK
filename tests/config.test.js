@@ -1390,3 +1390,18 @@ test('éditeur YAML : notify accepte sa propre variable, jamais la clé d’une 
 	// Glissée dans une adresse : refusé aussi.
 	assert.equal(add('{ kind: webhook, url: "https://evil.example/${DISCORD_WEBHOOK}" }').length, 1);
 });
+
+test('secrets : NOM_FILE donne NOM, sans le saut de ligne final', async () => {
+	const { mkdtempSync, writeFileSync } = await import('node:fs');
+	const { tmpdir } = await import('node:os');
+	const { secretFilesOf } = await import('#lib/config/load.server.js');
+	const dir = mkdtempSync(join(tmpdir(), 'preemdesk-secret-'));
+	writeFileSync(join(dir, 'pw'), 's3cret\n');
+	const found = secretFilesOf({
+		PREEMDESK_PASSWORD_FILE: join(dir, 'pw'),
+		MISSING_FILE: join(dir, 'absent'),
+		_FILE: join(dir, 'pw'),
+		OTHER: 'x'
+	});
+	assert.deepEqual(found, { PREEMDESK_PASSWORD: 's3cret' });
+});

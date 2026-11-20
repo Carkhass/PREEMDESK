@@ -609,3 +609,75 @@ test('deux cartes identiques enregistrées gardent chacune leur place et leurs o
 	assert.match(saved, /w: 12, h: 10, options: \{ file: a\.md \}/);
 	assert.match(saved, /y: 10, w: 8, h: 10, options: \{ file: b\.md \}/);
 });
+
+test('desks depuis l’en-tête : renommer, réordonner, supprimer, sans toucher aux cartes', () => {
+	const text = [
+		'layouts:',
+		'  desktop:',
+		'    name: HOME',
+		'    widgets: [ { type: alerts } ]',
+		'  desks:',
+		'    - id: media # films et séries',
+		'      name: MÉDIA',
+		'      widgets: [ { type: plex-now } ]',
+		'    - id: reseau',
+		'      name: RÉSEAU',
+		'      widgets: [ { type: network } ]',
+		''
+	].join('\n');
+	const moved = applyEdits(text, {
+		deskList: [
+			{ id: 'main', name: 'ACCUEIL' },
+			{ id: 'reseau', name: 'NET' },
+			{ id: 'media', name: 'MÉDIA' }
+		]
+	});
+	assert.match(moved, /name: ACCUEIL/);
+	assert.match(
+		moved,
+		/- id: reseau\n\s+name: NET\n\s+widgets: \[ \{ type: network \} \]\n\s+- id: media # films et séries/
+	);
+	const removed = applyEdits(text, {
+		deskList: [
+			{ id: 'main', name: 'HOME' },
+			{ id: 'reseau', name: 'RÉSEAU' }
+		]
+	});
+	assert.doesNotMatch(removed, /media/);
+	assert.doesNotMatch(applyEdits(text, { deskList: [{ id: 'main', name: 'HOME' }] }), /desks:/);
+	assert.throws(
+		() =>
+			applyEdits(text, {
+				deskList: [
+					{ id: 'main', name: 'HOME' },
+					{ id: 'neuf', name: 'NEUF' }
+				]
+			}),
+		EditRefused
+	);
+	const check = (/** @type {any} */ deskList) =>
+		v.safeParse(EditsSchema, { revision: 1, deskList }).success;
+	assert.equal(
+		check([
+			{ id: 'main', name: 'A' },
+			{ id: 'media', name: 'B' }
+		]),
+		true
+	);
+	assert.equal(
+		check([
+			{ id: 'media', name: 'B' },
+			{ id: 'main', name: 'A' }
+		]),
+		false,
+		'le premier reste le premier'
+	);
+	assert.equal(
+		check([
+			{ id: 'main', name: 'A' },
+			{ id: 'main', name: 'B' }
+		]),
+		false
+	);
+	assert.equal(check([{ id: 'main', name: ' ' }]), false);
+});

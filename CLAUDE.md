@@ -63,6 +63,7 @@ src/
     +page.svelte   # grille de widgets
     api/widgets/[id]/+server.js   # données d'un widget (serveur → client)
     api/version/+server.js        # révision de la config (hot-reload côté navigateur)
+    api/health/+server.js         # état de santé (HEALTHCHECK, Uptime Kuma), ouvert sans mot de passe
     api/stream/+server.js         # SSE
     settings/+page.svelte         # sources, services et fichier YAML entier, derrière le mot de passe PREEMDESK_PASSWORD (variable du conteneur, ou `.env`)
     api/config/+server.js         # écriture du YAML : disposition, source d'une carte, apparence, ordre des services, nœuds non surveillés ou éteints, gravités, ajouts à la topologie, rien d'autre
@@ -427,11 +428,11 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   de ce côté-là, et une largeur qui laisse lire l'horloge et les desks.
 - **Panneau des réglages** — À revoir entièrement : il est devenu un fourre-tout. Le réorganiser par sujet, avec une passe
   de design (`/impeccable`).
-- **Desks depuis l'en-tête** — Renommer, réordonner et supprimer les desks dans un menu ouvert par le + de la barre des desks, sans
-  passer par le mode édition et son bouton DESKS.
-- **Mode kiosque** — Pour un petit écran dédié : sans boutons ni recherche, figé sur un desk ou qui les fait défiler.
-  À regarder avant la publication. Contre le marquage d'un écran OLED allumé en permanence : un léger déplacement
-  périodique, ou une veille programmée.
+- **Desks depuis l'en-tête** — Fait : le + de la barre des desks ouvre leur menu hors du mode édition (renommer,
+  réordonner, supprimer, `deskList`) ; un nouveau desk passe toujours par le mode édition.
+- **Mode kiosque** — Fait : `?kiosk=1`, et par l'adresse de chaque écran `rotate=` (desks qui tournent), `shift=1`
+  (décalage contre le marquage d'un OLED), `sleep=23-7` (veille au noir), `src/lib/kiosk.js`. Reste : un kiosque sans
+  boutons ni recherche dans les cartes.
 - **Docker sans Portainer** — Découverte par le socket Docker (ou un proxy de socket en lecture seule) et des étiquettes
   sur les conteneurs, comme Homepage : moins de config.
 - **Flux, sens des liens** — Deux points laissés en l'état (nov. 2026). Le stockage : un montage ou un partage non
@@ -446,20 +447,21 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   audio (sessions d'écoute d'Audiobookshelf), chaque flux marqué vidéo, musique ou livre. Et une source Plex directe
   (`/status/sessions`, jeton Plex) pour qui n'a pas Tautulli, au même titre qu'un adaptateur de plus. La clé `plex-now`
   reste lisible dans les YAML existants.
-- **Page d'accueil du navigateur** — Carte liens et favoris, recherche web dans le champ de l'en-tête (moteur au choix),
-  météo, date et salutation sans clé (Open-Meteo), application installable (PWA : manifeste et icônes).
+- **Page d'accueil du navigateur** — Faits : carte LIENS, météo, recherche web dans le champ de l'en-tête
+  (`webSearch`, « ?mots » pour forcer), application installable (manifeste et icônes dans `static/`). Reste : salutation.
 - **Confort** — Import depuis Homepage (`services.yaml`, `widgets.yaml`) ; schéma JSON du YAML tiré du schéma valibot,
   pour VS Code ; sauvegarde et restauration de la config, plusieurs générations de `.bak` ; historique des alertes et de
   la disponibilité, périodes de maintenance planifiées ; `/api/health` détaillé et `/metrics` Prometheus ; thème
   personnalisé (accent dans le YAML, CSS utilisateur, fort contraste).
 - **Actions** — Démarrer ou arrêter un conteneur, Wake-on-LAN : désactivées par défaut et derrière un mot de passe, car
   elles demandent des jetons en écriture, contre la règle des jetons en lecture seule.
-- **Terminal facultatif** — Une variable qui le retire complètement, voire une image sans pseudo-terminal : déverrouillé,
-  il donne les clés SSH de `/data/home`, et tout le monde n'en veut pas.
+- **Terminal facultatif** — Fait : `PREEMDESK_TERMINAL=off` le retire (ni LOCKED, ni WebSocket). Une image sans
+  pseudo-terminal doublerait la CI : pas la peine.
 - **Secrets** — Deux progrès possibles. Les mots de passe des réglages et du terminal gardés sous forme d'empreinte
   (scrypt) plutôt qu'en clair : un `.env` volé ne révélerait aucun mot de passe ; un écran de premier lancement les
-  créerait, et retirerait la dernière étape à la main de l'installation. Et des variables `*_FILE`
-  (`PREEMDESK_PASSWORD_FILE=/run/secrets/…`) pour les secrets Docker, Vault ou SOPS. Déjà là : `.env` en 600, écrit d'un
+  créerait, et retirerait la dernière étape à la main de l'installation. Variables `*_FILE`
+  (`PREEMDESK_PASSWORD_FILE=/run/secrets/…`) pour les secrets Docker, Vault ou SOPS : fait, lues dans l'environnement du
+  processus seulement, jamais dans `.env`. Déjà là : `.env` en 600, écrit d'un
   coup, jamais dans l'image ni dans git, et les deux mots de passe en variables du conteneur (docker-compose, Portainer),
   leur place recommandée, qui l'emportent sur `.env` (une variable vide ne compte pas).
 - **Autres installations que Docker** — Proposer d'autres façons d'installer Preemdesk : en Node seul avec un service

@@ -50,6 +50,8 @@ appearance:
                           # un certificat auto-signé ou expiré aussi)
   nodeStacked: false      # true : CPU et RAM de l'hyperviseur l'un sous l'autre, sur toute la largeur
   headerWeather: false    # true : la météo sous l'horloge, sur la ligne de la date (il faut une source weather)
+  webSearch: off          # off | duckduckgo | google | qwant | startpage | brave : Entrée dans la recherche de l'en-tête,
+                          # sans service ni lien qui réponde, cherche sur le web ; « ?mots » y va d'emblée
   smallCards: false       # true : une carte peut être plus petite que son contenu, qui défile ; false : en édition,
                           # elle ne descend pas sous la hauteur où il tient, et grandit d'elle-même s'il déborde
   cameras: true           # false : la carte Caméras n'affiche aucune image

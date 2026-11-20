@@ -3,6 +3,14 @@
 Les versions suivent [SemVer](https://semver.org/lang/fr/) : avant 1.0, une version mineure peut changer le YAML,
 toujours relu sans perte (l'ancien format se convertit au premier enregistrement).
 
+## Non publié
+
+- `PREEMDESK_TERMINAL=off` retire le shell ; secrets lus dans des fichiers (`NOM_FILE`, secrets Docker).
+- `/api/health` pour le HEALTHCHECK de l'image et les sondes de disponibilité.
+- Écran dédié : desks qui tournent (`rotate=`), décalage contre le marquage (`shift=1`), veille la nuit (`sleep=`).
+- Les desks se renomment, se réordonnent et se suppriment depuis le + de leur barre.
+- Recherche web depuis le champ de l'en-tête (`webSearch`) ; Preemdesk s'installe comme une application (PWA).
+
 ## 0.2.0 — 17 novembre 2026
 
 Première version numérotée : tout ce qui a été construit depuis le 3 novembre.

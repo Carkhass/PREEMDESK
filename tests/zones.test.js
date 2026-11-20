@@ -291,6 +291,7 @@ test('accès à la page : ce qui reste ouvert, et le retour après connexion res
 	assert.equal(openWithoutAuth('/login'), true);
 	assert.equal(openWithoutAuth('/api/auth'), true);
 	assert.equal(openWithoutAuth('/api/version'), true);
+	assert.equal(openWithoutAuth('/api/health'), true);
 	assert.equal(openWithoutAuth('/api/widgets/node'), false);
 	assert.equal(openWithoutAuth('/loginx'), false);
 	assert.equal(returnPath('/?desk=reseau'), '/?desk=reseau');
