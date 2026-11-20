@@ -173,18 +173,21 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
 - **Taille des cartes** — Une hauteur et une largeur minimales par type de carte (`CARD_SIZES`), contre les micro-cartes,
   qui tombent à la taille du plateau sur un écran plus petit. Une carte s'adapte d'abord à son rectangle (anneaux du nœud,
   polices des compteurs, affiche de Plex), et défile seulement si son contenu ne peut plus rétrécir. Les cartes au contenu
-  fixe (`FIT_CONTENT` : hyperviseur, compteurs, onduleur, réseau, stockage, météo, lecture) ne défilent pas : en édition, chacune mesure la
-  hauteur où son contenu tient, n'en descend plus, et grandit d'elle-même si elle déborde et que la place le permet. Les
-  cartes faites d'une liste (services, alertes…) défilent par nature. Réglage `smallCards` : les minimums fixes d'avant.
-  Un élément `data-stretch` (courbe de l'onduleur, listes de la lecture) compte comme place libre jusqu'à sa hauteur
-  minimale (`neededCells`, `src/lib/widgets/fit.js`). Banc d'essai fait : `/dev/cards` (dev seulement, `?run=1`) pose
-  chaque carte sur les données de démo dans une case du plateau, la réduit pas à pas et dresse le tableau de ses
-  minimums réels (rien ne défile, ne déborde ni n'est tronqué), de la mesure du mode édition, et de ce qui cloche à son
-  minimum déclaré. Il a trouvé l'hyperviseur bloqué à sa propre hauteur (vues sans `data-stretch`). Affichage condensé, carte par
-  carte : Stockage fait (forme serrée quand ses volumes manquent de place : 9 → 7 cases pour trois ;
-  étiré, texte et barres grandissent jusqu'à ×1,4, puis les lignes s'espacent). Règle pour toutes les cartes : une
-  carte étirée comble sa hauteur, une carte trop courte se condense, ni vide ni défilement. À suivre :
-  onduleur, BOX, débit, météo, hyperviseur en crêtes et matrice ; puis des minimums plus bas.
+  fixe (`FIT_CONTENT` : hyperviseur, compteurs, onduleur, réseau, stockage, météo, lecture, BOX, débit) ne défilent pas :
+  en édition, chacune mesure la hauteur où son contenu tient, n'en descend plus, et grandit d'elle-même si elle déborde et
+  que la place le permet. La mesure (`neededCells`, `src/lib/widgets/fit.js`) essaie pour de bon des hauteurs plus
+  petites, par dichotomie : la carte prend un instant chaque hauteur, ses formes serrées (`@container card`, tailles en
+  `cqh`) se déclenchent comme à l'écran, et rien ne doit défiler (corps ni liste) ni dépasser du cadre. Une forme serrée
+  décidée en JavaScript après coup (`ResizeObserver`) lui échappe : la faire en CSS. Les cartes faites d'une liste
+  (services, alertes…) défilent par nature. Réglage `smallCards` : les minimums fixes d'avant. Banc d'essai :
+  `/dev/cards` (dev seulement, `?run=1`, panneau du navigateur affiché) pose chaque carte sur les données de démo dans une
+  case du plateau, la réduit pas à pas et dresse le tableau de ses minimums réels, de la mesure du mode édition, et de ce
+  qui cloche à son minimum déclaré. Règle pour toutes les cartes : étirée, une carte comble sa hauteur ; trop courte, elle
+  se condense (graphiques en chiffres) ; ni vide ni défilement. Faits, minimum à leur largeur d'ajout : Stockage 8 cases
+  (taille du texte et des barres en `cqh` selon la place de chaque volume), Onduleur 8 (11 avant ; la courbe devient
+  « 1 H : min–max », batterie plus fine, modèle masqué), BOX 9 (12 ; débits plus grands étirée, étiquette et débit sur
+  une ligne, infos à la suite), Débit 10 (13 ; chaque cible perd sa courbe, puis gigue et pertes). À suivre : météo,
+  lecture en cours (mesures approchées : elles s'adaptent en JavaScript), hyperviseur en crêtes et matrice.
 - **Plateau** — La disposition : la surface de l'écran découpée en cases de 1,5 rem (`src/lib/widgets/plateau.js`), un
   écran plus grand en compte plus, aucune taille d'écran n'est imposée. Chaque carte occupe un rectangle de cases
   (`plateau: { cols, rows }`, `x, y, w, h` sur chaque carte, `locked`). En édition : déplacer, tirer les quatre bords et les quatre coins, ajouter,

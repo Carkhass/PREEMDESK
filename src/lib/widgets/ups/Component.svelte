@@ -210,7 +210,7 @@
 				{@const trend = trendOf(ups)}
 				<article class="ups" style="--c:{state.color}" data-search>
 					{#if upses.length > 1 || ups.model !== ups.name}
-						<h3 class="cw-label model">
+						<h3 class="cw-label model" class:solo={upses.length === 1}>
 							<span class="model-name">{ups.model}</span>
 							{#if upses.length > 1}<span style="color:{state.color}">{state.label}</span>{/if}
 						</h3>
@@ -312,6 +312,11 @@
 								<span class="tick top">{trend.max} {trend.unit}</span>
 								<span class="tick bottom">{trend.min}</span>
 							</div>
+							<!-- Trop basse pour la courbe, la figure la dit en chiffres. -->
+							<p class="span cw-label" aria-hidden="true">
+								{RANGE_LABELS[range].label} : {trend.min}–{trend.max}
+								{trend.unit}
+							</p>
 							<figcaption class="axis">
 								<span>{RANGE_LABELS[range].axis}</span><span>maintenant</span>
 							</figcaption>
@@ -363,10 +368,13 @@
 		border-bottom: 1px solid var(--color-line);
 		font-weight: 400;
 	}
+	/* Trop étroite pour tout tenir sur une ligne, les chiffres passent sous la batterie plutôt que de
+	   déborder. */
 	.main {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: 1rem;
+		gap: 0.5rem 1rem;
 	}
 	/* La batterie s'étire, les chiffres se calent contre le bord droit. */
 	.battery {
@@ -472,18 +480,35 @@
 		min-width: 0;
 		overflow-wrap: anywhere;
 	}
+	/* La courbe prend la place qui reste ; trop basse pour se lire, elle devient une ligne de chiffres
+	   (`.span`), qui seule fixe le minimum de la carte. */
 	.trend {
 		flex: 1;
-		min-height: 4rem;
+		min-height: 1.1rem;
 		display: flex;
 		flex-direction: column;
 		margin: 0;
+		container: trend / size;
 	}
 	.plot {
 		position: relative;
 		flex: 1;
 		min-height: 2.5rem;
 		border: 1px solid var(--color-line-soft);
+	}
+	.span {
+		display: none;
+		margin: 0;
+		color: var(--acc);
+	}
+	@container trend (max-height: 3.5rem) {
+		.trend .plot,
+		.trend .axis {
+			display: none;
+		}
+		.trend .span {
+			display: block;
+		}
 	}
 	svg {
 		position: absolute;
@@ -561,6 +586,30 @@
 	@media (max-width: 1180px) {
 		.trend {
 			min-height: 7rem;
+		}
+	}
+	/* Une carte basse se resserre : batterie plus fine, chiffres un peu plus petits, moins d'écart. */
+	@container card (max-height: 16.5rem) {
+		.ups {
+			gap: 0.35rem;
+		}
+		.cells {
+			height: 1.6rem;
+		}
+		.big {
+			font-size: 1.2rem;
+		}
+	}
+	/* Basse, un seul onduleur : son modèle s'efface, la source est déjà dans le titre. */
+	@container card (max-height: 16.5rem) {
+		.model.solo {
+			display: none;
+		}
+	}
+	/* Basse et étroite : la batterie dessinée laisse la place à son chiffre, déjà affiché à côté. */
+	@container card (max-height: 16.5rem) and (max-width: 24rem) {
+		.battery {
+			display: none;
 		}
 	}
 	.flags {

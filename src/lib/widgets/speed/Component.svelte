@@ -181,15 +181,43 @@
 		/* Le trait de la courbe dépasse d'un demi-pixel sur les bords : pas de défilement de côté pour lui. */
 		overflow: hidden auto;
 	}
+	/* Chaque cible reçoit une part égale de la hauteur : étirée, sa courbe grandit ; serrée, elle perd sa
+	   courbe, puis sa ligne gigue et pertes, et garde son nom et sa latence. */
 	.target {
 		--c: var(--acc);
 		display: flex;
-		flex: 1 0 auto;
+		flex: 1 1 0;
 		flex-direction: column;
 		gap: 0.15rem;
-		min-height: 4.2rem;
+		min-height: 1.6rem;
 		padding-left: 0.5rem;
 		border-left: 2px solid var(--c);
+		container: target / size;
+	}
+	@container target (max-height: 4.6rem) {
+		.target .plot {
+			display: none;
+		}
+	}
+	@container target (max-height: 2.6rem) {
+		.target .meta {
+			display: none;
+		}
+	}
+	/* Basse, les cibles n'ont plus de courbe : l'axe de leurs courbes s'en va avec elles (approché : deux
+	   cibles perdent leur courbe sous cette hauteur). */
+	@container card (max-height: 20.5rem) {
+		div.axis {
+			display: none;
+		}
+	}
+	/* Empilée (écran étroit), la carte suit son contenu : chaque cible garde sa courbe. */
+	@media (max-width: 1180px) {
+		.target {
+			flex: none;
+			min-height: 4.2rem;
+			container-type: normal;
+		}
 	}
 	.target.wait {
 		--c: var(--color-label);

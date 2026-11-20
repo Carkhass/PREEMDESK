@@ -48,7 +48,7 @@ export const CARD_SIZES = {
 	weather: { min: [8, MIN_HEIGHTS.weather], def: [16, 10] },
 	// Une rangée d'initiales tient dans 8 × 5 ; plus grande, chaque lien a son nom.
 	links: { min: [8, MIN_HEIGHTS.links], def: [16, 7] },
-	speed: { min: [12, MIN_HEIGHTS.speed], def: [18, 9] },
+	speed: { min: [12, MIN_HEIGHTS.speed], def: [18, 10] },
 	home: { min: [12, MIN_HEIGHTS.home], def: [18, 10] },
 	router: { min: [12, MIN_HEIGHTS.router], def: [18, 11] }
 };
@@ -66,7 +66,8 @@ export const FIT_CONTENT = new Set([
 	'network',
 	'storage',
 	'weather',
-	'plex-now'
+	'plex-now',
+	'speed'
 ]);
 
 /** @param {string} type */

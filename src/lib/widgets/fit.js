@@ -1,47 +1,54 @@
 /**
- * La hauteur la plus petite d'un élément `data-stretch` : son `min-height`, ou, s'il n'est pas une
- * longueur (`min-content`), la hauteur de son contenu, mesurée en le libérant un instant.
- * @param {HTMLElement} el
- */
-function stretchMin(el) {
-	const min = parseFloat(getComputedStyle(el).minHeight);
-	if (Number.isFinite(min)) return min;
-	const { flex, height } = el.style;
-	el.style.flex = 'none';
-	el.style.height = 'min-content';
-	const natural = el.offsetHeight;
-	el.style.flex = flex;
-	el.style.height = height;
-	return natural;
-}
-
-/**
- * Le nombre de cases où le contenu d'une carte tient tout juste : plus que sa hauteur si elle déborde,
- * moins si de la place reste libre sous lui. Un élément `data-stretch` (la courbe de l'onduleur, les vues
- * de l'hyperviseur) prend la place qui reste : elle compte comme libre jusqu'à sa hauteur minimale.
- * Mesuré à chaque fois, pour qu'un minimum pris quand la carte était plus étroite (ses lignes passaient
- * à la ligne) ne lui reste pas une fois élargie.
+ * Le nombre de cases où le contenu d'une carte tient tout juste. Plus que sa hauteur si elle déborde ;
+ * sinon, la plus petite hauteur où rien ne défile ni n'est coupé, essayée pour de bon : la carte prend
+ * un instant chaque hauteur (une mise en page, rien ne se dessine), et ses formes serrées se déclenchent
+ * comme à l'écran (`@container card`, tailles en `cqh`). Par dichotomie, de 1 à sa hauteur. Mesuré à
+ * chaque fois, pour qu'un minimum pris quand la carte était plus étroite (ses lignes passaient à la
+ * ligne) ne lui reste pas une fois élargie.
  * @param {HTMLElement} element La carte (`[data-slot]`).
  * @param {number} rows Sa hauteur en cases.
  */
 export function neededCells(element, rows) {
 	const body = /** @type {HTMLElement} */ (element.querySelector('.panel-body') ?? element);
 	if (!rows) return rows;
-	// Dans le repère de l'écran : le desk posé sur sa table est réduit, ses cases aussi.
-	const cell = element.getBoundingClientRect().height / rows;
 	const extra = body.scrollHeight - body.clientHeight;
 	// `scrollHeight` et `offsetHeight` ignorent la réduction de la table : même repère.
 	if (extra > 1) return rows + Math.ceil(extra / (element.offsetHeight / rows));
-	const bottom = Math.max(
-		...[...body.children].map((child) => child.getBoundingClientRect().bottom)
+
+	const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+	const gap =
+		parseFloat(getComputedStyle(element.closest('.plateau') ?? element).rowGap) || 0.75 * rem;
+	const pitch = (element.offsetHeight + gap) / rows;
+	// Ce qui se dessine : les éléments sans enfant (un texte, un trait, un dessin), hors des menus fermés.
+	const leaves = [...element.querySelectorAll('*')].filter(
+		(node) =>
+			(!node.children.length || node.tagName === 'svg' || node.tagName === 'CANVAS') &&
+			!node.closest('[popover]')
 	);
-	const end =
-		body.getBoundingClientRect().bottom - parseFloat(getComputedStyle(body).paddingBottom);
-	const slack = [...body.querySelectorAll('[data-stretch]')].reduce((sum, node) => {
-		const el = /** @type {HTMLElement} */ (node);
-		const scale = el.getBoundingClientRect().height / (el.offsetHeight || 1);
-		return sum + Math.max(0, el.offsetHeight - stretchMin(el)) * scale;
-	}, 0);
-	const spare = (Number.isFinite(bottom) ? end - bottom : 0) + slack;
-	return rows - Math.max(0, Math.floor(spare / cell));
+	// Ce qui peut défiler : le corps de la carte, et ses listes (les cibles du débit).
+	const scrollers = [body, ...element.querySelectorAll('*')].filter(
+		(node) => node === body || /(auto|scroll)/.test(getComputedStyle(node).overflowY)
+	);
+	const { flex, height } = element.style;
+	const fits = (/** @type {number} */ r) => {
+		element.style.flex = 'none';
+		element.style.height = `${r * pitch - gap}px`;
+		if (scrollers.some((node) => node.scrollHeight > node.clientHeight + 1)) return false;
+		// Sans défiler, un contenu peut aussi être coupé par le cadre de la carte.
+		const floor = element.getBoundingClientRect().bottom + 1;
+		return leaves.every((node) => {
+			const rect = node.getBoundingClientRect();
+			return !rect.height || rect.bottom <= floor;
+		});
+	};
+	let low = 1;
+	let high = rows;
+	while (low < high) {
+		const mid = Math.floor((low + high) / 2);
+		if (fits(mid)) high = mid;
+		else low = mid + 1;
+	}
+	element.style.flex = flex;
+	element.style.height = height;
+	return high;
 }

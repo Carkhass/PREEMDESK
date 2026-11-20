@@ -79,7 +79,8 @@
 				<span>{STATES[data.state] ?? data.state}</span>
 			</p>
 
-			<ul class="rates m-0 list-none p-0">
+			<!-- `data-stretch` : étirée, la carte agrandit ses tuiles ; en édition, cette place compte comme libre. -->
+			<ul class="rates m-0 list-none p-0" data-stretch>
 				{#each rows as row (row.id)}
 					{@const now = bits(row.now)}
 					{@const curve = row.curve ? sparkPoints(row.curve, 100) : null}
@@ -101,7 +102,7 @@
 							<span class="bar" aria-hidden="true"
 								><i style:width="{share(row.now, row.max)}%"></i></span
 							>
-							<small class="text-label">sur {bits(row.max).value} {bits(row.max).unit}</small>
+							<small class="cap text-label">sur {bits(row.max).value} {bits(row.max).unit}</small>
 						{/if}
 					</li>
 				{/each}
@@ -157,7 +158,8 @@
 						<span class="text-label">{data.box.model || 'Box'}</span>
 						{#if data.box.temp !== null}<b>{data.box.temp} °C</b>{/if}
 						{#if data.box.uptime !== null}
-							<span class="text-label">· allumée depuis {formatUptime(data.box.uptime)}</span>
+							<span class="uptime text-label">· allumée depuis {formatUptime(data.box.uptime)}</span
+							>
 						{/if}
 					</li>
 				{/if}
@@ -167,7 +169,10 @@
 </Panel>
 
 <style>
+	/* La carte se remplit : les tuiles de débit prennent la hauteur que la ligne et les infos laissent. */
 	.box {
+		flex: 1;
+		min-height: 0;
 		display: flex;
 		flex-direction: column;
 		gap: 0.6rem;
@@ -197,9 +202,11 @@
 		background: var(--c);
 		box-shadow: var(--no-glow, 0 0 calc(0.5rem * var(--glow)) var(--c));
 	}
+	/* Côte à côte dès 2 × 6,5 rem : une carte étroite ne les empile pas. */
 	.rates {
+		flex: 1 1 auto;
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
 		gap: 0.4rem;
 	}
 	.rate {
@@ -290,5 +297,41 @@
 		overflow-y: auto;
 		font-size: 0.72rem;
 		line-height: 1.6;
+	}
+	/* Haute, le débit s'écrit plus grand. */
+	@container card (min-height: 17rem) {
+		.value b {
+			font-size: 1.9rem;
+		}
+	}
+	/* Basse : l'essentiel seulement, la barre dit déjà la part de la capacité ; les infos se suivent sur
+	   une ligne plutôt que de s'empiler. */
+	@container card (max-height: 16.5rem) {
+		.box {
+			gap: 0.4rem;
+		}
+		/* L'étiquette et le débit sur une ligne, la barre dessous. */
+		.rate {
+			flex-direction: row;
+			flex-wrap: wrap;
+			align-items: baseline;
+			gap: 0.1rem 0.4rem;
+			padding: 0.25rem 0.45rem;
+		}
+		.rate .bar {
+			flex-basis: 100%;
+		}
+		.value b {
+			font-size: 1.15rem;
+		}
+		.rate .cap,
+		.uptime {
+			display: none;
+		}
+		.facts {
+			flex-direction: row;
+			flex-wrap: wrap;
+			gap: 0.15rem 1rem;
+		}
 	}
 </style>
