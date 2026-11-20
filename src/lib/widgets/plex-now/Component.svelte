@@ -125,6 +125,8 @@
 	{:else}
 		{@const recent = data.recent ?? []}
 		{@const upcoming = data.upcoming ?? []}
+		{@const shownRecent = masked.has('recent') ? 0 : recent.length}
+		{@const shownUpcoming = masked.has('upcoming') ? 0 : upcoming.length}
 		<div class="idle fit" data-search>
 			<div class="idle-body">
 				<p
@@ -137,12 +139,13 @@
 						></span
 					>
 				</p>
-				{#if (recent.length && !masked.has('recent')) || (upcoming.length && !masked.has('upcoming'))}
-					<div class="lists">
+				{#if shownRecent || shownUpcoming}
+					<!-- Un seul pas pour les deux listes, celui de la plus longue : même taille de texte. -->
+					<div class="lists" style="--n:{Math.max(shownRecent, shownUpcoming)}">
 						{#if recent.length && !masked.has('recent')}
 							<div class="list">
 								<h3 class="cw-label">derniers flux</h3>
-								<ul data-stretch style="--n:{recent.length}">
+								<ul data-stretch>
 									{#each recent as item, i (i)}
 										<li data-search>
 											{#if data.mixed}
@@ -168,7 +171,7 @@
 						{#if upcoming.length && !masked.has('upcoming')}
 							<div class="list">
 								<h3 class="cw-label">à venir</h3>
-								<ul data-stretch style="--n:{upcoming.length}">
+								<ul data-stretch>
 									{#each upcoming as item, i (i)}
 										<li data-search>
 											<span class="name cw-clip" use:autoScroll={item.title}
@@ -337,15 +340,18 @@
 	}
 	/* L'affiche suit la hauteur imposée à la carte. */
 	@container card (min-height: 1px) {
-		/* Chaque liste comble sa part : le texte et l'interligne suivent la place de chaque ligne (`--n`),
-		   jusqu'à ×1,4 ; au plus serré, les lignes en trop passent dans la colonne cachée. */
+		/* Les listes comblent leur part : le texte et l'interligne suivent la place d'une ligne de la plus longue
+		   (`--n`), jusqu'à ×1,4 ; la plus courte s'arrête plus haut. Au plus serré, les lignes en trop passent
+		   dans la colonne cachée. */
 		.list ul {
-			justify-content: space-evenly;
 			container-type: size;
 		}
 		.list li {
 			--f: clamp(0.85rem, 100cqh / var(--n) / 1.7, 1.2rem);
-			min-height: calc(var(--f) * 1.55);
+			/* Chaque ligne centrée dans sa part ; le demi-pixel retiré évite qu'un arrondi chasse la dernière. */
+			flex-wrap: wrap;
+			align-content: center;
+			min-height: max(var(--f) * 1.55, 100cqh / var(--n) - 0.5px);
 		}
 		.list .name {
 			font-size: var(--f);

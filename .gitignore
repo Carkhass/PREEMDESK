@@ -24,3 +24,4 @@ config/history/
 config/home/
 # Les sourdines d'alertes en cours (carte Alertes), propres à chaque installation.
 config/mute.json
+.vscode/
