@@ -1,7 +1,9 @@
 <script>
 	import { sparkPoints } from '#lib/format.js';
 	import { elapsedLabel } from '#lib/freshness.js';
+	import CardGear from '#lib/ui/CardGear.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
+	import { CARD_FIELDS, hiddenOf } from '../fields.js';
 	import { LOSS_PERCENT, SLOW_MS } from './meta.js';
 
 	/**
@@ -9,9 +11,10 @@
 	 * chronométrée vers chaque cible) : le chiffre du moment, la gigue, les pertes, et la courbe des 24 h (moins
 	 * tant que l'historique est plus jeune). Le débit, seulement avec `speedtest:` dans le YAML : le dernier test,
 	 * la tendance sur 30 jours, et TESTER pour en lancer un.
-	 * @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading', tabs?: import('svelte').Snippet }}
+	 * @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading', tabs?: import('svelte').Snippet, options?: { hide?: string[] }, onhide?: (hide: string[]) => Promise<string> }}
 	 */
-	let { data, status, tabs } = $props();
+	let { data, status, tabs, options = {}, onhide } = $props();
+	const hidden = $derived(hiddenOf('speed', options.hide));
 
 	const WIDTH = 300;
 
@@ -66,12 +69,23 @@
 		);
 </script>
 
-<Panel tag="DÉBIT" source="LATENCE" {status} hasData={!!data} {tabs}>
+{#snippet gear()}
+	<CardGear title="Débit" fields={CARD_FIELDS['speed']} {hidden} {onhide} />
+{/snippet}
+
+<Panel
+	tagAction={onhide ? gear : undefined}
+	tag="DÉBIT"
+	source="LATENCE"
+	{status}
+	hasData={!!data}
+	{tabs}
+>
 	{#snippet aside()}
 		<span class="font-mono text-[.7rem] text-label">{data?.hours ?? 24} h</span>
 	{/snippet}
 
-	{#if test}
+	{#if test && !hidden.has('test')}
 		{@const down = rate(test.last?.down)}
 		{@const up = rate(test.last?.up)}
 		<section class="speed font-mono" data-search>
@@ -138,34 +152,40 @@
 							<span class="ms">{msLabel(target.now?.ms)}</span><span class="unit">ms</span>
 						</span>
 					</div>
-					<div class="meta font-mono text-label">
-						{#if target.now && target.now.ms !== null}
-							<span>gigue {msLabel(target.now.jitter)} ms</span>
-							<span aria-hidden="true">·</span>
-							<span class:bad={target.now.loss > 0}>pertes {target.now.loss} %</span>
-						{:else if target.now}
-							<span class="bad">injoignable</span>
-						{:else}
-							<span>première mesure dans 30 s</span>
-						{/if}
-					</div>
-					<div class="plot" aria-hidden="true">
-						{#if curve.line}
-							<svg viewBox="0 0 {WIDTH} 100" preserveAspectRatio="none">
-								<polygon points={curve.area} />
-								<polyline points={curve.line} />
-							</svg>
-						{/if}
-						{#each lossMarks(target) as mark (mark.x)}
-							<span class="loss" class:strong={mark.strong} style="left:{mark.x}%"></span>
-						{/each}
-					</div>
+					{#if !hidden.has('meta')}
+						<div class="meta font-mono text-label">
+							{#if target.now && target.now.ms !== null}
+								<span>gigue {msLabel(target.now.jitter)} ms</span>
+								<span aria-hidden="true">·</span>
+								<span class:bad={target.now.loss > 0}>pertes {target.now.loss} %</span>
+							{:else if target.now}
+								<span class="bad">injoignable</span>
+							{:else}
+								<span>première mesure dans 30 s</span>
+							{/if}
+						</div>
+					{/if}
+					{#if !hidden.has('curves')}
+						<div class="plot" aria-hidden="true">
+							{#if curve.line}
+								<svg viewBox="0 0 {WIDTH} 100" preserveAspectRatio="none">
+									<polygon points={curve.area} />
+									<polyline points={curve.line} />
+								</svg>
+							{/if}
+							{#each lossMarks(target) as mark (mark.x)}
+								<span class="loss" class:strong={mark.strong} style="left:{mark.x}%"></span>
+							{/each}
+						</div>
+					{/if}
 				</li>
 			{/each}
 		</ul>
-		<div class="axis font-mono text-micro text-label">
-			<span>−{data?.hours ?? 24} h</span><span>maintenant</span>
-		</div>
+		{#if !hidden.has('curves')}
+			<div class="axis font-mono text-micro text-label">
+				<span>−{data?.hours ?? 24} h</span><span>maintenant</span>
+			</div>
+		{/if}
 	{:else}
 		<p class="cw-label m-0">Aucune cible de latence.</p>
 	{/if}

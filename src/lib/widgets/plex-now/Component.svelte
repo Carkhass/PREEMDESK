@@ -2,10 +2,13 @@
 	import { barWidth } from '#lib/format.js';
 	import { elapsedLabel } from '#lib/freshness.js';
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
+	import CardGear from '#lib/ui/CardGear.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
+	import { CARD_FIELDS, hiddenOf } from '../fields.js';
 
-	/** @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading' }} */
-	let { data, status } = $props();
+	/** @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading', options?: { hide?: string[] }, onhide?: (hide: string[]) => Promise<string> }} */
+	let { data, status, options = {}, onhide } = $props();
+	const masked = $derived(hiddenOf('plex-now', options.hide));
 
 	// Au-delà, la carte déborderait : le reste est résumé par « +N ».
 	const MAX_ROWS = 3;
@@ -24,7 +27,12 @@
 </script>
 
 <!-- LECTURE, quel que soit le lecteur : ses sources se nomment à droite, et chaque ligne dit d'où elle vient. -->
+{#snippet gear()}
+	<CardGear title="Lecture" fields={CARD_FIELDS['plex-now']} hidden={masked} {onhide} />
+{/snippet}
+
 <Panel
+	tagAction={onhide ? gear : undefined}
 	tag="LECTURE // {streams.length ? `${streams.length} FLUX` : 'NOW'}"
 	{status}
 	hasData={!!data}
@@ -129,9 +137,9 @@
 						></span
 					>
 				</p>
-				{#if recent.length || upcoming.length}
+				{#if (recent.length && !masked.has('recent')) || (upcoming.length && !masked.has('upcoming'))}
 					<div class="lists">
-						{#if recent.length}
+						{#if recent.length && !masked.has('recent')}
 							<div class="list">
 								<h3 class="cw-label">derniers flux</h3>
 								<ul data-stretch style="--n:{recent.length}">
@@ -157,7 +165,7 @@
 								</ul>
 							</div>
 						{/if}
-						{#if upcoming.length}
+						{#if upcoming.length && !masked.has('upcoming')}
 							<div class="list">
 								<h3 class="cw-label">à venir</h3>
 								<ul data-stretch style="--n:{upcoming.length}">

@@ -5,10 +5,13 @@
 	import { formatBytes, formatRate } from '#lib/format.js';
 	import { elapsedLabel } from '#lib/freshness.js';
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
+	import CardGear from '#lib/ui/CardGear.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
+	import { CARD_FIELDS, hiddenOf } from '../fields.js';
 
-	/** @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading' }} */
-	let { data, status } = $props();
+	/** @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading', options?: { hide?: string[] }, onhide?: (hide: string[]) => Promise<string> }} */
+	let { data, status, options = {}, onhide } = $props();
+	const masked = $derived(hiddenOf('downloads', options.hide));
 
 	const edits = /** @type {import('#lib/ui/panel-context.js').ConfigEdits | undefined} */ (
 		getContext(CONFIG_EDITS)
@@ -54,7 +57,17 @@
 	<h3 class="cw-label head">{label} <b>{count}</b></h3>
 {/snippet}
 
-<Panel tag="TÉLÉCHARGEMENTS" source={data?.source} {status} hasData={!!data}>
+{#snippet gear()}
+	<CardGear title="Téléchargements" fields={CARD_FIELDS['downloads']} hidden={masked} {onhide} />
+{/snippet}
+
+<Panel
+	tagAction={onhide ? gear : undefined}
+	tag="TÉLÉCHARGEMENTS"
+	source={data?.source}
+	{status}
+	hasData={!!data}
+>
 	{#snippet aside()}
 		<span class="font-mono text-[.7rem] whitespace-nowrap text-label">
 			↓ {formatRate(data.down)} · ↑ {formatRate(data.up)}
@@ -62,107 +75,113 @@
 	{/snippet}
 
 	<div class="groups font-mono">
-		<div class="group">
-			{@render head('En cours', data.activeCount)}
-			{#if data.active.length}
-				<ul class="active">
-					{#each data.active as item (item.id)}
-						<!-- La ligne se remplit : la progression tient lieu de barre. -->
-						<li
-							class="row"
-							style="--progress:{item.progress * 100}%"
-							title={item.eta === null
-								? 'Durée inconnue'
-								: `Reste ${elapsedLabel(item.eta * 1000)}`}
-							data-search
-						>
-							{@render title(item.name)}
-							<span class="value">{percentOf(item.progress)}</span>
-							<span class="cell">{formatRate(item.speed)}</span>
-							<span class="cell eta">
-								<span class="sr-only">reste </span>{item.eta === null
-									? '∞'
-									: elapsedLabel(item.eta * 1000)}
-							</span>
-						</li>
-					{/each}
-				</ul>
-			{:else}
-				<p class="none">Rien en cours.</p>
-			{/if}
-		</div>
-
-		<div class="group">
-			{@render head('Bloqués', data.stalledCount)}
-			{#if data.stalled.length}
-				<ul>
-					{#each data.stalled as item (item.id)}
-						{@const state = item.broken ? 'en erreur' : 'bloqué'}
-						<li class="row" class:old={item.old} class:broken={item.broken} data-search>
-							{@render title(item.name)}
-							<span class="value">{percentOf(item.progress)}</span>
-							<span class="cell since" title="{state} depuis {elapsedLabel(item.agoMs)}">
-								<span class="sr-only">{state} depuis </span>{elapsedLabel(item.agoMs)}
-							</span>
-						</li>
-					{/each}
-				</ul>
-				{#if data.stalledCount > data.stalled.length}
-					<p class="none">+{data.stalledCount - data.stalled.length} autres</p>
+		{#if !masked.has('active')}
+			<div class="group">
+				{@render head('En cours', data.activeCount)}
+				{#if data.active.length}
+					<ul class="active">
+						{#each data.active as item (item.id)}
+							<!-- La ligne se remplit : la progression tient lieu de barre. -->
+							<li
+								class="row"
+								style="--progress:{item.progress * 100}%"
+								title={item.eta === null
+									? 'Durée inconnue'
+									: `Reste ${elapsedLabel(item.eta * 1000)}`}
+								data-search
+							>
+								{@render title(item.name)}
+								<span class="value">{percentOf(item.progress)}</span>
+								<span class="cell">{formatRate(item.speed)}</span>
+								<span class="cell eta">
+									<span class="sr-only">reste </span>{item.eta === null
+										? '∞'
+										: elapsedLabel(item.eta * 1000)}
+								</span>
+							</li>
+						{/each}
+					</ul>
+				{:else}
+					<p class="none">Rien en cours.</p>
 				{/if}
-			{:else}
-				<p class="none">Aucun.</p>
-			{/if}
-		</div>
+			</div>
+		{/if}
 
-		<div class="group">
-			<h3 class="cw-label head">
-				<span class="titled">
-					Derniers terminés
-					{#if settable}
-						<button
-							bind:this={trigger}
-							type="button"
-							class="filter"
-							popovertarget="{menuId}-categories"
-							aria-label="Régler les derniers terminés : {data.doneCount} au plus, {shownCount} catégories sur {categories.length}"
-							>{hidden.length ? `${shownCount}/${categories.length}` : 'toutes'}<span
-								aria-hidden="true">▾</span
-							></button
-						>
+		{#if !masked.has('stalled')}
+			<div class="group">
+				{@render head('Bloqués', data.stalledCount)}
+				{#if data.stalled.length}
+					<ul>
+						{#each data.stalled as item (item.id)}
+							{@const state = item.broken ? 'en erreur' : 'bloqué'}
+							<li class="row" class:old={item.old} class:broken={item.broken} data-search>
+								{@render title(item.name)}
+								<span class="value">{percentOf(item.progress)}</span>
+								<span class="cell since" title="{state} depuis {elapsedLabel(item.agoMs)}">
+									<span class="sr-only">{state} depuis </span>{elapsedLabel(item.agoMs)}
+								</span>
+							</li>
+						{/each}
+					</ul>
+					{#if data.stalledCount > data.stalled.length}
+						<p class="none">+{data.stalledCount - data.stalled.length} autres</p>
 					{/if}
-				</span>
-				<b>{data.done.length}</b>
-			</h3>
-			{#if settable}
-				<CategoryMenu
-					id="{menuId}-categories"
-					anchor={trigger}
-					{categories}
-					{hidden}
-					count={data.doneCount}
-					{busy}
-					error={problem}
-					ontoggle={toggleCategory}
-					oncount={(count) => saveDone({ count })}
-				/>
-			{/if}
-			{#if data.done.length}
-				<ul>
-					{#each data.done as item (item.id)}
-						<li class="row" data-search>
-							{@render title(item.name)}
-							<span class="value">{formatBytes(item.size)}</span>
-							<span class="cell" title="il y a {elapsedLabel(item.agoMs)}">
-								<span class="sr-only">il y a </span>{elapsedLabel(item.agoMs)}
-							</span>
-						</li>
-					{/each}
-				</ul>
-			{:else}
-				<p class="none">Aucun pour le moment.</p>
-			{/if}
-		</div>
+				{:else}
+					<p class="none">Aucun.</p>
+				{/if}
+			</div>
+		{/if}
+
+		{#if !masked.has('done')}
+			<div class="group">
+				<h3 class="cw-label head">
+					<span class="titled">
+						Derniers terminés
+						{#if settable}
+							<button
+								bind:this={trigger}
+								type="button"
+								class="filter"
+								popovertarget="{menuId}-categories"
+								aria-label="Régler les derniers terminés : {data.doneCount} au plus, {shownCount} catégories sur {categories.length}"
+								>{hidden.length ? `${shownCount}/${categories.length}` : 'toutes'}<span
+									aria-hidden="true">▾</span
+								></button
+							>
+						{/if}
+					</span>
+					<b>{data.done.length}</b>
+				</h3>
+				{#if settable}
+					<CategoryMenu
+						id="{menuId}-categories"
+						anchor={trigger}
+						{categories}
+						{hidden}
+						count={data.doneCount}
+						{busy}
+						error={problem}
+						ontoggle={toggleCategory}
+						oncount={(count) => saveDone({ count })}
+					/>
+				{/if}
+				{#if data.done.length}
+					<ul>
+						{#each data.done as item (item.id)}
+							<li class="row" data-search>
+								{@render title(item.name)}
+								<span class="value">{formatBytes(item.size)}</span>
+								<span class="cell" title="il y a {elapsedLabel(item.agoMs)}">
+									<span class="sr-only">il y a </span>{elapsedLabel(item.agoMs)}
+								</span>
+							</li>
+						{/each}
+					</ul>
+				{:else}
+					<p class="none">Aucun pour le moment.</p>
+				{/if}
+			</div>
+		{/if}
 	</div>
 </Panel>
 

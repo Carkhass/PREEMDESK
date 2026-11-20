@@ -398,7 +398,8 @@ test('roue crantée : ce qu’une carte masque s’écrit dans options.hide, vid
 	assert.equal(check('ups', ['model', 'readout']), true);
 	assert.equal(check('ups', ['wifi']), false);
 	assert.equal(check('ups', ['trend', 'trend']), false);
-	assert.equal(check('weather', []), false);
+	assert.equal(check('weather', ['days']), true);
+	assert.equal(check('services', []), false);
 });
 
 test('seuils en repli : la carte Alertes compte sur n’importe quel desk, écrans compris', async () => {

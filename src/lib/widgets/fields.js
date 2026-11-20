@@ -21,6 +21,34 @@ export const CARD_FIELDS = {
 		['devices', 'appareils connectés'],
 		['wifi', 'Wi-Fi'],
 		['box', 'modèle, température, allumée depuis']
+	],
+	weather: [
+		['details', 'ressenti, vent, humidité, pluie'],
+		['hours', 'prochaines heures'],
+		['days', '5 jours']
+	],
+	speed: [
+		['test', 'débit du dernier test'],
+		['meta', 'gigue et pertes'],
+		['curves', 'courbes de latence']
+	],
+	'plex-now': [
+		['recent', 'derniers flux, sans lecture'],
+		['upcoming', 'à venir, sans lecture']
+	],
+	downloads: [
+		['active', 'en cours'],
+		['stalled', 'bloqués'],
+		['done', 'derniers terminés']
+	],
+	network: [
+		['checks', 'tunnel, certificat, DNS…'],
+		['stats', 'statistiques des filtres DNS']
+	],
+	guests: [['gauges', 'CPU et RAM de chaque invité']],
+	home: [
+		['summary', 'résumé (lumières, ouvertures…)'],
+		['curves', 'courbes des capteurs']
 	]
 };
 

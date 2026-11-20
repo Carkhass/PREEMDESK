@@ -248,7 +248,10 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
 - **Roue crantée des cartes** — Une roue commune (`src/lib/ui/CardGear.svelte`), à droite du titre, hors du mode
   édition : AFFICHER coche les blocs de la carte, écrits dans `options.hide` (`cardHide`, clés permises par
   `CARD_FIELDS`, `src/lib/widgets/fields.js`) ; une carte peut y ajouter ses réglages (les vues de l'Hyperviseur).
-  Faites : Hyperviseur, Onduleur, BOX. Les alertes d'une carte ne se masquent pas. À suivre : les autres cartes.
+  Faites : Hyperviseur, Onduleur, BOX, Météo, Débit, Lecture, Téléchargements, Réseau, Invités, Maison. Les alertes
+  d'une carte ne se masquent pas. Sans roue : les cartes faites d'une liste (Services, Alertes, Terminal, Notes, Liens,
+  Caméras, Flux, Topologie, Calendrier, Sorties, Stockage, Ressources, bandeau, onglets), qui ont leur menu ou ne
+  sont que leur liste, et les Compteurs, sans en-tête (`options.compact`).
 - **Vues de l'hyperviseur** — Mesures, CPU, RAM et « l'un sous l'autre » se règlent par carte, dans sa roue crantée à
   droite du titre (`options.metrics`, `cpu`, `ram`, `stacked`, écrits par `cardViews`) ; `metricStyle`, `cpuView`,
   `ramView` et `nodeStacked` de `appearance` restent le défaut des cartes sans les leurs, hors du panneau Affichage. Les anneaux par défaut. Lot 1 fait : battement de cœur pour le CPU (40 à 180 par minute, du vert à l'orange, seul le

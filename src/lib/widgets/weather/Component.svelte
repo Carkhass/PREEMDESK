@@ -1,5 +1,7 @@
 <script>
+	import CardGear from '#lib/ui/CardGear.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
+	import { CARD_FIELDS, hiddenOf } from '../fields.js';
 	import WeatherIcon from './WeatherIcon.svelte';
 
 	/**
@@ -7,9 +9,10 @@
 	 * prochaines heures ; large, en plus les 5 jours. Sur le plateau, sa hauteur compte aussi, en CSS
 	 * (`@container card`, la mesure du mode édition le voit) : ce qui ne tient pas ne s'affiche pas, et
 	 * étirée, la courbe des heures grandit.
-	 * @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading' }}
+	 * @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading', options?: { hide?: string[] }, onhide?: (hide: string[]) => Promise<string> }}
 	 */
-	let { data, status } = $props();
+	let { data, status, options = {}, onhide } = $props();
+	const hidden = $derived(hiddenOf('weather', options.hide));
 
 	const hour = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: undefined });
 	const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
@@ -68,7 +71,17 @@
 	);
 </script>
 
-<Panel tag="MÉTÉO" source={data?.place?.toUpperCase()} {status} hasData={!!data}>
+{#snippet gear()}
+	<CardGear title="Météo" fields={CARD_FIELDS['weather']} {hidden} {onhide} />
+{/snippet}
+
+<Panel
+	tagAction={onhide ? gear : undefined}
+	tag="MÉTÉO"
+	source={data?.place?.toUpperCase()}
+	{status}
+	hasData={!!data}
+>
 	<div class="weather" class:beside bind:this={box} data-search>
 		<div class="now">
 			<!-- L'icône et la température grandissent avec la largeur de la carte ; moyenne ou large, elles
@@ -78,26 +91,30 @@
 					<WeatherIcon kind={data.kind} night={data.night} size="1.35em" label={data.label} />
 					<div class="reading">
 						<span class="temp">{deg(data.temp)}</span>
-						<span class="cw-label feels-small">ressenti {deg(data.feels)}</span>
+						{#if !hidden.has('details')}<span class="cw-label feels-small"
+								>ressenti {deg(data.feels)}</span
+							>{/if}
 					</div>
 				</div>
 				<span class="condition font-mono">{data.label}</span>
 			</div>
 			<!-- Moyenne et large : une colonne à gauche, sous l'étiquette, la pluie comprise. -->
-			<p class="details font-mono">
-				<span class="cw-label">ressenti {deg(data.feels)}</span>
-				{#if typeof data.wind === 'number'}<span
-						>vent {data.wind} km/h{typeof data.humidity === 'number'
-							? ` · ${data.humidity} %`
-							: ''}</span
-					>{/if}
-				{#if rainText}<span class="rain">{rainText}</span>{/if}
-			</p>
+			{#if !hidden.has('details')}
+				<p class="details font-mono">
+					<span class="cw-label">ressenti {deg(data.feels)}</span>
+					{#if typeof data.wind === 'number'}<span
+							>vent {data.wind} km/h{typeof data.humidity === 'number'
+								? ` · ${data.humidity} %`
+								: ''}</span
+						>{/if}
+					{#if rainText}<span class="rain">{rainText}</span>{/if}
+				</p>
+			{/if}
 		</div>
 		<!-- Petite : la pluie sur sa ligne, sous la température. -->
-		{#if rainText}<p class="rain rain-line font-mono">{rainText}</p>{/if}
+		{#if rainText && !hidden.has('details')}<p class="rain rain-line font-mono">{rainText}</p>{/if}
 
-		{#if curve}
+		{#if curve && !hidden.has('hours')}
 			<!-- La légende dit ce qu'est chaque tracé, et son échelle. -->
 			<p class="legend font-mono">
 				<span class="key-temp">température {curve.low}° à {curve.high}°</span>
@@ -128,7 +145,7 @@
 			</div>
 		{/if}
 
-		{#if days.length}
+		{#if days.length && !hidden.has('days')}
 			<ul class="days">
 				{#each days as day (day.at)}
 					<li>

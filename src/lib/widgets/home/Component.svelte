@@ -4,7 +4,9 @@
 	import { sparkPoints } from '#lib/format.js';
 	import { normalize } from '#lib/fx/search.js';
 	import CardMenu from '#lib/ui/CardMenu.svelte';
+	import CardGear from '#lib/ui/CardGear.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
+	import { CARD_FIELDS, hiddenOf } from '../fields.js';
 
 	/**
 	 * La maison, par Home Assistant, en lecture seule. En haut, le résumé de toute la maison : lumières
@@ -14,11 +16,13 @@
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
 	 *   tabs?: import('svelte').Snippet,
-	 *   options?: { entities?: import('#lib/providers/homeassistant.js').EntitySpec[] },
-	 *   onentities?: (entities: string[], alerts: Record<string, any>) => Promise<string>
+	 *   options?: { entities?: import('#lib/providers/homeassistant.js').EntitySpec[], hide?: string[] },
+	 *   onentities?: (entities: string[], alerts: Record<string, any>) => Promise<string>,
+	 *   onhide?: (hide: string[]) => Promise<string>
 	 * }}
 	 */
-	let { data, status, tabs, options = {}, onentities } = $props();
+	let { data, status, tabs, options = {}, onentities, onhide } = $props();
+	const hidden = $derived(hiddenOf('home', options.hide));
 
 	const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 
@@ -369,8 +373,9 @@
 				</div>
 			</CardMenu>
 		{/if}
+		{#if onhide}<CardGear title="Maison" fields={CARD_FIELDS.home} {hidden} {onhide} />{/if}
 	{/snippet}
-	{#if summary}
+	{#if summary && !hidden.has('summary')}
 		<ul class="summary m-0 list-none p-0 font-mono">
 			{#each lines as line (line.id)}
 				<li class="line" class:hot={line.count > 0} data-tone={line.tone} data-search>
@@ -406,7 +411,7 @@
 				{@const tone = toneOf(entity)}
 				{@const curve = entity.curve ? sparkPoints(entity.curve, 100) : null}
 				<li class="entity" data-tone={tone} data-search>
-					{#if curve?.line}
+					{#if curve?.line && !hidden.has('curves')}
 						<svg class="curve" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
 							<polygon points={curve.area} />
 							<polyline points={curve.line} />

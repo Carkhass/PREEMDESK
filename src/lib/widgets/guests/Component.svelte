@@ -1,12 +1,26 @@
 <script>
 	import { barWidth, percent } from '#lib/format.js';
+	import CardGear from '#lib/ui/CardGear.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
+	import { CARD_FIELDS, hiddenOf } from '../fields.js';
 
-	/** @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading' }} */
-	let { data, status } = $props();
+	/** @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading', options?: { hide?: string[] }, onhide?: (hide: string[]) => Promise<string> }} */
+	let { data, status, options = {}, onhide } = $props();
+	const hidden = $derived(hiddenOf('guests', options.hide));
 </script>
 
-<Panel tag="GUESTS" source={data?.source} {status} hasData={!!data} class="!gap-0">
+{#snippet gear()}
+	<CardGear title="Invités" fields={CARD_FIELDS['guests']} {hidden} {onhide} />
+{/snippet}
+
+<Panel
+	tagAction={onhide ? gear : undefined}
+	tag="GUESTS"
+	source={data?.source}
+	{status}
+	hasData={!!data}
+	class="!gap-0"
+>
 	{#snippet aside()}
 		<span class="font-mono text-[.7rem] text-green"
 			>{data.guests.filter((/** @type {any} */ g) => g.status !== 'stopped').length}/{data.guests
@@ -36,7 +50,7 @@
 									.join(' · ')}</span
 							>
 						</span>
-						{#if guest.cpu !== null || guest.memPct !== null}
+						{#if (guest.cpu !== null || guest.memPct !== null) && !hidden.has('gauges')}
 							<span class="gauges font-mono text-micro text-label">
 								<span>RAM :</span>
 								<span
