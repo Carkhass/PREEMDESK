@@ -1,4 +1,5 @@
 <script>
+	import { placeMenu } from '#lib/ui/place-menu.js';
 	import { MAX_DONE_COUNT } from '#lib/config/instances.js';
 
 	/**
@@ -24,11 +25,7 @@
 	let menu = $state();
 
 	function place() {
-		if (!anchor || !menu) return;
-		const box = anchor.getBoundingClientRect();
-		const room = document.documentElement.clientWidth - menu.offsetWidth - 8;
-		menu.style.top = `${box.bottom + 4}px`;
-		menu.style.left = `${Math.max(8, Math.min(box.left, room))}px`;
+		if (anchor && menu) placeMenu(anchor, menu);
 	}
 </script>
 

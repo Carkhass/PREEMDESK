@@ -608,3 +608,27 @@ test('recherche de l’en-tête : un service d’abord, puis le web si un moteur
 	assert.equal(searchTarget('?', 'google', local), undefined);
 	assert.equal(searchTarget('   ', 'google', local), undefined);
 });
+
+test("menus : sous le bouton, au-dessus près du bas, réduits sans place, jamais hors de l'écran", async () => {
+	const { menuSpot } = await import('#lib/ui/place-menu.js');
+	const view = { width: 1000, height: 800 };
+	const size = { width: 300, height: 200 };
+	// Assez de place dessous.
+	assert.deepEqual(menuSpot({ top: 100, bottom: 120, left: 50 }, size, view), {
+		top: 124,
+		left: 50,
+		maxHeight: null
+	});
+	// Près du bas : au-dessus.
+	assert.deepEqual(menuSpot({ top: 700, bottom: 720, left: 50 }, size, view), {
+		top: 496,
+		left: 50,
+		maxHeight: null
+	});
+	// Près du bord droit : ramené dans l'écran.
+	assert.equal(menuSpot({ top: 100, bottom: 120, left: 900 }, size, view).left, 692);
+	// Trop grand des deux côtés : le plus grand, réduit.
+	const tall = menuSpot({ top: 300, bottom: 320, left: 50 }, { width: 300, height: 700 }, view);
+	assert.deepEqual(tall, { top: 324, left: 50, maxHeight: 468 });
+	assert.ok(tall.top + /** @type {number} */ (tall.maxHeight) <= view.height - 8);
+});

@@ -1,4 +1,5 @@
 <script>
+	import { placeMenu } from '#lib/ui/place-menu.js';
 	/**
 	 * Le sélecteur de desks : un numéro et un nom, comme les bureaux d'un système. Hors du mode édition,
 	 * le + ouvre leur menu (`onmanage`) : renommer, réordonner, supprimer, écrit tout de suite ; un
@@ -25,12 +26,7 @@
 
 	/** Sous le +, ou au-dessus faute de place (en-tête en bas), sans sortir de l'écran. */
 	function place() {
-		if (!plus || !menu) return;
-		const box = plus.getBoundingClientRect();
-		const room = document.documentElement.clientWidth - menu.offsetWidth - 8;
-		const below = box.bottom + 6 + menu.offsetHeight < innerHeight;
-		menu.style.top = `${below ? box.bottom + 6 : Math.max(8, box.top - 6 - menu.offsetHeight)}px`;
-		menu.style.left = `${Math.max(8, Math.min(box.left, room))}px`;
+		if (plus && menu) placeMenu(plus, menu, 6);
 	}
 
 	/** @param {{ id: string, name: string }[]} list */

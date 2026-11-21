@@ -1,4 +1,5 @@
 <script>
+	import { placeMenu } from '#lib/ui/place-menu.js';
 	/**
 	 * Sur téléphone, l'étiquette d'une carte devient le sélecteur de ses vues : « RESSOURCES ▾ » ouvre la
 	 * liste des onglets, « FLUX // ACCÈS ▾ » celle des vues du flux. Aucune ligne de plus dans la carte.
@@ -22,11 +23,7 @@
 	let menu = $state();
 
 	function place() {
-		if (!button || !menu) return;
-		const box = button.getBoundingClientRect();
-		const room = document.documentElement.clientWidth - menu.offsetWidth - 8;
-		menu.style.top = `${box.bottom + 2}px`;
-		menu.style.left = `${Math.max(8, Math.min(box.left, room))}px`;
+		if (button && menu) placeMenu(button, menu, 2);
 	}
 
 	/** @param {string} view */

@@ -1,4 +1,5 @@
 <script>
+	import { placeMenu } from '#lib/ui/place-menu.js';
 	import { TAB_LABELS, TAB_TYPES } from '#lib/widgets/types.js';
 
 	/**
@@ -27,16 +28,9 @@
 	/** @type {HTMLElement | undefined} */
 	let menu = $state();
 
-	const MARGIN_PX = 8;
 	/** Sous le bouton, ou au-dessus s'il n'y a pas la place. */
 	function place() {
-		if (!anchor || !menu) return;
-		const box = anchor.getBoundingClientRect();
-		const room = document.documentElement.clientWidth - menu.offsetWidth - MARGIN_PX;
-		const below = box.bottom + 4;
-		const fits = below + menu.offsetHeight <= innerHeight - MARGIN_PX;
-		menu.style.left = `${Math.max(MARGIN_PX, Math.min(box.left, room))}px`;
-		menu.style.top = `${fits ? below : Math.max(MARGIN_PX, box.top - menu.offsetHeight - 4)}px`;
+		if (anchor && menu) placeMenu(anchor, menu);
 	}
 
 	/** @param {ToggleEvent} event */

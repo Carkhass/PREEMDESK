@@ -14,6 +14,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 - Premier affichage : sur un écran large, la pile du rendu serveur ne se montre plus.
 - Salutation au chargement, à la place du titre (`greeting`, `greetingName`) ; en kiosque, les cartes perdent leurs
   commandes ; l'activité de Tautulli n'est plus relue pour chaque affiche.
+- Aucun menu ne sort plus de l'écran : sous son bouton, au-dessus près du bas, réduit s'il ne tient nulle part.
 
 ## 0.2.0 — 17 novembre 2026
 

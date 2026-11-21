@@ -1,4 +1,5 @@
 <script>
+	import { placeMenu } from '#lib/ui/place-menu.js';
 	/**
 	 * La liste des sources qu'une carte peut lire, ouverte depuis le nom de sa source dans l'étiquette.
 	 * Le déclencheur reste dans l'étiquette (voir Panel) ; la liste s'ouvre en dessous, par-dessus tout.
@@ -15,11 +16,7 @@
 	let menu = $state();
 
 	function place() {
-		if (!anchor || !menu) return;
-		const box = anchor.getBoundingClientRect();
-		const room = document.documentElement.clientWidth - menu.offsetWidth - 8;
-		menu.style.top = `${box.bottom + 4}px`;
-		menu.style.left = `${Math.max(8, Math.min(box.left, room))}px`;
+		if (anchor && menu) placeMenu(anchor, menu);
 	}
 
 	/** @param {string} name */

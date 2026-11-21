@@ -1,4 +1,5 @@
 <script>
+	import { placeMenu } from '#lib/ui/place-menu.js';
 	/**
 	 * Menu d'une carte, à réutiliser pour tout nouveau réglage : il porte le glitch d'ouverture commun
 	 * et s'affiche au premier plan, hors du découpage de la carte.
@@ -28,13 +29,7 @@
 	});
 
 	function place() {
-		if (!button || !menu) return;
-		const box = button.getBoundingClientRect();
-		const room = document.documentElement.clientWidth - menu.offsetWidth - 8;
-		// Près du bas de l'écran, le menu remonte plutôt que de sortir de la page.
-		const floor = innerHeight - menu.offsetHeight - 8;
-		menu.style.top = `${Math.max(8, Math.min(box.bottom + 4, floor))}px`;
-		menu.style.left = `${Math.max(8, Math.min(box.left, room))}px`;
+		if (button && menu) placeMenu(button, menu);
 	}
 </script>
 

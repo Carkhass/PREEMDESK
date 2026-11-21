@@ -1,4 +1,5 @@
 <script>
+	import { placeMenu } from '#lib/ui/place-menu.js';
 	/**
 	 * Une liste à cocher ouverte depuis une carte : les caméras d'une carte Caméras, les machines d'une
 	 * carte Ressources. Un élément grisé reste visible, avec sa raison. Les éléments d'un même `group` se
@@ -21,11 +22,7 @@
 	let menu = $state();
 
 	function place() {
-		if (!anchor || !menu) return;
-		const box = anchor.getBoundingClientRect();
-		const room = document.documentElement.clientWidth - menu.offsetWidth - 8;
-		menu.style.top = `${box.bottom + 4}px`;
-		menu.style.left = `${Math.max(8, Math.min(box.left, room))}px`;
+		if (anchor && menu) placeMenu(anchor, menu);
 	}
 
 	/** @param {string} item */

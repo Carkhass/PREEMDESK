@@ -1,4 +1,5 @@
 <script>
+	import { placeMenu as placeNear } from '#lib/ui/place-menu.js';
 	import { onMount, tick } from 'svelte';
 	import { glitchCard } from '#lib/fx/glitch.js';
 	import { chooseAppearance } from '#lib/theme/apply.js';
@@ -110,10 +111,7 @@
 		const menu = /** @type {HTMLElement} */ (event.currentTarget);
 		const opener = document.querySelector(`[popovertarget="${uid}-unlock"]`);
 		if (!opener) return;
-		const box = opener.getBoundingClientRect();
-		const room = document.documentElement.clientWidth - menu.offsetWidth - 8;
-		menu.style.top = `${box.bottom + 4}px`;
-		menu.style.left = `${Math.max(8, Math.min(box.left, room))}px`;
+		placeNear(opener, menu);
 		if (menu.matches(':popover-open')) menu.querySelector('input')?.focus();
 	}
 

@@ -1,4 +1,5 @@
 <script>
+	import { placeMenu } from '#lib/ui/place-menu.js';
 	/**
 	 * La roue crantée d'une carte, à droite de son titre : ce qu'elle montre (une case par bloc, `fields`),
 	 * et ses réglages propres en plus (`children`, les vues de l'Hyperviseur). Chaque choix s'écrit tout de
@@ -24,11 +25,7 @@
 
 	/** Sous la roue, sans sortir de l'écran : le menu vit hors du découpage de la carte. */
 	function place() {
-		if (!gear || !menu) return;
-		const box = gear.getBoundingClientRect();
-		const room = document.documentElement.clientWidth - menu.offsetWidth - 8;
-		menu.style.top = `${box.bottom + 6}px`;
-		menu.style.left = `${Math.max(8, Math.min(box.left, room))}px`;
+		if (gear && menu) placeMenu(gear, menu, 6);
 	}
 
 	/** @param {string} key @param {boolean} shown */
