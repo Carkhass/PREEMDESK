@@ -67,6 +67,8 @@ const Appearance = v.partial(
 		smallCards: v.boolean(),
 		nodeStacked: v.boolean(),
 		headerWeather: v.boolean(),
+		greeting: v.boolean(),
+		greetingName: v.pipe(v.string(), v.trim(), v.maxLength(24)),
 		webSearch: choice('webSearch'),
 		cameras: v.boolean(),
 		alertEcg: v.boolean(),

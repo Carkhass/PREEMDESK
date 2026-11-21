@@ -868,6 +868,11 @@
 	accent-color: var(--acc);
 }
 
+/* Écran dédié (`?kiosk=1`) : personne n'y touche, les commandes des cartes (roue, menus ▾, ↗) se retirent. */
+.shell.kiosk :is(.cw-card-action, .manager-open) {
+	display: none;
+}
+
 /* Dans un menu, une commande est une ligne de la liste, pas un bouton de plus. */
 .cw-menu .cw-card-action {
 	justify-content: flex-start;

@@ -2563,3 +2563,30 @@ test('/metrics : services, latences et alertes au format Prometheus', async () =
 	assert.doesNotMatch(bare, /preemdesk_(service|alerts)/);
 	assert.ok(bare.endsWith('\n'));
 });
+
+test("Tautulli : la carte et ses affiches ne lisent l'activité qu'une fois", async () => {
+	const { createMedia } = await import('#lib/providers/media.js');
+	let reads = 0;
+	const json = async (/** @type {string} */ url) => {
+		if (url.includes('cmd=get_activity')) {
+			reads++;
+			return {
+				response: { data: { stream_count: 1, sessions: [{ session_key: '7', thumb: '/t' }] } }
+			};
+		}
+		return { response: { data: { data: [] } } };
+	};
+	const request = async () => ({
+		status: 200,
+		buffer: Buffer.from('x'),
+		headers: { 'content-type': 'image/jpeg' }
+	});
+	const media = createMedia(
+		{ tautulli: { url: 'http://tautulli.test', key: 'k' } },
+		/** @type {any} */ (json),
+		/** @type {any} */ (request)
+	);
+	await media.plexNow();
+	await Promise.all([media.poster('7'), media.poster('7')]);
+	assert.equal(reads, 1);
+});

@@ -125,6 +125,7 @@
 				},
 				{ kind: 'toggle', key: 'frameLinks', label: 'Ouvrir les services dans la page' },
 				{ kind: 'toggle', key: 'headerWeather', label: "Météo dans l'en-tête" },
+				{ kind: 'toggle', key: 'greeting', label: 'Salutation au chargement' },
 				{
 					kind: 'choice',
 					key: 'webSearch',

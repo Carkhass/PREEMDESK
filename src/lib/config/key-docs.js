@@ -63,6 +63,10 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		"true : sur les cartes Hyperviseur, le CPU et la RAM l'un sous l'autre, chacun sur toute la largeur (fait pour le battement, l'oscilloscope, les crêtes, le niveau et la matrice). false (défaut) : côte à côte quand la carte est assez large. Défaut des cartes qui ne nomment pas la leur ; la roue crantée de chaque carte écrit la sienne (options.stacked).",
 	'appearance.headerWeather':
 		'true : la météo (icône et température) sur la ligne de la date, sous l’horloge. Il faut une source weather. false par défaut.',
+	'appearance.greeting':
+		"true (défaut) : à chaque chargement de la page, une salutation selon l'heure (« BONSOIR, CHOOM », « NUIT BLANCHE, CHOOM ? »…) prend la place du titre quelques secondes, seule dans l'en-tête, puis le titre et le reste de l'en-tête reviennent. false : le titre d'emblée. Ni en mode édition ni en kiosque.",
+	'appearance.greetingName':
+		"Le nom de la salutation (« BONSOIR, CARKHASS »), 24 caractères au plus. Vide (défaut) : choom.",
 	'appearance.webSearch':
 		"Entrée dans le champ de recherche de l'en-tête, quand aucun service ni lien ne répond : la recherche part sur ce moteur, dans un nouvel onglet. Un ? en tête y va d'emblée. off (défaut) | duckduckgo | google | qwant | startpage | brave.",
 	'appearance.smallCards':

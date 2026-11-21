@@ -4,6 +4,8 @@ import { createJellyfin } from './jellyfin.js';
 
 const PLEX_LIST_LENGTH = 20;
 const PLEX_EXTRAS_TTL_MS = 120000;
+/** L'activité de Tautulli sert la carte et ses affiches, demandées juste après. */
+const ACTIVITY_TTL_MS = 5000;
 const MONTHS = [
 	'jan',
 	'fév',
@@ -420,6 +422,26 @@ export function createMedia(providers, json, request) {
 
 	const jellyfinHistoryOnce = slowly(async () => jellyfin?.history(PLEX_LIST_LENGTH) ?? []);
 
+	/** @type {{ at: number, promise: Promise<any> } | undefined} */
+	let activityHit;
+	/**
+	 * L'activité de Tautulli, partagée quelques secondes : la carte puis ses affiches, demandées dans la
+	 * foulée, ne la lisent qu'une fois. Un échec n'est pas gardé.
+	 */
+	function activity() {
+		if (!activityHit || Date.now() - activityHit.at > ACTIVITY_TTL_MS) {
+			const promise = json(
+				`${tautulli.url}/api/v2?apikey=${encodeURIComponent(tautulli.key)}&cmd=get_activity`,
+				{ label: 'Tautulli' }
+			).then(({ response }) => response.data);
+			activityHit = { at: Date.now(), promise };
+			promise.catch(() => {
+				if (activityHit?.promise === promise) activityHit = undefined;
+			});
+		}
+		return activityHit.promise;
+	}
+
 	return {
 		hasCounters: Boolean(sonarr || radarr || lidarr || abs || overseerr),
 		hasCalendar: Boolean(sonarr || radarr || lidarr),
@@ -511,16 +533,8 @@ export function createMedia(providers, json, request) {
 			const players = [
 				tautulli &&
 					(async () => {
-						const [{ response }, history] = await Promise.all([
-							json(
-								`${tautulli.url}/api/v2?apikey=${encodeURIComponent(tautulli.key)}&cmd=get_activity`,
-								{
-									label: 'Tautulli'
-								}
-							),
-							historyOnce()
-						]);
-						return { ...mapPlex(response.data, [], history ?? []), href: openAddress(tautulli) };
+						const [current, history] = await Promise.all([activity(), historyOnce()]);
+						return { ...mapPlex(current, [], history ?? []), href: openAddress(tautulli) };
 					})(),
 				jellyfin &&
 					(async () => {
@@ -575,8 +589,7 @@ export function createMedia(providers, json, request) {
 			}
 			if (!tautulli) return null;
 			const base = `${tautulli.url}/api/v2?apikey=${encodeURIComponent(tautulli.key)}`;
-			const { response } = await json(`${base}&cmd=get_activity`, { label: 'Tautulli' });
-			const session = response.data.sessions?.find(
+			const session = (await activity()).sessions?.find(
 				(/** @type {any} */ item) => String(item.session_key) === id
 			);
 			const image = session && posterOf(session);

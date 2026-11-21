@@ -35,6 +35,8 @@ import { isWallpaperChoice } from './wallpaper.js';
  * @property {boolean} nodeStacked Le CPU et la RAM des cartes Hyperviseur l'un sous l'autre.
  * @property {boolean} smallCards Une carte peut être plus petite que son contenu, qui défile alors.
  * @property {boolean} headerWeather La météo sur la ligne de la date, sous l'horloge.
+ * @property {boolean} greeting Au chargement, une salutation à la place du titre, quelques secondes.
+ * @property {string} greetingName Le nom de la salutation ; vide : « choom ».
  * @property {'off' | 'duckduckgo' | 'google' | 'qwant' | 'startpage' | 'brave'} webSearch Le moteur de la recherche web du champ de l'en-tête.
  * @property {'status' | 'config' | 'name' | 'custom'} serviceSort
  * @property {'fast' | 'normal' | 'eco'} refreshRate
@@ -83,6 +85,8 @@ export const DEFAULTS = {
 	frameLinks: false,
 	smallCards: false,
 	headerWeather: false,
+	greeting: true,
+	greetingName: '',
 	webSearch: 'off',
 	nodeStacked: false,
 	serviceSort: 'status',

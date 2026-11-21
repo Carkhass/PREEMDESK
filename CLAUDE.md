@@ -286,7 +286,8 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
      courbe Proxmox sur 24 h (680 Ko par minute). Fait aussi : réponses demandées en gzip (Caddy 400 → 18 Ko, Proxmox
      680 → 124 Ko), Portainer sans snapshots (`excludeSnapshots`, 1 Ko ; le nom de l'hôte par `/docker/info`, toutes les
      dix minutes), courbes Proxmox relues selon leur durée (1 h : chaque minute ; 24 h : 5 min ; au-delà : 30 min).
-     Reste : chaque affiche relit l'activité de Tautulli ; remesurer depuis le conteneur une fois l'image déployée.
+     Fait aussi : l'activité de Tautulli, lue pour la carte, sert ses affiches (5 s). Reste : remesurer depuis le
+     conteneur une fois l'image déployée.
   4. **Une panne, une alerte.** Pi-hole hors ligne en donnait trois. Fait : une valeur illisible (protection DNS,
      connexions du tunnel) n'alerte plus ; une tuile tombée réunit les alertes de sa source en une ligne, à la plus haute
      gravité ; une alerte retrouve sa tuile par `metric`, puis par le nom (`tileOf`, `alerts.js`). Les seuils
@@ -434,8 +435,8 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
 - **Desks depuis l'en-tête** — Fait : le + de la barre des desks ouvre leur menu hors du mode édition (renommer,
   réordonner, supprimer, `deskList`) ; un nouveau desk passe toujours par le mode édition.
 - **Mode kiosque** — Fait : `?kiosk=1`, et par l'adresse de chaque écran `rotate=` (desks qui tournent), `shift=1`
-  (décalage contre le marquage d'un OLED), `sleep=23-7` (veille au noir), `src/lib/kiosk.js`. Reste : un kiosque sans
-  boutons ni recherche dans les cartes.
+  (décalage contre le marquage d'un OLED), `sleep=23-7` (veille au noir), `src/lib/kiosk.js` ; les cartes y perdent
+  leurs commandes (`.cw-card-action`, ↗).
 - **Docker sans Portainer** — Découverte par le socket Docker (ou un proxy de socket en lecture seule) et des étiquettes
   sur les conteneurs, comme Homepage : moins de config.
 - **Flux, sens des liens** — Deux points laissés en l'état (nov. 2026). Le stockage : un montage ou un partage non
@@ -451,7 +452,7 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   (`/status/sessions`, jeton Plex) pour qui n'a pas Tautulli, au même titre qu'un adaptateur de plus. La clé `plex-now`
   reste lisible dans les YAML existants.
 - **Page d'accueil du navigateur** — Faits : carte LIENS, météo, recherche web dans le champ de l'en-tête
-  (`webSearch`, « ?mots » pour forcer), application installable (manifeste et icônes dans `static/`). Reste : salutation.
+  (`webSearch`, « ?mots » pour forcer), application installable (manifeste et icônes dans `static/`). Salutation au chargement, à la place du titre (`greeting`, `greetingName`), faite.
 - **Confort** — Import depuis Homepage (`services.yaml`, `widgets.yaml`) ; schéma JSON du YAML tiré du schéma valibot,
   pour VS Code (fait : `/preemdesk.schema.json`, descriptions de key-docs) ; sauvegarde et restauration de la config, plusieurs générations de `.bak` ; historique des alertes et de
   la disponibilité, périodes de maintenance planifiées ; `/api/health` et `/metrics` Prometheus (faits) ; thème

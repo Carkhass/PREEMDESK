@@ -2117,7 +2117,7 @@
 
 		<a class="skip font-mono" href="#desk">Aller au tableau de bord</a>
 
-		<div class="shell" bind:this={shell}>
+		<div class="shell" class:kiosk={data.kiosk} bind:this={shell}>
 			{#if !data.kiosk}
 				<Header
 					title={data.title}
@@ -2134,6 +2134,8 @@
 					titleSeconds={appearance.titleSeconds}
 					badgeSeconds={appearance.badgeSeconds}
 					decodeMs={appearance.decodeMs}
+					greeting={appearance.greeting ? appearance.greetingName : null}
+					waiting={!plateauGrid}
 					animations={appearance.animations && !calm}
 					bind:query
 					{searchCount}

@@ -29,7 +29,9 @@
 	 *   editAnywhere?: boolean,
 	 *   low?: boolean,
 	 *   outside?: boolean,
-	 *   weather?: { temp: number | null, kind: string, night?: boolean, label: string, place: string } | null
+	 *   weather?: { temp: number | null, kind: string, night?: boolean, label: string, place: string } | null,
+	 *   greeting?: string | null,
+	 *   waiting?: boolean
 	 * }}
 	 */
 	let {
@@ -56,7 +58,9 @@
 		onplace,
 		editAnywhere = false,
 		low = false,
-		weather = null
+		waiting = false,
+		weather = null,
+		greeting = null
 	} = $props();
 
 	/** Un bloc aimanté se colle à un repère ou à un bord à moins de 12 px. */
@@ -492,7 +496,8 @@
 	$effect(() => {
 		const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		const block = logoBlock;
-		if (!animations || reduced || !block) return;
+		// La salutation d'abord : à son départ, le titre se décode, puis le relais commence.
+		if (!animations || reduced || !block || greet) return;
 		const text = title;
 		const tear = logoGlitch > 0;
 		const titleMs = titleSeconds * 1000;
@@ -539,6 +544,69 @@
 			decoded = null;
 			face = 'title';
 			block.classList.remove('burst');
+		};
+	});
+
+	/**
+	 * La salutation (réglage `greeting`) : au chargement, elle tient la place du titre quelques secondes,
+	 * se décode, puis repart dans une coupure de signal (un fondu sans animation). Posée dès le rendu
+	 * serveur, vide, pour que le titre ne clignote pas avant elle ; l'heure est celle du navigateur.
+	 * @type {{ word: string, line: string } | null}
+	 */
+	// svelte-ignore state_referenced_locally
+	let greet = $state(greeting === null ? null : { word: '', line: '' });
+	let greetWord = $state('');
+	let greetFading = $state(false);
+	/** Une salutation plus large que le titre rétrécit, au lieu de pousser les desks. */
+	let greetFit = $state(1);
+	/** @type {HTMLElement | undefined} */
+	let greetText = $state();
+	const GREET_HOLD_MS = 3500;
+	/** @param {number} hour @param {string} name */
+	const greetingWord = (hour, name) =>
+		hour < 5
+			? `NUIT BLANCHE, ${name} ?`
+			: `${hour < 12 ? 'BONJOUR' : hour < 18 ? 'BON APRÈM' : 'BONSOIR'}, ${name}`;
+
+	onMount(() => {
+		if (greeting === null) return;
+		if (editing) {
+			greet = null;
+			return;
+		}
+		const word = greetingWord(new Date().getHours(), (greeting || 'choom').toUpperCase());
+		greet = { word, line: '> connexion établie' };
+		const moving = animations && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+		/** @type {ReturnType<typeof setTimeout>[]} */
+		const timers = [];
+		const later = (/** @type {() => void} */ fn, /** @type {number} */ ms) =>
+			timers.push(setTimeout(fn, ms));
+		greetWord = word;
+		let stop = () => {};
+		// Mesurée sur le mot final, avant que le décodage ne le brouille.
+		later(() => {
+			// Le reste de l'en-tête attend son départ : elle a toute la largeur, jusqu'au bord droit.
+			if (greetText && head) {
+				const room =
+					head.getBoundingClientRect().right - greetText.getBoundingClientRect().left - 16;
+				greetFit = Math.min(1, room / Math.max(1, greetText.scrollWidth));
+			}
+			if (moving && decodeMs > 0) stop = decode(word, decodeMs, (value) => (greetWord = value));
+		}, 0);
+		const leave = () => {
+			if (moving && logoGlitch > 0 && logoBlock) {
+				logoBlock.classList.add('burst');
+				later(() => (greet = null), SWAP_AT_MS);
+				later(() => logoBlock?.classList.remove('burst'), GLITCH_MS);
+			} else {
+				greetFading = true;
+				later(() => (greet = null), 400);
+			}
+		};
+		later(leave, (moving ? decodeMs : 0) + GREET_HOLD_MS);
+		return () => {
+			timers.forEach(clearTimeout);
+			stop();
 		};
 	});
 
@@ -590,6 +658,8 @@
 	class:arranging
 	class:edit-anywhere={editAnywhere}
 	class:low
+	class:hushed={!!greet}
+	class:waiting
 	bind:this={head}
 >
 	<!-- Une ombre douce derrière le logo et l'horloge : leur texte reste lisible sur n'importe quel fond. -->
@@ -602,15 +672,35 @@
 		{...blockProps('logo')}
 	>
 		<!-- Les deux faces occupent la même case : la plus large donne sa taille, rien ne bouge au relais. -->
-		<div class="logo-glitch slot" bind:this={logoBlock}>
-			<div class="face logo-face" class:off={face !== 'logo'} aria-hidden="true">
+		<div class="logo-glitch slot" class:fading={greetFading} bind:this={logoBlock}>
+			{#if greet}
+				<!-- Hors du flux : plus large que le titre, elle ne déplace rien. -->
+				<div
+					class="face greet-face"
+					class:off={greetFading}
+					style="--fit:{greetFit}"
+					aria-hidden="true"
+				>
+					<p
+						class="cw-fill-text title greet-word m-0 leading-none font-bold tracking-[.16em]"
+						bind:this={greetText}
+					>
+						{greetWord}
+					</p>
+					<p class="version cw-label m-0 mt-1">{greet.line}</p>
+				</div>
+			{/if}
+			<div class="face logo-face" class:off={face !== 'logo' || !!greet} aria-hidden="true">
 				{#if brand}
 					<img class="brand" src={brand} alt="" />
 				{:else}
 					<BrandBadge />
 				{/if}
 			</div>
-			<div class="face title-face min-w-0" class:off={face !== 'title'}>
+			<div
+				class="face title-face min-w-0"
+				class:off={face !== 'title' || (!!greet && !greetFading)}
+			>
 				<h1
 					class="cw-fill-text title m-0 text-[2.2rem] leading-none font-bold tracking-[.16em]"
 					aria-label={title}
@@ -796,6 +886,27 @@
 	.logo-face {
 		display: flex;
 		align-items: flex-end;
+	}
+	.slot {
+		position: relative;
+	}
+	.greet-face {
+		position: absolute;
+		inset: 0 auto 0 0;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		white-space: nowrap;
+	}
+	.greet-word {
+		font-size: calc(2.2rem * var(--fit, 1));
+	}
+	/* Sans animation, la salutation et le titre se relaient en fondu. */
+	.slot.fading .face {
+		transition: opacity 0.4s ease-out;
+	}
+	.greet-face.off {
+		opacity: 0;
 	}
 	.logo-face.off {
 		visibility: hidden;
@@ -1010,6 +1121,27 @@
 			transparent
 		);
 		pointer-events: none;
+	}
+
+	/* Pendant la salutation, et sur un écran large tant que le plateau n'est pas mesuré (« >_ JACK IN »),
+	   l'en-tête n'a que son logo ou sa salutation : desks, boutons, horloge et trait arrivent ensuite. */
+	.head > .head-block:not(.identity),
+	.head::after {
+		transition:
+			opacity 0.4s ease-out,
+			visibility 0.4s;
+	}
+	.head.hushed > .head-block:not(.identity),
+	.head.hushed::after {
+		opacity: 0;
+		visibility: hidden;
+	}
+	@media (min-width: 1181px) {
+		.head.waiting > .head-block:not(.identity),
+		.head.waiting::after {
+			opacity: 0;
+			visibility: hidden;
+		}
 	}
 
 	/* En bas de l'écran, l'en-tête se retourne : le trait passe au-dessus, du côté des cartes. */

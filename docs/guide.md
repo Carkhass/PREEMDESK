@@ -111,6 +111,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Le YAML dans VS Code.** Avec l'extension YAML de Red Hat, une ligne en tête du fichier,
   `# yaml-language-server: $schema=http://<preemdesk>/preemdesk.schema.json`, donne la complétion des clés et des
   valeurs, les fautes soulignées et la description de chaque clé au survol, comme l'onglet YAML des réglages.
+- **Salutation.** À chaque chargement, « BONSOIR, CHOOM » (BONJOUR, BON APRÈM, NUIT BLANCHE… selon l'heure) prend
+  la place du titre quelques secondes, seule dans l'en-tête ; `greetingName` y met ton nom. Affichage > Salutation au
+  chargement la coupe.
 - **Installable.** Le navigateur propose « Installer Preemdesk » (Chrome, Edge ; « Sur l'écran d'accueil » sur iOS) :
   il s'ouvre alors dans sa propre fenêtre, sans barre d'adresse, avec son icône.
 - **Sourdine des alertes.** La cloche d'une alerte, ou SOURDINE ▾ pour toutes : 30 min, 1 h, 4 h ou jusqu'à demain
@@ -126,7 +129,7 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   taille : on ne la déplace plus, et agrandir ou déposer une voisine ne la pousse pas.
 - **Une disposition par taille d'écran.** Le mode édition règle celle de l'écran en cours ; un autre écran prend la plus
   proche, à l'échelle.
-- **Écran dédié :** `?kiosk=1` retire l'en-tête et le bandeau. S'y ajoutent, au choix : `rotate=60` passe au desk
+- **Écran dédié :** `?kiosk=1` retire l'en-tête, le bandeau et les commandes des cartes (roues, menus ▾, ↗). S'y ajoutent, au choix : `rotate=60` passe au desk
   suivant toutes les 60 s (10 s au moins ; pas tant qu'on touche l'écran depuis moins longtemps, ni en mode édition) ;
   `shift=1` décale la page de quelques pixels toutes les deux minutes, contre le marquage d'un OLED ; `sleep=23-7` (ou
   `23:30-6:45`) passe l'écran au noir pendant ces heures, et un toucher le rallume 5 min. Exemple :
