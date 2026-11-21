@@ -23,7 +23,7 @@
 	};
 
 	const rootStyle = $derived(
-		`${themeVars(data.appearance.theme)};${cardVars(data.appearance)};--glow:${data.appearance.glowLevel / 100}`
+		`${themeVars(data.appearance)};${cardVars(data.appearance)};--glow:${data.appearance.glowLevel / 100}`
 	);
 
 	let tab = $state(/** @type {'sources' | 'services' | 'yaml'} */ ('sources'));
@@ -148,6 +148,8 @@
 <div class="page" class:still={!data.appearance.animations} style={rootStyle}>
 	<Background
 		theme={data.appearance.theme}
+		accent={data.appearance.accent}
+		second={data.appearance.second}
 		background={data.appearance.background}
 		scanlines={data.appearance.scanlines}
 	/>

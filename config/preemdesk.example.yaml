@@ -9,7 +9,9 @@ title: MY//HOMELAB
 locale: fr-FR
 
 appearance:
-  theme: signature        # jaune | cyan | rose | signature | synthwave
+  theme: signature        # jaune | cyan | rose | signature | synthwave | perso (la couleur d'accent)
+  accent: '#e86bff'       # thème perso : sa couleur, assez claire pour se lire sur les cartes
+  second: ''              # thème perso : sa secondaire ; vide : tirée de l'accent
   background: retro       # oled | crt | neon | retro | custom (une image : voir wallpaper)
   wallpaper: ""           # fond custom : un fond livré (circuit, synthetic, mesh, city-bokeh, cybercity-bokeh)
                           # ou une image ajoutée depuis les réglages, rangée dans config/wallpapers/
@@ -195,9 +197,11 @@ providers:
 # Notifications : les alertes partent même sans page ouverte (une veille toutes les minutes). Une alerte
 # qui naît, s'aggrave ou se rétablit part une fois, plusieurs à la fois ensemble ; un redémarrage ne
 # renvoie pas celles déjà parties. min: warning (défaut) ou critical. Les secrets dans .env.
+# Par destination : remind: 6 renvoie toutes les 6 h une alerte qui dure ; quiet: 23-7 (heure du conteneur,
+# TZ) ne laisse passer que le critique pendant ces heures, le reste part à leur fin.
 # Réglages › API ET SERVICES envoie un essai à chaque destination.
 # notify:
-#   - { kind: discord, url: "${DISCORD_WEBHOOK}" }                     # webhook d'un salon Discord
+#   - { kind: discord, url: "${DISCORD_WEBHOOK}", remind: 6, quiet: 23-7 }   # webhook d'un salon Discord
 #   - { kind: telegram, token: "${TELEGRAM_TOKEN}", chat: "123456789", min: critical }
 #   - { kind: ntfy, url: https://ntfy.sh/mon-sujet, token: "${NTFY_TOKEN}" }   # token facultatif
 #   - { kind: gotify, url: https://gotify.example.org, token: "${GOTIFY_TOKEN}" }

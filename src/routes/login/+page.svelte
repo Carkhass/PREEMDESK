@@ -6,7 +6,7 @@
 	let { data } = $props();
 
 	const rootStyle = $derived(
-		`${themeVars(data.appearance.theme)};${cardVars(data.appearance)};--glow:${data.appearance.glowLevel / 100}`
+		`${themeVars(data.appearance)};${cardVars(data.appearance)};--glow:${data.appearance.glowLevel / 100}`
 	);
 
 	let password = $state('');

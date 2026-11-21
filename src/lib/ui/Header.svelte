@@ -562,6 +562,10 @@
 	/** @type {HTMLElement | undefined} */
 	let greetText = $state();
 	const GREET_HOLD_MS = 3500;
+	/** Sous ce rapport à la taille du titre, la phrase passe sur deux lignes… */
+	const TWO_LINES_BELOW = 0.7;
+	/** …à cette taille au plus : deux lignes tiennent dans la hauteur du titre et de sa version. */
+	const TWO_LINES_MAX = 0.8;
 	/** @param {number} hour @param {string} name */
 	const greetingWord = (hour, name) =>
 		hour < 5
@@ -574,7 +578,7 @@
 			greet = null;
 			return;
 		}
-		const word = greetingWord(new Date().getHours(), (greeting || 'choom').toUpperCase());
+		let word = greetingWord(new Date().getHours(), (greeting || 'choom').toUpperCase());
 		greet = { word, line: '> connexion établie' };
 		const moving = animations && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 		/** @type {ReturnType<typeof setTimeout>[]} */
@@ -583,15 +587,39 @@
 			timers.push(setTimeout(fn, ms));
 		greetWord = word;
 		let stop = () => {};
-		// Mesurée sur le mot final, avant que le décodage ne le brouille.
-		later(() => {
-			// Le reste de l'en-tête attend son départ : elle a toute la largeur, jusqu'au bord droit.
-			if (greetText && head) {
-				const room =
-					head.getBoundingClientRect().right - greetText.getBoundingClientRect().left - 16;
-				greetFit = Math.min(1, room / Math.max(1, greetText.scrollWidth));
-			}
+		/**
+		 * La taille qui tient jusqu'au bloc suivant sur sa ligne (les desks, d'ordinaire), sinon jusqu'au
+		 * bord : la phrase ne recouvre pas les boutons, présents dès que le plateau l'est.
+		 */
+		const fitNow = () => {
+			if (!greetText || !head) return 1;
+			const box = greetText.getBoundingClientRect();
+			const edge = [...head.querySelectorAll(':scope > .head-block:not(.identity)')]
+				.map((block) => block.getBoundingClientRect())
+				.filter((r) => r.left > box.left && r.top < box.bottom && r.bottom > box.top)
+				.reduce((min, r) => Math.min(min, r.left), head.getBoundingClientRect().right);
+			return Math.min(1, (edge - box.left - 16) / Math.max(1, greetText.scrollWidth));
+		};
+		const start = () => {
 			if (moving && decodeMs > 0) stop = decode(word, decodeMs, (value) => (greetWord = value));
+		};
+		// Mesurée sur la phrase finale, avant que le décodage ne la brouille.
+		later(() => {
+			const fit = fitNow();
+			// Trop serrée sur une ligne : « BONSOIR, » au-dessus du nom, en grand, à la place du titre et de
+			// sa ligne de version.
+			if (fit < TWO_LINES_BELOW && word.includes(', ')) {
+				word = word.replace(', ', ',\n');
+				greetWord = word;
+				greet = { word, line: '' };
+				later(() => {
+					greetFit = Math.min(TWO_LINES_MAX, fitNow());
+					start();
+				}, 0);
+				return;
+			}
+			greetFit = fit;
+			start();
 		}, 0);
 		const leave = () => {
 			if (moving && logoGlitch > 0 && logoBlock) {
@@ -658,7 +686,6 @@
 	class:arranging
 	class:edit-anywhere={editAnywhere}
 	class:low
-	class:hushed={!!greet}
 	class:waiting
 	bind:this={head}
 >
@@ -687,7 +714,7 @@
 					>
 						{greetWord}
 					</p>
-					<p class="version cw-label m-0 mt-1">{greet.line}</p>
+					{#if greet.line}<p class="version cw-label m-0 mt-1">{greet.line}</p>{/if}
 				</div>
 			{/if}
 			<div class="face logo-face" class:off={face !== 'logo' || !!greet} aria-hidden="true">
@@ -900,6 +927,8 @@
 	}
 	.greet-word {
 		font-size: calc(2.2rem * var(--fit, 1));
+		/* Deux lignes, quand la place manque : « BONSOIR, » au-dessus du nom. */
+		white-space: pre;
 	}
 	/* Sans animation, la salutation et le titre se relaient en fondu. */
 	.slot.fading .face {
@@ -1123,18 +1152,13 @@
 		pointer-events: none;
 	}
 
-	/* Pendant la salutation, et sur un écran large tant que le plateau n'est pas mesuré (« >_ JACK IN »),
-	   l'en-tête n'a que son logo ou sa salutation : desks, boutons, horloge et trait arrivent ensuite. */
+	/* Sur un écran large, tant que le plateau n'est pas mesuré (« >_ JACK IN »), l'en-tête n'a que son logo
+	   ou sa salutation : desks, boutons, horloge et trait arrivent avec le plateau. */
 	.head > .head-block:not(.identity),
 	.head::after {
 		transition:
 			opacity 0.4s ease-out,
 			visibility 0.4s;
-	}
-	.head.hushed > .head-block:not(.identity),
-	.head.hushed::after {
-		opacity: 0;
-		visibility: hidden;
 	}
 	@media (min-width: 1181px) {
 		.head.waiting > .head-block:not(.identity),

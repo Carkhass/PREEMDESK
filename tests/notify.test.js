@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { forDestination, isEmpty, notifyChanges, notifyRequest } from '#lib/notify/notify.js';
+import { isEmpty, notifyChanges, notifyRequest, planDestination } from '#lib/notify/notify.js';
 
 const MIN = 60_000;
 
@@ -45,19 +45,81 @@ test('notifications : une alerte part quand elle naît, s’aggrave ou se rétab
 });
 
 test('notifications : chaque destination ne reçoit que sa gravité', () => {
-	const batch = {
-		opened: [
-			{ id: 'a', title: 'A', severity: /** @type {const} */ ('warning') },
-			{ id: 'b', title: 'B', severity: /** @type {const} */ ('critical') }
-		],
-		resolved: [{ id: 'c', title: 'C', severity: /** @type {const} */ ('warning'), durationMs: 1 }]
-	};
+	const alerts = [
+		{ id: 'a', title: 'A', severity: 'warning' },
+		{ id: 'b', title: 'B', severity: 'critical' }
+	];
+	const step = notifyChanges({}, alerts, 0);
+	const plan = (/** @type {any} */ destination) =>
+		planDestination(
+			step,
+			step.next,
+			{},
+			destination,
+			{ sent: {}, held: [] },
+			{ now: 0, quiet: false }
+		);
 	assert.deepEqual(
-		forDestination(batch, 'critical').opened.map((a) => a.id),
+		plan({ kind: 'ntfy', min: 'critical' }).batch.opened.map((a) => a.id),
 		['b']
 	);
-	assert.equal(forDestination(batch, 'critical').resolved.length, 0);
-	assert.equal(forDestination(batch).opened.length, 2);
+	assert.equal(plan({ kind: 'ntfy' }).batch.opened.length, 2);
+});
+
+test('notifications : rappel d’une alerte qui dure, heures calmes et leur récapitulatif', () => {
+	const HOUR = 60 * MIN;
+	const disk = { id: 'disk', title: 'Disque plein', severity: 'warning' };
+	const pve = { id: 'pve', title: 'Proxmox injoignable', severity: 'critical' };
+	const destination = { kind: 'ntfy', remind: 6 };
+	/** @type {any} */
+	let known = {};
+	/** @type {any} */
+	let memo = { sent: {}, held: [] };
+	const pass = (/** @type {any[]} */ alerts, /** @type {number} */ now, quiet = false) => {
+		const { next, ...changes } = notifyChanges(known, alerts, now);
+		const plan = planDestination(changes, next, known, destination, memo, { now, quiet });
+		known = next;
+		memo = plan.memo;
+		return plan.batch;
+	};
+
+	// La nuit, le disque attend ; Proxmox, critique, part tout de suite.
+	const night = pass([disk, pve], 0, true);
+	assert.deepEqual(
+		night.opened.map((a) => a.id),
+		['pve']
+	);
+	// Proxmox revient pendant la nuit : critique, son retour part aussi.
+	assert.deepEqual(
+		pass([disk], 1 * HOUR, true).resolved.map((a) => a.id),
+		['pve']
+	);
+	// Fin des heures calmes : le disque part, avec sa durée.
+	const morning = pass([disk], 2 * HOUR);
+	assert.equal(morning.opened[0].id, 'disk');
+	assert.equal(morning.opened[0].ongoingMs, 2 * HOUR);
+	assert.equal(isEmpty(pass([disk], 3 * HOUR)), true);
+	// Six heures après son annonce, il est rappelé.
+	assert.equal(pass([disk], 8 * HOUR).opened[0].ongoingMs, 8 * HOUR);
+	assert.equal(isEmpty(pass([disk], 9 * HOUR)), true);
+	// Rétabli la nuit suivante : le retour attend le matin.
+	assert.equal(isEmpty(pass([], 20 * HOUR, true)), true);
+	assert.deepEqual(
+		pass([], 28 * HOUR).resolved.map((a) => a.id),
+		['disk']
+	);
+});
+
+test('notifications : une mémoire neuve ne renvoie pas les alertes déjà connues', () => {
+	const disk = { id: 'disk', title: 'Disque plein', severity: 'warning' };
+	const known = notifyChanges({}, [disk], 0).next;
+	const { next, ...changes } = notifyChanges(known, [disk], MIN);
+	const plan = planDestination(changes, next, known, { kind: 'ntfy' }, undefined, {
+		now: MIN,
+		quiet: false
+	});
+	assert.equal(isEmpty(plan.batch), true);
+	assert.ok('disk' in plan.memo.sent);
 });
 
 test('notifications : Discord en cartes colorées, dix au plus par message', () => {

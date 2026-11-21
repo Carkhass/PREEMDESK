@@ -22,10 +22,13 @@ import {
 	setEnvValues
 } from './sources-file.js';
 import { applyEdits } from './write.js';
+import { backupCurrent, readBackup } from './backups.server.js';
 
 export const CONFIG_PATH = resolve(process.env.PREEMDESK_CONFIG ?? 'config/preemdesk.yaml');
 /** Le dossier de la config : les notes et les fonds personnels vivent à côté d'elle. */
 export const CONFIG_DIR = dirname(CONFIG_PATH);
+/** Les styles de l'utilisateur, chargés après ceux de Preemdesk s'ils existent (`/custom.css`). */
+export const CUSTOM_CSS_PATH = join(CONFIG_DIR, 'custom.css');
 const ENV_PATH = resolve(process.env.PREEMDESK_ENV ?? '.env');
 /** Fonds personnels : à côté de la config, dans le même volume Docker, jamais dans `static/`. */
 export const WALLPAPER_DIR = resolve(
@@ -180,6 +183,8 @@ function startWatching() {
 	try {
 		follow(CONFIG_PATH);
 		follow(ENV_PATH);
+		// Un custom.css modifié change aussi la révision : la page se recharge, ses styles avec.
+		follow(CUSTOM_CSS_PATH);
 	} catch {
 		// Pas de dossier de config : les valeurs par défaut restent en service.
 	}
@@ -224,15 +229,20 @@ export function saveEdits(edits) {
 	const { errors } = parseConfigText(next, readEnv());
 	if (errors.length) return { errors, revision: getConfig().revision };
 
-	writeConfigFile(next);
+	writeConfigFile(next, Object.keys(edits).every((key) => key === 'appearance') ? 'appearance' : 'interface');
 	store.__preemdeskConfig = load(store.__preemdeskConfig);
 	return { errors: [], revision: store.__preemdeskConfig.revision };
 }
 
-/** @param {string} text */
-function writeConfigFile(text) {
+/**
+ * La version en place part d'abord en sauvegarde (`backups/`, et `.bak` pour la dernière).
+ * @param {string} text
+ * @param {string} cause
+ */
+function writeConfigFile(text, cause) {
 	const temporary = `${CONFIG_PATH}.tmp`;
 	store.__preemdeskOwnWriteAt = Date.now();
+	backupCurrent(cause, text);
 	copyFileSync(CONFIG_PATH, `${CONFIG_PATH}.bak`);
 	writeFileSync(temporary, text);
 	renameSync(temporary, CONFIG_PATH);
@@ -299,7 +309,7 @@ export function saveSource(id, values, kind = id) {
 	}
 	try {
 		if (Object.keys(plan.env).length) writeEnvFile(nextEnv.text);
-		if (plan.text !== text) writeConfigFile(plan.text);
+		if (plan.text !== text) writeConfigFile(plan.text, 'sources');
 	} catch {
 		return { errors: [{ field: 'env', message: 'écriture impossible sur le disque' }], revision };
 	}
@@ -312,7 +322,7 @@ export function saveSource(id, values, kind = id) {
  * @param {string} id
  */
 export function deleteSource(id) {
-	writeConfigFile(removeSource(configText(), id));
+	writeConfigFile(removeSource(configText(), id), 'sources');
 	store.__preemdeskConfig = load(store.__preemdeskConfig);
 	return { errors: [], revision: store.__preemdeskConfig.revision };
 }
@@ -341,7 +351,7 @@ export function saveServices(groups) {
 			revision
 		};
 	}
-	writeConfigFile(text);
+	writeConfigFile(text, 'services');
 	store.__preemdeskConfig = load(store.__preemdeskConfig);
 	return { errors: [], revision: store.__preemdeskConfig.revision };
 }
@@ -359,14 +369,22 @@ export function readRawConfig() {
 
 /**
  * Vérifie le texte de l'éditeur et, s'il est valide et sans danger pour `.env`, l'écrit.
+ * Restaurée d'une sauvegarde (`restoredFrom`), une référence `${…}` passe aussi si elle est à la même
+ * place dans cette sauvegarde : un fichier que Preemdesk a lui-même écrit et validé. Le reste de la
+ * garde tient : seul ce qui est refusé face aux deux versions l'est.
  * @param {string} text
- * @param {{ save: boolean }} options
+ * @param {{ save: boolean, restoredFrom?: string }} options
  * @returns {{ errors: import('./parse.js').ConfigError[], revision: number, saved: boolean }}
  */
-export function checkRawConfig(text, { save }) {
+export function checkRawConfig(text, { save, restoredFrom }) {
 	const revision = getConfig().revision;
 	const env = readEnv();
-	const guard = guardRawEdit(configText(), text, env);
+	const backup = restoredFrom ? readBackup(restoredFrom) : null;
+	const refusedByBackup =
+		backup === null ? null : new Set(guardRawEdit(backup, text, env).map(({ key }) => key));
+	const guard = guardRawEdit(configText(), text, env).filter(
+		({ key }) => !refusedByBackup || refusedByBackup.has(key)
+	);
 	const { errors } = parseConfigText(text, env);
 	// Les deux listes peuvent nommer la même ligne : la garde passe avant.
 	const seen = new Set(guard.map(({ key }) => key));
@@ -374,7 +392,7 @@ export function checkRawConfig(text, { save }) {
 		(a, b) => (a.line ?? Infinity) - (b.line ?? Infinity)
 	);
 	if (all.length || !save) return { errors: all, revision, saved: false };
-	writeConfigFile(text);
+	writeConfigFile(text, restoredFrom ? 'restore' : 'yaml');
 	store.__preemdeskConfig = load(store.__preemdeskConfig);
 	return { errors: [], revision: store.__preemdeskConfig.revision, saved: true };
 }

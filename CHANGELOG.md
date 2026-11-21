@@ -15,6 +15,10 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 - Salutation au chargement, à la place du titre (`greeting`, `greetingName`) ; en kiosque, les cartes perdent leurs
   commandes ; l'activité de Tautulli n'est plus relue pour chaque affiche.
 - Aucun menu ne sort plus de l'écran : sous son bouton, au-dessus près du bas, réduit s'il ne tient nulle part.
+- Notifications : rappel d'une alerte qui dure (`remind`) et heures calmes (`quiet`), par destination.
+- Sauvegardes du YAML dans `config/backups/` (20 dernières, une par jour sur 14 jours, et des versions nommées) ;
+  RÉGLAGES › YAML les restaure dans l'éditeur ou les télécharge.
+- Thème perso (`theme: perso`, `accent`, `second`), refusé trop sombre ; `config/custom.css` chargé après les styles.
 
 ## 0.2.0 — 17 novembre 2026
 

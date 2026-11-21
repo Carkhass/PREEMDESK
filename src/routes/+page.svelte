@@ -1954,7 +1954,7 @@
 	}
 
 	const rootStyle = $derived(
-		`${themeVars(appearance.theme)};${cardVars(appearance)};${paceVars(appearance)};--glow:${appearance.glowLevel / 100};--gap:${GAP_REM}rem`
+		`${themeVars(appearance)};${cardVars(appearance)};${paceVars(appearance)};--glow:${appearance.glowLevel / 100};--gap:${GAP_REM}rem`
 	);
 	const sheetStyle = $derived(
 		table ? `--sheet-x:${table.x}px;--sheet-y:${table.y}px;--sheet-scale:${table.scale}` : ''
@@ -2110,6 +2110,8 @@
 	<div class="sheet" bind:this={sheet} style={sheetStyle}>
 		<Background
 			theme={appearance.theme}
+			accent={appearance.accent}
+			second={appearance.second}
 			background={appearance.background}
 			wallpaper={appearance.wallpaper}
 			scanlines={appearance.scanlines}

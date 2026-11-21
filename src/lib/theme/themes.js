@@ -9,6 +9,9 @@
  * @property {{ sun: [string, string, string], sky1: string, sky2: string, grid: string }} retro
  */
 
+import { isReadableColor, oklabDistance } from './color.js';
+import { mix } from './retro-scene.js';
+
 /** @type {Record<string, Theme>} */
 export const THEMES = {
 	jaune: {
@@ -75,6 +78,52 @@ export const THEMES = {
 	}
 };
 
+/** Le thème fait d'une couleur choisie (`accent`, et `second` au besoin). */
+export const CUSTOM_THEME = 'perso';
+/** Les couleurs de la maison, d'où se tirent la secondaire et les couleurs de données d'un thème perso. */
+const PALETTE = ['#3ad6e0', '#fcee0a', '#ff55a8', '#9a6cff', '#b28dff', '#ff6ec7', '#30c0b7'];
+
+/**
+ * Un thème tiré d'une couleur : la secondaire (si elle n'est pas donnée) et les couleurs de données sont
+ * celles de la palette qui s'en distinguent le plus ; le fond rétro se teinte de l'accent.
+ * @param {string} accent
+ * @param {string} [second]
+ * @returns {Theme}
+ */
+export function customTheme(accent, second = '') {
+	const gap = (/** @type {string} */ color, /** @type {string[]} */ from) =>
+		Math.min(...from.map((other) => oklabDistance(color, other)));
+	const far = (/** @type {string[]} */ from) =>
+		[...PALETTE].sort((a, b) => gap(b, from) - gap(a, from));
+	const sec = isReadableColor(second) ? second : far([accent])[0];
+	const [third, fourth] = far([accent, sec]);
+	return {
+		acc: accent,
+		sec,
+		// Comme signature et synthwave : l'accent fond vers la secondaire.
+		stops: [accent, mix(accent, sec, 0.5), sec],
+		data: [third, fourth],
+		retro: {
+			sun: [accent, mix(accent, '#ff2a8a', 0.5), '#ff2a8a'],
+			sky1: mix(accent, '#000000', 0.85),
+			sky2: mix(accent, '#2a0a3d', 0.55),
+			grid: sec
+		}
+	};
+}
+
+/**
+ * Le thème de l'apparence : un des cinq, ou le thème perso (signature si son accent ne se lit pas).
+ * @param {{ theme: string, accent?: string, second?: string }} appearance
+ * @returns {Theme}
+ */
+export function themeOf({ theme, accent = '', second = '' }) {
+	if (theme === CUSTOM_THEME) {
+		return isReadableColor(accent) ? customTheme(accent, second) : THEMES.signature;
+	}
+	return THEMES[theme] ?? THEMES.signature;
+}
+
 /**
  * Remplissage de l'accent : dégradé si le thème en a un, sinon couleur unie.
  * @param {Theme} theme
@@ -97,10 +146,10 @@ export function neonStops(theme) {
 
 /**
  * Variables CSS du thème, posées sur la racine de la page.
- * @param {string} name
+ * @param {{ theme: string, accent?: string, second?: string }} appearance
  */
-export function themeVars(name) {
-	const theme = THEMES[name] ?? THEMES.signature;
+export function themeVars(appearance) {
+	const theme = themeOf(appearance);
 	const [third, fourth] = theme.data;
 	// Le badge du logo : le dégradé de l'accent, et la couleur qui tranche pour son contour décalé.
 	const [a, b, c] = theme.stops ?? [theme.acc, theme.acc, theme.acc];

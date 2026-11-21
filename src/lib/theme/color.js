@@ -5,6 +5,48 @@ const linear = (channel) =>
 /** @param {string} hex `#rrggbb` */
 const linearRgb = (hex) => [1, 3, 5].map((i) => linear(parseInt(hex.slice(i, i + 2), 16) / 255));
 
+/** Le contraste d'un texte lisible (WCAG AA) : celui des cinq thèmes, et le seuil d'un accent choisi. */
+export const READABLE_CONTRAST = 4.5;
+export const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+export const DARK_COLOR_MESSAGE =
+	'Couleur trop sombre : textes et étiquettes seraient difficiles à lire sur les cartes. Choisis une teinte plus claire.';
+
+/** Une couleur `#rrggbb` assez claire pour un texte sur les cartes. @param {string} hex */
+export const isReadableColor = (hex) =>
+	HEX_COLOR.test(hex) && contrastOnBlack(hex) >= READABLE_CONTRAST;
+
+/**
+ * Une couleur HSL en `#rrggbb`.
+ * @param {number} h De 0 à 360.
+ * @param {number} s De 0 à 100.
+ * @param {number} l De 0 à 100.
+ */
+export function hslHex(h, s, l) {
+	const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
+	const channel = (/** @type {number} */ n) => {
+		const k = (n + h / 30) % 12;
+		const value = l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+		return Math.round(value * 255)
+			.toString(16)
+			.padStart(2, '0');
+	};
+	return `#${channel(0)}${channel(8)}${channel(4)}`;
+}
+
+/**
+ * Les couleurs proposées pour le thème perso : le tour des teintes, de la plus vive à la plus pâle,
+ * sans aucune qui serait trop sombre sur les cartes. Une rangée par clarté.
+ * @returns {string[][]}
+ */
+export function readablePalette() {
+	const hues = Array.from({ length: 18 }, (_, i) => i * 20);
+	return [
+		[100, 62],
+		[90, 74],
+		[80, 86]
+	].map(([s, l]) => hues.map((h) => hslHex(h, s, l)).filter(isReadableColor));
+}
+
 /**
  * Rapport de contraste WCAG avec un fond noir.
  * @param {string} hex

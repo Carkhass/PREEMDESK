@@ -15,7 +15,8 @@ const MAX_BODY_BYTES = MAX_RAW_BYTES * 2;
 const RawEditSchema = v.strictObject({
 	revision: v.number(),
 	text: v.pipe(v.string(), v.maxLength(MAX_RAW_BYTES)),
-	save: v.boolean()
+	save: v.boolean(),
+	restoredFrom: v.optional(v.pipe(v.string(), v.maxLength(300)))
 });
 
 /** Le fichier de config, pour l'éditeur. Une session est exigée, et rien ne se met en cache. */
@@ -39,11 +40,11 @@ export async function POST({ request, url, cookies }) {
 	}
 	const parsed = v.safeParse(RawEditSchema, input);
 	if (!parsed.success) error(400, 'Modification invalide');
-	const { revision, text, save } = parsed.output;
+	const { revision, text, save, restoredFrom } = parsed.output;
 	if (save && revision !== getConfig().revision) {
 		error(409, "La configuration a changé depuis son ouverture dans l'éditeur");
 	}
-	const result = checkRawConfig(text, { save });
+	const result = checkRawConfig(text, { save, restoredFrom });
 	return json(
 		{ ok: !result.errors.length, ...result },
 		{ status: save && result.errors.length ? 422 : 200 }

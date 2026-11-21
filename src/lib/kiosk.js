@@ -20,17 +20,28 @@ function minutesOf(text) {
 }
 
 /**
+ * Une plage d'heures, `23-7` ou `23:30-6:45`, qui peut passer minuit ; null si elle ne se lit pas.
+ * @param {string | null | undefined} text
+ * @returns {{ from: number, to: number } | null}
+ */
+export function hoursRange(text) {
+	const [from, to] = String(text ?? '')
+		.split('-')
+		.map(minutesOf);
+	return from != null && to != null && from !== to ? { from, to } : null;
+}
+
+/**
  * @param {URLSearchParams} params
  * @returns {{ rotate: number, shift: boolean, sleep: { from: number, to: number } | null }}
  */
 export function kioskOptions(params) {
 	const seconds = Number(params.get('rotate'));
-	const [from, to] = (params.get('sleep') ?? '').split('-').map(minutesOf);
 	return {
 		rotate:
 			Number.isFinite(seconds) && seconds > 0 ? Math.max(MIN_ROTATE_S, Math.round(seconds)) : 0,
 		shift: params.get('shift') === '1',
-		sleep: from != null && to != null && from !== to ? { from, to } : null
+		sleep: hoursRange(params.get('sleep'))
 	};
 }
 

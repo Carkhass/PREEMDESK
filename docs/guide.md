@@ -37,7 +37,18 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   maison, outils), par ordre alphabétique, avec une ligne de description sous chaque nom. Le champ du haut filtre en
   tapant, par nom, description ou rubrique, sans se soucier des accents.
 - **Notifications.** Les alertes partent vers Discord, Telegram, ntfy, Gotify ou un webhook, même sans page ouverte ;
-  RÉGLAGES › API ET SERVICES envoie un essai (voir [Notifications](#notifications)).
+  RÉGLAGES › API ET SERVICES envoie un essai (voir [Notifications](#notifications)). Par destination, `remind: 6`
+  rappelle toutes les 6 h une alerte qui dure, et `quiet: 23-7` ne laisse passer la nuit que le critique : le reste
+  part au réveil, d'un seul message.
+- **Sauvegardes du YAML.** Avant chaque écriture, la version en place est gardée dans `config/backups/` : les 20
+  dernières, plus une par jour sur 14 jours. RÉGLAGES › YAML les liste : RESTAURER charge une version dans l'éditeur
+  (rien ne s'écrit avant ENREGISTRER), TÉLÉCHARGER l'enregistre sur ton appareil, et SAUVEGARDER garde la version en
+  place sous un nom (« avant refonte du desk Réseau »), jusqu'à ce que tu la supprimes. `.env` n'est jamais sauvegardé.
+- **Thème perso.** Affichage › Thème › perso : ta couleur d'accent, et sa secondaire si tu veux la choisir (sinon,
+  celle de la maison qui s'en distingue le plus). Une couleur trop sombre pour se lire sur les cartes est refusée.
+- **Tes propres styles.** Un fichier `config/custom.css` (dans `/data` en Docker) est chargé après ceux de Preemdesk,
+  et rechargé à chaud quand il change. Les variables utiles : `--acc` et `--sec` (couleurs du thème), `--font-display`
+  et `--font-mono` (polices), `--color-label` (gris des libellés).
 - **Accès à la page.** Un mot de passe pour toute la page, l'en-tête d'un proxy d'authentification (Cloudflare Access,
   Authelia), ou les deux ; l'extérieur seulement, ou tout le monde (voir [Accès à la page](#accès-à-la-page)). Après
   la connexion, on revient sur la page demandée, desk compris.
@@ -270,7 +281,10 @@ notify:
 | `gotify` | `url` : le serveur ; `token` : celui de l'application. |
 | `webhook` | `url` : un POST JSON (`opened`, `resolved`, `text`), pour n8n ou Home Assistant. |
 
-`min: critical` ne garde que les alertes critiques (par défaut : toutes). Les adresses de webhook et les jetons sont
+`min: critical` ne garde que les alertes critiques (par défaut : toutes). `remind: 6` renvoie toutes les 6 heures une
+alerte qui dure, avec sa durée (« en cours depuis 12 h ») ; une alerte en sourdine n'est jamais rappelée.
+`quiet: 23-7` (ou `22:30-6:45`, à l'heure du conteneur : `TZ`) pose des heures calmes : seul le critique part ; à leur
+fin, un seul message dit ce qui dure encore et ce qui s'est rétabli entre-temps. Les adresses de webhook et les jetons sont
 des secrets : dans `.env`, référencés par `${…}`, chacun dans une variable propre aux notifications (l'éditeur YAML
 refuse d'y envoyer la clé d'une source ou un mot de passe de Preemdesk). RÉGLAGES › API ET SERVICES liste les destinations, sans leur adresse,
 avec un bouton ENVOYER UN ESSAI ; le journal (TERMINAL) note chaque envoi et chaque échec. Les messages passent par le

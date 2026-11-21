@@ -30,7 +30,7 @@
 		{ type: 'node', label: 'node (battement, niveau)', options: { cpu: 'beat', ram: 'level' } }
 	];
 
-	const style = `${themeVars(DEFAULTS.theme)};${cardVars(DEFAULTS)};${paceVars(DEFAULTS)};--glow:${DEFAULTS.glowLevel / 100};--gap:${GAP_REM}rem`;
+	const style = `${themeVars(DEFAULTS)};${cardVars(DEFAULTS)};${paceVars(DEFAULTS)};--glow:${DEFAULTS.glowLevel / 100};--gap:${GAP_REM}rem`;
 
 	/** @type {{ type: string, options: any, w: number, h: number } | null} */
 	let shown = $state(null);

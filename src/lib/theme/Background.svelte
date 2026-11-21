@@ -1,13 +1,13 @@
 <script>
 	import { drawRetroScene } from './retro-scene.js';
 	import SceneCanvas from './SceneCanvas.svelte';
-	import { THEMES, neonStops } from './themes.js';
+	import { neonStops, themeOf } from './themes.js';
 	import { isWallpaperChoice, wallpaperUrl } from './wallpaper.js';
 
-	/** @type {{ theme: string, background: string, wallpaper?: string, scanlines: number }} */
-	let { theme, background, wallpaper = '', scanlines } = $props();
+	/** @type {{ theme: string, accent?: string, second?: string, background: string, wallpaper?: string, scanlines: number }} */
+	let { theme, accent = '', second = '', background, wallpaper = '', scanlines } = $props();
 
-	const t = $derived(THEMES[theme] ?? THEMES.signature);
+	const t = $derived(themeOf({ theme, accent, second }));
 	const stops = $derived(neonStops(t));
 	const palette = $derived({ ...t.retro, acc: t.acc, sec: t.sec });
 

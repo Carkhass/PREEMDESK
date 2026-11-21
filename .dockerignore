@@ -23,3 +23,5 @@ notes.md.bak
 build/
 node_modules/
 tests/
+config/backups/
+config/custom.css

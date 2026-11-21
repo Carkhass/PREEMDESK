@@ -1,7 +1,14 @@
 <script>
 	import { LIGHT_FORCED } from '#lib/theme/appearance.js';
 	import { applyAppearance } from '#lib/theme/apply.js';
-	import { accentFill, THEMES } from '#lib/theme/themes.js';
+	import { accentFill, CUSTOM_THEME, THEMES, themeOf } from '#lib/theme/themes.js';
+	import {
+		DARK_COLOR_MESSAGE,
+		HEX_COLOR,
+		isReadableColor,
+		readablePalette
+	} from '#lib/theme/color.js';
+
 	import WallpaperPicker from './WallpaperPicker.svelte';
 
 	/**
@@ -260,6 +267,32 @@
 		applyAppearance(appearance, key, value);
 	}
 
+	/**
+	 * Le thème perso se choisit dans une palette de teintes toutes lisibles sur les cartes : rien de trop
+	 * sombre n'y figure. Le champ `#rrggbb` prend une couleur exacte, et dit dès la frappe si elle l'est.
+	 */
+	const PALETTE = readablePalette();
+	const COLOR_KEYS = /** @type {const} */ (['accent', 'second']);
+	/** La couleur que la palette règle : l'accent, ou la secondaire. */
+	let colorTarget = $state(/** @type {'accent' | 'second'} */ ('accent'));
+	let hexDraft = $state('');
+	const colorOf = (/** @type {'accent' | 'second'} */ key) =>
+		key === 'accent' ? appearance.accent : appearance.second || themeOf(appearance).sec;
+	const hexProblem = $derived(
+		HEX_COLOR.test(hexDraft) && !isReadableColor(hexDraft) ? DARK_COLOR_MESSAGE : ''
+	);
+	/** @param {'accent' | 'second'} key */
+	function target(key) {
+		colorTarget = key;
+		hexDraft = colorOf(key);
+	}
+	/** @param {string} value */
+	function pickColor(value) {
+		if (!isReadableColor(value)) return;
+		hexDraft = value;
+		update(colorTarget, value);
+	}
+
 	/** Ouvert au moins une fois : ce qu'il charge attend jusque-là. */
 	let opened = $state(false);
 	/** @type {HTMLElement | undefined} */
@@ -382,7 +415,85 @@
 											<span class="theme-name font-mono">{name}</span>
 										</label>
 									{/each}
+									<label class="theme">
+										<input
+											class="sr-only"
+											type="radio"
+											name={item.key}
+											value={CUSTOM_THEME}
+											checked={read(item.key) === CUSTOM_THEME}
+											onchange={() => update(item.key, CUSTOM_THEME)}
+										/>
+										<span
+											class="swatch"
+											style="background:{accentFill(
+												themeOf({ ...appearance, theme: CUSTOM_THEME })
+											)}"
+										></span>
+										<span class="theme-name font-mono">{CUSTOM_THEME}</span>
+									</label>
 								</div>
+								{#if read(item.key) === CUSTOM_THEME}
+									<!-- Le thème perso : l'accent, et la secondaire si on veut la choisir. -->
+									<div class="custom-colors">
+										{#each COLOR_KEYS as key (key)}
+											<button
+												type="button"
+												class="color-target font-mono"
+												aria-pressed={colorTarget === key}
+												onclick={() => target(key)}
+											>
+												<span class="chip" style="background:{colorOf(key)}"></span>
+												{key === 'accent'
+													? 'accent'
+													: appearance.second
+														? 'secondaire'
+														: 'secondaire : auto'}
+											</button>
+										{/each}
+										{#if appearance.second}
+											<button
+												type="button"
+												class="auto font-mono"
+												onclick={() => update('second', '')}>AUTO</button
+											>
+										{/if}
+									</div>
+									<div
+										class="palette"
+										role="group"
+										aria-label={colorTarget === 'accent'
+											? "Couleur d'accent"
+											: 'Couleur secondaire'}
+									>
+										{#each PALETTE as row, r (r)}
+											<div class="palette-row">
+												{#each row as color (color)}
+													<button
+														type="button"
+														class="dot"
+														class:on={colorOf(colorTarget) === color}
+														style="background:{color}"
+														title={color}
+														aria-label={color}
+														onclick={() => pickColor(color)}
+													></button>
+												{/each}
+											</div>
+										{/each}
+									</div>
+									<label class="hex font-mono">
+										<span>#rrggbb</span>
+										<input
+											value={hexDraft || colorOf(colorTarget)}
+											maxlength="7"
+											spellcheck="false"
+											oninput={(e) => (hexDraft = e.currentTarget.value.trim())}
+											onchange={(e) => pickColor(e.currentTarget.value.trim())}
+										/>
+									</label>
+									{#if hexProblem}<p class="color-problem" role="alert">{hexProblem}</p>{/if}
+								{/if}
 							</fieldset>
 						{:else if item.kind === 'wallpapers'}
 							<!-- Les vignettes ne se chargent qu'à la première ouverture du panneau, pas avec la page. -->
@@ -514,7 +625,7 @@
 	}
 	.themes {
 		display: grid;
-		grid-template-columns: repeat(5, minmax(0, 1fr));
+		grid-template-columns: repeat(6, minmax(0, 1fr));
 		gap: 0.4rem;
 	}
 	.theme {
@@ -551,6 +662,90 @@
 	.theme input:focus-visible ~ .swatch {
 		outline: 2px solid var(--sec);
 	}
+	.custom-colors {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem 1rem;
+		margin-top: 0.6rem;
+	}
+	.color-target {
+		display: flex;
+		align-items: center;
+		gap: 0.45rem;
+		min-height: var(--control);
+		padding: 0 0.5rem;
+		border: 1px solid transparent;
+		color: var(--color-ink);
+		font-size: 0.72rem;
+	}
+	.color-target[aria-pressed='true'] {
+		border-color: var(--color-line);
+		color: #fff;
+	}
+	.chip {
+		width: 1.6rem;
+		height: 1rem;
+	}
+	.palette {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		margin-top: 0.5rem;
+	}
+	/* Neuf par ligne : les teintes restent alignées d'une clarté à l'autre, quelle que soit la largeur. */
+	.palette-row {
+		display: grid;
+		grid-template-columns: repeat(9, minmax(0, 1.6rem));
+		gap: 0.25rem;
+	}
+	.dot {
+		aspect-ratio: 1;
+		outline: 1px solid transparent;
+		outline-offset: 1px;
+	}
+	.dot:hover,
+	.dot:focus-visible {
+		outline-color: var(--color-label);
+	}
+	.dot.on {
+		outline: 2px solid #fff;
+	}
+	.hex {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin-top: 0.5rem;
+		color: var(--color-label);
+		font-size: 0.7rem;
+	}
+	.hex input {
+		width: 6.5rem;
+		min-height: var(--control);
+		padding: 0 0.4rem;
+		border: 1px solid var(--color-line);
+		background: #000;
+		color: var(--color-bright);
+		font-size: 0.75rem;
+	}
+	@media (pointer: coarse) {
+		.palette-row {
+			grid-template-columns: repeat(9, minmax(0, 2.2rem));
+		}
+	}
+	.auto {
+		min-height: var(--control);
+		padding: 0 0.6rem;
+		background: rgb(255 255 255 / 0.13);
+		color: var(--color-bright);
+		font-size: 0.66rem;
+	}
+	.color-problem {
+		margin: 0.4rem 0 0;
+		color: var(--color-warn);
+		font-size: 0.8rem;
+	}
+
 	/* Le curseur d'une coche, à côté d'elle : il apparaît sans décaler le reste du panneau. */
 	.level {
 		display: flex;

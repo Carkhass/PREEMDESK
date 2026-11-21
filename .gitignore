@@ -25,3 +25,6 @@ config/home/
 # Les sourdines d'alertes en cours (carte Alertes), propres à chaque installation.
 config/mute.json
 .vscode/
+# Les sauvegardes du YAML et les styles de chacun.
+config/backups/
+config/custom.css

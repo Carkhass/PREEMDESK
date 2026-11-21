@@ -369,8 +369,9 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   ce qui naît, s'aggrave ou se rétablit (`notifyChanges`) : Discord, Telegram, ntfy, Gotify, webhook (`notifyRequest`,
   pur et testé). Données factices ou relevé tombé : rien ne part. Mémoire dans `notify-state.json`. `notify:` dans le
   YAML, `min` par destination ; essai depuis `/settings` (`/api/settings/notify`). Une alerte en sourdine se tait, même
-  rétablie ; née pendant la sourdine, elle part si elle dure après (fait). À venir sur cette veille : rappel d'une alerte
-  qui dure, heures calmes, destinations ajoutées depuis l'interface.
+  rétablie ; née pendant la sourdine, elle part si elle dure après (fait). Rappel (`remind`, en heures) et heures calmes
+  (`quiet: 23-7`, seul le critique passe, le reste part à leur fin) par destination, faits (`planDestination`, mémoire
+  par destination dans `notify-state.json`, l'adresse en empreinte). À venir : destinations ajoutées depuis l'interface.
 - **Avant P5** — Audit de rapidité et de consommation (CPU, mémoire, réseau), desktop et mobile,
   y compris sur petite machine (type Raspberry Pi), serveur comme navigateur. Mode léger
   dans les réglages (`lightMode`), qui retire ce qui consomme le plus (fonds animés, halos, glitchs) : le mouvement s'arrête,
@@ -454,9 +455,10 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
 - **Page d'accueil du navigateur** — Faits : carte LIENS, météo, recherche web dans le champ de l'en-tête
   (`webSearch`, « ?mots » pour forcer), application installable (manifeste et icônes dans `static/`). Salutation au chargement, à la place du titre (`greeting`, `greetingName`), faite.
 - **Confort** — Import depuis Homepage (`services.yaml`, `widgets.yaml`) ; schéma JSON du YAML tiré du schéma valibot,
-  pour VS Code (fait : `/preemdesk.schema.json`, descriptions de key-docs) ; sauvegarde et restauration de la config, plusieurs générations de `.bak` ; historique des alertes et de
+  pour VS Code (fait : `/preemdesk.schema.json`, descriptions de key-docs) ; sauvegarde et restauration de la config (fait : `config/backups/`, 20 dernières et une par jour sur 14 jours, versions
+  nommées, RESTAURER dans l'éditeur, TÉLÉCHARGER ; `backups.js`) ; historique des alertes et de
   la disponibilité, périodes de maintenance planifiées ; `/api/health` et `/metrics` Prometheus (faits) ; thème
-  personnalisé (accent dans le YAML, CSS utilisateur, fort contraste).
+  personnalisé (fait : `theme: perso`, `accent`, `second`, refusé sous 4,5:1 ; `config/custom.css` ; reste : fort contraste).
 - **Actions** — Démarrer ou arrêter un conteneur, Wake-on-LAN : désactivées par défaut et derrière un mot de passe, car
   elles demandent des jetons en écriture, contre la règle des jetons en lecture seule.
 - **Terminal facultatif** — Fait : `PREEMDESK_TERMINAL=off` le retire (ni LOCKED, ni WebSocket). Une image sans

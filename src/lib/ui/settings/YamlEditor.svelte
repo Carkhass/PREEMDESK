@@ -2,6 +2,7 @@
 	import { onMount, untrack } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import Panel from '#lib/ui/Panel.svelte';
+	import YamlBackups from './YamlBackups.svelte';
 
 	/**
 	 * Le fichier de config en entier, pour qui préfère le YAML aux fiches. Chaque frappe est vérifiée
@@ -32,7 +33,9 @@
 	let saving = $state(false);
 	let conflict = $state(false);
 	let notice = $state('');
-	let revision = 0;
+	let revision = $state(0);
+	/** La sauvegarde chargée par RESTAURER, jusqu'à l'enregistrement : le serveur s'y fie pour ses références. */
+	let restoredFrom = $state(/** @type {string | null} */ (null));
 	let original = '';
 	/** @type {ReturnType<typeof setTimeout> | undefined} */
 	let timer;
@@ -62,7 +65,12 @@
 		const response = await fetch('/api/settings/yaml', {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ revision, text: sent, save })
+			body: JSON.stringify({
+				revision,
+				text: sent,
+				save,
+				...(restoredFrom ? { restoredFrom } : {})
+			})
 		}).catch(() => null);
 		const result = await response?.json().catch(() => null);
 		return { status: response?.status ?? 0, result, sent };
@@ -98,9 +106,10 @@
 		} else if (result?.saved) {
 			original = sent;
 			revision = result.revision;
+			restoredFrom = null;
 			dirty = sent !== text();
 			mark([]);
-			notice = "Enregistré. L'ancienne version reste à côté, en .bak.";
+			notice = "Enregistré. L'ancienne version est dans les sauvegardes, plus bas.";
 			await invalidateAll();
 		} else if (result?.errors) {
 			mark(result.errors);
@@ -138,9 +147,25 @@
 	/** Revient au fichier enregistré, en une étape que Ctrl+Z peut défaire. */
 	function revert() {
 		if (!view) return;
+		restoredFrom = null;
 		view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: original } });
 		notice = '';
 		view.focus();
+	}
+
+	/**
+	 * Charge une sauvegarde dans l'éditeur, en une étape que Ctrl+Z peut défaire : rien ne s'écrit avant
+	 * ENREGISTRER, avec les vérifications habituelles.
+	 * @param {string} file
+	 * @param {string} content
+	 * @param {string} label
+	 */
+	function restore(file, content, label) {
+		if (!view || phase !== 'ready') return;
+		view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: content } });
+		restoredFrom = file;
+		notice = `Version « ${label} » chargée : relis-la, puis ENREGISTRER. Ctrl+Z revient en arrière.`;
+		host.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 	}
 
 	/** @param {number | null} line */
@@ -339,6 +364,10 @@
 			</div>
 		</Panel>
 	</div>
+
+	{#if phase === 'ready'}
+		<YamlBackups revision={pageRevision + revision} onrestore={restore} />
+	{/if}
 </div>
 
 <style>

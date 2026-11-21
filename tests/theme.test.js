@@ -123,14 +123,14 @@ test('les thèmes exposent leurs variables', () => {
 	assert.equal(Object.keys(THEMES).length, 5);
 	assert.equal(accentFill(THEMES.jaune), '#fcee0a');
 	assert.match(accentFill(THEMES.signature), /linear-gradient/);
-	assert.match(themeVars('inconnu'), /--acc:#9a6cff/);
+	assert.match(themeVars({ theme: 'inconnu' }), /--acc:#9a6cff/);
 	// Le badge : un thème sans dégradé garde son accent partout, et sa seconde couleur pour le contour.
 	assert.match(
-		themeVars('jaune'),
+		themeVars({ theme: 'jaune' }),
 		/--brand-a:#fcee0a;--brand-b:#fcee0a;--brand-c:#fcee0a;--brand-edge:#3ad6e0/
 	);
 	assert.match(
-		themeVars('signature'),
+		themeVars({ theme: 'signature' }),
 		/--brand-a:#3ad6e0;--brand-b:#9a6cff;--brand-c:#ff55a8;--brand-edge:#ff55a8/
 	);
 });
@@ -497,4 +497,34 @@ test('une vignette de fond est une petite image fixe', async () => {
 	assert.equal(wallpaperThumb('circuit'), '/wallpapers/thumbs/circuit.webp');
 	assert.equal(wallpaperThumb('nuit.jpg', true), '/api/wallpapers/nuit.jpg/thumb');
 	assert.equal(wallpaperThumb('nuit.jpg'), '/api/wallpapers/nuit.jpg');
+});
+
+test('thème perso : une couleur claire donne un thème, une sombre est refusée', async () => {
+	const { themeOf, customTheme } = await import('#lib/theme/themes.js');
+	const { isReadableColor, contrastOnBlack } = await import('#lib/theme/color.js');
+	const { parseConfigText } = await import('#lib/config/parse.js');
+	const orange = themeOf({ theme: 'perso', accent: '#e86bff' });
+	assert.equal(orange.acc, '#e86bff');
+	// Secondaire et données : des couleurs de la palette, lisibles et distinctes de l'accent.
+	for (const color of [orange.sec, ...orange.data]) assert.ok(contrastOnBlack(color) >= 4.5);
+	assert.notEqual(orange.sec, orange.acc);
+	assert.equal(customTheme('#e86bff', '#3ad6e0').sec, '#3ad6e0');
+	// Trop sombre : le thème perso retombe sur signature, et le YAML le refuse en clair.
+	assert.equal(isReadableColor('#202060'), false);
+	assert.equal(themeOf({ theme: 'perso', accent: '#202060' }).acc, '#9a6cff');
+	const { errors } = parseConfigText('appearance:\n  theme: perso\n  accent: "#202060"\n', {});
+	assert.match(errors.map((e) => e.message).join(' '), /trop sombre/);
+	const light = parseConfigText('appearance:\n  accent: "#e86bff"\n', {}).errors;
+	assert.equal(light.filter((error) => error.key.startsWith('appearance')).length, 0);
+});
+
+test('thème perso : la palette ne propose que des couleurs lisibles, sur tout le tour des teintes', async () => {
+	const { readablePalette, isReadableColor, hslHex } = await import('#lib/theme/color.js');
+	assert.equal(hslHex(0, 100, 50), '#ff0000');
+	assert.equal(hslHex(240, 100, 50), '#0000ff');
+	const palette = readablePalette();
+	const all = palette.flat();
+	assert.ok(all.length >= 45);
+	assert.ok(all.every(isReadableColor));
+	assert.equal(new Set(all).size, all.length);
 });

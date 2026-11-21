@@ -1421,3 +1421,35 @@ test('schéma JSON du YAML : tiré du schéma, décrit par key-docs, sources au 
 	assert.ok(accepts('https://exemple.test/hook'));
 	assert.ok(!accepts('discord.com/hook'));
 });
+
+test('sauvegardes du YAML : nom lisible, 20 dernières plus une par jour sur 14 jours, les nommées gardées', async () => {
+	const { backupFileName, parseBackupName, backupsToPrune, KEEP_RECENT } =
+		await import('#lib/config/backups.js');
+	const at = Date.UTC(2026, 10, 21, 14, 30, 5, 123);
+	const named = backupFileName(at, 'named', { name: 'Avant refonte : desk Réseau' });
+	assert.deepEqual(parseBackupName(named), {
+		file: named,
+		at,
+		kind: 'named',
+		name: 'Avant refonte : desk Réseau'
+	});
+	assert.equal(parseBackupName('../preemdesk.yaml'), null);
+	assert.equal(parseBackupName('notes.md'), null);
+
+	const DAY = 86_400_000;
+	const now = Date.UTC(2026, 10, 21, 12);
+	// Trente écritures aujourd'hui, une par jour sur les vingt jours d'avant.
+	const today = Array.from({ length: 30 }, (_, i) => now - i * 60_000);
+	const older = Array.from({ length: 20 }, (_, i) => now - (i + 1) * DAY);
+	const backups = [...today, ...older].map(
+		(time) =>
+			/** @type {any} */ (parseBackupName(backupFileName(time, 'auto', { cause: 'interface' })))
+	);
+	backups.push(parseBackupName(backupFileName(now - 300 * DAY, 'named', { name: 'vieille' })));
+	const gone = new Set(backupsToPrune(backups, now));
+	const kept = backups.filter((b) => !gone.has(b.file));
+	// Les 20 plus récentes (toutes d'aujourd'hui), puis une par jour sur 14 jours, et la nommée.
+	assert.equal(kept.filter((b) => b.kind === 'auto').length, KEEP_RECENT + 14);
+	assert.ok(kept.some((b) => b.kind === 'named'));
+	assert.ok(!kept.some((b) => b.kind === 'auto' && now - b.at > 14 * DAY));
+});

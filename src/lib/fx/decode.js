@@ -10,7 +10,8 @@ export function scramble(text, progress, random = Math.random) {
 	const fixed = Math.floor(Math.min(1, Math.max(0, progress)) * text.length);
 	let out = '';
 	for (let i = 0; i < text.length; i++) {
-		out += i < fixed || text[i] === ' ' ? text[i] : GLYPHS[Math.floor(random() * GLYPHS.length)];
+		// Les blancs restent : un mot ne déborde pas sur l'autre, une ligne ne fusionne pas avec la suivante.
+		out += i < fixed || /\s/.test(text[i]) ? text[i] : GLYPHS[Math.floor(random() * GLYPHS.length)];
 	}
 	return out;
 }

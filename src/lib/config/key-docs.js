@@ -13,7 +13,12 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	logo: "Image à la place du logo PREEMDESK : une adresse http(s), ou le chemin d'un fichier de static/.",
 	locale: 'Langue des dates et des nombres, au format BCP 47 (fr-FR, en-GB…).',
 	appearance: "Apparence et effets. Le panneau d'apparence écrit ici ; une clé absente prend sa valeur par défaut.",
-	'appearance.theme': "Couleurs de l'interface : jaune, cyan, rose, signature (dégradé) ou synthwave.",
+	'appearance.theme':
+		"Couleurs de l'interface : jaune, cyan, rose, signature (dégradé), synthwave, ou perso (la couleur d'accent, voir accent).",
+	'appearance.accent':
+		"La couleur du thème perso, #rrggbb. Assez claire pour se lire sur les cartes (contraste 4,5:1 sur le noir, comme les cinq thèmes) : une teinte trop sombre est refusée. #e86bff par défaut.",
+	'appearance.second':
+		"La couleur secondaire du thème perso, #rrggbb, aussi claire que l'accent : le dégradé du thème va de l'accent vers elle. Vide (défaut) : la couleur de la maison qui s'en distingue le plus.",
 	'appearance.background':
 		'Fond de la page : oled (noir), crt, neon, retro (soleil et montagnes), ou custom (une image : un fond livré ou la sienne, voir wallpaper). logo, retiré, se lit comme retro.',
 	'appearance.wallpaper':
@@ -66,7 +71,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'appearance.greeting':
 		"true (défaut) : à chaque chargement de la page, une salutation selon l'heure (« BONSOIR, CHOOM », « NUIT BLANCHE, CHOOM ? »…) prend la place du titre quelques secondes, seule dans l'en-tête, puis le titre et le reste de l'en-tête reviennent. false : le titre d'emblée. Ni en mode édition ni en kiosque.",
 	'appearance.greetingName':
-		"Le nom de la salutation (« BONSOIR, CARKHASS »), 24 caractères au plus. Vide (défaut) : choom.",
+		"Le nom de la salutation (« BONSOIR, ALEX »), 24 caractères au plus. Vide (défaut) : choom.",
 	'appearance.webSearch':
 		"Entrée dans le champ de recherche de l'en-tête, quand aucun service ni lien ne répond : la recherche part sur ce moteur, dans un nouvel onglet. Un ? en tête y va d'emblée. off (défaut) | duckduckgo | google | qwant | startpage | brave.",
 	'appearance.smallCards':
@@ -154,7 +159,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'bookmarks.*.items.*.abbr':
 		'Jusqu’à 3 lettres à la place des initiales, sur une petite carte (GH pour GitHub). Absent : les initiales du nom.',
 	notify:
-		'Où partent les alertes, même sans page ouverte : une liste de destinations. kind : discord (url du webhook du salon), telegram (token du bot, chat : l’identifiant de la conversation), ntfy (url du sujet, token facultatif), gotify (url du serveur, token de l’application), webhook (url : un POST JSON). min : warning (défaut, tout ce que montre la carte Alertes) ou critical. name : son nom dans le journal. Une alerte qui naît, s’aggrave ou se rétablit part une fois ; plusieurs à la fois partent ensemble. Les secrets dans .env : url: "${DISCORD_WEBHOOK}". Réglages › API ET SERVICES envoie un essai.',
+		'Où partent les alertes, même sans page ouverte : une liste de destinations. kind : discord (url du webhook du salon), telegram (token du bot, chat : l’identifiant de la conversation), ntfy (url du sujet, token facultatif), gotify (url du serveur, token de l’application), webhook (url : un POST JSON). min : warning (défaut, tout ce que montre la carte Alertes) ou critical. name : son nom dans le journal. remind : une alerte qui dure repart toutes les N heures (1 à 168), avec sa durée. quiet : heures calmes (23-7, 22:30-6:45, à l’heure du conteneur, TZ) : seul le critique part, le reste part à leur fin, avec ce qui s’est rétabli entre-temps. Une alerte qui naît, s’aggrave ou se rétablit part une fois ; plusieurs à la fois partent ensemble. Les secrets dans .env : url: "${DISCORD_WEBHOOK}". Réglages › API ET SERVICES envoie un essai.',
 
 	services: 'La carte Services : des sections, chacune avec ses services.',
 	'services.*.group': 'Nom de la section.',

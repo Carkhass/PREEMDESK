@@ -8,10 +8,12 @@ import { elapsedLabel } from '#lib/freshness.js';
  * @typedef {'warning' | 'critical'} Level
  * @typedef {{ id: string, title: string, meta?: string, href?: string, severity: string, muted?: number }} Alert
  * @typedef {{ title: string, severity: Level, since: number, muted?: boolean }} Known
- * @typedef {{ id: string, title: string, meta?: string, href?: string, severity: Level, worse?: boolean }} Opened
+ * @typedef {{ id: string, title: string, meta?: string, href?: string, severity: Level, worse?: boolean, ongoingMs?: number }} Opened
  * @typedef {{ id: string, title: string, severity: Level, durationMs: number }} Resolved
  * @typedef {{ opened: Opened[], resolved: Resolved[], test?: boolean }} Batch
- * @typedef {{ kind: string, url?: string, token?: string, chat?: string | number, min?: Level, name?: string }} Destination
+ * @typedef {{ kind: string, url?: string, token?: string, chat?: string | number, min?: Level, name?: string, remind?: number, quiet?: string }} Destination
+ * @typedef {{ sent: Record<string, number>, held: Resolved[] }} Memo Ce qu'une destination a reçu : chaque
+ *   alerte annoncée et quand (pour le rappel), et les rétablissements retenus pendant les heures calmes.
  */
 
 export const NOTIFY_KINDS = /** @type {const} */ ([
@@ -66,16 +68,73 @@ export function notifyChanges(previous, alerts, now) {
 	return { opened, resolved, next };
 }
 
+const HOUR_MS = 3_600_000;
+
 /**
- * La part d'une destination : seulement les alertes à sa gravité (`min`, warning par défaut).
- * @param {Batch} batch
- * @param {Level} [min]
- * @returns {Batch}
+ * Ce que reçoit une destination à ce passage, selon sa gravité (`min`), son rappel (`remind`, en heures)
+ * et ses heures calmes (`quiet`) : pendant elles, seul le critique part ; le reste attend leur fin, où
+ * partent d'un coup ce qui dure encore et ce qui s'est rétabli entre-temps. Une alerte encore en cours
+ * repart toutes les `remind` heures, marquée de sa durée. Sans mémoire (destination nouvelle, ou mise
+ * à jour), les alertes déjà connues comptent comme annoncées : rien n'est renvoyé d'un coup.
+ * @param {Batch} changes Le résultat de `notifyChanges`.
+ * @param {Record<string, Known>} next L'état des alertes après ce passage.
+ * @param {Record<string, Known>} previous L'état d'avant, pour une mémoire neuve.
+ * @param {Destination} destination
+ * @param {Memo | undefined} memo
+ * @param {{ now: number, quiet: boolean }} moment
+ * @returns {{ batch: Batch, memo: Memo }}
  */
-export function forDestination(batch, min = 'warning') {
-	const keep = (/** @type {{ severity: Level }} */ item) => RANK[item.severity] >= RANK[min];
-	return { opened: batch.opened.filter(keep), resolved: batch.resolved.filter(keep) };
+export function planDestination(changes, next, previous, destination, memo, { now, quiet }) {
+	const min = RANK[destination.min ?? 'warning'];
+	/** @param {Level} severity */
+	const allowed = (severity) => RANK[severity] >= min && (!quiet || severity === 'critical');
+	const sent = { ...(memo?.sent ?? seed(previous, now)) };
+	let held = [...(memo?.held ?? [])];
+	/** @type {Opened[]} */
+	const opened = [];
+	/** @type {Resolved[]} */
+	const resolved = [];
+
+	const fresh = new Map(changes.opened.map((item) => [item.id, item]));
+	const remindMs = (destination.remind ?? 0) * HOUR_MS;
+	for (const [id, known] of Object.entries(next)) {
+		if (known.muted || RANK[known.severity] < min) continue;
+		const item = fresh.get(id);
+		const due = id in sent && remindMs > 0 && now - sent[id] >= remindMs;
+		if ((!(id in sent) || item?.worse || due) && allowed(known.severity)) {
+			opened.push({
+				id,
+				title: known.title,
+				severity: known.severity,
+				...(item ? { meta: item.meta, href: item.href, worse: item.worse } : {}),
+				// Rappel, ou annonce retenue par les heures calmes : depuis quand elle dure.
+				...(!item || due ? { ongoingMs: now - known.since } : {})
+			});
+			sent[id] = now;
+		}
+	}
+	for (const item of changes.resolved) {
+		if (!(item.id in sent)) continue;
+		delete sent[item.id];
+		if (RANK[item.severity] < min) continue;
+		if (allowed(item.severity)) resolved.push(item);
+		else held.push(item);
+	}
+	if (!quiet && held.length) {
+		resolved.push(...held);
+		held = [];
+	}
+	for (const id of Object.keys(sent)) if (!next[id]) delete sent[id];
+	return { batch: { opened, resolved }, memo: { sent, held } };
 }
+
+/** Une mémoire neuve : les alertes déjà connues, comme annoncées. @param {Record<string, Known>} previous @param {number} now */
+const seed = (previous, now) =>
+	Object.fromEntries(
+		Object.entries(previous)
+			.filter(([, known]) => !known.muted)
+			.map(([id]) => [id, now])
+	);
 
 /** @param {Batch} batch */
 export const isEmpty = (batch) => !batch.test && !batch.opened.length && !batch.resolved.length;
@@ -87,9 +146,16 @@ const TEST_TEXT = 'Preemdesk : essai de notification. Si tu lis ceci, les alerte
 /** Discord n'accepte que 10 cartes par message. */
 const MAX_EMBEDS = 10;
 
+/** « (s'aggrave) », « (en cours depuis 6 h) ». @param {Opened} item */
+const openedNote = (item) =>
+	item.worse
+		? ' (s’aggrave)'
+		: item.ongoingMs !== undefined
+			? ` (en cours depuis ${elapsedLabel(item.ongoingMs)})`
+			: '';
 /** @param {Opened} item */
 const openedLine = (item) =>
-	`${ICON[item.severity]} ${item.title}${item.worse ? ' (s’aggrave)' : ''}${item.meta ? ` — ${item.meta}` : ''}`;
+	`${ICON[item.severity]} ${item.title}${openedNote(item)}${item.meta ? ` — ${item.meta}` : ''}`;
 /** @param {Resolved} item */
 const resolvedLine = (item) =>
 	`${ICON.resolved} ${item.title} : rétabli après ${elapsedLabel(item.durationMs)}`;
@@ -149,7 +215,7 @@ export function notifyRequest(destination, batch, link) {
 				? [{ title, description: TEST_TEXT, color: COLOR.resolved, url: link }]
 				: [
 						...batch.opened.map((item) => ({
-							title: `${item.title}${item.worse ? ' (s’aggrave)' : ''}`,
+							title: `${item.title}${openedNote(item)}`,
 							description: item.meta || undefined,
 							url: item.href || link,
 							color: COLOR[item.severity]

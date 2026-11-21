@@ -1,4 +1,5 @@
-import { THEMES } from './themes.js';
+import { isReadableColor } from './color.js';
+import { CUSTOM_THEME, THEMES } from './themes.js';
 import { isWallpaperChoice } from './wallpaper.js';
 
 /**
@@ -6,6 +7,8 @@ import { isWallpaperChoice } from './wallpaper.js';
  * d'aperçu non enregistré, jusqu'à ce que l'UI de réglages réécrive le YAML (P3).
  * @typedef {object} Appearance
  * @property {string} theme
+ * @property {string} accent La couleur du thème perso, `#rrggbb`.
+ * @property {string} second Sa secondaire ; vide : tirée de l'accent.
  * @property {'oled' | 'crt' | 'neon' | 'retro' | 'custom'} background
  * @property {string} wallpaper Image du fond `custom`, rangée à côté de la config ; vide sans image choisie.
  * @property {'holo' | 'glass'} cards
@@ -56,6 +59,8 @@ import { isWallpaperChoice } from './wallpaper.js';
 /** @type {Appearance} */
 export const DEFAULTS = {
 	theme: 'signature',
+	accent: '#e86bff',
+	second: '',
 	background: 'retro',
 	wallpaper: '',
 	cards: 'holo',
@@ -106,7 +111,7 @@ export const DEFAULTS = {
 
 /** @type {Record<string, string[]>} */
 export const CHOICES = {
-	theme: Object.keys(THEMES),
+	theme: [...Object.keys(THEMES), CUSTOM_THEME],
 	background: ['oled', 'crt', 'neon', 'retro', 'custom'],
 	cards: ['holo', 'glass'],
 	cardEdgeColor: ['line', 'accent', 'second'],
@@ -140,7 +145,9 @@ export const RANGES = {
 /** Options en texte libre, et ce qu'elles acceptent. @type {Record<string, (raw: string) => boolean>} */
 export const PATTERNS = {
 	terminalHide: (raw) => /^[\p{L},]*$/u.test(raw),
-	wallpaper: (raw) => raw === '' || isWallpaperChoice(raw)
+	wallpaper: (raw) => raw === '' || isWallpaperChoice(raw),
+	accent: (raw) => isReadableColor(raw),
+	second: (raw) => raw === '' || isReadableColor(raw)
 };
 
 /** Ce que le mode léger impose : tout ce qui bouge ou se recompose. Les données continuent d'arriver. */

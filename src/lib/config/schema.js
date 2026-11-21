@@ -5,9 +5,11 @@ import * as v from 'valibot';
 import { Http, Severity, SeverityWord } from '#lib/sources/common.js';
 import { SOURCES } from '#lib/sources/index.js';
 import { CHOICES, RANGES } from '#lib/theme/appearance.js';
+import { DARK_COLOR_MESSAGE, HEX_COLOR, isReadableColor } from '#lib/theme/color.js';
 import { isWallpaperChoice } from '#lib/theme/wallpaper.js';
 import { FIRST_DESK_ID, TAB_TYPES, WIDGET_TYPES } from '#lib/widgets/types.js';
 import { CARD_FIELDS } from '#lib/widgets/fields.js';
+import { hoursRange } from '#lib/kiosk.js';
 import { MACHINE_ID, MAX_MACHINES } from '#lib/widgets/traffic/machines.js';
 import { ENTITY_ID, MAX_ENTITIES } from '#lib/providers/homeassistant.js';
 import { CAMERA_EVERY } from '#lib/providers/frigate.js';
@@ -67,6 +69,16 @@ const Appearance = v.partial(
 		smallCards: v.boolean(),
 		nodeStacked: v.boolean(),
 		headerWeather: v.boolean(),
+		accent: v.pipe(
+			v.string(),
+			v.regex(HEX_COLOR, 'une couleur #rrggbb, ex. #ff9f1c'),
+			v.check(isReadableColor, DARK_COLOR_MESSAGE)
+		),
+		second: v.pipe(
+			v.string(),
+			v.check((text) => text === '' || HEX_COLOR.test(text), 'une couleur #rrggbb, ou vide'),
+			v.check((text) => text === '' || isReadableColor(text), DARK_COLOR_MESSAGE)
+		),
 		greeting: v.boolean(),
 		greetingName: v.pipe(v.string(), v.trim(), v.maxLength(24)),
 		webSearch: choice('webSearch'),
@@ -90,7 +102,15 @@ const NotifyUrl = v.pipe(v.string(), v.regex(/^https?:\/\/\S+$/, 'une adresse ht
 const FeedName = v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(30));
 const NotifyCommon = {
 	min: v.optional(v.picklist(['warning', 'critical'])),
-	name: v.optional(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(40)))
+	name: v.optional(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(40))),
+	// Rappel d'une alerte qui dure, en heures ; heures calmes, où seul le critique part.
+	remind: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(168))),
+	quiet: v.optional(
+		v.pipe(
+			v.string(),
+			v.check((text) => hoursRange(text) !== null, 'une plage d’heures, ex. 23-7 ou 22:30-6:45')
+		)
+	)
 };
 const NotifyDestination = v.variant('kind', [
 	v.object({ kind: v.literal('discord'), url: NotifyUrl, ...NotifyCommon }),
