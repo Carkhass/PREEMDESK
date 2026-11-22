@@ -323,6 +323,28 @@ export function describeServices(text) {
 	}));
 }
 
+/**
+ * Ajoute des favoris à la section `bookmarks` : un groupe du même nom s'allonge, les autres s'ajoutent.
+ * @param {string} text
+ * @param {{ group: string, items: { name: string, href: string, abbr?: string }[] }[]} groups
+ */
+export function applyBookmarks(text, groups) {
+	const doc = parseDocument(text);
+	/** @type {{ group: string, items: any[] }[]} */
+	const next = /** @type {any} */ (doc.toJS() ?? {}).bookmarks ?? [];
+	for (const { group, items } of groups) {
+		const same = next.find((entry) => entry.group === group);
+		if (same) same.items = [...same.items, ...items];
+		else next.push({ group, items });
+	}
+	const node = /** @type {any} */ (doc.createNode(next));
+	for (const entry of node.items) {
+		for (const item of entry.get('items', true).items) item.flow = true;
+	}
+	doc.set('bookmarks', node);
+	return keepFormat(text, parseDocument(text), doc);
+}
+
 /** Champs que la page gère ; `severity` reste au panneau de gravité. */
 const SERVICE_FIELDS = ['name', 'mono', 'href', 'meta', 'ping', 'metric', 'container', 'guest'];
 

@@ -10,6 +10,7 @@
 	import ServiceForm from '#lib/ui/settings/ServiceForm.svelte';
 	import SourceForm from '#lib/ui/settings/SourceForm.svelte';
 	import YamlEditor from '#lib/ui/settings/YamlEditor.svelte';
+	import HomepageImport from '#lib/ui/settings/HomepageImport.svelte';
 	import { postEdits } from '#lib/ui/post-edits.js';
 
 	let { data } = $props();
@@ -622,7 +623,20 @@
 						aria-expanded={opened === 'new'}
 						onclick={() => toggle('new')}>+ AJOUTER UN SERVICE</button
 					>
+					<button
+						type="button"
+						class="cmd cw-chain-item"
+						aria-expanded={opened === 'import'}
+						onclick={() => toggle('import')}>IMPORTER DEPUIS HOMEPAGE</button
+					>
 				</div>
+				{#if opened === 'import'}
+					<div class="new">
+						<Panel tag="IMPORT HOMEPAGE">
+							<HomepageImport revision={data.revision} onclose={() => (opened = null)} />
+						</Panel>
+					</div>
+				{/if}
 				{#if opened === 'new'}
 					<div class="new">
 						<Panel tag="NOUVEAU SERVICE">

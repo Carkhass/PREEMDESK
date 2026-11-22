@@ -486,7 +486,8 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   reste lisible dans les YAML existants.
 - **Page d'accueil du navigateur** — Faits : carte LIENS, météo, recherche web dans le champ de l'en-tête
   (`webSearch`, « ?mots » pour forcer), application installable (manifeste et icônes dans `static/`). Salutation au chargement, à la place du titre (`greeting`, `greetingName`), faite.
-- **Confort** — Import depuis Homepage (`services.yaml`, `widgets.yaml`) ; schéma JSON du YAML tiré du schéma valibot,
+- **Confort** — Import depuis Homepage (fait : Réglages › Services, `services.yaml` et `bookmarks.yaml` collés ou chargés,
+  plan montré avant d'écrire, clés dans `.env`, `src/lib/config/homepage.js` ; `widgets.yaml` n'a rien d'utile ici) ; schéma JSON du YAML tiré du schéma valibot,
   pour VS Code (fait : `/preemdesk.schema.json`, descriptions de key-docs) ; sauvegarde et restauration de la config (fait : `config/backups/`, 20 dernières et une par jour sur 14 jours, versions
   nommées, RESTAURER dans l'éditeur, TÉLÉCHARGER ; `backups.js`) ; historique des alertes et de
   la disponibilité, périodes de maintenance planifiées (faits : une veille toutes les 30 s, `uptime.server.js`, relève

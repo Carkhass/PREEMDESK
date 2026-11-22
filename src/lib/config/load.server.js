@@ -11,8 +11,11 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { parseEnv } from 'node:util';
 import { CONFIG, starterYaml } from './defaults.js';
 import { parseConfigText } from './parse.js';
+import { parseDocument } from 'yaml';
+import { interpolate } from './interpolate.js';
 import { guardRawEdit, plainSecrets } from './raw-edit.js';
 import {
+	applyBookmarks,
 	applyServices,
 	describeServices,
 	describeSources,
@@ -411,6 +414,67 @@ export function saveServices(groups) {
 	writeConfigFile(text, 'services');
 	store.__preemdeskConfig = load(store.__preemdeskConfig);
 	return { errors: [], revision: store.__preemdeskConfig.revision };
+}
+
+/**
+ * Ce que Preemdesk a déjà, pour l'import depuis Homepage : noms des services et des favoris, sources.
+ * Les adresses seulement, jamais une clé.
+ */
+export function importContext() {
+	const raw = /** @type {any} */ (parseDocument(configText()).toJS() ?? {});
+	const env = readEnv();
+	return {
+		services: describeServices(configText()).flatMap((group) => group.items.map((item) => String(item.name))),
+		bookmarks: (raw.bookmarks ?? []).flatMap((/** @type {any} */ group) =>
+			(group.items ?? []).map((/** @type {any} */ item) => String(item.name))
+		),
+		providers: Object.fromEntries(
+			Object.entries(raw.providers ?? {}).map(([id, provider]) => [
+				id,
+				{ url: interpolate(/** @type {any} */ (provider)?.url, env) }
+			])
+		)
+	};
+}
+
+/**
+ * Écrit un import depuis Homepage : chaque source par `saveSource` (ses clés dans `.env`), puis les
+ * services, puis les favoris. Une source refusée n'arrête pas le reste ; elle est rendue avec sa raison.
+ * @param {import('./homepage.js').HomepagePlan} plan
+ */
+export function saveHomepageImport(plan) {
+	/** @type {string[]} */
+	const failed = [];
+	for (const source of plan.sources) {
+		const { errors } = saveSource(source.id, source.values, source.kind);
+		if (errors.length) {
+			failed.push(`${source.from} (${source.id}) : ${errors.map((e) => `${e.field} ${e.message}`).join(', ')}`);
+		}
+	}
+	/** @type {{ group: string, items: Record<string, any>[] }[]} */
+	const current = describeServices(configText()).map((group) => ({
+		group: group.group,
+		items: group.items.map((item) => ({ ...item, was: String(item.name) }))
+	}));
+	for (const { group, items } of plan.services) {
+		const same = current.find((entry) => entry.group === group);
+		if (same) same.items.push(...items);
+		else current.push({ group, items });
+	}
+	if (plan.services.length) {
+		const { errors } = saveServices(current);
+		if (errors.length) failed.push(`Services : ${errors.map((e) => `${e.field} ${e.message}`).join(', ')}`);
+	}
+	if (plan.bookmarks.length) {
+		const text = applyBookmarks(configText(), plan.bookmarks);
+		const { errors } = parseConfigText(text, readEnv());
+		if (errors.length) failed.push(`Favoris : ${errors.map((e) => `${e.key} ${e.message}`).join(', ')}`);
+		else {
+			writeConfigFile(text, 'import');
+			store.__preemdeskConfig = load(store.__preemdeskConfig);
+		}
+	}
+	return { failed, revision: getConfig().revision };
 }
 
 /**
