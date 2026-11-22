@@ -268,7 +268,8 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   (fait, renommée RESSOURCES : « machine » et son nom à côté des courbes, visibles aussi dans un onglet ; plusieurs machines, nœuds, VM ou LXC,
   une ligne de courbes chacune, choisies sur la carte ; Unraid aussi, fait, avec un historique que Preemdesk relève en fond et
   garde dans `/data/history`, à la minute sur 24 h, à la demi-heure sur un mois, par 6 h sur un an). Toute machine Linux
-  aussi, faite : source `node-exporter`, même historique. À venir : Glances (avec ses processus, pour le « TOP ») ;
+  aussi, faite : source `node-exporter`, même historique, avec la santé des disques (RAID, ZFS, lecture seule :
+  alerte critique), l'attente disque (PSI, courbe i/o), le débit des disques et les watts du processeur (RAPL). À venir : Glances (avec ses processus, pour le « TOP ») ;
   plus tard, une source Prometheus en option.
   Plusieurs cartes node/HYPERVISEUR sur le même desk, jamais 2x le même (fait, pour toute carte à source unique :
   la bibliothèque la repropose pour chaque source libre, le choix de source écarte celles du desk, `freeSources`).

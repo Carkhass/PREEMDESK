@@ -121,6 +121,8 @@ const HYPERVISORS = ['proxmox', 'unraid', 'node-exporter'];
 const RECORDED = /** @type {const} */ ({ unraid: 'Unraid', 'node-exporter': 'Linux' });
 /** @param {string} kind @returns {kind is keyof typeof RECORDED} */
 const isRecorded = (kind) => kind in RECORDED;
+/** Ce que Preemdesk garde de chacune : Node Exporter donne aussi l'attente disque. */
+const MEASURES_OF = { unraid: undefined, 'node-exporter': ['cpu', 'ram', 'io'] };
 const SHARED_TTL_MS = 15000;
 const COUNTERS_TTL_MS = 120000;
 const GRAPH_TTL_MS = 8000;
@@ -326,7 +328,7 @@ function historyTargets() {
 	const machines = sources().instances.flatMap(({ name, kind }) => {
 		if (!isRecorded(kind)) return [];
 		const client = sourcesFor([name])[kind];
-		return client ? [{ id: name, sample: client.sample }] : [];
+		return client ? [{ id: name, measures: MEASURES_OF[kind], sample: client.sample }] : [];
 	});
 	// La latence de chaque cible, deux fois par minute : la dernière mesure sert aussi au chiffre du moment.
 	const latency = latencyTargetsOf(getConfig().config).map((target) => ({
@@ -424,15 +426,20 @@ export function startHistory() {
  * gardent avec l'historique : ils restent quand la machine ne répond plus.
  * @param {string} name
  * @param {{ about: () => Promise<{ name: string, note: string }> }} client
- * @param {string} kind Le nom de la machine sur la carte : Unraid, Linux.
+ * @param {keyof typeof RECORDED} kind
  * @param {string} range
  */
 async function recordedMachineTraffic(name, client, kind, range) {
 	startHistory();
-	const archive = archiveOf(name);
+	const archive = archiveOf(name, MEASURES_OF[kind]);
 	const about = await optional(client.about);
 	if (about) archive.describe(about);
-	return recordedTraffic(archive, rangeOf(range), { name, kind }, Math.floor(Date.now() / 1000));
+	return recordedTraffic(
+		archive,
+		rangeOf(range),
+		{ name, kind: RECORDED[kind] },
+		Math.floor(Date.now() / 1000)
+	);
 }
 
 /**
@@ -450,9 +457,16 @@ async function machineTraffic(id, own, range) {
 		return machine.vmid ? proxmox.guestTraffic(machine.vmid, range) : proxmox.traffic(range);
 	}
 	if (machine.vmid) return null;
-	for (const [kind, label] of Object.entries(RECORDED)) {
+	for (const kind of Object.keys(RECORDED)) {
 		const client = clientNamed(/** @type {keyof typeof RECORDED} */ (kind), machine.source, own);
-		if (client) return recordedMachineTraffic(machine.source, client, label, range);
+		if (client) {
+			return recordedMachineTraffic(
+				machine.source,
+				client,
+				/** @type {keyof typeof RECORDED} */ (kind),
+				range
+			);
+		}
 	}
 	return null;
 }
@@ -469,7 +483,8 @@ async function trafficChoices(own) {
 				const client = clientNamed(kind, name, own);
 				if (!client) return [];
 				const about = await optional(client.about);
-				const label = about?.name ?? archiveOf(name).meta.name ?? name.toUpperCase();
+				const label =
+					about?.name ?? archiveOf(name, MEASURES_OF[kind]).meta.name ?? name.toUpperCase();
 				return [{ id: name, name: label, kind: RECORDED[kind], running: true, source: name }];
 			}
 			if (kind !== 'proxmox') return [];

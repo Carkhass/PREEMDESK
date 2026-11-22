@@ -42,6 +42,16 @@ En conteneur, Node Exporter doit voir l'hôte, pas son conteneur : `--path.rootf
 monté en lecture seule (`/:/host:ro,rslave`), en réseau et en PID de l'hôte (`network_mode: host`, `pid: host`).
 Sans cela, la carte Stockage montre les disques du conteneur et le réseau, le sien.
 
+Ce que Preemdesk lit en plus, quand la machine le donne (collecteurs activés par défaut) :
+
+- **Santé des disques** : une grappe RAID logicielle (mdadm) dégradée ou arrêtée, un pool ZFS qui n'est plus
+  `ONLINE`, un système de fichiers passé en lecture seule. Le volume passe en rouge sur la carte Stockage et une
+  alerte critique part. La santé SMART n'est pas dans Node Exporter (il faudrait `smartctl_exporter`).
+- **Attente disque** (PSI, noyau 4.20 et plus) : une mesure « attente i/o » sur l'Hyperviseur, et la courbe i/o de
+  Ressources.
+- **Débit des disques** physiques (lu + écrit) et **consommation du processeur** en watts (RAPL, Intel et AMD
+  récents ; en conteneur, `/sys/class/powercap` doit être lisible), au pied de l'Hyperviseur.
+
 **Sécurité :** ces mesures sont lisibles sans mot de passe par toute machine qui atteint le
 port 9100. Limite ce port au réseau local, et ne l'expose jamais sur Internet.
 

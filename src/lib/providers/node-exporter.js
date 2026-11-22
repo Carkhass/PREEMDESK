@@ -34,6 +34,17 @@ const VIRTUAL_FS = new Set([
 	'sysfs',
 	'cgroup2'
 ]);
+/** Les disques qui en répètent d'autres (RAID, LVM, chiffrement) ou n'en sont pas : leurs octets compteraient deux fois. */
+const VIRTUAL_DISK = /^(loop|ram|sr|zram|dm-|md|nbd|fd)/;
+/** L'état d'un pool ZFS, en mots. */
+const POOL_STATES = /** @type {Record<string, string>} */ ({
+	degraded: 'dégradé',
+	faulted: 'en panne',
+	offline: 'hors ligne',
+	unavail: 'indisponible',
+	removed: 'retiré',
+	suspended: 'suspendu'
+});
 /** Une première lecture n'a rien à comparer : la seconde vient après ce délai. */
 const FIRST_GAP_MS = 1000;
 
@@ -71,6 +82,33 @@ export function readLink(text) {
 }
 
 /**
+ * La somme d'une métrique sur les lignes retenues, ou `null` si la machine ne la donne pas.
+ * @param {string} text
+ * @param {string} metric
+ * @param {(labels: Record<string, string>) => boolean} [keep]
+ */
+function sumOf(text, metric, keep = () => true) {
+	const rows = readMetric(text, metric).filter(({ labels }) => keep(labels));
+	return rows.length ? rows.reduce((total, row) => total + row.value, 0) : null;
+}
+
+/**
+ * Les compteurs qui ne disent rien seuls : le temps passé à attendre le disque (PSI), les octets lus et
+ * écrits par les disques physiques, l'énergie du processeur (RAPL, en joules).
+ * @param {string} text
+ */
+export function readCounters(text) {
+	/** @param {Record<string, string>} labels */
+	const physical = (labels) => !VIRTUAL_DISK.test(labels.device ?? '');
+	return {
+		io: readValue(text, 'node_pressure_io_waiting_seconds_total'),
+		read: sumOf(text, 'node_disk_read_bytes_total', physical),
+		written: sumOf(text, 'node_disk_written_bytes_total', physical),
+		joules: sumOf(text, 'node_rapl_package_joules_total')
+	};
+}
+
+/**
  * La mémoire, en octets, comme `free` la compte : utilisé = total − disponible.
  * @param {string} text
  */
@@ -100,8 +138,8 @@ function readIdentity(text) {
 /**
  * La carte Hyperviseur d'une machine Linux.
  * @param {string} text La réponse de `/metrics`.
- * @param {{ cores: number[] | null, rx: number | null, tx: number | null }} rates Calculés entre deux relevés.
- * @param {Record<string, (number | null)[]>} [history] La dernière heure : `ram`, `cpuTemp`, `diskTemp`.
+ * @param {Rates} rates Calculés entre deux relevés.
+ * @param {Record<string, (number | null)[]>} [history] La dernière heure : `ram`, `io`, `cpuTemp`, `diskTemp`.
  */
 export function mapNodeExporter(text, rates, history = {}) {
 	const { name, system } = readIdentity(text);
@@ -114,6 +152,7 @@ export function mapNodeExporter(text, rates, history = {}) {
 	const clock = readValue(text, 'node_time_seconds');
 	const threads = Object.keys(readCpuCounters(text)).length;
 	const load = readValue(text, 'node_load1');
+	const disks = rates.read === null || rates.written === null ? null : rates.read + rates.written;
 	const short = { short: true };
 	/**
 	 * @param {string} label
@@ -167,26 +206,100 @@ export function mapNodeExporter(text, rates, history = {}) {
 							warn: swap >= WARN_PERCENT
 						}
 					]
-				: [])
+				: []),
+			// Le temps où des tâches attendaient le disque (PSI), comme la pression i/o de Proxmox.
+			...(rates.io === null
+				? []
+				: [
+						{
+							label: 'attente i/o',
+							value: `${rates.io.toFixed(1)} %`,
+							pct: rates.io,
+							color: 'var(--color-pink)',
+							warn: rates.io >= WARN_PERCENT,
+							history: history.io
+						}
+					])
 		],
 		net: `↓ ${formatRate(rates.rx)} · ↑ ${formatRate(rates.tx)}`,
-		pressure: `load ${load ?? '—'}`
+		pressure: [
+			`load ${load ?? '—'}`,
+			disks === null ? null : `disques ${formatRate(disks)}`,
+			rates.watts === null ? null : `${Math.round(rates.watts)} W`
+		]
+			.filter(Boolean)
+			.join(' · ')
 	};
 }
 
 /**
+ * Les grappes RAID logicielles (mdadm) et les pools ZFS, et ce qui ne va pas chez eux : `problem` vide
+ * pour une grappe saine.
+ * @param {string} text
+ * @returns {{ name: string, match: (device: string) => boolean, problem: string }[]}
+ */
+export function readArrays(text) {
+	/** @type {Map<string, { failed: number, active: number | null, required: number | null, inactive: boolean }>} */
+	const md = new Map();
+	/** @param {string} device */
+	const of = (device) => {
+		let entry = md.get(device);
+		if (!entry)
+			md.set(device, (entry = { failed: 0, active: null, required: null, inactive: false }));
+		return entry;
+	};
+	for (const { labels, value } of readMetric(text, 'node_md_disks')) {
+		if (labels.state === 'failed') of(labels.device).failed += value;
+		if (labels.state === 'active') of(labels.device).active = value;
+	}
+	for (const { labels, value } of readMetric(text, 'node_md_disks_required')) {
+		of(labels.device).required = value;
+	}
+	for (const { labels, value } of readMetric(text, 'node_md_state')) {
+		if (labels.state === 'inactive' && value === 1) of(labels.device).inactive = true;
+	}
+	const arrays = [...md].map(([device, state]) => ({
+		name: device,
+		match: (/** @type {string} */ name) => name === `/dev/${device}`,
+		problem: state.inactive
+			? 'RAID arrêté'
+			: state.failed > 0
+				? `RAID : ${state.failed} disque${state.failed > 1 ? 's' : ''} en panne`
+				: state.active !== null && state.required !== null && state.active < state.required
+					? 'RAID dégradé'
+					: ''
+	}));
+	const pools = readMetric(text, 'node_zfs_zpool_state')
+		.filter(({ value }) => value === 1)
+		.map(({ labels }) => ({
+			name: labels.zpool,
+			match: (/** @type {string} */ name) =>
+				name === labels.zpool || name.startsWith(`${labels.zpool}/`),
+			problem: labels.state === 'online' ? '' : `pool ${POOL_STATES[labels.state] ?? labels.state}`
+		}));
+	return [...arrays, ...pools];
+}
+
+/**
  * La carte Stockage : chaque système de fichiers réel, une fois par disque (un montage lié ne compte pas
- * deux fois), le plus court chemin pour nom.
+ * deux fois), le plus court chemin pour nom. Un volume en lecture seule, ou posé sur une grappe RAID ou
+ * un pool ZFS en défaut, porte son problème (`problem`) : la carte le montre en rouge, une alerte critique part.
  * @param {string} text
  */
 export function mapNodeExporterStorage(text) {
+	const readOnly = new Set(
+		readMetric(text, 'node_filesystem_readonly')
+			.filter(({ value }) => value === 1)
+			.map(({ labels }) => labels.mountpoint)
+	);
+	const arrays = readArrays(text);
 	const free = new Map(
 		readMetric(text, 'node_filesystem_avail_bytes').map(({ labels, value }) => [
 			labels.mountpoint,
 			value
 		])
 	);
-	/** @type {Map<string, { name: string, size: number, used: number }>} */
+	/** @type {Map<string, { name: string, device: string, size: number, used: number }>} */
 	const devices = new Map();
 	for (const { labels, value } of readMetric(text, 'node_filesystem_size_bytes')) {
 		if (VIRTUAL_FS.has(labels.fstype) || value <= 0 || !free.has(labels.mountpoint)) continue;
@@ -194,43 +307,102 @@ export function mapNodeExporterStorage(text) {
 		if (known && known.name.length <= labels.mountpoint.length) continue;
 		devices.set(labels.device, {
 			name: labels.mountpoint,
+			device: labels.device,
 			size: value,
 			used: value - /** @type {number} */ (free.get(labels.mountpoint))
 		});
 	}
+	const placed = new Set();
 	const volumes = [...devices.values()]
 		.sort((a, b) => a.name.localeCompare(b.name))
-		.map(({ name, size, used }, i) => {
+		.map(({ name, device, size, used }, i) => {
 			const pct = ratio(used, size);
-			const alert = pct >= WARN_PERCENT;
+			const array = arrays.find((item) => item.match(device));
+			if (array) placed.add(array.name);
+			const problem = array?.problem || (readOnly.has(name) ? 'lecture seule' : '');
+			const alert = pct >= WARN_PERCENT || Boolean(problem);
 			return {
 				name,
-				value: `${formatBytes(used)} / ${formatBytes(size)}`,
+				value: `${problem ? `${problem} · ` : ''}${formatBytes(used)} / ${formatBytes(size)}`,
 				pct,
 				alert,
-				color: alert ? 'var(--color-warn)' : i % 2 ? 'var(--sec)' : 'var(--acc)'
+				color: problem
+					? 'var(--color-red)'
+					: alert
+						? 'var(--color-warn)'
+						: i % 2
+							? 'var(--sec)'
+							: 'var(--acc)',
+				...(problem ? { problem } : {})
 			};
 		});
-	return { note: `${volumes.length} volume${volumes.length > 1 ? 's' : ''}`, volumes };
+	// Une grappe en défaut sans système de fichiers monté (un volume LVM, une cible iSCSI) a sa ligne à elle.
+	for (const array of arrays) {
+		if (placed.has(array.name) || !array.problem) continue;
+		volumes.push({
+			name: array.name,
+			value: array.problem,
+			pct: 0,
+			alert: true,
+			color: 'var(--color-red)',
+			problem: array.problem
+		});
+	}
+	const count = devices.size;
+	return {
+		note: [
+			`${count} volume${count > 1 ? 's' : ''}`,
+			...arrays.map((array) => `${array.name} ${array.problem ? 'en défaut' : 'ok'}`)
+		].join(' · '),
+		volumes
+	};
 }
 
-/** Les compteurs d'un relevé, gardés pour le suivant. @typedef {{ at: number, cpu: ReturnType<typeof readCpuCounters>, link: ReturnType<typeof readLink> }} Reading */
+/**
+ * Les compteurs d'un relevé, gardés pour le suivant.
+ * @typedef {{ at: number, cpu: ReturnType<typeof readCpuCounters>, link: ReturnType<typeof readLink>, counters?: ReturnType<typeof readCounters> }} Reading
+ * @typedef {{ cores: number[] | null, rx: number | null, tx: number | null, io: number | null, read: number | null, written: number | null, watts: number | null }} Rates
+ */
+
+/** Aucune mesure : le premier relevé, ou une machine qui ne répond plus. @type {Rates} */
+export const NO_RATES = {
+	cores: null,
+	rx: null,
+	tx: null,
+	io: null,
+	read: null,
+	written: null,
+	watts: null
+};
 
 /**
- * La charge des cœurs et le débit entre deux relevés.
+ * La charge des cœurs, le débit, l'attente disque et la consommation entre deux relevés. Un compteur qui
+ * recule (redémarrage, compteur RAPL qui reboucle) ne donne rien plutôt qu'un chiffre faux.
  * @param {Reading | undefined} before
  * @param {Reading} after
+ * @returns {Rates}
  */
 export function ratesBetween(before, after) {
 	const seconds = before ? (after.at - before.at) / 1000 : 0;
-	const from = before?.link;
-	const to = after.link;
-	/** @param {'rx' | 'tx'} way */
-	const rate = (way) =>
-		from && to && from.device === to.device && seconds > 0
-			? Math.max(0, (to[way] - from[way]) / seconds)
+	/**
+	 * @param {number | null | undefined} from
+	 * @param {number | null | undefined} to
+	 */
+	const perSecond = (from, to) =>
+		typeof from === 'number' && typeof to === 'number' && seconds > 0 && to >= from
+			? (to - from) / seconds
 			: null;
-	return { cores: coreLoads(before?.cpu, after.cpu), rx: rate('rx'), tx: rate('tx') };
+	const sameLink = before?.link && after.link && before.link.device === after.link.device;
+	const io = perSecond(before?.counters?.io, after.counters?.io);
+	return {
+		cores: coreLoads(before?.cpu, after.cpu),
+		rx: sameLink ? perSecond(before?.link?.rx, after.link?.rx) : null,
+		tx: sameLink ? perSecond(before?.link?.tx, after.link?.tx) : null,
+		io: io === null ? null : Math.min(100, io * 100),
+		read: perSecond(before?.counters?.read, after.counters?.read),
+		written: perSecond(before?.counters?.written, after.counters?.written),
+		watts: perSecond(before?.counters?.joules, after.counters?.joules)
+	};
 }
 
 /** @returns {any} */
@@ -244,6 +416,13 @@ const readings = (holder().__preemdeskNodeExporter ??= new Map());
  */
 export function createNodeExporter(config, request) {
 	const history = keptHistory(`node-exporter:${config.url}`);
+	/** @param {string} text @returns {Reading} */
+	const readingOf = (text) => ({
+		at: Date.now(),
+		cpu: readCpuCounters(text),
+		link: readLink(text),
+		counters: readCounters(text)
+	});
 
 	const fetchText = async () => {
 		const response = await request(config.url, { timeoutMs: 4000 });
@@ -261,13 +440,13 @@ export function createNodeExporter(config, request) {
 	const read = async (key) => {
 		let text = await fetchText();
 		/** @type {Reading} */
-		let now = { at: Date.now(), cpu: readCpuCounters(text), link: readLink(text) };
+		let now = readingOf(text);
 		let before = readings.get(key);
 		if (!before) {
 			before = now;
 			await new Promise((resolve) => setTimeout(resolve, FIRST_GAP_MS));
 			text = await fetchText();
-			now = { at: Date.now(), cpu: readCpuCounters(text), link: readLink(text) };
+			now = readingOf(text);
 		}
 		readings.set(key, now);
 		return { text, rates: ratesBetween(before, now) };
@@ -280,6 +459,7 @@ export function createNodeExporter(config, request) {
 			const temps = parseTemperatures(text);
 			const series = history.record(Date.now(), {
 				ram: ratio(memory.used, memory.total),
+				io: rates.io,
 				cpuTemp: temps.cpu,
 				diskTemp: temps.disk
 			});
@@ -288,18 +468,19 @@ export function createNodeExporter(config, request) {
 		async storage() {
 			return mapNodeExporterStorage(await fetchText());
 		},
-		/** Le relevé de fond de la carte Ressources : CPU et RAM, en %. */
+		/** Le relevé de fond de la carte Ressources : CPU, RAM et attente disque, en %. */
 		async sample() {
 			const { text, rates } = await read(`sample:${config.url}`);
 			const memory = readMemory(text);
 			return {
 				cpu: rates.cores ? rates.cores.reduce((a, b) => a + b, 0) / rates.cores.length : null,
-				ram: memory.total ? ratio(memory.used, memory.total) : null
+				ram: memory.total ? ratio(memory.used, memory.total) : null,
+				io: rates.io
 			};
 		},
 		/** Le nom de la machine et sa description, pour la carte Ressources. */
 		async about() {
-			const node = mapNodeExporter(await fetchText(), { cores: null, rx: null, tx: null });
+			const node = mapNodeExporter(await fetchText(), NO_RATES);
 			return { name: node.name, note: node.spec };
 		}
 	};

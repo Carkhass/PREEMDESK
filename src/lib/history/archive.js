@@ -237,7 +237,7 @@ export function createArchive(names, saved) {
  * @param {number} now En secondes.
  */
 export function recordedTraffic(archive, range, machine, now) {
-	const { times, cpu, ram } = archive.series(range.hours, now);
+	const { times, cpu, ram, io } = archive.series(range.hours, now);
 	const since = archive.since();
 	const young = since === null || since > now - range.hours * 3600;
 	return {
@@ -246,7 +246,7 @@ export function recordedTraffic(archive, range, machine, now) {
 		kind: machine.kind,
 		cpu,
 		ram,
-		io: null,
+		io: io ?? null,
 		times,
 		note: [
 			archive.meta.note,

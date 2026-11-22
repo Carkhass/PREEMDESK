@@ -254,6 +254,15 @@ export function buildAlerts(
 	}
 
 	for (const volume of volumes ?? []) {
+		// Une grappe RAID ou un pool en défaut, un volume passé en lecture seule : le disque meurt peut-être.
+		if (volume.problem) {
+			alerts.push({
+				id: `disk-health:${volume.name}`,
+				title: `Stockage ${volume.name} : ${volume.problem}`,
+				meta: String(volume.value).replace(`${volume.problem} · `, ''),
+				severity: 'critical'
+			});
+		}
 		// Un disque de données d'un array Unraid se remplit exprès, l'un après l'autre (fill-up,
 		// high-water) : l'array entier dit s'il reste de la place, le disque seul n'alerte qu'au seuil
 		// critique, où une écriture liée à lui risque d'échouer.
