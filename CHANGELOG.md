@@ -5,6 +5,10 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Topologie : les liens deviennent des pistes de circuit imprimé (routées autour des blocs, troncs, vias sur le
+  plateau) ; survoler un module n'allume que ses pistes. Elle tourne quand on la glisse à la souris (plus au survol) et
+  reprend son angle ensuite ; un clic dans le vide de la carte relâche le module choisi.
+- Flux : plusieurs machines s'ouvrent à la fois ; une carte assez large déploie seule celles du bout du chemin.
 - Flux : une machine s'ouvre sur ses services et leurs débits (Caddy, ou le compteur de chaque conteneur).
 - Rythme par carte, dans sa roue crantée (jusqu'à 2 s pour l'Hyperviseur et la BOX), dit au survol du titre ou à côté
   (`showRefresh`).

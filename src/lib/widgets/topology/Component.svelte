@@ -65,6 +65,12 @@
 		if (!id || locked) return;
 		hoverTimer = setTimeout(() => (wanted = id), HOVER_MS);
 	}
+	/** Un clic dans le vide : plus de verrou, ni de module isolé. */
+	function release() {
+		clearTimeout(hoverTimer);
+		nodePick?.clear();
+		wanted = '';
+	}
 
 	/** @type {SVGSVGElement | undefined} */
 	let svg = $state();
@@ -85,6 +91,11 @@
 	});
 	$effect(() => {
 		if (selected) scene?.select(selected.id);
+	});
+	// Le module qu'on regarde vraiment (survol, doigt, clavier ou clic) : ses pistes seules. Le scanner,
+	// qui passe seul de cible en cible, n'éteint rien.
+	$effect(() => {
+		scene?.isolate((inside && wanted) || locked ? (selected?.id ?? null) : null);
 	});
 
 	$effect(() => {
@@ -226,7 +237,17 @@
 			<code>topology.nodes</code>.
 		</p>
 	{:else}
-		<div class="view" bind:this={view} use:holdNodePick={nodePick}>
+		<!-- Un clic dans le vide relâche la cible ; au clavier, Échap. Glisser sur la scène la fait tourner. -->
+		<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
+		<div
+			class="view"
+			bind:this={view}
+			use:holdNodePick={nodePick}
+			onclick={(event) => {
+				const target = /** @type {Element} */ (event.target);
+				if (!target.closest('button, a, .node, aside')) release();
+			}}
+		>
 			<div class="layout">
 				<div class="targets font-mono">
 					<h3>CIBLES</h3>
@@ -460,6 +481,9 @@
 		overflow: hidden;
 		cursor: crosshair;
 	}
+	.stage:global(.grabbed) {
+		cursor: grabbing;
+	}
 	.stage > svg {
 		position: absolute;
 		inset: 0;
@@ -518,13 +542,34 @@
 			opacity: 0.45;
 		}
 	}
-	/* Assez épais pour se suivre d'une machine à l'autre, assez pâle pour rester sous les blocs. */
+	/* Une piste de circuit imprimé : assez épaisse pour se suivre, assez pâle pour rester sous les blocs. */
 	.stage :global(.link) {
 		fill: none;
 		stroke: var(--c);
 		stroke-width: 2;
 		stroke-linecap: round;
-		stroke-opacity: 0.7;
+		stroke-linejoin: round;
+		stroke-opacity: 0.75;
+	}
+	/* Une pastille à chaque bout, au pied du bloc. */
+	.stage :global(.pad) {
+		fill: #05050a;
+		stroke: var(--c);
+		stroke-width: 1.3;
+	}
+	.stage :global(.trace),
+	.stage :global(.node) {
+		transition: opacity 0.25s;
+	}
+	.stage :global(.trace.dim),
+	.stage :global(.node.dim) {
+		opacity: 0.15;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.stage :global(.trace),
+		.stage :global(.node) {
+			transition: none;
+		}
 	}
 	.stage :global(.link.off) {
 		stroke: var(--color-red);

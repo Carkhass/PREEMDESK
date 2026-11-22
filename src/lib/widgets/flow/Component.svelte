@@ -7,10 +7,10 @@
 	import { layoutColumns, lensLinks, throughBox } from './layout.js';
 	import { linkTip, litNodes, overview } from './overview.js';
 	import { separateLabels, traceLinks } from './route.js';
-	import { getContext, tick } from 'svelte';
+	import { getContext, tick, untrack } from 'svelte';
 	import { TOPOLOGY_DETECT } from '#lib/ui/panel-context.js';
 	import { formatRate } from '#lib/format.js';
-	import { zoomGraph, ZOOM_LENSES, zoomable } from './zoom.js';
+	import { autoZoomTargets, zoomGraph, ZOOM_LENSES, zoomable } from './zoom.js';
 
 	/**
 	 * @type {{
@@ -92,13 +92,12 @@
 	const lens = $derived(wanted && lenses.includes(wanted) ? wanted : (lenses[0] ?? 'acces'));
 	const isOverview = $derived(lens === 'tout');
 	/**
-	 * La machine ouverte : ses services se déploient à côté d'elle, à droite en Entrant (ce qui arrive va
-	 * vers eux), à gauche en Sortant. Relus au rythme de `ZOOM_POLL_MS` tant qu'elle reste ouverte.
+	 * Les machines ouvertes : leurs services se déploient à côté d'elles, à droite en Entrant (ce qui arrive
+	 * va vers eux), à gauche en Sortant. Relus au rythme de `ZOOM_POLL_MS` tant qu'elles restent ouvertes.
+	 * `auto` : ouverte d'elle-même, parce que la carte en a la place.
 	 */
-	let zoom = $state(
-		/** @type {{ id: string, ip: string, rows: import('#lib/providers/zoom.js').ZoomRow[], more: number, loaded: boolean } | null} */ (
-			null
-		)
+	let zooms = $state(
+		/** @type {(import('./zoom.js').Zoom & { ip: string, auto?: boolean })[]} */ ([])
 	);
 	const ZOOM_POLL_MS = 10000;
 	/**
@@ -120,33 +119,37 @@
 		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 		return Math.max(3, Math.floor(stageHeight / (ZOOM_ROW_REM * rem)));
 	});
-	/** L'adresse seule : chaque relevé remplace `zoom`, il ne doit pas relancer le suivant. */
-	const zoomIp = $derived(zoom?.ip ?? '');
+	/** Les adresses seules : chaque relevé remplace `zooms`, il ne doit pas relancer le suivant. */
+	const zoomIps = $derived(zooms.map((zoom) => zoom.ip).join(' '));
 	/** Refusé (de l'extérieur, la liste des conteneurs reste fermée) : plus de bouton. */
 	let zoomDenied = $state(false);
 	$effect(() => {
-		const ip = zoomIp;
-		if (!ip) return;
+		const ips = zoomIps.split(' ').filter(Boolean);
+		if (!ips.length) return;
 		const controller = new AbortController();
-		const load = async () => {
+		/** @param {string} ip */
+		const load = async (ip) => {
 			try {
 				const response = await fetch(`/api/flow/zoom?ip=${encodeURIComponent(ip)}`, {
 					signal: controller.signal
 				});
 				if (response.status === 403) {
 					zoomDenied = true;
-					zoom = null;
+					zooms = [];
 					return;
 				}
-				if (!response.ok || !zoom || zoom.ip !== ip) return;
+				if (!response.ok) return;
 				const { rows, more } = await response.json();
-				zoom = { ...zoom, rows, more, loaded: true };
+				zooms = zooms.map((zoom) =>
+					zoom.ip === ip ? { ...zoom, rows, more, loaded: true } : zoom
+				);
 			} catch {
 				// Une machine muette garde ses derniers chiffres ; le prochain relevé réessaie.
 			}
 		};
-		load();
-		const timer = setInterval(load, ZOOM_POLL_MS);
+		const loadAll = () => ips.forEach(load);
+		loadAll();
+		const timer = setInterval(loadAll, ZOOM_POLL_MS);
 		return () => {
 			controller.abort();
 			clearInterval(timer);
@@ -154,32 +157,45 @@
 	});
 	/** Le bouton de zoom : sur une machine connue, dans les vues où il a un sens. @param {any} node */
 	const zoomOn = (node) => !zoomDenied && ZOOM_LENSES.includes(lens) && zoomable(node);
+	/** @param {any} node */
+	const opening = (node, auto = false) => ({
+		id: node.id,
+		ip: node.ip,
+		rows: [],
+		more: 0,
+		loaded: false,
+		auto
+	});
 	/**
 	 * Ouvre ou referme une machine. La cartouche glisse de sa place au bord de la carte, le reste du flux
 	 * s'efface en fondu (View Transitions) ; sans elles, ou sans animations, le changement est immédiat.
 	 * @param {any} node
 	 */
 	function toggleZoom(node) {
-		const next =
-			zoom?.id === node.id ? null : { id: node.id, ip: node.ip, rows: [], more: 0, loaded: false };
+		const open = zooms.some((zoom) => zoom.id === node.id);
+		if (open) dismissed = [...dismissed, `${lens}:${node.id}`];
+		changeZooms(open ? zooms.filter((zoom) => zoom.id !== node.id) : [...zooms, opening(node)]);
+	}
+	/** @param {typeof zooms} next */
+	function changeZooms(next) {
 		const still =
 			!document.startViewTransition ||
 			matchMedia('(prefers-reduced-motion: reduce)').matches ||
 			!!stage?.closest('.still, .light');
 		if (still) {
-			zoom = next;
+			zooms = next;
 			return;
 		}
-		const before = zoom;
+		const before = zooms;
 		const transition = document.startViewTransition(async () => {
-			zoom = next;
+			zooms = next;
 			await tick();
 		});
 		// Sautée par une autre transition, ou retenue faute d'image à dessiner (onglet en arrière-plan) : le
 		// changement s'applique quand même, sans animation.
 		transition.ready.catch(() => {});
 		const apply = () => {
-			if (zoom === before) zoom = next;
+			if (zooms === before) zooms = next;
 		};
 		transition.finished.finally(apply);
 		setTimeout(apply, 300);
@@ -195,21 +211,46 @@
 			? overview(data?.nodes ?? [], allLinks)
 			: { nodes: data?.nodes ?? [], links: lensLinks(allLinks, lens) }
 	);
-	const zoomOpen = $derived(
-		!!zoom &&
-			ZOOM_LENSES.includes(lens) &&
-			lensView.nodes.some((/** @type {any} */ n) => n.id === zoom?.id)
+	const lensColumns = $derived(layoutColumns(lensView.nodes, lensView.links));
+	/** Refermées à la main, les machines qui s'étaient ouvertes seules le restent, dans leur vue. */
+	let dismissed = $state(/** @type {string[]} */ ([]));
+	// Une carte assez large déploie d'elles-mêmes les machines au bout du chemin, et les replie si elle
+	// rétrécit.
+	$effect(() => {
+		const wanted = autoZoomTargets(
+			lens,
+			lensColumns,
+			new Map(lensView.nodes.map((/** @type {any} */ n) => [n.id, n])),
+			zoomDenied ? 0 : zoomColumns
+		).filter((node) => !dismissed.includes(`${lens}:${node.id}`));
+		untrack(() => {
+			const ids = new Set(wanted.map((node) => node.id));
+			const kept = zooms.filter((zoom) => !zoom.auto || ids.has(zoom.id));
+			const added = wanted
+				.filter((node) => !kept.some((zoom) => zoom.id === node.id))
+				.map((node) => opening(node, true));
+			if (added.length || kept.length !== zooms.length) zooms = [...kept, ...added];
+		});
+	});
+	/** Les machines ouvertes que cette vue montre. */
+	const openZooms = $derived(
+		ZOOM_LENSES.includes(lens)
+			? zooms.filter((zoom) => lensView.nodes.some((/** @type {any} */ n) => n.id === zoom.id))
+			: []
 	);
+	const zoomOpen = $derived(openZooms.length > 0);
+	/** @param {string} id */
+	const isOpen = (id) => openZooms.some((zoom) => zoom.id === id);
 	const zoomed = $derived(
-		zoomOpen && zoom
+		zoomOpen
 			? zoomGraph(
 					lensView,
-					zoom,
+					openZooms,
 					lens === 'sortant' ? 'in' : 'out',
 					formatRate,
 					zoomRoom,
 					zoomColumns,
-					layoutColumns(lensView.nodes, lensView.links)
+					lensColumns
 				)
 			: null
 	);
@@ -416,8 +457,11 @@
 			use:holdNodePick={nodePick}
 			onkeydown={(event) => {
 				if (event.key !== 'Escape') return;
-				if (zoomOpen) zoom = null;
-				else nodePick?.clear();
+				if (zoomOpen) {
+					dismissed = [...dismissed, ...openZooms.map((zoom) => `${lens}:${zoom.id}`)];
+					const shut = new Set(openZooms.map((zoom) => zoom.id));
+					changeZooms(zooms.filter((zoom) => !shut.has(zoom.id)));
+				} else nodePick?.clear();
 			}}
 			onclick={(event) => {
 				if (!(/** @type {HTMLElement} */ (event.target).closest('button, a'))) nodePick?.clear();
@@ -537,15 +581,11 @@
 										<button
 											type="button"
 											class="zoom font-mono"
-											aria-expanded={zoomOpen && zoom?.id === id}
-											aria-label="{zoomOpen && zoom?.id === id
-												? 'Refermer'
-												: 'Ouvrir'} les services de {node.name}"
-											title={zoomOpen && zoom?.id === id
-												? 'Refermer'
-												: 'Ses services et leurs débits'}
+											aria-expanded={isOpen(id)}
+											aria-label="{isOpen(id) ? 'Refermer' : 'Ouvrir'} les services de {node.name}"
+											title={isOpen(id) ? 'Refermer' : 'Ses services et leurs débits'}
 											onclick={() => toggleZoom(node)}
-											>{(zoomOpen && zoom?.id === id) === (lens === 'sortant') ? '▸' : '◂'}</button
+											>{isOpen(id) === (lens === 'sortant') ? '▸' : '◂'}</button
 										>
 									{/if}
 								</div>

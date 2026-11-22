@@ -675,8 +675,9 @@ function build(config, revision, providers, named) {
 	/** @type {((ip: string) => Promise<any>) | null} */
 	let zoom = null;
 	const rates = createRates();
-	/** La machine ouverte dans la carte Flux : ses conteneurs sont relevés avec les autres, un moment. */
-	let zoomed = { ip: '', until: 0 };
+	/** Les machines ouvertes dans la carte Flux, jusqu'à quand : leurs conteneurs sont relevés avec les autres. */
+	/** @type {Map<string, number>} */
+	const zoomed = new Map();
 	/** Les derniers débits du graphe, que le zoom reprend : un compteur ne se lit qu'à un endroit. */
 	/** @type {Record<string, number | null>} */
 	let lastMeasures = {};
@@ -996,7 +997,7 @@ function build(config, revision, providers, named) {
 				(topology?.links ?? []).map((/** @type {any} */ link) => link.metric)
 			);
 			const opened =
-				zoomed.until > Date.now() && zoomed.ip && zoomed.ip === place?.dockerIp
+				(zoomed.get(place?.dockerIp ?? '') ?? 0) > Date.now()
 					? (docker?.refs ?? []).filter((ref) => !linked.some((one) => one.name === ref.name))
 					: [];
 			const watched = [...linked, ...opened];
@@ -1068,8 +1069,10 @@ function build(config, revision, providers, named) {
 
 		found.flow = graph;
 		zoom = async (ip) => {
-			const fresh = zoomed.ip !== ip || zoomed.until < Date.now();
-			zoomed = { ip, until: Date.now() + ZOOM_MS };
+			const now = Date.now();
+			const fresh = (zoomed.get(ip) ?? 0) < now;
+			for (const [old, until] of zoomed) if (until < now) zoomed.delete(old);
+			zoomed.set(ip, now + ZOOM_MS);
 			// Une machine qu'on vient d'ouvrir : un relevé tout de suite, le premier débit au suivant.
 			if (fresh) graph.forget();
 			await optional(graph);

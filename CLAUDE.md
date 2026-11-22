@@ -216,13 +216,21 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
 - **Zoom du flux** — Fait : le bouton ▸ d'une machine l'ouvre ; le reste du flux s'efface, elle glisse au bord
   (gauche en Entrant, droite en Sortant, View Transitions) et ses services se déploient sur trois colonnes
   aérées, chacun avec son débit ; une carte large garde le chemin qui y mène (`pathColumns`, une colonne pour
-  11 rem) (`src/lib/widgets/flow/zoom.js`, colonnes fournies à la carte ; `machineRows`,
+  11 rem) ; assez large pour le chemin et les trois colonnes, elle ouvre seules les machines au bout du chemin
+  (`autoZoomTargets`), refermée à la main une machine le reste ; plusieurs machines ouvertes, chacune face à sa
+  bande de services, la place partagée selon leurs besoins (`shareRoom`) (`src/lib/widgets/flow/zoom.js`, colonnes fournies à la carte ; `machineRows`,
   `src/lib/providers/zoom.js`). Caddy pour ce qui passe par lui, sinon le compteur du conteneur ; la règle qui
   rattache une tuile à son conteneur est celle de Services (`containerOfItem`).
-- **Topologie en circuit imprimé** — Maquette validée (artifact « Topologie en circuit ») : pistes au sol à
-  angle droit, coins à 45°, bus de la box au plateau, vias, survol qui isole un module. À faire : un routage
-  automatique sur la grille (A* avec coût aux coudes et aux croisements, couloirs réservés aux bus), essayé
-  sur des scènes variées avant de remplacer les traits, et l'effet de pivot 3D de la vraie topologie.
+- **Topologie en circuit imprimé** — Fait (maquette : artifact « Topologie en circuit ») : chaque lien est une
+  piste routée sur une grille au sol (`routeTraces`, `src/lib/widgets/topology/traces.js`, A* : coût aux coudes,
+  aux croisements, aux pistes étrangères longées ou côtoyées ; les pistes d'un même bloc se rejoignent en tronc),
+  à angle droit, coins coupés à 45°, une pastille à chaque bout. Le plateau de l'hôte se traverse : un via y monte
+  et la piste court entre les invités, qui ont chacun la leur (`splitOnFloor`). Calculées une fois par forme du
+  graphe (20 à 45 ms jusqu'à 40 invités), elles pivotent avec la scène. Survoler ou verrouiller un module n'allume
+  que ses pistes et ses voisins ; le scanner, seul, n'éteint rien ; un clic dans le vide relâche. La scène ne
+  pivote plus au survol : glissée à la souris (4 px avant que le clic ne devienne une rotation), elle tourne
+  (une largeur de carte pour un tour) et se penche, puis
+  reprend son angle `RETURN_MS` (3 s) après ; cadrée à son angle d'origine, elle peut déborder pendant ce temps.
 - **Box dans le flux** — Fait : la détection place la box entre Internet et la maison, à son nom, avec sa ligne mesurée
   (`wan`, `router.down` et `router.up`). Les autres box suivront par un adaptateur de la même forme (`docs/catalogue.md`).
 - **Ordre des services** — Ordre « custom » dans `services` : un crayon à côté de ce choix rend les tuiles déplaçables dans leur gestionnaire, sans passer par le mode édition ; VALIDER écrit dans le YAML (`serviceOrder`).

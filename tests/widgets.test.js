@@ -50,7 +50,8 @@ import {
 import { findPeaks, peakLabels } from '#lib/widgets/traffic/peaks.js';
 import { CONFIG } from '#lib/config/defaults.js';
 import { cardRefresh, refreshSteps, refreshTable, rhythmLabel } from '#lib/widgets/refresh.js';
-import { zoomGraph } from '#lib/widgets/flow/zoom.js';
+import { autoZoomTargets, shareRoom, zoomGraph } from '#lib/widgets/flow/zoom.js';
+import { routeTraces, splitOnFloor } from '#lib/widgets/topology/traces.js';
 
 const layout = { ...toDesks(CONFIG.layouts)[0].desktop, mobile: CONFIG.layouts.mobile.widgets };
 
@@ -597,13 +598,11 @@ test('topologie : scène placée par zones, étiquettes sans chevauchement', () 
 		{ from: '100', to: 'nas' },
 		{ from: 'host', to: 'nas' }
 	]);
-	// Entre invités : rien. Vers l'extérieur : rapporté à l'hôte, une seule fois.
-	const hostNas = lines.filter(({ from, to }) => [from.id, to.id].sort().join() === 'host,nas');
-	assert.equal(hostNas.length, 1);
-	assert.equal(
-		lines.some(({ from, to }) => from.onPlate || to.onPlate),
-		false
-	);
+	// Entre invités : rien. Vers l'extérieur : une piste chacun, l'invité comme son hôte, une seule fois.
+	const ends = lines.map(({ from, to }) => [from.id, to.id].sort().join());
+	assert.equal(ends.filter((pair) => pair === 'host,nas').length, 1);
+	assert.equal(ends.filter((pair) => pair === '100,nas').length, 1);
+	assert.equal(ends.includes('100,101'), false);
 
 	const heights = placeLabels([
 		{ id: 'a', x: 100, y: 100, width: 60, priority: 2 },
@@ -1129,22 +1128,28 @@ test('zoom du flux : la colonne garde ce qu’elle loge, rangé par nom', () => 
 	};
 	const machine = { id: 'lxc', name: 'LXC' };
 	// Une colonne de un bloc, trois colonnes au plus : les deux plus actifs, puis « +2 ».
-	const view = zoomGraph({ nodes: [machine, { id: 'autre' }] }, zoom, 'out', (r) => `${r} o/s`, 1);
+	const view = zoomGraph(
+		{ nodes: [machine, { id: 'autre' }] },
+		[zoom],
+		'out',
+		(r) => `${r} o/s`,
+		1
+	);
 	assert.deepEqual(
 		view.nodes.map((/** @type {any} */ node) => node.name),
 		['LXC', 'alpha', 'zeta', '+2']
 	);
 	assert.equal(view.nodes[1].sub, 'conteneur · 20 o/s');
-	assert.deepEqual(view.columns, [['lxc'], ['zoom:alpha'], ['zoom:zeta'], ['zoom:+2']]);
+	assert.deepEqual(view.columns, [['lxc'], ['zoom:lxc:alpha'], ['zoom:lxc:zeta'], ['zoom:lxc:+2']]);
 	assert.deepEqual(
 		view.links.slice(0, 2).map((/** @type {any} */ link) => [link.from, link.to, link.rate]),
 		[
-			['lxc', 'zoom:alpha', 20],
-			['lxc', 'zoom:zeta', 30]
+			['lxc', 'zoom:lxc:alpha', 20],
+			['lxc', 'zoom:lxc:zeta', 30]
 		]
 	);
 	// En Sortant, les services vont vers la machine, posée à droite.
-	const back = zoomGraph({ nodes: [machine] }, zoom, 'in', String, 10);
+	const back = zoomGraph({ nodes: [machine] }, [zoom], 'in', String, 10);
 	assert.equal(back.links[0].to, 'lxc');
 	assert.deepEqual(back.columns.at(-1), ['lxc']);
 	assert.equal(back.columns.length, 2);
@@ -1172,17 +1177,159 @@ test('zoom du flux : une carte large garde ce qui mène à la machine', () => {
 		loaded: true
 	};
 	// Large : tout le chemin, sans le DNS qui n'y mène pas.
-	const wide = zoomGraph({ nodes, links }, zoom, 'out', String, 5, 7, layout);
-	assert.deepEqual(wide.columns, [['net'], ['box'], ['vpn'], ['lxc'], ['zoom:app']]);
+	const wide = zoomGraph({ nodes, links }, [zoom], 'out', String, 5, 7, layout);
+	assert.deepEqual(wide.columns, [['net'], ['box'], ['vpn'], ['lxc'], ['zoom:lxc:app']]);
 	assert.equal(wide.links.length, 4);
 	// Étroite : les colonnes les plus proches seulement, puis plus rien.
-	assert.deepEqual(zoomGraph({ nodes, links }, zoom, 'out', String, 5, 3, layout).columns, [
+	assert.deepEqual(zoomGraph({ nodes, links }, [zoom], 'out', String, 5, 3, layout).columns, [
 		['vpn'],
 		['lxc'],
-		['zoom:app']
+		['zoom:lxc:app']
 	]);
-	assert.deepEqual(zoomGraph({ nodes, links }, zoom, 'out', String, 5, 2, layout).columns, [
+	assert.deepEqual(zoomGraph({ nodes, links }, [zoom], 'out', String, 5, 2, layout).columns, [
 		['lxc'],
-		['zoom:app']
+		['zoom:lxc:app']
 	]);
+});
+
+test('flux : une carte assez large déploie seules les machines au bout du chemin', () => {
+	const nodes = new Map(
+		[
+			{ id: 'net', kind: 'internet' },
+			{ id: 'lxc', kind: 'guest', ip: '192.0.2.5' },
+			{ id: 'vm', kind: 'guest', ip: '192.0.2.6' }
+		].map((n) => [n.id, n])
+	);
+	const ids = (/** @type {any[]} */ list) => list.map((node) => node.id);
+	const columns = [['net'], ['box'], ['lxc']];
+	assert.deepEqual(ids(autoZoomTargets('entrant', columns, nodes, 6)), ['lxc']);
+	assert.deepEqual(autoZoomTargets('entrant', columns, nodes, 5), [], 'trop étroite');
+	assert.deepEqual(autoZoomTargets('sortant', columns, nodes, 6), [], 'au bout, Internet');
+	assert.deepEqual(autoZoomTargets('tout', columns, nodes, 9), []);
+	assert.deepEqual(ids(autoZoomTargets('acces', [['net'], ['lxc', 'vm']], nodes, 9)), [
+		'lxc',
+		'vm'
+	]);
+});
+
+test('zoom du flux : plusieurs machines, chacune face à ses services', () => {
+	const row = (/** @type {string} */ name) => ({
+		name,
+		rateIn: 1,
+		rateOut: 0,
+		web: false,
+		via: '',
+		state: 'running'
+	});
+	const nodes = [{ id: 'net' }, { id: 'a' }, { id: 'b' }];
+	const links = [
+		{ from: 'net', to: 'a' },
+		{ from: 'net', to: 'b' }
+	];
+	const zooms = [
+		{ id: 'b', rows: [row('web'), row('db')], more: 0, loaded: true },
+		{ id: 'a', rows: [row('web'), row('x'), row('y'), row('z')], more: 0, loaded: true }
+	];
+	const graph = zoomGraph({ nodes, links }, zooms, 'out', String, 3, 9, [['net'], ['a', 'b']]);
+	// Dans l'ordre de la vue ; un service du même nom sur deux machines reste deux blocs.
+	assert.deepEqual(graph.columns, [
+		['net'],
+		['a', 'b'],
+		['zoom:a:web', 'zoom:a:x', 'zoom:b:db'],
+		['zoom:a:y', 'zoom:a:z', 'zoom:b:web']
+	]);
+	assert.equal(graph.links.filter((link) => link.from === 'b').length, 2);
+	// Une seule ouverte : sa voisine reste à sa place, rétractée.
+	const one = zoomGraph({ nodes, links }, [zooms[0]], 'out', String, 3, 9, [['net'], ['a', 'b']]);
+	assert.deepEqual(one.columns, [['net'], ['a', 'b'], ['zoom:b:db', 'zoom:b:web']]);
+	assert.ok(one.nodes.some((/** @type {any} */ node) => node.id === 'a'));
+	// La place que les petites laissent revient à la grande.
+	assert.deepEqual(shareRoom([1, 1, 31, 1], 9), [1, 1, 6, 1]);
+	assert.deepEqual(shareRoom([1, 31, 1], 15), [1, 13, 1]);
+});
+
+test('topologie : les pistes contournent les blocs, à angle droit, sans se superposer', () => {
+	const a = { id: 'a', x: 0, y: 0, w: 2, d: 2 };
+	const b = { id: 'b', x: 12, y: 0, w: 2, d: 2 };
+	const wall = { id: 'wall', x: 6, y: -3, w: 2, d: 8 };
+	const c = { id: 'c', x: 0, y: 8, w: 2, d: 2 };
+	const d = { id: 'd', x: 12, y: 8, w: 2, d: 2 };
+	const routes = routeTraces(
+		[a, b, wall, c, d],
+		[
+			[a, b],
+			[c, d]
+		]
+	);
+	/** @param {[number, number]} p @param {{ x: number, y: number, w: number, d: number }} n */
+	const within = (p, n) => p[0] > n.x && p[0] < n.x + n.w && p[1] > n.y && p[1] < n.y + n.d;
+	for (const { path } of routes) {
+		// Aucun point dans le mur, et chaque segment droit ou à 45° (les coins coupés).
+		assert.ok(path.every((p) => !within(p, wall)));
+		for (let k = 1; k < path.length; k++) {
+			const [dx, dy] = [path[k][0] - path[k - 1][0], path[k][1] - path[k - 1][1]];
+			assert.ok(
+				Math.abs(dx) < 1e-9 || Math.abs(dy) < 1e-9 || Math.abs(Math.abs(dx) - Math.abs(dy)) < 1e-9
+			);
+		}
+	}
+	// a → b passe par-dessus ou par-dessous le mur, jamais à travers.
+	const top = routes[0].path;
+	assert.equal(top[0][0], 2);
+	assert.equal(top.at(-1)?.[0], 12);
+	assert.ok(top.some((p) => p[1] < -3 || p[1] > 5));
+	// Sans place autour d'un bloc, un tracé en L d'un centre à l'autre.
+	const boxed = routeTraces([a, { id: 'big', x: -1, y: -1, w: 4, d: 4 }], [[a, a]]);
+	assert.equal(boxed[0].path.length, 3);
+});
+
+test('topologie : un tronc pour les pistes d’un même bloc, un via au bord du plateau', () => {
+	const hub = { id: 'hub', x: 0, y: 0, w: 2, d: 2 };
+	const one = { id: 'one', x: 30, y: -2, w: 2, d: 2 };
+	const two = { id: 'two', x: 30, y: 4, w: 2, d: 2 };
+	const [a, b] = routeTraces(
+		[hub, one, two],
+		[
+			[hub, one],
+			[hub, two]
+		]
+	);
+	// Les deux pistes partent du même port et partagent leur premier segment.
+	assert.deepEqual(a.path[0], b.path[0]);
+	assert.deepEqual(a.path[1], b.path[1]);
+
+	const plate = { id: 'plate', x: 4, y: -2, w: 6, d: 6 };
+	const runs = splitOnFloor(
+		[
+			[0, 1],
+			[14, 1]
+		],
+		plate
+	);
+	assert.deepEqual(
+		runs.map((run) => [run.up, run.points]),
+		[
+			[
+				false,
+				[
+					[0, 1],
+					[4, 1]
+				]
+			],
+			[
+				true,
+				[
+					[4, 1],
+					[10, 1]
+				]
+			],
+			[
+				false,
+				[
+					[10, 1],
+					[14, 1]
+				]
+			]
+		]
+	);
 });

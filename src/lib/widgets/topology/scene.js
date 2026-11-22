@@ -7,9 +7,17 @@
  * @typedef {SceneNode & { x: number, y: number, w: number, d: number, h: number, base: number, plate: boolean, onPlate: boolean, level: number | null, color: string }} PlacedNode
  */
 
-const YAW_MAX = (12 * Math.PI) / 180;
-const PITCH_MAX = 0.04;
+import { routeTraces, splitOnFloor } from './traces.js';
+
+/** Jusqu'où la scène se penche quand on la tire de haut en bas. */
+const PITCH_MAX = 0.3;
+/** Amorti du retour ; tenue en main, la scène suit de près. */
 const DAMPING = 0.07;
+const GRAB_DAMPING = 0.35;
+/** Relâchée, la scène reprend son angle d'origine au bout de ce temps. */
+export const RETURN_MS = 3000;
+/** En deçà, un clic reste un clic ; au-delà, la scène tourne. */
+const DRAG_PX = 4;
 const GUEST_W = 2.9;
 const GUEST_D = 3.6;
 const CELL_W = 4;
@@ -156,20 +164,17 @@ export function layoutScene(nodes) {
 }
 
 /**
- * Traits au sol : les liens entre invités d'un même plateau seraient illisibles, ils sont rapportés
- * à l'hôte. Le routeur est relié à ce qui vit sur le réseau local.
+ * Pistes de circuit imprimé (`traces.js`) : autour des blocs, sur le plateau de l'hôte jusqu'à l'invité
+ * qu'elles servent. Les liens entre invités d'un même plateau, ou d'un invité à son hôte, ne se tracent
+ * pas : ils seraient illisibles. Le routeur est relié à ce qui vit sur le réseau local.
  * @param {PlacedNode[]} placed
  * @param {SceneLink[]} links
  * @returns {{ from: PlacedNode, to: PlacedNode, path: [number, number][] }[]}
  */
 export function sceneLinks(placed, links) {
 	const byId = new Map(placed.map((node) => [node.id, node]));
-	const host = placed.find((node) => node.plate);
-	/** @param {string} id */
-	const anchor = (id) => {
-		const node = byId.get(id);
-		return node?.onPlate ? host : node;
-	};
+	/** @param {PlacedNode | undefined} node */
+	const onHost = (node) => !!node && (node.plate || node.onPlate);
 	/** @type {Map<string, [PlacedNode, PlacedNode]>} */
 	const pairs = new Map();
 	/**
@@ -177,11 +182,11 @@ export function sceneLinks(placed, links) {
 	 * @param {PlacedNode | undefined} b
 	 */
 	const add = (a, b) => {
-		if (!a || !b || a === b) return;
+		if (!a || !b || a === b || (onHost(a) && onHost(b))) return;
 		const key = [a.id, b.id].sort().join('|');
 		if (!pairs.has(key)) pairs.set(key, [a, b]);
 	};
-	for (const link of links) add(anchor(link.from), anchor(link.to));
+	for (const link of links) add(byId.get(link.from), byId.get(link.to));
 
 	const router = placed.find((node) => node.kind === 'router');
 	if (router) {
@@ -189,21 +194,11 @@ export function sceneLinks(placed, links) {
 			if (!node.onPlate && node !== router && node.kind !== 'tunnel') add(router, node);
 		}
 	}
-	return [...pairs.values()].map(([from, to]) => {
-		/** @param {PlacedNode} node */
-		const center = (node) => [node.x + node.w / 2, node.y + node.d / 2];
-		const [ax, ay] = center(from);
-		const [bx, by] = center(to);
-		return {
-			from,
-			to,
-			path: /** @type {[number, number][]} */ ([
-				[ax, ay],
-				[bx, ay],
-				[bx, by]
-			])
-		};
-	});
+	return routeTraces(
+		placed.filter((node) => !node.plate),
+		[...pairs.values()],
+		placed.filter((node) => node.plate)
+	);
 }
 
 /**
@@ -263,7 +258,7 @@ function make(tag, className, parent) {
 /**
  * @param {SVGSVGElement} svg
  * @param {{ onhover: (id: string | null) => void, onpick: (id: string | null) => void }} events
- *   `onhover` : ce que le pointeur survole ; `onpick` : un clic, sur un nœud ou à côté (`null`).
+ *   `onhover` : ce que le pointeur survole ; `onpick` : un clic sur un nœud (à côté, la carte s'en charge).
  */
 export function createScene(svg, { onhover, onpick }) {
 	const stage = /** @type {HTMLElement} */ (svg.parentElement);
@@ -271,6 +266,8 @@ export function createScene(svg, { onhover, onpick }) {
 		grid: make('g', '', svg),
 		links: make('g', '', svg),
 		nodes: make('g', '', svg),
+		// Les pistes posées sur le plateau : glissées juste après lui à chaque tri des blocs.
+		raised: document.createElementNS(SVG, 'g'),
 		labels: make('g', '', svg),
 		aim: make('g', '', svg)
 	};
@@ -284,8 +281,14 @@ export function createScene(svg, { onhover, onpick }) {
 	let sourceLinks = [];
 	/** @type {Map<string, { g: SVGGElement, sides: SVGPolygonElement[], top: SVGPolygonElement, level: SVGPolygonElement | null, label: SVGTextElement }>} */
 	let shapes = new Map();
-	/** @type {{ item: ReturnType<typeof sceneLinks>[number], line: SVGPolylineElement }[]} */
+	/**
+	 * Chaque piste en deux couches : au sol, sous les blocs ; sur le plateau, par-dessus lui et sous ses
+	 * invités, avec ses vias.
+	 * @type {{ item: ReturnType<typeof sceneLinks>[number], runs: ReturnType<typeof splitOnFloor>, ground: SVGPathElement, raised: SVGPathElement, pads: SVGCircleElement[] }[]}
+	 */
 	let lines = [];
+	/** Le module isolé : ses pistes et ses voisins restent allumés, le reste s'efface. */
+	let focus = '';
 	/** @type {{ line: SVGPolylineElement, a: number[], b: number[] }[]} */
 	let grid = [];
 	let signature = '';
@@ -325,7 +328,7 @@ export function createScene(svg, { onhover, onpick }) {
 			)
 			.join(' ');
 
-	/** Le cadrage couvre toute la rotation : la scène pivote sans jamais sauter ni sortir. */
+	/** Le cadrage tient la scène à son angle d'origine ; tournée à la main, elle peut déborder un moment. */
 	function fitScene() {
 		if (!placed.length || !size.w || !size.h) return;
 		const xs = placed.flatMap((node) => [node.x, node.x + node.w]);
@@ -335,19 +338,15 @@ export function createScene(svg, { onhover, onpick }) {
 			y: (Math.min(...ys) + Math.max(...ys)) / 2
 		};
 		const all = [];
-		for (const yaw of [-YAW_MAX, 0, YAW_MAX]) {
-			for (const pitch of [-PITCH_MAX / 2, PITCH_MAX / 2]) {
-				for (const node of placed) {
-					const z = node.h + node.base + 1.6;
-					for (const [x, y] of [
-						[node.x, node.y],
-						[node.x + node.w, node.y],
-						[node.x, node.y + node.d],
-						[node.x + node.w, node.y + node.d]
-					]) {
-						all.push(project(x, y, 0, yaw, pitch), project(x, y, z, yaw, pitch));
-					}
-				}
+		for (const node of placed) {
+			const z = node.h + node.base + 1.6;
+			for (const [x, y] of [
+				[node.x, node.y],
+				[node.x + node.w, node.y],
+				[node.x, node.y + node.d],
+				[node.x + node.w, node.y + node.d]
+			]) {
+				all.push(project(x, y, 0, 0, 0), project(x, y, z, 0, 0));
 			}
 		}
 		const px = all.map((p) => p[0]);
@@ -391,10 +390,19 @@ export function createScene(svg, { onhover, onpick }) {
 
 	function buildLines() {
 		groups.links.replaceChildren();
-		lines = sceneLinks(placed, sourceLinks).map((item) => ({
-			item,
-			line: make('polyline', 'link', groups.links)
-		}));
+		groups.raised.replaceChildren();
+		const plate = placed.find((node) => node.plate);
+		lines = sceneLinks(placed, sourceLinks).map((item) => {
+			const ground = make('g', 'trace', groups.links);
+			const raised = make('g', 'trace', groups.raised);
+			return {
+				item,
+				runs: splitOnFloor(item.path, plate),
+				ground: make('path', 'link', ground),
+				raised: make('path', 'link', raised),
+				pads: [make('circle', 'pad', raised), make('circle', 'pad', raised)]
+			};
+		});
 	}
 
 	function paintStates() {
@@ -410,9 +418,30 @@ export function createScene(svg, { onhover, onpick }) {
 			shape.label.classList.toggle('down', node.state === 'down');
 			shape.label.classList.toggle('sel', node.id === selected);
 		}
-		for (const { item, line } of lines) {
-			line.style.setProperty('--c', item.to.color);
-			line.classList.toggle('off', item.from.state === 'down' || item.to.state === 'down');
+		const host = placed.find((node) => node.plate);
+		const focused = placed.find((node) => node.id === focus);
+		/** @type {Set<string>} */
+		const lit = new Set();
+		for (const { item, ground, raised } of lines) {
+			const on = !focused || item.from === focused || item.to === focused;
+			const down = item.from.state === 'down' || item.to.state === 'down';
+			for (const path of [ground, raised]) {
+				const group = /** @type {SVGGElement} */ (path.parentNode);
+				group.style.setProperty('--c', item.to.color);
+				group.classList.toggle('dim', !on);
+				path.classList.toggle('off', down);
+			}
+			if (focused && on) lit.add(item.from.id).add(item.to.id);
+		}
+		if (focused) lit.add(focused.id);
+		for (const node of placed) {
+			// L'hôte qu'on regarde garde ses invités ; un invité regardé garde son hôte.
+			const on =
+				!focused ||
+				lit.has(node.id) ||
+				(node.onPlate && focused === host) ||
+				(node === host && focused.onPlate);
+			shapes.get(node.id)?.g.classList.toggle('dim', !on);
 		}
 	}
 
@@ -428,8 +457,16 @@ export function createScene(svg, { onhover, onpick }) {
 			buildShapes();
 			buildLines();
 		} else {
-			// Les bouts des liens suivent les nœuds fraîchement placés.
-			lines = sceneLinks(placed, sourceLinks).map((item, i) => ({ item, line: lines[i].line }));
+			// Les pistes restent où elles sont ; leurs bouts reprennent l'état frais des nœuds.
+			const byId = new Map(placed.map((node) => [node.id, node]));
+			lines = lines.map(({ item, ...rest }) => ({
+				...rest,
+				item: {
+					...item,
+					from: byId.get(item.from.id) ?? item.from,
+					to: byId.get(item.to.id) ?? item.to
+				}
+			}));
 		}
 		paintStates();
 		draw();
@@ -439,8 +476,59 @@ export function createScene(svg, { onhover, onpick }) {
 		if (!placed.length || !size.w) return;
 		const { yaw } = view;
 		for (const { line, a, b } of grid) line.setAttribute('points', points([a, b]));
-		for (const { item, line } of lines) {
-			line.setAttribute('points', points(item.path.map(([x, y]) => [x, y, 0])));
+		const plate = placed.find((node) => node.plate);
+		const top = plate ? plate.base + plate.h : 0;
+		/** @param {[number, number][]} list @param {number} z */
+		const line = (list, z) =>
+			'M' +
+			list
+				.map(([x, y]) =>
+					toPx(x, y, z)
+						.map((value) => value.toFixed(1))
+						.join(' ')
+				)
+				.join('L');
+		for (const { runs, ground, raised, pads } of lines) {
+			ground.setAttribute(
+				'd',
+				runs
+					.filter((run) => !run.up)
+					.map((run) => line(run.points, 0))
+					.join('')
+			);
+			// Sur le plateau : ses bouts, et un via qui monte du sol à chaque passage du bord.
+			const vias = runs.slice(1).map((run) => {
+				const [x, y] = run.points[0];
+				return line(
+					[
+						[x, y],
+						[x, y]
+					],
+					0
+				).replace(
+					/L.*/,
+					'L' +
+						toPx(x, y, top)
+							.map((v) => v.toFixed(1))
+							.join(' ')
+				);
+			});
+			raised.setAttribute(
+				'd',
+				runs
+					.filter((run) => run.up)
+					.map((run) => line(run.points, top))
+					.concat(vias)
+					.join('')
+			);
+			const ends = [runs[0], runs[runs.length - 1]];
+			ends.forEach((run, k) => {
+				const [x, y] = k ? run.points[run.points.length - 1] : run.points[0];
+				const [px, py] = toPx(x, y, run.up ? top : 0);
+				pads[k].setAttribute('cx', px.toFixed(1));
+				pads[k].setAttribute('cy', py.toFixed(1));
+				pads[k].setAttribute('r', String(Math.max(1.5, Math.min(3, fit.s * 0.16))));
+			});
 		}
 
 		// Du plus loin au plus proche ; les invités restent posés sur le plateau de l'hôte.
@@ -463,6 +551,7 @@ export function createScene(svg, { onhover, onpick }) {
 			for (const node of sequence) {
 				const shape = shapes.get(node.id);
 				if (shape) groups.nodes.append(shape.g);
+				if (node.plate) groups.nodes.append(groups.raised);
 			}
 		}
 
@@ -610,8 +699,9 @@ export function createScene(svg, { onhover, onpick }) {
 			return;
 		}
 		const step = () => {
-			view.yaw += (view.targetYaw - view.yaw) * DAMPING;
-			view.pitch += (view.targetPitch - view.pitch) * DAMPING;
+			const damping = grab ? GRAB_DAMPING : DAMPING;
+			view.yaw += (view.targetYaw - view.yaw) * damping;
+			view.pitch += (view.targetPitch - view.pitch) * damping;
 			draw();
 			const moving =
 				Math.abs(view.targetYaw - view.yaw) > 0.001 ||
@@ -627,26 +717,87 @@ export function createScene(svg, { onhover, onpick }) {
 			/** @type {Element | null} */ (target)?.closest?.('.node')
 		)?.dataset.id;
 
+	/**
+	 * À la souris, glisser fait tourner la scène : une largeur de carte pour un tour, de haut en bas pour la
+	 * pencher. Relâchée, elle reprend son angle d'origine au bout de `RETURN_MS`. Un clic sans glisser
+	 * choisit toujours un module. Au doigt, glisser reste le défilement de la page.
+	 * @type {{ x: number, y: number, yaw: number, pitch: number, id: number, moved: boolean } | null}
+	 */
+	let grab = null;
+	/** Le clic qui suit une rotation n'est pas un choix. */
+	let dragged = false;
+	/** @type {ReturnType<typeof setTimeout> | undefined} */
+	let back;
+	/** @param {PointerEvent} event */
+	function ondown(event) {
+		if (event.button !== 0 || event.pointerType !== 'mouse' || isStill(svg)) return;
+		dragged = false;
+		grab = {
+			x: event.clientX,
+			y: event.clientY,
+			yaw: view.targetYaw,
+			pitch: view.targetPitch,
+			id: event.pointerId,
+			moved: false
+		};
+	}
+	/** @param {PointerEvent} event */
+	function onup(event) {
+		if (!grab || event.pointerId !== grab.id) return;
+		const { moved } = grab;
+		grab = null;
+		if (!moved) return;
+		dragged = true;
+		stage.classList.remove('grabbed');
+		back = setTimeout(() => {
+			// Le plus court chemin vers l'angle d'origine, même après plusieurs tours.
+			const turns = Math.round(view.yaw / (2 * Math.PI)) * 2 * Math.PI;
+			view.yaw -= turns;
+			view.targetYaw = view.targetPitch = 0;
+			animate();
+		}, RETURN_MS);
+	}
 	/** @param {PointerEvent} event */
 	function onmove(event) {
-		if (event.pointerType === 'mouse') {
+		if (grab && event.pointerId === grab.id) {
+			if (!grab.moved) {
+				if (Math.hypot(event.clientX - grab.x, event.clientY - grab.y) < DRAG_PX) {
+					onhover(nodeUnder(event.target) ?? null);
+					return;
+				}
+				grab.moved = true;
+				clearTimeout(back);
+				stage.classList.add('grabbed');
+				stage.setPointerCapture(event.pointerId);
+			}
 			const box = stage.getBoundingClientRect();
-			view.targetYaw = ((event.clientX - box.left) / box.width - 0.5) * 2 * YAW_MAX;
-			view.targetPitch = ((event.clientY - box.top) / box.height - 0.5) * -PITCH_MAX;
+			view.targetYaw = grab.yaw - ((event.clientX - grab.x) / box.width) * 2 * Math.PI;
+			view.targetPitch = Math.max(
+				-PITCH_MAX,
+				Math.min(PITCH_MAX, grab.pitch + ((event.clientY - grab.y) / box.height) * PITCH_MAX * 2)
+			);
 			animate();
+			return;
 		}
 		onhover(nodeUnder(event.target) ?? null);
 	}
 	function onleave() {
-		onhover(null);
-		view.targetYaw = 0;
-		view.targetPitch = 0;
-		animate();
+		if (!grab) onhover(null);
 	}
 	/** @param {MouseEvent} event */
 	function onclick(event) {
-		onpick(nodeUnder(event.target) ?? null);
+		if (dragged) {
+			// Ni choix ici, ni « clic dans le vide » pour la carte.
+			dragged = false;
+			event.stopPropagation();
+			return;
+		}
+		const id = nodeUnder(event.target);
+		if (id) onpick(id);
 	}
+	stage.addEventListener('pointerdown', ondown);
+	stage.addEventListener('pointerup', onup);
+	stage.addEventListener('pointercancel', onup);
 	stage.addEventListener('pointermove', onmove);
 	stage.addEventListener('pointerleave', onleave);
 	stage.addEventListener('click', onclick);
@@ -666,9 +817,19 @@ export function createScene(svg, { onhover, onpick }) {
 			paintStates();
 			draw();
 		},
+		/** Isole un module et ses pistes ; `null` rallume tout. @param {string | null} id */
+		isolate(id) {
+			if ((id ?? '') === focus) return;
+			focus = id ?? '';
+			paintStates();
+		},
 		destroy() {
 			if (view.frame) cancelAnimationFrame(view.frame);
+			clearTimeout(back);
 			observer.disconnect();
+			stage.removeEventListener('pointerdown', ondown);
+			stage.removeEventListener('pointerup', onup);
+			stage.removeEventListener('pointercancel', onup);
 			stage.removeEventListener('pointermove', onmove);
 			stage.removeEventListener('pointerleave', onleave);
 			stage.removeEventListener('click', onclick);
