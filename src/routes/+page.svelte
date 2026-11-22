@@ -1831,7 +1831,7 @@
 	 * cette carte seule, en une écriture même s'il en touche plusieurs. Rend le refus du serveur, ou une
 	 * chaîne vide.
 	 * @param {any} slot
-	 * @param {Partial<Record<'cardCams' | 'cardEvery' | 'cardRange' | 'cardRefresh' | 'cardMachines' | 'cardViews' | 'cardHide' | 'cardEntities' | 'cardAlerts', Record<string, unknown>>>} edits
+	 * @param {Partial<Record<'cardCams' | 'cardEvery' | 'cardRange' | 'cardRefresh' | 'cardMachines' | 'cardInterfaces' | 'cardViews' | 'cardHide' | 'cardEntities' | 'cardAlerts', Record<string, unknown>>>} edits
 	 */
 	async function writeCard(slot, edits) {
 		const at = {
@@ -2096,6 +2096,10 @@
 						: undefined}
 					onmachines={slot.type === 'traffic' && active && data.edit.enabled && !editing
 						? (/** @type {string[]} */ machines) => writeCard(slot, { cardMachines: { machines } })
+						: undefined}
+					oninterfaces={slot.type === 'speed' && active && data.edit.enabled && !editing
+						? (/** @type {string[]} */ interfaces) =>
+								writeCard(slot, { cardInterfaces: { interfaces } })
 						: undefined}
 					onentities={slot.type === 'home' && active && data.edit.enabled && !editing
 						? (/** @type {string[]} */ entities, /** @type {Record<string, any>} */ alerts) =>

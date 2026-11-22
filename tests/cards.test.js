@@ -681,3 +681,29 @@ test('desks depuis l’en-tête : renommer, réordonner, supprimer, sans toucher
 	);
 	assert.equal(check([{ id: 'main', name: ' ' }]), false);
 });
+
+test('Débit : le menu INTERFACES écrit ses interfaces sur la carte, et les retire', () => {
+	const text = [
+		'layouts:',
+		'  desktop:',
+		'    plateau: { cols: 60, rows: 40 }',
+		'    widgets:',
+		'      - { type: speed, x: 0, y: 0, w: 20, h: 12 } # débit',
+		''
+	].join('\n');
+	const edit = {
+		desk: 'main',
+		layout: /** @type {const} */ ('desktop'),
+		index: 0,
+		interfaces: ['atelier:eno1', 'freebox']
+	};
+	const saved = applyEdits(text, { cardInterfaces: edit });
+	assert.match(saved, /options: \{ interfaces: \[ atelier:eno1, freebox \] \} \} # débit/);
+	const cleared = applyEdits(saved, { cardInterfaces: { ...edit, interfaces: [] } });
+	assert.match(cleared, /- \{ type: speed, x: 0, y: 0, w: 20, h: 12 \} # débit/);
+	const check = (/** @type {string[]} */ interfaces) =>
+		v.safeParse(EditsSchema, { revision: 1, cardInterfaces: { ...edit, interfaces } }).success;
+	assert.equal(check(['pve-garage', 'atelier:enp3s0.10']), true);
+	assert.equal(check(['../etc']), false);
+	assert.equal(check(['freebox', 'freebox']), false);
+});

@@ -60,11 +60,11 @@ function readValue(text, name) {
 }
 
 /**
- * Les octets reçus et envoyés par la sortie de la machine : l'interface réelle la plus chargée.
+ * Les octets reçus et envoyés par chaque interface réelle de la machine, la plus chargée d'abord.
  * @param {string} text
- * @returns {{ device: string, rx: number, tx: number } | null}
+ * @returns {{ device: string, rx: number, tx: number }[]}
  */
-export function readLink(text) {
+export function readLinks(text) {
 	const sent = new Map(
 		readMetric(text, 'node_network_transmit_bytes_total').map(({ labels, value }) => [
 			labels.device,
@@ -78,7 +78,29 @@ export function readLink(text) {
 			rx: value,
 			tx: sent.get(labels.device) ?? 0
 		}));
-	return links.sort((a, b) => b.rx + b.tx - (a.rx + a.tx))[0] ?? null;
+	return links.sort((a, b) => b.rx + b.tx - (a.rx + a.tx));
+}
+
+/**
+ * La sortie de la machine : l'interface réelle la plus chargée.
+ * @param {string} text
+ * @returns {{ device: string, rx: number, tx: number } | null}
+ */
+export const readLink = (text) => readLinks(text)[0] ?? null;
+
+/**
+ * Le débit de chaque interface entre deux relevés, en octets par seconde reçus (`down`) et envoyés (`up`).
+ * @param {{ at: number, links: ReturnType<typeof readLinks> } | undefined} before
+ * @param {{ at: number, links: ReturnType<typeof readLinks> }} after
+ */
+export function linkRates(before, after) {
+	const seconds = before ? (after.at - before.at) / 1000 : 0;
+	return after.links.map((link) => {
+		const from = before?.links.find((other) => other.device === link.device);
+		/** @param {number | undefined} a @param {number} b */
+		const rate = (a, b) => (a !== undefined && seconds > 0 && b >= a ? (b - a) / seconds : null);
+		return { device: link.device, down: rate(from?.rx, link.rx), up: rate(from?.tx, link.tx) };
+	});
 }
 
 /**
@@ -409,6 +431,14 @@ export function ratesBetween(before, after) {
 const holder = () => globalThis;
 /** @type {Map<string, Reading>} Le dernier relevé de chaque adresse, gardé au rechargement de la config. */
 const readings = (holder().__preemdeskNodeExporter ??= new Map());
+/**
+ * Le dernier relevé des interfaces de chaque adresse, et le débit qu'il a donné : plusieurs interfaces d'une
+ * même machine, relevées ensemble, se partagent une seule lecture.
+ * @type {Map<string, { at: number, links: ReturnType<typeof readLinks>, rates: ReturnType<typeof linkRates> }>}
+ */
+const linkReadings = (holder().__preemdeskNodeExporterLinks ??= new Map());
+/** En dessous, une nouvelle demande reprend le débit déjà calculé. */
+const LINKS_REUSE_MS = 5000;
 
 /**
  * @param {{ url: string }} config
@@ -477,6 +507,15 @@ export function createNodeExporter(config, request) {
 				ram: memory.total ? ratio(memory.used, memory.total) : null,
 				io: rates.io
 			};
+		},
+		/** Le débit de chaque interface réelle, pour le bloc INTERFACES de la carte Débit. */
+		async links() {
+			const last = linkReadings.get(config.url);
+			if (last && Date.now() - last.at < LINKS_REUSE_MS) return last.rates;
+			const now = { at: Date.now(), links: readLinks(await fetchText()) };
+			const rates = linkRates(last, now);
+			linkReadings.set(config.url, { ...now, rates });
+			return rates;
 		},
 		/** Le nom de la machine et sa description, pour la carte Ressources. */
 		async about() {

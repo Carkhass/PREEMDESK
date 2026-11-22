@@ -49,6 +49,12 @@ import {
 } from './portainer.js';
 import { createProxmox } from './proxmox.js';
 import { parseMachine, trafficMachinesOf } from '#lib/widgets/traffic/machines.js';
+import {
+	INTERFACE_MEASURES,
+	interfaceHistoryId,
+	parseInterface,
+	speedInterfacesOf
+} from '#lib/widgets/speed/interfaces.js';
 import { createUnraid } from './unraid.js';
 import { createNodeExporter } from './node-exporter.js';
 import { archiveOf, startRecorder } from '#lib/history/recorder.server.js';
@@ -336,6 +342,12 @@ function historyTargets() {
 		measures: LATENCY_MEASURES,
 		sample: () => measureLatency(target)
 	}));
+	// Le débit de chaque interface qu'une carte Débit nomme, deux fois par minute.
+	const interfaces = speedInterfacesOf(getConfig().config).map((id) => ({
+		id: interfaceHistoryId(id),
+		measures: INTERFACE_MEASURES,
+		sample: () => interfaceRate(id)
+	}));
 	// Chaque onduleur, page fermée aussi : sa lecture tient elle-même son historique, rien à ajouter ici.
 	const upses = sources()
 		.instances.filter((item) => item.kind === 'nut')
@@ -346,7 +358,85 @@ function historyTargets() {
 				return null;
 			}
 		}));
-	return [...machines, ...latency, ...upses];
+	return [...machines, ...latency, ...interfaces, ...upses];
+}
+
+/**
+ * Le débit du moment d'une interface, en octets par seconde : une interface d'une machine Node Exporter, la
+ * sortie d'un nœud Proxmox (son rrd) ou la ligne d'une Freebox. `null` pour une interface inconnue.
+ * @param {string} id
+ * @returns {Promise<{ down: number | null, up: number | null } | null>}
+ */
+async function interfaceRate(id) {
+	const parsed = parseInterface(id);
+	const instance = parsed && sources().instances.find((item) => item.name === parsed.source);
+	if (!parsed || !instance) return null;
+	const view = sourcesFor([instance.name]);
+	if (instance.kind === 'node-exporter' && parsed.device) {
+		const links = await view['node-exporter']?.links();
+		const link = links?.find((item) => item.device === parsed.device);
+		return link ? { down: link.down, up: link.up } : null;
+	}
+	if (instance.kind === 'proxmox' && !parsed.device) return (await view.proxmox?.link()) ?? null;
+	if (instance.kind === 'freebox' && !parsed.device) {
+		const router = await view.sources.router?.();
+		return router ? { down: router.down ?? null, up: router.up ?? null } : null;
+	}
+	return null;
+}
+
+/**
+ * Ce que le bloc INTERFACES propose à cocher : chaque interface de chaque machine Node Exporter, la sortie de
+ * chaque nœud Proxmox, la ligne de chaque Freebox.
+ */
+async function interfaceChoices() {
+	const lists = await Promise.all(
+		sources().instances.map(async ({ name, kind }) => {
+			const view = sourcesFor([name]);
+			if (kind === 'node-exporter') {
+				const client = view['node-exporter'];
+				if (!client) return [];
+				const [links, about] = await Promise.all([optional(client.links), optional(client.about)]);
+				return (links ?? []).map((link) => ({
+					id: `${name}:${link.device}`,
+					name: link.device,
+					note: about?.name ?? name
+				}));
+			}
+			if (kind === 'proxmox') return [{ id: name, name, note: 'sortie du nœud Proxmox' }];
+			if (kind === 'freebox') return [{ id: name, name: 'Freebox', note: 'ligne' }];
+			return [];
+		})
+	);
+	return lists.flat();
+}
+
+/**
+ * Le bloc INTERFACES : chaque interface que les cartes Débit nomment, son débit du moment et ses courbes, et
+ * ce qu'on peut cocher.
+ * @param {any} config
+ * @param {number} hours
+ * @param {number} now En secondes.
+ */
+async function speedInterfaces(config, hours, now) {
+	const named = speedInterfacesOf(config);
+	const choices = await interfaceChoices();
+	const list = await Promise.all(
+		named.map(async (id) => {
+			const archive = archiveOf(interfaceHistoryId(id), INTERFACE_MEASURES);
+			const { down, up } = archive.series(hours, now);
+			const choice = choices.find((item) => item.id === id);
+			return {
+				id,
+				name: choice?.name ?? id,
+				note: choice?.note ?? 'introuvable',
+				now: await optional(() => interfaceRate(id)),
+				down,
+				up
+			};
+		})
+	);
+	return { list, choices };
 }
 
 /**
@@ -380,6 +470,7 @@ async function speedData(config, source = null) {
 	const age = (now - oldest) / 3600;
 	const hours = age < 1 ? 1 : age < 6 ? 6 : 24;
 	const tests = archiveOf(SPEED_ID, SPEED_MEASURES);
+	const interfaces = await speedInterfaces(config, hours, now);
 	// Le débit des 30 derniers jours, test après test : la tendance de la ligne.
 	const month = tests.series(24 * 30, now);
 	return {
@@ -412,7 +503,9 @@ async function speedData(config, source = null) {
 				loss,
 				since: archive.since()
 			};
-		})
+		}),
+		interfaces: interfaces.list,
+		interfaceChoices: interfaces.choices
 	};
 }
 

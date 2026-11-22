@@ -342,6 +342,9 @@ topology:
 # source Proxmox, sinon Unraid. Le nom de la machine ▾, sur la carte, ouvre
 # ce choix hors du mode édition. Une seule carte Ressources par desk ; dans une carte à onglets, elle montre
 # le nœud par défaut.
+# Débit : options: { interfaces: [atelier:eno1, proxmox, freebox] } ajoute le trafic de ces interfaces (reçu,
+# envoyé, et sa courbe) : une interface d'une machine Node Exporter par source:interface, la sortie d'un nœud
+# Proxmox ou la ligne d'une Freebox par le nom de leur source. Le menu INTERFACES ▾ de la carte les coche.
 # Maison : sans options, le résumé de toute la maison (lumières allumées, ouvertures, mouvements, présences).
 # options: { entities: [sensor.salon_temperature, { entity: light.salon, name: Salon }] } y ajoute ces entités,
 # chacune lue selon son type (capteur avec sa courbe sur 24 h, porte, lumière, thermostat, personne…), 40 au plus ;

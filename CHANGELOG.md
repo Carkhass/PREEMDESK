@@ -5,6 +5,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Carte Débit : bloc INTERFACES, le trafic des interfaces cochées (Node Exporter, nœud Proxmox, Freebox), avec
+  son historique.
 - Source Node Exporter : toute machine Linux devient une carte Hyperviseur, une carte Stockage et une ligne de
   Ressources, avec un historique tenu par Preemdesk. Elle lit aussi la santé des disques (RAID, ZFS, lecture
   seule : alerte critique), l'attente disque (PSI), le débit des disques et la consommation du processeur.

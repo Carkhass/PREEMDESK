@@ -159,6 +159,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   L'aperçu reste dans l'onglet : un rechargement l'oublie, un favori ne le garde pas.
 - **Effets de l'alerte critique** (tracé ECG, bords rouges, gyrophare, son…) : dans API et services, à côté des
   notifications. TESTER SUR LE TABLEAU y déclenche un incident fictif ; VU l'arrête.
+- **Le trafic d'une interface :** INTERFACES ▾ sur la carte Débit coche une interface d'une machine Node Exporter,
+  la sortie d'un nœud Proxmox ou la ligne de la Freebox. Chacune a sa ligne : reçu, envoyé, et la courbe des
+  dernières heures, relevée par Preemdesk même page fermée.
 - **Une machine Linux de plus :** Node Exporter sur la machine, puis Réglages › API › Node Exporter. Elle devient
   une carte Hyperviseur, une carte Stockage et une ligne de Ressources, avec un historique jusqu'à un an
   (`docs/sondes.md`).

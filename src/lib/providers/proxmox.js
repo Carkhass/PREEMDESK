@@ -444,6 +444,13 @@ export function createProxmox(options, request, readSensors) {
 				(await readSensors?.()) ?? null,
 				await get('/cluster/resources?type=vm', STATUS_TTL_MS).catch(() => [])
 			),
+		/** La sortie du nœud, la dernière minute de son rrd : octets par seconde reçus et envoyés. */
+		link: async () => {
+			const last = (await rrd('hour')).findLast(
+				(/** @type {any} */ point) => typeof point.netin === 'number'
+			);
+			return { down: last?.netin ?? null, up: last?.netout ?? null };
+		},
 		guests: async () =>
 			mapGuests(await get('/cluster/resources?type=vm', STATUS_TTL_MS), options.href ?? url),
 		storage: async () => mapStorage(await get(`${nodePath}/storage`, RRD_TTL_MS), options.storages),

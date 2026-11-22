@@ -2,18 +2,31 @@
 	import { sparkPoints } from '#lib/format.js';
 	import { elapsedLabel } from '#lib/freshness.js';
 	import CardGear from '#lib/ui/CardGear.svelte';
+	import CheckMenu from '#lib/ui/CheckMenu.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import { CARD_FIELDS, hiddenOf } from '../fields.js';
+	import { interfacesOf } from './interfaces.js';
 	import { LOSS_PERCENT, SLOW_MS } from './meta.js';
 
 	/**
 	 * Débit et latence. La latence, Preemdesk la mesure lui-même deux fois par minute (une connexion TCP
 	 * chronométrée vers chaque cible) : le chiffre du moment, la gigue, les pertes, et la courbe des 24 h (moins
 	 * tant que l'historique est plus jeune). Le débit, seulement avec `speedtest:` dans le YAML : le dernier test,
-	 * la tendance sur 30 jours, et TESTER pour en lancer un.
-	 * @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading', tabs?: import('svelte').Snippet, options?: { hide?: string[] }, onhide?: (hide: string[]) => Promise<string> }}
+	 * la tendance sur 30 jours, et TESTER pour en lancer un. Les interfaces cochées (`options.interfaces`) :
+	 * leur trafic du moment et sa courbe, relevés par Preemdesk.
+	 * @type {{
+	 *   data: any,
+	 *   status: 'ok' | 'warn' | 'down' | 'loading',
+	 *   tabs?: import('svelte').Snippet,
+	 *   options?: { hide?: string[], interfaces?: string[] },
+	 *   onhide?: (hide: string[]) => Promise<string>,
+	 *   oninterfaces?: (interfaces: string[]) => Promise<string>
+	 * }}
 	 */
-	let { data, status, tabs, options = {}, onhide } = $props();
+	let { data, status, tabs, options = {}, onhide, oninterfaces } = $props();
+	const menuId = $props.id();
+	/** @type {HTMLElement | undefined} */
+	let trigger = $state();
 	const hidden = $derived(hiddenOf('speed', options.hide));
 
 	const WIDTH = 300;
@@ -62,6 +75,30 @@
 		if (!test?.running) asked = '';
 	});
 
+	/** Les interfaces de la carte, dans l'ordre où elles ont été cochées. */
+	const chosen = $derived(interfacesOf(options));
+	const interfaces = $derived(
+		chosen.flatMap((id) => {
+			const found = (data?.interfaces ?? []).find((/** @type {any} */ item) => item.id === id);
+			return found ? [found] : [];
+		})
+	);
+	const choices = $derived(/** @type {any[]} */ (data?.interfaceChoices ?? []));
+	let busy = $state(false);
+	let problem = $state('');
+	/** @param {string[]} next */
+	async function chooseInterfaces(next) {
+		if (!oninterfaces) return;
+		busy = true;
+		problem = (await oninterfaces(next)) ?? '';
+		busy = false;
+	}
+	/** Octets par seconde en Mb/s : l'unité du test de débit, juste au-dessus. @param {(number | null)[]} values */
+	const toMbps = (values) =>
+		(values ?? []).map((value) => (typeof value === 'number' ? (value * 8) / 1e6 : null));
+	/** @param {number | null | undefined} bytes */
+	const bytesRate = (bytes) => rate(typeof bytes === 'number' ? (bytes * 8) / 1e6 : null);
+
 	/** Les tranches où des connexions se sont perdues : un trait rouge au pied de la courbe. @param {any} target */
 	const lossMarks = (target) =>
 		/** @type {(number | null)[]} */ (target.loss ?? []).flatMap((loss, i, all) =>
@@ -82,7 +119,34 @@
 	{tabs}
 >
 	{#snippet aside()}
-		<span class="font-mono text-[.7rem] text-label">{data?.hours ?? 24} h</span>
+		<span class="flex items-center gap-3">
+			{#if oninterfaces && choices.length}
+				<button
+					bind:this={trigger}
+					type="button"
+					class="pick font-mono"
+					popovertarget="{menuId}-interfaces"
+					aria-label="Choisir les interfaces de cette carte : {chosen.length} cochée{chosen.length >
+					1
+						? 's'
+						: ''}">INTERFACES<span aria-hidden="true">▾</span></button
+				>
+				<CheckMenu
+					id="{menuId}-interfaces"
+					anchor={trigger}
+					title="Interfaces de la carte"
+					items={choices}
+					{chosen}
+					hint={chosen.length
+						? 'Une ligne par interface cochée : son trafic, reçu et envoyé.'
+						: 'Rien de coché : la carte ne montre que la latence et le test de débit.'}
+					{busy}
+					error={problem}
+					onchange={chooseInterfaces}
+				/>
+			{/if}
+			<span class="font-mono text-[.7rem] text-label">{data?.hours ?? 24} h</span>
+		</span>
 	{/snippet}
 
 	{#if test && !hidden.has('test')}
@@ -139,6 +203,43 @@
 		</section>
 	{/if}
 
+	{#if interfaces.length && !hidden.has('interfaces')}
+		<ul class="targets ifaces m-0 list-none p-0">
+			{#each interfaces as item (item.id)}
+				{@const down = bytesRate(item.now?.down)}
+				{@const up = bytesRate(item.now?.up)}
+				{@const inbound = sparkPoints(toMbps(item.down), WIDTH)}
+				{@const outbound = sparkPoints(toMbps(item.up), WIDTH)}
+				<li class="target iface" class:wait={!item.now} data-search>
+					<div class="head font-mono">
+						<b class="name">{item.name}</b>
+						<span class="host text-label">{item.note}</span>
+						<span class="value flow">
+							<span class="down"><span aria-label="reçu">↓</span>{down.value}</span>
+							<span class="up"><span aria-label="envoyé">↑</span>{up.value}</span>
+							<span class="unit">{down.unit === up.unit ? down.unit : ''}</span>
+						</span>
+					</div>
+					{#if !hidden.has('curves')}
+						<div class="plot" aria-hidden="true">
+							{#if inbound.line}
+								<svg viewBox="0 0 {WIDTH} 100" preserveAspectRatio="none">
+									<polygon points={inbound.area} />
+									<polyline points={inbound.line} />
+								</svg>
+							{/if}
+							{#if outbound.line}
+								<svg class="out" viewBox="0 0 {WIDTH} 100" preserveAspectRatio="none">
+									<polyline points={outbound.line} />
+								</svg>
+							{/if}
+						</div>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+	{/if}
+
 	{#if targets.length}
 		<ul class="targets m-0 list-none p-0">
 			{#each targets as target (target.name)}
@@ -186,7 +287,7 @@
 				<span>−{data?.hours ?? 24} h</span><span>maintenant</span>
 			</div>
 		{/if}
-	{:else}
+	{:else if !interfaces.length}
 		<p class="cw-label m-0">Aucune cible de latence.</p>
 	{/if}
 </Panel>
@@ -237,6 +338,49 @@
 			flex: none;
 			min-height: 4.2rem;
 			container-type: normal;
+		}
+	}
+	/* Une interface : reçu en couleur principale (sa surface), envoyé en secondaire (un trait). */
+	.ifaces {
+		flex: none;
+		max-height: 50%;
+		margin-bottom: 0.6rem;
+	}
+	.flow {
+		display: inline-flex;
+		gap: 0.6rem;
+		align-items: baseline;
+		font-size: 0.95rem;
+		font-weight: 600;
+	}
+	.flow .down {
+		color: var(--acc);
+	}
+	.flow .up {
+		color: var(--sec);
+	}
+	.out polyline {
+		stroke: var(--sec);
+	}
+	.pick {
+		display: inline-flex;
+		gap: 0.25rem;
+		align-items: baseline;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--sec);
+		font-size: 0.7rem;
+		letter-spacing: 0.12em;
+		cursor: pointer;
+	}
+	.pick:focus-visible {
+		outline: 1px solid var(--sec);
+		outline-offset: 2px;
+	}
+	@media (pointer: coarse) {
+		.pick {
+			min-height: 44px;
 		}
 	}
 	.target.wait {

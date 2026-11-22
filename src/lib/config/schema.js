@@ -13,6 +13,7 @@ import { REFRESH_STEPS } from '#lib/widgets/refresh.js';
 import { hoursRange } from '#lib/kiosk.js';
 import { UPTIME_DAYS, parseWhen } from '#lib/history/uptime.js';
 import { MACHINE_ID, MAX_MACHINES } from '#lib/widgets/traffic/machines.js';
+import { INTERFACE_ID, MAX_INTERFACES } from '#lib/widgets/speed/interfaces.js';
 import { ENTITY_ID, MAX_ENTITIES } from '#lib/providers/homeassistant.js';
 import { CAMERA_EVERY } from '#lib/providers/frigate.js';
 import { OUTSIDE_EXTRAS, parseRange } from '#lib/zones.js';
@@ -748,6 +749,20 @@ export const EditsSchema = v.object({
 				v.array(v.pipe(v.string(), v.regex(MACHINE_ID))),
 				v.maxLength(MAX_MACHINES),
 				v.check((list) => new Set(list).size === list.length, 'Une machine en double')
+			),
+			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
+		})
+	),
+	// Les interfaces d'une carte Débit, choisies depuis son menu INTERFACES, dans leur ordre.
+	cardInterfaces: v.optional(
+		v.object({
+			desk: DeskId,
+			layout: v.picklist(['desktop', 'wide']),
+			index: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(40)),
+			interfaces: v.pipe(
+				v.array(v.pipe(v.string(), v.regex(INTERFACE_ID))),
+				v.maxLength(MAX_INTERFACES),
+				v.check((list) => new Set(list).size === list.length, 'Une interface en double')
 			),
 			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
 		})

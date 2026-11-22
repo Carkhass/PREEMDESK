@@ -5,9 +5,12 @@ import {
 	mapNodeExporter,
 	mapNodeExporterStorage,
 	ratesBetween,
+	linkRates,
 	readCounters,
-	readLink
+	readLink,
+	readLinks
 } from '#lib/providers/node-exporter.js';
+import { interfacesOf } from '#lib/widgets/speed/interfaces.js';
 import { buildAlerts } from '#lib/providers/alerts.js';
 import { readCpuCounters } from '#lib/providers/sensors.js';
 
@@ -161,4 +164,17 @@ test('Node Exporter : RAID, ZFS et lecture seule sur la carte Stockage, en alert
 			['disk-health:/tank/media', 'critical']
 		]
 	);
+});
+
+test('Node Exporter : le débit de chaque interface, pour le bloc INTERFACES', () => {
+	const at = (/** @type {number} */ t) => ({
+		at: t * 1000,
+		links: readLinks(metrics({ idle: 1, user: 1, rx: t * 1000, tx: t * 100 }))
+	});
+	assert.deepEqual(linkRates(at(10), at(20)), [{ device: 'eth0', down: 1000, up: 100 }]);
+	assert.deepEqual(linkRates(undefined, at(20)), [{ device: 'eth0', down: null, up: null }]);
+	assert.deepEqual(interfacesOf({ interfaces: ['atelier:eno1', 'atelier:eno1', '../x', 'pve'] }), [
+		'atelier:eno1',
+		'pve'
+	]);
 });

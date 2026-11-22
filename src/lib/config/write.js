@@ -29,6 +29,7 @@ import { keepFormat } from './keep-format.js';
  *   cardRange?: CardRangeEdit,
  *   cardRefresh?: CardRefreshEdit,
  *   cardMachines?: CardMachinesEdit,
+ *   cardInterfaces?: CardInterfacesEdit,
  *   cardEntities?: CardEntitiesEdit,
  *   cardAlerts?: CardAlertsEdit,
  *   cardViews?: CardViewsEdit,
@@ -43,6 +44,7 @@ import { keepFormat } from './keep-format.js';
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, range: number | null, screen?: number }} CardRangeEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, type: string, refresh: number | null, screen?: number }} CardRefreshEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, machines: string[], screen?: number }} CardMachinesEdit
+ * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, interfaces: string[], screen?: number }} CardInterfacesEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, entities: string[], screen?: number }} CardEntitiesEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, alerts: Record<string, false | null | { above?: number, below?: number, open?: number, severity?: 'critical' | 'warning' }>, screen?: number }} CardAlertsEdit
  * @typedef {{ cpu?: string, ram?: string, stacked?: boolean, metrics?: string }} NodeViews
@@ -368,6 +370,23 @@ function writeCardMachines(doc, { desk, layout, index, machines, screen }) {
 }
 
 /**
+ * Les interfaces d'une carte Débit, dans l'ordre de ses lignes. Vide : la carte n'a plus de bloc INTERFACES.
+ * @param {import('yaml').Document} doc
+ * @param {CardInterfacesEdit} edit
+ */
+function writeCardInterfaces(doc, { desk, layout, index, interfaces, screen }) {
+	const { card } = findCard(doc, { desk, layout, index, type: 'speed', screen });
+	const options = card.get('options', true);
+	if (interfaces.length) {
+		if (isMap(options)) options.set('interfaces', doc.createNode(interfaces, { flow: true }));
+		else card.set('options', doc.createNode({ interfaces }, { flow: true }));
+	} else if (isMap(options)) {
+		options.delete('interfaces');
+		if (!options.items.length) card.delete('options');
+	}
+}
+
+/**
  * Les entités d'une carte Maison, dans l'ordre donné. Une entité déjà écrite sous sa forme longue
  * (`{ entity, name, alert }`) la garde : seul le choix change, pas ce qu'on avait réglé à la main.
  * @param {import('yaml').Document} doc
@@ -574,6 +593,7 @@ export function applyEdits(text, edits) {
 	if (edits.cardRange) writeCardRange(doc, edits.cardRange);
 	if (edits.cardRefresh) writeCardRefresh(doc, edits.cardRefresh);
 	if (edits.cardMachines) writeCardMachines(doc, edits.cardMachines);
+	if (edits.cardInterfaces) writeCardInterfaces(doc, edits.cardInterfaces);
 	if (edits.cardEntities) writeCardEntities(doc, edits.cardEntities);
 	if (edits.cardAlerts) writeCardAlerts(doc, edits.cardAlerts);
 	if (edits.cardViews) writeCardViews(doc, edits.cardViews);

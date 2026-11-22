@@ -29,6 +29,7 @@ export const CARD_FIELDS = {
 	],
 	speed: [
 		['test', 'débit du dernier test'],
+		['interfaces', 'interfaces'],
 		['meta', 'gigue et pertes'],
 		['curves', 'courbes de latence']
 	],
