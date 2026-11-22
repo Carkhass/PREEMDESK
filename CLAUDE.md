@@ -454,8 +454,11 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
 - **En-tête latéral** — L'en-tête à gauche ou à droite de l'écran (`side: left | right`) : les quatre blocs empilés en
   colonne, qu'on tire de haut en bas, et le plateau qui gagne la hauteur perdue. À voir : l'onglet d'alerte et le bandeau
   de ce côté-là, et une largeur qui laisse lire l'horloge et les desks.
-- **Panneau des réglages** — À revoir entièrement : il est devenu un fourre-tout. Le réorganiser par sujet, avec une passe
-  de design (`/impeccable`).
+- **Panneau des réglages** — Fait (maquette : artifact « Réglages Preemdesk ») : sept sujets dans un rail qui suit le
+  défilement, une ligne d'aide sous chaque réglage, réglages fins repliés (logo, relais du titre), préréglages
+  d'ambiance (`src/lib/theme/presets.js`, sans clé dans le YAML : ils posent des valeurs), curseurs qui affichent leur
+  valeur en direct, ANNULER ; sur téléphone, une seule liste aux titres collés en haut. Les effets de l'alerte critique
+  sont passés dans API et services, à côté des notifications (`?alerttest=1` lance le test sur le tableau).
 - **Desks depuis l'en-tête** — Fait : le + de la barre des desks ouvre leur menu hors du mode édition (renommer,
   réordonner, supprimer, `deskList`) ; un nouveau desk passe toujours par le mode édition.
 - **Mode kiosque** — Fait : `?kiosk=1`, et par l'adresse de chaque écran `rotate=` (desks qui tournent), `shift=1`

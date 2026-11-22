@@ -1,6 +1,7 @@
 <script>
 	import { LIGHT_FORCED } from '#lib/theme/appearance.js';
 	import { applyAppearance } from '#lib/theme/apply.js';
+	import { PRESETS, presetOf } from '#lib/theme/presets.js';
 	import { accentFill, CUSTOM_THEME, THEMES, themeOf } from '#lib/theme/themes.js';
 	import {
 		DARK_COLOR_MESSAGE,
@@ -14,15 +15,14 @@
 	/**
 	 * @type {{
 	 *   appearance: import('#lib/theme/appearance.js').Appearance,
-	 *   alertTest: boolean,
-	 *   ontest: () => void,
 	 *   pending: number,
 	 *   onsave?: () => Promise<boolean>,
+	 *   ondiscard?: () => Promise<void>,
 	 *   saveMessage: string,
 	 *   auth?: { via: 'proxy' | 'password' | null, user: string | null }
 	 * }}
 	 */
-	let { appearance, alertTest, ontest, pending, onsave, saveMessage, auth } = $props();
+	let { appearance, pending, onsave, ondiscard, saveMessage, auth } = $props();
 
 	/** Ferme l'accès de ce navigateur, puis l'écran de verrouillage s'affiche. */
 	async function logout() {
@@ -49,25 +49,41 @@
 		if (saved && panel?.matches(':popover-open')) panel.hidePopover();
 	}
 
+	const percent = (/** @type {number} */ value) => `${value} %`;
+	/** @param {string} none */
+	const percentOr = (none) => (/** @type {number} */ value) => (value ? `${value} %` : none);
+	const seconds = (/** @type {number} */ value) => `${value} s`;
+
 	/**
-	 * Une famille par sujet, réparties sur deux colonnes : le panneau se lit sans défiler sur un écran
-	 * courant. Une nouvelle option rejoint la famille de son sujet, ou en ouvre une si aucune ne convient.
-	 * @typedef {{ kind: 'themes', key: string, label: string }} Themes
-	 * @typedef {{ kind: 'choice', key: string, label: string, options: [string, string][] }} Choice
-	 * @typedef {{ kind: 'range', key: string, label: string, min: number, max: number, step: number, unit?: string, zero?: string }} Range
-	 * @typedef {{ kind: 'toggle', key: string, label: string, note?: string, slider?: { key: string, label: string, min: number, max: number, step: number } }} Toggle
-	 * @typedef {{ kind: 'wallpapers', key: string, label: string }} Wallpapers
-	 * @type {{ title: string, items: (Themes | Choice | Range | Toggle | Wallpapers)[], test?: boolean }[]}
+	 * Un sujet par section, dans l'ordre du rail. Une nouvelle option rejoint le sujet qu'elle concerne, ou
+	 * en ouvre un. Chaque réglage dit en une ligne ce qu'il change à l'écran ; le détail technique reste
+	 * dans key-docs. `when` : visible seulement si ce réglage est actif. `fine` : replié sous « Réglages
+	 * fins », pour qui veut aller plus loin.
+	 * @typedef {{ kind: 'switch', key: string, label: string, hint: string, when?: string }} Switch
+	 * @typedef {{ kind: 'seg' | 'select', key: string, label: string, hint: string, options: [string, string][], when?: string }} Choice
+	 * @typedef {{ kind: 'range', key: string, label: string, hint?: string, min: number, max: number, step: number, format: (value: number) => string, when?: string }} Range
+	 * @typedef {{ kind: 'themes' | 'wallpapers', key: string }} Special
+	 * @typedef {Switch | Choice | Range | Special} Setting
+	 * @typedef {{ kind: 'fine', key: string, label: string, rows: Setting[] }} Fine
+	 * @type {{ id: string, title: string, note: string, rows: (Setting | Fine)[] }[]}
 	 */
-	const GROUPS = [
+	const SECTIONS = [
 		{
-			title: 'Ambiance',
-			items: [
-				{ kind: 'themes', key: 'theme', label: 'Thème' },
+			id: 'colors',
+			title: 'Couleurs',
+			note: 'thème et couleurs perso',
+			rows: [{ kind: 'themes', key: 'theme' }]
+		},
+		{
+			id: 'background',
+			title: 'Fond',
+			note: 'derrière les cartes',
+			rows: [
 				{
-					kind: 'choice',
+					kind: 'seg',
 					key: 'background',
 					label: 'Fond',
+					hint: 'Noir, vieil écran, néon, horizon rétro, ou une image.',
 					options: [
 						['oled', 'oled'],
 						['crt', 'crt'],
@@ -76,11 +92,29 @@
 						['custom', 'image']
 					]
 				},
-				{ kind: 'wallpapers', key: 'wallpaper', label: 'Image' },
+				{ kind: 'wallpapers', key: 'wallpaper' },
 				{
-					kind: 'choice',
+					kind: 'range',
+					key: 'scanlines',
+					label: 'Scanlines',
+					hint: "Les lignes d'un vieil écran, par-dessus toute la page.",
+					min: 0,
+					max: 100,
+					step: 5,
+					format: percentOr('aucune')
+				}
+			]
+		},
+		{
+			id: 'cards',
+			title: 'Cartes',
+			note: 'leur allure',
+			rows: [
+				{
+					kind: 'seg',
 					key: 'cards',
-					label: 'Cartes',
+					label: 'Matière',
+					hint: 'Holo : un reflet en biais. Verre : le fond flouté derrière la carte.',
 					options: [
 						['holo', 'holo'],
 						['glass', 'verre']
@@ -89,176 +123,291 @@
 				{
 					kind: 'range',
 					key: 'cardOpacity',
-					label: 'Opacité des cartes',
+					label: 'Opacité',
+					hint: 'Sous 85 %, les libellés se lisent mal sur le fond rétro.',
 					min: 30,
 					max: 100,
 					// Au pour cent : près de 100, chaque cran compte.
-					step: 1
+					step: 1,
+					format: percent
 				},
 				{
-					kind: 'choice',
+					kind: 'seg',
 					key: 'cardEdgeColor',
-					label: 'Trait des cartes',
+					label: 'Couleur du liseré',
+					hint: 'Le trait fin autour de chaque carte.',
 					options: [
-						['line', 'discret'],
-						['accent', 'principal'],
+						['line', 'gris'],
+						['accent', 'principale'],
 						['second', 'secondaire']
 					]
 				},
 				{
 					kind: 'range',
 					key: 'cardEdge',
-					label: 'Épaisseur du trait',
+					label: 'Épaisseur du liseré',
 					min: 1,
 					max: 4,
 					step: 1,
-					unit: 'px'
+					format: (value) => `${value} px`
 				},
-				{ kind: 'range', key: 'scanlines', label: 'Scanlines', min: 0, max: 100, step: 5 }
-			]
-		},
-		{
-			title: 'Affichage',
-			items: [
-				{ kind: 'range', key: 'scale', label: "Taille de l'interface", min: 80, max: 130, step: 5 },
 				{
-					kind: 'choice',
+					kind: 'seg',
 					key: 'gaugeStyle',
 					label: 'Jauges',
+					hint: 'Des barres en crans, ou un trait lumineux continu.',
 					options: [
 						['segments', 'crantées'],
 						['neon', 'néon']
 					]
 				},
-				{ kind: 'toggle', key: 'frameLinks', label: 'Ouvrir les services dans la page' },
-				{ kind: 'toggle', key: 'headerWeather', label: "Météo dans l'en-tête" },
-				{ kind: 'toggle', key: 'greeting', label: 'Salutation au chargement' },
 				{
-					kind: 'choice',
-					key: 'webSearch',
-					label: 'Recherche web (Entrée)',
+					kind: 'switch',
+					key: 'smallCards',
+					label: 'Cartes qui défilent',
+					hint: 'En mode édition, une carte peut être plus petite que son contenu : il défile.'
+				}
+			]
+		},
+		{
+			id: 'motion',
+			title: 'Mouvement et effets',
+			note: 'ce qui bouge et brille',
+			rows: [
+				{
+					kind: 'switch',
+					key: 'animations',
+					label: 'Animations',
+					hint: 'Tout ce qui bouge. « Réduire les animations » du système passe avant.'
+				},
+				{
+					kind: 'switch',
+					key: 'glitches',
+					label: 'Glitchs',
+					hint: 'Les sursauts du logo et des titres.'
+				},
+				{
+					kind: 'switch',
+					key: 'glow',
+					label: 'Halo',
+					hint: 'La lueur autour des chiffres et des traits.'
+				},
+				{
+					kind: 'range',
+					key: 'glowLevel',
+					label: 'Intensité du halo',
+					min: 10,
+					max: 200,
+					step: 10,
+					format: percent,
+					when: 'glow'
+				},
+				{
+					kind: 'seg',
+					key: 'cometSpeed',
+					label: 'Comètes',
+					hint: 'Le point lumineux qui parcourt les courbes de la carte Ressources.',
 					options: [
-						['off', 'non'],
-						['duckduckgo', 'DDG'],
+						['slow', 'lentes'],
+						['normal', 'normales'],
+						['fast', 'rapides']
+					]
+				},
+				{
+					kind: 'fine',
+					key: 'logo',
+					label: 'logo et décodage du titre',
+					rows: [
+						{
+							kind: 'seg',
+							key: 'effects',
+							label: 'Logo animé',
+							hint: "Tout le temps, ou seulement quand un incident n'a pas été vu.",
+							options: [
+								['permanent', 'toujours'],
+								['state', 'sur incident']
+							]
+						},
+						{
+							kind: 'range',
+							key: 'artifacts',
+							label: 'Éclats du logo',
+							hint: 'Les fragments colorés qui jaillissent autour du logo.',
+							min: 0,
+							max: 100,
+							step: 10,
+							format: percentOr('aucun')
+						},
+						{
+							kind: 'range',
+							key: 'logoGlitch',
+							label: 'Glitch du logo',
+							hint: 'Les rafales qui déchirent le logo en rouge et cyan.',
+							min: 0,
+							max: 100,
+							step: 10,
+							format: percentOr('aucun')
+						},
+						{
+							kind: 'range',
+							key: 'decodeMs',
+							label: 'Décodage du titre',
+							hint: "Ton titre s'écrit lettre à lettre en arrivant.",
+							min: 0,
+							max: 3000,
+							step: 100,
+							format: (value) =>
+								value ? `${(value / 1000).toLocaleString('fr-FR')} s` : "d'un coup"
+						}
+					]
+				}
+			]
+		},
+		{
+			id: 'header',
+			title: 'En-tête et bandeau',
+			note: 'le haut et le bas de l’écran',
+			rows: [
+				{
+					kind: 'range',
+					key: 'scale',
+					label: "Taille de l'interface",
+					hint: 'Grossit ou rétrécit tout : textes, cartes, plateau.',
+					min: 80,
+					max: 130,
+					step: 5,
+					format: percent
+				},
+				{
+					kind: 'switch',
+					key: 'headerWeather',
+					label: "Météo sous l'horloge",
+					hint: 'Icône et température à côté de la date. Il faut une source météo.'
+				},
+				{
+					kind: 'switch',
+					key: 'greeting',
+					label: 'Salutation',
+					hint: '« Bonsoir, choom » à la place du titre, quelques secondes au chargement.'
+				},
+				{
+					kind: 'switch',
+					key: 'ticker',
+					label: 'Bandeau NET//FEED',
+					hint: "Une info à la fois en bas de l'écran : tes flux RSS, sinon l'état du homelab."
+				},
+				{
+					kind: 'seg',
+					key: 'tickerSpeed',
+					label: 'Rythme du bandeau',
+					hint: 'Le temps que chaque info reste affichée.',
+					options: [
+						['slow', 'lent'],
+						['normal', 'normal'],
+						['fast', 'rapide']
+					],
+					when: 'ticker'
+				},
+				{
+					kind: 'fine',
+					key: 'title',
+					label: 'relais du titre et du logo',
+					rows: [
+						{
+							kind: 'range',
+							key: 'titleSeconds',
+							label: 'Durée du titre',
+							hint: 'Ton titre et le logo PREEMDESK se relaient : le temps passé sur ton titre.',
+							min: 4,
+							max: 120,
+							step: 1,
+							format: seconds
+						},
+						{
+							kind: 'range',
+							key: 'badgeSeconds',
+							label: 'Durée du logo',
+							hint: 'Le temps passé sur le logo. Aucune : ton titre reste seul.',
+							min: 0,
+							max: 30,
+							step: 1,
+							format: (value) => (value ? `${value} s` : 'aucune')
+						}
+					]
+				}
+			]
+		},
+		{
+			id: 'navigation',
+			title: 'Navigation',
+			note: 'ouvrir et chercher',
+			rows: [
+				{
+					kind: 'select',
+					key: 'webSearch',
+					label: 'Recherche web',
+					hint: "Entrée dans le champ de l'en-tête cherche sur ce moteur quand aucun service ne répond. « ?mots » y va directement.",
+					options: [
+						['off', 'aucune'],
+						['duckduckgo', 'DuckDuckGo'],
 						['google', 'Google'],
 						['qwant', 'Qwant'],
 						['startpage', 'Startpage'],
 						['brave', 'Brave']
 					]
 				},
-				{ kind: 'toggle', key: 'smallCards', label: 'Cartes plus petites que leur contenu' },
-				{ kind: 'toggle', key: 'ticker', label: 'Bandeau NET//FEED' },
 				{
-					kind: 'choice',
-					key: 'tickerSpeed',
-					label: 'Vitesse du bandeau',
-					options: [
-						['slow', 'lent'],
-						['normal', 'normal'],
-						['fast', 'rapide']
-					]
+					kind: 'switch',
+					key: 'frameLinks',
+					label: 'Services dans la page',
+					hint: "Un service s'ouvre dans une fenêtre sous l'en-tête. Ctrl+clic : un onglet."
 				}
 			]
 		},
 		{
+			id: 'performance',
 			title: 'Performances',
-			items: [
+			note: 'pour une petite machine',
+			rows: [
 				{
-					kind: 'toggle',
+					kind: 'switch',
 					key: 'lightMode',
 					label: 'Mode léger',
-					note: "Le mouvement s'arrête, pas les données. Fond noir, sans halo ; une anomalie clignote."
+					hint: "Plus rien ne bouge ni ne brille, fond noir ; les données continuent d'arriver."
 				},
 				{
-					kind: 'choice',
+					kind: 'seg',
 					key: 'refreshRate',
 					label: 'Rafraîchissement',
+					hint: "Pour les cartes qui n'ont pas leur propre rythme. Éco : 3 fois moins souvent.",
 					options: [
 						['fast', 'vif'],
 						['normal', 'normal'],
 						['eco', 'éco']
 					]
 				},
-				{ kind: 'toggle', key: 'showRefresh', label: 'Afficher le rythme des cartes' },
-				{ kind: 'toggle', key: 'cameras', label: 'Images des caméras' }
-			]
-		},
-		{
-			title: 'Effets',
-			items: [
-				{ kind: 'toggle', key: 'animations', label: 'Animations' },
-				{ kind: 'toggle', key: 'glitches', label: 'Glitchs' },
 				{
-					kind: 'toggle',
-					key: 'glow',
-					label: 'Glow',
-					slider: { key: 'glowLevel', label: 'Intensité du glow', min: 10, max: 200, step: 10 }
+					kind: 'switch',
+					key: 'showRefresh',
+					label: 'Rythme à côté des titres',
+					hint: '« ↻ 5 s » sur chaque carte, au lieu du survol seul.'
 				},
 				{
-					kind: 'choice',
-					key: 'effects',
-					label: 'Logo animé',
-					options: [
-						['permanent', 'en permanence'],
-						['state', 'sur incident']
-					]
-				},
-				{ kind: 'range', key: 'artifacts', label: 'Artefacts du logo', min: 0, max: 100, step: 10 },
-				{ kind: 'range', key: 'logoGlitch', label: 'Glitch du logo', min: 0, max: 100, step: 10 },
-				{
-					kind: 'range',
-					key: 'titleSeconds',
-					label: 'Titre affiché',
-					min: 4,
-					max: 120,
-					step: 1,
-					unit: 's'
-				},
-				{
-					kind: 'range',
-					key: 'badgeSeconds',
-					label: 'Badge affiché',
-					min: 0,
-					max: 30,
-					step: 1,
-					unit: 's',
-					zero: 'jamais'
-				},
-				{
-					kind: 'range',
-					key: 'decodeMs',
-					label: 'Décodage du titre',
-					min: 0,
-					max: 3000,
-					step: 100,
-					unit: 'ms',
-					zero: 'aucun'
-				},
-				{
-					kind: 'choice',
-					key: 'cometSpeed',
-					label: 'Comètes de Ressources',
-					options: [
-						['slow', 'lentes'],
-						['normal', 'normales'],
-						['fast', 'rapides']
-					]
+					kind: 'switch',
+					key: 'cameras',
+					label: 'Images des caméras',
+					hint: "Coupées, la carte Caméras n'affiche plus rien."
 				}
-			]
-		},
-		{
-			title: 'Alerte critique',
-			test: true,
-			items: [
-				{ kind: 'toggle', key: 'alertEcg', label: 'Tracé ECG' },
-				{ kind: 'toggle', key: 'alertEdges', label: 'Bords rouges' },
-				{ kind: 'toggle', key: 'alertBeacon', label: 'Gyrophare' },
-				{ kind: 'toggle', key: 'alertBreach', label: 'Intrusion' },
-				{ kind: 'toggle', key: 'alertSlow', label: 'Rythme lent' },
-				{ kind: 'toggle', key: 'alertSound', label: 'Son' }
 			]
 		}
 	];
+
+	/** @param {string} key */
+	const read = (key) => /** @type {any} */ (appearance)[key];
+	/** Une option que le mode léger impose ne se règle plus. @param {string} key */
+	const forced = (key) => read('lightMode') && key in LIGHT_FORCED;
+	/** Un réglage qui n'a de sens qu'avec un autre : caché sans lui. @param {Setting} row */
+	const shown = (row) => !('when' in row && row.when) || (read(row.when) && !forced(row.when));
 
 	/**
 	 * @param {string} key
@@ -267,6 +416,19 @@
 	function update(key, value) {
 		applyAppearance(appearance, key, value);
 	}
+
+	/** Un préréglage pose toutes ses valeurs d'un coup, en aperçu comme le reste. */
+	const preset = $derived(presetOf(appearance));
+	/** @param {(typeof PRESETS)[number]} chosen */
+	function applyPreset(chosen) {
+		const next = { ...appearance, ...chosen.values };
+		applyAppearance(next, 'glow', next.glow);
+	}
+
+	/** La valeur d'un curseur pendant qu'on le tire : l'adresse ne change qu'au relâché. @type {Record<string, number>} */
+	let drafts = $state({});
+	/** @param {string} key */
+	const sliding = (key) => drafts[key] ?? read(key);
 
 	/**
 	 * Le thème perso se choisit dans une palette de teintes toutes lisibles sur les cartes : rien de trop
@@ -298,6 +460,8 @@
 	let opened = $state(false);
 	/** @type {HTMLElement | undefined} */
 	let panel = $state();
+	/** @type {HTMLElement | undefined} */
+	let scroller = $state();
 
 	/** Le panneau s'ouvre juste sous la ligne de son bouton, aligné à droite de l'interface. */
 	function place() {
@@ -307,29 +471,252 @@
 		panel.style.setProperty('--panel-top', `${Math.max(8, box.bottom + 8)}px`);
 	}
 
-	/** Une option propre à un fond ne s'affiche qu'avec lui. @type {Record<string, string>} */
-	const DEPENDS_ON = { wallpaper: 'custom' };
+	/** @param {ToggleEvent} event */
+	function toggled(event) {
+		if (event.newState !== 'open') return;
+		opened = true;
+		// Le clavier entre dans le panneau : Tab parcourt ses réglages, Échap le ferme.
+		panel?.focus({ preventScroll: true });
+	}
 
-	/** @param {string} key */
-	const read = (key) => /** @type {any} */ (appearance)[key];
-	/** Une option que le mode léger impose ne se règle plus. @param {string} key */
-	const forced = (key) => read('lightMode') && key in LIGHT_FORCED;
+	/** Le sujet sous les yeux, allumé dans le rail. */
+	let active = $state(SECTIONS[0].id);
+	function spy() {
+		if (!scroller) return;
+		const atEnd = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4;
+		let current = SECTIONS[0].id;
+		for (const section of SECTIONS) {
+			const node = /** @type {HTMLElement | null} */ (scroller.querySelector(`#set-${section.id}`));
+			if (node && node.offsetTop <= scroller.scrollTop + 24) current = section.id;
+		}
+		active = atEnd ? SECTIONS[SECTIONS.length - 1].id : current;
+	}
+	/** @param {string} id */
+	function jump(id) {
+		const node = /** @type {HTMLElement | null} */ (scroller?.querySelector(`#set-${id}`));
+		if (!scroller || !node) return;
+		const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		scroller.scrollTo({ top: node.offsetTop, behavior: reduced ? 'auto' : 'smooth' });
+		active = id;
+	}
 </script>
 
 <svelte:window onresize={place} onscroll={place} />
+
+{#snippet what(
+	/** @type {string} */ id,
+	/** @type {string} */ label,
+	/** @type {string | undefined} */ hint,
+	/** @type {string} */ key
+)}
+	<span class="what">
+		<span class="name" {id}>{label}</span>
+		{#if forced(key)}
+			<span class="hint forced">Imposé par le mode léger.</span>
+		{:else if hint}
+			<span class="hint">{hint}</span>
+		{/if}
+	</span>
+{/snippet}
+
+{#snippet setting(/** @type {Setting} */ row)}
+	{#if row.kind === 'themes'}
+		<div class="setting stack">
+			<span class="what">
+				<span class="name" id="set-theme-l">Thème</span>
+				<span class="hint">Cinq thèmes livrés, ou « perso » : tes deux couleurs.</span>
+			</span>
+			<!-- Seul endroit du panneau où la couleur parle : c'est elle qu'on choisit. -->
+			<div class="themes" role="radiogroup" aria-labelledby="set-theme-l">
+				{#each [...Object.keys(THEMES), CUSTOM_THEME] as name (name)}
+					<label class="theme">
+						<input
+							class="sr-only"
+							type="radio"
+							name="theme"
+							value={name}
+							checked={read('theme') === name}
+							onchange={() => update('theme', name)}
+						/>
+						<span
+							class="swatch"
+							style="background:{accentFill(
+								name === CUSTOM_THEME
+									? themeOf({ ...appearance, theme: CUSTOM_THEME })
+									: THEMES[/** @type {keyof typeof THEMES} */ (name)]
+							)}"
+						></span>
+						<span class="theme-name font-mono">{name}</span>
+					</label>
+				{/each}
+			</div>
+			{#if read('theme') === CUSTOM_THEME}
+				<!-- Le thème perso : l'accent, et la secondaire si on veut la choisir. -->
+				<div class="custom-colors">
+					{#each COLOR_KEYS as key (key)}
+						<button
+							type="button"
+							class="color-target font-mono"
+							aria-pressed={colorTarget === key}
+							onclick={() => target(key)}
+						>
+							<span class="chip" style="background:{colorOf(key)}"></span>
+							{key === 'accent'
+								? 'principale'
+								: appearance.second
+									? 'secondaire'
+									: 'secondaire : auto'}
+						</button>
+					{/each}
+					{#if appearance.second}
+						<button type="button" class="auto font-mono" onclick={() => update('second', '')}
+							>AUTO</button
+						>
+					{/if}
+				</div>
+				<div
+					class="palette"
+					role="group"
+					aria-label={colorTarget === 'accent' ? 'Couleur principale' : 'Couleur secondaire'}
+				>
+					{#each PALETTE as paletteRow, r (r)}
+						<div class="palette-row">
+							{#each paletteRow as color (color)}
+								<button
+									type="button"
+									class="dot"
+									class:on={colorOf(colorTarget) === color}
+									style="background:{color}"
+									title={color}
+									aria-label={color}
+									onclick={() => pickColor(color)}
+								></button>
+							{/each}
+						</div>
+					{/each}
+				</div>
+				<label class="hex font-mono">
+					<span>#rrggbb</span>
+					<input
+						value={hexDraft || colorOf(colorTarget)}
+						maxlength="7"
+						spellcheck="false"
+						oninput={(e) => (hexDraft = e.currentTarget.value.trim())}
+						onchange={(e) => pickColor(e.currentTarget.value.trim())}
+					/>
+				</label>
+				{#if hexProblem}<p class="color-problem" role="alert">{hexProblem}</p>{/if}
+			{/if}
+		</div>
+	{:else if row.kind === 'wallpapers'}
+		<!-- Les vignettes ne se chargent qu'à la première ouverture du panneau, pas avec la page. -->
+		{#if opened && appearance.background === 'custom' && !forced('background')}
+			<div class="setting stack">
+				<WallpaperPicker
+					value={read('wallpaper')}
+					label="Image"
+					onchoose={(name) => update('wallpaper', name)}
+				/>
+			</div>
+		{/if}
+	{:else if !shown(row)}
+		<!-- Dépend d'un réglage coupé. -->
+	{:else if row.kind === 'switch'}
+		<label class="setting">
+			{@render what(`set-${row.key}-l`, row.label, row.hint, row.key)}
+			<input
+				class="sr-only"
+				type="checkbox"
+				checked={read(row.key) && !forced(row.key)}
+				disabled={forced(row.key)}
+				onchange={(e) => update(row.key, e.currentTarget.checked)}
+			/>
+			<span class="switch" aria-hidden="true"></span>
+		</label>
+	{:else if row.kind === 'seg'}
+		<div class="setting" class:off={forced(row.key)}>
+			{@render what(`set-${row.key}-l`, row.label, row.hint, row.key)}
+			<div class="segments" role="radiogroup" aria-labelledby="set-{row.key}-l">
+				{#each row.options as [value, text] (value)}
+					<label class="segment">
+						<input
+							class="sr-only"
+							type="radio"
+							name={row.key}
+							{value}
+							checked={read(row.key) === value}
+							disabled={forced(row.key)}
+							onchange={() => update(row.key, value)}
+						/>
+						<span class="font-mono">{text}</span>
+					</label>
+				{/each}
+			</div>
+		</div>
+	{:else if row.kind === 'select'}
+		<div class="setting">
+			<label class="what" for="set-{row.key}">
+				<span class="name">{row.label}</span>
+				<span class="hint">{row.hint}</span>
+			</label>
+			<select
+				id="set-{row.key}"
+				class="select font-mono"
+				value={read(row.key)}
+				onchange={(e) => update(row.key, e.currentTarget.value)}
+			>
+				{#each row.options as [value, text] (value)}
+					<option {value}>{text}</option>
+				{/each}
+			</select>
+		</div>
+	{:else if row.kind === 'range'}
+		{@const value = forced(row.key) ? 0 : sliding(row.key)}
+		<div class="setting" class:off={forced(row.key)}>
+			<label class="what" for="set-{row.key}">
+				<span class="name">{row.label}</span>
+				{#if forced(row.key)}
+					<span class="hint forced">Imposé par le mode léger.</span>
+				{:else if row.hint}
+					<span class="hint">{row.hint}</span>
+				{/if}
+			</label>
+			<span class="slider">
+				<input
+					id="set-{row.key}"
+					class="range"
+					type="range"
+					min={row.min}
+					max={row.max}
+					step={row.step}
+					{value}
+					disabled={forced(row.key)}
+					aria-valuetext={row.format(value)}
+					oninput={(e) => (drafts[row.key] = Number(e.currentTarget.value))}
+					onchange={(e) => {
+						update(row.key, Number(e.currentTarget.value));
+						delete drafts[row.key];
+					}}
+				/>
+				<output class="value font-mono" for="set-{row.key}">{row.format(value)}</output>
+			</span>
+		</div>
+	{/if}
+{/snippet}
 
 <div
 	bind:this={panel}
 	id="appearance"
 	popover
 	role="dialog"
+	tabindex="-1"
 	class="cw-panel cw-menu cw-settings appearance"
-	aria-label="Réglages"
+	aria-labelledby="appearance-title"
 	onbeforetoggle={place}
-	ontoggle={(event) => (opened ||= /** @type {ToggleEvent} */ (event).newState === 'open')}
+	ontoggle={(event) => toggled(/** @type {ToggleEvent} */ (event))}
 >
 	<div class="panel-head flex items-center justify-between gap-3">
-		<h2 class="cw-tag">RÉGLAGES</h2>
+		<h2 class="cw-tag" id="appearance-title">RÉGLAGES</h2>
 		{#if onsave}
 			<a class="connect cw-card-action" href="/settings" data-sveltekit-reload data-active
 				>API ET SERVICES →</a
@@ -343,197 +730,76 @@
 		>
 	</div>
 
-	<div class="settings-body">
-		{#each GROUPS as group (group.title)}
-			<div class="group" role="group" aria-label={group.title}>
-				<h3 class="group-title font-mono">{group.title}</h3>
-				<div class="group-body">
-					{#each group.items as item (item.key)}
-						{#if item.kind === 'toggle'}
-							<label class="toggle">
-								<input
-									type="checkbox"
-									checked={read(item.key) && !forced(item.key)}
-									disabled={forced(item.key)}
-									onchange={(e) => update(item.key, e.currentTarget.checked)}
-								/>
-								<span>{item.label}</span>
-							</label>
-							{#if item.note && read(item.key)}
-								<p class="note font-mono">{item.note}</p>
-							{/if}
-							{#if item.slider && read(item.key) && !forced(item.key)}
-								<label class="level">
-									<span class="sr-only">{item.slider.label}</span>
-									<input
-										class="range"
-										type="range"
-										min={item.slider.min}
-										max={item.slider.max}
-										step={item.slider.step}
-										value={read(item.slider.key)}
-										onchange={(e) => update(item.slider?.key ?? '', Number(e.currentTarget.value))}
-									/>
-									<span class="value font-mono">{read(item.slider.key)} %</span>
-								</label>
-							{/if}
-						{:else if item.kind === 'range'}
-							<label class="field wide">
-								<span class="line">
-									<span>{item.label}</span>
-									<span class="value font-mono">
-										{item.zero && read(item.key) === 0
-											? item.zero
-											: `${read(item.key)} ${item.unit ?? '%'}`}
-									</span>
-								</span>
-								<input
-									class="range"
-									type="range"
-									min={item.min}
-									max={item.max}
-									step={item.step}
-									value={read(item.key)}
-									onchange={(e) => update(item.key, Number(e.currentTarget.value))}
-								/>
-							</label>
-						{:else if item.kind === 'themes'}
-							<fieldset class="field wide">
-								<legend>{item.label}</legend>
-								<!-- Seul endroit du panneau où la couleur parle : c'est elle qu'on choisit. -->
-								<div class="themes">
-									{#each Object.entries(THEMES) as [name, theme] (name)}
-										<label class="theme">
-											<input
-												class="sr-only"
-												type="radio"
-												name={item.key}
-												value={name}
-												checked={read(item.key) === name}
-												onchange={() => update(item.key, name)}
-											/>
-											<span class="swatch" style="background:{accentFill(theme)}"></span>
-											<span class="theme-name font-mono">{name}</span>
-										</label>
-									{/each}
-									<label class="theme">
-										<input
-											class="sr-only"
-											type="radio"
-											name={item.key}
-											value={CUSTOM_THEME}
-											checked={read(item.key) === CUSTOM_THEME}
-											onchange={() => update(item.key, CUSTOM_THEME)}
-										/>
-										<span
-											class="swatch"
-											style="background:{accentFill(
-												themeOf({ ...appearance, theme: CUSTOM_THEME })
-											)}"
-										></span>
-										<span class="theme-name font-mono">{CUSTOM_THEME}</span>
-									</label>
-								</div>
-								{#if read(item.key) === CUSTOM_THEME}
-									<!-- Le thème perso : l'accent, et la secondaire si on veut la choisir. -->
-									<div class="custom-colors">
-										{#each COLOR_KEYS as key (key)}
-											<button
-												type="button"
-												class="color-target font-mono"
-												aria-pressed={colorTarget === key}
-												onclick={() => target(key)}
-											>
-												<span class="chip" style="background:{colorOf(key)}"></span>
-												{key === 'accent'
-													? 'accent'
-													: appearance.second
-														? 'secondaire'
-														: 'secondaire : auto'}
-											</button>
-										{/each}
-										{#if appearance.second}
-											<button
-												type="button"
-												class="auto font-mono"
-												onclick={() => update('second', '')}>AUTO</button
-											>
-										{/if}
-									</div>
-									<div
-										class="palette"
-										role="group"
-										aria-label={colorTarget === 'accent'
-											? "Couleur d'accent"
-											: 'Couleur secondaire'}
-									>
-										{#each PALETTE as row, r (r)}
-											<div class="palette-row">
-												{#each row as color (color)}
-													<button
-														type="button"
-														class="dot"
-														class:on={colorOf(colorTarget) === color}
-														style="background:{color}"
-														title={color}
-														aria-label={color}
-														onclick={() => pickColor(color)}
-													></button>
-												{/each}
-											</div>
-										{/each}
-									</div>
-									<label class="hex font-mono">
-										<span>#rrggbb</span>
-										<input
-											value={hexDraft || colorOf(colorTarget)}
-											maxlength="7"
-											spellcheck="false"
-											oninput={(e) => (hexDraft = e.currentTarget.value.trim())}
-											onchange={(e) => pickColor(e.currentTarget.value.trim())}
-										/>
-									</label>
-									{#if hexProblem}<p class="color-problem" role="alert">{hexProblem}</p>{/if}
-								{/if}
-							</fieldset>
-						{:else if item.kind === 'wallpapers'}
-							<!-- Les vignettes ne se chargent qu'à la première ouverture du panneau, pas avec la page. -->
-							{#if opened && appearance.background === DEPENDS_ON[item.key] && !forced('background')}
-								<WallpaperPicker
-									value={read(item.key)}
-									label={item.label}
-									onchoose={(name) => update(item.key, name)}
-								/>
-							{/if}
-						{:else if (DEPENDS_ON[item.key] ?? appearance.background) === appearance.background}
-							<fieldset class="field row wide">
-								<legend>{item.label}</legend>
-								<div class="segments">
-									{#each item.options as [value, text] (value)}
-										<label class="segment">
-											<input
-												class="sr-only"
-												type="radio"
-												name={item.key}
-												{value}
-												checked={read(item.key) === value}
-												onchange={() => update(item.key, value)}
-											/>
-											<span class="font-mono">{text}</span>
-										</label>
-									{/each}
-								</div>
-							</fieldset>
+	<div class="presets">
+		<span class="presets-label font-mono" id="presets-label">AMBIANCE</span>
+		<div class="preset-row" role="group" aria-labelledby="presets-label">
+			{#each PRESETS as choice (choice.id)}
+				<button
+					type="button"
+					class="preset font-mono"
+					aria-pressed={preset?.id === choice.id}
+					onclick={() => applyPreset(choice)}>{choice.name}</button
+				>
+			{/each}
+		</div>
+		<p class="preset-note">
+			{#if preset}
+				{preset.text}
+			{:else}
+				<strong class="font-mono">PERSONNALISÉ</strong> · Un préréglage remet le mouvement et les effets
+				à ses valeurs, sans toucher aux couleurs, au fond ni aux cartes.
+			{/if}
+		</p>
+	</div>
+
+	<div class="body">
+		<nav class="rail" aria-label="Sujets des réglages">
+			{#each SECTIONS as section (section.id)}
+				<button
+					type="button"
+					class="rail-item"
+					aria-current={active === section.id ? 'true' : undefined}
+					onclick={() => jump(section.id)}
+				>
+					<span class="rail-title">{section.title}</span>
+					<span class="rail-note">{section.note}</span>
+				</button>
+			{/each}
+			<p class="rail-moved">
+				Les effets de l'alerte critique sont dans <a href="/settings" data-sveltekit-reload
+					>API et services</a
+				>, avec les notifications.
+			</p>
+		</nav>
+
+		<div class="scroll" bind:this={scroller} onscroll={spy}>
+			{#each SECTIONS as section (section.id)}
+				<section id="set-{section.id}" aria-labelledby="set-{section.id}-t">
+					<h3 class="section-title font-mono" id="set-{section.id}-t">{section.title}</h3>
+					{#each section.rows as row (row.key)}
+						{#if row.kind === 'fine'}
+							<details class="fine">
+								<summary class="font-mono">
+									<span class="fine-title">RÉGLAGES FINS</span>
+									<span class="fine-what">{row.label}</span>
+								</summary>
+								{#each row.rows as inner (inner.key)}
+									{@render setting(inner)}
+								{/each}
+							</details>
+						{:else}
+							{@render setting(row)}
 						{/if}
 					{/each}
-				</div>
-				{#if group.test}
-					<button type="button" class="test font-mono" onclick={ontest}>
-						{alertTest ? "TERMINER LE TEST D'ALERTE" : "TESTER L'ALERTE"}
-					</button>
-				{/if}
-			</div>
-		{/each}
+				</section>
+			{/each}
+			<!-- Sur téléphone, le rail et sa note disparaissent : elle se retrouve au bout de la liste. -->
+			<p class="moved-end">
+				Les effets de l'alerte critique sont dans <a href="/settings" data-sveltekit-reload
+					>API et services</a
+				>, avec les notifications.
+			</p>
+		</div>
 	</div>
 
 	<div class="panel-foot">
@@ -546,20 +812,25 @@
 				{/if}
 			</p>
 		{/if}
-		<p class="m-0 font-mono text-micro leading-snug text-label" role="status">
+		<p class="status m-0 text-label" role="status">
 			{saveMessage ||
 				(onsave
 					? pending
-						? "En aperçu dans l'adresse de la page, pas encore dans le YAML."
+						? `${pending} réglage${pending > 1 ? 's' : ''} en aperçu seulement : enregistre pour ${pending > 1 ? 'les' : 'le'} garder.`
 						: 'Tout est enregistré dans le YAML.'
 					: "Aperçu non enregistré : ces choix restent dans l'adresse de la page.")}
 		</p>
+		{#if pending && ondiscard}
+			<button type="button" class="discard font-mono" disabled={saving} onclick={ondiscard}
+				>ANNULER</button
+			>
+		{/if}
 		{#if onsave}
 			<button type="button" class="save font-mono" disabled={!pending || saving} onclick={save}>
 				{#if saving && pending}
 					ÉCRITURE…
 				{:else}
-					{pending ? `ENREGISTRER ${pending} RÉGLAGE${pending > 1 ? 'S' : ''}` : 'ENREGISTRÉ'}
+					{pending ? `ENREGISTRER ${pending}` : 'ENREGISTRÉ'}
 				{/if}
 			</button>
 		{/if}
@@ -570,60 +841,358 @@
 	.appearance {
 		position: fixed;
 		inset: var(--panel-top, 5.5rem) 1.25rem auto auto;
-		width: min(52rem, calc(100vw - 2.5rem));
-		max-height: calc(100dvh - var(--panel-top, 5.5rem) - 0.5rem);
+		width: min(54rem, calc(100vw - 2.5rem));
+		height: min(46rem, calc(100dvh - var(--panel-top, 5.5rem) - 0.5rem));
 		margin: 0;
 		border: 0;
 		color: var(--color-ink);
 	}
-	/* Téléphone : le panneau prend tout l'écran, quelle que soit la position de son bouton. */
-	@media (max-width: 640px) {
-		.appearance {
-			inset: 0;
-			width: 100%;
-			height: 100dvh;
-			max-height: 100dvh;
-			padding-bottom: max(1rem, env(safe-area-inset-bottom));
-		}
+	.appearance:focus {
+		outline: none;
 	}
-	.settings-body {
+
+	/* Les préréglages : une rangée de quatre, et ce que fait celui qui est actif. */
+	.presets {
+		flex: none;
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		align-items: center;
+		gap: 0.4rem 1rem;
+		margin-top: 0.75rem;
+	}
+	.presets-label {
+		color: var(--color-label);
+		font-size: 0.7rem;
+		letter-spacing: 0.16em;
+	}
+	.preset-row {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		border: 1px solid var(--color-line);
+	}
+	.preset {
+		min-height: var(--control);
+		padding: 0 0.5rem;
+		color: var(--color-label);
+		font-size: 0.72rem;
+		letter-spacing: 0.1em;
+	}
+	.preset + .preset {
+		border-left: 1px solid var(--color-line);
+	}
+	.preset:hover {
+		color: #fff;
+	}
+	.preset[aria-pressed='true'] {
+		background: rgb(255 255 255 / 0.1);
+		color: #fff;
+		font-weight: 700;
+		box-shadow: inset 0 -2px 0 var(--acc);
+	}
+	.preset-note {
+		grid-column: 2;
+		margin: 0;
+		color: var(--color-label);
+		font-size: 0.82rem;
+		line-height: 1.35;
+	}
+	.preset-note strong {
+		color: var(--color-bright);
+		font-size: 0.72rem;
+		letter-spacing: 0.1em;
+	}
+
+	/* Le rail des sujets à gauche, les réglages qui défilent à droite. */
+	.body {
 		flex: 1;
 		min-height: 0;
-		columns: 2 20rem;
-		column-gap: 1.8rem;
-		margin: 0 -1.1rem -0.75rem;
-		padding: 0.9rem 1.1rem 0.4rem;
+		display: grid;
+		grid-template-columns: 11.5rem minmax(0, 1fr);
+		margin: 0 -1.1rem;
+		border-top: 1px solid var(--color-line);
+	}
+	.rail {
+		display: flex;
+		flex-direction: column;
+		padding: 0.6rem 0;
+		border-right: 1px solid var(--color-line);
 		overflow-y: auto;
 	}
+	.rail-item {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.05rem;
+		min-height: var(--hit);
+		padding: 0.35rem 1.1rem;
+		text-align: left;
+		box-shadow: inset 2px 0 0 transparent;
+	}
+	.rail-title {
+		color: var(--color-ink);
+		font-family: var(--font-display);
+		font-size: 1rem;
+		font-weight: 600;
+		line-height: 1.1;
+	}
+	.rail-note {
+		color: var(--color-label);
+		font-size: 0.72rem;
+	}
+	.rail-item:hover .rail-title {
+		color: #fff;
+	}
+	.rail-item[aria-current='true'] {
+		background: rgb(255 255 255 / 0.06);
+		box-shadow: inset 2px 0 0 var(--acc);
+	}
+	.rail-item[aria-current='true'] .rail-title {
+		color: #fff;
+	}
+	.rail-item:focus-visible {
+		outline: 2px solid var(--sec);
+		outline-offset: -2px;
+	}
+	.rail-moved {
+		margin: auto 1.1rem 0;
+		padding-top: 1rem;
+		color: var(--color-label);
+		font-size: 0.75rem;
+		line-height: 1.4;
+	}
+	.moved-end {
+		display: none;
+		margin: 1.2rem 0 0;
+		color: var(--color-label);
+		font-size: 0.8rem;
+		line-height: 1.4;
+	}
+	:is(.rail-moved, .moved-end) a {
+		color: var(--color-bright);
+		text-decoration: underline;
+		text-underline-offset: 0.15em;
+	}
+
+	.scroll {
+		position: relative;
+		min-height: 0;
+		padding: 0 1.1rem 1rem;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+	}
+	section + section {
+		margin-top: 0.6rem;
+	}
+	.section-title {
+		position: sticky;
+		top: 0;
+		z-index: 1;
+		margin: 0;
+		padding: 0.85rem 0 0.4rem;
+		background: var(--card-bg);
+		color: var(--color-bright);
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.16em;
+		text-transform: uppercase;
+	}
+
+	/* Une ligne par réglage : ce qu'il fait à gauche, sa commande à droite ; trop étroit, elle passe dessous. */
+	.setting {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.4rem 1.2rem;
+		min-height: var(--hit);
+		padding: 0.45rem 0;
+		border-bottom: 1px solid rgb(255 255 255 / 0.06);
+	}
+	label.setting {
+		cursor: pointer;
+	}
+	.setting.stack {
+		flex-direction: column;
+		align-items: stretch;
+	}
+	/* En colonne, la base de `.what` deviendrait une hauteur. */
+	.setting.stack .what {
+		flex: none;
+	}
+	.setting.off {
+		cursor: default;
+	}
+	.what {
+		flex: 1 1 15rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.1rem;
+		min-width: 0;
+	}
+	.name {
+		color: var(--color-bright);
+		font-size: 0.92rem;
+	}
+	.hint {
+		color: var(--color-label);
+		font-size: 0.8rem;
+		line-height: 1.35;
+	}
+	.hint.forced {
+		color: var(--color-warn);
+	}
+	.setting .segments {
+		margin-left: auto;
+	}
+
+	/* L'interrupteur : la coche reste une vraie case, cachée, et il en suit l'état. */
+	.switch {
+		position: relative;
+		flex: none;
+		width: 2.5rem;
+		height: 1.35rem;
+		margin-left: auto;
+		border: 1px solid var(--color-line);
+		background: #000;
+		transition: background-color 0.15s ease-out;
+	}
+	.switch::after {
+		content: '';
+		position: absolute;
+		top: 0.2rem;
+		left: 0.2rem;
+		width: 0.85rem;
+		height: 0.85rem;
+		background: var(--color-label);
+		transition: transform 0.15s ease-out;
+	}
+	input:checked + .switch {
+		border-color: var(--acc);
+		background: color-mix(in srgb, var(--acc) 25%, #000);
+	}
+	input:checked + .switch::after {
+		background: var(--acc-fill, var(--acc));
+		transform: translateX(1.15rem);
+	}
+	input:focus-visible + .switch {
+		outline: 2px solid var(--sec);
+		outline-offset: 2px;
+	}
+	input:disabled + .switch {
+		opacity: 0.4;
+	}
+	label.setting:hover input:not(:disabled) + .switch {
+		border-color: var(--color-label);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.switch,
+		.switch::after {
+			transition: none;
+		}
+	}
+
+	.slider {
+		flex: 0 1 16rem;
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		min-width: 11rem;
+		margin-left: auto;
+	}
+	.range {
+		flex: 1;
+		min-width: 0;
+		height: var(--control);
+		accent-color: var(--acc);
+	}
+	.range:disabled {
+		opacity: 0.4;
+	}
+	.value {
+		flex: none;
+		min-width: 4.5em;
+		color: var(--color-bright);
+		font-size: 0.75rem;
+		text-align: right;
+	}
+	.select {
+		min-height: var(--control);
+		margin-left: auto;
+		padding: 0 0.5rem;
+		border: 1px solid var(--color-line);
+		background: #000;
+		color: var(--color-bright);
+		font-size: 0.75rem;
+	}
+	.select:focus-visible {
+		outline: 2px solid var(--sec);
+		outline-offset: 1px;
+	}
+
+	/* Les réglages fins : repliés, pour qui veut aller plus loin. */
+	.fine {
+		border-bottom: 1px solid rgb(255 255 255 / 0.06);
+	}
+	.fine summary {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.2rem 0.7rem;
+		min-height: var(--hit);
+		cursor: pointer;
+		list-style: none;
+	}
+	.fine summary::-webkit-details-marker {
+		display: none;
+	}
+	.fine summary::before {
+		content: '▸';
+		color: var(--color-label);
+		transition: transform 0.15s ease-out;
+	}
+	.fine[open] summary::before {
+		transform: rotate(90deg);
+	}
+	.fine-title {
+		color: var(--color-bright);
+		font-size: 0.7rem;
+		letter-spacing: 0.14em;
+	}
+	.fine-what {
+		color: var(--color-label);
+		font-size: 0.8rem;
+	}
+	.fine summary:hover .fine-title {
+		color: #fff;
+	}
+	.fine summary:focus-visible {
+		outline: 2px solid var(--sec);
+		outline-offset: -2px;
+	}
+	.fine .setting {
+		padding-left: 1.1rem;
+	}
+	.fine .setting:last-child {
+		border-bottom: 0;
+	}
+
 	.panel-foot {
 		flex: none;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: flex-end;
-		gap: 0.5rem 1rem;
-		margin: 0 -1.1rem -0.4rem;
+		gap: 0.5rem 0.8rem;
+		margin: -0.75rem -1.1rem -0.4rem;
 		padding: 0.6rem 1.1rem 0;
 		border-top: 1px solid var(--color-line);
 	}
-	.panel-foot p {
+	.status {
 		flex: 1 1 14rem;
+		font-size: 0.82rem;
+		line-height: 1.35;
 	}
-	.line {
-		display: flex;
-		justify-content: space-between;
-		gap: 0.5rem;
-	}
-	.value {
-		color: var(--color-bright);
-		font-size: 0.75rem;
-	}
-	.range {
-		display: block;
-		width: 100%;
-		height: 1.2rem;
-		accent-color: var(--acc);
-	}
+
 	.themes {
 		display: grid;
 		grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -638,17 +1207,15 @@
 	}
 	.swatch {
 		display: block;
-		height: 1.5rem;
+		height: 1.6rem;
 		outline: 1px solid transparent;
 		outline-offset: 2px;
 	}
 	.theme-name {
-		overflow: hidden;
 		color: var(--color-label);
-		font-size: 0.66rem;
+		font-size: 0.68rem;
 		text-align: center;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		overflow-wrap: anywhere;
 	}
 	.theme:hover .swatch {
 		outline-color: var(--color-label);
@@ -668,7 +1235,6 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.5rem 1rem;
-		margin-top: 0.6rem;
 	}
 	.color-target {
 		display: flex;
@@ -692,7 +1258,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.25rem;
-		margin-top: 0.5rem;
 	}
 	/* Neuf par ligne : les teintes restent alignées d'une clarté à l'autre, quelle que soit la largeur. */
 	.palette-row {
@@ -716,7 +1281,6 @@
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
-		margin-top: 0.5rem;
 		color: var(--color-label);
 		font-size: 0.7rem;
 	}
@@ -742,41 +1306,11 @@
 		font-size: 0.66rem;
 	}
 	.color-problem {
-		margin: 0.4rem 0 0;
+		margin: 0;
 		color: var(--color-warn);
 		font-size: 0.8rem;
 	}
 
-	/* Le curseur d'une coche, à côté d'elle : il apparaît sans décaler le reste du panneau. */
-	.level {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		min-width: 0;
-		min-height: var(--control);
-	}
-	.level .range {
-		flex: 1;
-		min-width: 0;
-	}
-	.level .value {
-		flex: none;
-		min-width: 3.2em;
-		text-align: right;
-	}
-	.test {
-		min-height: var(--control);
-		border: 1px solid var(--color-line);
-		color: var(--color-bright);
-		font-size: 0.72rem;
-		font-weight: 700;
-		letter-spacing: 0.08em;
-	}
-	.test:hover {
-		border-color: var(--color-red);
-		background: var(--color-red);
-		color: #000;
-	}
 	.save {
 		flex: none;
 		min-height: var(--control);
@@ -786,6 +1320,25 @@
 		font-size: 0.75rem;
 		font-weight: 700;
 		letter-spacing: 0.08em;
+	}
+	.save:disabled {
+		border: 1px solid var(--color-line);
+		background: none;
+		color: var(--color-label);
+		cursor: default;
+	}
+	.discard {
+		flex: none;
+		min-height: var(--control);
+		padding: 0 0.8rem;
+		border: 1px solid var(--color-line);
+		color: var(--color-bright);
+		font-size: 0.75rem;
+		letter-spacing: 0.08em;
+	}
+	.discard:hover {
+		border-color: var(--color-label);
+		color: #fff;
 	}
 	/*
 	 * Ouvre une autre page, et ne ressemble à aucune option : la seconde couleur du thème le met à part,
@@ -812,28 +1365,6 @@
 			min-height: var(--hit);
 		}
 	}
-	/* Trop étroit pour trois sur une ligne : le titre et FERMER restent ensemble, le lien passe dessous. */
-	@media (max-width: 30rem) {
-		.panel-head {
-			flex-wrap: wrap;
-		}
-		.appearance .connect {
-			order: 1;
-			flex: 1 0 100%;
-			margin-right: 0;
-		}
-		/* Cinq noms sur une ligne étroite : ils se serrent plutôt que d'être coupés. */
-		.theme-name {
-			font-size: 0.62rem;
-			letter-spacing: -0.02em;
-		}
-	}
-	.note {
-		margin: 0.2rem 0 0.4rem;
-		color: var(--color-label);
-		font-size: 0.68rem;
-		line-height: 1.4;
-	}
 	.who {
 		display: flex;
 		flex-wrap: wrap;
@@ -851,10 +1382,53 @@
 	.logout:hover {
 		color: #fff;
 	}
-	.save:disabled {
-		border: 1px solid var(--color-line);
-		background: none;
-		color: var(--color-label);
-		cursor: default;
+
+	/*
+	 * Téléphone : le panneau prend tout l'écran ; plus de rail, une seule liste qui descend, le titre de
+	 * chaque sujet collé en haut. Les commandes passent à la taille du doigt.
+	 */
+	@media (max-width: 640px) {
+		.appearance {
+			--control: var(--hit);
+			inset: 0;
+			width: 100%;
+			height: 100dvh;
+			padding-bottom: max(1rem, env(safe-area-inset-bottom));
+		}
+		.appearance .connect {
+			min-height: var(--hit);
+		}
+		.presets {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.preset-note {
+			grid-column: 1;
+		}
+		.body {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.rail {
+			display: none;
+		}
+		.moved-end {
+			display: block;
+		}
+		.themes {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+		.slider {
+			flex-basis: 100%;
+		}
+	}
+	/* Trop étroit pour trois sur une ligne : le titre et FERMER restent ensemble, le lien passe dessous. */
+	@media (max-width: 30rem) {
+		.panel-head {
+			flex-wrap: wrap;
+		}
+		.appearance .connect {
+			order: 1;
+			flex: 1 0 100%;
+			margin-right: 0;
+		}
 	}
 </style>

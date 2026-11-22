@@ -528,3 +528,21 @@ test('thème perso : la palette ne propose que des couleurs lisibles, sur tout l
 	assert.ok(all.every(isReadableColor));
 	assert.equal(new Set(all).size, all.length);
 });
+
+test('préréglages : mêmes clés, valeurs permises, Standard = défauts', async () => {
+	const { PRESETS, presetOf } = await import('#lib/theme/presets.js');
+	const { CHOICES, DEFAULTS, RANGES } = await import('#lib/theme/appearance.js');
+	const keys = Object.keys(PRESETS[0].values).sort().join();
+	for (const preset of PRESETS) {
+		assert.equal(Object.keys(preset.values).sort().join(), keys, preset.id);
+		for (const [key, value] of Object.entries(preset.values)) {
+			assert.ok(key in DEFAULTS, key);
+			if (key in CHOICES) assert.ok(CHOICES[key].includes(/** @type {string} */ (value)), key);
+			if (key in RANGES)
+				assert.ok(Number(value) >= RANGES[key][0] && Number(value) <= RANGES[key][1], key);
+		}
+	}
+	assert.equal(presetOf(DEFAULTS)?.id, 'standard');
+	assert.equal(presetOf({ ...DEFAULTS, glowLevel: 110 }), null);
+	assert.equal(presetOf({ ...DEFAULTS, ...PRESETS[3].values })?.id, 'kiosk');
+});

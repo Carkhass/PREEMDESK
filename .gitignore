@@ -28,3 +28,5 @@ config/mute.json
 # Les sauvegardes du YAML et les styles de chacun.
 config/backups/
 config/custom.css
+# Les rapports locaux de /impeccable.
+.impeccable/

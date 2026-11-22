@@ -8,8 +8,8 @@
 Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 
 - **Météo.** Une source `weather` (une ville, sans clé : Open-Meteo) et sa carte MÉTÉO, qui montre le temps qu'il fait,
-  puis les prochaines heures, puis 5 jours, selon la place qu'on lui donne. Le réglage « Météo dans l'en-tête » la met
-  sous l'horloge.
+  puis les prochaines heures, puis 5 jours, selon la place qu'on lui donne. Le réglage « Météo sous l'horloge » la met
+  à côté de la date.
 - **Liens.** Des favoris rangés par groupe (`bookmarks`) dans une carte LIENS : des initiales en petit, les noms en
   grand. La recherche de l'en-tête les trouve, et Entrée ouvre le premier service, ou à défaut le premier lien.
 - **Sorties au mois.** La carte SORTIES passe de 14 J à MOIS par le menu à côté de son étiquette (choix gardé par le
@@ -85,7 +85,7 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   a déjà Speedtest Tracker ou MySpeed le déclare comme source : la carte lit ses tests. Une cible injoignable fait
   une alerte critique ; latence élevée, pertes, débit sous la moitié de l'habitude ou test raté, une alerte orange.
 - **Fil d'actualité.** Le bandeau NET//FEED lit les flux RSS ou Atom de `feeds:` (le nom de chacun devant ses titres),
-  une info à la fois ; le survol la garde, un clic ouvre l'article. Le réglage « Vitesse du bandeau » règle le temps de
+  une info à la fois ; le survol la garde, un clic ouvre l'article. Le réglage « Rythme du bandeau » règle le temps de
   chaque info. Sans flux, il montre l'état du homelab. Un fichier de phrases maison (`{ name: CHOOM, file: choom.txt }`,
   une phrase par ligne, à côté de la config) en glisse une au hasard toutes les cinq infos (`every`) ; une ligne
   `[SYS//NET] texte` s'affiche sous ce nom. Pendant une alerte critique, les phrases se taisent.
@@ -153,6 +153,11 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   `shift=1` décale la page de quelques pixels toutes les deux minutes, contre le marquage d'un OLED ; `sleep=23-7` (ou
   `23:30-6:45`) passe l'écran au noir pendant ces heures, et un toucher le rallume 5 min. Exemple :
   `/?kiosk=1&desk=reseau&rotate=60&shift=1&sleep=23-7`.
+- **Préréglages d'ambiance.** En tête du panneau Réglages : CALME, STANDARD, DÉMO, KIOSQUE règlent d'un clic le
+  mouvement, les effets et la salutation, sans toucher aux couleurs, au fond ni aux cartes. Un réglage changé ensuite
+  affiche PERSONNALISÉ. Le rail de gauche saute d'un sujet à l'autre ; ANNULER oublie l'aperçu, ENREGISTRER l'écrit.
+- **Effets de l'alerte critique** (tracé ECG, bords rouges, gyrophare, son…) : dans API et services, à côté des
+  notifications. TESTER SUR LE TABLEAU y déclenche un incident fictif ; VU l'arrête.
 - **Réglages d'apparence dans l'adresse :** un favori garde thème, fond et options. Les options choisies sur une carte
   (ORDRE et AGRANDIR de Services, durée de Ressources, sources du Terminal) s'écrivent dans le YAML et restent sur
   tout appareil ; de l'extérieur ou en lecture seule, elles ne vivent que dans l'adresse.
@@ -179,7 +184,7 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   Plusieurs machines s'ouvrent à la fois, chacune face à ses services ; les fermées restent à leur place. Un clic dans le vide
   relâche le bloc choisi.
 - **Rythme de chaque carte.** Le survol de son titre dit à quel rythme elle se relève et l'âge de son dernier relevé ;
-  « Afficher le rythme des cartes » (Réglages) le met à côté du titre. La roue crantée d'une carte lui en donne un
+  « Rythme à côté des titres » (Réglages) le met à côté du titre. La roue crantée d'une carte lui en donne un
   autre, de 2 s (Hyperviseur, BOX) à 1 h, jamais plus vif que ce que sa source sait donner.
 - **Docker sans Portainer.** Une source `docker` lit le socket (monté en lecture seule) ou un proxy de socket : les
   mêmes conteneurs, alertes et débits qu'avec Portainer, rangés sous DOCKER. Un conteneur peut déclarer sa tuile par

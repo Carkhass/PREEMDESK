@@ -281,12 +281,22 @@
 		seenHere = seenHere.filter((id) => id !== 'test');
 		alertTest = !alertTest;
 	}
+	// `?alerttest=1` : le bouton TESTER d'API et services. L'adresse le perd aussitôt, un rechargement ne le relance pas.
+	onMount(() => {
+		const url = new URL(location.href);
+		if (!url.searchParams.has('alerttest')) return;
+		toggleAlertTest();
+		url.searchParams.delete('alerttest');
+		replaceState(url, {});
+	});
 	/** Vus dans cette page, en attendant la réponse du serveur. @type {string[]} */
 	let seenHere = $state([]);
 
 	/** @param {string[]} ids */
 	async function seeIncidents(ids) {
 		seenHere = [...seenHere, ...ids];
+		// Le test lancé depuis API et services s'arrête une fois vu : le rétablissement se joue aussi.
+		if (ids.includes('test')) alertTest = false;
 		const real = ids.filter((id) => id !== 'test');
 		if (!real.length) return;
 		await Promise.all(
@@ -1961,6 +1971,12 @@
 		)
 	);
 
+	/** ANNULER : l'aperçu quitte l'adresse, le YAML reprend la main ; le desk affiché reste. */
+	async function discardSettings() {
+		settingsMessage = '';
+		await goto(current > 0 ? `?desk=${currentId}` : '?', { replaceState: true });
+	}
+
 	/** @returns {Promise<boolean>} Vrai si les réglages sont écrits. */
 	async function saveSettings() {
 		settingsMessage = '';
@@ -2375,9 +2391,8 @@
 
 	<AppearancePanel
 		appearance={settings}
-		{alertTest}
-		ontest={toggleAlertTest}
 		pending={Object.keys(pendingSettings).length}
+		ondiscard={discardSettings}
 		onsave={data.edit.enabled ? saveSettings : undefined}
 		saveMessage={settingsMessage}
 		auth={data.auth}

@@ -5,6 +5,9 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Panneau Réglages refait : sujets dans un rail, une ligne d'aide sous chaque réglage, préréglages d'ambiance (Calme,
+  Standard, Démo, Kiosque), réglages fins repliés, ANNULER, vue téléphone sur une colonne. Les effets de l'alerte
+  critique et son test passent dans API et services.
 - Licence : AGPL-3.0-or-later.
 - Un seul mot de passe admin pour les réglages et le terminal (qui le redemande à chaque déverrouillage), gardé en
   empreinte dans `.env` ; au premier lancement, `/settings` le fait créer avec un code écrit dans le journal du
