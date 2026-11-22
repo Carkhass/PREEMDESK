@@ -25,8 +25,8 @@ export async function load({ url, locals }) {
 	const types = placedTypes(desks, appearance);
 	// La météo de l'en-tête : seulement d'une vraie source, ou de la démo, jamais une météo factice
 	// glissée au milieu de vraies données.
-	const headerWeather =
-		appearance.headerWeather && (availableWidgets().includes('weather') || config === CONFIG);
+	const weatherAvailable = availableWidgets().includes('weather') || config === CONFIG;
+	const headerWeather = appearance.headerWeather && weatherAvailable;
 	const instances = providerInstances(config.providers);
 	const offline = new Set((url.searchParams.get('offline') ?? '').split(',').filter(Boolean));
 
@@ -101,6 +101,7 @@ export async function load({ url, locals }) {
 		configRevision: revision,
 		configErrors: errors,
 		configIsExample: config === CONFIG,
-		headerWeather
+		headerWeather,
+		weatherAvailable
 	};
 }

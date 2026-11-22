@@ -8,6 +8,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 - Panneau Réglages refait : sujets dans un rail, une ligne d'aide sous chaque réglage, préréglages d'ambiance (Calme,
   Standard, Démo, Kiosque), réglages fins repliés, ANNULER, vue téléphone sur une colonne. Les effets de l'alerte
   critique et son test passent dans API et services.
+- L'aperçu du panneau Réglages reste dans l'onglet, plus dans l'adresse : un favori ne fige plus un réglage que le
+  YAML change ensuite. L'adresse garde les paramètres d'un écran, et l'apparence de qui ne peut pas enregistrer.
 - Licence : AGPL-3.0-or-later.
 - Un seul mot de passe admin pour les réglages et le terminal (qui le redemande à chaque déverrouillage), gardé en
   empreinte dans `.env` ; au premier lancement, `/settings` le fait créer avec un code écrit dans le journal du

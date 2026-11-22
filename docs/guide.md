@@ -156,9 +156,11 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Préréglages d'ambiance.** En tête du panneau Réglages : CALME, STANDARD, DÉMO, KIOSQUE règlent d'un clic le
   mouvement, les effets et la salutation, sans toucher aux couleurs, au fond ni aux cartes. Un réglage changé ensuite
   affiche PERSONNALISÉ. Le rail de gauche saute d'un sujet à l'autre ; ANNULER oublie l'aperçu, ENREGISTRER l'écrit.
+  L'aperçu reste dans l'onglet : un rechargement l'oublie, un favori ne le garde pas.
 - **Effets de l'alerte critique** (tracé ECG, bords rouges, gyrophare, son…) : dans API et services, à côté des
   notifications. TESTER SUR LE TABLEAU y déclenche un incident fictif ; VU l'arrête.
-- **Réglages d'apparence dans l'adresse :** un favori garde thème, fond et options. Les options choisies sur une carte
+- **Réglages d'apparence dans l'adresse :** `?theme=cyan&background=crt` (les noms des clés d'`appearance`) donne
+  à un écran son apparence, sans toucher au YAML ; un favori la garde. Les options choisies sur une carte
   (ORDRE et AGRANDIR de Services, durée de Ressources, sources du Terminal) s'écrivent dans le YAML et restent sur
   tout appareil ; de l'extérieur ou en lecture seule, elles ne vivent que dans l'adresse.
 - **Caméras en direct :** le menu « 10 S ▾ » de la carte Caméras règle sa cadence : LIVE (le flux de Frigate, relayé par

@@ -16,6 +16,7 @@
 	import { createMockLive } from '#lib/live.svelte.js';
 	import { appliedAppearance, cardVars, paceVars } from '#lib/theme/appearance.js';
 	import { themeVars } from '#lib/theme/themes.js';
+	import { preview } from '#lib/theme/preview.svelte.js';
 	import Background from '#lib/theme/Background.svelte';
 	import AlertTab from '#lib/ui/AlertTab.svelte';
 	import ServiceFrame from '#lib/ui/ServiceFrame.svelte';
@@ -72,8 +73,12 @@
 
 	let { data } = $props();
 
-	/** Les réglages, tels qu'ils s'écrivent dans le YAML. */
-	const settings = $derived(data.appearance);
+	/** Les réglages, tels qu'ils s'écrivent dans le YAML, aperçu du panneau compris. */
+	const settings = $derived(
+		/** @type {typeof data.appearance} */ ({ ...data.appearance, ...preview.values })
+	);
+	/** La météo sous l'horloge : le réglage, et une source pour la donner. */
+	const headerWeather = $derived(settings.headerWeather && data.weatherAvailable);
 	/** Ce qui s'affiche : le mode léger passe par-dessus les réglages sans les changer. */
 	const appearance = $derived(appliedAppearance(settings));
 	let query = $state('');
@@ -1025,7 +1030,7 @@
 				...ALWAYS_WATCHED,
 				// Un bandeau masqué ne coûte plus rien.
 				...(appearance.ticker ? ['ticker'] : []),
-				...(data.headerWeather ? ['weather'] : [])
+				...(headerWeather ? ['weather'] : [])
 			])
 		]
 			.sort()
@@ -1962,19 +1967,25 @@
 	 */
 	const tallest = (slots) => Math.max(0, ...slots.map((slot) => slot.height ?? 0));
 
-	/** Réglages en aperçu : ceux de l'adresse, différents du YAML. */
+	/**
+	 * Réglages en aperçu : ceux du panneau, en mémoire. Sans droit d'écrire, ceux de l'adresse, différents du
+	 * YAML ; un paramètre d'écran (`?cameras=0`, un thème par écran) n'est pas un aperçu pour qui peut écrire.
+	 */
 	const pendingSettings = $derived(
-		Object.fromEntries(
-			Object.entries(data.appearanceDefaults)
-				.filter(([key, value]) => /** @type {any} */ (settings)[key] !== value)
-				.map(([key]) => [key, /** @type {any} */ (settings)[key]])
-		)
+		data.edit.enabled
+			? preview.values
+			: Object.fromEntries(
+					Object.entries(data.appearanceDefaults)
+						.filter(([key, value]) => /** @type {any} */ (settings)[key] !== value)
+						.map(([key]) => [key, /** @type {any} */ (settings)[key]])
+				)
 	);
 
-	/** ANNULER : l'aperçu quitte l'adresse, le YAML reprend la main ; le desk affiché reste. */
+	/** ANNULER : l'aperçu s'oublie, le YAML reprend la main ; les paramètres d'écran de l'adresse restent. */
 	async function discardSettings() {
 		settingsMessage = '';
-		await goto(current > 0 ? `?desk=${currentId}` : '?', { replaceState: true });
+		if (data.edit.enabled) preview.values = {};
+		else await goto(current > 0 ? `?desk=${currentId}` : '?', { replaceState: true });
 	}
 
 	/** @returns {Promise<boolean>} Vrai si les réglages sont écrits. */
@@ -1985,11 +1996,9 @@
 			settingsMessage = error;
 			return false;
 		}
-		// L'aperçu quitte l'adresse, le desk affiché y reste.
-		await goto(current > 0 ? `?desk=${currentId}` : '?', {
-			replaceState: true,
-			invalidateAll: true
-		});
+		// Le YAML porte désormais l'aperçu : relu d'abord, pour qu'aucun réglage ne clignote.
+		await invalidateAll();
+		preview.values = {};
 		return true;
 	}
 
@@ -2165,9 +2174,7 @@
 				<Header
 					title={data.title}
 					brand={data.brand}
-					weather={data.headerWeather
-						? ((fresh.weather ?? data.widgets.weather)?.data ?? null)
-						: null}
+					weather={headerWeather ? ((fresh.weather ?? data.widgets.weather)?.data ?? null) : null}
 					host={data.widgets.node?.data?.name?.toLowerCase() ?? '—'}
 					outside={data.zone === 'outside'}
 					{version}
