@@ -11,7 +11,7 @@ const MINUTE_MS = 60000;
  * @param {string} metric
  * @returns {{ labels: Record<string, string>, value: number }[]}
  */
-function readMetric(text, metric) {
+export function readMetric(text, metric) {
 	const prefix = `${metric}{`;
 	return text
 		.split('\n')

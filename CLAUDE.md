@@ -102,12 +102,12 @@ docs/
 
 | Widget | Source |
 |---|---|
-| `node`, titré HYPERVISEUR (CPU et RAM en anneaux, battement, oscilloscope, crêtes, niveau ou matrice, au choix dans Affichage, temp CPU/NVMe ou courbe de chaque disque, RAM, swap, réseau) | Proxmox API `/nodes/{n}/status`, `rrddata` ; températures : Node Exporter (`docs/sondes.md`) ; ou Unraid (GraphQL) |
+| `node`, titré HYPERVISEUR (CPU et RAM en anneaux, battement, oscilloscope, crêtes, niveau ou matrice, au choix dans Affichage, temp CPU/NVMe ou courbe de chaque disque, RAM, swap, réseau) | Proxmox API `/nodes/{n}/status`, `rrddata` ; températures : Node Exporter (`docs/sondes.md`) ; ou Unraid (GraphQL) ; ou toute machine Linux par Node Exporter (`node-exporter`, `src/lib/providers/node-exporter.js`) |
 | `guests` (LXC/VM, CPU, RAM) | Proxmox `/cluster/resources?type=vm` ; ou Unraid : VM et conteneurs, sans CPU ni RAM par invité |
-| `storage` | Proxmox `/nodes/{n}/storage` ; ou Unraid : array, disques, pools, parité |
+| `storage` | Proxmox `/nodes/{n}/storage` ; ou Unraid : array, disques, pools, parité ; ou Node Exporter : chaque système de fichiers réel, une fois par disque |
 | `counters` (films, séries, albums, livres, requêtes) | Radarr/Sonarr/Lidarr/ABS/Overseerr |
 | `services` (par gestionnaire, statut + métrique courte, couleur par groupe ; à gauche, une matrice d'une case par service) | ping HTTP + API, Proxmox, Portainer ou Docker (socket, étiquettes) |
-| `traffic`, titré RESSOURCES (CPU/RAM/pression I/O de 1 h à 1 an ; une machine en grand avec sa comète, ou une ligne par machine choisie : nœud, VM, LXC, Unraid) | Proxmox `rrddata` du nœud et de chaque invité ; Unraid relevé chaque minute par Preemdesk, historique dans `/data/history` (`src/lib/history`) |
+| `traffic`, titré RESSOURCES (CPU/RAM/pression I/O de 1 h à 1 an ; une machine en grand avec sa comète, ou une ligne par machine choisie : nœud, VM, LXC, Unraid, Linux) | Proxmox `rrddata` du nœud et de chaque invité ; Unraid et Node Exporter relevés chaque minute par Preemdesk, historique dans `/data/history` (`src/lib/history`) |
 | `flow` (chemins par vue : accès, entrant, sortant, stockage, maison ; débits mesurés) | graphe commun + Caddy, Docker (Portainer), qBittorrent, Tautulli (`docs/flux.md`) |
 | `topology` (scène isométrique : machines, fiche, ce qui tombe avec elles) | graphe commun + Proxmox, statuts (`docs/flux.md`) |
 | `plex-now` (s'adapte au nombre de flux simultanés ; « LECTURE » quand plusieurs lecteurs) | Tautulli `get_activity`, Jellyfin `/Sessions` et journal d'activité |
@@ -267,8 +267,9 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   Carte charge qui indique des graphiques de charge cpu/ram/io... Mais il faut préciser quel hardware est monitoré
   (fait, renommée RESSOURCES : « machine » et son nom à côté des courbes, visibles aussi dans un onglet ; plusieurs machines, nœuds, VM ou LXC,
   une ligne de courbes chacune, choisies sur la carte ; Unraid aussi, fait, avec un historique que Preemdesk relève en fond et
-  garde dans `/data/history`, à la minute sur 24 h, à la demi-heure sur un mois, par 6 h sur un an). À venir : d'autres
-  machines (Node Exporter sur tout Linux, par le même historique) ; plus tard, une source Prometheus en option.
+  garde dans `/data/history`, à la minute sur 24 h, à la demi-heure sur un mois, par 6 h sur un an). Toute machine Linux
+  aussi, faite : source `node-exporter`, même historique. À venir : Glances (avec ses processus, pour le « TOP ») ;
+  plus tard, une source Prometheus en option.
   Plusieurs cartes node/HYPERVISEUR sur le même desk, jamais 2x le même (fait, pour toute carte à source unique :
   la bibliothèque la repropose pour chaque source libre, le choix de source écarte celles du desk, `freeSources`).
 - **Roue crantée des cartes** — Une roue commune (`src/lib/ui/CardGear.svelte`), à droite du titre, hors du mode

@@ -159,6 +159,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   L'aperçu reste dans l'onglet : un rechargement l'oublie, un favori ne le garde pas.
 - **Effets de l'alerte critique** (tracé ECG, bords rouges, gyrophare, son…) : dans API et services, à côté des
   notifications. TESTER SUR LE TABLEAU y déclenche un incident fictif ; VU l'arrête.
+- **Une machine Linux de plus :** Node Exporter sur la machine, puis Réglages › API › Node Exporter. Elle devient
+  une carte Hyperviseur, une carte Stockage et une ligne de Ressources, avec un historique jusqu'à un an
+  (`docs/sondes.md`).
 - **Venir de Homepage :** Réglages › Services › IMPORTER DEPUIS HOMEPAGE. Colle `services.yaml` (et `bookmarks.yaml`
   si tu veux tes favoris) ; ANALYSER montre ce qui viendra, IMPORTER l'écrit. Les cartes de Homepage qui ont une source
   ici (Sonarr, Radarr, Proxmox, qBittorrent, AdGuard, Pi-hole 6, Tautulli, Jellyfin, Portainer, Frigate, Cloudflare…)

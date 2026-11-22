@@ -24,6 +24,24 @@ Preemdesk lit les sondes `coretemp`, `k10temp` et `zenpower` (processeur), `nvme
 (disque). Dans la même réponse, il lit aussi la charge de chaque cœur (`node_cpu_seconds_total`, pour l'oscilloscope et
 les lignes de crête) et le cache du noyau (`node_memory_Cached_bytes` et voisins, pour la matrice de la RAM).
 
+## Toute machine Linux : la source `node-exporter`
+
+Le même Node Exporter, installé sur n'importe quelle machine Linux (un NAS, un Raspberry Pi, un serveur sans
+Proxmox), en fait une machine de Preemdesk : une carte Hyperviseur (CPU de chaque cœur, RAM, swap, réseau,
+températures si la machine a des sondes), une carte Stockage (chaque système de fichiers réel) et une ligne de
+Ressources, dont Preemdesk tient l'historique comme pour Unraid. Ajoute-la dans Réglages › API (Node Exporter), ou :
+
+```yaml
+providers:
+  node-exporter: { url: http://192.0.2.50:9100/metrics }
+  # Une seconde machine prend un nom à elle :
+  atelier: { kind: node-exporter, url: http://192.0.2.51:9100/metrics }
+```
+
+En conteneur, Node Exporter doit voir l'hôte, pas son conteneur : `--path.rootfs=/host` et le disque de l'hôte
+monté en lecture seule (`/:/host:ro,rslave`), en réseau et en PID de l'hôte (`network_mode: host`, `pid: host`).
+Sans cela, la carte Stockage montre les disques du conteneur et le réseau, le sien.
+
 **Sécurité :** ces mesures sont lisibles sans mot de passe par toute machine qui atteint le
 port 9100. Limite ce port au réseau local, et ne l'expose jamais sur Internet.
 

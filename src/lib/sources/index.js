@@ -27,11 +27,13 @@ import unraid from './unraid.js';
 import weather from './weather.js';
 import speedtestTracker from './speedtest-tracker.js';
 import myspeed from './myspeed.js';
+import nodeExporter from './node-exporter.js';
 
 /** @type {import('./common.js').Source[]} */
 export const SOURCES = [
 	proxmox,
 	unraid,
+	nodeExporter,
 	portainer,
 	docker,
 	sensors,

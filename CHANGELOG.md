@@ -5,6 +5,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Source Node Exporter : toute machine Linux devient une carte Hyperviseur, une carte Stockage et une ligne de
+  Ressources, avec un historique tenu par Preemdesk.
 - Import depuis Homepage (Réglages › Services) : services, favoris, et les sources de leurs cartes, clés dans `.env`.
 - Panneau Réglages refait : sujets dans un rail, une ligne d'aide sous chaque réglage, préréglages d'ambiance (Calme,
   Standard, Démo, Kiosque), réglages fins repliés, ANNULER, vue téléphone sur une colonne. Les effets de l'alerte

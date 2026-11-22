@@ -595,7 +595,7 @@ export const SourceEditSchema = v.object({
 	revision: v.number(),
 	// Le nom de la source sous `providers` ; son service, s'il n'est pas ce nom.
 	id: v.pipe(v.string(), v.regex(SOURCE_NAME)),
-	kind: v.optional(v.pipe(v.string(), v.regex(/^[a-z]{1,32}$/))),
+	kind: v.optional(v.pipe(v.string(), v.regex(SOURCE_NAME))),
 	remove: v.optional(v.boolean()),
 	values: v.optional(
 		v.record(

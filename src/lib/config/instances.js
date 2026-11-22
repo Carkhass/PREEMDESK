@@ -249,7 +249,8 @@ export function cardLink(key, instances) {
 			? defaults.slice(0, 1)
 			: defaults;
 	if (read.length !== 1) return null;
-	const href = openAddress(read[0].config);
+	const page = SOURCES.find((source) => source.id === read[0].kind)?.page !== false;
+	const href = page ? openAddress(read[0].config) : (read[0].config?.href ?? null);
 	return href ? { href, name: read[0].name } : null;
 }
 

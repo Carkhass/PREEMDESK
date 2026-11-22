@@ -21,13 +21,15 @@ import * as v from 'valibot';
  *   machine?: string,
  *   cards?: string[],
  *   metrics?: string[],
- *   frame?: false
+ *   frame?: false,
+ *   page?: false
  * }} Source
  * Une fiche : `fields` pour la page de réglages, `schema` pour le YAML, `docs` pour l'éditeur (`''` : la
  * source elle-même), `severity` par défaut de ses alertes, `probe` la requête la plus légère qui prouve
  * qu'elle répond (`accept` lit les réponses 200 qui sont des refus), `machine` si son hôte est une
  * machine où se connecter, `frame: false` si son interface refuse de s'ouvrir dans la page, `cards`
- * les cartes qu'elle alimente, `metrics` les mesures qu'elle offre aux tuiles de Services.
+ * les cartes qu'elle alimente, `metrics` les mesures qu'elle offre aux tuiles de Services, `page: false`
+ * si son adresse n'est pas une page à ouvrir (le titre d'une carte ne suit alors que `href`).
  */
 
 /** Les gravités, dans l'ordre : ce que le YAML écrit, et ce que le code compare. */

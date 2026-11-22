@@ -102,6 +102,9 @@ providers:
   # unraid: { url: http://nas.lan, key: "${UNRAID_KEY}" }
   # Températures du nœud : voir docs/sondes.md
   sensors:  { url: http://192.168.1.10:9100/metrics }
+  # Toute autre machine Linux, par son Node Exporter : cartes Hyperviseur, Stockage et Ressources (historique
+  # tenu par Preemdesk). Une seconde prend son nom : atelier: { kind: node-exporter, url: … }
+  # node-exporter: { url: http://192.0.2.50:9100/metrics }
   tautulli: { url: http://192.168.1.20:8181, key: "${TAUTULLI_KEY}" }
   # Jellyfin rejoint Plex dans la carte de lecture (Tableau de bord › Clés API).
   # jellyfin: { url: http://jellyfin:8096, key: "${JELLYFIN_KEY}" }

@@ -50,6 +50,7 @@ import {
 import { createProxmox } from './proxmox.js';
 import { parseMachine, trafficMachinesOf } from '#lib/widgets/traffic/machines.js';
 import { createUnraid } from './unraid.js';
+import { createNodeExporter } from './node-exporter.js';
 import { archiveOf, startRecorder } from '#lib/history/recorder.server.js';
 import { recordedTraffic } from '#lib/history/archive.js';
 import { rangeOf } from '#lib/widgets/traffic/time.js';
@@ -115,7 +116,11 @@ const LIGHT_CAMERA_FACTOR = 3;
 
 const DEFAULT_STALLED_DAYS = 30;
 /** Les services qui peuvent tenir les cartes Nœud, Invités et Stockage. */
-const HYPERVISORS = ['proxmox', 'unraid'];
+const HYPERVISORS = ['proxmox', 'unraid', 'node-exporter'];
+/** Les machines dont Preemdesk tient lui-même l'historique de Ressources, et leur nom sur la carte. */
+const RECORDED = /** @type {const} */ ({ unraid: 'Unraid', 'node-exporter': 'Linux' });
+/** @param {string} kind @returns {kind is keyof typeof RECORDED} */
+const isRecorded = (kind) => kind in RECORDED;
 const SHARED_TTL_MS = 15000;
 const COUNTERS_TTL_MS = 120000;
 const GRAPH_TTL_MS = 8000;
@@ -184,6 +189,7 @@ function hostedServices(groups, resolve = (url) => ipOfUrl(/** @type {any} */ (u
  *   places: () => Promise<{ dockerIp: string, resolve: (url: unknown) => string }>,
  *   proxmox: ReturnType<typeof createProxmox> | null,
  *   unraid: ReturnType<typeof createUnraid> | null,
+ *   'node-exporter': ReturnType<typeof createNodeExporter> | null,
  *   cache: Map<string, import('./widget-cache.js').CacheEntry>,
  *   instances: import('#lib/config/instances.js').Instance[],
  *   views: Map<string, Omit<Sources, 'instances' | 'views' | 'key'>>,
@@ -288,7 +294,8 @@ function sourcesFor(names) {
  * @typedef {{
  *   main: string,
  *   proxmox?: { name: string, client: ReturnType<typeof createProxmox> },
- *   unraid?: { name: string, client: ReturnType<typeof createUnraid> }
+ *   unraid?: { name: string, client: ReturnType<typeof createUnraid> },
+ *   'node-exporter'?: { name: string, client: ReturnType<typeof createNodeExporter> }
  * }} TrafficOwn
  * Les sources d'une vue que la carte Ressources lit d'abord, leurs clients déjà construits, et sa
  * première machine.
@@ -297,7 +304,7 @@ function sourcesFor(names) {
 /**
  * Le client d'une source par son nom, s'il est de ce service : celui de la vue en cours quand c'est la
  * sienne, sinon celui de sa propre vue.
- * @template {'proxmox' | 'unraid'} K
+ * @template {'proxmox' | 'unraid' | 'node-exporter'} K
  * @param {K} kind
  * @param {string} name
  * @param {TrafficOwn} own
@@ -311,17 +318,16 @@ function clientNamed(kind, name, own) {
 }
 
 /**
- * Les machines que Preemdesk relève lui-même pour la carte Ressources : chaque source Unraid déclarée,
- * puisqu'Unraid ne garde aucun historique (`#lib/history`).
+ * Les machines que Preemdesk relève lui-même pour la carte Ressources : chaque source Unraid ou Node
+ * Exporter déclarée, puisqu'aucune ne garde d'historique (`#lib/history`).
  * @returns {import('#lib/history/recorder.server.js').Target[]}
  */
 function historyTargets() {
-	const machines = sources()
-		.instances.filter((item) => item.kind === 'unraid')
-		.flatMap(({ name }) => {
-			const unraid = sourcesFor([name]).unraid;
-			return unraid ? [{ id: name, sample: unraid.sample }] : [];
-		});
+	const machines = sources().instances.flatMap(({ name, kind }) => {
+		if (!isRecorded(kind)) return [];
+		const client = sourcesFor([name])[kind];
+		return client ? [{ id: name, sample: client.sample }] : [];
+	});
 	// La latence de chaque cible, deux fois par minute : la dernière mesure sert aussi au chiffre du moment.
 	const latency = latencyTargetsOf(getConfig().config).map((target) => ({
 		id: latencyId(target.name),
@@ -414,23 +420,19 @@ export function startHistory() {
 }
 
 /**
- * Les courbes d'une source Unraid, relevées par Preemdesk. Son nom et sa description se gardent avec
- * l'historique : ils restent quand Unraid ne répond plus.
+ * Les courbes d'une machine que Preemdesk relève (Unraid, Node Exporter). Son nom et sa description se
+ * gardent avec l'historique : ils restent quand la machine ne répond plus.
  * @param {string} name
- * @param {ReturnType<typeof createUnraid>} unraid
+ * @param {{ about: () => Promise<{ name: string, note: string }> }} client
+ * @param {string} kind Le nom de la machine sur la carte : Unraid, Linux.
  * @param {string} range
  */
-async function unraidTraffic(name, unraid, range) {
+async function recordedMachineTraffic(name, client, kind, range) {
 	startHistory();
 	const archive = archiveOf(name);
-	const about = await optional(unraid.about);
+	const about = await optional(client.about);
 	if (about) archive.describe(about);
-	return recordedTraffic(
-		archive,
-		rangeOf(range),
-		{ name, kind: 'Unraid' },
-		Math.floor(Date.now() / 1000)
-	);
+	return recordedTraffic(archive, rangeOf(range), { name, kind }, Math.floor(Date.now() / 1000));
 }
 
 /**
@@ -447,8 +449,12 @@ async function machineTraffic(id, own, range) {
 	if (proxmox) {
 		return machine.vmid ? proxmox.guestTraffic(machine.vmid, range) : proxmox.traffic(range);
 	}
-	const unraid = machine.vmid ? null : clientNamed('unraid', machine.source, own);
-	return unraid ? unraidTraffic(machine.source, unraid, range) : null;
+	if (machine.vmid) return null;
+	for (const [kind, label] of Object.entries(RECORDED)) {
+		const client = clientNamed(/** @type {keyof typeof RECORDED} */ (kind), machine.source, own);
+		if (client) return recordedMachineTraffic(machine.source, client, label, range);
+	}
+	return null;
 }
 
 /**
@@ -459,12 +465,12 @@ async function machineTraffic(id, own, range) {
 async function trafficChoices(own) {
 	const lists = await Promise.all(
 		sources().instances.map(async ({ name, kind }) => {
-			if (kind === 'unraid') {
-				const unraid = clientNamed('unraid', name, own);
-				if (!unraid) return [];
-				const about = await optional(unraid.about);
+			if (isRecorded(kind)) {
+				const client = clientNamed(kind, name, own);
+				if (!client) return [];
+				const about = await optional(client.about);
 				const label = about?.name ?? archiveOf(name).meta.name ?? name.toUpperCase();
-				return [{ id: name, name: label, kind: 'Unraid', running: true, source: name }];
+				return [{ id: name, name: label, kind: RECORDED[kind], running: true, source: name }];
 			}
 			if (kind !== 'proxmox') return [];
 			const list = (await optional(clientNamed('proxmox', name, own)?.machines)) ?? [];
@@ -538,20 +544,32 @@ function build(config, revision, providers, named) {
 	// L'hyperviseur des cartes Nœud, Invités et Stockage : celui que la carte nomme, sinon le premier
 	// déclaré.
 	const unraid = providers.unraid ? createUnraid(providers.unraid, json) : null;
-	// La carte Ressources : Proxmox garde son historique, Preemdesk tient celui d'Unraid.
-	if (proxmox || unraid) {
-		// Sa première machine : la source Unraid qu'elle nomme seule, sinon le nœud Proxmox.
-		const first = unraid && (!proxmox || (named.has('unraid') && !named.has('proxmox')));
+	const linux = providers['node-exporter']
+		? createNodeExporter(providers['node-exporter'], request)
+		: null;
+	// La carte Ressources : Proxmox garde son historique, Preemdesk tient celui d'Unraid et de Node Exporter.
+	if (proxmox || unraid || linux) {
 		/** @type {TrafficOwn} */
 		const own = {
-			main: first
-				? (providers.unraid.sourceName ?? 'unraid')
-				: (providers.proxmox.sourceName ?? 'proxmox'),
+			main: '',
 			...(proxmox && {
 				proxmox: { name: providers.proxmox.sourceName ?? 'proxmox', client: proxmox }
 			}),
-			...(unraid && { unraid: { name: providers.unraid.sourceName ?? 'unraid', client: unraid } })
+			...(unraid && { unraid: { name: providers.unraid.sourceName ?? 'unraid', client: unraid } }),
+			...(linux && {
+				'node-exporter': {
+					name: providers['node-exporter'].sourceName ?? 'node-exporter',
+					client: linux
+				}
+			})
 		};
+		// Sa première machine : celle que la carte nomme seule, sinon le nœud Proxmox, sinon la première relevée.
+		const kinds = /** @type {const} */ (['proxmox', 'unraid', 'node-exporter']);
+		const first =
+			(!named.has('proxmox') &&
+				kinds.find((kind) => kind !== 'proxmox' && named.has(kind) && own[kind])) ||
+			kinds.find((kind) => own[kind]);
+		own.main = /** @type {string} */ (first && own[first]?.name);
 		found.traffic = (range) => loadTraffic(config, own, range);
 	}
 	const hypervisor =
@@ -561,6 +579,12 @@ function build(config, revision, providers, named) {
 		found.node = withSource(unraid.node, providers.unraid.sourceName ?? 'unraid');
 		found.guests = withSource(unraid.guests, providers.unraid.sourceName ?? 'unraid');
 		found.storage = withSource(unraid.storage, providers.unraid.sourceName ?? 'unraid');
+	}
+	// Une machine Linux : ni invités ni historique chez elle, Preemdesk relève ses courbes.
+	if (linux && hypervisor === 'node-exporter') {
+		const name = providers['node-exporter'].sourceName ?? 'node-exporter';
+		found.node = withSource(linux.node, name);
+		found.storage = withSource(linux.storage, name);
 	}
 
 	const media = createMedia(providers, json, request);
@@ -777,6 +801,7 @@ function build(config, revision, providers, named) {
 	if (
 		proxmox ||
 		unraid ||
+		linux ||
 		ping ||
 		network ||
 		torrents ||
@@ -805,7 +830,8 @@ function build(config, revision, providers, named) {
 				power,
 				speed,
 				home,
-				router
+				router,
+				machine
 			] = await Promise.all([
 				optional(ping),
 				optional(proxmox?.storage),
@@ -819,11 +845,13 @@ function build(config, revision, providers, named) {
 				optional(nut),
 				optional(found.speed),
 				optional(found.home),
-				optional(found.router)
+				optional(found.router),
+				optional(linux?.storage)
 			]);
 			const down = [
 				proxmox && !node && { id: 'proxmox', name: 'Proxmox' },
 				unraid && !nas && { id: 'unraid', name: 'Unraid' },
+				linux && !machine && { id: 'node-exporter', name: 'Node Exporter' },
 				torrents && !summary && { id: 'qbittorrent', name: 'qBittorrent' },
 				containers &&
 					!docker && { id: dockerManager, name: providers.portainer ? 'Portainer' : 'Docker' },
@@ -848,6 +876,11 @@ function build(config, revision, providers, named) {
 								...(nas?.volumes ?? []).map((/** @type {any} */ volume) => ({
 									...volume,
 									name: `unraid ${volume.name}`
+								})),
+								// Ceux d'une machine Linux, au nom de sa source : « node-exporter /mnt/data ».
+								...(machine?.volumes ?? []).map((/** @type {any} */ volume) => ({
+									...volume,
+									name: `${providers['node-exporter'].sourceName ?? 'node-exporter'} ${volume.name}`
 								}))
 							],
 							metrics: node?.metrics,
@@ -1119,6 +1152,7 @@ function build(config, revision, providers, named) {
 		places,
 		proxmox,
 		unraid,
+		'node-exporter': linux,
 		cache: new Map()
 	};
 }
