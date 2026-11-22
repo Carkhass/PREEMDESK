@@ -36,7 +36,8 @@ function endpointOf(item) {
  *   addresses?: Record<string, string>,
  *   hostIp?: string,
  *   quietGuests?: string[],
- *   links?: Record<string, string | null>
+ *   links?: Record<string, string | null>,
+ *   dockerManager?: 'portainer' | 'docker'
  * }} state `items` : la section `services` du YAML, à plat. `links` : l'adresse de chaque gestionnaire.
  * @returns {{ services: any[], managers: Manager[] }}
  */
@@ -49,7 +50,8 @@ export function groupByManager({
 	addresses = {},
 	hostIp = '',
 	quietGuests = [],
-	links = {}
+	links = {},
+	dockerManager = 'portainer'
 }) {
 	if (!containers && !guests) return { services, managers: [] };
 	const containerList = containers ?? [];
@@ -153,8 +155,8 @@ export function groupByManager({
 	if (containers) {
 		managers.push(
 			manager(
-				'portainer',
-				'Portainer',
+				dockerManager,
+				dockerManager === 'docker' ? 'Docker' : 'Portainer',
 				onDocker,
 				containerList
 					.filter((container) => !usedContainers.has(container.name))

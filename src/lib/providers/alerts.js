@@ -112,7 +112,7 @@ export function stuckTorrentsAlert(torrents) {
 
 /**
  * Alerte des conteneurs en panne. Elle vise aussi la carte du service Portainer.
- * @param {{ failing: { name: string, reason: string }[] } | null | undefined} containers
+ * @param {{ failing: { name: string, reason: string }[], source?: string } | null | undefined} containers
  */
 export function containersAlert(containers) {
 	const failing = containers?.failing ?? [];
@@ -123,7 +123,7 @@ export function containersAlert(containers) {
 			.slice(0, 2)
 			.map(({ name, reason }) => `${name} : ${reason}`)
 			.join(' · '),
-		service: 'portainer',
+		service: containers?.source ?? 'portainer',
 		short: `${failing.length} en panne`
 	};
 }
@@ -214,7 +214,7 @@ export function buildAlerts(
 		alerts.push({
 			...docker,
 			id: 'containers',
-			severity: severityOf('portainer', providers),
+			severity: severityOf(docker.service, providers),
 			href: tileOf(services, docker.service)?.href,
 			flappy: true
 		});

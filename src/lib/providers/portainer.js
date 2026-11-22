@@ -41,6 +41,63 @@ export function shortStatus(status) {
 	return `${/\d/.test(parts[1]) ? parts[1] : '1'} ${unit[1]}`;
 }
 
+/** @param {unknown} value Une adresse web, rien d'autre : une étiquette ne mène pas à `javascript:`. */
+const webAddress = (value) => (/^https?:\/\/\S+$/i.test(String(value ?? '')) ? String(value) : '');
+
+/**
+ * Les tuiles que les conteneurs déclarent eux-mêmes, par leurs étiquettes : `preemdesk.name` et
+ * `preemdesk.href` au moins ; `preemdesk.group`, `preemdesk.ping` (une adresse, ou `false`),
+ * `preemdesk.mono` et `preemdesk.metric` en option. Comme une tuile du YAML, rangée sous son conteneur.
+ * @param {any[]} containers Réponse Docker, chaque conteneur avec son `name`.
+ * @returns {{ group: string, item: Record<string, unknown> }[]}
+ */
+export function labelledServices(containers) {
+	return containers.flatMap((container) => {
+		const labels = container.Labels ?? {};
+		const name = String(labels['preemdesk.name'] ?? '').trim();
+		const href = webAddress(labels['preemdesk.href']);
+		if (!name || !href) return [];
+		const ping = labels['preemdesk.ping'];
+		const mono = String(labels['preemdesk.mono'] ?? '').trim();
+		const metric = String(labels['preemdesk.metric'] ?? '').trim();
+		return [
+			{
+				group: String(labels['preemdesk.group'] ?? '').trim() || 'Docker',
+				item: {
+					name,
+					href,
+					container: container.name,
+					...(webAddress(ping) ? { ping } : String(ping) === 'false' ? { ping: false } : {}),
+					...(mono ? { mono: mono.slice(0, 3).toUpperCase() } : {}),
+					...(metric ? { metric } : {})
+				}
+			}
+		];
+	});
+}
+
+/**
+ * La section `services` du YAML, complétée des tuiles déclarées par étiquettes. Le YAML l'emporte : une
+ * tuile du même nom n'est pas doublée.
+ * @param {{ group: string, items: any[] }[]} groups
+ * @param {{ group: string, item: Record<string, unknown> }[]} [labelled]
+ */
+export function withLabelled(groups, labelled = []) {
+	const known = new Set(
+		groups.flatMap((group) => group.items.map((item) => item.name.toLowerCase()))
+	);
+	const merged = groups.map((group) => ({ ...group, items: [...group.items] }));
+	for (const { group, item } of labelled) {
+		const key = String(item.name).toLowerCase();
+		if (known.has(key)) continue;
+		known.add(key);
+		let home = merged.find((other) => other.group === group);
+		if (!home) merged.push((home = { group, items: [] }));
+		home.items.push(item);
+	}
+	return merged;
+}
+
 /**
  * @param {any[]} containers Réponse Docker, tous environnements confondus.
  * @param {string[]} [ignore] Conteneurs à ne pas signaler.
@@ -91,6 +148,8 @@ export function mapContainers(containers, ignore = []) {
 				id: container.Id,
 				environment: container.environment
 			})),
+		// Les tuiles des étiquettes : rejoignent la section `services` côté serveur.
+		services: labelledServices(named.filter((container) => !ignore.includes(container.name))),
 		total: named.length,
 		running: named.filter((container) => container.State === 'running').length,
 		failing: named
@@ -153,24 +212,90 @@ export function tunnelClients(docker) {
 /**
  * Lecture seule : relève les compteurs réseau des conteneurs demandés. Un relevé qui échoue ne donne
  * rien pour ce conteneur, sans toucher aux autres.
- * @param {{ url: string, key: string, insecure?: boolean }} options
+ * @param {(id: string, environment: number) => string} statsUrl
+ * @param {Record<string, any>} settings
  * @param {ReturnType<typeof import('./json.js').jsonClient>} json
  */
-export function createContainerTraffic({ url, key, insecure = false }, json) {
-	const settings = { headers: { 'X-API-Key': key }, insecure, label: 'Portainer' };
+function trafficReader(statsUrl, settings, json) {
 	/** @param {{ name: string, id: string, environment: number }[]} refs */
 	return async (refs) =>
 		Object.fromEntries(
 			await Promise.all(
 				refs.map(async ({ name, id, environment }) => {
-					const path = `${url}/api/endpoints/${environment}/docker/containers/${id}/stats`;
-					const stats = await json(`${path}?stream=false&one-shot=true`, settings).catch(
-						() => null
-					);
+					const url = `${statsUrl(id, environment)}?stream=false&one-shot=true`;
+					const stats = await json(url, settings).catch(() => null);
 					return [name, networkBytes(stats)];
 				})
 			)
 		);
+}
+
+/**
+ * @param {{ url: string, key: string, insecure?: boolean }} options
+ * @param {ReturnType<typeof import('./json.js').jsonClient>} json
+ */
+export function createContainerTraffic({ url, key, insecure = false }, json) {
+	return trafficReader(
+		(id, environment) => `${url}/api/endpoints/${environment}/docker/containers/${id}/stats`,
+		{ headers: { 'X-API-Key': key }, insecure, label: 'Portainer' },
+		json
+	);
+}
+
+/** Le socket monté dans le conteneur, quand la config ne dit rien. */
+export const DOCKER_SOCKET = 'unix:///var/run/docker.sock';
+
+/**
+ * `unix:///var/run/docker.sock` ou `http://socket-proxy:2375` : la base des requêtes, et le socket.
+ * @param {string} url
+ */
+export function dockerEndpoint(url) {
+	const socket = /^unix:\/\/(\/.+)$/.exec(url)?.[1];
+	return socket
+		? { base: 'http://docker', settings: { label: 'Docker', socketPath: socket } }
+		: { base: url.replace(/\/+$/, ''), settings: { label: 'Docker' } };
+}
+
+/**
+ * @param {{ url?: string }} options
+ * @param {ReturnType<typeof import('./json.js').jsonClient>} json
+ */
+export function createDockerTraffic({ url = DOCKER_SOCKET }, json) {
+	const { base, settings } = dockerEndpoint(url);
+	return trafficReader((id) => `${base}/containers/${id}/stats`, settings, json);
+}
+
+/**
+ * Docker sans Portainer, par son socket ou un proxy de socket en lecture seule : les mêmes réponses que
+ * Portainer relaie, sans environnements. Uniquement des GET.
+ * @param {{ url?: string, ignore?: string[] }} options
+ * @param {ReturnType<typeof import('./json.js').jsonClient>} json
+ */
+export function createDocker({ url = DOCKER_SOCKET, ignore }, json) {
+	const { base, settings } = dockerEndpoint(url);
+	/** Le nom de l'hôte : il ne change presque jamais. */
+	let host = { at: 0, name: Promise.resolve('') };
+	return async () => {
+		const list = await json(`${base}/containers/json?all=1`, settings);
+		if (Date.now() - host.at > HOST_NAME_TTL_MS) {
+			host = {
+				at: Date.now(),
+				name: json(`${base}/info`, settings).then(
+					(/** @type {any} */ info) => String(info?.Name ?? ''),
+					() => ((host.at = 0), '')
+				)
+			};
+		}
+		const containers = list.map((/** @type {any} */ container) => ({
+			...container,
+			environment: 0
+		}));
+		return {
+			...mapContainers(containers, ignore),
+			hosts: [{ name: await host.name }],
+			source: 'docker'
+		};
+	};
 }
 
 /**
@@ -219,6 +344,6 @@ export function createPortainer({ url, key, insecure = false, ignore }, json) {
 				name: String((await hostName(environment)) ?? '')
 			}))
 		);
-		return { ...mapContainers(lists.flat(), ignore), hosts };
+		return { ...mapContainers(lists.flat(), ignore), hosts, source: 'portainer' };
 	};
 }

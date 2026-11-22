@@ -28,7 +28,7 @@ appearance:
   decodeMs: 900           # décodage du titre, 0–3000 ms (0 : il apparaît d'un coup)
   cometSpeed: normal      # slow | normal | fast : comètes de la carte Ressources
   trafficRange: 24h       # 1h | 12h | 24h | 1w | 1m | 1y
-  terminalHide: ""        # sources masquées : ping,frigate,plex,qbittorrent,portainer,réseau,dns,terminal,système
+  terminalHide: ""        # sources masquées : ping,frigate,plex,qbittorrent,portainer,docker,réseau,dns,terminal,système
   refreshRate: normal     # fast (2 fois plus souvent) | normal | eco (3 fois moins souvent)
   serviceSort: status     # status (alertes en tête) | config | name | custom (à la main, voir serviceOrder)
   # Les quatre réglages de l'hyperviseur qui suivent valent pour les cartes qui ne nomment pas les leurs (options) :
@@ -89,7 +89,7 @@ appearance:
 #   diskPercent: 90          # disque signalé au-delà de ce % (un disque d'array Unraid : au seuil critique seulement)
 #   diskCriticalPercent: 97  # alerte critique au-delà, au-dessus de diskPercent
 # critical déclenche l'onglet ALERTE, warning reste dans la carte Alertes, info reste au journal.
-# Par défaut, proxmox, unraid, portainer et cloudflare sont critical, les autres warning.
+# Par défaut, proxmox, unraid, portainer, docker et cloudflare sont critical, les autres warning.
 providers:
   proxmox:
     url: https://192.168.1.10:8006
@@ -117,6 +117,11 @@ providers:
   cloudflare: { account: "${CLOUDFLARE_ACCOUNTID}", tunnel: "${CLOUDFLARE_TUNNELID}", key: "${CLOUDFLARE_KEY}" }
   # Conteneurs à ignorer : ceux qu'on arrête exprès.
   portainer: { url: https://192.168.1.20:9443, key: "${PORTAINER_KEY}", insecure: true, ignore: [] }
+  # Ou Docker sans Portainer : le socket monté en lecture seule (url par défaut), ou un proxy de socket
+  # (http://socket-proxy:2375, avec CONTAINERS=1 et INFO=1). Portainer l'emporte s'il y a les deux.
+  # Les étiquettes preemdesk.name et preemdesk.href d'un conteneur lui donnent sa tuile dans Services ; en option
+  # preemdesk.group, preemdesk.ping (une adresse, ou false), preemdesk.mono, preemdesk.metric. Le YAML l'emporte.
+  # docker: { url: "unix:///var/run/docker.sock", ignore: [] }
   # Frigate, par son port interne (5000), sans connexion ; ou par son port authentifié (8971), avec un
   # utilisateur au rôle viewer : login: "${FRIGATE_LOGIN}" (utilisateur!motdepasse) et insecure: true si son
   # certificat est auto-signé. Ses images passent par Preemdesk : voir « Exposition » ci-dessous.
@@ -218,7 +223,7 @@ providers:
 
 # `metric` ajoute une mesure à la carte d'un service : radarr.wanted, radarr.movies, sonarr.wanted,
 # sonarr.series, lidarr.albums, lidarr.wanted, overseerr.pending, overseerr.total, audiobookshelf.books, qbittorrent.torrents,
-# plex.streams, portainer.containers, frigate.cameras, proxmox.guests, adguard.queries, adguard.blocked,
+# plex.streams, portainer.containers, docker.containers, frigate.cameras, proxmox.guests, adguard.queries, adguard.blocked,
 # pihole.queries, pihole.blocked, dns.queries, dns.blocked (AdGuard et Pi-hole additionnés), cloudflare.routes
 # Elle relie aussi la tuile à sa source : une tuile tombée réunit les alertes de sa source en une ligne, et une
 # alerte de la source (torrents bloqués, conteneurs en panne) la signale. Sans metric, le nom suffit : Pi-hole, qBit.

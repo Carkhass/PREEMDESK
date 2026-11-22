@@ -5,6 +5,7 @@ export const SOURCES = [
 	{ id: 'plex', label: 'Flux Plex' },
 	{ id: 'qbittorrent', label: 'qBittorrent' },
 	{ id: 'portainer', label: 'Conteneurs' },
+	{ id: 'docker', label: 'Conteneurs (Docker)' },
 	{ id: 'réseau', label: 'Réseau' },
 	{ id: 'dns', label: 'Filtrage DNS' },
 	{ id: 'terminal', label: 'Sessions du terminal' },

@@ -6,7 +6,7 @@
 export function jsonClient(request) {
 	/**
 	 * @param {string} url
-	 * @param {{ headers?: Record<string, string>, label?: string, insecure?: boolean, timeoutMs?: number, method?: string, body?: string }} [options]
+	 * @param {{ headers?: Record<string, string>, label?: string, insecure?: boolean, timeoutMs?: number, method?: string, body?: string, socketPath?: string }} [options]
 	 * @returns {Promise<any>}
 	 */
 	return async function json(url, { label, ...options } = {}) {

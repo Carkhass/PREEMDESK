@@ -2,6 +2,7 @@
  * Ce que certaines sources font seulement côté serveur, à côté de leur fiche : un test qui ne passe
  * pas par HTTP (`probe`), ou un ménage après le test (`afterProbe`).
  */
+import * as docker from './docker.server.js';
 import * as freebox from './freebox.server.js';
 import * as frigate from './frigate.server.js';
 import * as nut from './nut.server.js';
@@ -13,4 +14,4 @@ import * as pihole from './pihole.server.js';
  *   afterProbe?: (values: Record<string, unknown>, body: string, timeoutMs: number) => Promise<void>
  * }>}
  */
-export const SERVER_PARTS = { freebox, frigate, nut, pihole };
+export const SERVER_PARTS = { docker, freebox, frigate, nut, pihole };

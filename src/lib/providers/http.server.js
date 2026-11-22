@@ -10,7 +10,7 @@ const MAX_BODY_BYTES = 32 * 1024 * 1024;
  * Requête GET côté serveur. `insecure` accepte un certificat auto-signé ; `headersOnly`
  * s'arrête aux en-têtes, pour un simple test de présence.
  * @param {string} url
- * @param {{ method?: string, headers?: Record<string, string>, body?: string, timeoutMs?: number, insecure?: boolean, headersOnly?: boolean, binary?: boolean }} [options]
+ * @param {{ method?: string, headers?: Record<string, string>, body?: string, timeoutMs?: number, insecure?: boolean, headersOnly?: boolean, binary?: boolean, socketPath?: string }} [options]
  * @returns {Promise<{ status: number, body: string, ms: number, headers: import('node:http').IncomingHttpHeaders, buffer?: Buffer }>}
  */
 export async function request(url, options = {}) {
@@ -44,7 +44,8 @@ function send(url, options) {
 		timeoutMs = 4000,
 		insecure = false,
 		headersOnly = false,
-		binary = false
+		binary = false,
+		socketPath
 	} = options;
 	const started = performance.now();
 	return new Promise((done, fail) => {
@@ -71,7 +72,9 @@ function send(url, options) {
 				headers: { 'Accept-Encoding': 'gzip', ...headers },
 				rejectUnauthorized: !insecure,
 				timeout: timeoutMs,
-				agent: false
+				agent: false,
+				// Le socket Docker : l'adresse ne sert plus qu'à donner le chemin de la requête.
+				...(socketPath ? { socketPath } : {})
 			},
 			(res) => {
 				const status = res.statusCode ?? 0;

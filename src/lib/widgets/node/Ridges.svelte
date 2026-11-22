@@ -29,6 +29,19 @@
 		});
 	});
 
+	/**
+	 * L'écart habituel entre deux relevés : la médiane, qu'un relevé en avance ou en retard ne déplace pas.
+	 * @param {{ at: number }[]} list
+	 */
+	function stepOf(list) {
+		if (list.length < 3) return DEFAULT_STEP_MS;
+		const gaps = list
+			.slice(1)
+			.map((sample, i) => sample.at - list[i].at)
+			.sort((a, b) => a - b);
+		return gaps[Math.floor(gaps.length / 2)];
+	}
+
 	/** Les relevés reçus, du plus ancien au plus récent. @type {{ at: number, loads: number[] }[]} */
 	let samples = [];
 	/** @type {() => void} */
@@ -37,7 +50,12 @@
 		const loads = lines.map((line) => line.load);
 		// Un autre nombre de lignes (autre source) : l'historique d'avant ne se lit plus.
 		if (samples.length && samples[0].loads.length !== loads.length) samples = [];
-		samples = [...samples, { at: performance.now(), loads }].slice(-SAMPLES);
+		const at = performance.now();
+		const previous = samples.at(-1);
+		// Un relevé en avance (page rechargée, carte redemandée) remplace le dernier au lieu de serrer le relief.
+		if (previous && at - previous.at < stepOf(samples) * 0.5)
+			samples = [...samples.slice(0, -1), { at: previous.at, loads }];
+		else samples = [...samples, { at, loads }].slice(-SAMPLES);
 		redraw();
 	});
 
@@ -57,18 +75,18 @@
 		let last = 0;
 		let frameId = 0;
 
-		/** L'écart moyen entre deux relevés, pour le glissement et l'axe. */
-		function step() {
-			if (samples.length < 2) return DEFAULT_STEP_MS;
-			return (samples[samples.length - 1].at - samples[0].at) / (samples.length - 1);
-		}
+		const step = () => stepOf(samples);
 
 		/** @param {number} seconds */
 		const ago = (seconds) =>
 			seconds >= 90 ? `−${Math.round(seconds / 60)} min` : `−${Math.round(seconds)} s`;
 
-		/** @param {number} frac Où en est le glissement vers le relevé suivant, de 0 à 1. */
-		function draw(frac) {
+		/**
+		 * Chaque relevé se place selon son heure : le relief glisse d'un pas régulier, qu'un relevé arrive
+		 * en avance ou en retard. Sans heure (figé), les relevés se suivent pas à pas.
+		 * @param {number | null} now
+		 */
+		function draw(now) {
 			if (!width) return;
 			context.clearRect(0, 0, width, height);
 			const count = samples.at(-1)?.loads.length ?? 0;
@@ -83,8 +101,9 @@
 			const span = width - left - 4 - (count - 1) * skew;
 			const dx = span / (SAMPLES - 2);
 			context.textBaseline = 'middle';
-			const now = samples.at(-1)?.loads ?? [];
-			const busiest = now.indexOf(Math.max(...now));
+			const pace = step();
+			const latest = samples.at(-1)?.loads ?? [];
+			const busiest = latest.indexOf(Math.max(...latest));
 			/** @type {{ k: number, base: number, hot: boolean }[]} */
 			const rows = [];
 			for (let k = 0; k < count; k++) {
@@ -92,7 +111,8 @@
 				const x0 = left + k * skew;
 				// Le plus récent à droite ; ceux d'avant glissent vers la gauche.
 				const points = samples.map((sample, i) => [
-					x0 + (SAMPLES - samples.length + i - frac) * dx,
+					x0 +
+						(SAMPLES - 1 - (now === null ? samples.length - 1 - i : (now - sample.at) / pace)) * dx,
 					base - Math.pow(sample.loads[k], 0.9) * peak
 				]);
 				const path = () => {
@@ -141,13 +161,13 @@
 				placed.push(row.base);
 				context.fillStyle = row.hot ? warn : row.k === busiest ? bright : label;
 				context.fillText(lines[row.k]?.label ?? '', 2, row.base);
-				const share = `${Math.round((now[row.k] ?? 0) * 100)}%`;
+				const share = `${Math.round((latest[row.k] ?? 0) * 100)}%`;
 				context.fillText(share, left - 6 - context.measureText(share).width, row.base);
 			}
 			context.fillStyle = label;
 			context.textBaseline = 'alphabetic';
 			if (samples.length > 1)
-				context.fillText(ago(((samples.length - 1) * step()) / 1000), left, height - 2);
+				context.fillText(ago(((samples.length - 1) * pace) / 1000), left, height - 2);
 			context.fillText(
 				'maintenant',
 				width - 4 - context.measureText('maintenant').width,
@@ -155,7 +175,7 @@
 			);
 		}
 
-		redraw = () => draw(0);
+		redraw = () => draw(isStill() ? null : performance.now());
 
 		function resize() {
 			if (!canvas) return;
@@ -167,7 +187,7 @@
 			canvas.width = Math.round(width * ratio);
 			canvas.height = Math.round(height * ratio);
 			context.setTransform(ratio, 0, 0, ratio, 0, 0);
-			draw(0);
+			redraw();
 		}
 
 		/** @param {number} now */
@@ -176,7 +196,7 @@
 			// Figées, les lignes ne glissent pas : elles sautent d'un relevé au suivant.
 			if (isStill() || now - last < FRAME_MS || samples.length < 2) return;
 			last = now;
-			draw(Math.min(1, (now - (samples.at(-1)?.at ?? now)) / step()));
+			draw(now);
 		}
 
 		const observer = new ResizeObserver(resize);

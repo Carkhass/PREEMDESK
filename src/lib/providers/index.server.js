@@ -38,9 +38,12 @@ import { fetchMockWidgets } from './mock.js';
 import { createNetwork, tunnelRoutes } from './network.js';
 import {
 	createContainerTraffic,
+	createDocker,
+	createDockerTraffic,
 	createPortainer,
 	tunnelClients,
-	watchedContainers
+	watchedContainers,
+	withLabelled
 } from './portainer.js';
 import { createProxmox } from './proxmox.js';
 import { parseMachine, trafficMachinesOf } from '#lib/widgets/traffic/machines.js';
@@ -650,12 +653,19 @@ function build(config, revision, providers, named) {
 		files: readNotes(notesDir(config), noteFilesOf(config))
 	});
 
+	// Portainer, ou Docker par son socket : la même forme de données, Portainer d'abord s'il y a les deux.
 	const containers = providers.portainer
 		? shared(createPortainer(providers.portainer, json))
-		: undefined;
+		: providers.docker
+			? shared(createDocker(providers.docker, json))
+			: undefined;
 	const containerTraffic = providers.portainer
 		? createContainerTraffic(providers.portainer, json)
-		: undefined;
+		: providers.docker
+			? createDockerTraffic(providers.docker, json)
+			: undefined;
+	const dockerUrl = (providers.portainer ?? providers.docker)?.url;
+	const dockerManager = providers.portainer ? 'portainer' : 'docker';
 	/**
 	 * Où tournent les services joints par nom de conteneur : l'hôte Docker, retrouvé par l'adresse de
 	 * Portainer ou par son nom parmi les invités de Proxmox (`places.js`).
@@ -667,7 +677,7 @@ function build(config, revision, providers, named) {
 			optional(proxmox?.addresses)
 		]);
 		const dockerIp = dockerHostIp({
-			portainerUrl: providers.portainer?.url,
+			portainerUrl: dockerUrl,
 			hosts: docker?.hosts,
 			guests: guests?.guests,
 			addresses: addresses ?? {}
@@ -685,7 +695,11 @@ function build(config, revision, providers, named) {
 	let proposal = null;
 	const rates = createRates();
 
-	const ping = config.services?.length ? shared(createPing(config.services, request)) : undefined;
+	/** La section `services`, et les tuiles que les conteneurs déclarent par leurs étiquettes. */
+	const serviceGroups = async () =>
+		withLabelled(config.services ?? [], (await optional(containers))?.services);
+	const ping =
+		config.services?.length || containers ? shared(createPing(serviceGroups, request)) : undefined;
 	if (ping) {
 		found.services = async () => {
 			const { services } = await ping();
@@ -705,6 +719,7 @@ function build(config, revision, providers, named) {
 			// Avant les mesures, qui retirent `metric` : une alerte retrouve sa tuile par elle.
 			const measured = applyMetrics(applyAlertsToServices(services, linked), {
 				'portainer.containers': docker ? `${docker.running}/${docker.total} actifs` : null,
+				'docker.containers': docker ? `${docker.running}/${docker.total} actifs` : null,
 				...totals?.metrics,
 				...net?.metrics,
 				'qbittorrent.torrents': summary
@@ -716,10 +731,10 @@ function build(config, revision, providers, named) {
 			});
 			return groupByManager({
 				services: measured,
-				items: config.services.flatMap((/** @type {any} */ group) => group.items),
+				items: (await serviceGroups()).flatMap((group) => group.items),
 				containers: docker?.list,
 				dockerIp: dockerHostIp({
-					portainerUrl: providers.portainer?.url,
+					portainerUrl: dockerUrl,
 					hosts: docker?.hosts,
 					guests: guests?.guests,
 					addresses: addresses ?? {}
@@ -730,8 +745,10 @@ function build(config, revision, providers, named) {
 				quietGuests: quietGuests(config.topology),
 				links: {
 					proxmox: openAddress(providers.proxmox),
-					portainer: openAddress(providers.portainer)
-				}
+					portainer: openAddress(providers.portainer),
+					docker: providers.docker?.href ?? null
+				},
+				dockerManager
 			});
 		};
 	}
@@ -814,7 +831,8 @@ function build(config, revision, providers, named) {
 				proxmox && !node && { id: 'proxmox', name: 'Proxmox' },
 				unraid && !nas && { id: 'unraid', name: 'Unraid' },
 				torrents && !summary && { id: 'qbittorrent', name: 'qBittorrent' },
-				containers && !docker && { id: 'portainer', name: 'Portainer' },
+				containers &&
+					!docker && { id: dockerManager, name: providers.portainer ? 'Portainer' : 'Docker' },
 				media.hasPlex &&
 					!plex &&
 					(providers.tautulli
@@ -942,7 +960,7 @@ function build(config, revision, providers, named) {
 						}
 					: null,
 				adguardIp: providers.adguard ? resolve(providers.adguard.url) : '',
-				vpn: vpn ? { ...vpn, ip: place?.dockerIp ?? ipOfUrl(providers.portainer?.url) } : null,
+				vpn: vpn ? { ...vpn, ip: place?.dockerIp ?? ipOfUrl(dockerUrl) } : null,
 				cameras: cams ? { ip: resolve(providers.frigate?.url), count: cams.cams.length } : null,
 				// Les lecteurs et où ils tournent : leurs flux locaux et distants s'y rattachent.
 				players: [
@@ -951,7 +969,7 @@ function build(config, revision, providers, named) {
 						? [{ name: 'Jellyfin', metric: 'jellyfin', ip: resolve(providers.jellyfin.url) }]
 						: [])
 				],
-				hosted: hostedServices(config.services, resolve),
+				hosted: hostedServices(withLabelled(config.services ?? [], docker?.services), resolve),
 				resolve
 			});
 		}, DISCOVERY_TTL_MS);
@@ -1042,7 +1060,10 @@ function build(config, revision, providers, named) {
 					measures,
 					guestRates,
 					addresses: addresses ?? {},
-					hosted: hostedServices(config.services, place?.resolve),
+					hosted: hostedServices(
+						withLabelled(config.services ?? [], docker?.services),
+						place?.resolve
+					),
 					hostName,
 					hostIp: proxmox?.hostIp,
 					hasHost: Boolean(proxmox)

@@ -161,6 +161,11 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   Preemdesk tient lui-même un historique d'un an.
 - **Notes en Markdown**, éditées dans la carte, dans un dossier à soi (un coffre Obsidian, par exemple : `notes.dir`).
 - **Ordre des services à la main :** le crayon, à côté de l'ordre « custom » de la carte Services.
+- **Docker sans Portainer.** Une source `docker` lit le socket (monté en lecture seule) ou un proxy de socket : les
+  mêmes conteneurs, alertes et débits qu'avec Portainer, rangés sous DOCKER. Un conteneur peut déclarer sa tuile par
+  ses étiquettes, sans toucher au YAML (avec Portainer aussi) : `preemdesk.name` et `preemdesk.href`, plus `preemdesk.group`,
+  `preemdesk.ping` (une adresse, ou `false`), `preemdesk.mono` et `preemdesk.metric`. Une tuile du YAML du même nom
+  l'emporte.
 - **Gravité des alertes** réglable par service : `critical`, `warning` ou `info` dans le YAML (`critique` et `alerte`
   restent acceptés), montrées en français dans l'interface.
 
@@ -203,6 +208,33 @@ tunnel (`http://gluetun:9696`).
   donne, parmi les invités de Proxmox : un LXC ou une VM porte par défaut le nom de son invité. Sans Proxmox, les
   services restent rangés sous Portainer, mais le bouton SSH de l'hôte Docker disparaît.
 - Les adresses par IP et port publié marchent toujours, et les deux façons peuvent se mêler.
+
+### Docker sans Portainer
+
+La source `docker` lit les conteneurs par le socket de Docker. Deux façons de le donner :
+
+- **Un proxy de socket**, recommandé : il ne laisse passer que la lecture qu'on lui permet.
+
+  ```yaml
+  socket-proxy:
+    image: tecnativa/docker-socket-proxy
+    environment: { CONTAINERS: 1, INFO: 1 }
+    volumes: ['/var/run/docker.sock:/var/run/docker.sock:ro']
+  ```
+
+  puis `docker: { url: http://socket-proxy:2375 }`, sur le même réseau que Preemdesk.
+- **Le socket lui-même**, monté en lecture seule (`/var/run/docker.sock:/var/run/docker.sock:ro`), avec `group_add`
+  au groupe du socket (`stat -c %g /var/run/docker.sock` sur l'hôte), puis `docker: {}`. Attention : `:ro` empêche
+  d'effacer le fichier, pas d'envoyer des ordres à Docker. Qui lit le socket commande Docker, donc l'hôte.
+
+Les étiquettes d'un conteneur lui donnent sa tuile :
+
+```yaml
+labels:
+  preemdesk.name: Sonarr
+  preemdesk.href: https://sonarr.example.org
+  preemdesk.group: Médias
+```
 
 ### Secrets : variables du conteneur et `.env`
 

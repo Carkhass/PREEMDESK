@@ -8,7 +8,7 @@ const FIRST_DETECTIONS = 20;
  *   services?: { name: string, state: string, meta: string }[],
  *   detections?: any[],
  *   torrents?: { total: number, downloading: number, stuck: string[] } | null,
- *   containers?: { total: number, running: number, failing: { name: string, reason: string }[] } | null,
+ *   containers?: { total: number, running: number, failing: { name: string, reason: string }[], source?: string } | null,
  *   network?: { checks: { name: string, meta: string, ok: boolean }[], stats: { label: string, value: string }[] } | null,
  *   streams?: { id: string, title: string, user: string }[],
  *   node?: { name: string, cpu: number, ram: number, pressure: string } | null,
@@ -28,6 +28,8 @@ export function diffEvents(before, now, at = Date.now()) {
 	/** @type {{ kind: string, text: string, time?: number }[]} */
 	const lines = [];
 	const due = !before || at - (before.summaryAt ?? 0) >= SUMMARY_EVERY_MS;
+	// Portainer ou Docker : le journal dit lequel a vu les conteneurs, et les filtre à ce nom.
+	const containerTag = now.containers?.source ?? before?.containers?.source ?? 'portainer';
 
 	for (const service of now.services ?? []) {
 		const previous = before?.services?.find((other) => other.name === service.name);
@@ -87,12 +89,18 @@ export function diffEvents(before, now, at = Date.now()) {
 
 	for (const container of now.containers?.failing ?? []) {
 		if (!before?.containers?.failing.some((other) => other.name === container.name)) {
-			lines.push({ kind: 'alert', text: `[portainer] ${container.name} : ${container.reason}` });
+			lines.push({
+				kind: 'alert',
+				text: `[${containerTag}] ${container.name} : ${container.reason}`
+			});
 		}
 	}
 	for (const container of before?.containers?.failing ?? []) {
 		if (now.containers && !now.containers.failing.some((other) => other.name === container.name)) {
-			lines.push({ kind: 'ok', text: `[portainer] ${container.name} va de nouveau bien` });
+			lines.push({
+				kind: 'ok',
+				text: `[${containerTag}] ${container.name} va de nouveau bien`
+			});
 		}
 	}
 
@@ -126,7 +134,7 @@ export function diffEvents(before, now, at = Date.now()) {
 		if (now.containers) {
 			lines.push({
 				kind: 'muted',
-				text: `[portainer] ${now.containers.running} conteneurs actifs sur ${now.containers.total}`
+				text: `[${containerTag}] ${now.containers.running} conteneurs actifs sur ${now.containers.total}`
 			});
 		}
 		if (now.torrents) {

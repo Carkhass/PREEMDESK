@@ -65,12 +65,16 @@ import { NoteConflict, readNote, writeNote } from '#lib/providers/notes.server.j
 import {
 	containerProblem,
 	createContainerTraffic,
+	createDocker,
 	createPortainer,
+	dockerEndpoint,
+	labelledServices,
 	mapContainers,
 	networkBytes,
 	shortStatus,
 	tunnelClients,
-	watchedContainers
+	watchedContainers,
+	withLabelled
 } from '#lib/providers/portainer.js';
 import {
 	createProxmox,
@@ -2589,4 +2593,65 @@ test("Tautulli : la carte et ses affiches ne lisent l'activité qu'une fois", as
 	await media.plexNow();
 	await Promise.all([media.poster('7'), media.poster('7')]);
 	assert.equal(reads, 1);
+});
+
+test('docker : le socket ou un proxy, les mêmes conteneurs que Portainer', async () => {
+	assert.deepEqual(dockerEndpoint('unix:///var/run/docker.sock'), {
+		base: 'http://docker',
+		settings: { label: 'Docker', socketPath: '/var/run/docker.sock' }
+	});
+	assert.equal(dockerEndpoint('http://socket-proxy:2375/').base, 'http://socket-proxy:2375');
+	/** @type {{ url: string, socketPath?: string }[]} */
+	const asked = [];
+	const json = async (/** @type {string} */ url, /** @type {any} */ settings) => {
+		asked.push({ url, socketPath: settings.socketPath });
+		if (url.endsWith('/info')) return { Name: 'docker-host' };
+		return [{ Id: 'a', Names: ['/sonarr'], State: 'running', Status: 'Up 2 hours' }];
+	};
+	const read = createDocker({ url: 'unix:///var/run/docker.sock' }, json);
+	const docker = await read();
+	assert.equal(docker.source, 'docker');
+	assert.deepEqual(docker.hosts, [{ name: 'docker-host' }]);
+	assert.equal(docker.running, 1);
+	await read();
+	// Le nom de l'hôte n'est pas relu à chaque relevé.
+	assert.equal(asked.filter((call) => call.url.endsWith('/info')).length, 1);
+	assert.ok(asked.every((call) => call.socketPath === '/var/run/docker.sock'));
+});
+
+test('docker : les étiquettes ajoutent des tuiles, le YAML l’emporte', () => {
+	const labelled = labelledServices([
+		{
+			name: 'sonarr',
+			Labels: {
+				'preemdesk.name': 'Sonarr',
+				'preemdesk.href': 'https://sonarr.example.org',
+				'preemdesk.group': 'Médias',
+				'preemdesk.ping': 'false'
+			}
+		},
+		{
+			name: 'evil',
+			Labels: { 'preemdesk.name': 'Piège', 'preemdesk.href': 'javascript:alert(1)' }
+		},
+		{ name: 'bare', Labels: { 'preemdesk.name': 'Sans adresse' } },
+		{ name: 'plain' }
+	]);
+	assert.deepEqual(labelled, [
+		{
+			group: 'Médias',
+			item: { name: 'Sonarr', href: 'https://sonarr.example.org', container: 'sonarr', ping: false }
+		}
+	]);
+	const groups = [{ group: 'Médias', items: [{ name: 'Radarr', href: 'http://radarr:7878' }] }];
+	const merged = withLabelled(groups, [
+		...labelled,
+		{ group: 'Autres', item: { name: 'radarr', href: 'http://autre' } }
+	]);
+	assert.deepEqual(
+		merged.map((group) => [group.group, group.items.map((item) => item.name)]),
+		[['Médias', ['Radarr', 'Sonarr']]]
+	);
+	// La config d'origine n'est pas touchée.
+	assert.equal(groups[0].items.length, 1);
 });

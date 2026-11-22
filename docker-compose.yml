@@ -38,5 +38,10 @@ services:
       # TZ: Europe/Paris
     volumes:
       - ${PREEMDESK_DATA:-./data}:/data
+      # Docker sans Portainer (source `docker`) : le socket en lecture seule. Le compte du conteneur (1000) doit
+      # pouvoir le lire : group_add avec le groupe du socket, `stat -c %g /var/run/docker.sock` sur l'hôte.
+      # Un proxy de socket (tecnativa/docker-socket-proxy, CONTAINERS=1 et INFO=1) évite d'exposer le socket entier.
+      # - /var/run/docker.sock:/var/run/docker.sock:ro
+    # group_add: ['999']
     ports:
       - '${PREEMDESK_PORT:-3000}:3000'

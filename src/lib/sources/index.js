@@ -7,6 +7,7 @@ import adguard from './adguard.js';
 import audiobookshelf from './audiobookshelf.js';
 import caddy from './caddy.js';
 import cloudflare from './cloudflare.js';
+import docker from './docker.js';
 import freebox from './freebox.js';
 import frigate from './frigate.js';
 import homeassistant from './homeassistant.js';
@@ -32,6 +33,7 @@ export const SOURCES = [
 	proxmox,
 	unraid,
 	portainer,
+	docker,
 	sensors,
 	sonarr,
 	radarr,

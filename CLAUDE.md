@@ -106,7 +106,7 @@ docs/
 | `guests` (LXC/VM, CPU, RAM) | Proxmox `/cluster/resources?type=vm` ; ou Unraid : VM et conteneurs, sans CPU ni RAM par invité |
 | `storage` | Proxmox `/nodes/{n}/storage` ; ou Unraid : array, disques, pools, parité |
 | `counters` (films, séries, albums, livres, requêtes) | Radarr/Sonarr/Lidarr/ABS/Overseerr |
-| `services` (par gestionnaire, statut + métrique courte, couleur par groupe ; à gauche, une matrice d'une case par service) | ping HTTP + API, Proxmox, Portainer |
+| `services` (par gestionnaire, statut + métrique courte, couleur par groupe ; à gauche, une matrice d'une case par service) | ping HTTP + API, Proxmox, Portainer ou Docker (socket, étiquettes) |
 | `traffic`, titré RESSOURCES (CPU/RAM/pression I/O de 1 h à 1 an ; une machine en grand avec sa comète, ou une ligne par machine choisie : nœud, VM, LXC, Unraid) | Proxmox `rrddata` du nœud et de chaque invité ; Unraid relevé chaque minute par Preemdesk, historique dans `/data/history` (`src/lib/history`) |
 | `flow` (chemins par vue : accès, entrant, sortant, stockage, maison ; débits mesurés) | graphe commun + Caddy, Docker (Portainer), qBittorrent, Tautulli (`docs/flux.md`) |
 | `topology` (scène isométrique : machines, fiche, ce qui tombe avec elles) | graphe commun + Proxmox, statuts (`docs/flux.md`) |
@@ -438,8 +438,9 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
 - **Mode kiosque** — Fait : `?kiosk=1`, et par l'adresse de chaque écran `rotate=` (desks qui tournent), `shift=1`
   (décalage contre le marquage d'un OLED), `sleep=23-7` (veille au noir), `src/lib/kiosk.js` ; les cartes y perdent
   leurs commandes (`.cw-card-action`, ↗).
-- **Docker sans Portainer** — Découverte par le socket Docker (ou un proxy de socket en lecture seule) et des étiquettes
-  sur les conteneurs, comme Homepage : moins de config.
+- **Docker sans Portainer** — Fait : source `docker`, par le socket ou un proxy de socket en lecture seule (`createDocker`,
+  même forme que Portainer) ; tuiles déclarées par les étiquettes `preemdesk.*` des conteneurs, avec l'un ou l'autre
+  (`labelledServices`, `withLabelled` : le YAML l'emporte).
 - **Flux, sens des liens** — Deux points laissés en l'état (nov. 2026). Le stockage : un montage ou un partage non
   mesuré porte une particule neutre dans le sens déclaré (de Plex vers Unraid), alors qu'il lit autant qu'il écrit ;
   à reprendre avec la mesure de NFS par Node Exporter (`--collector.mountstats`), qui donnera l'aller et le retour,

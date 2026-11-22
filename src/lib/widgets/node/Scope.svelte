@@ -9,6 +9,8 @@
 
 	const FRAME_MS = 33;
 	const FADE_S = 0.35;
+	/** Le temps que met l'onde à rejoindre une nouvelle charge, plutôt que d'y sauter. */
+	const EASE_S = 0.8;
 
 	/** @type {HTMLCanvasElement | undefined} */
 	let canvas = $state();
@@ -38,11 +40,20 @@
 		let last = performance.now();
 		let drawn = '';
 		let frameId = 0;
+		/** Les charges affichées, qui glissent vers `current`. @type {number[]} */
+		let shown = [];
+		let shownTotal = 0;
 
 		/** @param {number} seconds @param {boolean} still */
 		function draw(seconds, still) {
 			if (!width) return;
-			const { loads, total } = current;
+			const step = still ? 1 : 1 - Math.exp(-seconds / EASE_S);
+			shown = current.loads.map(
+				(load, k) => (shown[k] ?? load) + (load - (shown[k] ?? load)) * step
+			);
+			shownTotal += (current.total - shownTotal) * step;
+			const loads = shown;
+			const total = shownTotal;
 			if (still) context.clearRect(0, 0, width, height);
 			else {
 				context.globalCompositeOperation = 'destination-out';

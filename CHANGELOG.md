@@ -5,6 +5,10 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Docker sans Portainer : source `docker`, par le socket ou un proxy de socket ; tuiles déclarées par les
+  étiquettes `preemdesk.*` des conteneurs (avec Portainer aussi).
+- Hyperviseur : l'oscilloscope glisse d'une charge à l'autre, les crêtes défilent d'un pas régulier même quand un
+  relevé arrive en retard.
 - `PREEMDESK_TERMINAL=off` retire le shell ; secrets lus dans des fichiers (`NOM_FILE`, secrets Docker).
 - `/api/health` pour le HEALTHCHECK de l'image et les sondes de disponibilité.
 - Écran dédié : desks qui tournent (`rotate=`), décalage contre le marquage (`shift=1`), veille la nuit (`sleep=`).

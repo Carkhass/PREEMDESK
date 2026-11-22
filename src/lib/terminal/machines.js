@@ -37,7 +37,8 @@ function hostOf(url) {
  * @param {string} dockerHost
  */
 function machineHost(kind, host, dockerHost) {
-	if (kind !== 'portainer' || !host || isIP(host)) return host;
+	if (kind === 'docker' && !host) return dockerHost || null;
+	if ((kind !== 'portainer' && kind !== 'docker') || !host || isIP(host)) return host;
 	if (dockerHost) return dockerHost;
 	return host.includes('.') ? host : null;
 }

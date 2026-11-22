@@ -35,7 +35,8 @@ export function applyMetrics(services, values) {
 }
 
 /**
- * @param {any[]} groups `services` de la config
+ * @param {any[] | (() => Promise<any[]>)} groups `services` de la config, ou de quoi la relire à chaque
+ *   relevé (les tuiles des étiquettes Docker vont et viennent avec leurs conteneurs).
  * @param {typeof import('./http.server.js').request} request
  * @param {number} [retryMs]
  */
@@ -76,7 +77,7 @@ export function createPing(groups, request, retryMs = RETRY_MS) {
 
 	return async () => ({
 		services: await Promise.all(
-			groups.flatMap(({ group, items }) =>
+			(typeof groups === 'function' ? await groups() : groups).flatMap(({ group, items }) =>
 				items.map((/** @type {any} */ item) => check(item, group))
 			)
 		)
