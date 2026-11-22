@@ -5,6 +5,11 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Historique : la disponibilité de chaque service et invité Proxmox, relevée toutes les 30 s et gardée un an, et le
+  journal des alertes ; un résumé sous la carte Alertes, le détail dans HISTORIQUE (24 h, 7 j, 30 j, 1 an).
+- Maintenances (`maintenance:`) : une plage ou un créneau de la semaine ; les services concernés ne comptent pas dans
+  la dispo, leurs alertes se taisent.
+- Flux : les noms trop longs d'un bloc défilent au survol. Topologie : les appareils (caméras) se posent sous la box.
 - Topologie : les liens deviennent des pistes de circuit imprimé (routées autour des blocs, troncs, vias sur le
   plateau) ; survoler un module n'allume que ses pistes. Elle tourne quand on la glisse à la souris (plus au survol) et
   reprend son angle ensuite ; un clic dans le vide de la carte relâche le module choisi.

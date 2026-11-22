@@ -1,18 +1,48 @@
 <script>
 	import CardMenu from '#lib/ui/CardMenu.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
+	import { combineBars, formatRate, overallAvailability } from '#lib/history/uptime.js';
+	import HistoryDialog from './HistoryDialog.svelte';
+	import UptimeBars from './UptimeBars.svelte';
+	import { EVENT_WORDS, eventTime } from './history-format.js';
 
 	/**
 	 * Les alertes en cours. Celles en sourdine (`muted` : sa fin) restent listées, en gris et en dernier :
 	 * elles ne montent plus en bandeau et ne partent plus en notification. SOURDINE ▾ les coupe toutes ;
-	 * la cloche d'une ligne, elle seule.
+	 * la cloche d'une ligne, elle seule. Une alerte en maintenance (`maintenance` : son nom) se tait de
+	 * même, jusqu'à la fin de la maintenance, sans cloche. Sous la liste, la disponibilité des dernières
+	 * 24 h et les derniers événements (`options.history: false` les retire) ; HISTORIQUE ouvre le détail.
 	 * @type {{
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
-	 *   onmute?: (id: string, until: number | null) => Promise<string>
+	 *   onmute?: (id: string, until: number | null) => Promise<string>,
+	 *   options?: { history?: boolean }
 	 * }}
 	 */
-	let { data, status, onmute } = $props();
+	let { data, status, onmute, options } = $props();
+
+	const showHistory = $derived(options?.history !== false);
+	/** Le résumé des dernières 24 h, relu chaque minute. @type {any} */
+	let recent = $state(null);
+	let historyOpen = $state(false);
+	$effect(() => {
+		if (!showHistory) return;
+		const controller = new AbortController();
+		const load = () =>
+			fetch('/api/history?range=24h', { signal: controller.signal })
+				.then((response) => (response.ok ? response.json() : null))
+				.then((value) => {
+					if (value) recent = value;
+				})
+				.catch(() => {});
+		load();
+		const timer = setInterval(load, 60_000);
+		return () => {
+			controller.abort();
+			clearInterval(timer);
+		};
+	});
+	const recentItems = $derived(/** @type {any[]} */ (recent?.items ?? []));
 
 	const uid = $props.id();
 	const alerts = $derived(/** @type {any[]} */ (data?.alerts ?? []));
@@ -153,20 +183,50 @@
 								{alert.title}
 							</span>
 							<span class="block truncate font-mono text-micro text-label"
-								>{alert.muted
-									? `en sourdine jusqu'à ${endOf(alert.muted)} · `
-									: ''}{alert.meta}</span
+								>{alert.maintenance
+									? `maintenance « ${alert.maintenance} »${alert.maintenanceEnd ? ` jusqu'à ${endOf(alert.maintenanceEnd)}` : ''} · `
+									: alert.muted
+										? `en sourdine jusqu'à ${endOf(alert.muted)} · `
+										: ''}{alert.meta}</span
 							>
 						</span>
 					</svelte:element>
-					{#if onmute && alert.id}{@render bell(alert)}{/if}
+					{#if onmute && alert.id && !alert.maintenance}{@render bell(alert)}{/if}
 				</li>
 			{/each}
 		</ul>
 	{:else}
 		<p class="m-0 font-mono text-data text-green">Rien à signaler.</p>
 	{/if}
+	{#if showHistory && recent}
+		<section class="recent" aria-label="Disponibilité des dernières 24 h">
+			<div class="head font-mono text-micro text-label">
+				<span>DISPO 24 H · <b>{formatRate(overallAvailability(recentItems))}</b></span>
+				<button
+					type="button"
+					class="cw-card-action"
+					title="La disponibilité de chaque service et invité, et le journal des alertes"
+					onclick={() => (historyOpen = true)}>HISTORIQUE</button
+				>
+			</div>
+			<div class="strip">
+				<UptimeBars
+					bars={combineBars(recentItems)}
+					label="Disponibilité de tout ce qui est surveillé, dernières 24 h"
+				/>
+			</div>
+			{#each recent.events.slice(0, 3) as event, i (i)}
+				<p class="event m-0 font-mono text-micro text-label">
+					{eventTime(event.t)}
+					<span class:text-green={event.kind === 'resolved'}>{EVENT_WORDS[event.kind]}</span>
+					<span class="text-ink">{event.title}</span>
+				</p>
+			{/each}
+		</section>
+	{/if}
 </Panel>
+
+{#if historyOpen}<HistoryDialog onclose={() => (historyOpen = false)} />{/if}
 
 <style>
 	.row {
@@ -223,6 +283,30 @@
 			width: 44px;
 			opacity: 1;
 		}
+	}
+	.recent {
+		margin-top: 0.6rem;
+		padding-top: 0.5rem;
+		border-top: 1px solid color-mix(in srgb, var(--color-label) 20%, transparent);
+	}
+	.head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+	}
+	.head b {
+		color: var(--color-bright);
+		font-weight: 400;
+	}
+	.strip {
+		height: 0.9rem;
+		margin: 0.35rem 0;
+	}
+	.event {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.problem {
 		max-width: 14rem;

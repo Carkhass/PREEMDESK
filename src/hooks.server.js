@@ -19,6 +19,7 @@ import { FRAME_ONLY, completeCsp } from '#lib/csp.js';
 import { frameOrigins } from '#lib/frame.js';
 import { untrustedOrigins } from '#lib/frame.server.js';
 import { startNotify } from '#lib/notify/notify.server.js';
+import { startUptime } from '#lib/history/uptime.server.js';
 import { startHistory } from '#lib/providers/index.server.js';
 import { startSpeedtest } from '#lib/providers/speedtest.server.js';
 import { handleUpgrade } from '#lib/terminal/socket.server.js';
@@ -55,6 +56,8 @@ export async function init() {
 	try {
 		startHistory();
 		startNotify();
+		// Dispo des tuiles et invités, journal des alertes : relevés même page fermée.
+		startUptime();
 		// Le test de débit ne part que si `speedtest:` est dans le YAML, relu à chaque vérification.
 		startSpeedtest(() => getConfig().config.speedtest);
 	} catch (error) {

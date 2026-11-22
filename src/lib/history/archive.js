@@ -175,9 +175,33 @@ export function createArchive(names, saved) {
 		});
 	}
 
+	/**
+	 * La moyenne de chaque mesure sur une durée, tranches relevées seulement, et leur nombre (`known`).
+	 * @param {number} hours
+	 * @param {number} now En secondes.
+	 * @returns {Record<string, number> & { known: number }}
+	 */
+	function mean(hours, now) {
+		const span = hours * 3600;
+		const found = TIERS.findIndex((tier) => tier.step * tier.keep >= span);
+		const tier = data.tiers[found === -1 ? TIERS.length - 1 : found];
+		const after = Math.floor(now / tier.step) * tier.step - span;
+		const points = [...tier.points, ...(tier.open ? [closeSlot(tier.open)] : [])].filter(
+			(point) => /** @type {number} */ (point[0]) > after
+		);
+		/** @type {Record<string, number>} */
+		const result = { known: points.length };
+		names.forEach((name, j) => {
+			const values = points.map((point) => point[j + 1]).filter(isNumber);
+			result[name] = values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0;
+		});
+		return /** @type {any} */ (result);
+	}
+
 	return {
 		add,
 		series,
+		mean,
 		/** L'heure du tout premier relevé, en secondes ; `null` sans aucun relevé. */
 		since: () => data.first,
 		/** Le nom et la description de la machine, gardés pour quand sa source ne répond plus. */

@@ -129,6 +129,12 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   il s'ouvre alors dans sa propre fenêtre, sans barre d'adresse, avec son icône.
 - **Sourdine des alertes.** La cloche d'une alerte, ou SOURDINE ▾ pour toutes : 30 min, 1 h, 4 h ou jusqu'à demain
   8 h, sans bandeau ni notification (voir Notifications).
+- **Historique et disponibilité.** Sous les alertes, la dispo des dernières 24 h et les derniers événements ;
+  HISTORIQUE ouvre le détail : chaque service et invité Proxmox, le pire d'abord, sur 24 h, 7 j, 30 j ou 1 an, et le
+  journal des alertes. Relevé par Preemdesk toutes les 30 s, page fermée aussi, gardé un an dans `history/`.
+  `options: { history: false }` retire le résumé de la carte.
+- **Maintenances.** `maintenance:` dans le YAML, une plage (`from`, `to`) ou un créneau de la semaine (`days`,
+  `hours`) : les services nommés (tous, sans liste) ne comptent pas dans la dispo, leurs alertes se taisent en gris.
 - **En-tête aligné sur les cartes.** En mode édition, le logo, les desks, la recherche et l'horloge se tirent de
   gauche à droite ; le bord gauche d'un bloc s'aimante au bord gauche des cartes, son bord droit à leur bord droit :
   la barre des desks se cale pile sur la carte en dessous. Collée contre les desks, la recherche et ses boutons

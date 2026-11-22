@@ -113,7 +113,7 @@ docs/
 | `plex-now` (s'adapte au nombre de flux simultanés ; « LECTURE » quand plusieurs lecteurs) | Tautulli `get_activity`, Jellyfin `/Sessions` et journal d'activité |
 | `cameras` (cadence par carte dans son menu « 10 S ▾ » : LIVE, 1 s à 5 min, `options.every`) | Frigate `/api/<cam>/latest.jpg`, événements ; direct : MJPEG `/api/<cam>` relayé par `/api/cameras/<id>/live` |
 | `terminal` (journal qui défile ; déverrouillé, le shell de Preemdesk) | flux d'événements agrégés (SSE) ; pseudo-terminal par WebSocket |
-| `alerts` (sourdine : une alerte par sa cloche, toutes par SOURDINE ▾, 30 min à demain 8 h ; listée en gris, ni bandeau ni notification) | règles (ex. torrents bloqués > N jours, service down, disque > X %) ; sourdines dans `mute.json`, à côté de la config (`/api/alerts/mute`, appliquées à la lecture par `fetchWidget`) |
+| `alerts` (sourdine : une alerte par sa cloche, toutes par SOURDINE ▾, 30 min à demain 8 h ; listée en gris, ni bandeau ni notification ; dessous, la dispo des 24 dernières heures et les derniers événements, HISTORIQUE ouvre le détail, `options.history`) | règles (ex. torrents bloqués > N jours, service down, disque > X %) ; sourdines dans `mute.json`, à côté de la config (`/api/alerts/mute`, appliquées à la lecture par `fetchWidget`) ; maintenances (`maintenance:`, `maintainAlerts`) ; dispo et journal relevés par Preemdesk (`src/lib/history/uptime*.js`, `/api/history`) |
 | `network` (ICE : tunnel, cert, DNS, pare-feu, VPN) | Cloudflare API ; filtres DNS additionnés : AdGuard `/control/stats`, Pi-hole 6 `/api/stats/summary` |
 | `calendar` | Sonarr/Radarr `calendar` |
 | `releases` (sorties sur 14 jours : films, séries, animés ; ou vue MOIS, du mois dernier aux deux suivants, un clic sur un jour liste ses sorties) | Sonarr/Radarr `calendar` |
@@ -486,7 +486,11 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
 - **Confort** — Import depuis Homepage (`services.yaml`, `widgets.yaml`) ; schéma JSON du YAML tiré du schéma valibot,
   pour VS Code (fait : `/preemdesk.schema.json`, descriptions de key-docs) ; sauvegarde et restauration de la config (fait : `config/backups/`, 20 dernières et une par jour sur 14 jours, versions
   nommées, RESTAURER dans l'éditeur, TÉLÉCHARGER ; `backups.js`) ; historique des alertes et de
-  la disponibilité, périodes de maintenance planifiées ; `/api/health` et `/metrics` Prometheus (faits) ; thème
+  la disponibilité, périodes de maintenance planifiées (faits : une veille toutes les 30 s, `uptime.server.js`, relève
+  chaque tuile et invité Proxmox dans son historique, 3 mesures à 0 ou 1, en panne, dégradé, maintenance, sur un an ;
+  une tranche sans relevé est grise, Preemdesk ne regardait pas ; le taux compte le temps hors panne sur le temps
+  surveillé, maintenance à part ; journal des alertes dans `history/alerts.json`, un an, 5 000 au plus ;
+  `maintenance:` plage ou créneau, alertes en sourdine marquées de son nom) ; `/api/health` et `/metrics` Prometheus (faits) ; thème
   personnalisé (fait : `theme: perso`, `accent`, `second`, refusé sous 4,5:1 ; `config/custom.css` ; reste : fort contraste).
 - **Actions** — Démarrer ou arrêter un conteneur, Wake-on-LAN : désactivées par défaut et derrière un mot de passe, car
   elles demandent des jetons en écriture, contre la règle des jetons en lecture seule.

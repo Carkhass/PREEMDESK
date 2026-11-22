@@ -160,6 +160,16 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'bookmarks.*.items.*.href': 'Son adresse, http:// ou https://. Elle s’ouvre dans un nouvel onglet, ou dans la page avec frameLinks.',
 	'bookmarks.*.items.*.abbr':
 		'Jusqu’à 3 lettres à la place des initiales, sur une petite carte (GH pour GitHub). Absent : les initiales du nom.',
+	maintenance:
+		'Les périodes de maintenance : pendant elles, les services qu’elles nomment ne comptent pas dans la disponibilité (gris hachuré) et leurs alertes se taisent (ni bandeau, ni notification, ni journal), listées en gris jusqu’à leur fin. Une plage ponctuelle (from, to) ou un créneau de la semaine (days, hours), à l’heure du conteneur (TZ).',
+	'maintenance.*.name': 'Son nom, affiché sur les alertes qu’elle fait taire : Mises à jour, Sauvegarde…',
+	'maintenance.*.services':
+		'Les tuiles de Services ou les invités Proxmox concernés, par leur nom (la casse, les espaces et les tirets ne comptent pas) ; une alerte de source se reconnaît aussi par le nom de sa source (radarr). Absent : tout.',
+	'maintenance.*.from': 'Début d’une plage ponctuelle : 2026-11-30 02:00. Absent avec to : depuis toujours.',
+	'maintenance.*.to': 'Fin d’une plage ponctuelle : 2026-11-30 04:00. Absent avec from : sans fin.',
+	'maintenance.*.days': 'Les jours d’un créneau qui revient : mon, tue, wed, thu, fri, sat, sun. Absent avec hours : tous les jours.',
+	'maintenance.*.hours':
+		'Les heures du créneau : 3-5, 23:30-1 (un créneau qui passe minuit compte pour le jour où il commence). Absent avec days : la journée entière.',
 	notify:
 		'Où partent les alertes, même sans page ouverte : une liste de destinations. kind : discord (url du webhook du salon), telegram (token du bot, chat : l’identifiant de la conversation), ntfy (url du sujet, token facultatif), gotify (url du serveur, token de l’application), webhook (url : un POST JSON). min : warning (défaut, tout ce que montre la carte Alertes) ou critical. name : son nom dans le journal. remind : une alerte qui dure repart toutes les N heures (1 à 168), avec sa durée. quiet : heures calmes (23-7, 22:30-6:45, à l’heure du conteneur, TZ) : seul le critique part, le reste part à leur fin, avec ce qui s’est rétabli entre-temps. Une alerte qui naît, s’aggrave ou se rétablit part une fois ; plusieurs à la fois partent ensemble. Les secrets dans .env : url: "${DISCORD_WEBHOOK}". Réglages › API ET SERVICES envoie un essai.',
 
@@ -277,6 +287,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		'Caméras : noms des caméras Frigate de cette carte. Vide : celles qu’aucune autre carte Caméras du desk ne nomme. Une caméra n’est jamais sur deux cartes du même desk. Se règle depuis la carte (CAMÉRAS ▾).',
 	'layout.widgets.*.options.every':
 		'Caméras : une image toutes les N secondes (1, 5, 10, 30, 60 ou 300), ou 0 pour le direct (le flux MJPEG de Frigate, relayé par Preemdesk, tant que la carte est à l’écran). Absente : au rythme de la carte (refresh). Se règle depuis le menu de la carte (10 S ▾).',
+	'layout.widgets.*.options.history':
+		'Alertes : false retire de la carte le résumé de la disponibilité (24 h) et des derniers événements. Absent : il se voit. HISTORIQUE y ouvre le détail.',
 	'layout.widgets.*.options.groups':
 		'Liens : les groupes de bookmarks que montre cette carte, par leur nom. Absent : tous.',
 	'layout.widgets.*.options.entities':

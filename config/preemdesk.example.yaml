@@ -200,6 +200,13 @@ providers:
 #       - { name: GitHub, href: https://github.com, abbr: GH }
 #       - { name: Doc Svelte, href: https://svelte.dev/docs }
 
+# Maintenances : pendant elles, les services nommés (tous, sans services:) ne comptent pas dans la
+# disponibilité et leurs alertes se taisent, en gris jusqu'à leur fin (ni bandeau, ni notification).
+# Une plage ponctuelle (from, to) ou un créneau de la semaine (days, hours), à l'heure du conteneur (TZ).
+# maintenance:
+#   - { name: Mises à jour, services: [Plex, docker-frigate], from: 2026-11-30 02:00, to: 2026-11-30 04:00 }
+#   - { name: Sauvegarde, days: [sun], hours: 3-5 }     # chaque dimanche, de 3 h à 5 h, tout
+
 # Notifications : les alertes partent même sans page ouverte (une veille toutes les minutes). Une alerte
 # qui naît, s'aggrave ou se rétablit part une fois, plusieurs à la fois ensemble ; un redémarrage ne
 # renvoie pas celles déjà parties. min: warning (défaut) ou critical. Les secrets dans .env.
@@ -359,7 +366,7 @@ layouts:
       - { type: tabs,     tabs: [traffic, flow, releases], x: 16, y: 21, w: 45, h: 9 }
       - { type: plex-now, x: 16, y: 30, w: 23, h: 9 }
       - { type: cameras,  options: { cams: [] }, x: 39, y: 30, w: 22, h: 9 }   # vide : celles des autres cartes en moins
-      - { type: alerts,   x: 61, y: 0, w: 17, h: 8 }
+      - { type: alerts,   x: 61, y: 0, w: 17, h: 8 }   # options: { history: false } : sans le résumé de dispo
       - { type: terminal, x: 61, y: 8,  w: 17, h: 18 }
       - { type: network,  x: 61, y: 26, w: 17, h: 13 }
   desks:

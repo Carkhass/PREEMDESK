@@ -11,6 +11,7 @@ import { FIRST_DESK_ID, TAB_TYPES, WIDGET_TYPES } from '#lib/widgets/types.js';
 import { CARD_FIELDS } from '#lib/widgets/fields.js';
 import { REFRESH_STEPS } from '#lib/widgets/refresh.js';
 import { hoursRange } from '#lib/kiosk.js';
+import { UPTIME_DAYS, parseWhen } from '#lib/history/uptime.js';
 import { MACHINE_ID, MAX_MACHINES } from '#lib/widgets/traffic/machines.js';
 import { ENTITY_ID, MAX_ENTITIES } from '#lib/providers/homeassistant.js';
 import { CAMERA_EVERY } from '#lib/providers/frigate.js';
@@ -136,6 +137,37 @@ const NotifyDestination = v.variant('kind', [
 		...NotifyCommon
 	})
 ]);
+
+const MaintenanceWhen = v.pipe(
+	v.string(),
+	v.check((text) => parseWhen(text) !== null, 'une date et une heure : 2026-11-30 02:00')
+);
+const Maintenance = v.pipe(
+	v.object({
+		name: v.optional(v.pipe(v.string(), v.nonEmpty(), v.maxLength(80))),
+		services: v.optional(
+			v.pipe(v.array(v.pipe(v.string(), v.nonEmpty(), v.maxLength(120))), v.maxLength(200))
+		),
+		from: v.optional(MaintenanceWhen),
+		to: v.optional(MaintenanceWhen),
+		days: v.optional(
+			v.pipe(
+				v.array(v.picklist(UPTIME_DAYS, 'un jour : mon, tue, wed, thu, fri, sat ou sun')),
+				v.maxLength(7)
+			)
+		),
+		hours: v.optional(
+			v.pipe(
+				v.string(),
+				v.check((text) => hoursRange(text) !== null, 'des heures : 3-5, 23:30-1')
+			)
+		)
+	}),
+	v.check(
+		(window) => !!(window.from || window.to || window.days || window.hours),
+		'une plage (from, to) ou un créneau (days, hours)'
+	)
+);
 
 const Service = v.object({
 	name: v.pipe(v.string(), v.nonEmpty()),
@@ -424,6 +456,8 @@ export const ConfigSchema = v.object({
 			v.maxLength(30)
 		)
 	),
+	// Les maintenances (src/lib/history/uptime.js) : une plage ou un créneau de la semaine, tout ou des services.
+	maintenance: v.optional(v.pipe(v.array(Maintenance), v.maxLength(50))),
 	// Où partent les alertes (src/lib/notify) : une destination par service, les secrets dans `.env`.
 	notify: v.optional(v.pipe(v.array(NotifyDestination), v.maxLength(10))),
 	// Seuils des alertes, communs à toutes les cartes. Les options d'une carte `alerts` restent lues en repli.

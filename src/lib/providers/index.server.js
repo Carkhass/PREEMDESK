@@ -1,4 +1,5 @@
 import { muteAlerts } from './mute.js';
+import { maintainAlerts } from '#lib/history/uptime.js';
 import { currentMutes } from './mute.server.js';
 import {
 	configWidgets,
@@ -256,6 +257,12 @@ function sources() {
 	};
 	return current;
 }
+
+/** Les noms des sources d'un service (`proxmox`…), dans l'ordre du YAML. @param {string} kind */
+export const sourceNames = (kind) =>
+	sources()
+		.instances.filter((item) => item.kind === kind)
+		.map((item) => item.name);
 
 /**
  * Les sources d'une carte qui choisit les siennes (`sources: [pve-garage]`), construites à la demande.
@@ -1165,7 +1172,11 @@ export async function fetchWidget(key, offline = new Set(), range) {
 		...result,
 		data: {
 			...result.data,
-			alerts: muteAlerts(result.data.alerts, mutes, now),
+			alerts: maintainAlerts(
+				muteAlerts(result.data.alerts, mutes, now),
+				getConfig().config.maintenance,
+				now
+			),
 			// La sourdine générale, même sans alerte en cours : la carte dit jusqu'à quand.
 			muteAll: mutes.all && mutes.all > now ? mutes.all : 0
 		}

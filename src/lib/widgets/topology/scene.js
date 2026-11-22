@@ -150,7 +150,8 @@ export function layoutScene(nodes) {
 		backY += isNas ? 7 : 4.5;
 	}
 
-	// Devant : ce qui n'a pas de zone à soi (appareils, conteneurs déclarés).
+	// Devant : ce qui n'a pas de zone à soi (appareils, conteneurs déclarés). Leur rangée part de la colonne
+	// de la box, à qui ils sont reliés : sa piste descend sans faire le tour de la scène.
 	const front = others.filter(
 		(node) =>
 			!['internet', 'clients', 'tunnel', 'router', 'proxy', 'dns', 'nas', 'vpn', 'broker'].includes(
@@ -158,7 +159,7 @@ export function layoutScene(nodes) {
 			)
 	);
 	front.forEach((node, i) => {
-		placed.push(place(node, i * 3.4, plateD + 2.4, 2.4, 2.4, 1));
+		placed.push(place(node, (edge.length ? -6.8 : 0) + i * 3.4, plateD + 2.4, 2.4, 2.4, 1));
 	});
 	return placed;
 }

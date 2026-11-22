@@ -1,5 +1,6 @@
 <script>
 	import { glitchCard } from '#lib/fx/glitch.js';
+	import { autoScroll } from '#lib/fx/auto-scroll.js';
 	import { holdNodePick } from '#lib/fx/node-pick.js';
 	import { keyframesStyle, motionKeyframes } from '#lib/fx/path-motion.js';
 	import Panel from '#lib/ui/Panel.svelte';
@@ -200,6 +201,9 @@
 		transition.finished.finally(apply);
 		setTimeout(apply, 300);
 	}
+	/** La seconde ligne d'un bloc. @param {any} node */
+	const subOf = (node) =>
+		node.state === 'down' ? 'HORS LIGNE' : [node.sub, node.total].filter(Boolean).join(' · ');
 	/** Le nom qui fait glisser un bloc d'une place à l'autre pendant la transition. @param {string} id */
 	const glide = (id) => `view-transition-name:flow-${uid}-${id.replace(/[^\w-]/g, '_')}`;
 
@@ -570,11 +574,10 @@
 										onpointerleave={() => (hovered = null)}
 										onclick={() => nodePick?.toggle(id)}
 									>
-										<b>{node.name}</b>
-										<span class="sub"
-											>{node.state === 'down'
-												? 'HORS LIGNE'
-												: [node.sub, node.total].filter(Boolean).join(' · ')}</span
+										<!-- Trop longs pour le bloc : ils défilent au survol de la carte. -->
+										<b class="cw-clip" use:autoScroll={node.name}><span>{node.name}</span></b>
+										<span class="sub cw-clip" use:autoScroll={subOf(node)}
+											><span>{subOf(node)}</span></span
 										>
 									</button>
 									{#if zoomOn(node)}
