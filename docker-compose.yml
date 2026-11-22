@@ -5,8 +5,9 @@
 #   PREEMDESK_ORIGIN             l'adresse publique, avec https:// et sans / final (ex. https://desk.example.org)
 #   PREEMDESK_DATA               le dossier hôte des données, ./data par défaut
 #   PREEMDESK_PORT               le port hôte, 3000 par défaut
-#   PREEMDESK_PASSWORD           le mot de passe de la page API et services ; sans lui, elle reste fermée
-#   PREEMDESK_TERMINAL_PASSWORD  celui du terminal, à part ; sans lui, le terminal reste un journal
+#   PREEMDESK_PASSWORD           le mot de passe admin (réglages, terminal), en clair ; sans lui, le premier
+#                                lancement le crée dans /settings, avec le code du journal, et n'en garde que l'empreinte
+#   PREEMDESK_TERMINAL_PASSWORD  ancien mot de passe à part du terminal ; posé, il remplace l'admin pour le terminal
 #   PREEMDESK_AUTH_PASSWORD      celui de la page entière, à part ; sans lui (ni auth.header), la page reste ouverte
 #   PREEMDESK_CSP=off            retire la CSP des pages, si ton proxy y injecte des scripts (voir docs/guide.md)
 #
@@ -29,7 +30,8 @@ services:
     restart: unless-stopped
     environment:
       ORIGIN: ${PREEMDESK_ORIGIN:?l'adresse publique, avec https://}
-      # Les mots de passe de Preemdesk. Laissés vides, ils ne comptent pas : data/.env prend le relais.
+      # Les mots de passe de Preemdesk. Laissés vides, ils ne comptent pas : data/.env prend le relais (et le
+      # premier lancement y écrit l'empreinte du mot de passe admin).
       PREEMDESK_PASSWORD: ${PREEMDESK_PASSWORD:-}
       PREEMDESK_TERMINAL_PASSWORD: ${PREEMDESK_TERMINAL_PASSWORD:-}
       PREEMDESK_AUTH_PASSWORD: ${PREEMDESK_AUTH_PASSWORD:-}

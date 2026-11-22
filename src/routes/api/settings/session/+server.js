@@ -1,33 +1,16 @@
 import { error, json } from '@sveltejs/kit';
 import { checkOrigin, checkWriteRequest } from '#lib/auth/guard.server.js';
 import {
-	checkPassword,
 	createThrottle,
 	SESSION_COOKIE,
-	SESSION_MS,
+	settingsCookieOptions,
 	signSession
 } from '#lib/auth/session.server.js';
-import { readPassword } from '#lib/config/load.server.js';
+import { checkAdmin, readPassword } from '#lib/config/load.server.js';
 
 const throttle = createThrottle();
 
-/**
- * @param {URL} url
- * @param {Request} request
- */
-function cookieOptions(url, request) {
-	const forwarded = request.headers.get('x-forwarded-proto');
-	return {
-		path: '/',
-		httpOnly: true,
-		sameSite: /** @type {const} */ ('strict'),
-		// Sur le LAN en http, un cookie `secure` ne reviendrait jamais.
-		secure: (forwarded ?? url.protocol.replace(':', '')) === 'https',
-		maxAge: SESSION_MS / 1000
-	};
-}
-
-/** Ouvre une session. Sans mot de passe dans `.env`, rien ne peut s'ouvrir. */
+/** Ouvre une session admin. Sans mot de passe admin (premier lancement), rien ne peut s'ouvrir. */
 export async function POST({ request, url, cookies, locals }) {
 	checkWriteRequest(request, url);
 	const password = readPassword();
@@ -40,12 +23,12 @@ export async function POST({ request, url, cookies, locals }) {
 		);
 
 	const body = await request.json().catch(() => null);
-	if (!checkPassword(body?.password, password)) {
+	if (!(await checkAdmin(body?.password))) {
 		throttle.fail(locals.visitor);
 		return json({ ok: false, message: 'Mot de passe incorrect.' }, { status: 401 });
 	}
 	throttle.succeed(locals.visitor);
-	cookies.set(SESSION_COOKIE, signSession(password), cookieOptions(url, request));
+	cookies.set(SESSION_COOKIE, signSession(password), settingsCookieOptions(url, request));
 	return json({ ok: true });
 }
 

@@ -1,7 +1,6 @@
 import { error, json } from '@sveltejs/kit';
 import { checkOrigin } from '#lib/auth/guard.server.js';
-import { checkPassword } from '#lib/auth/session.server.js';
-import { getConfig, readTerminalPassword } from '#lib/config/load.server.js';
+import { getConfig } from '#lib/config/load.server.js';
 import { announce } from '#lib/providers/events.server.js';
 import { closeShells } from '#lib/terminal/socket.server.js';
 import { machinesOf } from '#lib/terminal/machines.js';
@@ -10,6 +9,7 @@ import {
 	IDLE_MS,
 	MAX_MS,
 	UNLOCK_COOKIE,
+	checkTerminal,
 	isUnlocked,
 	lock,
 	terminalAvailable,
@@ -70,7 +70,7 @@ export async function POST({ request, url, cookies, locals }) {
 		);
 	}
 	const body = await request.json().catch(() => null);
-	if (!checkPassword(body?.password, readTerminalPassword())) {
+	if (!(await checkTerminal(body?.password))) {
 		throttle.fail(locals.visitor);
 		announce('alert', '[terminal] UNLOCK refusé : mot de passe incorrect');
 		return json({ ok: false, message: 'Mot de passe incorrect.' }, { status: 401 });

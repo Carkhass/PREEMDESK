@@ -129,6 +129,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   il s'ouvre alors dans sa propre fenêtre, sans barre d'adresse, avec son icône.
 - **Sourdine des alertes.** La cloche d'une alerte, ou SOURDINE ▾ pour toutes : 30 min, 1 h, 4 h ou jusqu'à demain
   8 h, sans bandeau ni notification (voir Notifications).
+- **Premier lancement.** Sans mot de passe, `/settings` le fait créer, avec le code du journal du conteneur ; un
+  seul mot de passe admin pour les réglages et le terminal, gardé en empreinte. Réglages › ADMIN le change.
 - **Historique et disponibilité.** Sous les alertes, la dispo des dernières 24 h et les derniers événements ;
   HISTORIQUE ouvre le détail : chaque service et invité Proxmox, le pire d'abord, sur 24 h, 7 j, 30 j ou 1 an, et le
   journal des alertes. Relevé par Preemdesk toutes les 30 s, page fermée aussi, gardé un an dans `history/`.
@@ -259,13 +261,20 @@ labels:
 Les clés d'API vivent dans `data/.env`, et Preemdesk les y écrit lui-même : quand on enregistre une clé dans
 Réglages › API, il crée le fichier s'il manque, lisible par son seul propriétaire. Rien à importer.
 
-Les mots de passe de Preemdesk, eux, se posent à la main avant le premier lancement, en variables du conteneur :
-dans `docker-compose.yml`, ou dans les variables d'environnement de la pile Portainer, puis on redéploie.
+**Le mot de passe admin.** Un seul, pour les réglages et le terminal (qui le redemande à chaque déverrouillage). Rien
+à poser avant le premier lancement : le journal du conteneur (`docker logs preemdesk`, ou les journaux de la pile
+dans Portainer) donne une ligne « premier lancement … code ABCD-EFGH ». On ouvre `/settings` depuis le réseau local,
+on recopie le code, on choisit le mot de passe : Preemdesk n'en garde que l'empreinte (scrypt), dans `.env`
+(`PREEMDESK_PASSWORD_HASH`). Un `.env` volé ne le révèle pas. Le code change à chaque démarrage et ne sert qu'une
+fois. Réglages › ADMIN le change ensuite, en redonnant l'actuel ; les autres sessions et le terminal se referment.
+
+Comme avant, il peut aussi se poser en clair, en variable du conteneur : dans `docker-compose.yml`, ou dans les
+variables d'environnement de la pile Portainer, puis on redéploie. Il l'emporte alors sur l'empreinte, et ne se
+change plus que là.
 
 ```yaml
 environment:
   PREEMDESK_PASSWORD: ${PREEMDESK_PASSWORD:-}
-  PREEMDESK_TERMINAL_PASSWORD: ${PREEMDESK_TERMINAL_PASSWORD:-}
   PREEMDESK_AUTH_PASSWORD: ${PREEMDESK_AUTH_PASSWORD:-}
 ```
 
@@ -275,9 +284,10 @@ pas.
 
 | Variable | Rôle |
 |---|---|
-| `PREEMDESK_PASSWORD` | Mot de passe de la page API et services. Sans lui, elle reste fermée. |
-| `PREEMDESK_TERMINAL_PASSWORD` | Mot de passe du terminal, à part. Sans lui, le terminal reste un journal, et LOCKED le dit. |
-| `PREEMDESK_AUTH_PASSWORD` | Mot de passe de la page entière, à part des deux autres (voir [Accès à la page](#accès-à-la-page)). Sans lui, la page reste ouverte. |
+| `PREEMDESK_PASSWORD` | Mot de passe admin en clair (réglages et terminal), qui l'emporte sur l'empreinte. Sans lui, le premier lancement le crée dans `/settings`. |
+| `PREEMDESK_PASSWORD_HASH` | Son empreinte, écrite dans `.env` par le premier lancement ou Réglages › ADMIN ; pas à taper à la main. |
+| `PREEMDESK_TERMINAL_PASSWORD` | Ancien mot de passe à part du terminal. Posé, le terminal le demande à la place du mot de passe admin (le journal de démarrage le rappelle) ; à retirer. |
+| `PREEMDESK_AUTH_PASSWORD` | Mot de passe de la page entière, à part de celui de l'admin (voir [Accès à la page](#accès-à-la-page)). Sans lui, la page reste ouverte. |
 | `PREEMDESK_READONLY=1` | Coupe toute écriture depuis l'interface, et le terminal. |
 | `PREEMDESK_TERMINAL=off` | Retire le shell : la carte Terminal n'est plus qu'un journal, sans LOCKED. Pour qui ne veut pas d'un shell qui donne les clés SSH de `/data/home`. |
 | `NOM_FILE=/run/secrets/nom` | Lit `NOM` dans un fichier (secrets Docker, Vault, SOPS), sans le saut de ligne final : `PREEMDESK_PASSWORD_FILE`, ou n'importe quelle clé référencée dans le YAML. Variable du conteneur seulement, jamais dans `.env` ; `NOM` posé l'emporte ; lu au démarrage. |
@@ -448,7 +458,7 @@ testés ; le WebSocket du terminal y est nommé en clair pour eux.
 ## Le terminal
 
 Par défaut, la carte Terminal est un journal qui défile : ce qui se passe dans le homelab, en direct. Son bouton
-LOCKED ouvre UNLOCK : avec le mot de passe du terminal (`PREEMDESK_TERMINAL_PASSWORD`), la carte devient un shell, pour
+LOCKED ouvre UNLOCK : avec le mot de passe admin, redemandé à chaque fois, la carte devient un shell, pour
 ce navigateur seul. LOCK le referme, comme 15 minutes sans rien taper. Le journal note chaque déverrouillage, chaque
 refus et chaque session. Le terminal n'existe que depuis le réseau local ; quand il ne peut pas s'ouvrir, LOCKED dit
 pourquoi : pas de mot de passe, `PREEMDESK_READONLY`, ou une visite de l'extérieur.

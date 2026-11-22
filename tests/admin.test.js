@@ -1,0 +1,34 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { hashPassword, isHash, passwordProblem, verifyHash } from '#lib/auth/password.server.js';
+import { setEnvValues } from '#lib/config/sources-file.js';
+import { parseEnv } from 'node:util';
+
+test('mot de passe admin : empreinte scrypt, vérifiée, jamais le mot de passe en clair', async () => {
+	const hash = await hashPassword('choom-preem-2077');
+	assert.ok(isHash(hash));
+	assert.ok(!hash.includes('choom'));
+	assert.ok(!hash.includes('$'), 'docker compose lirait un $ comme une variable');
+	assert.equal(await verifyHash('choom-preem-2077', hash), true);
+	assert.equal(await verifyHash('choom-preem-2078', hash), false);
+	assert.equal(await verifyHash(undefined, hash), false);
+	assert.equal(await verifyHash('choom-preem-2077', 'scrypt:1:1:1:abc:def'), false);
+	// Deux empreintes du même mot de passe diffèrent : un sel à chacune.
+	assert.notEqual(await hashPassword('choom-preem-2077'), hash);
+});
+
+test('mot de passe admin : 8 caractères au moins, et son empreinte tient dans .env', async () => {
+	assert.equal(passwordProblem('court'), '8 caractères au moins');
+	assert.equal(passwordProblem(12345678), '8 caractères au moins');
+	assert.equal(passwordProblem('assez-long'), null);
+	const hash = await hashPassword('assez-long');
+	const { text, errors } = setEnvValues('# clés\nRADARR_KEY=abc\nPREEMDESK_PASSWORD=vieux\n', {
+		PREEMDESK_PASSWORD_HASH: hash,
+		PREEMDESK_PASSWORD: ''
+	});
+	assert.deepEqual(errors, []);
+	const read = parseEnv(text);
+	assert.equal(read.PREEMDESK_PASSWORD_HASH, hash);
+	assert.equal(read.PREEMDESK_PASSWORD, '');
+	assert.equal(read.RADARR_KEY, 'abc');
+});

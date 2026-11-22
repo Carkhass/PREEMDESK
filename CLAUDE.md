@@ -67,7 +67,7 @@ src/
     metrics/+server.js            # mesures pour Prometheus, du réseau local seulement
     preemdesk.schema.json/        # schéma JSON du YAML pour les éditeurs (src/lib/config/json-schema.js)
     api/stream/+server.js         # SSE
-    settings/+page.svelte         # sources, services et fichier YAML entier, derrière le mot de passe PREEMDESK_PASSWORD (variable du conteneur, ou `.env`)
+    settings/+page.svelte         # sources, services et fichier YAML entier, derrière le mot de passe admin (empreinte dans `.env`, ou PREEMDESK_PASSWORD, variable du conteneur, ou `.env`)
     api/config/+server.js         # écriture du YAML : disposition, source d'une carte, apparence, ordre des services, nœuds non surveillés ou éteints, gravités, ajouts à la topologie, rien d'autre
     api/settings/                 # session, sources (YAML + `.env`), test de connexion, services, YAML entier : tout exige une session
     api/topology/+server.js       # ce que la détection propose d'ajouter à la topologie
@@ -160,7 +160,7 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
 - **API et services (P3)** — Page de paramètres pour ajouter et configurer ses API, services et widgets sans
   ouvrir le YAML, qui reste la source de vérité (principe 1) : elle le réécrit en gardant les commentaires. Un test de
   connexion par source. Une clé saisie va dans `.env`, référencée par `${NOM_VAR}` ; le navigateur n'en reçoit jamais la
-  valeur, seulement « définie » ou non. Mot de passe `PREEMDESK_PASSWORD`, en variable du conteneur (ou dans `.env` hors Docker) : sans lui, la page reste coupée. Fait : `/settings`.
+  valeur, seulement « définie » ou non. Mot de passe admin, un seul pour les réglages et le terminal : créé au premier lancement (`/settings`, du réseau local, avec le code à usage unique du journal du conteneur, `setup.server.js`), gardé en empreinte scrypt dans `.env` (`PREEMDESK_PASSWORD_HASH`, `password.server.js`), changé dans Réglages › ADMIN ; `PREEMDESK_PASSWORD` en clair l'emporte, comme avant. Fait : `/settings`.
   Onglet API : les sources configurées, et « + AJOUTER UNE API » (service choisi dans le catalogue `sources.js`, rien
   d'autre à tenir). Une coche ajoute sa tuile dans Services : un seul ENREGISTRER écrit la source, puis la tuile. Un
   second exemplaire d'un service prend un nom (`proxmox-2`) et une variable à ce nom (`PROXMOX_2_TOKEN`). La fiche d'un
@@ -251,8 +251,8 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   le reverse proxy (`X-Frame-Options`, `frame-ancestors`). Connexions et cookies : seulement sur le même domaine, en https.
 - **P4, à faire** — Vrai terminal (fait : xterm.js ; un pseudo-terminal côté serveur, `@homebridge/node-pty-prebuilt-multiarch`,
   livré compilé pour Alpine, ARM et Windows ; WebSocket, par `server.js` autour d'adapter-node, SvelteKit n'en servant pas).
-  La carte TERMINAL reste le journal qui défile, LOCKED : UNLOCK demande un mot de passe dédié (`PREEMDESK_TERMINAL_PASSWORD`,
-  en variable du conteneur ; sans lui, en lecture seule ou de l'extérieur, LOCKED dit pourquoi le shell ne s'ouvre pas) et la carte devient SHELL // PREEMDESK, pour ce navigateur seul, refermé par LOCK,
+  La carte TERMINAL reste le journal qui défile, LOCKED : UNLOCK redemande le mot de passe admin (l'ancien
+  `PREEMDESK_TERMINAL_PASSWORD`, s'il est posé, le remplace ; sans mot de passe, en lecture seule ou de l'extérieur, LOCKED dit pourquoi le shell ne s'ouvre pas) et la carte devient SHELL // PREEMDESK, pour ce navigateur seul, refermé par LOCK,
   15 min sans frappe, 8 h au plus, un nouveau mot de passe ou `PREEMDESK_READONLY`. C'est le shell de la machine où tourne
   Preemdesk (bash et OpenSSH dans l'image ; PowerShell en dev sous Windows) : on y tape soi-même `ssh root@…`, OpenSSH
   gère les empreintes. Son dossier personnel vit dans `/data/home` (clés, `known_hosts`, `~/.ssh/config`, historique) ;
@@ -496,9 +496,11 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   elles demandent des jetons en écriture, contre la règle des jetons en lecture seule.
 - **Terminal facultatif** — Fait : `PREEMDESK_TERMINAL=off` le retire (ni LOCKED, ni WebSocket). Une image sans
   pseudo-terminal doublerait la CI : pas la peine.
-- **Secrets** — Deux progrès possibles. Les mots de passe des réglages et du terminal gardés sous forme d'empreinte
-  (scrypt) plutôt qu'en clair : un `.env` volé ne révélerait aucun mot de passe ; un écran de premier lancement les
-  créerait, et retirerait la dernière étape à la main de l'installation. Variables `*_FILE`
+- **Secrets** — Fait : un seul mot de passe admin (réglages et terminal, qui le redemande), gardé en empreinte scrypt
+  dans `.env` : un `.env` volé ne révèle aucun mot de passe ; l'écran de premier lancement le crée, avec un code à
+  usage unique écrit au journal du conteneur (du réseau local seulement), et retire la dernière étape à la main de
+  l'installation. À voir : chiffrer les clés d'API, utile seulement si la clé de chiffrement vit ailleurs (secret
+  Docker). Variables `*_FILE`
   (`PREEMDESK_PASSWORD_FILE=/run/secrets/…`) pour les secrets Docker, Vault ou SOPS : fait, lues dans l'environnement du
   processus seulement, jamais dans `.env`. Déjà là : `.env` en 600, écrit d'un
   coup, jamais dans l'image ni dans git, et les deux mots de passe en variables du conteneur (docker-compose, Portainer),

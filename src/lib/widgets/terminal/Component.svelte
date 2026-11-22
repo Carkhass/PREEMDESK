@@ -53,9 +53,9 @@
 	};
 
 	/**
-	 * Le verrou. Le terminal reste un journal, LOCKED ; UNLOCK, avec le mot de passe du terminal,
+	 * Le verrou. Le terminal reste un journal, LOCKED ; UNLOCK, avec le mot de passe admin redemandé,
 	 * ouvre le shell de Preemdesk pour ce navigateur seul. Quand il ne peut pas s'ouvrir, LOCKED dit
-	 * pourquoi (`closedBy`) : pas de mot de passe à lui, l'écriture coupée, ou une visite de
+	 * pourquoi (`closedBy`) : pas encore de mot de passe admin, l'écriture coupée, ou une visite de
 	 * l'extérieur, que l'API refuse. En kiosque, rien de tout ça.
 	 * @type {{
 	 *   available: boolean,
@@ -225,12 +225,11 @@
 							</p>
 						{:else}
 							<p class="why">
-								Le shell s'ouvre avec un mot de passe à lui, et il n'y en a pas encore.
+								Le shell s'ouvre avec le mot de passe admin, et il n'y en a pas encore.
 							</p>
 							<p class="why">
-								Ajoute <code>PREEMDESK_TERMINAL_PASSWORD</code> aux variables du conteneur
-								(docker-compose, pile Portainer, puis redéploie), ou à <code>.env</code> hors Docker ;
-								recharge ensuite la page.
+								Crée-le dans les <a href="/settings">réglages</a> (premier lancement, avec le code du
+								journal du conteneur), puis recharge la page.
 							</p>
 						{/if}
 					</div>
@@ -252,7 +251,7 @@
 						ontoggle={placeMenu}
 					>
 						<label class="field">
-							<span class="cw-label">Mot de passe du terminal</span>
+							<span class="cw-label">Mot de passe admin</span>
 							<input
 								type="password"
 								autocomplete="current-password"

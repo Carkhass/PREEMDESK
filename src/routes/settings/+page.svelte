@@ -26,7 +26,7 @@
 		`${themeVars(data.appearance)};${cardVars(data.appearance)};--glow:${data.appearance.glowLevel / 100}`
 	);
 
-	let tab = $state(/** @type {'sources' | 'services' | 'yaml'} */ ('sources'));
+	let tab = $state(/** @type {'sources' | 'services' | 'yaml' | 'admin'} */ ('sources'));
 	/** L'éditeur YAML et son code ne se chargent qu'au premier passage sur son onglet. */
 	let yamlOpened = $state(false);
 	/** Une seule fiche ouverte à la fois : la page reste lisible. */
@@ -98,6 +98,66 @@
 		busy = false;
 		if (result?.ok) await invalidateAll();
 		else loginMessage = result?.message ?? 'Connexion impossible.';
+	}
+
+	// Premier lancement : le code du journal, puis le mot de passe admin, deux fois.
+	let setupCode = $state('');
+	let setupPassword = $state('');
+	let setupConfirm = $state('');
+	let setupMessage = $state('');
+	/** @param {SubmitEvent} event */
+	async function setup(event) {
+		event.preventDefault();
+		if (setupPassword !== setupConfirm) {
+			setupMessage = 'Les deux mots de passe ne sont pas les mêmes.';
+			return;
+		}
+		busy = true;
+		setupMessage = '';
+		const response = await fetch('/api/settings/setup', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ code: setupCode, password: setupPassword })
+		}).catch(() => null);
+		const result = await response?.json().catch(() => null);
+		busy = false;
+		if (result?.ok) {
+			setupPassword = setupConfirm = '';
+			await invalidateAll();
+		} else setupMessage = result?.message ?? 'Création impossible.';
+	}
+
+	// Changer le mot de passe admin : l'actuel, puis le nouveau, deux fois.
+	let currentPassword = $state('');
+	let nextPassword = $state('');
+	let nextConfirm = $state('');
+	let passwordMessage = $state(/** @type {{ ok: boolean, text: string } | null} */ (null));
+	/** @param {SubmitEvent} event */
+	async function changePassword(event) {
+		event.preventDefault();
+		if (nextPassword !== nextConfirm) {
+			passwordMessage = {
+				ok: false,
+				text: 'Les deux nouveaux mots de passe ne sont pas les mêmes.'
+			};
+			return;
+		}
+		busy = true;
+		passwordMessage = null;
+		const response = await fetch('/api/settings/password', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ current: currentPassword, next: nextPassword })
+		}).catch(() => null);
+		const result = await response?.json().catch(() => null);
+		busy = false;
+		if (result?.ok) {
+			currentPassword = nextPassword = nextConfirm = '';
+			passwordMessage = {
+				ok: true,
+				text: 'Mot de passe changé. Les autres sessions et le terminal se referment.'
+			};
+		} else passwordMessage = { ok: false, text: result?.message ?? 'Changement impossible.' };
 	}
 
 	async function logout() {
@@ -196,15 +256,69 @@
 				</p>
 			</Panel>
 		{:else if data.state === 'unset'}
-			<Panel tag="MOT DE PASSE REQUIS">
-				<p class="text">
-					Cette page manipule tes clés d'API : elle reste fermée tant qu'aucun mot de passe n'est
-					défini. Ajoute la variable <code>PREEMDESK_PASSWORD</code> à ton conteneur
-					(docker-compose, pile Portainer, puis redéploie), ou cette ligne à ton fichier
-					<code>.env</code> hors Docker ; recharge ensuite la page.
-				</p>
-				<pre class="code font-mono">PREEMDESK_PASSWORD=ton-mot-de-passe</pre>
-			</Panel>
+			<div class="narrow">
+				<Panel tag="PREMIER LANCEMENT">
+					<p class="text">
+						Crée le mot de passe admin : il ouvre ces réglages, et le terminal le redemande à chaque
+						déverrouillage. Le code est dans le journal du conteneur (<code
+							>docker logs preemdesk</code
+						>, ou les journaux de la pile dans Portainer), sur la ligne « premier lancement ». Seule
+						son empreinte est gardée, dans <code>.env</code>.
+					</p>
+					<form class="login" onsubmit={setup}>
+						<label class="field">
+							<span class="label">Code du journal</span>
+							<!-- svelte-ignore a11y_autofocus -->
+							<input
+								class="input font-mono"
+								type="text"
+								autocomplete="one-time-code"
+								spellcheck="false"
+								placeholder="ABCD-EFGH"
+								autofocus
+								required
+								bind:value={setupCode}
+							/>
+						</label>
+						<label class="field">
+							<span class="label">Mot de passe admin (8 caractères au moins)</span>
+							<input
+								class="input font-mono"
+								type="password"
+								autocomplete="new-password"
+								minlength="8"
+								required
+								bind:value={setupPassword}
+							/>
+						</label>
+						<label class="field">
+							<span class="label">Le même, une seconde fois</span>
+							<input
+								class="input font-mono"
+								type="password"
+								autocomplete="new-password"
+								minlength="8"
+								required
+								bind:value={setupConfirm}
+							/>
+						</label>
+						<div class="login-foot">
+							<p class="message" role="status">{setupMessage}</p>
+							<div class="cw-chain">
+								<button
+									type="submit"
+									class="cmd save cw-chain-item"
+									disabled={busy || !setupCode || !setupPassword || !setupConfirm}>CRÉER</button
+								>
+							</div>
+						</div>
+					</form>
+					<p class="text">
+						Ou, comme avant : la variable <code>PREEMDESK_PASSWORD</code> dans le conteneur, qui l'emporte
+						sur tout.
+					</p>
+				</Panel>
+			</div>
 		{:else if data.state === 'login'}
 			<div class="narrow">
 				<Panel tag="ACCÈS">
@@ -252,7 +366,78 @@
 					aria-pressed={tab === 'yaml'}
 					onclick={() => ((tab = 'yaml'), (opened = null), (yamlOpened = true))}>YAML</button
 				>
+				<button
+					type="button"
+					class="cmd cw-chain-item"
+					aria-pressed={tab === 'admin'}
+					onclick={() => ((tab = 'admin'), (opened = null))}>ADMIN</button
+				>
 			</div>
+
+			{#if tab === 'admin'}
+				<div class="narrow">
+					<Panel tag="MOT DE PASSE ADMIN">
+						<p class="text">
+							Il ouvre ces réglages, et le terminal le redemande à chaque déverrouillage. Le changer
+							referme les autres sessions et le terminal.
+						</p>
+						{#if data.state === 'open' && data.adminFixed}
+							<p class="text">
+								Il est posé par une variable du conteneur (<code>PREEMDESK_PASSWORD</code>) :
+								change-le là, puis redéploie.
+							</p>
+						{:else}
+							<form class="login" onsubmit={changePassword}>
+								<label class="field">
+									<span class="label">Mot de passe actuel</span>
+									<input
+										class="input font-mono"
+										type="password"
+										autocomplete="current-password"
+										required
+										bind:value={currentPassword}
+									/>
+								</label>
+								<label class="field">
+									<span class="label">Nouveau (8 caractères au moins)</span>
+									<input
+										class="input font-mono"
+										type="password"
+										autocomplete="new-password"
+										minlength="8"
+										required
+										bind:value={nextPassword}
+									/>
+								</label>
+								<label class="field">
+									<span class="label">Le nouveau, une seconde fois</span>
+									<input
+										class="input font-mono"
+										type="password"
+										autocomplete="new-password"
+										minlength="8"
+										required
+										bind:value={nextConfirm}
+									/>
+								</label>
+								<div class="login-foot">
+									<p class="message" class:ok={passwordMessage?.ok} role="status">
+										{passwordMessage?.text ?? ''}
+									</p>
+									<div class="cw-chain">
+										<button
+											type="submit"
+											class="cmd save cw-chain-item"
+											disabled={busy || !currentPassword || !nextPassword || !nextConfirm}
+											>CHANGER</button
+										>
+									</div>
+								</div>
+							</form>
+						{/if}
+					</Panel>
+				</div>
+			{/if}
 
 			<!-- Une fois ouvert, l'éditeur reste monté : changer d'onglet ne perd pas ce qui est en cours. -->
 			{#if yamlOpened}
@@ -588,6 +773,9 @@
 		color: var(--color-red);
 		font-family: var(--font-mono);
 		font-size: 0.75rem;
+	}
+	.message.ok {
+		color: var(--color-green);
 	}
 	.field {
 		display: flex;

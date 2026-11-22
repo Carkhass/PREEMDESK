@@ -23,6 +23,8 @@ import {
 } from './sources-file.js';
 import { applyEdits } from './write.js';
 import { backupCurrent, readBackup } from './backups.server.js';
+import { hashPassword, isHash, verifyHash } from '#lib/auth/password.server.js';
+import { checkPassword } from '#lib/auth/session.server.js';
 
 export const CONFIG_PATH = resolve(process.env.PREEMDESK_CONFIG ?? 'config/preemdesk.yaml');
 /** Le dossier de la config : les notes et les fonds personnels vivent à côté d'elle. */
@@ -112,9 +114,61 @@ export function secretFilesOf(env) {
 	return found;
 }
 
-/** Le mot de passe des réglages. Sans lui, la page reste fermée. */
+/**
+ * Le mot de passe admin, qui ouvre les réglages et, redemandé, le terminal. En clair
+ * (`PREEMDESK_PASSWORD`, variable du conteneur ou `.env`), il l'emporte ; sinon son empreinte
+ * (`PREEMDESK_PASSWORD_HASH`, écrite par le premier lancement ou un changement de mot de passe).
+ * `key` signe les sessions : changer le mot de passe les ferme toutes. `fixed` : posé par le conteneur,
+ * les réglages ne peuvent pas le changer.
+ * @returns {{ plain?: string, hash?: string, key: string, fixed: boolean } | null}
+ */
+export function readAdmin() {
+	const env = readEnv();
+	const plain = env.PREEMDESK_PASSWORD;
+	if (plain) {
+		const fixed = !!(process.env.PREEMDESK_PASSWORD || secretFiles().PREEMDESK_PASSWORD);
+		return { plain, key: plain, fixed };
+	}
+	const hash = env.PREEMDESK_PASSWORD_HASH;
+	if (hash && isHash(hash)) {
+		return { hash, key: hash, fixed: !!process.env.PREEMDESK_PASSWORD_HASH };
+	}
+	return null;
+}
+
+/** La clé des sessions admin ; sans mot de passe admin, les réglages restent fermés. */
 export function readPassword() {
-	return readEnv().PREEMDESK_PASSWORD || undefined;
+	return readAdmin()?.key;
+}
+
+/**
+ * Le mot de passe donné est-il celui de l'admin ?
+ * @param {unknown} given
+ */
+export async function checkAdmin(given) {
+	const admin = readAdmin();
+	if (!admin) return false;
+	return admin.plain ? checkPassword(given, admin.plain) : verifyHash(given, admin.hash ?? '');
+}
+
+/**
+ * Écrit l'empreinte d'un nouveau mot de passe admin dans `.env`, et retire de ce fichier un mot de passe
+ * en clair qui l'emporterait. Refusé quand le conteneur pose le mot de passe lui-même.
+ * @param {string} password
+ * @returns {Promise<string | null>} Ce qui a empêché l'écriture, ou `null`.
+ */
+export async function writeAdminPassword(password) {
+	if (readAdmin()?.fixed) {
+		return 'mot de passe posé par une variable du conteneur : change-le là';
+	}
+	if (!canEditConfig()) return 'écriture coupée (PREEMDESK_READONLY)';
+	const envText = existsSync(ENV_PATH) ? readFileSync(ENV_PATH, 'utf8') : '';
+	const values = { PREEMDESK_PASSWORD_HASH: await hashPassword(password) };
+	if (readEnvFile().PREEMDESK_PASSWORD) Object.assign(values, { PREEMDESK_PASSWORD: '' });
+	const next = setEnvValues(envText, values);
+	if (next.errors.length) return 'empreinte impossible à écrire dans .env';
+	writeEnvFile(next.text);
+	return null;
 }
 
 /** Le mot de passe de la page entière, à part des deux autres. Sans lui, la page reste ouverte. */
@@ -122,7 +176,10 @@ export function readAuthPassword() {
 	return readEnv().PREEMDESK_AUTH_PASSWORD || undefined;
 }
 
-/** Le mot de passe du terminal, à part de celui des réglages. Sans lui, le terminal reste un journal. */
+/**
+ * L'ancien mot de passe à part du terminal (`PREEMDESK_TERMINAL_PASSWORD`). Posé, c'est lui que le
+ * terminal demande, comme avant ; sinon, le mot de passe admin, redemandé.
+ */
 export function readTerminalPassword() {
 	return readEnv().PREEMDESK_TERMINAL_PASSWORD || undefined;
 }

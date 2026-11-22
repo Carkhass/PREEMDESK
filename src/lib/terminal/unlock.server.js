@@ -1,11 +1,17 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { isReadOnly, isTerminalOff, readTerminalPassword } from '#lib/config/load.server.js';
-import { createThrottle } from '#lib/auth/session.server.js';
+import {
+	checkAdmin,
+	isReadOnly,
+	isTerminalOff,
+	readPassword,
+	readTerminalPassword
+} from '#lib/config/load.server.js';
+import { checkPassword, createThrottle } from '#lib/auth/session.server.js';
 
 /**
- * Le verrou du terminal. Par défaut, la carte n'est qu'un journal ; UNLOCK, avec le mot de passe du
- * terminal (`PREEMDESK_TERMINAL_PASSWORD`, à part de celui des réglages), ouvre le shell pour ce
- * navigateur seul. Le serveur garde les déverrouillages en mémoire : un redémarrage, un changement de
+ * Le verrou du terminal. Par défaut, la carte n'est qu'un journal ; UNLOCK, avec le mot de passe admin
+ * redemandé (ou l'ancien mot de passe à part, `PREEMDESK_TERMINAL_PASSWORD`, s'il est encore posé),
+ * ouvre le shell pour ce navigateur seul. Le serveur garde les déverrouillages en mémoire : un redémarrage, un changement de
  * mot de passe ou 15 minutes sans rien taper referment tout.
  */
 export const UNLOCK_COOKIE = 'preemdesk_terminal';
@@ -16,6 +22,18 @@ export const MAX_MS = 8 * 60 * 60 * 1000;
 
 /** @param {string} text */
 const digest = (text) => createHash('sha256').update(text).digest('hex');
+
+/** Ce qui ouvre le terminal : l'ancien mot de passe à part s'il est posé, sinon celui de l'admin. */
+const terminalKey = () => readTerminalPassword() ?? readPassword();
+
+/**
+ * Le mot de passe donné ouvre-t-il le terminal ?
+ * @param {unknown} given
+ */
+export async function checkTerminal(given) {
+	const own = readTerminalPassword();
+	return own ? checkPassword(given, own) : checkAdmin(given);
+}
 
 /**
  * Sur `globalThis` : le rechargement à chaud ne referme pas les sessions en cours.
@@ -36,7 +54,7 @@ function store() {
  */
 export function terminalClosedBy() {
 	if (isTerminalOff()) return 'off';
-	if (!readTerminalPassword()) return 'password';
+	if (!terminalKey()) return 'password';
 	if (isReadOnly()) return 'readonly';
 	return null;
 }
@@ -53,7 +71,7 @@ export function unlock(now = Date.now()) {
 	store().tokens.set(token, {
 		created: now,
 		active: now,
-		key: digest(readTerminalPassword() ?? '')
+		key: digest(terminalKey() ?? '')
 	});
 	return token;
 }
@@ -69,7 +87,7 @@ export function isUnlocked(token, now = Date.now()) {
 	const { tokens } = store();
 	const entry = tokens.get(token);
 	if (!entry) return false;
-	const password = readTerminalPassword();
+	const password = terminalKey();
 	const stale =
 		!password ||
 		isReadOnly() ||

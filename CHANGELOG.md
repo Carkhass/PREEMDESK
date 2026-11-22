@@ -5,6 +5,10 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Un seul mot de passe admin pour les réglages et le terminal (qui le redemande à chaque déverrouillage), gardé en
+  empreinte dans `.env` ; au premier lancement, `/settings` le fait créer avec un code écrit dans le journal du
+  conteneur. Réglages › ADMIN le change. `PREEMDESK_PASSWORD` en clair marche toujours ;
+  `PREEMDESK_TERMINAL_PASSWORD`, encore posé, garde la main sur le terminal.
 - Historique : la disponibilité de chaque service et invité Proxmox, relevée toutes les 30 s et gardée un an, et le
   journal des alertes ; un résumé sous la carte Alertes, le détail dans HISTORIQUE (24 h, 7 j, 30 j, 1 an).
 - Maintenances (`maintenance:`) : une plage ou un créneau de la semaine ; les services concernés ne comptent pas dans

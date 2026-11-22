@@ -97,6 +97,23 @@ export function pageSessionAging(cookie, now = Date.now()) {
 }
 
 /**
+ * Les options du cookie admin (réglages). `strict` : il ne part jamais d'un autre site. Sur le réseau
+ * local en http, un cookie `secure` ne reviendrait jamais.
+ * @param {URL} url
+ * @param {Request} request
+ */
+export function settingsCookieOptions(url, request) {
+	const forwarded = request.headers.get('x-forwarded-proto');
+	return {
+		path: '/',
+		httpOnly: true,
+		sameSite: /** @type {const} */ ('strict'),
+		secure: (forwarded ?? url.protocol.replace(':', '')) === 'https',
+		maxAge: SESSION_MS / 1000
+	};
+}
+
+/**
  * Les options du cookie d'accès. `lax` : on revient sur la page depuis un lien (un favori, Cloudflare
  * Access) sans se reconnecter. Sur le réseau local en http, un cookie `secure` ne reviendrait jamais.
  * @param {URL} url
