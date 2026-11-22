@@ -66,6 +66,7 @@ import { createFreebox } from './freebox.server.js';
 import { refreshTable } from '#lib/widgets/refresh.js';
 import { groupByManager } from './managers.js';
 import { createRates } from './rates.js';
+import { machineRows } from './zoom.js';
 import { createSensors } from './sensors.js';
 import { buildGraph, diffGraph, discoverGraph, ipOfUrl } from './graph.js';
 import { containerOfUrl, dockerHostIp, placeResolver } from './places.js';
@@ -118,6 +119,8 @@ const SHARED_TTL_MS = 15000;
 const COUNTERS_TTL_MS = 120000;
 const GRAPH_TTL_MS = 8000;
 const DISCOVERY_TTL_MS = 300000;
+/** Sans nouvelle demande, une machine ouverte dans Flux cesse d'être relevée en détail. */
+const ZOOM_MS = 60000;
 
 /**
  * Ajoute aux données d'une carte le nom de la source qui les donne : Hyperviseur, Stockage et Invités le
@@ -174,6 +177,7 @@ function hostedServices(groups, resolve = (url) => ipOfUrl(/** @type {any} */ (u
  *   frigate: ReturnType<typeof createFrigate> | null,
  *   media: ReturnType<typeof createMedia>,
  *   proposal: (() => Promise<any>) | null,
+ *   zoom: ((ip: string) => Promise<{ rows: import('./zoom.js').ZoomRow[], more: number }>) | null,
  *   homeCatalog: (() => Promise<{ id: string, name: string, domain: string }[]>) | null,
  *   recheck: () => void,
  *   places: () => Promise<{ dockerIp: string, resolve: (url: unknown) => string }>,
@@ -668,7 +672,14 @@ function build(config, revision, providers, named) {
 		: undefined;
 	/** @type {(() => Promise<any>) | null} */
 	let proposal = null;
+	/** @type {((ip: string) => Promise<any>) | null} */
+	let zoom = null;
 	const rates = createRates();
+	/** La machine ouverte dans la carte Flux : ses conteneurs sont relevés avec les autres, un moment. */
+	let zoomed = { ip: '', until: 0 };
+	/** Les derniers débits du graphe, que le zoom reprend : un compteur ne se lit qu'à un endroit. */
+	/** @type {Record<string, number | null>} */
+	let lastMeasures = {};
 
 	/** La section `services`, et les tuiles que les conteneurs déclarent par leurs étiquettes. */
 	const serviceGroups = async () =>
@@ -980,10 +991,15 @@ function build(config, revision, providers, named) {
 				optional(places),
 				optional(found.router)
 			]);
-			const watched = watchedContainers(
+			const linked = watchedContainers(
 				docker,
 				(topology?.links ?? []).map((/** @type {any} */ link) => link.metric)
 			);
+			const opened =
+				zoomed.until > Date.now() && zoomed.ip && zoomed.ip === place?.dockerIp
+					? (docker?.refs ?? []).filter((ref) => !linked.some((one) => one.name === ref.name))
+					: [];
+			const watched = [...linked, ...opened];
 			const traffic = await optional(
 				containerTraffic && watched.length ? () => containerTraffic(watched) : undefined
 			);
@@ -1021,6 +1037,7 @@ function build(config, revision, providers, named) {
 					rates(`guest.${guest.id}`, guest.netTotal)
 				])
 			);
+			lastMeasures = measures;
 			const declared = topology?.nodes?.length ? topology : null;
 			return buildGraph(
 				declared ?? (await detect()),
@@ -1050,6 +1067,25 @@ function build(config, revision, providers, named) {
 		}, GRAPH_TTL_MS);
 
 		found.flow = graph;
+		zoom = async (ip) => {
+			const fresh = zoomed.ip !== ip || zoomed.until < Date.now();
+			zoomed = { ip, until: Date.now() + ZOOM_MS };
+			// Une machine qu'on vient d'ouvrir : un relevé tout de suite, le premier débit au suivant.
+			if (fresh) graph.forget();
+			await optional(graph);
+			const [docker, place] = await Promise.all([optional(containers), optional(places)]);
+			return machineRows({
+				ip,
+				items: withLabelled(config.services ?? [], docker?.services).flatMap(
+					(/** @type {any} */ group) => group.items
+				),
+				containers: docker?.list,
+				tunnels: docker?.vpn?.tunnels,
+				dockerIp: place?.dockerIp,
+				resolve: place?.resolve,
+				measures: lastMeasures
+			});
+		};
 		found.topology = graph;
 		proposal = async () => {
 			const proposed = await detect();
@@ -1063,6 +1099,7 @@ function build(config, revision, providers, named) {
 		frigate,
 		media,
 		proposal,
+		zoom,
 		homeCatalog: providers.homeassistant ? createHomeCatalog(providers.homeassistant, json) : null,
 		// Revérifier les services : les pings et Portainer relèvent au prochain appel, sans attendre.
 		recheck: () => {
@@ -1251,6 +1288,15 @@ export function seeAlert(id) {
  */
 export async function dockerHostAddress() {
 	return (await optional(sources().places))?.dockerIp ?? '';
+}
+
+/**
+ * Ce qui tourne sur une machine de la carte Flux, et ses débits. Tant qu'on la redemande, ses conteneurs
+ * sont relevés avec le graphe.
+ * @param {string} ip
+ */
+export function flowZoom(ip) {
+	return sources().zoom?.(ip) ?? Promise.resolve({ rows: [], more: 0 });
 }
 
 /** Ce que la détection propose d'ajouter à la topologie déclarée. */

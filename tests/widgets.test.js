@@ -50,6 +50,7 @@ import {
 import { findPeaks, peakLabels } from '#lib/widgets/traffic/peaks.js';
 import { CONFIG } from '#lib/config/defaults.js';
 import { cardRefresh, refreshSteps, refreshTable, rhythmLabel } from '#lib/widgets/refresh.js';
+import { zoomGraph } from '#lib/widgets/flow/zoom.js';
 
 const layout = { ...toDesks(CONFIG.layouts)[0].desktop, mobile: CONFIG.layouts.mobile.widgets };
 
@@ -1109,4 +1110,79 @@ test('flux : la box se place entre Internet et le reste', () => {
 	// Sans ligne déclarée, rien ne change.
 	const plain = [{ from: 'net', to: 'vpn', kind: 'vpn' }];
 	assert.equal(throughBox(nodes, plain), plain);
+});
+
+test('zoom du flux : la colonne garde ce qu’elle loge, rangé par nom', () => {
+	const row = (/** @type {string} */ name, /** @type {number} */ rate) => ({
+		name,
+		rateIn: rate,
+		rateOut: 0,
+		web: false,
+		via: '',
+		state: 'running'
+	});
+	const zoom = {
+		id: 'lxc',
+		rows: [row('zeta', 30), row('alpha', 20), row('mid', 10), row('low', 1)],
+		more: 0,
+		loaded: true
+	};
+	const machine = { id: 'lxc', name: 'LXC' };
+	// Une colonne de un bloc, trois colonnes au plus : les deux plus actifs, puis « +2 ».
+	const view = zoomGraph({ nodes: [machine, { id: 'autre' }] }, zoom, 'out', (r) => `${r} o/s`, 1);
+	assert.deepEqual(
+		view.nodes.map((/** @type {any} */ node) => node.name),
+		['LXC', 'alpha', 'zeta', '+2']
+	);
+	assert.equal(view.nodes[1].sub, 'conteneur · 20 o/s');
+	assert.deepEqual(view.columns, [['lxc'], ['zoom:alpha'], ['zoom:zeta'], ['zoom:+2']]);
+	assert.deepEqual(
+		view.links.slice(0, 2).map((/** @type {any} */ link) => [link.from, link.to, link.rate]),
+		[
+			['lxc', 'zoom:alpha', 20],
+			['lxc', 'zoom:zeta', 30]
+		]
+	);
+	// En Sortant, les services vont vers la machine, posée à droite.
+	const back = zoomGraph({ nodes: [machine] }, zoom, 'in', String, 10);
+	assert.equal(back.links[0].to, 'lxc');
+	assert.deepEqual(back.columns.at(-1), ['lxc']);
+	assert.equal(back.columns.length, 2);
+});
+
+test('zoom du flux : une carte large garde ce qui mène à la machine', () => {
+	const nodes = [
+		{ id: 'net', name: 'NET' },
+		{ id: 'box', name: 'BOX' },
+		{ id: 'vpn', name: 'VPN' },
+		{ id: 'dns', name: 'DNS' },
+		{ id: 'lxc', name: 'LXC' }
+	];
+	const links = [
+		{ from: 'net', to: 'box' },
+		{ from: 'box', to: 'vpn' },
+		{ from: 'vpn', to: 'lxc' },
+		{ from: 'box', to: 'dns' }
+	];
+	const layout = [['net'], ['box'], ['vpn', 'dns'], ['lxc']];
+	const zoom = {
+		id: 'lxc',
+		rows: [{ name: 'app', rateIn: 1, rateOut: 1, web: false, via: '', state: 'running' }],
+		more: 0,
+		loaded: true
+	};
+	// Large : tout le chemin, sans le DNS qui n'y mène pas.
+	const wide = zoomGraph({ nodes, links }, zoom, 'out', String, 5, 7, layout);
+	assert.deepEqual(wide.columns, [['net'], ['box'], ['vpn'], ['lxc'], ['zoom:app']]);
+	assert.equal(wide.links.length, 4);
+	// Étroite : les colonnes les plus proches seulement, puis plus rien.
+	assert.deepEqual(zoomGraph({ nodes, links }, zoom, 'out', String, 5, 3, layout).columns, [
+		['vpn'],
+		['lxc'],
+		['zoom:app']
+	]);
+	assert.deepEqual(zoomGraph({ nodes, links }, zoom, 'out', String, 5, 2, layout).columns, [
+		['lxc'],
+		['zoom:app']
+	]);
 });

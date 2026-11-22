@@ -91,6 +91,8 @@ const CLOSED_OUTSIDE = [
 	/^\/api\/settings(\/|$)/,
 	/^\/api\/terminal(\/|$)/,
 	/^\/api\/topology(\/|$)/,
+	// Le zoom de Flux : la liste des conteneurs d'une machine, comme la détection de la topologie.
+	/^\/api\/flow(\/|$)/,
 	/^\/api\/home(\/|$)/,
 	/^\/metrics$/
 ];

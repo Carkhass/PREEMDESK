@@ -27,6 +27,36 @@ function endpointOf(item) {
 }
 
 /**
+ * Le conteneur d'un service du YAML : nommé (`container:`), du même nom, à l'adresse d'un conteneur, ou au
+ * port qu'il publie sur l'hôte Docker. `through` : le tunnel dont il emprunte l'adresse
+ * (`http://gluetun:9696`), quand c'est lui que l'adresse nomme.
+ * @template {ContainerEntry} C
+ * @param {any} item
+ * @param {string} name
+ * @param {C[]} containerList
+ * @param {string} dockerIp
+ * @returns {{ container: C | undefined, through: C | undefined }}
+ */
+export function containerOfItem(item, name, containerList, dockerIp) {
+	const { ip, port } = endpointOf(item);
+	// Une adresse qui nomme un conteneur (`http://seerr:5055`, réseau Docker sans port publié).
+	const addressed = containerOfUrl(
+		typeof item?.ping === 'string' ? item.ping : item?.href,
+		containerList
+	);
+	const container =
+		(item?.container && containerList.find((c) => c.name === item.container)) ||
+		containerList.find((c) => norm(c.name) === norm(name)) ||
+		// Un tunnel prête son réseau à d'autres : ce qui passe par lui n'est pas lui.
+		(addressed && !addressed.gateway ? addressed : undefined) ||
+		// Un port publié par un tunnel appartient à ceux qui passent par lui, pas à ce service.
+		(ip && ip === dockerIp
+			? containerList.find((c) => !c.gateway && c.ports?.includes(port))
+			: undefined);
+	return { container: container || undefined, through: container ? undefined : addressed };
+}
+
+/**
  * @param {{
  *   services: any[],
  *   items?: any[],
@@ -69,22 +99,14 @@ export function groupByManager({
 
 	const merged = services.map((service) => {
 		const item = items.find((other) => other.name === service.name);
-		const { ip, port } = endpointOf(item);
+		const { ip } = endpointOf(item);
 		const name = norm(service.name);
-		// Une adresse qui nomme un conteneur (`http://seerr:5055`, réseau Docker sans port publié).
-		const addressed = containerOfUrl(
-			typeof item?.ping === 'string' ? item.ping : item?.href,
-			containerList
+		const { container, through: addressed } = containerOfItem(
+			item,
+			service.name,
+			containerList,
+			dockerIp
 		);
-		const container =
-			(item?.container && containerList.find((c) => c.name === item.container)) ||
-			containerList.find((c) => norm(c.name) === name) ||
-			// Un tunnel prête son réseau à d'autres : ce qui passe par lui n'est pas lui.
-			(addressed && !addressed.gateway ? addressed : undefined) ||
-			// Un port publié par un tunnel appartient à ceux qui passent par lui, pas à ce service.
-			(ip && ip === dockerIp
-				? containerList.find((c) => !c.gateway && c.ports?.includes(port))
-				: undefined);
 		if (container) {
 			usedContainers.add(container.name);
 			onDocker.push(service.name);

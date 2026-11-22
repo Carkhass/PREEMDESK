@@ -5,6 +5,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Flux : une machine s'ouvre sur ses services et leurs débits (Caddy, ou le compteur de chaque conteneur).
 - Rythme par carte, dans sa roue crantée (jusqu'à 2 s pour l'Hyperviseur et la BOX), dit au survol du titre ou à côté
   (`showRefresh`).
 - Topologie et flux : la box entre Internet et la maison, sa ligne mesurée (lien `wan`).

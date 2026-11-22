@@ -57,6 +57,7 @@ import {
 	mapJellyfinSessions
 } from '#lib/providers/jellyfin.js';
 import { mapAdguard, mapNetwork } from '#lib/providers/network.js';
+import { machineRows } from '#lib/providers/zoom.js';
 import { createPihole, mapPihole } from '#lib/providers/pihole.js';
 import { forgetSessions } from '#lib/providers/sessions.js';
 import { mapUnraidGuests, mapUnraidNode, mapUnraidStorage } from '#lib/providers/unraid.js';
@@ -2654,4 +2655,43 @@ test('docker : les étiquettes ajoutent des tuiles, le YAML l’emporte', () => 
 	);
 	// La config d'origine n'est pas touchée.
 	assert.equal(groups[0].items.length, 1);
+});
+
+test('zoom du flux : les services d’une machine, leurs débits par Caddy ou par leur conteneur', () => {
+	const { rows, more } = machineRows({
+		ip: '192.0.2.10',
+		dockerIp: '192.0.2.10',
+		items: [
+			{ name: 'Sonarr', href: 'https://sonarr.example.org', ping: 'http://sonarr:8989' },
+			{ name: 'qBittorrent', href: 'https://qbit.example.org', ping: 'http://gluetun:8080' },
+			{ name: 'Ailleurs', href: 'https://autre.example.org', ping: 'http://192.0.2.99:80' }
+		],
+		containers: [
+			{ name: 'sonarr', state: 'running' },
+			{ name: 'gluetun', state: 'running', gateway: true },
+			{ name: 'radarr', state: 'running' },
+			{ name: 'vieux', state: 'stopped' }
+		],
+		tunnels: [{ name: 'gluetun', clients: [] }],
+		resolve: () => '',
+		measures: {
+			'caddy.host.sonarr.example.org': 1000,
+			'caddy.host.sonarr.example.org.sent': 100,
+			'docker.radarr.down': 50,
+			'docker.radarr.up': 5,
+			'docker.gluetun.down': 9000,
+			'docker.gluetun.up': 300
+		}
+	});
+	assert.equal(more, 0);
+	assert.deepEqual(
+		rows.map((row) => [row.name, row.web, row.via, row.rateIn, row.rateOut]),
+		[
+			['gluetun', false, '', 9000, 300],
+			['Sonarr', true, '', 100, 900],
+			['radarr', false, '', 50, 5],
+			// Joint par l'adresse du tunnel : son trafic est dans celui du tunnel.
+			['qBittorrent', false, 'gluetun', null, null]
+		]
+	);
 });

@@ -213,6 +213,16 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
 - **Rythme des cartes** — Fait : chacune a le sien (`refresh` de la carte, roue crantée, `src/lib/widgets/refresh.js`),
   jamais plus vif que sa source (2 s pour l'Hyperviseur et la BOX) ; au survol de son titre, « ↻ toutes les 5 s · relevé
   il y a 2 s », ou à côté avec `showRefresh`. `refreshRate` reste le défaut des cartes sans rythme à elles.
+- **Zoom du flux** — Fait : le bouton ▸ d'une machine l'ouvre ; le reste du flux s'efface, elle glisse au bord
+  (gauche en Entrant, droite en Sortant, View Transitions) et ses services se déploient sur trois colonnes
+  aérées, chacun avec son débit ; une carte large garde le chemin qui y mène (`pathColumns`, une colonne pour
+  11 rem) (`src/lib/widgets/flow/zoom.js`, colonnes fournies à la carte ; `machineRows`,
+  `src/lib/providers/zoom.js`). Caddy pour ce qui passe par lui, sinon le compteur du conteneur ; la règle qui
+  rattache une tuile à son conteneur est celle de Services (`containerOfItem`).
+- **Topologie en circuit imprimé** — Maquette validée (artifact « Topologie en circuit ») : pistes au sol à
+  angle droit, coins à 45°, bus de la box au plateau, vias, survol qui isole un module. À faire : un routage
+  automatique sur la grille (A* avec coût aux coudes et aux croisements, couloirs réservés aux bus), essayé
+  sur des scènes variées avant de remplacer les traits, et l'effet de pivot 3D de la vraie topologie.
 - **Box dans le flux** — Fait : la détection place la box entre Internet et la maison, à son nom, avec sa ligne mesurée
   (`wan`, `router.down` et `router.up`). Les autres box suivront par un adaptateur de la même forme (`docs/catalogue.md`).
 - **Ordre des services** — Ordre « custom » dans `services` : un crayon à côté de ce choix rend les tuiles déplaçables dans leur gestionnaire, sans passer par le mode édition ; VALIDER écrit dans le YAML (`serviceOrder`).

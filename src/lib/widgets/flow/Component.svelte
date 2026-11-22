@@ -7,8 +7,10 @@
 	import { layoutColumns, lensLinks, throughBox } from './layout.js';
 	import { linkTip, litNodes, overview } from './overview.js';
 	import { separateLabels, traceLinks } from './route.js';
-	import { getContext } from 'svelte';
+	import { getContext, tick } from 'svelte';
 	import { TOPOLOGY_DETECT } from '#lib/ui/panel-context.js';
+	import { formatRate } from '#lib/format.js';
+	import { zoomGraph, ZOOM_LENSES, zoomable } from './zoom.js';
 
 	/**
 	 * @type {{
@@ -44,7 +46,10 @@
 		vpn: { color: 'var(--sec)', name: 'sortie VPN', thick: true },
 		mqtt: { color: 'var(--color-label)', name: 'messages' },
 		rtsp: { color: 'var(--color-label)', name: 'vidéo' },
-		other: { color: 'var(--color-label)', name: 'flux local' }
+		other: { color: 'var(--color-label)', name: 'flux local' },
+		// Le zoom sur une machine : ce que Caddy mesure, et le compteur de chaque conteneur.
+		web: { color: 'var(--acc)', name: 'par Caddy' },
+		container: { color: 'var(--color-ink)', name: 'trafic du conteneur' }
 	};
 	const QUIET = Object.keys(KINDS).filter((kind) => KINDS[kind].quiet);
 	/** @type {Record<string, string>} */
@@ -59,7 +64,8 @@
 		device: 'var(--d3)',
 		guest: 'var(--acc)',
 		host: 'var(--acc)',
-		broker: 'var(--d3)'
+		broker: 'var(--d3)',
+		service: 'var(--color-ink)'
 	};
 
 	let wanted = $state(/** @type {string | null} */ (null));
@@ -85,17 +91,132 @@
 	const lenses = $derived(/** @type {string[]} */ (data?.lenses ?? []));
 	const lens = $derived(wanted && lenses.includes(wanted) ? wanted : (lenses[0] ?? 'acces'));
 	const isOverview = $derived(lens === 'tout');
+	/**
+	 * La machine ouverte : ses services se déploient à côté d'elle, à droite en Entrant (ce qui arrive va
+	 * vers eux), à gauche en Sortant. Relus au rythme de `ZOOM_POLL_MS` tant qu'elle reste ouverte.
+	 */
+	let zoom = $state(
+		/** @type {{ id: string, ip: string, rows: import('#lib/providers/zoom.js').ZoomRow[], more: number, loaded: boolean } | null} */ (
+			null
+		)
+	);
+	const ZOOM_POLL_MS = 10000;
+	/**
+	 * La place d'un service, son écart compris, en rem : assez d'air entre deux blocs pour que les liens
+	 * vers la colonne suivante passent et se voient.
+	 */
+	const ZOOM_ROW_REM = 4;
+	let stageHeight = $state(0);
+	let stageWidth = $state(0);
+	/** La largeur d'une colonne, en rem, sous laquelle le chemin vers la machine laisse la place aux services. */
+	const ZOOM_COLUMN_REM = 11;
+	const zoomColumns = $derived.by(() => {
+		if (!stageWidth) return 0;
+		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+		return Math.floor(stageWidth / (ZOOM_COLUMN_REM * rem));
+	});
+	const zoomRoom = $derived.by(() => {
+		if (!stageHeight) return Infinity;
+		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+		return Math.max(3, Math.floor(stageHeight / (ZOOM_ROW_REM * rem)));
+	});
+	/** L'adresse seule : chaque relevé remplace `zoom`, il ne doit pas relancer le suivant. */
+	const zoomIp = $derived(zoom?.ip ?? '');
+	/** Refusé (de l'extérieur, la liste des conteneurs reste fermée) : plus de bouton. */
+	let zoomDenied = $state(false);
+	$effect(() => {
+		const ip = zoomIp;
+		if (!ip) return;
+		const controller = new AbortController();
+		const load = async () => {
+			try {
+				const response = await fetch(`/api/flow/zoom?ip=${encodeURIComponent(ip)}`, {
+					signal: controller.signal
+				});
+				if (response.status === 403) {
+					zoomDenied = true;
+					zoom = null;
+					return;
+				}
+				if (!response.ok || !zoom || zoom.ip !== ip) return;
+				const { rows, more } = await response.json();
+				zoom = { ...zoom, rows, more, loaded: true };
+			} catch {
+				// Une machine muette garde ses derniers chiffres ; le prochain relevé réessaie.
+			}
+		};
+		load();
+		const timer = setInterval(load, ZOOM_POLL_MS);
+		return () => {
+			controller.abort();
+			clearInterval(timer);
+		};
+	});
+	/** Le bouton de zoom : sur une machine connue, dans les vues où il a un sens. @param {any} node */
+	const zoomOn = (node) => !zoomDenied && ZOOM_LENSES.includes(lens) && zoomable(node);
+	/**
+	 * Ouvre ou referme une machine. La cartouche glisse de sa place au bord de la carte, le reste du flux
+	 * s'efface en fondu (View Transitions) ; sans elles, ou sans animations, le changement est immédiat.
+	 * @param {any} node
+	 */
+	function toggleZoom(node) {
+		const next =
+			zoom?.id === node.id ? null : { id: node.id, ip: node.ip, rows: [], more: 0, loaded: false };
+		const still =
+			!document.startViewTransition ||
+			matchMedia('(prefers-reduced-motion: reduce)').matches ||
+			!!stage?.closest('.still, .light');
+		if (still) {
+			zoom = next;
+			return;
+		}
+		const before = zoom;
+		const transition = document.startViewTransition(async () => {
+			zoom = next;
+			await tick();
+		});
+		// Sautée par une autre transition, ou retenue faute d'image à dessiner (onglet en arrière-plan) : le
+		// changement s'applique quand même, sans animation.
+		transition.ready.catch(() => {});
+		const apply = () => {
+			if (zoom === before) zoom = next;
+		};
+		transition.finished.finally(apply);
+		setTimeout(apply, 300);
+	}
+	/** Le nom qui fait glisser un bloc d'une place à l'autre pendant la transition. @param {string} id */
+	const glide = (id) => `view-transition-name:flow-${uid}-${id.replace(/[^\w-]/g, '_')}`;
+
 	const allLinks = $derived(
 		/** @type {any[]} */ (throughBox(data?.nodes ?? [], data?.links ?? []))
 	);
-	const view = $derived(
+	const lensView = $derived(
 		isOverview
 			? overview(data?.nodes ?? [], allLinks)
 			: { nodes: data?.nodes ?? [], links: lensLinks(allLinks, lens) }
 	);
+	const zoomOpen = $derived(
+		!!zoom &&
+			ZOOM_LENSES.includes(lens) &&
+			lensView.nodes.some((/** @type {any} */ n) => n.id === zoom?.id)
+	);
+	const zoomed = $derived(
+		zoomOpen && zoom
+			? zoomGraph(
+					lensView,
+					zoom,
+					lens === 'sortant' ? 'in' : 'out',
+					formatRate,
+					zoomRoom,
+					zoomColumns,
+					layoutColumns(lensView.nodes, lensView.links)
+				)
+			: null
+	);
+	const view = $derived(zoomed ?? lensView);
 	const links = $derived(/** @type {any[]} */ (view.links));
 	const nodesById = $derived(new Map(view.nodes.map((/** @type {any} */ n) => [n.id, n])));
-	const columns = $derived(layoutColumns(view.nodes, links));
+	const columns = $derived(zoomed ? zoomed.columns : layoutColumns(view.nodes, links));
 	const usedKinds = $derived([...new Set(links.map((/** @type {any} */ l) => l.kind))]);
 	const legend = $derived(
 		[...new Map(usedKinds.map((kind) => [KINDS[kind]?.name, KINDS[kind]])).values()].filter(Boolean)
@@ -288,11 +409,26 @@
 			de cette carte).
 		</p>
 	{:else}
-		<div class="flx" use:holdNodePick={nodePick}>
+		<!-- Un clic dans le vide relâche le bloc choisi ; au clavier, Échap (qui referme d'abord le zoom). -->
+		<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
+		<div
+			class="flx"
+			use:holdNodePick={nodePick}
+			onkeydown={(event) => {
+				if (event.key !== 'Escape') return;
+				if (zoomOpen) zoom = null;
+				else nodePick?.clear();
+			}}
+			onclick={(event) => {
+				if (!(/** @type {HTMLElement} */ (event.target).closest('button, a'))) nodePick?.clear();
+			}}
+		>
 			<div class="scroller">
 				<div
 					class="stage"
 					bind:this={stage}
+					bind:clientHeight={stageHeight}
+					bind:clientWidth={stageWidth}
 					style="grid-template-columns:repeat({columns.length}, minmax(0, 13rem))"
 				>
 					<svg aria-hidden="true">
@@ -370,31 +506,49 @@
 						<div class="column">
 							{#each column as id (id)}
 								{@const node = /** @type {any} */ (nodesById.get(id))}
-								<button
-									type="button"
-									class="node cw-halo"
-									class:off={node.state === 'down'}
-									class:unwatched={node.unwatched}
-									class:dim={lit && !lit.has(id)}
-									data-port={id}
-									data-search
-									style="--c:{nodeColor(node)};--halo:{nodeColor(node)}"
-									title={node.detail}
-									aria-pressed={pinned === id}
-									aria-label="{node.name} : montrer ses liens"
-									onpointerenter={(event) => {
-										if (event.pointerType === 'mouse') hovered = id;
-									}}
-									onpointerleave={() => (hovered = null)}
-									onclick={() => nodePick?.toggle(id)}
-								>
-									<b>{node.name}</b>
-									<span class="sub"
-										>{node.state === 'down'
-											? 'HORS LIGNE'
-											: [node.sub, node.total].filter(Boolean).join(' · ')}</span
+								<div class="slot">
+									<button
+										type="button"
+										class="node cw-halo"
+										class:can-zoom={zoomOn(node)}
+										class:off={node.state === 'down'}
+										class:unwatched={node.unwatched}
+										class:dim={lit && !lit.has(id)}
+										data-port={id}
+										data-search
+										style="--c:{nodeColor(node)};--halo:{nodeColor(node)};{glide(id)}"
+										title={node.detail}
+										aria-pressed={pinned === id}
+										aria-label="{node.name} : montrer ses liens"
+										onpointerenter={(event) => {
+											if (event.pointerType === 'mouse') hovered = id;
+										}}
+										onpointerleave={() => (hovered = null)}
+										onclick={() => nodePick?.toggle(id)}
 									>
-								</button>
+										<b>{node.name}</b>
+										<span class="sub"
+											>{node.state === 'down'
+												? 'HORS LIGNE'
+												: [node.sub, node.total].filter(Boolean).join(' · ')}</span
+										>
+									</button>
+									{#if zoomOn(node)}
+										<button
+											type="button"
+											class="zoom font-mono"
+											aria-expanded={zoomOpen && zoom?.id === id}
+											aria-label="{zoomOpen && zoom?.id === id
+												? 'Refermer'
+												: 'Ouvrir'} les services de {node.name}"
+											title={zoomOpen && zoom?.id === id
+												? 'Refermer'
+												: 'Ses services et leurs débits'}
+											onclick={() => toggleZoom(node)}
+											>{(zoomOpen && zoom?.id === id) === (lens === 'sortant') ? '▸' : '◂'}</button
+										>
+									{/if}
+								</div>
 							{/each}
 						</div>
 					{/each}
@@ -654,6 +808,45 @@
 	@container (max-height: 9.5rem) {
 		.sub {
 			display: none;
+		}
+	}
+
+	/* Le bouton de zoom d'une machine, dans son bloc, à droite : discret jusqu'au survol de la carte. */
+	.slot {
+		position: relative;
+		display: flex;
+		min-width: 0;
+	}
+	.node.can-zoom {
+		padding-right: 1.9rem;
+	}
+	.zoom {
+		position: absolute;
+		top: 1px;
+		right: 1px;
+		bottom: 1px;
+		z-index: 1;
+		width: 1.6rem;
+		pointer-events: auto;
+		border-left: 1px solid var(--color-line);
+		background: #000;
+		color: var(--color-label);
+		font-size: 0.8rem;
+		opacity: 0;
+	}
+	:global(.cw-panel:hover) .zoom,
+	.zoom:focus-visible,
+	.zoom[aria-expanded='true'] {
+		opacity: 1;
+	}
+	.zoom:hover,
+	.zoom[aria-expanded='true'] {
+		color: #000;
+		background: var(--color-bright);
+	}
+	@media (hover: none) {
+		.zoom {
+			opacity: 1;
 		}
 	}
 </style>

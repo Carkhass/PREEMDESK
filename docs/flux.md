@@ -104,7 +104,19 @@ Docker compte ce qui traverse l'interface d'un conteneur, ce qui a trois conséq
 - Hors VPN, ce qu'un conteneur reçoit mélange Internet et le réseau local. Sur un lien depuis Internet,
   ce chiffre affirmerait plus qu'il ne sait : à réserver à un lien qui dit « total ».
 
-Seuls les tunnels et les conteneurs cités dans `topology` sont interrogés.
+Seuls les tunnels et les conteneurs cités dans `topology` sont interrogés, et ceux d'une machine ouverte.
+
+**Zoom sur une machine.** Dans les vues Accès, Entrant et Sortant, le bouton ▸ d'un invité ou de l'hôte
+l'ouvre : le reste du flux s'efface, la machine glisse au bord gauche (au bord droit en Sortant) et ses
+services se déploient dans la place libérée, sur trois colonnes au plus, assez espacées pour que les liens
+passent ; le débit est écrit dans chaque bloc. Sur une carte assez large (une colonne pour 11 rem), le
+chemin qui mène à la machine reste à côté d'elle (en Sortant, celui qui en part), les colonnes les plus
+proches d'abord. Un clic dans le vide de la carte relâche le bloc choisi ; Échap aussi.
+Une tuile de Services servie par Caddy prend ses chiffres (requêtes à l'aller, réponses au retour) : c'est
+ce qui vient vraiment de dehors. Sinon, le compteur du conteneur, tout son trafic. Derrière un tunnel, un
+conteneur n'a pas de compteur à lui : « via GLUETUN ». Tant que la machine reste ouverte, ses conteneurs
+sont relevés avec le graphe (`/api/flow/zoom`, fermé de l'extérieur) ; une minute sans demande, ils ne le
+sont plus. Les colonnes gardent les plus actifs qu'elles peuvent loger, rangés par nom, puis « +N ».
 
 Caddy compte une réponse quand elle se termine : un long flux (vidéo, WebSocket) ne s'y voit qu'à sa
 fin. Le débit d'un lecteur vient donc du lecteur lui-même (`plex.wan`, `jellyfin.wan`). Le point de métriques se lit seul : **ne jamais exposer l'API d'administration de Caddy
