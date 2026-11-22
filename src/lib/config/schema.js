@@ -9,6 +9,7 @@ import { DARK_COLOR_MESSAGE, HEX_COLOR, isReadableColor } from '#lib/theme/color
 import { isWallpaperChoice } from '#lib/theme/wallpaper.js';
 import { FIRST_DESK_ID, TAB_TYPES, WIDGET_TYPES } from '#lib/widgets/types.js';
 import { CARD_FIELDS } from '#lib/widgets/fields.js';
+import { REFRESH_STEPS } from '#lib/widgets/refresh.js';
 import { hoursRange } from '#lib/kiosk.js';
 import { MACHINE_ID, MAX_MACHINES } from '#lib/widgets/traffic/machines.js';
 import { ENTITY_ID, MAX_ENTITIES } from '#lib/providers/homeassistant.js';
@@ -79,6 +80,7 @@ const Appearance = v.partial(
 			v.check((text) => text === '' || HEX_COLOR.test(text), 'une couleur #rrggbb, ou vide'),
 			v.check((text) => text === '' || isReadableColor(text), DARK_COLOR_MESSAGE)
 		),
+		showRefresh: v.boolean(),
 		greeting: v.boolean(),
 		greetingName: v.pipe(v.string(), v.trim(), v.maxLength(24)),
 		webSearch: choice('webSearch'),
@@ -678,6 +680,17 @@ export const EditsSchema = v.object({
 			layout: v.picklist(['desktop', 'wide']),
 			index: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(40)),
 			every: v.nullable(v.picklist(CAMERA_EVERY)),
+			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
+		})
+	),
+	// Le rythme d'une carte, choisi dans sa roue crantée ; null revient à celui de son type.
+	cardRefresh: v.optional(
+		v.object({
+			desk: DeskId,
+			layout: v.picklist(['desktop', 'wide']),
+			index: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(40)),
+			type: v.picklist(WIDGET_TYPES),
+			refresh: v.nullable(v.picklist(REFRESH_STEPS)),
 			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
 		})
 	),

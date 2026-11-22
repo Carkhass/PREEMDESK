@@ -96,15 +96,14 @@
 		{/each}
 	</div>
 	<p class="readout font-mono">
-		{#if named}
-			{named}
-		{:else}
-			{#each legend as item (item.kind)}
-				<span class="item"><i class={item.kind}></i>{item.text}</span>
-			{/each}
-			<!-- L'échelle, à la suite : la seconde ligne de la légende a la place. -->
-			{#if parts?.length}<span class="item">1 case = {formatBytes(total / CELLS)}</span>{/if}
-		{/if}
+		{#each legend as item (item.kind)}
+			<span class="item" class:masked={named}><i class={item.kind}></i>{item.text}</span>
+		{/each}
+		<!-- L'échelle, à la suite : la seconde ligne de la légende a la place. -->
+		{#if parts?.length}<span class="item" class:masked={named}
+				>1 case = {formatBytes(total / CELLS)}</span
+			>{/if}
+		{#if named}<span class="named">{named}</span>{/if}
 	</p>
 </div>
 
@@ -155,6 +154,19 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0 0.7rem;
+	}
+	/* Le nom survolé se pose sur la légende, gardée en place : la matrice ne change pas de hauteur. Plus long,
+	   il monte sur les dernières cases plutôt que de pousser la carte. */
+	.readout {
+		position: relative;
+	}
+	.readout .masked {
+		visibility: hidden;
+	}
+	.named {
+		position: absolute;
+		inset: auto 0 0;
+		background: color-mix(in srgb, var(--color-void) 80%, transparent);
 	}
 	/* Chaque groupe reste d'un bloc, avec sa couleur : la ligne se coupe entre deux groupes. */
 	.item {

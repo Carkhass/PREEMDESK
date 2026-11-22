@@ -161,6 +161,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   Preemdesk tient lui-même un historique d'un an.
 - **Notes en Markdown**, éditées dans la carte, dans un dossier à soi (un coffre Obsidian, par exemple : `notes.dir`).
 - **Ordre des services à la main :** le crayon, à côté de l'ordre « custom » de la carte Services.
+- **Rythme de chaque carte.** Le survol de son titre dit à quel rythme elle se relève et l'âge de son dernier relevé ;
+  « Afficher le rythme des cartes » (Réglages) le met à côté du titre. La roue crantée d'une carte lui en donne un
+  autre, de 2 s (Hyperviseur, BOX) à 1 h, jamais plus vif que ce que sa source sait donner.
 - **Docker sans Portainer.** Une source `docker` lit le socket (monté en lecture seule) ou un proxy de socket : les
   mêmes conteneurs, alertes et débits qu'avec Portainer, rangés sous DOCKER. Un conteneur peut déclarer sa tuile par
   ses étiquettes, sans toucher au YAML (avec Portainer aussi) : `preemdesk.name` et `preemdesk.href`, plus `preemdesk.group`,

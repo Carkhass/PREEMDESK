@@ -5,6 +5,10 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Rythme par carte, dans sa roue crantée (jusqu'à 2 s pour l'Hyperviseur et la BOX), dit au survol du titre ou à côté
+  (`showRefresh`).
+- Topologie et flux : la box entre Internet et la maison, sa ligne mesurée (lien `wan`).
+- Les matrices (RAM, Services) ne changent plus de hauteur au survol.
 - Docker sans Portainer : source `docker`, par le socket ou un proxy de socket ; tuiles déclarées par les
   étiquettes `preemdesk.*` des conteneurs (avec Portainer aussi).
 - Hyperviseur : l'oscilloscope glisse d'une charge à l'autre, les crêtes défilent d'un pas régulier même quand un

@@ -48,7 +48,9 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'appearance.serviceSort':
 		'Ordre de la carte Services : status (alertes en tête), config (ordre du fichier), name, ou custom (voir serviceOrder).',
 	'appearance.refreshRate':
-		'Rythme de rafraîchissement : fast (2 fois plus souvent), normal, ou eco (3 fois moins souvent).',
+		'Rythme de rafraîchissement des cartes sans rythme à elles : fast (2 fois plus souvent), normal, ou eco (3 fois moins souvent). Par défaut, Hyperviseur 5 s, Invités, Lecture, BOX et Onduleur 10 s, Services 30 s, Stockage 60 s, Compteurs 5 min, Météo 15 min, Calendrier 30 min. Le rythme de chaque carte se lit au survol de son titre ; sa roue crantée en choisit un autre (refresh de la carte).',
+	'appearance.showRefresh':
+		'Affiche le rythme de chaque carte à côté de son titre (↻ 5 s), au lieu du seul survol. Défaut : false.',
 	'appearance.cpuView':
 		'La vue du CPU des cartes Hyperviseur : ring (anneau, défaut) ou beat (battement de cœur, 40 par minute au repos et en vert, jusqu’à 180, plus haut et orange, à pleine charge), scope (oscilloscope : une onde par cœur, additionnées, avec rémanence) ou ridges (lignes de crête : une ligne par cœur sur les dernières minutes). Ces deux vues lisent la charge de chaque cœur (Node Exporter dans providers.sensors, ou Unraid, vérifié sur 7.4) ; sans elle, une seule onde ou une seule ligne, celle du total. Défaut des cartes qui ne nomment pas la leur ; la roue crantée de chaque carte écrit la sienne (options.cpu).',
 	'appearance.ramView':
@@ -247,7 +249,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.widgets.*.beside': "Ancien format en colonnes, converti en plateau à l'affichage : true, à côté de la carte précédente.",
 	'layout.widgets.*.id': 'Identité de la carte, quand le même type revient plusieurs fois.',
 	'layout.widgets.*.tabs': "Carte à onglets : les cartes qu'elle contient, dans l'ordre.",
-	'layout.widgets.*.refresh': 'Rafraîchissement de la carte, en secondes.',
+	'layout.widgets.*.refresh':
+		'Le rythme de cette carte, en secondes : 2, 3, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800 ou 3600, jamais plus vif que sa source (2 s pour Hyperviseur et BOX, 5 s pour Onduleur, Invités, Téléchargements et Lecture, son rythme par défaut pour les autres). Absent : celui de son type, selon appearance.refreshRate. Se règle depuis la roue crantée de la carte.',
 	'layout.widgets.*.options': 'Réglages propres au type de carte.',
 	'layout.widgets.*.options.hide':
 		'Les blocs que la carte masque, choisis dans sa roue crantée (AFFICHER). Hyperviseur : spec, metrics (températures, swap, disques), foot (réseau et charge) ; Onduleur : model, battery, readout (conso, tensions, température), trend (courbe) ; BOX : rates, devices, wifi, box ; Météo : details (ressenti, vent, humidité, pluie), hours, days ; Débit : test, meta (gigue et pertes), curves ; Lecture : recent, upcoming (sans lecture en cours) ; Téléchargements : active, stalled, done ; Réseau : checks, stats ; Invités : gauges (CPU et RAM) ; Maison : summary, curves. Absente : tout se voit. Les alertes de la carte restent affichées.',

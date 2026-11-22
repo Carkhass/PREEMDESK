@@ -27,6 +27,7 @@ import { keepFormat } from './keep-format.js';
  *   cardCams?: CardCamsEdit,
  *   cardEvery?: CardEveryEdit,
  *   cardRange?: CardRangeEdit,
+ *   cardRefresh?: CardRefreshEdit,
  *   cardMachines?: CardMachinesEdit,
  *   cardEntities?: CardEntitiesEdit,
  *   cardAlerts?: CardAlertsEdit,
@@ -40,6 +41,7 @@ import { keepFormat } from './keep-format.js';
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, cams: string[], screen?: number }} CardCamsEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, every: number | null, screen?: number }} CardEveryEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, range: number | null, screen?: number }} CardRangeEdit
+ * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, type: string, refresh: number | null, screen?: number }} CardRefreshEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, machines: string[], screen?: number }} CardMachinesEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, entities: string[], screen?: number }} CardEntitiesEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, alerts: Record<string, false | null | { above?: number, below?: number, open?: number, severity?: 'critical' | 'warning' }>, screen?: number }} CardAlertsEdit
@@ -290,6 +292,17 @@ function writeCardEvery(doc, { desk, layout, index, every, screen }) {
 		options.delete('every');
 		if (!options.items.length) card.delete('options');
 	}
+}
+
+/**
+ * Le rythme d'une carte, en secondes ; `null` la rend au rythme de son type.
+ * @param {import('yaml').Document} doc
+ * @param {CardRefreshEdit} edit
+ */
+function writeCardRefresh(doc, { desk, layout, index, type, refresh, screen }) {
+	const { card } = findCard(doc, { desk, layout, index, type, screen });
+	if (refresh === null) card.delete('refresh');
+	else card.set('refresh', refresh);
 }
 
 /**
@@ -559,6 +572,7 @@ export function applyEdits(text, edits) {
 	if (edits.cardCams) writeCardCams(doc, edits.cardCams);
 	if (edits.cardEvery) writeCardEvery(doc, edits.cardEvery);
 	if (edits.cardRange) writeCardRange(doc, edits.cardRange);
+	if (edits.cardRefresh) writeCardRefresh(doc, edits.cardRefresh);
 	if (edits.cardMachines) writeCardMachines(doc, edits.cardMachines);
 	if (edits.cardEntities) writeCardEntities(doc, edits.cardEntities);
 	if (edits.cardAlerts) writeCardAlerts(doc, edits.cardAlerts);

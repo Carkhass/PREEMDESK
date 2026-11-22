@@ -1,5 +1,8 @@
 <script>
+	import { getContext } from 'svelte';
 	import { placeMenu } from '#lib/ui/place-menu.js';
+	import { rhythmLabel } from '#lib/widgets/refresh.js';
+	import { CARD_SOURCE } from './panel-context.js';
 	/**
 	 * La roue crantée d'une carte, à droite de son titre : ce qu'elle montre (une case par bloc, `fields`),
 	 * et ses réglages propres en plus (`children`, les vues de l'Hyperviseur). Chaque choix s'écrit tout de
@@ -15,6 +18,13 @@
 	 */
 	let { title, fields = [], hidden = new Set(), onhide, problem = '', children } = $props();
 
+	/** Le rythme de la carte, posé par la page : choisi ici, pour cette carte seule. */
+	const card =
+		/** @type {{ rhythm?: import('./panel-context.js').CardRhythm | null } | undefined} */ (
+			getContext(CARD_SOURCE)
+		);
+	const rhythm = $derived(card?.rhythm ?? null);
+
 	const menuId = $props.id();
 	let busy = $state(false);
 	let failure = $state('');
@@ -26,6 +36,14 @@
 	/** Sous la roue, sans sortir de l'écran : le menu vit hors du découpage de la carte. */
 	function place() {
 		if (gear && menu) placeMenu(gear, menu, 6);
+	}
+
+	/** @param {string} value Vide : le rythme de son type. */
+	async function pace(value) {
+		if (!rhythm?.set || busy) return;
+		busy = true;
+		failure = (await rhythm.set(value ? Number(value) : null)) ?? '';
+		busy = false;
 	}
 
 	/** @param {string} key @param {boolean} shown */
@@ -77,6 +95,22 @@
 			<h3 class="group-title font-mono">{title}</h3>
 			<div class="group-body">
 				{@render children?.()}
+				{#if rhythm}
+					<label class="field wide row pace">
+						<span>Rythme</span>
+						<select
+							class="font-mono"
+							value={rhythm.own ?? ''}
+							disabled={!rhythm.set || busy}
+							onchange={(e) => pace(e.currentTarget.value)}
+						>
+							<option value="">par défaut · {rhythmLabel(rhythm.fallback)}</option>
+							{#each rhythm.steps as step (step)}
+								<option value={step}>{rhythmLabel(step)}</option>
+							{/each}
+						</select>
+					</label>
+				{/if}
 				{#if fields.length}
 					<fieldset class="field wide shown" disabled={busy}>
 						<legend>Afficher</legend>
@@ -156,6 +190,14 @@
 		margin: 0;
 		padding: 0;
 		border: 0;
+	}
+	.pace select {
+		min-height: var(--hit);
+		padding: 0 0.4rem;
+		border: 1px solid var(--color-line);
+		background: #000;
+		color: var(--color-bright);
+		font-size: 0.8rem;
 	}
 	.foot {
 		padding-top: 0.6rem;

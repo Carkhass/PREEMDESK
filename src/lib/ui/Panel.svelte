@@ -2,6 +2,7 @@
 	import { getContext } from 'svelte';
 	import { BARE_PANEL, CARD_SOURCE } from './panel-context.js';
 	import SourceMenu from './SourceMenu.svelte';
+	import { rhythmLabel } from '#lib/widgets/refresh.js';
 
 	/**
 	 * Cadre commun des widgets. Une source indisponible affiche un état hors ligne
@@ -52,8 +53,18 @@
 	const sourcing =
 		/** @type {{
 		 *   picker: import('./panel-context.js').SourcePicker | null,
-		 *   link: { href: string, name: string } | null
+		 *   link: { href: string, name: string } | null,
+		 *   rhythm?: import('./panel-context.js').CardRhythm | null
 		 * } | undefined} */ (getContext(CARD_SOURCE));
+	/** Le rythme de la carte, dit au survol du titre : l'âge du relevé se lit au moment du survol. */
+	const rhythm = $derived(sourcing?.rhythm ?? null);
+	let peekedAt = $state(0);
+	const rhythmText = $derived.by(() => {
+		if (!rhythm) return '';
+		const at = rhythm.updatedAt();
+		const age = at && peekedAt ? Math.max(0, (peekedAt - at) / 1000) : null;
+		return `↻ toutes les ${rhythmLabel(rhythm.seconds)}${age === null ? '' : ` · relevé il y a ${rhythmLabel(Math.round(age))}`}`;
+	});
 	/** Ce qu'ouvre le titre : le service de la carte, même hors ligne, quand on veut aller voir. */
 	const link = $derived(sourcing?.link ?? null);
 	const picker = $derived(
@@ -104,6 +115,8 @@
 					     titre de la carte pour un lecteur d'écran. -->
 					<h2
 						class="cw-tag"
+						title={link ? undefined : rhythmText || undefined}
+						onpointerenter={() => (peekedAt = Date.now())}
 						class:linked={!!link}
 						class:views-wide-sr={ready && !!tagMenu}
 						style={down
@@ -117,7 +130,7 @@
 								href={link.href}
 								target="_blank"
 								rel="noopener noreferrer"
-								title="Ouvrir {link.name}"
+								title={rhythmText ? `Ouvrir ${link.name}\n${rhythmText}` : `Ouvrir ${link.name}`}
 								aria-label="{tag ?? label}, ouvrir {link.name} dans un nouvel onglet"
 								>{tag ?? label}</a
 							>{:else}{tag ?? label}{/if}{#if source}
@@ -130,6 +143,9 @@
 									>{source.toUpperCase()}<span class="caret" aria-hidden="true">▾</span></button
 								>{:else}{source.toUpperCase()}{/if}{/if}
 					</h2>
+					{#if rhythm?.show && ready}<span class="rhythm font-mono" title={rhythmText}
+							>↻ {rhythmLabel(rhythm.seconds)}</span
+						>{/if}
 					{#if picker && ready}
 						<SourceMenu id="{menuId}-source" anchor={trigger} {picker} current={source ?? ''} />
 					{:else if ownMenu && ready}
@@ -160,6 +176,13 @@
 </section>
 
 <style>
+	/* Le rythme de la carte, à côté de son titre si on veut le voir : discret, comme une légende. */
+	.rhythm {
+		color: var(--color-label);
+		font-size: 0.62rem;
+		letter-spacing: 0.06em;
+		white-space: nowrap;
+	}
 	/* Le même écart partout dans l'en-tête, entre l'étiquette et ses commandes comme entre deux commandes. */
 	.head {
 		column-gap: 0.25rem;

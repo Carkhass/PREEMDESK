@@ -29,7 +29,8 @@ appearance:
   cometSpeed: normal      # slow | normal | fast : comètes de la carte Ressources
   trafficRange: 24h       # 1h | 12h | 24h | 1w | 1m | 1y
   terminalHide: ""        # sources masquées : ping,frigate,plex,qbittorrent,portainer,docker,réseau,dns,terminal,système
-  refreshRate: normal     # fast (2 fois plus souvent) | normal | eco (3 fois moins souvent)
+  refreshRate: normal     # fast (2 fois plus souvent) | normal | eco (3 fois moins souvent), hors cartes à rythme propre
+  showRefresh: false      # le rythme de chaque carte à côté de son titre (sinon au survol)
   serviceSort: status     # status (alertes en tête) | config | name | custom (à la main, voir serviceOrder)
   # Les quatre réglages de l'hyperviseur qui suivent valent pour les cartes qui ne nomment pas les leurs (options) :
   # la roue crantée de la carte écrit les siennes.

@@ -49,6 +49,7 @@ son lien va directement à la machine des conteneurs (`tunnel → 102`).
 
 | `kind` | Vue par défaut | Style |
 |---|---|---|
+| `wan` | Entrant (`views: [sortant]` pour ce qui part) : la ligne de la box | épais, quatrième couleur |
 | `https`, `http` | Accès | plein, couleur d'accent |
 | `tunnel` | Accès | plein, couleur secondaire |
 | `dns` | Accès | pointillé fin, discret |

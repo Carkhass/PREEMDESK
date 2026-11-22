@@ -2,10 +2,10 @@ import { dataKey, mobileKey } from '#lib/config/instances.js';
 import { DEFAULT_TABS, FIRST_DESK_ID, FIRST_DESK_NAME, MIN_HEIGHTS } from './types.js';
 
 /**
- * @typedef {{ type: string, id?: string, tabs?: string[], col?: number, row?: 'bottom', span?: number, grow?: number, height?: number, beside?: boolean, x?: number, y?: number, w?: number, h?: number, sources?: string[], options?: Record<string, unknown> }} SlotConfig
+ * @typedef {{ type: string, id?: string, tabs?: string[], col?: number, row?: 'bottom', span?: number, grow?: number, height?: number, beside?: boolean, x?: number, y?: number, w?: number, h?: number, sources?: string[], refresh?: number, options?: Record<string, unknown> }} SlotConfig
  * @typedef {{ cols: number, rows: number }} PlateauConfig
  * @typedef {{ columns?: string[], plateau?: PlateauConfig, widgets: SlotConfig[], mobile: string[] }} LayoutConfig
- * @typedef {{ type: string, dataKey: string, options: Record<string, any>, order: number, index: number, key: string, grow: number, height: number | null, span: number, beside: boolean, x?: number, y?: number, w?: number, h?: number }} Slot
+ * @typedef {{ type: string, dataKey: string, refresh: number | null, options: Record<string, any>, order: number, index: number, key: string, grow: number, height: number | null, span: number, beside: boolean, x?: number, y?: number, w?: number, h?: number }} Slot
  * @typedef {{ main: Slot[], bottom: Slot[], band: Slot | null, covered: boolean }} Column
  */
 
@@ -201,6 +201,8 @@ export function resolveLayout(layout, appearance) {
 			type,
 			// Où la carte prend ses données : son type, et ses sources si elle en choisit.
 			dataKey: dataKey(type, slot.sources),
+			// Son rythme à elle, choisi dans sa roue crantée ; sinon celui de son type.
+			refresh: slot.refresh ?? null,
 			options,
 			order,
 			index,

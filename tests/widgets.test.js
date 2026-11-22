@@ -30,7 +30,7 @@ import {
 	sameScreen as plateauSameScreen,
 	scaleCards as plateauScale
 } from '#lib/widgets/plateau.js';
-import { layoutColumns, lensLinks } from '#lib/widgets/flow/layout.js';
+import { layoutColumns, lensLinks, throughBox } from '#lib/widgets/flow/layout.js';
 import { layoutScene, placeLabels, sceneLinks } from '#lib/widgets/topology/scene.js';
 import {
 	packets,
@@ -49,6 +49,7 @@ import {
 } from '#lib/widgets/services/filter.js';
 import { findPeaks, peakLabels } from '#lib/widgets/traffic/peaks.js';
 import { CONFIG } from '#lib/config/defaults.js';
+import { cardRefresh, refreshSteps, refreshTable, rhythmLabel } from '#lib/widgets/refresh.js';
 
 const layout = { ...toDesks(CONFIG.layouts)[0].desktop, mobile: CONFIG.layouts.mobile.widgets };
 
@@ -1056,4 +1057,56 @@ test('plateau : une carte verrouillée ne bouge ni ne change de taille', () => {
 	// Un échange avec elle est refusé.
 	cards = [card('a', 20, 0, 10, 10), card('b', 0, 0, 10, 10, true)];
 	assert.deepEqual(box(plateauMoveCard(cards, 0, 0, 0, size).cards[1]), [0, 0, 10, 10]);
+});
+
+test('rythmes : celui de la carte, son plancher, et la plus vive de deux cartes aux mêmes données', () => {
+	assert.equal(cardRefresh('node', null, 'normal'), 5);
+	assert.equal(cardRefresh('node', null, 'eco'), 15);
+	// Un rythme choisi ne dépend pas du réglage global, et ne descend pas sous sa source.
+	assert.equal(cardRefresh('node', 2, 'eco'), 2);
+	assert.equal(cardRefresh('services', 5), 30);
+	assert.deepEqual(refreshSteps('weather'), [900, 1800, 3600]);
+	assert.equal(refreshSteps('node')[0], 2);
+	const table = refreshTable(
+		['node', 'services'],
+		[
+			{ type: 'node', sources: ['pve-b'], refresh: 10 },
+			{ type: 'node', sources: ['pve-b'], refresh: 3 },
+			{ type: 'node' },
+			{ type: 'calendar', refresh: 60 }
+		],
+		'normal'
+	);
+	assert.deepEqual(table, { node: 5, services: 30, 'node@pve-b': 3 });
+	// Plus lent que son type, sans source nommée : sa clé est celle du type, et il l'emporte.
+	assert.equal(refreshTable(['weather'], [{ type: 'weather', refresh: 1800 }]).weather, 1800);
+	// Sauf si une autre carte lit les mêmes données, à son rythme par défaut.
+	assert.equal(
+		refreshTable(['weather'], [{ type: 'weather', refresh: 1800 }, { type: 'weather' }]).weather,
+		900
+	);
+	assert.equal(rhythmLabel(900), '15 min');
+});
+
+test('flux : la box se place entre Internet et le reste', () => {
+	const nodes = [
+		{ id: 'net', kind: 'internet' },
+		{ id: 'box', kind: 'router' },
+		{ id: 'vpn', kind: 'vpn' },
+		{ id: 'lxc', kind: 'guest' }
+	];
+	const links = throughBox(nodes, [
+		{ from: 'net', to: 'box', kind: 'wan', views: ['entrant'] },
+		{ from: 'net', to: 'vpn', kind: 'vpn', views: ['entrant'] },
+		{ from: 'vpn', to: 'lxc', kind: 'vpn', views: ['entrant'] }
+	]);
+	assert.deepEqual(layoutColumns(nodes, lensLinks(links, 'entrant')), [
+		['net'],
+		['box'],
+		['vpn'],
+		['lxc']
+	]);
+	// Sans ligne déclarée, rien ne change.
+	const plain = [{ from: 'net', to: 'vpn', kind: 'vpn' }];
+	assert.equal(throughBox(nodes, plain), plain);
 });

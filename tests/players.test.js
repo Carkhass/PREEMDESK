@@ -133,3 +133,28 @@ test('flux : les paquets suivent les octets, pas le sens du lien', async () => {
 	const [, early] = buildGraph(graph, { measures: { 'caddy.total': 9000 } }).links;
 	assert.equal(early.forward, undefined);
 });
+
+test('topologie : la box entre Internet et la maison, sa ligne mesurée dans les deux sens', () => {
+	const found = discoverGraph({ box: { name: 'FREEBOX', ip: '' }, gateway: '192.0.2.1' });
+	assert.deepEqual(
+		found.nodes.map((node) => [node.id, node.name, node.ip]),
+		[
+			['internet', 'INTERNET', undefined],
+			['router', 'FREEBOX', '192.0.2.1']
+		]
+	);
+	assert.deepEqual(
+		found.links.map((link) => [link.from, link.to, link.metric]),
+		[
+			['internet', 'router', 'router.down'],
+			['router', 'internet', 'router.up']
+		]
+	);
+	// Sans source de box : la passerelle seule, sans ligne.
+	const plain = discoverGraph({ gateway: '192.0.2.1' });
+	assert.deepEqual(
+		plain.nodes.map((node) => node.name),
+		['ROUTEUR']
+	);
+	assert.equal(plain.links.length, 0);
+});

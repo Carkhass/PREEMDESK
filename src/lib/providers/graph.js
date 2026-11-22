@@ -47,6 +47,7 @@ export const NODE_KINDS = [
 	'broker'
 ];
 export const LINK_KINDS = [
+	'wan',
 	'https',
 	'http',
 	'tunnel',
@@ -63,6 +64,7 @@ export const LENSES = ['acces', 'entrant', 'sortant', 'stockage', 'maison', 'tou
 
 /** @type {Record<string, string>} */
 const LENS_OF_KIND = {
+	wan: 'entrant',
 	https: 'acces',
 	http: 'acces',
 	tunnel: 'acces',
@@ -369,6 +371,7 @@ export function ipOfUrl(url) {
  *   guests?: { id: string, name: string }[],
  *   addresses?: Record<string, string>,
  *   gateway?: string,
+ *   box?: { name: string, ip: string } | null,
  *   storages?: { name: string, type: string, server: string }[],
  *   tunnel?: { name: string, services: string[] } | null,
  *   caddy?: { ip: string, upstreams: string[], container?: string } | null,
@@ -401,11 +404,36 @@ export function discoverGraph(found) {
 		const to = machine(player.ip);
 		return to ? [{ ...player, to }] : [];
 	});
-	if (found.tunnel || found.vpn || found.adguardIp || players.length) {
+	if (found.tunnel || found.vpn || found.adguardIp || players.length || found.box) {
 		nodes.push({ id: 'internet', kind: 'internet', name: 'INTERNET' });
 	}
-	if (found.gateway) {
-		nodes.push({ id: 'router', kind: 'router', name: 'ROUTEUR', ip: found.gateway });
+	// La box, quand une source la lit : entre Internet et la maison, à son nom, sa ligne mesurée dans les
+	// deux sens. Sans elle, la passerelle que Proxmox connaît.
+	const routerIp = found.gateway || found.box?.ip;
+	if (found.box || routerIp) {
+		nodes.push({
+			id: 'router',
+			kind: 'router',
+			name: found.box?.name ?? 'ROUTEUR',
+			...(routerIp ? { ip: routerIp } : {})
+		});
+	}
+	if (found.box) {
+		links.push({
+			from: 'internet',
+			to: 'router',
+			kind: 'wan',
+			label: 'ligne',
+			metric: 'router.down'
+		});
+		links.push({
+			from: 'router',
+			to: 'internet',
+			kind: 'wan',
+			label: 'ligne',
+			metric: 'router.up',
+			views: ['sortant']
+		});
 	}
 	if (found.caddy || found.adguardIp || players.length) {
 		nodes.push({ id: 'home', kind: 'clients', name: 'MAISON' });

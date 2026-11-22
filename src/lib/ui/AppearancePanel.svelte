@@ -179,6 +179,7 @@
 						['eco', 'éco']
 					]
 				},
+				{ kind: 'toggle', key: 'showRefresh', label: 'Afficher le rythme des cartes' },
 				{ kind: 'toggle', key: 'cameras', label: 'Images des caméras' }
 			]
 		},

@@ -210,6 +210,11 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   d'origine : artifact « Plateau Preemdesk ». L'en-tête se pose en haut ou en bas (`layouts.header.side`, EN-TÊTE HAUT /
   BAS en édition) : en bas, le bandeau passe en haut et l'onglet d'alerte monte du bas ; la pile d'un écran étroit le
   garde en haut.
+- **Rythme des cartes** — Fait : chacune a le sien (`refresh` de la carte, roue crantée, `src/lib/widgets/refresh.js`),
+  jamais plus vif que sa source (2 s pour l'Hyperviseur et la BOX) ; au survol de son titre, « ↻ toutes les 5 s · relevé
+  il y a 2 s », ou à côté avec `showRefresh`. `refreshRate` reste le défaut des cartes sans rythme à elles.
+- **Box dans le flux** — Fait : la détection place la box entre Internet et la maison, à son nom, avec sa ligne mesurée
+  (`wan`, `router.down` et `router.up`). Les autres box suivront par un adaptateur de la même forme (`docs/catalogue.md`).
 - **Ordre des services** — Ordre « custom » dans `services` : un crayon à côté de ce choix rend les tuiles déplaçables dans leur gestionnaire, sans passer par le mode édition ; VALIDER écrit dans le YAML (`serviceOrder`).
 - **Cartes raccourcis** — Le titre d'une carte qui lit un seul service ouvre son interface, dans un nouvel onglet (`cardLink`).
   Une carte qui réunit plusieurs services n'a pas de lien, sauf la lecture en cours, où le nom de chaque source mène à elle
@@ -438,6 +443,11 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
 - **Mode kiosque** — Fait : `?kiosk=1`, et par l'adresse de chaque écran `rotate=` (desks qui tournent), `shift=1`
   (décalage contre le marquage d'un OLED), `sleep=23-7` (veille au noir), `src/lib/kiosk.js` ; les cartes y perdent
   leurs commandes (`.cw-card-action`, ↗).
+- **Topologie // réseau** — Une seconde scène, comme la topologie, pour tous les appareils du réseau local : téléphones,
+  télés, prises, consoles, rangés par type et par point d'accès. D'abord par ce que les sources savent déjà, sans scan :
+  appareils de la box (Freebox `/lan/browser`, déjà lu par la carte BOX), clients de Pi-hole et AdGuard, baux DHCP,
+  UniFi ou OpenWrt plus tard. Un scan actif (ARP, mDNS) demanderait au conteneur des droits réseau (`NET_RAW`, réseau
+  de l'hôte) : en option seulement. À voir : nommer un appareil (son adresse MAC dans le YAML), signaler un inconnu.
 - **Docker sans Portainer** — Fait : source `docker`, par le socket ou un proxy de socket en lecture seule (`createDocker`,
   même forme que Portainer) ; tuiles déclarées par les étiquettes `preemdesk.*` des conteneurs, avec l'un ou l'autre
   (`labelledServices`, `withLabelled` : le YAML l'emporte).

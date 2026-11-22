@@ -4,7 +4,7 @@
 	import { keyframesStyle, motionKeyframes } from '#lib/fx/path-motion.js';
 	import Panel from '#lib/ui/Panel.svelte';
 	import ViewMenu from '#lib/ui/ViewMenu.svelte';
-	import { layoutColumns, lensLinks } from './layout.js';
+	import { layoutColumns, lensLinks, throughBox } from './layout.js';
 	import { linkTip, litNodes, overview } from './overview.js';
 	import { separateLabels, traceLinks } from './route.js';
 	import { getContext } from 'svelte';
@@ -33,6 +33,7 @@
 	};
 	/** @type {Record<string, { color: string, dash?: string, name: string, quiet?: boolean, thick?: boolean }>} */
 	const KINDS = {
+		wan: { color: 'var(--d4)', name: 'ligne Internet', thick: true },
 		https: { color: 'var(--acc)', name: 'requêtes' },
 		http: { color: 'var(--acc)', name: 'requêtes' },
 		tunnel: { color: 'var(--sec)', name: 'tunnel' },
@@ -84,10 +85,13 @@
 	const lenses = $derived(/** @type {string[]} */ (data?.lenses ?? []));
 	const lens = $derived(wanted && lenses.includes(wanted) ? wanted : (lenses[0] ?? 'acces'));
 	const isOverview = $derived(lens === 'tout');
+	const allLinks = $derived(
+		/** @type {any[]} */ (throughBox(data?.nodes ?? [], data?.links ?? []))
+	);
 	const view = $derived(
 		isOverview
-			? overview(data?.nodes ?? [], data?.links ?? [])
-			: { nodes: data?.nodes ?? [], links: lensLinks(data?.links ?? [], lens) }
+			? overview(data?.nodes ?? [], allLinks)
+			: { nodes: data?.nodes ?? [], links: lensLinks(allLinks, lens) }
 	);
 	const links = $derived(/** @type {any[]} */ (view.links));
 	const nodesById = $derived(new Map(view.nodes.map((/** @type {any} */ n) => [n.id, n])));

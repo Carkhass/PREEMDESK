@@ -22,6 +22,30 @@ export function lensLinks(links, lens) {
 }
 
 /**
+ * Tout ce qui va sur Internet passe par la box : quand sa ligne est déclarée (lien `wan`), les autres
+ * liens qui touchent Internet s'arrêtent à elle. Elle se place ainsi entre Internet et le reste, au
+ * lieu de pendre à côté. Chaque lien garde sa mesure ; la ligne, elle, porte le total.
+ * @template {LayoutLink & { kind?: string }} T
+ * @param {LayoutNode[]} nodes
+ * @param {T[]} links
+ * @returns {T[]}
+ */
+export function throughBox(nodes, links) {
+	const outside = new Set(nodes.filter((node) => node.kind === 'internet').map((node) => node.id));
+	const line = links.find(
+		(link) => link.kind === 'wan' && (outside.has(link.from) || outside.has(link.to))
+	);
+	if (!line) return links;
+	const box = outside.has(line.from) ? line.to : line.from;
+	return links.map((link) => {
+		if (link.kind === 'wan' || link.from === box || link.to === box) return link;
+		if (outside.has(link.from)) return { ...link, from: box };
+		if (outside.has(link.to)) return { ...link, to: box };
+		return link;
+	});
+}
+
+/**
  * Colonne de chaque nœud : le plus long chemin depuis une source. Un lien qui reviendrait en
  * arrière ne compte pas : il ferait une boucle.
  * @param {string[]} ids

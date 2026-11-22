@@ -33,6 +33,7 @@
 	import PlateauRulers from '#lib/ui/PlateauRulers.svelte';
 	import { neededCells } from '#lib/widgets/fit.js';
 	import { CARD_FIELDS } from '#lib/widgets/fields.js';
+	import { cardRefresh, refreshSteps } from '#lib/widgets/refresh.js';
 	import { GAP_REM, moveInOrder, moveTab, newDesk, toggleTab } from '#lib/widgets/edit.js';
 	import { fitSheet, resolveLayout, slotKey, visibleTypes } from '#lib/widgets/layout.js';
 	import { DEFAULT_TABS, defaultTabs } from '#lib/widgets/types.js';
@@ -109,10 +110,33 @@
 	});
 
 	/**
-	 * Rythme d'une carte, d'après son type : `node@pve-garage` suit celui de `node`.
+	 * Rythme d'une carte : le sien si elle l'a choisi, sinon celui de son type (`node@pve-garage` suit `node`).
 	 * @param {string} key
 	 */
-	const refreshOf = (key) => data.refresh[typeOfKey(key)];
+	const refreshOf = (key) => data.refresh[key] ?? data.refresh[typeOfKey(key)];
+
+	/**
+	 * Ce que la carte dit de son rythme, au survol de son titre et dans sa roue crantée.
+	 * @param {any} slot
+	 * @param {boolean} active
+	 * @returns {import('#lib/ui/panel-context.js').CardRhythm | null}
+	 */
+	function rhythmFor(slot, active) {
+		const seconds = refreshOf(slot.dataKey);
+		if (!seconds) return null;
+		return {
+			seconds,
+			own: slot.refresh,
+			fallback: cardRefresh(slot.type, null, appearance.refreshRate),
+			steps: refreshSteps(slot.type),
+			show: !!appearance.showRefresh,
+			updatedAt: () => updatedAtOf(fresh[slot.dataKey], data.widgets[slot.dataKey], loadedAt),
+			set:
+				active && data.edit.enabled && !editing
+					? (refresh) => writeCard(slot, { cardRefresh: { type: slot.type, refresh } })
+					: null
+		};
+	}
 
 	/** @param {string} key Clé de données : le type, suivi des sources de la carte si elle en choisit. */
 	async function poll(key) {
@@ -1792,7 +1816,7 @@
 	 * cette carte seule, en une écriture même s'il en touche plusieurs. Rend le refus du serveur, ou une
 	 * chaîne vide.
 	 * @param {any} slot
-	 * @param {Partial<Record<'cardCams' | 'cardEvery' | 'cardRange' | 'cardMachines' | 'cardViews' | 'cardHide' | 'cardEntities' | 'cardAlerts', Record<string, unknown>>>} edits
+	 * @param {Partial<Record<'cardCams' | 'cardEvery' | 'cardRange' | 'cardRefresh' | 'cardMachines' | 'cardViews' | 'cardHide' | 'cardEntities' | 'cardAlerts', Record<string, unknown>>>} edits
 	 */
 	async function writeCard(slot, edits) {
 		const at = {
@@ -2029,6 +2053,7 @@
 			<CardSource
 				picker={active ? pickerFor(slot) : null}
 				link={editing ? null : data.links[slot.dataKey]}
+				rhythm={rhythmFor(slot, active)}
 			>
 				<Component
 					{...widgetProps(slot.dataKey)}

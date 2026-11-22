@@ -61,13 +61,12 @@
 		{/each}
 	</div>
 	<p class="readout m-0 font-mono">
-		{#if named}
-			{named}
-		{:else}
-			{#each blocks.filter((block) => block.name) as block, b (block.name)}
-				<span class="item"><i class="t{b % TONES}"></i>{block.name} {block.items.length}</span>
-			{/each}
-		{/if}
+		{#each blocks.filter((block) => block.name) as block, b (block.name)}
+			<span class="item" class:masked={named}
+				><i class="t{b % TONES}"></i>{block.name} {block.items.length}</span
+			>
+		{/each}
+		{#if named}<span class="named">{named}</span>{/if}
 	</p>
 </div>
 
@@ -130,6 +129,19 @@
 		font-size: 0.62rem;
 		letter-spacing: 0.06em;
 		line-height: 1.3;
+	}
+	/* Le nom survolé se pose sur la légende, gardée en place : la matrice ne change pas de hauteur. Plus long,
+	   il monte sur les dernières cases plutôt que de pousser la carte. */
+	.readout {
+		position: relative;
+	}
+	.readout .masked {
+		visibility: hidden;
+	}
+	.named {
+		position: absolute;
+		inset: auto 0 0;
+		background: color-mix(in srgb, var(--color-void) 80%, transparent);
 	}
 	.item {
 		white-space: nowrap;

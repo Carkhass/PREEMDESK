@@ -6,6 +6,7 @@ import {
 	parseDataKey,
 	providerInstances,
 	providersView,
+	typeOfKey,
 	sourcesProblem
 } from '#lib/config/instances.js';
 import { readFileSync, statSync } from 'node:fs';
@@ -62,7 +63,7 @@ import {
 	wantedEntities
 } from './homeassistant.js';
 import { createFreebox } from './freebox.server.js';
-import { scaleRefresh } from '#lib/theme/appearance.js';
+import { refreshTable } from '#lib/widgets/refresh.js';
 import { groupByManager } from './managers.js';
 import { createRates } from './rates.js';
 import { createSensors } from './sensors.js';
@@ -110,32 +111,6 @@ function phrasesIn(file) {
 /** Mode léger : une image de caméra toutes les 30 s au lieu de 10 (15 à 30 Ko chacune, par caméra). */
 const LIGHT_CAMERA_FACTOR = 3;
 
-const DEFAULT_REFRESH = {
-	node: 5,
-	guests: 10,
-	flow: 10,
-	topology: 10,
-	'plex-now': 10,
-	cameras: 10,
-	services: 30,
-	notes: 30,
-	downloads: 10,
-	ups: 10,
-	// La météo change lentement, et Open-Meteo demande de ne pas l'interroger sans cesse.
-	weather: 900,
-	links: 300,
-	speed: 30,
-	home: 30,
-	router: 10,
-	alerts: 10,
-	ticker: 30,
-	storage: 60,
-	traffic: 60,
-	network: 60,
-	counters: 300,
-	calendar: 1800,
-	releases: 1800
-};
 const DEFAULT_STALLED_DAYS = 30;
 /** Les services qui peuvent tenir les cartes Nœud, Invités et Stockage. */
 const HYPERVISORS = ['proxmox', 'unraid'];
@@ -950,6 +925,8 @@ function build(config, revision, providers, named) {
 				guests: guests?.guests,
 				addresses: addresses ?? {},
 				gateway: gateway ?? '',
+				// La box, lue par sa source (Freebox à ce jour) : nommée, et sa ligne mesurée.
+				box: providers.freebox ? { name: 'FREEBOX', ip: resolve(providers.freebox.url) } : null,
 				storages: storages ?? [],
 				tunnel: tunnelRules ? { name: 'CLOUDFLARE', services: tunnelRules } : null,
 				caddy: metrics
@@ -1108,20 +1085,16 @@ function build(config, revision, providers, named) {
  */
 export function refreshIntervals(rate, light = false) {
 	const { config } = getConfig();
-	const appliedRate = rate ?? config.appearance?.refreshRate;
-	const placed = [config.layouts.desktop, ...(config.layouts.desks ?? [])].flatMap(
-		(/** @type {any} */ layout) => layout.widgets
+	const types = Object.keys(sources().sources).filter((type) => type !== 'terminal');
+	const intervals = refreshTable(
+		types,
+		configWidgets(config),
+		rate ?? config.appearance?.refreshRate
 	);
-	/** @type {Record<string, number>} */
-	const intervals = {};
-	for (const type of Object.keys(sources().sources)) {
-		if (type === 'terminal') continue;
-		const slot = placed.find((/** @type {any} */ w) => w.type === type && w.refresh);
-		const seconds = scaleRefresh(
-			slot?.refresh ?? /** @type {any} */ (DEFAULT_REFRESH)[type] ?? 60,
-			appliedRate
-		);
-		intervals[type] = light && type === 'cameras' ? seconds * LIGHT_CAMERA_FACTOR : seconds;
+	if (light) {
+		for (const key of Object.keys(intervals)) {
+			if (typeOfKey(key) === 'cameras') intervals[key] *= LIGHT_CAMERA_FACTOR;
+		}
 	}
 	return intervals;
 }
@@ -1173,7 +1146,8 @@ async function readWidget(key, offline, range) {
 	if (!source) return /** @type {any} */ (fetchMockWidgets([type], offline)[type]);
 	if (offline.has(type)) return { data: null, status: 'down', source: 'live' };
 
-	const refreshSeconds = refreshIntervals()[type] ?? 10;
+	const intervals = refreshIntervals();
+	const refreshSeconds = intervals[key] ?? intervals[type] ?? 10;
 	const ttl = (refreshSeconds * 1000) / 2;
 	const cacheKey = type === 'traffic' ? `${key}:${range}` : key;
 	// Un seul cache, celui des sources par défaut : il repart à zéro avec la config.

@@ -7,16 +7,20 @@
 	 * @type {{
 	 *   picker: import('./panel-context.js').SourcePicker | null,
 	 *   link?: { href: string, name: string } | null,
+	 *   rhythm?: import('./panel-context.js').CardRhythm | null,
 	 *   children: import('svelte').Snippet
 	 * }}
 	 */
-	let { picker, link = null, children } = $props();
+	let { picker, link = null, rhythm = null, children } = $props();
 	setContext(CARD_SOURCE, {
 		get picker() {
 			return picker;
 		},
 		get link() {
 			return link;
+		},
+		get rhythm() {
+			return rhythm;
 		}
 	});
 </script>

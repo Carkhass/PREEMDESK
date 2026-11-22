@@ -14,6 +14,20 @@ export const BARE_PANEL = Symbol('panneau sans étiquette');
 export const CARD_SOURCE = Symbol('source de la carte');
 
 /**
+ * Le rythme d'une carte, porté par le même contexte : ce que dit son titre au survol (ou à côté, avec le
+ * réglage « Afficher le rythme des cartes »), et le choix de sa roue crantée quand on peut l'écrire.
+ * @typedef {{
+ *   seconds: number,
+ *   own: number | null,
+ *   fallback: number,
+ *   steps: number[],
+ *   show: boolean,
+ *   updatedAt: () => number | null,
+ *   set: ((refresh: number | null) => Promise<string>) | null
+ * }} CardRhythm
+ */
+
+/**
  * Clé de contexte : écrire une modification du YAML depuis une carte, puis relire la page.
  * `save` rend le message d'erreur, ou `null`.
  * @typedef {{ enabled: boolean, save: (edits: Record<string, unknown>) => Promise<string | null> }} ConfigEdits
