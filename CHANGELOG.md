@@ -5,6 +5,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Licence : AGPL-3.0-or-later.
 - Un seul mot de passe admin pour les réglages et le terminal (qui le redemande à chaque déverrouillage), gardé en
   empreinte dans `.env` ; au premier lancement, `/settings` le fait créer avec un code écrit dans le journal du
   conteneur. Réglages › ADMIN le change. `PREEMDESK_PASSWORD` en clair marche toujours ;

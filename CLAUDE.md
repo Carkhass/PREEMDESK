@@ -358,8 +358,8 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
      Fait aussi : image amd64 et arm64 (le build en JavaScript tourne sans émulation, `$BUILDPLATFORM`) ; un tag
      `v0.2.0` publie `0.2.0` et `0.2` en amd64 et arm64, `latest` suit main en amd64 seul (l'émulation arm64 à chaque
      version, pas à chaque push) ; `CHANGELOG.md`. Publier une version : `npm version
-     minor` (ou `patch`), compléter le journal, `git push --follow-tags`. Reste : une licence avant d'ouvrir le dépôt
-     (privé à ce jour ; AGPL-3.0 conseillée, ou MIT).
+     minor` (ou `patch`), compléter le journal, `git push --follow-tags`. Licence : AGPL-3.0-or-later (fait, `LICENSE`,
+     texte officiel de gnu.org) ; le dépôt reste privé à ce jour.
   9. **Consommation.** Mesuré en prod le 17 nov. (`/proc/net/dev` du conteneur, 2 min, 15 sources) : 0,66 Mo/min
      reçus (22 Mo/min à l'audit), 90 Ko/min émis, 0,5 % de CPU, 47 Mo de mémoire. Fait : image de caméra trois fois
      plus espacée en mode léger (`LIGHT_CAMERA_FACTOR`) ; `.env` relu seulement s'il a changé (date et taille) ;
@@ -412,7 +412,7 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   logos pour les services, plus vite reconnaissables que des initiales : un jeu existant (Dashboard Icons, selfh.st),
   le nom de l'icône dans le YAML. Servies par Preemdesk, ou leur site ajouté à `img-src` de la CSP.
 - **P5** — Publication : i18n (FR/EN), README avec captures (dont `docs/sondes.md` et ses alternatives) et un `docker run`
-  d'une ligne, licence, image Docker publique. `CONTRIBUTING`, `SECURITY.md` avec le modèle de menace (zones, terminal),
+  d'une ligne, licence (AGPL-3.0, faite), image Docker publique. `CONTRIBUTING`, `SECURITY.md` avec le modèle de menace (zones, terminal),
   et une démo en ligne, en lecture seule, sur les données factices.
   Le guide d'utilisation part de `docs/guide.md` (brouillon tenu à jour : installation, secrets, zones, terminal, et la
   liste des **fonctions pratiques**, qui servira au README). À faire avant de publier : une passe sur tout le projet
