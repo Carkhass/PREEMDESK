@@ -4,6 +4,7 @@ import { Http, INSECURE_FIELD, OPEN_FIELD, Severity } from './common.js';
 /** @type {import('./common.js').Source} */
 export default {
 	id: 'proxmox',
+	address: 'https://192.0.2.10:8006',
 	name: 'Proxmox',
 	group: 'Infrastructure',
 	help: 'Nœud, invités, stockage et charge. Un jeton en lecture seule suffit (rôle PVEAuditor).',

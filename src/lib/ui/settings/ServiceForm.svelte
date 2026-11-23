@@ -207,7 +207,7 @@
 	{#if form.watch === 'other'}
 		{@render field('Adresse à surveiller', 'ping', {
 			required: true,
-			placeholder: 'http://192.168.1.10:8080'
+			placeholder: 'http://192.0.2.10:8080'
 		})}
 	{/if}
 

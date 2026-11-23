@@ -4,6 +4,7 @@ import { Http } from './common.js';
 /** @type {import('./common.js').Source} */
 export default {
 	id: 'sensors',
+	address: 'http://192.0.2.10:9100/metrics',
 	name: 'Sondes',
 	group: 'Infrastructure',
 	help: 'Températures, par Node Exporter.',

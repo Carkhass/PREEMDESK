@@ -3,6 +3,7 @@ import { KeyedService, urlAndKey } from './common.js';
 /** @type {import('./common.js').Source} */
 export default {
 	id: 'tautulli',
+	address: 'http://192.0.2.10:8181',
 	name: 'Tautulli',
 	group: 'Médias',
 	help: 'Flux Plex en cours et historique.',

@@ -19,6 +19,7 @@ import * as v from 'valibot';
  *   probe?: (values: Record<string, any>) => ProbeRequest,
  *   accept?: (body: string) => { ok: false, message: string } | null,
  *   machine?: string,
+ *   address?: string,
  *   cards?: string[],
  *   metrics?: string[],
  *   frame?: false,
@@ -26,7 +27,8 @@ import * as v from 'valibot';
  * }} Source
  * Une fiche : `fields` pour la page de réglages, `schema` pour le YAML, `docs` pour l'éditeur (`''` : la
  * source elle-même), `severity` par défaut de ses alertes, `probe` la requête la plus légère qui prouve
- * qu'elle répond (`accept` lit les réponses 200 qui sont des refus), `machine` si son hôte est une
+ * qu'elle répond (`accept` lit les réponses 200 qui sont des refus), `address` son adresse habituelle, port
+ * par défaut compris (l'exemple du champ Adresse, et son port en aide dessous), `machine` si son hôte est une
  * machine où se connecter, `frame: false` si son interface refuse de s'ouvrir dans la page, `cards`
  * les cartes qu'elle alimente, `metrics` les mesures qu'elle offre aux tuiles de Services, `page: false`
  * si son adresse n'est pas une page à ouvrir (le titre d'une carte ne suit alors que `href`).

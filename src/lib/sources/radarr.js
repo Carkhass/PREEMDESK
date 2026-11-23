@@ -3,6 +3,7 @@ import { KeyedService, urlAndKey } from './common.js';
 /** @type {import('./common.js').Source} */
 export default {
 	id: 'radarr',
+	address: 'http://192.0.2.10:7878',
 	name: 'Radarr',
 	group: 'Médias',
 	help: 'Films et sorties.',

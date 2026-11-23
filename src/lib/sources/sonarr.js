@@ -3,6 +3,7 @@ import { KeyedService, urlAndKey } from './common.js';
 /** @type {import('./common.js').Source} */
 export default {
 	id: 'sonarr',
+	address: 'http://192.0.2.10:8989',
 	name: 'Sonarr',
 	group: 'Médias',
 	help: 'Séries et sorties.',

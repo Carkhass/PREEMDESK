@@ -4,6 +4,7 @@ import { Http, OPEN_FIELD, Secret, Severity } from './common.js';
 /** @type {import('./common.js').Source} */
 export default {
 	id: 'myspeed',
+	address: 'http://192.0.2.10:5216',
 	name: 'MySpeed',
 	group: 'Réseau',
 	help: 'Débit Internet, testé à intervalle régulier par MySpeed : la carte Débit montre ses derniers tests.',

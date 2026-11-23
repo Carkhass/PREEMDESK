@@ -4,6 +4,7 @@ import { KeyedService, urlAndKey } from './common.js';
 /** @type {import('./common.js').Source} */
 export default {
 	id: 'jellyfin',
+	address: 'http://192.0.2.10:8096',
 	name: 'Jellyfin',
 	group: 'Médias',
 	help: "Flux en cours et derniers vus, avec ceux de Plex dans la même carte. Une clé d'API : Tableau de bord › Clés API.",

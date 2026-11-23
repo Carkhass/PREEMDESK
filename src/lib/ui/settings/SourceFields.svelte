@@ -15,6 +15,8 @@
 	let { source, stored, form = $bindable(), errors, skip = [] } = $props();
 
 	const fields = $derived(source.fields.filter((field) => !skip.includes(field.key)));
+	/** Le port habituel du service, dit sous son adresse : on l'oublie facilement. */
+	const defaultPort = $derived(source.address ? new URL(source.address).port : '');
 
 	// L'appairage d'une Freebox : la box affiche la demande, on la valide sur son écran. Le jeton reste au
 	// serveur ; le champ reçoit seulement sa référence, que l'enregistrement échange contre lui.
@@ -100,7 +102,12 @@
 					class:wrong={errors[field.key]}
 					type="text"
 					inputmode={field.kind === 'url' ? 'url' : undefined}
-					placeholder={field.kind === 'url' ? 'http://192.168.1.10:8080' : ''}
+					placeholder={field.placeholder ??
+						(field.kind !== 'url'
+							? ''
+							: field.key === 'url' && source.address
+								? source.address
+								: 'http://192.0.2.10:8080')}
 					aria-invalid={Boolean(errors[field.key])}
 					bind:value={form[field.key]}
 				/>
@@ -110,6 +117,9 @@
 				<span class="error font-mono">{errors[field.key]}</span>
 			{:else}
 				{#if field.help}<span class="hint">{field.help}</span>{/if}
+				{#if field.key === 'url' && defaultPort}
+					<span class="hint">Port par défaut : {defaultPort}</span>
+				{/if}
 				{#if source.id === 'freebox' && field.key === 'key'}
 					<span class="pair">
 						<button

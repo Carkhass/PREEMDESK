@@ -3,6 +3,7 @@ import { KeyedService, urlAndKey } from './common.js';
 /** @type {import('./common.js').Source} */
 export default {
 	id: 'overseerr',
+	address: 'http://192.0.2.10:5055',
 	name: 'Overseerr',
 	group: 'Médias',
 	help: 'Requêtes en attente.',

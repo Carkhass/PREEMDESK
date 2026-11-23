@@ -3,6 +3,7 @@ import { KeyedService, OPEN_FIELD } from './common.js';
 /** @type {import('./common.js').Source} */
 export default {
 	id: 'homeassistant',
+	address: 'http://192.0.2.10:8123',
 	name: 'Home Assistant',
 	group: 'Maison',
 	help: 'La maison en un coup d’œil : lumières allumées, ouvertures, mouvements, présences, et les entités que la carte Maison nomme.',

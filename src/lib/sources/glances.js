@@ -4,6 +4,7 @@ import { Http, INSECURE_FIELD, LOGIN_HELP, OPEN_FIELD, Secret, Severity } from '
 /** @type {import('./common.js').Source} */
 export default {
 	id: 'glances',
+	address: 'http://192.0.2.10:61208',
 	name: 'Glances',
 	group: 'Infrastructure',
 	help: 'N’importe quelle machine, Linux, Windows ou macOS : CPU, RAM, disques, réseau, températures, et ses processus (TOP). Une carte Hyperviseur, Stockage et une ligne de Ressources, avec un historique tenu par Preemdesk.',
@@ -12,8 +13,7 @@ export default {
 			key: 'url',
 			label: 'Adresse',
 			kind: 'url',
-			required: true,
-			placeholder: 'http://192.0.2.30:61208'
+			required: true
 		},
 		{
 			key: 'login',

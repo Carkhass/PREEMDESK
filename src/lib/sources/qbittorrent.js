@@ -8,6 +8,7 @@ export const MAX_DONE_COUNT = 20;
 /** @type {import('./common.js').Source} */
 export default {
 	id: 'qbittorrent',
+	address: 'http://192.0.2.10:8080',
 	name: 'qBittorrent',
 	group: 'Médias',
 	help: 'Torrents, et ceux qui sont bloqués.',

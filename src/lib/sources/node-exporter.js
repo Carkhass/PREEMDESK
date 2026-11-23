@@ -4,6 +4,7 @@ import { Http, OPEN_FIELD, Severity } from './common.js';
 /** @type {import('./common.js').Source} */
 export default {
 	id: 'node-exporter',
+	address: 'http://192.0.2.10:9100/metrics',
 	name: 'Node Exporter',
 	group: 'Infrastructure',
 	help: 'N’importe quelle machine Linux : CPU, RAM, disques, réseau et températures. Une carte Hyperviseur, Stockage et une ligne de Ressources, avec un historique tenu par Preemdesk.',
@@ -12,8 +13,7 @@ export default {
 			key: 'url',
 			label: 'Adresse des métriques',
 			kind: 'url',
-			required: true,
-			placeholder: 'http://192.0.2.30:9100/metrics'
+			required: true
 		},
 		OPEN_FIELD
 	],

@@ -1000,9 +1000,11 @@ function build(config, revision, providers, named) {
 					!plex &&
 					(providers.tautulli
 						? { id: 'tautulli', name: 'Tautulli' }
-						: providers.jellyfin
-							? { id: 'jellyfin', name: 'Jellyfin' }
-							: { id: 'emby', name: 'Emby' }),
+						: providers.plex
+							? { id: 'plex', name: 'Plex' }
+							: providers.jellyfin
+								? { id: 'jellyfin', name: 'Jellyfin' }
+								: { id: 'emby', name: 'Emby' }),
 				frigate && !detections && { id: 'frigate', name: 'Frigate' },
 				nut && !power && { id: 'nut', name: 'Onduleur (NUT)' },
 				found.home && !home && { id: 'homeassistant', name: 'Home Assistant' },
@@ -1140,7 +1142,10 @@ function build(config, revision, providers, named) {
 				cameras: cams ? { ip: resolve(providers.frigate?.url), count: cams.cams.length } : null,
 				// Les lecteurs et où ils tournent : leurs flux locaux et distants s'y rattachent.
 				players: [
-					...(plexIp ? [{ name: 'Plex', metric: 'plex', ip: plexIp }] : []),
+					// Plex : l'adresse que Tautulli connaît, sinon celle de la source Plex.
+					...(plexIp || providers.plex
+						? [{ name: 'Plex', metric: 'plex', ip: plexIp || resolve(providers.plex.url) }]
+						: []),
 					...(providers.jellyfin
 						? [{ name: 'Jellyfin', metric: 'jellyfin', ip: resolve(providers.jellyfin.url) }]
 						: []),
@@ -1205,8 +1210,8 @@ function build(config, revision, providers, named) {
 				'router.up': router?.up ?? null,
 				'media.lan': plex?.bandwidth?.lan ?? null,
 				'media.wan': plex?.bandwidth?.wan ?? null,
-				'plex.lan': plex?.bandwidthBy?.tautulli?.lan ?? null,
-				'plex.wan': plex?.bandwidthBy?.tautulli?.wan ?? null,
+				'plex.lan': (plex?.bandwidthBy?.tautulli ?? plex?.bandwidthBy?.plex)?.lan ?? null,
+				'plex.wan': (plex?.bandwidthBy?.tautulli ?? plex?.bandwidthBy?.plex)?.wan ?? null,
 				'jellyfin.lan': plex?.bandwidthBy?.jellyfin?.lan ?? null,
 				'jellyfin.wan': plex?.bandwidthBy?.jellyfin?.wan ?? null,
 				'emby.lan': plex?.bandwidthBy?.emby?.lan ?? null,

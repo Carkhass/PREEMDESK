@@ -4,6 +4,7 @@ import { Http, INSECURE_FIELD, LOGIN_HELP, OPEN_FIELD, Secret, Severity } from '
 /** @type {import('./common.js').Source} */
 export default {
 	id: 'frigate',
+	address: 'http://192.0.2.10:5000',
 	name: 'Frigate',
 	group: 'Maison',
 	help: 'Caméras et détections.',

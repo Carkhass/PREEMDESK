@@ -13,7 +13,7 @@ export default {
 			label: 'Serveur NUT',
 			kind: 'text',
 			required: true,
-			placeholder: '192.168.1.10 ou nas.lan:3493'
+			placeholder: '192.0.2.10 ou nas.lan:3493'
 		},
 		{
 			key: 'ups',

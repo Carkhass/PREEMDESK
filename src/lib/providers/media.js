@@ -1,6 +1,7 @@
 import { openAddress } from '#lib/config/instances.js';
 import { dayKey, episodeTitle } from '#lib/format.js';
 import { createJellyfin } from './jellyfin.js';
+import { createPlex } from './plex.js';
 
 const PLEX_LIST_LENGTH = 20;
 const PLEX_EXTRAS_TTL_MS = 120000;
@@ -344,6 +345,11 @@ export function createMedia(providers, json, request) {
 	const jellyfin = providers.jellyfin
 		? createJellyfin(providers.jellyfin.sourceName ?? 'jellyfin', providers.jellyfin, json, request)
 		: null;
+	// Plex lu directement, seulement sans Tautulli : les deux montreraient deux fois les mêmes flux.
+	const plex =
+		providers.plex && !tautulli
+			? createPlex(providers.plex.sourceName ?? 'plex', providers.plex, json, request)
+			: null;
 	const emby = providers.emby
 		? createJellyfin(providers.emby.sourceName ?? 'emby', providers.emby, json, request, 'emby')
 		: null;
@@ -424,6 +430,7 @@ export function createMedia(providers, json, request) {
 	});
 
 	const jellyfinHistoryOnce = slowly(async () => jellyfin?.history(PLEX_LIST_LENGTH) ?? []);
+	const plexHistoryOnce = slowly(async () => plex?.history(PLEX_LIST_LENGTH) ?? []);
 	const embyHistoryOnce = slowly(async () => emby?.history(PLEX_LIST_LENGTH) ?? []);
 
 	/** @type {{ at: number, promise: Promise<any> } | undefined} */
@@ -449,8 +456,8 @@ export function createMedia(providers, json, request) {
 	return {
 		hasCounters: Boolean(sonarr || radarr || lidarr || abs || overseerr),
 		hasCalendar: Boolean(sonarr || radarr || lidarr),
-		// Un lecteur au moins : Plex (par Tautulli), Jellyfin ou Emby.
-		hasPlex: Boolean(tautulli || jellyfin || emby),
+		// Un lecteur au moins : Plex (par Tautulli ou directement), Jellyfin ou Emby.
+		hasPlex: Boolean(tautulli || plex || jellyfin || emby),
 
 		/**
 		 * L'adresse du serveur Plex, telle que Tautulli la connaît : la détection y rattache ses flux.
@@ -540,6 +547,20 @@ export function createMedia(providers, json, request) {
 						const [current, history] = await Promise.all([activity(), historyOnce()]);
 						return { ...mapPlex(current, [], history ?? []), href: openAddress(tautulli) };
 					})(),
+				plex &&
+					(async () => {
+						const [{ streams, bandwidth }, recent] = await Promise.all([
+							plex.streams(),
+							plexHistoryOnce()
+						]);
+						return {
+							source: 'plex',
+							href: openAddress(providers.plex),
+							streams,
+							bandwidth,
+							recent: recent ?? []
+						};
+					})(),
 				jellyfin &&
 					(async () => {
 						const [{ streams, bandwidth }, recent] = await Promise.all([
@@ -604,6 +625,10 @@ export function createMedia(providers, json, request) {
 				return jellyfin && name === (providers.jellyfin.sourceName ?? 'jellyfin')
 					? jellyfin.poster(session)
 					: null;
+			}
+			if (id.startsWith('plex:')) {
+				const [, name, session] = id.split(':');
+				return plex && name === (providers.plex.sourceName ?? 'plex') ? plex.poster(session) : null;
 			}
 			if (id.startsWith('emby:')) {
 				const [, name, session] = id.split(':');
