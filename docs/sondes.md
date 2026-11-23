@@ -118,11 +118,19 @@ Lire les variables ne demande aucun identifiant, et Preemdesk n'envoie jamais de
 Preemdesk dans le pare-feu, et ne l'expose jamais sur Internet. Si Preemdesk tourne dans Docker, c'est l'adresse
 de l'hôte Docker qu'il faut autoriser.
 
+## NAS : TrueNAS, Synology, OpenMediaVault
+
+TrueNAS (25.04 et plus) et Synology (DSM 7) ont leur source : Réglages › API. Ils donnent les cartes Hyperviseur,
+Invités et Stockage, et une ligne de Ressources dont Preemdesk tient l'historique. TrueNAS se joint en https
+seulement (il révoque une clé d'API reçue en clair), par la clé d'un utilisateur en lecture seule (Read-only Admin).
+DSM n'a pas de clé : un compte dédié, sans double authentification ; il réserve l'état des volumes aux
+administrateurs. OpenMediaVault n'a pas de source à lui : c'est une Debian, un Glances ou un Node Exporter dessus
+donne la même chose.
+
 ## Autres pistes (pas encore prises en charge)
 
 | Source | Pour | Contre |
 |---|---|---|
-| **Glances** | beaucoup de mesures, interface web | plus lourd, service Python à maintenir |
 | **Home Assistant** | déjà là pour certains, sondes de la maison | tout le monde ne l'a pas, jeton à gérer |
 | **Script maison** | minimal | à maintenir soi-même |
 

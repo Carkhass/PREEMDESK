@@ -98,8 +98,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Vues de l'hyperviseur.** La roue crantée, à droite du titre de la carte, règle cette carte seule : les mesures (barres
   ou graphiques), le CPU (anneau, battement de cœur, oscilloscope ou lignes de crête), la RAM (anneau, niveau sur la
   dernière heure ou matrice), et les deux l'un sous l'autre. L'oscilloscope et les crêtes
-  montrent chaque cœur avec Node Exporter (`docs/sondes.md`) ou Unraid (vérifié sur 7.4), le total seul sinon. La
-  matrice détaille la RAM avec Node Exporter (cache du noyau) ou Unraid (vérifié sur 7.4) ; sinon, « utilisée » et
+  montrent chaque cœur avec Node Exporter (`docs/sondes.md`), Unraid (vérifié sur 7.4), Glances ou TrueNAS, le total seul
+  sinon. La matrice détaille la RAM avec Node Exporter (cache du noyau), Unraid (vérifié sur 7.4), TrueNAS (cache ZFS) ou
+  Synology ; sinon, « utilisée » et
   « libre ». Une version d'Unraid qui ne connaîtrait pas ces champs les refuse : Preemdesk le voit au premier refus et
   s'en passe, la carte reste affichée. Dans la matrice, survoler une case nomme son propriétaire : un invité, l'hôte, le
   cache du noyau ou le libre. « L'un sous l'autre » les pose chacun sur toute la largeur.
@@ -197,8 +198,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   par le bouton + (`?background=custom&wallpaper=circuit` pour en essayer un).
 - **Mode léger** (réglage « Mode léger ») : le mouvement s'arrête, pas les données ; les images des caméras
   arrivent trois fois moins souvent.
-- **Ressources :** plusieurs machines sur une carte, choisies depuis son titre ; pour Unraid, qui n'en garde pas,
-  Preemdesk tient lui-même un historique d'un an.
+- **Ressources :** plusieurs machines sur une carte, choisies depuis son titre ; pour Unraid, TrueNAS, Synology, Node
+  Exporter et Glances, qui n'en gardent pas, Preemdesk tient lui-même un historique d'un an.
 - **Notes en Markdown**, éditées dans la carte, dans un dossier à soi (un coffre Obsidian, par exemple : `notes.dir`).
 - **Ordre des services à la main :** le crayon, à côté de l'ordre « custom » de la carte Services.
 - **Topologie lisible.** Les liens sont des pistes de circuit imprimé, routées autour des blocs. Survoler un

@@ -37,6 +37,12 @@ const WIDGETS = {
 	emby: { kind: 'emby', values: urlKey },
 	homeassistant: { kind: 'homeassistant', values: urlKey },
 	unraid: { kind: 'unraid', values: urlKey },
+	truenas: {
+		kind: 'truenas',
+		values: urlKey,
+		check: (widget) => (text(widget.key) ? '' : "clé d'API à créer, source à ajouter depuis API")
+	},
+	diskstation: { kind: 'synology', values: urlLogin },
 	portainer: { kind: 'portainer', values: urlKey },
 	pihole: {
 		kind: 'pihole',

@@ -5,6 +5,9 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Sources TrueNAS (25.04 et plus, par son API JSON-RPC sur WebSocket) et Synology DSM 7 : cartes Hyperviseur,
+  Invités et Stockage, ligne de Ressources avec historique, alerte critique d'un pool ou d'un volume en défaut.
+  Écrites sans machine pour les essayer : retours bienvenus.
 - Alerte de température du processeur : elle attend que la chaleur tienne (85 °C pendant 2 min) et ne se rétablit
   que sous 75 °C, réglables (`alerts.cpuTemp`, `cpuTempMinutes`, `cpuTempClear`) ; la carte Hyperviseur montre la
   moyenne sur 5 min de chaque température.

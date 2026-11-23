@@ -8,6 +8,8 @@ import * as frigate from './frigate.server.js';
 import * as glances from './glances.server.js';
 import * as nut from './nut.server.js';
 import * as pihole from './pihole.server.js';
+import * as truenas from './truenas.server.js';
+import * as synology from './synology.server.js';
 import { probeFor } from './downloader.server.js';
 
 /**
@@ -23,6 +25,8 @@ export const SERVER_PARTS = {
 	glances,
 	nut,
 	pihole,
+	truenas,
+	synology,
 	transmission: { probe: probeFor('transmission') },
 	deluge: { probe: probeFor('deluge') },
 	sabnzbd: { probe: probeFor('sabnzbd') },

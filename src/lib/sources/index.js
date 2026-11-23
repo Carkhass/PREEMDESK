@@ -38,6 +38,8 @@ import speedtestTracker from './speedtest-tracker.js';
 import myspeed from './myspeed.js';
 import nodeExporter from './node-exporter.js';
 import glances from './glances.js';
+import truenas from './truenas.js';
+import synology from './synology.js';
 
 /** @type {import('./common.js').Source[]} */
 export const SOURCES = [
@@ -45,6 +47,8 @@ export const SOURCES = [
 	unraid,
 	nodeExporter,
 	glances,
+	truenas,
+	synology,
 	portainer,
 	docker,
 	wud,

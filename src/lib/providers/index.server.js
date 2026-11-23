@@ -60,6 +60,9 @@ import {
 import { createUnraid } from './unraid.js';
 import { createNodeExporter } from './node-exporter.js';
 import { createGlances } from './glances.js';
+import { createTrueNAS } from './truenas.js';
+import { truenasLink } from './truenas-rpc.server.js';
+import { createSynology } from './synology.js';
 import { createSeerr } from './seerr.js';
 import { createUpdates } from './updates.js';
 import { heatRule, judgeHeat } from './heat.js';
@@ -130,12 +133,14 @@ const LIGHT_CAMERA_FACTOR = 3;
 
 const DEFAULT_STALLED_DAYS = 30;
 /** Les services qui peuvent tenir les cartes Nœud, Invités et Stockage. */
-const HYPERVISORS = ['proxmox', 'unraid', 'node-exporter', 'glances'];
+const HYPERVISORS = ['proxmox', 'unraid', 'node-exporter', 'glances', 'truenas', 'synology'];
 /** Les machines dont Preemdesk tient lui-même l'historique de Ressources, et leur nom sur la carte. */
 const RECORDED = /** @type {const} */ ({
 	unraid: 'Unraid',
 	'node-exporter': 'Linux',
-	glances: 'Glances'
+	glances: 'Glances',
+	truenas: 'TrueNAS',
+	synology: 'Synology'
 });
 /** @param {string} kind @returns {kind is keyof typeof RECORDED} */
 const isRecorded = (kind) => kind in RECORDED;
@@ -143,7 +148,9 @@ const isRecorded = (kind) => kind in RECORDED;
 const MEASURES_OF = {
 	unraid: undefined,
 	'node-exporter': ['cpu', 'ram', 'io'],
-	glances: ['cpu', 'ram', 'io']
+	glances: ['cpu', 'ram', 'io'],
+	truenas: undefined,
+	synology: undefined
 };
 const SHARED_TTL_MS = 15000;
 const COUNTERS_TTL_MS = 120000;
@@ -215,6 +222,8 @@ function hostedServices(groups, resolve = (url) => ipOfUrl(/** @type {any} */ (u
  *   unraid: ReturnType<typeof createUnraid> | null,
  *   'node-exporter': ReturnType<typeof createNodeExporter> | null,
  *   glances: ReturnType<typeof createGlances> | null,
+ *   truenas: ReturnType<typeof createTrueNAS> | null,
+ *   synology: ReturnType<typeof createSynology> | null,
  *   cache: Map<string, import('./widget-cache.js').CacheEntry>,
  *   instances: import('#lib/config/instances.js').Instance[],
  *   views: Map<string, Omit<Sources, 'instances' | 'views' | 'key'>>,
@@ -321,7 +330,9 @@ function sourcesFor(names) {
  *   proxmox?: { name: string, client: ReturnType<typeof createProxmox> },
  *   unraid?: { name: string, client: ReturnType<typeof createUnraid> },
  *   'node-exporter'?: { name: string, client: ReturnType<typeof createNodeExporter> },
- *   glances?: { name: string, client: ReturnType<typeof createGlances> }
+ *   glances?: { name: string, client: ReturnType<typeof createGlances> },
+ *   truenas?: { name: string, client: ReturnType<typeof createTrueNAS> },
+ *   synology?: { name: string, client: ReturnType<typeof createSynology> }
  * }} TrafficOwn
  * Les sources d'une vue que la carte Ressources lit d'abord, leurs clients déjà construits, et sa
  * première machine.
@@ -330,7 +341,7 @@ function sourcesFor(names) {
 /**
  * Le client d'une source par son nom, s'il est de ce service : celui de la vue en cours quand c'est la
  * sienne, sinon celui de sa propre vue.
- * @template {'proxmox' | 'unraid' | 'node-exporter' | 'glances'} K
+ * @template {'proxmox' | 'unraid' | 'node-exporter' | 'glances' | 'truenas' | 'synology'} K
  * @param {K} kind
  * @param {string} name
  * @param {TrafficOwn} own
@@ -674,9 +685,13 @@ function build(config, revision, providers, named) {
 		? createNodeExporter(providers['node-exporter'], request)
 		: null;
 	const glances = providers.glances ? createGlances(providers.glances, json) : null;
+	const truenas = providers.truenas
+		? createTrueNAS(providers.truenas, truenasLink(providers.truenas))
+		: null;
+	const synology = providers.synology ? createSynology(providers.synology, json) : null;
 	// La carte Ressources : Proxmox garde son historique, Preemdesk tient celui d'Unraid, de Node Exporter et
 	// de Glances.
-	if (proxmox || unraid || linux || glances) {
+	if (proxmox || unraid || linux || glances || truenas || synology) {
 		/** @type {TrafficOwn} */
 		const own = {
 			main: '',
@@ -692,10 +707,23 @@ function build(config, revision, providers, named) {
 			}),
 			...(glances && {
 				glances: { name: providers.glances.sourceName ?? 'glances', client: glances }
+			}),
+			...(truenas && {
+				truenas: { name: providers.truenas.sourceName ?? 'truenas', client: truenas }
+			}),
+			...(synology && {
+				synology: { name: providers.synology.sourceName ?? 'synology', client: synology }
 			})
 		};
 		// Sa première machine : celle que la carte nomme seule, sinon le nœud Proxmox, sinon la première relevée.
-		const kinds = /** @type {const} */ (['proxmox', 'unraid', 'node-exporter', 'glances']);
+		const kinds = /** @type {const} */ ([
+			'proxmox',
+			'unraid',
+			'node-exporter',
+			'glances',
+			'truenas',
+			'synology'
+		]);
 		const first =
 			(!named.has('proxmox') &&
 				kinds.find((kind) => kind !== 'proxmox' && named.has(kind) && own[kind])) ||
@@ -722,6 +750,18 @@ function build(config, revision, providers, named) {
 		const name = providers.glances.sourceName ?? 'glances';
 		found.node = withSource(glances.node, name);
 		found.storage = withSource(glances.storage, name);
+	}
+	if (truenas && hypervisor === 'truenas') {
+		const name = providers.truenas.sourceName ?? 'truenas';
+		found.node = withSource(truenas.node, name);
+		found.guests = withSource(truenas.guests, name);
+		found.storage = withSource(truenas.storage, name);
+	}
+	if (synology && hypervisor === 'synology') {
+		const name = providers.synology.sourceName ?? 'synology';
+		found.node = withSource(synology.node, name);
+		found.guests = withSource(synology.guests, name);
+		found.storage = withSource(synology.storage, name);
 	}
 
 	const media = createMedia(providers, json, request);
@@ -958,6 +998,8 @@ function build(config, revision, providers, named) {
 			// Unraid ne garde pas d'historique des températures : ce relevé le tient à jour pendant qu'aucune
 			// page n'est ouverte, comme les sondes de Proxmox.
 			optional(unraid?.node),
+			optional(truenas?.node),
+			optional(synology?.node),
 			// L'heure de charge et de batterie de l'onduleur, elle aussi tenue sans page ouverte.
 			optional(nut)
 		]);
@@ -976,6 +1018,8 @@ function build(config, revision, providers, named) {
 		proxmox ||
 		unraid ||
 		linux ||
+		truenas ||
+		synology ||
 		ping ||
 		network ||
 		torrents ||
@@ -1006,7 +1050,9 @@ function build(config, revision, providers, named) {
 				home,
 				router,
 				machine,
-				glancesStorage
+				glancesStorage,
+				pools,
+				synologyStorage
 			] = await Promise.all([
 				optional(ping),
 				optional(proxmox?.storage),
@@ -1022,13 +1068,17 @@ function build(config, revision, providers, named) {
 				optional(found.home),
 				optional(found.router),
 				optional(linux?.storage),
-				optional(glances?.storage)
+				optional(glances?.storage),
+				optional(truenas?.storage),
+				optional(synology?.storage)
 			]);
 			const down = [
 				proxmox && !node && { id: 'proxmox', name: 'Proxmox' },
 				unraid && !nas && { id: 'unraid', name: 'Unraid' },
 				linux && !machine && { id: 'node-exporter', name: 'Node Exporter' },
 				glances && !glancesStorage && { id: 'glances', name: 'Glances' },
+				truenas && !pools && { id: 'truenas', name: 'TrueNAS' },
+				synology && !synologyStorage && { id: 'synology', name: 'Synology' },
 				torrents && !summary && { id: 'qbittorrent', name: 'qBittorrent' },
 				containers &&
 					!docker && { id: dockerManager, name: providers.portainer ? 'Portainer' : 'Docker' },
@@ -1066,6 +1116,14 @@ function build(config, revision, providers, named) {
 								...(glancesStorage?.volumes ?? []).map((/** @type {any} */ volume) => ({
 									...volume,
 									name: `${providers.glances.sourceName ?? 'glances'} ${volume.name}`
+								})),
+								...(pools?.volumes ?? []).map((/** @type {any} */ volume) => ({
+									...volume,
+									name: `${providers.truenas.sourceName ?? 'truenas'} ${volume.name}`
+								})),
+								...(synologyStorage?.volumes ?? []).map((/** @type {any} */ volume) => ({
+									...volume,
+									name: `${providers.synology.sourceName ?? 'synology'} ${volume.name}`
 								}))
 							],
 							// La température du processeur, jugée sur la durée et avec hystérésis (`heat.js`).
@@ -1348,6 +1406,8 @@ function build(config, revision, providers, named) {
 		unraid,
 		'node-exporter': linux,
 		glances,
+		truenas,
+		synology,
 		cache: new Map()
 	};
 }

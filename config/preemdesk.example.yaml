@@ -110,6 +110,10 @@ providers:
   # node-exporter: { url: http://192.0.2.50:9100/metrics }
   # Ou Glances (Linux, Windows, macOS), avec la liste des processus (TOP ▸ sur sa carte Hyperviseur) :
   # glances: { url: http://192.0.2.60:61208 }
+  # TrueNAS 25.04 et plus, en https (une clé reçue en clair est révoquée) : clé d'un utilisateur en lecture seule.
+  # truenas: { url: https://192.0.2.70, key: "${TRUENAS_KEY}", insecure: true }
+  # Synology DSM 7 : un compte dédié sans double authentification (administrateur pour l'état des volumes).
+  # synology: { url: https://192.0.2.80:5001, login: "${SYNOLOGY_LOGIN}", insecure: true }
   tautulli: { url: http://192.168.1.20:8181, key: "${TAUTULLI_KEY}" }
   # Sans Tautulli, Plex directement (jeton X-Plex-Token) ; avec Tautulli, c'est lui qui sert la carte :
   # plex: { url: http://plex:32400, key: "${PLEX_TOKEN}" }
