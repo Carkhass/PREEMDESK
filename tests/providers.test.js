@@ -46,7 +46,8 @@ import {
 	createFrigate,
 	eventLabel,
 	mapCameras,
-	pickStream
+	pickStream,
+	EVENT_ID
 } from '#lib/providers/frigate.js';
 import { jsonClient, splitLogin } from '#lib/providers/json.js';
 import {
@@ -2710,4 +2711,24 @@ test('Frigate : le flux go2rtc de la vignette (sous-flux) et de la lightbox (pri
 	// Sans sous-flux, la vignette prend le principal ; sans go2rtc pour elle, rien.
 	assert.equal(pickStream('jardin', {}, streams, 'sub'), 'jardin');
 	assert.equal(pickStream('garage', {}, streams, 'main'), null);
+});
+
+test('Frigate : les détections de la lightbox, avec leur instantané et leur clip', () => {
+	const events = [
+		{
+			id: '1.5-ab',
+			camera: 'porte',
+			label: 'person',
+			start_time: 100,
+			has_snapshot: true,
+			has_clip: false
+		},
+		{ id: '../x', camera: 'jardin', label: 'cat', start_time: 90 }
+	];
+	const { cams } = mapCameras(['porte'], events, { now: 120 });
+	assert.deepEqual(cams[0].events, [
+		{ id: '1.5-ab', label: 'person', at: 100000, snapshot: true, clip: false }
+	]);
+	assert.equal(EVENT_ID.test('1795385511.350056-1hvwqe'), true);
+	assert.equal(EVENT_ID.test('../etc/passwd'), false);
 });

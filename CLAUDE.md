@@ -430,7 +430,9 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
 - **un "TOP"** pour voir les processus d'un hyperviseur/lxc/vm ?
 - **Caméras en grand** — Fait : un clic sur une caméra l'agrandit en lightbox (View Transitions), flux principal de go2rtc
   en direct, ses dernières détections, OUVRIR FRIGATE ; le vrai direct (go2rtc en MSE, relayé) aussi dans les vignettes,
-  14 à 16 images/s au lieu de 3 (vérifié sur Frigate 0.18). Reste : la chronologie et les enregistrements
+  14 à 16 images/s au lieu de 3 (vérifié sur Frigate 0.18). Détections cliquables (miniature, instantané, clip relayés
+  par `/api/cameras/<id>/events/<event>/<kind>`) ; PTZ en option (`ptz: true` sur la source : croix et positions,
+  ordres par le WebSocket `/ws` de Frigate, `frigate-ptz.server.js`, réseau local, `PREEMDESK_READONLY`). Reste : la chronologie et les enregistrements
   (`recordings/summary`, `review`, `vod`), le son, et l'adresse directe d'une caméra dans l'interface de Frigate.
 - **Assistant IA** — Sollicité depuis un champ comme `jack in` ou un widget dédié, et déclenché par certaines alertes. En lecture
   seule par défaut : il lit, à la demande, les journaux du seul service en cause (Portainer, ou SSH), et propose la marche

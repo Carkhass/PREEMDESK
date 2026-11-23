@@ -1,3 +1,5 @@
+import { PTZ_MOVES } from './frigate.js';
+import { sendPtz } from './frigate-ptz.server.js';
 import { muteAlerts } from './mute.js';
 import { maintainAlerts } from '#lib/history/uptime.js';
 import { currentMutes } from './mute.server.js';
@@ -1424,6 +1426,46 @@ export function cameraImage(id, height) {
  */
 export function cameraLiveUrl(id, height) {
 	return sources().frigate?.liveUrl(id, height) ?? Promise.resolve(null);
+}
+
+/**
+ * Une détection d'une caméra : miniature ou instantané (des octets), ou l'adresse de son clip.
+ * @param {string} camera
+ * @param {string} id
+ * @param {'thumbnail' | 'snapshot' | 'clip'} kind
+ */
+export function cameraEventMedia(camera, id, kind) {
+	return sources().frigate?.eventMedia(camera, id, kind) ?? Promise.resolve(null);
+}
+
+/** Le PTZ est-il permis ? La coche « Piloter les caméras » de la source Frigate. */
+export const ptzEnabled = () => getConfig().config.providers?.frigate?.ptz === true;
+
+/**
+ * Le PTZ d'une caméra, s'il est permis et qu'elle en a.
+ * @param {string} camera
+ */
+export async function cameraPtzInfo(camera) {
+	if (!ptzEnabled()) return null;
+	return (await sources().frigate?.ptzInfo(camera)) ?? null;
+}
+
+/**
+ * Envoie un ordre de PTZ à Frigate : un mouvement, STOP, ou une position enregistrée de cette caméra.
+ * @param {string} camera
+ * @param {string} command
+ * @returns {Promise<boolean>} Faux si l'ordre n'est pas permis.
+ */
+export async function cameraPtz(camera, command) {
+	const info = await cameraPtzInfo(camera);
+	const frigate = sources().frigate;
+	if (!info || !frigate) return false;
+	const allowed =
+		PTZ_MOVES.includes(/** @type {any} */ (command)) ||
+		(command.startsWith('preset_') && info.presets.includes(command.slice('preset_'.length)));
+	if (!allowed) return false;
+	await sendPtz(await frigate.socketTarget(), camera, command);
+	return true;
 }
 
 /**

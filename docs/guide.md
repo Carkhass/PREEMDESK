@@ -179,7 +179,11 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   Frigate (section `go2rtc.streams`), LIVE est le vrai flux de la caméra, à sa cadence ; nommer un sous-flux
   `<caméra>_sub` le réserve aux vignettes. Sans go2rtc, le MJPEG de Frigate, plus saccadé.
 - **Caméra en grand :** un clic sur une caméra l'agrandit, avec son flux principal en direct, ses dernières détections et
-  OUVRIR FRIGATE. Échap ou un clic à côté la referme.
+  OUVRIR FRIGATE. Échap ou un clic à côté la referme. Un clic sur une détection montre son instantané en grand ;
+  ▶ CLIP rejoue la séquence, ← DIRECT revient au direct.
+- **Piloter une caméra (PTZ) :** cocher « Piloter les caméras » dans la fiche Frigate (Réglages › API). Une caméra qui a le
+  PTZ dans Frigate (ONVIF) montre alors une croix dans sa lightbox (garder appuyé tourne, lâcher arrête) et ses positions
+  enregistrées en boutons. Du réseau local seulement ; sur le port 8971, le compte Frigate doit avoir le droit de piloter.
 - **Frigate protégé par un mot de passe :** sa source accepte des identifiants (`utilisateur!motdepasse`, rôle viewer
   de préférence) pour son port authentifié, 8971, et « certificat auto-signé » s'il le faut ; Preemdesk ouvre une
   session et la rouvre quand elle expire. Sans identifiants, le port interne 5000 reste lu sans connexion.

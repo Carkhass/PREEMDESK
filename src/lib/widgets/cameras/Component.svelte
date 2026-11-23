@@ -121,6 +121,60 @@
 
 	/** La caméra agrandie, dans une fenêtre au-dessus de la page. @type {any} */
 	let opened = $state(null);
+	/** La détection regardée à la place du direct, et si son clip joue. @type {any} */
+	let picked = $state(null);
+	let playing = $state(false);
+	/** Le PTZ de la caméra ouverte, quand la source le permet et qu'elle en a. @type {{ features: string[], presets: string[] } | null} */
+	let ptz = $state(null);
+	let ptzProblem = $state('');
+	/** La dernière caméra demandée : une réponse en retard pour une autre est ignorée. */
+	let ptzCamera = '';
+	/** @param {string} id */
+	const eventMedia = (id, /** @type {string} */ kind) =>
+		`/api/cameras/${encodeURIComponent(opened?.id ?? '')}/events/${encodeURIComponent(id)}/${kind}`;
+	/** @param {string} camera */
+	async function loadPtz(camera) {
+		ptz = null;
+		ptzProblem = '';
+		ptzCamera = camera;
+		const response = await fetch(`/api/cameras/${encodeURIComponent(camera)}/ptz`).catch(
+			() => null
+		);
+		const body = await response?.json().catch(() => null);
+		if (ptzCamera === camera) ptz = body?.ptz ?? null;
+	}
+	/** @param {string} command */
+	async function sendPtz(command) {
+		if (!opened) return;
+		const response = await fetch(`/api/cameras/${encodeURIComponent(opened.id)}/ptz`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ command })
+		}).catch(() => null);
+		ptzProblem = response?.ok
+			? ''
+			: response?.status === 403
+				? 'commande refusée'
+				: 'Frigate ne répond pas';
+	}
+	/** Garder appuyé tourne la caméra, lâcher l'arrête. @param {string} move */
+	const hold = (move) => ({
+		onpointerdown: (/** @type {PointerEvent} */ event) => {
+			/** @type {HTMLElement} */ (event.currentTarget).setPointerCapture(event.pointerId);
+			sendPtz(move);
+		},
+		onpointerup: () => sendPtz('STOP'),
+		onpointercancel: () => sendPtz('STOP'),
+		onkeydown: (/** @type {KeyboardEvent} */ event) => {
+			if ((event.key === 'Enter' || event.key === ' ') && !event.repeat) {
+				event.preventDefault();
+				sendPtz(move);
+			}
+		},
+		onkeyup: (/** @type {KeyboardEvent} */ event) => {
+			if (event.key === 'Enter' || event.key === ' ') sendPtz('STOP');
+		}
+	});
 	/** @type {HTMLDialogElement | undefined} */
 	let dialog = $state();
 	/** Le passage de la vignette à la lightbox, et retour, sauf si rien ne doit bouger. */
@@ -134,6 +188,9 @@
 	 * @param {HTMLElement} tile
 	 */
 	async function openCam(cam, tile) {
+		picked = null;
+		playing = false;
+		loadPtz(cam.id);
 		const show = async () => {
 			tile.style.viewTransitionName = '';
 			opened = cam;
@@ -274,7 +331,11 @@
 					{#if cam.id && !cam.hidden && gridHeight}
 						{#if live && mseReady && !noMse[cam.id] && opened?.id !== cam.id}
 							<!-- Le sous-flux de go2rtc : la vraie cadence de la caméra, à la taille d'une vignette. -->
-							<video class="shot" {@attach mse(cam.id, 'sub')} aria-label="Direct de {cam.name}"
+							<video
+								class="shot"
+								{@attach mse(cam.id, 'sub')}
+								poster="/api/cameras/{encodeURIComponent(cam.id)}?t={shot}&h={imageHeight}"
+								aria-label="Direct de {cam.name}"
 							></video>
 						{:else}
 							<img
@@ -333,8 +394,22 @@
 				<button type="button" class="close" aria-label="Fermer" onclick={closeCam}>✕</button>
 			</header>
 			<div class="stage">
-				{#if mseReady && !noMse[opened.id]}
-					<video class="big" {@attach mse(opened.id, 'main')} aria-label="Direct de {opened.name}"
+				{#if picked && playing}
+					<!-- svelte-ignore a11y_media_has_caption -->
+					<video class="big" src={eventMedia(picked.id, 'clip')} controls autoplay></video>
+				{:else if picked}
+					<img
+						class="big"
+						src={eventMedia(picked.id, picked.snapshot ? 'snapshot' : 'thumbnail')}
+						alt="{picked.label}, {clock(picked.at)}"
+					/>
+				{:else if mseReady && !noMse[opened.id]}
+					<!-- Sa dernière image tout de suite : le direct n'arrive qu'à la prochaine image clé (quelques secondes). -->
+					<video
+						class="big"
+						{@attach mse(opened.id, 'main')}
+						poster="/api/cameras/{encodeURIComponent(opened.id)}?t={data?.updated}&h=720"
+						aria-label="Direct de {opened.name}"
 					></video>
 				{:else}
 					<img
@@ -343,18 +418,63 @@
 						alt="Direct de {opened.name}"
 					/>
 				{/if}
+				{#if picked}
+					<div class="over">
+						<button type="button" class="cmd" onclick={() => ((picked = null), (playing = false))}
+							>← DIRECT</button
+						>
+						{#if picked.clip && !playing}
+							<button type="button" class="cmd" onclick={() => (playing = true)}>▶ CLIP</button>
+						{/if}
+					</div>
+				{:else if ptz?.features.includes('pt')}
+					<!-- Garder appuyé tourne la caméra ; lâcher l'arrête. -->
+					<div class="pad" role="group" aria-label="Orienter la caméra">
+						<button type="button" class="up" aria-label="Haut" {...hold('MOVE_UP')}>▲</button>
+						<button type="button" class="left" aria-label="Gauche" {...hold('MOVE_LEFT')}>◀</button>
+						<button type="button" class="right" aria-label="Droite" {...hold('MOVE_RIGHT')}
+							>▶</button
+						>
+						<button type="button" class="down" aria-label="Bas" {...hold('MOVE_DOWN')}>▼</button>
+					</div>
+				{/if}
 			</div>
 			<aside class="side">
 				<p class="label">DERNIÈRES DÉTECTIONS</p>
 				{#if opened.events?.length}
 					<ul class="events">
-						{#each opened.events as event (event.at)}
-							<li><span class="text-label">{clock(event.at)}</span> {event.label}</li>
+						{#each opened.events as event (event.id ?? event.at)}
+							<li>
+								<button
+									type="button"
+									class="event"
+									aria-pressed={picked?.id === event.id}
+									onclick={() => ((picked = event), (playing = false))}
+								>
+									{#if event.id}
+										<img src={eventMedia(event.id, 'thumbnail')} alt="" loading="lazy" />
+									{/if}
+									<span><span class="text-label">{clock(event.at)}</span> {event.label}</span>
+								</button>
+							</li>
 						{/each}
 					</ul>
 				{:else}
 					<p class="text-label">Aucune détection récente.</p>
 				{/if}
+				{#if ptz?.presets.length}
+					<p class="label">POSITIONS</p>
+					<div class="presets">
+						{#each ptz.presets as preset (preset)}
+							<button
+								type="button"
+								class="cmd"
+								onclick={() => ((picked = null), sendPtz(`preset_${preset}`))}>{preset}</button
+							>
+						{/each}
+					</div>
+				{/if}
+				{#if ptzProblem}<p class="problem" role="alert">{ptzProblem}</p>{/if}
 				{#if data?.href}
 					<a class="open" href={data.href} target="_blank" rel="noopener noreferrer"
 						>OUVRIR FRIGATE ↗</a
@@ -367,7 +487,9 @@
 
 <style>
 	/* La lightbox : la caméra au centre, ses détections à côté (dessous sur un écran étroit). */
+	/* `margin: auto` : la remise à zéro de Tailwind retire celle du navigateur, qui centre la fenêtre. */
 	.lightbox {
+		margin: auto;
 		width: min(96vw, 90rem);
 		max-width: none;
 		max-height: 94vh;
@@ -451,6 +573,95 @@
 	}
 	.side p {
 		margin: 0;
+	}
+	/* Une détection : sa miniature, son heure et ce qui a été vu ; la regardée est soulignée. */
+	.event {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		width: 100%;
+		min-height: var(--hit);
+		padding: 0.2rem;
+		border: 1px solid transparent;
+		background: none;
+		color: var(--color-bright);
+		text-align: left;
+		cursor: pointer;
+	}
+	.event:hover,
+	.event[aria-pressed='true'] {
+		border-color: color-mix(in srgb, var(--sec) 60%, transparent);
+		background: color-mix(in srgb, var(--sec) 10%, transparent);
+	}
+	.event img {
+		flex: none;
+		width: 4.2rem;
+		height: 2.6rem;
+		object-fit: cover;
+		background: #111;
+	}
+	.cmd {
+		min-height: var(--hit);
+		padding: 0 0.7rem;
+		border: 0;
+		background: rgb(0 0 0 / 0.7);
+		color: var(--color-bright);
+		font-size: 0.72rem;
+		letter-spacing: 0.1em;
+		cursor: pointer;
+	}
+	.cmd:hover {
+		background: color-mix(in srgb, var(--sec) 30%, #000);
+	}
+	.over {
+		position: absolute;
+		top: 0.5rem;
+		left: 0.5rem;
+		display: flex;
+		gap: 0.4rem;
+	}
+	.presets {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.3rem;
+	}
+	.presets .cmd {
+		background: rgb(255 255 255 / 0.1);
+	}
+	/* La croix, en bas à droite de l'image : trois rangées, le bouton du milieu vide. */
+	.pad {
+		position: absolute;
+		right: 0.8rem;
+		bottom: 0.8rem;
+		display: grid;
+		grid-template: repeat(3, var(--hit)) / repeat(3, var(--hit));
+	}
+	.pad button {
+		border: 0;
+		background: rgb(0 0 0 / 0.6);
+		color: var(--sec);
+		cursor: pointer;
+		touch-action: none;
+		user-select: none;
+	}
+	.pad button:active {
+		background: color-mix(in srgb, var(--sec) 40%, #000);
+		color: #000;
+	}
+	.pad .up {
+		grid-area: 1 / 2;
+	}
+	.pad .left {
+		grid-area: 2 / 1;
+	}
+	.pad .right {
+		grid-area: 2 / 3;
+	}
+	.pad .down {
+		grid-area: 3 / 2;
+	}
+	.problem {
+		color: var(--color-red);
 	}
 	.open {
 		display: inline-flex;

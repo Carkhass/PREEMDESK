@@ -7,6 +7,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 - Caméras : le vrai direct par go2rtc (14 à 16 images/s au lieu de 3), relayé par Preemdesk ; un clic agrandit une
   caméra en lightbox, flux principal, dernières détections et lien vers Frigate. Sans go2rtc, le MJPEG comme avant.
+  Les détections y sont cliquables (instantané, clip) ; « Piloter les caméras » dans la fiche Frigate ajoute une croix
+  PTZ et les positions enregistrées.
 - Carte Débit : bloc INTERFACES, le trafic des interfaces cochées (Node Exporter, nœud Proxmox, Freebox), avec
   son historique.
 - Source Node Exporter : toute machine Linux devient une carte Hyperviseur, une carte Stockage et une ligne de

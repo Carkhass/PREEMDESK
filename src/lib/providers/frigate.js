@@ -4,6 +4,20 @@ import { splitLogin, unreachable } from './json.js';
 const RECENT_SECONDS = 30;
 /** Les détections d'une caméra que montre la lightbox. */
 const RECENT_EVENTS = 6;
+/** L'identifiant d'une détection de Frigate (`1795385511.350056-1hvwqe`) : rien d'autre ne part vers lui. */
+export const EVENT_ID = /^[\w.-]{1,64}$/;
+/** Ce qu'on demande d'une détection. */
+export const EVENT_MEDIA = /** @type {const} */ (['thumbnail', 'snapshot', 'clip']);
+/** Les ordres de PTZ que Preemdesk envoie à Frigate ; une position enregistrée passe par `preset_<nom>`. */
+export const PTZ_MOVES = /** @type {const} */ ([
+	'MOVE_UP',
+	'MOVE_DOWN',
+	'MOVE_LEFT',
+	'MOVE_RIGHT',
+	'ZOOM_IN',
+	'ZOOM_OUT',
+	'STOP'
+]);
 
 /**
  * Le flux go2rtc d'une caméra pour une qualité : `main` le flux de son direct dans Frigate (`live.streams`),
@@ -60,7 +74,13 @@ export function mapCameras(names, events, { only, now = Date.now() / 1000 } = {}
 				events: events
 					.filter((event) => event.camera === name)
 					.slice(0, RECENT_EVENTS)
-					.map((event) => ({ label: eventLabel(event), at: event.start_time * 1000 })),
+					.map((event) => ({
+						id: String(event.id),
+						label: eventLabel(event),
+						at: event.start_time * 1000,
+						snapshot: event.has_snapshot === true,
+						clip: event.has_clip === true
+					})),
 				// Une détection toute fraîche : la carte qui montre cette caméra s'anime, pas les autres.
 				recent: Boolean(last && now - last.start_time <= RECENT_SECONDS)
 			};
@@ -197,6 +217,53 @@ export function createFrigate({ url, login, insecure = false }, request) {
 				{ binary: true, timeoutMs: 5000 }
 			);
 			return status === 200 ? (buffer ?? null) : null;
+		},
+		/**
+		 * Une détection d'une caméra : sa miniature ou son instantané (des octets), ou l'adresse de son clip, que
+		 * notre serveur relaie. `null` si la détection n'est pas de cette caméra.
+		 * @param {string} camera
+		 * @param {string} id
+		 * @param {(typeof EVENT_MEDIA)[number]} kind
+		 */
+		async eventMedia(camera, id, kind) {
+			if (!EVENT_ID.test(id) || !EVENT_MEDIA.includes(kind)) return null;
+			const event = await json(`/api/events/${encodeURIComponent(id)}`).catch(() => null);
+			if (event?.camera !== camera) return null;
+			const path = `/api/events/${encodeURIComponent(id)}/${kind}.${kind === 'clip' ? 'mp4' : 'jpg'}`;
+			if (kind === 'clip') {
+				const cookie = session ? await session.get() : null;
+				return {
+					url: `${url}${path}`,
+					headers: /** @type {Record<string, string>} */ (cookie ? { Cookie: cookie } : {}),
+					insecure
+				};
+			}
+			const { status, buffer } = await get(path, { binary: true, timeoutMs: 6000 });
+			return status === 200 ? (buffer ?? null) : null;
+		},
+		/**
+		 * Ce qu'une caméra sait faire en PTZ (`pt`, `zoom`…) et ses positions enregistrées ; `null` sans PTZ.
+		 * @param {string} camera
+		 * @returns {Promise<{ features: string[], presets: string[] } | null>}
+		 */
+		async ptzInfo(camera) {
+			if (!(await names()).includes(camera)) return null;
+			const info = await json(`/api/${encodeURIComponent(camera)}/ptz/info`).catch(() => null);
+			const features = Array.isArray(info?.features) ? info.features.map(String) : [];
+			if (!features.length) return null;
+			return {
+				features,
+				presets: Array.isArray(info.presets) ? info.presets.map(String) : []
+			};
+		},
+		/** Le WebSocket de Frigate (`/ws`), où partent les ordres de PTZ, avec la session. */
+		async socketTarget() {
+			const cookie = session ? await session.get() : null;
+			return {
+				url: `${url.replace(/^http/, 'ws')}/ws`,
+				headers: /** @type {Record<string, string>} */ (cookie ? { Cookie: cookie } : {}),
+				insecure
+			};
 		},
 		/**
 		 * Le vrai direct d'une caméra connue : le WebSocket MSE de go2rtc que Frigate sert (`/live/mse/api/ws`),
