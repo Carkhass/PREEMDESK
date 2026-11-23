@@ -472,6 +472,72 @@ const DATA = {
 			}
 		]
 	},
+	requests: {
+		source: 'demo',
+		counts: { pending: 2, processing: 3, available: 92, total: 118 },
+		items: [
+			{
+				id: '1',
+				title: 'Film',
+				year: '2026',
+				kind: 'movie',
+				user: 'ana',
+				state: 'pending',
+				at: 1795300000,
+				href: null
+			},
+			{
+				id: '2',
+				title: 'Série',
+				year: '2025',
+				kind: 'tv',
+				user: 'bob',
+				state: 'pending',
+				at: 1795200000,
+				href: null
+			},
+			{
+				id: '3',
+				title: 'Documentaire',
+				year: '2026',
+				kind: 'movie',
+				user: 'ana',
+				state: 'processing',
+				at: 1795100000,
+				href: null
+			},
+			{
+				id: '4',
+				title: 'Série animée',
+				year: '2024',
+				kind: 'tv',
+				user: 'cléo',
+				state: 'partial',
+				at: 1795000000,
+				href: null
+			},
+			{
+				id: '5',
+				title: 'Film classique',
+				year: '1982',
+				kind: 'movie',
+				user: 'bob',
+				state: 'available',
+				at: 1794900000,
+				href: null
+			},
+			{
+				id: '6',
+				title: 'Film refusé',
+				year: '2026',
+				kind: 'movie',
+				user: 'cléo',
+				state: 'declined',
+				at: 1794800000,
+				href: null
+			}
+		]
+	},
 	downloads: {
 		source: 'demo',
 		down: 12400000,

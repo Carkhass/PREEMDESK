@@ -60,6 +60,7 @@ import {
 import { createUnraid } from './unraid.js';
 import { createNodeExporter } from './node-exporter.js';
 import { createGlances } from './glances.js';
+import { createSeerr } from './seerr.js';
 import { archiveOf, startRecorder } from '#lib/history/recorder.server.js';
 import { recordedTraffic } from '#lib/history/archive.js';
 import { rangeOf } from '#lib/widgets/traffic/time.js';
@@ -754,6 +755,11 @@ function build(config, revision, providers, named) {
 			() => qbittorrent.downloads(stalledDays),
 			providers.qbittorrent.sourceName ?? 'qbittorrent'
 		);
+	}
+	// Les demandes de Seerr (Overseerr, Jellyseerr).
+	if (providers.overseerr) {
+		const seerr = createSeerr(providers.overseerr, json, openAddress(providers.overseerr));
+		found.requests = withSource(seerr.requests, providers.overseerr.sourceName ?? 'overseerr');
 	}
 	// Un onduleur par NUT : son état sert aussi aux alertes et au relevé de fond.
 	const nut = providers.nut ? shared(createNut(providers.nut), 5000) : undefined;

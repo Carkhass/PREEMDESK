@@ -162,6 +162,7 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Le trafic d'une interface :** INTERFACES ▾ sur la carte Débit coche une interface d'une machine Node Exporter,
   la sortie d'un nœud Proxmox ou la ligne de la Freebox. Chacune a sa ligne : reçu, envoyé, et la courbe des
   dernières heures, relevée par Preemdesk même page fermée.
+- **Ouvrir une demande :** sur la carte Demandes, un titre ouvre sa fiche dans Seerr (approuver, refuser, voir l'avancée).
 - **Les processus d'une machine (TOP) :** avec une source Glances, TOP ▸ à côté du nom de la machine sur sa carte
   Hyperviseur ouvre ses processus, triés par CPU ou par RAM, rafraîchis toutes les 3 s.
 - **Une machine Linux de plus :** Node Exporter sur la machine, puis Réglages › API › Node Exporter. Elle devient

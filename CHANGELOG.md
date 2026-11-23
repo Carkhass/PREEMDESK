@@ -5,6 +5,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Carte Demandes : les demandes de Seerr (Overseerr, Jellyseerr), celles en attente en tête, chacune ouvre sa
+  fiche.
 - Source Plex, sans Tautulli : flux en cours, derniers vus, affiches et débits dans la carte de lecture.
 - Réglages › API : le champ Adresse de chaque service montre son adresse habituelle, et son port par défaut dessous.
 - Source Emby : ses flux et ses derniers vus dans la carte de lecture, avec Plex et Jellyfin.

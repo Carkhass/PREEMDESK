@@ -28,6 +28,8 @@ import Network from './network/Component.svelte';
 import { meta as networkMeta } from './network/meta.js';
 import Calendar from './calendar/Component.svelte';
 import { meta as calendarMeta } from './calendar/meta.js';
+import Requests from './requests/Component.svelte';
+import { meta as requestsMeta } from './requests/meta.js';
 import Ticker from './ticker/Component.svelte';
 import { meta as tickerMeta } from './ticker/meta.js';
 import Releases from './releases/Component.svelte';
@@ -79,6 +81,7 @@ export const WIDGETS = {
 	calendar: { meta: calendarMeta, Component: Calendar },
 	releases: { meta: releasesMeta, Component: Releases },
 	downloads: { meta: downloadsMeta, Component: Downloads },
+	requests: { meta: requestsMeta, Component: Requests },
 	notes: { meta: notesMeta, Component: Notes },
 	ups: { meta: upsMeta, Component: Ups },
 	ticker: { meta: tickerMeta, Component: Ticker },

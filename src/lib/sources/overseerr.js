@@ -4,16 +4,18 @@ import { KeyedService, urlAndKey } from './common.js';
 export default {
 	id: 'overseerr',
 	address: 'http://192.0.2.10:5055',
-	name: 'Overseerr',
+	name: 'Seerr (Overseerr, Jellyseerr)',
 	group: 'Médias',
-	help: 'Requêtes en attente.',
+	help: "Les demandes : en attente et récentes dans la carte Demandes, leur nombre dans les Compteurs. Une clé d'API : Paramètres › Général.",
 	fields: urlAndKey('OVERSEERR_KEY'),
 	schema: KeyedService,
-	docs: { '': 'Requêtes en attente.' },
+	docs: {
+		'': 'Seerr, Overseerr ou Jellyseerr (même API) : la carte Demandes (en attente et récentes, chacune mène à sa fiche) et le nombre de demandes dans les Compteurs.'
+	},
 	probe: (values) => ({
 		url: `${values.url}/api/v1/request/count`,
 		headers: { 'X-Api-Key': values.key }
 	}),
-	cards: ['counters'],
+	cards: ['counters', 'requests'],
 	metrics: ['overseerr.pending', 'overseerr.total']
 };

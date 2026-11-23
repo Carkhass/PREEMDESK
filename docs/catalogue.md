@@ -28,7 +28,7 @@ Priorités : **★★★** présent dans la plupart des homelabs, **★★** cou
 | `node`, `guests`, `storage` → hyperviseur et NAS | Proxmox, Unraid | TrueNAS, Synology DSM, OpenMediaVault | ★★★ |
 | `network` → filtrage DNS | AdGuard, Pi-hole | Technitium | ★★★ |
 | `downloads` → téléchargements | qBittorrent | Transmission, Deluge, SABnzbd, NZBGet | ★★★ |
-| `counters`, `calendar`, `releases` | Radarr, Sonarr, Lidarr, Audiobookshelf | Readarr, Jellyseerr | ★★ |
+| `counters`, `calendar`, `releases` | Radarr, Sonarr, Lidarr, Audiobookshelf, Seerr (et Jellyseerr) | Readarr | ★★ |
 | `cameras` | Frigate | Scrypted, Blue Iris | ★ |
 | `ups` → onduleur | NUT | apcupsd (Unraid, onduleurs APC) | ★★ |
 
@@ -59,7 +59,7 @@ Priorités : **★★★** présent dans la plupart des homelabs, **★★** cou
 
 | Carte | Contenu | Sources | Priorité |
 |---|---|---|---|
-| Demandes | en attente, récentes (le total est déjà dans `counters`) | Overseerr, Jellyseerr | ★★★ |
+| Demandes | fait (`requests`) : en attente en tête, puis les récentes, chacune ouvre sa fiche | Seerr, Overseerr, Jellyseerr | ★★★ |
 | Photos | photos, vidéos, espace utilisé | Immich | ★★ |
 | Indexeurs | santé des indexeurs | Prowlarr | ★★ |
 | Sous-titres | manquants | Bazarr | ★ |

@@ -12,6 +12,7 @@ export const DEFAULT_REFRESH = {
 	services: 30,
 	notes: 30,
 	downloads: 10,
+	requests: 60,
 	ups: 10,
 	// La météo change lentement, et Open-Meteo demande de ne pas l'interroger sans cesse.
 	weather: 900,

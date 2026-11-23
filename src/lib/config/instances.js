@@ -34,6 +34,8 @@ const CARD_MODES = /** @type {const} */ ({
 	'plex-now': 'many',
 	cameras: 'one',
 	downloads: 'one',
+	// Un Seerr par carte : la première source, ou celle que la carte nomme.
+	requests: 'one',
 	ups: 'one',
 	// Une ville par carte : deux lieux, deux cartes.
 	weather: 'one',
