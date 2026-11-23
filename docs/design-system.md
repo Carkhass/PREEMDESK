@@ -147,7 +147,7 @@ contient (les socles de Services), à 35 ms d'écart. Les commandes qui ne filtr
 gardent le filet de `cw-card-action`.
 
 Dans l'en-tête d'une carte, un seul écart : 0,25 rem entre l'étiquette, chaque commande et une chaîne prise en bloc, soit 12 px
-visibles entre deux biseaux. Seuls les onglets d'une même chaîne s'emboîtent. La légende, poussée à droite, garde 0,5 rem.
+visibles entre deux biseaux. Seuls les onglets d'une même chaîne s'emboîtent. La légende, poussée à droite, garde 0,5 rem ; trop longue pour la ligne, elle passe sous l'étiquette, alignée à gauche.
 
 ## Grille
 

@@ -156,7 +156,10 @@
 				</span>
 			{/if}
 			{@render tabs?.()}
-			{#if ready && aside}<div class="ml-auto min-w-0 pl-2">{@render aside()}</div>{/if}
+			<!-- Une cale, pas `margin-left: auto` : elle pousse la légende à droite sur la ligne de l'étiquette, et
+			     reste au bout de cette ligne quand la légende passe dessous, alignée à gauche. -->
+			{#if ready && aside}<span class="aside-push" aria-hidden="true"></span>
+				<div class="min-w-0">{@render aside()}</div>{/if}
 		</div>
 	{/if}
 
@@ -186,6 +189,9 @@
 	/* Le même écart partout dans l'en-tête, entre l'étiquette et ses commandes comme entre deux commandes. */
 	.head {
 		column-gap: 0.25rem;
+	}
+	.aside-push {
+		flex: 1 0 0.25rem;
 	}
 	/* Le nom de la source se lit comme le reste de l'étiquette ; le triangle n'apparaît qu'au survol
 	   de la carte, au clavier, ou toujours au doigt, faute de survol. */
