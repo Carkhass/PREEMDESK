@@ -333,7 +333,9 @@ topology:
 # ou le menu CAMÉRAS ▾ de la carte). Celle qui n'en nomme aucune montre le reste ; une caméra n'est
 # jamais sur deux cartes du même desk. Une deuxième carte prend un id (cameras-2) pour se distinguer.
 # options: { every: 5 } : une image toutes les 5 s (1, 5, 10, 30, 60, 300), ou every: 0 pour le direct, que
-# Preemdesk relaie depuis Frigate tant que la carte est à l'écran. Le menu « 10 S ▾ » de la carte le règle.
+# Preemdesk relaie depuis Frigate tant que la carte est à l'écran : le vrai flux par go2rtc (le sous-flux
+# <caméra>_sub s'il existe), sinon le MJPEG de Frigate. Le menu « 10 S ▾ » de la carte le règle. Un clic sur une
+# caméra l'agrandit (flux principal, dernières détections, lien vers Frigate).
 # Ressources : options: { machines: [proxmox, proxmox/101, pve-garage] } donne une ligne de courbes (cpu, ram,
 # pression i/o) par machine : le nœud d'une source Proxmox par son nom, un invité (VM ou LXC) par
 # source/numéro, une source Unraid par son nom (sans pression i/o). Unraid ne garde pas d'historique :

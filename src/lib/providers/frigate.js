@@ -2,6 +2,30 @@ import { sharedSession } from './sessions.js';
 import { splitLogin, unreachable } from './json.js';
 
 const RECENT_SECONDS = 30;
+/** Les détections d'une caméra que montre la lightbox. */
+const RECENT_EVENTS = 6;
+
+/**
+ * Le flux go2rtc d'une caméra pour une qualité : `main` le flux de son direct dans Frigate (`live.streams`),
+ * `sub` un sous-flux du même nom suivi de `_sub`, `-sub`, `_low` ou `_sd` (une vignette n'a pas besoin de
+ * plus). Faute de l'un, l'autre ; `null` si go2rtc ne connaît aucun flux de cette caméra.
+ * @param {string} camera
+ * @param {any} cameraConfig `cameras.<nom>` de la config de Frigate.
+ * @param {string[]} streams Les flux de go2rtc.
+ * @param {'main' | 'sub'} quality
+ */
+export function pickStream(camera, cameraConfig, streams, quality) {
+	const live = Object.values(cameraConfig?.live?.streams ?? {}).map(String);
+	const main =
+		live.find((name) => streams.includes(name)) ?? (streams.includes(camera) ? camera : null);
+	const sub =
+		['_sub', '-sub', '_low', '_sd']
+			.map((suffix) => `${camera}${suffix}`)
+			.find((name) => streams.includes(name)) ??
+		live.find((name) => name !== main && streams.includes(name)) ??
+		null;
+	return quality === 'sub' ? (sub ?? main) : (main ?? sub);
+}
 
 /**
  * @param {any} event
@@ -32,6 +56,11 @@ export function mapCameras(names, events, { only, now = Date.now() / 1000 } = {}
 				caption: last ? eventLabel(last) : 'aucun événement récent',
 				// L'heure de la détection, en millisecondes : le navigateur l'écrit dans son fuseau.
 				...(last && { seen: last.start_time * 1000 }),
+				// Ses dernières détections, pour la lightbox : quoi et quand.
+				events: events
+					.filter((event) => event.camera === name)
+					.slice(0, RECENT_EVENTS)
+					.map((event) => ({ label: eventLabel(event), at: event.start_time * 1000 })),
 				// Une détection toute fraîche : la carte qui montre cette caméra s'anime, pas les autres.
 				recent: Boolean(last && now - last.start_time <= RECENT_SECONDS)
 			};
@@ -116,15 +145,30 @@ export function createFrigate({ url, login, insecure = false }, request) {
 		return JSON.parse(body);
 	}
 
-	/** @type {{ at: number, list: Promise<string[]> } | undefined} */
+	/** @type {{ at: number, config: Promise<any> } | undefined} */
 	let known;
-	const names = () => {
+	/** La config de Frigate : ses caméras et leurs flux du direct, relue chaque minute au plus. */
+	const frigateConfig = () => {
 		if (!known || Date.now() - known.at >= NAMES_TTL_MS) {
-			const list = json('/api/config').then((config) => Object.keys(config.cameras ?? {}));
-			known = { at: Date.now(), list };
-			list.catch(() => (known = undefined));
+			const config = json('/api/config');
+			known = { at: Date.now(), config };
+			config.catch(() => (known = undefined));
 		}
-		return known.list;
+		return known.config;
+	};
+	/** @returns {Promise<string[]>} */
+	const names = async () => Object.keys((await frigateConfig()).cameras ?? {});
+	/** @type {{ at: number, list: Promise<string[]> } | undefined} */
+	let go2rtc;
+	/** Les flux que go2rtc connaît, relus chaque minute au plus ; vide sans go2rtc. */
+	const streams = () => {
+		if (!go2rtc || Date.now() - go2rtc.at >= NAMES_TTL_MS) {
+			const list = json('/api/go2rtc/streams')
+				.then((found) => Object.keys(found ?? {}))
+				.catch(() => []);
+			go2rtc = { at: Date.now(), list };
+		}
+		return go2rtc.list;
 	};
 	/** @returns {Promise<any[]>} */
 	const events = () => json('/api/events?limit=20');
@@ -153,6 +197,24 @@ export function createFrigate({ url, login, insecure = false }, request) {
 				{ binary: true, timeoutMs: 5000 }
 			);
 			return status === 200 ? (buffer ?? null) : null;
+		},
+		/**
+		 * Le vrai direct d'une caméra connue : le WebSocket MSE de go2rtc que Frigate sert (`/live/mse/api/ws`),
+		 * avec la session, pour que notre serveur le relaie ; `null` sans go2rtc ou pour tout autre nom.
+		 * @param {string} id
+		 * @param {'main' | 'sub'} quality
+		 */
+		async mseTarget(id, quality) {
+			const config = await frigateConfig();
+			if (!(id in (config.cameras ?? {}))) return null;
+			const stream = pickStream(id, config.cameras[id], await streams(), quality);
+			if (!stream) return null;
+			const cookie = session ? await session.get() : null;
+			return {
+				url: `${url.replace(/^http/, 'ws')}/live/mse/api/ws?src=${encodeURIComponent(stream)}`,
+				headers: /** @type {Record<string, string>} */ (cookie ? { Cookie: cookie } : {}),
+				insecure
+			};
 		},
 		/**
 		 * Le direct d'une caméra connue (MJPEG de Frigate, `/api/<caméra>`) : son adresse et la session,

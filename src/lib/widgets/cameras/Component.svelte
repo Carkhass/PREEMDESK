@@ -2,7 +2,9 @@
 	import Panel from '#lib/ui/Panel.svelte';
 	import CheckMenu from '#lib/ui/CheckMenu.svelte';
 	import CardMenu from '#lib/ui/CardMenu.svelte';
+	import { tick as settle } from 'svelte';
 	import { CAMERA_EVERY, cameraHeight } from '#lib/providers/frigate.js';
+	import { canPlayMse, playMse } from './mse.js';
 
 	/**
 	 * `options.cams` : les caméras de la carte. Sans elles, `rest` dit si elle montre celles que les autres
@@ -102,6 +104,62 @@
 		return lastShot;
 	});
 
+	/**
+	 * Le vrai direct (go2rtc) dans une vignette ou la lightbox ; une caméra dont il ne vient pas repasse au
+	 * MJPEG de Frigate, pour toute la page.
+	 * @type {Record<string, boolean>}
+	 */
+	let noMse = $state({});
+	/**
+	 * @param {string} id
+	 * @param {'main' | 'sub'} quality
+	 * @returns {import('svelte/attachments').Attachment<HTMLVideoElement>}
+	 */
+	const mse = (id, quality) => (video) =>
+		playMse(video, id, quality, () => (noMse = { ...noMse, [id]: true }));
+	const mseReady = $derived(canPlayMse());
+
+	/** La caméra agrandie, dans une fenêtre au-dessus de la page. @type {any} */
+	let opened = $state(null);
+	/** @type {HTMLDialogElement | undefined} */
+	let dialog = $state();
+	/** Le passage de la vignette à la lightbox, et retour, sauf si rien ne doit bouger. */
+	const moving = () =>
+		typeof document !== 'undefined' &&
+		'startViewTransition' in document &&
+		!matchMedia('(prefers-reduced-motion: reduce)').matches &&
+		!document.querySelector('.still');
+	/**
+	 * @param {any} cam
+	 * @param {HTMLElement} tile
+	 */
+	async function openCam(cam, tile) {
+		const show = async () => {
+			tile.style.viewTransitionName = '';
+			opened = cam;
+			await settle();
+			dialog?.showModal();
+		};
+		if (!moving()) return show();
+		tile.style.viewTransitionName = 'cam-zoom';
+		/** @type {any} */ (document).startViewTransition(show);
+	}
+	/** Les vignettes de la carte. @returns {HTMLElement[]} */
+	const tiles = () => [...(grid?.getElementsByTagName('button') ?? [])];
+	function closeCam() {
+		const id = opened?.id;
+		const hide = async () => {
+			dialog?.close();
+			opened = null;
+			await settle();
+			const tile = tiles().find((item) => item.dataset.cam === String(id));
+			if (tile) tile.style.viewTransitionName = 'cam-zoom';
+		};
+		const clear = () => tiles().forEach((tile) => (tile.style.viewTransitionName = ''));
+		if (!moving()) return hide().then(clear);
+		/** @type {any} */ (document).startViewTransition(hide).finished.finally(clear);
+	}
+
 	const EVERY_LABELS = /** @type {Record<number, string>} */ ({
 		0: 'LIVE',
 		1: '1 S',
@@ -198,21 +256,36 @@
 			class="grid min-h-32 flex-1 grid-cols-2 gap-2"
 		>
 			{#each shown as cam (cam.name)}
-				<div class="cam cw-halo font-mono" style="--halo:var(--sec)" data-search>
+				<!-- Un clic l'agrandit : la lightbox, avec le vrai direct et ses dernières détections. -->
+				<button
+					type="button"
+					class="cam cw-halo font-mono"
+					style="--halo:var(--sec)"
+					data-search
+					data-cam={cam.id}
+					aria-label="Agrandir {cam.name}"
+					onclick={(event) => openCam(cam, event.currentTarget)}
+				>
 					<span class="absolute top-1.5 left-2 text-micro text-sec">{cam.name}</span>
 					<span class="absolute top-1.5 right-2 flex items-center gap-1 text-micro text-sec">
 						<span class="cw-dot" style="--dot:var(--sec)"></span>REC
 					</span>
 					<!-- Une fois la vignette mesurée : sinon l'image partirait deux fois, à deux tailles. -->
 					{#if cam.id && !cam.hidden && gridHeight}
-						<img
-							class="shot"
-							src={live
-								? `/api/cameras/${encodeURIComponent(cam.id)}/live?h=${imageHeight}`
-								: `/api/cameras/${encodeURIComponent(cam.id)}?t=${shot}&h=${imageHeight}`}
-							alt="{live ? 'Direct' : 'Dernière image'} de {cam.name}"
-							loading="lazy"
-						/>
+						{#if live && mseReady && !noMse[cam.id] && opened?.id !== cam.id}
+							<!-- Le sous-flux de go2rtc : la vraie cadence de la caméra, à la taille d'une vignette. -->
+							<video class="shot" {@attach mse(cam.id, 'sub')} aria-label="Direct de {cam.name}"
+							></video>
+						{:else}
+							<img
+								class="shot"
+								src={live
+									? `/api/cameras/${encodeURIComponent(cam.id)}/live?h=${imageHeight}`
+									: `/api/cameras/${encodeURIComponent(cam.id)}?t=${shot}&h=${imageHeight}`}
+								alt="{live ? 'Direct' : 'Dernière image'} de {cam.name}"
+								loading="lazy"
+							/>
+						{/if}
 					{/if}
 					<span class="caption absolute bottom-1.5 left-2 text-micro text-bright"
 						>{cam.caption ?? '[snapshot live]'}{cam.seen ? ` · ${clock(cam.seen)}` : ''}</span
@@ -225,7 +298,7 @@
 							stroke-width="1.5"
 						/>
 					</svg>
-				</div>
+				</button>
 			{/each}
 		</div>
 	{:else}
@@ -237,7 +310,166 @@
 	{/if}
 </Panel>
 
+<!-- La caméra en grand : le flux principal de go2rtc, sinon le MJPEG de Frigate, sinon sa dernière image. -->
+<dialog
+	bind:this={dialog}
+	class="lightbox font-mono"
+	aria-label={opened ? `Caméra ${opened.name}` : 'Caméra'}
+	oncancel={(event) => {
+		event.preventDefault();
+		closeCam();
+	}}
+	onclick={(event) => {
+		if (event.target === dialog) closeCam();
+	}}
+>
+	{#if opened}
+		<div class="box">
+			<header class="top">
+				<span class="name text-sec">{opened.name}</span>
+				<span class="cw-dot" style="--dot:var(--sec)"></span><span class="text-micro text-sec"
+					>LIVE</span
+				>
+				<button type="button" class="close" aria-label="Fermer" onclick={closeCam}>✕</button>
+			</header>
+			<div class="stage">
+				{#if mseReady && !noMse[opened.id]}
+					<video class="big" {@attach mse(opened.id, 'main')} aria-label="Direct de {opened.name}"
+					></video>
+				{:else}
+					<img
+						class="big"
+						src="/api/cameras/{encodeURIComponent(opened.id)}/live?h=720"
+						alt="Direct de {opened.name}"
+					/>
+				{/if}
+			</div>
+			<aside class="side">
+				<p class="label">DERNIÈRES DÉTECTIONS</p>
+				{#if opened.events?.length}
+					<ul class="events">
+						{#each opened.events as event (event.at)}
+							<li><span class="text-label">{clock(event.at)}</span> {event.label}</li>
+						{/each}
+					</ul>
+				{:else}
+					<p class="text-label">Aucune détection récente.</p>
+				{/if}
+				{#if data?.href}
+					<a class="open" href={data.href} target="_blank" rel="noopener noreferrer"
+						>OUVRIR FRIGATE ↗</a
+					>
+				{/if}
+			</aside>
+		</div>
+	{/if}
+</dialog>
+
 <style>
+	/* La lightbox : la caméra au centre, ses détections à côté (dessous sur un écran étroit). */
+	.lightbox {
+		width: min(96vw, 90rem);
+		max-width: none;
+		max-height: 94vh;
+		padding: 0;
+		border: 1px solid color-mix(in srgb, var(--sec) 45%, transparent);
+		background: #000;
+		color: var(--color-ink);
+		clip-path: polygon(
+			12px 0,
+			100% 0,
+			100% calc(100% - 12px),
+			calc(100% - 12px) 100%,
+			0 100%,
+			0 12px
+		);
+	}
+	.lightbox::backdrop {
+		background: rgb(0 0 0 / 0.78);
+	}
+	.box {
+		display: grid;
+		grid-template-columns: 1fr 16rem;
+		grid-template-rows: auto 1fr;
+		gap: 0.6rem 1rem;
+		padding: 0.8rem 1rem 1rem;
+	}
+	.top {
+		display: flex;
+		grid-column: 1 / -1;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	.name {
+		font-size: 0.85rem;
+		letter-spacing: 0.12em;
+	}
+	.close {
+		min-width: var(--hit);
+		min-height: var(--hit);
+		margin-left: auto;
+		border: 0;
+		background: rgb(255 255 255 / 0.1);
+		color: var(--color-bright);
+		cursor: pointer;
+	}
+	.close:hover {
+		background: rgb(255 255 255 / 0.2);
+	}
+	.stage {
+		position: relative;
+		min-height: 0;
+		aspect-ratio: 16 / 9;
+		background: #000;
+		view-transition-name: cam-zoom;
+	}
+	.big {
+		width: 100%;
+		height: 100%;
+		object-fit: contain;
+	}
+	.side {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		min-width: 0;
+		font-size: 0.78rem;
+	}
+	.label {
+		margin: 0;
+		color: var(--color-label);
+		font-size: 0.68rem;
+		letter-spacing: 0.12em;
+	}
+	.events {
+		display: flex;
+		flex-direction: column;
+		gap: 0.3rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.side p {
+		margin: 0;
+	}
+	.open {
+		display: inline-flex;
+		align-items: center;
+		min-height: var(--hit);
+		margin-top: auto;
+		color: var(--sec);
+		letter-spacing: 0.12em;
+	}
+	@media (max-width: 56rem) {
+		.box {
+			grid-template-columns: 1fr;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.stage {
+			view-transition-name: none;
+		}
+	}
 	.pick {
 		display: inline-flex;
 		gap: 0.25rem;
@@ -282,6 +514,13 @@
 	}
 	.cam {
 		position: relative;
+		display: block;
+		width: 100%;
+		min-height: 0;
+		padding: 0;
+		color: inherit;
+		text-align: left;
+		cursor: zoom-in;
 		overflow: hidden;
 		border: 1px solid color-mix(in srgb, var(--sec) 35%, transparent);
 		background:

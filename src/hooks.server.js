@@ -1,3 +1,4 @@
+import { handleCameraUpgrade } from '#lib/providers/camera-socket.server.js';
 import { redirect } from '@sveltejs/kit';
 import { existsSync } from 'node:fs';
 import { openWithoutAuth, pageAuth, returnPath } from '#lib/auth/page-auth.js';
@@ -40,7 +41,12 @@ import { version } from '#lib/version.server.js';
  * @type {import('@sveltejs/kit/hooks').ServerInit}
  */
 export async function init() {
-	/** @type {any} */ (globalThis).__preemdeskUpgrade = handleUpgrade;
+	// Le terminal, puis le vrai direct des caméras : chacun dit si la demande est la sienne.
+	/** @type {any} */ (globalThis).__preemdeskUpgrade = (
+		/** @type {import('node:http').IncomingMessage} */ request,
+		/** @type {import('node:stream').Duplex} */ socket,
+		/** @type {Buffer} */ head
+	) => handleUpgrade(request, socket, head) || handleCameraUpgrade(request, socket, head);
 	const created = createConfigIfMissing();
 	try {
 		const { config, errors } = getConfig();

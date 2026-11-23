@@ -4,7 +4,7 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 
 /**
- * En développement, le WebSocket du terminal passe par le serveur de Vite : SvelteKit n'en sert pas
+ * En développement, les WebSockets du terminal et du direct des caméras passent par le serveur de Vite : SvelteKit n'en sert pas
  * (voir server.js pour la production). Les autres demandes, dont le rechargement à chaud, restent à Vite.
  * @type {import('vite').Plugin}
  */
@@ -12,7 +12,9 @@ const terminalSocket = {
 	name: 'preemdesk-terminal-socket',
 	configureServer(server) {
 		server.httpServer?.on('upgrade', (request, socket, head) => {
-			if (!request.url?.startsWith('/api/terminal/socket')) return;
+			const url = request.url ?? '';
+			if (!url.startsWith('/api/terminal/socket') && !/^\/api\/cameras\/[^/]+\/mse/.test(url))
+				return;
 			// Posée par le hook `init`, au premier chargement d'une page.
 			const upgrade = /** @type {any} */ (globalThis).__preemdeskUpgrade;
 			if (!upgrade?.(request, socket, head)) socket.destroy();
@@ -49,6 +51,8 @@ export default defineConfig({
 					'style-src': ['self', 'unsafe-inline'],
 					'img-src': ['self', 'data:', 'blob:'],
 					'font-src': ['self', 'data:'],
+					// Le vrai direct des caméras : une vidéo que le navigateur assemble lui-même (MediaSource).
+					'media-src': ['self', 'blob:'],
 					'connect-src': ['self'],
 					// Le navigateur intégré ouvre n'importe quelle adresse tapée dans son champ.
 					'frame-src': ['self', 'http:', 'https:'],

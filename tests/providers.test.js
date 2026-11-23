@@ -41,7 +41,13 @@ import {
 import { parseCaddyMetrics } from '#lib/providers/caddy.js';
 import { createRates } from '#lib/providers/rates.js';
 import { diffEvents, tickerItems } from '#lib/providers/events.js';
-import { cameraHeight, createFrigate, eventLabel, mapCameras } from '#lib/providers/frigate.js';
+import {
+	cameraHeight,
+	createFrigate,
+	eventLabel,
+	mapCameras,
+	pickStream
+} from '#lib/providers/frigate.js';
 import { jsonClient, splitLogin } from '#lib/providers/json.js';
 import {
 	mapCalendar,
@@ -2694,4 +2700,14 @@ test('zoom du flux : les services d’une machine, leurs débits par Caddy ou pa
 			['qBittorrent', false, 'gluetun', null, null]
 		]
 	);
+});
+
+test('Frigate : le flux go2rtc de la vignette (sous-flux) et de la lightbox (principal)', () => {
+	const streams = ['porte', 'porte_sub', 'jardin'];
+	const config = { live: { streams: { 'Flux principal': 'porte' } } };
+	assert.equal(pickStream('porte', config, streams, 'sub'), 'porte_sub');
+	assert.equal(pickStream('porte', config, streams, 'main'), 'porte');
+	// Sans sous-flux, la vignette prend le principal ; sans go2rtc pour elle, rien.
+	assert.equal(pickStream('jardin', {}, streams, 'sub'), 'jardin');
+	assert.equal(pickStream('garage', {}, streams, 'main'), null);
 });

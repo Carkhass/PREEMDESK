@@ -286,7 +286,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.widgets.*.options.cams':
 		'Caméras : noms des caméras Frigate de cette carte. Vide : celles qu’aucune autre carte Caméras du desk ne nomme. Une caméra n’est jamais sur deux cartes du même desk. Se règle depuis la carte (CAMÉRAS ▾).',
 	'layout.widgets.*.options.every':
-		'Caméras : une image toutes les N secondes (1, 5, 10, 30, 60 ou 300), ou 0 pour le direct (le flux MJPEG de Frigate, relayé par Preemdesk, tant que la carte est à l’écran). Absente : au rythme de la carte (refresh). Se règle depuis le menu de la carte (10 S ▾).',
+		'Caméras : une image toutes les N secondes (1, 5, 10, 30, 60 ou 300), ou 0 pour le direct, tant que la carte est à l’écran : le vrai flux de la caméra par go2rtc (son sous-flux, `<caméra>_sub`, s’il existe), relayé par Preemdesk, sinon le flux MJPEG de Frigate. Absente : au rythme de la carte (refresh). Se règle depuis le menu de la carte (10 S ▾).',
 	'layout.widgets.*.options.history':
 		'Alertes : false retire de la carte le résumé de la disponibilité (24 h) et des derniers événements. Absent : il se voit. HISTORIQUE y ouvre le détail.',
 	'layout.widgets.*.options.groups':

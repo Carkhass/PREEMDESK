@@ -175,7 +175,11 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   (ORDRE et AGRANDIR de Services, durée de Ressources, sources du Terminal) s'écrivent dans le YAML et restent sur
   tout appareil ; de l'extérieur ou en lecture seule, elles ne vivent que dans l'adresse.
 - **Caméras en direct :** le menu « 10 S ▾ » de la carte Caméras règle sa cadence : LIVE (le flux de Frigate, relayé par
-  Preemdesk tant que la carte est à l'écran), puis une image toutes les 1, 5, 10 ou 30 s, 1 ou 5 min.
+  Preemdesk tant que la carte est à l'écran), puis une image toutes les 1, 5, 10 ou 30 s, 1 ou 5 min. Avec go2rtc dans
+  Frigate (section `go2rtc.streams`), LIVE est le vrai flux de la caméra, à sa cadence ; nommer un sous-flux
+  `<caméra>_sub` le réserve aux vignettes. Sans go2rtc, le MJPEG de Frigate, plus saccadé.
+- **Caméra en grand :** un clic sur une caméra l'agrandit, avec son flux principal en direct, ses dernières détections et
+  OUVRIR FRIGATE. Échap ou un clic à côté la referme.
 - **Frigate protégé par un mot de passe :** sa source accepte des identifiants (`utilisateur!motdepasse`, rôle viewer
   de préférence) pour son port authentifié, 8971, et « certificat auto-signé » s'il le faut ; Preemdesk ouvre une
   session et la rouvre quand elle expire. Sans identifiants, le port interne 5000 reste lu sans connexion.

@@ -706,7 +706,13 @@ function build(config, revision, providers, named) {
 
 	const frigate = providers.frigate ? createFrigate(providers.frigate, request) : null;
 	// Toutes les caméras : chaque carte Caméras garde les siennes (`options.cams`, voir layout.js).
-	if (frigate) found.cameras = () => frigate.cameras();
+	// L'adresse de Frigate, pour le lien de la lightbox.
+	if (frigate) {
+		found.cameras = async () => ({
+			...(await frigate.cameras()),
+			href: openAddress(providers.frigate)
+		});
+	}
 
 	const network =
 		providers.cloudflare || providers.adguard || providers.pihole
@@ -1418,6 +1424,15 @@ export function cameraImage(id, height) {
  */
 export function cameraLiveUrl(id, height) {
 	return sources().frigate?.liveUrl(id, height) ?? Promise.resolve(null);
+}
+
+/**
+ * Le WebSocket MSE de go2rtc d'une caméra, par Frigate, pour le relais du vrai direct.
+ * @param {string} id
+ * @param {'main' | 'sub'} quality
+ */
+export function cameraMseTarget(id, quality) {
+	return sources().frigate?.mseTarget(id, quality) ?? Promise.resolve(null);
 }
 
 /**
