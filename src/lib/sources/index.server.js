@@ -5,6 +5,7 @@
 import * as docker from './docker.server.js';
 import * as freebox from './freebox.server.js';
 import * as frigate from './frigate.server.js';
+import * as glances from './glances.server.js';
 import * as nut from './nut.server.js';
 import * as pihole from './pihole.server.js';
 
@@ -14,4 +15,4 @@ import * as pihole from './pihole.server.js';
  *   afterProbe?: (values: Record<string, unknown>, body: string, timeoutMs: number) => Promise<void>
  * }>}
  */
-export const SERVER_PARTS = { docker, freebox, frigate, nut, pihole };
+export const SERVER_PARTS = { docker, freebox, frigate, glances, nut, pihole };

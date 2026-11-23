@@ -28,12 +28,14 @@ import weather from './weather.js';
 import speedtestTracker from './speedtest-tracker.js';
 import myspeed from './myspeed.js';
 import nodeExporter from './node-exporter.js';
+import glances from './glances.js';
 
 /** @type {import('./common.js').Source[]} */
 export const SOURCES = [
 	proxmox,
 	unraid,
 	nodeExporter,
+	glances,
 	portainer,
 	docker,
 	sensors,

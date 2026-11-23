@@ -8,6 +8,7 @@
 	import Matrix from './Matrix.svelte';
 	import Ridges from './Ridges.svelte';
 	import Scope from './Scope.svelte';
+	import Top from './Top.svelte';
 	import { CARD_FIELDS, hiddenOf } from '../fields.js';
 	import { viewsOf } from './views.js';
 
@@ -196,7 +197,14 @@
 
 	<!-- Le nom, et sa fiche toujours dessous : deux hyperviseurs côte à côte gardent leurs vues alignées. -->
 	<div class="flex flex-col gap-0.5" data-search>
-		<h3 class="m-0 text-xl font-bold tracking-[.12em] text-bright">{data.name}</h3>
+		<div class="flex items-baseline justify-between gap-3">
+			<h3 class="m-0 text-xl font-bold tracking-[.12em] text-bright">{data.name}</h3>
+			<!-- Glances connaît les processus de la machine : le TOP s'ouvre dans une fenêtre. -->
+			{#if data.top && data.source && source !== 'mock'}<Top
+					source={data.source}
+					name={data.name}
+				/>{/if}
+		</div>
 		{#if !hidden.has('spec')}<p class="cw-label m-0">{data.spec}</p>{/if}
 	</div>
 

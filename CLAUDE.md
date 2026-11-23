@@ -102,7 +102,7 @@ docs/
 
 | Widget | Source |
 |---|---|
-| `node`, titré HYPERVISEUR (CPU et RAM en anneaux, battement, oscilloscope, crêtes, niveau ou matrice, au choix dans Affichage, temp CPU/NVMe ou courbe de chaque disque, RAM, swap, réseau) | Proxmox API `/nodes/{n}/status`, `rrddata` ; températures : Node Exporter (`docs/sondes.md`) ; ou Unraid (GraphQL) ; ou toute machine Linux par Node Exporter (`node-exporter`, `src/lib/providers/node-exporter.js`) |
+| `node`, titré HYPERVISEUR (CPU et RAM en anneaux, battement, oscilloscope, crêtes, niveau ou matrice, au choix dans Affichage, temp CPU/NVMe ou courbe de chaque disque, RAM, swap, réseau) | Proxmox API `/nodes/{n}/status`, `rrddata` ; températures : Node Exporter (`docs/sondes.md`) ; ou Unraid (GraphQL) ; ou toute machine Linux par Node Exporter (`node-exporter`, `src/lib/providers/node-exporter.js`) ; ou Glances (`glances.js`, API v4 ou v3), avec TOP ▸ : ses processus dans une fenêtre (`/api/machines/<source>/top`, réseau local) |
 | `guests` (LXC/VM, CPU, RAM) | Proxmox `/cluster/resources?type=vm` ; ou Unraid : VM et conteneurs, sans CPU ni RAM par invité |
 | `storage` | Proxmox `/nodes/{n}/storage` ; ou Unraid : array, disques, pools, parité ; ou Node Exporter : chaque système de fichiers réel, une fois par disque |
 | `counters` (films, séries, albums, livres, requêtes) | Radarr/Sonarr/Lidarr/ABS/Overseerr |
@@ -269,7 +269,7 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   une ligne de courbes chacune, choisies sur la carte ; Unraid aussi, fait, avec un historique que Preemdesk relève en fond et
   garde dans `/data/history`, à la minute sur 24 h, à la demi-heure sur un mois, par 6 h sur un an). Toute machine Linux
   aussi, faite : source `node-exporter`, même historique, avec la santé des disques (RAID, ZFS, lecture seule :
-  alerte critique), l'attente disque (PSI, courbe i/o), le débit des disques et les watts du processeur (RAPL). À venir : Glances (avec ses processus, pour le « TOP ») ;
+  alerte critique), l'attente disque (PSI, courbe i/o), le débit des disques et les watts du processeur (RAPL). Glances aussi, fait (Linux, Windows, macOS, avec le TOP) ;
   plus tard, une source Prometheus en option.
   Plusieurs cartes node/HYPERVISEUR sur le même desk, jamais 2x le même (fait, pour toute carte à source unique :
   la bibliothèque la repropose pour chaque source libre, le choix de source écarte celles du desk, `freeSources`).
@@ -427,7 +427,8 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
 ## Idées à creuser
 
 À aborder une fois le chantier de base fini, c'est-à-dire tout ce qui précède la publication (P5).
-- **un "TOP"** pour voir les processus d'un hyperviseur/lxc/vm ?
+- **un "TOP"** pour voir les processus d'un hyperviseur/lxc/vm : fait pour toute machine Glances (TOP ▸ sur sa carte
+  Hyperviseur). Restent les invités Proxmox, qui n'exposent pas leurs processus : un Glances dans l'invité.
 - **Caméras en grand** — Fait : un clic sur une caméra l'agrandit en lightbox (View Transitions), flux principal de go2rtc
   en direct, ses dernières détections, OUVRIR FRIGATE ; le vrai direct (go2rtc en MSE, relayé) aussi dans les vignettes,
   14 à 16 images/s au lieu de 3 (vérifié sur Frigate 0.18). Détections cliquables (miniature, instantané, clip relayés

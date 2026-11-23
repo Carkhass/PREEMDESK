@@ -5,6 +5,12 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Carte Ressources : la comète saute les trous de l'historique au lieu de traverser le vide ; Glances : la mesure
+  faussée d'après un silence (tous les cœurs à 100 %) n'est plus relevée ; un relevé de fond qui tombe, puis reprend,
+  l'écrit au journal.
+- Source Glances (Linux, Windows, macOS ; API v4 ou v3) : cartes Hyperviseur, Stockage et Ressources, interfaces de
+  la carte Débit, alertes de disques, et le TOP des processus dans une fenêtre.
+- Deux cartes Ressources (ou Sorties) sur la page : le menu de durée de la seconde ouvrait celui de la première.
 - Caméras : le vrai direct par go2rtc (14 à 16 images/s au lieu de 3), relayé par Preemdesk ; un clic agrandit une
   caméra en lightbox, flux principal, dernières détections et lien vers Frigate. Sans go2rtc, le MJPEG comme avant.
   Les détections y sont cliquables (instantané, clip) ; « Piloter les caméras » dans la fiche Frigate ajoute une croix

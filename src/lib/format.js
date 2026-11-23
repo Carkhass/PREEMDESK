@@ -73,15 +73,21 @@ export function barWidth(value) {
 export function curvePath(values, width, height) {
 	if (values.length < 2 || width <= 0 || height <= 0) return '';
 	const step = width / (values.length - 1);
-	// Une valeur absente n'est pas une chute à zéro : la comète passe d'un relevé au suivant.
-	const points = values.flatMap((value, i) =>
-		isNumber(value)
-			? [
-					`${(i * step).toFixed(1)} ${(((100 - Math.min(100, Math.max(0, value))) / 100) * height).toFixed(1)}`
-				]
-			: []
-	);
-	return points.length < 2 ? '' : points.map((point, i) => `${i ? 'L' : 'M'}${point}`).join('');
+	// Une valeur absente n'est pas une chute à zéro : un trou ouvre un nouveau morceau (`M`), que la comète
+	// rejoint d'un bond au lieu de traverser le vide.
+	let gap = true;
+	const parts = values.map((value, i) => {
+		if (!isNumber(value)) {
+			gap = true;
+			return '';
+		}
+		const command = gap ? 'M' : 'L';
+		gap = false;
+		return `${command}${(i * step).toFixed(1)} ${(((100 - Math.min(100, Math.max(0, value))) / 100) * height).toFixed(1)}`;
+	});
+	const d = parts.join('');
+	// Rien que des relevés isolés : pas de trajet.
+	return d.includes('L') ? d : '';
 }
 
 /**

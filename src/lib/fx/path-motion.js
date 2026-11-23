@@ -66,8 +66,16 @@ export function pathPoints(d) {
  * @returns {string} Une règle @keyframes à vitesse constante, ou rien si le tracé n'a pas de longueur.
  */
 export function motionKeyframes(name, d, until = 100) {
-	const points = pathPoints(d);
-	const lengths = points.map((_, i) => (i ? distance(...points[i - 1], ...points[i]) : 0));
+	// Chaque `M` ouvre un morceau : on y saute, sans parcourir le vide qui le sépare du précédent.
+	const runs = d
+		.split(/(?=M)/)
+		.map(pathPoints)
+		.filter((run) => run.length);
+	const points = runs.flat();
+	const jumps = new Set(runs.slice(0, -1).map((_, i) => runs.slice(0, i + 1).flat().length));
+	const lengths = points.map((_, i) =>
+		i && !jumps.has(i) ? distance(...points[i - 1], ...points[i]) : 0
+	);
 	const total = lengths.reduce((sum, length) => sum + length, 0);
 	if (!total) return '';
 	/** @param {[number, number]} point */
@@ -75,7 +83,9 @@ export function motionKeyframes(name, d, until = 100) {
 	let travelled = 0;
 	const frames = points.map((point, i) => {
 		travelled += lengths[i];
-		return `${((travelled / total) * until).toFixed(3)}%${place(point)}`;
+		// Le bond : un millième de pour cent après l'arrivée, sinon la même étape effacerait l'une des deux.
+		const at = (travelled / total) * until + (jumps.has(i) ? 0.001 : 0);
+		return `${at.toFixed(3)}%${place(point)}`;
 	});
 	if (until < 100) frames.push(`100%${place(points[points.length - 1])}`);
 	return `@keyframes ${name}{${frames.join('')}}`;

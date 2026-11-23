@@ -59,6 +59,7 @@ import {
 } from '#lib/widgets/speed/interfaces.js';
 import { createUnraid } from './unraid.js';
 import { createNodeExporter } from './node-exporter.js';
+import { createGlances } from './glances.js';
 import { archiveOf, startRecorder } from '#lib/history/recorder.server.js';
 import { recordedTraffic } from '#lib/history/archive.js';
 import { rangeOf } from '#lib/widgets/traffic/time.js';
@@ -124,13 +125,21 @@ const LIGHT_CAMERA_FACTOR = 3;
 
 const DEFAULT_STALLED_DAYS = 30;
 /** Les services qui peuvent tenir les cartes Nœud, Invités et Stockage. */
-const HYPERVISORS = ['proxmox', 'unraid', 'node-exporter'];
+const HYPERVISORS = ['proxmox', 'unraid', 'node-exporter', 'glances'];
 /** Les machines dont Preemdesk tient lui-même l'historique de Ressources, et leur nom sur la carte. */
-const RECORDED = /** @type {const} */ ({ unraid: 'Unraid', 'node-exporter': 'Linux' });
+const RECORDED = /** @type {const} */ ({
+	unraid: 'Unraid',
+	'node-exporter': 'Linux',
+	glances: 'Glances'
+});
 /** @param {string} kind @returns {kind is keyof typeof RECORDED} */
 const isRecorded = (kind) => kind in RECORDED;
 /** Ce que Preemdesk garde de chacune : Node Exporter donne aussi l'attente disque. */
-const MEASURES_OF = { unraid: undefined, 'node-exporter': ['cpu', 'ram', 'io'] };
+const MEASURES_OF = {
+	unraid: undefined,
+	'node-exporter': ['cpu', 'ram', 'io'],
+	glances: ['cpu', 'ram', 'io']
+};
 const SHARED_TTL_MS = 15000;
 const COUNTERS_TTL_MS = 120000;
 const GRAPH_TTL_MS = 8000;
@@ -200,6 +209,7 @@ function hostedServices(groups, resolve = (url) => ipOfUrl(/** @type {any} */ (u
  *   proxmox: ReturnType<typeof createProxmox> | null,
  *   unraid: ReturnType<typeof createUnraid> | null,
  *   'node-exporter': ReturnType<typeof createNodeExporter> | null,
+ *   glances: ReturnType<typeof createGlances> | null,
  *   cache: Map<string, import('./widget-cache.js').CacheEntry>,
  *   instances: import('#lib/config/instances.js').Instance[],
  *   views: Map<string, Omit<Sources, 'instances' | 'views' | 'key'>>,
@@ -305,7 +315,8 @@ function sourcesFor(names) {
  *   main: string,
  *   proxmox?: { name: string, client: ReturnType<typeof createProxmox> },
  *   unraid?: { name: string, client: ReturnType<typeof createUnraid> },
- *   'node-exporter'?: { name: string, client: ReturnType<typeof createNodeExporter> }
+ *   'node-exporter'?: { name: string, client: ReturnType<typeof createNodeExporter> },
+ *   glances?: { name: string, client: ReturnType<typeof createGlances> }
  * }} TrafficOwn
  * Les sources d'une vue que la carte Ressources lit d'abord, leurs clients déjà construits, et sa
  * première machine.
@@ -314,7 +325,7 @@ function sourcesFor(names) {
 /**
  * Le client d'une source par son nom, s'il est de ce service : celui de la vue en cours quand c'est la
  * sienne, sinon celui de sa propre vue.
- * @template {'proxmox' | 'unraid' | 'node-exporter'} K
+ * @template {'proxmox' | 'unraid' | 'node-exporter' | 'glances'} K
  * @param {K} kind
  * @param {string} name
  * @param {TrafficOwn} own
@@ -374,8 +385,8 @@ async function interfaceRate(id) {
 	const instance = parsed && sources().instances.find((item) => item.name === parsed.source);
 	if (!parsed || !instance) return null;
 	const view = sourcesFor([instance.name]);
-	if (instance.kind === 'node-exporter' && parsed.device) {
-		const links = await view['node-exporter']?.links();
+	if ((instance.kind === 'node-exporter' || instance.kind === 'glances') && parsed.device) {
+		const links = await view[instance.kind]?.links();
 		const link = links?.find((item) => item.device === parsed.device);
 		return link ? { down: link.down, up: link.up } : null;
 	}
@@ -395,8 +406,8 @@ async function interfaceChoices() {
 	const lists = await Promise.all(
 		sources().instances.map(async ({ name, kind }) => {
 			const view = sourcesFor([name]);
-			if (kind === 'node-exporter') {
-				const client = view['node-exporter'];
+			if (kind === 'node-exporter' || kind === 'glances') {
+				const client = view[kind];
 				if (!client) return [];
 				const [links, about] = await Promise.all([optional(client.links), optional(client.about)]);
 				return (links ?? []).map((link) => ({
@@ -657,8 +668,10 @@ function build(config, revision, providers, named) {
 	const linux = providers['node-exporter']
 		? createNodeExporter(providers['node-exporter'], request)
 		: null;
-	// La carte Ressources : Proxmox garde son historique, Preemdesk tient celui d'Unraid et de Node Exporter.
-	if (proxmox || unraid || linux) {
+	const glances = providers.glances ? createGlances(providers.glances, json) : null;
+	// La carte Ressources : Proxmox garde son historique, Preemdesk tient celui d'Unraid, de Node Exporter et
+	// de Glances.
+	if (proxmox || unraid || linux || glances) {
 		/** @type {TrafficOwn} */
 		const own = {
 			main: '',
@@ -671,10 +684,13 @@ function build(config, revision, providers, named) {
 					name: providers['node-exporter'].sourceName ?? 'node-exporter',
 					client: linux
 				}
+			}),
+			...(glances && {
+				glances: { name: providers.glances.sourceName ?? 'glances', client: glances }
 			})
 		};
 		// Sa première machine : celle que la carte nomme seule, sinon le nœud Proxmox, sinon la première relevée.
-		const kinds = /** @type {const} */ (['proxmox', 'unraid', 'node-exporter']);
+		const kinds = /** @type {const} */ (['proxmox', 'unraid', 'node-exporter', 'glances']);
 		const first =
 			(!named.has('proxmox') &&
 				kinds.find((kind) => kind !== 'proxmox' && named.has(kind) && own[kind])) ||
@@ -695,6 +711,12 @@ function build(config, revision, providers, named) {
 		const name = providers['node-exporter'].sourceName ?? 'node-exporter';
 		found.node = withSource(linux.node, name);
 		found.storage = withSource(linux.storage, name);
+	}
+	// Une machine par Glances, de même ; son TOP passe par `/api/machines/<source>/top`.
+	if (glances && hypervisor === 'glances') {
+		const name = providers.glances.sourceName ?? 'glances';
+		found.node = withSource(glances.node, name);
+		found.storage = withSource(glances.storage, name);
 	}
 
 	const media = createMedia(providers, json, request);
@@ -947,7 +969,8 @@ function build(config, revision, providers, named) {
 				speed,
 				home,
 				router,
-				machine
+				machine,
+				glancesStorage
 			] = await Promise.all([
 				optional(ping),
 				optional(proxmox?.storage),
@@ -962,12 +985,14 @@ function build(config, revision, providers, named) {
 				optional(found.speed),
 				optional(found.home),
 				optional(found.router),
-				optional(linux?.storage)
+				optional(linux?.storage),
+				optional(glances?.storage)
 			]);
 			const down = [
 				proxmox && !node && { id: 'proxmox', name: 'Proxmox' },
 				unraid && !nas && { id: 'unraid', name: 'Unraid' },
 				linux && !machine && { id: 'node-exporter', name: 'Node Exporter' },
+				glances && !glancesStorage && { id: 'glances', name: 'Glances' },
 				torrents && !summary && { id: 'qbittorrent', name: 'qBittorrent' },
 				containers &&
 					!docker && { id: dockerManager, name: providers.portainer ? 'Portainer' : 'Docker' },
@@ -997,6 +1022,10 @@ function build(config, revision, providers, named) {
 								...(machine?.volumes ?? []).map((/** @type {any} */ volume) => ({
 									...volume,
 									name: `${providers['node-exporter'].sourceName ?? 'node-exporter'} ${volume.name}`
+								})),
+								...(glancesStorage?.volumes ?? []).map((/** @type {any} */ volume) => ({
+									...volume,
+									name: `${providers.glances.sourceName ?? 'glances'} ${volume.name}`
 								}))
 							],
 							metrics: node?.metrics,
@@ -1269,6 +1298,7 @@ function build(config, revision, providers, named) {
 		proxmox,
 		unraid,
 		'node-exporter': linux,
+		glances,
 		cache: new Map()
 	};
 }
@@ -1466,6 +1496,18 @@ export async function cameraPtz(camera, command) {
 	if (!allowed) return false;
 	await sendPtz(await frigate.socketTarget(), camera, command);
 	return true;
+}
+
+/**
+ * Le TOP d'une machine Glances, par le nom de sa source : ses processus, CPU ou RAM d'abord. `null` pour
+ * une source qui n'est pas Glances.
+ * @param {string} name
+ * @param {'cpu' | 'mem'} by
+ */
+export async function machineTop(name, by) {
+	const instance = sources().instances.find((item) => item.name === name);
+	if (instance?.kind !== 'glances') return null;
+	return (await sourcesFor([name]).glances?.top(by)) ?? null;
 }
 
 /**

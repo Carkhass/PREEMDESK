@@ -28,7 +28,8 @@ const SAVE_EVERY = 10;
  *     targets: () => Target[],
  *     timer?: ReturnType<typeof setInterval>,
  *     ticks: number,
- *     warned: boolean
+ *     warned: boolean,
+ *     failing?: Map<string, string>
  *   }
  * }}
  */
@@ -105,6 +106,8 @@ export function startRecorder(targets) {
 
 	async function tick() {
 		const now = Math.floor(Date.now() / 1000);
+		// Les cibles dont le relevé échoue, et pourquoi ; créée ici aussi pour un état d'avant (dev, HMR).
+		const failing = (state.failing ??= new Map());
 		/** @type {Target[]} */
 		let list = [];
 		try {
@@ -114,8 +117,20 @@ export function startRecorder(targets) {
 		}
 		await Promise.all(
 			list.map(async (target) => {
-				const values = await target.sample().catch(() => null);
-				if (values) archiveOf(target.id, target.measures).add(now, values);
+				const values = await target.sample().catch((error) => {
+					// Une ligne au journal quand un relevé tombe, et une quand il reprend : un trou dit sa cause.
+					const message = error instanceof Error ? error.message : String(error);
+					if (failing.get(target.id) !== message) {
+						console.warn(`[preemdesk] historique ${target.id} : relevé impossible (${message})`);
+					}
+					failing.set(target.id, message);
+					return null;
+				});
+				if (!values) return;
+				if (failing.delete(target.id)) {
+					console.warn(`[preemdesk] historique ${target.id} : relevé repris`);
+				}
+				archiveOf(target.id, target.measures).add(now, values);
 			})
 		);
 		state.ticks += 1;

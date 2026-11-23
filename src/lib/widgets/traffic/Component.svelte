@@ -24,6 +24,8 @@
 	 * }}
 	 */
 	let { data, status, tabs, options = {}, onmachines } = $props();
+	/** Un identifiant par carte : deux cartes du même type ouvriraient sinon le même menu. */
+	const menuId = $props.id();
 
 	const range = $derived(rangeOf(data?.range ?? options.range));
 	const chosen = $derived(machinesOf(options));
@@ -125,7 +127,7 @@
 	{tabs}
 >
 	{#snippet tagAction()}
-		<CardMenu id="traffic-range" label={range.label} title="Durée du graphique : {range.label}">
+		<CardMenu id="{menuId}-range" label={range.label} title="Durée du graphique : {range.label}">
 			{#each RANGES as option (option.id)}
 				<button
 					type="button"

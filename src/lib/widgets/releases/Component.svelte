@@ -14,6 +14,8 @@
 	 * }}
 	 */
 	let { data, status, tabs } = $props();
+	/** Un identifiant par carte : deux cartes du même type ouvriraient sinon le même menu. */
+	const menuId = $props.id();
 
 	const KINDS = [
 		{ id: 'movie', label: 'films', color: 'var(--acc)' },
@@ -121,7 +123,7 @@
 <!-- Comme la durée de Ressources : la vue suit l'étiquette, et la légende garde la droite pour elle seule. -->
 <Panel tag="SORTIES" {status} hasData={!!data} {tabs}>
 	{#snippet tagAction()}
-		<CardMenu id="releases-view" label={viewLabel} title="Vue des sorties : {viewLabel}">
+		<CardMenu id="{menuId}-view" label={viewLabel} title="Vue des sorties : {viewLabel}">
 			{#each VIEWS as option (option.id)}
 				<button
 					type="button"

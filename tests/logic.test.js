@@ -632,3 +632,16 @@ test("menus : sous le bouton, au-dessus près du bas, réduits sans place, jamai
 	assert.deepEqual(tall, { top: 324, left: 50, maxHeight: 468 });
 	assert.ok(tall.top + /** @type {number} */ (tall.maxHeight) <= view.height - 8);
 });
+
+test('la comète saute les trous d’un relevé au lieu de traverser le vide', () => {
+	// Deux morceaux : le trou entre 10 et 90 px ne compte pas dans le trajet.
+	assert.equal(
+		curvePath([50, 50, null, null, null, null, null, null, null, 50, 50], 100, 10),
+		'M0.0 5.0L10.0 5.0M90.0 5.0L100.0 5.0'
+	);
+	assert.equal(curvePath([50, null, 50], 10, 10), '');
+	assert.equal(
+		motionKeyframes('a', 'M0 0L10 0M90 0L100 0'),
+		'@keyframes a{0.000%{transform:translate(0.0px,0.0px)}50.000%{transform:translate(10.0px,0.0px)}50.001%{transform:translate(90.0px,0.0px)}100.000%{transform:translate(100.0px,0.0px)}}'
+	);
+});
