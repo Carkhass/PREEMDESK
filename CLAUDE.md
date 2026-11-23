@@ -117,7 +117,7 @@ docs/
 | `network` (ICE : tunnel, cert, DNS, pare-feu, VPN) | Cloudflare API ; filtres DNS additionnés : AdGuard `/control/stats`, Pi-hole 6 `/api/stats/summary` |
 | `calendar` | Sonarr/Radarr `calendar` |
 | `releases` (sorties sur 14 jours : films, séries, animés ; ou vue MOIS, du mois dernier aux deux suivants, un clic sur un jour liste ses sorties) | Sonarr/Radarr `calendar` |
-| `downloads` (en cours, bloqués, derniers terminés : nombre et catégories au choix) | qBittorrent `torrents/info` filtré |
+| `downloads` (en cours, bloqués, derniers terminés : nombre et catégories au choix) | qBittorrent `torrents/info` filtré ; ou Transmission, Deluge, SABnzbd, NZBGet, traduits dans la forme des torrents de qBittorrent (`downloaders.js`) : même carte, même réglage, même alerte des bloqués ; Usenet : échecs rangés en erreur |
 | `requests`, titré DEMANDES (celles en attente en tête, puis les plus récentes : titre, film ou série, qui, état, âge ; chaque titre ouvre sa fiche dans Seerr) | Seerr, Overseerr ou Jellyseerr (même API) : `/api/v1/request`, en attente lues à part, titres par `/movie/<id>` et `/tv/<id>` gardés en mémoire (`seerr.js`) |
 | `notes` (Markdown, tâches à cocher, édition dans la carte) | fichiers `.md` dans `notes.dir` (coffre Obsidian possible), `/api/notes` |
 | `ups` (onduleur : batterie, autonomie, conso, secteur ou batterie ; coupure = alerte critique ; courbe de conso de 1 h à 1 an, menu « 1 H ▾ », `options.range`) | NUT, port 3493, lecture seule (`docs/sondes.md`) ; historique tenu par Preemdesk dans `/data/history`, relevé en fond même page fermée (`nut.server.js`) |

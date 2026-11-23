@@ -5,6 +5,34 @@ import { LOGIN_HELP, LoginService, OPEN_FIELD } from './common.js';
 /** Combien de derniers terminés la carte Téléchargements montre, au plus. */
 export const MAX_DONE_COUNT = 20;
 
+/** Les réglages des derniers terminés, communs à tous les clients de la carte Téléchargements. */
+export const DONE_ENTRIES = {
+	// Catégories écartées de la liste des terminés (les doublons de cross-seed, par exemple).
+	hideCategories: v.optional(v.array(v.string())),
+	// Combien de derniers terminés montre la carte.
+	doneCount: v.optional(
+		v.pipe(
+			v.number(),
+			v.integer(),
+			v.minValue(1),
+			v.maxValue(MAX_DONE_COUNT, `au plus ${MAX_DONE_COUNT}`)
+		)
+	)
+};
+/** @type {import('./common.js').SourceField} */
+export const HIDE_FIELD = {
+	key: 'hideCategories',
+	label: 'Catégories masquées des terminés',
+	kind: 'list',
+	help: 'Se règle aussi depuis la carte Téléchargements.'
+};
+export const DONE_DOCS = {
+	hideCategories:
+		'Catégories écartées de la liste des terminés de la carte Téléchargements, par exemple celle de cross-seed. Réglable depuis la carte. Absente : toutes.',
+	doneCount:
+		'Combien de derniers terminés montre la carte Téléchargements, de 1 à 20. Réglable depuis la carte. 5 par défaut.'
+};
+
 /** @type {import('./common.js').Source} */
 export default {
 	id: 'qbittorrent',
@@ -13,12 +41,7 @@ export default {
 	group: 'Médias',
 	help: 'Torrents, et ceux qui sont bloqués.',
 	fields: [
-		{
-			key: 'hideCategories',
-			label: 'Catégories masquées des terminés',
-			kind: 'list',
-			help: 'Se règle aussi depuis la carte Téléchargements.'
-		},
+		HIDE_FIELD,
 		{ key: 'url', label: 'Adresse', kind: 'url', required: true },
 		{
 			key: 'login',
@@ -32,24 +55,11 @@ export default {
 	],
 	schema: v.object({
 		...LoginService.entries,
-		// Catégories écartées de la liste des terminés (les doublons de cross-seed, par exemple).
-		hideCategories: v.optional(v.array(v.string())),
-		// Combien de derniers terminés montre la carte.
-		doneCount: v.optional(
-			v.pipe(
-				v.number(),
-				v.integer(),
-				v.minValue(1),
-				v.maxValue(MAX_DONE_COUNT, `au plus ${MAX_DONE_COUNT}`)
-			)
-		)
+		...DONE_ENTRIES
 	}),
 	docs: {
 		'': 'Torrents, et ceux qui sont bloqués.',
-		hideCategories:
-			'Catégories écartées de la liste des terminés de la carte Téléchargements, par exemple celle de cross-seed. Réglable depuis la carte. Absente : toutes.',
-		doneCount:
-			'Combien de derniers terminés montre la carte Téléchargements, de 1 à 20. Réglable depuis la carte. 5 par défaut.'
+		...DONE_DOCS
 	},
 	severity: 'warning',
 	probe: (values) => {

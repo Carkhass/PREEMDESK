@@ -14,6 +14,10 @@ import homeassistant from './homeassistant.js';
 import jellyfin from './jellyfin.js';
 import emby from './emby.js';
 import plex from './plex.js';
+import transmission from './transmission.js';
+import deluge from './deluge.js';
+import sabnzbd from './sabnzbd.js';
+import nzbget from './nzbget.js';
 import lidarr from './lidarr.js';
 import nut from './nut.js';
 import overseerr from './overseerr.js';
@@ -51,6 +55,10 @@ export const SOURCES = [
 	emby,
 	plex,
 	qbittorrent,
+	transmission,
+	deluge,
+	sabnzbd,
+	nzbget,
 	cloudflare,
 	freebox,
 	adguard,

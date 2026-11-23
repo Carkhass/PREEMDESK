@@ -247,9 +247,10 @@
 		padding: 0;
 		list-style: none;
 	}
-	/* Une ligne par torrent : le nom prend la place, les valeurs s'alignent en colonnes à droite. */
+	/* Une ligne par torrent : le nom prend la place, les valeurs s'alignent en colonnes à droite. Bloqués et
+	   terminés : une taille (« 22.1 Go ») et une durée (« 59 min ») au plus, en caractères de la police à chasse fixe. */
 	.row {
-		--columns: 3.4rem 4.6rem;
+		--columns: 7ch 6ch;
 		position: relative;
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) var(--columns);
@@ -262,6 +263,10 @@
 	}
 	.row > * {
 		position: relative;
+	}
+	/* En cours : un débit (« 12.4 Mo/s ») à la place de la durée. */
+	.active .row {
+		--columns: 3.4rem 4.6rem;
 	}
 	.active .row::before {
 		content: '';

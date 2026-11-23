@@ -44,6 +44,10 @@ const WIDGETS = {
 		check: (widget) => (String(widget.version) === '6' ? '' : 'Pi-hole 6 seulement')
 	},
 	qbittorrent: { kind: 'qbittorrent', values: urlLogin },
+	transmission: { kind: 'transmission', values: urlLogin },
+	deluge: { kind: 'deluge', values: (widget) => ({ url: widget.url, key: widget.password }) },
+	sabnzbd: { kind: 'sabnzbd', values: urlKey },
+	nzbget: { kind: 'nzbget', values: urlLogin },
 	adguard: { kind: 'adguard', values: urlLogin },
 	frigate: { kind: 'frigate', values: urlLogin },
 	proxmox: {

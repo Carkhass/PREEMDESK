@@ -27,7 +27,7 @@ Priorités : **★★★** présent dans la plupart des homelabs, **★★** cou
 | `plex-now` → lecture en cours | Tautulli, Plex direct, Jellyfin, Emby | — | ★★★ |
 | `node`, `guests`, `storage` → hyperviseur et NAS | Proxmox, Unraid | TrueNAS, Synology DSM, OpenMediaVault | ★★★ |
 | `network` → filtrage DNS | AdGuard, Pi-hole | Technitium | ★★★ |
-| `downloads` → téléchargements | qBittorrent | Transmission, Deluge, SABnzbd, NZBGet | ★★★ |
+| `downloads` → téléchargements | qBittorrent, Transmission, Deluge, SABnzbd, NZBGet | — | ★★★ |
 | `counters`, `calendar`, `releases` | Radarr, Sonarr, Lidarr, Audiobookshelf, Seerr (et Jellyseerr) | Readarr | ★★ |
 | `cameras` | Frigate | Scrypted, Blue Iris | ★ |
 | `ups` → onduleur | NUT | apcupsd (Unraid, onduleurs APC) | ★★ |

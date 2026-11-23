@@ -96,7 +96,8 @@ export function severityOf(source, providers = {}) {
 
 /**
  * Alerte des téléchargements bloqués. Elle vise un service : la carte de ce service la reflète.
- * @param {{ stuck: string[], stalledDays: number } | null | undefined} torrents
+ * @param {{ stuck: string[], stalledDays: number, service?: string } | null | undefined} torrents
+ *   `service` : le client qui les tient, qBittorrent par défaut.
  */
 export function stuckTorrentsAlert(torrents) {
 	const stuck = torrents?.stuck ?? [];
@@ -104,8 +105,8 @@ export function stuckTorrentsAlert(torrents) {
 	const names = stuck.slice(0, 2).join(', ');
 	return {
 		title: `${stuck.length} téléchargement${stuck.length > 1 ? 's' : ''} bloqué${stuck.length > 1 ? 's' : ''} depuis plus de ${torrents.stalledDays} j`,
-		meta: `qbittorrent · stalledDL · ${names}${stuck.length > 2 ? '…' : ''}`,
-		service: 'qbittorrent',
+		meta: `${torrents.service ?? 'qbittorrent'} · stalledDL · ${names}${stuck.length > 2 ? '…' : ''}`,
+		service: torrents.service ?? 'qbittorrent',
 		short: `${stuck.length} bloqué${stuck.length > 1 ? 's' : ''}`
 	};
 }
@@ -206,7 +207,7 @@ export function buildAlerts(
 			...stuck,
 			id: 'torrents',
 			warn: true,
-			severity: severityOf('qbittorrent', providers),
+			severity: severityOf(stuck.service, providers),
 			href: tileOf(services, stuck.service)?.href
 		});
 	}

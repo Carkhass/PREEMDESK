@@ -496,6 +496,9 @@ function writeCardSources(doc, { desk, layout, index, type, sources, screen }) {
 	else card.delete('sources');
 }
 
+/** Les clients de la carte Téléchargements : ceux dont les derniers terminés se règlent depuis elle. */
+const DOWNLOADERS = ['qbittorrent', 'transmission', 'deluge', 'sabnzbd', 'nzbget'];
+
 /**
  * Les derniers terminés de la carte Téléchargements, réglés sur la source qu'elle lit. Seul ce qui
  * s'écarte du défaut s'écrit.
@@ -504,7 +507,8 @@ function writeCardSources(doc, { desk, layout, index, type, sources, screen }) {
  */
 function writeDownloadsDone(doc, { source, categories, count }) {
 	const provider = doc.getIn(['providers', source], true);
-	if (!isMap(provider) || String(provider.get('kind') ?? source) !== 'qbittorrent') {
+	const kind = String(isMap(provider) ? (provider.get('kind') ?? source) : '');
+	if (!isMap(provider) || !DOWNLOADERS.includes(kind)) {
 		throw new EditRefused('Cette source n’existe plus dans le fichier.');
 	}
 	if (categories?.length) provider.set('hideCategories', doc.createNode(categories, { flow: true }));

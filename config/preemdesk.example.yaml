@@ -120,6 +120,11 @@ providers:
   audiobookshelf: { url: http://192.168.1.20:13378, key: "${AUDIOBOOKSHELF_KEY}" }
   # Identifiants au format utilisateur!motdepasse
   qbittorrent: { url: http://192.168.1.20:8080, login: "${QBITTORRENT_LOGIN}" }
+  # Ou un autre client pour la carte Téléchargements (hideCategories et doneCount aussi) :
+  # transmission: { url: http://192.0.2.10:9091, login: "${TRANSMISSION_LOGIN}" }  # login si demandé
+  # deluge: { url: http://192.0.2.10:8112, key: "${DELUGE_PASSWORD}" }  # mot de passe de l'interface web
+  # sabnzbd: { url: http://192.0.2.10:8080, key: "${SABNZBD_KEY}" }
+  # nzbget: { url: http://192.0.2.10:6789, login: "${NZBGET_LOGIN}" }
   adguard:  { url: http://192.168.1.30, login: "${ADGUARD_LOGIN}" }
   # Pi-hole 6 s'additionne à AdGuard dans la carte réseau (mot de passe d'application : Réglages › API).
   # pihole: { url: http://pihole.lan, key: "${PIHOLE_KEY}" }

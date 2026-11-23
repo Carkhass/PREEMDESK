@@ -8,6 +8,7 @@ import * as frigate from './frigate.server.js';
 import * as glances from './glances.server.js';
 import * as nut from './nut.server.js';
 import * as pihole from './pihole.server.js';
+import { probeFor } from './downloader.server.js';
 
 /**
  * @type {Record<string, {
@@ -15,4 +16,15 @@ import * as pihole from './pihole.server.js';
  *   afterProbe?: (values: Record<string, unknown>, body: string, timeoutMs: number) => Promise<void>
  * }>}
  */
-export const SERVER_PARTS = { docker, freebox, frigate, glances, nut, pihole };
+export const SERVER_PARTS = {
+	docker,
+	freebox,
+	frigate,
+	glances,
+	nut,
+	pihole,
+	transmission: { probe: probeFor('transmission') },
+	deluge: { probe: probeFor('deluge') },
+	sabnzbd: { probe: probeFor('sabnzbd') },
+	nzbget: { probe: probeFor('nzbget') }
+};

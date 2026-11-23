@@ -66,6 +66,7 @@ import { recordedTraffic } from '#lib/history/archive.js';
 import { rangeOf } from '#lib/widgets/traffic/time.js';
 import { firstOptions } from '#lib/widgets/layout.js';
 import { createQbittorrent } from './qbittorrent.js';
+import { createDownloader } from './downloaders.js';
 import { createNut } from './nut.server.js';
 import { createWeather } from './weather.js';
 import {
@@ -749,12 +750,29 @@ function build(config, revision, providers, named) {
 	const qbittorrent = providers.qbittorrent
 		? createQbittorrent(providers.qbittorrent, request)
 		: null;
-	const torrents = qbittorrent ? shared(() => qbittorrent.summary(stalledDays)) : undefined;
+	/** @type {(() => Promise<any>) | undefined} */
+	let torrents = qbittorrent ? shared(() => qbittorrent.summary(stalledDays)) : undefined;
 	if (qbittorrent) {
 		found.downloads = withSource(
 			() => qbittorrent.downloads(stalledDays),
 			providers.qbittorrent.sourceName ?? 'qbittorrent'
 		);
+	}
+	// Sans qBittorrent, le premier autre client : Transmission, Deluge, SABnzbd ou NZBGet. Une lecture sert la
+	// carte et le bilan des bloqués.
+	const downloader = qbittorrent
+		? undefined
+		: /** @type {const} */ (['transmission', 'deluge', 'sabnzbd', 'nzbget']).find(
+				(kind) => providers[kind]
+			);
+	if (downloader) {
+		const client = createDownloader(downloader, providers[downloader], request);
+		const read = shared(() => client.read(stalledDays));
+		found.downloads = withSource(
+			async () => (await read()).card,
+			providers[downloader].sourceName ?? downloader
+		);
+		torrents = async () => (await read()).summary;
 	}
 	// Les demandes de Seerr (Overseerr, Jellyseerr).
 	if (providers.overseerr) {

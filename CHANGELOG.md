@@ -5,6 +5,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Carte Téléchargements : Transmission, Deluge, SABnzbd et NZBGet, avec le même réglage des terminés et la
+  même alerte des téléchargements bloqués que qBittorrent.
 - Carte Demandes : les demandes de Seerr (Overseerr, Jellyseerr), celles en attente en tête, chacune ouvre sa
   fiche.
 - Source Plex, sans Tautulli : flux en cours, derniers vus, affiches et débits dans la carte de lecture.
