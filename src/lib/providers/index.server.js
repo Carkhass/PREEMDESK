@@ -41,9 +41,12 @@ import { createMedia } from './media.js';
 import { fetchMockWidgets } from './mock.js';
 import { createNetwork, tunnelRoutes } from './network.js';
 import {
+	containerRows,
 	createContainerTraffic,
+	createContainerUsage,
 	createDocker,
 	createDockerTraffic,
+	createDockerUsage,
 	createPortainer,
 	tunnelClients,
 	watchedContainers,
@@ -890,6 +893,16 @@ function build(config, revision, providers, named) {
 			: undefined;
 	const dockerUrl = (providers.portainer ?? providers.docker)?.url;
 	const dockerManager = providers.portainer ? 'portainer' : 'docker';
+	// La carte Conteneurs : la liste de Services, plus le CPU et la RAM de ceux qui tournent.
+	if (containers) {
+		const usage = providers.portainer
+			? createContainerUsage(providers.portainer, json)
+			: createDockerUsage(providers.docker, json);
+		found.containers = withSource(async () => {
+			const docker = await containers();
+			return containerRows(docker, await usage(docker.refs));
+		}, providers[dockerManager].sourceName ?? dockerManager);
+	}
 	/**
 	 * Où tournent les services joints par nom de conteneur : l'hôte Docker, retrouvé par l'adresse de
 	 * Portainer ou par son nom parmi les invités de Proxmox (`places.js`).

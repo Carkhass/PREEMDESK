@@ -5,6 +5,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Carte Conteneurs : chaque conteneur de Portainer ou de Docker, son état, son CPU et sa RAM ; ceux en défaut
+  d'abord, puis les plus gourmands.
 - Sources TrueNAS (25.04 et plus, par son API JSON-RPC sur WebSocket) et Synology DSM 7 : cartes Hyperviseur,
   Invités et Stockage, ligne de Ressources avec historique, alerte critique d'un pool ou d'un volume en défaut.
   Écrites sans machine pour les essayer : retours bienvenus.

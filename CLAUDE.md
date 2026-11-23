@@ -120,6 +120,7 @@ docs/
 | `downloads` (en cours, bloqués, derniers terminés : nombre et catégories au choix) | qBittorrent `torrents/info` filtré ; ou Transmission, Deluge, SABnzbd, NZBGet, traduits dans la forme des torrents de qBittorrent (`downloaders.js`) : même carte, même réglage, même alerte des bloqués ; Usenet : échecs rangés en erreur |
 | `requests`, titré DEMANDES (celles en attente en tête, puis les plus récentes : titre, film ou série, qui, état, âge ; chaque titre ouvre sa fiche dans Seerr) | Seerr, Overseerr ou Jellyseerr (même API) : `/api/v1/request`, en attente lues à part, titres par `/movie/<id>` et `/tv/<id>` gardés en mémoire (`seerr.js`) |
 | `updates`, titré MISES À JOUR (images Docker en retard, les plus lourdes d'abord : majeure, mineure, correctif, image refaite ; « Tout est à jour. » sinon) | What's Up Docker `/api/containers` ou Cup `/api/v3/json` (`updates.js`) : Preemdesk n'interroge pas les registres lui-même (quotas de Docker Hub) ; Diun n'a pas d'API |
+| `containers`, titré CONTENEURS (chaque conteneur : en défaut d'abord avec sa raison, puis ceux qui tournent, les plus gourmands en tête, puis les arrêtés ; CPU à la manière de `docker stats`, 100 % par cœur, RAM sans le cache ; en étroit, la colonne DEPUIS s'efface) | Portainer ou Docker : la liste de Services, plus `stats?one-shot=true` par conteneur qui tourne, le CPU calculé entre deux relevés (`containerUsage`, `portainer.js`) |
 | `notes` (Markdown, tâches à cocher, édition dans la carte) | fichiers `.md` dans `notes.dir` (coffre Obsidian possible), `/api/notes` |
 | `ups` (onduleur : batterie, autonomie, conso, secteur ou batterie ; coupure = alerte critique ; courbe de conso de 1 h à 1 an, menu « 1 H ▾ », `options.range`) | NUT, port 3493, lecture seule (`docs/sondes.md`) ; historique tenu par Preemdesk dans `/data/history`, relevé en fond même page fermée (`nut.server.js`) |
 | `ticker` (bandeau NET//FEED : une info à la fois, « SOURCE : titre », qui glisse vers le bas ; un clic ouvre l'article) | flux RSS ou Atom (`feeds:`), lus par le serveur ; sans flux, l'état du homelab ; phrases maison d'un fichier (`file:`), glissées au hasard |
@@ -280,7 +281,7 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   `CARD_FIELDS`, `src/lib/widgets/fields.js`) ; une carte peut y ajouter ses réglages (les vues de l'Hyperviseur).
   Faites : Hyperviseur, Onduleur, BOX, Météo, Débit, Lecture, Téléchargements, Réseau, Invités, Maison. Les alertes
   d'une carte ne se masquent pas. Sans roue : les cartes faites d'une liste (Services, Alertes, Terminal, Notes, Liens,
-  Caméras, Flux, Topologie, Calendrier, Sorties, Stockage, Ressources, bandeau, onglets), qui ont leur menu ou ne
+  Caméras, Flux, Topologie, Calendrier, Sorties, Stockage, Ressources, Conteneurs, bandeau, onglets), qui ont leur menu ou ne
   sont que leur liste, et les Compteurs, sans en-tête (`options.compact`).
 - **Vues de l'hyperviseur** — Mesures, CPU, RAM et « l'un sous l'autre » se règlent par carte, dans sa roue crantée à
   droite du titre (`options.metrics`, `cpu`, `ram`, `stacked`, écrits par `cardViews`) ; `metricStyle`, `cpuView`,

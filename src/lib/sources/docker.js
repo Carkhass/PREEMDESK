@@ -39,5 +39,6 @@ export default {
 	},
 	severity: 'critical',
 	machine: 'hôte Docker',
+	cards: ['containers'],
 	metrics: ['docker.containers']
 };

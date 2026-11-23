@@ -210,24 +210,165 @@ export function tunnelClients(docker) {
 }
 
 /**
- * Lecture seule : relève les compteurs réseau des conteneurs demandés. Un relevé qui échoue ne donne
- * rien pour ce conteneur, sans toucher aux autres.
+ * Lecture seule : la réponse `stats` de chaque conteneur demandé, sans attendre un second relevé
+ * (`one-shot`). Un relevé qui échoue ne donne rien pour ce conteneur, sans toucher aux autres.
  * @param {(id: string, environment: number) => string} statsUrl
  * @param {Record<string, any>} settings
  * @param {ReturnType<typeof import('./json.js').jsonClient>} json
  */
-function trafficReader(statsUrl, settings, json) {
-	/** @param {{ name: string, id: string, environment: number }[]} refs */
+function statsReader(statsUrl, settings, json) {
+	/**
+	 * @param {{ name: string, id: string, environment: number }[]} refs
+	 * @returns {Promise<Record<string, any>>} Par nom de conteneur.
+	 */
 	return async (refs) =>
 		Object.fromEntries(
 			await Promise.all(
 				refs.map(async ({ name, id, environment }) => {
 					const url = `${statsUrl(id, environment)}?stream=false&one-shot=true`;
-					const stats = await json(url, settings).catch(() => null);
-					return [name, networkBytes(stats)];
+					return [name, await json(url, settings).catch(() => null)];
 				})
 			)
 		);
+}
+
+/**
+ * Les compteurs réseau des conteneurs demandés.
+ * @param {(id: string, environment: number) => string} statsUrl
+ * @param {Record<string, any>} settings
+ * @param {ReturnType<typeof import('./json.js').jsonClient>} json
+ */
+function trafficReader(statsUrl, settings, json) {
+	const read = statsReader(statsUrl, settings, json);
+	/** @param {{ name: string, id: string, environment: number }[]} refs */
+	return async (refs) =>
+		Object.fromEntries(
+			Object.entries(await read(refs)).map(([name, stats]) => [name, networkBytes(stats)])
+		);
+}
+
+/**
+ * @typedef {{ total: number, system: number }} CpuSample Les compteurs du processeur d'un relevé.
+ */
+
+/**
+ * Le CPU et la RAM d'un conteneur d'après sa réponse `stats`. Le CPU se compte comme `docker stats`
+ * (100 % par cœur occupé), entre ce relevé et le précédent (`previous`) : une lecture `one-shot` n'a pas de
+ * `precpu_stats`. La RAM sans le cache de fichiers inactif, comme `docker stats` aussi.
+ * @param {any} stats
+ * @param {CpuSample} [previous]
+ * @returns {{ cpu: number | null, mem: number | null, limit: number | null, sample: CpuSample | null }}
+ */
+export function containerUsage(stats, previous) {
+	const cpu = stats?.cpu_stats;
+	const total = Number(cpu?.cpu_usage?.total_usage);
+	const system = Number(cpu?.system_cpu_usage);
+	const sample = Number.isFinite(total) && Number.isFinite(system) ? { total, system } : null;
+	const before = stats?.precpu_stats?.system_cpu_usage
+		? {
+				total: Number(stats.precpu_stats.cpu_usage?.total_usage),
+				system: Number(stats.precpu_stats.system_cpu_usage)
+			}
+		: previous;
+	const cores = Number(cpu?.online_cpus) || cpu?.cpu_usage?.percpu_usage?.length || 1;
+	const spent = sample && before ? sample.total - before.total : NaN;
+	const elapsed = sample && before ? sample.system - before.system : NaN;
+	const memory = stats?.memory_stats;
+	const usage = Number(memory?.usage);
+	const cache = Number(
+		memory?.stats?.inactive_file ?? memory?.stats?.total_inactive_file ?? memory?.stats?.cache ?? 0
+	);
+	const limit = Number(memory?.limit);
+	return {
+		cpu: elapsed > 0 && spent >= 0 ? (spent / elapsed) * cores * 100 : null,
+		mem: Number.isFinite(usage) ? Math.max(0, usage - (Number.isFinite(cache) ? cache : 0)) : null,
+		limit: Number.isFinite(limit) && limit > 0 ? limit : null,
+		sample
+	};
+}
+
+/**
+ * La carte Conteneurs : chaque conteneur, son état, son CPU et sa RAM. Ceux en défaut d'abord, puis ceux
+ * qui tournent, les plus gourmands en tête, puis les arrêtés.
+ * @param {{ list: any[], total: number, running: number }} docker La forme de `mapContainers`.
+ * @param {Record<string, { cpu: number | null, mem: number | null, limit: number | null }>} usage Par nom.
+ */
+export function containerRows(docker, usage) {
+	// shortcut: usage lu par nom ; deux hôtes de Portainer avec un conteneur du même nom partagent ses chiffres,
+	// à clé par environnement et identifiant le jour où ça compte.
+	const rank = (/** @type {any} */ item) =>
+		item.state === 'failing' ? 0 : item.state === 'running' ? 1 : 2;
+	const rows = docker.list.map((item) => ({
+		name: String(item.name),
+		state: String(item.state),
+		...(item.reason ? { reason: String(item.reason) } : {}),
+		status: String(item.status ?? ''),
+		cpu: usage[item.name]?.cpu ?? null,
+		mem: usage[item.name]?.mem ?? null,
+		limit: usage[item.name]?.limit ?? null
+	}));
+	rows.sort(
+		(a, b) => rank(a) - rank(b) || (b.cpu ?? -1) - (a.cpu ?? -1) || a.name.localeCompare(b.name)
+	);
+	return {
+		total: docker.total,
+		running: docker.running,
+		failing: rows.filter((row) => row.state === 'failing').length,
+		rows
+	};
+}
+
+/**
+ * Le CPU et la RAM des conteneurs qui tournent, relevé après relevé : chaque lecture garde ses compteurs
+ * pour calculer le CPU de la suivante.
+ * @param {(id: string, environment: number) => string} statsUrl
+ * @param {Record<string, any>} settings
+ * @param {ReturnType<typeof import('./json.js').jsonClient>} json
+ */
+function usageReader(statsUrl, settings, json) {
+	const read = statsReader(statsUrl, settings, json);
+	/** @type {Map<string, CpuSample>} */
+	const previous = new Map();
+	/** @param {{ name: string, id: string, environment: number }[]} refs */
+	return async (refs) => {
+		const stats = await read(refs);
+		const ids = new Map(refs.map((ref) => [ref.name, ref.id]));
+		/** @type {Record<string, ReturnType<typeof containerUsage>>} */
+		const usage = {};
+		for (const [name, answer] of Object.entries(stats)) {
+			const id = String(ids.get(name));
+			const result = containerUsage(answer, previous.get(id));
+			if (result.sample) previous.set(id, result.sample);
+			usage[name] = result;
+		}
+		// Un conteneur disparu ne garde pas ses compteurs.
+		const alive = new Set(ids.values());
+		for (const id of previous.keys()) if (!alive.has(id)) previous.delete(id);
+		return usage;
+	};
+}
+
+/**
+ * Le CPU et la RAM des conteneurs, par Portainer.
+ * @param {{ url: string, key: string, insecure?: boolean }} options
+ * @param {ReturnType<typeof import('./json.js').jsonClient>} json
+ */
+export function createContainerUsage({ url, key, insecure = false }, json) {
+	return usageReader(
+		(id, environment) => `${url}/api/endpoints/${environment}/docker/containers/${id}/stats`,
+		{ headers: { 'X-API-Key': key }, insecure, label: 'Portainer' },
+		json
+	);
+}
+
+/**
+ * Le CPU et la RAM des conteneurs, par Docker.
+ * @param {{ url?: string }} options
+ * @param {ReturnType<typeof import('./json.js').jsonClient>} json
+ */
+export function createDockerUsage({ url = DOCKER_SOCKET }, json) {
+	const { base, settings } = dockerEndpoint(url);
+	return usageReader((id) => `${base}/containers/${id}/stats`, settings, json);
 }
 
 /**

@@ -38,6 +38,8 @@ const CARD_MODES = /** @type {const} */ ({
 	requests: 'one',
 	// Un outil de surveillance des images par carte : What's Up Docker ou Cup.
 	updates: 'one',
+	// Un gestionnaire de conteneurs par carte : Portainer ou Docker.
+	containers: 'one',
 	ups: 'one',
 	// Une ville par carte : deux lieux, deux cartes.
 	weather: 'one',

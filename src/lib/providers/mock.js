@@ -472,6 +472,120 @@ const DATA = {
 			}
 		]
 	},
+	containers: {
+		source: 'demo',
+		total: 14,
+		running: 12,
+		failing: 1,
+		rows: [
+			{
+				name: 'tdarr',
+				state: 'failing',
+				reason: 'redémarre en boucle',
+				status: 'redémarre',
+				cpu: null,
+				mem: null,
+				limit: null
+			},
+			{
+				name: 'plex',
+				state: 'running',
+				status: '6 j',
+				cpu: 142.3,
+				mem: 1.9 * 1024 ** 3,
+				limit: 16 * 1024 ** 3
+			},
+			{
+				name: 'immich-server',
+				state: 'running',
+				status: '6 j',
+				cpu: 38.5,
+				mem: 2.4 * 1024 ** 3,
+				limit: 16 * 1024 ** 3
+			},
+			{
+				name: 'qbittorrent',
+				state: 'running',
+				status: '2 j',
+				cpu: 12.1,
+				mem: 0.6 * 1024 ** 3,
+				limit: 16 * 1024 ** 3
+			},
+			{
+				name: 'frigate',
+				state: 'running',
+				status: '6 j',
+				cpu: 9.8,
+				mem: 1.1 * 1024 ** 3,
+				limit: 16 * 1024 ** 3
+			},
+			{
+				name: 'homeassistant',
+				state: 'running',
+				status: '3 j',
+				cpu: 3.2,
+				mem: 0.45 * 1024 ** 3,
+				limit: 16 * 1024 ** 3
+			},
+			{
+				name: 'sonarr',
+				state: 'running',
+				status: '6 j',
+				cpu: 1.4,
+				mem: 0.32 * 1024 ** 3,
+				limit: 16 * 1024 ** 3
+			},
+			{
+				name: 'radarr',
+				state: 'running',
+				status: '6 j',
+				cpu: 1.1,
+				mem: 0.29 * 1024 ** 3,
+				limit: 16 * 1024 ** 3
+			},
+			{
+				name: 'caddy',
+				state: 'running',
+				status: '6 j',
+				cpu: 0.6,
+				mem: 48 * 1024 ** 2,
+				limit: 16 * 1024 ** 3
+			},
+			{
+				name: 'adguardhome',
+				state: 'running',
+				status: '6 j',
+				cpu: 0.4,
+				mem: 96 * 1024 ** 2,
+				limit: 16 * 1024 ** 3
+			},
+			{
+				name: 'tautulli',
+				state: 'running',
+				status: '6 j',
+				cpu: 0.3,
+				mem: 140 * 1024 ** 2,
+				limit: 16 * 1024 ** 3
+			},
+			{
+				name: 'seerr',
+				state: 'running',
+				status: '6 j',
+				cpu: 0.2,
+				mem: 210 * 1024 ** 2,
+				limit: 16 * 1024 ** 3
+			},
+			{
+				name: 'gluetun',
+				state: 'running',
+				status: '2 j',
+				cpu: 0.2,
+				mem: 30 * 1024 ** 2,
+				limit: 16 * 1024 ** 3
+			},
+			{ name: 'minecraft', state: 'stopped', status: 'arrêté', cpu: null, mem: null, limit: null }
+		]
+	},
 	updates: {
 		source: 'demo',
 		watched: 24,

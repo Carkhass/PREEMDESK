@@ -32,5 +32,6 @@ export default {
 		insecure: values.insecure === true
 	}),
 	machine: 'hôte Docker',
+	cards: ['containers'],
 	metrics: ['portainer.containers']
 };

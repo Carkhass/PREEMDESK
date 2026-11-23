@@ -198,6 +198,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   par le bouton + (`?background=custom&wallpaper=circuit` pour en essayer un).
 - **Mode léger** (réglage « Mode léger ») : le mouvement s'arrête, pas les données ; les images des caméras
   arrivent trois fois moins souvent.
+- **Conteneurs :** chaque conteneur de Portainer ou de Docker, ceux en défaut en tête avec leur raison, puis les plus
+  gourmands ; le CPU se lit comme `docker stats` (100 % par cœur occupé) et s'affiche au deuxième relevé ; survoler une
+  ligne donne la RAM face à sa limite.
 - **Ressources :** plusieurs machines sur une carte, choisies depuis son titre ; pour Unraid, TrueNAS, Synology, Node
   Exporter et Glances, qui n'en gardent pas, Preemdesk tient lui-même un historique d'un an.
 - **Notes en Markdown**, éditées dans la carte, dans un dossier à soi (un coffre Obsidian, par exemple : `notes.dir`).

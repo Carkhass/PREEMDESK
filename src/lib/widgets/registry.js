@@ -31,6 +31,8 @@ import { meta as calendarMeta } from './calendar/meta.js';
 import Requests from './requests/Component.svelte';
 import Updates from './updates/Component.svelte';
 import { meta as updatesMeta } from './updates/meta.js';
+import Containers from './containers/Component.svelte';
+import { meta as containersMeta } from './containers/meta.js';
 import { meta as requestsMeta } from './requests/meta.js';
 import Ticker from './ticker/Component.svelte';
 import { meta as tickerMeta } from './ticker/meta.js';
@@ -85,6 +87,7 @@ export const WIDGETS = {
 	downloads: { meta: downloadsMeta, Component: Downloads },
 	requests: { meta: requestsMeta, Component: Requests },
 	updates: { meta: updatesMeta, Component: Updates },
+	containers: { meta: containersMeta, Component: Containers },
 	notes: { meta: notesMeta, Component: Notes },
 	ups: { meta: upsMeta, Component: Ups },
 	ticker: { meta: tickerMeta, Component: Ticker },
