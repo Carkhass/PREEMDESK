@@ -1,5 +1,6 @@
 import { splitLogin } from './json.js';
 import { createPihole } from './pihole.js';
+import { createTechnitium } from './technitium.js';
 
 /**
  * Un filtre DNS, quel qu'il soit (AdGuard, Pi-hole…), dans la forme que la carte réseau additionne.
@@ -179,7 +180,7 @@ export async function tunnelRoutes({ account, tunnel, key }, json) {
  * @param {ReturnType<typeof import('./json.js').jsonClient>} json
  * @param {typeof import('./http.server.js').request} request
  */
-export function createNetwork({ cloudflare, adguard, pihole }, json, request) {
+export function createNetwork({ cloudflare, adguard, pihole, technitium }, json, request) {
 	/** @template T @param {() => Promise<T>} load */
 	const safe = async (load) => {
 		try {
@@ -198,32 +199,38 @@ export function createNetwork({ cloudflare, adguard, pihole }, json, request) {
 	};
 
 	const readPihole = pihole ? createPihole(pihole, request) : null;
+	const readTechnitium = technitium ? createTechnitium(technitium, json) : null;
 
 	return async () => {
-		const [tunnel, tunnelConfig, dns, dnsStatus, piholeFilter] = await Promise.all([
-			cloudflare ? safe(() => json(base, { headers: cfHeaders, label: 'Cloudflare' })) : undefined,
-			cloudflare
-				? safe(() => json(`${base}/configurations`, { headers: cfHeaders, label: 'Cloudflare' }))
-				: undefined,
-			adguard
-				? safe(() =>
-						json(`${adguard.url}/control/stats`, { headers: dnsHeaders, label: 'AdGuard' })
-					)
-				: undefined,
-			adguard
-				? safe(() =>
-						json(`${adguard.url}/control/status`, { headers: dnsHeaders, label: 'AdGuard' })
-					)
-				: undefined,
-			readPihole ? readPihole() : undefined
-		]);
+		const [tunnel, tunnelConfig, dns, dnsStatus, piholeFilter, technitiumFilter] =
+			await Promise.all([
+				cloudflare
+					? safe(() => json(base, { headers: cfHeaders, label: 'Cloudflare' }))
+					: undefined,
+				cloudflare
+					? safe(() => json(`${base}/configurations`, { headers: cfHeaders, label: 'Cloudflare' }))
+					: undefined,
+				adguard
+					? safe(() =>
+							json(`${adguard.url}/control/stats`, { headers: dnsHeaders, label: 'AdGuard' })
+						)
+					: undefined,
+				adguard
+					? safe(() =>
+							json(`${adguard.url}/control/status`, { headers: dnsHeaders, label: 'AdGuard' })
+						)
+					: undefined,
+				readPihole ? readPihole() : undefined,
+				readTechnitium ? readTechnitium() : undefined
+			]);
 		return mapNetwork({
 			tunnel: tunnel?.result,
 			tunnelConfig: tunnelConfig?.result,
 			hasTunnel: Boolean(cloudflare),
 			filters: [
 				...(adguard ? [mapAdguard(dns, dnsStatus)] : []),
-				...(piholeFilter ? [piholeFilter] : [])
+				...(piholeFilter ? [piholeFilter] : []),
+				...(technitiumFilter ? [technitiumFilter] : [])
 			]
 		});
 	};

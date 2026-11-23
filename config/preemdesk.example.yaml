@@ -128,6 +128,7 @@ providers:
   adguard:  { url: http://192.168.1.30, login: "${ADGUARD_LOGIN}" }
   # Pi-hole 6 s'additionne à AdGuard dans la carte réseau (mot de passe d'application : Réglages › API).
   # pihole: { url: http://pihole.lan, key: "${PIHOLE_KEY}" }
+  # technitium: { url: http://192.0.2.10:5380, key: "${TECHNITIUM_TOKEN}" }  # jeton d'API, additionné aussi
   cloudflare: { account: "${CLOUDFLARE_ACCOUNTID}", tunnel: "${CLOUDFLARE_TUNNELID}", key: "${CLOUDFLARE_KEY}" }
   # Conteneurs à ignorer : ceux qu'on arrête exprès.
   portainer: { url: https://192.168.1.20:9443, key: "${PORTAINER_KEY}", insecure: true, ignore: [] }

@@ -5,6 +5,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Source Technitium DNS : ses requêtes et blocages additionnés à ceux d'AdGuard et de Pi-hole dans la carte réseau.
 - Carte Téléchargements : Transmission, Deluge, SABnzbd et NZBGet, avec le même réglage des terminés et la
   même alerte des téléchargements bloqués que qBittorrent.
 - Carte Demandes : les demandes de Seerr (Overseerr, Jellyseerr), celles en attente en tête, chacune ouvre sa

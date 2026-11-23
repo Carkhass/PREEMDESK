@@ -741,7 +741,7 @@ function build(config, revision, providers, named) {
 	}
 
 	const network =
-		providers.cloudflare || providers.adguard || providers.pihole
+		providers.cloudflare || providers.adguard || providers.pihole || providers.technitium
 			? shared(createNetwork(providers, json, request))
 			: undefined;
 	if (network) found.network = network;

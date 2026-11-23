@@ -18,6 +18,7 @@ import transmission from './transmission.js';
 import deluge from './deluge.js';
 import sabnzbd from './sabnzbd.js';
 import nzbget from './nzbget.js';
+import technitium from './technitium.js';
 import lidarr from './lidarr.js';
 import nut from './nut.js';
 import overseerr from './overseerr.js';
@@ -63,6 +64,7 @@ export const SOURCES = [
 	freebox,
 	adguard,
 	pihole,
+	technitium,
 	caddy,
 	nut,
 	frigate,

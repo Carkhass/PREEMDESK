@@ -47,6 +47,7 @@ const WIDGETS = {
 	transmission: { kind: 'transmission', values: urlLogin },
 	deluge: { kind: 'deluge', values: (widget) => ({ url: widget.url, key: widget.password }) },
 	sabnzbd: { kind: 'sabnzbd', values: urlKey },
+	technitium: { kind: 'technitium', values: urlKey },
 	nzbget: { kind: 'nzbget', values: urlLogin },
 	adguard: { kind: 'adguard', values: urlLogin },
 	frigate: { kind: 'frigate', values: urlLogin },

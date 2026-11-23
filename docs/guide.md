@@ -170,7 +170,7 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   (`docs/sondes.md`).
 - **Venir de Homepage :** Réglages › Services › IMPORTER DEPUIS HOMEPAGE. Colle `services.yaml` (et `bookmarks.yaml`
   si tu veux tes favoris) ; ANALYSER montre ce qui viendra, IMPORTER l'écrit. Les cartes de Homepage qui ont une source
-  ici (Sonarr, Radarr, Proxmox, qBittorrent, AdGuard, Pi-hole 6, Tautulli, Plex, Jellyfin, Emby, Transmission, Deluge, SABnzbd, NZBGet, Portainer, Frigate, Cloudflare…)
+  ici (Sonarr, Radarr, Proxmox, qBittorrent, AdGuard, Pi-hole 6, Tautulli, Plex, Jellyfin, Emby, Transmission, Deluge, SABnzbd, NZBGet, Technitium, Portainer, Frigate, Cloudflare…)
   deviennent des API, leurs clés dans `.env`. Une clé rangée dans les variables de Homepage (`{{HOMEPAGE_VAR_…}}`) ne
   vient pas : la liste « à faire à la main » le dit. Rien de ce qui existe déjà n'est remplacé.
 - **Réglages d'apparence dans l'adresse :** `?theme=cyan&background=crt` (les noms des clés d'`appearance`) donne
