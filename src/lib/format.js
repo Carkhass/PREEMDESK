@@ -57,6 +57,19 @@ export function withUnit(value, unit) {
 }
 
 /**
+ * La moyenne d'une température sur ses dernières minutes, d'après son historique à la minute (la plus
+ * récente en dernier) : « 78 °C », ou `null` sans au moins deux relevés.
+ * @param {unknown[] | undefined} history
+ * @param {number} [minutes]
+ */
+export function recentMean(history, minutes = 5) {
+	const values = /** @type {number[]} */ ((history ?? []).slice(-minutes).filter(isNumber));
+	return values.length < 2
+		? null
+		: `${Math.round(values.reduce((sum, value) => sum + value, 0) / values.length)} °C`;
+}
+
+/**
  * Largeur CSS d'une barre, bornée à 0–100 %.
  * @param {unknown} value
  */

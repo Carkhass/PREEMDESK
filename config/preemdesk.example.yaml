@@ -89,6 +89,9 @@ appearance:
 #   stalledTorrentDays: 30   # torrent bloqué depuis plus de N jours, de 1 à 365
 #   diskPercent: 90          # disque signalé au-delà de ce % (un disque d'array Unraid : au seuil critique seulement)
 #   diskCriticalPercent: 97  # alerte critique au-delà, au-dessus de diskPercent
+#   cpuTemp: 85              # °C du processeur qui déclenchent l'alerte du nœud…
+#   cpuTempMinutes: 2        # …s'ils tiennent ces minutes (les pointes d'un turbo n'y arrivent pas)
+#   cpuTempClear: 75         # rétablie seulement en dessous, pour ne pas clignoter autour du seuil
 # critical déclenche l'onglet ALERTE, warning reste dans la carte Alertes, info reste au journal.
 # Par défaut, proxmox, unraid, portainer, docker et cloudflare sont critical, les autres warning.
 providers:

@@ -101,6 +101,12 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'alerts.stalledTorrentDays': 'Un torrent bloqué depuis plus de N jours est signalé, de 1 à 365. 30 par défaut.',
 	'alerts.diskPercent':
 		'Un disque plein au-delà de ce %, de 1 à 100, est signalé. 90 par défaut. Les disques de données d’un array Unraid, qui se remplissent l’un après l’autre, ne comptent qu’à diskCriticalPercent : l’array entier dit s’il reste de la place.',
+	'alerts.cpuTemp':
+		"Température du processeur (°C) qui déclenche l'alerte du nœud, si elle tient cpuTempMinutes. De 40 à 120, 85 par défaut : les pointes d'un turbo restent en dessous.",
+	'alerts.cpuTempMinutes':
+		"Combien de minutes la température doit tenir cpuTemp avant l'alerte, de 0 (aussitôt) à 60. 2 par défaut.",
+	'alerts.cpuTempClear':
+		"L'alerte de température ne se rétablit que sous ce seuil (°C), plus bas que cpuTemp : une température qui oscille autour du seuil ne la fait pas clignoter. 75 par défaut.",
 	'alerts.diskCriticalPercent':
 		"Au-delà de ce %, l'alerte de disque devient critique ; au-dessus de diskPercent. 97 par défaut.",
 	'notes.dir':

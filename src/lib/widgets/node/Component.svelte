@@ -1,5 +1,5 @@
 <script>
-	import { barWidth, percent } from '#lib/format.js';
+	import { barWidth, percent, recentMean } from '#lib/format.js';
 	import CardGear from '#lib/ui/CardGear.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import Sparkline from '#lib/ui/Sparkline.svelte';
@@ -288,15 +288,21 @@
 	{#if !hidden.has('metrics')}
 		<div class="grid grid-cols-2 gap-x-4 gap-y-2.5">
 			{#each metrics as metric (metric.label)}
+				<!-- Une température dit aussi sa moyenne sur 5 min : une pointe d'un instant se lit pour ce qu'elle est. -->
+				{@const mean = String(metric.value).endsWith('°C') ? recentMean(metric.history) : null}
 				<!-- La courbe ou la barre tombe en bas de sa case : un libellé sur deux lignes ne décale rien. -->
 				<div class="flex flex-col" data-search>
-					<div class="flex items-center justify-between gap-2">
+					<div class="flex flex-wrap items-baseline justify-between gap-x-2">
 						<span class="cw-label">{metric.label}</span>
-						<span
-							class="font-mono text-[.8rem] whitespace-nowrap {metric.warn
-								? 'cw-warn-text'
-								: 'text-bright'}">{metric.value}</span
-						>
+						<span class="font-mono whitespace-nowrap">
+							<span class="text-[.8rem] {metric.warn ? 'cw-warn-text' : 'text-bright'}"
+								>{metric.value}</span
+							>{#if mean}<span class="node-mean" title="Moyenne sur 5 minutes"
+									><span class="sr-only">, moyenne sur 5 minutes </span><span aria-hidden="true"
+										>&nbsp;· 5 min&nbsp;</span
+									>{mean}</span
+								>{/if}
+						</span>
 					</div>
 					{#if options.chart && metric.history}
 						<div class="node-metric-bar mt-auto pt-1">
@@ -595,5 +601,9 @@
 		.meters.stacked .trace-plot.matrix-plot {
 			display: none;
 		}
+	}
+	.node-mean {
+		color: var(--color-label);
+		font-size: 0.66rem;
 	}
 </style>

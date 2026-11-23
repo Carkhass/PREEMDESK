@@ -62,6 +62,7 @@ import { createNodeExporter } from './node-exporter.js';
 import { createGlances } from './glances.js';
 import { createSeerr } from './seerr.js';
 import { createUpdates } from './updates.js';
+import { heatRule, judgeHeat } from './heat.js';
 import { wudHeaders } from '#lib/sources/wud.js';
 import { archiveOf, startRecorder } from '#lib/history/recorder.server.js';
 import { recordedTraffic } from '#lib/history/archive.js';
@@ -1067,7 +1068,8 @@ function build(config, revision, providers, named) {
 									name: `${providers.glances.sourceName ?? 'glances'} ${volume.name}`
 								}))
 							],
-							metrics: node?.metrics,
+							// La température du processeur, jugée sur la durée et avec hystérésis (`heat.js`).
+							metrics: judgeHeat('node', node?.metrics, heatRule(thresholds)),
 							checks: net?.checks,
 							torrents: summary,
 							containers: docker,
