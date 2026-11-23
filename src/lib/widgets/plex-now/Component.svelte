@@ -312,7 +312,8 @@
 	.mark[data-source='plex'] {
 		background: var(--color-warn);
 	}
-	.mark[data-source='jellyfin'] {
+	.mark[data-source='jellyfin'],
+	.mark[data-source='emby'] {
 		background: var(--color-violet);
 	}
 	.from {

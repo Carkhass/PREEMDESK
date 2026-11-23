@@ -344,6 +344,9 @@ export function createMedia(providers, json, request) {
 	const jellyfin = providers.jellyfin
 		? createJellyfin(providers.jellyfin.sourceName ?? 'jellyfin', providers.jellyfin, json, request)
 		: null;
+	const emby = providers.emby
+		? createJellyfin(providers.emby.sourceName ?? 'emby', providers.emby, json, request, 'emby')
+		: null;
 	/** @param {any} p */
 	const arrHeaders = (p) => ({ 'X-Api-Key': p.key });
 	/** @template T @param {() => Promise<T>} load */
@@ -421,6 +424,7 @@ export function createMedia(providers, json, request) {
 	});
 
 	const jellyfinHistoryOnce = slowly(async () => jellyfin?.history(PLEX_LIST_LENGTH) ?? []);
+	const embyHistoryOnce = slowly(async () => emby?.history(PLEX_LIST_LENGTH) ?? []);
 
 	/** @type {{ at: number, promise: Promise<any> } | undefined} */
 	let activityHit;
@@ -445,8 +449,8 @@ export function createMedia(providers, json, request) {
 	return {
 		hasCounters: Boolean(sonarr || radarr || lidarr || abs || overseerr),
 		hasCalendar: Boolean(sonarr || radarr || lidarr),
-		// Un lecteur au moins : Plex (par Tautulli) ou Jellyfin.
-		hasPlex: Boolean(tautulli || jellyfin),
+		// Un lecteur au moins : Plex (par Tautulli), Jellyfin ou Emby.
+		hasPlex: Boolean(tautulli || jellyfin || emby),
 
 		/**
 		 * L'adresse du serveur Plex, telle que Tautulli la connaît : la détection y rattache ses flux.
@@ -549,6 +553,20 @@ export function createMedia(providers, json, request) {
 							bandwidth,
 							recent: recent ?? []
 						};
+					})(),
+				emby &&
+					(async () => {
+						const [{ streams, bandwidth }, recent] = await Promise.all([
+							emby.streams(),
+							embyHistoryOnce()
+						]);
+						return {
+							source: 'emby',
+							href: openAddress(providers.emby),
+							streams,
+							bandwidth,
+							recent: recent ?? []
+						};
 					})()
 			].filter(Boolean);
 			const [results, upcoming] = await Promise.all([
@@ -586,6 +604,10 @@ export function createMedia(providers, json, request) {
 				return jellyfin && name === (providers.jellyfin.sourceName ?? 'jellyfin')
 					? jellyfin.poster(session)
 					: null;
+			}
+			if (id.startsWith('emby:')) {
+				const [, name, session] = id.split(':');
+				return emby && name === (providers.emby.sourceName ?? 'emby') ? emby.poster(session) : null;
 			}
 			if (!tautulli) return null;
 			const base = `${tautulli.url}/api/v2?apikey=${encodeURIComponent(tautulli.key)}`;

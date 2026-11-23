@@ -58,6 +58,7 @@ import {
 	mergeNowPlaying
 } from '#lib/providers/media.js';
 import {
+	createJellyfin,
 	jellyfinHeaders,
 	jellyfinTitle,
 	mapJellyfinHistory,
@@ -2731,4 +2732,34 @@ test('Frigate : les détections de la lightbox, avec leur instantané et leur cl
 	]);
 	assert.equal(EVENT_ID.test('1795385511.350056-1hvwqe'), true);
 	assert.equal(EVENT_ID.test('../etc/passwd'), false);
+});
+
+test('Emby : même lecture que Jellyfin, marquée emby, son journal et ses utilisateurs en { Items }', async () => {
+	const sessions = [
+		{ Id: 's1', UserName: 'ana', NowPlayingItem: { Name: 'Film', RunTimeTicks: 100 } }
+	];
+	const [stream] = mapJellyfinSessions(sessions, 'salon', 'emby');
+	assert.equal(stream.id, 'emby:salon:s1');
+	assert.equal(stream.source, 'emby');
+	/** @type {string[]} */
+	const asked = [];
+	const json = async (/** @type {string} */ url, /** @type {any} */ options) => {
+		asked.push(`${options.label} ${JSON.stringify(options.headers)}`);
+		if (url.includes('ActivityLog'))
+			return {
+				Items: [{ Type: 'playback.stop', ItemId: 'i1', UserId: 'u1', Date: '2026-11-23T10:00:00Z' }]
+			};
+		if (url.includes('/Items?')) return { Items: [{ Id: 'i1', Name: 'Film' }] };
+		return { Items: [{ Id: 'u1', Name: 'ana' }] };
+	};
+	const emby = createJellyfin(
+		'emby',
+		{ url: 'http://192.0.2.9:8096', key: 'k' },
+		json,
+		/** @type {any} */ (null),
+		'emby'
+	);
+	const [seen] = await emby.history(3);
+	assert.deepEqual([seen.title, seen.user, seen.source], ['Film', 'ana', 'emby']);
+	assert.equal(asked[0], 'Emby {"X-Emby-Token":"k"}');
 });

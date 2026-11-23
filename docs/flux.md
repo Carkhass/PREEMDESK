@@ -85,6 +85,7 @@ touche pas. Mesuré à zéro, un lien reste fin et n'affiche pas de chiffre.
 | `qbittorrent.down`, `qbittorrent.up` | Débit reçu et envoyé en cours | qBittorrent `/api/v2/transfer/info` |
 | `router.down`, `router.up` | Débit reçu et envoyé par la ligne Internet | Freebox OS `/connection` |
 | `plex.lan`, `plex.wan` | Bande passante des flux de Plex, à la maison et sur Internet | Tautulli `get_activity` |
+| `emby.lan`, `emby.wan` | Idem pour Emby | Emby `/Sessions` |
 | `jellyfin.lan`, `jellyfin.wan` | Idem pour Jellyfin : débit du transcodage, sinon du fichier ; local ou distant d'après l'adresse du lecteur | Jellyfin `/Sessions` |
 | `media.lan`, `media.wan` | Tous les lecteurs additionnés | les deux |
 

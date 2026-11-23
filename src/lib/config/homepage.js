@@ -33,6 +33,7 @@ const WIDGETS = {
 	audiobookshelf: { kind: 'audiobookshelf', values: urlKey },
 	tautulli: { kind: 'tautulli', values: urlKey },
 	jellyfin: { kind: 'jellyfin', values: urlKey },
+	emby: { kind: 'emby', values: urlKey },
 	homeassistant: { kind: 'homeassistant', values: urlKey },
 	unraid: { kind: 'unraid', values: urlKey },
 	portainer: { kind: 'portainer', values: urlKey },

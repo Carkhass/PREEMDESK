@@ -12,6 +12,7 @@ import freebox from './freebox.js';
 import frigate from './frigate.js';
 import homeassistant from './homeassistant.js';
 import jellyfin from './jellyfin.js';
+import emby from './emby.js';
 import lidarr from './lidarr.js';
 import nut from './nut.js';
 import overseerr from './overseerr.js';
@@ -46,6 +47,7 @@ export const SOURCES = [
 	audiobookshelf,
 	tautulli,
 	jellyfin,
+	emby,
 	qbittorrent,
 	cloudflare,
 	freebox,

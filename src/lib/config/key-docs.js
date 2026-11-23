@@ -212,7 +212,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'topology.links.*.kind': 'Nature du lien, qui fixe son trait et ses vues.',
 	'topology.links.*.label': 'Texte sur le lien.',
 	'topology.links.*.metric':
-		'Débit mesuré : caddy.total, caddy.host.<nom>, caddy.target, docker.<conteneur>.down ou .up, qbittorrent.down, plex.lan ou .wan, jellyfin.lan ou .wan, media.lan ou .wan (tous les lecteurs)… Sans mesure, le trait reste fin.',
+		'Débit mesuré : caddy.total, caddy.host.<nom>, caddy.target, docker.<conteneur>.down ou .up, qbittorrent.down, plex.lan ou .wan, jellyfin.lan ou .wan, emby.lan ou .wan, media.lan ou .wan (tous les lecteurs)… Sans mesure, le trait reste fin.',
 	'topology.links.*.views': 'Vues où le lien apparaît. Absent : déduites de kind.',
 
 	layouts:

@@ -5,6 +5,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Source Emby : ses flux et ses derniers vus dans la carte de lecture, avec Plex et Jellyfin.
 - Carte Ressources : la comète saute les trous de l'historique au lieu de traverser le vide ; Glances : la mesure
   faussée d'après un silence (tous les cœurs à 100 %) n'est plus relevée ; un relevé de fond qui tombe, puis reprend,
   l'écrit au journal.

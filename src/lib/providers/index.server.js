@@ -1000,7 +1000,9 @@ function build(config, revision, providers, named) {
 					!plex &&
 					(providers.tautulli
 						? { id: 'tautulli', name: 'Tautulli' }
-						: { id: 'jellyfin', name: 'Jellyfin' }),
+						: providers.jellyfin
+							? { id: 'jellyfin', name: 'Jellyfin' }
+							: { id: 'emby', name: 'Emby' }),
 				frigate && !detections && { id: 'frigate', name: 'Frigate' },
 				nut && !power && { id: 'nut', name: 'Onduleur (NUT)' },
 				found.home && !home && { id: 'homeassistant', name: 'Home Assistant' },
@@ -1141,6 +1143,9 @@ function build(config, revision, providers, named) {
 					...(plexIp ? [{ name: 'Plex', metric: 'plex', ip: plexIp }] : []),
 					...(providers.jellyfin
 						? [{ name: 'Jellyfin', metric: 'jellyfin', ip: resolve(providers.jellyfin.url) }]
+						: []),
+					...(providers.emby
+						? [{ name: 'Emby', metric: 'emby', ip: resolve(providers.emby.url) }]
 						: [])
 				],
 				hosted: hostedServices(withLabelled(config.services ?? [], docker?.services), resolve),
@@ -1203,7 +1208,9 @@ function build(config, revision, providers, named) {
 				'plex.lan': plex?.bandwidthBy?.tautulli?.lan ?? null,
 				'plex.wan': plex?.bandwidthBy?.tautulli?.wan ?? null,
 				'jellyfin.lan': plex?.bandwidthBy?.jellyfin?.lan ?? null,
-				'jellyfin.wan': plex?.bandwidthBy?.jellyfin?.wan ?? null
+				'jellyfin.wan': plex?.bandwidthBy?.jellyfin?.wan ?? null,
+				'emby.lan': plex?.bandwidthBy?.emby?.lan ?? null,
+				'emby.wan': plex?.bandwidthBy?.emby?.wan ?? null
 			};
 			for (const [host, bytes] of Object.entries(metrics?.hosts ?? {})) {
 				measures[`caddy.host.${host}`] = rates(`caddy.host.${host}`, bytes);

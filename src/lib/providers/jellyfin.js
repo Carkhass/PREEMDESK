@@ -1,5 +1,6 @@
 /**
- * Jellyfin : flux en cours et derniers vus, dans la forme commune de la carte de lecture.
+ * Jellyfin, et Emby dont il est issu (même API, authentifié par `X-Emby-Token`) : flux en cours et
+ * derniers vus, dans la forme commune de la carte de lecture.
  * L'authentification passe par l'en-tête `Authorization: MediaBrowser Token="…"` : Jellyfin 12 refuse
  * les anciennes façons (`X-Emby-Token`, `?api_key=`), et celle-ci marche aussi avec les versions d'avant.
  */
@@ -10,14 +11,19 @@ import { DEFAULT_LAN, inRanges, parseAddress } from '#lib/zones.js';
 /** Une session sans activité depuis plus longtemps n'est plus un flux. */
 const ACTIVE_WITHIN_SECONDS = 960;
 const TICKS_PER_SECOND = 10_000_000;
-/** Ce qui compte comme « vu » dans le journal d'activité de Jellyfin. */
-const STOPPED = new Set(['VideoPlaybackStopped', 'AudioPlaybackStopped']);
+/** Ce qui compte comme « vu » dans le journal d'activité : noms de Jellyfin, puis d'Emby 4. */
+const STOPPED = new Set(['VideoPlaybackStopped', 'AudioPlaybackStopped', 'playback.stop']);
+
+/** @typedef {'jellyfin' | 'emby'} Flavor */
 
 /** @param {string} key */
 export const jellyfinHeaders = (key) => ({
 	// Une clé Jellyfin est hexadécimale : un guillemet ne pourrait que casser l'en-tête.
 	Authorization: `MediaBrowser Token="${String(key).replaceAll('"', '')}"`
 });
+
+/** @param {string} key */
+export const embyHeaders = (key) => ({ 'X-Emby-Token': String(key) });
 
 /**
  * Le titre d'un élément, à la manière de Tautulli : « Série : Épisode S01E03 » ou le nom seul.
@@ -43,8 +49,9 @@ function posterItem(item) {
  * Les sessions qui lisent quelque chose, dans la forme commune.
  * @param {any[]} sessions Réponse de `/Sessions`.
  * @param {string} name Nom de la source, pour retrouver l'affiche d'un flux.
+ * @param {Flavor} [flavor]
  */
-export function mapJellyfinSessions(sessions, name) {
+export function mapJellyfinSessions(sessions, name, flavor = 'jellyfin') {
 	return (sessions ?? [])
 		.filter((session) => session?.NowPlayingItem)
 		.map((session) => {
@@ -53,7 +60,7 @@ export function mapJellyfinSessions(sessions, name) {
 			const total = Number(item.RunTimeTicks) || 0;
 			const position = Number(state.PositionTicks) || 0;
 			return {
-				id: `jellyfin:${name}:${session.Id}`,
+				id: `${flavor}:${name}:${session.Id}`,
 				title: jellyfinTitle(item),
 				user: session.UserName ?? '—',
 				state: state.IsPaused ? 'paused' : 'playing',
@@ -61,7 +68,7 @@ export function mapJellyfinSessions(sessions, name) {
 				decision: state.PlayMethod === 'Transcode' ? 'transcode' : 'direct',
 				player: session.DeviceName ?? session.Client ?? '',
 				poster: Boolean(posterItem(item)),
-				source: 'jellyfin'
+				source: flavor
 			};
 		});
 }
@@ -99,8 +106,9 @@ export function jellyfinBandwidth(sessions) {
  * @param {Record<string, any>} items Éléments vus, par identifiant.
  * @param {Record<string, string>} users Noms des utilisateurs, par identifiant.
  * @param {number} length
+ * @param {Flavor} [flavor]
  */
-export function mapJellyfinHistory(entries, items, users, length) {
+export function mapJellyfinHistory(entries, items, users, length, flavor = 'jellyfin') {
 	return (entries ?? [])
 		.filter((entry) => STOPPED.has(entry?.Type) && entry.ItemId)
 		.slice(0, length)
@@ -108,7 +116,7 @@ export function mapJellyfinHistory(entries, items, users, length) {
 			title: jellyfinTitle(items[entry.ItemId]),
 			user: users[entry.UserId] ?? '—',
 			at: Math.round(Date.parse(entry.Date) / 1000) || null,
-			source: 'jellyfin'
+			source: flavor
 		}));
 }
 
@@ -117,18 +125,20 @@ export function mapJellyfinHistory(entries, items, users, length) {
  * @param {{ url: string, key: string }} config
  * @param {(url: string, options?: any) => Promise<any>} json
  * @param {typeof import('./http.server.js').request} request
+ * @param {Flavor} [flavor]
  */
-export function createJellyfin(name, config, json, request) {
-	const headers = jellyfinHeaders(config.key);
+export function createJellyfin(name, config, json, request, flavor = 'jellyfin') {
+	const headers = flavor === 'emby' ? embyHeaders(config.key) : jellyfinHeaders(config.key);
+	const label = flavor === 'emby' ? 'Emby' : 'Jellyfin';
 	/** @param {string} path */
-	const get = (path) => json(`${config.url}${path}`, { headers, label: 'Jellyfin' });
+	const get = (path) => json(`${config.url}${path}`, { headers, label });
 
 	return {
 		/** Flux en cours, et ce qu'ils débitent. */
 		async streams() {
 			const sessions = await get(`/Sessions?activeWithinSeconds=${ACTIVE_WITHIN_SECONDS}`);
 			return {
-				streams: mapJellyfinSessions(sessions, name),
+				streams: mapJellyfinSessions(sessions, name, flavor),
 				bandwidth: jellyfinBandwidth(sessions)
 			};
 		},
@@ -149,10 +159,14 @@ export function createJellyfin(name, config, json, request) {
 			const items = Object.fromEntries(
 				(found?.Items ?? []).map((/** @type {any} */ item) => [item.Id, item])
 			);
+			// Emby 4.8 répond `{ Items }`, Jellyfin une liste.
 			const users = Object.fromEntries(
-				(people ?? []).map((/** @type {any} */ user) => [user.Id, user.Name])
+				(Array.isArray(people) ? people : (people?.Items ?? [])).map((/** @type {any} */ user) => [
+					user.Id,
+					user.Name
+				])
 			);
-			return mapJellyfinHistory(entries, items, users, length);
+			return mapJellyfinHistory(entries, items, users, length, flavor);
 		},
 
 		/**
