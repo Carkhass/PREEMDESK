@@ -3,6 +3,7 @@ import { speedAlerts } from './latency.js';
 import { homeAlerts } from './homeassistant.js';
 import { routerAlerts } from './freebox.js';
 import { backupsAlert } from './backups.js';
+import { diskAlerts } from './disks.js';
 import { providerInstances } from '#lib/config/instances.js';
 import { SOURCES } from '#lib/sources/index.js';
 
@@ -154,6 +155,7 @@ export function applyAlertsToServices(services, alerts) {
  * @param {{
  *   services?: any[],
  *   volumes?: any[],
+ *   disks?: { source: string, disks?: any[] | null }[],
  *   metrics?: any[],
  *   checks?: any[],
  *   torrents?: any,
@@ -172,6 +174,7 @@ export function buildAlerts(
 	{
 		services,
 		volumes,
+		disks,
 		metrics,
 		checks,
 		torrents,
@@ -305,6 +308,8 @@ export function buildAlerts(
 			});
 		}
 	}
+
+	alerts.push(...diskAlerts(disks ?? []));
 
 	for (const metric of metrics ?? []) {
 		if (metric.warn) {

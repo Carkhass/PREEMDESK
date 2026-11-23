@@ -1152,6 +1152,16 @@ function build(config, revision, providers, named) {
 									name: `${providers.synology.sourceName ?? 'synology'} ${volume.name}`
 								}))
 							],
+							// Les disques physiques : un SMART en défaut, un disque d'Unraid désactivé.
+							disks: [
+								{ source: providers.proxmox?.sourceName ?? 'proxmox', disks: storage?.disks },
+								{ source: providers.unraid?.sourceName ?? 'unraid', disks: nas?.disks },
+								{ source: providers.truenas?.sourceName ?? 'truenas', disks: pools?.disks },
+								{
+									source: providers.synology?.sourceName ?? 'synology',
+									disks: synologyStorage?.disks
+								}
+							],
 							// La température du processeur, jugée sur la durée et avec hystérésis (`heat.js`).
 							metrics: judgeHeat('node', node?.metrics, heatRule(thresholds)),
 							checks: net?.checks,

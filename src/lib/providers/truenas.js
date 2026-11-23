@@ -147,7 +147,15 @@ export function mapTrueNASStorage(data) {
 	const bad = volumes.filter((volume) => volume.problem).length;
 	return {
 		note: `${pools.length} pool${pools.length > 1 ? 's' : ''} · ${bad ? `${bad} en défaut` : 'tout en ligne'}`,
-		volumes
+		volumes,
+		// shortcut: la température seule ; l'état SMART passe par les alertes de TrueNAS, à lire si un testeur en a besoin.
+		disks: diskTemperatures(data?.temps).map((disk) => ({
+			name: disk.name,
+			model: '',
+			health: null,
+			temp: disk.temp,
+			wear: null
+		}))
 	};
 }
 

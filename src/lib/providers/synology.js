@@ -145,12 +145,34 @@ export function mapSynologyStorage(data) {
 			color: alert ? 'var(--color-warn)' : i % 2 ? 'var(--sec)' : 'var(--acc)'
 		};
 	});
-	const disks = (data?.storage?.disks ?? []).length;
+	const disks = synologyDisks(data?.storage?.disks);
 	const bad = volumes.filter((/** @type {any} */ volume) => volume.problem).length;
 	return {
-		note: `${disks} disque${disks > 1 ? 's' : ''} · ${bad ? `${bad} volume${bad > 1 ? 's' : ''} en défaut` : 'tout en ligne'}`,
-		volumes
+		note: `${disks.length} disque${disks.length > 1 ? 's' : ''} · ${bad ? `${bad} volume${bad > 1 ? 's' : ''} en défaut` : 'tout en ligne'}`,
+		volumes,
+		disks
 	};
+}
+
+/**
+ * Les disques de DSM : leur état (`overview_status`, sinon `smart_status`), leur température, et la vie
+ * restante d'un SSD quand DSM la juge fiable (`remain_life`).
+ * @param {any} list
+ * @returns {import('./disks.js').Disk[]}
+ */
+export function synologyDisks(list) {
+	return (Array.isArray(list) ? list : []).map((disk, i) => {
+		const state = disk.overview_status ?? disk.smart_status ?? disk.status;
+		const life = disk.remain_life?.trustable === false ? null : number(disk.remain_life?.value);
+		return {
+			name: String(disk.name ?? disk.id ?? `disque ${i + 1}`),
+			model: String(disk.model ?? '').trim(),
+			health: state ? (fine(state) ? 'ok' : 'failed') : null,
+			...(state && !fine(state) ? { reason: String(state).toLowerCase() } : {}),
+			temp: number(disk.temp),
+			wear: life === null || life < 0 ? null : Math.max(0, 100 - life)
+		};
+	});
 }
 
 /**

@@ -217,6 +217,30 @@ export function mapUnraidStorage(data) {
 		}))
 	];
 	const parities = array.parities ?? [];
+	/** @type {import('./disks.js').Disk[]} */
+	const disks = [...parities, ...(array.disks ?? []), ...(array.caches ?? [])]
+		// Un emplacement vide n'est pas un disque.
+		.filter((/** @type {any} */ disk) => disk.status !== 'DISK_NP')
+		.map((/** @type {any} */ disk) => {
+			const errors = number(disk.numErrors) ?? 0;
+			const status = String(disk.status ?? '').replace(/^DISK_/, '');
+			// Neuf (NEW) ou sans statut : rien à redire ; désactivé, invalide, manquant, mauvais : en défaut.
+			const bad = errors > 0 || /DSBL|INVALID|WRONG|MISSING/.test(status);
+			return {
+				name: String(disk.name ?? '?'),
+				model: '',
+				health: bad ? 'failed' : 'ok',
+				...(bad
+					? {
+							reason: errors
+								? `${errors} erreur${errors > 1 ? 's' : ''}`
+								: status.toLowerCase().replace(/_/g, ' ')
+						}
+					: {}),
+				temp: number(disk.temp) || null,
+				wear: null
+			};
+		});
 	const parity = parities.length
 		? parities.every(healthy)
 			? ' · parité ok'
@@ -224,7 +248,8 @@ export function mapUnraidStorage(data) {
 		: '';
 	return {
 		note: `${String(array.state ?? '—').toLowerCase()} · ${parts.length} disque${parts.length > 1 ? 's' : ''}${parity}`,
-		volumes
+		volumes,
+		disks
 	};
 }
 

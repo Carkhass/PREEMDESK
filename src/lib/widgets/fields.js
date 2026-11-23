@@ -47,6 +47,13 @@ export const CARD_FIELDS = {
 		['stats', 'statistiques des filtres DNS']
 	],
 	guests: [['gauges', 'CPU et RAM de chaque invité']],
+	storage: [
+		['volumes', 'volumes'],
+		['disks', 'disques'],
+		['model', 'modèle des disques'],
+		['temp', 'température des disques'],
+		['wear', 'usure des SSD']
+	],
 	home: [
 		['summary', 'résumé (lumières, ouvertures…)'],
 		['curves', 'courbes des capteurs']

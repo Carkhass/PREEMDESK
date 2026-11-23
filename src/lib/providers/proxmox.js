@@ -1,6 +1,7 @@
 import { formatBytes, formatRate, formatShare, formatUptime, ratio } from '#lib/format.js';
 import { ipOfUrl, pickAddress } from './graph.js';
 import { lastTask, mapBackups, vzdumpLog } from './backups.js';
+import { mapProxmoxDisks } from './disks.js';
 
 const STATUS_TTL_MS = 3000;
 const RRD_TTL_MS = 60000;
@@ -21,6 +22,8 @@ export const rrdTtl = (timeframe) => RRD_TTL_BY_TIMEFRAME[timeframe] ?? RRD_TTL_
 const DISCOVERY_TTL_MS = 300000;
 /** Les sauvegardes changent une fois par jour au plus : la liste d'un stockage se relit toutes les 5 min. */
 const BACKUP_TTL_MS = 300000;
+/** La liste des disques lance smartctl sur chacun : relue toutes les 30 min, comme un disque change d'état. */
+const DISKS_TTL_MS = 30 * 60000;
 /** Les tâches vzdump relues : assez pour remonter à une sauvegarde mensuelle à côté d'une quotidienne. */
 const BACKUP_TASKS = 50;
 /** Les journaux des tâches finies, lus une fois : `url|upid` → leurs sauvegardes. */
@@ -465,7 +468,21 @@ export function createProxmox(options, request, readSensors) {
 		},
 		guests: async () =>
 			mapGuests(await get('/cluster/resources?type=vm', STATUS_TTL_MS), options.href ?? url),
-		storage: async () => mapStorage(await get(`${nodePath}/storage`, RRD_TTL_MS), options.storages),
+		storage: async () => {
+			const [storages, disks] = await Promise.all([
+				get(`${nodePath}/storage`, RRD_TTL_MS),
+				// Un jeton sans Sys.Audit, ou un smartctl qui traîne : la carte garde ses volumes, sans disques.
+				get(`${nodePath}/disks/list`, DISKS_TTL_MS).catch(() => null)
+			]);
+			const list = disks && mapProxmoxDisks(disks);
+			// Les sondes ne donnent qu'une température de disque : celle du NVMe, s'il est seul de son espèce.
+			const sensed = list && (await readSensors?.().catch(() => null));
+			const nvme = list?.filter((/** @type {any} */ disk) => disk.name.startsWith('nvme')) ?? [];
+			if (sensed?.disk != null && sensed.diskLabel === 'nvme temp' && nvme.length === 1) {
+				nvme[0].temp = Math.round(sensed.disk);
+			}
+			return { ...mapStorage(storages, options.storages), disks: list };
+		},
 		/** @param {string} [range] */
 		traffic: async (range = '24h') =>
 			mapTraffic(await rrd(RANGE_TIMEFRAMES[range] ?? 'day'), await status(), range, node),

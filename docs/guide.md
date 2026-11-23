@@ -91,8 +91,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   `[SYS//NET] texte` s'affiche sous ce nom. Pendant une alerte critique, les phrases se taisent.
 - **Textes coupés.** Un nom trop long pour sa place se termine en fondu ; il défile quand on survole sa carte (ou
   qu'on y arrive au clavier), avec une pause à chaque bout. Au doigt, c'est la carte touchée qui défile.
-- **Ce que montre une carte.** Hyperviseur, Onduleur, BOX, Météo, Débit, Lecture, Téléchargements, Réseau, Invités et
-  Maison ont une roue crantée à droite de leur titre, visible au survol : AFFICHER y coche les blocs de la carte (la
+- **Ce que montre une carte.** Hyperviseur, Onduleur, BOX, Météo, Débit, Lecture, Téléchargements, Réseau, Invités,
+  Stockage et Maison ont une roue crantée à droite de leur titre, visible au survol : AFFICHER y coche les blocs de la carte (la
   courbe de l'onduleur, le Wi-Fi de la box…). Pour cette carte seule, écrit dans le YAML (`options.hide`) ; une carte
   allégée descend plus bas en mode édition. Les alertes restent.
 - **Vues de l'hyperviseur.** La roue crantée, à droite du titre de la carte, règle cette carte seule : les mesures (barres
@@ -198,6 +198,10 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   par le bouton + (`?background=custom&wallpaper=circuit` pour en essayer un).
 - **Mode léger** (réglage « Mode léger ») : le mouvement s'arrête, pas les données ; les images des caméras
   arrivent trois fois moins souvent.
+- **Disques :** sous ses volumes, la carte Stockage liste les disques physiques que sa source connaît : verdict SMART
+  et usure des SSD (Proxmox, avec le jeton en lecture seule), état et erreurs (Unraid), état et usure (Synology),
+  température (Unraid, Synology, TrueNAS ; Proxmox par les sondes, pour un NVMe seul). Un disque en défaut lève une
+  alerte critique. Sa roue crantée masque les volumes, les disques, le modèle, la température ou l'usure.
 - **Sauvegardes :** la source Proxmox suffit, sans droit de plus : la carte lit les journaux des sauvegardes vzdump
   (la dernière de chaque invité, son âge et sa taille, les échecs). Une machine sans sauvegarde depuis plus de
   `alerts.backupDays` jours (8 par défaut) passe en retard et lève une alerte simple ; un invité jamais sauvegardé

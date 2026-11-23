@@ -42,7 +42,7 @@ Priorités : **★★★** présent dans la plupart des homelabs, **★★** cou
 | Conteneurs | fait (`containers`) : liste, état, CPU et RAM, ceux en défaut d'abord | Portainer, API Docker (Dockge : par son Docker) | ★★★ |
 | Mises à jour | fait (`updates`) : images en retard, versions, écart (majeure, mineure, correctif, refaite) | What's Up Docker, Cup (Diun n'a pas d'API à lire) | ★★★ |
 | Sauvegardes | fait (`backups`) : dernière sauvegarde par machine, âge, taille, échecs, place ; alerte au-delà de `alerts.backupDays` | Proxmox (vzdump), Proxmox Backup Server ; restent Duplicati, Kopia, Backrest (Restic) | ★★ |
-| Santé des disques | SMART, températures | Scrutiny | ★★ |
+| Santé des disques | fait dans `storage` : SMART, usure, températures, alerte critique (Proxmox, Unraid, Synology, TrueNAS). Restent, pour plus tard : plusieurs sources dans une carte, Scrutiny (Linux nu, attributs SMART et leur évolution) | Scrutiny | ★★ |
 | Métriques système | machine hors hyperviseur | Glances, Netdata | ★ |
 
 ### Réseau et accès

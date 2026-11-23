@@ -104,7 +104,7 @@ docs/
 |---|---|
 | `node`, titré HYPERVISEUR (CPU et RAM en anneaux, battement, oscilloscope, crêtes, niveau ou matrice, au choix dans Affichage, temp CPU/NVMe ou courbe de chaque disque, RAM, swap, réseau) | Proxmox API `/nodes/{n}/status`, `rrddata` ; températures : Node Exporter (`docs/sondes.md`) ; ou Unraid (GraphQL) ; ou toute machine Linux par Node Exporter (`node-exporter`, `src/lib/providers/node-exporter.js`) ; ou Glances (`glances.js`, API v4 ou v3), avec TOP ▸ : ses processus dans une fenêtre (`/api/machines/<source>/top`, réseau local) ; ou TrueNAS 25.04 et plus (JSON-RPC sur WebSocket `/api/current`, connexion tenue ouverte, `reporting.realtime`, `truenas-rpc.server.js`) ; ou Synology DSM 7 (`/webapi/entry.cgi` en POST, session par compte, `synology.js`) |
 | `guests` (LXC/VM, CPU, RAM) | Proxmox `/cluster/resources?type=vm` ; ou Unraid : VM et conteneurs, sans CPU ni RAM par invité ; ou TrueNAS : VM et applications ; ou Synology : VM et conteneurs (Container Manager) |
-| `storage` | Proxmox `/nodes/{n}/storage` ; ou Unraid : array, disques, pools, parité ; ou Node Exporter : chaque système de fichiers réel, une fois par disque ; ou TrueNAS : un volume par pool ; ou Synology : un volume par volume DSM (pool ou volume en défaut : alerte critique, `problem`) |
+| `storage` | Proxmox `/nodes/{n}/storage` ; ou Unraid : array, disques, pools, parité ; ou Node Exporter : chaque système de fichiers réel, une fois par disque ; ou TrueNAS : un volume par pool ; ou Synology : un volume par volume DSM (pool ou volume en défaut : alerte critique, `problem`) ; dessous, les disques physiques (`disks`, `disks.js`) : Proxmox `/nodes/{n}/disks/list` (SMART, usure, relu toutes les 30 min, température du NVMe par les sondes), Unraid (état, erreurs, température), Synology (état, usure), TrueNAS (température) ; disque en défaut : alerte critique ; roue crantée : volumes, disques, modèle, température, usure |
 | `counters` (films, séries, albums, livres, requêtes) | Radarr/Sonarr/Lidarr/ABS/Overseerr |
 | `services` (par gestionnaire, statut + métrique courte, couleur par groupe ; à gauche, une matrice d'une case par service) | ping HTTP + API, Proxmox, Portainer ou Docker (socket, étiquettes) |
 | `traffic`, titré RESSOURCES (CPU/RAM/pression I/O de 1 h à 1 an ; une machine en grand avec sa comète, ou une ligne par machine choisie : nœud, VM, LXC, Unraid, Linux) | Proxmox `rrddata` du nœud et de chaque invité ; Unraid et Node Exporter relevés chaque minute par Preemdesk, historique dans `/data/history` (`src/lib/history`) |
@@ -280,9 +280,9 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
 - **Roue crantée des cartes** — Une roue commune (`src/lib/ui/CardGear.svelte`), à droite du titre, hors du mode
   édition : AFFICHER coche les blocs de la carte, écrits dans `options.hide` (`cardHide`, clés permises par
   `CARD_FIELDS`, `src/lib/widgets/fields.js`) ; une carte peut y ajouter ses réglages (les vues de l'Hyperviseur).
-  Faites : Hyperviseur, Onduleur, BOX, Météo, Débit, Lecture, Téléchargements, Réseau, Invités, Maison. Les alertes
+  Faites : Hyperviseur, Onduleur, BOX, Météo, Débit, Lecture, Téléchargements, Réseau, Invités, Stockage, Maison. Les alertes
   d'une carte ne se masquent pas. Sans roue : les cartes faites d'une liste (Services, Alertes, Terminal, Notes, Liens,
-  Caméras, Flux, Topologie, Calendrier, Sorties, Stockage, Ressources, Conteneurs, Sauvegardes, bandeau, onglets), qui ont leur menu ou ne
+  Caméras, Flux, Topologie, Calendrier, Sorties, Ressources, Conteneurs, Sauvegardes, bandeau, onglets), qui ont leur menu ou ne
   sont que leur liste, et les Compteurs, sans en-tête (`options.compact`).
 - **Vues de l'hyperviseur** — Mesures, CPU, RAM et « l'un sous l'autre » se règlent par carte, dans sa roue crantée à
   droite du titre (`options.metrics`, `cpu`, `ram`, `stacked`, écrits par `cardViews`) ; `metricStyle`, `cpuView`,

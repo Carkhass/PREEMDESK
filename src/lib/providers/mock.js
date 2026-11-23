@@ -225,6 +225,11 @@ const DATA = {
 			{ name: 'local-lvm · NVMe', value: '58 % · usure 27 %', pct: 58, color: 'var(--acc)' },
 			{ name: 'NAS-01 · array', value: '14.5 / 22 To', pct: 66, color: 'var(--sec)' },
 			{ name: 'ssd-backup', value: '31 / 146 Go', pct: 21, color: 'var(--acc)' }
+		],
+		disks: [
+			{ name: 'nvme0n1', model: 'WD SN530 256 Go', health: 'ok', temp: 46, wear: 27 },
+			{ name: 'sda', model: 'Intel 320 160 Go', health: 'ok', temp: null, wear: 13 },
+			{ name: 'sdb', model: 'Seagate IronWolf 8 To', health: 'ok', temp: 34, wear: null }
 		]
 	},
 	counters: {
