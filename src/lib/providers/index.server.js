@@ -68,6 +68,7 @@ import { truenasLink } from './truenas-rpc.server.js';
 import { createSynology } from './synology.js';
 import { createSeerr } from './seerr.js';
 import { createUpdates } from './updates.js';
+import { createPbs } from './backups.js';
 import { heatRule, judgeHeat } from './heat.js';
 import { wudHeaders } from '#lib/sources/wud.js';
 import { archiveOf, startRecorder } from '#lib/history/recorder.server.js';
@@ -834,6 +835,14 @@ function build(config, revision, providers, named) {
 			config.sourceName ?? watcher
 		);
 	}
+	// Les sauvegardes : celles que la carte nomme, sinon les vzdump de Proxmox, sinon Proxmox Backup Server.
+	const backupKind =
+		/** @type {const} */ (['proxmox', 'pbs']).find((kind) => named.has(kind) && providers[kind]) ??
+		(proxmox ? 'proxmox' : providers.pbs ? 'pbs' : undefined);
+	const readBackups = backupKind === 'pbs' ? createPbs(providers.pbs, json) : proxmox?.backups;
+	const backups = readBackups ? shared(() => readBackups(thresholds.backupDays)) : undefined;
+	if (backups && backupKind)
+		found.backups = withSource(backups, providers[backupKind].sourceName ?? backupKind);
 	// Un onduleur par NUT : son état sert aussi aux alertes et au relevé de fond.
 	const nut = providers.nut ? shared(createNut(providers.nut), 5000) : undefined;
 	if (nut) found.ups = withSource(nut, providers.nut.sourceName ?? 'nut');
@@ -1037,6 +1046,7 @@ function build(config, revision, providers, named) {
 		network ||
 		torrents ||
 		containers ||
+		backups ||
 		frigate ||
 		nut ||
 		media.hasPlex ||
@@ -1065,7 +1075,8 @@ function build(config, revision, providers, named) {
 				machine,
 				glancesStorage,
 				pools,
-				synologyStorage
+				synologyStorage,
+				saved
 			] = await Promise.all([
 				optional(ping),
 				optional(proxmox?.storage),
@@ -1083,7 +1094,8 @@ function build(config, revision, providers, named) {
 				optional(linux?.storage),
 				optional(glances?.storage),
 				optional(truenas?.storage),
-				optional(synology?.storage)
+				optional(synology?.storage),
+				optional(found.backups)
 			]);
 			const down = [
 				proxmox && !node && { id: 'proxmox', name: 'Proxmox' },
@@ -1092,6 +1104,7 @@ function build(config, revision, providers, named) {
 				glances && !glancesStorage && { id: 'glances', name: 'Glances' },
 				truenas && !pools && { id: 'truenas', name: 'TrueNAS' },
 				synology && !synologyStorage && { id: 'synology', name: 'Synology' },
+				backupKind === 'pbs' && !saved && { id: 'pbs', name: 'Proxmox Backup Server' },
 				torrents && !summary && { id: 'qbittorrent', name: 'qBittorrent' },
 				containers &&
 					!docker && { id: dockerManager, name: providers.portainer ? 'Portainer' : 'Docker' },
@@ -1144,6 +1157,7 @@ function build(config, revision, providers, named) {
 							checks: net?.checks,
 							torrents: summary,
 							containers: docker,
+							backups: saved && { ...saved, kind: backupKind },
 							ups: power?.ups,
 							speed,
 							home: home ? { data: home, specs: entitySpecs(configWidgets(config)) } : undefined,

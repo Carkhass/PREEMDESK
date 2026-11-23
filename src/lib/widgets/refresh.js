@@ -17,6 +17,7 @@ export const DEFAULT_REFRESH = {
 	updates: 300,
 	// Le CPU de chaque conteneur se mesure entre deux relevés : une lecture par conteneur à chaque fois.
 	containers: 15,
+	backups: 300,
 	ups: 10,
 	// La météo change lentement, et Open-Meteo demande de ne pas l'interroger sans cesse.
 	weather: 900,

@@ -46,6 +46,6 @@ export default {
 		insecure: values.insecure === true
 	}),
 	machine: 'nœud Proxmox',
-	cards: ['node', 'guests', 'storage', 'traffic'],
+	cards: ['node', 'guests', 'storage', 'traffic', 'backups'],
 	metrics: ['proxmox.guests']
 };

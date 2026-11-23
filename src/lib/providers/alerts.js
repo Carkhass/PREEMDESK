@@ -2,6 +2,7 @@ import { upsAlerts } from './nut.js';
 import { speedAlerts } from './latency.js';
 import { homeAlerts } from './homeassistant.js';
 import { routerAlerts } from './freebox.js';
+import { backupsAlert } from './backups.js';
 import { providerInstances } from '#lib/config/instances.js';
 import { SOURCES } from '#lib/sources/index.js';
 
@@ -157,6 +158,7 @@ export function applyAlertsToServices(services, alerts) {
  *   checks?: any[],
  *   torrents?: any,
  *   containers?: any,
+ *   backups?: any,
  *   ups?: any[],
  *   speed?: any,
  *   home?: { data: any, specs: any[] },
@@ -167,7 +169,20 @@ export function applyAlertsToServices(services, alerts) {
  * @returns {Alert[]}
  */
 export function buildAlerts(
-	{ services, volumes, metrics, checks, torrents, containers, ups, speed, home, router, down },
+	{
+		services,
+		volumes,
+		metrics,
+		checks,
+		torrents,
+		containers,
+		backups,
+		ups,
+		speed,
+		home,
+		router,
+		down
+	},
 	options = {}
 ) {
 	const diskPercent = options.diskPercent ?? DEFAULT_DISK_PERCENT;
@@ -198,6 +213,18 @@ export function buildAlerts(
 				warn: true
 			});
 		}
+	}
+
+	// Une sauvegarde en retard n'est pas une panne : alerte simple, sauf gravité choisie pour Proxmox Backup Server.
+	const saved = backupsAlert(backups);
+	if (saved) {
+		alerts.push({
+			...saved,
+			id: 'backups',
+			warn: true,
+			severity: backups?.kind === 'pbs' ? severityOf(saved.service, providers) : 'warning',
+			href: tileOf(services, saved.service)?.href
+		});
 	}
 
 	const stuck = stuckTorrentsAlert(torrents);

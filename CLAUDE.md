@@ -121,6 +121,7 @@ docs/
 | `requests`, titré DEMANDES (celles en attente en tête, puis les plus récentes : titre, film ou série, qui, état, âge ; chaque titre ouvre sa fiche dans Seerr) | Seerr, Overseerr ou Jellyseerr (même API) : `/api/v1/request`, en attente lues à part, titres par `/movie/<id>` et `/tv/<id>` gardés en mémoire (`seerr.js`) |
 | `updates`, titré MISES À JOUR (images Docker en retard, les plus lourdes d'abord : majeure, mineure, correctif, image refaite ; « Tout est à jour. » sinon) | What's Up Docker `/api/containers` ou Cup `/api/v3/json` (`updates.js`) : Preemdesk n'interroge pas les registres lui-même (quotas de Docker Hub) ; Diun n'a pas d'API |
 | `containers`, titré CONTENEURS (chaque conteneur : en défaut d'abord avec sa raison, puis ceux qui tournent, les plus gourmands en tête, puis les arrêtés ; CPU à la manière de `docker stats`, 100 % par cœur, RAM sans le cache ; en étroit, la colonne DEPUIS s'efface) | Portainer ou Docker : la liste de Services, plus `stats?one-shot=true` par conteneur qui tourne, le CPU calculé entre deux relevés (`containerUsage`, `portainer.js`) |
+| `backups`, titré SAUVEGARDES (la dernière sauvegarde de chaque machine : en échec ou en retard d'abord, puis les plus vieilles, puis les invités jamais sauvegardés, sans alerte ; âge et taille ; au pied, la place du stockage et la dernière tâche ; retard au-delà de `alerts.backupDays`, 8 j par défaut, alerte simple) | Proxmox : journaux des tâches vzdump (`/nodes/{n}/tasks/{upid}/log`), lisibles par PVEAuditor quand la liste des fichiers exige `VM.Backup`, lus une fois chacun (`vzdumpLog`) ; ou Proxmox Backup Server : instantanés de chaque datastore, vérification, place (`backups.js`) |
 | `notes` (Markdown, tâches à cocher, édition dans la carte) | fichiers `.md` dans `notes.dir` (coffre Obsidian possible), `/api/notes` |
 | `ups` (onduleur : batterie, autonomie, conso, secteur ou batterie ; coupure = alerte critique ; courbe de conso de 1 h à 1 an, menu « 1 H ▾ », `options.range`) | NUT, port 3493, lecture seule (`docs/sondes.md`) ; historique tenu par Preemdesk dans `/data/history`, relevé en fond même page fermée (`nut.server.js`) |
 | `ticker` (bandeau NET//FEED : une info à la fois, « SOURCE : titre », qui glisse vers le bas ; un clic ouvre l'article) | flux RSS ou Atom (`feeds:`), lus par le serveur ; sans flux, l'état du homelab ; phrases maison d'un fichier (`file:`), glissées au hasard |
@@ -281,7 +282,7 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   `CARD_FIELDS`, `src/lib/widgets/fields.js`) ; une carte peut y ajouter ses réglages (les vues de l'Hyperviseur).
   Faites : Hyperviseur, Onduleur, BOX, Météo, Débit, Lecture, Téléchargements, Réseau, Invités, Maison. Les alertes
   d'une carte ne se masquent pas. Sans roue : les cartes faites d'une liste (Services, Alertes, Terminal, Notes, Liens,
-  Caméras, Flux, Topologie, Calendrier, Sorties, Stockage, Ressources, Conteneurs, bandeau, onglets), qui ont leur menu ou ne
+  Caméras, Flux, Topologie, Calendrier, Sorties, Stockage, Ressources, Conteneurs, Sauvegardes, bandeau, onglets), qui ont leur menu ou ne
   sont que leur liste, et les Compteurs, sans en-tête (`options.compact`).
 - **Vues de l'hyperviseur** — Mesures, CPU, RAM et « l'un sous l'autre » se règlent par carte, dans sa roue crantée à
   droite du titre (`options.metrics`, `cpu`, `ram`, `stacked`, écrits par `cardViews`) ; `metricStyle`, `cpuView`,
@@ -419,7 +420,7 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
 - **Avant P5, bêta-testeurs** — Les modules écrits sans machine pour les essayer, vérifiés seulement sur des réponses
   factices (noms de champs tirés de la documentation ou du code du service) : à confier à des volontaires qui les ont,
   trouvés sur Reddit (r/selfhosted, r/homelab) avant la publication. Sources : TrueNAS (25.04 et plus), Synology DSM 7,
-  Emby, Transmission, Deluge, SABnzbd, NZBGet, Technitium DNS, What's Up Docker, Cup, Jellyseerr (Seerr et Overseerr,
+  Emby, Transmission, Deluge, SABnzbd, NZBGet, Technitium DNS, What's Up Docker, Cup, Proxmox Backup Server, Jellyseerr (Seerr et Overseerr,
   eux, vérifiés). À compléter à chaque nouvelle source qui n'a pas tourné sur une vraie machine.
 - **P5** — Publication : i18n (FR/EN), README avec captures (dont `docs/sondes.md` et ses alternatives) et un `docker run`
   d'une ligne, licence (AGPL-3.0, faite), image Docker publique. `CONTRIBUTING`, `SECURITY.md` avec le modèle de menace (zones, terminal),

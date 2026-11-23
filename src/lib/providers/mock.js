@@ -472,6 +472,81 @@ const DATA = {
 			}
 		]
 	},
+	backups: {
+		source: 'demo',
+		total: 7,
+		failed: 0,
+		late: 1,
+		maxDays: 8,
+		task: { ageMs: 19 * 3600000, ok: true, status: 'OK' },
+		store: { used: 412 * 1024 ** 3, total: 1800 * 1024 ** 3 },
+		items: [
+			{
+				id: '108',
+				kind: 'vm',
+				name: 'win11',
+				state: 'late',
+				ageMs: 23 * 86400000,
+				size: 38 * 1024 ** 3,
+				count: 2
+			},
+			{
+				id: '101',
+				kind: 'ct',
+				name: 'adguard',
+				state: 'ok',
+				ageMs: 19 * 3600000,
+				size: 0.6 * 1024 ** 3,
+				count: 4
+			},
+			{
+				id: '102',
+				kind: 'ct',
+				name: 'docker',
+				state: 'ok',
+				ageMs: 19 * 3600000,
+				size: 21 * 1024 ** 3,
+				count: 4
+			},
+			{
+				id: '103',
+				kind: 'vm',
+				name: 'homeassistant',
+				state: 'ok',
+				ageMs: 19 * 3600000,
+				size: 7.4 * 1024 ** 3,
+				count: 4
+			},
+			{
+				id: '104',
+				kind: 'ct',
+				name: 'plex',
+				state: 'ok',
+				ageMs: 19 * 3600000,
+				size: 3.1 * 1024 ** 3,
+				count: 4
+			},
+			{
+				id: '105',
+				kind: 'ct',
+				name: 'frigate',
+				state: 'ok',
+				ageMs: 19 * 3600000,
+				size: 2.2 * 1024 ** 3,
+				count: 4
+			},
+			{
+				id: '106',
+				kind: 'ct',
+				name: 'caddy',
+				state: 'ok',
+				ageMs: 19 * 3600000,
+				size: 0.3 * 1024 ** 3,
+				count: 4
+			},
+			{ id: '109', kind: 'ct', name: 'sandbox', state: 'none', ageMs: null, size: null, count: 0 }
+		]
+	},
 	containers: {
 		source: 'demo',
 		total: 14,

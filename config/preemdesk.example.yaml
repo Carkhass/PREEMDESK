@@ -87,6 +87,7 @@ appearance:
 # Seuils des alertes, communs à tout le tableau (défauts ci-dessous). Ils remplacent les options d'une carte alerts.
 # alerts:
 #   stalledTorrentDays: 30   # torrent bloqué depuis plus de N jours, de 1 à 365
+#   backupDays: 8            # sauvegarde d'une machine plus vieille que N jours : en retard, de 1 à 365
 #   diskPercent: 90          # disque signalé au-delà de ce % (un disque d'array Unraid : au seuil critique seulement)
 #   diskCriticalPercent: 97  # alerte critique au-delà, au-dessus de diskPercent
 #   cpuTemp: 85              # °C du processeur qui déclenchent l'alerte du nœud…
@@ -147,6 +148,9 @@ providers:
   # Les images en retard (carte Mises à jour) : What's Up Docker, ou Cup lancé en serveur (cup serve).
   # wud: { url: http://192.0.2.10:3000 }  # login: "${WUD_LOGIN}" s'il en demande un
   # cup: { url: http://192.0.2.10:8000 }
+  # Les sauvegardes (carte Sauvegardes) : la source proxmox les lit déjà (vzdump) ; Proxmox Backup Server ajoute
+  # la vérification et la place de ses datastores. Jeton en lecture seule (rôle Audit), format utilisateur@pbs!nom:valeur.
+  # pbs: { url: https://192.0.2.10:8007, token: "${PBS_TOKEN}", insecure: true }
   # Frigate, par son port interne (5000), sans connexion ; ou par son port authentifié (8971), avec un
   # utilisateur au rôle viewer : login: "${FRIGATE_LOGIN}" (utilisateur!motdepasse) et insecure: true si son
   # certificat est auto-signé. Ses images passent par Preemdesk : voir « Exposition » ci-dessous.

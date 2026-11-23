@@ -198,6 +198,10 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   par le bouton + (`?background=custom&wallpaper=circuit` pour en essayer un).
 - **Mode léger** (réglage « Mode léger ») : le mouvement s'arrête, pas les données ; les images des caméras
   arrivent trois fois moins souvent.
+- **Sauvegardes :** la source Proxmox suffit, sans droit de plus : la carte lit les journaux des sauvegardes vzdump
+  (la dernière de chaque invité, son âge et sa taille, les échecs). Une machine sans sauvegarde depuis plus de
+  `alerts.backupDays` jours (8 par défaut) passe en retard et lève une alerte simple ; un invité jamais sauvegardé
+  reste en gris, sans alerte. Proxmox Backup Server, en source, ajoute la vérification de chaque instantané.
 - **Conteneurs :** chaque conteneur de Portainer ou de Docker, ceux en défaut en tête avec leur raison, puis les plus
   gourmands ; le CPU se lit comme `docker stats` (100 % par cœur occupé) et s'affiche au deuxième relevé ; survoler une
   ligne donne la RAM face à sa limite.

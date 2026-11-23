@@ -40,6 +40,7 @@ import nodeExporter from './node-exporter.js';
 import glances from './glances.js';
 import truenas from './truenas.js';
 import synology from './synology.js';
+import pbs from './pbs.js';
 
 /** @type {import('./common.js').Source[]} */
 export const SOURCES = [
@@ -49,6 +50,7 @@ export const SOURCES = [
 	glances,
 	truenas,
 	synology,
+	pbs,
 	portainer,
 	docker,
 	wud,

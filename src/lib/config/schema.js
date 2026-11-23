@@ -466,6 +466,7 @@ export const ConfigSchema = v.object({
 		v.pipe(
 			v.object({
 				stalledTorrentDays: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(365))),
+				backupDays: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(365))),
 				diskPercent: v.optional(v.pipe(v.number(), v.minValue(1), v.maxValue(100))),
 				diskCriticalPercent: v.optional(v.pipe(v.number(), v.minValue(1), v.maxValue(100))),
 				cpuTemp: v.optional(v.pipe(v.number(), v.minValue(40), v.maxValue(120))),

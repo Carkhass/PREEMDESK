@@ -1,5 +1,6 @@
 import { formatBytes, formatRate, formatShare, formatUptime, ratio } from '#lib/format.js';
 import { ipOfUrl, pickAddress } from './graph.js';
+import { lastTask, mapBackups, vzdumpLog } from './backups.js';
 
 const STATUS_TTL_MS = 3000;
 const RRD_TTL_MS = 60000;
@@ -18,6 +19,13 @@ const RRD_TTL_BY_TIMEFRAME = {
 /** @param {string} timeframe */
 export const rrdTtl = (timeframe) => RRD_TTL_BY_TIMEFRAME[timeframe] ?? RRD_TTL_MS;
 const DISCOVERY_TTL_MS = 300000;
+/** Les sauvegardes changent une fois par jour au plus : la liste d'un stockage se relit toutes les 5 min. */
+const BACKUP_TTL_MS = 300000;
+/** Les tâches vzdump relues : assez pour remonter à une sauvegarde mensuelle à côté d'une quotidienne. */
+const BACKUP_TASKS = 50;
+/** Les journaux des tâches finies, lus une fois : `url|upid` → leurs sauvegardes. */
+/** @type {Map<string, ReturnType<typeof vzdumpLog>>} */
+const TASK_LOGS = new Map();
 const WARN_PERCENT = 85;
 const HOT_CELSIUS = 80;
 /** Les points d'une courbe de la carte Ressources, quelle que soit la durée. */
@@ -350,6 +358,16 @@ export function createProxmox(options, request, readSensors) {
 	/** @type {Map<string, { at: number, value: Promise<any> }>} */
 	const cache = new Map();
 
+	/** @param {string} path */
+	const fetchData = (path) =>
+		request(`${url}/api2/json${path}`, {
+			headers: { Authorization: `PVEAPIToken=${token}` },
+			insecure
+		}).then(({ status, body }) => {
+			if (status !== 200) throw new Error(`Proxmox a répondu HTTP ${status}`);
+			return JSON.parse(body).data;
+		});
+
 	/**
 	 * @param {string} path
 	 * @param {number} ttl
@@ -357,13 +375,7 @@ export function createProxmox(options, request, readSensors) {
 	function get(path, ttl) {
 		const hit = cache.get(path);
 		if (hit && Date.now() - hit.at < ttl) return hit.value;
-		const value = request(`${url}/api2/json${path}`, {
-			headers: { Authorization: `PVEAPIToken=${token}` },
-			insecure
-		}).then(({ status, body }) => {
-			if (status !== 200) throw new Error(`Proxmox a répondu HTTP ${status}`);
-			return JSON.parse(body).data;
-		});
+		const value = fetchData(path);
 		cache.set(path, { at: Date.now(), value });
 		value.catch(() => cache.delete(path));
 		return value;
@@ -457,6 +469,63 @@ export function createProxmox(options, request, readSensors) {
 		/** @param {string} [range] */
 		traffic: async (range = '24h') =>
 			mapTraffic(await rrd(RANGE_TIMEFRAMES[range] ?? 'day'), await status(), range, node),
+		/**
+		 * Les sauvegardes, lues dans les journaux des tâches vzdump : la dernière de chaque invité, la dernière
+		 * tâche, et la place du stockage visé par celle-ci.
+		 * @param {number} [maxDays]
+		 */
+		backups: async (maxDays) => {
+			const [tasks, resources, storages] = await Promise.all([
+				get(`${nodePath}/tasks?typefilter=vzdump&limit=${BACKUP_TASKS}`, BACKUP_TTL_MS),
+				get('/cluster/resources?type=vm', STATUS_TTL_MS),
+				get(`${nodePath}/storage`, RRD_TTL_MS).catch(() => [])
+			]);
+			const done = tasks.filter((/** @type {any} */ task) => task.endtime && task.status);
+			/** @type {ReturnType<typeof vzdumpLog>[]} */
+			const logs = [];
+			// Un journal fini ne change plus : lu une fois, gardé ; quatre à la fois au premier relevé.
+			for (let i = 0; i < done.length; i += 4) {
+				logs.push(
+					...(await Promise.all(
+						done.slice(i, i + 4).map(async (/** @type {any} */ task) => {
+							const key = `${url}|${task.upid}`;
+							if (!TASK_LOGS.has(key)) {
+								const lines = await fetchData(
+									`${nodePath}/tasks/${encodeURIComponent(task.upid)}/log?limit=10000`
+								);
+								TASK_LOGS.set(key, vzdumpLog(lines, task.endtime * 1000));
+							}
+							return /** @type {ReturnType<typeof vzdumpLog>} */ (TASK_LOGS.get(key));
+						})
+					))
+				);
+			}
+			const kept = new Set(done.map((/** @type {any} */ task) => `${url}|${task.upid}`));
+			for (const key of TASK_LOGS.keys())
+				if (key.startsWith(`${url}|`) && !kept.has(key)) TASK_LOGS.delete(key);
+			const target = logs
+				.map((log, i) => ({ storage: log.storage, end: done[i].endtime }))
+				.filter((log) => log.storage)
+				.sort((a, b) => b.end - a.end)[0]?.storage;
+			const place = storages.find((/** @type {any} */ item) => item.storage === target);
+			return mapBackups(
+				logs.flatMap((log) => log.snapshots),
+				{
+					guests: resources
+						.filter((/** @type {any} */ guest) => !guest.template)
+						.map((/** @type {any} */ guest) => ({
+							id: String(guest.vmid),
+							kind: guest.type === 'qemu' ? 'vm' : 'ct',
+							name: String(guest.name ?? guest.vmid)
+						})),
+					task: lastTask(done),
+					store: place?.total
+						? { used: Number(place.used) || 0, total: Number(place.total) }
+						: null,
+					maxDays
+				}
+			);
+		},
 		/** Le nœud et les invités, au choix de la carte Ressources. */
 		machines: async () => mapMachines(node, await get('/cluster/resources?type=vm', STATUS_TTL_MS)),
 		/**

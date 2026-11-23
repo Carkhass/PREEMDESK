@@ -67,6 +67,10 @@ const WIDGETS = {
 		}),
 		check: (widget) => (text(widget.node) ? '' : 'nœud à préciser, source à ajouter depuis API')
 	},
+	proxmoxbackupserver: {
+		kind: 'pbs',
+		values: (widget) => ({ url: widget.url, token: `${widget.username}:${widget.password}` })
+	},
 	cloudflared: {
 		kind: 'cloudflare',
 		values: (widget) => ({ account: widget.accountid, tunnel: widget.tunnelid, key: widget.key })

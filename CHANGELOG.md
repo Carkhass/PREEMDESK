@@ -5,6 +5,9 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Carte Sauvegardes : la dernière sauvegarde de chaque machine, son âge, sa taille, les échecs et la place du
+  stockage, par Proxmox (journaux vzdump, jeton en lecture seule) ou Proxmox Backup Server ; alerte au-delà de
+  `alerts.backupDays` jours.
 - Carte Conteneurs : chaque conteneur de Portainer ou de Docker, son état, son CPU et sa RAM ; ceux en défaut
   d'abord, puis les plus gourmands.
 - Sources TrueNAS (25.04 et plus, par son API JSON-RPC sur WebSocket) et Synology DSM 7 : cartes Hyperviseur,
