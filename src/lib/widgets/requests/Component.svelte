@@ -21,6 +21,10 @@
 		failed: 'en échec'
 	};
 	const now = $derived(data ? Date.now() : 0);
+	/** La colonne « qui » prend le nom le plus long de la liste : la police est à chasse fixe. */
+	const whoWidth = $derived(
+		Math.max(0, ...(data?.items ?? []).map((/** @type {any} */ item) => String(item.user).length))
+	);
 </script>
 
 <Panel tag="DEMANDES" source={data?.source} {status} hasData={!!data}>
@@ -32,7 +36,7 @@
 	{/snippet}
 
 	{#if data.items.length}
-		<ul class="list font-mono">
+		<ul class="list font-mono" style:--who="{whoWidth}ch">
 			{#each data.items as item (item.id)}
 				<li class="row" data-state={item.state} data-search>
 					<span class="what">
@@ -52,9 +56,7 @@
 							>{item.kind === 'tv' ? 'série' : 'film'}{item.year ? ` · ${item.year}` : ''}</span
 						>
 					</span>
-					<span class="who cw-clip" use:autoScroll={item.user}
-						><span><span class="sr-only">demandé par </span>{item.user}</span></span
-					>
+					<span class="who"><span class="sr-only">demandé par </span>{item.user}</span>
 					<span class="state">{STATES[item.state] ?? item.state}</span>
 					<span
 						class="cell"
@@ -112,15 +114,15 @@
 		color: var(--color-label);
 		font-size: 0.6rem;
 	}
-	/* Qui a demandé : seulement quand la carte a la place. */
-	/* Un nom trop long défile, comme le titre : jamais coupé. */
+	/* Qui a demandé : seulement quand la carte a la place, et toujours en entier (des noms courts). */
 	.who {
 		display: none;
 		color: var(--color-label);
+		white-space: nowrap;
 	}
 	@container (min-width: 26rem) {
 		.row {
-			grid-template-columns: minmax(0, 1fr) 5rem 5.6rem 3.4rem;
+			grid-template-columns: minmax(0, 1fr) var(--who) 5.6rem 3.4rem;
 		}
 		.who {
 			display: block;
