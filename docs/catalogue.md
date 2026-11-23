@@ -60,8 +60,8 @@ Priorités : **★★★** présent dans la plupart des homelabs, **★★** cou
 | Carte | Contenu | Sources | Priorité |
 |---|---|---|---|
 | Demandes | fait (`requests`) : en attente en tête, puis les récentes, chacune ouvre sa fiche | Seerr, Overseerr, Jellyseerr | ★★★ |
-| Photos | photos, vidéos, espace utilisé | Immich | ★★ |
-| Indexeurs | santé des indexeurs | Prowlarr | ★★ |
+| Photos | fait, dans `counters` : photos, vidéos, place | Immich | ★★ |
+| Indexeurs | fait (`indexers`) : état de chaque indexeur, requêtes, envois, réponse ; alerte | Prowlarr | ★★ |
 | Sous-titres | manquants | Bazarr | ★ |
 | Musique et livres | écoute ou lecture en cours | Navidrome, Kavita, Komga | ★ |
 

@@ -126,6 +126,10 @@ providers:
   # lidarr: { url: http://192.168.1.20:8686, key: "${LIDARR_KEY}" }
   overseerr: { url: http://192.168.1.20:5055, key: "${OVERSEERR_KEY}" }
   audiobookshelf: { url: http://192.168.1.20:13378, key: "${AUDIOBOOKSHELF_KEY}" }
+  # Immich (case photos des compteurs) : clé d'un administrateur, permission server.statistics seule.
+  # immich: { url: http://192.0.2.10:2283, key: "${IMMICH_KEY}" }
+  # Prowlarr (carte Indexeurs) : un indexeur en échec lève une alerte.
+  # prowlarr: { url: http://192.0.2.10:9696, key: "${PROWLARR_KEY}" }
   # Identifiants au format utilisateur!motdepasse
   qbittorrent: { url: http://192.168.1.20:8080, login: "${QBITTORRENT_LOGIN}" }
   # Ou un autre client pour la carte Téléchargements (hideCategories et doneCount aussi) :
@@ -260,6 +264,7 @@ providers:
 
 # `metric` ajoute une mesure à la carte d'un service : radarr.wanted, radarr.movies, sonarr.wanted,
 # sonarr.series, lidarr.albums, lidarr.wanted, overseerr.pending, overseerr.total, audiobookshelf.books, qbittorrent.torrents,
+# immich.photos, immich.videos, immich.usage, prowlarr.indexers,
 # plex.streams, portainer.containers, docker.containers, frigate.cameras, proxmox.guests, adguard.queries, adguard.blocked,
 # pihole.queries, pihole.blocked, dns.queries, dns.blocked (AdGuard et Pi-hole additionnés), cloudflare.routes
 # Elle relie aussi la tuile à sa source : une tuile tombée réunit les alertes de sa source en une ligne, et une

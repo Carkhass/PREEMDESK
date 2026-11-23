@@ -45,6 +45,7 @@ export const CARD_SIZES = {
 	updates: { min: [12, MIN_HEIGHTS.updates], def: [18, 10] },
 	containers: { min: [14, MIN_HEIGHTS.containers], def: [18, 14] },
 	backups: { min: [14, MIN_HEIGHTS.backups], def: [18, 12] },
+	indexers: { min: [14, MIN_HEIGHTS.indexers], def: [18, 10] },
 	notes: { min: [10, MIN_HEIGHTS.notes], def: [18, 10] },
 	ups: { min: [12, MIN_HEIGHTS.ups], def: [18, 9] },
 	ticker: { min: [16, 2], def: [40, 2] },

@@ -1,5 +1,5 @@
 import { openAddress } from '#lib/config/instances.js';
-import { dayKey, episodeTitle } from '#lib/format.js';
+import { dayKey, episodeTitle, formatBytes } from '#lib/format.js';
 import { createJellyfin } from './jellyfin.js';
 import { createPlex } from './plex.js';
 
@@ -30,7 +30,7 @@ const WEEKDAYS = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'];
 const count = (value) => (typeof value === 'number' ? value.toLocaleString('fr-FR') : '—');
 
 /**
- * @param {{ movies?: any[], moviesWanted?: number, series?: any[], seriesWanted?: number, artists?: any[], albumsWanted?: number, books?: number, requests?: any }} data
+ * @param {{ movies?: any[], moviesWanted?: number, series?: any[], seriesWanted?: number, artists?: any[], albumsWanted?: number, books?: number, requests?: any, photos?: any }} data
  *   Une source absente ou en panne reste `undefined` : sa case disparaît ou affiche « — ».
  */
 export function mapCounters(data) {
@@ -68,6 +68,14 @@ export function mapCounters(data) {
 			color: 'var(--sec)'
 		});
 	}
+	if ('photos' in data) {
+		items.push({
+			label: 'photos',
+			value: count(data.photos?.photos),
+			sub: `immich · ${count(data.photos?.videos)} vidéos · ${formatBytes(data.photos?.usage)}`,
+			color: 'var(--sec)'
+		});
+	}
 	if ('requests' in data) {
 		items.push({
 			label: 'requêtes',
@@ -89,7 +97,10 @@ export function mapCounters(data) {
 			'lidarr.albums': measure(albumsOf(data.artists), 'albums'),
 			'overseerr.pending': measure(data.requests?.pending, 'en attente'),
 			'overseerr.total': measure(data.requests?.total, 'requêtes'),
-			'audiobookshelf.books': measure(data.books, 'livres')
+			'audiobookshelf.books': measure(data.books, 'livres'),
+			'immich.photos': measure(data.photos?.photos, 'photos'),
+			'immich.videos': measure(data.photos?.videos, 'vidéos'),
+			'immich.usage': typeof data.photos?.usage === 'number' ? formatBytes(data.photos.usage) : null
 		}
 	};
 }
@@ -341,7 +352,7 @@ function startOfDay(date) {
  * @param {typeof import('./http.server.js').request} request
  */
 export function createMedia(providers, json, request) {
-	const { sonarr, radarr, lidarr, audiobookshelf: abs, overseerr, tautulli } = providers;
+	const { sonarr, radarr, lidarr, audiobookshelf: abs, overseerr, tautulli, immich } = providers;
 	const jellyfin = providers.jellyfin
 		? createJellyfin(providers.jellyfin.sourceName ?? 'jellyfin', providers.jellyfin, json, request)
 		: null;
@@ -454,7 +465,7 @@ export function createMedia(providers, json, request) {
 	}
 
 	return {
-		hasCounters: Boolean(sonarr || radarr || lidarr || abs || overseerr),
+		hasCounters: Boolean(sonarr || radarr || lidarr || abs || overseerr || immich),
 		hasCalendar: Boolean(sonarr || radarr || lidarr),
 		// Un lecteur au moins : Plex (par Tautulli ou directement), Jellyfin ou Emby.
 		hasPlex: Boolean(tautulli || plex || jellyfin || emby),
@@ -530,6 +541,17 @@ export function createMedia(providers, json, request) {
 							headers: { 'X-Api-Key': overseerr.key }
 						})
 					).then((v) => (data.requests = v))
+				);
+			}
+			if (immich) {
+				// Les statistiques du serveur : une clé d'administrateur (permission server.statistics).
+				jobs.push(
+					safe(() =>
+						json(`${immich.url.replace(/\/+$/, '')}/api/server/statistics`, {
+							headers: { 'x-api-key': immich.key },
+							label: 'Immich'
+						})
+					).then((v) => (data.photos = v))
 				);
 			}
 			await Promise.all(jobs);

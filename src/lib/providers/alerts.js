@@ -4,6 +4,7 @@ import { homeAlerts } from './homeassistant.js';
 import { routerAlerts } from './freebox.js';
 import { backupsAlert } from './backups.js';
 import { diskAlerts } from './disks.js';
+import { indexersAlert } from './prowlarr.js';
 import { providerInstances } from '#lib/config/instances.js';
 import { SOURCES } from '#lib/sources/index.js';
 
@@ -161,6 +162,7 @@ export function applyAlertsToServices(services, alerts) {
  *   torrents?: any,
  *   containers?: any,
  *   backups?: any,
+ *   indexers?: any,
  *   ups?: any[],
  *   speed?: any,
  *   home?: { data: any, specs: any[] },
@@ -180,6 +182,7 @@ export function buildAlerts(
 		torrents,
 		containers,
 		backups,
+		indexers,
 		ups,
 		speed,
 		home,
@@ -227,6 +230,18 @@ export function buildAlerts(
 			warn: true,
 			severity: backups?.kind === 'pbs' ? severityOf(saved.service, providers) : 'warning',
 			href: tileOf(services, saved.service)?.href
+		});
+	}
+
+	const finders = indexersAlert(indexers);
+	if (finders) {
+		alerts.push({
+			...finders,
+			id: 'indexers',
+			warn: true,
+			severity: severityOf(finders.service, providers),
+			href: tileOf(services, finders.service)?.href,
+			flappy: true
 		});
 	}
 

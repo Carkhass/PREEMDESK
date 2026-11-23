@@ -12,7 +12,7 @@ const SERVICES = parse(`
     - Plex:
         href: https://plex.example.com
         container: plex
-        widget: { type: immich, url: http://192.0.2.40:32400, key: x }
+        widget: { type: gotify, url: http://192.0.2.40:32400, key: x }
     - Radarr:
         href: https://radarr.example.com
         widget: { type: radarr, url: http://192.0.2.20:7878, key: "{{HOMEPAGE_VAR_RADARR}}" }
@@ -72,7 +72,7 @@ test('import Homepage : services, sources, favoris et ce qui reste à faire', ()
 		{ group: 'Dev', items: [{ name: 'GitHub', href: 'https://github.com', abbr: 'GHU' }] }
 	]);
 	assert.deepEqual(plan.notes, [
-		"Plex : la carte immich n'a pas de source ici",
+		"Plex : la carte gotify n'a pas de source ici",
 		'Plex : déjà dans Services, gardé tel quel',
 		'Radarr : clé dans les variables de Homepage ({{HOMEPAGE_VAR_…}}), à saisir dans API',
 		'Proxmox : nœud à préciser, source à ajouter depuis API',

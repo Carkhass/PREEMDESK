@@ -41,6 +41,8 @@ import glances from './glances.js';
 import truenas from './truenas.js';
 import synology from './synology.js';
 import pbs from './pbs.js';
+import prowlarr from './prowlarr.js';
+import immich from './immich.js';
 
 /** @type {import('./common.js').Source[]} */
 export const SOURCES = [
@@ -61,6 +63,8 @@ export const SOURCES = [
 	lidarr,
 	overseerr,
 	audiobookshelf,
+	immich,
+	prowlarr,
 	tautulli,
 	jellyfin,
 	emby,

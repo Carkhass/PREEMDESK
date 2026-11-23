@@ -5,6 +5,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Carte Indexeurs : chaque indexeur de Prowlarr, son état, ses requêtes et ses envois ; alerte d'un indexeur en échec.
+- Source Immich : photos, vidéos et place dans les compteurs.
 - Carte Stockage : les disques physiques sous les volumes (SMART, usure des SSD, température), alerte critique pour
   un disque en défaut ; roue crantée pour choisir ce qu'elle montre.
 - Carte Sauvegardes : la dernière sauvegarde de chaque machine, son âge, sa taille, les échecs et la place du

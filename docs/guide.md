@@ -202,6 +202,10 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   et usure des SSD (Proxmox, avec le jeton en lecture seule), état et erreurs (Unraid), état et usure (Synology),
   température (Unraid, Synology, TrueNAS ; Proxmox par les sondes, pour un NVMe seul). Un disque en défaut lève une
   alerte critique. Sa roue crantée masque les volumes, les disques, le modèle, la température ou l'usure.
+- **Indexeurs :** chaque indexeur de Prowlarr, ceux en échec en tête (le survol dit quand Prowlarr réessaie), puis
+  ceux qui ont le plus servi sur 7 jours. Un indexeur en échec lève une alerte et passe la tuile de Prowlarr en orange.
+- **Photos :** Immich ajoute sa case aux compteurs (photos, vidéos, place). Ses statistiques sont réservées aux
+  administrateurs : une clé d'API d'un administrateur, avec la seule permission `server.statistics`.
 - **Sauvegardes :** la source Proxmox suffit, sans droit de plus : la carte lit les journaux des sauvegardes vzdump
   (la dernière de chaque invité, son âge et sa taille, les échecs). Une machine sans sauvegarde depuis plus de
   `alerts.backupDays` jours (8 par défaut) passe en retard et lève une alerte simple ; un invité jamais sauvegardé

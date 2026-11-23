@@ -243,6 +243,12 @@ const DATA = {
 				value: '140',
 				sub: 'overseerr · 0 en attente',
 				color: 'var(--color-bright)'
+			},
+			{
+				label: 'photos',
+				value: '48 213',
+				sub: 'immich · 2 391 vidéos · 612 Go',
+				color: 'var(--sec)'
 			}
 		]
 	},
@@ -474,6 +480,70 @@ const DATA = {
 					{ name: 'Open-Meteo', href: 'https://open-meteo.com' },
 					{ name: 'Selfh.st', href: 'https://selfh.st' }
 				]
+			}
+		]
+	},
+	indexers: {
+		source: 'demo',
+		total: 7,
+		enabled: 6,
+		failing: 1,
+		rows: [
+			{
+				id: 4,
+				name: 'TorrentLeech',
+				state: 'failing',
+				queries: 212,
+				grabs: 3,
+				ms: 2400,
+				protocol: 'torrent',
+				until: Date.now() + 40 * 60000
+			},
+			{
+				id: 1,
+				name: 'YggTorrent',
+				state: 'ok',
+				queries: 1840,
+				grabs: 96,
+				ms: 610,
+				protocol: 'torrent'
+			},
+			{
+				id: 2,
+				name: 'NZBgeek',
+				state: 'ok',
+				queries: 1702,
+				grabs: 41,
+				ms: 380,
+				protocol: 'usenet'
+			},
+			{ id: 3, name: 'Nyaa', state: 'ok', queries: 655, grabs: 22, ms: 290, protocol: 'torrent' },
+			{
+				id: 5,
+				name: 'The Pirate Bay',
+				state: 'ok',
+				queries: 1840,
+				grabs: 8,
+				ms: 1200,
+				protocol: 'torrent'
+			},
+			{
+				id: 6,
+				name: 'LimeTorrents',
+				state: 'ok',
+				queries: 1840,
+				grabs: 2,
+				ms: 950,
+				protocol: 'torrent'
+			},
+			{
+				id: 7,
+				name: 'EZTV',
+				state: 'off',
+				queries: null,
+				grabs: null,
+				ms: null,
+				protocol: 'torrent'
 			}
 		]
 	},

@@ -31,6 +31,8 @@ const WIDGETS = {
 	overseerr: { kind: 'overseerr', values: urlKey },
 	jellyseerr: { kind: 'overseerr', values: urlKey },
 	audiobookshelf: { kind: 'audiobookshelf', values: urlKey },
+	immich: { kind: 'immich', values: urlKey },
+	prowlarr: { kind: 'prowlarr', values: urlKey },
 	tautulli: { kind: 'tautulli', values: urlKey },
 	plex: { kind: 'plex', values: urlKey },
 	jellyfin: { kind: 'jellyfin', values: urlKey },

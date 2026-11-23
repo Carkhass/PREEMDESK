@@ -69,6 +69,7 @@ import { createSynology } from './synology.js';
 import { createSeerr } from './seerr.js';
 import { createUpdates } from './updates.js';
 import { createPbs } from './backups.js';
+import { createProwlarr, indexersAlert } from './prowlarr.js';
 import { heatRule, judgeHeat } from './heat.js';
 import { wudHeaders } from '#lib/sources/wud.js';
 import { archiveOf, startRecorder } from '#lib/history/recorder.server.js';
@@ -843,6 +844,11 @@ function build(config, revision, providers, named) {
 	const backups = readBackups ? shared(() => readBackups(thresholds.backupDays)) : undefined;
 	if (backups && backupKind)
 		found.backups = withSource(backups, providers[backupKind].sourceName ?? backupKind);
+	// Les indexeurs de Prowlarr : leur état sert aussi aux alertes et à la tuile de Prowlarr.
+	const indexers = providers.prowlarr
+		? shared(createProwlarr(providers.prowlarr, json), 60000)
+		: undefined;
+	if (indexers) found.indexers = withSource(indexers, providers.prowlarr.sourceName ?? 'prowlarr');
 	// Un onduleur par NUT : son état sert aussi aux alertes et au relevé de fond.
 	const nut = providers.nut ? shared(createNut(providers.nut), 5000) : undefined;
 	if (nut) found.ups = withSource(nut, providers.nut.sourceName ?? 'nut');
@@ -957,19 +963,23 @@ function build(config, revision, providers, named) {
 	if (ping) {
 		found.services = async () => {
 			const { services } = await ping();
-			const [summary, docker, totals, net, plex, cams, guests, addresses] = await Promise.all([
-				optional(torrents),
-				optional(containers),
-				optional(counters),
-				optional(network),
-				optional(media.hasPlex ? found['plex-now'] : undefined),
-				optional(frigate ? () => frigate.cameras() : undefined),
-				optional(proxmox?.guests),
-				optional(proxmox?.addresses)
-			]);
-			const linked = [stuckTorrentsAlert(summary), containersAlert(docker)].filter(
-				(a) => a !== null
-			);
+			const [summary, docker, totals, net, plex, cams, guests, addresses, finders] =
+				await Promise.all([
+					optional(torrents),
+					optional(containers),
+					optional(counters),
+					optional(network),
+					optional(media.hasPlex ? found['plex-now'] : undefined),
+					optional(frigate ? () => frigate.cameras() : undefined),
+					optional(proxmox?.guests),
+					optional(proxmox?.addresses),
+					optional(found.indexers)
+				]);
+			const linked = [
+				stuckTorrentsAlert(summary),
+				containersAlert(docker),
+				indexersAlert(finders)
+			].filter((a) => a !== null);
 			// Avant les mesures, qui retirent `metric` : une alerte retrouve sa tuile par elle.
 			const measured = applyMetrics(applyAlertsToServices(services, linked), {
 				'portainer.containers': docker ? `${docker.running}/${docker.total} actifs` : null,
@@ -981,7 +991,10 @@ function build(config, revision, providers, named) {
 					: null,
 				'plex.streams': plex ? `${plex.streams.length} flux` : null,
 				'frigate.cameras': cams ? `${cams.cams.length} caméras` : null,
-				'proxmox.guests': guests ? `${guests.guests.length} invités` : null
+				'proxmox.guests': guests ? `${guests.guests.length} invités` : null,
+				'prowlarr.indexers': finders
+					? `${finders.enabled - finders.failing}/${finders.enabled} indexeurs`
+					: null
 			});
 			return groupByManager({
 				services: measured,
@@ -1047,6 +1060,7 @@ function build(config, revision, providers, named) {
 		torrents ||
 		containers ||
 		backups ||
+		indexers ||
 		frigate ||
 		nut ||
 		media.hasPlex ||
@@ -1076,7 +1090,8 @@ function build(config, revision, providers, named) {
 				glancesStorage,
 				pools,
 				synologyStorage,
-				saved
+				saved,
+				finders
 			] = await Promise.all([
 				optional(ping),
 				optional(proxmox?.storage),
@@ -1095,7 +1110,8 @@ function build(config, revision, providers, named) {
 				optional(glances?.storage),
 				optional(truenas?.storage),
 				optional(synology?.storage),
-				optional(found.backups)
+				optional(found.backups),
+				optional(found.indexers)
 			]);
 			const down = [
 				proxmox && !node && { id: 'proxmox', name: 'Proxmox' },
@@ -1105,6 +1121,7 @@ function build(config, revision, providers, named) {
 				truenas && !pools && { id: 'truenas', name: 'TrueNAS' },
 				synology && !synologyStorage && { id: 'synology', name: 'Synology' },
 				backupKind === 'pbs' && !saved && { id: 'pbs', name: 'Proxmox Backup Server' },
+				indexers && !finders && { id: 'prowlarr', name: 'Prowlarr' },
 				torrents && !summary && { id: 'qbittorrent', name: 'qBittorrent' },
 				containers &&
 					!docker && { id: dockerManager, name: providers.portainer ? 'Portainer' : 'Docker' },
@@ -1168,6 +1185,7 @@ function build(config, revision, providers, named) {
 							torrents: summary,
 							containers: docker,
 							backups: saved && { ...saved, kind: backupKind },
+							indexers: finders,
 							ups: power?.ups,
 							speed,
 							home: home ? { data: home, specs: entitySpecs(configWidgets(config)) } : undefined,

@@ -41,6 +41,7 @@ const CARD_MODES = /** @type {const} */ ({
 	// Un gestionnaire de conteneurs par carte : Portainer ou Docker.
 	containers: 'one',
 	backups: 'one',
+	indexers: 'one',
 	ups: 'one',
 	// Une ville par carte : deux lieux, deux cartes.
 	weather: 'one',
