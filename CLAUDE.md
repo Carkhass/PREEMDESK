@@ -461,7 +461,7 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   défilement, une ligne d'aide sous chaque réglage, réglages fins repliés (logo, relais du titre), préréglages
   d'ambiance (`src/lib/theme/presets.js`, sans clé dans le YAML : ils posent des valeurs), curseurs qui affichent leur
   valeur en direct, ANNULER ; sur téléphone, une seule liste aux titres collés en haut. Les effets de l'alerte critique
-  sont passés dans API et services, à côté des notifications (`?alerttest=1` lance le test sur le tableau).
+  ont leur sujet, Alertes, sous Performances, avec TESTER (`?alerttest=1` le lance aussi depuis l'adresse).
 - **Desks depuis l'en-tête** — Fait : le + de la barre des desks ouvre leur menu hors du mode édition (renommer,
   réordonner, supprimer, `deskList`) ; un nouveau desk passe toujours par le mode édition.
 - **Mode kiosque** — Fait : `?kiosk=1`, et par l'adresse de chaque écran `rotate=` (desks qui tournent), `shift=1`

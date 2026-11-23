@@ -104,20 +104,20 @@
 		});
 	});
 
-	// Le trait se cale entre l'en-tête et les cartes, et suit la page si elle défile.
-	// L'en-tête en bas : le trait passe entre les cartes et lui.
+	// Le tracé prend la place du trait de l'en-tête, qui s'efface le temps qu'il passe : ses pics montent dans
+	// l'en-tête, au-dessus du navigateur intégré, qui commence juste sous ce trait. L'en-tête en bas : le
+	// tracé se retourne, sur son trait du haut.
 	function place() {
 		const header = document.querySelector('.head')?.getBoundingClientRect();
-		const main = document.querySelector('main')?.getBoundingClientRect();
-		if (low && header && main) {
-			lineY = Math.round((main.bottom + header.top) / 2);
-			return;
-		}
-		const top = header?.bottom ?? 80;
-		const below = main?.top ?? top + 16;
-		lineY = Math.max(16, Math.round((top + below) / 2));
+		lineY = Math.max(16, Math.round(low ? (header?.top ?? 80) : (header?.bottom ?? 80)));
 	}
 	const showLine = $derived(phase === 'back' || (phase === 'live' && appearance.alertEcg));
+	// Le trait de l'en-tête cède sa place au tracé, et revient pendant que le tracé s'éteint.
+	$effect(() => {
+		const on = showLine && !fading;
+		document.documentElement.classList.toggle('ecg-on', on);
+		return () => document.documentElement.classList.remove('ecg-on');
+	});
 	const shown = $derived(phase !== 'none');
 	$effect(() => {
 		if (!shown) return;
@@ -310,6 +310,10 @@
 	}
 	.flatline.fading {
 		opacity: 0;
+	}
+	/* L'en-tête en bas : les pics descendent dans l'en-tête, du côté opposé aux cartes. */
+	.low .flatline {
+		transform: scaleY(-1);
 	}
 	canvas {
 		position: absolute;

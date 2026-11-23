@@ -19,10 +19,17 @@
 	 *   onsave?: () => Promise<boolean>,
 	 *   ondiscard?: () => Promise<void>,
 	 *   saveMessage: string,
-	 *   auth?: { via: 'proxy' | 'password' | null, user: string | null }
+	 *   auth?: { via: 'proxy' | 'password' | null, user: string | null },
+	 *   ontest?: () => void
 	 * }}
 	 */
-	let { appearance, pending, onsave, ondiscard, saveMessage, auth } = $props();
+	let { appearance, pending, onsave, ondiscard, saveMessage, auth, ontest } = $props();
+
+	/** TESTER : le panneau se ferme pour laisser voir l'incident fictif, avec les effets en aperçu. */
+	function testAlert() {
+		panel?.hidePopover();
+		ontest?.();
+	}
 
 	/** Ferme l'accès de ce navigateur, puis l'écran de verrouillage s'affiche. */
 	async function logout() {
@@ -399,6 +406,49 @@
 					hint: "Coupées, la carte Caméras n'affiche plus rien."
 				}
 			]
+		},
+		{
+			id: 'alerts',
+			title: 'Alertes',
+			note: "l'alerte critique à l'écran",
+			rows: [
+				{
+					kind: 'switch',
+					key: 'alertEcg',
+					label: 'Tracé ECG',
+					hint: "Un électrocardiogramme passe sous l'en-tête."
+				},
+				{
+					kind: 'switch',
+					key: 'alertEdges',
+					label: 'Bords rouges',
+					hint: "Les bords de l'écran rougissent."
+				},
+				{
+					kind: 'switch',
+					key: 'alertBeacon',
+					label: 'Gyrophare',
+					hint: 'Des faisceaux tournent sur la page.'
+				},
+				{
+					kind: 'switch',
+					key: 'alertBreach',
+					label: 'Intrusion',
+					hint: 'Une cible, un balayage et des fragments.'
+				},
+				{
+					kind: 'switch',
+					key: 'alertSlow',
+					label: 'Rythme lent',
+					hint: 'Tous ces effets, deux fois plus lents.'
+				},
+				{
+					kind: 'switch',
+					key: 'alertSound',
+					label: 'Son',
+					hint: "Un bip à l'arrivée de l'alerte (après un premier clic dans la page)."
+				}
+			]
 		}
 	];
 
@@ -765,11 +815,6 @@
 					<span class="rail-note">{section.note}</span>
 				</button>
 			{/each}
-			<p class="rail-moved">
-				Les effets de l'alerte critique sont dans <a href="/settings" data-sveltekit-reload
-					>API et services</a
-				>, avec les notifications.
-			</p>
 		</nav>
 
 		<div class="scroll" bind:this={scroller} onscroll={spy}>
@@ -791,14 +836,19 @@
 							{@render setting(row)}
 						{/if}
 					{/each}
+					{#if section.id === 'alerts' && ontest}
+						<div class="setting">
+							{@render what(
+								'set-alert-test-l',
+								'Essayer',
+								"Un incident fictif se déclenche sur le tableau, avec ces effets ; VU l'arrête.",
+								'alertTest'
+							)}
+							<button type="button" class="discard font-mono" onclick={testAlert}>TESTER</button>
+						</div>
+					{/if}
 				</section>
 			{/each}
-			<!-- Sur téléphone, le rail et sa note disparaissent : elle se retrouve au bout de la liste. -->
-			<p class="moved-end">
-				Les effets de l'alerte critique sont dans <a href="/settings" data-sveltekit-reload
-					>API et services</a
-				>, avec les notifications.
-			</p>
 		</div>
 	</div>
 
@@ -952,25 +1002,6 @@
 	.rail-item:focus-visible {
 		outline: 2px solid var(--sec);
 		outline-offset: -2px;
-	}
-	.rail-moved {
-		margin: auto 1.1rem 0;
-		padding-top: 1rem;
-		color: var(--color-label);
-		font-size: 0.75rem;
-		line-height: 1.4;
-	}
-	.moved-end {
-		display: none;
-		margin: 1.2rem 0 0;
-		color: var(--color-label);
-		font-size: 0.8rem;
-		line-height: 1.4;
-	}
-	:is(.rail-moved, .moved-end) a {
-		color: var(--color-bright);
-		text-decoration: underline;
-		text-underline-offset: 0.15em;
 	}
 
 	.scroll {
@@ -1409,9 +1440,6 @@
 		}
 		.rail {
 			display: none;
-		}
-		.moved-end {
-			display: block;
 		}
 		.themes {
 			grid-template-columns: repeat(3, minmax(0, 1fr));

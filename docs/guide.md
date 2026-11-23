@@ -157,8 +157,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   mouvement, les effets et la salutation, sans toucher aux couleurs, au fond ni aux cartes. Un réglage changé ensuite
   affiche PERSONNALISÉ. Le rail de gauche saute d'un sujet à l'autre ; ANNULER oublie l'aperçu, ENREGISTRER l'écrit.
   L'aperçu reste dans l'onglet : un rechargement l'oublie, un favori ne le garde pas.
-- **Effets de l'alerte critique** (tracé ECG, bords rouges, gyrophare, son…) : dans API et services, à côté des
-  notifications. TESTER SUR LE TABLEAU y déclenche un incident fictif ; VU l'arrête.
+- **Effets de l'alerte critique** (tracé ECG, bords rouges, gyrophare, son…) : panneau Réglages, sujet Alertes.
+  TESTER y déclenche un incident fictif sur le tableau, avec les effets en aperçu ; VU l'arrête.
 - **Le trafic d'une interface :** INTERFACES ▾ sur la carte Débit coche une interface d'une machine Node Exporter,
   la sortie d'un nœud Proxmox ou la ligne de la Freebox. Chacune a sa ligne : reçu, envoyé, et la courbe des
   dernières heures, relevée par Preemdesk même page fermée.

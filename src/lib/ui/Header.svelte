@@ -1167,6 +1167,10 @@
 			visibility: hidden;
 		}
 	}
+	/* Le tracé de l'alerte critique passe sur ce trait (AlertTab) : il s'efface le temps qu'il passe. */
+	:global(.ecg-on) .head::after {
+		opacity: 0;
+	}
 
 	/* En bas de l'écran, l'en-tête se retourne : le trait passe au-dessus, du côté des cartes. */
 	.head.low {

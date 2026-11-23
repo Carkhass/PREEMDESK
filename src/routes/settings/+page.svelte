@@ -11,7 +11,6 @@
 	import SourceForm from '#lib/ui/settings/SourceForm.svelte';
 	import YamlEditor from '#lib/ui/settings/YamlEditor.svelte';
 	import HomepageImport from '#lib/ui/settings/HomepageImport.svelte';
-	import { postEdits } from '#lib/ui/post-edits.js';
 
 	let { data } = $props();
 
@@ -79,30 +78,6 @@
 				: { ok: false, message: 'Essai impossible.' }
 		};
 		testing = null;
-	}
-
-	/**
-	 * Ce que fait une alerte critique à l'écran : écrit dans le YAML à chaque coche.
-	 * @type {[keyof import('#lib/theme/appearance.js').Appearance, string, string][]}
-	 */
-	const ALERT_EFFECTS = [
-		['alertEcg', 'Tracé ECG', "Un électrocardiogramme passe sous l'en-tête."],
-		['alertEdges', 'Bords rouges', "Les bords de l'écran rougissent."],
-		['alertBeacon', 'Gyrophare', 'Des faisceaux tournent sur la page.'],
-		['alertBreach', 'Intrusion', 'Une cible, un balayage et des fragments.'],
-		['alertSlow', 'Rythme lent', 'Tous ces effets, deux fois plus lents.'],
-		['alertSound', 'Son', "Un bip à l'arrivée de l'alerte (après un premier clic dans la page)."]
-	];
-	let alertMessage = $state('');
-	/**
-	 * @param {string} key
-	 * @param {boolean} value
-	 */
-	async function setAlertEffect(key, value) {
-		busy = true;
-		alertMessage = (await postEdits(data.revision ?? 0, { appearance: { [key]: value } })) ?? '';
-		await invalidateAll();
-		busy = false;
 	}
 
 	let password = $state('');
@@ -582,34 +557,6 @@
 							</p>
 						{/if}
 					</Panel>
-					<!-- Ce qu'une alerte critique fait sur le tableau de bord : venu du panneau Réglages de l'en-tête. -->
-					<Panel tag="ALERTE CRITIQUE À L'ÉCRAN">
-						<ul class="rows">
-							{#each ALERT_EFFECTS as [key, name, hint] (key)}
-								<li>
-									<label class="alert-effect">
-										<input
-											type="checkbox"
-											checked={!!data.appearance[key]}
-											disabled={busy}
-											onchange={(event) => setAlertEffect(key, event.currentTarget.checked)}
-										/>
-										<span>
-											<span class="row-name">{name}</span>
-											<span class="row-note">{hint}</span>
-										</span>
-									</label>
-								</li>
-							{/each}
-						</ul>
-						{#if alertMessage}<p class="notify-result failed font-mono" role="alert">
-								{alertMessage}
-							</p>{/if}
-						<div class="cw-chain">
-							<a class="cmd cw-chain-item" href="/?alerttest=1">TESTER SUR LE TABLEAU →</a>
-						</div>
-						<p class="text">Un incident fictif s'y déclenche ; VU l'arrête.</p>
-					</Panel>
 				</div>
 			{:else if tab === 'services'}
 				<p class="intro">
@@ -730,25 +677,6 @@
 	}
 	.new {
 		width: min(40rem, 100%);
-	}
-	.alert-effect {
-		display: flex;
-		align-items: flex-start;
-		gap: 0.7rem;
-		min-height: var(--hit);
-		padding: 0.35rem 0;
-		cursor: pointer;
-	}
-	.alert-effect > span {
-		display: flex;
-		flex-direction: column;
-	}
-	.alert-effect input {
-		flex: none;
-		width: 1.1rem;
-		height: 1.1rem;
-		margin-top: 0.15rem;
-		accent-color: var(--acc);
 	}
 	.notify-row {
 		display: flex;

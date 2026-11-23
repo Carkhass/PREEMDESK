@@ -2407,6 +2407,7 @@
 		onsave={data.edit.enabled ? saveSettings : undefined}
 		saveMessage={settingsMessage}
 		auth={data.auth}
+		ontest={toggleAlertTest}
 	/>
 </div>
 
