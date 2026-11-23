@@ -36,6 +36,8 @@ const CARD_MODES = /** @type {const} */ ({
 	downloads: 'one',
 	// Un Seerr par carte : la première source, ou celle que la carte nomme.
 	requests: 'one',
+	// Un outil de surveillance des images par carte : What's Up Docker ou Cup.
+	updates: 'one',
 	ups: 'one',
 	// Une ville par carte : deux lieux, deux cartes.
 	weather: 'one',

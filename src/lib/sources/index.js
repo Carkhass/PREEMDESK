@@ -19,6 +19,8 @@ import deluge from './deluge.js';
 import sabnzbd from './sabnzbd.js';
 import nzbget from './nzbget.js';
 import technitium from './technitium.js';
+import wud from './wud.js';
+import cup from './cup.js';
 import lidarr from './lidarr.js';
 import nut from './nut.js';
 import overseerr from './overseerr.js';
@@ -45,6 +47,8 @@ export const SOURCES = [
 	glances,
 	portainer,
 	docker,
+	wud,
+	cup,
 	sensors,
 	sonarr,
 	radarr,

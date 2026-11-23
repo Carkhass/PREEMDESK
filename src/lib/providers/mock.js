@@ -472,6 +472,34 @@ const DATA = {
 			}
 		]
 	},
+	updates: {
+		source: 'demo',
+		watched: 24,
+		updates: [
+			{
+				name: 'immich-server',
+				image: 'ghcr.io/immich-app/immich-server',
+				current: '1.140.0',
+				latest: '2.0.1',
+				kind: 'major'
+			},
+			{
+				name: 'sonarr',
+				image: 'lscr.io/linuxserver/sonarr',
+				current: '4.0.14',
+				latest: '4.0.15',
+				kind: 'patch'
+			},
+			{ name: 'caddy', image: 'caddy', current: '2.9.1', latest: '2.10.0', kind: 'minor' },
+			{
+				name: 'adguardhome',
+				image: 'adguard/adguardhome',
+				current: 'latest',
+				latest: 'image refaite',
+				kind: 'digest'
+			}
+		]
+	},
 	requests: {
 		source: 'demo',
 		counts: { pending: 2, processing: 3, available: 92, total: 118 },

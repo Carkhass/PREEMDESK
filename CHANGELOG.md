@@ -5,6 +5,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Carte Mises à jour : les images Docker en retard, d'après What's Up Docker ou Cup, les plus lourdes d'abord.
 - Source Technitium DNS : ses requêtes et blocages additionnés à ceux d'AdGuard et de Pi-hole dans la carte réseau.
 - Carte Téléchargements : Transmission, Deluge, SABnzbd et NZBGet, avec le même réglage des terminés et la
   même alerte des téléchargements bloqués que qBittorrent.

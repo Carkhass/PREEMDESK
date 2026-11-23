@@ -40,7 +40,7 @@ Priorités : **★★★** présent dans la plupart des homelabs, **★★** cou
 |---|---|---|---|
 | Disponibilité | historique haut/bas par service, temps de réponse | Uptime Kuma | ★★★ |
 | Conteneurs | liste, état, CPU et RAM | Portainer, API Docker, Dockge | ★★★ |
-| Mises à jour | images en retard, versions | What's Up Docker, Diun | ★★★ |
+| Mises à jour | fait (`updates`) : images en retard, versions, écart (majeure, mineure, correctif, refaite) | What's Up Docker, Cup (Diun n'a pas d'API à lire) | ★★★ |
 | Sauvegardes | dernière réussie, âge, taille ; alerte au-delà de N jours | Proxmox Backup Server, Duplicati, Restic | ★★ |
 | Santé des disques | SMART, températures | Scrutiny | ★★ |
 | Métriques système | machine hors hyperviseur | Glances, Netdata | ★ |

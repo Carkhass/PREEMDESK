@@ -137,6 +137,9 @@ providers:
   # Les étiquettes preemdesk.name et preemdesk.href d'un conteneur lui donnent sa tuile dans Services ; en option
   # preemdesk.group, preemdesk.ping (une adresse, ou false), preemdesk.mono, preemdesk.metric. Le YAML l'emporte.
   # docker: { url: "unix:///var/run/docker.sock", ignore: [] }
+  # Les images en retard (carte Mises à jour) : What's Up Docker, ou Cup lancé en serveur (cup serve).
+  # wud: { url: http://192.0.2.10:3000 }  # login: "${WUD_LOGIN}" s'il en demande un
+  # cup: { url: http://192.0.2.10:8000 }
   # Frigate, par son port interne (5000), sans connexion ; ou par son port authentifié (8971), avec un
   # utilisateur au rôle viewer : login: "${FRIGATE_LOGIN}" (utilisateur!motdepasse) et insecure: true si son
   # certificat est auto-signé. Ses images passent par Preemdesk : voir « Exposition » ci-dessous.

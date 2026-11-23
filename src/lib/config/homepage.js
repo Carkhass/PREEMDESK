@@ -48,6 +48,7 @@ const WIDGETS = {
 	deluge: { kind: 'deluge', values: (widget) => ({ url: widget.url, key: widget.password }) },
 	sabnzbd: { kind: 'sabnzbd', values: urlKey },
 	technitium: { kind: 'technitium', values: urlKey },
+	whatsupdocker: { kind: 'wud', values: urlLogin },
 	nzbget: { kind: 'nzbget', values: urlLogin },
 	adguard: { kind: 'adguard', values: urlLogin },
 	frigate: { kind: 'frigate', values: urlLogin },
