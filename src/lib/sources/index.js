@@ -43,6 +43,9 @@ import synology from './synology.js';
 import pbs from './pbs.js';
 import prowlarr from './prowlarr.js';
 import immich from './immich.js';
+import uptimekuma from './uptimekuma.js';
+import tailscale from './tailscale.js';
+import headscale from './headscale.js';
 
 /** @type {import('./common.js').Source[]} */
 export const SOURCES = [
@@ -53,6 +56,7 @@ export const SOURCES = [
 	truenas,
 	synology,
 	pbs,
+	uptimekuma,
 	portainer,
 	docker,
 	wud,
@@ -75,6 +79,8 @@ export const SOURCES = [
 	sabnzbd,
 	nzbget,
 	cloudflare,
+	tailscale,
+	headscale,
 	freebox,
 	adguard,
 	pihole,

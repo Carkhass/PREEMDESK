@@ -5,6 +5,10 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Carte Certificats : chaque hôte en https, son émetteur et ses jours restants, sans rien à configurer (sites de Caddy
+  compris, par ses métriques) ; alerte avant l'expiration.
+- Carte Disponibilité : les sondes d'Uptime Kuma, leur état et leur temps de réponse ; alerte d'une sonde en panne.
+- Carte Accès distant : les appareils de Tailscale ou de Headscale ; alerte d'une clé qui expire.
 - Carte Indexeurs : chaque indexeur de Prowlarr, son état, ses requêtes et ses envois ; alerte d'un indexeur en échec.
 - Source Immich : photos, vidéos et place dans les compteurs.
 - Carte Stockage : les disques physiques sous les volumes (SMART, usure des SSD, température), alerte critique pour

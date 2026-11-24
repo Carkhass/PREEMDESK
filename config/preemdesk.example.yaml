@@ -142,6 +142,12 @@ providers:
   # pihole: { url: http://pihole.lan, key: "${PIHOLE_KEY}" }
   # technitium: { url: http://192.0.2.10:5380, key: "${TECHNITIUM_TOKEN}" }  # jeton d'API, additionné aussi
   cloudflare: { account: "${CLOUDFLARE_ACCOUNTID}", tunnel: "${CLOUDFLARE_TUNNELID}", key: "${CLOUDFLARE_KEY}" }
+  # L'accès distant (carte Accès distant) : Tailscale par son API en ligne (clé tskey-api-…, tailnet si la clé en voit
+  # plusieurs), ou Headscale chez soi (headscale apikeys create).
+  # tailscale: { key: "${TAILSCALE_KEY}" }
+  # headscale: { url: https://headscale.example.org, key: "${HEADSCALE_KEY}" }
+  # Uptime Kuma (carte Disponibilité) : une clé d'API, Settings › API Keys ; Preemdesk lit ses métriques.
+  # uptimekuma: { url: http://192.0.2.10:3001, key: "${UPTIMEKUMA_KEY}" }
   # Conteneurs à ignorer : ceux qu'on arrête exprès.
   portainer: { url: https://192.168.1.20:9443, key: "${PORTAINER_KEY}", insecure: true, ignore: [] }
   # Ou Docker sans Portainer : le socket monté en lecture seule (url par défaut), ou un proxy de socket
@@ -264,7 +270,7 @@ providers:
 
 # `metric` ajoute une mesure à la carte d'un service : radarr.wanted, radarr.movies, sonarr.wanted,
 # sonarr.series, lidarr.albums, lidarr.wanted, overseerr.pending, overseerr.total, audiobookshelf.books, qbittorrent.torrents,
-# immich.photos, immich.videos, immich.usage, prowlarr.indexers,
+# immich.photos, immich.videos, immich.usage, prowlarr.indexers, uptimekuma.up, tailscale.online, headscale.online,
 # plex.streams, portainer.containers, docker.containers, frigate.cameras, proxmox.guests, adguard.queries, adguard.blocked,
 # pihole.queries, pihole.blocked, dns.queries, dns.blocked (AdGuard et Pi-hole additionnés), cloudflare.routes
 # Elle relie aussi la tuile à sa source : une tuile tombée réunit les alertes de sa source en une ligne, et une

@@ -19,6 +19,9 @@ export const DEFAULT_REFRESH = {
 	containers: 15,
 	backups: 300,
 	indexers: 120,
+	certificates: 900,
+	uptime: 30,
+	remote: 60,
 	ups: 10,
 	// La météo change lentement, et Open-Meteo demande de ne pas l'interroger sans cesse.
 	weather: 900,

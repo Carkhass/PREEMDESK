@@ -483,6 +483,113 @@ const DATA = {
 			}
 		]
 	},
+	certificates: {
+		total: 6,
+		expired: 0,
+		soon: 1,
+		rows: [
+			{
+				host: 'photos.example.org',
+				origin: 'https://photos.example.org',
+				state: 'soon',
+				days: 9,
+				issuer: "Let's Encrypt"
+			},
+			{
+				host: 'pve.lan:8006',
+				origin: 'https://pve.lan:8006',
+				state: 'untrusted',
+				days: 640,
+				issuer: 'Proxmox Virtual Environment',
+				reason: 'non reconnu'
+			},
+			{
+				host: 'cloud.example.org',
+				origin: 'https://cloud.example.org',
+				state: 'ok',
+				days: 41,
+				issuer: "Let's Encrypt"
+			},
+			{
+				host: 'home.example.org',
+				origin: 'https://home.example.org',
+				state: 'ok',
+				days: 68,
+				issuer: "Let's Encrypt"
+			},
+			{
+				host: 'media.example.org',
+				origin: 'https://media.example.org',
+				state: 'ok',
+				days: 68,
+				issuer: "Let's Encrypt"
+			},
+			{
+				host: 'status.example.org',
+				origin: 'https://status.example.org',
+				state: 'ok',
+				days: 84,
+				issuer: 'ZeroSSL'
+			}
+		]
+	},
+	uptime: {
+		source: 'demo',
+		total: 7,
+		up: 5,
+		down: 1,
+		rows: [
+			{ name: 'Nextcloud', type: 'http', state: 'down', ms: null, certDays: 41 },
+			{ name: 'Box Internet', type: 'ping', state: 'pending', ms: null, certDays: null },
+			{ name: 'AdGuard', type: 'dns', state: 'up', ms: 12, certDays: null },
+			{ name: 'Home Assistant', type: 'http', state: 'up', ms: 84, certDays: 68 },
+			{ name: 'Jellyfin', type: 'http', state: 'up', ms: 140, certDays: 68 },
+			{ name: 'Proxmox', type: 'http', state: 'up', ms: 61, certDays: null },
+			{ name: 'Site perso', type: 'keyword', state: 'up', ms: 1240, certDays: 84 }
+		]
+	},
+	remote: {
+		source: 'demo',
+		total: 6,
+		online: 4,
+		expiring: 1,
+		peers: [
+			{ name: 'pve-01', os: 'linux', ip: '100.64.0.1', online: true, seenMs: 0, expiresDays: null },
+			{ name: 'nas-01', os: 'linux', ip: '100.64.0.2', online: true, seenMs: 0, expiresDays: 4 },
+			{
+				name: 'pixel-8',
+				os: 'android',
+				ip: '100.64.0.5',
+				online: true,
+				seenMs: 0,
+				expiresDays: 120
+			},
+			{
+				name: 'portable',
+				os: 'windows',
+				ip: '100.64.0.4',
+				online: true,
+				seenMs: 0,
+				expiresDays: 150
+			},
+			{
+				name: 'ipad',
+				os: 'iOS',
+				ip: '100.64.0.6',
+				online: false,
+				seenMs: 5 * 3600000,
+				expiresDays: 90
+			},
+			{
+				name: 'vps-backup',
+				os: 'linux',
+				ip: '100.64.0.9',
+				online: false,
+				seenMs: 3 * 86400000,
+				expiresDays: null
+			}
+		]
+	},
 	indexers: {
 		source: 'demo',
 		total: 7,

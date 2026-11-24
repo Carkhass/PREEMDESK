@@ -5,6 +5,9 @@ import { routerAlerts } from './freebox.js';
 import { backupsAlert } from './backups.js';
 import { diskAlerts } from './disks.js';
 import { indexersAlert } from './prowlarr.js';
+import { uptimeKumaAlert } from './uptimekuma.js';
+import { remoteAlerts } from './remote.js';
+import { certificateAlerts } from './certificates.js';
 import { providerInstances } from '#lib/config/instances.js';
 import { SOURCES } from '#lib/sources/index.js';
 
@@ -163,6 +166,9 @@ export function applyAlertsToServices(services, alerts) {
  *   containers?: any,
  *   backups?: any,
  *   indexers?: any,
+ *   uptime?: any,
+ *   remote?: any,
+ *   certificates?: any,
  *   ups?: any[],
  *   speed?: any,
  *   home?: { data: any, specs: any[] },
@@ -183,6 +189,9 @@ export function buildAlerts(
 		containers,
 		backups,
 		indexers,
+		uptime,
+		remote,
+		certificates,
 		ups,
 		speed,
 		home,
@@ -244,6 +253,18 @@ export function buildAlerts(
 			flappy: true
 		});
 	}
+
+	const kuma = uptimeKumaAlert(uptime);
+	if (kuma) {
+		alerts.push({
+			...kuma,
+			id: 'uptimekuma',
+			severity: severityOf(kuma.service, providers),
+			href: tileOf(services, kuma.service)?.href,
+			flappy: true
+		});
+	}
+	alerts.push(...remoteAlerts(remote), ...certificateAlerts(certificates));
 
 	const stuck = stuckTorrentsAlert(torrents);
 	const docker = containersAlert(containers);

@@ -33,6 +33,13 @@ const WIDGETS = {
 	audiobookshelf: { kind: 'audiobookshelf', values: urlKey },
 	immich: { kind: 'immich', values: urlKey },
 	prowlarr: { kind: 'prowlarr', values: urlKey },
+	headscale: { kind: 'headscale', values: urlKey },
+	// La carte de Homepage lit une page de statut ; Preemdesk, les métriques, avec une clé d'API.
+	uptimekuma: {
+		kind: 'uptimekuma',
+		values: (widget) => ({ url: widget.url }),
+		check: () => "clé d'API à créer dans Uptime Kuma, source à ajouter depuis API"
+	},
 	tautulli: { kind: 'tautulli', values: urlKey },
 	plex: { kind: 'plex', values: urlKey },
 	jellyfin: { kind: 'jellyfin', values: urlKey },

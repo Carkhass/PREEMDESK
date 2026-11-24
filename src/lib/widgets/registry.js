@@ -37,6 +37,12 @@ import Backups from './backups/Component.svelte';
 import { meta as backupsMeta } from './backups/meta.js';
 import Indexers from './indexers/Component.svelte';
 import { meta as indexersMeta } from './indexers/meta.js';
+import Certificates from './certificates/Component.svelte';
+import { meta as certificatesMeta } from './certificates/meta.js';
+import Uptime from './uptime/Component.svelte';
+import { meta as uptimeMeta } from './uptime/meta.js';
+import Remote from './remote/Component.svelte';
+import { meta as remoteMeta } from './remote/meta.js';
 import { meta as requestsMeta } from './requests/meta.js';
 import Ticker from './ticker/Component.svelte';
 import { meta as tickerMeta } from './ticker/meta.js';
@@ -94,6 +100,9 @@ export const WIDGETS = {
 	containers: { meta: containersMeta, Component: Containers },
 	backups: { meta: backupsMeta, Component: Backups },
 	indexers: { meta: indexersMeta, Component: Indexers },
+	certificates: { meta: certificatesMeta, Component: Certificates },
+	uptime: { meta: uptimeMeta, Component: Uptime },
+	remote: { meta: remoteMeta, Component: Remote },
 	notes: { meta: notesMeta, Component: Notes },
 	ups: { meta: upsMeta, Component: Ups },
 	ticker: { meta: tickerMeta, Component: Ticker },

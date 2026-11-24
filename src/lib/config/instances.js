@@ -42,6 +42,9 @@ const CARD_MODES = /** @type {const} */ ({
 	containers: 'one',
 	backups: 'one',
 	indexers: 'one',
+	uptime: 'one',
+	// Un réseau par carte : Tailscale ou Headscale.
+	remote: 'one',
 	ups: 'one',
 	// Une ville par carte : deux lieux, deux cartes.
 	weather: 'one',

@@ -202,6 +202,13 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   et usure des SSD (Proxmox, avec le jeton en lecture seule), état et erreurs (Unraid), état et usure (Synology),
   température (Unraid, Synology, TrueNAS ; Proxmox par les sondes, pour un NVMe seul). Un disque en défaut lève une
   alerte critique. Sa roue crantée masque les volumes, les disques, le modèle, la température ou l'usure.
+- **Certificats :** sans rien à configurer, chaque hôte en https que Preemdesk connaît (tuiles, sources, sites de
+  Caddy d'après ses métriques), son émetteur et les jours qui lui restent. Sous 14 jours, le renouvellement automatique
+  a échoué : alerte ; expiré : alerte critique. « non reconnu » : une autorité à soi ou un auto-signé, sans alerte.
+- **Disponibilité :** chaque sonde d'Uptime Kuma (clé d'API, Settings › API Keys), son état et son temps de réponse ;
+  une sonde en panne lève une alerte et passe la tuile d'Uptime Kuma en orange.
+- **Accès distant :** les appareils de Tailscale ou de Headscale, en ligne d'abord, puis les derniers vus. Une clé qui
+  expire dans moins de 7 jours lève une alerte : l'appareil sortirait du réseau sans prévenir.
 - **Indexeurs :** chaque indexeur de Prowlarr, ceux en échec en tête (le survol dit quand Prowlarr réessaie), puis
   ceux qui ont le plus servi sur 7 jours. Un indexeur en échec lève une alerte et passe la tuile de Prowlarr en orange.
 - **Photos :** Immich ajoute sa case aux compteurs (photos, vidéos, place). Ses statistiques sont réservées aux

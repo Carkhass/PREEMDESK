@@ -38,7 +38,7 @@ Priorités : **★★★** présent dans la plupart des homelabs, **★★** cou
 
 | Carte | Contenu | Sources | Priorité |
 |---|---|---|---|
-| Disponibilité | historique haut/bas par service, temps de réponse | Uptime Kuma | ★★★ |
+| Disponibilité | fait (`uptime`) : état et temps de réponse de chaque sonde, alerte (l'historique haut/bas est tenu par Preemdesk, carte Alertes) | Uptime Kuma | ★★★ |
 | Conteneurs | fait (`containers`) : liste, état, CPU et RAM, ceux en défaut d'abord | Portainer, API Docker (Dockge : par son Docker) | ★★★ |
 | Mises à jour | fait (`updates`) : images en retard, versions, écart (majeure, mineure, correctif, refaite) | What's Up Docker, Cup (Diun n'a pas d'API à lire) | ★★★ |
 | Sauvegardes | fait (`backups`) : dernière sauvegarde par machine, âge, taille, échecs, place ; alerte au-delà de `alerts.backupDays` | Proxmox (vzdump), Proxmox Backup Server ; restent Duplicati, Kopia, Backrest (Restic) | ★★ |
@@ -50,8 +50,8 @@ Priorités : **★★★** présent dans la plupart des homelabs, **★★** cou
 | Carte | Contenu | Sources | Priorité |
 |---|---|---|---|
 | Débit Internet | fait (`speed`) : latence mesurée par Preemdesk, test LibreSpeed fait par Preemdesk, ou Speedtest Tracker et MySpeed ; alertes. Reste : occupation du réseau local (UniFi, routeur) | UniFi, routeur | ★ |
-| Accès distant | pairs connectés, trafic | Tailscale, wg-easy | ★★ |
-| Reverse proxy | hôtes, certificats et expiration | Nginx Proxy Manager, Traefik (Caddy : déjà dans `flow`) | ★★ |
+| Accès distant | fait (`remote`) : appareils, en ligne, vus quand, clés qui expirent (alerte) | Tailscale, Headscale ; reste wg-easy | ★★ |
+| Reverse proxy | fait (`certificates`) : chaque hôte en https, émetteur, échéance, alerte ; sans source, par une poignée de main TLS, les sites de Caddy lus dans ses métriques | Caddy (métriques) ; restent Nginx Proxy Manager, Traefik, pour leurs hôtes non listés ailleurs | ★★ |
 | Box et routeur | fait pour la Freebox (`router`, carte BOX) : ligne, débit en direct, appareils, Wi-Fi, alerte de coupure, débit du lien Internet pour FLUX. Reste : Livebox, OpenWrt, UniFi, OPNsense, pfSense, par un adaptateur qui rend la même forme (`mapRouter`) | Freebox OS, Livebox, OpenWrt, UniFi, OPNsense, pfSense | ★★ |
 | Sécurité | IP bannies, tentatives de connexion | CrowdSec, Authentik, Authelia | ★ |
 

@@ -107,6 +107,9 @@ docs/
 | `storage` | Proxmox `/nodes/{n}/storage` ; ou Unraid : array, disques, pools, parité ; ou Node Exporter : chaque système de fichiers réel, une fois par disque ; ou TrueNAS : un volume par pool ; ou Synology : un volume par volume DSM (pool ou volume en défaut : alerte critique, `problem`) ; dessous, les disques physiques (`disks`, `disks.js`) : Proxmox `/nodes/{n}/disks/list` (SMART, usure, relu toutes les 30 min, température du NVMe par les sondes), Unraid (état, erreurs, température), Synology (état, usure), TrueNAS (température) ; disque en défaut : alerte critique ; roue crantée : volumes, disques, modèle, température, usure |
 | `counters` (films, séries, albums, livres, requêtes, photos) | Radarr/Sonarr/Lidarr/ABS/Overseerr ; Immich `/api/server/statistics` (clé d'un administrateur, permission `server.statistics` seule) : photos, vidéos, place |
 | `indexers`, titré INDEXEURS (chaque indexeur de Prowlarr : en échec d'abord, puis les plus utiles, puis les désactivés ; requêtes, envois, temps de réponse sur 7 jours ; en échec : alerte, et la tuile de Prowlarr en orange) | Prowlarr `/api/v1/indexer`, `indexerstatus` (`disabledTill`), `indexerstats` (`prowlarr.js`) |
+| `certificates`, titré CERTIFICATS (chaque hôte en https : expiré, bientôt (moins de 14 j : le renouvellement a échoué), non reconnu (autorité à soi), puis les autres par échéance ; émetteur, jours restants ; expiré : critique, bientôt : alerte) | sans source : adresses des tuiles et des sources (`frameOrigins`), sites de Caddy lus dans ses métriques (`caddyOrigins`, jamais son API d'administration) ; une poignée de main TLS par hôte et par heure (`certificatesOf`, `frame.server.js`), échéance et émetteur (`certificates.js`) |
+| `uptime`, titré DISPONIBILITÉ (chaque sonde d'Uptime Kuma : en panne, en attente, en maintenance, en ligne ; temps de réponse ; en panne : alerte, et sa tuile en orange) | Uptime Kuma `/metrics` avec une clé d'API en authentification basique (`monitor_status`, `monitor_response_time`, `monitor_cert_days_remaining`), groupes écartés (`uptimekuma.js`) |
+| `remote`, titré ACCÈS DISTANT (les appareils du réseau : en ligne d'abord, puis les derniers vus ; adresse ; une clé qui expire dans moins de 7 j : alerte, un appareil hors ligne n'alerte pas) | Tailscale, par son API en ligne (`/api/v2/tailnet/-/devices?fields=all`), ou Headscale (`/api/v1/node`), dans la même forme (`remote.js`) ; wg-easy pas encore (son API change avec la v15) |
 | `services` (par gestionnaire, statut + métrique courte, couleur par groupe ; à gauche, une matrice d'une case par service) | ping HTTP + API, Proxmox, Portainer ou Docker (socket, étiquettes) |
 | `traffic`, titré RESSOURCES (CPU/RAM/pression I/O de 1 h à 1 an ; une machine en grand avec sa comète, ou une ligne par machine choisie : nœud, VM, LXC, Unraid, Linux) | Proxmox `rrddata` du nœud et de chaque invité ; Unraid et Node Exporter relevés chaque minute par Preemdesk, historique dans `/data/history` (`src/lib/history`) |
 | `flow` (chemins par vue : accès, entrant, sortant, stockage, maison ; débits mesurés) | graphe commun + Caddy, Docker (Portainer), qBittorrent, Tautulli (`docs/flux.md`) |
@@ -283,7 +286,8 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   `CARD_FIELDS`, `src/lib/widgets/fields.js`) ; une carte peut y ajouter ses réglages (les vues de l'Hyperviseur).
   Faites : Hyperviseur, Onduleur, BOX, Météo, Débit, Lecture, Téléchargements, Réseau, Invités, Stockage, Maison. Les alertes
   d'une carte ne se masquent pas. Sans roue : les cartes faites d'une liste (Services, Alertes, Terminal, Notes, Liens,
-  Caméras, Flux, Topologie, Calendrier, Sorties, Ressources, Conteneurs, Sauvegardes, Indexeurs, bandeau, onglets), qui ont leur menu ou ne
+  Caméras, Flux, Topologie, Calendrier, Sorties, Ressources, Conteneurs, Sauvegardes, Indexeurs, Certificats, Disponibilité, Accès distant,
+  bandeau, onglets), qui ont leur menu ou ne
   sont que leur liste, et les Compteurs, sans en-tête (`options.compact`).
 - **Vues de l'hyperviseur** — Mesures, CPU, RAM et « l'un sous l'autre » se règlent par carte, dans sa roue crantée à
   droite du titre (`options.metrics`, `cpu`, `ram`, `stacked`, écrits par `cardViews`) ; `metricStyle`, `cpuView`,
@@ -421,7 +425,7 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
 - **Avant P5, bêta-testeurs** — Les modules écrits sans machine pour les essayer, vérifiés seulement sur des réponses
   factices (noms de champs tirés de la documentation ou du code du service) : à confier à des volontaires qui les ont,
   trouvés sur Reddit (r/selfhosted, r/homelab) avant la publication. Sources : TrueNAS (25.04 et plus), Synology DSM 7,
-  Emby, Transmission, Deluge, SABnzbd, NZBGet, Technitium DNS, What's Up Docker, Cup, Proxmox Backup Server, Immich, Jellyseerr (Seerr et Overseerr,
+  Emby, Transmission, Deluge, SABnzbd, NZBGet, Technitium DNS, What's Up Docker, Cup, Proxmox Backup Server, Immich, Uptime Kuma, Tailscale, Headscale, Jellyseerr (Seerr et Overseerr,
   eux, vérifiés). À compléter à chaque nouvelle source qui n'a pas tourné sur une vraie machine.
 - **P5** — Publication : i18n (FR/EN), README avec captures (dont `docs/sondes.md` et ses alternatives) et un `docker run`
   d'une ligne, licence (AGPL-3.0, faite), image Docker publique. `CONTRIBUTING`, `SECURITY.md` avec le modèle de menace (zones, terminal),

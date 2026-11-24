@@ -70,6 +70,11 @@ import { createSeerr } from './seerr.js';
 import { createUpdates } from './updates.js';
 import { createPbs } from './backups.js';
 import { createProwlarr, indexersAlert } from './prowlarr.js';
+import { createUptimeKuma, uptimeKumaAlert } from './uptimekuma.js';
+import { createRemote } from './remote.js';
+import { caddyOrigins, mapCertificates } from './certificates.js';
+import { certificatesOf } from '#lib/frame.server.js';
+import { frameOrigins } from '#lib/frame.js';
 import { heatRule, judgeHeat } from './heat.js';
 import { wudHeaders } from '#lib/sources/wud.js';
 import { archiveOf, startRecorder } from '#lib/history/recorder.server.js';
@@ -849,6 +854,22 @@ function build(config, revision, providers, named) {
 		? shared(createProwlarr(providers.prowlarr, json), 60000)
 		: undefined;
 	if (indexers) found.indexers = withSource(indexers, providers.prowlarr.sourceName ?? 'prowlarr');
+	// Les sondes d'Uptime Kuma, lues dans ses métriques.
+	const uptime = providers.uptimekuma
+		? shared(createUptimeKuma(providers.uptimekuma, request), 20000)
+		: undefined;
+	if (uptime) found.uptime = withSource(uptime, providers.uptimekuma.sourceName ?? 'uptimekuma');
+	// L'accès distant : celui que la carte nomme, sinon Tailscale, sinon Headscale.
+	const remoteKind =
+		/** @type {const} */ (['tailscale', 'headscale']).find(
+			(kind) => named.has(kind) && providers[kind]
+		) ?? /** @type {const} */ (['tailscale', 'headscale']).find((kind) => providers[kind]);
+	const remote = remoteKind
+		? shared(createRemote(remoteKind, providers[remoteKind], json), 60000)
+		: undefined;
+	if (remote && remoteKind) {
+		found.remote = withSource(remote, providers[remoteKind].sourceName ?? remoteKind);
+	}
 	// Un onduleur par NUT : son état sert aussi aux alertes et au relevé de fond.
 	const nut = providers.nut ? shared(createNut(providers.nut), 5000) : undefined;
 	if (nut) found.ups = withSource(nut, providers.nut.sourceName ?? 'nut');
@@ -943,6 +964,15 @@ function build(config, revision, providers, named) {
 	const tunnelServices = providers.cloudflare
 		? () => tunnelRoutes(providers.cloudflare, json)
 		: undefined;
+	// Les certificats des hôtes en https : tuiles, sources, et sites de Caddy d'après ses métriques. Une
+	// poignée de main par hôte et par heure ; la carte attend la première jusqu'à 6 s.
+	const httpsOrigins = frameOrigins(config);
+	if (httpsOrigins.length || caddy) {
+		found.certificates = shared(async () => {
+			const sites = caddyOrigins((await optional(caddy))?.hosts);
+			return mapCertificates(await certificatesOf([...httpsOrigins, ...sites], { wait: 6000 }));
+		}, 60000);
+	}
 	/** @type {(() => Promise<any>) | null} */
 	let proposal = null;
 	/** @type {((ip: string) => Promise<any>) | null} */
@@ -963,7 +993,7 @@ function build(config, revision, providers, named) {
 	if (ping) {
 		found.services = async () => {
 			const { services } = await ping();
-			const [summary, docker, totals, net, plex, cams, guests, addresses, finders] =
+			const [summary, docker, totals, net, plex, cams, guests, addresses, finders, probes, peers] =
 				await Promise.all([
 					optional(torrents),
 					optional(containers),
@@ -973,12 +1003,15 @@ function build(config, revision, providers, named) {
 					optional(frigate ? () => frigate.cameras() : undefined),
 					optional(proxmox?.guests),
 					optional(proxmox?.addresses),
-					optional(found.indexers)
+					optional(found.indexers),
+					optional(found.uptime),
+					optional(found.remote)
 				]);
 			const linked = [
 				stuckTorrentsAlert(summary),
 				containersAlert(docker),
-				indexersAlert(finders)
+				indexersAlert(finders),
+				uptimeKumaAlert(probes)
 			].filter((a) => a !== null);
 			// Avant les mesures, qui retirent `metric` : une alerte retrouve sa tuile par elle.
 			const measured = applyMetrics(applyAlertsToServices(services, linked), {
@@ -994,7 +1027,9 @@ function build(config, revision, providers, named) {
 				'proxmox.guests': guests ? `${guests.guests.length} invités` : null,
 				'prowlarr.indexers': finders
 					? `${finders.enabled - finders.failing}/${finders.enabled} indexeurs`
-					: null
+					: null,
+				'uptimekuma.up': probes ? `${probes.up}/${probes.total} en ligne` : null,
+				[`${remoteKind}.online`]: peers ? `${peers.online}/${peers.total} en ligne` : null
 			});
 			return groupByManager({
 				services: measured,
@@ -1061,6 +1096,9 @@ function build(config, revision, providers, named) {
 		containers ||
 		backups ||
 		indexers ||
+		uptime ||
+		remote ||
+		found.certificates ||
 		frigate ||
 		nut ||
 		media.hasPlex ||
@@ -1091,7 +1129,10 @@ function build(config, revision, providers, named) {
 				pools,
 				synologyStorage,
 				saved,
-				finders
+				finders,
+				probes,
+				peers,
+				certificates
 			] = await Promise.all([
 				optional(ping),
 				optional(proxmox?.storage),
@@ -1111,7 +1152,10 @@ function build(config, revision, providers, named) {
 				optional(truenas?.storage),
 				optional(synology?.storage),
 				optional(found.backups),
-				optional(found.indexers)
+				optional(found.indexers),
+				optional(found.uptime),
+				optional(found.remote),
+				optional(found.certificates)
 			]);
 			const down = [
 				proxmox && !node && { id: 'proxmox', name: 'Proxmox' },
@@ -1122,6 +1166,13 @@ function build(config, revision, providers, named) {
 				synology && !synologyStorage && { id: 'synology', name: 'Synology' },
 				backupKind === 'pbs' && !saved && { id: 'pbs', name: 'Proxmox Backup Server' },
 				indexers && !finders && { id: 'prowlarr', name: 'Prowlarr' },
+				uptime && !probes && { id: 'uptimekuma', name: 'Uptime Kuma' },
+				remote &&
+					!peers &&
+					remoteKind && {
+						id: remoteKind,
+						name: remoteKind === 'tailscale' ? 'Tailscale' : 'Headscale'
+					},
 				torrents && !summary && { id: 'qbittorrent', name: 'qBittorrent' },
 				containers &&
 					!docker && { id: dockerManager, name: providers.portainer ? 'Portainer' : 'Docker' },
@@ -1186,6 +1237,9 @@ function build(config, revision, providers, named) {
 							containers: docker,
 							backups: saved && { ...saved, kind: backupKind },
 							indexers: finders,
+							uptime: probes,
+							remote: peers,
+							certificates,
 							ups: power?.ups,
 							speed,
 							home: home ? { data: home, specs: entitySpecs(configWidgets(config)) } : undefined,

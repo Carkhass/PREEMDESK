@@ -14,7 +14,10 @@ import tls from 'node:tls';
  */
 
 /** @typedef {'valid' | 'invalid' | 'unknown'} Verdict */
-/** @typedef {{ verdict: Verdict, reason?: string }} Probe */
+/**
+ * @typedef {{ verdict: Verdict, reason?: string, expires?: number, issuer?: string }} Probe `expires` : fin de
+ *   validité du certificat, en millisecondes ; `issuer` : son émetteur (organisation, sinon nom).
+ */
 
 /** Un verdict tient une heure : un certificat change rarement, un renouvellement le garde valide. */
 const VERDICT_MS = 60 * 60 * 1000;
@@ -71,13 +74,24 @@ export function probeCertificate(origin, connect = tls.connect) {
 		socket.setTimeout(PROBE_TIMEOUT_MS, () =>
 			finish({ verdict: 'unknown', reason: 'délai dépassé' })
 		);
-		socket.once('secureConnect', () =>
+		socket.once('secureConnect', () => {
+			const peer = socket?.getPeerCertificate?.();
+			const expires = Date.parse(peer?.valid_to ?? '');
+			const issuer = peer?.issuer?.O || peer?.issuer?.CN;
+			const about = {
+				...(Number.isFinite(expires) ? { expires } : {}),
+				...(issuer ? { issuer: String(issuer) } : {})
+			};
 			finish(
 				socket?.authorized
-					? { verdict: 'valid' }
-					: { verdict: 'invalid', reason: String(socket?.authorizationError ?? 'refusé') }
-			)
-		);
+					? { verdict: 'valid', ...about }
+					: {
+							verdict: 'invalid',
+							reason: String(socket?.authorizationError ?? 'refusé'),
+							...about
+						}
+			);
+		});
 		socket.once('error', (/** @type {NodeJS.ErrnoException} */ error) =>
 			finish({ verdict: 'unknown', reason: error.code ?? error.message })
 		);
@@ -85,21 +99,18 @@ export function probeCertificate(origin, connect = tls.connect) {
 }
 
 /**
- * Les origines dont le certificat est refusé, parmi `origins` (seules les `https:` comptent). Chaque
- * origine est sondée une fois par heure ; pendant une nouvelle sonde, l'ancien verdict tient. La page
- * attend au plus `wait` ms les sondes en cours, puis prend ce qui est su.
+ * Ce qu'on sait du certificat de chaque origine `https:` de `origins`. Chaque origine est sondée une fois
+ * par heure ; pendant une nouvelle sonde, l'ancien verdict tient. On attend au plus `wait` ms les sondes
+ * en cours, puis on prend ce qui est su.
  * @param {string[]} origins
  * @param {{
  *   wait?: number,
  *   clock?: () => number,
  *   connect?: (options: import('node:tls').ConnectionOptions) => import('node:tls').TLSSocket
  * }} [options]
- * @returns {Promise<string[]>}
+ * @returns {Promise<Map<string, Probe>>}
  */
-export async function untrustedOrigins(
-	origins,
-	{ wait = WAIT_MS, clock = Date.now, connect } = {}
-) {
+export async function certificatesOf(origins, { wait = WAIT_MS, clock = Date.now, connect } = {}) {
 	const known = store();
 	const wanted = [...new Set(origins)].filter((origin) => origin.startsWith('https:'));
 	/** @type {Promise<Probe>[]} */
@@ -135,5 +146,21 @@ export async function untrustedOrigins(
 		]);
 		clearTimeout(timer);
 	}
-	return wanted.filter((origin) => known.get(origin)?.verdict === 'invalid');
+	return new Map(
+		wanted.flatMap((origin) => {
+			const entry = known.get(origin);
+			return entry ? [[origin, entry]] : [];
+		})
+	);
+}
+
+/**
+ * Les origines dont le certificat est refusé, parmi `origins` : la page les ouvre dans un onglet.
+ * @param {string[]} origins
+ * @param {Parameters<typeof certificatesOf>[1]} [options]
+ * @returns {Promise<string[]>}
+ */
+export async function untrustedOrigins(origins, options) {
+	const known = await certificatesOf(origins, options);
+	return [...known].filter(([, probe]) => probe.verdict === 'invalid').map(([origin]) => origin);
 }
