@@ -64,9 +64,19 @@
 			if (/(auto|scroll)/.test(css.overflowX) && el.scrollWidth > el.clientWidth + 1) {
 				add('défile en largeur', el);
 			}
-			// Un élément qui sort de la carte est coupé par son cadre.
+			// Un élément qui sort de la carte est coupé par son cadre. Pas un texte qui défile au survol
+			// (`.cw-clip`), ni une ligne d'une liste qui défile : celle-ci est déjà comptée.
 			const leaf = !el.children.length || el.tagName === 'svg' || el.tagName === 'CANVAS';
-			if (leaf && (rect.bottom > frame.bottom + 1 || rect.right > frame.right + 1)) {
+			let up = el.parentElement;
+			while (up && up !== box && !/(auto|scroll)/.test(getComputedStyle(up).overflowY)) {
+				up = up.parentElement;
+			}
+			const inScroller = up && up !== box && up.scrollHeight > up.clientHeight + 1;
+			if (
+				leaf &&
+				!el.closest('.cw-clip') &&
+				((rect.bottom > frame.bottom + 1 && !inScroller) || rect.right > frame.right + 1)
+			) {
 				add('coupé au bord', el);
 			}
 			if (css.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1) {
