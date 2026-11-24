@@ -87,7 +87,7 @@ Priorités : **★★★** présent dans la plupart des homelabs, **★★** cou
 | Météo | conditions et prévisions | Open-Meteo (sans clé) | ★★★ |
 | Liens | favoris par groupe, pour ce qui n'a pas d'API | config | ★★ |
 | Flux RSS | fait, dans `ticker` : flux bruts (`feeds:`), non-lus de Miniflux ou FreshRSS | Miniflux, FreshRSS, flux brut | ★★ |
-| Carte générée | n'importe quelle API JSON, champs choisis dans le YAML | config | ★ |
+| Carte générée | fait (`api`) : n'importe quelle API JSON, en chiffres ou en liste, champs cochés dans l'arbre de la réponse (roue crantée › CHAMPS) ; restent les modèles par service et un état pour les alertes | source `kind: api` | ★ |
 
 ## Ordre proposé
 

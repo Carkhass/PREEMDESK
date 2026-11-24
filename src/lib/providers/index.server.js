@@ -73,6 +73,7 @@ import { createProwlarr, indexersAlert } from './prowlarr.js';
 import { createUptimeKuma, uptimeKumaAlert } from './uptimekuma.js';
 import { createRemote } from './remote.js';
 import { createReader } from './reader.js';
+import { apiCardsOf, apiTree, createApi, pickApi } from './api.js';
 import { caddyOrigins, mapCertificates } from './certificates.js';
 import { certificatesOf } from '#lib/frame.server.js';
 import { frameOrigins } from '#lib/frame.js';
@@ -236,6 +237,7 @@ function hostedServices(groups, resolve = (url) => ipOfUrl(/** @type {any} */ (u
  *   proposal: (() => Promise<any>) | null,
  *   zoom: ((ip: string) => Promise<{ rows: import('./zoom.js').ZoomRow[], more: number }>) | null,
  *   homeCatalog: (() => Promise<{ id: string, name: string, domain: string }[]>) | null,
+ *   apiTree: (() => Promise<ReturnType<typeof apiTree>>) | null,
  *   recheck: () => void,
  *   places: () => Promise<{ dockerIp: string, resolve: (url: unknown) => string }>,
  *   proxmox: ReturnType<typeof createProxmox> | null,
@@ -881,6 +883,20 @@ function build(config, revision, providers, named) {
 		found.remote = withSource(remote, providers[remoteKind].sourceName ?? remoteKind);
 	}
 	// Un onduleur par NUT : son état sert aussi aux alertes et au relevé de fond.
+	// Une API JSON quelconque (`kind: api`) : la réponse reste ici, la carte ne reçoit que les champs choisis.
+	const apiRaw = providers.api
+		? shared(createApi(providers.api, json, providers.api.sourceName ?? 'api'), 20000)
+		: undefined;
+	if (apiRaw) {
+		const name = providers.api.sourceName ?? 'api';
+		const first =
+			providerInstances(config.providers).find((instance) => instance.kind === 'api')?.name ===
+			name;
+		found.api = withSource(
+			async () => pickApi(await apiRaw(), apiCardsOf(configWidgets(config), name, first)),
+			name
+		);
+	}
 	// Un lecteur de flux : ses non-lus rejoignent le bandeau.
 	const readerKind = providers.miniflux ? 'miniflux' : providers.freshrss ? 'freshrss' : undefined;
 	const reader = readerKind
@@ -1556,6 +1572,7 @@ function build(config, revision, providers, named) {
 		proposal,
 		zoom,
 		homeCatalog: providers.homeassistant ? createHomeCatalog(providers.homeassistant, json) : null,
+		apiTree: apiRaw ? async () => apiTree(await apiRaw()) : null,
 		// Revérifier les services : les pings et Portainer relèvent au prochain appel, sans attendre.
 		recheck: () => {
 			ping?.forget();
@@ -1826,6 +1843,14 @@ export function flowZoom(ip) {
 /** Ce que la détection propose d'ajouter à la topologie déclarée. */
 export function proposeTopology() {
 	return sources().proposal?.() ?? Promise.resolve({ nodes: [], links: [], total: 0 });
+}
+
+/**
+ * L'arbre de la réponse d'une source `api`, pour choisir les champs d'une carte : `null` sans cette source.
+ * @param {string} name
+ */
+export function apiFields(name) {
+	return sourcesFor([name]).apiTree?.() ?? Promise.resolve(null);
 }
 
 /**

@@ -15,6 +15,7 @@ import { UPTIME_DAYS, parseWhen } from '#lib/history/uptime.js';
 import { MACHINE_ID, MAX_MACHINES } from '#lib/widgets/traffic/machines.js';
 import { INTERFACE_ID, MAX_INTERFACES } from '#lib/widgets/speed/interfaces.js';
 import { ENTITY_ID, MAX_ENTITIES } from '#lib/providers/homeassistant.js';
+import { API_FORMATS, API_PATH, API_VIEWS } from '#lib/providers/api.js';
 import { CAMERA_EVERY } from '#lib/providers/frigate.js';
 import { OUTSIDE_EXTRAS, parseRange } from '#lib/zones.js';
 
@@ -829,6 +830,32 @@ export const EditsSchema = v.object({
 				stacked: v.optional(v.boolean()),
 				metrics: v.optional(choice('metricStyle'))
 			}),
+			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
+		})
+	),
+	// Les champs d'une carte API, choisis dans son arbre (CHAMPS) : chiffres ou liste, chaque champ avec son libellé
+	// et son format. Une liste vide efface le choix.
+	cardApi: v.optional(
+		v.object({
+			desk: DeskId,
+			layout: v.picklist(['desktop', 'wide']),
+			index: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(40)),
+			view: v.picklist(API_VIEWS),
+			list: v.optional(v.pipe(v.string(), v.regex(API_PATH))),
+			fields: v.pipe(
+				v.array(
+					v.strictObject({
+						path: v.pipe(v.string(), v.regex(API_PATH)),
+						label: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(40))),
+						format: v.optional(v.picklist(API_FORMATS))
+					})
+				),
+				v.maxLength(24),
+				v.check(
+					(list) => new Set(list.map((field) => field.path)).size === list.length,
+					'Un champ en double'
+				)
+			),
 			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
 		})
 	),

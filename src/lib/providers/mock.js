@@ -483,6 +483,25 @@ const DATA = {
 			}
 		]
 	},
+	api: {
+		source: 'demo',
+		values: {
+			'data.repos': 42,
+			'data.stars': 318,
+			'data.open_issues': 7,
+			'data.updated': 1795400000
+		},
+		lists: {
+			'data.items': {
+				total: 3,
+				rows: [
+					{ name: 'preemdesk', stars: 210, size: 52428800 },
+					{ name: 'dotfiles', stars: 64, size: 1048576 },
+					{ name: 'homelab-ansible', stars: 44, size: 3145728 }
+				]
+			}
+		}
+	},
 	certificates: {
 		total: 6,
 		expired: 0,

@@ -49,6 +49,7 @@ export const CARD_SIZES = {
 	certificates: { min: [14, MIN_HEIGHTS.certificates], def: [20, 10] },
 	uptime: { min: [14, MIN_HEIGHTS.uptime], def: [18, 10] },
 	remote: { min: [16, MIN_HEIGHTS.remote], def: [22, 10] },
+	api: { min: [10, MIN_HEIGHTS.api], def: [18, 8] },
 	notes: { min: [10, MIN_HEIGHTS.notes], def: [18, 10] },
 	ups: { min: [12, MIN_HEIGHTS.ups], def: [18, 9] },
 	ticker: { min: [16, 2], def: [40, 2] },

@@ -270,6 +270,13 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.widgets.*.refresh':
 		'Le rythme de cette carte, en secondes : 2, 3, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800 ou 3600, jamais plus vif que sa source (2 s pour Hyperviseur et BOX, 5 s pour Onduleur, Invités, Téléchargements et Lecture, son rythme par défaut pour les autres). Absent : celui de son type, selon appearance.refreshRate. Se règle depuis la roue crantée de la carte.',
 	'layout.widgets.*.options': 'Réglages propres au type de carte.',
+	'layout.widgets.*.options.title': 'Carte API : son titre, à la place de API.',
+	'layout.widgets.*.options.view':
+		'Carte API : numbers (une case par champ, défaut) ou list (une ligne par élément du tableau options.list).',
+	'layout.widgets.*.options.list':
+		'Carte API en liste : le chemin du tableau de la réponse (data.items) ; ses champs sont lus dans chaque élément.',
+	'layout.widgets.*.options.fields':
+		'Carte API : les champs montrés, { path, label, format } ; path : des clés séparées par des points (data.total, items.0.name) ; format : auto, number, bytes, percent, duration (secondes), date, text. 24 au plus. Choisis depuis la roue crantée, CHAMPS.',
 	'layout.widgets.*.options.hide':
 		'Les blocs que la carte masque, choisis dans sa roue crantée (AFFICHER). Hyperviseur : spec, metrics (températures, swap, disques), foot (réseau et charge) ; Onduleur : model, battery, readout (conso, tensions, température), trend (courbe) ; BOX : rates, devices, wifi, box ; Météo : details (ressenti, vent, humidité, pluie), hours, days ; Débit : test, meta (gigue et pertes), curves ; Lecture : recent, upcoming (sans lecture en cours) ; Téléchargements : active, stalled, done ; Réseau : checks, stats ; Invités : gauges (CPU et RAM) ; Maison : summary, curves ; Stockage : volumes, disks (disques), model, temp, wear (usure des SSD). Absente : tout se voit. Les alertes de la carte restent affichées.',
 	'layout.widgets.*.options.range':

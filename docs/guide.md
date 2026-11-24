@@ -211,6 +211,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   expire dans moins de 7 jours lève une alerte : l'appareil sortirait du réseau sans prévenir.
 - **Indexeurs :** chaque indexeur de Prowlarr, ceux en échec en tête (le survol dit quand Prowlarr réessaie), puis
   ceux qui ont le plus servi sur 7 jours. Un indexeur en échec lève une alerte et passe la tuile de Prowlarr en orange.
+- **Carte générée :** pour un service sans carte, une source `kind: api` (son adresse JSON, son en-tête d'authentification)
+  et une carte API. Sa roue crantée, CHAMPS, montre l'arbre de la réponse (mot de passe admin) : on coche les champs,
+  on les renomme, on choisit leur format, en chiffres ou en liste d'un tableau. Seuls ces champs partent au navigateur.
 - **Routeur :** sans Freebox, la carte BOX lit OPNsense, UniFi (console UniFi OS) ou OpenWrt : la ligne, son débit, les
   appareils, le Wi-Fi ; une coupure lève une alerte critique. Le débit s'affiche au deuxième relevé (UniFi : tout de suite).
 - **Nextcloud et Paperless :** leurs cases dans les compteurs (fichiers, actifs du jour, place libre ; documents et ceux

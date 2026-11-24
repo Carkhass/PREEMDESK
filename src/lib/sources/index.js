@@ -49,6 +49,7 @@ import prowlarr from './prowlarr.js';
 import immich from './immich.js';
 import miniflux from './miniflux.js';
 import freshrss from './freshrss.js';
+import api from './api.js';
 import nextcloud from './nextcloud.js';
 import paperless from './paperless.js';
 import uptimekuma from './uptimekuma.js';
@@ -106,6 +107,7 @@ export const SOURCES = [
 	weather,
 	miniflux,
 	freshrss,
+	api,
 	speedtestTracker,
 	myspeed
 ];

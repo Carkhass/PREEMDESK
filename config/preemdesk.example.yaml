@@ -240,6 +240,11 @@ providers:
 #   - { name: KORBEN, url: https://korben.info/feed }
 #   - { name: SELFH.ST, url: https://selfh.st/rss/ }
 #   - { name: CHOOM, file: choom.txt, every: 5 }
+# Carte générée (carte API) : une API JSON quelconque, sous providers:, une source par adresse, à son nom :
+#   gitea: { kind: api, url: https://git.example.org/api/v1/repos/search, header: Authorization, key: "${GITEA_TOKEN}" }
+# puis sur la carte : options: { title: Forge, view: list, list: data, fields: [ { path: name, label: Dépôt },
+# { path: stars_count, format: number } ] }, ou view: numbers et des chemins depuis la racine ; sa roue crantée, CHAMPS,
+# les choisit dans l'arbre de la réponse (mot de passe admin) et les écrit ici.
 # Un lecteur de flux ajoute ses non-lus au bandeau, sous providers: :
 #   miniflux: { url: http://192.0.2.10:8080, key: "${MINIFLUX_KEY}" }
 #   freshrss: { url: https://rss.example.org, login: "${FRESHRSS_LOGIN}" }  # mot de passe d'API

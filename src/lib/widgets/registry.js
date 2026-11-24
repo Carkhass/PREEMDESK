@@ -43,6 +43,8 @@ import Uptime from './uptime/Component.svelte';
 import { meta as uptimeMeta } from './uptime/meta.js';
 import Remote from './remote/Component.svelte';
 import { meta as remoteMeta } from './remote/meta.js';
+import Api from './api/Component.svelte';
+import { meta as apiMeta } from './api/meta.js';
 import { meta as requestsMeta } from './requests/meta.js';
 import Ticker from './ticker/Component.svelte';
 import { meta as tickerMeta } from './ticker/meta.js';
@@ -103,6 +105,7 @@ export const WIDGETS = {
 	certificates: { meta: certificatesMeta, Component: Certificates },
 	uptime: { meta: uptimeMeta, Component: Uptime },
 	remote: { meta: remoteMeta, Component: Remote },
+	api: { meta: apiMeta, Component: Api },
 	notes: { meta: notesMeta, Component: Notes },
 	ups: { meta: upsMeta, Component: Ups },
 	ticker: { meta: tickerMeta, Component: Ticker },

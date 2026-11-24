@@ -34,6 +34,7 @@ import { keepFormat } from './keep-format.js';
  *   cardAlerts?: CardAlertsEdit,
  *   cardViews?: CardViewsEdit,
  *   cardHide?: CardHideEdit,
+ *   cardApi?: CardApiEdit,
  *   deskList?: { id: string, name: string }[],
  *   downloadsDone?: { source: string, categories?: string[], count?: number },
  *   severities?: { services?: Record<string, string>, providers?: Record<string, string> }
@@ -50,6 +51,7 @@ import { keepFormat } from './keep-format.js';
  * @typedef {{ cpu?: string, ram?: string, stacked?: boolean, metrics?: string }} NodeViews
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, views: NodeViews, screen?: number }} CardViewsEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, type: string, hide: string[], screen?: number }} CardHideEdit
+ * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, view: 'numbers' | 'list', list?: string, fields: { path: string, label?: string, format?: string }[], screen?: number }} CardApiEdit
  */
 
 /** Une modification qui ne s'applique plus au fichier tel qu'il est : rien n'est écrit. */
@@ -459,6 +461,41 @@ function writeCardViews(doc, { desk, layout, index, views, screen }) {
 }
 
 /**
+ * Les champs d'une carte API (`options.view`, `list`, `fields`), un champ par ligne. Le reste de ses options
+ * (`hide`, `title`…) ne bouge pas. Sans champ, le choix s'efface.
+ * @param {import('yaml').Document} doc
+ * @param {CardApiEdit} edit
+ */
+function writeCardApi(doc, { desk, layout, index, view, list, fields, screen }) {
+	const { card } = findCard(doc, { desk, layout, index, type: 'api', screen });
+	let options = card.get('options', true);
+	if (!isMap(options)) {
+		if (!fields.length) return;
+		options = doc.createNode({});
+		card.set('options', options);
+	}
+	const map = /** @type {import('yaml').YAMLMap} */ (options);
+	map.flow = false;
+	for (const key of ['view', 'list', 'fields']) map.delete(key);
+	if (!fields.length) {
+		if (!map.items.length) card.delete('options');
+		return;
+	}
+	// Une carte aux champs nombreux se lit mieux sur plusieurs lignes, un champ par ligne.
+	/** @type {any} */ (card).flow = false;
+	map.set('view', view);
+	if (view === 'list' && list) map.set('list', list);
+	const seq = /** @type {import('yaml').YAMLSeq<unknown>} */ (doc.createNode([]));
+	for (const field of fields) {
+		const item = { path: field.path, ...(field.label ? { label: field.label } : {}), ...(field.format && field.format !== 'auto' ? { format: field.format } : {}) };
+		const node = doc.createNode(item);
+		/** @type {any} */ (node).flow = true;
+		seq.add(node);
+	}
+	map.set('fields', seq);
+}
+
+/**
  * Ce qu'une carte masque (`options.hide`) ; vide, la clé s'efface, et `options` avec si elle reste vide.
  * @param {import('yaml').Document} doc
  * @param {CardHideEdit} edit
@@ -602,6 +639,7 @@ export function applyEdits(text, edits) {
 	if (edits.cardAlerts) writeCardAlerts(doc, edits.cardAlerts);
 	if (edits.cardViews) writeCardViews(doc, edits.cardViews);
 	if (edits.cardHide) writeCardHide(doc, edits.cardHide);
+	if (edits.cardApi) writeCardApi(doc, edits.cardApi);
 	if (edits.deskList) writeDeskList(doc, edits.deskList);
 	if (edits.downloadsDone) writeDownloadsDone(doc, edits.downloadsDone);
 
