@@ -51,13 +51,13 @@ export const CARD_SIZES = {
 	remote: { min: [16, MIN_HEIGHTS.remote], def: [22, 10] },
 	api: { min: [10, MIN_HEIGHTS.api], def: [18, 8] },
 	notes: { min: [10, MIN_HEIGHTS.notes], def: [18, 10] },
-	ups: { min: [12, MIN_HEIGHTS.ups], def: [18, 9] },
+	ups: { min: [12, MIN_HEIGHTS.ups], def: [18, 13] },
 	ticker: { min: [16, 2], def: [40, 2] },
 	// Une température et une icône tiennent dans 8 × 6 cases ; plus grandes, elles montrent les heures, puis les jours.
 	weather: { min: [8, MIN_HEIGHTS.weather], def: [16, 10] },
 	// Une rangée d'initiales tient dans 8 × 5 ; plus grande, chaque lien a son nom.
 	links: { min: [8, MIN_HEIGHTS.links], def: [16, 7] },
-	speed: { min: [12, MIN_HEIGHTS.speed], def: [18, 10] },
+	speed: { min: [12, MIN_HEIGHTS.speed], def: [18, 14] },
 	home: { min: [12, MIN_HEIGHTS.home], def: [18, 10] },
 	router: { min: [12, MIN_HEIGHTS.router], def: [18, 11] }
 };

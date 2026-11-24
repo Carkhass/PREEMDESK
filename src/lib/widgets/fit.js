@@ -15,8 +15,10 @@ export function neededCells(element, rows) {
 		/(auto|scroll)/.test(getComputedStyle(node).overflowY);
 	// Un corps qui ne défile pas (la météo laisse sa température monter dans l'en-tête) ne déborde pas.
 	const extra = scrolls(body) ? body.scrollHeight - body.clientHeight : 0;
-	// `scrollHeight` et `offsetHeight` ignorent la réduction de la table : même repère.
-	if (extra > 1) return rows + Math.ceil(extra / (element.offsetHeight / rows));
+	// `scrollHeight` et `offsetHeight` ignorent la réduction de la table : même repère. Une estimation
+	// seulement, essayée ensuite : plus haute, la carte quitte sa forme serrée et son contenu grandit
+	// (l'onduleur retrouve sa batterie dessinée).
+	const guess = extra > 1 ? rows + Math.ceil(extra / (element.offsetHeight / rows)) : rows;
 
 	const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 	const gap =
@@ -42,10 +44,12 @@ export function neededCells(element, rows) {
 			return !rect.height || rect.bottom <= floor;
 		});
 	};
-	let low = 1;
-	let high = rows;
-	// Coupée par son cadre sans défiler : elle grandit jusqu'à ce que tout tienne.
-	while (!fits(high) && high < rows * 2) high += 1;
+	// Qui ne tient pas à sa hauteur grandit, même si une hauteur plus basse lui rendait sa forme serrée :
+	// sinon elle resterait là, à défiler (la BOX tient en 11 cases, pas en 12 ni 13, de nouveau en 14).
+	let low = fits(rows) ? 1 : rows + 1;
+	let high = Math.max(guess, low);
+	// Coupée par son cadre ou plus grande que l'estimation : elle grandit jusqu'à ce que tout tienne.
+	while (!fits(high) && high < Math.max(rows * 2, guess + rows)) high += 1;
 	while (low < high) {
 		const mid = Math.floor((low + high) / 2);
 		if (fits(mid)) high = mid;

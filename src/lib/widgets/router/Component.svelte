@@ -317,14 +317,14 @@
 		line-height: 1.6;
 	}
 	/* Haute, le débit s'écrit plus grand. */
-	@container card (min-height: 17rem) {
+	@container card (min-height: 21rem) {
 		.value b {
 			font-size: 1.9rem;
 		}
 	}
 	/* Basse : l'essentiel seulement, la barre dit déjà la part de la capacité ; les infos se suivent sur
 	   une ligne plutôt que de s'empiler. */
-	@container card (max-height: 16.5rem) {
+	@container card (max-height: 20.5rem) {
 		.box {
 			gap: 0.4rem;
 		}
