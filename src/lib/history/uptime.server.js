@@ -146,6 +146,8 @@ export async function readUptime(hours) {
 		.map((/** @type {any} */ window) => window.name ?? 'maintenance');
 	return {
 		hours,
+		// La fin de la dernière barre : les tranches se comptent à rebours depuis elle.
+		now: now * 1000,
 		items,
 		events: log.events.filter((event) => event.t > after).reverse(),
 		open: Object.keys(log.open).length,

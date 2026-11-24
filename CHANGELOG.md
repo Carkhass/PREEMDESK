@@ -5,6 +5,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Historique de disponibilité : échelle de temps, durée d'une barre, et au survol l'heure et l'état de chaque
+  barre (sur TOUT, ce qui était en panne) ; les taux ne collent plus au journal, rien n'est coupé.
 - Passe sur les cartes : le mode édition mesure juste l'Onduleur et la BOX rétrécis, les Caméras ne défilent plus ;
   Invités, Calendrier, Alertes et Journal passent à la ligne au lieu de couper leur texte.
 - Carte générée (API) : n'importe quelle API JSON, en chiffres ou en liste, les champs choisis dans l'arbre de la réponse.

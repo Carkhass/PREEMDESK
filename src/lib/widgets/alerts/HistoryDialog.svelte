@@ -1,7 +1,17 @@
 <script>
 	import { combineBars, formatRate, overallAvailability } from '#lib/history/uptime.js';
 	import UptimeBars from './UptimeBars.svelte';
-	import { EVENT_WORDS, eventTime, lasted } from './history-format.js';
+	import {
+		EVENT_WORDS,
+		STATE_WORDS,
+		barSpan,
+		barState,
+		eventTime,
+		lasted,
+		spanWords,
+		stepWords,
+		timeTicks
+	} from './history-format.js';
 
 	/**
 	 * L'historique en grand : la disponibilité de chaque tuile et invité, la pire d'abord, et le journal
@@ -47,6 +57,56 @@
 	);
 	const overall = $derived(overallAvailability(items));
 	const label = $derived(RANGES.find(([id]) => id === range)?.[1] ?? '');
+	const all = $derived(combineBars(items));
+	const hours = $derived(history?.hours ?? 24);
+	const now = $derived(history?.now ?? Date.now());
+	const ticks = $derived(timeTicks(hours, now));
+	/** Ce que couvre une barre : la durée partagée en autant de barres. */
+	const step = $derived(all.length ? stepWords((hours * 3_600_000) / all.length) : '');
+
+	/** @type {HTMLElement | undefined} */
+	let grid = $state();
+	/**
+	 * La barre sous le pointeur : sa tranche, sur toutes les lignes (un trait vertical), et la ligne
+	 * survolée pour l'infobulle.
+	 * @type {{ index: number, line: number, x: number, y: number, below: boolean, item: any } | null}
+	 */
+	let hover = $state(null);
+
+	/** @param {PointerEvent} event */
+	function point(event) {
+		const strip = grid?.querySelector('.bars');
+		if (!grid || !strip || !all.length) return;
+		const box = strip.getBoundingClientRect();
+		const ratio = (event.clientX - box.left) / box.width;
+		if (ratio < 0 || ratio >= 1) return (hover = null);
+		const index = Math.floor(ratio * all.length);
+		const row = /** @type {HTMLElement | null} */ (
+			/** @type {Element} */ (event.target).closest?.('[data-item]')
+		);
+		hover = {
+			index,
+			// Le milieu de la barre, dans le repère de la grille.
+			line: box.left - grid.getBoundingClientRect().left + ((index + 0.5) * box.width) / all.length,
+			x: Math.min(Math.max(event.clientX, 140), innerWidth - 140),
+			y: event.clientY,
+			// Dans la moitié haute de l'écran, l'infobulle passe sous le pointeur : au-dessus, elle serait coupée.
+			below: event.clientY < innerHeight / 2,
+			item: row ? (items.find((item) => item.id === row.dataset.item) ?? null) : null
+		};
+	}
+
+	/** Ce que montre l'infobulle : une ligne et son état, ou tout ce qui allait mal dans la tranche. */
+	const tip = $derived.by(() => {
+		if (!hover) return null;
+		const { index, item } = hover;
+		const span = spanWords(barSpan(index, all.length, hours, now), hours);
+		if (item) return { span, title: item.name, state: barState(item.bars[index]), names: [] };
+		const names = items
+			.filter((one) => ['down', 'warn'].includes(barState(one.bars[index])))
+			.map((one) => `${one.name} (${STATE_WORDS[barState(one.bars[index])]})`);
+		return { span, title: 'Tout', state: barState(all[index]), names };
+	});
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
@@ -93,33 +153,72 @@
 							: ''}</span
 					>
 				</div>
-				<div class="all">
-					<UptimeBars bars={combineBars(items)} label="Tout ce qui est surveillé, sur {label}" />
-				</div>
-				<ul class="items m-0 list-none p-0">
-					{#each items as item (item.id)}
-						<li class="item">
-							<span class="name">
-								<span class="truncate">{item.name}</span>
-								<span class="font-mono text-micro text-label"
-									>{item.kind === 'guest' ? 'INVITÉ' : 'SERVICE'}</span
+				<!-- svelte-ignore a11y_no_static_element_interactions -->
+				<div
+					class="grid"
+					bind:this={grid}
+					onpointermove={point}
+					onpointerdown={point}
+					onpointerleave={() => (hover = null)}
+				>
+					<div class="head">
+						<div class="item total" data-item="">
+							<span class="name font-mono text-micro text-label">TOUT</span>
+							<UptimeBars bars={all} label="Tout ce qui est surveillé, sur {label}" />
+							<span class="font-mono text-data text-bright">{formatRate(overall)}</span>
+						</div>
+						<div class="item axis font-mono text-micro text-label" aria-hidden="true">
+							<span class="step">1 barre : {step}</span>
+							<div class="ticks">
+								{#each ticks as tick (tick.at)}
+									<span style="left:{tick.left * 100}%">{tick.label}</span>
+								{/each}
+							</div>
+							<span>maintenant</span>
+						</div>
+					</div>
+					<ul class="items m-0 list-none p-0">
+						{#each items as item (item.id)}
+							<li class="item" data-item={item.id}>
+								<span class="name">
+									<span class="min-w-0 [overflow-wrap:anywhere]">{item.name}</span>
+									<span class="font-mono text-micro text-label"
+										>{item.kind === 'guest' ? 'INVITÉ' : 'SERVICE'}</span
+									>
+								</span>
+								<UptimeBars bars={item.bars} label="{item.name}, sur {label}" />
+								<span
+									class="font-mono text-data"
+									class:cw-alert-text={item.availability !== null && item.availability < 99}
+									>{formatRate(item.availability)}</span
 								>
-							</span>
-							<UptimeBars bars={item.bars} label="{item.name}, sur {label}" />
-							<span
-								class="font-mono text-data"
-								class:cw-alert-text={item.availability !== null && item.availability < 99}
-								>{formatRate(item.availability)}</span
-							>
-						</li>
-					{:else}
-						<li class="font-mono text-data text-label">Rien de surveillé pour l’instant.</li>
-					{/each}
-				</ul>
+							</li>
+						{:else}
+							<li class="font-mono text-data text-label">Rien de surveillé pour l’instant.</li>
+						{/each}
+					</ul>
+					{#if hover}<span class="cursor" style="left:{hover.line}px" aria-hidden="true"
+						></span>{/if}
+				</div>
+				{#if hover && tip}
+					<div
+						class="tip font-mono"
+						class:below={hover.below}
+						style="left:{hover.x}px;top:{hover.y}px"
+						aria-hidden="true"
+					>
+						<span class="text-bright">{tip.span}</span>
+						<span>{tip.title} · <b class="state {tip.state}">{STATE_WORDS[tip.state]}</b></span>
+						{#each tip.names.slice(0, 8) as name (name)}<span class="text-label">{name}</span
+							>{/each}
+						{#if tip.names.length > 8}<span class="text-label">+{tip.names.length - 8}</span>{/if}
+					</div>
+				{/if}
 				<p class="legend m-0 font-mono text-micro text-label">
 					<span class="key up"></span>en marche <span class="key warn"></span>dégradé
 					<span class="key down"></span>en panne <span class="key maint"></span>maintenance
-					<span class="key none"></span>non relevé · la maintenance ne compte pas
+					<span class="key none"></span>non relevé · la maintenance ne compte pas · une barre :
+					{step}, à son pire état
 				</p>
 			</section>
 
@@ -206,6 +305,14 @@
 		min-height: 0;
 		overflow-y: auto;
 	}
+	/* Les taux ne touchent pas le journal : un peu d'air, puis un filet. */
+	.uptime {
+		padding-right: 1rem;
+	}
+	.log {
+		padding-left: 1.2rem;
+		border-left: 1px solid color-mix(in srgb, var(--color-label) 20%, transparent);
+	}
 	.overall {
 		display: flex;
 		flex-wrap: wrap;
@@ -216,13 +323,110 @@
 		color: var(--color-bright);
 		font-size: 2rem;
 	}
-	.all {
+	/* Les barres de toutes les lignes partagent une colonne : l'échelle et le trait du survol valent
+	   pour toutes. */
+	.grid {
+		position: relative;
+		margin-top: 0.6rem;
+	}
+	/* TOUT et l'échelle restent en haut quand la liste défile. */
+	.head {
+		position: sticky;
+		top: 0;
+		z-index: 1;
+		padding-bottom: 0.4rem;
+		margin-bottom: 0.3rem;
+		background: #08080c;
+		border-bottom: 1px solid color-mix(in srgb, var(--color-label) 20%, transparent);
+	}
+	.total > :global(.bars) {
 		height: 1.6rem;
-		margin: 0.5rem 0 1rem;
+	}
+	.axis {
+		min-height: 1.4rem;
+	}
+	.axis > :last-child {
+		text-align: right;
+	}
+	.ticks {
+		position: relative;
+		height: 1.4rem;
+		border-top: 1px solid color-mix(in srgb, var(--color-label) 40%, transparent);
+		container-type: inline-size;
+	}
+	/* Étroite, l'échelle garde un repère sur deux, puis un sur quatre : les heures ne se chevauchent pas. */
+	@container (max-width: 30rem) {
+		.ticks span:nth-child(even) {
+			visibility: hidden;
+		}
+	}
+	@container (max-width: 15rem) {
+		.ticks span:not(:nth-child(4n + 1)) {
+			visibility: hidden;
+		}
+	}
+	/* Un repère : un petit trait, et son heure centrée dessous. */
+	.ticks span {
+		position: absolute;
+		top: 0;
+		padding-top: 0.3rem;
+		transform: translateX(-50%);
+		white-space: nowrap;
+	}
+	.ticks span::before {
+		content: '';
+		position: absolute;
+		top: -1px;
+		left: 50%;
+		height: 0.25rem;
+		border-left: 1px solid color-mix(in srgb, var(--color-label) 60%, transparent);
+	}
+	.step {
+		color: var(--color-label);
+	}
+	.cursor {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		z-index: 2;
+		width: 1px;
+		background: var(--color-bright);
+		opacity: 0.6;
+		pointer-events: none;
+	}
+	.tip {
+		position: fixed;
+		z-index: 3;
+		display: grid;
+		gap: 0.15rem;
+		max-width: 18rem;
+		padding: 0.4rem 0.6rem;
+		transform: translate(-50%, calc(-100% - 0.8rem));
+		border: 1px solid color-mix(in srgb, var(--acc) 60%, transparent);
+		background: #000;
+		color: var(--color-ink);
+		font-size: 0.72rem;
+		pointer-events: none;
+	}
+	.tip.below {
+		transform: translate(-50%, 1.2rem);
+	}
+	.state.up {
+		color: var(--color-green);
+	}
+	.state.warn {
+		color: var(--color-warn);
+	}
+	.state.down {
+		color: var(--color-red);
+	}
+	.state.maint,
+	.state.none {
+		color: var(--color-label);
 	}
 	.item {
 		display: grid;
-		grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr) 5.5rem;
+		grid-template-columns: minmax(6rem, min(12rem, 30%)) minmax(0, 1fr) 5.5rem;
 		align-items: center;
 		gap: 0.8rem;
 		min-height: 2rem;
@@ -235,6 +439,8 @@
 	}
 	.name {
 		display: flex;
+		flex-wrap: wrap;
+		column-gap: 0.4rem;
 		align-items: baseline;
 		gap: 0.4rem;
 		min-width: 0;
@@ -266,6 +472,18 @@
 	.key.none {
 		background: color-mix(in srgb, var(--color-label) 25%, transparent);
 	}
+	.log {
+		container-type: inline-size;
+	}
+	/* Journal étroit : l'heure et le mot sur une ligne, le titre dessous, en entier. */
+	@container (max-width: 26rem) {
+		.event {
+			grid-template-columns: auto minmax(0, 1fr);
+		}
+		.event > :last-child {
+			grid-column: 1 / -1;
+		}
+	}
 	.log h3 {
 		margin-bottom: 0.6rem;
 		letter-spacing: 0.08em;
@@ -291,9 +509,13 @@
 		.item {
 			grid-template-columns: minmax(0, 1fr) 4.5rem;
 		}
-		.item > :global(.bars) {
+		.item > :global(.bars),
+		.axis .ticks {
 			grid-column: 1 / -1;
 			grid-row: 2;
+		}
+		.axis > span {
+			display: none;
 		}
 	}
 </style>

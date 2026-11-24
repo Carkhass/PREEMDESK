@@ -1,32 +1,31 @@
 <script>
+	import { barState } from './history-format.js';
+
 	/**
 	 * Une bande de disponibilité : une barre par tranche, à son pire état. Vert : en marche ; orange :
 	 * dégradé ; rouge : en panne ; gris hachuré : maintenance ; gris sombre : Preemdesk ne regardait pas.
 	 * @type {{ bars: ({ down: number, warn: number, maint: number } | null)[], label: string }}
 	 */
 	let { bars, label } = $props();
-
-	/** @param {{ down: number, warn: number, maint: number } | null} bar */
-	const stateOf = (bar) =>
-		!bar ? 'none' : bar.down > 0 ? 'down' : bar.warn > 0 ? 'warn' : bar.maint > 0 ? 'maint' : 'up';
 </script>
 
 <div class="bars" role="img" aria-label={label}>
 	{#each bars as bar, i (i)}
-		<span class="bar {stateOf(bar)}"></span>
+		<span class="bar {barState(bar)}"></span>
 	{/each}
 </div>
 
 <style>
 	.bars {
 		display: flex;
-		gap: 1px;
+		/* Un pixel entre deux barres, moins quand la bande est étroite : sinon les écarts prennent toute la place. */
+		gap: min(1px, 0.25%);
 		height: 100%;
 		min-height: 0.9rem;
 	}
 	.bar {
 		flex: 1;
-		min-width: 1px;
+		min-width: 0;
 		background: var(--color-green);
 		opacity: 0.7;
 	}

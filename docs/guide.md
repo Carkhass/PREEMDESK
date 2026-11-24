@@ -135,6 +135,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Historique et disponibilité.** Sous les alertes, la dispo des dernières 24 h et les derniers événements ;
   HISTORIQUE ouvre le détail : chaque service et invité Proxmox, le pire d'abord, sur 24 h, 7 j, 30 j ou 1 an, et le
   journal des alertes. Relevé par Preemdesk toutes les 30 s, page fermée aussi, gardé un an dans `history/`.
+  Une barre vaut 1/96 de la durée (15 min sur 24 h, 1 h 45 sur 7 j), à son pire état ; une échelle de temps reste
+  en haut. Survoler une barre trace sa tranche sur toutes les lignes et donne son heure et son état ; sur la ligne
+  TOUT, ce qui était en panne ou dégradé à ce moment-là.
   `options: { history: false }` retire le résumé de la carte.
 - **Maintenances.** `maintenance:` dans le YAML, une plage (`from`, `to`) ou un créneau de la semaine (`days`,
   `hours`) : les services nommés (tous, sans liste) ne comptent pas dans la dispo, leurs alertes se taisent en gris.
