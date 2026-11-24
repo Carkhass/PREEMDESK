@@ -36,10 +36,17 @@ test('Historique : une échelle de temps lisible pour chaque durée', () => {
 });
 
 test('Historique : une tranche en mots, son état au pire', () => {
+	// Au format du navigateur (la CI tourne en anglais) : seule la forme se vérifie.
+	const hour = (/** @type {number} */ t) =>
+		new Date(t).toLocaleString(undefined, { hour: '2-digit', minute: '2-digit' });
+	const day = (/** @type {number} */ t) =>
+		new Date(t).toLocaleString(undefined, { day: '2-digit', month: '2-digit' });
 	const span = barSpan(95, 96, 24, NOW);
-	assert.match(spanWords(span, 24), /^\d{2}:\d{2} – \d{2}:\d{2}$/);
-	assert.match(spanWords(barSpan(0, 96, 168, NOW), 168), /^\d{2}\/\d{2} \d{2}:\d{2} – /);
-	assert.match(spanWords(barSpan(0, 96, 8760, NOW), 8760), /^\d{2}\/\d{2} – \d{2}\/\d{2}$/);
+	assert.equal(spanWords(span, 24), `${hour(span.from)} – ${hour(span.to)}`);
+	const week = barSpan(0, 96, 168, NOW);
+	assert.equal(spanWords(week, 168), `${day(week.from)} ${hour(week.from)} – ${hour(week.to)}`);
+	const year = barSpan(0, 96, 8760, NOW);
+	assert.equal(spanWords(year, 8760), `${day(year.from)} – ${day(year.to)}`);
 	assert.equal(barState(null), 'none');
 	assert.equal(barState({ down: 0.1, warn: 1, maint: 0 }), 'down');
 	assert.equal(barState({ down: 0, warn: 0, maint: 1 }), 'maint');
