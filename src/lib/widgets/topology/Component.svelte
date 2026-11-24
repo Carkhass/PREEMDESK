@@ -264,7 +264,7 @@
 						>
 							<span class="dot" class:unknown={node.state === 'unknown' || node.state === 'off'}
 							></span>
-							<span class="truncate">{node.name.toLowerCase()}</span>
+							<span class="min-w-0 [overflow-wrap:anywhere]">{node.name.toLowerCase()}</span>
 						</button>
 					{/each}
 				</div>

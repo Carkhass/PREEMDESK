@@ -34,12 +34,13 @@
 				<a href={data.href} class="row" target="_blank" rel="noopener noreferrer">
 					<span class="font-mono text-[.72rem] text-acc">{guest.id}</span>
 					<span class="min-w-0">
-						<span class="flex items-baseline gap-2">
-							<span class="min-w-0 truncate leading-tight font-semibold text-bright"
+						<!-- Étroite, la ligne passe à la ligne : ni nom coupé, ni défilement en largeur. -->
+						<span class="flex flex-wrap items-baseline gap-x-2">
+							<span class="min-w-0 leading-tight font-semibold [overflow-wrap:anywhere] text-bright"
 								>{guest.name}</span
 							>
 							<!-- Ce qu'une source ne donne pas (Unraid : ni cœurs ni mémoire par invité) n'est pas affiché. -->
-							<span class="font-mono text-micro whitespace-nowrap text-label"
+							<span class="font-mono text-micro text-label"
 								>{[
 									guest.kind,
 									guest.cores ? `${guest.cores} ${guest.cores > 1 ? 'cœurs' : 'cœur'}` : null,

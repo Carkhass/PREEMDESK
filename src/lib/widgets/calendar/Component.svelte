@@ -17,7 +17,7 @@
 					<div class="cw-label !text-micro">{item.month ?? data.month}</div>
 				</div>
 				<div class="min-w-0">
-					<div class="truncate text-bright">{item.title}</div>
+					<div class="[overflow-wrap:anywhere] text-bright">{item.title}</div>
 					<div class="font-mono text-micro text-label">{item.source}</div>
 				</div>
 			</li>
@@ -26,12 +26,13 @@
 </Panel>
 
 <style>
-	/* Une carte large et basse étale ses sorties en colonnes plutôt que d'en couper une. */
+	/* Une carte large et basse étale ses sorties en colonnes plutôt que d'en couper une ; étroite, une
+	   colonne à sa largeur, le titre passe à la ligne. */
 	.list {
 		flex: 1;
 		min-height: 0;
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
 		grid-auto-rows: min-content;
 		column-gap: 1.5rem;
 		overflow-y: auto;

@@ -404,6 +404,8 @@
 		overflow: hidden;
 		font-size: 0.74rem;
 		line-height: 1.55;
+		/* La plus vieille ligne, coupée par le haut du cadre, s'efface au lieu d'être tranchée. */
+		mask-image: linear-gradient(to bottom, transparent, #000 2.5rem);
 	}
 	/* Sans ça, les lignes tronquées s'écrasent pour tenir dans la hauteur. */
 	.log > * {
@@ -422,13 +424,14 @@
 			opacity: 0;
 		}
 	}
+	/* Le message passe à la ligne sous lui-même, l'heure à part : rien n'est coupé. */
 	.line {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		gap: 0.6ch;
 	}
-	.ts {
-		margin-right: 0.5ch;
+	.text {
+		overflow-wrap: anywhere;
 	}
 	@media (max-width: 1180px) {
 		.log {
@@ -436,32 +439,19 @@
 			flex: none;
 		}
 	}
-	/* Téléphone : l'heure sans les secondes, et le message passe à la ligne sous lui-même au lieu
-	   d'être coupé ; ce qui compte se lit en entier. */
+	/* Téléphone : l'heure sans les secondes, les lignes séparées d'un trait. */
 	@media (max-width: 640px) {
-		/* La plus vieille ligne, coupée par le haut du cadre, s'efface au lieu d'être tranchée. */
 		.log {
 			height: 20rem;
-			mask-image: linear-gradient(to bottom, transparent, #000 2.5rem);
 		}
 		.line {
-			display: grid;
-			grid-template-columns: auto minmax(0, 1fr);
-			gap: 0.6ch;
 			padding-block: 0.15rem;
-			white-space: normal;
 		}
 		.line + .line {
 			border-top: 1px solid rgb(255 255 255 / 0.05);
 		}
-		.ts {
-			margin: 0;
-		}
 		.seconds {
 			display: none;
-		}
-		.text {
-			overflow-wrap: anywhere;
 		}
 	}
 </style>

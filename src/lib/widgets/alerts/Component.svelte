@@ -182,7 +182,7 @@
 									>{/if}
 								{alert.title}
 							</span>
-							<span class="block truncate font-mono text-micro text-label"
+							<span class="block font-mono text-micro [overflow-wrap:anywhere] text-label"
 								>{alert.maintenance
 									? `maintenance « ${alert.maintenance} »${alert.maintenanceEnd ? ` jusqu'à ${endOf(alert.maintenanceEnd)}` : ''} · `
 									: alert.muted
@@ -303,10 +303,9 @@
 		height: 0.9rem;
 		margin: 0.35rem 0;
 	}
+	/* Rien de coupé : un événement trop long passe à la ligne. */
 	.event {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		overflow-wrap: anywhere;
 	}
 	.problem {
 		max-width: 14rem;

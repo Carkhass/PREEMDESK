@@ -155,7 +155,9 @@
 												>
 											{/if}
 											{#if item.user && item.user !== '—'}
-												<span class="who" title={item.user}>{item.user}</span>
+												<span class="who cw-clip" title={item.user} use:autoScroll={item.user}
+													><span>{item.user}</span></span
+												>
 											{/if}
 											<span class="name cw-clip" use:autoScroll={item.title}
 												><span>{item.title}</span></span
@@ -320,15 +322,14 @@
 		margin-right: 0.4ch;
 		color: var(--sec);
 	}
+	/* Un nom trop long défile au survol, comme le titre, au lieu d'être coupé. */
 	.who {
-		flex: none;
+		flex: 0 1 auto;
+		min-width: 0;
 		max-width: 7rem;
-		overflow: hidden;
 		color: var(--sec);
 		font-family: var(--font-mono);
 		font-size: 0.68rem;
-		text-overflow: ellipsis;
-		white-space: nowrap;
 	}
 	.meta {
 		flex: none;
