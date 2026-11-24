@@ -94,6 +94,7 @@ import {
 	wantedEntities
 } from './homeassistant.js';
 import { createFreebox } from './freebox.server.js';
+import { createRouter } from './routers.js';
 import { refreshTable } from '#lib/widgets/refresh.js';
 import { groupByManager } from './managers.js';
 import { createRates } from './rates.js';
@@ -145,6 +146,13 @@ const LIGHT_CAMERA_FACTOR = 3;
 
 const DEFAULT_STALLED_DAYS = 30;
 /** Les services qui peuvent tenir les cartes Nœud, Invités et Stockage. */
+/** Le nom d'une box ou d'un routeur dans ses alertes. */
+const ROUTER_NAMES = {
+	freebox: 'Freebox',
+	opnsense: 'OPNsense',
+	unifi: 'UniFi',
+	openwrt: 'OpenWrt'
+};
 const HYPERVISORS = ['proxmox', 'unraid', 'node-exporter', 'glances', 'truenas', 'synology'];
 /** Les machines dont Preemdesk tient lui-même l'historique de Ressources, et leur nom sur la carte. */
 const RECORDED = /** @type {const} */ ({
@@ -893,10 +901,21 @@ function build(config, revision, providers, named) {
 	}
 	// La box : Freebox OS. Un seul relevé à la fois pour la carte, les alertes et le flux, sans quoi
 	// chaque appel ajouterait un point aux courbes du débit.
-	if (providers.freebox) {
+	// La box ou le routeur : celui que la carte nomme, sinon le premier déclaré. Un seul relevé à la fois, sans
+	// quoi chaque lecture ajouterait un point aux courbes.
+	const routers = /** @type {const} */ (['freebox', 'opnsense', 'unifi', 'openwrt']);
+	const routerKind =
+		routers.find((kind) => named.has(kind) && providers[kind]) ??
+		routers.find((kind) => providers[kind]);
+	if (routerKind) {
 		found.router = withSource(
-			shared(createFreebox(providers.freebox), 8000),
-			providers.freebox.sourceName ?? 'freebox'
+			shared(
+				routerKind === 'freebox'
+					? createFreebox(providers.freebox)
+					: createRouter(routerKind, providers[routerKind], json),
+				8000
+			),
+			providers[routerKind].sourceName ?? routerKind
 		);
 	}
 	// Home Assistant : un résumé de la maison, et les entités que nomment les cartes Maison.
@@ -1219,7 +1238,7 @@ function build(config, revision, providers, named) {
 						name: upsKind === 'nut' ? 'Onduleur (NUT)' : 'Onduleur (apcupsd)'
 					},
 				found.home && !home && { id: 'homeassistant', name: 'Home Assistant' },
-				found.router && !router && { id: 'freebox', name: 'Freebox' }
+				found.router && !router && routerKind && { id: routerKind, name: ROUTER_NAMES[routerKind] }
 			].filter((source) => source !== null && source !== false && source !== undefined);
 			return {
 				alerts: tracker.update(
@@ -1274,7 +1293,7 @@ function build(config, revision, providers, named) {
 							ups: power?.ups,
 							speed,
 							home: home ? { data: home, specs: entitySpecs(configWidgets(config)) } : undefined,
-							router,
+							router: router && { ...router, name: ROUTER_NAMES[routerKind ?? 'freebox'] },
 							down: /** @type {{ id: string, name: string }[]} */ (down)
 						},
 						{ ...thresholds, providers }

@@ -35,6 +35,11 @@ const WIDGETS = {
 	prowlarr: { kind: 'prowlarr', values: urlKey },
 	paperlessngx: { kind: 'paperless', values: urlKey },
 	miniflux: { kind: 'miniflux', values: urlKey },
+	opnsense: {
+		kind: 'opnsense',
+		values: (widget) => ({ url: widget.url, key: widget.username, secret: widget.password })
+	},
+	openwrt: { kind: 'openwrt', values: urlLogin },
 	freshrss: { kind: 'freshrss', values: urlLogin },
 	nextcloud: {
 		kind: 'nextcloud',

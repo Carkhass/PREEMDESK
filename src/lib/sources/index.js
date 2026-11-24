@@ -9,6 +9,9 @@ import caddy from './caddy.js';
 import cloudflare from './cloudflare.js';
 import docker from './docker.js';
 import freebox from './freebox.js';
+import opnsense from './opnsense.js';
+import unifi from './unifi.js';
+import openwrt from './openwrt.js';
 import frigate from './frigate.js';
 import homeassistant from './homeassistant.js';
 import jellyfin from './jellyfin.js';
@@ -89,6 +92,9 @@ export const SOURCES = [
 	tailscale,
 	headscale,
 	freebox,
+	opnsense,
+	unifi,
+	openwrt,
 	adguard,
 	pihole,
 	technitium,

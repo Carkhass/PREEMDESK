@@ -1,0 +1,296 @@
+/**
+ * Les routeurs autres que la Freebox, dans la forme de la carte BOX (`mapRouter`, `freebox.js`) :
+ * `{ state, media, down, up, maxDown, maxUp, devices, wifi, box, history }`, débits en octets par seconde.
+ *
+ * - OPNsense : son API (clé et secret, en authentification basique) : passerelles, compteurs de l'interface WAN,
+ *   table ARP, températures.
+ * - UniFi : une console UniFi OS (UDM, UCG, Cloud Key), clé d'API locale (`X-API-KEY`) : `stat/health` dit tout.
+ * - OpenWrt : ubus par HTTP (`/ubus`, paquet `uhttpd-mod-ubus`), un compte rpcd : interface WAN, ses compteurs,
+ *   baux DHCP, Wi-Fi, la carte elle-même.
+ *
+ * Seule UniFi donne un débit : pour les autres, il se calcule entre deux relevés de compteurs (`rateFrom`).
+ */
+import { pushRates } from './freebox.js';
+import { splitLogin } from './json.js';
+import { basicAuth } from '#lib/sources/common.js';
+
+/** @param {unknown} value */
+const num = (value) => {
+	const n = typeof value === 'string' && value.trim() ? Number(value) : value;
+	return typeof n === 'number' && Number.isFinite(n) ? n : null;
+};
+
+/**
+ * Le débit entre deux relevés de compteurs d'octets. Un compteur revenu en arrière (redémarrage) ne donne rien.
+ * @param {{ at: number, rx: number, tx: number } | null} before
+ * @param {{ at: number, rx: number | null, tx: number | null }} now
+ */
+export function rateFrom(before, now) {
+	if (!before || now.rx === null || now.tx === null) return { down: null, up: null };
+	const seconds = (now.at - before.at) / 1000;
+	if (seconds <= 0) return { down: null, up: null };
+	const per = (/** @type {number} */ a, /** @type {number} */ b) =>
+		a >= b ? (a - b) / seconds : null;
+	return { down: per(now.rx, before.rx), up: per(now.tx, before.tx) };
+}
+
+/** Ce qu'aucun de ces routeurs ne dit : la capacité de la ligne. */
+const LINE = { media: null, maxDown: null, maxUp: null };
+
+/**
+ * OPNsense.
+ * @param {{ gateways: any, traffic: any, arp: any, temps: any, rate: { down: number | null, up: number | null } }} replies
+ */
+export function mapOpnsense({ gateways, traffic, arp, temps, rate }) {
+	/** @type {any[]} */
+	const items = Array.isArray(gateways?.items) ? gateways.items : [];
+	// Une passerelle en ligne suffit : une ligne de secours prend le relais.
+	const up = items.some(
+		(gw) => /online/i.test(String(gw?.status_translated ?? '')) || gw?.status === 'none'
+	);
+	/** @type {any[] | null} */
+	const hosts = Array.isArray(arp) ? arp : Array.isArray(arp?.rows) ? arp.rows : null;
+	const hottest = (Array.isArray(temps) ? temps : [])
+		.map((/** @type {any} */ t) => num(t?.temperature))
+		.filter((t) => t !== null);
+	return {
+		state: items.length ? (up ? 'up' : 'down') : traffic ? 'up' : 'down',
+		...LINE,
+		...rate,
+		devices: hosts
+			? {
+					online: hosts.length,
+					known: hosts.length,
+					wifi: null,
+					names: hosts
+						.map((/** @type {any} */ h) => String(h?.hostname || h?.ip || h?.mac || ''))
+						.filter(Boolean)
+						.sort((a, b) => a.localeCompare(b))
+						.slice(0, 100)
+				}
+			: null,
+		wifi: null,
+		box: {
+			model: 'OPNsense',
+			uptime: null,
+			temp: hottest.length ? Math.round(Math.max(.../** @type {number[]} */ (hottest))) : null,
+			fan: null
+		}
+	};
+}
+
+/**
+ * Les compteurs de l'interface WAN d'OPNsense (`/api/diagnostics/traffic/interface`).
+ * @param {any} traffic
+ */
+export function opnsenseCounters(traffic) {
+	const wan = traffic?.interfaces?.wan;
+	return { rx: num(wan?.['bytes received']), tx: num(wan?.['bytes transmitted']) };
+}
+
+/**
+ * UniFi : `stat/health`, un sous-système par entrée (`wan`, `lan`, `wlan`…).
+ * @param {any} health
+ */
+export function mapUnifi(health) {
+	/** @type {any[]} */
+	const list = Array.isArray(health?.data) ? health.data : [];
+	const part = (/** @type {string} */ name) => list.find((item) => item?.subsystem === name);
+	const wan = part('wan');
+	const lan = num(part('lan')?.num_user);
+	const wlan = num(part('wlan')?.num_user);
+	const users = lan === null && wlan === null ? null : (lan ?? 0) + (wlan ?? 0);
+	return {
+		state: wan?.status === 'ok' ? 'up' : 'down',
+		...LINE,
+		down: num(wan?.['rx_bytes-r']),
+		up: num(wan?.['tx_bytes-r']),
+		devices: users === null ? null : { online: users, known: users, wifi: wlan, names: [] },
+		wifi: part('wlan') ? { enabled: part('wlan').status !== 'disabled', bands: [] } : null,
+		box: wan
+			? {
+					model: String(wan.gw_name ?? 'UniFi'),
+					uptime: num(wan['gw_system-stats']?.uptime),
+					temp: null,
+					fan: null
+				}
+			: null
+	};
+}
+
+/**
+ * OpenWrt, d'après ses réponses ubus.
+ * @param {{ wan: any, board: any, info: any, leases: any, wireless: any, rate: { down: number | null, up: number | null } }} replies
+ */
+export function mapOpenwrt({ wan, board, info, leases, wireless, rate }) {
+	/** @type {any[] | null} */
+	const list = Array.isArray(leases?.dhcp_leases) ? leases.dhcp_leases : null;
+	const radios = wireless && typeof wireless === 'object' ? Object.entries(wireless) : [];
+	return {
+		state: wan?.up ? 'up' : wan?.pending ? 'going_up' : 'down',
+		...LINE,
+		...rate,
+		devices: list
+			? {
+					online: list.length,
+					known: list.length,
+					wifi: null,
+					names: list
+						.map((/** @type {any} */ l) => String(l?.hostname || l?.ipaddr || l?.macaddr || ''))
+						.filter(Boolean)
+						.sort((a, b) => a.localeCompare(b))
+						.slice(0, 100)
+				}
+			: null,
+		wifi: radios.length
+			? {
+					enabled: radios.some(([, radio]) => /** @type {any} */ (radio)?.up),
+					bands: radios.map(([name, radio]) => ({
+						name: String(/** @type {any} */ (radio)?.config?.band ?? name).replace(
+							/^(\d)g$/i,
+							'$1 GHz'
+						),
+						active: Boolean(/** @type {any} */ (radio)?.up)
+					}))
+				}
+			: null,
+		box: board
+			? {
+					model: String(board.model ?? board.release?.description ?? 'OpenWrt'),
+					uptime: num(info?.uptime),
+					temp: null,
+					fan: null
+				}
+			: null
+	};
+}
+
+/**
+ * Le relevé d'un routeur pour la carte BOX, courbe du débit comprise.
+ * @param {'opnsense' | 'unifi' | 'openwrt'} kind
+ * @param {{ url: string, key?: string, secret?: string, login?: string, site?: string, insecure?: boolean }} config
+ * @param {(url: string, options?: any) => Promise<any>} json
+ */
+export function createRouter(kind, config, json) {
+	const base = config.url.replace(/\/+$/, '');
+	const insecure = config.insecure;
+	let history = {
+		down: /** @type {(number | null)[]} */ ([]),
+		up: /** @type {(number | null)[]} */ ([])
+	};
+	/** @type {{ at: number, rx: number, tx: number } | null} */
+	let last = null;
+	/** @param {{ rx: number | null, tx: number | null }} counters */
+	const measure = (counters) => {
+		const now = { at: Date.now(), ...counters };
+		const rate = rateFrom(last, now);
+		last = now.rx === null || now.tx === null ? null : /** @type {any} */ (now);
+		return rate;
+	};
+	/** @param {any} router */
+	const withHistory = (router) => {
+		history = pushRates(history, router.down, router.up);
+		return { ...router, history };
+	};
+
+	if (kind === 'opnsense') {
+		const options = {
+			headers: { Authorization: basicAuth(String(config.key ?? ''), String(config.secret ?? '')) },
+			insecure,
+			label: 'OPNsense'
+		};
+		/** @param {string} path */
+		const get = (path) => json(`${base}/api${path}`, options);
+		return async () => {
+			const traffic = await get('/diagnostics/traffic/interface');
+			const [gateways, arp, temps] = await Promise.all([
+				get('/routes/gateway/status').catch(() => null),
+				get('/diagnostics/interface/getArp').catch(() => null),
+				get('/diagnostics/system/systemTemperature').catch(() => null)
+			]);
+			const rate = measure(opnsenseCounters(traffic));
+			return withHistory(mapOpnsense({ gateways, traffic, arp, temps, rate }));
+		};
+	}
+
+	if (kind === 'unifi') {
+		const site = encodeURIComponent(config.site || 'default');
+		return async () =>
+			withHistory(
+				mapUnifi(
+					await json(`${base}/proxy/network/api/s/${site}/stat/health`, {
+						headers: { 'X-API-KEY': String(config.key ?? '') },
+						insecure,
+						label: 'UniFi'
+					})
+				)
+			);
+	}
+
+	// OpenWrt : une session ubus, rouverte quand elle expire.
+	const { user, password } = splitLogin(String(config.login ?? ''));
+	const NO_SESSION = '00000000000000000000000000000000';
+	let session = '';
+	let id = 0;
+	/**
+	 * @param {string} sid
+	 * @param {string} object
+	 * @param {string} method
+	 * @param {Record<string, unknown>} [args]
+	 */
+	const call = async (sid, object, method, args = {}) => {
+		const reply = await json(`${base}/ubus`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({
+				jsonrpc: '2.0',
+				id: ++id,
+				method: 'call',
+				params: [sid, object, method, args]
+			}),
+			insecure,
+			label: 'OpenWrt'
+		});
+		const [code, data] = Array.isArray(reply?.result) ? reply.result : [reply?.error?.code ?? -1];
+		if (code !== 0)
+			throw Object.assign(new Error(`OpenWrt : ubus ${object}.${method} refusé (${code})`), {
+				ubus: code
+			});
+		return data;
+	};
+	const login = async () => {
+		const data = await call(NO_SESSION, 'session', 'login', { username: user, password });
+		session = String(data?.ubus_rpc_session ?? '');
+		if (!session) throw new Error('OpenWrt refuse ces identifiants');
+	};
+	/** @param {string} object @param {string} method @param {Record<string, unknown>} [args] */
+	const ask = async (object, method, args) => {
+		if (!session) await login();
+		try {
+			return await call(session, object, method, args);
+		} catch (error) {
+			// 6 : session expirée ou droits manquants ; on se reconnecte une fois.
+			if (/** @type {any} */ (error)?.ubus !== 6) throw error;
+			await login();
+			return call(session, object, method, args);
+		}
+	};
+	/** @param {Promise<any>} promise */
+	const maybe = (promise) => promise.catch(() => null);
+	return async () => {
+		const wan = await ask('network.interface.wan', 'status');
+		const device = wan?.l3_device ?? wan?.device;
+		const [stats, board, info, leases, wireless] = await Promise.all([
+			device ? maybe(ask('network.device', 'status', { name: device })) : null,
+			maybe(ask('system', 'board')),
+			maybe(ask('system', 'info')),
+			maybe(ask('luci-rpc', 'getDHCPLeases')),
+			maybe(ask('network.wireless', 'status'))
+		]);
+		const rate = measure({
+			rx: num(stats?.statistics?.rx_bytes),
+			tx: num(stats?.statistics?.tx_bytes)
+		});
+		return withHistory(mapOpenwrt({ wan, board, info, leases, wireless, rate }));
+	};
+}

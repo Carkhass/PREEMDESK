@@ -291,7 +291,7 @@ export function buildAlerts(
 	alerts.push(...upsAlerts(ups, severityOf(providers?.nut ? 'nut' : 'apcupsd', providers)));
 	alerts.push(...speedAlerts(speed));
 	if (home) alerts.push(...homeAlerts(home.data, home.specs));
-	alerts.push(...routerAlerts(router, 'Freebox'));
+	alerts.push(...routerAlerts(router, router?.name ?? 'Box'));
 
 	/**
 	 * Une panne, une alerte : la tuile tombée d'une source garde seule sa ligne, à la plus haute gravité.

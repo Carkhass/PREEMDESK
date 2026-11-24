@@ -188,6 +188,11 @@ providers:
   # Freebox (carte BOX) : le jeton d'une app appairée. APPAIRER, dans les réglages, le demande à la box (✓ sur son
   # écran) et l'écrit dans .env ; puis, dans Freebox OS, retire tous ses droits à l'app : lire n'en demande aucun.
   # freebox: { url: http://mafreebox.freebox.fr, key: "${FREEBOX_TOKEN}" }
+  # Ou un routeur, dans la même carte BOX : OPNsense (clé et secret d'API), UniFi sur UniFi OS (clé d'API locale,
+  # site: s'il n'est pas default) ou OpenWrt (ubus : paquets uhttpd-mod-ubus et luci-mod-rpc, un compte rpcd).
+  # opnsense: { url: https://192.0.2.1, key: "${OPNSENSE_KEY}", secret: "${OPNSENSE_SECRET}", insecure: true }
+  # unifi: { url: https://192.0.2.1, key: "${UNIFI_KEY}", insecure: true }
+  # openwrt: { url: http://192.0.2.1, login: "${OPENWRT_LOGIN}" }
   # Point de métriques de Caddy (option per_host), jamais son API d'administration.
   # caddy: { url: "http://192.168.1.26:9180/metrics" }
   # Plusieurs sources du même service : un nom libre (minuscules, chiffres, tirets) et `kind`.
