@@ -195,6 +195,11 @@ providers:
   # openwrt: { url: http://192.0.2.1, login: "${OPENWRT_LOGIN}" }
   # Point de métriques de Caddy (option per_host), jamais son API d'administration.
   # caddy: { url: "http://192.168.1.26:9180/metrics" }
+  # Nginx Proxy Manager (interface, port 81) et Traefik (son API) : leurs hôtes en https, pour la carte Certificats.
+  # login de NPM : e-mail!motdepasse d'un utilisateur aux droits « voir » ; celui de Traefik, seulement derrière
+  # une authentification basique.
+  # npm: { url: http://192.0.2.10:81, login: "${NPM_LOGIN}" }
+  # traefik: { url: http://192.0.2.10:8080 }
   # Plusieurs sources du même service : un nom libre (minuscules, chiffres, tirets) et `kind`.
   # Une carte choisit la sienne avec `sources: [pve-garage]` ; sans `sources`, elle prend la première.
   # pve-garage: { kind: proxmox, url: https://pve-02.lan:8006, node: pve-02, token: "${PVE2_TOKEN}" }

@@ -51,7 +51,7 @@ Priorités : **★★★** présent dans la plupart des homelabs, **★★** cou
 |---|---|---|---|
 | Débit Internet | fait (`speed`) : latence mesurée par Preemdesk, test LibreSpeed fait par Preemdesk, ou Speedtest Tracker et MySpeed ; alertes. Reste : occupation du réseau local (UniFi, routeur) | UniFi, routeur | ★ |
 | Accès distant | fait (`remote`) : appareils, en ligne, vus quand, clés qui expirent (alerte) | Tailscale, Headscale ; reste wg-easy | ★★ |
-| Reverse proxy | fait (`certificates`) : chaque hôte en https, émetteur, échéance, alerte ; sans source, par une poignée de main TLS, les sites de Caddy lus dans ses métriques | Caddy (métriques) ; restent Nginx Proxy Manager, Traefik, pour leurs hôtes non listés ailleurs | ★★ |
+| Reverse proxy | fait (`certificates`) : chaque hôte en https, émetteur, échéance, alerte ; sans source, par une poignée de main TLS, les sites de Caddy lus dans ses métriques, les hôtes de Nginx Proxy Manager et de Traefik lus dans leur API | Caddy (métriques), Nginx Proxy Manager, Traefik | ★★ |
 | Box et routeur | fait (`router`, carte BOX) : Freebox, OPNsense, UniFi (UniFi OS), OpenWrt ; ligne, débit, appareils, Wi-Fi, alerte de coupure. Restent Livebox (API maison peu documentée) et pfSense (pas d'API sans paquet), pour des bêta-testeurs qui les ont | Freebox OS, OPNsense, UniFi, OpenWrt, Livebox, pfSense | ★★ |
 | Sécurité | IP bannies, tentatives de connexion | CrowdSec, Authentik, Authelia | ★ |
 

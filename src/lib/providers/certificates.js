@@ -82,10 +82,11 @@ export function certificateAlerts(card) {
 }
 
 /**
- * Les sites de Caddy, d'après ses métriques : des noms d'hôte, pas les adresses IP ni `localhost`.
- * @param {Record<string, number> | undefined} hosts `parseCaddyMetrics(...).hosts`
+ * Les sites d'un reverse proxy (métriques de Caddy, hôtes de NPM ou de Traefik) : des noms d'hôte, pas
+ * les adresses IP, `localhost` ni les jokers.
+ * @param {string[] | null | undefined} hosts
  */
-export const caddyOrigins = (hosts) =>
-	Object.keys(hosts ?? {})
+export const siteOrigins = (hosts) =>
+	(hosts ?? [])
 		.filter((host) => /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i.test(host))
 		.map((host) => `https://${host.toLowerCase()}`);

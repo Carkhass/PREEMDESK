@@ -5,6 +5,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Sources Nginx Proxy Manager et Traefik : leurs hôtes en https rejoignent la carte Certificats.
 - Carte générée : une condition la met en défaut et lève une alerte (CHAMPS › ALERTE) ; modèles Gitea ou Forgejo,
   Bazarr, Healthchecks et Syncthing, à l'ajout de la source et dans CHAMPS › MODÈLE.
 - Historique de disponibilité : échelle de temps, durée d'une barre, et au survol l'heure et l'état de chaque

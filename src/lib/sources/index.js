@@ -6,6 +6,8 @@
 import adguard from './adguard.js';
 import audiobookshelf from './audiobookshelf.js';
 import caddy from './caddy.js';
+import npm from './npm.js';
+import traefik from './traefik.js';
 import cloudflare from './cloudflare.js';
 import docker from './docker.js';
 import freebox from './freebox.js';
@@ -100,6 +102,8 @@ export const SOURCES = [
 	pihole,
 	technitium,
 	caddy,
+	npm,
+	traefik,
 	nut,
 	apcupsd,
 	frigate,

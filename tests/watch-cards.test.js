@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { caddyOrigins, certificateAlerts, mapCertificates } from '#lib/providers/certificates.js';
+import { siteOrigins, certificateAlerts, mapCertificates } from '#lib/providers/certificates.js';
 import { mapUptimeKuma, uptimeKumaAlert } from '#lib/providers/uptimekuma.js';
 import { mapHeadscale, mapTailscale, remoteAlerts } from '#lib/providers/remote.js';
 
@@ -39,7 +39,7 @@ test('Certificats : expiré, puis bientôt, puis non reconnu, puis les autres pa
 		alerts.map((alert) => alert.severity),
 		['critical', 'warning']
 	);
-	assert.deepEqual(caddyOrigins({ 'sonarr.example.org': 1, '192.0.2.4': 2, localhost: 3 }), [
+	assert.deepEqual(siteOrigins(['sonarr.example.org', '192.0.2.4', 'localhost', '*.example.org']), [
 		'https://sonarr.example.org'
 	]);
 });
@@ -124,4 +124,30 @@ test('Accès distant : Tailscale et Headscale dans la même forme, alerte des cl
 		expiresDays: null
 	});
 	assert.deepEqual(remoteAlerts(headscale), []);
+});
+
+test('Reverse proxys : les hôtes en https de NPM et de Traefik, pas ceux sans certificat', async () => {
+	const { npmHosts, traefikHosts } = await import('#lib/providers/proxies.js');
+	assert.deepEqual(
+		npmHosts([
+			{ enabled: 1, certificate_id: 3, domain_names: ['cloud.example.org', 'nc.example.org'] },
+			{ enabled: 1, certificate_id: 0, domain_names: ['plain.example.org'] },
+			{ enabled: 0, certificate_id: 4, domain_names: ['off.example.org'] }
+		]),
+		['cloud.example.org', 'nc.example.org']
+	);
+	assert.deepEqual(npmHosts({ error: 'nope' }), []);
+	assert.deepEqual(
+		traefikHosts([
+			{ rule: 'Host(`git.example.org`) && PathPrefix(`/api`)', tls: {}, status: 'enabled' },
+			{
+				rule: 'Host(`a.example.org`, `b.example.org`) || Host("c.example.org")',
+				tls: { certResolver: 'le' }
+			},
+			{ rule: 'HostRegexp(`{sub:[a-z]+}.example.org`)', tls: {} },
+			{ rule: 'Host(`http.example.org`)', status: 'enabled' },
+			{ rule: 'Host(`off.example.org`)', tls: {}, status: 'disabled' }
+		]),
+		['git.example.org', 'a.example.org', 'b.example.org', 'c.example.org']
+	);
 });

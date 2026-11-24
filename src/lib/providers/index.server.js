@@ -74,7 +74,8 @@ import { createUptimeKuma, uptimeKumaAlert } from './uptimekuma.js';
 import { createRemote } from './remote.js';
 import { createReader } from './reader.js';
 import { apiAlert, apiCardsOf, apiTree, createApi, pickApi } from './api.js';
-import { caddyOrigins, mapCertificates } from './certificates.js';
+import { siteOrigins, mapCertificates } from './certificates.js';
+import { createNpm, createTraefik } from './proxies.js';
 import { certificatesOf } from '#lib/frame.server.js';
 import { frameOrigins } from '#lib/frame.js';
 import { heatRule, judgeHeat } from './heat.js';
@@ -1032,12 +1033,21 @@ function build(config, revision, providers, named) {
 	const tunnelServices = providers.cloudflare
 		? () => tunnelRoutes(providers.cloudflare, json)
 		: undefined;
-	// Les certificats des hôtes en https : tuiles, sources, et sites de Caddy d'après ses métriques. Une
-	// poignée de main par hôte et par heure ; la carte attend la première jusqu'à 6 s.
+	// Les certificats des hôtes en https : tuiles, sources, sites de Caddy d'après ses métriques, hôtes de
+	// NPM et de Traefik (relus toutes les 10 min). Une poignée de main par hôte et par heure ; la carte
+	// attend la première jusqu'à 6 s.
 	const httpsOrigins = frameOrigins(config);
-	if (httpsOrigins.length || caddy) {
+	const proxySites = [
+		providers.npm && shared(createNpm(providers.npm, json), 600000),
+		providers.traefik && shared(createTraefik(providers.traefik, json), 600000)
+	].filter((read) => !!read);
+	if (httpsOrigins.length || caddy || proxySites.length) {
 		found.certificates = shared(async () => {
-			const sites = caddyOrigins((await optional(caddy))?.hosts);
+			const hosts = await Promise.all(proxySites.map((read) => optional(read)));
+			const sites = siteOrigins([
+				...Object.keys((await optional(caddy))?.hosts ?? {}),
+				...hosts.flatMap((list) => list ?? [])
+			]);
 			return mapCertificates(await certificatesOf([...httpsOrigins, ...sites], { wait: 6000 }));
 		}, 60000);
 	}
