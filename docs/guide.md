@@ -35,7 +35,14 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   Assistant dédié, non administrateur.
 - **Bibliothèque des cartes.** En mode édition, BIBLIOTHÈQUE range les cartes par rubrique (infra, réseau, médias,
   maison, outils), par ordre alphabétique, avec une ligne de description sous chaque nom. Le champ du haut filtre en
-  tapant, par nom, description ou rubrique, sans se soucier des accents.
+  tapant, par nom, description ou rubrique, sans se soucier des accents. Sous une carte déjà posée ailleurs, un point
+  vert dit où : « posée : Desk, Réseau » (dans une carte à onglets aussi) ; ce qui manque se repère d'un coup d'œil.
+- **Services déjà ajoutés.** Dans Réglages › API, + AJOUTER UNE API liste les services par groupe et par ordre
+  alphabétique ; ceux qui ont déjà une source portent « ✓ ajouté ».
+- **Carte Page.** Une page web dans une carte (un panneau Grafana en « d-solo », une page de statut) : sa roue crantée
+  prend l'adresse et un titre ; OUVRIR ↗ l'ouvre dans un onglet. Autant de cartes Page qu'on veut par desk. Le service
+  doit accepter d'être intégré (`X-Frame-Options`, `frame-ancestors`), et une page en http ne s'ouvre pas dans
+  Preemdesk en https.
 - **Notifications.** Les alertes partent vers Discord, Telegram, ntfy, Gotify ou un webhook, même sans page ouverte ;
   RÉGLAGES › API ET SERVICES envoie un essai (voir [Notifications](#notifications)). Par destination, `remind: 6`
   rappelle toutes les 6 h une alerte qui dure, et `quiet: 23-7` ne laisse passer la nuit que le critique : le reste

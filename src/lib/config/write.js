@@ -35,6 +35,7 @@ import { keepFormat } from './keep-format.js';
  *   cardViews?: CardViewsEdit,
  *   cardHide?: CardHideEdit,
  *   cardApi?: CardApiEdit,
+ *   cardFrame?: CardFrameEdit,
  *   deskList?: { id: string, name: string }[],
  *   downloadsDone?: { source: string, categories?: string[], count?: number },
  *   severities?: { services?: Record<string, string>, providers?: Record<string, string> }
@@ -51,6 +52,7 @@ import { keepFormat } from './keep-format.js';
  * @typedef {{ cpu?: string, ram?: string, stacked?: boolean, metrics?: string }} NodeViews
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, views: NodeViews, screen?: number }} CardViewsEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, type: string, hide: string[], screen?: number }} CardHideEdit
+ * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, url: string | null, title: string | null, screen?: number }} CardFrameEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, view: 'numbers' | 'list', title?: string, list?: string, fields: { path: string, label?: string, format?: string }[], alert?: { path: string, op: string, value: string | number | boolean, message?: string }, screen?: number }} CardApiEdit
  */
 
@@ -461,6 +463,29 @@ function writeCardViews(doc, { desk, layout, index, views, screen }) {
 }
 
 /**
+ * L'adresse et le titre d'une carte Page ; `null` retire l'un ou l'autre.
+ * @param {import('yaml').Document} doc
+ * @param {CardFrameEdit} edit
+ */
+function writeCardFrame(doc, { desk, layout, index, url, title, screen }) {
+	const { card } = findCard(doc, { desk, layout, index, type: 'frame', screen });
+	let options = card.get('options', true);
+	if (!isMap(options)) {
+		options = doc.createNode({}, { flow: true });
+		card.set('options', options);
+	}
+	const map = /** @type {import('yaml').YAMLMap} */ (options);
+	for (const [key, value] of /** @type {const} */ ([
+		['url', url],
+		['title', title]
+	])) {
+		if (value) map.set(key, value);
+		else map.delete(key);
+	}
+	if (!map.items.length) card.delete('options');
+}
+
+/**
  * Les champs d'une carte API (`options.view`, `list`, `fields`), un champ par ligne. Le reste de ses options
  * (`hide`, `title`…) ne bouge pas. Sans champ, le choix s'efface.
  * @param {import('yaml').Document} doc
@@ -652,6 +677,7 @@ export function applyEdits(text, edits) {
 	if (edits.cardViews) writeCardViews(doc, edits.cardViews);
 	if (edits.cardHide) writeCardHide(doc, edits.cardHide);
 	if (edits.cardApi) writeCardApi(doc, edits.cardApi);
+	if (edits.cardFrame) writeCardFrame(doc, edits.cardFrame);
 	if (edits.deskList) writeDeskList(doc, edits.deskList);
 	if (edits.downloadsDone) writeDownloadsDone(doc, edits.downloadsDone);
 

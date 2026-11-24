@@ -270,7 +270,9 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.widgets.*.refresh':
 		'Le rythme de cette carte, en secondes : 2, 3, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800 ou 3600, jamais plus vif que sa source (2 s pour Hyperviseur et BOX, 5 s pour Onduleur, Invités, Téléchargements et Lecture, son rythme par défaut pour les autres). Absent : celui de son type, selon appearance.refreshRate. Se règle depuis la roue crantée de la carte.',
 	'layout.widgets.*.options': 'Réglages propres au type de carte.',
-	'layout.widgets.*.options.title': 'Carte API : son titre, à la place de API.',
+	'layout.widgets.*.options.title': 'Carte API ou Page : son titre, à la place de API ou PAGE.',
+	'layout.widgets.*.options.url':
+		"Carte Page : l'adresse de la page qu'elle montre (http ou https), un panneau Grafana (lien « Embed », d-solo), une page de statut. Le service doit accepter d'être intégré (X-Frame-Options, frame-ancestors) ; une page en http ne s'ouvre pas dans Preemdesk en https. OUVRIR ↗ la montre dans un onglet. Se règle depuis la roue crantée de la carte.",
 	'layout.widgets.*.options.view':
 		'Carte API : numbers (une case par champ, défaut) ou list (une ligne par élément du tableau options.list).',
 	'layout.widgets.*.options.list':

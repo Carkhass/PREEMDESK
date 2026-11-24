@@ -71,6 +71,9 @@ import { createUpdates } from './updates.js';
 import { createPbs } from './backups.js';
 import { createProwlarr, indexersAlert } from './prowlarr.js';
 import { createUptimeKuma, uptimeKumaAlert } from './uptimekuma.js';
+import { createGatus } from './gatus.js';
+import { createCrowdsec } from './crowdsec.js';
+import { createScrutiny } from './scrutiny.js';
 import { createRemote } from './remote.js';
 import { createReader } from './reader.js';
 import { apiAlert, apiCardsOf, apiTree, createApi, pickApi } from './api.js';
@@ -734,6 +737,10 @@ function build(config, revision, providers, named) {
 		? createTrueNAS(providers.truenas, truenasLink(providers.truenas))
 		: null;
 	const synology = providers.synology ? createSynology(providers.synology, json) : null;
+	// Scrutiny : des disques sans volumes, pour la carte Stockage d'une machine que rien d'autre ne surveille.
+	const scrutiny = providers.scrutiny
+		? shared(createScrutiny(providers.scrutiny, json), 5 * 60000)
+		: undefined;
 	// La carte Ressources : Proxmox garde son historique, Preemdesk tient celui d'Unraid, de Node Exporter et
 	// de Glances.
 	if (proxmox || unraid || linux || glances || truenas || synology) {
@@ -807,6 +814,10 @@ function build(config, revision, providers, named) {
 		found.node = withSource(synology.node, name);
 		found.guests = withSource(synology.guests, name);
 		found.storage = withSource(synology.storage, name);
+	}
+
+	if (scrutiny && (named.has('scrutiny') || !found.storage)) {
+		found.storage = withSource(scrutiny, providers.scrutiny.sourceName ?? 'scrutiny');
 	}
 
 	const media = createMedia(providers, json, request);
@@ -889,11 +900,22 @@ function build(config, revision, providers, named) {
 		? shared(createProwlarr(providers.prowlarr, json), 60000)
 		: undefined;
 	if (indexers) found.indexers = withSource(indexers, providers.prowlarr.sourceName ?? 'prowlarr');
-	// Les sondes d'Uptime Kuma, lues dans ses métriques.
-	const uptime = providers.uptimekuma
-		? shared(createUptimeKuma(providers.uptimekuma, request), 20000)
+	// Les sondes : celles que la carte nomme, sinon Uptime Kuma (ses métriques), sinon Gatus.
+	const uptimeKind =
+		/** @type {const} */ (['uptimekuma', 'gatus']).find(
+			(kind) => named.has(kind) && providers[kind]
+		) ?? /** @type {const} */ (['uptimekuma', 'gatus']).find((kind) => providers[kind]);
+	const uptime = uptimeKind
+		? shared(
+				uptimeKind === 'gatus'
+					? createGatus(providers.gatus, json)
+					: createUptimeKuma(providers.uptimekuma, request),
+				20000
+			)
 		: undefined;
-	if (uptime) found.uptime = withSource(uptime, providers.uptimekuma.sourceName ?? 'uptimekuma');
+	if (uptime && uptimeKind) {
+		found.uptime = withSource(uptime, providers[uptimeKind].sourceName ?? uptimeKind);
+	}
 	// L'accès distant : celui que la carte nomme, sinon Tailscale, sinon Headscale.
 	const remoteKind =
 		/** @type {const} */ (['tailscale', 'headscale']).find(
@@ -905,6 +927,11 @@ function build(config, revision, providers, named) {
 	if (remote && remoteKind) {
 		found.remote = withSource(remote, providers[remoteKind].sourceName ?? remoteKind);
 	}
+	// Les adresses bannies par CrowdSec.
+	const security = providers.crowdsec
+		? shared(createCrowdsec(providers.crowdsec, json), 60000)
+		: undefined;
+	if (security) found.security = withSource(security, providers.crowdsec.sourceName ?? 'crowdsec');
 	// Un onduleur par NUT : son état sert aussi aux alertes et au relevé de fond.
 	// Une API JSON quelconque (`kind: api`) : la réponse reste ici, la carte ne reçoit que les champs choisis.
 	const apiRaw = providers.api
@@ -968,6 +995,8 @@ function build(config, revision, providers, named) {
 	}
 	// Les liens ne viennent d'aucun service : la section `bookmarks` du YAML, telle quelle.
 	if (config.bookmarks?.length) found.links = async () => ({ groups: config.bookmarks });
+	// La carte Page n'a rien à relever : le navigateur ouvre son adresse.
+	found.frame = async () => ({});
 	// Débit et latence : la latence, Preemdesk la mesure lui-même ; rien à déclarer.
 	// Le débit d'un outil de test, quand Preemdesk ne le mesure pas lui-même : le premier déclaré des deux.
 	const speedKind = ['speedtest-tracker', 'myspeed'].find((kind) => providers[kind]);
@@ -1108,6 +1137,7 @@ function build(config, revision, providers, named) {
 				probes,
 				peers,
 				unread,
+				banned,
 				watched
 			] = await Promise.all([
 				optional(torrents),
@@ -1122,6 +1152,7 @@ function build(config, revision, providers, named) {
 				optional(found.uptime),
 				optional(found.remote),
 				optional(reader),
+				optional(found.security),
 				watchedApi.length ? apiAlerts() : null
 			]);
 			const linked = [
@@ -1146,7 +1177,8 @@ function build(config, revision, providers, named) {
 				'prowlarr.indexers': finders
 					? `${finders.enabled - finders.failing}/${finders.enabled} indexeurs`
 					: null,
-				'uptimekuma.up': probes ? `${probes.up}/${probes.total} en ligne` : null,
+				[`${uptimeKind}.up`]: probes ? `${probes.up}/${probes.total} en ligne` : null,
+				'crowdsec.bans': banned ? `${banned.total.toLocaleString('fr-FR')} bannies` : null,
 				[`${remoteKind}.online`]: peers ? `${peers.online}/${peers.total} en ligne` : null,
 				[`${readerKind}.unread`]:
 					unread?.unread != null ? `${unread.unread.toLocaleString('fr-FR')} non lus` : null
@@ -1210,6 +1242,7 @@ function build(config, revision, providers, named) {
 		linux ||
 		truenas ||
 		synology ||
+		scrutiny ||
 		ping ||
 		network ||
 		torrents ||
@@ -1249,6 +1282,7 @@ function build(config, revision, providers, named) {
 				glancesStorage,
 				pools,
 				synologyStorage,
+				scrutinyDisks,
 				saved,
 				finders,
 				probes,
@@ -1273,6 +1307,7 @@ function build(config, revision, providers, named) {
 				optional(glances?.storage),
 				optional(truenas?.storage),
 				optional(synology?.storage),
+				optional(scrutiny),
 				optional(found.backups),
 				optional(found.indexers),
 				optional(found.uptime),
@@ -1289,7 +1324,13 @@ function build(config, revision, providers, named) {
 				synology && !synologyStorage && { id: 'synology', name: 'Synology' },
 				backupKind === 'pbs' && !saved && { id: 'pbs', name: 'Proxmox Backup Server' },
 				indexers && !finders && { id: 'prowlarr', name: 'Prowlarr' },
-				uptime && !probes && { id: 'uptimekuma', name: 'Uptime Kuma' },
+				uptime &&
+					!probes &&
+					uptimeKind && {
+						id: uptimeKind,
+						name: uptimeKind === 'gatus' ? 'Gatus' : 'Uptime Kuma'
+					},
+				scrutiny && !scrutinyDisks && { id: 'scrutiny', name: 'Scrutiny' },
 				remote &&
 					!peers &&
 					remoteKind && {
@@ -1356,6 +1397,10 @@ function build(config, revision, providers, named) {
 								{
 									source: providers.synology?.sourceName ?? 'synology',
 									disks: synologyStorage?.disks
+								},
+								{
+									source: providers.scrutiny?.sourceName ?? 'scrutiny',
+									disks: scrutinyDisks?.disks
 								}
 							],
 							// La température du processeur, jugée sur la durée et avec hystérésis (`heat.js`).

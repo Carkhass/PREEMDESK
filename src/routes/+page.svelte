@@ -5,6 +5,7 @@
 	import { goto, invalidateAll, replaceState } from '$app/navigation';
 	import { GLITCH_STEP_MS, glitchSection } from '#lib/fx/glitch.js';
 	import {
+		cardSource,
 		freeSources,
 		mobileKey,
 		parseDataKey,
@@ -1695,6 +1696,22 @@
 		const usable = (/** @type {string} */ type) =>
 			type === 'tabs' || !data.edit.available.length || data.edit.available.includes(type);
 		const instances = data.edit.sources ?? [];
+		// Les desks où chaque carte est déjà posée, en onglet aussi : on voit d'un coup d'œil ce qui manque.
+		const deskCards = parked.map((/** @type {any} */ item, /** @type {number} */ i) => ({
+			name: item.name,
+			widgets: i === current ? placed : item.desktop.widgets
+		}));
+		/** @param {string} type @param {string} [source] */
+		const placedIn = (type, source) =>
+			deskCards
+				.filter(({ widgets }) =>
+					widgets.some((/** @type {any} */ w) =>
+						w.type === type
+							? !source || cardSource(w, instances) === source
+							: w.type === 'tabs' && (w.tabs?.length ? w.tabs : DEFAULT_TABS).includes(type)
+					)
+				)
+				.map(({ name }) => name);
 		const entries = [];
 		/**
 		 * @param {string} type
@@ -1716,12 +1733,14 @@
 		for (const type of Object.keys(WIDGETS)) {
 			if (type === 'ticker' || !usable(type)) continue;
 			const shown = placed.some((/** @type {any} */ w) => w.type === type);
-			if (!shown || type === 'tabs') {
+			// Onglets et pages : autant qu'on veut, chacune les siens ou la sienne.
+			if (!shown || type === 'tabs' || type === 'frame') {
 				entries.push({
 					key: type,
 					title: titleOf(type),
 					note: WIDGETS[type].meta.description ?? '',
 					category: WIDGETS[type].meta.category,
+					placed: type === 'tabs' || type === 'frame' ? [] : placedIn(type),
 					onadd: () => add(type, [])
 				});
 				continue;
@@ -1739,6 +1758,7 @@
 						title: titleOf(type),
 						note: 'd’autres caméras',
 						category: WIDGETS[type].meta.category,
+						placed: placedIn(type),
 						onadd: () => add(type, [])
 					});
 				}
@@ -1751,6 +1771,7 @@
 					title: titleOf(type),
 					note: `source ${name}`,
 					category: WIDGETS[type].meta.category,
+					placed: placedIn(type, name),
 					onadd: () => add(type, [name])
 				});
 			}
@@ -1831,7 +1852,7 @@
 	 * cette carte seule, en une écriture même s'il en touche plusieurs. Rend le refus du serveur, ou une
 	 * chaîne vide.
 	 * @param {any} slot
-	 * @param {Partial<Record<'cardCams' | 'cardEvery' | 'cardRange' | 'cardRefresh' | 'cardMachines' | 'cardInterfaces' | 'cardViews' | 'cardHide' | 'cardEntities' | 'cardAlerts' | 'cardApi', Record<string, unknown>>>} edits
+	 * @param {Partial<Record<'cardCams' | 'cardEvery' | 'cardRange' | 'cardRefresh' | 'cardMachines' | 'cardInterfaces' | 'cardViews' | 'cardHide' | 'cardEntities' | 'cardAlerts' | 'cardApi' | 'cardFrame', Record<string, unknown>>>} edits
 	 */
 	async function writeCard(slot, edits) {
 		const at = {
@@ -2109,6 +2130,10 @@
 					onviews={slot.type === 'node' && active && data.edit.enabled && !editing
 						? (/** @type {Record<string, string | boolean>} */ views) =>
 								writeCard(slot, { cardViews: { views } })
+						: undefined}
+					onframe={slot.type === 'frame' && active && data.edit.enabled && !editing
+						? (/** @type {Record<string, unknown>} */ choice) =>
+								writeCard(slot, { cardFrame: choice })
 						: undefined}
 					onfields={slot.type === 'api' && active && data.edit.enabled && !editing
 						? (/** @type {Record<string, unknown>} */ choice) =>

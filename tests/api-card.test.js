@@ -235,3 +235,28 @@ test('Carte API : chaque modèle s’écrit tel quel, et place son chemin au bou
 	);
 	assert.equal(templateUrl('pas une adresse', gitea), null);
 });
+
+test('Carte Page : son adresse et son titre s’écrivent, et s’effacent', () => {
+	const text = [
+		'layouts:',
+		'  desktop:',
+		'    plateau: { cols: 60, rows: 40 }',
+		'    widgets:',
+		'      - { type: frame, x: 0, y: 0, w: 24, h: 14 }',
+		''
+	].join('\n');
+	const at = { desk: 'main', layout: /** @type {const} */ ('desktop'), index: 0 };
+	const url = 'https://grafana.example.org/d-solo/abc?panelId=2';
+	const written = applyEdits(text, { cardFrame: { ...at, url, title: 'Grafana' } });
+	assert.match(
+		written,
+		/options: \{ url: "?https:\/\/grafana\.example\.org\/d-solo\/abc\?panelId=2"?, title: Grafana \}/
+	);
+	const back = applyEdits(written, { cardFrame: { ...at, url: null, title: null } });
+	assert.doesNotMatch(back, /options/);
+	const check = (/** @type {any} */ url) =>
+		v.safeParse(EditsSchema, { revision: 1, cardFrame: { ...at, url, title: null } }).success;
+	assert.equal(check(url), true);
+	assert.equal(check('javascript:alert(1)'), false);
+	assert.equal(check('ftp://example.org'), false);
+});

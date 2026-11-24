@@ -55,6 +55,9 @@ import api from './api.js';
 import nextcloud from './nextcloud.js';
 import paperless from './paperless.js';
 import uptimekuma from './uptimekuma.js';
+import gatus from './gatus.js';
+import crowdsec from './crowdsec.js';
+import scrutiny from './scrutiny.js';
 import tailscale from './tailscale.js';
 import headscale from './headscale.js';
 
@@ -68,6 +71,8 @@ export const SOURCES = [
 	synology,
 	pbs,
 	uptimekuma,
+	gatus,
+	scrutiny,
 	portainer,
 	docker,
 	wud,
@@ -102,6 +107,7 @@ export const SOURCES = [
 	pihole,
 	technitium,
 	caddy,
+	crowdsec,
 	npm,
 	traefik,
 	nut,

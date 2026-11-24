@@ -45,6 +45,8 @@ const CARD_MODES = /** @type {const} */ ({
 	uptime: 'one',
 	// Un réseau par carte : Tailscale ou Headscale.
 	remote: 'one',
+	// Un CrowdSec par carte.
+	security: 'one',
 	// Une API par carte : celle qu'elle nomme, sinon la première source `kind: api`.
 	api: 'one',
 	ups: 'one',

@@ -874,6 +874,17 @@ export const EditsSchema = v.object({
 			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
 		})
 	),
+	// L'adresse et le titre d'une carte Page, choisis dans sa roue crantée ; null les retire.
+	cardFrame: v.optional(
+		v.object({
+			desk: DeskId,
+			layout: v.picklist(['desktop', 'wide']),
+			index: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(40)),
+			url: v.nullable(v.pipe(v.string(), v.maxLength(2000), Http)),
+			title: v.nullable(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(40))),
+			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
+		})
+	),
 	// Ce qu'une carte masque, choisi dans sa roue crantée : des blocs qu'elle connaît (`CARD_FIELDS`), sans doublon.
 	cardHide: v.optional(
 		v.pipe(

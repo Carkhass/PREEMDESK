@@ -5,7 +5,7 @@
 	/**
 	 * Barre du mode édition : disposition de cet écran, bibliothèque, enregistrement.
 	 * @type {{
-	 *   library: { key: string, title: string, note: string, category?: string, onadd: () => void }[],
+	 *   library: { key: string, title: string, note: string, category?: string, placed?: string[], onadd: () => void }[],
 	 *   mobile: { type: string, title: string }[],
 	 *   services: { name: string, severity: string }[],
 	 *   providers: { id: string, severity: string }[],
@@ -227,7 +227,9 @@
 				{#each group.entries as item (item.key)}
 					<div class="row">
 						<span class="grow-1"
-							><span class="name">{item.title}</span><span class="note">{item.note}</span></span
+							><span class="name">{item.title}</span><span class="note">{item.note}</span
+							>{#if item.placed?.length}<span class="placed">posée : {item.placed.join(', ')}</span
+								>{/if}</span
 						>
 						<div class="cw-chain">
 							<button
@@ -420,6 +422,14 @@
 		display: block;
 		color: var(--color-label);
 		font-size: 0.72rem;
+	}
+	.placed {
+		display: block;
+		color: var(--color-green);
+		font-size: 0.72rem;
+	}
+	.placed::before {
+		content: '● ';
 	}
 	p.note {
 		margin: 0 0 0.5rem;

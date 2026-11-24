@@ -52,6 +52,10 @@ import Releases from './releases/Component.svelte';
 import { meta as releasesMeta } from './releases/meta.js';
 import Downloads from './downloads/Component.svelte';
 import { meta as downloadsMeta } from './downloads/meta.js';
+import Frame from './frame/Component.svelte';
+import Security from './security/Component.svelte';
+import { meta as securityMeta } from './security/meta.js';
+import { meta as frameMeta } from './frame/meta.js';
 import Notes from './notes/Component.svelte';
 import { meta as notesMeta } from './notes/meta.js';
 import Ups from './ups/Component.svelte';
@@ -105,7 +109,9 @@ export const WIDGETS = {
 	certificates: { meta: certificatesMeta, Component: Certificates },
 	uptime: { meta: uptimeMeta, Component: Uptime },
 	remote: { meta: remoteMeta, Component: Remote },
+	security: { meta: securityMeta, Component: Security },
 	api: { meta: apiMeta, Component: Api },
+	frame: { meta: frameMeta, Component: Frame },
 	notes: { meta: notesMeta, Component: Notes },
 	ups: { meta: upsMeta, Component: Ups },
 	ticker: { meta: tickerMeta, Component: Ticker },

@@ -57,13 +57,16 @@ export function mapUptimeKuma(text) {
 
 /**
  * Les sondes en panne : une alerte, qui vise la tuile d'Uptime Kuma.
- * @param {ReturnType<typeof mapUptimeKuma> & { source?: string } | null | undefined} card
+ * @param {ReturnType<typeof mapUptimeKuma> & { source?: string, label?: string } | null | undefined} card
  */
 export function uptimeKumaAlert(card) {
 	const down = card?.rows.filter((row) => row.state === 'down') ?? [];
 	if (!down.length) return null;
+	// Gatus donne ses sondes dans la même forme, sous son nom.
+	const label = card?.label ?? 'Uptime Kuma';
+	const of = /^[aeiouy]/i.test(label) ? `d'${label}` : `de ${label}`;
 	return {
-		title: `${down.length} sonde${down.length > 1 ? 's' : ''} d'Uptime Kuma en panne`,
+		title: `${down.length} sonde${down.length > 1 ? 's' : ''} ${of} en panne`,
 		meta: `${down
 			.slice(0, 3)
 			.map((row) => row.name)

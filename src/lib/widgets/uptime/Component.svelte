@@ -4,7 +4,7 @@
 	import Panel from '#lib/ui/Panel.svelte';
 
 	/**
-	 * Chaque sonde d'Uptime Kuma : en panne d'abord, puis en attente, en maintenance, et en ligne.
+	 * Chaque sonde d'Uptime Kuma ou de Gatus : en panne d'abord, puis en attente, en maintenance, et en ligne.
 	 * @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading' }}
 	 */
 	let { data, status } = $props();

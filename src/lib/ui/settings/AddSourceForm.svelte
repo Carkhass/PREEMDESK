@@ -17,7 +17,7 @@
 	 *   taken: string[],
 	 *   groups: { group: string, items: Record<string, any>[] }[],
 	 *   revision: number,
-	 *   states?: Map<string, { secrets: Record<string, { set: boolean, env: string | null, locked: boolean }> }>,
+	 *   states?: Map<string, { kind?: string, configured?: boolean, secrets: Record<string, { set: boolean, env: string | null, locked: boolean }> }>,
 	 *   preset?: { kind: string, href?: string, name?: string } | null,
 	 *   onclose: () => void
 	 * }}
@@ -30,8 +30,16 @@
 	const NO_TILE = ['sensors', 'caddy', 'cloudflare'];
 	const catalogue = [...new Set(SOURCES.map((source) => source.group))].map((group) => ({
 		group,
-		sources: SOURCES.filter((source) => source.group === group)
+		sources: SOURCES.filter((source) => source.group === group).sort((a, b) =>
+			a.name.localeCompare(b.name, 'fr')
+		)
 	}));
+	/** Les services déjà ajoutés : une coche dans la liste. */
+	const added = $derived(
+		new Set(
+			[...(states?.values() ?? [])].filter((state) => state.configured).map((state) => state.kind)
+		)
+	);
 
 	let kind = $state(untrack(() => preset?.kind ?? ''));
 	const source = $derived(kind ? sourceById(kind) : undefined);
@@ -225,7 +233,9 @@
 			{#each catalogue as { group, sources } (group)}
 				<optgroup label={group}>
 					{#each sources as item (item.id)}
-						<option value={item.id}>{item.name}</option>
+						<option value={item.id} class:added={added.has(item.id)}
+							>{item.name}{added.has(item.id) ? ' ✓ ajouté' : ''}</option
+						>
 					{/each}
 				</optgroup>
 			{/each}
@@ -337,6 +347,10 @@
 </form>
 
 <style>
+	/* Chrome et Firefox de bureau colorent une option ; ailleurs, la coche du texte suffit. */
+	option.added {
+		color: var(--color-green);
+	}
 	.sheet {
 		display: flex;
 		flex-direction: column;

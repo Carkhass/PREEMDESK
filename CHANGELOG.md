@@ -5,6 +5,11 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Carte Page : une page web dans une carte (panneau Grafana, page de statut), son adresse dans sa roue crantée.
+- Carte Sécurité : les adresses bannies par CrowdSec, leur scénario et le temps qui leur reste.
+- Sources Scrutiny (disques de la carte Stockage, alerte d'un disque en défaut) et Gatus (carte Disponibilité).
+- Bibliothèque : chaque carte dit sur quels desks elle est déjà posée ; à l'ajout d'une API, les services déjà ajoutés
+  sont cochés et la liste est alphabétique.
 - Sources Nginx Proxy Manager et Traefik : leurs hôtes en https rejoignent la carte Certificats.
 - Carte générée : une condition la met en défaut et lève une alerte (CHAMPS › ALERTE) ; modèles Gitea ou Forgejo,
   Bazarr, Healthchecks et Syncthing, à l'ajout de la source et dans CHAMPS › MODÈLE.

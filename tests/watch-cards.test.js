@@ -151,3 +151,112 @@ test('Reverse proxys : les hôtes en https de NPM et de Traefik, pas ceux sans c
 		['git.example.org', 'a.example.org', 'b.example.org', 'c.example.org']
 	);
 });
+
+test('Scrutiny : chaque disque, sain ou en défaut, au nom de sa machine quand il y en a plusieurs', async () => {
+	const { mapScrutiny } = await import('#lib/providers/scrutiny.js');
+	const body = {
+		data: {
+			summary: {
+				w1: {
+					device: { device_name: 'sdb', host_id: 'nas', model_name: 'WDC WD40', device_status: 0 },
+					smart: { temp: 34 }
+				},
+				w2: {
+					device: {
+						device_name: 'sda',
+						host_id: 'atelier',
+						model_name: ' ST2000 ',
+						device_status: 1
+					},
+					smart: { temp: 0 }
+				},
+				w3: { device: {} }
+			}
+		}
+	};
+	assert.deepEqual(mapScrutiny(body), [
+		{
+			name: 'atelier/sda',
+			model: 'ST2000',
+			health: 'failed',
+			reason: 'SMART en échec',
+			temp: null,
+			wear: null
+		},
+		{ name: 'nas/sdb', model: 'WDC WD40', health: 'ok', temp: 34, wear: null }
+	]);
+	assert.deepEqual(mapScrutiny({ success: false }), []);
+});
+
+test('Gatus : le dernier résultat de chaque sonde, en panne d’abord, et son alerte à son nom', async () => {
+	const { mapGatus } = await import('#lib/providers/gatus.js');
+	const { uptimeKumaAlert } = await import('#lib/providers/uptimekuma.js');
+	const card = mapGatus([
+		{
+			name: 'Nextcloud',
+			group: 'core',
+			results: [
+				{ success: false, duration: 1 },
+				{ success: true, duration: 42_000_000 }
+			]
+		},
+		{ name: 'Plex', results: [{ success: true }, { success: false, duration: 3_000_000_000 }] },
+		{ name: 'Neuf', results: [] }
+	]);
+	assert.deepEqual(
+		card.rows.map((row) => [row.name, row.state, row.ms]),
+		[
+			['Plex', 'down', 3000],
+			['Neuf', 'pending', null],
+			['core / Nextcloud', 'up', 42]
+		]
+	);
+	assert.equal(card.up, 1);
+	assert.equal(uptimeKumaAlert({ ...card, source: 'gatus' })?.title, '1 sonde de Gatus en panne');
+	assert.equal(
+		uptimeKumaAlert({ ...card, label: undefined })?.title,
+		"1 sonde d'Uptime Kuma en panne"
+	);
+});
+
+test('CrowdSec : les bannissements locaux, les plus récents d’abord, sans la liste communautaire', async () => {
+	const { goDuration, mapCrowdsec } = await import('#lib/providers/crowdsec.js');
+	assert.equal(goDuration('3h58m2.5s'), 3 * 3600000 + 58 * 60000 + 2500);
+	assert.equal(goDuration('-12s'), -12000);
+	assert.equal(goDuration('demain'), null);
+	const card = mapCrowdsec([
+		{
+			value: '198.51.100.7',
+			origin: 'crowdsec',
+			type: 'ban',
+			scenario: 'crowdsecurity/ssh-bf',
+			duration: '1h'
+		},
+		{
+			value: '203.0.113.9',
+			origin: 'crowdsec',
+			type: 'ban',
+			scenario: 'crowdsecurity/ssh-bf',
+			duration: '3h59m'
+		},
+		{ value: '192.0.2.44', origin: 'cscli', type: 'captcha', scenario: 'manual', duration: '20m' },
+		{
+			value: '198.51.100.200',
+			origin: 'CAPI',
+			type: 'ban',
+			scenario: 'http:scan',
+			duration: '160h'
+		},
+		{ value: '198.51.100.8', origin: 'crowdsec', type: 'ban', scenario: 'x/y', duration: '-3s' }
+	]);
+	assert.deepEqual(
+		card.bans.map((ban) => [ban.value, ban.scenario, ban.manual]),
+		[
+			['203.0.113.9', 'ssh-bf', false],
+			['198.51.100.7', 'ssh-bf', false],
+			['192.0.2.44', 'manual', true]
+		]
+	);
+	assert.deepEqual(card.scenarios[0], { name: 'ssh-bf', count: 2 });
+	assert.equal(mapCrowdsec(null).total, 0);
+});
