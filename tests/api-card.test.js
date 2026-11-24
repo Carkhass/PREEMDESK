@@ -1,8 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as v from 'valibot';
-import { apiCardsOf, apiTree, formatApi, pickApi, valueAt } from '#lib/providers/api.js';
+import {
+	apiAlert,
+	apiCardsOf,
+	apiFails,
+	apiTree,
+	formatApi,
+	pickApi,
+	valueAt
+} from '#lib/providers/api.js';
 import { applyEdits } from '#lib/config/write.js';
+import { buildAlerts } from '#lib/providers/alerts.js';
 import { EditsSchema } from '#lib/config/schema.js';
 
 const ANSWER = {
@@ -105,4 +114,124 @@ test('Carte API : le choix des champs s’écrit dans le YAML, un champ par lign
 	assert.equal(check([{ path: 'a b' }]), false);
 	assert.equal(check([{ path: 'a', format: 'html' }]), false);
 	assert.equal(check([{ path: 'a' }, { path: 'a' }]), false);
+});
+
+test('Carte API : une condition juge un champ ; sans champ ou mal écrite, rien ne se déclenche', () => {
+	assert.equal(apiFails(ANSWER, { path: 'data.total', op: '>', value: 40 }), true);
+	assert.equal(apiFails(ANSWER, { path: 'data.total', op: '<=', value: 40 }), false);
+	assert.equal(apiFails(ANSWER, { path: 'data.ok', op: '!=', value: 'true' }), false);
+	assert.equal(apiFails(ANSWER, { path: 'data.ok', op: '=', value: true }), true);
+	assert.equal(apiFails(ANSWER, { path: 'data.missing', op: '>', value: 0 }), null);
+	assert.equal(apiFails(ANSWER, { path: 'data.ok', op: '>', value: 0 }), null);
+	assert.equal(apiFails(ANSWER, { path: 'data.total', op: 'contains', value: 4 }), null);
+	assert.equal(apiFails(ANSWER, { path: 'data.items', op: '>', value: 0 }), null);
+	assert.equal(apiFails(ANSWER, undefined), null);
+});
+
+test('Carte API : une condition remplie donne une alerte sous sa source, et son champ en défaut', () => {
+	const card = {
+		title: 'Forge',
+		fields: [{ path: 'data.size', label: 'Place', format: 'bytes' }],
+		alert: { path: 'data.size', op: '>', value: 1024 ** 3 }
+	};
+	const alert = apiAlert(ANSWER, card, 'gitea');
+	assert.equal(alert?.title, 'Forge : Place 3 Go');
+	assert.equal(alert?.service, 'gitea');
+	assert.equal(alert?.id, 'api:gitea:data.size');
+	assert.equal(
+		apiAlert(ANSWER, { ...card, alert: { ...card.alert, message: 'Disque plein' } }, 'gitea')
+			?.title,
+		'Disque plein'
+	);
+	assert.equal(apiAlert(ANSWER, { ...card, alert: { ...card.alert, op: '<' } }, 'gitea'), null);
+	assert.deepEqual(pickApi(ANSWER, [card]).failing, ['data.size']);
+});
+
+test('Carte API : la condition s’écrit avec les champs, et part avec eux', () => {
+	const text = [
+		'layouts:',
+		'  desktop:',
+		'    plateau: { cols: 60, rows: 40 }',
+		'    widgets:',
+		'      - { type: api, x: 0, y: 0, w: 18, h: 8 }',
+		''
+	].join('\n');
+	const at = { desk: 'main', layout: /** @type {const} */ ('desktop'), index: 0 };
+	const written = applyEdits(text, {
+		cardApi: {
+			...at,
+			view: 'numbers',
+			fields: [{ path: 'failed' }],
+			alert: { path: 'failed', op: '>', value: 0, message: 'Des tâches en échec' }
+		}
+	});
+	assert.match(
+		written,
+		/alert: \{ path: failed, op: ">", value: 0, message: Des tâches en échec \}/
+	);
+	// Le titre d'un modèle se pose sur une carte sans titre, jamais par-dessus le sien.
+	const titled = applyEdits(text, {
+		cardApi: { ...at, view: 'numbers', title: 'Forge', fields: [{ path: 'a' }] }
+	});
+	assert.match(titled, /title: Forge/);
+	const kept = applyEdits(titled, {
+		cardApi: { ...at, view: 'numbers', title: 'Autre', fields: [{ path: 'a' }] }
+	});
+	assert.match(kept, /title: Forge/);
+	assert.doesNotMatch(kept, /Autre/);
+	const back = applyEdits(written, {
+		cardApi: { ...at, view: 'numbers', fields: [{ path: 'failed' }] }
+	});
+	assert.doesNotMatch(back, /alert/);
+	const check = (/** @type {any} */ alert) =>
+		v.safeParse(EditsSchema, {
+			revision: 1,
+			cardApi: { ...at, view: 'numbers', fields: [], alert }
+		}).success;
+	assert.equal(check({ path: 'a.b', op: '>=', value: 3 }), true);
+	assert.equal(check({ path: 'a', op: '=', value: 'ok' }), true);
+	assert.equal(check({ path: 'a', op: '~', value: 1 }), false);
+	assert.equal(check({ path: 'a b', op: '>', value: 1 }), false);
+	assert.equal(check({ path: 'a', op: '>', value: '' }), false);
+});
+
+test('Carte API : son alerte rejoint les autres, avec le lien de sa tuile', () => {
+	const alert = {
+		id: 'api:gitea:failed',
+		title: 'Forge : failed 2',
+		service: 'gitea',
+		severity: 'critical'
+	};
+	const alerts = buildAlerts({
+		services: [{ name: 'Gitea', state: 'up', href: 'https://git.example.org' }],
+		api: [alert]
+	});
+	const found = alerts.find((one) => one.id === 'api:gitea:failed');
+	assert.equal(found?.severity, 'critical');
+	assert.equal(found?.href, 'https://git.example.org');
+});
+
+test('Carte API : chaque modèle s’écrit tel quel, et place son chemin au bout de l’adresse', async () => {
+	const { API_TEMPLATES, templateUrl } = await import('#lib/providers/api-templates.js');
+	const at = { desk: 'main', layout: /** @type {const} */ ('desktop'), index: 0 };
+	for (const template of API_TEMPLATES) {
+		const parsed = v.safeParse(EditsSchema, { revision: 1, cardApi: { ...at, ...template.card } });
+		assert.ok(parsed.success, `${template.id} : ${parsed.issues?.[0]?.message}`);
+		assert.ok(template.path.startsWith('/'));
+	}
+	const gitea = API_TEMPLATES[0];
+	assert.equal(
+		templateUrl('https://git.example.org/', gitea),
+		`https://git.example.org${gitea.path}`
+	);
+	// Un service sous un chemin le garde ; le chemin d'un modèle déjà là n'est pas doublé.
+	assert.equal(
+		templateUrl('https://example.org/forge', gitea),
+		`https://example.org/forge${gitea.path}`
+	);
+	assert.equal(
+		templateUrl(`https://git.example.org${gitea.path}`, gitea),
+		`https://git.example.org${gitea.path}`
+	);
+	assert.equal(templateUrl('pas une adresse', gitea), null);
 });

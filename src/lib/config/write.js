@@ -51,7 +51,7 @@ import { keepFormat } from './keep-format.js';
  * @typedef {{ cpu?: string, ram?: string, stacked?: boolean, metrics?: string }} NodeViews
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, views: NodeViews, screen?: number }} CardViewsEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, type: string, hide: string[], screen?: number }} CardHideEdit
- * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, view: 'numbers' | 'list', list?: string, fields: { path: string, label?: string, format?: string }[], screen?: number }} CardApiEdit
+ * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, view: 'numbers' | 'list', title?: string, list?: string, fields: { path: string, label?: string, format?: string }[], alert?: { path: string, op: string, value: string | number | boolean, message?: string }, screen?: number }} CardApiEdit
  */
 
 /** Une modification qui ne s'applique plus au fichier tel qu'il est : rien n'est écrit. */
@@ -466,7 +466,7 @@ function writeCardViews(doc, { desk, layout, index, views, screen }) {
  * @param {import('yaml').Document} doc
  * @param {CardApiEdit} edit
  */
-function writeCardApi(doc, { desk, layout, index, view, list, fields, screen }) {
+function writeCardApi(doc, { desk, layout, index, view, title, list, fields, alert, screen }) {
 	const { card } = findCard(doc, { desk, layout, index, type: 'api', screen });
 	let options = card.get('options', true);
 	if (!isMap(options)) {
@@ -476,13 +476,15 @@ function writeCardApi(doc, { desk, layout, index, view, list, fields, screen }) 
 	}
 	const map = /** @type {import('yaml').YAMLMap} */ (options);
 	map.flow = false;
-	for (const key of ['view', 'list', 'fields']) map.delete(key);
+	for (const key of ['view', 'list', 'fields', 'alert']) map.delete(key);
 	if (!fields.length) {
 		if (!map.items.length) card.delete('options');
 		return;
 	}
 	// Une carte aux champs nombreux se lit mieux sur plusieurs lignes, un champ par ligne.
 	/** @type {any} */ (card).flow = false;
+	// Le titre d'un modèle ne remplace jamais celui qu'on a donné à la carte.
+	if (title && !map.has('title')) map.set('title', title);
 	map.set('view', view);
 	if (view === 'list' && list) map.set('list', list);
 	const seq = /** @type {import('yaml').YAMLSeq<unknown>} */ (doc.createNode([]));
@@ -493,6 +495,16 @@ function writeCardApi(doc, { desk, layout, index, view, list, fields, screen }) 
 		seq.add(node);
 	}
 	map.set('fields', seq);
+	if (alert) {
+		const node = doc.createNode({
+			path: alert.path,
+			op: alert.op,
+			value: alert.value,
+			...(alert.message ? { message: alert.message } : {})
+		});
+		/** @type {any} */ (node).flow = true;
+		map.set('alert', node);
+	}
 }
 
 /**

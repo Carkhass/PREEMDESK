@@ -244,7 +244,10 @@ providers:
 #   gitea: { kind: api, url: https://git.example.org/api/v1/repos/search, header: Authorization, key: "${GITEA_TOKEN}" }
 # puis sur la carte : options: { title: Forge, view: list, list: data, fields: [ { path: name, label: Dépôt },
 # { path: stars_count, format: number } ] }, ou view: numbers et des chemins depuis la racine ; sa roue crantée, CHAMPS,
-# les choisit dans l'arbre de la réponse (mot de passe admin) et les écrit ici.
+# les choisit dans l'arbre de la réponse (mot de passe admin) et les écrit ici. Une condition la met en défaut et
+# lève une alerte : alert: { path: providers, op: ">", value: 0, message: Un fournisseur en panne } (op : > >= < <= = !=).
+# Des modèles tout faits (Gitea ou Forgejo, Bazarr, Healthchecks, Syncthing) : à l'ajout d'une source API, puis
+# CHAMPS › MODÈLE sur la carte.
 # Un lecteur de flux ajoute ses non-lus au bandeau, sous providers: :
 #   miniflux: { url: http://192.0.2.10:8080, key: "${MINIFLUX_KEY}" }
 #   freshrss: { url: https://rss.example.org, login: "${FRESHRSS_LOGIN}" }  # mot de passe d'API

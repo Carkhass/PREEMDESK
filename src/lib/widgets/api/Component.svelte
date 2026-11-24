@@ -11,7 +11,7 @@
 	 * @type {{
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
-	 *   options?: { title?: string, view?: string, list?: string, fields?: { path: string, label?: string, format?: string }[] },
+	 *   options?: { title?: string, view?: string, list?: string, fields?: { path: string, label?: string, format?: string }[], alert?: { path: string, op: string, value: string | number | boolean, message?: string } },
 	 *   onfields?: (choice: Record<string, unknown>) => Promise<string>
 	 * }}
 	 */
@@ -21,6 +21,8 @@
 	const isList = $derived(options.view === 'list');
 	const rows = $derived(isList ? (data?.lists?.[options.list ?? '']?.rows ?? []) : []);
 	const total = $derived(isList ? data?.lists?.[options.list ?? '']?.total : null);
+	/** La condition d'alerte de la carte, remplie : son champ en rouge, et EN DÉFAUT dans le titre. */
+	const failing = $derived(!!options.alert && (data?.failing ?? []).includes(options.alert.path));
 	/** @param {{ path: string, label?: string }} field */
 	const labelOf = (field) => field.label || field.path.split('.').at(-1) || field.path;
 
@@ -42,6 +44,13 @@
 	tagAction={onfields && data?.source ? gear : undefined}
 >
 	{#snippet aside()}
+		{#if failing}
+			<span
+				class="cw-warn-text font-mono text-[.7rem] whitespace-nowrap"
+				title="Condition : {options.alert?.path} {options.alert?.op} {options.alert?.value}"
+				>EN DÉFAUT</span
+			>
+		{/if}
 		{#if typeof total === 'number'}
 			<span class="font-mono text-[.7rem] whitespace-nowrap text-label"
 				><b class="text-bright">{total.toLocaleString('fr-FR')}</b> élément{total > 1
@@ -87,7 +96,9 @@
 				{#each fields as field (field.path)}
 					<div class="number" data-search>
 						<dt class="cw-label">{labelOf(field)}</dt>
-						<dd class="value">{formatApi(data?.values?.[field.path], field.format)}</dd>
+						<dd class="value" class:bad={failing && field.path === options.alert?.path}>
+							{formatApi(data?.values?.[field.path], field.format)}
+						</dd>
 					</div>
 				{/each}
 			</dl>
@@ -156,6 +167,9 @@
 	}
 	.number {
 		min-width: 0;
+	}
+	.value.bad {
+		color: var(--color-warn);
 	}
 	.number dt {
 		font-size: 0.62rem;

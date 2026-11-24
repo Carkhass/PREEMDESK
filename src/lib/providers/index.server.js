@@ -73,7 +73,7 @@ import { createProwlarr, indexersAlert } from './prowlarr.js';
 import { createUptimeKuma, uptimeKumaAlert } from './uptimekuma.js';
 import { createRemote } from './remote.js';
 import { createReader } from './reader.js';
-import { apiCardsOf, apiTree, createApi, pickApi } from './api.js';
+import { apiAlert, apiCardsOf, apiTree, createApi, pickApi } from './api.js';
 import { caddyOrigins, mapCertificates } from './certificates.js';
 import { certificatesOf } from '#lib/frame.server.js';
 import { frameOrigins } from '#lib/frame.js';
@@ -280,6 +280,28 @@ function shared(load, ttl = SHARED_TTL_MS) {
 	};
 	// Oublie le dernier relevé : le prochain appel relève pour de vrai (bouton ↻ de Services).
 	return Object.assign(read, { forget: () => (hit = undefined) });
+}
+
+/**
+ * La lecture d'une source `api`, une par source et par révision de la config : la carte de chaque source et
+ * les alertes, qui les lisent toutes, partagent la même réponse.
+ * @type {Map<string, () => Promise<any>>}
+ */
+const API_READERS = new Map();
+/**
+ * @param {number} revision @param {string} name @param {any} config
+ * @param {(url: string, options?: any) => Promise<any>} json
+ */
+function apiReader(revision, name, config, json) {
+	const key = `${revision}:${name}`;
+	let read = API_READERS.get(key);
+	if (!read) {
+		for (const old of API_READERS.keys())
+			if (!old.startsWith(`${revision}:`)) API_READERS.delete(old);
+		read = shared(createApi(config, json, name), 20000);
+		API_READERS.set(key, read);
+	}
+	return read;
 }
 
 /**
@@ -885,7 +907,7 @@ function build(config, revision, providers, named) {
 	// Un onduleur par NUT : son état sert aussi aux alertes et au relevé de fond.
 	// Une API JSON quelconque (`kind: api`) : la réponse reste ici, la carte ne reçoit que les champs choisis.
 	const apiRaw = providers.api
-		? shared(createApi(providers.api, json, providers.api.sourceName ?? 'api'), 20000)
+		? apiReader(revision, providers.api.sourceName ?? 'api', providers.api, json)
 		: undefined;
 	if (apiRaw) {
 		const name = providers.api.sourceName ?? 'api';
@@ -1019,6 +1041,30 @@ function build(config, revision, providers, named) {
 			return mapCertificates(await certificatesOf([...httpsOrigins, ...sites], { wait: 6000 }));
 		}, 60000);
 	}
+	// Les conditions des cartes API, sur chaque source `api` (pas seulement la première) : une alerte chacune.
+	const apiSources = providerInstances(config.providers).filter(
+		(instance) => instance.kind === 'api'
+	);
+	const watchedApi = apiSources
+		.map((instance, i) => ({
+			instance,
+			cards: apiCardsOf(configWidgets(config), instance.name, i === 0).filter((card) => card.alert)
+		}))
+		.filter(({ cards }) => cards.length);
+	const apiAlerts = async () =>
+		(
+			await Promise.all(
+				watchedApi.map(async ({ instance, cards }) => {
+					const raw = await optional(apiReader(revision, instance.name, instance.config, json));
+					if (raw === null || raw === undefined) return [];
+					return cards
+						.map((card) => apiAlert(raw, card, instance.name))
+						.filter((alert) => alert !== null)
+						.map((alert) => ({ ...alert, severity: instance.config.severity ?? 'warning' }));
+				})
+			)
+		).flat();
+
 	/** @type {(() => Promise<any>) | null} */
 	let proposal = null;
 	/** @type {((ip: string) => Promise<any>) | null} */
@@ -1051,7 +1097,8 @@ function build(config, revision, providers, named) {
 				finders,
 				probes,
 				peers,
-				unread
+				unread,
+				watched
 			] = await Promise.all([
 				optional(torrents),
 				optional(containers),
@@ -1064,13 +1111,15 @@ function build(config, revision, providers, named) {
 				optional(found.indexers),
 				optional(found.uptime),
 				optional(found.remote),
-				optional(reader)
+				optional(reader),
+				watchedApi.length ? apiAlerts() : null
 			]);
 			const linked = [
 				stuckTorrentsAlert(summary),
 				containersAlert(docker),
 				indexersAlert(finders),
-				uptimeKumaAlert(probes)
+				uptimeKumaAlert(probes),
+				...(watched ?? [])
 			].filter((a) => a !== null);
 			// Avant les mesures, qui retirent `metric` : une alerte retrouve sa tuile par elle.
 			const measured = applyMetrics(applyAlertsToServices(services, linked), {
@@ -1168,7 +1217,8 @@ function build(config, revision, providers, named) {
 		speedSource ||
 		config.speedtest ||
 		found.home ||
-		found.router
+		found.router ||
+		watchedApi.length
 	) {
 		found.alerts = async () => {
 			const [
@@ -1193,7 +1243,8 @@ function build(config, revision, providers, named) {
 				finders,
 				probes,
 				peers,
-				certificates
+				certificates,
+				watched
 			] = await Promise.all([
 				optional(ping),
 				optional(proxmox?.storage),
@@ -1216,7 +1267,8 @@ function build(config, revision, providers, named) {
 				optional(found.indexers),
 				optional(found.uptime),
 				optional(found.remote),
-				optional(found.certificates)
+				optional(found.certificates),
+				watchedApi.length ? apiAlerts() : null
 			]);
 			const down = [
 				proxmox && !node && { id: 'proxmox', name: 'Proxmox' },
@@ -1306,6 +1358,7 @@ function build(config, revision, providers, named) {
 							uptime: probes,
 							remote: peers,
 							certificates,
+							api: watched ?? [],
 							ups: power?.ups,
 							speed,
 							home: home ? { data: home, specs: entitySpecs(configWidgets(config)) } : undefined,

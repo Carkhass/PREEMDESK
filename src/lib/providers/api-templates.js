@@ -1,0 +1,121 @@
+/**
+ * Les modèles de la carte générée : pour un service répandu, le chemin de son API, son en-tête d'authentification et
+ * les champs à montrer, tout prêts. À l'ajout d'une source API, un modèle remplit l'adresse et l'en-tête ; dans la
+ * roue crantée de la carte (CHAMPS), il coche les champs. Rien d'autre à écrire : la carte reste une carte `api`.
+ * Écrits d'après la documentation de chaque service, pas encore essayés sur une vraie machine.
+ * @typedef {{ path: string, label?: string, format?: string }} TemplateField
+ * @typedef {{
+ *   id: string,
+ *   name: string,
+ *   path: string,
+ *   header?: string,
+ *   key?: string,
+ *   help: string,
+ *   card: { title: string, view: 'numbers' | 'list', list?: string, fields: TemplateField[],
+ *     alert?: { path: string, op: string, value: string | number, message?: string } }
+ * }} ApiTemplate
+ */
+
+/** @type {ApiTemplate[]} */
+export const API_TEMPLATES = [
+	{
+		id: 'gitea',
+		name: 'Gitea ou Forgejo',
+		path: '/api/v1/repos/search?limit=50&sort=updated',
+		header: 'Authorization',
+		key: 'token <jeton>',
+		help: 'Les dépôts, les derniers modifiés en tête. Un jeton (Réglages › Applications) avec la lecture des dépôts seule.',
+		card: {
+			title: 'Forge',
+			view: 'list',
+			list: 'data',
+			fields: [
+				{ path: 'full_name', label: 'Dépôt' },
+				{ path: 'open_issues_count', label: 'Tickets', format: 'number' },
+				{ path: 'stars_count', label: '★', format: 'number' },
+				{ path: 'updated_at', label: 'Modifié', format: 'date' }
+			]
+		}
+	},
+	{
+		id: 'bazarr',
+		name: 'Bazarr',
+		path: '/api/badges',
+		header: 'X-API-KEY',
+		key: '<clé>',
+		help: 'Ce qui manque encore de sous-titres, et les fournisseurs en panne. La clé : Settings › General › Security.',
+		card: {
+			title: 'Sous-titres',
+			view: 'numbers',
+			fields: [
+				{ path: 'episodes', label: 'Épisodes sans', format: 'number' },
+				{ path: 'movies', label: 'Films sans', format: 'number' },
+				{ path: 'providers', label: 'Fournisseurs en panne', format: 'number' }
+			],
+			alert: {
+				path: 'providers',
+				op: '>',
+				value: 0,
+				message: 'Bazarr : un fournisseur de sous-titres en panne'
+			}
+		}
+	},
+	{
+		id: 'healthchecks',
+		name: 'Healthchecks',
+		path: '/api/v3/checks/',
+		header: 'X-Api-Key',
+		key: '<clé en lecture seule>',
+		help: 'Chaque tâche surveillée et son état (up, down, grace, paused). Une clé d’API en lecture seule, dans les réglages du projet.',
+		card: {
+			title: 'Tâches',
+			view: 'list',
+			list: 'checks',
+			fields: [
+				{ path: 'name', label: 'Tâche' },
+				{ path: 'status', label: 'État' },
+				{ path: 'last_ping', label: 'Dernier signal', format: 'date' }
+			]
+		}
+	},
+	{
+		id: 'syncthing',
+		name: 'Syncthing',
+		path: '/rest/db/completion',
+		header: 'X-API-Key',
+		key: '<clé>',
+		help: 'L’avancement de la synchronisation, tous dossiers et appareils confondus. La clé : Actions › Configuration › Interface graphique.',
+		card: {
+			title: 'Syncthing',
+			view: 'numbers',
+			fields: [
+				{ path: 'completion', label: 'Synchronisé', format: 'percent' },
+				{ path: 'needBytes', label: 'Reste', format: 'bytes' },
+				{ path: 'needItems', label: 'Fichiers', format: 'number' }
+			]
+		}
+	}
+];
+
+/** @param {string} id */
+export const templateById = (id) => API_TEMPLATES.find((template) => template.id === id);
+
+/**
+ * L'adresse d'un modèle à partir de celle du service, saisie avec ou sans chemin : `https://git.example.org`
+ * devient `https://git.example.org/api/v1/repos/search?…`. Sans adresse lisible, `null`.
+ * @param {string} address
+ * @param {ApiTemplate} template
+ */
+export function templateUrl(address, template) {
+	try {
+		const url = new URL(address);
+		// Le service peut vivre sous un chemin (`/gitea`) : on le garde, sans le chemin d'un autre modèle.
+		const base = url.pathname.replace(/\/+$/, '');
+		const own = API_TEMPLATES.map((one) => one.path.split('?')[0].replace(/\/+$/, '')).find(
+			(path) => path && base.endsWith(path)
+		);
+		return `${url.origin}${own ? base.slice(0, -own.length) : base}${template.path}`;
+	} catch {
+		return null;
+	}
+}

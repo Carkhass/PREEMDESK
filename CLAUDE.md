@@ -110,7 +110,7 @@ docs/
 | `certificates`, titré CERTIFICATS (chaque hôte en https : expiré, bientôt (moins de 14 j : le renouvellement a échoué), non reconnu (autorité à soi), puis les autres par échéance ; émetteur, jours restants ; expiré : critique, bientôt : alerte) | sans source : adresses des tuiles et des sources (`frameOrigins`), sites de Caddy lus dans ses métriques (`caddyOrigins`, jamais son API d'administration) ; une poignée de main TLS par hôte et par heure (`certificatesOf`, `frame.server.js`), échéance et émetteur (`certificates.js`) |
 | `uptime`, titré DISPONIBILITÉ (chaque sonde d'Uptime Kuma : en panne, en attente, en maintenance, en ligne ; temps de réponse ; en panne : alerte, et sa tuile en orange) | Uptime Kuma `/metrics` avec une clé d'API en authentification basique (`monitor_status`, `monitor_response_time`, `monitor_cert_days_remaining`), groupes écartés (`uptimekuma.js`) |
 | `remote`, titré ACCÈS DISTANT (les appareils du réseau : en ligne d'abord, puis les derniers vus ; adresse ; une clé qui expire dans moins de 7 j : alerte, un appareil hors ligne n'alerte pas) | Tailscale, par son API en ligne (`/api/v2/tailnet/-/devices?fields=all`), ou Headscale (`/api/v1/node`), dans la même forme (`remote.js`) ; wg-easy pas encore (son API change avec la v15) |
-| `api`, titrée API ou `options.title` (la carte générée : les champs choisis d'une API JSON quelconque, en chiffres, une case par champ à la taille que la place permet, ou en liste, une ligne par élément d'un tableau ; formats auto, nombre, octets, %, durée, date, texte) | source `kind: api` (adresse, un en-tête d'authentification et sa valeur dans `.env`), plusieurs sous leur nom ; le serveur garde la réponse et n'envoie que les champs des cartes (`pickApi`, `api.js`) ; le choix, roue crantée › CHAMPS, lit l'arbre de la réponse derrière le mot de passe admin (`/api/settings/api-fields`) et l'écrit dans `options.view`, `list`, `fields` (`cardApi`) |
+| `api`, titrée API ou `options.title` (la carte générée : les champs choisis d'une API JSON quelconque, en chiffres, une case par champ à la taille que la place permet, ou en liste, une ligne par élément d'un tableau ; formats auto, nombre, octets, %, durée, date, texte) | source `kind: api` (adresse, un en-tête d'authentification et sa valeur dans `.env`), plusieurs sous leur nom ; le serveur garde la réponse et n'envoie que les champs des cartes (`pickApi`, `api.js`) ; le choix, roue crantée › CHAMPS, lit l'arbre de la réponse derrière le mot de passe admin (`/api/settings/api-fields`) et l'écrit dans `options.view`, `list`, `fields` (`cardApi`) ; une condition (`options.alert`, `apiFails`) la met EN DÉFAUT et lève une alerte à la gravité de la source, sur chaque source `api` (`apiAlerts`, lecture partagée par `apiReader`) ; modèles par service (`api-templates.js`), à l'ajout de la source et dans CHAMPS › MODÈLE |
 | `services` (par gestionnaire, statut + métrique courte, couleur par groupe ; à gauche, une matrice d'une case par service) | ping HTTP + API, Proxmox, Portainer ou Docker (socket, étiquettes) |
 | `traffic`, titré RESSOURCES (CPU/RAM/pression I/O de 1 h à 1 an ; une machine en grand avec sa comète, ou une ligne par machine choisie : nœud, VM, LXC, Unraid, Linux) | Proxmox `rrddata` du nœud et de chaque invité ; Unraid et Node Exporter relevés chaque minute par Preemdesk, historique dans `/data/history` (`src/lib/history`) |
 | `flow` (chemins par vue : accès, entrant, sortant, stockage, maison ; débits mesurés) | graphe commun + Caddy, Docker (Portainer), qBittorrent, Tautulli (`docs/flux.md`) |
@@ -435,7 +435,7 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   factices (noms de champs tirés de la documentation ou du code du service) : à confier à des volontaires qui les ont,
   trouvés sur Reddit (r/selfhosted, r/homelab) avant la publication. Sources : TrueNAS (25.04 et plus), Synology DSM 7,
   Emby, Transmission, Deluge, SABnzbd, NZBGet, Technitium DNS, What's Up Docker, Cup, Proxmox Backup Server, Immich, Uptime Kuma, Tailscale, Headscale, apcupsd, Nextcloud, Paperless-ngx, Miniflux,
-  FreshRSS, OPNsense, UniFi, OpenWrt, Jellyseerr (Seerr et Overseerr,
+  FreshRSS, OPNsense, UniFi, OpenWrt, les modèles de la carte générée (Gitea ou Forgejo, Bazarr, Healthchecks, Syncthing), Jellyseerr (Seerr et Overseerr,
   eux, vérifiés). À compléter à chaque nouvelle source qui n'a pas tourné sur une vraie machine.
 - **P5** — Publication : i18n (FR/EN), README avec captures (dont `docs/sondes.md` et ses alternatives) et un `docker run`
   d'une ligne, licence (AGPL-3.0, faite), image Docker publique. `CONTRIBUTING`, `SECURITY.md` avec le modèle de menace (zones, terminal),
@@ -468,9 +468,9 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
 - **Catalogue de widgets** — Fabriquer les cartes des services les plus utilisés sur les homelabs : liste et priorités dans
   `docs/catalogue.md`. Une source Prometheus ou Glances générique en couvrirait beaucoup d'un coup ; Kubernetes ensuite.
 - **Carte générée** — Faite (carte `api`) : une source `kind: api`, une carte en chiffres ou en liste, les champs cochés
-  dans l'arbre de la réponse (roue crantée › CHAMPS, mot de passe admin). Restent : des modèles tout faits par service
-  (Gitea, Bazarr…), qui remplaceraient une partie des ★ du catalogue ; un état ok ou en défaut selon une condition, pour
-  les alertes ; la carte iframe pour le reste.
+  dans l'arbre de la réponse (roue crantée › CHAMPS, mot de passe admin). Faits aussi : une condition qui la met en
+  défaut et lève une alerte (CHAMPS › ALERTE), des modèles par service (Gitea ou Forgejo, Bazarr, Healthchecks,
+  Syncthing, `api-templates.js`), à compléter au fil des demandes. Reste : la carte iframe pour le reste.
 - **Interface texte** — Un mode « terminal » pour toute la page : aucune jauge, courbe ni anneau, seulement des libellés
   et des chiffres en police mono, façon interface de terminal (TUI). Proche du mode léger et du mode e-ink, mais assumé
   comme une esthétique à part.

@@ -7,6 +7,7 @@
 	import { formValues, sourceValues } from './source-values.js';
 	import { tileNameOf } from './linked.js';
 	import { refresh, send } from './send.js';
+	import { API_TEMPLATES, templateById, templateUrl } from '#lib/providers/api-templates.js';
 
 	/**
 	 * Ajoute une API : on choisit le service dans le catalogue, on remplit sa connexion, et sa tuile
@@ -51,12 +52,16 @@
 	let message = $state('');
 	let tone = $state(/** @type {'ok' | 'bad' | ''} */ (''));
 	let busy = $state(false);
+	/** Le modèle choisi pour une source API : son chemin, son en-tête, son nom. */
+	let template = $state('');
+	const model = $derived(kind === 'api' ? templateById(template) : undefined);
 
 	// Un autre service choisi : tout repart de ses valeurs par défaut.
 	$effect(() => {
 		const chosen = source;
 		const fallback = freeName;
 		untrack(() => {
+			template = '';
 			name = fallback;
 			conn = chosen ? formValues(chosen, undefined) : {};
 			if (chosen && preset?.href && chosen.fields.some((field) => field.key === 'url')) {
@@ -74,7 +79,9 @@
 	});
 
 	$effect(() => {
-		if (!tileHrefTouched) tile.href = String(conn.url ?? '');
+		// Avec un modèle, la tuile ouvre le service, pas sa réponse JSON.
+		const url = String(conn.url ?? '');
+		if (!tileHrefTouched) tile.href = model ? url.split(model.path.split('?')[0])[0] || url : url;
 	});
 
 	/** Le groupe de Services qui ressemble à celui du catalogue (Médias → medias), sinon un groupe à son nom
@@ -96,7 +103,26 @@
 		])
 	]);
 
-	const named = $derived(Boolean(kind) && taken.includes(kind));
+	const named = $derived(Boolean(kind) && (taken.includes(kind) || Boolean(model)));
+
+	/** Un modèle choisi : la source prend son nom, son en-tête, et son chemin au bout de l'adresse. @param {string} id */
+	function applyTemplate(id) {
+		template = id;
+		const chosen = templateById(id);
+		if (!chosen) return;
+		let free = chosen.id;
+		for (let n = 2; taken.includes(free); n += 1) free = `${chosen.id}-${n}`;
+		name = free;
+		conn.header = chosen.header ?? '';
+		conn.url = templateUrl(String(conn.url ?? ''), chosen) ?? conn.url;
+		tile.name = chosen.name;
+	}
+	/** L'adresse saisie après le modèle reçoit son chemin, à l'essai comme à l'enregistrement. */
+	function withTemplatePath() {
+		if (model && conn.url && !String(conn.url).includes(model.path.split('?')[0])) {
+			conn.url = templateUrl(String(conn.url), model) ?? conn.url;
+		}
+	}
 
 	/** @param {{ ok: boolean, message?: string, errors?: { field: string, message: string }[] }} result */
 	function showFailure(result) {
@@ -112,6 +138,7 @@
 
 	async function test() {
 		if (!source) return;
+		withTemplatePath();
 		busy = true;
 		errors = {};
 		message = 'Essai en cours…';
@@ -147,6 +174,7 @@
 	async function save(event) {
 		event.preventDefault();
 		if (!source) return;
+		withTemplatePath();
 		errors = {};
 		message = '';
 		if (!SOURCE_NAME.test(name)) errors.name = 'minuscules, chiffres et tirets';
@@ -206,6 +234,26 @@
 
 	{#if source}
 		<p class="help">{source.help}</p>
+		{#if kind === 'api'}
+			<label class="field">
+				<span class="label">Modèle</span>
+				<select
+					class="input font-mono"
+					value={template}
+					onchange={(event) => applyTemplate(event.currentTarget.value)}
+				>
+					<option value="">aucun : une API JSON quelconque</option>
+					{#each API_TEMPLATES as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
+				</select>
+				{#if model}
+					<span class="hint"
+						>{model.help} Adresse : celle du service, suivie de {model.path}.{model.key
+							? ` Valeur de l'en-tête : ${model.key}.`
+							: ''} La carte API prend ses champs dans sa roue crantée, CHAMPS › MODÈLE.</span
+					>
+				{/if}
+			</label>
+		{/if}
 		{#if named}
 			<label class="field">
 				<span class="label">Nom de la source *</span>

@@ -26,6 +26,8 @@ export const API_FORMATS = /** @type {const} */ ([
 	'text'
 ]);
 export const API_VIEWS = /** @type {const} */ (['numbers', 'list']);
+/** Les comparaisons d'une condition d'alerte. */
+export const API_OPS = /** @type {const} */ (['>', '>=', '<', '<=', '=', '!=']);
 
 /**
  * La valeur au bout d'un chemin, ou `undefined`.
@@ -93,8 +95,60 @@ export function apiTree(data) {
 
 /**
  * @typedef {{ path: string, label?: string, format?: string }} ApiField
- * @typedef {{ view?: string, list?: string, fields?: ApiField[] }} ApiOptions
+ * @typedef {{ path: string, op: string, value: string | number | boolean, message?: string }} ApiCondition
+ * @typedef {{ title?: string, view?: string, list?: string, fields?: ApiField[], alert?: ApiCondition }} ApiOptions
  */
+
+/**
+ * Une condition d'alerte est-elle remplie ? `>`, `<`… comparent des nombres ; `=` et `!=` comparent le texte
+ * (`true`, `ok`, `3`). `null` quand on ne peut pas juger : champ absent, condition mal écrite, valeur non
+ * numérique pour `>` : une réponse qui change de forme ne déclenche rien.
+ * @param {unknown} data La réponse entière.
+ * @param {ApiCondition | undefined} alert
+ * @returns {boolean | null}
+ */
+export function apiFails(data, alert) {
+	if (!alert || typeof alert.path !== 'string' || !API_PATH.test(alert.path)) return null;
+	if (!(/** @type {readonly string[]} */ (API_OPS).includes(alert.op))) return null;
+	const value = plain(valueAt(data, alert.path));
+	if (value === undefined || value === null) return null;
+	if (alert.op === '=') return String(value) === String(alert.value);
+	if (alert.op === '!=') return String(value) !== String(alert.value);
+	const n = Number(value);
+	const limit = Number(alert.value);
+	if (typeof value === 'boolean' || !Number.isFinite(n) || !Number.isFinite(limit)) return null;
+	return alert.op === '>'
+		? n > limit
+		: alert.op === '>='
+			? n >= limit
+			: alert.op === '<'
+				? n < limit
+				: n <= limit;
+}
+
+/**
+ * L'alerte d'une carte dont la condition est remplie, `null` sinon. Son titre : le message de la carte, sinon
+ * le champ et sa valeur ; elle se range sous la source, comme les autres, et marque sa tuile.
+ * @param {unknown} data
+ * @param {ApiOptions} card
+ * @param {string} source
+ */
+export function apiAlert(data, card, source) {
+	const alert = card?.alert;
+	if (!alert || apiFails(data, alert) !== true) return null;
+	const field = card.fields?.find((one) => one.path === alert.path);
+	const label = field?.label || alert.path.split('.').pop();
+	const shown = formatApi(plain(valueAt(data, alert.path)), field?.format);
+	const title = typeof card.title === 'string' && card.title.trim() ? card.title.trim() : source;
+	const message = typeof alert.message === 'string' ? alert.message.trim().slice(0, 120) : '';
+	return {
+		id: `api:${source}:${alert.path}`,
+		title: message || `${title} : ${label} ${shown}`,
+		meta: `${alert.path} ${alert.op} ${alert.value}`,
+		service: source,
+		short: `${label} ${shown}`
+	};
+}
 
 /**
  * Ce que les cartes ont choisi, réunies : les valeurs des chiffres, et les lignes des listes, chaque ligne réduite
@@ -107,7 +161,10 @@ export function pickApi(data, cards) {
 	const values = {};
 	/** @type {Record<string, { total: number, rows: Record<string, unknown>[] }>} */
 	const lists = {};
+	/** Les champs dont la condition d'alerte est remplie : la carte les montre en rouge. @type {string[]} */
+	const failing = [];
 	for (const card of cards) {
+		if (card?.alert && apiFails(data, card.alert) === true) failing.push(card.alert.path);
 		const fields = Array.isArray(card?.fields) ? card.fields : [];
 		if (card?.view === 'list') {
 			const path = String(card.list ?? '');
@@ -126,7 +183,7 @@ export function pickApi(data, cards) {
 		}
 		for (const field of fields) values[field.path] = plain(valueAt(data, field.path));
 	}
-	return { values, lists };
+	return { values, lists, failing };
 }
 
 /**

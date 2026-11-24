@@ -169,6 +169,7 @@ export function applyAlertsToServices(services, alerts) {
  *   uptime?: any,
  *   remote?: any,
  *   certificates?: any,
+ *   api?: any[],
  *   ups?: any[],
  *   speed?: any,
  *   home?: { data: any, specs: any[] },
@@ -192,6 +193,7 @@ export function buildAlerts(
 		uptime,
 		remote,
 		certificates,
+		api,
 		ups,
 		speed,
 		home,
@@ -265,6 +267,15 @@ export function buildAlerts(
 		});
 	}
 	alerts.push(...remoteAlerts(remote), ...certificateAlerts(certificates));
+	// Les conditions des cartes API : déjà jugées, avec la gravité de leur source.
+	for (const alert of api ?? []) {
+		alerts.push({
+			...alert,
+			warn: alert.severity !== 'critical',
+			href: tileOf(services, alert.service)?.href,
+			flappy: true
+		});
+	}
 
 	const stuck = stuckTorrentsAlert(torrents);
 	const docker = containersAlert(containers);

@@ -15,7 +15,7 @@ import { UPTIME_DAYS, parseWhen } from '#lib/history/uptime.js';
 import { MACHINE_ID, MAX_MACHINES } from '#lib/widgets/traffic/machines.js';
 import { INTERFACE_ID, MAX_INTERFACES } from '#lib/widgets/speed/interfaces.js';
 import { ENTITY_ID, MAX_ENTITIES } from '#lib/providers/homeassistant.js';
-import { API_FORMATS, API_PATH, API_VIEWS } from '#lib/providers/api.js';
+import { API_FORMATS, API_OPS, API_PATH, API_VIEWS } from '#lib/providers/api.js';
 import { CAMERA_EVERY } from '#lib/providers/frigate.js';
 import { OUTSIDE_EXTRAS, parseRange } from '#lib/zones.js';
 
@@ -841,6 +841,8 @@ export const EditsSchema = v.object({
 			layout: v.picklist(['desktop', 'wide']),
 			index: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(40)),
 			view: v.picklist(API_VIEWS),
+			// Le titre d'un modèle, posé seulement si la carte n'en a pas.
+			title: v.optional(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(40))),
 			list: v.optional(v.pipe(v.string(), v.regex(API_PATH))),
 			fields: v.pipe(
 				v.array(
@@ -855,6 +857,19 @@ export const EditsSchema = v.object({
 					(list) => new Set(list.map((field) => field.path)).size === list.length,
 					'Un champ en double'
 				)
+			),
+			// La condition qui met la carte en défaut et lève une alerte : un champ de la réponse, une comparaison.
+			alert: v.optional(
+				v.strictObject({
+					path: v.pipe(v.string(), v.regex(API_PATH)),
+					op: v.picklist(API_OPS),
+					value: v.union([
+						v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(100)),
+						v.number(),
+						v.boolean()
+					]),
+					message: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(120)))
+				})
 			),
 			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
 		})

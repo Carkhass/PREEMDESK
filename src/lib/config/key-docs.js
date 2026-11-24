@@ -277,6 +277,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		'Carte API en liste : le chemin du tableau de la réponse (data.items) ; ses champs sont lus dans chaque élément.',
 	'layout.widgets.*.options.fields':
 		'Carte API : les champs montrés, { path, label, format } ; path : des clés séparées par des points (data.total, items.0.name) ; format : auto, number, bytes, percent, duration (secondes), date, text. 24 au plus. Choisis depuis la roue crantée, CHAMPS.',
+	'layout.widgets.*.options.alert':
+		"Carte API : la condition qui la met en défaut et lève une alerte, { path, op, value, message } ; path : un champ de la réponse depuis la racine ; op : >, >=, <, <= (nombres), = ou != (texte : ok, true, 3) ; message : le titre de l'alerte (sinon le champ et sa valeur). Gravité : celle de la source. Un champ absent ne déclenche rien. Se règle depuis la roue crantée, CHAMPS › ALERTE.",
 	'layout.widgets.*.options.hide':
 		'Les blocs que la carte masque, choisis dans sa roue crantée (AFFICHER). Hyperviseur : spec, metrics (températures, swap, disques), foot (réseau et charge) ; Onduleur : model, battery, readout (conso, tensions, température), trend (courbe) ; BOX : rates, devices, wifi, box ; Météo : details (ressenti, vent, humidité, pluie), hours, days ; Débit : test, meta (gigue et pertes), curves ; Lecture : recent, upcoming (sans lecture en cours) ; Téléchargements : active, stalled, done ; Réseau : checks, stats ; Invités : gauges (CPU et RAM) ; Maison : summary, curves ; Stockage : volumes, disks (disques), model, temp, wear (usure des SSD). Absente : tout se voit. Les alertes de la carte restent affichées.',
 	'layout.widgets.*.options.range':

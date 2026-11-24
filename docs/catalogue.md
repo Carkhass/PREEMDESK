@@ -62,7 +62,7 @@ Priorités : **★★★** présent dans la plupart des homelabs, **★★** cou
 | Demandes | fait (`requests`) : en attente en tête, puis les récentes, chacune ouvre sa fiche | Seerr, Overseerr, Jellyseerr | ★★★ |
 | Photos | fait, dans `counters` : photos, vidéos, place | Immich | ★★ |
 | Indexeurs | fait (`indexers`) : état de chaque indexeur, requêtes, envois, réponse ; alerte | Prowlarr | ★★ |
-| Sous-titres | manquants | Bazarr | ★ |
+| Sous-titres | fait par un modèle de la carte générée (`/api/badges`) : épisodes et films sans sous-titres, fournisseurs en panne (alerte) | Bazarr | ★ |
 | Musique et livres | écoute ou lecture en cours | Navidrome, Kavita, Komga | ★ |
 
 ### Maison
@@ -78,7 +78,7 @@ Priorités : **★★★** présent dans la plupart des homelabs, **★★** cou
 |---|---|---|---|
 | Nextcloud | fait, dans `counters` : fichiers, actifs du jour, place libre | Nextcloud | ★★ |
 | Paperless | fait, dans `counters` : documents, à trier | Paperless-ngx | ★★ |
-| Forge Git | dépôts, activité, actions en échec | Gitea, Forgejo | ★ |
+| Forge Git | dépôts faits par un modèle de la carte générée (`/api/v1/repos/search`) ; restent l'activité et les actions en échec | Gitea, Forgejo | ★ |
 
 ### Génériques
 
@@ -87,7 +87,7 @@ Priorités : **★★★** présent dans la plupart des homelabs, **★★** cou
 | Météo | conditions et prévisions | Open-Meteo (sans clé) | ★★★ |
 | Liens | favoris par groupe, pour ce qui n'a pas d'API | config | ★★ |
 | Flux RSS | fait, dans `ticker` : flux bruts (`feeds:`), non-lus de Miniflux ou FreshRSS | Miniflux, FreshRSS, flux brut | ★★ |
-| Carte générée | fait (`api`) : n'importe quelle API JSON, en chiffres ou en liste, champs cochés dans l'arbre de la réponse (roue crantée › CHAMPS) ; restent les modèles par service et un état pour les alertes | source `kind: api` | ★ |
+| Carte générée | fait (`api`) : n'importe quelle API JSON, en chiffres ou en liste, champs cochés dans l'arbre de la réponse (roue crantée › CHAMPS) ; condition d'alerte (CHAMPS › ALERTE) ; modèles Gitea ou Forgejo, Bazarr, Healthchecks, Syncthing ; reste la carte iframe | source `kind: api` | ★ |
 
 ## Ordre proposé
 

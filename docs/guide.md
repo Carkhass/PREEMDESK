@@ -217,6 +217,10 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Carte générée :** pour un service sans carte, une source `kind: api` (son adresse JSON, son en-tête d'authentification)
   et une carte API. Sa roue crantée, CHAMPS, montre l'arbre de la réponse (mot de passe admin) : on coche les champs,
   on les renomme, on choisit leur format, en chiffres ou en liste d'un tableau. Seuls ces champs partent au navigateur.
+  ALERTE, dans la même fenêtre : un champ, une comparaison, une valeur (`providers > 0`) ; remplie, la carte passe
+  EN DÉFAUT, le champ en orange, une alerte part à la gravité de la source et marque sa tuile. Des modèles (Gitea ou
+  Forgejo, Bazarr, Healthchecks, Syncthing) : à l'ajout de la source, ils remplissent l'adresse et l'en-tête ; dans
+  CHAMPS › MODÈLE, ils cochent les champs et l'alerte.
 - **Routeur :** sans Freebox, la carte BOX lit OPNsense, UniFi (console UniFi OS) ou OpenWrt : la ligne, son débit, les
   appareils, le Wi-Fi ; une coupure lève une alerte critique. Le débit s'affiche au deuxième relevé (UniFi : tout de suite).
 - **Nextcloud et Paperless :** leurs cases dans les compteurs (fichiers, actifs du jour, place libre ; documents et ceux

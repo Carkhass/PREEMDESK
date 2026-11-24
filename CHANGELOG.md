@@ -5,6 +5,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Carte générée : une condition la met en défaut et lève une alerte (CHAMPS › ALERTE) ; modèles Gitea ou Forgejo,
+  Bazarr, Healthchecks et Syncthing, à l'ajout de la source et dans CHAMPS › MODÈLE.
 - Historique de disponibilité : échelle de temps, durée d'une barre, et au survol l'heure et l'état de chaque
   barre (sur TOUT, ce qui était en panne) ; les taux ne collent plus au journal, rien n'est coupé.
 - Passe sur les cartes : le mode édition mesure juste l'Onduleur et la BOX rétrécis, les Caméras ne défilent plus ;

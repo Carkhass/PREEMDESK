@@ -1,5 +1,6 @@
 <script>
-	import { API_FORMATS } from '#lib/providers/api.js';
+	import { API_TEMPLATES, templateById } from '#lib/providers/api-templates.js';
+	import { API_FORMATS, API_OPS } from '#lib/providers/api.js';
 
 	/**
 	 * Le choix des champs d'une carte API : l'arbre de la réponse, lu derrière le mot de passe admin, une case par
@@ -7,7 +8,12 @@
 	 * ses éléments.
 	 * @type {{
 	 *   source: string,
-	 *   options: { view?: string, list?: string, fields?: { path: string, label?: string, format?: string }[] },
+	 *   options: {
+	 *     view?: string,
+	 *     list?: string,
+	 *     fields?: { path: string, label?: string, format?: string }[],
+	 *     alert?: { path: string, op: string, value: string | number | boolean, message?: string }
+	 *   },
 	 *   onfields: (choice: Record<string, unknown>) => Promise<string>
 	 * }}
 	 */
@@ -37,6 +43,10 @@
 	let list = $state('');
 	/** @type {Map<string, { label: string, format: string }>} */
 	let chosen = $state(new Map());
+	/** La condition d'alerte : un champ (vide, pas d'alerte), une comparaison, une valeur, un message. */
+	let alert = $state({ path: '', op: '>', value: '', message: '' });
+	/** Le titre du modèle appliqué : écrit seulement si la carte n'a pas le sien. */
+	let title = $state('');
 
 	export async function open() {
 		view = options.view === 'list' ? 'list' : 'numbers';
@@ -47,6 +57,13 @@
 				{ label: field.label ?? '', format: field.format ?? 'auto' }
 			])
 		);
+		alert = {
+			path: options.alert?.path ?? '',
+			op: options.alert?.op ?? '>',
+			value: options.alert ? String(options.alert.value) : '',
+			message: options.alert?.message ?? ''
+		};
+		title = '';
 		filter = '';
 		message = '';
 		dialog?.showModal();
@@ -103,6 +120,14 @@
 			.filter((node) => !needle || node.path.toLowerCase().includes(needle));
 	});
 
+	/** Ce qu'une condition peut surveiller : toute valeur de la réponse, hors des éléments d'un tableau. */
+	const watchable = $derived(
+		(tree ?? []).filter(
+			(node) =>
+				node.type !== 'object' && node.type !== 'array' && !/(^|\.)\d+(\.|$)/.test(node.path)
+		)
+	);
+
 	/** @param {string} path @param {boolean} on */
 	function pick(path, on) {
 		const next = new Map(chosen);
@@ -117,6 +142,32 @@
 		if (field) next.set(path, { ...field, [key]: value });
 		chosen = next;
 	}
+	/**
+	 * Un modèle coche les champs d'un service connu, sa vue et son alerte ; on peut ensuite les retoucher.
+	 * @param {string} id
+	 */
+	function applyTemplate(id) {
+		const card = templateById(id)?.card;
+		if (!card) return;
+		view = card.view;
+		title = card.title;
+		list = card.list ?? '';
+		chosen = new Map(
+			card.fields.map((field) => [
+				field.path,
+				{ label: field.label ?? '', format: field.format ?? 'auto' }
+			])
+		);
+		alert = card.alert
+			? {
+					path: card.alert.path,
+					op: card.alert.op,
+					value: String(card.alert.value),
+					message: card.alert.message ?? ''
+				}
+			: { path: '', op: '>', value: '', message: '' };
+	}
+
 	/** @param {string} value */
 	function choose(value) {
 		view = value;
@@ -130,7 +181,24 @@
 			...(field.label.trim() ? { label: field.label.trim() } : {}),
 			format: field.format
 		}));
-		const problem = await onfields({ view, ...(view === 'list' && list ? { list } : {}), fields });
+		const value = alert.value.trim();
+		const condition =
+			alert.path && value
+				? {
+						path: alert.path,
+						op: alert.op,
+						// Un nombre reste un nombre dans le YAML ; le reste, du texte (`ok`, `true`).
+						value: /^-?\d+(\.\d+)?$/.test(value) ? Number(value) : value,
+						...(alert.message.trim() ? { message: alert.message.trim() } : {})
+					}
+				: undefined;
+		const problem = await onfields({
+			view,
+			...(title ? { title } : {}),
+			...(view === 'list' && list ? { list } : {}),
+			fields,
+			...(condition ? { alert: condition } : {})
+		});
 		busy = false;
 		if (problem) message = problem;
 		else dialog?.close();
@@ -161,6 +229,17 @@
 		<p class="bad font-mono">{message}</p>
 	{:else if tree}
 		<div class="controls">
+			<label class="field">
+				<span>Modèle</span>
+				<select
+					class="font-mono"
+					value=""
+					onchange={(e) => (applyTemplate(e.currentTarget.value), (e.currentTarget.value = ''))}
+				>
+					<option value="">appliquer…</option>
+					{#each API_TEMPLATES as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
+				</select>
+			</label>
 			<fieldset class="views">
 				<legend class="sr-only">Forme de la carte</legend>
 				<label
@@ -240,6 +319,37 @@
 				</li>
 			{/each}
 		</ul>
+	{/if}
+
+	{#if tree && phase === 'idle'}
+		<fieldset class="alert">
+			<legend class="cw-label">ALERTE</legend>
+			<label class="field">
+				<span>Champ surveillé</span>
+				<select class="font-mono" bind:value={alert.path}>
+					<option value="">aucun</option>
+					{#each watchable as node (node.path)}
+						<option value={node.path}>{node.path} ({node.sample})</option>
+					{/each}
+				</select>
+			</label>
+			{#if alert.path}
+				<label class="field">
+					<span>Alerte si</span>
+					<select class="font-mono" bind:value={alert.op}>
+						{#each API_OPS as op (op)}<option value={op}>{op}</option>{/each}
+					</select>
+				</label>
+				<label class="field">
+					<span>Valeur</span>
+					<input class="font-mono" bind:value={alert.value} maxlength="100" placeholder="0" />
+				</label>
+				<label class="field grow">
+					<span>Message (facultatif)</span>
+					<input bind:value={alert.message} maxlength="120" placeholder="Le titre de l’alerte" />
+				</label>
+			{/if}
+		</fieldset>
 	{/if}
 
 	<div class="foot flex items-center justify-between gap-3">
@@ -350,6 +460,29 @@
 		max-width: 40%;
 		overflow-wrap: anywhere;
 		text-align: right;
+	}
+	.alert {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: end;
+		gap: 0.75rem;
+		margin: 0;
+		padding: 0.5rem 0 0;
+		border: none;
+		border-top: 1px solid var(--color-line);
+	}
+	.alert legend {
+		padding: 0;
+		font-size: 0.7rem;
+	}
+	.alert .field {
+		min-width: 0;
+	}
+	.alert select {
+		max-width: 100%;
+	}
+	.alert .grow {
+		flex: 1 1 12rem;
 	}
 	.unlock {
 		display: grid;
