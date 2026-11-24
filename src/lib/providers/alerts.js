@@ -288,7 +288,7 @@ export function buildAlerts(
 	}
 
 	// Coupure de courant, batterie faible : toujours critique. Batterie à remplacer : selon la source.
-	alerts.push(...upsAlerts(ups, severityOf('nut', providers)));
+	alerts.push(...upsAlerts(ups, severityOf(providers?.nut ? 'nut' : 'apcupsd', providers)));
 	alerts.push(...speedAlerts(speed));
 	if (home) alerts.push(...homeAlerts(home.data, home.specs));
 	alerts.push(...routerAlerts(router, 'Freebox'));

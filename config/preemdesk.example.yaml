@@ -126,6 +126,9 @@ providers:
   # lidarr: { url: http://192.168.1.20:8686, key: "${LIDARR_KEY}" }
   overseerr: { url: http://192.168.1.20:5055, key: "${OVERSEERR_KEY}" }
   audiobookshelf: { url: http://192.168.1.20:13378, key: "${AUDIOBOOKSHELF_KEY}" }
+  # Nextcloud (compteurs) : le jeton de serverinfo (occ config:app:set serverinfo token --value …), ou login: admin!motdepasse-d-application.
+  # nextcloud: { url: https://cloud.example.org, key: "${NEXTCLOUD_TOKEN}" }
+  # paperless: { url: http://192.0.2.10:8000, key: "${PAPERLESS_KEY}" }  # jeton d'un utilisateur
   # Immich (case photos des compteurs) : clé d'un administrateur, permission server.statistics seule.
   # immich: { url: http://192.0.2.10:2283, key: "${IMMICH_KEY}" }
   # Prowlarr (carte Indexeurs) : un indexeur en échec lève une alerte.
@@ -171,6 +174,8 @@ providers:
   # Onduleur par NUT (Synology, QNAP, TrueNAS, OPNsense, paquet nut de Debian ou Proxmox) : hôte ou hôte:port,
   # 3493 par défaut, sans identifiant. `ups` : son nom (upsc -l) ; absent, tous ceux du serveur. Voir docs/sondes.md.
   # nut: { host: 192.168.1.10, ups: eaton }
+  # Ou un onduleur APC par apcupsd (Unraid, paquet apcupsd) : son serveur réseau, port 3551, NISIP 0.0.0.0.
+  # apcupsd: { host: 192.0.2.10 }
   # La conso de chaque onduleur est gardée dans /data/history, jusqu'à un an ; sur la carte, options: { range: 168 }
   # (heures : 1, 6, 24, 168, 720, 8760) choisit la durée de sa courbe, que son menu « 1 H ▾ » écrit aussi.
   # Débit lu dans un outil de test déjà installé (carte DÉBIT), si `speedtest:` n'est pas là : Speedtest Tracker par
@@ -230,6 +235,9 @@ providers:
 #   - { name: KORBEN, url: https://korben.info/feed }
 #   - { name: SELFH.ST, url: https://selfh.st/rss/ }
 #   - { name: CHOOM, file: choom.txt, every: 5 }
+# Un lecteur de flux ajoute ses non-lus au bandeau, sous providers: :
+#   miniflux: { url: http://192.0.2.10:8080, key: "${MINIFLUX_KEY}" }
+#   freshrss: { url: https://rss.example.org, login: "${FRESHRSS_LOGIN}" }  # mot de passe d'API
 
 # Liens : des favoris rangés par groupe, sans statut ni ping (carte LIENS ; options.groups pour n'en montrer que
 # certains). abbr : 3 lettres au plus à la place des initiales. La recherche de l'en-tête les trouve, Entrée ouvre.
@@ -271,6 +279,7 @@ providers:
 # `metric` ajoute une mesure à la carte d'un service : radarr.wanted, radarr.movies, sonarr.wanted,
 # sonarr.series, lidarr.albums, lidarr.wanted, overseerr.pending, overseerr.total, audiobookshelf.books, qbittorrent.torrents,
 # immich.photos, immich.videos, immich.usage, prowlarr.indexers, uptimekuma.up, tailscale.online, headscale.online,
+# nextcloud.files, nextcloud.active, nextcloud.users, paperless.documents, paperless.inbox, miniflux.unread, freshrss.unread,
 # plex.streams, portainer.containers, docker.containers, frigate.cameras, proxmox.guests, adguard.queries, adguard.blocked,
 # pihole.queries, pihole.blocked, dns.queries, dns.blocked (AdGuard et Pi-hole additionnés), cloudflare.routes
 # Elle relie aussi la tuile à sa source : une tuile tombée réunit les alertes de sa source en une ligne, et une

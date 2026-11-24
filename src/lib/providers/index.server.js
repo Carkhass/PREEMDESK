@@ -72,6 +72,7 @@ import { createPbs } from './backups.js';
 import { createProwlarr, indexersAlert } from './prowlarr.js';
 import { createUptimeKuma, uptimeKumaAlert } from './uptimekuma.js';
 import { createRemote } from './remote.js';
+import { createReader } from './reader.js';
 import { caddyOrigins, mapCertificates } from './certificates.js';
 import { certificatesOf } from '#lib/frame.server.js';
 import { frameOrigins } from '#lib/frame.js';
@@ -84,6 +85,7 @@ import { firstOptions } from '#lib/widgets/layout.js';
 import { createQbittorrent } from './qbittorrent.js';
 import { createDownloader } from './downloaders.js';
 import { createNut } from './nut.server.js';
+import { readApcupsd } from './apcupsd.server.js';
 import { createWeather } from './weather.js';
 import {
 	createHomeAssistant,
@@ -389,7 +391,7 @@ function historyTargets() {
 	}));
 	// Chaque onduleur, page fermée aussi : sa lecture tient elle-même son historique, rien à ajouter ici.
 	const upses = sources()
-		.instances.filter((item) => item.kind === 'nut')
+		.instances.filter((item) => item.kind === 'nut' || item.kind === 'apcupsd')
 		.map(({ name }) => ({
 			id: `nut-${name}`,
 			sample: async () => {
@@ -871,8 +873,17 @@ function build(config, revision, providers, named) {
 		found.remote = withSource(remote, providers[remoteKind].sourceName ?? remoteKind);
 	}
 	// Un onduleur par NUT : son état sert aussi aux alertes et au relevé de fond.
-	const nut = providers.nut ? shared(createNut(providers.nut), 5000) : undefined;
-	if (nut) found.ups = withSource(nut, providers.nut.sourceName ?? 'nut');
+	// Un lecteur de flux : ses non-lus rejoignent le bandeau.
+	const readerKind = providers.miniflux ? 'miniflux' : providers.freshrss ? 'freshrss' : undefined;
+	const reader = readerKind
+		? shared(createReader(readerKind, providers[readerKind], json, request), 5 * 60000)
+		: undefined;
+	// Un onduleur par NUT, sinon par apcupsd, traduit dans la même forme.
+	const upsKind = providers.nut ? 'nut' : providers.apcupsd ? 'apcupsd' : undefined;
+	const nut = upsKind
+		? shared(createNut(providers[upsKind], upsKind === 'apcupsd' ? readApcupsd : undefined), 5000)
+		: undefined;
+	if (nut && upsKind) found.ups = withSource(nut, providers[upsKind].sourceName ?? upsKind);
 	// La météo, par Open-Meteo : sans clé, une ville ou des coordonnées.
 	if (providers.weather) {
 		found.weather = withSource(
@@ -993,20 +1004,33 @@ function build(config, revision, providers, named) {
 	if (ping) {
 		found.services = async () => {
 			const { services } = await ping();
-			const [summary, docker, totals, net, plex, cams, guests, addresses, finders, probes, peers] =
-				await Promise.all([
-					optional(torrents),
-					optional(containers),
-					optional(counters),
-					optional(network),
-					optional(media.hasPlex ? found['plex-now'] : undefined),
-					optional(frigate ? () => frigate.cameras() : undefined),
-					optional(proxmox?.guests),
-					optional(proxmox?.addresses),
-					optional(found.indexers),
-					optional(found.uptime),
-					optional(found.remote)
-				]);
+			const [
+				summary,
+				docker,
+				totals,
+				net,
+				plex,
+				cams,
+				guests,
+				addresses,
+				finders,
+				probes,
+				peers,
+				unread
+			] = await Promise.all([
+				optional(torrents),
+				optional(containers),
+				optional(counters),
+				optional(network),
+				optional(media.hasPlex ? found['plex-now'] : undefined),
+				optional(frigate ? () => frigate.cameras() : undefined),
+				optional(proxmox?.guests),
+				optional(proxmox?.addresses),
+				optional(found.indexers),
+				optional(found.uptime),
+				optional(found.remote),
+				optional(reader)
+			]);
 			const linked = [
 				stuckTorrentsAlert(summary),
 				containersAlert(docker),
@@ -1029,7 +1053,9 @@ function build(config, revision, providers, named) {
 					? `${finders.enabled - finders.failing}/${finders.enabled} indexeurs`
 					: null,
 				'uptimekuma.up': probes ? `${probes.up}/${probes.total} en ligne` : null,
-				[`${remoteKind}.online`]: peers ? `${peers.online}/${peers.total} en ligne` : null
+				[`${remoteKind}.online`]: peers ? `${peers.online}/${peers.total} en ligne` : null,
+				[`${readerKind}.unread`]:
+					unread?.unread != null ? `${unread.unread.toLocaleString('fr-FR')} non lus` : null
 			});
 			return groupByManager({
 				services: measured,
@@ -1186,7 +1212,12 @@ function build(config, revision, providers, named) {
 								? { id: 'jellyfin', name: 'Jellyfin' }
 								: { id: 'emby', name: 'Emby' }),
 				frigate && !detections && { id: 'frigate', name: 'Frigate' },
-				nut && !power && { id: 'nut', name: 'Onduleur (NUT)' },
+				nut &&
+					!power &&
+					upsKind && {
+						id: upsKind,
+						name: upsKind === 'nut' ? 'Onduleur (NUT)' : 'Onduleur (apcupsd)'
+					},
 				found.home && !home && { id: 'homeassistant', name: 'Home Assistant' },
 				found.router && !router && { id: 'freebox', name: 'Freebox' }
 			].filter((source) => source !== null && source !== false && source !== undefined);
@@ -1272,11 +1303,12 @@ function build(config, revision, providers, named) {
 	const feeds = /** @type {any[]} */ (config.feeds ?? []);
 	const webFeeds = feeds.filter((feed) => 'url' in feed);
 	const fileFeeds = feeds.filter((feed) => 'file' in feed);
-	if (webFeeds.length || fileFeeds.length) {
+	if (webFeeds.length || fileFeeds.length || reader) {
 		const feedItems = webFeeds.length ? createFeeds(webFeeds, request) : null;
 		const homelab = found.ticker;
 		found.ticker = async () => {
-			const items = feedItems ? await feedItems() : [];
+			const [own, unread] = await Promise.all([feedItems ? feedItems() : [], optional(reader)]);
+			const items = [...own, ...(unread?.items ?? [])];
 			const base = items.length ? { items } : homelab ? await homelab() : { items: [] };
 			// Pendant une alerte critique, pas de blague : une phrase sur l'onduleur « chargé à 100 % » mentirait.
 			if (await criticalAlert()) return { ...base, phrases: [] };

@@ -1,4 +1,5 @@
 import { openAddress } from '#lib/config/instances.js';
+import { nextcloudHeaders } from '#lib/sources/nextcloud.js';
 import { dayKey, episodeTitle, formatBytes } from '#lib/format.js';
 import { createJellyfin } from './jellyfin.js';
 import { createPlex } from './plex.js';
@@ -30,7 +31,7 @@ const WEEKDAYS = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'];
 const count = (value) => (typeof value === 'number' ? value.toLocaleString('fr-FR') : '—');
 
 /**
- * @param {{ movies?: any[], moviesWanted?: number, series?: any[], seriesWanted?: number, artists?: any[], albumsWanted?: number, books?: number, requests?: any, photos?: any }} data
+ * @param {{ movies?: any[], moviesWanted?: number, series?: any[], seriesWanted?: number, artists?: any[], albumsWanted?: number, books?: number, requests?: any, photos?: any, cloud?: any, papers?: any }} data
  *   Une source absente ou en panne reste `undefined` : sa case disparaît ou affiche « — ».
  */
 export function mapCounters(data) {
@@ -76,6 +77,23 @@ export function mapCounters(data) {
 			color: 'var(--sec)'
 		});
 	}
+	if ('cloud' in data) {
+		const info = data.cloud?.ocs?.data;
+		items.push({
+			label: 'fichiers',
+			value: count(info?.nextcloud?.storage?.num_files),
+			sub: `nextcloud · ${count(info?.activeUsers?.last24hours)} actifs · ${formatBytes(info?.nextcloud?.system?.freespace)} libres`,
+			color: 'var(--sec)'
+		});
+	}
+	if ('papers' in data) {
+		items.push({
+			label: 'documents',
+			value: count(data.papers?.documents_total),
+			sub: `paperless · ${count(data.papers?.documents_inbox)} à trier`,
+			color: 'var(--sec)'
+		});
+	}
 	if ('requests' in data) {
 		items.push({
 			label: 'requêtes',
@@ -100,6 +118,11 @@ export function mapCounters(data) {
 			'audiobookshelf.books': measure(data.books, 'livres'),
 			'immich.photos': measure(data.photos?.photos, 'photos'),
 			'immich.videos': measure(data.photos?.videos, 'vidéos'),
+			'nextcloud.files': measure(data.cloud?.ocs?.data?.nextcloud?.storage?.num_files, 'fichiers'),
+			'nextcloud.active': measure(data.cloud?.ocs?.data?.activeUsers?.last24hours, 'actifs'),
+			'nextcloud.users': measure(data.cloud?.ocs?.data?.nextcloud?.storage?.num_users, 'comptes'),
+			'paperless.documents': measure(data.papers?.documents_total, 'documents'),
+			'paperless.inbox': measure(data.papers?.documents_inbox, 'à trier'),
 			'immich.usage': typeof data.photos?.usage === 'number' ? formatBytes(data.photos.usage) : null
 		}
 	};
@@ -352,7 +375,17 @@ function startOfDay(date) {
  * @param {typeof import('./http.server.js').request} request
  */
 export function createMedia(providers, json, request) {
-	const { sonarr, radarr, lidarr, audiobookshelf: abs, overseerr, tautulli, immich } = providers;
+	const {
+		sonarr,
+		radarr,
+		lidarr,
+		audiobookshelf: abs,
+		overseerr,
+		tautulli,
+		immich,
+		nextcloud,
+		paperless
+	} = providers;
 	const jellyfin = providers.jellyfin
 		? createJellyfin(providers.jellyfin.sourceName ?? 'jellyfin', providers.jellyfin, json, request)
 		: null;
@@ -465,7 +498,9 @@ export function createMedia(providers, json, request) {
 	}
 
 	return {
-		hasCounters: Boolean(sonarr || radarr || lidarr || abs || overseerr || immich),
+		hasCounters: Boolean(
+			sonarr || radarr || lidarr || abs || overseerr || immich || nextcloud || paperless
+		),
 		hasCalendar: Boolean(sonarr || radarr || lidarr),
 		// Un lecteur au moins : Plex (par Tautulli ou directement), Jellyfin ou Emby.
 		hasPlex: Boolean(tautulli || plex || jellyfin || emby),
@@ -552,6 +587,26 @@ export function createMedia(providers, json, request) {
 							label: 'Immich'
 						})
 					).then((v) => (data.photos = v))
+				);
+			}
+			if (nextcloud) {
+				jobs.push(
+					safe(() =>
+						json(
+							`${nextcloud.url.replace(/\/+$/, '')}/ocs/v2.php/apps/serverinfo/api/v1/info?format=json&skipApps=true&skipUpdate=true`,
+							{ headers: nextcloudHeaders(nextcloud), label: 'Nextcloud' }
+						)
+					).then((v) => (data.cloud = v))
+				);
+			}
+			if (paperless) {
+				jobs.push(
+					safe(() =>
+						json(`${paperless.url.replace(/\/+$/, '')}/api/statistics/`, {
+							headers: { Authorization: `Token ${paperless.key}` },
+							label: 'Paperless'
+						})
+					).then((v) => (data.papers = v))
 				);
 			}
 			await Promise.all(jobs);

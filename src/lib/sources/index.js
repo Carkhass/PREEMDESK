@@ -23,6 +23,7 @@ import wud from './wud.js';
 import cup from './cup.js';
 import lidarr from './lidarr.js';
 import nut from './nut.js';
+import apcupsd from './apcupsd.js';
 import overseerr from './overseerr.js';
 import pihole from './pihole.js';
 import portainer from './portainer.js';
@@ -43,6 +44,10 @@ import synology from './synology.js';
 import pbs from './pbs.js';
 import prowlarr from './prowlarr.js';
 import immich from './immich.js';
+import miniflux from './miniflux.js';
+import freshrss from './freshrss.js';
+import nextcloud from './nextcloud.js';
+import paperless from './paperless.js';
 import uptimekuma from './uptimekuma.js';
 import tailscale from './tailscale.js';
 import headscale from './headscale.js';
@@ -68,6 +73,8 @@ export const SOURCES = [
 	overseerr,
 	audiobookshelf,
 	immich,
+	nextcloud,
+	paperless,
 	prowlarr,
 	tautulli,
 	jellyfin,
@@ -87,9 +94,12 @@ export const SOURCES = [
 	technitium,
 	caddy,
 	nut,
+	apcupsd,
 	frigate,
 	homeassistant,
 	weather,
+	miniflux,
+	freshrss,
 	speedtestTracker,
 	myspeed
 ];

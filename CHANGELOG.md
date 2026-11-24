@@ -5,6 +5,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Sources Nextcloud et Paperless-ngx (compteurs), apcupsd (carte Onduleur), Miniflux et FreshRSS (bandeau).
 - Carte Certificats : chaque hôte en https, son émetteur et ses jours restants, sans rien à configurer (sites de Caddy
   compris, par ses métriques) ; alerte avant l'expiration.
 - Carte Disponibilité : les sondes d'Uptime Kuma, leur état et leur temps de réponse ; alerte d'une sonde en panne.

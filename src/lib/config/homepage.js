@@ -33,6 +33,14 @@ const WIDGETS = {
 	audiobookshelf: { kind: 'audiobookshelf', values: urlKey },
 	immich: { kind: 'immich', values: urlKey },
 	prowlarr: { kind: 'prowlarr', values: urlKey },
+	paperlessngx: { kind: 'paperless', values: urlKey },
+	miniflux: { kind: 'miniflux', values: urlKey },
+	freshrss: { kind: 'freshrss', values: urlLogin },
+	nextcloud: {
+		kind: 'nextcloud',
+		values: (widget) =>
+			widget.key ? { url: widget.url, key: widget.key } : urlLogin(widget)
+	},
 	headscale: { kind: 'headscale', values: urlKey },
 	// La carte de Homepage lit une page de statut ; Preemdesk, les métriques, avec une clé d'API.
 	uptimekuma: {

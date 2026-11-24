@@ -28,9 +28,9 @@ Priorités : **★★★** présent dans la plupart des homelabs, **★★** cou
 | `node`, `guests`, `storage` → hyperviseur et NAS | Proxmox, Unraid, Node Exporter, Glances, TrueNAS, Synology DSM | — (OpenMediaVault : par Glances ou Node Exporter) | ★★★ |
 | `network` → filtrage DNS | AdGuard, Pi-hole, Technitium | — | ★★★ |
 | `downloads` → téléchargements | qBittorrent, Transmission, Deluge, SABnzbd, NZBGet | — | ★★★ |
-| `counters`, `calendar`, `releases` | Radarr, Sonarr, Lidarr, Audiobookshelf, Seerr (et Jellyseerr) | Readarr | ★★ |
+| `counters`, `calendar`, `releases` | Radarr, Sonarr, Lidarr, Audiobookshelf, Seerr (et Jellyseerr) | — (Readarr : abandonné par ses auteurs) | ★★ |
 | `cameras` | Frigate | Scrypted, Blue Iris | ★ |
-| `ups` → onduleur | NUT | apcupsd (Unraid, onduleurs APC) | ★★ |
+| `ups` → onduleur | NUT, apcupsd (Unraid, onduleurs APC) | — | ★★ |
 
 ## À fabriquer
 
@@ -76,8 +76,8 @@ Priorités : **★★★** présent dans la plupart des homelabs, **★★** cou
 
 | Carte | Contenu | Sources | Priorité |
 |---|---|---|---|
-| Nextcloud | espace utilisé, utilisateurs actifs | Nextcloud | ★★ |
-| Paperless | documents en attente | Paperless-ngx | ★★ |
+| Nextcloud | fait, dans `counters` : fichiers, actifs du jour, place libre | Nextcloud | ★★ |
+| Paperless | fait, dans `counters` : documents, à trier | Paperless-ngx | ★★ |
 | Forge Git | dépôts, activité, actions en échec | Gitea, Forgejo | ★ |
 
 ### Génériques
@@ -86,7 +86,7 @@ Priorités : **★★★** présent dans la plupart des homelabs, **★★** cou
 |---|---|---|---|
 | Météo | conditions et prévisions | Open-Meteo (sans clé) | ★★★ |
 | Liens | favoris par groupe, pour ce qui n'a pas d'API | config | ★★ |
-| Flux RSS | derniers articles | Miniflux, FreshRSS, flux brut | ★★ |
+| Flux RSS | fait, dans `ticker` : flux bruts (`feeds:`), non-lus de Miniflux ou FreshRSS | Miniflux, FreshRSS, flux brut | ★★ |
 | Carte générée | n'importe quelle API JSON, champs choisis dans le YAML | config | ★ |
 
 ## Ordre proposé

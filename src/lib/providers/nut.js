@@ -11,11 +11,11 @@ export const NUT_PORT = 3493;
  * @param {string} address
  * @returns {{ host: string, port: number } | null}
  */
-export function parseNutAddress(address) {
+export function parseNutAddress(address, defaultPort = NUT_PORT) {
 	const value = String(address ?? '').trim();
 	const match = /^(\[[^\]]+\]|[^:\s/]+)(?::(\d{1,5}))?$/.exec(value);
 	if (!match) return null;
-	const port = match[2] ? Number(match[2]) : NUT_PORT;
+	const port = match[2] ? Number(match[2]) : defaultPort;
 	if (port < 1 || port > 65535) return null;
 	return { host: match[1].replace(/^\[|\]$/g, ''), port };
 }

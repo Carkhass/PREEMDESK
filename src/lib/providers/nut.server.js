@@ -97,10 +97,11 @@ const upsArchive = (host, name) =>
  * La source d'une carte Onduleur. Chaque lecture compte dans l'historique de l'onduleur ; la carte reçoit
  * la courbe de chaque durée (`UPS_RANGES`) et en montre une, celle de son menu.
  * @param {{ host: string, ups?: string }} config
+ * @param {typeof readNut} [read] Le lecteur : NUT, ou apcupsd traduit en variables de NUT.
  */
-export function createNut(config) {
+export function createNut(config, read = readNut) {
 	return async () => {
-		const upses = await readNut(config.host, config.ups);
+		const upses = await read(config.host, config.ups);
 		const now = Math.floor(Date.now() / 1000);
 		return {
 			ups: upses.map(({ name, vars }) => {

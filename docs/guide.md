@@ -211,6 +211,10 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   expire dans moins de 7 jours lève une alerte : l'appareil sortirait du réseau sans prévenir.
 - **Indexeurs :** chaque indexeur de Prowlarr, ceux en échec en tête (le survol dit quand Prowlarr réessaie), puis
   ceux qui ont le plus servi sur 7 jours. Un indexeur en échec lève une alerte et passe la tuile de Prowlarr en orange.
+- **Nextcloud et Paperless :** leurs cases dans les compteurs (fichiers, actifs du jour, place libre ; documents et ceux
+  à trier). Pour Nextcloud, le jeton de serverinfo suffit, sans compte administrateur.
+- **Onduleur APC :** sans NUT, apcupsd (celui d'Unraid) alimente la même carte Onduleur, son historique et ses alertes.
+- **Lecteur de flux :** Miniflux ou FreshRSS ajoutent leurs non-lus au bandeau NET//FEED, avec les flux de `feeds:`.
 - **Photos :** Immich ajoute sa case aux compteurs (photos, vidéos, place). Ses statistiques sont réservées aux
   administrateurs : une clé d'API d'un administrateur, avec la seule permission `server.statistics`.
 - **Sauvegardes :** la source Proxmox suffit, sans droit de plus : la carte lit les journaux des sauvegardes vzdump
