@@ -76,7 +76,8 @@ export const FIT_CONTENT = new Set([
 	'storage',
 	'weather',
 	'plex-now',
-	'speed'
+	'speed',
+	'cameras'
 ]);
 
 /** @param {string} type */

@@ -5,6 +5,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Passe sur les cartes : le mode édition mesure juste l'Onduleur et la BOX rétrécis, les Caméras ne défilent plus ;
+  Invités, Calendrier, Alertes et Journal passent à la ligne au lieu de couper leur texte.
 - Carte générée (API) : n'importe quelle API JSON, en chiffres ou en liste, les champs choisis dans l'arbre de la réponse.
 - Carte BOX : OPNsense, UniFi (UniFi OS) et OpenWrt, en plus de la Freebox.
 - Sources Nextcloud et Paperless-ngx (compteurs), apcupsd (carte Onduleur), Miniflux et FreshRSS (bandeau).

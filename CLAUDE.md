@@ -185,7 +185,7 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
 - **Taille des cartes** — Une hauteur et une largeur minimales par type de carte (`CARD_SIZES`), contre les micro-cartes,
   qui tombent à la taille du plateau sur un écran plus petit. Une carte s'adapte d'abord à son rectangle (anneaux du nœud,
   polices des compteurs, affiche de Plex), et défile seulement si son contenu ne peut plus rétrécir. Les cartes au contenu
-  fixe (`FIT_CONTENT` : hyperviseur, compteurs, onduleur, réseau, stockage, météo, lecture, BOX, débit) ne défilent pas :
+  fixe (`FIT_CONTENT` : hyperviseur, compteurs, onduleur, réseau, stockage, météo, lecture, BOX, débit, caméras) ne défilent pas :
   en édition, chacune mesure la hauteur où son contenu tient, n'en descend plus, et grandit d'elle-même si elle déborde et
   que la place le permet. La mesure (`neededCells`, `src/lib/widgets/fit.js`) essaie pour de bon des hauteurs plus
   petites, par dichotomie : la carte prend un instant chaque hauteur, ses formes serrées (`@container card`, tailles en
@@ -203,6 +203,14 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   (texte et interligne des listes en `cqh` selon la place de chaque ligne), Hyperviseur en crêtes et matrice 10 côte à
   côte (14), 11 l'un sous l'autre (18 à 21 ; relief plus bas et matrice sans légende, puis CPU et RAM en chiffres).
   Un corps qui ne défile pas (la météo) n'est pas compté comme débordant ; une carte coupée sans défiler grandit.
+  Passe sur les cartes (nov. 2026) : la hauteur estimée d'après un débordement est essayée pour de bon (plus haute,
+  une carte quitte sa forme serrée et son contenu grandit : l'Onduleur à 12 cases de large en demandait 16, pas 13) ;
+  une carte qui ne tient pas à sa hauteur cherche au-dessus, jamais une forme serrée plus bas (la BOX tenait en 11,
+  pas en 12 ni 13 : sa forme serrée va désormais jusqu'à 20,5 rem). Taille d'ajout : Onduleur 18 × 13, Débit 18 × 14.
+  Rien de coupé en largeur : Invités, Calendrier, Alertes, Journal (le message passe à la ligne sous l'heure),
+  noms de Topologie ; le spectateur de Lecture défile au survol. Défilent en largeur par choix : Flux (le schéma
+  garde sa lisibilité) et la bande de cibles de Topologie, étroite. Le banc ne compte plus un `.cw-clip` ni les lignes
+  d'une liste qui défile comme coupés.
 - **Plateau** — La disposition : la surface de l'écran découpée en cases de 1,5 rem (`src/lib/widgets/plateau.js`), un
   écran plus grand en compte plus, aucune taille d'écran n'est imposée. Chaque carte occupe un rectangle de cases
   (`plateau: { cols, rows }`, `x, y, w, h` sur chaque carte, `locked`). En édition : déplacer, tirer les quatre bords et les quatre coins, ajouter,
