@@ -361,24 +361,34 @@
 	color: transparent;
 }
 
-/* Barre segmentée ; la largeur est posée sur l'enfant. */
+/*
+ * Barre segmentée ; la largeur est posée sur l'enfant. Crans et pas tombent sur des pixels entiers de l'écran
+ * (`--dppx`, posé par la page : zoom et mise à l'échelle compris) : en rem, un cran de 7,68 px s'arrondissait
+ * tantôt à 7, tantôt à 8, et les espaces n'étaient plus égaux.
+ */
 @utility cw-seg {
+	--seg-on: 0.4rem;
+	--seg-step: 0.55rem;
 	position: relative;
 	display: block;
 	height: 0.55rem;
 	background: repeating-linear-gradient(
 		90deg,
-		var(--color-line-soft) 0 0.4rem,
-		transparent 0.4rem 0.55rem
+		var(--color-line-soft) 0 var(--seg-on),
+		transparent var(--seg-on) var(--seg-step)
 	);
+	@supports (width: round(1px, 1px)) {
+		--seg-on: round(0.4rem, calc(1px / var(--dppx, 1)));
+		--seg-step: round(0.55rem, calc(1px / var(--dppx, 1)));
+	}
 
 	& > * {
 		position: absolute;
 		inset: 0 auto 0 0;
 		background: repeating-linear-gradient(
 			90deg,
-			var(--c, var(--acc)) 0 0.4rem,
-			transparent 0.4rem 0.55rem
+			var(--c, var(--acc)) 0 var(--seg-on),
+			transparent var(--seg-on) var(--seg-step)
 		);
 		filter: var(
 			--no-glow,
