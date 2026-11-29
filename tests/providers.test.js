@@ -964,7 +964,7 @@ test("journal : seuls les changements s'écrivent, avec un bilan périodique", (
 		start + 6 * 60000
 	);
 	assert.ok(later.lines.some((l) => l.text.startsWith('[ping] 0 services')));
-	assert.ok(tickerItems(later.snapshot).includes('plex · 1 flux'));
+	assert.ok(tickerItems(later.snapshot).includes('lecture · 1 flux'));
 	assert.deepEqual(tickerItems(null), []);
 });
 

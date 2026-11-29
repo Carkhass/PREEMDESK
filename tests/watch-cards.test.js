@@ -260,3 +260,154 @@ test('CrowdSec : les bannissements locaux, les plus récents d’abord, sans la 
 	assert.deepEqual(card.scenarios[0], { name: 'ssh-bf', count: 2 });
 	assert.equal(mapCrowdsec(null).total, 0);
 });
+
+test('Agenda iCal : événements du jour au mois, lignes repliées, répétitions simples, annulés écartés', async () => {
+	const { parseIcal, icalDate } = await import('#lib/providers/ical.js');
+	const text = [
+		'BEGIN:VCALENDAR',
+		'BEGIN:VEVENT',
+		'DTSTART;TZID=Europe/Paris:20261203T093000',
+		'SUMMARY:Dentiste\\, contrôle',
+		'END:VEVENT',
+		'BEGIN:VEVENT',
+		'DTSTART;VALUE=DATE:19900105',
+		'RRULE:FREQ=YEARLY',
+		'SUMMARY:Anniversaire de',
+		'  Camille',
+		'END:VEVENT',
+		'BEGIN:VEVENT',
+		'DTSTART:20261130T180000Z',
+		'RRULE:FREQ=WEEKLY;COUNT=3',
+		'SUMMARY:Sport',
+		'END:VEVENT',
+		'BEGIN:VEVENT',
+		'DTSTART:20261201',
+		'STATUS:CANCELLED',
+		'SUMMARY:Annulé',
+		'END:VEVENT',
+		'BEGIN:VEVENT',
+		'DTSTART:20250101',
+		'SUMMARY:Passé',
+		'END:VEVENT',
+		'END:VCALENDAR'
+	].join('\r\n');
+	const events = parseIcal(text, new Date(2026, 10, 29), new Date(2027, 0, 28));
+	const seen = events
+		.map(
+			(event) =>
+				`${event.date.getFullYear()}-${event.date.getMonth() + 1}-${event.date.getDate()} ${event.title}`
+		)
+		.sort();
+	assert.deepEqual(
+		seen.filter((line) => !line.includes('Sport')),
+		['2026-12-3 Dentiste, contrôle', '2027-1-5 Anniversaire de Camille']
+	);
+	assert.equal(seen.filter((line) => line.includes('Sport')).length, 3);
+	assert.equal(events.find((event) => event.title.startsWith('Dentiste'))?.timed, true);
+	assert.equal(icalDate('2026-12-03'), null);
+	assert.deepEqual(parseIcal('pas un agenda', new Date(), new Date()), []);
+});
+
+test('Agenda iCal : ses événements rejoignent les sorties de la carte Calendrier, par date', async () => {
+	const { mapCalendar } = await import('#lib/providers/media.js');
+	const now = new Date(2026, 10, 29, 12);
+	const card = mapCalendar(
+		[],
+		[{ title: 'Un film', digitalRelease: new Date(2026, 11, 5).toISOString() }],
+		now,
+		[],
+		[{ date: new Date(2026, 11, 2, 9, 30), title: 'Dentiste', source: 'perso · 09:30' }]
+	);
+	assert.deepEqual(
+		card.items.map((item) => [item.day, item.title, item.source]),
+		[
+			['02', 'Dentiste', 'perso · 09:30'],
+			['05', 'Un film', 'radarr']
+		]
+	);
+});
+
+test('Écoute : Navidrome et Audiobookshelf dans la forme des flux de la lecture en cours', async () => {
+	const { mapNavidrome, mapAudiobookshelf } = await import('#lib/providers/listening.server.js');
+	const now = mapNavidrome({
+		'subsonic-response': {
+			status: 'ok',
+			nowPlaying: {
+				entry: [
+					{
+						id: 't1',
+						title: 'Nightcall',
+						artist: 'Kavinsky',
+						username: 'camille',
+						minutesAgo: 1,
+						playerName: 'Feishin'
+					},
+					{ id: 't2', title: 'Oublié', username: 'camille', minutesAgo: 90 }
+				]
+			}
+		}
+	});
+	assert.deepEqual(
+		now.map((stream) => [stream.title, stream.user, stream.player, stream.source]),
+		[['Kavinsky — Nightcall', 'camille', 'Feishin', 'navidrome']]
+	);
+	assert.deepEqual(mapNavidrome({}), []);
+	const books = mapAudiobookshelf({
+		usersOnline: [{ id: 'u1', username: 'alex' }],
+		openSessions: [
+			{
+				id: 's1',
+				userId: 'u1',
+				displayTitle: 'Neuromancien',
+				displayAuthor: 'William Gibson',
+				currentTime: 1800,
+				duration: 36000,
+				deviceInfo: { clientName: 'Abs Android' }
+			}
+		]
+	});
+	assert.deepEqual(
+		books.map((stream) => [stream.title, stream.user, stream.progress, stream.player]),
+		[['William Gibson — Neuromancien', 'alex', 5, 'Abs Android']]
+	);
+});
+
+test('Beszel : la machine nommée, en pourcentages, et une machine arrêtée met la carte hors ligne', async () => {
+	const { mapBeszel } = await import('#lib/providers/beszel.js');
+	const records = {
+		items: [
+			{
+				name: 'atelier',
+				status: 'up',
+				info: {
+					cpu: 12.4,
+					mp: 48.6,
+					dp: 93.2,
+					dt: 51,
+					u: 90061,
+					t: 8,
+					m: 'Intel N100',
+					la: [0.42, 0.3, 0.2],
+					b: 1.5
+				}
+			},
+			{ name: 'nas', status: 'down', info: {} }
+		]
+	};
+	const node = mapBeszel(records, 'Atelier');
+	assert.equal(node.name, 'ATELIER');
+	assert.equal(node.cpu, 12);
+	assert.equal(node.ram, 49);
+	assert.equal(node.spec, 'Intel N100 · 8t');
+	assert.deepEqual(
+		node.metrics.map((metric) => [metric.label, metric.value, metric.warn]),
+		[
+			['temp', '51 °C', false],
+			['disque', '93.2 %', true]
+		]
+	);
+	assert.equal(node.pressure, 'load 0.42');
+	assert.equal(mapBeszel(records).name, 'ATELIER');
+	assert.throws(() => mapBeszel(records, 'nas'), /nas down/);
+	assert.throws(() => mapBeszel(records, 'absente'), /ne connaît pas/);
+});

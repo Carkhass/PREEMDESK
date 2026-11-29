@@ -1048,7 +1048,8 @@ test('Le menu de source d’une carte : les choix, puis l’écriture pour cette
 	const edit = { desk: 'main', layout: 'desktop', index: 0, type: 'node', sources: ['unraid'] };
 	const chosen = applyEdits(text, { cardSources: /** @type {any} */ (edit) });
 	assert.match(chosen, /- \{ type: node, col: 1, sources: \[ unraid \] \} # le nœud/);
-	assert.match(chosen, /type: storage, col: 1, sources: \[ unraid \]/);
+	// La voisine n'a pas bougé : son texte reste celui du fichier, au caractère près.
+	assert.match(chosen, /- \{ type: storage, col: 1, sources: \[unraid\] \}\n/);
 	// Un autre desk, par son identifiant.
 	assert.match(
 		applyEdits(text, {
@@ -1452,4 +1453,40 @@ test('sauvegardes du YAML : nom lisible, 20 dernières plus une par jour sur 14 
 	assert.equal(kept.filter((b) => b.kind === 'auto').length, KEEP_RECENT + 14);
 	assert.ok(kept.some((b) => b.kind === 'named'));
 	assert.ok(!kept.some((b) => b.kind === 'auto' && now - b.at > 14 * DAY));
+});
+
+test('Écriture du YAML : dans une liste, les éléments inchangés et les clés inchangées gardent leur texte', () => {
+	const text = [
+		'layouts:',
+		'  desktop:',
+		'    plateau: { cols: 60, rows: 30 }',
+		'    widgets:',
+		'      # les cartes',
+		'      - type: api',
+		'        x: 0',
+		'        y: 0',
+		'        w: 20',
+		'        h: 8',
+		'        sources: [bazarr]   # sous-titres',
+		'      - { type: ups, x: 20, y: 0, w: 22, h: 8, sources: [nut] }',
+		'      - type: api',
+		'        x: 42',
+		'        y: 0',
+		'        w: 18',
+		'        h: 8',
+		'        sources: [gitea]',
+		''
+	].join('\n');
+	const written = applyEdits(text, {
+		cardApi: { desk: 'main', layout: 'desktop', index: 2, view: 'numbers', fields: [{ path: 'a' }] }
+	});
+	assert.match(written, /# les cartes\n/);
+	assert.match(written, /sources: \[bazarr\] {3}# sous-titres/);
+	assert.match(written, /- \{ type: ups, x: 20, y: 0, w: 22, h: 8, sources: \[nut\] \}/);
+	// La carte modifiée garde ses clés d'avant telles quelles ; seules les nouvelles s'écrivent.
+	assert.match(
+		written,
+		/- type: api\n {8}x: 42\n {8}y: 0\n {8}w: 18\n {8}h: 8\n {8}sources: \[gitea\]\n {8}options:/
+	);
+	assert.doesNotMatch(written, /\[ /);
 });

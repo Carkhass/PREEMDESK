@@ -72,6 +72,8 @@ import { createPbs } from './backups.js';
 import { createProwlarr, indexersAlert } from './prowlarr.js';
 import { createUptimeKuma, uptimeKumaAlert } from './uptimekuma.js';
 import { createGatus } from './gatus.js';
+import { createIcal } from './ical.js';
+import { createBeszel } from './beszel.js';
 import { createCrowdsec } from './crowdsec.js';
 import { createScrutiny } from './scrutiny.js';
 import { createRemote } from './remote.js';
@@ -158,7 +160,15 @@ const ROUTER_NAMES = {
 	unifi: 'UniFi',
 	openwrt: 'OpenWrt'
 };
-const HYPERVISORS = ['proxmox', 'unraid', 'node-exporter', 'glances', 'truenas', 'synology'];
+const HYPERVISORS = [
+	'proxmox',
+	'unraid',
+	'node-exporter',
+	'glances',
+	'truenas',
+	'synology',
+	'beszel'
+];
 /** Les machines dont Preemdesk tient lui-même l'historique de Ressources, et leur nom sur la carte. */
 const RECORDED = /** @type {const} */ ({
 	unraid: 'Unraid',
@@ -809,6 +819,13 @@ function build(config, revision, providers, named) {
 		found.guests = withSource(truenas.guests, name);
 		found.storage = withSource(truenas.storage, name);
 	}
+	// Une machine que surveille Beszel : la carte Hyperviseur seule, sans historique ni invités.
+	if (providers.beszel && hypervisor === 'beszel') {
+		found.node = withSource(
+			shared(createBeszel(providers.beszel, json), 10000),
+			providers.beszel.sourceName ?? 'beszel'
+		);
+	}
 	if (synology && hypervisor === 'synology') {
 		const name = providers.synology.sourceName ?? 'synology';
 		found.node = withSource(synology.node, name);
@@ -823,9 +840,26 @@ function build(config, revision, providers, named) {
 	const media = createMedia(providers, json, request);
 	const counters = media.hasCounters ? shared(media.counters, COUNTERS_TTL_MS) : undefined;
 	if (counters) found.counters = counters;
-	if (media.hasCalendar) {
-		found.calendar = media.calendar;
-		found.releases = media.releases;
+	if (media.hasCalendar) found.releases = media.releases;
+	// Les agendas iCal, tous : la carte Calendrier les réunit avec les sorties.
+	const agendas = providerInstances(config.providers).filter(
+		(instance) => instance.kind === 'ical'
+	);
+	const events = agendas.length
+		? shared(
+				createIcal(
+					agendas.map(({ name, config: source }) => ({
+						name,
+						config: /** @type {{ url: string, insecure?: boolean }} */ (source)
+					})),
+					request,
+					60
+				),
+				15 * 60000
+			)
+		: undefined;
+	if (media.hasCalendar || events) {
+		found.calendar = async () => media.calendar((await optional(events)) ?? []);
 	}
 	if (media.hasPlex) found['plex-now'] = shared(media.plexNow);
 

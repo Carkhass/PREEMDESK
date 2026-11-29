@@ -102,7 +102,7 @@ docs/
 
 | Widget | Source |
 |---|---|
-| `node`, titré HYPERVISEUR (CPU et RAM en anneaux, battement, oscilloscope, crêtes, niveau ou matrice, au choix dans Affichage, temp CPU/NVMe ou courbe de chaque disque, RAM, swap, réseau) | Proxmox API `/nodes/{n}/status`, `rrddata` ; températures : Node Exporter (`docs/sondes.md`) ; ou Unraid (GraphQL) ; ou toute machine Linux par Node Exporter (`node-exporter`, `src/lib/providers/node-exporter.js`) ; ou Glances (`glances.js`, API v4 ou v3), avec TOP ▸ : ses processus dans une fenêtre (`/api/machines/<source>/top`, réseau local) ; ou TrueNAS 25.04 et plus (JSON-RPC sur WebSocket `/api/current`, connexion tenue ouverte, `reporting.realtime`, `truenas-rpc.server.js`) ; ou Synology DSM 7 (`/webapi/entry.cgi` en POST, session par compte, `synology.js`) |
+| `node`, titré HYPERVISEUR (CPU et RAM en anneaux, battement, oscilloscope, crêtes, niveau ou matrice, au choix dans Affichage, temp CPU/NVMe ou courbe de chaque disque, RAM, swap, réseau) | Proxmox API `/nodes/{n}/status`, `rrddata` ; températures : Node Exporter (`docs/sondes.md`) ; ou Unraid (GraphQL) ; ou toute machine Linux par Node Exporter (`node-exporter`, `src/lib/providers/node-exporter.js`) ; ou Glances (`glances.js`, API v4 ou v3), avec TOP ▸ : ses processus dans une fenêtre (`/api/machines/<source>/top`, réseau local) ; ou TrueNAS 25.04 et plus (JSON-RPC sur WebSocket `/api/current`, connexion tenue ouverte, `reporting.realtime`, `truenas-rpc.server.js`) ; ou Synology DSM 7 (`/webapi/entry.cgi` en POST, session par compte, `synology.js`) ; ou une machine de Beszel (`/api/collections/systems/records`, compte du hub, `system` la nomme ; CPU, mémoire et disque en %, température, réseau, charge, `beszel.js`) |
 | `guests` (LXC/VM, CPU, RAM) | Proxmox `/cluster/resources?type=vm` ; ou Unraid : VM et conteneurs, sans CPU ni RAM par invité ; ou TrueNAS : VM et applications ; ou Synology : VM et conteneurs (Container Manager) |
 | `storage` | Proxmox `/nodes/{n}/storage` ; ou Unraid : array, disques, pools, parité ; ou Node Exporter : chaque système de fichiers réel, une fois par disque ; ou TrueNAS : un volume par pool ; ou Synology : un volume par volume DSM (pool ou volume en défaut : alerte critique, `problem`) ; dessous, les disques physiques (`disks`, `disks.js`) : Proxmox `/nodes/{n}/disks/list` (SMART, usure, relu toutes les 30 min, température du NVMe par les sondes), Unraid (état, erreurs, température), Synology (état, usure), TrueNAS (température), ou Scrutiny seul (`/api/summary` : état SMART et seuils, température, toutes ses machines, `scrutiny.js`) ; disque en défaut : alerte critique ; roue crantée : volumes, disques, modèle, température, usure |
 | `counters` (films, séries, albums, livres, requêtes, photos, fichiers, documents) | Radarr/Sonarr/Lidarr/ABS/Overseerr ; Immich `/api/server/statistics` (clé d'un administrateur, permission `server.statistics` seule) : photos, vidéos, place ; Nextcloud, application serverinfo (jeton `NC-Token`, ou un administrateur) : fichiers, actifs du jour, place libre ; Paperless-ngx `/api/statistics/` : documents, à trier |
@@ -117,12 +117,12 @@ docs/
 | `traffic`, titré RESSOURCES (CPU/RAM/pression I/O de 1 h à 1 an ; une machine en grand avec sa comète, ou une ligne par machine choisie : nœud, VM, LXC, Unraid, Linux) | Proxmox `rrddata` du nœud et de chaque invité ; Unraid et Node Exporter relevés chaque minute par Preemdesk, historique dans `/data/history` (`src/lib/history`) |
 | `flow` (chemins par vue : accès, entrant, sortant, stockage, maison ; débits mesurés) | graphe commun + Caddy, Docker (Portainer), qBittorrent, Tautulli (`docs/flux.md`) |
 | `topology` (scène isométrique : machines, fiche, ce qui tombe avec elles) | graphe commun + Proxmox, statuts (`docs/flux.md`) |
-| `plex-now` (s'adapte au nombre de flux simultanés ; « LECTURE » quand plusieurs lecteurs) | Tautulli `get_activity`, Jellyfin `/Sessions` et journal d'activité ; Emby par le même lecteur (`X-Emby-Token`) ; sans Tautulli, Plex directement (`/status/sessions`, `plex.js`) |
+| `plex-now` (s'adapte au nombre de flux simultanés ; « LECTURE » quand plusieurs lecteurs) | Tautulli `get_activity`, Jellyfin `/Sessions` et journal d'activité ; Emby par le même lecteur (`X-Emby-Token`) ; sans Tautulli, Plex directement (`/status/sessions`, `plex.js`) ; la musique de Navidrome (`getNowPlaying` de Subsonic, jeton salé) et les livres audio d'Audiobookshelf (`/api/users/online`, clé d'un administrateur), sans affiche (`listening.server.js`) |
 | `cameras` (cadence par carte dans son menu « 10 S ▾ » : LIVE, 1 s à 5 min, `options.every`) | Frigate `/api/<cam>/latest.jpg`, événements ; direct : go2rtc en MSE (`/live/mse/api/ws` de Frigate, sous-flux `<cam>_sub` en vignette, principal en lightbox), relayé par le WebSocket `/api/cameras/<id>/mse` (`camera-socket.server.js`, mêmes gardes que les images) ; sans go2rtc, MJPEG `/api/<cam>` relayé par `/api/cameras/<id>/live` |
 | `terminal` (journal qui défile ; déverrouillé, le shell de Preemdesk) | flux d'événements agrégés (SSE) ; pseudo-terminal par WebSocket |
 | `alerts` (sourdine : une alerte par sa cloche, toutes par SOURDINE ▾, 30 min à demain 8 h ; listée en gris, ni bandeau ni notification ; dessous, la dispo des 24 dernières heures et les derniers événements, HISTORIQUE ouvre le détail : une barre par 1/96 de la durée, échelle de temps, au survol la tranche sur toutes les lignes, son heure et son état, `options.history`) | règles (ex. torrents bloqués > N jours, service down, disque > X %) ; sourdines dans `mute.json`, à côté de la config (`/api/alerts/mute`, appliquées à la lecture par `fetchWidget`) ; maintenances (`maintenance:`, `maintainAlerts`) ; dispo et journal relevés par Preemdesk (`src/lib/history/uptime*.js`, `/api/history`) |
 | `network` (ICE : tunnel, cert, DNS, pare-feu, VPN) | Cloudflare API ; filtres DNS additionnés : AdGuard `/control/stats`, Pi-hole 6 `/api/stats/summary`, Technitium `/api/dashboard/stats/get` (`technitium.js`) |
-| `calendar` | Sonarr/Radarr `calendar` |
+| `calendar`, titré À VENIR (sorties et événements, par date) | Sonarr/Radarr/Lidarr `calendar` ; agendas iCal (`kind: ical`, adresse dans `.env`, plusieurs sous leur nom, 60 jours, répétitions simples, l'heure à côté du nom de l'agenda, `ical.js`) |
 | `releases` (sorties sur 14 jours : films, séries, animés ; ou vue MOIS, du mois dernier aux deux suivants, un clic sur un jour liste ses sorties) | Sonarr/Radarr `calendar` |
 | `downloads` (en cours, bloqués, derniers terminés : nombre et catégories au choix) | qBittorrent `torrents/info` filtré ; ou Transmission, Deluge, SABnzbd, NZBGet, traduits dans la forme des torrents de qBittorrent (`downloaders.js`) : même carte, même réglage, même alerte des bloqués ; Usenet : échecs rangés en erreur |
 | `requests`, titré DEMANDES (celles en attente en tête, puis les plus récentes : titre, film ou série, qui, état, âge ; chaque titre ouvre sa fiche dans Seerr) | Seerr, Overseerr ou Jellyseerr (même API) : `/api/v1/request`, en attente lues à part, titres par `/movie/<id>` et `/tv/<id>` gardés en mémoire (`seerr.js`) |
@@ -390,7 +390,9 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   10. **Écriture du YAML.** Fait : chaque écriture (`write.js`, `sources-file.js`) passe par `keepFormat`, qui reprend
       le texte d'origine de tout bloc dont les données n'ont pas changé (sections, puis clés, de proche en proche) ; un
       `{ … }` sur plusieurs lignes, un alignement ou un commentaire loin de la modification restent tels quels. Relu, le
-      résultat doit donner les mêmes données que l'écriture de la bibliothèque, sinon c'est elle qui sert.
+      résultat doit donner les mêmes données que l'écriture de la bibliothèque, sinon c'est elle qui sert. Une liste en
+      bloc aussi (les cartes d'une disposition) : chaque élément inchangé garde son texte, et dans la carte modifiée,
+      chaque clé inchangée (`sources: [gitea]` ne devient plus `[ gitea ]`, `mergeSeq`).
   11. **Finitions.** Fait : au doigt, le nom de la source dans l'étiquette (« Changer de source », « Machines de la
       carte ») porte une zone de 44 px, comme les titres-liens et les flèches ↗ ; les boutons AJOUTER se nomment
       « Ajouter Onduleur » (le champ de l'en-tête l'était déjà) ; bibliothèque ouverte, le desk se réduit à sa gauche
@@ -437,7 +439,7 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   factices (noms de champs tirés de la documentation ou du code du service) : à confier à des volontaires qui les ont,
   trouvés sur Reddit (r/selfhosted, r/homelab) avant la publication. Sources : TrueNAS (25.04 et plus), Synology DSM 7,
   Emby, Transmission, Deluge, SABnzbd, NZBGet, Technitium DNS, What's Up Docker, Cup, Proxmox Backup Server, Immich, Uptime Kuma, Tailscale, Headscale, apcupsd, Nextcloud, Paperless-ngx, Miniflux,
-  FreshRSS, OPNsense, UniFi, OpenWrt, Nginx Proxy Manager, Traefik, les modèles de la carte générée (Gitea ou Forgejo, Bazarr, Healthchecks, Syncthing), Scrutiny, Gatus, CrowdSec, Jellyseerr (Seerr et Overseerr,
+  FreshRSS, OPNsense, UniFi, OpenWrt, Nginx Proxy Manager, Traefik, les modèles de la carte générée (Gitea ou Forgejo, Bazarr, Healthchecks, Syncthing), Scrutiny, Gatus, CrowdSec, Navidrome, l'écoute d'Audiobookshelf, Beszel, les agendas iCal (Google, Nextcloud), Jellyseerr (Seerr et Overseerr,
   eux, vérifiés). À compléter à chaque nouvelle source qui n'a pas tourné sur une vraie machine.
 - **P5** — Publication : i18n (FR/EN), README avec captures (dont `docs/sondes.md` et ses alternatives) et un `docker run`
   d'une ligne, licence (AGPL-3.0, faite), image Docker publique. `CONTRIBUTING`, `SECURITY.md` avec le modèle de menace (zones, terminal),
@@ -508,12 +510,9 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   comme Caddy. La vue Sortant : les flux distants d'un lecteur (`plex.wan`) n'apparaissent que dans Accès ; un second
   lien `machine → internet` les y montrerait, à condition que le sens des paquets d'un lecteur suive l'orientation du
   lien et que Tout ne compte pas deux fois les mêmes octets.
-- **Carte Lecture élargie** — La carte `plex-now` est déjà celle de la fonction « lecture en cours » (Plex par
-  Tautulli, Jellyfin), pas d'un service : pas de carte Plex à part. L'élargir à tout ce qui se lit : la musique (Navidrome
-  par `getNowPlaying` de Subsonic ; Plexamp passe déjà par Tautulli, la musique de Jellyfin par Jellyfin), les livres
-  audio (sessions d'écoute d'Audiobookshelf), chaque flux marqué vidéo, musique ou livre. Et une source Plex directe
-  (`/status/sessions`, jeton Plex) pour qui n'a pas Tautulli, au même titre qu'un adaptateur de plus. La clé `plex-now`
-  reste lisible dans les YAML existants.
+- **Carte Lecture élargie** — Faite : la carte `plex-now` est celle de la fonction « lecture en cours », pas d'un
+  service : Plex (par Tautulli ou directement), Jellyfin, Emby, la musique de Navidrome, les livres audio
+  d'Audiobookshelf. Reste, si on le demande : marquer chaque flux vidéo, musique ou livre.
 - **Page d'accueil du navigateur** — Faits : carte LIENS, météo, recherche web dans le champ de l'en-tête
   (`webSearch`, « ?mots » pour forcer), application installable (manifeste et icônes dans `static/`). Salutation au chargement, à la place du titre (`greeting`, `greetingName`), faite.
 - **Confort** — Import depuis Homepage (fait : Réglages › Services, `services.yaml` et `bookmarks.yaml` collés ou chargés,

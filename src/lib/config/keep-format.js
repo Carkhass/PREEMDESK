@@ -1,4 +1,4 @@
-import { isMap, parseDocument } from 'yaml';
+import { isMap, isSeq, parseDocument } from 'yaml';
 
 /**
  * Réécrit le YAML modifié en gardant, tel qu'il était, le texte de tout ce qui n'a pas changé.
@@ -68,6 +68,80 @@ function split(text, indent) {
 }
 
 /**
+ * Les éléments d'une liste en bloc : le texte avant le premier tiret, puis chaque élément avec ses lignes,
+ * jusqu'au tiret suivant à la même indentation.
+ * @param {string[]} text
+ */
+function splitItems(text) {
+	/** @type {{ head: string[], items: string[][] }} */
+	const out = { head: [], items: [] };
+	let indent = -1;
+	for (const line of text) {
+		const dash = /^(\s*)-(?:\s|$)/.exec(line);
+		if (dash && (indent === -1 || dash[1].length === indent)) {
+			indent = dash[1].length;
+			out.items.push([line]);
+		} else if (out.items.length) out.items[out.items.length - 1].push(line);
+		else out.head.push(line);
+	}
+	return out;
+}
+
+/**
+ * Une liste en bloc qui a changé : chaque élément dont les données sont restées les mêmes (les autres cartes
+ * d'une disposition) reprend son texte d'origine, à sa place ou ailleurs ; seuls les autres s'écrivent à neuf.
+ * @param {string[]} oldText
+ * @param {string[]} newText
+ * @param {import('yaml').YAMLSeq} oldSeq
+ * @param {import('yaml').YAMLSeq} newSeq
+ * @returns {string[] | null} `null` si le texte ne se découpe pas comme les données.
+ */
+function mergeSeq(oldText, newText, oldSeq, newSeq) {
+	const before = splitItems(oldText);
+	const now = splitItems(newText);
+	if (before.items.length !== oldSeq.items.length || now.items.length !== newSeq.items.length) {
+		return null;
+	}
+	const oldData = oldSeq.items.map(dataOf);
+	const used = new Set();
+	const result = [...before.head];
+	newSeq.items.forEach((item, i) => {
+		const data = dataOf(item);
+		const same =
+			oldData[i] === data && !used.has(i) ? i : oldData.findIndex((d, j) => d === data && !used.has(j));
+		if (same !== -1) {
+			used.add(same);
+			result.push(...before.items[same]);
+			return;
+		}
+		// La carte modifiée elle-même : ses clés qui n'ont pas bougé gardent aussi leur texte.
+		const old = oldSeq.items[i];
+		if (isMap(old) && isMap(item) && !old.flow && !item.flow && !used.has(i)) {
+			const dash = /^(\s*)- /.exec(before.items[i][0]);
+			if (dash && /^\s*- /.test(now.items[i][0])) {
+				const undash = (/** @type {string[]} */ lines) => [
+					lines[0].replace(/^(\s*)- /, '$1  '),
+					...lines.slice(1)
+				];
+				const inner = mergeBlock(
+					undash(before.items[i]),
+					undash(now.items[i]),
+					old,
+					item,
+					dash[1].length + 2
+				);
+				inner[0] = inner[0].replace(/^(\s*) {2}/, '$1- ');
+				used.add(i);
+				result.push(...inner);
+				return;
+			}
+		}
+		result.push(...now.items[i]);
+	});
+	return result;
+}
+
+/**
  * L'indentation des clés sous la première ligne d'un bloc, ou -1 sans enfant en bloc.
  * @param {string[]} block
  */
@@ -106,6 +180,13 @@ function mergeBlock(oldText, newText, oldNode, newNode, indent) {
 		if (dataOf(oldChild) === dataOf(newChild)) {
 			result.push(...old.lines);
 			continue;
+		}
+		if (isSeq(oldChild) && isSeq(newChild) && !oldChild.flow && !newChild.flow) {
+			const items = mergeSeq(old.lines.slice(1), block.slice(1), oldChild, newChild);
+			if (items) {
+				result.push(old.lines[0], ...items);
+				continue;
+			}
 		}
 		const deeper = childIndent(block);
 		if (deeper > indent && deeper === childIndent(old.lines) && isMap(newChild)) {

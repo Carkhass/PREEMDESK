@@ -5,6 +5,10 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Agendas iCal dans la carte Calendrier (À VENIR), avec l'heure de chaque événement.
+- Lecture en cours : la musique de Navidrome et les livres audio d'Audiobookshelf.
+- Source Beszel : une machine qu'il surveille, dans la carte Hyperviseur.
+- Écriture du YAML : les cartes non modifiées et les clés inchangées gardent leur texte (`[x]` ne devient plus `[ x ]`).
 - Carte Page : une page web dans une carte (panneau Grafana, page de statut), son adresse dans sa roue crantée.
 - Carte Sécurité : les adresses bannies par CrowdSec, leur scénario et le temps qui leur reste.
 - Sources Scrutiny (disques de la carte Stockage, alerte d'un disque en défaut) et Gatus (carte Disponibilité).

@@ -24,11 +24,11 @@ Priorités : **★★★** présent dans la plupart des homelabs, **★★** cou
 
 | Carte | Sources actuelles | Sources à ajouter | Priorité |
 |---|---|---|---|
-| `plex-now` → lecture en cours | Tautulli, Plex direct, Jellyfin, Emby | Navidrome (`getNowPlaying`), écoutes d'Audiobookshelf | ★★ |
-| `node`, `guests`, `storage` → hyperviseur et NAS | Proxmox, Unraid, Node Exporter, Glances, TrueNAS, Synology DSM | Beszel (Scrutiny, fait : les disques d'une machine Linux ou OpenMediaVault dans Stockage) | ★★ |
+| `plex-now` → lecture en cours | Tautulli, Plex direct, Jellyfin, Emby | fait : Navidrome, écoutes d'Audiobookshelf | ★★ |
+| `node`, `guests`, `storage` → hyperviseur et NAS | Proxmox, Unraid, Node Exporter, Glances, TrueNAS, Synology DSM | fait : Beszel (Hyperviseur), Scrutiny (disques dans Stockage) | ★★ |
 | `network` → filtrage DNS | AdGuard, Pi-hole, Technitium | — | ★★★ |
 | `downloads` → téléchargements | qBittorrent, Transmission, Deluge, SABnzbd, NZBGet | — | ★★★ |
-| `counters`, `calendar`, `releases` | Radarr, Sonarr, Lidarr, Audiobookshelf, Seerr (et Jellyseerr) | agenda iCal ou CalDAV dans `calendar` (Readarr : abandonné par ses auteurs) | ★★ |
+| `counters`, `calendar`, `releases` | Radarr, Sonarr, Lidarr, Audiobookshelf, Seerr (et Jellyseerr) | fait : agendas iCal dans `calendar` (CalDAV : par le lien iCal du service ; Readarr : abandonné par ses auteurs) | ★★ |
 | `uptime` → disponibilité | Uptime Kuma, Gatus | — | ★★ |
 | `cameras` | Frigate | Blue Iris, Scrypted, sur demande | ★ |
 | `ups` → onduleur | NUT, apcupsd (Unraid, onduleurs APC) | — | ★★ |
@@ -93,7 +93,7 @@ Priorités : **★★★** présent dans la plupart des homelabs, **★★** cou
 Faits : les quatre cartes ★★★ ouvertes à d'autres sources, Disponibilité, Conteneurs, Mises à jour, Météo. Tri de nov. 2026 :
 
 1. Faits : Page intégrée (iframe), Scrutiny dans Stockage, Gatus dans Disponibilité, Sécurité par CrowdSec.
-2. Agenda iCal dans Calendrier, Navidrome et Audiobookshelf dans la lecture en cours, Beszel dans Hyperviseur.
+2. Faits aussi : agendas iCal dans Calendrier, Navidrome et Audiobookshelf dans la lecture en cours, Beszel dans Hyperviseur.
 3. Le reste sur demande. Écartés : Zigbee2MQTT (Home Assistant le lit déjà, la carte Maison aussi), Netdata (Glances
    et Node Exporter couvrent les machines), activité d'une forge, occupation du réseau local, Kavita et Komga (des
    bibliothèques : leurs compteurs passent par la carte générée).

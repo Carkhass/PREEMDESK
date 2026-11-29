@@ -111,6 +111,8 @@ providers:
   # node-exporter: { url: http://192.0.2.50:9100/metrics }
   # Ou Glances (Linux, Windows, macOS), avec la liste des processus (TOP ▸ sur sa carte Hyperviseur) :
   # glances: { url: http://192.0.2.60:61208 }
+  # Ou une machine que surveille Beszel (son hub, un compte, la machine par son nom) :
+  # beszel: { url: http://192.0.2.60:8090, login: "${BESZEL_LOGIN}", system: atelier }
   # TrueNAS 25.04 et plus, en https (une clé reçue en clair est révoquée) : clé d'un utilisateur en lecture seule.
   # truenas: { url: https://192.0.2.70, key: "${TRUENAS_KEY}", insecure: true }
   # Synology DSM 7 : un compte dédié sans double authentification (administrateur pour l'état des volumes).
@@ -125,7 +127,11 @@ providers:
   radarr:   { url: http://192.168.1.20:7878, key: "${RADARR_KEY}" }
   # lidarr: { url: http://192.168.1.20:8686, key: "${LIDARR_KEY}" }
   overseerr: { url: http://192.168.1.20:5055, key: "${OVERSEERR_KEY}" }
-  audiobookshelf: { url: http://192.168.1.20:13378, key: "${AUDIOBOOKSHELF_KEY}" }
+  audiobookshelf: { url: http://192.0.2.20:13378, key: "${AUDIOBOOKSHELF_KEY}" }   # clé d'admin : écoutes en cours
+  # La musique en cours d'écoute (Navidrome, API Subsonic) :
+  # navidrome: { url: http://192.0.2.20:4533, login: "${NAVIDROME_LOGIN}" }
+  # Un agenda (adresse iCal, souvent secrète) dans la carte Calendrier ; plusieurs, chacun à son nom :
+  # perso: { kind: ical, url: "${ICAL_URL}" }
   # Nextcloud (compteurs) : le jeton de serverinfo (occ config:app:set serverinfo token --value …), ou login: admin!motdepasse-d-application.
   # nextcloud: { url: https://cloud.example.org, key: "${NEXTCLOUD_TOKEN}" }
   # paperless: { url: http://192.0.2.10:8000, key: "${PAPERLESS_KEY}" }  # jeton d'un utilisateur

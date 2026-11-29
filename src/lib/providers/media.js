@@ -1,3 +1,4 @@
+import { createAudiobookshelfSessions, createNavidrome } from './listening.server.js';
 import { openAddress } from '#lib/config/instances.js';
 import { nextcloudHeaders } from '#lib/sources/nextcloud.js';
 import { dayKey, episodeTitle, formatBytes } from '#lib/format.js';
@@ -250,13 +251,14 @@ export function mergeNowPlaying(parts, upcoming, length) {
 }
 
 /**
- * Sorties à venir de Sonarr, Radarr et Lidarr, par date.
+ * Sorties à venir de Sonarr, Radarr et Lidarr, et événements des agendas, par date.
  * @param {any[]} episodes
  * @param {any[]} movies
  * @param {Date} [now]
  * @param {any[]} [albums]
+ * @param {{ date: Date, title: string, source: string }[]} [events]
  */
-export function mapCalendar(episodes, movies, now = new Date(), albums = []) {
+export function mapCalendar(episodes, movies, now = new Date(), albums = [], events = []) {
 	const entries = [
 		...episodes.map((episode) => ({
 			date: new Date(episode.airDateUtc ?? episode.airDate),
@@ -272,7 +274,9 @@ export function mapCalendar(episodes, movies, now = new Date(), albums = []) {
 			date: new Date(album.releaseDate),
 			title: albumTitle(album),
 			source: 'lidarr'
-		}))
+		})),
+		// Les événements des agendas iCal, déjà datés (`ical.js`).
+		...events
 	]
 		.filter(({ date }) => !Number.isNaN(date.getTime()) && date >= startOfDay(now))
 		.sort((a, b) => a.date.getTime() - b.date.getTime())
@@ -386,6 +390,9 @@ export function createMedia(providers, json, request) {
 		nextcloud,
 		paperless
 	} = providers;
+	// Ce qu'on écoute : la musique de Navidrome, les livres audio d'Audiobookshelf (clé d'un administrateur).
+	const navidrome = providers.navidrome ? createNavidrome(providers.navidrome, json) : null;
+	const listening = abs ? createAudiobookshelfSessions(abs, json) : null;
 	const jellyfin = providers.jellyfin
 		? createJellyfin(providers.jellyfin.sourceName ?? 'jellyfin', providers.jellyfin, json, request)
 		: null;
@@ -443,9 +450,11 @@ export function createMedia(providers, json, request) {
 		return { episodes: episodes ?? [], movies: movies ?? [], albums: albums ?? [] };
 	}
 
-	async function calendar() {
-		const { episodes, movies, albums } = await loadCalendar();
-		return mapCalendar(episodes, movies, undefined, albums);
+	/** @param {{ date: Date, title: string, source: string }[]} [events] Ceux des agendas iCal. */
+	async function calendar(events = []) {
+		const { episodes, movies, albums } =
+			sonarr || radarr || lidarr ? await loadCalendar() : { episodes: [], movies: [], albums: [] };
+		return mapCalendar(episodes, movies, undefined, albums, events);
 	}
 
 	/**
@@ -502,8 +511,8 @@ export function createMedia(providers, json, request) {
 			sonarr || radarr || lidarr || abs || overseerr || immich || nextcloud || paperless
 		),
 		hasCalendar: Boolean(sonarr || radarr || lidarr),
-		// Un lecteur au moins : Plex (par Tautulli ou directement), Jellyfin ou Emby.
-		hasPlex: Boolean(tautulli || plex || jellyfin || emby),
+		// Un lecteur au moins : Plex (par Tautulli ou directement), Jellyfin, Emby, Navidrome ou Audiobookshelf.
+		hasPlex: Boolean(tautulli || plex || jellyfin || emby || navidrome || listening),
 
 		/**
 		 * L'adresse du serveur Plex, telle que Tautulli la connaît : la détection y rattache ses flux.
@@ -665,7 +674,19 @@ export function createMedia(providers, json, request) {
 							bandwidth,
 							recent: recent ?? []
 						};
-					})()
+					})(),
+				navidrome &&
+					(async () => ({
+						source: 'navidrome',
+						href: openAddress(providers.navidrome),
+						streams: await navidrome()
+					}))(),
+				listening &&
+					(async () => ({
+						source: 'audiobookshelf',
+						href: openAddress(abs),
+						streams: await listening()
+					}))()
 			].filter(Boolean);
 			const [results, upcoming] = await Promise.all([
 				Promise.allSettled(players),

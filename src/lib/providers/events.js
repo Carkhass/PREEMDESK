@@ -191,7 +191,7 @@ export function tickerItems(snapshot) {
 		);
 	}
 	items.push(
-		snapshot.streams?.length ? `plex · ${snapshot.streams.length} flux` : 'plex · aucun flux'
+		snapshot.streams?.length ? `lecture · ${snapshot.streams.length} flux` : 'lecture · aucun flux'
 	);
 	return items;
 }

@@ -56,6 +56,9 @@ import nextcloud from './nextcloud.js';
 import paperless from './paperless.js';
 import uptimekuma from './uptimekuma.js';
 import gatus from './gatus.js';
+import ical from './ical.js';
+import beszel from './beszel.js';
+import navidrome from './navidrome.js';
 import crowdsec from './crowdsec.js';
 import scrutiny from './scrutiny.js';
 import tailscale from './tailscale.js';
@@ -73,6 +76,7 @@ export const SOURCES = [
 	uptimekuma,
 	gatus,
 	scrutiny,
+	beszel,
 	portainer,
 	docker,
 	wud,
@@ -90,6 +94,7 @@ export const SOURCES = [
 	tautulli,
 	jellyfin,
 	emby,
+	navidrome,
 	plex,
 	qbittorrent,
 	transmission,
@@ -118,6 +123,7 @@ export const SOURCES = [
 	miniflux,
 	freshrss,
 	api,
+	ical,
 	speedtestTracker,
 	myspeed
 ];
