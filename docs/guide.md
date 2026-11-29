@@ -124,6 +124,10 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Desks**, qu'on parcourt aux flèches du clavier ou d'un glissement du doigt. Le + de leur barre ouvre leur menu :
   renommer, monter, descendre, supprimer (deux clics, à la même place), écrit tout de suite, sans passer par le mode
   édition ; + NOUVEAU DESK l'ouvre, pour y poser des cartes.
+- **Ordre des cartes sur téléphone, par desk.** Sur la pile du téléphone, le bouton d'édition ouvre la liste des cartes
+  du desk : ↑ et ↓, ENREGISTRER. Depuis le desktop, l'icône de téléphone de chaque desk, dans le menu du +, ouvre la même
+  liste pour le préparer. La disposition du desktop ne bouge pas ; ORDRE COMMUN rend au desk l'ordre partagé
+  (`layouts.mobile`).
 - **Recherche** dans l'en-tête : tout ce qui ne la mentionne pas s'estompe. Entrée ouvre le premier service ou lien
   qui répond ; sinon, avec un moteur choisi (Affichage, « Recherche web »), la recherche part sur le web. Un `?` en
   tête (`?prix ssd`) y va d'emblée.

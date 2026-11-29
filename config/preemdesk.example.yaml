@@ -468,5 +468,9 @@ layouts:
         - { type: flow,     x: 16, y: 18, w: 45, h: 21 }
         - { type: alerts,   x: 61, y: 0,  w: 17, h: 8 }
         - { type: terminal, x: 61, y: 8,  w: 17, h: 31 }
+      # Son ordre sur téléphone, de haut en bas (bouton d'édition du téléphone, ou menu des desks) ;
+      # absent : l'ordre commun ci-dessous.
+      mobile: [alerts, network, guests, topology, terminal]
+  # L'ordre commun sur téléphone, pour les desks qui n'ont pas le leur.
   mobile:
     widgets: [node, alerts, guests, tabs, terminal]

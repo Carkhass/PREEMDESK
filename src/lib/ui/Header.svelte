@@ -1365,18 +1365,34 @@
 		}
 	}
 	/* Téléphone : ni horloge (celle du téléphone suffit) ni recherche (trop peu de place pour mettre
-	   quoi que ce soit en évidence). Le titre a sa ligne ; les desks et, à droite, le bouton des
-	   réglages, celle du dessous. */
+	   quoi que ce soit en évidence). Deux lignes, pas trois : le titre avec ses boutons, puis les
+	   desks. La ligne de version se tait, sauf le lien « extérieur », qui explique la visite. */
 	@media (max-width: 640px) {
 		.clock-block,
 		.search-chain {
 			display: none;
 		}
+		.head {
+			padding-block: 0.75rem;
+		}
+		/* Le badge, plus bas, tient à côté des boutons. */
 		.identity {
-			flex-basis: 100%;
+			flex: 1 1 0;
+			min-width: 0;
+			--badge-height: 2.5rem;
+		}
+		.version:not(:has(.outside)) {
+			display: none;
 		}
 		.actions {
+			order: 0;
 			margin-left: auto;
+		}
+		/* Trop de desks pour une ligne : ils passent à la suivante, aucun ne se coupe au bord. */
+		.head :global(.desks) {
+			flex: 1 1 100%;
+			flex-wrap: wrap;
+			row-gap: 0.4rem;
 		}
 		.actions > :first-child {
 			margin-left: 0;

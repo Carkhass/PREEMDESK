@@ -333,6 +333,8 @@ const LayoutFields = {
 	columns: v.optional(v.pipe(v.array(v.string()), v.minLength(1))),
 	plateau: v.optional(Plateau),
 	widgets: v.array(Widget),
+	// L'ordre des cartes de ce desk sur téléphone ; absent : l'ordre commun (`layouts.mobile`).
+	mobile: v.optional(v.array(v.string())),
 	// La même disposition pour d'autres tailles d'écran : chaque écran prend la plus proche de la sienne.
 	screens: v.optional(
 		v.pipe(v.array(v.object({ plateau: Plateau, widgets: v.array(Widget) })), v.maxLength(8))
@@ -651,6 +653,22 @@ export const ServicesEditSchema = v.object({
 	)
 });
 
+/** Un ordre mobile : un type, ou un type suivi de sa source (`node@unraid`) quand le desk en a deux. */
+const MobileOrder = v.pipe(
+	v.array(
+		v.pipe(
+			v.string(),
+			v.check(
+				(key) =>
+					WIDGET_TYPES.includes(key.split('@')[0]) &&
+					(key.split('@')[1] ?? '').split('+').every((name) => name === '' || SOURCE_NAME.test(name)),
+				'carte inconnue'
+			)
+		)
+	),
+	v.maxLength(40)
+);
+
 /** Tout ce que l'interface peut demander d'écrire : aucune source, aucune clé. */
 export const EditsSchema = v.object({
 	revision: v.number(),
@@ -658,23 +676,7 @@ export const EditsSchema = v.object({
 		v.object({
 			desktop: v.optional(EditedLayout),
 			wide: v.optional(v.nullable(EditedLayout)),
-			// Un type, ou un type suivi de sa source (`node@unraid`) quand le desk en a deux.
-			mobile: v.optional(
-				v.pipe(
-					v.array(
-						v.pipe(
-							v.string(),
-							v.check(
-								(key) =>
-									WIDGET_TYPES.includes(key.split('@')[0]) &&
-									(key.split('@')[1] ?? '').split('+').every((name) => name === '' || SOURCE_NAME.test(name)),
-								'carte inconnue'
-							)
-						)
-					),
-					v.maxLength(40)
-				)
-			),
+			mobile: v.optional(MobileOrder),
 			header: v.optional(v.nullable(HeaderPlaces)),
 			desks: v.optional(
 				v.pipe(
@@ -915,6 +917,8 @@ export const EditsSchema = v.object({
 			v.check((list) => new Set(list.map(({ id }) => id)).size === list.length, 'Un desk en double')
 		)
 	),
+	// L'ordre des cartes d'un desk sur téléphone ; `null` le rend à l'ordre commun.
+	deskMobile: v.optional(v.object({ desk: DeskId, order: v.nullable(MobileOrder) })),
 	// Le réglage des derniers terminés de la carte Téléchargements : catégories écartées, nombre.
 	downloadsDone: v.optional(
 		v.object({

@@ -9,10 +9,11 @@
 	 *   current: number,
 	 *   onselect: (index: number) => void,
 	 *   onadd?: () => void,
-	 *   onmanage?: (list: { id: string, name: string }[]) => Promise<string>
+	 *   onmanage?: (list: { id: string, name: string }[]) => Promise<string>,
+	 *   onmobile?: (index: number) => void
 	 * }}
 	 */
-	let { desks, current, onselect, onadd, onmanage } = $props();
+	let { desks, current, onselect, onadd, onmanage, onmobile } = $props();
 
 	const menuId = $props.id();
 	let busy = $state(false);
@@ -66,6 +67,12 @@
 	function create() {
 		menu?.hidePopover();
 		onadd?.();
+	}
+
+	/** L'ordre des cartes du desk sur téléphone, réglé d'ici sans quitter le desktop. @param {number} index */
+	function mobile(index) {
+		menu?.hidePopover();
+		onmobile?.(index);
 	}
 </script>
 
@@ -135,6 +142,25 @@
 						onchange={(e) => rename(i, e.currentTarget.value)}
 						onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
 					/>
+					{#if onmobile}
+						<button
+							type="button"
+							class="act"
+							aria-label="Ordre des cartes de {desk.name} sur téléphone"
+							title="Ordre des cartes sur téléphone"
+							disabled={busy}
+							onclick={() => mobile(i)}
+						>
+							<svg
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.8"
+								aria-hidden="true"
+								><rect x="7" y="3" width="10" height="18" rx="1.5" /><path d="M11 18h2" /></svg
+							>
+						</button>
+					{/if}
 					{#if i > 0}
 						<button
 							type="button"
@@ -262,6 +288,12 @@
 	}
 	.act:disabled {
 		opacity: 0.35;
+	}
+	.act svg {
+		display: block;
+		width: 1.1rem;
+		height: 1.1rem;
+		margin: auto;
 	}
 	.remove.confirm {
 		background: var(--color-red);

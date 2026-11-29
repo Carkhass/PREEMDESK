@@ -26,7 +26,7 @@ export function slotKey(widget) {
 /**
  * Les desks de la config, le premier d'abord. Une config sans `desks` en a un seul.
  * @param {any} layouts `layouts` de la config
- * @returns {{ id: string, name: string, desktop: { columns?: string[], plateau?: PlateauConfig, widgets: SlotConfig[], screens?: { plateau: PlateauConfig, widgets: SlotConfig[] }[] }, wide: { columns?: string[], plateau?: PlateauConfig, widgets: SlotConfig[] } | null }[]}
+ * @returns {{ id: string, name: string, desktop: { columns?: string[], plateau?: PlateauConfig, widgets: SlotConfig[], screens?: { plateau: PlateauConfig, widgets: SlotConfig[] }[] }, wide: { columns?: string[], plateau?: PlateauConfig, widgets: SlotConfig[] } | null, mobile: string[] | null }[]}
  */
 export function toDesks(layouts) {
 	/** @param {any} layout */
@@ -43,13 +43,16 @@ export function toDesks(layouts) {
 			id: FIRST_DESK_ID,
 			name: layouts.desktop.name ?? FIRST_DESK_NAME,
 			desktop: plain(layouts.desktop),
-			wide: layouts.wide ? plain(layouts.wide) : null
+			wide: layouts.wide ? plain(layouts.wide) : null,
+			// Son ordre sur téléphone ; absent : l'ordre commun.
+			mobile: layouts.desktop.mobile ?? null
 		},
 		...(layouts.desks ?? []).map((/** @type {any} */ desk, /** @type {number} */ i) => ({
 			id: desk.id ?? `desk-${i + 2}`,
 			name: desk.name,
 			desktop: plain(desk),
-			wide: desk.wide ? plain(desk.wide) : null
+			wide: desk.wide ? plain(desk.wide) : null,
+			mobile: desk.mobile ?? null
 		}))
 	];
 }

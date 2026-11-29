@@ -37,6 +37,7 @@ import { keepFormat } from './keep-format.js';
  *   cardApi?: CardApiEdit,
  *   cardFrame?: CardFrameEdit,
  *   deskList?: { id: string, name: string }[],
+ *   deskMobile?: { desk: string, order: string[] | null },
  *   downloadsDone?: { source: string, categories?: string[], count?: number },
  *   severities?: { services?: Record<string, string>, providers?: Record<string, string> }
  * }} ConfigEdits
@@ -254,25 +255,32 @@ function writeDeskList(doc, [first, ...others]) {
 }
 
 /**
+ * Le chemin YAML d'une disposition d'un desk ; refuse un desk que le fichier n'a plus.
+ * @param {import('yaml').Document} doc
+ * @param {string} desk
+ * @param {'desktop' | 'wide'} [layout]
+ * @returns {(string | number)[]}
+ */
+function deskPath(doc, desk, layout = 'desktop') {
+	if (desk === FIRST_DESK_ID) return ['layouts', layout];
+	const desks = doc.getIn(['layouts', 'desks'], true);
+	const at = isSeq(desks)
+		? desks.items.findIndex(
+				(item, i) => isMap(item) && String(item.get('id') ?? `desk-${i + 2}`) === desk
+			)
+		: -1;
+	if (at === -1) throw new EditRefused('Ce desk n’existe plus dans le fichier.');
+	return ['layouts', 'desks', at, ...(layout === 'wide' ? ['wide'] : [])];
+}
+
+/**
  * Une carte du fichier, désignée par son desk, sa disposition, l'écran éventuel et sa place. Refuse si
  * elle n'est plus là, ou plus du même type : le fichier a changé depuis l'affichage.
  * @param {import('yaml').Document} doc
  * @param {{ desk: string, layout: 'desktop' | 'wide', index: number, type: string, screen?: number }} where
  */
 function findCard(doc, { desk, layout, index, type, screen }) {
-	/** @type {(string | number)[]} */
-	let path;
-	if (desk === FIRST_DESK_ID) path = ['layouts', layout];
-	else {
-		const desks = doc.getIn(['layouts', 'desks'], true);
-		const at = isSeq(desks)
-			? desks.items.findIndex(
-					(item, i) => isMap(item) && String(item.get('id') ?? `desk-${i + 2}`) === desk
-				)
-			: -1;
-		if (at === -1) throw new EditRefused('Ce desk n’existe plus dans le fichier.');
-		path = ['layouts', 'desks', at, ...(layout === 'wide' ? ['wide'] : [])];
-	}
+	let path = deskPath(doc, desk, layout);
 	if (screen) path = [...path, 'screens', screen - 1];
 	const widgets = doc.getIn([...path, 'widgets'], true);
 	const card = isSeq(widgets) ? widgets.items[index] : undefined;
@@ -679,6 +687,12 @@ export function applyEdits(text, edits) {
 	if (edits.cardApi) writeCardApi(doc, edits.cardApi);
 	if (edits.cardFrame) writeCardFrame(doc, edits.cardFrame);
 	if (edits.deskList) writeDeskList(doc, edits.deskList);
+	if (edits.deskMobile) {
+		const path = [...deskPath(doc, edits.deskMobile.desk), 'mobile'];
+		const { order } = edits.deskMobile;
+		if (order) doc.setIn(path, doc.createNode(order, { flow: true }));
+		else doc.deleteIn(path);
+	}
 	if (edits.downloadsDone) writeDownloadsDone(doc, edits.downloadsDone);
 
 	for (const field of /** @type {const} */ (['unwatched', 'switchedOff'])) {

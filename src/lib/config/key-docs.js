@@ -229,7 +229,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layouts.wide':
 		"N'est plus lue : un grand écran prend la disposition la plus proche de sa taille (screens), que le mode édition crée sur cet écran.",
 	'layouts.mobile':
-		"Sous 1180 px, quand l'écran n'a pas de disposition à sa taille, les cartes s'empilent dans cet ordre.",
+		"Sous 1180 px, quand l'écran n'a pas de disposition à sa taille, les cartes s'empilent dans cet ordre : celui des desks qui n'ont pas le leur (`mobile` du desk).",
 	'layouts.header':
 		"L'en-tête : son bord, et la place de ses blocs, réglée en mode édition en les tirant de gauche à droite. Absente : en haut, chaque bloc rangé de lui-même.",
 	'layouts.header.side':
@@ -258,6 +258,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.widgets.*.locked': 'Plateau : true verrouille la carte en mode édition (cadenas) : elle ne se déplace ni ne se redimensionne, et ses voisines ne la poussent pas. Absent : false.',
 	'layout.wide': "N'est plus lue : voir screens.",
 	'layout.widgets': 'Les cartes du desk.',
+	'layout.mobile':
+		"L'ordre des cartes de ce desk sur téléphone, de haut en bas : types, ou `type@source` quand le desk en a deux. Écrit par le bouton d'édition du téléphone, ou par le menu des desks (+). Absent : l'ordre commun, `layouts.mobile`. Une carte absente de la liste se range à la fin.",
 	'layout.widgets.*.type': 'Type de carte.',
 	'layout.widgets.*.col': "Ancien format en colonnes, converti en plateau à l'affichage : colonne de la carte, à partir de 1.",
 	'layout.widgets.*.row': "Ancien format en colonnes, converti en plateau à l'affichage : bottom, la carte passe dans la rangée du bas.",

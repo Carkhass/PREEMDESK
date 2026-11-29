@@ -6,12 +6,10 @@
 	 * Barre du mode édition : disposition de cet écran, bibliothèque, enregistrement.
 	 * @type {{
 	 *   library: { key: string, title: string, note: string, category?: string, placed?: string[], onadd: () => void }[],
-	 *   mobile: { type: string, title: string }[],
 	 *   services: { name: string, severity: string }[],
 	 *   providers: { id: string, severity: string }[],
 	 *   saving: boolean,
 	 *   message: string,
-	 *   onmobile: (type: string, delta: -1 | 1) => void,
 	 *   onseverity: (kind: 'services' | 'providers', id: string, severity: string) => void,
 	 *   oncancel: () => void,
 	 *   onsave: () => void,
@@ -27,12 +25,10 @@
 	 */
 	let {
 		library,
-		mobile,
 		services,
 		providers,
 		saving,
 		message,
-		onmobile,
 		onseverity,
 		oncancel,
 		onsave,
@@ -52,7 +48,6 @@
 
 	const TABS = [
 		{ id: 'cards', label: 'CARTES' },
-		{ id: 'mobile', label: 'ORDRE MOBILE' },
 		{ id: 'severity', label: 'GRAVITÉ' }
 	];
 	/** Les gravités que l'on choisit, écrites en anglais dans le YAML, montrées en français. */
@@ -247,29 +242,6 @@
 						? `Aucune carte pour « ${query.trim()} ».`
 						: 'Toutes les cartes sont déjà sur le tableau.'}
 				</p>
-			{/each}
-		{:else if tab === 'mobile'}
-			<p class="note">Ordre d'empilement sous 1180 px de large.</p>
-			{#each mobile as item, i (item.type)}
-				<div class="row">
-					<span class="name grow-1">{item.title}</span>
-					<div class="cw-chain">
-						<button
-							type="button"
-							class="cmd arrow cw-chain-item"
-							disabled={i === 0}
-							aria-label="Monter {item.title}"
-							onclick={() => onmobile(item.type, -1)}>↑</button
-						>
-						<button
-							type="button"
-							class="cmd arrow cw-chain-item"
-							disabled={i === mobile.length - 1}
-							aria-label="Descendre {item.title}"
-							onclick={() => onmobile(item.type, 1)}>↓</button
-						>
-					</div>
-				</div>
 			{/each}
 		{:else}
 			<p class="note">

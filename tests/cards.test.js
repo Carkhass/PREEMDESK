@@ -707,3 +707,55 @@ test('Débit : le menu INTERFACES écrit ses interfaces sur la carte, et les ret
 	assert.equal(check(['../etc']), false);
 	assert.equal(check(['freebox', 'freebox']), false);
 });
+
+test('ordre mobile par desk : écrit sur son desk, effacé pour l’ordre commun, et prioritaire à la lecture', async () => {
+	const { toDesks } = await import('#lib/widgets/layout.js');
+	const text = [
+		'layouts:',
+		'  desktop:',
+		'    widgets: [ { type: node }, { type: alerts } ]',
+		'  desks:',
+		'    - id: reseau',
+		'      name: RÉSEAU',
+		'      widgets: [ { type: network }, { type: alerts } ]',
+		'  mobile: { widgets: [node, alerts, network] }',
+		''
+	].join('\n');
+	const own = applyEdits(text, { deskMobile: { desk: 'reseau', order: ['alerts', 'network'] } });
+	assert.match(
+		own,
+		/widgets: \[ \{ type: network \}, \{ type: alerts \} \]\n\s+mobile: \[ ?alerts, network ?\]/
+	);
+	assert.match(own, /mobile: \{ widgets: \[node, alerts, network\] \}/);
+	assert.match(
+		applyEdits(text, { deskMobile: { desk: 'main', order: ['alerts', 'node'] } }),
+		/desktop:\n\s+widgets: .*\n\s+mobile: \[ ?alerts, node ?\]/
+	);
+	assert.doesNotMatch(
+		applyEdits(own, { deskMobile: { desk: 'reseau', order: null } }),
+		/mobile: \[ ?alerts, network ?\]/
+	);
+	assert.throws(() => applyEdits(text, { deskMobile: { desk: 'neuf', order: [] } }), EditRefused);
+	assert.equal(
+		v.safeParse(EditsSchema, {
+			revision: 1,
+			deskMobile: { desk: 'reseau', order: ['pas-une-carte'] }
+		}).success,
+		false
+	);
+
+	const desks = toDesks({
+		desktop: { widgets: [{ type: 'node' }, { type: 'alerts' }] },
+		desks: [{ id: 'reseau', name: 'RÉSEAU', widgets: [{ type: 'network' }], mobile: ['network'] }]
+	});
+	assert.equal(desks[0].mobile, null);
+	assert.deepEqual(desks[1].mobile, ['network']);
+	const stack = resolveLayout(
+		{ ...desks[0].desktop, mobile: ['alerts', 'node'] },
+		DEFAULTS
+	).flatMap((column) => column.main);
+	assert.deepEqual(
+		stack.sort((a, b) => a.order - b.order).map((slot) => slot.type),
+		['alerts', 'node']
+	);
+});

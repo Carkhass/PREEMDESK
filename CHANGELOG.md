@@ -5,6 +5,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Téléphone : en-tête sur deux lignes, cartes espacées, et l'ordre des cartes de chaque desk, réglé au téléphone ou depuis le menu des desks.
 - Agendas iCal dans la carte Calendrier (À VENIR), avec l'heure de chaque événement.
 - Lecture en cours : la musique de Navidrome et les livres audio d'Audiobookshelf.
 - Source Beszel : une machine qu'il surveille, dans la carte Hyperviseur.

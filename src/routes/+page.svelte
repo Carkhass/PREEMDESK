@@ -26,6 +26,7 @@
 	import CardSource from '#lib/ui/CardSource.svelte';
 	import DeskNav from '#lib/ui/DeskNav.svelte';
 	import EditBar from '#lib/ui/EditBar.svelte';
+	import MobileOrder from '#lib/ui/MobileOrder.svelte';
 	import TabChooser from '#lib/ui/TabChooser.svelte';
 	import TopologyDetect from '#lib/ui/TopologyDetect.svelte';
 	import Header from '#lib/ui/Header.svelte';
@@ -36,7 +37,7 @@
 	import { neededCells } from '#lib/widgets/fit.js';
 	import { CARD_FIELDS } from '#lib/widgets/fields.js';
 	import { cardRefresh, refreshSteps } from '#lib/widgets/refresh.js';
-	import { GAP_REM, moveInOrder, moveTab, newDesk, toggleTab } from '#lib/widgets/edit.js';
+	import { GAP_REM, moveTab, newDesk, toggleTab } from '#lib/widgets/edit.js';
 	import { fitSheet, resolveLayout, slotKey, visibleTypes } from '#lib/widgets/layout.js';
 	import { DEFAULT_TABS, defaultTabs } from '#lib/widgets/types.js';
 	import {
@@ -992,7 +993,11 @@
 					? Math.max(0, pickVariant(variants, plateauGrid))
 					: 0;
 			const { screens, ...picked } = variants[variant] ?? chosen;
-			const layout = { ...picked, mobile: editing ? draft.mobile : data.layouts.mobile };
+			// L'ordre du desk sur téléphone, sinon l'ordre commun.
+			const layout = {
+				...picked,
+				mobile: item.mobile ?? (editing ? draft.mobile : data.layouts.mobile)
+			};
 			const columns = resolveLayout(layout, appearance);
 			const plateau =
 				plateauWanted && shownGrid ? onPlateau(columns, layout, shownGrid, isFillType) : null;
@@ -1779,15 +1784,31 @@
 		return entries;
 	});
 
-	const mobileList = $derived(
-		(draft?.mobile ?? []).map((/** @type {string} */ key) => {
-			const { type, sources } = parseDataKey(key);
-			return {
-				type: key,
-				title: sources.length ? `${titleOf(type)} (${sources[0]})` : titleOf(type)
-			};
-		})
-	);
+	/** Le desk dont l'ordre mobile s'édite, ou -1. */
+	let orderDesk = $state(-1);
+	/** Sur téléphone, la pile : le bouton d'édition y règle l'ordre des cartes, pas le plateau. */
+	const stacked = $derived(windowWidth <= MOBILE_MAX_WIDTH && !deskViews[current]?.onBoard);
+
+	/** Les cartes d'un desk dans leur ordre sur téléphone. @param {number} index */
+	const mobileItems = (index) =>
+		[...deskViews[index].stack]
+			.sort((a, b) => a.order - b.order)
+			.map((slot) => {
+				const { type, sources } = parseDataKey(slot.dataKey);
+				return {
+					key: slot.dataKey,
+					title: sources.length ? `${titleOf(type)} (${sources[0]})` : titleOf(type)
+				};
+			})
+			.filter((item, i, all) => all.findIndex((other) => other.key === item.key) === i);
+
+	/** @param {string[] | null} order */
+	async function saveMobileOrder(order) {
+		const error = await postEdits({ deskMobile: { desk: desks[orderDesk].id, order } });
+		if (error) return error;
+		await invalidateAll();
+		return '';
+	}
 
 	/**
 	 * Envoie des modifications au serveur, à la révision lue par la page.
@@ -2223,8 +2244,12 @@
 					bind:query
 					{searchCount}
 					onsearch={openFirstMatch}
-					onedit={data.edit.enabled ? startEditing : undefined}
-					editAnywhere={plateauWanted}
+					onedit={data.edit.enabled
+						? stacked
+							? () => (orderDesk = current)
+							: startEditing
+						: undefined}
+					editAnywhere={plateauWanted || stacked}
 					low={headerLow}
 					{editing}
 					places={editing ? draft.header : data.layouts.header}
@@ -2247,6 +2272,7 @@
 							onselect={goToDesk}
 							onadd={data.edit.enabled ? addDesk : undefined}
 							onmanage={data.edit.enabled && !editing ? manageDesks : undefined}
+							onmobile={(index) => (orderDesk = index)}
 						/>
 					{/snippet}
 				</Header>
@@ -2374,10 +2400,18 @@
 			}}
 		/>
 	{/if}
+	{#if orderDesk !== -1}
+		<MobileOrder
+			name={desks[orderDesk].name}
+			items={mobileItems(orderDesk)}
+			own={Boolean(desks[orderDesk].mobile)}
+			onsave={saveMobileOrder}
+			onclose={() => (orderDesk = -1)}
+		/>
+	{/if}
 	{#if editing}
 		<EditBar
 			{library}
-			mobile={mobileList}
 			services={data.edit.services.map((/** @type {any} */ item) => ({
 				...item,
 				severity: severities.services[item.name] ?? item.severity
@@ -2388,7 +2422,6 @@
 			}))}
 			{saving}
 			message={editMessage}
-			onmobile={(type, delta) => (draft.mobile = moveInOrder(draft.mobile, type, delta))}
 			onseverity={(kind, id, severity) => (severities[kind][id] = severity)}
 			oncancel={stopEditing}
 			onsave={saveLayout}
@@ -2705,6 +2738,7 @@
 		.desk:not(.off) {
 			display: flex;
 			flex-direction: column;
+			gap: 0.75rem;
 		}
 		.slot {
 			order: var(--order);
