@@ -1395,9 +1395,12 @@
 		background: var(--sec);
 		color: #000;
 	}
+	/* Au doigt, cw-card-action garde 44 px de cible par des bords transparents : le fond ne les remplit
+	   pas, le lien a la hauteur de l'étiquette RÉGLAGES. */
 	@media (pointer: coarse) {
 		.appearance .connect {
-			min-height: var(--hit);
+			min-height: 44px;
+			background-clip: padding-box;
 		}
 	}
 	.who {
@@ -1429,9 +1432,6 @@
 			width: 100%;
 			height: 100dvh;
 			padding-bottom: max(1rem, env(safe-area-inset-bottom));
-		}
-		.appearance .connect {
-			min-height: var(--hit);
 		}
 		/* Tout le panneau défile, l'ambiance avec le reste ; seuls le titre et FERMER restent en haut. */
 		.appearance {
