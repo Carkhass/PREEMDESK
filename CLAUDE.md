@@ -312,8 +312,8 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   Version mobile alignée (fait : en-tête, cibles tactiles, vues dans l'étiquette, voir `docs/design-system.md`). Passe téléphone (nov. 2026, vue par adb sur un vrai
   téléphone) : en-tête sur deux lignes (logo et boutons, puis les desks, qui passent à la ligne), cartes espacées ; ordre
   des cartes par desk (`mobile:` du desk, `MobileOrder.svelte`, sinon l'ordre commun `layouts.mobile`), réglé par le
-  bouton d'édition du téléphone ou depuis le menu des desks du desktop. Reste : le panneau des réglages au téléphone
-  (bouton API ET SERVICES trop large, AMBIANCE collée en haut). Au doigt, un
+  bouton d'édition du téléphone ou depuis le menu des desks du desktop. Panneau des réglages au téléphone : « API → » sur la ligne
+  du titre, tout le panneau défile (AMBIANCE comprise), le titre et FERMER restent en haut. Au doigt, un
   premier tap active une carte : son contenu ne répond qu'ensuite, et ses textes trop longs défilent.
 - **Audit du 15 nov. 2026** — Deux rapports de Fable : l'un lu dans le code (`1453c7b`), l'autre observé sur l'instance
   en service (détail dans `docs/local/audit_Fable_15-11-26*.md`, hors git). Rien de bloquant en LAN derrière Caddy. Dans l'ordre :

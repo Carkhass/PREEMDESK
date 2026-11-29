@@ -768,8 +768,12 @@
 	<div class="panel-head flex items-center justify-between gap-3">
 		<h2 class="cw-tag" id="appearance-title">RÉGLAGES</h2>
 		{#if onsave}
-			<a class="connect cw-card-action" href="/settings" data-sveltekit-reload data-active
-				>API ET SERVICES →</a
+			<a
+				class="connect cw-card-action"
+				href="/settings"
+				data-sveltekit-reload
+				data-active
+				aria-label="API et services">API<span class="connect-long"> ET SERVICES</span> →</a
 			>
 		{/if}
 		<button
@@ -1429,6 +1433,28 @@
 		.appearance .connect {
 			min-height: var(--hit);
 		}
+		/* Tout le panneau défile, l'ambiance avec le reste ; seuls le titre et FERMER restent en haut. */
+		.appearance {
+			overflow-y: auto;
+			overscroll-behavior: contain;
+		}
+		.panel-head {
+			position: sticky;
+			top: -1rem;
+			z-index: 2;
+			margin-top: -1rem;
+			padding-top: 1rem;
+			background: var(--card-bg);
+		}
+		.body {
+			flex: none;
+		}
+		.scroll {
+			overflow: visible;
+		}
+		.section-title {
+			top: var(--hit);
+		}
 		.presets {
 			grid-template-columns: minmax(0, 1fr);
 		}
@@ -1448,15 +1474,10 @@
 			flex-basis: 100%;
 		}
 	}
-	/* Trop étroit pour trois sur une ligne : le titre et FERMER restent ensemble, le lien passe dessous. */
+	/* Trop étroit pour le libellé entier : « API → », sur la même ligne que le titre et FERMER. */
 	@media (max-width: 30rem) {
-		.panel-head {
-			flex-wrap: wrap;
-		}
-		.appearance .connect {
-			order: 1;
-			flex: 1 0 100%;
-			margin-right: 0;
+		.connect-long {
+			display: none;
 		}
 	}
 </style>
