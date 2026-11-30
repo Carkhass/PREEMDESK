@@ -173,9 +173,11 @@
 	 * @param {any} node
 	 */
 	function toggleZoom(node) {
-		const open = zooms.some((zoom) => zoom.id === node.id);
+		const open = isOpen(node.id);
 		if (open) dismissed = [...dismissed, `${lens}:${node.id}`];
-		changeZooms(open ? zooms.filter((zoom) => zoom.id !== node.id) : [...zooms, opening(node)]);
+		// Une ouverture d'elle-même encore cachée (sans services) devient demandée : elle se montre.
+		const others = zooms.filter((zoom) => zoom.id !== node.id);
+		changeZooms(open ? others : [...others, opening(node)]);
 	}
 	/** @param {typeof zooms} next */
 	function changeZooms(next) {
@@ -236,10 +238,17 @@
 			if (added.length || kept.length !== zooms.length) zooms = [...kept, ...added];
 		});
 	});
-	/** Les machines ouvertes que cette vue montre. */
+	/**
+	 * Les machines ouvertes que cette vue montre. Ouverte d'elle-même, une machine attend d'avoir des services
+	 * à montrer : un « RIEN ICI » que personne n'a demandé ne ferait que manger la place du flux.
+	 */
 	const openZooms = $derived(
 		ZOOM_LENSES.includes(lens)
-			? zooms.filter((zoom) => lensView.nodes.some((/** @type {any} */ n) => n.id === zoom.id))
+			? zooms.filter(
+					(zoom) =>
+						!(zoom.auto && !zoom.rows.length) &&
+						lensView.nodes.some((/** @type {any} */ n) => n.id === zoom.id)
+				)
 			: []
 	);
 	const zoomOpen = $derived(openZooms.length > 0);

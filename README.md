@@ -48,6 +48,8 @@ images Docker en retard, onduleur.
 Tailscale ou Headscale. Les chemins des données en schéma animé, et une topologie en circuit imprimé qui dit ce qui
 tombe avec une machine.
 
+![Topologie et flux](docs/captures/reseau.png)
+
 **Médias et maison.** La lecture en cours de Plex, Jellyfin, Emby, Navidrome et Audiobookshelf dans une seule carte ;
 les *arr, les téléchargements, les demandes de Seerr ; les caméras de Frigate en direct, avec la chronologie des
 dernières 24 h ; Home Assistant résumé en une carte, avec des seuils d'alerte par entité.

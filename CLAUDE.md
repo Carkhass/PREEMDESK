@@ -241,7 +241,7 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   (gauche en Entrant, droite en Sortant, View Transitions) et ses services se déploient sur trois colonnes
   aérées, chacun avec son débit ; une carte large garde le chemin qui y mène (`pathColumns`, une colonne pour
   11 rem) ; assez large pour le chemin et les trois colonnes, elle ouvre seules les machines au bout du chemin
-  (`autoZoomTargets`), refermée à la main une machine le reste ; plusieurs machines ouvertes, chacune face à sa
+  (`autoZoomTargets`), et seulement celles qui ont des services à montrer, refermée à la main une machine le reste ; plusieurs machines ouvertes, chacune face à sa
   bande de services, la place partagée selon leurs besoins (`shareRoom`) (`src/lib/widgets/flow/zoom.js`, colonnes fournies à la carte ; `machineRows`,
   `src/lib/providers/zoom.js`). Caddy pour ce qui passe par lui, sinon le compteur du conteneur ; la règle qui
   rattache une tuile à son conteneur est celle de Services (`containerOfItem`).

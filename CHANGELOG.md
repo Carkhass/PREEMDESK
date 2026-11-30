@@ -5,6 +5,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Démo : le desk Réseau montre sa topologie et son flux, au lieu de « Rien à dessiner ».
+- Flux : une machine qui s'ouvre d'elle-même sans service connu reste fermée, au lieu d'afficher « RIEN ICI ».
 - Comètes de la carte Ressources : « aucune » dans Ambiance (`cometSpeed: off`) les retire.
 - Firefox : de 74 % à 42 % d’un cœur sur un desk réel. Les coins coupés sont tracés sur le fond des cartes, plus sur la carte entière, et la comète de Ressources n’est plus faite de 12 billes : un bout de la courbe s’allume et glisse derrière une bille, en épousant chaque virage.
 - Lecture : un livre audio en pause sur Audiobookshelf passe en pause sur la carte, puis la quitte au bout de 10 min.

@@ -1500,7 +1500,8 @@ function build(config, revision, providers, named) {
 		};
 	}
 
-	if (Object.keys(found).length) {
+	// Sans source ni topologie déclarée (la démo), rien à détecter : le graphe de démonstration sert.
+	if (Object.keys(config.providers ?? {}).length || config.topology?.nodes?.length) {
 		const { topology } = config;
 		const hostName = providers.proxmox?.node?.toUpperCase();
 
