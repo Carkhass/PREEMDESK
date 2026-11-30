@@ -85,8 +85,12 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Un fichier de config, rechargé à chaud.** `preemdesk.yaml` reste la source de vérité ; ce qu'on règle dans l'interface
   s'y écrit en gardant ses commentaires.
 - **Éditeur YAML guidé.** Dans Réglages › YAML, survoler une clé donne son rôle, ses valeurs et son défaut ; Ctrl+Espace
-  propose clés et valeurs ; rien n'est écrit tant qu'il reste une erreur.
+  propose clés et valeurs ; rien n'est écrit tant qu'il reste une erreur. Si le fichier change ailleurs pendant
+  qu'on l'édite, l'éditeur le dit au lieu de l'écraser : RECHARGER reprend la version du disque.
 - **TESTER une source** avant de l'enregistrer, depuis Réglages › API.
+- **Services sans YAML.** Réglages › Services › + AJOUTER UN SERVICE pose une tuile : nom, groupe (existant ou
+  nouveau), adresse à ouvrir, et sa surveillance (à cette adresse, à une autre, ou aucune). À l'ajout d'une API, une
+  coche crée sa tuile du même coup, et un seul ENREGISTRER écrit les deux.
 - **Une API et sa tuile se retirent ensemble.** Retirer une API dont la tuile est dans Services (ou l'inverse) propose
   API ET TUILE, API SEULE ou GARDER. Elles vont ensemble par le nom que l'ajout donne à la tuile : « Pi-hole » pour
   `pihole`, « Proxmox 2 » pour `proxmox-2`.
@@ -217,7 +221,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   Hyperviseur ouvre ses processus, triés par CPU ou par RAM, rafraîchis toutes les 3 s.
 - **Une machine Linux de plus :** Node Exporter sur la machine, puis Réglages › API › Node Exporter. Elle devient
   une carte Hyperviseur, une carte Stockage et une ligne de Ressources, avec un historique jusqu'à un an
-  (`docs/sondes.md`). Sans Node Exporter, la carte Hyperviseur lit aussi Glances (Windows et macOS compris), TrueNAS,
+  (`docs/sondes.md`). En prime, sans rien régler : une grappe RAID dégradée, un pool ZFS en défaut ou un disque passé
+  en lecture seule lève une alerte critique, et l'Hyperviseur montre l'attente disque, le débit des disques et les
+  watts du processeur. Sans Node Exporter, la carte Hyperviseur lit aussi Glances (Windows et macOS compris), TrueNAS,
   Synology DSM ou une machine de Beszel.
 - **Venir de Homepage :** Réglages › Services › IMPORTER DEPUIS HOMEPAGE. Colle `services.yaml` (et `bookmarks.yaml`
   si tu veux tes favoris) ; ANALYSER montre ce qui viendra, IMPORTER l'écrit. Les cartes de Homepage qui ont une source
