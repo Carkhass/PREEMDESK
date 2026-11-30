@@ -6,6 +6,16 @@
 			"runtimeExecutable": "npm",
 			"runtimeArgs": ["run", "dev"],
 			"port": 5183
+		},
+		{
+			"name": "preemdesk-demo",
+			"runtimeExecutable": "npm",
+			"runtimeArgs": ["run", "dev", "--", "--port", "5190", "--strictPort"],
+			"env": {
+				"PREEMDESK_CONFIG": "build/demo/preemdesk.yaml",
+				"PREEMDESK_ENV": "build/demo/.env"
+			},
+			"port": 5190
 		}
 	]
 }
