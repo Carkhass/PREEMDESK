@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 /**
  * Prowlarr : chaque indexeur, son état et ce qu'il a servi sur 7 jours. `/api/v1/indexer` les liste,
  * `/api/v1/indexerstatus` ne garde que ceux qu'il a mis de côté après des échecs (`disabledTill`), et
@@ -70,13 +71,13 @@ export function indexersAlert(card) {
 	const failing = card?.rows.filter((row) => row.state === 'failing') ?? [];
 	if (!failing.length) return null;
 	return {
-		title: `${failing.length} indexeur${failing.length > 1 ? 's' : ''} en échec`,
+		title: t('alert.indexers', { n: failing.length }),
 		meta: `${failing
 			.slice(0, 3)
 			.map((row) => row.name)
 			.join(', ')}${failing.length > 3 ? '…' : ''}`,
 		service: card?.source ?? 'prowlarr',
-		short: `${failing.length} en échec`
+		short: t('alert.failing.short', { n: failing.length })
 	};
 }
 

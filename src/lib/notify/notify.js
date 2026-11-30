@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { elapsedLabel } from '#lib/freshness.js';
 
 /**
@@ -142,37 +143,36 @@ export const isEmpty = (batch) => !batch.test && !batch.opened.length && !batch.
 const ICON = { critical: '🔴', warning: '🟠', resolved: '✅' };
 /** Couleurs des cartes Discord : rouge, orange, vert. */
 const COLOR = { critical: 0xe5484d, warning: 0xf5a524, resolved: 0x3fb950 };
-const TEST_TEXT = 'Preemdesk : essai de notification. Si tu lis ceci, les alertes arriveront ici.';
 /** Discord n'accepte que 10 cartes par message. */
 const MAX_EMBEDS = 10;
 
 /** « (s'aggrave) », « (en cours depuis 6 h) ». @param {Opened} item */
 const openedNote = (item) =>
 	item.worse
-		? ' (s’aggrave)'
+		? t('notify.worse')
 		: item.ongoingMs !== undefined
-			? ` (en cours depuis ${elapsedLabel(item.ongoingMs)})`
+			? t('notify.ongoing', { elapsed: elapsedLabel(item.ongoingMs) })
 			: '';
 /** @param {Opened} item */
 const openedLine = (item) =>
 	`${ICON[item.severity]} ${item.title}${openedNote(item)}${item.meta ? ` — ${item.meta}` : ''}`;
 /** @param {Resolved} item */
 const resolvedLine = (item) =>
-	`${ICON.resolved} ${item.title} : rétabli après ${elapsedLabel(item.durationMs)}`;
+	`${ICON.resolved} ${t('notify.resolvedAfter', { title: item.title, elapsed: elapsedLabel(item.durationMs) })}`;
 
 /** Le titre d'un envoi : l'alerte seule, ou leur nombre. @param {Batch} batch */
 function batchTitle(batch) {
-	if (batch.test) return 'Preemdesk : essai';
+	if (batch.test) return t('notify.test.title');
 	const count = batch.opened.length + batch.resolved.length;
-	if (count > 1) return `Preemdesk : ${count} changements`;
+	if (count > 1) return t('notify.changes', { n: count });
 	const [opened] = batch.opened;
 	if (opened) return `${ICON[opened.severity]} ${opened.title}`;
-	return `${ICON.resolved} ${batch.resolved[0].title} : rétabli`;
+	return `${ICON.resolved} ${t('notify.resolved', { title: batch.resolved[0].title })}`;
 }
 
 /** @param {Batch} batch */
 function batchText(batch) {
-	if (batch.test) return TEST_TEXT;
+	if (batch.test) return t('notify.test.text');
 	return [...batch.opened.map(openedLine), ...batch.resolved.map(resolvedLine)].join('\n');
 }
 
@@ -212,7 +212,7 @@ export function notifyRequest(destination, batch, link) {
 		case 'discord': {
 			/** @type {any[]} */
 			const embeds = batch.test
-				? [{ title, description: TEST_TEXT, color: COLOR.resolved, url: link }]
+				? [{ title, description: t('notify.test.text'), color: COLOR.resolved, url: link }]
 				: [
 						...batch.opened.map((item) => ({
 							title: `${item.title}${openedNote(item)}`,
@@ -221,16 +221,16 @@ export function notifyRequest(destination, batch, link) {
 							color: COLOR[item.severity]
 						})),
 						...batch.resolved.map((item) => ({
-							title: `${item.title} : rétabli`,
-							description: `après ${elapsedLabel(item.durationMs)}`,
+							title: t('notify.resolved', { title: item.title }),
+							description: t('notify.after', { elapsed: elapsedLabel(item.durationMs) }),
 							color: COLOR.resolved
 						}))
 					];
 			const shown = embeds.slice(0, MAX_EMBEDS);
 			if (embeds.length > MAX_EMBEDS) {
 				shown[MAX_EMBEDS - 1] = {
-					title: `+ ${embeds.length - MAX_EMBEDS + 1} autres changements`,
-					description: link ? `Voir ${link}` : undefined,
+					title: t('notify.more', { n: embeds.length - MAX_EMBEDS + 1 }),
+					description: link ? t('notify.see', { link }) : undefined,
 					color: COLOR[level]
 				};
 			}

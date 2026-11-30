@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 /**
  * Les certificats des hôtes en https que Preemdesk connaît : adresses des tuiles et des sources, et sites
  * de Caddy, lus dans ses métriques (jamais son API d'administration). Une poignée de main TLS par hôte et
@@ -71,9 +72,11 @@ export function certificateAlerts(card) {
 			id: `cert:${row.host}`,
 			title:
 				row.state === 'expired'
-					? `Certificat de ${row.host} expiré`
-					: `Certificat de ${row.host} : ${row.days} j avant expiration`,
-			meta: row.issuer ? `émis par ${row.issuer}, pas renouvelé` : 'pas renouvelé',
+					? t('alert.cert.expired', { host: row.host })
+					: t('alert.cert.soon', { host: row.host, days: row.days }),
+			meta: row.issuer
+				? t('alert.cert.issuer', { issuer: row.issuer })
+				: t('alert.cert.notRenewed'),
 			severity: /** @type {'critical' | 'warning'} */ (
 				row.state === 'expired' ? 'critical' : 'warning'
 			),

@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { WebSocketServer } from 'ws';
 import { announce } from '#lib/providers/events.server.js';
 import { SOCKET_PATH, parseClientMessage, sizeOf } from './protocol.js';
@@ -139,7 +140,7 @@ function runSession(ws, token, size) {
 				} catch {
 					// Déjà terminé.
 				}
-				announce('muted', '[terminal] session fermée');
+				announce('muted', t('log.terminal.closed'));
 			}
 		}
 	};
@@ -154,7 +155,7 @@ function runSession(ws, token, size) {
 				return;
 			}
 			shell = opened;
-			announce('info', '[terminal] session ouverte');
+			announce('info', t('log.terminal.opened'));
 			ws.send(JSON.stringify({ t: 'ready' }));
 			// La sortie du shell part en binaire : un message texte, pour la page, est un avis en JSON.
 			ws.send(Buffer.from(SHELL_HINT));

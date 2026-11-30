@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 /**
  * Les sauvegardes : celles qu'un nœud Proxmox a faites (journaux de ses tâches vzdump, quel que soit le
  * stockage, Proxmox Backup Server compris), ou les instantanés d'un Proxmox Backup Server, lus chez lui.
@@ -183,12 +184,10 @@ export function backupsAlert(backups) {
 		.map((item) => item.name)
 		.join(', ');
 	return {
-		title: bad.length
-			? `${bad.length} sauvegarde${bad.length > 1 ? 's' : ''} en retard ou en échec`
-			: 'Dernière sauvegarde en échec',
+		title: bad.length ? t('alert.backups', { n: bad.length }) : t('alert.backups.task'),
 		meta: [
 			names && `${names}${bad.length > 3 ? '…' : ''}`,
-			taskFailed && `tâche : ${backups.task?.status}`
+			taskFailed && t('alert.backups.task.meta', { status: backups.task?.status })
 		]
 			.filter(Boolean)
 			.join(' · '),

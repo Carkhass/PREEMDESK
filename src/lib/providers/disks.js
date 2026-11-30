@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 /**
  * Les disques physiques de la carte Stockage, de quelque source qu'ils viennent, sous une forme commune :
  * `{ name, model, health, reason, temp, wear }`. `health` vaut `ok`, `failed`, ou `null` quand la source ne
@@ -46,7 +47,7 @@ export function diskAlerts(groups) {
 			.filter((disk) => disk.health === 'failed')
 			.map((disk) => ({
 				id: `disk-smart:${source}:${disk.name}`,
-				title: `Disque ${disk.name} de ${source} en défaut`,
+				title: t('alert.disk.failed', { name: disk.name, source }),
 				meta: [disk.reason, disk.model].filter(Boolean).join(' · '),
 				severity: /** @type {const} */ ('critical')
 			}))

@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { upsAlerts } from './nut.js';
 import { speedAlerts } from './latency.js';
 import { homeAlerts } from './homeassistant.js';
@@ -110,10 +111,10 @@ export function stuckTorrentsAlert(torrents) {
 	if (!stuck.length || !torrents) return null;
 	const names = stuck.slice(0, 2).join(', ');
 	return {
-		title: `${stuck.length} téléchargement${stuck.length > 1 ? 's' : ''} bloqué${stuck.length > 1 ? 's' : ''} depuis plus de ${torrents.stalledDays} j`,
+		title: t('alert.stuck', { n: stuck.length, days: torrents.stalledDays }),
 		meta: `${torrents.service ?? 'qbittorrent'} · stalledDL · ${names}${stuck.length > 2 ? '…' : ''}`,
 		service: torrents.service ?? 'qbittorrent',
-		short: `${stuck.length} bloqué${stuck.length > 1 ? 's' : ''}`
+		short: t('alert.stuck.short', { n: stuck.length })
 	};
 }
 
@@ -125,13 +126,13 @@ export function containersAlert(containers) {
 	const failing = containers?.failing ?? [];
 	if (!failing.length) return null;
 	return {
-		title: `${failing.length} conteneur${failing.length > 1 ? 's' : ''} en panne`,
+		title: t('alert.containers', { n: failing.length }),
 		meta: failing
 			.slice(0, 2)
 			.map(({ name, reason }) => `${name} : ${reason}`)
 			.join(' · '),
 		service: containers?.source ?? 'portainer',
-		short: `${failing.length} en panne`
+		short: t('alert.down.short', { n: failing.length })
 	};
 }
 
@@ -212,7 +213,7 @@ export function buildAlerts(
 		if (service.state === 'off') {
 			alerts.push({
 				id: `service:${service.name}`,
-				title: `${service.name} ne répond plus`,
+				title: t('alert.service.down', { name: service.name }),
 				meta: service.meta,
 				href: service.href,
 				severity: service.severity ?? 'warning',
@@ -222,7 +223,7 @@ export function buildAlerts(
 			// Répondre mal n'est pas être tombé : une alerte, jamais critique.
 			alerts.push({
 				id: `service:${service.name}`,
-				title: `${service.name} répond mal`,
+				title: t('alert.service.slow', { name: service.name }),
 				meta: service.meta,
 				href: service.href,
 				severity: service.severity === 'info' ? 'info' : 'warning',
@@ -321,11 +322,11 @@ export function buildAlerts(
 
 	for (const source of down ?? []) {
 		const severity = severityOf(source.id, providers);
-		if (joinTile(source.id, severity, 'API injoignable aussi')) continue;
+		if (joinTile(source.id, severity, t('alert.source.apiToo'))) continue;
 		alerts.push({
 			id: `source:${source.id}`,
-			title: `${source.name} injoignable`,
-			meta: 'la source ne répond plus à Preemdesk',
+			title: t('alert.source.down', { name: source.name }),
+			meta: t('alert.source.down.meta'),
 			severity,
 			flappy: true
 		});
@@ -336,7 +337,7 @@ export function buildAlerts(
 		if (volume.problem) {
 			alerts.push({
 				id: `disk-health:${volume.name}`,
-				title: `Stockage ${volume.name} : ${volume.problem}`,
+				title: t('alert.volume.problem', { name: volume.name, problem: volume.problem }),
 				meta: String(volume.value).replace(`${volume.problem} · `, ''),
 				severity: 'critical'
 			});
@@ -348,7 +349,7 @@ export function buildAlerts(
 		if (volume.pct >= diskPercent) {
 			alerts.push({
 				id: `disk:${volume.name}`,
-				title: `Stockage ${volume.name} à ${Math.round(volume.pct)} %`,
+				title: t('alert.volume.full', { name: volume.name, pct: Math.round(volume.pct) }),
 				meta: volume.value,
 				severity: volume.pct >= diskCritical ? 'critical' : 'warning',
 				warn: volume.pct < diskCritical
@@ -362,7 +363,7 @@ export function buildAlerts(
 		if (metric.warn) {
 			alerts.push({
 				id: `metric:${metric.label}`,
-				title: `Nœud : ${metric.label} élevée`,
+				title: t('alert.node.metric', { label: metric.label }),
 				meta: metric.value,
 				severity: 'warning',
 				warn: true
@@ -375,11 +376,11 @@ export function buildAlerts(
 		if (!check.ok && !check.unknown) {
 			const severity = severityOf(check.source, providers);
 			const note =
-				check.meta === 'injoignable' ? 'API injoignable aussi' : `${check.name} : ${check.meta}`;
+				check.meta === 'injoignable' ? t('alert.source.apiToo') : `${check.name} : ${check.meta}`;
 			if (joinTile(check.source, severity, note)) continue;
 			alerts.push({
 				id: `check:${check.name}`,
-				title: `${check.name} en défaut`,
+				title: t('alert.check.failed', { name: check.name }),
 				meta: check.meta,
 				severity,
 				flappy: true

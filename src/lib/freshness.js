@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 /** Jamais moins : un widget très rapide ne doit pas se figer pour une simple réponse lente. */
 const MIN_FROZEN_MS = 20000;
 const MISSED_REFRESHES = 3;
@@ -31,10 +32,10 @@ export function isFrozen(updatedAt, refreshSeconds, now) {
  */
 export function elapsedLabel(ms) {
 	const seconds = Math.max(0, Math.floor(ms / 1000));
-	if (seconds < 60) return `${seconds} s`;
-	if (seconds < 3600) return `${Math.floor(seconds / 60)} min`;
-	if (seconds < 86400) return `${Math.floor(seconds / 3600)} h`;
-	return `${Math.floor(seconds / 86400)} j`;
+	if (seconds < 60) return t('time.s', { n: seconds });
+	if (seconds < 3600) return t('time.min', { n: Math.floor(seconds / 60) });
+	if (seconds < 86400) return t('time.h', { n: Math.floor(seconds / 3600) });
+	return t('time.d', { n: Math.floor(seconds / 86400) });
 }
 
 /**

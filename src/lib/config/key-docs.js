@@ -11,7 +11,8 @@ import { ConfigSchema } from './schema.js';
 const DOCS = /** @type {Record<string, string>} */ ({
 	title: "Titre du tableau, dans l'en-tête et l'onglet du navigateur.",
 	logo: "Image à la place du logo PREEMDESK : une adresse http(s), ou le chemin d'un fichier de static/.",
-	locale: 'Langue des dates et des nombres, au format BCP 47 (fr-FR, en-GB…).',
+	locale:
+		'Langue de l’instance, au format BCP 47 : fr-FR (défaut) ou en-GB. Les alertes, le journal et les notifications sortantes suivent ; une langue sans traduction reste en français. L’interface elle-même reste en français pour l’instant.',
 	appearance: "Apparence et effets. Le panneau d'apparence écrit ici ; une clé absente prend sa valeur par défaut.",
 	'appearance.theme':
 		"Couleurs de l'interface : jaune, cyan, rose, signature (dégradé), synthwave, ou perso (la couleur d'accent, voir accent).",

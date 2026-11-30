@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 /**
  * La box, par l'API de Freebox OS, en lecture seule : la ligne, son débit en direct face à sa capacité,
  * les appareils du réseau local, le Wi-Fi et la box elle-même. Ici, rien que des fonctions pures : la
@@ -111,9 +112,7 @@ export function routerAlerts(router, name = 'Box') {
 	return [
 		{
 			id: 'router:line',
-			title: going
-				? `${name} : connexion Internet en cours de rétablissement`
-				: `${name} : connexion Internet coupée`,
+			title: going ? t('alert.router.going', { name }) : t('alert.router.down', { name }),
 			meta: router.state,
 			severity: going ? 'warning' : 'critical'
 		}

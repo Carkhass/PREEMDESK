@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 /**
  * Onduleurs, lus par NUT (Network UPS Tools) : le standard des homelabs, intégré à Synology, QNAP, TrueNAS,
  * pfSense, OPNsense, et en paquet sur Debian et Proxmox. Ici, la logique pure : le dialogue réseau est
@@ -150,14 +151,14 @@ export function upsAlerts(upses, severity) {
 		if (ups.state === 'low') {
 			alerts.push({
 				id: `ups:${ups.name}:power`,
-				title: `Onduleur ${ups.name} : batterie faible`,
+				title: t('alert.ups.low', { name: ups.name }),
 				meta,
 				severity: 'critical'
 			});
 		} else if (ups.state === 'battery') {
 			alerts.push({
 				id: `ups:${ups.name}:power`,
-				title: `Onduleur ${ups.name} sur batterie`,
+				title: t('alert.ups.battery', { name: ups.name }),
 				meta,
 				severity: 'critical'
 			});
@@ -165,8 +166,8 @@ export function upsAlerts(upses, severity) {
 		if (ups.overload) {
 			alerts.push({
 				id: `ups:${ups.name}:overload`,
-				title: `Onduleur ${ups.name} en surcharge`,
-				meta: ups.load !== null ? `charge ${Math.round(ups.load)} %` : '',
+				title: t('alert.ups.overload', { name: ups.name }),
+				meta: ups.load !== null ? t('alert.ups.load', { n: Math.round(ups.load) }) : '',
 				severity: 'warning',
 				warn: true
 			});
@@ -174,7 +175,7 @@ export function upsAlerts(upses, severity) {
 		if (ups.replace) {
 			alerts.push({
 				id: `ups:${ups.name}:battery`,
-				title: `Onduleur ${ups.name} : batterie à remplacer`,
+				title: t('alert.ups.replace', { name: ups.name }),
 				meta: ups.model,
 				severity,
 				warn: true

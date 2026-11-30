@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 /**
  * L'accès distant : les appareils d'un réseau Tailscale (son API en ligne, `api.tailscale.com`) ou d'un
  * Headscale (le même réseau, hébergé chez soi), sous une forme commune :
@@ -114,9 +115,9 @@ export function remoteAlerts(card) {
 			id: `remote-key:${peer.name}`,
 			title:
 				/** @type {number} */ (peer.expiresDays) < 0
-					? `Clé de ${peer.name} expirée`
-					: `Clé de ${peer.name} : ${peer.expiresDays} j avant expiration`,
-			meta: `${card?.source ?? 'tailscale'} · l'appareil sortira du réseau ; renouveler ou désactiver l'expiration`,
+					? t('alert.remote.expired', { name: peer.name })
+					: t('alert.remote.soon', { name: peer.name, days: peer.expiresDays }),
+			meta: t('alert.remote.meta', { source: card?.source ?? 'tailscale' }),
 			severity: /** @type {const} */ ('warning'),
 			warn: true
 		}));

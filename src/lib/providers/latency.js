@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { connect } from 'node:net';
 import { configWidgets } from '#lib/config/instances.js';
 import { DROP_RATIO, LOSS_PERCENT, SLOW_MS } from '#lib/widgets/speed/meta.js';
@@ -107,17 +108,17 @@ export function speedAlerts(speed) {
 		if (now.ms === null) {
 			alerts.push({
 				id: `latency:${target.name}`,
-				title: `Coupure : ${target.name} injoignable`,
+				title: t('alert.latency.down', { name: target.name }),
 				meta: target.host,
 				severity: 'critical'
 			});
 		} else if (now.ms > SLOW_MS || now.loss >= LOSS_PERCENT) {
 			alerts.push({
 				id: `latency:${target.name}`,
-				title: `Réseau dégradé vers ${target.name}`,
+				title: t('alert.latency.slow', { name: target.name }),
 				meta: [
 					now.ms > SLOW_MS && `${Math.round(now.ms)} ms`,
-					now.loss >= LOSS_PERCENT && `pertes ${now.loss} %`
+					now.loss >= LOSS_PERCENT && t('alert.latency.loss', { n: now.loss })
 				]
 					.filter(Boolean)
 					.join(' · '),
@@ -129,7 +130,7 @@ export function speedAlerts(speed) {
 	if (test?.error && !test.running) {
 		alerts.push({
 			id: 'speedtest',
-			title: 'Test de débit impossible',
+			title: t('alert.speedtest.failed'),
 			meta: test.error,
 			severity: 'warning'
 		});
@@ -141,8 +142,11 @@ export function speedAlerts(speed) {
 		if (test.last.down < median * DROP_RATIO) {
 			alerts.push({
 				id: 'speedtest:down',
-				title: 'Débit en baisse',
-				meta: `${Math.round(test.last.down)} Mb/s, d’habitude ${Math.round(median)} Mb/s`,
+				title: t('alert.speedtest.drop'),
+				meta: t('alert.speedtest.drop.meta', {
+					last: Math.round(test.last.down),
+					median: Math.round(median)
+				}),
 				severity: 'warning'
 			});
 		}

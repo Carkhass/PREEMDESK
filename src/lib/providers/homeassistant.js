@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 /**
  * Home Assistant, en lecture seule : `/api/states` donne l'état de toutes les entités d'un coup. Le serveur
  * en tire un résumé (lumières, ouvertures, mouvements, présences) et l'état des entités que
@@ -374,17 +375,20 @@ export function homeAlerts(home, specs, now = Date.now()) {
 		if (value !== null && rule.above !== undefined && value > rule.above) {
 			alerts.push({
 				id: `home:${entity.id}`,
-				title:
-					`${name} : ${short(value)} ${entity.unit}`.trim() + `, au-dessus de ${short(rule.above)}`,
+				title: t('alert.home.above', {
+					reading: `${name} : ${short(value)} ${entity.unit}`.trim(),
+					limit: short(rule.above)
+				}),
 				meta: entity.id,
 				severity
 			});
 		} else if (value !== null && rule.below !== undefined && value < rule.below) {
 			alerts.push({
 				id: `home:${entity.id}`,
-				title:
-					`${name} : ${short(value)} ${entity.unit}`.trim() +
-					`, en dessous de ${short(rule.below)}`,
+				title: t('alert.home.below', {
+					reading: `${name} : ${short(value)} ${entity.unit}`.trim(),
+					limit: short(rule.below)
+				}),
 				meta: entity.id,
 				severity
 			});
@@ -394,7 +398,14 @@ export function homeAlerts(home, specs, now = Date.now()) {
 			if (minutes >= rule.open) {
 				alerts.push({
 					id: `home:${entity.id}:open`,
-					title: `${name} : ${entity.text} depuis ${minutes >= 120 ? `${Math.floor(minutes / 60)} h` : `${minutes} min`}`,
+					title: t('alert.home.open', {
+						name,
+						state: entity.text,
+						elapsed:
+							minutes >= 120
+								? t('time.h', { n: Math.floor(minutes / 60) })
+								: t('time.min', { n: minutes })
+					}),
 					meta: entity.id,
 					severity
 				});

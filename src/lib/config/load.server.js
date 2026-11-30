@@ -1,3 +1,4 @@
+import { setLocale } from '#lib/i18n/t.js';
 import {
 	copyFileSync,
 	existsSync,
@@ -203,6 +204,14 @@ export const isTerminalOff = () => /^(off|0|false)$/i.test(readEnv().PREEMDESK_T
  * @returns {ConfigState}
  */
 function load(previous) {
+	const state = read(previous);
+	// La langue des alertes, du journal et des notifications suit `locale`, relue avec le reste.
+	setLocale(state.config.locale);
+	return state;
+}
+
+/** @param {ConfigState | undefined} previous @returns {ConfigState} */
+function read(previous) {
 	const revision = (previous?.revision ?? 0) + 1;
 	if (!existsSync(CONFIG_PATH)) return { config: CONFIG, revision, errors: [] };
 	try {

@@ -378,9 +378,12 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
      forme : textes et pluriels faits côté serveur (`alerts.js`), `'fr-FR'` en dur, heure du journal. Lot A fait : le journal
      et la dernière détection des caméras envoient l'heure en millisecondes (`at`, `seen`), le navigateur l'écrit dans
      son fuseau (le conteneur tourne en UTC : le journal retardait d'une heure). Lot B fait : gravités `critical | warning | info`
-     dans le YAML et le code, `critique` et `alerte` acceptés et convertis (`SeverityWord`). Reste :
-     catalogue de messages `t()` pour alertes et journal (lot C, côté serveur aussi, pour les notifications sortantes) ;
-     la clé `locale` du YAML n'est lue nulle part. Gravités du YAML en
+     dans le YAML et le code, `critique` et `alerte` acceptés et convertis (`SeverityWord`). Lot C fait : alertes,
+     journal, notifications sortantes et durées passent par `t()` (`src/lib/i18n`, catalogue français et anglais,
+     pluriels de `Intl.PluralRules`) ; la langue est celle de `locale` dans le YAML, pour toute l'instance, choisie côté
+     serveur (`setLocale` à chaque lecture de la config) ; une clé sans traduction reprend le français. Restent hors du
+     catalogue : les mots que les sources fournissent (raison d'un conteneur, problème d'un volume, états de Home
+     Assistant) et toute l'interface, pour le P5. Gravités du YAML en
      anglais (`critical | warning | info`), les mots français toujours acceptés. `TZ` dans le `docker-compose.yml` fourni.
   8. **Dépôt et CI.** Fait : `prettier --check` et `svelte-check` dans la CI, avant les tests ; `CLAUDE.md.bak`,
      `docs/Design/`, `config/*.bak-*` ignorés ; `preemdesk.yaml` absent, le premier lancement écrit la démo

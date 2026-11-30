@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { eventLabel } from './frigate.js';
 
 const SUMMARY_EVERY_MS = 5 * 60 * 1000;
@@ -36,17 +37,20 @@ export function diffEvents(before, now, at = Date.now()) {
 		if (!previous) {
 			lines.push(
 				service.state === 'off'
-					? { kind: 'alert', text: `[ping] ${service.name} ne répond pas` }
+					? { kind: 'alert', text: t('log.ping.downAtStart', { name: service.name }) }
 					: { kind: 'muted', text: `[ping] ${service.name} · ${service.meta}` }
 			);
 			continue;
 		}
 		if (previous.state === service.state) continue;
 		if (service.state === 'off')
-			lines.push({ kind: 'alert', text: `[ping] ${service.name} ne répond plus` });
+			lines.push({ kind: 'alert', text: t('log.ping.down', { name: service.name }) });
 		else if (service.state === 'warn')
-			lines.push({ kind: 'alert', text: `[ping] ${service.name} répond mal · ${service.meta}` });
-		else lines.push({ kind: 'ok', text: `[ping] ${service.name} de nouveau en ligne` });
+			lines.push({
+				kind: 'alert',
+				text: t('log.ping.slow', { name: service.name, meta: service.meta })
+			});
+		else lines.push({ kind: 'ok', text: t('log.ping.up', { name: service.name }) });
 	}
 
 	const newest = before?.detections?.[0]?.start_time ?? 0;
@@ -65,12 +69,15 @@ export function diffEvents(before, now, at = Date.now()) {
 	if (now.streams) {
 		for (const stream of now.streams) {
 			if (!before?.streams?.some((other) => other.id === stream.id)) {
-				lines.push({ kind: 'info', text: `[plex] ${stream.user} regarde ${stream.title}` });
+				lines.push({
+					kind: 'info',
+					text: t('log.plex.watch', { user: stream.user, title: stream.title })
+				});
 			}
 		}
 		for (const stream of before?.streams ?? []) {
 			if (!now.streams.some((other) => other.id === stream.id)) {
-				lines.push({ kind: 'muted', text: `[plex] fin de ${stream.title}` });
+				lines.push({ kind: 'muted', text: t('log.plex.end', { title: stream.title }) });
 			}
 		}
 	}
@@ -79,11 +86,8 @@ export function diffEvents(before, now, at = Date.now()) {
 		const count = now.torrents.stuck.length;
 		lines.push(
 			count
-				? {
-						kind: 'alert',
-						text: `[qbittorrent] ${count} téléchargement${count > 1 ? 's' : ''} bloqué${count > 1 ? 's' : ''}`
-					}
-				: { kind: 'ok', text: '[qbittorrent] plus aucun téléchargement bloqué' }
+				? { kind: 'alert', text: t('log.torrents.stuck', { n: count }) }
+				: { kind: 'ok', text: t('log.torrents.clear') }
 		);
 	}
 
@@ -99,7 +103,7 @@ export function diffEvents(before, now, at = Date.now()) {
 		if (now.containers && !now.containers.failing.some((other) => other.name === container.name)) {
 			lines.push({
 				kind: 'ok',
-				text: `[${containerTag}] ${container.name} va de nouveau bien`
+				text: t('log.container.ok', { tag: containerTag, name: container.name })
 			});
 		}
 	}
@@ -108,15 +112,21 @@ export function diffEvents(before, now, at = Date.now()) {
 		const previous = before?.network?.checks.find((other) => other.name === check.name);
 		if (previous?.ok === check.ok) continue;
 		if (!check.ok)
-			lines.push({ kind: 'alert', text: `[réseau] ${check.name} en défaut · ${check.meta}` });
-		else if (previous) lines.push({ kind: 'ok', text: `[réseau] ${check.name} rétabli` });
+			lines.push({
+				kind: 'alert',
+				text: t('log.network.failed', { name: check.name, meta: check.meta })
+			});
+		else if (previous) lines.push({ kind: 'ok', text: t('log.network.ok', { name: check.name }) });
 	}
 
 	if (due) {
 		const services = now.services ?? [];
 		if (services.length) {
 			const up = services.filter((service) => service.state === 'up').length;
-			lines.push({ kind: 'ok', text: `[ping] ${up} services en ligne sur ${services.length}` });
+			lines.push({
+				kind: 'ok',
+				text: t('log.ping.summary', { up, total: services.length })
+			});
 		}
 		if (now.node) {
 			lines.push({
@@ -134,13 +144,20 @@ export function diffEvents(before, now, at = Date.now()) {
 		if (now.containers) {
 			lines.push({
 				kind: 'muted',
-				text: `[${containerTag}] ${now.containers.running} conteneurs actifs sur ${now.containers.total}`
+				text: t('log.containers.summary', {
+					tag: containerTag,
+					running: now.containers.running,
+					total: now.containers.total
+				})
 			});
 		}
 		if (now.torrents) {
 			lines.push({
 				kind: 'muted',
-				text: `[qbittorrent] ${now.torrents.total} torrents · ${now.torrents.downloading} en cours`
+				text: t('log.torrents.summary', {
+					total: now.torrents.total,
+					downloading: now.torrents.downloading
+				})
 			});
 		}
 	}

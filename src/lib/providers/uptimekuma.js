@@ -3,6 +3,7 @@
  * ouvre à une clé d'API (Settings › API Keys), en authentification basique, la clé en mot de passe.
  * `monitor_status` : 0 en panne, 1 en ligne, 2 en attente, 3 en maintenance.
  */
+import { t } from '#lib/i18n/t.js';
 import { basicAuth } from '#lib/sources/common.js';
 import { unreachable } from './json.js';
 
@@ -64,15 +65,14 @@ export function uptimeKumaAlert(card) {
 	if (!down.length) return null;
 	// Gatus donne ses sondes dans la même forme, sous son nom.
 	const label = card?.label ?? 'Uptime Kuma';
-	const of = /^[aeiouy]/i.test(label) ? `d'${label}` : `de ${label}`;
 	return {
-		title: `${down.length} sonde${down.length > 1 ? 's' : ''} ${of} en panne`,
+		title: t('alert.probes', { n: down.length, label }),
 		meta: `${down
 			.slice(0, 3)
 			.map((row) => row.name)
 			.join(', ')}${down.length > 3 ? '…' : ''}`,
 		service: card?.source ?? 'uptimekuma',
-		short: `${down.length} en panne`
+		short: t('alert.down.short', { n: down.length })
 	};
 }
 

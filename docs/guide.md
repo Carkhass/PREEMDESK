@@ -7,6 +7,8 @@
 
 Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 
+- **Alertes en anglais.** `locale: en-GB` dans le YAML : les alertes, le journal et les notifications sortantes passent
+  en anglais, aussitôt le fichier relu. L'interface reste en français pour l'instant.
 - **Météo.** Une source `weather` (une ville, sans clé : Open-Meteo) et sa carte MÉTÉO, qui montre le temps qu'il fait,
   puis les prochaines heures, puis 5 jours, selon la place qu'on lui donne. Le réglage « Météo sous l'horloge » la met
   à côté de la date.
