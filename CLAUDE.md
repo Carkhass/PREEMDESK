@@ -468,12 +468,13 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   FreshRSS, OPNsense, UniFi, OpenWrt, Nginx Proxy Manager, Traefik, les modèles de la carte générée (Gitea ou Forgejo, Bazarr, Healthchecks, Syncthing), Scrutiny, Gatus, CrowdSec, Navidrome, l'écoute d'Audiobookshelf, Beszel, les agendas iCal (Google, Nextcloud), Jellyseerr (Seerr et Overseerr,
   eux, vérifiés). À compléter à chaque nouvelle source qui n'a pas tourné sur une vraie machine.
 - **P5** — Publication : i18n (FR/EN), README avec captures (dont `docs/sondes.md` et ses alternatives) et un `docker run`
-  d'une ligne, licence (AGPL-3.0, faite), image Docker publique. `CONTRIBUTING`, `SECURITY.md` avec le modèle de menace (zones, terminal),
+  d'une ligne (brouillon fait : `README.md`, captures de la démo dans `docs/captures/`, l'image `ghcr.io/OWNER/…` à
+  nommer ; passera en anglais et en français), licence (AGPL-3.0, faite), image Docker publique. `CONTRIBUTING`, `SECURITY.md` avec le modèle de menace (zones, terminal),
   et une démo en ligne, en lecture seule, sur les données factices.
   Le guide d'utilisation part de `docs/guide.md` (brouillon tenu à jour : installation, secrets, zones, terminal, et la
-  liste des **fonctions pratiques**, qui servira au README). À faire avant de publier : une passe sur tout le projet
-  (code, CLAUDE.md, design system, key-docs) pour retrouver les fonctions pratiques oubliées dans cette liste, celles
-  d'avant la convention surtout. Il devra expliquer comment relier la carte Notes à Obsidian ou un outil semblable (`notes.dir`, coffre monté dans le conteneur),
+  liste des **fonctions pratiques**, qui servira au README). Fait (30 nov. 2026) : une passe sur tout le projet (code,
+  CLAUDE.md, design system, key-docs, exemple YAML, `meta.js`, réglages, sondes) pour retrouver les fonctions pratiques
+  oubliées, rangées en 12 thèmes. Reste : il devra expliquer comment relier la carte Notes à Obsidian ou un outil semblable (`notes.dir`, coffre monté dans le conteneur),
   et la règle des cartes : une carte à source unique se pose une fois par source (deux hyperviseurs, jamais deux fois le
   même), une carte qui réunit ses sources une seule fois par desk (voir `docs/design-system.md`, Mode édition).
   Revoir aussi le nom et le vocabulaire (« preem », « choom », « netrunner » viennent de l'univers Cyberpunk) : aucun lien suggéré avec le jeu.
@@ -511,6 +512,14 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
 - **Cartes repliées en chiffres** — Une carte trop petite pour ses graphiques (anneaux, battement, courbes) les remplace par
   une liste de chiffres, au lieu de défiler ou de grandir : une autre réponse que le minimum mesuré (`FIT_CONTENT`), à
   confronter avec lui.
+- **Desk en étiquettes** — Réponse à « trop de choses affichées » (retours lus sur Reddit à propos d'autres dashboards) :
+  un affichage fait des seules étiquettes des cartes, chacune avec son état et un chiffre clé (« TÉLÉCHARGEMENTS ● 2
+  bloqués »), qu'un bouton ouvre en carte complète, en poussant les étiquettes voisines. Les étiquettes rangées en socles :
+  par rubrique de la bibliothèque, par source (un socle « Proxmox » ; une carte qui mêle ses sources va dans un socle à
+  part), ou libres. À étudier : un résumé par carte dans son contrat (`summary(data) → { status, text }`), utile aussi à
+  l'interface texte, au mode e-ink et aux cartes repliées en chiffres ; les cartes repliables d'abord dans la pile du
+  téléphone, qui coule déjà, puis un desk sans plateau ; une carte en défaut qui s'allume, ou s'ouvre d'elle-même, sans
+  faire sauter la page à chaque alerte qui clignote. Une maquette avant le code.
 - **Mode e-ink** — Pour liseuse ou écran à encre : noir et blanc franc, sans dégradé ni transparence ni animation,
   rafraîchissement lent et complet de la page. À valider sur un vrai écran.
 - **En-tête latéral** — L'en-tête à gauche ou à droite de l'écran (`side: left | right`) : les quatre blocs empilés en
