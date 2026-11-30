@@ -28,8 +28,18 @@ export function mapNavidrome(body, stale = 15) {
 		}));
 }
 
-/** @param {any} body réponse de `/api/users/online` */
-export function mapAudiobookshelf(body) {
+/** L'application d'Audiobookshelf signale où elle en est toutes les ~15 s pendant la lecture. */
+const ABS_PLAYING_MS = 60_000;
+/** Une session ouverte mais immobile reste en pause ce temps-là, puis quitte la carte. */
+const ABS_PAUSED_MS = 10 * 60_000;
+
+/**
+ * Audiobookshelf garde une session ouverte bien après la pause : seul `updatedAt`, le dernier signe de
+ * l'application, dit si le livre avance. Sans lui (version ancienne), la session est tenue pour en cours.
+ * @param {any} body réponse de `/api/users/online`
+ * @param {number} [now] En millisecondes.
+ */
+export function mapAudiobookshelf(body, now = Date.now()) {
 	const users = new Map(
 		(Array.isArray(body?.usersOnline) ? body.usersOnline : []).map((/** @type {any} */ user) => [
 			user.id,
@@ -38,8 +48,10 @@ export function mapAudiobookshelf(body) {
 	);
 	/** @type {any[]} */
 	const sessions = Array.isArray(body?.openSessions) ? body.openSessions : [];
+	const idle = (/** @type {any} */ session) =>
+		Number.isFinite(session?.updatedAt) ? now - session.updatedAt : 0;
 	return sessions
-		.filter((session) => session?.displayTitle)
+		.filter((session) => session?.displayTitle && idle(session) <= ABS_PAUSED_MS)
 		.map((session) => {
 			const duration = Number(session.duration) || 0;
 			const at = Number(session.currentTime) || 0;
@@ -49,7 +61,7 @@ export function mapAudiobookshelf(body) {
 					? `${session.displayAuthor} — ${session.displayTitle}`
 					: String(session.displayTitle),
 				user: session.user?.username ?? users.get(session.userId) ?? '—',
-				state: 'playing',
+				state: idle(session) <= ABS_PLAYING_MS ? 'playing' : 'paused',
 				progress: duration ? Math.min(100, Math.round((at / duration) * 100)) : 0,
 				decision: 'direct',
 				player: session.deviceInfo?.clientName ?? session.deviceInfo?.deviceName ?? '',

@@ -352,23 +352,43 @@ test('Écoute : Navidrome et Audiobookshelf dans la forme des flux de la lecture
 		[['Kavinsky — Nightcall', 'camille', 'Feishin', 'navidrome']]
 	);
 	assert.deepEqual(mapNavidrome({}), []);
-	const books = mapAudiobookshelf({
-		usersOnline: [{ id: 'u1', username: 'alex' }],
-		openSessions: [
-			{
-				id: 's1',
-				userId: 'u1',
-				displayTitle: 'Neuromancien',
-				displayAuthor: 'William Gibson',
-				currentTime: 1800,
-				duration: 36000,
-				deviceInfo: { clientName: 'Abs Android' }
-			}
-		]
+	const at = 1_800_000_000_000;
+	const session = (/** @type {string} */ id, /** @type {number | undefined} */ ago) => ({
+		id,
+		userId: 'u1',
+		displayTitle: `Livre ${id}`,
+		displayAuthor: 'William Gibson',
+		currentTime: 1800,
+		duration: 36000,
+		deviceInfo: { clientName: 'Abs Android' },
+		...(ago === undefined ? {} : { updatedAt: at - ago })
 	});
+	const books = mapAudiobookshelf(
+		{
+			usersOnline: [{ id: 'u1', username: 'alex' }],
+			// Signalée il y a 10 s, il y a 3 min, il y a une heure, jamais (version ancienne).
+			openSessions: [
+				session('a', 10_000),
+				session('b', 180_000),
+				session('c', 3_600_000),
+				session('d', undefined)
+			]
+		},
+		at
+	);
 	assert.deepEqual(
-		books.map((stream) => [stream.title, stream.user, stream.progress, stream.player]),
-		[['William Gibson — Neuromancien', 'alex', 5, 'Abs Android']]
+		books.map((stream) => [
+			stream.title,
+			stream.user,
+			stream.progress,
+			stream.player,
+			stream.state
+		]),
+		[
+			['William Gibson — Livre a', 'alex', 5, 'Abs Android', 'playing'],
+			['William Gibson — Livre b', 'alex', 5, 'Abs Android', 'paused'],
+			['William Gibson — Livre d', 'alex', 5, 'Abs Android', 'playing']
+		]
 	);
 });
 

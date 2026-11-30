@@ -5,6 +5,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Lecture : un livre audio en pause sur Audiobookshelf passe en pause sur la carte, puis la quitte au bout de 10 min.
 - Caméras : chronologie des 24 dernières heures dans la lightbox, alertes et enregistrements de Frigate, un clic pour revoir.
 - Notifications : destinations ajoutées, modifiées et retirées depuis les réglages, webhooks et jetons dans `.env`.
 - Alertes, journal et notifications en anglais avec `locale: en-GB` (le français reste le défaut ; l’interface suivra).
