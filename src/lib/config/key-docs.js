@@ -14,6 +14,11 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	locale:
 		'Langue de l’instance, au format BCP 47 : fr-FR (défaut) ou en-GB. Les alertes, le journal et les notifications sortantes suivent ; une langue sans traduction reste en français. L’interface elle-même reste en français pour l’instant.',
 	appearance: "Apparence et effets. Le panneau d'apparence écrit ici ; une clé absente prend sa valeur par défaut.",
+	ambiances:
+		"Ambiances à soi, deux au plus : enregistrées depuis le panneau des réglages (AMBIANCE, quand il dit PERSONNALISÉ), elles s'y ajoutent aux préréglages comme des boutons.",
+	'ambiances.*.name': 'Nom du bouton, 16 caractères au plus : PERSO 1 à l’enregistrement, à changer ici (SOIRÉE).',
+	'ambiances.*.values':
+		"Ce que l'ambiance règle : les mêmes clés qu'un préréglage (mouvement, effets, halo, comètes, bandeau, salutation), décrites sous appearance.",
 	'appearance.theme':
 		"Couleurs de l'interface : jaune, cyan, rose, signature (dégradé), synthwave, ou perso (la couleur d'accent, voir accent).",
 	'appearance.accent':
@@ -357,6 +362,9 @@ function docOf(path) {
 	const parts = canonical(path);
 	const exact = DOCS[parts.join('.')];
 	if (exact) return exact;
+	// Les valeurs d'une ambiance sont des clés d'apparence.
+	if (parts[0] === 'ambiances' && parts[2] === 'values' && parts.length === 4)
+		return DOCS[`appearance.${parts[3]}`];
 	// Les clés communes aux sources : `providers.*.url`.
 	if (parts[0] === 'providers' && parts.length === 3) return DOCS[`providers.*.${parts[2]}`];
 	return undefined;

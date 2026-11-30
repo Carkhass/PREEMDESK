@@ -550,5 +550,42 @@ test('préréglages : mêmes clés, valeurs permises, Standard = défauts', asyn
 	}
 	assert.equal(presetOf(DEFAULTS)?.id, 'standard');
 	assert.equal(presetOf({ ...DEFAULTS, glowLevel: 110 }), null);
-	assert.equal(presetOf({ ...DEFAULTS, ...PRESETS[3].values })?.id, 'kiosk');
+	assert.equal(presetOf({ ...DEFAULTS, ...PRESETS[2].values })?.id, 'kiosk');
+});
+
+test('ambiances à soi : gardées à leur place, reconnues, écrites et relues par le YAML', async () => {
+	const { keepAmbiance, presetOf, MAX_AMBIANCES } = await import('#lib/theme/presets.js');
+	const { DEFAULTS } = await import('#lib/theme/appearance.js');
+	const { applyEdits } = await import('#lib/config/write.js');
+	const { ConfigSchema } = await import('#lib/config/schema.js');
+	const { parse } = await import('yaml');
+	const v = await import('valibot');
+
+	const mine = { ...DEFAULTS, glowLevel: 110, scanlines: 10 };
+	assert.equal(presetOf(mine), null);
+	// Une place libre plus loin se remplit à la suite ; une place prise garde son nom.
+	let own = keepAmbiance([], 1, mine);
+	assert.deepEqual(
+		own.map(({ name }) => name),
+		['PERSO 1']
+	);
+	assert.equal(own[0].values.glowLevel, 110);
+	assert.ok(!('theme' in own[0].values));
+	assert.equal(presetOf(mine, own)?.name, 'PERSO 1');
+	own = keepAmbiance([{ ...own[0], name: 'SOIRÉE' }], 0, { ...mine, glowLevel: 120 });
+	assert.deepEqual(
+		own.map(({ name }) => name),
+		['SOIRÉE']
+	);
+	assert.equal(own[0].values.glowLevel, 120);
+	own = keepAmbiance(own, 1, mine);
+	assert.equal(own.length, MAX_AMBIANCES);
+
+	const text = applyEdits('title: T # gardé' + String.fromCharCode(10), { ambiances: own });
+	assert.match(text, /# gardé/);
+	const Ambiances = ConfigSchema.entries.ambiances;
+	assert.deepEqual(v.parse(Ambiances, parse(text).ambiances), own);
+	assert.doesNotMatch(applyEdits(text, { ambiances: [] }), /ambiances/);
+	// Trois, c'est une de trop.
+	assert.equal(v.safeParse(Ambiances, [...own, own[0]]).success, false);
 });

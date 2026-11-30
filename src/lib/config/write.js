@@ -19,6 +19,7 @@ import { keepFormat } from './keep-format.js';
  *     desks?: (EditedLayout & { id: string, name: string, wide?: EditedLayout })[]
  *   },
  *   appearance?: Record<string, string | number | boolean>,
+ *   ambiances?: { name: string, values: Record<string, unknown> }[],
  *   serviceOrder?: string[],
  *   unwatched?: string[],
  *   switchedOff?: string[],
@@ -671,6 +672,15 @@ export function applyEdits(text, edits) {
 	for (const [key, value] of Object.entries(appearance ?? {})) {
 		doc.setIn(['appearance', key], value);
 	}
+
+	if (edits.ambiances?.length) {
+		doc.set(
+			'ambiances',
+			edits.ambiances.map(({ name, values }) =>
+				doc.createNode({ name, values: doc.createNode(values, { flow: true }) })
+			)
+		);
+	} else if (edits.ambiances) doc.delete('ambiances');
 
 	if (serviceOrder) writeServiceOrder(doc, serviceOrder);
 	if (edits.cardSources) writeCardSources(doc, edits.cardSources);

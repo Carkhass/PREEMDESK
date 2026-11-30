@@ -1,7 +1,8 @@
 /**
  * Les préréglages du panneau : ils règlent le mouvement, les effets et l'en-tête, jamais les couleurs, le
  * fond ni les cartes, qui restent les choix de chacun. Tous nomment les mêmes clés : un seul peut
- * correspondre à la fois, sinon le panneau dit « personnalisé ».
+ * correspondre à la fois, sinon le panneau dit « personnalisé ». Deux ambiances à soi (`ambiances:` du YAML)
+ * s'y ajoutent, enregistrées depuis le panneau.
  * @type {{ id: string, name: string, text: string, values: Partial<import('./appearance.js').Appearance> }[]}
  */
 export const PRESETS = [
@@ -42,24 +43,6 @@ export const PRESETS = [
 		}
 	},
 	{
-		id: 'demo',
-		name: 'DÉMO',
-		text: 'Pour montrer son homelab : halo fort, scanlines, logo agité, comètes rapides.',
-		values: {
-			glitches: true,
-			glow: true,
-			glowLevel: 150,
-			effects: 'permanent',
-			artifacts: 70,
-			logoGlitch: 70,
-			decodeMs: 1400,
-			scanlines: 25,
-			cometSpeed: 'fast',
-			tickerSpeed: 'normal',
-			greeting: true
-		}
-	},
-	{
 		id: 'kiosk',
 		name: 'KIOSQUE',
 		text: 'Un écran mural qu’on lit de loin : rien ne saute, pas de salutation, bandeau lent.',
@@ -79,11 +62,49 @@ export const PRESETS = [
 	}
 ];
 
+/** Les clés qu'une ambiance règle, les mêmes pour toutes. */
+export const PRESET_KEYS = /** @type {(keyof import('./appearance.js').Appearance)[]} */ (
+	Object.keys(PRESETS[0].values)
+);
+
+/** Combien d'ambiances à soi le YAML garde. */
+export const MAX_AMBIANCES = 2;
+
+/**
+ * Les préréglages, puis les ambiances à soi, sous la même forme.
+ * @param {{ name: string, values: Record<string, unknown> }[]} [ambiances]
+ * @returns {{ id: string, name: string, text: string, values: Record<string, unknown> }[]}
+ */
+export const allPresets = (ambiances = []) => [
+	...PRESETS,
+	...ambiances.map(({ name, values }, index) => ({
+		id: `own-${index}`,
+		name,
+		text: 'Ambiance à soi, enregistrée depuis ce panneau.',
+		values
+	}))
+];
+
 /**
  * Le préréglage que les réglages suivent exactement, ou rien.
  * @param {Record<string, unknown>} appearance
+ * @param {{ name: string, values: Record<string, unknown> }[]} [ambiances]
  */
-export const presetOf = (appearance) =>
-	PRESETS.find((preset) =>
+export const presetOf = (appearance, ambiances) =>
+	allPresets(ambiances).find((preset) =>
 		Object.entries(preset.values).every(([key, value]) => appearance[key] === value)
 	) ?? null;
+
+/**
+ * Les ambiances à soi une fois l'actuelle enregistrée à la place `slot` : seules les clés d'une ambiance.
+ * @param {{ name: string, values: Record<string, unknown> }[]} ambiances
+ * @param {number} slot
+ * @param {Record<string, unknown>} appearance
+ */
+export function keepAmbiance(ambiances, slot, appearance) {
+	const values = Object.fromEntries(PRESET_KEYS.map((key) => [key, appearance[key]]));
+	const next = ambiances.slice(0, MAX_AMBIANCES);
+	const at = Math.min(slot, next.length);
+	next[at] = { name: next[at]?.name ?? `PERSO ${at + 1}`, values };
+	return next;
+}

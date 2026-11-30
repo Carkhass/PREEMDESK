@@ -5,6 +5,7 @@ import * as v from 'valibot';
 import { Http, Severity, SeverityWord } from '#lib/sources/common.js';
 import { SOURCES } from '#lib/sources/index.js';
 import { CHOICES, RANGES } from '#lib/theme/appearance.js';
+import { MAX_AMBIANCES, PRESET_KEYS } from '#lib/theme/presets.js';
 import { DARK_COLOR_MESSAGE, HEX_COLOR, isReadableColor } from '#lib/theme/color.js';
 import { isWallpaperChoice } from '#lib/theme/wallpaper.js';
 import { FIRST_DESK_ID, TAB_TYPES, WIDGET_TYPES } from '#lib/widgets/types.js';
@@ -95,6 +96,17 @@ const Appearance = v.partial(
 		alertSlow: v.boolean(),
 		alertSound: v.boolean()
 	})
+);
+
+/** Les ambiances à soi du panneau : un nom, et les valeurs des clés qu'une ambiance règle. */
+const Ambiances = v.pipe(
+	v.array(
+		v.object({
+			name: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(16)),
+			values: v.pick(Appearance, /** @type {any} */ (PRESET_KEYS))
+		})
+	),
+	v.maxLength(MAX_AMBIANCES)
 );
 
 /** Une adresse ou une plage, IPv4 ou IPv6 : `192.168.1.0/24`, `fd00::/8`, `192.168.1.42`. */
@@ -391,6 +403,7 @@ export const ConfigSchema = v.object({
 	),
 	locale: v.optional(v.string(), 'fr-FR'),
 	appearance: v.optional(Appearance, {}),
+	ambiances: v.optional(Ambiances),
 	// Les notes : un dossier de fichiers Markdown, à côté de la config ou ailleurs (un coffre Obsidian).
 	notes: v.optional(v.object({ dir: v.optional(v.pipe(v.string(), v.nonEmpty())) })),
 	// Les cibles de latence de la carte Débit, sondées par Preemdesk (une connexion TCP chronométrée).
@@ -694,6 +707,8 @@ export const EditsSchema = v.object({
 		})
 	),
 	appearance: v.optional(Appearance),
+	// Les ambiances à soi, la liste entière à chaque écriture.
+	ambiances: v.optional(Ambiances),
 	// La source d'une carte, choisie depuis son étiquette : la carte est désignée par sa place.
 	cardSources: v.optional(
 		v.object({

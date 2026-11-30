@@ -5,6 +5,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Réglages : une ambiance personnalisée se garde dans PERSO 1 ou PERSO 2 (`ambiances:`), un bouton de plus à côté de
+  CALME, STANDARD et KIOSQUE ; le préréglage DÉMO est retiré.
 - Démo : le desk Réseau montre sa topologie et son flux, au lieu de « Rien à dessiner ».
 - Flux : une machine qui s'ouvre d'elle-même sans service connu reste fermée, au lieu d'afficher « RIEN ICI ».
 - Comètes de la carte Ressources : « aucune » dans Ambiance (`cometSpeed: off`) les retire.

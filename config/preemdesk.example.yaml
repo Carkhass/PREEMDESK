@@ -70,6 +70,12 @@ appearance:
   alertSlow: false        # rythme deux fois plus lent
   alertSound: false       # bip à l'apparition (le navigateur exige un clic préalable)
 
+# Ambiances à soi, deux au plus : le panneau des réglages les écrit (GARDER DANS, quand il dit PERSONNALISÉ) et en
+# fait des boutons à côté de CALME, STANDARD et KIOSQUE. `name` se renomme ici, 16 caractères au plus.
+# ambiances:
+#   - name: SOIRÉE
+#     values: { glitches: false, glow: true, glowLevel: 60, effects: state, artifacts: 0, logoGlitch: 0, decodeMs: 0, scanlines: 0, cometSpeed: slow, tickerSpeed: slow, greeting: false }
+
 # Le titre d'une carte qui lit un seul service ouvre son interface, le nom d'une source celle de la lecture en cours,
 # et chaque socle de Services son gestionnaire.
 # L'adresse est `url` ; ajoute `href: https://…` à un provider si le navigateur doit passer par une autre.

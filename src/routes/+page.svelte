@@ -1743,6 +1743,16 @@
 	 */
 	const postEdits = (edits) => sendEdits(data.configRevision, edits);
 
+	/**
+	 * Les ambiances à soi du panneau, écrites aussitôt : elles ne passent pas par l'aperçu des réglages.
+	 * @param {{ name: string, values: Record<string, unknown> }[]} ambiances
+	 */
+	async function saveAmbiances(ambiances) {
+		const problem = await postEdits({ ambiances });
+		if (!problem) await invalidateAll();
+		return problem;
+	}
+
 	/** La carte dont la source s'écrit, et les refus par carte. */
 	let sourceBusy = $state('');
 	/** @type {Record<string, string>} */
@@ -2394,6 +2404,8 @@
 		pending={Object.keys(pendingSettings).length}
 		ondiscard={discardSettings}
 		onsave={data.edit.enabled ? saveSettings : undefined}
+		ambiances={data.ambiances}
+		onambiances={data.edit.enabled ? saveAmbiances : undefined}
 		saveMessage={settingsMessage}
 		auth={data.auth}
 		ontest={toggleAlertTest}

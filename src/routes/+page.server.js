@@ -56,6 +56,7 @@ export async function load({ url, locals }) {
 		brand: config.logo ?? null,
 		appearance,
 		appearanceDefaults,
+		ambiances: config.ambiances ?? [],
 		serviceOrder: config.serviceOrder ?? [],
 		layouts: {
 			desks,

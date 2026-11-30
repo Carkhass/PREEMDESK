@@ -527,7 +527,8 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   de ce côté-là, et une largeur qui laisse lire l'horloge et les desks.
 - **Panneau des réglages** — Fait (maquette : artifact « Réglages Preemdesk ») : sept sujets dans un rail qui suit le
   défilement, une ligne d'aide sous chaque réglage, réglages fins repliés (logo, relais du titre), préréglages
-  d'ambiance (`src/lib/theme/presets.js`, sans clé dans le YAML : ils posent des valeurs), curseurs qui affichent leur
+  d'ambiance (`src/lib/theme/presets.js`, sans clé dans le YAML : ils posent des valeurs ; DÉMO retiré ; PERSONNALISÉ se
+  garde dans PERSO 1 ou 2, écrites aussitôt sous `ambiances:`, `keepAmbiance`), curseurs qui affichent leur
   valeur en direct, ANNULER ; sur téléphone, une seule liste aux titres collés en haut. Les effets de l'alerte critique
   ont leur sujet, Alertes, sous Performances, avec TESTER (`?alerttest=1` le lance aussi depuis l'adresse).
 - **Desks depuis l'en-tête** — Fait : le + de la barre des desks ouvre leur menu hors du mode édition (renommer,

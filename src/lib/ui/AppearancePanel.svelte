@@ -1,7 +1,7 @@
 <script>
 	import { LIGHT_FORCED } from '#lib/theme/appearance.js';
 	import { applyAppearance } from '#lib/theme/apply.js';
-	import { PRESETS, presetOf } from '#lib/theme/presets.js';
+	import { allPresets, keepAmbiance, MAX_AMBIANCES, presetOf } from '#lib/theme/presets.js';
 	import { accentFill, CUSTOM_THEME, THEMES, themeOf } from '#lib/theme/themes.js';
 	import {
 		DARK_COLOR_MESSAGE,
@@ -20,10 +20,22 @@
 	 *   ondiscard?: () => Promise<void>,
 	 *   saveMessage: string,
 	 *   auth?: { via: 'proxy' | 'password' | null, user: string | null },
-	 *   ontest?: () => void
+	 *   ontest?: () => void,
+	 *   ambiances?: { name: string, values: Record<string, unknown> }[],
+	 *   onambiances?: (ambiances: { name: string, values: Record<string, unknown> }[]) => Promise<string | null>
 	 * }}
 	 */
-	let { appearance, pending, onsave, ondiscard, saveMessage, auth, ontest } = $props();
+	let {
+		appearance,
+		pending,
+		onsave,
+		ondiscard,
+		saveMessage,
+		auth,
+		ontest,
+		ambiances = [],
+		onambiances
+	} = $props();
 
 	/** TESTER : le panneau se ferme pour laisser voir l'incident fictif, avec les effets en aperçu. */
 	function testAlert() {
@@ -469,11 +481,26 @@
 	}
 
 	/** Un préréglage pose toutes ses valeurs d'un coup, en aperçu comme le reste. */
-	const preset = $derived(presetOf(appearance));
-	/** @param {(typeof PRESETS)[number]} chosen */
+	const presets = $derived(allPresets(ambiances));
+	const preset = $derived(presetOf(appearance, ambiances));
+	/** @param {(typeof presets)[number]} chosen */
 	function applyPreset(chosen) {
 		const next = { ...appearance, ...chosen.values };
 		applyAppearance(next, 'glow', next.glow);
+	}
+
+	/** Les places des ambiances à soi : celles prises, puis une libre s'il en reste. */
+	const slots = $derived(
+		Array.from({ length: Math.min(ambiances.length + 1, MAX_AMBIANCES) }, (_, slot) => slot)
+	);
+	let keeping = $state(false);
+	let keepError = $state('');
+	/** Garde l'ambiance actuelle à la place `slot` : écrite aussitôt dans le YAML. @param {number} slot */
+	async function keep(slot) {
+		if (!onambiances || keeping) return;
+		keeping = true;
+		keepError = (await onambiances(keepAmbiance(ambiances, slot, appearance))) ?? '';
+		keeping = false;
 	}
 
 	/** La valeur d'un curseur pendant qu'on le tire : l'adresse ne change qu'au relâché. @type {Record<string, number>} */
@@ -788,7 +815,7 @@
 	<div class="presets">
 		<span class="presets-label font-mono" id="presets-label">AMBIANCE</span>
 		<div class="preset-row" role="group" aria-labelledby="presets-label">
-			{#each PRESETS as choice (choice.id)}
+			{#each presets as choice (choice.id)}
 				<button
 					type="button"
 					class="preset font-mono"
@@ -805,6 +832,22 @@
 				à ses valeurs, sans toucher aux couleurs, au fond ni aux cartes.
 			{/if}
 		</p>
+		{#if !preset && onambiances}
+			<div class="keep">
+				<span class="keep-label font-mono" id="keep-label">GARDER DANS</span>
+				{#each slots as slot (slot)}
+					<button
+						type="button"
+						class="keep-slot font-mono"
+						aria-describedby="keep-label"
+						disabled={keeping}
+						onclick={() => keep(slot)}
+						>{ambiances[slot] ? `REMPLACER ${ambiances[slot].name}` : `PERSO ${slot + 1}`}</button
+					>
+				{/each}
+				{#if keepError}<span class="keep-error" role="alert">{keepError}</span>{/if}
+			</div>
+		{/if}
 	</div>
 
 	<div class="body">
@@ -906,7 +949,7 @@
 		outline: none;
 	}
 
-	/* Les préréglages : une rangée de quatre, et ce que fait celui qui est actif. */
+	/* Les préréglages et les ambiances à soi sur une rangée, et ce que fait celui qui est actif. */
 	.presets {
 		flex: none;
 		display: grid;
@@ -922,12 +965,16 @@
 	}
 	.preset-row {
 		display: grid;
-		grid-template-columns: repeat(4, minmax(0, 1fr));
+		grid-auto-flow: column;
+		grid-auto-columns: minmax(0, 1fr);
 		border: 1px solid var(--color-line);
 	}
 	.preset {
 		min-height: var(--control);
-		padding: 0 0.5rem;
+		padding: 0.2rem 0.5rem;
+		/* Un nom d'ambiance à soi peut être long : il passe à la ligne plutôt que de déborder. */
+		overflow-wrap: anywhere;
+		line-height: 1.15;
 		color: var(--color-label);
 		font-size: 0.72rem;
 		letter-spacing: 0.1em;
@@ -950,6 +997,34 @@
 		color: var(--color-label);
 		font-size: 0.82rem;
 		line-height: 1.35;
+	}
+	.keep {
+		grid-column: 2;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem 0.6rem;
+	}
+	.keep-label {
+		color: var(--color-label);
+		font-size: 0.7rem;
+		letter-spacing: 0.16em;
+	}
+	.keep-slot {
+		min-height: var(--control);
+		padding: 0 0.75rem;
+		border: 1px solid var(--color-line);
+		color: var(--color-bright);
+		font-size: 0.72rem;
+		letter-spacing: 0.1em;
+	}
+	.keep-slot:hover:not(:disabled) {
+		border-color: var(--acc);
+		color: #fff;
+	}
+	.keep-error {
+		color: var(--color-warn);
+		font-size: 0.82rem;
 	}
 	.preset-note strong {
 		color: var(--color-bright);
@@ -1459,8 +1534,21 @@
 		.presets {
 			grid-template-columns: minmax(0, 1fr);
 		}
-		.preset-note {
+		.preset-note,
+		.keep {
 			grid-column: 1;
+		}
+		/* Cinq boutons ne tiennent pas sur une ligne de téléphone : trois par ligne. */
+		.preset-row {
+			grid-auto-flow: row;
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+		.preset:nth-child(3n + 1) {
+			border-left: 0;
+		}
+		.preset:nth-child(n + 4) {
+			min-height: calc(var(--control) + 1px);
+			border-top: 1px solid var(--color-line);
 		}
 		.body {
 			grid-template-columns: minmax(0, 1fr);
