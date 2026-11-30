@@ -55,6 +55,14 @@
 		widgetsOf,
 		FIT_CONTENT
 	} from '#lib/widgets/plateau.js';
+	import {
+		cellAt,
+		dropMessage,
+		edgeMoves,
+		followPointer,
+		limitReason,
+		resizeMessage
+	} from '#lib/widgets/plateau-gestures.js';
 	import { WIDGETS } from '#lib/widgets/registry.js';
 	import { filterServices, sortServices } from '#lib/widgets/services/filter.js';
 	import Ticker from '#lib/widgets/ticker/Component.svelte';
@@ -1306,37 +1314,6 @@
 	}
 
 	/**
-	 * Le pointeur, en cases du plateau.
-	 * @param {PointerEvent} event
-	 * @param {NonNullable<ReturnType<typeof plateauFrame>>} frame
-	 */
-	const cellAt = (event, frame) => ({
-		x: ((event.clientX - frame.rect.left) / frame.rect.width) * frame.grid.cols,
-		y: ((event.clientY - frame.rect.top) / frame.rect.height) * frame.grid.rows
-	});
-
-	/**
-	 * Pourquoi un bord s'arrête : le bord du plateau, le minimum de la carte, ou ses voisines.
-	 * @param {any} card
-	 * @param {'left' | 'right' | 'top' | 'bottom'} edge
-	 * @param {{ cols: number, rows: number }} grid
-	 * @param {boolean} shrinking
-	 */
-	function limitReason(card, edge, grid, shrinking) {
-		if (shrinking) {
-			return `déjà à sa taille minimale (${Math.min(card.minW, grid.cols)} × ${Math.min(card.minH, grid.rows)}).`;
-		}
-		const atBorder =
-			(edge === 'left' && card.x === 0) ||
-			(edge === 'top' && card.y === 0) ||
-			(edge === 'right' && card.x + card.w === grid.cols) ||
-			(edge === 'bottom' && card.y + card.h === grid.rows);
-		return atBorder
-			? 'bord du plateau atteint.'
-			: 'plus de place de ce côté, les voisines sont à leur taille minimale.';
-	}
-
-	/**
 	 * Tire un bord ou un coin de carte : la carte prend les cases libres, puis pousse et rétrécit ses voisines.
 	 * @param {PointerEvent} event
 	 * @param {number} index
@@ -1348,43 +1325,18 @@
 		event.preventDefault();
 		event.stopPropagation();
 		const original = editCards(draft[scope].widgets);
-		const base = original[index];
-		const title = titleOf(base.type);
-		const lineOf = (/** @type {'left' | 'right' | 'top' | 'bottom'} */ edge) =>
-			edge === 'left'
-				? base.x
-				: edge === 'right'
-					? base.x + base.w
-					: edge === 'top'
-						? base.y
-						: base.y + base.h;
+		const title = titleOf(original[index].type);
 		const start = cellAt(event, frame);
 		holdGesture();
-		const move = (/** @type {PointerEvent} */ moved) => {
-			const now = cellAt(moved, frame);
-			const moves = edges.map((edge) => {
-				const horizontal = edge === 'left' || edge === 'right';
-				const line = lineOf(edge);
-				const to = line + Math.round(horizontal ? now.x - start.x : now.y - start.y);
-				const shift = to - line;
-				return { edge, delta: edge === 'left' || edge === 'top' ? -shift : shift };
-			});
-			const result = plateauMoveEdges(original, index, moves, frame.grid);
-			draft[scope] = { ...draft[scope], widgets: widgetsOf(result.cards) };
-			const card = result.cards[index];
-			editMessage = result.limited
-				? `${title} : ${limitReason(card, result.limited.edge, frame.grid, result.limited.delta < 0)}`
-				: `${title} : ${card.w} × ${card.h} cases`;
-		};
-		const stop = () => {
-			removeEventListener('pointermove', move);
-			removeEventListener('pointerup', stop);
-			removeEventListener('pointercancel', stop);
-			releaseGesture();
-		};
-		addEventListener('pointermove', move);
-		addEventListener('pointerup', stop);
-		addEventListener('pointercancel', stop);
+		followPointer({
+			move: (moved) => {
+				const moves = edgeMoves(original[index], edges, start, cellAt(moved, frame));
+				const result = plateauMoveEdges(original, index, moves, frame.grid);
+				draft[scope] = { ...draft[scope], widgets: widgetsOf(result.cards) };
+				editMessage = resizeMessage(title, result, index, frame.grid);
+			},
+			end: releaseGesture
+		});
 	}
 
 	/**
@@ -1419,8 +1371,6 @@
 		let shownCell = '';
 		/** @type {ReturnType<typeof setTimeout> | undefined} */
 		let settle;
-		/** @type {ReturnType<typeof placeCard> | null} */
-		let result = null;
 
 		function lift() {
 			ghost = /** @type {HTMLElement} */ (element?.cloneNode(true));
@@ -1437,24 +1387,6 @@
 			draggingKey = slotKey(card);
 		}
 
-		const move = (/** @type {PointerEvent} */ moved) => {
-			if (!ghost) {
-				if (Math.hypot(moved.clientX - from.x, moved.clientY - from.y) < 5) return;
-				lift();
-			}
-			/** @type {HTMLElement} */ (ghost).style.transform =
-				`translate(${moved.clientX - grab.x}px, ${moved.clientY - grab.y}px) scale(${scale})`;
-			const now = cellAt(moved, frame);
-			const x = Math.round(now.x - offset.x);
-			const y = Math.round(now.y - offset.y);
-			// Le plateau ne se réorganise qu'une fois le pointeur posé un instant sur une case : en plein
-			// mouvement, les autres cartes ne sautent pas d'une solution à l'autre.
-			const cell = `${x},${y}`;
-			if (cell === lastCell) return;
-			lastCell = cell;
-			clearTimeout(settle);
-			settle = setTimeout(() => preview(x, y), PREVIEW_SETTLE_MS);
-		};
 		/**
 		 * Montre où la carte se poserait en (x, y). Une place impossible ne défait pas l'aperçu
 		 * précédent : les cartes ne reviennent pas en arrière pour rien.
@@ -1464,61 +1396,56 @@
 		const preview = (x, y) => {
 			if (`${x},${y}` === shownCell) return;
 			const outcome = placeCard(original, index, x, y, frame.grid);
-			const kept = outcome.kind !== 'blocked' && outcome.kind !== 'none';
-			if (kept) {
-				result = outcome;
+			if (outcome.kind !== 'blocked' && outcome.kind !== 'none') {
 				shownCell = `${x},${y}`;
 				updateDraft(() => ({ ...snapshot, widgets: widgetsOf(outcome.cards) }));
 			}
-			const other = outcome.with === undefined ? '' : titleOf(original[outcome.with].type);
-			const shifted = (outcome.moved ?? []).map((i) => titleOf(original[i].type));
-			editMessage =
-				outcome.kind === 'swap'
-					? `${title} et ${other} échangent leur place.`
-					: outcome.kind === 'make-room'
-						? `${title} prend la place ; ${shifted.join(', ')} ${shifted.length > 1 ? 'se décalent' : 'se décale'}.`
-						: outcome.kind === 'nearest'
-							? `${title} : la place visée est prise, elle ira à la place libre la plus proche.`
-							: outcome.kind === 'blocked'
-								? `${title} : pas de place ici, même en décalant les autres.`
-								: `${title} : colonne ${x + 1}, rangée ${y + 1}`;
+			editMessage = dropMessage(title, outcome, x, y, (i) => titleOf(original[i].type));
 		};
-		/** @param {boolean} kept */
-		const stop = (kept) => {
-			removeEventListener('pointermove', move);
-			removeEventListener('pointerup', up);
-			removeEventListener('pointercancel', cancel);
-			removeEventListener('keydown', key);
-			clearTimeout(settle);
-			if (!ghost) return;
-			// Lâchée avant que l'aperçu ait suivi : la dernière case visée compte.
-			if (kept && lastCell && lastCell !== shownCell) {
-				const [x, y] = lastCell.split(',').map(Number);
-				preview(x, y);
-			}
-			/** @type {HTMLElement} */ (ghost).remove();
-			draggingKey = null;
-			if (!kept) {
-				draft[scope] = snapshot;
-				editMessage = `${title} : déplacement annulé.`;
-			}
-			tick().then(() => {
-				releaseGesture();
-				// Une carte peut saluer sa nouvelle place (l'onduleur fait jaillir un arc).
-				if (kept && element) {
-					dispatchEvent(new CustomEvent('preemdesk:card-drop', { detail: { element } }));
+
+		followPointer({
+			escape: true,
+			move: (moved) => {
+				if (!ghost) {
+					if (Math.hypot(moved.clientX - from.x, moved.clientY - from.y) < 5) return;
+					lift();
 				}
-			});
-		};
-		const up = () => stop(true);
-		const cancel = () => stop(false);
-		const key = (/** @type {KeyboardEvent} */ pressed) => {
-			if (pressed.key === 'Escape') stop(false);
-		};
-		addEventListener('pointermove', move);
-		addEventListener('pointerup', up);
-		addEventListener('pointercancel', cancel);
-		addEventListener('keydown', key);
+				/** @type {HTMLElement} */ (ghost).style.transform =
+					`translate(${moved.clientX - grab.x}px, ${moved.clientY - grab.y}px) scale(${scale})`;
+				const now = cellAt(moved, frame);
+				const x = Math.round(now.x - offset.x);
+				const y = Math.round(now.y - offset.y);
+				// Le plateau ne se réorganise qu'une fois le pointeur posé un instant sur une case : en plein
+				// mouvement, les autres cartes ne sautent pas d'une solution à l'autre.
+				const cell = `${x},${y}`;
+				if (cell === lastCell) return;
+				lastCell = cell;
+				clearTimeout(settle);
+				settle = setTimeout(() => preview(x, y), PREVIEW_SETTLE_MS);
+			},
+			end: (kept) => {
+				clearTimeout(settle);
+				if (!ghost) return;
+				// Lâchée avant que l'aperçu ait suivi : la dernière case visée compte.
+				if (kept && lastCell && lastCell !== shownCell) {
+					const [x, y] = lastCell.split(',').map(Number);
+					preview(x, y);
+				}
+				/** @type {HTMLElement} */ (ghost).remove();
+				draggingKey = null;
+				if (!kept) {
+					draft[scope] = snapshot;
+					editMessage = `${title} : déplacement annulé.`;
+				}
+				tick().then(() => {
+					releaseGesture();
+					// Une carte peut saluer sa nouvelle place (l'onduleur fait jaillir un arc).
+					if (kept && element) {
+						dispatchEvent(new CustomEvent('preemdesk:card-drop', { detail: { element } }));
+					}
+				});
+			}
+		});
 	}
 
 	/**

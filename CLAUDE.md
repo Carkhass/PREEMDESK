@@ -414,9 +414,11 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
       `staleKeys` dans `freshness.js`), testés dans `tests/freshness.test.js`, premier fichier découpé de
       `logic.test.js`, ensuite découpé par domaine (`config`, `providers`, `widgets`, `theme`, le reste dans `logic`) ;
       les écritures d'une carte réunies (`writeCard`), l'envoi au serveur en module testé (`ui/post-edits.js`).
-      Reste, à faire au fil des modifications plutôt que d'un bloc : les gestes du mode édition dans
-      `+page.svelte` (2 580 lignes), `Header.svelte` (1 144), la carte Services (1 051) ; types tirés du schéma
-      valibot (`v.InferOutput`) contre les ~390 `any`.
+      Fait aussi : les gestes du plateau en mode édition (pointeur en cases, bords tirés, messages de la barre,
+      suivi du pointeur jusqu'au lâcher) sortent de la page dans `src/lib/widgets/plateau-gestures.js`, testé ; la
+      page garde ce qui touche au DOM et au brouillon. Reste, à faire au fil des modifications plutôt que d'un bloc :
+      `+page.svelte` (2 670 lignes : desks, onglets, mesure des cartes), `Header.svelte` (1 144), la carte Services
+      (1 051) ; types tirés du schéma valibot (`v.InferOutput`) contre les ~390 `any`.
 - **Authentification générale** (faite) — Optionnelle : un mot de passe pour toute la page (`PREEMDESK_AUTH_PASSWORD`,
   session de 30 jours prolongée à chaque visite, cookie `page` distinct de celui des réglages), l'en-tête d'un proxy
   d'authentification (`auth.header` : Cloudflare Access, Authelia, Authentik), cru seulement d'un proxy de
