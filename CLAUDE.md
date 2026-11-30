@@ -451,8 +451,12 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   `frameLoop` (`src/lib/fx/frame-loop.js`) ne les fait tourner qu'à l'écran, au pas de ce qu'elles dessinent, et figées
   toutes les 0,5 s. Hyperviseur hors de l'écran : 15 % → 5,6 % ; à l'écran : 16 % → 12,5 %, en mode léger 9 % → 2 %.
   Premier affichage en 4G simulée : 1,2 à 1,6 s. Du réseau local, Caddy sert la page (285 Ko) et les réponses de l'API
-  sans compression (`encode zstd gzip` manque à son site ; de l'extérieur, Cloudflare compresse). Reste : un Raspberry
-  Pi, Firefox, et le serveur sur petite machine.
+  sans compression (`encode zstd gzip` manque à son site ; de l'extérieur, Cloudflare compresse). Firefox, fait le 30 nov. (Firefox à part piloté par WebDriver BiDi, desk réel, 1920 px, écran à 165 Hz) : 74 % → 42 %
+  d'un cœur. Sous le `clip-path` d'une carte, toute animation la faisait redessiner sur le fil principal à chaque
+  image (un point de 6 px : +44 points dans une carte, rien hors des cartes) : la découpe passe sur le fond
+  (`::after` de `cw-panel`). Chaque élément animé y coûte 2 à 3 points : la comète, 12 billes, devient une bille
+  suivie d'un bout de courbe allumé (trois traits SVG en pointillé, `pathLength`), qui avance par pas, 30 fois
+  par seconde (à 165 Hz, Firefox y passait 70 % d'un cœur). Au repos, Firefox est au niveau de Chrome. Reste : un Raspberry Pi, et le serveur sur petite machine.
 - **Avant P5, application de bureau** — Vérifier la compatibilité de Preemdesk avec Tauri ou un outil du même genre.
 - **Finitions, quand le reste sera quasi terminé** — Designer de jolis boutons pour les fenêtres et de vrais
   logos pour les services, plus vite reconnaissables que des initiales : un jeu existant (Dashboard Icons, selfh.st),

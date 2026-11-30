@@ -375,8 +375,11 @@
 		margin: auto;
 		padding: 1rem;
 		color: var(--color-ink);
-		background: var(--color-bg, #000);
-		border: 1px solid var(--color-line);
+		/* Fond et liseré : ceux de `cw-panel`, découpés aux angles. */
+		--card-bg: var(--color-bg, #000);
+		--card-blur: none;
+		background: none;
+		border: 0;
 		overflow: hidden;
 		flex-direction: column;
 		gap: 0.75rem;

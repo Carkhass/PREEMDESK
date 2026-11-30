@@ -62,7 +62,7 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
   se reflète, avec la devise et des repères de viseur aux coins. Badge plein, sur l'accent ou le dégradé du thème, avec ses lignes
   de balayage. Le contour décalé prend la fin du dégradé,
   ou la seconde couleur du thème. Dessiné une fois, comme le fond rétro.
-- Angles coupés haut-droit et bas-gauche, **12 px** (`clip-path`), liseré 1 px `#2a2a2a` par
+- Angles coupés haut-droit et bas-gauche, **12 px** (`clip-path` sur le fond, le `::after` de `cw-panel`, jamais sur la carte : Firefox redessinerait la carte à chaque image d'une animation qu'elle contient), liseré 1 px `#2a2a2a` par
   anneau `clip-path: polygon(evenodd, …)` (`@utility cw-ring`, 12.41 px sur la diagonale). Réglable dans Ambiance : couleur (`cardEdgeColor` :
   gris, principale ou secondaire du thème) et épaisseur (`cardEdge`, 1 à 4 px, `--edge-w`, `--edge-c`) ; les
   panneaux de réglages (`cw-settings`) gardent 1 px à l'accent.

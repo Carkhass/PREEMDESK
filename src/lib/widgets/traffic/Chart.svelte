@@ -39,9 +39,21 @@
 	/** Tout en haut du graphique, le pourcentage passe sous son sommet : il n'y a plus de place au-dessus. */
 	const PEAK_BELOW_Y = 18;
 
-	/** Une comète visite chaque courbe à tour de rôle : le même langage que les paquets de Flux. */
-	const COMET_DOTS = 12;
-	const COMET_GAP_S = 0.022;
+	/*
+	 * Une comète visite chaque courbe à tour de rôle : un bout de la courbe s'allume et glisse, effilé en
+	 * trois traits, derrière une bille. Elle épouse chaque virage ; Firefox redessine ces traits à chaque image.
+	 */
+	/**
+	 * Les traits avancent par pas, 30 fois par seconde à vitesse normale : à chaque image d'un écran à 165 Hz,
+	 * Firefox y passait 70 % d'un cœur (30 nov. 2026). La bille, elle, reste fluide.
+	 */
+	const COMET_TAIL_FPS = 30;
+	/** Longueur de chaque trait, sur une courbe ramenée à 1000, avec son épaisseur et son opacité. */
+	const COMET_TAIL = [
+		{ length: 110, width: 5, color: 'var(--c)', opacity: 0.2 },
+		{ length: 60, width: 2.5, color: 'color-mix(in srgb, var(--c) 40%, #fff)', opacity: 0.65 },
+		{ length: 24, width: 1.8, color: '#fff', opacity: 1 }
+	];
 	/** Le passage d'une courbe, pause comprise : puis la comète passe à la suivante. */
 	const COMET_TURN_S = 11;
 	/** Part du passage où la comète traverse sa courbe. Même valeur que @keyframes comet-fade. */
@@ -167,17 +179,28 @@
 		{@html cometStyle}
 		{@const comet = traced[turn % traced.length]}
 		{#key turn}
-			<div class="comet" aria-hidden="true" style="--motion:{comet.motion};--c:{comet.color}">
-				{#each { length: COMET_DOTS } as _, i (i)}
-					<span
-						style="--size:{5 - (i * 3) / COMET_DOTS}px;--fade:{1 -
-							i /
-								COMET_DOTS};animation-duration:calc({COMET_TURN_S}s * var(--comet-pace, 1));animation-delay:calc({(
-							-i * COMET_GAP_S
-						).toFixed(3)}s * var(--comet-pace, 1))"
-						onanimationend={i === 0 ? nextTurn : undefined}
-					></span>
-				{/each}
+			<div
+				class="comet"
+				aria-hidden="true"
+				style="--motion:{comet.motion};--c:{comet.color};--turn:calc({COMET_TURN_S}s * var(--comet-pace, 1));--tail-steps:{COMET_TURN_S *
+					COMET_TAIL_FPS}"
+			>
+				<svg width={plotSize.width} height={plotSize.height}>
+					{#each COMET_TAIL as tail (tail.length)}
+						<path
+							d={comet.path}
+							pathLength="1000"
+							stroke={tail.color}
+							stroke-width={tail.width}
+							stroke-opacity={tail.opacity}
+							style="--d:{tail.length}"
+						/>
+					{/each}
+				</svg>
+				<span
+					style="animation-duration:calc({COMET_TURN_S}s * var(--comet-pace, 1))"
+					onanimationend={nextTurn}
+				></span>
 			</div>
 		{/key}
 	{/if}
@@ -320,25 +343,48 @@
 	.comet {
 		position: absolute;
 		inset: var(--plot-top) 0 var(--plot-bottom);
-		/* Au bout de la courbe, un point déborde de la moitié de sa taille : la carte ferait défiler pour lui. */
+		/* Au bout de la courbe, la bille déborde de la moitié de sa taille : la carte ferait défiler pour elle. */
 		overflow-x: clip;
 		pointer-events: none;
+	}
+	.comet svg {
+		position: absolute;
+		inset: 0;
+		overflow: visible;
+		opacity: 0;
+		animation: comet-fade var(--turn) linear 1;
+	}
+	/* Chaque trait finit au même point que la bille : son début glisse de sa longueur à la fin de la courbe. */
+	.comet path {
+		fill: none;
+		stroke-linecap: round;
+		stroke-dasharray: calc(var(--d) * 1px) 2000px;
+		animation: comet-tail var(--turn) steps(var(--tail-steps)) 1;
+	}
+	@keyframes comet-tail {
+		0% {
+			stroke-dashoffset: calc(var(--d) * 1px);
+		}
+		80%,
+		100% {
+			stroke-dashoffset: calc(var(--d) * 1px - 1000px);
+		}
 	}
 	.comet span {
 		position: absolute;
 		top: 0;
 		left: 0;
-		width: var(--size);
-		height: var(--size);
+		width: 5px;
+		height: 5px;
 		border-radius: 50%;
-		background: color-mix(in srgb, var(--c) 55%, #fff);
+		translate: -50% -50%;
+		background: color-mix(in srgb, var(--c) 30%, #fff);
 		box-shadow: var(
 			--no-glow,
 			0 0 calc(7px * var(--glow))
 				color-mix(in srgb, var(--c) min(100%, 100% * var(--glow)), transparent)
 		);
 		opacity: 0;
-		translate: -50% -50%;
 		animation-name: var(--motion), comet-fade;
 		animation-timing-function: linear;
 		animation-iteration-count: 1;
@@ -350,7 +396,7 @@
 		}
 		3%,
 		76.5% {
-			opacity: var(--fade);
+			opacity: 1;
 		}
 		80% {
 			opacity: 0;
