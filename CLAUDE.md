@@ -432,7 +432,9 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   YAML, `min` par destination ; essai depuis `/settings` (`/api/settings/notify`). Une alerte en sourdine se tait, même
   rétablie ; née pendant la sourdine, elle part si elle dure après (fait). Rappel (`remind`, en heures) et heures calmes
   (`quiet: 23-7`, seul le critique passe, le reste part à leur fin) par destination, faits (`planDestination`, mémoire
-  par destination dans `notify-state.json`, l'adresse en empreinte). À venir : destinations ajoutées depuis l'interface.
+  par destination dans `notify-state.json`, l'adresse en empreinte). Destinations ajoutées, modifiées et retirées depuis les réglages, faites (`NotifyForm`, champs dans
+  `src/lib/notify/fields.js`, écriture par `notify-file.js` avec les gardes des sources : secret dans `.env` sous
+  `NOTIFY_<SERVICE>_<CHAMP>`, pas de `${…}` tapé, jeton à retaper si l'adresse change).
 - **Avant P5** — Audit de rapidité et de consommation (CPU, mémoire, réseau), desktop et mobile,
   y compris sur petite machine (type Raspberry Pi), serveur comme navigateur. Mode léger
   dans les réglages (`lightMode`), qui retire ce qui consomme le plus (fonds animés, halos, glitchs) : le mouvement s'arrête,

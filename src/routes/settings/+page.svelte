@@ -11,6 +11,7 @@
 	import SourceForm from '#lib/ui/settings/SourceForm.svelte';
 	import YamlEditor from '#lib/ui/settings/YamlEditor.svelte';
 	import HomepageImport from '#lib/ui/settings/HomepageImport.svelte';
+	import NotifyForm from '#lib/ui/settings/NotifyForm.svelte';
 
 	let { data } = $props();
 
@@ -519,13 +520,14 @@
 				{#if !sourceGroups.length}
 					<p class="text">Aucune API connectée pour l'instant.</p>
 				{/if}
-				<!-- Où partent les alertes : déclarées dans le YAML (notify), essayées d'ici. -->
+				<!-- Où partent les alertes : écrites sous notify: dans le YAML, leurs secrets dans .env. -->
 				<div class="grid">
 					<Panel tag="NOTIFICATIONS">
 						{#if data.notify?.length}
 							<ul class="rows">
 								{#each data.notify as destination (destination.index)}
 									{@const result = notifyResults[destination.index]}
+									{@const id = `notify-${destination.index}`}
 									<li class="notify-row">
 										<span class="row-name">{destination.label}</span>
 										<span class="row-note font-mono"
@@ -541,20 +543,51 @@
 												onclick={() => testNotify(destination.index)}
 												>{testing === destination.index ? 'ENVOI…' : 'ENVOYER UN ESSAI'}</button
 											>
+											{#if destination.known}
+												<button
+													type="button"
+													class="cmd cw-chain-item"
+													aria-expanded={opened === id}
+													aria-label="Modifier {destination.label}"
+													onclick={() => toggle(id)}>MODIFIER</button
+												>
+											{/if}
 										</div>
 										{#if result}
 											<p class="notify-result font-mono" class:failed={!result.ok} role="status">
 												{result.message}
 											</p>
 										{/if}
+										{#if opened === id}
+											<div class="notify-form">
+												<NotifyForm
+													stored={destination}
+													revision={data.revision}
+													onclose={() => (opened = null)}
+												/>
+											</div>
+										{/if}
 									</li>
 								{/each}
 							</ul>
 						{:else}
 							<p class="text">
-								Aucune destination. Les alertes partent vers Discord, Telegram, ntfy, Gotify ou un
-								webhook une fois déclarées sous <code>notify:</code> dans le YAML (onglet YAML).
+								Aucune destination. Les alertes peuvent partir vers Discord, Telegram, ntfy, Gotify
+								ou un webhook, même page fermée.
 							</p>
+						{/if}
+						{#if (data.notify?.length ?? 0) < 10}
+							<div class="cw-chain">
+								<button
+									type="button"
+									class="cmd cw-chain-item"
+									aria-expanded={opened === 'notify-new'}
+									onclick={() => toggle('notify-new')}>+ AJOUTER UNE DESTINATION</button
+								>
+							</div>
+						{/if}
+						{#if opened === 'notify-new'}
+							<NotifyForm revision={data.revision} onclose={() => (opened = null)} />
 						{/if}
 					</Panel>
 				</div>
@@ -693,6 +726,9 @@
 		margin: 0;
 		color: var(--color-green);
 		font-size: 0.72rem;
+	}
+	.notify-form {
+		flex-basis: 100%;
 	}
 	.notify-result.failed {
 		color: var(--color-red);

@@ -7,6 +7,8 @@
 
 Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 
+- **Notifications sans YAML.** Réglages › API ET SERVICES › NOTIFICATIONS ajoute, modifie ou retire une destination
+  (Discord, Telegram, ntfy, Gotify, webhook) ; son webhook ou son jeton va dans `.env`. Voir Notifications.
 - **Alertes en anglais.** `locale: en-GB` dans le YAML : les alertes, le journal et les notifications sortantes passent
   en anglais, aussitôt le fichier relu. L'interface reste en français pour l'instant.
 - **Météo.** Une source `weather` (une ville, sans clé : Open-Meteo) et sa carte MÉTÉO, qui montre le temps qu'il fait,
@@ -403,6 +405,10 @@ qui naît, qui s'aggrave (d'alerte à critique) ou qui se rétablit (« rétabli
 la carte Alertes : gravités, une panne une alerte, et un service qui clignote ne part qu'une fois confirmé. Plusieurs
 changements à la fois partent dans un seul message. Ce qui est parti est retenu dans `notify-state.json`, à côté de la
 config : un redémarrage ne renvoie pas les alertes en cours.
+
+**Depuis les réglages.** Réglages › API ET SERVICES › NOTIFICATIONS : + AJOUTER UNE DESTINATION, le service, puis
+ses champs ; MODIFIER pour une destination existante. Le webhook ou le jeton part dans `.env` (`NOTIFY_DISCORD_URL`…)
+et n'en revient jamais : laissé vide, il reste tel qu'enregistré. ENVOYER UN ESSAI vérifie qu'elle arrive.
 
 **Sourdine.** Pendant une maintenance, la carte Alertes coupe le bruit : la cloche d'une ligne met cette alerte en
 sourdine, SOURDINE ▾ dans son titre les coupe toutes, pour 30 min, 1 h, 4 h ou jusqu'à demain 8 h. Une alerte en

@@ -4,11 +4,12 @@ import { invalidateAll } from '$app/navigation';
  * Envoie un formulaire de réglages et traduit la réponse.
  * @param {string} url
  * @param {unknown} body
+ * @param {'POST' | 'PUT' | 'DELETE'} [method]
  * @returns {Promise<{ ok: boolean, message?: string, errors?: { field: string, message: string }[] }>}
  */
-export async function send(url, body) {
+export async function send(url, body, method = 'POST') {
 	const response = await fetch(url, {
-		method: 'POST',
+		method,
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify(body)
 	}).catch(() => null);

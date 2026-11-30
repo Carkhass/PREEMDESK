@@ -292,7 +292,7 @@ providers:
 # renvoie pas celles déjà parties. min: warning (défaut) ou critical. Les secrets dans .env.
 # Par destination : remind: 6 renvoie toutes les 6 h une alerte qui dure ; quiet: 23-7 (heure du conteneur,
 # TZ) ne laisse passer que le critique pendant ces heures, le reste part à leur fin.
-# Réglages › API ET SERVICES envoie un essai à chaque destination.
+# Réglages › API ET SERVICES les ajoute et les modifie (secrets dans .env), et envoie un essai à chacune.
 # notify:
 #   - { kind: discord, url: "${DISCORD_WEBHOOK}", remind: 6, quiet: 23-7 }   # webhook d'un salon Discord
 #   - { kind: telegram, token: "${TELEGRAM_TOKEN}", chat: "123456789", min: critical }

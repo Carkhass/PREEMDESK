@@ -48,7 +48,7 @@ export function deleteBackup(file) {
 /**
  * Garde la version en place avant qu'une écriture ne la remplace. Rien si l'écriture ne change rien, ni
  * si elle est identique à la dernière sauvegarde automatique ; puis les plus anciennes s'en vont.
- * @param {string} cause Ce qui écrit : interface, appearance, sources, services, yaml, restore.
+ * @param {string} cause Ce qui écrit : interface, appearance, sources, services, notify, yaml, restore.
  * @param {string} next Ce qui va être écrit.
  */
 export function backupCurrent(cause, next) {

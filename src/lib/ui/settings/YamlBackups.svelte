@@ -21,6 +21,7 @@
 		sources: 'sources (onglet API)',
 		services: 'services',
 		yaml: 'onglet YAML',
+		notify: 'notifications',
 		restore: 'restauration'
 	};
 

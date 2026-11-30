@@ -5,6 +5,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Notifications : destinations ajoutées, modifiées et retirées depuis les réglages, webhooks et jetons dans `.env`.
 - Alertes, journal et notifications en anglais avec `locale: en-GB` (le français reste le défaut ; l’interface suivra).
 - Hyperviseur en trait (battement, niveau, oscilloscope, crêtes, matrice) : plus de défilement à certaines hauteurs, entre deux formes qui tenaient.
 - Hyperviseur : ses animations ne tournent plus hors de l’écran, ni à chaque image quand elles sont figées (téléphone : 15 % → 6 % du processeur de l’onglet, carte sous le bord).

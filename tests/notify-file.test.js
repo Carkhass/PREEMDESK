@@ -1,0 +1,107 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parse } from 'yaml';
+import { describeNotify, planNotifyEdit, removeNotify } from '#lib/config/notify-file.js';
+
+const BASE = `title: LAB # le nom
+# où partent les alertes
+notify:
+  - { kind: ntfy, url: https://ntfy.example.org/lab, token: "\${NTFY_TOKEN}", min: critical }
+`;
+
+test('notifications : une destination ajoutée garde son secret dans .env, et le reste du fichier', () => {
+	const plan = planNotifyEdit(
+		'title: LAB # le nom\n',
+		null,
+		'discord',
+		{ url: 'https://discord.com/api/webhooks/1/abc', remind: '6', quiet: '23-7', critical: false },
+		{},
+		{}
+	);
+	assert.deepEqual(plan.errors, []);
+	assert.deepEqual(plan.env, { NOTIFY_DISCORD_URL: 'https://discord.com/api/webhooks/1/abc' });
+	assert.ok(plan.text.startsWith('title: LAB # le nom\n'));
+	assert.ok(!plan.text.includes('discord.com'), 'le webhook ne va pas dans le YAML');
+	assert.deepEqual(parse(plan.text).notify, [
+		{ kind: 'discord', url: '${NOTIFY_DISCORD_URL}', remind: 6, quiet: '23-7' }
+	]);
+	// Une deuxième prend un autre nom ; le commentaire de la première reste.
+	const second = planNotifyEdit(plan.text, null, 'discord', { url: 'https://x/2' }, plan.env, {});
+	assert.deepEqual(Object.keys(second.env), ['NOTIFY_DISCORD_2_URL']);
+});
+
+test('notifications : la page apprend si un secret est défini, jamais sa valeur', () => {
+	const [ntfy] = describeNotify(BASE, { NTFY_TOKEN: 'tk_secret' }, {});
+	assert.equal(ntfy.kind, 'ntfy');
+	assert.deepEqual(ntfy.secrets.token, { set: true, env: 'NTFY_TOKEN', locked: false });
+	assert.equal(ntfy.values.url, 'https://ntfy.example.org/lab');
+	assert.equal(ntfy.values.critical, true);
+	assert.ok(!JSON.stringify(ntfy).includes('tk_secret'));
+});
+
+test('notifications : un jeton ne part pas vers une autre adresse sans être retapé', () => {
+	const env = { NTFY_TOKEN: 'tk_secret' };
+	const moved = planNotifyEdit(BASE, 0, 'ntfy', { url: 'https://evil.example.com/x' }, env, {});
+	assert.equal(moved.errors[0]?.field, 'token');
+	// Même adresse : le jeton reste tel quel. Retapé : il reprend sa variable.
+	const same = planNotifyEdit(BASE, 0, 'ntfy', { url: 'https://ntfy.example.org/lab' }, env, {});
+	assert.deepEqual(same.errors, []);
+	assert.equal(parse(same.text).notify[0].min, undefined, 'critique décoché : min retiré');
+	const typed = planNotifyEdit(
+		BASE,
+		0,
+		'ntfy',
+		{ url: 'https://other.example.org/lab', token: 'tk_new' },
+		env,
+		{}
+	);
+	assert.deepEqual(typed.env, { NTFY_TOKEN: 'tk_new' });
+});
+
+test('notifications : références, variables imposées, service changé et rappel invalide refusés', () => {
+	const ask = (/** @type {Record<string, unknown>} */ typed, kind = 'gotify', index = null) =>
+		planNotifyEdit(BASE, index, kind, typed, {}, { NOTIFY_GOTIFY_TOKEN: 'from-compose' }).errors;
+	assert.match(ask({ url: 'https://g.example.org', token: '${OTHER}' })[0].message, /YAML/);
+	// Une variable posée par le conteneur n'est pas reprise par une destination neuve.
+	assert.deepEqual(
+		Object.keys(
+			planNotifyEdit(
+				BASE,
+				null,
+				'gotify',
+				{ url: 'https://g.example.org', token: 'x' },
+				{},
+				{
+					NOTIFY_GOTIFY_TOKEN: 'from-compose'
+				}
+			).env
+		),
+		['NOTIFY_GOTIFY_2_TOKEN']
+	);
+	// Celle qu'une destination cite déjà ne se réécrit pas d'ici.
+	const imposed = planNotifyEdit(
+		BASE,
+		0,
+		'ntfy',
+		{ url: 'https://ntfy.example.org/lab', token: 'x' },
+		{},
+		{ NTFY_TOKEN: 'from-compose' }
+	);
+	assert.match(imposed.errors[0].message, /imposée/);
+	assert.equal(
+		ask({ url: 'https://ntfy.example.org/lab' }, 'gotify', /** @type {any} */ (0))[0].field,
+		'kind'
+	);
+	assert.equal(
+		planNotifyEdit(BASE, null, 'webhook', { url: 'https://h/x', remind: '0' }, {}, {}).errors[0]
+			.field,
+		'remind'
+	);
+	assert.equal(planNotifyEdit(BASE, null, 'pigeon', {}, {}, {}).errors[0].field, 'kind');
+});
+
+test('notifications : retirer la dernière retire la section', () => {
+	const text = removeNotify(BASE, 0);
+	assert.equal(parse(text).notify, undefined);
+	assert.ok(text.startsWith('title: LAB # le nom'));
+});

@@ -26,6 +26,7 @@ import {
 	setEnvValues
 } from './sources-file.js';
 import { applyEdits } from './write.js';
+import { describeNotify, planNotifyEdit, removeNotify } from './notify-file.js';
 import { backupCurrent, readBackup } from './backups.server.js';
 import { hashPassword, isHash, verifyHash } from '#lib/auth/password.server.js';
 import { checkPassword } from '#lib/auth/session.server.js';
@@ -347,11 +348,24 @@ export function readSettings() {
  */
 export function saveSource(id, values, kind = id) {
 	const text = configText();
-	const envText = existsSync(ENV_PATH) ? readFileSync(ENV_PATH, 'utf8') : '';
-	const revision = getConfig().revision;
 	const plan = planSourceEdit(text, id, values, readEnvFile(), process.env, kind);
-	if (plan.errors.length) return { errors: plan.errors, revision };
+	return commitPlan(text, plan, `providers.${id}`, 'sources');
+}
 
+/**
+ * Écrit un plan de `sources-file.js` ou `notify-file.js` : le YAML est validé avec ses futures variables
+ * avant que rien ne change sur le disque, puis `.env` et le YAML s'écrivent, et la config se relit.
+ * @param {string} text Le YAML lu avant le plan.
+ * @param {{ text: string, env: Record<string, string>, errors: { field: string, message: string }[] }} plan
+ * @param {string} prefix Le chemin de ce qui s'écrit (`providers.pve`, `notify.0`) : ses erreurs sont
+ *   rendues sur ses champs, les autres avec leur ligne.
+ * @param {string} cause Ce qui écrit, pour la sauvegarde d'avant (`sources`, `notify`).
+ * @returns {{ errors: { field: string, message: string }[], revision: number }}
+ */
+function commitPlan(text, plan, prefix, cause) {
+	const revision = getConfig().revision;
+	if (plan.errors.length) return { errors: plan.errors, revision };
+	const envText = existsSync(ENV_PATH) ? readFileSync(ENV_PATH, 'utf8') : '';
 	const nextEnv = setEnvValues(envText, plan.env);
 	if (nextEnv.errors.length) {
 		return {
@@ -366,8 +380,8 @@ export function saveSource(id, values, kind = id) {
 	if (errors.length) {
 		return {
 			errors: errors.map(({ key, line, message }) => ({
-				field: key.replace(`providers.${id}.`, ''),
-				message: key.startsWith(`providers.${id}`)
+				field: key.replace(`${prefix}.`, ''),
+				message: key.startsWith(prefix)
 					? key.endsWith('.url') || key.endsWith('.href')
 						? 'adresse invalide : elle commence par http:// ou https://'
 						: message
@@ -378,7 +392,7 @@ export function saveSource(id, values, kind = id) {
 	}
 	try {
 		if (Object.keys(plan.env).length) writeEnvFile(nextEnv.text);
-		if (plan.text !== text) writeConfigFile(plan.text, 'sources');
+		if (plan.text !== text) writeConfigFile(plan.text, cause);
 	} catch {
 		return { errors: [{ field: 'env', message: 'écriture impossible sur le disque' }], revision };
 	}
@@ -392,6 +406,31 @@ export function saveSource(id, values, kind = id) {
  */
 export function deleteSource(id) {
 	writeConfigFile(removeSource(configText(), id), 'sources');
+	store.__preemdeskConfig = load(store.__preemdeskConfig);
+	return { errors: [], revision: store.__preemdeskConfig.revision };
+}
+
+/** Les destinations des notifications, telles que les réglages ont le droit de les voir. */
+export const readNotify = () => describeNotify(configText(), readEnvFile(), process.env);
+
+/**
+ * Écrit une destination des notifications : `index` la remplace, `null` en ajoute une.
+ * @param {number | null} index
+ * @param {string} kind
+ * @param {Record<string, unknown>} values
+ */
+export function saveNotify(index, kind, values) {
+	const text = configText();
+	const plan = planNotifyEdit(text, index, kind, values, readEnvFile(), process.env);
+	return commitPlan(text, plan, `notify.${index ?? describeNotify(text, {}, {}).length}`, 'notify');
+}
+
+/**
+ * Retire une destination. Ses variables restent dans `.env`.
+ * @param {number} index
+ */
+export function deleteNotify(index) {
+	writeConfigFile(removeNotify(configText(), index), 'notify');
 	store.__preemdeskConfig = load(store.__preemdeskConfig);
 	return { errors: [], revision: store.__preemdeskConfig.revision };
 }

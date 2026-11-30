@@ -92,7 +92,9 @@
 						? 'imposée par le serveur'
 						: secret?.set
 							? 'définie'
-							: 'à renseigner'}
+							: field.required
+								? 'à renseigner'
+								: 'facultatif'}
 					aria-invalid={Boolean(errors[field.key])}
 					bind:value={form[field.key]}
 				/>

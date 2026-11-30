@@ -1,7 +1,12 @@
 import { hasSession } from '#lib/auth/guard.server.js';
 import { announceSetup } from '#lib/auth/setup.server.js';
-import { canEditConfig, getConfig, readAdmin, readSettings } from '#lib/config/load.server.js';
-import { destinationLabel } from '#lib/notify/notify.js';
+import {
+	canEditConfig,
+	getConfig,
+	readAdmin,
+	readNotify,
+	readSettings
+} from '#lib/config/load.server.js';
 import { appliedAppearance, DEFAULTS } from '#lib/theme/appearance.js';
 
 /**
@@ -32,14 +37,7 @@ export function load({ cookies, setHeaders, locals }) {
 		// Posé par le conteneur : la page ne peut pas le changer, elle dit où le faire.
 		adminFixed: admin.fixed,
 		...readSettings(),
-		// Les destinations des notifications : leur nom, leur service et leur gravité, jamais leur adresse.
-		notify: (config.notify ?? []).map(
-			(/** @type {any} */ destination, /** @type {number} */ index) => ({
-				index,
-				label: destinationLabel(destination, index),
-				kind: String(destination.kind),
-				min: destination.min === 'critical' ? 'critical' : 'warning'
-			})
-		)
+		// Les destinations des notifications : leurs réglages, et de leurs secrets seulement s'ils sont définis.
+		notify: readNotify()
 	};
 }
