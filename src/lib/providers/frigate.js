@@ -88,6 +88,69 @@ export function mapCameras(names, events, { only, now = Date.now() / 1000 } = {}
 	};
 }
 
+/** La chronologie de la lightbox : les dernières heures d'une caméra. */
+export const TIMELINE_HOURS = 24;
+/** Un clip de l'enregistrement ne dépasse pas dix minutes : Frigate l'assemble à la demande. */
+export const MAX_CLIP_SECONDS = 600;
+/** Deux segments d'enregistrement séparés de moins que ça se lisent comme un seul. */
+const SPAN_GAP_SECONDS = 2;
+
+/**
+ * La chronologie d'une caméra entre `from` et `to` (en secondes) : ce que Frigate a enregistré, en plages
+ * continues, et ses alertes et détections (`/api/review`), de la plus ancienne à la plus récente. Des
+ * nombres seulement : le navigateur écrit les heures dans son fuseau.
+ * @param {any[] | null | undefined} reviews `/api/review` de Frigate.
+ * @param {any[] | null | undefined} recordings `/api/<caméra>/recordings` de Frigate.
+ * @param {number} from
+ * @param {number} to
+ */
+export function mapTimeline(reviews, recordings, from, to) {
+	const clamp = (/** @type {number} */ t) => Math.min(to, Math.max(from, t));
+	/** @type {[number, number][]} */
+	const spans = [];
+	for (const segment of [...(recordings ?? [])].sort((a, b) => a.start_time - b.start_time)) {
+		const start = Number(segment.start_time);
+		const end = Number(segment.end_time);
+		if (!Number.isFinite(start) || !Number.isFinite(end) || end <= from || start >= to) continue;
+		const last = spans.at(-1);
+		if (last && start - last[1] <= SPAN_GAP_SECONDS) last[1] = Math.max(last[1], clamp(end));
+		else spans.push([clamp(start), clamp(end)]);
+	}
+	return {
+		from,
+		to,
+		spans: spans.map(([start, end]) => [Math.floor(start), Math.ceil(end)]),
+		reviews: (reviews ?? [])
+			.filter((item) => Number.isFinite(item?.start_time) && item.start_time < to)
+			.map((item) => ({
+				id: String(item.id),
+				start: Math.floor(clamp(item.start_time)),
+				// Une alerte en cours n'a pas encore de fin.
+				end: Math.ceil(clamp(Number.isFinite(item.end_time) ? item.end_time : to)),
+				severity: item.severity === 'alert' ? 'alert' : 'detection',
+				label: (item.data?.objects ?? []).map(String).join(', ') || String(item.severity ?? '')
+			}))
+			.filter((item) => item.end > from)
+			.sort((a, b) => a.start - b.start)
+	};
+}
+
+/**
+ * La plage d'un clip demandée par le navigateur, en secondes entières, ou `null` si elle ne tient pas :
+ * dans les dernières `TIMELINE_HOURS` heures, d'une seconde à `MAX_CLIP_SECONDS`.
+ * @param {unknown} start
+ * @param {unknown} end
+ * @param {number} [now] En secondes.
+ */
+export function clipRange(start, end, now = Date.now() / 1000) {
+	const from = Math.floor(Number(start));
+	const to = Math.ceil(Number(end));
+	if (!Number.isFinite(from) || !Number.isFinite(to)) return null;
+	if (to - from < 1 || to - from > MAX_CLIP_SECONDS) return null;
+	if (from < now - TIMELINE_HOURS * 3600 - MAX_CLIP_SECONDS || to > now + 60) return null;
+	return { start: from, end: to };
+}
+
 /** Les hauteurs d'image qu'on demande à Frigate : une vignette n'a pas besoin de l'image entière. */
 export const CAMERA_HEIGHTS = [240, 360, 480, 720];
 
@@ -240,6 +303,37 @@ export function createFrigate({ url, login, insecure = false }, request) {
 			}
 			const { status, buffer } = await get(path, { binary: true, timeoutMs: 6000 });
 			return status === 200 ? (buffer ?? null) : null;
+		},
+		/**
+		 * La chronologie d'une caméra connue sur les dernières `TIMELINE_HOURS` heures : ce qui est enregistré
+		 * et ses alertes ; `null` pour tout autre nom.
+		 * @param {string} camera
+		 */
+		async timeline(camera) {
+			if (!(await names()).includes(camera)) return null;
+			const to = Math.floor(Date.now() / 1000);
+			const from = to - TIMELINE_HOURS * 3600;
+			const name = encodeURIComponent(camera);
+			const [reviews, recordings] = await Promise.all([
+				json(`/api/review?cameras=${name}&after=${from}&before=${to}&limit=500`),
+				json(`/api/${name}/recordings?after=${from}&before=${to}`)
+			]);
+			return mapTimeline(reviews, recordings, from, to);
+		},
+		/**
+		 * Un passage de l'enregistrement d'une caméra connue, que Frigate assemble en MP4 et que notre
+		 * serveur relaie ; `null` pour tout autre nom.
+		 * @param {string} camera
+		 * @param {{ start: number, end: number }} range Vérifiée par `clipRange`.
+		 */
+		async recordingClip(camera, { start, end }) {
+			if (!(await names()).includes(camera)) return null;
+			const cookie = session ? await session.get() : null;
+			return {
+				url: `${url}/api/${encodeURIComponent(camera)}/start/${start}/end/${end}/clip.mp4`,
+				headers: /** @type {Record<string, string>} */ (cookie ? { Cookie: cookie } : {}),
+				insecure
+			};
 		},
 		/**
 		 * Ce qu'une caméra sait faire en PTZ (`pt`, `zoom`…) et ses positions enregistrées ; `null` sans PTZ.

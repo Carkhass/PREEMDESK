@@ -1896,6 +1896,23 @@ export function cameraEventMedia(camera, id, kind) {
 	return sources().frigate?.eventMedia(camera, id, kind) ?? Promise.resolve(null);
 }
 
+/**
+ * La chronologie d'une caméra pour la lightbox ; `null` sans Frigate ou pour une caméra inconnue.
+ * @param {string} camera
+ */
+export function cameraTimeline(camera) {
+	return sources().frigate?.timeline(camera) ?? Promise.resolve(null);
+}
+
+/**
+ * Un passage de l'enregistrement d'une caméra, à relayer.
+ * @param {string} camera
+ * @param {{ start: number, end: number }} range
+ */
+export function cameraRecordingClip(camera, range) {
+	return sources().frigate?.recordingClip(camera, range) ?? Promise.resolve(null);
+}
+
 /** Le PTZ est-il permis ? La coche « Piloter les caméras » de la source Frigate. */
 export const ptzEnabled = () => getConfig().config.providers?.frigate?.ptz === true;
 

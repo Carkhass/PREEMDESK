@@ -203,6 +203,10 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   Preemdesk tant que la carte est à l'écran), puis une image toutes les 1, 5, 10 ou 30 s, 1 ou 5 min. Avec go2rtc dans
   Frigate (section `go2rtc.streams`), LIVE est le vrai flux de la caméra, à sa cadence ; nommer un sous-flux
   `<caméra>_sub` le réserve aux vignettes. Sans go2rtc, le MJPEG de Frigate, plus saccadé.
+- **Revoir les dernières 24 h d'une caméra :** sous l'image agrandie, une frise : en gris ce que Frigate a enregistré,
+  en rouge ses alertes, dans la couleur de la caméra ses détections. Un clic revoit l'alerte la plus proche (avec 5 s
+  avant et après) ou une minute de l'enregistrement ; ◀ et ▶ passent d'une alerte à l'autre, ← DIRECT revient au
+  direct. Le survol donne l'heure et ce qui a été vu. Une alerte toute récente peut ne pas être encore enregistrée.
 - **Caméra en grand :** un clic sur une caméra l'agrandit, avec son flux principal en direct, ses dernières détections et
   OUVRIR FRIGATE. Échap ou un clic à côté la referme. Un clic sur une détection montre son instantané en grand ;
   ▶ CLIP rejoue la séquence, ← DIRECT revient au direct.

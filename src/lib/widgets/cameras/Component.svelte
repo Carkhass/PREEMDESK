@@ -5,6 +5,7 @@
 	import { tick as settle } from 'svelte';
 	import { CAMERA_EVERY, cameraHeight } from '#lib/providers/frigate.js';
 	import { canPlayMse, playMse } from './mse.js';
+	import { replayAt, reviewReplay, stepReview } from './timeline.js';
 
 	/**
 	 * `options.cams` : les caméras de la carte. Sans elles, `rest` dit si elle montre celles que les autres
@@ -129,6 +130,78 @@
 	let ptzProblem = $state('');
 	/** La dernière caméra demandée : une réponse en retard pour une autre est ignorée. */
 	let ptzCamera = '';
+
+	/** Les 24 dernières heures de la caméra ouverte : ce qui est enregistré, et ses alertes. @type {import('./timeline.js').Timeline | null} */
+	let timeline = $state(null);
+	let timelineProblem = $state('');
+	/** Le passage de l'enregistrement revu à la place du direct. @type {import('./timeline.js').Replay | null} */
+	let replay = $state(null);
+	let replayProblem = $state('');
+	/** L'instant sous le pointeur, en secondes. @type {number | null} */
+	let hoverAt = $state(null);
+	/** @param {string} camera */
+	async function loadTimeline(camera) {
+		const response = await fetch(`/api/cameras/${encodeURIComponent(camera)}/timeline`).catch(
+			() => null
+		);
+		const body = response?.ok ? await response.json().catch(() => null) : null;
+		if (opened?.id !== camera) return;
+		timeline = body;
+		timelineProblem = body ? '' : 'Chronologie indisponible : Frigate ne répond pas.';
+	}
+	// Ouverte, la chronologie suit : une alerte toute neuve y apparaît dans la minute.
+	$effect(() => {
+		const camera = opened?.id;
+		if (!camera) return;
+		const timer = setInterval(() => loadTimeline(camera), 60_000);
+		return () => clearInterval(timer);
+	});
+	/** @param {import('./timeline.js').Replay | null} next */
+	function play(next) {
+		picked = null;
+		playing = false;
+		replayProblem = '';
+		replay = next;
+	}
+	/** La place d'un instant sur la frise, en %. @param {number} at */
+	const place = (at) =>
+		timeline ? ((at - timeline.from) / (timeline.to - timeline.from)) * 100 : 0;
+	/** L'instant sous le pointeur. @param {PointerEvent | MouseEvent} event */
+	function timeAt(event) {
+		const box = /** @type {HTMLElement} */ (event.currentTarget).getBoundingClientRect();
+		const share = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
+		return timeline ? timeline.from + share * (timeline.to - timeline.from) : 0;
+	}
+	/** Une alerte à moins de 1 % de la frise (un quart d'heure sur 24 h) se prend au clic. */
+	const nearSeconds = () => (timeline ? (timeline.to - timeline.from) / 100 : 0);
+	/** @param {MouseEvent} event */
+	function seek(event) {
+		if (!timeline) return;
+		// Au clavier, la frise revoit la dernière alerte ; les flèches à côté passent aux autres.
+		if (event.detail === 0) {
+			const last = stepReview(timeline, null, -1);
+			if (last) play(reviewReplay(last));
+			return;
+		}
+		const next = replayAt(timeline, timeAt(event), nearSeconds());
+		if (next) play(next);
+		else replayProblem = 'Rien d’enregistré à cette heure.';
+	}
+	/** @param {-1 | 1} step */
+	function stepTo(step) {
+		if (!timeline) return;
+		const review = stepReview(timeline, replay, step);
+		if (review) play(reviewReplay(review));
+	}
+	/** Ce qu'on survole : l'heure, et l'alerte prise au clic s'il y en a une. */
+	const hoverText = $derived.by(() => {
+		if (hoverAt === null || !timeline) return '';
+		const at = hoverAt;
+		const near = timeline.reviews.find(
+			(review) => at >= review.start - nearSeconds() && at <= review.end + nearSeconds()
+		);
+		return `${clock(at * 1000)}${near ? ` · ${near.label}` : ''}`;
+	});
 	/** @param {string} id */
 	const eventMedia = (id, /** @type {string} */ kind) =>
 		`/api/cameras/${encodeURIComponent(opened?.id ?? '')}/events/${encodeURIComponent(id)}/${kind}`;
@@ -190,10 +263,15 @@
 	async function openCam(cam, tile) {
 		picked = null;
 		playing = false;
+		replay = null;
+		replayProblem = '';
+		timeline = null;
+		timelineProblem = '';
 		loadPtz(cam.id);
 		const show = async () => {
 			tile.style.viewTransitionName = '';
 			opened = cam;
+			loadTimeline(cam.id);
 			await settle();
 			dialog?.showModal();
 		};
@@ -388,13 +466,33 @@
 		<div class="box">
 			<header class="top">
 				<span class="name text-sec">{opened.name}</span>
-				<span class="cw-dot" style="--dot:var(--sec)"></span><span class="text-micro text-sec"
-					>LIVE</span
-				>
+				{#if replay}
+					<span class="text-micro text-label"
+						>ENREGISTREMENT · {clock(replay.start * 1000)}{replay.label
+							? ` · ${replay.label}`
+							: ''}</span
+					>
+				{:else}
+					<span class="cw-dot" style="--dot:var(--sec)"></span><span class="text-micro text-sec"
+						>LIVE</span
+					>
+				{/if}
 				<button type="button" class="close" aria-label="Fermer" onclick={closeCam}>✕</button>
 			</header>
 			<div class="stage">
-				{#if picked && playing}
+				{#if replay}
+					<!-- svelte-ignore a11y_media_has_caption -->
+					<video
+						class="big"
+						src="/api/cameras/{encodeURIComponent(
+							opened.id
+						)}/clip?start={replay.start}&end={replay.end}"
+						controls
+						autoplay
+						onerror={() =>
+							(replayProblem = 'Ce passage n’est pas (ou plus) enregistré par Frigate.')}
+					></video>
+				{:else if picked && playing}
 					<!-- svelte-ignore a11y_media_has_caption -->
 					<video class="big" src={eventMedia(picked.id, 'clip')} controls autoplay></video>
 				{:else if picked}
@@ -418,7 +516,11 @@
 						alt="Direct de {opened.name}"
 					/>
 				{/if}
-				{#if picked}
+				{#if replay}
+					<div class="over">
+						<button type="button" class="cmd" onclick={() => play(null)}>← DIRECT</button>
+					</div>
+				{:else if picked}
 					<div class="over">
 						<button type="button" class="cmd" onclick={() => ((picked = null), (playing = false))}
 							>← DIRECT</button
@@ -439,6 +541,78 @@
 					</div>
 				{/if}
 			</div>
+			<!-- Les 24 dernières heures : en gris ce que Frigate a enregistré, ses alertes en rouge, ses
+			     détections dans la couleur de la caméra. Un clic revoit ce moment. -->
+			<div class="timeline">
+				{#if timeline}
+					<div class="strip">
+						<button
+							type="button"
+							class="track"
+							aria-label="Chronologie des 24 dernières heures : {timeline.reviews
+								.length} alertes et détections. Entrée revoit la dernière."
+							onclick={seek}
+							onpointermove={(event) => (hoverAt = timeAt(event))}
+							onpointerleave={() => (hoverAt = null)}
+						>
+							{#each timeline.spans as [start, end] (start)}
+								<span
+									class="span"
+									style="left:{place(start)}%;width:{Math.max(0.1, place(end) - place(start))}%"
+								></span>
+							{/each}
+							{#each timeline.reviews as review (review.id)}
+								<span
+									class="mark"
+									class:alert={review.severity === 'alert'}
+									class:on={replay?.id === review.id}
+									style="left:{place(review.start)}%;width:{Math.max(
+										0.25,
+										place(review.end) - place(review.start)
+									)}%"
+								></span>
+							{/each}
+							{#if replay}
+								<span class="cursor" style="left:{place(replay.start)}%"></span>
+							{/if}
+							{#if hoverText}
+								<span
+									class="tip"
+									class:flip={hoverAt !== null && place(hoverAt) > 70}
+									style="left:{place(hoverAt ?? 0)}%">{hoverText}</span
+								>
+							{/if}
+						</button>
+						<div class="cw-chain steps">
+							<button
+								type="button"
+								class="cmd cw-chain-item"
+								aria-label="Alerte précédente"
+								disabled={!stepReview(timeline, replay, -1)}
+								onclick={() => stepTo(-1)}>◀</button
+							>
+							<button
+								type="button"
+								class="cmd cw-chain-item"
+								aria-label="Alerte suivante"
+								disabled={!replay || !stepReview(timeline, replay, 1)}
+								onclick={() => stepTo(1)}>▶</button
+							>
+						</div>
+					</div>
+					<div class="axis text-label" aria-hidden="true">
+						{#each [0, 6, 12, 18] as hours (hours)}
+							<span style="left:{place(timeline.from + hours * 3600)}%"
+								>{clock((timeline.from + hours * 3600) * 1000)}</span
+							>
+						{/each}
+						<span class="now">maintenant</span>
+					</div>
+				{:else}
+					<p class="text-label">{timelineProblem || 'Chronologie…'}</p>
+				{/if}
+				{#if replayProblem}<p class="problem" role="status">{replayProblem}</p>{/if}
+			</div>
 			<aside class="side">
 				<p class="label">DERNIÈRES DÉTECTIONS</p>
 				{#if opened.events?.length}
@@ -449,7 +623,7 @@
 									type="button"
 									class="event"
 									aria-pressed={picked?.id === event.id}
-									onclick={() => ((picked = event), (playing = false))}
+									onclick={() => ((replay = null), (picked = event), (playing = false))}
 								>
 									{#if event.id}
 										<img src={eventMedia(event.id, 'thumbnail')} alt="" loading="lazy" />
@@ -512,7 +686,7 @@
 	.box {
 		display: grid;
 		grid-template-columns: 1fr 16rem;
-		grid-template-rows: auto 1fr;
+		grid-template-rows: auto 1fr auto;
 		gap: 0.6rem 1rem;
 		padding: 0.8rem 1rem 1rem;
 	}
@@ -550,7 +724,110 @@
 		height: 100%;
 		object-fit: contain;
 	}
+	/* La frise sous l'image ; à côté, les détections occupent toute la hauteur. */
+	.timeline {
+		display: flex;
+		grid-column: 1;
+		grid-row: 3;
+		flex-direction: column;
+		gap: 0.25rem;
+		min-width: 0;
+		font-size: 0.72rem;
+	}
+	.timeline p {
+		margin: 0;
+	}
+	.strip {
+		display: flex;
+		gap: 0.5rem;
+	}
+	.track {
+		position: relative;
+		flex: 1;
+		min-width: 0;
+		min-height: var(--hit);
+		padding: 0;
+		border: 1px solid color-mix(in srgb, var(--sec) 30%, transparent);
+		background: rgb(255 255 255 / 0.04);
+		cursor: pointer;
+	}
+	.track:focus-visible {
+		outline: 2px solid var(--sec);
+		outline-offset: 2px;
+	}
+	.span,
+	.mark,
+	.cursor {
+		position: absolute;
+		pointer-events: none;
+	}
+	/* Ce qui est enregistré : une bande grise au milieu. */
+	.span {
+		top: 38%;
+		bottom: 38%;
+		background: rgb(255 255 255 / 0.28);
+	}
+	/* Une détection, puis une alerte, par-dessus : plus hautes que l'enregistrement. */
+	.mark {
+		top: 15%;
+		bottom: 15%;
+		min-width: 2px;
+		background: color-mix(in srgb, var(--sec) 75%, transparent);
+	}
+	.mark.alert {
+		background: var(--color-red);
+	}
+	.mark.on {
+		outline: 1px solid #fff;
+	}
+	.cursor {
+		top: -3px;
+		bottom: -3px;
+		width: 2px;
+		background: #fff;
+	}
+	.tip {
+		position: absolute;
+		bottom: calc(100% + 4px);
+		padding: 0.15rem 0.4rem;
+		border: 1px solid color-mix(in srgb, var(--sec) 45%, transparent);
+		background: #000;
+		color: var(--color-bright);
+		white-space: nowrap;
+		pointer-events: none;
+		translate: -50% 0;
+	}
+	.tip.flip {
+		translate: -100% 0;
+	}
+	.steps .cmd {
+		min-width: var(--hit);
+		border: 1px solid color-mix(in srgb, var(--sec) 30%, transparent);
+	}
+	.steps .cmd:disabled {
+		opacity: 0.35;
+		cursor: default;
+	}
+	.axis {
+		position: relative;
+		height: 1rem;
+		margin-right: calc(var(--hit) * 2 + 0.5rem);
+		font-size: 0.65rem;
+	}
+	.axis span {
+		position: absolute;
+		translate: -50% 0;
+	}
+	.axis span:first-child {
+		translate: 0 0;
+	}
+	.axis .now {
+		right: 0;
+		translate: 0 0;
+	}
 	.side {
+		grid-column: 2;
+		grid-row: 2 / span 2;
 		display: flex;
 		flex-direction: column;
 		gap: 0.5rem;
@@ -674,6 +951,11 @@
 	@media (max-width: 56rem) {
 		.box {
 			grid-template-columns: 1fr;
+		}
+		.timeline,
+		.side {
+			grid-column: 1;
+			grid-row: auto;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
