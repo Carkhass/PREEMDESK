@@ -189,6 +189,26 @@ test('docker : les clients se rattachent à leur tunnel, un conteneur arrêté n
 	assert.equal(mapContainers([{ Names: ['/web'], State: 'running' }]).vpn, null);
 	assert.deepEqual(watchedContainers(null), []);
 	assert.deepEqual(tunnelClients(null), {});
+
+	// Un réseau prêté par un conteneur quelconque, nommé plutôt que désigné par son identifiant : rattaché
+	// aussi, sans devenir une sortie VPN dans le graphe.
+	const shared = mapContainers([
+		{ Id: 't1', Names: ['/ts-sidecar'], Image: 'tailscale/tailscale', State: 'running' },
+		{
+			Id: 'n',
+			Names: ['/nginx'],
+			State: 'running',
+			Ports: [{ PublicPort: 8080 }],
+			HostConfig: { NetworkMode: 'container:ts-sidecar' }
+		}
+	]);
+	assert.deepEqual(shared.vpn?.tunnels, [{ name: 'ts-sidecar', clients: ['nginx'], vpn: false }]);
+	assert.deepEqual(
+		shared.list.map(({ name, gateway }) => `${name}:${gateway}`),
+		['ts-sidecar:true', 'nginx:false']
+	);
+	const graph = discoverGraph({ vpn: { ip: '', tunnels: shared.vpn?.tunnels ?? [] } });
+	assert.ok(!graph.nodes.some((node) => node.kind === 'vpn' || node.id === 'internet'));
 });
 
 test('docker : les compteurs additionnent les réseaux, un conteneur sans réseau ne donne rien', async () => {

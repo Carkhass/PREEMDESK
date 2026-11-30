@@ -376,7 +376,7 @@ export function ipOfUrl(url) {
  *   tunnel?: { name: string, services: string[] } | null,
  *   caddy?: { ip: string, upstreams: string[], container?: string } | null,
  *   adguardIp?: string,
- *   vpn?: { ip: string, tunnels: { name: string, clients: string[] }[] } | null,
+ *   vpn?: { ip: string, tunnels: { name: string, clients: string[], vpn?: boolean }[] } | null,
  *   cameras?: { ip: string, count: number } | null,
  *   players?: { name: string, metric: string, ip: string }[],
  *   hosted?: { name: string, ip?: string }[],
@@ -404,7 +404,8 @@ export function discoverGraph(found) {
 		const to = machine(player.ip);
 		return to ? [{ ...player, to }] : [];
 	});
-	if (found.tunnel || found.vpn || found.adguardIp || players.length || found.box) {
+	const vpnTunnels = (found.vpn?.tunnels ?? []).filter((tunnel) => tunnel.vpn !== false);
+	if (found.tunnel || vpnTunnels.length || found.adguardIp || players.length || found.box) {
 		nodes.push({ id: 'internet', kind: 'internet', name: 'INTERNET' });
 	}
 	// La box, quand une source la lit : entre Internet et la maison, à son nom, sa ligne mesurée dans les
@@ -544,10 +545,10 @@ export function discoverGraph(found) {
 		links.push({ from: 'dns', to: 'internet', kind: 'dns', label: 'amont', views: ['sortant'] });
 	}
 
-	if (found.vpn) {
+	if (found.vpn && vpnTunnels.length) {
 		const from = machine(found.vpn.ip);
 		// Un nœud par tunnel : c'est lui qu'on sait mesurer, et plusieurs clients s'y partagent le débit.
-		for (const { name } of found.vpn.tunnels) {
+		for (const { name } of vpnTunnels) {
 			const id = `vpn-${name.toLowerCase()}`;
 			const down = `docker.${name}.down`;
 			const up = `docker.${name}.up`;

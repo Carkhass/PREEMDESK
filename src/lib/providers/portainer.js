@@ -107,20 +107,30 @@ export function mapContainers(containers, ignore = []) {
 		...container,
 		name: String(container.Names?.[0] ?? container.Id ?? '—').replace(/^\//, '')
 	}));
-	const gateways = named.filter((container) => /gluetun/i.test(container.Image ?? ''));
+	const isVpn = (/** @type {any} */ container) => /gluetun/i.test(container.Image ?? '');
+	// `network_mode: service:x` (Compose) ou `--network container:x` : le conteneur hôte, par son
+	// identifiant ou par son nom.
+	const lenderOf = (/** @type {any} */ container) =>
+		/^container:(.+)$/.exec(String(container.HostConfig?.NetworkMode ?? ''))?.[1];
 	/** @param {any} gateway */
 	const clientsOf = (gateway) =>
 		named
-			.filter(
-				(container) => String(container.HostConfig?.NetworkMode) === `container:${gateway.Id}`
-			)
+			.filter((container) => {
+				const lender = lenderOf(container);
+				return lender !== undefined && (lender === gateway.Id || lender === gateway.name);
+			})
 			.map((container) => container.name);
+	// Tout conteneur qui prête son réseau, quelle que soit son image ; un tunnel VPN même sans client.
+	const gateways = named.filter((container) => isVpn(container) || clientsOf(container).length);
+	const isGateway = new Set(gateways.map((gateway) => gateway.name));
 	return {
 		vpn: gateways.length
 			? {
+					// `vpn: false` : un réseau partagé qui ne sort pas par un tunnel (pas de « Sortie VPN »).
 					tunnels: gateways.map((gateway) => ({
 						name: gateway.name,
-						clients: clientsOf(gateway)
+						clients: clientsOf(gateway),
+						...(isVpn(gateway) ? {} : { vpn: false })
 					}))
 				}
 			: null,
@@ -137,7 +147,7 @@ export function mapContainers(containers, ignore = []) {
 					ports: (container.Ports ?? []).flatMap((/** @type {any} */ port) =>
 						port.PublicPort ? [port.PublicPort] : []
 					),
-					gateway: /gluetun/i.test(container.Image ?? '')
+					gateway: isGateway.has(container.name)
 				};
 			}),
 		// De quoi relever les débits. Reste côté serveur : seule la carte Flux en reçoit le résultat.
