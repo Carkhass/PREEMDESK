@@ -26,7 +26,7 @@ appearance:
   titleSeconds: 12        # le titre et le badge se relaient : durée du titre, 4–120 s
   badgeSeconds: 4         # durée du badge, 0–30 s (0 : le titre reste seul)
   decodeMs: 900           # décodage du titre, 0–3000 ms (0 : il apparaît d'un coup)
-  cometSpeed: normal      # slow | normal | fast : comètes de la carte Ressources
+  cometSpeed: normal      # slow | normal | fast | off : comètes de la carte Ressources (off : aucune)
   trafficRange: 24h       # 1h | 12h | 24h | 1w | 1m | 1y
   terminalHide: ""        # sources masquées : ping,frigate,plex,qbittorrent,portainer,docker,réseau,dns,terminal,système
   refreshRate: normal     # fast (2 fois plus souvent) | normal | eco (3 fois moins souvent), hors cartes à rythme propre

@@ -42,7 +42,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'appearance.decodeMs': "Durée du décodage du titre, en millisecondes. 0 : il apparaît d'un coup.",
 	'appearance.tickerSpeed':
 		'Rythme du bandeau NET//FEED : combien de temps chaque info reste avant la suivante. normal : 6 s, plus un peu pour un long titre (15 s au plus) ; slow : 1,6 fois plus ; fast : 0,6 fois.',
-	'appearance.cometSpeed': 'Vitesse des comètes de la carte Ressources : slow, normal ou fast.',
+	'appearance.cometSpeed': 'Vitesse des comètes de la carte Ressources : slow, normal ou fast ; off les retire.',
 	'appearance.trafficRange': 'Période des courbes de la carte Ressources : 1h, 12h, 24h, 1w (semaine), 1m (mois), 1y (an).',
 	'appearance.terminalHide':
 		'Sources masquées dans le terminal, séparées par des virgules sans espace (ex. ping,frigate).',

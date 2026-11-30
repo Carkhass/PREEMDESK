@@ -213,11 +213,12 @@
 					kind: 'seg',
 					key: 'cometSpeed',
 					label: 'Comètes',
-					hint: 'Le point lumineux qui parcourt les courbes de la carte Ressources.',
+					hint: 'Le trait lumineux qui parcourt les courbes de la carte Ressources ; « aucune » le retire.',
 					options: [
 						['slow', 'lentes'],
 						['normal', 'normales'],
-						['fast', 'rapides']
+						['fast', 'rapides'],
+						['off', 'aucune']
 					]
 				},
 				{

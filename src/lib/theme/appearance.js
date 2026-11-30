@@ -24,7 +24,7 @@ import { isWallpaperChoice } from './wallpaper.js';
  * @property {number} badgeSeconds Durée d'affichage du badge ; 0 : le titre reste seul.
  * @property {number} decodeMs Durée du décodage du titre, en millisecondes ; 0 : il apparaît d'un coup.
  * @property {'slow' | 'normal' | 'fast'} tickerSpeed Vitesse du bandeau NET//FEED.
- * @property {'slow' | 'normal' | 'fast'} cometSpeed Vitesse des comètes de la carte Ressources.
+ * @property {'slow' | 'normal' | 'fast' | 'off'} cometSpeed Vitesse des comètes de la carte Ressources ; off les retire.
  * @property {'1h' | '12h' | '24h' | '1w' | '1m' | '1y'} trafficRange
  * @property {string} terminalHide Sources du terminal masquées, séparées par des virgules.
  * @property {'permanent' | 'state'} effects
@@ -126,7 +126,7 @@ export const CHOICES = {
 	gaugeStyle: ['segments', 'neon'],
 	effects: ['permanent', 'state'],
 	tickerSpeed: ['slow', 'normal', 'fast'],
-	cometSpeed: ['slow', 'normal', 'fast'],
+	cometSpeed: ['slow', 'normal', 'fast', 'off'],
 	webSearch: ['off', 'duckduckgo', 'google', 'qwant', 'startpage', 'brave']
 };
 
@@ -260,7 +260,9 @@ const PACES = { slow: 1.6, normal: 1, fast: 0.6 };
  * @param {Appearance} appearance
  */
 export function paceVars({ tickerSpeed, cometSpeed }) {
-	return `--ticker-pace:${PACES[tickerSpeed] ?? 1};--comet-pace:${PACES[cometSpeed] ?? 1}`;
+	const pace = `--ticker-pace:${PACES[tickerSpeed] ?? 1};--comet-pace:${PACES[cometSpeed] ?? 1}`;
+	// Retirée, la comète n'est plus affichée : ses animations ne tournent plus du tout.
+	return cometSpeed === 'off' ? `${pace};--comet-display:none` : pace;
 }
 
 /** Multiplie l'intervalle de chaque carte. @type {Record<string, number>} */

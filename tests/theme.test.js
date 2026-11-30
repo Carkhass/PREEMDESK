@@ -484,6 +484,12 @@ test('le décodage du titre et le rythme du bandeau et des comètes se règlent'
 	// Plus rapide, l'animation dure moins longtemps.
 	assert.equal(paceVars(custom), '--ticker-pace:0.6;--comet-pace:1.6');
 	assert.equal(parseAppearance(new URLSearchParams('tickerSpeed=turbo')).tickerSpeed, 'normal');
+	// Sans comète, rien n'est affiché.
+	assert.ok(
+		paceVars(parseAppearance(new URLSearchParams('cometSpeed=off'))).endsWith(
+			';--comet-display:none'
+		)
+	);
 	assert.equal(parseAppearance(new URLSearchParams('decodeMs=99999')).decodeMs, 3000);
 });
 

@@ -341,6 +341,8 @@
 		transform: translate(-50%, 0.3rem);
 	}
 	.comet {
+		/* none avec cometSpeed: off : rien ne tourne. */
+		display: var(--comet-display, block);
 		position: absolute;
 		inset: var(--plot-top) 0 var(--plot-bottom);
 		/* Au bout de la courbe, la bille déborde de la moitié de sa taille : la carte ferait défiler pour elle. */

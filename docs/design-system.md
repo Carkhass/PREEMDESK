@@ -86,7 +86,7 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
   (ex. détection Frigate → panneau caméras) ; 0.21 s à l'appui sur un de ses boutons.
 - pastilles d'état qui pulsent,
   curseur de terminal, bandeau NET//FEED défilant (45 s), comète qui visite tour à tour les courbes de la carte Ressources.
-  Bandeau et comètes ont leur vitesse (`tickerSpeed`, `cometSpeed` : lent ×1.6, normal, rapide ×0.6 sur la durée).
+  Bandeau et comètes ont leur vitesse (`tickerSpeed`, `cometSpeed` : lent ×1.6, normal, rapide ×0.6 sur la durée ; `cometSpeed: off` retire les comètes).
 - Scanlines : overlay optionnel de lignes horizontales, sur tous les fonds, intensité 0–100 % (défaut 0).
 - Ouverture des réglages : un trait s'élargit depuis le bouton, la fenêtre se déroule, glitchs rouge/cyan
   à l'ouverture et à la fermeture (`holo-open` 0.34 s, `holo-close` 0.2 s).
