@@ -1,4 +1,5 @@
 <script>
+	import { frameLoop, STILL_MS } from '#lib/fx/frame-loop.js';
 	/**
 	 * Le CPU en lignes de crête : une ligne par cœur, le temps de gauche à droite, les lignes de devant
 	 * cachent celles de derrière. Un pic isolé : un cœur sature ; une chaîne de montagnes : tout travaille.
@@ -73,7 +74,6 @@
 		let width = 0;
 		let height = 0;
 		let last = 0;
-		let frameId = 0;
 
 		const step = () => stepOf(samples);
 
@@ -192,18 +192,18 @@
 
 		/** @param {number} now */
 		function frame(now) {
-			frameId = requestAnimationFrame(frame);
 			// Figées, les lignes ne glissent pas : elles sautent d'un relevé au suivant.
-			if (isStill() || now - last < FRAME_MS || samples.length < 2) return;
+			if (isStill() || samples.length < 2) return STILL_MS;
+			if (now - last < FRAME_MS) return FRAME_MS - (now - last);
 			last = now;
 			draw(now);
 		}
 
 		const observer = new ResizeObserver(resize);
 		observer.observe(canvas);
-		frameId = requestAnimationFrame(frame);
+		const stop = frameLoop(canvas, frame);
 		return () => {
-			cancelAnimationFrame(frameId);
+			stop();
 			observer.disconnect();
 			redraw = () => {};
 		};

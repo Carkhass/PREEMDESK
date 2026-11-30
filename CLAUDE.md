@@ -433,8 +433,14 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   aucune hors de l'écran, les vignettes des fonds à l'ouverture du panneau. Le bandeau NET//FEED pesait 8 à 9 points à
   lui seul (par paliers, il saccadait et brouillait le texte) : devenu un fil d'actualité, il ne bouge plus qu'à la
   relève d'une info (fait). Le
-  réseau (120 Ko/min sans caméras) et le premier affichage (0,5 s) n'appelaient rien. Reste : un vrai téléphone, un
-  Raspberry Pi, Firefox, et le serveur sur petite machine.
+  réseau (120 Ko/min sans caméras) et le premier affichage (0,5 s) n'appelaient rien. Téléphone, fait le 30 nov. (par
+  adb, fil principal de l'onglet) : les boucles en canvas de l'Hyperviseur (battement, oscilloscope, crêtes, et l'ECG de
+  l'onglet d'alerte) dessinaient sous le bord de la pile et réveillaient la page à chaque image, figées comprises ;
+  `frameLoop` (`src/lib/fx/frame-loop.js`) ne les fait tourner qu'à l'écran, au pas de ce qu'elles dessinent, et figées
+  toutes les 0,5 s. Hyperviseur hors de l'écran : 15 % → 5,6 % ; à l'écran : 16 % → 12,5 %, en mode léger 9 % → 2 %.
+  Premier affichage en 4G simulée : 1,2 à 1,6 s. Du réseau local, Caddy sert la page (285 Ko) et les réponses de l'API
+  sans compression (`encode zstd gzip` manque à son site ; de l'extérieur, Cloudflare compresse). Reste : un Raspberry
+  Pi, Firefox, et le serveur sur petite machine.
 - **Avant P5, application de bureau** — Vérifier la compatibilité de Preemdesk avec Tauri ou un outil du même genre.
 - **Finitions, quand le reste sera quasi terminé** — Designer de jolis boutons pour les fenêtres et de vrais
   logos pour les services, plus vite reconnaissables que des initiales : un jeu existant (Dashboard Icons, selfh.st),

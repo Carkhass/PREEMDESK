@@ -1,4 +1,5 @@
 <script>
+	import { frameLoop, STILL_MS } from '#lib/fx/frame-loop.js';
 	/**
 	 * Le CPU en oscilloscope à rémanence : chaque cœur ajoute son onde à la trace, d'autant plus ample et
 	 * rapide qu'il travaille. Un cœur saturé donne une onde nette ; toute la machine, un chaos qui tape
@@ -39,7 +40,6 @@
 		let height = 0;
 		let last = performance.now();
 		let drawn = '';
-		let frameId = 0;
 		/** Les charges affichées, qui glissent vers `current`. @type {number[]} */
 		let shown = [];
 		let shownTotal = 0;
@@ -105,26 +105,25 @@
 
 		/** @param {number} now */
 		function frame(now) {
-			frameId = requestAnimationFrame(frame);
 			if (isStill()) {
 				// Figée : redessinée seulement quand la charge change.
 				const key = `${width}:${current.loads.join(',')}`;
 				if (key !== drawn) draw(0, true);
 				drawn = key;
 				last = now;
-				return;
+				return STILL_MS;
 			}
 			drawn = '';
-			if (now - last < FRAME_MS) return;
+			if (now - last < FRAME_MS) return FRAME_MS - (now - last);
 			draw(Math.min((now - last) / 1000, 0.25), false);
 			last = now;
 		}
 
 		const observer = new ResizeObserver(resize);
 		observer.observe(canvas);
-		frameId = requestAnimationFrame(frame);
+		const stop = frameLoop(canvas, frame);
 		return () => {
-			cancelAnimationFrame(frameId);
+			stop();
 			observer.disconnect();
 		};
 	});

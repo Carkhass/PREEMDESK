@@ -1,3 +1,4 @@
+import { frameLoop, STILL_MS } from './frame-loop.js';
 const COLORS = { alert: '#ff1a1a', back: '#7ad46a' };
 const PX_PER_SECOND = 300;
 const STEP_PX = 2;
@@ -48,7 +49,6 @@ export function ecg(canvas, options) {
 	let beatPx = PX_PER_SECOND * BEAT_SECONDS;
 	/** @type {number[] | null} */
 	let previous = null;
-	let frameId = 0;
 	let last = performance.now();
 
 	function nextBeat() {
@@ -130,8 +130,8 @@ export function ecg(canvas, options) {
 
 	/** @param {number} now */
 	function frame(now) {
-		frameId = requestAnimationFrame(frame);
-		if (still || document.hidden || now - last < FRAME_MS) return;
+		if (still || document.hidden) return STILL_MS;
+		if (now - last < FRAME_MS) return FRAME_MS - (now - last);
 		const seconds = Math.min((now - last) / 1000, MAX_FRAME_S);
 		last = now;
 		advance(seconds);
@@ -140,7 +140,7 @@ export function ecg(canvas, options) {
 	const observer = new ResizeObserver(resize);
 	observer.observe(canvas);
 	nextBeat();
-	frameId = requestAnimationFrame(frame);
+	const stop = frameLoop(canvas, frame);
 
 	return {
 		/** @param {{ head: HTMLElement | null | undefined, mode: 'alert' | 'back', still: boolean }} next */
@@ -155,7 +155,7 @@ export function ecg(canvas, options) {
 			}
 		},
 		destroy() {
-			cancelAnimationFrame(frameId);
+			stop();
 			observer.disconnect();
 		}
 	};

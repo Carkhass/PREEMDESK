@@ -1,4 +1,5 @@
 <script>
+	import { frameLoop, STILL_MS } from '#lib/fx/frame-loop.js';
 	import { untrack } from 'svelte';
 	import { heartbeat } from '#lib/fx/ecg.js';
 	import { beatHeight, beatsPerMinute, strain } from './views.js';
@@ -61,7 +62,6 @@
 		/** @type {number[] | null} */
 		let previous = null;
 		let last = performance.now();
-		let frameId = 0;
 
 		function nextBeat() {
 			// Plus la charge monte, plus les battements sont rapprochés, irréguliers et nerveux.
@@ -174,7 +174,6 @@
 		let wasStill = isStill();
 		/** @param {number} now */
 		function frame(now) {
-			frameId = requestAnimationFrame(frame);
 			const still = isStill();
 			if (still) {
 				// Figé : un tracé complet, redessiné seulement quand la charge change.
@@ -186,10 +185,10 @@
 				}
 				wasStill = true;
 				last = now;
-				return;
+				return STILL_MS;
 			}
 			wasStill = false;
-			if (now - last < FRAME_MS) return;
+			if (now - last < FRAME_MS) return FRAME_MS - (now - last);
 			const seconds = Math.min((now - last) / 1000, 0.25);
 			last = now;
 			load += ((value ?? 0) / 100 - load) * Math.min(1, seconds / SMOOTH_S);
@@ -198,9 +197,9 @@
 
 		const observer = new ResizeObserver(resize);
 		observer.observe(canvas);
-		frameId = requestAnimationFrame(frame);
+		const stop = frameLoop(canvas, frame);
 		return () => {
-			cancelAnimationFrame(frameId);
+			stop();
 			observer.disconnect();
 		};
 	});
