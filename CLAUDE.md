@@ -585,7 +585,7 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   description dans `src/lib/config/key-docs.js` et son commentaire dans `config/preemdesk.example.yaml`. Deux tests signalent
   une clé sans description et une description sans clé ; le reste (texte périmé, options de carte hors schéma) se vérifie à la main.
 - Chaque fonction pratique visible par l'utilisateur (un raccourci, un paramètre d'adresse, un comportement qu'on gagne
-  à connaître) rejoint, dans le même commit, la liste « Fonctions pratiques » de `docs/guide.md`.
+  à connaître) rejoint, dans le même commit, la liste « Fonctions pratiques » de `docs/guide.md`, dans son thème.
 - Tokens d'API **en lecture seule** quand le service le permet (Proxmox : rôle `PVEAuditor`).
 - Exposition : LAN uniquement par défaut (via Caddy) ; si exposé, derrière Cloudflare Access. Les **zones**
   (`src/lib/zones.js`, `zones:` dans le YAML) séparent les visites : du réseau local, tout ; de l'extérieur (passée par

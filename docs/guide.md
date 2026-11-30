@@ -1,24 +1,248 @@
 # Guide de Preemdesk
 
 > Brouillon de la notice, qui grandit avec le projet. Avant la publication (P5), il passera en français et en
-> anglais, avec des captures. Chaque fonction pratique visible par l'utilisateur rejoint la liste ci-dessous.
+> anglais, avec des captures. Chaque fonction pratique visible par l'utilisateur rejoint la liste ci-dessous, dans son thème.
 
 ## Fonctions pratiques
 
 Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 
+### Prendre en main et configurer
+
+- **Premier lancement.** Sans mot de passe, `/settings` le fait créer, avec le code du journal du conteneur ; un
+  seul mot de passe admin pour les réglages et le terminal, gardé en empreinte. Réglages › ADMIN le change.
+- **Un fichier de config, rechargé à chaud.** `preemdesk.yaml` reste la source de vérité ; ce qu'on règle dans l'interface
+  s'y écrit en gardant ses commentaires.
+- **Éditeur YAML guidé.** Dans Réglages › YAML, survoler une clé donne son rôle, ses valeurs et son défaut ; Ctrl+Espace
+  propose clés et valeurs ; rien n'est écrit tant qu'il reste une erreur. Si le fichier change ailleurs pendant
+  qu'on l'édite, l'éditeur le dit au lieu de l'écraser : RECHARGER reprend la version du disque.
+- **Le YAML dans VS Code.** Avec l'extension YAML de Red Hat, une ligne en tête du fichier,
+  `# yaml-language-server: $schema=http://<preemdesk>/preemdesk.schema.json`, donne la complétion des clés et des
+  valeurs, les fautes soulignées et la description de chaque clé au survol, comme l'onglet YAML des réglages.
+- **Sauvegardes du YAML.** Avant chaque écriture, la version en place est gardée dans `config/backups/` : les 20
+  dernières, plus une par jour sur 14 jours. RÉGLAGES › YAML les liste : RESTAURER charge une version dans l'éditeur
+  (rien ne s'écrit avant ENREGISTRER), TÉLÉCHARGER l'enregistre sur ton appareil, et SAUVEGARDER garde la version en
+  place sous un nom (« avant refonte du desk Réseau »), jusqu'à ce que tu la supprimes. `.env` n'est jamais sauvegardé.
+- **Venir de Homepage :** Réglages › Services › IMPORTER DEPUIS HOMEPAGE. Colle `services.yaml` (et `bookmarks.yaml`
+  si tu veux tes favoris) ; ANALYSER montre ce qui viendra, IMPORTER l'écrit. Les cartes de Homepage qui ont une source
+  ici (Sonarr, Radarr, Proxmox, qBittorrent, AdGuard, Pi-hole 6, Tautulli, Plex, Jellyfin, Emby, Transmission, Deluge, SABnzbd, NZBGet, Technitium, What's Up Docker, Portainer, Frigate, Cloudflare…)
+  deviennent des API, leurs clés dans `.env`. Une clé rangée dans les variables de Homepage (`{{HOMEPAGE_VAR_…}}`) ne
+  vient pas : la liste « à faire à la main » le dit. Rien de ce qui existe déjà n'est remplacé.
+- **TESTER une source** avant de l'enregistrer, depuis Réglages › API.
+- **Services déjà ajoutés.** Dans Réglages › API, + AJOUTER UNE API liste les services par groupe et par ordre
+  alphabétique ; ceux qui ont déjà une source portent « ✓ ajouté ».
+- **Services sans YAML.** Réglages › Services › + AJOUTER UN SERVICE pose une tuile : nom, groupe (existant ou
+  nouveau), adresse à ouvrir, et sa surveillance (à cette adresse, à une autre, ou aucune). À l'ajout d'une API, une
+  coche crée sa tuile du même coup, et un seul ENREGISTRER écrit les deux.
+- **Une API et sa tuile se retirent ensemble.** Retirer une API dont la tuile est dans Services (ou l'inverse) propose
+  API ET TUILE, API SEULE ou GARDER. Elles vont ensemble par le nom que l'ajout donne à la tuile : « Pi-hole » pour
+  `pihole`, « Proxmox 2 » pour `proxmox-2`.
+- **Des services aux ports fermés.** Une source ou un ping se joint par IP et port, par l'adresse de son reverse proxy,
+  ou par le nom de son conteneur quand Preemdesk partage son réseau Docker (`http://sonarr:8989`). Preemdesk
+  retrouve alors l'hôte Docker par son nom chez Proxmox, et range ces services sous Portainer comme les autres
+  (voir [Joindre les services par leur nom](#joindre-les-services-par-leur-nom)).
+- **Docker sans Portainer.** Une source `docker` lit le socket (monté en lecture seule) ou un proxy de socket : les
+  mêmes conteneurs, alertes et débits qu'avec Portainer, rangés sous DOCKER. Un conteneur peut déclarer sa tuile par
+  ses étiquettes, sans toucher au YAML (avec Portainer aussi) : `preemdesk.name` et `preemdesk.href`, plus `preemdesk.group`,
+  `preemdesk.ping` (une adresse, ou `false`), `preemdesk.mono` et `preemdesk.metric`. Une tuile du YAML du même nom
+  l'emporte.
+- **Ce qu'on arrête exprès ne sonne pas.** `ignore` sur une source Portainer ou Docker écarte les conteneurs qu'on
+  arrête volontairement ; `storages` sur une source Proxmox ne garde que les volumes voulus. Dans la topologie, la fiche
+  d'une machine la déclare éteinte (grise au lieu de rouge) ou l'arrête de surveiller, sans ouvrir le YAML.
+
+### Naviguer au quotidien
+
+- **Desks**, qu'on parcourt aux flèches du clavier ou d'un glissement du doigt. Le + de leur barre ouvre leur menu :
+  renommer, monter, descendre, supprimer (deux clics, à la même place), écrit tout de suite, sans passer par le mode
+  édition ; + NOUVEAU DESK l'ouvre, pour y poser des cartes.
+- **Un desk par adresse.** L'adresse suit le desk affiché (`?desk=reseau`) : un favori ou un écran l'ouvre directement.
+- **Recherche** dans l'en-tête, `/` ou Ctrl+K pour y aller : tout ce qui ne la mentionne pas s'estompe. Entrée ouvre
+  le premier service ou lien qui répond ; sinon, avec un moteur choisi (Affichage, « Recherche web »), la recherche part
+  sur le web. Un `?` en tête (`?prix ssd`) y va d'emblée. Échap vide le champ, un second le replie.
+- **Au clavier.** ← et → changent de desk, ou d'onglet dans une carte à onglets. En mode édition, une carte choisie se
+  déplace aux flèches ; Maj + flèches tire ses bords droit et bas, Alt + Maj + flèches ses bords gauche et haut ; L la
+  verrouille, Suppr la retire. Un bloc de l'en-tête passe d'un repère au suivant aux flèches, Suppr lui rend sa place
+  automatique. Échap annule une carte en cours de dépôt. Dans une note, Ctrl+Entrée enregistre.
+- **Au doigt, un premier toucher choisit la carte** (son liseré s'allume) sans rien ouvrir : un toucher maladroit en
+  faisant défiler la page reste sans effet. La carte répond ensuite ; un toucher ailleurs la relâche.
+- **Ordre des cartes sur téléphone, par desk.** Sur la pile du téléphone, le bouton d'édition ouvre la liste des cartes
+  du desk : ↑ et ↓, ENREGISTRER. Depuis le desktop, l'icône de téléphone de chaque desk, dans le menu du +, ouvre la même
+  liste pour le préparer. La disposition du desktop ne bouge pas ; ORDRE COMMUN rend au desk l'ordre partagé
+  (`layouts.mobile`).
+- **Textes coupés.** Un nom trop long pour sa place se termine en fondu ; il défile quand on survole sa carte (ou
+  qu'on y arrive au clavier), avec une pause à chaque bout. Au doigt, c'est la carte touchée qui défile.
+- **Le titre ouvre le service.** Le titre d'une carte qui lit un seul service ouvre son interface dans un nouvel onglet.
+- **Navigateur intégré.** Réglage « Ouvrir les services dans la page » : ils s'ouvrent dans une fenêtre sous l'en-tête.
+  Le serveur vérifie d'abord le certificat de chaque service : auto-signé, expiré ou au mauvais nom, il s'ouvre dans un
+  onglet, car dans la page il lui ferait perdre son cadenas. Une autorité de certification à soi : `NODE_EXTRA_CA_CERTS`.
+- **Salutation.** À chaque chargement, « BONSOIR, CHOOM » (BONJOUR, BON APRÈM, NUIT BLANCHE… selon l'heure) prend
+  la place du titre quelques secondes, seule dans l'en-tête ; `greetingName` y met ton nom. Affichage > Salutation au
+  chargement la coupe.
+- **Installable.** Le navigateur propose « Installer Preemdesk » (Chrome, Edge ; « Sur l'écran d'accueil » sur iOS) :
+  il s'ouvre alors dans sa propre fenêtre, sans barre d'adresse, avec son icône.
+- **Écran dédié :** `?kiosk=1` retire l'en-tête, le bandeau et les commandes des cartes (roues, menus ▾, ↗). S'y ajoutent, au choix : `rotate=60` passe au desk
+  suivant toutes les 60 s (10 s au moins ; pas tant qu'on touche l'écran depuis moins longtemps, ni en mode édition) ;
+  `shift=1` décale la page de quelques pixels toutes les deux minutes, contre le marquage d'un OLED ; `sleep=23-7` (ou
+  `23:30-6:45`) passe l'écran au noir pendant ces heures, et un toucher le rallume 5 min. Exemple :
+  `/?kiosk=1&desk=reseau&rotate=60&shift=1&sleep=23-7`.
+- **Réglages d'apparence dans l'adresse :** `?theme=cyan&background=crt` (les noms des clés d'`appearance`) donne
+  à un écran son apparence, sans toucher au YAML ; un favori la garde. Les options choisies sur une carte
+  (ORDRE et AGRANDIR de Services, durée de Ressources, sources du Terminal) s'écrivent dans le YAML et restent sur
+  tout appareil ; de l'extérieur ou en lecture seule, elles ne vivent que dans l'adresse.
+
+### Disposer les cartes
+
+- **Bibliothèque des cartes.** En mode édition, BIBLIOTHÈQUE range les cartes par rubrique (infra, réseau, médias,
+  maison, outils), par ordre alphabétique, avec une ligne de description sous chaque nom. Le champ du haut filtre en
+  tapant, par nom, description ou rubrique, sans se soucier des accents. Sous une carte déjà posée ailleurs, un point
+  vert dit où : « posée : Desk, Réseau » (dans une carte à onglets aussi) ; ce qui manque se repère d'un coup d'œil.
+- **Règles et cadenas du mode édition.** Une règle sur chaque bord du plateau compte les cases depuis le milieu (0) :
+  de quoi aligner ou centrer des cartes. Le cadenas, à côté du X d'une carte (ou L sur sa poignée), fige sa place et sa
+  taille : on ne la déplace plus, et agrandir ou déposer une voisine ne la pousse pas.
+- **Une disposition par taille d'écran.** Le mode édition règle celle de l'écran en cours ; un autre écran prend la plus
+  proche, à l'échelle.
+- **En-tête aligné sur les cartes.** En mode édition, le logo, les desks, la recherche et l'horloge se tirent de
+  gauche à droite ; le bord gauche d'un bloc s'aimante au bord gauche des cartes, son bord droit à leur bord droit :
+  la barre des desks se cale pile sur la carte en dessous. Collée contre les desks, la recherche et ses boutons
+  rejoignent leur chaîne : `>_` prend un biseau et s'emboîte sous le `+`.
+- **En-tête en haut ou en bas.** En mode édition, EN-TÊTE HAUT / BAS le pose d'un bord ou de l'autre, pour tous les
+  desks ; en bas, le bandeau NET//FEED passe en haut.
+- **Carte à onglets.** Plusieurs cartes dans la place d'une seule (charge, flux, sorties…) : + ONGLETS les choisit en
+  mode édition, et le navigateur se souvient de l'onglet ouvert.
+- **Une carte par source.** Deux hyperviseurs, deux cartes : le nom de la source, dans le titre, ouvre le choix.
+- **Des cartes qui ne défilent pas.** En mode édition, une carte au contenu fixe (hyperviseur, compteurs, onduleur,
+  réseau, stockage) ne descend pas sous la hauteur où tout tient, et grandit d'elle-même si elle déborde. « Cartes plus
+  petites que leur contenu », dans Affichage, rend la main : la carte descend au minimum de son type et défile.
+- **Ce que montre une carte.** Hyperviseur, Onduleur, BOX, Météo, Débit, Lecture, Téléchargements, Réseau, Invités,
+  Stockage et Maison ont une roue crantée à droite de leur titre, visible au survol : AFFICHER y coche les blocs de la carte (la
+  courbe de l'onduleur, le Wi-Fi de la box…). Pour cette carte seule, écrit dans le YAML (`options.hide`) ; une carte
+  allégée descend plus bas en mode édition. Les alertes restent.
+- **Rythme de chaque carte.** Le survol de son titre dit à quel rythme elle se relève et l'âge de son dernier relevé ;
+  « Rythme à côté des titres » (Réglages) le met à côté du titre. La roue crantée d'une carte lui en donne un
+  autre, de 2 s (Hyperviseur, BOX) à 1 h, jamais plus vif que ce que sa source sait donner. « Rafraîchissement »
+  sur éco espace toutes les autres d'un coup (trois fois moins souvent), pour une petite machine.
+
+### Apparence
+
+- **Préréglages d'ambiance.** En tête du panneau Réglages : CALME, STANDARD, DÉMO, KIOSQUE règlent d'un clic le
+  mouvement, les effets et la salutation, sans toucher aux couleurs, au fond ni aux cartes. Un réglage changé ensuite
+  affiche PERSONNALISÉ. Le rail de gauche saute d'un sujet à l'autre ; ANNULER oublie l'aperçu, ENREGISTRER l'écrit.
+  L'aperçu reste dans l'onglet : un rechargement l'oublie, un favori ne le garde pas.
+- **Une ambiance à soi.** Le panneau Réglages règle sans YAML : cinq thèmes (jaune, cyan, rose, signature, synthwave)
+  et le perso ; le fond (noir, CRT, néon, rétro, image) ; des cartes en verre ou holographiques, leur opacité, la
+  couleur et l'épaisseur de leur trait ; les lignes de balayage, le halo, des jauges crantées ou néon ; le relais du
+  titre et du badge dans l'en-tête. « Taille de l'interface » (80 à 130 %) agrandit tout d'un coup, pour un écran vu
+  de loin.
+- **Thème perso.** Affichage › Thème › perso : ta couleur d'accent, et sa secondaire si tu veux la choisir (sinon,
+  celle de la maison qui s'en distingue le plus). Une couleur trop sombre pour se lire sur les cartes est refusée.
+- **Tes propres styles.** Un fichier `config/custom.css` (dans `/data` en Docker) est chargé après ceux de Preemdesk,
+  et rechargé à chaud quand il change. Les variables utiles : `--acc` et `--sec` (couleurs du thème), `--font-display`
+  et `--font-mono` (polices), `--color-label` (gris des libellés).
+- **Fonds en image :** Fond « image » ouvre des vignettes : cinq fonds livrés avec Preemdesk, puis les tiens, ajoutés
+  par le bouton + (`?background=custom&wallpaper=circuit` pour en essayer un).
+- **Effets seulement quand ça compte.** Réglage « Logo animé » sur « sur incident » : le logo reste calme et les
+  voyants sains fixes tant qu'aucun incident n'attend d'être vu.
+- **Mode léger** (réglage « Mode léger ») : le mouvement s'arrête, pas les données ; les images des caméras
+  arrivent trois fois moins souvent.
+
+### Alertes et notifications
+
+- **Gravité des alertes** réglable par service : `critical`, `warning` ou `info` dans le YAML (`critique` et `alerte`
+  restent acceptés), montrées en français dans l'interface.
+- **Une panne, une alerte.** Un service tombé réunit les alertes de sa source en une seule ligne, à la plus haute
+  gravité, au lieu d'en lever une par mesure devenue illisible.
+- **Sourdine des alertes.** La cloche d'une alerte, ou SOURDINE ▾ pour toutes : 30 min, 1 h, 4 h ou jusqu'à demain
+  8 h, sans bandeau ni notification (voir Notifications).
+- **Maintenances.** `maintenance:` dans le YAML, une plage (`from`, `to`) ou un créneau de la semaine (`days`,
+  `hours`) : les services nommés (tous, sans liste) ne comptent pas dans la dispo, leurs alertes se taisent en gris.
+- **Historique et disponibilité.** Sous les alertes, la dispo des dernières 24 h et les derniers événements ;
+  HISTORIQUE ouvre le détail : chaque service et invité Proxmox, le pire d'abord, sur 24 h, 7 j, 30 j ou 1 an, et le
+  journal des alertes. Relevé par Preemdesk toutes les 30 s, page fermée aussi, gardé un an dans `history/`.
+  Une barre vaut 1/96 de la durée (15 min sur 24 h, 1 h 45 sur 7 j), à son pire état ; une échelle de temps reste
+  en haut. Survoler une barre trace sa tranche sur toutes les lignes et donne son heure et son état ; sur la ligne
+  TOUT, ce qui était en panne ou dégradé à ce moment-là.
+  `options: { history: false }` retire le résumé de la carte.
+- **Effets de l'alerte critique** (tracé ECG, bords rouges, gyrophare, son…) : panneau Réglages, sujet Alertes.
+  TESTER y déclenche un incident fictif sur le tableau, avec les effets en aperçu ; VU l'arrête. `?alerttest=1` dans
+  l'adresse le lance aussi, par exemple sur un écran mural.
+- **Notifications.** Les alertes partent vers Discord, Telegram, ntfy, Gotify ou un webhook, même sans page ouverte ;
+  RÉGLAGES › API ET SERVICES envoie un essai (voir [Notifications](#notifications)). Par destination, `remind: 6`
+  rappelle toutes les 6 h une alerte qui dure, et `quiet: 23-7` ne laisse passer la nuit que le critique : le reste
+  part au réveil, d'un seul message.
 - **Notifications sans YAML.** Réglages › API ET SERVICES › NOTIFICATIONS ajoute, modifie ou retire une destination
   (Discord, Telegram, ntfy, Gotify, webhook) ; son webhook ou son jeton va dans `.env`. Voir Notifications.
 - **Alertes en anglais.** `locale: en-GB` dans le YAML : les alertes, le journal et les notifications sortantes passent
   en anglais, aussitôt le fichier relu. L'interface reste en français pour l'instant.
-- **Météo.** Une source `weather` (une ville, sans clé : Open-Meteo) et sa carte MÉTÉO, qui montre le temps qu'il fait,
-  puis les prochaines heures, puis 5 jours, selon la place qu'on lui donne. Le réglage « Météo sous l'horloge » la met
-  à côté de la date.
-- **Liens.** Des favoris rangés par groupe (`bookmarks`) dans une carte LIENS : des initiales en petit, les noms en
-  grand. La recherche de l'en-tête les trouve, et Entrée ouvre le premier service, ou à défaut le premier lien.
-- **Sorties au mois.** La carte SORTIES passe de 14 J à MOIS par le menu à côté de son étiquette (choix gardé par le
-  navigateur) : un calendrier avec un point par sortie, de la couleur de son genre ; un clic sur un jour liste ses
-  sorties dessous. ‹ et › vont du mois dernier aux deux mois suivants.
+
+### Services
+
+- **Matrice des services.** À gauche de la carte Services, une case par service, une teinte de vert par gestionnaire ;
+  une panne passe au rouge, une alerte à l'orange. Survoler une case nomme le service, son gestionnaire et son état.
+- **Services en grand :** AGRANDIR, sur la carte Services, élargit chaque ligne pour qu'elle montre sa mesure, avec un
+  graphique en fond ; RÉDUIRE revient au registre compact.
+- **Revérifier les services :** ↻, dans la carte Services, relance tout de suite le test de chaque service, après une
+  correction, sans attendre le prochain relevé ; la carte Alertes suit. Du réseau local seulement.
+- **Ce qui est surveillé :** un service est testé par son `ping`, sinon par son `href` ; `ping: false` le garde
+  dans la carte sans le surveiller (un serveur de jeu qu'on allume de temps en temps).
+- **Service hors ligne :** « xP », yeux en croix et langue tirée ; « ! » pour un service en alerte.
+- **Ordre des services à la main :** le crayon, à côté de l'ordre « custom » de la carte Services.
+
+### Machines, stockage et conteneurs
+
+- **Vues de l'hyperviseur.** La roue crantée, à droite du titre de la carte, règle cette carte seule : les mesures (barres
+  ou graphiques), le CPU (anneau, battement de cœur, oscilloscope ou lignes de crête), la RAM (anneau, niveau sur la
+  dernière heure ou matrice), et les deux l'un sous l'autre. L'oscilloscope et les crêtes
+  montrent chaque cœur avec Node Exporter (`docs/sondes.md`), Unraid (vérifié sur 7.4), Glances ou TrueNAS, le total seul
+  sinon. La matrice détaille la RAM avec Node Exporter (cache du noyau), Unraid (vérifié sur 7.4), TrueNAS (cache ZFS) ou
+  Synology ; sinon, « utilisée » et
+  « libre ». Une version d'Unraid qui ne connaîtrait pas ces champs les refuse : Preemdesk le voit au premier refus et
+  s'en passe, la carte reste affichée. Dans la matrice, survoler une case nomme son propriétaire : un invité, l'hôte, le
+  cache du noyau ou le libre. « L'un sous l'autre » les pose chacun sur toute la largeur.
+  Une carte peut garder ses vues dans le YAML (`options.cpu`, `options.ram`, `options.stacked`).
+- **Une pointe de chaleur ou une vraie chauffe :** sur la carte Hyperviseur, chaque température dit aussi sa moyenne
+  sur 5 min (« 54 °C · 5 min 56 °C »). L'alerte du processeur attend 2 min au-dessus de 85 °C et ne se rétablit que
+  sous 75 °C (`alerts.cpuTemp`, `cpuTempMinutes`, `cpuTempClear`).
+- **Les processus d'une machine (TOP) :** avec une source Glances, TOP ▸ à côté du nom de la machine sur sa carte
+  Hyperviseur ouvre ses processus, triés par CPU ou par RAM, rafraîchis toutes les 3 s.
+- **Une machine Linux de plus :** Node Exporter sur la machine, puis Réglages › API › Node Exporter. Elle devient
+  une carte Hyperviseur, une carte Stockage et une ligne de Ressources, avec un historique jusqu'à un an
+  (`docs/sondes.md`). En prime, sans rien régler : une grappe RAID dégradée, un pool ZFS en défaut ou un disque passé
+  en lecture seule lève une alerte critique, et l'Hyperviseur montre l'attente disque, le débit des disques et les
+  watts du processeur. Sans Node Exporter, la carte Hyperviseur lit aussi Glances (Windows et macOS compris), TrueNAS,
+  Synology DSM ou une machine de Beszel.
+- **Ressources :** plusieurs machines sur une carte, choisies depuis son titre ; pour Unraid, TrueNAS, Synology, Node
+  Exporter et Glances, qui n'en gardent pas, Preemdesk tient lui-même un historique d'un an. Ambiance › Comètes règle
+  la vitesse du trait qui parcourt les courbes, ou le retire (« aucune »).
+- **Disques :** sous ses volumes, la carte Stockage liste les disques physiques que sa source connaît : verdict SMART
+  et usure des SSD (Proxmox, avec le jeton en lecture seule), état et erreurs (Unraid), état et usure (Synology),
+  température (Unraid, Synology, TrueNAS ; Proxmox par les sondes, pour un NVMe seul), ou ceux de toutes les machines
+  que suit Scrutiny, avec ses seuils SMART. Un disque en défaut lève une
+  alerte critique. Sa roue crantée masque les volumes, les disques, le modèle, la température ou l'usure.
+- **Sauvegardes :** la source Proxmox suffit, sans droit de plus : la carte lit les journaux des sauvegardes vzdump
+  (la dernière de chaque invité, son âge et sa taille, les échecs). Une machine sans sauvegarde depuis plus de
+  `alerts.backupDays` jours (8 par défaut) passe en retard et lève une alerte simple ; un invité jamais sauvegardé
+  reste en gris, sans alerte. Proxmox Backup Server, en source, ajoute la vérification de chaque instantané.
+- **Conteneurs :** chaque conteneur de Portainer ou de Docker, ceux en défaut en tête avec leur raison, puis les plus
+  gourmands ; le CPU se lit comme `docker stats` (100 % par cœur occupé) et s'affiche au deuxième relevé ; survoler une
+  ligne donne la RAM face à sa limite.
+- **Mises à jour :** les images Docker en retard d'après What's Up Docker ou Cup, les plus lourdes d'abord (majeure,
+  mineure, correctif). Preemdesk n'interroge pas les registres lui-même : pas de quota Docker Hub entamé.
+- **Historique de l'onduleur.** Sa consommation est gardée par Preemdesk, relevée en fond même page fermée, jusqu'à
+  un an : « 1 H ▾ », à côté du titre de la carte, choisit la durée de la courbe (1 h, 6 h, 24 h, 7 j, 30 j, 1 an).
+- **Onduleur APC :** sans NUT, apcupsd (celui d'Unraid) alimente la même carte Onduleur, son historique et ses alertes.
+
+### Réseau
+
+- **Débit et latence.** La carte DÉBIT mesure la latence sans rien installer : deux fois par minute, Preemdesk ouvre
+  une connexion vers chaque cible de `latency:` (1.1.1.1 par défaut) et garde latence, gigue et pertes. Avec
+  `speedtest:`, il fait aussi un test de débit LibreSpeed (une fois par jour par défaut ; rien n'est envoyé à
+  librespeed.org), et TESTER en lance un tout de suite. Le test consomme du débit : près d'1 Go sur une fibre. Qui
+  a déjà Speedtest Tracker ou MySpeed le déclare comme source : la carte lit ses tests. Une cible injoignable fait
+  une alerte critique ; latence au-delà de 100 ms, 5 % de pertes ou plus, débit sous la moitié de l'habitude ou test
+  raté, une alerte orange.
+- **Le trafic d'une interface :** INTERFACES ▾ sur la carte Débit coche une interface d'une machine Node Exporter,
+  la sortie d'un nœud Proxmox ou la ligne de la Freebox. Chacune a sa ligne : reçu, envoyé, et la courbe des
+  dernières heures, relevée par Preemdesk même page fermée.
 - **Box.** Une source `freebox` et sa carte BOX : la ligne (fibre ou ADSL, en service ou coupée), le débit reçu et
   envoyé en direct face à la capacité de l'abonnement, avec ses dix dernières minutes, les appareils connectés (liste
   au clic), le Wi-Fi par bande, la température de la box. Dans les réglages, APPAIRER demande l'accès à la box : on
@@ -26,6 +250,76 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   navigateur. Retire ensuite tous ses droits à l'app dans Freebox OS (Paramètres › Gestion des accès ›
   Applications) : lire n'en demande aucun. Ligne coupée : alerte critique. Pour la carte FLUX, `router.down` et
   `router.up` donnent le débit réel du lien Internet.
+- **Routeur :** sans Freebox, la carte BOX lit OPNsense, UniFi (console UniFi OS) ou OpenWrt : la ligne, son débit, les
+  appareils, le Wi-Fi ; une coupure lève une alerte critique. Le débit s'affiche au deuxième relevé (UniFi : tout de suite).
+- **Réseau :** le tunnel Cloudflare, le certificat et les filtres DNS d'un coup d'œil ; AdGuard, Pi-hole et
+  Technitium s'additionnent dans les mêmes chiffres.
+- **Certificats :** sans rien à configurer, chaque hôte en https que Preemdesk connaît (tuiles, sources, sites de
+  Caddy d'après ses métriques, hôtes de Nginx Proxy Manager et de Traefik s'ils sont des sources), son émetteur et les jours qui lui restent. Sous 14 jours, le renouvellement automatique
+  a échoué : alerte ; expiré : alerte critique. « non reconnu » : une autorité à soi ou un auto-signé, sans alerte.
+- **Disponibilité :** chaque sonde d'Uptime Kuma (clé d'API, Settings › API Keys) ou de Gatus, son état et son temps
+  de réponse ; une sonde en panne lève une alerte et passe la tuile de sa source en orange.
+- **Sécurité :** les adresses que CrowdSec bannit chez toi, les plus récentes d'abord, avec leur scénario et le temps
+  qui leur reste, et en tête les scénarios qui frappent le plus. Une clé de bouncer suffit, en lecture seule.
+- **Accès distant :** les appareils de Tailscale ou de Headscale, en ligne d'abord, puis les derniers vus. Une clé qui
+  expire dans moins de 7 jours lève une alerte : l'appareil sortirait du réseau sans prévenir.
+- **Topologie lisible.** Les liens sont des pistes de circuit imprimé, routées autour des blocs. Survoler un
+  module (ou le verrouiller d'un clic) n'allume que ses pistes et ses voisins ; un clic dans le vide relâche. Glisser
+  sur la scène (à la souris) la fait tourner et pencher, puis elle reprend son angle quelques secondes après.
+  En mode édition, DÉTECTER propose d'ajouter au graphe ce que les sources connaissent et que le YAML ne décrit pas.
+- **Zoom du flux.** Dans FLUX, le bouton ▸ d'une machine (au survol) déploie ses services et leur débit :
+  par Caddy pour ce qui est exposé, sinon le trafic de chaque conteneur. ◂ ou Échap le referme. Sur une
+  carte large, le chemin jusqu'à la machine reste affiché ; assez large pour tout montrer, elle déploie d'elle-même
+  les machines au bout du chemin (en Accès : HAOS, Plex, Docker… ensemble), et laisse fermée celle qu'on referme.
+  Plusieurs machines s'ouvrent à la fois, chacune face à ses services ; les fermées restent à leur place. Un clic dans le vide
+  relâche le bloc choisi.
+
+### Médias
+
+- **Lecture en cours, tous lecteurs confondus :** Plex (par Tautulli ou directement), Jellyfin, Emby, la musique de
+  Navidrome et les livres audio d'Audiobookshelf dans la même carte ; le nom de chaque source y mène à elle. Un flux
+  prend la grande affiche, plusieurs passent en lignes, puis « +N » ; sans lecture, la carte montre les derniers
+  flux et ce qui arrive.
+- **Téléchargements :** qBittorrent, Transmission, Deluge, SABnzbd ou NZBGet dans la même carte : en cours, bloqués,
+  derniers terminés. Un torrent bloqué depuis plus de `alerts.stalledTorrentDays` jours lève une alerte. Depuis la
+  carte, on choisit combien de terminés elle montre et les catégories qu'elle écarte (celle de cross-seed, par exemple).
+- **Indexeurs :** chaque indexeur de Prowlarr, ceux en échec en tête (le survol dit quand Prowlarr réessaie), puis
+  ceux qui ont le plus servi sur 7 jours. Un indexeur en échec lève une alerte et passe la tuile de Prowlarr en orange.
+- **À venir :** les sorties de Sonarr, Radarr et Lidarr jour par jour, et tes agendas iCal (Google, Nextcloud…) :
+  une source `ical` par agenda, son adresse secrète dans `.env`.
+- **Sorties au mois.** La carte SORTIES passe de 14 J à MOIS par le menu à côté de son étiquette (choix gardé par le
+  navigateur) : un calendrier avec un point par sortie, de la couleur de son genre ; un clic sur un jour liste ses
+  sorties dessous. ‹ et › vont du mois dernier aux deux mois suivants.
+- **Ouvrir une demande :** sur la carte Demandes, un titre ouvre sa fiche dans Seerr (approuver, refuser, voir l'avancée).
+- **Photos :** Immich ajoute sa case aux compteurs (photos, vidéos, place). Ses statistiques sont réservées aux
+  administrateurs : une clé d'API d'un administrateur, avec la seule permission `server.statistics`.
+- **Nextcloud et Paperless :** leurs cases dans les compteurs (fichiers, actifs du jour, place libre ; documents et ceux
+  à trier). Pour Nextcloud, le jeton de serverinfo suffit, sans compte administrateur.
+
+### Caméras
+
+- **Caméras en direct :** le menu « 10 S ▾ » de la carte Caméras règle sa cadence : LIVE (le flux de Frigate, relayé par
+  Preemdesk tant que la carte est à l'écran), puis une image toutes les 1, 5, 10 ou 30 s, 1 ou 5 min. Avec go2rtc dans
+  Frigate (section `go2rtc.streams`), LIVE est le vrai flux de la caméra, à sa cadence ; nommer un sous-flux
+  `<caméra>_sub` le réserve aux vignettes. Sans go2rtc, le MJPEG de Frigate, plus saccadé.
+- **Caméra en grand :** un clic sur une caméra l'agrandit, avec son flux principal en direct, ses dernières détections et
+  OUVRIR FRIGATE. Échap ou un clic à côté la referme. Un clic sur une détection montre son instantané en grand ;
+  ▶ CLIP rejoue la séquence, ← DIRECT revient au direct.
+- **Revoir les dernières 24 h d'une caméra :** sous l'image agrandie, une frise : en gris ce que Frigate a enregistré,
+  en rouge ses alertes, dans la couleur de la caméra ses détections. Un clic revoit l'alerte la plus proche (avec 5 s
+  avant et après) ou une minute de l'enregistrement ; ◀ et ▶ passent d'une alerte à l'autre, ← DIRECT revient au
+  direct. Le survol donne l'heure et ce qui a été vu. Une alerte toute récente peut ne pas être encore enregistrée.
+- **Plusieurs cartes Caméras sur un même Frigate :** CAMÉRAS ▾ choisit les caméras de chaque carte ; une carte qui n'en
+  nomme aucune montre le reste, et une caméra n'est jamais deux fois sur un desk.
+- **Piloter une caméra (PTZ) :** cocher « Piloter les caméras » dans la fiche Frigate (Réglages › API). Une caméra qui a le
+  PTZ dans Frigate (ONVIF) montre alors une croix dans sa lightbox (garder appuyé tourne, lâcher arrête) et ses positions
+  enregistrées en boutons. Du réseau local seulement ; sur le port 8971, le compte Frigate doit avoir le droit de piloter.
+- **Frigate protégé par un mot de passe :** sa source accepte des identifiants (`utilisateur!motdepasse`, rôle viewer
+  de préférence) pour son port authentifié, 8971, et « certificat auto-signé » s'il le faut ; Preemdesk ouvre une
+  session et la rouvre quand elle expire. Sans identifiants, le port interne 5000 reste lu sans connexion.
+
+### Maison, infos et outils
+
 - **Maison.** Une source `homeassistant` et sa carte MAISON : sans rien régler, le résumé de toute la maison (lumières
   allumées, portes et fenêtres ouvertes, capteurs de mouvement actifs, présents) ; un clic sur une ligne en donne la
   liste. ENTITÉS ▾, à côté du titre, choisit les entités à suivre (recherche, une case par entité) et l'écrit dans
@@ -37,40 +331,38 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   (`alert: false`), et cocher l'alarme d'une entité l'ajoute à la carte. Celles de la carte sont en tête du menu,
   sous SUR LA CARTE : leurs alarmes se règlent sans les chercher. Un seul VALIDER écrit le tout. En lecture seule : crée le jeton sur un utilisateur Home
   Assistant dédié, non administrateur.
-- **Bibliothèque des cartes.** En mode édition, BIBLIOTHÈQUE range les cartes par rubrique (infra, réseau, médias,
-  maison, outils), par ordre alphabétique, avec une ligne de description sous chaque nom. Le champ du haut filtre en
-  tapant, par nom, description ou rubrique, sans se soucier des accents. Sous une carte déjà posée ailleurs, un point
-  vert dit où : « posée : Desk, Réseau » (dans une carte à onglets aussi) ; ce qui manque se repère d'un coup d'œil.
-- **Services déjà ajoutés.** Dans Réglages › API, + AJOUTER UNE API liste les services par groupe et par ordre
-  alphabétique ; ceux qui ont déjà une source portent « ✓ ajouté ».
+- **Météo.** Une source `weather` (une ville, sans clé : Open-Meteo) et sa carte MÉTÉO, qui montre le temps qu'il fait,
+  puis les prochaines heures, puis 5 jours, selon la place qu'on lui donne. Le réglage « Météo sous l'horloge » la met
+  à côté de la date.
+- **Liens.** Des favoris rangés par groupe (`bookmarks`) dans une carte LIENS : des initiales en petit, les noms en
+  grand. La recherche de l'en-tête les trouve, et Entrée ouvre le premier service, ou à défaut le premier lien.
+- **Fil d'actualité.** Le bandeau NET//FEED lit les flux RSS ou Atom de `feeds:` (le nom de chacun devant ses titres),
+  une info à la fois ; le survol la garde, un clic ouvre l'article. Le réglage « Rythme du bandeau » règle le temps de
+  chaque info. Sans flux, il montre l'état du homelab. Un fichier de phrases maison (`{ name: CHOOM, file: choom.txt }`,
+  une phrase par ligne, à côté de la config) en glisse une au hasard toutes les cinq infos (`every`) ; une ligne
+  `[SYS//NET] texte` s'affiche sous ce nom. Pendant une alerte critique, les phrases se taisent.
+- **Lecteur de flux :** Miniflux ou FreshRSS ajoutent leurs non-lus au bandeau NET//FEED, avec les flux de `feeds:`.
+- **Notes en Markdown**, éditées dans la carte, dans un dossier à soi (un coffre Obsidian, par exemple : `notes.dir`).
+  Une note modifiée ailleurs entre-temps n'est jamais écrasée sans le dire.
 - **Carte Page.** Une page web dans une carte (un panneau Grafana en « d-solo », une page de statut) : sa roue crantée
   prend l'adresse et un titre ; OUVRIR ↗ l'ouvre dans un onglet. Autant de cartes Page qu'on veut par desk. Le service
   doit accepter d'être intégré (`X-Frame-Options`, `frame-ancestors`), et une page en http ne s'ouvre pas dans
   Preemdesk en https.
-- **Notifications.** Les alertes partent vers Discord, Telegram, ntfy, Gotify ou un webhook, même sans page ouverte ;
-  RÉGLAGES › API ET SERVICES envoie un essai (voir [Notifications](#notifications)). Par destination, `remind: 6`
-  rappelle toutes les 6 h une alerte qui dure, et `quiet: 23-7` ne laisse passer la nuit que le critique : le reste
-  part au réveil, d'un seul message.
-- **Sauvegardes du YAML.** Avant chaque écriture, la version en place est gardée dans `config/backups/` : les 20
-  dernières, plus une par jour sur 14 jours. RÉGLAGES › YAML les liste : RESTAURER charge une version dans l'éditeur
-  (rien ne s'écrit avant ENREGISTRER), TÉLÉCHARGER l'enregistre sur ton appareil, et SAUVEGARDER garde la version en
-  place sous un nom (« avant refonte du desk Réseau »), jusqu'à ce que tu la supprimes. `.env` n'est jamais sauvegardé.
-- **Une ambiance à soi.** Le panneau Réglages règle sans YAML : cinq thèmes (jaune, cyan, rose, signature, synthwave)
-  et le perso ; le fond (noir, CRT, néon, rétro, image) ; des cartes en verre ou holographiques, leur opacité, la
-  couleur et l'épaisseur de leur trait ; les lignes de balayage, le halo, des jauges crantées ou néon ; le relais du
-  titre et du badge dans l'en-tête. « Taille de l'interface » (80 à 130 %) agrandit tout d'un coup, pour un écran vu
-  de loin.
-- **Effets seulement quand ça compte.** Réglage « Logo animé » sur « sur incident » : le logo reste calme et les
-  voyants sains fixes tant qu'aucun incident n'attend d'être vu.
-- **Thème perso.** Affichage › Thème › perso : ta couleur d'accent, et sa secondaire si tu veux la choisir (sinon,
-  celle de la maison qui s'en distingue le plus). Une couleur trop sombre pour se lire sur les cartes est refusée.
-- **Tes propres styles.** Un fichier `config/custom.css` (dans `/data` en Docker) est chargé après ceux de Preemdesk,
-  et rechargé à chaud quand il change. Les variables utiles : `--acc` et `--sec` (couleurs du thème), `--font-display`
-  et `--font-mono` (polices), `--color-label` (gris des libellés).
+- **Carte générée :** pour un service sans carte, une source `kind: api` (son adresse JSON, son en-tête d'authentification)
+  et une carte API. Sa roue crantée, CHAMPS, montre l'arbre de la réponse (mot de passe admin) : on coche les champs,
+  on les renomme, on choisit leur format, en chiffres ou en liste d'un tableau. Seuls ces champs partent au navigateur.
+  ALERTE, dans la même fenêtre : un champ, une comparaison, une valeur (`providers > 0`) ; remplie, la carte passe
+  EN DÉFAUT, le champ en orange, une alerte part à la gravité de la source et marque sa tuile. Des modèles (Gitea ou
+  Forgejo, Bazarr, Healthchecks, Syncthing) : à l'ajout de la source, ils remplissent l'adresse et l'en-tête ; dans
+  CHAMPS › MODÈLE, ils cochent les champs et l'alerte.
+
+### Sécurité et accès
+
+- **Aucune clé au navigateur.** Toutes les API sont appelées par le serveur ; la page de réglages dit seulement si une clé
+  est définie, jamais sa valeur.
 - **Accès à la page.** Un mot de passe pour toute la page, l'en-tête d'un proxy d'authentification (Cloudflare Access,
   Authelia), ou les deux ; l'extérieur seulement, ou tout le monde (voir [Accès à la page](#accès-à-la-page)). Après
   la connexion, on revient sur la page demandée, desk compris.
-
 - **Zones : réseau local et extérieur.** Une seule installation, deux visages : tout depuis chez soi, un simple
   affichage depuis l'extérieur (voir [Zones](#zones--réseau-local-et-extérieur)). `?zone=outside` montre la page comme
   l'extérieur la voit, `?zone=lan` revient. Le mot « extérieur » de l'en-tête mène à `/settings`, qui dit pourquoi :
@@ -80,264 +372,6 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   de passe, lecture seule, ou visite de l'extérieur (voir [Le terminal](#le-terminal)). Maj+Échap sort du shell vers
   LOCK (Tab reste au shell) ; au doigt, une barre de touches (CTRL, ÉCHAP, TAB, flèches) suit l'écran. Le menu
   SOURCES de la carte retire du journal les sources trop bavardes (ping, Frigate…).
-- **Aucune clé au navigateur.** Toutes les API sont appelées par le serveur ; la page de réglages dit seulement si une clé
-  est définie, jamais sa valeur.
-- **Un fichier de config, rechargé à chaud.** `preemdesk.yaml` reste la source de vérité ; ce qu'on règle dans l'interface
-  s'y écrit en gardant ses commentaires.
-- **Éditeur YAML guidé.** Dans Réglages › YAML, survoler une clé donne son rôle, ses valeurs et son défaut ; Ctrl+Espace
-  propose clés et valeurs ; rien n'est écrit tant qu'il reste une erreur. Si le fichier change ailleurs pendant
-  qu'on l'édite, l'éditeur le dit au lieu de l'écraser : RECHARGER reprend la version du disque.
-- **TESTER une source** avant de l'enregistrer, depuis Réglages › API.
-- **Services sans YAML.** Réglages › Services › + AJOUTER UN SERVICE pose une tuile : nom, groupe (existant ou
-  nouveau), adresse à ouvrir, et sa surveillance (à cette adresse, à une autre, ou aucune). À l'ajout d'une API, une
-  coche crée sa tuile du même coup, et un seul ENREGISTRER écrit les deux.
-- **Une API et sa tuile se retirent ensemble.** Retirer une API dont la tuile est dans Services (ou l'inverse) propose
-  API ET TUILE, API SEULE ou GARDER. Elles vont ensemble par le nom que l'ajout donne à la tuile : « Pi-hole » pour
-  `pihole`, « Proxmox 2 » pour `proxmox-2`.
-- **Des services aux ports fermés.** Une source ou un ping se joint par IP et port, par l'adresse de son reverse proxy,
-  ou par le nom de son conteneur quand Preemdesk partage son réseau Docker (`http://sonarr:8989`). Preemdesk
-  retrouve alors l'hôte Docker par son nom chez Proxmox, et range ces services sous Portainer comme les autres
-  (voir [Joindre les services par leur nom](#joindre-les-services-par-leur-nom)).
-- **Une carte par source.** Deux hyperviseurs, deux cartes : le nom de la source, dans le titre, ouvre le choix.
-- **Des cartes qui ne défilent pas.** En mode édition, une carte au contenu fixe (hyperviseur, compteurs, onduleur,
-  réseau, stockage) ne descend pas sous la hauteur où tout tient, et grandit d'elle-même si elle déborde. « Cartes plus
-  petites que leur contenu », dans Affichage, rend la main : la carte descend au minimum de son type et défile.
-- **Débit et latence.** La carte DÉBIT mesure la latence sans rien installer : deux fois par minute, Preemdesk ouvre
-  une connexion vers chaque cible de `latency:` (1.1.1.1 par défaut) et garde latence, gigue et pertes. Avec
-  `speedtest:`, il fait aussi un test de débit LibreSpeed (une fois par jour par défaut ; rien n'est envoyé à
-  librespeed.org), et TESTER en lance un tout de suite. Le test consomme du débit : près d'1 Go sur une fibre. Qui
-  a déjà Speedtest Tracker ou MySpeed le déclare comme source : la carte lit ses tests. Une cible injoignable fait
-  une alerte critique ; latence au-delà de 100 ms, 5 % de pertes ou plus, débit sous la moitié de l'habitude ou test
-  raté, une alerte orange.
-- **Fil d'actualité.** Le bandeau NET//FEED lit les flux RSS ou Atom de `feeds:` (le nom de chacun devant ses titres),
-  une info à la fois ; le survol la garde, un clic ouvre l'article. Le réglage « Rythme du bandeau » règle le temps de
-  chaque info. Sans flux, il montre l'état du homelab. Un fichier de phrases maison (`{ name: CHOOM, file: choom.txt }`,
-  une phrase par ligne, à côté de la config) en glisse une au hasard toutes les cinq infos (`every`) ; une ligne
-  `[SYS//NET] texte` s'affiche sous ce nom. Pendant une alerte critique, les phrases se taisent.
-- **Textes coupés.** Un nom trop long pour sa place se termine en fondu ; il défile quand on survole sa carte (ou
-  qu'on y arrive au clavier), avec une pause à chaque bout. Au doigt, c'est la carte touchée qui défile.
-- **Ce que montre une carte.** Hyperviseur, Onduleur, BOX, Météo, Débit, Lecture, Téléchargements, Réseau, Invités,
-  Stockage et Maison ont une roue crantée à droite de leur titre, visible au survol : AFFICHER y coche les blocs de la carte (la
-  courbe de l'onduleur, le Wi-Fi de la box…). Pour cette carte seule, écrit dans le YAML (`options.hide`) ; une carte
-  allégée descend plus bas en mode édition. Les alertes restent.
-- **Vues de l'hyperviseur.** La roue crantée, à droite du titre de la carte, règle cette carte seule : les mesures (barres
-  ou graphiques), le CPU (anneau, battement de cœur, oscilloscope ou lignes de crête), la RAM (anneau, niveau sur la
-  dernière heure ou matrice), et les deux l'un sous l'autre. L'oscilloscope et les crêtes
-  montrent chaque cœur avec Node Exporter (`docs/sondes.md`), Unraid (vérifié sur 7.4), Glances ou TrueNAS, le total seul
-  sinon. La matrice détaille la RAM avec Node Exporter (cache du noyau), Unraid (vérifié sur 7.4), TrueNAS (cache ZFS) ou
-  Synology ; sinon, « utilisée » et
-  « libre ». Une version d'Unraid qui ne connaîtrait pas ces champs les refuse : Preemdesk le voit au premier refus et
-  s'en passe, la carte reste affichée. Dans la matrice, survoler une case nomme son propriétaire : un invité, l'hôte, le
-  cache du noyau ou le libre. « L'un sous l'autre » les pose chacun sur toute la largeur.
-  Une carte peut garder ses vues dans le YAML (`options.cpu`, `options.ram`, `options.stacked`).
-- **Services en grand :** AGRANDIR, sur la carte Services, élargit chaque ligne pour qu'elle montre sa mesure, avec un
-  graphique en fond ; RÉDUIRE revient au registre compact.
-- **Matrice des services.** À gauche de la carte Services, une case par service, une teinte de vert par gestionnaire ;
-  une panne passe au rouge, une alerte à l'orange. Survoler une case nomme le service, son gestionnaire et son état.
-- **Revérifier les services :** ↻, dans la carte Services, relance tout de suite le test de chaque service, après une
-  correction, sans attendre le prochain relevé ; la carte Alertes suit. Du réseau local seulement.
-- **Ce qui est surveillé :** un service est testé par son `ping`, sinon par son `href` ; `ping: false` le garde
-  dans la carte sans le surveiller (un serveur de jeu qu'on allume de temps en temps).
-- **Service hors ligne :** « xP », yeux en croix et langue tirée ; « ! » pour un service en alerte.
-- **Le titre ouvre le service.** Le titre d'une carte qui lit un seul service ouvre son interface dans un nouvel onglet.
-- **Navigateur intégré.** Réglage « Ouvrir les services dans la page » : ils s'ouvrent dans une fenêtre sous l'en-tête.
-  Le serveur vérifie d'abord le certificat de chaque service : auto-signé, expiré ou au mauvais nom, il s'ouvre dans un
-  onglet, car dans la page il lui ferait perdre son cadenas. Une autorité de certification à soi : `NODE_EXTRA_CA_CERTS`.
-- **Desks**, qu'on parcourt aux flèches du clavier ou d'un glissement du doigt. Le + de leur barre ouvre leur menu :
-  renommer, monter, descendre, supprimer (deux clics, à la même place), écrit tout de suite, sans passer par le mode
-  édition ; + NOUVEAU DESK l'ouvre, pour y poser des cartes.
-- **Ordre des cartes sur téléphone, par desk.** Sur la pile du téléphone, le bouton d'édition ouvre la liste des cartes
-  du desk : ↑ et ↓, ENREGISTRER. Depuis le desktop, l'icône de téléphone de chaque desk, dans le menu du +, ouvre la même
-  liste pour le préparer. La disposition du desktop ne bouge pas ; ORDRE COMMUN rend au desk l'ordre partagé
-  (`layouts.mobile`).
-- **Recherche** dans l'en-tête, `/` ou Ctrl+K pour y aller : tout ce qui ne la mentionne pas s'estompe. Entrée ouvre
-  le premier service ou lien qui répond ; sinon, avec un moteur choisi (Affichage, « Recherche web »), la recherche part
-  sur le web. Un `?` en tête (`?prix ssd`) y va d'emblée. Échap vide le champ, un second le replie.
-- **Au clavier.** ← et → changent de desk, ou d'onglet dans une carte à onglets. En mode édition, une carte choisie se
-  déplace aux flèches ; Maj + flèches tire ses bords droit et bas, Alt + Maj + flèches ses bords gauche et haut ; L la
-  verrouille, Suppr la retire. Un bloc de l'en-tête passe d'un repère au suivant aux flèches, Suppr lui rend sa place
-  automatique. Échap annule une carte en cours de dépôt. Dans une note, Ctrl+Entrée enregistre.
-- **Un desk par adresse.** L'adresse suit le desk affiché (`?desk=reseau`) : un favori ou un écran l'ouvre directement.
-- **Au doigt, un premier toucher choisit la carte** (son liseré s'allume) sans rien ouvrir : un toucher maladroit en
-  faisant défiler la page reste sans effet. La carte répond ensuite ; un toucher ailleurs la relâche.
-- **Le YAML dans VS Code.** Avec l'extension YAML de Red Hat, une ligne en tête du fichier,
-  `# yaml-language-server: $schema=http://<preemdesk>/preemdesk.schema.json`, donne la complétion des clés et des
-  valeurs, les fautes soulignées et la description de chaque clé au survol, comme l'onglet YAML des réglages.
-- **Salutation.** À chaque chargement, « BONSOIR, CHOOM » (BONJOUR, BON APRÈM, NUIT BLANCHE… selon l'heure) prend
-  la place du titre quelques secondes, seule dans l'en-tête ; `greetingName` y met ton nom. Affichage > Salutation au
-  chargement la coupe.
-- **Installable.** Le navigateur propose « Installer Preemdesk » (Chrome, Edge ; « Sur l'écran d'accueil » sur iOS) :
-  il s'ouvre alors dans sa propre fenêtre, sans barre d'adresse, avec son icône.
-- **Sourdine des alertes.** La cloche d'une alerte, ou SOURDINE ▾ pour toutes : 30 min, 1 h, 4 h ou jusqu'à demain
-  8 h, sans bandeau ni notification (voir Notifications).
-- **Premier lancement.** Sans mot de passe, `/settings` le fait créer, avec le code du journal du conteneur ; un
-  seul mot de passe admin pour les réglages et le terminal, gardé en empreinte. Réglages › ADMIN le change.
-- **Historique et disponibilité.** Sous les alertes, la dispo des dernières 24 h et les derniers événements ;
-  HISTORIQUE ouvre le détail : chaque service et invité Proxmox, le pire d'abord, sur 24 h, 7 j, 30 j ou 1 an, et le
-  journal des alertes. Relevé par Preemdesk toutes les 30 s, page fermée aussi, gardé un an dans `history/`.
-  Une barre vaut 1/96 de la durée (15 min sur 24 h, 1 h 45 sur 7 j), à son pire état ; une échelle de temps reste
-  en haut. Survoler une barre trace sa tranche sur toutes les lignes et donne son heure et son état ; sur la ligne
-  TOUT, ce qui était en panne ou dégradé à ce moment-là.
-  `options: { history: false }` retire le résumé de la carte.
-- **Maintenances.** `maintenance:` dans le YAML, une plage (`from`, `to`) ou un créneau de la semaine (`days`,
-  `hours`) : les services nommés (tous, sans liste) ne comptent pas dans la dispo, leurs alertes se taisent en gris.
-- **En-tête aligné sur les cartes.** En mode édition, le logo, les desks, la recherche et l'horloge se tirent de
-  gauche à droite ; le bord gauche d'un bloc s'aimante au bord gauche des cartes, son bord droit à leur bord droit :
-  la barre des desks se cale pile sur la carte en dessous. Collée contre les desks, la recherche et ses boutons
-  rejoignent leur chaîne : `>_` prend un biseau et s'emboîte sous le `+`.
-- **Historique de l'onduleur.** Sa consommation est gardée par Preemdesk, relevée en fond même page fermée, jusqu'à
-  un an : « 1 H ▾ », à côté du titre de la carte, choisit la durée de la courbe (1 h, 6 h, 24 h, 7 j, 30 j, 1 an).
-- **Règles et cadenas du mode édition.** Une règle sur chaque bord du plateau compte les cases depuis le milieu (0) :
-  de quoi aligner ou centrer des cartes. Le cadenas, à côté du X d'une carte (ou L sur sa poignée), fige sa place et sa
-  taille : on ne la déplace plus, et agrandir ou déposer une voisine ne la pousse pas.
-- **Une disposition par taille d'écran.** Le mode édition règle celle de l'écran en cours ; un autre écran prend la plus
-  proche, à l'échelle.
-- **Écran dédié :** `?kiosk=1` retire l'en-tête, le bandeau et les commandes des cartes (roues, menus ▾, ↗). S'y ajoutent, au choix : `rotate=60` passe au desk
-  suivant toutes les 60 s (10 s au moins ; pas tant qu'on touche l'écran depuis moins longtemps, ni en mode édition) ;
-  `shift=1` décale la page de quelques pixels toutes les deux minutes, contre le marquage d'un OLED ; `sleep=23-7` (ou
-  `23:30-6:45`) passe l'écran au noir pendant ces heures, et un toucher le rallume 5 min. Exemple :
-  `/?kiosk=1&desk=reseau&rotate=60&shift=1&sleep=23-7`.
-- **Préréglages d'ambiance.** En tête du panneau Réglages : CALME, STANDARD, DÉMO, KIOSQUE règlent d'un clic le
-  mouvement, les effets et la salutation, sans toucher aux couleurs, au fond ni aux cartes. Un réglage changé ensuite
-  affiche PERSONNALISÉ. Le rail de gauche saute d'un sujet à l'autre ; ANNULER oublie l'aperçu, ENREGISTRER l'écrit.
-  L'aperçu reste dans l'onglet : un rechargement l'oublie, un favori ne le garde pas.
-- **Effets de l'alerte critique** (tracé ECG, bords rouges, gyrophare, son…) : panneau Réglages, sujet Alertes.
-  TESTER y déclenche un incident fictif sur le tableau, avec les effets en aperçu ; VU l'arrête. `?alerttest=1` dans
-  l'adresse le lance aussi, par exemple sur un écran mural.
-- **Une panne, une alerte.** Un service tombé réunit les alertes de sa source en une seule ligne, à la plus haute
-  gravité, au lieu d'en lever une par mesure devenue illisible.
-- **En-tête en haut ou en bas.** En mode édition, EN-TÊTE HAUT / BAS le pose d'un bord ou de l'autre, pour tous les
-  desks ; en bas, le bandeau NET//FEED passe en haut.
-- **Carte à onglets.** Plusieurs cartes dans la place d'une seule (charge, flux, sorties…) : + ONGLETS les choisit en
-  mode édition, et le navigateur se souvient de l'onglet ouvert.
-- **Le trafic d'une interface :** INTERFACES ▾ sur la carte Débit coche une interface d'une machine Node Exporter,
-  la sortie d'un nœud Proxmox ou la ligne de la Freebox. Chacune a sa ligne : reçu, envoyé, et la courbe des
-  dernières heures, relevée par Preemdesk même page fermée.
-- **Une pointe de chaleur ou une vraie chauffe :** sur la carte Hyperviseur, chaque température dit aussi sa moyenne
-  sur 5 min (« 54 °C · 5 min 56 °C »). L'alerte du processeur attend 2 min au-dessus de 85 °C et ne se rétablit que
-  sous 75 °C (`alerts.cpuTemp`, `cpuTempMinutes`, `cpuTempClear`).
-- **Ouvrir une demande :** sur la carte Demandes, un titre ouvre sa fiche dans Seerr (approuver, refuser, voir l'avancée).
-- **Les processus d'une machine (TOP) :** avec une source Glances, TOP ▸ à côté du nom de la machine sur sa carte
-  Hyperviseur ouvre ses processus, triés par CPU ou par RAM, rafraîchis toutes les 3 s.
-- **Une machine Linux de plus :** Node Exporter sur la machine, puis Réglages › API › Node Exporter. Elle devient
-  une carte Hyperviseur, une carte Stockage et une ligne de Ressources, avec un historique jusqu'à un an
-  (`docs/sondes.md`). En prime, sans rien régler : une grappe RAID dégradée, un pool ZFS en défaut ou un disque passé
-  en lecture seule lève une alerte critique, et l'Hyperviseur montre l'attente disque, le débit des disques et les
-  watts du processeur. Sans Node Exporter, la carte Hyperviseur lit aussi Glances (Windows et macOS compris), TrueNAS,
-  Synology DSM ou une machine de Beszel.
-- **Venir de Homepage :** Réglages › Services › IMPORTER DEPUIS HOMEPAGE. Colle `services.yaml` (et `bookmarks.yaml`
-  si tu veux tes favoris) ; ANALYSER montre ce qui viendra, IMPORTER l'écrit. Les cartes de Homepage qui ont une source
-  ici (Sonarr, Radarr, Proxmox, qBittorrent, AdGuard, Pi-hole 6, Tautulli, Plex, Jellyfin, Emby, Transmission, Deluge, SABnzbd, NZBGet, Technitium, What's Up Docker, Portainer, Frigate, Cloudflare…)
-  deviennent des API, leurs clés dans `.env`. Une clé rangée dans les variables de Homepage (`{{HOMEPAGE_VAR_…}}`) ne
-  vient pas : la liste « à faire à la main » le dit. Rien de ce qui existe déjà n'est remplacé.
-- **Réglages d'apparence dans l'adresse :** `?theme=cyan&background=crt` (les noms des clés d'`appearance`) donne
-  à un écran son apparence, sans toucher au YAML ; un favori la garde. Les options choisies sur une carte
-  (ORDRE et AGRANDIR de Services, durée de Ressources, sources du Terminal) s'écrivent dans le YAML et restent sur
-  tout appareil ; de l'extérieur ou en lecture seule, elles ne vivent que dans l'adresse.
-- **Caméras en direct :** le menu « 10 S ▾ » de la carte Caméras règle sa cadence : LIVE (le flux de Frigate, relayé par
-  Preemdesk tant que la carte est à l'écran), puis une image toutes les 1, 5, 10 ou 30 s, 1 ou 5 min. Avec go2rtc dans
-  Frigate (section `go2rtc.streams`), LIVE est le vrai flux de la caméra, à sa cadence ; nommer un sous-flux
-  `<caméra>_sub` le réserve aux vignettes. Sans go2rtc, le MJPEG de Frigate, plus saccadé.
-- **Revoir les dernières 24 h d'une caméra :** sous l'image agrandie, une frise : en gris ce que Frigate a enregistré,
-  en rouge ses alertes, dans la couleur de la caméra ses détections. Un clic revoit l'alerte la plus proche (avec 5 s
-  avant et après) ou une minute de l'enregistrement ; ◀ et ▶ passent d'une alerte à l'autre, ← DIRECT revient au
-  direct. Le survol donne l'heure et ce qui a été vu. Une alerte toute récente peut ne pas être encore enregistrée.
-- **Plusieurs cartes Caméras sur un même Frigate :** CAMÉRAS ▾ choisit les caméras de chaque carte ; une carte qui n'en
-  nomme aucune montre le reste, et une caméra n'est jamais deux fois sur un desk.
-- **Caméra en grand :** un clic sur une caméra l'agrandit, avec son flux principal en direct, ses dernières détections et
-  OUVRIR FRIGATE. Échap ou un clic à côté la referme. Un clic sur une détection montre son instantané en grand ;
-  ▶ CLIP rejoue la séquence, ← DIRECT revient au direct.
-- **Piloter une caméra (PTZ) :** cocher « Piloter les caméras » dans la fiche Frigate (Réglages › API). Une caméra qui a le
-  PTZ dans Frigate (ONVIF) montre alors une croix dans sa lightbox (garder appuyé tourne, lâcher arrête) et ses positions
-  enregistrées en boutons. Du réseau local seulement ; sur le port 8971, le compte Frigate doit avoir le droit de piloter.
-- **Frigate protégé par un mot de passe :** sa source accepte des identifiants (`utilisateur!motdepasse`, rôle viewer
-  de préférence) pour son port authentifié, 8971, et « certificat auto-signé » s'il le faut ; Preemdesk ouvre une
-  session et la rouvre quand elle expire. Sans identifiants, le port interne 5000 reste lu sans connexion.
-- **Fonds en image :** Fond « image » ouvre des vignettes : cinq fonds livrés avec Preemdesk, puis les tiens, ajoutés
-  par le bouton + (`?background=custom&wallpaper=circuit` pour en essayer un).
-- **Mode léger** (réglage « Mode léger ») : le mouvement s'arrête, pas les données ; les images des caméras
-  arrivent trois fois moins souvent.
-- **Disques :** sous ses volumes, la carte Stockage liste les disques physiques que sa source connaît : verdict SMART
-  et usure des SSD (Proxmox, avec le jeton en lecture seule), état et erreurs (Unraid), état et usure (Synology),
-  température (Unraid, Synology, TrueNAS ; Proxmox par les sondes, pour un NVMe seul), ou ceux de toutes les machines
-  que suit Scrutiny, avec ses seuils SMART. Un disque en défaut lève une
-  alerte critique. Sa roue crantée masque les volumes, les disques, le modèle, la température ou l'usure.
-- **Certificats :** sans rien à configurer, chaque hôte en https que Preemdesk connaît (tuiles, sources, sites de
-  Caddy d'après ses métriques, hôtes de Nginx Proxy Manager et de Traefik s'ils sont des sources), son émetteur et les jours qui lui restent. Sous 14 jours, le renouvellement automatique
-  a échoué : alerte ; expiré : alerte critique. « non reconnu » : une autorité à soi ou un auto-signé, sans alerte.
-- **Disponibilité :** chaque sonde d'Uptime Kuma (clé d'API, Settings › API Keys) ou de Gatus, son état et son temps
-  de réponse ; une sonde en panne lève une alerte et passe la tuile de sa source en orange.
-- **Sécurité :** les adresses que CrowdSec bannit chez toi, les plus récentes d'abord, avec leur scénario et le temps
-  qui leur reste, et en tête les scénarios qui frappent le plus. Une clé de bouncer suffit, en lecture seule.
-- **Mises à jour :** les images Docker en retard d'après What's Up Docker ou Cup, les plus lourdes d'abord (majeure,
-  mineure, correctif). Preemdesk n'interroge pas les registres lui-même : pas de quota Docker Hub entamé.
-- **À venir :** les sorties de Sonarr, Radarr et Lidarr jour par jour, et tes agendas iCal (Google, Nextcloud…) :
-  une source `ical` par agenda, son adresse secrète dans `.env`.
-- **Lecture en cours, tous lecteurs confondus :** Plex (par Tautulli ou directement), Jellyfin, Emby, la musique de
-  Navidrome et les livres audio d'Audiobookshelf dans la même carte ; le nom de chaque source y mène à elle. Un flux
-  prend la grande affiche, plusieurs passent en lignes, puis « +N » ; sans lecture, la carte montre les derniers
-  flux et ce qui arrive.
-- **Réseau :** le tunnel Cloudflare, le certificat et les filtres DNS d'un coup d'œil ; AdGuard, Pi-hole et
-  Technitium s'additionnent dans les mêmes chiffres.
-- **Téléchargements :** qBittorrent, Transmission, Deluge, SABnzbd ou NZBGet dans la même carte : en cours, bloqués,
-  derniers terminés. Un torrent bloqué depuis plus de `alerts.stalledTorrentDays` jours lève une alerte. Depuis la
-  carte, on choisit combien de terminés elle montre et les catégories qu'elle écarte (celle de cross-seed, par exemple).
-- **Ce qu'on arrête exprès ne sonne pas.** `ignore` sur une source Portainer ou Docker écarte les conteneurs qu'on
-  arrête volontairement ; `storages` sur une source Proxmox ne garde que les volumes voulus. Dans la topologie, la fiche
-  d'une machine la déclare éteinte (grise au lieu de rouge) ou l'arrête de surveiller, sans ouvrir le YAML.
-- **Accès distant :** les appareils de Tailscale ou de Headscale, en ligne d'abord, puis les derniers vus. Une clé qui
-  expire dans moins de 7 jours lève une alerte : l'appareil sortirait du réseau sans prévenir.
-- **Indexeurs :** chaque indexeur de Prowlarr, ceux en échec en tête (le survol dit quand Prowlarr réessaie), puis
-  ceux qui ont le plus servi sur 7 jours. Un indexeur en échec lève une alerte et passe la tuile de Prowlarr en orange.
-- **Carte générée :** pour un service sans carte, une source `kind: api` (son adresse JSON, son en-tête d'authentification)
-  et une carte API. Sa roue crantée, CHAMPS, montre l'arbre de la réponse (mot de passe admin) : on coche les champs,
-  on les renomme, on choisit leur format, en chiffres ou en liste d'un tableau. Seuls ces champs partent au navigateur.
-  ALERTE, dans la même fenêtre : un champ, une comparaison, une valeur (`providers > 0`) ; remplie, la carte passe
-  EN DÉFAUT, le champ en orange, une alerte part à la gravité de la source et marque sa tuile. Des modèles (Gitea ou
-  Forgejo, Bazarr, Healthchecks, Syncthing) : à l'ajout de la source, ils remplissent l'adresse et l'en-tête ; dans
-  CHAMPS › MODÈLE, ils cochent les champs et l'alerte.
-- **Routeur :** sans Freebox, la carte BOX lit OPNsense, UniFi (console UniFi OS) ou OpenWrt : la ligne, son débit, les
-  appareils, le Wi-Fi ; une coupure lève une alerte critique. Le débit s'affiche au deuxième relevé (UniFi : tout de suite).
-- **Nextcloud et Paperless :** leurs cases dans les compteurs (fichiers, actifs du jour, place libre ; documents et ceux
-  à trier). Pour Nextcloud, le jeton de serverinfo suffit, sans compte administrateur.
-- **Onduleur APC :** sans NUT, apcupsd (celui d'Unraid) alimente la même carte Onduleur, son historique et ses alertes.
-- **Lecteur de flux :** Miniflux ou FreshRSS ajoutent leurs non-lus au bandeau NET//FEED, avec les flux de `feeds:`.
-- **Photos :** Immich ajoute sa case aux compteurs (photos, vidéos, place). Ses statistiques sont réservées aux
-  administrateurs : une clé d'API d'un administrateur, avec la seule permission `server.statistics`.
-- **Sauvegardes :** la source Proxmox suffit, sans droit de plus : la carte lit les journaux des sauvegardes vzdump
-  (la dernière de chaque invité, son âge et sa taille, les échecs). Une machine sans sauvegarde depuis plus de
-  `alerts.backupDays` jours (8 par défaut) passe en retard et lève une alerte simple ; un invité jamais sauvegardé
-  reste en gris, sans alerte. Proxmox Backup Server, en source, ajoute la vérification de chaque instantané.
-- **Conteneurs :** chaque conteneur de Portainer ou de Docker, ceux en défaut en tête avec leur raison, puis les plus
-  gourmands ; le CPU se lit comme `docker stats` (100 % par cœur occupé) et s'affiche au deuxième relevé ; survoler une
-  ligne donne la RAM face à sa limite.
-- **Ressources :** plusieurs machines sur une carte, choisies depuis son titre ; pour Unraid, TrueNAS, Synology, Node
-  Exporter et Glances, qui n'en gardent pas, Preemdesk tient lui-même un historique d'un an. Ambiance › Comètes règle
-  la vitesse du trait qui parcourt les courbes, ou le retire (« aucune »).
-- **Notes en Markdown**, éditées dans la carte, dans un dossier à soi (un coffre Obsidian, par exemple : `notes.dir`).
-  Une note modifiée ailleurs entre-temps n'est jamais écrasée sans le dire.
-- **Ordre des services à la main :** le crayon, à côté de l'ordre « custom » de la carte Services.
-- **Topologie lisible.** Les liens sont des pistes de circuit imprimé, routées autour des blocs. Survoler un
-  module (ou le verrouiller d'un clic) n'allume que ses pistes et ses voisins ; un clic dans le vide relâche. Glisser
-  sur la scène (à la souris) la fait tourner et pencher, puis elle reprend son angle quelques secondes après.
-  En mode édition, DÉTECTER propose d'ajouter au graphe ce que les sources connaissent et que le YAML ne décrit pas.
-- **Zoom du flux.** Dans FLUX, le bouton ▸ d'une machine (au survol) déploie ses services et leur débit :
-  par Caddy pour ce qui est exposé, sinon le trafic de chaque conteneur. ◂ ou Échap le referme. Sur une
-  carte large, le chemin jusqu'à la machine reste affiché ; assez large pour tout montrer, elle déploie d'elle-même
-  les machines au bout du chemin (en Accès : HAOS, Plex, Docker… ensemble), et laisse fermée celle qu'on referme.
-  Plusieurs machines s'ouvrent à la fois, chacune face à ses services ; les fermées restent à leur place. Un clic dans le vide
-  relâche le bloc choisi.
-- **Rythme de chaque carte.** Le survol de son titre dit à quel rythme elle se relève et l'âge de son dernier relevé ;
-  « Rythme à côté des titres » (Réglages) le met à côté du titre. La roue crantée d'une carte lui en donne un
-  autre, de 2 s (Hyperviseur, BOX) à 1 h, jamais plus vif que ce que sa source sait donner. « Rafraîchissement »
-  sur éco espace toutes les autres d'un coup (trois fois moins souvent), pour une petite machine.
-- **Docker sans Portainer.** Une source `docker` lit le socket (monté en lecture seule) ou un proxy de socket : les
-  mêmes conteneurs, alertes et débits qu'avec Portainer, rangés sous DOCKER. Un conteneur peut déclarer sa tuile par
-  ses étiquettes, sans toucher au YAML (avec Portainer aussi) : `preemdesk.name` et `preemdesk.href`, plus `preemdesk.group`,
-  `preemdesk.ping` (une adresse, ou `false`), `preemdesk.mono` et `preemdesk.metric`. Une tuile du YAML du même nom
-  l'emporte.
-- **Gravité des alertes** réglable par service : `critical`, `warning` ou `info` dans le YAML (`critique` et `alerte`
-  restent acceptés), montrées en français dans l'interface.
 
 ## Installer avec Docker
 
