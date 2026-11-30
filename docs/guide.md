@@ -78,7 +78,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Terminal :** le journal en direct devient, après UNLOCK et son mot de passe à lui, le shell de Preemdesk ; tes
   machines connues y sont à un clic, la commande collée sans être lancée. Fermé, son LOCKED dit pourquoi : pas de mot
   de passe, lecture seule, ou visite de l'extérieur (voir [Le terminal](#le-terminal)). Maj+Échap sort du shell vers
-  LOCK (Tab reste au shell) ; au doigt, une barre de touches (CTRL, ÉCHAP, TAB, flèches) suit l'écran.
+  LOCK (Tab reste au shell) ; au doigt, une barre de touches (CTRL, ÉCHAP, TAB, flèches) suit l'écran. Le menu
+  SOURCES de la carte retire du journal les sources trop bavardes (ping, Frigate…).
 - **Aucune clé au navigateur.** Toutes les API sont appelées par le serveur ; la page de réglages dit seulement si une clé
   est définie, jamais sa valeur.
 - **Un fichier de config, rechargé à chaud.** `preemdesk.yaml` reste la source de vérité ; ce qu'on règle dans l'interface
@@ -102,7 +103,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   `speedtest:`, il fait aussi un test de débit LibreSpeed (une fois par jour par défaut ; rien n'est envoyé à
   librespeed.org), et TESTER en lance un tout de suite. Le test consomme du débit : près d'1 Go sur une fibre. Qui
   a déjà Speedtest Tracker ou MySpeed le déclare comme source : la carte lit ses tests. Une cible injoignable fait
-  une alerte critique ; latence élevée, pertes, débit sous la moitié de l'habitude ou test raté, une alerte orange.
+  une alerte critique ; latence au-delà de 100 ms, 5 % de pertes ou plus, débit sous la moitié de l'habitude ou test
+  raté, une alerte orange.
 - **Fil d'actualité.** Le bandeau NET//FEED lit les flux RSS ou Atom de `feeds:` (le nom de chacun devant ses titres),
   une info à la fois ; le survol la garde, un clic ouvre l'article. Le réglage « Rythme du bandeau » règle le temps de
   chaque info. Sans flux, il montre l'état du homelab. Un fichier de phrases maison (`{ name: CHOOM, file: choom.txt }`,
@@ -130,6 +132,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   une panne passe au rouge, une alerte à l'orange. Survoler une case nomme le service, son gestionnaire et son état.
 - **Revérifier les services :** ↻, dans la carte Services, relance tout de suite le test de chaque service, après une
   correction, sans attendre le prochain relevé ; la carte Alertes suit. Du réseau local seulement.
+- **Ce qui est surveillé :** un service est testé par son `ping`, sinon par son `href` ; `ping: false` le garde
+  dans la carte sans le surveiller (un serveur de jeu qu'on allume de temps en temps).
 - **Service hors ligne :** « xP », yeux en croix et langue tirée ; « ! » pour un service en alerte.
 - **Le titre ouvre le service.** Le titre d'une carte qui lit un seul service ouvre son interface dans un nouvel onglet.
 - **Navigateur intégré.** Réglage « Ouvrir les services dans la page » : ils s'ouvrent dans une fenêtre sous l'en-tête.
@@ -264,7 +268,11 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **À venir :** les sorties de Sonarr, Radarr et Lidarr jour par jour, et tes agendas iCal (Google, Nextcloud…) :
   une source `ical` par agenda, son adresse secrète dans `.env`.
 - **Lecture en cours, tous lecteurs confondus :** Plex (par Tautulli ou directement), Jellyfin, Emby, la musique de
-  Navidrome et les livres audio d'Audiobookshelf dans la même carte ; le nom de chaque source y mène à elle.
+  Navidrome et les livres audio d'Audiobookshelf dans la même carte ; le nom de chaque source y mène à elle. Un flux
+  prend la grande affiche, plusieurs passent en lignes, puis « +N » ; sans lecture, la carte montre les derniers
+  flux et ce qui arrive.
+- **Réseau :** le tunnel Cloudflare, le certificat et les filtres DNS d'un coup d'œil ; AdGuard, Pi-hole et
+  Technitium s'additionnent dans les mêmes chiffres.
 - **Téléchargements :** qBittorrent, Transmission, Deluge, SABnzbd ou NZBGet dans la même carte : en cours, bloqués,
   derniers terminés. Un torrent bloqué depuis plus de `alerts.stalledTorrentDays` jours lève une alerte. Depuis la
   carte, on choisit combien de terminés elle montre et les catégories qu'elle écarte (celle de cross-seed, par exemple).
@@ -306,6 +314,7 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Topologie lisible.** Les liens sont des pistes de circuit imprimé, routées autour des blocs. Survoler un
   module (ou le verrouiller d'un clic) n'allume que ses pistes et ses voisins ; un clic dans le vide relâche. Glisser
   sur la scène (à la souris) la fait tourner et pencher, puis elle reprend son angle quelques secondes après.
+  En mode édition, DÉTECTER propose d'ajouter au graphe ce que les sources connaissent et que le YAML ne décrit pas.
 - **Zoom du flux.** Dans FLUX, le bouton ▸ d'une machine (au survol) déploie ses services et leur débit :
   par Caddy pour ce qui est exposé, sinon le trafic de chaque conteneur. ◂ ou Échap le referme. Sur une
   carte large, le chemin jusqu'à la machine reste affiché ; assez large pour tout montrer, elle déploie d'elle-même
