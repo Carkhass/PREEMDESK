@@ -79,20 +79,22 @@ test('Sauvegardes : la dernière tâche finie dit OK, avertissements compris, ou
 });
 
 test('Proxmox Backup Server : datastores, instantanés nommés par leur commentaire, place additionnée', async () => {
+	// createPbs lit l’heure réelle : ses instantanés se datent d’elle, pas de NOW.
+	const ago = (/** @type {number} */ days) => (Date.now() - days * DAY) / 1000;
 	/** @type {Record<string, any>} */
 	const answers = {
 		'/admin/datastore': [{ store: 'main' }],
 		'/status/datastore-usage': [{ store: 'main', used: 400, total: 1000 }],
-		'/nodes/localhost/tasks?typefilter=backup&limit=20': [{ endtime: at(1), status: 'OK' }],
+		'/nodes/localhost/tasks?typefilter=backup&limit=20': [{ endtime: ago(1), status: 'OK' }],
 		'/admin/datastore/main/snapshots': [
 			{
 				'backup-type': 'vm',
 				'backup-id': '103',
-				'backup-time': at(1),
+				'backup-time': ago(1),
 				size: 50,
 				comment: 'homeassistant'
 			},
-			{ 'backup-type': 'host', 'backup-id': 'nas', 'backup-time': at(30), size: 10 }
+			{ 'backup-type': 'host', 'backup-id': 'nas', 'backup-time': ago(30), size: 10 }
 		]
 	};
 	/** @type {string[]} */
