@@ -518,6 +518,25 @@
 			font-size: 0.7rem;
 		}
 	}
+	/* Une vue en trait (battement, niveau, oscilloscope, crêtes) demande une case de plus que les
+	   anneaux pour sa forme ample : à 18 cases, elle défilait entre deux formes qui tenaient. */
+	@container card (max-height: 27rem) {
+		:global(.node-card:has(.trace)) {
+			gap: 0.4rem;
+		}
+		.trace-value {
+			font-size: 1.15rem;
+		}
+		.meters .trace-plot {
+			min-height: 1.75rem;
+		}
+		:global(.node-card:has(.trace)) .node-metric-bar {
+			display: none;
+		}
+		:global(.node-card:has(.trace)) .node-foot {
+			font-size: 0.7rem;
+		}
+	}
 	@container card (min-height: 1px) {
 		:global(.node-card) {
 			gap: 0.5rem;
@@ -573,15 +592,25 @@
 	}
 	/* Carte courte, crêtes et matrice se condensent (après la règle du dessus, qu'elles remplacent) :
 	   d'abord un relief plus bas et une matrice sans légende, puis plus de tracé, la tête garde le chiffre. */
-	@container card (max-height: 26rem) {
+	/* Seuils mesurés au banc : en dessous, la forme ample défilait (crêtes à 19 cases, matrice à 21). */
+	@container card (max-height: 28.5rem) {
 		.meters .trace-plot.ridges-plot {
 			min-height: 3.5rem;
 		}
+	}
+	@container card (max-height: 31.5rem) {
 		.matrix-plot :global(.readout) {
 			display: none;
 		}
 	}
-	@container card (max-height: 20rem) {
+	/* À côté d'un anneau, le tracé a moins de largeur et ne tient plus à 16 cases ; côte à côte, si. */
+	@container card (max-height: 23.5rem) {
+		.meters:not(.paired) .trace-plot.ridges-plot,
+		.meters:not(.paired) .trace-plot.matrix-plot {
+			display: none;
+		}
+	}
+	@container card (max-height: 22rem) {
 		.meters .trace-plot.ridges-plot,
 		.meters .trace-plot.matrix-plot {
 			display: none;

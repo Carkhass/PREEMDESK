@@ -212,7 +212,12 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   Rien de coupé en largeur : Invités, Calendrier, Alertes, Journal (le message passe à la ligne sous l'heure),
   noms de Topologie ; le spectateur de Lecture défile au survol. Défilent en largeur par choix : Flux (le schéma
   garde sa lisibilité) et la bande de cibles de Topologie, étroite. Le banc ne compte plus un `.cw-clip` ni les lignes
-  d'une liste qui défile comme coupés.
+  d'une liste qui défile comme coupés. Passe 1440p et 4K (30 nov. 2026, banc à 14, 16, 19,2 et 28,8 px) : mêmes
+  minimums à une case près, tout étant en rem ; la BOX, à 12 cases de large, prend une case de plus à 14 px (ses cibles
+  de 44 px). Seul défaut trouvé, à toutes les tailles : l'Hyperviseur en trait (battement, niveau, oscilloscope, crêtes,
+  matrice) défilait à une hauteur donnée entre deux formes qui tenaient (18 cases ; crêtes à 19, matrice à 21) ; ses
+  seuils de forme serrée sont remontés à ce que chaque vue demande, et il tient désormais à toute hauteur au-dessus de
+  son minimum.
 - **Plateau** — La disposition : la surface de l'écran découpée en cases de 1,5 rem (`src/lib/widgets/plateau.js`), un
   écran plus grand en compte plus, aucune taille d'écran n'est imposée. Chaque carte occupe un rectangle de cases
   (`plateau: { cols, rows }`, `x, y, w, h` sur chaque carte, `locked`). En édition : déplacer, tirer les quatre bords et les quatre coins, ajouter,
