@@ -2322,6 +2322,7 @@
 										critical={incidents}
 										onsee={seeIncidents}
 										{now}
+										instances={data.edit.sources ?? []}
 									/>
 								</div>
 							{:else if visited.includes(i)}

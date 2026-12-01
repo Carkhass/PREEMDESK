@@ -1,5 +1,5 @@
 <script>
-	import { parseDataKey } from '#lib/config/instances.js';
+	import { cardSource, parseDataKey } from '#lib/config/instances.js';
 	import { MUTE_DURATIONS, muteEnd, muteUntil } from '#lib/providers/mute.js';
 	import CardMenu from '#lib/ui/CardMenu.svelte';
 	import { decode } from '#lib/fx/decode.js';
@@ -29,11 +29,12 @@
 	 *   test?: boolean,
 	 *   critical?: { id: string, title: string, meta?: string, href?: string, service?: string, seen?: boolean, since: number, fixed?: boolean }[],
 	 *   onsee?: (ids: string[]) => void,
-	 *   now?: number
+	 *   now?: number,
+	 *   instances?: { name: string, kind: string }[]
 	 * }}
 	 * `critical` : les incidents critiques de la page (ceux de l'onglet ALERTE, absent de ce desk) ; `onsee` les
-	 * dit vus, ce qui arrête les effets de l'alerte.
-	 * }}
+	 * dit vus, ce qui arrête les effets de l'alerte. `instances` : les sources déclarées, pour nommer celle d'une
+	 * carte qui lit la première de son service.
 	 */
 	let {
 		slots,
@@ -48,7 +49,8 @@
 		test = false,
 		critical = [],
 		onsee,
-		now = Date.now()
+		now = Date.now(),
+		instances = []
 	} = $props();
 	const uid = $props.id();
 
@@ -70,7 +72,10 @@
 	function nameOf(slot) {
 		const title = (WIDGETS[slot.type]?.meta.title ?? slot.type).toUpperCase();
 		const { sources } = parseDataKey(slot.dataKey);
-		return { title, source: sources.join('+').toUpperCase() };
+		const source = sources.length
+			? sources.join('+')
+			: (cardSource({ type: slot.type }, instances) ?? '');
+		return { title, source: source.toUpperCase() };
 	}
 
 	const labels = $derived(
@@ -81,6 +86,11 @@
 				...nameOf(slot),
 				category: WIDGETS[slot.type].meta.category ?? 'tools',
 				summary: summaryOf(slot.type, propsOf(slot.dataKey))
+			}))
+			// Deux étiquettes du même titre (deux hyperviseurs) : chacune dit sa source.
+			.map((label, i, all) => ({
+				...label,
+				twin: !!label.source && all.some((other) => other !== label && other.title === label.title)
 			}))
 			// Le test d'alerte des réglages : l'étiquette Services (sinon la première) tombe, pour voir.
 			.map((label, i, all) =>
@@ -247,7 +257,8 @@
 		);
 		if (!source?.cards?.length) return [];
 		return slots.filter((slot) => {
-			if (!source.cards?.includes(slot.type)) return false;
+			// Les compteurs informent, ils n'aident pas à comprendre une panne.
+			if (slot.type === 'counters' || !source.cards?.includes(slot.type)) return false;
 			const { sources } = parseDataKey(slot.dataKey);
 			return !sources.length || sources.includes(source.id);
 		});
@@ -474,6 +485,11 @@
 				</button>
 			{/if}
 			{#if message}<span class="message" role="alert">{message}</span>{/if}
+			{#if open.length > 1}
+				<button type="button" class="close-all font-mono" onclick={() => (open = [])}
+					>TOUT FERMER · {open.length}</button
+				>
+			{/if}
 		</div>
 		{#each socles as socle, i (socle.id)}
 			<section class="socle" class:watch={socle.watch} aria-label={socle.name}>
@@ -507,7 +523,10 @@
 						onblur={() => (hud = null)}
 					>
 						<span class="dot {label.summary.level}"></span>
-						<span class="name">{label.title}</span>
+						<span class="name"
+							>{label.title}{#if label.twin}<small class="twin font-mono">{label.source}</small
+								>{/if}</span
+						>
 						<span class="text font-mono"
 							>{decoding[label.slot.key] ?? (label.summary.text || label.source)}</span
 						>
@@ -533,7 +552,10 @@
 								onblur={() => (hud = null)}
 							>
 								<span class="dot {label.summary.level}"></span>
-								<span class="name">{label.title}</span>
+								<span class="name"
+									>{label.title}{#if label.twin}<small class="twin font-mono">{label.source}</small
+										>{/if}</span
+								>
 								{#if label.summary.short}<span class="short font-mono">{label.summary.short}</span
 									>{/if}
 							</button>
@@ -762,6 +784,20 @@
 		color: var(--color-warn);
 		font-size: 0.8rem;
 	}
+	/* Au bout de la barre, contre la scène qu'il vide ; les cartes gardées se rouvriront au chargement. */
+	.close-all {
+		margin-left: auto;
+		min-height: var(--hit);
+		padding: 0 0.75rem;
+		border: 1px solid var(--color-line);
+		font-size: var(--text-micro);
+		letter-spacing: 0.08em;
+		color: var(--color-label);
+	}
+	.close-all:hover {
+		border-color: var(--acc);
+		color: #fff;
+	}
 	.pill {
 		min-height: var(--hit);
 		padding: 0 0.9rem;
@@ -855,6 +891,15 @@
 		letter-spacing: 0.1em;
 		color: var(--color-label);
 		white-space: nowrap;
+	}
+	/* La source sous le titre, quand deux étiquettes portent le même. */
+	.twin {
+		display: block;
+		font-size: 0.62rem;
+		font-weight: 400;
+		letter-spacing: 0.06em;
+		line-height: 1;
+		color: var(--acc);
 	}
 
 	/* Une étiquette en alerte : sa ligne entière, avec son résumé. */
@@ -1115,9 +1160,15 @@
 		border: 1px solid var(--color-red);
 		background: linear-gradient(90deg, rgb(255 26 26 / 0.1), rgb(0 0 0 / 0.7) 60%);
 	}
+	/* Les actions à droite de la chaîne, sous RÉDUIRE : le tiroir n'a pas de ligne de boutons à lui. */
 	.incident {
 		display: grid;
-		gap: 0.6rem;
+		grid-template-columns: minmax(0, 1fr) auto;
+		column-gap: 1rem;
+		row-gap: 0.6rem;
+	}
+	.incident-head {
+		grid-column: 1 / -1;
 	}
 	.incident + .incident {
 		padding-top: 0.75rem;
@@ -1273,8 +1324,12 @@
 		justify-self: start;
 	}
 	.incident-actions {
+		grid-column: 2;
+		grid-row: 2;
+		align-self: end;
 		display: flex;
 		flex-wrap: wrap;
+		justify-content: flex-end;
 		align-items: center;
 		gap: 0.5rem;
 	}

@@ -9,6 +9,9 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   lui prête son réseau) et ce qui tombe avec elle, chaque carte touchée à un clic, et une SOURDINE.
 - Une panne, une alerte : les services tombés avec elle se taisent, la carte Alertes et les notifications disent
   « gluetun tombé, 3 services touchés ». Le `depends_on` de Docker Compose compte comme lien.
+- Vue en étiquettes : deux étiquettes du même titre (deux hyperviseurs) disent leur source ; les actions du tiroir
+  passent à droite de la chaîne ; TOUT FERMER vide la scène ; les Compteurs ne figurent plus parmi les cartes d'un incident. La carte des sorties
+  s'appelle désormais Calendrier.
 - Services agrandi : la courbe de latence passe en bande sous le texte des tuiles.
 - Vue en étiquettes : un desk `labels: {}` montre les cartes de tous les autres desks en étiquettes rangées en socles,
   et ouvre celle qu'on clique à côté ; rien ne défile, les étiquettes se resserrent quand la place manque.
