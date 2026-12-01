@@ -263,7 +263,13 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.widgets.*.h': 'Plateau : hauteur de la carte, en cases.',
 	'layout.widgets.*.locked': 'Plateau : true verrouille la carte en mode édition (cadenas) : elle ne se déplace ni ne se redimensionne, et ses voisines ne la poussent pas. Absent : false.',
 	'layout.wide': "N'est plus lue : voir screens.",
-	'layout.widgets': 'Les cartes du desk.',
+	'layout.widgets': 'Les cartes du desk. Un desk en étiquettes (labels) n’en a pas : il montre celles des autres.',
+	'layout.labels':
+		'Vue en étiquettes : le desk ne place aucune carte, il montre toutes celles des autres desks en étiquettes rangées en socles (le dock, à gauche) ; un clic en ouvre une dans la scène, à droite. labels: {} suffit.',
+	'layout.labels.group':
+		'Les socles du dock : triage (défaut ; ce qui demande l’attention en tête, puis par rubrique) ou category (par rubrique de la bibliothèque). Se règle aussi depuis la vue.',
+	'layout.labels.pinned':
+		'Les cartes gardées ouvertes au chargement, par leur clé (node, storage@nas). Le ◆ d’une carte ouverte l’ajoute ou la retire.',
 	'layout.mobile':
 		"L'ordre des cartes de ce desk sur téléphone, de haut en bas : types, ou `type@source` quand le desk en a deux. Écrit par le bouton d'édition du téléphone, ou par le menu des desks (+). Absent : l'ordre commun, `layouts.mobile`. Une carte absente de la liste se range à la fin.",
 	'layout.widgets.*.type': 'Type de carte.',

@@ -512,14 +512,38 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
 - **Cartes repliées en chiffres** — Une carte trop petite pour ses graphiques (anneaux, battement, courbes) les remplace par
   une liste de chiffres, au lieu de défiler ou de grandir : une autre réponse que le minimum mesuré (`FIT_CONTENT`), à
   confronter avec lui.
-- **Desk en étiquettes** — Réponse à « trop de choses affichées » (retours lus sur Reddit à propos d'autres dashboards) :
-  un affichage fait des seules étiquettes des cartes, chacune avec son état et un chiffre clé (« TÉLÉCHARGEMENTS ● 2
-  bloqués »), qu'un bouton ouvre en carte complète, en poussant les étiquettes voisines. Les étiquettes rangées en socles :
-  par rubrique de la bibliothèque, par source (un socle « Proxmox » ; une carte qui mêle ses sources va dans un socle à
-  part), ou libres. À étudier : un résumé par carte dans son contrat (`summary(data) → { status, text }`), utile aussi à
-  l'interface texte, au mode e-ink et aux cartes repliées en chiffres ; les cartes repliables d'abord dans la pile du
-  téléphone, qui coule déjà, puis un desk sans plateau ; une carte en défaut qui s'allume, ou s'ouvre d'elle-même, sans
-  faire sauter la page à chaque alerte qui clignote. Une maquette avant le code.
+- **Vue en étiquettes** — Réponse à « trop de choses affichées » (retours lus sur Reddit à propos d'autres dashboards ;
+  réflexion dans `docs/local/think.md`). Maquette validée : artifact « Étiquettes Preemdesk » (déc. 2026). Dock + Scène, le
+  Rack (accordéon par socle) écarté : à gauche le dock, les étiquettes rangées en socles, qui ne bouge jamais ; à droite la
+  scène, où s'ouvrent les cartes cliquées, à leur taille. Scène vide : ZEN (« SYSTÈME NOMINAL », tuiles des services) ;
+  ZEN est un état de la vue, pas un troisième mode. Une étiquette au calme est une puce (nom, pastille, un chiffre court,
+  le reste dans une fiche de survol : résumé, état, hôte, âge du relevé) ; en alerte, une ligne entière avec son résumé.
+  Rien ne défile : quand le dock manque de place, les puces perdent leur chiffre, puis se serrent (cibles de 44 px
+  gardées), puis le dock s'élargit (27 → 33 → 40 %), puis ses socles passent sur deux colonnes (40 cartes tiennent à
+  1920 × 950). Socles par TRIAGE (« À SURVEILLER » en tête, « Rien à signaler » au calme), RUBRIQUE (`category` des
+  `meta.js`) ou HÔTE (un socle « Transversal » pour les cartes qui mêlent leurs sources). Une seule config : la vue lit les
+  cartes et les sources déjà déclarées, rien à placer. Une carte gardée (◆) s'ouvre au chargement ; ⤳ trace ce dont elle
+  dépend. Tiroir d'incident, en tête de la scène : la chaîne causale (hôte → invité → maillon en cause → services et
+  cartes touchés, OUVRIR sur chacun), une panne commune réunie sous sa racine, SOURDINE, OUVRIR LES CARTES TOUCHÉES ;
+  une pastille clignotante dans l'en-tête le rouvre. Habillage : piste de circuit le long de chaque socle et pastilles
+  de part et d'autre des puces ; une carte qui s'ouvre se « branche » (balayage, titre décodé, 340 ms) ; une alerte qui
+  naît glitche une fois et décode son résumé, puis se tient tranquille ; adresse devant chaque socle (`0x02 //
+  INFRASTRUCTURE · 04 MODULES`, le nom seul pour un lecteur d'écran) ; maillon en cause qui bat comme l'électrocardiogramme,
+  tracé ⤳ dessiné maillon par maillon ; veille de la scène vide après 45 s sans geste (titre qui se redécode,
+  oscilloscope lent, dérive contre le marquage). Le paquet qui courait le long de la chaîne est retiré. Tout s'arrête sous
+  `prefers-reduced-motion` et en mode léger. Lot 1 fait : un desk `labels: { group, pinned }` (sans cartes à lui, il
+  prend celles des autres desks, une fois chacune, onglets dépliés : `labelledCards` dans `toDesks`, et le mode édition
+  ne lui écrit jamais de cartes, garde dans `writeDesks`) ; `summaryOf(type, widget) → { level, text, short }`
+  (`src/lib/widgets/summary.js`, un résumé par type, l'état relevé par les données : torrent bloqué, onduleur sur
+  batterie), utile aussi à l'interface texte, au mode e-ink et aux cartes repliées en chiffres ; `LabelsView.svelte`
+  (dock, puces, crans, scène à la taille d'ajout `CARD_SIZES`, ZEN avec la carte Services, fiche de survol, pistes,
+  branchement, alerte qui naît) ; TRIAGE / RUBRIQUE et ◇ GARDER écrits aussitôt (`deskLabels`). Lot 2 : `impactChain()`,
+  pure et testée, pour le tiroir et les notifications (« gluetun tombé, 3 services touchés »), qui lit le réseau prêté
+  (fait : tout `network_mode: service:x`, `mapContainers`), `places.js`, `containerOfItem` et `tileOf` ; à voir,
+  l'étiquette `com.docker.compose.depends_on`. Puis : socles par HÔTE, veille de la scène, téléphone (une carte ouverte
+  s'affiche sous tout le dock : l'ouvrir sous son étiquette), cartes ajoutées d'elles-mêmes pour les sources qu'aucun
+  desk ne montre ; en mode édition, un desk en étiquettes garde sa vue et la bibliothèque ne lui sert à rien (à
+  désactiver).
 - **Mode e-ink** — Pour liseuse ou écran à encre : noir et blanc franc, sans dégradé ni transparence ni animation,
   rafraîchissement lent et complet de la page. À valider sur un vrai écran.
 - **En-tête latéral** — L'en-tête à gauche ou à droite de l'écran (`side: left | right`) : les quatre blocs empilés en

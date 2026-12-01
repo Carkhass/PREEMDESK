@@ -92,6 +92,12 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 
 ### Disposer les cartes
 
+- **Un desk en étiquettes.** Un desk déclaré `labels: {}` ne place aucune carte : il montre celles de tous les autres
+  desks en étiquettes, rangées en socles à gauche (le dock), et un clic en ouvre une à droite (la scène), à sa taille.
+  Au calme, une étiquette est une puce (son nom, un chiffre) ; en alerte, une ligne avec son résumé, en tête du socle
+  « À SURVEILLER ». Le survol d'une étiquette montre sa fiche. Rien ne défile : quand la place manque, les puces perdent
+  leur chiffre, se serrent, puis le dock s'élargit. TRIAGE ou RUBRIQUE choisit les socles ; ◇ GARDER sur une carte
+  ouverte la rouvre au chargement. Scène vide : l'état d'ensemble et la carte Services.
 - **Bibliothèque des cartes.** En mode édition, BIBLIOTHÈQUE range les cartes par rubrique (infra, réseau, médias,
   maison, outils), par ordre alphabétique, avec une ligne de description sous chaque nom. Le champ du haut filtre en
   tapant, par nom, description ou rubrique, sans se soucier des accents. Sous une carte déjà posée ailleurs, un point

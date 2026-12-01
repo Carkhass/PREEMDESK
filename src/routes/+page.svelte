@@ -31,6 +31,7 @@
 	import TopologyDetect from '#lib/ui/TopologyDetect.svelte';
 	import Header from '#lib/ui/Header.svelte';
 	import Kiosk from '#lib/ui/Kiosk.svelte';
+	import LabelsView from '#lib/ui/LabelsView.svelte';
 	import ServicesControls from '#lib/ui/ServicesControls.svelte';
 	import PlateauEditor from '#lib/ui/PlateauEditor.svelte';
 	import PlateauRulers from '#lib/ui/PlateauRulers.svelte';
@@ -1007,8 +1008,11 @@
 				mobile: item.mobile ?? (editing ? draft.mobile : data.layouts.mobile)
 			};
 			const columns = resolveLayout(layout, appearance);
+			// Un desk en étiquettes n'a pas de plateau : ses cartes vivent dans le dock et la scène.
 			const plateau =
-				plateauWanted && shownGrid ? onPlateau(columns, layout, shownGrid, isFillType) : null;
+				plateauWanted && shownGrid && !item.labels
+					? onPlateau(columns, layout, shownGrid, isFillType)
+					: null;
 			const onBoard = Boolean(
 				plateau &&
 				(editing ||
@@ -1027,7 +1031,8 @@
 					...(column.band ? [column.band] : [])
 				]),
 				plateau,
-				onBoard
+				onBoard,
+				labels: item.labels ?? null
 			};
 		})
 	);
@@ -1744,6 +1749,17 @@
 	const postEdits = (edits) => sendEdits(data.configRevision, edits);
 
 	/**
+	 * Les socles et les cartes gardées d'un desk en étiquettes, écrits aussitôt.
+	 * @param {string} desk
+	 * @param {{ group?: string, pinned?: string[] }} labels
+	 */
+	async function saveLabels(desk, labels) {
+		const problem = await postEdits({ deskLabels: { desk, ...labels } });
+		if (!problem) await invalidateAll();
+		return problem;
+	}
+
+	/**
 	 * Les ambiances à soi du panneau, écrites aussitôt : elles ne passent pas par l'aperçu des réglages.
 	 * @param {{ name: string, values: Record<string, unknown> }[]} ambiances
 	 */
@@ -2125,6 +2141,10 @@
 	</div>
 {/snippet}
 
+{#snippet labelCard(/** @type {any} */ slot)}
+	{@render slotCard(slot, false, true)}
+{/snippet}
+
 <svelte:window
 	onkeydown={onDeskKey}
 	onclick={(event) => {
@@ -2284,6 +2304,20 @@
 									{#if editing && i === current && shownGrid}
 										<PlateauRulers cols={shownGrid.cols} rows={shownGrid.rows} />
 									{/if}
+								</div>
+							{:else if visited.includes(i) && view.labels}
+								<!-- Vue en étiquettes : le dock à gauche, la scène à droite, à la place du plateau. -->
+								<div class="labels-host">
+									<LabelsView
+										slots={view.stack}
+										group={view.labels.group}
+										pinned={view.labels.pinned}
+										propsOf={widgetProps}
+										card={labelCard}
+										animated={appearance.animations && !appearance.lightMode}
+										active={i === current}
+										onsave={data.edit.enabled ? (labels) => saveLabels(view.id, labels) : undefined}
+									/>
 								</div>
 							{:else if visited.includes(i)}
 								<!-- Écran étroit sans disposition à sa taille : les cartes en pile, dans l'ordre mobile. -->
@@ -2637,6 +2671,14 @@
 			linear-gradient(90deg, rgb(255 255 255 / 0.08) 1px, transparent 1px);
 		background-size: calc((100% + var(--gap, 1rem)) / var(--cols))
 			calc((100% + var(--gap, 1rem)) / var(--rows));
+	}
+	/* La vue en étiquettes prend la place du plateau. Sa hauteur ne vient pas de la mesure du plateau : en
+	   édition, celle-ci dépendait de la vue, et les deux se poussaient sans fin (l'écran clignotait). */
+	.labels-host {
+		grid-column: 1 / -1;
+		grid-row: 1 / -1;
+		min-width: 0;
+		min-height: 0;
 	}
 	/* Le plateau qui ne sert qu'à mesurer l'écran, sous une pile : il ne se voit ni ne se touche. */
 	.plateau.probe {

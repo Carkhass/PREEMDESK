@@ -1,4 +1,4 @@
-import { dataKey, mobileKey } from '#lib/config/instances.js';
+import { dataKey, mobileKey, parseDataKey } from '#lib/config/instances.js';
 import { DEFAULT_TABS, FIRST_DESK_ID, FIRST_DESK_NAME, MIN_HEIGHTS } from './types.js';
 
 /**
@@ -26,7 +26,7 @@ export function slotKey(widget) {
 /**
  * Les desks de la config, le premier d'abord. Une config sans `desks` en a un seul.
  * @param {any} layouts `layouts` de la config
- * @returns {{ id: string, name: string, desktop: { columns?: string[], plateau?: PlateauConfig, widgets: SlotConfig[], screens?: { plateau: PlateauConfig, widgets: SlotConfig[] }[] }, wide: { columns?: string[], plateau?: PlateauConfig, widgets: SlotConfig[] } | null, mobile: string[] | null }[]}
+ * @returns {{ id: string, name: string, desktop: { columns?: string[], plateau?: PlateauConfig, widgets: SlotConfig[], screens?: { plateau: PlateauConfig, widgets: SlotConfig[] }[] }, wide: { columns?: string[], plateau?: PlateauConfig, widgets: SlotConfig[] } | null, mobile: string[] | null, labels: { group?: string, pinned?: string[] } | null }[]}
  */
 export function toDesks(layouts) {
 	/** @param {any} layout */
@@ -38,23 +38,65 @@ export function toDesks(layouts) {
 					...(layout.screens?.length ? { screens: layout.screens } : {})
 				}
 			: { columns: layout.columns, widgets: layout.widgets };
-	return [
+	const desks = [
 		{
 			id: FIRST_DESK_ID,
 			name: layouts.desktop.name ?? FIRST_DESK_NAME,
 			desktop: plain(layouts.desktop),
 			wide: layouts.wide ? plain(layouts.wide) : null,
 			// Son ordre sur téléphone ; absent : l'ordre commun.
-			mobile: layouts.desktop.mobile ?? null
+			mobile: layouts.desktop.mobile ?? null,
+			labels: null
 		},
 		...(layouts.desks ?? []).map((/** @type {any} */ desk, /** @type {number} */ i) => ({
 			id: desk.id ?? `desk-${i + 2}`,
 			name: desk.name,
 			desktop: plain(desk),
 			wide: desk.wide ? plain(desk.wide) : null,
-			mobile: desk.mobile ?? null
+			mobile: desk.mobile ?? null,
+			labels: desk.labels ?? null
 		}))
 	];
+	// Un desk en étiquettes n'a pas de cartes à lui : il montre celles des autres desks, une fois chacune.
+	const shown = labelledCards(desks.filter((desk) => !desk.labels));
+	return desks.map((desk) =>
+		desk.labels ? { ...desk, desktop: { columns: ['1fr'], widgets: shown }, wide: null } : desk
+	);
+}
+
+/**
+ * Les cartes de la vue en étiquettes : celles des desks, dans leur ordre, une fois chacune ; les onglets d'une
+ * carte à onglets deviennent des cartes. Leur place sur le plateau ne compte plus.
+ * @param {{ desktop: { widgets: SlotConfig[] } }[]} desks
+ * @returns {SlotConfig[]}
+ */
+export function labelledCards(desks) {
+	const seen = new Set();
+	/** @type {SlotConfig[]} */
+	const cards = [];
+	for (const widget of desks.flatMap((desk) => desk.desktop.widgets ?? [])) {
+		const items =
+			widget.type === 'tabs'
+				? (widget.tabs?.length ? widget.tabs : DEFAULT_TABS).map((key) => parseDataKey(key))
+				: [widget];
+		for (const item of items) {
+			const { type, id, sources, refresh, options } = /** @type {SlotConfig} */ (item);
+			/** @type {SlotConfig} */
+			const card = {
+				type,
+				...(id ? { id } : {}),
+				...(sources?.length ? { sources } : {}),
+				...(refresh ? { refresh } : {}),
+				...(options ? { options } : {}),
+				col: 1
+			};
+			const key = slotKey(card);
+			if (seen.has(key)) continue;
+			seen.add(key);
+			cards.push(card);
+		}
+	}
+	return cards;
 }
 
 /**

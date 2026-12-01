@@ -20,6 +20,7 @@ import { keepFormat } from './keep-format.js';
  *   },
  *   appearance?: Record<string, string | number | boolean>,
  *   ambiances?: { name: string, values: Record<string, unknown> }[],
+ *   deskLabels?: { desk: string, group?: string, pinned?: string[] },
  *   serviceOrder?: string[],
  *   unwatched?: string[],
  *   switchedOff?: string[],
@@ -220,6 +221,8 @@ function writeDesks(doc, desks) {
 	}
 	desks.forEach((desk, i) => {
 		const path = ['layouts', 'desks', i];
+		// Un desk en étiquettes n'a pas de cartes à lui : ce que la page lui prête ne s'écrit jamais.
+		if (/** @type {any} */ (items[i]).has?.('labels')) return;
 		writeLayout(doc, path, {
 			columns: desk.columns,
 			plateau: desk.plateau,
@@ -229,6 +232,21 @@ function writeDesks(doc, desks) {
 		if (desk.wide) writeLayout(doc, [...path, 'wide'], desk.wide);
 		else doc.deleteIn([...path, 'wide']);
 	});
+}
+
+/**
+ * Les socles et les cartes gardées d'un desk en étiquettes. Seul un desk déjà en étiquettes s'écrit ainsi.
+ * @param {import('yaml').Document} doc
+ * @param {{ desk: string, group?: string, pinned?: string[] }} edit
+ */
+function writeDeskLabels(doc, { desk, group, pinned }) {
+	const desks = doc.getIn(['layouts', 'desks'], true);
+	const node = isSeq(desks)
+		? /** @type {any} */ (desks).items.find((/** @type {any} */ item) => isMap(item) && item.get('id') === desk)
+		: null;
+	if (!node?.has('labels')) throw new EditRefused('ce desk n’est pas en étiquettes');
+	const values = { ...(group ? { group } : {}), ...(pinned?.length ? { pinned } : {}) };
+	node.set('labels', doc.createNode(values, { flow: true }));
 }
 
 /**
@@ -681,6 +699,8 @@ export function applyEdits(text, edits) {
 			)
 		);
 	} else if (edits.ambiances) doc.delete('ambiances');
+
+	if (edits.deskLabels) writeDeskLabels(doc, edits.deskLabels);
 
 	if (serviceOrder) writeServiceOrder(doc, serviceOrder);
 	if (edits.cardSources) writeCardSources(doc, edits.cardSources);

@@ -11,6 +11,7 @@ import { isWallpaperChoice } from '#lib/theme/wallpaper.js';
 import { FIRST_DESK_ID, TAB_TYPES, WIDGET_TYPES } from '#lib/widgets/types.js';
 import { CARD_FIELDS } from '#lib/widgets/fields.js';
 import { REFRESH_STEPS } from '#lib/widgets/refresh.js';
+import { LABEL_GROUPS } from '#lib/widgets/types.js';
 import { hoursRange } from '#lib/kiosk.js';
 import { UPTIME_DAYS, parseWhen } from '#lib/history/uptime.js';
 import { MACHINE_ID, MAX_MACHINES } from '#lib/widgets/traffic/machines.js';
@@ -357,6 +358,14 @@ const checkLayout = v.check(
 	(issue) => layoutProblem(/** @type {any} */ (issue.input)) ?? 'disposition invalide'
 );
 
+/** La vue en étiquettes d'un desk : ses socles, et les cartes qui s'ouvrent au chargement (leur clé). */
+const DeskLabels = v.object({
+	group: v.optional(v.picklist(LABEL_GROUPS)),
+	pinned: v.optional(
+		v.pipe(v.array(v.pipe(v.string(), v.nonEmpty(), v.maxLength(120))), v.maxLength(40))
+	)
+});
+
 const Layout = v.pipe(
 	v.object({
 		name: v.optional(DeskName),
@@ -557,9 +566,15 @@ export const ConfigSchema = v.object({
 							id: v.optional(DeskId),
 							name: DeskName,
 							...LayoutFields,
+							// Un desk en étiquettes montre les cartes des autres : il n'en a pas à lui.
+							widgets: v.optional(v.array(Widget), []),
+							labels: v.optional(DeskLabels),
 							wide: v.optional(Layout)
 						}),
-						checkLayout
+						v.check(
+							(/** @type {any} */ desk) => Boolean(desk.labels) || layoutProblem(desk) === null,
+							(issue) => layoutProblem(/** @type {any} */ (issue.input)) ?? 'disposition invalide'
+						)
 					)
 				),
 				v.check(
@@ -706,6 +721,8 @@ export const EditsSchema = v.object({
 			)
 		})
 	),
+	// La vue en étiquettes d'un desk : ses socles et ses cartes gardées, depuis la vue elle-même.
+	deskLabels: v.optional(v.object({ desk: DeskId, ...DeskLabels.entries })),
 	appearance: v.optional(Appearance),
 	// Les ambiances à soi, la liste entière à chaque écriture.
 	ambiances: v.optional(Ambiances),

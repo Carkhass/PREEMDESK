@@ -5,6 +5,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Vue en étiquettes : un desk `labels: {}` montre les cartes de tous les autres desks en étiquettes rangées en socles,
+  et ouvre celle qu'on clique à côté ; rien ne défile, les étiquettes se resserrent quand la place manque.
 - Docker et Portainer : tout conteneur qui prête son réseau (`network_mode: service:x`, `--network container:x`)
   est reconnu, plus seulement gluetun ; ses clients s'y rattachent (zoom du flux, ports publiés), sans devenir une sortie VPN.
 - Réglages : une ambiance personnalisée se garde dans PERSO 1 ou PERSO 2 (`ambiances:`), un bouton de plus à côté de

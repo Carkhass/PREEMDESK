@@ -1,0 +1,120 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parse } from 'yaml';
+import * as v from 'valibot';
+import { labelledCards, toDesks } from '#lib/widgets/layout.js';
+import { applyEdits, EditRefused } from '#lib/config/write.js';
+import { ConfigSchema } from '#lib/config/schema.js';
+
+const LAYOUTS = {
+	desktop: {
+		plateau: { cols: 40, rows: 20 },
+		widgets: [
+			{ type: 'node', x: 0, y: 0, w: 16, h: 16 },
+			{ type: 'tabs', tabs: ['traffic', 'storage'], x: 16, y: 0, w: 20, h: 10 }
+		]
+	},
+	desks: [
+		{
+			id: 'reseau',
+			name: 'RÉSEAU',
+			plateau: { cols: 40, rows: 20 },
+			widgets: [
+				{ type: 'storage', sources: ['nas'], x: 0, y: 0, w: 16, h: 8 },
+				{ type: 'node', x: 16, y: 0, w: 16, h: 16 }
+			]
+		},
+		{ id: 'vue', name: 'VUE', widgets: [], labels: { pinned: ['node'] } }
+	]
+};
+
+test('étiquettes : le desk montre les cartes des autres, une fois chacune, onglets dépliés', () => {
+	const desks = toDesks(LAYOUTS);
+	const vue = desks.find((desk) => desk.id === 'vue');
+	assert.deepEqual(vue?.labels, { pinned: ['node'] });
+	assert.deepEqual(
+		vue?.desktop.widgets.map((w) => [w.type, w.sources ?? []]),
+		[
+			['node', []],
+			['traffic', []],
+			['storage', []],
+			['storage', ['nas']]
+		]
+	);
+	// Sans place sur un plateau : une colonne, pour que la pile et le relevé des données la lisent.
+	assert.deepEqual(vue?.desktop.columns, ['1fr']);
+	assert.ok(vue?.desktop.widgets.every((w) => w.col === 1 && w.x === undefined));
+	// Les autres desks ne changent pas, et ne voient pas le desk en étiquettes.
+	assert.equal(desks[1].desktop.widgets.length, 2);
+	assert.deepEqual(labelledCards([]), []);
+});
+
+test('étiquettes : le schéma accepte un desk sans cartes, les autres en demandent toujours', () => {
+	const desks = v.parse(ConfigSchema.entries.layouts, LAYOUTS).desks ?? [];
+	assert.deepEqual(desks[1].widgets, []);
+	const broken = { ...LAYOUTS, desks: [{ id: 'x', name: 'X', widgets: [{ type: 'node' }] }] };
+	assert.equal(v.safeParse(ConfigSchema.entries.layouts, broken).success, false);
+	const wrong = { ...LAYOUTS, desks: [{ id: 'x', name: 'X', labels: { group: 'hasard' } }] };
+	assert.equal(v.safeParse(ConfigSchema.entries.layouts, wrong).success, false);
+});
+
+const YAML = `layouts:
+  desktop:
+    plateau: { cols: 40, rows: 20 }
+    widgets:
+      - { type: node, x: 0, y: 0, w: 16, h: 16 }
+  desks:
+    - id: reseau
+      name: RÉSEAU
+      plateau: { cols: 40, rows: 20 }
+      widgets:
+        - { type: storage, x: 0, y: 0, w: 16, h: 8 }
+    - id: vue
+      name: VUE
+      labels: { pinned: [node] } # gardé
+`;
+
+test('étiquettes : le mode édition n’écrit jamais de cartes dans un desk en étiquettes', () => {
+	// La page prête au desk les cartes des autres : elles reviennent avec l'enregistrement.
+	const text = applyEdits(YAML, {
+		layouts: {
+			desks: [
+				{
+					id: 'reseau',
+					name: 'RÉSEAU',
+					plateau: { cols: 40, rows: 20 },
+					widgets: [{ type: 'storage', x: 0, y: 0, w: 20, h: 8 }]
+				},
+				{
+					id: 'vue',
+					name: 'VUE',
+					plateau: { cols: 40, rows: 20 },
+					widgets: [{ type: 'node', x: 0, y: 0, w: 16, h: 16 }]
+				}
+			]
+		}
+	});
+	const desks = parse(text).layouts.desks;
+	assert.equal(desks[0].widgets[0].w, 20);
+	assert.deepEqual(desks[1], { id: 'vue', name: 'VUE', labels: { pinned: ['node'] } });
+	assert.match(text, /# gardé/);
+});
+
+test('étiquettes : socles et cartes gardées s’écrivent, sur un desk en étiquettes seulement', () => {
+	const text = applyEdits(YAML, {
+		deskLabels: { desk: 'vue', group: 'category', pinned: ['node', 'storage@nas'] }
+	});
+	assert.deepEqual(parse(text).layouts.desks[1].labels, {
+		group: 'category',
+		pinned: ['node', 'storage@nas']
+	});
+	// Plus rien de gardé : la clé reste, vide, et le desk reste en étiquettes.
+	assert.deepEqual(
+		parse(applyEdits(text, { deskLabels: { desk: 'vue' } })).layouts.desks[1].labels,
+		{}
+	);
+	assert.throws(
+		() => applyEdits(YAML, { deskLabels: { desk: 'reseau', pinned: [] } }),
+		EditRefused
+	);
+});
