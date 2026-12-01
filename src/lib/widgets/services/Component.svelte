@@ -905,13 +905,20 @@
 	.pod.stopped {
 		opacity: 0.6;
 	}
-	/* Agrandi : le graphique passe en fond de ligne, il informe sans demander de place. */
+	/* Agrandi : le texte monte, la courbe prend une fine bande à son pied, jamais derrière lui. */
+	.board.xl .line,
+	.board.xl .pod {
+		padding-bottom: 0.65rem;
+	}
+	.board.xl .line::before {
+		height: calc(100% - 0.5rem);
+	}
 	.spark {
 		position: absolute;
-		inset: auto 0 0;
-		width: 100%;
-		height: 70%;
-		opacity: 0.35;
+		inset: auto auto 0.2rem 0.55rem;
+		width: calc(100% - 0.85rem);
+		height: 0.45rem;
+		opacity: 0.7;
 		pointer-events: none;
 	}
 
