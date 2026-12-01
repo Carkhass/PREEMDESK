@@ -2680,6 +2680,17 @@
 		min-width: 0;
 		min-height: 0;
 	}
+	/* Au-dessus de la largeur mobile, la page ne défile pas : la vue épouse le desk, hors du flux, et son contenu ne
+	   peut pas le pousser (dans le flux, le desk prenait la hauteur de la vue, et la page défilait). */
+	@media (min-width: 1181px) {
+		.desk:has(> .labels-host) {
+			position: relative;
+		}
+		.labels-host {
+			position: absolute;
+			inset: 0 1.25rem;
+		}
+	}
 	/* Le plateau qui ne sert qu'à mesurer l'écran, sous une pile : il ne se voit ni ne se touche. */
 	.plateau.probe {
 		position: absolute;

@@ -536,11 +536,19 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   ne lui écrit jamais de cartes, garde dans `writeDesks`) ; `summaryOf(type, widget) → { level, text, short }`
   (`src/lib/widgets/summary.js`, un résumé par type, l'état relevé par les données : torrent bloqué, onduleur sur
   batterie), utile aussi à l'interface texte, au mode e-ink et aux cartes repliées en chiffres ; `LabelsView.svelte`
-  (dock, puces, crans, scène à la taille d'ajout `CARD_SIZES`, ZEN avec la carte Services, fiche de survol, pistes,
-  branchement, alerte qui naît) ; TRIAGE / RUBRIQUE et ◇ GARDER écrits aussitôt (`deskLabels`). Lot 2 : `impactChain()`,
-  pure et testée, pour le tiroir et les notifications (« gluetun tombé, 3 services touchés »), qui lit le réseau prêté
-  (fait : tout `network_mode: service:x`, `mapContainers`), `places.js`, `containerOfItem` et `tileOf` ; à voir,
-  l'étiquette `com.docker.compose.depends_on`. Puis : socles par HÔTE, veille de la scène, téléphone (une carte ouverte
+  (dock, une étiquette par ligne tant que tout tient puis des puces en colonnes régulières, crans, ZEN avec la carte
+  Services, sa matrice plafonnée, fiche de survol, pistes, branchement, alerte qui naît) ; la scène est une grille
+  calculée (`sceneLayout`, `src/lib/widgets/scene.js`) qu'elles remplissent sans trou ni défilement, rangées de même
+  hauteur, carte large sur deux colonnes, dernière de rangée étirée, chaque carte au-dessus de son minimum
+  (`CARD_SIZES`) ; plus de place : la plus ancienne non gardée se referme et le dit ; au-dessus de 1 180 px la vue
+  épouse le desk hors du flux (dans le flux, le desk prenait sa hauteur et la page défilait) ; TRIAGE / RUBRIQUE et ◇ GARDER écrits aussitôt (`deskLabels`). Lot 2, fait : `impactChain()`
+  (`src/lib/providers/impact.js`, pure et testée) : chaque maillon sous ce qui le porte (hôte Proxmox, invités, conteneurs
+  sous l'invité Docker ou sous celui qui leur prête son réseau, tuiles sous leur conteneur ou leur invité, assemblés par
+  `groupByManager`), une panne sans parent tombé est une racine ; la carte Services en sort `incidents`. Tiroir
+  d'incident en tête de la scène : la chaîne, la racine qui bat, ce qui tombe avec elle et la carte de chacun (OUVRIR,
+  par le champ `cards` de la fiche de la source du même nom), OUVRIR LES CARTES TOUCHÉES, RÉDUIRE, et une pastille
+  ⚠ INCIDENT en tête du dock pour le rouvrir. Reste du lot 2 : les notifications par `impactChain`
+  (« gluetun tombé, 3 services touchés »), SOURDINE dans le tiroir, l'étiquette `com.docker.compose.depends_on`. Puis : socles par HÔTE, veille de la scène, téléphone (une carte ouverte
   s'affiche sous tout le dock : l'ouvrir sous son étiquette), cartes ajoutées d'elles-mêmes pour les sources qu'aucun
   desk ne montre ; en mode édition, un desk en étiquettes garde sa vue et la bibliothèque ne lui sert à rien (à
   désactiver).

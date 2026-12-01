@@ -2,7 +2,9 @@
 	import { parseDataKey } from '#lib/config/instances.js';
 	import { decode } from '#lib/fx/decode.js';
 	import { glitchCard, glitchSection } from '#lib/fx/glitch.js';
+	import { SOURCES } from '#lib/sources/index.js';
 	import { CARD_SIZES, PLATEAU_CELL_REM } from '#lib/widgets/plateau.js';
+	import { sceneLayout } from '#lib/widgets/scene.js';
 	import { WIDGETS } from '#lib/widgets/registry.js';
 	import { summaryOf } from '#lib/widgets/summary.js';
 	import { CARD_CATEGORIES } from '#lib/widgets/types.js';
@@ -132,16 +134,59 @@
 		save({ group: next });
 	}
 
+	/* ---------- Le tiroir d'incident ---------- */
+	/** Chaque panne à sa racine, avec ce qui tombe avec elle : la carte Services les calcule (`impactChain`). */
+	const incidents = $derived(
+		/** @type {import('#lib/providers/impact.js').Incident[]} */ (
+			propsOf('services')?.data?.incidents ?? []
+		)
+	);
+	/** Le tiroir réduit, jusqu'à ce que les incidents changent. */
+	let reducedFor = $state('');
+	const incidentsKey = $derived(incidents.map((incident) => incident.root.name).join('|'));
+	const drawerOpen = $derived(incidents.length > 0 && reducedFor !== incidentsKey);
+	const KINDS = { host: 'HÔTE', guest: 'INVITÉ', container: 'CONTENEUR', service: 'SERVICE' };
+	const compact = (/** @type {string} */ text) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+	/**
+	 * Les cartes d'un maillon touché : celles de la source qui porte son nom (qBittorrent → Téléchargements).
+	 * @param {string} name
+	 */
+	function cardsOf(name) {
+		const id = compact(name);
+		const source = SOURCES.find(
+			(candidate) => compact(candidate.id) === id || compact(candidate.name ?? '') === id
+		);
+		if (!source?.cards?.length) return [];
+		return slots.filter((slot) => {
+			if (!source.cards?.includes(slot.type)) return false;
+			const { sources } = parseDataKey(slot.dataKey);
+			return !sources.length || sources.includes(source.id);
+		});
+	}
+	/** @param {any[]} list */
+	function openAll(list) {
+		for (const slot of list) if (!open.includes(slot.key)) toggle(slot.key);
+	}
+	/** Ce qu'un incident touche, les pannes d'abord, et les cartes qu'on peut ouvrir. @param {import('#lib/providers/impact.js').Incident} incident */
+	function touchedOf(incident) {
+		return [...incident.touched]
+			.sort((a, b) => Number(b.down) - Number(a.down))
+			.map((item) => ({ ...item, cards: cardsOf(item.name) }));
+	}
+	/** Le tiroir affiche au plus six maillons touchés, puis « +N ». */
+	const SHOWN_TOUCHED = 6;
+
 	/* ---------- Le dock tient sur l'écran ---------- */
 	/** @type {HTMLElement | undefined} */
 	let dock = $state();
 	/** @type {HTMLElement | undefined} */
 	let view = $state();
 	/**
-	 * Chaque cran, du plus discret au plus coûteux pour la scène : sans chiffre, serrées, un dock plus large,
-	 * puis ses socles sur deux colonnes. Posés à la main : la mesure doit voir chaque cran aussitôt.
+	 * Chaque cran, du plus discret au plus coûteux pour la scène : une étiquette par ligne tant que tout tient,
+	 * puis côte à côte, sans chiffre, serrées, un dock plus large, puis ses socles sur deux colonnes. Posés à la main : la mesure doit voir chaque cran aussitôt.
 	 */
 	const STEPS = [
+		['line', '27%'],
 		['', '27%'],
 		['bare', '27%'],
 		['bare tight', '27%'],
@@ -213,6 +258,61 @@
 	/** @type {Record<string, string>} */
 	const WORDS = { ok: 'EN ORDRE', warn: 'ALERTE', down: 'EN PANNE', loading: 'RELEVÉ EN COURS' };
 
+	/* ---------- La scène : une grille qui la remplit, sans trou ni défilement ---------- */
+	/** @type {HTMLElement | undefined} */
+	let grid = $state();
+	let gridBox = $state({ width: 0, height: 0, rem: 16 });
+	$effect(() => {
+		if (!grid) return;
+		const node = grid;
+		const read = () => {
+			const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+			gridBox = { width: node.clientWidth, height: node.clientHeight, rem };
+		};
+		const observer = new ResizeObserver(read);
+		observer.observe(node);
+		read();
+		return () => observer.disconnect();
+	});
+	/** Sur un écran étroit, la vue s'empile et défile : les cartes gardent leur taille d'ajout. */
+	let wide = $state(true);
+	$effect(() => {
+		const query = matchMedia('(min-width: 761px)');
+		const read = () => (wide = query.matches);
+		read();
+		query.addEventListener('change', read);
+		return () => query.removeEventListener('change', read);
+	});
+	const useGrid = $derived(wide && gridBox.width > 200 && gridBox.height > 120);
+	const layout = $derived(
+		useGrid
+			? sceneLayout(
+					openSlots.map((slot) => ({ key: slot.key, type: slot.type })),
+					{ ...gridBox, gap: 0.75 * gridBox.rem, bar: 2 * gridBox.rem },
+					pinned
+				)
+			: null
+	);
+	// Plus de place : la carte ouverte le plus tôt (et non gardée) se ferme, et le dit.
+	$effect(() => {
+		const closed = layout?.closed ?? [];
+		if (!closed.length) return;
+		const names = closed
+			.map((key) => slots.find((slot) => slot.key === key))
+			.filter((slot) => slot !== undefined)
+			.map((slot) => nameOf(slot).title);
+		open = open.filter((key) => !closed.includes(key));
+		message = `Plus de place : ${names.join(', ')} refermée${names.length > 1 ? 's' : ''}.`;
+		setTimeout(() => (message = ''), 4000);
+	});
+	/** @param {string} key */
+	const placeOf = (key) => layout?.items.find((item) => item.key === key);
+	/** @param {string} key */
+	function cellStyle(key) {
+		const at = placeOf(key);
+		return at ? `grid-column:${at.x + 1} / span ${at.w};grid-row:${at.y + 1}` : '';
+	}
+
 	/** La place d'une carte ouverte : sa taille d'ajout, sans dépasser la scène. @param {string} type */
 	function sizeOf(type) {
 		const [w, h] = CARD_SIZES[type]?.def ?? [18, 10];
@@ -234,6 +334,12 @@
 					>
 				{/each}
 			</div>
+			{#if incidents.length && !drawerOpen}
+				<!-- Le tiroir réduit se rouvre d'ici, tant que l'incident dure. -->
+				<button type="button" class="pill font-mono" onclick={() => (reducedFor = '')}>
+					⚠ {incidents.length > 1 ? `${incidents.length} INCIDENTS` : 'INCIDENT'} · {incidents[0].root.name.toUpperCase()}
+				</button>
+			{/if}
 			{#if message}<span class="message" role="alert">{message}</span>{/if}
 		</div>
 		{#each socles as socle, i (socle.id)}
@@ -306,51 +412,121 @@
 	</aside>
 
 	<div class="scene" aria-label="Scène">
-		{#each openSlots as slot (slot.key)}
-			{@const { title, source } = nameOf(slot)}
-			<div class="scene-cell" class:jack={jacking === slot.key} style={sizeOf(slot.type)}>
-				<div class="scene-bar font-mono">
-					<span class="scene-name">{title}{source ? ` // ${source}` : ''}</span>
-					{#if onsave}
-						<button
-							type="button"
-							aria-pressed={pinned.includes(slot.key)}
-							title="Garder ouverte au chargement"
-							onclick={() => pin(slot.key)}
-							>{pinned.includes(slot.key) ? '◆ GARDÉE' : '◇ GARDER'}</button
-						>
-					{/if}
-					<button type="button" onclick={() => toggle(slot.key)} aria-label="Fermer {title}"
-						>✕</button
-					>
-				</div>
-				<div class="scene-card" data-scene={slot.key}>{@render card(slot)}</div>
-			</div>
-		{:else}
-			<div class="zen">
-				<p class="zen-state {worst}">
-					<strong
-						>{worst === 'down'
-							? 'EN PANNE'
-							: worst === 'warn'
-								? 'À SURVEILLER'
-								: 'SYSTÈME NOMINAL'}</strong
-					>
-					<span class="font-mono">
-						{two(calm)} / {two(labels.length)} modules au calme · une étiquette s'ouvre ici
-					</span>
-				</p>
-				{#if servicesSlot}
-					<!-- À sa hauteur d'ajout : étirée sur toute la scène, sa matrice devenait énorme. -->
-					<div
-						class="scene-cell zen-services"
-						style="height:{CARD_SIZES.services.def[1] * PLATEAU_CELL_REM}rem"
-					>
-						<div class="scene-card">{@render card(servicesSlot)}</div>
+		{#if drawerOpen}
+			<section class="incidents" aria-label="Incidents" aria-live="polite">
+				{#each incidents as incident (incident.root.name)}
+					{@const touched = touchedOf(incident)}
+					{@const cards = touched.flatMap((item) => item.cards)}
+					<div class="incident">
+						<div class="incident-head">
+							<h2 class="font-mono">{incident.root.name.toUpperCase()} // EN PANNE</h2>
+							<span class="why font-mono">
+								{[
+									incident.root.reason,
+									touched.length ? `${touched.length} touché${touched.length > 1 ? 's' : ''}` : ''
+								]
+									.filter(Boolean)
+									.join(' · ')}
+							</span>
+						</div>
+						<div class="chain">
+							{#each incident.path as step, s (s)}
+								<div class="knot font-mono">
+									<span>{step.name}</span><small>{KINDS[step.kind]}</small>
+								</div>
+								<span class="link" aria-hidden="true"></span>
+							{/each}
+							<div class="knot root font-mono" class:beat={animated}>
+								<span>{incident.root.name}</span><small>{KINDS[incident.root.kind]}</small>
+							</div>
+							{#if touched.length}
+								<span class="link hot" aria-hidden="true"></span>
+								<ul class="fan">
+									{#each touched.slice(0, SHOWN_TOUCHED) as item (item.kind + item.name)}
+										<li class="hit font-mono" class:down={item.down}>
+											<span>{item.name}</span>
+											<small>{KINDS[item.kind]}</small>
+											{#each item.cards as slot (slot.key)}
+												<button type="button" onclick={() => openAll([slot])}
+													>{nameOf(slot).title} ▸</button
+												>
+											{/each}
+										</li>
+									{/each}
+									{#if touched.length > SHOWN_TOUCHED}
+										<li class="hit more font-mono">+{touched.length - SHOWN_TOUCHED}</li>
+									{/if}
+								</ul>
+							{/if}
+						</div>
+						{#if cards.length > 1}
+							<button type="button" class="incident-action font-mono" onclick={() => openAll(cards)}
+								>OUVRIR LES CARTES TOUCHÉES</button
+							>
+						{/if}
 					</div>
-				{/if}
-			</div>
-		{/each}
+				{/each}
+				<button
+					type="button"
+					class="incident-close font-mono"
+					onclick={() => (reducedFor = incidentsKey)}>RÉDUIRE</button
+				>
+			</section>
+		{/if}
+		<div
+			class="scene-grid"
+			class:stacked={!useGrid}
+			bind:this={grid}
+			style={layout
+				? `grid-template-columns:repeat(${layout.columns}, minmax(0, 1fr));grid-template-rows:repeat(${layout.rows}, minmax(0, 1fr))`
+				: undefined}
+		>
+			{#each openSlots.filter((slot) => !layout || placeOf(slot.key)) as slot (slot.key)}
+				{@const { title, source } = nameOf(slot)}
+				<div
+					class="scene-cell"
+					class:jack={jacking === slot.key}
+					style={layout ? cellStyle(slot.key) : sizeOf(slot.type)}
+				>
+					<div class="scene-bar font-mono">
+						<span class="scene-name">{title}{source ? ` // ${source}` : ''}</span>
+						{#if onsave}
+							<button
+								type="button"
+								aria-pressed={pinned.includes(slot.key)}
+								title="Garder ouverte au chargement"
+								onclick={() => pin(slot.key)}
+								>{pinned.includes(slot.key) ? '◆ GARDÉE' : '◇ GARDER'}</button
+							>
+						{/if}
+						<button type="button" onclick={() => toggle(slot.key)} aria-label="Fermer {title}"
+							>✕</button
+						>
+					</div>
+					<div class="scene-card" data-scene={slot.key}>{@render card(slot)}</div>
+				</div>
+			{:else}
+				<div class="zen">
+					<p class="zen-state {worst}">
+						<strong
+							>{worst === 'down'
+								? 'EN PANNE'
+								: worst === 'warn'
+									? 'À SURVEILLER'
+									: 'SYSTÈME NOMINAL'}</strong
+						>
+						<span class="font-mono">
+							{two(calm)} / {two(labels.length)} modules au calme · une étiquette s'ouvre ici
+						</span>
+					</p>
+					{#if servicesSlot}
+						<div class="scene-cell zen-services">
+							<div class="scene-card">{@render card(servicesSlot)}</div>
+						</div>
+					{/if}
+				</div>
+			{/each}
+		</div>
 	</div>
 
 	{#if hud}
@@ -417,6 +593,16 @@
 	.message {
 		color: var(--color-warn);
 		font-size: 0.8rem;
+	}
+	.pill {
+		min-height: var(--hit);
+		padding: 0 0.9rem;
+		font-size: var(--text-micro);
+		font-weight: 700;
+		letter-spacing: 0.1em;
+		color: #000;
+		background: var(--color-red);
+		clip-path: polygon(0.5rem 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%);
 	}
 
 	/* Un socle : un bus le long du bord, une piste par rangée de puces, une pastille de chaque côté. */
@@ -556,8 +742,8 @@
 	/* Les puces : les étiquettes au calme, côte à côte, sur leur piste. */
 	.chips {
 		--pitch: calc(var(--hit) + 4px);
-		display: flex;
-		flex-wrap: wrap;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
 		gap: 4px;
 		padding: 6px;
 		background: repeating-linear-gradient(
@@ -570,7 +756,7 @@
 	}
 	.chip {
 		position: relative;
-		flex: 1 1 auto;
+		min-width: 0;
 		min-height: var(--hit);
 		display: flex;
 		align-items: center;
@@ -625,8 +811,11 @@
 	.dock:global([data-fit~='bare']) .short {
 		display: none;
 	}
-	.dock:global([data-fit~='bare']) .chip {
-		flex: 0 1 auto;
+	.dock:global([data-fit~='line']) .chips {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.dock:global([data-fit~='bare']) .chips {
+		grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
 	}
 	.dock:global([data-fit~='bare']) .chips {
 		--pitch: calc(var(--hit) + 3px);
@@ -653,11 +842,22 @@
 	/* La scène : les cartes ouvertes à leur taille d'ajout ; elle seule peut défiler. */
 	.scene {
 		min-height: 0;
-		overflow: auto;
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+	}
+	/* La grille de `sceneLayout` : chaque carte à sa case, toutes les rangées de même hauteur. */
+	.scene-grid {
+		flex: 1;
+		min-height: 0;
+		display: grid;
+		gap: 0.75rem;
+	}
+	.scene-grid.stacked {
 		display: flex;
 		flex-wrap: wrap;
 		align-content: flex-start;
-		gap: 0.75rem;
+		overflow: auto;
 	}
 	.scene-cell {
 		position: relative;
@@ -737,6 +937,184 @@
 		}
 	}
 
+	/* Le tiroir d'incident : la chaîne de ce qui porte la panne, puis ce qui tombe avec elle. */
+	.incidents {
+		position: relative;
+		width: 100%;
+		display: grid;
+		gap: 0.75rem;
+		padding: 0.75rem 0.9rem;
+		border: 1px solid var(--color-red);
+		background: linear-gradient(90deg, rgb(255 26 26 / 0.1), rgb(0 0 0 / 0.7) 60%);
+	}
+	.incident {
+		display: grid;
+		gap: 0.6rem;
+	}
+	.incident + .incident {
+		padding-top: 0.75rem;
+		border-top: 1px solid var(--color-line);
+	}
+	.incident-head {
+		display: flex;
+		align-items: baseline;
+		gap: 0.75rem;
+		flex-wrap: wrap;
+		padding-right: 6rem;
+	}
+	.incident-head h2 {
+		margin: 0;
+		font-size: 0.95rem;
+		letter-spacing: 0.12em;
+		color: #fff;
+	}
+	.why {
+		font-size: 0.75rem;
+		color: var(--color-label);
+	}
+	.chain {
+		display: flex;
+		align-items: center;
+		overflow-x: auto;
+		padding-bottom: 0.25rem;
+	}
+	.knot {
+		flex: none;
+		display: grid;
+		gap: 0.1rem;
+		padding: 0.45rem 0.7rem;
+		border: 1px solid var(--color-line);
+		background: #0b0b0d;
+		font-size: 0.78rem;
+		color: var(--color-bright);
+	}
+	.knot small,
+	.hit small {
+		font-size: 0.64rem;
+		letter-spacing: 0.08em;
+		color: var(--color-label);
+	}
+	.knot.root {
+		border-color: var(--color-red);
+		box-shadow: 0 0 0.75rem rgb(255 26 26 / 0.35);
+	}
+	/* Le maillon en cause bat comme l'électrocardiogramme : un double battement de halo. */
+	.knot.root.beat {
+		animation: beat 1.4s infinite;
+	}
+	@keyframes beat {
+		0%,
+		40%,
+		100% {
+			box-shadow: 0 0 0.6rem rgb(255 26 26 / 0.3);
+		}
+		8% {
+			box-shadow: 0 0 1.4rem rgb(255 26 26 / 0.85);
+		}
+		16% {
+			box-shadow: 0 0 0.5rem rgb(255 26 26 / 0.3);
+		}
+		24% {
+			box-shadow: 0 0 1.1rem rgb(255 26 26 / 0.7);
+		}
+	}
+	.link {
+		flex: none;
+		position: relative;
+		width: 2rem;
+		height: 2px;
+		background: var(--color-label);
+	}
+	.link::after {
+		content: '';
+		position: absolute;
+		right: -1px;
+		top: -4px;
+		border: 5px solid transparent;
+		border-left-color: var(--color-label);
+		border-right: 0;
+	}
+	.link.hot {
+		background: var(--color-red);
+	}
+	.link.hot::after {
+		border-left-color: var(--color-red);
+	}
+	.fan {
+		flex: none;
+		position: relative;
+		display: grid;
+		gap: 0.35rem;
+		margin: 0;
+		padding: 0 0 0 1rem;
+		list-style: none;
+	}
+	.fan::before {
+		content: '';
+		position: absolute;
+		left: 0;
+		top: 1rem;
+		bottom: 1rem;
+		width: 2px;
+		background: var(--color-red);
+	}
+	.hit {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		min-height: 2.2rem;
+		padding: 0 0.6rem;
+		border: 1px solid var(--color-line);
+		background: #0b0b0d;
+		font-size: 0.75rem;
+		color: var(--color-ink);
+	}
+	.hit::before {
+		content: '';
+		position: absolute;
+		left: calc(-1rem - 1px);
+		top: 50%;
+		width: 1rem;
+		height: 2px;
+		background: var(--color-red);
+	}
+	.hit.down {
+		color: #fff;
+		border-color: rgb(255 26 26 / 0.6);
+	}
+	.hit button {
+		min-height: 1.8rem;
+		padding: 0 0.5rem;
+		border: 1px solid var(--color-line);
+		font-size: 0.66rem;
+		letter-spacing: 0.06em;
+		color: var(--acc);
+	}
+	.hit button:hover {
+		border-color: var(--acc);
+	}
+	.incident-action,
+	.incident-close {
+		min-height: var(--hit);
+		padding: 0 0.9rem;
+		border: 1px solid var(--color-line);
+		font-size: var(--text-micro);
+		letter-spacing: 0.08em;
+		color: var(--color-bright);
+		justify-self: start;
+	}
+	.incident-action:hover,
+	.incident-close:hover {
+		border-color: var(--acc);
+	}
+	.incident-close {
+		position: absolute;
+		top: 0.5rem;
+		right: 0.6rem;
+		color: var(--color-label);
+	}
+
 	/* ZEN : la scène vide dit l'état d'ensemble et garde les services sous la main. */
 	.zen {
 		display: grid;
@@ -745,7 +1123,7 @@
 		width: 100%;
 		height: 100%;
 		min-height: 0;
-		grid-template-rows: auto minmax(0, auto);
+		grid-template-rows: auto minmax(0, 1fr);
 	}
 	.zen-state {
 		display: flex;
@@ -771,8 +1149,12 @@
 	}
 	.zen-services {
 		width: 100%;
-		max-height: 100%;
 		min-height: 0;
+	}
+	/* Étirée sur la scène, la matrice de Services prendrait des cases de 3 rem : elle reste petite ici. */
+	.zen-services :global(.cells) {
+		max-height: calc(var(--rows) * 1.25rem);
+		max-width: calc(var(--cols) * 1.25rem);
 	}
 
 	/* La fiche de survol : angles coupés, liseré à la couleur de l'état. */
@@ -845,6 +1227,7 @@
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
+		.knot.root.beat,
 		.animated .scene-cell.jack .scene-card,
 		.animated .scene-cell.jack::after {
 			animation: none;

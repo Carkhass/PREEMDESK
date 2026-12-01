@@ -1236,7 +1236,9 @@ function build(config, revision, providers, named) {
 					portainer: openAddress(providers.portainer),
 					docker: providers.docker?.href ?? null
 				},
-				dockerManager
+				dockerManager,
+				tunnels: docker?.vpn?.tunnels,
+				hostName: providers.proxmox?.node
 			});
 		};
 	}

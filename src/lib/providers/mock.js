@@ -279,6 +279,17 @@ const DATA = {
 			service('MeTube', 'MT', 'yt-dlp', 'metube', 'outils'),
 			service('Fitness', 'FT', 'pocketbase', 'fit', 'outils'),
 			service('Homepage', 'HP', 'legacy', 'home', 'outils')
+		],
+		// Le conteneur en défaut de la carte Conteneurs, à sa place : la vue en étiquettes en fait son tiroir.
+		incidents: [
+			{
+				root: { name: 'tdarr', kind: 'container', reason: 'redémarre en boucle' },
+				path: [
+					{ name: 'pve-01', kind: 'host' },
+					{ name: 'docker', kind: 'guest' }
+				],
+				touched: []
+			}
 		]
 	},
 	// Démo : une seule machine, rien à choisir.

@@ -1,3 +1,4 @@
+import { impactChain } from './impact.js';
 import { ipOfUrl } from './graph.js';
 import { containerOfUrl } from './places.js';
 
@@ -67,9 +68,13 @@ export function containerOfItem(item, name, containerList, dockerIp) {
  *   hostIp?: string,
  *   quietGuests?: string[],
  *   links?: Record<string, string | null>,
- *   dockerManager?: 'portainer' | 'docker'
+ *   dockerManager?: 'portainer' | 'docker',
+ *   tunnels?: { name: string, clients: string[] }[] | null,
+ *   hostName?: string
  * }} state `items` : la section `services` du YAML, à plat. `links` : l'adresse de chaque gestionnaire.
- * @returns {{ services: any[], managers: Manager[] }}
+ * `tunnels` : les conteneurs qui prêtent leur réseau, et à qui. `incidents` : chaque panne à sa racine, avec ce qui
+ * tombe avec elle (`impactChain`).
+ * @returns {{ services: any[], managers: Manager[], incidents?: import('./impact.js').Incident[] }}
  */
 export function groupByManager({
 	services,
@@ -81,7 +86,9 @@ export function groupByManager({
 	hostIp = '',
 	quietGuests = [],
 	links = {},
-	dockerManager = 'portainer'
+	dockerManager = 'portainer',
+	tunnels = null,
+	hostName = ''
 }) {
 	if (!containers && !guests) return { services, managers: [] };
 	const containerList = containers ?? [];
@@ -96,6 +103,8 @@ export function groupByManager({
 	const onDocker = [];
 	/** @type {string[]} */
 	const elsewhere = [];
+	/** Ce qui porte chaque tuile : son conteneur ou son invité. @type {Map<string, string>} */
+	const carrier = new Map();
 
 	const merged = services.map((service) => {
 		const item = items.find((other) => other.name === service.name);
@@ -110,6 +119,7 @@ export function groupByManager({
 		if (container) {
 			usedContainers.add(container.name);
 			onDocker.push(service.name);
+			carrier.set(service.name, `container:${container.name}`);
 			return container.state === 'failing'
 				? { ...service, state: 'off', meta: container.reason ?? service.meta }
 				: service;
@@ -127,6 +137,7 @@ export function groupByManager({
 		if (guest) {
 			usedGuests.add(guest.id);
 			onProxmox.push(service.name);
+			carrier.set(service.name, `guest:${guest.id}`);
 		} else if (guests && ip && ip === hostIp) onProxmox.push(service.name);
 		else if (containers && ip && ip === dockerIp) onDocker.push(service.name);
 		else elsewhere.push(service.name);
@@ -196,5 +207,55 @@ export function groupByManager({
 		);
 	}
 	if (elsewhere.length) managers.push(manager('other', 'Autres', elsewhere, []));
-	return { services: merged, managers };
+	return { services: merged, managers, incidents: impactChain(impactLinks()) };
+
+	/** Les maillons de `impactChain` : l'hôte, ses invités, les conteneurs et les tuiles, chacun sous ce qui le porte. */
+	function impactLinks() {
+		const lender = new Map(
+			(tunnels ?? []).flatMap(({ name, clients }) => clients.map((client) => [client, name]))
+		);
+		const lends = new Set((tunnels ?? []).filter((t) => t.clients.length).map((t) => t.name));
+		const dockerGuest = dockerIp
+			? guestList.find((guest) => addresses[guest.id] === dockerIp)
+			: undefined;
+		/** @type {import('./impact.js').Link[]} */
+		const chain = [];
+		if (guests) chain.push({ id: 'host', name: hostName || 'Proxmox', kind: 'host' });
+		for (const guest of guestList) {
+			chain.push({
+				id: `guest:${guest.id}`,
+				name: guest.name,
+				kind: 'guest',
+				parent: 'host',
+				// Un arrêt déclaré n'est pas une panne.
+				down: guest.status !== 'running' && !quietGuests.includes(guest.id),
+				reason: guest.status !== 'running' ? 'arrêté' : undefined
+			});
+		}
+		for (const container of containerList) {
+			const via = lender.get(container.name);
+			chain.push({
+				id: `container:${container.name}`,
+				name: container.name,
+				kind: 'container',
+				parent: via ? `container:${via}` : dockerGuest ? `guest:${dockerGuest.id}` : undefined,
+				// Arrêté, il ne tombe que s'il prête son réseau : d'autres en dépendent.
+				down:
+					container.state === 'failing' ||
+					(container.state !== 'running' && lends.has(container.name)),
+				reason: container.reason ?? (container.state !== 'running' ? container.status : undefined)
+			});
+		}
+		for (const service of merged) {
+			chain.push({
+				id: `service:${service.name}`,
+				name: service.name,
+				kind: 'service',
+				parent: carrier.get(service.name),
+				down: service.state === 'off',
+				reason: service.state === 'off' ? service.meta : undefined
+			});
+		}
+		return chain;
+	}
 }
