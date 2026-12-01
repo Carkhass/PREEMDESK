@@ -553,10 +553,14 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   Compose (étiquette `com.docker.compose.depends_on`, même projet) donne au conteneur son parent après le réseau
   prêté (un parent par maillon). Sur un desk en étiquettes, l'onglet ALERTE s'efface (`tabless`, ses effets restent) :
   le tiroir reçoit tous les incidents critiques de la page, les chaînes avec leur VU, les autres (onduleur, disque, box,
-  serveur perdu) en maillon seul, et le test d'alerte des réglages y ouvre un incident fictif. Puis : socles par HÔTE, veille de la scène, téléphone (une carte ouverte
-  s'affiche sous tout le dock : l'ouvrir sous son étiquette), cartes ajoutées d'elles-mêmes pour les sources qu'aucun
-  desk ne montre ; en mode édition, un desk en étiquettes garde sa vue et la bibliothèque ne lui sert à rien (à
-  désactiver).
+  serveur perdu) en maillon seul, et le test d'alerte des réglages y ouvre un incident fictif. Faits aussi : socles par HÔTE
+  (`group: host`, `hostOfCard`, `src/lib/widgets/host.js`) : la machine qui porte la tuile de la source de chaque carte
+  (l'invité ou l'hôte, `hosts` de la carte Services, tiré de la chaîne d'`impactChain`), sinon la source elle-même si
+  c'est une machine (fiche qui fournit `node`), sinon AILLEURS ; TRANSVERSAL pour les cartes sans source unique ;
+  un desk en étiquettes a son bouton d'édition grisé, gardé pour la chaîne des outils (ses cartes se posent sur les autres desks), et pas de
+  bibliothèque ni VIDER / OUBLIER quand on y passe en édition ; ZEN donne à Services des colonnes larges (`airy`) ;
+  TOUT FERMER vide la scène. Puis : veille de la scène, téléphone (une carte ouverte s'affiche sous tout le dock :
+  l'ouvrir sous son étiquette), cartes ajoutées d'elles-mêmes pour les sources qu'aucun desk ne montre.
 - **Mode e-ink** — Pour liseuse ou écran à encre : noir et blanc franc, sans dégradé ni transparence ni animation,
   rafraîchissement lent et complet de la page. À valider sur un vrai écran.
 - **En-tête latéral** — L'en-tête à gauche ou à droite de l'écran (`side: left | right`) : les quatre blocs empilés en

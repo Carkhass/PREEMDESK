@@ -480,7 +480,7 @@ layouts:
     # Un desk en étiquettes : rien à placer. Il montre les cartes de tous les autres desks en étiquettes, rangées en
     # socles à gauche (le dock) ; un clic en ouvre une à droite (la scène). Rien ne défile : quand la place manque,
     # les étiquettes perdent leur chiffre, se serrent, puis le dock s'élargit. group : triage (défaut, ce qui demande
-    # l'attention en tête) ou category (par rubrique) ; pinned : les cartes ouvertes au chargement (◆ sur la carte).
+    # l'attention en tête), category (par rubrique) ou host (par machine) ; pinned : les cartes ouvertes au chargement (◆ sur la carte).
     # - id: vue
     #   name: VUE
     #   labels: { group: triage, pinned: [node] }

@@ -21,6 +21,7 @@
 	 *   searchCount: number | null,
 	 *   onsearch: () => void,
 	 *   onedit?: () => void,
+	 *   editOff?: boolean,
 	 *   editing?: boolean,
 	 *   nav?: import('svelte').Snippet,
 	 *   places?: Partial<Record<'logo' | 'desks' | 'tools' | 'clock', number | null>> | null,
@@ -50,6 +51,7 @@
 		searchCount,
 		onsearch,
 		onedit,
+		editOff = false,
 		editing = false,
 		nav,
 		places = null,
@@ -814,8 +816,12 @@
 					type="button"
 					class="gear edit cw-chain-item"
 					aria-label="Modifier la disposition"
+					title={editOff
+						? 'Une vue en étiquettes ne se modifie pas : elle reprend les cartes des autres desks'
+						: undefined}
 					aria-pressed={editing}
-					disabled={editing}
+					disabled={editing || editOff}
+					class:off={editOff}
 					onclick={onedit}
 				>
 					<svg
@@ -1049,6 +1055,10 @@
 	}
 	.gear:disabled {
 		cursor: default;
+	}
+	/* Grisé plutôt que retiré : la chaîne des outils garde sa largeur et sa place contre les desks. */
+	.gear.off svg {
+		opacity: 0.3;
 	}
 	.actions {
 		flex-wrap: nowrap;

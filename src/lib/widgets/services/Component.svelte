@@ -13,7 +13,7 @@
 	 * @type {{
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
-	 *   options?: { xl?: boolean, sort?: string },
+	 *   options?: { xl?: boolean, sort?: string, airy?: boolean },
 	 *   tabs?: import('svelte').Snippet,
 	 *   searching?: boolean,
 	 *   order?: string[],
@@ -187,7 +187,8 @@
 	});
 
 	/** Largeur minimale d'une ligne, en rem, écart compris : le nom seul, ou le nom et sa mesure. */
-	const CELL_REM = $derived(options.xl ? 15 : 12);
+	// `airy` : la scène vide de la vue en étiquettes, qui a la place de colonnes larges.
+	const CELL_REM = $derived((options.xl ? 15 : 12) + (options.airy ? 6 : 0));
 	const MANAGER_GAP_REM = 1;
 
 	/** @type {HTMLElement | undefined} */
@@ -214,7 +215,9 @@
 	/** Largeur sous laquelle une ligne ne garde que son nom. */
 	const NAME_REM = 8;
 	/** Hauteur d'une ligne et du titre d'un gestionnaire, comme dans le style. */
-	const rowPx = $derived(coarse ? Math.max(2.75 * rem, 44) : (options.xl ? 2.3 : 1.75) * rem);
+	const rowPx = $derived(
+		coarse ? Math.max(2.75 * rem, 44) : (options.xl ? 2.3 : options.airy ? 2.1 : 1.75) * rem
+	);
 	/**
 	 * Le moins de rangées où chaque ligne garde sa mesure ; si la carte n'est pas assez haute pour ça, autant
 	 * de rangées qu'elle en tient, mais jamais au point de couper les noms : la carte défile alors.
@@ -470,7 +473,13 @@
 			{/if}
 		</aside>
 
-		<div class="board" class:xl={options.xl} bind:this={board} style="--rows:{rows}">
+		<div
+			class="board"
+			class:airy={options.airy}
+			class:xl={options.xl}
+			bind:this={board}
+			style="--rows:{rows}"
+		>
 			{#each sections as section (section.id)}
 				<section
 					class="manager"
@@ -678,6 +687,9 @@
 		align-items: flex-start;
 		gap: 1rem;
 		--row: max(1.75rem, 24px);
+	}
+	.board.airy {
+		--row: max(2.1rem, 24px);
 	}
 	.board.xl {
 		--row: max(2.3rem, 24px);

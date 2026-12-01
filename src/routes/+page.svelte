@@ -119,10 +119,15 @@
 	/** Dernières données reçues, par widget. @type {Record<string, any>} */
 	let fresh = $state({});
 	// La page vient de se recharger (durée de la carte Ressources, desk, config) : ses données sont les plus
-	// récentes, et un relevé d'avant, pris avec d'autres réglages, ne doit plus passer devant.
+	// récentes, et un relevé d'avant, pris avec d'autres réglages, ne doit plus passer devant. Sauf pour une
+	// carte que le serveur rend encore en chargement : la carte garderait sinon un instant le vide.
 	$effect.pre(() => {
-		void data;
-		fresh = {};
+		const widgets = data.widgets;
+		fresh = untrack(() =>
+			Object.fromEntries(
+				Object.entries(fresh).filter(([key]) => widgets[key]?.status === 'loading')
+			)
+		);
 	});
 
 	/**
@@ -278,7 +283,6 @@
 				lastContact = Date.now();
 				lost = false;
 				if (revision !== data.configRevision) {
-					fresh = {};
 					await invalidateAll();
 				}
 			} catch {
@@ -689,7 +693,7 @@
 	const screenBar = $derived.by(() => {
 		const item = editing ? parked[current] : null;
 		const layout = draft?.[scope];
-		if (!item?.variants || !layout?.plateau) return null;
+		if (!item?.variants || !layout?.plateau || deskViews[current]?.labels) return null;
 		const { cols, rows } = layout.plateau;
 		/** @type {{ label: string, onclick: () => void, pressed?: boolean }[]} */
 		const actions = [
@@ -2206,6 +2210,7 @@
 							? () => (orderDesk = current)
 							: startEditing
 						: undefined}
+					editOff={!editing && !!deskViews[current]?.labels}
 					editAnywhere={plateauWanted || stacked}
 					low={headerLow}
 					{editing}
@@ -2410,6 +2415,7 @@
 			onmovedesk={moveDesk}
 			onremovedesk={removeDesk}
 			screen={screenBar}
+			borrowed={!!deskViews[current]?.labels}
 			header={plateauOn && !data.kiosk
 				? {
 						side: draft.header?.side ?? 'top',

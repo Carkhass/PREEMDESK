@@ -11,6 +11,7 @@
 	import { WIDGETS } from '#lib/widgets/registry.js';
 	import { summaryOf } from '#lib/widgets/summary.js';
 	import { CARD_CATEGORIES } from '#lib/widgets/types.js';
+	import { SHARED_HOST, UNKNOWN_HOST, hostOfCard } from '#lib/widgets/host.js';
 
 	/**
 	 * La vue en étiquettes d'un desk : à gauche le dock, les cartes de tous les desks en étiquettes rangées en
@@ -102,7 +103,24 @@
 	/** @param {{ summary: { level: string } }} label */
 	const alarm = (label) => label.summary.level === 'warn' || label.summary.level === 'down';
 
+	/** Les machines qui portent chaque tuile, relevées par la carte Services. */
+	const hosts = $derived(propsOf('services')?.data?.hosts ?? {});
+	/** Par hôte : une machine par socle, par ordre alphabétique, puis AILLEURS et TRANSVERSAL. */
+	function hostSocles() {
+		/** @type {Map<string, typeof labels>} */
+		const byHost = new Map();
+		for (const label of labels) {
+			const host = hostOfCard(label.slot, { instances, hosts });
+			byHost.set(host, [...(byHost.get(host) ?? []), label]);
+		}
+		const last = [UNKNOWN_HOST, SHARED_HOST];
+		return [...byHost]
+			.sort(([a], [b]) => last.indexOf(a) - last.indexOf(b) || a.localeCompare(b))
+			.map(([name, items]) => ({ id: `host:${name}`, name, watch: false, items }));
+	}
+
 	const socles = $derived.by(() => {
+		if (grouping === 'host') return hostSocles();
 		const byCategory = CARD_CATEGORIES.map(({ id, label }) => ({
 			id,
 			name: label,
@@ -131,14 +149,47 @@
 		open.map((key) => slots.find((slot) => slot.key === key)).filter((slot) => slot !== undefined)
 	);
 	const servicesSlot = $derived(slots.find((slot) => slot.type === 'services'));
-	const calm = $derived(labels.filter((item) => !alarm(item)).length);
-	const worst = $derived(
-		labels.some((item) => item.summary.level === 'down')
-			? 'down'
-			: labels.some((item) => item.summary.level === 'warn')
-				? 'warn'
-				: 'ok'
-	);
+	/**
+	 * Sous l'état de la scène vide, les cartes en alerte par leur nom, rangées par gravité : critique (`down`),
+	 * puis faible priorité (`warn`) ; ou qu'il n'y a rien. Ce que montre le tiroir d'incident est critique aussi.
+	 */
+	const zenLines = $derived.by(() => {
+		/** Le nom, et entre parenthèses la cause que la carte donne (« 7 bloqués »). @param {string} name @param {string} [cause] */
+		const said = (name, cause) => (cause ? `${name} (${cause})` : name);
+		/** @param {string} level */
+		const namesOf = (level) =>
+			labels
+				.filter((item) => item.summary.level === level)
+				.map((item) =>
+					said(
+						item.twin ? `${item.title} ${item.source}` : item.title,
+						item.summary.short === '—' ? item.summary.text : item.summary.short
+					)
+				);
+		/** @param {string[]} names */
+		const list = (names) =>
+			names.slice(0, 3).join(' · ') + (names.length > 3 ? ` · +${names.length - 3}` : '');
+		const lines = [
+			{
+				level: 'down',
+				label: 'Alerte critique',
+				names: [
+					...new Set([
+						...incidents.map((incident) => said(incident.root.name, incident.root.reason)),
+						...loose.map((alert) => alert.service ?? alert.title),
+						...namesOf('down')
+					])
+				]
+			},
+			{ level: 'warn', label: 'Alerte faible priorité', names: namesOf('warn') }
+		]
+			.filter((line) => line.names.length)
+			.map((line) => ({ ...line, text: list(line.names) }));
+		return lines.length
+			? lines
+			: [{ level: 'ok', label: '', names: [], text: `${labels.length} cartes, rien à signaler` }];
+	});
+	const worst = $derived(zenLines[0].level);
 
 	/* ---------- Ouvrir, fermer, garder ---------- */
 	let jacking = $state('');
@@ -465,7 +516,7 @@
 		<div class="dock-tools">
 			<span class="font-mono text-micro text-label" id="labels-group">SOCLES</span>
 			<div class="seg" role="group" aria-labelledby="labels-group">
-				{#each [['triage', 'TRIAGE'], ['category', 'RUBRIQUE']] as [id, text] (id)}
+				{#each [['triage', 'TRIAGE'], ['category', 'RUBRIQUE'], ['host', 'HÔTE']] as [id, text] (id)}
 					<button
 						type="button"
 						class="font-mono"
@@ -697,21 +748,35 @@
 				</div>
 			{:else}
 				<div class="zen">
-					<p class="zen-state {worst}">
-						<strong
-							>{worst === 'down'
-								? 'EN PANNE'
-								: worst === 'warn'
-									? 'À SURVEILLER'
-									: 'SYSTÈME NOMINAL'}</strong
-						>
-						<span class="font-mono">
-							{two(calm)} / {two(labels.length)} modules au calme · une étiquette s'ouvre ici
-						</span>
-					</p>
+					<div class="zen-state {worst}">
+						<p class="zen-title">
+							SYSTÈME :
+							<strong
+								>{worst === 'down'
+									? 'DÉGRADÉ'
+									: worst === 'warn'
+										? 'FONCTIONNEL'
+										: 'NOMINAL'}</strong
+							>
+						</p>
+						<span class="zen-sep" aria-hidden="true">//</span>
+						<div class="zen-lines">
+							{#each zenLines as line (line.level)}
+								<p class="zen-line {line.level}">
+									{#if line.label}<span>{line.label} :</span>{/if}
+									<strong>{line.text}</strong>
+								</p>
+							{/each}
+						</div>
+					</div>
 					{#if servicesSlot}
 						<div class="scene-cell zen-services">
-							<div class="scene-card">{@render card(servicesSlot)}</div>
+							<div class="scene-card">
+								{@render card({
+									...servicesSlot,
+									options: { ...servicesSlot.options, airy: true }
+								})}
+							</div>
 						</div>
 					{/if}
 				</div>
@@ -1357,11 +1422,16 @@
 	.zen-state {
 		display: flex;
 		align-items: baseline;
-		gap: 1rem;
+		gap: 0.4rem 1.5rem;
 		flex-wrap: wrap;
-		margin: 0;
 	}
-	.zen-state strong {
+	.zen-title {
+		margin: 0;
+		font: 700 1.3rem/1 var(--font-display);
+		letter-spacing: 0.08em;
+		color: var(--color-label);
+	}
+	.zen-title strong {
 		font: 700 2.2rem/1 var(--font-display);
 		letter-spacing: 0.06em;
 		color: var(--color-green);
@@ -1372,9 +1442,31 @@
 	.zen-state.down strong {
 		color: var(--color-red);
 	}
-	.zen-state span {
-		font-size: 0.8rem;
+	.zen-sep {
+		font: 700 1.3rem/1 var(--font-display);
 		color: var(--color-label);
+	}
+	.zen-lines {
+		display: grid;
+		gap: 0.45rem;
+	}
+	/* La ligne parle comme « SYSTÈME : » : même police, même gris ; les noms prennent la couleur de la gravité. */
+	.zen-line {
+		margin: 0;
+		font: 700 1.3rem/1 var(--font-display);
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--color-label);
+	}
+	.zen-line strong {
+		font-weight: inherit;
+		color: var(--color-bright);
+	}
+	.zen-line.warn strong {
+		color: var(--color-warn);
+	}
+	.zen-line.down strong {
+		color: var(--color-red);
 	}
 	.zen-services {
 		width: 100%;

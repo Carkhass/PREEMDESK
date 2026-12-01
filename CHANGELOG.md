@@ -12,6 +12,9 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 - Vue en étiquettes : deux étiquettes du même titre (deux hyperviseurs) disent leur source ; les actions du tiroir
   passent à droite de la chaîne ; TOUT FERMER vide la scène ; les Compteurs ne figurent plus parmi les cartes d'un incident. La carte des sorties
   s'appelle désormais Calendrier.
+- Vue en étiquettes : socles par HÔTE, une machine par socle ; ce desk ne s'édite pas ; dans ZEN, la carte Services prend des colonnes larges et des lignes plus hautes.
+- Vue en étiquettes, scène vide : « SYSTÈME : NOMINAL », FONCTIONNEL (alertes de faible priorité) ou DÉGRADÉ (critique), et dessous les cartes en alerte par leur nom, par gravité (« 26 cartes, rien à signaler » sinon). Le bouton d'édition y est grisé, plus retiré : la chaîne des outils reste soudée aux desks.
+- Une carte que le serveur rend encore en chargement après une écriture du YAML garde ses données : Services ne se vide plus un instant quand on change de socles.
 - Services agrandi : la courbe de latence passe en bande sous le texte des tuiles.
 - Vue en étiquettes : un desk `labels: {}` montre les cartes de tous les autres desks en étiquettes rangées en socles,
   et ouvre celle qu'on clique à côté ; rien ne défile, les étiquettes se resserrent quand la place manque.

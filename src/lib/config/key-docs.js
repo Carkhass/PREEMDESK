@@ -267,7 +267,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.labels':
 		'Vue en étiquettes : le desk ne place aucune carte, il montre toutes celles des autres desks en étiquettes rangées en socles (le dock, à gauche) ; un clic en ouvre une dans la scène, à droite. labels: {} suffit.',
 	'layout.labels.group':
-		'Les socles du dock : triage (défaut ; ce qui demande l’attention en tête, puis par rubrique) ou category (par rubrique de la bibliothèque). Se règle aussi depuis la vue.',
+		'Les socles du dock : triage (défaut ; ce qui demande l’attention en tête, puis par rubrique) category (par rubrique de la bibliothèque) ou host (par machine : celle qui porte la source de chaque carte, puis AILLEURS, puis TRANSVERSAL pour les cartes qui mêlent leurs sources). Se règle aussi depuis la vue.',
 	'layout.labels.pinned':
 		'Les cartes gardées ouvertes au chargement, par leur clé (node, storage@nas). Le ◆ d’une carte ouverte l’ajoute ou la retire.',
 	'layout.mobile':

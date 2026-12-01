@@ -20,8 +20,10 @@
 	 *   onremovedesk: (index: number) => void,
 	 *   motionMs: number,
 	 *   header?: { side: 'top' | 'bottom', onchoose: (side: 'top' | 'bottom') => void } | null,
-	 *   screen?: { label: string, actions: { label: string, onclick: () => void, pressed?: boolean }[] } | null
+	 *   screen?: { label: string, actions: { label: string, onclick: () => void, pressed?: boolean }[] } | null,
+	 *   borrowed?: boolean
 	 * }}
+	 * `borrowed` : un desk en étiquettes, qui prend les cartes des autres desks ; la bibliothèque ne lui sert à rien.
 	 */
 	let {
 		library,
@@ -39,8 +41,13 @@
 		onremovedesk,
 		motionMs,
 		header = null,
-		screen = null
+		screen = null,
+		borrowed = false
 	} = $props();
+	// Passé sur un desk en étiquettes, bibliothèque ouverte : elle se ferme.
+	$effect(() => {
+		if (borrowed) document.getElementById('edit-library')?.hidePopover();
+	});
 
 	/** La recherche dans la bibliothèque : par nom, description ou rubrique. */
 	let query = $state('');
@@ -109,9 +116,11 @@
 	{/if}
 
 	<div class="cw-chain">
-		<button type="button" class="cmd cw-chain-item" popovertarget="edit-library"
-			>BIBLIOTHÈQUE</button
-		>
+		{#if !borrowed}
+			<button type="button" class="cmd cw-chain-item" popovertarget="edit-library"
+				>BIBLIOTHÈQUE</button
+			>
+		{/if}
 	</div>
 
 	<p class="message" role="status">{message}</p>

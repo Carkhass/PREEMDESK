@@ -69,7 +69,7 @@ test('impact : deux pannes sans lien font deux incidents, la plus large d’abor
 
 test('impact : la carte Services sort ses incidents, de l’invité Docker au tunnel et à ses tuiles', async () => {
 	const { groupByManager } = await import('#lib/providers/managers.js');
-	const { incidents } = groupByManager({
+	const { incidents, hosts } = groupByManager({
 		services: [
 			{ name: 'qBittorrent', state: 'off', meta: 'injoignable' },
 			{ name: 'Plex', state: 'up', meta: '' }
@@ -89,6 +89,8 @@ test('impact : la carte Services sort ses incidents, de l’invité Docker au tu
 		dockerIp: '10.0.0.5',
 		hostName: 'pve-01'
 	});
+	// Chaque tuile sous la machine qui la porte, par-delà ses conteneurs : l'invité Docker.
+	assert.deepEqual(hosts, { qBittorrent: 'docker', Plex: 'docker' });
 	assert.equal(incidents?.length, 1);
 	const [incident] = /** @type {any[]} */ (incidents);
 	assert.deepEqual(incident.root, {
@@ -180,4 +182,23 @@ test('alertes : les tuiles tombées avec la racine d’un incident se taisent, l
 		foldIncidents(alerts, [{ root: { name: 'x', kind: 'container' }, path: [], touched: [] }]),
 		alerts
 	);
+});
+
+test('socles par hôte : la machine de chaque carte', async () => {
+	const { hostOfCard, SHARED_HOST, UNKNOWN_HOST } = await import('../src/lib/widgets/host.js');
+	const instances = [
+		{ name: 'proxmox', kind: 'proxmox' },
+		{ name: 'nas', kind: 'unraid' },
+		{ name: 'radarr', kind: 'radarr' },
+		{ name: 'tautulli', kind: 'tautulli' }
+	];
+	const hosts = { Radarr: 'docker' };
+	const host = (/** @type {string} */ dataKey) =>
+		hostOfCard({ type: dataKey.split('@')[0], dataKey }, { instances, hosts });
+	assert.equal(host('node@nas'), 'NAS');
+	assert.equal(host('node'), 'PROXMOX');
+	assert.equal(host('requests@radarr'), 'DOCKER');
+	assert.equal(host('plex-now@tautulli'), UNKNOWN_HOST);
+	assert.equal(host('plex-now@tautulli+jellyfin'), SHARED_HOST);
+	assert.equal(host('links'), SHARED_HOST);
 });
