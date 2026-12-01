@@ -547,8 +547,13 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   `groupByManager`), une panne sans parent tombé est une racine ; la carte Services en sort `incidents`. Tiroir
   d'incident en tête de la scène : la chaîne, la racine qui bat, ce qui tombe avec elle et la carte de chacun (OUVRIR,
   par le champ `cards` de la fiche de la source du même nom), OUVRIR LES CARTES TOUCHÉES, RÉDUIRE, et une pastille
-  ⚠ INCIDENT en tête du dock pour le rouvrir. Reste du lot 2 : les notifications par `impactChain`
-  (« gluetun tombé, 3 services touchés »), SOURDINE dans le tiroir, l'étiquette `com.docker.compose.depends_on`. Puis : socles par HÔTE, veille de la scène, téléphone (une carte ouverte
+  ⚠ INCIDENT en tête du dock pour le rouvrir. Fait aussi : les tuiles tombées avec la racine
+  d'un incident se taisent, la racine parle pour elles dans la carte Alertes et les notifications (« gluetun tombé,
+  3 services touchés », `foldIncidents`, `alerts.js`) ; SOURDINE dans le tiroir, sur cette alerte ; `depends_on` de
+  Compose (étiquette `com.docker.compose.depends_on`, même projet) donne au conteneur son parent après le réseau
+  prêté (un parent par maillon). Sur un desk en étiquettes, l'onglet ALERTE s'efface (`tabless`, ses effets restent) :
+  le tiroir reçoit tous les incidents critiques de la page, les chaînes avec leur VU, les autres (onduleur, disque, box,
+  serveur perdu) en maillon seul, et le test d'alerte des réglages y ouvre un incident fictif. Puis : socles par HÔTE, veille de la scène, téléphone (une carte ouverte
   s'affiche sous tout le dock : l'ouvrir sous son étiquette), cartes ajoutées d'elles-mêmes pour les sources qu'aucun
   desk ne montre ; en mode édition, un desk en étiquettes garde sa vue et la bibliothèque ne lui sert à rien (à
   désactiver).

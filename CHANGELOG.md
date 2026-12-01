@@ -6,7 +6,9 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 ## Non publié
 
 - Vue en étiquettes : le tiroir d'incident montre chaque panne à sa racine (l'hôte, l'invité, le conteneur ou celui qui
-  lui prête son réseau) et ce qui tombe avec elle, chaque carte touchée à un clic.
+  lui prête son réseau) et ce qui tombe avec elle, chaque carte touchée à un clic, et une SOURDINE.
+- Une panne, une alerte : les services tombés avec elle se taisent, la carte Alertes et les notifications disent
+  « gluetun tombé, 3 services touchés ». Le `depends_on` de Docker Compose compte comme lien.
 - Services agrandi : la courbe de latence passe en bande sous le texte des tuiles.
 - Vue en étiquettes : un desk `labels: {}` montre les cartes de tous les autres desks en étiquettes rangées en socles,
   et ouvre celle qu'on clique à côté ; rien ne défile, les étiquettes se resserrent quand la place manque.

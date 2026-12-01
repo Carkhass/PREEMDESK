@@ -2317,6 +2317,11 @@
 										animated={appearance.animations && !appearance.lightMode}
 										active={i === current}
 										onsave={data.edit.enabled ? (labels) => saveLabels(view.id, labels) : undefined}
+										onmute={data.edit.enabled && !editing ? muteAlert : undefined}
+										test={alertTest}
+										critical={incidents}
+										onsee={seeIncidents}
+										{now}
 									/>
 								</div>
 							{:else if visited.includes(i)}
@@ -2345,6 +2350,7 @@
 		zoomed={table !== null}
 		low={headerLow && !data.kiosk}
 		dockTop={editing ? barHeight : 0}
+		tabless={!!deskViews[current]?.labels}
 	/>
 
 	{#if data.edit.enabled}

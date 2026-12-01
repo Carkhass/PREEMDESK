@@ -105,3 +105,79 @@ test('impact : la carte Services sort ses incidents, de l’invité Docker au tu
 		['qbittorrent', 'qBittorrent']
 	);
 });
+
+test('impact : `depends_on` de Compose, un conteneur arrêté dont un autre a besoin emporte les siens', async () => {
+	const { mapContainers } = await import('#lib/providers/portainer.js');
+	const { groupByManager } = await import('#lib/providers/managers.js');
+	const compose = (/** @type {string} */ service, /** @type {string} */ state, depends = '') => ({
+		Names: [`/${service}`],
+		State: state,
+		Labels: {
+			'com.docker.compose.project': 'books',
+			'com.docker.compose.service': service,
+			...(depends ? { 'com.docker.compose.depends_on': depends } : {})
+		}
+	});
+	const { list } = mapContainers([
+		compose('db', 'exited'),
+		compose('app', 'running', 'db:service_started:false,cache:service_started:false'),
+		// Même nom de service, autre projet : pas le même.
+		{
+			...compose('db', 'running'),
+			Names: ['/other-db'],
+			Labels: { 'com.docker.compose.project': 'x', 'com.docker.compose.service': 'db' }
+		}
+	]);
+	assert.deepEqual(list.find((c) => c.name === 'app')?.needs, ['db']);
+	const { incidents } = groupByManager({
+		services: [{ name: 'App', state: 'off', meta: 'injoignable' }],
+		items: [{ name: 'App', container: 'app' }],
+		containers: list
+	});
+	assert.deepEqual(
+		incidents?.map((i) => `${i.root.name}>${i.touched.map((t) => t.name).join(',')}`),
+		['db>app,App']
+	);
+});
+
+test('alertes : les tuiles tombées avec la racine d’un incident se taisent, la racine parle pour elles', async () => {
+	const { foldIncidents } = await import('#lib/providers/alerts.js');
+	const alerts = /** @type {any[]} */ ([
+		{
+			id: 'service:qBittorrent',
+			title: 'qBittorrent ne répond plus',
+			meta: '',
+			severity: 'warning'
+		},
+		{ id: 'service:Prowlarr', title: 'Prowlarr ne répond plus', meta: '', severity: 'critical' },
+		{ id: 'disk:nas', title: 'Stockage nas à 95 %', meta: '', severity: 'warning' }
+	]);
+	const folded = foldIncidents(alerts, [
+		{
+			root: { name: 'gluetun', kind: 'container', reason: 'Exited (1)' },
+			path: [],
+			touched: [
+				{ name: 'qbittorrent', kind: 'container', down: false },
+				{ name: 'qBittorrent', kind: 'service', down: true },
+				{ name: 'Prowlarr', kind: 'service', down: true }
+			]
+		}
+	]);
+	assert.deepEqual(
+		folded.map((a) => [a.id, a.title, a.severity, a.meta]),
+		[
+			['disk:nas', 'Stockage nas à 95 %', 'warning', ''],
+			[
+				'incident:gluetun',
+				'gluetun tombé, 2 services touchés',
+				'critical',
+				'Exited (1) · qBittorrent, Prowlarr'
+			]
+		]
+	);
+	// Rien de tombé avec elle : la liste ne change pas.
+	assert.equal(
+		foldIncidents(alerts, [{ root: { name: 'x', kind: 'container' }, path: [], touched: [] }]),
+		alerts
+	);
+});

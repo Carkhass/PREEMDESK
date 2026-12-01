@@ -155,6 +155,40 @@ export function applyAlertsToServices(services, alerts) {
 }
 
 /**
+ * Une panne, une alerte : les tuiles tombées avec la racine d'un incident (`impactChain`) se taisent, et la
+ * racine parle pour elles, « gluetun tombé, 3 services touchés », à la plus haute de leurs gravités.
+ * @param {Alert[]} alerts
+ * @param {import('./impact.js').Incident[] | undefined} incidents
+ * @returns {Alert[]}
+ */
+export function foldIncidents(alerts, incidents) {
+	let out = alerts;
+	for (const { root, touched } of incidents ?? []) {
+		const services = touched.filter((link) => link.kind === 'service');
+		const ids = new Set(services.map((link) => `service:${link.name}`));
+		const folded = out.filter((alert) => ids.has(alert.id));
+		if (!folded.length) continue;
+		const own =
+			root.kind === 'service' ? out.find((a) => a.id === `service:${root.name}`) : undefined;
+		const severity = [own, ...folded].reduce(
+			(worst, alert) => (alert && RANK[alert.severity] > RANK[worst] ? alert.severity : worst),
+			/** @type {Severity} */ ('info')
+		);
+		/** @type {Alert} */
+		const alert = {
+			...own,
+			id: own?.id ?? `incident:${root.name}`,
+			title: t('alert.incident', { name: root.name, n: services.length }),
+			meta: [root.reason, services.map((link) => link.name).join(', ')].filter(Boolean).join(' · '),
+			severity,
+			flappy: true
+		};
+		out = [...out.filter((a) => !ids.has(a.id) && a !== own), alert];
+	}
+	return out;
+}
+
+/**
  * Évalue les règles d'alerte. Une source tombée crée elle-même une alerte, à sa gravité.
  * Le niveau `info` ne remonte jamais ici : il reste au journal.
  * @param {{
@@ -175,7 +209,8 @@ export function applyAlertsToServices(services, alerts) {
  *   speed?: any,
  *   home?: { data: any, specs: any[] },
  *   router?: any,
- *   down?: { id: string, name: string }[]
+ *   down?: { id: string, name: string }[],
+ *   incidents?: import('./impact.js').Incident[]
  * }} state
  * @param {{ diskPercent?: number, diskCriticalPercent?: number, providers?: Record<string, any> }} [options]
  * @returns {Alert[]}
@@ -199,7 +234,8 @@ export function buildAlerts(
 		speed,
 		home,
 		router,
-		down
+		down,
+		incidents
 	},
 	options = {}
 ) {
@@ -388,7 +424,7 @@ export function buildAlerts(
 		}
 	}
 
-	return alerts.filter((alert) => alert.severity !== 'info');
+	return foldIncidents(alerts, incidents).filter((alert) => alert.severity !== 'info');
 }
 
 /**

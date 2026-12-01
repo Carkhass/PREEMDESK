@@ -120,6 +120,24 @@ export function mapContainers(containers, ignore = []) {
 				return lender !== undefined && (lender === gateway.Id || lender === gateway.name);
 			})
 			.map((container) => container.name);
+	// `depends_on` de Compose : `db:service_started:false,redis:…`, en noms de services du même projet.
+	/** @param {any} container */
+	const needsOf = (container) => {
+		const labels = container.Labels ?? {};
+		const project = labels['com.docker.compose.project'];
+		return String(labels['com.docker.compose.depends_on'] ?? '')
+			.split(',')
+			.map((entry) => entry.split(':')[0].trim())
+			.filter(Boolean)
+			.flatMap((service) => {
+				const found = named.find(
+					(other) =>
+						other.Labels?.['com.docker.compose.project'] === project &&
+						other.Labels?.['com.docker.compose.service'] === service
+				);
+				return found ? [found.name] : [];
+			});
+	};
 	// Tout conteneur qui prête son réseau, quelle que soit son image ; un tunnel VPN même sans client.
 	const gateways = named.filter((container) => isVpn(container) || clientsOf(container).length);
 	const isGateway = new Set(gateways.map((gateway) => gateway.name));
@@ -139,6 +157,7 @@ export function mapContainers(containers, ignore = []) {
 			.filter((container) => !ignore.includes(container.name))
 			.map((container) => {
 				const reason = containerProblem(container);
+				const needs = needsOf(container);
 				return {
 					name: container.name,
 					state: reason ? 'failing' : container.State === 'running' ? 'running' : 'stopped',
@@ -147,7 +166,8 @@ export function mapContainers(containers, ignore = []) {
 					ports: (container.Ports ?? []).flatMap((/** @type {any} */ port) =>
 						port.PublicPort ? [port.PublicPort] : []
 					),
-					gateway: isGateway.has(container.name)
+					gateway: isGateway.has(container.name),
+					...(needs.length ? { needs } : {})
 				};
 			}),
 		// De quoi relever les débits. Reste côté serveur : seule la carte Flux en reçoit le résultat.

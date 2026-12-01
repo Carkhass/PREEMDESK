@@ -45,3 +45,30 @@ export function setMute(mutes, id, until, now) {
 	} else if (until) ids[id] = until;
 	return { ...(all ? { all } : {}), ids };
 }
+
+/** Les durées proposées ; « demain 8 h » se compte à l'heure de ce navigateur. */
+export const MUTE_DURATIONS = /** @type {const} */ ([
+	['30 MIN', 30],
+	['1 H', 60],
+	['4 H', 240],
+	['JUSQU’À DEMAIN 8 H', 'morning']
+]);
+
+/** La fin d'une sourdine choisie. @param {number | 'morning'} choice */
+export function muteUntil(choice) {
+	if (choice !== 'morning') return Date.now() + choice * 60_000;
+	const morning = new Date();
+	morning.setDate(morning.getDate() + 1);
+	morning.setHours(8, 0, 0, 0);
+	return morning.getTime();
+}
+
+/** « 14:30 », ou « mar. 08:00 » un autre jour. @param {number} at */
+export function muteEnd(at) {
+	const day = new Date(at).toDateString() !== new Date().toDateString();
+	return new Date(at).toLocaleTimeString(undefined, {
+		...(day ? { weekday: 'short' } : {}),
+		hour: '2-digit',
+		minute: '2-digit'
+	});
+}

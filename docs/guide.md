@@ -101,7 +101,12 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   ouverte la rouvre au chargement. Scène vide : l'état d'ensemble et la carte Services. Une panne ouvre le tiroir
   d'incident en tête de la scène : ce qui porte la machine en cause (hôte, invité), elle, puis ce qui tombe avec elle,
   chacun avec sa carte à ouvrir ; une panne sous une autre ne fait pas un second incident. RÉDUIRE le range, la
-  pastille ⚠ INCIDENT du dock le rouvre.
+  pastille ⚠ INCIDENT du dock le rouvre, SOURDINE le fait taire, VU arrête les effets de l'alerte.
+  Sur ce desk, l'onglet ALERTE s'efface : le tiroir reçoit aussi les incidents critiques sans chaîne (onduleur,
+  disque, box, Preemdesk qui ne répond plus). Les services qui tombent avec une panne ne font
+  qu'une alerte et une notification, à son nom : « gluetun tombé, 3 services touchés ». Un conteneur qui prête son
+  réseau (`network_mode: service:…`) ou dont un autre a besoin (`depends_on` de Compose) est reconnu sans rien
+  déclarer.
 - **Bibliothèque des cartes.** En mode édition, BIBLIOTHÈQUE range les cartes par rubrique (infra, réseau, médias,
   maison, outils), par ordre alphabétique, avec une ligne de description sous chaque nom. Le champ du haut filtre en
   tapant, par nom, description ou rubrique, sans se soucier des accents. Sous une carte déjà posée ailleurs, un point
@@ -175,7 +180,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   `options: { history: false }` retire le résumé de la carte.
 - **Effets de l'alerte critique** (tracé ECG, bords rouges, gyrophare, son…) : panneau Réglages, sujet Alertes.
   TESTER y déclenche un incident fictif sur le tableau, avec les effets en aperçu ; VU l'arrête. `?alerttest=1` dans
-  l'adresse le lance aussi, par exemple sur un écran mural.
+  l'adresse le lance aussi, par exemple sur un écran mural. Sur un desk en étiquettes, le test ouvre aussi le tiroir
+  d'incident (sur trois vraies tuiles) et fait tomber l'étiquette Services.
 - **Notifications.** Les alertes partent vers Discord, Telegram, ntfy, Gotify ou un webhook, même sans page ouverte ;
   RÉGLAGES › API ET SERVICES envoie un essai (voir [Notifications](#notifications)). Par destination, `remind: 6`
   rappelle toutes les 6 h une alerte qui dure, et `quiet: 23-7` ne laisse passer la nuit que le critique : le reste

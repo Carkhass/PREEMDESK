@@ -1,5 +1,10 @@
 <script>
 	import CardMenu from '#lib/ui/CardMenu.svelte';
+	import {
+		MUTE_DURATIONS as DURATIONS,
+		muteEnd as endOf,
+		muteUntil as untilOf
+	} from '#lib/providers/mute.js';
 	import Panel from '#lib/ui/Panel.svelte';
 	import { combineBars, formatRate, overallAvailability } from '#lib/history/uptime.js';
 	import HistoryDialog from './HistoryDialog.svelte';
@@ -55,31 +60,6 @@
 		if (!active.length) return undefined;
 		return active.some((alert) => !alert.warn) ? 'var(--color-red)' : 'var(--color-warn)';
 	});
-
-	/** Les durées proposées ; « demain 8 h » se compte à l'heure de ce navigateur. */
-	const DURATIONS = /** @type {const} */ ([
-		['30 MIN', 30],
-		['1 H', 60],
-		['4 H', 240],
-		['JUSQU’À DEMAIN 8 H', 'morning']
-	]);
-	/** @param {number | 'morning'} choice */
-	function untilOf(choice) {
-		if (choice !== 'morning') return Date.now() + choice * 60_000;
-		const morning = new Date();
-		morning.setDate(morning.getDate() + 1);
-		morning.setHours(8, 0, 0, 0);
-		return morning.getTime();
-	}
-	/** « 14:30 », ou « mar. 08:00 » un autre jour. @param {number} at */
-	function endOf(at) {
-		const day = new Date(at).toDateString() !== new Date().toDateString();
-		return new Date(at).toLocaleTimeString(undefined, {
-			...(day ? { weekday: 'short' } : {}),
-			hour: '2-digit',
-			minute: '2-digit'
-		});
-	}
 
 	let problem = $state('');
 	/**

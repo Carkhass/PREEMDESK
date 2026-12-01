@@ -8,7 +8,7 @@ import { containerOfUrl } from './places.js';
  *
  * @typedef {{ name: string, state: 'up' | 'off' | 'stopped', meta: string }} Dot
  * @typedef {{ id: string, name: string, href?: string, services: string[], dots: Dot[], up: number, total: number }} Manager
- * @typedef {{ name: string, state: string, reason?: string, status?: string, ports?: number[], gateway?: boolean }} ContainerEntry
+ * @typedef {{ name: string, state: string, reason?: string, status?: string, ports?: number[], gateway?: boolean, needs?: string[] }} ContainerEntry
  * @typedef {{ id: string, name: string, kind?: string, status?: string }} GuestEntry
  */
 
@@ -215,6 +215,8 @@ export function groupByManager({
 			(tunnels ?? []).flatMap(({ name, clients }) => clients.map((client) => [client, name]))
 		);
 		const lends = new Set((tunnels ?? []).filter((t) => t.clients.length).map((t) => t.name));
+		// Ceux dont un autre a besoin (`depends_on` de Compose) : arrêtés, ils emportent les autres.
+		const needed = new Set(containerList.flatMap((c) => c.needs ?? []));
 		const dockerGuest = dockerIp
 			? guestList.find((guest) => addresses[guest.id] === dockerIp)
 			: undefined;
@@ -233,7 +235,8 @@ export function groupByManager({
 			});
 		}
 		for (const container of containerList) {
-			const via = lender.get(container.name);
+			// shortcut: un seul parent par maillon (le réseau prêté, puis le premier `depends_on`), assez pour une chaîne.
+			const via = lender.get(container.name) ?? container.needs?.[0];
 			chain.push({
 				id: `container:${container.name}`,
 				name: container.name,
@@ -242,7 +245,8 @@ export function groupByManager({
 				// Arrêté, il ne tombe que s'il prête son réseau : d'autres en dépendent.
 				down:
 					container.state === 'failing' ||
-					(container.state !== 'running' && lends.has(container.name)),
+					(container.state !== 'running' &&
+						(lends.has(container.name) || needed.has(container.name))),
 				reason: container.reason ?? (container.state !== 'running' ? container.status : undefined)
 			});
 		}

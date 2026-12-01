@@ -22,6 +22,10 @@ export const MESSAGES = {
 		'alert.failing.short': '{n} en échec',
 		'alert.service.down': '{name} ne répond plus',
 		'alert.service.slow': '{name} répond mal',
+		'alert.incident': {
+			one: '{name} tombé, {n} service touché',
+			other: '{name} tombé, {n} services touchés'
+		},
 		'alert.source.down': '{name} injoignable',
 		'alert.source.down.meta': 'la source ne répond plus à Preemdesk',
 		'alert.source.apiToo': 'API injoignable aussi',
@@ -112,6 +116,10 @@ export const MESSAGES = {
 		'alert.failing.short': '{n} failing',
 		'alert.service.down': '{name} is not responding',
 		'alert.service.slow': '{name} is responding poorly',
+		'alert.incident': {
+			one: '{name} down, {n} service affected',
+			other: '{name} down, {n} services affected'
+		},
 		'alert.source.down': '{name} unreachable',
 		'alert.source.down.meta': 'the source no longer answers Preemdesk',
 		'alert.source.apiToo': 'API unreachable too',

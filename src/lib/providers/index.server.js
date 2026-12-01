@@ -1324,7 +1324,8 @@ function build(config, revision, providers, named) {
 				probes,
 				peers,
 				certificates,
-				watched
+				watched,
+				grouped
 			] = await Promise.all([
 				optional(ping),
 				optional(proxmox?.storage),
@@ -1349,7 +1350,9 @@ function build(config, revision, providers, named) {
 				optional(found.uptime),
 				optional(found.remote),
 				optional(found.certificates),
-				watchedApi.length ? apiAlerts() : null
+				watchedApi.length ? apiAlerts() : null,
+				// Les incidents de la carte Services : une panne et ce qui tombe avec elle, une seule alerte.
+				optional(found.services)
 			]);
 			const down = [
 				proxmox && !node && { id: 'proxmox', name: 'Proxmox' },
@@ -1454,7 +1457,8 @@ function build(config, revision, providers, named) {
 							speed,
 							home: home ? { data: home, specs: entitySpecs(configWidgets(config)) } : undefined,
 							router: router && { ...router, name: ROUTER_NAMES[routerKind ?? 'freebox'] },
-							down: /** @type {{ id: string, name: string }[]} */ (down)
+							down: /** @type {{ id: string, name: string }[]} */ (down),
+							incidents: grouped?.incidents
 						},
 						{ ...thresholds, providers }
 					)

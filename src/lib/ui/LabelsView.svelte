@@ -1,6 +1,9 @@
 <script>
 	import { parseDataKey } from '#lib/config/instances.js';
+	import { MUTE_DURATIONS, muteEnd, muteUntil } from '#lib/providers/mute.js';
+	import CardMenu from '#lib/ui/CardMenu.svelte';
 	import { decode } from '#lib/fx/decode.js';
+	import { elapsedLabel } from '#lib/freshness.js';
 	import { glitchCard, glitchSection } from '#lib/fx/glitch.js';
 	import { SOURCES } from '#lib/sources/index.js';
 	import { CARD_SIZES, PLATEAU_CELL_REM } from '#lib/widgets/plateau.js';
@@ -21,10 +24,33 @@
 	 *   card: import('svelte').Snippet<[any]>,
 	 *   animated: boolean,
 	 *   active: boolean,
-	 *   onsave?: (labels: { group?: string, pinned?: string[] }) => Promise<string | null>
+	 *   onsave?: (labels: { group?: string, pinned?: string[] }) => Promise<string | null>,
+	 *   onmute?: (id: string, until: number | null) => Promise<string>,
+	 *   test?: boolean,
+	 *   critical?: { id: string, title: string, meta?: string, href?: string, service?: string, seen?: boolean, since: number, fixed?: boolean }[],
+	 *   onsee?: (ids: string[]) => void,
+	 *   now?: number
+	 * }}
+	 * `critical` : les incidents critiques de la page (ceux de l'onglet ALERTE, absent de ce desk) ; `onsee` les
+	 * dit vus, ce qui arrête les effets de l'alerte.
 	 * }}
 	 */
-	let { slots, group = 'triage', pinned = [], propsOf, card, animated, active, onsave } = $props();
+	let {
+		slots,
+		group = 'triage',
+		pinned = [],
+		propsOf,
+		card,
+		animated,
+		active,
+		onsave,
+		onmute,
+		test = false,
+		critical = [],
+		onsee,
+		now = Date.now()
+	} = $props();
+	const uid = $props.id();
 
 	/** Les cartes ouvertes dans la scène : les gardées au chargement. */
 	let open = $state(/** @type {string[]} */ ([]));
@@ -56,6 +82,12 @@
 				category: WIDGETS[slot.type].meta.category ?? 'tools',
 				summary: summaryOf(slot.type, propsOf(slot.dataKey))
 			}))
+			// Le test d'alerte des réglages : l'étiquette Services (sinon la première) tombe, pour voir.
+			.map((label, i, all) =>
+				test && label.slot === (all.find((l) => l.slot.type === 'services') ?? all[0])?.slot
+					? { ...label, summary: { level: 'down', text: "Test de l'alerte", short: 'TEST' } }
+					: label
+			)
 	);
 	/** @param {{ summary: { level: string } }} label */
 	const alarm = (label) => label.summary.level === 'warn' || label.summary.level === 'down';
@@ -136,15 +168,72 @@
 
 	/* ---------- Le tiroir d'incident ---------- */
 	/** Chaque panne à sa racine, avec ce qui tombe avec elle : la carte Services les calcule (`impactChain`). */
-	const incidents = $derived(
+	const realIncidents = $derived(
 		/** @type {import('#lib/providers/impact.js').Incident[]} */ (
 			propsOf('services')?.data?.incidents ?? []
 		)
 	);
+	/** Le test d'alerte des réglages : un incident fictif, sur de vraies tuiles, pour voir le tiroir. */
+	const TEST_ROOT = 'test';
+	const incidents = $derived.by(() => {
+		if (!test) return realIncidents;
+		const tiles = (propsOf('services')?.data?.services ?? []).slice(0, 3);
+		/** @type {import('#lib/providers/impact.js').Incident} */
+		const fake = {
+			root: {
+				name: TEST_ROOT,
+				kind: 'container',
+				reason: 'incident fictif, lancé depuis les réglages'
+			},
+			path: realIncidents[0]?.path ?? [{ name: 'hôte', kind: 'host' }],
+			touched: tiles.map((/** @type {any} */ tile) => ({
+				name: tile.name,
+				kind: /** @type {const} */ ('service'),
+				down: true
+			}))
+		};
+		return [fake, ...realIncidents];
+	});
+	/**
+	 * L'alerte d'un incident, celle que `foldIncidents` lui donne : sa sourdine vaut pour la racine et tout ce
+	 * qui tombe avec elle. @param {any} incident
+	 */
+	const alertIdOf = (incident) =>
+		incident.root.name === TEST_ROOT
+			? 'test'
+			: `${incident.root.kind === 'service' ? 'service' : 'incident'}:${incident.root.name}`;
+	/** L'incident critique de la page qui répond à une chaîne : son VU se pose sur elle. @param {any} incident */
+	const alertOf = (incident) => critical.find((alert) => alert.id === alertIdOf(incident));
+	/**
+	 * Les incidents critiques sans chaîne (onduleur, disque, box, serveur perdu) : un maillon seul dans le
+	 * tiroir. Le serveur perdu en tête, comme dans l'onglet ALERTE.
+	 */
+	const loose = $derived.by(() => {
+		const chained = new Set(incidents.map(alertIdOf));
+		return critical.filter((alert) => !chained.has(alert.id) && alert.id !== 'test');
+	});
+	/** @param {any} incident @returns {number} La fin de sa sourdine, ou 0. */
+	const mutedOf = (incident) =>
+		propsOf('alerts')?.data?.alerts?.find((/** @type {any} */ a) => a.id === alertIdOf(incident))
+			?.muted ?? 0;
+	let muteProblem = $state('');
+	/** @param {MouseEvent} event @param {string} id @param {number | null} until */
+	async function mute(event, id, until) {
+		if (!onmute) return;
+		const menu = /** @type {HTMLElement} */ (event.currentTarget).closest('[popover]');
+		muteProblem = await onmute(id, until);
+		if (!muteProblem) /** @type {HTMLElement | null} */ (menu)?.hidePopover();
+	}
+
 	/** Le tiroir réduit, jusqu'à ce que les incidents changent. */
 	let reducedFor = $state('');
-	const incidentsKey = $derived(incidents.map((incident) => incident.root.name).join('|'));
-	const drawerOpen = $derived(incidents.length > 0 && reducedFor !== incidentsKey);
+	const incidentsKey = $derived(
+		[...incidents.map((incident) => incident.root.name), ...loose.map((alert) => alert.id)].join(
+			'|'
+		)
+	);
+	const drawerCount = $derived(incidents.length + loose.length);
+	const drawerOpen = $derived(drawerCount > 0 && reducedFor !== incidentsKey);
 	const KINDS = { host: 'HÔTE', guest: 'INVITÉ', container: 'CONTENEUR', service: 'SERVICE' };
 	const compact = (/** @type {string} */ text) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
 	/**
@@ -320,6 +409,46 @@
 	}
 </script>
 
+{#snippet seeButton(/** @type {any} */ alert)}
+	{#if alert && !alert.fixed && onsee}
+		<button
+			type="button"
+			class="incident-action font-mono"
+			disabled={alert.seen}
+			onclick={() => onsee([alert.id])}>{alert.seen ? 'VU ✓' : 'VU'}</button
+		>
+	{/if}
+{/snippet}
+
+<!-- Un incident critique sans chaîne : son titre, depuis quand, ses cartes, son lien, VU. -->
+{#snippet lone(/** @type {any} */ alert)}
+	{@const cards = cardsOf(alert.service ?? alert.id.split(':')[1] ?? '')}
+	<div class="incident">
+		<div class="incident-head">
+			<h2 class="font-mono">{alert.title.toUpperCase()}</h2>
+			<span class="why font-mono">
+				{[alert.meta, `depuis ${elapsedLabel(now - alert.since)}`].filter(Boolean).join(' · ')}
+			</span>
+		</div>
+		<div class="incident-actions">
+			{@render seeButton(alert)}
+			{#each cards as slot (slot.key)}
+				<button type="button" class="incident-action font-mono" onclick={() => openAll([slot])}
+					>{nameOf(slot).title} ▸</button
+				>
+			{/each}
+			{#if alert.href}
+				<a
+					class="incident-action font-mono"
+					href={alert.href}
+					target="_blank"
+					rel="noopener noreferrer">OUVRIR ↗</a
+				>
+			{/if}
+		</div>
+	</div>
+{/snippet}
+
 <div class="labels" class:animated bind:this={view}>
 	<aside class="dock" bind:this={dock} aria-label="Étiquettes" data-fit="">
 		<div class="dock-tools">
@@ -334,10 +463,14 @@
 					>
 				{/each}
 			</div>
-			{#if incidents.length && !drawerOpen}
+			{#if drawerCount && !drawerOpen}
 				<!-- Le tiroir réduit se rouvre d'ici, tant que l'incident dure. -->
 				<button type="button" class="pill font-mono" onclick={() => (reducedFor = '')}>
-					⚠ {incidents.length > 1 ? `${incidents.length} INCIDENTS` : 'INCIDENT'} · {incidents[0].root.name.toUpperCase()}
+					⚠ {drawerCount > 1 ? `${drawerCount} INCIDENTS` : 'INCIDENT'} · {(
+						incidents[0]?.root.name ??
+						loose[0]?.title ??
+						''
+					).toUpperCase()}
 				</button>
 			{/if}
 			{#if message}<span class="message" role="alert">{message}</span>{/if}
@@ -414,9 +547,11 @@
 	<div class="scene" aria-label="Scène">
 		{#if drawerOpen}
 			<section class="incidents" aria-label="Incidents" aria-live="polite">
+				{#each loose.filter((alert) => alert.fixed) as alert (alert.id)}{@render lone(alert)}{/each}
 				{#each incidents as incident (incident.root.name)}
 					{@const touched = touchedOf(incident)}
 					{@const cards = touched.flatMap((item) => item.cards)}
+					{@const muted = mutedOf(incident)}
 					<div class="incident">
 						<div class="incident-head">
 							<h2 class="font-mono">{incident.root.name.toUpperCase()} // EN PANNE</h2>
@@ -459,13 +594,46 @@
 								</ul>
 							{/if}
 						</div>
-						{#if cards.length > 1}
-							<button type="button" class="incident-action font-mono" onclick={() => openAll(cards)}
-								>OUVRIR LES CARTES TOUCHÉES</button
-							>
-						{/if}
+						<div class="incident-actions">
+							{@render seeButton(alertOf(incident))}
+							{#if cards.length > 1}
+								<button
+									type="button"
+									class="incident-action font-mono"
+									onclick={() => openAll(cards)}>OUVRIR LES CARTES TOUCHÉES</button
+								>
+							{/if}
+							{#if onmute && incident.root.name !== TEST_ROOT}
+								<CardMenu
+									id="{uid}-mute-{incident.root.name}"
+									label={muted ? `SOURDINE · ${muteEnd(muted)}` : 'SOURDINE'}
+									title="Ni bandeau ni notification pour cette panne et ce qui tombe avec elle"
+									onopen={() => (muteProblem = '')}
+								>
+									{#each MUTE_DURATIONS as [label, choice] (label)}
+										<button
+											type="button"
+											class="cw-card-action text-left"
+											onclick={(event) => mute(event, alertIdOf(incident), muteUntil(choice))}
+											>{label}</button
+										>
+									{/each}
+									{#if muted}
+										<button
+											type="button"
+											class="cw-card-action text-left"
+											onclick={(event) => mute(event, alertIdOf(incident), null)}>RÉACTIVER</button
+										>
+									{/if}
+									{#if muteProblem}<p class="m-0 font-mono text-micro">{muteProblem}</p>{/if}
+								</CardMenu>
+							{/if}
+						</div>
 					</div>
 				{/each}
+				{#each loose.filter((alert) => !alert.fixed) as alert (alert.id)}{@render lone(
+						alert
+					)}{/each}
 				<button
 					type="button"
 					class="incident-close font-mono"
@@ -1103,6 +1271,12 @@
 		letter-spacing: 0.08em;
 		color: var(--color-bright);
 		justify-self: start;
+	}
+	.incident-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
 	}
 	.incident-action:hover,
 	.incident-close:hover {

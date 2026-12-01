@@ -19,8 +19,10 @@
 	 *   zoomed?: boolean,
 	 *   low?: boolean,
 	 *   dockTop?: number,
-	 *   hushed?: number
+	 *   hushed?: number,
+	 *   tabless?: boolean
 	 * }}
+	 * `tabless` : sans onglet ni liste (un desk en étiquettes les a dans son tiroir) ; les effets restent.
 	 * `hushed` : les incidents en sourdine. Le bandeau s'en va alors sans « rétabli » : rien ne l'est.
 	 */
 	let {
@@ -31,7 +33,8 @@
 		zoomed = false,
 		low = false,
 		dockTop = 0,
-		hushed = 0
+		hushed = 0,
+		tabless = false
 	} = $props();
 
 	const unseen = $derived(incidents.filter((incident) => !incident.seen));
@@ -204,7 +207,7 @@
 		</div>
 
 		<!-- `alert-dock` : l'en-tête mobile lui réserve sa place (voir Header.svelte). -->
-		<div class="tab-wrap alert-dock" class:seen={phase === 'seen'} class:leaving>
+		<div class="tab-wrap alert-dock" class:seen={phase === 'seen'} class:leaving hidden={tabless}>
 			<button
 				class="tab"
 				type="button"
@@ -233,7 +236,7 @@
 			{/if}
 		</p>
 
-		{#if open && phase !== 'back'}
+		{#if open && phase !== 'back' && !tabless}
 			<div class="card" id="alert-card" role="group" aria-label="Incidents critiques">
 				<div class="card-head">
 					<h2>
