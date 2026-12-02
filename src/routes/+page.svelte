@@ -1753,9 +1753,9 @@
 	const postEdits = (edits) => sendEdits(data.configRevision, edits);
 
 	/**
-	 * Les socles et les cartes gardées d'un desk en étiquettes, écrits aussitôt.
+	 * Les socles, les cartes gardées et les onglets retirés d'un desk en étiquettes, écrits aussitôt.
 	 * @param {string} desk
-	 * @param {{ group?: string, pinned?: string[] }} labels
+	 * @param {{ group?: string, pinned?: string[], hide?: string[] }} labels
 	 */
 	async function saveLabels(desk, labels) {
 		const problem = await postEdits({ deskLabels: { desk, ...labels } });
@@ -2317,6 +2317,7 @@
 										slots={view.stack}
 										group={view.labels.group}
 										pinned={view.labels.pinned}
+										hide={view.labels.hide}
 										propsOf={widgetProps}
 										card={labelCard}
 										animated={appearance.animations && !appearance.lightMode}
@@ -2328,7 +2329,6 @@
 										onsee={seeIncidents}
 										{now}
 										instances={data.edit.sources ?? []}
-										artifacts={appearance.glitches ? appearance.artifacts : 0}
 									/>
 								</div>
 							{:else if visited.includes(i)}

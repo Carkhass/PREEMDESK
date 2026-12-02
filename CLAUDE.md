@@ -81,7 +81,7 @@ docs/
 
 ## Contrat d'un widget
 
-- `meta.js` : `type`, `title`, `category` et `description` (sa rubrique et sa ligne dans la bibliothèque), tailles min/par défaut (cases de grille), options et défauts.
+- `meta.js` : `type`, `title`, `category` et `description` (sa rubrique et sa ligne dans la bibliothèque), `family` (sa place dans la vue en étiquettes : `probe`, sonde du dock ; `live`, activité, au dock quand elle a quelque chose en cours ; `view`, onglet de la scène ; `home`, accueil ; `none`, nulle part), tailles min/par défaut (cases de grille), options et défauts.
 - `provider` serveur : `async fetch(options, ctx) → data` ; erreurs → état `offline`
   affiché proprement (jamais de `NaN`, cf. widget Proxmox cassé de Homepage).
 - Le composant reçoit `data`, `status` (`ok|warn|down|loading`) et le thème courant.
@@ -565,6 +565,25 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   étiquette, dans son socle (`openCard`, `inline`) ; une carte pour chaque source qu'aucune carte ne lit
   (`unshownCards`, `toDesks(layouts, instances)` : la première carte de sa fiche, sur cette source ; pas la carte
   générée, vide sans ses champs).
+  Lot 3, fait (maquette « Zen / Épurée », déc. 2026), qui remplace puces, crans, AILLEURS, TRANSVERSAL et TOUT FERMER :
+  trois familles (`family` des `meta.js` ; la carte générée est une sonde avec `options.alert`, une vue sinon). Les
+  sondes au dock, en socles d'une colonne, une ligne chacune avec sa valeur en clair (« 6/7 OK », « 66 % ») et une
+  jauge segmentée quand c'est une part (`ratio`, `tone`, `bars` de `summaryOf`) ; l'activité (lecture, téléchargements,
+  demandes) n'y paraît qu'en cours (`idle`) ; une sonde en alerte est un bandeau pleine largeur, en tête (À SURVEILLER,
+  EN COURS), un incident réunit sous sa racine les sondes qu'il touche ; le reste sous NOMINAL, par machine. Au-dessus
+  de la scène, une ligne d'état (NOMINAL, FONCTIONNEL, DÉGRADÉ, et ce qui cloche), puis les onglets : l'accueil
+  (Services, avec Météo, Notes et Liens à côté, AGRANDIR), une vue par onglet, et ◆ CARTES pour les sondes ouvertes ;
+  Échap les ferme et revient à l'accueil. Socles par HÔTE : la machine avec son genre (`machines` de `groupByManager`,
+  « LXC · DOCKER », « PVE »), sinon la rubrique (« RÉSEAU & ACCÈS », « MAISON & MÉDIAS »). Le dock ne défile pas : il
+  s'élargit (28, 33, 40 %), puis ses bandeaux passent sur deux colonnes, puis perdent leur cause (`STEPS`). Le
+  résumé de Services compte désormais les tuiles et les points des gestionnaires, comme la carte. Faits ensuite :
+  Compteurs hors de la vue (`family: 'none'`, un onglet sans intérêt) ; le menu ONGLETS, au bout de la barre, coche
+  les vues à montrer (`labels.hide`, écrit aussitôt, gardé pour la visite en lecture seule) ; la veille de la scène
+  vide est retirée : elle remplaçait l'accueil par un écran presque vide (contre le marquage d'un OLED, `shift=1` du
+  mode kiosque). La première boîte du dock et la barre d'onglets (ou le tiroir) partent à la même hauteur : le plus haut des
+  deux descend (`--pad-dock`, `--pad-scene`, mesurés par `fit`), sauf si le dock ne tient plus ainsi ; les attaches
+  des socles sur le bus sont des vias (anneau, cœur allumé, bout de piste), orange pour À SURVEILLER ; ROUVRIR l'incident est passé
+  au bout de la barre d'onglets, d'où il ne fait plus grandir la ligne d'état.
 - **Mode e-ink** — Pour liseuse ou écran à encre : noir et blanc franc, sans dégradé ni transparence ni animation,
   rafraîchissement lent et complet de la page. À valider sur un vrai écran.
 - **En-tête latéral** — L'en-tête à gauche ou à droite de l'écran (`side: left | right`) : les quatre blocs empilés en

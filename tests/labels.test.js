@@ -124,11 +124,17 @@ test('étiquettes : le mode édition n’écrit jamais de cartes dans un desk en
 
 test('étiquettes : socles et cartes gardées s’écrivent, sur un desk en étiquettes seulement', () => {
 	const text = applyEdits(YAML, {
-		deskLabels: { desk: 'vue', group: 'category', pinned: ['node', 'storage@nas'] }
+		deskLabels: {
+			desk: 'vue',
+			group: 'category',
+			pinned: ['node', 'storage@nas'],
+			hide: ['releases']
+		}
 	});
 	assert.deepEqual(parse(text).layouts.desks[1].labels, {
 		group: 'category',
-		pinned: ['node', 'storage@nas']
+		pinned: ['node', 'storage@nas'],
+		hide: ['releases']
 	});
 	// Plus rien de gardé : la clé reste, vide, et le desk reste en étiquettes.
 	assert.deepEqual(

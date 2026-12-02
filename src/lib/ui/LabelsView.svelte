@@ -11,28 +11,31 @@
 	import { WIDGETS } from '#lib/widgets/registry.js';
 	import { summaryOf } from '#lib/widgets/summary.js';
 	import { CARD_CATEGORIES } from '#lib/widgets/types.js';
-	import { SHARED_HOST, UNKNOWN_HOST, hostOfCard } from '#lib/widgets/host.js';
+	import { hostOfCard } from '#lib/widgets/host.js';
 
 	/**
-	 * La vue en étiquettes d'un desk : à gauche le dock, les cartes de tous les desks en étiquettes rangées en
-	 * socles, qui ne bouge pas ; à droite la scène, où s'ouvrent les cartes cliquées. Rien ne défile dans le
-	 * dock : quand la place manque, les puces perdent leur chiffre, se serrent, puis le dock s'élargit.
+	 * La vue en étiquettes d'un desk, en trois familles de cartes (`meta.family`). À gauche le dock : les sondes,
+	 * rangées en socles, et l'activité (lecture, demandes) seulement quand il y en a ; une anomalie y est un bandeau,
+	 * le reste se résume en une phrase par socle. À droite la scène : la ligne d'état, le tiroir d'incident, puis les
+	 * vues en onglets (Services, l'accueil, avec météo, notes et liens ; Topologie, Flux…) et l'onglet des cartes
+	 * ouvertes depuis le dock. Rien ne défile dans le dock : quand la place manque, il s'élargit. `hide` : les vues
+	 * qu'on ne veut pas en onglet (menu ONGLETS).
 	 * @type {{
 	 *   slots: import('#lib/widgets/layout.js').Slot[],
 	 *   group?: string,
 	 *   pinned?: string[],
+	 *   hide?: string[],
 	 *   propsOf: (key: string) => any,
 	 *   card: import('svelte').Snippet<[any]>,
 	 *   animated: boolean,
 	 *   active: boolean,
-	 *   onsave?: (labels: { group?: string, pinned?: string[] }) => Promise<string | null>,
+	 *   onsave?: (labels: { group?: string, pinned?: string[], hide?: string[] }) => Promise<string | null>,
 	 *   onmute?: (id: string, until: number | null) => Promise<string>,
 	 *   test?: boolean,
 	 *   critical?: { id: string, title: string, meta?: string, href?: string, service?: string, seen?: boolean, since: number, fixed?: boolean }[],
 	 *   onsee?: (ids: string[]) => void,
 	 *   now?: number,
-	 *   instances?: { name: string, kind: string }[],
-	 *   artifacts?: number
+	 *   instances?: { name: string, kind: string }[]
 	 * }}
 	 * `critical` : les incidents critiques de la page (ceux de l'onglet ALERTE, absent de ce desk) ; `onsee` les
 	 * dit vus, ce qui arrête les effets de l'alerte. `instances` : les sources déclarées, pour nommer celle d'une
@@ -42,6 +45,7 @@
 		slots,
 		group = 'triage',
 		pinned = [],
+		hide = [],
 		propsOf,
 		card,
 		animated,
@@ -52,182 +56,114 @@
 		critical = [],
 		onsee,
 		now = Date.now(),
-		instances = [],
-		artifacts = 0
+		instances = []
 	} = $props();
 	const uid = $props.id();
 
-	/** Les cartes ouvertes dans la scène : les gardées au chargement. */
+	/** Les cartes ouvertes depuis le dock, dans l'onglet CARTES : les gardées au chargement. */
 	let open = $state(/** @type {string[]} */ ([]));
+	/** L'onglet de la scène : `home` (Services et l'accueil), la clé d'une vue, ou `cards`. */
+	let scene = $state('home');
 	let opened = false;
 	$effect(() => {
 		if (opened) return;
 		opened = true;
 		open = pinned.filter((key) => slots.some((slot) => slot.key === key));
+		if (open.length) scene = 'cards';
 	});
 	/** Le choix de socles de cette visite, en attendant que le YAML le garde. */
 	let chosenGroup = $state(/** @type {string | null} */ (null));
 	const grouping = $derived(chosenGroup ?? group);
+	/** Les onglets retirés de cette visite, en attendant que le YAML les garde (ou pour elle seule, en lecture seule). */
+	let chosenHide = $state(/** @type {string[] | null} */ (null));
+	const hiding = $derived(chosenHide ?? hide);
 	let message = $state('');
 
-	/** Le nom d'une étiquette : le titre de la carte, et sa source quand elle en nomme une. */
-	/** @param {any} slot */
+	/**
+	 * Le nom d'une carte : son titre (le sien pour une page ou une carte générée), en capitales pour les barres et
+	 * les onglets, tel quel dans le dock ; et sa source quand elle en nomme une.
+	 * @param {any} slot
+	 */
 	function nameOf(slot) {
-		const title = (WIDGETS[slot.type]?.meta.title ?? slot.type).toUpperCase();
+		const name = slot.options?.title || (WIDGETS[slot.type]?.meta.title ?? slot.type);
 		const { sources } = parseDataKey(slot.dataKey);
 		const source = sources.length
 			? sources.join('+')
 			: (cardSource({ type: slot.type }, instances) ?? '');
-		return { title, source: source.toUpperCase() };
+		return { name, title: name.toUpperCase(), source: source.toUpperCase() };
 	}
+	/** La famille d'une carte : la carte générée n'est une sonde que si une condition peut la mettre en défaut. @param {any} slot */
+	const familyOf = (slot) =>
+		slot.type === 'api' && !slot.options?.alert ? 'view' : WIDGETS[slot.type].meta.family;
+
+	/** Les machines qui portent chaque tuile, et leur genre, relevés par la carte Services. */
+	const hosts = $derived(propsOf('services')?.data?.hosts ?? {});
+	const machines = $derived(propsOf('services')?.data?.machines ?? {});
 
 	const labels = $derived(
 		slots
 			.filter((slot) => WIDGETS[slot.type])
-			.map((slot) => ({
-				slot,
-				...nameOf(slot),
-				category: WIDGETS[slot.type].meta.category ?? 'tools',
-				summary: summaryOf(slot.type, propsOf(slot.dataKey))
-			}))
-			// Deux étiquettes du même titre (deux hyperviseurs) : chacune dit sa source.
+			.map((slot) => {
+				const category = WIDGETS[slot.type].meta.category ?? 'tools';
+				return {
+					slot,
+					...nameOf(slot),
+					family: familyOf(slot),
+					category,
+					host: hostOfCard(slot, { instances, hosts, machines, category }),
+					summary: summaryOf(slot.type, propsOf(slot.dataKey))
+				};
+			})
+			// Deux cartes du même titre (deux hyperviseurs) : chacune dit sa source.
 			.map((label, i, all) => ({
 				...label,
-				twin: !!label.source && all.some((other) => other !== label && other.title === label.title)
+				twin: !!label.source && all.some((other) => other !== label && other.name === label.name)
 			}))
-			// Le test d'alerte des réglages : l'étiquette Services (sinon la première) tombe, pour voir.
+			// Le test d'alerte des réglages : la première sonde tombe, pour voir.
 			.map((label, i, all) =>
-				test && label.slot === (all.find((l) => l.slot.type === 'services') ?? all[0])?.slot
-					? { ...label, summary: { level: 'down', text: "Test de l'alerte", short: 'TEST' } }
+				test && label.slot === all.find((l) => l.family === 'probe')?.slot
+					? {
+							...label,
+							summary: /** @type {import('#lib/widgets/summary.js').Summary} */ ({
+								level: 'down',
+								text: "Test de l'alerte",
+								short: 'TEST'
+							})
+						}
 					: label
 			)
 	);
-	/** @param {{ summary: { level: string } }} label */
+	/** @typedef {(typeof labels)[number]} Label */
+
+	/** L'état qu'affiche le dock : une carte d'activité qui a quelque chose en cours est `live`. @param {Label} label */
+	const levelOf = (label) =>
+		label.family === 'live' && label.summary.level === 'ok' ? 'live' : label.summary.level;
+	/** @param {Label} label */
 	const alarm = (label) => label.summary.level === 'warn' || label.summary.level === 'down';
+	/** Ce qui sort du résumé : une alerte, une panne, une activité. @param {Label} label */
+	const hot = (label) => alarm(label) || levelOf(label) === 'live';
+	/** @type {Record<string, number>} */
+	const RANK = { down: 0, warn: 1, live: 2, ok: 3, loading: 3 };
+	/** @param {Label} a @param {Label} b */
+	const byRank = (a, b) => RANK[levelOf(a)] - RANK[levelOf(b)];
 
-	/** Les machines qui portent chaque tuile, relevées par la carte Services. */
-	const hosts = $derived(propsOf('services')?.data?.hosts ?? {});
-	/** Par hôte : une machine par socle, par ordre alphabétique, puis AILLEURS et TRANSVERSAL. */
-	function hostSocles() {
-		/** @type {Map<string, typeof labels>} */
-		const byHost = new Map();
-		for (const label of labels) {
-			const host = hostOfCard(label.slot, { instances, hosts });
-			byHost.set(host, [...(byHost.get(host) ?? []), label]);
-		}
-		const last = [UNKNOWN_HOST, SHARED_HOST];
-		return [...byHost]
-			.sort(([a], [b]) => last.indexOf(a) - last.indexOf(b) || a.localeCompare(b))
-			.map(([name, items]) => ({ id: `host:${name}`, name, watch: false, items }));
-	}
-
-	const socles = $derived.by(() => {
-		if (grouping === 'host') return hostSocles();
-		const byCategory = CARD_CATEGORIES.map(({ id, label }) => ({
-			id,
-			name: label,
-			watch: false,
-			items: labels.filter(
-				(item) => item.category === id && (grouping !== 'triage' || !alarm(item))
-			)
-		}));
-		const known = new Set(CARD_CATEGORIES.map(({ id }) => id));
-		const others = labels.filter(
-			(item) => !known.has(item.category) && (grouping !== 'triage' || !alarm(item))
-		);
-		if (others.length)
-			byCategory.push({ id: 'other', name: 'AUTRES', watch: false, items: others });
-		const rest = byCategory.filter((socle) => socle.items.length);
-		if (grouping !== 'triage') return rest;
-		const watch = labels
-			.filter(alarm)
-			.sort((a, b) => Number(b.summary.level === 'down') - Number(a.summary.level === 'down'));
-		return [{ id: 'watch', name: 'À SURVEILLER', watch: true, items: watch }, ...rest];
-	});
-
-	const two = (/** @type {number} */ n) => String(n).padStart(2, '0');
-
-	const openSlots = $derived(
-		open.map((key) => slots.find((slot) => slot.key === key)).filter((slot) => slot !== undefined)
+	/** Le dock : les sondes, et l'activité quand il y en a (une source tombée se montre aussi). */
+	const probes = $derived(
+		labels.filter(
+			(label) =>
+				label.family === 'probe' ||
+				(label.family === 'live' && label.summary.level !== 'loading' && !label.summary.idle)
+		)
 	);
-	const servicesSlot = $derived(slots.find((slot) => slot.type === 'services'));
-	/**
-	 * Sous l'état de la scène vide, les cartes en alerte par leur nom, rangées par gravité : critique (`down`),
-	 * puis faible priorité (`warn`) ; ou qu'il n'y a rien. Ce que montre le tiroir d'incident est critique aussi.
-	 */
-	const zenLines = $derived.by(() => {
-		/** Le nom, et entre parenthèses la cause que la carte donne (« 7 bloqués »). @param {string} name @param {string} [cause] */
-		const said = (name, cause) => (cause ? `${name} (${cause})` : name);
-		/** @param {string} level */
-		const namesOf = (level) =>
-			labels
-				.filter((item) => item.summary.level === level)
-				.map((item) =>
-					said(
-						item.twin ? `${item.title} ${item.source}` : item.title,
-						item.summary.short === '—' ? item.summary.text : item.summary.short
-					)
-				);
-		/** @param {string[]} names */
-		const list = (names) =>
-			names.slice(0, 3).join(' · ') + (names.length > 3 ? ` · +${names.length - 3}` : '');
-		const lines = [
-			{
-				level: 'down',
-				label: 'Alerte critique',
-				names: [
-					...new Set([
-						...incidents.map((incident) => said(incident.root.name, incident.root.reason)),
-						...loose.map((alert) => alert.service ?? alert.title),
-						...namesOf('down')
-					])
-				]
-			},
-			{ level: 'warn', label: 'Alerte faible priorité', names: namesOf('warn') }
-		]
-			.filter((line) => line.names.length)
-			.map((line) => ({ ...line, text: list(line.names) }));
-		return lines.length
-			? lines
-			: [{ level: 'ok', label: '', names: [], text: `${labels.length} cartes, rien à signaler` }];
-	});
-	const worst = $derived(zenLines[0].level);
-
-	/* ---------- Ouvrir, fermer, garder ---------- */
-	let jacking = $state('');
-	/** @param {string} key */
-	function toggle(key) {
-		if (open.includes(key)) {
-			open = open.filter((other) => other !== key);
-			return;
-		}
-		open = [...open, key];
-		if (!animated) return;
-		// Se brancher : la carte s'ouvre sous une ligne de balayage, et glitche une fois.
-		jacking = key;
-		setTimeout(() => {
-			glitchCard(document.querySelector(`[data-scene="${CSS.escape(key)}"] section`));
-		}, 60);
-		setTimeout(() => {
-			if (jacking === key) jacking = '';
-		}, 420);
-	}
-
-	/** @param {{ group?: string, pinned?: string[] }} change */
-	async function save(change) {
-		if (!onsave) return;
-		message = (await onsave({ group: grouping, pinned, ...change })) ?? '';
-	}
-	/** @param {string} key */
-	function pin(key) {
-		const next = pinned.includes(key) ? pinned.filter((other) => other !== key) : [...pinned, key];
-		save({ pinned: next });
-	}
-	/** @param {string} next */
-	function regroup(next) {
-		chosenGroup = next;
-		save({ group: next });
-	}
+	/** Les onglets de vues, Services à part : il ouvre l'accueil. */
+	const views = $derived(
+		labels.filter((label) => label.family === 'view' && label.slot.type !== 'services')
+	);
+	/** Les vues en onglet : toutes, sauf celles qu'on a retirées par le menu ONGLETS. */
+	const shownViews = $derived(views.filter((label) => !hiding.includes(label.slot.key)));
+	/** Ce qui accompagne Services dans l'accueil : météo, notes, liens. */
+	const rail = $derived(labels.filter((label) => label.family === 'home'));
+	const servicesLabel = $derived(labels.find((label) => label.slot.type === 'services'));
 
 	/* ---------- Le tiroir d'incident ---------- */
 	/** Chaque panne à sa racine, avec ce qui tombe avec elle : la carte Services les calcule (`impactChain`). */
@@ -316,18 +252,307 @@
 			return !sources.length || sources.includes(source.id);
 		});
 	}
-	/** @param {any[]} list */
-	function openAll(list) {
-		for (const slot of list) if (!open.includes(slot.key)) toggle(slot.key);
-	}
 	/** Ce qu'un incident touche, les pannes d'abord, et les cartes qu'on peut ouvrir. @param {import('#lib/providers/impact.js').Incident} incident */
 	function touchedOf(incident) {
 		return [...incident.touched]
 			.sort((a, b) => Number(b.down) - Number(a.down))
 			.map((item) => ({ ...item, cards: cardsOf(item.name) }));
 	}
+	/** Les cartes touchées par un incident, une fois chacune. @param {import('#lib/providers/impact.js').Incident} incident */
+	const cardsHit = (incident) => [
+		...new Map(touchedOf(incident).flatMap((item) => item.cards.map((s) => [s.key, s]))).values()
+	];
 	/** Le tiroir affiche au plus six maillons touchés, puis « +N ». */
 	const SHOWN_TOUCHED = 6;
+
+	/* ---------- Le dock : bandeaux pour ce qui sort du rang, une phrase pour le reste ---------- */
+	/**
+	 * Une panne, une alerte : dans le dock, la racine d'un incident parle pour les sondes qu'elle fait tomber,
+	 * rangées sous elle au lieu d'avoir chacune leur bandeau.
+	 */
+	const folds = $derived(
+		incidents.map((incident) => {
+			const keys = new Set(cardsHit(incident).map((slot) => slot.key));
+			return { incident, items: probes.filter((label) => keys.has(label.slot.key) && hot(label)) };
+		})
+	);
+	const folded = $derived(new Set(folds.flatMap((fold) => fold.items.map((l) => l.slot.key))));
+
+	/**
+	 * Les socles : par machine (HÔTE, et NOMINAL du TRIAGE), les machines d'abord puis les rubriques ; ou par
+	 * rubrique. Une panne repliée suit le socle de sa première sonde.
+	 * @param {Label[]} items @param {'host' | 'category'} by
+	 */
+	function socleList(items, by) {
+		/** @type {Map<string, { id: string, key: string, name: string, badge: string, machine: boolean, items: Label[], folds: typeof folds }>} */
+		const map = new Map();
+		for (const label of items) {
+			const id = by === 'category' ? label.category : label.host.name;
+			const socle = map.get(id) ?? {
+				id: `${by}:${id}`,
+				key: id,
+				name:
+					by === 'category'
+						? (CARD_CATEGORIES.find((c) => c.id === id)?.label ?? id.toUpperCase())
+						: label.host.name,
+				badge: by === 'category' ? '' : label.host.badge,
+				machine: by === 'host' && label.host.machine,
+				items: [],
+				folds: []
+			};
+			socle.items.push(label);
+			map.set(id, socle);
+		}
+		const order = CARD_CATEGORIES.map((c) => c.id);
+		const list = [...map.values()].sort((a, b) =>
+			by === 'category'
+				? order.indexOf(a.key) - order.indexOf(b.key)
+				: Number(b.machine) - Number(a.machine) || a.name.localeCompare(b.name)
+		);
+		for (const fold of folds) {
+			const first = fold.items[0];
+			list.find((socle) => first && socle.items.includes(first))?.folds.push(fold);
+		}
+		return list;
+	}
+	const watchItems = $derived(probes.filter(hot));
+	const triage = $derived(grouping === 'triage');
+	const socles = $derived(
+		triage
+			? socleList(
+					probes.filter((label) => !hot(label)),
+					'host'
+				)
+			: socleList(probes, grouping === 'category' ? 'category' : 'host')
+	);
+	const watchTitle = $derived.by(() => {
+		const lives = watchItems.some((label) => levelOf(label) === 'live');
+		const alarms = watchItems.some(alarm) || incidents.length > 0;
+		return alarms && lives ? 'À SURVEILLER · EN COURS' : lives ? 'EN COURS' : 'À SURVEILLER';
+	});
+	/**
+	 * Où se trouve une sonde, écrit dans son bandeau : sa machine en TRIAGE, sa source quand le socle est une
+	 * rubrique ou une famille (le socle d'une machine la dit déjà). @param {Label} label @param {string} by
+	 */
+	function whereOf(label, by) {
+		if (by === 'triage')
+			return label.host.machine ? label.host.name : label.source || label.host.name;
+		if (by === 'category') return label.host.machine ? label.host.name : label.source;
+		return label.host.machine ? '' : label.source;
+	}
+	/** La valeur d'une sonde : son chiffre court, CPU et RAM pour un hyperviseur. @param {Label} label */
+	function valueOf(label) {
+		const { bars, short, text, level } = label.summary;
+		if (bars) return bars.map(([key, ratio]) => `${key} ${Math.round(ratio * 100)} %`).join(' · ');
+		if (short && short !== '—') return short;
+		return text || WORDS[level];
+	}
+	/** La cause d'un bandeau : la phrase du résumé, quand elle dit plus que la valeur. @param {Label} label */
+	function whyOf(label) {
+		const text = decoding[label.slot.key] ?? label.summary.text;
+		return text && text !== valueOf(label) ? text : '';
+	}
+	/** La jauge d'un bandeau : la proportion, la plus haute pour un hyperviseur. @param {Label} label */
+	const ratioOf = (label) =>
+		label.summary.bars
+			? Math.max(...label.summary.bars.map(([, ratio]) => ratio))
+			: label.summary.ratio;
+	/** @param {number} ratio @param {string} [tone] */
+	const gaugeTone = (ratio, tone = 'use') =>
+		tone === 'use'
+			? ratio >= 0.95
+				? 'down'
+				: ratio >= 0.85
+					? 'warn'
+					: 'calm'
+			: tone === 'neutral'
+				? 'neutral'
+				: 'calm';
+	/** @param {Label[]} items */
+	function tallyOf(items) {
+		/** @type {[string, string, string][]} */
+		const kinds = [
+			['ok', '●', 'au vert'],
+			['live', '▶', 'en cours'],
+			['warn', '▲', 'en alerte'],
+			['down', '✕', 'en panne']
+		];
+		return kinds
+			.map(([level, glyph, word]) => ({
+				level,
+				glyph,
+				word,
+				count: items.filter((label) => (level === 'ok' ? !hot(label) : levelOf(label) === level))
+					.length
+			}))
+			.filter((part) => part.count);
+	}
+
+	/* ---------- La scène : ligne d'état, onglets ---------- */
+	/**
+	 * Sous l'état, les cartes en alerte par leur nom, rangées par gravité : critique (`down`), puis faible priorité
+	 * (`warn`) ; ou qu'il n'y a rien. Ce que montre le tiroir d'incident est critique aussi.
+	 */
+	const zenLines = $derived.by(() => {
+		/** Le nom, et entre parenthèses la cause que la carte donne (« 7 bloqués »). @param {string} name @param {string} [cause] */
+		const said = (name, cause) => (cause ? `${name} (${cause})` : name);
+		/** @param {string} level */
+		const namesOf = (level) =>
+			labels
+				// Une tuile de Services tombée est déjà un incident ; une sonde repliée, sa racine parle pour elle.
+				.filter(
+					(item) =>
+						item.family !== 'none' &&
+						item.slot.type !== 'services' &&
+						item.summary.level === level &&
+						!folded.has(item.slot.key)
+				)
+				.map((item) =>
+					said(
+						item.twin ? `${item.name} ${item.source}` : item.name,
+						item.summary.short === '—' ? item.summary.text : valueOf(item)
+					)
+				);
+		/** @param {string[]} names */
+		const list = (names) =>
+			names.slice(0, 3).join(' · ') + (names.length > 3 ? ` · +${names.length - 3}` : '');
+		const lines = [
+			{
+				level: 'down',
+				label: 'Alerte critique',
+				names: [
+					...new Set([
+						...incidents.map((incident) =>
+							said(
+								incident.root.name,
+								[
+									incident.root.reason,
+									cardsHit(incident).length && `${cardsHit(incident).length} cartes touchées`
+								]
+									.filter(Boolean)
+									.join(' · ')
+							)
+						),
+						...loose.map((alert) => alert.service ?? alert.title),
+						...namesOf('down')
+					])
+				]
+			},
+			{ level: 'warn', label: 'Alerte faible priorité', names: namesOf('warn') }
+		]
+			.filter((line) => line.names.length)
+			.map((line) => ({ ...line, text: list(line.names) }));
+		return lines.length
+			? lines
+			: [{ level: 'ok', label: '', names: [], text: `${probes.length} sondes, rien à signaler` }];
+	});
+	const worst = $derived(zenLines[0].level);
+	const stateWord = $derived(
+		worst === 'down' ? 'DÉGRADÉ' : worst === 'warn' ? 'FONCTIONNEL' : 'NOMINAL'
+	);
+
+	/**
+	 * Les onglets : Services (l'accueil), puis chaque vue. Pas de chiffre sans raison : celui de Services, une
+	 * vue en défaut, la topologie pendant une panne.
+	 */
+	const tabs = $derived([
+		{
+			id: 'home',
+			label: servicesLabel ? 'SERVICES' : 'ACCUEIL',
+			badge: servicesLabel?.summary.short
+				? { level: servicesLabel.summary.level, text: servicesLabel.summary.short }
+				: null
+		},
+		...shownViews.map((label) => ({
+			id: label.slot.key,
+			label: label.twin ? `${label.title} ${label.source}` : label.title,
+			badge: alarm(label)
+				? { level: label.summary.level, text: valueOf(label).toLowerCase() }
+				: label.slot.type === 'topology' && incidents.length
+					? { level: 'down', text: `${incidents.length} en panne` }
+					: null
+		}))
+	]);
+	const viewSlot = $derived(shownViews.find((label) => label.slot.key === scene)?.slot);
+	// Une vue qui disparaît (desk modifié) : retour à l'accueil.
+	$effect(() => {
+		if (scene !== 'home' && scene !== 'cards' && !viewSlot) scene = 'home';
+	});
+
+	/* ---------- Ouvrir, fermer, garder ---------- */
+	const openSlots = $derived(
+		open.map((key) => slots.find((slot) => slot.key === key)).filter((slot) => slot !== undefined)
+	);
+	let jacking = $state('');
+	/** Une sonde cliquée : sa carte s'ouvre dans l'onglet CARTES ; déjà sous les yeux, elle se ferme. @param {string} key */
+	function toggle(key) {
+		if (open.includes(key) && (scene === 'cards' || !wide)) {
+			close(key);
+			return;
+		}
+		if (wide) scene = 'cards';
+		if (open.includes(key)) return;
+		open = [...open, key];
+		if (!animated) return;
+		// Se brancher : la carte s'ouvre sous une ligne de balayage, et glitche une fois.
+		jacking = key;
+		setTimeout(() => {
+			glitchCard(document.querySelector(`[data-scene="${CSS.escape(key)}"] section`));
+		}, 60);
+		setTimeout(() => {
+			if (jacking === key) jacking = '';
+		}, 420);
+	}
+	/** @param {string} key */
+	function close(key) {
+		open = open.filter((other) => other !== key);
+		if (!open.length && scene === 'cards') scene = 'home';
+	}
+	/** @param {any[]} list */
+	function openAll(list) {
+		for (const slot of list) if (!open.includes(slot.key)) toggle(slot.key);
+		if (wide && list.length) scene = 'cards';
+	}
+	function closeAll() {
+		open = [];
+		scene = 'home';
+	}
+	// Échap ferme les cartes et revient à Services, sauf dans un champ ou un menu ouvert.
+	$effect(() => {
+		if (!active) return;
+		/** @param {KeyboardEvent} event */
+		const onKey = (event) => {
+			if (event.key !== 'Escape' || event.defaultPrevented) return;
+			const target = /** @type {HTMLElement} */ (event.target);
+			if (target.closest?.('input, textarea, select, [contenteditable], [popover], dialog')) return;
+			if (!open.length && scene === 'home') return;
+			closeAll();
+		};
+		addEventListener('keydown', onKey);
+		return () => removeEventListener('keydown', onKey);
+	});
+
+	/** @param {{ group?: string, pinned?: string[], hide?: string[] }} change */
+	async function save(change) {
+		if (!onsave) return;
+		message = (await onsave({ group: grouping, pinned, hide: hiding, ...change })) ?? '';
+	}
+	/** Une vue cochée ou décochée dans le menu ONGLETS. @param {string} key @param {boolean} shown */
+	function showTab(key, shown) {
+		const next = shown ? hiding.filter((other) => other !== key) : [...hiding, key];
+		chosenHide = next;
+		save({ hide: next });
+	}
+	/** @param {string} key */
+	function pin(key) {
+		const next = pinned.includes(key) ? pinned.filter((other) => other !== key) : [...pinned, key];
+		save({ pinned: next });
+	}
+	/** @param {string} next */
+	function regroup(next) {
+		chosenGroup = next;
+		save({ group: next });
+	}
 
 	/* ---------- Le dock tient sur l'écran ---------- */
 	/** @type {HTMLElement | undefined} */
@@ -335,29 +560,53 @@
 	/** @type {HTMLElement | undefined} */
 	let view = $state();
 	/**
-	 * Chaque cran, du plus discret au plus coûteux pour la scène : une étiquette par ligne tant que tout tient,
-	 * puis côte à côte, sans chiffre, serrées, un dock plus large, puis ses socles sur deux colonnes. Posés à la main : la mesure doit voir chaque cran aussitôt.
+	 * Chaque cran, du moins au plus coûteux : un dock plus large, puis ses socles et ses bandeaux sur deux
+	 * colonnes, puis des bandeaux sans leur cause (la fiche de survol et la ligne d'état la gardent).
 	 */
 	const STEPS = [
-		['line', '27%'],
-		['', '27%'],
-		['bare', '27%'],
-		['bare tight', '27%'],
-		['bare tight', '33%'],
-		['bare tight', '40%'],
-		['bare tight two', '40%']
+		['', '28%'],
+		['', '33%'],
+		['', '40%'],
+		['two', '40%'],
+		['two terse', '40%']
 	];
+	/** @type {HTMLElement | undefined} */
+	let toolsBox = $state();
+	/** @type {HTMLElement | undefined} */
+	let stateBox = $state();
+	/**
+	 * Le dock s'élargit par crans jusqu'à tenir. En chemin, la première boîte du dock et la barre d'onglets (ou le
+	 * tiroir) partent à la même hauteur (`--pad-dock`, `--pad-scene`). Côte à côte seulement, et tant que le dock tient
+	 * ainsi : sinon le dock d'abord, rien n'y défile.
+	 */
 	function fit() {
 		if (!dock || !view || !active) return;
-		for (const [level, width] of STEPS) {
-			dock.dataset.fit = level;
-			view.style.setProperty('--dock', width);
-			if (dock.scrollHeight <= dock.clientHeight + 1) break;
+		for (const aligned of [true, false]) {
+			for (const [level, width] of STEPS) {
+				dock.dataset.fit = level;
+				view.style.setProperty('--dock', width);
+				view.style.setProperty('--pad-dock', '0px');
+				view.style.setProperty('--pad-scene', '0px');
+				// La première boîte du dock (bandeau, incident ou socle) et ce qui suit la ligne d'état (onglets ou
+				// tiroir) partent à la même hauteur : le plus haut des deux descend.
+				const first = dock.querySelector('.ban, .inc, .socle');
+				const next = stateBox?.nextElementSibling;
+				if (aligned && wide && first && next) {
+					const gap = first.getBoundingClientRect().top - next.getBoundingClientRect().top;
+					view.style.setProperty(gap > 0 ? '--pad-scene' : '--pad-dock', `${Math.abs(gap)}px`);
+				}
+				if (dock.scrollHeight <= dock.clientHeight + 1) return;
+			}
 		}
 	}
 	$effect(() => {
 		void socles;
+		void watchItems;
+		void folds;
 		void active;
+		// La ligne d'état change de hauteur avec ce qu'elle dit.
+		void zenLines;
+		void wide;
 		fit();
 	});
 	$effect(() => {
@@ -367,7 +616,7 @@
 		return () => observer.disconnect();
 	});
 
-	/* ---------- Une alerte qui naît : un glitch, une fois, et son résumé se décode ---------- */
+	/* ---------- Une alerte qui naît : un glitch, une fois, et sa cause se décode ---------- */
 	let seen = /** @type {Set<string> | null} */ (null);
 	let decoding = $state(/** @type {Record<string, string>} */ ({}));
 	$effect(() => {
@@ -409,9 +658,15 @@
 		hudBox.style.top = `${Math.min(innerHeight - height - 8, Math.max(8, hud.y - height / 2))}px`;
 	});
 	/** @type {Record<string, string>} */
-	const WORDS = { ok: 'EN ORDRE', warn: 'ALERTE', down: 'EN PANNE', loading: 'RELEVÉ EN COURS' };
+	const WORDS = {
+		ok: 'EN ORDRE',
+		live: 'EN COURS',
+		warn: 'ALERTE',
+		down: 'EN PANNE',
+		loading: 'RELEVÉ EN COURS'
+	};
 
-	/* ---------- La scène : une grille qui la remplit, sans trou ni défilement ---------- */
+	/* ---------- L'onglet CARTES : une grille qui le remplit, sans trou ni défilement ---------- */
 	/** @type {HTMLElement | undefined} */
 	let grid = $state();
 	let gridBox = $state({ width: 0, height: 0, rem: 16 });
@@ -427,7 +682,7 @@
 		read();
 		return () => observer.disconnect();
 	});
-	/** Sur un écran étroit, la vue s'empile et défile : les cartes gardent leur taille d'ajout. */
+	/** Sur un écran étroit, la vue s'empile et défile : les cartes s'ouvrent sous leur sonde. */
 	let wide = $state(true);
 	$effect(() => {
 		const query = matchMedia('(min-width: 761px)');
@@ -466,7 +721,7 @@
 		return at ? `grid-column:${at.x + 1} / span ${at.w};grid-row:${at.y + 1}` : '';
 	}
 
-	/** Sous son étiquette, au téléphone : toute la largeur, sa hauteur d'ajout. @param {string} type */
+	/** Sous sa sonde, au téléphone : toute la largeur, sa hauteur d'ajout. @param {string} type */
 	const heightOf = (type) =>
 		`height:${(CARD_SIZES[type]?.def ?? [18, 10])[1] * PLATEAU_CELL_REM}rem`;
 
@@ -475,112 +730,6 @@
 		const [w, h] = CARD_SIZES[type]?.def ?? [18, 10];
 		return `width:min(100%, ${w * PLATEAU_CELL_REM}rem);height:${h * PLATEAU_CELL_REM}rem`;
 	}
-
-	/* ---------- La veille : 45 s sans geste, la scène vide s'endort ---------- */
-	/** Sans geste depuis ce temps, la scène vide passe en veille : moins de lumière fixe sur l'écran. */
-	const SLEEP_MS = 45_000;
-	let asleep = $state(false);
-	let sleepTitle = $state('');
-	const stateWord = $derived(
-		worst === 'down' ? 'DÉGRADÉ' : worst === 'warn' ? 'FONCTIONNEL' : 'NOMINAL'
-	);
-	// Une carte ouverte, un incident, un écran étroit : on n'endort rien.
-	const sleeping = $derived(asleep && !open.length && !drawerOpen && useGrid);
-	$effect(() => {
-		if (!active || !animated) {
-			asleep = false;
-			return;
-		}
-		let last = Date.now();
-		let sleptAt = 0;
-		const wake = () => {
-			last = Date.now();
-			// Le geste qui l'a vue s'endormir ne la réveille pas aussitôt.
-			if (asleep && last - sleptAt > 800) asleep = false;
-		};
-		const events = ['pointermove', 'pointerdown', 'keydown', 'wheel'];
-		for (const type of events) addEventListener(type, wake, { passive: true });
-		const timer = setInterval(() => {
-			if (!asleep && Date.now() - last > SLEEP_MS) {
-				asleep = true;
-				sleptAt = Date.now();
-			}
-		}, 4000);
-		return () => {
-			for (const type of events) removeEventListener(type, wake);
-			clearInterval(timer);
-		};
-	});
-	/** @type {HTMLElement | undefined} */
-	let sleepHead = $state();
-	// Le titre se décode une fois en s'endormant, comme celui de l'en-tête ; ensuite, rien qu'un glitch bref
-	// de loin en loin.
-	$effect(() => {
-		if (!sleeping) return;
-		const stop = decode(`SYSTÈME : ${stateWord}`, 900, (frame) => (sleepTitle = frame));
-		/** @type {ReturnType<typeof setTimeout>} */
-		let timer;
-		const later = () => {
-			timer = setTimeout(
-				() => {
-					if (sleepHead) glitchSection(sleepHead);
-					later();
-				},
-				6000 + Math.random() * 9000
-			);
-		};
-		later();
-		return () => {
-			stop();
-			clearTimeout(timer);
-		};
-	});
-	/* Autour du titre endormi, les mêmes éclats que près du logo de l'en-tête, à son rythme (`artifacts`, 0 à 100). */
-	const BIT_GLYPHS = '!<>-_/[]{}=+*^?#01ABCDEFXYZ';
-	const BIT_COLORS = ['var(--acc)', 'var(--sec)', 'var(--color-pink)', 'var(--color-cyan)'];
-	const BIT_MS = 170;
-	/** @type {{ id: number, x: number, y: number, color: string, text: string, width: number }[]} */
-	let bits = $state([]);
-	$effect(() => {
-		const level = artifacts;
-		const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-		if (!sleeping || reduced || level <= 0) return;
-		let next = 0;
-		/** @type {ReturnType<typeof setTimeout>} */
-		let timer;
-		const burst = () => {
-			const fresh = Array.from({ length: 1 + Math.floor(Math.random() * 3) }, () => {
-				const bar = Math.random() < 0.4;
-				return {
-					id: next++,
-					x: Math.random() * 100,
-					y: Math.random() * 140 - 20,
-					color: BIT_COLORS[Math.floor(Math.random() * BIT_COLORS.length)],
-					text: bar ? '' : BIT_GLYPHS[Math.floor(Math.random() * BIT_GLYPHS.length)],
-					width: bar ? 1 + Math.random() * 3 : 0
-				};
-			});
-			bits = [...bits, ...fresh];
-			// Par l'identifiant : l'état réactif garde des copies, pas ces objets.
-			const gone = new Set(fresh.map((bit) => bit.id));
-			setTimeout(() => (bits = bits.filter((bit) => !gone.has(bit.id))), BIT_MS);
-			timer = setTimeout(burst, pause());
-		};
-		// La même pause que l'en-tête : environ 3 s au niveau 50, plus vite au-dessus.
-		const pause = () => (Math.random() + 0.25) * (6000 * (1 - level / 100) + 300);
-		timer = setTimeout(burst, pause());
-		return () => {
-			clearTimeout(timer);
-			bits = [];
-		};
-	});
-
-	/** L'onde de l'oscilloscope : une sinusoïde dont l'amplitude respire, sur deux largeurs pour boucler. */
-	const WAVE = Array.from(
-		{ length: 121 },
-		(_, i) =>
-			`${i ? 'L' : 'M'}${i * 10},${(30 + Math.sin((i * Math.PI) / 10) * (6 + 10 * Math.abs(Math.sin((i * Math.PI) / 60)))).toFixed(1)}`
-	).join(' ');
 </script>
 
 {#snippet seeButton(/** @type {any} */ alert)}
@@ -594,7 +743,7 @@
 	{/if}
 {/snippet}
 
-<!-- Une carte ouverte : sa barre (nom, GARDER, fermer) et la carte. Au téléphone, sous son étiquette. -->
+<!-- Une carte ouverte : sa barre (nom, GARDER, fermer) et la carte. Au téléphone, sous sa sonde. -->
 {#snippet openCard(/** @type {any} */ slot, /** @type {string} */ style, inline = false)}
 	{@const { title, source } = nameOf(slot)}
 	<div class="scene-cell" class:inline class:jack={jacking === slot.key} {style}>
@@ -609,7 +758,7 @@
 					>{pinned.includes(slot.key) ? '◆ GARDÉE' : '◇ GARDER'}</button
 				>
 			{/if}
-			<button type="button" onclick={() => toggle(slot.key)} aria-label="Fermer {title}">✕</button>
+			<button type="button" onclick={() => close(slot.key)} aria-label="Fermer {title}">✕</button>
 		</div>
 		<div class="scene-card" data-scene={slot.key}>{@render card(slot)}</div>
 	</div>
@@ -620,35 +769,195 @@
 	{@const cards = cardsOf(alert.service ?? alert.id.split(':')[1] ?? '')}
 	<div class="incident">
 		<div class="incident-head">
-			<h2 class="font-mono">{alert.title.toUpperCase()}</h2>
+			<span class="tag font-mono">INCIDENT</span>
+			<h2>{alert.title}</h2>
 			<span class="why font-mono">
 				{[alert.meta, `depuis ${elapsedLabel(now - alert.since)}`].filter(Boolean).join(' · ')}
 			</span>
-		</div>
-		<div class="incident-actions">
-			{@render seeButton(alert)}
-			{#each cards as slot (slot.key)}
-				<button type="button" class="incident-action font-mono" onclick={() => openAll([slot])}
-					>{nameOf(slot).title} ▸</button
-				>
-			{/each}
-			{#if alert.href}
-				<a
-					class="incident-action font-mono"
-					href={alert.href}
-					target="_blank"
-					rel="noopener noreferrer">OUVRIR ↗</a
-				>
-			{/if}
+			<div class="incident-actions">
+				{@render seeButton(alert)}
+				{#each cards as slot (slot.key)}
+					<button type="button" class="incident-action font-mono" onclick={() => openAll([slot])}
+						>{nameOf(slot).title} ↗</button
+					>
+				{/each}
+				{#if alert.href}
+					<a
+						class="incident-action font-mono"
+						href={alert.href}
+						target="_blank"
+						rel="noopener noreferrer">OUVRIR ↗</a
+					>
+				{/if}
+			</div>
 		</div>
 	</div>
 {/snippet}
 
+<!-- Une jauge en segments : verte atténuée au calme, orange dès 85 %, rouge dès 95 % (`tone: use`). -->
+{#snippet gauge(/** @type {number} */ ratio, /** @type {string | undefined} */ tone, segs = 12)}
+	{@const on = Math.round(ratio * segs)}
+	<span class="g {gaugeTone(ratio, tone)}" aria-hidden="true"
+		>{#each { length: segs } as _, i (i)}<i class:on={i < on}></i>{/each}</span
+	>
+{/snippet}
+
+{#snippet led(/** @type {string} */ level)}
+	{#if level === 'live'}
+		<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
+	{:else}
+		<span class="led {level}" aria-hidden="true"></span>
+	{/if}
+{/snippet}
+
+{#snippet tally(/** @type {Label[]} */ items)}
+	{@const parts = tallyOf(items)}
+	<span class="tally font-mono" aria-label={parts.map((p) => `${p.count} ${p.word}`).join(', ')}>
+		{#each parts as part (part.level)}<span class={part.level}>{part.glyph} {part.count}</span
+			>{/each}
+	</span>
+{/snippet}
+
+<!-- Au téléphone, la carte d'une sonde s'ouvre sous elle. -->
+{#snippet under(/** @type {Label} */ label)}
+	{#if !wide && open.includes(label.slot.key)}
+		{@render openCard(label.slot, heightOf(label.slot.type), true)}
+	{/if}
+{/snippet}
+
+<!-- Un bandeau : ce qui sort du rang, sur toute la largeur ; nom, où, jauge et valeur, puis la cause. -->
+{#snippet banner(/** @type {Label} */ label, /** @type {string} */ where)}
+	{@const level = levelOf(label)}
+	{@const ratio = ratioOf(label)}
+	{@const why = whyOf(label)}
+	<button
+		type="button"
+		class="ban {level}"
+		data-label={label.slot.key}
+		aria-expanded={open.includes(label.slot.key)}
+		aria-label="{label.name}{where ? `, ${where}` : ''} : {valueOf(label)}{why ? `, ${why}` : ''}"
+		onclick={() => toggle(label.slot.key)}
+		onpointerenter={(event) => showHud(event, label)}
+		onpointerleave={() => (hud = null)}
+		onfocus={(event) => showHud(event, label)}
+		onblur={() => (hud = null)}
+	>
+		{@render led(level)}
+		<span class="bn"
+			><span class="nm">{label.name}</span>{#if where}<span class="where font-mono">{where}</span
+				>{/if}</span
+		>
+		{#if ratio !== undefined}{@render gauge(ratio, label.summary.tone)}{:else}<span></span>{/if}
+		<span class="v font-mono">{valueOf(label)}</span>
+		{#if why}<span class="why font-mono">{why}</span>{/if}
+	</button>
+	{@render under(label)}
+{/snippet}
+
+<!-- Une sonde au calme : son nom et sa valeur, dans la phrase de son socle ; sa jauge soulignée. -->
+{#snippet frag(/** @type {Label} */ label, twin = false)}
+	{@const { bars, short, ratio, tone, level } = label.summary}
+	<button
+		type="button"
+		class="frag"
+		class:loading={level === 'loading'}
+		data-label={label.slot.key}
+		aria-expanded={open.includes(label.slot.key)}
+		aria-label="{label.name}{twin ? ` ${label.source}` : ''} : {valueOf(label)}"
+		onclick={() => toggle(label.slot.key)}
+		onpointerenter={(event) => showHud(event, label)}
+		onpointerleave={() => (hud = null)}
+		onfocus={(event) => showHud(event, label)}
+		onblur={() => (hud = null)}
+	>
+		<span class="fn"
+			>{label.name}{#if twin}<small class="font-mono">{label.source}</small>{/if}</span
+		>
+		{#if bars}
+			{#each bars as [key, part] (key)}
+				<span class="fv font-mono"
+					>{key}
+					{Math.round(part * 100)} %<span class="ug">{@render gauge(part, 'use')}</span></span
+				>
+			{/each}
+		{:else if short && short !== '—'}
+			<span class="fv font-mono"
+				>{short}{#if ratio !== undefined}<span class="ug">{@render gauge(ratio, tone)}</span
+					>{/if}</span
+			>
+		{/if}
+	</button>
+	{@render under(label)}
+{/snippet}
+
+<!-- Une panne repliée : sa racine, cliquable (elle rouvre le tiroir), et les sondes qu'elle fait tomber. -->
+{#snippet fold(/** @type {(typeof folds)[number]} */ { incident, items })}
+	{@const since = alertOf(incident)?.since}
+	{@const touched = incident.touched.length}
+	<div class="inc">
+		<button
+			type="button"
+			class="inc-h"
+			aria-label="Incident : {incident.root.name}{touched
+				? `, ${touched} touché${touched > 1 ? 's' : ''}`
+				: ''}. Ouvrir le tiroir"
+			onclick={() => (reducedFor = '')}
+		>
+			{@render led('down')}
+			<span class="bn"
+				><span class="nm">{incident.root.name}</span><span class="where font-mono"
+					>INCIDENT{since ? ` · DEPUIS ${elapsedLabel(now - since).toUpperCase()}` : ''}</span
+				></span
+			>
+			<span></span>
+			<span class="v font-mono">{touched ? `${touched} touché${touched > 1 ? 's' : ''}` : ''}</span>
+			{#if incident.root.reason}<span class="why font-mono">{incident.root.reason}</span>{/if}
+		</button>
+		{#if items.length}
+			<div class="frags inc-f">
+				{#each items as label (label.slot.key)}{@render frag(label)}{/each}
+			</div>
+		{/if}
+	</div>
+{/snippet}
+
+<!-- Un socle : une machine ou une famille ; ses replis et ses bandeaux, puis le résumé du reste. -->
+{#snippet socle(/** @type {(typeof socles)[number]} */ s, /** @type {string} */ by, quiet = false)}
+	{@const hotItems = s.items.filter((l) => hot(l) && !folded.has(l.slot.key)).sort(byRank)}
+	{@const calm = s.items.filter((l) => !hot(l))}
+	{@const twins = by !== 'host'}
+	{#if s.items.length === 1 && calm.length === 1 && !s.folds.length}
+		<!-- Une seule sonde au calme : le socle tient sur une ligne. -->
+		<section class="socle one" class:quiet aria-label={s.name}>
+			<span class="host">{s.name}</span>
+			{#if s.badge}<span class="badge font-mono">{s.badge}</span>{:else}<span></span>{/if}
+			<div class="frags">{@render frag(calm[0], twins && calm[0].twin)}</div>
+		</section>
+	{:else}
+		<section class="socle" class:quiet aria-label={s.name}>
+			<div class="so-h">
+				<span class="host">{s.name}</span>
+				{#if s.badge}<span class="badge font-mono">{s.badge}</span>{/if}
+				{@render tally(s.items)}
+			</div>
+			<div class="so-b">
+				{#each s.folds as item (item.incident.root.name)}{@render fold(item)}{/each}
+				{#each hotItems as label (label.slot.key)}{@render banner(label, whereOf(label, by))}{/each}
+				{#if calm.length}
+					<div class="frags">
+						{#each calm as label (label.slot.key)}{@render frag(label, twins && label.twin)}{/each}
+					</div>
+				{/if}
+			</div>
+		</section>
+	{/if}
+{/snippet}
+
 <div class="labels" class:animated bind:this={view}>
-	<aside class="dock" bind:this={dock} aria-label="Étiquettes" data-fit="">
-		<div class="dock-tools">
-			<span class="font-mono text-micro text-label" id="labels-group">SOCLES</span>
-			<div class="seg" role="group" aria-labelledby="labels-group">
+	<aside class="dock" bind:this={dock} aria-label="Sondes" data-fit="">
+		<div class="dock-tools" bind:this={toolsBox}>
+			<span class="font-mono text-micro text-label" id="{uid}-group">SOCLES</span>
+			<div class="seg" role="group" aria-labelledby="{uid}-group">
 				{#each [['triage', 'TRIAGE'], ['category', 'RUBRIQUE'], ['host', 'HÔTE']] as [id, text] (id)}
 					<button
 						type="button"
@@ -658,187 +967,156 @@
 					>
 				{/each}
 			</div>
-			{#if drawerCount && !drawerOpen}
-				<!-- Le tiroir réduit se rouvre d'ici, tant que l'incident dure. -->
-				<button type="button" class="pill font-mono" onclick={() => (reducedFor = '')}>
-					⚠ {drawerCount > 1 ? `${drawerCount} INCIDENTS` : 'INCIDENT'} · {(
-						incidents[0]?.root.name ??
-						loose[0]?.title ??
-						''
-					).toUpperCase()}
-				</button>
-			{/if}
 			{#if message}<span class="message" role="alert">{message}</span>{/if}
-			{#if open.length > 1}
-				<button type="button" class="close-all font-mono" onclick={() => (open = [])}
-					>TOUT FERMER · {open.length}</button
-				>
-			{/if}
 		</div>
-		{#each socles as socle, i (socle.id)}
-			<section class="socle" class:watch={socle.watch} aria-label={socle.name}>
-				<h3 class="socle-head font-mono">
-					<span class="addr" aria-hidden="true">0x{two(i + 1)} //</span>
-					{socle.name}
-					<span class="count" aria-hidden="true">
-						{#if socle.watch}
-							{socle.items.length ? `· ${two(socle.items.length)} À VOIR` : ''}
-						{:else}
-							· {two(socle.items.length)}
-							{socle.items.length > 1 ? 'MODULES' : 'MODULE'}
-						{/if}
-					</span>
-				</h3>
-				{#if !socle.items.length}
-					<p class="quiet font-mono">Rien à signaler.</p>
-				{/if}
-				{#each socle.items.filter(alarm) as label (label.slot.key)}
-					{@const isOpen = open.includes(label.slot.key)}
-					<button
-						type="button"
-						class="row {label.summary.level}"
-						class:open={isOpen}
-						data-label={label.slot.key}
-						aria-expanded={isOpen}
-						onclick={() => toggle(label.slot.key)}
-						onpointerenter={(event) => showHud(event, label)}
-						onpointerleave={() => (hud = null)}
-						onfocus={(event) => showHud(event, label)}
-						onblur={() => (hud = null)}
-					>
-						<span class="dot {label.summary.level}"></span>
-						<span class="name"
-							>{label.title}{#if label.twin}<small class="twin font-mono">{label.source}</small
-								>{/if}</span
-						>
-						<span class="text font-mono"
-							>{decoding[label.slot.key] ?? (label.summary.text || label.source)}</span
-						>
-						<span class="caret font-mono" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
-					</button>
-					{#if !wide && isOpen}{@render openCard(label.slot, heightOf(label.slot.type), true)}{/if}
-				{/each}
-				{#if socle.items.some((item) => !alarm(item))}
-					<div class="chips">
-						{#each socle.items.filter((item) => !alarm(item)) as label (label.slot.key)}
-							{@const isOpen = open.includes(label.slot.key)}
-							<button
-								type="button"
-								class="chip"
-								class:open={isOpen}
-								data-label={label.slot.key}
-								aria-expanded={isOpen}
-								aria-label="{label.title}{label.source ? ` ${label.source}` : ''}, {label.summary
-									.text || WORDS[label.summary.level]}"
-								onclick={() => toggle(label.slot.key)}
-								onpointerenter={(event) => showHud(event, label)}
-								onpointerleave={() => (hud = null)}
-								onfocus={(event) => showHud(event, label)}
-								onblur={() => (hud = null)}
-							>
-								<span class="dot {label.summary.level}"></span>
-								<span class="name"
-									>{label.title}{#if label.twin}<small class="twin font-mono">{label.source}</small
-										>{/if}</span
-								>
-								{#if label.summary.short}<span class="short font-mono">{label.summary.short}</span
-									>{/if}
-							</button>
-							{#if !wide && isOpen}{@render openCard(
-									label.slot,
-									heightOf(label.slot.type),
-									true
-								)}{/if}
+		{#if triage}
+			{#if watchItems.length || folds.length}
+				<section class="sec watch" aria-label={watchTitle}>
+					<h3 class="sec-h">
+						<span>{watchTitle}</span><span class="rule" aria-hidden="true"></span>
+						{@render tally(watchItems)}
+					</h3>
+					<div class="so-b">
+						{#each folds as item (item.incident.root.name)}{@render fold(item)}{/each}
+						{#each watchItems
+							.filter((l) => !folded.has(l.slot.key))
+							.sort(byRank) as label (label.slot.key)}
+							{@render banner(label, whereOf(label, 'triage'))}
 						{/each}
 					</div>
-				{/if}
-			</section>
-		{/each}
+				</section>
+			{/if}
+			{#if socles.length}
+				<section class="sec" aria-label="Nominal">
+					<h3 class="sec-h">
+						<span>NOMINAL</span><span class="rule" aria-hidden="true"></span>
+						{@render tally(socles.flatMap((s) => s.items))}
+					</h3>
+					<div class="flow">
+						{#each socles as s (s.id)}{@render socle(s, 'host', true)}{/each}
+					</div>
+				</section>
+			{/if}
+		{:else}
+			<div class="flow">
+				{#each socles as s (s.id)}{@render socle(
+						s,
+						grouping === 'category' ? 'category' : 'host'
+					)}{/each}
+			</div>
+		{/if}
+		{#if !probes.length}<p class="quiet font-mono">Aucune sonde sur les autres desks.</p>{/if}
 	</aside>
 
 	<div class="scene" aria-label="Scène">
+		<div class="zen-state {worst}" bind:this={stateBox}>
+			<p class="zen-title">SYSTÈME : <strong>{stateWord}</strong></p>
+			<span class="zen-sep" aria-hidden="true">//</span>
+			<div class="zen-lines">
+				{#each zenLines as line (line.level)}
+					<p class="zen-line {line.level}">
+						{#if line.label}<span>{line.label} :</span>{/if}
+						<strong>{line.text}</strong>
+					</p>
+				{/each}
+			</div>
+		</div>
+
 		{#if drawerOpen}
 			<section class="incidents" aria-label="Incidents" aria-live="polite">
 				{#each loose.filter((alert) => alert.fixed) as alert (alert.id)}{@render lone(alert)}{/each}
 				{#each incidents as incident (incident.root.name)}
 					{@const touched = touchedOf(incident)}
-					{@const cards = touched.flatMap((item) => item.cards)}
+					{@const cards = cardsHit(incident)}
 					{@const muted = mutedOf(incident)}
+					{@const since = alertOf(incident)?.since}
 					<div class="incident">
 						<div class="incident-head">
-							<h2 class="font-mono">{incident.root.name.toUpperCase()} // EN PANNE</h2>
+							<span class="tag font-mono">INCIDENT</span>
+							<h2>{incident.root.name}</h2>
 							<span class="why font-mono">
 								{[
 									incident.root.reason,
+									since ? `depuis ${elapsedLabel(now - since)}` : '',
 									touched.length ? `${touched.length} touché${touched.length > 1 ? 's' : ''}` : ''
 								]
 									.filter(Boolean)
 									.join(' · ')}
 							</span>
+							<div class="incident-actions">
+								{@render seeButton(alertOf(incident))}
+								{#if cards.length > 1}
+									<button
+										type="button"
+										class="incident-action primary font-mono"
+										onclick={() => openAll(cards)}>OUVRIR LES CARTES TOUCHÉES</button
+									>
+								{/if}
+								{#if onmute && incident.root.name !== TEST_ROOT}
+									<CardMenu
+										id="{uid}-mute-{incident.root.name}"
+										label={muted ? `SOURDINE · ${muteEnd(muted)}` : 'SOURDINE'}
+										title="Ni bandeau ni notification pour cette panne et ce qui tombe avec elle"
+										onopen={() => (muteProblem = '')}
+									>
+										{#each MUTE_DURATIONS as [label, choice] (label)}
+											<button
+												type="button"
+												class="cw-card-action text-left"
+												onclick={(event) => mute(event, alertIdOf(incident), muteUntil(choice))}
+												>{label}</button
+											>
+										{/each}
+										{#if muted}
+											<button
+												type="button"
+												class="cw-card-action text-left"
+												onclick={(event) => mute(event, alertIdOf(incident), null)}
+												>RÉACTIVER</button
+											>
+										{/if}
+										{#if muteProblem}<p class="m-0 font-mono text-micro">{muteProblem}</p>{/if}
+									</CardMenu>
+								{/if}
+							</div>
 						</div>
 						<div class="chain">
 							{#each incident.path as step, s (s)}
-								<div class="knot font-mono">
-									<span>{step.name}</span><small>{KINDS[step.kind]}</small>
+								<div class="knot">
+									<small class="font-mono">{KINDS[step.kind]}</small><span>{step.name}</span>
 								</div>
 								<span class="link" aria-hidden="true"></span>
 							{/each}
-							<div class="knot root font-mono" class:beat={animated}>
-								<span>{incident.root.name}</span><small>{KINDS[incident.root.kind]}</small>
+							<div class="knot root" class:beat={animated}>
+								<small class="font-mono">EN CAUSE · {KINDS[incident.root.kind]}</small><span
+									>{incident.root.name}</span
+								>
 							</div>
 							{#if touched.length}
 								<span class="link hot" aria-hidden="true"></span>
-								<ul class="fan">
-									{#each touched.slice(0, SHOWN_TOUCHED) as item (item.kind + item.name)}
-										<li class="hit font-mono" class:down={item.down}>
-											<span>{item.name}</span>
-											<small>{KINDS[item.kind]}</small>
-											{#each item.cards as slot (slot.key)}
-												<button type="button" onclick={() => openAll([slot])}
-													>{nameOf(slot).title} ▸</button
+								<div class="knot hits">
+									<div class="hit-g">
+										<small class="font-mono">TOMBÉS AVEC LUI</small>
+										{#each touched.slice(0, SHOWN_TOUCHED) as item (item.kind + item.name)}
+											<span class="hit font-mono" class:down={item.down}
+												>{item.down ? '✕ ' : ''}{item.name}</span
+											>
+										{/each}
+										{#if touched.length > SHOWN_TOUCHED}
+											<span class="hit font-mono">+{touched.length - SHOWN_TOUCHED}</span>
+										{/if}
+									</div>
+									{#if cards.length}
+										<div class="hit-g">
+											<small class="font-mono">CARTES TOUCHÉES</small>
+											{#each cards as slot (slot.key)}
+												<button type="button" class="mini" onclick={() => openAll([slot])}
+													>{nameOf(slot).name} ↗</button
 												>
 											{/each}
-										</li>
-									{/each}
-									{#if touched.length > SHOWN_TOUCHED}
-										<li class="hit more font-mono">+{touched.length - SHOWN_TOUCHED}</li>
+										</div>
 									{/if}
-								</ul>
-							{/if}
-						</div>
-						<div class="incident-actions">
-							{@render seeButton(alertOf(incident))}
-							{#if cards.length > 1}
-								<button
-									type="button"
-									class="incident-action font-mono"
-									onclick={() => openAll(cards)}>OUVRIR LES CARTES TOUCHÉES</button
-								>
-							{/if}
-							{#if onmute && incident.root.name !== TEST_ROOT}
-								<CardMenu
-									id="{uid}-mute-{incident.root.name}"
-									label={muted ? `SOURDINE · ${muteEnd(muted)}` : 'SOURDINE'}
-									title="Ni bandeau ni notification pour cette panne et ce qui tombe avec elle"
-									onopen={() => (muteProblem = '')}
-								>
-									{#each MUTE_DURATIONS as [label, choice] (label)}
-										<button
-											type="button"
-											class="cw-card-action text-left"
-											onclick={(event) => mute(event, alertIdOf(incident), muteUntil(choice))}
-											>{label}</button
-										>
-									{/each}
-									{#if muted}
-										<button
-											type="button"
-											class="cw-card-action text-left"
-											onclick={(event) => mute(event, alertIdOf(incident), null)}>RÉACTIVER</button
-										>
-									{/if}
-									{#if muteProblem}<p class="m-0 font-mono text-micro">{muteProblem}</p>{/if}
-								</CardMenu>
+								</div>
 							{/if}
 						</div>
 					</div>
@@ -853,84 +1131,116 @@
 				>
 			</section>
 		{/if}
-		<div
-			class="scene-grid"
-			class:stacked={!useGrid}
-			bind:this={grid}
-			style={layout
-				? `grid-template-columns:repeat(${layout.columns}, minmax(0, 1fr));grid-template-rows:repeat(${layout.rows}, minmax(0, 1fr))`
-				: undefined}
-		>
-			{#each wide ? openSlots.filter((slot) => !layout || placeOf(slot.key)) : [] as slot (slot.key)}
-				{@render openCard(slot, layout ? cellStyle(slot.key) : sizeOf(slot.type))}
-			{:else}
-				{#if sleeping}
-					<div class="sleep {worst}" role="status">
-						<div class="drift">
-							<div class="sleep-head">
-								<h2 bind:this={sleepHead}>{sleepTitle || `SYSTÈME : ${stateWord}`}</h2>
-								<span class="sleep-bits" aria-hidden="true">
-									{#each bits as bit (bit.id)}
-										<span
-											class="bit font-mono"
-											style="left:{bit.x}%;top:{bit.y}%;color:{bit.color};{bit.width
-												? `width:${bit.width}rem;height:3px;background:${bit.color}`
-												: ''}">{bit.text}</span
-										>
-									{/each}
-								</span>
-							</div>
-							{#each zenLines as line (line.level)}
-								<p class="font-mono">{line.label ? `${line.label} : ` : ''}{line.text}</p>
-							{/each}
-							<svg class="scope" viewBox="0 0 600 60" preserveAspectRatio="none" aria-hidden="true"
-								><path d={WAVE} /></svg
-							>
-						</div>
-					</div>
-				{:else}
-					<div class="zen">
-						<div class="zen-state {worst}">
-							<p class="zen-title">
-								SYSTÈME :
-								<strong
-									>{worst === 'down'
-										? 'DÉGRADÉ'
-										: worst === 'warn'
-											? 'FONCTIONNEL'
-											: 'NOMINAL'}</strong
-								>
-							</p>
-							<span class="zen-sep" aria-hidden="true">//</span>
-							<div class="zen-lines">
-								{#each zenLines as line (line.level)}
-									<p class="zen-line {line.level}">
-										{#if line.label}<span>{line.label} :</span>{/if}
-										<strong>{line.text}</strong>
-									</p>
-								{/each}
-							</div>
-						</div>
-						{#if servicesSlot}
-							<div class="scene-cell zen-services">
-								<div class="scene-card">
-									{@render card({
-										...servicesSlot,
-										options: { ...servicesSlot.options, airy: true }
-									})}
-								</div>
-							</div>
-						{/if}
-					</div>
-				{/if}
+
+		<nav class="tabs" aria-label="Vues">
+			{#each tabs as tab (tab.id)}
+				<button
+					type="button"
+					class="tab"
+					aria-current={scene === tab.id ? 'page' : undefined}
+					onclick={() => (scene = tab.id)}
+					>{tab.label}{#if tab.badge}<span class="bd font-mono {tab.badge.level}"
+							>{tab.badge.text}</span
+						>{/if}</button
+				>
 			{/each}
+			{#if open.length && wide}
+				<span class="tsep" aria-hidden="true"></span>
+				<button
+					type="button"
+					class="tab cardtab"
+					aria-current={scene === 'cards' ? 'page' : undefined}
+					onclick={() => (scene = 'cards')}
+					>◆ CARTES<span class="bd font-mono">{open.length}</span></button
+				>
+				<button
+					type="button"
+					class="tab-x font-mono"
+					onclick={closeAll}
+					aria-label="Fermer toutes les cartes et revenir à Services (Échap)"
+					>✕<small>ÉCHAP</small></button
+				>
+			{/if}
+			<span class="tabs-end">
+				{#if drawerCount && !drawerOpen}
+					<!-- Le tiroir réduit se rouvre d'ici, tant que l'incident dure : pas dans la ligne d'état, qu'il
+					     ferait passer sur deux rangs, et le dock avec elle. -->
+					<button type="button" class="pill font-mono" onclick={() => (reducedFor = '')}>
+						⚠ {drawerCount > 1 ? `${drawerCount} INCIDENTS` : 'INCIDENT'} · ROUVRIR
+					</button>
+				{/if}
+				{#if views.length}
+					<CardMenu id="{uid}-tabs" label="ONGLETS" title="Choisir les vues en onglet">
+						{#snippet trigger()}<span class="tabs-open font-mono">ONGLETS ▾</span>{/snippet}
+						{#each views as label (label.slot.key)}
+							<label class="pick font-mono">
+								<input
+									type="checkbox"
+									checked={!hiding.includes(label.slot.key)}
+									onchange={(event) => showTab(label.slot.key, event.currentTarget.checked)}
+								/>
+								<span>{label.twin ? `${label.title} ${label.source}` : label.title}</span>
+							</label>
+						{/each}
+					</CardMenu>
+				{/if}
+			</span>
+		</nav>
+
+		<div class="content">
+			{#if scene === 'cards'}
+				<div
+					class="scene-grid"
+					class:stacked={!useGrid}
+					bind:this={grid}
+					style={layout
+						? `grid-template-columns:repeat(${layout.columns}, minmax(0, 1fr));grid-template-rows:repeat(${layout.rows}, minmax(0, 1fr))`
+						: undefined}
+				>
+					{#each wide ? openSlots.filter((slot) => !layout || placeOf(slot.key)) : [] as slot (slot.key)}
+						{@render openCard(slot, layout ? cellStyle(slot.key) : sizeOf(slot.type))}
+					{/each}
+				</div>
+			{:else if viewSlot}
+				<div class="scene-cell view-cell" style={wide ? '' : heightOf(viewSlot.type)}>
+					<div class="scene-card">{@render card(viewSlot)}</div>
+				</div>
+			{:else}
+				<div class="home" class:solo={!rail.length || !servicesLabel}>
+					{#if servicesLabel}
+						{@const slot = servicesLabel.slot}
+						<div class="scene-cell" style={wide ? '' : heightOf('services')}>
+							<div class="scene-card">
+								{@render card({ ...slot, options: { ...slot.options, airy: true } })}
+							</div>
+						</div>
+					{/if}
+					{#if rail.length}
+						<div class="rail" style="--n:{rail.length}">
+							{#each rail as label (label.slot.key)}
+								<div class="scene-cell" style={wide ? '' : heightOf(label.slot.type)}>
+									<div class="scene-bar font-mono">
+										<span class="scene-name">{label.title}</span>
+										<button
+											type="button"
+											aria-label="Agrandir {label.name}"
+											onclick={() => toggle(label.slot.key)}>AGRANDIR</button
+										>
+									</div>
+									<div class="scene-card">{@render card(label.slot)}</div>
+								</div>
+							{/each}
+						</div>
+					{/if}
+				</div>
+			{/if}
 		</div>
 	</div>
 
 	{#if hud}
 		{@const { label } = hud}
 		<div
-			class="hud {label.summary.level}"
+			class="hud {levelOf(label)}"
 			role="tooltip"
 			bind:this={hudBox}
 			style="left:{hud.x}px;top:{hud.y}px"
@@ -939,34 +1249,55 @@
 				<span>{label.title}</span><small class="font-mono">{label.source}</small>
 			</div>
 			{#if label.summary.text}<div class="hud-text font-mono">{label.summary.text}</div>{/if}
-			<div class="hud-state font-mono">{WORDS[label.summary.level]}</div>
+			<div class="hud-state font-mono">{WORDS[levelOf(label)]}</div>
 		</div>
 	{/if}
 </div>
 
 <style>
-	/* Le dock à gauche, la scène à droite ; le dock ne défile pas, il se resserre (voir `fit`). */
+	/* Le dock à gauche, la scène à droite ; le dock ne défile pas, il s'élargit (voir `fit`). */
 	.labels {
-		--trace: color-mix(in srgb, var(--acc) 22%, transparent);
-		--pad: color-mix(in srgb, var(--acc) 30%, #000);
+		--off: #ddd8cd;
+		--down-text: #ff5a5a;
+		--calm: color-mix(in srgb, var(--color-green) 48%, #1b1b1b);
+		--neutral: color-mix(in srgb, var(--sec) 62%, #1b1b1b);
 		display: grid;
-		grid-template-columns: minmax(15rem, var(--dock, 27%)) minmax(0, 1fr);
-		gap: 0.75rem;
+		grid-template-columns: minmax(15rem, var(--dock, 28%)) minmax(0, 1fr);
+		gap: 1.25rem;
 		height: 100%;
 		min-height: 0;
 	}
 	.dock {
+		position: relative;
 		min-height: 0;
 		overflow-y: auto;
 		display: grid;
-		gap: 0.5rem;
+		gap: 0.75rem;
 		align-content: start;
+		padding-left: 0.875rem;
 	}
+	/* Le bus le long du dock, d'où partent les socles. */
+	.dock::before {
+		content: '';
+		position: absolute;
+		left: 4px;
+		top: 3.5rem;
+		bottom: 0.5rem;
+		width: 1px;
+		background: linear-gradient(
+			to bottom,
+			color-mix(in srgb, var(--acc) 45%, transparent),
+			color-mix(in srgb, var(--acc) 8%, transparent)
+		);
+	}
+	/* `--pad-dock` / `--pad-scene` (voir `fit`) : la première boîte du dock et les onglets partent à la même hauteur. */
 	.dock-tools {
 		display: flex;
 		align-items: center;
+		align-content: start;
 		gap: 0.6rem;
 		flex-wrap: wrap;
+		margin-bottom: var(--pad-dock, 0px);
 	}
 	.seg {
 		display: inline-flex;
@@ -992,19 +1323,478 @@
 		color: var(--color-warn);
 		font-size: 0.8rem;
 	}
-	/* Au bout de la barre, contre la scène qu'il vide ; les cartes gardées se rouvriront au chargement. */
-	.close-all {
+	.quiet {
+		margin: 0;
+		font-size: 0.75rem;
+		color: var(--color-label);
+	}
+
+	/* Une section du TRIAGE : son titre, un filet, son décompte. */
+	.sec {
+		display: grid;
+		gap: 0.5rem;
+	}
+	.sec-h {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 0.625rem;
+		margin: 0;
+		font: 700 0.875rem/1 var(--font-display);
+		letter-spacing: 0.14em;
+		color: var(--color-label);
+	}
+	.sec.watch .sec-h > span:first-child {
+		color: #fff;
+	}
+	/* L'attache de chaque socle sur le bus : un via (anneau et cœur allumé) et un bout de piste jusqu'au socle. */
+	.sec-h::before,
+	.so-h::before,
+	.socle.one::before {
+		--pad: var(--acc);
+		content: '';
+		position: absolute;
+		left: -14px;
+		top: 50%;
+		width: 14px;
+		height: 10px;
+		translate: 0 -50%;
+		background:
+			radial-gradient(circle at 4.5px 50%, var(--pad) 0 1.5px, transparent 2px),
+			radial-gradient(circle at 4.5px 50%, #000 0 2.6px, var(--pad) 3px 3.9px, transparent 4.4px),
+			linear-gradient(color-mix(in srgb, var(--pad) 70%, transparent) 0 0) 9px 50% / 5px 1px
+				no-repeat;
+		filter: drop-shadow(0 0 3px color-mix(in srgb, var(--pad) 70%, transparent));
+	}
+	.sec.watch .sec-h::before {
+		--pad: var(--color-warn);
+	}
+	.rule {
+		flex: 1;
+		height: 1px;
+		background: var(--color-line);
+	}
+	.flow {
+		display: block;
+	}
+
+	.led {
+		flex: none;
+		width: 8px;
+		height: 8px;
+		background: var(--color-green);
+		opacity: 0.32;
+		clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+	}
+	.led.warn {
+		background: var(--color-warn);
+		opacity: 1;
+	}
+	.led.down {
+		background: var(--color-red);
+		opacity: 1;
+	}
+	.animated .led.down {
+		animation: blink 1.4s steps(1) infinite;
+	}
+	.eq {
+		display: flex;
+		align-items: flex-end;
+		gap: 2px;
+		width: 10px;
+		height: 12px;
+	}
+	.eq i {
+		flex: 1;
+		height: 60%;
+		background: var(--sec);
+	}
+	.animated .eq i {
+		animation: eq 0.9s steps(4) infinite alternate;
+	}
+	.animated .eq i:nth-child(2) {
+		animation-delay: -0.3s;
+	}
+	.animated .eq i:nth-child(3) {
+		animation-delay: -0.6s;
+	}
+	@keyframes blink {
+		0%,
+		70% {
+			opacity: 1;
+		}
+		80% {
+			opacity: 0.25;
+		}
+	}
+	@keyframes eq {
+		from {
+			height: 25%;
+		}
+		to {
+			height: 100%;
+		}
+	}
+
+	.tally {
 		margin-left: auto;
-		min-height: var(--hit);
-		padding: 0 0.75rem;
-		border: 1px solid var(--color-line);
-		font-size: var(--text-micro);
+		display: flex;
+		gap: 0.625rem;
+		font-size: 0.75rem;
+		font-weight: 500;
+		letter-spacing: 0;
+		white-space: nowrap;
+	}
+	.tally .ok {
+		color: color-mix(in srgb, var(--color-green) 70%, #666);
+	}
+	.tally .live {
+		color: var(--sec);
+	}
+	.tally .warn {
+		color: var(--color-warn);
+	}
+	.tally .down {
+		color: var(--down-text);
+	}
+	.badge {
+		padding: 0.25rem 0.375rem;
+		font-size: 0.66rem;
+		line-height: 1;
+		letter-spacing: 0.08em;
+		color: var(--color-label);
+		box-shadow: inset 0 0 0 1px var(--color-line);
+		white-space: nowrap;
+	}
+	.host {
+		font: 700 1.06rem/1 var(--font-display);
+		letter-spacing: 0.07em;
+		color: #fff;
+		white-space: nowrap;
+	}
+
+	/* Un socle : une machine ou une famille, coin coupé, liseré d'accent en haut. */
+	.socle {
+		position: relative;
+		display: block;
+		margin: 0 0 0.625rem;
+		break-inside: avoid;
+		background: rgb(9 9 11 / 0.86);
+		clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+		box-shadow:
+			inset 0 1px 0 color-mix(in srgb, var(--acc) 50%, transparent),
+			inset 0 0 0 1px var(--color-line-soft);
+	}
+	.flow > .socle:last-child {
+		margin-bottom: 0;
+	}
+	.so-h {
+		position: relative;
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		padding: 0.625rem 0.75rem 0;
+	}
+	.so-b {
+		display: grid;
+		padding: 0 0.125rem 0.125rem;
+	}
+	/* Les bandeaux du TRIAGE gardent un fond : un fond d'écran chargé ne passe pas sous leur texte. */
+	.sec > .so-b {
+		padding: 0;
+		background: rgb(9 9 11 / 0.86);
+	}
+	.socle.one {
+		display: grid;
+		grid-template-columns: auto auto minmax(0, 1fr);
+		align-items: center;
+		column-gap: 0.625rem;
+		padding: 0 0.375rem 0 0.75rem;
+	}
+	/* NOMINAL, en TRIAGE : plus discret encore. */
+	.socle.quiet {
+		clip-path: none;
+		background: rgb(9 9 11 / 0.66);
+		box-shadow: inset 0 0 0 1px var(--color-line-soft);
+	}
+	.socle.quiet .host {
+		font-size: 0.94rem;
+		color: var(--color-bright);
+	}
+	.dock:global([data-fit~='two']) .flow {
+		column-count: 2;
+		column-gap: 0.625rem;
+	}
+	.dock:global([data-fit~='two']) .sec > .so-b {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		column-gap: 3px;
+	}
+	.dock:global([data-fit~='terse']) .ban .why {
+		display: none;
+	}
+	/* Une demi-colonne est trop étroite pour un socle sur une ligne. */
+	.dock:global([data-fit~='two']) .socle.one {
+		display: block;
+		padding: 0.625rem 0.75rem 0.125rem;
+	}
+	.dock:global([data-fit~='two']) .so-h::before,
+	.dock:global([data-fit~='two']) .socle.one::before {
+		display: none;
+	}
+
+	.nm {
+		font: 600 1rem/1.15 var(--font-display);
+		letter-spacing: 0.03em;
+		color: var(--off);
+		overflow-wrap: anywhere;
+	}
+	.v {
+		font-size: 0.875rem;
+		line-height: 1.2;
+		color: #fff;
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+
+	/* Jauges en segments : vertes atténuées au calme, orange dès 85 %, rouges dès 95 %. */
+	.g {
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: 1fr;
+		gap: 2px;
+		height: 6px;
+		min-width: 36px;
+	}
+	.g i {
+		background: #232327;
+	}
+	.g.calm i.on {
+		background: var(--calm);
+	}
+	.g.neutral i.on {
+		background: var(--neutral);
+	}
+	.g.warn i.on {
+		background: var(--color-warn);
+	}
+	.g.down i.on {
+		background: var(--color-red);
+	}
+
+	/* Un bandeau : toute la largeur, teinté ; nom, jauge et valeur, puis la cause en clair. */
+	.ban,
+	.inc-h {
+		display: grid;
+		grid-template-columns: 10px minmax(0, max-content) minmax(16px, 1fr) minmax(0, max-content);
+		align-items: center;
+		gap: 0.2rem 0.75rem;
+		width: 100%;
+		min-height: 3.25rem;
+		padding: 0.5rem 0.625rem;
+		text-align: left;
+	}
+	.ban {
+		margin-bottom: 3px;
+		background: linear-gradient(90deg, rgb(255 159 28 / 0.16), transparent 85%);
+		box-shadow: inset 2px 0 0 var(--color-warn);
+	}
+	.ban.down {
+		background: linear-gradient(90deg, rgb(255 26 26 / 0.2), transparent 85%);
+		box-shadow: inset 2px 0 0 var(--color-red);
+	}
+	.ban.live {
+		background: linear-gradient(90deg, rgb(58 214 224 / 0.13), transparent 85%);
+		box-shadow: inset 2px 0 0 var(--sec);
+	}
+	.ban[aria-expanded='true'] {
+		outline: 1px solid var(--acc);
+		outline-offset: -1px;
+	}
+	.ban .led,
+	.ban .eq {
+		justify-self: center;
+	}
+	.bn {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0.125rem 0.625rem;
+		min-width: 0;
+	}
+	.ban > .g {
+		justify-self: end;
+		width: 100%;
+		max-width: 7.5rem;
+	}
+	.ban .nm {
+		color: var(--color-warn);
+	}
+	.ban.down .nm,
+	.inc-h .nm {
+		color: var(--down-text);
+	}
+	.ban.live .nm {
+		color: var(--sec);
+	}
+	.where {
+		font-size: 0.66rem;
 		letter-spacing: 0.08em;
 		color: var(--color-label);
 	}
-	.close-all:hover {
-		border-color: var(--acc);
+	.why {
+		grid-column: 2 / -1;
+		font-size: 0.78rem;
+		line-height: 1.35;
+		color: var(--color-bright);
+	}
+	.ban:hover,
+	.inc-h:hover,
+	.frag:hover {
+		background-color: rgb(255 255 255 / 0.04);
+	}
+
+	/* Une panne repliée : la racine parle pour les sondes qu'elle fait tomber. */
+	.inc {
+		display: grid;
+		margin-bottom: 3px;
+		background: linear-gradient(90deg, rgb(255 26 26 / 0.14), transparent 90%);
+		box-shadow: inset 2px 0 0 var(--color-red);
+	}
+	.inc-h .nm {
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+	}
+	.inc-f {
+		padding: 0 0 2px 1.5rem;
+		border-top: 1px solid rgb(255 26 26 / 0.14);
+	}
+	.inc-f .fn {
+		color: var(--color-bright);
+	}
+	.inc-f .fv {
+		color: var(--down-text);
+	}
+
+	/* Le résumé : les sondes au calme d'un socle en une phrase, chacune cliquable, sa jauge soulignée. */
+	.frags {
+		display: flex;
+		flex-wrap: wrap;
+		min-width: 0;
+	}
+	.frag {
+		position: relative;
+		display: inline-flex;
+		align-items: baseline;
+		gap: 0.45rem;
+		min-height: var(--hit);
+		padding: 0.95rem 0.5rem 0;
+		text-align: left;
+	}
+	.frag[aria-expanded='true'] {
+		background: color-mix(in srgb, var(--acc) 9%, transparent);
+		box-shadow: inset 2px 0 0 var(--acc);
+	}
+	.frag.loading {
+		opacity: 0.55;
+	}
+	.fn {
+		font: 600 0.94rem/1 var(--font-display);
+		letter-spacing: 0.03em;
+		color: color-mix(in srgb, var(--off) 82%, #000);
+	}
+	.fn small {
+		margin-left: 0.3rem;
+		font-size: 0.62rem;
+		letter-spacing: 0.06em;
+		color: var(--acc);
+	}
+	.frag:hover .fn,
+	.frag[aria-expanded='true'] .fn {
 		color: #fff;
+	}
+	.fv {
+		position: relative;
+		display: inline-block;
+		font-size: 0.82rem;
+		line-height: 1;
+		color: var(--color-bright);
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+	.ug {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: -8px;
+		display: grid;
+	}
+	.ug .g {
+		height: 3px;
+		min-width: 0;
+	}
+
+	/* La scène : ligne d'état, tiroir, onglets, puis la vue choisie. */
+	.scene {
+		min-width: 0;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+	}
+	.zen-state {
+		display: flex;
+		align-items: baseline;
+		gap: 0.4rem 1.4rem;
+		flex-wrap: wrap;
+		align-content: start;
+		padding-top: 0.25rem;
+		margin-bottom: var(--pad-scene, 0px);
+	}
+	.zen-title {
+		margin: 0;
+		font: 700 1.3rem/1 var(--font-display);
+		letter-spacing: 0.08em;
+		color: var(--color-label);
+	}
+	.zen-title strong {
+		font: 700 2.2rem/1 var(--font-display);
+		letter-spacing: 0.06em;
+		color: var(--color-green);
+	}
+	.zen-state.warn strong {
+		color: var(--color-warn);
+	}
+	.zen-state.down strong {
+		color: var(--color-red);
+	}
+	.zen-sep {
+		font: 700 1.3rem/1 var(--font-display);
+		color: var(--color-label);
+	}
+	.zen-lines {
+		display: grid;
+		gap: 0.45rem;
+	}
+	/* La ligne parle comme « SYSTÈME : » : même police, même gris ; les noms prennent la couleur de la gravité. */
+	.zen-line {
+		margin: 0;
+		font: 700 1.3rem/1 var(--font-display);
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--color-label);
+	}
+	.zen-line strong {
+		font-weight: inherit;
+		color: var(--color-bright);
+	}
+	.zen-line.warn strong {
+		color: var(--color-warn);
+	}
+	.zen-line.down strong {
+		color: var(--down-text);
 	}
 	.pill {
 		min-height: var(--hit);
@@ -1012,261 +1802,155 @@
 		font-size: var(--text-micro);
 		font-weight: 700;
 		letter-spacing: 0.1em;
-		color: #000;
-		background: var(--color-red);
-		clip-path: polygon(0.5rem 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%);
+		color: #fff;
+		background: rgb(255 26 26 / 0.18);
+		box-shadow: inset 0 0 0 1px var(--color-red);
 	}
 
-	/* Un socle : un bus le long du bord, une piste par rangée de puces, une pastille de chaque côté. */
-	.socle {
-		position: relative;
-		border: 1px solid var(--color-line-soft);
-		background: rgb(11 11 13 / 0.85);
-	}
-	.socle::before {
-		content: '';
-		position: absolute;
-		left: 3px;
-		top: 1.9rem;
-		bottom: 0.5rem;
-		width: 1px;
-		background: var(--trace);
-	}
-	.socle.watch {
-		border-color: color-mix(in srgb, var(--color-warn) 50%, transparent);
-	}
-	.socle-head {
+	.tabs {
 		display: flex;
-		align-items: center;
-		gap: 0.4rem;
-		margin: 0;
-		padding: 0.25rem 0.6rem;
-		border-bottom: 1px solid var(--color-line-soft);
-		font-size: 0.78rem;
-		font-weight: 700;
-		letter-spacing: 0.14em;
-		color: var(--color-bright);
+		align-items: stretch;
+		flex-wrap: wrap;
+		gap: 2px;
+		border-bottom: 1px solid var(--color-line);
+		/* Le gris des onglets reste lisible sur un fond d'écran chargé. */
+		background: rgb(0 0 0 / 0.6);
 	}
-	.socle.watch .socle-head {
-		color: var(--color-warn);
-	}
-	.addr {
-		color: var(--acc);
-		font-weight: 400;
-		letter-spacing: 0.04em;
-	}
-	.socle.watch .addr {
-		color: var(--color-warn);
-	}
-	.count {
-		margin-left: auto;
-		font-weight: 400;
-		color: var(--color-label);
-		letter-spacing: 0.08em;
-	}
-	.quiet {
-		margin: 0;
-		padding: 0.5rem 0.6rem;
-		font-size: 0.75rem;
-		color: var(--color-label);
-	}
-
-	.dot {
-		flex: none;
-		width: 0.5rem;
-		height: 0.5rem;
-		border-radius: 50%;
-		background: var(--color-green);
-		opacity: 0.6;
-	}
-	.dot.warn {
-		background: var(--color-warn);
-		opacity: 1;
-		box-shadow: 0 0 0.5rem var(--color-warn);
-	}
-	.dot.down {
-		background: var(--color-red);
-		opacity: 1;
-		box-shadow: 0 0 0.5rem var(--color-red);
-	}
-	.dot.loading {
-		background: var(--color-label);
-	}
-	.name {
-		font-family: var(--font-display);
-		font-weight: 700;
-		font-size: 0.82rem;
-		letter-spacing: 0.1em;
-		color: var(--color-label);
-		white-space: nowrap;
-	}
-	/* La source sous le titre, quand deux étiquettes portent le même. */
-	.twin {
-		display: block;
-		font-size: 0.62rem;
-		font-weight: 400;
-		letter-spacing: 0.06em;
-		line-height: 1;
-		color: var(--acc);
-	}
-
-	/* Une étiquette en alerte : sa ligne entière, avec son résumé. */
-	.row {
-		position: relative;
+	.tab {
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
-		width: 100%;
 		min-height: var(--hit);
-		padding: 0 0.5rem 0 0.75rem;
-		border-bottom: 1px solid var(--color-line-soft);
-		text-align: left;
-	}
-	.row .name,
-	.row:hover .name,
-	.row.open .name {
-		color: #fff;
-	}
-	.row .text {
-		flex: 1;
-		min-width: 0;
-		font-size: 0.72rem;
-		line-height: 1.25;
-		color: var(--color-bright);
-		overflow-wrap: anywhere;
-	}
-	.caret {
+		padding: 0 0.8rem;
+		white-space: nowrap;
+		font: 700 0.94rem/1 var(--font-display);
+		letter-spacing: 0.1em;
 		color: var(--color-label);
 	}
-	.row.open {
-		background: color-mix(in srgb, var(--acc) 8%, transparent);
-	}
-	.row::before {
-		content: '';
-		position: absolute;
-		left: 1px;
-		top: 50%;
-		width: 4px;
-		height: 4px;
-		margin-top: -2px;
-		background: var(--pad);
-	}
-	.row.warn::before {
-		background: var(--color-warn);
-		box-shadow: 0 0 6px var(--color-warn);
-	}
-	.row.down::before {
-		background: var(--color-red);
-		box-shadow: 0 0 6px var(--color-red);
-	}
-
-	/* Les puces : les étiquettes au calme, côte à côte, sur leur piste. */
-	.chips {
-		--pitch: calc(var(--hit) + 4px);
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
-		gap: 4px;
-		padding: 6px;
-		background: repeating-linear-gradient(
-			to bottom,
-			transparent 0 calc(var(--hit) / 2 - 1px),
-			var(--trace) calc(var(--hit) / 2 - 1px) calc(var(--hit) / 2),
-			transparent calc(var(--hit) / 2) var(--pitch)
-		);
-		background-position: 0 6px;
-	}
-	.chip {
-		position: relative;
-		min-width: 0;
-		min-height: var(--hit);
-		display: flex;
-		align-items: center;
-		gap: 0.45rem;
-		padding: 0 0.6rem;
-		border: 1px solid var(--color-line-soft);
-		background: #0b0b0d;
-		text-align: left;
-	}
-	.chip:hover {
-		border-color: var(--color-line);
-	}
-	.chip:hover .name,
-	.chip.open .name {
+	.tab:hover {
 		color: #fff;
 	}
-	.chip.open {
-		border-color: var(--acc);
-		background: color-mix(in srgb, var(--acc) 7%, #0b0b0d);
+	.tab[aria-current='page'] {
+		color: #fff;
+		background: linear-gradient(
+			180deg,
+			transparent,
+			color-mix(in srgb, var(--acc) 14%, transparent)
+		);
+		box-shadow: inset 0 -2px 0 var(--acc);
 	}
-	.chip::before,
-	.chip::after {
-		content: '';
-		position: absolute;
-		top: 50%;
-		width: 4px;
-		height: 4px;
-		margin-top: -2px;
-		background: var(--pad);
+	.bd {
+		padding: 0.25rem 0.375rem;
+		font-size: 0.69rem;
+		font-weight: 500;
+		line-height: 1;
+		letter-spacing: 0.02em;
+		color: var(--color-label);
+		box-shadow: inset 0 0 0 1px var(--color-line);
 	}
-	.chip::before {
-		left: -3px;
+	.bd.warn {
+		color: var(--color-warn);
+		box-shadow: inset 0 0 0 1px rgb(255 159 28 / 0.45);
 	}
-	.chip::after {
-		right: -3px;
+	.bd.down {
+		color: var(--down-text);
+		box-shadow: inset 0 0 0 1px rgb(255 26 26 / 0.5);
 	}
-	.chip:hover::before,
-	.chip:hover::after,
-	.chip.open::before,
-	.chip.open::after {
-		background: var(--acc);
-		box-shadow: 0 0 6px var(--acc);
-	}
-	.short {
+	/* Au bout de la barre : ROUVRIR l'incident, puis le menu ONGLETS (cibles pleine hauteur, cases de 44 px). */
+	.tabs-end {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
 		margin-left: auto;
+	}
+	.tabs-open {
+		display: flex;
+		align-items: center;
+		min-height: var(--hit);
+		padding: 0 0.75rem;
 		font-size: 0.72rem;
-		color: var(--color-bright);
+		letter-spacing: 0.1em;
+		color: var(--color-label);
+	}
+	.tabs-open:hover {
+		color: #fff;
+	}
+	.pick {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		min-height: var(--hit);
+		padding: 0 0.6rem;
+		font-size: 0.8rem;
 		white-space: nowrap;
-		font-variant-numeric: tabular-nums;
+		cursor: pointer;
 	}
-	/* Les crans du dock, posés par `fit` quand la place manque. */
-	.dock:global([data-fit~='bare']) .short {
-		display: none;
+	.pick:hover {
+		color: #fff;
 	}
-	.dock:global([data-fit~='line']) .chips {
-		grid-template-columns: minmax(0, 1fr);
+	.pick input {
+		accent-color: var(--acc);
 	}
-	.dock:global([data-fit~='bare']) .chips {
-		grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+	.tsep {
+		width: 1px;
+		margin: 0.625rem 0.375rem;
+		background: var(--color-line);
 	}
-	.dock:global([data-fit~='bare']) .chips {
-		--pitch: calc(var(--hit) + 3px);
-		gap: 3px;
+	.cardtab {
+		color: var(--acc);
 	}
-	.dock:global([data-fit~='tight']) .chip {
-		padding: 0 0.4rem;
-		gap: 0.3rem;
+	.tab-x {
+		display: flex;
+		align-items: center;
+		gap: 0.375rem;
+		min-width: var(--hit);
+		padding: 0 0.625rem;
+		font-size: 0.94rem;
+		font-weight: 700;
+		color: var(--color-label);
+		white-space: nowrap;
 	}
-	.dock:global([data-fit~='tight']) .name {
-		font-size: 0.72rem;
-		letter-spacing: 0.06em;
+	.tab-x small {
+		font-size: 0.66rem;
+		font-weight: 500;
+		letter-spacing: 0.1em;
 	}
-	.dock:global([data-fit~='two']) {
-		display: block;
-		columns: 2;
-		column-gap: 0.5rem;
-	}
-	.dock:global([data-fit~='two']) > * {
-		break-inside: avoid;
-		margin-bottom: 0.5rem;
+	.tab-x:hover {
+		color: #fff;
 	}
 
-	/* La scène : les cartes ouvertes à leur taille d'ajout ; elle seule peut défiler. */
-	.scene {
+	.content {
+		flex: 1;
 		min-height: 0;
 		display: flex;
 		flex-direction: column;
+	}
+	/* L'accueil : Services, et à côté la météo, les notes et les liens. */
+	.home {
+		flex: 1;
+		min-height: 0;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(16rem, 22%);
 		gap: 0.75rem;
 	}
+	.home.solo {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.rail {
+		min-height: 0;
+		display: grid;
+		grid-template-rows: repeat(var(--n), minmax(0, 1fr));
+		gap: 0.75rem;
+	}
+	.view-cell {
+		flex: 1;
+	}
+	/* Étirée sur la scène, la matrice de Services prendrait des cases de 3 rem : elle reste petite ici. */
+	.home :global(.cells) {
+		max-height: calc(var(--rows) * 1.25rem);
+		max-width: calc(var(--cols) * 1.25rem);
+	}
+
 	/* La grille de `sceneLayout` : chaque carte à sa case, toutes les rangées de même hauteur. */
 	.scene-grid {
 		flex: 1;
@@ -1287,9 +1971,9 @@
 		max-width: 100%;
 		min-height: 0;
 	}
-	/* Au téléphone, la carte s'ouvre sous son étiquette, sur toute la largeur du socle. */
+	/* Au téléphone, la carte s'ouvre sous sa sonde, sur toute la largeur du socle. */
 	.scene-cell.inline {
-		grid-column: 1 / -1;
+		flex-basis: 100%;
 		width: 100%;
 		margin: 0.25rem 0 0.5rem;
 	}
@@ -1364,72 +2048,123 @@
 		}
 	}
 
-	/* Le tiroir d'incident : la chaîne de ce qui porte la panne, puis ce qui tombe avec elle. */
+	/* Le tiroir d'incident : la chaîne de ce qui porte la panne, puis ce qui tombe avec elle, sur une ligne. */
 	.incidents {
 		position: relative;
-		width: 100%;
 		display: grid;
 		gap: 0.75rem;
-		padding: 0.75rem 0.9rem;
-		border: 1px solid var(--color-red);
-		background: linear-gradient(90deg, rgb(255 26 26 / 0.1), rgb(0 0 0 / 0.7) 60%);
+		padding: 0.75rem 1rem 0.875rem;
+		background: linear-gradient(180deg, rgb(48 4 4 / 0.92), rgb(14 4 4 / 0.94));
+		clip-path: polygon(
+			0 0,
+			calc(100% - 12px) 0,
+			100% 12px,
+			100% 100%,
+			12px 100%,
+			0 calc(100% - 12px)
+		);
+		box-shadow:
+			inset 0 0 0 1px rgb(255 26 26 / 0.45),
+			inset 0 2px 0 var(--color-red);
 	}
-	/* Les actions à droite de la chaîne, sous RÉDUIRE : le tiroir n'a pas de ligne de boutons à lui. */
 	.incident {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
-		column-gap: 1rem;
-		row-gap: 0.6rem;
-	}
-	.incident-head {
-		grid-column: 1 / -1;
+		gap: 0.75rem;
 	}
 	.incident + .incident {
 		padding-top: 0.75rem;
-		border-top: 1px solid var(--color-line);
+		border-top: 1px solid rgb(255 26 26 / 0.25);
 	}
 	.incident-head {
 		display: flex;
-		align-items: baseline;
+		align-items: center;
 		gap: 0.75rem;
 		flex-wrap: wrap;
-		padding-right: 6rem;
+		padding-right: 6.5rem;
+	}
+	.tag {
+		padding: 0.3rem 0.5rem;
+		font-size: 0.75rem;
+		font-weight: 700;
+		line-height: 1;
+		letter-spacing: 0.14em;
+		color: #000;
+		background: var(--color-red);
 	}
 	.incident-head h2 {
 		margin: 0;
-		font-size: 0.95rem;
-		letter-spacing: 0.12em;
+		font: 700 1.375rem/1 var(--font-display);
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
 		color: #fff;
 	}
-	.why {
-		font-size: 0.75rem;
-		color: var(--color-label);
+	.incident-head .why {
+		color: var(--color-bright);
+	}
+	.incident-actions {
+		margin-left: auto;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.375rem;
+	}
+	.incident-action,
+	.incident-close {
+		min-height: var(--hit);
+		padding: 0 0.9rem;
+		font-size: var(--text-micro);
+		letter-spacing: 0.08em;
+		color: var(--color-bright);
+		background: rgb(0 0 0 / 0.4);
+		box-shadow: inset 0 0 0 1px #4a2a2a;
+	}
+	.incident-action.primary {
+		color: #fff;
+		background: var(--color-red);
+		box-shadow: none;
+	}
+	.incident-action:hover,
+	.incident-close:hover {
+		color: #fff;
+		box-shadow: inset 0 0 0 1px var(--color-red);
+	}
+	.incident-close {
+		position: absolute;
+		top: 0.75rem;
+		right: 1rem;
 	}
 	.chain {
 		display: flex;
-		align-items: center;
+		align-items: stretch;
 		overflow-x: auto;
-		padding-bottom: 0.25rem;
 	}
 	.knot {
 		flex: none;
 		display: grid;
-		gap: 0.1rem;
-		padding: 0.45rem 0.7rem;
-		border: 1px solid var(--color-line);
-		background: #0b0b0d;
-		font-size: 0.78rem;
+		align-content: center;
+		gap: 0.25rem;
+		padding: 0.55rem 0.8rem;
+		background: rgb(0 0 0 / 0.55);
+		box-shadow: inset 0 0 0 1px var(--color-line);
+		font: 700 1.06rem/1 var(--font-display);
+		letter-spacing: 0.06em;
 		color: var(--color-bright);
 	}
-	.knot small,
-	.hit small {
-		font-size: 0.64rem;
-		letter-spacing: 0.08em;
+	.knot small {
+		font-size: 0.66rem;
+		font-weight: 500;
+		letter-spacing: 0.1em;
 		color: var(--color-label);
 	}
 	.knot.root {
-		border-color: var(--color-red);
-		box-shadow: 0 0 0.75rem rgb(255 26 26 / 0.35);
+		color: #fff;
+		background: rgb(70 0 0 / 0.65);
+		box-shadow:
+			inset 0 0 0 1px var(--color-red),
+			0 0 22px rgb(255 26 26 / 0.3);
+	}
+	.knot.root small {
+		color: #ff8a8a;
 	}
 	/* Le maillon en cause bat comme l'électrocardiogramme : un double battement de halo. */
 	.knot.root.beat {
@@ -1439,24 +2174,71 @@
 		0%,
 		40%,
 		100% {
-			box-shadow: 0 0 0.6rem rgb(255 26 26 / 0.3);
+			box-shadow:
+				inset 0 0 0 1px var(--color-red),
+				0 0 0.6rem rgb(255 26 26 / 0.3);
 		}
 		8% {
-			box-shadow: 0 0 1.4rem rgb(255 26 26 / 0.85);
+			box-shadow:
+				inset 0 0 0 1px var(--color-red),
+				0 0 1.4rem rgb(255 26 26 / 0.85);
 		}
 		16% {
-			box-shadow: 0 0 0.5rem rgb(255 26 26 / 0.3);
+			box-shadow:
+				inset 0 0 0 1px var(--color-red),
+				0 0 0.5rem rgb(255 26 26 / 0.3);
 		}
 		24% {
-			box-shadow: 0 0 1.1rem rgb(255 26 26 / 0.7);
+			box-shadow:
+				inset 0 0 0 1px var(--color-red),
+				0 0 1.1rem rgb(255 26 26 / 0.7);
 		}
 	}
+	.knot.hits {
+		flex: 1 1 auto;
+		min-width: 0;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		gap: 0.5rem 1.6rem;
+		font: inherit;
+	}
+	.hit-g {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.25rem 0.5rem;
+	}
+	.hit-g small {
+		flex-basis: 100%;
+	}
+	.hit {
+		padding: 0.375rem 0;
+		font-size: 0.82rem;
+		color: var(--color-ink);
+	}
+	.hit.down {
+		color: #ff8a8a;
+	}
+	.mini {
+		min-height: var(--hit);
+		padding: 0 0.7rem;
+		font: 600 0.94rem/1 var(--font-display);
+		letter-spacing: 0.04em;
+		color: var(--off);
+		background: rgb(0 0 0 / 0.4);
+		box-shadow: inset 0 0 0 1px #4a2a2a;
+	}
+	.mini:hover {
+		color: #fff;
+		box-shadow: inset 0 0 0 1px var(--acc);
+	}
 	.link {
-		flex: none;
+		flex: 0 0 2.1rem;
 		position: relative;
-		width: 2rem;
+		align-self: center;
 		height: 2px;
-		background: var(--color-label);
+		background: #4a4a4a;
 	}
 	.link::after {
 		content: '';
@@ -1464,7 +2246,7 @@
 		right: -1px;
 		top: -4px;
 		border: 5px solid transparent;
-		border-left-color: var(--color-label);
+		border-left-color: #4a4a4a;
 		border-right: 0;
 	}
 	.link.hot {
@@ -1472,236 +2254,6 @@
 	}
 	.link.hot::after {
 		border-left-color: var(--color-red);
-	}
-	.fan {
-		flex: none;
-		position: relative;
-		display: grid;
-		gap: 0.35rem;
-		margin: 0;
-		padding: 0 0 0 1rem;
-		list-style: none;
-	}
-	.fan::before {
-		content: '';
-		position: absolute;
-		left: 0;
-		top: 1rem;
-		bottom: 1rem;
-		width: 2px;
-		background: var(--color-red);
-	}
-	.hit {
-		position: relative;
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		min-height: 2.2rem;
-		padding: 0 0.6rem;
-		border: 1px solid var(--color-line);
-		background: #0b0b0d;
-		font-size: 0.75rem;
-		color: var(--color-ink);
-	}
-	.hit::before {
-		content: '';
-		position: absolute;
-		left: calc(-1rem - 1px);
-		top: 50%;
-		width: 1rem;
-		height: 2px;
-		background: var(--color-red);
-	}
-	.hit.down {
-		color: #fff;
-		border-color: rgb(255 26 26 / 0.6);
-	}
-	.hit button {
-		min-height: 1.8rem;
-		padding: 0 0.5rem;
-		border: 1px solid var(--color-line);
-		font-size: 0.66rem;
-		letter-spacing: 0.06em;
-		color: var(--acc);
-	}
-	.hit button:hover {
-		border-color: var(--acc);
-	}
-	.incident-action,
-	.incident-close {
-		min-height: var(--hit);
-		padding: 0 0.9rem;
-		border: 1px solid var(--color-line);
-		font-size: var(--text-micro);
-		letter-spacing: 0.08em;
-		color: var(--color-bright);
-		justify-self: start;
-	}
-	.incident-actions {
-		grid-column: 2;
-		grid-row: 2;
-		align-self: end;
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: flex-end;
-		align-items: center;
-		gap: 0.5rem;
-	}
-	.incident-action:hover,
-	.incident-close:hover {
-		border-color: var(--acc);
-	}
-	.incident-close {
-		position: absolute;
-		top: 0.5rem;
-		right: 0.6rem;
-		color: var(--color-label);
-	}
-
-	/* ZEN : la scène vide dit l'état d'ensemble et garde les services sous la main. */
-	.zen {
-		display: grid;
-		gap: 1rem;
-		align-content: start;
-		width: 100%;
-		height: 100%;
-		min-height: 0;
-		grid-template-rows: auto minmax(0, 1fr);
-	}
-	.zen-state {
-		display: flex;
-		align-items: baseline;
-		gap: 0.4rem 1.5rem;
-		flex-wrap: wrap;
-	}
-	.zen-title {
-		margin: 0;
-		font: 700 1.3rem/1 var(--font-display);
-		letter-spacing: 0.08em;
-		color: var(--color-label);
-	}
-	.zen-title strong {
-		font: 700 2.2rem/1 var(--font-display);
-		letter-spacing: 0.06em;
-		color: var(--color-green);
-	}
-	.zen-state.warn strong {
-		color: var(--color-warn);
-	}
-	.zen-state.down strong {
-		color: var(--color-red);
-	}
-	.zen-sep {
-		font: 700 1.3rem/1 var(--font-display);
-		color: var(--color-label);
-	}
-	.zen-lines {
-		display: grid;
-		gap: 0.45rem;
-	}
-	/* La ligne parle comme « SYSTÈME : » : même police, même gris ; les noms prennent la couleur de la gravité. */
-	.zen-line {
-		margin: 0;
-		font: 700 1.3rem/1 var(--font-display);
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--color-label);
-	}
-	.zen-line strong {
-		font-weight: inherit;
-		color: var(--color-bright);
-	}
-	.zen-line.warn strong {
-		color: var(--color-warn);
-	}
-	.zen-line.down strong {
-		color: var(--color-red);
-	}
-	/* La veille : le titre en grand, un oscilloscope lent, le tout qui dérive contre le marquage. Pas à pas :
-	   une animation continue ferait redessiner la page à chaque image de l'écran. */
-	.sleep {
-		width: 100%;
-		height: 100%;
-		display: grid;
-		place-items: center;
-	}
-	.drift {
-		display: grid;
-		gap: 0.7rem;
-		justify-items: center;
-		text-align: center;
-		width: min(100%, 48rem);
-		animation: drift 90s steps(90) infinite alternate;
-	}
-	.sleep h2 {
-		margin: 0;
-		font: 700 clamp(2.4rem, 5vw, 4.6rem)/1 var(--font-display);
-		letter-spacing: 0.08em;
-		white-space: nowrap;
-		color: var(--color-green);
-		text-shadow: 0 0 24px rgb(122 212 106 / 0.35);
-	}
-	.sleep.warn h2 {
-		color: var(--color-warn);
-		text-shadow: 0 0 24px rgb(255 159 28 / 0.35);
-	}
-	.sleep.down h2 {
-		color: var(--color-red);
-		text-shadow: 0 0 24px rgb(255 26 26 / 0.4);
-	}
-	.sleep-head {
-		position: relative;
-	}
-	.sleep-bits {
-		position: absolute;
-		inset: 0;
-		pointer-events: none;
-	}
-	.bit {
-		position: absolute;
-		font-size: 0.9rem;
-		font-weight: 700;
-		line-height: 1;
-	}
-	.sleep p {
-		margin: 0;
-		font-size: 0.85rem;
-		color: var(--color-label);
-	}
-	.scope {
-		width: 100%;
-		height: 3.75rem;
-		overflow: hidden;
-	}
-	.scope path {
-		fill: none;
-		stroke: var(--acc);
-		stroke-width: 1.5;
-		opacity: 0.7;
-		transform-box: fill-box;
-		animation: scope 24s steps(240) infinite;
-	}
-	@keyframes scope {
-		to {
-			transform: translateX(-50%);
-		}
-	}
-	@keyframes drift {
-		from {
-			transform: translate(-14px, -10px);
-		}
-		to {
-			transform: translate(14px, 10px);
-		}
-	}
-	.zen-services {
-		width: 100%;
-		min-height: 0;
-	}
-	/* Étirée sur la scène, la matrice de Services prendrait des cases de 3 rem : elle reste petite ici. */
-	.zen-services :global(.cells) {
-		max-height: calc(var(--rows) * 1.25rem);
-		max-width: calc(var(--cols) * 1.25rem);
 	}
 
 	/* La fiche de survol : angles coupés, liseré à la couleur de l'état. */
@@ -1735,6 +2287,9 @@
 	.hud.down {
 		border-left-color: var(--color-red);
 	}
+	.hud.live {
+		border-left-color: var(--sec);
+	}
 	.hud-head {
 		display: flex;
 		align-items: baseline;
@@ -1763,6 +2318,9 @@
 	.hud.down .hud-state {
 		color: var(--color-red);
 	}
+	.hud.live .hud-state {
+		color: var(--sec);
+	}
 
 	@media (max-width: 760px) {
 		.labels {
@@ -1772,13 +2330,19 @@
 		.dock {
 			overflow: visible;
 		}
+		.home {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.rail {
+			grid-template-rows: none;
+		}
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.knot.root.beat,
+		.animated .led.down,
+		.animated .eq i,
 		.animated .scene-cell.jack .scene-card,
-		.animated .scene-cell.jack::after,
-		.drift,
-		.scope path {
+		.animated .scene-cell.jack::after {
 			animation: none;
 		}
 	}

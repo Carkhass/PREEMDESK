@@ -10,6 +10,7 @@ export const meta = {
 	type: 'speed',
 	title: 'Débit',
 	category: 'network',
+	family: 'probe',
 	description: 'latence, pertes et test de débit',
 	size: { min: { w: 1, h: 1 }, default: { w: 1, h: 1 } },
 	fill: false,

@@ -74,8 +74,8 @@ export function containerOfItem(item, name, containerList, dockerIp) {
  * }} state `items` : la section `services` du YAML, à plat. `links` : l'adresse de chaque gestionnaire.
  * `tunnels` : les conteneurs qui prêtent leur réseau, et à qui. `incidents` : chaque panne à sa racine, avec ce qui
  * tombe avec elle (`impactChain`). `hosts` : la machine (invité ou hôte) qui porte chaque tuile, pour les socles par
- * hôte de la vue en étiquettes.
- * @returns {{ services: any[], managers: Manager[], incidents?: import('./impact.js').Incident[], hosts?: Record<string, string> }}
+ * hôte de la vue en étiquettes ; `machines` : le genre de chacune (« LXC · DOCKER »), écrit en tête de son socle.
+ * @returns {{ services: any[], managers: Manager[], incidents?: import('./impact.js').Incident[], hosts?: Record<string, string>, machines?: Record<string, string> }}
  */
 export function groupByManager({
 	services,
@@ -209,21 +209,31 @@ export function groupByManager({
 	}
 	if (elsewhere.length) managers.push(manager('other', 'Autres', elsewhere, []));
 	const chain = impactLinks();
-	return { services: merged, managers, incidents: impactChain(chain), hosts: hostsOf(chain) };
+	return { services: merged, managers, incidents: impactChain(chain), ...hostsOf(chain) };
 
-	/** La machine la plus proche au-dessus de chaque tuile : l'invité qui la porte, sinon l'hôte. @param {import('./impact.js').Link[]} chain */
+	/**
+	 * La machine la plus proche au-dessus de chaque tuile : l'invité qui la porte, sinon l'hôte ; et le genre de
+	 * chacune, l'invité Docker dit comme tel. @param {import('./impact.js').Link[]} chain
+	 */
 	function hostsOf(chain) {
 		const byId = new Map(chain.map((link) => [link.id, link]));
 		/** @type {Record<string, string>} */
 		const hosts = {};
+		/** @type {Record<string, string>} */
+		const machines = {};
 		for (const link of chain) {
 			if (link.kind !== 'service') continue;
 			let up = link.parent ? byId.get(link.parent) : undefined;
 			while (up && up.kind !== 'guest' && up.kind !== 'host')
 				up = up.parent ? byId.get(up.parent) : undefined;
-			if (up) hosts[link.name] = up.name;
+			if (!up) continue;
+			hosts[link.name] = up.name;
+			const guest = guestList.find((g) => up && up.id === `guest:${g.id}`);
+			const docker = !!guest && !!dockerIp && addresses[guest.id] === dockerIp;
+			machines[up.name] =
+				up.kind === 'host' ? 'PVE' : [guest?.kind, docker && 'DOCKER'].filter(Boolean).join(' · ');
 		}
-		return hosts;
+		return { hosts, machines };
 	}
 
 	/** Les maillons de `impactChain` : l'hôte, ses invités, les conteneurs et les tuiles, chacun sous ce qui le porte. */

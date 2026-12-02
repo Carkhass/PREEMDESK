@@ -69,7 +69,7 @@ test('impact : deux pannes sans lien font deux incidents, la plus large d’abor
 
 test('impact : la carte Services sort ses incidents, de l’invité Docker au tunnel et à ses tuiles', async () => {
 	const { groupByManager } = await import('#lib/providers/managers.js');
-	const { incidents, hosts } = groupByManager({
+	const { incidents, hosts, machines } = groupByManager({
 		services: [
 			{ name: 'qBittorrent', state: 'off', meta: 'injoignable' },
 			{ name: 'Plex', state: 'up', meta: '' }
@@ -91,6 +91,8 @@ test('impact : la carte Services sort ses incidents, de l’invité Docker au tu
 	});
 	// Chaque tuile sous la machine qui la porte, par-delà ses conteneurs : l'invité Docker.
 	assert.deepEqual(hosts, { qBittorrent: 'docker', Plex: 'docker' });
+	// Son genre, pour la tête de son socle : l'invité qui porte Docker le dit.
+	assert.deepEqual(machines, { docker: 'LXC · DOCKER' });
 	assert.equal(incidents?.length, 1);
 	const [incident] = /** @type {any[]} */ (incidents);
 	assert.deepEqual(incident.root, {
@@ -184,8 +186,8 @@ test('alertes : les tuiles tombées avec la racine d’un incident se taisent, l
 	);
 });
 
-test('socles par hôte : la machine de chaque carte', async () => {
-	const { hostOfCard, SHARED_HOST, UNKNOWN_HOST } = await import('../src/lib/widgets/host.js');
+test('socles par hôte : la machine de chaque carte, sinon sa rubrique', async () => {
+	const { hostOfCard } = await import('../src/lib/widgets/host.js');
 	const instances = [
 		{ name: 'proxmox', kind: 'proxmox' },
 		{ name: 'nas', kind: 'unraid' },
@@ -193,12 +195,19 @@ test('socles par hôte : la machine de chaque carte', async () => {
 		{ name: 'tautulli', kind: 'tautulli' }
 	];
 	const hosts = { Radarr: 'docker' };
-	const host = (/** @type {string} */ dataKey) =>
-		hostOfCard({ type: dataKey.split('@')[0], dataKey }, { instances, hosts });
-	assert.equal(host('node@nas'), 'NAS');
-	assert.equal(host('node'), 'PROXMOX');
-	assert.equal(host('requests@radarr'), 'DOCKER');
-	assert.equal(host('plex-now@tautulli'), UNKNOWN_HOST);
-	assert.equal(host('plex-now@tautulli+jellyfin'), SHARED_HOST);
-	assert.equal(host('links'), SHARED_HOST);
+	const machines = { docker: 'LXC · DOCKER' };
+	const host = (/** @type {string} */ dataKey, category = 'media') =>
+		hostOfCard({ type: dataKey.split('@')[0], dataKey }, { instances, hosts, machines, category });
+	assert.deepEqual(host('node@nas', 'infra'), { name: 'NAS', badge: 'UNRAID', machine: true });
+	assert.deepEqual(host('node', 'infra'), { name: 'PROXMOX', badge: '', machine: true });
+	assert.deepEqual(host('requests@radarr'), {
+		name: 'DOCKER',
+		badge: 'LXC · DOCKER',
+		machine: true
+	});
+	// Ni AILLEURS ni TRANSVERSAL : une carte sans machine rejoint sa rubrique.
+	assert.equal(host('plex-now@tautulli').name, 'MAISON & MÉDIAS');
+	assert.equal(host('plex-now@tautulli+jellyfin').name, 'MAISON & MÉDIAS');
+	assert.equal(host('certificates', 'network').name, 'RÉSEAU & ACCÈS');
+	assert.deepEqual(host('links', 'tools'), { name: 'OUTILS', badge: '', machine: false });
 });

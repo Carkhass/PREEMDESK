@@ -358,12 +358,18 @@ const checkLayout = v.check(
 	(issue) => layoutProblem(/** @type {any} */ (issue.input)) ?? 'disposition invalide'
 );
 
-/** La vue en étiquettes d'un desk : ses socles, et les cartes qui s'ouvrent au chargement (leur clé). */
+/** Une liste de clés de cartes (`node`, `storage@nas`). */
+const CardKeys = v.optional(
+	v.pipe(v.array(v.pipe(v.string(), v.nonEmpty(), v.maxLength(120))), v.maxLength(40))
+);
+/**
+ * La vue en étiquettes d'un desk : ses socles, les cartes qui s'ouvrent au chargement, les vues qu'on ne veut
+ * pas en onglet (leur clé).
+ */
 const DeskLabels = v.object({
 	group: v.optional(v.picklist(LABEL_GROUPS)),
-	pinned: v.optional(
-		v.pipe(v.array(v.pipe(v.string(), v.nonEmpty(), v.maxLength(120))), v.maxLength(40))
-	)
+	pinned: CardKeys,
+	hide: CardKeys
 });
 
 const Layout = v.pipe(

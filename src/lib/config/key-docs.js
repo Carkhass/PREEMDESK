@@ -265,9 +265,11 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.wide': "N'est plus lue : voir screens.",
 	'layout.widgets': 'Les cartes du desk. Un desk en étiquettes (labels) n’en a pas : il montre celles des autres.',
 	'layout.labels':
-		'Vue en étiquettes : le desk ne place aucune carte, il montre toutes celles des autres desks en étiquettes rangées en socles (le dock, à gauche) ; un clic en ouvre une dans la scène, à droite. labels: {} suffit.',
+		'Vue en étiquettes : le desk ne place aucune carte, il montre celles des autres desks. Les sondes en étiquettes rangées en socles (le dock, à gauche), les vues en onglets au-dessus de la scène, Services et ses voisines (météo, notes, liens) en accueil ; un clic sur une étiquette ouvre sa carte dans la scène, Échap revient à l’accueil. labels: {} suffit.',
 	'layout.labels.group':
-		'Les socles du dock : triage (défaut ; ce qui demande l’attention en tête, puis par rubrique) category (par rubrique de la bibliothèque) ou host (par machine : celle qui porte la source de chaque carte, puis AILLEURS, puis TRANSVERSAL pour les cartes qui mêlent leurs sources). Se règle aussi depuis la vue.',
+		'Les socles du dock : triage (défaut ; ce qui demande l’attention en tête, puis le reste par machine), category (par rubrique de la bibliothèque) ou host (par machine : celle qui porte la source de chaque carte, avec son genre ; les cartes sans machine sous leur rubrique). Se règle aussi depuis la vue.',
+	'layout.labels.hide':
+		'Les vues qu’on ne veut pas en onglet au-dessus de la scène, par leur clé (releases, flow, traffic@nas). Le menu ONGLETS les coche ou les décoche. Absent : toutes les vues en onglet.',
 	'layout.labels.pinned':
 		'Les cartes gardées ouvertes au chargement, par leur clé (node, storage@nas). Le ◆ d’une carte ouverte l’ajoute ou la retire.',
 	'layout.mobile':

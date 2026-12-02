@@ -2,8 +2,13 @@
  * Le résumé d'une carte, pour la vue en étiquettes : son état, une phrase (`text`, la ligne d'une étiquette en
  * alerte et la fiche de survol) et un chiffre court (`short`, la puce). Lu sur les données que la carte reçoit déjà,
  * sans rien demander de plus aux sources. Une donnée absente ne donne jamais `NaN` : la phrase se tait.
+ * Une proportion (`ratio`, de 0 à 1) devient une jauge sous le chiffre : `tone` dit si plus haut est pire (`use` :
+ * CPU, remplissage), neutre (`neutral` : part de DNS bloquée) ou mieux (`good` : batterie). L'Hyperviseur en a deux
+ * (`bars`). `idle` : une carte d'activité (lecture, demandes) sans rien en cours, que le dock ne montre pas.
  * @typedef {'ok' | 'warn' | 'down' | 'loading'} Level
- * @typedef {{ level: Level, text: string, short: string }} Summary
+ * @typedef {'use' | 'neutral' | 'good'} Tone
+ * @typedef {{ ratio?: number, tone?: Tone, bars?: [string, number][], idle?: boolean }} Extra
+ * @typedef {{ level: Level, text: string, short: string } & Extra} Summary
  */
 
 const nf = new Intl.NumberFormat('fr-FR');
@@ -27,6 +32,9 @@ function bitrate(bits) {
 	if (n >= 1e6) return `${Math.round(n / 1e6)} Mb/s`;
 	return `${Math.round(n / 1e3)} kb/s`;
 }
+/** Une part de 0 à 1, bornée ; rien si la valeur manque. @param {unknown} n @param {number} of */
+const part = (n, of = 100) =>
+	num(n) === null ? undefined : Math.min(1, Math.max(0, /** @type {number} */ (n) / of));
 /** @param {...(string | false | null | undefined)} parts */
 const join = (...parts) => parts.filter(Boolean).join(' · ');
 /** @param {number} n @param {string} one @param {string} many */
@@ -35,7 +43,7 @@ const plural = (n, one, many) => `${nf.format(n)} ${n > 1 ? many : one}`;
 /**
  * Ce que chaque type sait dire de ses données. `level` relève l'état quand les données montrent un défaut
  * que la source, elle, a laissé en `ok` (un conteneur en échec, un torrent bloqué).
- * @type {Record<string, (data: any) => { text: string, short: string, level?: Level }>}
+ * @type {Record<string, (data: any) => { text: string, short: string, level?: Level } & Extra>}
  */
 const SAYS = {
 	node: (d) => ({
@@ -44,7 +52,14 @@ const SAYS = {
 			num(d.ram) !== null && `RAM ${Math.round(d.ram)} %`,
 			d.metrics?.find((/** @type {any} */ m) => /cpu/i.test(m.label))?.value
 		),
-		short: num(d.cpu) !== null ? `${Math.round(d.cpu)} %` : ''
+		short: num(d.cpu) !== null ? `${Math.round(d.cpu)} %` : '',
+		bars:
+			num(d.cpu) !== null && num(d.ram) !== null
+				? [
+						['CPU', /** @type {number} */ (part(d.cpu))],
+						['RAM', /** @type {number} */ (part(d.ram))]
+					]
+				: undefined
 	}),
 	guests: (d) => {
 		const guests = d.guests ?? [];
@@ -70,6 +85,8 @@ const SAYS = {
 				failing.length ? plural(failing.length, 'disque en défaut', 'disques en défaut') : null
 			),
 			short: fullest ? `${Math.round(fullest.pct)} %` : '',
+			ratio: part(fullest?.pct),
+			tone: 'use',
 			level:
 				failing.length || volumes.some((/** @type {any} */ v) => v.problem) ? 'down' : undefined
 		};
@@ -84,11 +101,14 @@ const SAYS = {
 		};
 	},
 	services: (d) => {
-		const services = d.services ?? [];
-		const down = services.filter((/** @type {any} */ s) => s.status === 'down').length;
-		const warn = services.filter((/** @type {any} */ s) => s.status === 'warn').length;
-		const up =
-			services.length - down - services.filter((/** @type {any} */ s) => s.status === 'off').length;
+		// Comme le bilan de la carte : les tuiles et les pastilles de chaque gestionnaire, par leur `state`.
+		const services = [
+			...(d.services ?? []),
+			...(d.managers ?? []).flatMap((/** @type {any} */ m) => m.dots ?? [])
+		];
+		const down = services.filter((/** @type {any} */ s) => s.state === 'off').length;
+		const warn = services.filter((/** @type {any} */ s) => s.state === 'warn').length;
+		const up = services.filter((/** @type {any} */ s) => s.state === 'up').length;
 		return {
 			text: join(
 				services.length ? `${up} / ${services.length} en ligne` : '',
@@ -120,7 +140,8 @@ const SAYS = {
 		const n = (d.streams ?? []).length;
 		return {
 			text: n ? plural(n, 'lecture en cours', 'lectures en cours') : 'rien en lecture',
-			short: n ? `${n}` : '0'
+			short: plural(n, 'flux', 'flux'),
+			idle: !n
 		};
 	},
 	cameras: (d) => {
@@ -136,14 +157,26 @@ const SAYS = {
 			level: n ? 'warn' : undefined
 		};
 	},
-	network: (d) => ({
-		text: join(
-			d.state === 'secure' ? 'tout est en place' : d.state,
-			d.stats?.[0] && `${d.stats[0].value} ${d.stats[0].label}`
-		),
-		short: d.stats?.[0]?.value ?? '',
-		level: d.state && d.state !== 'secure' ? 'warn' : undefined
-	}),
+	network: (d) => {
+		// La part des requêtes DNS bloquées (« 14.4% ») : un chiffre qui parle, à la différence du total du jour.
+		const blocked = parseFloat(
+			String(d.stats?.find((/** @type {any} */ s) => /bloqu/i.test(s.label))?.value ?? '').replace(
+				',',
+				'.'
+			)
+		);
+		const pct = Number.isFinite(blocked) ? Math.round(blocked) : null;
+		return {
+			text: join(
+				d.state === 'secure' ? 'tout est en place' : d.state,
+				d.stats?.[0] && `${d.stats[0].value} ${d.stats[0].label}`
+			),
+			short: pct !== null ? `${pct} % bloquées` : d.state === 'secure' ? 'en place' : '',
+			ratio: part(pct),
+			tone: 'neutral',
+			level: d.state && d.state !== 'secure' ? 'warn' : undefined
+		};
+	},
 	calendar: (d) => {
 		const [next] = d.items ?? [];
 		return {
@@ -176,13 +209,14 @@ const SAYS = {
 			num(d.counts?.pending) !== null && `${d.counts.pending} en attente`,
 			num(d.counts?.processing) !== null && `${d.counts.processing} en cours`
 		),
-		short: count(d.counts?.pending)
+		short: num(d.counts?.pending) !== null ? `${count(d.counts.pending)} en attente` : '',
+		idle: !d.counts?.pending
 	}),
 	updates: (d) => {
 		const n = (d.updates ?? []).length;
 		return {
 			text: n ? plural(n, 'image en retard', 'images en retard') : 'tout est à jour',
-			short: `${n}`
+			short: n ? `${n} à faire` : 'à jour'
 		};
 	},
 	containers: (d) => ({
@@ -199,7 +233,8 @@ const SAYS = {
 			d.late ? plural(d.late, 'en retard', 'en retard') : null,
 			!d.failed && !d.late && num(d.total) !== null && `${d.total} à jour`
 		),
-		short: d.failed || d.late ? `${(d.failed ?? 0) + (d.late ?? 0)}` : count(d.total),
+		short:
+			num(d.total) !== null ? `${d.total - (d.failed ?? 0) - (d.late ?? 0)}/${d.total} OK` : '',
 		level: d.failed ? 'down' : d.late ? 'warn' : undefined
 	}),
 	indexers: (d) => ({
@@ -218,7 +253,12 @@ const SAYS = {
 				d.soon ? plural(d.soon, 'bientôt échu', 'bientôt échus') : null,
 				next && `prochain dans ${next.days} j`
 			),
-			short: next ? `${next.days} j` : count(d.total),
+			short:
+				num(d.total) !== null
+					? `${d.total - (d.expired ?? 0) - (d.soon ?? 0)}/${d.total} valides`
+					: next
+						? `${next.days} j`
+						: '',
 			level: d.expired ? 'down' : d.soon ? 'warn' : undefined
 		};
 	},
@@ -267,11 +307,14 @@ const SAYS = {
 				num(ups.charge) !== null && `${ups.charge} %`,
 				num(ups.power) !== null && `${Math.round(ups.power)} W`
 			),
-			short: battery
-				? `${ups.charge ?? ''} %`
-				: num(ups.power) !== null
-					? `${Math.round(ups.power)} W`
-					: '',
+			short: [
+				num(ups.charge) !== null && `${ups.charge} %`,
+				battery ? 'batterie' : ups.state === 'line' ? 'secteur' : null
+			]
+				.filter(Boolean)
+				.join(' '),
+			ratio: part(ups.charge),
+			tone: 'good',
 			level: battery ? 'down' : undefined
 		};
 	},
@@ -309,7 +352,12 @@ const SAYS = {
 					(s.open.count ? plural(s.open.count, 'ouverture', 'ouvertures') : 'tout fermé'),
 				num(s.people?.count) !== null && `${s.people.count} / ${s.people.total} présents`
 			),
-			short: num(s.lights?.count) !== null ? `${s.lights.count}` : ''
+			short:
+				num(s.lights?.count) === null
+					? ''
+					: s.lights.count
+						? plural(s.lights.count, 'allumée', 'allumées')
+						: 'tout éteint'
 		};
 	},
 	router: (d) => ({
@@ -331,7 +379,7 @@ export function summaryOf(type, widget) {
 	const status = widget?.status ?? 'loading';
 	if (status === 'loading') return { level: 'loading', text: '', short: '' };
 	if (!widget?.data) return { level: 'down', text: 'hors ligne', short: '—' };
-	/** @type {{ text: string, short: string, level?: Level }} */
+	/** @type {{ text: string, short: string, level?: Level } & Extra} */
 	let said = { text: '', short: '' };
 	try {
 		said = SAYS[type]?.(widget.data) ?? said;
@@ -341,7 +389,14 @@ export function summaryOf(type, widget) {
 	const rank = { ok: 0, loading: 0, warn: 1, down: 2 };
 	const from = /** @type {Level} */ (status === 'warn' || status === 'down' ? status : 'ok');
 	const level = said.level && rank[said.level] > rank[from] ? said.level : from;
-	return { level, text: said.text ?? '', short: said.short ?? '' };
+	const { ratio, tone, bars, idle } = said;
+	/** @type {Summary} */
+	const summary = { level, text: said.text ?? '', short: said.short ?? '' };
+	// Les extras seulement s'ils disent quelque chose : un résumé sans jauge reste égal à lui-même.
+	if (ratio !== undefined) Object.assign(summary, { ratio, tone: tone ?? 'use' });
+	if (bars) summary.bars = bars;
+	if (idle) summary.idle = true;
+	return summary;
 }
 
 /** Les types qui savent se résumer. */

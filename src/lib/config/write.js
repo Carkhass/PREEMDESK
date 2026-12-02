@@ -20,7 +20,7 @@ import { keepFormat } from './keep-format.js';
  *   },
  *   appearance?: Record<string, string | number | boolean>,
  *   ambiances?: { name: string, values: Record<string, unknown> }[],
- *   deskLabels?: { desk: string, group?: string, pinned?: string[] },
+ *   deskLabels?: { desk: string, group?: string, pinned?: string[], hide?: string[] },
  *   serviceOrder?: string[],
  *   unwatched?: string[],
  *   switchedOff?: string[],
@@ -235,17 +235,22 @@ function writeDesks(doc, desks) {
 }
 
 /**
- * Les socles et les cartes gardées d'un desk en étiquettes. Seul un desk déjà en étiquettes s'écrit ainsi.
+ * Les socles, les cartes gardées et les onglets retirés d'un desk en étiquettes. Seul un desk déjà en
+ * étiquettes s'écrit ainsi.
  * @param {import('yaml').Document} doc
- * @param {{ desk: string, group?: string, pinned?: string[] }} edit
+ * @param {{ desk: string, group?: string, pinned?: string[], hide?: string[] }} edit
  */
-function writeDeskLabels(doc, { desk, group, pinned }) {
+function writeDeskLabels(doc, { desk, group, pinned, hide }) {
 	const desks = doc.getIn(['layouts', 'desks'], true);
 	const node = isSeq(desks)
 		? /** @type {any} */ (desks).items.find((/** @type {any} */ item) => isMap(item) && item.get('id') === desk)
 		: null;
 	if (!node?.has('labels')) throw new EditRefused('ce desk n’est pas en étiquettes');
-	const values = { ...(group ? { group } : {}), ...(pinned?.length ? { pinned } : {}) };
+	const values = {
+		...(group ? { group } : {}),
+		...(pinned?.length ? { pinned } : {}),
+		...(hide?.length ? { hide } : {})
+	};
 	node.set('labels', doc.createNode(values, { flow: true }));
 }
 

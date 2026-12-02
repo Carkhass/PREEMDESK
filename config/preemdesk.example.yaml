@@ -477,10 +477,12 @@ layouts:
       # Son ordre sur téléphone, de haut en bas (bouton d'édition du téléphone, ou menu des desks) ;
       # absent : l'ordre commun ci-dessous.
       mobile: [alerts, network, guests, topology, terminal]
-    # Un desk en étiquettes : rien à placer. Il montre les cartes de tous les autres desks en étiquettes, rangées en
-    # socles à gauche (le dock) ; un clic en ouvre une à droite (la scène). Rien ne défile : quand la place manque,
-    # les étiquettes perdent leur chiffre, se serrent, puis le dock s'élargit. group : triage (défaut, ce qui demande
-    # l'attention en tête), category (par rubrique) ou host (par machine) ; pinned : les cartes ouvertes au chargement (◆ sur la carte).
+    # Un desk en étiquettes : rien à placer. Il montre les cartes de tous les autres desks : les sondes en étiquettes,
+    # rangées en socles à gauche (le dock), les vues en onglets au-dessus de la scène, Services en accueil ; un clic
+    # ouvre une carte dans la scène, Échap revient à l'accueil. Rien ne défile : quand la place manque, le dock
+    # s'élargit, puis ses alertes passent sur deux colonnes. group : triage (défaut, ce qui demande l'attention en
+    # tête), category (par rubrique) ou host (par machine) ; pinned : les cartes ouvertes au chargement (◆ sur la carte) ;
+    # hide : les vues qu'on ne veut pas en onglet (menu ONGLETS).
     # - id: vue
     #   name: VUE
     #   labels: { group: triage, pinned: [node] }

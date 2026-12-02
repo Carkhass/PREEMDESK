@@ -77,6 +77,9 @@ import { meta as linksMeta } from './links/meta.js';
  * @property {string} title
  * @property {string} [category] Sa rubrique dans la bibliothèque (`CARD_CATEGORIES`).
  * @property {string} [description] Une ligne sous son nom dans la bibliothèque.
+ * @property {'probe' | 'live' | 'view' | 'home' | 'none'} family Sa place dans la vue en étiquettes : une sonde
+ *   dans le dock (`probe`), dans le dock seulement s'il se passe quelque chose (`live`), un onglet au-dessus de la
+ *   scène (`view`), à côté de Services dans l'accueil (`home`), ou absente (`none` : les alertes, le bandeau).
  * @property {{ min: { w: number, h: number }, default: { w: number, h: number } }} size Cases de grille.
  * @property {boolean} fill Occupe la hauteur restante de sa colonne.
  * @property {Record<string, unknown>} options Options et valeurs par défaut.
