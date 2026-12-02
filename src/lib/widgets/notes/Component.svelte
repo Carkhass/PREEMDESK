@@ -191,7 +191,11 @@
 </Panel>
 
 <style>
+	/* Une note longue défile dans sa carte, partout où sa hauteur est imposée (plateau, scène des étiquettes). */
 	.note {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
 		display: flex;
 		flex-direction: column;
 		gap: 0.35rem;

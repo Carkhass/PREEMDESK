@@ -2010,17 +2010,6 @@
 		min-height: 0;
 		container: card / size;
 	}
-	/* Comme sur le plateau (`layout.css`) : la hauteur est imposée, le corps défile sous l'en-tête (les notes). */
-	.scene-card :global(.panel-body) {
-		flex: 1;
-		display: flex;
-		flex-direction: inherit;
-		flex-wrap: inherit;
-		gap: inherit;
-		min-width: 0;
-		min-height: 0;
-		overflow-y: auto;
-	}
 	/* Se brancher : la carte se dévoile de haut en bas, par paliers, sous une ligne de balayage. */
 	.animated .scene-cell.jack .scene-card {
 		animation: jack-in 340ms steps(9) both;
