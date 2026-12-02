@@ -93,7 +93,7 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 ### Disposer les cartes
 
 - **Un desk en étiquettes.** Un desk déclaré `labels: {}` ne place aucune carte : il montre celles de tous les autres
-  desks, chacune à sa place. Les sondes (Hyperviseur, Stockage, Onduleur, Certificats…) vont au dock, à gauche, une
+  desks, chacune à sa place. Une installation neuve en a un, ZEN. Les sondes (Hyperviseur, Stockage, Onduleur, Certificats…) vont au dock, à gauche, une
   ligne chacune avec sa valeur en clair (« 6/7 OK », « 66 % ») et une petite jauge quand c'est une part ; l'activité
   (lecture, téléchargements, demandes) n'y paraît que quand quelque chose est en cours. Une sonde en alerte devient un
   bandeau en tête, « À SURVEILLER » ; le survol d'une sonde montre sa fiche. Les vues (Ressources, Calendrier,

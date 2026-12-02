@@ -494,8 +494,8 @@ test('desks : une config sans desks en a un seul, les suivants gardent leur id',
 	);
 	assert.deepEqual(types, ['flow', 'releases', 'topology']);
 
-	// La config par défaut est valide et montre plusieurs desks.
-	assert.equal(toDesks(CONFIG.layouts).length, 2);
+	// La config par défaut est valide et montre plusieurs desks, dont la vue en étiquettes.
+	assert.equal(toDesks(CONFIG.layouts).length, 3);
 	const parsed = parseConfigText(
 		`layouts:
   desktop:

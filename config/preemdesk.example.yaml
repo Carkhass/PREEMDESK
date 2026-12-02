@@ -483,9 +483,9 @@ layouts:
     # s'élargit, puis ses alertes passent sur deux colonnes. group : triage (défaut, ce qui demande l'attention en
     # tête), category (par rubrique) ou host (par machine) ; pinned : les cartes ouvertes au chargement (◆ sur la carte) ;
     # hide : les vues qu'on ne veut pas en onglet (menu ONGLETS).
-    # - id: vue
-    #   name: VUE
-    #   labels: { group: triage, pinned: [node] }
+    - id: zen
+      name: ZEN
+      labels: { group: triage, pinned: [node] }
   # L'ordre commun sur téléphone, pour les desks qui n'ont pas le leur.
   mobile:
     widgets: [node, alerts, guests, tabs, terminal]

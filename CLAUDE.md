@@ -583,7 +583,8 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   mode kiosque). La première boîte du dock et la barre d'onglets (ou le tiroir) partent à la même hauteur : le plus haut des
   deux descend (`--pad-dock`, `--pad-scene`, mesurés par `fit`), sauf si le dock ne tient plus ainsi ; les attaches
   des socles sur le bus sont des vias (anneau, cœur allumé, bout de piste), orange pour À SURVEILLER ; ROUVRIR l'incident est passé
-  au bout de la barre d'onglets, d'où il ne fait plus grandir la ligne d'état.
+  au bout de la barre d'onglets, d'où il ne fait plus grandir la ligne d'état. Le YAML du premier lancement
+  (`CONFIG`, `starterYaml`) et l'exemple ont un desk ZEN en étiquettes.
 - **Mode e-ink** — Pour liseuse ou écran à encre : noir et blanc franc, sans dégradé ni transparence ni animation,
   rafraîchissement lent et complet de la page. À valider sur un vrai écran.
 - **En-tête latéral** — L'en-tête à gauche ou à droite de l'écran (`side: left | right`) : les quatre blocs empilés en
