@@ -1479,7 +1479,8 @@
 		display: block;
 		margin: 0 0 0.625rem;
 		break-inside: avoid;
-		background: rgb(9 9 11 / 0.86);
+		background: var(--card-bg, #000);
+		backdrop-filter: var(--card-blur, none);
 		clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
 		box-shadow:
 			inset 0 1px 0 color-mix(in srgb, var(--acc) 50%, transparent),
@@ -1503,7 +1504,8 @@
 	/* Les bandeaux du TRIAGE gardent un fond : un fond d'écran chargé ne passe pas sous leur texte. */
 	.sec > .so-b {
 		padding: 0;
-		background: rgb(9 9 11 / 0.86);
+		background: var(--card-bg, #000);
+		backdrop-filter: var(--card-blur, none);
 	}
 	.socle.one {
 		display: grid;
@@ -1512,10 +1514,10 @@
 		column-gap: 0.625rem;
 		padding: 0 0.375rem 0 0.75rem;
 	}
-	/* NOMINAL, en TRIAGE : plus discret encore. */
+	/* NOMINAL, en TRIAGE : plus discret encore (sans le liseré d'accent ni le coin coupé). Le fond suit celui des cartes. */
 	.socle.quiet {
 		clip-path: none;
-		background: rgb(9 9 11 / 0.66);
+		background: var(--card-bg, #000);
 		box-shadow: inset 0 0 0 1px var(--color-line-soft);
 	}
 	.socle.quiet .host {
