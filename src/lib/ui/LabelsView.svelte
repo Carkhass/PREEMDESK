@@ -31,7 +31,8 @@
 	 *   critical?: { id: string, title: string, meta?: string, href?: string, service?: string, seen?: boolean, since: number, fixed?: boolean }[],
 	 *   onsee?: (ids: string[]) => void,
 	 *   now?: number,
-	 *   instances?: { name: string, kind: string }[]
+	 *   instances?: { name: string, kind: string }[],
+	 *   artifacts?: number
 	 * }}
 	 * `critical` : les incidents critiques de la page (ceux de l'onglet ALERTE, absent de ce desk) ; `onsee` les
 	 * dit vus, ce qui arrête les effets de l'alerte. `instances` : les sources déclarées, pour nommer celle d'une
@@ -51,7 +52,8 @@
 		critical = [],
 		onsee,
 		now = Date.now(),
-		instances = []
+		instances = [],
+		artifacts = 0
 	} = $props();
 	const uid = $props.id();
 
@@ -464,11 +466,121 @@
 		return at ? `grid-column:${at.x + 1} / span ${at.w};grid-row:${at.y + 1}` : '';
 	}
 
+	/** Sous son étiquette, au téléphone : toute la largeur, sa hauteur d'ajout. @param {string} type */
+	const heightOf = (type) =>
+		`height:${(CARD_SIZES[type]?.def ?? [18, 10])[1] * PLATEAU_CELL_REM}rem`;
+
 	/** La place d'une carte ouverte : sa taille d'ajout, sans dépasser la scène. @param {string} type */
 	function sizeOf(type) {
 		const [w, h] = CARD_SIZES[type]?.def ?? [18, 10];
 		return `width:min(100%, ${w * PLATEAU_CELL_REM}rem);height:${h * PLATEAU_CELL_REM}rem`;
 	}
+
+	/* ---------- La veille : 45 s sans geste, la scène vide s'endort ---------- */
+	/** Sans geste depuis ce temps, la scène vide passe en veille : moins de lumière fixe sur l'écran. */
+	const SLEEP_MS = 45_000;
+	let asleep = $state(false);
+	let sleepTitle = $state('');
+	const stateWord = $derived(
+		worst === 'down' ? 'DÉGRADÉ' : worst === 'warn' ? 'FONCTIONNEL' : 'NOMINAL'
+	);
+	// Une carte ouverte, un incident, un écran étroit : on n'endort rien.
+	const sleeping = $derived(asleep && !open.length && !drawerOpen && useGrid);
+	$effect(() => {
+		if (!active || !animated) {
+			asleep = false;
+			return;
+		}
+		let last = Date.now();
+		let sleptAt = 0;
+		const wake = () => {
+			last = Date.now();
+			// Le geste qui l'a vue s'endormir ne la réveille pas aussitôt.
+			if (asleep && last - sleptAt > 800) asleep = false;
+		};
+		const events = ['pointermove', 'pointerdown', 'keydown', 'wheel'];
+		for (const type of events) addEventListener(type, wake, { passive: true });
+		const timer = setInterval(() => {
+			if (!asleep && Date.now() - last > SLEEP_MS) {
+				asleep = true;
+				sleptAt = Date.now();
+			}
+		}, 4000);
+		return () => {
+			for (const type of events) removeEventListener(type, wake);
+			clearInterval(timer);
+		};
+	});
+	/** @type {HTMLElement | undefined} */
+	let sleepHead = $state();
+	// Le titre se décode une fois en s'endormant, comme celui de l'en-tête ; ensuite, rien qu'un glitch bref
+	// de loin en loin.
+	$effect(() => {
+		if (!sleeping) return;
+		const stop = decode(`SYSTÈME : ${stateWord}`, 900, (frame) => (sleepTitle = frame));
+		/** @type {ReturnType<typeof setTimeout>} */
+		let timer;
+		const later = () => {
+			timer = setTimeout(
+				() => {
+					if (sleepHead) glitchSection(sleepHead);
+					later();
+				},
+				6000 + Math.random() * 9000
+			);
+		};
+		later();
+		return () => {
+			stop();
+			clearTimeout(timer);
+		};
+	});
+	/* Autour du titre endormi, les mêmes éclats que près du logo de l'en-tête, à son rythme (`artifacts`, 0 à 100). */
+	const BIT_GLYPHS = '!<>-_/[]{}=+*^?#01ABCDEFXYZ';
+	const BIT_COLORS = ['var(--acc)', 'var(--sec)', 'var(--color-pink)', 'var(--color-cyan)'];
+	const BIT_MS = 170;
+	/** @type {{ id: number, x: number, y: number, color: string, text: string, width: number }[]} */
+	let bits = $state([]);
+	$effect(() => {
+		const level = artifacts;
+		const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		if (!sleeping || reduced || level <= 0) return;
+		let next = 0;
+		/** @type {ReturnType<typeof setTimeout>} */
+		let timer;
+		const burst = () => {
+			const fresh = Array.from({ length: 1 + Math.floor(Math.random() * 3) }, () => {
+				const bar = Math.random() < 0.4;
+				return {
+					id: next++,
+					x: Math.random() * 100,
+					y: Math.random() * 140 - 20,
+					color: BIT_COLORS[Math.floor(Math.random() * BIT_COLORS.length)],
+					text: bar ? '' : BIT_GLYPHS[Math.floor(Math.random() * BIT_GLYPHS.length)],
+					width: bar ? 1 + Math.random() * 3 : 0
+				};
+			});
+			bits = [...bits, ...fresh];
+			// Par l'identifiant : l'état réactif garde des copies, pas ces objets.
+			const gone = new Set(fresh.map((bit) => bit.id));
+			setTimeout(() => (bits = bits.filter((bit) => !gone.has(bit.id))), BIT_MS);
+			timer = setTimeout(burst, pause());
+		};
+		// La même pause que l'en-tête : environ 3 s au niveau 50, plus vite au-dessus.
+		const pause = () => (Math.random() + 0.25) * (6000 * (1 - level / 100) + 300);
+		timer = setTimeout(burst, pause());
+		return () => {
+			clearTimeout(timer);
+			bits = [];
+		};
+	});
+
+	/** L'onde de l'oscilloscope : une sinusoïde dont l'amplitude respire, sur deux largeurs pour boucler. */
+	const WAVE = Array.from(
+		{ length: 121 },
+		(_, i) =>
+			`${i ? 'L' : 'M'}${i * 10},${(30 + Math.sin((i * Math.PI) / 10) * (6 + 10 * Math.abs(Math.sin((i * Math.PI) / 60)))).toFixed(1)}`
+	).join(' ');
 </script>
 
 {#snippet seeButton(/** @type {any} */ alert)}
@@ -480,6 +592,27 @@
 			onclick={() => onsee([alert.id])}>{alert.seen ? 'VU ✓' : 'VU'}</button
 		>
 	{/if}
+{/snippet}
+
+<!-- Une carte ouverte : sa barre (nom, GARDER, fermer) et la carte. Au téléphone, sous son étiquette. -->
+{#snippet openCard(/** @type {any} */ slot, /** @type {string} */ style, inline = false)}
+	{@const { title, source } = nameOf(slot)}
+	<div class="scene-cell" class:inline class:jack={jacking === slot.key} {style}>
+		<div class="scene-bar font-mono">
+			<span class="scene-name">{title}{source ? ` // ${source}` : ''}</span>
+			{#if onsave}
+				<button
+					type="button"
+					aria-pressed={pinned.includes(slot.key)}
+					title="Garder ouverte au chargement"
+					onclick={() => pin(slot.key)}
+					>{pinned.includes(slot.key) ? '◆ GARDÉE' : '◇ GARDER'}</button
+				>
+			{/if}
+			<button type="button" onclick={() => toggle(slot.key)} aria-label="Fermer {title}">✕</button>
+		</div>
+		<div class="scene-card" data-scene={slot.key}>{@render card(slot)}</div>
+	</div>
 {/snippet}
 
 <!-- Un incident critique sans chaîne : son titre, depuis quand, ses cartes, son lien, VU. -->
@@ -583,6 +716,7 @@
 						>
 						<span class="caret font-mono" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
 					</button>
+					{#if !wide && isOpen}{@render openCard(label.slot, heightOf(label.slot.type), true)}{/if}
 				{/each}
 				{#if socle.items.some((item) => !alarm(item))}
 					<div class="chips">
@@ -610,6 +744,11 @@
 								{#if label.summary.short}<span class="short font-mono">{label.summary.short}</span
 									>{/if}
 							</button>
+							{#if !wide && isOpen}{@render openCard(
+									label.slot,
+									heightOf(label.slot.type),
+									true
+								)}{/if}
 						{/each}
 					</div>
 				{/if}
@@ -722,64 +861,68 @@
 				? `grid-template-columns:repeat(${layout.columns}, minmax(0, 1fr));grid-template-rows:repeat(${layout.rows}, minmax(0, 1fr))`
 				: undefined}
 		>
-			{#each openSlots.filter((slot) => !layout || placeOf(slot.key)) as slot (slot.key)}
-				{@const { title, source } = nameOf(slot)}
-				<div
-					class="scene-cell"
-					class:jack={jacking === slot.key}
-					style={layout ? cellStyle(slot.key) : sizeOf(slot.type)}
-				>
-					<div class="scene-bar font-mono">
-						<span class="scene-name">{title}{source ? ` // ${source}` : ''}</span>
-						{#if onsave}
-							<button
-								type="button"
-								aria-pressed={pinned.includes(slot.key)}
-								title="Garder ouverte au chargement"
-								onclick={() => pin(slot.key)}
-								>{pinned.includes(slot.key) ? '◆ GARDÉE' : '◇ GARDER'}</button
-							>
-						{/if}
-						<button type="button" onclick={() => toggle(slot.key)} aria-label="Fermer {title}"
-							>✕</button
-						>
-					</div>
-					<div class="scene-card" data-scene={slot.key}>{@render card(slot)}</div>
-				</div>
+			{#each wide ? openSlots.filter((slot) => !layout || placeOf(slot.key)) : [] as slot (slot.key)}
+				{@render openCard(slot, layout ? cellStyle(slot.key) : sizeOf(slot.type))}
 			{:else}
-				<div class="zen">
-					<div class="zen-state {worst}">
-						<p class="zen-title">
-							SYSTÈME :
-							<strong
-								>{worst === 'down'
-									? 'DÉGRADÉ'
-									: worst === 'warn'
-										? 'FONCTIONNEL'
-										: 'NOMINAL'}</strong
-							>
-						</p>
-						<span class="zen-sep" aria-hidden="true">//</span>
-						<div class="zen-lines">
+				{#if sleeping}
+					<div class="sleep {worst}" role="status">
+						<div class="drift">
+							<div class="sleep-head">
+								<h2 bind:this={sleepHead}>{sleepTitle || `SYSTÈME : ${stateWord}`}</h2>
+								<span class="sleep-bits" aria-hidden="true">
+									{#each bits as bit (bit.id)}
+										<span
+											class="bit font-mono"
+											style="left:{bit.x}%;top:{bit.y}%;color:{bit.color};{bit.width
+												? `width:${bit.width}rem;height:3px;background:${bit.color}`
+												: ''}">{bit.text}</span
+										>
+									{/each}
+								</span>
+							</div>
 							{#each zenLines as line (line.level)}
-								<p class="zen-line {line.level}">
-									{#if line.label}<span>{line.label} :</span>{/if}
-									<strong>{line.text}</strong>
-								</p>
+								<p class="font-mono">{line.label ? `${line.label} : ` : ''}{line.text}</p>
 							{/each}
+							<svg class="scope" viewBox="0 0 600 60" preserveAspectRatio="none" aria-hidden="true"
+								><path d={WAVE} /></svg
+							>
 						</div>
 					</div>
-					{#if servicesSlot}
-						<div class="scene-cell zen-services">
-							<div class="scene-card">
-								{@render card({
-									...servicesSlot,
-									options: { ...servicesSlot.options, airy: true }
-								})}
+				{:else}
+					<div class="zen">
+						<div class="zen-state {worst}">
+							<p class="zen-title">
+								SYSTÈME :
+								<strong
+									>{worst === 'down'
+										? 'DÉGRADÉ'
+										: worst === 'warn'
+											? 'FONCTIONNEL'
+											: 'NOMINAL'}</strong
+								>
+							</p>
+							<span class="zen-sep" aria-hidden="true">//</span>
+							<div class="zen-lines">
+								{#each zenLines as line (line.level)}
+									<p class="zen-line {line.level}">
+										{#if line.label}<span>{line.label} :</span>{/if}
+										<strong>{line.text}</strong>
+									</p>
+								{/each}
 							</div>
 						</div>
-					{/if}
-				</div>
+						{#if servicesSlot}
+							<div class="scene-cell zen-services">
+								<div class="scene-card">
+									{@render card({
+										...servicesSlot,
+										options: { ...servicesSlot.options, airy: true }
+									})}
+								</div>
+							</div>
+						{/if}
+					</div>
+				{/if}
 			{/each}
 		</div>
 	</div>
@@ -1144,6 +1287,12 @@
 		max-width: 100%;
 		min-height: 0;
 	}
+	/* Au téléphone, la carte s'ouvre sous son étiquette, sur toute la largeur du socle. */
+	.scene-cell.inline {
+		grid-column: 1 / -1;
+		width: 100%;
+		margin: 0.25rem 0 0.5rem;
+	}
 	.scene-bar {
 		display: flex;
 		align-items: center;
@@ -1468,6 +1617,83 @@
 	.zen-line.down strong {
 		color: var(--color-red);
 	}
+	/* La veille : le titre en grand, un oscilloscope lent, le tout qui dérive contre le marquage. Pas à pas :
+	   une animation continue ferait redessiner la page à chaque image de l'écran. */
+	.sleep {
+		width: 100%;
+		height: 100%;
+		display: grid;
+		place-items: center;
+	}
+	.drift {
+		display: grid;
+		gap: 0.7rem;
+		justify-items: center;
+		text-align: center;
+		width: min(100%, 48rem);
+		animation: drift 90s steps(90) infinite alternate;
+	}
+	.sleep h2 {
+		margin: 0;
+		font: 700 clamp(2.4rem, 5vw, 4.6rem)/1 var(--font-display);
+		letter-spacing: 0.08em;
+		white-space: nowrap;
+		color: var(--color-green);
+		text-shadow: 0 0 24px rgb(122 212 106 / 0.35);
+	}
+	.sleep.warn h2 {
+		color: var(--color-warn);
+		text-shadow: 0 0 24px rgb(255 159 28 / 0.35);
+	}
+	.sleep.down h2 {
+		color: var(--color-red);
+		text-shadow: 0 0 24px rgb(255 26 26 / 0.4);
+	}
+	.sleep-head {
+		position: relative;
+	}
+	.sleep-bits {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+	}
+	.bit {
+		position: absolute;
+		font-size: 0.9rem;
+		font-weight: 700;
+		line-height: 1;
+	}
+	.sleep p {
+		margin: 0;
+		font-size: 0.85rem;
+		color: var(--color-label);
+	}
+	.scope {
+		width: 100%;
+		height: 3.75rem;
+		overflow: hidden;
+	}
+	.scope path {
+		fill: none;
+		stroke: var(--acc);
+		stroke-width: 1.5;
+		opacity: 0.7;
+		transform-box: fill-box;
+		animation: scope 24s steps(240) infinite;
+	}
+	@keyframes scope {
+		to {
+			transform: translateX(-50%);
+		}
+	}
+	@keyframes drift {
+		from {
+			transform: translate(-14px, -10px);
+		}
+		to {
+			transform: translate(14px, 10px);
+		}
+	}
 	.zen-services {
 		width: 100%;
 		min-height: 0;
@@ -1550,7 +1776,9 @@
 	@media (prefers-reduced-motion: reduce) {
 		.knot.root.beat,
 		.animated .scene-cell.jack .scene-card,
-		.animated .scene-cell.jack::after {
+		.animated .scene-cell.jack::after,
+		.drift,
+		.scope path {
 			animation: none;
 		}
 	}

@@ -559,8 +559,12 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   c'est une machine (fiche qui fournit `node`), sinon AILLEURS ; TRANSVERSAL pour les cartes sans source unique ;
   un desk en étiquettes a son bouton d'édition grisé, gardé pour la chaîne des outils (ses cartes se posent sur les autres desks), et pas de
   bibliothèque ni VIDER / OUBLIER quand on y passe en édition ; ZEN donne à Services des colonnes larges (`airy`) ;
-  TOUT FERMER vide la scène. Puis : veille de la scène, téléphone (une carte ouverte s'affiche sous tout le dock :
-  l'ouvrir sous son étiquette), cartes ajoutées d'elles-mêmes pour les sources qu'aucun desk ne montre.
+  TOUT FERMER vide la scène. Faits aussi : veille de la scène vide après 45 s sans geste (`SLEEP_MS` : titre en grand qui
+  se décode une fois puis glitche de loin en loin, avec les éclats du logo à leur rythme (`artifacts`), ses alertes, oscilloscope lent, dérive pas à pas contre le marquage ; jamais avec une carte ouverte ou le
+  tiroir, ni en mode léger, sans animations ou au téléphone) ; au téléphone, une carte ouverte s'affiche sous son
+  étiquette, dans son socle (`openCard`, `inline`) ; une carte pour chaque source qu'aucune carte ne lit
+  (`unshownCards`, `toDesks(layouts, instances)` : la première carte de sa fiche, sur cette source ; pas la carte
+  générée, vide sans ses champs).
 - **Mode e-ink** — Pour liseuse ou écran à encre : noir et blanc franc, sans dégradé ni transparence ni animation,
   rafraîchissement lent et complet de la page. À valider sur un vrai écran.
 - **En-tête latéral** — L'en-tête à gauche ou à droite de l'écran (`side: left | right`) : les quatre blocs empilés en

@@ -2328,6 +2328,7 @@
 										onsee={seeIncidents}
 										{now}
 										instances={data.edit.sources ?? []}
+										artifacts={appearance.glitches ? appearance.artifacts : 0}
 									/>
 								</div>
 							{:else if visited.includes(i)}

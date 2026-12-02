@@ -98,7 +98,10 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   se referme. Au calme, une étiquette tient sa ligne, ou une puce (son nom, un chiffre) quand la place manque ; en alerte, une ligne avec son résumé, en tête du socle
   « À SURVEILLER ». Le survol d'une étiquette montre sa fiche. Rien ne défile : quand la place manque, les puces perdent
   leur chiffre, se serrent, puis le dock s'élargit. TRIAGE, RUBRIQUE ou HÔTE (la machine qui porte chaque carte, TRANSVERSAL pour celles qui mêlent leurs sources) choisit les socles ; ◇ GARDER sur une carte
-  ouverte la rouvre au chargement, TOUT FERMER vide la scène d'un coup. Scène vide : l'état d'ensemble et la carte Services. Une panne ouvre le tiroir
+  ouverte la rouvre au chargement, TOUT FERMER vide la scène d'un coup. Scène vide : l'état d'ensemble et la carte Services ;
+  après 45 s sans geste, elle passe en veille (l'état en grand, qui dérive lentement contre le marquage d'un écran OLED),
+  et un geste la réveille. Une source qu'aucune carte ne lit y a quand même la sienne. Au téléphone, une carte s'ouvre
+  sous son étiquette. Une panne ouvre le tiroir
   d'incident en tête de la scène : ce qui porte la machine en cause (hôte, invité), elle, puis ce qui tombe avec elle,
   chacun avec sa carte à ouvrir ; une panne sous une autre ne fait pas un second incident. RÉDUIRE le range, la
   pastille ⚠ INCIDENT du dock le rouvre, SOURDINE le fait taire, VU arrête les effets de l'alerte.

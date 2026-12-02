@@ -21,13 +21,14 @@ export async function load({ url, locals }) {
 	const appearance = parseAppearance(url.searchParams, appearanceDefaults);
 	// De l'extérieur, les images des caméras restent chez soi, sauf si `zones.outside` les nomme.
 	if (!allowedIn('cameras', zone)) appearance.cameras = false;
-	const desks = toDesks(config.layouts);
+	const instances = providerInstances(config.providers);
+	const desks = toDesks(config.layouts, instances);
+
 	const types = placedTypes(desks, appearance);
 	// La météo de l'en-tête : seulement d'une vraie source, ou de la démo, jamais une météo factice
 	// glissée au milieu de vraies données.
 	const weatherAvailable = availableWidgets().includes('weather') || config === CONFIG;
 	const headerWeather = appearance.headerWeather && weatherAvailable;
-	const instances = providerInstances(config.providers);
 	const offline = new Set((url.searchParams.get('offline') ?? '').split(',').filter(Boolean));
 
 	// Les certificats des services, vérifiés pendant que les cartes se remplissent : ceux qu'un

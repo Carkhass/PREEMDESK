@@ -14,6 +14,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   s'appelle désormais Calendrier.
 - Vue en étiquettes : socles par HÔTE, une machine par socle ; ce desk ne s'édite pas ; dans ZEN, la carte Services prend des colonnes larges et des lignes plus hautes.
 - Vue en étiquettes, scène vide : « SYSTÈME : NOMINAL », FONCTIONNEL (alertes de faible priorité) ou DÉGRADÉ (critique), et dessous les cartes en alerte par leur nom, par gravité (« 26 cartes, rien à signaler » sinon). Le bouton d'édition y est grisé, plus retiré : la chaîne des outils reste soudée aux desks.
+- Vue en étiquettes : la scène vide passe en veille après 45 s sans geste ; au téléphone, une carte s'ouvre sous son étiquette ; une source qu'aucune carte ne lit y reçoit la sienne.
 - Une carte que le serveur rend encore en chargement après une écriture du YAML garde ses données : Services ne se vide plus un instant quand on change de socles.
 - Services agrandi : la courbe de latence passe en bande sous le texte des tuiles.
 - Vue en étiquettes : un desk `labels: {}` montre les cartes de tous les autres desks en étiquettes rangées en socles,

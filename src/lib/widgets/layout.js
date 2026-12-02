@@ -1,4 +1,5 @@
-import { dataKey, mobileKey, parseDataKey } from '#lib/config/instances.js';
+import { CARD_SOURCES, dataKey, mobileKey, parseDataKey } from '#lib/config/instances.js';
+import { SOURCES } from '#lib/sources/index.js';
 import { DEFAULT_TABS, FIRST_DESK_ID, FIRST_DESK_NAME, MIN_HEIGHTS } from './types.js';
 
 /**
@@ -26,9 +27,11 @@ export function slotKey(widget) {
 /**
  * Les desks de la config, le premier d'abord. Une config sans `desks` en a un seul.
  * @param {any} layouts `layouts` de la config
+ * @param {{ name: string, kind: string }[]} [instances] Les sources : un desk en étiquettes ajoute une
+ *   carte pour chacune qu'aucune carte ne lit.
  * @returns {{ id: string, name: string, desktop: { columns?: string[], plateau?: PlateauConfig, widgets: SlotConfig[], screens?: { plateau: PlateauConfig, widgets: SlotConfig[] }[] }, wide: { columns?: string[], plateau?: PlateauConfig, widgets: SlotConfig[] } | null, mobile: string[] | null, labels: { group?: string, pinned?: string[] } | null }[]}
  */
-export function toDesks(layouts) {
+export function toDesks(layouts, instances = []) {
 	/** @param {any} layout */
 	const plain = (layout) =>
 		layout.plateau
@@ -58,7 +61,8 @@ export function toDesks(layouts) {
 		}))
 	];
 	// Un desk en étiquettes n'a pas de cartes à lui : il montre celles des autres desks, une fois chacune.
-	const shown = labelledCards(desks.filter((desk) => !desk.labels));
+	const placed = labelledCards(desks.filter((desk) => !desk.labels));
+	const shown = [...placed, ...unshownCards(placed, instances)];
 	return desks.map((desk) =>
 		desk.labels ? { ...desk, desktop: { columns: ['1fr'], widgets: shown }, wide: null } : desk
 	);
@@ -97,6 +101,38 @@ export function labelledCards(desks) {
 		}
 	}
 	return cards;
+}
+
+/** Les cartes qu'on n'ajoute pas d'office : une carte générée sans ses champs ne montre rien. */
+const NOT_AUTO = new Set(['api']);
+
+/**
+ * Une carte pour chaque source qu'aucune carte ne lit, pour que la vue en étiquettes montre tout : la
+ * première carte de sa fiche, sur cette source. Une carte lit la source qu'elle nomme, sinon
+ * la première déclarée de chaque service qu'elle accepte.
+ * @param {SlotConfig[]} cards
+ * @param {{ name: string, kind: string }[]} instances
+ * @returns {SlotConfig[]}
+ */
+export function unshownCards(cards, instances) {
+	const read = new Set(
+		cards.flatMap((card) => {
+			const role = CARD_SOURCES[card.type];
+			if (!role) return [];
+			if (card.sources?.length) return card.sources;
+			const first = role.kinds
+				.map((kind) => instances.find((instance) => instance.kind === kind)?.name)
+				.filter(Boolean);
+			return role.mode === 'one' ? first.slice(0, 1) : first;
+		})
+	);
+	return instances.flatMap(({ name, kind }) => {
+		if (read.has(name)) return [];
+		const type = SOURCES.find((source) => source.id === kind)?.cards?.find(
+			(card) => CARD_SOURCES[card] && !NOT_AUTO.has(card)
+		);
+		return type ? [{ type, sources: [name], col: 1 }] : [];
+	});
 }
 
 /**

@@ -49,6 +49,28 @@ test('étiquettes : le desk montre les cartes des autres, une fois chacune, ongl
 	assert.deepEqual(labelledCards([]), []);
 });
 
+test('étiquettes : une carte pour chaque source qu’aucune carte ne lit', () => {
+	const instances = [
+		{ name: 'proxmox', kind: 'proxmox' },
+		{ name: 'pve-2', kind: 'proxmox' },
+		{ name: 'nas', kind: 'unraid' },
+		{ name: 'radarr', kind: 'radarr' },
+		{ name: 'gitea', kind: 'api' }
+	];
+	const vue = toDesks(LAYOUTS, instances).find((desk) => desk.id === 'vue');
+	// `node` lit proxmox, `storage@nas` lit nas ; pve-2 n'a pas de carte, radarr non plus ; une carte
+	// générée sans ses champs ne montre rien : pas d'office.
+	assert.deepEqual(
+		vue?.desktop.widgets.slice(4).map((w) => [w.type, w.sources]),
+		[
+			['node', ['pve-2']],
+			['counters', ['radarr']]
+		]
+	);
+	// Les desks ordinaires n'en reçoivent pas.
+	assert.equal(toDesks(LAYOUTS, instances)[0].desktop.widgets.length, 2);
+});
+
 test('étiquettes : le schéma accepte un desk sans cartes, les autres en demandent toujours', () => {
 	const desks = v.parse(ConfigSchema.entries.layouts, LAYOUTS).desks ?? [];
 	assert.deepEqual(desks[1].widgets, []);
