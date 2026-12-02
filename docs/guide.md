@@ -75,6 +75,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Navigateur intégré.** Réglage « Ouvrir les services dans la page » : ils s'ouvrent dans une fenêtre sous l'en-tête.
   Le serveur vérifie d'abord le certificat de chaque service : auto-signé, expiré ou au mauvais nom, il s'ouvre dans un
   onglet, car dans la page il lui ferait perdre son cadenas. Une autorité de certification à soi : `NODE_EXTRA_CA_CERTS`.
+  Un lien en http (source sans `href` public) s'ouvre aussi dans un onglet ; le reste se règle dans le reverse proxy
+  (voir [Ouvrir les services dans la page](#ouvrir-les-services-dans-la-page)).
 - **Salutation.** À chaque chargement, « BONSOIR, CHOOM » (BONJOUR, BON APRÈM, NUIT BLANCHE… selon l'heure) prend
   la place du titre quelques secondes, seule dans l'en-tête ; `greetingName` y met ton nom. Affichage > Salutation au
   chargement la coupe.
@@ -437,6 +439,36 @@ tunnel (`http://gluetun:9696`).
   donne, parmi les invités de Proxmox : un LXC ou une VM porte par défaut le nom de son invité. Sans Proxmox, les
   services restent rangés sous Portainer, mais le bouton SSH de l'hôte Docker disparaît.
 - Les adresses par IP et port publié marchent toujours, et les deux façons peuvent se mêler.
+
+### Ouvrir les services dans la page
+
+Le navigateur intégré et la carte Page affichent un service dans une iframe : le service doit accepter d'être intégré
+par l'adresse de Preemdesk. Avec Caddy, un snippet commun, importé dans le `reverse_proxy` de chaque service :
+
+```
+(iframe) {
+	# L'en-tête du service, s'il en envoie un, refuserait l'intégration.
+	header_down -X-Frame-Options
+	header_down Content-Security-Policy "frame-ancestors 'self' https://preemdesk.example.org"
+}
+
+sonarr.example.org {
+	reverse_proxy sonarr:8989 {
+		import iframe
+		# Sonarr, Radarr, Lidarr, Prowlarr redirigent vers leur page de connexion en http : bloqué dans une
+		# page en https, l'iframe resterait noire.
+		header_down Location ^http:// https://
+	}
+}
+```
+
+- `frame-ancestors` nomme l'adresse exacte où l'on ouvre Preemdesk : ouvert sous un autre nom, ou par son IP, les
+  services refusent (« … a refusé de se connecter »).
+- Un service qui envoie sa propre `Content-Security-Policy` complète (Calibre-Web) la perd ici : y recopier ses autres
+  règles, ou laisser ce service dans un onglet (`frame: false` sur sa tuile).
+- Certains services refusent d'eux-mêmes : Home Assistant demande `use_x_frame_options: false` dans la section `http:`
+  de sa configuration. qBittorrent s'ouvre toujours dans un onglet : son interface reste vide dans une iframe.
+- Une page en http ne s'ouvre pas dans Preemdesk servi en https : chaque source garde un `href` en https.
 
 ### Docker sans Portainer
 
