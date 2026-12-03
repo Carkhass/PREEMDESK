@@ -88,7 +88,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		"Les liens vers les services s'ouvrent dans une lightbox, sans quitter le tableau de bord. Un service au certificat refusé (auto-signé, expiré) s'ouvre quand même dans un onglet. Désactivé : un nouvel onglet. Défaut : false.",
 	'appearance.servicesXl': 'Tuiles de la carte Services en grand, avec leur métrique.',
 	'appearance.cameras': "Images des caméras. false : la carte Caméras n'affiche rien.",
-	'appearance.alertEcg': "Alerte critique : tracé d'électrocardiogramme sous l'en-tête.",
+	'appearance.alertEcg': "Alerte critique : tracé d'électrocardiogramme sous l'en-tête (pas sur un desk en étiquettes, qui a son biomoniteur).",
 	'appearance.alertEdges': "Alerte critique : les bords de l'écran rougissent.",
 	'appearance.alertBeacon': 'Alerte critique : faisceaux de gyrophare.',
 	'appearance.alertBreach': "Alerte critique : cible, balayage et fragments d'intrusion.",

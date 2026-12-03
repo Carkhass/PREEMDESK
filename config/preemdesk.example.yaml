@@ -63,7 +63,7 @@ appearance:
                           # elle ne descend pas sous la hauteur où il tient, et grandit d'elle-même s'il déborde
   cameras: true           # false : la carte Caméras n'affiche aucune image
   # Effets de l'alerte critique
-  alertEcg: true          # tracé d'électrocardiogramme sous l'en-tête
+  alertEcg: true          # tracé d'électrocardiogramme sous l'en-tête (pas sur un desk en étiquettes)
   alertEdges: true        # bords de l'écran qui rougissent
   alertBeacon: false      # faisceaux de gyrophare
   alertBreach: false      # cible, balayage et fragments d'intrusion

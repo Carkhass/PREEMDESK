@@ -1,4 +1,9 @@
 <script>
+	import { slide } from 'svelte/transition';
+	import { untrack } from 'svelte';
+	import { autoScroll } from '#lib/fx/auto-scroll.js';
+	import Biotrace from '#lib/ui/Biotrace.svelte';
+	import { hottest, leadsOf, pulseOf } from '#lib/widgets/biomonitor.js';
 	import { cardSource, parseDataKey } from '#lib/config/instances.js';
 	import { MUTE_DURATIONS, muteEnd, muteUntil } from '#lib/providers/mute.js';
 	import CardMenu from '#lib/ui/CardMenu.svelte';
@@ -16,7 +21,7 @@
 	/**
 	 * La vue en étiquettes d'un desk, en trois familles de cartes (`meta.family`). À gauche le dock : les sondes,
 	 * rangées en socles, et l'activité (lecture, demandes) seulement quand il y en a ; une anomalie y est un bandeau,
-	 * le reste se résume en une phrase par socle. À droite la scène : la ligne d'état, le tiroir d'incident, puis les
+	 * le reste se résume en une phrase par socle. À droite la scène : le biomoniteur (état, pouls, incidents), puis les
 	 * vues en onglets (Services, l'accueil, avec météo, notes et liens ; Topologie, Flux…) et l'onglet des cartes
 	 * ouvertes depuis le dock. Rien ne défile dans le dock : quand la place manque, il s'élargit. `hide` : les vues
 	 * qu'on ne veut pas en onglet (menu ONGLETS).
@@ -451,6 +456,82 @@
 		worst === 'down' ? 'DÉGRADÉ' : worst === 'warn' ? 'FONCTIONNEL' : 'NOMINAL'
 	);
 
+	/* ---------- Le biomoniteur : la ligne d'état, son pouls, et le tiroir d'incident qui s'y ouvre ---------- */
+	/** Les machines qui ont un CPU : une par source de carte Hyperviseur. */
+	const bodies = $derived([
+		...new Map(
+			labels
+				.filter((label) => label.slot.type === 'node')
+				.map((label) => {
+					const data = propsOf(label.slot.dataKey)?.data;
+					const names = [data?.name, label.source].filter(Boolean);
+					return [
+						label.slot.dataKey,
+						{
+							names: names.length ? names : [label.name],
+							cpu: data?.cpu,
+							level: label.summary.level
+						}
+					];
+				})
+		).values()
+	]);
+	/** Ce qui est tombé : les racines et les incidents du tiroir, sinon les cartes en panne. */
+	const fallen = $derived.by(() => {
+		if (!drawerCount)
+			return labels
+				.filter((l) => l.family === 'probe' && l.slot.type !== 'node' && l.summary.level === 'down')
+				.map((l) => (l.twin ? `${l.name} ${l.source}` : l.name));
+		const known = new Set(bodies.flatMap(({ names }) => names.map((name) => compact(name))));
+		return [
+			...incidents.map((incident) => incident.root.name),
+			...loose.map((alert) => {
+				// « source:proxmox » : la machine de cette source, déjà là sous son nom.
+				const id = alert.id.slice(alert.id.indexOf(':') + 1);
+				return known.has(compact(id)) ? id : (alert.service ?? alert.title);
+			})
+		];
+	});
+	const carriers = $derived(
+		incidents.flatMap(({ path }) => path.filter(({ kind }) => kind === 'host').map((l) => l.name))
+	);
+	const bio = $derived(leadsOf(bodies, fallen, carriers));
+	const pulse = $derived(pulseOf(bio.leads, worst));
+	const heat = $derived.by(() => {
+		/** @param {string} type */
+		const dataOf = (type) =>
+			labels.filter((l) => l.slot.type === type).map((l) => propsOf(l.slot.dataKey)?.data);
+		return hottest(dataOf('node'), dataOf('storage'));
+	});
+	const healthy = $derived(probes.filter((label) => !alarm(label)).length);
+	/** Déplié à la main, hors incident ; `recovering` : encore ouvert le temps de voir le cœur repartir. */
+	let unfolded = $state(false);
+	let recovering = $state(false);
+	const RECOVERY_MS = 3000;
+	const bioOpen = $derived(
+		drawerCount ? drawerOpen : (unfolded || recovering) && bio.leads.length > 0
+	);
+	function toggleBio() {
+		if (drawerCount) reducedFor = drawerOpen ? incidentsKey : '';
+		else {
+			unfolded = !bioOpen;
+			recovering = false;
+		}
+	}
+	let wasDrawn = false;
+	$effect(() => {
+		const drawn = drawerOpen;
+		const back = wasDrawn && !drawn && !drawerCount;
+		wasDrawn = drawn;
+		if (!back || !untrack(() => animated)) return;
+		recovering = true;
+		const timer = setTimeout(() => (recovering = false), RECOVERY_MS);
+		return () => {
+			clearTimeout(timer);
+			recovering = false;
+		};
+	});
+
 	/**
 	 * Les onglets : Services (l'accueil), puis chaque vue. Pas de chiffre sans raison : celui de Services, une
 	 * vue en défaut, la topologie pendant une panne.
@@ -561,7 +642,7 @@
 	let view = $state();
 	/**
 	 * Chaque cran, du moins au plus coûteux : un dock plus large, puis ses socles et ses bandeaux sur deux
-	 * colonnes, puis des bandeaux sans leur cause (la fiche de survol et la ligne d'état la gardent).
+	 * colonnes, puis des bandeaux sans leur cause (la fiche de survol et le biomoniteur la gardent).
 	 */
 	const STEPS = [
 		['', '28%'],
@@ -575,8 +656,8 @@
 	/** @type {HTMLElement | undefined} */
 	let stateBox = $state();
 	/**
-	 * Le dock s'élargit par crans jusqu'à tenir. En chemin, la première boîte du dock et la barre d'onglets (ou le
-	 * tiroir) partent à la même hauteur (`--pad-dock`, `--pad-scene`). Côte à côte seulement, et tant que le dock tient
+	 * Le dock s'élargit par crans jusqu'à tenir. En chemin, la première boîte du dock et la barre d'onglets
+	 * partent à la même hauteur (`--pad-dock`, `--pad-scene`). Côte à côte seulement, et tant que le dock tient
 	 * ainsi : sinon le dock d'abord, rien n'y défile.
 	 */
 	function fit() {
@@ -587,12 +668,17 @@
 				view.style.setProperty('--dock', width);
 				view.style.setProperty('--pad-dock', '0px');
 				view.style.setProperty('--pad-scene', '0px');
-				// La première boîte du dock (bandeau, incident ou socle) et ce qui suit la ligne d'état (onglets ou
-				// tiroir) partent à la même hauteur : le plus haut des deux descend.
+				// La première boîte du dock (bandeau, incident ou socle) et ce qui suit le biomoniteur (les onglets)
+				// partent à la même hauteur : le plus haut des deux descend.
 				const first = dock.querySelector('.ban, .inc, .socle');
 				const next = stateBox?.nextElementSibling;
 				if (aligned && wide && first && next) {
-					const gap = first.getBoundingClientRect().top - next.getBoundingClientRect().top;
+					// Ouvert, le biomoniteur pousse les onglets : le dock reste où il était, replié.
+					const deep = stateBox?.querySelector('.bio-deep');
+					const gap =
+						first.getBoundingClientRect().top -
+						next.getBoundingClientRect().top +
+						(deep?.getBoundingClientRect().height ?? 0);
 					view.style.setProperty(gap > 0 ? '--pad-scene' : '--pad-dock', `${Math.abs(gap)}px`);
 				}
 				if (dock.scrollHeight <= dock.clientHeight + 1) return;
@@ -604,7 +690,7 @@
 		void watchItems;
 		void folds;
 		void active;
-		// La ligne d'état change de hauteur avec ce qu'elle dit.
+		// Le biomoniteur change de hauteur avec ce qu'il dit.
 		void zenLines;
 		void wide;
 		fit();
@@ -1009,128 +1095,205 @@
 	</aside>
 
 	<div class="scene" aria-label="Scène">
-		<div class="zen-state {worst}" bind:this={stateBox}>
-			<p class="zen-title">SYSTÈME : <strong>{stateWord}</strong></p>
-			<span class="zen-sep" aria-hidden="true">//</span>
-			<div class="zen-lines">
-				{#each zenLines as line (line.level)}
-					<p class="zen-line {line.level}">
-						{#if line.label}<span>{line.label} :</span>{/if}
-						<strong>{line.text}</strong>
-					</p>
-				{/each}
-			</div>
-		</div>
-
-		{#if drawerOpen}
-			<section class="incidents" aria-label="Incidents" aria-live="polite">
-				{#each loose.filter((alert) => alert.fixed) as alert (alert.id)}{@render lone(alert)}{/each}
-				{#each incidents as incident (incident.root.name)}
-					{@const touched = touchedOf(incident)}
-					{@const cards = cardsHit(incident)}
-					{@const muted = mutedOf(incident)}
-					{@const since = alertOf(incident)?.since}
-					<div class="incident">
-						<div class="incident-head">
-							<span class="tag font-mono">INCIDENT</span>
-							<h2>{incident.root.name}</h2>
-							<span class="why font-mono">
-								{[
-									incident.root.reason,
-									since ? `depuis ${elapsedLabel(now - since)}` : '',
-									touched.length ? `${touched.length} touché${touched.length > 1 ? 's' : ''}` : ''
-								]
-									.filter(Boolean)
-									.join(' · ')}
-							</span>
-							<div class="incident-actions">
-								{@render seeButton(alertOf(incident))}
-								{#if cards.length > 1}
-									<button
-										type="button"
-										class="incident-action primary font-mono"
-										onclick={() => openAll(cards)}>OUVRIR LES CARTES TOUCHÉES</button
-									>
-								{/if}
-								{#if onmute && incident.root.name !== TEST_ROOT}
-									<CardMenu
-										id="{uid}-mute-{incident.root.name}"
-										label={muted ? `SOURDINE · ${muteEnd(muted)}` : 'SOURDINE'}
-										title="Ni bandeau ni notification pour cette panne et ce qui tombe avec elle"
-										onopen={() => (muteProblem = '')}
-									>
-										{#each MUTE_DURATIONS as [label, choice] (label)}
-											<button
-												type="button"
-												class="cw-card-action text-left"
-												onclick={(event) => mute(event, alertIdOf(incident), muteUntil(choice))}
-												>{label}</button
-											>
-										{/each}
-										{#if muted}
-											<button
-												type="button"
-												class="cw-card-action text-left"
-												onclick={(event) => mute(event, alertIdOf(incident), null)}
-												>RÉACTIVER</button
-											>
-										{/if}
-										{#if muteProblem}<p class="m-0 font-mono text-micro">{muteProblem}</p>{/if}
-									</CardMenu>
-								{/if}
-							</div>
-						</div>
-						<div class="chain">
-							{#each incident.path as step, s (s)}
-								<div class="knot">
-									<small class="font-mono">{KINDS[step.kind]}</small><span>{step.name}</span>
-								</div>
-								<span class="link" aria-hidden="true"></span>
+		<section class="bio {worst}" class:open={bioOpen} aria-label="Biomoniteur" bind:this={stateBox}>
+			<div class="bio-plate">
+				<div class="bio-head">
+					<i class="bio-led" aria-hidden="true"></i>
+					<div class="bio-say">
+						<span class="bio-name font-mono">BIOMONITEUR</span>
+						<p class="zen-title"><strong>{stateWord}</strong></p>
+						<div class="zen-lines">
+							{#each zenLines as line (line.level)}
+								<p class="zen-line {line.level}">
+									{#if line.label}<span>{line.label} :</span>{/if}
+									<strong>{line.text}</strong>
+								</p>
 							{/each}
-							<div class="knot root" class:beat={animated}>
-								<small class="font-mono">EN CAUSE · {KINDS[incident.root.kind]}</small><span
-									>{incident.root.name}</span
-								>
-							</div>
-							{#if touched.length}
-								<span class="link hot" aria-hidden="true"></span>
-								<div class="knot hits">
-									<div class="hit-g">
-										<small class="font-mono">TOMBÉS AVEC LUI</small>
-										{#each touched.slice(0, SHOWN_TOUCHED) as item (item.kind + item.name)}
-											<span class="hit font-mono" class:down={item.down}
-												>{item.down ? '✕ ' : ''}{item.name}</span
-											>
-										{/each}
-										{#if touched.length > SHOWN_TOUCHED}
-											<span class="hit font-mono">+{touched.length - SHOWN_TOUCHED}</span>
-										{/if}
-									</div>
-									{#if cards.length}
-										<div class="hit-g">
-											<small class="font-mono">CARTES TOUCHÉES</small>
-											{#each cards as slot (slot.key)}
-												<button type="button" class="mini" onclick={() => openAll([slot])}
-													>{nameOf(slot).name} ↗</button
-												>
-											{/each}
-										</div>
-									{/if}
-								</div>
-							{/if}
 						</div>
 					</div>
-				{/each}
-				{#each loose.filter((alert) => !alert.fixed) as alert (alert.id)}{@render lone(
-						alert
-					)}{/each}
-				<button
-					type="button"
-					class="incident-close font-mono"
-					onclick={() => (reducedFor = incidentsKey)}>RÉDUIRE</button
-				>
-			</section>
-		{/if}
+					{#if !bioOpen}<div class="bio-screen"><Biotrace leads={[pulse]} /></div>{/if}
+					<dl class="bio-vitals font-mono">
+						{#if bodies.length}
+							<div>
+								<dt>RYTHME</dt>
+								<dd class={pulse.state}>{pulse.bpm ?? '--'} <small>bpm</small></dd>
+							</div>
+						{/if}
+						{#if probes.length}
+							<div>
+								<dt>SONDES</dt>
+								<dd class={healthy < probes.length ? worst : 'ok'}>{healthy}/{probes.length}</dd>
+							</div>
+						{/if}
+						{#if heat}
+							<div>
+								<dt>TEMP. MAX</dt>
+								<dd class={heat.warn ? 'warn' : 'ok'}>{heat.value}°</dd>
+							</div>
+						{/if}
+					</dl>
+					{#if drawerCount || bio.leads.length}
+						<button
+							type="button"
+							class="bio-toggle"
+							aria-expanded={bioOpen}
+							aria-controls="{uid}-bio"
+							aria-label={bioOpen ? 'Replier le biomoniteur' : 'Déplier le biomoniteur'}
+							title={bioOpen ? 'Replier' : 'Déplier'}
+							onclick={toggleBio}>{bioOpen ? '▴' : '▾'}</button
+						>
+					{/if}
+				</div>
+				<div id="{uid}-bio">
+					{#if bioOpen}
+						<div
+							class="bio-deep"
+							class:with-incidents={drawerOpen}
+							transition:slide={{ duration: animated ? 300 : 0 }}
+						>
+							{#if bio.leads.length}
+								<div class="bio-leads font-mono" style="--rows:{bio.leads.length}">
+									<ul>
+										{#each bio.leads as lead (lead.name)}
+											<li class={lead.state}>
+												<i aria-hidden="true"></i><span class="cw-clip" use:autoScroll={lead.name}
+													><span>{lead.name}</span></span
+												>
+											</li>
+										{/each}
+									</ul>
+									<div class="bio-screen"><Biotrace leads={bio.leads} /></div>
+									<ul>
+										{#each bio.leads as lead (lead.name)}
+											<li class={lead.state}>
+												{lead.state === 'down'
+													? 'À PLAT'
+													: lead.bpm === null
+														? '—'
+														: `${lead.bpm} bpm`}
+											</li>
+										{/each}
+									</ul>
+									{#if bio.more}<small class="bio-more">+{bio.more} au calme</small>{/if}
+								</div>
+							{/if}
+							{#if drawerOpen}
+								<section class="incidents" aria-label="Incidents" aria-live="polite">
+									{#each loose.filter((alert) => alert.fixed) as alert (alert.id)}{@render lone(
+											alert
+										)}{/each}
+									{#each incidents as incident (incident.root.name)}
+										{@const touched = touchedOf(incident)}
+										{@const cards = cardsHit(incident)}
+										{@const muted = mutedOf(incident)}
+										{@const since = alertOf(incident)?.since}
+										<div class="incident">
+											<div class="incident-head">
+												<span class="tag font-mono">INCIDENT</span>
+												<h2>{incident.root.name}</h2>
+												<span class="why font-mono">
+													{[
+														incident.root.reason,
+														since ? `depuis ${elapsedLabel(now - since)}` : '',
+														touched.length
+															? `${touched.length} touché${touched.length > 1 ? 's' : ''}`
+															: ''
+													]
+														.filter(Boolean)
+														.join(' · ')}
+												</span>
+												<div class="incident-actions">
+													{@render seeButton(alertOf(incident))}
+													{#if cards.length > 1}
+														<button
+															type="button"
+															class="incident-action primary font-mono"
+															onclick={() => openAll(cards)}>OUVRIR LES CARTES TOUCHÉES</button
+														>
+													{/if}
+													{#if onmute && incident.root.name !== TEST_ROOT}
+														<CardMenu
+															id="{uid}-mute-{incident.root.name}"
+															label={muted ? `SOURDINE · ${muteEnd(muted)}` : 'SOURDINE'}
+															title="Ni bandeau ni notification pour cette panne et ce qui tombe avec elle"
+															onopen={() => (muteProblem = '')}
+														>
+															{#each MUTE_DURATIONS as [label, choice] (label)}
+																<button
+																	type="button"
+																	class="cw-card-action text-left"
+																	onclick={(event) =>
+																		mute(event, alertIdOf(incident), muteUntil(choice))}
+																	>{label}</button
+																>
+															{/each}
+															{#if muted}
+																<button
+																	type="button"
+																	class="cw-card-action text-left"
+																	onclick={(event) => mute(event, alertIdOf(incident), null)}
+																	>RÉACTIVER</button
+																>
+															{/if}
+															{#if muteProblem}<p class="m-0 font-mono text-micro">
+																	{muteProblem}
+																</p>{/if}
+														</CardMenu>
+													{/if}
+												</div>
+											</div>
+											<div class="chain">
+												{#each incident.path as step, s (s)}
+													<div class="knot">
+														<small class="font-mono">{KINDS[step.kind]}</small><span
+															>{step.name}</span
+														>
+													</div>
+													<span class="link" aria-hidden="true"></span>
+												{/each}
+												<div class="knot root" class:beat={animated}>
+													<small class="font-mono">EN CAUSE · {KINDS[incident.root.kind]}</small
+													><span>{incident.root.name}</span>
+												</div>
+												{#if touched.length}
+													<span class="link hot" aria-hidden="true"></span>
+													<div class="knot hits">
+														<div class="hit-g">
+															<small class="font-mono">TOMBÉS AVEC LUI</small>
+															{#each touched.slice(0, SHOWN_TOUCHED) as item (item.kind + item.name)}
+																<span class="hit font-mono" class:down={item.down}
+																	>{item.down ? '✕ ' : ''}{item.name}</span
+																>
+															{/each}
+															{#if touched.length > SHOWN_TOUCHED}
+																<span class="hit font-mono">+{touched.length - SHOWN_TOUCHED}</span>
+															{/if}
+														</div>
+														{#if cards.length}
+															<div class="hit-g">
+																<small class="font-mono">CARTES TOUCHÉES</small>
+																{#each cards as slot (slot.key)}
+																	<button type="button" class="mini" onclick={() => openAll([slot])}
+																		>{nameOf(slot).name} ↗</button
+																	>
+																{/each}
+															</div>
+														{/if}
+													</div>
+												{/if}
+											</div>
+										</div>
+									{/each}
+									{#each loose.filter((alert) => !alert.fixed) as alert (alert.id)}{@render lone(
+											alert
+										)}{/each}
+								</section>
+							{/if}
+						</div>
+					{/if}
+				</div>
+			</div>
+		</section>
 
 		<nav class="tabs" aria-label="Vues">
 			{#each tabs as tab (tab.id)}
@@ -1162,13 +1325,6 @@
 				>
 			{/if}
 			<span class="tabs-end">
-				{#if drawerCount && !drawerOpen}
-					<!-- Le tiroir réduit se rouvre d'ici, tant que l'incident dure : pas dans la ligne d'état, qu'il
-					     ferait passer sur deux rangs, et le dock avec elle. -->
-					<button type="button" class="pill font-mono" onclick={() => (reducedFor = '')}>
-						⚠ {drawerCount > 1 ? `${drawerCount} INCIDENTS` : 'INCIDENT'} · ROUVRIR
-					</button>
-				{/if}
 				{#if views.length}
 					<CardMenu id="{uid}-tabs" label="ONGLETS" title="Choisir les vues en onglet">
 						{#snippet trigger()}<span class="tabs-open font-mono">ONGLETS ▾</span>{/snippet}
@@ -1738,7 +1894,7 @@
 		min-width: 0;
 	}
 
-	/* La scène : ligne d'état, tiroir, onglets, puis la vue choisie. */
+	/* La scène : biomoniteur, onglets, puis la vue choisie. */
 	.scene {
 		min-width: 0;
 		min-height: 0;
@@ -1746,47 +1902,90 @@
 		flex-direction: column;
 		gap: 0.75rem;
 	}
-	.zen-state {
-		display: flex;
-		align-items: baseline;
-		gap: 0.4rem 1.4rem;
-		flex-wrap: wrap;
-		align-content: start;
-		padding-top: 0.25rem;
+	/*
+	 * Le biomoniteur : une plaque, son liseré à la couleur de l'état. Replié : l'état, le pouls, trois signes ;
+	 * déplié : un tracé par machine, et le tiroir d'incident à côté.
+	 */
+	.bio {
+		--live: var(--color-green);
+		--plate-cut: polygon(
+			var(--cut) 0,
+			100% 0,
+			100% calc(100% - var(--cut)),
+			calc(100% - var(--cut)) 100%,
+			0 100%,
+			0 var(--cut)
+		);
 		margin-bottom: var(--pad-scene, 0px);
+		padding: 1px;
+		background: color-mix(in srgb, var(--live) 50%, #222);
+		clip-path: var(--plate-cut);
+	}
+	.bio.warn {
+		--live: var(--color-warn);
+	}
+	.bio.down {
+		--live: var(--color-red);
+	}
+	.bio-plate {
+		padding: 0.6rem 0.9rem;
+		background: linear-gradient(170deg, #15181a, #08090a 70%);
+		clip-path: var(--plate-cut);
+	}
+	.bio-head {
+		display: grid;
+		grid-template-columns: auto minmax(0, max-content) minmax(9rem, 1fr) auto auto;
+		align-items: center;
+		gap: 0.9rem;
+	}
+	.bio.open .bio-say {
+		grid-column: 2 / span 2;
+	}
+	.bio-led {
+		width: 0.55rem;
+		height: 0.55rem;
+		border-radius: 50%;
+		background: var(--live);
+		box-shadow: 0 0 0.55rem var(--live);
+	}
+	.animated .bio.down .bio-led {
+		animation: bio-blink 1s steps(2, jump-none) infinite;
+	}
+	@keyframes bio-blink {
+		to {
+			opacity: 0.2;
+		}
+	}
+	.bio-say {
+		display: grid;
+		gap: 0.2rem;
+		min-width: 0;
+	}
+	.bio-name,
+	.bio-vitals dt {
+		font-size: var(--text-micro);
+		line-height: 1.1;
+		letter-spacing: 0.08em;
+		color: var(--color-label);
 	}
 	.zen-title {
 		margin: 0;
-		font: 700 1.3rem/1 var(--font-display);
-		letter-spacing: 0.08em;
-		color: var(--color-label);
 	}
 	.zen-title strong {
-		font: 700 2.2rem/1 var(--font-display);
+		font: 700 1.75rem/1 var(--font-display);
 		letter-spacing: 0.06em;
-		color: var(--color-green);
-	}
-	.zen-state.warn strong {
-		color: var(--color-warn);
-	}
-	.zen-state.down strong {
-		color: var(--color-red);
-	}
-	.zen-sep {
-		font: 700 1.3rem/1 var(--font-display);
-		color: var(--color-label);
+		color: var(--live);
 	}
 	.zen-lines {
 		display: grid;
-		gap: 0.45rem;
+		gap: 0.2rem;
 	}
-	/* La ligne parle comme « SYSTÈME : » : même police, même gris ; les noms prennent la couleur de la gravité. */
+	/* Les noms prennent la couleur de la gravité. */
 	.zen-line {
 		margin: 0;
-		font: 700 1.3rem/1 var(--font-display);
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--color-label);
+		font: 600 1rem/1.15 var(--font-display);
+		letter-spacing: 0.04em;
+		color: var(--color-ink);
 	}
 	.zen-line strong {
 		font-weight: inherit;
@@ -1798,15 +1997,129 @@
 	.zen-line.down strong {
 		color: var(--down-text);
 	}
-	.pill {
-		min-height: var(--hit);
-		padding: 0 0.9rem;
+	/* L'écran encastré : quadrillage et reflet en biais. */
+	.bio-screen {
+		position: relative;
+		height: 3.4rem;
+		overflow: hidden;
+		background:
+			linear-gradient(115deg, rgb(255 255 255 / 0.06), transparent 32%),
+			linear-gradient(color-mix(in srgb, var(--live) 9%, transparent) 1px, transparent 1px) 0 0 /
+				0.875rem 0.875rem,
+			linear-gradient(90deg, color-mix(in srgb, var(--live) 9%, transparent) 1px, transparent 1px) 0
+				0 / 0.875rem 0.875rem,
+			#020403;
+		box-shadow:
+			inset 0 0 0 1px #2c2f30,
+			inset 0 0 1.4rem color-mix(in srgb, var(--live) 13%, transparent);
+	}
+	.bio-vitals {
+		display: flex;
+		gap: 1.25rem;
+		margin: 0;
+	}
+	.bio-vitals dd {
+		margin: 0.3rem 0 0;
+		font-size: 1.3rem;
+		font-weight: 600;
+		line-height: 1;
+		white-space: nowrap;
+		font-variant-numeric: tabular-nums;
+		color: var(--color-green);
+	}
+	.bio-vitals small {
 		font-size: var(--text-micro);
-		font-weight: 700;
-		letter-spacing: 0.1em;
+		font-weight: 400;
+		color: var(--color-label);
+	}
+	.bio-vitals dd.warn {
+		color: var(--color-warn);
+	}
+	.bio-vitals dd.down {
+		color: var(--down-text);
+	}
+	.bio-toggle {
+		min-width: var(--hit);
+		min-height: var(--hit);
+		font-size: 1.3rem;
+		line-height: 1;
+		color: var(--color-bright);
+		box-shadow: inset 0 0 0 1px var(--color-line);
+	}
+	.bio-toggle:hover {
 		color: #fff;
-		background: rgb(255 26 26 / 0.18);
-		box-shadow: inset 0 0 0 1px var(--color-red);
+		box-shadow: inset 0 0 0 1px var(--live);
+	}
+	.bio-deep {
+		display: grid;
+		gap: 1rem;
+		padding-top: 0.75rem;
+	}
+	.bio-deep.with-incidents:has(.bio-leads) {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+	}
+	.bio-leads {
+		align-self: start;
+		display: grid;
+		grid-template-columns: minmax(0, max-content) minmax(6rem, 1fr) auto;
+		gap: 0 0.7rem;
+	}
+	.bio-leads ul {
+		display: grid;
+		grid-template-rows: repeat(var(--rows), 2rem);
+		min-width: 0;
+		max-width: 14rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		font-size: var(--text-data);
+	}
+	.bio-leads li {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		min-width: 0;
+		color: var(--color-ink);
+		white-space: nowrap;
+	}
+	.bio-leads li i {
+		flex: none;
+		width: 0.45rem;
+		height: 0.45rem;
+		border-radius: 50%;
+		background: var(--color-green);
+	}
+	.bio-leads li.warn i {
+		background: var(--color-warn);
+	}
+	.bio-leads li.down i {
+		background: var(--color-red);
+	}
+	.bio-leads li.quiet i {
+		background: var(--color-label);
+	}
+	.bio-leads .bio-screen {
+		height: auto;
+	}
+	.bio-screen + ul li {
+		justify-content: flex-end;
+		font-variant-numeric: tabular-nums;
+		color: var(--color-green);
+	}
+	.bio-screen + ul li.warn {
+		color: var(--color-warn);
+	}
+	.bio-screen + ul li.down {
+		color: var(--down-text);
+	}
+	.bio-screen + ul li.quiet {
+		color: var(--color-label);
+	}
+	.bio-more {
+		grid-column: 1 / -1;
+		padding-top: 0.4rem;
+		font-size: var(--text-micro);
+		color: var(--color-label);
 	}
 
 	.tabs {
@@ -2052,22 +2365,17 @@
 
 	/* Le tiroir d'incident : la chaîne de ce qui porte la panne, puis ce qui tombe avec elle, sur une ligne. */
 	.incidents {
-		position: relative;
 		display: grid;
+		align-content: start;
 		gap: 0.75rem;
-		padding: 0.75rem 1rem 0.875rem;
-		background: linear-gradient(180deg, rgb(48 4 4 / 0.92), rgb(14 4 4 / 0.94));
-		clip-path: polygon(
-			0 0,
-			calc(100% - 12px) 0,
-			100% 12px,
-			100% 100%,
-			12px 100%,
-			0 calc(100% - 12px)
-		);
-		box-shadow:
-			inset 0 0 0 1px rgb(255 26 26 / 0.45),
-			inset 0 2px 0 var(--color-red);
+		min-width: 0;
+	}
+	/* À côté des tracés : plusieurs incidents défilent, la scène garde sa place. */
+	.bio-leads + .incidents {
+		max-height: 20rem;
+		padding-left: 1rem;
+		border-left: 1px solid #2c2f30;
+		overflow-y: auto;
 	}
 	.incident {
 		display: grid;
@@ -2082,7 +2390,6 @@
 		align-items: center;
 		gap: 0.75rem;
 		flex-wrap: wrap;
-		padding-right: 6.5rem;
 	}
 	.tag {
 		padding: 0.3rem 0.5rem;
@@ -2110,8 +2417,7 @@
 		align-items: center;
 		gap: 0.375rem;
 	}
-	.incident-action,
-	.incident-close {
+	.incident-action {
 		min-height: var(--hit);
 		padding: 0 0.9rem;
 		font-size: var(--text-micro);
@@ -2125,20 +2431,15 @@
 		background: var(--color-red);
 		box-shadow: none;
 	}
-	.incident-action:hover,
-	.incident-close:hover {
+	.incident-action:hover {
 		color: #fff;
 		box-shadow: inset 0 0 0 1px var(--color-red);
 	}
-	.incident-close {
-		position: absolute;
-		top: 0.75rem;
-		right: 1rem;
-	}
 	.chain {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: stretch;
-		overflow-x: auto;
+		row-gap: 0.5rem;
 	}
 	.knot {
 		flex: none;
@@ -2197,7 +2498,7 @@
 		}
 	}
 	.knot.hits {
-		flex: 1 1 auto;
+		flex: 1 1 14rem;
 		min-width: 0;
 		display: flex;
 		flex-wrap: wrap;
@@ -2338,8 +2639,41 @@
 		.rail {
 			grid-template-rows: none;
 		}
+		/* Le pouls d'abord, avant le dock ; le reste de la scène le suit. */
+		.scene {
+			display: contents;
+		}
+		.bio {
+			order: -1;
+		}
+		.bio-head {
+			grid-template-columns: auto minmax(0, 1fr) auto;
+		}
+		.bio.open .bio-say {
+			grid-column: 2;
+		}
+		.bio-toggle {
+			grid-area: 1 / 3;
+		}
+		.bio-head .bio-screen,
+		.bio-vitals {
+			grid-column: 1 / -1;
+		}
+		.bio-vitals {
+			justify-content: space-between;
+		}
+		.bio-deep.with-incidents:has(.bio-leads) {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.bio-leads + .incidents {
+			max-height: none;
+			padding: 0.75rem 0 0;
+			border: 0;
+			border-top: 1px solid #2c2f30;
+		}
 	}
 	@media (prefers-reduced-motion: reduce) {
+		.animated .bio.down .bio-led,
 		.knot.root.beat,
 		.animated .led.down,
 		.animated .eq i,

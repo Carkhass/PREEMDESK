@@ -101,19 +101,22 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   ligne chacune avec sa valeur en clair (« 6/7 OK », « 66 % ») et une petite jauge quand c'est une part ; l'activité
   (lecture, téléchargements, demandes) n'y paraît que quand quelque chose est en cours. Une sonde en alerte devient un
   bandeau en tête, « À SURVEILLER » ; le survol d'une sonde montre sa fiche. Les vues (Ressources, Calendrier,
-  Topologie, Flux…) deviennent des onglets au-dessus de la scène, à droite, sous une ligne d'état qui dit tout d'un
-  mot : NOMINAL, FONCTIONNEL ou DÉGRADÉ, et ce qui cloche. Le premier onglet est l'accueil : Services, avec Météo,
+  Topologie, Flux…) deviennent des onglets au-dessus de la scène, à droite, sous le BIOMONITEUR, qui dit tout d'un
+  mot : NOMINAL, FONCTIONNEL ou DÉGRADÉ, et ce qui cloche. Son pouls bat au rythme du CPU de la machine la plus chargée
+  (40 à 180 par minute), irrégulier et orange pour une alerte simple, plat et rouge quand quelque chose est tombé ; à
+  côté, les sondes saines et la température la plus haute. ▾ le déplie : un tracé par machine (celles des cartes
+  Hyperviseur, six au plus), et un de plus, à plat, pour un service tombé. Le premier onglet est l'accueil : Services, avec Météo,
   Notes et Liens à côté, chacune qu'AGRANDIR ouvre en grand. Un clic sur une sonde l'ouvre dans l'onglet ◆ CARTES ;
   les cartes ouvertes s'y partagent la place, sans trou ni défilement, et quand il n'y en a plus, la plus ancienne non
   gardée se referme. Échap (ou ✕ ÉCHAP) les ferme toutes et revient à l'accueil. Rien ne défile dans le dock : quand la
   place manque, il s'élargit, puis ses bandeaux passent sur deux colonnes. TRIAGE, RUBRIQUE ou HÔTE (la machine qui
   porte chaque carte, avec son genre, « LXC · DOCKER » ; les autres sous leur rubrique) choisit les socles ; ◇ GARDER
   sur une carte ouverte la rouvre au chargement. ONGLETS ▾, au bout de la barre, coche les vues à garder en onglet
-  (la barre tient alors sur une ligne). Une source qu'aucune carte ne lit y a quand même la sienne. Au téléphone, une carte s'ouvre sous son étiquette. Une panne ouvre le tiroir
-  d'incident en tête de la scène : ce qui porte la machine en cause (hôte, invité), elle, puis ce qui tombe avec elle,
+  (la barre tient alors sur une ligne). Une source qu'aucune carte ne lit y a quand même la sienne. Au téléphone, une carte s'ouvre sous son étiquette. Une panne ouvre le biomoniteur
+  sur le tiroir d'incident : ce qui porte la machine en cause (hôte, invité), elle, puis ce qui tombe avec elle,
   chacun avec sa carte à ouvrir ; une panne sous une autre ne fait pas un second incident, et dans le dock, les sondes
-  qu'elle touche se rangent sous elle. RÉDUIRE le range, ⚠ INCIDENT · ROUVRIR (ou l'incident dans le dock) le rouvre,
-  SOURDINE le fait taire, VU arrête les effets de l'alerte.
+  qu'elle touche se rangent sous elle. ▴ le replie, ▾ (ou l'incident dans le dock) le rouvre ; la panne finie, il reste ouvert 3 s, le temps de voir le cœur repartir.
+  SOURDINE le fait taire, VU arrête les effets de l'alerte. Le tracé d'alerte de l'en-tête s'efface ici : le biomoniteur porte le seul pouls.
   Sur ce desk, l'onglet ALERTE s'efface : le tiroir reçoit aussi les incidents critiques sans chaîne (onduleur,
   disque, box, Preemdesk qui ne répond plus). Les services qui tombent avec une panne ne font
   qu'une alerte et une notification, à son nom : « gluetun tombé, 3 services touchés ». Un conteneur qui prête son

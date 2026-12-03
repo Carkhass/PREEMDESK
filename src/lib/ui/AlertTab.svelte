@@ -22,7 +22,7 @@
 	 *   hushed?: number,
 	 *   tabless?: boolean
 	 * }}
-	 * `tabless` : sans onglet ni liste (un desk en étiquettes les a dans son tiroir) ; les effets restent.
+	 * `tabless` : sans onglet, liste ni tracé (un desk en étiquettes les a dans son biomoniteur) ; les autres effets restent.
 	 * `hushed` : les incidents en sourdine. Le bandeau s'en va alors sans « rétabli » : rien ne l'est.
 	 */
 	let {
@@ -114,7 +114,10 @@
 		const header = document.querySelector('.head')?.getBoundingClientRect();
 		lineY = Math.max(16, Math.round(low ? (header?.top ?? 80) : (header?.bottom ?? 80)));
 	}
-	const showLine = $derived(phase === 'back' || (phase === 'live' && appearance.alertEcg));
+	// Un desk en étiquettes a son pouls dans le biomoniteur : pas un second.
+	const showLine = $derived(
+		!tabless && (phase === 'back' || (phase === 'live' && appearance.alertEcg))
+	);
 	// Le trait de l'en-tête cède sa place au tracé, et revient pendant que le tracé s'éteint.
 	$effect(() => {
 		const on = showLine && !fading;

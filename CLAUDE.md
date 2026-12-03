@@ -591,7 +591,17 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   ZEN ne disait pas la fonction). Onglet 0 : l'en-tête le met en tête, détaché des desks, et l'ouvre à l'arrivée ;
   les touches 0 à 9 mènent au desk de ce numéro, flèches et glissement suivent cet ordre ; le menu des desks le
   garde en tête, fixe (`deskOrder`, `deskNumbers`, `landingDesk`, `src/lib/widgets/desk-order.js`). Le YAML ne
-  change pas : c'est le desk qui porte `labels:`.
+  change pas : c'est le desk qui porte `labels:`. Biomoniteur, fait (maquette : artifact « Biomoniteur POULS », sans ses vis) : une
+  plaque à la place de la ligne d'état, dont elle garde les mots, avec un pouls permanent et trois signes, chacun
+  une vraie mesure (`src/lib/widgets/biomonitor.js`, pur et testé : rythme du CPU le plus chargé, sondes saines,
+  température la plus haute ; sans mesure, le signe se tait). Dépliée : un tracé par source de carte Hyperviseur, six au
+  plus, les plus mal en point d'abord ; ce qui tombe sans être une machine y a son tracé plat, et l'hôte qui le porte
+  bat irrégulier. Le tiroir d'incident s'y loge (`bioOpen`) : ouvert seul, replié par ▴ ; RÉDUIRE et ROUVRIR ne sont
+  plus. Au retour, 3 s ouvert et un sursaut. Tous les tracés dans un seul canvas (`Biotrace.svelte`, `frameLoop`, 30
+  images par seconde, figé en mode léger) : environ 1 % d'un cœur replié, 5 % déplié sur un incident (Edge sans
+  écran, build de production, démo ; Firefox et téléphone à mesurer). Le dock ne bouge pas quand elle s'ouvre (`fit`
+  retire la hauteur dépliée) ; au téléphone, elle passe avant le dock. Le tracé d'alerte de
+  l'en-tête (`alertEcg`) s'efface sur ce desk : un seul pouls. En anglais (P5) : BIOMONITOR.
 - **Mode e-ink** — Pour liseuse ou écran à encre : noir et blanc franc, sans dégradé ni transparence ni animation,
   rafraîchissement lent et complet de la page. À valider sur un vrai écran.
 - **En-tête latéral** — L'en-tête à gauche ou à droite de l'écran (`side: left | right`) : les quatre blocs empilés en
