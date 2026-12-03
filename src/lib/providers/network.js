@@ -43,22 +43,44 @@ export function mapAdguard(stats, status) {
 	};
 }
 
+/** Une API muette n'alerte qu'après ce temps sans réponse stable : rien ne dit que le tunnel est tombé. */
+const MUTE_AFTER_MS = 5 * 60_000;
+/** Puis elle ne se rétablit qu'après ce temps sans un accroc : une réponse isolée ne la lève pas. */
+const MUTE_CLEAR_MS = 10 * 60_000;
+
+/**
+ * Le silence de l'API Cloudflare, jugé sur la durée, à chaque relevé.
+ * @typedef {{ since: number, failedAt: number, active: boolean } | null} Mute `since` : début du silence ;
+ *   `failedAt` : dernière requête sans réponse. `null` : tout va bien.
+ * @param {Mute} state
+ * @param {boolean} answered
+ * @param {number} now Millisecondes.
+ * @returns {Mute}
+ */
+export function nextMute(state, answered, now) {
+	if (answered) return state?.active && now - state.failedAt < MUTE_CLEAR_MS ? state : null;
+	const since = state?.since ?? now;
+	return { since, failedAt: now, active: state?.active || now - since >= MUTE_AFTER_MS };
+}
+
 /**
  * @param {{
  *   tunnel?: any,
  *   tunnelConfig?: any,
  *   hasTunnel: boolean,
+ *   mute?: boolean,
  *   filters?: DnsFilter[],
  *   dns?: any,
  *   dnsStatus?: any,
  *   hasDns?: boolean
  * }} data Une source en panne reste `undefined` et s'affiche en défaut. `dns` et `dnsStatus` : la
- *   forme d'avant, AdGuard seul.
+ *   forme d'avant, AdGuard seul. `mute` : l'API Cloudflare se tait depuis assez longtemps (`nextMute`).
  */
 export function mapNetwork({
 	tunnel,
 	tunnelConfig,
 	hasTunnel,
+	mute = false,
 	filters = [],
 	dns,
 	dnsStatus,
@@ -67,9 +89,9 @@ export function mapNetwork({
 	const dnsFilters = filters.length || !hasDns ? filters : [mapAdguard(dns, dnsStatus)];
 	/**
 	 * `unknown` : la valeur ne se lit plus, sa source muette ; affichée sans être saine, sans alerte à
-	 * elle. `api` : la source muette à nommer, en alerte simple (rien ne dit que le service est tombé).
+	 * elle. `mute` : l'API muette à nommer, en alerte simple (rien ne dit que le service est tombé).
 	 */
-	/** @type {{ name: string, source: string, meta: string, ok: boolean, unknown?: boolean, api?: string }[]} */
+	/** @type {{ name: string, source: string, meta: string, ok: boolean, unknown?: boolean, mute?: string }[]} */
 	const checks = [];
 	if (hasTunnel) {
 		const rules = tunnelConfig?.config?.ingress;
@@ -84,7 +106,7 @@ export function mapNetwork({
 				: 'état inconnu',
 			ok: healthy,
 			unknown: !tunnel,
-			api: 'API Cloudflare'
+			mute: mute ? 'API Cloudflare' : undefined
 		});
 		checks.push({
 			name: 'Connexions du tunnel',
@@ -157,8 +179,12 @@ export function mapNetwork({
 	}
 	const routes = tunnelConfig?.config?.ingress?.length;
 	metrics['cloudflare.routes'] = routes ? `${routes - 1} routes` : null;
+	// Un silence passager de l'API ne dégrade pas la carte : la ligne du tunnel le dit seule.
+	const fine = checks.every(
+		(check) => check.ok || (check.source === 'cloudflare' && check.unknown)
+	);
 	return {
-		state: checks.every((check) => check.ok) ? 'secure' : 'dégradé',
+		state: fine && !mute ? 'secure' : 'dégradé',
 		checks,
 		stats,
 		metrics
@@ -205,6 +231,8 @@ export function createNetwork({ cloudflare, adguard, pihole, technitium }, json,
 
 	const readPihole = pihole ? createPihole(pihole, request) : null;
 	const readTechnitium = technitium ? createTechnitium(technitium, json) : null;
+	/** @type {Mute} */
+	let mute = null;
 
 	return async () => {
 		const [tunnel, tunnelConfig, dns, dnsStatus, piholeFilter, technitiumFilter] =
@@ -228,10 +256,12 @@ export function createNetwork({ cloudflare, adguard, pihole, technitium }, json,
 				readPihole ? readPihole() : undefined,
 				readTechnitium ? readTechnitium() : undefined
 			]);
+		if (cloudflare) mute = nextMute(mute, Boolean(tunnel?.result), Date.now());
 		return mapNetwork({
 			tunnel: tunnel?.result,
 			tunnelConfig: tunnelConfig?.result,
 			hasTunnel: Boolean(cloudflare),
+			mute: mute?.active,
 			filters: [
 				...(adguard ? [mapAdguard(dns, dnsStatus)] : []),
 				...(piholeFilter ? [piholeFilter] : []),
