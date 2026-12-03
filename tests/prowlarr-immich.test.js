@@ -39,6 +39,9 @@ test('Indexeurs : en échec d’abord, puis ceux qui servent le plus, les désac
 	);
 	assert.deepEqual([card.total, card.enabled, card.failing], [5, 4, 1]);
 	assert.equal(card.rows[3].grabs, null);
+	// Un échec passager ne lève rien ; un indexeur désactivé entre-temps non plus.
+	assert.equal(indexersAlert({ ...card, source: 'prowlarr' }), null);
+	for (const row of card.rows) row.lasting = ['TorrentLeech', 'EZTV'].includes(row.name);
 	const alert = indexersAlert({ ...card, source: 'prowlarr' });
 	assert.equal(alert?.title, '1 indexeur en échec');
 	assert.equal(alert?.service, 'prowlarr');

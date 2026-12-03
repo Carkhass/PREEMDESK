@@ -1,4 +1,5 @@
 import { splitLogin } from './json.js';
+import { isLasting } from './lasting.js';
 import { createPihole } from './pihole.js';
 import { createTechnitium } from './technitium.js';
 
@@ -43,25 +44,11 @@ export function mapAdguard(stats, status) {
 	};
 }
 
-/** Une API muette n'alerte qu'après ce temps sans réponse stable : rien ne dit que le tunnel est tombé. */
-const MUTE_AFTER_MS = 5 * 60_000;
-/** Puis elle ne se rétablit qu'après ce temps sans un accroc : une réponse isolée ne la lève pas. */
-const MUTE_CLEAR_MS = 10 * 60_000;
-
 /**
- * Le silence de l'API Cloudflare, jugé sur la durée, à chaque relevé.
- * @typedef {{ since: number, failedAt: number, active: boolean } | null} Mute `since` : début du silence ;
- *   `failedAt` : dernière requête sans réponse. `null` : tout va bien.
- * @param {Mute} state
- * @param {boolean} answered
- * @param {number} now Millisecondes.
- * @returns {Mute}
+ * Une API Cloudflare muette ne dit pas que le tunnel est tombé : cinq minutes de silence avant d'alerter,
+ * puis dix sans accroc ; une réponse isolée ne la lève pas.
  */
-export function nextMute(state, answered, now) {
-	if (answered) return state?.active && now - state.failedAt < MUTE_CLEAR_MS ? state : null;
-	const since = state?.since ?? now;
-	return { since, failedAt: now, active: state?.active || now - since >= MUTE_AFTER_MS };
-}
+const MUTE = { afterMs: 5 * 60_000, clearMs: 10 * 60_000 };
 
 /**
  * @param {{
@@ -74,7 +61,7 @@ export function nextMute(state, answered, now) {
  *   dnsStatus?: any,
  *   hasDns?: boolean
  * }} data Une source en panne reste `undefined` et s'affiche en défaut. `dns` et `dnsStatus` : la
- *   forme d'avant, AdGuard seul. `mute` : l'API Cloudflare se tait depuis assez longtemps (`nextMute`).
+ *   forme d'avant, AdGuard seul. `mute` : l'API Cloudflare se tait depuis assez longtemps (`MUTE`).
  */
 export function mapNetwork({
 	tunnel,
@@ -231,8 +218,6 @@ export function createNetwork({ cloudflare, adguard, pihole, technitium }, json,
 
 	const readPihole = pihole ? createPihole(pihole, request) : null;
 	const readTechnitium = technitium ? createTechnitium(technitium, json) : null;
-	/** @type {Mute} */
-	let mute = null;
 
 	return async () => {
 		const [tunnel, tunnelConfig, dns, dnsStatus, piholeFilter, technitiumFilter] =
@@ -256,12 +241,11 @@ export function createNetwork({ cloudflare, adguard, pihole, technitium }, json,
 				readPihole ? readPihole() : undefined,
 				readTechnitium ? readTechnitium() : undefined
 			]);
-		if (cloudflare) mute = nextMute(mute, Boolean(tunnel?.result), Date.now());
 		return mapNetwork({
 			tunnel: tunnel?.result,
 			tunnelConfig: tunnelConfig?.result,
 			hasTunnel: Boolean(cloudflare),
-			mute: mute?.active,
+			mute: Boolean(cloudflare) && isLasting('cloudflare', !tunnel?.result, MUTE),
 			filters: [
 				...(adguard ? [mapAdguard(dns, dnsStatus)] : []),
 				...(piholeFilter ? [piholeFilter] : []),

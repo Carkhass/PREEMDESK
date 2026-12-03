@@ -1,4 +1,6 @@
 import { t } from '#lib/i18n/t.js';
+import { isLasting } from './lasting.js';
+
 /**
  * Prowlarr : chaque indexeur, son état et ce qu'il a servi sur 7 jours. `/api/v1/indexer` les liste,
  * `/api/v1/indexerstatus` ne garde que ceux qu'il a mis de côté après des échecs (`disabledTill`), et
@@ -7,9 +9,14 @@ import { t } from '#lib/i18n/t.js';
 
 const WEEK_MS = 7 * 86_400_000;
 const RANK = { failing: 0, ok: 1, off: 2 };
+/**
+ * Après un seul échec, Prowlarr met l'indexeur de côté cinq minutes : c'est la deuxième mise à l'écart qui
+ * compte. Entre deux, l'indexeur a l'air sain jusqu'au prochain essai, un quart d'heure plus tard au plus.
+ */
+const FAILING = { afterMs: 10 * 60_000, clearMs: 20 * 60_000 };
 
 /**
- * @typedef {{ id: number, name: string, state: 'failing' | 'ok' | 'off', queries: number | null, grabs: number | null, ms: number | null, protocol: string, until?: number }} Indexer
+ * @typedef {{ id: number, name: string, state: 'failing' | 'ok' | 'off', queries: number | null, grabs: number | null, ms: number | null, protocol: string, until?: number, lasting?: boolean }} Indexer
  */
 
 /**
@@ -64,11 +71,11 @@ export function mapIndexers(indexers, statuses, stats, now = Date.now()) {
 }
 
 /**
- * L'alerte des indexeurs en échec : elle vise la tuile de Prowlarr.
+ * L'alerte des indexeurs en échec depuis un moment (`FAILING`) : elle vise la tuile de Prowlarr.
  * @param {ReturnType<typeof mapIndexers> & { source?: string } | null | undefined} card
  */
 export function indexersAlert(card) {
-	const failing = card?.rows.filter((row) => row.state === 'failing') ?? [];
+	const failing = card?.rows.filter((row) => row.lasting && row.state !== 'off') ?? [];
 	if (!failing.length) return null;
 	return {
 		title: t('alert.indexers', { n: failing.length }),
@@ -97,6 +104,10 @@ export function createProwlarr(config, json) {
 				() => null
 			)
 		]);
-		return mapIndexers(indexers, statuses, stats);
+		const card = mapIndexers(indexers, statuses, stats);
+		for (const row of card.rows) {
+			row.lasting = isLasting(`prowlarr:${base}:${row.id}`, row.state === 'failing', FAILING);
+		}
+		return card;
 	};
 }

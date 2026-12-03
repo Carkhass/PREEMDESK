@@ -320,7 +320,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   derniers terminés. Un torrent bloqué depuis plus de `alerts.stalledTorrentDays` jours lève une alerte. Depuis la
   carte, on choisit combien de terminés elle montre et les catégories qu'elle écarte (celle de cross-seed, par exemple).
 - **Indexeurs :** chaque indexeur de Prowlarr, ceux en échec en tête (le survol dit quand Prowlarr réessaie), puis
-  ceux qui ont le plus servi sur 7 jours. Un indexeur en échec lève une alerte et passe la tuile de Prowlarr en orange.
+  ceux qui ont le plus servi sur 7 jours. Un indexeur en échec depuis dix minutes lève une alerte et passe la tuile
+  de Prowlarr en orange ; un échec isolé, non.
 - **À venir :** les sorties de Sonarr, Radarr et Lidarr jour par jour, et tes agendas iCal (Google, Nextcloud…) :
   une source `ical` par agenda, son adresse secrète dans `.env`.
 - **Sorties au mois.** La carte SORTIES passe de 14 J à MOIS par le menu à côté de son étiquette (choix gardé par le

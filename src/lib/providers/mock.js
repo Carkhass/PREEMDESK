@@ -630,6 +630,7 @@ const DATA = {
 				id: 4,
 				name: 'TorrentLeech',
 				state: 'failing',
+				lasting: true,
 				queries: 212,
 				grabs: 3,
 				ms: 2400,

@@ -64,7 +64,7 @@ import {
 	mapJellyfinHistory,
 	mapJellyfinSessions
 } from '#lib/providers/jellyfin.js';
-import { mapAdguard, mapNetwork, nextMute } from '#lib/providers/network.js';
+import { mapAdguard, mapNetwork } from '#lib/providers/network.js';
 import { machineRows } from '#lib/providers/zoom.js';
 import { createPihole, mapPihole } from '#lib/providers/pihole.js';
 import { forgetSessions } from '#lib/providers/sessions.js';
@@ -818,43 +818,6 @@ test('tunnel : une API Cloudflare muette n’est pas un tunnel tombé', () => {
 		assert.deepEqual(down.alerts[0], ['check:Tunnel Cloudflare', 'critical']);
 		assert.equal(down.state, 'down');
 	}
-});
-
-test('tunnel : le silence de l’API se juge sur la durée, une réponse isolée ne le lève pas', () => {
-	const minute = 60_000;
-	/** @param {[number, boolean][]} reads minute, réponse. */
-	const run = (reads) => {
-		/** @type {import('#lib/providers/network.js').Mute} */
-		let state = null;
-		return reads.map(([at, answered]) =>
-			Boolean((state = nextMute(state, answered, at * minute))?.active)
-		);
-	};
-	// Court, ou coupé d'une réponse avant les cinq minutes : rien.
-	assert.deepEqual(
-		run([
-			[0, false],
-			[4, false],
-			[4.5, true],
-			[5, false],
-			[9, false]
-		]).includes(true),
-		false
-	);
-	// Il dure, répond une fois, retombe : une seule alerte, levée après dix minutes sans accroc.
-	assert.deepEqual(
-		run([
-			[0, false],
-			[5, false],
-			[6, true],
-			[12, false],
-			[13, true],
-			[21, true],
-			[22, true],
-			[23, false]
-		]),
-		[false, true, true, true, true, true, false, false]
-	);
 });
 
 test('caméras : dernier événement par caméra, filtre et événement récent', () => {

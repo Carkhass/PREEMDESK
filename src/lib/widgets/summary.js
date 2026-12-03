@@ -243,7 +243,8 @@ const SAYS = {
 			d.failing ? plural(d.failing, 'en échec', 'en échec') : null
 		),
 		short: num(d.enabled) !== null ? `${d.enabled - (d.failing ?? 0)}/${d.enabled}` : '',
-		level: d.failing ? 'warn' : undefined
+		// Un échec passager se lit sur la carte ; seul celui qui dure fait monter la sonde.
+		level: (d.rows ?? []).some((/** @type {any} */ r) => r.lasting) ? 'warn' : undefined
 	}),
 	certificates: (d) => {
 		const next = (d.rows ?? []).find((/** @type {any} */ r) => num(r.days) !== null);
