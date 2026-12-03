@@ -336,7 +336,7 @@
 	}
 }
 
-/* Les tracés d'un logo de service (ServiceLogo, cubes de la topologie), aux deux tons du thème ; `--logo`
+/* Les tracés d'un logo de service (ServiceLogo, hologramme de la topologie), aux deux tons du thème ; `--logo`
    impose une seule couleur, celle d'un état. Les formes : voir services/logos.js. */
 @utility cw-logo {
 	--one: var(--logo, var(--acc));

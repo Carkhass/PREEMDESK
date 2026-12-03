@@ -219,7 +219,7 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   thème ; rouge hors ligne, orange en alerte. Rien à régler : il est reconnu au nom de la tuile (« Sonarr 4K »,
   « pve2 »), sinon à son adresse (`sonarr.example.org`) ; un service inconnu montre une puce. `icon: sonarr` sur la
   tuile le force (la liste s'affiche dans l'éditeur YAML). Les mêmes dans Flux (un symbole pour Internet, la maison, une
-  machine, un VPN…), sur les cubes de Topologie, dans Invités, Liens (des initiales pour un site inconnu) et les réglages. Réglages › Cartes › LOGOS DES
+  machine, un VPN…), en hologramme au-dessus du bloc visé dans Topologie, dans Invités, Liens (des initiales pour un site inconnu) et les réglages. Réglages › Cartes › LOGOS DES
   SERVICES les retire partout.
 - **Services en grand :** AGRANDIR, sur la carte Services, élargit chaque ligne pour qu'elle montre sa mesure, avec un
   graphique en fond ; RÉDUIRE revient au registre compact.

@@ -523,22 +523,13 @@
 		opacity: 0.8;
 		pointer-events: none;
 	}
-	.stage :global(.node .cw-logo) {
-		pointer-events: none;
-	}
 	.stage :global(.node.is-down) {
 		--c: var(--color-red) !important;
-		--logo: var(--color-red);
 	}
 	/* Gris : éteint. Gris et transparent : on ne le surveille plus. */
 	.stage :global(.node.is-off),
 	.stage :global(.node.is-unwatched) {
 		--c: var(--color-label) !important;
-		--logo: var(--color-label);
-	}
-	/* Choisie, la face s'éclaire : aucun des deux tons ne s'y lirait. */
-	.stage :global(.node.selected) {
-		--logo: #fff;
 	}
 	.stage :global(.node.is-unwatched) {
 		opacity: 0.45;
@@ -602,6 +593,14 @@
 	}
 	.stage :global(.label.sel) {
 		fill: #fff;
+	}
+	/* Le logo du bloc visé, et le faisceau qui le projette. */
+	.stage :global(.hologram) {
+		pointer-events: none;
+	}
+	.stage :global(.hologram polygon) {
+		fill: var(--c);
+		fill-opacity: 0.18;
 	}
 	.stage :global(.reticle) {
 		fill: none;

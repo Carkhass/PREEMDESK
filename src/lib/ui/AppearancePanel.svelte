@@ -184,7 +184,7 @@
 					kind: 'switch',
 					key: 'serviceLogos',
 					label: 'Logos des services',
-					hint: 'Dans Services, Flux, Invités, Liens et les réglages, devant chaque nom, aux couleurs du thème ; dans Topologie, sur les cubes.'
+					hint: 'Dans Services, Flux, Invités, Liens et les réglages, devant chaque nom, aux couleurs du thème ; dans Topologie, au-dessus du bloc visé.'
 				},
 				{
 					kind: 'switch',

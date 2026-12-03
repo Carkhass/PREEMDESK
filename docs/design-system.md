@@ -214,10 +214,10 @@ pointillés, mesure en mono, voyant. Devant le nom, le logo du service (`service
 `src/lib/widgets/services/logos.js`) : 24 × 24, deux tons (accent et secondaire), verre teinté et contour de 1,8, angles
 coupés, sans halo ; 18 px, 22 px sur l'accueil de POULS et en grand ; la ligne sous 9 rem garde son nom seul. Le même
 composant (`src/lib/ui/ServiceLogo.svelte`) sert dans Flux (1,35 rem, bloc d'au moins 9,5 rem), Invités, Liens et les
-réglages : une liste qui nomme des services, jamais un titre, une mesure ni une alerte. Sur les cubes de Topologie, les mêmes
-tracés (`cw-logo`) couchés sur la face du dessus, tournés vers l'écran à tout angle ; le nom passe derrière la face, le
-logo est rouge en panne, gris éteint ou non surveillé, blanc choisi, et absent sous 12 px ; l'hôte porte le sien dans un
-coin de son plateau. Les lignes se lisent de haut en bas, puis colonne après colonne. Le
+réglages : une liste qui nomme des services, jamais un titre, une mesure ni une alerte. Dans Topologie, les mêmes
+tracés (`cw-logo`) en hologramme au-dessus du seul bloc que vise le scanner ou qu'on choisit : debout face à l'écran,
+au-dessus de son nom, projeté par un faisceau, 16 à 40 px selon l'échelle de la scène ; rouge en panne, gris éteint ou
+non surveillé, blanc sur le plateau éclairé de l'hôte. Un logo par bloc, couché sur les cubes ou projeté, charge la vue. Les lignes se lisent de haut en bas, puis colonne après colonne. Le
 nombre de rangées est le plus petit où chaque ligne garde sa mesure ; si la carte n'est pas assez haute,
 autant de rangées qu'elle en tient, sans jamais couper un nom (la carte défile alors). Le nom passe avant
 la mesure : elle rétrécit d'abord, et disparaît sous 10 rem de large. Un conteneur sans lien est une ligne

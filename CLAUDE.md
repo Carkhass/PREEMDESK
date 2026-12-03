@@ -461,9 +461,11 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
 - **Finitions, quand le reste sera quasi terminé** — Designer de jolis boutons pour les fenêtres. Logos des services,
   premier jet fait (déc. 2026, cartes Services, Flux, Topologie, Invités, Liens, et réglages) : 85 logos redessinés en deux tons du
   thème, des tracés dans `src/lib/widgets/services/logos.js` (aucun fichier à servir), dessinés par `ServiceLogo.svelte`
-  (sur les cubes de Topologie, par `scene.js` : maquette, artifact « Logos sur la Topologie »),
+  (dans Topologie, par `scene.js`, en hologramme au-dessus du seul bloc visé : couchés sur chaque cube, ils chargeaient
+  la vue ; maquette : artifact « Logos sur la Topologie »),
   reconnus par `logoOf` au nom, sinon à l'hôte, un service avant un nom de chose (« NAS Synology »), `icon` les force, une
-  puce ou le symbole de l'appelant sinon ; à réinterpréter un par un au besoin. Règle : une liste qui nomme des services,
+  puce ou le symbole de l'appelant sinon ; à réinterpréter (semaine du 7 déc. 2026 : écrire le prompt pour que Fable
+  les reprenne, l'utilisateur le lance de son côté). Règle : une liste qui nomme des services,
   jamais un titre, une mesure ni une alerte.
 - **Avant P5, bêta-testeurs** — Les modules écrits sans machine pour les essayer, vérifiés seulement sur des réponses
   factices (noms de champs tirés de la documentation ou du code du service) : à confier à des volontaires qui les ont,

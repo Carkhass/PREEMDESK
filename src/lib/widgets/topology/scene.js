@@ -28,13 +28,10 @@ const LABEL_WIDTH_PER_CHAR = 6.4;
 const LABEL_MIDDLE_PX = 4;
 const LABEL_LINE = 12;
 const LABEL_TRIES = 3;
-/** La part du petit côté d'un bloc que prend le logo couché sur sa face. */
-const LOGO_SHARE = 0.7;
-/** Le plus petit bloc, en unités : sous cette taille à l'écran, son logo ne se lit plus, et la scène s'en passe. */
-const SMALLEST = 2.4;
-const MIN_LOGO_PX = 12;
-/** Le logo de l'hôte, gravé dans le coin de son plateau, devant ses invités. */
-const PLATE_LOGO = { x: 2, y: 1.35, side: 2 };
+/** Le logo du bloc visé, en hologramme : sa taille en unités, bornée en pixels. */
+const LOGO_UNITS = 1.6;
+const MIN_LOGO_PX = 16;
+const MAX_LOGO_PX = 40;
 const SVG = 'http://www.w3.org/2000/svg';
 
 /** @type {Record<string, string>} */
@@ -290,7 +287,7 @@ export function createScene(svg, { onhover, onpick }) {
 	/** @type {SceneLink[]} */
 	let sourceLinks = [];
 	let withLogos = false;
-	/** @type {Map<string, { g: SVGGElement, sides: SVGPolygonElement[], top: SVGPolygonElement, level: SVGPolygonElement | null, logo: SVGGElement, label: SVGTextElement }>} */
+	/** @type {Map<string, { g: SVGGElement, sides: SVGPolygonElement[], top: SVGPolygonElement, level: SVGPolygonElement | null, label: SVGTextElement }>} */
 	let shapes = new Map();
 	/**
 	 * Chaque piste en deux couches : au sol, sous les blocs ; sur le plateau, par-dessus lui et sous ses
@@ -394,12 +391,8 @@ export function createScene(svg, { onhover, onpick }) {
 			const sides = [0, 1, 2, 3].map(() => make('polygon', 'side', g));
 			const top = make('polygon', 'top', g);
 			const level = node.level === null ? null : make('polygon', 'level', g);
-			const logo = make('g', 'cw-logo', g);
-			for (const shape of LOGOS[logoOf(node, KIND_LOGOS[node.kind])]) {
-				make('path', shape[0], logo).setAttribute('d', shape.slice(2));
-			}
 			const label = make('text', 'label', groups.labels);
-			shapes.set(node.id, { g, sides, top, level, logo, label });
+			shapes.set(node.id, { g, sides, top, level, label });
 		}
 	}
 
@@ -469,8 +462,7 @@ export function createScene(svg, { onhover, onpick }) {
 		placed = layoutScene(nodes);
 		sourceLinks = links;
 		withLogos = logos;
-		// Le nom compte : c'est lui qui dit le logo.
-		const next = `${placed.map((node) => `${node.id}=${node.name}`).join()}#${links.map((l) => `${l.from}>${l.to}`).join()}`;
+		const next = `${placed.map((node) => node.id).join()}#${links.map((l) => `${l.from}>${l.to}`).join()}`;
 		if (next !== signature) {
 			signature = next;
 			fitScene();
@@ -582,8 +574,6 @@ export function createScene(svg, { onhover, onpick }) {
 			[0, 1],
 			[-1, 0]
 		];
-		const logosShown =
-			withLogos && SMALLEST * LOGO_SHARE * Math.SQRT2 * 0.866 * fit.s >= MIN_LOGO_PX;
 		/** @type {Parameters<typeof placeLabels>[0]} */
 		const labels = [];
 		for (const node of placed) {
@@ -635,34 +625,16 @@ export function createScene(svg, { onhover, onpick }) {
 					])
 				);
 			}
-			shape.logo.style.display = logosShown ? '' : 'none';
-			if (logosShown) {
-				// Couché sur la face et tourné vers l'écran, quel que soit l'angle de la scène : sa diagonale au sol
-				// est l'horizontale de l'écran.
-				const [cx, cy] = node.plate
-					? toPx(node.x + PLATE_LOGO.x, node.y + node.d - PLATE_LOGO.y, z1)
-					: toPx(node.x + node.w / 2, node.y + node.d / 2, z1);
-				const side = node.plate ? PLATE_LOGO.side : Math.min(node.w, node.d);
-				const unit = (side * LOGO_SHARE * Math.SQRT2 * fit.s) / 24;
-				const [sx, sy] = [unit * 0.866, unit * (0.5 + view.pitch)];
-				const matrix = [sx, 0, 0, sy, cx - 12 * sx, cy - 12 * sy].map((n) => n.toFixed(3));
-				shape.logo.setAttribute('transform', `matrix(${matrix.join(' ')})`);
-			}
-			// Le nom : sur la face, ou derrière elle, au-dessus de son coin du fond, quand le logo y est.
 			const [lx, ly] = node.plate
 				? toPx(node.x + node.w / 2, node.y + node.d, z1)
 				: toPx(node.x + node.w / 2, node.y + node.d / 2, z1 + 0.5);
-			const behind =
-				logosShown && !node.plate
-					? Math.min(...corners.map(([x, y]) => toPx(x, y, z1)[1])) - 3
-					: null;
 			const priority = node.id === selected ? 4 : node.state === 'down' ? 3 : node.onPlate ? 1 : 2;
 			const width = node.name.length * LABEL_WIDTH_PER_CHAR + 6;
 			labels.push({
 				id: node.id,
 				// Au bord de la scène, le nom rentre ; celui d'un bloc sorti de la vue y reste.
 				x: lx > 0 && lx < size.w ? Math.max(width / 2, Math.min(size.w - width / 2, lx)) : lx,
-				y: node.plate ? ly + 14 : (behind ?? ly),
+				y: node.plate ? ly + 14 : ly,
 				width,
 				priority
 			});
@@ -686,6 +658,7 @@ export function createScene(svg, { onhover, onpick }) {
 		groups.aim.replaceChildren();
 		const node = placed.find((item) => item.id === selected);
 		if (!node) return;
+		if (withLogos) drawHologram(node);
 		// Le socle porte les invités : on le vise sur son nom, jamais en son milieu.
 		const label = node.plate ? shapes.get(node.id)?.label : null;
 		const [x, y] = label?.getAttribute('x')
@@ -731,6 +704,42 @@ export function createScene(svg, { onhover, onpick }) {
 			square.setAttribute('y', String(y + sy * k - 2));
 			square.setAttribute('width', '4');
 			square.setAttribute('height', '4');
+		}
+	}
+
+	/**
+	 * Le logo du bloc visé, projeté au-dessus de son nom par un faisceau.
+	 * @param {PlacedNode} node
+	 */
+	function drawHologram(node) {
+		const label = shapes.get(node.id)?.label;
+		if (!label) return;
+		const px = Math.max(MIN_LOGO_PX, Math.min(MAX_LOGO_PX, LOGO_UNITS * fit.s));
+		const foot = node.plate
+			? [Number(label.getAttribute('x')), Number(label.getAttribute('y')) - LABEL_LINE]
+			: toPx(node.x + node.w / 2, node.y + node.d / 2, node.base + node.h);
+		const [x, y] = foot;
+		const high = Math.max(2, Number(label.getAttribute('y')) - LABEL_LINE - 4 - px);
+		const hologram = make('g', 'hologram', groups.aim);
+		const dull =
+			node.state === 'down'
+				? 'var(--color-red)'
+				: node.state === 'off' || /** @type {any} */ (node).unwatched
+					? 'var(--color-label)'
+					: '';
+		hologram.style.setProperty('--c', dull || node.color);
+		// Sur le plateau de l'hôte, éclairé à la couleur du logo, il est blanc.
+		const solid = dull || (node.plate ? '#fff' : '');
+		if (solid) hologram.style.setProperty('--logo', solid);
+		const low = high + px * 0.6;
+		make('polygon', '', hologram).setAttribute(
+			'points',
+			`${x - 2},${y} ${x + 2},${y} ${x + px / 2},${low} ${x - px / 2},${low}`
+		);
+		const logo = make('g', 'cw-logo', hologram);
+		logo.setAttribute('transform', `translate(${x - px / 2} ${high}) scale(${px / 24})`);
+		for (const shape of LOGOS[logoOf(node, KIND_LOGOS[node.kind])]) {
+			make('path', shape[0], logo).setAttribute('d', shape.slice(2));
 		}
 	}
 
