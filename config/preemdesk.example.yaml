@@ -51,7 +51,8 @@ appearance:
   glow: true              # halo lumineux
   glowLevel: 100          # intensité du halo, 10–200 %
   servicesXl: false       # tuiles de la carte Services en grand, avec leur métrique
-  serviceLogos: true      # le logo de chaque service devant son nom, aux couleurs du thème (icon sur un service le force)
+  serviceLogos: true      # le logo de chaque service devant son nom, aux couleurs du thème, dans Services, Flux,
+                          # Invités, Liens et les réglages (icon sur un service le force)
   frameLinks: false       # true : les liens de service s'ouvrent dans une lightbox (frame: false sur un service l'exclut,
                           # un certificat auto-signé ou expiré aussi)
   nodeStacked: false      # true : CPU et RAM de l'hyperviseur l'un sous l'autre, sur toute la largeur
@@ -280,7 +281,7 @@ providers:
 #   freshrss: { url: https://rss.example.org, login: "${FRESHRSS_LOGIN}" }  # mot de passe d'API
 
 # Liens : des favoris rangés par groupe, sans statut ni ping (carte LIENS ; options.groups pour n'en montrer que
-# certains). abbr : 3 lettres au plus à la place des initiales. La recherche de l'en-tête les trouve, Entrée ouvre.
+# certains). abbr : 3 lettres au plus à la place des initiales ; un service reconnu montre son logo. La recherche de l'en-tête les trouve, Entrée ouvre.
 # bookmarks:
 #   - group: Dev
 #     items:

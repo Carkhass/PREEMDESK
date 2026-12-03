@@ -1,8 +1,10 @@
 <script>
 	import SuggestInput from './SuggestInput.svelte';
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { SOURCE_NAME } from '#lib/config/instances.js';
 	import { sourceById, SOURCES } from '#lib/config/sources.js';
+	import { normalize } from '#lib/fx/search.js';
+	import ServiceLogo from '#lib/ui/ServiceLogo.svelte';
 	import SourceFields from './SourceFields.svelte';
 	import { formValues, sourceValues } from './source-values.js';
 	import { tileNameOf } from './linked.js';
@@ -14,6 +16,7 @@
 	 * peut rejoindre la carte Services du même coup. Un second exemplaire d'un service déjà connecté
 	 * (un second Proxmox) reçoit un nom à lui, et sa clé une variable à ce nom.
 	 * @type {{
+	 *   logos?: boolean,
 	 *   taken: string[],
 	 *   groups: { group: string, items: Record<string, any>[] }[],
 	 *   revision: number,
@@ -24,7 +27,7 @@
 	 * `states` : ce que le serveur sait des clés de chaque service, dont celles qu'impose l'environnement
 	 * du conteneur. Leur champ se grise, rien à saisir.
 	 */
-	let { taken, groups, revision, states, preset = null, onclose } = $props();
+	let { logos = true, taken, groups, revision, states, preset = null, onclose } = $props();
 
 	/** Les sources qui n'ont pas d'interface à ouvrir : pas de tuile par défaut. */
 	const NO_TILE = ['sensors', 'caddy', 'cloudflare'];
@@ -34,6 +37,16 @@
 			a.name.localeCompare(b.name, 'fr')
 		)
 	}));
+	/** Ce qu'on tape au-dessus du catalogue : il ne garde que les noms qui le contiennent. */
+	let query = $state('');
+	const found = $derived(
+		catalogue
+			.map(({ group, sources }) => ({
+				group,
+				sources: sources.filter((item) => normalize(item.name).includes(normalize(query)))
+			}))
+			.filter(({ sources }) => sources.length)
+	);
 	/** Les services déjà ajoutés : une coche dans la liste. */
 	const added = $derived(
 		new Set(
@@ -43,6 +56,17 @@
 
 	let kind = $state(untrack(() => preset?.kind ?? ''));
 	const source = $derived(kind ? sourceById(kind) : undefined);
+	/** @type {HTMLFormElement | undefined} */
+	let sheet = $state();
+	/** Choisit un service, ou revient au catalogue. Le bouton cliqué disparaît : le focus suit. @param {string} id */
+	async function choose(id) {
+		kind = id;
+		query = '';
+		await tick();
+		/** @type {HTMLElement | null | undefined} */ (
+			sheet?.querySelector(id ? '.change' : '.search')
+		)?.focus();
+	}
 	/** Le premier nom libre : celui du service, sinon `service-2`, `service-3`… */
 	const freeName = $derived.by(() => {
 		if (!kind || !taken.includes(kind)) return kind;
@@ -181,7 +205,11 @@
 	/** @param {SubmitEvent} event */
 	async function save(event) {
 		event.preventDefault();
-		if (!source) return;
+		if (!source) {
+			// Entrée dans le champ du catalogue : le premier trouvé.
+			if (query && found.length) choose(found[0].sources[0].id);
+			return;
+		}
 		withTemplatePath();
 		errors = {};
 		message = '';
@@ -225,24 +253,43 @@
 	}
 </script>
 
-<form class="sheet" onsubmit={save} autocomplete="off">
-	<label class="field">
-		<span class="label">Service *</span>
-		<select class="input font-mono" bind:value={kind}>
-			<option value="" disabled>Choisir…</option>
-			{#each catalogue as { group, sources } (group)}
-				<optgroup label={group}>
+<form class="sheet" onsubmit={save} autocomplete="off" bind:this={sheet}>
+	{#if !source}
+		<label class="field">
+			<span class="label">Service *</span>
+			<input
+				class="input search font-mono"
+				type="search"
+				placeholder="Chercher un service…"
+				bind:value={query}
+			/>
+		</label>
+		{#each found as { group, sources } (group)}
+			<div role="group" aria-label={group}>
+				<p class="cw-label group">{group}</p>
+				<div class="catalogue">
 					{#each sources as item (item.id)}
-						<option value={item.id} class:added={added.has(item.id)}
-							>{item.name}{added.has(item.id) ? ' ✓ ajouté' : ''}</option
-						>
+						<button type="button" class="pick" onclick={() => choose(item.id)}>
+							{#if logos}<ServiceLogo id={item.id} />{/if}
+							<span>{item.name}</span>
+							{#if added.has(item.id)}<span class="added font-mono">✓ ajouté</span>{/if}
+						</button>
 					{/each}
-				</optgroup>
-			{/each}
-		</select>
-	</label>
-
-	{#if source}
+				</div>
+			</div>
+		{:else}
+			<p class="help">Aucun service à ce nom. Une API JSON quelconque se lit avec « API ».</p>
+		{/each}
+	{:else}
+		<div class="chosen">
+			{#if logos}<ServiceLogo id={source.id} />{/if}
+			<b>{source.name}</b>
+			<div class="cw-chain ml-auto">
+				<button type="button" class="cmd change cw-chain-item" onclick={() => choose('')}
+					>CHANGER</button
+				>
+			</div>
+		</div>
 		<p class="help">{source.help}</p>
 		{#if kind === 'api'}
 			<label class="field">
@@ -347,9 +394,45 @@
 </form>
 
 <style>
-	/* Chrome et Firefox de bureau colorent une option ; ailleurs, la coche du texte suffit. */
-	option.added {
+	.group {
+		margin: 0 0 0.25rem;
+	}
+	.catalogue {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+		gap: 0.25rem;
+	}
+	.pick,
+	.chosen {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		min-height: var(--hit);
+		color: var(--color-bright);
+		text-align: left;
+	}
+	.pick {
+		padding: 0.2rem 0.6rem;
+		background: rgb(255 255 255 / 0.05);
+		line-height: 1.15;
+	}
+	.pick:hover,
+	.pick:focus-visible {
+		background: rgb(255 255 255 / 0.14);
+		color: #fff;
+	}
+	.pick:focus-visible {
+		outline: 1px solid var(--acc);
+	}
+	.chosen {
+		--logo-size: 1.6rem;
+		font-size: 1.1rem;
+	}
+	.added {
+		margin-left: auto;
 		color: var(--color-green);
+		font-size: 0.66rem;
+		white-space: nowrap;
 	}
 	.sheet {
 		display: flex;

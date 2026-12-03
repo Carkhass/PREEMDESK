@@ -1,10 +1,12 @@
 <script>
 	import Panel from '#lib/ui/Panel.svelte';
+	import ServiceLogo from '#lib/ui/ServiceLogo.svelte';
+	import { logoOf } from '../services/logos.js';
 
 	/**
 	 * Des liens rangés par groupe (`bookmarks` du YAML), sans statut ni ping. Étroite, une grille
-	 * d'initiales ; plus large, chaque lien avec son nom. La recherche de l'en-tête les trouve.
-	 * @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading', options?: { groups?: string[] } }}
+	 * de logos, ou d'initiales pour ce qui n'en a pas ; plus large, chaque lien avec son nom. La recherche de l'en-tête les trouve.
+	 * @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading', options?: { groups?: string[], logos?: boolean } }}
 	 */
 	let { data, status, options = {} } = $props();
 
@@ -36,16 +38,18 @@
 	{status}
 	hasData={!!data}
 >
-	<div class="links">
+	<div class="links" class:logos={options.logos}>
 		{#each groups as group (group.group)}
 			<div class="group" style="--tone:{group.tone}">
 				{#if groups.length > 1}<p class="cw-label group-name">{group.group}</p>{/if}
 				<ul>
 					{#each group.items as item (item.href)}
+						{@const logo = options.logos ? logoOf(item, '') : ''}
 						<li data-search>
 							<a href={item.href} target="_blank" rel="noopener noreferrer" title={item.name}>
 								<span class="abbr font-mono" aria-hidden="true"
-									>{item.abbr ?? initials(item.name)}</span
+									>{#if logo}<ServiceLogo id={logo} />{:else}{item.abbr ??
+											initials(item.name)}{/if}</span
 								>
 								<span class="name">{item.name}</span>
 							</a>
@@ -134,6 +138,17 @@
 			padding-left: 0.6rem;
 			overflow-wrap: anywhere;
 			font-size: 0.85rem;
+		}
+		.logos .abbr {
+			display: grid;
+			flex: none;
+			height: auto;
+			margin-right: -0.5rem;
+			border: 0;
+			background: none;
+		}
+		.logos .name {
+			padding-left: 0;
 		}
 	}
 	/* Au doigt, chaque lien garde 44 px de cible. */

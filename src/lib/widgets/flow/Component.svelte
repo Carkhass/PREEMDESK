@@ -4,8 +4,10 @@
 	import { holdNodePick } from '#lib/fx/node-pick.js';
 	import { keyframesStyle, motionKeyframes } from '#lib/fx/path-motion.js';
 	import Panel from '#lib/ui/Panel.svelte';
+	import ServiceLogo from '#lib/ui/ServiceLogo.svelte';
 	import ViewMenu from '#lib/ui/ViewMenu.svelte';
 	import { layoutColumns, lensLinks, throughBox } from './layout.js';
+	import { logoOf } from '../services/logos.js';
 	import { linkTip, litNodes, overview } from './overview.js';
 	import { separateLabels, traceLinks } from './route.js';
 	import { getContext, tick, untrack } from 'svelte';
@@ -18,11 +20,12 @@
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
 	 *   tabs?: import('svelte').Snippet,
+	 *   options?: { logos?: boolean },
 	 *   picked?: string | null,
 	 *   nodePick?: ReturnType<typeof import('#lib/fx/node-pick.js').createNodePick>
 	 * }}
 	 */
-	let { data, status, tabs, picked = null, nodePick } = $props();
+	let { data, status, tabs, options = {}, picked = null, nodePick } = $props();
 
 	const STORAGE_KEY = 'preemdesk.flow.lens';
 	/** @type {Record<string, string>} */
@@ -67,6 +70,18 @@
 		host: 'var(--acc)',
 		broker: 'var(--d3)',
 		service: 'var(--color-ink)'
+	};
+	/** Le symbole d'un bloc dont le nom n'est pas celui d'un service. @type {Record<string, string>} */
+	const KIND_LOGOS = {
+		internet: 'internet',
+		router: 'router',
+		tunnel: 'vpn',
+		clients: 'house',
+		host: 'machine',
+		guest: 'machine',
+		nas: 'nas',
+		vpn: 'vpn',
+		broker: 'mqtt'
 	};
 
 	let wanted = $state(/** @type {string | null} */ (null));
@@ -583,11 +598,18 @@
 										onpointerleave={() => (hovered = null)}
 										onclick={() => nodePick?.toggle(id)}
 									>
+										{#if options.logos && !node.note}
+											<ServiceLogo id={logoOf(node, KIND_LOGOS[node.kind])} />
+										{/if}
 										<!-- Trop longs pour le bloc : ils défilent au survol de la carte. -->
-										<b class="cw-clip" use:autoScroll={node.name}><span>{node.name}</span></b>
-										<span class="sub cw-clip" use:autoScroll={subOf(node)}
-											><span>{subOf(node)}</span></span
-										>
+										<span class="text">
+											<b class="cw-clip" use:autoScroll={node.name}><span>{node.name}</span></b>
+											{#if subOf(node)}
+												<span class="sub cw-clip" use:autoScroll={subOf(node)}
+													><span>{subOf(node)}</span></span
+												>
+											{/if}
+										</span>
 									</button>
 									{#if zoomOn(node)}
 										<button
@@ -770,9 +792,10 @@
 		min-width: 0;
 	}
 	.node {
+		--logo-size: 1.35rem;
 		display: flex;
-		flex-direction: column;
-		justify-content: center;
+		align-items: center;
+		gap: 0.45rem;
 		width: 100%;
 		pointer-events: auto;
 		min-width: 0;
@@ -784,7 +807,17 @@
 		background: #000;
 		line-height: 1.15;
 	}
+	.text {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		min-width: 0;
+	}
+	.node.off {
+		--logo: var(--color-red);
+	}
 	.node.unwatched {
+		--logo: var(--color-label);
 		opacity: 0.55;
 	}
 	.node.dim {
@@ -865,9 +898,26 @@
 
 	/* Le bouton de zoom d'une machine, dans son bloc, à droite : discret jusqu'au survol de la carte. */
 	.slot {
+		container: slot / inline-size;
 		position: relative;
 		display: flex;
 		min-width: 0;
+	}
+	/* Bloc étroit : la place va au nom. À peine plus large, il se serre pour garder les deux. */
+	@container slot (9.5rem < width <= 12rem) {
+		.node:has(:global(.logo)) {
+			gap: 0.35rem;
+			padding-inline: 0.4rem;
+		}
+		.node:has(:global(.logo)) b {
+			font-size: 0.86rem;
+			letter-spacing: 0.02em;
+		}
+	}
+	@container slot (max-width: 9.5rem) {
+		.node :global(.logo) {
+			display: none;
+		}
 	}
 	.node.can-zoom {
 		padding-right: 1.9rem;

@@ -385,6 +385,44 @@ export const LOGOS = {
 		'a M16.3 8.1L19.3 7.2L22.4 19.5L19.3 20.4Z',
 		'm M2 7.8H8'
 	],
+	github: [
+		`a ${RING}`,
+		't M7 6.4L10 8H14L17 6.4V12.8L14.8 15.4H14.4V20H9.6V15.4H9.2L7 12.8Z',
+		'm M9.8 18.4H7.8L6.2 16.4'
+	],
+	internet: [`a ${RING}`, 'm M2 12H22M12 2L7.4 7.4V16.6L12 22L16.6 16.6V7.4Z'],
+	house: ['a M12 2L22.4 11.4V22H1.6V11.4Z', 't M9 14H15V22H9Z'],
+	machine: [
+		'a M2.4 2.6H21.6V10.6H2.4Z',
+		'a M2.4 13.4H21.6V21.4H2.4Z',
+		't M5 5.3H7.6V7.9H5Z',
+		't M5 16.1H7.6V18.7H5Z',
+		'm M11.4 6.6H18.6M11.4 17.4H18.6'
+	],
+	nas: [
+		'a M3.4 1.8H20.6V22.2H3.4Z',
+		'b M7 5.2H17V9H7Z',
+		'b M7 11.8H17V15.6H7Z',
+		's M6.4 18H11V19.8H6.4Z'
+	],
+	vpn: [
+		'a M3 10.4H21V22H3Z',
+		'l M7 10.4V6L10 2.4H14L17 6V10.4',
+		't M10.2 13.2H13.8V15.8L14.8 19.2H9.2L10.2 15.8Z'
+	],
+	mqtt: [`s ${o(4.8, 19.2, 2.8)}`, 'l M2 11.4A10.6 10.6 0 0 1 12.6 22', 'm M2 4A18 18 0 0 1 20 22'],
+	router: [
+		'a M1.8 13H22.2V21H1.8Z',
+		'l M5.8 13V3.6M18.2 13V3.6',
+		't M5 15.8H7.4V18.2H5Z',
+		't M9.4 15.8H11.8V18.2H9.4Z',
+		'm M9 7.6A4.6 4.6 0 0 1 15 7.6'
+	],
+	camera: [
+		'a M1.8 6H14.6L16.8 8.2V15.8L14.6 18H1.8Z',
+		'b M16.8 10.4L22.4 7V17L16.8 13.6Z',
+		`t ${o(8.8, 12, 2.7)}`
+	],
 	service: [
 		'a M5.2 5.2H18.8V18.8H5.2Z',
 		'l M9 1.4V5M15 1.4V5M9 19V22.6M15 19V22.6M1.4 9H5M1.4 15H5M19 9H22.6M19 15H22.6',
@@ -398,13 +436,17 @@ const ALIASES = {
 	agenda: 'ical',
 	apc: 'apcupsd',
 	calendrier: 'ical',
+	cameras: 'camera',
 	cloudflared: 'cloudflare',
 	diskstation: 'synology',
 	dsm: 'synology',
+	gluetun: 'vpn',
+	haos: 'homeassistant',
 	hass: 'homeassistant',
 	jellyseerr: 'overseerr',
 	kuma: 'uptimekuma',
 	meteo: 'weather',
+	mosquitto: 'mqtt',
 	nginx: 'npm',
 	nginxproxymanager: 'npm',
 	onduleur: 'nut',
@@ -419,8 +461,23 @@ const ALIASES = {
 	soulseek: 'slskd',
 	speedtest: 'speedtest-tracker',
 	ubiquiti: 'unifi',
-	whatsupdocker: 'wud'
+	whatsupdocker: 'wud',
+	wireguard: 'vpn'
 };
+
+/** Des noms de choses, pas de services : « NAS Synology » est un Synology. */
+const GENERIC = new Set([
+	'api',
+	'camera',
+	'cameras',
+	'house',
+	'internet',
+	'machine',
+	'nas',
+	'router',
+	'service',
+	'vpn'
+]);
 
 const BY_NAME = new Map([
 	...Object.keys(LOGOS).map((id) => /** @type {const} */ ([id.replace('-', ''), id])),
@@ -429,7 +486,8 @@ const BY_NAME = new Map([
 
 /**
  * Le logo qu'un nom désigne : ses mots entiers, les plus longs d'abord (« Proxmox Backup » avant « Proxmox »),
- * un numéro final en moins (« pve2 »). Jamais un bout de mot : « Backup » n'est pas Cup.
+ * un numéro final en moins (« pve2 »), un service avant un nom de chose. Jamais un bout de mot : « Backup »
+ * n'est pas Cup.
  * @param {string} name
  * @returns {string | undefined}
  */
@@ -440,19 +498,25 @@ function named(name) {
 		.replace(/[\u0300-\u036f]/g, '')
 		.split(/[^a-z0-9]+/)
 		.filter(Boolean);
+	/** @type {string | undefined} */
+	let generic;
 	for (let length = words.length; length > 0; length--) {
 		for (let start = 0; start + length <= words.length; start++) {
 			const word = words.slice(start, start + length).join('');
-			const id = BY_NAME.get(word) ?? BY_NAME.get(word.replace(/\d+$/, ''));
-			if (id) return id;
+			const key = BY_NAME.has(word) ? word : word.replace(/\d+$/, '');
+			const id = BY_NAME.get(key);
+			if (id && !GENERIC.has(key)) return id;
+			generic ??= id;
 		}
 	}
+	return generic;
 }
 
 /**
  * Le logo d'une tuile : `icon` du YAML, sinon son nom, sinon l'hôte de son adresse (sonarr.example.org), sinon
- * une puce.
+ * `fallback` (une puce ; vide, aucun).
  * @param {{ name: string, href?: string, icon?: string }} service
+ * @param {string} [fallback]
  */
-export const logoOf = ({ name, href = '', icon }) =>
-	icon ?? named(name) ?? named(/^https?:\/\/([^.:/]+)/i.exec(href)?.[1] ?? '') ?? 'service';
+export const logoOf = ({ name, href = '', icon }, fallback = 'service') =>
+	icon ?? named(name) ?? named(/^https?:\/\/([^.:/]+)/i.exec(href)?.[1] ?? '') ?? fallback;

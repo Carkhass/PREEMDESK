@@ -2,9 +2,11 @@
 	import { barWidth, percent } from '#lib/format.js';
 	import CardGear from '#lib/ui/CardGear.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
+	import ServiceLogo from '#lib/ui/ServiceLogo.svelte';
 	import { CARD_FIELDS, hiddenOf } from '../fields.js';
+	import { logoOf } from '../services/logos.js';
 
-	/** @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading', options?: { hide?: string[] }, onhide?: (hide: string[]) => Promise<string> }} */
+	/** @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading', options?: { hide?: string[], logos?: boolean }, onhide?: (hide: string[]) => Promise<string> }} */
 	let { data, status, options = {}, onhide } = $props();
 	const hidden = $derived(hiddenOf('guests', options.hide));
 </script>
@@ -31,8 +33,20 @@
 	<ul class="list m-0 mt-1 min-h-0 flex-1 list-none overflow-y-auto p-0">
 		{#each data.guests as guest (guest.id)}
 			<li data-search>
-				<a href={data.href} class="row" target="_blank" rel="noopener noreferrer">
+				<a
+					href={data.href}
+					class="row"
+					class:logos={options.logos}
+					class:stopped={guest.status === 'stopped'}
+					target="_blank"
+					rel="noopener noreferrer"
+				>
 					<span class="font-mono text-[.72rem] text-acc">{guest.id}</span>
+					{#if options.logos}
+						<ServiceLogo
+							id={logoOf(guest, ['VM', 'LXC'].includes(guest.kind) ? 'machine' : 'service')}
+						/>
+					{/if}
 					<span class="min-w-0">
 						<!-- Étroite, la ligne passe à la ligne : ni nom coupé, ni défilement en largeur. -->
 						<span class="flex flex-wrap items-baseline gap-x-2">
@@ -94,6 +108,13 @@
 		min-height: var(--hit);
 		border-bottom: 1px solid var(--color-line-soft);
 		color: var(--color-ink);
+	}
+	.row.logos {
+		grid-template-columns: 1.6rem auto minmax(0, 1fr);
+		gap: 0.5rem;
+	}
+	.row.stopped {
+		--logo: var(--color-label);
 	}
 	.gauges {
 		display: flex;

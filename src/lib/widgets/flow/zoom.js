@@ -103,7 +103,16 @@ function serviceNodes(zoom, share, side, formatRate) {
 	});
 	const note = (/** @type {string} */ name, /** @type {string} */ sub) => ({
 		row: null,
-		node: { id: idOf(name), kind: 'service', name, sub, state: 'unknown', ip: '', zoomed: true }
+		node: {
+			id: idOf(name),
+			kind: 'service',
+			name,
+			sub,
+			state: 'unknown',
+			ip: '',
+			zoomed: true,
+			note: true
+		}
 	});
 	if (more) added.push(note(`+${more}`, 'moins actifs'));
 	if (!zoom.loaded) added.push(note('RELEVÉ…', 'premiers débits au prochain relevé'));

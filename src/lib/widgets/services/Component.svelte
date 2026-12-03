@@ -7,7 +7,8 @@
 	import { marquee } from '#lib/fx/marquee.js';
 	import { fitRange, polylinePoints } from '#lib/format.js';
 	import Panel from '#lib/ui/Panel.svelte';
-	import { LOGOS, logoOf } from './logos.js';
+	import ServiceLogo from '#lib/ui/ServiceLogo.svelte';
+	import { logoOf } from './logos.js';
 	import { boardRows, filterServices, moveWithin, orderServices, sortServices } from './filter.js';
 
 	/**
@@ -348,14 +349,7 @@
 			: undefined}
 		use:marquee={`${service.name} · ${service.meta}`}
 	>
-		{#if options.logos}
-			<svg class="logo" viewBox="0 0 24 24" aria-hidden="true">
-				{#each LOGOS[logoOf(service)] as shape, i (i)}<path
-						class={shape[0]}
-						d={shape.slice(2)}
-					/>{/each}
-			</svg>
-		{/if}
+		{#if options.logos}<ServiceLogo id={logoOf(service)} />{/if}
 		<span class="name cw-clip"><span>{service.name}</span></span>
 		<span class="leader" aria-hidden="true"></span>
 		<span class="meta cw-clip font-mono"><span>{service.meta}</span></span>
@@ -872,62 +866,17 @@
 			flex: 1;
 		}
 	}
-	/* Le logo : deux tons du thème, ou la couleur de l'état. Il cède sa place au nom dans une ligne étroite. */
-	.logo {
-		--one: var(--acc);
-		--two: var(--sec);
-		flex: none;
-		width: max(1.125rem, 18px);
-		height: max(1.125rem, 18px);
-		fill: none;
-		stroke-width: 1.8;
+	/* Le logo prend la couleur de l'état, et cède sa place au nom dans une ligne étroite. */
+	.airy .line,
+	.xl .line {
+		--logo-size: max(1.375rem, 22px);
 	}
-	.airy .logo,
-	.xl .logo {
-		width: max(1.375rem, 22px);
-		height: max(1.375rem, 22px);
+	.line.warn,
+	.line.off {
+		--logo: var(--state);
 	}
-	.logo .a {
-		fill: var(--one);
-		fill-opacity: 0.24;
-		stroke: var(--one);
-	}
-	.logo .b {
-		fill: var(--two);
-		fill-opacity: 0.24;
-		stroke: var(--two);
-	}
-	.logo .s {
-		fill: var(--one);
-	}
-	.logo .t {
-		fill: var(--two);
-	}
-	.logo .l {
-		stroke: var(--one);
-		stroke-width: 2;
-	}
-	.logo .m {
-		stroke: var(--two);
-		stroke-width: 2;
-	}
-	.logo .f {
-		fill: var(--two);
-		fill-opacity: 0.4;
-	}
-	.logo .g {
-		stroke: var(--two);
-		stroke-opacity: 0.4;
-		stroke-width: 2;
-	}
-	.warn .logo,
-	.off .logo {
-		--one: var(--state);
-		--two: var(--state);
-	}
-	.idle .logo {
-		--one: var(--color-label);
-		--two: var(--color-label);
+	.line.idle {
+		--logo: var(--color-label);
 	}
 	@container line (max-width: 11.6rem) {
 		.logos .line .leader,
@@ -944,7 +893,7 @@
 		}
 	}
 	@container line (max-width: 9rem) {
-		.logo {
+		.line :global(.logo) {
 			display: none;
 		}
 	}

@@ -29,8 +29,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   deviennent des API, leurs clés dans `.env`. Une clé rangée dans les variables de Homepage (`{{HOMEPAGE_VAR_…}}`) ne
   vient pas : la liste « à faire à la main » le dit. Rien de ce qui existe déjà n'est remplacé.
 - **TESTER une source** avant de l'enregistrer, depuis Réglages › API.
-- **Services déjà ajoutés.** Dans Réglages › API, + AJOUTER UNE API liste les services par groupe et par ordre
-  alphabétique ; ceux qui ont déjà une source portent « ✓ ajouté ».
+- **Services déjà ajoutés.** Dans Réglages › API, + AJOUTER UNE API montre les services et leur logo, par
+  groupe et par ordre alphabétique ; ceux qui ont déjà une source portent « ✓ ajouté ». Quelques lettres dans le champ
+  n'en gardent que les noms qui les contiennent, et Entrée prend le premier.
 - **Services sans YAML.** Réglages › Services › + AJOUTER UN SERVICE pose une tuile : nom, groupe (existant ou
   nouveau), adresse à ouvrir, et sa surveillance (à cette adresse, à une autre, ou aucune). À l'ajout d'une API, une
   coche crée sa tuile du même coup, et un seul ENREGISTRER écrit les deux.
@@ -217,7 +218,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Logos des services.** Devant chaque nom de la carte Services, le logo du service, redessiné aux deux couleurs du
   thème ; rouge hors ligne, orange en alerte. Rien à régler : il est reconnu au nom de la tuile (« Sonarr 4K »,
   « pve2 »), sinon à son adresse (`sonarr.example.org`) ; un service inconnu montre une puce. `icon: sonarr` sur la
-  tuile le force (la liste s'affiche dans l'éditeur YAML). Réglages › Cartes › LOGOS DES SERVICES les retire.
+  tuile le force (la liste s'affiche dans l'éditeur YAML). Les mêmes dans Flux (un symbole pour Internet, la maison, une
+  machine, un VPN…), Invités, Liens (des initiales pour un site inconnu) et les réglages. Réglages › Cartes › LOGOS DES
+  SERVICES les retire partout.
 - **Services en grand :** AGRANDIR, sur la carte Services, élargit chaque ligne pour qu'elle montre sa mesure, avec un
   graphique en fond ; RÉDUIRE revient au registre compact.
 - **Revérifier les services :** ↻, dans la carte Services, relance tout de suite le test de chaque service, après une
@@ -375,8 +378,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Météo.** Une source `weather` (une ville, sans clé : Open-Meteo) et sa carte MÉTÉO, qui montre le temps qu'il fait,
   puis les prochaines heures, puis 5 jours, selon la place qu'on lui donne. Le réglage « Météo sous l'horloge » la met
   à côté de la date.
-- **Liens.** Des favoris rangés par groupe (`bookmarks`) dans une carte LIENS : des initiales en petit, les noms en
-  grand. La recherche de l'en-tête les trouve, et Entrée ouvre le premier service, ou à défaut le premier lien.
+- **Liens.** Des favoris rangés par groupe (`bookmarks`) dans une carte LIENS : en petit, le logo d'un service
+  reconnu, sinon des initiales ; les noms en grand. La recherche de l'en-tête les trouve, et Entrée ouvre le premier service, ou à défaut le premier lien.
 - **Fil d'actualité.** Le bandeau NET//FEED lit les flux RSS ou Atom de `feeds:` (le nom de chacun devant ses titres),
   une info à la fois ; le survol la garde, un clic ouvre l'article. Le réglage « Rythme du bandeau » règle le temps de
   chaque info. Sans flux, il montre l'état du homelab. Un fichier de phrases maison (`{ name: CHOOM, file: choom.txt }`,

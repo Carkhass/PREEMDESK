@@ -184,7 +184,7 @@
 					kind: 'switch',
 					key: 'serviceLogos',
 					label: 'Logos des services',
-					hint: 'Sur la carte Services, devant chaque nom, aux couleurs du thème.'
+					hint: 'Dans Services, Flux, Invités, Liens et les réglages, devant chaque nom, aux couleurs du thème.'
 				},
 				{
 					kind: 'switch',

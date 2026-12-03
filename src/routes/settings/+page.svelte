@@ -6,12 +6,14 @@
 	import { cardVars } from '#lib/theme/appearance.js';
 	import { themeVars } from '#lib/theme/themes.js';
 	import Panel from '#lib/ui/Panel.svelte';
+	import ServiceLogo from '#lib/ui/ServiceLogo.svelte';
 	import AddSourceForm from '#lib/ui/settings/AddSourceForm.svelte';
 	import ServiceForm from '#lib/ui/settings/ServiceForm.svelte';
 	import SourceForm from '#lib/ui/settings/SourceForm.svelte';
 	import YamlEditor from '#lib/ui/settings/YamlEditor.svelte';
 	import HomepageImport from '#lib/ui/settings/HomepageImport.svelte';
 	import NotifyForm from '#lib/ui/settings/NotifyForm.svelte';
+	import { logoOf } from '#lib/widgets/services/logos.js';
 
 	let { data } = $props();
 
@@ -466,6 +468,7 @@
 					<div class="new">
 						<Panel tag="NOUVELLE API">
 							<AddSourceForm
+								logos={data.appearance.serviceLogos}
 								taken={[...sourceStates.values()]
 									.filter((state) => state.configured)
 									.map((state) => state.id)}
@@ -495,6 +498,7 @@
 											onclick={() => toggle(state.id)}
 										>
 											<span class="cw-dot" style="--dot:var(--color-green)"></span>
+											{#if data.appearance.serviceLogos}<ServiceLogo id={source.id} />{/if}
 											<span class="row-name"
 												>{source.name}{state.id !== state.kind ? ` · ${state.id}` : ''}</span
 											>
@@ -642,6 +646,9 @@
 											aria-expanded={opened === item.name}
 											onclick={() => toggle(item.name)}
 										>
+											{#if data.appearance.serviceLogos}<ServiceLogo
+													id={logoOf(/** @type {any} */ (item))}
+												/>{/if}
 											<span class="row-name">{item.name}</span>
 											<span class="row-note font-mono">{hostOf(item.href)}</span>
 										</button>

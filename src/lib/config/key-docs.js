@@ -88,7 +88,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		"Les liens vers les services s'ouvrent dans une lightbox, sans quitter le tableau de bord. Un service au certificat refusé (auto-signé, expiré) s'ouvre quand même dans un onglet. Désactivé : un nouvel onglet. Défaut : false.",
 	'appearance.servicesXl': 'Tuiles de la carte Services en grand, avec leur métrique.',
 	'appearance.serviceLogos':
-		'true (défaut) : sur la carte Services, le logo de chaque service devant son nom, aux couleurs du thème. Reconnu au nom de la tuile, sinon à son adresse ; icon le force. Une ligne trop étroite garde son nom seul.',
+		'true (défaut) : dans Services, Flux, Invités, Liens et les réglages, le logo de chaque service devant son nom, aux couleurs du thème. Reconnu à son nom, sinon à son adresse ; icon le force sur une tuile. Une ligne ou un bloc trop étroit garde son nom seul.',
 	'appearance.cameras': "Images des caméras. false : la carte Caméras n'affiche rien.",
 	'appearance.alertEcg': "Alerte critique : tracé d'électrocardiogramme sous l'en-tête (pas sur un desk en étiquettes, qui a son biomoniteur, sauf si on l'a retiré).",
 	'appearance.alertEdges': "Alerte critique : les bords de l'écran rougissent.",
@@ -175,7 +175,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'bookmarks.*.items.*.name': 'Le nom du lien, tel qu’il s’affiche et que la recherche le trouve.',
 	'bookmarks.*.items.*.href': 'Son adresse, http:// ou https://. Elle s’ouvre dans un nouvel onglet, ou dans la page avec frameLinks.',
 	'bookmarks.*.items.*.abbr':
-		'Jusqu’à 3 lettres à la place des initiales, sur une petite carte (GH pour GitHub). Absent : les initiales du nom.',
+		'Jusqu’à 3 lettres à la place des initiales, sur une petite carte (AS pour Awesome Selfhosted). Absent : les initiales du nom. Un service reconnu montre son logo à la place (serviceLogos).',
 	maintenance:
 		'Les périodes de maintenance : pendant elles, les services qu’elles nomment ne comptent pas dans la disponibilité (gris hachuré) et leurs alertes se taisent (ni bandeau, ni notification, ni journal), listées en gris jusqu’à leur fin. Une plage ponctuelle (from, to) ou un créneau de la semaine (days, hours), à l’heure du conteneur (TZ).',
 	'maintenance.*.name': 'Son nom, affiché sur les alertes qu’elle fait taire : Mises à jour, Sauvegarde…',

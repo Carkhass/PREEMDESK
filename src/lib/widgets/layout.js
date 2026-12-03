@@ -221,6 +221,9 @@ export function cameraShare(widgets, index) {
 	return { taken, rest: !named(widgets[index]) && firstOpen === index };
 }
 
+/** Les cartes qui montrent des logos de service. */
+const LOGO_CARDS = new Set(['services', 'flow', 'guests', 'links']);
+
 /**
  * Applique les réglages à une disposition : options des cartes, ordre d'empilement sur mobile.
  * @param {LayoutConfig} layout
@@ -263,12 +266,15 @@ export function resolveLayout(layout, appearance) {
 
 		if (type === 'tabs') {
 			options.tabs = slot.tabs?.length ? slot.tabs : DEFAULT_TABS;
-			options.inner = { traffic: { range: trafficRange } };
+			options.inner = {
+				traffic: { range: trafficRange },
+				flow: { logos: serviceLogos },
+				links: { logos: serviceLogos }
+			};
 		}
 		if (type === 'services') {
 			options.xl = servicesXl;
 			options.sort = serviceSort;
-			options.logos = serviceLogos;
 		}
 		if (type === 'node') {
 			// Les vues du réglage, sauf si la carte nomme les siennes (sa roue crantée les écrit).
@@ -277,6 +283,7 @@ export function resolveLayout(layout, appearance) {
 			options.ram ??= ramView;
 			options.stacked ??= nodeStacked;
 		}
+		if (LOGO_CARDS.has(type)) options.logos = serviceLogos;
 		if (type === 'traffic') options.range = trafficRange;
 		if (type === 'terminal') options.hide = terminalHide;
 		// Plusieurs cartes Caméras : chacune montre celles qu'elle nomme ; la première qui n'en nomme
