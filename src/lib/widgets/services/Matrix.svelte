@@ -72,7 +72,7 @@
 
 <style>
 	.matrix {
-		flex: 1 1 0;
+		flex: 1 1 auto;
 		display: flex;
 		flex-direction: column;
 		gap: 0.35rem;

@@ -34,6 +34,7 @@ import { isWallpaperChoice } from './wallpaper.js';
  * @property {boolean} glitches
  * @property {boolean} glow
  * @property {boolean} servicesXl
+ * @property {boolean} serviceLogos Le logo de chaque service devant son nom.
  * @property {boolean} frameLinks Les liens de service s'ouvrent dans la page plutôt qu'un onglet.
  * @property {boolean} nodeStacked Le CPU et la RAM des cartes Hyperviseur l'un sous l'autre.
  * @property {boolean} smallCards Une carte peut être plus petite que son contenu, qui défile alors.
@@ -88,6 +89,7 @@ export const DEFAULTS = {
 	glitches: true,
 	glow: true,
 	servicesXl: false,
+	serviceLogos: true,
 	frameLinks: false,
 	smallCards: false,
 	headerWeather: false,

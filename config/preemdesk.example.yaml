@@ -51,6 +51,7 @@ appearance:
   glow: true              # halo lumineux
   glowLevel: 100          # intensité du halo, 10–200 %
   servicesXl: false       # tuiles de la carte Services en grand, avec leur métrique
+  serviceLogos: true      # le logo de chaque service devant son nom, aux couleurs du thème (icon sur un service le force)
   frameLinks: false       # true : les liens de service s'ouvrent dans une lightbox (frame: false sur un service l'exclut,
                           # un certificat auto-signé ou expiré aussi)
   nodeStacked: false      # true : CPU et RAM de l'hyperviseur l'un sous l'autre, sur toute la largeur
@@ -334,7 +335,7 @@ services:
   - group: infra
     items:
       - { name: Proxmox, mono: PV, href: https://pve.example.com }  # sans ping : href est testé
-      - { name: Jeu, mono: MC, href: https://jeu.example.com, ping: false }  # non surveillé
+      - { name: Jeu, mono: MC, icon: minecraft, href: https://jeu.example.com, ping: false }  # non surveillé ; icon : son logo, sinon trouvé d'après le nom ou l'adresse
       - { name: Coffre, mono: CF, href: https://coffre.example.com, severity: critical }
 
 # Ordre « custom » de la carte Services, écrit par son crayon. Les services qu'il ne cite pas

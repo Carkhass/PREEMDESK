@@ -11,6 +11,7 @@ import { isWallpaperChoice } from '#lib/theme/wallpaper.js';
 import { FIRST_DESK_ID, TAB_TYPES, WIDGET_TYPES } from '#lib/widgets/types.js';
 import { CARD_FIELDS } from '#lib/widgets/fields.js';
 import { REFRESH_STEPS } from '#lib/widgets/refresh.js';
+import { LOGOS } from '#lib/widgets/services/logos.js';
 import { LABEL_GROUPS } from '#lib/widgets/types.js';
 import { hoursRange } from '#lib/kiosk.js';
 import { UPTIME_DAYS, parseWhen } from '#lib/history/uptime.js';
@@ -71,6 +72,7 @@ const Appearance = v.partial(
 		glitches: v.boolean(),
 		glow: v.boolean(),
 		servicesXl: v.boolean(),
+		serviceLogos: v.boolean(),
 		frameLinks: v.boolean(),
 		smallCards: v.boolean(),
 		nodeStacked: v.boolean(),
@@ -187,6 +189,8 @@ const Maintenance = v.pipe(
 const Service = v.object({
 	name: v.pipe(v.string(), v.nonEmpty()),
 	mono: v.optional(v.string()),
+	// Le logo, quand le nom et l'adresse ne suffisent pas à le trouver.
+	icon: v.optional(v.picklist(Object.keys(LOGOS), 'un logo connu, ex. sonarr')),
 	href: Http,
 	meta: v.optional(v.string()),
 	// `false` : pas de surveillance. Par défaut, c'est `href` qui est testé.

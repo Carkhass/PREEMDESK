@@ -458,9 +458,10 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   suivie d'un bout de courbe allumé (trois traits SVG en pointillé, `pathLength`), qui avance par pas, 30 fois
   par seconde (à 165 Hz, Firefox y passait 70 % d'un cœur). Au repos, Firefox est au niveau de Chrome. Reste : un Raspberry Pi, et le serveur sur petite machine.
 - **Avant P5, application de bureau** — Vérifier la compatibilité de Preemdesk avec Tauri ou un outil du même genre.
-- **Finitions, quand le reste sera quasi terminé** — Designer de jolis boutons pour les fenêtres et de vrais
-  logos pour les services, plus vite reconnaissables que des initiales : un jeu existant (Dashboard Icons, selfh.st),
-  le nom de l'icône dans le YAML. Servies par Preemdesk, ou leur site ajouté à `img-src` de la CSP.
+- **Finitions, quand le reste sera quasi terminé** — Designer de jolis boutons pour les fenêtres. Logos des services,
+  premier jet fait (déc. 2026, carte Services) : 76 logos redessinés en deux tons du thème, des tracés dans
+  `src/lib/widgets/services/logos.js` (aucun fichier à servir), reconnus par `logoOf` au nom de la tuile, sinon à son
+  hôte, `icon` les force, une puce sinon ; à réinterpréter un par un au besoin.
 - **Avant P5, bêta-testeurs** — Les modules écrits sans machine pour les essayer, vérifiés seulement sur des réponses
   factices (noms de champs tirés de la documentation ou du code du service) : à confier à des volontaires qui les ont,
   trouvés sur Reddit (r/selfhosted, r/homelab) avant la publication. Sources : TrueNAS (25.04 et plus), Synology DSM 7,

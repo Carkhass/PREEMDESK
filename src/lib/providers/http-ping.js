@@ -52,6 +52,7 @@ export function createPing(groups, request, retryMs = RETRY_MS) {
 		const base = {
 			name: item.name,
 			mono: item.mono ?? item.name.slice(0, 2).toUpperCase(),
+			icon: item.icon,
 			group,
 			href: item.href,
 			metric: item.metric,

@@ -214,6 +214,10 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 
 - **Matrice des services.** À gauche de la carte Services, une case par service, une teinte de vert par gestionnaire ;
   une panne passe au rouge, une alerte à l'orange. Survoler une case nomme le service, son gestionnaire et son état.
+- **Logos des services.** Devant chaque nom de la carte Services, le logo du service, redessiné aux deux couleurs du
+  thème ; rouge hors ligne, orange en alerte. Rien à régler : il est reconnu au nom de la tuile (« Sonarr 4K »,
+  « pve2 »), sinon à son adresse (`sonarr.example.org`) ; un service inconnu montre une puce. `icon: sonarr` sur la
+  tuile le force (la liste s'affiche dans l'éditeur YAML). Réglages › Cartes › LOGOS DES SERVICES les retire.
 - **Services en grand :** AGRANDIR, sur la carte Services, élargit chaque ligne pour qu'elle montre sa mesure, avec un
   graphique en fond ; RÉDUIRE revient au registre compact.
 - **Revérifier les services :** ↻, dans la carte Services, relance tout de suite le test de chaque service, après une

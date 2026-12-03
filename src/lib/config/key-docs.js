@@ -87,6 +87,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'appearance.frameLinks':
 		"Les liens vers les services s'ouvrent dans une lightbox, sans quitter le tableau de bord. Un service au certificat refusé (auto-signé, expiré) s'ouvre quand même dans un onglet. Désactivé : un nouvel onglet. Défaut : false.",
 	'appearance.servicesXl': 'Tuiles de la carte Services en grand, avec leur métrique.',
+	'appearance.serviceLogos':
+		'true (défaut) : sur la carte Services, le logo de chaque service devant son nom, aux couleurs du thème. Reconnu au nom de la tuile, sinon à son adresse ; icon le force. Une ligne trop étroite garde son nom seul.',
 	'appearance.cameras': "Images des caméras. false : la carte Caméras n'affiche rien.",
 	'appearance.alertEcg': "Alerte critique : tracé d'électrocardiogramme sous l'en-tête (pas sur un desk en étiquettes, qui a son biomoniteur, sauf si on l'a retiré).",
 	'appearance.alertEdges': "Alerte critique : les bords de l'écran rougissent.",
@@ -192,6 +194,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'services.*.items': 'Les services de la section.',
 	'services.*.items.*.name': 'Nom affiché, et identité du service pour serviceOrder et les liens de la topologie.',
 	'services.*.items.*.mono': 'Initiales de la tuile, 2 à 4 caractères.',
+	'services.*.items.*.icon':
+		'Son logo, par son nom (sonarr, homeassistant, node-exporter…), quand le nom de la tuile et son adresse ne suffisent pas. service : la puce des services sans logo.',
 	'services.*.items.*.href': "Adresse qu'ouvre un clic sur la tuile. Sans ping, c'est elle qui est surveillée.",
 	'services.*.items.*.meta': 'Petite ligne de texte sous le nom.',
 	'services.*.items.*.frame':

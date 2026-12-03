@@ -7,13 +7,14 @@
 	import { marquee } from '#lib/fx/marquee.js';
 	import { fitRange, polylinePoints } from '#lib/format.js';
 	import Panel from '#lib/ui/Panel.svelte';
+	import { LOGOS, logoOf } from './logos.js';
 	import { boardRows, filterServices, moveWithin, orderServices, sortServices } from './filter.js';
 
 	/**
 	 * @type {{
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
-	 *   options?: { xl?: boolean, sort?: string, airy?: boolean },
+	 *   options?: { xl?: boolean, sort?: string, airy?: boolean, logos?: boolean },
 	 *   tabs?: import('svelte').Snippet,
 	 *   searching?: boolean,
 	 *   order?: string[],
@@ -188,7 +189,9 @@
 
 	/** Largeur minimale d'une ligne, en rem, écart compris : le nom seul, ou le nom et sa mesure. */
 	// `airy` : la scène vide de la vue en étiquettes, qui a la place de colonnes larges.
-	const CELL_REM = $derived((options.xl ? 15 : 12) + (options.airy ? 6 : 0));
+	const CELL_REM = $derived(
+		(options.xl ? 15 : 12) + (options.airy ? 6 : 0) + (options.logos ? 2.5 : 0)
+	);
 	const MANAGER_GAP_REM = 1;
 
 	/** @type {HTMLElement | undefined} */
@@ -345,6 +348,14 @@
 			: undefined}
 		use:marquee={`${service.name} · ${service.meta}`}
 	>
+		{#if options.logos}
+			<svg class="logo" viewBox="0 0 24 24" aria-hidden="true">
+				{#each LOGOS[logoOf(service)] as shape, i (i)}<path
+						class={shape[0]}
+						d={shape.slice(2)}
+					/>{/each}
+			</svg>
+		{/if}
 		<span class="name cw-clip"><span>{service.name}</span></span>
 		<span class="leader" aria-hidden="true"></span>
 		<span class="meta cw-clip font-mono"><span>{service.meta}</span></span>
@@ -476,6 +487,7 @@
 		<div
 			class="board"
 			class:airy={options.airy}
+			class:logos={options.logos}
 			class:xl={options.xl}
 			bind:this={board}
 			style="--rows:{rows}"
@@ -687,6 +699,7 @@
 		align-items: flex-start;
 		gap: 1rem;
 		--row: max(1.75rem, 24px);
+		--line-max: 17rem;
 	}
 	.board.airy {
 		--row: max(2.1rem, 24px);
@@ -694,10 +707,16 @@
 	.board.xl {
 		--row: max(2.3rem, 24px);
 	}
+	.board.logos {
+		--line-max: 18.6rem;
+	}
+	.board.logos.airy {
+		--line-max: 21rem;
+	}
 	.manager {
 		flex: var(--columns) 1 0;
 		min-width: 0;
-		max-width: calc(var(--columns) * 17rem);
+		max-width: calc(var(--columns) * var(--line-max));
 		display: flex;
 		flex-direction: column;
 		gap: 0.45rem;
@@ -837,7 +856,7 @@
 		translate: 0 0.25rem;
 	}
 	.meta {
-		flex: 0 8 auto;
+		flex: 0 1000 auto;
 		max-width: 60%;
 		min-width: 0;
 		color: var(--color-label);
@@ -851,6 +870,82 @@
 		}
 		.name {
 			flex: 1;
+		}
+	}
+	/* Le logo : deux tons du thème, ou la couleur de l'état. Il cède sa place au nom dans une ligne étroite. */
+	.logo {
+		--one: var(--acc);
+		--two: var(--sec);
+		flex: none;
+		width: max(1.125rem, 18px);
+		height: max(1.125rem, 18px);
+		fill: none;
+		stroke-width: 1.8;
+	}
+	.airy .logo,
+	.xl .logo {
+		width: max(1.375rem, 22px);
+		height: max(1.375rem, 22px);
+	}
+	.logo .a {
+		fill: var(--one);
+		fill-opacity: 0.24;
+		stroke: var(--one);
+	}
+	.logo .b {
+		fill: var(--two);
+		fill-opacity: 0.24;
+		stroke: var(--two);
+	}
+	.logo .s {
+		fill: var(--one);
+	}
+	.logo .t {
+		fill: var(--two);
+	}
+	.logo .l {
+		stroke: var(--one);
+		stroke-width: 2;
+	}
+	.logo .m {
+		stroke: var(--two);
+		stroke-width: 2;
+	}
+	.logo .f {
+		fill: var(--two);
+		fill-opacity: 0.4;
+	}
+	.logo .g {
+		stroke: var(--two);
+		stroke-opacity: 0.4;
+		stroke-width: 2;
+	}
+	.warn .logo,
+	.off .logo {
+		--one: var(--state);
+		--two: var(--state);
+	}
+	.idle .logo {
+		--one: var(--color-label);
+		--two: var(--color-label);
+	}
+	@container line (max-width: 11.6rem) {
+		.logos .line .leader,
+		.logos .line .meta {
+			display: none;
+		}
+		.logos .line {
+			gap: 0.3rem;
+			padding-left: 0.42rem;
+		}
+		.logos .line .name {
+			flex: 1;
+			font-size: 0.92rem;
+		}
+	}
+	@container line (max-width: 9rem) {
+		.logo {
+			display: none;
 		}
 	}
 	.line .cw-dot,

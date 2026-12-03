@@ -210,7 +210,9 @@ sa mesure. Rien à signaler : une ligne verte.
 
 À droite, les gestionnaires (Proxmox, Portainer, autres) côte à côte, séparés d'un filet, leur titre suivi
 d'un trait, du compte et de la flèche ↗. Une ligne par service : trait de groupe, nom en Rajdhani,
-pointillés, mesure en mono, voyant. Les lignes se lisent de haut en bas, puis colonne après colonne. Le
+pointillés, mesure en mono, voyant. Devant le nom, le logo du service (`serviceLogos`,
+`src/lib/widgets/services/logos.js`) : 24 × 24, deux tons (accent et secondaire), verre teinté et contour de 1,8, angles
+coupés, sans halo ; 18 px, 22 px sur l'accueil de POULS et en grand ; la ligne sous 9 rem garde son nom seul. Les lignes se lisent de haut en bas, puis colonne après colonne. Le
 nombre de rangées est le plus petit où chaque ligne garde sa mesure ; si la carte n'est pas assez haute,
 autant de rangées qu'elle en tient, sans jamais couper un nom (la carte défile alors). Le nom passe avant
 la mesure : elle rétrécit d'abord, et disparaît sous 10 rem de large. Un conteneur sans lien est une ligne

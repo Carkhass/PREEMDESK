@@ -231,6 +231,7 @@ export function resolveLayout(layout, appearance) {
 	const {
 		servicesXl,
 		serviceSort,
+		serviceLogos,
 		metricStyle,
 		cpuView,
 		ramView,
@@ -267,6 +268,7 @@ export function resolveLayout(layout, appearance) {
 		if (type === 'services') {
 			options.xl = servicesXl;
 			options.sort = serviceSort;
+			options.logos = serviceLogos;
 		}
 		if (type === 'node') {
 			// Les vues du réglage, sauf si la carte nomme les siennes (sa roue crantée les écrit).

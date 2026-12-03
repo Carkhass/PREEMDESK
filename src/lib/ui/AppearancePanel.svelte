@@ -182,6 +182,12 @@
 				},
 				{
 					kind: 'switch',
+					key: 'serviceLogos',
+					label: 'Logos des services',
+					hint: 'Sur la carte Services, devant chaque nom, aux couleurs du thème.'
+				},
+				{
+					kind: 'switch',
 					key: 'smallCards',
 					label: 'Cartes qui défilent',
 					hint: 'En mode édition, une carte peut être plus petite que son contenu : il défile.'
