@@ -2,7 +2,7 @@
 	import { onMount, setContext, tick, untrack } from 'svelte';
 	import { CONFIG_EDITS, TOPOLOGY_DETECT } from '#lib/ui/panel-context.js';
 	import { version } from '../../package.json';
-	import { goto, invalidateAll, replaceState } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { GLITCH_STEP_MS, glitchSection } from '#lib/fx/glitch.js';
 	import {
 		cardSource,
@@ -308,7 +308,7 @@
 		if (!url.searchParams.has('alerttest')) return;
 		toggleAlertTest();
 		url.searchParams.delete('alerttest');
-		replaceState(url, {});
+		goto(url, { shallow: true, replace: true });
 	});
 	/** Vus dans cette page, en attendant la réponse du serveur. @type {string[]} */
 	let seenHere = $state([]);
@@ -758,7 +758,7 @@
 		const url = new URL(location.href);
 		if (index === landingDesk(desks)) url.searchParams.delete('desk');
 		else url.searchParams.set('desk', desks[index].id);
-		replaceState(url, {});
+		goto(url, { shallow: true, replace: true });
 	}
 
 	/**
@@ -1988,7 +1988,7 @@
 			// L'aperçu quitte l'adresse, le reste y reste.
 			const params = new URLSearchParams(location.search);
 			params.delete('serviceSort');
-			await goto(`?${params}`, { replaceState: true, invalidateAll: true, reset: false });
+			await goto(`?${params}`, { replace: true, refreshAll: true, reset: false });
 			stopArranging();
 		}
 		savingServiceOrder = false;
@@ -2018,7 +2018,7 @@
 	async function discardSettings() {
 		settingsMessage = '';
 		if (data.edit.enabled) preview.values = {};
-		else await goto(current > 0 ? `?desk=${currentId}` : '?', { replaceState: true });
+		else await goto(current > 0 ? `?desk=${currentId}` : '?', { replace: true });
 	}
 
 	/** @returns {Promise<boolean>} Vrai si les réglages sont écrits. */

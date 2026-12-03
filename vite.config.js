@@ -22,7 +22,7 @@ const terminalSocket = {
 	}
 };
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
 	// Port dédié : un autre projet servi sur le même port laisserait son service worker répondre ici.
 	server: { port: 5183, strictPort: true },
 	plugins: [
@@ -48,6 +48,9 @@ export default defineConfig({
 						'unsafe-hashes',
 						'sha256-7dQwUgLau1NFCCGjfn9FsYptB6ZtWxJin6VohGIu20I='
 					],
+					// En dev, Vite guette le retour de son serveur depuis un worker `blob:` : sans lui, la page garde
+					// l'ancien code après une coupure.
+					...(command === 'serve' ? { 'worker-src': ['self', 'blob:'] } : {}),
 					'style-src': ['self', 'unsafe-inline'],
 					'img-src': ['self', 'data:', 'blob:'],
 					'font-src': ['self', 'data:'],
@@ -64,4 +67,4 @@ export default defineConfig({
 			}
 		})
 	]
-});
+}));

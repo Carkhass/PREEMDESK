@@ -7,10 +7,14 @@ import {
 } from '#lib/client-error.js';
 
 let sent = 0;
+/** Une erreur qui se répète ne part qu'une fois : elle ne mange pas la place des autres. */
+const seen = new Set();
 
 /** Envoie l'erreur au journal du conteneur ; un échec ne fait rien de plus. @param {unknown} error */
 function report(error) {
-	if (sent >= MAX_REPORTS_PER_PAGE || isNoise(error)) return;
+	const message = String(/** @type {any} */ (error)?.message ?? error);
+	if (sent >= MAX_REPORTS_PER_PAGE || seen.has(message) || isNoise(error)) return;
+	seen.add(message);
 	sent += 1;
 	fetch(CLIENT_ERROR_PATH, {
 		method: 'POST',
@@ -26,7 +30,10 @@ function report(error) {
  */
 export function handleError({ kind, error }) {
 	// `unknown` : une erreur de notre code. Une 404 ou un `error()` voulu n'ont rien à apprendre au journal.
-	if (kind === 'unknown') report(error);
+	if (kind !== 'unknown') return;
+	// SvelteKit ne l'écrit plus à la console dès qu'un `handleError` existe.
+	console.error(error);
+	report(error);
 }
 
 // Le reste : une erreur dans un effet, une promesse rejetée sans personne pour l'attraper. Les scripts

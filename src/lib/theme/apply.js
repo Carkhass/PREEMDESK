@@ -25,7 +25,7 @@ export async function applyAppearance(appearance, key, value) {
 	// Le desk affiché n'est pas un réglage, mais il reste dans l'adresse.
 	const desk = page.url.searchParams.get('desk');
 	const search = [query, desk ? `desk=${encodeURIComponent(desk)}` : ''].filter(Boolean).join('&');
-	await goto(search ? `?${search}` : '?', { replaceState: true });
+	await goto(search ? `?${search}` : '?', { replace: true });
 	focused?.focus();
 }
 
@@ -46,7 +46,7 @@ export async function chooseAppearance(key, value) {
 			const params = new URLSearchParams(location.search);
 			params.delete(key);
 			const search = params.toString();
-			await goto(search ? `?${search}` : '?', { replaceState: true, invalidateAll: true });
+			await goto(search ? `?${search}` : '?', { replace: true, refreshAll: true });
 			focused?.focus();
 			return;
 		}

@@ -653,7 +653,8 @@
 		const typing =
 			!!target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 		const slash = event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey;
-		const commandK = event.key.toLowerCase() === 'k' && (event.ctrlKey || event.metaKey);
+		// Le remplissage automatique et certaines extensions envoient un `keydown` sans touche.
+		const commandK = event.key?.toLowerCase() === 'k' && (event.ctrlKey || event.metaKey);
 		if ((slash && !typing) || commandK) {
 			event.preventDefault();
 			searchInput?.focus();

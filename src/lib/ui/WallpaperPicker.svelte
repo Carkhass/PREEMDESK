@@ -173,7 +173,7 @@
 		const params = new URLSearchParams(location.search);
 		if (params.get('wallpaper') === name) {
 			params.delete('wallpaper');
-			await goto(`?${params}`, { replaceState: true, invalidateAll: true });
+			await goto(`?${params}`, { replace: true, refreshAll: true });
 		} else if (body.revision !== null) {
 			await invalidateAll();
 		}

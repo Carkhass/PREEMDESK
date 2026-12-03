@@ -53,7 +53,8 @@ export function playMse(video, id, quality, onfail) {
 	};
 
 	const pump = () => {
-		if (!buffer || buffer.updating) return;
+		// Arrêté, le tampon a quitté la vidéo : le lire lèverait une erreur.
+		if (stopped || !buffer || buffer.updating) return;
 		const ranges = buffer.buffered;
 		if (ranges.length) {
 			const start = ranges.start(0);
