@@ -3,10 +3,11 @@ import { SOURCES } from '#lib/sources/index.js';
 import { DEFAULT_TABS, FIRST_DESK_ID, FIRST_DESK_NAME, MIN_HEIGHTS } from './types.js';
 
 /**
- * @typedef {{ type: string, id?: string, tabs?: string[], col?: number, row?: 'bottom', span?: number, grow?: number, height?: number, beside?: boolean, x?: number, y?: number, w?: number, h?: number, sources?: string[], refresh?: number, options?: Record<string, unknown> }} SlotConfig
+ * @typedef {{ type: string, id?: string, tabs?: string[], col?: number, row?: 'bottom', span?: number, grow?: number, height?: number, beside?: boolean, x?: number, y?: number, w?: number, h?: number, sources?: string[], refresh?: number, options?: Record<string, unknown>, home?: Home }} SlotConfig
+ * @typedef {{ desk: string, index: number }} Home Dans le fichier, la place d'une carte montrée par un desk en étiquettes
  * @typedef {{ cols: number, rows: number }} PlateauConfig
  * @typedef {{ columns?: string[], plateau?: PlateauConfig, widgets: SlotConfig[], mobile: string[] }} LayoutConfig
- * @typedef {{ type: string, dataKey: string, refresh: number | null, options: Record<string, any>, order: number, index: number, key: string, grow: number, height: number | null, span: number, beside: boolean, x?: number, y?: number, w?: number, h?: number }} Slot
+ * @typedef {{ type: string, dataKey: string, refresh: number | null, options: Record<string, any>, order: number, index: number, key: string, grow: number, height: number | null, span: number, beside: boolean, x?: number, y?: number, w?: number, h?: number, home?: Home }} Slot
  * @typedef {{ main: Slot[], bottom: Slot[], band: Slot | null, covered: boolean }} Column
  */
 
@@ -29,7 +30,7 @@ export function slotKey(widget) {
  * @param {any} layouts `layouts` de la config
  * @param {{ name: string, kind: string }[]} [instances] Les sources : un desk en étiquettes ajoute une
  *   carte pour chacune qu'aucune carte ne lit.
- * @returns {{ id: string, name: string, desktop: { columns?: string[], plateau?: PlateauConfig, widgets: SlotConfig[], screens?: { plateau: PlateauConfig, widgets: SlotConfig[] }[] }, wide: { columns?: string[], plateau?: PlateauConfig, widgets: SlotConfig[] } | null, mobile: string[] | null, labels: { group?: string, pinned?: string[] } | null }[]}
+ * @returns {{ id: string, name: string, desktop: { columns?: string[], plateau?: PlateauConfig, widgets: SlotConfig[], screens?: { plateau: PlateauConfig, widgets: SlotConfig[] }[] }, wide: { columns?: string[], plateau?: PlateauConfig, widgets: SlotConfig[] } | null, mobile: string[] | null, labels: { group?: string, pinned?: string[] } | null, own?: number }[]}
  */
 export function toDesks(layouts, instances = []) {
 	/** @param {any} layout */
@@ -60,47 +61,57 @@ export function toDesks(layouts, instances = []) {
 			labels: desk.labels ?? null
 		}))
 	];
-	// Un desk en étiquettes n'a pas de cartes à lui : il montre celles des autres desks, une fois chacune.
-	const placed = labelledCards(desks.filter((desk) => !desk.labels));
-	const shown = [...placed, ...unshownCards(placed, instances)];
-	return desks.map((desk) =>
-		desk.labels ? { ...desk, desktop: { columns: ['1fr'], widgets: shown }, wide: null } : desk
-	);
+	// Un desk en étiquettes montre les cartes des autres desks, une fois chacune, après les siennes : celles qu'on
+	// a réglées depuis lui et qui n'avaient de place nulle part (`own`, leur nombre).
+	const others = desks.filter((desk) => !desk.labels);
+	return desks.map((desk) => {
+		if (!desk.labels) return desk;
+		const placed = labelledCards([desk, ...others]);
+		return {
+			...desk,
+			desktop: { columns: ['1fr'], widgets: [...placed, ...unshownCards(placed, instances)] },
+			wide: null,
+			own: desk.desktop.widgets?.length ?? 0
+		};
+	});
 }
 
 /**
  * Les cartes de la vue en étiquettes : celles des desks, dans leur ordre, une fois chacune ; les onglets d'une
- * carte à onglets deviennent des cartes. Leur place sur le plateau ne compte plus.
- * @param {{ desktop: { widgets: SlotConfig[] } }[]} desks
+ * carte à onglets deviennent des cartes. Leur place sur le plateau ne compte plus, celle du fichier si : un
+ * réglage fait depuis la vue s'écrit là (`home`). Un onglet n'en a pas, ni réglages : la même carte posée ailleurs
+ * l'emporte.
+ * @param {{ id: string, desktop: { widgets: SlotConfig[] } }[]} desks
  * @returns {SlotConfig[]}
  */
 export function labelledCards(desks) {
-	const seen = new Set();
-	/** @type {SlotConfig[]} */
-	const cards = [];
-	for (const widget of desks.flatMap((desk) => desk.desktop.widgets ?? [])) {
-		const items =
-			widget.type === 'tabs'
+	/** @type {Map<string, SlotConfig>} */
+	const cards = new Map();
+	for (const desk of desks) {
+		for (const [index, widget] of (desk.desktop.widgets ?? []).entries()) {
+			const tabs = widget.type === 'tabs';
+			const items = tabs
 				? (widget.tabs?.length ? widget.tabs : DEFAULT_TABS).map((key) => parseDataKey(key))
 				: [widget];
-		for (const item of items) {
-			const { type, id, sources, refresh, options } = /** @type {SlotConfig} */ (item);
-			/** @type {SlotConfig} */
-			const card = {
-				type,
-				...(id ? { id } : {}),
-				...(sources?.length ? { sources } : {}),
-				...(refresh ? { refresh } : {}),
-				...(options ? { options } : {}),
-				col: 1
-			};
-			const key = slotKey(card);
-			if (seen.has(key)) continue;
-			seen.add(key);
-			cards.push(card);
+			for (const item of items) {
+				const { type, id, sources, refresh, options } = /** @type {SlotConfig} */ (item);
+				/** @type {SlotConfig} */
+				const card = {
+					type,
+					...(id ? { id } : {}),
+					...(sources?.length ? { sources } : {}),
+					...(refresh ? { refresh } : {}),
+					...(options ? { options } : {}),
+					...(tabs ? {} : { home: { desk: desk.id, index } }),
+					col: 1
+				};
+				const key = slotKey(card);
+				const known = cards.get(key);
+				if (!known || (!known.home && card.home)) cards.set(key, card);
+			}
 		}
 	}
-	return cards;
+	return [...cards.values()];
 }
 
 /** Les cartes qu'on n'ajoute pas d'office : une carte générée sans ses champs ne montre rien. */
@@ -295,6 +306,7 @@ export function resolveLayout(layout, appearance) {
 				: null,
 			span: 1,
 			beside: Boolean(slot.beside),
+			...(slot.home ? { home: slot.home } : {}),
 			...(layout.plateau ? { x: slot.x, y: slot.y, w: slot.w, h: slot.h } : {})
 		};
 		seen.add(resolved.key);

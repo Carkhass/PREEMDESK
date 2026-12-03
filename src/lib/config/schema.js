@@ -364,12 +364,13 @@ const CardKeys = v.optional(
 );
 /**
  * La vue en étiquettes d'un desk : ses socles, les cartes qui s'ouvrent au chargement, les vues qu'on ne veut
- * pas en onglet (leur clé).
+ * pas en onglet (leur clé), son biomoniteur (`bio: false` le retire).
  */
 const DeskLabels = v.object({
 	group: v.optional(v.picklist(LABEL_GROUPS)),
 	pinned: CardKeys,
-	hide: CardKeys
+	hide: CardKeys,
+	bio: v.optional(v.boolean())
 });
 
 const Layout = v.pipe(
@@ -572,7 +573,8 @@ export const ConfigSchema = v.object({
 							id: v.optional(DeskId),
 							name: DeskName,
 							...LayoutFields,
-							// Un desk en étiquettes montre les cartes des autres : il n'en a pas à lui.
+							// Un desk en étiquettes montre les cartes des autres ; à lui, celles réglées depuis la vue et qui
+							// ne sont posées nulle part (un onglet, une carte ajoutée d'office).
 							widgets: v.optional(v.array(Widget), []),
 							labels: v.optional(DeskLabels),
 							wide: v.optional(Layout)
@@ -729,6 +731,16 @@ export const EditsSchema = v.object({
 	),
 	// La vue en étiquettes d'un desk : ses socles et ses cartes gardées, depuis la vue elle-même.
 	deskLabels: v.optional(v.object({ desk: DeskId, ...DeskLabels.entries })),
+	// Une carte donnée à un desk en étiquettes, pour qu'un réglage de la même écriture ait où se poser.
+	labelCard: v.optional(
+		v.object({
+			desk: DeskId,
+			type: v.picklist(WIDGET_TYPES),
+			sources: v.optional(
+				v.pipe(v.array(v.pipe(v.string(), v.regex(SOURCE_NAME))), v.maxLength(20))
+			)
+		})
+	),
 	appearance: v.optional(Appearance),
 	// Les ambiances à soi, la liste entière à chaque écriture.
 	ambiances: v.optional(Ambiances),

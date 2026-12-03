@@ -88,7 +88,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		"Les liens vers les services s'ouvrent dans une lightbox, sans quitter le tableau de bord. Un service au certificat refusé (auto-signé, expiré) s'ouvre quand même dans un onglet. Désactivé : un nouvel onglet. Défaut : false.",
 	'appearance.servicesXl': 'Tuiles de la carte Services en grand, avec leur métrique.',
 	'appearance.cameras': "Images des caméras. false : la carte Caméras n'affiche rien.",
-	'appearance.alertEcg': "Alerte critique : tracé d'électrocardiogramme sous l'en-tête (pas sur un desk en étiquettes, qui a son biomoniteur).",
+	'appearance.alertEcg': "Alerte critique : tracé d'électrocardiogramme sous l'en-tête (pas sur un desk en étiquettes, qui a son biomoniteur, sauf si on l'a retiré).",
 	'appearance.alertEdges': "Alerte critique : les bords de l'écran rougissent.",
 	'appearance.alertBeacon': 'Alerte critique : faisceaux de gyrophare.',
 	'appearance.alertBreach': "Alerte critique : cible, balayage et fragments d'intrusion.",
@@ -263,13 +263,15 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.widgets.*.h': 'Plateau : hauteur de la carte, en cases.',
 	'layout.widgets.*.locked': 'Plateau : true verrouille la carte en mode édition (cadenas) : elle ne se déplace ni ne se redimensionne, et ses voisines ne la poussent pas. Absent : false.',
 	'layout.wide': "N'est plus lue : voir screens.",
-	'layout.widgets': 'Les cartes du desk. Un desk en étiquettes (labels) n’en a pas : il montre celles des autres.',
+	'layout.widgets': 'Les cartes du desk. Un desk en étiquettes (labels) montre celles des autres ; il n’a que celles réglées depuis lui et posées nulle part ailleurs (sans place ni taille).',
 	'layout.labels':
 		'Vue en étiquettes : le desk ne place aucune carte, il montre celles des autres desks. Les sondes en étiquettes rangées en socles (le dock, à gauche), les vues en onglets au-dessus de la scène, Services et ses voisines (météo, notes, liens) en accueil ; un clic sur une étiquette ouvre sa carte dans la scène, Échap revient à l’accueil. labels: {} suffit.',
 	'layout.labels.group':
 		'Les socles du dock : triage (défaut ; ce qui demande l’attention en tête, puis le reste par machine), category (par rubrique de la bibliothèque) ou host (par machine : celle qui porte la source de chaque carte, avec son genre ; les cartes sans machine sous leur rubrique). Se règle aussi depuis la vue.',
 	'layout.labels.hide':
-		'Les vues qu’on ne veut pas en onglet au-dessus de la scène, par leur clé (releases, flow, traffic@nas). Le menu ONGLETS les coche ou les décoche. Absent : toutes les vues en onglet.',
+		'Les vues qu’on ne veut pas en onglet au-dessus de la scène, et les sondes qu’on ne veut pas au dock, par leur clé (releases, flow, certificates, node@nas). Une sonde retirée revient au dock en alerte, et reste comptée. La roue crantée au bout des onglets les coche ou les décoche. Absent : tout est montré.',
+	'layout.labels.bio':
+		'false retire le biomoniteur : une ligne d’état à la place (SYSTÈME : NOMINAL, et ce qui cloche), sans pouls ni chiffres ; une panne y ouvre toujours son tiroir, et le tracé d’alerte de l’en-tête revient (appearance.alertEcg). Se coche dans la roue crantée de la vue. Absent : true.',
 	'layout.labels.pinned':
 		'Les cartes gardées ouvertes au chargement, par leur clé (node, storage@nas). Le ◆ d’une carte ouverte l’ajoute ou la retire.',
 	'layout.mobile':

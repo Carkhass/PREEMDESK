@@ -1769,6 +1769,14 @@
 	const postEdits = (edits) => sendEdits(data.configRevision, edits);
 
 	/**
+	 * Le biomoniteur choisi sur un desk en étiquettes pendant cette visite, en attendant que le YAML le garde :
+	 * ici et non dans la vue, car sans lui le tracé d'alerte de l'en-tête revient.
+	 * @type {Record<string, boolean>}
+	 */
+	let chosenBio = $state({});
+	/** @param {any} view @returns {boolean} */
+	const bioOf = (view) => chosenBio[view.id] ?? view.labels.bio ?? true;
+	/**
 	 * Les socles, les cartes gardées et les onglets retirés d'un desk en étiquettes, écrits aussitôt.
 	 * @param {string} desk
 	 * @param {{ group?: string, pinned?: string[], hide?: string[] }} labels
@@ -1795,6 +1803,25 @@
 	let sourceErrors = $state({});
 
 	/**
+	 * La place d'une carte affichée dans le fichier. Sur un desk en étiquettes, celle qu'elle a sur le desk qui la
+	 * porte ; aucun ne la porte (un onglet, une carte ajoutée d'office) : la même écriture en donne une à ce
+	 * desk (`labelCard`), à la suite des siennes.
+	 * @param {any} slot
+	 */
+	function placeOf(slot) {
+		const at = { desk: currentId, layout: 'desktop', index: slot.index };
+		if (slot.home) return { at: { ...at, ...slot.home } };
+		if (deskViews[current]?.labels) {
+			const { sources } = parseDataKey(slot.dataKey);
+			return {
+				at: { ...at, index: desks[current].own },
+				labelCard: { desk: currentId, type: slot.type, sources }
+			};
+		}
+		return { at: { ...at, screen: deskViews[current]?.variant || undefined } };
+	}
+
+	/**
 	 * Le menu de source d'une carte du desk affiché : seulement hors du mode édition, dont le brouillon
 	 * s'écrit d'un bloc, et quand la carte a vraiment le choix.
 	 * @param {any} slot
@@ -1802,6 +1829,8 @@
 	 */
 	function pickerFor(slot) {
 		if (!data.edit.enabled || editing || quickLayout) return null;
+		// Sur un desk en étiquettes, une carte qu'aucun desk ne porte : sa source est ce qui la distingue.
+		if (deskViews[current]?.labels && !slot.home) return null;
 		const instances = data.edit.sources ?? [];
 		// Une source déjà affichée par une autre carte du desk ne se propose pas : jamais deux fois la même.
 		const free = new Set(freeSources(slot.type, liveLayout.widgets, instances, slot.index));
@@ -1824,14 +1853,7 @@
 		sourceBusy = slot.key;
 		sourceErrors = { ...sourceErrors, [slot.key]: '' };
 		const error = await postEdits({
-			cardSources: {
-				desk: currentId,
-				layout: 'desktop',
-				index: slot.index,
-				type: slot.type,
-				sources: [name],
-				screen: deskViews[current]?.variant || undefined
-			}
+			cardSources: { ...placeOf(slot).at, type: slot.type, sources: [name] }
 		});
 		sourceBusy = '';
 		if (error) {
@@ -1849,17 +1871,13 @@
 	 * @param {Partial<Record<'cardCams' | 'cardEvery' | 'cardRange' | 'cardRefresh' | 'cardMachines' | 'cardInterfaces' | 'cardViews' | 'cardHide' | 'cardEntities' | 'cardAlerts' | 'cardApi' | 'cardFrame', Record<string, unknown>>>} edits
 	 */
 	async function writeCard(slot, edits) {
-		const at = {
-			desk: currentId,
-			layout: 'desktop',
-			index: slot.index,
-			screen: deskViews[current]?.variant || undefined
-		};
-		const error = await postEdits(
-			Object.fromEntries(
+		const { at, labelCard } = placeOf(slot);
+		const error = await postEdits({
+			...(labelCard ? { labelCard } : {}),
+			...Object.fromEntries(
 				Object.entries(edits).map(([edit, values]) => [edit, { ...at, ...values }])
 			)
-		);
+		});
 		if (error) return error;
 		await invalidateAll();
 		return '';
@@ -2335,6 +2353,7 @@
 										group={view.labels.group}
 										pinned={view.labels.pinned}
 										hide={view.labels.hide}
+										bind:vital={() => bioOf(view), (on) => (chosenBio[view.id] = on)}
 										propsOf={widgetProps}
 										card={labelCard}
 										animated={appearance.animations && !appearance.lightMode}
@@ -2375,6 +2394,7 @@
 		low={headerLow && !data.kiosk}
 		dockTop={editing ? barHeight : 0}
 		tabless={!!deskViews[current]?.labels}
+		pulseless={!!deskViews[current]?.labels && bioOf(deskViews[current])}
 	/>
 
 	{#if data.edit.enabled}

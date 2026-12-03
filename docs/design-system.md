@@ -101,7 +101,7 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
 - Rouge réservé à ce qui est tombé ou critique ; orange (`--color-warn`) pour ce qui se dégrade. Réglage `effects` :
   `permanent`, ou `state` (points sains fixes, logo animé seulement pendant un incident non vu).
 - Alerte critique : onglet rouge qui descend du haut, seul son halo respire, avec les bords de l'écran au même
-  rythme. Sous l'en-tête (pas sur un desk en étiquettes, qui a son biomoniteur), tracé d'électrocardiogramme quasi plat, balayé de gauche à droite (canvas à 30 images/s,
+  rythme. Sous l'en-tête (pas sur un desk en étiquettes, qui a son biomoniteur, sauf si on l'a retiré), tracé d'électrocardiogramme quasi plat, balayé de gauche à droite (canvas à 30 images/s,
   arrêté dès que l'alerte est vue). À la résolution : vrais battements verts, onglet RÉTABLI, puis fondu. Gyrophare,
   intrusion, rythme lent et son restent en option.
 - Taille de l'interface : `scale`, 80–130 % (défaut 100), multiplie la taille racine.

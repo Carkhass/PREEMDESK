@@ -63,7 +63,7 @@ appearance:
                           # elle ne descend pas sous la hauteur où il tient, et grandit d'elle-même s'il déborde
   cameras: true           # false : la carte Caméras n'affiche aucune image
   # Effets de l'alerte critique
-  alertEcg: true          # tracé d'électrocardiogramme sous l'en-tête (pas sur un desk en étiquettes)
+  alertEcg: true          # tracé d'électrocardiogramme sous l'en-tête (pas sur un desk en étiquettes avec biomoniteur)
   alertEdges: true        # bords de l'écran qui rougissent
   alertBeacon: false      # faisceaux de gyrophare
   alertBreach: false      # cible, balayage et fragments d'intrusion
@@ -482,8 +482,10 @@ layouts:
     # ouvre une carte dans la scène, Échap revient à l'accueil. Rien ne défile : quand la place manque, le dock
     # s'élargit, puis ses alertes passent sur deux colonnes. group : triage (défaut, ce qui demande l'attention en
     # tête), category (par rubrique) ou host (par machine) ; pinned : les cartes ouvertes au chargement (◆ sur la carte) ;
-    # hide : les vues qu'on ne veut pas en onglet (menu ONGLETS). Où qu'il soit dans la liste, l'en-tête le met en
-    # tête, sous le numéro 0, et c'est lui qui s'ouvre à l'arrivée (sans ?desk= dans l'adresse).
+    # hide : les vues qu'on ne veut pas en onglet, les sondes qu'on ne veut au dock qu'en alerte (roue crantée, au
+    # bout des onglets) ; bio : false retire le biomoniteur (même roue). Une carte réglée depuis la vue, et qu'aucun
+    # desk ne porte, s'ajoute ici : widgets: [{ type: traffic, options: { machines: [nas] } }]. Où qu'il soit dans la liste, l'en-tête le met en tête, sous le numéro 0, et c'est lui
+    # qui s'ouvre à l'arrivée (sans ?desk= dans l'adresse).
     - id: pouls
       name: POULS
       labels: { group: triage, pinned: [node] }

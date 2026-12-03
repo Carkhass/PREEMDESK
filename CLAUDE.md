@@ -575,12 +575,12 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   demandes) n'y paraît qu'en cours (`idle`) ; une sonde en alerte est un bandeau pleine largeur, en tête (À SURVEILLER,
   EN COURS), un incident réunit sous sa racine les sondes qu'il touche ; le reste sous NOMINAL, par machine. Au-dessus
   de la scène, une ligne d'état (NOMINAL, FONCTIONNEL, DÉGRADÉ, et ce qui cloche), puis les onglets : l'accueil
-  (Services, avec Météo, Notes et Liens à côté, AGRANDIR), une vue par onglet, et ◆ CARTES pour les sondes ouvertes ;
+  (Services, avec Météo, Notes et Liens à côté), une vue par onglet, et ◆ CARTES pour les sondes ouvertes ;
   Échap les ferme et revient à l'accueil. Socles par HÔTE : la machine avec son genre (`machines` de `groupByManager`,
   « LXC · DOCKER », « PVE »), sinon la rubrique (« RÉSEAU & ACCÈS », « MAISON & MÉDIAS »). Le dock ne défile pas : il
   s'élargit (28, 33, 40 %), puis ses bandeaux passent sur deux colonnes, puis perdent leur cause (`STEPS`). Le
   résumé de Services compte désormais les tuiles et les points des gestionnaires, comme la carte. Faits ensuite :
-  Compteurs hors de la vue (`family: 'none'`, un onglet sans intérêt) ; le menu ONGLETS, au bout de la barre, coche
+  Compteurs hors de la vue (`family: 'none'`, un onglet sans intérêt) ; la roue crantée de la page, au bout de la barre, coche
   les vues à montrer (`labels.hide`, écrit aussitôt, gardé pour la visite en lecture seule) ; la veille de la scène
   vide est retirée : elle remplaçait l'accueil par un écran presque vide (contre le marquage d'un OLED, `shift=1` du
   mode kiosque). La première boîte du dock et la barre d'onglets (ou le tiroir) partent à la même hauteur : le plus haut des
@@ -601,7 +601,13 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   images par seconde, figé en mode léger) : environ 1 % d'un cœur replié, 5 % déplié sur un incident (Edge sans
   écran, build de production, démo ; Firefox et téléphone à mesurer). Le dock ne bouge pas quand elle s'ouvre (`fit`
   retire la hauteur dépliée) ; au téléphone, elle passe avant le dock. Le tracé d'alerte de
-  l'en-tête (`alertEcg`) s'efface sur ce desk : un seul pouls. En anglais (P5) : BIOMONITOR.
+  l'en-tête (`alertEcg`) s'efface sur ce desk : un seul pouls. Il se retire (`labels.bio: false`, roue crantée de la page, AFFICHER) : la ligne
+  d'état d'avant (`.bio.plain`), le tiroir d'incident dessous, et le tracé de l'en-tête revient (`pulseless`). Les
+  cartes de l'accueil n'ont plus leur nom au-dessus d'elles ni AGRANDIR. Le dock se choisit dans la même roue
+  (`labels.hide`, comme les onglets) : décochée, une sonde n'y revient qu'en alerte et reste comptée (`docked`). Un
+  réglage de carte s'écrit à sa place sur le desk qui la porte (`home`, `labelledCards` ; une carte posée l'emporte sur
+  le même onglet) ; aucun ne la porte : le desk en étiquettes en reçoit une, dans ses `widgets`, par la même écriture
+  (`labelCard`, `placeOf` dans la page). En anglais (P5) : BIOMONITOR.
 - **Mode e-ink** — Pour liseuse ou écran à encre : noir et blanc franc, sans dégradé ni transparence ni animation,
   rafraîchissement lent et complet de la page. À valider sur un vrai écran.
 - **En-tête latéral** — L'en-tête à gauche ou à droite de l'écran (`side: left | right`) : les quatre blocs empilés en

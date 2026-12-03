@@ -20,9 +20,11 @@
 	 *   low?: boolean,
 	 *   dockTop?: number,
 	 *   hushed?: number,
-	 *   tabless?: boolean
+	 *   tabless?: boolean,
+	 *   pulseless?: boolean
 	 * }}
-	 * `tabless` : sans onglet, liste ni tracé (un desk en étiquettes les a dans son biomoniteur) ; les autres effets restent.
+	 * `tabless` : sans onglet ni liste (un desk en étiquettes a son tiroir d'incident) ; `pulseless` : sans tracé
+	 * (il a son biomoniteur, pas un second pouls) ; les autres effets restent.
 	 * `hushed` : les incidents en sourdine. Le bandeau s'en va alors sans « rétabli » : rien ne l'est.
 	 */
 	let {
@@ -34,7 +36,8 @@
 		low = false,
 		dockTop = 0,
 		hushed = 0,
-		tabless = false
+		tabless = false,
+		pulseless = false
 	} = $props();
 
 	const unseen = $derived(incidents.filter((incident) => !incident.seen));
@@ -114,9 +117,8 @@
 		const header = document.querySelector('.head')?.getBoundingClientRect();
 		lineY = Math.max(16, Math.round(low ? (header?.top ?? 80) : (header?.bottom ?? 80)));
 	}
-	// Un desk en étiquettes a son pouls dans le biomoniteur : pas un second.
 	const showLine = $derived(
-		!tabless && (phase === 'back' || (phase === 'live' && appearance.alertEcg))
+		!pulseless && (phase === 'back' || (phase === 'live' && appearance.alertEcg))
 	);
 	// Le trait de l'en-tête cède sa place au tracé, et revient pendant que le tracé s'éteint.
 	$effect(() => {

@@ -24,17 +24,19 @@
 	 * le reste se résume en une phrase par socle. À droite la scène : le biomoniteur (état, pouls, incidents), puis les
 	 * vues en onglets (Services, l'accueil, avec météo, notes et liens ; Topologie, Flux…) et l'onglet des cartes
 	 * ouvertes depuis le dock. Rien ne défile dans le dock : quand la place manque, il s'élargit. `hide` : les vues
-	 * qu'on ne veut pas en onglet (menu ONGLETS).
+	 * qu'on ne veut pas en onglet, les sondes qu'on ne veut au dock qu'en alerte ; `vital` : avec son biomoniteur, sinon une ligne d'état (les deux dans la roue
+	 * crantée, au bout des onglets).
 	 * @type {{
 	 *   slots: import('#lib/widgets/layout.js').Slot[],
 	 *   group?: string,
 	 *   pinned?: string[],
 	 *   hide?: string[],
+	 *   vital?: boolean,
 	 *   propsOf: (key: string) => any,
 	 *   card: import('svelte').Snippet<[any]>,
 	 *   animated: boolean,
 	 *   active: boolean,
-	 *   onsave?: (labels: { group?: string, pinned?: string[], hide?: string[] }) => Promise<string | null>,
+	 *   onsave?: (labels: { group?: string, pinned?: string[], hide?: string[], bio?: boolean }) => Promise<string | null>,
 	 *   onmute?: (id: string, until: number | null) => Promise<string>,
 	 *   test?: boolean,
 	 *   critical?: { id: string, title: string, meta?: string, href?: string, service?: string, seen?: boolean, since: number, fixed?: boolean }[],
@@ -51,6 +53,7 @@
 		group = 'triage',
 		pinned = [],
 		hide = [],
+		vital = $bindable(true),
 		propsOf,
 		card,
 		animated,
@@ -79,7 +82,7 @@
 	/** Le choix de socles de cette visite, en attendant que le YAML le garde. */
 	let chosenGroup = $state(/** @type {string | null} */ (null));
 	const grouping = $derived(chosenGroup ?? group);
-	/** Les onglets retirés de cette visite, en attendant que le YAML les garde (ou pour elle seule, en lecture seule). */
+	/** Les onglets et les sondes retirés de cette visite, en attendant que le YAML les garde (ou pour elle seule, en lecture seule). */
 	let chosenHide = $state(/** @type {string[] | null} */ (null));
 	const hiding = $derived(chosenHide ?? hide);
 	let message = $state('');
@@ -160,11 +163,15 @@
 				(label.family === 'live' && label.summary.level !== 'loading' && !label.summary.idle)
 		)
 	);
+	/** Ce que le dock montre : une sonde retirée par la roue crantée n'y revient qu'en alerte. */
+	const docked = $derived(
+		probes.filter((label) => !hiding.includes(label.slot.key) || alarm(label))
+	);
 	/** Les onglets de vues, Services à part : il ouvre l'accueil. */
 	const views = $derived(
 		labels.filter((label) => label.family === 'view' && label.slot.type !== 'services')
 	);
-	/** Les vues en onglet : toutes, sauf celles qu'on a retirées par le menu ONGLETS. */
+	/** Les vues en onglet : toutes, sauf celles qu'on a retirées par la roue crantée. */
 	const shownViews = $derived(views.filter((label) => !hiding.includes(label.slot.key)));
 	/** Ce qui accompagne Services dans l'accueil : météo, notes, liens. */
 	const rail = $derived(labels.filter((label) => label.family === 'home'));
@@ -278,7 +285,7 @@
 	const folds = $derived(
 		incidents.map((incident) => {
 			const keys = new Set(cardsHit(incident).map((slot) => slot.key));
-			return { incident, items: probes.filter((label) => keys.has(label.slot.key) && hot(label)) };
+			return { incident, items: docked.filter((label) => keys.has(label.slot.key) && hot(label)) };
 		})
 	);
 	const folded = $derived(new Set(folds.flatMap((fold) => fold.items.map((l) => l.slot.key))));
@@ -320,15 +327,15 @@
 		}
 		return list;
 	}
-	const watchItems = $derived(probes.filter(hot));
+	const watchItems = $derived(docked.filter(hot));
 	const triage = $derived(grouping === 'triage');
 	const socles = $derived(
 		triage
 			? socleList(
-					probes.filter((label) => !hot(label)),
+					docked.filter((label) => !hot(label)),
 					'host'
 				)
-			: socleList(probes, grouping === 'category' ? 'category' : 'host')
+			: socleList(docked, grouping === 'category' ? 'category' : 'host')
 	);
 	const watchTitle = $derived.by(() => {
 		const lives = watchItems.some((label) => levelOf(label) === 'live');
@@ -509,7 +516,7 @@
 	let recovering = $state(false);
 	const RECOVERY_MS = 3000;
 	const bioOpen = $derived(
-		drawerCount ? drawerOpen : (unfolded || recovering) && bio.leads.length > 0
+		drawerCount ? drawerOpen : vital && (unfolded || recovering) && bio.leads.length > 0
 	);
 	function toggleBio() {
 		if (drawerCount) reducedFor = drawerOpen ? incidentsKey : '';
@@ -613,13 +620,25 @@
 		return () => removeEventListener('keydown', onKey);
 	});
 
-	/** @param {{ group?: string, pinned?: string[], hide?: string[] }} change */
+	/** @param {{ group?: string, pinned?: string[], hide?: string[], bio?: boolean }} change */
 	async function save(change) {
 		if (!onsave) return;
-		message = (await onsave({ group: grouping, pinned, hide: hiding, ...change })) ?? '';
+		message =
+			(await onsave({ group: grouping, pinned, hide: hiding, bio: vital, ...change })) ?? '';
 	}
-	/** Une vue cochée ou décochée dans le menu ONGLETS. @param {string} key @param {boolean} shown */
-	function showTab(key, shown) {
+	/** Le biomoniteur, montré ou retiré. @param {boolean} on */
+	function showBio(on) {
+		vital = on;
+		save({ bio: on });
+	}
+	/** Les cartes du dock, l'activité au repos comprise, par ordre alphabétique : leurs cases de la roue crantée. */
+	const dockChoices = $derived(
+		labels
+			.filter((label) => label.family === 'probe' || label.family === 'live')
+			.sort((a, b) => a.title.localeCompare(b.title))
+	);
+	/** Une vue ou une sonde cochée ou décochée dans la roue crantée. @param {string} key @param {boolean} shown */
+	function showLabel(key, shown) {
 		const next = shown ? hiding.filter((other) => other !== key) : [...hiding, key];
 		chosenHide = next;
 		save({ hide: next });
@@ -692,6 +711,7 @@
 		void active;
 		// Le biomoniteur change de hauteur avec ce qu'il dit.
 		void zenLines;
+		void vital;
 		void wide;
 		fit();
 	});
@@ -850,6 +870,27 @@
 	</div>
 {/snippet}
 
+<!-- Une case par carte, dans la roue crantée de la page. -->
+{#snippet picks(/** @type {string} */ name, /** @type {Label[]} */ list)}
+	<fieldset class="picks">
+		<legend class="font-mono">{name}</legend>
+		{#if list === dockChoices}<p class="pick-note font-mono">
+				Décochée : en alerte seulement.
+			</p>{/if}
+		<div class="pick-list" class:many={list.length > 10}>
+			{#each list as label (label.slot.key)}
+				<label class="pick font-mono">
+					<input
+						type="checkbox"
+						checked={!hiding.includes(label.slot.key)}
+						onchange={(event) => showLabel(label.slot.key, event.currentTarget.checked)}
+					/>
+					<span>{label.twin ? `${label.title} ${label.source}` : label.title}</span>
+				</label>
+			{/each}
+		</div>
+	</fieldset>
+{/snippet}
 <!-- Un incident critique sans chaîne : son titre, depuis quand, ses cartes, son lien, VU. -->
 {#snippet lone(/** @type {any} */ alert)}
 	{@const cards = cardsOf(alert.service ?? alert.id.split(':')[1] ?? '')}
@@ -1095,13 +1136,19 @@
 	</aside>
 
 	<div class="scene" aria-label="Scène">
-		<section class="bio {worst}" class:open={bioOpen} aria-label="Biomoniteur" bind:this={stateBox}>
+		<section
+			class="bio {worst}"
+			class:open={bioOpen}
+			class:plain={!vital}
+			aria-label={vital ? 'Biomoniteur' : 'État du système'}
+			bind:this={stateBox}
+		>
 			<div class="bio-plate">
 				<div class="bio-head">
-					<i class="bio-led" aria-hidden="true"></i>
+					{#if vital}<i class="bio-led" aria-hidden="true"></i>{/if}
 					<div class="bio-say">
-						<span class="bio-name font-mono">BIOMONITEUR</span>
-						<p class="zen-title"><strong>{stateWord}</strong></p>
+						{#if vital}<span class="bio-name font-mono">BIOMONITEUR</span>{/if}
+						<p class="zen-title">{vital ? '' : 'SYSTÈME : '}<strong>{stateWord}</strong></p>
 						<div class="zen-lines">
 							{#each zenLines as line (line.level)}
 								<p class="zen-line {line.level}">
@@ -1111,34 +1158,37 @@
 							{/each}
 						</div>
 					</div>
-					{#if !bioOpen}<div class="bio-screen"><Biotrace leads={[pulse]} /></div>{/if}
-					<dl class="bio-vitals font-mono">
-						{#if bodies.length}
-							<div>
-								<dt>RYTHME</dt>
-								<dd class={pulse.state}>{pulse.bpm ?? '--'} <small>bpm</small></dd>
-							</div>
-						{/if}
-						{#if probes.length}
-							<div>
-								<dt>SONDES</dt>
-								<dd class={healthy < probes.length ? worst : 'ok'}>{healthy}/{probes.length}</dd>
-							</div>
-						{/if}
-						{#if heat}
-							<div>
-								<dt>TEMP. MAX</dt>
-								<dd class={heat.warn ? 'warn' : 'ok'}>{heat.value}°</dd>
-							</div>
-						{/if}
-					</dl>
-					{#if drawerCount || bio.leads.length}
+					{#if vital}
+						{#if !bioOpen}<div class="bio-screen"><Biotrace leads={[pulse]} /></div>{/if}
+						<dl class="bio-vitals font-mono">
+							{#if bodies.length}
+								<div>
+									<dt>RYTHME</dt>
+									<dd class={pulse.state}>{pulse.bpm ?? '--'} <small>bpm</small></dd>
+								</div>
+							{/if}
+							{#if probes.length}
+								<div>
+									<dt>SONDES</dt>
+									<dd class={healthy < probes.length ? worst : 'ok'}>{healthy}/{probes.length}</dd>
+								</div>
+							{/if}
+							{#if heat}
+								<div>
+									<dt>TEMP. MAX</dt>
+									<dd class={heat.warn ? 'warn' : 'ok'}>{heat.value}°</dd>
+								</div>
+							{/if}
+						</dl>
+					{/if}
+					{#if drawerCount || (vital && bio.leads.length)}
+						{@const what = vital ? 'le biomoniteur' : 'les incidents'}
 						<button
 							type="button"
 							class="bio-toggle"
 							aria-expanded={bioOpen}
 							aria-controls="{uid}-bio"
-							aria-label={bioOpen ? 'Replier le biomoniteur' : 'Déplier le biomoniteur'}
+							aria-label={bioOpen ? `Replier ${what}` : `Déplier ${what}`}
 							title={bioOpen ? 'Replier' : 'Déplier'}
 							onclick={toggleBio}>{bioOpen ? '▴' : '▾'}</button
 						>
@@ -1151,7 +1201,7 @@
 							class:with-incidents={drawerOpen}
 							transition:slide={{ duration: animated ? 300 : 0 }}
 						>
-							{#if bio.leads.length}
+							{#if vital && bio.leads.length}
 								<div class="bio-leads font-mono" style="--rows:{bio.leads.length}">
 									<ul>
 										{#each bio.leads as lead (lead.name)}
@@ -1325,21 +1375,35 @@
 				>
 			{/if}
 			<span class="tabs-end">
-				{#if views.length}
-					<CardMenu id="{uid}-tabs" label="ONGLETS" title="Choisir les vues en onglet">
-						{#snippet trigger()}<span class="tabs-open font-mono">ONGLETS ▾</span>{/snippet}
-						{#each views as label (label.slot.key)}
-							<label class="pick font-mono">
-								<input
-									type="checkbox"
-									checked={!hiding.includes(label.slot.key)}
-									onchange={(event) => showTab(label.slot.key, event.currentTarget.checked)}
+				<CardMenu id="{uid}-tabs" label="OPTIONS" title="Options de la page">
+					{#snippet trigger()}
+						<span class="page-gear" title="Options de la page">
+							<svg viewBox="0 0 24 24" aria-hidden="true">
+								<circle cx="12" cy="12" r="3" />
+								<path
+									d="M12 2.5l1.6 2.6 3-.8.8 3 2.6 1.6-1.4 2.7 1.4 2.7-2.6 1.6-.8 3-3-.8L12 21.5l-1.6-2.6-3 .8-.8-3-2.6-1.6 1.4-2.7-1.4-2.7 2.6-1.6.8-3 3 .8z"
 								/>
-								<span>{label.twin ? `${label.title} ${label.source}` : label.title}</span>
-							</label>
-						{/each}
-					</CardMenu>
-				{/if}
+							</svg>
+						</span>
+					{/snippet}
+					<div class="page-picks">
+						<div>
+							<fieldset class="picks">
+								<legend class="font-mono">AFFICHER</legend>
+								<label class="pick font-mono">
+									<input
+										type="checkbox"
+										checked={vital}
+										onchange={(event) => showBio(event.currentTarget.checked)}
+									/>
+									<span>BIOMONITEUR</span>
+								</label>
+							</fieldset>
+							{#if views.length}{@render picks('ONGLETS', views)}{/if}
+						</div>
+						{#if dockChoices.length}{@render picks('DOCK', dockChoices)}{/if}
+					</div>
+				</CardMenu>
 			</span>
 		</nav>
 
@@ -1375,14 +1439,6 @@
 						<div class="rail" style="--n:{rail.length}">
 							{#each rail as label (label.slot.key)}
 								<div class="scene-cell" style={wide ? '' : heightOf(label.slot.type)}>
-									<div class="scene-bar font-mono">
-										<span class="scene-name">{label.title}</span>
-										<button
-											type="button"
-											aria-label="Agrandir {label.name}"
-											onclick={() => toggle(label.slot.key)}>AGRANDIR</button
-										>
-									</div>
 									<div class="scene-card">{@render card(label.slot)}</div>
 								</div>
 							{/each}
@@ -2055,6 +2111,46 @@
 		gap: 1rem;
 		padding-top: 0.75rem;
 	}
+	/* Sans biomoniteur : une ligne d'état sans plaque, et le tiroir d'incident dans son panneau rouge. */
+	.bio.plain,
+	.bio.plain .bio-plate {
+		padding: 0;
+		background: none;
+		clip-path: none;
+	}
+	.bio.plain .bio-head {
+		display: flex;
+	}
+	.bio.plain .bio-say {
+		display: flex;
+		flex: 1;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0.4rem 1.4rem;
+	}
+	.bio.plain .zen-title {
+		font: 700 1.3rem/1 var(--font-display);
+		letter-spacing: 0.08em;
+		color: var(--color-label);
+	}
+	.bio.plain .zen-title strong {
+		font-size: 2.2rem;
+	}
+	.bio.plain .incidents {
+		padding: 0.75rem 1rem 0.875rem;
+		background: linear-gradient(180deg, rgb(48 4 4 / 0.92), rgb(14 4 4 / 0.94));
+		clip-path: polygon(
+			0 0,
+			calc(100% - var(--cut)) 0,
+			100% var(--cut),
+			100% 100%,
+			var(--cut) 100%,
+			0 calc(100% - var(--cut))
+		);
+		box-shadow:
+			inset 0 0 0 1px rgb(255 26 26 / 0.45),
+			inset 0 2px 0 var(--color-red);
+	}
 	.bio-deep.with-incidents:has(.bio-leads) {
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
 	}
@@ -2171,24 +2267,56 @@
 		color: var(--down-text);
 		box-shadow: inset 0 0 0 1px rgb(255 26 26 / 0.5);
 	}
-	/* Au bout de la barre : ROUVRIR l'incident, puis le menu ONGLETS (cibles pleine hauteur, cases de 44 px). */
+	/* Au bout de la barre : la roue crantée de la page (cible pleine hauteur, cases de 44 px). */
 	.tabs-end {
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
 		margin-left: auto;
 	}
-	.tabs-open {
-		display: flex;
-		align-items: center;
+	.page-gear {
+		display: grid;
+		place-items: center;
+		min-width: var(--hit);
 		min-height: var(--hit);
-		padding: 0 0.75rem;
-		font-size: 0.72rem;
-		letter-spacing: 0.1em;
 		color: var(--color-label);
 	}
-	.tabs-open:hover {
+	.page-gear:hover {
 		color: #fff;
+	}
+	.page-gear svg {
+		width: var(--icon);
+		height: var(--icon);
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linejoin: round;
+	}
+	.page-picks {
+		display: flex;
+		align-items: start;
+		gap: 0.75rem;
+	}
+	.picks {
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+	.pick-list.many {
+		columns: 2;
+		column-gap: 0.25rem;
+	}
+	.pick-note {
+		margin: 0;
+		padding: 0.1rem 0.6rem 0;
+		font-size: var(--text-micro);
+		color: var(--color-label);
+	}
+	.picks legend {
+		padding: 0.4rem 0.6rem 0.1rem;
+		font-size: var(--text-micro);
+		letter-spacing: 0.1em;
+		color: var(--color-label);
 	}
 	.pick {
 		display: flex;
@@ -2198,6 +2326,7 @@
 		padding: 0 0.6rem;
 		font-size: 0.8rem;
 		white-space: nowrap;
+		break-inside: avoid;
 		cursor: pointer;
 	}
 	.pick:hover {
@@ -2626,6 +2755,12 @@
 	}
 
 	@media (max-width: 760px) {
+		.page-picks {
+			flex-direction: column;
+		}
+		.pick-list.many {
+			columns: 1;
+		}
 		.labels {
 			grid-template-columns: minmax(0, 1fr);
 			height: auto;

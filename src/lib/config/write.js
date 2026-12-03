@@ -20,7 +20,8 @@ import { keepFormat } from './keep-format.js';
  *   },
  *   appearance?: Record<string, string | number | boolean>,
  *   ambiances?: { name: string, values: Record<string, unknown> }[],
- *   deskLabels?: { desk: string, group?: string, pinned?: string[], hide?: string[] },
+ *   deskLabels?: { desk: string, group?: string, pinned?: string[], hide?: string[], bio?: boolean },
+ *   labelCard?: { desk: string, type: string, sources?: string[] },
  *   serviceOrder?: string[],
  *   unwatched?: string[],
  *   switchedOff?: string[],
@@ -221,7 +222,7 @@ function writeDesks(doc, desks) {
 	}
 	desks.forEach((desk, i) => {
 		const path = ['layouts', 'desks', i];
-		// Un desk en étiquettes n'a pas de cartes à lui : ce que la page lui prête ne s'écrit jamais.
+		// Un desk en étiquettes ne se compose pas : ce que la page lui prête ne s'écrit jamais.
 		if (/** @type {any} */ (items[i]).has?.('labels')) return;
 		writeLayout(doc, path, {
 			columns: desk.columns,
@@ -235,12 +236,12 @@ function writeDesks(doc, desks) {
 }
 
 /**
- * Les socles, les cartes gardées et les onglets retirés d'un desk en étiquettes. Seul un desk déjà en
- * étiquettes s'écrit ainsi.
+ * Les socles, les cartes gardées, les onglets retirés et le biomoniteur d'un desk en étiquettes. Seul un desk
+ * déjà en étiquettes s'écrit ainsi.
  * @param {import('yaml').Document} doc
- * @param {{ desk: string, group?: string, pinned?: string[], hide?: string[] }} edit
+ * @param {{ desk: string, group?: string, pinned?: string[], hide?: string[], bio?: boolean }} edit
  */
-function writeDeskLabels(doc, { desk, group, pinned, hide }) {
+function writeDeskLabels(doc, { desk, group, pinned, hide, bio }) {
 	const desks = doc.getIn(['layouts', 'desks'], true);
 	const node = isSeq(desks)
 		? /** @type {any} */ (desks).items.find((/** @type {any} */ item) => isMap(item) && item.get('id') === desk)
@@ -249,7 +250,8 @@ function writeDeskLabels(doc, { desk, group, pinned, hide }) {
 	const values = {
 		...(group ? { group } : {}),
 		...(pinned?.length ? { pinned } : {}),
-		...(hide?.length ? { hide } : {})
+		...(hide?.length ? { hide } : {}),
+		...(bio === false ? { bio } : {})
 	};
 	node.set('labels', doc.createNode(values, { flow: true }));
 }
@@ -312,6 +314,25 @@ function findCard(doc, { desk, layout, index, type, screen }) {
 		throw new EditRefused('Cette carte a changé de place dans le fichier.');
 	}
 	return { widgets: /** @type {any} */ (widgets), card: /** @type {any} */ (card) };
+}
+
+/**
+ * Donne à un desk en étiquettes une carte à lui, en fin de liste : celle qu'il montre sans qu'aucun desk la porte
+ * (un onglet, une carte ajoutée d'office) n'avait nulle part où garder ses réglages.
+ * @param {import('yaml').Document} doc
+ * @param {{ desk: string, type: string, sources?: string[] }} edit
+ */
+function writeLabelCard(doc, { desk, type, sources }) {
+	const path = deskPath(doc, desk);
+	if (!doc.hasIn([...path, 'labels'])) throw new EditRefused('ce desk n’est pas en étiquettes');
+	const card = doc.createNode({ type, ...(sources?.length ? { sources } : {}) }, { flow: true });
+	const widgets = doc.getIn([...path, 'widgets'], true);
+	if (isSeq(widgets)) widgets.add(card);
+	else {
+		const list = doc.createNode(/** @type {any[]} */ ([]));
+		list.add(card);
+		doc.setIn([...path, 'widgets'], list);
+	}
 }
 
 /**
@@ -708,6 +729,8 @@ export function applyEdits(text, edits) {
 	if (edits.deskLabels) writeDeskLabels(doc, edits.deskLabels);
 
 	if (serviceOrder) writeServiceOrder(doc, serviceOrder);
+	// Avant les réglages de carte : l'un d'eux s'écrit dessus.
+	if (edits.labelCard) writeLabelCard(doc, edits.labelCard);
 	if (edits.cardSources) writeCardSources(doc, edits.cardSources);
 	if (edits.cardCams) writeCardCams(doc, edits.cardCams);
 	if (edits.cardEvery) writeCardEvery(doc, edits.cardEvery);

@@ -49,6 +49,32 @@ test('étiquettes : le desk montre les cartes des autres, une fois chacune, ongl
 	assert.deepEqual(labelledCards([]), []);
 });
 
+test('étiquettes : une carte garde sa place dans le fichier ; posée, elle l’emporte sur un onglet', () => {
+	const plateau = { cols: 40, rows: 20 };
+	const desks = toDesks({
+		desktop: { plateau, widgets: [{ type: 'tabs', tabs: ['traffic', 'releases'] }] },
+		desks: [
+			{
+				id: 'deux',
+				name: 'DEUX',
+				plateau,
+				widgets: [{ type: 'alerts' }, { type: 'traffic', options: { machines: ['nas'] } }]
+			},
+			{ id: 'vue', name: 'VUE', widgets: [{ type: 'flow' }], labels: {} }
+		]
+	});
+	assert.deepEqual(
+		desks[2].desktop.widgets.map((w) => [w.type, w.home, w.options]),
+		[
+			['flow', { desk: 'vue', index: 0 }, undefined],
+			['traffic', { desk: 'deux', index: 1 }, { machines: ['nas'] }],
+			['releases', undefined, undefined],
+			['alerts', { desk: 'deux', index: 0 }, undefined]
+		]
+	);
+	assert.equal(desks[2].own, 1);
+});
+
 test('étiquettes : une carte pour chaque source qu’aucune carte ne lit', () => {
 	const instances = [
 		{ name: 'proxmox', kind: 'proxmox' },
@@ -128,14 +154,21 @@ test('étiquettes : socles et cartes gardées s’écrivent, sur un desk en éti
 			desk: 'vue',
 			group: 'category',
 			pinned: ['node', 'storage@nas'],
-			hide: ['releases']
+			hide: ['releases'],
+			bio: false
 		}
 	});
 	assert.deepEqual(parse(text).layouts.desks[1].labels, {
 		group: 'category',
 		pinned: ['node', 'storage@nas'],
-		hide: ['releases']
+		hide: ['releases'],
+		bio: false
 	});
+	// Le biomoniteur est là par défaut : remis, il ne laisse pas de clé.
+	assert.deepEqual(
+		parse(applyEdits(text, { deskLabels: { desk: 'vue', bio: true } })).layouts.desks[1].labels,
+		{}
+	);
 	// Plus rien de gardé : la clé reste, vide, et le desk reste en étiquettes.
 	assert.deepEqual(
 		parse(applyEdits(text, { deskLabels: { desk: 'vue' } })).layouts.desks[1].labels,
@@ -143,6 +176,36 @@ test('étiquettes : socles et cartes gardées s’écrivent, sur un desk en éti
 	);
 	assert.throws(
 		() => applyEdits(YAML, { deskLabels: { desk: 'reseau', pinned: [] } }),
+		EditRefused
+	);
+});
+
+test('étiquettes : une carte qu’aucun desk ne porte en reçoit une, où s’écrit le réglage', () => {
+	const at = { desk: 'vue', layout: /** @type {const} */ ('desktop'), index: 0 };
+	const text = applyEdits(YAML, {
+		labelCard: { desk: 'vue', type: 'traffic', sources: [] },
+		cardMachines: { ...at, machines: ['proxmox/101'] }
+	});
+	const desk = parse(text).layouts.desks[1];
+	assert.deepEqual(desk.widgets, [{ type: 'traffic', options: { machines: ['proxmox/101'] } }]);
+	assert.deepEqual(desk.labels, { pinned: ['node'] });
+	assert.ok(v.safeParse(ConfigSchema.entries.layouts, parse(text).layouts).success);
+	// Une seconde, à la suite ; et la première se règle désormais à sa place.
+	const more = applyEdits(text, {
+		labelCard: { desk: 'vue', type: 'node', sources: ['pve-2'] },
+		cardHide: { ...at, index: 1, type: 'node', hide: ['swap'] }
+	});
+	assert.deepEqual(parse(more).layouts.desks[1].widgets[1], {
+		type: 'node',
+		sources: ['pve-2'],
+		options: { hide: ['swap'] }
+	});
+	assert.deepEqual(
+		parse(applyEdits(more, { cardMachines: { ...at, machines: [] } })).layouts.desks[1].widgets[0],
+		{ type: 'traffic' }
+	);
+	assert.throws(
+		() => applyEdits(YAML, { labelCard: { desk: 'reseau', type: 'traffic' } }),
 		EditRefused
 	);
 });
