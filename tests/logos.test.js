@@ -3,12 +3,13 @@ import { test } from 'node:test';
 import { SOURCES } from '#lib/sources/index.js';
 import { DEFAULTS } from '#lib/theme/appearance.js';
 import { resolveLayout } from '#lib/widgets/layout.js';
-import { LOGOS, logoOf } from '#lib/widgets/services/logos.js';
+import { KIND_LOGOS, LOGOS, logoOf } from '#lib/widgets/services/logos.js';
 
 test('chaque source a son logo, tracé dans les formes connues', () => {
 	for (const { id } of SOURCES) assert.ok(LOGOS[id], id);
 	for (const [id, shapes] of Object.entries(LOGOS))
 		for (const shape of shapes) assert.match(shape, /^[abstlmfg] M[^N]*$/, id);
+	for (const [kind, id] of Object.entries(KIND_LOGOS)) assert.ok(LOGOS[id], kind);
 });
 
 test('le logo se reconnaît au nom, puis à l’adresse, sinon une puce', () => {
@@ -38,14 +39,15 @@ test('le logo se reconnaît au nom, puis à l’adresse, sinon une puce', () => 
 });
 
 test('le réglage vaut pour chaque carte à logos, dans un onglet aussi', () => {
-	const types = ['services', 'flow', 'guests', 'links', 'alerts', 'tabs'];
+	const types = ['services', 'flow', 'topology', 'guests', 'links', 'alerts', 'tabs'];
 	const layout = /** @type {any} */ ({ widgets: types.map((type) => ({ type })), mobile: [] });
 	const options = (/** @type {boolean} */ serviceLogos) =>
 		resolveLayout(layout, { ...DEFAULTS, serviceLogos })[0].main.map((slot) => slot.options);
 	assert.deepEqual(
 		options(true).map(({ logos }) => logos),
-		[true, true, true, true, undefined, undefined]
+		[true, true, true, true, true, undefined, undefined]
 	);
 	assert.equal(options(false)[1].logos, false);
-	assert.equal(options(false)[5].inner.links.logos, false);
+	assert.equal(options(false)[6].inner.links.logos, false);
+	assert.equal(options(true)[6].inner.topology.logos, true);
 });

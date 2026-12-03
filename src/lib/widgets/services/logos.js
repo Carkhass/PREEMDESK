@@ -520,3 +520,16 @@ function named(name) {
  */
 export const logoOf = ({ name, href = '', icon }, fallback = 'service') =>
 	icon ?? named(name) ?? named(/^https?:\/\/([^.:/]+)/i.exec(href)?.[1] ?? '') ?? fallback;
+
+/** Le symbole d'un nœud du graphe dont le nom n'est pas celui d'un service, par genre. @type {Record<string, string>} */
+export const KIND_LOGOS = {
+	internet: 'internet',
+	router: 'router',
+	tunnel: 'vpn',
+	clients: 'house',
+	host: 'machine',
+	guest: 'machine',
+	nas: 'nas',
+	vpn: 'vpn',
+	broker: 'mqtt'
+};

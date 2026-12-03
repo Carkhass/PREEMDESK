@@ -88,7 +88,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		"Les liens vers les services s'ouvrent dans une lightbox, sans quitter le tableau de bord. Un service au certificat refusé (auto-signé, expiré) s'ouvre quand même dans un onglet. Désactivé : un nouvel onglet. Défaut : false.",
 	'appearance.servicesXl': 'Tuiles de la carte Services en grand, avec leur métrique.',
 	'appearance.serviceLogos':
-		'true (défaut) : dans Services, Flux, Invités, Liens et les réglages, le logo de chaque service devant son nom, aux couleurs du thème. Reconnu à son nom, sinon à son adresse ; icon le force sur une tuile. Une ligne ou un bloc trop étroit garde son nom seul.',
+		'true (défaut) : dans Services, Flux, Invités, Liens et les réglages, le logo de chaque service devant son nom, aux couleurs du thème ; dans Topologie, sur son cube. Reconnu à son nom, sinon à son adresse ; icon le force sur une tuile. Une ligne ou un bloc trop étroit garde son nom seul, un cube trop petit aussi.',
 	'appearance.cameras': "Images des caméras. false : la carte Caméras n'affiche rien.",
 	'appearance.alertEcg': "Alerte critique : tracé d'électrocardiogramme sous l'en-tête (pas sur un desk en étiquettes, qui a son biomoniteur, sauf si on l'a retiré).",
 	'appearance.alertEdges': "Alerte critique : les bords de l'écran rougissent.",

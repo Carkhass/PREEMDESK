@@ -336,6 +336,49 @@
 	}
 }
 
+/* Les tracés d'un logo de service (ServiceLogo, cubes de la topologie), aux deux tons du thème ; `--logo`
+   impose une seule couleur, celle d'un état. Les formes : voir services/logos.js. */
+@utility cw-logo {
+	--one: var(--logo, var(--acc));
+	--two: var(--logo, var(--sec));
+	fill: none;
+	stroke-width: 1.8;
+
+	& .a {
+		fill: var(--one);
+		fill-opacity: 0.24;
+		stroke: var(--one);
+	}
+	& .b {
+		fill: var(--two);
+		fill-opacity: 0.24;
+		stroke: var(--two);
+	}
+	& .s {
+		fill: var(--one);
+	}
+	& .t {
+		fill: var(--two);
+	}
+	& .l {
+		stroke: var(--one);
+		stroke-width: 2;
+	}
+	& .m {
+		stroke: var(--two);
+		stroke-width: 2;
+	}
+	& .f {
+		fill: var(--two);
+		fill-opacity: 0.4;
+	}
+	& .g {
+		stroke: var(--two);
+		stroke-opacity: 0.4;
+		stroke-width: 2;
+	}
+}
+
 /* Texte trop long : fondu à droite, puis défilement au survol (voir fx/marquee.js). */
 @utility cw-clip {
 	display: block;

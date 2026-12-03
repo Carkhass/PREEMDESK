@@ -7,6 +7,7 @@
  * @typedef {SceneNode & { x: number, y: number, w: number, d: number, h: number, base: number, plate: boolean, onPlate: boolean, level: number | null, color: string }} PlacedNode
  */
 
+import { KIND_LOGOS, LOGOS, logoOf } from '../services/logos.js';
 import { routeTraces, splitOnFloor } from './traces.js';
 
 /** Jusqu'où la scène se penche quand on la tire de haut en bas. */
@@ -27,6 +28,13 @@ const LABEL_WIDTH_PER_CHAR = 6.4;
 const LABEL_MIDDLE_PX = 4;
 const LABEL_LINE = 12;
 const LABEL_TRIES = 3;
+/** La part du petit côté d'un bloc que prend le logo couché sur sa face. */
+const LOGO_SHARE = 0.7;
+/** Le plus petit bloc, en unités : sous cette taille à l'écran, son logo ne se lit plus, et la scène s'en passe. */
+const SMALLEST = 2.4;
+const MIN_LOGO_PX = 12;
+/** Le logo de l'hôte, gravé dans le coin de son plateau, devant ses invités. */
+const PLATE_LOGO = { x: 2, y: 1.35, side: 2 };
 const SVG = 'http://www.w3.org/2000/svg';
 
 /** @type {Record<string, string>} */
@@ -213,7 +221,8 @@ export function placeLabels(labels) {
 	const taken = [];
 	/** @type {Map<string, number | null>} */
 	const result = new Map();
-	for (const label of [...labels].sort((a, b) => b.priority - a.priority)) {
+	// À importance égale, la plus basse d'abord : les autres montent, d'autant moins.
+	for (const label of [...labels].sort((a, b) => b.priority - a.priority || b.y - a.y)) {
 		let { y } = label;
 		let free = false;
 		for (let tries = 0; tries < LABEL_TRIES && !free; tries += 1) {
@@ -280,7 +289,8 @@ export function createScene(svg, { onhover, onpick }) {
 	let placed = [];
 	/** @type {SceneLink[]} */
 	let sourceLinks = [];
-	/** @type {Map<string, { g: SVGGElement, sides: SVGPolygonElement[], top: SVGPolygonElement, level: SVGPolygonElement | null, label: SVGTextElement }>} */
+	let withLogos = false;
+	/** @type {Map<string, { g: SVGGElement, sides: SVGPolygonElement[], top: SVGPolygonElement, level: SVGPolygonElement | null, logo: SVGGElement, label: SVGTextElement }>} */
 	let shapes = new Map();
 	/**
 	 * Chaque piste en deux couches : au sol, sous les blocs ; sur le plateau, par-dessus lui et sous ses
@@ -384,8 +394,12 @@ export function createScene(svg, { onhover, onpick }) {
 			const sides = [0, 1, 2, 3].map(() => make('polygon', 'side', g));
 			const top = make('polygon', 'top', g);
 			const level = node.level === null ? null : make('polygon', 'level', g);
+			const logo = make('g', 'cw-logo', g);
+			for (const shape of LOGOS[logoOf(node, KIND_LOGOS[node.kind])]) {
+				make('path', shape[0], logo).setAttribute('d', shape.slice(2));
+			}
 			const label = make('text', 'label', groups.labels);
-			shapes.set(node.id, { g, sides, top, level, label });
+			shapes.set(node.id, { g, sides, top, level, logo, label });
 		}
 	}
 
@@ -447,10 +461,16 @@ export function createScene(svg, { onhover, onpick }) {
 	}
 
 	/** Reçoit de nouvelles données. La scène n'est recréée que si les machines ont changé. */
-	function update(/** @type {SceneNode[]} */ nodes, /** @type {SceneLink[]} */ links) {
+	function update(
+		/** @type {SceneNode[]} */ nodes,
+		/** @type {SceneLink[]} */ links,
+		/** @type {boolean} */ logos = false
+	) {
 		placed = layoutScene(nodes);
 		sourceLinks = links;
-		const next = `${placed.map((node) => node.id).join()}#${links.map((l) => `${l.from}>${l.to}`).join()}`;
+		withLogos = logos;
+		// Le nom compte : c'est lui qui dit le logo.
+		const next = `${placed.map((node) => `${node.id}=${node.name}`).join()}#${links.map((l) => `${l.from}>${l.to}`).join()}`;
 		if (next !== signature) {
 			signature = next;
 			fitScene();
@@ -562,6 +582,8 @@ export function createScene(svg, { onhover, onpick }) {
 			[0, 1],
 			[-1, 0]
 		];
+		const logosShown =
+			withLogos && SMALLEST * LOGO_SHARE * Math.SQRT2 * 0.866 * fit.s >= MIN_LOGO_PX;
 		/** @type {Parameters<typeof placeLabels>[0]} */
 		const labels = [];
 		for (const node of placed) {
@@ -613,15 +635,35 @@ export function createScene(svg, { onhover, onpick }) {
 					])
 				);
 			}
+			shape.logo.style.display = logosShown ? '' : 'none';
+			if (logosShown) {
+				// Couché sur la face et tourné vers l'écran, quel que soit l'angle de la scène : sa diagonale au sol
+				// est l'horizontale de l'écran.
+				const [cx, cy] = node.plate
+					? toPx(node.x + PLATE_LOGO.x, node.y + node.d - PLATE_LOGO.y, z1)
+					: toPx(node.x + node.w / 2, node.y + node.d / 2, z1);
+				const side = node.plate ? PLATE_LOGO.side : Math.min(node.w, node.d);
+				const unit = (side * LOGO_SHARE * Math.SQRT2 * fit.s) / 24;
+				const [sx, sy] = [unit * 0.866, unit * (0.5 + view.pitch)];
+				const matrix = [sx, 0, 0, sy, cx - 12 * sx, cy - 12 * sy].map((n) => n.toFixed(3));
+				shape.logo.setAttribute('transform', `matrix(${matrix.join(' ')})`);
+			}
+			// Le nom : sur la face, ou derrière elle, au-dessus de son coin du fond, quand le logo y est.
 			const [lx, ly] = node.plate
 				? toPx(node.x + node.w / 2, node.y + node.d, z1)
 				: toPx(node.x + node.w / 2, node.y + node.d / 2, z1 + 0.5);
+			const behind =
+				logosShown && !node.plate
+					? Math.min(...corners.map(([x, y]) => toPx(x, y, z1)[1])) - 3
+					: null;
 			const priority = node.id === selected ? 4 : node.state === 'down' ? 3 : node.onPlate ? 1 : 2;
+			const width = node.name.length * LABEL_WIDTH_PER_CHAR + 6;
 			labels.push({
 				id: node.id,
-				x: lx,
-				y: node.plate ? ly + 14 : ly,
-				width: node.name.length * LABEL_WIDTH_PER_CHAR + 6,
+				// Au bord de la scène, le nom rentre ; celui d'un bloc sorti de la vue y reste.
+				x: lx > 0 && lx < size.w ? Math.max(width / 2, Math.min(size.w - width / 2, lx)) : lx,
+				y: node.plate ? ly + 14 : (behind ?? ly),
+				width,
 				priority
 			});
 		}

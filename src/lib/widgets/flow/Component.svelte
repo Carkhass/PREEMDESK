@@ -7,7 +7,7 @@
 	import ServiceLogo from '#lib/ui/ServiceLogo.svelte';
 	import ViewMenu from '#lib/ui/ViewMenu.svelte';
 	import { layoutColumns, lensLinks, throughBox } from './layout.js';
-	import { logoOf } from '../services/logos.js';
+	import { KIND_LOGOS, logoOf } from '../services/logos.js';
 	import { linkTip, litNodes, overview } from './overview.js';
 	import { separateLabels, traceLinks } from './route.js';
 	import { getContext, tick, untrack } from 'svelte';
@@ -70,18 +70,6 @@
 		host: 'var(--acc)',
 		broker: 'var(--d3)',
 		service: 'var(--color-ink)'
-	};
-	/** Le symbole d'un bloc dont le nom n'est pas celui d'un service. @type {Record<string, string>} */
-	const KIND_LOGOS = {
-		internet: 'internet',
-		router: 'router',
-		tunnel: 'vpn',
-		clients: 'house',
-		host: 'machine',
-		guest: 'machine',
-		nas: 'nas',
-		vpn: 'vpn',
-		broker: 'mqtt'
 	};
 
 	let wanted = $state(/** @type {string | null} */ (null));

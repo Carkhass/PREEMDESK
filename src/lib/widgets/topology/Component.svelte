@@ -12,10 +12,11 @@
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
 	 *   onmark?: (field: 'unwatched' | 'switchedOff', ids: string[]) => Promise<string | null>,
 	 *   picked?: string | null,
+	 *   options?: { logos?: boolean },
 	 *   nodePick?: ReturnType<typeof import('#lib/fx/node-pick.js').createNodePick>
 	 * }}
 	 */
-	let { data, status, onmark, picked = null, nodePick } = $props();
+	let { data, status, options = {}, onmark, picked = null, nodePick } = $props();
 
 	const CYCLE_MS = 3500;
 	const TOUCH_HOLD_MS = 30000;
@@ -87,7 +88,7 @@
 		};
 	});
 	$effect(() => {
-		if (svg) scene?.update(nodes, links);
+		if (svg) scene?.update(nodes, links, options.logos);
 	});
 	$effect(() => {
 		if (selected) scene?.select(selected.id);
@@ -522,13 +523,22 @@
 		opacity: 0.8;
 		pointer-events: none;
 	}
+	.stage :global(.node .cw-logo) {
+		pointer-events: none;
+	}
 	.stage :global(.node.is-down) {
 		--c: var(--color-red) !important;
+		--logo: var(--color-red);
 	}
 	/* Gris : éteint. Gris et transparent : on ne le surveille plus. */
 	.stage :global(.node.is-off),
 	.stage :global(.node.is-unwatched) {
 		--c: var(--color-label) !important;
+		--logo: var(--color-label);
+	}
+	/* Choisie, la face s'éclaire : aucun des deux tons ne s'y lirait. */
+	.stage :global(.node.selected) {
+		--logo: #fff;
 	}
 	.stage :global(.node.is-unwatched) {
 		opacity: 0.45;

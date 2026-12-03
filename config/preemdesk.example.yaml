@@ -52,7 +52,7 @@ appearance:
   glowLevel: 100          # intensité du halo, 10–200 %
   servicesXl: false       # tuiles de la carte Services en grand, avec leur métrique
   serviceLogos: true      # le logo de chaque service devant son nom, aux couleurs du thème, dans Services, Flux,
-                          # Invités, Liens et les réglages (icon sur un service le force)
+                          # Topologie (sur les cubes), Invités, Liens et les réglages (icon sur un service le force)
   frameLinks: false       # true : les liens de service s'ouvrent dans une lightbox (frame: false sur un service l'exclut,
                           # un certificat auto-signé ou expiré aussi)
   nodeStacked: false      # true : CPU et RAM de l'hyperviseur l'un sous l'autre, sur toute la largeur

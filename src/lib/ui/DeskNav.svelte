@@ -248,10 +248,9 @@
 	.plus {
 		font-size: 1rem;
 	}
-	/* L'onglet 0 : détaché de la rangée des desks, un liseré d'accent. */
+	/* L'onglet 0 : détaché de la rangée des desks. */
 	.zero {
 		margin-right: 0.5rem;
-		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acc) 60%, transparent);
 	}
 	.desks-panel {
 		position: fixed;

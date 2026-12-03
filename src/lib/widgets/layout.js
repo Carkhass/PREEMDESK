@@ -222,7 +222,7 @@ export function cameraShare(widgets, index) {
 }
 
 /** Les cartes qui montrent des logos de service. */
-const LOGO_CARDS = new Set(['services', 'flow', 'guests', 'links']);
+const LOGO_CARDS = new Set(['services', 'flow', 'topology', 'guests', 'links']);
 
 /**
  * Applique les réglages à une disposition : options des cartes, ordre d'empilement sur mobile.
@@ -269,6 +269,7 @@ export function resolveLayout(layout, appearance) {
 			options.inner = {
 				traffic: { range: trafficRange },
 				flow: { logos: serviceLogos },
+				topology: { logos: serviceLogos },
 				links: { logos: serviceLogos }
 			};
 		}
