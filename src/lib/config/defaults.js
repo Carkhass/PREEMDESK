@@ -46,8 +46,9 @@ export const CONFIG = {
 			]
 		},
 		desks: [
-			// La vue en étiquettes : rien à placer, elle montre les cartes des autres desks.
-			{ id: 'zen', name: 'ZEN', labels: {} },
+			// La vue en étiquettes : rien à placer, elle montre les cartes des autres desks. L'en-tête la met
+			// en tête (onglet 0) et l'ouvre à l'arrivée.
+			{ id: 'pouls', name: 'POULS', labels: {} },
 			{
 				id: 'reseau',
 				name: 'RÉSEAU',

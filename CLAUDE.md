@@ -466,7 +466,10 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   trouvés sur Reddit (r/selfhosted, r/homelab) avant la publication. Sources : TrueNAS (25.04 et plus), Synology DSM 7,
   Emby, Transmission, Deluge, SABnzbd, NZBGet, Technitium DNS, What's Up Docker, Cup, Proxmox Backup Server, Immich, Uptime Kuma, Tailscale, Headscale, apcupsd, Nextcloud, Paperless-ngx, Miniflux,
   FreshRSS, OPNsense, UniFi, OpenWrt, Nginx Proxy Manager, Traefik, les modèles de la carte générée (Gitea ou Forgejo, Bazarr, Healthchecks, Syncthing), Scrutiny, Gatus, CrowdSec, Navidrome, l'écoute d'Audiobookshelf, Beszel, les agendas iCal (Google, Nextcloud), Jellyseerr (Seerr et Overseerr,
-  eux, vérifiés). À compléter à chaque nouvelle source qui n'a pas tourné sur une vraie machine.
+  eux, vérifiés). À compléter à chaque nouvelle source qui n'a pas tourné sur une vraie machine. Pour leurs
+  rapports, les erreurs du navigateur arrivent au journal du conteneur (`[navigateur] …`, `src/hooks.client.js`,
+  `/api/client-error`, `src/lib/client-error.js`) : message, haut de la pile, desk, et si la page date d'une version
+  antérieure ; même origine, 4 Ko, 5 par page, 20 par minute ; le bruit (ResizeObserver, requêtes coupées) écarté.
 - **P5** — Publication : i18n (FR/EN), README avec captures (dont `docs/sondes.md` et ses alternatives) et un `docker run`
   d'une ligne (brouillon fait : `README.md`, captures de la démo dans `docs/captures/`, l'image `ghcr.io/OWNER/…` à
   nommer ; passera en anglais et en français), licence (AGPL-3.0, faite), image Docker publique. `CONTRIBUTING`, `SECURITY.md` avec le modèle de menace (zones, terminal),
@@ -584,7 +587,11 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   deux descend (`--pad-dock`, `--pad-scene`, mesurés par `fit`), sauf si le dock ne tient plus ainsi ; les attaches
   des socles sur le bus sont des vias (anneau, cœur allumé, bout de piste), orange pour À SURVEILLER ; ROUVRIR l'incident est passé
   au bout de la barre d'onglets, d'où il ne fait plus grandir la ligne d'état. Le YAML du premier lancement
-  (`CONFIG`, `starterYaml`) et l'exemple ont un desk ZEN en étiquettes.
+  (`CONFIG`, `starterYaml`) et l'exemple ont un desk en étiquettes, nommé POULS (on y prend le pouls du homelab ;
+  ZEN ne disait pas la fonction). Onglet 0 : l'en-tête le met en tête, détaché des desks, et l'ouvre à l'arrivée ;
+  les touches 0 à 9 mènent au desk de ce numéro, flèches et glissement suivent cet ordre ; le menu des desks le
+  garde en tête, fixe (`deskOrder`, `deskNumbers`, `landingDesk`, `src/lib/widgets/desk-order.js`). Le YAML ne
+  change pas : c'est le desk qui porte `labels:`.
 - **Mode e-ink** — Pour liseuse ou écran à encre : noir et blanc franc, sans dégradé ni transparence ni animation,
   rafraîchissement lent et complet de la page. À valider sur un vrai écran.
 - **En-tête latéral** — L'en-tête à gauche ou à droite de l'écran (`side: left | right`) : les quatre blocs empilés en

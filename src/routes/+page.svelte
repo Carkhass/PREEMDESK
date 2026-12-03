@@ -40,6 +40,7 @@
 	import { cardRefresh, refreshSteps } from '#lib/widgets/refresh.js';
 	import { GAP_REM, moveTab, newDesk, toggleTab } from '#lib/widgets/edit.js';
 	import { fitSheet, resolveLayout, slotKey, visibleTypes } from '#lib/widgets/layout.js';
+	import { deskNumbers, deskOrder, landingDesk } from '#lib/widgets/desk-order.js';
 	import { DEFAULT_TABS, defaultTabs } from '#lib/widgets/types.js';
 	import {
 		addToPlateau,
@@ -635,12 +636,14 @@
 	let wantedDesk = $state(
 		untrack(() => {
 			const at = data.layouts.desks.findIndex((/** @type {any} */ d) => d.id === data.deskId);
-			return at === -1 ? 0 : at;
+			return at === -1 ? landingDesk(data.layouts.desks) : at;
 		})
 	);
 	const current = $derived(Math.min(wantedDesk, desks.length - 1));
 	const desk = $derived(deskElements[current]);
 	const currentId = $derived(desks[current]?.id);
+	/** L'ordre de l'en-tête : la vue en étiquettes (POULS) en tête, l'onglet 0. */
+	const order = $derived(deskOrder(desks));
 	/** Desks déjà visités : un desk ne se monte qu'à la première visite. */
 	let visited = $state(untrack(() => [wantedDesk]));
 	/** Pendant le glissement, les deux desks concernés sont visibles côte à côte. @type {{ from: number, to: number } | null} */
@@ -753,7 +756,7 @@
 	/** L'adresse dit le desk affiché : elle se recharge et se partage telle quelle. @param {number} index */
 	function syncDeskUrl(index) {
 		const url = new URL(location.href);
-		if (index === 0) url.searchParams.delete('desk');
+		if (index === landingDesk(desks)) url.searchParams.delete('desk');
 		else url.searchParams.set('desk', desks[index].id);
 		replaceState(url, {});
 	}
@@ -784,7 +787,7 @@
 		desk?.querySelectorAll('section').forEach((card, i) => {
 			setTimeout(() => glitchSection(card), 40 + i * GLITCH_STEP_MS);
 		});
-		const forward = index > from;
+		const forward = order.indexOf(index) > order.indexOf(from);
 		const slide = track?.animate(
 			[
 				{ transform: forward ? 'translateX(0)' : 'translateX(-50%)' },
@@ -812,10 +815,23 @@
 			return;
 		}
 		const delta = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
-		if (!delta) return;
+		// 0 à 9 : le desk de ce numéro dans l'en-tête (0, la vue en étiquettes), hors du mode édition.
+		const number = /^[0-9]$/.test(event.key) && !editing ? Number(event.key) : null;
+		if (!delta && number === null) return;
 		if (target.closest?.('input, textarea, select, [role="slider"], [role="separator"], [popover]'))
 			return;
-		goToDesk(current + delta);
+		if (number !== null) {
+			const index = deskNumbers(desks).indexOf(number);
+			if (index !== -1) goToDesk(index);
+			return;
+		}
+		goToBeside(delta);
+	}
+
+	/** Le desk voisin dans l'ordre de l'en-tête. @param {number} delta -1 ou 1 */
+	function goToBeside(delta) {
+		const next = order[order.indexOf(current) + delta];
+		if (next !== undefined) goToDesk(next);
 	}
 
 	/** Glissement au doigt, à l'horizontale, hors des schémas qui défilent déjà sur le côté. */
@@ -840,7 +856,7 @@
 		const dy = touch.clientY - swipeStart.y;
 		swipeStart = null;
 		if (Math.abs(dx) > SWIPE_PX && Math.abs(dy) < Math.abs(dx) / 2) {
-			goToDesk(current + (dx < 0 ? 1 : -1));
+			goToBeside(dx < 0 ? 1 : -1);
 		}
 	}
 
@@ -2275,6 +2291,7 @@
 						<div
 							bind:this={deskElements[i]}
 							class="desk"
+							style="order:{order.indexOf(i)}"
 							class:editing
 							class:off={sliding ? i !== sliding.from && i !== sliding.to : i !== current}
 							inert={i !== current}

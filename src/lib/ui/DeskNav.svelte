@@ -1,11 +1,13 @@
 <script>
 	import { placeMenu } from '#lib/ui/place-menu.js';
+	import { deskNumbers, deskOrder } from '#lib/widgets/desk-order.js';
 	/**
-	 * Le sélecteur de desks : un numéro et un nom, comme les bureaux d'un système. Hors du mode édition,
+	 * Le sélecteur de desks : un numéro et un nom, comme les bureaux d'un système. La vue en étiquettes
+	 * (POULS) se tient à part, en tête, sous le numéro 0 : elle résume les autres. Hors du mode édition,
 	 * le + ouvre leur menu (`onmanage`) : renommer, réordonner, supprimer, écrit tout de suite ; un
 	 * nouveau desk passe toujours par le mode édition (`onadd`), où il reçoit ses cartes.
 	 * @type {{
-	 *   desks: { id: string, name: string }[],
+	 *   desks: { id: string, name: string, labels?: any }[],
 	 *   current: number,
 	 *   onselect: (index: number) => void,
 	 *   onadd?: () => void,
@@ -40,6 +42,10 @@
 	}
 
 	const plain = () => desks.map(({ id, name }) => ({ id, name }));
+	const order = $derived(deskOrder(desks));
+	const numbers = $derived(deskNumbers(desks));
+	/** Les desks qu'on réordonne : ni le premier (`layouts.desktop`), ni les vues en étiquettes. */
+	const movable = $derived(order.filter((i) => i > 0 && !desks[i].labels));
 
 	/** @param {number} index @param {string} name */
 	function rename(index, name) {
@@ -48,10 +54,12 @@
 		write(plain().map((desk, i) => (i === index ? { ...desk, name: clean } : desk)));
 	}
 
-	/** @param {number} index @param {-1 | 1} delta */
+	/** Échange avec son voisin parmi les desks qu'on réordonne. @param {number} index @param {-1 | 1} delta */
 	function move(index, delta) {
+		const other = movable[movable.indexOf(index) + delta];
+		if (other === undefined) return;
 		const list = plain();
-		[list[index], list[index + delta]] = [list[index + delta], list[index]];
+		[list[index], list[other]] = [list[other], list[index]];
 		write(list);
 	}
 
@@ -77,14 +85,17 @@
 </script>
 
 <nav class="desks cw-chain" aria-label="Desks">
-	{#each desks as desk, i (desk.id)}
+	{#each order as i (desks[i].id)}
+		{@const desk = desks[i]}
 		<button
 			type="button"
 			class="desk-btn cw-chain-item"
+			class:zero={!!desk.labels}
 			aria-current={i === current ? 'page' : undefined}
+			aria-keyshortcuts={numbers[i] !== null ? String(numbers[i]) : undefined}
 			onclick={() => onselect(i)}
 		>
-			<span class="num">{i + 1}</span>{desk.name}
+			{#if numbers[i] !== null}<span class="num">{numbers[i]}</span>{/if}{desk.name}
 		</button>
 	{/each}
 	{#if onmanage}
@@ -130,9 +141,10 @@
 			>
 		</div>
 		<ol class="rows" aria-busy={busy}>
-			{#each desks as desk, i (desk.id)}
+			{#each order as i (desks[i].id)}
+				{@const desk = desks[i]}
 				<li class="row">
-					<span class="row-num font-mono">{i + 1}</span>
+					<span class="row-num font-mono">{numbers[i] ?? ''}</span>
 					<input
 						class="name font-mono"
 						value={desk.name}
@@ -161,19 +173,21 @@
 							>
 						</button>
 					{/if}
-					{#if i > 0}
+					{#if desk.labels}
+						<span class="first font-mono text-micro text-label">en tête, fixe</span>
+					{:else if i > 0}
 						<button
 							type="button"
 							class="act"
 							aria-label="Monter {desk.name}"
-							disabled={busy || i === 1}
+							disabled={busy || movable[0] === i}
 							onclick={() => move(i, -1)}>↑</button
 						>
 						<button
 							type="button"
 							class="act"
 							aria-label="Descendre {desk.name}"
-							disabled={busy || i === desks.length - 1}
+							disabled={busy || movable.at(-1) === i}
 							onclick={() => move(i, 1)}>↓</button
 						>
 						<button
@@ -233,6 +247,11 @@
 	}
 	.plus {
 		font-size: 1rem;
+	}
+	/* L'onglet 0 : détaché de la rangée des desks, un liseré d'accent. */
+	.zero {
+		margin-right: 0.5rem;
+		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acc) 60%, transparent);
 	}
 	.desks-panel {
 		position: fixed;

@@ -146,3 +146,18 @@ test('étiquettes : socles et cartes gardées s’écrivent, sur un desk en éti
 		EditRefused
 	);
 });
+
+test('onglet 0 : la vue en étiquettes en tête, numérotée 0, ouverte à l’arrivée', async () => {
+	const { deskOrder, deskNumbers, landingDesk } = await import('#lib/widgets/desk-order.js');
+	const desks = [{ id: 'desk' }, { id: 'reseau' }, { id: 'pouls', labels: {} }, { id: 'media' }];
+	assert.deepEqual(deskOrder(desks), [2, 0, 1, 3]);
+	assert.deepEqual(deskNumbers(desks), [1, 2, 0, 3]);
+	assert.equal(landingDesk(desks), 2);
+	// Sans vue en étiquettes : rien ne change.
+	const plain = [{ id: 'desk' }, { id: 'reseau' }];
+	assert.deepEqual(deskOrder(plain), [0, 1]);
+	assert.deepEqual(deskNumbers(plain), [1, 2]);
+	assert.equal(landingDesk(plain), 0);
+	// Une seconde vue en étiquettes suit la première, sans numéro.
+	assert.deepEqual(deskNumbers([{ labels: {} }, { id: 'desk' }, { labels: {} }]), [0, 1, null]);
+});

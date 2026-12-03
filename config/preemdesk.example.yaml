@@ -482,9 +482,10 @@ layouts:
     # ouvre une carte dans la scène, Échap revient à l'accueil. Rien ne défile : quand la place manque, le dock
     # s'élargit, puis ses alertes passent sur deux colonnes. group : triage (défaut, ce qui demande l'attention en
     # tête), category (par rubrique) ou host (par machine) ; pinned : les cartes ouvertes au chargement (◆ sur la carte) ;
-    # hide : les vues qu'on ne veut pas en onglet (menu ONGLETS).
-    - id: zen
-      name: ZEN
+    # hide : les vues qu'on ne veut pas en onglet (menu ONGLETS). Où qu'il soit dans la liste, l'en-tête le met en
+    # tête, sous le numéro 0, et c'est lui qui s'ouvre à l'arrivée (sans ?desk= dans l'adresse).
+    - id: pouls
+      name: POULS
       labels: { group: triage, pinned: [node] }
   # L'ordre commun sur téléphone, pour les desks qui n'ont pas le leur.
   mobile:

@@ -52,7 +52,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 
 ### Naviguer au quotidien
 
-- **Desks**, qu'on parcourt aux flèches du clavier ou d'un glissement du doigt. Le + de leur barre ouvre leur menu :
+- **Desks**, qu'on parcourt aux flèches du clavier ou d'un glissement du doigt, ou par leur numéro (touches 0 à 9 ;
+  0, la vue en étiquettes). Le + de leur barre ouvre leur menu :
   renommer, monter, descendre, supprimer (deux clics, à la même place), écrit tout de suite, sans passer par le mode
   édition ; + NOUVEAU DESK l'ouvre, pour y poser des cartes.
 - **Un desk par adresse.** L'adresse suit le desk affiché (`?desk=reseau`) : un favori ou un écran l'ouvre directement.
@@ -95,7 +96,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 ### Disposer les cartes
 
 - **Un desk en étiquettes.** Un desk déclaré `labels: {}` ne place aucune carte : il montre celles de tous les autres
-  desks, chacune à sa place. Une installation neuve en a un, ZEN. Les sondes (Hyperviseur, Stockage, Onduleur, Certificats…) vont au dock, à gauche, une
+  desks, chacune à sa place. Une installation neuve en a un, POULS. Il se tient à part dans l'en-tête, en tête,
+  sous le numéro 0, et c'est lui qui s'ouvre à l'arrivée ; les touches 0 à 9 mènent au desk de ce numéro. Les sondes (Hyperviseur, Stockage, Onduleur, Certificats…) vont au dock, à gauche, une
   ligne chacune avec sa valeur en clair (« 6/7 OK », « 66 % ») et une petite jauge quand c'est une part ; l'activité
   (lecture, téléchargements, demandes) n'y paraît que quand quelque chose est en cours. Une sonde en alerte devient un
   bandeau en tête, « À SURVEILLER » ; le survol d'une sonde montre sa fiche. Les vues (Ressources, Calendrier,
@@ -422,6 +424,10 @@ une version. Ce qui change d'une version à l'autre est dans `CHANGELOG.md`.
 
 Au démarrage, le journal du conteneur dit la version et le commit qui tournent, la config lue et son nombre de
 sources : la première ligne à regarder après une mise à jour.
+
+Les erreurs du navigateur y arrivent aussi, en `[navigateur] …` : le message, le haut de la pile, le desk, et
+« page d'une version antérieure » quand l'onglet date d'avant une mise à jour (Ctrl+Maj+R la répare). Ni adresse
+complète, ni données des cartes. Pour signaler un problème, `docker logs` suffit.
 
 Derrière Caddy, `encode zstd gzip` dans le bloc du site compresse les pages et les données envoyées au navigateur :
 utile de l'extérieur, sur une connexion mobile. Preemdesk ne compresse pas lui-même.
