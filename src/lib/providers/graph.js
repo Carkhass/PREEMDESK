@@ -116,7 +116,7 @@ export function stateOf(reference, state) {
 	}
 	if (kind === 'check') {
 		const check = state.checks?.find((item) => item.name === name);
-		if (!check) return 'unknown';
+		if (!check || check.unknown) return 'unknown';
 		return check.ok ? 'up' : 'down';
 	}
 	if (kind === 'guest') {

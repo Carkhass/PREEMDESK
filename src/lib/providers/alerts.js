@@ -409,7 +409,18 @@ export function buildAlerts(
 
 	for (const check of checks ?? []) {
 		// Une valeur qu'on ne peut plus lire n'est pas une panne : la source muette a déjà la sienne.
-		if (!check.ok && !check.unknown) {
+		if (!check.ok && check.unknown && check.api) {
+			const severity = severityOf(check.source, providers);
+			if (joinTile(check.source, 'warning', t('alert.source.apiToo'))) continue;
+			alerts.push({
+				id: `api:${check.source}`,
+				title: t('alert.source.down', { name: check.api }),
+				meta: `${check.name} : ${check.meta}`,
+				severity: severity === 'info' ? 'info' : 'warning',
+				warn: true,
+				flappy: true
+			});
+		} else if (!check.ok && !check.unknown) {
 			const severity = severityOf(check.source, providers);
 			const note =
 				check.meta === 'injoignable' ? t('alert.source.apiToo') : `${check.name} : ${check.meta}`;

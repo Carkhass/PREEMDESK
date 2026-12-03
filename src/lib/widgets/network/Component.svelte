@@ -30,11 +30,17 @@
 			{#each data.checks as check (check.name)}
 				<li class="flex min-h-7 items-center justify-between gap-3" data-search>
 					<span class="flex items-center gap-2 text-[.95rem] text-bright">
-						<span class="cw-dot" style={check.ok === false ? '--dot:var(--color-red)' : undefined}
+						<span
+							class="cw-dot"
+							style={check.ok === false
+								? `--dot:var(--color-${check.unknown ? 'warn' : 'red'})`
+								: undefined}
 						></span>{check.name}
 					</span>
-					<span class="font-mono text-[.7rem] {check.ok === false ? 'cw-alert-text' : 'text-label'}"
-						>{check.meta}</span
+					<span
+						class="font-mono text-[.7rem] {check.ok === false && !check.unknown
+							? 'cw-alert-text'
+							: 'text-label'}">{check.meta}</span
 					>
 				</li>
 			{/each}

@@ -790,6 +790,22 @@ test('réseau : routes du tunnel sans la règle finale, panne visible', () => {
 	assert.ok(!JSON.stringify(down).includes('NaN'));
 });
 
+test('tunnel : une API Cloudflare muette n’est pas un tunnel tombé', () => {
+	/** @param {any} [tunnel] */
+	const read = (tunnel) => {
+		const { checks } = mapNetwork({ tunnel, hasTunnel: true });
+		return {
+			alerts: buildAlerts({ checks }, { providers: {} }).map((a) => [a.id, a.severity]),
+			state: stateOf('check:Tunnel Cloudflare', { checks })
+		};
+	};
+	assert.deepEqual(read(), { alerts: [['api:cloudflare', 'warning']], state: 'unknown' });
+	assert.deepEqual(read({ status: 'healthy', connections: [1] }), { alerts: [], state: 'up' });
+	const down = read({ status: 'down', connections: [] });
+	assert.deepEqual(down.alerts[0], ['check:Tunnel Cloudflare', 'critical']);
+	assert.equal(down.state, 'down');
+});
+
 test('caméras : dernier événement par caméra, filtre et événement récent', () => {
 	const events = [{ camera: 'A', label: 'person', start_time: 1000, data: { score: 0.86 } }];
 	const cams = mapCameras(['A', 'B'], events, { now: 1010 });

@@ -65,8 +65,11 @@ export function mapNetwork({
 	hasDns
 }) {
 	const dnsFilters = filters.length || !hasDns ? filters : [mapAdguard(dns, dnsStatus)];
-	/** `unknown` : la valeur ne se lit plus, sa source muette ; affichée en défaut, sans alerte à elle. */
-	/** @type {{ name: string, source: string, meta: string, ok: boolean, unknown?: boolean }[]} */
+	/**
+	 * `unknown` : la valeur ne se lit plus, sa source muette ; affichée sans être saine, sans alerte à
+	 * elle. `api` : la source muette à nommer, en alerte simple (rien ne dit que le service est tombé).
+	 */
+	/** @type {{ name: string, source: string, meta: string, ok: boolean, unknown?: boolean, api?: string }[]} */
 	const checks = [];
 	if (hasTunnel) {
 		const rules = tunnelConfig?.config?.ingress;
@@ -78,8 +81,10 @@ export function mapNetwork({
 			source: 'cloudflare',
 			meta: tunnel
 				? `${tunnel.status}${routes === null ? '' : ` · ${routes} routes`}`
-				: 'injoignable',
-			ok: healthy
+				: 'état inconnu',
+			ok: healthy,
+			unknown: !tunnel,
+			api: 'API Cloudflare'
 		});
 		checks.push({
 			name: 'Connexions du tunnel',

@@ -10,7 +10,7 @@ const FIRST_DETECTIONS = 20;
  *   detections?: any[],
  *   torrents?: { total: number, downloading: number, stuck: string[] } | null,
  *   containers?: { total: number, running: number, failing: { name: string, reason: string }[], source?: string } | null,
- *   network?: { checks: { name: string, meta: string, ok: boolean }[], stats: { label: string, value: string }[] } | null,
+ *   network?: { checks: { name: string, meta: string, ok: boolean, unknown?: boolean }[], stats: { label: string, value: string }[] } | null,
  *   streams?: { id: string, title: string, user: string }[],
  *   node?: { name: string, cpu: number, ram: number, pressure: string } | null,
  *   summaryAt?: number
@@ -109,7 +109,11 @@ export function diffEvents(before, now, at = Date.now()) {
 	}
 
 	for (const check of now.network?.checks ?? []) {
-		const previous = before?.network?.checks.find((other) => other.name === check.name);
+		// Une source muette n'est ni une panne ni un retour : l'état d'avant ne compte plus.
+		if (check.unknown) continue;
+		const previous = before?.network?.checks.find(
+			(other) => other.name === check.name && !other.unknown
+		);
 		if (previous?.ok === check.ok) continue;
 		if (!check.ok)
 			lines.push({
