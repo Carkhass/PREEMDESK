@@ -56,7 +56,7 @@ export async function probeSource(id, values) {
 	try {
 		const { url, ...options } = build(values);
 		if (!/^https?:\/\//.test(url)) return { ok: false, message: 'adresse invalide' };
-		const response = await request(url, { ...options, timeoutMs: PROBE_TIMEOUT_MS });
+		const response = await request(url, { timeoutMs: PROBE_TIMEOUT_MS, ...options });
 		await server?.afterProbe?.(values, response.body, PROBE_TIMEOUT_MS);
 		return readProbe(id, response);
 	} catch (error) {

@@ -57,7 +57,8 @@ src/
     fx/            # glitch, decode, marquee, recherche
     history/       # historique tenu par Preemdesk (Unraid), relevé en fond, gardé dans /data/history
     blackbox/      # boîte noire : captures des alertes, journaux masqués, signatures de pannes
-    assistant/     # socle de l'assistant IA : lectures sûres (reads.server.js), masque (mask.js), niveaux
+    assistant/     # assistant IA : lectures sûres (reads.server.js), masque (mask.js), niveaux, MCP (mcp*.js),
+                   # chat avec le modèle (chat*.js), pont Telegram (telegram.server.js)
     terminal/      # shell local : protocole, verrou (UNLOCK), pseudo-terminal, machines connues, WebSocket
     zones.js       # d'où vient une visite : réseau local (tout) ou extérieur (un affichage)
     ui/            # cadre commun, en-tête, panneau de réglages
@@ -493,7 +494,7 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   même), une carte qui réunit ses sources une seule fois par desk (voir `docs/design-system.md`, Mode édition).
   Revoir aussi le nom et le vocabulaire (« preem », « choom », « netrunner » viennent de l'univers Cyberpunk) : aucun lien suggéré avec le jeu.
 
-### Assistant IA (plan en réflexion, déc. 2026 ; codés : la boîte noire, le socle, le MCP)
+### Assistant IA (plan en réflexion, déc. 2026 ; codés : la boîte noire, le socle, le MCP, le chat)
 
 Encart tenu à jour au fil des échanges. Un assistant de supervision et d'administration, pas un modèle embarqué : Preemdesk
 reste un tableau de bord. **MCP** ou **API au choix** (format OpenAI, donc aussi une machine dédiée à l'IA sur le réseau ;
@@ -576,7 +577,17 @@ format Anthropic en second adaptateur), clé dans `.env`, mêmes gardes que les 
   pseudonymes ; jeton ou niveau changé : les sessions tombent, le client se reconnecte. Fermé de l'extérieur, origine
   étrangère refusée, `PREEMDESK_READONLY` le coupe ; chaque connexion au journal. Les données de démonstration ne
   partent pas. 4. API : diagnostic, puis chat, journal
-  de l'assistant, plafond de dépense. 5. Bilan du mois, diagnostics automatiques, puis CHERCHER EN LIGNE, en tout dernier (décidé).
+  de l'assistant, plafond de dépense. Fait en partie : le modèle est une source (`llm`, `src/lib/sources/llm.js`,
+  format OpenAI, ajoutée par le catalogue, clé dans `.env`, TESTER = un appel avec un outil qui doit être appelé) ;
+  `converse` (`chat.server.js`) : conversation en mémoire avec son masque (2 h sans message), outils = lectures du
+  niveau `assistant.level`, 8 allers-retours au plus (le dernier sans outil), lectures coupées à 24 000 caractères,
+  plafond du jour `assistant.budget` (jetons, en mémoire) ; chat dans la page (`AssistantPanel.svelte`, bulle de
+  l'en-tête, `/api/assistant/chat`, réseau local et session admin), EN PARLER dans la boîte noire ; pont Telegram
+  (`assistant: true` sur la destination, `getUpdates` en longue attente, conversation privée du chat de la
+  destination seulement, `/new`). Décidé avec l'utilisateur : Telegram sort du principe « réseau local et mot de passe
+  admin », par opt-in, parce que le homelab doit se suffire (ni PC allumé, ni agent à part). Restent : journal de
+  l'assistant, adaptateur Anthropic, MONTRER À L'ASSISTANT depuis le shell, EN PARLER sur une alerte ou une carte,
+  Discord (son webhook ne lit rien : il faudrait un bot). 5. Bilan du mois, diagnostics automatiques, puis CHERCHER EN LIGNE, en tout dernier (décidé).
 - **Carte IA (compteur de jetons)** — Indépendante de l'assistant, une carte, un adaptateur par source, comme Lecture : jetons
   reçus et envoyés, coût, modèles chargés, vitesse, mémoire graphique. Local : vLLM (`/metrics`, `vllm:prompt_tokens_total`),
   llama.cpp (`/metrics`, lancé avec `--metrics`), Ollama (modèles chargés ; pas de compteur de jetons à vérifier). En ligne :

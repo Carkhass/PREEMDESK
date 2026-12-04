@@ -148,9 +148,13 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		'L’en-tête où un proxy d’authentification transmet la personne connectée : Cf-Access-Authenticated-User-Email (Cloudflare Access), Remote-User (Authelia), X-authentik-username (Authentik). Cru seulement d’un proxy déclaré dans zones.proxies : n’importe qui peut écrire cet en-tête lui-même. Absent : seul le mot de passe ouvre.',
 
 	assistant:
-		'L’assistant IA : ce que Preemdesk lit pour lui (src/lib/assistant), en lecture seule, du réseau local seulement.',
+		'L’assistant IA : ce que Preemdesk lit pour lui (src/lib/assistant), en lecture seule. Son modèle est la première source llm (Réglages › API, Modèle IA) ; il répond dans la page (bouton IA de l’en-tête, EN PARLER de la boîte noire), du réseau local avec le mot de passe admin, et par Telegram si une destination de notify le permet.',
+	'assistant.level':
+		'Ce qui part vers le modèle de l’assistant : facts (défaut ; l’état, les mesures, les captures sans leurs journaux), logs (les journaux des conteneurs en plus, masqués), all (les vrais noms du réseau, pour un modèle chez soi). Les adresses, domaines et e-mails deviennent des pseudonymes (HÔTE-1…) sauf en all ; les secrets de .env ne partent jamais. Changer de niveau recommence les conversations.',
+	'assistant.budget':
+		'Le plafond du jour, en jetons envoyés et reçus par le modèle de l’assistant (200000 par défaut, 1000 au moins) : atteint, l’assistant se tait jusqu’au lendemain (UTC). Compté en mémoire : un redémarrage le remet à zéro.',
 	'assistant.mcp':
-		'Le serveur MCP (/mcp), pour l’agent qu’on utilise déjà (Claude Code, Claude Desktop…) : ses outils sont les lectures de l’assistant. Fermé tant qu’aucun jeton n’est créé (Réglages › ADMIN, qui donne aussi la commande à coller) ; coupé par PREEMDESK_READONLY.',
+		'Le serveur MCP (/mcp), pour un agent qui tourne chez soi et parle MCP en HTTP (Claude Code, Gemini CLI, VS Code, Cursor…) : ses outils sont les lectures de l’assistant. Fermé tant qu’aucun jeton n’est créé (Réglages › ADMIN, qui donne aussi la commande à coller) ; coupé par PREEMDESK_READONLY.',
 	'assistant.mcp.level':
 		'Ce qui part vers l’agent : facts (défaut ; l’état, les mesures, les captures sans leurs journaux), logs (les journaux des conteneurs en plus, masqués), all (les vrais noms du réseau, pour un modèle chez soi). Les adresses, domaines et e-mails deviennent des pseudonymes (HÔTE-1…) sauf en all ; les secrets de .env ne partent jamais. Changer de niveau ferme les sessions ouvertes.',
 
@@ -194,7 +198,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'maintenance.*.hours':
 		'Les heures du créneau : 3-5, 23:30-1 (un créneau qui passe minuit compte pour le jour où il commence). Absent avec days : la journée entière.',
 	notify:
-		'Où partent les alertes, même sans page ouverte : une liste de destinations. kind : discord (url du webhook du salon), telegram (token du bot, chat : l’identifiant de la conversation), ntfy (url du sujet, token facultatif), gotify (url du serveur, token de l’application), webhook (url : un POST JSON). min : warning (défaut, tout ce que montre la carte Alertes) ou critical. name : son nom dans le journal. remind : une alerte qui dure repart toutes les N heures (1 à 168), avec sa durée. quiet : heures calmes (23-7, 22:30-6:45, à l’heure du conteneur, TZ) : seul le critique part, le reste part à leur fin, avec ce qui s’est rétabli entre-temps. Une alerte qui naît, s’aggrave ou se rétablit part une fois ; plusieurs à la fois partent ensemble. Les secrets dans .env : url: "${DISCORD_WEBHOOK}". Réglages › API ET SERVICES les ajoute, les modifie (secrets dans .env) et envoie un essai.',
+		'Où partent les alertes, même sans page ouverte : une liste de destinations. kind : discord (url du webhook du salon), telegram (token du bot, chat : l’identifiant de la conversation), ntfy (url du sujet, token facultatif), gotify (url du serveur, token de l’application), webhook (url : un POST JSON). min : warning (défaut, tout ce que montre la carte Alertes) ou critical. assistant: true (telegram) : on y parle aussi à l’assistant, en privé avec le bot, depuis ce chat seulement (pas dans un groupe) ; /new recommence la conversation. name : son nom dans le journal. remind : une alerte qui dure repart toutes les N heures (1 à 168), avec sa durée. quiet : heures calmes (23-7, 22:30-6:45, à l’heure du conteneur, TZ) : seul le critique part, le reste part à leur fin, avec ce qui s’est rétabli entre-temps. Une alerte qui naît, s’aggrave ou se rétablit part une fois ; plusieurs à la fois partent ensemble. Les secrets dans .env : url: "${DISCORD_WEBHOOK}". Réglages › API ET SERVICES les ajoute, les modifie (secrets dans .env) et envoie un essai.',
 
 	services: 'La carte Services : des sections, chacune avec ses services.',
 	'services.*.group': 'Nom de la section.',

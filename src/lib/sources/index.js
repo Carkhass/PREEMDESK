@@ -63,6 +63,7 @@ import crowdsec from './crowdsec.js';
 import scrutiny from './scrutiny.js';
 import tailscale from './tailscale.js';
 import headscale from './headscale.js';
+import llm from './llm.js';
 
 /** @type {import('./common.js').Source[]} */
 export const SOURCES = [
@@ -123,6 +124,7 @@ export const SOURCES = [
 	miniflux,
 	freshrss,
 	api,
+	llm,
 	ical,
 	speedtestTracker,
 	myspeed

@@ -21,9 +21,12 @@
 	import Background from '#lib/theme/Background.svelte';
 	import AlertTab from '#lib/ui/AlertTab.svelte';
 	import ServiceFrame from '#lib/ui/ServiceFrame.svelte';
+	import AssistantPanel from '#lib/ui/AssistantPanel.svelte';
+	import { assistantPanel } from '#lib/assistant/panel.svelte.js';
 	import { canFrame } from '#lib/frame.js';
 	import AppearancePanel from '#lib/ui/AppearancePanel.svelte';
 	import CardSource from '#lib/ui/CardSource.svelte';
+	import Panel from '#lib/ui/Panel.svelte';
 	import DeskNav from '#lib/ui/DeskNav.svelte';
 	import EditBar from '#lib/ui/EditBar.svelte';
 	import MobileOrder from '#lib/ui/MobileOrder.svelte';
@@ -84,6 +87,9 @@
 	const SWIPE_PX = 80;
 
 	let { data } = $props();
+	$effect.pre(() => {
+		assistantPanel.available = !!data.assistant;
+	});
 
 	/** Les réglages, tels qu'ils s'écrivent dans le YAML, aperçu du panneau compris. */
 	const settings = $derived(
@@ -2094,70 +2100,84 @@
 		data-key={slot.key}
 	>
 		{@render frozenBadge(slot.dataKey)}
-		{#if slot.type === 'tabs'}
-			<Component
-				options={slot.options}
-				storageKey="preemdesk.tabs.{currentId}.{slot.key}"
-				widgets={WIDGETS}
-				propsOf={widgetProps}
-				searching={!!query.trim()}
-				frozenOf={frozenFor}
-				badge={frozenBadge}
-				onchoose={data.edit.enabled && !editing
-					? (/** @type {HTMLElement} */ anchor) => openTabChooser(slot.key, anchor)
-					: undefined}
-			/>
-		{:else}
-			<CardSource
-				picker={active ? pickerFor(slot) : null}
-				link={editing ? null : data.links[slot.dataKey]}
-				rhythm={rhythmFor(slot, active)}
-			>
+		<!-- Une carte qui plante reste seule à tomber : sans barrière, SvelteKit remplaçait toute la page par « 500 ». -->
+		<svelte:boundary onerror={(error) => reportError(error)}>
+			{#if slot.type === 'tabs'}
 				<Component
-					{...widgetProps(slot.dataKey)}
 					options={slot.options}
+					storageKey="preemdesk.tabs.{currentId}.{slot.key}"
+					widgets={WIDGETS}
+					propsOf={widgetProps}
 					searching={!!query.trim()}
-					tabs={slot.type === 'services' ? servicesControls : undefined}
-					oncams={slot.type === 'cameras' && active && data.edit.enabled && !editing
-						? (/** @type {string[]} */ cams) => writeCard(slot, { cardCams: { cams } })
-						: undefined}
-					onevery={slot.type === 'cameras' && active && data.edit.enabled && !editing
-						? (/** @type {number | null} */ every) => writeCard(slot, { cardEvery: { every } })
-						: undefined}
-					onrange={slot.type === 'ups' && active && data.edit.enabled && !editing
-						? (/** @type {number | null} */ range) => writeCard(slot, { cardRange: { range } })
-						: undefined}
-					onmachines={slot.type === 'traffic' && active && data.edit.enabled && !editing
-						? (/** @type {string[]} */ machines) => writeCard(slot, { cardMachines: { machines } })
-						: undefined}
-					oninterfaces={slot.type === 'speed' && active && data.edit.enabled && !editing
-						? (/** @type {string[]} */ interfaces) =>
-								writeCard(slot, { cardInterfaces: { interfaces } })
-						: undefined}
-					onentities={slot.type === 'home' && active && data.edit.enabled && !editing
-						? (/** @type {string[]} */ entities, /** @type {Record<string, any>} */ alerts) =>
-								writeCard(slot, { cardEntities: { entities }, cardAlerts: { alerts } })
-						: undefined}
-					onmute={slot.type === 'alerts' && data.edit.enabled && !editing ? muteAlert : undefined}
-					onviews={slot.type === 'node' && active && data.edit.enabled && !editing
-						? (/** @type {Record<string, string | boolean>} */ views) =>
-								writeCard(slot, { cardViews: { views } })
-						: undefined}
-					onframe={slot.type === 'frame' && active && data.edit.enabled && !editing
-						? (/** @type {Record<string, unknown>} */ choice) =>
-								writeCard(slot, { cardFrame: choice })
-						: undefined}
-					onfields={slot.type === 'api' && active && data.edit.enabled && !editing
-						? (/** @type {Record<string, unknown>} */ choice) =>
-								writeCard(slot, { cardApi: choice })
-						: undefined}
-					onhide={CARD_FIELDS[slot.type] && active && data.edit.enabled && !editing
-						? (/** @type {string[]} */ hide) =>
-								writeCard(slot, { cardHide: { type: slot.type, hide } })
+					frozenOf={frozenFor}
+					badge={frozenBadge}
+					onchoose={data.edit.enabled && !editing
+						? (/** @type {HTMLElement} */ anchor) => openTabChooser(slot.key, anchor)
 						: undefined}
 				/>
-			</CardSource>
-		{/if}
+			{:else}
+				<CardSource
+					picker={active ? pickerFor(slot) : null}
+					link={editing ? null : data.links[slot.dataKey]}
+					rhythm={rhythmFor(slot, active)}
+				>
+					<Component
+						{...widgetProps(slot.dataKey)}
+						options={slot.options}
+						searching={!!query.trim()}
+						tabs={slot.type === 'services' ? servicesControls : undefined}
+						oncams={slot.type === 'cameras' && active && data.edit.enabled && !editing
+							? (/** @type {string[]} */ cams) => writeCard(slot, { cardCams: { cams } })
+							: undefined}
+						onevery={slot.type === 'cameras' && active && data.edit.enabled && !editing
+							? (/** @type {number | null} */ every) => writeCard(slot, { cardEvery: { every } })
+							: undefined}
+						onrange={slot.type === 'ups' && active && data.edit.enabled && !editing
+							? (/** @type {number | null} */ range) => writeCard(slot, { cardRange: { range } })
+							: undefined}
+						onmachines={slot.type === 'traffic' && active && data.edit.enabled && !editing
+							? (/** @type {string[]} */ machines) =>
+									writeCard(slot, { cardMachines: { machines } })
+							: undefined}
+						oninterfaces={slot.type === 'speed' && active && data.edit.enabled && !editing
+							? (/** @type {string[]} */ interfaces) =>
+									writeCard(slot, { cardInterfaces: { interfaces } })
+							: undefined}
+						onentities={slot.type === 'home' && active && data.edit.enabled && !editing
+							? (/** @type {string[]} */ entities, /** @type {Record<string, any>} */ alerts) =>
+									writeCard(slot, { cardEntities: { entities }, cardAlerts: { alerts } })
+							: undefined}
+						onmute={slot.type === 'alerts' && data.edit.enabled && !editing ? muteAlert : undefined}
+						onviews={slot.type === 'node' && active && data.edit.enabled && !editing
+							? (/** @type {Record<string, string | boolean>} */ views) =>
+									writeCard(slot, { cardViews: { views } })
+							: undefined}
+						onframe={slot.type === 'frame' && active && data.edit.enabled && !editing
+							? (/** @type {Record<string, unknown>} */ choice) =>
+									writeCard(slot, { cardFrame: choice })
+							: undefined}
+						onfields={slot.type === 'api' && active && data.edit.enabled && !editing
+							? (/** @type {Record<string, unknown>} */ choice) =>
+									writeCard(slot, { cardApi: choice })
+							: undefined}
+						onhide={CARD_FIELDS[slot.type] && active && data.edit.enabled && !editing
+							? (/** @type {string[]} */ hide) =>
+									writeCard(slot, { cardHide: { type: slot.type, hide } })
+							: undefined}
+					/>
+				</CardSource>
+			{/if}
+			{#snippet failed(_error, reset)}
+				<Panel tag={meta.title.toUpperCase()}>
+					<p class="m-0 font-mono text-data">
+						Cette carte a planté ; le reste de la page continue. <span class="text-label"
+							>Détail dans la console et au journal du conteneur.</span
+						>
+					</p>
+					<button type="button" class="cw-card-action mt-2" onclick={reset}>RÉESSAYER</button>
+				</Panel>
+			{/snippet}
+		</svelte:boundary>
 		{#if editing && active && onBoard}
 			<PlateauEditor
 				title={meta.title}
@@ -2217,6 +2237,8 @@
 		/>
 
 		<a class="skip font-mono" href="#desk">Aller au tableau de bord</a>
+
+		{#if data.assistant}<AssistantPanel />{/if}
 
 		<div class="shell" class:kiosk={data.kiosk} bind:this={shell}>
 			{#if !data.kiosk}

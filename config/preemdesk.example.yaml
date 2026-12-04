@@ -205,6 +205,8 @@ providers:
   # Home Assistant (carte MAISON) : un jeton longue durée (Profil › Sécurité), créé sur un utilisateur dédié non
   # administrateur, car un jeton ne se limite pas à la lecture. Preemdesk ne fait que lire /api/states.
   # homeassistant: { url: http://192.168.1.30:8123, key: "${HOMEASSISTANT_TOKEN}" }
+  # Le modèle de l'assistant IA, au format OpenAI (OpenRouter, Gemini, Ollama http://ollama:11434/v1…) :
+  # llm: { url: https://openrouter.ai/api/v1, key: "${LLM_KEY}", model: google/gemini-2.5-flash }
   # Freebox (carte BOX) : le jeton d'une app appairée. APPAIRER, dans les réglages, le demande à la box (✓ sur son
   # écran) et l'écrit dans .env ; puis, dans Freebox OS, retire tous ses droits à l'app : lire n'en demande aucun.
   # freebox: { url: http://mafreebox.freebox.fr, key: "${FREEBOX_TOKEN}" }
@@ -303,7 +305,8 @@ providers:
 # Réglages › API ET SERVICES les ajoute et les modifie (secrets dans .env), et envoie un essai à chacune.
 # notify:
 #   - { kind: discord, url: "${DISCORD_WEBHOOK}", remind: 6, quiet: 23-7 }   # webhook d'un salon Discord
-#   - { kind: telegram, token: "${TELEGRAM_TOKEN}", chat: "123456789", min: critical }
+#   - { kind: telegram, token: "${TELEGRAM_TOKEN}", chat: "123456789", min: critical, assistant: true }
+#                              # assistant: true : on y parle aussi à l'assistant (bot en privé, ce chat seul)
 #   - { kind: ntfy, url: https://ntfy.sh/mon-sujet, token: "${NTFY_TOKEN}" }   # token facultatif
 #   - { kind: gotify, url: https://gotify.example.org, token: "${GOTIFY_TOKEN}" }
 #   - { kind: webhook, url: "${N8N_WEBHOOK}", name: n8n }              # un POST JSON, pour n8n, Home Assistant…
@@ -317,12 +320,16 @@ providers:
 #                              # X-authentik-username (Authentik). Cru seulement d'un proxy de zones.proxies,
 #                              # qu'il faut alors déclarer (l'adresse de Caddy).
 
-# L'assistant IA, par MCP : l'agent qu'on utilise déjà (Claude Code, Claude Desktop…) lit Preemdesk en lecture
-# seule, du réseau local. Fermé tant qu'aucun jeton n'existe : Réglages › ADMIN le crée et donne la commande à
-# coller. level : facts (défaut ; état, mesures, captures sans journaux), logs (journaux des conteneurs en plus,
-# masqués), all (les vrais noms du réseau, pour un modèle chez soi). Adresses et domaines en pseudonymes sauf en
-# all ; les secrets de .env ne partent jamais.
+# L'assistant IA, en lecture seule. Son modèle : la première source llm (Réglages › API, Modèle IA, format
+# OpenAI). Il répond dans la page (bouton IA de l'en-tête), du réseau local avec le mot de passe admin, et par
+# Telegram si une destination de notify a assistant: true. level : facts (défaut ; état, mesures, captures sans
+# journaux), logs (journaux des conteneurs en plus, masqués), all (les vrais noms du réseau, pour un modèle chez
+# soi). Adresses et domaines en pseudonymes sauf en all ; les secrets de .env ne partent jamais. budget : jetons
+# par jour (200000 par défaut). mcp : le même accès pour un agent qui tourne chez soi (Claude Code, Gemini CLI…),
+# fermé tant qu'aucun jeton n'existe (Réglages › ADMIN), à son propre niveau.
 # assistant:
+#   level: facts
+#   budget: 200000
 #   mcp:
 #     level: facts
 

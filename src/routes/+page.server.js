@@ -1,6 +1,6 @@
 import { kioskOptions } from '#lib/kiosk.js';
 import { CONFIG } from '#lib/config/defaults.js';
-import { canEditConfig, getConfig } from '#lib/config/load.server.js';
+import { canEditConfig, getConfig, isReadOnly } from '#lib/config/load.server.js';
 import { cardLink, providerInstances } from '#lib/config/instances.js';
 import { frameOrigins, refusedOrigins } from '#lib/frame.js';
 import { untrustedOrigins } from '#lib/frame.server.js';
@@ -53,6 +53,8 @@ export async function load({ url, locals }) {
 	return {
 		// D'où vient la visite : de l'extérieur, la page n'est qu'un affichage (src/lib/zones.js).
 		zone,
+		// Le bouton de l'assistant : un modèle déclaré, une visite locale ; le mot de passe admin ouvre le chat.
+		assistant: zone === 'lan' && !isReadOnly() && instances.some((one) => one.kind === 'llm'),
 		title: config.title,
 		brand: config.logo ?? null,
 		appearance,

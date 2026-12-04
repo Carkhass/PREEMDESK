@@ -1,4 +1,5 @@
 <script>
+	import { askAssistant, assistantPanel } from '#lib/assistant/panel.svelte.js';
 	import { onMount, tick, untrack } from 'svelte';
 	import {
 		AFTER_MS,
@@ -287,6 +288,19 @@
 					title="Le texte que COPIER met dans le presse-papiers"
 					onclick={() => (raw = !raw)}>{raw ? 'REVENIR' : 'VOIR LE TEXTE'}</button
 				>
+				{#if assistantPanel.available}
+					<button
+						type="button"
+						class="cw-card-action"
+						title="Ouvre l’assistant sur cette panne : il lit la capture et répond"
+						onclick={() => {
+							askAssistant(
+								`Explique la panne de la capture ${id} (« ${box?.title} ») : ce qui s'est passé, la cause probable, et quoi vérifier.`
+							);
+							dialog?.close();
+						}}>EN PARLER</button
+					>
+				{/if}
 				<button type="button" class="cw-card-action" data-active onclick={copy}
 					>{copied || 'COPIER LE DIAGNOSTIC'}</button
 				>

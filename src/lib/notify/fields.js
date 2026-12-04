@@ -61,6 +61,12 @@ export const NOTIFY_FORMS = {
 				required: true,
 				placeholder: '123456789',
 				help: 'Le tien, ou celui d’un groupe où le bot est invité.'
+			},
+			{
+				key: 'assistant',
+				label: 'Parler aussi à l’assistant',
+				kind: 'bool',
+				help: 'Écris au bot en privé, depuis ce chat seulement : l’assistant IA répond, en lecture seule, à son niveau. /new recommence.'
 			}
 		]
 	},

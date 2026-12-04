@@ -17,6 +17,12 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   journaux, boîte noire, changements, notes de version des images lues sur GitHub…), chacune à son niveau (FAITS,
   JOURNAUX, TOUT), masquées avant de sortir (secrets de `.env`, pseudonymes pour les adresses et les domaines).
   Aperçu sur `/api/assistant`, du réseau local avec la session admin. Le chat viendra dessus.
+- Une carte qui plante n'emporte plus la page (« 500 Internal Error ») : elle seule le dit, avec RÉESSAYER, et
+  l'erreur part au journal du conteneur. La Météo plantait ainsi quand elle s'affichait avant ses données, juste après
+  un redémarrage.
+- Assistant IA dans Preemdesk : un modèle au format OpenAI (OpenRouter, Gemini, Ollama…) ajouté comme une source,
+  un chat ouvert de l'en-tête ou par EN PARLER dans la boîte noire, et la même conversation par le bot Telegram des
+  notifications. Lecture seule, à son niveau (`assistant.level`), plafond de jetons par jour (`assistant.budget`).
 - Serveur MCP sur `/mcp` : son agent IA (Claude Code, Gemini CLI, tout agent MCP en HTTP qui tourne chez soi) lit Preemdesk par ces lectures, en lecture seule,
   avec un jeton dédié créé dans Réglages › ADMIN, au niveau de `assistant.mcp.level` ; réseau local seulement.
 - Boîte noire : un conteneur jamais arrêté n'a plus une heure d'arrêt en l'an 1.

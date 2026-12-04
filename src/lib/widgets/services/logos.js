@@ -300,6 +300,11 @@ export const LOGOS = {
 		'm M15.4 2.6H18L19.6 4.2V9.8L21.8 12L19.6 14.2V19.8L18 21.4H15.4',
 		't M10.8 10.8H13.2V13.2H10.8Z'
 	],
+	// Le modèle de l'assistant : une bulle, une étincelle.
+	llm: [
+		'a M3 4H21V16H11L6 20.5V16H3Z',
+		't M12 6.2L13.1 8.9L15.8 10L13.1 11.1L12 13.8L10.9 11.1L8.2 10L10.9 8.9Z'
+	],
 	ical: [
 		'a M2 4.4H22V22H2Z',
 		'l M7.2 1.4V6.4M16.8 1.4V6.4',

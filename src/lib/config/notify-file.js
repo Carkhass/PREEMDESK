@@ -58,6 +58,7 @@ export function describeNotify(text, fileEnv, processEnv) {
 					locked: Boolean(env && !isBlank(processEnv[env]))
 				};
 			} else if (field.key === 'critical') values.critical = stored.min === 'critical';
+			else if (field.kind === 'bool') values[field.key] = stored[field.key] === true;
 			else values[field.key] = value === undefined ? '' : String(value);
 		}
 		return {
@@ -162,6 +163,11 @@ export function planNotifyEdit(text, index, kind, typed, fileEnv, processEnv) {
 		if (field.key === 'critical') {
 			if (value === true) doc.setIn([...path, 'min'], 'critical');
 			else doc.deleteIn([...path, 'min']);
+			continue;
+		}
+		if (field.kind === 'bool') {
+			if (value === true) doc.setIn([...path, field.key], true);
+			else doc.deleteIn([...path, field.key]);
 			continue;
 		}
 		const textValue = typeof value === 'string' ? value.trim() : String(value ?? '').trim();

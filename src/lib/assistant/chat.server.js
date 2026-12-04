@@ -1,0 +1,196 @@
+import { randomUUID } from 'node:crypto';
+import { providerInstances } from '#lib/config/instances.js';
+import { getConfig, isReadOnly } from '#lib/config/load.server.js';
+import { request } from '#lib/providers/http.server.js';
+import {
+	DEFAULT_BUDGET,
+	MAX_ANSWER_TOKENS,
+	MAX_TOOL_CHARS,
+	MAX_TURNS,
+	nextStep,
+	systemPrompt,
+	toolsFor,
+	trimMessages
+} from './chat.js';
+import { levelOf } from './reads.js';
+import { ReadError, catalog, maskFor, runRead } from './reads.server.js';
+
+/**
+ * L'assistant de Preemdesk : il appelle lui-même le modèle de la première source `llm`, lui prête les lectures
+ * du socle à son niveau (`assistant.level`), et tient chaque conversation en mémoire, avec son masque, jusqu'à
+ * deux heures sans message. Rien ne s'exécute : le modèle ne fait que lire.
+ */
+
+const IDLE_MS = 2 * 3_600_000;
+const MAX_CONVERSATIONS = 30;
+const MODEL_TIMEOUT_MS = 60_000;
+
+/** Une raison de ne pas répondre, dite telle quelle à l'utilisateur. */
+export class AssistantError extends Error {}
+
+/**
+ * @typedef {{ level: string, mask: ReturnType<typeof maskFor>, messages: any[], last: number }} Conversation
+ */
+const holder = /** @type {any} */ (globalThis);
+/** @returns {Map<string, Conversation>} */
+const conversations = () => (holder.__preemdeskChats ??= new Map());
+/** shortcut: le compteur du jour vit en mémoire et repart de zéro au redémarrage ; à écrire dans /data s'il doit tenir. */
+const usage = () => (holder.__preemdeskLlmUsage ??= { day: '', tokens: 0 });
+
+/** @param {number} now */
+const dayOf = (now) => new Date(now).toISOString().slice(0, 10);
+
+/**
+ * Ce que l'assistant peut faire maintenant : son modèle, son niveau, son plafond, ou pourquoi il se tait.
+ * @param {number} [now]
+ * @returns {{ ready: boolean, message: string, level: string, budget: number, used: number, name?: string, source?: any }}
+ */
+export function assistantState(now = Date.now()) {
+	const { config } = getConfig();
+	const source = providerInstances(config.providers).find((one) => one.kind === 'llm');
+	const budget = Number(config.assistant?.budget ?? DEFAULT_BUDGET);
+	const used = usage().day === dayOf(now) ? usage().tokens : 0;
+	const base = { level: levelOf(config.assistant?.level), budget, used };
+	if (isReadOnly())
+		return {
+			...base,
+			ready: false,
+			message: 'Lecture seule (PREEMDESK_READONLY) : l’assistant est coupé.'
+		};
+	if (!source)
+		return {
+			...base,
+			ready: false,
+			message: 'Aucun modèle : ajoute-en un dans Réglages › API (Modèle IA).'
+		};
+	return { ...base, ready: true, message: '', name: source.name, source: source.config };
+}
+
+/**
+ * Un appel au modèle.
+ * @param {any} source
+ * @param {any[]} messages
+ * @param {object[]} tools
+ * @param {boolean} last Le dernier tour : plus d'outils, une réponse.
+ * @param {ReturnType<typeof maskFor>} mask
+ */
+async function callModel(source, messages, tools, last, mask) {
+	let response;
+	try {
+		response = await request(`${String(source.url).replace(/\/+$/, '')}/chat/completions`, {
+			method: 'POST',
+			headers: {
+				'Content-Type': 'application/json',
+				...(source.key ? { Authorization: `Bearer ${source.key}` } : {})
+			},
+			body: JSON.stringify({
+				model: source.model,
+				messages,
+				tools,
+				...(last ? { tool_choice: 'none' } : {}),
+				max_tokens: MAX_ANSWER_TOKENS
+			}),
+			timeoutMs: MODEL_TIMEOUT_MS
+		});
+	} catch (error) {
+		throw new AssistantError(
+			`Modèle injoignable : ${mask.text(error instanceof Error ? error.message : String(error))}`
+		);
+	}
+	let data = null;
+	try {
+		data = JSON.parse(response.body);
+	} catch {
+		// Une page d'erreur d'un proxy, pas du JSON.
+	}
+	if (response.status !== 200 || !data?.choices?.[0]?.message) {
+		const detail =
+			typeof data?.error?.message === 'string' ? ` : ${data.error.message.slice(0, 200)}` : '';
+		throw new AssistantError(mask.text(`Le modèle répond ${response.status}${detail}`));
+	}
+	return data;
+}
+
+/**
+ * Une question, et la réponse du modèle une fois ses lectures faites.
+ * @param {string | null} id La conversation, ou `null` pour en ouvrir une.
+ * @param {string} text
+ * @param {number} [now]
+ * @returns {Promise<{ id: string, reply: string, used: number, budget: number }>}
+ */
+export async function converse(id, text, now = Date.now()) {
+	const state = assistantState(now);
+	if (!state.ready) throw new AssistantError(state.message);
+	const count = usage();
+	if (count.day !== dayOf(now)) Object.assign(count, { day: dayOf(now), tokens: 0 });
+
+	for (const [key, old] of conversations())
+		if (old.last < now - IDLE_MS) conversations().delete(key);
+	let key = id ?? '';
+	let conversation = conversations().get(key);
+	// Le niveau a changé : la conversation repart, avec un masque à ce niveau.
+	if (!conversation || conversation.level !== state.level) {
+		key = id ?? randomUUID();
+		conversation = {
+			level: state.level,
+			mask: maskFor(state.level),
+			messages: [{ role: 'system', content: systemPrompt(new Date(now)) }],
+			last: now
+		};
+		conversations().set(key, conversation);
+		for (const old of [...conversations().keys()].slice(
+			0,
+			Math.max(0, conversations().size - MAX_CONVERSATIONS)
+		))
+			conversations().delete(old);
+	}
+	conversation.last = now;
+	const { mask, level } = conversation;
+	conversation.messages.push({ role: 'user', content: mask.text(text) });
+	conversation.messages = trimMessages(conversation.messages);
+	const tools = toolsFor(catalog(level));
+
+	for (let turn = 0; turn < MAX_TURNS; turn++) {
+		if (count.tokens >= state.budget)
+			throw new AssistantError(
+				`Plafond du jour atteint (${state.budget.toLocaleString('fr-FR')} jetons) : l’assistant reprend demain, ou monte assistant.budget.`
+			);
+		const last = turn === MAX_TURNS - 1;
+		const data = await callModel(state.source, conversation.messages, tools, last, mask);
+		const spent = Number(data.usage?.total_tokens);
+		count.tokens += Number.isFinite(spent)
+			? spent
+			: Math.ceil(JSON.stringify(conversation.messages).length / 4);
+		const message = data.choices[0].message;
+		const step = nextStep(message);
+		if (!step.calls.length || last) {
+			const reply =
+				step.text || 'Je n’ai pas trouvé de réponse : reformule ou précise la question.';
+			conversation.messages.push({ role: 'assistant', content: reply });
+			return { id: key, reply: mask.restore(reply), used: count.tokens, budget: state.budget };
+		}
+		conversation.messages.push({
+			role: 'assistant',
+			content: message.content ?? null,
+			tool_calls: message.tool_calls
+		});
+		for (const call of step.calls) {
+			let content;
+			try {
+				content = JSON.stringify(await runRead(call.name, call.args, level, mask));
+			} catch (error) {
+				const why = error instanceof Error ? error.message : String(error);
+				content = `Erreur : ${error instanceof ReadError ? why : mask.text(why)}`;
+			}
+			conversation.messages.push({
+				role: 'tool',
+				tool_call_id: call.id,
+				content: content.slice(0, MAX_TOOL_CHARS)
+			});
+		}
+	}
+	throw new AssistantError('Trop d’allers-retours : reformule la question.');
+}
+
+/** Oublie une conversation. @param {string} id */
+export const forget = (id) => conversations().delete(id);

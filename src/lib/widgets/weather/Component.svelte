@@ -47,7 +47,9 @@
 	/** La température monte à droite de l'étiquette si elle a la place, sans la toucher. */
 	let beside = $state(false);
 	$effect(() => {
-		const tag = box?.closest('.cw-panel')?.querySelector('.cw-tag');
+		// Sans données (chargement, source tombée), le cadre n'affiche pas ce bloc : rien à mesurer.
+		if (!box) return;
+		const tag = box.closest('.cw-panel')?.querySelector('.cw-tag');
 		const measureBeside = () => {
 			const main = box?.querySelector('.main');
 			// Monter ne change pas la position en largeur : on compare le bord de l'étiquette à celui de la température.
@@ -58,7 +60,7 @@
 		};
 		const sides = new ResizeObserver(measureBeside);
 		if (tag) sides.observe(tag);
-		sides.observe(/** @type {HTMLElement} */ (box));
+		sides.observe(box);
 		return () => sides.disconnect();
 	});
 

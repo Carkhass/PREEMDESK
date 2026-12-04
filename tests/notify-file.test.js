@@ -105,3 +105,26 @@ test('notifications : retirer la dernière retire la section', () => {
 	assert.equal(parse(text).notify, undefined);
 	assert.ok(text.startsWith('title: LAB # le nom'));
 });
+
+test('notifications : la case « parler à l’assistant » de Telegram s’écrit et se relit', () => {
+	const plan = planNotifyEdit(
+		'title: LAB\n',
+		null,
+		'telegram',
+		{ token: '123:abc', chat: '42', assistant: true },
+		{},
+		{}
+	);
+	assert.deepEqual(plan.errors, []);
+	assert.equal(parse(plan.text).notify[0].assistant, true);
+	assert.equal(describeNotify(plan.text, plan.env, {})[0].values.assistant, true);
+	const off = planNotifyEdit(
+		plan.text,
+		0,
+		'telegram',
+		{ chat: '42', assistant: false },
+		plan.env,
+		{}
+	);
+	assert.equal(parse(off.text).notify[0].assistant, undefined);
+});

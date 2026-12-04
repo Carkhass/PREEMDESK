@@ -1,4 +1,5 @@
 <script>
+	import { assistantPanel } from '#lib/assistant/panel.svelte.js';
 	import WeatherIcon from '#lib/widgets/weather/WeatherIcon.svelte';
 	import BrandBadge from './BrandBadge.svelte';
 	import { onMount } from 'svelte';
@@ -833,6 +834,26 @@
 						aria-hidden="true"
 					>
 						<path d="M4 4h7v9H4zM14 4h6v5h-6zM14 12h6v8h-6zM4 16h7v4H4z" />
+					</svg>
+				</button>
+			{/if}
+			{#if assistantPanel.available}
+				<button
+					type="button"
+					class="gear cw-chain-item"
+					aria-label="Assistant IA"
+					aria-pressed={assistantPanel.open}
+					onclick={() => (assistantPanel.open = !assistantPanel.open)}
+				>
+					<svg
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.8"
+						aria-hidden="true"
+					>
+						<path d="M4 5h16v11H10l-6 4z" />
+						<path d="M8 9h8M8 12h5" />
 					</svg>
 				</button>
 			{/if}

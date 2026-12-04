@@ -152,6 +152,8 @@ const NotifyDestination = v.variant('kind', [
 		kind: v.literal('telegram'),
 		token: v.pipe(v.string(), v.regex(/^\d+:[\w-]+$/, 'un jeton de bot : 123456:ABC…')),
 		chat: v.union([v.pipe(v.string(), v.nonEmpty()), v.number()]),
+		// On y parle aussi à l'assistant, en privé avec le bot (src/lib/assistant/telegram.server.js).
+		assistant: v.optional(v.boolean()),
 		...NotifyCommon
 	})
 ]);
@@ -533,9 +535,12 @@ export const ConfigSchema = v.object({
 			outside: v.optional(v.array(v.picklist(OUTSIDE_EXTRAS)))
 		})
 	),
-	// L'assistant IA (src/lib/assistant) : ce que le MCP envoie à l'agent. Le jeton, lui, vit dans .env.
+	// L'assistant IA (src/lib/assistant) : ce que son modèle (source `llm`) et le MCP reçoivent, et le plafond du
+	// jour. Le jeton du MCP et la clé du modèle vivent dans .env.
 	assistant: v.optional(
 		v.object({
+			level: v.optional(v.picklist(LEVELS)),
+			budget: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1000))),
 			mcp: v.optional(v.object({ level: v.optional(v.picklist(LEVELS)) }))
 		})
 	),
