@@ -256,7 +256,8 @@ l'accent.
   courbes en `--sec`, `--d3`, `--acc`, `--d4`, levées quand un relevé manque. Elles prennent la hauteur que laisse le
   journal. Un secret masqué est une puce grise « MASQUÉ ».
 - Son bouton : une icône dans la carte Alertes (avec son nom au-delà de 34 rem), BOÎTE NOIRE en toutes lettres ailleurs ;
-  aucun bouton sans capture.
+  dans HISTORIQUE, cadre orange (`--color-warn`) et bande de chantier à gauche, pour ressortir parmi les lignes ; aucun
+  bouton sans capture.
 
 ## Formes et icônes
 

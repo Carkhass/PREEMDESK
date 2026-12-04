@@ -122,7 +122,7 @@ docs/
 | `plex-now` (s'adapte au nombre de flux simultanés ; « LECTURE » quand plusieurs lecteurs) | Tautulli `get_activity`, Jellyfin `/Sessions` et journal d'activité ; Emby par le même lecteur (`X-Emby-Token`) ; sans Tautulli, Plex directement (`/status/sessions`, `plex.js`) ; la musique de Navidrome (`getNowPlaying` de Subsonic, jeton salé) et les livres audio d'Audiobookshelf (`/api/users/online`, clé d'un administrateur ; une session immobile depuis 1 min passe en pause, depuis 10 min quitte la carte, `updatedAt`), sans affiche (`listening.server.js`) |
 | `cameras` (cadence par carte dans son menu « 10 S ▾ » : LIVE, 1 s à 5 min, `options.every`) | Frigate `/api/<cam>/latest.jpg`, événements ; direct : go2rtc en MSE (`/live/mse/api/ws` de Frigate, sous-flux `<cam>_sub` en vignette, principal en lightbox), relayé par le WebSocket `/api/cameras/<id>/mse` (`camera-socket.server.js`, mêmes gardes que les images) ; sans go2rtc, MJPEG `/api/<cam>` relayé par `/api/cameras/<id>/live` |
 | `terminal` (journal qui défile ; déverrouillé, le shell de Preemdesk) | flux d'événements agrégés (SSE) ; pseudo-terminal par WebSocket |
-| `alerts` (sourdine : une alerte par sa cloche, toutes par SOURDINE ▾, 30 min à demain 8 h ; listée en gris, ni bandeau ni notification ; dessous, la dispo des 24 dernières heures et les derniers événements, HISTORIQUE ouvre le détail : une barre par 1/96 de la durée, échelle de temps, au survol la tranche sur toutes les lignes, son heure et son état, `options.history`) | règles (ex. torrents bloqués > N jours, service down, disque > X %) ; sourdines dans `mute.json`, à côté de la config (`/api/alerts/mute`, appliquées à la lecture par `fetchWidget`) ; maintenances (`maintenance:`, `maintainAlerts`) ; dispo et journal relevés par Preemdesk (`src/lib/history/uptime*.js`, `/api/history`) |
+| `alerts` (sourdine : une alerte par sa cloche, toutes par SOURDINE ▾, 30 min à demain 8 h ; listée en gris, ni bandeau ni notification ; dessous, la dispo des 24 dernières heures et les derniers événements ; haute (onglet de POULS), huit événements puis la dispo de chaque service, le moins disponible en tête ; HISTORIQUE ouvre le détail : une barre par 1/96 de la durée, échelle de temps, au survol la tranche sur toutes les lignes, son heure et son état, `options.history`) | règles (ex. torrents bloqués > N jours, service down, disque > X %) ; sourdines dans `mute.json`, à côté de la config (`/api/alerts/mute`, appliquées à la lecture par `fetchWidget`) ; maintenances (`maintenance:`, `maintainAlerts`) ; dispo et journal relevés par Preemdesk (`src/lib/history/uptime*.js`, `/api/history`) |
 | `network` (ICE : tunnel, cert, DNS, pare-feu, VPN) | Cloudflare API ; filtres DNS additionnés : AdGuard `/control/stats`, Pi-hole 6 `/api/stats/summary`, Technitium `/api/dashboard/stats/get` (`technitium.js`) |
 | `calendar`, titré À VENIR (sorties et événements, par date) | Sonarr/Radarr/Lidarr `calendar` ; agendas iCal (`kind: ical`, adresse dans `.env`, plusieurs sous leur nom, 60 jours, répétitions simples, l'heure à côté du nom de l'agenda, `ical.js`) |
 | `releases` (sorties sur 14 jours : films, séries, animés ; ou vue MOIS, du mois dernier aux deux suivants, un clic sur un jour liste ses sorties) | Sonarr/Radarr `calendar` |
@@ -518,7 +518,7 @@ format Anthropic en second adaptateur), clé dans `.env`, mêmes gardes que les 
   - Place : 4 Ko par capture (journaux médians 1,5 Ko en gzip, 2,6 au plus, faits 2,3), 4 à 8 sur le disque ; le journal de
     dev, bavard, en donnerait ~1 850 par an, soit 7 à 15 Mo. Un an, 20 Mo au plus : les plus vieux détails partent d'abord,
     leur ligne reste.
-  - Accès : BOÎTE NOIRE sur une alerte en cours (carte Alertes), sur chaque ligne de HISTORIQUE qui a sa capture, et dans le
+  - Accès : BOÎTE NOIRE sur une alerte en cours (carte Alertes, onglet ALERTES de POULS), sur chaque ligne de HISTORIQUE qui a sa capture, et dans le
     tiroir d'incident. Fenêtre : chaîne, courbes avant la chute, journaux, changements, signature reconnue, retours de la
     même panne, COPIER LE DIAGNOSTIC. Faits visibles du réseau local, journaux derrière le mot de passe admin ;
     tout fermé de l'extérieur.
@@ -659,7 +659,8 @@ format Anthropic en second adaptateur), clé dans `.env`, mêmes gardes que les 
   « LXC · DOCKER », « PVE »), sinon la rubrique (« RÉSEAU & ACCÈS », « MAISON & MÉDIAS »). Le dock ne défile pas : il
   s'élargit (28, 33, 40 %), puis ses bandeaux passent sur deux colonnes, puis perdent leur cause (`STEPS`). Le
   résumé de Services compte désormais les tuiles et les points des gestionnaires, comme la carte. Faits ensuite :
-  Compteurs hors de la vue (`family: 'none'`, un onglet sans intérêt) ; la roue crantée de la page, au bout de la barre, coche
+  Compteurs hors de la vue (`family: 'none'`, un onglet sans intérêt) ; Alertes en onglet (`family: 'view'` : sourdine,
+  HISTORIQUE et boîte noire, qu'aucune alerte simple n'ouvrait sur ce desk) ; la roue crantée de la page, au bout de la barre, coche
   les vues à montrer (`labels.hide`, écrit aussitôt, gardé pour la visite en lecture seule) ; la veille de la scène
   vide est retirée : elle remplaçait l'accueil par un écran presque vide (contre le marquage d'un OLED, `shift=1` du
   mode kiosque). La première boîte du dock et la barre d'onglets (ou le tiroir) partent à la même hauteur : le plus haut des
@@ -674,7 +675,7 @@ format Anthropic en second adaptateur), clé dans `.env`, mêmes gardes que les 
   plaque à la place de la ligne d'état, dont elle garde les mots, avec un pouls permanent et trois signes, chacun
   une vraie mesure (`src/lib/widgets/biomonitor.js`, pur et testé : rythme du CPU le plus chargé, sondes saines,
   température la plus haute ; sans mesure, le signe se tait). Dépliée : un tracé par source de carte Hyperviseur, six au
-  plus, les plus mal en point d'abord ; ce qui tombe sans être une machine y a son tracé plat, et l'hôte qui le porte
+  plus, les plus mal en point d'abord, puis dans l'ordre des machines (deux rythmes qui se croisent ne les permutent pas) ; ce qui tombe sans être une machine y a son tracé plat, et l'hôte qui le porte
   bat irrégulier. Le tiroir d'incident s'y loge (`bioOpen`) : ouvert seul, replié par ▴ ; RÉDUIRE et ROUVRIR ne sont
   plus. Au retour, 3 s ouvert et un sursaut. Tous les tracés dans un seul canvas (`Biotrace.svelte`, `frameLoop`, 30
   images par seconde, figé en mode léger) : environ 1 % d'un cœur replié, 5 % déplié sur un incident (Edge sans

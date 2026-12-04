@@ -201,8 +201,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Boîte noire.** À chaque alerte simple ou critique qui naît, Preemdesk fige ce qu'il sait, page fermée aussi : la
   chaîne (hôte, invité, conteneur, services), l'heure de mesures d'avant, l'état du conteneur (code de sortie, manque de
   mémoire, redémarrages, image), la fin des journaux de la racine et de ses voisins, les images et sections de config
-  changées dans les 7 jours ; puis la suite au rétablissement. BOÎTE NOIRE l'ouvre : sur une alerte de la carte Alertes,
-  sur une ligne de HISTORIQUE, dans le tiroir d'incident. Glisser sur les tracés fait suivre le journal, survoler une
+  changées dans les 7 jours ; puis la suite au rétablissement. BOÎTE NOIRE l'ouvre : sur une alerte de la carte Alertes
+  (aussi en onglet de POULS), sur une ligne de HISTORIQUE, dans le tiroir d'incident. Glisser sur les tracés fait suivre le journal, survoler une
   ligne déplace le curseur. Une vingtaine de pannes courantes se reconnaissent sans IA (disque plein, port pris,
   identifiants refusés, DNS, certificat…), avec quoi vérifier ; la même panne dit ses retours, et l'heure à laquelle
   elle revient quand elle en a une. COPIER LE DIAGNOSTIC met le tout en texte dans le presse-papiers, prêt à coller

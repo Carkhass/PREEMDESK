@@ -54,8 +54,18 @@ export function leadsOf(machines, fallen = [], carriers = []) {
 				among(machine, carrying)
 			)
 		)
-	].sort((a, b) => RANK[a.state] - RANK[b.state] || (b.bpm ?? 0) - (a.bpm ?? 0));
-	return { leads: all.slice(0, MAX_LEADS), more: Math.max(0, all.length - MAX_LEADS) };
+	];
+	/** @param {Lead} a @param {Lead} b */
+	const worse = (a, b) => RANK[a.state] - RANK[b.state];
+	// Les retenus : les plus mal en point, puis les plus chargés. Affichés dans l'ordre des machines : deux
+	// rythmes qui se croisent ne les font pas permuter (le tracé repartirait de zéro).
+	const kept = new Set(
+		[...all].sort((a, b) => worse(a, b) || (b.bpm ?? 0) - (a.bpm ?? 0)).slice(0, MAX_LEADS)
+	);
+	return {
+		leads: all.filter((lead) => kept.has(lead)).sort(worse),
+		more: Math.max(0, all.length - MAX_LEADS)
+	};
 }
 
 /**

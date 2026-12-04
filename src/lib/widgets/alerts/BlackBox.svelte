@@ -609,7 +609,7 @@
 <style>
 	.blackbox {
 		position: fixed;
-		inset: 4vh 4vw;
+		inset: 3vh 4vw;
 		width: auto;
 		max-width: 100rem;
 		height: auto;
@@ -799,7 +799,7 @@
 		flex-grow: 1;
 	}
 	.lane.curve {
-		flex: 1 1 4rem;
+		flex: 1 1 3rem;
 		max-height: 11rem;
 	}
 	.lane,
@@ -871,7 +871,7 @@
 		display: block;
 		width: 100%;
 		height: 100%;
-		min-height: 3.6rem;
+		min-height: 2.8rem;
 		overflow: visible;
 		border-bottom: 1px solid #2a2a2a;
 		background: linear-gradient(rgb(255 255 255 / 0.06) 1px, transparent 1px) 0 0 / 100% 50%;
@@ -1058,6 +1058,12 @@
 		grid-template-columns: 10.5rem minmax(0, 1fr);
 		gap: 0.6rem;
 	}
+	/* L'état à la capture sur deux colonnes : la fenêtre tient sur un écran sans défiler. */
+	.what .rows {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.3rem 1.4rem;
+	}
 	.rows li > span {
 		color: var(--color-label);
 	}
@@ -1158,6 +1164,9 @@
 		}
 		.rows li {
 			grid-template-columns: 8.4rem minmax(0, 1fr);
+		}
+		.what .rows {
+			grid-template-columns: minmax(0, 1fr);
 		}
 	}
 	@media (max-width: 760px) {

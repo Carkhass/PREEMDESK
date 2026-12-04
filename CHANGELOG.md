@@ -9,6 +9,9 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   conteneurs, et ce qui a changé ; signatures de pannes reconnues sans IA, retours de la même panne, COPIER LE
   DIAGNOSTIC. Depuis la carte Alertes, HISTORIQUE et le tiroir d'incident.
 - Topologie en 4K : les noms gardent leur taille de lecture.
+- POULS : la carte Alertes en onglet, avec sa sourdine, HISTORIQUE et la boîte noire ; haute, elle se remplit de la
+  dispo de chaque service. Le pouls du biomoniteur ne repart plus de zéro quand une valeur change. La fenêtre de la
+  boîte noire tient sur un écran 1080p ou 1440p sans défiler ; dans HISTORIQUE, son bouton a un cadre de chantier.
 - Vue en étiquettes : le tiroir d'incident montre chaque panne à sa racine (l'hôte, l'invité, le conteneur ou celui qui
   lui prête son réseau) et ce qui tombe avec elle, chaque carte touchée à un clic, et une SOURDINE.
 - Une panne, une alerte : les services tombés avec elle se taisent, la carte Alertes et les notifications disent

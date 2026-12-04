@@ -15,11 +15,15 @@ test('biomoniteur : un tracé par machine, le rythme vient du CPU', () => {
 		machine('pi', null, 'loading')
 	]);
 	assert.deepEqual(leads, [
-		{ name: 'PVE', bpm: 110, state: 'ok' },
 		{ name: 'NAS', bpm: 40, state: 'ok' },
+		{ name: 'PVE', bpm: 110, state: 'ok' },
 		{ name: 'PI', bpm: null, state: 'quiet' }
 	]);
 	assert.equal(more, 0);
+	// Deux rythmes qui se croisent ne permutent pas les tracés.
+	const names = (/** @type {number} */ a, /** @type {number} */ b) =>
+		leadsOf([machine('a', a), machine('b', b)]).leads.map((lead) => lead.name);
+	assert.deepEqual(names(10, 60), names(60, 10));
 	assert.deepEqual(pulseOf(leads, 'ok'), { name: '', bpm: 110, state: 'ok' });
 	assert.deepEqual(pulseOf([], 'warn'), { name: '', bpm: null, state: 'warn' });
 	assert.equal(pulseOf(leads, 'down').bpm, null);

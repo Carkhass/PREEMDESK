@@ -50,6 +50,11 @@
 		};
 	});
 	const recentItems = $derived(/** @type {any[]} */ (recent?.items ?? []));
+	const byRate = $derived(
+		[...recentItems].sort(
+			(a, b) => (a.availability ?? 101) - (b.availability ?? 101) || a.name.localeCompare(b.name)
+		)
+	);
 
 	const uid = $props.id();
 	const alerts = $derived(/** @type {any[]} */ (data?.alerts ?? []));
@@ -215,13 +220,30 @@
 					label="Disponibilité de tout ce qui est surveillé, dernières 24 h"
 				/>
 			</div>
-			{#each recent.events.slice(0, 3) as event, i (i)}
-				<p class="event m-0 font-mono text-micro text-label">
+			{#each recent.events.slice(0, 8) as event, i (i)}
+				<p class="event m-0 font-mono text-micro text-label" class:more={i >= 3}>
 					{eventTime(event.t)}
 					<span class:text-green={event.kind === 'resolved'}>{EVENT_WORDS[event.kind]}</span>
 					<span class="text-ink">{event.title}</span>
 				</p>
 			{/each}
+			<!-- Carte haute (l'onglet de POULS) : la dispo de chaque service, le moins disponible en tête. -->
+			<ul
+				class="items m-0 list-none p-0"
+				aria-label="Disponibilité de chaque service, dernières 24 h"
+			>
+				{#each byRate as item (item.id)}
+					<li class="item">
+						<span class="min-w-0 [overflow-wrap:anywhere]">{item.name}</span>
+						<UptimeBars bars={item.bars} label="{item.name}, dernières 24 h" />
+						<span
+							class="font-mono text-micro"
+							class:cw-alert-text={item.availability !== null && item.availability < 99}
+							>{formatRate(item.availability)}</span
+						>
+					</li>
+				{/each}
+			</ul>
 		</section>
 	{/if}
 </Panel>
@@ -329,6 +351,48 @@
 	/* Rien de coupé : un événement trop long passe à la ligne. */
 	.event {
 		overflow-wrap: anywhere;
+	}
+	.event.more,
+	.items {
+		display: none;
+	}
+	/* Haute (l'onglet ALERTES de POULS), la carte comble sa place : plus d'événements, puis chaque service. */
+	@container card (min-height: 28rem) {
+		.recent {
+			flex: 1;
+			min-height: 0;
+			display: flex;
+			flex-direction: column;
+		}
+		.strip {
+			height: 1.4rem;
+			flex: none;
+		}
+		.event.more {
+			display: block;
+		}
+		.items {
+			flex: 1;
+			min-height: 0;
+			display: flex;
+			flex-direction: column;
+			gap: 0.35rem;
+			margin-top: 0.7rem;
+			padding-top: 0.6rem;
+			overflow-y: auto;
+			border-top: 1px solid color-mix(in srgb, var(--color-label) 20%, transparent);
+			scrollbar-width: thin;
+		}
+		.item {
+			display: grid;
+			grid-template-columns: minmax(6rem, 13rem) minmax(0, 1fr) 4.2rem;
+			align-items: center;
+			gap: 0.8rem;
+			font-size: 0.8rem;
+		}
+		.item > :last-child {
+			text-align: right;
+		}
 	}
 	.problem {
 		max-width: 14rem;

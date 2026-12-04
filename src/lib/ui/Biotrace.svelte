@@ -169,16 +169,33 @@
 			}
 		}
 
+		let scale = 0;
 		function resize() {
 			const ratio = Math.min(devicePixelRatio || 1, 2);
-			width = node.clientWidth;
-			height = node.clientHeight;
-			if (!width || !height) return;
+			const w = node.clientWidth;
+			const h = node.clientHeight;
+			if (!w || !h) return;
+			// Seule la largeur bouge (un texte voisin a changé) : le tracé garde ce qu'il a dessiné et continue.
+			let kept = null;
+			if (width && h === height && ratio === scale && !isStill()) {
+				kept = document.createElement('canvas');
+				kept.width = node.width;
+				kept.height = node.height;
+				/** @type {CanvasRenderingContext2D} */ (kept.getContext('2d')).drawImage(node, 0, 0);
+			}
+			width = w;
+			height = h;
+			scale = ratio;
 			node.width = Math.round(width * ratio);
 			node.height = Math.round(height * ratio);
 			context.setTransform(ratio, 0, 0, ratio, 0, 0);
 			context.lineJoin = 'round';
-			fill();
+			if (!kept) return fill();
+			context.drawImage(kept, 0, 0, kept.width / ratio, kept.height / ratio);
+			if (x > width) {
+				x = 0;
+				for (const trace of traces.values()) trace.previous = null;
+			}
 		}
 
 		/** Ce qui redessine tout : les tracés et leur place ; figé, leur état aussi. @param {boolean} still */
