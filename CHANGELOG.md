@@ -5,6 +5,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Topologie en 4K : les noms gardent leur taille de lecture.
 - Vue en étiquettes : le tiroir d'incident montre chaque panne à sa racine (l'hôte, l'invité, le conteneur ou celui qui
   lui prête son réseau) et ce qui tombe avec elle, chaque carte touchée à un clic, et une SOURDINE.
 - Une panne, une alerte : les services tombés avec elle se taisent, la carte Alertes et les notifications disent

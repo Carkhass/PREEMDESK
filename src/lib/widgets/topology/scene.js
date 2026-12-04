@@ -211,9 +211,10 @@ export function sceneLinks(placed, links) {
  * Évite que deux étiquettes se chevauchent : la plus importante garde sa place, l'autre monte d'un
  * cran, et disparaît s'il n'y a plus de place. Le nom reste lisible dans la liste et sur la fiche.
  * @param {{ id: string, x: number, y: number, width: number, priority: number }[]} labels
+ * @param {number} [line] Hauteur d'une étiquette, à l'échelle du texte.
  * @returns {Map<string, number | null>} Hauteur retenue de chaque étiquette, `null` si masquée.
  */
-export function placeLabels(labels) {
+export function placeLabels(labels, line = LABEL_LINE) {
 	/** @type {{ x: number, y: number, width: number }[]} */
 	const taken = [];
 	/** @type {Map<string, number | null>} */
@@ -225,10 +226,10 @@ export function placeLabels(labels) {
 		for (let tries = 0; tries < LABEL_TRIES && !free; tries += 1) {
 			free = !taken.some(
 				(other) =>
-					Math.abs(other.y - y) < LABEL_LINE &&
+					Math.abs(other.y - y) < line &&
 					Math.abs(other.x - label.x) < (other.width + label.width) / 2
 			);
-			if (!free) y -= LABEL_LINE;
+			if (!free) y -= line;
 		}
 		if (free) {
 			taken.push({ x: label.x, y, width: label.width });
@@ -280,6 +281,8 @@ export function createScene(svg, { onhover, onpick }) {
 	};
 	const view = { yaw: 0, pitch: 0, targetYaw: 0, targetPitch: 0, frame: 0 };
 	let size = { w: 0, h: 0 };
+	/** L'échelle du texte : 1 jusqu'à 1080p, puis celle de la page (les tailles en pixels d'ici la suivent). */
+	let unit = 1;
 	let fit = { s: 16, ox: 0, oy: 0 };
 	let center = { x: 0, y: 0 };
 	/** @type {PlacedNode[]} */
@@ -629,17 +632,17 @@ export function createScene(svg, { onhover, onpick }) {
 				? toPx(node.x + node.w / 2, node.y + node.d, z1)
 				: toPx(node.x + node.w / 2, node.y + node.d / 2, z1 + 0.5);
 			const priority = node.id === selected ? 4 : node.state === 'down' ? 3 : node.onPlate ? 1 : 2;
-			const width = node.name.length * LABEL_WIDTH_PER_CHAR + 6;
+			const width = (node.name.length * LABEL_WIDTH_PER_CHAR + 6) * unit;
 			labels.push({
 				id: node.id,
 				// Au bord de la scène, le nom rentre ; celui d'un bloc sorti de la vue y reste.
 				x: lx > 0 && lx < size.w ? Math.max(width / 2, Math.min(size.w - width / 2, lx)) : lx,
-				y: node.plate ? ly + 14 : ly,
+				y: node.plate ? ly + 14 * unit : ly,
 				width,
 				priority
 			});
 		}
-		const heights = placeLabels(labels);
+		const heights = placeLabels(labels, LABEL_LINE * unit);
 		for (const label of labels) {
 			const shape = shapes.get(label.id);
 			if (!shape) continue;
@@ -662,11 +665,14 @@ export function createScene(svg, { onhover, onpick }) {
 		// Le socle porte les invités : on le vise sur son nom, jamais en son milieu.
 		const label = node.plate ? shapes.get(node.id)?.label : null;
 		const [x, y] = label?.getAttribute('x')
-			? [Number(label.getAttribute('x')), Number(label.getAttribute('y')) - LABEL_MIDDLE_PX]
+			? [Number(label.getAttribute('x')), Number(label.getAttribute('y')) - LABEL_MIDDLE_PX * unit]
 			: toPx(node.x + node.w / 2, node.y + node.d / 2, node.base + node.h / 2);
-		const r = Math.max(14, Math.min(34, Math.max(node.w, node.d, node.h) * fit.s * 0.6));
+		const r = Math.max(
+			14 * unit,
+			Math.min(34 * unit, Math.max(node.w, node.d, node.h) * fit.s * 0.6)
+		);
 		const alert = node.state === 'down' ? ' alert' : '';
-		const k = r + 8;
+		const k = r + 8 * unit;
 		const leaderY = Math.min(size.h - 10, 40);
 		const leader = make('polyline', `leader${alert}`, groups.aim);
 		leader.setAttribute(
@@ -714,12 +720,13 @@ export function createScene(svg, { onhover, onpick }) {
 	function drawHologram(node) {
 		const label = shapes.get(node.id)?.label;
 		if (!label) return;
-		const px = Math.max(MIN_LOGO_PX, Math.min(MAX_LOGO_PX, LOGO_UNITS * fit.s));
+		const px = Math.max(MIN_LOGO_PX, Math.min(MAX_LOGO_PX * unit, LOGO_UNITS * fit.s));
+		const line = LABEL_LINE * unit;
 		const foot = node.plate
-			? [Number(label.getAttribute('x')), Number(label.getAttribute('y')) - LABEL_LINE]
+			? [Number(label.getAttribute('x')), Number(label.getAttribute('y')) - line]
 			: toPx(node.x + node.w / 2, node.y + node.d / 2, node.base + node.h);
 		const [x, y] = foot;
-		const high = Math.max(2, Number(label.getAttribute('y')) - LABEL_LINE - 4 - px);
+		const high = Math.max(2, Number(label.getAttribute('y')) - line - 4 - px);
 		const hologram = make('g', 'hologram', groups.aim);
 		const dull =
 			node.state === 'down'
@@ -856,6 +863,7 @@ export function createScene(svg, { onhover, onpick }) {
 
 	const observer = new ResizeObserver(() => {
 		size = { w: stage.clientWidth, h: stage.clientHeight };
+		unit = Math.max(1, parseFloat(getComputedStyle(document.documentElement).fontSize) / 16);
 		fitScene();
 		draw();
 	});

@@ -612,6 +612,9 @@ test('topologie : scène placée par zones, étiquettes sans chevauchement', () 
 	assert.equal(heights.get('b'), 100);
 	assert.equal(heights.get('a'), 88);
 	assert.equal(heights.get('c'), 100);
+	// En 4K, une étiquette plus haute monte d'autant.
+	const tall = ['a', 'b'].map((id, i) => ({ id, x: 100, y: 100 + 15 * i, width: 60, priority: i }));
+	assert.deepEqual([placeLabels(tall).get('a'), placeLabels(tall, 22).get('a')], [100, 78]);
 	const crowded = placeLabels(
 		Array.from({ length: 6 }, (_, i) => ({ id: String(i), x: 100, y: 100, width: 60, priority: i }))
 	);

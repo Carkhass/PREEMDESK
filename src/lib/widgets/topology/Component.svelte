@@ -579,7 +579,7 @@
 	}
 	.stage :global(.label) {
 		font-family: var(--font-mono);
-		font-size: 10.5px;
+		font-size: max(10.5px, 0.65625rem);
 		font-weight: 700;
 		fill: var(--color-bright);
 		text-anchor: middle;
