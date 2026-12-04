@@ -436,7 +436,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   `history/incidents/`.
 , se lance à la main dans le shell, et s'affiche en rouge quand elle détruit, exécute un script
   téléchargé ou lit `.env`. `assistant.level` dit ce qui part (comme pour le MCP), `assistant.budget` le plafond du
-  jour en jetons (200 000). Par Telegram : cocher « Parler aussi à l'assistant » sur la destination Telegram des
+  jour en jetons (200 000). « Effort de réflexion », sur la source du modèle : plus haut, des réponses plus sûres mais
+  plus lentes et plus chères ; TESTER dit si le modèle accepte la valeur choisie. Par Telegram : cocher « Parler aussi à l'assistant » sur la destination Telegram des
   notifications, puis écrire au bot en privé, depuis ce chat ; `/new` recommence. Par Discord : un bot à soi (portail
   des développeurs : Bot › Reset Token, cocher Message Content Intent, puis OAuth2 › bot pour l'inviter sur son
   serveur), son jeton et la même case sur la destination Discord ; on écrit dans le salon du webhook, et seul le

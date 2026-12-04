@@ -578,7 +578,8 @@ format Anthropic en second adaptateur), clé dans `.env`, mêmes gardes que les 
   étrangère refusée, `PREEMDESK_READONLY` le coupe ; chaque connexion au journal. Les données de démonstration ne
   partent pas. 4. API : diagnostic, puis chat, journal
   de l'assistant, plafond de dépense. Fait en partie : le modèle est une source (`llm`, `src/lib/sources/llm.js`,
-  format OpenAI, ajoutée par le catalogue, clé dans `.env`, TESTER = un appel avec un outil qui doit être appelé) ;
+  format OpenAI, ajoutée par le catalogue, clé dans `.env`, TESTER = un appel avec un outil qui doit être appelé ;
+  `effort` envoyé en `reasoning_effort` seulement s'il est choisi, champ `select` des fiches) ;
   `converse` (`chat.server.js`) : conversation en mémoire avec son masque (2 h sans message), outils = lectures du
   niveau `assistant.level`, 8 allers-retours au plus (le dernier sans outil), lectures coupées à 24 000 caractères,
   plafond du jour `assistant.budget` (jetons, en mémoire) ; chat dans la page (`AssistantPanel.svelte`, bulle de

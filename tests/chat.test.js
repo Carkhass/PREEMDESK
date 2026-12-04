@@ -65,3 +65,14 @@ test('Discord : seul le propriétaire du serveur, dans le salon du webhook, est 
 	assert.equal(discordHeard({ ...base, guild_id: 'g2' }, 'c1', owners), null);
 	assert.equal(discordHeard({ ...base, content: '' }, 'c1', owners), null);
 });
+
+test('assistant : l’effort de réflexion ne part que s’il est choisi', async () => {
+	const { default: llm } = await import('#lib/sources/llm.js');
+	/** @param {Record<string, string>} values */
+	const body = (values) =>
+		JSON.parse(
+			String(llm.probe?.({ url: 'https://llm.example.org/v1', model: 'm', ...values }).body)
+		);
+	assert.equal(body({}).reasoning_effort, undefined);
+	assert.equal(body({ effort: 'low' }).reasoning_effort, 'low');
+});

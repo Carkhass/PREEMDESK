@@ -23,7 +23,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   un redémarrage.
 - Assistant IA dans Preemdesk : un modèle au format OpenAI (OpenRouter, Gemini, Ollama…) ajouté comme une source,
   un chat ouvert de l'en-tête ou par EN PARLER dans la boîte noire, et la même conversation par le bot Telegram des
-  notifications, ou par un bot Discord dans le salon des notifications (le propriétaire du serveur seul). Lecture seule, à son niveau (`assistant.level`), plafond de jetons par jour (`assistant.budget`).
+  notifications, ou par un bot Discord dans le salon des notifications (le propriétaire du serveur seul). Lecture seule, à son niveau (`assistant.level`), plafond de jetons par jour (`assistant.budget`), effort de
+  réflexion du modèle au choix (`effort` de la source).
 - Serveur MCP sur `/mcp` : son agent IA (Claude Code, Gemini CLI, tout agent MCP en HTTP qui tourne chez soi) lit Preemdesk par ces lectures, en lecture seule,
   avec un jeton dédié créé dans Réglages › ADMIN, au niveau de `assistant.mcp.level` ; réseau local seulement.
 - Boîte noire : un conteneur jamais arrêté n'a plus une heure d'arrêt en l'an 1.

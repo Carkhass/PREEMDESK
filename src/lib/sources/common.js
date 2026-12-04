@@ -3,9 +3,9 @@ import * as v from 'valibot';
 /**
  * Ce que les fiches des sources partagent : les formes de leur config et leurs champs habituels.
  *
- * @typedef {'url' | 'text' | 'secret' | 'bool' | 'list'} FieldKind
+ * @typedef {'url' | 'text' | 'secret' | 'bool' | 'list' | 'select'} FieldKind
  * @typedef {'critical' | 'warning' | 'info'} Severity
- * @typedef {{ key: string, label: string, kind: FieldKind, required?: boolean, env?: string, help?: string, placeholder?: string }} SourceField
+ * @typedef {{ key: string, label: string, kind: FieldKind, required?: boolean, env?: string, help?: string, placeholder?: string, choices?: [string, string][] }} SourceField
  * @typedef {{ url: string, method?: string, headers?: Record<string, string>, body?: string, insecure?: boolean, timeoutMs?: number }} ProbeRequest
  * @typedef {{
  *   id: string,

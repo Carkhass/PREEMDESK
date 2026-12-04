@@ -87,7 +87,8 @@ async function callModel(source, messages, tools, last, mask) {
 				messages,
 				tools,
 				// Pas de max_tokens (voir la source llm) : le plafond est celui du jour, assistant.budget.
-				...(last ? { tool_choice: 'none' } : {})
+				...(last ? { tool_choice: 'none' } : {}),
+				...(source.effort ? { reasoning_effort: source.effort } : {})
 			}),
 			timeoutMs: MODEL_TIMEOUT_MS
 		});

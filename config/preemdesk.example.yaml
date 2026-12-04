@@ -206,7 +206,8 @@ providers:
   # administrateur, car un jeton ne se limite pas à la lecture. Preemdesk ne fait que lire /api/states.
   # homeassistant: { url: http://192.168.1.30:8123, key: "${HOMEASSISTANT_TOKEN}" }
   # Le modèle de l'assistant IA, au format OpenAI (OpenRouter, Gemini, Ollama http://ollama:11434/v1…) :
-  # llm: { url: https://openrouter.ai/api/v1, key: "${LLM_KEY}", model: google/gemini-2.5-flash }
+  # llm: { url: https://openrouter.ai/api/v1, key: "${LLM_KEY}", model: google/gemini-2.5-flash, effort: low }
+  #   effort : sa réflexion (none, minimal, low, medium, high ; absent, celle du modèle), selon ce qu'il accepte
   # Freebox (carte BOX) : le jeton d'une app appairée. APPAIRER, dans les réglages, le demande à la box (✓ sur son
   # écran) et l'écrit dans .env ; puis, dans Freebox OS, retire tous ses droits à l'app : lire n'en demande aucun.
   # freebox: { url: http://mafreebox.freebox.fr, key: "${FREEBOX_TOKEN}" }

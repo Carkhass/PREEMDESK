@@ -81,7 +81,19 @@
 				{field.label}{field.required ? ' *' : ''}
 				{#if secret?.env}<span class="env">.env : {secret.env}</span>{/if}
 			</span>
-			{#if field.kind === 'secret'}
+			{#if field.kind === 'select'}
+				<select
+					class="input font-mono"
+					class:wrong={errors[field.key]}
+					aria-invalid={Boolean(errors[field.key])}
+					bind:value={form[field.key]}
+				>
+					<option value="">{field.placeholder ?? '—'}</option>
+					{#each field.choices ?? [] as [value, label] (value)}
+						<option {value}>{label}</option>
+					{/each}
+				</select>
+			{:else if field.kind === 'secret'}
 				<input
 					class="input font-mono"
 					class:wrong={errors[field.key]}
