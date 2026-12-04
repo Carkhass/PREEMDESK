@@ -305,6 +305,8 @@ providers:
 # Réglages › API ET SERVICES les ajoute et les modifie (secrets dans .env), et envoie un essai à chacune.
 # notify:
 #   - { kind: discord, url: "${DISCORD_WEBHOOK}", remind: 6, quiet: 23-7 }   # webhook d'un salon Discord
+#                              # bot: "${DISCORD_BOT}", assistant: true : on parle à l'assistant dans ce salon
+#                              # (un bot à soi, Message Content coché ; le propriétaire du serveur seul)
 #   - { kind: telegram, token: "${TELEGRAM_TOKEN}", chat: "123456789", min: critical, assistant: true }
 #                              # assistant: true : on y parle aussi à l'assistant (bot en privé, ce chat seul)
 #   - { kind: ntfy, url: https://ntfy.sh/mon-sujet, token: "${NTFY_TOKEN}" }   # token facultatif
@@ -322,7 +324,7 @@ providers:
 
 # L'assistant IA, en lecture seule. Son modèle : la première source llm (Réglages › API, Modèle IA, format
 # OpenAI). Il répond dans la page (bouton IA de l'en-tête), du réseau local avec le mot de passe admin, et par
-# Telegram si une destination de notify a assistant: true. level : facts (défaut ; état, mesures, captures sans
+# Telegram ou Discord si une destination de notify a assistant: true. level : facts (défaut ; état, mesures, captures sans
 # journaux), logs (journaux des conteneurs en plus, masqués), all (les vrais noms du réseau, pour un modèle chez
 # soi). Adresses et domaines en pseudonymes sauf en all ; les secrets de .env ne partent jamais. budget : jetons
 # par jour (200000 par défaut). mcp : le même accès pour un agent qui tourne chez soi (Claude Code, Gemini CLI…),

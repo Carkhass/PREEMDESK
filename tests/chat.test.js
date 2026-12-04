@@ -1,6 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isRisky, nextStep, splitText, toolsFor, trimMessages } from '#lib/assistant/chat.js';
+import {
+	isRisky,
+	nextStep,
+	splitText,
+	toolsFor,
+	trimMessages,
+	discordHeard
+} from '#lib/assistant/chat.js';
 
 test('assistant : les lectures en outils OpenAI, et ce que demande une réponse', () => {
 	const [tool] = toolsFor([{ name: 'status', description: 'État', params: { type: 'object' } }]);
@@ -45,4 +52,16 @@ test('assistant : les commandes à relire, et une réponse coupée pour Telegram
 	const parts = splitText(`${'a'.repeat(30)}\n${'b'.repeat(30)}\n${'c'.repeat(70)}`, 40);
 	assert.ok(parts.every((part) => part.length <= 40));
 	assert.equal(parts.join(''), `${'a'.repeat(30)}${'b'.repeat(30)}${'c'.repeat(70)}`);
+});
+
+test('Discord : seul le propriétaire du serveur, dans le salon du webhook, est entendu', () => {
+	const owners = new Map([['g1', 'u1']]);
+	const base = { channel_id: 'c1', guild_id: 'g1', author: { id: 'u1' }, content: '  ça va ?  ' };
+	assert.equal(discordHeard(base, 'c1', owners), 'ça va ?');
+	assert.equal(discordHeard({ ...base, channel_id: 'c2' }, 'c1', owners), null);
+	assert.equal(discordHeard({ ...base, author: { id: 'u2' } }, 'c1', owners), null);
+	assert.equal(discordHeard({ ...base, webhook_id: 'w1' }, 'c1', owners), null);
+	assert.equal(discordHeard({ ...base, author: { id: 'u1', bot: true } }, 'c1', owners), null);
+	assert.equal(discordHeard({ ...base, guild_id: 'g2' }, 'c1', owners), null);
+	assert.equal(discordHeard({ ...base, content: '' }, 'c1', owners), null);
 });

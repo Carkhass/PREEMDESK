@@ -271,8 +271,10 @@
 					{#each sources as item (item.id)}
 						<button type="button" class="pick" onclick={() => choose(item.id)}>
 							{#if logos}<ServiceLogo id={item.id} />{/if}
-							<span>{item.name}</span>
-							{#if added.has(item.id)}<span class="added font-mono">✓ ajouté</span>{/if}
+							<span
+								>{item.name}{#if added.has(item.id)}<span class="added font-mono">✓ ajouté</span
+									>{/if}</span
+							>
 						</button>
 					{/each}
 				</div>
@@ -428,11 +430,11 @@
 		--logo-size: 1.6rem;
 		font-size: 1.1rem;
 	}
+	/* Sous le nom : à côté, il débordait des cases étroites. */
 	.added {
-		margin-left: auto;
+		display: block;
 		color: var(--color-green);
 		font-size: 0.66rem;
-		white-space: nowrap;
 	}
 	.sheet {
 		display: flex;

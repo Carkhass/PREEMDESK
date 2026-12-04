@@ -1,6 +1,6 @@
 import { getConfig, isReadOnly } from '#lib/config/load.server.js';
 import { splitText } from './chat.js';
-import { AssistantError, converse, forget } from './chat.server.js';
+import { answerFrom } from './chat.server.js';
 
 /**
  * Parler à l'assistant par le bot Telegram des notifications. Preemdesk lit les messages du bot (`getUpdates`,
@@ -42,26 +42,9 @@ async function reply(token, chat, text) {
 /** @param {any} bot @param {any} message */
 async function answer(bot, message) {
 	const chat = message.chat.id;
-	const key = `telegram:${chat}`;
-	const text = String(message.text).trim();
-	if (text === '/start' || text === '/new') {
-		forget(key);
-		return reply(bot.token, chat, 'Nouvelle conversation. Pose ta question sur le homelab.');
-	}
 	await call(bot.token, 'sendChatAction', { chat_id: chat, action: 'typing' }).catch(() => {});
-	try {
-		const result = await converse(key, text);
-		await reply(bot.token, chat, result.reply);
-	} catch (error) {
-		if (!(error instanceof AssistantError)) console.error(`[assistant] Telegram : ${error}`);
-		await reply(
-			bot.token,
-			chat,
-			error instanceof AssistantError
-				? error.message
-				: 'L’assistant a eu un problème : voir le journal du conteneur.'
-		);
-	}
+	const text = String(message.text).trim();
+	await reply(bot.token, chat, await answerFrom(`telegram:${chat}`, text, 'Telegram'));
 }
 
 /**

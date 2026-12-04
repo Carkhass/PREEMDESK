@@ -11,7 +11,7 @@ export default {
 	id: 'llm',
 	name: 'Modèle IA (format OpenAI)',
 	group: 'Outils',
-	help: 'Le modèle de l’assistant : il lit Preemdesk par ses outils, en lecture seule, et répond dans la page ou par Telegram. Ce qui part dépend de assistant.level.',
+	help: 'Le modèle de l’assistant : il lit Preemdesk par ses outils, en lecture seule, et répond dans la page, par Telegram ou par Discord. Ce qui part dépend de assistant.level.',
 	fields: [
 		{
 			key: 'url',
@@ -33,8 +33,8 @@ export default {
 			label: 'Modèle',
 			kind: 'text',
 			required: true,
-			placeholder: 'google/gemini-2.5-flash',
-			help: 'Son nom exact chez le fournisseur ; il doit savoir appeler des outils (TESTER le vérifie).'
+			placeholder: 'gemini-2.5-flash',
+			help: 'Son nom exact chez le fournisseur : google/gemini-2.5-flash chez OpenRouter, gemini-2.5-flash chez Gemini, sans préfixe. Il doit savoir appeler des outils (TESTER le vérifie).'
 		}
 	],
 	schema: v.object({
@@ -48,7 +48,8 @@ export default {
 		'': 'Le modèle de l’assistant, au format de l’API d’OpenAI (/chat/completions) : OpenRouter, OpenAI, Gemini, Mistral, Ollama, vLLM… L’assistant prend la première source de ce genre.',
 		model: 'Le nom du modèle chez le fournisseur ; il doit savoir appeler des outils.'
 	},
-	// Un appel minuscule avec un outil : il prouve l'adresse, la clé, le nom du modèle, et qu'il sait appeler.
+	// Un appel avec un outil : il prouve l'adresse, la clé, le nom du modèle, et qu'il sait appeler. Pas de
+	// max_tokens : un modèle qui réfléchit d'abord y épuisait sa place, et ceux d'OpenAI qui raisonnent le refusent.
 	probe: (values) => ({
 		url: `${String(values.url).replace(/\/+$/, '')}/chat/completions`,
 		method: 'POST',
@@ -60,7 +61,6 @@ export default {
 		},
 		body: JSON.stringify({
 			model: values.model,
-			max_tokens: 40,
 			messages: [{ role: 'user', content: 'Appelle l’outil ping, sans rien écrire.' }],
 			tools: [
 				{

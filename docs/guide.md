@@ -437,8 +437,10 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 , se lance à la main dans le shell, et s'affiche en rouge quand elle détruit, exécute un script
   téléchargé ou lit `.env`. `assistant.level` dit ce qui part (comme pour le MCP), `assistant.budget` le plafond du
   jour en jetons (200 000). Par Telegram : cocher « Parler aussi à l'assistant » sur la destination Telegram des
-  notifications, puis écrire au bot en privé, depuis ce chat ; `/new` recommence. Rien n'entre chez soi : Preemdesk
-  va lire les messages du bot. Les applications web des fournisseurs ne servent pas : il faut une clé d'API (Gemini en
+  notifications, puis écrire au bot en privé, depuis ce chat ; `/new` recommence. Par Discord : un bot à soi (portail
+  des développeurs : Bot › Reset Token, cocher Message Content Intent, puis OAuth2 › bot pour l'inviter sur son
+  serveur), son jeton et la même case sur la destination Discord ; on écrit dans le salon du webhook, et seul le
+  propriétaire du serveur a une réponse. Rien n'entre chez soi : Preemdesk va lire les messages du bot. Les applications web des fournisseurs ne servent pas : il faut une clé d'API (Gemini en
   a une gratuite, distincte de l'abonnement).
 - **Brancher son agent IA (MCP).** Réglages › ADMIN › ASSISTANT // MCP › CRÉER UN JETON donne l'adresse
   (`https://…/mcp`) et l'en-tête (`Authorization: Bearer …`) : tout agent qui tourne chez soi et parle MCP en HTTP

@@ -4,7 +4,6 @@ import { getConfig, isReadOnly } from '#lib/config/load.server.js';
 import { request } from '#lib/providers/http.server.js';
 import {
 	DEFAULT_BUDGET,
-	MAX_ANSWER_TOKENS,
 	MAX_TOOL_CHARS,
 	MAX_TURNS,
 	nextStep,
@@ -87,8 +86,8 @@ async function callModel(source, messages, tools, last, mask) {
 				model: source.model,
 				messages,
 				tools,
-				...(last ? { tool_choice: 'none' } : {}),
-				max_tokens: MAX_ANSWER_TOKENS
+				// Pas de max_tokens (voir la source llm) : le plafond est celui du jour, assistant.budget.
+				...(last ? { tool_choice: 'none' } : {})
 			}),
 			timeoutMs: MODEL_TIMEOUT_MS
 		});
@@ -194,3 +193,23 @@ export async function converse(id, text, now = Date.now()) {
 
 /** Oublie une conversation. @param {string} id */
 export const forget = (id) => conversations().delete(id);
+
+/**
+ * La réponse à un message d'un pont (Telegram, Discord) : celle du modèle, ou la raison de son silence.
+ * @param {string} key La conversation : le pont et son salon.
+ * @param {string} text
+ * @param {string} where Le pont, pour le journal.
+ */
+export async function answerFrom(key, text, where) {
+	if (text === '/start' || text === '/new') {
+		forget(key);
+		return 'Nouvelle conversation. Pose ta question sur le homelab.';
+	}
+	try {
+		return (await converse(key, text)).reply;
+	} catch (error) {
+		if (error instanceof AssistantError) return error.message;
+		console.error(`[assistant] ${where} : ${error}`);
+		return 'L’assistant a eu un problème : voir le journal du conteneur.';
+	}
+}

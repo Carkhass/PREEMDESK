@@ -134,7 +134,14 @@ const NotifyCommon = {
 	)
 };
 const NotifyDestination = v.variant('kind', [
-	v.object({ kind: v.literal('discord'), url: NotifyUrl, ...NotifyCommon }),
+	v.object({
+		kind: v.literal('discord'),
+		url: NotifyUrl,
+		// Un bot à soi, pour parler à l'assistant dans le salon du webhook (src/lib/assistant/discord.server.js).
+		bot: v.optional(v.pipe(v.string(), v.nonEmpty())),
+		assistant: v.optional(v.boolean()),
+		...NotifyCommon
+	}),
 	v.object({ kind: v.literal('webhook'), url: NotifyUrl, ...NotifyCommon }),
 	v.object({
 		kind: v.literal('ntfy'),

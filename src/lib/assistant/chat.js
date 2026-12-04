@@ -10,8 +10,6 @@ export const MAX_TURNS = 8;
 export const MAX_TOOL_CHARS = 24_000;
 /** Jetons par jour, envoyés et reçus, sans `assistant.budget`. */
 export const DEFAULT_BUDGET = 200_000;
-/** La longueur d'une réponse, en jetons. */
-export const MAX_ANSWER_TOKENS = 1_500;
 /** Au-delà, les plus vieux échanges d'une conversation partent. */
 export const MAX_MESSAGES = 60;
 
@@ -108,4 +106,17 @@ export function splitText(text, max = 4000) {
 	}
 	if (current) parts.push(current);
 	return parts.length ? parts : [''];
+}
+
+/**
+ * Le texte d'un message Discord que l'assistant doit entendre, sinon `null` : le salon du webhook, un humain (ni le
+ * webhook des alertes, ni un bot), et le propriétaire du serveur, car un salon peut avoir d'autres membres.
+ * @param {any} message L'événement MESSAGE_CREATE.
+ * @param {string} channel
+ * @param {Map<string, string>} owners Le propriétaire de chaque serveur, par son identifiant.
+ */
+export function discordHeard(message, channel, owners) {
+	if (message?.channel_id !== channel || message.webhook_id || message.author?.bot) return null;
+	if (!message.author?.id || message.author.id !== owners.get(message.guild_id)) return null;
+	return String(message.content ?? '').trim() || null;
 }

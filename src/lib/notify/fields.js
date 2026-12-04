@@ -41,6 +41,18 @@ export const NOTIFY_FORMS = {
 				kind: 'secret',
 				required: true,
 				help: 'Paramètres du salon › Intégrations › Webhooks › Copier l’URL du webhook.'
+			},
+			{
+				key: 'bot',
+				label: 'Jeton du bot (assistant)',
+				kind: 'secret',
+				help: 'Pour parler à l’assistant dans ce salon. Portail des développeurs de Discord › une application › Bot : Reset Token, et cocher Message Content Intent ; puis OAuth2 › bot (voir les salons, envoyer des messages) l’invite sur ton serveur.'
+			},
+			{
+				key: 'assistant',
+				label: 'Parler aussi à l’assistant',
+				kind: 'bool',
+				help: 'Avec le jeton du bot : écris dans ce salon, l’assistant IA répond au propriétaire du serveur seulement, en lecture seule, à son niveau. /new recommence.'
 			}
 		]
 	},

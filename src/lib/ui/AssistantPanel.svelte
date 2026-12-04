@@ -103,7 +103,7 @@
 {#if assistantPanel.open}
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 	<aside
-		class="assistant"
+		class="drawer"
 		aria-label="Chat de l’assistant"
 		onkeydown={(event) => {
 			if (event.key === 'Escape') assistantPanel.open = false;
@@ -195,7 +195,8 @@
 {/if}
 
 <style>
-	.assistant {
+	/* Pas `.assistant` : une réponse porte cette classe, et la règle la posait sur tout le panneau. */
+	.drawer {
 		position: fixed;
 		top: 0;
 		right: 0;

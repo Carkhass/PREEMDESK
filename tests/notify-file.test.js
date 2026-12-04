@@ -128,3 +128,25 @@ test('notifications : la case « parler à l’assistant » de Telegram s’écr
 	);
 	assert.equal(parse(off.text).notify[0].assistant, undefined);
 });
+
+test('notifications : le bot Discord de l’assistant va dans .env, sa case se relit', () => {
+	const plan = planNotifyEdit(
+		'title: LAB\n',
+		null,
+		'discord',
+		{
+			url: 'https://discord.example.org/api/webhooks/1/abc',
+			bot: 'bot.jeton.secret',
+			assistant: true
+		},
+		{},
+		{}
+	);
+	assert.deepEqual(plan.errors, []);
+	const stored = parse(plan.text).notify[0];
+	assert.equal(stored.assistant, true);
+	assert.match(stored.bot, /^\$\{NOTIFY_DISCORD_BOT\}$/);
+	assert.ok(!plan.text.includes('bot.jeton.secret'));
+	assert.equal(plan.env.NOTIFY_DISCORD_BOT, 'bot.jeton.secret');
+	assert.equal(describeNotify(plan.text, plan.env, {})[0].values.assistant, true);
+});

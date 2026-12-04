@@ -22,6 +22,7 @@ import { frameOrigins } from '#lib/frame.js';
 import { untrustedOrigins } from '#lib/frame.server.js';
 import { startNotify } from '#lib/notify/notify.server.js';
 import { startUptime } from '#lib/history/uptime.server.js';
+import { startDiscord } from '#lib/assistant/discord.server.js';
 import { startTelegram } from '#lib/assistant/telegram.server.js';
 import { announceSetup } from '#lib/auth/setup.server.js';
 import { startHistory } from '#lib/providers/index.server.js';
@@ -67,6 +68,7 @@ export async function init() {
 		startNotify();
 		// L'assistant par le bot Telegram des notifications, si une destination le permet.
 		startTelegram();
+		startDiscord();
 		// Dispo des tuiles et invités, journal des alertes : relevés même page fermée.
 		startUptime();
 		// Sans mot de passe admin : le code du premier lancement, au journal du conteneur.

@@ -58,7 +58,7 @@ src/
     history/       # historique tenu par Preemdesk (Unraid), relevé en fond, gardé dans /data/history
     blackbox/      # boîte noire : captures des alertes, journaux masqués, signatures de pannes
     assistant/     # assistant IA : lectures sûres (reads.server.js), masque (mask.js), niveaux, MCP (mcp*.js),
-                   # chat avec le modèle (chat*.js), pont Telegram (telegram.server.js)
+                   # chat avec le modèle (chat*.js), ponts Telegram et Discord (telegram.server.js, discord.server.js)
     terminal/      # shell local : protocole, verrou (UNLOCK), pseudo-terminal, machines connues, WebSocket
     zones.js       # d'où vient une visite : réseau local (tout) ou extérieur (un affichage)
     ui/            # cadre commun, en-tête, panneau de réglages
@@ -584,10 +584,12 @@ format Anthropic en second adaptateur), clé dans `.env`, mêmes gardes que les 
   plafond du jour `assistant.budget` (jetons, en mémoire) ; chat dans la page (`AssistantPanel.svelte`, bulle de
   l'en-tête, `/api/assistant/chat`, réseau local et session admin), EN PARLER dans la boîte noire ; pont Telegram
   (`assistant: true` sur la destination, `getUpdates` en longue attente, conversation privée du chat de la
-  destination seulement, `/new`). Décidé avec l'utilisateur : Telegram sort du principe « réseau local et mot de passe
+  destination seulement, `/new`) ; pont Discord (`bot` et `assistant: true` sur la destination : un bot à soi sur la
+  passerelle de Discord, WebSocket sortant, intention Message Content ; le salon du webhook, le propriétaire du
+  serveur seul ; un IDENTIFY par connexion, espacées, 1 000 par jour au plus). Décidé avec l'utilisateur : ces ponts sortent du principe « réseau local et mot de passe
   admin », par opt-in, parce que le homelab doit se suffire (ni PC allumé, ni agent à part). Restent : journal de
   l'assistant, adaptateur Anthropic, MONTRER À L'ASSISTANT depuis le shell, EN PARLER sur une alerte ou une carte,
-  Discord (son webhook ne lit rien : il faudrait un bot). 5. Bilan du mois, diagnostics automatiques, puis CHERCHER EN LIGNE, en tout dernier (décidé).
+  5. Bilan du mois, diagnostics automatiques, puis CHERCHER EN LIGNE, en tout dernier (décidé).
 - **Carte IA (compteur de jetons)** — Indépendante de l'assistant, une carte, un adaptateur par source, comme Lecture : jetons
   reçus et envoyés, coût, modèles chargés, vitesse, mémoire graphique. Local : vLLM (`/metrics`, `vllm:prompt_tokens_total`),
   llama.cpp (`/metrics`, lancé avec `--metrics`), Ollama (modèles chargés ; pas de compteur de jetons à vérifier). En ligne :
