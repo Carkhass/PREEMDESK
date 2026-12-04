@@ -12,6 +12,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 - POULS : la carte Alertes en onglet, avec sa sourdine, HISTORIQUE et la boîte noire ; haute, elle se remplit de la
   dispo de chaque service. Le pouls du biomoniteur ne repart plus de zéro quand une valeur change. La fenêtre de la
   boîte noire tient sur un écran 1080p ou 1440p sans défiler ; dans HISTORIQUE, son bouton a un cadre de chantier.
+- Services : le nom de chaque service est centré sur son logo (il montait d'un pixel ou deux).
 - Vue en étiquettes : le tiroir d'incident montre chaque panne à sa racine (l'hôte, l'invité, le conteneur ou celui qui
   lui prête son réseau) et ce qui tombe avec elle, chaque carte touchée à un clic, et une SOURDINE.
 - Une panne, une alerte : les services tombés avec elle se taisent, la carte Alertes et les notifications disent

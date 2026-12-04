@@ -842,6 +842,9 @@
 		font-size: 0.98rem;
 		font-weight: 600;
 		line-height: 1.1;
+		/* Rajdhani porte ses capitales au-dessus du milieu de sa boîte (≈1 px, arrondi compris) : le nom
+		   redescend au milieu du logo, du trait de groupe et du voyant. */
+		translate: 0 0.07em;
 	}
 	.leader {
 		flex: 1 1 0.6rem;
