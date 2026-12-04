@@ -1,4 +1,6 @@
 <script>
+	import BlackBox from '#lib/widgets/alerts/BlackBox.svelte';
+	import { watchBoxes } from '#lib/widgets/alerts/boxes.svelte.js';
 	import { slide } from 'svelte/transition';
 	import { untrack } from 'svelte';
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
@@ -244,6 +246,9 @@
 		)
 	);
 	const drawerCount = $derived(incidents.length + loose.length);
+	/** La boîte noire de chaque incident du tiroir, et celle qu'on a ouverte. */
+	const boxes = watchBoxes(() => drawerCount > 0);
+	let boxOpen = $state('');
 	const drawerOpen = $derived(drawerCount > 0 && reducedFor !== incidentsKey);
 	const KINDS = { host: 'HÔTE', guest: 'INVITÉ', container: 'CONTENEUR', service: 'SERVICE' };
 	const compact = (/** @type {string} */ text) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -838,6 +843,17 @@
 	}
 </script>
 
+{#snippet boxButton(/** @type {string} */ id)}
+	{#if boxes.latest[id]}
+		<button
+			type="button"
+			class="incident-action font-mono"
+			title="Ce que Preemdesk a figé à la naissance de la panne"
+			onclick={() => (boxOpen = boxes.latest[id])}>BOÎTE NOIRE</button
+		>
+	{/if}
+{/snippet}
+
 {#snippet seeButton(/** @type {any} */ alert)}
 	{#if alert && !alert.fixed && onsee}
 		<button
@@ -903,6 +919,7 @@
 			</span>
 			<div class="incident-actions">
 				{@render seeButton(alert)}
+				{@render boxButton(alert.id)}
 				{#each cards as slot (slot.key)}
 					<button type="button" class="incident-action font-mono" onclick={() => openAll([slot])}
 						>{nameOf(slot).title} ↗</button
@@ -1254,6 +1271,7 @@
 												</span>
 												<div class="incident-actions">
 													{@render seeButton(alertOf(incident))}
+													{@render boxButton(alertIdOf(incident))}
 													{#if cards.length > 1}
 														<button
 															type="button"
@@ -1465,6 +1483,8 @@
 		</div>
 	{/if}
 </div>
+
+{#if boxOpen}<BlackBox id={boxOpen} onclose={() => (boxOpen = '')} />{/if}
 
 <style>
 	/* Le dock à gauche, la scène à droite ; le dock ne défile pas, il s'élargit (voir `fit`). */

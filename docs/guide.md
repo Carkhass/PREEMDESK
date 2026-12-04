@@ -198,6 +198,21 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   en haut. Survoler une barre trace sa tranche sur toutes les lignes et donne son heure et son état ; sur la ligne
   TOUT, ce qui était en panne ou dégradé à ce moment-là.
   `options: { history: false }` retire le résumé de la carte.
+- **Boîte noire.** À chaque alerte simple ou critique qui naît, Preemdesk fige ce qu'il sait, page fermée aussi : la
+  chaîne (hôte, invité, conteneur, services), l'heure de mesures d'avant, l'état du conteneur (code de sortie, manque de
+  mémoire, redémarrages, image), la fin des journaux de la racine et de ses voisins, les images et sections de config
+  changées dans les 7 jours ; puis la suite au rétablissement. BOÎTE NOIRE l'ouvre : sur une alerte de la carte Alertes,
+  sur une ligne de HISTORIQUE, dans le tiroir d'incident. Glisser sur les tracés fait suivre le journal, survoler une
+  ligne déplace le curseur. Une vingtaine de pannes courantes se reconnaissent sans IA (disque plein, port pris,
+  identifiants refusés, DNS, certificat…), avec quoi vérifier ; la même panne dit ses retours, et l'heure à laquelle
+  elle revient quand elle en a une. COPIER LE DIAGNOSTIC met le tout en texte dans le presse-papiers, prêt à coller
+  ailleurs : rien n'est envoyé.
+  Les faits et les tracés se lisent du réseau local, les journaux demandent le mot de passe admin, l'extérieur ne voit
+  rien. Les journaux demandent Portainer ou Docker : ceux d'un LXC ou d'une VM ne se lisent pas par l'API de Proxmox. Les
+  valeurs de `.env` et ce qui ressemble à un secret sont masqués avant l'écriture ; le texte copié remplace aussi les
+  adresses IP, les e-mails et les domaines de la config par des pseudonymes. Aucun masquage n'est parfait : le relire
+  avant de le coller chez un tiers. Une capture par alerte et par 6 h, un an et 20 Mo au plus, dans
+  `history/incidents/`.
 - **Effets de l'alerte critique** (tracé ECG, bords rouges, gyrophare, son…) : panneau Réglages, sujet Alertes.
   TESTER y déclenche un incident fictif sur le tableau, avec les effets en aperçu ; VU l'arrête. `?alerttest=1` dans
   l'adresse le lance aussi, par exemple sur un écran mural. Sur un desk en étiquettes, le test ouvre aussi le tiroir
@@ -427,7 +442,7 @@ L'image ne contient rien de propre à une installation. Tout vit dans le dossier
 | `.env` | Les secrets : clés d'API, mots de passe |
 | `notes/` | Les notes de la carte Notes (ou un autre dossier, `notes.dir`) |
 | `wallpapers/` | Les fonds ajoutés depuis les réglages |
-| `history/` | L'historique que Preemdesk garde lui-même (Unraid) |
+| `history/` | L'historique que Preemdesk garde lui-même, et les captures de la boîte noire (`incidents/`) |
 | `home/` | Le dossier personnel du shell du terminal : clés SSH, `known_hosts`, historique |
 
 Le dossier doit être inscriptible par l'utilisateur 1000 du conteneur : `chown -R 1000:1000 data`.

@@ -247,6 +247,17 @@ Pas de LOCKED en kiosque. Quand le shell ne peut pas s'ouvrir (pas de mot de pas
 l'extérieur), LOCKED ▾ reste à sa place et ouvre, au lieu du formulaire, la raison et la marche à suivre, les variables à
 l'accent.
 
+## Boîte noire
+
+- Fenêtre `BlackBox.svelte`, comme HISTORIQUE (liseré accent, plein écran sous 760 px), une bande réfléchissante
+  d'enregistreur de vol sous la barre. Tout tient sur une seule échelle de temps : chaîne, courbes, curseur blanc,
+  CHUTE en trait rouge plein, rétablissement en trait vert pointillé ; ce qui n'est pas encore arrivé est gris.
+- Rouge pour la racine et les états en défaut, accent pour la signature, la ligne qu'elle cite et les conseils ;
+  courbes en `--sec`, `--d3`, `--acc`, `--d4`, levées quand un relevé manque. Elles prennent la hauteur que laisse le
+  journal. Un secret masqué est une puce grise « MASQUÉ ».
+- Son bouton : une icône dans la carte Alertes (avec son nom au-delà de 34 rem), BOÎTE NOIRE en toutes lettres ailleurs ;
+  aucun bouton sans capture.
+
 ## Formes et icônes
 
 Tout ce qui se clique dans une barre a la même forme : une chaîne d'étiquettes (`cw-chain`, `cw-chain-item`),

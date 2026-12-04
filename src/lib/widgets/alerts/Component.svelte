@@ -7,8 +7,10 @@
 	} from '#lib/providers/mute.js';
 	import Panel from '#lib/ui/Panel.svelte';
 	import { combineBars, formatRate, overallAvailability } from '#lib/history/uptime.js';
+	import BlackBox from './BlackBox.svelte';
 	import HistoryDialog from './HistoryDialog.svelte';
 	import UptimeBars from './UptimeBars.svelte';
+	import { watchBoxes } from './boxes.svelte.js';
 	import { EVENT_WORDS, eventTime } from './history-format.js';
 
 	/**
@@ -53,6 +55,9 @@
 	const alerts = $derived(/** @type {any[]} */ (data?.alerts ?? []));
 	const active = $derived(alerts.filter((alert) => !alert.muted));
 	const hushed = $derived(alerts.filter((alert) => alert.muted));
+	/** La capture de chaque alerte, et celle qu'on a ouverte. */
+	const boxes = watchBoxes(() => alerts.length > 0);
+	let boxOpen = $state('');
 	const muteAll = $derived(/** @type {number} */ (data?.muteAll ?? 0));
 
 	// Neutre à zéro, orange pour ce qui se dégrade, rouge dès que quelque chose est tombé.
@@ -171,6 +176,21 @@
 							>
 						</span>
 					</svelte:element>
+					{#if boxes.latest[alert.id]}
+						<button
+							type="button"
+							class="box"
+							title="Boîte noire : ce que Preemdesk a figé à la naissance de l'alerte"
+							aria-label="Boîte noire : {alert.title}"
+							onclick={() => (boxOpen = boxes.latest[alert.id])}
+						>
+							<svg viewBox="0 0 24 24" aria-hidden="true">
+								<path d="M4 8h16v9H4zM8 8V5h8v3M4 12.5h4M16 12.5h4" />
+								<circle cx="12" cy="12.5" r="2" />
+							</svg>
+							<span class="box-name font-mono text-micro">BOÎTE NOIRE</span>
+						</button>
+					{/if}
 					{#if onmute && alert.id && !alert.maintenance}{@render bell(alert)}{/if}
 				</li>
 			{/each}
@@ -207,6 +227,7 @@
 </Panel>
 
 {#if historyOpen}<HistoryDialog onclose={() => (historyOpen = false)} />{/if}
+{#if boxOpen}<BlackBox id={boxOpen} onclose={() => (boxOpen = '')} />{/if}
 
 <style>
 	.row {
@@ -251,6 +272,28 @@
 	.bell:hover {
 		color: var(--acc);
 	}
+	/* La boîte noire : son dessin, et son nom quand la carte est large. */
+	.box {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.4rem;
+		min-width: 2rem;
+		min-height: var(--hit);
+		color: var(--acc);
+	}
+	.box:hover {
+		color: #fff;
+	}
+	.box-name {
+		display: none;
+	}
+	@container card (min-width: 34rem) {
+		.box-name {
+			display: inline;
+		}
+	}
+	.box svg,
 	.bell svg {
 		width: 1rem;
 		height: 1rem;

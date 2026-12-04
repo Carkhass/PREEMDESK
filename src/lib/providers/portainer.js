@@ -1,3 +1,5 @@
+import { demuxLogs, parseLines } from '#lib/blackbox/logs.js';
+
 /** Arrêts demandés : `docker stop` envoie SIGTERM (143), ce n'est pas une panne. */
 const CLEAN_EXIT = new Set([0, 143]);
 const HOST_NAME_TTL_MS = 10 * 60 * 1000;
@@ -178,6 +180,14 @@ export function mapContainers(containers, ignore = []) {
 				id: container.Id,
 				environment: container.environment
 			})),
+		// De quoi lire un conteneur, arrêté compris, pour la boîte noire. Reste côté serveur.
+		handles: named.map((container) => ({
+			name: container.name,
+			id: container.Id,
+			environment: container.environment,
+			imageId: container.ImageID,
+			label: imageLabel(container)
+		})),
 		// Les tuiles des étiquettes : rejoignent la section `services` côté serveur.
 		services: labelledServices(named.filter((container) => !ignore.includes(container.name))),
 		total: named.length,
@@ -188,6 +198,85 @@ export function mapContainers(containers, ignore = []) {
 				const reason = containerProblem(container);
 				return reason ? [{ name: container.name, reason }] : [];
 			})
+	};
+}
+
+/**
+ * La version d'une image, telle qu'on la dit : son étiquette OCI, sinon son tag, sinon le début de son empreinte.
+ * @param {any} container
+ */
+function imageLabel({ Image = '', ImageID = '', Labels }) {
+	const tag = /:([^/:@]+)(?:@.*)?$/.exec(Image)?.[1];
+	return (
+		Labels?.['org.opencontainers.image.version'] ||
+		(tag && tag !== 'latest' ? tag : String(ImageID).replace('sha256:', '').slice(0, 7)) ||
+		Image
+	);
+}
+
+/**
+ * Ce que la boîte noire garde d'un `inspect` : une liste blanche. Jamais `Env`, où vivent les secrets.
+ * @param {any} container
+ */
+export function containerFacts(container) {
+	const state = container?.State ?? {};
+	return {
+		status: state.Status,
+		running: state.Running === true,
+		exit: state.ExitCode ?? null,
+		oom: state.OOMKilled === true,
+		restarts: container?.RestartCount ?? 0,
+		health: state.Health?.Status,
+		startedAt: Date.parse(state.StartedAt) || null,
+		finishedAt: Date.parse(state.FinishedAt) || null,
+		tty: container?.Config?.Tty === true
+	};
+}
+
+/** Les dernières lignes demandées à Docker : au-delà, un conteneur bavard pèserait des mégaoctets. */
+const LOG_TAIL = 2000;
+
+/**
+ * L'état et le journal d'un conteneur, par Portainer ou par Docker. Uniquement des GET.
+ * @param {string} kind `portainer` ou `docker`
+ * @param {{ url?: string, key?: string, insecure?: boolean }} options
+ * @param {typeof import('./http.server.js').request} request
+ */
+export function createContainerReader(kind, { url = DOCKER_SOCKET, key, insecure }, request) {
+	const docker = kind === 'docker' ? dockerEndpoint(url) : null;
+	const settings = docker?.settings ?? { headers: { 'X-API-Key': String(key) }, insecure };
+	/** @param {{ id: string, environment: number }} handle */
+	const base = ({ id, environment }) =>
+		docker
+			? `${docker.base}/containers/${id}`
+			: `${url}/api/endpoints/${environment}/docker/containers/${id}`;
+	/** @param {string} path @param {Record<string, any>} [more] */
+	const get = async (path, more) => {
+		const answer = await request(path, { ...settings, ...more });
+		if (answer.status !== 200) throw new Error(`HTTP ${answer.status}`);
+		return answer;
+	};
+	return {
+		/** @param {{ id: string, environment: number }} handle */
+		inspect: async (handle) => containerFacts(JSON.parse((await get(`${base(handle)}/json`)).body)),
+		/**
+		 * @param {{ id: string, environment: number }} handle
+		 * @param {{ since: number, tty?: boolean }} options `since` en secondes.
+		 */
+		logs: async (handle, { since, tty }) => {
+			const query = new URLSearchParams({
+				stdout: '1',
+				stderr: '1',
+				timestamps: '1',
+				tail: String(LOG_TAIL),
+				since: String(since)
+			});
+			const { buffer } = await get(`${base(handle)}/logs?${query}`, {
+				binary: true,
+				timeoutMs: 8000
+			});
+			return parseLines(demuxLogs(buffer ?? Buffer.alloc(0), tty));
+		}
 	};
 }
 

@@ -75,7 +75,7 @@ export function containerOfItem(item, name, containerList, dockerIp) {
  * `tunnels` : les conteneurs qui prêtent leur réseau, et à qui. `incidents` : chaque panne à sa racine, avec ce qui
  * tombe avec elle (`impactChain`). `hosts` : la machine (invité ou hôte) qui porte chaque tuile, pour les socles par
  * hôte de la vue en étiquettes ; `machines` : le genre de chacune (« LXC · DOCKER »), écrit en tête de son socle.
- * @returns {{ services: any[], managers: Manager[], incidents?: import('./impact.js').Incident[], hosts?: Record<string, string>, machines?: Record<string, string> }}
+ * @returns {{ services: any[], managers: Manager[], incidents?: import('./impact.js').Incident[], hosts?: Record<string, string>, machines?: Record<string, string>, chain?: import('./impact.js').Link[] }} `chain` : tous les maillons, pour la boîte noire ; reste côté serveur.
  */
 export function groupByManager({
 	services,
@@ -209,7 +209,7 @@ export function groupByManager({
 	}
 	if (elsewhere.length) managers.push(manager('other', 'Autres', elsewhere, []));
 	const chain = impactLinks();
-	return { services: merged, managers, incidents: impactChain(chain), ...hostsOf(chain) };
+	return { services: merged, managers, chain, incidents: impactChain(chain), ...hostsOf(chain) };
 
 	/**
 	 * La machine la plus proche au-dessus de chaque tuile : l'invité qui la porte, sinon l'hôte ; et le genre de

@@ -1,5 +1,6 @@
 <script>
 	import { combineBars, formatRate, overallAvailability } from '#lib/history/uptime.js';
+	import BlackBox from './BlackBox.svelte';
 	import UptimeBars from './UptimeBars.svelte';
 	import {
 		EVENT_WORDS,
@@ -31,6 +32,7 @@
 	/** @type {any} */
 	let history = $state(null);
 	let problem = $state('');
+	let boxOpen = $state('');
 	/** @type {HTMLDialogElement | undefined} */
 	let dialog = $state();
 
@@ -243,6 +245,14 @@
 										>{event.durationMs ? `après ${lasted(event.durationMs)}` : event.meta}</span
 									>
 								{/if}
+								{#if event.box}
+									<button
+										type="button"
+										class="cw-card-action mt-1"
+										title="Ce que Preemdesk a figé à ce moment"
+										onclick={() => (boxOpen = event.box)}>BOÎTE NOIRE</button
+									>
+								{/if}
 							</span>
 						</li>
 					{:else}
@@ -253,6 +263,7 @@
 		</div>
 	{/if}
 </dialog>
+{#if boxOpen}<BlackBox id={boxOpen} onclose={() => (boxOpen = '')} />{/if}
 
 <style>
 	.history {

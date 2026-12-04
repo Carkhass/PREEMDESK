@@ -24,7 +24,8 @@ import {
 	buildAlerts,
 	containersAlert,
 	createAlertTracker,
-	stuckTorrentsAlert
+	stuckTorrentsAlert,
+	tileOf
 } from './alerts.js';
 import { createCaddy } from './caddy.js';
 import { eventLines, lastSnapshot, startEvents } from './events.server.js';
@@ -44,6 +45,7 @@ import {
 	containerRows,
 	createContainerTraffic,
 	createContainerUsage,
+	createContainerReader,
 	createDocker,
 	createDockerTraffic,
 	createDockerUsage,
@@ -253,6 +255,11 @@ function hostedServices(groups, resolve = (url) => ipOfUrl(/** @type {any} */ (u
  *   homeCatalog: (() => Promise<{ id: string, name: string, domain: string }[]>) | null,
  *   apiTree: (() => Promise<ReturnType<typeof apiTree>>) | null,
  *   recheck: () => void,
+ *   blackbox: {
+ *     chain: () => import('./impact.js').Link[],
+ *     handles: () => Promise<{ name: string, id: string, environment: number, imageId?: string, label: string }[]>,
+ *     reader: ReturnType<typeof createContainerReader> | null
+ *   },
  *   places: () => Promise<{ dockerIp: string, resolve: (url: unknown) => string }>,
  *   proxmox: ReturnType<typeof createProxmox> | null,
  *   unraid: ReturnType<typeof createUnraid> | null,
@@ -1061,6 +1068,11 @@ function build(config, revision, providers, named) {
 			: undefined;
 	const dockerUrl = (providers.portainer ?? providers.docker)?.url;
 	const dockerManager = providers.portainer ? 'portainer' : 'docker';
+	const containerReader = containers
+		? createContainerReader(dockerManager, providers[dockerManager], request)
+		: null;
+	/** Les maillons du dernier relevé de Services, pour la boîte noire. @type {import('./impact.js').Link[]} */
+	let lastChain = [];
 	// La carte Conteneurs : la liste de Services, plus le CPU et la RAM de ceux qui tournent.
 	if (containers) {
 		const usage = providers.portainer
@@ -1217,7 +1229,7 @@ function build(config, revision, providers, named) {
 				[`${readerKind}.unread`]:
 					unread?.unread != null ? `${unread.unread.toLocaleString('fr-FR')} non lus` : null
 			});
-			return groupByManager({
+			const { chain, ...grouped } = groupByManager({
 				services: measured,
 				items: (await serviceGroups()).flatMap((group) => group.items),
 				containers: docker?.list,
@@ -1240,6 +1252,8 @@ function build(config, revision, providers, named) {
 				tunnels: docker?.vpn?.tunnels,
 				hostName: providers.proxmox?.node
 			});
+			lastChain = chain ?? [];
+			return grouped;
 		};
 	}
 
@@ -1722,6 +1736,11 @@ function build(config, revision, providers, named) {
 		zoom,
 		homeCatalog: providers.homeassistant ? createHomeCatalog(providers.homeassistant, json) : null,
 		apiTree: apiRaw ? async () => apiTree(await apiRaw()) : null,
+		blackbox: {
+			chain: () => lastChain,
+			handles: async () => (await optional(containers))?.handles ?? [],
+			reader: containerReader
+		},
 		// Revérifier les services : les pings et Portainer relèvent au prochain appel, sans attendre.
 		recheck: () => {
 			ping?.forget();
@@ -2004,6 +2023,84 @@ export async function dockerHostAddress() {
  */
 export function flowZoom(ip) {
 	return sources().zoom?.(ip) ?? Promise.resolve({ rows: [], more: 0 });
+}
+
+/** Les courbes d'une capture, nommées et horodatées. @param {string} name @param {string} unit @param {number | undefined} max @param {(number | null)[]} times @param {(number | null)[] | null | undefined} values */
+const trace = (name, unit, max, times, values) => ({
+	name,
+	unit,
+	...(max ? { max } : {}),
+	points: /** @type {[number, number][]} */ (
+		(values ?? []).flatMap((value, i) =>
+			value === null || times[i] === null
+				? []
+				: [[Number(times[i]) * 1000, Math.round(value * 10) / 10]]
+		)
+	)
+});
+
+/**
+ * Ce que la boîte noire lit : la chaîne du dernier relevé, les conteneurs et leur lecture, et les courbes de la
+ * dernière heure (la latence de la cible en cause, sinon l'invité qui porte la panne et son hôte).
+ */
+export async function blackboxSources() {
+	const built = sources();
+	const { services } = (await fetchWidget('services').catch(() => null))?.data ?? {};
+	const { proxmox } = built;
+	/** @param {string} id Une alerte. @param {{ id: string, name: string }[]} lanes */
+	const curves = async (id, lanes) => {
+		const now = Math.floor(Date.now() / 1000);
+		const target = /^latency:(.+)$/.exec(id)?.[1];
+		if (target) {
+			const { times, ms, loss } = archiveOf(latencyId(target), LATENCY_MEASURES).series(1, now);
+			return [
+				trace(`Latence · ${target}`, 'ms', undefined, times, ms),
+				trace(`Pertes · ${target}`, '%', 100, times, loss)
+			];
+		}
+		const vmid = lanes.map((lane) => /^guest:(.+)$/.exec(lane.id)?.[1]).find(Boolean);
+		const [guest, node] = await Promise.all([
+			vmid ? optional(() => /** @type {any} */ (proxmox).guestTraffic(vmid, '1h')) : null,
+			optional(proxmox ? () => proxmox.traffic('1h') : undefined)
+		]);
+		if (guest || node) {
+			return [
+				...(guest
+					? [
+							trace(`CPU · ${guest.name}`, '%', 100, guest.times, guest.cpu),
+							trace(`RAM · ${guest.name}`, '%', 100, guest.times, guest.ram)
+						]
+					: []),
+				...(node
+					? [
+							trace(`CPU · ${node.name}`, '%', 100, node.times, node.cpu),
+							trace(`RAM · ${node.name}`, '%', 100, node.times, node.ram),
+							trace(`Pression I/O · ${node.name}`, '%', 100, node.times, node.io)
+						].slice(guest ? 1 : 0)
+					: [])
+			];
+		}
+		// Sans Proxmox : la première machine que Preemdesk relève lui-même.
+		const machine = built.instances.find(({ kind }) => isRecorded(kind));
+		if (!machine) return [];
+		const archive = archiveOf(
+			machine.name,
+			MEASURES_OF[/** @type {keyof typeof MEASURES_OF} */ (machine.kind)]
+		);
+		const { times, cpu, ram } = archive.series(1, now);
+		return [
+			trace(`CPU · ${machine.name}`, '%', 100, times, cpu),
+			trace(`RAM · ${machine.name}`, '%', 100, times, ram)
+		];
+	};
+	return {
+		chain: built.blackbox.chain(),
+		handles: await built.blackbox.handles(),
+		reader: built.blackbox.reader,
+		/** @param {{ service?: string }} alert */
+		tileOf: (alert) => (alert.service ? tileOf(services, alert.service)?.name : undefined),
+		curves
+	};
 }
 
 /** Ce que la détection propose d'ajouter à la topologie déclarée. */

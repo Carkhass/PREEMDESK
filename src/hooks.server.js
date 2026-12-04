@@ -112,6 +112,8 @@ const CLOSED_OUTSIDE = [
 	// Le zoom de Flux : la liste des conteneurs d'une machine, comme la détection de la topologie.
 	/^\/api\/flow(\/|$)/,
 	/^\/api\/home(\/|$)/,
+	// La boîte noire : des noms de machines, l'état des conteneurs et leurs journaux.
+	/^\/api\/blackbox(\/|$)/,
 	/^\/metrics$/
 ];
 const READING = new Set(['GET', 'HEAD', 'OPTIONS']);

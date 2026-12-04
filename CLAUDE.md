@@ -56,6 +56,7 @@ src/
     theme/         # thèmes, fonds (oled/crt/neon/retro), tokens
     fx/            # glitch, decode, marquee, recherche
     history/       # historique tenu par Preemdesk (Unraid), relevé en fond, gardé dans /data/history
+    blackbox/      # boîte noire : captures des alertes, journaux masqués, signatures de pannes
     terminal/      # shell local : protocole, verrou (UNLOCK), pseudo-terminal, machines connues, WebSocket
     zones.js       # d'où vient une visite : réseau local (tout) ou extérieur (un affichage)
     ui/            # cadre commun, en-tête, panneau de réglages
@@ -64,6 +65,7 @@ src/
     api/widgets/[id]/+server.js   # données d'un widget (serveur → client)
     api/version/+server.js        # révision de la config (hot-reload côté navigateur)
     api/health/+server.js         # état de santé (HEALTHCHECK, Uptime Kuma), ouvert sans mot de passe
+    api/blackbox/                 # captures de la boîte noire : faits du réseau local, journaux avec une session
     metrics/+server.js            # mesures pour Prometheus, du réseau local seulement
     preemdesk.schema.json/        # schéma JSON du YAML pour les éditeurs (src/lib/config/json-schema.js)
     api/stream/+server.js         # SSE
@@ -488,6 +490,82 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   même), une carte qui réunit ses sources une seule fois par desk (voir `docs/design-system.md`, Mode édition).
   Revoir aussi le nom et le vocabulaire (« preem », « choom », « netrunner » viennent de l'univers Cyberpunk) : aucun lien suggéré avec le jeu.
 
+### Assistant IA (plan en réflexion, déc. 2026 ; codé : la boîte noire)
+
+Encart tenu à jour au fil des échanges. Un assistant de supervision et d'administration, pas un modèle embarqué : Preemdesk
+reste un tableau de bord. **MCP** ou **API au choix** (format OpenAI, donc aussi une machine dédiée à l'IA sur le réseau ;
+format Anthropic en second adaptateur), clé dans `.env`, mêmes gardes que les sources.
+
+- **Principes** — Lecture seule : aucune commande exécutée, aucun jeton en écriture. Lancé à la demande ; en option, les
+  diagnostics se lancent seuls (racine critique qui dure, une fois par incident, plafond par jour), jamais les commandes.
+  Réseau local et mot de passe admin ; `PREEMDESK_READONLY` coupe l'envoi. Le code calcule (capacité, retours d'une panne),
+  l'IA interprète. Vocabulaire à revoir au P5.
+- **Diagnostic** — Sans IA d'abord : faits (`impactChain`, heure de la bascule, mesures, code de sortie, image), journaux
+  autour de la bascule (lignes répétées réduites à « × 42 », pas de filtre par niveau, plafond ~12 000 caractères), une
+  vingtaine de signatures (137, disque plein, port pris, DNS, droits, certificat, VPN), COPIER LE DIAGNOSTIC. Puis un seul
+  appel au modèle ; un complément se demande par un bouton.
+- **Boîte noire** (faite, `src/lib/blackbox`, fenêtre `BlackBox.svelte`, maquette : artifact « Boîte noire Preemdesk ») — À chaque alerte simple ou critique qui naît (la veille de 30 s, `uptime.server.js`, là où `logAlerts` la
+  note), une capture figée dans `/data/history/incidents`, un fichier gzip chacune et un index d'une ligne par incident. Sans
+  elle, au-delà d'un mois il ne reste que l'heure (mesures par 6 h, journaux du conteneur perdus).
+  - Deux temps : à la naissance (les journaux d'un conteneur recréé disparaissent avec lui), puis au rétablissement (durée,
+    image avant et après, journaux si l'hôte était muet).
+  - Contenu : chaîne causale, une heure de mesures avant la chute (déjà gardées à la minute), état du conteneur (code de
+    sortie, OOMKilled, santé, redémarrages, image), journaux de la racine et de ce qui la porte, puis des touchés en court ;
+    ce qui a changé dans les 7 jours (images, config ; suivi une ligne par changement). Une alerte sans conteneur (disque,
+    onduleur, box, température) n'a que ses faits.
+  - Journaux : fenêtre autour de la chute, horodatés, lignes semblables réunies (« × 42 »), masqués avant l'écriture.
+  - Une capture par alerte et par 6 h, cinq au plus par relevé (les critiques d'abord), le reste en compteur ; panne qui revient : la première et les cinq dernières.
+  - Place : 4 Ko par capture (journaux médians 1,5 Ko en gzip, 2,6 au plus, faits 2,3), 4 à 8 sur le disque ; le journal de
+    dev, bavard, en donnerait ~1 850 par an, soit 7 à 15 Mo. Un an, 20 Mo au plus : les plus vieux détails partent d'abord,
+    leur ligne reste.
+  - Accès : BOÎTE NOIRE sur une alerte en cours (carte Alertes), sur chaque ligne de HISTORIQUE qui a sa capture, et dans le
+    tiroir d'incident. Fenêtre : chaîne, courbes avant la chute, journaux, changements, signature reconnue, retours de la
+    même panne, COPIER LE DIAGNOSTIC. Faits visibles du réseau local, journaux derrière le mot de passe admin ;
+    tout fermé de l'extérieur.
+  - Fait aussi : 23 signatures (état du conteneur ou ligne du journal, la racine d'abord), conseil d'habitude (5 retours
+    dans la même demi-heure, 70 %) et d'image (3 captures à moins d'un jour d'un changement), seconde passe 2 min après le
+    rétablissement, reprise des captures ouvertes au redémarrage. Limites : CHUTE est la naissance de l'alerte, après le
+    filtre anti-clignotement (« Arrêté à » donne l'heure de Docker) ; une panne peut donner deux captures (la racine et la
+    carte Conteneurs) ; seuls les domaines de la config ont un pseudonyme ; la démo, sans source, n'en prend aucune.
+  - Vérifié (4 déc. 2026, Portainer, 31 conteneurs) : `inspect` et `logs` se lisent tous avec la clé d'aujourd'hui (4 vides,
+    pilote journald, flux multiplexé à découper) ; 400 lignes se réduisent à 27 groupes (médiane) ; 8 conteneurs sur 27
+    n'indiquent pas de niveau à la plupart de leurs lignes (filtrer par niveau les perdrait) ; aucune valeur de `.env` trouvée.
+- **Chat** — Panneau latéral, ouvert de l'en-tête sur tous les desks, ou par EN PARLER (alerte, carte, incident). Outils en
+  lecture d'une liste fermée, nombre de tours plafonné ; l'essai de connexion dit si le modèle sait les appeler. Commandes à
+  coller dans le shell sans les lancer, une à la fois, sans retour à la ligne ; l'assistant ne voit pas le shell : MONTRER À
+  L'ASSISTANT envoie la sortie sélectionnée.
+- **Mono-utilisateur** — Pas de comptes : un mot de passe admin, un chat, un journal. Tempéraments : sobre, netrunner, texte libre.
+- **Mémoire** — La conversation s'oublie à la fermeture. Reste un journal de l'assistant (`/data/history/assistant.json`) : une
+  ligne par conversation (date, sujet, services touchés, 200 caractères), écrite par le modèle à la fin de chaque réponse et
+  remplacée au tour suivant, donc sans appel de plus ni perte si l'onglet se ferme. Elle dit ce qui a été proposé, pas ce qui
+  a été fait ; rattachée à l'incident, la boîte noire dit si la panne a cessé, puis si elle est revenue. Rappelées au modèle :
+  celles du service en cause, puis les 20 dernières. Lisibles, effaçables, 500 au plus, masquées à l'écriture, traitées
+  comme des données (une consigne glissée dans un journal ne doit pas survivre par là).
+- **Web** — Le chat n'y va pas : données privées, textes hostiles et sortie réseau ne se réunissent jamais dans le même appel.
+  Deux contournements : les notes de version d'une image, lues sur GitHub par le serveur (étiquette
+  `org.opencontainers.image.source`), sans IA ; CHERCHER EN LIGNE : le modèle propose une question, l'utilisateur la voit et la
+  corrige, elle part seule, sans contexte, vers SearXNG ou un second modèle qui a le web, et la réponse revient citée comme un
+  texte non fiable. Pas de dialogue entre deux IA. Par MCP, l'agent de l'utilisateur a déjà le web.
+- **Fuites** — Liste blanche de champs (jamais `Env`, jamais un fichier Compose), valeurs de `.env` masquées à l'exact, IP et
+  domaines en pseudonymes rétablis à l'affichage, aperçu de l'envoi. Trois niveaux par modèle : FAITS (défaut en ligne),
+  JOURNAUX (faits et journaux masqués), TOUT (modèle chez soi). Réponse en texte brut, sans image ni lien chargé ; commandes à risque en rouge
+  (`curl … | sh`, `rm -rf`, lecture de `.env`, envoi vers un domaine) : le shell lit `/data`. À dire dans le guide : aucun
+  masquage n'est parfait, certaines offres gratuites réutilisent les envois, et Preemdesk ne contrôle pas ce qu'un agent MCP,
+  qui a souvent le web et un shell, fait de ses lectures (jeton dédié, réseau local, FAITS par défaut, aucune écriture).
+- **Limites** — Journaux des conteneurs Docker seulement : l'API de Proxmox n'a pas ceux de l'intérieur d'un LXC, et
+  `PVEAuditor` ne suffit pas pour ceux de l'hôte (`Sys.Syslog`). Là : état, tâches, mesures, API de santé du service.
+- **Lots** — 1. Boîte noire, signatures, COPIER (sans IA ; fait).
+  2. Socle : une quinzaine de lectures sûres (dont les notes de version), masquage, niveaux. 3. MCP sur ce socle. 4. API : diagnostic, puis chat, journal
+  de l'assistant, plafond de dépense. 5. Bilan du mois, diagnostics automatiques, puis CHERCHER EN LIGNE, en tout dernier (décidé).
+- **Carte IA (compteur de jetons)** — Indépendante de l'assistant, une carte, un adaptateur par source, comme Lecture : jetons
+  reçus et envoyés, coût, modèles chargés, vitesse, mémoire graphique. Local : vLLM (`/metrics`, `vllm:prompt_tokens_total`),
+  llama.cpp (`/metrics`, lancé avec `--metrics`), Ollama (modèles chargés ; pas de compteur de jetons à vérifier). En ligne :
+  OpenRouter (`/api/v1/key` avec la clé ordinaire : dépense et limite ; `/api/v1/credits` exige une clé de gestion), LiteLLM
+  (une passerelle qui compte tout, à vérifier). OpenAI et Anthropic : seulement par une clé d'administration
+  d'organisation, jamais pour un compte individuel ; trop de droits pour un tableau de bord, en option avertie ou pas du
+  tout. Abonnements : pas d'API publique trouvée. Et les jetons de l'assistant lui-même, que chaque réponse donne.
+- **À vérifier** — Un vrai modèle ; les conditions des fournisseurs ; les journaux par le socket Docker ou son proxy.
+
 ## Idées à creuser
 
 À aborder une fois le chantier de base fini, c'est-à-dire tout ce qui précède la publication (P5).
@@ -503,12 +581,7 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   clic revoit l'alerte la plus proche ou une minute enregistrée (`replayAt`), ◀ ▶ vont d'une alerte à l'autre, le
   passage est assemblé par Frigate en MP4 et relayé (`/api/cameras/<id>/clip`, dix minutes au plus, `relayVideo`).
   Reste : le son, et l'adresse directe d'une caméra dans l'interface de Frigate.
-- **Assistant IA** — Sollicité depuis un champ comme `jack in` ou un widget dédié, et déclenché par certaines alertes. En lecture
-  seule par défaut : il lit, à la demande, les journaux du seul service en cause (Portainer, ou SSH), et propose la marche
-  à suivre, avec des commandes à copier-coller dans un
-  terminal, sans jamais les exécuter lui-même. Modèle au choix : local (Docker), cloud gratuit, ou abonnement de l'utilisateur.
-  Tempérament cyberpunk réglable, sympa sans en faire trop : « Choom, ton conteneur XXX fait un trait plat, j'ai un p'tit
-  correctif preem pour toi si tu veux. »
+- **Assistant IA** — Passé dans la feuille de route, encart « Assistant IA ».
 - **Catalogue de widgets** — Fabriquer les cartes des services les plus utilisés sur les homelabs : liste et priorités dans
   `docs/catalogue.md`. Une source Prometheus ou Glances générique en couvrirait beaucoup d'un coup ; Kubernetes ensuite.
 - **Carte générée** — Faite (carte `api`) : une source `kind: api`, une carte en chiffres ou en liste, les champs cochés

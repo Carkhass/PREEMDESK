@@ -5,6 +5,9 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- Boîte noire : chaque alerte simple ou critique fige la chaîne, l'heure de mesures d'avant, l'état et les journaux des
+  conteneurs, et ce qui a changé ; signatures de pannes reconnues sans IA, retours de la même panne, COPIER LE
+  DIAGNOSTIC. Depuis la carte Alertes, HISTORIQUE et le tiroir d'incident.
 - Topologie en 4K : les noms gardent leur taille de lecture.
 - Vue en étiquettes : le tiroir d'incident montre chaque panne à sa racine (l'hôte, l'invité, le conteneur ou celui qui
   lui prête son réseau) et ce qui tombe avec elle, chaque carte touchée à un clic, et une SOURDINE.

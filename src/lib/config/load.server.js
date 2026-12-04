@@ -89,6 +89,43 @@ function readEnv() {
 	return { ...readEnvFile(), ...secretFiles(), ...Object.fromEntries(defined) };
 }
 
+/** Plus court, ce serait un mot ordinaire : le masquer rendrait un journal illisible. */
+const MIN_SECRET = 6;
+
+/**
+ * Les valeurs à masquer dans un journal avant de l'écrire : tout `.env`, les secrets en fichiers, et ce que le
+ * YAML nomme ou Preemdesk lit dans l'environnement. Les plus longues d'abord : aucune ne laisse un reste.
+ */
+export function secretValues() {
+	const env = readEnv();
+	let yaml = '';
+	try {
+		yaml = readFileSync(CONFIG_PATH, 'utf8');
+	} catch {
+		// Pas de YAML : les valeurs de `.env` suffisent.
+	}
+	const names = new Set([
+		...Object.keys(readEnvFile()),
+		...Object.keys(secretFiles()),
+		...Object.keys(env).filter((name) => /^PREEMDESK_.*PASSWORD/.test(name)),
+		...[...yaml.matchAll(/\$\{(\w+)\}/g)].map(([, name]) => name)
+	]);
+	return [...names]
+		.map((name) => env[name] ?? '')
+		.filter((value) => value.length >= MIN_SECRET)
+		.sort((a, b) => b.length - a.length);
+}
+
+/** Les hôtes que le YAML nomme dans une adresse : le diagnostic copié les remplace par des pseudonymes. */
+export function configHosts() {
+	try {
+		const yaml = readFileSync(CONFIG_PATH, 'utf8');
+		return [...new Set([...yaml.matchAll(/https?:\/\/([^/\s:'"}]+)/g)].map(([, host]) => host))];
+	} catch {
+		return [];
+	}
+}
+
 /** @type {Record<string, string> | undefined} */
 let secretCache;
 

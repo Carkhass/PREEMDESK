@@ -1,6 +1,7 @@
 import { readFileSync, renameSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { getConfig } from '#lib/config/load.server.js';
+import { boxAt, openBox, watchIncidents } from '#lib/blackbox/blackbox.server.js';
 import { fetchWidget, sourceNames } from '#lib/providers/index.server.js';
 import { emptyLog, logAlerts, restoreLog } from './alert-log.js';
 import { HISTORY_DIR, archiveOf, saveHistory } from './recorder.server.js';
@@ -89,7 +90,22 @@ async function tick() {
 	const { log, changed } = logAlerts((state.log ??= readLog()), result.data.alerts, now);
 	state.log = log;
 	if (changed) writeLog(log);
+	// La boîte noire : ce qui vient de naître, ce qui vient de se rétablir.
+	const fresh = log.events.filter((event) => event.t === now && event.kind === 'open');
+	await watchIncidents({
+		alerts: result.data.alerts,
+		born: fresh.map((event) => event.id),
+		active: new Set(Object.keys(log.open)),
+		now
+	});
 }
+
+/**
+ * Une capture de la boîte noire, avec les retours de la même alerte au journal.
+ * @param {string} id
+ * @param {boolean} locked
+ */
+export const readBlackbox = (id, locked) => openBox(id, (store().log ??= readLog()).events, locked);
 
 /**
  * Lance la veille, une seule fois. Les historiques s'écrivent avec les autres (`saveHistory`, toutes les
@@ -115,8 +131,9 @@ export function startUptime() {
 /**
  * La dispo de chaque tuile et invité sur une durée, et le journal des alertes de cette durée.
  * @param {number} hours
+ * @param {boolean} [boxes] Nommer les captures : du réseau local seulement.
  */
-export async function readUptime(hours) {
+export async function readUptime(hours, boxes = false) {
 	const state = store();
 	const now = Math.floor(Date.now() / 1000);
 	// Avant le premier relevé de la veille (page ouverte au démarrage), la liste du moment.
@@ -149,7 +166,14 @@ export async function readUptime(hours) {
 		// La fin de la dernière barre : les tranches se comptent à rebours depuis elle.
 		now: now * 1000,
 		items,
-		events: log.events.filter((event) => event.t > after).reverse(),
+		// Ceux qui ont leur capture la nomment : la ligne ouvre sa boîte noire.
+		events: log.events
+			.filter((event) => event.t > after)
+			.map((event) => {
+				const box = boxes && event.kind === 'open' ? boxAt(event.id, event.t) : undefined;
+				return box ? { ...event, box } : event;
+			})
+			.reverse(),
 		open: Object.keys(log.open).length,
 		maintenance
 	};
