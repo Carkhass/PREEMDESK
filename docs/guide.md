@@ -110,8 +110,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   Notes et Liens à côté. Un clic sur une sonde l'ouvre dans l'onglet ◆ CARTES ;
   les cartes ouvertes s'y partagent la place, sans trou ni défilement, et quand il n'y en a plus, la plus ancienne non
   gardée se referme. Échap (ou ✕ ÉCHAP) les ferme toutes et revient à l'accueil. Rien ne défile dans le dock : quand la
-  place manque, il s'élargit, puis ses bandeaux passent sur deux colonnes. TRIAGE, RUBRIQUE ou HÔTE (la machine qui
-  porte chaque carte, avec son genre, « LXC · DOCKER » ; les autres sous leur rubrique) choisit les socles ; ◇ GARDER
+  place manque, il s'élargit, puis ses bandeaux passent sur deux colonnes. Ce qui demande l'attention passe en tête (À SURVEILLER) ; HÔTE
+  (la machine qui porte chaque carte, avec son genre, « LXC · DOCKER » ; les autres sous leur rubrique) ou RUBRIQUE range le reste ; ◇ GARDER
   sur une carte ouverte la rouvre au chargement. La roue crantée, au bout des onglets, coche les vues à garder en onglet
   (la barre tient alors sur une ligne), les sondes à garder au dock (décochée, une sonde n'y revient qu'en alerte, et
   reste comptée) et le biomoniteur : sans lui, une ligne dit l'état (SYSTÈME : NOMINAL, et ce qui
@@ -213,6 +213,18 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   adresses IP, les e-mails et les domaines de la config par des pseudonymes. Aucun masquage n'est parfait : le relire
   avant de le coller chez un tiers. Une capture par alerte et par 6 h, un an et 20 Mo au plus, dans
   `history/incidents/`.
+- **Brancher son agent IA (MCP).** Réglages › ADMIN › ASSISTANT // MCP › CRÉER UN JETON donne l'adresse
+  (`https://…/mcp`) et l'en-tête (`Authorization: Bearer …`) : tout agent qui tourne chez soi et parle MCP en HTTP
+  (« Streamable HTTP ») avec un en-tête s'y branche. En ligne de commande :
+  `claude mcp add --transport http preemdesk https://…/mcp --header "Authorization: Bearer …"` (Claude Code), la même
+  avec `gemini` (Gemini CLI, qui marche avec un abonnement Google AI) ; le panneau les donne toutes prêtes. Dans un
+  fichier de config (VS Code, Cursor, LM Studio…), l'adresse sous `url` (`httpUrl` pour Gemini CLI) et l'en-tête sous
+  `headers`. Les applications web (Gemini, claude.ai, ChatGPT) appellent depuis leurs serveurs : le MCP ne leur répond
+  pas, il est fermé hors du réseau local. Le jeton n'est montré qu'une fois ; REMPLACER en fait un autre, RETIRER ferme le
+  MCP. L'agent lit l'état, les services, les machines, les conteneurs, la boîte noire, les notes de version des images,
+  sans rien pouvoir changer. `assistant.mcp.level` dit ce qui part : `facts` (défaut), `logs` (journaux des
+  conteneurs aussi), `all` (sans pseudonymes, pour un modèle chez soi) ; les secrets de `.env` sont masqués à tous les
+  niveaux. `PREEMDESK_READONLY` le coupe. Preemdesk ne contrôle pas ce que l'agent fait ensuite de ses lectures.
 - **Effets de l'alerte critique** (tracé ECG, bords rouges, gyrophare, son…) : panneau Réglages, sujet Alertes.
   TESTER y déclenche un incident fictif sur le tableau, avec les effets en aperçu ; VU l'arrête. `?alerttest=1` dans
   l'adresse le lance aussi, par exemple sur un écran mural. Sur un desk en étiquettes, le test ouvre aussi le tiroir

@@ -317,6 +317,15 @@ providers:
 #                              # X-authentik-username (Authentik). Cru seulement d'un proxy de zones.proxies,
 #                              # qu'il faut alors déclarer (l'adresse de Caddy).
 
+# L'assistant IA, par MCP : l'agent qu'on utilise déjà (Claude Code, Claude Desktop…) lit Preemdesk en lecture
+# seule, du réseau local. Fermé tant qu'aucun jeton n'existe : Réglages › ADMIN le crée et donne la commande à
+# coller. level : facts (défaut ; état, mesures, captures sans journaux), logs (journaux des conteneurs en plus,
+# masqués), all (les vrais noms du réseau, pour un modèle chez soi). Adresses et domaines en pseudonymes sauf en
+# all ; les secrets de .env ne partent jamais.
+# assistant:
+#   mcp:
+#     level: facts
+
 # `metric` ajoute une mesure à la carte d'un service : radarr.wanted, radarr.movies, sonarr.wanted,
 # sonarr.series, lidarr.albums, lidarr.wanted, overseerr.pending, overseerr.total, audiobookshelf.books, qbittorrent.torrents,
 # immich.photos, immich.videos, immich.usage, prowlarr.indexers, uptimekuma.up, tailscale.online, headscale.online,
@@ -482,15 +491,15 @@ layouts:
     # Un desk en étiquettes : rien à placer. Il montre les cartes de tous les autres desks : les sondes en étiquettes,
     # rangées en socles à gauche (le dock), les vues en onglets au-dessus de la scène, Services en accueil ; un clic
     # ouvre une carte dans la scène, Échap revient à l'accueil. Rien ne défile : quand la place manque, le dock
-    # s'élargit, puis ses alertes passent sur deux colonnes. group : triage (défaut, ce qui demande l'attention en
-    # tête), category (par rubrique) ou host (par machine) ; pinned : les cartes ouvertes au chargement (◆ sur la carte) ;
+    # s'élargit, puis ses alertes passent sur deux colonnes. ce qui demande l'attention passe en tête, le reste
+    # en socles, group : host (défaut, par machine) ou category (par rubrique) ; pinned : les cartes ouvertes au chargement (◆ sur la carte) ;
     # hide : les vues qu'on ne veut pas en onglet, les sondes qu'on ne veut au dock qu'en alerte (roue crantée, au
     # bout des onglets) ; bio : false retire le biomoniteur (même roue). Une carte réglée depuis la vue, et qu'aucun
     # desk ne porte, s'ajoute ici : widgets: [{ type: traffic, options: { machines: [nas] } }]. Où qu'il soit dans la liste, l'en-tête le met en tête, sous le numéro 0, et c'est lui
     # qui s'ouvre à l'arrivée (sans ?desk= dans l'adresse).
     - id: pouls
       name: POULS
-      labels: { group: triage, pinned: [node] }
+      labels: { group: host, pinned: [node] }
   # L'ordre commun sur téléphone, pour les desks qui n'ont pas le leur.
   mobile:
     widgets: [node, alerts, guests, tabs, terminal]

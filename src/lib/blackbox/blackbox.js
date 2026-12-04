@@ -1,3 +1,4 @@
+import { createMask } from '#lib/assistant/mask.js';
 import { describeSignature } from './signatures.js';
 
 /**
@@ -280,44 +281,13 @@ export function followsUpdates(returns) {
 	return known.length >= 3 && known.every((one) => one.fresh) ? known.length : 0;
 }
 
-/** @param {string} text */
-const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
 /**
  * Ce qui nomme le réseau, remplacé : adresses IP et MAC, e-mails, domaines de la config. La même valeur garde
  * le même pseudonyme dans tout le texte.
  * @param {string} text
  * @param {string[]} hosts Les hôtes de la config.
  */
-export function pseudonymize(text, hosts) {
-	/** @type {Map<string, string>} */
-	const names = new Map();
-	/** @param {string} kind */
-	const alias = (kind) => (/** @type {string} */ value) => {
-		const key = `${kind} ${value.toLowerCase()}`;
-		if (!names.has(key)) {
-			const n = [...names.keys()].filter((known) => known.startsWith(`${kind} `)).length + 1;
-			names.set(key, `${kind}-${n}`);
-		}
-		return /** @type {string} */ (names.get(key));
-	};
-	// Un domaine emporte ses sous-domaines : `example.org` couvre `nas.example.org`.
-	const domains = new Set(
-		hosts
-			.filter((host) => host.includes('.') && !/^[\d.]+$/.test(host))
-			.map((host) => host.split('.').slice(-2).join('.'))
-	);
-	let out = text.replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, alias('EMAIL'));
-	for (const domain of domains) {
-		out = out.replace(
-			new RegExp(`(?<![\\w-])(?:[a-z0-9-]+\\.)*${escaped(domain)}(?![\\w-])`, 'gi'),
-			alias('DOMAINE')
-		);
-	}
-	return out
-		.replace(/\b(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\b/gi, alias('MAC'))
-		.replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, alias('HÔTE'));
-}
+export const pseudonymize = (text, hosts) => createMask({ hosts }).network(text);
 
 /**
  * « 40 s », « 12 min », « 2 h 04 », « 3 j ».

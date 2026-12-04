@@ -114,6 +114,9 @@ const CLOSED_OUTSIDE = [
 	/^\/api\/home(\/|$)/,
 	// La boîte noire : des noms de machines, l'état des conteneurs et leurs journaux.
 	/^\/api\/blackbox(\/|$)/,
+	// L'assistant : ce que Preemdesk sait du réseau, et les journaux des conteneurs.
+	/^\/api\/assistant(\/|$)/,
+	/^\/mcp$/,
 	/^\/metrics$/
 ];
 const READING = new Set(['GET', 'HEAD', 'OPTIONS']);

@@ -147,6 +147,13 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'auth.header':
 		'L’en-tête où un proxy d’authentification transmet la personne connectée : Cf-Access-Authenticated-User-Email (Cloudflare Access), Remote-User (Authelia), X-authentik-username (Authentik). Cru seulement d’un proxy déclaré dans zones.proxies : n’importe qui peut écrire cet en-tête lui-même. Absent : seul le mot de passe ouvre.',
 
+	assistant:
+		'L’assistant IA : ce que Preemdesk lit pour lui (src/lib/assistant), en lecture seule, du réseau local seulement.',
+	'assistant.mcp':
+		'Le serveur MCP (/mcp), pour l’agent qu’on utilise déjà (Claude Code, Claude Desktop…) : ses outils sont les lectures de l’assistant. Fermé tant qu’aucun jeton n’est créé (Réglages › ADMIN, qui donne aussi la commande à coller) ; coupé par PREEMDESK_READONLY.',
+	'assistant.mcp.level':
+		'Ce qui part vers l’agent : facts (défaut ; l’état, les mesures, les captures sans leurs journaux), logs (les journaux des conteneurs en plus, masqués), all (les vrais noms du réseau, pour un modèle chez soi). Les adresses, domaines et e-mails deviennent des pseudonymes (HÔTE-1…) sauf en all ; les secrets de .env ne partent jamais. Changer de niveau ferme les sessions ouvertes.',
+
 	latency:
 		'Les cibles de latence de la carte DÉBIT, sondées par Preemdesk deux fois par minute : cinq connexions TCP chronométrées (pas de ping ICMP, aucun droit spécial), d’où la latence médiane, la gigue et les pertes, gardées dans history/ (24 h à la minute, un mois, un an). Absent : 1.1.1.1:443 (INTERNET), dès qu’une carte DÉBIT est posée ; sans carte ni cible, rien ne part. 8 cibles au plus.',
 	'latency.*.name': 'Le nom de la cible sur la carte, 30 caractères au plus : INTERNET, BOX…',
@@ -271,7 +278,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.labels':
 		'Vue en étiquettes : le desk ne place aucune carte, il montre celles des autres desks. Les sondes en étiquettes rangées en socles (le dock, à gauche), les vues en onglets au-dessus de la scène, Services et ses voisines (météo, notes, liens) en accueil ; un clic sur une étiquette ouvre sa carte dans la scène, Échap revient à l’accueil. labels: {} suffit.',
 	'layout.labels.group':
-		'Les socles du dock : triage (défaut ; ce qui demande l’attention en tête, puis le reste par machine), category (par rubrique de la bibliothèque) ou host (par machine : celle qui porte la source de chaque carte, avec son genre ; les cartes sans machine sous leur rubrique). Se règle aussi depuis la vue.',
+		'Les socles du dock, sous ce qui demande l’attention (toujours en tête) : host (défaut ; par machine : celle qui porte la source de chaque carte, avec son genre ; les cartes sans machine sous leur rubrique) ou category (par rubrique de la bibliothèque). triage, l’ancien nom, vaut host. Se règle aussi depuis la vue.',
 	'layout.labels.hide':
 		'Les vues qu’on ne veut pas en onglet au-dessus de la scène, et les sondes qu’on ne veut pas au dock, par leur clé (releases, flow, certificates, node@nas). Une sonde retirée revient au dock en alerte, et reste comptée. La roue crantée au bout des onglets les coche ou les décoche. Absent : tout est montré.',
 	'layout.labels.bio':

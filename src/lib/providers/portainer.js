@@ -214,21 +214,32 @@ function imageLabel({ Image = '', ImageID = '', Labels }) {
 	);
 }
 
+/** Une heure de Docker ; « 0001-01-01 », jamais arrivée, n'en est pas une. @param {unknown} text */
+const moment = (text) => {
+	const t = Date.parse(String(text));
+	return t > 0 ? t : null;
+};
+
 /**
- * Ce que la boîte noire garde d'un `inspect` : une liste blanche. Jamais `Env`, où vivent les secrets.
+ * Ce que la boîte noire et l'assistant gardent d'un `inspect` : une liste blanche. Jamais `Env`, où vivent les
+ * secrets, ni les étiquettes, sauf l'adresse du projet de l'image (ses notes de version).
  * @param {any} container
  */
 export function containerFacts(container) {
 	const state = container?.State ?? {};
+	const config = container?.Config ?? {};
 	return {
+		image: config.Image,
+		version: imageLabel({ Image: config.Image, ImageID: container?.Image, Labels: config.Labels }),
+		project: config.Labels?.['org.opencontainers.image.source'],
 		status: state.Status,
 		running: state.Running === true,
 		exit: state.ExitCode ?? null,
 		oom: state.OOMKilled === true,
 		restarts: container?.RestartCount ?? 0,
 		health: state.Health?.Status,
-		startedAt: Date.parse(state.StartedAt) || null,
-		finishedAt: Date.parse(state.FinishedAt) || null,
+		startedAt: moment(state.StartedAt),
+		finishedAt: moment(state.FinishedAt),
 		tty: container?.Config?.Tty === true
 	};
 }

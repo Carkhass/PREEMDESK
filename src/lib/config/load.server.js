@@ -213,6 +213,26 @@ export async function writeAdminPassword(password) {
 	return null;
 }
 
+/** L'empreinte (SHA-256) du jeton MCP de l'assistant ; sans elle, `/mcp` reste fermé. */
+export function readMcpHash() {
+	const hash = readEnv().PREEMDESK_MCP_TOKEN_HASH ?? '';
+	return /^[0-9a-f]{64}$/.test(hash) ? hash : null;
+}
+
+/**
+ * Écrit l'empreinte d'un nouveau jeton MCP dans `.env`, ou la retire (`null`).
+ * @param {string | null} hash
+ * @returns {string | null} Ce qui a empêché l'écriture, ou `null`.
+ */
+export function writeMcpHash(hash) {
+	if (!canEditConfig()) return 'écriture coupée (PREEMDESK_READONLY)';
+	const envText = existsSync(ENV_PATH) ? readFileSync(ENV_PATH, 'utf8') : '';
+	const next = setEnvValues(envText, { PREEMDESK_MCP_TOKEN_HASH: hash ?? '' });
+	if (next.errors.length) return 'empreinte impossible à écrire dans .env';
+	writeEnvFile(next.text);
+	return null;
+}
+
 /** Le mot de passe de la page entière, à part des deux autres. Sans lui, la page reste ouverte. */
 export function readAuthPassword() {
 	return readEnv().PREEMDESK_AUTH_PASSWORD || undefined;

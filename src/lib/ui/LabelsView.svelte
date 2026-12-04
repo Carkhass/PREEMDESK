@@ -52,7 +52,7 @@
 	 */
 	let {
 		slots,
-		group = 'triage',
+		group = 'host',
 		pinned = [],
 		hide = [],
 		vital = $bindable(true),
@@ -83,7 +83,8 @@
 	});
 	/** Le choix de socles de cette visite, en attendant que le YAML le garde. */
 	let chosenGroup = $state(/** @type {string | null} */ (null));
-	const grouping = $derived(chosenGroup ?? group);
+	// `triage`, l'ancien nom : les alertes passent en tête quels que soient les socles, il se lit comme HÔTE.
+	const grouping = $derived((chosenGroup ?? group) === 'category' ? 'category' : 'host');
 	/** Les onglets et les sondes retirés de cette visite, en attendant que le YAML les garde (ou pour elle seule, en lecture seule). */
 	let chosenHide = $state(/** @type {string[] | null} */ (null));
 	const hiding = $derived(chosenHide ?? hide);
@@ -296,8 +297,8 @@
 	const folded = $derived(new Set(folds.flatMap((fold) => fold.items.map((l) => l.slot.key))));
 
 	/**
-	 * Les socles : par machine (HÔTE, et NOMINAL du TRIAGE), les machines d'abord puis les rubriques ; ou par
-	 * rubrique. Une panne repliée suit le socle de sa première sonde.
+	 * Les socles, sous les alertes (À SURVEILLER) : par machine (HÔTE), les machines d'abord puis les rubriques ;
+	 * ou par rubrique. Une panne repliée suit le socle de sa première sonde.
 	 * @param {Label[]} items @param {'host' | 'category'} by
 	 */
 	function socleList(items, by) {
@@ -333,14 +334,11 @@
 		return list;
 	}
 	const watchItems = $derived(docked.filter(hot));
-	const triage = $derived(grouping === 'triage');
 	const socles = $derived(
-		triage
-			? socleList(
-					docked.filter((label) => !hot(label)),
-					'host'
-				)
-			: socleList(docked, grouping === 'category' ? 'category' : 'host')
+		socleList(
+			docked.filter((label) => !hot(label)),
+			grouping
+		)
 	);
 	const watchTitle = $derived.by(() => {
 		const lives = watchItems.some((label) => levelOf(label) === 'live');
@@ -348,11 +346,11 @@
 		return alarms && lives ? 'À SURVEILLER · EN COURS' : lives ? 'EN COURS' : 'À SURVEILLER';
 	});
 	/**
-	 * Où se trouve une sonde, écrit dans son bandeau : sa machine en TRIAGE, sa source quand le socle est une
+	 * Où se trouve une sonde, écrit dans son bandeau : sa machine en tête (À SURVEILLER), sa source quand le socle est une
 	 * rubrique ou une famille (le socle d'une machine la dit déjà). @param {Label} label @param {string} by
 	 */
 	function whereOf(label, by) {
-		if (by === 'triage')
+		if (by === 'watch')
 			return label.host.machine ? label.host.name : label.source || label.host.name;
 		if (by === 'category') return label.host.machine ? label.host.name : label.source;
 		return label.host.machine ? '' : label.source;
@@ -1102,7 +1100,7 @@
 		<div class="dock-tools" bind:this={toolsBox}>
 			<span class="font-mono text-micro text-label" id="{uid}-group">SOCLES</span>
 			<div class="seg" role="group" aria-labelledby="{uid}-group">
-				{#each [['triage', 'TRIAGE'], ['category', 'RUBRIQUE'], ['host', 'HÔTE']] as [id, text] (id)}
+				{#each [['host', 'HÔTE'], ['category', 'RUBRIQUE']] as [id, text] (id)}
 					<button
 						type="button"
 						class="font-mono"
@@ -1113,41 +1111,32 @@
 			</div>
 			{#if message}<span class="message" role="alert">{message}</span>{/if}
 		</div>
-		{#if triage}
-			{#if watchItems.length || folds.length}
-				<section class="sec watch" aria-label={watchTitle}>
-					<h3 class="sec-h">
-						<span>{watchTitle}</span><span class="rule" aria-hidden="true"></span>
-						{@render tally(watchItems)}
-					</h3>
-					<div class="so-b">
-						{#each folds as item (item.incident.root.name)}{@render fold(item)}{/each}
-						{#each watchItems
-							.filter((l) => !folded.has(l.slot.key))
-							.sort(byRank) as label (label.slot.key)}
-							{@render banner(label, whereOf(label, 'triage'))}
-						{/each}
-					</div>
-				</section>
-			{/if}
-			{#if socles.length}
-				<section class="sec" aria-label="Nominal">
-					<h3 class="sec-h">
-						<span>NOMINAL</span><span class="rule" aria-hidden="true"></span>
-						{@render tally(socles.flatMap((s) => s.items))}
-					</h3>
-					<div class="flow">
-						{#each socles as s (s.id)}{@render socle(s, 'host', true)}{/each}
-					</div>
-				</section>
-			{/if}
-		{:else}
-			<div class="flow">
-				{#each socles as s (s.id)}{@render socle(
-						s,
-						grouping === 'category' ? 'category' : 'host'
-					)}{/each}
-			</div>
+		{#if watchItems.length || folds.length}
+			<section class="sec watch" aria-label={watchTitle}>
+				<h3 class="sec-h">
+					<span>{watchTitle}</span><span class="rule" aria-hidden="true"></span>
+					{@render tally(watchItems)}
+				</h3>
+				<div class="so-b">
+					{#each folds as item (item.incident.root.name)}{@render fold(item)}{/each}
+					{#each watchItems
+						.filter((l) => !folded.has(l.slot.key))
+						.sort(byRank) as label (label.slot.key)}
+						{@render banner(label, whereOf(label, 'watch'))}
+					{/each}
+				</div>
+			</section>
+		{/if}
+		{#if socles.length}
+			<section class="sec" aria-label="Nominal">
+				<h3 class="sec-h">
+					<span>NOMINAL</span><span class="rule" aria-hidden="true"></span>
+					{@render tally(socles.flatMap((s) => s.items))}
+				</h3>
+				<div class="flow">
+					{#each socles as s (s.id)}{@render socle(s, grouping, true)}{/each}
+				</div>
+			</section>
 		{/if}
 		{#if !probes.length}<p class="quiet font-mono">Aucune sonde sur les autres desks.</p>{/if}
 	</aside>
@@ -1561,7 +1550,7 @@
 		color: var(--color-label);
 	}
 
-	/* Une section du TRIAGE : son titre, un filet, son décompte. */
+	/* Une section du dock (À SURVEILLER, NOMINAL) : son titre, un filet, son décompte. */
 	.sec {
 		display: grid;
 		gap: 0.5rem;
@@ -1733,7 +1722,7 @@
 		display: grid;
 		padding: 0 0.125rem 0.125rem;
 	}
-	/* Les bandeaux du TRIAGE gardent un fond : un fond d'écran chargé ne passe pas sous leur texte. */
+	/* Les bandeaux d'À SURVEILLER gardent un fond : un fond d'écran chargé ne passe pas sous leur texte. */
 	.sec > .so-b {
 		padding: 0;
 		background: var(--card-bg, #000);
@@ -1746,7 +1735,7 @@
 		column-gap: 0.625rem;
 		padding: 0 0.375rem 0 0.75rem;
 	}
-	/* NOMINAL, en TRIAGE : plus discret encore (sans le liseré d'accent ni le coin coupé). Le fond suit celui des cartes. */
+	/* NOMINAL : plus discret encore (sans le liseré d'accent ni le coin coupé). Le fond suit celui des cartes. */
 	.socle.quiet {
 		clip-path: none;
 		background: var(--card-bg, #000);

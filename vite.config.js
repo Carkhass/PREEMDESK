@@ -25,6 +25,9 @@ const terminalSocket = {
 export default defineConfig(({ command }) => ({
 	// Port dédié : un autre projet servi sur le même port laisserait son service worker répondre ici.
 	server: { port: 5183, strictPort: true },
+	// Preemdesk lit `.env` lui-même ; Vite, qui le surveillait, redémarrait et rechargeait la page à chaque écriture
+	// (un jeton tout juste créé disparaissait avant d'être copié).
+	envDir: false,
 	plugins: [
 		terminalSocket,
 		tailwindcss(),

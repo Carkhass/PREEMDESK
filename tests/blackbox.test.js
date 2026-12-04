@@ -353,14 +353,32 @@ test('diagnostic : le texte copié ne nomme pas le réseau, et tait les journaux
 
 test('conteneur : jamais ses variables d’environnement', () => {
 	const facts = containerFacts({
-		State: { Status: 'exited', Running: false, ExitCode: 137, OOMKilled: true },
+		State: {
+			Status: 'exited',
+			Running: false,
+			ExitCode: 137,
+			OOMKilled: true,
+			StartedAt: '0001-01-01T00:00:00Z'
+		},
 		RestartCount: 2,
-		Config: { Tty: false, Env: ['TOKEN=hunter2'], Labels: { secret: 'hunter2' } },
+		Config: {
+			Tty: false,
+			Image: 'ghcr.io/example/app:1.4.2',
+			Env: ['TOKEN=hunter2'],
+			Labels: {
+				secret: 'hunter2',
+				'org.opencontainers.image.source': 'https://github.com/example/app'
+			}
+		},
 		Path: '/bin/app',
 		Args: ['--password=hunter2']
 	});
 	assert.ok(!JSON.stringify(facts).includes('hunter2'));
 	assert.deepEqual([facts.exit, facts.oom, facts.restarts, facts.running], [137, true, 2, false]);
+	assert.deepEqual(
+		[facts.image, facts.version, facts.project, facts.startedAt],
+		['ghcr.io/example/app:1.4.2', '1.4.2', 'https://github.com/example/app', null]
+	);
 });
 
 test('conteneur : lu par Portainer, en GET, dans la fenêtre demandée', async () => {

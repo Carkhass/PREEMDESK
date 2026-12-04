@@ -13,6 +13,15 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   dispo de chaque service. Le pouls du biomoniteur ne repart plus de zéro quand une valeur change. La fenêtre de la
   boîte noire tient sur un écran 1080p ou 1440p sans défiler ; dans HISTORIQUE, son bouton a un cadre de chantier.
 - Services : le nom de chaque service est centré sur son logo (il montait d'un pixel ou deux).
+- Assistant IA, le socle : 17 lectures en lecture seule (état, services, dispo, machines, conteneurs et leurs
+  journaux, boîte noire, changements, notes de version des images lues sur GitHub…), chacune à son niveau (FAITS,
+  JOURNAUX, TOUT), masquées avant de sortir (secrets de `.env`, pseudonymes pour les adresses et les domaines).
+  Aperçu sur `/api/assistant`, du réseau local avec la session admin. Le chat viendra dessus.
+- Serveur MCP sur `/mcp` : son agent IA (Claude Code, Gemini CLI, tout agent MCP en HTTP qui tourne chez soi) lit Preemdesk par ces lectures, en lecture seule,
+  avec un jeton dédié créé dans Réglages › ADMIN, au niveau de `assistant.mcp.level` ; réseau local seulement.
+- Boîte noire : un conteneur jamais arrêté n'a plus une heure d'arrêt en l'an 1.
+- POULS : plus que deux socles, HÔTE (défaut) et RUBRIQUE ; ce qui demande l'attention passe en tête dans les deux.
+  TRIAGE, qui ne s'en distinguait qu'au calme, est retiré (`group: triage` se lit comme `host`).
 - Vue en étiquettes : le tiroir d'incident montre chaque panne à sa racine (l'hôte, l'invité, le conteneur ou celui qui
   lui prête son réseau) et ce qui tombe avec elle, chaque carte touchée à un clic, et une SOURDINE.
 - Une panne, une alerte : les services tombés avec elle se taisent, la carte Alertes et les notifications disent

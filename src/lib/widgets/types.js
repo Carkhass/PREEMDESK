@@ -140,8 +140,11 @@ export const TAB_LABELS = {
 
 export const DEFAULT_TABS = ['traffic', 'flow', 'releases'];
 
-/** Les socles de la vue en étiquettes : ce qui demande l'attention d'abord, la rubrique de chaque carte, ou sa machine. */
-export const LABEL_GROUPS = ['triage', 'category', 'host'];
+/**
+ * Les socles de la vue en étiquettes, sous les alertes : la machine de chaque carte, ou sa rubrique. `triage`,
+ * l'ancien nom, se lit encore comme `host`.
+ */
+export const LABEL_GROUPS = ['host', 'category', 'triage'];
 
 /**
  * Les onglets d'une nouvelle carte à onglets : ceux par défaut, sans les vues déjà sur le desk (seules ou

@@ -4,10 +4,12 @@ import {
 	canEditConfig,
 	getConfig,
 	readAdmin,
+	readMcpHash,
 	readNotify,
 	readSettings
 } from '#lib/config/load.server.js';
 import { appliedAppearance, DEFAULTS } from '#lib/theme/appearance.js';
+import { levelOf } from '#lib/assistant/reads.js';
 
 /**
  * La page ne reçoit les sources qu'une session ouverte, et jamais la valeur d'un secret.
@@ -38,6 +40,8 @@ export function load({ cookies, setHeaders, locals }) {
 		adminFixed: admin.fixed,
 		...readSettings(),
 		// Les destinations des notifications : leurs réglages, et de leurs secrets seulement s'ils sont définis.
-		notify: readNotify()
+		notify: readNotify(),
+		// Le MCP de l'assistant : un jeton existe-t-il (jamais lui), et son niveau.
+		mcp: { active: !!readMcpHash(), level: levelOf(config.assistant?.mcp?.level) }
 	};
 }

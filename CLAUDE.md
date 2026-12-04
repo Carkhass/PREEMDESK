@@ -57,6 +57,7 @@ src/
     fx/            # glitch, decode, marquee, recherche
     history/       # historique tenu par Preemdesk (Unraid), relevé en fond, gardé dans /data/history
     blackbox/      # boîte noire : captures des alertes, journaux masqués, signatures de pannes
+    assistant/     # socle de l'assistant IA : lectures sûres (reads.server.js), masque (mask.js), niveaux
     terminal/      # shell local : protocole, verrou (UNLOCK), pseudo-terminal, machines connues, WebSocket
     zones.js       # d'où vient une visite : réseau local (tout) ou extérieur (un affichage)
     ui/            # cadre commun, en-tête, panneau de réglages
@@ -66,6 +67,8 @@ src/
     api/version/+server.js        # révision de la config (hot-reload côté navigateur)
     api/health/+server.js         # état de santé (HEALTHCHECK, Uptime Kuma), ouvert sans mot de passe
     api/blackbox/                 # captures de la boîte noire : faits du réseau local, journaux avec une session
+    api/assistant/                # lectures de l'assistant, masquées, à leur niveau : réseau local et session admin
+    mcp/+server.js                # ces lectures en MCP (mcp.server.js) : jeton dédié (`api/settings/mcp`), réseau local
     metrics/+server.js            # mesures pour Prometheus, du réseau local seulement
     preemdesk.schema.json/        # schéma JSON du YAML pour les éditeurs (src/lib/config/json-schema.js)
     api/stream/+server.js         # SSE
@@ -490,7 +493,7 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   même), une carte qui réunit ses sources une seule fois par desk (voir `docs/design-system.md`, Mode édition).
   Revoir aussi le nom et le vocabulaire (« preem », « choom », « netrunner » viennent de l'univers Cyberpunk) : aucun lien suggéré avec le jeu.
 
-### Assistant IA (plan en réflexion, déc. 2026 ; codé : la boîte noire)
+### Assistant IA (plan en réflexion, déc. 2026 ; codés : la boîte noire, le socle, le MCP)
 
 Encart tenu à jour au fil des échanges. Un assistant de supervision et d'administration, pas un modèle embarqué : Preemdesk
 reste un tableau de bord. **MCP** ou **API au choix** (format OpenAI, donc aussi une machine dédiée à l'IA sur le réseau ;
@@ -555,7 +558,24 @@ format Anthropic en second adaptateur), clé dans `.env`, mêmes gardes que les 
 - **Limites** — Journaux des conteneurs Docker seulement : l'API de Proxmox n'a pas ceux de l'intérieur d'un LXC, et
   `PVEAuditor` ne suffit pas pour ceux de l'hôte (`Sys.Syslog`). Là : état, tâches, mesures, API de santé du service.
 - **Lots** — 1. Boîte noire, signatures, COPIER (sans IA ; fait).
-  2. Socle : une quinzaine de lectures sûres (dont les notes de version), masquage, niveaux. 3. MCP sur ce socle. 4. API : diagnostic, puis chat, journal
+  2. Socle : une quinzaine de lectures sûres (dont les notes de version), masquage, niveaux. Fait (`src/lib/assistant`) :
+  17 lectures en lecture seule (état, services, journal des alertes, dispo, machines, invités, conteneurs, un conteneur,
+  son journal, stockage, sauvegardes, mises à jour, une carte par son type parmi `CARD_READS`, captures, une capture,
+  changements, notes de version), chacune à son niveau ; les cartes lues par `fetchWidget`, une fois par source,
+  jamais les données de démonstration, allégées par `slim` (courbes résumées, listes coupées à 40, heures en clair) ;
+  masque d'une conversation (`createMask`, que la boîte noire partage) : valeurs de `.env` à l'exact et motifs de
+  secrets à tous les niveaux, pseudonymes stables et rétablis par `restore`, sauf au niveau TOUT. Notes de version :
+  étiquette `org.opencontainers.image.source` de l'image (ajoutée à la fiche d'un conteneur avec l'image et sa
+  version), dépôts GitHub seulement, sans jeton, gardées 6 h ; la version qui tourne et jusqu'à cinq parues depuis.
+  Aperçu : `/api/assistant` (le catalogue) et `/api/assistant/<lecture>?level=…&…`, fermés de l'extérieur, session
+  admin. 3. MCP sur ce socle. Fait : `/mcp` en
+  Streamable HTTP (JSON-RPC, réponses en JSON, sans flux ; `src/lib/assistant/mcp.js` pur et testé, `mcp.server.js`), outils
+  = les lectures du niveau `assistant.mcp.level`, annotées en lecture seule ; jeton dédié de 256 bits, montré une fois,
+  gardé en empreinte SHA-256 dans `.env` (`PREEMDESK_MCP_TOKEN_HASH`), créé, remplacé ou retiré dans Réglages › ADMIN,
+  qui donne l'adresse, l'en-tête et les commandes de Claude Code et Gemini CLI (tout agent MCP en HTTP qui tourne chez soi ; pas les applications web, qui appellent de leurs serveurs) ; une session par client (`Mcp-Session-Id`, 12 h), son masque garde les mêmes
+  pseudonymes ; jeton ou niveau changé : les sessions tombent, le client se reconnecte. Fermé de l'extérieur, origine
+  étrangère refusée, `PREEMDESK_READONLY` le coupe ; chaque connexion au journal. Les données de démonstration ne
+  partent pas. 4. API : diagnostic, puis chat, journal
   de l'assistant, plafond de dépense. 5. Bilan du mois, diagnostics automatiques, puis CHERCHER EN LIGNE, en tout dernier (décidé).
 - **Carte IA (compteur de jetons)** — Indépendante de l'assistant, une carte, un adaptateur par source, comme Lecture : jetons
   reçus et envoyés, coût, modèles chargés, vitesse, mémoire graphique. Local : vLLM (`/metrics`, `vllm:prompt_tokens_total`),
@@ -602,7 +622,7 @@ format Anthropic en second adaptateur), clé dans `.env`, mêmes gardes que les 
   le reste dans une fiche de survol : résumé, état, hôte, âge du relevé) ; en alerte, une ligne entière avec son résumé.
   Rien ne défile : quand le dock manque de place, les puces perdent leur chiffre, puis se serrent (cibles de 44 px
   gardées), puis le dock s'élargit (27 → 33 → 40 %), puis ses socles passent sur deux colonnes (40 cartes tiennent à
-  1920 × 950). Socles par TRIAGE (« À SURVEILLER » en tête, « Rien à signaler » au calme), RUBRIQUE (`category` des
+  1920 × 950). Socles par TRIAGE (« À SURVEILLER » en tête, « Rien à signaler » au calme ; fondu depuis dans les deux autres : les alertes en tête, toujours), RUBRIQUE (`category` des
   `meta.js`) ou HÔTE (un socle « Transversal » pour les cartes qui mêlent leurs sources). Une seule config : la vue lit les
   cartes et les sources déjà déclarées, rien à placer. Une carte gardée (◆) s'ouvre au chargement ; ⤳ trace ce dont elle
   dépend. Tiroir d'incident, en tête de la scène : la chaîne causale (hôte → invité → maillon en cause → services et

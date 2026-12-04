@@ -164,6 +164,42 @@
 		} else passwordMessage = { ok: false, text: result?.message ?? 'Changement impossible.' };
 	}
 
+	/* ---------- Le jeton MCP de l'assistant ---------- */
+	let mcpToken = $state('');
+	let mcpMessage = $state(/** @type {{ ok: boolean, text: string } | null} */ (null));
+	/** @type {Record<string, string>} */
+	const MCP_LEVELS = {
+		facts: 'FAITS : l’état, les mesures, les captures de la boîte noire sans leurs journaux.',
+		logs: 'JOURNAUX : les journaux des conteneurs en plus, masqués.',
+		all: 'TOUT : les vrais noms du réseau, pour un modèle qui tourne chez toi.'
+	};
+	/** Crée (POST) ou retire (DELETE) le jeton. @param {'POST' | 'DELETE'} method */
+	async function setMcp(method) {
+		const replaced = data.mcp?.active;
+		busy = true;
+		mcpMessage = null;
+		const response = await fetch('/api/settings/mcp', {
+			method,
+			headers: { 'Content-Type': 'application/json' },
+			body: '{}'
+		}).catch(() => null);
+		const result = await response?.json().catch(() => null);
+		busy = false;
+		if (!result?.ok) {
+			mcpMessage = { ok: false, text: result?.message ?? 'Impossible pour l’instant.' };
+			return;
+		}
+		mcpToken = result.token ?? '';
+		mcpMessage = {
+			ok: true,
+			text:
+				method === 'POST'
+					? `Jeton créé : copie-le maintenant, il ne sera plus montré.${replaced ? ' L’ancien ne marche plus.' : ''}`
+					: 'Jeton retiré : le MCP est fermé.'
+		};
+		await invalidateAll();
+	}
+
 	async function logout() {
 		// En JSON : sans type, SvelteKit prendrait ce DELETE pour un formulaire d'un autre site, et le
 		// refuserait en http sur le réseau local ; la session resterait ouverte.
@@ -439,6 +475,55 @@
 								</div>
 							</form>
 						{/if}
+					</Panel>
+					<Panel tag="ASSISTANT // MCP">
+						<p class="text">
+							Ton agent IA lit Preemdesk par MCP : l'état, les services, les conteneurs, la boîte
+							noire. En lecture seule, du réseau local, avec un jeton à lui. Tout agent qui tourne
+							chez toi et parle MCP en HTTP avec un en-tête convient : Claude Code, Gemini CLI, VS
+							Code, Cursor… Pas les applications web (Gemini, claude.ai, ChatGPT) : elles appellent
+							depuis leurs serveurs, et le MCP ne répond qu'au réseau local.
+						</p>
+						<p class="text">
+							{MCP_LEVELS[data.mcp?.level ?? 'facts']} Le niveau se règle dans le YAML (<code
+								>assistant.mcp.level</code
+							>).
+						</p>
+						{#if mcpToken}
+							<p class="text">L'adresse et l'en-tête à donner à ton agent :</p>
+							<pre class="code select">{location.origin}/mcp</pre>
+							<pre class="code select">Authorization: Bearer {mcpToken}</pre>
+							<details class="text">
+								<summary>Commande toute prête pour Claude Code ou Gemini CLI</summary>
+								{#each ['claude', 'gemini'] as agent (agent)}
+									<pre
+										class="code select">{agent} mcp add --transport http preemdesk {location.origin}/mcp --header "Authorization: Bearer {mcpToken}"</pre>
+								{/each}
+							</details>
+						{/if}
+						<div class="login-foot">
+							<p class="message" class:ok={mcpMessage?.ok} role="status">
+								{mcpMessage?.text ??
+									(data.mcp?.active ? 'Un jeton est actif.' : 'Aucun jeton : le MCP est fermé.')}
+							</p>
+							<div class="cw-chain">
+								{#if data.mcp?.active}
+									<button
+										type="button"
+										class="cmd cw-chain-item"
+										disabled={busy}
+										onclick={() => setMcp('DELETE')}>RETIRER</button
+									>
+								{/if}
+								<button
+									type="button"
+									class="cmd save cw-chain-item"
+									disabled={busy}
+									onclick={() => setMcp('POST')}
+									>{data.mcp?.active ? 'REMPLACER' : 'CRÉER UN JETON'}</button
+								>
+							</div>
+						</div>
 					</Panel>
 				</div>
 			{/if}
@@ -741,6 +826,8 @@
 		color: var(--color-red);
 	}
 	.narrow {
+		display: grid;
+		gap: 1rem;
 		width: min(26rem, 100%);
 		margin: 12vh auto 0;
 	}
@@ -775,6 +862,19 @@
 		padding: 0.6rem 0.8rem;
 		overflow-x: auto;
 		background: #000;
+	}
+	/* Un jeton à copier : il passe à la ligne, et un clic le sélectionne en entier (pas de presse-papiers en http). */
+	.code.select {
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+		user-select: all;
+	}
+	details .code {
+		margin-top: 0.5rem;
+	}
+	summary {
+		padding-block: 0.75rem;
+		cursor: pointer;
 	}
 	.rows {
 		display: flex;

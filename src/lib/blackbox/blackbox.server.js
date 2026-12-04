@@ -368,6 +368,38 @@ export function latestBoxes(now = Date.now()) {
 	return latest;
 }
 
+const DAY_MS = 86_400_000;
+
+/**
+ * Les captures des derniers jours, les plus récentes d'abord, une ligne chacune (l'assistant). `kept` : son
+ * détail est encore là.
+ * @param {number} days
+ * @param {number} [now]
+ */
+export const listBoxes = (days, now = Date.now()) =>
+	index()
+		.filter((entry) => entry.t > now - days * DAY_MS)
+		.sort((a, b) => b.t - a.t)
+		.map(({ id, key, t, end, title, severity, sig, again, file }) => ({
+			id,
+			alert: key,
+			t,
+			end,
+			title,
+			severity,
+			signature: sig,
+			again: again ?? 0,
+			kept: file
+		}));
+
+/**
+ * Ce qui a changé ces derniers jours : les images des conteneurs, les sections de la config.
+ * @param {number} days
+ * @param {number} [now]
+ */
+export const recentChanges = (days, now = Date.now()) =>
+	changes().events.filter((event) => event.t > now - days * DAY_MS);
+
 /** @param {string} key @param {number} t */
 export const boxAt = (key, t) =>
 	index().find((entry) => entry.file && entry.key === key && entry.t === t)?.id;

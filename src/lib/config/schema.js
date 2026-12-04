@@ -13,6 +13,7 @@ import { CARD_FIELDS } from '#lib/widgets/fields.js';
 import { REFRESH_STEPS } from '#lib/widgets/refresh.js';
 import { LOGOS } from '#lib/widgets/services/logos.js';
 import { LABEL_GROUPS } from '#lib/widgets/types.js';
+import { LEVELS } from '#lib/assistant/reads.js';
 import { hoursRange } from '#lib/kiosk.js';
 import { UPTIME_DAYS, parseWhen } from '#lib/history/uptime.js';
 import { MACHINE_ID, MAX_MACHINES } from '#lib/widgets/traffic/machines.js';
@@ -530,6 +531,12 @@ export const ConfigSchema = v.object({
 			lan: v.optional(v.array(AddressRange)),
 			proxies: v.optional(v.array(AddressRange)),
 			outside: v.optional(v.array(v.picklist(OUTSIDE_EXTRAS)))
+		})
+	),
+	// L'assistant IA (src/lib/assistant) : ce que le MCP envoie à l'agent. Le jeton, lui, vit dans .env.
+	assistant: v.optional(
+		v.object({
+			mcp: v.optional(v.object({ level: v.optional(v.picklist(LEVELS)) }))
 		})
 	),
 	// L'accès à la page (src/lib/auth/page-auth.js) : qui doit s'identifier, et l'en-tête d'un proxy
