@@ -111,6 +111,7 @@ import { machineRows } from './zoom.js';
 import { createSensors } from './sensors.js';
 import { buildGraph, diffGraph, discoverGraph, ipOfUrl } from './graph.js';
 import { containerOfUrl, dockerHostIp, placeResolver } from './places.js';
+import { assistantState } from '#lib/assistant/chat.server.js';
 
 /** Une alerte critique en cours, d'après la carte Alertes et son cache (données réelles seulement). */
 async function criticalAlert() {
@@ -973,6 +974,23 @@ function build(config, revision, providers, named) {
 		? shared(createCrowdsec(providers.crowdsec, json), 60000)
 		: undefined;
 	if (security) found.security = withSource(security, providers.crowdsec.sourceName ?? 'crowdsec');
+	// Ce que l'assistant a dépensé, du jour à l'année : ni la clé du modèle, ni les conversations.
+	if (providers.llm)
+		found.ai = withSource(async () => {
+			const { ready, message, level, budget, used, week, month, year, source } = assistantState();
+			return {
+				ready,
+				message,
+				level,
+				budget,
+				used,
+				week,
+				month,
+				year,
+				model: source?.model ?? providers.llm.model,
+				format: source?.format ?? providers.llm.format ?? 'openai'
+			};
+		}, providers.llm.sourceName ?? 'llm');
 	// Un onduleur par NUT : son état sert aussi aux alertes et au relevé de fond.
 	// Une API JSON quelconque (`kind: api`) : la réponse reste ici, la carte ne reçoit que les champs choisis.
 	const apiRaw = providers.api

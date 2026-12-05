@@ -152,7 +152,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'assistant.level':
 		'Ce qui part vers le modèle de l’assistant : facts (défaut ; l’état, les mesures, les captures sans leurs journaux), logs (les journaux des conteneurs en plus, masqués), all (les vrais noms du réseau, pour un modèle chez soi). Les adresses, domaines et e-mails deviennent des pseudonymes (HÔTE-1…) sauf en all ; les secrets de .env ne partent jamais. Changer de niveau recommence les conversations.',
 	'assistant.budget':
-		'Le plafond du jour, en jetons envoyés et reçus par le modèle de l’assistant (200000 par défaut, 1000 au moins) : atteint, l’assistant se tait jusqu’au lendemain (UTC). Compté en mémoire : un redémarrage le remet à zéro.',
+		'Le plafond du jour, en jetons envoyés et reçus par le modèle de l’assistant (200000 par défaut, 1000 au moins) : atteint, l’assistant se tait jusqu’au lendemain (minuit à l’heure du serveur, TZ). Compté jour par jour dans history/assistant-usage.json : un redémarrage ne le remet pas à zéro.',
 	'assistant.mcp':
 		'Le serveur MCP (/mcp), pour un agent qui tourne chez soi et parle MCP en HTTP (Claude Code, Gemini CLI, VS Code, Cursor…) : ses outils sont les lectures de l’assistant. Fermé tant qu’aucun jeton n’est créé (Réglages › ADMIN, qui donne aussi la commande à coller) ; coupé par PREEMDESK_READONLY.',
 	'assistant.mcp.level':

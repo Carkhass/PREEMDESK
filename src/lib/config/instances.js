@@ -47,6 +47,8 @@ const CARD_MODES = /** @type {const} */ ({
 	remote: 'one',
 	// Un CrowdSec par carte.
 	security: 'one',
+	// Le modèle de l'assistant : la première source llm, comme l'assistant.
+	ai: 'one',
 	// Une API par carte : celle qu'elle nomme, sinon la première source `kind: api`.
 	api: 'one',
 	ups: 'one',

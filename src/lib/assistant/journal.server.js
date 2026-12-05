@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { maskSecrets } from '#lib/blackbox/logs.js';
 import { secretValues } from '#lib/config/load.server.js';
 import { HISTORY_DIR } from '#lib/history/recorder.server.js';
-import { addEntry } from './journal.js';
+import { alertEvents } from '#lib/history/uptime.server.js';
+import { addEntry, outcomeOf } from './journal.js';
 
 /**
  * Le journal de l'assistant sur le disque, à côté de l'historique : lisible et effaçable depuis le chat. Les vrais
@@ -24,6 +25,18 @@ export function readJournal() {
 	} catch {
 		return [];
 	}
+}
+
+/**
+ * Les lignes, avec ce que leur panne est devenue depuis : relu à chaque fois, jamais écrit.
+ * @param {import('./journal.js').JournalEntry[]} entries
+ */
+export function withOutcomes(entries) {
+	if (!entries.some((entry) => entry.incident)) return entries;
+	const events = alertEvents();
+	return entries.map((entry) =>
+		entry.incident ? { ...entry, outcome: outcomeOf(entry.incident, events, entry.at) } : entry
+	);
 }
 
 /** @param {import('./journal.js').JournalEntry[]} entries */

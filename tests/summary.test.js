@@ -48,6 +48,14 @@ test('résumé : l’état suit la source, et les données le relèvent', () => 
 		summaryOf('containers', { status: 'down', data: { running: 1, total: 1 } }).level,
 		'down'
 	);
+	// L'assistant : sa part du plafond du jour, en alerte une fois atteint.
+	const spent = summaryOf('ai', { status: 'ok', data: { used: 50_000, budget: 200_000 } });
+	assert.equal(spent.short, '25 %');
+	assert.equal(spent.ratio, 0.25);
+	assert.equal(
+		summaryOf('ai', { status: 'ok', data: { used: 200_000, budget: 200_000 } }).level,
+		'warn'
+	);
 	// Une forme inattendue ne casse rien : l'étiquette garde son état, sans phrase.
 	assert.deepEqual(summaryOf('storage', { status: 'ok', data: { volumes: 'abc' } }), {
 		level: 'ok',

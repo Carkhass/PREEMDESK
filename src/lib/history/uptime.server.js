@@ -107,6 +107,9 @@ async function tick() {
  */
 export const readBlackbox = (id, locked) => openBox(id, (store().log ??= readLog()).events, locked);
 
+/** Le journal des alertes : naissances, aggravations, rétablissements. */
+export const alertEvents = () => (store().log ??= readLog()).events;
+
 /**
  * Lance la veille, une seule fois. Les historiques s'écrivent avec les autres (`saveHistory`, toutes les
  * 5 min) ; un arrêt propre les écrit aussi.

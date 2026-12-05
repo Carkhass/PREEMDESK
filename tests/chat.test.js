@@ -6,9 +6,19 @@ import {
 	splitText,
 	toolsFor,
 	trimMessages,
-	discordHeard
+	discordHeard,
+	addTokens,
+	dayKey,
+	tokenTotals
 } from '#lib/assistant/chat.js';
-import { addEntry, journalPrompt, recallFor, splitJournal } from '#lib/assistant/journal.js';
+import {
+	addEntry,
+	captureIn,
+	journalPrompt,
+	outcomeOf,
+	recallFor,
+	splitJournal
+} from '#lib/assistant/journal.js';
 import { anthropicRequest, fromAnthropic } from '#lib/assistant/anthropic.js';
 
 test('assistant : les lectures en outils OpenAI, et ce que demande une réponse', () => {
@@ -130,7 +140,7 @@ test('journal : une ligne par conversation, et le rappel', () => {
 	assert.equal(addEntry(entries, entry('c', []), 2).length, 2);
 	// Le service nommé passe devant les plus récentes.
 	assert.deepEqual(
-		recallFor(entries, 'Pourquoi Sonarr rame ?', 1).map((one) => one.id),
+		recallFor(entries, 'Pourquoi Sonarr rame ?', null, 1).map((one) => one.id),
 		['b', 'a']
 	);
 	assert.match(
@@ -232,4 +242,56 @@ test('anthropic : la réponse lue comme un message d’OpenAI, refus compris', (
 		/cyber/
 	);
 	assert.equal(fromAnthropic({ error: { message: 'non' } }), null);
+});
+
+test('journal : la panne de la capture, ce qu’elle est devenue, et son rappel en tête', () => {
+	assert.equal(
+		captureIn('Explique la panne de la capture mi8x2k3a-ab12 (« Sonarr »)'),
+		'mi8x2k3a-ab12'
+	);
+	assert.equal(captureIn('Pourquoi Sonarr ?'), null);
+	const incident = { box: 'b', key: 'svc:sonarr', t: 100 };
+	const events = [
+		{ t: 50, kind: 'resolved', id: 'svc:sonarr' },
+		{ t: 100, kind: 'open', id: 'svc:sonarr' },
+		{ t: 150, kind: 'open', id: 'svc:radarr' },
+		{ t: 200, kind: 'resolved', id: 'svc:sonarr' },
+		{ t: 300, kind: 'open', id: 'svc:sonarr' }
+	];
+	assert.deepEqual(outcomeOf(incident, events), { ended: 200, back: 300 });
+	assert.deepEqual(outcomeOf(incident, events.slice(0, 4)), { ended: 200, back: null });
+	assert.deepEqual(outcomeOf(incident, events.slice(0, 2)), { ended: null, back: null });
+	// Revenue avant la conversation : ce n'est pas un retour après la proposition.
+	assert.deepEqual(outcomeOf(incident, events, 400), { ended: 200, back: null });
+	const entries = [
+		{ id: 'a', at: 3, subject: 'récent', services: [], text: '' },
+		{ id: 'b', at: 2, subject: 'même panne', services: [], text: '', incident },
+		{ id: 'c', at: 1, subject: 'ancien', services: [], text: '' }
+	];
+	assert.deepEqual(
+		recallFor(entries, 'question', 'svc:sonarr', 1).map((one) => one.id),
+		['b', 'a']
+	);
+	const prompt = journalPrompt([{ ...entries[1], outcome: { ended: 0, back: 86_400_000 } }]);
+	assert.match(
+		prompt,
+		/panne svc:sonarr : rétablie le 1970-01-01 00:00, revenue le 1970-01-02 00:00/
+	);
+});
+
+test('jetons : du jour à l’année, à l’heure du serveur, les vieux jours retirés', () => {
+	// Samedi 5 décembre 2026 : la semaine part du lundi 30 novembre.
+	const now = new Date(2026, 11, 5, 12).getTime();
+	assert.equal(dayKey(now), '2026-12-05');
+	const days = {
+		'2026-12-05': 100,
+		'2026-12-01': 10,
+		'2026-11-30': 20,
+		'2026-11-29': 40,
+		'2026-01-02': 5,
+		'2025-12-31': 7,
+		'2026-12-06': 999
+	};
+	assert.deepEqual(tokenTotals(days, now), { day: 100, week: 130, month: 110, year: 175 });
+	assert.deepEqual(addTokens({ '2025-10-01': 3, '2026-12-05': 1 }, now, 4), { '2026-12-05': 5 });
 });

@@ -50,6 +50,7 @@ export const CARD_SIZES = {
 	uptime: { min: [14, MIN_HEIGHTS.uptime], def: [18, 10] },
 	remote: { min: [16, MIN_HEIGHTS.remote], def: [22, 10] },
 	security: { min: [14, MIN_HEIGHTS.security], def: [20, 10] },
+	ai: { min: [10, MIN_HEIGHTS.ai], def: [14, 8] },
 	api: { min: [10, MIN_HEIGHTS.api], def: [18, 8] },
 	frame: { min: [10, MIN_HEIGHTS.frame], def: [24, 14] },
 	notes: { min: [10, MIN_HEIGHTS.notes], def: [18, 10] },
@@ -79,7 +80,8 @@ export const FIT_CONTENT = new Set([
 	'weather',
 	'plex-now',
 	'speed',
-	'cameras'
+	'cameras',
+	'ai'
 ]);
 
 /** @param {string} type */

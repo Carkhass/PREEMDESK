@@ -251,6 +251,19 @@
 						>
 						{#if entry.subject}<span class="subject">{entry.subject}</span>{/if}
 						<span class="line">{entry.text}</span>
+						{#if entry.outcome}
+							<!-- Ce que la panne de la capture est devenue depuis : ce que la proposition a donné. -->
+							<span
+								class="meta font-mono outcome"
+								class:ok={entry.outcome.ended && !entry.outcome.back}
+								class:back={entry.outcome.back}
+								>{entry.outcome.back
+									? `Panne revenue le ${when(entry.outcome.back)}`
+									: entry.outcome.ended
+										? `Panne rétablie le ${when(entry.outcome.ended)}, pas revenue`
+										: 'Panne toujours en cours'}</span
+							>
+						{/if}
 						<button
 							type="button"
 							class="cw-card-action erase"
@@ -564,6 +577,15 @@
 	.meta {
 		color: var(--color-label);
 		font-size: 0.68rem;
+	}
+	.outcome {
+		margin-top: 0.2rem;
+	}
+	.outcome.ok {
+		color: var(--sec);
+	}
+	.outcome.back {
+		color: var(--color-warn);
 	}
 	.subject {
 		font-weight: 700;

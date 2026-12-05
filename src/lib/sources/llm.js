@@ -20,6 +20,7 @@ export default {
 	name: 'Modèle IA (OpenAI ou Anthropic)',
 	group: 'Outils',
 	help: 'Le modèle de l’assistant : il lit Preemdesk par ses outils, en lecture seule, et répond dans la page, par Telegram ou par Discord. Ce qui part dépend de assistant.level.',
+	cards: ['ai'],
 	fields: [
 		{
 			key: 'url',

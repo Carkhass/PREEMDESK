@@ -23,6 +23,8 @@ export const DEFAULT_REFRESH = {
 	uptime: 30,
 	remote: 60,
 	api: 60,
+	// Les jetons de l'assistant ne bougent que quand on lui parle.
+	ai: 30,
 	ups: 10,
 	// La météo change lentement, et Open-Meteo demande de ne pas l'interroger sans cesse.
 	weather: 900,

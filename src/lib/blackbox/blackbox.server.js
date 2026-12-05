@@ -368,6 +368,16 @@ export function latestBoxes(now = Date.now()) {
 	return latest;
 }
 
+/**
+ * La panne d'une capture, pour la rattacher à une conversation de l'assistant.
+ * @param {string} id
+ * @returns {import('#lib/assistant/journal.js').Incident | null}
+ */
+export function incidentOf(id) {
+	const entry = index().find((one) => one.id === id);
+	return entry ? { box: entry.id, key: entry.key, t: entry.t } : null;
+}
+
 const DAY_MS = 86_400_000;
 
 /**

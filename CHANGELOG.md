@@ -11,6 +11,11 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 - Le modèle de l'assistant peut parler le format d'Anthropic (`format: anthropic`, l'API de Claude), à côté de
   celui d'OpenAI.
 - Le chat prend les boutons des cartes ; le trait en haut des bulles est retiré.
+- Une conversation sur une capture de la boîte noire suit sa panne : sa ligne du journal dit si elle s'est rétablie,
+  puis si elle est revenue, et l'assistant le relit à la conversation suivante.
+- Une carte IA : les jetons que l'assistant a dépensés aujourd'hui face à son plafond, cette semaine, ce mois et
+  cette année, et son modèle. Le plafond du jour tient au redémarrage, et le jour finit à minuit à l'heure du serveur
+  (il finissait à minuit UTC).
 
 ## 0.8.0 — 5 décembre 2026
 

@@ -143,6 +143,7 @@ docs/
 | `speed`, titré DÉBIT // LATENCE (latence, gigue et pertes de chaque cible, courbe sur 1, 6 ou 24 h selon l'âge de l'historique ; débit du dernier test, tendance sur 30 jours, bouton TESTER) | latence mesurée par Preemdesk (connexions TCP chronométrées, `latency:`, historique dans `/data/history`) ; débit : test LibreSpeed fait par Preemdesk, `speedtest:` seulement (`src/lib/providers/speedtest.server.js`), sinon Speedtest Tracker ou MySpeed (`speedsources.js`) ; INTERFACES ▾ : le trafic d'interfaces cochées (`options.interfaces` : Node Exporter `source:interface`, nœud Proxmox, Freebox), relevé dans `/data/history` (`src/lib/widgets/speed/interfaces.js`) ; alertes : coupure critique, le reste orange (`speedAlerts`) |
 | `router`, titré BOX (ligne et son état, débit reçu et envoyé face à la capacité, courbe sur 10 min, appareils connectés, Wi-Fi, température) | Freebox OS : `/connection`, `/lan/browser/pub`, `/system`, `/wifi` ; version d'API lue sur `/api_version`, session par défi HMAC-SHA1 rouverte à l'expiration ; appairage depuis `/settings` (APPAIRER), le jeton reste au serveur, le navigateur n'a qu'une référence `pairing:` échangée à l'enregistrement (`freebox.server.js`) ; ligne coupée critique (`routerAlerts`), `router.down`/`router.up` pour FLUX ; ou OPNsense (passerelles, compteurs du WAN, table ARP, températures), UniFi sur UniFi OS (`stat/health`, clé d'API locale) ou OpenWrt (ubus, compte rpcd), dans la même forme (`routers.js`), débit calculé entre deux relevés de compteurs sauf UniFi ; capacité de la ligne inconnue : pas de jauge |
 | `home`, titré MAISON (résumé : lumières allumées, ouvertures, mouvements, présences, liste au clic ; puis les entités de `options.entities`, lues selon leur domaine, courbe sur 24 h des capteurs chiffrés ; ENTITÉS ▾ les choisit, avec une colonne ALARME et ses seuils, celles de la carte en tête) | Home Assistant `/api/states` et `/api/history/period` (toutes les 5 min), jeton d'un utilisateur dédié non administrateur ; seules les entités nommées par une carte partent au navigateur, la liste complète seulement au menu (`/api/home/entities`, fermé de l'extérieur) ; alertes : détecteurs de danger critiques, seuils `alert:` par entité (`homeAlerts`) |
+| `ai`, titrée IA (jetons de l'assistant aujourd'hui face à son plafond, jauge, puis semaine, mois et année, niveau, modèle ; plafond atteint en rouge) | l'assistant lui-même (`assistantState`, `chat.server.js`), jour par jour dans `/data/history/assistant-usage.json`, avec une source `llm` |
 | `tabs` (carte à onglets choisis : charge, flux, sorties…) | les widgets qu'elle contient |
 
 ## Design system → `docs/design-system.md`
@@ -548,8 +549,10 @@ format Anthropic en second adaptateur, fait), clé dans `.env`, mêmes gardes qu
   un journal ne doit pas survivre par là) : celles des services que la question nomme, 10 au plus, puis les 20 dernières
   (`recallFor`). Vrais noms sur le disque (chaque conversation a ses pseudonymes), secrets masqués à l'écriture, 500 au
   plus. ≡ JOURNAL, au pied du chat, les montre ; EFFACER une ligne, TOUT EFFACER en deux clics (`/api/assistant/journal`,
-  réseau local et session admin). Reste : la rattacher à l'incident, la boîte noire dirait si la panne a cessé, puis si
-  elle est revenue.
+  réseau local et session admin). Rattachée à sa panne (fait) : une conversation qui nomme une capture (« capture
+  <id> », qu'écrit ENVOYER À L'IA) ou en lit une garde son alerte (`incidentOf`) ; sa ligne dit, relue à chaque fois
+  dans le journal des alertes (`outcomeOf`), si la panne s'est rétablie, puis si elle est revenue après la
+  conversation, au modèle comme sous ≡ JOURNAL ; les lignes de la même panne sont rappelées en tête.
 - **Web** — Le chat n'y va pas : données privées, textes hostiles et sortie réseau ne se réunissent jamais dans le même appel.
   Deux contournements : les notes de version d'une image, lues sur GitHub par le serveur (étiquette
   `org.opencontainers.image.source`), sans IA ; CHERCHER EN LIGNE : le modèle propose une question, l'utilisateur la voit et la
@@ -603,13 +606,13 @@ format Anthropic en second adaptateur, fait), clé dans `.env`, mêmes gardes qu
   telle quelle, car `trimMessages` coupe le début et Anthropic lie chaque bloc de réflexion à tout ce qui le
   précède ; TESTER sans outil imposé, refusé par ses modèles récents).
   5. Bilan du mois, diagnostics automatiques, puis CHERCHER EN LIGNE, en tout dernier (décidé).
-- **Carte IA (compteur de jetons)** — Indépendante de l'assistant, une carte, un adaptateur par source, comme Lecture : jetons
-  reçus et envoyés, coût, modèles chargés, vitesse, mémoire graphique. Local : vLLM (`/metrics`, `vllm:prompt_tokens_total`),
-  llama.cpp (`/metrics`, lancé avec `--metrics`), Ollama (modèles chargés ; pas de compteur de jetons à vérifier). En ligne :
-  OpenRouter (`/api/v1/key` avec la clé ordinaire : dépense et limite ; `/api/v1/credits` exige une clé de gestion), LiteLLM
-  (une passerelle qui compte tout, à vérifier). OpenAI et Anthropic : seulement par une clé d'administration
-  d'organisation, jamais pour un compte individuel ; trop de droits pour un tableau de bord, en option avertie ou pas du
-  tout. Abonnements : pas d'API publique trouvée. Et les jetons de l'assistant lui-même, que chaque réponse donne.
+- **Carte IA** (faite, `src/lib/widgets/ai`) — Les jetons que l'assistant a dépensés aujourd'hui face à
+  `assistant.budget`, puis la semaine (depuis lundi), le mois et l'année en cours, son niveau et son modèle
+  (`assistantState`) : la carte de la source `llm`. Les jetons sont comptés jour par jour, à l'heure du serveur (`TZ`),
+  dans `/data/history/assistant-usage.json`, 400 jours (`addTokens`, `tokenTotals`) : le plafond tient au redémarrage.
+  Décidé avec l'utilisateur : rien d'autre. Les compteurs des fournisseurs demandent, chez OpenAI et Anthropic, une clé
+  d'administration d'organisation (trop de droits pour un tableau de bord), et les autres (OpenRouter, vLLM, llama.cpp,
+  LiteLLM) n'étaient qu'une partie des usages.
 - **À vérifier** — Un vrai modèle ; les conditions des fournisseurs ; les journaux par le socket Docker ou son proxy.
 
 ## Idées à creuser

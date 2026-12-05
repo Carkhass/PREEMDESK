@@ -1,6 +1,6 @@
 import { error, json } from '@sveltejs/kit';
 import { hasSession, requireSession } from '#lib/auth/guard.server.js';
-import { eraseJournal, readJournal } from '#lib/assistant/journal.server.js';
+import { eraseJournal, readJournal, withOutcomes } from '#lib/assistant/journal.server.js';
 
 /**
  * Le journal de l'assistant, lisible et effaçable depuis le chat : du réseau local (hooks.server.js), avec la
@@ -9,7 +9,7 @@ import { eraseJournal, readJournal } from '#lib/assistant/journal.server.js';
 
 export function GET({ cookies }) {
 	if (!hasSession(cookies)) error(401, 'Session admin requise');
-	return json(readJournal());
+	return json(withOutcomes(readJournal()));
 }
 
 /** Efface une ligne (`id`), ou tout le journal (`all: true`), jamais sur un corps illisible. */

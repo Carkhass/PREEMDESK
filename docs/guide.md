@@ -235,7 +235,12 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **L'assistant se souvient.** Chaque conversation laisse une ligne dans son journal (`history/assistant.json`) : le
   sujet, les services touchés, ce qu'il a trouvé et proposé. Il les relit en ouvrant la suivante, celles des services
   que tu nommes d'abord. ≡ JOURNAL, au pied du chat, les montre ; EFFACER retire une ligne, TOUT EFFACER le journal
-  entier (un second clic confirme). Une ligne dit ce qu'il a proposé, jamais ce qui a été fait.
+  entier (un second clic confirme). Une ligne dit ce qu'il a proposé, jamais ce qui a été fait. Une conversation
+  ouverte par ENVOYER À L'IA sur une capture de la boîte noire suit sa panne : sa ligne dit si elle s'est rétablie, puis
+  si elle est revenue depuis, et l'assistant le relit la fois suivante.
+- **Ce que l'assistant a dépensé.** La carte IA (bibliothèque, rubrique Outils) montre ses jetons du jour face à
+  `assistant.budget` (orange à 80 %, rouge au plafond, où il se tait jusqu'à minuit), puis ceux de la semaine, du
+  mois et de l'année, son niveau et son modèle. Le compte tient au redémarrage (`history/assistant-usage.json`).
 - **Brancher son agent IA (MCP).** Réglages › ADMIN › ASSISTANT // MCP › CRÉER UN JETON donne l'adresse
   (`https://…/mcp`) et l'en-tête (`Authorization: Bearer …`) : tout agent qui tourne chez soi et parle MCP en HTTP
   (« Streamable HTTP ») avec un en-tête s'y branche. En ligne de commande :

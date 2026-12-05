@@ -14,6 +14,56 @@ export const MAX_TOOL_CHARS = 24_000;
 export const DEFAULT_BUDGET = 200_000;
 /** Au-delà, les plus vieux échanges d'une conversation partent. */
 export const MAX_MESSAGES = 60;
+/** Jours de jetons gardés : de quoi compter toute l'année en cours. */
+export const KEEP_DAYS = 400;
+
+/** Le jour, à l'heure du serveur (`TZ`) : `2026-12-05`. @param {number} now */
+export const dayKey = (now) => {
+	const date = new Date(now);
+	const pad = (/** @type {number} */ n) => String(n).padStart(2, '0');
+	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+};
+
+/**
+ * Les jetons d'un appel ajoutés à leur jour ; les jours trop vieux partent.
+ * @param {Record<string, number>} days
+ * @param {number} now
+ * @param {number} tokens
+ */
+export function addTokens(days, now, tokens) {
+	const oldest = dayKey(now - KEEP_DAYS * 86_400_000);
+	const kept = Object.fromEntries(Object.entries(days).filter(([day]) => day >= oldest));
+	kept[dayKey(now)] = (Number(kept[dayKey(now)]) || 0) + tokens;
+	return kept;
+}
+
+/**
+ * Les jetons d'aujourd'hui, de la semaine (depuis lundi), du mois et de l'année en cours.
+ * @param {Record<string, number>} days
+ * @param {number} now
+ */
+export function tokenTotals(days, now) {
+	const today = dayKey(now);
+	const date = new Date(now);
+	const monday = dayKey(
+		new Date(
+			date.getFullYear(),
+			date.getMonth(),
+			date.getDate() - ((date.getDay() + 6) % 7)
+		).getTime()
+	);
+	const totals = { day: 0, week: 0, month: 0, year: 0 };
+	for (const [day, value] of Object.entries(days)) {
+		const tokens = Number(value) || 0;
+		// Un jour à venir (horloge reculée) ne compte pas.
+		if (day > today) continue;
+		if (day === today) totals.day += tokens;
+		if (day >= monday) totals.week += tokens;
+		if (day.startsWith(today.slice(0, 7))) totals.month += tokens;
+		if (day.startsWith(today.slice(0, 4))) totals.year += tokens;
+	}
+	return totals;
+}
 
 /** Ce que le modèle lit avant tout. @param {Date} now */
 export const systemPrompt = (now) =>

@@ -283,6 +283,16 @@ const SAYS = {
 		const n = num(d.total) ?? (d.rows ?? d.bans ?? []).length;
 		return { text: plural(n, 'adresse bannie', 'adresses bannies'), short: `${n}` };
 	},
+	ai: (d) =>
+		num(d.used) === null || !d.budget
+			? { text: '', short: '' }
+			: {
+					text: `${d.used.toLocaleString('fr-FR')} / ${d.budget.toLocaleString('fr-FR')} jetons`,
+					short: `${Math.round((d.used / d.budget) * 100)} %`,
+					ratio: part((d.used / d.budget) * 100),
+					tone: 'use',
+					level: d.used >= d.budget ? 'warn' : undefined
+				},
 	api: (d) => {
 		const [key, value] = Object.entries(d.values ?? {})[0] ?? [];
 		return {

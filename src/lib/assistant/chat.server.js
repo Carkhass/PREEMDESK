@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { providerInstances } from '#lib/config/instances.js';
 import { getConfig, isReadOnly } from '#lib/config/load.server.js';
 import { request } from '#lib/providers/http.server.js';
@@ -6,14 +8,18 @@ import {
 	DEFAULT_BUDGET,
 	MAX_TOOL_CHARS,
 	MAX_TURNS,
+	addTokens,
 	nextStep,
 	systemPrompt,
+	tokenTotals,
 	toolsFor,
 	trimMessages
 } from './chat.js';
+import { HISTORY_DIR } from '#lib/history/recorder.server.js';
 import { anthropicRequest, fromAnthropic } from './anthropic.js';
-import { journalPrompt, recallFor, splitJournal } from './journal.js';
-import { noteJournal, readJournal } from './journal.server.js';
+import { incidentOf } from '#lib/blackbox/blackbox.server.js';
+import { captureIn, journalPrompt, recallFor, splitJournal } from './journal.js';
+import { noteJournal, readJournal, withOutcomes } from './journal.server.js';
 import { levelOf } from './reads.js';
 import { ReadError, catalog, maskFor, runRead } from './reads.server.js';
 
@@ -31,28 +37,51 @@ const MODEL_TIMEOUT_MS = 60_000;
 export class AssistantError extends Error {}
 
 /**
- * @typedef {{ level: string, format: string, mask: ReturnType<typeof maskFor>, messages: any[], last: number, journal: string }} Conversation
+ * @typedef {{ level: string, format: string, mask: ReturnType<typeof maskFor>, messages: any[], last: number, journal: string, incident: import('./journal.js').Incident | null }} Conversation
  */
 const holder = /** @type {any} */ (globalThis);
 /** @returns {Map<string, Conversation>} */
 const conversations = () => (holder.__preemdeskChats ??= new Map());
-/** shortcut: le compteur du jour vit en mémoire et repart de zéro au redémarrage ; à écrire dans /data s'il doit tenir. */
-const usage = () => (holder.__preemdeskLlmUsage ??= { day: '', tokens: 0 });
 
-/** @param {number} now */
-const dayOf = (now) => new Date(now).toISOString().slice(0, 10);
+/** Les jetons de l'assistant jour par jour, à côté de son journal : ils tiennent au redémarrage. */
+const USAGE_PATH = join(HISTORY_DIR, 'assistant-usage.json');
+/** @returns {Record<string, number>} */
+const usage = () => (holder.__preemdeskLlmDays ??= readUsage());
+
+function readUsage() {
+	try {
+		const days = JSON.parse(readFileSync(USAGE_PATH, 'utf8'));
+		return days && typeof days === 'object' && !Array.isArray(days) ? days : {};
+	} catch {
+		return {};
+	}
+}
+
+/** @param {number} now @param {number} tokens */
+function spend(now, tokens) {
+	const days = (holder.__preemdeskLlmDays = addTokens(usage(), now, tokens));
+	try {
+		mkdirSync(HISTORY_DIR, { recursive: true });
+		writeFileSync(`${USAGE_PATH}.tmp`, JSON.stringify(days));
+		renameSync(`${USAGE_PATH}.tmp`, USAGE_PATH);
+	} catch (error) {
+		console.error(
+			`[assistant] compteur de jetons : écriture impossible dans ${HISTORY_DIR} (${error instanceof Error ? error.message : error})`
+		);
+	}
+}
 
 /**
  * Ce que l'assistant peut faire maintenant : son modèle, son niveau, son plafond, ou pourquoi il se tait.
  * @param {number} [now]
- * @returns {{ ready: boolean, message: string, level: string, budget: number, used: number, name?: string, source?: any }}
+ * @returns {{ ready: boolean, message: string, level: string, budget: number, used: number, week: number, month: number, year: number, name?: string, source?: any }}
  */
 export function assistantState(now = Date.now()) {
 	const { config } = getConfig();
 	const source = providerInstances(config.providers).find((one) => one.kind === 'llm');
 	const budget = Number(config.assistant?.budget ?? DEFAULT_BUDGET);
-	const used = usage().day === dayOf(now) ? usage().tokens : 0;
-	const base = { level: levelOf(config.assistant?.level), budget, used };
+	const { day: used, week, month, year } = tokenTotals(usage(), now);
+	const base = { level: levelOf(config.assistant?.level), budget, used, week, month, year };
 	if (isReadOnly())
 		return {
 			...base,
@@ -147,8 +176,7 @@ async function callModel(source, messages, tools, last, mask) {
 export async function converse(id, text, now = Date.now()) {
 	const state = assistantState(now);
 	if (!state.ready) throw new AssistantError(state.message);
-	const count = usage();
-	if (count.day !== dayOf(now)) Object.assign(count, { day: dayOf(now), tokens: 0 });
+	let used = state.used;
 
 	for (const [key, old] of conversations())
 		if (old.last < now - IDLE_MS) conversations().delete(key);
@@ -159,8 +187,12 @@ export async function converse(id, text, now = Date.now()) {
 	if (!conversation || conversation.level !== state.level || conversation.format !== format) {
 		key = id ?? randomUUID();
 		const mask = maskFor(state.level);
+		const box = captureIn(text);
+		const incident = box ? incidentOf(box) : null;
 		// Le journal, rappelé par le masque de cette conversation : ses pseudonymes, jamais de secret.
-		const recall = mask.text(journalPrompt(recallFor(readJournal(), text)));
+		const recall = mask.text(
+			journalPrompt(withOutcomes(recallFor(readJournal(), text, incident?.key)))
+		);
 		conversation = {
 			level: state.level,
 			format,
@@ -173,7 +205,9 @@ export async function converse(id, text, now = Date.now()) {
 			],
 			last: now,
 			// Un pont garde sa clé d'une conversation à l'autre (/new) : le journal a la sienne.
-			journal: randomUUID()
+			journal: randomUUID(),
+			// La panne dont elle parle : sa ligne du journal dira ensuite si elle a cessé, puis si elle est revenue.
+			incident
 		};
 		conversations().set(key, conversation);
 		for (const old of [...conversations().keys()].slice(
@@ -184,12 +218,14 @@ export async function converse(id, text, now = Date.now()) {
 	}
 	conversation.last = now;
 	const { mask, level } = conversation;
+	const named = conversation.incident ? null : captureIn(text);
+	if (named) conversation.incident = incidentOf(named);
 	conversation.messages.push({ role: 'user', content: mask.text(text) });
 	conversation.messages = trimMessages(conversation.messages);
 	const tools = toolsFor(catalog(level));
 
 	for (let turn = 0; turn < MAX_TURNS; turn++) {
-		if (count.tokens >= state.budget)
+		if (used >= state.budget)
 			throw new AssistantError(
 				`Plafond du jour atteint (${state.budget.toLocaleString('fr-FR')} jetons) : l’assistant reprend demain, ou monte assistant.budget.`
 			);
@@ -201,9 +237,11 @@ export async function converse(id, text, now = Date.now()) {
 			last,
 			mask
 		);
-		count.tokens += Number.isFinite(tokens)
+		const spent = Number.isFinite(tokens)
 			? tokens
 			: Math.ceil(JSON.stringify(conversation.messages).length / 4);
+		used += spent;
+		spend(now, spent);
 		const step = nextStep(message);
 		if (!step.calls.length || last) {
 			const { text: shown, line } = splitJournal(step.text);
@@ -216,9 +254,10 @@ export async function converse(id, text, now = Date.now()) {
 					at: now,
 					subject: mask.restore(line.subject),
 					services: line.services.map(mask.restore),
-					text: mask.restore(line.text)
+					text: mask.restore(line.text),
+					...(conversation.incident ? { incident: conversation.incident } : {})
 				});
-			return { id: key, reply: mask.restore(reply), used: count.tokens, budget: state.budget };
+			return { id: key, reply: mask.restore(reply), used, budget: state.budget };
 		}
 		conversation.messages.push({
 			role: 'assistant',
@@ -228,6 +267,9 @@ export async function converse(id, text, now = Date.now()) {
 			...(message.blocks ? { blocks: message.blocks } : {})
 		});
 		for (const call of step.calls) {
+			// Une capture lue par le modèle rattache aussi la conversation à sa panne.
+			if (call.name === 'incident' && !conversation.incident && typeof call.args.id === 'string')
+				conversation.incident = incidentOf(call.args.id);
 			let content;
 			try {
 				content = JSON.stringify(await runRead(call.name, call.args, level, mask));

@@ -54,6 +54,8 @@ import Downloads from './downloads/Component.svelte';
 import { meta as downloadsMeta } from './downloads/meta.js';
 import Frame from './frame/Component.svelte';
 import Security from './security/Component.svelte';
+import Ai from './ai/Component.svelte';
+import { meta as aiMeta } from './ai/meta.js';
 import { meta as securityMeta } from './security/meta.js';
 import { meta as frameMeta } from './frame/meta.js';
 import Notes from './notes/Component.svelte';
@@ -113,6 +115,7 @@ export const WIDGETS = {
 	uptime: { meta: uptimeMeta, Component: Uptime },
 	remote: { meta: remoteMeta, Component: Remote },
 	security: { meta: securityMeta, Component: Security },
+	ai: { meta: aiMeta, Component: Ai },
 	api: { meta: apiMeta, Component: Api },
 	frame: { meta: frameMeta, Component: Frame },
 	notes: { meta: notesMeta, Component: Notes },
