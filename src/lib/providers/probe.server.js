@@ -11,6 +11,9 @@ const PROBE_TIMEOUT_MS = 6000;
  * @returns {{ ok: boolean, message: string }}
  */
 export function readProbe(id, { status, body, ms }) {
+	// Une fiche qui sait lire les erreurs de son service le dit mieux que le code seul.
+	const said = status >= 400 ? sourceById(id)?.refusal?.(status, body) : null;
+	if (said) return { ok: false, message: said };
 	if (status === 401 || status === 403) return { ok: false, message: 'identifiants refusés' };
 	if (status === 404) return { ok: false, message: "ce service n'est pas à cette adresse" };
 	if (status >= 300 && status < 400) {

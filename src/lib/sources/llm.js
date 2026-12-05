@@ -95,6 +95,20 @@ export default {
 			]
 		})
 	}),
+	// Un nom de modèle inconnu répond 404, un effort refusé 400 : la raison du fournisseur, coupée, vaut mieux que
+	// « ce service n'est pas à cette adresse ». Gemini enveloppe parfois l'erreur dans un tableau.
+	refusal: (status, body) => {
+		if (status === 401 || status === 403) return null;
+		try {
+			const data = JSON.parse(body);
+			const said = (Array.isArray(data) ? data[0] : data)?.error?.message;
+			return typeof said === 'string'
+				? `le modèle refuse (${status}) : ${said.slice(0, 200)}`
+				: null;
+		} catch {
+			return null;
+		}
+	},
 	accept: (body) => {
 		try {
 			const message = JSON.parse(body)?.choices?.[0]?.message;

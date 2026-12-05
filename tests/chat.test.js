@@ -76,3 +76,20 @@ test('assistant : l’effort de réflexion ne part que s’il est choisi', async
 	assert.equal(body({}).reasoning_effort, undefined);
 	assert.equal(body({ effort: 'low' }).reasoning_effort, 'low');
 });
+
+test('assistant : TESTER dit pourquoi le modèle refuse, sans réécrire le reste', async () => {
+	const { readProbe } = await import('#lib/providers/probe.server.js');
+	const gemini = JSON.stringify([{ error: { code: 400, message: 'Invalid reasoning_effort' } }]);
+	assert.equal(
+		readProbe('llm', { status: 400, body: gemini, ms: 1 }).message,
+		'le modèle refuse (400) : Invalid reasoning_effort'
+	);
+	assert.equal(
+		readProbe('llm', { status: 404, body: 'introuvable', ms: 1 }).message,
+		"ce service n'est pas à cette adresse"
+	);
+	assert.equal(
+		readProbe('llm', { status: 401, body: '{"error":{"message":"bad key"}}', ms: 1 }).message,
+		'identifiants refusés'
+	);
+});

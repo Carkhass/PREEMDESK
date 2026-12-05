@@ -18,6 +18,7 @@ import * as v from 'valibot';
  *   severity?: Severity,
  *   probe?: (values: Record<string, any>) => ProbeRequest,
  *   accept?: (body: string) => { ok: false, message: string } | null,
+ *   refusal?: (status: number, body: string) => string | null,
  *   machine?: string,
  *   address?: string,
  *   cards?: string[],
@@ -27,7 +28,7 @@ import * as v from 'valibot';
  * }} Source
  * Une fiche : `fields` pour la page de réglages, `schema` pour le YAML, `docs` pour l'éditeur (`''` : la
  * source elle-même), `severity` par défaut de ses alertes, `probe` la requête la plus légère qui prouve
- * qu'elle répond (`accept` lit les réponses 200 qui sont des refus), `address` son adresse habituelle, port
+ * qu'elle répond (`accept` lit les réponses 200 qui sont des refus, `refusal` dit pourquoi une erreur, avant le message commun), `address` son adresse habituelle, port
  * par défaut compris (l'exemple du champ Adresse, et son port en aide dessous), `machine` si son hôte est une
  * machine où se connecter, `frame: false` si son interface refuse de s'ouvrir dans la page, `cards`
  * les cartes qu'elle alimente, `metrics` les mesures qu'elle offre aux tuiles de Services, `page: false`
