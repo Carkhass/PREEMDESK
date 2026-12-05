@@ -8,6 +8,7 @@ import {
 	trimMessages,
 	discordHeard
 } from '#lib/assistant/chat.js';
+import { addEntry, journalPrompt, recallFor, splitJournal } from '#lib/assistant/journal.js';
 
 test('assistant : les lectures en outils OpenAI, et ce que demande une réponse', () => {
 	const [tool] = toolsFor([{ name: 'status', description: 'État', params: { type: 'object' } }]);
@@ -92,4 +93,48 @@ test('assistant : TESTER dit pourquoi le modèle refuse, sans réécrire le rest
 		readProbe('llm', { status: 401, body: '{"error":{"message":"bad key"}}', ms: 1 }).message,
 		'identifiants refusés'
 	);
+});
+
+test('journal : la ligne du modèle retirée de la réponse, lue même habillée', () => {
+	const { text, line } = splitJournal(
+		'Sonarr est tombé à 3 h.\n$ docker restart sonarr\n**JOURNAL:** Sonarr tombé | sonarr, aucun | OOM à 3 h ; proposé de le relancer**'
+	);
+	assert.equal(text, 'Sonarr est tombé à 3 h.\n$ docker restart sonarr');
+	assert.deepEqual(line, {
+		subject: 'Sonarr tombé',
+		services: ['sonarr'],
+		text: 'OOM à 3 h ; proposé de le relancer'
+	});
+	assert.equal(splitJournal('Rien à dire.').line, null);
+	// Sans ses trois champs, la ligne entière est le résumé ; jamais plus de 200 caractères.
+	const loose = splitJournal(`JOURNAL: ${'x'.repeat(300)}`);
+	assert.equal(loose.text, '');
+	assert.equal(loose.line?.text.length, 200);
+});
+
+test('journal : une ligne par conversation, et le rappel', () => {
+	const at = Date.UTC(2026, 11, 5, 9, 30);
+	/** @param {string} id @param {string[]} services */
+	const entry = (id, services) => ({ id, at, subject: id, services, text: '…' });
+	let entries = addEntry([], entry('a', ['plex']));
+	entries = addEntry(entries, entry('b', ['sonarr']));
+	entries = addEntry(entries, { ...entry('a', ['plex']), text: 'mis à jour' });
+	assert.deepEqual(
+		entries.map((one) => [one.id, one.text]),
+		[
+			['a', 'mis à jour'],
+			['b', '…']
+		]
+	);
+	assert.equal(addEntry(entries, entry('c', []), 2).length, 2);
+	// Le service nommé passe devant les plus récentes.
+	assert.deepEqual(
+		recallFor(entries, 'Pourquoi Sonarr rame ?', 1).map((one) => one.id),
+		['b', 'a']
+	);
+	assert.match(
+		journalPrompt(entries),
+		/^Ton journal.*\n- 2026-12-05 09:30 · a · plex · mis à jour/
+	);
+	assert.equal(journalPrompt([]), '');
 });

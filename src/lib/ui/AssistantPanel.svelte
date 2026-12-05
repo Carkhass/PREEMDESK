@@ -18,6 +18,10 @@
 	let messages = $state([]);
 	let draft = $state('');
 	let busy = $state(false);
+	/** Le journal ouvert à la place de la conversation, sinon `null`. @type {import('#lib/assistant/journal.js').JournalEntry[] | null} */
+	let journal = $state(null);
+	/** TOUT EFFACER attend sa confirmation, au même endroit. */
+	let armed = $state(false);
 	/** @type {{ login?: boolean, ready?: boolean, message?: string, level?: string, used?: number, budget?: number, name?: string | null } | null} */
 	let info = $state(null);
 	/** @type {HTMLElement | undefined} */
@@ -67,6 +71,7 @@
 	async function send(question) {
 		const text = question.trim();
 		if (!text || busy) return;
+		journal = null;
 		messages.push({ role: 'user', text });
 		draft = '';
 		busy = true;
@@ -107,6 +112,40 @@
 		messages = [];
 	}
 
+	async function toggleJournal() {
+		armed = false;
+		if (journal) {
+			journal = null;
+			return;
+		}
+		const response = await fetch('/api/assistant/journal').catch(() => null);
+		journal = response?.ok ? ((await response.json().catch(() => null)) ?? []) : [];
+	}
+
+	/** Une ligne, ou tout le journal (`null`) au second clic. @param {string | null} entry */
+	async function erase(entry) {
+		if (!entry && !armed) {
+			armed = true;
+			return;
+		}
+		armed = false;
+		const response = await fetch('/api/assistant/journal', {
+			method: 'DELETE',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify(entry ? { id: entry } : { all: true })
+		}).catch(() => null);
+		if (response?.ok && journal) journal = entry ? journal.filter((one) => one.id !== entry) : [];
+	}
+
+	/** @param {number} at */
+	const when = (at) =>
+		new Date(at).toLocaleString('fr-FR', {
+			day: 'numeric',
+			month: 'short',
+			hour: '2-digit',
+			minute: '2-digit'
+		});
+
 	function close() {
 		assistantPanel.open = false;
 		// Le focus revient à son bouton, d'où on l'a ouvert.
@@ -128,6 +167,8 @@
 	$effect(() => {
 		if (!assistantPanel.open) return;
 		untrack(() => {
+			journal = null;
+			armed = false;
 			measure();
 			refresh();
 			tick().then(() => input?.focus());
@@ -194,13 +235,37 @@
 		</header>
 
 		<div class="log" bind:this={log} role="log" aria-live="polite">
-			{#if !messages.length}
+			{#if journal}
+				{#if !journal.length}
+					<p class="msg ai intro">
+						Journal vide. Chaque conversation y laisse une ligne, ce que j’ai trouvé et proposé, que
+						je relis en ouvrant la suivante.
+					</p>
+				{/if}
+				{#each journal as entry (entry.id)}
+					<div class="msg ai entry">
+						<span class="meta font-mono"
+							>{when(entry.at)}{entry.services.length
+								? ` · ${entry.services.join(', ')}`
+								: ''}</span
+						>
+						{#if entry.subject}<span class="subject">{entry.subject}</span>{/if}
+						<span class="line">{entry.text}</span>
+						<button
+							type="button"
+							class="key-action erase"
+							aria-label="Effacer : {entry.subject || entry.text}"
+							onclick={() => erase(entry.id)}>EFFACER</button
+						>
+					</div>
+				{/each}
+			{:else if !messages.length}
 				<p class="msg ai intro">
 					Je lis l’état, les services, les conteneurs et la boîte noire, sans rien toucher. Une
 					commande que je propose se lance à la main, dans le shell ; en rouge, relis-la.
 				</p>
 			{/if}
-			{#each messages as message, index (index)}
+			{#each journal ? [] : messages as message, index (index)}
 				<div
 					class="msg {message.role === 'user'
 						? 'me'
@@ -254,8 +319,31 @@
 			>
 		</form>
 		<footer class="keys">
-			<button type="button" class="key-action" disabled={!messages.length || busy} onclick={restart}
-				><kbd>+</kbd>NOUVELLE</button
+			{#if journal}
+				<button
+					type="button"
+					class="key-action"
+					class:armed
+					disabled={!journal.length}
+					onclick={() => erase(null)}
+					><kbd>×</kbd><span class="swap"
+						><span class:off={armed}>TOUT EFFACER</span><span class:off={!armed}>CONFIRMER</span
+						></span
+					></button
+				>
+			{:else}
+				<button
+					type="button"
+					class="key-action"
+					disabled={!messages.length || busy}
+					onclick={restart}><kbd>+</kbd>NOUVELLE</button
+				>
+			{/if}
+			<button
+				type="button"
+				class="key-action"
+				disabled={!info || info.login}
+				onclick={toggleJournal}><kbd>≡</kbd>{journal ? 'CHAT' : 'JOURNAL'}</button
 			>
 			<button type="button" class="key-action" onclick={close}><kbd>ÉCHAP</kbd>FERMER</button>
 		</footer>
@@ -465,6 +553,36 @@
 	.line {
 		min-height: 1lh;
 		white-space: pre-wrap;
+	}
+	/* Le journal : la date et les services en petit, le sujet, le résumé, EFFACER au bout. */
+	.entry {
+		max-width: 100%;
+		align-self: stretch;
+	}
+	.meta {
+		color: var(--color-label);
+		font-size: 0.68rem;
+	}
+	.subject {
+		font-weight: 700;
+	}
+	.erase {
+		align-self: flex-end;
+		margin: 0 -0.5rem -0.4rem 0;
+		font-size: 0.8rem;
+	}
+	/* Les deux libellés l'un sur l'autre : CONFIRMER tombe sous le pointeur, à la largeur du plus long. */
+	.swap {
+		display: grid;
+	}
+	.swap > * {
+		grid-area: 1 / 1;
+	}
+	.swap .off {
+		visibility: hidden;
+	}
+	.armed:not(:disabled) {
+		color: var(--color-red);
 	}
 	.command {
 		margin: 0.3rem 0;

@@ -1,0 +1,58 @@
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { maskSecrets } from '#lib/blackbox/logs.js';
+import { secretValues } from '#lib/config/load.server.js';
+import { HISTORY_DIR } from '#lib/history/recorder.server.js';
+import { addEntry } from './journal.js';
+
+/**
+ * Le journal de l'assistant sur le disque, à côté de l'historique : lisible et effaçable depuis le chat. Les vrais
+ * noms y sont gardés (chaque conversation a ses pseudonymes, le rappel repasse par le masque de la nouvelle), les
+ * secrets jamais.
+ */
+
+const PATH = join(HISTORY_DIR, 'assistant.json');
+
+/** @returns {import('./journal.js').JournalEntry[]} Les plus récentes d'abord. */
+export function readJournal() {
+	try {
+		const entries = JSON.parse(readFileSync(PATH, 'utf8'));
+		// Un fichier retouché à la main ne doit pas faire tomber le chat.
+		return Array.isArray(entries)
+			? entries.filter((one) => typeof one?.id === 'string' && Array.isArray(one.services))
+			: [];
+	} catch {
+		return [];
+	}
+}
+
+/** @param {import('./journal.js').JournalEntry[]} entries */
+function save(entries) {
+	try {
+		mkdirSync(HISTORY_DIR, { recursive: true });
+		writeFileSync(`${PATH}.tmp`, JSON.stringify(entries));
+		renameSync(`${PATH}.tmp`, PATH);
+	} catch (error) {
+		console.error(
+			`[assistant] journal : écriture impossible dans ${HISTORY_DIR} (${error instanceof Error ? error.message : error})`
+		);
+	}
+}
+
+/** La ligne d'une conversation, à la place de la précédente. @param {import('./journal.js').JournalEntry} entry */
+export function noteJournal(entry) {
+	const secrets = secretValues();
+	/** @param {string} text */
+	const masked = (text) => maskSecrets(text, secrets);
+	save(
+		addEntry(readJournal(), {
+			...entry,
+			subject: masked(entry.subject),
+			services: entry.services.map(masked),
+			text: masked(entry.text)
+		})
+	);
+}
+
+/** Efface une ligne, ou tout le journal (`null`). @param {string | null} id */
+export const eraseJournal = (id) => save(id ? readJournal().filter((one) => one.id !== id) : []);

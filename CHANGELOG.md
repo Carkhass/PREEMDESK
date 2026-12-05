@@ -5,6 +5,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- L'assistant tient un journal : une ligne par conversation (sujet, services, ce qu'il a proposé), qu'il relit en
+  ouvrant la suivante. ≡ JOURNAL, au pied du chat, la montre et l'efface.
 - Sous le shell, MONTRER À L'ASSISTANT devient MONTRER À L'IA, comme ENVOYER À L'IA.
 
 ## 0.8.0 — 5 décembre 2026

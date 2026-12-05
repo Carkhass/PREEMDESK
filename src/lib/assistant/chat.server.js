@@ -11,6 +11,8 @@ import {
 	toolsFor,
 	trimMessages
 } from './chat.js';
+import { journalPrompt, recallFor, splitJournal } from './journal.js';
+import { noteJournal, readJournal } from './journal.server.js';
 import { levelOf } from './reads.js';
 import { ReadError, catalog, maskFor, runRead } from './reads.server.js';
 
@@ -28,7 +30,7 @@ const MODEL_TIMEOUT_MS = 60_000;
 export class AssistantError extends Error {}
 
 /**
- * @typedef {{ level: string, mask: ReturnType<typeof maskFor>, messages: any[], last: number }} Conversation
+ * @typedef {{ level: string, mask: ReturnType<typeof maskFor>, messages: any[], last: number, journal: string }} Conversation
  */
 const holder = /** @type {any} */ (globalThis);
 /** @returns {Map<string, Conversation>} */
@@ -131,11 +133,21 @@ export async function converse(id, text, now = Date.now()) {
 	// Le niveau a changé : la conversation repart, avec un masque à ce niveau.
 	if (!conversation || conversation.level !== state.level) {
 		key = id ?? randomUUID();
+		const mask = maskFor(state.level);
+		// Le journal, rappelé par le masque de cette conversation : ses pseudonymes, jamais de secret.
+		const recall = mask.text(journalPrompt(recallFor(readJournal(), text)));
 		conversation = {
 			level: state.level,
-			mask: maskFor(state.level),
-			messages: [{ role: 'system', content: systemPrompt(new Date(now)) }],
-			last: now
+			mask,
+			messages: [
+				{
+					role: 'system',
+					content: [systemPrompt(new Date(now)), recall].filter(Boolean).join('\n\n')
+				}
+			],
+			last: now,
+			// Un pont garde sa clé d'une conversation à l'autre (/new) : le journal a la sienne.
+			journal: randomUUID()
 		};
 		conversations().set(key, conversation);
 		for (const old of [...conversations().keys()].slice(
@@ -164,9 +176,18 @@ export async function converse(id, text, now = Date.now()) {
 		const message = data.choices[0].message;
 		const step = nextStep(message);
 		if (!step.calls.length || last) {
-			const reply =
-				step.text || 'Je n’ai pas trouvé de réponse : reformule ou précise la question.';
-			conversation.messages.push({ role: 'assistant', content: reply });
+			const { text: shown, line } = splitJournal(step.text);
+			const reply = shown || 'Je n’ai pas trouvé de réponse : reformule ou précise la question.';
+			// Sa ligne reste dans la conversation : il la réécrit au tour suivant.
+			conversation.messages.push({ role: 'assistant', content: step.text || reply });
+			if (line)
+				noteJournal({
+					id: conversation.journal,
+					at: now,
+					subject: mask.restore(line.subject),
+					services: line.services.map(mask.restore),
+					text: mask.restore(line.text)
+				});
 			return { id: key, reply: mask.restore(reply), used: count.tokens, budget: state.budget };
 		}
 		conversation.messages.push({

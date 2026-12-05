@@ -58,7 +58,7 @@ src/
     history/       # historique tenu par Preemdesk (Unraid), relevé en fond, gardé dans /data/history
     blackbox/      # boîte noire : captures des alertes, journaux masqués, signatures de pannes
     assistant/     # assistant IA : lectures sûres (reads.server.js), masque (mask.js), niveaux, MCP (mcp*.js),
-                   # chat avec le modèle (chat*.js), ponts Telegram et Discord (telegram.server.js, discord.server.js)
+                   # chat avec le modèle (chat*.js), son journal (journal*.js), ponts Telegram et Discord (telegram.server.js, discord.server.js)
     terminal/      # shell local : protocole, verrou (UNLOCK), pseudo-terminal, machines connues, WebSocket
     zones.js       # d'où vient une visite : réseau local (tout) ou extérieur (un affichage)
     ui/            # cadre commun, en-tête, panneau de réglages
@@ -539,12 +539,17 @@ format Anthropic en second adaptateur), clé dans `.env`, mêmes gardes que les 
   coller dans le shell sans les lancer, une à la fois, sans retour à la ligne ; l'assistant ne voit pas le shell : MONTRER À
   L'ASSISTANT envoie la sortie sélectionnée.
 - **Mono-utilisateur** — Pas de comptes : un mot de passe admin, un chat, un journal. Tempéraments : sobre, netrunner, texte libre.
-- **Mémoire** — La conversation s'oublie à la fermeture. Reste un journal de l'assistant (`/data/history/assistant.json`) : une
-  ligne par conversation (date, sujet, services touchés, 200 caractères), écrite par le modèle à la fin de chaque réponse et
-  remplacée au tour suivant, donc sans appel de plus ni perte si l'onglet se ferme. Elle dit ce qui a été proposé, pas ce qui
-  a été fait ; rattachée à l'incident, la boîte noire dit si la panne a cessé, puis si elle est revenue. Rappelées au modèle :
-  celles du service en cause, puis les 20 dernières. Lisibles, effaçables, 500 au plus, masquées à l'écriture, traitées
-  comme des données (une consigne glissée dans un journal ne doit pas survivre par là).
+- **Mémoire** (faite, `journal.js`, `journal.server.js`) — La conversation s'oublie à la fermeture. Reste le journal de
+  l'assistant (`/data/history/assistant.json`) : une ligne par conversation (date, sujet, services touchés, 200 caractères),
+  que le modèle écrit au bout de chaque réponse (`JOURNAL: sujet | services | résumé`, retirée de l'affichage,
+  `splitJournal`) et qui remplace celle de sa conversation au tour suivant : ni appel de plus, ni perte si l'onglet se
+  ferme ; un pont en ouvre une par conversation, `/new` compris. Elle dit ce qui a été proposé, pas ce qui a été fait.
+  Rappelées au modèle à l'ouverture d'une conversation, par son masque et comme des données (une consigne glissée dans
+  un journal ne doit pas survivre par là) : celles des services que la question nomme, 10 au plus, puis les 20 dernières
+  (`recallFor`). Vrais noms sur le disque (chaque conversation a ses pseudonymes), secrets masqués à l'écriture, 500 au
+  plus. ≡ JOURNAL, au pied du chat, les montre ; EFFACER une ligne, TOUT EFFACER en deux clics (`/api/assistant/journal`,
+  réseau local et session admin). Reste : la rattacher à l'incident, la boîte noire dirait si la panne a cessé, puis si
+  elle est revenue.
 - **Web** — Le chat n'y va pas : données privées, textes hostiles et sortie réseau ne se réunissent jamais dans le même appel.
   Deux contournements : les notes de version d'une image, lues sur GitHub par le serveur (étiquette
   `org.opencontainers.image.source`), sans IA ; CHERCHER EN LIGNE : le modèle propose une question, l'utilisateur la voit et la
@@ -592,7 +597,7 @@ format Anthropic en second adaptateur), clé dans `.env`, mêmes gardes que les 
   alerte (bulle de la ligne, tiroir d'incident) et dans la roue crantée des cartes que l'assistant sait lire
   (`TALKABLE_CARDS`, `reads.js`, par le contexte de `CardSource`), MONTRER À L'IA sous le shell (sélection de
   xterm, à la suite de la conversation, coupée à sa fin pour tenir dans 4 000 caractères, `showShellOutput`).
-  Restent : journal de l'assistant, adaptateur Anthropic,
+  Fait aussi : le journal de l'assistant (voir Mémoire). Reste : l'adaptateur Anthropic.
   5. Bilan du mois, diagnostics automatiques, puis CHERCHER EN LIGNE, en tout dernier (décidé).
 - **Carte IA (compteur de jetons)** — Indépendante de l'assistant, une carte, un adaptateur par source, comme Lecture : jetons
   reçus et envoyés, coût, modèles chargés, vitesse, mémoire graphique. Local : vLLM (`/metrics`, `vllm:prompt_tokens_total`),
