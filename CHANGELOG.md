@@ -3,7 +3,10 @@
 Les versions suivent [SemVer](https://semver.org/lang/fr/) : avant 1.0, une version mineure peut changer le YAML,
 toujours relu sans perte (l'ancien format se convertit au premier enregistrement).
 
-## Non publié
+## 0.8.0 — 5 décembre 2026
+
+De 0.2 à 0.8 d'un coup : le numéro dit désormais la distance à la 1.0, qui sera la publication. La 0.9 viendra
+avec les bêta-testeurs, sur les sources qui n'ont pas encore tourné sur une vraie machine.
 
 - Boîte noire : chaque alerte simple ou critique fige la chaîne, l'heure de mesures d'avant, l'état et les journaux des
   conteneurs, et ce qui a changé ; signatures de pannes reconnues sans IA, retours de la même panne, COPIER LE
