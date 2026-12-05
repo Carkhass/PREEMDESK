@@ -11,6 +11,7 @@ import {
 	toolsFor,
 	trimMessages
 } from './chat.js';
+import { anthropicRequest, fromAnthropic } from './anthropic.js';
 import { journalPrompt, recallFor, splitJournal } from './journal.js';
 import { noteJournal, readJournal } from './journal.server.js';
 import { levelOf } from './reads.js';
@@ -30,7 +31,7 @@ const MODEL_TIMEOUT_MS = 60_000;
 export class AssistantError extends Error {}
 
 /**
- * @typedef {{ level: string, mask: ReturnType<typeof maskFor>, messages: any[], last: number, journal: string }} Conversation
+ * @typedef {{ level: string, format: string, mask: ReturnType<typeof maskFor>, messages: any[], last: number, journal: string }} Conversation
  */
 const holder = /** @type {any} */ (globalThis);
 /** @returns {Map<string, Conversation>} */
@@ -68,30 +69,39 @@ export function assistantState(now = Date.now()) {
 }
 
 /**
- * Un appel au modèle.
+ * Un appel au modèle, à son format : le message de sa réponse (au format d'OpenAI) et les jetons dépensés.
  * @param {any} source
  * @param {any[]} messages
- * @param {object[]} tools
+ * @param {any[]} tools
  * @param {boolean} last Le dernier tour : plus d'outils, une réponse.
  * @param {ReturnType<typeof maskFor>} mask
+ * @returns {Promise<{ message: any, tokens: number }>}
  */
 async function callModel(source, messages, tools, last, mask) {
+	const anthropic = source.format === 'anthropic';
+	const call = anthropic
+		? anthropicRequest(source, messages, tools, last)
+		: {
+				url: `${String(source.url).replace(/\/+$/, '')}/chat/completions`,
+				headers: {
+					'Content-Type': 'application/json',
+					...(source.key ? { Authorization: `Bearer ${source.key}` } : {})
+				},
+				body: {
+					model: source.model,
+					messages,
+					tools,
+					// Pas de max_tokens (voir la source llm) : le plafond est celui du jour, assistant.budget.
+					...(last ? { tool_choice: 'none' } : {}),
+					...(source.effort ? { reasoning_effort: source.effort } : {})
+				}
+			};
 	let response;
 	try {
-		response = await request(`${String(source.url).replace(/\/+$/, '')}/chat/completions`, {
+		response = await request(call.url, {
 			method: 'POST',
-			headers: {
-				'Content-Type': 'application/json',
-				...(source.key ? { Authorization: `Bearer ${source.key}` } : {})
-			},
-			body: JSON.stringify({
-				model: source.model,
-				messages,
-				tools,
-				// Pas de max_tokens (voir la source llm) : le plafond est celui du jour, assistant.budget.
-				...(last ? { tool_choice: 'none' } : {}),
-				...(source.effort ? { reasoning_effort: source.effort } : {})
-			}),
+			headers: call.headers,
+			body: JSON.stringify(call.body),
 			timeoutMs: MODEL_TIMEOUT_MS
 		});
 	} catch (error) {
@@ -105,12 +115,26 @@ async function callModel(source, messages, tools, last, mask) {
 	} catch {
 		// Une page d'erreur d'un proxy, pas du JSON.
 	}
-	if (response.status !== 200 || !data?.choices?.[0]?.message) {
+	const read =
+		response.status !== 200
+			? null
+			: anthropic
+				? fromAnthropic(data)
+				: data?.choices?.[0]?.message
+					? {
+							message: data.choices[0].message,
+							tokens: Number(data.usage?.total_tokens),
+							refused: null
+						}
+					: null;
+	if (!read) {
+		// Les deux formats disent pourquoi dans error.message.
 		const detail =
 			typeof data?.error?.message === 'string' ? ` : ${data.error.message.slice(0, 200)}` : '';
 		throw new AssistantError(mask.text(`Le modèle répond ${response.status}${detail}`));
 	}
-	return data;
+	if (read.refused) throw new AssistantError(read.refused);
+	return read;
 }
 
 /**
@@ -130,14 +154,16 @@ export async function converse(id, text, now = Date.now()) {
 		if (old.last < now - IDLE_MS) conversations().delete(key);
 	let key = id ?? '';
 	let conversation = conversations().get(key);
-	// Le niveau a changé : la conversation repart, avec un masque à ce niveau.
-	if (!conversation || conversation.level !== state.level) {
+	const format = state.source.format ?? 'openai';
+	// Le niveau ou le format a changé : la conversation repart, avec un masque à ce niveau.
+	if (!conversation || conversation.level !== state.level || conversation.format !== format) {
 		key = id ?? randomUUID();
 		const mask = maskFor(state.level);
 		// Le journal, rappelé par le masque de cette conversation : ses pseudonymes, jamais de secret.
 		const recall = mask.text(journalPrompt(recallFor(readJournal(), text)));
 		conversation = {
 			level: state.level,
+			format,
 			mask,
 			messages: [
 				{
@@ -168,12 +194,16 @@ export async function converse(id, text, now = Date.now()) {
 				`Plafond du jour atteint (${state.budget.toLocaleString('fr-FR')} jetons) : l’assistant reprend demain, ou monte assistant.budget.`
 			);
 		const last = turn === MAX_TURNS - 1;
-		const data = await callModel(state.source, conversation.messages, tools, last, mask);
-		const spent = Number(data.usage?.total_tokens);
-		count.tokens += Number.isFinite(spent)
-			? spent
+		const { message, tokens } = await callModel(
+			state.source,
+			conversation.messages,
+			tools,
+			last,
+			mask
+		);
+		count.tokens += Number.isFinite(tokens)
+			? tokens
 			: Math.ceil(JSON.stringify(conversation.messages).length / 4);
-		const message = data.choices[0].message;
 		const step = nextStep(message);
 		if (!step.calls.length || last) {
 			const { text: shown, line } = splitJournal(step.text);
@@ -193,7 +223,9 @@ export async function converse(id, text, now = Date.now()) {
 		conversation.messages.push({
 			role: 'assistant',
 			content: message.content ?? null,
-			tool_calls: message.tool_calls
+			tool_calls: message.tool_calls,
+			// Anthropic : sa réflexion repart telle quelle avec les lectures.
+			...(message.blocks ? { blocks: message.blocks } : {})
 		});
 		for (const call of step.calls) {
 			let content;

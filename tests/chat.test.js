@@ -9,6 +9,7 @@ import {
 	discordHeard
 } from '#lib/assistant/chat.js';
 import { addEntry, journalPrompt, recallFor, splitJournal } from '#lib/assistant/journal.js';
+import { anthropicRequest, fromAnthropic } from '#lib/assistant/anthropic.js';
 
 test('assistant : les lectures en outils OpenAI, et ce que demande une réponse', () => {
 	const [tool] = toolsFor([{ name: 'status', description: 'État', params: { type: 'object' } }]);
@@ -137,4 +138,98 @@ test('journal : une ligne par conversation, et le rappel', () => {
 		/^Ton journal.*\n- 2026-12-05 09:30 · a · plex · mis à jour/
 	);
 	assert.equal(journalPrompt([]), '');
+});
+
+test('anthropic : la conversation traduite, la réflexion de la question en cours seule', () => {
+	const thought = { type: 'thinking', thinking: '', signature: 'sig' };
+	const call = (/** @type {string} */ id) => ({
+		id,
+		type: 'function',
+		function: { name: 'status', arguments: '{"a":1}' }
+	});
+	const messages = [
+		{ role: 'system', content: 'consignes' },
+		{ role: 'user', content: 'avant' },
+		{
+			role: 'assistant',
+			content: '',
+			tool_calls: [call('t1')],
+			blocks: [thought, { type: 'tool_use', id: 't1', name: 'status', input: { a: 1 } }]
+		},
+		{ role: 'tool', tool_call_id: 't1', content: 'lu' },
+		{ role: 'assistant', content: 'réponse' },
+		{ role: 'user', content: 'maintenant' },
+		{
+			role: 'assistant',
+			content: 'je lis',
+			tool_calls: [call('t2'), call('t3')],
+			blocks: [thought, { type: 'text', text: 'je lis' }]
+		},
+		{ role: 'tool', tool_call_id: 't2', content: 'a' },
+		{ role: 'tool', tool_call_id: 't3', content: 'b' }
+	];
+	const tools = [
+		{
+			type: 'function',
+			function: {
+				name: 'status',
+				description: 'État',
+				parameters: { type: 'object', properties: {} }
+			}
+		}
+	];
+	const { url, headers, body } = anthropicRequest(
+		{ url: 'https://api.example.org/v1/', key: 'k', model: 'm', effort: 'low' },
+		messages,
+		tools,
+		false
+	);
+	assert.equal(url, 'https://api.example.org/v1/messages');
+	assert.equal(headers['x-api-key'], 'k');
+	assert.equal(body.system, 'consignes');
+	assert.deepEqual(body.tools, [
+		{ name: 'status', description: 'État', input_schema: { type: 'object', properties: {} } }
+	]);
+	assert.deepEqual(body.output_config, { effort: 'low' });
+	assert.equal(body.tool_choice, undefined);
+	// La question passée : sans sa réflexion, rebâtie du texte et des appels.
+	assert.deepEqual(body.messages[1].content, [
+		{ type: 'tool_use', id: 't1', name: 'status', input: { a: 1 } }
+	]);
+	// La question en cours : ses blocs tels quels, les deux lectures dans un seul message.
+	assert.equal(body.messages[5].content, messages[6].blocks);
+	assert.deepEqual(
+		body.messages[6].content.map((/** @type {any} */ one) => one.tool_use_id),
+		['t2', 't3']
+	);
+	assert.equal(body.messages.length, 7);
+	assert.deepEqual(
+		anthropicRequest({ url: 'u', model: 'm' }, messages, tools, true).body.tool_choice,
+		{ type: 'none' }
+	);
+});
+
+test('anthropic : la réponse lue comme un message d’OpenAI, refus compris', () => {
+	const read = fromAnthropic({
+		content: [
+			{ type: 'thinking', thinking: '', signature: 's' },
+			{ type: 'text', text: 'Je regarde.' },
+			{ type: 'tool_use', id: 'x', name: 'status', input: {} }
+		],
+		stop_reason: 'tool_use',
+		usage: { input_tokens: 100, output_tokens: 20, cache_read_input_tokens: 5 }
+	});
+	assert.equal(read?.message.content, 'Je regarde.');
+	assert.deepEqual(read?.message.tool_calls, [
+		{ id: 'x', type: 'function', function: { name: 'status', arguments: '{}' } }
+	]);
+	assert.equal(read?.message.blocks.length, 3);
+	assert.equal(read?.tokens, 125);
+	assert.equal(read?.refused, null);
+	assert.match(
+		fromAnthropic({ content: [], stop_reason: 'refusal', stop_details: { category: 'cyber' } })
+			?.refused ?? '',
+		/cyber/
+	);
+	assert.equal(fromAnthropic({ error: { message: 'non' } }), null);
 });

@@ -207,7 +207,10 @@ providers:
   # homeassistant: { url: http://192.168.1.30:8123, key: "${HOMEASSISTANT_TOKEN}" }
   # Le modèle de l'assistant IA, au format OpenAI (OpenRouter, Gemini, Ollama http://ollama:11434/v1…) :
   # llm: { url: https://openrouter.ai/api/v1, key: "${LLM_KEY}", model: google/gemini-2.5-flash, effort: low }
-  #   effort : sa réflexion (none, minimal, low, medium, high ; absent, celle du modèle), selon ce qu'il accepte
+  #   format : openai (défaut, /chat/completions) ou anthropic (/messages, l'API de Claude) :
+  #   llm: { url: https://api.anthropic.com/v1, format: anthropic, key: "${LLM_KEY}", model: claude-sonnet-5-5 }
+  #   effort : sa réflexion, selon ce qu'il accepte ; absent, celle du modèle. OpenAI : none, minimal, low, medium,
+  #   high ; Anthropic : low, medium, high, xhigh, max
   # Freebox (carte BOX) : le jeton d'une app appairée. APPAIRER, dans les réglages, le demande à la box (✓ sur son
   # écran) et l'écrit dans .env ; puis, dans Freebox OS, retire tous ses droits à l'app : lire n'en demande aucun.
   # freebox: { url: http://mafreebox.freebox.fr, key: "${FREEBOX_TOKEN}" }

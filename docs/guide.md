@@ -214,10 +214,10 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   adresses IP, les e-mails et les domaines de la config par des pseudonymes. Aucun masquage n'est parfait : le relire
   avant de le coller chez un tiers. Une capture par alerte et par 6 h, un an et 20 Mo au plus, dans
   `history/incidents/`.
-- **L'assistant IA, sans rien installer.** Réglages › API › + AJOUTER UNE API › Modèle IA (format OpenAI) :
-  l'adresse de l'API (OpenRouter `https://openrouter.ai/api/v1`, Gemini
-  `https://generativelanguage.googleapis.com/v1beta/openai`, Ollama `http://ollama:11434/v1`…), la clé (gardée dans
-  `.env`), le modèle ; TESTER vérifie qu'il sait appeler des outils. Le bouton bulle de l'en-tête ouvre le chat, sur
+- **L'assistant IA, sans rien installer.** Réglages › API › + AJOUTER UNE API › Modèle IA (OpenAI ou
+  Anthropic) : l'adresse de l'API (OpenRouter `https://openrouter.ai/api/v1`, Gemini
+  `https://generativelanguage.googleapis.com/v1beta/openai`, Ollama `http://ollama:11434/v1`…, ou Anthropic
+  `https://api.anthropic.com/v1` avec le format Anthropic), la clé (gardée dans `.env`), le modèle ; TESTER vérifie qu'il sait appeler des outils. Le bouton bulle de l'en-tête ouvre le chat, sur
   tous les desks, du réseau local avec le mot de passe admin. ENVOYER À L'IA l'ouvre sur une nouvelle conversation : dans la
   boîte noire et le tiroir d'incident sur cette panne, la bulle d'une ligne de la carte Alertes sur cette alerte, la
   roue crantée d'une carte qu'il sait lire sur ce qu'elle montre. Dans le shell, MONTRER À L'IA lui envoie le

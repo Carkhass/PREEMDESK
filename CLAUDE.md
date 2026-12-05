@@ -498,7 +498,7 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
 
 Encart tenu à jour au fil des échanges. Un assistant de supervision et d'administration, pas un modèle embarqué : Preemdesk
 reste un tableau de bord. **MCP** ou **API au choix** (format OpenAI, donc aussi une machine dédiée à l'IA sur le réseau ;
-format Anthropic en second adaptateur), clé dans `.env`, mêmes gardes que les sources.
+format Anthropic en second adaptateur, fait), clé dans `.env`, mêmes gardes que les sources.
 
 - **Principes** — Lecture seule : aucune commande exécutée, aucun jeton en écriture. Lancé à la demande ; en option, les
   diagnostics se lancent seuls (racine critique qui dure, une fois par incident, plafond par jour), jamais les commandes.
@@ -597,7 +597,11 @@ format Anthropic en second adaptateur), clé dans `.env`, mêmes gardes que les 
   alerte (bulle de la ligne, tiroir d'incident) et dans la roue crantée des cartes que l'assistant sait lire
   (`TALKABLE_CARDS`, `reads.js`, par le contexte de `CardSource`), MONTRER À L'IA sous le shell (sélection de
   xterm, à la suite de la conversation, coupée à sa fin pour tenir dans 4 000 caractères, `showShellOutput`).
-  Fait aussi : le journal de l'assistant (voir Mémoire). Reste : l'adaptateur Anthropic.
+  Fait aussi : le journal de l'assistant (voir Mémoire), et l'adaptateur Anthropic (`format: anthropic` sur la
+  source, `/messages`, `anthropic.js`, appel direct par `request()` comme les autres sources, sans SDK : la
+  conversation reste au format d'OpenAI et se traduit à l'aller ; seule la réflexion de la question en cours repart,
+  telle quelle, car `trimMessages` coupe le début et Anthropic lie chaque bloc de réflexion à tout ce qui le
+  précède ; TESTER sans outil imposé, refusé par ses modèles récents).
   5. Bilan du mois, diagnostics automatiques, puis CHERCHER EN LIGNE, en tout dernier (décidé).
 - **Carte IA (compteur de jetons)** — Indépendante de l'assistant, une carte, un adaptateur par source, comme Lecture : jetons
   reçus et envoyés, coût, modèles chargés, vitesse, mémoire graphique. Local : vLLM (`/metrics`, `vllm:prompt_tokens_total`),

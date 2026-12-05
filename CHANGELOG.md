@@ -8,6 +8,9 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 - L'assistant tient un journal : une ligne par conversation (sujet, services, ce qu'il a proposé), qu'il relit en
   ouvrant la suivante. ≡ JOURNAL, au pied du chat, la montre et l'efface.
 - Sous le shell, MONTRER À L'ASSISTANT devient MONTRER À L'IA, comme ENVOYER À L'IA.
+- Le modèle de l'assistant peut parler le format d'Anthropic (`format: anthropic`, l'API de Claude), à côté de
+  celui d'OpenAI.
+- Le chat prend les boutons des cartes ; le trait en haut des bulles est retiré.
 
 ## 0.8.0 — 5 décembre 2026
 
