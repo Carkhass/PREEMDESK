@@ -1,6 +1,7 @@
 <script>
 	import { FitAddon } from '@xterm/addon-fit';
 	import { Terminal } from '@xterm/xterm';
+	import { assistantPanel, showShellOutput } from '#lib/assistant/panel.svelte.js';
 	import '@xterm/xterm/css/xterm.css';
 	import { KEYS, SOCKET_PATH, withCtrl } from '#lib/terminal/protocol.js';
 
@@ -23,6 +24,8 @@
 	let note = $state('');
 	/** Ctrl de la barre du téléphone : la prochaine lettre part avec lui. */
 	let ctrl = $state(false);
+	/** Le texte choisi dans le shell, que MONTRER À L'ASSISTANT envoie. */
+	let selected = $state('');
 	/** Relancer la connexion : RECONNECTER incrémente ce compteur. */
 	let attempt = $state(0);
 	/** @type {(text: string) => void} */
@@ -152,6 +155,7 @@
 			send(ctrl ? withCtrl(text) : text);
 			ctrl = false;
 		});
+		const selecting = term.onSelectionChange(() => (selected = term.getSelection()));
 		const resizing = term.onResize(({ cols, rows }) => {
 			if (opened && ws.readyState === WebSocket.OPEN) {
 				ws.send(JSON.stringify({ t: 'r', cols, rows }));
@@ -166,6 +170,7 @@
 		return () => {
 			observer.disconnect();
 			typing.dispose();
+			selecting.dispose();
 			resizing.dispose();
 			ws.close();
 			term.dispose();
@@ -195,6 +200,18 @@
 				<button type="button" class="cw-card-action" onclick={() => attempt++}>RECONNECTER</button>
 			{/if}
 		</div>
+	{/if}
+	{#if assistantPanel.available}
+		<!-- L'assistant ne voit pas le shell : on lui montre ce qu'on a choisi, à la suite de la conversation. -->
+		<button
+			type="button"
+			class="cw-card-action show"
+			disabled={!selected.trim()}
+			title={selected.trim()
+				? "Envoie le texte choisi à l'assistant, masqué comme une question"
+				: "Choisis d'abord du texte dans le shell"}
+			onclick={() => showShellOutput(selected)}>MONTRER À L'ASSISTANT</button
+		>
 	{/if}
 	{#if machines.length}
 		<!-- Un clic colle la commande sans la lancer : on corrige le compte si besoin, puis Entrée. -->
@@ -264,6 +281,9 @@
 	.bad {
 		color: var(--color-red);
 	}
+	.show {
+		align-self: flex-end;
+	}
 	.machines {
 		display: flex;
 		flex-wrap: wrap;
@@ -279,6 +299,7 @@
 			display: flex;
 		}
 		.bar button,
+		.show,
 		.machines button {
 			min-width: 44px;
 			min-height: 44px;

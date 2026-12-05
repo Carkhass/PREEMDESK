@@ -24,8 +24,9 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   l'erreur part au journal du conteneur. La Météo plantait ainsi quand elle s'affichait avant ses données, juste après
   un redémarrage.
 - Assistant IA dans Preemdesk : un modèle au format OpenAI (OpenRouter, Gemini, Ollama…) ajouté comme une source,
-  un chat en bulle sous son bouton de l'en-tête, avec la bouille de l'assistant, ou par EN PARLER dans la boîte noire, et la même conversation par le bot Telegram des
-  notifications, ou par un bot Discord dans le salon des notifications (le propriétaire du serveur seul). Lecture seule, à son niveau (`assistant.level`), plafond de jetons par jour (`assistant.budget`), effort de
+  un chat en bulle sous son bouton de l'en-tête, avec la bouille de l'assistant, ou par ENVOYER À L'IA (boîte noire, tiroir d'incident, ligne d'alerte,
+  roue crantée d'une carte), et la même conversation par le bot Telegram des
+  notifications, ou par un bot Discord dans le salon des notifications (le propriétaire du serveur seul). MONTRER À L'ASSISTANT lui envoie le texte choisi dans le shell. Lecture seule, à son niveau (`assistant.level`), plafond de jetons par jour (`assistant.budget`), effort de
   réflexion du modèle au choix (`effort` de la source).
 - Serveur MCP sur `/mcp` : son agent IA (Claude Code, Gemini CLI, tout agent MCP en HTTP qui tourne chez soi) lit Preemdesk par ces lectures, en lecture seule,
   avec un jeton dédié créé dans Réglages › ADMIN, au niveau de `assistant.mcp.level` ; réseau local seulement.

@@ -20,10 +20,11 @@
 
 	/** Le rythme de la carte, posé par la page : choisi ici, pour cette carte seule. */
 	const card =
-		/** @type {{ rhythm?: import('./panel-context.js').CardRhythm | null } | undefined} */ (
+		/** @type {{ rhythm?: import('./panel-context.js').CardRhythm | null, talk?: (() => void) | null } | undefined} */ (
 			getContext(CARD_SOURCE)
 		);
 	const rhythm = $derived(card?.rhythm ?? null);
+	const talk = $derived(card?.talk ?? null);
 
 	const menuId = $props.id();
 	let busy = $state(false);
@@ -126,6 +127,16 @@
 						{/each}
 					</fieldset>
 				{/if}
+				{#if talk}
+					<button
+						type="button"
+						class="cw-card-action talk"
+						popovertarget="{menuId}-gear"
+						popovertargetaction="hide"
+						title="Ouvre l'assistant sur ce que montre la carte"
+						onclick={talk}>ENVOYER À L'IA</button
+					>
+				{/if}
 			</div>
 		</div>
 		<p class="foot m-0 font-mono text-micro leading-snug text-label" role="status">
@@ -182,6 +193,18 @@
 	}
 	.gear-body .group {
 		margin-bottom: 0;
+	}
+	/* Le panneau est un menu, où une commande perd sa forme : ENVOYER À L'IA garde celle de la boîte noire. */
+	.gear-panel .talk {
+		align-self: flex-start;
+		justify-content: center;
+		min-height: var(--hit);
+		padding: 0 1rem;
+		clip-path: polygon(0.5rem 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%);
+		background: rgb(255 255 255 / 0.07);
+	}
+	.gear-panel .talk:hover {
+		background: rgb(255 255 255 / 0.16);
 	}
 	.shown {
 		display: flex;

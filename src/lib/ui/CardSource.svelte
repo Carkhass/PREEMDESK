@@ -3,15 +3,17 @@
 	import { CARD_SOURCE } from './panel-context.js';
 
 	/**
-	 * Donne à la carte qu'il entoure le choix de sa source, et l'adresse qu'ouvre son titre.
+	 * Donne à la carte qu'il entoure le choix de sa source, l'adresse qu'ouvre son titre, et ENVOYER À L'IA de sa roue
+	 * crantée quand l'assistant sait lire ses données.
 	 * @type {{
 	 *   picker: import('./panel-context.js').SourcePicker | null,
 	 *   link?: { href: string, name: string } | null,
 	 *   rhythm?: import('./panel-context.js').CardRhythm | null,
+	 *   talk?: (() => void) | null,
 	 *   children: import('svelte').Snippet
 	 * }}
 	 */
-	let { picker, link = null, rhythm = null, children } = $props();
+	let { picker, link = null, rhythm = null, talk = null, children } = $props();
 	setContext(CARD_SOURCE, {
 		get picker() {
 			return picker;
@@ -21,6 +23,9 @@
 		},
 		get rhythm() {
 			return rhythm;
+		},
+		get talk() {
+			return talk;
 		}
 	});
 </script>

@@ -1,4 +1,5 @@
 <script>
+	import { askAboutAlert, assistantPanel } from '#lib/assistant/panel.svelte.js';
 	import BlackBox from '#lib/widgets/alerts/BlackBox.svelte';
 	import { watchBoxes } from '#lib/widgets/alerts/boxes.svelte.js';
 	import { slide } from 'svelte/transition';
@@ -876,6 +877,17 @@
 	{/if}
 {/snippet}
 
+{#snippet talkButton(/** @type {any} */ alert)}
+	{#if alert && assistantPanel.available}
+		<button
+			type="button"
+			class="incident-action font-mono"
+			title="Ouvre l'assistant sur cette panne"
+			onclick={() => askAboutAlert(alert, boxes.latest[alert.id])}>ENVOYER À L'IA</button
+		>
+	{/if}
+{/snippet}
+
 {#snippet seeButton(/** @type {any} */ alert)}
 	{#if alert && !alert.fixed && onsee}
 		<button
@@ -942,6 +954,7 @@
 			<div class="incident-actions">
 				{@render seeButton(alert)}
 				{@render boxButton(alert.id)}
+				{@render talkButton(alert)}
 				{#each cards as slot (slot.key)}
 					<button type="button" class="incident-action font-mono" onclick={() => openAll([slot])}
 						>{nameOf(slot).title} ↗</button
@@ -1285,6 +1298,7 @@
 												<div class="incident-actions">
 													{@render seeButton(alertOf(incident))}
 													{@render boxButton(alertIdOf(incident))}
+													{@render talkButton(alertOf(incident))}
 													{#if cards.length > 1}
 														<button
 															type="button"

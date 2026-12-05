@@ -22,7 +22,8 @@
 	import AlertTab from '#lib/ui/AlertTab.svelte';
 	import ServiceFrame from '#lib/ui/ServiceFrame.svelte';
 	import AssistantPanel from '#lib/ui/AssistantPanel.svelte';
-	import { assistantPanel } from '#lib/assistant/panel.svelte.js';
+	import { askAssistant, assistantPanel } from '#lib/assistant/panel.svelte.js';
+	import { TALKABLE_CARDS } from '#lib/assistant/reads.js';
 	import { canFrame } from '#lib/frame.js';
 	import AppearancePanel from '#lib/ui/AppearancePanel.svelte';
 	import CardSource from '#lib/ui/CardSource.svelte';
@@ -1653,6 +1654,14 @@
 	/** @param {string} type */
 	const titleOf = (type) => WIDGETS[type]?.meta.title ?? type;
 
+	/** ENVOYER À L'IA, dans la roue crantée d'une carte : une conversation sur ce qu'elle montre. @param {any} slot */
+	function askAboutCard(slot) {
+		const sources = String(slot.dataKey).split('@')[1];
+		askAssistant(
+			`Que montre la carte ${titleOf(slot.type)}${sources ? ` (${sources})` : ''} ? Résume son état et ce qui mérite attention.`
+		);
+	}
+
 	const library = $derived.by(() => {
 		if (!draft) return [];
 		const placed = draft[scope].widgets;
@@ -2131,6 +2140,9 @@
 					picker={active ? pickerFor(slot) : null}
 					link={editing ? null : data.links[slot.dataKey]}
 					rhythm={rhythmFor(slot, active)}
+					talk={assistantPanel.available && !editing && TALKABLE_CARDS.includes(slot.type)
+						? () => askAboutCard(slot)
+						: null}
 				>
 					<Component
 						{...widgetProps(slot.dataKey)}

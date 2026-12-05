@@ -218,7 +218,10 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   l'adresse de l'API (OpenRouter `https://openrouter.ai/api/v1`, Gemini
   `https://generativelanguage.googleapis.com/v1beta/openai`, Ollama `http://ollama:11434/v1`…), la clé (gardée dans
   `.env`), le modèle ; TESTER vérifie qu'il sait appeler des outils. Le bouton bulle de l'en-tête ouvre le chat, sur
-  tous les desks, du réseau local avec le mot de passe admin ; EN PARLER, dans la boîte noire, l'ouvre sur cette panne.
+  tous les desks, du réseau local avec le mot de passe admin. ENVOYER À L'IA l'ouvre sur une nouvelle conversation : dans la
+  boîte noire et le tiroir d'incident sur cette panne, la bulle d'une ligne de la carte Alertes sur cette alerte, la
+  roue crantée d'une carte qu'il sait lire sur ce qu'elle montre. Dans le shell, MONTRER À L'ASSISTANT lui envoie le
+  texte choisi (sélection à la souris, double-clic pour un mot), à la suite de la conversation, masqué comme une question.
   Il lit Preemdesk (état, services, conteneurs, boîte noire…) sans rien pouvoir changer ; une commande qu'il propose
   commence par `# Guide de Preemdesk
 

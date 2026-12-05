@@ -1,4 +1,5 @@
 <script>
+	import { askAboutAlert, assistantPanel } from '#lib/assistant/panel.svelte.js';
 	import CardMenu from '#lib/ui/CardMenu.svelte';
 	import {
 		MUTE_DURATIONS as DURATIONS,
@@ -194,6 +195,20 @@
 								<circle cx="12" cy="12.5" r="2" />
 							</svg>
 							<span class="box-name font-mono text-micro">BOÎTE NOIRE</span>
+						</button>
+					{/if}
+					{#if assistantPanel.available}
+						<!-- ENVOYER À L'IA : discret comme la cloche, une nouvelle conversation sur cette alerte. -->
+						<button
+							type="button"
+							class="bell"
+							title="Envoyer à l'IA"
+							aria-label="Envoyer à l'IA : {alert.title}"
+							onclick={() => askAboutAlert(alert, boxes.latest[alert.id])}
+						>
+							<svg viewBox="0 0 24 24" aria-hidden="true">
+								<path d="M4 5h16v11h-9l-5 4v-4H4z" />
+							</svg>
 						</button>
 					{/if}
 					{#if onmute && alert.id && !alert.maintenance}{@render bell(alert)}{/if}

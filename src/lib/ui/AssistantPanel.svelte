@@ -133,14 +133,17 @@
 			tick().then(() => input?.focus());
 		});
 	});
-	// EN PARLER : une nouvelle conversation, sur cette question.
+	// ENVOYER À L'IA : une nouvelle conversation, sur cette question. La sortie du shell suit celle en cours, ou attend
+	// dans le champ si l'assistant répond encore.
 	$effect(() => {
 		const ask = assistantPanel.ask;
+		const fresh = assistantPanel.fresh;
 		if (!assistantPanel.open || !ask) return;
 		assistantPanel.ask = '';
 		untrack(() => {
-			restart();
-			send(ask);
+			if (fresh) restart();
+			if (busy) draft = ask;
+			else send(ask);
 		});
 	});
 

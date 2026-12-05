@@ -298,7 +298,7 @@
 								`Explique la panne de la capture ${id} (« ${box?.title} ») : ce qui s'est passé, la cause probable, et quoi vérifier.`
 							);
 							dialog?.close();
-						}}>EN PARLER</button
+						}}>ENVOYER À L'IA</button
 					>
 				{/if}
 				<button type="button" class="cw-card-action" data-active onclick={copy}

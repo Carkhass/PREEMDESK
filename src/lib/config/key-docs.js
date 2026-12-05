@@ -148,7 +148,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		'L’en-tête où un proxy d’authentification transmet la personne connectée : Cf-Access-Authenticated-User-Email (Cloudflare Access), Remote-User (Authelia), X-authentik-username (Authentik). Cru seulement d’un proxy déclaré dans zones.proxies : n’importe qui peut écrire cet en-tête lui-même. Absent : seul le mot de passe ouvre.',
 
 	assistant:
-		'L’assistant IA : ce que Preemdesk lit pour lui (src/lib/assistant), en lecture seule. Son modèle est la première source llm (Réglages › API, Modèle IA) ; il répond dans la page (bouton IA de l’en-tête, EN PARLER de la boîte noire), du réseau local avec le mot de passe admin, et par Telegram ou Discord si une destination de notify le permet.',
+		'L’assistant IA : ce que Preemdesk lit pour lui (src/lib/assistant), en lecture seule. Son modèle est la première source llm (Réglages › API, Modèle IA) ; il répond dans la page (bouton IA de l’en-tête, ENVOYER À L’IA de la boîte noire), du réseau local avec le mot de passe admin, et par Telegram ou Discord si une destination de notify le permet.',
 	'assistant.level':
 		'Ce qui part vers le modèle de l’assistant : facts (défaut ; l’état, les mesures, les captures sans leurs journaux), logs (les journaux des conteneurs en plus, masqués), all (les vrais noms du réseau, pour un modèle chez soi). Les adresses, domaines et e-mails deviennent des pseudonymes (HÔTE-1…) sauf en all ; les secrets de .env ne partent jamais. Changer de niveau recommence les conversations.',
 	'assistant.budget':

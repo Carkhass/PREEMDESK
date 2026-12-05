@@ -122,3 +122,32 @@ export function notesFor(releases, version, max = 5) {
 		}))
 	};
 }
+
+/** Les cartes qu'on peut lire par leur type (`card`) : ni notes, ni caméras, ni maison, ni qui regarde quoi. */
+export const CARD_READS = [
+	'ups',
+	'network',
+	'downloads',
+	'speed',
+	'router',
+	'indexers',
+	'certificates',
+	'uptime',
+	'security',
+	'remote',
+	'counters',
+	'traffic'
+];
+
+/** Les cartes dont l'assistant lit les données, par `card` ou par une lecture à elles : ENVOYER À L'IA s'y offre. */
+export const TALKABLE_CARDS = [
+	...CARD_READS,
+	'node',
+	'guests',
+	'containers',
+	'storage',
+	'backups',
+	'updates',
+	'services',
+	'alerts'
+];

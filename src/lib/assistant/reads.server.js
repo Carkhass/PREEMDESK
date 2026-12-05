@@ -6,7 +6,7 @@ import { readBlackbox, readUptime } from '#lib/history/uptime.server.js';
 import { request } from '#lib/providers/http.server.js';
 import { availableWidgets, blackboxSources, fetchWidget } from '#lib/providers/index.server.js';
 import { createMask } from './mask.js';
-import { LEVELS, allowedAt, notesFor, repoOf, slim } from './reads.js';
+import { CARD_READS, LEVELS, allowedAt, notesFor, repoOf, slim } from './reads.js';
 
 /**
  * Les lectures de l'assistant : une liste fermée, en lecture seule, chacune à son niveau (`reads.js`). Elles
@@ -17,22 +17,6 @@ import { LEVELS, allowedAt, notesFor, repoOf, slim } from './reads.js';
 
 /** Une demande impossible : elle se dit au modèle, pas au journal. */
 export class ReadError extends Error {}
-
-/** Les cartes qu'on peut lire par leur type (`card`) : ni notes, ni caméras, ni maison, ni qui regarde quoi. */
-export const CARD_READS = [
-	'ups',
-	'network',
-	'downloads',
-	'speed',
-	'router',
-	'indexers',
-	'certificates',
-	'uptime',
-	'security',
-	'remote',
-	'counters',
-	'traffic'
-];
 
 /**
  * @param {Record<string, { type: string, description: string, enum?: string[] }>} properties

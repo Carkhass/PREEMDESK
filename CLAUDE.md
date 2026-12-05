@@ -534,7 +534,7 @@ format Anthropic en second adaptateur), clé dans `.env`, mêmes gardes que les 
   - Vérifié (4 déc. 2026, Portainer, 31 conteneurs) : `inspect` et `logs` se lisent tous avec la clé d'aujourd'hui (4 vides,
     pilote journald, flux multiplexé à découper) ; 400 lignes se réduisent à 27 groupes (médiane) ; 8 conteneurs sur 27
     n'indiquent pas de niveau à la plupart de leurs lignes (filtrer par niveau les perdrait) ; aucune valeur de `.env` trouvée.
-- **Chat** — Bulle sous son bouton de l'en-tête (au-dessus s'il est en bas), sur tous les desks, avec la bouille de l'assistant (`AssistantFace.svelte`, qui cligne au repos et lit quand il travaille), ou par EN PARLER (alerte, carte, incident). Outils en
+- **Chat** — Bulle sous son bouton de l'en-tête (au-dessus s'il est en bas), sur tous les desks, avec la bouille de l'assistant (`AssistantFace.svelte`, qui cligne au repos et lit quand il travaille), ou par ENVOYER À L'IA (alerte, carte, incident). Outils en
   lecture d'une liste fermée, nombre de tours plafonné ; l'essai de connexion dit si le modèle sait les appeler. Commandes à
   coller dans le shell sans les lancer, une à la fois, sans retour à la ligne ; l'assistant ne voit pas le shell : MONTRER À
   L'ASSISTANT envoie la sortie sélectionnée.
@@ -583,13 +583,16 @@ format Anthropic en second adaptateur), clé dans `.env`, mêmes gardes que les 
   `converse` (`chat.server.js`) : conversation en mémoire avec son masque (2 h sans message), outils = lectures du
   niveau `assistant.level`, 8 allers-retours au plus (le dernier sans outil), lectures coupées à 24 000 caractères,
   plafond du jour `assistant.budget` (jetons, en mémoire) ; chat dans la page (`AssistantPanel.svelte`, bulle de
-  l'en-tête, `/api/assistant/chat`, réseau local et session admin), EN PARLER dans la boîte noire ; pont Telegram
+  l'en-tête, `/api/assistant/chat`, réseau local et session admin), ENVOYER À L'IA dans la boîte noire ; pont Telegram
   (`assistant: true` sur la destination, `getUpdates` en longue attente, conversation privée du chat de la
   destination seulement, `/new`) ; pont Discord (`bot` et `assistant: true` sur la destination : un bot à soi sur la
   passerelle de Discord, WebSocket sortant, intention Message Content ; le salon du webhook, le propriétaire du
   serveur seul ; un IDENTIFY par connexion, espacées, 1 000 par jour au plus). Décidé avec l'utilisateur : ces ponts sortent du principe « réseau local et mot de passe
-  admin », par opt-in, parce que le homelab doit se suffire (ni PC allumé, ni agent à part). Restent : journal de
-  l'assistant, adaptateur Anthropic, MONTRER À L'ASSISTANT depuis le shell, EN PARLER sur une alerte ou une carte,
+  admin », par opt-in, parce que le homelab doit se suffire (ni PC allumé, ni agent à part). Faits ensuite : ENVOYER À L'IA sur une
+  alerte (bulle de la ligne, tiroir d'incident) et dans la roue crantée des cartes que l'assistant sait lire
+  (`TALKABLE_CARDS`, `reads.js`, par le contexte de `CardSource`), MONTRER À L'ASSISTANT sous le shell (sélection de
+  xterm, à la suite de la conversation, coupée à sa fin pour tenir dans 4 000 caractères, `showShellOutput`).
+  Restent : journal de l'assistant, adaptateur Anthropic,
   5. Bilan du mois, diagnostics automatiques, puis CHERCHER EN LIGNE, en tout dernier (décidé).
 - **Carte IA (compteur de jetons)** — Indépendante de l'assistant, une carte, un adaptateur par source, comme Lecture : jetons
   reçus et envoyés, coût, modèles chargés, vitesse, mémoire graphique. Local : vLLM (`/metrics`, `vllm:prompt_tokens_total`),
