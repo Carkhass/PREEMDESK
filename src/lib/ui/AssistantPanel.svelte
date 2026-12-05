@@ -253,7 +253,7 @@
 						<span class="line">{entry.text}</span>
 						<button
 							type="button"
-							class="key-action erase"
+							class="cw-card-action erase"
 							aria-label="Effacer : {entry.subject || entry.text}"
 							onclick={() => erase(entry.id)}>EFFACER</button
 						>
@@ -314,19 +314,23 @@
 						send(draft);
 					}
 				}}></textarea>
-			<button type="submit" class="key-action" disabled={!info?.ready || busy || !draft.trim()}
-				><kbd>⏎</kbd>ENVOYER</button
+			<button
+				type="submit"
+				class="cw-card-action send"
+				data-active
+				aria-keyshortcuts="Enter"
+				disabled={!info?.ready || busy || !draft.trim()}>ENVOYER</button
 			>
 		</form>
 		<footer class="keys">
 			{#if journal}
 				<button
 					type="button"
-					class="key-action"
+					class="cw-card-action"
 					class:armed
 					disabled={!journal.length}
 					onclick={() => erase(null)}
-					><kbd>×</kbd><span class="swap"
+					><span class="swap"
 						><span class:off={armed}>TOUT EFFACER</span><span class:off={!armed}>CONFIRMER</span
 						></span
 					></button
@@ -334,18 +338,21 @@
 			{:else}
 				<button
 					type="button"
-					class="key-action"
+					class="cw-card-action"
 					disabled={!messages.length || busy}
-					onclick={restart}><kbd>+</kbd>NOUVELLE</button
+					onclick={restart}>NOUVELLE</button
 				>
 			{/if}
 			<button
 				type="button"
-				class="key-action"
+				class="cw-card-action"
+				aria-pressed={!!journal}
 				disabled={!info || info.login}
-				onclick={toggleJournal}><kbd>≡</kbd>{journal ? 'CHAT' : 'JOURNAL'}</button
+				onclick={toggleJournal}>≡ JOURNAL</button
 			>
-			<button type="button" class="key-action" onclick={close}><kbd>ÉCHAP</kbd>FERMER</button>
+			<button type="button" class="cw-card-action" aria-keyshortcuts="Escape" onclick={close}
+				>FERMER</button
+			>
 		</footer>
 	</div>
 {/if}
@@ -509,10 +516,7 @@
 		);
 	}
 	.ai::after {
-		/* Un trait plein en haut à gauche : l'onglet de la bulle. */
-		background:
-			linear-gradient(var(--c), var(--c)) top left / 1.6rem 3px no-repeat,
-			color-mix(in srgb, var(--c) 9%, #04050a);
+		background: color-mix(in srgb, var(--c) 9%, #04050a);
 		clip-path: polygon(0 0, 100% 0, 100% 100%, var(--n) 100%, 0 calc(100% - var(--n)));
 	}
 	.me {
@@ -538,9 +542,7 @@
 		);
 	}
 	.me::after {
-		background:
-			linear-gradient(var(--c), var(--c)) top right / 1.6rem 3px no-repeat,
-			color-mix(in srgb, var(--c) 14%, #050505);
+		background: color-mix(in srgb, var(--c) 14%, #050505);
 		clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--n)), calc(100% - var(--n)) 100%, 0 100%);
 	}
 	.error {
@@ -568,8 +570,7 @@
 	}
 	.erase {
 		align-self: flex-end;
-		margin: 0 -0.5rem -0.4rem 0;
-		font-size: 0.8rem;
+		margin-top: 0.35rem;
 	}
 	/* Les deux libellés l'un sur l'autre : CONFIRMER tombe sous le pointeur, à la largeur du plus long. */
 	.swap {
@@ -581,7 +582,9 @@
 	.swap .off {
 		visibility: hidden;
 	}
-	.armed:not(:disabled) {
+	.armed:not(:disabled),
+	.armed:hover:not(:disabled) {
+		background: color-mix(in srgb, var(--color-red) 22%, transparent);
 		color: var(--color-red);
 	}
 	.command {
@@ -634,7 +637,7 @@
 		}
 	}
 
-	/* La saisie, puis les commandes, à la manière des touches d'une manette : la touche, puis l'action. */
+	/* La saisie, puis les commandes de la fenêtre, à la forme de celles des cartes (cw-card-action). */
 	.ask {
 		display: flex;
 		align-items: flex-end;
@@ -666,46 +669,19 @@
 	}
 	.keys {
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: flex-end;
-		gap: 0.25rem;
+		gap: 0.35rem;
 	}
-	.key-action {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.4rem;
+	/* ENVOYER à la hauteur du champ, d'un seul bloc même au doigt. */
+	.send {
+		align-self: stretch;
 		min-height: var(--hit);
-		padding: 0 0.5rem;
-		color: var(--color-bright);
-		font-family: var(--font-display);
-		font-size: 0.95rem;
-		font-weight: 700;
-		letter-spacing: 0.06em;
+		padding-inline: 1.3rem;
+		border-block: 0;
 	}
-	.key-action:hover:not(:disabled),
-	.key-action:focus-visible {
-		color: var(--acc);
-	}
-	.key-action:focus-visible {
+	.cw-card-action:focus-visible {
 		outline: 1px solid var(--acc);
-	}
-	.key-action:disabled {
-		color: var(--color-label);
-	}
-	kbd {
-		display: inline-grid;
-		place-items: center;
-		min-width: 1.35rem;
-		height: 1.35rem;
-		padding: 0 0.35rem;
-		border-radius: 999px;
-		background: var(--sec);
-		color: #000;
-		font-family: var(--font-mono);
-		font-size: 0.62rem;
-		font-weight: 700;
-	}
-	.key-action:disabled kbd {
-		background: var(--color-line);
-		color: var(--color-label);
+		outline-offset: 2px;
 	}
 </style>
