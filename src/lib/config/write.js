@@ -20,6 +20,7 @@ import { keepFormat } from './keep-format.js';
  *   },
  *   appearance?: Record<string, string | number | boolean>,
  *   ambiances?: { name: string, values: Record<string, unknown> }[],
+ *   reports?: string[],
  *   deskLabels?: { desk: string, group?: string, pinned?: string[], hide?: string[], bio?: boolean },
  *   labelCard?: { desk: string, type: string, sources?: string[] },
  *   serviceOrder?: string[],
@@ -725,6 +726,8 @@ export function applyEdits(text, edits) {
 			)
 		);
 	} else if (edits.ambiances) doc.delete('ambiances');
+
+	if (edits.reports) doc.set('reports', doc.createNode(edits.reports, { flow: true }));
 
 	if (edits.deskLabels) writeDeskLabels(doc, edits.deskLabels);
 

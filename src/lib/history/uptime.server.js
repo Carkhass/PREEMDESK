@@ -132,6 +132,28 @@ export function startUptime() {
 }
 
 /**
+ * La dispo de chaque tuile et invité entre deux heures, pour le bilan du mois : ceux que la veille connaît.
+ * @param {number} start
+ * @param {number} end
+ */
+export async function uptimeBetween(start, end) {
+	const state = store();
+	if (!state.items.size)
+		for (const item of (await currentItems()) ?? []) state.items.set(item.id, item);
+	const hours = (end - start) / 3_600_000;
+	const last = Math.floor(end / 1000);
+	return [...state.items.values()].map((item) => ({
+		name: item.name,
+		// Une seconde avant la fin : la tranche du début du mois compte, celle qui commence à sa fin non.
+		availability: availability(
+			/** @type {any} */ (
+				archiveOf(`uptime-${item.id}`, UPTIME_MEASURES).mean(hours, last - 1, last)
+			)
+		)
+	}));
+}
+
+/**
  * La dispo de chaque tuile et invité sur une durée, et le journal des alertes de cette durée.
  * @param {number} hours
  * @param {boolean} [boxes] Nommer les captures : du réseau local seulement.

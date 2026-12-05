@@ -78,6 +78,10 @@ appearance:
 #   - name: SOIRÉE
 #     values: { glitches: false, glow: true, glowLevel: 60, effects: state, artifacts: 0, logoGlitch: 0, decodeMs: 0, scanlines: 0, cometSpeed: slow, tickerSpeed: slow, greeting: false }
 
+# Bilans envoyés aux notifications à 9 h, relus dans HISTORIQUE › BILANS : weekly (le lundi), monthly, quarterly,
+# semiannual, yearly (le 1er). Plusieurs au choix, [] pour aucun ; le panneau des réglages l'écrit (Alertes › Bilans).
+# reports: [monthly]
+
 # Le titre d'une carte qui lit un seul service ouvre son interface, le nom d'une source celle de la lecture en cours,
 # et chaque socle de Services son gestionnaire.
 # L'adresse est `url` ; ajoute `href: https://…` à un provider si le navigateur doit passer par une autre.

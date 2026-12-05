@@ -22,7 +22,9 @@
 	 *   auth?: { via: 'proxy' | 'password' | null, user: string | null },
 	 *   ontest?: () => void,
 	 *   ambiances?: { name: string, values: Record<string, unknown> }[],
-	 *   onambiances?: (ambiances: { name: string, values: Record<string, unknown> }[]) => Promise<string | null>
+	 *   onambiances?: (ambiances: { name: string, values: Record<string, unknown> }[]) => Promise<string | null>,
+	 *   reports?: string[],
+	 *   onreports?: (reports: string[]) => Promise<string | null>
 	 * }}
 	 */
 	let {
@@ -34,8 +36,33 @@
 		auth,
 		ontest,
 		ambiances = [],
-		onambiances
+		onambiances,
+		reports = [],
+		onreports
 	} = $props();
+
+	/** Les rythmes du bilan, dans l'ordre de `REPORT_KINDS`. */
+	const REPORT_WORDS = {
+		weekly: 'SEMAINE',
+		monthly: 'MOIS',
+		quarterly: 'TRIMESTRE',
+		semiannual: 'SEMESTRE',
+		yearly: 'ANNÉE'
+	};
+	let reportError = $state('');
+	/**
+	 * Coche ou décoche un rythme, écrit aussitôt ; un refus remet la case comme avant.
+	 * @param {string} kind
+	 * @param {HTMLInputElement} input
+	 */
+	async function toggleReport(kind, input) {
+		if (!onreports) return;
+		const next = Object.keys(REPORT_WORDS).filter((one) =>
+			one === kind ? input.checked : reports.includes(one)
+		);
+		reportError = (await onreports(next)) ?? '';
+		if (reportError) input.checked = !input.checked;
+	}
 
 	/** TESTER : le panneau se ferme pour laisser voir l'incident fictif, avec les effets en aperçu. */
 	function testAlert() {
@@ -429,7 +456,7 @@
 		{
 			id: 'alerts',
 			title: 'Alertes',
-			note: "l'alerte critique à l'écran",
+			note: "l'alerte critique à l'écran, les bilans",
 			rows: [
 				{
 					kind: 'switch',
@@ -899,6 +926,31 @@
 								'alertTest'
 							)}
 							<button type="button" class="discard font-mono" onclick={testAlert}>TESTER</button>
+						</div>
+					{/if}
+					{#if section.id === 'alerts'}
+						<div class="setting" class:off={!onreports}>
+							{@render what(
+								'set-reports-l',
+								'Bilans',
+								'Envoyés aux notifications à 9 h, le lundi pour la semaine, le 1er pour les autres ; relus dans HISTORIQUE › BILANS. Aucun coché : aucun envoi.',
+								'reports'
+							)}
+							<div class="segments" role="group" aria-labelledby="set-reports-l">
+								{#each Object.entries(REPORT_WORDS) as [kind, text] (kind)}
+									<label class="segment">
+										<input
+											class="sr-only"
+											type="checkbox"
+											checked={reports.includes(kind)}
+											disabled={!onreports}
+											onchange={(e) => toggleReport(kind, e.currentTarget)}
+										/>
+										<span class="font-mono">{text}</span>
+									</label>
+								{/each}
+							</div>
+							{#if reportError}<span class="keep-error" role="alert">{reportError}</span>{/if}
 						</div>
 					{/if}
 				</section>

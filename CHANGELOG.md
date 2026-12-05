@@ -16,6 +16,10 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 - Une carte IA : les jetons que l'assistant a dépensés aujourd'hui face à son plafond, cette semaine, ce mois et
   cette année, et son modèle. Le plafond du jour tient au redémarrage, et le jour finit à minuit à l'heure du serveur
   (il finissait à minuit UTC).
+- Les bilans : la dispo, les pannes, le réseau et le courant, les sauvegardes et le stockage, par semaine, mois,
+  trimestre, semestre ou année, au choix dans le panneau des réglages (Alertes › Bilans, mensuel par défaut). À 9 h,
+  le lundi ou le 1er, ils partent aux notifications, commentés par l'assistant s'il a un modèle ; HISTORIQUE › BILANS
+  les relit, et montre la période en cours.
 
 ## 0.8.0 — 5 décembre 2026
 

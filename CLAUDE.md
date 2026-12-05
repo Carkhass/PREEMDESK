@@ -55,7 +55,7 @@ src/
     widgets/registry.js
     theme/         # thèmes, fonds (oled/crt/neon/retro), tokens
     fx/            # glitch, decode, marquee, recherche
-    history/       # historique tenu par Preemdesk (Unraid), relevé en fond, gardé dans /data/history
+    history/       # historique tenu par Preemdesk (Unraid), relevé en fond, gardé dans /data/history ; bilans (report*.js)
     blackbox/      # boîte noire : captures des alertes, journaux masqués, signatures de pannes
     assistant/     # assistant IA : lectures sûres (reads.server.js), masque (mask.js), niveaux, MCP (mcp*.js),
                    # chat avec le modèle (chat*.js), son journal (journal*.js), ponts Telegram et Discord (telegram.server.js, discord.server.js)
@@ -126,7 +126,7 @@ docs/
 | `plex-now` (s'adapte au nombre de flux simultanés ; « LECTURE » quand plusieurs lecteurs) | Tautulli `get_activity`, Jellyfin `/Sessions` et journal d'activité ; Emby par le même lecteur (`X-Emby-Token`) ; sans Tautulli, Plex directement (`/status/sessions`, `plex.js`) ; la musique de Navidrome (`getNowPlaying` de Subsonic, jeton salé) et les livres audio d'Audiobookshelf (`/api/users/online`, clé d'un administrateur ; une session immobile depuis 1 min passe en pause, depuis 10 min quitte la carte, `updatedAt`), sans affiche (`listening.server.js`) |
 | `cameras` (cadence par carte dans son menu « 10 S ▾ » : LIVE, 1 s à 5 min, `options.every`) | Frigate `/api/<cam>/latest.jpg`, événements ; direct : go2rtc en MSE (`/live/mse/api/ws` de Frigate, sous-flux `<cam>_sub` en vignette, principal en lightbox), relayé par le WebSocket `/api/cameras/<id>/mse` (`camera-socket.server.js`, mêmes gardes que les images) ; sans go2rtc, MJPEG `/api/<cam>` relayé par `/api/cameras/<id>/live` |
 | `terminal` (journal qui défile ; déverrouillé, le shell de Preemdesk) | flux d'événements agrégés (SSE) ; pseudo-terminal par WebSocket |
-| `alerts` (sourdine : une alerte par sa cloche, toutes par SOURDINE ▾, 30 min à demain 8 h ; listée en gris, ni bandeau ni notification ; dessous, la dispo des 24 dernières heures et les derniers événements ; haute (onglet de POULS), huit événements puis la dispo de chaque service, le moins disponible en tête ; HISTORIQUE ouvre le détail : une barre par 1/96 de la durée, échelle de temps, au survol la tranche sur toutes les lignes, son heure et son état, `options.history`) | règles (ex. torrents bloqués > N jours, service down, disque > X %) ; sourdines dans `mute.json`, à côté de la config (`/api/alerts/mute`, appliquées à la lecture par `fetchWidget`) ; maintenances (`maintenance:`, `maintainAlerts`) ; dispo et journal relevés par Preemdesk (`src/lib/history/uptime*.js`, `/api/history`) |
+| `alerts` (sourdine : une alerte par sa cloche, toutes par SOURDINE ▾, 30 min à demain 8 h ; listée en gris, ni bandeau ni notification ; dessous, la dispo des 24 dernières heures et les derniers événements ; haute (onglet de POULS), huit événements puis la dispo de chaque service, le moins disponible en tête ; HISTORIQUE ouvre le détail : une barre par 1/96 de la durée, échelle de temps, au survol la tranche sur toutes les lignes, son heure et son état, `options.history` ; BILANS, le bilan de chaque semaine, mois, trimestre, semestre ou année) | règles (ex. torrents bloqués > N jours, service down, disque > X %) ; sourdines dans `mute.json`, à côté de la config (`/api/alerts/mute`, appliquées à la lecture par `fetchWidget`) ; maintenances (`maintenance:`, `maintainAlerts`) ; dispo et journal relevés par Preemdesk (`src/lib/history/uptime*.js`, `/api/history`) |
 | `network` (ICE : tunnel, cert, DNS, pare-feu, VPN) | Cloudflare API ; filtres DNS additionnés : AdGuard `/control/stats`, Pi-hole 6 `/api/stats/summary`, Technitium `/api/dashboard/stats/get` (`technitium.js`) |
 | `calendar`, titré À VENIR (sorties et événements, par date) | Sonarr/Radarr/Lidarr `calendar` ; agendas iCal (`kind: ical`, adresse dans `.env`, plusieurs sous leur nom, 60 jours, répétitions simples, l'heure à côté du nom de l'agenda, `ical.js`) |
 | `releases` (sorties sur 14 jours : films, séries, animés ; ou vue MOIS, du mois dernier aux deux suivants, un clic sur un jour liste ses sorties) | Sonarr/Radarr `calendar` |
@@ -605,7 +605,7 @@ format Anthropic en second adaptateur, fait), clé dans `.env`, mêmes gardes qu
   conversation reste au format d'OpenAI et se traduit à l'aller ; seule la réflexion de la question en cours repart,
   telle quelle, car `trimMessages` coupe le début et Anthropic lie chaque bloc de réflexion à tout ce qui le
   précède ; TESTER sans outil imposé, refusé par ses modèles récents).
-  5. Bilan du mois, diagnostics automatiques, puis CHERCHER EN LIGNE, en tout dernier (décidé).
+  5. Bilans (faits, voir ci-dessous), diagnostics automatiques, puis CHERCHER EN LIGNE, en tout dernier (décidé).
 - **Carte IA** (faite, `src/lib/widgets/ai`) — Les jetons que l'assistant a dépensés aujourd'hui face à
   `assistant.budget`, puis la semaine (depuis lundi), le mois et l'année en cours, son niveau et son modèle
   (`assistantState`) : la carte de la source `llm`. Les jetons sont comptés jour par jour, à l'heure du serveur (`TZ`),
@@ -613,6 +613,21 @@ format Anthropic en second adaptateur, fait), clé dans `.env`, mêmes gardes qu
   Décidé avec l'utilisateur : rien d'autre. Les compteurs des fournisseurs demandent, chez OpenAI et Anthropic, une clé
   d'administration d'organisation (trop de droits pour un tableau de bord), et les autres (OpenRouter, vLLM, llama.cpp,
   LiteLLM) n'étaient qu'une partie des usages.
+- **Bilans** (faits, `src/lib/history/report.js`, pur et testé, et `report.server.js`) — Décidé avec
+  l'utilisateur : les faits calculés par le code, plus un commentaire du modèle ; envoyé et relisible ; dispo et
+  pannes, réseau et courant, sauvegardes et stockage (pas l'assistant lui-même). Rythmes au choix, plusieurs à la
+  fois (`reports:`, `monthly` par défaut, `[]` aucun ; panneau des réglages, Alertes › Bilans, écrit aussitôt) :
+  semaine (du lundi), mois, trimestre, semestre, année ; le bimensuel écarté pour le trimestre. À partir de 9 h, le
+  lundi pour la semaine, le 1er pour les autres, la période d'avant (`periodOf`) : dispo de chaque tuile et invité (`uptimeBetween`, `mean` borné à la fin du mois), pannes du journal des
+  alertes (une panne compte à la période où elle naît, sa durée jusqu'au rétablissement ou sa fin), causes
+  reconnues de la boîte noire, latence et débit moyens de leurs archives, et l'état des sauvegardes et des volumes au
+  moment du bilan (`summaryOf`, faute d'historique). Puis `askOnce` : un appel sans outils, par le masque du niveau de
+  l'assistant, compté dans son plafond ; sans modèle prêt, les faits seuls. Gardé dans `/data/history/reports/<clé>.json`
+  (`2026-11-23`, `2026-11`, `2026-Q4`, `2026-S2`, `2026`, `periodWords`) ; envoyé à chaque destination (`batch.report`, priorité basse, sans `min` ni heures calmes). Une période sans rien
+  de relevé (installation récente, démo) n'est ni gardée ni envoyée. HISTORIQUE › BILANS (`ReportView.svelte`,
+  `/api/report`) : un onglet par rythme coché ou gardé, la période en cours à l'instant, sans commentaire, puis les
+  12 dernières gardées ; ouvert de l'extérieur, comme
+  l'historique. Textes en français, hors de `t()`, comme l'assistant.
 - **À vérifier** — Un vrai modèle ; les conditions des fournisseurs ; les journaux par le socket Docker ou son proxy.
 
 ## Idées à creuser

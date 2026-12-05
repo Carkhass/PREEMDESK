@@ -1,6 +1,7 @@
 <script>
 	import { combineBars, formatRate, overallAvailability } from '#lib/history/uptime.js';
 	import BlackBox from './BlackBox.svelte';
+	import ReportView from './ReportView.svelte';
 	import UptimeBars from './UptimeBars.svelte';
 	import {
 		EVENT_WORDS,
@@ -16,8 +17,8 @@
 
 	/**
 	 * L'historique en grand : la disponibilité de chaque tuile et invité, la pire d'abord, et le journal
-	 * des alertes, sur 24 h, 7 jours, 30 jours ou un an. Une fenêtre posée sur la page, comme le
-	 * navigateur intégré ; Échap ou FERMER la referme.
+	 * des alertes, sur 24 h, 7 jours, 30 jours ou un an ; BILANS, ceux de chaque période. Une fenêtre posée
+	 * sur la page, comme le navigateur intégré ; Échap ou FERMER la referme.
 	 * @type {{ onclose: () => void }}
 	 */
 	let { onclose } = $props();
@@ -41,6 +42,7 @@
 	});
 	$effect(() => {
 		const wanted = range;
+		if (wanted === 'report') return;
 		const controller = new AbortController();
 		problem = '';
 		fetch(`/api/history?range=${wanted}`, { signal: controller.signal })
@@ -123,7 +125,7 @@
 	}}
 >
 	<div class="bar">
-		<span class="cw-tag">HISTORIQUE // DISPONIBILITÉ</span>
+		<span class="cw-tag">HISTORIQUE // {range === 'report' ? 'BILANS' : 'DISPONIBILITÉ'}</span>
 		<div class="ranges" role="group" aria-label="Durée">
 			{#each RANGES as [id, text] (id)}
 				<button
@@ -133,6 +135,13 @@
 					onclick={() => (range = id)}>{text}</button
 				>
 			{/each}
+			<button
+				type="button"
+				class="cw-card-action"
+				title="Les bilans de chaque période : dispo, pannes, réseau et courant, sauvegardes et stockage"
+				aria-pressed={range === 'report'}
+				onclick={() => (range = 'report')}>BILANS</button
+			>
 		</div>
 		<!-- svelte-ignore a11y_autofocus -->
 		<button type="button" class="cw-card-action close" autofocus onclick={() => dialog?.close()}
@@ -140,7 +149,9 @@
 		>
 	</div>
 
-	{#if problem}
+	{#if range === 'report'}
+		<ReportView />
+	{:else if problem}
 		<p class="m-0 p-4 font-mono text-data cw-alert-text">{problem}</p>
 	{:else if !history}
 		<p class="m-0 p-4 font-mono text-data text-label">Lecture de l’historique…</p>

@@ -1823,6 +1823,13 @@
 		return problem;
 	}
 
+	/** Les rythmes du bilan, écrits aussitôt comme les ambiances. @param {string[]} reports */
+	async function saveReports(reports) {
+		const problem = await postEdits({ reports });
+		if (!problem) await invalidateAll();
+		return problem;
+	}
+
 	/** La carte dont la source s'écrit, et les refus par carte. */
 	let sourceBusy = $state('');
 	/** @type {Record<string, string>} */
@@ -2537,6 +2544,8 @@
 		onsave={data.edit.enabled ? saveSettings : undefined}
 		ambiances={data.ambiances}
 		onambiances={data.edit.enabled ? saveAmbiances : undefined}
+		reports={data.reports}
+		onreports={data.edit.enabled ? saveReports : undefined}
 		saveMessage={settingsMessage}
 		auth={data.auth}
 		ontest={toggleAlertTest}

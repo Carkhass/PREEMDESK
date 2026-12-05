@@ -119,9 +119,8 @@ async function callModel(source, messages, tools, last, mask) {
 				body: {
 					model: source.model,
 					messages,
-					tools,
 					// Pas de max_tokens (voir la source llm) : le plafond est celui du jour, assistant.budget.
-					...(last ? { tool_choice: 'none' } : {}),
+					...(tools.length ? { tools, ...(last ? { tool_choice: 'none' } : {}) } : {}),
 					...(source.effort ? { reasoning_effort: source.effort } : {})
 				}
 			};
@@ -164,6 +163,33 @@ async function callModel(source, messages, tools, last, mask) {
 	}
 	if (read.refused) throw new AssistantError(read.refused);
 	return read;
+}
+
+/**
+ * Un seul appel, sans outils ni conversation : le commentaire du bilan du mois. Les données partent par le masque
+ * du niveau de l'assistant, et les jetons comptent dans son plafond.
+ * @param {string} prompt La consigne.
+ * @param {string} text Les données.
+ * @param {number} [now]
+ * @returns {Promise<string>}
+ */
+export async function askOnce(prompt, text, now = Date.now()) {
+	const state = assistantState(now);
+	if (!state.ready) throw new AssistantError(state.message);
+	if (state.used >= state.budget) throw new AssistantError('Plafond du jour atteint.');
+	const mask = maskFor(state.level);
+	const { message, tokens } = await callModel(
+		state.source,
+		[
+			{ role: 'system', content: prompt },
+			{ role: 'user', content: mask.text(text) }
+		],
+		[],
+		true,
+		mask
+	);
+	spend(now, Number.isFinite(tokens) ? tokens : Math.ceil(text.length / 4));
+	return mask.restore(nextStep(message).text).trim();
 }
 
 /**

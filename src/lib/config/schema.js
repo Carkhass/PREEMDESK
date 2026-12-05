@@ -8,6 +8,7 @@ import { CHOICES, RANGES } from '#lib/theme/appearance.js';
 import { MAX_AMBIANCES, PRESET_KEYS } from '#lib/theme/presets.js';
 import { DARK_COLOR_MESSAGE, HEX_COLOR, isReadableColor } from '#lib/theme/color.js';
 import { isWallpaperChoice } from '#lib/theme/wallpaper.js';
+import { REPORT_KINDS } from '#lib/history/report.js';
 import { FIRST_DESK_ID, TAB_TYPES, WIDGET_TYPES } from '#lib/widgets/types.js';
 import { CARD_FIELDS } from '#lib/widgets/fields.js';
 import { REFRESH_STEPS } from '#lib/widgets/refresh.js';
@@ -101,6 +102,9 @@ const Appearance = v.partial(
 		alertSound: v.boolean()
 	})
 );
+
+/** Les rythmes du bilan : `[]` n'en envoie aucun. */
+const Reports = v.pipe(v.array(v.picklist(REPORT_KINDS)), v.maxLength(REPORT_KINDS.length));
 
 /** Les ambiances à soi du panneau : un nom, et les valeurs des clés qu'une ambiance règle. */
 const Ambiances = v.pipe(
@@ -434,6 +438,8 @@ export const ConfigSchema = v.object({
 	locale: v.optional(v.string(), 'fr-FR'),
 	appearance: v.optional(Appearance, {}),
 	ambiances: v.optional(Ambiances),
+	// Les bilans envoyés aux notifications : semaine, mois, trimestre, semestre, année.
+	reports: v.optional(Reports),
 	// Les notes : un dossier de fichiers Markdown, à côté de la config ou ailleurs (un coffre Obsidian).
 	notes: v.optional(v.object({ dir: v.optional(v.pipe(v.string(), v.nonEmpty())) })),
 	// Les cibles de latence de la carte Débit, sondées par Preemdesk (une connexion TCP chronométrée).
@@ -767,6 +773,8 @@ export const EditsSchema = v.object({
 	appearance: v.optional(Appearance),
 	// Les ambiances à soi, la liste entière à chaque écriture.
 	ambiances: v.optional(Ambiances),
+	// Les rythmes du bilan, la liste entière à chaque écriture.
+	reports: v.optional(Reports),
 	// La source d'une carte, choisie depuis son étiquette : la carte est désignée par sa place.
 	cardSources: v.optional(
 		v.object({

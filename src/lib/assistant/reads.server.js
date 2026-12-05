@@ -43,7 +43,7 @@ function numberArg(value, min, max, fallback) {
  * démonstration ne partent pas.
  * @param {string} type
  */
-async function cards(type) {
+export async function cards(type) {
 	if (!availableWidgets().includes(type)) return [];
 	const choices = sourceChoices(type, providerInstances(getConfig().config.providers));
 	const keys = choices.length ? choices.map(({ name }) => dataKey(type, [name])) : [type];

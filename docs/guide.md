@@ -199,6 +199,14 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   en haut. Survoler une barre trace sa tranche sur toutes les lignes et donne son heure et son état ; sur la ligne
   TOUT, ce qui était en panne ou dégradé à ce moment-là.
   `options: { history: false }` retire le résumé de la carte.
+- **Bilans.** HISTORIQUE › BILANS : la période en cours jusqu'à maintenant, puis chaque période passée, un onglet
+  par rythme. Les rythmes se cochent dans le panneau des réglages, Alertes › Bilans : semaine, mois (par défaut),
+  trimestre, semestre, année, plusieurs à la fois ; aucun coché, aucun envoi. La dispo et les moins disponibles, les
+  pannes (les plus longues d'abord, combien de fois, causes reconnues par la boîte noire), le réseau et le courant
+  (coupures de la box, onduleur sur batterie, latence, débit des tests), l'état des sauvegardes et des volumes. À 9 h,
+  le lundi pour la semaine, le 1er pour les autres, celui de la période passée part à chaque destination des
+  notifications, commenté en quelques lignes par l'assistant s'il a un modèle (un appel, compté dans son plafond).
+  Gardé dans `history/reports/`.
 - **Boîte noire.** À chaque alerte simple ou critique qui naît, Preemdesk fige ce qu'il sait, page fermée aussi : la
   chaîne (hôte, invité, conteneur, services), l'heure de mesures d'avant, l'état du conteneur (code de sortie, manque de
   mémoire, redémarrages, image), la fin des journaux de la racine et de ses voisins, les images et sections de config

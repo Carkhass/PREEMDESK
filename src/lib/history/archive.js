@@ -179,15 +179,17 @@ export function createArchive(names, saved) {
 	 * La moyenne de chaque mesure sur une durée, tranches relevées seulement, et leur nombre (`known`).
 	 * @param {number} hours
 	 * @param {number} now En secondes.
+	 * @param {number} [before] En secondes : les tranches qui commencent ensuite n'y sont pas (un mois passé).
 	 * @returns {Record<string, number> & { known: number }}
 	 */
-	function mean(hours, now) {
+	function mean(hours, now, before = Infinity) {
 		const span = hours * 3600;
 		const found = TIERS.findIndex((tier) => tier.step * tier.keep >= span);
 		const tier = data.tiers[found === -1 ? TIERS.length - 1 : found];
 		const after = Math.floor(now / tier.step) * tier.step - span;
 		const points = [...tier.points, ...(tier.open ? [closeSlot(tier.open)] : [])].filter(
-			(point) => /** @type {number} */ (point[0]) > after
+			(point) =>
+				/** @type {number} */ (point[0]) > after && /** @type {number} */ (point[0]) < before
 		);
 		/** @type {Record<string, number>} */
 		const result = { known: points.length };

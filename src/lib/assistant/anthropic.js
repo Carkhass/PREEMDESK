@@ -62,12 +62,17 @@ export function anthropicRequest(source, messages, tools, last) {
 			max_tokens: ANTHROPIC_MAX_TOKENS,
 			system: messages[0].content,
 			messages: sent,
-			tools: tools.map(({ function: tool }) => ({
-				name: tool.name,
-				description: tool.description,
-				input_schema: tool.parameters
-			})),
-			...(last ? { tool_choice: { type: 'none' } } : {}),
+			// Sans outils (le bilan du mois), ni la liste ni le choix.
+			...(tools.length
+				? {
+						tools: tools.map(({ function: tool }) => ({
+							name: tool.name,
+							description: tool.description,
+							input_schema: tool.parameters
+						})),
+						...(last ? { tool_choice: { type: 'none' } } : {})
+					}
+				: {}),
 			...(source.effort ? { output_config: { effort: source.effort } } : {})
 		}
 	};

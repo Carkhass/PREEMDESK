@@ -7,6 +7,7 @@ import { untrustedOrigins } from '#lib/frame.server.js';
 import { severityChoices } from '#lib/providers/alerts.js';
 import { availableWidgets, fetchWidgets, refreshIntervals } from '#lib/providers/index.server.js';
 import { DEFAULTS, parseAppearance } from '#lib/theme/appearance.js';
+import { DEFAULT_REPORTS } from '#lib/history/report.js';
 import { placedTypes, toDesks } from '#lib/widgets/layout.js';
 import { allowedIn, screenWidget } from '#lib/zones.server.js';
 
@@ -60,6 +61,7 @@ export async function load({ url, locals }) {
 		appearance,
 		appearanceDefaults,
 		ambiances: config.ambiances ?? [],
+		reports: config.reports ?? DEFAULT_REPORTS,
 		serviceOrder: config.serviceOrder ?? [],
 		layouts: {
 			desks,

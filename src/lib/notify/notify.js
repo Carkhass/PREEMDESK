@@ -11,7 +11,8 @@ import { elapsedLabel } from '#lib/freshness.js';
  * @typedef {{ title: string, severity: Level, since: number, muted?: boolean }} Known
  * @typedef {{ id: string, title: string, meta?: string, href?: string, severity: Level, worse?: boolean, ongoingMs?: number }} Opened
  * @typedef {{ id: string, title: string, severity: Level, durationMs: number }} Resolved
- * @typedef {{ opened: Opened[], resolved: Resolved[], test?: boolean }} Batch
+ * @typedef {{ opened: Opened[], resolved: Resolved[], test?: boolean, report?: { title: string, text: string } }} Batch
+ *   `report` : le bilan du mois, à la place des alertes.
  * @typedef {{ kind: string, url?: string, token?: string, chat?: string | number, min?: Level, name?: string, remind?: number, quiet?: string }} Destination
  * @typedef {{ sent: Record<string, number>, held: Resolved[] }} Memo Ce qu'une destination a reçu : chaque
  *   alerte annoncée et quand (pour le rappel), et les rétablissements retenus pendant les heures calmes.
@@ -138,13 +139,15 @@ const seed = (previous, now) =>
 	);
 
 /** @param {Batch} batch */
-export const isEmpty = (batch) => !batch.test && !batch.opened.length && !batch.resolved.length;
+export const isEmpty = (batch) =>
+	!batch.test && !batch.report && !batch.opened.length && !batch.resolved.length;
 
 const ICON = { critical: '🔴', warning: '🟠', resolved: '✅' };
 /** Couleurs des cartes Discord : rouge, orange, vert. */
 const COLOR = { critical: 0xe5484d, warning: 0xf5a524, resolved: 0x3fb950 };
-/** Discord n'accepte que 10 cartes par message. */
+/** Discord n'accepte que 10 cartes par message, et 4 096 caractères par carte. */
 const MAX_EMBEDS = 10;
+const MAX_DESCRIPTION = 4096;
 
 /** « (s'aggrave) », « (en cours depuis 6 h) ». @param {Opened} item */
 const openedNote = (item) =>
@@ -162,6 +165,7 @@ const resolvedLine = (item) =>
 
 /** Le titre d'un envoi : l'alerte seule, ou leur nombre. @param {Batch} batch */
 function batchTitle(batch) {
+	if (batch.report) return batch.report.title;
 	if (batch.test) return t('notify.test.title');
 	const count = batch.opened.length + batch.resolved.length;
 	if (count > 1) return t('notify.changes', { n: count });
@@ -172,6 +176,7 @@ function batchTitle(batch) {
 
 /** @param {Batch} batch */
 function batchText(batch) {
+	if (batch.report) return batch.report.text;
 	if (batch.test) return t('notify.test.text');
 	return [...batch.opened.map(openedLine), ...batch.resolved.map(resolvedLine)].join('\n');
 }
@@ -206,26 +211,35 @@ export function notifyRequest(destination, batch, link) {
 	});
 	const title = batchTitle(batch);
 	const text = batchText(batch);
-	const level = batch.test ? 'resolved' : topLevel(batch);
+	// Un essai ou un bilan : la priorité la plus basse.
+	const level = batch.test || batch.report ? 'resolved' : topLevel(batch);
 
 	switch (destination.kind) {
 		case 'discord': {
 			/** @type {any[]} */
-			const embeds = batch.test
-				? [{ title, description: t('notify.test.text'), color: COLOR.resolved, url: link }]
-				: [
-						...batch.opened.map((item) => ({
-							title: `${item.title}${openedNote(item)}`,
-							description: item.meta || undefined,
-							url: item.href || link,
-							color: COLOR[item.severity]
-						})),
-						...batch.resolved.map((item) => ({
-							title: t('notify.resolved', { title: item.title }),
-							description: t('notify.after', { elapsed: elapsedLabel(item.durationMs) }),
-							color: COLOR.resolved
-						}))
-					];
+			const embeds =
+				batch.test || batch.report
+					? [
+							{
+								title,
+								description: text.slice(0, MAX_DESCRIPTION),
+								color: COLOR.resolved,
+								url: link
+							}
+						]
+					: [
+							...batch.opened.map((item) => ({
+								title: `${item.title}${openedNote(item)}`,
+								description: item.meta || undefined,
+								url: item.href || link,
+								color: COLOR[item.severity]
+							})),
+							...batch.resolved.map((item) => ({
+								title: t('notify.resolved', { title: item.title }),
+								description: t('notify.after', { elapsed: elapsedLabel(item.durationMs) }),
+								color: COLOR.resolved
+							}))
+						];
 			const shown = embeds.slice(0, MAX_EMBEDS);
 			if (embeds.length > MAX_EMBEDS) {
 				shown[MAX_EMBEDS - 1] = {
@@ -237,7 +251,8 @@ export function notifyRequest(destination, batch, link) {
 			return { url: String(destination.url), init: json({ username: 'Preemdesk', embeds: shown }) };
 		}
 		case 'telegram': {
-			const body = `<b>${escapeHtml(title)}</b>\n${escapeHtml(text)}${link ? `\n${escapeHtml(link)}` : ''}`;
+			// Telegram refuse un message de plus de 4 096 caractères.
+			const body = `<b>${escapeHtml(title)}</b>\n${escapeHtml(text.slice(0, 3800))}${link ? `\n${escapeHtml(link)}` : ''}`;
 			return {
 				url: `https://api.telegram.org/bot${destination.token}/sendMessage`,
 				init: json({
@@ -284,6 +299,7 @@ export function notifyRequest(destination, batch, link) {
 				init: json({
 					source: 'preemdesk',
 					test: !!batch.test,
+					report: !!batch.report,
 					title,
 					text,
 					opened: batch.opened,

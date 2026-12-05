@@ -19,6 +19,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'ambiances.*.name': 'Nom du bouton, 16 caractères au plus : PERSO 1 à l’enregistrement, à changer ici (SOIRÉE).',
 	'ambiances.*.values':
 		"Ce que l'ambiance règle : les mêmes clés qu'un préréglage (mouvement, effets, halo, comètes, bandeau, salutation), décrites sous appearance.",
+	reports:
+		'Bilans envoyés aux notifications, à 9 h : weekly (le lundi), monthly, quarterly, semiannual, yearly (le 1er du mois qui suit). Plusieurs au choix ; [] n’en envoie aucun ; sans cette clé, monthly. Le panneau des réglages l’écrit (Alertes › Bilans) ; chaque bilan se relit dans HISTORIQUE › BILANS.',
 	'appearance.theme':
 		"Couleurs de l'interface : jaune, cyan, rose, signature (dégradé), synthwave, ou perso (la couleur d'accent, voir accent).",
 	'appearance.accent':
