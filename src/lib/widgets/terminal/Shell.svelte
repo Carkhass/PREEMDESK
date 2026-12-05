@@ -24,7 +24,7 @@
 	let note = $state('');
 	/** Ctrl de la barre du téléphone : la prochaine lettre part avec lui. */
 	let ctrl = $state(false);
-	/** Le texte choisi dans le shell, que MONTRER À L'ASSISTANT envoie. */
+	/** Le texte choisi dans le shell, que MONTRER À L'IA envoie. */
 	let selected = $state('');
 	/** Relancer la connexion : RECONNECTER incrémente ce compteur. */
 	let attempt = $state(0);
@@ -210,7 +210,7 @@
 			title={selected.trim()
 				? "Envoie le texte choisi à l'assistant, masqué comme une question"
 				: "Choisis d'abord du texte dans le shell"}
-			onclick={() => showShellOutput(selected)}>MONTRER À L'ASSISTANT</button
+			onclick={() => showShellOutput(selected)}>MONTRER À L'IA</button
 		>
 	{/if}
 	{#if machines.length}

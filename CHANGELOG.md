@@ -3,6 +3,10 @@
 Les versions suivent [SemVer](https://semver.org/lang/fr/) : avant 1.0, une version mineure peut changer le YAML,
 toujours relu sans perte (l'ancien format se convertit au premier enregistrement).
 
+## Non publié
+
+- Sous le shell, MONTRER À L'ASSISTANT devient MONTRER À L'IA, comme ENVOYER À L'IA.
+
 ## 0.8.0 — 5 décembre 2026
 
 De 0.2 à 0.8 d'un coup : le numéro dit désormais la distance à la 1.0, qui sera la publication. La 0.9 viendra

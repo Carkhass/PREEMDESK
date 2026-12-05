@@ -590,7 +590,7 @@ format Anthropic en second adaptateur), clé dans `.env`, mêmes gardes que les 
   serveur seul ; un IDENTIFY par connexion, espacées, 1 000 par jour au plus). Décidé avec l'utilisateur : ces ponts sortent du principe « réseau local et mot de passe
   admin », par opt-in, parce que le homelab doit se suffire (ni PC allumé, ni agent à part). Faits ensuite : ENVOYER À L'IA sur une
   alerte (bulle de la ligne, tiroir d'incident) et dans la roue crantée des cartes que l'assistant sait lire
-  (`TALKABLE_CARDS`, `reads.js`, par le contexte de `CardSource`), MONTRER À L'ASSISTANT sous le shell (sélection de
+  (`TALKABLE_CARDS`, `reads.js`, par le contexte de `CardSource`), MONTRER À L'IA sous le shell (sélection de
   xterm, à la suite de la conversation, coupée à sa fin pour tenir dans 4 000 caractères, `showShellOutput`).
   Restent : journal de l'assistant, adaptateur Anthropic,
   5. Bilan du mois, diagnostics automatiques, puis CHERCHER EN LIGNE, en tout dernier (décidé).

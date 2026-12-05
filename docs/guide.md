@@ -220,7 +220,7 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   `.env`), le modèle ; TESTER vérifie qu'il sait appeler des outils. Le bouton bulle de l'en-tête ouvre le chat, sur
   tous les desks, du réseau local avec le mot de passe admin. ENVOYER À L'IA l'ouvre sur une nouvelle conversation : dans la
   boîte noire et le tiroir d'incident sur cette panne, la bulle d'une ligne de la carte Alertes sur cette alerte, la
-  roue crantée d'une carte qu'il sait lire sur ce qu'elle montre. Dans le shell, MONTRER À L'ASSISTANT lui envoie le
+  roue crantée d'une carte qu'il sait lire sur ce qu'elle montre. Dans le shell, MONTRER À L'IA lui envoie le
   texte choisi (sélection à la souris, double-clic pour un mot), à la suite de la conversation, masqué comme une question.
   Il lit Preemdesk (état, services, conteneurs, boîte noire…) sans rien pouvoir changer ; une commande qu'il propose
   commence par `# Guide de Preemdesk
