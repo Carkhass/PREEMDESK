@@ -499,13 +499,14 @@ layouts:
       # absent : l'ordre commun ci-dessous.
       mobile: [alerts, network, guests, topology, terminal]
     # Un desk en étiquettes : rien à placer. Il montre les cartes de tous les autres desks : les sondes en étiquettes,
-    # rangées en socles à gauche (le dock), les vues en onglets au-dessus de la scène, Services en accueil ; un clic
+    # rangées en socles à gauche (le dock), les vues en onglets au-dessus de la scène, Services en accueil, avec
+    # Liens s'il y a des favoris et Notes s'il n'y a pas de météo, d'office ; un clic
     # ouvre une carte dans la scène, Échap revient à l'accueil. Rien ne défile : quand la place manque, le dock
     # s'élargit, puis ses alertes passent sur deux colonnes. ce qui demande l'attention passe en tête, le reste
     # en socles, group : host (défaut, par machine) ou category (par rubrique) ; pinned : les cartes ouvertes au chargement (◆ sur la carte) ;
-    # hide : les vues qu'on ne veut pas en onglet, les sondes qu'on ne veut au dock qu'en alerte (roue crantée, au
-    # bout des onglets) ; bio : false retire le biomoniteur (même roue). Une carte réglée depuis la vue, et qu'aucun
-    # desk ne porte, s'ajoute ici : widgets: [{ type: traffic, options: { machines: [nas] } }]. Où qu'il soit dans la liste, l'en-tête le met en tête, sous le numéro 0, et c'est lui
+    # hide : les vues qu'on ne veut pas en onglet, les sondes qu'on ne veut au dock qu'en alerte, les cartes qu'on ne
+    # veut pas à l'accueil (roue crantée, au bout des onglets) ; bio : false retire le biomoniteur (même roue). Une carte réglée depuis la vue, et qu'aucun
+    # desk ne porte, ou cochée dans ACCUEIL, s'ajoute ici : widgets: [{ type: traffic, options: { machines: [nas] } }]. Où qu'il soit dans la liste, l'en-tête le met en tête, sous le numéro 0, et c'est lui
     # qui s'ouvre à l'arrivée (sans ?desk= dans l'adresse).
     - id: pouls
       name: POULS

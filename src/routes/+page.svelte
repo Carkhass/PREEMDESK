@@ -1794,6 +1794,17 @@
 	}
 
 	/**
+	 * Une carte de l'accueil cochée dans la roue crantée d'un desk en étiquettes : elle se pose sur ce desk.
+	 * @param {string} desk
+	 * @param {string} type
+	 */
+	async function addLabelCard(desk, type) {
+		const problem = await postEdits({ labelCard: { desk, type } });
+		if (!problem) await invalidateAll();
+		return problem;
+	}
+
+	/**
 	 * Les ambiances à soi du panneau, écrites aussitôt : elles ne passent pas par l'aperçu des réglages.
 	 * @param {{ name: string, values: Record<string, unknown> }[]} ambiances
 	 */
@@ -2381,6 +2392,7 @@
 										animated={appearance.animations && !appearance.lightMode}
 										active={i === current}
 										onsave={data.edit.enabled ? (labels) => saveLabels(view.id, labels) : undefined}
+										onadd={data.edit.enabled ? (type) => addLabelCard(view.id, type) : undefined}
 										onmute={data.edit.enabled && !editing ? muteAlert : undefined}
 										test={alertTest}
 										critical={incidents}

@@ -22,7 +22,7 @@ export async function load({ url, locals }) {
 	// De l'extérieur, les images des caméras restent chez soi, sauf si `zones.outside` les nomme.
 	if (!allowedIn('cameras', zone)) appearance.cameras = false;
 	const instances = providerInstances(config.providers);
-	const desks = toDesks(config.layouts, instances);
+	const desks = toDesks(config.layouts, instances, config.bookmarks);
 
 	const types = placedTypes(desks, appearance);
 	// La météo de l'en-tête : seulement d'une vraie source, ou de la démo, jamais une météo factice

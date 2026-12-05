@@ -17,12 +17,14 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   journaux, boîte noire, changements, notes de version des images lues sur GitHub…), chacune à son niveau (FAITS,
   JOURNAUX, TOUT), masquées avant de sortir (secrets de `.env`, pseudonymes pour les adresses et les domaines).
   Aperçu sur `/api/assistant`, du réseau local avec la session admin. Le chat viendra dessus.
+- POULS : Liens à l'accueil d'office s'il y a des favoris, Notes s'il n'y a pas de météo ; la roue crantée de la page
+  (ACCUEIL) retire une carte de l'accueil ou en pose une autre, sans la poser d'abord sur un autre desk.
 - « ✓ ajouté » passe sous le nom dans le catalogue des API, où il débordait.
 - Une carte qui plante n'emporte plus la page (« 500 Internal Error ») : elle seule le dit, avec RÉESSAYER, et
   l'erreur part au journal du conteneur. La Météo plantait ainsi quand elle s'affichait avant ses données, juste après
   un redémarrage.
 - Assistant IA dans Preemdesk : un modèle au format OpenAI (OpenRouter, Gemini, Ollama…) ajouté comme une source,
-  un chat ouvert de l'en-tête ou par EN PARLER dans la boîte noire, et la même conversation par le bot Telegram des
+  un chat en bulle sous son bouton de l'en-tête, avec la bouille de l'assistant, ou par EN PARLER dans la boîte noire, et la même conversation par le bot Telegram des
   notifications, ou par un bot Discord dans le salon des notifications (le propriétaire du serveur seul). Lecture seule, à son niveau (`assistant.level`), plafond de jetons par jour (`assistant.budget`), effort de
   réflexion du modèle au choix (`effort` de la source).
 - Serveur MCP sur `/mcp` : son agent IA (Claude Code, Gemini CLI, tout agent MCP en HTTP qui tourne chez soi) lit Preemdesk par ces lectures, en lecture seule,

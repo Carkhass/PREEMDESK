@@ -534,7 +534,7 @@ format Anthropic en second adaptateur), clé dans `.env`, mêmes gardes que les 
   - Vérifié (4 déc. 2026, Portainer, 31 conteneurs) : `inspect` et `logs` se lisent tous avec la clé d'aujourd'hui (4 vides,
     pilote journald, flux multiplexé à découper) ; 400 lignes se réduisent à 27 groupes (médiane) ; 8 conteneurs sur 27
     n'indiquent pas de niveau à la plupart de leurs lignes (filtrer par niveau les perdrait) ; aucune valeur de `.env` trouvée.
-- **Chat** — Panneau latéral, ouvert de l'en-tête sur tous les desks, ou par EN PARLER (alerte, carte, incident). Outils en
+- **Chat** — Bulle sous son bouton de l'en-tête (au-dessus s'il est en bas), sur tous les desks, avec la bouille de l'assistant (`AssistantFace.svelte`, qui cligne au repos et lit quand il travaille), ou par EN PARLER (alerte, carte, incident). Outils en
   lecture d'une liste fermée, nombre de tours plafonné ; l'essai de connexion dit si le modèle sait les appeler. Commandes à
   coller dans le shell sans les lancer, une à la fois, sans retour à la ligne ; l'assistant ne voit pas le shell : MONTRER À
   L'ASSISTANT envoie la sortie sélectionnée.
@@ -721,7 +721,7 @@ format Anthropic en second adaptateur), clé dans `.env`, mêmes gardes que les 
   (`labels.hide`, comme les onglets) : décochée, une sonde n'y revient qu'en alerte et reste comptée (`docked`). Un
   réglage de carte s'écrit à sa place sur le desk qui la porte (`home`, `labelledCards` ; une carte posée l'emporte sur
   le même onglet) ; aucun ne la porte : le desk en étiquettes en reçoit une, dans ses `widgets`, par la même écriture
-  (`labelCard`, `placeOf` dans la page). En anglais (P5) : BIOMONITOR.
+  (`labelCard`, `placeOf` dans la page). L'accueil se choisit aussi dans cette roue (ACCUEIL) : Liens d'office s'il y a des favoris, Notes s'il n'y a pas de météo (`homeCards`, `layout.js`) ; décochée, une carte de l'accueil s'efface (`labels.hide`) ; cochée, celle que le desk n'a pas s'y pose (`labelCard`), sans passer par un autre desk. En anglais (P5) : BIOMONITOR.
 - **Mode e-ink** — Pour liseuse ou écran à encre : noir et blanc franc, sans dégradé ni transparence ni animation,
   rafraîchissement lent et complet de la page. À valider sur un vrai écran.
 - **En-tête latéral** — L'en-tête à gauche ou à droite de l'écran (`side: left | right`) : les quatre blocs empilés en

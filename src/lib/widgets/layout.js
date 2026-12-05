@@ -30,9 +30,10 @@ export function slotKey(widget) {
  * @param {any} layouts `layouts` de la config
  * @param {{ name: string, kind: string }[]} [instances] Les sources : un desk en étiquettes ajoute une
  *   carte pour chacune qu'aucune carte ne lit.
+ * @param {unknown[]} [bookmarks] Les favoris : un desk en étiquettes a sa carte Liens, s'il y en a.
  * @returns {{ id: string, name: string, desktop: { columns?: string[], plateau?: PlateauConfig, widgets: SlotConfig[], screens?: { plateau: PlateauConfig, widgets: SlotConfig[] }[] }, wide: { columns?: string[], plateau?: PlateauConfig, widgets: SlotConfig[] } | null, mobile: string[] | null, labels: { group?: string, pinned?: string[] } | null, own?: number }[]}
  */
-export function toDesks(layouts, instances = []) {
+export function toDesks(layouts, instances = [], bookmarks = []) {
 	/** @param {any} layout */
 	const plain = (layout) =>
 		layout.plateau
@@ -67,9 +68,10 @@ export function toDesks(layouts, instances = []) {
 	return desks.map((desk) => {
 		if (!desk.labels) return desk;
 		const placed = labelledCards([desk, ...others]);
+		const shown = [...placed, ...unshownCards(placed, instances)];
 		return {
 			...desk,
-			desktop: { columns: ['1fr'], widgets: [...placed, ...unshownCards(placed, instances)] },
+			desktop: { columns: ['1fr'], widgets: [...shown, ...homeCards(shown, bookmarks)] },
 			wide: null,
 			own: desk.desktop.widgets?.length ?? 0
 		};
@@ -144,6 +146,21 @@ export function unshownCards(cards, instances) {
 		);
 		return type ? [{ type, sources: [name], col: 1 }] : [];
 	});
+}
+
+/**
+ * L'accueil d'un desk en étiquettes, sans rien poser : Liens s'il y a des favoris, Notes s'il n'a pas de
+ * météo. Ajoutées comme les cartes des sources, la roue crantée de la page les retire (`labels.hide`).
+ * @param {SlotConfig[]} cards
+ * @param {unknown[]} bookmarks
+ * @returns {SlotConfig[]}
+ */
+export function homeCards(cards, bookmarks) {
+	const has = (/** @type {string} */ type) => cards.some((card) => card.type === type);
+	return [
+		...(bookmarks.length && !has('links') ? [{ type: 'links', col: 1 }] : []),
+		...(!has('weather') && !has('notes') ? [{ type: 'notes', col: 1 }] : [])
+	];
 }
 
 /**

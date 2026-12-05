@@ -107,7 +107,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   (40 à 180 par minute), irrégulier et orange pour une alerte simple, plat et rouge quand quelque chose est tombé ; à
   côté, les sondes saines et la température la plus haute. ▾ le déplie : un tracé par machine (celles des cartes
   Hyperviseur, six au plus), et un de plus, à plat, pour un service tombé. Le premier onglet est l'accueil : Services, avec Météo,
-  Notes et Liens à côté. Un clic sur une sonde l'ouvre dans l'onglet ◆ CARTES ;
+  Notes et Liens à côté ; Liens y est d'office s'il y a des favoris, Notes s'il n'y a pas de météo, et la roue
+  crantée de la page (ACCUEIL) en retire une ou en pose une autre, sans passer par un autre desk. Un clic sur une sonde l'ouvre dans l'onglet ◆ CARTES ;
   les cartes ouvertes s'y partagent la place, sans trou ni défilement, et quand il n'y en a plus, la plus ancienne non
   gardée se referme. Échap (ou ✕ ÉCHAP) les ferme toutes et revient à l'accueil. Rien ne défile dans le dock : quand la
   place manque, il s'élargit, puis ses bandeaux passent sur deux colonnes. Ce qui demande l'attention passe en tête (À SURVEILLER) ; HÔTE
@@ -328,7 +329,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   (40 à 180 par minute), irrégulier et orange pour une alerte simple, plat et rouge quand quelque chose est tombé ; à
   côté, les sondes saines et la température la plus haute. ▾ le déplie : un tracé par machine (celles des cartes
   Hyperviseur, six au plus), et un de plus, à plat, pour un service tombé. Le premier onglet est l'accueil : Services, avec Météo,
-  Notes et Liens à côté. Un clic sur une sonde l'ouvre dans l'onglet ◆ CARTES ;
+  Notes et Liens à côté ; Liens y est d'office s'il y a des favoris, Notes s'il n'y a pas de météo, et la roue
+  crantée de la page (ACCUEIL) en retire une ou en pose une autre, sans passer par un autre desk. Un clic sur une sonde l'ouvre dans l'onglet ◆ CARTES ;
   les cartes ouvertes s'y partagent la place, sans trou ni défilement, et quand il n'y en a plus, la plus ancienne non
   gardée se referme. Échap (ou ✕ ÉCHAP) les ferme toutes et revient à l'accueil. Rien ne défile dans le dock : quand la
   place manque, il s'élargit, puis ses bandeaux passent sur deux colonnes. Ce qui demande l'attention passe en tête (À SURVEILLER) ; HÔTE

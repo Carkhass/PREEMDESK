@@ -39,6 +39,7 @@
 	 *   animated: boolean,
 	 *   active: boolean,
 	 *   onsave?: (labels: { group?: string, pinned?: string[], hide?: string[], bio?: boolean }) => Promise<string | null>,
+	 *   onadd?: (type: string) => Promise<string | null>,
 	 *   onmute?: (id: string, until: number | null) => Promise<string>,
 	 *   test?: boolean,
 	 *   critical?: { id: string, title: string, meta?: string, href?: string, service?: string, seen?: boolean, since: number, fixed?: boolean }[],
@@ -48,7 +49,7 @@
 	 * }}
 	 * `critical` : les incidents critiques de la page (ceux de l'onglet ALERTE, absent de ce desk) ; `onsee` les
 	 * dit vus, ce qui arrête les effets de l'alerte. `instances` : les sources déclarées, pour nommer celle d'une
-	 * carte qui lit la première de son service.
+	 * carte qui lit la première de son service. `onadd` pose sur ce desk une carte de l'accueil qu'il n'a pas.
 	 */
 	let {
 		slots,
@@ -61,6 +62,7 @@
 		animated,
 		active,
 		onsave,
+		onadd,
 		onmute,
 		test = false,
 		critical = [],
@@ -176,8 +178,9 @@
 	);
 	/** Les vues en onglet : toutes, sauf celles qu'on a retirées par la roue crantée. */
 	const shownViews = $derived(views.filter((label) => !hiding.includes(label.slot.key)));
-	/** Ce qui accompagne Services dans l'accueil : météo, notes, liens. */
-	const rail = $derived(labels.filter((label) => label.family === 'home'));
+	/** Ce qui accompagne Services dans l'accueil : météo, notes, liens, sauf ceux décochés dans la roue crantée. */
+	const homeLabels = $derived(labels.filter((label) => label.family === 'home'));
+	const rail = $derived(homeLabels.filter((label) => !hiding.includes(label.slot.key)));
 	const servicesLabel = $derived(labels.find((label) => label.slot.type === 'services'));
 
 	/* ---------- Le tiroir d'incident ---------- */
@@ -640,6 +643,27 @@
 			.filter((label) => label.family === 'probe' || label.family === 'live')
 			.sort((a, b) => a.title.localeCompare(b.title))
 	);
+	/**
+	 * Les cases ACCUEIL de la roue crantée : ses cartes, puis celles qu'on peut y poser (la météo, seulement
+	 * avec sa source).
+	 */
+	const homeChoices = $derived([
+		...homeLabels.map((label) => ({ key: label.slot.key, type: '', title: label.title })),
+		...(onadd ? Object.entries(WIDGETS) : [])
+			.filter(
+				([type, { meta }]) =>
+					meta.family === 'home' &&
+					!homeLabels.some((label) => label.slot.type === type) &&
+					(type !== 'weather' || instances.some((instance) => instance.kind === 'weather'))
+			)
+			.map(([type, { meta }]) => ({ key: type, type, title: meta.title.toUpperCase() }))
+	]);
+	/** Une carte de l'accueil cochée : celle qu'il n'a pas se pose sur ce desk. @param {{ key: string, type: string }} choice @param {boolean} shown */
+	async function showHome(choice, shown) {
+		if (!choice.type || !shown) return showLabel(choice.key, shown);
+		message = (await onadd?.(choice.type)) ?? '';
+		if (!message && hiding.includes(choice.key)) showLabel(choice.key, true);
+	}
 	/** Une vue ou une sonde cochée ou décochée dans la roue crantée. @param {string} key @param {boolean} shown */
 	function showLabel(key, shown) {
 		const next = shown ? hiding.filter((other) => other !== key) : [...hiding, key];
@@ -1407,6 +1431,23 @@
 								</label>
 							</fieldset>
 							{#if views.length}{@render picks('ONGLETS', views)}{/if}
+							{#if homeChoices.length}
+								<fieldset class="picks">
+									<legend class="font-mono">ACCUEIL</legend>
+									<div class="pick-list">
+										{#each homeChoices as choice (choice.key)}
+											<label class="pick font-mono">
+												<input
+													type="checkbox"
+													checked={!choice.type && !hiding.includes(choice.key)}
+													onchange={(event) => showHome(choice, event.currentTarget.checked)}
+												/>
+												<span>{choice.title}</span>
+											</label>
+										{/each}
+									</div>
+								</fieldset>
+							{/if}
 						</div>
 						{#if dockChoices.length}{@render picks('DOCK', dockChoices)}{/if}
 					</div>

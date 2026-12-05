@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse } from 'yaml';
 import * as v from 'valibot';
-import { labelledCards, toDesks } from '#lib/widgets/layout.js';
+import { homeCards, labelledCards, toDesks } from '#lib/widgets/layout.js';
 import { applyEdits, EditRefused } from '#lib/config/write.js';
 import { ConfigSchema } from '#lib/config/schema.js';
 
@@ -38,7 +38,9 @@ test('étiquettes : le desk montre les cartes des autres, une fois chacune, ongl
 			['node', []],
 			['traffic', []],
 			['storage', []],
-			['storage', ['nas']]
+			['storage', ['nas']],
+			// L'accueil, sans météo : Notes d'office.
+			['notes', []]
 		]
 	);
 	// Sans place sur un plateau : une colonne, pour que la pile et le relevé des données la lisent.
@@ -69,7 +71,8 @@ test('étiquettes : une carte garde sa place dans le fichier ; posée, elle l’
 			['flow', { desk: 'vue', index: 0 }, undefined],
 			['traffic', { desk: 'deux', index: 1 }, { machines: ['nas'] }],
 			['releases', undefined, undefined],
-			['alerts', { desk: 'deux', index: 0 }, undefined]
+			['alerts', { desk: 'deux', index: 0 }, undefined],
+			['notes', undefined, undefined]
 		]
 	);
 	assert.equal(desks[2].own, 1);
@@ -90,7 +93,8 @@ test('étiquettes : une carte pour chaque source qu’aucune carte ne lit', () =
 		vue?.desktop.widgets.slice(4).map((w) => [w.type, w.sources]),
 		[
 			['node', ['pve-2']],
-			['counters', ['radarr']]
+			['counters', ['radarr']],
+			['notes', undefined]
 		]
 	);
 	// Les desks ordinaires n'en reçoivent pas.
@@ -223,4 +227,25 @@ test('onglet 0 : la vue en étiquettes en tête, numérotée 0, ouverte à l’a
 	assert.equal(landingDesk(plain), 0);
 	// Une seconde vue en étiquettes suit la première, sans numéro.
 	assert.deepEqual(deskNumbers([{ labels: {} }, { id: 'desk' }, { labels: {} }]), [0, 1, null]);
+});
+
+test('étiquettes : l’accueil a Liens s’il y a des favoris, Notes s’il n’a pas de météo', () => {
+	const types = (/** @type {any[]} */ cards) => cards.map((card) => card.type);
+	assert.deepEqual(types(homeCards([], [{ group: 'Homelab' }])), ['links', 'notes']);
+	assert.deepEqual(types(homeCards([{ type: 'weather', col: 1 }], [])), []);
+	assert.deepEqual(
+		types(
+			homeCards(
+				[
+					{ type: 'links', col: 1 },
+					{ type: 'notes', col: 1 }
+				],
+				[{}]
+			)
+		),
+		[]
+	);
+	// Une carte posée ailleurs compte : pas de doublon.
+	const vue = toDesks(LAYOUTS, [], [{ group: 'Homelab' }]).find((desk) => desk.id === 'vue');
+	assert.deepEqual(types(vue?.desktop.widgets ?? []).slice(-2), ['links', 'notes']);
 });

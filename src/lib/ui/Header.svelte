@@ -843,6 +843,7 @@
 					class="gear cw-chain-item"
 					aria-label="Assistant IA"
 					aria-pressed={assistantPanel.open}
+					data-assistant-anchor
 					onclick={() => (assistantPanel.open = !assistantPanel.open)}
 				>
 					<svg

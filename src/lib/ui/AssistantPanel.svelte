@@ -2,10 +2,13 @@
 	import { tick, untrack } from 'svelte';
 	import { isRisky } from '#lib/assistant/chat.js';
 	import { assistantPanel } from '#lib/assistant/panel.svelte.js';
+	import AssistantFace from './AssistantFace.svelte';
 
 	/**
-	 * Le chat de l'assistant, à droite de l'écran, sur tous les desks. La conversation vit le temps de la page ;
-	 * le serveur appelle le modèle, le navigateur ne voit que les questions et les réponses.
+	 * Le chat de l'assistant : une bulle qui se déroule sous son bouton de l'en-tête (au-dessus s'il est en
+	 * bas), sur tous les desks. Elle part d'une ligne de saisie et grandit avec la conversation. La
+	 * conversation vit le temps de la page ; le serveur appelle le modèle, le navigateur ne voit que les
+	 * questions et les réponses.
 	 */
 
 	/** @typedef {{ role: 'user' | 'assistant' | 'error', text: string }} Message */
@@ -18,11 +21,34 @@
 	/** @type {{ login?: boolean, ready?: boolean, message?: string, level?: string, used?: number, budget?: number, name?: string | null } | null} */
 	let info = $state(null);
 	/** @type {HTMLElement | undefined} */
+	let box = $state();
+	/** @type {HTMLElement | undefined} */
 	let log = $state();
 	/** @type {HTMLTextAreaElement | undefined} */
 	let input = $state();
+	/** Sa place, sous (ou sur) le bouton de l'en-tête. */
+	let place = $state('');
 	/** @type {Record<string, string>} */
 	const LEVELS = { facts: 'FAITS', logs: 'JOURNAUX', all: 'TOUT' };
+	const GUTTER = 16;
+	const GAP = 8;
+
+	const anchor = () => document.querySelector('[data-assistant-anchor]');
+
+	function measure() {
+		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+		const width = Math.min(30 * rem, innerWidth - 2 * GUTTER);
+		const at = anchor()?.getBoundingClientRect();
+		if (!at) {
+			place = `top:${4 * rem}px;right:${GUTTER}px;width:${width}px;--room:${innerHeight * 0.7}px`;
+			return;
+		}
+		// Le bord droit sur celui du bouton, sans sortir de l'écran.
+		const right = Math.max(GUTTER, Math.min(innerWidth - at.right, innerWidth - width - GUTTER));
+		const below = at.top < innerHeight / 2;
+		const room = below ? innerHeight - at.bottom - GAP - GUTTER : at.top - GAP - GUTTER;
+		place = `${below ? `top:${at.bottom + GAP}px` : `bottom:${innerHeight - at.top + GAP}px`};right:${right}px;width:${width}px;--room:${room}px`;
+	}
 
 	async function refresh() {
 		const response = await fetch('/api/assistant/chat').catch(() => null);
@@ -81,9 +107,28 @@
 		messages = [];
 	}
 
+	function close() {
+		assistantPanel.open = false;
+		// Le focus revient à son bouton, d'où on l'a ouvert.
+		/** @type {HTMLElement | null} */ (anchor())?.focus();
+	}
+
+	/** Un clic hors de la bulle la referme ; son bouton, lui, la bascule déjà. @param {PointerEvent} event */
+	function outside(event) {
+		const target = /** @type {Element} */ (event.target);
+		if (
+			!assistantPanel.open ||
+			box?.contains(target) ||
+			target.closest?.('[data-assistant-anchor]')
+		)
+			return;
+		assistantPanel.open = false;
+	}
+
 	$effect(() => {
 		if (!assistantPanel.open) return;
 		untrack(() => {
+			measure();
 			refresh();
 			tick().then(() => input?.focus());
 		});
@@ -98,59 +143,68 @@
 			send(ask);
 		});
 	});
+
+	const mood = $derived.by(() =>
+		busy ? 'busy' : messages.at(-1)?.role === 'error' ? 'error' : info?.ready ? 'idle' : 'off'
+	);
 </script>
 
+<svelte:window onresize={() => assistantPanel.open && measure()} onpointerdown={outside} />
+
 {#if assistantPanel.open}
-	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-	<aside
-		class="drawer"
+	<div
+		class="bubble cw-panel"
+		role="dialog"
+		tabindex="-1"
 		aria-label="Chat de l’assistant"
+		style={place}
+		bind:this={box}
 		onkeydown={(event) => {
-			if (event.key === 'Escape') assistantPanel.open = false;
+			if (event.key !== 'Escape') return;
+			// Échap ferme la bulle, pas aussi la vue du desk.
+			event.stopPropagation();
+			close();
 		}}
 	>
-		<div class="bar">
-			<span class="cw-tag">ASSISTANT</span>
-			<div class="actions cw-chain">
-				<button
-					type="button"
-					class="cw-card-action cw-chain-item"
-					disabled={!messages.length || busy}
-					onclick={restart}>NOUVELLE</button
-				>
-				<button
-					type="button"
-					class="cw-card-action cw-chain-item"
-					onclick={() => (assistantPanel.open = false)}>FERMER</button
-				>
+		<header class="head">
+			<span class="avatar"><AssistantFace {mood} /></span>
+			<div class="who">
+				<p class="crumb">
+					<span class="from">ASSISTANT</span><span class="sep" aria-hidden="true">›</span><span
+						class="model">{info?.name ?? '…'}</span
+					>
+				</p>
+				<p class="state font-mono">
+					{#if info?.login}
+						Le mot de passe admin l’ouvre : <a href="/settings">connecte-toi dans les réglages</a>.
+					{:else if info && !info.ready}
+						{info.message}
+					{:else if info}
+						niveau {LEVELS[info.level ?? 'facts']} · {(info.used ?? 0).toLocaleString('fr-FR')} / {(
+							info.budget ?? 0
+						).toLocaleString('fr-FR')} jetons aujourd’hui
+					{:else}
+						…
+					{/if}
+				</p>
 			</div>
-		</div>
-		<p class="state font-mono text-micro text-label">
-			{#if info?.login}
-				Le mot de passe admin ouvre l’assistant : <a href="/settings"
-					>connecte-toi dans les réglages</a
-				>.
-			{:else if info && !info.ready}
-				{info.message}
-			{:else if info}
-				{info.name} · niveau {LEVELS[info.level ?? 'facts']} · {(info.used ?? 0).toLocaleString(
-					'fr-FR'
-				)}
-				/ {(info.budget ?? 0).toLocaleString('fr-FR')} jetons aujourd’hui
-			{:else}
-				…
-			{/if}
-		</p>
+		</header>
+
 		<div class="log" bind:this={log} role="log" aria-live="polite">
 			{#if !messages.length}
-				<p class="hint">
-					En lecture seule : il lit l’état, les services, les conteneurs et la boîte noire, puis
-					répond. Une commande qu’il propose se lance à la main, dans le shell ; en rouge, elle
-					mérite d’être relue.
+				<p class="msg ai intro">
+					Je lis l’état, les services, les conteneurs et la boîte noire, sans rien toucher. Une
+					commande que je propose se lance à la main, dans le shell ; en rouge, relis-la.
 				</p>
 			{/if}
 			{#each messages as message, index (index)}
-				<div class="message {message.role}">
+				<div
+					class="msg {message.role === 'user'
+						? 'me'
+						: message.role === 'error'
+							? 'ai error'
+							: 'ai'}"
+				>
 					{#each message.text.split('\n') as line, n (n)}
 						{#if message.role === 'assistant' && line.startsWith('$ ')}
 							<code class="command" class:risky={isRisky(line)}>{line}</code>
@@ -160,8 +214,15 @@
 					{/each}
 				</div>
 			{/each}
-			{#if busy}<p class="hint" role="status">Il lit Preemdesk et réfléchit…</p>{/if}
+			{#if busy}
+				<p class="msg ai typing" role="status">
+					<span class="sr-only">Il lit Preemdesk et réfléchit</span><span aria-hidden="true"
+						><i></i><i></i><i></i></span
+					>
+				</p>
+			{/if}
 		</div>
+
 		<form
 			class="ask"
 			onsubmit={(event) => {
@@ -170,11 +231,12 @@
 			}}
 		>
 			<label class="sr-only" for="assistant-question">Ta question</label>
+			<span class="prompt font-mono" aria-hidden="true">&gt;</span>
 			<textarea
 				id="assistant-question"
 				bind:this={input}
 				bind:value={draft}
-				rows="2"
+				rows="1"
 				maxlength="4000"
 				placeholder="Pourquoi Sonarr est tombé cette nuit ?"
 				disabled={!info?.ready}
@@ -184,87 +246,230 @@
 						send(draft);
 					}
 				}}></textarea>
-			<button
-				type="submit"
-				class="cw-card-action send"
-				data-active
-				disabled={!info?.ready || busy || !draft.trim()}>ENVOYER</button
+			<button type="submit" class="key-action" disabled={!info?.ready || busy || !draft.trim()}
+				><kbd>⏎</kbd>ENVOYER</button
 			>
 		</form>
-	</aside>
+		<footer class="keys">
+			<button type="button" class="key-action" disabled={!messages.length || busy} onclick={restart}
+				><kbd>+</kbd>NOUVELLE</button
+			>
+			<button type="button" class="key-action" onclick={close}><kbd>ÉCHAP</kbd>FERMER</button>
+		</footer>
+	</div>
 {/if}
 
 <style>
-	/* Pas `.assistant` : une réponse porte cette classe, et la règle la posait sur tout le panneau. */
-	.drawer {
+	/* Le cadre des cartes (cw-panel), opaque : la bulle passe devant elles. */
+	.bubble {
+		--card-bg: #06060a;
+		--card-blur: blur(10px);
+		--edge-c: color-mix(in srgb, var(--sec) 55%, transparent);
 		position: fixed;
-		top: 0;
-		right: 0;
-		bottom: 0;
 		z-index: 70;
-		display: flex;
-		flex-direction: column;
-		width: min(32rem, 100vw);
-		border-left: 1px solid var(--acc);
-		background: #08080c;
+		gap: 0.6rem;
+		max-width: calc(100vw - 2rem);
+		max-height: min(40rem, var(--room, 70vh));
+		padding: 0.8rem 0.9rem 0.6rem;
 		color: var(--color-ink);
+		animation: unfold 0.16s ease-out both;
 	}
-	.bar {
+	@keyframes unfold {
+		from {
+			opacity: 0;
+			transform: translateY(-6px);
+			clip-path: inset(0 0 70% 0);
+		}
+	}
+	:global(.still) .bubble,
+	:global(.light) .bubble {
+		animation: none;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.bubble {
+			animation: none;
+		}
+	}
+
+	/* En tête : la bouille dans sa carte d'identité, puis « ASSISTANT › modèle », souligné de deux traits. */
+	.head {
 		display: flex;
 		align-items: center;
-		gap: 0.5rem;
-		padding: 0.6rem 0.8rem;
+		gap: 0.7rem;
+		min-width: 0;
 	}
-	.actions {
-		margin-left: auto;
+	.avatar {
+		flex: none;
+		width: 2.9rem;
+		height: 2.9rem;
+		padding: 0.25rem;
+		border: 1px solid color-mix(in srgb, var(--sec) 50%, transparent);
+		background:
+			repeating-linear-gradient(
+				0deg,
+				transparent 0 3px,
+				color-mix(in srgb, var(--sec) 8%, transparent) 3px 4px
+			),
+			#000;
+		clip-path: polygon(0 0, 100% 0, 100% calc(100% - 0.5rem), calc(100% - 0.5rem) 100%, 0 100%);
+	}
+	.who {
+		min-width: 0;
+	}
+	.crumb {
+		display: flex;
+		align-items: baseline;
+		gap: 0.45rem;
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: 1.15rem;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		line-height: 1.2;
+	}
+	.from,
+	.model {
+		padding-bottom: 0.15rem;
+		border-bottom: 2px solid;
+	}
+	.from {
+		color: var(--sec);
+	}
+	.model {
+		min-width: 0;
+		overflow-wrap: anywhere;
+		color: var(--color-bright);
+		border-color: var(--acc);
+	}
+	.sep {
+		color: var(--color-label);
 	}
 	.state {
-		margin: 0;
-		padding: 0 0.8rem 0.6rem;
-		border-bottom: 1px solid rgb(255 255 255 / 0.12);
+		margin: 0.3rem 0 0;
+		color: var(--color-label);
+		font-size: 0.68rem;
 	}
 	.state a {
 		color: var(--acc);
 	}
+
+	/* Les messages : ses réponses à gauche, liseré de la seconde couleur, coin coupé en bas à gauche ; tes
+	   questions à droite, à l'accent, coin coupé en bas à droite. Liseré en anneau, comme les cartes. */
 	.log {
-		flex: 1;
+		display: flex;
+		flex-direction: column;
+		gap: 0.55rem;
 		min-height: 0;
 		overflow-y: auto;
-		display: flex;
-		flex-direction: column;
-		gap: 0.8rem;
-		padding: 0.8rem;
+		padding-right: 0.4rem;
 		scrollbar-width: thin;
+		scrollbar-color: var(--acc) transparent;
 	}
-	.hint {
-		margin: 0;
-		color: var(--color-label);
-	}
-	.message {
+	.msg {
+		--c: var(--sec);
+		--n: 0.6rem;
+		--w: 1px;
+		--d: calc(var(--w) * 0.41421);
+		position: relative;
+		isolation: isolate;
 		display: flex;
 		flex-direction: column;
-		max-width: 100%;
+		flex: none;
+		max-width: 88%;
+		margin: 0;
+		padding: 0.45rem 0.75rem 0.55rem;
+		color: var(--color-bright);
+		font-family: var(--font-display);
+		font-size: 1rem;
+		font-weight: 500;
+		line-height: 1.3;
 		overflow-wrap: anywhere;
 	}
-	.message.user {
-		align-self: flex-end;
-		padding: 0.5rem 0.7rem;
-		background: rgb(255 255 255 / 0.08);
+	.msg::before,
+	.msg::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
 	}
-	.message.error {
+	.msg::after {
+		z-index: -1;
+	}
+	.ai {
+		align-self: flex-start;
+	}
+	.ai::before {
+		background: var(--c);
+		clip-path: polygon(
+			evenodd,
+			0 0,
+			100% 0,
+			100% 100%,
+			var(--n) 100%,
+			0 calc(100% - var(--n)),
+			0 0,
+			var(--w) var(--w),
+			calc(100% - var(--w)) var(--w),
+			calc(100% - var(--w)) calc(100% - var(--w)),
+			calc(var(--n) + var(--d)) calc(100% - var(--w)),
+			var(--w) calc(100% - var(--n) - var(--d)),
+			var(--w) var(--w)
+		);
+	}
+	.ai::after {
+		/* Un trait plein en haut à gauche : l'onglet de la bulle. */
+		background:
+			linear-gradient(var(--c), var(--c)) top left / 1.6rem 3px no-repeat,
+			color-mix(in srgb, var(--c) 9%, #04050a);
+		clip-path: polygon(0 0, 100% 0, 100% 100%, var(--n) 100%, 0 calc(100% - var(--n)));
+	}
+	.me {
+		--c: var(--acc);
+		align-self: flex-end;
+	}
+	.me::before {
+		background: var(--c);
+		clip-path: polygon(
+			evenodd,
+			0 0,
+			100% 0,
+			100% calc(100% - var(--n)),
+			calc(100% - var(--n)) 100%,
+			0 100%,
+			0 0,
+			var(--w) var(--w),
+			calc(100% - var(--w)) var(--w),
+			calc(100% - var(--w)) calc(100% - var(--n) - var(--d)),
+			calc(100% - var(--n) - var(--d)) calc(100% - var(--w)),
+			var(--w) calc(100% - var(--w)),
+			var(--w) var(--w)
+		);
+	}
+	.me::after {
+		background:
+			linear-gradient(var(--c), var(--c)) top right / 1.6rem 3px no-repeat,
+			color-mix(in srgb, var(--c) 14%, #050505);
+		clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--n)), calc(100% - var(--n)) 100%, 0 100%);
+	}
+	.error {
+		--c: var(--color-warn);
 		color: var(--color-warn);
+	}
+	.intro {
+		color: var(--color-ink);
 	}
 	.line {
 		min-height: 1lh;
 		white-space: pre-wrap;
 	}
 	.command {
-		margin: 0.2rem 0;
-		padding: 0.4rem 0.6rem;
+		margin: 0.3rem 0;
+		padding: 0.35rem 0.55rem;
 		background: #000;
 		color: var(--acc);
 		font-family: var(--font-mono);
-		font-size: 0.85em;
+		font-size: 0.8rem;
 		white-space: pre-wrap;
 		user-select: all;
 	}
@@ -272,26 +477,114 @@
 		color: var(--color-red);
 		outline: 1px solid var(--color-red);
 	}
+	/* Il écrit : trois points qui s'allument tour à tour. */
+	.typing span {
+		display: inline-flex;
+		gap: 0.3rem;
+		padding-block: 0.3rem;
+	}
+	.typing i {
+		width: 0.4rem;
+		height: 0.4rem;
+		background: var(--sec);
+		animation: dot 0.9s steps(1) infinite;
+	}
+	.typing i:nth-child(2) {
+		animation-delay: 0.3s;
+	}
+	.typing i:nth-child(3) {
+		animation-delay: 0.6s;
+	}
+	@keyframes dot {
+		0% {
+			opacity: 1;
+		}
+		33% {
+			opacity: 0.25;
+		}
+	}
+	:global(.still) .typing i,
+	:global(.light) .typing i {
+		animation: none;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.typing i {
+			animation: none;
+		}
+	}
+
+	/* La saisie, puis les commandes, à la manière des touches d'une manette : la touche, puis l'action. */
 	.ask {
 		display: flex;
+		align-items: flex-end;
 		gap: 0.5rem;
-		padding: 0.8rem;
-		border-top: 1px solid rgb(255 255 255 / 0.12);
+		padding-top: 0.6rem;
+		border-top: 1px solid var(--color-line);
+	}
+	.prompt {
+		align-self: center;
+		color: var(--acc);
 	}
 	textarea {
 		flex: 1;
-		min-height: 2.75rem;
+		field-sizing: content;
+		min-height: var(--hit);
+		max-height: 8rem;
 		resize: none;
-		padding: 0.5rem 0.6rem;
-		border: 1px solid rgb(255 255 255 / 0.25);
+		padding: 0.6rem 0.6rem;
+		border: 1px solid var(--color-line);
 		background: #000;
-		color: var(--color-ink);
+		color: var(--color-bright);
 		font: inherit;
+		font-family: var(--font-display);
+		font-size: 1rem;
 	}
 	textarea:focus-visible {
+		outline: none;
+		border-color: var(--acc);
+	}
+	.keys {
+		display: flex;
+		justify-content: flex-end;
+		gap: 0.25rem;
+	}
+	.key-action {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		min-height: var(--hit);
+		padding: 0 0.5rem;
+		color: var(--color-bright);
+		font-family: var(--font-display);
+		font-size: 0.95rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+	}
+	.key-action:hover:not(:disabled),
+	.key-action:focus-visible {
+		color: var(--acc);
+	}
+	.key-action:focus-visible {
 		outline: 1px solid var(--acc);
 	}
-	.send {
-		min-height: var(--hit, 2.75rem);
+	.key-action:disabled {
+		color: var(--color-label);
+	}
+	kbd {
+		display: inline-grid;
+		place-items: center;
+		min-width: 1.35rem;
+		height: 1.35rem;
+		padding: 0 0.35rem;
+		border-radius: 999px;
+		background: var(--sec);
+		color: #000;
+		font-family: var(--font-mono);
+		font-size: 0.62rem;
+		font-weight: 700;
+	}
+	.key-action:disabled kbd {
+		background: var(--color-line);
+		color: var(--color-label);
 	}
 </style>
