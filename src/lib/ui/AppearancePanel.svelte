@@ -1,11 +1,11 @@
 <script>
-	import { language, t } from '#lib/i18n/t.js';
+	import { language, locale, t } from '#lib/i18n/t.js';
 	import { LIGHT_FORCED } from '#lib/theme/appearance.js';
 	import { applyAppearance } from '#lib/theme/apply.js';
 	import { allPresets, keepAmbiance, MAX_AMBIANCES, presetOf } from '#lib/theme/presets.js';
 	import { accentFill, CUSTOM_THEME, THEMES, themeOf } from '#lib/theme/themes.js';
 	import {
-		DARK_COLOR_MESSAGE,
+		darkColorMessage,
 		HEX_COLOR,
 		isReadableColor,
 		readablePalette
@@ -46,11 +46,11 @@
 
 	/** Les rythmes du bilan, dans l'ordre de `REPORT_KINDS`. */
 	const REPORT_WORDS = {
-		weekly: 'SEMAINE',
-		monthly: 'MOIS',
-		quarterly: 'TRIMESTRE',
-		semiannual: 'SEMESTRE',
-		yearly: 'ANNÉE'
+		weekly: t('SEMAINE'),
+		monthly: t('MOIS'),
+		quarterly: t('TRIMESTRE'),
+		semiannual: t('SEMESTRE'),
+		yearly: t('ANNÉE')
 	};
 	let reportError = $state('');
 	/**
@@ -117,9 +117,10 @@
 		if (saved && panel?.matches(':popover-open')) panel.hidePopover();
 	}
 
-	const percent = (/** @type {number} */ value) => `${value} %`;
+	const percent = (/** @type {number} */ value) => t('{n} %', { n: value });
 	/** @param {string} none */
-	const percentOr = (none) => (/** @type {number} */ value) => (value ? `${value} %` : none);
+	const percentOr = (none) => (/** @type {number} */ value) =>
+		value ? t('{n} %', { n: value }) : none;
 	const seconds = (/** @type {number} */ value) => `${value} s`;
 
 	/**
@@ -138,25 +139,25 @@
 	const SECTIONS = [
 		{
 			id: 'colors',
-			title: 'Couleurs',
-			note: 'thème et couleurs perso',
+			title: t('Couleurs'),
+			note: t('thème et couleurs perso'),
 			rows: [{ kind: 'themes', key: 'theme' }]
 		},
 		{
 			id: 'background',
-			title: 'Fond',
-			note: 'derrière les cartes',
+			title: t('Fond'),
+			note: t('derrière les cartes'),
 			rows: [
 				{
 					kind: 'seg',
 					key: 'background',
-					label: 'Fond',
-					hint: 'Noir, vieil écran, néon, horizon rétro, ou une image.',
+					label: t('Fond'),
+					hint: t('Noir, vieil écran, néon, horizon rétro, ou une image.'),
 					options: [
 						['oled', 'oled'],
 						['crt', 'crt'],
-						['neon', 'néon'],
-						['retro', 'rétro'],
+						['neon', t('néon')],
+						['retro', t('rétro')],
 						['custom', 'image']
 					]
 				},
@@ -164,35 +165,35 @@
 				{
 					kind: 'range',
 					key: 'scanlines',
-					label: 'Scanlines',
-					hint: "Les lignes d'un vieil écran, par-dessus toute la page.",
+					label: t('Scanlines'),
+					hint: t("Les lignes d'un vieil écran, par-dessus toute la page."),
 					min: 0,
 					max: 100,
 					step: 5,
-					format: percentOr('aucune')
+					format: percentOr(t('aucune'))
 				}
 			]
 		},
 		{
 			id: 'cards',
-			title: 'Cartes',
-			note: 'leur allure',
+			title: t('Cartes'),
+			note: t('leur allure'),
 			rows: [
 				{
 					kind: 'seg',
 					key: 'cards',
-					label: 'Matière',
-					hint: 'Holo : un reflet en biais. Verre : le fond flouté derrière la carte.',
+					label: t('Matière'),
+					hint: t('Holo : un reflet en biais. Verre : le fond flouté derrière la carte.'),
 					options: [
 						['holo', 'holo'],
-						['glass', 'verre']
+						['glass', t('verre')]
 					]
 				},
 				{
 					kind: 'range',
 					key: 'cardOpacity',
-					label: 'Opacité',
-					hint: 'Sous 85 %, les libellés se lisent mal sur le fond rétro.',
+					label: t('Opacité'),
+					hint: t('Sous 85 %, les libellés se lisent mal sur le fond rétro.'),
 					min: 30,
 					max: 100,
 					// Au pour cent : près de 100, chaque cran compte.
@@ -202,18 +203,18 @@
 				{
 					kind: 'seg',
 					key: 'cardEdgeColor',
-					label: 'Couleur du liseré',
-					hint: 'Le trait fin autour de chaque carte.',
+					label: t('Couleur du liseré'),
+					hint: t('Le trait fin autour de chaque carte.'),
 					options: [
-						['line', 'gris'],
-						['accent', 'principale'],
-						['second', 'secondaire']
+						['line', t('gris')],
+						['accent', t('principale')],
+						['second', t('secondaire')]
 					]
 				},
 				{
 					kind: 'range',
 					key: 'cardEdge',
-					label: 'Épaisseur du liseré',
+					label: t('Épaisseur du liseré'),
 					min: 1,
 					max: 4,
 					step: 1,
@@ -222,54 +223,56 @@
 				{
 					kind: 'seg',
 					key: 'gaugeStyle',
-					label: 'Jauges',
-					hint: 'Des barres en crans, ou un trait lumineux continu.',
+					label: t('Jauges'),
+					hint: t('Des barres en crans, ou un trait lumineux continu.'),
 					options: [
-						['segments', 'crantées'],
-						['neon', 'néon']
+						['segments', t('crantées')],
+						['neon', t('néon')]
 					]
 				},
 				{
 					kind: 'switch',
 					key: 'serviceLogos',
-					label: 'Logos des services',
-					hint: 'Dans Services, Flux, Invités, Liens et les réglages, devant chaque nom, aux couleurs du thème ; dans Topologie, au-dessus du bloc visé.'
+					label: t('Logos des services'),
+					hint: t(
+						'Dans Services, Flux, Invités, Liens et les réglages, devant chaque nom, aux couleurs du thème ; dans Topologie, au-dessus du bloc visé.'
+					)
 				},
 				{
 					kind: 'switch',
 					key: 'smallCards',
-					label: 'Cartes qui défilent',
-					hint: 'En mode édition, une carte peut être plus petite que son contenu : il défile.'
+					label: t('Cartes qui défilent'),
+					hint: t('En mode édition, une carte peut être plus petite que son contenu : il défile.')
 				}
 			]
 		},
 		{
 			id: 'motion',
-			title: 'Mouvement et effets',
-			note: 'ce qui bouge et brille',
+			title: t('Mouvement et effets'),
+			note: t('ce qui bouge et brille'),
 			rows: [
 				{
 					kind: 'switch',
 					key: 'animations',
-					label: 'Animations',
-					hint: 'Tout ce qui bouge. « Réduire les animations » du système passe avant.'
+					label: t('Animations'),
+					hint: t('Tout ce qui bouge. « Réduire les animations » du système passe avant.')
 				},
 				{
 					kind: 'switch',
 					key: 'glitches',
-					label: 'Glitchs',
-					hint: 'Les sursauts du logo et des titres.'
+					label: t('Glitchs'),
+					hint: t('Les sursauts du logo et des titres.')
 				},
 				{
 					kind: 'switch',
 					key: 'glow',
-					label: 'Halo',
-					hint: 'La lueur autour des chiffres et des traits.'
+					label: t('Halo'),
+					hint: t('La lueur autour des chiffres et des traits.')
 				},
 				{
 					kind: 'range',
 					key: 'glowLevel',
-					label: 'Intensité du halo',
+					label: t('Intensité du halo'),
 					min: 10,
 					max: 200,
 					step: 10,
@@ -279,60 +282,62 @@
 				{
 					kind: 'seg',
 					key: 'cometSpeed',
-					label: 'Comètes',
-					hint: 'Le trait lumineux qui parcourt les courbes de la carte Ressources ; « aucune » le retire.',
+					label: t('Comètes'),
+					hint: t(
+						'Le trait lumineux qui parcourt les courbes de la carte Ressources ; « aucune » le retire.'
+					),
 					options: [
-						['slow', 'lentes'],
-						['normal', 'normales'],
-						['fast', 'rapides'],
-						['off', 'aucune']
+						['slow', t('lentes')],
+						['normal', t('normales')],
+						['fast', t('rapides')],
+						['off', t('aucune')]
 					]
 				},
 				{
 					kind: 'fine',
 					key: 'logo',
-					label: 'logo et décodage du titre',
+					label: t('logo et décodage du titre'),
 					rows: [
 						{
 							kind: 'seg',
 							key: 'effects',
-							label: 'Logo animé',
-							hint: "Tout le temps, ou seulement quand un incident n'a pas été vu.",
+							label: t('Logo animé'),
+							hint: t("Tout le temps, ou seulement quand un incident n'a pas été vu."),
 							options: [
-								['permanent', 'toujours'],
-								['state', 'sur incident']
+								['permanent', t('toujours')],
+								['state', t('sur incident')]
 							]
 						},
 						{
 							kind: 'range',
 							key: 'artifacts',
-							label: 'Éclats du logo',
-							hint: 'Les fragments colorés qui jaillissent autour du logo.',
+							label: t('Éclats du logo'),
+							hint: t('Les fragments colorés qui jaillissent autour du logo.'),
 							min: 0,
 							max: 100,
 							step: 10,
-							format: percentOr('aucun')
+							format: percentOr(t('aucun'))
 						},
 						{
 							kind: 'range',
 							key: 'logoGlitch',
-							label: 'Glitch du logo',
-							hint: 'Les rafales qui déchirent le logo en rouge et cyan.',
+							label: t('Glitch du logo'),
+							hint: t('Les rafales qui déchirent le logo en rouge et cyan.'),
 							min: 0,
 							max: 100,
 							step: 10,
-							format: percentOr('aucun')
+							format: percentOr(t('aucun'))
 						},
 						{
 							kind: 'range',
 							key: 'decodeMs',
-							label: 'Décodage du titre',
-							hint: "Ton titre s'écrit lettre à lettre en arrivant.",
+							label: t('Décodage du titre'),
+							hint: t("Ton titre s'écrit lettre à lettre en arrivant."),
 							min: 0,
 							max: 3000,
 							step: 100,
 							format: (value) =>
-								value ? `${(value / 1000).toLocaleString('fr-FR')} s` : "d'un coup"
+								value ? `${(value / 1000).toLocaleString(locale())} s` : t('d’un coup')
 						}
 					]
 				}
@@ -340,14 +345,14 @@
 		},
 		{
 			id: 'header',
-			title: 'En-tête et bandeau',
-			note: 'le haut et le bas de l’écran',
+			title: t('En-tête et bandeau'),
+			note: t('le haut et le bas de l’écran'),
 			rows: [
 				{
 					kind: 'range',
 					key: 'scale',
-					label: "Taille de l'interface",
-					hint: 'Grossit ou rétrécit tout : textes, cartes, plateau.',
+					label: t("Taille de l'interface"),
+					hint: t('Grossit ou rétrécit tout : textes, cartes, plateau.'),
 					min: 80,
 					max: 130,
 					step: 5,
@@ -356,43 +361,43 @@
 				{
 					kind: 'switch',
 					key: 'headerWeather',
-					label: "Météo sous l'horloge",
-					hint: 'Icône et température à côté de la date. Il faut une source météo.'
+					label: t("Météo sous l'horloge"),
+					hint: t('Icône et température à côté de la date. Il faut une source météo.')
 				},
 				{
 					kind: 'switch',
 					key: 'greeting',
-					label: 'Salutation',
-					hint: '« Bonsoir, choom » à la place du titre, quelques secondes au chargement.'
+					label: t('Salutation'),
+					hint: t('« Bonsoir, choom » à la place du titre, quelques secondes au chargement.')
 				},
 				{
 					kind: 'switch',
 					key: 'ticker',
-					label: 'Bandeau NET//FEED',
-					hint: "Une info à la fois en bas de l'écran : tes flux RSS, sinon l'état du homelab."
+					label: t('Bandeau NET//FEED'),
+					hint: t("Une info à la fois en bas de l'écran : tes flux RSS, sinon l'état du homelab.")
 				},
 				{
 					kind: 'seg',
 					key: 'tickerSpeed',
-					label: 'Rythme du bandeau',
-					hint: 'Le temps que chaque info reste affichée.',
+					label: t('Rythme du bandeau'),
+					hint: t('Le temps que chaque info reste affichée.'),
 					options: [
-						['slow', 'lent'],
+						['slow', t('lent')],
 						['normal', 'normal'],
-						['fast', 'rapide']
+						['fast', t('rapide')]
 					],
 					when: 'ticker'
 				},
 				{
 					kind: 'fine',
 					key: 'title',
-					label: 'relais du titre et du logo',
+					label: t('relais du titre et du logo'),
 					rows: [
 						{
 							kind: 'range',
 							key: 'titleSeconds',
-							label: 'Durée du titre',
-							hint: 'Ton titre et le logo PREEMDESK se relaient : le temps passé sur ton titre.',
+							label: t('Durée du titre'),
+							hint: t('Ton titre et le logo PREEMDESK se relaient : le temps passé sur ton titre.'),
 							min: 4,
 							max: 120,
 							step: 1,
@@ -401,12 +406,12 @@
 						{
 							kind: 'range',
 							key: 'badgeSeconds',
-							label: 'Durée du logo',
-							hint: 'Le temps passé sur le logo. Aucune : ton titre reste seul.',
+							label: t('Durée du logo'),
+							hint: t('Le temps passé sur le logo. Aucune : ton titre reste seul.'),
 							min: 0,
 							max: 30,
 							step: 1,
-							format: (value) => (value ? `${value} s` : 'aucune')
+							format: (value) => (value ? `${value} s` : t('aucune'))
 						}
 					]
 				}
@@ -414,16 +419,18 @@
 		},
 		{
 			id: 'navigation',
-			title: 'Navigation',
-			note: 'ouvrir et chercher',
+			title: t('Navigation'),
+			note: t('ouvrir et chercher'),
 			rows: [
 				{
 					kind: 'select',
 					key: 'webSearch',
-					label: 'Recherche web',
-					hint: "Entrée dans le champ de l'en-tête cherche sur ce moteur quand aucun service ne répond. « ?mots » y va directement.",
+					label: t('Recherche web'),
+					hint: t(
+						"Entrée dans le champ de l'en-tête cherche sur ce moteur quand aucun service ne répond. « ?mots » y va directement."
+					),
 					options: [
-						['off', 'aucune'],
+						['off', t('aucune')],
 						['duckduckgo', 'DuckDuckGo'],
 						['google', 'Google'],
 						['qwant', 'Qwant'],
@@ -434,93 +441,96 @@
 				{
 					kind: 'switch',
 					key: 'frameLinks',
-					label: 'Services dans la page',
-					hint: "Un service s'ouvre dans une fenêtre sous l'en-tête. Ctrl+clic : un onglet."
+					label: t('Services dans la page'),
+					hint: t("Un service s'ouvre dans une fenêtre sous l'en-tête. Ctrl+clic : un onglet.")
 				}
 			]
 		},
 		{
 			id: 'performance',
-			title: 'Performances',
-			note: 'pour une petite machine',
+			title: t('Performances'),
+			note: t('pour une petite machine'),
 			rows: [
 				{
 					kind: 'switch',
 					key: 'lightMode',
-					label: 'Mode léger',
-					hint: "Plus rien ne bouge ni ne brille, fond noir ; les données continuent d'arriver."
+					label: t('Mode léger'),
+					hint: t("Plus rien ne bouge ni ne brille, fond noir ; les données continuent d'arriver.")
 				},
 				{
 					kind: 'seg',
 					key: 'refreshRate',
-					label: 'Rafraîchissement',
-					hint: "Pour les cartes qui n'ont pas leur propre rythme. Éco : 3 fois moins souvent.",
+					label: t('Rafraîchissement'),
+					hint: t("Pour les cartes qui n'ont pas leur propre rythme. Éco : 3 fois moins souvent."),
 					options: [
-						['fast', 'vif'],
+						['fast', t('vif')],
 						['normal', 'normal'],
-						['eco', 'éco']
+						['eco', t('éco')]
 					]
 				},
 				{
 					kind: 'switch',
 					key: 'showRefresh',
-					label: 'Rythme à côté des titres',
-					hint: '« ↻ 5 s » sur chaque carte, au lieu du survol seul.'
+					label: t('Rythme à côté des titres'),
+					hint: t('« ↻ 5 s » sur chaque carte, au lieu du survol seul.')
 				},
 				{
 					kind: 'switch',
 					key: 'cameras',
-					label: 'Images des caméras',
-					hint: "Coupées, la carte Caméras n'affiche plus rien."
+					label: t('Images des caméras'),
+					hint: t("Coupées, la carte Caméras n'affiche plus rien.")
 				}
 			]
 		},
 		{
 			id: 'alerts',
-			title: 'Alertes',
-			note: "l'alerte critique à l'écran, les bilans",
+			title: t('Alertes'),
+			note: t("l'alerte critique à l'écran, les bilans"),
 			rows: [
 				{
 					kind: 'switch',
 					key: 'alertEcg',
-					label: 'Tracé ECG',
-					hint: "Un électrocardiogramme passe sous l'en-tête."
+					label: t('Tracé ECG'),
+					hint: t("Un électrocardiogramme passe sous l'en-tête.")
 				},
 				{
 					kind: 'switch',
 					key: 'alertEdges',
-					label: 'Bords rouges',
-					hint: "Les bords de l'écran rougissent."
+					label: t('Bords rouges'),
+					hint: t("Les bords de l'écran rougissent.")
 				},
 				{
 					kind: 'switch',
 					key: 'alertBeacon',
-					label: 'Gyrophare',
-					hint: 'Des faisceaux tournent sur la page.'
+					label: t('Gyrophare'),
+					hint: t('Des faisceaux tournent sur la page.')
 				},
 				{
 					kind: 'switch',
 					key: 'alertBreach',
-					label: 'Intrusion',
-					hint: 'Une cible, un balayage et des fragments.'
+					label: t('Intrusion'),
+					hint: t('Une cible, un balayage et des fragments.')
 				},
 				{
 					kind: 'switch',
 					key: 'alertSlow',
-					label: 'Rythme lent',
-					hint: 'Tous ces effets, deux fois plus lents.'
+					label: t('Rythme lent'),
+					hint: t('Tous ces effets, deux fois plus lents.')
 				},
 				{
 					kind: 'switch',
 					key: 'alertSound',
-					label: 'Son',
-					hint: "Un bip à l'arrivée de l'alerte (après un premier clic dans la page)."
+					label: t('Son'),
+					hint: t("Un bip à l'arrivée de l'alerte (après un premier clic dans la page).")
 				}
 			]
 		},
 		// Sa ligne est à part (plus bas) : `locale` vit à la racine du YAML, pas sous `appearance`.
 		{ id: 'language', title: t('Langue'), note: t('interface, alertes, dates'), rows: [] }
 	];
+
+	/** Les thèmes dont le nom se traduit ; les autres gardent le leur. @type {Record<string, string>} */
+	const THEME_WORDS = { jaune: t('jaune'), rose: t('rose'), perso: t('perso') };
 
 	/** @param {string} key */
 	const read = (key) => /** @type {any} */ (appearance)[key];
@@ -577,7 +587,7 @@
 	const colorOf = (/** @type {'accent' | 'second'} */ key) =>
 		key === 'accent' ? appearance.accent : appearance.second || themeOf(appearance).sec;
 	const hexProblem = $derived(
-		HEX_COLOR.test(hexDraft) && !isReadableColor(hexDraft) ? DARK_COLOR_MESSAGE : ''
+		HEX_COLOR.test(hexDraft) && !isReadableColor(hexDraft) ? darkColorMessage() : ''
 	);
 	/** @param {'accent' | 'second'} key */
 	function target(key) {
@@ -647,7 +657,7 @@
 	<span class="what">
 		<span class="name" {id}>{label}</span>
 		{#if forced(key)}
-			<span class="hint forced">Imposé par le mode léger.</span>
+			<span class="hint forced">{t('Imposé par le mode léger.')}</span>
 		{:else if hint}
 			<span class="hint">{hint}</span>
 		{/if}
@@ -658,8 +668,8 @@
 	{#if row.kind === 'themes'}
 		<div class="setting stack">
 			<span class="what">
-				<span class="name" id="set-theme-l">Thème</span>
-				<span class="hint">Cinq thèmes livrés, ou « perso » : tes deux couleurs.</span>
+				<span class="name" id="set-theme-l">{t('Thème')}</span>
+				<span class="hint">{t('Cinq thèmes livrés, ou « perso » : tes deux couleurs.')}</span>
 			</span>
 			<!-- Seul endroit du panneau où la couleur parle : c'est elle qu'on choisit. -->
 			<div class="themes" role="radiogroup" aria-labelledby="set-theme-l">
@@ -681,7 +691,7 @@
 									: THEMES[/** @type {keyof typeof THEMES} */ (name)]
 							)}"
 						></span>
-						<span class="theme-name font-mono">{name}</span>
+						<span class="theme-name font-mono">{THEME_WORDS[name] ?? name}</span>
 					</label>
 				{/each}
 			</div>
@@ -697,10 +707,10 @@
 						>
 							<span class="chip" style="background:{colorOf(key)}"></span>
 							{key === 'accent'
-								? 'principale'
+								? t('principale')
 								: appearance.second
-									? 'secondaire'
-									: 'secondaire : auto'}
+									? t('secondaire')
+									: t('secondaire : auto')}
 						</button>
 					{/each}
 					{#if appearance.second}
@@ -712,7 +722,7 @@
 				<div
 					class="palette"
 					role="group"
-					aria-label={colorTarget === 'accent' ? 'Couleur principale' : 'Couleur secondaire'}
+					aria-label={colorTarget === 'accent' ? t('Couleur principale') : t('Couleur secondaire')}
 				>
 					{#each PALETTE as paletteRow, r (r)}
 						<div class="palette-row">
@@ -749,7 +759,7 @@
 			<div class="setting stack">
 				<WallpaperPicker
 					value={read('wallpaper')}
-					label="Image"
+					label={t('Image')}
 					onchoose={(name) => update('wallpaper', name)}
 				/>
 			</div>
@@ -811,7 +821,7 @@
 			<label class="what" for="set-{row.key}">
 				<span class="name">{row.label}</span>
 				{#if forced(row.key)}
-					<span class="hint forced">Imposé par le mode léger.</span>
+					<span class="hint forced">{t('Imposé par le mode léger.')}</span>
 				{:else if row.hint}
 					<span class="hint">{row.hint}</span>
 				{/if}
@@ -851,26 +861,27 @@
 	ontoggle={(event) => toggled(/** @type {ToggleEvent} */ (event))}
 >
 	<div class="panel-head flex items-center justify-between gap-3">
-		<h2 class="cw-tag" id="appearance-title">RÉGLAGES</h2>
+		<h2 class="cw-tag" id="appearance-title">{t('RÉGLAGES')}</h2>
 		{#if onsave}
 			<a
 				class="connect cw-card-action"
 				href="/settings"
 				data-sveltekit-reload
 				data-active
-				aria-label="API et services">API<span class="connect-long"> ET SERVICES</span> →</a
+				aria-label={t('API et services')}
+				>API<span class="connect-long"> {t('ET SERVICES')}</span> →</a
 			>
 		{/if}
 		<button
 			type="button"
 			class="close font-mono text-data"
 			popovertarget="appearance"
-			popovertargetaction="hide">FERMER</button
+			popovertargetaction="hide">{t('FERMER')}</button
 		>
 	</div>
 
 	<div class="presets">
-		<span class="presets-label font-mono" id="presets-label">AMBIANCE</span>
+		<span class="presets-label font-mono" id="presets-label">{t('AMBIANCE')}</span>
 		<div class="preset-row" role="group" aria-labelledby="presets-label">
 			{#each presets as choice (choice.id)}
 				<button
@@ -885,13 +896,14 @@
 			{#if preset}
 				{preset.text}
 			{:else}
-				<strong class="font-mono">PERSONNALISÉ</strong> · Un préréglage remet le mouvement et les effets
-				à ses valeurs, sans toucher aux couleurs, au fond ni aux cartes.
+				<strong class="font-mono">{t('PERSONNALISÉ')}</strong> · {t(
+					'Un préréglage remet le mouvement et les effets à ses valeurs, sans toucher aux couleurs, au fond ni aux cartes.'
+				)}
 			{/if}
 		</p>
 		{#if !preset && onambiances}
 			<div class="keep">
-				<span class="keep-label font-mono" id="keep-label">GARDER DANS</span>
+				<span class="keep-label font-mono" id="keep-label">{t('GARDER DANS')}</span>
 				{#each slots as slot (slot)}
 					<button
 						type="button"
@@ -899,7 +911,9 @@
 						aria-describedby="keep-label"
 						disabled={keeping}
 						onclick={() => keep(slot)}
-						>{ambiances[slot] ? `REMPLACER ${ambiances[slot].name}` : `PERSO ${slot + 1}`}</button
+						>{ambiances[slot]
+							? t('REMPLACER {name}', { name: ambiances[slot].name })
+							: t('PERSO {n}', { n: slot + 1 })}</button
 					>
 				{/each}
 				{#if keepError}<span class="keep-error" role="alert">{keepError}</span>{/if}
@@ -908,7 +922,7 @@
 	</div>
 
 	<div class="body">
-		<nav class="rail" aria-label="Sujets des réglages">
+		<nav class="rail" aria-label={t('Sujets des réglages')}>
 			{#each SECTIONS as section (section.id)}
 				<button
 					type="button"
@@ -930,7 +944,7 @@
 						{#if row.kind === 'fine'}
 							<details class="fine">
 								<summary class="font-mono">
-									<span class="fine-title">RÉGLAGES FINS</span>
+									<span class="fine-title">{t('RÉGLAGES FINS')}</span>
 									<span class="fine-what">{row.label}</span>
 								</summary>
 								{#each row.rows as inner (inner.key)}
@@ -945,19 +959,23 @@
 						<div class="setting">
 							{@render what(
 								'set-alert-test-l',
-								'Essayer',
-								"Un incident fictif se déclenche sur le tableau, avec ces effets ; VU l'arrête.",
+								t('Essayer'),
+								t('Un incident fictif se déclenche sur le tableau, avec ces effets ; VU l’arrête.'),
 								'alertTest'
 							)}
-							<button type="button" class="discard font-mono" onclick={testAlert}>TESTER</button>
+							<button type="button" class="discard font-mono" onclick={testAlert}
+								>{t('TESTER')}</button
+							>
 						</div>
 					{/if}
 					{#if section.id === 'alerts'}
 						<div class="setting" class:off={!onwrite}>
 							{@render what(
 								'set-reports-l',
-								'Bilans',
-								'Envoyés aux notifications à 9 h, le lundi pour la semaine, le 1er pour les autres ; relus dans HISTORIQUE › BILANS. Aucun coché : aucun envoi.',
+								t('Bilans'),
+								t(
+									'Envoyés aux notifications à 9 h, le lundi pour la semaine, le 1er pour les autres ; relus dans HISTORIQUE › BILANS. Aucun coché : aucun envoi.'
+								),
 								'reports'
 							)}
 							<div class="segments" role="group" aria-labelledby="set-reports-l">
@@ -981,8 +999,10 @@
 							<div class="setting" class:off={!onwrite}>
 								{@render what(
 									'set-diagnose-l',
-									'Diagnostic IA',
-									'Une panne critique encore là au bout de 10 min : un appel au modèle de l’assistant, une fois par panne, 3 par jour au plus. Gardé dans la BOÎTE NOIRE, envoyé aux notifications.',
+									t('Diagnostic IA'),
+									t(
+										'Une panne critique encore là au bout de 10 min : un appel au modèle de l’assistant, une fois par panne, 3 par jour au plus. Gardé dans la BOÎTE NOIRE, envoyé aux notifications.'
+									),
 									'diagnose'
 								)}
 								<div class="segments" role="group" aria-labelledby="set-diagnose-l">
@@ -994,7 +1014,7 @@
 											disabled={!onwrite}
 											onchange={(e) => toggleDiagnose(e.currentTarget)}
 										/>
-										<span class="font-mono">AUTOMATIQUE</span>
+										<span class="font-mono">{t('AUTOMATIQUE')}</span>
 									</label>
 								</div>
 								{#if diagnoseError}<span class="keep-error" role="alert">{diagnoseError}</span>{/if}
@@ -1038,9 +1058,13 @@
 		{#if auth?.via}
 			<!-- Qui est entré, et comment en sortir : seule une session par mot de passe se ferme ici. -->
 			<p class="who m-0 font-mono text-micro text-label">
-				{auth.via === 'proxy' ? `connecté : ${auth.user}` : 'connecté par mot de passe'}
+				{auth.via === 'proxy'
+					? t('connecté : {user}', { user: auth.user ?? '' })
+					: t('connecté par mot de passe')}
 				{#if auth.via === 'password'}
-					<button type="button" class="logout font-mono" onclick={logout}>SE DÉCONNECTER</button>
+					<button type="button" class="logout font-mono" onclick={logout}
+						>{t('SE DÉCONNECTER')}</button
+					>
 				{/if}
 			</p>
 		{/if}
@@ -1048,21 +1072,27 @@
 			{saveMessage ||
 				(onsave
 					? pending
-						? `${pending} réglage${pending > 1 ? 's' : ''} en aperçu seulement : enregistre pour ${pending > 1 ? 'les' : 'le'} garder.`
-						: 'Tout est enregistré dans le YAML.'
-					: "Aperçu non enregistré : ces choix restent dans l'adresse de la page.")}
+						? t(
+								{
+									one: '{n} réglage en aperçu seulement : enregistre pour le garder.',
+									other: '{n} réglages en aperçu seulement : enregistre pour les garder.'
+								},
+								{ n: pending }
+							)
+						: t('Tout est enregistré dans le YAML.')
+					: t('Aperçu non enregistré : ces choix restent dans l’adresse de la page.'))}
 		</p>
 		{#if pending && ondiscard}
 			<button type="button" class="discard font-mono" disabled={saving} onclick={ondiscard}
-				>ANNULER</button
+				>{t('ANNULER')}</button
 			>
 		{/if}
 		{#if onsave}
 			<button type="button" class="save font-mono" disabled={!pending || saving} onclick={save}>
 				{#if saving && pending}
-					ÉCRITURE…
+					{t('ÉCRITURE…')}
 				{:else}
-					{pending ? `ENREGISTRER ${pending}` : 'ENREGISTRÉ'}
+					{pending ? t('ENREGISTRER {n}', { n: pending }) : t('ENREGISTRÉ')}
 				{/if}
 			</button>
 		{/if}
@@ -1183,6 +1213,8 @@
 		overflow-y: auto;
 	}
 	.rail-item {
+		/* Une note qui passe sur deux lignes allonge son sujet : le rail défile, rien ne se chevauche. */
+		flex: none;
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;

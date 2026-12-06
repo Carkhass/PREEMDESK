@@ -395,8 +395,9 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
      un test vérifie que chaque `t('…')` de `src/` a sa traduction, une clé en gabarit est refusée. La langue va au
      navigateur par la mise en page (`setLocale` de `+layout.svelte`), `<html lang>` la suit, les dates et les nombres
      prennent `locale()` ; choisie dans le panneau (Langue, `fr-FR` ou `en-GB`), elle recharge la page. Faits :
-     l'en-tête, la barre des desks. Puis, dans l'ordre : panneau des réglages, mode édition et bibliothèque, POULS, les
-     cartes une à une, `/settings`, les descriptions du YAML (key-docs) en dernier. Gravités du YAML en
+     l'en-tête, la barre des desks, le panneau des réglages (préréglages, noms des thèmes et des fonds livrés en
+     accesseurs `get`, lus à l'usage : un module se charge avant `setLocale`). Puis, dans l'ordre : mode édition et
+     bibliothèque, POULS, les cartes une à une, `/settings`, les descriptions du YAML (key-docs) en dernier. Gravités du YAML en
      anglais (`critical | warning | info`), les mots français toujours acceptés. `TZ` dans le `docker-compose.yml` fourni.
   8. **Dépôt et CI.** Fait : `prettier --check` et `svelte-check` dans la CI, avant les tests ; `CLAUDE.md.bak`,
      `docs/Design/`, `config/*.bak-*` ignorés ; `preemdesk.yaml` absent, le premier lancement écrit la démo

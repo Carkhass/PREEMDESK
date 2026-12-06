@@ -1,3 +1,5 @@
+import { t } from '#lib/i18n/t.js';
+
 /** @param {number} channel Canal sRGB, de 0 à 1. */
 const linear = (channel) =>
 	channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
@@ -8,8 +10,10 @@ const linearRgb = (hex) => [1, 3, 5].map((i) => linear(parseInt(hex.slice(i, i +
 /** Le contraste d'un texte lisible (WCAG AA) : celui des cinq thèmes, et le seuil d'un accent choisi. */
 export const READABLE_CONTRAST = 4.5;
 export const HEX_COLOR = /^#[0-9a-f]{6}$/i;
-export const DARK_COLOR_MESSAGE =
-	'Couleur trop sombre : textes et étiquettes seraient difficiles à lire sur les cartes. Choisis une teinte plus claire.';
+export const darkColorMessage = () =>
+	t(
+		'Couleur trop sombre : textes et étiquettes seraient difficiles à lire sur les cartes. Choisis une teinte plus claire.'
+	);
 
 /** Une couleur `#rrggbb` assez claire pour un texte sur les cartes. @param {string} hex */
 export const isReadableColor = (hex) =>

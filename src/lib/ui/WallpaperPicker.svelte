@@ -1,5 +1,6 @@
 <script>
 	import { goto, invalidateAll } from '$app/navigation';
+	import { t } from '#lib/i18n/t.js';
 	import {
 		MAX_WALLPAPER_BYTES,
 		MAX_THUMB_SIDE,
@@ -37,7 +38,7 @@
 		const response = await fetch('/api/wallpapers').catch(() => null);
 		if (!response?.ok) {
 			wallpapers = [];
-			message = 'Liste des fonds indisponible.';
+			message = t('Liste des fonds indisponible.');
 			return;
 		}
 		const body = await response.json();
@@ -96,13 +97,15 @@
 
 	/** @param {Response | null} response */
 	async function refusal(response) {
-		if (!response) return 'Serveur injoignable : rien n’a été écrit.';
+		if (!response) return t('Serveur injoignable : rien n’a été écrit.');
 		// La taille a déjà été vérifiée ici : c'est la limite du serveur Node qui a parlé.
 		if (response.status === 413) {
-			return 'le serveur refuse les fichiers de cette taille : lance-le avec BODY_SIZE_LIMIT=17M.';
+			return t(
+				'le serveur refuse les fichiers de cette taille : lance-le avec BODY_SIZE_LIMIT=17M.'
+			);
 		}
 		const body = await response.json().catch(() => null);
-		return body?.message ?? `Refusé (${response.status}).`;
+		return body?.message ?? t('Refusé ({status}).', { status: response.status });
 	}
 
 	/** @param {Event & { currentTarget: HTMLInputElement }} event */
@@ -116,7 +119,7 @@
 		let last = '';
 		for (const file of files) {
 			if (file.size > MAX_WALLPAPER_BYTES) {
-				message = `${file.name} : ${MAX_MB} Mo au plus.`;
+				message = t('{file} : {mb} Mo au plus.', { file: file.name, mb: MAX_MB });
 				continue;
 			}
 			message = `Envoi de ${file.name}…`;
@@ -140,7 +143,8 @@
 		}
 		busy = false;
 		if (last) {
-			if (!message) message = `${last} ajoutée : enregistre pour la garder comme fond.`;
+			if (!message)
+				message = t('{name} ajoutée : enregistre pour la garder comme fond.', { name: last });
 			onchoose(last);
 		}
 	}
@@ -168,7 +172,7 @@
 		}
 		const body = await response.json();
 		wallpapers = body.wallpapers;
-		message = `${name} retirée.`;
+		message = t('{name} retirée.', { name });
 		// L'aperçu oublie l'image ; si le YAML la désignait, le serveur l'a déjà effacée.
 		const params = new URLSearchParams(location.search);
 		if (params.get('wallpaper') === name) {
@@ -186,7 +190,7 @@
 <fieldset class="field wide wallpapers">
 	<legend>{label}</legend>
 	{#if wallpapers === null}
-		<p class="note font-mono">Lecture des fonds…</p>
+		<p class="note font-mono">{t('Lecture des fonds…')}</p>
 	{:else}
 		<div class="grid">
 			{#each NATIVE_WALLPAPERS as item (item.id)}
@@ -237,14 +241,14 @@
 						onchange={add}
 					/>
 					<span aria-hidden="true">+</span>
-					<span>{busy ? 'ENVOI…' : 'AJOUTER'}</span>
+					<span>{busy ? t('ENVOI…') : t('AJOUTER')}</span>
 				</label>
 			{/if}
 		</div>
 
 		{#if native}
 			<div class="current">
-				<span class="name font-mono">{native.label} · livré avec Preemdesk</span>
+				<span class="name font-mono">{native.label} · {t('livré avec Preemdesk')}</span>
 			</div>
 		{:else if selected}
 			<div class="current">
@@ -257,16 +261,19 @@
 						disabled={busy}
 						onclick={() => remove(selected.name)}
 					>
-						{confirming === selected.name ? 'CONFIRMER LE RETRAIT' : 'RETIRER'}
+						{confirming === selected.name ? t('CONFIRMER LE RETRAIT') : t('RETIRER')}
 					</button>
 				{/if}
 			</div>
 		{/if}
 
 		<p class="note font-mono" role="status">
-			{message || (selected || native ? '' : 'Choisis une image.')}
+			{message || (selected || native ? '' : t('Choisis une image.'))}
 			{#if editable && !message}
-				JPEG, PNG ou WebP fixe, {MAX_MB} Mo et {MAX_WALLPAPER_SIDE} px au plus.
+				{t('JPEG, PNG ou WebP fixe, {mb} Mo et {px} px au plus.', {
+					mb: MAX_MB,
+					px: MAX_WALLPAPER_SIDE
+				})}
 			{/if}
 		</p>
 	{/if}

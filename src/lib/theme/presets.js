@@ -1,15 +1,21 @@
+import { t } from '#lib/i18n/t.js';
+
 /**
  * Les préréglages du panneau : ils règlent le mouvement, les effets et l'en-tête, jamais les couleurs, le
  * fond ni les cartes, qui restent les choix de chacun. Tous nomment les mêmes clés : un seul peut
  * correspondre à la fois, sinon le panneau dit « personnalisé ». Deux ambiances à soi (`ambiances:` du YAML)
- * s'y ajoutent, enregistrées depuis le panneau.
+ * s'y ajoutent, enregistrées depuis le panneau. Nom et texte se lisent à l'usage, dans la langue de l'interface.
  * @type {{ id: string, name: string, text: string, values: Partial<import('./appearance.js').Appearance> }[]}
  */
 export const PRESETS = [
 	{
 		id: 'calm',
-		name: 'CALME',
-		text: 'Ni glitch ni décodage, halo doux, logo qui ne s’anime que sur incident.',
+		get name() {
+			return t('CALME');
+		},
+		get text() {
+			return t('Ni glitch ni décodage, halo doux, logo qui ne s’anime que sur incident.');
+		},
 		values: {
 			glitches: false,
 			glow: true,
@@ -27,7 +33,9 @@ export const PRESETS = [
 	{
 		id: 'standard',
 		name: 'STANDARD',
-		text: 'Les réglages d’origine de Preemdesk.',
+		get text() {
+			return t('Les réglages d’origine de Preemdesk.');
+		},
 		values: {
 			glitches: true,
 			glow: true,
@@ -44,8 +52,14 @@ export const PRESETS = [
 	},
 	{
 		id: 'kiosk',
-		name: 'KIOSQUE',
-		text: 'Un écran mural qu’on lit de loin : rien ne saute, pas de salutation, bandeau lent.',
+		get name() {
+			return t('KIOSQUE');
+		},
+		get text() {
+			return t(
+				'Un écran mural qu’on lit de loin : rien ne saute, pas de salutation, bandeau lent.'
+			);
+		},
 		values: {
 			glitches: false,
 			glow: true,
@@ -80,7 +94,7 @@ export const allPresets = (ambiances = []) => [
 	...ambiances.map(({ name, values }, index) => ({
 		id: `own-${index}`,
 		name,
-		text: 'Ambiance à soi, enregistrée depuis ce panneau.',
+		text: t('Ambiance à soi, enregistrée depuis ce panneau.'),
 		values
 	}))
 ];

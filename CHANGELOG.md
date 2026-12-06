@@ -22,8 +22,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   les relit, et montre la période en cours.
 - L'assistant change de visage : son portrait en trame de points rouges, traversé de filets cyan, qu'une onde de scan
   balaie quand il lit et qui rougit sur un échec ; figé en mode léger et sous le mouvement réduit.
-- L'interface commence à parler anglais : la langue se choisit dans le panneau des réglages (Langue), l'en-tête et
-  la barre des desks suivent, avec les dates de l'horloge ; le reste viendra par morceaux.
+- L'interface commence à parler anglais : la langue se choisit dans le panneau des réglages (Langue), l'en-tête,
+  la barre des desks et le panneau des réglages suivent, avec les dates de l'horloge ; le reste viendra par morceaux.
 - Le diagnostic IA automatique, à cocher (Alertes › Diagnostic IA) : une panne critique qui dure 10 minutes reçoit un
   diagnostic du modèle de l'assistant, une fois, 3 par jour au plus, gardé dans la boîte noire et envoyé aux
   notifications.

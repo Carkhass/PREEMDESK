@@ -1,3 +1,5 @@
+import { t } from '#lib/i18n/t.js';
+
 /**
  * Fonds d'écran personnels : ce qui se vérifie sans disque ni réseau. Le serveur range les fichiers,
  * le YAML retient le nom choisi (`appearance.wallpaper`), le navigateur ne reçoit que ce nom.
@@ -47,14 +49,35 @@ export const isWallpaperName = (name) => name.length <= MAX_STEM + 5 && WALLPAPE
 
 /**
  * Les fonds livrés avec Preemdesk, dans `static/wallpapers` (WebP, 2560 px, et leur vignette) : on les
- * choisit par leur nom, sans extension, ce qui les distingue des images ajoutées.
+ * choisit par leur nom, sans extension, ce qui les distingue des images ajoutées. Le libellé se lit à
+ * l'usage, dans la langue de l'interface.
  */
 export const NATIVE_WALLPAPERS = /** @type {const} */ ([
 	{ id: 'circuit', label: 'circuit' },
-	{ id: 'synthetic', label: 'métal' },
-	{ id: 'mesh', label: 'vague' },
-	{ id: 'city-bokeh', label: 'ville floue' },
-	{ id: 'cybercity-bokeh', label: 'mégapole' }
+	{
+		id: 'synthetic',
+		get label() {
+			return t('métal');
+		}
+	},
+	{
+		id: 'mesh',
+		get label() {
+			return t('vague');
+		}
+	},
+	{
+		id: 'city-bokeh',
+		get label() {
+			return t('ville floue');
+		}
+	},
+	{
+		id: 'cybercity-bokeh',
+		get label() {
+			return t('mégapole');
+		}
+	}
 ]);
 
 /** @param {string} name */

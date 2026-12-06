@@ -6,7 +6,7 @@ import { Http, Severity, SeverityWord } from '#lib/sources/common.js';
 import { SOURCES } from '#lib/sources/index.js';
 import { CHOICES, RANGES } from '#lib/theme/appearance.js';
 import { MAX_AMBIANCES, PRESET_KEYS } from '#lib/theme/presets.js';
-import { DARK_COLOR_MESSAGE, HEX_COLOR, isReadableColor } from '#lib/theme/color.js';
+import { darkColorMessage, HEX_COLOR, isReadableColor } from '#lib/theme/color.js';
 import { isWallpaperChoice } from '#lib/theme/wallpaper.js';
 import { REPORT_KINDS } from '#lib/history/report.js';
 import { FIRST_DESK_ID, TAB_TYPES, WIDGET_TYPES } from '#lib/widgets/types.js';
@@ -82,12 +82,12 @@ const Appearance = v.partial(
 		accent: v.pipe(
 			v.string(),
 			v.regex(HEX_COLOR, 'une couleur #rrggbb, ex. #ff9f1c'),
-			v.check(isReadableColor, DARK_COLOR_MESSAGE)
+			v.check(isReadableColor, darkColorMessage)
 		),
 		second: v.pipe(
 			v.string(),
 			v.check((text) => text === '' || HEX_COLOR.test(text), 'une couleur #rrggbb, ou vide'),
-			v.check((text) => text === '' || isReadableColor(text), DARK_COLOR_MESSAGE)
+			v.check((text) => text === '' || isReadableColor(text), darkColorMessage)
 		),
 		showRefresh: v.boolean(),
 		greeting: v.boolean(),
