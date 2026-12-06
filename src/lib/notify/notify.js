@@ -12,7 +12,7 @@ import { elapsedLabel } from '#lib/freshness.js';
  * @typedef {{ id: string, title: string, meta?: string, href?: string, severity: Level, worse?: boolean, ongoingMs?: number }} Opened
  * @typedef {{ id: string, title: string, severity: Level, durationMs: number }} Resolved
  * @typedef {{ opened: Opened[], resolved: Resolved[], test?: boolean, report?: { title: string, text: string } }} Batch
- *   `report` : le bilan du mois, à la place des alertes.
+ *   `report` : un bilan ou un diagnostic de l'assistant, à la place des alertes.
  * @typedef {{ kind: string, url?: string, token?: string, chat?: string | number, min?: Level, name?: string, remind?: number, quiet?: string }} Destination
  * @typedef {{ sent: Record<string, number>, held: Resolved[] }} Memo Ce qu'une destination a reçu : chaque
  *   alerte annoncée et quand (pour le rappel), et les rétablissements retenus pendant les heures calmes.

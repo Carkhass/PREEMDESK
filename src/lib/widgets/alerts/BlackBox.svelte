@@ -382,6 +382,18 @@
 				</div>
 			</div>
 
+			{#if box.diagnosis && !raw}
+				<!-- Le diagnostic automatique (assistant.diagnose) : un seul appel, au bout de 10 min de panne. -->
+				<div class="sent">
+					<h3>Diagnostic de l’IA · {short(box.diagnosis.at)}</h3>
+					{#if box.diagnosis.text}
+						<pre>{box.diagnosis.text}</pre>
+					{:else}
+						<p>Pas de diagnostic : {box.diagnosis.problem}</p>
+					{/if}
+				</div>
+			{/if}
+
 			{#if raw}
 				<div class="sent">
 					<h3>Ce que copie le bouton</h3>

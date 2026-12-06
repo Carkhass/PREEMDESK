@@ -155,6 +155,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		'Ce qui part vers le modèle de l’assistant : facts (défaut ; l’état, les mesures, les captures sans leurs journaux), logs (les journaux des conteneurs en plus, masqués), all (les vrais noms du réseau, pour un modèle chez soi). Les adresses, domaines et e-mails deviennent des pseudonymes (HÔTE-1…) sauf en all ; les secrets de .env ne partent jamais. Changer de niveau recommence les conversations.',
 	'assistant.budget':
 		'Le plafond du jour, en jetons envoyés et reçus par le modèle de l’assistant (200000 par défaut, 1000 au moins) : atteint, l’assistant se tait jusqu’au lendemain (minuit à l’heure du serveur, TZ). Compté jour par jour dans history/assistant-usage.json : un redémarrage ne le remet pas à zéro.',
+	'assistant.diagnose':
+		'Le diagnostic automatique (true, false par défaut ; Alertes › Diagnostic IA dans le panneau des réglages) : une panne critique encore là au bout de 10 minutes, la racine seule, reçoit un appel au modèle de l’assistant, une fois par panne, 3 par jour au plus, compté dans son plafond. Gardé dans la capture de la boîte noire, envoyé à chaque destination des notifications ; rien pour une alerte en sourdine.',
 	'assistant.mcp':
 		'Le serveur MCP (/mcp), pour un agent qui tourne chez soi et parle MCP en HTTP (Claude Code, Gemini CLI, VS Code, Cursor…) : ses outils sont les lectures de l’assistant. Fermé tant qu’aucun jeton n’est créé (Réglages › ADMIN, qui donne aussi la commande à coller) ; coupé par PREEMDESK_READONLY.',
 	'assistant.mcp.level':

@@ -10,8 +10,9 @@ import { describeSignature } from './signatures.js';
  *   Un maillon de la chaîne, et quand il est tombé puis revenu.
  * @typedef {{ name: string, unit: string, max?: number, points: [number, number][] }} Trace
  * @typedef {{ t: number, kind: 'image', name: string, from: string, to: string } | { t: number, kind: 'config', sections: string[] }} Change
- * @typedef {{ id: string, key: string, t: number, end: number | null, closed: boolean, title: string, severity: string, sig: string | null, fresh: boolean, bytes: number, file: boolean, again?: number }} Entry
- *   Une ligne de l'index : `file`, sa capture est encore là ; `fresh`, l'image de la racine venait de changer.
+ * @typedef {{ id: string, key: string, t: number, end: number | null, closed: boolean, title: string, severity: string, sig: string | null, fresh: boolean, bytes: number, file: boolean, again?: number, diag?: number }} Entry
+ *   Une ligne de l'index : `file`, sa capture est encore là ; `fresh`, l'image de la racine venait de changer ;
+ *   `diag`, l'heure de son diagnostic automatique (`assistant/diagnose.js`).
  */
 
 export const BEFORE_MS = 3_600_000;

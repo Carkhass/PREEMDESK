@@ -554,6 +554,7 @@ export const ConfigSchema = v.object({
 		v.object({
 			level: v.optional(v.picklist(LEVELS)),
 			budget: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1000))),
+			diagnose: v.optional(v.boolean()),
 			mcp: v.optional(v.object({ level: v.optional(v.picklist(LEVELS)) }))
 		})
 	),
@@ -775,6 +776,8 @@ export const EditsSchema = v.object({
 	ambiances: v.optional(Ambiances),
 	// Les rythmes du bilan, la liste entière à chaque écriture.
 	reports: v.optional(Reports),
+	// Le diagnostic automatique de l'assistant (assistant.diagnose).
+	diagnose: v.optional(v.boolean()),
 	// La source d'une carte, choisie depuis son étiquette : la carte est désignée par sa place.
 	cardSources: v.optional(
 		v.object({

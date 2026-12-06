@@ -23,6 +23,7 @@ import { untrustedOrigins } from '#lib/frame.server.js';
 import { startNotify } from '#lib/notify/notify.server.js';
 import { startUptime } from '#lib/history/uptime.server.js';
 import { startReports } from '#lib/history/report.server.js';
+import { startDiagnoses } from '#lib/assistant/diagnose.server.js';
 import { startDiscord } from '#lib/assistant/discord.server.js';
 import { startTelegram } from '#lib/assistant/telegram.server.js';
 import { announceSetup } from '#lib/auth/setup.server.js';
@@ -74,6 +75,8 @@ export async function init() {
 		startUptime();
 		// Le bilan du mois, le 1er à 9 h.
 		startReports();
+		// Une panne critique qui dure : un diagnostic du modèle, si assistant.diagnose.
+		startDiagnoses();
 		// Sans mot de passe admin : le code du premier lancement, au journal du conteneur.
 		announceSetup();
 		if (readTerminalPassword()) {

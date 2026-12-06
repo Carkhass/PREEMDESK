@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createMask } from '#lib/assistant/mask.js';
 import { allowedAt, levelOf, notesFor, repoOf, slim } from '#lib/assistant/reads.js';
+import { DIAGNOSE_AFTER_MS, dueDiagnoses } from '#lib/assistant/diagnose.js';
 
 test('assistant : le masque garde ses pseudonymes d’un appel à l’autre, et les rend à l’affichage', () => {
 	const mask = createMask({ hosts: ['nas.example.org'], secrets: ['s3cr3t-value'] });
@@ -67,4 +68,44 @@ test('assistant : notes de version, celle qui tourne et les suivantes', () => {
 		[unknown.found, unknown.releases.map((release) => release.tag)],
 		[false, ['v1.6.0']]
 	);
+});
+
+test('assistant : diagnostic automatique, la panne critique qui dure, une fois, trois par jour', () => {
+	const now = new Date(2026, 11, 6, 15, 0).getTime();
+	const old = now - DIAGNOSE_AFTER_MS;
+	/** @param {string} id @param {object} [more] */
+	const entry = (id, more = {}) => ({
+		id,
+		key: `alert-${id}`,
+		t: old,
+		end: null,
+		closed: false,
+		title: id,
+		severity: 'critical',
+		sig: null,
+		fresh: false,
+		bytes: 1,
+		file: true,
+		...more
+	});
+	const ids = (/** @type {any[]} */ list) => list.map((one) => one.id);
+	const entries = [
+		entry('b', { t: old - 1 }),
+		entry('a', { t: old - 2 }),
+		entry('young', { t: old + 1 }),
+		entry('simple', { severity: 'warning' }),
+		entry('over', { end: now - 1000 }),
+		entry('done', { diag: now - 86_400_000 }),
+		entry('gone', { file: false })
+	];
+	assert.deepEqual(ids(dueDiagnoses(entries, now)), ['a', 'b']);
+	assert.deepEqual(ids(dueDiagnoses(entries, now, new Set(['alert-a']))), ['b']);
+	// Deux faits aujourd'hui : il en reste un ; celui d'hier ne compte pas.
+	const today = [
+		...entries,
+		entry('x', { diag: now - 3600_000 }),
+		entry('y', { diag: now - 60_000 })
+	];
+	assert.deepEqual(ids(dueDiagnoses(today, now)), ['a']);
+	assert.deepEqual(dueDiagnoses([...today, entry('z', { diag: now })], now), []);
 });

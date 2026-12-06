@@ -335,11 +335,13 @@ providers:
 # Telegram ou Discord si une destination de notify a assistant: true. level : facts (défaut ; état, mesures, captures sans
 # journaux), logs (journaux des conteneurs en plus, masqués), all (les vrais noms du réseau, pour un modèle chez
 # soi). Adresses et domaines en pseudonymes sauf en all ; les secrets de .env ne partent jamais. budget : jetons
-# par jour (200000 par défaut). mcp : le même accès pour un agent qui tourne chez soi (Claude Code, Gemini CLI…),
+# par jour (200000 par défaut). diagnose : true pour qu'une panne critique qui dure 10 min reçoive un diagnostic du
+# modèle, gardé dans la boîte noire et envoyé aux notifications (3 par jour au plus). mcp : le même accès pour un agent qui tourne chez soi (Claude Code, Gemini CLI…),
 # fermé tant qu'aucun jeton n'existe (Réglages › ADMIN), à son propre niveau.
 # assistant:
 #   level: facts
 #   budget: 200000
+#   diagnose: false
 #   mcp:
 #     level: facts
 

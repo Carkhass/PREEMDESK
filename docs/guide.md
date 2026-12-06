@@ -207,6 +207,11 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   le lundi pour la semaine, le 1er pour les autres, celui de la période passée part à chaque destination des
   notifications, commenté en quelques lignes par l'assistant s'il a un modèle (un appel, compté dans son plafond).
   Gardé dans `history/reports/`.
+- **Diagnostic IA automatique.** Coché dans le panneau des réglages (Alertes › Diagnostic IA, `assistant.diagnose`,
+  la ligne n'est là qu'avec un modèle) : une panne critique encore là au bout de 10 minutes, la racine seule, reçoit
+  un diagnostic du modèle de l'assistant, une fois par panne, 3 par jour au plus, sans commande. Il apparaît dans la
+  BOÎTE NOIRE et part aux notifications ; une alerte en sourdine n'en a pas. Fait avec les journaux (niveau
+  JOURNAUX), il reste derrière le mot de passe admin, comme eux.
 - **Boîte noire.** À chaque alerte simple ou critique qui naît, Preemdesk fige ce qu'il sait, page fermée aussi : la
   chaîne (hôte, invité, conteneur, services), l'heure de mesures d'avant, l'état du conteneur (code de sortie, manque de
   mémoire, redémarrages, image), la fin des journaux de la racine et de ses voisins, les images et sections de config

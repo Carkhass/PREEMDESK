@@ -378,6 +378,30 @@ export function incidentOf(id) {
 	return entry ? { box: entry.id, key: entry.key, t: entry.t } : null;
 }
 
+/** L'index, pour le diagnostic automatique (`assistant/diagnose.server.js`). */
+export const incidentIndex = () => index();
+
+/**
+ * Le diagnostic automatique d'une capture : `diag` à l'index dès l'appel (une fois par panne, même s'il échoue),
+ * puis son texte ou la raison de son échec dans la capture.
+ * @param {string} id
+ * @param {number} now
+ * @param {{ at: number, level: string, text?: string, problem?: string }} [diagnosis]
+ */
+export function noteDiagnosis(id, now, diagnosis) {
+	const entry = index().find((one) => one.id === id);
+	if (!entry) return;
+	entry.diag ??= now;
+	if (!diagnosis) {
+		writeWhole(INDEX_PATH, JSON.stringify(index()));
+		return;
+	}
+	const box = store().open.get(id) ?? readBox(id);
+	if (!box) return;
+	box.diagnosis = diagnosis;
+	save(box, now);
+}
+
 const DAY_MS = 86_400_000;
 
 /**
@@ -432,7 +456,9 @@ export function openBox(id, events, locked) {
 		? {
 				...box,
 				logs: Object.fromEntries(names.map((name) => [name, []])),
-				signature: box.signature && { id: box.signature.id, container: box.signature.container }
+				signature: box.signature && { id: box.signature.id, container: box.signature.container },
+				// Fait avec les journaux, il peut les citer.
+				diagnosis: box.diagnosis?.level === 'facts' ? box.diagnosis : undefined
 			}
 		: box;
 	return {

@@ -24,7 +24,8 @@
 	 *   ambiances?: { name: string, values: Record<string, unknown> }[],
 	 *   onambiances?: (ambiances: { name: string, values: Record<string, unknown> }[]) => Promise<string | null>,
 	 *   reports?: string[],
-	 *   onreports?: (reports: string[]) => Promise<string | null>
+	 *   diagnose?: boolean | null,
+	 *   onwrite?: (edits: { reports?: string[], diagnose?: boolean }) => Promise<string | null>
 	 * }}
 	 */
 	let {
@@ -38,7 +39,8 @@
 		ambiances = [],
 		onambiances,
 		reports = [],
-		onreports
+		diagnose = null,
+		onwrite
 	} = $props();
 
 	/** Les rythmes du bilan, dans l'ordre de `REPORT_KINDS`. */
@@ -56,12 +58,19 @@
 	 * @param {HTMLInputElement} input
 	 */
 	async function toggleReport(kind, input) {
-		if (!onreports) return;
+		if (!onwrite) return;
 		const next = Object.keys(REPORT_WORDS).filter((one) =>
 			one === kind ? input.checked : reports.includes(one)
 		);
-		reportError = (await onreports(next)) ?? '';
+		reportError = (await onwrite({ reports: next })) ?? '';
 		if (reportError) input.checked = !input.checked;
+	}
+	let diagnoseError = $state('');
+	/** @param {HTMLInputElement} input */
+	async function toggleDiagnose(input) {
+		if (!onwrite) return;
+		diagnoseError = (await onwrite({ diagnose: input.checked })) ?? '';
+		if (diagnoseError) input.checked = !input.checked;
 	}
 
 	/** TESTER : le panneau se ferme pour laisser voir l'incident fictif, avec les effets en aperçu. */
@@ -929,7 +938,7 @@
 						</div>
 					{/if}
 					{#if section.id === 'alerts'}
-						<div class="setting" class:off={!onreports}>
+						<div class="setting" class:off={!onwrite}>
 							{@render what(
 								'set-reports-l',
 								'Bilans',
@@ -943,7 +952,7 @@
 											class="sr-only"
 											type="checkbox"
 											checked={reports.includes(kind)}
-											disabled={!onreports}
+											disabled={!onwrite}
 											onchange={(e) => toggleReport(kind, e.currentTarget)}
 										/>
 										<span class="font-mono">{text}</span>
@@ -952,6 +961,30 @@
 							</div>
 							{#if reportError}<span class="keep-error" role="alert">{reportError}</span>{/if}
 						</div>
+						{#if diagnose !== null}
+							<!-- Sans modèle déclaré, rien à cocher : la ligne n'est pas là. -->
+							<div class="setting" class:off={!onwrite}>
+								{@render what(
+									'set-diagnose-l',
+									'Diagnostic IA',
+									'Une panne critique encore là au bout de 10 min : un appel au modèle de l’assistant, une fois par panne, 3 par jour au plus. Gardé dans la BOÎTE NOIRE, envoyé aux notifications.',
+									'diagnose'
+								)}
+								<div class="segments" role="group" aria-labelledby="set-diagnose-l">
+									<label class="segment">
+										<input
+											class="sr-only"
+											type="checkbox"
+											checked={diagnose}
+											disabled={!onwrite}
+											onchange={(e) => toggleDiagnose(e.currentTarget)}
+										/>
+										<span class="font-mono">AUTOMATIQUE</span>
+									</label>
+								</div>
+								{#if diagnoseError}<span class="keep-error" role="alert">{diagnoseError}</span>{/if}
+							</div>
+						{/if}
 					{/if}
 				</section>
 			{/each}

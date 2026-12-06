@@ -605,7 +605,11 @@ format Anthropic en second adaptateur, fait), clé dans `.env`, mêmes gardes qu
   conversation reste au format d'OpenAI et se traduit à l'aller ; seule la réflexion de la question en cours repart,
   telle quelle, car `trimMessages` coupe le début et Anthropic lie chaque bloc de réflexion à tout ce qui le
   précède ; TESTER sans outil imposé, refusé par ses modèles récents).
-  5. Bilans (faits, voir ci-dessous), diagnostics automatiques, puis CHERCHER EN LIGNE, en tout dernier (décidé).
+  5. Bilans (faits, voir ci-dessous), diagnostics automatiques (faits : `assistant.diagnose`, à cocher dans Alertes ›
+  Diagnostic IA ; une capture critique encore ouverte au bout de 10 min, une fois, 3 par jour, sourdine respectée,
+  `dueDiagnoses`, `diagnose.server.js` ; `askOnce` sur la capture au niveau de l'assistant, gardé dans la capture
+  (`diagnosis`, caché verrouillé s'il a lu les journaux) et envoyé comme un bilan), puis CHERCHER EN LIGNE, en tout
+  dernier (décidé).
 - **Carte IA** (faite, `src/lib/widgets/ai`) — Les jetons que l'assistant a dépensés aujourd'hui face à
   `assistant.budget`, puis la semaine (depuis lundi), le mois et l'année en cours, son niveau et son modèle
   (`assistantState`) : la carte de la source `llm`. Les jetons sont comptés jour par jour, à l'heure du serveur (`TZ`),

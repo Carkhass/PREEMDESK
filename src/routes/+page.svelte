@@ -1823,9 +1823,9 @@
 		return problem;
 	}
 
-	/** Les rythmes du bilan, écrits aussitôt comme les ambiances. @param {string[]} reports */
-	async function saveReports(reports) {
-		const problem = await postEdits({ reports });
+	/** Les rythmes du bilan et le diagnostic automatique, écrits aussitôt comme les ambiances. @param {any} edits */
+	async function saveAlertSettings(edits) {
+		const problem = await postEdits(edits);
 		if (!problem) await invalidateAll();
 		return problem;
 	}
@@ -2545,7 +2545,8 @@
 		ambiances={data.ambiances}
 		onambiances={data.edit.enabled ? saveAmbiances : undefined}
 		reports={data.reports}
-		onreports={data.edit.enabled ? saveReports : undefined}
+		diagnose={data.assistant ? data.diagnose : null}
+		onwrite={data.edit.enabled ? saveAlertSettings : undefined}
 		saveMessage={settingsMessage}
 		auth={data.auth}
 		ontest={toggleAlertTest}
