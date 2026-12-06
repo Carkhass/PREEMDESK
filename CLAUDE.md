@@ -557,7 +557,9 @@ format Anthropic en second adaptateur, fait), clé dans `.env`, mêmes gardes qu
   Deux contournements : les notes de version d'une image, lues sur GitHub par le serveur (étiquette
   `org.opencontainers.image.source`), sans IA ; CHERCHER EN LIGNE : le modèle propose une question, l'utilisateur la voit et la
   corrige, elle part seule, sans contexte, vers SearXNG ou un second modèle qui a le web, et la réponse revient citée comme un
-  texte non fiable. Pas de dialogue entre deux IA. Par MCP, l'agent de l'utilisateur a déjà le web.
+  texte non fiable. Pas de dialogue entre deux IA. Par MCP, l'agent de l'utilisateur a déjà le web. CHERCHER EN LIGNE est
+  mis de côté (déc. 2026, décidé avec l'utilisateur) : un second modèle ou un moteur de recherche à héberger, c'est
+  beaucoup de mécanique ; à reprendre si le besoin se confirme à l'usage.
 - **Fuites** — Liste blanche de champs (jamais `Env`, jamais un fichier Compose), valeurs de `.env` masquées à l'exact, IP et
   domaines en pseudonymes rétablis à l'affichage, aperçu de l'envoi. Trois niveaux par modèle : FAITS (défaut en ligne),
   JOURNAUX (faits et journaux masqués), TOUT (modèle chez soi). Réponse en texte brut, sans image ni lien chargé ; commandes à risque en rouge
@@ -608,8 +610,8 @@ format Anthropic en second adaptateur, fait), clé dans `.env`, mêmes gardes qu
   5. Bilans (faits, voir ci-dessous), diagnostics automatiques (faits : `assistant.diagnose`, à cocher dans Alertes ›
   Diagnostic IA ; une capture critique encore ouverte au bout de 10 min, une fois, 3 par jour, sourdine respectée,
   `dueDiagnoses`, `diagnose.server.js` ; `askOnce` sur la capture au niveau de l'assistant, gardé dans la capture
-  (`diagnosis`, caché verrouillé s'il a lu les journaux) et envoyé comme un bilan), puis CHERCHER EN LIGNE, en tout
-  dernier (décidé).
+  (`diagnosis`, caché verrouillé s'il a lu les journaux) et envoyé comme un bilan). CHERCHER EN LIGNE, mis de côté
+  (voir Web).
 - **Carte IA** (faite, `src/lib/widgets/ai`) — Les jetons que l'assistant a dépensés aujourd'hui face à
   `assistant.budget`, puis la semaine (depuis lundi), le mois et l'année en cours, son niveau et son modèle
   (`assistantState`) : la carte de la source `llm`. Les jetons sont comptés jour par jour, à l'heure du serveur (`TZ`),
