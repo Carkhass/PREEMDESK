@@ -541,7 +541,7 @@ format Anthropic en second adaptateur, fait), clé dans `.env`, mêmes gardes qu
   - Vérifié (4 déc. 2026, Portainer, 31 conteneurs) : `inspect` et `logs` se lisent tous avec la clé d'aujourd'hui (4 vides,
     pilote journald, flux multiplexé à découper) ; 400 lignes se réduisent à 27 groupes (médiane) ; 8 conteneurs sur 27
     n'indiquent pas de niveau à la plupart de leurs lignes (filtrer par niveau les perdrait) ; aucune valeur de `.env` trouvée.
-- **Chat** — Bulle sous son bouton de l'en-tête (au-dessus s'il est en bas), sur tous les desks, avec la bouille de l'assistant (`AssistantFace.svelte`, qui cligne au repos et lit quand il travaille), ou par ENVOYER À L'IA (alerte, carte, incident). Outils en
+- **Chat** — Bulle sous son bouton de l'en-tête (au-dessus s'il est en bas), sur tous les desks, avec l'engramme de l'assistant (`AssistantFace.svelte`, maquette `docs/engramme_gemini.html`, hors git : un portrait en trame de points rouges dans un canvas sur `frameLoop`, un accroc au repos, une onde de scan quand il lit, rouge et glitché sur un échec, gris éteint, figé en mode léger et sous `prefers-reduced-motion`), ou par ENVOYER À L'IA (alerte, carte, incident). Outils en
   lecture d'une liste fermée, nombre de tours plafonné ; l'essai de connexion dit si le modèle sait les appeler. Commandes à
   coller dans le shell sans les lancer, une à la fois, sans retour à la ligne ; l'assistant ne voit pas le shell : MONTRER À
   L'ASSISTANT envoie la sortie sélectionnée.

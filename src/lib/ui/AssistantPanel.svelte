@@ -189,7 +189,7 @@
 	});
 
 	const mood = $derived.by(() =>
-		busy ? 'busy' : messages.at(-1)?.role === 'error' ? 'error' : info?.ready ? 'idle' : 'off'
+		busy ? 'reading' : messages.at(-1)?.role === 'error' ? 'alert' : info?.ready ? 'idle' : 'off'
 	);
 </script>
 
@@ -402,7 +402,7 @@
 		}
 	}
 
-	/* En tête : la bouille dans sa carte d'identité, puis « ASSISTANT › modèle », souligné de deux traits. */
+	/* En tête : l'engramme dans sa carte d'identité, puis « ASSISTANT › modèle », souligné de deux traits. */
 	.head {
 		display: flex;
 		align-items: center;
@@ -411,9 +411,8 @@
 	}
 	.avatar {
 		flex: none;
-		width: 2.9rem;
-		height: 2.9rem;
-		padding: 0.25rem;
+		width: 4.4rem;
+		padding: 0.2rem;
 		border: 1px solid color-mix(in srgb, var(--sec) 50%, transparent);
 		background:
 			repeating-linear-gradient(
