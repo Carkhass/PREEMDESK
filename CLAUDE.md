@@ -390,7 +390,13 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
      pluriels de `Intl.PluralRules`) ; la langue est celle de `locale` dans le YAML, pour toute l'instance, choisie côté
      serveur (`setLocale` à chaque lecture de la config) ; une clé sans traduction reprend le français. Restent hors du
      catalogue : les mots que les sources fournissent (raison d'un conteneur, problème d'un volume, états de Home
-     Assistant) et toute l'interface, pour le P5. Gravités du YAML en
+     Assistant) et le reste de l'interface. Lot D, l'interface, commencé (déc. 2026) : le texte français est la clé
+     (`t('Gérer les desks')`, pluriel `t({ one, other }, { n })`), seul l'anglais se tient (`src/lib/i18n/ui.en.js`) ;
+     un test vérifie que chaque `t('…')` de `src/` a sa traduction, une clé en gabarit est refusée. La langue va au
+     navigateur par la mise en page (`setLocale` de `+layout.svelte`), `<html lang>` la suit, les dates et les nombres
+     prennent `locale()` ; choisie dans le panneau (Langue, `fr-FR` ou `en-GB`), elle recharge la page. Faits :
+     l'en-tête, la barre des desks. Puis, dans l'ordre : panneau des réglages, mode édition et bibliothèque, POULS, les
+     cartes une à une, `/settings`, les descriptions du YAML (key-docs) en dernier. Gravités du YAML en
      anglais (`critical | warning | info`), les mots français toujours acceptés. `TZ` dans le `docker-compose.yml` fourni.
   8. **Dépôt et CI.** Fait : `prettier --check` et `svelte-check` dans la CI, avant les tests ; `CLAUDE.md.bak`,
      `docs/Design/`, `config/*.bak-*` ignorés ; `preemdesk.yaml` absent, le premier lancement écrit la démo
@@ -825,7 +831,9 @@ format Anthropic en second adaptateur, fait), clé dans `.env`, mêmes gardes qu
 
 ## Conventions
 
-- Commentaires et textes d'UI en **français** (i18n prévue en P5), identifiants en anglais.
+- Commentaires et textes d'UI en **français**, identifiants en anglais. Un texte d'interface passe par `t('…')`, en
+  français, avec sa traduction dans `src/lib/i18n/ui.en.js` dans le même commit (un test le vérifie) ; jamais `fr-FR`
+  en dur : `locale()`.
 - Petits commits clairs ; ne jamais committer `config/preemdesk.yaml` ni `.env`.
 - Une nouvelle option de réglage rejoint le compartiment de son sujet dans le panneau, ou en ouvre un adapté.
 - Tests `node:test` pour la logique pure (config, règles d'alertes, formatage).

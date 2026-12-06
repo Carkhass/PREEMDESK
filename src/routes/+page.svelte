@@ -23,6 +23,7 @@
 	import ServiceFrame from '#lib/ui/ServiceFrame.svelte';
 	import AssistantPanel from '#lib/ui/AssistantPanel.svelte';
 	import { askAssistant, assistantPanel } from '#lib/assistant/panel.svelte.js';
+	import { t } from '#lib/i18n/t.js';
 	import { TALKABLE_CARDS } from '#lib/assistant/reads.js';
 	import { canFrame } from '#lib/frame.js';
 	import AppearancePanel from '#lib/ui/AppearancePanel.svelte';
@@ -409,9 +410,9 @@
 	);
 	const demoLabel = $derived(
 		sources.every((source) => source === 'mock')
-			? 'DONNÉES FACTICES'
+			? t('DONNÉES FACTICES')
 			: sources.includes('mock')
-				? 'EN PARTIE FACTICE'
+				? t('EN PARTIE FACTICE')
 				: null
 	);
 
@@ -1823,8 +1824,8 @@
 		return problem;
 	}
 
-	/** Les rythmes du bilan et le diagnostic automatique, écrits aussitôt comme les ambiances. @param {any} edits */
-	async function saveAlertSettings(edits) {
+	/** Les rythmes du bilan, le diagnostic automatique, la langue : écrits aussitôt comme les ambiances. @param {any} edits */
+	async function writeAtOnce(edits) {
 		const problem = await postEdits(edits);
 		if (!problem) await invalidateAll();
 		return problem;
@@ -2546,7 +2547,7 @@
 		onambiances={data.edit.enabled ? saveAmbiances : undefined}
 		reports={data.reports}
 		diagnose={data.assistant ? data.diagnose : null}
-		onwrite={data.edit.enabled ? saveAlertSettings : undefined}
+		onwrite={data.edit.enabled ? writeAtOnce : undefined}
 		saveMessage={settingsMessage}
 		auth={data.auth}
 		ontest={toggleAlertTest}

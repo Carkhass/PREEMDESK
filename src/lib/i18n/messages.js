@@ -1,5 +1,7 @@
+import { UI_EN } from './ui.en.js';
+
 /**
- * Les textes du serveur : alertes, journal, notifications sortantes. Une clé par texte, ses `{valeurs}`
+ * Les textes du serveur (alertes, journal, notifications sortantes) et, par `ui.en.js`, ceux de l'interface. Une clé par texte, ses `{valeurs}`
  * entre accolades ; `{ one, other }` selon `n`. Le français fait foi : une clé qui manque ailleurs le
  * reprend. Les étiquettes du journal (`[terminal]`, `[frigate]`) ne se traduisent pas : `screenLines`
  * les reconnaît.
@@ -102,6 +104,8 @@ export const MESSAGES = {
 		'notify.see': 'Voir {link}'
 	},
 	en: {
+		// L'interface : son texte français est la clé (ui.en.js).
+		...UI_EN,
 		'time.s': '{n} s',
 		'time.min': '{n} min',
 		'time.h': '{n} h',

@@ -4,6 +4,7 @@
 	import BrandBadge from './BrandBadge.svelte';
 	import { onMount } from 'svelte';
 	import { decode } from '#lib/fx/decode.js';
+	import { locale, t } from '#lib/i18n/t.js';
 
 	/**
 	 * @type {{
@@ -76,10 +77,10 @@
 	const BLOCKS = /** @type {const} */ (['logo', 'desks', 'tools', 'clock']);
 	/** @type {Record<(typeof BLOCKS)[number], string>} */
 	const BLOCK_NAMES = {
-		logo: 'le logo',
-		desks: 'les desks',
-		tools: 'la recherche et les réglages',
-		clock: "l'horloge"
+		logo: t('le logo'),
+		desks: t('les desks'),
+		tools: t('la recherche et les réglages'),
+		clock: t('l’horloge')
 	};
 
 	/** @type {HTMLElement | undefined} */
@@ -398,7 +399,10 @@
 			? {
 					tabindex: 0,
 					role: 'group',
-					'aria-label': `${BLOCK_NAMES[block]} : tirer de gauche à droite, ou flèches gauche et droite d'un repère à l'autre ; Suppr pour sa place automatique.`,
+					'aria-label': t(
+						'{block} : tirer de gauche à droite, ou flèches gauche et droite d’un repère à l’autre ; Suppr pour sa place automatique.',
+						{ block: BLOCK_NAMES[block] }
+					),
 					onpointerdown: (/** @type {PointerEvent} */ event) => grabBlock(event, block),
 					onkeydown: (/** @type {KeyboardEvent} */ event) => keyBlock(event, block)
 				}
@@ -572,8 +576,12 @@
 	/** @param {number} hour @param {string} name */
 	const greetingWord = (hour, name) =>
 		hour < 5
-			? `NUIT BLANCHE, ${name} ?`
-			: `${hour < 12 ? 'BONJOUR' : hour < 18 ? 'BON APRÈM' : 'BONSOIR'}, ${name}`;
+			? t('NUIT BLANCHE, {name} ?', { name })
+			: hour < 12
+				? t('BONJOUR, {name}', { name })
+				: hour < 18
+					? t('BON APRÈM, {name}', { name })
+					: t('BONSOIR, {name}', { name });
 
 	onMount(() => {
 		if (greeting === null) return;
@@ -582,7 +590,7 @@
 			return;
 		}
 		let word = greetingWord(new Date().getHours(), (greeting || 'choom').toUpperCase());
-		greet = { word, line: '> connexion établie' };
+		greet = { word, line: t('> connexion établie') };
 		const moving = animations && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 		/** @type {ReturnType<typeof setTimeout>[]} */
 		const timers = [];
@@ -665,9 +673,9 @@
 	onMount(() => {
 		const tick = () => {
 			const now = new Date();
-			clock = now.toLocaleTimeString('fr-FR');
+			clock = now.toLocaleTimeString(locale());
 			const offset = -now.getTimezoneOffset() / 60;
-			const day = now.toLocaleDateString('fr-FR', {
+			const day = now.toLocaleDateString(locale(), {
 				weekday: 'short',
 				day: '2-digit',
 				month: 'short',
@@ -742,8 +750,9 @@
 					v{version} · <span class="text-acc">{host}</span> · netrunner: choom{#if outside}{' · '}<a
 							class="outside"
 							href="/settings"
-							title="Visite de l'extérieur : un affichage, sans terminal, réglages ni écriture. Pourquoi ?"
-							>extérieur</a
+							title={t(
+								'Visite de l’extérieur : un affichage, sans terminal, réglages ni écriture. Pourquoi ?'
+							)}>{t('extérieur')}</a
 						>{/if}
 				</p>
 			</div>
@@ -783,14 +792,14 @@
 		{...blockProps('tools')}
 	>
 		<div class="search-chain cw-chain" class:filled={!!query} inert={arranging}>
-			<div class="search cw-chain-item" title="Rechercher ( / )">
+			<div class="search cw-chain-item" title={t('Rechercher ( / )')}>
 				<label class="contents">
 					<span class="prompt font-mono text-[.8rem] text-acc" aria-hidden="true">&gt;_</span>
-					<span class="sr-only">Rechercher dans le tableau de bord</span>
+					<span class="sr-only">{t('Rechercher dans le tableau de bord')}</span>
 					<input
 						bind:this={searchInput}
 						type="search"
-						placeholder="jack in // recherche…"
+						placeholder={t('jack in // recherche…')}
 						class="font-mono"
 						aria-keyshortcuts="/ Control+K"
 						bind:value={query}
@@ -805,9 +814,9 @@
 					/>
 				</label>
 				<span class="count font-mono text-micro whitespace-nowrap text-label" role="status">
-					{#if searchCount !== null}{searchCount || 'aucun'} résultat{searchCount > 1
-							? 's'
-							: ''}{/if}
+					{#if searchCount !== null}{searchCount
+							? t({ one: '{n} résultat', other: '{n} résultats' }, { n: searchCount })
+							: t('aucun résultat')}{/if}
 				</span>
 			</div>
 		</div>
@@ -817,9 +826,11 @@
 				<button
 					type="button"
 					class="gear edit cw-chain-item"
-					aria-label="Modifier la disposition"
+					aria-label={t('Modifier la disposition')}
 					title={editOff
-						? 'Une vue en étiquettes ne se modifie pas : elle reprend les cartes des autres desks'
+						? t(
+								'Une vue en étiquettes ne se modifie pas : elle reprend les cartes des autres desks'
+							)
 						: undefined}
 					aria-pressed={editing}
 					disabled={editing || editOff}
@@ -841,7 +852,7 @@
 				<button
 					type="button"
 					class="gear cw-chain-item"
-					aria-label="Assistant IA"
+					aria-label={t('Assistant IA')}
 					aria-pressed={assistantPanel.open}
 					data-assistant-anchor
 					onclick={() => (assistantPanel.open = !assistantPanel.open)}
@@ -862,7 +873,7 @@
 				type="button"
 				class="gear cw-chain-item"
 				popovertarget="appearance"
-				aria-label="Réglages d'apparence"
+				aria-label={t('Réglages d’apparence')}
 			>
 				<svg
 					viewBox="0 0 24 24"

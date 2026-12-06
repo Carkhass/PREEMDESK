@@ -1,4 +1,5 @@
 <script>
+	import { language, t } from '#lib/i18n/t.js';
 	import { LIGHT_FORCED } from '#lib/theme/appearance.js';
 	import { applyAppearance } from '#lib/theme/apply.js';
 	import { allPresets, keepAmbiance, MAX_AMBIANCES, presetOf } from '#lib/theme/presets.js';
@@ -25,7 +26,7 @@
 	 *   onambiances?: (ambiances: { name: string, values: Record<string, unknown> }[]) => Promise<string | null>,
 	 *   reports?: string[],
 	 *   diagnose?: boolean | null,
-	 *   onwrite?: (edits: { reports?: string[], diagnose?: boolean }) => Promise<string | null>
+	 *   onwrite?: (edits: { reports?: string[], diagnose?: boolean, locale?: string }) => Promise<string | null>
 	 * }}
 	 */
 	let {
@@ -64,6 +65,18 @@
 		);
 		reportError = (await onwrite({ reports: next })) ?? '';
 		if (reportError) input.checked = !input.checked;
+	}
+	/** Les langues qui ont leur catalogue, chacune dans la sienne. */
+	const LANGUAGES = [
+		['fr-FR', 'FRANÇAIS'],
+		['en-GB', 'ENGLISH']
+	];
+	let localeError = $state('');
+	/** Écrit la langue, puis recharge : les textes passent par t(), qui ne se relit pas tout seul. @param {string} locale */
+	async function chooseLocale(locale) {
+		if (!onwrite) return;
+		localeError = (await onwrite({ locale })) ?? '';
+		if (!localeError) location.reload();
 	}
 	let diagnoseError = $state('');
 	/** @param {HTMLInputElement} input */
@@ -504,7 +517,9 @@
 					hint: "Un bip à l'arrivée de l'alerte (après un premier clic dans la page)."
 				}
 			]
-		}
+		},
+		// Sa ligne est à part (plus bas) : `locale` vit à la racine du YAML, pas sous `appearance`.
+		{ id: 'language', title: t('Langue'), note: t('interface, alertes, dates'), rows: [] }
 	];
 
 	/** @param {string} key */
@@ -985,6 +1000,34 @@
 								{#if diagnoseError}<span class="keep-error" role="alert">{diagnoseError}</span>{/if}
 							</div>
 						{/if}
+					{/if}
+					{#if section.id === 'language'}
+						<div class="setting" class:off={!onwrite}>
+							{@render what(
+								'set-locale-l',
+								t('Langue'),
+								t(
+									'L’interface, les alertes, le journal et les notifications ; les dates et les nombres suivent.'
+								),
+								'locale'
+							)}
+							<div class="segments" role="radiogroup" aria-labelledby="set-locale-l">
+								{#each LANGUAGES as [tag, name] (tag)}
+									<label class="segment" lang={tag.slice(0, 2)}>
+										<input
+											class="sr-only"
+											type="radio"
+											name="set-locale"
+											checked={language() === tag.slice(0, 2)}
+											disabled={!onwrite}
+											onchange={() => chooseLocale(tag)}
+										/>
+										<span class="font-mono">{name}</span>
+									</label>
+								{/each}
+							</div>
+							{#if localeError}<span class="keep-error" role="alert">{localeError}</span>{/if}
+						</div>
 					{/if}
 				</section>
 			{/each}

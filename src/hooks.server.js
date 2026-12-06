@@ -33,6 +33,7 @@ import { handleUpgrade } from '#lib/terminal/socket.server.js';
 import { PREVIEW_COOKIE, allowedIn, visitZone, visitorKey } from '#lib/zones.server.js';
 import { zonesSummary } from '#lib/zones.js';
 import { version } from '#lib/version.server.js';
+import { language } from '#lib/i18n/t.js';
 
 /**
  * Au démarrage du serveur : une ligne dit quelle version tourne, sur quelle config, et un premier
@@ -216,7 +217,9 @@ async function route({ event, resolve }) {
 			return refuse('Caméras masquées hors du réseau local.');
 		}
 	}
-	return resolve(event);
+	return resolve(event, {
+		transformPageChunk: ({ html }) => html.replace('%preemdesk.lang%', language())
+	});
 }
 
 /**

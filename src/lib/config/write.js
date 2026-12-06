@@ -22,6 +22,7 @@ import { keepFormat } from './keep-format.js';
  *   ambiances?: { name: string, values: Record<string, unknown> }[],
  *   reports?: string[],
  *   diagnose?: boolean,
+ *   locale?: string,
  *   deskLabels?: { desk: string, group?: string, pinned?: string[], hide?: string[], bio?: boolean },
  *   labelCard?: { desk: string, type: string, sources?: string[] },
  *   serviceOrder?: string[],
@@ -730,6 +731,7 @@ export function applyEdits(text, edits) {
 
 	if (edits.reports) doc.set('reports', doc.createNode(edits.reports, { flow: true }));
 	if (edits.diagnose !== undefined) doc.setIn(['assistant', 'diagnose'], edits.diagnose);
+	if (edits.locale) doc.set('locale', edits.locale);
 
 	if (edits.deskLabels) writeDeskLabels(doc, edits.deskLabels);
 

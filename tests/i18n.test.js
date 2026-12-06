@@ -1,6 +1,8 @@
 import { test } from 'node:test';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import assert from 'node:assert/strict';
-import { setLocale, t } from '#lib/i18n/t.js';
+import { locale, setLocale, t } from '#lib/i18n/t.js';
 import { MESSAGES } from '#lib/i18n/messages.js';
 import { stuckTorrentsAlert } from '#lib/providers/alerts.js';
 import { uptimeKumaAlert } from '#lib/providers/uptimekuma.js';
@@ -64,4 +66,43 @@ test('alertes et notifications suivent la langue de `locale`', () => {
 		uptimeKumaAlert({ ...down, rows: [row], label: 'Uptime Kuma' })?.title,
 		"1 sonde d'Uptime Kuma en panne"
 	);
+});
+
+test('t : le texte français sert de clé, ses deux formes pour un pluriel, la locale entière pour les dates', () => {
+	setLocale('en-GB');
+	assert.equal(t('Gérer les desks'), 'Manage desks');
+	assert.equal(t({ one: '{n} résultat', other: '{n} résultats' }, { n: 1 }), '1 result');
+	assert.equal(t('Texte sans traduction, {n} fois', { n: 2 }), 'Texte sans traduction, 2 fois');
+	assert.equal(locale(), 'en-GB');
+	setLocale('fr-FR');
+	assert.equal(t({ one: '{n} résultat', other: '{n} résultats' }, { n: 3 }), '3 résultats');
+	assert.equal(t('Gérer les desks'), 'Gérer les desks');
+	setLocale('pas une locale !');
+	assert.equal(locale(), 'fr-FR');
+	setLocale('de-DE');
+	assert.equal(locale(), 'fr-FR');
+});
+
+test("interface : chaque t('…') de src a sa traduction anglaise", () => {
+	// Le catalogue lui-même parle de t('…') dans ses commentaires.
+	const files = readdirSync('src', { recursive: true }).filter(
+		(file) => /\.(js|svelte)$/.test(String(file)) && !/i18n/.test(String(file))
+	);
+	/** @type {string[]} */
+	const missing = [];
+	for (const file of files) {
+		const text = readFileSync(join('src', String(file)), 'utf8');
+		assert.ok(!/\bt\(\s*`/.test(text), `${file} : t() prend un texte fixe, pas un gabarit`);
+		const keys = [
+			...[...text.matchAll(/\bt\(\s*(['"])((?:\\.|(?!\1).)*)\1/g)].map((m) => m[2]),
+			...[
+				...text.matchAll(
+					/\bt\(\s*\{\s*one:\s*(['"])(?:\\.|(?!\1).)*\1,\s*other:\s*(['"])((?:\\.|(?!\2).)*)\2/g
+				)
+			].map((m) => m[3])
+		];
+		for (const key of keys.map((one) => one.replace(/\\(.)/g, '$1')))
+			if (!(key in MESSAGES.en)) missing.push(`${file} : ${key}`);
+	}
+	assert.deepEqual(missing, []);
 });

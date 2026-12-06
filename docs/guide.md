@@ -160,6 +160,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 
 ### Apparence
 
+- **Langue.** Dans le panneau des réglages, Langue : FRANÇAIS ou ENGLISH, écrit aussitôt dans le YAML (`locale`) et la
+  page se recharge. Les alertes, le journal, les notifications, les dates et les nombres suivent ; l'interface se
+  traduit par morceaux, en commençant par l'en-tête.
 - **Préréglages d'ambiance.** En tête du panneau Réglages : CALME, STANDARD, KIOSQUE règlent d'un clic le
   mouvement, les effets et la salutation, sans toucher aux couleurs, au fond ni aux cartes. Un réglage changé ensuite
   affiche PERSONNALISÉ, et GARDER DANS PERSO 1 ou PERSO 2 en fait un bouton de plus, écrit aussitôt dans le YAML

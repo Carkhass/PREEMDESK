@@ -20,6 +20,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   trimestre, semestre ou année, au choix dans le panneau des réglages (Alertes › Bilans, mensuel par défaut). À 9 h,
   le lundi ou le 1er, ils partent aux notifications, commentés par l'assistant s'il a un modèle ; HISTORIQUE › BILANS
   les relit, et montre la période en cours.
+- L'interface commence à parler anglais : la langue se choisit dans le panneau des réglages (Langue), l'en-tête et
+  la barre des desks suivent, avec les dates de l'horloge ; le reste viendra par morceaux.
 - Le diagnostic IA automatique, à cocher (Alertes › Diagnostic IA) : une panne critique qui dure 10 minutes reçoit un
   diagnostic du modèle de l'assistant, une fois, 3 par jour au plus, gardé dans la boîte noire et envoyé aux
   notifications.

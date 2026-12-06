@@ -6,7 +6,7 @@
 
 title: MY//HOMELAB
 # logo: /mon-logo.png        # image à la place de PREEMDESK : adresse, ou fichier de static/
-locale: fr-FR               # ou en-GB : alertes, journal et notifications en anglais (l'interface reste en français)
+locale: fr-FR               # ou en-GB (panneau des réglages, Langue) : alertes, journal, notifications, dates et, peu à peu, l'interface
 
 appearance:
   theme: signature        # jaune | cyan | rose | signature | synthwave | perso (la couleur d'accent)

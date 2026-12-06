@@ -776,6 +776,8 @@ export const EditsSchema = v.object({
 	ambiances: v.optional(Ambiances),
 	// Les rythmes du bilan, la liste entière à chaque écriture.
 	reports: v.optional(Reports),
+	// La langue de l'instance, choisie dans le panneau des réglages.
+	locale: v.optional(v.picklist(['fr-FR', 'en-GB'])),
 	// Le diagnostic automatique de l'assistant (assistant.diagnose).
 	diagnose: v.optional(v.boolean()),
 	// La source d'une carte, choisie depuis son étiquette : la carte est désignée par sa place.

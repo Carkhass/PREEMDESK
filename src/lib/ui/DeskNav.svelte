@@ -1,4 +1,5 @@
 <script>
+	import { t } from '#lib/i18n/t.js';
 	import { placeMenu } from '#lib/ui/place-menu.js';
 	import { deskNumbers, deskOrder } from '#lib/widgets/desk-order.js';
 	/**
@@ -103,15 +104,15 @@
 			bind:this={plus}
 			type="button"
 			class="desk-btn plus cw-chain-item"
-			aria-label="Gérer les desks"
-			title="Renommer, réordonner, supprimer, ajouter"
+			aria-label={t('Gérer les desks')}
+			title={t('Renommer, réordonner, supprimer, ajouter')}
 			popovertarget="{menuId}-desks">+</button
 		>
 	{:else if onadd}
 		<button
 			type="button"
 			class="desk-btn plus cw-chain-item"
-			aria-label="Ajouter un desk"
+			aria-label={t('Ajouter un desk')}
 			onclick={onadd}>+</button
 		>
 	{/if}
@@ -137,7 +138,7 @@
 				type="button"
 				class="close font-mono text-data"
 				popovertarget="{menuId}-desks"
-				popovertargetaction="hide">FERMER</button
+				popovertargetaction="hide">{t('FERMER')}</button
 			>
 		</div>
 		<ol class="rows" aria-busy={busy}>
@@ -149,7 +150,7 @@
 						class="name font-mono"
 						value={desk.name}
 						maxlength="24"
-						aria-label="Nom du desk {i + 1}"
+						aria-label={t('Nom du desk {n}', { n: i + 1 })}
 						disabled={busy}
 						onchange={(e) => rename(i, e.currentTarget.value)}
 						onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
@@ -158,8 +159,8 @@
 						<button
 							type="button"
 							class="act"
-							aria-label="Ordre des cartes de {desk.name} sur téléphone"
-							title="Ordre des cartes sur téléphone"
+							aria-label={t('Ordre des cartes de {name} sur téléphone', { name: desk.name })}
+							title={t('Ordre des cartes sur téléphone')}
 							disabled={busy}
 							onclick={() => mobile(i)}
 						>
@@ -174,19 +175,19 @@
 						</button>
 					{/if}
 					{#if desk.labels}
-						<span class="first font-mono text-micro text-label">en tête, fixe</span>
+						<span class="first font-mono text-micro text-label">{t('en tête, fixe')}</span>
 					{:else if i > 0}
 						<button
 							type="button"
 							class="act"
-							aria-label="Monter {desk.name}"
+							aria-label={t('Monter {name}', { name: desk.name })}
 							disabled={busy || movable[0] === i}
 							onclick={() => move(i, -1)}>↑</button
 						>
 						<button
 							type="button"
 							class="act"
-							aria-label="Descendre {desk.name}"
+							aria-label={t('Descendre {name}', { name: desk.name })}
 							disabled={busy || movable.at(-1) === i}
 							onclick={() => move(i, 1)}>↓</button
 						>
@@ -195,27 +196,27 @@
 							class="act remove font-mono"
 							class:confirm={removing === desk.id}
 							aria-label={removing === desk.id
-								? `Confirmer la suppression de ${desk.name}`
-								: `Supprimer ${desk.name}`}
+								? t('Confirmer la suppression de {name}', { name: desk.name })
+								: t('Supprimer {name}', { name: desk.name })}
 							disabled={busy}
-							onclick={() => remove(i)}>{removing === desk.id ? 'OUI ?' : '✕'}</button
+							onclick={() => remove(i)}>{removing === desk.id ? t('OUI ?') : '✕'}</button
 						>
 					{:else}
-						<span class="first font-mono text-micro text-label">premier, fixe</span>
+						<span class="first font-mono text-micro text-label">{t('premier, fixe')}</span>
 					{/if}
 				</li>
 			{/each}
 		</ol>
 		{#if onadd}
 			<button type="button" class="new font-mono text-data" disabled={busy} onclick={create}
-				>+ NOUVEAU DESK</button
+				>{t('+ NOUVEAU DESK')}</button
 			>
 		{/if}
 		<p class="foot m-0 font-mono text-micro leading-snug text-label" role="status">
 			{failure ||
 				(removing
-					? 'Ses cartes partent avec lui. OUI ? confirme.'
-					: 'Écrit tout de suite dans le YAML. Un nouveau desk s’ouvre en mode édition.')}
+					? t('Ses cartes partent avec lui. OUI ? confirme.')
+					: t('Écrit tout de suite dans le YAML. Un nouveau desk s’ouvre en mode édition.'))}
 		</p>
 	</div>
 {/if}
