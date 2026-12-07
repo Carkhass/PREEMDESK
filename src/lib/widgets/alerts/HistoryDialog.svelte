@@ -280,7 +280,7 @@
 								{#if event.box}
 									<button
 										type="button"
-										class="box-open"
+										class="box-open cw-blackbox"
 										title={t('Ce que Preemdesk a figé à ce moment')}
 										onclick={() => (boxOpen = event.box)}>{t('BOÎTE NOIRE')}</button
 									>
@@ -321,30 +321,9 @@
 	.history::backdrop {
 		background: rgb(0 0 0 / 0.72);
 	}
-	/* BOÎTE NOIRE : cadre orange et bande de chantier, pour qu'on la trouve au milieu des lignes. */
+	/* BOÎTE NOIRE : utilise `.cw-blackbox` (style aviation biseauté commun au tiroir d'incident). */
 	.box-open {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.6rem;
 		margin-top: 0.3rem;
-		min-height: var(--tag-h);
-		padding-right: 0.8rem;
-		border: 1px solid var(--color-warn);
-		color: var(--color-warn);
-		font-family: var(--font-mono);
-		font-size: 0.68rem;
-		letter-spacing: 0.12em;
-		white-space: nowrap;
-	}
-	.box-open::before {
-		content: '';
-		align-self: stretch;
-		width: 1.1rem;
-		background: repeating-linear-gradient(-45deg, var(--color-warn) 0 0.3rem, #000 0.3rem 0.6rem);
-	}
-	.box-open:hover {
-		background: color-mix(in srgb, var(--color-warn) 16%, transparent);
-		color: #fff;
 	}
 	@media (pointer: coarse) {
 		.box-open {

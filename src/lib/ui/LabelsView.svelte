@@ -904,16 +904,10 @@
 	{#if boxes.latest[id]}
 		<button
 			type="button"
-			class="incident-action accent font-mono"
+			class="cw-blackbox"
 			title={t('Capture enregistrée par Preemdesk à l’apparition de la panne')}
-			onclick={() => (boxOpen = boxes.latest[id])}
+			onclick={() => (boxOpen = boxes.latest[id])}>{t('BOÎTE NOIRE')}</button
 		>
-			<svg viewBox="0 0 24 24" aria-hidden="true">
-				<path d="M4 8h16v9H4zM8 8V5h8v3M4 12.5h4M16 12.5h4" />
-				<circle cx="12" cy="12.5" r="2" />
-			</svg>
-			<span>{t('BOÎTE NOIRE')}</span>
-		</button>
 	{/if}
 {/snippet}
 
@@ -1041,10 +1035,9 @@
 {/snippet}
 
 <!-- Une jauge en segments : verte atténuée au calme, orange dès 85 %, rouge dès 95 % (`tone: use`). -->
-{#snippet gauge(/** @type {number} */ ratio, /** @type {string | undefined} */ tone, segs = 12)}
-	{@const on = Math.round(ratio * segs)}
+{#snippet gauge(/** @type {number} */ ratio, /** @type {string | undefined} */ tone)}
 	<span class="g {gaugeTone(ratio, tone)}" aria-hidden="true"
-		>{#each { length: segs } as _, i (i)}<i class:on={i < on}></i>{/each}</span
+		><i style="width:{Math.max(0, Math.min(100, Math.round(ratio * 100)))}%"></i></span
 	>
 {/snippet}
 
@@ -1934,29 +1927,47 @@
 		white-space: nowrap;
 	}
 
-	/* Jauges en segments : vertes atténuées au calme, orange dès 85 %, rouges dès 95 %. */
+	/* Jauges en segments : pas fixe calé sur des pixels entiers (`--dppx`), comme `.cw-seg`. */
 	.g {
-		display: grid;
-		grid-auto-flow: column;
-		grid-auto-columns: 1fr;
-		gap: 2px;
+		--g-on: 4px;
+		--g-step: 6px;
+		--g-color: var(--calm);
+		position: relative;
+		display: block;
 		height: 6px;
 		min-width: 36px;
+		background: repeating-linear-gradient(
+			90deg,
+			#232327 0 var(--g-on),
+			transparent var(--g-on) var(--g-step)
+		);
+	}
+	@supports (width: round(1px, 1px)) {
+		.g {
+			--g-on: round(4px, calc(1px / var(--dppx, 1)));
+			--g-step: round(6px, calc(1px / var(--dppx, 1)));
+		}
 	}
 	.g i {
-		background: #232327;
+		position: absolute;
+		inset: 0 auto 0 0;
+		background: repeating-linear-gradient(
+			90deg,
+			var(--g-color) 0 var(--g-on),
+			transparent var(--g-on) var(--g-step)
+		);
 	}
-	.g.calm i.on {
-		background: var(--calm);
+	.g.calm {
+		--g-color: var(--calm);
 	}
-	.g.neutral i.on {
-		background: var(--neutral);
+	.g.neutral {
+		--g-color: var(--neutral);
 	}
-	.g.warn i.on {
-		background: var(--color-warn);
+	.g.warn {
+		--g-color: var(--color-warn);
 	}
-	.g.down i.on {
-		background: var(--color-red);
+	.g.down {
+		--g-color: var(--color-red);
 	}
 
 	/* Un bandeau : toute la largeur, teinté ; nom, jauge et valeur, puis la cause en clair. */
@@ -2733,10 +2744,6 @@
 		stroke: currentColor;
 		stroke-width: 2;
 	}
-	.incident-action.accent {
-		color: #fff;
-		background: color-mix(in srgb, var(--color-red) 20%, transparent);
-	}
 	.incident-action.primary {
 		color: #fff;
 		background: var(--color-red);
@@ -2744,9 +2751,6 @@
 	.incident-action:hover:not(:disabled) {
 		color: #fff;
 		background: rgb(255 255 255 / 0.14);
-	}
-	.incident-action.accent:hover:not(:disabled) {
-		background: color-mix(in srgb, var(--color-red) 34%, transparent);
 	}
 	.incident-action.primary:hover:not(:disabled) {
 		background: color-mix(in srgb, var(--color-red) 85%, #fff);
