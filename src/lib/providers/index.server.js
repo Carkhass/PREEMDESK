@@ -216,7 +216,8 @@ function quietGuests(topology) {
 	const nodes = topology?.nodes ?? [];
 	return ids.flatMap((id) => {
 		const node = nodes.find((/** @type {any} */ item) => item.id === id);
-		return node?.guest ? [id, node.guest] : [id];
+		const extra = [node?.guest, node?.status].filter(Boolean);
+		return [id, ...extra];
 	});
 }
 
@@ -1492,7 +1493,7 @@ function build(config, revision, providers, named) {
 							down: /** @type {{ id: string, name: string }[]} */ (down),
 							incidents: grouped?.incidents
 						},
-						{ ...thresholds, providers }
+						{ ...thresholds, providers, switchedOff: quietGuests(config.topology) }
 					)
 				)
 			};

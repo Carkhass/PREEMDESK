@@ -1278,8 +1278,19 @@
 		const error = await postEdits({ [field]: ids });
 		if (error) return error;
 		await invalidateAll();
-		await Promise.all(['topology', 'flow', 'services'].map((type) => poll(type)));
+		await Promise.all(['topology', 'flow', 'services', 'alerts'].map((type) => poll(type)));
 		return null;
+	}
+
+	/**
+	 * Déclare un service, un conteneur ou un invité comme volontairement éteint (depuis Alertes ou le biomoniteur).
+	 * @param {string} id
+	 * @returns {Promise<string | null>}
+	 */
+	async function markSwitchedOff(id) {
+		const list = data.switchedOff ?? [];
+		if (list.includes(id)) return null;
+		return saveNodeMarks('switchedOff', [...list, id]);
 	}
 
 	/** Hors du mode édition, le choix s'écrit à la fermeture de la liste. */
@@ -2191,6 +2202,9 @@
 									writeCard(slot, { cardEntities: { entities }, cardAlerts: { alerts } })
 							: undefined}
 						onmute={slot.type === 'alerts' && data.edit.enabled && !editing ? muteAlert : undefined}
+						onoff={slot.type === 'alerts' && data.edit.enabled && !editing
+							? markSwitchedOff
+							: undefined}
 						onviews={slot.type === 'node' && active && data.edit.enabled && !editing
 							? (/** @type {Record<string, string | boolean>} */ views) =>
 									writeCard(slot, { cardViews: { views } })
@@ -2444,6 +2458,7 @@
 										onsave={data.edit.enabled ? (labels) => saveLabels(view.id, labels) : undefined}
 										onadd={data.edit.enabled ? (type) => addLabelCard(view.id, type) : undefined}
 										onmute={data.edit.enabled && !editing ? muteAlert : undefined}
+										onoff={data.edit.enabled && !editing ? markSwitchedOff : undefined}
 										test={alertTest}
 										critical={incidents}
 										onsee={seeIncidents}

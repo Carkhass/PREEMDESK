@@ -1,0 +1,38 @@
+name: Beta compatibility report
+description: Report whether a homelab service works with Preemdesk on a real instance
+title: '[Beta]: '
+labels: ['beta', 'compatibility']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Testing Preemdesk against real homelab setups is super valuable for the beta — thank you!
+  - type: input
+    id: service
+    attributes:
+      label: Service(s) tested & version(s)
+      placeholder: 'e.g. TrueNAS SCALE 24.10, Pi-hole v6.0, UniFi Network 9.0, ntfy'
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Overall result
+      options:
+        - Works out of the box
+        - Partially works (some metrics or actions missing/wrong)
+        - Does not connect / fails
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Setup (arch, Preemdesk version, reverse proxy, locale)
+      placeholder: 'e.g. arm64 (RPi 5), v0.9, Traefik, locale: en'
+  - type: textarea
+    id: details
+    attributes:
+      label: Details & feedback
+      description: What worked, what felt off, any error messages or UX suggestions.
+    validations:
+      required: true

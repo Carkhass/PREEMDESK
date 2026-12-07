@@ -25,10 +25,11 @@
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
 	 *   onmute?: (id: string, until: number | null) => Promise<string>,
+	 *   onoff?: (id: string) => Promise<string | null>,
 	 *   options?: { history?: boolean }
 	 * }}
 	 */
-	let { data, status, onmute, options } = $props();
+	let { data, status, onmute, onoff, options } = $props();
 
 	const showHistory = $derived(options?.history !== false);
 	/** Le résumé des dernières 24 h, relu chaque minute. @type {any} */
@@ -74,6 +75,21 @@
 	});
 
 	let problem = $state('');
+	let offBusy = $state('');
+	/** @param {any} alert */
+	const canSwitchOff = (alert) =>
+		!!onoff &&
+		!alert.warn &&
+		!alert.maintenance &&
+		typeof alert.id === 'string' &&
+		(alert.id.startsWith('service:') || alert.id.startsWith('incident:'));
+	/** @param {string} id */
+	async function markOff(id) {
+		if (!onoff || offBusy) return;
+		offBusy = id;
+		problem = (await onoff(id)) ?? '';
+		offBusy = '';
+	}
 	/**
 	 * Le menu se ferme au choix ; un refus s'y affiche.
 	 * @param {MouseEvent} event
@@ -217,6 +233,20 @@
 						>
 							<svg viewBox="0 0 24 24" aria-hidden="true">
 								<path d="M4 5h16v11h-9l-5 4v-4H4z" />
+							</svg>
+						</button>
+					{/if}
+					{#if canSwitchOff(alert)}
+						<button
+							type="button"
+							class="bell"
+							disabled={offBusy === alert.id}
+							title={t('Déclarer éteint')}
+							aria-label={t('Déclarer éteint {name}', { name: alert.title })}
+							onclick={() => markOff(alert.id)}
+						>
+							<svg viewBox="0 0 24 24" aria-hidden="true">
+								<path d="M12 3v9M6.5 7a8 8 0 1 0 11 0" />
 							</svg>
 						</button>
 					{/if}

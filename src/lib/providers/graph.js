@@ -175,8 +175,18 @@ function nodeView(config, state) {
 
 	const hosted = ip ? (state.hosted ?? []).filter((service) => service.ip === ip) : [];
 	const metric = config.metric ? state.metrics?.[config.metric] : null;
+	const nodeName = (guest && config.kind === 'guest' ? guest.name : config.name) ?? config.id;
+	const isSwitchedOff =
+		state.switchedOff?.includes(config.id) ||
+		(!!config.status && state.switchedOff?.includes(config.status)) ||
+		(!!config.guest &&
+			(state.switchedOff?.includes(config.guest) ||
+				state.switchedOff?.includes(`guest:${config.guest}`))) ||
+		state.switchedOff?.includes(`guest:${nodeName}`) ||
+		state.switchedOff?.includes(`service:${nodeName}`) ||
+		false;
 	// Déclaré éteint : l'arrêt est voulu. S'il se relance, il redevient simplement en ligne.
-	if (nodeState === 'down' && state.switchedOff?.includes(config.id)) nodeState = 'off';
+	if (nodeState === 'down' && isSwitchedOff) nodeState = 'off';
 	// On ne le surveille plus : plus rien n'est affirmé sur lui, et donc aucune panne.
 	const unwatched = state.unwatched?.includes(config.id) ?? false;
 	if (unwatched) nodeState = 'unknown';
@@ -184,13 +194,13 @@ function nodeView(config, state) {
 	return {
 		id: config.id,
 		kind: config.kind,
-		name: (guest && config.kind === 'guest' ? guest.name : config.name) ?? config.id,
+		name: nodeName,
 		role: [ROLES[config.kind] ?? 'Nœud', typeLabel].filter(Boolean).join(' · '),
 		sub: [config.label, typeLabel, shortIp(ip), metric, volume?.value].filter(Boolean).join(' · '),
 		ip: ip || '',
 		state: nodeState,
 		unwatched,
-		switchedOff: state.switchedOff?.includes(config.id) ?? false,
+		switchedOff: isSwitchedOff,
 		guest: config.guest ?? null,
 		cpu: guest ? guest.cpu : node ? node.cpu : null,
 		ram: guest ? Math.round(guest.memPct) : node ? node.ram : null,

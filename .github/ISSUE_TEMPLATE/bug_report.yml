@@ -1,0 +1,46 @@
+name: Bug / Source issue
+description: Report a bug, UI glitch, or a problem connecting a homelab service
+title: '[Bug]: '
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve Preemdesk! Please never paste real API keys, tokens, or passwords.
+  - type: input
+    id: version
+    attributes:
+      label: Preemdesk version / Docker tag
+      placeholder: 'e.g. ghcr.io/carkhass/preemdesk:0.9 (or git commit)'
+    validations:
+      required: true
+  - type: input
+    id: service
+    attributes:
+      label: Affected service & version (if applicable)
+      placeholder: 'e.g. Pi-hole v6.0.4, TrueNAS SCALE 24.10, Jellyfin 10.10.3'
+  - type: input
+    id: environment
+    attributes:
+      label: Environment (OS / arch / reverse proxy / browser)
+      placeholder: 'e.g. Docker on Debian amd64, behind Caddy, Firefox 133'
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the issue and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Add source in Settings
+        2. ...
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or masked diagnostic (optional)
+      description: Output from `docker logs preemdesk` or Black Box diagnostic (secrets are masked automatically, please double-check).
+      render: shell

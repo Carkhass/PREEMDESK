@@ -65,6 +65,7 @@ export async function load({ url, locals, cookies }) {
 		reports: config.reports ?? DEFAULT_REPORTS,
 		diagnose: !!config.assistant?.diagnose,
 		serviceOrder: config.serviceOrder ?? [],
+		switchedOff: config.topology?.switchedOff ?? [],
 		layouts: {
 			desks,
 			mobile: config.layouts.mobile?.widgets ?? [],

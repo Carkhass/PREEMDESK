@@ -1947,5 +1947,6 @@ export const UI_EN = {
 		other: '{n} variables removed from .env.'
 	},
 	'Aucune variable inutilisée dans .env.': 'No unused variables in .env.',
-	'NETTOYER ({n})': 'CLEAN UP ({n})'
+	'NETTOYER ({n})': 'CLEAN UP ({n})',
+	'DÉCLARER ÉTEINT': 'MARK AS OFF'
 };

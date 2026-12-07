@@ -94,6 +94,12 @@ export function groupByManager({
 	if (!containers && !guests) return { services, managers: [] };
 	const containerList = containers ?? [];
 	const guestList = guests ?? [];
+	/** @param {string} id @param {string} name @param {string} prefix */
+	const isQuiet = (id, name, prefix) =>
+		quietGuests.includes(id) ||
+		quietGuests.includes(`${prefix}:${id}`) ||
+		quietGuests.includes(`${prefix}:${name}`) ||
+		quietGuests.includes(name);
 	/** @type {Set<string>} */
 	const usedContainers = new Set();
 	/** @type {Set<string>} */
@@ -179,7 +185,7 @@ export function groupByManager({
 						const label = [guest.kind, guest.id].filter(Boolean).join(' ');
 						if (guest.status === 'running') return { name: guest.name, state: 'up', meta: label };
 						// Proxmox ne dit pas pourquoi il est arrêté : c'est une panne, sauf arrêt déclaré.
-						return quietGuests.includes(guest.id)
+						return isQuiet(guest.id, guest.name, 'guest')
 							? { name: guest.name, state: 'stopped', meta: `${label} · éteint` }
 							: { name: guest.name, state: 'off', meta: `${label} · arrêté` };
 					})
@@ -257,7 +263,7 @@ export function groupByManager({
 				kind: 'guest',
 				parent: 'host',
 				// Un arrêt déclaré n'est pas une panne.
-				down: guest.status !== 'running' && !quietGuests.includes(guest.id),
+				down: guest.status !== 'running' && !isQuiet(guest.id, guest.name, 'guest'),
 				reason: guest.status !== 'running' ? 'arrêté' : undefined
 			});
 		}
@@ -269,11 +275,12 @@ export function groupByManager({
 				name: container.name,
 				kind: 'container',
 				parent: via ? `container:${via}` : dockerGuest ? `guest:${dockerGuest.id}` : undefined,
-				// Arrêté, il ne tombe que s'il prête son réseau : d'autres en dépendent.
+				// Arrêté, il ne tombe que s'il prête son réseau : d'autres en dépendent, sauf arrêt déclaré.
 				down:
-					container.state === 'failing' ||
-					(container.state !== 'running' &&
-						(lends.has(container.name) || needed.has(container.name))),
+					!isQuiet(container.name, container.name, 'container') &&
+					(container.state === 'failing' ||
+						(container.state !== 'running' &&
+							(lends.has(container.name) || needed.has(container.name)))),
 				reason: container.reason ?? (container.state !== 'running' ? container.status : undefined)
 			});
 		}
@@ -283,7 +290,7 @@ export function groupByManager({
 				name: service.name,
 				kind: 'service',
 				parent: carrier.get(service.name),
-				down: service.state === 'off',
+				down: service.state === 'off' && !isQuiet(service.name, service.name, 'service'),
 				reason: service.state === 'off' ? service.meta : undefined
 			});
 		}

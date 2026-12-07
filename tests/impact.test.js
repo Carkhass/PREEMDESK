@@ -211,3 +211,28 @@ test('socles par hôte : la machine de chaque carte, sinon sa rubrique', async (
 	assert.equal(host('certificates', 'network').name, 'RÉSEAU & ACCÈS');
 	assert.deepEqual(host('links', 'tools'), { name: 'OUTILS', badge: '', machine: false });
 });
+
+test('switchedOff : un service ou un incident déclaré éteint coupe son alerte', async () => {
+	const { buildAlerts } = await import('#lib/providers/alerts.js');
+	const { groupByManager } = await import('#lib/providers/managers.js');
+	const alerts = buildAlerts(
+		{
+			services: [
+				{ name: 'Jellyfin', state: 'off', meta: 'injoignable', severity: 'critical' },
+				{ name: 'Sonarr', state: 'off', meta: 'injoignable', severity: 'warning' }
+			]
+		},
+		{ switchedOff: ['service:Jellyfin'] }
+	);
+	assert.deepEqual(
+		alerts.map((a) => a.id),
+		['service:Sonarr']
+	);
+	const grouped = groupByManager({
+		services: [{ name: 'App', state: 'off', meta: 'injoignable' }],
+		items: [{ name: 'App', container: 'app' }],
+		containers: [{ name: 'app', state: 'failing', reason: 'exited' }],
+		quietGuests: ['container:app', 'service:App']
+	});
+	assert.deepEqual(grouped.incidents, []);
+});

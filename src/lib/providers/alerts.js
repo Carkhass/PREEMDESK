@@ -212,7 +212,7 @@ export function foldIncidents(alerts, incidents) {
  *   down?: { id: string, name: string }[],
  *   incidents?: import('./impact.js').Incident[]
  * }} state
- * @param {{ diskPercent?: number, diskCriticalPercent?: number, providers?: Record<string, any> }} [options]
+ * @param {{ diskPercent?: number, diskCriticalPercent?: number, providers?: Record<string, any>, switchedOff?: string[] }} [options]
  * @returns {Alert[]}
  */
 export function buildAlerts(
@@ -242,11 +242,13 @@ export function buildAlerts(
 	const diskPercent = options.diskPercent ?? DEFAULT_DISK_PERCENT;
 	const diskCritical = options.diskCriticalPercent ?? DEFAULT_DISK_CRITICAL_PERCENT;
 	const { providers } = options;
+	const off = new Set(options.switchedOff ?? []);
 	/** @type {Alert[]} */
 	const alerts = [];
 
 	for (const service of services ?? []) {
 		if (service.state === 'off') {
+			if (off.has(`service:${service.name}`) || off.has(service.name)) continue;
 			alerts.push({
 				id: `service:${service.name}`,
 				title: t('alert.service.down', { name: service.name }),
@@ -434,7 +436,15 @@ export function buildAlerts(
 		}
 	}
 
-	return foldIncidents(alerts, incidents).filter((alert) => alert.severity !== 'info');
+	return foldIncidents(alerts, incidents).filter((alert) => {
+		if (alert.severity === 'info') return false;
+		if (off.has(alert.id)) return false;
+		if (alert.id.startsWith('incident:')) {
+			const name = alert.id.slice('incident:'.length);
+			if (off.has(`guest:${name}`) || off.has(`container:${name}`) || off.has(name)) return false;
+		}
+		return true;
+	});
 }
 
 /**

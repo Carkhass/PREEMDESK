@@ -43,6 +43,7 @@
 	 *   onsave?: (labels: { group?: string, pinned?: string[], hide?: string[], bio?: boolean }) => Promise<string | null>,
 	 *   onadd?: (type: string) => Promise<string | null>,
 	 *   onmute?: (id: string, until: number | null) => Promise<string>,
+	 *   onoff?: (id: string) => Promise<string | null>,
 	 *   test?: boolean,
 	 *   critical?: { id: string, title: string, meta?: string, href?: string, service?: string, seen?: boolean, since: number, fixed?: boolean }[],
 	 *   onsee?: (ids: string[]) => void,
@@ -66,6 +67,7 @@
 		onsave,
 		onadd,
 		onmute,
+		onoff,
 		test = false,
 		critical = [],
 		onsee,
@@ -236,6 +238,14 @@
 		propsOf('alerts')?.data?.alerts?.find((/** @type {any} */ a) => a.id === alertIdOf(incident))
 			?.muted ?? 0;
 	let muteProblem = $state('');
+	let offBusy = $state('');
+	/** @param {string} id */
+	async function markOff(id) {
+		if (!onoff || offBusy) return;
+		offBusy = id;
+		muteProblem = (await onoff(id)) ?? '';
+		offBusy = '';
+	}
 	/** @param {MouseEvent} event @param {string} id @param {number | null} until */
 	async function mute(event, id, until) {
 		if (!onmute) return;
@@ -894,10 +904,34 @@
 	{#if boxes.latest[id]}
 		<button
 			type="button"
-			class="incident-action font-mono"
+			class="incident-action accent font-mono"
 			title={t('Capture enregistrée par Preemdesk à l’apparition de la panne')}
-			onclick={() => (boxOpen = boxes.latest[id])}>{t('BOÎTE NOIRE')}</button
+			onclick={() => (boxOpen = boxes.latest[id])}
 		>
+			<svg viewBox="0 0 24 24" aria-hidden="true">
+				<path d="M4 8h16v9H4zM8 8V5h8v3M4 12.5h4M16 12.5h4" />
+				<circle cx="12" cy="12.5" r="2" />
+			</svg>
+			<span>{t('BOÎTE NOIRE')}</span>
+		</button>
+	{/if}
+{/snippet}
+
+{#snippet offButton(/** @type {string} */ id, /** @type {string} */ name)}
+	{#if onoff && id}
+		<button
+			type="button"
+			class="incident-action font-mono"
+			disabled={offBusy === id}
+			title={t('Déclarer éteint')}
+			aria-label={t('Déclarer éteint {name}', { name })}
+			onclick={() => markOff(id)}
+		>
+			<svg viewBox="0 0 24 24" aria-hidden="true">
+				<path d="M12 3v9M6.5 7a8 8 0 1 0 11 0" />
+			</svg>
+			<span>{t('DÉCLARER ÉTEINT')}</span>
+		</button>
 	{/if}
 {/snippet}
 
@@ -984,6 +1018,9 @@
 			<div class="incident-actions">
 				{@render seeButton(alert)}
 				{@render boxButton(alert.id)}
+				{#if typeof alert.id === 'string' && (alert.id.startsWith('service:') || alert.id.startsWith('incident:'))}
+					{@render offButton(alert.id, alert.title)}
+				{/if}
 				{@render talkButton(alert)}
 				{#each cards as slot (slot.key)}
 					<button type="button" class="incident-action font-mono" onclick={() => openAll([slot])}
@@ -1348,6 +1385,12 @@
 												<div class="incident-actions">
 													{@render seeButton(alertOf(incident))}
 													{@render boxButton(alertIdOf(incident))}
+													{#if incident.root.name !== TEST_ROOT}
+														{@render offButton(
+															`${incident.root.kind}:${incident.root.name}`,
+															incident.root.name
+														)}
+													{/if}
 													{@render talkButton(alertOf(incident))}
 													{#if cards.length > 1}
 														<button
@@ -2662,25 +2705,55 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.375rem;
+		gap: 0.25rem;
 	}
+	/* Même géométrie biseautée que `.cw-card-action` (SOURDINE ▾) pour une barre d'actions homogène. */
 	.incident-action {
-		min-height: var(--hit);
-		padding: 0 0.9rem;
-		font-size: var(--text-micro);
-		letter-spacing: 0.08em;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.35rem;
+		min-height: var(--tag-h);
+		padding: 0 0.95rem;
+		clip-path: polygon(0.5rem 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%);
+		font-size: 0.68rem;
+		letter-spacing: 0.12em;
+		white-space: nowrap;
 		color: var(--color-bright);
-		background: rgb(0 0 0 / 0.4);
-		box-shadow: inset 0 0 0 1px #4a2a2a;
+		background: rgb(255 255 255 / 0.07);
+		transition:
+			background 140ms ease,
+			color 140ms ease;
+	}
+	.incident-action svg {
+		width: 0.85rem;
+		height: 0.85rem;
+		flex: none;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+	}
+	.incident-action.accent {
+		color: #fff;
+		background: color-mix(in srgb, var(--color-red) 20%, transparent);
 	}
 	.incident-action.primary {
 		color: #fff;
 		background: var(--color-red);
-		box-shadow: none;
 	}
-	.incident-action:hover {
+	.incident-action:hover:not(:disabled) {
 		color: #fff;
-		box-shadow: inset 0 0 0 1px var(--color-red);
+		background: rgb(255 255 255 / 0.14);
+	}
+	.incident-action.accent:hover:not(:disabled) {
+		background: color-mix(in srgb, var(--color-red) 34%, transparent);
+	}
+	.incident-action.primary:hover:not(:disabled) {
+		background: color-mix(in srgb, var(--color-red) 85%, #fff);
+	}
+	.incident-action:disabled {
+		opacity: 0.5;
+		cursor: default;
 	}
 	.chain {
 		display: flex;
