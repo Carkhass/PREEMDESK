@@ -6,7 +6,7 @@ export default {
 	id: 'api',
 	name: 'API (carte générée)',
 	group: 'Outils',
-	help: "N'importe quelle API qui répond en JSON, pour un service sans carte à lui : une carte API en montre les champs qu'on lui coche, en chiffres ou en liste. Une source par adresse.",
+	help: 'N’importe quelle API qui répond en JSON, pour un service sans intégration dédiée : la carte API affiche les champs sélectionnés, en chiffres ou en liste. Une source par adresse.',
 	fields: [
 		{ key: 'url', label: 'Adresse de la réponse JSON', kind: 'url', required: true },
 		{

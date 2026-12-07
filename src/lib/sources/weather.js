@@ -17,7 +17,7 @@ export default {
 			kind: 'text',
 			required: true,
 			placeholder: 'Lyon',
-			help: 'Le nom de la ville. Ambiguë ? Écris plutôt lat et lon dans le YAML.'
+			help: 'Le nom de la ville. Si le nom est ambigu, indique plutôt lat et lon dans le YAML.'
 		}
 	],
 	// Une ville, ou des coordonnées : l'une des deux.

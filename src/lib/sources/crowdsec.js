@@ -7,7 +7,7 @@ export default {
 	address: 'http://192.0.2.10:8080',
 	name: 'CrowdSec',
 	group: 'Réseau',
-	help: 'Les adresses bannies chez soi et le scénario qui les a prises, dans la carte Sécurité. Une clé de bouncer, en lecture seule : cscli bouncers add preemdesk.',
+	help: 'Adresses bannies et scénario déclencheur, dans la carte Sécurité. Une clé de bouncer en lecture seule suffit : cscli bouncers add preemdesk.',
 	fields: [
 		{ key: 'url', label: "Adresse de l'API locale", kind: 'url', required: true },
 		{ key: 'key', label: 'Clé de bouncer', kind: 'secret', required: true, env: 'CROWDSEC_KEY' },

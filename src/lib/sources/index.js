@@ -3,6 +3,8 @@
  * (catalogue des réglages, schéma du YAML, tests de connexion, gravités, descriptions des clés) se
  * déduit d'ici. L'ordre est celui du catalogue.
  */
+import { language } from '#lib/i18n/t.js';
+import { COMMON_HELP_EN, COMMON_LABELS_EN, GROUPS_EN, SOURCES_EN } from './sources.en.js';
 import adguard from './adguard.js';
 import audiobookshelf from './audiobookshelf.js';
 import caddy from './caddy.js';
@@ -65,8 +67,82 @@ import tailscale from './tailscale.js';
 import headscale from './headscale.js';
 import llm from './llm.js';
 
+/**
+ * Enveloppe une fiche de source pour lire sa traduction anglaise (`sources.en.js`) quand `locale` est en anglais.
+ * @param {import('./common.js').Source} raw
+ * @returns {import('./common.js').Source}
+ */
+function localizeSource(raw) {
+	const en = SOURCES_EN[raw.id];
+	const fields = raw.fields.map((field) => {
+		const fEn = en?.fields?.[field.key];
+		/** @type {import('./common.js').SourceField} */
+		const localized = {
+			...field,
+			get label() {
+				if (language() !== 'en') return field.label;
+				return fEn?.label ?? COMMON_LABELS_EN[field.label] ?? field.label;
+			}
+		};
+		if (field.help !== undefined) {
+			Object.defineProperty(localized, 'help', {
+				enumerable: true,
+				get() {
+					if (language() !== 'en') return field.help;
+					return fEn?.help ?? COMMON_HELP_EN[field.help ?? ''] ?? field.help;
+				}
+			});
+		}
+		if (field.choices !== undefined) {
+			Object.defineProperty(localized, 'choices', {
+				enumerable: true,
+				get() {
+					return language() === 'en' && fEn?.choices ? fEn.choices : field.choices;
+				}
+			});
+		}
+		return localized;
+	});
+
+	/** @type {Record<string, string>} */
+	const docs = {};
+	for (const key of Object.keys(raw.docs)) {
+		Object.defineProperty(docs, key, {
+			enumerable: true,
+			get() {
+				return language() === 'en' ? (en?.docs?.[key] ?? raw.docs[key]) : raw.docs[key];
+			}
+		});
+	}
+
+	/** @type {import('./common.js').Source} */
+	const localized = {
+		...raw,
+		get name() {
+			return language() === 'en' && en?.name ? en.name : raw.name;
+		},
+		get group() {
+			return language() === 'en' ? (GROUPS_EN[raw.group] ?? raw.group) : raw.group;
+		},
+		get help() {
+			return language() === 'en' && en?.help ? en.help : raw.help;
+		},
+		fields,
+		docs
+	};
+	if (raw.machine !== undefined) {
+		Object.defineProperty(localized, 'machine', {
+			enumerable: true,
+			get() {
+				return language() === 'en' && en?.machine ? en.machine : raw.machine;
+			}
+		});
+	}
+	return localized;
+}
+
 /** @type {import('./common.js').Source[]} */
-export const SOURCES = [
+const RAW_SOURCES = [
 	proxmox,
 	unraid,
 	nodeExporter,
@@ -129,6 +205,9 @@ export const SOURCES = [
 	speedtestTracker,
 	myspeed
 ];
+
+/** @type {import('./common.js').Source[]} */
+export const SOURCES = RAW_SOURCES.map(localizeSource);
 
 /** @param {string} id */
 export const sourceById = (id) => SOURCES.find((source) => source.id === id);

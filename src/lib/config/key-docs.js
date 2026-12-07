@@ -1,5 +1,7 @@
 import { DEFAULTS } from '#lib/theme/appearance.js';
+import { language, t } from '#lib/i18n/t.js';
 import { SOURCES } from '#lib/sources/index.js';
+import { DOCS_EN } from './key-docs.en.js';
 import { ConfigSchema } from './schema.js';
 
 /**
@@ -12,10 +14,11 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	title: "Titre du tableau, dans l'en-tête et l'onglet du navigateur.",
 	logo: "Image à la place du logo PREEMDESK : une adresse http(s), ou le chemin d'un fichier de static/.",
 	locale:
-		'Langue de l’instance, au format BCP 47 : fr-FR (défaut) ou en-GB, choisie aussi dans le panneau des réglages (Langue). Les alertes, le journal, les notifications sortantes et l’interface suivent, ainsi que les dates et les nombres (en-US donne l’heure sur 12 h) ; une langue sans traduction reste en français. L’interface se traduit par morceaux : l’en-tête et la barre des desks d’abord, le reste en français en attendant.',
-	appearance: "Apparence et effets. Le panneau d'apparence écrit ici ; une clé absente prend sa valeur par défaut.",
+		'Langue de l’instance, au format BCP 47 : fr-FR (défaut) ou en-GB, choisie aussi dans le panneau des réglages (Langue). L’interface, les alertes, le journal, les notifications sortantes, les dates et les nombres suivent (en-US donne l’heure sur 12 h) ; une langue sans traduction reste en français.',
+	appearance:
+		"Apparence et effets. Le panneau d'apparence écrit ici ; une clé absente prend sa valeur par défaut.",
 	ambiances:
-		"Ambiances à soi, deux au plus : enregistrées depuis le panneau des réglages (AMBIANCE, quand il dit PERSONNALISÉ), elles s'y ajoutent aux préréglages comme des boutons.",
+		"Ambiances personnalisées (2 maximum) : enregistrées depuis le panneau des réglages (AMBIANCE, quand il dit PERSONNALISÉ), elles s'y ajoutent aux préréglages comme des boutons.",
 	'ambiances.*.name': 'Nom du bouton, 16 caractères au plus : PERSO 1 à l’enregistrement, à changer ici (SOIRÉE).',
 	'ambiances.*.values':
 		"Ce que l'ambiance règle : les mêmes clés qu'un préréglage (mouvement, effets, halo, comètes, bandeau, salutation), décrites sous appearance.",
@@ -26,7 +29,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'appearance.accent':
 		"La couleur du thème perso, #rrggbb. Assez claire pour se lire sur les cartes (contraste 4,5:1 sur le noir, comme les cinq thèmes) : une teinte trop sombre est refusée. #e86bff par défaut.",
 	'appearance.second':
-		"La couleur secondaire du thème perso, #rrggbb, aussi claire que l'accent : le dégradé du thème va de l'accent vers elle. Vide (défaut) : la couleur de la maison qui s'en distingue le plus.",
+		"La couleur secondaire du thème perso, #rrggbb, aussi claire que l'accent : le dégradé du thème va de l'accent vers elle. Vide (défaut) : la couleur prédéfinie la plus contrastée.",
 	'appearance.background':
 		'Fond de la page : oled (noir), crt, neon, retro (soleil et montagnes), ou custom (une image : un fond livré ou la sienne, voir wallpaper). logo, retiré, se lit comme retro.',
 	'appearance.wallpaper':
@@ -56,11 +59,11 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'appearance.serviceSort':
 		'Ordre de la carte Services : status (alertes en tête), config (ordre du fichier), name, ou custom (voir serviceOrder).',
 	'appearance.refreshRate':
-		'Rythme de rafraîchissement des cartes sans rythme à elles : fast (2 fois plus souvent), normal, ou eco (3 fois moins souvent). Par défaut, Hyperviseur 5 s, Invités, Lecture, BOX et Onduleur 10 s, Services 30 s, Stockage 60 s, Compteurs 5 min, Météo 15 min, Calendrier 30 min. Le rythme de chaque carte se lit au survol de son titre ; sa roue crantée en choisit un autre (refresh de la carte).',
+		'Rythme de rafraîchissement des cartes sans rythme à elles : fast (2 fois plus souvent), normal, ou eco (3 fois moins souvent). Par défaut, Hyperviseur 5 s, Invités, Lecture, Box et Onduleur 10 s, Services 30 s, Stockage 60 s, Compteurs 5 min, Météo 15 min, Calendrier 30 min. Le rythme de chaque carte se lit au survol de son titre ; sa roue crantée en choisit un autre (refresh de la carte).',
 	'appearance.showRefresh':
 		'Affiche le rythme de chaque carte à côté de son titre (↻ 5 s), au lieu du seul survol. Défaut : false.',
 	'appearance.cpuView':
-		'La vue du CPU des cartes Hyperviseur : ring (anneau, défaut) ou beat (battement de cœur, 40 par minute au repos et en vert, jusqu’à 180, plus haut et orange, à pleine charge), scope (oscilloscope : une onde par cœur, additionnées, avec rémanence) ou ridges (lignes de crête : une ligne par cœur sur les dernières minutes). Ces deux vues lisent la charge de chaque cœur (Node Exporter dans providers.sensors, ou Unraid, vérifié sur 7.4) ; sans elle, une seule onde ou une seule ligne, celle du total. Défaut des cartes qui ne nomment pas la leur ; la roue crantée de chaque carte écrit la sienne (options.cpu).',
+		'Vue CPU par défaut des cartes Hyperviseur : ring (anneau), beat (pouls), scope (oscilloscope par cœur) ou ridges (lignes de crête par cœur). Les vues par cœur utilisent Node Exporter ou Unraid (sinon le total). Surchargeable par carte via sa roue crantée (options.cpu).',
 	'appearance.ramView':
 		'La vue de la RAM des cartes Hyperviseur : ring (anneau, défaut), level (niveau sur la dernière heure, sous le plafond de la machine) ou matrix (matrice : des cases rangées par propriétaire, invités, hôte, cache du noyau et libre ; le cache vient de Node Exporter, les invités de Proxmox, Unraid, vérifié sur 7.4, ne donne que système, cache et libre ; sans détail, utilisée et libre). Défaut des cartes qui ne nomment pas la leur ; la roue crantée de chaque carte écrit la sienne (options.ram).',
 	'appearance.metricStyle':
@@ -139,7 +142,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'zones.lan':
 		'Les adresses du réseau local, en plages (192.168.1.0/24). Remplace le défaut : les plages privées et la boucle locale. Tailscale (100.64.0.0/10) n’en fait pas partie, car d’autres réseaux utilisent cette plage : ajoute-la, avec le reste du défaut, si tu l’utilises. À restreindre pour laisser dehors un réseau d’invités. La page de réglages montre l’adresse vue et la zone, de l’extérieur aussi.',
 	'zones.proxies':
-		'Les proxys dont l’en-tête X-Forwarded-For est cru (Caddy, dans son réseau Docker). Défaut : les plages privées. Un visiteur qui se connecte sans eux est jugé sur sa propre adresse. Déclarés, une connexion de l’un d’eux sans cet en-tête devient extérieure : utile derrière Docker Desktop ou Docker rootless, où tout semble venir d’une passerelle locale.',
+		'Les proxys dont l’en-tête X-Forwarded-For est accepté (Caddy, dans son réseau Docker). Défaut : les plages privées. Un visiteur qui se connecte sans eux est jugé sur sa propre adresse. Déclarés, une connexion de l’un d’eux sans cet en-tête devient extérieure : utile derrière Docker Desktop ou Docker rootless, où tout semble venir d’une passerelle locale.',
 	'zones.outside':
 		'Ce que l’extérieur voit en plus de l’affichage : cameras (les images des caméras), notes. Défaut : rien.',
 
@@ -147,7 +150,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'auth.zones':
 		'Qui doit s’identifier : outside (défaut), les visites de l’extérieur seulement, la maison reste libre ; all, tout le monde, réseau local compris.',
 	'auth.header':
-		'L’en-tête où un proxy d’authentification transmet la personne connectée : Cf-Access-Authenticated-User-Email (Cloudflare Access), Remote-User (Authelia), X-authentik-username (Authentik). Cru seulement d’un proxy déclaré dans zones.proxies : n’importe qui peut écrire cet en-tête lui-même. Absent : seul le mot de passe ouvre.',
+		'L’en-tête où un proxy d’authentification transmet la personne connectée : Cf-Access-Authenticated-User-Email (Cloudflare Access), Remote-User (Authelia), X-authentik-username (Authentik). Accepté uniquement depuis un proxy de confiance déclaré dans zones.proxies : n’importe qui peut écrire cet en-tête lui-même. Absent : seul le mot de passe ouvre.',
 
 	assistant:
 		'L’assistant IA : ce que Preemdesk lit pour lui (src/lib/assistant), en lecture seule. Son modèle est la première source llm (Réglages › API, Modèle IA) ; il répond dans la page (bouton IA de l’en-tête, ENVOYER À L’IA de la boîte noire), du réseau local avec le mot de passe admin, et par Telegram ou Discord si une destination de notify le permet.',
@@ -164,13 +167,13 @@ const DOCS = /** @type {Record<string, string>} */ ({
 
 	latency:
 		'Les cibles de latence de la carte DÉBIT, sondées par Preemdesk deux fois par minute : cinq connexions TCP chronométrées (pas de ping ICMP, aucun droit spécial), d’où la latence médiane, la gigue et les pertes, gardées dans history/ (24 h à la minute, un mois, un an). Absent : 1.1.1.1:443 (INTERNET), dès qu’une carte DÉBIT est posée ; sans carte ni cible, rien ne part. 8 cibles au plus.',
-	'latency.*.name': 'Le nom de la cible sur la carte, 30 caractères au plus : INTERNET, BOX…',
+	'latency.*.name': 'Le nom de la cible sur la carte, 30 caractères au plus : INTERNET, Box…',
 	'latency.*.host': 'Son adresse : une IP ou un nom (1.1.1.1, la box 192.168.1.1, un serveur).',
 	'latency.*.port': 'Le port où ouvrir la connexion, 443 par défaut : un port ouvert (80 ou 443 pour une box). Fermé, la cible paraît injoignable.',
 	speedtest:
 		'Le test de débit de la carte DÉBIT, fait par Preemdesk avec le protocole de LibreSpeed (6 connexions en descente, 3 en montée), sans rien envoyer à librespeed.org. Il consomme réellement du débit : environ 8 s à pleine vitesse dans chaque sens, soit près d’1 Go en descente sur une fibre à 1 Gb/s. Absent : aucun test. Le résultat est gardé dans history/ ; le bouton TESTER de la carte en lance un tout de suite.',
 	'speedtest.every':
-		'Un test toutes les combien d’heures, de 1 à 168 (défaut 24). Les serveurs publics sont offerts par des hébergeurs et des bénévoles : rester raisonnable.',
+		'Intervalle entre deux tests, en heures (1 à 168, défaut : 24). Les serveurs publics sont offerts par des hébergeurs et des bénévoles : reste raisonnable.',
 	'speedtest.server':
 		'Le serveur : auto (défaut, le plus proche de la liste publique de librespeed.org), un serveur public par son numéro ou une partie de son nom (Paris), ou l’adresse de son propre LibreSpeed (http://192.168.1.10:8080, image ghcr.io/librespeed/speedtest).',
 	'speedtest.seconds':
@@ -182,7 +185,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'feeds.*.file':
 		'À la place d’url : un fichier de phrases maison, à côté de la config (choom.txt, sans dossier), une par ligne ; les lignes vides et celles qui commencent par # sont ignorées. Relu quand il change. Ses phrases se glissent entre les infos, au hasard, sans répétition avant d’avoir fait le tour, et se taisent pendant une alerte critique. name : le nom devant chaque phrase (absent : celui du fichier, en capitales) ; une ligne qui commence par une étiquette, [SYS//NET] texte, prend cette étiquette pour nom.',
 	'feeds.*.every':
-		'Avec file : une phrase toutes les combien d’infos, de 1 à 50 (défaut 5). Sans flux ni homelab, les phrases passent seules.',
+		'Avec file : fréquence d’insertion, une phrase toutes les N infos (1 à 50, défaut : 5). Sans flux ni homelab, les phrases passent seules.',
 	bookmarks:
 		'Les liens de la carte LIENS : des groupes (group), chacun ses liens (items : name, href, et abbr, 3 lettres au plus, à la place des initiales). Sans statut ni ping : pour ce qui n’est pas un service à surveiller. Une carte LIENS montre tous les groupes, ou ceux qu’elle nomme (options.groups). La recherche de l’en-tête les trouve.',
 	'bookmarks.*.group': 'Le nom du groupe, en tête de ses liens : Dev, Perso…',
@@ -202,7 +205,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'maintenance.*.hours':
 		'Les heures du créneau : 3-5, 23:30-1 (un créneau qui passe minuit compte pour le jour où il commence). Absent avec days : la journée entière.',
 	notify:
-		'Où partent les alertes, même sans page ouverte : une liste de destinations. kind : discord (url du webhook du salon ; bot : le jeton d’un bot à soi, pour l’assistant), telegram (token du bot, chat : l’identifiant de la conversation), ntfy (url du sujet, token facultatif), gotify (url du serveur, token de l’application), webhook (url : un POST JSON). min : warning (défaut, tout ce que montre la carte Alertes) ou critical. assistant: true : on y parle aussi à l’assistant ; telegram : en privé avec le bot, depuis ce chat seulement (pas dans un groupe) ; discord (avec bot) : dans le salon du webhook, le propriétaire du serveur seulement. /new recommence la conversation. name : son nom dans le journal. remind : une alerte qui dure repart toutes les N heures (1 à 168), avec sa durée. quiet : heures calmes (23-7, 22:30-6:45, à l’heure du conteneur, TZ) : seul le critique part, le reste part à leur fin, avec ce qui s’est rétabli entre-temps. Une alerte qui naît, s’aggrave ou se rétablit part une fois ; plusieurs à la fois partent ensemble. Les secrets dans .env : url: "${DISCORD_WEBHOOK}". Réglages › API ET SERVICES les ajoute, les modifie (secrets dans .env) et envoie un essai.',
+		'Liste des destinations de notification (actives même page fermée) : discord, telegram, ntfy, gotify ou webhook. Options communes : name, min (warning ou critical), remind (rappel toutes les N heures, 1–168), quiet (heures calmes, ex. 23-7), assistant: true (chat IA via Telegram ou bot Discord). Stocke les secrets dans .env (${VAR}). Configurable aussi depuis Réglages › API et services.',
 
 	services: 'La carte Services : des sections, chacune avec ses services.',
 	'services.*.group': 'Nom de la section.',
@@ -284,7 +287,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.wide': "N'est plus lue : voir screens.",
 	'layout.widgets': 'Les cartes du desk. Un desk en étiquettes (labels) montre celles des autres ; il n’a que celles réglées depuis lui et posées nulle part ailleurs, ou cochées dans ACCUEIL (sans place ni taille).',
 	'layout.labels':
-		'Vue en étiquettes : le desk ne place aucune carte, il montre celles des autres desks. Les sondes en étiquettes rangées en socles (le dock, à gauche), les vues en onglets au-dessus de la scène, Services et ses voisines (météo, notes, liens) en accueil, Liens d’office s’il y a des favoris, Notes s’il n’y a pas de météo ; un clic sur une étiquette ouvre sa carte dans la scène, Échap revient à l’accueil. labels: {} suffit.',
+		'Vue en étiquettes : regroupe les cartes des autres desks (sondes dans le dock à gauche, vues en onglets, Services et ses cartes d’accueil au centre). Un clic sur une étiquette ouvre sa carte, Échap revient à l’accueil. labels: {} suffit pour l’activer.',
 	'layout.labels.group':
 		'Les socles du dock, sous ce qui demande l’attention (toujours en tête) : host (défaut ; par machine : celle qui porte la source de chaque carte, avec son genre ; les cartes sans machine sous leur rubrique) ou category (par rubrique de la bibliothèque). triage, l’ancien nom, vaut host. Se règle aussi depuis la vue.',
 	'layout.labels.hide':
@@ -305,7 +308,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.widgets.*.id': 'Identité de la carte, quand le même type revient plusieurs fois.',
 	'layout.widgets.*.tabs': "Carte à onglets : les cartes qu'elle contient, dans l'ordre.",
 	'layout.widgets.*.refresh':
-		'Le rythme de cette carte, en secondes : 2, 3, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800 ou 3600, jamais plus vif que sa source (2 s pour Hyperviseur et BOX, 5 s pour Onduleur, Invités, Téléchargements et Lecture, son rythme par défaut pour les autres). Absent : celui de son type, selon appearance.refreshRate. Se règle depuis la roue crantée de la carte.',
+		'Le rythme de cette carte, en secondes : 2, 3, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800 ou 3600, jamais plus fréquent que la limite de sa source (2 s pour Hyperviseur et Box, 5 s pour Onduleur, Invités, Téléchargements et Lecture, son rythme par défaut pour les autres). Absent : celui de son type, selon appearance.refreshRate. Se règle depuis la roue crantée de la carte.',
 	'layout.widgets.*.options': 'Réglages propres au type de carte.',
 	'layout.widgets.*.options.title': 'Carte API ou Page : son titre, à la place de API ou PAGE.',
 	'layout.widgets.*.options.url':
@@ -319,11 +322,11 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.widgets.*.options.alert':
 		"Carte API : la condition qui la met en défaut et lève une alerte, { path, op, value, message } ; path : un champ de la réponse depuis la racine ; op : >, >=, <, <= (nombres), = ou != (texte : ok, true, 3) ; message : le titre de l'alerte (sinon le champ et sa valeur). Gravité : celle de la source. Un champ absent ne déclenche rien. Se règle depuis la roue crantée, CHAMPS › ALERTE.",
 	'layout.widgets.*.options.hide':
-		'Les blocs que la carte masque, choisis dans sa roue crantée (AFFICHER). Hyperviseur : spec, metrics (températures, swap, disques), foot (réseau et charge) ; Onduleur : model, battery, readout (conso, tensions, température), trend (courbe) ; BOX : rates, devices, wifi, box ; Météo : details (ressenti, vent, humidité, pluie), hours, days ; Débit : test, meta (gigue et pertes), curves ; Lecture : recent, upcoming (sans lecture en cours) ; Téléchargements : active, stalled, done ; Réseau : checks, stats ; Invités : gauges (CPU et RAM) ; Maison : summary, curves ; Stockage : volumes, disks (disques), model, temp, wear (usure des SSD). Absente : tout se voit. Les alertes de la carte restent affichées.',
+		'Blocs masqués sur la carte. Hyperviseur : spec, metrics, foot ; Onduleur : model, battery, readout, trend ; Box : rates, devices, wifi, box ; Météo : details, hours, days ; Débit : test, meta, curves ; Lecture : recent, upcoming ; Téléchargements : active, stalled, done ; Réseau : checks, stats ; Invités : gauges ; Maison : summary, curves ; Stockage : volumes, disks, model, temp, wear. Configurable via la roue crantée (AFFICHER). Les alertes restent toujours visibles.',
 	'layout.widgets.*.options.range':
 		'Onduleur : durée de la courbe de consommation, en heures : 1, 6, 24, 168 (7 j), 720 (30 j) ou 8760 (1 an). Absent : 1 h. Se choisit depuis la carte (1 H ▾).',
 	'layout.widgets.*.sources':
-		'Les sources que lit la carte, par leur nom sous providers. Absent : la première de chaque service. Une carte nœud, invités ou stockage lit un seul hyperviseur ou NAS (Proxmox ou Unraid : sources: [unraid]) ; deux cartes du même type peuvent lire deux sources différentes, jamais la même (Hyperviseur, Invités, Stockage, Caméras, Téléchargements, Onduleur ; les cartes qui réunissent leurs sources n’ont qu’une place par desk). Hors du mode édition, le nom de la source dans le titre de la carte ouvre la liste des sources possibles et écrit ce choix ici.',
+		'Les sources que lit la carte, par leur nom sous providers. Absent : la première de chaque service. Une carte nœud, invités ou stockage lit un seul hyperviseur ou NAS (Proxmox ou Unraid : sources: [unraid]) ; deux cartes du même type peuvent lire deux sources différentes, jamais la même (Hyperviseur, Invités, Stockage, Caméras, Téléchargements, Onduleur ; les cartes agrégeant plusieurs sources ne peuvent apparaître qu’une fois par desk). Hors du mode édition, le nom de la source dans le titre de la carte ouvre la liste des sources possibles et écrit ce choix ici.',
 	'layout.widgets.*.options.file':
 		"Notes : le fichier Markdown de la carte, relatif au dossier des notes (Courses.md, Projets/Maison.md). notes.md par défaut.",
 	'layout.widgets.*.options.stalledTorrentDays': 'Ancienne place de alerts.stalledTorrentDays, lue quand la section alerts ne le dit pas.',
@@ -348,18 +351,29 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.widgets.*.options.groups':
 		'Liens : les groupes de bookmarks que montre cette carte, par leur nom. Absent : tous.',
 	'layout.widgets.*.options.entities':
-		'Maison : les entités Home Assistant de la carte, dans cet ordre, par leur identifiant (sensor.salon_temperature), ou { entity, name, alert } pour un nom à soi et un seuil. Chacune lue selon son domaine : capteur (valeur, unité et courbe des 24 dernières heures), porte, fenêtre ou mouvement, lumière ou prise, thermostat (température et consigne), personne. alert : above ou below (un nombre), open (minutes ouverte), severity (warning par défaut, ou critical). Un détecteur de fumée, de gaz, de monoxyde ou de fuite alerte de lui-même, en critique, sauf avec alert: false. Absent : le résumé seul. 40 au plus. Se choisit depuis la carte (ENTITÉS ▾, colonne ALARME pour les alertes), hors du mode édition.',
+		'Entités Home Assistant affichées dans la carte Maison (40 max. ; absent : résumé seul) : identifiant (sensor.salon_temperature) ou { entity, name, alert }. alert accepte above, below, open (minutes), severity (warning ou critical), ou false pour couper une alerte automatique (fumée, gaz, fuite). Configurable depuis la carte (ENTITÉS ▾).',
 	'layout.widgets.*.options.machines':
-		'Ressources : les machines de la carte, une ligne de courbes chacune, dans cet ordre. Le nœud d’une source Proxmox par son nom (proxmox), un de ses invités par source/numéro (proxmox/101), une source Unraid (sans pression i/o) ou Node Exporter par son nom. Ni l’une ni l’autre ne garde d’historique : Preemdesk le relève chaque minute dans history/, à côté de la config, et l’a d’autant plus long qu’il tourne depuis longtemps. Absent : le nœud de la première source Proxmox, sinon Unraid, sinon Node Exporter. 30 au plus. Se règle depuis la carte, hors du mode édition (le nom de la machine ▾).',
+		'Machines affichées dans la carte Ressources (30 max. ; dans cet ordre) : nom d’une source Proxmox (proxmox), invité (proxmox/101), Unraid ou Node Exporter. Preemdesk enregistre l’historique chaque minute dans history/ quand la source n’en garde pas. Configurable depuis la carte (machine ▾).',
 	'layout.widgets.*.options.interfaces':
 		'Débit : les interfaces dont la carte montre le trafic (reçu, envoyé, et sa courbe), dans cet ordre. Une interface d’une machine Node Exporter par source:interface (atelier:eno1), la sortie d’un nœud Proxmox ou la ligne d’une Freebox par le nom de leur source. Preemdesk relève leur débit deux fois par minute dans history/. Absent : la latence et le test de débit seuls. 12 au plus. Se choisit depuis la carte (INTERFACES ▾), hors du mode édition.'
 });
 
 // Les clés propres à chaque source viennent de sa fiche : `''` décrit la source elle-même.
+// Elles sont relues à la demande pour suivre la langue courante (`locale`).
+/** @type {Map<string, () => string>} */
+const SOURCE_DOCS = new Map();
 for (const source of SOURCES) {
-	for (const [key, text] of Object.entries(source.docs)) {
-		DOCS[key ? `providers.${source.id}.${key}` : `providers.${source.id}`] = text;
+	for (const key of Object.keys(source.docs)) {
+		SOURCE_DOCS.set(key ? `providers.${source.id}.${key}` : `providers.${source.id}`, () => source.docs[key]);
 	}
+}
+
+/** @param {string} key */
+function lookupDoc(key) {
+	const fromSource = SOURCE_DOCS.get(key);
+	if (fromSource) return fromSource();
+	if (language() === 'en' && key in DOCS_EN) return DOCS_EN[key];
+	return DOCS[key];
 }
 
 /**
@@ -389,13 +403,13 @@ function layoutPath(path) {
 /** @param {string[]} path */
 function docOf(path) {
 	const parts = canonical(path);
-	const exact = DOCS[parts.join('.')];
+	const exact = lookupDoc(parts.join('.'));
 	if (exact) return exact;
 	// Les valeurs d'une ambiance sont des clés d'apparence.
 	if (parts[0] === 'ambiances' && parts[2] === 'values' && parts.length === 4)
-		return DOCS[`appearance.${parts[3]}`];
+		return lookupDoc(`appearance.${parts[3]}`);
 	// Les clés communes aux sources : `providers.*.url`.
-	if (parts[0] === 'providers' && parts.length === 3) return DOCS[`providers.*.${parts[2]}`];
+	if (parts[0] === 'providers' && parts.length === 3) return lookupDoc(`providers.*.${parts[2]}`);
 	return undefined;
 }
 
@@ -449,21 +463,21 @@ function choicesOf(schema) {
 	return [];
 }
 
-/** @type {Record<string, string>} */
+/** @type {Record<string, () => string>} */
 const KINDS = {
-	string: 'texte',
-	number: 'nombre',
-	boolean: 'true ou false',
-	array: 'liste',
-	object: 'bloc',
-	strict_object: 'bloc',
-	loose_object: 'bloc',
-	record: 'bloc',
-	object_with_rest: 'bloc',
-	variant: 'bloc',
-	picklist: 'choix',
-	union: 'au choix',
-	literal: 'valeur fixe'
+	string: () => t('texte'),
+	number: () => t('nombre'),
+	boolean: () => t('true ou false'),
+	array: () => t('liste'),
+	object: () => t('bloc'),
+	strict_object: () => t('bloc'),
+	loose_object: () => t('bloc'),
+	record: () => t('bloc'),
+	object_with_rest: () => t('bloc'),
+	variant: () => t('bloc'),
+	picklist: () => t('choix'),
+	union: () => t('au choix'),
+	literal: () => t('valeur fixe')
 };
 
 /**
@@ -478,19 +492,22 @@ export function describeKey(path) {
 	const steps = /** @type {any[]} */ (schema?.pipe ?? []);
 	const low = steps.find((step) => step.type === 'min_value')?.requirement;
 	const high = steps.find((step) => step.type === 'max_value')?.requirement;
-	const appearance = path[0] === 'appearance' && path.length === 2 ? DEFAULTS[/** @type {keyof typeof DEFAULTS} */ (path[1])] : undefined;
+	const appearance =
+		path[0] === 'appearance' && path.length === 2
+			? DEFAULTS[/** @type {keyof typeof DEFAULTS} */ (path[1])]
+			: undefined;
 	const byDefault = appearance ?? fallback;
 	return {
 		path: path.join('.'),
 		text,
-		kind: schema ? KINDS[schema.type] : undefined,
+		kind: schema ? KINDS[schema.type]?.() : undefined,
 		choices: choicesOf(schema),
 		range: low !== undefined && high !== undefined ? [low, high] : null,
 		fallback:
 			byDefault === undefined || (typeof byDefault === 'object' && byDefault !== null)
 				? null
 				: byDefault === ''
-					? '(vide)'
+					? t('(vide)')
 					: String(byDefault)
 	};
 }
@@ -505,7 +522,8 @@ export function keysAt(path) {
 	const fromSchema = shapesOf(schema).flatMap((shape) => (shape?.entries ? Object.keys(shape.entries) : []));
 	// Les options de carte ne sont pas dans le schéma : elles viennent de DOCS.
 	const prefix = `${canonical(path).join('.')}.`;
-	const fromDocs = Object.keys(DOCS)
+	const allKeys = [...Object.keys(DOCS), ...SOURCE_DOCS.keys()];
+	const fromDocs = allKeys
 		.filter((name) => name.startsWith(prefix) && !name.slice(prefix.length).includes('.'))
 		.map((name) => name.slice(prefix.length));
 	return [...new Set([...fromSchema, ...fromDocs])]
@@ -514,4 +532,7 @@ export function keysAt(path) {
 }
 
 /** Toutes les clés documentées, pour vérifier qu'aucune ne manque. */
-export const documentedKeys = () => Object.keys(DOCS);
+export const documentedKeys = () => [...Object.keys(DOCS), ...SOURCE_DOCS.keys()];
+
+/** Les clés propres à `key-docs.js` (hors sources), pour vérifier leur traduction anglaise. */
+export const ownDocKeys = () => Object.keys(DOCS);

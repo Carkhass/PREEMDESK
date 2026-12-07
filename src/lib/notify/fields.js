@@ -4,29 +4,52 @@
  * `critical` (case à cocher) s'écrit `min: critical`.
  * @typedef {import('#lib/sources/common.js').SourceField} SourceField
  */
+import { t } from '#lib/i18n/t.js';
 
 /** @type {SourceField[]} */
 const COMMON = [
 	{
 		key: 'name',
-		label: 'Nom',
+		get label() {
+			return t('Nom');
+		},
 		kind: 'text',
-		help: 'Le nom dans cette liste et dans les messages d’essai ; vide, celui du service.'
+		get help() {
+			return t('Nom affiché dans cette liste et dans les tests (par défaut : nom du service).');
+		}
 	},
-	{ key: 'critical', label: 'Seulement les alertes critiques', kind: 'bool' },
+	{
+		key: 'critical',
+		get label() {
+			return t('Seulement les alertes critiques');
+		},
+		kind: 'bool'
+	},
 	{
 		key: 'remind',
-		label: 'Rappel, en heures',
+		get label() {
+			return t('Rappel, en heures');
+		},
 		kind: 'text',
 		placeholder: '6',
-		help: 'Renvoie une alerte qui dure, toutes les N heures (1 à 168) ; vide : jamais.'
+		get help() {
+			return t(
+				'Répète une alerte toujours active toutes les N heures (1 à 168 ; laisser vide pour désactiver).'
+			);
+		}
 	},
 	{
 		key: 'quiet',
-		label: 'Heures calmes',
+		get label() {
+			return t('Heures calmes');
+		},
 		kind: 'text',
 		placeholder: '23-7',
-		help: 'Pendant ces heures (celles du conteneur), seul le critique part ; le reste part à leur fin.'
+		get help() {
+			return t(
+				'Plage horaire silencieuse (heure du conteneur) : seules les alertes critiques sont envoyées immédiatement ; les autres partent à la fin de la plage.'
+			);
+		}
 	}
 ];
 
@@ -37,22 +60,38 @@ export const NOTIFY_FORMS = {
 		fields: [
 			{
 				key: 'url',
-				label: 'Webhook du salon',
+				get label() {
+					return t('Webhook du salon');
+				},
 				kind: 'secret',
 				required: true,
-				help: 'Paramètres du salon › Intégrations › Webhooks › Copier l’URL du webhook.'
+				get help() {
+					return t('Paramètres du salon › Intégrations › Webhooks › Copier l’URL du webhook.');
+				}
 			},
 			{
 				key: 'bot',
-				label: 'Jeton du bot (assistant)',
+				get label() {
+					return t('Jeton du bot (assistant)');
+				},
 				kind: 'secret',
-				help: 'Pour parler à l’assistant dans ce salon. Portail des développeurs de Discord › une application › Bot : Reset Token, et cocher Message Content Intent ; puis OAuth2 › bot (voir les salons, envoyer des messages) l’invite sur ton serveur.'
+				get help() {
+					return t(
+						'Pour parler à l’assistant dans ce salon. Portail des développeurs de Discord › une application › Bot : Reset Token, et cocher Message Content Intent ; puis OAuth2 › bot (voir les salons, envoyer des messages) l’invite sur ton serveur.'
+					);
+				}
 			},
 			{
 				key: 'assistant',
-				label: 'Parler aussi à l’assistant',
+				get label() {
+					return t('Parler aussi à l’assistant');
+				},
 				kind: 'bool',
-				help: 'Avec le jeton du bot : écris dans ce salon, l’assistant IA répond au propriétaire du serveur seulement, en lecture seule, à son niveau. /new recommence.'
+				get help() {
+					return t(
+						'Avec le jeton du bot : écris dans ce salon, l’assistant IA répond uniquement au propriétaire du serveur (lecture seule, selon le niveau configuré dans assistant.level). Envoie /new pour démarrer une nouvelle conversation.'
+					);
+				}
 			}
 		]
 	},
@@ -61,24 +100,38 @@ export const NOTIFY_FORMS = {
 		fields: [
 			{
 				key: 'token',
-				label: 'Jeton du bot',
+				get label() {
+					return t('Jeton du bot');
+				},
 				kind: 'secret',
 				required: true,
-				help: 'Donné par BotFather à la création du bot : 123456:ABC…'
+				get help() {
+					return t('Donné par BotFather à la création du bot : 123456:ABC…');
+				}
 			},
 			{
 				key: 'chat',
-				label: 'Identifiant du chat',
+				get label() {
+					return t('Identifiant du chat');
+				},
 				kind: 'text',
 				required: true,
 				placeholder: '123456789',
-				help: 'Le tien, ou celui d’un groupe où le bot est invité.'
+				get help() {
+					return t('Le tien, ou celui d’un groupe où le bot est invité.');
+				}
 			},
 			{
 				key: 'assistant',
-				label: 'Parler aussi à l’assistant',
+				get label() {
+					return t('Parler aussi à l’assistant');
+				},
 				kind: 'bool',
-				help: 'Écris au bot en privé, depuis ce chat seulement : l’assistant IA répond, en lecture seule, à son niveau. /new recommence.'
+				get help() {
+					return t(
+						'Écris au bot en privé, depuis ce chat uniquement : l’assistant IA répond en lecture seule, selon le niveau configuré dans assistant.level. Envoie /new pour démarrer une nouvelle conversation.'
+					);
+				}
 			}
 		]
 	},
@@ -87,12 +140,23 @@ export const NOTIFY_FORMS = {
 		fields: [
 			{
 				key: 'url',
-				label: 'Adresse du sujet',
+				get label() {
+					return t('Adresse du sujet');
+				},
 				kind: 'url',
 				required: true,
 				placeholder: 'https://ntfy.sh/mon-sujet'
 			},
-			{ key: 'token', label: 'Jeton', kind: 'secret', help: 'Pour un sujet protégé seulement.' }
+			{
+				key: 'token',
+				get label() {
+					return t('Jeton');
+				},
+				kind: 'secret',
+				get help() {
+					return t('Pour un sujet protégé seulement.');
+				}
+			}
 		]
 	},
 	gotify: {
@@ -100,12 +164,21 @@ export const NOTIFY_FORMS = {
 		fields: [
 			{
 				key: 'url',
-				label: 'Adresse de Gotify',
+				get label() {
+					return t('Adresse de Gotify');
+				},
 				kind: 'url',
 				required: true,
 				placeholder: 'https://gotify.example.org'
 			},
-			{ key: 'token', label: 'Jeton d’application', kind: 'secret', required: true }
+			{
+				key: 'token',
+				get label() {
+					return t('Jeton d’application');
+				},
+				kind: 'secret',
+				required: true
+			}
 		]
 	},
 	webhook: {
@@ -113,10 +186,16 @@ export const NOTIFY_FORMS = {
 		fields: [
 			{
 				key: 'url',
-				label: 'Adresse',
+				get label() {
+					return t('Adresse');
+				},
 				kind: 'secret',
 				required: true,
-				help: 'Un POST JSON par envoi (n8n, Home Assistant…). Gardée dans .env : elle porte souvent un secret.'
+				get help() {
+					return t(
+						'Reçoit une requête POST JSON à chaque alerte (n8n, Home Assistant…). Stockée dans .env par sécurité.'
+					);
+				}
 			}
 		]
 	}

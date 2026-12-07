@@ -4,6 +4,10 @@ import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { locale, setLocale, t } from '#lib/i18n/t.js';
 import { MESSAGES } from '#lib/i18n/messages.js';
+import { ownDocKeys } from '#lib/config/key-docs.js';
+import { DOCS_EN } from '#lib/config/key-docs.en.js';
+import { SOURCES } from '#lib/sources/index.js';
+import { SOURCES_EN } from '#lib/sources/sources.en.js';
 import { stuckTorrentsAlert } from '#lib/providers/alerts.js';
 import { uptimeKumaAlert } from '#lib/providers/uptimekuma.js';
 import { notifyRequest } from '#lib/notify/notify.js';
@@ -105,4 +109,19 @@ test("interface : chaque t('…') de src a sa traduction anglaise", () => {
 			if (!(key in MESSAGES.en)) missing.push(`${file} : ${key}`);
 	}
 	assert.deepEqual(missing, []);
+});
+
+test('aide YAML et fiches de sources : chaque clé et chaque source a son anglais', () => {
+	const missingDocs = ownDocKeys().filter((key) => !(key in DOCS_EN));
+	assert.deepEqual(missingDocs, []);
+	/** @type {string[]} */
+	const missingSources = [];
+	for (const source of SOURCES) {
+		const en = SOURCES_EN[source.id];
+		if (!en?.help) missingSources.push(`${source.id} : help`);
+		for (const key of Object.keys(source.docs)) {
+			if (!en?.docs?.[key]) missingSources.push(`${source.id} : docs.${key || '(root)'}`);
+		}
+	}
+	assert.deepEqual(missingSources, []);
 });

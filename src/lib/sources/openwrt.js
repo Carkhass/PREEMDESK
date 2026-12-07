@@ -8,7 +8,7 @@ export default {
 	address: 'http://192.0.2.1',
 	name: 'OpenWrt',
 	group: 'Réseau',
-	help: 'La ligne, son débit, les baux DHCP, le Wi-Fi et le routeur, dans la carte BOX, par ubus (paquets uhttpd-mod-ubus et luci-mod-rpc, ceux de LuCI). Un compte rpcd : root, ou un compte en lecture seule.',
+	help: 'La ligne, son débit, les baux DHCP, le Wi-Fi et le routeur, dans la carte Box, par ubus (paquets uhttpd-mod-ubus et luci-mod-rpc, ceux de LuCI). Un compte rpcd : root, ou un compte en lecture seule.',
 	fields: [
 		{ key: 'url', label: 'Adresse', kind: 'url', required: true },
 		{
@@ -30,7 +30,7 @@ export default {
 		severity: Severity
 	}),
 	docs: {
-		'': "OpenWrt, dans la carte BOX, par ubus (/ubus) : l'interface wan, son débit (compteurs, entre deux relevés), les baux DHCP, le Wi-Fi, le modèle et la durée allumée. Ligne coupée : alerte critique.",
+		'': "OpenWrt, dans la carte Box, par ubus (/ubus) : l'interface wan, son débit (compteurs, entre deux relevés), les baux DHCP, le Wi-Fi, le modèle et la durée allumée. Ligne coupée : alerte critique.",
 		login:
 			"utilisateur!motdepasse d'un compte rpcd : root, ou un compte limité à la lecture (/etc/config/rpcd et ses ACL)."
 	},

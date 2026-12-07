@@ -1818,5 +1818,98 @@ export const UI_EN = {
 	'vent {speed} km/h': 'wind {speed} km/h',
 	'température {low}° à {high}°': 'temperature {low}° to {high}°',
 	'pluie, jusqu’à {pct} %': 'rain, up to {pct}%',
-	'pas de pluie prévue': 'no rain expected'
+	'pas de pluie prévue': 'no rain expected',
+
+	// Validation YAML et aide (config/explain.js, config/key-docs.js)
+	'indentation incorrecte : aligne la clé sur ses voisines':
+		'bad indentation: align the key with its siblings',
+	'tabulation dans l’indentation : indente avec des espaces':
+		'tab used for indentation: indent with spaces',
+	'guillemet, crochet ou accolade non refermé': 'unclosed quote, bracket or brace',
+	'clé en double : chaque clé ne peut apparaître qu’une fois au même niveau':
+		'duplicate key: each key may appear only once at the same level',
+	'deux-points de trop : mets la valeur entre guillemets':
+		'unexpected colon: wrap the value in quotes',
+	'clé sur plusieurs lignes : un deux-points manque peut-être à la ligne précédente':
+		'multiline key: a colon may be missing on the previous line',
+	'caractère inattendu à cet endroit': 'unexpected character here',
+	'valeur qui commence par un caractère réservé : mets-la entre guillemets':
+		'value starts with a reserved character: wrap it in quotes',
+	'échappement invalide entre guillemets doubles : utilise des guillemets simples':
+		'invalid escape sequence in double quotes: use single quotes',
+	'liste ou objet sur plusieurs lignes à l’intérieur de crochets ou d’accolades':
+		'multiline list or object inside brackets or braces',
+	'plusieurs documents dans le fichier : retire les lignes « --- » en trop':
+		'multiple YAML documents in file: remove extra “---” lines',
+	'alias inconnu : l’ancre « & » correspondante manque':
+		'unknown alias: matching “&” anchor is missing',
+	'clé trop longue': 'key too long',
+	'syntaxe YAML invalide ({code})': 'invalid YAML syntax ({code})',
+	rien: 'nothing',
+	'une liste': 'a list',
+	'du texte': 'text',
+	'un nombre': 'a number',
+	'true ou false': 'true or false',
+	'un objet': 'an object',
+	'. Voulais-tu dire « {near} » ?': '. Did you mean “{near}”?',
+	'clé inconnue': 'unknown key',
+	'clé obligatoire manquante': 'missing required key',
+	'choix inconnu : attendu {options}': 'unknown choice: expected {options}',
+	'attendu {expected}': 'expected {expected}',
+	'service inconnu : précise kind, parmi {kinds}': 'unknown service: specify kind from {kinds}',
+	'attendu {expected}, trouvé {found}': 'expected {expected}, got {found}',
+	'hors limites : attendu entre {low} et {high}': 'out of range: expected between {low} and {high}',
+	'trop petit : au moins {n}': 'too small: at least {n}',
+	'trop grand : au plus {n}': 'too large: at most {n}',
+	'attendu un nombre entier': 'expected an integer',
+	'attendu une adresse complète, comme https://hote:port':
+		'expected a full URL, such as https://host:port',
+	'ne peut pas être vide': 'cannot be empty',
+	'trop court : au moins {count}': 'too short: at least {count}',
+	'trop long : au plus {count}': 'too long: at most {count}',
+	'format invalide': 'invalid format',
+	'valeur invalide': 'invalid value',
+	'{n} caractères': { one: '{n} character', other: '{n} characters' },
+	'{n} éléments': { one: '{n} item', other: '{n} items' },
+	liste: 'list',
+	bloc: 'block',
+	choix: 'choice',
+	'au choix': 'one of',
+	'valeur fixe': 'fixed value',
+	'(vide)': '(empty)',
+
+	// Champs de notifications (notify/fields.js)
+	'Nom affiché dans cette liste et dans les tests (par défaut : nom du service).':
+		'Display name in this list and in test messages (defaults to service name).',
+	'Seulement les alertes critiques': 'Critical alerts only',
+	'Rappel, en heures': 'Reminder, in hours',
+	'Répète une alerte toujours active toutes les N heures (1 à 168 ; laisser vide pour désactiver).':
+		'Repeats an ongoing alert every N hours (1 to 168; leave blank to disable).',
+	'Heures calmes': 'Quiet hours',
+	'Plage horaire silencieuse (heure du conteneur) : seules les alertes critiques sont envoyées immédiatement ; les autres partent à la fin de la plage.':
+		'Quiet window (container time): only critical alerts are sent immediately; others are held until the window ends.',
+	'Webhook du salon': 'Channel webhook',
+	'Paramètres du salon › Intégrations › Webhooks › Copier l’URL du webhook.':
+		'Channel Settings › Integrations › Webhooks › Copy Webhook URL.',
+	'Jeton du bot (assistant)': 'Bot token (assistant)',
+	'Pour parler à l’assistant dans ce salon. Portail des développeurs de Discord › une application › Bot : Reset Token, et cocher Message Content Intent ; puis OAuth2 › bot (voir les salons, envoyer des messages) l’invite sur ton serveur.':
+		'To chat with the assistant in this channel. Discord Developer Portal › Application › Bot: Reset Token and enable Message Content Intent; then OAuth2 › bot (View Channels, Send Messages) to invite it to your server.',
+	'Parler aussi à l’assistant': 'Also chat with the assistant',
+	'Avec le jeton du bot : écris dans ce salon, l’assistant IA répond uniquement au propriétaire du serveur (lecture seule, selon le niveau configuré dans assistant.level). Envoie /new pour démarrer une nouvelle conversation.':
+		'With the bot token: write in this channel and the AI assistant replies only to the server owner (read-only, per assistant.level). Send /new to start a fresh conversation.',
+	'Jeton du bot': 'Bot token',
+	'Donné par BotFather à la création du bot : 123456:ABC…':
+		'Provided by BotFather when creating the bot: 123456:ABC…',
+	'Identifiant du chat': 'Chat ID',
+	'Le tien, ou celui d’un groupe où le bot est invité.':
+		'Yours, or a group chat where the bot has been invited.',
+	'Écris au bot en privé, depuis ce chat uniquement : l’assistant IA répond en lecture seule, selon le niveau configuré dans assistant.level. Envoie /new pour démarrer une nouvelle conversation.':
+		'Message the bot privately from this chat only: the AI assistant replies in read-only mode, per assistant.level. Send /new to start a fresh conversation.',
+	'Adresse du sujet': 'Topic URL',
+	Jeton: 'Token',
+	'Pour un sujet protégé seulement.': 'Only for a protected topic.',
+	'Adresse de Gotify': 'Gotify URL',
+	'Jeton d’application': 'Application token',
+	'Reçoit une requête POST JSON à chaque alerte (n8n, Home Assistant…). Stockée dans .env par sécurité.':
+		'Receives a JSON POST request on each alert (n8n, Home Assistant…). Stored in .env for security.'
 };

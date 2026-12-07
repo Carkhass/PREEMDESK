@@ -3,29 +3,34 @@
  * Aucune ne recopie la valeur fautive : après interpolation, elle pourrait contenir un secret.
  * Ce qui vient du schéma (noms de clés, choix possibles, bornes) peut, lui, s'afficher.
  */
+import { t } from '#lib/i18n/t.js';
 
-/** Codes d'erreur de la lib `yaml`, en clair. @type {Record<string, string>} */
+/** Codes d'erreur de la lib `yaml`, en clair. @type {Record<string, () => string>} */
 const YAML_CODES = {
-	BAD_INDENT: 'indentation incorrecte : aligner la clé sur ses voisines',
-	TAB_AS_INDENT: "tabulation dans l'indentation : indenter avec des espaces",
-	MISSING_CHAR: 'guillemet, crochet ou accolade non refermé',
-	DUPLICATE_KEY: "clé en double : chaque clé ne peut apparaître qu'une fois au même niveau",
-	BLOCK_AS_IMPLICIT_KEY: 'deux-points de trop : mettre la valeur entre guillemets',
-	MULTILINE_IMPLICIT_KEY: 'clé sur plusieurs lignes : un deux-points manque peut-être à la ligne précédente',
-	UNEXPECTED_TOKEN: 'caractère inattendu à cet endroit',
-	BAD_SCALAR_START: 'valeur qui commence par un caractère réservé : la mettre entre guillemets',
-	BAD_DQ_ESCAPE: 'échappement invalide entre guillemets doubles : utiliser des guillemets simples',
-	BLOCK_IN_FLOW: "liste ou objet sur plusieurs lignes à l'intérieur de crochets ou d'accolades",
-	MULTIPLE_DOCS: 'plusieurs documents dans le fichier : retirer les lignes « --- » en trop',
-	BAD_ALIAS: "alias inconnu : l'ancre « & » correspondante manque",
-	KEY_OVER_1024_CHARS: 'clé trop longue'
+	BAD_INDENT: () => t('indentation incorrecte : aligne la clé sur ses voisines'),
+	TAB_AS_INDENT: () => t('tabulation dans l’indentation : indente avec des espaces'),
+	MISSING_CHAR: () => t('guillemet, crochet ou accolade non refermé'),
+	DUPLICATE_KEY: () => t('clé en double : chaque clé ne peut apparaître qu’une fois au même niveau'),
+	BLOCK_AS_IMPLICIT_KEY: () => t('deux-points de trop : mets la valeur entre guillemets'),
+	MULTILINE_IMPLICIT_KEY: () =>
+		t('clé sur plusieurs lignes : un deux-points manque peut-être à la ligne précédente'),
+	UNEXPECTED_TOKEN: () => t('caractère inattendu à cet endroit'),
+	BAD_SCALAR_START: () =>
+		t('valeur qui commence par un caractère réservé : mets-la entre guillemets'),
+	BAD_DQ_ESCAPE: () =>
+		t('échappement invalide entre guillemets doubles : utilise des guillemets simples'),
+	BLOCK_IN_FLOW: () =>
+		t('liste ou objet sur plusieurs lignes à l’intérieur de crochets ou d’accolades'),
+	MULTIPLE_DOCS: () => t('plusieurs documents dans le fichier : retire les lignes « --- » en trop'),
+	BAD_ALIAS: () => t('alias inconnu : l’ancre « & » correspondante manque'),
+	KEY_OVER_1024_CHARS: () => t('clé trop longue')
 };
 
 /**
  * @param {{ code: string }} error Erreur de la lib `yaml`.
  */
 export function explainYamlError(error) {
-	return YAML_CODES[error.code] ?? `syntaxe YAML invalide (${error.code})`;
+	return YAML_CODES[error.code]?.() ?? t('syntaxe YAML invalide ({code})', { code: error.code });
 }
 
 /** Retire les enveloppes `optional` et consorts pour atteindre le schéma utile. @param {any} schema */
@@ -89,24 +94,24 @@ export function closest(typed, candidates) {
 
 /** Nature d'une valeur, sans la valeur. @param {unknown} input */
 function kindOf(input) {
-	if (input === undefined || input === null) return 'rien';
-	if (Array.isArray(input)) return 'une liste';
-	if (typeof input === 'string') return 'du texte';
-	if (typeof input === 'number') return 'un nombre';
-	if (typeof input === 'boolean') return 'true ou false';
-	return 'un objet';
+	if (input === undefined || input === null) return t('rien');
+	if (Array.isArray(input)) return t('une liste');
+	if (typeof input === 'string') return t('du texte');
+	if (typeof input === 'number') return t('un nombre');
+	if (typeof input === 'boolean') return t('true ou false');
+	return t('un objet');
 }
 
-/** @type {Record<string, string>} */
+/** @type {Record<string, () => string>} */
 const TYPES = {
-	string: 'du texte',
-	number: 'un nombre',
-	boolean: 'true ou false',
-	array: 'une liste',
-	object: 'un objet',
-	strict_object: 'un objet',
-	loose_object: 'un objet',
-	record: 'un objet'
+	string: () => t('du texte'),
+	number: () => t('un nombre'),
+	boolean: () => t('true ou false'),
+	array: () => t('une liste'),
+	object: () => t('un objet'),
+	strict_object: () => t('un objet'),
+	loose_object: () => t('un objet'),
+	record: () => t('un objet')
 };
 
 /**
@@ -116,7 +121,7 @@ const TYPES = {
  */
 function suggestion(typed, candidates) {
 	const near = closest(typed, candidates);
-	return near ? `. Vouliez-vous dire « ${near} » ?` : '';
+	return near ? t('. Voulais-tu dire « {near} » ?', { near }) : '';
 }
 
 /**
@@ -133,29 +138,36 @@ export function explainIssue(issue, root, path) {
 
 	if (type === 'strict_object' && issue.expected === 'never') {
 		const parent = schemaAt(root, path.slice(0, -1));
-		return `clé inconnue${suggestion(key, Object.keys(parent?.entries ?? {}))}`;
+		return `${t('clé inconnue')}${suggestion(key, Object.keys(parent?.entries ?? {}))}`;
 	}
-	if (/object$/.test(type) && input === undefined) return 'clé obligatoire manquante';
+	if (/object$/.test(type) && input === undefined) return t('clé obligatoire manquante');
 	if (type === 'picklist') {
 		const options = schemaAt(root, path)?.options ?? [];
 		const near = typeof input === 'string' ? suggestion(input, options) : '';
-		return `choix inconnu : attendu ${options.join(', ')}${near}`;
+		return `${t('choix inconnu : attendu {options}', { options: options.join(', ') })}${near}`;
 	}
-	if (type === 'literal') return `attendu ${issue.expected}`;
+	if (type === 'literal') return t('attendu {expected}', { expected: issue.expected });
 	// Une source sous un nom libre : son `kind` manque ou ne désigne aucun service connu.
 	if (type === 'variant') {
 		const kinds = (schemaAt(root, path.slice(0, -1))?.options ?? [])
 			.map((/** @type {any} */ option) => option.entries?.kind?.literal)
 			.filter(Boolean);
-		return `service inconnu : préciser kind, parmi ${kinds.join(', ')}`;
+		return t('service inconnu : précise kind, parmi {kinds}', { kinds: kinds.join(', ') });
 	}
 	if (custom) return issue.message;
-	if (type in TYPES) return `attendu ${TYPES[type]}, trouvé ${kindOf(input)}`;
+	if (type in TYPES)
+		return t('attendu {expected}, trouvé {found}', {
+			expected: TYPES[type](),
+			found: kindOf(input)
+		});
 
-	const unit =
-		typeof input === 'string' ? 'caractère' : Array.isArray(input) ? 'élément' : '';
 	/** @param {number} n */
-	const counted = (n) => `${n} ${unit}${n > 1 ? 's' : ''}`;
+	const counted = (n) =>
+		typeof input === 'string'
+			? t({ one: '{n} caractère', other: '{n} caractères' }, { n })
+			: Array.isArray(input)
+				? t({ one: '{n} élément', other: '{n} éléments' }, { n })
+				: String(n);
 	// Deux bornes dans le schéma : on les donne ensemble.
 	const bounds = (schemaAt(root, path)?.pipe ?? []).filter(
 		(/** @type {any} */ step) => step.type === 'min_value' || step.type === 'max_value'
@@ -164,26 +176,26 @@ export function explainIssue(issue, root, path) {
 		/** @type {number[]} */
 		const limits = bounds.map((/** @type {any} */ step) => step.requirement);
 		const [low, high] = limits.sort((a, b) => a - b);
-		return `hors limites : attendu entre ${low} et ${high}`;
+		return t('hors limites : attendu entre {low} et {high}', { low, high });
 	}
 	switch (type) {
 		case 'min_value':
-			return `trop petit : au moins ${requirement}`;
+			return t('trop petit : au moins {n}', { n: requirement });
 		case 'max_value':
-			return `trop grand : au plus ${requirement}`;
+			return t('trop grand : au plus {n}', { n: requirement });
 		case 'integer':
-			return 'attendu un nombre entier';
+			return t('attendu un nombre entier');
 		case 'url':
-			return 'attendu une adresse complète, comme https://hote:port';
+			return t('attendu une adresse complète, comme https://hote:port');
 		case 'non_empty':
-			return 'ne peut pas être vide';
+			return t('ne peut pas être vide');
 		case 'min_length':
-			return `trop court : au moins ${counted(requirement)}`;
+			return t('trop court : au moins {count}', { count: counted(requirement) });
 		case 'max_length':
-			return `trop long : au plus ${counted(requirement)}`;
+			return t('trop long : au plus {count}', { count: counted(requirement) });
 		case 'regex':
-			return 'format invalide';
+			return t('format invalide');
 		default:
-			return 'valeur invalide';
+			return t('valeur invalide');
 	}
 }

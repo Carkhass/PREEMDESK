@@ -27,7 +27,7 @@ export default {
 	],
 	schema: KeyedService,
 	docs: {
-		'': 'Freebox : la carte BOX lit la ligne (/connection), les appareils du réseau local, le Wi-Fi et la box, toutes les 10 s. key : le jeton d’une app appairée sur la box (APPAIRER, dans les réglages) ; lire ne demande aucun droit, retire-les tous à l’app dans Freebox OS. Ligne coupée : alerte critique. Débit mesuré pour la carte FLUX : router.down et router.up.'
+		'': 'Freebox : la carte Box lit la ligne (/connection), les appareils du réseau local, le Wi-Fi et la box, toutes les 10 s. key : le jeton d’une app appairée sur la box (APPAIRER, dans les réglages) ; lire ne demande aucun droit, retire-les tous à l’app dans Freebox OS. Ligne coupée : alerte critique. Débit mesuré pour la carte FLUX : router.down et router.up.'
 	},
 	// La box ne se prouve qu'en ouvrant une session : son test est dans freebox.server.js.
 	severity: 'warning',

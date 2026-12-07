@@ -863,7 +863,7 @@ test('alertes : chaque règle se déclenche, et rien sans source', () => {
 			'Plex ne répond plus',
 			'3 téléchargements bloqués depuis plus de 30 j',
 			'Stockage nas à 95 %',
-			'Nœud : alerte sur cpu temp',
+			'Nœud : alerte cpu temp',
 			'AdGuard en défaut'
 		]
 	);

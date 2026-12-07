@@ -6,7 +6,7 @@ export default {
 	address: 'http://192.0.2.10:5380',
 	name: 'Technitium DNS',
 	group: 'Réseau',
-	help: "Requêtes DNS et blocages des dernières 24 h, additionnés à ceux d'AdGuard et de Pi-hole dans la carte réseau. Un jeton d'API : menu de l'utilisateur › Create API Token.",
+	help: "Requêtes DNS et blocages des dernières 24 h, additionnés à ceux d'AdGuard et de Pi-hole dans la carte Réseau. Un jeton d'API : menu de l'utilisateur › Create API Token.",
 	fields: [
 		{ key: 'url', label: 'Adresse', kind: 'url', required: true },
 		{ key: 'key', label: "Jeton d'API", kind: 'secret', required: true, env: 'TECHNITIUM_TOKEN' },

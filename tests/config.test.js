@@ -685,7 +685,7 @@ test('une erreur de config se lit sans connaître valibot, et ne recopie jamais 
 	assert.deepEqual(parseConfigText(base, env).errors, []);
 	const typo = first(base.replace('cardOpacity: 85', 'cardOpaciti: 85'));
 	assert.equal(typo.line, 5);
-	assert.equal(typo.message, 'clé inconnue. Vouliez-vous dire « cardOpacity » ?');
+	assert.equal(typo.message, 'clé inconnue. Voulais-tu dire « cardOpacity » ?');
 	assert.equal(
 		first(base.replace('cardOpacity: 85', 'cardOpacity: 300')).message,
 		'hors limites : attendu entre 30 et 100'
@@ -696,7 +696,7 @@ test('une erreur de config se lit sans connaître valibot, et ne recopie jamais 
 	);
 	assert.match(
 		first(base.replace('cardOpacity: 85', 'background: retr')).message,
-		/^choix inconnu : attendu oled, .*custom\. Vouliez-vous dire « retro » \?$/
+		/^choix inconnu : attendu oled, .*custom\. Voulais-tu dire « retro » \?$/
 	);
 	assert.equal(first('title: T\n').message, 'clé obligatoire manquante');
 	// « hote:8006 » passe pour une adresse aux yeux de valibot ; pas aux nôtres.

@@ -5,7 +5,7 @@ export default {
 	id: 'pihole',
 	name: 'Pi-hole',
 	group: 'Réseau',
-	help: "Requêtes DNS et blocages, additionnés à ceux d'AdGuard dans la carte réseau. Pi-hole 6 : un mot de passe d'application, dans Réglages › API.",
+	help: "Requêtes DNS et blocages, additionnés à ceux d'AdGuard dans la carte Réseau. Pi-hole 6 : un mot de passe d'application, dans Réglages › API.",
 	fields: [
 		{ key: 'url', label: 'Adresse', kind: 'url', required: true },
 		{

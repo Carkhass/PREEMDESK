@@ -7,7 +7,7 @@ export default {
 	address: 'https://192.0.2.1',
 	name: 'UniFi',
 	group: 'Réseau',
-	help: "La ligne, son débit, les appareils connectés et le Wi-Fi, dans la carte BOX. Une console UniFi OS (UDM, UCG, Cloud Key) et une clé d'API locale (Paramètres › Plan de contrôle › Intégrations).",
+	help: "La ligne, son débit, les appareils connectés et le Wi-Fi, dans la carte Box. Une console UniFi OS (UDM, UCG, Cloud Key) et une clé d'API locale (Paramètres › Plan de contrôle › Intégrations).",
 	fields: [
 		{ key: 'url', label: 'Adresse de la console', kind: 'url', required: true },
 		{ key: 'key', label: "Clé d'API", kind: 'secret', required: true, env: 'UNIFI_KEY' },
@@ -29,7 +29,7 @@ export default {
 		severity: Severity
 	}),
 	docs: {
-		'': "UniFi, sur une console UniFi OS, dans la carte BOX : la ligne, son débit, les appareils connectés (Wi-Fi compris), la passerelle. Ligne coupée : alerte critique. Une clé d'API locale (Paramètres › Plan de contrôle › Intégrations).",
+		'': "UniFi, sur une console UniFi OS, dans la carte Box : la ligne, son débit, les appareils connectés (Wi-Fi compris), la passerelle. Ligne coupée : alerte critique. Une clé d'API locale (Paramètres › Plan de contrôle › Intégrations).",
 		site: "L'identifiant court du site UniFi, celui de l'adresse de son interface. Absent : default."
 	},
 	severity: 'critical',

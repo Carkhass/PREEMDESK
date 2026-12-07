@@ -8,7 +8,7 @@ export default {
 	address: 'http://192.0.2.10:8090',
 	name: 'Beszel',
 	group: 'Infrastructure',
-	help: "Une machine que surveille Beszel, dans la carte Hyperviseur : CPU, mémoire, disque, température, réseau, charge. Une source par machine, par son nom dans Beszel. Un compte du hub, même sans droits d'administration.",
+	help: 'Une machine que surveille Beszel, dans la carte Hyperviseur : CPU, mémoire, disque, température, réseau, charge. Une source par machine, par son nom dans Beszel. Un compte du hub suffit (même sans droits d’administration).',
 	fields: [
 		{ key: 'url', label: 'Adresse du hub', kind: 'url', required: true },
 		{
