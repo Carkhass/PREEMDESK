@@ -1,5 +1,6 @@
 <script>
 	import { getContext } from 'svelte';
+	import { t } from '#lib/i18n/t.js';
 	import { BARE_PANEL, CARD_SOURCE } from './panel-context.js';
 	import SourceMenu from './SourceMenu.svelte';
 	import { rhythmLabel } from '#lib/widgets/refresh.js';
@@ -63,7 +64,10 @@
 		if (!rhythm) return '';
 		const at = rhythm.updatedAt();
 		const age = at && peekedAt ? Math.max(0, (peekedAt - at) / 1000) : null;
-		return `↻ toutes les ${rhythmLabel(rhythm.seconds)}${age === null ? '' : ` · relevé il y a ${rhythmLabel(Math.round(age))}`}`;
+		const base = t('↻ toutes les {every}', { every: rhythmLabel(rhythm.seconds) });
+		return age === null
+			? base
+			: `${base} · ${t('relevé il y a {age}', { age: rhythmLabel(Math.round(age)) })}`;
 	});
 	/** Ce qu'ouvre le titre : le service de la carte, même hors ligne, quand on veut aller voir. */
 	const link = $derived(sourcing?.link ?? null);
@@ -130,8 +134,13 @@
 								href={link.href}
 								target="_blank"
 								rel="noopener noreferrer"
-								title={rhythmText ? `Ouvrir ${link.name}\n${rhythmText}` : `Ouvrir ${link.name}`}
-								aria-label="{tag ?? label}, ouvrir {link.name} dans un nouvel onglet"
+								title={rhythmText
+									? `${t('Ouvrir {name}', { name: link.name })}\n${rhythmText}`
+									: t('Ouvrir {name}', { name: link.name })}
+								aria-label={t('{tag}, ouvrir {name} dans un nouvel onglet', {
+									tag: tag ?? label ?? '',
+									name: link.name
+								})}
 								>{tag ?? label}</a
 							>{:else}{tag ?? label}{/if}{#if source}
 							{' // '}{#if (picker || ownMenu) && ready}<button
@@ -139,7 +148,7 @@
 									type="button"
 									class="source-trigger"
 									popovertarget="{menuId}-source"
-									aria-label={sourceLabel ?? `Source : ${source}. Changer de source`}
+									aria-label={sourceLabel ?? t('Source : {source}. Changer de source', { source })}
 									>{source.toUpperCase()}<span class="caret" aria-hidden="true">▾</span></button
 								>{:else}{source.toUpperCase()}{/if}{/if}
 					</h2>
@@ -167,12 +176,12 @@
 	{#if ready}
 		<div class="panel-body">{@render children()}</div>
 	{:else if status === 'loading'}
-		<p class="cw-label m-0 py-2">Synchronisation…</p>
+		<p class="cw-label m-0 py-2">{t('Synchronisation…')}</p>
 	{:else}
 		<div class="flex items-center gap-2 py-2">
 			<span class="cw-dot" style="--dot:var(--color-red)"></span>
 			<p class="m-0 font-mono text-data text-bright">
-				HORS LIGNE <span class="text-label">· source indisponible</span>
+				{t('HORS LIGNE')} <span class="text-label">· {t('source indisponible')}</span>
 			</p>
 		</div>
 	{/if}

@@ -1,5 +1,6 @@
 <script>
 	import { getContext } from 'svelte';
+	import { t } from '#lib/i18n/t.js';
 	import { placeMenu } from '#lib/ui/place-menu.js';
 	import { rhythmLabel } from '#lib/widgets/refresh.js';
 	import { CARD_SOURCE } from './panel-context.js';
@@ -62,8 +63,8 @@
 	type="button"
 	class="gear cw-card-action"
 	popovertarget="{menuId}-gear"
-	title="Options de la carte"
-	aria-label="Options de la carte"
+	title={t('Options de la carte')}
+	aria-label={t('Options de la carte')}
 >
 	<svg viewBox="0 0 24 24" aria-hidden="true">
 		<circle cx="12" cy="12" r="3" />
@@ -78,17 +79,17 @@
 	popover
 	role="dialog"
 	class="cw-panel cw-menu cw-settings gear-panel"
-	aria-label="Options de la carte"
+	aria-label={t('Options de la carte')}
 	onbeforetoggle={place}
 	ontoggle={place}
 >
 	<div class="panel-head flex items-center justify-between gap-3">
-		<h2 class="cw-tag">OPTIONS</h2>
+		<h2 class="cw-tag">{t('OPTIONS')}</h2>
 		<button
 			type="button"
 			class="close font-mono text-data"
 			popovertarget="{menuId}-gear"
-			popovertargetaction="hide">FERMER</button
+			popovertargetaction="hide">{t('FERMER')}</button
 		>
 	</div>
 	<div class="gear-body">
@@ -98,14 +99,14 @@
 				{@render children?.()}
 				{#if rhythm}
 					<label class="field wide row pace">
-						<span>Rythme</span>
+						<span>{t('Rythme')}</span>
 						<select
 							class="font-mono"
 							value={rhythm.own ?? ''}
 							disabled={!rhythm.set || busy}
 							onchange={(e) => pace(e.currentTarget.value)}
 						>
-							<option value="">par défaut · {rhythmLabel(rhythm.fallback)}</option>
+							<option value="">{t('par défaut · {every}', { every: rhythmLabel(rhythm.fallback) })}</option>
 							{#each rhythm.steps as step (step)}
 								<option value={step}>{rhythmLabel(step)}</option>
 							{/each}
@@ -114,7 +115,7 @@
 				{/if}
 				{#if fields.length}
 					<fieldset class="field wide shown" disabled={busy}>
-						<legend>Afficher</legend>
+						<legend>{t('Afficher')}</legend>
 						{#each fields as [key, label] (key)}
 							<label class="toggle wide">
 								<input
@@ -133,14 +134,14 @@
 						class="cw-card-action talk"
 						popovertarget="{menuId}-gear"
 						popovertargetaction="hide"
-						title="Ouvre l'assistant sur ce que montre la carte"
-						onclick={talk}>ENVOYER À L'IA</button
+						title={t('Ouvre l’assistant sur les données de cette carte')}
+						onclick={talk}>{t('ENVOYER À L’IA')}</button
 					>
 				{/if}
 			</div>
 		</div>
 		<p class="foot m-0 font-mono text-micro leading-snug text-label" role="status">
-			{problem || failure || 'Pour cette carte seule, écrit tout de suite dans le YAML.'}
+			{problem || failure || t('Enregistré immédiatement dans le YAML pour cette carte.')}
 		</p>
 	</div>
 </div>

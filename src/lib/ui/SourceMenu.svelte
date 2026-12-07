@@ -1,4 +1,5 @@
 <script>
+	import { t } from '#lib/i18n/t.js';
 	import { placeMenu } from '#lib/ui/place-menu.js';
 	/**
 	 * La liste des sources qu'une carte peut lire, ouverte depuis le nom de sa source dans l'étiquette.
@@ -32,11 +33,11 @@
 	popover
 	class="menu cw-menu"
 	role="group"
-	aria-label="Source de la carte"
+	aria-label={t('Source de la carte')}
 	onbeforetoggle={place}
 	ontoggle={place}
 >
-	<p class="head cw-label">Source</p>
+	<p class="head cw-label">{t('Source')}</p>
 	{#each picker.choices as choice (choice.name)}
 		<button
 			type="button"

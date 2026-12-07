@@ -1,4 +1,5 @@
 <script>
+	import { t } from '#lib/i18n/t.js';
 	import { placeMenu } from '#lib/ui/place-menu.js';
 	import { TAB_LABELS, TAB_TYPES } from '#lib/widgets/types.js';
 
@@ -46,7 +47,7 @@
 	popover
 	class="chooser cw-menu font-mono"
 	role="dialog"
-	aria-label="Onglets de la carte"
+	aria-label={t('Onglets de la carte')}
 	onbeforetoggle={place}
 	ontoggle={ontogglemenu}
 >
@@ -70,14 +71,14 @@
 						type="button"
 						class="arrow cw-chain-item"
 						disabled={position === 0}
-						aria-label="Avancer {TAB_LABELS[type]}"
+						aria-label={t('Déplacer {name} avant', { name: TAB_LABELS[type] })}
 						onclick={() => onmove(type, -1)}>←</button
 					>
 					<button
 						type="button"
 						class="arrow cw-chain-item"
 						disabled={position === tabs.length - 1}
-						aria-label="Reculer {TAB_LABELS[type]}"
+						aria-label={t('Déplacer {name} après', { name: TAB_LABELS[type] })}
 						onclick={() => onmove(type, 1)}>→</button
 					>
 				</div>

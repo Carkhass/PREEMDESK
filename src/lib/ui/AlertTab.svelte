@@ -3,6 +3,7 @@
 	import { playFlatline, playRecovery } from '#lib/fx/alert-sound.js';
 	import { ecg } from '#lib/fx/ecg.js';
 	import { elapsedLabel } from '#lib/freshness.js';
+	import { t } from '#lib/i18n/t.js';
 
 	const ZOOM_SETTLE_MS = 400;
 	const TAB_LEAVES_MS = 2600;
@@ -223,9 +224,9 @@
 				}}
 			>
 				{#if phase === 'back'}
-					RÉTABLI
+					{t('RÉTABLI')}
 				{:else}
-					ALERTE <span class="count">{incidents.length}</span>
+					{t('ALERTE')} <span class="count">{incidents.length}</span>
 				{/if}
 			</button>
 		</div>
@@ -233,42 +234,50 @@
 		<!-- Annonce pour les lecteurs d'écran, indépendante de l'animation. -->
 		<p class="sr-only" role="alert">
 			{#if phase === 'back'}
-				Incidents critiques résolus.
+				{t('Incidents critiques résolus.')}
 			{:else if unseen.length}
-				{unseen.length} incident{unseen.length > 1 ? 's' : ''} critique{unseen.length > 1
-					? 's'
-					: ''} : {unseen[0].title}.
+				{t(
+					{
+						one: '{n} incident critique : {title}.',
+						other: '{n} incidents critiques : {title}.'
+					},
+					{ n: unseen.length, title: unseen[0].title }
+				)}
 			{/if}
 		</p>
 
 		{#if open && phase !== 'back' && !tabless}
-			<div class="card" id="alert-card" role="group" aria-label="Incidents critiques">
+			<div class="card" id="alert-card" role="group" aria-label={t('Incidents critiques')}>
 				<div class="card-head">
 					<h2>
-						{incidents.length} INCIDENT{incidents.length > 1 ? 'S' : ''} CRITIQUE{incidents.length >
-						1
-							? 'S'
-							: ''}
+						{t(
+							{ one: '{n} INCIDENT CRITIQUE', other: '{n} INCIDENTS CRITIQUES' },
+							{ n: incidents.length }
+						)}
 					</h2>
 					{#if toSee.length > 1}
 						<button
 							class="action"
 							type="button"
-							onclick={() => onsee(toSee.map((incident) => incident.id))}>TOUT VU</button
+							onclick={() => onsee(toSee.map((incident) => incident.id))}>{t('TOUT VU')}</button
 						>
 					{/if}
 				</div>
 				{#each incidents as incident (incident.id)}
 					<div class="incident" class:is-seen={incident.seen}>
 						<strong>{incident.title}</strong>
-						<p>{incident.meta} · depuis {elapsedLabel(now - incident.since)}</p>
+						<p>
+							{incident.meta} · {t('depuis {elapsed}', {
+								elapsed: elapsedLabel(now - incident.since)
+							})}
+						</p>
 						<div class="actions">
 							{#if incident.href}
 								<a
 									class="action primary"
 									href={incident.href}
 									target="_blank"
-									rel="noopener noreferrer">OUVRIR</a
+									rel="noopener noreferrer">{t('OUVRIR')}</a
 								>
 							{/if}
 							{#if !incident.fixed}
@@ -276,7 +285,8 @@
 									class="action"
 									type="button"
 									disabled={incident.seen}
-									onclick={() => onsee([incident.id])}>{incident.seen ? 'VU ✓' : 'VU'}</button
+									onclick={() => onsee([incident.id])}
+									>{incident.seen ? `${t('VU')} ✓` : t('VU')}</button
 								>
 							{/if}
 						</div>

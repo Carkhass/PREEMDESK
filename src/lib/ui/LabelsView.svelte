@@ -1,5 +1,6 @@
 <script>
 	import { askAboutAlert, assistantPanel } from '#lib/assistant/panel.svelte.js';
+	import { t } from '#lib/i18n/t.js';
 	import BlackBox from '#lib/widgets/alerts/BlackBox.svelte';
 	import { watchBoxes } from '#lib/widgets/alerts/boxes.svelte.js';
 	import { slide } from 'svelte/transition';
@@ -140,7 +141,7 @@
 							...label,
 							summary: /** @type {import('#lib/widgets/summary.js').Summary} */ ({
 								level: 'down',
-								text: "Test de l'alerte",
+								text: t('Test d’alerte'),
 								short: 'TEST'
 							})
 						}
@@ -201,9 +202,9 @@
 			root: {
 				name: TEST_ROOT,
 				kind: 'container',
-				reason: 'incident fictif, lancé depuis les réglages'
+				reason: t('incident fictif, lancé depuis les réglages')
 			},
-			path: realIncidents[0]?.path ?? [{ name: 'hôte', kind: 'host' }],
+			path: realIncidents[0]?.path ?? [{ name: t('hôte'), kind: 'host' }],
 			touched: tiles.map((/** @type {any} */ tile) => ({
 				name: tile.name,
 				kind: /** @type {const} */ ('service'),
@@ -255,7 +256,12 @@
 	const boxes = watchBoxes(() => drawerCount > 0);
 	let boxOpen = $state('');
 	const drawerOpen = $derived(drawerCount > 0 && reducedFor !== incidentsKey);
-	const KINDS = { host: 'HÔTE', guest: 'INVITÉ', container: 'CONTENEUR', service: 'SERVICE' };
+	const KINDS = {
+		host: t('HÔTE'),
+		guest: t('INVITÉ'),
+		container: t('CONTENEUR'),
+		service: t('SERVICE')
+	};
 	const compact = (/** @type {string} */ text) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
 	/**
 	 * Les cartes d'un maillon touché : celles de la source qui porte son nom (qBittorrent → Téléchargements).
@@ -347,7 +353,11 @@
 	const watchTitle = $derived.by(() => {
 		const lives = watchItems.some((label) => levelOf(label) === 'live');
 		const alarms = watchItems.some(alarm) || incidents.length > 0;
-		return alarms && lives ? 'À SURVEILLER · EN COURS' : lives ? 'EN COURS' : 'À SURVEILLER';
+		return alarms && lives
+			? t('À SURVEILLER · EN COURS')
+			: lives
+				? t('EN COURS')
+				: t('À SURVEILLER');
 	});
 	/**
 	 * Où se trouve une sonde, écrit dans son bandeau : sa machine en tête (À SURVEILLER), sa source quand le socle est une
@@ -391,10 +401,10 @@
 	function tallyOf(items) {
 		/** @type {[string, string, string][]} */
 		const kinds = [
-			['ok', '●', 'au vert'],
-			['live', '▶', 'en cours'],
-			['warn', '▲', 'en alerte'],
-			['down', '✕', 'en panne']
+			['ok', '●', t('OK')],
+			['live', '▶', t('en cours')],
+			['warn', '▲', t('en avertissement')],
+			['down', '✕', t('en panne')]
 		];
 		return kinds
 			.map(([level, glyph, word]) => ({
@@ -438,7 +448,7 @@
 		const lines = [
 			{
 				level: 'down',
-				label: 'Alerte critique',
+				label: t('Alerte critique'),
 				names: [
 					...new Set([
 						...incidents.map((incident) =>
@@ -446,7 +456,11 @@
 								incident.root.name,
 								[
 									incident.root.reason,
-									cardsHit(incident).length && `${cardsHit(incident).length} cartes touchées`
+									cardsHit(incident).length &&
+										t(
+											{ one: '{n} carte touchée', other: '{n} cartes touchées' },
+											{ n: cardsHit(incident).length }
+										)
 								]
 									.filter(Boolean)
 									.join(' · ')
@@ -457,17 +471,27 @@
 					])
 				]
 			},
-			{ level: 'warn', label: 'Alerte faible priorité', names: namesOf('warn') }
+			{ level: 'warn', label: t('Avertissement'), names: namesOf('warn') }
 		]
 			.filter((line) => line.names.length)
 			.map((line) => ({ ...line, text: list(line.names) }));
 		return lines.length
 			? lines
-			: [{ level: 'ok', label: '', names: [], text: `${probes.length} sondes, rien à signaler` }];
+			: [
+					{
+						level: 'ok',
+						label: '',
+						names: [],
+						text: t(
+							{ one: '{n} sonde, rien à signaler', other: '{n} sondes, rien à signaler' },
+							{ n: probes.length }
+						)
+					}
+				];
 	});
 	const worst = $derived(zenLines[0].level);
 	const stateWord = $derived(
-		worst === 'down' ? 'DÉGRADÉ' : worst === 'warn' ? 'FONCTIONNEL' : 'NOMINAL'
+		worst === 'down' ? t('DÉGRADÉ') : worst === 'warn' ? t('FONCTIONNEL') : t('NOMINAL')
 	);
 
 	/* ---------- Le biomoniteur : la ligne d'état, son pouls, et le tiroir d'incident qui s'y ouvre ---------- */
@@ -553,7 +577,7 @@
 	const tabs = $derived([
 		{
 			id: 'home',
-			label: servicesLabel ? 'SERVICES' : 'ACCUEIL',
+			label: servicesLabel ? 'SERVICES' : t('ACCUEIL'),
 			badge: servicesLabel?.summary.short
 				? { level: servicesLabel.summary.level, text: servicesLabel.summary.short }
 				: null
@@ -564,7 +588,7 @@
 			badge: alarm(label)
 				? { level: label.summary.level, text: valueOf(label).toLowerCase() }
 				: label.slot.type === 'topology' && incidents.length
-					? { level: 'down', text: `${incidents.length} en panne` }
+					? { level: 'down', text: t('alert.down.short', { n: incidents.length }) }
 					: null
 		}))
 	]);
@@ -793,11 +817,11 @@
 	});
 	/** @type {Record<string, string>} */
 	const WORDS = {
-		ok: 'EN ORDRE',
-		live: 'EN COURS',
-		warn: 'ALERTE',
-		down: 'EN PANNE',
-		loading: 'RELEVÉ EN COURS'
+		ok: t('EN ORDRE'),
+		live: t('EN COURS'),
+		warn: t('AVERTISSEMENT'),
+		down: t('EN PANNE'),
+		loading: t('RELEVÉ EN COURS')
 	};
 
 	/* ---------- L'onglet CARTES : une grille qui le remplit, sans trou ni défilement ---------- */
@@ -871,8 +895,8 @@
 		<button
 			type="button"
 			class="incident-action font-mono"
-			title="Ce que Preemdesk a figé à la naissance de la panne"
-			onclick={() => (boxOpen = boxes.latest[id])}>BOÎTE NOIRE</button
+			title={t('Capture enregistrée par Preemdesk à l’apparition de la panne')}
+			onclick={() => (boxOpen = boxes.latest[id])}>{t('BOÎTE NOIRE')}</button
 		>
 	{/if}
 {/snippet}
@@ -882,8 +906,8 @@
 		<button
 			type="button"
 			class="incident-action font-mono"
-			title="Ouvre l'assistant sur cette panne"
-			onclick={() => askAboutAlert(alert, boxes.latest[alert.id])}>ENVOYER À L'IA</button
+			title={t('Ouvre l’assistant sur cette panne')}
+			onclick={() => askAboutAlert(alert, boxes.latest[alert.id])}>{t('ENVOYER À L’IA')}</button
 		>
 	{/if}
 {/snippet}
@@ -894,7 +918,7 @@
 			type="button"
 			class="incident-action font-mono"
 			disabled={alert.seen}
-			onclick={() => onsee([alert.id])}>{alert.seen ? 'VU ✓' : 'VU'}</button
+			onclick={() => onsee([alert.id])}>{alert.seen ? `${t('VU')} ✓` : t('VU')}</button
 		>
 	{/if}
 {/snippet}
@@ -909,12 +933,12 @@
 				<button
 					type="button"
 					aria-pressed={pinned.includes(slot.key)}
-					title="Garder ouverte au chargement"
+					title={t('Garder ouverte au chargement')}
 					onclick={() => pin(slot.key)}
-					>{pinned.includes(slot.key) ? '◆ GARDÉE' : '◇ GARDER'}</button
+					>{pinned.includes(slot.key) ? `◆ ${t('GARDÉE')}` : `◇ ${t('GARDER')}`}</button
 				>
 			{/if}
-			<button type="button" onclick={() => close(slot.key)} aria-label="Fermer {title}">✕</button>
+			<button type="button" onclick={() => close(slot.key)} aria-label={t('Fermer {title}', { title })}>✕</button>
 		</div>
 		<div class="scene-card" data-scene={slot.key}>{@render card(slot)}</div>
 	</div>
@@ -925,7 +949,7 @@
 	<fieldset class="picks">
 		<legend class="font-mono">{name}</legend>
 		{#if list === dockChoices}<p class="pick-note font-mono">
-				Décochée : en alerte seulement.
+				{t('Décochée : affichée en alerte uniquement.')}
 			</p>{/if}
 		<div class="pick-list" class:many={list.length > 10}>
 			{#each list as label (label.slot.key)}
@@ -949,7 +973,9 @@
 			<span class="tag font-mono">INCIDENT</span>
 			<h2>{alert.title}</h2>
 			<span class="why font-mono">
-				{[alert.meta, `depuis ${elapsedLabel(now - alert.since)}`].filter(Boolean).join(' · ')}
+				{[alert.meta, t('depuis {elapsed}', { elapsed: elapsedLabel(now - alert.since) })]
+					.filter(Boolean)
+					.join(' · ')}
 			</span>
 			<div class="incident-actions">
 				{@render seeButton(alert)}
@@ -965,7 +991,7 @@
 						class="incident-action font-mono"
 						href={alert.href}
 						target="_blank"
-						rel="noopener noreferrer">OUVRIR ↗</a
+						rel="noopener noreferrer">{t('OUVRIR')} ↗</a
 					>
 				{/if}
 			</div>
@@ -1077,19 +1103,26 @@
 		<button
 			type="button"
 			class="inc-h"
-			aria-label="Incident : {incident.root.name}{touched
-				? `, ${touched} touché${touched > 1 ? 's' : ''}`
-				: ''}. Ouvrir le tiroir"
+			aria-label={touched
+				? t('Incident : {name}, {count}. Ouvrir le tiroir', {
+						name: incident.root.name,
+						count: t({ one: '{n} touché', other: '{n} touchés' }, { n: touched })
+					})
+				: t('Incident : {name}. Ouvrir le tiroir', { name: incident.root.name })}
 			onclick={() => (reducedFor = '')}
 		>
 			{@render led('down')}
 			<span class="bn"
 				><span class="nm">{incident.root.name}</span><span class="where font-mono"
-					>INCIDENT{since ? ` · DEPUIS ${elapsedLabel(now - since).toUpperCase()}` : ''}</span
+					>INCIDENT{since
+						? ` · ${t('depuis {elapsed}', { elapsed: elapsedLabel(now - since) }).toUpperCase()}`
+						: ''}</span
 				></span
 			>
 			<span></span>
-			<span class="v font-mono">{touched ? `${touched} touché${touched > 1 ? 's' : ''}` : ''}</span>
+			<span class="v font-mono"
+				>{touched ? t({ one: '{n} touché', other: '{n} touchés' }, { n: touched }) : ''}</span
+			>
 			{#if incident.root.reason}<span class="why font-mono">{incident.root.reason}</span>{/if}
 		</button>
 		{#if items.length}
@@ -1133,11 +1166,11 @@
 {/snippet}
 
 <div class="labels" class:animated bind:this={view}>
-	<aside class="dock" bind:this={dock} aria-label="Sondes" data-fit="">
+	<aside class="dock" bind:this={dock} aria-label={t('Sondes')} data-fit="">
 		<div class="dock-tools" bind:this={toolsBox}>
-			<span class="font-mono text-micro text-label" id="{uid}-group">SOCLES</span>
+			<span class="font-mono text-micro text-label" id="{uid}-group">{t('SOCLES')}</span>
 			<div class="seg" role="group" aria-labelledby="{uid}-group">
-				{#each [['host', 'HÔTE'], ['category', 'RUBRIQUE']] as [id, text] (id)}
+				{#each [['host', t('HÔTE')], ['category', t('RUBRIQUE')]] as [id, text] (id)}
 					<button
 						type="button"
 						class="font-mono"
@@ -1165,9 +1198,9 @@
 			</section>
 		{/if}
 		{#if socles.length}
-			<section class="sec" aria-label="Nominal">
+			<section class="sec" aria-label={t('Nominal')}>
 				<h3 class="sec-h">
-					<span>NOMINAL</span><span class="rule" aria-hidden="true"></span>
+					<span>{t('NOMINAL')}</span><span class="rule" aria-hidden="true"></span>
 					{@render tally(socles.flatMap((s) => s.items))}
 				</h3>
 				<div class="flow">
@@ -1175,23 +1208,23 @@
 				</div>
 			</section>
 		{/if}
-		{#if !probes.length}<p class="quiet font-mono">Aucune sonde sur les autres desks.</p>{/if}
+		{#if !probes.length}<p class="quiet font-mono">{t('Aucune sonde sur les autres desks.')}</p>{/if}
 	</aside>
 
-	<div class="scene" aria-label="Scène">
+	<div class="scene" aria-label={t('Scène')}>
 		<section
 			class="bio {worst}"
 			class:open={bioOpen}
 			class:plain={!vital}
-			aria-label={vital ? 'Biomoniteur' : 'État du système'}
+			aria-label={vital ? t('Biomoniteur') : t('État du système')}
 			bind:this={stateBox}
 		>
 			<div class="bio-plate">
 				<div class="bio-head">
 					{#if vital}<i class="bio-led" aria-hidden="true"></i>{/if}
 					<div class="bio-say">
-						{#if vital}<span class="bio-name font-mono">BIOMONITEUR</span>{/if}
-						<p class="zen-title">{vital ? '' : 'SYSTÈME : '}<strong>{stateWord}</strong></p>
+						{#if vital}<span class="bio-name font-mono">{t('BIOMONITEUR')}</span>{/if}
+						<p class="zen-title">{vital ? '' : `${t('SYSTÈME')} : `}<strong>{stateWord}</strong></p>
 						<div class="zen-lines">
 							{#each zenLines as line (line.level)}
 								<p class="zen-line {line.level}">
@@ -1206,33 +1239,38 @@
 						<dl class="bio-vitals font-mono">
 							{#if bodies.length}
 								<div>
-									<dt>RYTHME</dt>
+									<dt>{t('RYTHME')}</dt>
 									<dd class={pulse.state}>{pulse.bpm ?? '--'} <small>bpm</small></dd>
 								</div>
 							{/if}
 							{#if probes.length}
 								<div>
-									<dt>SONDES</dt>
+									<dt>{t('SONDES')}</dt>
 									<dd class={healthy < probes.length ? worst : 'ok'}>{healthy}/{probes.length}</dd>
 								</div>
 							{/if}
 							{#if heat}
 								<div>
-									<dt>TEMP. MAX</dt>
+									<dt>{t('TEMP. MAX')}</dt>
 									<dd class={heat.warn ? 'warn' : 'ok'}>{heat.value}°</dd>
 								</div>
 							{/if}
 						</dl>
 					{/if}
 					{#if drawerCount || (vital && bio.leads.length)}
-						{@const what = vital ? 'le biomoniteur' : 'les incidents'}
 						<button
 							type="button"
 							class="bio-toggle"
 							aria-expanded={bioOpen}
 							aria-controls="{uid}-bio"
-							aria-label={bioOpen ? `Replier ${what}` : `Déplier ${what}`}
-							title={bioOpen ? 'Replier' : 'Déplier'}
+							aria-label={bioOpen
+								? vital
+									? t('Replier le biomoniteur')
+									: t('Replier les incidents')
+								: vital
+									? t('Déplier le biomoniteur')
+									: t('Déplier les incidents')}
+							title={bioOpen ? t('Replier') : t('Déplier')}
 							onclick={toggleBio}>{bioOpen ? '▴' : '▾'}</button
 						>
 					{/if}
@@ -1260,18 +1298,20 @@
 										{#each bio.leads as lead (lead.name)}
 											<li class={lead.state}>
 												{lead.state === 'down'
-													? 'À PLAT'
+													? t('À PLAT')
 													: lead.bpm === null
 														? '—'
 														: `${lead.bpm} bpm`}
 											</li>
 										{/each}
 									</ul>
-									{#if bio.more}<small class="bio-more">+{bio.more} au calme</small>{/if}
+									{#if bio.more}<small class="bio-more"
+											>{t('+{n} au calme', { n: bio.more })}</small
+										>{/if}
 								</div>
 							{/if}
 							{#if drawerOpen}
-								<section class="incidents" aria-label="Incidents" aria-live="polite">
+								<section class="incidents" aria-label={t('Incidents')} aria-live="polite">
 									{#each loose.filter((alert) => alert.fixed) as alert (alert.id)}{@render lone(
 											alert
 										)}{/each}
@@ -1287,9 +1327,11 @@
 												<span class="why font-mono">
 													{[
 														incident.root.reason,
-														since ? `depuis ${elapsedLabel(now - since)}` : '',
+														since
+															? t('depuis {elapsed}', { elapsed: elapsedLabel(now - since) })
+															: '',
 														touched.length
-															? `${touched.length} touché${touched.length > 1 ? 's' : ''}`
+															? t({ one: '{n} touché', other: '{n} touchés' }, { n: touched.length })
 															: ''
 													]
 														.filter(Boolean)
@@ -1303,14 +1345,17 @@
 														<button
 															type="button"
 															class="incident-action primary font-mono"
-															onclick={() => openAll(cards)}>OUVRIR LES CARTES TOUCHÉES</button
+															onclick={() => openAll(cards)}
+															>{t('OUVRIR LES CARTES TOUCHÉES')}</button
 														>
 													{/if}
 													{#if onmute && incident.root.name !== TEST_ROOT}
 														<CardMenu
 															id="{uid}-mute-{incident.root.name}"
-															label={muted ? `SOURDINE · ${muteEnd(muted)}` : 'SOURDINE'}
-															title="Ni bandeau ni notification pour cette panne et ce qui tombe avec elle"
+															label={muted ? `${t('SOURDINE')} · ${muteEnd(muted)}` : t('SOURDINE')}
+															title={t(
+																'Met en sourdine cette panne et les services qu’elle impacte (ni bandeau, ni notification)'
+															)}
 															onopen={() => (muteProblem = '')}
 														>
 															{#each MUTE_DURATIONS as [label, choice] (label)}
@@ -1327,7 +1372,7 @@
 																	type="button"
 																	class="cw-card-action text-left"
 																	onclick={(event) => mute(event, alertIdOf(incident), null)}
-																	>RÉACTIVER</button
+																	>{t('RÉACTIVER')}</button
 																>
 															{/if}
 															{#if muteProblem}<p class="m-0 font-mono text-micro">
@@ -1347,14 +1392,15 @@
 													<span class="link" aria-hidden="true"></span>
 												{/each}
 												<div class="knot root" class:beat={animated}>
-													<small class="font-mono">EN CAUSE · {KINDS[incident.root.kind]}</small
+													<small class="font-mono"
+														>{t('EN CAUSE')} · {KINDS[incident.root.kind]}</small
 													><span>{incident.root.name}</span>
 												</div>
 												{#if touched.length}
 													<span class="link hot" aria-hidden="true"></span>
 													<div class="knot hits">
 														<div class="hit-g">
-															<small class="font-mono">TOMBÉS AVEC LUI</small>
+															<small class="font-mono">{t('IMPACTÉS')}</small>
 															{#each touched.slice(0, SHOWN_TOUCHED) as item (item.kind + item.name)}
 																<span class="hit font-mono" class:down={item.down}
 																	>{item.down ? '✕ ' : ''}{item.name}</span
@@ -1366,7 +1412,7 @@
 														</div>
 														{#if cards.length}
 															<div class="hit-g">
-																<small class="font-mono">CARTES TOUCHÉES</small>
+																<small class="font-mono">{t('CARTES TOUCHÉES')}</small>
 																{#each cards as slot (slot.key)}
 																	<button type="button" class="mini" onclick={() => openAll([slot])}
 																		>{nameOf(slot).name} ↗</button
@@ -1390,7 +1436,7 @@
 			</div>
 		</section>
 
-		<nav class="tabs" aria-label="Vues">
+		<nav class="tabs" aria-label={t('Vues')}>
 			{#each tabs as tab (tab.id)}
 				<button
 					type="button"
@@ -1409,20 +1455,20 @@
 					class="tab cardtab"
 					aria-current={scene === 'cards' ? 'page' : undefined}
 					onclick={() => (scene = 'cards')}
-					>◆ CARTES<span class="bd font-mono">{open.length}</span></button
+					>◆ {t('CARTES')}<span class="bd font-mono">{open.length}</span></button
 				>
 				<button
 					type="button"
 					class="tab-x font-mono"
 					onclick={closeAll}
-					aria-label="Fermer toutes les cartes et revenir à Services (Échap)"
-					>✕<small>ÉCHAP</small></button
+					aria-label={t('Fermer toutes les cartes et revenir à Services (Échap)')}
+					>✕<small>{t('ÉCHAP')}</small></button
 				>
 			{/if}
 			<span class="tabs-end">
-				<CardMenu id="{uid}-tabs" label="OPTIONS" title="Options de la page">
+				<CardMenu id="{uid}-tabs" label={t('OPTIONS')} title={t('Options de la page')}>
 					{#snippet trigger()}
-						<span class="page-gear" title="Options de la page">
+						<span class="page-gear" title={t('Options de la page')}>
 							<svg viewBox="0 0 24 24" aria-hidden="true">
 								<circle cx="12" cy="12" r="3" />
 								<path
@@ -1434,20 +1480,20 @@
 					<div class="page-picks">
 						<div>
 							<fieldset class="picks">
-								<legend class="font-mono">AFFICHER</legend>
+								<legend class="font-mono">{t('AFFICHER')}</legend>
 								<label class="pick font-mono">
 									<input
 										type="checkbox"
 										checked={vital}
 										onchange={(event) => showBio(event.currentTarget.checked)}
 									/>
-									<span>BIOMONITEUR</span>
+									<span>{t('BIOMONITEUR')}</span>
 								</label>
 							</fieldset>
-							{#if views.length}{@render picks('ONGLETS', views)}{/if}
+							{#if views.length}{@render picks(t('ONGLETS'), views)}{/if}
 							{#if homeChoices.length}
 								<fieldset class="picks">
-									<legend class="font-mono">ACCUEIL</legend>
+									<legend class="font-mono">{t('ACCUEIL')}</legend>
 									<div class="pick-list">
 										{#each homeChoices as choice (choice.key)}
 											<label class="pick font-mono">

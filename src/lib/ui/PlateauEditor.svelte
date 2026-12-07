@@ -1,4 +1,5 @@
 <script>
+	import { t } from '#lib/i18n/t.js';
 	import { onMount } from 'svelte';
 
 	const PADDING_PX = 5;
@@ -123,7 +124,7 @@
 	class:locked
 	bind:this={editor}
 	role="group"
-	aria-label="Carte {title}"
+	aria-label={t('Carte {title}', { title })}
 	onpointerdown={grab}
 >
 	<button
@@ -132,8 +133,15 @@
 		style={tag.style}
 		data-handle={index}
 		aria-label={locked
-			? `${title}, verrouillée, ${w} sur ${h} cases. L : libérer. Suppr : retirer.`
-			: `Déplacer ${title}, ${w} sur ${h} cases. Flèches : déplacer. Maj + flèches : bords droit et bas. Alt + Maj + flèches : bords gauche et haut. L : verrouiller. Suppr : retirer.`}
+			? t('{title}, verrouillée, {w} sur {h} cases. L : libérer. Suppr : retirer.', {
+					title,
+					w,
+					h
+				})
+			: t(
+					'Déplacer {title}, {w} sur {h} cases. Flèches : déplacer. Maj + flèches : bords droit et bas. Alt + Maj + flèches : bords gauche et haut. L : verrouiller. Suppr : retirer.',
+					{ title, w, h }
+				)}
 		{onkeydown}
 	>
 		{#if !locked}<span class="dots" aria-hidden="true">⠿</span>{/if}
@@ -145,8 +153,8 @@
 			<button
 				type="button"
 				class="command"
-				title="Onglets de la carte"
-				aria-label="Choisir les onglets de {title}"
+				title={t('Onglets de la carte')}
+				aria-label={t('Choisir les onglets de {title}', { title })}
 				onclick={ontabs}>{@render icon('M3 8h6l2-3h10v14H3z')}</button
 			>
 		</div>
@@ -157,9 +165,11 @@
 		class="command lock"
 		aria-pressed={locked}
 		title={locked
-			? 'Libérer : la carte se déplace de nouveau'
-			: 'Verrouiller sa place et sa taille'}
-		aria-label="{locked ? 'Libérer' : 'Verrouiller'} {title}"
+			? t('Déverrouiller : la carte peut de nouveau être déplacée')
+			: t('Verrouiller la position et la taille')}
+		aria-label={locked
+			? t('Déverrouiller {title}', { title })
+			: t('Verrouiller {title}', { title })}
 		onclick={onlock}
 		>{@render icon(
 			locked ? 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z' : 'M7 11V8a5 5 0 0 1 9.6-2M5 11h14v10H5z'
@@ -168,8 +178,8 @@
 	<button
 		type="button"
 		class="command remove"
-		title="Retirer"
-		aria-label="Retirer {title}"
+		title={t('Retirer')}
+		aria-label={t('Retirer {title}', { title })}
 		onclick={onremove}>{@render icon('M6 6l12 12M18 6L6 18')}</button
 	>
 
@@ -180,7 +190,7 @@
 		<div
 			class="edge {edge}"
 			role="presentation"
-			title="Tirer le bord"
+			title={t('Redimensionner le bord')}
 			onpointerdown={(event) => onedge(event, [edge])}
 		></div>
 	{/each}
@@ -188,7 +198,7 @@
 		<div
 			class="corner {side} {end}"
 			role="presentation"
-			title="Tirer le coin"
+			title={t('Redimensionner le coin')}
 			onpointerdown={(event) => onedge(event, [side, end])}
 		></div>
 	{/each}
