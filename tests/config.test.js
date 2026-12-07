@@ -5,7 +5,9 @@ import {
 	applyServices,
 	describeServices,
 	describeSources,
+	findUnusedEnvKeys,
 	planSourceEdit,
+	removeEnvKeys,
 	removeSource,
 	resolveForTest,
 	setEnvValues
@@ -613,6 +615,29 @@ test('setEnvValues garde le fichier et relit chaque valeur à l\u2019identique',
 		assert.equal(parseEnv(result.text).K, value);
 	}
 	assert.deepEqual(setEnvValues('', { K: 'a\'b"c`d' }).errors, ['K']);
+});
+
+test('findUnusedEnvKeys et removeEnvKeys ignorent PREEMDESK_* et préservent les commentaires', () => {
+	const env = [
+		'# secrets',
+		'PREEMDESK_PASSWORD_HASH=scrypt:abc',
+		'PREEMDESK_MCP_TOKEN_HASH=0000',
+		'RADARR_API_KEY=keep-me',
+		'OLD_SONARR_KEY=drop-me',
+		'export ORPHAN_TOKEN=also-drop',
+		''
+	].join('\n');
+	const yaml = 'providers:\n  radarr:\n    key: ${RADARR_API_KEY}\n';
+	const unused = findUnusedEnvKeys(env, yaml);
+	assert.deepEqual(unused, ['OLD_SONARR_KEY', 'ORPHAN_TOKEN']);
+
+	const { text, removed } = removeEnvKeys(env, unused);
+	assert.deepEqual(removed, ['OLD_SONARR_KEY', 'ORPHAN_TOKEN']);
+	assert.ok(text.includes('# secrets'));
+	assert.equal(parseEnv(text).PREEMDESK_PASSWORD_HASH, 'scrypt:abc');
+	assert.equal(parseEnv(text).RADARR_API_KEY, 'keep-me');
+	assert.equal(parseEnv(text).OLD_SONARR_KEY, undefined);
+	assert.equal(parseEnv(text).ORPHAN_TOKEN, undefined);
 });
 
 test('applyServices garde gravité et commentaires, suit un renommage', () => {

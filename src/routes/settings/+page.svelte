@@ -207,6 +207,32 @@
 		await invalidateAll();
 	}
 
+	/* ---------- Nettoyage des variables .env inutilisées ---------- */
+	let envMessage = $state(/** @type {{ ok: boolean, text: string } | null} */ (null));
+	async function pruneEnv() {
+		busy = true;
+		envMessage = null;
+		const response = await fetch('/api/settings/env', {
+			method: 'DELETE',
+			headers: { 'Content-Type': 'application/json' },
+			body: '{}'
+		}).catch(() => null);
+		const result = await response?.json().catch(() => null);
+		busy = false;
+		if (!result?.ok) {
+			envMessage = { ok: false, text: result?.message ?? t('Impossible pour l’instant.') };
+			return;
+		}
+		const n = result.removed?.length ?? 0;
+		envMessage = {
+			ok: true,
+			text: n
+				? t('{n} variable(s) retirée(s) de .env.', { n })
+				: t('Aucune variable inutilisée dans .env.')
+		};
+		await invalidateAll();
+	}
+
 	async function logout() {
 		// En JSON : sans type, SvelteKit prendrait ce DELETE pour un formulaire d'un autre site, et le
 		// refuserait en http sur le réseau local ; la session resterait ouverte.
@@ -524,6 +550,40 @@
 									>{data.mcp?.active ? t('REMPLACER') : t('CRÉER UN JETON')}</button
 								>
 							</div>
+						</div>
+					</Panel>
+					<Panel tag={t('VARIABLES .ENV')}>
+						<p class="text">
+							{t(
+								'Quand tu supprimes une source, sa clé reste dans .env par sécurité. Tu peux retirer ici les variables qui ne sont plus référencées dans preemdesk.yaml.'
+							)}
+						</p>
+						{#if data.unusedEnv?.length}
+							<ul class="env-list">
+								{#each data.unusedEnv as name (name)}
+									<li><code>{name}</code></li>
+								{/each}
+							</ul>
+						{/if}
+						<div class="login-foot">
+							<p class="message" class:ok={envMessage?.ok} role="status">
+								{envMessage?.text ??
+									(data.unusedEnv?.length
+										? t('{n} variable(s) inutilisée(s) détectée(s).', {
+												n: data.unusedEnv.length
+											})
+										: t('Aucune variable inutilisée dans .env.'))}
+							</p>
+							{#if data.unusedEnv?.length}
+								<div class="cw-chain">
+									<button
+										type="button"
+										class="cmd save cw-chain-item"
+										disabled={busy}
+										onclick={pruneEnv}>{t('NETTOYER ({n})', { n: data.unusedEnv.length })}</button
+									>
+								</div>
+							{/if}
 						</div>
 					</Panel>
 				</div>
@@ -884,6 +944,19 @@
 	}
 	.rows li + li {
 		border-top: 1px solid var(--color-line-soft);
+	}
+	.env-list {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem 0.5rem;
+		margin: 0.5rem 0;
+		padding: 0;
+		list-style: none;
+	}
+	.env-list li {
+		padding: 0.15rem 0.45rem;
+		border: 1px solid var(--color-line);
+		background: rgb(0 0 0 / 0.6);
 	}
 	.row {
 		display: flex;

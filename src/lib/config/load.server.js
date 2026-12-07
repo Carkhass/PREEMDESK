@@ -21,7 +21,9 @@ import {
 	applyServices,
 	describeServices,
 	describeSources,
+	findUnusedEnvKeys,
 	planSourceEdit,
+	removeEnvKeys,
 	removeSource,
 	resolveForTest,
 	setEnvValues
@@ -234,6 +236,36 @@ export function writeMcpHash(hash) {
 	if (next.errors.length) return 'empreinte impossible à écrire dans .env';
 	writeEnvFile(next.text);
 	return null;
+}
+
+/**
+ * Noms des variables de `.env` qui ne sont plus référencées par le YAML (hors `PREEMDESK_*`).
+ * Ne renvoie jamais les valeurs.
+ * @returns {string[]}
+ */
+export function readUnusedEnv() {
+	if (!existsSync(ENV_PATH) || !existsSync(CONFIG_PATH)) return [];
+	try {
+		return findUnusedEnvKeys(readFileSync(ENV_PATH, 'utf8'), readFileSync(CONFIG_PATH, 'utf8'));
+	} catch {
+		return [];
+	}
+}
+
+/**
+ * Retire du fichier `.env` les variables qui ne sont plus référencées par le YAML.
+ * @returns {{ removed: string[], error: string | null }}
+ */
+export function pruneUnusedEnv() {
+	if (!canEditConfig()) return { removed: [], error: 'écriture coupée (PREEMDESK_READONLY)' };
+	if (!existsSync(ENV_PATH) || !existsSync(CONFIG_PATH)) return { removed: [], error: null };
+	const envText = readFileSync(ENV_PATH, 'utf8');
+	const yamlText = readFileSync(CONFIG_PATH, 'utf8');
+	const unused = findUnusedEnvKeys(envText, yamlText);
+	if (!unused.length) return { removed: [], error: null };
+	const next = removeEnvKeys(envText, unused);
+	writeEnvFile(next.text);
+	return { removed: next.removed, error: null };
 }
 
 /** Le mot de passe de la page entière, à part des deux autres. Sans lui, la page reste ouverte. */

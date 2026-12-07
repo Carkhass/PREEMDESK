@@ -1927,5 +1927,25 @@ export const UI_EN = {
 	'pas de réponse à temps': 'timed out',
 	'réponse trop lourde': 'response too large',
 	'connexion impossible': 'connection failed',
-	'source inconnue': 'unknown source'
+	'source inconnue': 'unknown source',
+
+	// Bannière de premier lancement & nettoyage .env
+	DÉMARRAGE: 'SETUP',
+	'Premier lancement — définis le mot de passe admin et connecte tes premières sources.':
+		'First launch — set your admin password and connect your first sources.',
+	'CONFIGURER →': 'CONFIGURE →',
+	Masquer: 'Dismiss',
+	'VARIABLES .ENV': '.ENV VARIABLES',
+	'Quand tu supprimes une source, sa clé reste dans .env par sécurité. Tu peux retirer ici les variables qui ne sont plus référencées dans preemdesk.yaml.':
+		'When you remove a source, its key stays in .env for safety. You can remove variables that are no longer referenced in preemdesk.yaml here.',
+	'{n} variable(s) inutilisée(s) détectée(s).': {
+		one: '{n} unused variable found.',
+		other: '{n} unused variables found.'
+	},
+	'{n} variable(s) retirée(s) de .env.': {
+		one: '{n} variable removed from .env.',
+		other: '{n} variables removed from .env.'
+	},
+	'Aucune variable inutilisée dans .env.': 'No unused variables in .env.',
+	'NETTOYER ({n})': 'CLEAN UP ({n})'
 };

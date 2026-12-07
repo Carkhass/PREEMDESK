@@ -1,7 +1,7 @@
 import { kioskOptions } from '#lib/kiosk.js';
 import { hasSession } from '#lib/auth/guard.server.js';
 import { CONFIG } from '#lib/config/defaults.js';
-import { canEditConfig, getConfig, isReadOnly } from '#lib/config/load.server.js';
+import { canEditConfig, getConfig, isReadOnly, readAdmin } from '#lib/config/load.server.js';
 import { cardLink, providerInstances } from '#lib/config/instances.js';
 import { frameOrigins, refusedOrigins } from '#lib/frame.js';
 import { untrustedOrigins } from '#lib/frame.server.js';
@@ -110,6 +110,8 @@ export async function load({ url, locals, cookies }) {
 		configRevision: revision,
 		configErrors: errors,
 		configIsExample: config === CONFIG,
+		// Premier lancement sur le LAN : pas encore de mot de passe admin, config modifiable.
+		firstLaunch: zone === 'lan' && canEditConfig() && !readAdmin(),
 		headerWeather,
 		weatherAvailable
 	};

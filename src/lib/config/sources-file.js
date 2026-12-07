@@ -311,6 +311,44 @@ export function setEnvValues(envText, values) {
 }
 
 /**
+ * Variables définies dans `.env` qui ne sont plus nommées (`${VAR}`) dans le YAML.
+ * Les variables propres à Preemdesk (`PREEMDESK_*`) ne sont jamais considérées comme inutilisées.
+ * @param {string} envText
+ * @param {string} yamlText
+ * @returns {string[]}
+ */
+export function findUnusedEnvKeys(envText, yamlText) {
+	if (!envText.trim()) return [];
+	const defined = Object.keys(parseEnv(envText));
+	const used = new Set([...yamlText.matchAll(/\$\{(\w+)\}/g)].map(([, name]) => name));
+	return defined.filter((name) => !name.startsWith('PREEMDESK_') && !used.has(name)).sort();
+}
+
+/**
+ * Retire des variables de `.env` en gardant le reste du fichier : commentaires, ordre, autres clés.
+ * @param {string} envText
+ * @param {string[]} keys
+ * @returns {{ text: string, removed: string[] }}
+ */
+export function removeEnvKeys(envText, keys) {
+	if (!keys.length || !envText.length) return { text: envText, removed: [] };
+	const targets = new Set(keys);
+	const eol = envText.includes('\r\n') ? '\r\n' : '\n';
+	const lines = envText.split(/\r?\n/);
+	/** @type {string[]} */
+	const removed = [];
+	const kept = lines.filter((line) => {
+		const match = /^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=/.exec(line);
+		if (match && targets.has(match[1])) {
+			if (!removed.includes(match[1])) removed.push(match[1]);
+			return false;
+		}
+		return true;
+	});
+	return { text: kept.join(eol), removed };
+}
+
+/**
  * Les services tels qu'ils sont écrits, références comprises : aucun n'est un secret à masquer.
  * @param {string} text
  * @returns {{ group: string, items: Record<string, any>[] }[]}

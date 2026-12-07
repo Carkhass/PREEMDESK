@@ -6,7 +6,8 @@ import {
 	readAdmin,
 	readMcpHash,
 	readNotify,
-	readSettings
+	readSettings,
+	readUnusedEnv
 } from '#lib/config/load.server.js';
 import { appliedAppearance, DEFAULTS } from '#lib/theme/appearance.js';
 import { levelOf } from '#lib/assistant/reads.js';
@@ -42,6 +43,8 @@ export function load({ cookies, setHeaders, locals }) {
 		// Les destinations des notifications : leurs réglages, et de leurs secrets seulement s'ils sont définis.
 		notify: readNotify(),
 		// Le MCP de l'assistant : un jeton existe-t-il (jamais lui), et son niveau.
-		mcp: { active: !!readMcpHash(), level: levelOf(config.assistant?.mcp?.level) }
+		mcp: { active: !!readMcpHash(), level: levelOf(config.assistant?.mcp?.level) },
+		// Noms des variables `.env` qui ne sont plus nommées dans le YAML (jamais leurs valeurs).
+		unusedEnv: readUnusedEnv()
 	};
 }

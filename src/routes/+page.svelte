@@ -555,6 +555,18 @@
 	let savingServiceOrder = $state(false);
 	let arrangeMessage = $state('');
 	let configErrorsHidden = $state(false);
+	let welcomeDismissed = $state(
+		typeof sessionStorage !== 'undefined' &&
+			sessionStorage.getItem('preemdesk:welcome-dismissed') === '1'
+	);
+	function dismissWelcome() {
+		welcomeDismissed = true;
+		try {
+			sessionStorage.setItem('preemdesk:welcome-dismissed', '1');
+		} catch {
+			// Navigation privée ou stockage coupé : masqué pour cette vue.
+		}
+	}
 	/** Disposition du desk affiché, le temps d'un choix d'onglets hors du mode édition. @type {any} */
 	let quickLayout = $state(null);
 	let saving = $state(false);
@@ -2327,6 +2339,24 @@
 				</Header>
 			{/if}
 
+			{#if !data.kiosk && data.firstLaunch && !welcomeDismissed}
+				<div class="welcome-banner cw-chamfer-sm" role="region" aria-label={t('DÉMARRAGE')}>
+					<span class="welcome-tag font-mono">{t('DÉMARRAGE')}</span>
+					<span class="welcome-text"
+						>{t(
+							'Premier lancement — définis le mot de passe admin et connecte tes premières sources.'
+						)}</span
+					>
+					<a class="welcome-cta font-mono" href="/settings">{t('CONFIGURER →')}</a>
+					<button
+						type="button"
+						class="welcome-close font-mono"
+						onclick={dismissWelcome}
+						aria-label={t('Masquer')}>✕</button
+					>
+				</div>
+			{/if}
+
 			{#if data.configErrors.length && !configErrorsHidden}
 				<div class="config-errors font-mono text-data" role="alert">
 					<button
@@ -2666,6 +2696,60 @@
 	}
 	.hide-errors {
 		float: right;
+	}
+	.welcome-banner {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.55rem 0.9rem;
+		padding: 0.5rem 0.85rem;
+		border: 1px solid color-mix(in srgb, var(--acc) 35%, transparent);
+		border-left: 3px solid var(--acc);
+		background: linear-gradient(
+			90deg,
+			color-mix(in srgb, var(--acc) 9%, transparent) 0%,
+			rgb(0 0 0 / 0.82) 55%
+		);
+		color: var(--color-bright);
+	}
+	.welcome-tag {
+		color: var(--acc);
+		font-size: var(--text-micro);
+		font-weight: 700;
+		letter-spacing: 0.14em;
+	}
+	.welcome-text {
+		flex: 1 1 16rem;
+		color: var(--color-ink);
+		font-size: 0.92rem;
+	}
+	.welcome-cta {
+		padding: 0.25rem 0.7rem;
+		border: 1px solid var(--acc);
+		background: color-mix(in srgb, var(--acc) 12%, transparent);
+		color: var(--acc);
+		font-size: var(--text-micro);
+		font-weight: 700;
+		letter-spacing: 0.12em;
+		text-decoration: none;
+		white-space: nowrap;
+	}
+	.welcome-cta:hover,
+	.welcome-cta:focus-visible {
+		background: var(--acc);
+		color: #000;
+	}
+	.welcome-close {
+		padding: 0.15rem 0.4rem;
+		border: 0;
+		background: transparent;
+		color: var(--color-label);
+		font-size: 0.85rem;
+		cursor: pointer;
+	}
+	.welcome-close:hover,
+	.welcome-close:focus-visible {
+		color: var(--color-bright);
 	}
 	/* Cible du lien d'évitement : le focus y passe sans encadrer tout le tableau. */
 	.viewport:focus {
