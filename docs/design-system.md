@@ -1,7 +1,6 @@
 # Design system Preemdesk
 
 Thème « cyberware », adapté au dashboard.
-Référence vivante : `docs/maquette/Main.dc.html` (maquette validée, v0.4).
 
 ## Couleurs de base
 | Token | Valeur | Usage |
