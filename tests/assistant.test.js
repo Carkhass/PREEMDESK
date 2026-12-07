@@ -21,6 +21,12 @@ test('assistant : le masque garde ses pseudonymes d’un appel à l’autre, et 
 		pseudonyms: false
 	});
 	assert.equal(home.text('10.0.0.5 s3cr3t-value'), '10.0.0.5 [MASQUÉ]');
+	// Domaines dynamiques multi-segments : `monlab.duckdns.org` ne masque pas tout `duckdns.org`.
+	const dyn = createMask({ hosts: ['nas.monlab.duckdns.org', 'box.maison.freeboxos.fr'] });
+	assert.equal(
+		dyn.text('nas.monlab.duckdns.org et autre.duckdns.org, box.maison.freeboxos.fr'),
+		'DOMAINE-1 et autre.duckdns.org, DOMAINE-2'
+	);
 });
 
 test('assistant : niveaux, du plus prudent au plus large', () => {

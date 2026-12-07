@@ -4,7 +4,7 @@ import { announce } from '#lib/providers/events.server.js';
 import { SOCKET_PATH, parseClientMessage, sizeOf } from './protocol.js';
 import { openLocalShell } from './shell.server.js';
 import { UNLOCK_COOKIE, cookieValue, isUnlocked, touch } from './unlock.server.js';
-import { PREVIEW_COOKIE, visitZone } from '#lib/zones.server.js';
+import { PREVIEW_COOKIE, isTrustedProxy, visitZone } from '#lib/zones.server.js';
 import { sameOrigin } from '#lib/auth/origin.js';
 
 /**
@@ -67,7 +67,9 @@ export function closeShells(token) {
  */
 function fromThisPage(request) {
 	const origin = request.headers.origin;
-	const forwarded = request.headers['x-forwarded-host'];
+	const forwarded = isTrustedProxy(request.socket?.remoteAddress)
+		? request.headers['x-forwarded-host']
+		: undefined;
 	const host = (Array.isArray(forwarded) ? forwarded[0] : forwarded) ?? request.headers.host;
 	return sameOrigin(origin, host);
 }

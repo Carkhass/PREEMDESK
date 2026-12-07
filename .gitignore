@@ -22,8 +22,9 @@ config/notes/
 config/*.txt
 config/history/
 config/home/
-# Les sourdines d'alertes en cours (carte Alertes), propres à chaque installation.
+# Les sourdines d'alertes en cours (carte Alertes) et l'état des notifications, propres à chaque installation.
 config/mute.json
+config/notify-state.json
 .vscode/
 # Les sauvegardes du YAML et les styles de chacun.
 config/backups/

@@ -5,6 +5,7 @@ import {
 	readFileSync,
 	renameSync,
 	statSync,
+	unlinkSync,
 	watch,
 	writeFileSync
 } from 'node:fs';
@@ -204,8 +205,10 @@ export async function writeAdminPassword(password) {
 		return 'mot de passe posé par une variable du conteneur : change-le là';
 	}
 	if (!canEditConfig()) return 'écriture coupée (PREEMDESK_READONLY)';
+	// Hachage avant la lecture de `.env` : évite d'écraser une écriture survenue pendant scrypt.
+	const hash = await hashPassword(password);
 	const envText = existsSync(ENV_PATH) ? readFileSync(ENV_PATH, 'utf8') : '';
-	const values = { PREEMDESK_PASSWORD_HASH: await hashPassword(password) };
+	const values = { PREEMDESK_PASSWORD_HASH: hash };
 	if (readEnvFile().PREEMDESK_PASSWORD) Object.assign(values, { PREEMDESK_PASSWORD: '' });
 	const next = setEnvValues(envText, values);
 	if (next.errors.length) return 'empreinte impossible à écrire dans .env';
@@ -362,6 +365,27 @@ export function saveEdits(edits) {
 }
 
 /**
+ * Remplace un fichier de manière atomique, avec repli copie + suppression si la cible est un
+ * fichier monté individuellement en bind-mount Docker (`EBUSY` / `EXDEV`).
+ * @param {string} temporary
+ * @param {string} target
+ */
+function replaceFile(temporary, target) {
+	try {
+		renameSync(temporary, target);
+	} catch (error) {
+		const code = /** @type {NodeJS.ErrnoException} */ (error).code;
+		if (code !== 'EBUSY' && code !== 'EXDEV') throw error;
+		copyFileSync(temporary, target);
+		try {
+			unlinkSync(temporary);
+		} catch {
+			// Nettoyage au mieux.
+		}
+	}
+}
+
+/**
  * La version en place part d'abord en sauvegarde (`backups/`, et `.bak` pour la dernière).
  * @param {string} text
  * @param {string} cause
@@ -372,7 +396,7 @@ function writeConfigFile(text, cause) {
 	backupCurrent(cause, text);
 	copyFileSync(CONFIG_PATH, `${CONFIG_PATH}.bak`);
 	writeFileSync(temporary, text);
-	renameSync(temporary, CONFIG_PATH);
+	replaceFile(temporary, CONFIG_PATH);
 }
 
 /** Lisible par son seul propriétaire : ce fichier contient toutes les clés. @param {string} text */
@@ -380,7 +404,7 @@ function writeEnvFile(text) {
 	const temporary = `${ENV_PATH}.tmp`;
 	store.__preemdeskOwnWriteAt = Date.now();
 	writeFileSync(temporary, text, { mode: 0o600 });
-	renameSync(temporary, ENV_PATH);
+	replaceFile(temporary, ENV_PATH);
 	// Deux écritures dans la même milliseconde, de même taille, garderaient sinon l'ancienne lecture.
 	envCache = null;
 }

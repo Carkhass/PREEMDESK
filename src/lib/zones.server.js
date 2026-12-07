@@ -1,8 +1,45 @@
 import { getConfig } from '#lib/config/load.server.js';
-import { DEFAULT_LAN, addressKey, explainVisit, visitorOf, zoneAllows } from './zones.js';
+import {
+	DEFAULT_LAN,
+	addressKey,
+	explainVisit,
+	inRanges,
+	parseAddress,
+	visitorOf,
+	zoneAllows
+} from './zones.js';
 
 /** `?zone=outside` montre la page comme l'extérieur la voit, jusqu'à `?zone=lan` : pour vérifier. */
 export const PREVIEW_COOKIE = 'preemdesk_zone';
+
+/** @type {WeakMap<Request, boolean>} */
+const proxyTrust = new WeakMap();
+
+/**
+ * La connexion directe vient-elle d'un proxy déclaré dans `zones.proxies` (ou du réseau local par défaut) ?
+ * Seul un proxy de confiance est cru pour les en-têtes `X-Forwarded-*`.
+ * @param {string | null | undefined} peer
+ */
+export function isTrustedProxy(peer) {
+	const direct = parseAddress(peer);
+	if (!direct) return false;
+	return inRanges(direct, getConfig().config.zones?.proxies ?? DEFAULT_LAN);
+}
+
+/**
+ * Enregistre si la requête HTTP vient d'un proxy de confiance (appelé dans `hooks.server.js`).
+ * @param {Request} request
+ * @param {boolean} trusted
+ */
+export function markProxyTrust(request, trusted) {
+	proxyTrust.set(request, trusted);
+}
+
+/**
+ * La requête HTTP provient-elle d'un proxy de confiance ? Faux par défaut (fail-closed).
+ * @param {Request} request
+ */
+export const isTrustedRequest = (request) => proxyTrust.get(request) === true;
 
 /**
  * La zone d'une visite et sa raison, d'après la config (`zones.lan`, `zones.proxies`). L'aperçu demandé

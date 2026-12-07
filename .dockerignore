@@ -10,6 +10,8 @@ config/notes/
 config/*.txt
 config/history/
 config/home/
+config/mute.json
+config/notify-state.json
 docs/
 notes.md
 notes.md.bak

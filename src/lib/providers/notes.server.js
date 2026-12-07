@@ -1,4 +1,12 @@
-import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import {
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	realpathSync,
+	renameSync,
+	statSync,
+	writeFileSync
+} from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { CONFIG_DIR } from '#lib/config/load.server.js';
 import { MAX_NOTE_CHARS } from '#lib/notes.js';
@@ -13,16 +21,31 @@ export class NoteConflict extends Error {}
  */
 export const notesDir = (config) => resolve(CONFIG_DIR, config.notes?.dir ?? 'notes');
 
+/** @param {string} root @param {string} candidate */
+function isInside(root, candidate) {
+	const rel = relative(root, candidate);
+	return !!rel && !rel.startsWith('..') && !isAbsolute(rel);
+}
+
 /**
- * Le chemin d'une note, qui ne sort jamais de son dossier.
+ * Le chemin d'une note, qui ne sort jamais de son dossier (liens symboliques compris).
  * @param {string} dir
  * @param {string} file
  */
 function pathOf(dir, file) {
 	const full = resolve(dir, file);
-	const inside = relative(dir, full);
-	if (!inside || inside.startsWith('..') || isAbsolute(inside)) {
+	if (!isInside(dir, full)) {
 		throw new Error(`Note hors de son dossier : ${file}`);
+	}
+	if (existsSync(dir)) {
+		const realDir = realpathSync(dir);
+		// Si le fichier ou un dossier parent existe déjà, vérifier qu'aucun symlink ne sort du coffre.
+		let probe = full;
+		while (!existsSync(probe) && probe !== dir) probe = dirname(probe);
+		const realProbe = realpathSync(probe);
+		if (realProbe !== realDir && !isInside(realDir, realProbe)) {
+			throw new Error(`Note hors de son dossier : ${file}`);
+		}
 	}
 	return full;
 }

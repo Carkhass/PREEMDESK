@@ -313,3 +313,16 @@ test('sessions : celle de la page ne vaut pas pour les réglages, et dure 30 jou
 	assert.equal(pageSessionAging(page, now + 1000), false);
 	assert.equal(pageSessionAging(page, now + 25 * 60 * 60 * 1000), true);
 });
+
+test('proxy de confiance : X-Forwarded-Proto et X-Forwarded-Host ignorés hors zones.proxies', async () => {
+	const { settingsCookieOptions } = await import('#lib/auth/session.server.js');
+	const { markProxyTrust, isTrustedProxy } = await import('#lib/zones.server.js');
+	assert.equal(isTrustedProxy('127.0.0.1'), true);
+	assert.equal(isTrustedProxy('203.0.113.9'), false);
+	const url = new URL('http://preemdesk:3000/api/settings/session');
+	const untrusted = new Request(url, { headers: { 'x-forwarded-proto': 'https' } });
+	assert.equal(settingsCookieOptions(url, untrusted).secure, false);
+	const trusted = new Request(url, { headers: { 'x-forwarded-proto': 'https' } });
+	markProxyTrust(trusted, true);
+	assert.equal(settingsCookieOptions(url, trusted).secure, true);
+});

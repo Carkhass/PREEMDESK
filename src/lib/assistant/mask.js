@@ -7,6 +7,46 @@ const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const ALIAS = /\b(?:EMAIL|DOMAINE|MAC|HÔTE)-\d+\b/g;
 
 /**
+ * Suffixes multi-segments courants en homelab (DNS dynamiques, ccTLD) : pour `monlab.duckdns.org`,
+ * le domaine propre de l'utilisateur a 3 segments, pas 2 (sinon on masquerait tout `duckdns.org`).
+ */
+const MULTI_PART_SUFFIXES = new Set([
+	'duckdns.org',
+	'synology.me',
+	'freeboxos.fr',
+	'myfritz.net',
+	'ts.net',
+	'dedyn.io',
+	'nip.io',
+	'sslip.io',
+	'hopto.org',
+	'ddns.net',
+	'no-ip.org',
+	'no-ip.biz',
+	'mooo.com',
+	'home.arpa',
+	'co.uk',
+	'org.uk',
+	'ac.uk',
+	'com.au',
+	'net.au',
+	'org.au',
+	'co.nz',
+	'co.jp'
+]);
+
+/** @param {string} host */
+function registrableDomain(host) {
+	const parts = host.toLowerCase().split('.');
+	if (parts.length < 2) return host;
+	const tail2 = parts.slice(-2).join('.');
+	if (parts.length >= 3 && MULTI_PART_SUFFIXES.has(tail2)) {
+		return parts.slice(-3).join('.');
+	}
+	return tail2;
+}
+
+/**
  * Le masque d'une conversation avec l'assistant, et de la boîte noire. Les valeurs de `.env` partent à l'exact,
  * puis ce qui ressemble à un secret ; ce qui nomme le réseau (adresses IP et MAC, e-mails, domaines de la config)
  * devient un pseudonyme, le même d'un bout à l'autre de la conversation, rétabli à l'affichage (`restore`).
@@ -32,12 +72,11 @@ export function createMask({ hosts = [], secrets = [], pseudonyms = true } = {})
 		}
 		return name;
 	};
-	// Un domaine emporte ses sous-domaines : `example.org` couvre `nas.example.org`.
+	// Un domaine emporte ses sous-domaines : `example.org` couvre `nas.example.org`,
+	// et `monlab.duckdns.org` couvre `nas.monlab.duckdns.org` sans masquer tout `duckdns.org`.
 	const domains = [
 		...new Set(
-			hosts
-				.filter((host) => host.includes('.') && !/^[\d.]+$/.test(host))
-				.map((host) => host.split('.').slice(-2).join('.'))
+			hosts.filter((host) => host.includes('.') && !/^[\d.]+$/.test(host)).map(registrableDomain)
 		)
 	].map((domain) => new RegExp(`(?<![\\w-])(?:[a-z0-9-]+\\.)*${escaped(domain)}(?![\\w-])`, 'gi'));
 

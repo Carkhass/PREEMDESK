@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { canEditConfig, readPassword } from '#lib/config/load.server.js';
+import { isTrustedRequest } from '#lib/zones.server.js';
 import { sameOrigin } from './origin.js';
 import { SESSION_COOKIE, verifySession } from './session.server.js';
 
@@ -11,7 +12,8 @@ const MAX_BODY_BYTES = 64 * 1024;
  * @param {URL} url
  */
 export function checkOrigin(request, url) {
-	const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? url.host;
+	const forwardedHost = isTrustedRequest(request) ? request.headers.get('x-forwarded-host') : null;
+	const host = forwardedHost ?? request.headers.get('host') ?? url.host;
 	if (!sameOrigin(request.headers.get('origin'), host)) error(403, 'Origine refusée');
 }
 

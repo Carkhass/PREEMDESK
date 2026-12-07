@@ -4,7 +4,7 @@ import { sameOrigin } from '#lib/auth/origin.js';
 import { PAGE_COOKIE, verifySession } from '#lib/auth/session.server.js';
 import { getConfig, readAuthPassword } from '#lib/config/load.server.js';
 import { cookieValue } from '#lib/terminal/unlock.server.js';
-import { PREVIEW_COOKIE, allowedIn, visitZone } from '#lib/zones.server.js';
+import { PREVIEW_COOKIE, allowedIn, isTrustedProxy, visitZone } from '#lib/zones.server.js';
 import { cameraMseTarget } from './index.server.js';
 
 /**
@@ -49,7 +49,8 @@ function refuse(socket, status, text) {
  */
 function refusal(request) {
 	const origin = request.headers.origin;
-	const forwarded = request.headers['x-forwarded-host'];
+	const peer = request.socket?.remoteAddress ?? null;
+	const forwarded = isTrustedProxy(peer) ? request.headers['x-forwarded-host'] : undefined;
 	const host = (Array.isArray(forwarded) ? forwarded[0] : forwarded) ?? request.headers.host;
 	if (!sameOrigin(origin, host)) return 403;
 	/** @param {string} name */
@@ -57,7 +58,6 @@ function refusal(request) {
 		const value = request.headers[name.toLowerCase()];
 		return Array.isArray(value) ? value.join(', ') : value;
 	};
-	const peer = request.socket?.remoteAddress ?? null;
 	const { zone } = visitZone({
 		peer,
 		header,

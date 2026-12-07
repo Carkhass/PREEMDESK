@@ -1,4 +1,5 @@
 import { createHash, createHmac, scryptSync, timingSafeEqual } from 'node:crypto';
+import { isTrustedRequest } from '#lib/zones.server.js';
 
 /**
  * Sessions : un cookie signé, sans rien à stocker côté serveur. La signature dépend du mot de passe,
@@ -103,7 +104,7 @@ export function pageSessionAging(cookie, now = Date.now()) {
  * @param {Request} request
  */
 export function settingsCookieOptions(url, request) {
-	const forwarded = request.headers.get('x-forwarded-proto');
+	const forwarded = isTrustedRequest(request) ? request.headers.get('x-forwarded-proto') : null;
 	return {
 		path: '/',
 		httpOnly: true,
@@ -120,7 +121,7 @@ export function settingsCookieOptions(url, request) {
  * @param {Request} request
  */
 export function pageCookieOptions(url, request) {
-	const forwarded = request.headers.get('x-forwarded-proto');
+	const forwarded = isTrustedRequest(request) ? request.headers.get('x-forwarded-proto') : null;
 	return {
 		path: '/',
 		httpOnly: true,

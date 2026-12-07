@@ -30,7 +30,14 @@ import { announceSetup } from '#lib/auth/setup.server.js';
 import { startHistory } from '#lib/providers/index.server.js';
 import { startSpeedtest } from '#lib/providers/speedtest.server.js';
 import { handleUpgrade } from '#lib/terminal/socket.server.js';
-import { PREVIEW_COOKIE, allowedIn, visitZone, visitorKey } from '#lib/zones.server.js';
+import {
+	PREVIEW_COOKIE,
+	allowedIn,
+	isTrustedProxy,
+	markProxyTrust,
+	visitZone,
+	visitorKey
+} from '#lib/zones.server.js';
 import { zonesSummary } from '#lib/zones.js';
 import { version } from '#lib/version.server.js';
 import { language } from '#lib/i18n/t.js';
@@ -152,6 +159,7 @@ async function route({ event, resolve }) {
 	} catch {
 		peer = null;
 	}
+	markProxyTrust(event.request, isTrustedProxy(peer));
 	const previewing =
 		preview === 'outside' || (preview !== 'lan' && event.cookies.get(PREVIEW_COOKIE) === 'outside');
 	event.locals.visitor = visitorKey({
