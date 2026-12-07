@@ -400,7 +400,7 @@
 					tabindex: 0,
 					role: 'group',
 					'aria-label': t(
-						'{block} : tirer de gauche à droite, ou flèches gauche et droite d’un repère à l’autre ; Suppr pour sa place automatique.',
+						'{block} : glisse horizontalement, ou utilise les flèches gauche/droite pour passer d’un repère à l’autre ; Suppr pour réinitialiser la position.',
 						{ block: BLOCK_NAMES[block] }
 					),
 					onpointerdown: (/** @type {PointerEvent} */ event) => grabBlock(event, block),
@@ -751,7 +751,7 @@
 							class="outside"
 							href="/settings"
 							title={t(
-								'Visite de l’extérieur : un affichage, sans terminal, réglages ni écriture. Pourquoi ?'
+								'Accès extérieur : lecture seule (sans terminal, réglages ni modification). Pourquoi ?'
 							)}>{t('extérieur')}</a
 						>{/if}
 				</p>
@@ -829,7 +829,7 @@
 					aria-label={t('Modifier la disposition')}
 					title={editOff
 						? t(
-								'Une vue en étiquettes ne se modifie pas : elle reprend les cartes des autres desks'
+								'La disposition d’une vue en étiquettes n’est pas modifiable : elle rassemble les cartes des autres desks.'
 							)
 						: undefined}
 					aria-pressed={editing}

@@ -863,7 +863,7 @@ test('alertes : chaque règle se déclenche, et rien sans source', () => {
 			'Plex ne répond plus',
 			'3 téléchargements bloqués depuis plus de 30 j',
 			'Stockage nas à 95 %',
-			'Nœud : cpu temp élevée',
+			'Nœud : alerte sur cpu temp',
 			'AdGuard en défaut'
 		]
 	);
@@ -1153,7 +1153,7 @@ test("journal : un conteneur qui tombe puis repart s'écrit une fois chacun", ()
 	assert.deepEqual(down.lines, [{ kind: 'alert', text: '[portainer] web : mort' }]);
 	assert.deepEqual(diffEvents(down.snapshot, { containers: fail }, 3).lines, []);
 	const up = diffEvents(down.snapshot, { containers: ok }, 4);
-	assert.deepEqual(up.lines, [{ kind: 'ok', text: '[portainer] web va de nouveau bien' }]);
+	assert.deepEqual(up.lines, [{ kind: 'ok', text: '[portainer] web est de nouveau opérationnel' }]);
 });
 
 test('Plex : une affiche est annoncée seulement si la session en a une', () => {
@@ -2367,7 +2367,7 @@ test('débit : alertes (coupure critique, le reste orange) et lecture de Speedte
 		[
 			['latency:INTERNET', 'critical', 'INTERNET:443'],
 			['latency:BOX', 'warning', '140 ms · pertes 20 %'],
-			['speedtest:down', 'warning', '300 Mb/s, d’habitude 920 Mb/s']
+			['speedtest:down', 'warning', '300 Mb/s (médiane : 920 Mb/s)']
 		]
 	);
 	// Trop peu de tests pour une médiane, ou un débit normal : rien ; un test raté : orange.

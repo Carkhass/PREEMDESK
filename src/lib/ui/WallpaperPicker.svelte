@@ -101,7 +101,7 @@
 		// La taille a déjà été vérifiée ici : c'est la limite du serveur Node qui a parlé.
 		if (response.status === 413) {
 			return t(
-				'le serveur refuse les fichiers de cette taille : lance-le avec BODY_SIZE_LIMIT=17M.'
+				'fichier trop volumineux pour le serveur (lance-le avec BODY_SIZE_LIMIT=17M).'
 			);
 		}
 		const body = await response.json().catch(() => null);
@@ -119,7 +119,7 @@
 		let last = '';
 		for (const file of files) {
 			if (file.size > MAX_WALLPAPER_BYTES) {
-				message = t('{file} : {mb} Mo au plus.', { file: file.name, mb: MAX_MB });
+				message = t('{file} : {mb} Mo maximum.', { file: file.name, mb: MAX_MB });
 				continue;
 			}
 			message = `Envoi de ${file.name}…`;
@@ -144,7 +144,9 @@
 		busy = false;
 		if (last) {
 			if (!message)
-				message = t('{name} ajoutée : enregistre pour la garder comme fond.', { name: last });
+				message = t('Image « {name} » ajoutée : enregistre pour l’appliquer comme fond.', {
+					name: last
+				});
 			onchoose(last);
 		}
 	}

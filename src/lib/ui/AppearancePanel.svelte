@@ -152,7 +152,7 @@
 					kind: 'seg',
 					key: 'background',
 					label: t('Fond'),
-					hint: t('Noir, vieil écran, néon, horizon rétro, ou une image.'),
+					hint: t('Noir (OLED), écran CRT, néon, horizon rétro ou image personnalisée.'),
 					options: [
 						['oled', 'oled'],
 						['crt', 'crt'],
@@ -193,7 +193,7 @@
 					kind: 'range',
 					key: 'cardOpacity',
 					label: t('Opacité'),
-					hint: t('Sous 85 %, les libellés se lisent mal sur le fond rétro.'),
+					hint: t('Sous 85 %, la lisibilité baisse sur le fond rétro.'),
 					min: 30,
 					max: 100,
 					// Au pour cent : près de 100, chaque cran compte.
@@ -235,14 +235,16 @@
 					key: 'serviceLogos',
 					label: t('Logos des services'),
 					hint: t(
-						'Dans Services, Flux, Invités, Liens et les réglages, devant chaque nom, aux couleurs du thème ; dans Topologie, au-dessus du bloc visé.'
+						'Affiche le logo de chaque service devant son nom (aux couleurs du thème), et au survol dans Topologie.'
 					)
 				},
 				{
 					kind: 'switch',
 					key: 'smallCards',
-					label: t('Cartes qui défilent'),
-					hint: t('En mode édition, une carte peut être plus petite que son contenu : il défile.')
+					label: t('Contenu défilant'),
+					hint: t(
+						'Autorise à réduire une carte sous la taille de son contenu (avec barre de défilement).'
+					)
 				}
 			]
 		},
@@ -255,7 +257,9 @@
 					kind: 'switch',
 					key: 'animations',
 					label: t('Animations'),
-					hint: t('Tout ce qui bouge. « Réduire les animations » du système passe avant.')
+					hint: t(
+						'Active les animations de l’interface. Le réglage système « Réduire les animations » reste prioritaire.'
+					)
 				},
 				{
 					kind: 'switch',
@@ -284,7 +288,7 @@
 					key: 'cometSpeed',
 					label: t('Comètes'),
 					hint: t(
-						'Le trait lumineux qui parcourt les courbes de la carte Ressources ; « aucune » le retire.'
+						'Trait lumineux qui parcourt les courbes de la carte Ressources (« aucune » pour désactiver).'
 					),
 					options: [
 						['slow', t('lentes')],
@@ -302,7 +306,7 @@
 							kind: 'seg',
 							key: 'effects',
 							label: t('Logo animé'),
-							hint: t("Tout le temps, ou seulement quand un incident n'a pas été vu."),
+							hint: t('En continu, ou uniquement lorsqu’un incident est en cours.'),
 							options: [
 								['permanent', t('toujours')],
 								['state', t('sur incident')]
@@ -332,7 +336,7 @@
 							kind: 'range',
 							key: 'decodeMs',
 							label: t('Décodage du titre'),
-							hint: t("Ton titre s'écrit lettre à lettre en arrivant."),
+							hint: t('Affiche ton titre lettre par lettre au chargement.'),
 							min: 0,
 							max: 3000,
 							step: 100,
@@ -391,13 +395,13 @@
 				{
 					kind: 'fine',
 					key: 'title',
-					label: t('relais du titre et du logo'),
+					label: t('alternance titre / logo'),
 					rows: [
 						{
 							kind: 'range',
 							key: 'titleSeconds',
 							label: t('Durée du titre'),
-							hint: t('Ton titre et le logo PREEMDESK se relaient : le temps passé sur ton titre.'),
+							hint: t('Durée d’affichage de ton titre avant de basculer sur le logo PREEMDESK.'),
 							min: 4,
 							max: 120,
 							step: 1,
@@ -407,7 +411,7 @@
 							kind: 'range',
 							key: 'badgeSeconds',
 							label: t('Durée du logo'),
-							hint: t('Le temps passé sur le logo. Aucune : ton titre reste seul.'),
+							hint: t('Durée d’affichage du logo (« aucune » pour garder ton titre en permanence).'),
 							min: 0,
 							max: 30,
 							step: 1,
@@ -427,7 +431,7 @@
 					key: 'webSearch',
 					label: t('Recherche web'),
 					hint: t(
-						"Entrée dans le champ de l'en-tête cherche sur ce moteur quand aucun service ne répond. « ?mots » y va directement."
+						'Appuyer sur Entrée dans la recherche lance une recherche web si aucun service ne correspond. Préfixe par « ? » pour chercher directement.'
 					),
 					options: [
 						['off', t('aucune')],
@@ -455,7 +459,7 @@
 					kind: 'switch',
 					key: 'lightMode',
 					label: t('Mode léger'),
-					hint: t("Plus rien ne bouge ni ne brille, fond noir ; les données continuent d'arriver.")
+					hint: t('Désactive les animations, effets et fonds animés ; les données restent à jour.')
 				},
 				{
 					kind: 'seg',
@@ -463,7 +467,7 @@
 					label: t('Rafraîchissement'),
 					hint: t("Pour les cartes qui n'ont pas leur propre rythme. Éco : 3 fois moins souvent."),
 					options: [
-						['fast', t('vif')],
+						['fast', t('rapide')],
 						['normal', 'normal'],
 						['eco', t('éco')]
 					]
@@ -472,20 +476,20 @@
 					kind: 'switch',
 					key: 'showRefresh',
 					label: t('Rythme à côté des titres'),
-					hint: t('« ↻ 5 s » sur chaque carte, au lieu du survol seul.')
+					hint: t('Affiche « ↻ 5 s » en permanence à côté du titre, au lieu du survol uniquement.')
 				},
 				{
 					kind: 'switch',
 					key: 'cameras',
 					label: t('Images des caméras'),
-					hint: t("Coupées, la carte Caméras n'affiche plus rien.")
+					hint: t('Si désactivé, la carte Caméras n’affiche aucun flux ni aperçu.')
 				}
 			]
 		},
 		{
 			id: 'alerts',
 			title: t('Alertes'),
-			note: t("l'alerte critique à l'écran, les bilans"),
+			note: t('effets critiques, bilans, diagnostic IA'),
 			rows: [
 				{
 					kind: 'switch',
@@ -509,13 +513,13 @@
 					kind: 'switch',
 					key: 'alertBreach',
 					label: t('Intrusion'),
-					hint: t('Une cible, un balayage et des fragments.')
+					hint: t('Affiche un effet d’intrusion (viseur, balayage et fragments de texte).')
 				},
 				{
 					kind: 'switch',
 					key: 'alertSlow',
 					label: t('Rythme lent'),
-					hint: t('Tous ces effets, deux fois plus lents.')
+					hint: t('Divise par deux la vitesse des effets d’alerte.')
 				},
 				{
 					kind: 'switch',
@@ -669,7 +673,7 @@
 		<div class="setting stack">
 			<span class="what">
 				<span class="name" id="set-theme-l">{t('Thème')}</span>
-				<span class="hint">{t('Cinq thèmes livrés, ou « perso » : tes deux couleurs.')}</span>
+				<span class="hint">{t('Cinq thèmes inclus, ou « perso » pour choisir tes deux couleurs.')}</span>
 			</span>
 			<!-- Seul endroit du panneau où la couleur parle : c'est elle qu'on choisit. -->
 			<div class="themes" role="radiogroup" aria-labelledby="set-theme-l">
@@ -897,7 +901,7 @@
 				{preset.text}
 			{:else}
 				<strong class="font-mono">{t('PERSONNALISÉ')}</strong> · {t(
-					'Un préréglage remet le mouvement et les effets à ses valeurs, sans toucher aux couleurs, au fond ni aux cartes.'
+					'Choisir un préréglage réinitialise le mouvement et les effets, sans toucher aux couleurs, au fond ni aux cartes.'
 				)}
 			{/if}
 		</p>
@@ -960,7 +964,7 @@
 							{@render what(
 								'set-alert-test-l',
 								t('Essayer'),
-								t('Un incident fictif se déclenche sur le tableau, avec ces effets ; VU l’arrête.'),
+								t('Déclenche un incident fictif avec les effets actifs ; clique sur VU pour l’arrêter.'),
 								'alertTest'
 							)}
 							<button type="button" class="discard font-mono" onclick={testAlert}
@@ -974,7 +978,7 @@
 								'set-reports-l',
 								t('Bilans'),
 								t(
-									'Envoyés aux notifications à 9 h, le lundi pour la semaine, le 1er pour les autres ; relus dans HISTORIQUE › BILANS. Aucun coché : aucun envoi.'
+									'Envoyés à 9 h vers tes destinations de notification (le lundi pour la semaine, le 1er du mois pour les autres) et consultables dans HISTORIQUE › BILANS. Tout décocher désactive l’envoi.'
 								),
 								'reports'
 							)}
@@ -1001,7 +1005,7 @@
 									'set-diagnose-l',
 									t('Diagnostic IA'),
 									t(
-										'Une panne critique encore là au bout de 10 min : un appel au modèle de l’assistant, une fois par panne, 3 par jour au plus. Gardé dans la BOÎTE NOIRE, envoyé aux notifications.'
+										'Si une panne critique dure plus de 10 min, l’assistant l’analyse automatiquement (1 fois par panne, max. 3/jour). Le diagnostic est enregistré dans la BOÎTE NOIRE et envoyé en notification.'
 									),
 									'diagnose'
 								)}
@@ -1027,7 +1031,7 @@
 								'set-locale-l',
 								t('Langue'),
 								t(
-									'L’interface, les alertes, le journal et les notifications ; les dates et les nombres suivent.'
+									'S’applique à l’interface, aux alertes, au journal, aux notifications ainsi qu’au format des dates et des nombres.'
 								),
 								'locale'
 							)}
@@ -1074,13 +1078,13 @@
 					? pending
 						? t(
 								{
-									one: '{n} réglage en aperçu seulement : enregistre pour le garder.',
-									other: '{n} réglages en aperçu seulement : enregistre pour les garder.'
+									one: '{n} réglage non enregistré : clique sur ENREGISTRER pour le conserver.',
+									other: '{n} réglages non enregistrés : clique sur ENREGISTRER pour les conserver.'
 								},
 								{ n: pending }
 							)
 						: t('Tout est enregistré dans le YAML.')
-					: t('Aperçu non enregistré : ces choix restent dans l’adresse de la page.'))}
+					: t('Aperçu temporaire : ces choix sont conservés dans l’URL de la page uniquement.'))}
 		</p>
 		{#if pending && ondiscard}
 			<button type="button" class="discard font-mono" disabled={saving} onclick={ondiscard}

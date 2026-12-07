@@ -175,7 +175,7 @@
 						</button>
 					{/if}
 					{#if desk.labels}
-						<span class="first font-mono text-micro text-label">{t('en tête, fixe')}</span>
+						<span class="first font-mono text-micro text-label">{t('épinglé en tête')}</span>
 					{:else if i > 0}
 						<button
 							type="button"
@@ -202,7 +202,7 @@
 							onclick={() => remove(i)}>{removing === desk.id ? t('OUI ?') : '✕'}</button
 						>
 					{:else}
-						<span class="first font-mono text-micro text-label">{t('premier, fixe')}</span>
+						<span class="first font-mono text-micro text-label">{t('principal, fixe')}</span>
 					{/if}
 				</li>
 			{/each}
@@ -215,8 +215,8 @@
 		<p class="foot m-0 font-mono text-micro leading-snug text-label" role="status">
 			{failure ||
 				(removing
-					? t('Ses cartes partent avec lui. OUI ? confirme.')
-					: t('Écrit tout de suite dans le YAML. Un nouveau desk s’ouvre en mode édition.'))}
+					? t('Ses cartes seront aussi supprimées. Clique sur OUI ? pour confirmer.')
+					: t('Enregistré immédiatement dans le YAML. Un nouveau desk s’ouvre en mode édition.'))}
 		</p>
 	</div>
 {/if}

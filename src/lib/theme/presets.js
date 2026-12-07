@@ -14,7 +14,7 @@ export const PRESETS = [
 			return t('CALME');
 		},
 		get text() {
-			return t('Ni glitch ni décodage, halo doux, logo qui ne s’anime que sur incident.');
+			return t('Sans glitch ni décodage, halo doux et logo animé uniquement en cas d’incident.');
 		},
 		values: {
 			glitches: false,
@@ -57,7 +57,7 @@ export const PRESETS = [
 		},
 		get text() {
 			return t(
-				'Un écran mural qu’on lit de loin : rien ne saute, pas de salutation, bandeau lent.'
+				'Pensé pour un écran mural : aucun effet brusque, pas de salutation, bandeau lent.'
 			);
 		},
 		values: {
@@ -94,7 +94,7 @@ export const allPresets = (ambiances = []) => [
 	...ambiances.map(({ name, values }, index) => ({
 		id: `own-${index}`,
 		name,
-		text: t('Ambiance à soi, enregistrée depuis ce panneau.'),
+		text: t('Ambiance personnalisée, enregistrée depuis ce panneau.'),
 		values
 	}))
 ];

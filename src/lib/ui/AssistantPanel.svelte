@@ -2,6 +2,7 @@
 	import { tick, untrack } from 'svelte';
 	import { isRisky } from '#lib/assistant/chat.js';
 	import { assistantPanel } from '#lib/assistant/panel.svelte.js';
+	import { locale, t } from '#lib/i18n/t.js';
 	import AssistantFace from './AssistantFace.svelte';
 
 	/**
@@ -33,7 +34,7 @@
 	/** Sa place, sous (ou sur) le bouton de l'en-tête. */
 	let place = $state('');
 	/** @type {Record<string, string>} */
-	const LEVELS = { facts: 'FAITS', logs: 'JOURNAUX', all: 'TOUT' };
+	const LEVELS = { facts: t('FAITS'), logs: t('JOURNAUX'), all: t('TOUT') };
 	const GUTTER = 16;
 	const GAP = 8;
 
@@ -61,7 +62,7 @@
 				? { login: true }
 				: ((await response?.json().catch(() => null)) ?? {
 						ready: false,
-						message: 'Assistant injoignable.'
+						message: t('Assistant injoignable.')
 					});
 	}
 
@@ -93,8 +94,8 @@
 				text:
 					result?.message ??
 					(response?.status === 401
-						? 'Session expirée : reconnecte-toi dans les réglages.'
-						: 'Pas de réponse du serveur.')
+						? t('Session expirée : reconnecte-toi dans les réglages.')
+						: t('Pas de réponse du serveur.'))
 			});
 		}
 		scroll();
@@ -139,7 +140,7 @@
 
 	/** @param {number} at */
 	const when = (at) =>
-		new Date(at).toLocaleString('fr-FR', {
+		new Date(at).toLocaleString(locale(), {
 			day: 'numeric',
 			month: 'short',
 			hour: '2-digit',
@@ -200,7 +201,7 @@
 		class="bubble cw-panel"
 		role="dialog"
 		tabindex="-1"
-		aria-label="Chat de l’assistant"
+		aria-label={t('Chat de l’assistant')}
 		style={place}
 		bind:this={box}
 		onkeydown={(event) => {
@@ -220,13 +221,16 @@
 				</p>
 				<p class="state font-mono">
 					{#if info?.login}
-						Le mot de passe admin l’ouvre : <a href="/settings">connecte-toi dans les réglages</a>.
+						{t('L’assistant nécessite le mot de passe admin :')}
+						<a href="/settings">{t('connecte-toi dans les réglages')}</a>.
 					{:else if info && !info.ready}
 						{info.message}
 					{:else if info}
-						niveau {LEVELS[info.level ?? 'facts']} · {(info.used ?? 0).toLocaleString('fr-FR')} / {(
-							info.budget ?? 0
-						).toLocaleString('fr-FR')} jetons aujourd’hui
+						{t('niveau {level} · {used} / {budget} jetons aujourd’hui', {
+							level: LEVELS[info.level ?? 'facts'],
+							used: (info.used ?? 0).toLocaleString(locale()),
+							budget: (info.budget ?? 0).toLocaleString(locale())
+						})}
 					{:else}
 						…
 					{/if}
@@ -238,8 +242,9 @@
 			{#if journal}
 				{#if !journal.length}
 					<p class="msg ai intro">
-						Journal vide. Chaque conversation y laisse une ligne, ce que j’ai trouvé et proposé, que
-						je relis en ouvrant la suivante.
+						{t(
+							'Journal vide. Chaque conversation y enregistre un résumé (constat et piste proposée) qui me sert de mémoire pour la suivante.'
+						)}
 					</p>
 				{/if}
 				{#each journal as entry (entry.id)}
@@ -258,24 +263,27 @@
 								class:ok={entry.outcome.ended && !entry.outcome.back}
 								class:back={entry.outcome.back}
 								>{entry.outcome.back
-									? `Panne revenue le ${when(entry.outcome.back)}`
+									? t('Panne revenue le {date}', { date: when(entry.outcome.back) })
 									: entry.outcome.ended
-										? `Panne rétablie le ${when(entry.outcome.ended)}, pas revenue`
-										: 'Panne toujours en cours'}</span
+										? t('Panne résolue le {date}, non réapparue', {
+												date: when(entry.outcome.ended)
+											})
+										: t('Panne toujours en cours')}</span
 							>
 						{/if}
 						<button
 							type="button"
 							class="cw-card-action erase"
-							aria-label="Effacer : {entry.subject || entry.text}"
-							onclick={() => erase(entry.id)}>EFFACER</button
+							aria-label={t('Effacer : {item}', { item: entry.subject || entry.text })}
+							onclick={() => erase(entry.id)}>{t('EFFACER')}</button
 						>
 					</div>
 				{/each}
 			{:else if !messages.length}
 				<p class="msg ai intro">
-					Je lis l’état, les services, les conteneurs et la boîte noire, sans rien toucher. Une
-					commande que je propose se lance à la main, dans le shell ; en rouge, relis-la.
+					{t(
+						'Je consulte l’état du homelab, les services, les conteneurs et la boîte noire, en lecture seule. Les commandes que je propose se lancent manuellement dans le shell ; vérifie bien celles en rouge avant de les exécuter.'
+					)}
 				</p>
 			{/if}
 			{#each journal ? [] : messages as message, index (index)}
@@ -297,7 +305,7 @@
 			{/each}
 			{#if busy}
 				<p class="msg ai typing" role="status">
-					<span class="sr-only">Il lit Preemdesk et réfléchit</span><span aria-hidden="true"
+					<span class="sr-only">{t('L’assistant analyse les données…')}</span><span aria-hidden="true"
 						><i></i><i></i><i></i></span
 					>
 				</p>
@@ -311,7 +319,7 @@
 				send(draft);
 			}}
 		>
-			<label class="sr-only" for="assistant-question">Ta question</label>
+			<label class="sr-only" for="assistant-question">{t('Ta question')}</label>
 			<span class="prompt font-mono" aria-hidden="true">&gt;</span>
 			<textarea
 				id="assistant-question"
@@ -319,7 +327,7 @@
 				bind:value={draft}
 				rows="1"
 				maxlength="4000"
-				placeholder="Pourquoi Sonarr est tombé cette nuit ?"
+				placeholder={t('Pourquoi Sonarr est tombé cette nuit ?')}
 				disabled={!info?.ready}
 				onkeydown={(event) => {
 					if (event.key === 'Enter' && !event.shiftKey) {
@@ -332,7 +340,7 @@
 				class="cw-card-action send"
 				data-active
 				aria-keyshortcuts="Enter"
-				disabled={!info?.ready || busy || !draft.trim()}>ENVOYER</button
+				disabled={!info?.ready || busy || !draft.trim()}>{t('ENVOYER')}</button
 			>
 		</form>
 		<footer class="keys">
@@ -344,7 +352,8 @@
 					disabled={!journal.length}
 					onclick={() => erase(null)}
 					><span class="swap"
-						><span class:off={armed}>TOUT EFFACER</span><span class:off={!armed}>CONFIRMER</span
+						><span class:off={armed}>{t('TOUT EFFACER')}</span><span class:off={!armed}
+							>{t('CONFIRMER')}</span
 						></span
 					></button
 				>
@@ -353,7 +362,7 @@
 					type="button"
 					class="cw-card-action"
 					disabled={!messages.length || busy}
-					onclick={restart}>NOUVELLE</button
+					onclick={restart}>{t('NOUVELLE')}</button
 				>
 			{/if}
 			<button
@@ -361,10 +370,10 @@
 				class="cw-card-action"
 				aria-pressed={!!journal}
 				disabled={!info || info.login}
-				onclick={toggleJournal}>≡ JOURNAL</button
+				onclick={toggleJournal}>≡ {t('JOURNAL')}</button
 			>
 			<button type="button" class="cw-card-action" aria-keyshortcuts="Escape" onclick={close}
-				>FERMER</button
+				>{t('FERMER')}</button
 			>
 		</footer>
 	</div>

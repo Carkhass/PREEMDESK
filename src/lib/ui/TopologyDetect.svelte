@@ -1,4 +1,5 @@
 <script>
+	import { t } from '#lib/i18n/t.js';
 	/**
 	 * La détection propose, l'utilisateur choisit. Elle ne fait qu'ajouter au YAML : retirer un nœud
 	 * se fait dans le fichier, et rien n'est écrit sans le bouton.
@@ -26,7 +27,7 @@
 			found = await response.json();
 		} catch {
 			found = null;
-			message = 'La détection n’a pas répondu : rien n’a changé.';
+			message = t('Impossible de lancer la détection : aucune modification effectuée.');
 		}
 		loading = false;
 	}
@@ -57,7 +58,10 @@
 			message = error;
 			return;
 		}
-		message = `${count} élément${count > 1 ? 's' : ''} ajouté${count > 1 ? 's' : ''} au YAML.`;
+		message = t(
+			{ one: '{n} élément ajouté au YAML.', other: '{n} éléments ajoutés au YAML.' },
+			{ n: count }
+		);
 		found = null;
 	}
 
@@ -70,32 +74,35 @@
 	id="edit-topology"
 	class="detect font-mono"
 	role="dialog"
-	aria-label="Détection de la topologie"
+	aria-label={t('Détection de la topologie')}
 	popover
 >
 	<div class="head">
-		<h2 class="cw-tag">TOPOLOGIE</h2>
+		<h2 class="cw-tag">{t('TOPOLOGIE')}</h2>
 		<button
 			type="button"
 			class="close cw-card-action"
 			popovertarget="edit-topology"
-			popovertargetaction="hide">FERMER</button
+			popovertargetaction="hide">{t('FERMER')}</button
 		>
 	</div>
 	<p class="note">
-		Lit les sources déjà configurées (Proxmox, Cloudflare, Caddy, AdGuard, Portainer, Frigate) et
-		propose ce qui manque au YAML. Les liens que ces sources ne connaissent pas restent à déclarer.
+		{t(
+			'Lit tes sources configurées (Proxmox, Cloudflare, Caddy, AdGuard, Portainer, Frigate) et propose ce qui manque dans le YAML. Les liens que ces sources ne connaissent pas restent à déclarer.'
+		)}
 	</p>
 	<button type="button" class="cmd cw-card-action" disabled={loading} onclick={detect}
-		>{loading ? 'DÉTECTION…' : 'DÉTECTER LA TOPOLOGIE'}</button
+		>{loading ? t('DÉTECTION…') : t('DÉTECTER LA TOPOLOGIE')}</button
 	>
 
 	{#if empty}
-		<p class="note">Rien de neuf : le YAML décrit déjà tout ce que les sources connaissent.</p>
+		<p class="note">
+			{t('Aucun nouvel élément détecté : le YAML contient déjà tout ce que tes sources exposent.')}
+		</p>
 	{:else if found}
 		<div class="lists">
 			{#if found.nodes.length}
-				<h3>NŒUDS</h3>
+				<h3>{t('NŒUDS')}</h3>
 				{#each found.nodes as node (node.id)}
 					<label class="row">
 						<input
@@ -108,7 +115,7 @@
 				{/each}
 			{/if}
 			{#if found.links.length}
-				<h3>LIENS</h3>
+				<h3>{t('LIENS')}</h3>
 				{#each found.links as link (linkKey(link))}
 					<label class="row">
 						<input
@@ -122,7 +129,10 @@
 			{/if}
 		</div>
 		<button type="button" class="cmd save cw-card-action" disabled={saving || !count} onclick={save}
-			>AJOUTER {count} ÉLÉMENT{count > 1 ? 'S' : ''} AU YAML</button
+			>{t(
+				{ one: 'AJOUTER {n} ÉLÉMENT AU YAML', other: 'AJOUTER {n} ÉLÉMENTS AU YAML' },
+				{ n: count }
+			)}</button
 		>
 	{/if}
 	{#if message}<p class="note" role="status">{message}</p>{/if}

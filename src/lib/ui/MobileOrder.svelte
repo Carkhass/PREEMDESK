@@ -1,5 +1,6 @@
 <script>
 	import { onMount } from 'svelte';
+	import { t } from '#lib/i18n/t.js';
 	/**
 	 * L'ordre des cartes d'un desk sur téléphone, de haut en bas. Le téléphone y arrive par son bouton
 	 * d'édition, le desktop par le menu des desks ; rien d'autre ne change que l'ordre de la pile.
@@ -42,17 +43,17 @@
 <dialog
 	bind:this={dialog}
 	class="cw-panel cw-settings order"
-	aria-label="Ordre mobile de {name}"
+	aria-label={t('Ordre mobile de {name}', { name })}
 	{onclose}
 >
 	<div class="head flex items-center justify-between gap-3">
 		<h2 class="cw-tag">MOBILE // {name}</h2>
 		<button type="button" class="close font-mono text-data" onclick={() => dialog?.close()}
-			>ANNULER</button
+			>{t('ANNULER')}</button
 		>
 	</div>
 	<p class="m-0 font-mono text-micro leading-snug text-label">
-		L’ordre des cartes sur téléphone, de haut en bas. La disposition du desktop ne bouge pas.
+		{t('Ordre des cartes sur mobile, de haut en bas. La disposition sur ordinateur n’est pas modifiée.')}
 	</p>
 	<ol class="rows" aria-busy={busy}>
 		{#each list as item, i (item.key)}
@@ -62,14 +63,14 @@
 				<button
 					type="button"
 					class="act"
-					aria-label="Monter {item.title}"
+					aria-label={t('Monter {name}', { name: item.title })}
 					disabled={busy || i === 0}
 					onclick={() => move(i, -1)}>↑</button
 				>
 				<button
 					type="button"
 					class="act"
-					aria-label="Descendre {item.title}"
+					aria-label={t('Descendre {name}', { name: item.title })}
 					disabled={busy || i === list.length - 1}
 					onclick={() => move(i, 1)}>↓</button
 				>
@@ -81,15 +82,15 @@
 			type="button"
 			class="save font-mono text-data"
 			disabled={busy}
-			onclick={() => save(list.map((item) => item.key))}>ENREGISTRER</button
+			onclick={() => save(list.map((item) => item.key))}>{t('ENREGISTRER')}</button
 		>
 		{#if own}
 			<button
 				type="button"
 				class="close font-mono text-data"
 				disabled={busy}
-				title="Oublier l’ordre de ce desk : il reprend l’ordre commun à tous les desks"
-				onclick={() => save(null)}>ORDRE COMMUN</button
+				title={t('Réinitialiser l’ordre de ce desk pour reprendre l’ordre commun.')}
+				onclick={() => save(null)}>{t('ORDRE COMMUN')}</button
 			>
 		{/if}
 	</div>

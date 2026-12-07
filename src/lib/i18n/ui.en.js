@@ -14,15 +14,15 @@ export const UI_EN = {
 	'les desks': 'the desks',
 	'la recherche et les réglages': 'search and settings',
 	'l’horloge': 'the clock',
-	'{block} : tirer de gauche à droite, ou flèches gauche et droite d’un repère à l’autre ; Suppr pour sa place automatique.':
-		'{block}: drag left or right, or use the left and right arrows to jump between guides; Delete for its automatic place.',
+	'{block} : glisse horizontalement, ou utilise les flèches gauche/droite pour passer d’un repère à l’autre ; Suppr pour réinitialiser la position.':
+		'{block}: drag horizontally, or use left/right arrow keys to snap between guides; Delete to reset position.',
 	'NUIT BLANCHE, {name} ?': 'ALL-NIGHTER, {name}?',
 	'BONJOUR, {name}': 'GOOD MORNING, {name}',
 	'BON APRÈM, {name}': 'GOOD AFTERNOON, {name}',
 	'BONSOIR, {name}': 'GOOD EVENING, {name}',
 	'> connexion établie': '> connection established',
-	'Visite de l’extérieur : un affichage, sans terminal, réglages ni écriture. Pourquoi ?':
-		'Outside visit: display only, no terminal, settings or writing. Why?',
+	'Accès extérieur : lecture seule (sans terminal, réglages ni modification). Pourquoi ?':
+		'External access: read-only (no terminal, settings, or editing). Why?',
 	extérieur: 'outside',
 	'Rechercher ( / )': 'Search ( / )',
 	'Rechercher dans le tableau de bord': 'Search the dashboard',
@@ -30,8 +30,8 @@ export const UI_EN = {
 	'{n} résultats': { one: '{n} result', other: '{n} results' },
 	'aucun résultat': 'no results',
 	'Modifier la disposition': 'Edit layout',
-	'Une vue en étiquettes ne se modifie pas : elle reprend les cartes des autres desks':
-		'A label view cannot be edited: it shows the cards of the other desks',
+	'La disposition d’une vue en étiquettes n’est pas modifiable : elle rassemble les cartes des autres desks.':
+		'A label view layout cannot be edited: it gathers cards from the other desks.',
 	'Assistant IA': 'AI assistant',
 	'Réglages d’apparence': 'Appearance settings',
 
@@ -43,17 +43,18 @@ export const UI_EN = {
 	'Nom du desk {n}': 'Desk {n} name',
 	'Ordre des cartes de {name} sur téléphone': 'Phone card order for {name}',
 	'Ordre des cartes sur téléphone': 'Phone card order',
-	'en tête, fixe': 'first, fixed',
+	'épinglé en tête': 'pinned first',
 	'Monter {name}': 'Move {name} up',
 	'Descendre {name}': 'Move {name} down',
 	'Confirmer la suppression de {name}': 'Confirm deleting {name}',
 	'Supprimer {name}': 'Delete {name}',
 	'OUI ?': 'YES?',
-	'premier, fixe': 'first, fixed',
+	'principal, fixe': 'primary, fixed',
 	'+ NOUVEAU DESK': '+ NEW DESK',
-	'Ses cartes partent avec lui. OUI ? confirme.': 'Its cards go with it. YES? confirms.',
-	'Écrit tout de suite dans le YAML. Un nouveau desk s’ouvre en mode édition.':
-		'Written to the YAML at once. A new desk opens in edit mode.',
+	'Ses cartes seront aussi supprimées. Clique sur OUI ? pour confirmer.':
+		'Its cards will also be deleted. Click YES? to confirm.',
+	'Enregistré immédiatement dans le YAML. Un nouveau desk s’ouvre en mode édition.':
+		'Saved immediately to the YAML. A new desk opens in edit mode.',
 
 	// Panneau des réglages
 	RÉGLAGES: 'SETTINGS',
@@ -67,24 +68,25 @@ export const UI_EN = {
 	aucun: 'none',
 	AMBIANCE: 'MOOD',
 	PERSONNALISÉ: 'CUSTOM',
-	'Un préréglage remet le mouvement et les effets à ses valeurs, sans toucher aux couleurs, au fond ni aux cartes.':
-		'A preset resets motion and effects to its values, without touching colours, background or cards.',
-	'GARDER DANS': 'KEEP IN',
+	'Choisir un préréglage réinitialise le mouvement et les effets, sans toucher aux couleurs, au fond ni aux cartes.':
+		'Choosing a preset resets motion and effects without changing your colours, background, or cards.',
+	'GARDER DANS': 'SAVE TO',
 	'REMPLACER {name}': 'REPLACE {name}',
 	'PERSO {n}': 'CUSTOM {n}',
 	CALME: 'CALM',
-	'Ni glitch ni décodage, halo doux, logo qui ne s’anime que sur incident.':
-		'No glitches or decoding, soft glow, a logo that only moves on an incident.',
-	'Les réglages d’origine de Preemdesk.': 'Preemdesk’s original settings.',
+	'Sans glitch ni décodage, halo doux et logo animé uniquement en cas d’incident.':
+		'No glitches or decoding, soft glow, and logo animated only during incidents.',
+	'Les réglages d’origine de Preemdesk.': 'Default Preemdesk settings.',
 	KIOSQUE: 'KIOSK',
-	'Un écran mural qu’on lit de loin : rien ne saute, pas de salutation, bandeau lent.':
-		'A wall screen read from afar: nothing jumps, no greeting, slow ticker.',
-	'Ambiance à soi, enregistrée depuis ce panneau.': 'Your own mood, saved from this panel.',
+	'Pensé pour un écran mural : aucun effet brusque, pas de salutation, bandeau lent.':
+		'Designed for a wall display: no jarring effects, no greeting, slow ticker.',
+	'Ambiance personnalisée, enregistrée depuis ce panneau.':
+		'Custom preset saved from this panel.',
 	Couleurs: 'Colours',
 	'thème et couleurs perso': 'theme and custom colours',
 	Thème: 'Theme',
-	'Cinq thèmes livrés, ou « perso » : tes deux couleurs.':
-		'Five built-in themes, or “custom”: your two colours.',
+	'Cinq thèmes inclus, ou « perso » pour choisir tes deux couleurs.':
+		'Five built-in themes, or “custom” to pick your own two colours.',
 	jaune: 'yellow',
 	rose: 'pink',
 	perso: 'custom',
@@ -97,8 +99,8 @@ export const UI_EN = {
 		'Colour too dark: text and labels would be hard to read on the cards. Pick a lighter shade.',
 	Fond: 'Background',
 	'derrière les cartes': 'behind the cards',
-	'Noir, vieil écran, néon, horizon rétro, ou une image.':
-		'Black, old screen, neon, retro horizon, or an image.',
+	'Noir (OLED), écran CRT, néon, horizon rétro ou image personnalisée.':
+		'Black (OLED), CRT screen, neon, retro horizon, or custom image.',
 	néon: 'neon',
 	rétro: 'retro',
 	Image: 'Image',
@@ -112,8 +114,8 @@ export const UI_EN = {
 		'Holo: a slanted sheen. Glass: the background blurred behind the card.',
 	verre: 'glass',
 	Opacité: 'Opacity',
-	'Sous 85 %, les libellés se lisent mal sur le fond rétro.':
-		'Below 85%, labels are hard to read on the retro background.',
+	'Sous 85 %, la lisibilité baisse sur le fond rétro.':
+		'Below 85%, readability drops on the retro background.',
 	'Couleur du liseré': 'Edge colour',
 	'Le trait fin autour de chaque carte.': 'The thin line around each card.',
 	gris: 'grey',
@@ -123,42 +125,42 @@ export const UI_EN = {
 		'Notched bars, or a continuous glowing line.',
 	crantées: 'notched',
 	'Logos des services': 'Service logos',
-	'Dans Services, Flux, Invités, Liens et les réglages, devant chaque nom, aux couleurs du thème ; dans Topologie, au-dessus du bloc visé.':
-		'In Services, Flow, Guests, Links and the settings, before each name, in the theme’s colours; in Topology, above the targeted block.',
-	'Cartes qui défilent': 'Scrolling cards',
-	'En mode édition, une carte peut être plus petite que son contenu : il défile.':
-		'In edit mode, a card can be smaller than its content: it scrolls.',
+	'Affiche le logo de chaque service devant son nom (aux couleurs du thème), et au survol dans Topologie.':
+		'Shows each service’s logo before its name (in theme colours), and on hover in Topology.',
+	'Contenu défilant': 'Scrollable content',
+	'Autorise à réduire une carte sous la taille de son contenu (avec barre de défilement).':
+		'Allows shrinking a card smaller than its content (adds a scrollbar).',
 	'Mouvement et effets': 'Motion and effects',
-	'ce qui bouge et brille': 'what moves and shines',
+	'ce qui bouge et brille': 'what moves and glows',
 	Animations: 'Animations',
-	'Tout ce qui bouge. « Réduire les animations » du système passe avant.':
-		'Everything that moves. The system’s “Reduce motion” comes first.',
+	'Active les animations de l’interface. Le réglage système « Réduire les animations » reste prioritaire.':
+		'Enables UI animations. The system “Reduce motion” setting takes priority.',
 	Glitchs: 'Glitches',
-	'Les sursauts du logo et des titres.': 'The jolts of the logo and titles.',
+	'Les sursauts du logo et des titres.': 'Glitch effects on the logo and titles.',
 	Halo: 'Glow',
-	'La lueur autour des chiffres et des traits.': 'The glow around figures and lines.',
-	'Intensité du halo': 'Glow strength',
+	'La lueur autour des chiffres et des traits.': 'Glow around numbers and borders.',
+	'Intensité du halo': 'Glow intensity',
 	Comètes: 'Comets',
-	'Le trait lumineux qui parcourt les courbes de la carte Ressources ; « aucune » le retire.':
-		'The bright streak running along the Resources card’s curves; “none” removes it.',
+	'Trait lumineux qui parcourt les courbes de la carte Ressources (« aucune » pour désactiver).':
+		'Glowing streak travelling along the Resources card curves (“none” to disable).',
 	lentes: 'slow',
 	normales: 'normal',
 	rapides: 'fast',
 	'logo et décodage du titre': 'logo and title decoding',
 	'Logo animé': 'Animated logo',
-	"Tout le temps, ou seulement quand un incident n'a pas été vu.":
-		'All the time, or only when an incident hasn’t been seen.',
+	'En continu, ou uniquement lorsqu’un incident est en cours.':
+		'Continuously, or only while an incident is active.',
 	toujours: 'always',
 	'sur incident': 'on incident',
 	'Éclats du logo': 'Logo shards',
 	'Les fragments colorés qui jaillissent autour du logo.':
-		'The coloured fragments bursting around the logo.',
+		'Coloured fragments bursting around the logo.',
 	'Glitch du logo': 'Logo glitch',
 	'Les rafales qui déchirent le logo en rouge et cyan.':
-		'The bursts that tear the logo into red and cyan.',
+		'Glitch bursts splitting the logo into red and cyan.',
 	'Décodage du titre': 'Title decoding',
-	"Ton titre s'écrit lettre à lettre en arrivant.":
-		'Your title types itself out letter by letter on load.',
+	'Affiche ton titre lettre par lettre au chargement.':
+		'Reveals your title letter by letter on load.',
 	'd’un coup': 'instant',
 	'En-tête et bandeau': 'Header and ticker',
 	'le haut et le bas de l’écran': 'top and bottom of the screen',
@@ -178,80 +180,82 @@ export const UI_EN = {
 	'Le temps que chaque info reste affichée.': 'How long each item stays on screen.',
 	lent: 'slow',
 	rapide: 'fast',
-	'relais du titre et du logo': 'title and logo relay',
-	'Durée du titre': 'Title time',
-	'Ton titre et le logo PREEMDESK se relaient : le temps passé sur ton titre.':
-		'Your title and the PREEMDESK logo take turns: the time spent on your title.',
-	'Durée du logo': 'Logo time',
-	'Le temps passé sur le logo. Aucune : ton titre reste seul.':
-		'The time spent on the logo. None: your title stays alone.',
+	'alternance titre / logo': 'title / logo alternation',
+	'Durée du titre': 'Title duration',
+	'Durée d’affichage de ton titre avant de basculer sur le logo PREEMDESK.':
+		'How long your title stays visible before switching to the PREEMDESK logo.',
+	'Durée du logo': 'Logo duration',
+	'Durée d’affichage du logo (« aucune » pour garder ton titre en permanence).':
+		'How long the logo stays visible (“none” to keep your title permanently).',
 	Navigation: 'Navigation',
 	'ouvrir et chercher': 'open and search',
 	'Recherche web': 'Web search',
-	"Entrée dans le champ de l'en-tête cherche sur ce moteur quand aucun service ne répond. « ?mots » y va directement.":
-		'Enter in the header field searches this engine when no service matches. “?words” goes straight there.',
-	'Services dans la page': 'Services in the page',
+	'Appuyer sur Entrée dans la recherche lance une recherche web si aucun service ne correspond. Préfixe par « ? » pour chercher directement.':
+		'Pressing Enter in search runs a web search when no service matches. Prefix with “?” to search directly.',
+	'Services dans la page': 'Services in page',
 	"Un service s'ouvre dans une fenêtre sous l'en-tête. Ctrl+clic : un onglet.":
-		'A service opens in a window under the header. Ctrl+click: a tab.',
+		'Opens services in an overlay below the header. Ctrl+click opens a new tab.',
 	Performances: 'Performance',
-	'pour une petite machine': 'for a small machine',
+	'pour une petite machine': 'for low-power devices',
 	'Mode léger': 'Light mode',
-	"Plus rien ne bouge ni ne brille, fond noir ; les données continuent d'arriver.":
-		'Nothing moves or shines, black background; data keeps coming in.',
-	Rafraîchissement: 'Refresh',
+	'Désactive les animations, effets et fonds animés ; les données restent à jour.':
+		'Disables animations, effects, and animated backgrounds; live data stays active.',
+	Rafraîchissement: 'Refresh rate',
 	"Pour les cartes qui n'ont pas leur propre rythme. Éco : 3 fois moins souvent.":
-		'For cards without their own pace. Eco: 3 times less often.',
-	vif: 'brisk',
+		'Default for cards without a custom interval. Eco: 3× less often.',
 	éco: 'eco',
-	'Rythme à côté des titres': 'Pace next to titles',
-	'« ↻ 5 s » sur chaque carte, au lieu du survol seul.': '“↻ 5 s” on each card, not just on hover.',
-	'Images des caméras': 'Camera images',
-	"Coupées, la carte Caméras n'affiche plus rien.": 'Off, the Cameras card shows nothing.',
+	'Rythme à côté des titres': 'Show refresh rate',
+	'Affiche « ↻ 5 s » en permanence à côté du titre, au lieu du survol uniquement.':
+		'Always shows “↻ 5 s” next to card titles instead of on hover only.',
+	'Images des caméras': 'Camera feeds',
+	'Si désactivé, la carte Caméras n’affiche aucun flux ni aperçu.':
+		'When disabled, the Cameras card displays no feeds or snapshots.',
 	Alertes: 'Alerts',
-	"l'alerte critique à l'écran, les bilans": 'on-screen alert, reports',
+	'effets critiques, bilans, diagnostic IA': 'critical effects, reports, AI diagnosis',
 	'Tracé ECG': 'ECG trace',
-	"Un électrocardiogramme passe sous l'en-tête.": 'An electrocardiogram runs under the header.',
+	"Un électrocardiogramme passe sous l'en-tête.": 'Displays an ECG trace below the header.',
 	'Bords rouges': 'Red edges',
-	"Les bords de l'écran rougissent.": 'The screen’s edges turn red.',
+	"Les bords de l'écran rougissent.": 'Tints the screen edges red.',
 	Gyrophare: 'Beacon',
-	'Des faisceaux tournent sur la page.': 'Beams sweep across the page.',
+	'Des faisceaux tournent sur la page.': 'Sweeping beacon beams across the screen.',
 	Intrusion: 'Breach',
-	'Une cible, un balayage et des fragments.': 'A target, a sweep and fragments.',
+	'Affiche un effet d’intrusion (viseur, balayage et fragments de texte).':
+		'Displays a breach overlay (reticle, scan sweep, and text shards).',
 	'Rythme lent': 'Slow pace',
-	'Tous ces effets, deux fois plus lents.': 'All these effects, twice as slow.',
+	'Divise par deux la vitesse des effets d’alerte.': 'Halves the speed of all alert effects.',
 	Son: 'Sound',
 	"Un bip à l'arrivée de l'alerte (après un premier clic dans la page).":
-		'A beep when the alert arrives (after a first click in the page).',
-	Essayer: 'Try',
-	'Un incident fictif se déclenche sur le tableau, avec ces effets ; VU l’arrête.':
-		'A mock incident fires on the dashboard, with these effects; SEEN stops it.',
+		'Plays a beep when an alert triggers (requires a prior click on the page).',
+	Essayer: 'Test alert',
+	'Déclenche un incident fictif avec les effets actifs ; clique sur VU pour l’arrêter.':
+		'Triggers a mock incident with active effects; click SEEN to dismiss it.',
 	TESTER: 'TEST',
 	Bilans: 'Reports',
-	'Envoyés aux notifications à 9 h, le lundi pour la semaine, le 1er pour les autres ; relus dans HISTORIQUE › BILANS. Aucun coché : aucun envoi.':
-		'Sent to notifications at 9 am, on Monday for the week, on the 1st for the others; read again in HISTORY › REPORTS. None ticked: nothing sent.',
+	'Envoyés à 9 h vers tes destinations de notification (le lundi pour la semaine, le 1er du mois pour les autres) et consultables dans HISTORIQUE › BILANS. Tout décocher désactive l’envoi.':
+		'Sent at 9 am to your notification targets (Monday for weekly, 1st of the month for others) and readable in HISTORY › REPORTS. Uncheck all to disable.',
 	SEMAINE: 'WEEK',
 	MOIS: 'MONTH',
 	TRIMESTRE: 'QUARTER',
 	SEMESTRE: 'HALF-YEAR',
 	ANNÉE: 'YEAR',
 	'Diagnostic IA': 'AI diagnosis',
-	'Une panne critique encore là au bout de 10 min : un appel au modèle de l’assistant, une fois par panne, 3 par jour au plus. Gardé dans la BOÎTE NOIRE, envoyé aux notifications.':
-		'A critical outage still there after 10 min: one call to the assistant’s model, once per outage, 3 a day at most. Kept in the BLACK BOX, sent to notifications.',
+	'Si une panne critique dure plus de 10 min, l’assistant l’analyse automatiquement (1 fois par panne, max. 3/jour). Le diagnostic est enregistré dans la BOÎTE NOIRE et envoyé en notification.':
+		'Automatically analyses critical outages lasting over 10 min (once per outage, max 3/day). Saved in BLACK BOX and sent to notifications.',
 	AUTOMATIQUE: 'AUTOMATIC',
 	Langue: 'Language',
 	'interface, alertes, dates': 'interface, alerts, dates',
-	'L’interface, les alertes, le journal et les notifications ; les dates et les nombres suivent.':
-		'The interface, alerts, log and notifications; dates and numbers follow.',
+	'S’applique à l’interface, aux alertes, au journal, aux notifications ainsi qu’au format des dates et des nombres.':
+		'Applies to the interface, alerts, logs, notifications, and date/number formatting.',
 	'connecté : {user}': 'signed in: {user}',
 	'connecté par mot de passe': 'signed in with password',
 	'SE DÉCONNECTER': 'SIGN OUT',
-	'{n} réglages en aperçu seulement : enregistre pour les garder.': {
-		one: '{n} setting in preview only: save to keep it.',
-		other: '{n} settings in preview only: save to keep them.'
+	'{n} réglages non enregistrés : clique sur ENREGISTRER pour les conserver.': {
+		one: '{n} unsaved setting: click SAVE to keep it.',
+		other: '{n} unsaved settings: click SAVE to keep them.'
 	},
 	'Tout est enregistré dans le YAML.': 'Everything is saved in the YAML.',
-	'Aperçu non enregistré : ces choix restent dans l’adresse de la page.':
-		'Unsaved preview: these choices live in the page address.',
+	'Aperçu temporaire : ces choix sont conservés dans l’URL de la page uniquement.':
+		'Temporary preview: these choices are stored in the page URL only.',
 	ANNULER: 'CANCEL',
 	'ÉCRITURE…': 'WRITING…',
 	'ENREGISTRER {n}': 'SAVE {n}',
@@ -264,12 +268,12 @@ export const UI_EN = {
 	mégapole: 'megacity',
 	'Liste des fonds indisponible.': 'Background list unavailable.',
 	'Serveur injoignable : rien n’a été écrit.': 'Server unreachable: nothing was written.',
-	'le serveur refuse les fichiers de cette taille : lance-le avec BODY_SIZE_LIMIT=17M.':
-		'the server refuses files this large: start it with BODY_SIZE_LIMIT=17M.',
+	'fichier trop volumineux pour le serveur (lance-le avec BODY_SIZE_LIMIT=17M).':
+		'file too large for the server (start it with BODY_SIZE_LIMIT=17M).',
 	'Refusé ({status}).': 'Refused ({status}).',
-	'{file} : {mb} Mo au plus.': '{file}: {mb} MB at most.',
-	'{name} ajoutée : enregistre pour la garder comme fond.':
-		'{name} added: save to keep it as background.',
+	'{file} : {mb} Mo maximum.': '{file}: {mb} MB max.',
+	'Image « {name} » ajoutée : enregistre pour l’appliquer comme fond.':
+		'Image “{name}” added: save to apply it as background.',
 	'{name} retirée.': '{name} removed.',
 	'Lecture des fonds…': 'Reading backgrounds…',
 	'ENVOI…': 'UPLOADING…',
@@ -279,5 +283,117 @@ export const UI_EN = {
 	RETIRER: 'REMOVE',
 	'Choisis une image.': 'Pick an image.',
 	'JPEG, PNG ou WebP fixe, {mb} Mo et {px} px au plus.':
-		'JPEG, PNG or still WebP, {mb} MB and {px} px at most.'
+		'JPEG, PNG or still WebP, {mb} MB and {px} px at most.',
+
+	// Mode édition
+	CARTES: 'CARDS',
+	GRAVITÉ: 'SEVERITY',
+	critique: 'critical',
+	avertissement: 'warning',
+	info: 'info',
+	HAUT: 'TOP',
+	BAS: 'BOTTOM',
+	'En-tête en haut': 'Header at top',
+	'En-tête en bas': 'Header at bottom',
+	'Mode édition': 'Edit mode',
+	'MODE ÉDITION': 'EDIT MODE',
+	'Disposition de cet écran': 'Layout for this screen',
+	'Position de l’en-tête': 'Header position',
+	'EN-TÊTE': 'HEADER',
+	BIBLIOTHÈQUE: 'LIBRARY',
+	ENREGISTRER: 'SAVE',
+	'Le premier desk reste fixe en tête. Rien n’est enregistré avant de cliquer sur ENREGISTRER.':
+		'The primary desk stays pinned first. Nothing is saved until you click SAVE.',
+	'+ AJOUTER UN DESK': '+ ADD A DESK',
+	Bibliothèque: 'Library',
+	Rubriques: 'Sections',
+	'Chercher une carte…': 'Search for a card…',
+	'Chercher une carte': 'Search for a card',
+	'présente sur : {desks}': 'placed on: {desks}',
+	'Ajouter {name}': 'Add {name}',
+	'Aucune carte pour « {query} ».': 'No card matching “{query}”.',
+	'Toutes les cartes sont déjà sur le tableau de bord.': 'All cards are already on the dashboard.',
+	'Critique ouvre le bandeau d’alerte, Avertissement s’affiche dans la carte Alertes, Info s’inscrit dans le journal.':
+		'Critical opens the alert banner, Warning shows in the Alerts card, Info is logged only.',
+
+	// Ordre mobile
+	'Ordre mobile de {name}': 'Mobile order for {name}',
+	'Ordre des cartes sur mobile, de haut en bas. La disposition sur ordinateur n’est pas modifiée.':
+		'Card order on mobile, from top to bottom. Your desktop layout is not changed.',
+	'Réinitialiser l’ordre de ce desk pour reprendre l’ordre commun.':
+		'Reset this desk’s order to use the shared default order.',
+	'ORDRE COMMUN': 'DEFAULT ORDER',
+
+	// Détection de la topologie
+	'Impossible de lancer la détection : aucune modification effectuée.':
+		'Could not run detection: nothing was changed.',
+	'{n} éléments ajoutés au YAML.': {
+		one: '{n} item added to the YAML.',
+		other: '{n} items added to the YAML.'
+	},
+	'Détection de la topologie': 'Topology detection',
+	TOPOLOGIE: 'TOPOLOGY',
+	'Lit tes sources configurées (Proxmox, Cloudflare, Caddy, AdGuard, Portainer, Frigate) et propose ce qui manque dans le YAML. Les liens que ces sources ne connaissent pas restent à déclarer.':
+		'Reads your configured sources (Proxmox, Cloudflare, Caddy, AdGuard, Portainer, Frigate) and suggests what is missing from the YAML. Links unknown to these sources must still be declared manually.',
+	'DÉTECTION…': 'DETECTING…',
+	'DÉTECTER LA TOPOLOGIE': 'DETECT TOPOLOGY',
+	'Aucun nouvel élément détecté : le YAML contient déjà tout ce que tes sources exposent.':
+		'No new items found: the YAML already includes everything exposed by your sources.',
+	NŒUDS: 'NODES',
+	LIENS: 'LINKS',
+	'AJOUTER {n} ÉLÉMENTS AU YAML': {
+		one: 'ADD {n} ITEM TO YAML',
+		other: 'ADD {n} ITEMS TO YAML'
+	},
+
+	// Fenêtre de service intégrée & Kiosque
+	'Service {name}': '{name} service',
+	Adresse: 'Address',
+	Actualiser: 'Refresh',
+	'Ouvrir dans un nouvel onglet (utile si le service refuse l’affichage intégré).':
+		'Open in a new tab (useful if the service refuses embedded viewing).',
+	OUVRIR: 'OPEN',
+	CONNEXION: 'CONNECTING',
+	'Interface de {name}': '{name} interface',
+	'Écran en veille : touche pour le rallumer': 'Screen asleep: tap to wake',
+
+	// Assistant IA
+	FAITS: 'FACTS',
+	JOURNAUX: 'LOGS',
+	TOUT: 'ALL',
+	'Assistant injoignable.': 'Assistant unreachable.',
+	'Session expirée : reconnecte-toi dans les réglages.':
+		'Session expired: sign in again in settings.',
+	'Pas de réponse du serveur.': 'No response from server.',
+	'Chat de l’assistant': 'Assistant chat',
+	'L’assistant nécessite le mot de passe admin :': 'The assistant requires the admin password:',
+	'connecte-toi dans les réglages': 'sign in via settings',
+	'niveau {level} · {used} / {budget} jetons aujourd’hui':
+		'level {level} · {used} / {budget} tokens today',
+	'Journal vide. Chaque conversation y enregistre un résumé (constat et piste proposée) qui me sert de mémoire pour la suivante.':
+		'Log is empty. Each conversation saves a short summary (finding and suggested lead) used as memory for the next one.',
+	'Panne revenue le {date}': 'Outage recurred on {date}',
+	'Panne résolue le {date}, non réapparue': 'Outage resolved on {date}, has not recurred',
+	'Panne toujours en cours': 'Outage still ongoing',
+	'Effacer : {item}': 'Delete: {item}',
+	EFFACER: 'DELETE',
+	'Je consulte l’état du homelab, les services, les conteneurs et la boîte noire, en lecture seule. Les commandes que je propose se lancent manuellement dans le shell ; vérifie bien celles en rouge avant de les exécuter.':
+		'I inspect your homelab status, services, containers, and black box in read-only mode. Suggested commands must be run manually in the shell; review red commands carefully before running them.',
+	'L’assistant analyse les données…': 'Assistant is analysing data…',
+	'Ta question': 'Your question',
+	'Pourquoi Sonarr est tombé cette nuit ?': 'Why did Sonarr go down last night?',
+	ENVOYER: 'SEND',
+	'TOUT EFFACER': 'CLEAR ALL',
+	CONFIRMER: 'CONFIRM',
+	NOUVELLE: 'NEW',
+	JOURNAL: 'LOG',
+
+	// Connexion
+	'Connexion impossible.': 'Could not sign in.',
+	Accès: 'Access',
+	ACCÈS: 'ACCESS',
+	'Mot de passe': 'Password',
+	ENTRER: 'ENTER',
+	'L’accès à ce tableau de bord passe par ton proxy d’authentification. Utilise l’adresse protégée par celui-ci.':
+		'Access to this dashboard is handled by your authentication proxy. Use the URL it protects.'
 };

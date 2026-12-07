@@ -1,6 +1,7 @@
 <script>
 	import { onMount } from 'svelte';
 	import { canFrame, normalizeAddress } from '#lib/frame.js';
+	import { t } from '#lib/i18n/t.js';
 
 	/** Sans réponse de l'iframe après ce délai, on montre quand même ce qu'elle affiche. */
 	const REVEAL_MS = 6000;
@@ -112,7 +113,7 @@
 	class="frame"
 	class:full={!place.side}
 	class:closing
-	aria-label="Service {name}"
+	aria-label={t('Service {name}', { name })}
 	style="--top:{place.top}px;--bottom:{place.bottom}px;--side:{place.side}px"
 	{onclick}
 	onclose={() => {
@@ -138,7 +139,7 @@
 				inputmode="url"
 				autocomplete="off"
 				spellcheck="false"
-				aria-label="Adresse"
+				aria-label={t('Adresse')}
 				bind:value={address}
 			/>
 		</form>
@@ -146,8 +147,8 @@
 			<button
 				type="button"
 				class="cw-card-action refresh"
-				title="Actualiser"
-				aria-label="Actualiser"
+				title={t('Actualiser')}
+				aria-label={t('Actualiser')}
 				onclick={() => (attempt += 1)}
 			>
 				<svg viewBox="0 0 24 24" aria-hidden="true">
@@ -159,11 +160,11 @@
 				href={current}
 				target="_blank"
 				rel="noopener noreferrer"
-				title="Page vide ou refusée : l'ouvrir dans un onglet"
-				onclick={shutdown}>OUVRIR ↗</a
+				title={t('Ouvrir dans un nouvel onglet (utile si le service refuse l’affichage intégré).')}
+				onclick={shutdown}>{t('OUVRIR')} ↗</a
 			>
 			<!-- svelte-ignore a11y_autofocus -->
-			<button type="button" class="cw-card-action" autofocus onclick={shutdown}>FERMER</button>
+			<button type="button" class="cw-card-action" autofocus onclick={shutdown}>{t('FERMER')}</button>
 		</div>
 	</div>
 	{#if animated && !booted}
@@ -183,14 +184,14 @@
 			<!-- L'écran d'attente : il tient la place du service pendant l'allumage et le chargement. -->
 			<div class="waiting" class:moving={animated}>
 				<p class="loading font-mono" role="status">
-					CONNEXION // {name}<span class="cursor" aria-hidden="true">_</span>
+					{t('CONNEXION')} // {name}<span class="cursor" aria-hidden="true">_</span>
 				</p>
 			</div>
 		{/if}
 		{#key `${current}|${attempt}`}
 			<iframe
 				class:shown
-				title="Interface de {name}"
+				title={t('Interface de {name}', { name })}
 				src={current}
 				referrerpolicy="no-referrer"
 				allow="fullscreen; clipboard-read; clipboard-write"

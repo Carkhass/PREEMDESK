@@ -1,5 +1,6 @@
 <script>
 	import { SHIFT_MS, SHIFT_PX, WAKE_MS, isAsleep } from '#lib/kiosk.js';
+	import { t } from '#lib/i18n/t.js';
 
 	/**
 	 * Ce que fait un écran dédié, selon son adresse (`kioskOptions`) : tourner entre les desks, se décaler
@@ -66,7 +67,7 @@
 	<button
 		type="button"
 		class="sleep"
-		aria-label="Écran en veille : toucher pour le rallumer"
+		aria-label={t('Écran en veille : touche pour le rallumer')}
 		onclick={wake}
 	></button>
 {/if}

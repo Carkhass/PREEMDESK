@@ -1,5 +1,6 @@
 <script>
 	import { fly } from 'svelte/transition';
+	import { t } from '#lib/i18n/t.js';
 	import { libraryGroups } from '#lib/widgets/edit.js';
 
 	/**
@@ -54,19 +55,19 @@
 	const groups = $derived(libraryGroups(library, query));
 
 	const TABS = [
-		{ id: 'cards', label: 'CARTES' },
-		{ id: 'severity', label: 'GRAVITÉ' }
+		{ id: 'cards', label: t('CARTES') },
+		{ id: 'severity', label: t('GRAVITÉ') }
 	];
-	/** Les gravités que l'on choisit, écrites en anglais dans le YAML, montrées en français. */
+	/** Les gravités que l'on choisit, écrites en anglais dans le YAML, montrées dans la langue de l'interface. */
 	const LEVELS = [
-		{ id: 'critical', label: 'critique' },
-		{ id: 'warning', label: 'alerte' },
-		{ id: 'info', label: 'info' }
+		{ id: 'critical', label: t('critique') },
+		{ id: 'warning', label: t('avertissement') },
+		{ id: 'info', label: t('info') }
 	];
-	/** @type {{ side: 'top' | 'bottom', label: string }[]} */
+	/** @type {{ side: 'top' | 'bottom', label: string, aria: string }[]} */
 	const SIDES = [
-		{ side: 'top', label: 'HAUT' },
-		{ side: 'bottom', label: 'BAS' }
+		{ side: 'top', label: t('HAUT'), aria: t('En-tête en haut') },
+		{ side: 'bottom', label: t('BAS'), aria: t('En-tête en bas') }
 	];
 	let tab = $state('cards');
 </script>
@@ -75,10 +76,10 @@
 	id="edit-bar"
 	class="bar font-mono"
 	role="region"
-	aria-label="Mode édition"
+	aria-label={t('Mode édition')}
 	transition:fly|global={{ y: -64, opacity: 1, duration: motionMs }}
 >
-	<strong class="title">MODE ÉDITION</strong>
+	<strong class="title">{t('MODE ÉDITION')}</strong>
 
 	<div class="cw-chain">
 		<button type="button" class="cmd cw-chain-item" popovertarget="edit-desks">DESKS</button>
@@ -86,7 +87,7 @@
 
 	{#if screen}
 		<!-- La disposition de cet écran : chaque taille d'écran peut avoir la sienne. -->
-		<div class="cw-chain" role="group" aria-label="Disposition de cet écran">
+		<div class="cw-chain" role="group" aria-label={t('Disposition de cet écran')}>
 			<span class="cmd cw-chain-item legend">{screen.label}</span>
 			{#each screen.actions as action (action.label)}
 				<button
@@ -101,14 +102,14 @@
 
 	{#if header}
 		<!-- Le bord de l'écran où se pose l'en-tête, pour tous les desks. -->
-		<div class="cw-chain" role="group" aria-label="Place de l'en-tête">
-			<span class="cmd cw-chain-item legend" aria-hidden="true">EN-TÊTE</span>
-			{#each SIDES as { side, label } (side)}
+		<div class="cw-chain" role="group" aria-label={t('Position de l’en-tête')}>
+			<span class="cmd cw-chain-item legend" aria-hidden="true">{t('EN-TÊTE')}</span>
+			{#each SIDES as { side, label, aria } (side)}
 				<button
 					type="button"
 					class="cmd cw-chain-item"
 					aria-pressed={header.side === side}
-					aria-label="En-tête en {label.toLowerCase()}"
+					aria-label={aria}
 					onclick={() => header.onchoose(side)}>{label}</button
 				>
 			{/each}
@@ -118,7 +119,7 @@
 	<div class="cw-chain">
 		{#if !borrowed}
 			<button type="button" class="cmd cw-chain-item" popovertarget="edit-library"
-				>BIBLIOTHÈQUE</button
+				>{t('BIBLIOTHÈQUE')}</button
 			>
 		{/if}
 	</div>
@@ -127,10 +128,10 @@
 
 	<div class="cw-chain">
 		<button type="button" class="cmd cw-chain-item" disabled={saving} onclick={oncancel}
-			>ANNULER</button
+			>{t('ANNULER')}</button
 		>
 		<button type="button" class="cmd save cw-chain-item" disabled={saving} onclick={onsave}>
-			{saving ? 'ÉCRITURE…' : 'ENREGISTRER'}
+			{saving ? t('ÉCRITURE…') : t('ENREGISTRER')}
 		</button>
 	</div>
 </div>
@@ -143,7 +144,7 @@
 				type="button"
 				class="cmd cw-chain-item"
 				popovertarget="edit-desks"
-				popovertargetaction="hide">FERMER</button
+				popovertargetaction="hide">{t('FERMER')}</button
 			>
 		</div>
 	</div>
@@ -155,7 +156,7 @@
 					type="text"
 					maxlength="24"
 					value={desk.name}
-					aria-label="Nom du desk {i + 1}"
+					aria-label={t('Nom du desk {n}', { n: i + 1 })}
 					onchange={(e) => onrenamedesk(i, e.currentTarget.value)}
 				/>
 				{#if i > 0}
@@ -164,20 +165,20 @@
 							type="button"
 							class="cmd arrow cw-chain-item"
 							disabled={i === 1}
-							aria-label="Avancer {desk.name}"
+							aria-label={t('Monter {name}', { name: desk.name })}
 							onclick={() => onmovedesk(i, -1)}>↑</button
 						>
 						<button
 							type="button"
 							class="cmd arrow cw-chain-item"
 							disabled={i === desks.length - 1}
-							aria-label="Reculer {desk.name}"
+							aria-label={t('Descendre {name}', { name: desk.name })}
 							onclick={() => onmovedesk(i, 1)}>↓</button
 						>
 						<button
 							type="button"
 							class="cmd arrow cw-chain-item"
-							aria-label="Supprimer {desk.name}"
+							aria-label={t('Supprimer {name}', { name: desk.name })}
 							onclick={() => onremovedesk(i)}>✕</button
 						>
 					</div>
@@ -185,17 +186,17 @@
 			</div>
 		{/each}
 		<p class="note">
-			Le premier desk reste en tête. Annuler rétablit tout : rien n'est écrit avant ENREGISTRER.
+			{t('Le premier desk reste fixe en tête. Rien n’est enregistré avant de cliquer sur ENREGISTRER.')}
 		</p>
 		<div class="cw-chain">
-			<button type="button" class="cmd cw-chain-item" onclick={onadddesk}>+ AJOUTER UN DESK</button>
+			<button type="button" class="cmd cw-chain-item" onclick={onadddesk}>{t('+ AJOUTER UN DESK')}</button>
 		</div>
 	</div>
 </div>
 
-<div id="edit-library" popover class="library font-mono" role="dialog" aria-label="Bibliothèque">
+<div id="edit-library" popover class="library font-mono" role="dialog" aria-label={t('Bibliothèque')}>
 	<div class="group">
-		<div class="cw-chain" role="group" aria-label="Rubriques">
+		<div class="cw-chain" role="group" aria-label={t('Rubriques')}>
 			{#each TABS as item (item.id)}
 				<button
 					type="button"
@@ -210,7 +211,7 @@
 				type="button"
 				class="cmd cw-chain-item"
 				popovertarget="edit-library"
-				popovertargetaction="hide">FERMER</button
+				popovertargetaction="hide">{t('FERMER')}</button
 			>
 		</div>
 	</div>
@@ -221,8 +222,8 @@
 				<input
 					class="find"
 					type="search"
-					placeholder="Chercher une carte…"
-					aria-label="Chercher une carte"
+					placeholder={t('Chercher une carte…')}
+					aria-label={t('Chercher une carte')}
 					bind:value={query}
 				/>
 			{/if}
@@ -232,15 +233,16 @@
 					<div class="row">
 						<span class="grow-1"
 							><span class="name">{item.title}</span><span class="note">{item.note}</span
-							>{#if item.placed?.length}<span class="placed">posée : {item.placed.join(', ')}</span
+							>{#if item.placed?.length}<span class="placed"
+									>{t('présente sur : {desks}', { desks: item.placed.join(', ') })}</span
 								>{/if}</span
 						>
 						<div class="cw-chain">
 							<button
 								type="button"
 								class="cmd cw-chain-item"
-								aria-label="Ajouter {item.title}"
-								onclick={item.onadd}>AJOUTER</button
+								aria-label={t('Ajouter {name}', { name: item.title })}
+								onclick={item.onadd}>{t('AJOUTER')}</button
 							>
 						</div>
 					</div>
@@ -248,13 +250,15 @@
 			{:else}
 				<p class="note">
 					{library.length
-						? `Aucune carte pour « ${query.trim()} ».`
-						: 'Toutes les cartes sont déjà sur le tableau.'}
+						? t('Aucune carte pour « {query} ».', { query: query.trim() })
+						: t('Toutes les cartes sont déjà sur le tableau de bord.')}
 				</p>
 			{/each}
 		{:else}
 			<p class="note">
-				Critique déclenche l'onglet ALERTE, alerte reste dans sa carte, info au journal.
+				{t(
+					'Critique ouvre le bandeau d’alerte, Avertissement s’affiche dans la carte Alertes, Info s’inscrit dans le journal.'
+				)}
 			</p>
 			{#snippet choice(
 				/** @type {string} */ label,

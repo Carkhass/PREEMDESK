@@ -1,4 +1,5 @@
 <script>
+	import { t } from '#lib/i18n/t.js';
 	import { cardVars } from '#lib/theme/appearance.js';
 	import { themeVars } from '#lib/theme/themes.js';
 	import Panel from '#lib/ui/Panel.svelte';
@@ -28,15 +29,15 @@
 		busy = false;
 		// Une navigation complète : la page d'accueil se charge avec la nouvelle session.
 		if (result?.ok) location.assign(data.to);
-		else message = result?.message ?? 'Connexion impossible.';
+		else message = result?.message ?? t('Connexion impossible.');
 	}
 </script>
 
-<svelte:head><title>{data.title} · Accès</title></svelte:head>
+<svelte:head><title>{data.title} · {t('Accès')}</title></svelte:head>
 
 <div class="page" class:still={!data.appearance.animations} style={rootStyle}>
 	<main class="narrow">
-		<Panel tag="ACCÈS">
+		<Panel tag={t('ACCÈS')}>
 			{#snippet aside()}
 				<!-- Le nom du tableau de bord, à droite de l'étiquette, comme l'état d'une carte. -->
 				<p class="brand font-mono">{data.title}</p>
@@ -44,7 +45,7 @@
 			{#if data.password}
 				<form class="login" onsubmit={login}>
 					<label class="field">
-						<span class="label">Mot de passe</span>
+						<span class="label">{t('Mot de passe')}</span>
 						<!-- svelte-ignore a11y_autofocus -->
 						<input
 							class="input font-mono"
@@ -59,15 +60,16 @@
 						<p class="message" role="status">{message}</p>
 						<div class="cw-chain">
 							<button type="submit" class="cmd save cw-chain-item" disabled={busy || !password}
-								>ENTRER</button
+								>{t('ENTRER')}</button
 							>
 						</div>
 					</div>
 				</form>
 			{:else}
 				<p class="note font-mono">
-					Ce tableau de bord s'ouvre par son proxy d'authentification. Passe par l'adresse qu'il
-					protège.
+					{t(
+						'L’accès à ce tableau de bord passe par ton proxy d’authentification. Utilise l’adresse protégée par celui-ci.'
+					)}
 				</p>
 			{/if}
 		</Panel>
