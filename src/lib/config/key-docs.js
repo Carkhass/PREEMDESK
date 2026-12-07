@@ -149,6 +149,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	auth: 'L’accès à la page : un mot de passe (PREEMDESK_AUTH_PASSWORD, variable du conteneur), l’en-tête d’un proxy d’authentification (header), ou les deux. Sans aucun, la page reste ouverte. S’identifier ne change pas ce que permet chaque zone.',
 	'auth.zones':
 		'Qui doit s’identifier : outside (défaut), les visites de l’extérieur seulement, la maison reste libre ; all, tout le monde, réseau local compris.',
+	'auth.edit':
+		'Qui peut modifier le tableau sur le réseau local (plateau, apparence, notes, sourdine, fonds d’écran, PTZ) : lan (défaut, tout le réseau local) ou admin (exige la session admin ouverte dans /settings).',
 	'auth.header':
 		'L’en-tête où un proxy d’authentification transmet la personne connectée : Cf-Access-Authenticated-User-Email (Cloudflare Access), Remote-User (Authelia), X-authentik-username (Authentik). Accepté uniquement depuis un proxy de confiance déclaré dans zones.proxies : n’importe qui peut écrire cet en-tête lui-même. Absent : seul le mot de passe ouvre.',
 

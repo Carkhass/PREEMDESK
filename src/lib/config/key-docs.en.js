@@ -149,6 +149,8 @@ export const DOCS_EN = {
 	auth: 'Page access control: a password (PREEMDESK_AUTH_PASSWORD env var), an auth-proxy header (header), or both. If neither is set, the page stays open. Signing in does not alter zone permissions.',
 	'auth.zones':
 		'Who must sign in: outside (default, external visits only; local network stays open) or all (everyone, including LAN).',
+	'auth.edit':
+		'Who can edit the dashboard on the local network (layout, appearance, notes, alert mutes, wallpapers, PTZ): lan (default, anyone on LAN) or admin (requires an active admin session from /settings).',
 	'auth.header':
 		'Header where an auth proxy passes the signed-in user: Cf-Access-Authenticated-User-Email (Cloudflare Access), Remote-User (Authelia), X-authentik-username (Authentik). Accepted only from a trusted proxy listed in zones.proxies.',
 

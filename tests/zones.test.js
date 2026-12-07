@@ -326,3 +326,12 @@ test('proxy de confiance : X-Forwarded-Proto et X-Forwarded-Host ignorés hors z
 	markProxyTrust(trusted, true);
 	assert.equal(settingsCookieOptions(url, trusted).secure, true);
 });
+
+test('auth.edit : le schéma accepte lan ou admin, et refuse le reste', () => {
+	/** @param {string} text */
+	const errorsOf = (text) =>
+		parseConfigText(text, {}).errors.filter((error) => String(error.key).startsWith('auth'));
+	assert.deepEqual(errorsOf('auth:\n  edit: admin\n'), []);
+	assert.deepEqual(errorsOf('auth:\n  edit: lan\n'), []);
+	assert.ok(errorsOf('auth:\n  edit: nobody\n').length > 0);
+});

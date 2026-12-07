@@ -1,4 +1,5 @@
 import { kioskOptions } from '#lib/kiosk.js';
+import { hasSession } from '#lib/auth/guard.server.js';
 import { CONFIG } from '#lib/config/defaults.js';
 import { canEditConfig, getConfig, isReadOnly } from '#lib/config/load.server.js';
 import { cardLink, providerInstances } from '#lib/config/instances.js';
@@ -15,7 +16,7 @@ import { allowedIn, screenWidget } from '#lib/zones.server.js';
 const FIRST_RENDER_WAIT_MS = 1000;
 
 /** @type {import('./$types').PageServerLoad} */
-export async function load({ url, locals }) {
+export async function load({ url, locals, cookies }) {
 	const { config, revision, errors } = getConfig();
 	const { zone } = locals;
 	const appearanceDefaults = { ...DEFAULTS, ...config.appearance };
@@ -76,7 +77,8 @@ export async function load({ url, locals }) {
 		// Desk demandé par l'adresse, pour l'afficher dès le premier rendu.
 		deskId: url.searchParams.get('desk'),
 		edit: {
-			enabled: canEditConfig() && zone === 'lan',
+			enabled:
+				canEditConfig() && zone === 'lan' && (config.auth?.edit !== 'admin' || hasSession(cookies)),
 			available: availableWidgets(),
 			// Le nom et le service de chaque source, pour le menu de source des cartes : rien d'autre.
 			sources: instances.map(({ name, kind }) => ({ name, kind })),

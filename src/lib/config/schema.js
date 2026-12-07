@@ -563,6 +563,7 @@ export const ConfigSchema = v.object({
 	auth: v.optional(
 		v.object({
 			zones: v.optional(v.picklist(['outside', 'all'])),
+			edit: v.optional(v.picklist(['lan', 'admin'])),
 			header: v.optional(
 				v.pipe(v.string(), v.regex(/^[A-Za-z0-9-]{1,64}$/, 'un nom d’en-tête HTTP'))
 			)

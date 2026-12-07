@@ -687,6 +687,10 @@ moyens, seuls ou ensemble. Sans aucun, la page reste ouverte, comme avant.
 maison restent libres ; `all`, tout le monde. S'identifier ne change pas ce que permet chaque zone : de l'extérieur, une
 fois entré, on voit l'affichage, sans terminal, réglages ni écriture.
 
+`auth.edit` contrôle qui peut modifier le tableau depuis le réseau local (plateau, apparence, notes, sourdine des
+alertes, fonds d'écran, PTZ) : `lan` par défaut (tout le réseau local), ou `admin` pour exiger la session admin déjà
+ouverte via `/settings` (utile sur un réseau familial ou partagé).
+
 ```yaml
 auth:
   zones: outside

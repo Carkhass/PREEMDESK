@@ -2,6 +2,7 @@ import { handleCameraUpgrade } from '#lib/providers/camera-socket.server.js';
 import { redirect } from '@sveltejs/kit';
 import { existsSync } from 'node:fs';
 import { openWithoutAuth, pageAuth, returnPath } from '#lib/auth/page-auth.js';
+import { hasSession } from '#lib/auth/guard.server.js';
 import {
 	PAGE_COOKIE,
 	pageCookieOptions,
@@ -139,6 +140,14 @@ const CLOSED_OUTSIDE = [
 	/^\/metrics$/
 ];
 const READING = new Set(['GET', 'HEAD', 'OPTIONS']);
+/** Écritures du tableau de bord réservées à la session admin lorsque `auth.edit: admin`. */
+const ADMIN_EDIT_ROUTES = [
+	/^\/api\/config(\/|$)/,
+	/^\/api\/notes(\/|$)/,
+	/^\/api\/alerts\/mute(\/|$)/,
+	/^\/api\/wallpapers(\/|$)/,
+	/^\/api\/cameras\/[^/]+\/ptz(\/|$)/
+];
 
 /**
  * Chaque requête reçoit sa zone (`event.locals.zone`). De l'extérieur, Preemdesk n'est qu'un
@@ -224,6 +233,16 @@ async function route({ event, resolve }) {
 		if (pathname.startsWith('/api/cameras/') && !allowedIn('cameras', 'outside')) {
 			return refuse('Caméras masquées hors du réseau local.');
 		}
+	} else if (
+		!READING.has(event.request.method) &&
+		getConfig().config.auth?.edit === 'admin' &&
+		ADMIN_EDIT_ROUTES.some((path) => path.test(pathname)) &&
+		!hasSession(event.cookies)
+	) {
+		return new Response(
+			JSON.stringify({ ok: false, message: 'Session admin requise pour modifier le tableau.' }),
+			{ status: 401, headers: { 'Content-Type': 'application/json' } }
+		);
 	}
 	return resolve(event, {
 		transformPageChunk: ({ html }) => html.replace('%preemdesk.lang%', language())
