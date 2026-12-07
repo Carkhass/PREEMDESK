@@ -1,3 +1,5 @@
+import { t } from '#lib/i18n/t.js';
+
 /**
  * Ce qu'une carte peut masquer, depuis sa roue crantée : la clé écrite dans `options.hide`, et son nom
  * dans le menu. Le serveur refuse toute autre clé. Les alertes d'une carte (batterie à remplacer,
@@ -5,59 +7,81 @@
  * @type {Record<string, [key: string, label: string][]>}
  */
 export const CARD_FIELDS = {
-	node: [
-		['spec', 'caractéristiques de la machine'],
-		['metrics', 'températures, swap, disques'],
-		['foot', 'réseau et charge']
-	],
-	ups: [
-		['model', 'modèle'],
-		['battery', 'batterie dessinée'],
-		['readout', 'conso, tensions, température'],
-		['trend', 'courbe de conso']
-	],
-	router: [
-		['rates', 'débits'],
-		['devices', 'appareils connectés'],
-		['wifi', 'Wi-Fi'],
-		['box', 'modèle, température, allumée depuis']
-	],
-	weather: [
-		['details', 'ressenti, vent, humidité, pluie'],
-		['hours', 'prochaines heures'],
-		['days', '5 jours']
-	],
-	speed: [
-		['test', 'débit du dernier test'],
-		['interfaces', 'interfaces'],
-		['meta', 'gigue et pertes'],
-		['curves', 'courbes de latence']
-	],
-	'plex-now': [
-		['recent', 'derniers flux, sans lecture'],
-		['upcoming', 'à venir, sans lecture']
-	],
-	downloads: [
-		['active', 'en cours'],
-		['stalled', 'bloqués'],
-		['done', 'derniers terminés']
-	],
-	network: [
-		['checks', 'tunnel, certificat, DNS…'],
-		['stats', 'statistiques des filtres DNS']
-	],
-	guests: [['gauges', 'CPU et RAM de chaque invité']],
-	storage: [
-		['volumes', 'volumes'],
-		['disks', 'disques'],
-		['model', 'modèle des disques'],
-		['temp', 'température des disques'],
-		['wear', 'usure des SSD']
-	],
-	home: [
-		['summary', 'résumé (lumières, ouvertures…)'],
-		['curves', 'courbes des capteurs']
-	]
+	get node() {
+		return /** @type {[string, string][]} */ ([
+			['spec', t('caractéristiques de la machine')],
+			['metrics', t('températures, swap, disques')],
+			['foot', t('réseau et charge')]
+		]);
+	},
+	get ups() {
+		return /** @type {[string, string][]} */ ([
+			['model', t('modèle')],
+			['battery', t('batterie dessinée')],
+			['readout', t('conso, tensions, température')],
+			['trend', t('courbe de conso')]
+		]);
+	},
+	get router() {
+		return /** @type {[string, string][]} */ ([
+			['rates', t('débits')],
+			['devices', t('appareils connectés')],
+			['wifi', 'Wi-Fi'],
+			['box', t('modèle, température, allumée depuis')]
+		]);
+	},
+	get weather() {
+		return /** @type {[string, string][]} */ ([
+			['details', t('ressenti, vent, humidité, pluie')],
+			['hours', t('prochaines heures')],
+			['days', t('5 jours')]
+		]);
+	},
+	get speed() {
+		return /** @type {[string, string][]} */ ([
+			['test', t('débit du dernier test')],
+			['interfaces', t('interfaces')],
+			['meta', t('gigue et pertes')],
+			['curves', t('courbes de latence')]
+		]);
+	},
+	get 'plex-now'() {
+		return /** @type {[string, string][]} */ ([
+			['recent', t('derniers flux, sans lecture')],
+			['upcoming', t('à venir, sans lecture')]
+		]);
+	},
+	get downloads() {
+		return /** @type {[string, string][]} */ ([
+			['active', t('en cours')],
+			['stalled', t('bloqués')],
+			['done', t('derniers terminés')]
+		]);
+	},
+	get network() {
+		return /** @type {[string, string][]} */ ([
+			['checks', t('tunnel, certificat, DNS…')],
+			['stats', t('statistiques des filtres DNS')]
+		]);
+	},
+	get guests() {
+		return /** @type {[string, string][]} */ ([['gauges', t('CPU et RAM de chaque invité')]]);
+	},
+	get storage() {
+		return /** @type {[string, string][]} */ ([
+			['volumes', t('volumes')],
+			['disks', t('disques')],
+			['model', t('modèle des disques')],
+			['temp', t('température des disques')],
+			['wear', t('usure des SSD')]
+		]);
+	},
+	get home() {
+		return /** @type {[string, string][]} */ ([
+			['summary', t('résumé (lumières, ouvertures…)')],
+			['curves', t('courbes des capteurs')]
+		]);
+	}
 };
 
 /**

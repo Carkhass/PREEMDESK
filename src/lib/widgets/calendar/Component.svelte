@@ -1,11 +1,12 @@
 <script>
+	import { t } from '#lib/i18n/t.js';
 	import Panel from '#lib/ui/Panel.svelte';
 
 	/** @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading' }} */
 	let { data, status } = $props();
 </script>
 
-<Panel tag="À VENIR" {status} hasData={!!data}>
+<Panel tag={t('À VENIR')} {status} hasData={!!data}>
 	<ul class="list m-0 list-none p-0">
 		{#each data.items as item, i (i)}
 			<li

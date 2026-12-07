@@ -1,4 +1,5 @@
 <script>
+	import { t } from '#lib/i18n/t.js';
 	import Panel from '#lib/ui/Panel.svelte';
 	import ServiceLogo from '#lib/ui/ServiceLogo.svelte';
 	import { logoOf } from '../services/logos.js';
@@ -33,7 +34,7 @@
 </script>
 
 <Panel
-	tag="LIENS"
+	tag={t('LIENS')}
 	source={groups.length === 1 ? groups[0].group.toUpperCase() : undefined}
 	{status}
 	hasData={!!data}
@@ -58,7 +59,7 @@
 				</ul>
 			</div>
 		{:else}
-			<p class="cw-label">Aucun lien dans ces groupes.</p>
+			<p class="cw-label">{t('Aucun lien dans ces groupes.')}</p>
 		{/each}
 	</div>
 </Panel>

@@ -34,7 +34,7 @@ export const MESSAGES = {
 		'alert.source.flaky': 'répond par intermittence',
 		'alert.volume.problem': 'Stockage {name} : {problem}',
 		'alert.volume.full': 'Stockage {name} à {pct} %',
-		'alert.node.metric': 'Nœud : alerte sur {label}',
+		'alert.node.metric': 'Nœud : alerte {label}',
 		'alert.check.failed': '{name} en défaut',
 		'alert.disk.failed': 'Disque {name} de {source} en défaut',
 		'alert.ups.low': 'Onduleur {name} : batterie faible',

@@ -2,6 +2,7 @@
 	import { formatBytes, formatShare } from '#lib/format.js';
 	import { elapsedLabel } from '#lib/freshness.js';
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
+	import { t } from '#lib/i18n/t.js';
 	import Panel from '#lib/ui/Panel.svelte';
 
 	/**
@@ -12,30 +13,47 @@
 	let { data, status } = $props();
 
 	const STATE_WORDS = /** @type {Record<string, string>} */ ({
-		ok: 'à jour',
-		late: 'en retard',
-		failed: 'en échec',
-		none: 'jamais sauvegardé'
+		get ok() {
+			return t('à jour');
+		},
+		get late() {
+			return t('en retard');
+		},
+		get failed() {
+			return t('en échec');
+		},
+		get none() {
+			return t('jamais sauvegardé');
+		}
 	});
-	const KIND_WORDS = /** @type {Record<string, string>} */ ({ vm: 'VM', ct: 'LXC', host: 'hôte' });
+	const KIND_WORDS = /** @type {Record<string, string>} */ ({
+		vm: 'VM',
+		ct: 'LXC',
+		get host() {
+			return t('hôte');
+		}
+	});
 
 	/** @param {any} item */
 	const hint = (item) => `${KIND_WORDS[item.kind] ?? item.kind} ${item.id} · ${item.name}`;
 	let fresh = $derived(data ? data.total - data.late - data.failed : 0);
 </script>
 
-<Panel tag="SAUVEGARDES" source={data?.source} {status} hasData={!!data}>
+<Panel tag={t('SAUVEGARDES')} source={data?.source} {status} hasData={!!data}>
 	{#snippet aside()}
 		<span class="font-mono text-[.7rem] whitespace-nowrap text-label">
-			{#if data.late + data.failed}<b class="bad">{data.late + data.failed} en retard</b
+			{#if data.late + data.failed}<b class="bad"
+					>{t('{n} en retard', { n: data.late + data.failed })}</b
 				>&nbsp;·&nbsp;{/if}<b class="text-bright">{fresh}</b>
-			/ {data.total} à jour
+			{t('/ {total} à jour', { total: data.total })}
 		</span>
 	{/snippet}
 
 	<div class="wrap font-mono">
 		<div class="row head cw-label" aria-hidden="true">
-			<span></span><span>MACHINE</span><span class="num">ÂGE</span><span class="num">TAILLE</span>
+			<span></span><span>{t('MACHINE')}</span><span class="num">{t('ÂGE')}</span><span class="num"
+				>{t('TAILLE')}</span
+			>
 		</div>
 		<ul class="list">
 			{#each data.items as item (`${item.kind}/${item.id}`)}
@@ -45,7 +63,7 @@
 					{#if item.state === 'failed'}
 						<span class="reason">{item.reason}</span>
 					{:else if item.state === 'none'}
-						<span class="reason">jamais</span>
+						<span class="reason">{t('jamais')}</span>
 					{:else}
 						<span class="num age">{elapsedLabel(item.ageMs)}</span>
 						<span class="num">{formatBytes(item.size, { short: true })}</span>
@@ -57,13 +75,13 @@
 		{#if data.store || data.task}
 			<p class="foot cw-label">
 				{#if data.store}<span
-						>PLACE <b class="text-bright">{formatShare(data.store.used, data.store.total)}</b></span
+						>{t('PLACE')}
+						<b class="text-bright">{formatShare(data.store.used, data.store.total)}</b></span
 					>{/if}
 				{#if data.task}<span class:bad={!data.task.ok} title={data.task.status}
-						>DERNIÈRE TÂCHE <b class={data.task.ok ? 'text-bright' : 'bad'}
-							>{data.task.ok ? 'OK' : 'ÉCHEC'}</b
-						>
-						il y a {elapsedLabel(data.task.ageMs)}</span
+						>{t('DERNIÈRE TÂCHE')}
+						<b class={data.task.ok ? 'text-bright' : 'bad'}>{data.task.ok ? 'OK' : t('ÉCHEC')}</b>
+						{t('il y a {age}', { age: elapsedLabel(data.task.ageMs) })}</span
 					>{/if}
 			</p>
 		{/if}

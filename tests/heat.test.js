@@ -65,7 +65,7 @@ test('température : la règle vient de la section alerts, l’alerte du nœud s
 	const now = judgeHeat('test-b', metrics, immediate, 0);
 	assert.deepEqual(
 		buildAlerts({ metrics: now }).map((alert) => alert.title),
-		['Nœud : cpu temp élevée']
+		['Nœud : alerte cpu temp']
 	);
 });
 

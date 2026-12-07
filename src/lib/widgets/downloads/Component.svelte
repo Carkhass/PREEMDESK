@@ -5,6 +5,7 @@
 	import { formatBytes, formatRate } from '#lib/format.js';
 	import { elapsedLabel } from '#lib/freshness.js';
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
+	import { t } from '#lib/i18n/t.js';
 	import CardGear from '#lib/ui/CardGear.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import { CARD_FIELDS, hiddenOf } from '../fields.js';
@@ -58,12 +59,17 @@
 {/snippet}
 
 {#snippet gear()}
-	<CardGear title="Téléchargements" fields={CARD_FIELDS['downloads']} hidden={masked} {onhide} />
+	<CardGear
+		title={t('Téléchargements')}
+		fields={CARD_FIELDS['downloads']}
+		hidden={masked}
+		{onhide}
+	/>
 {/snippet}
 
 <Panel
 	tagAction={onhide ? gear : undefined}
-	tag="TÉLÉCHARGEMENTS"
+	tag={t('TÉLÉCHARGEMENTS')}
 	source={data?.source}
 	{status}
 	hasData={!!data}
@@ -77,7 +83,7 @@
 	<div class="groups font-mono">
 		{#if !masked.has('active')}
 			<div class="group">
-				{@render head('En cours', data.activeCount)}
+				{@render head(t('En cours'), data.activeCount)}
 				{#if data.active.length}
 					<ul class="active">
 						{#each data.active as item (item.id)}
@@ -86,15 +92,15 @@
 								class="row"
 								style="--progress:{item.progress * 100}%"
 								title={item.eta === null
-									? 'Durée inconnue'
-									: `Reste ${elapsedLabel(item.eta * 1000)}`}
+									? t('Durée inconnue')
+									: t('Reste {duration}', { duration: elapsedLabel(item.eta * 1000) })}
 								data-search
 							>
 								{@render title(item.name)}
 								<span class="value">{percentOf(item.progress)}</span>
 								<span class="cell">{formatRate(item.speed)}</span>
 								<span class="cell eta">
-									<span class="sr-only">reste </span>{item.eta === null
+									<span class="sr-only">{t('reste')} </span>{item.eta === null
 										? '∞'
 										: elapsedLabel(item.eta * 1000)}
 								</span>
@@ -102,32 +108,37 @@
 						{/each}
 					</ul>
 				{:else}
-					<p class="none">Rien en cours.</p>
+					<p class="none">{t('Rien en cours.')}</p>
 				{/if}
 			</div>
 		{/if}
 
 		{#if !masked.has('stalled')}
 			<div class="group">
-				{@render head('Bloqués', data.stalledCount)}
+				{@render head(t('Bloqués'), data.stalledCount)}
 				{#if data.stalled.length}
 					<ul>
 						{#each data.stalled as item (item.id)}
-							{@const state = item.broken ? 'en erreur' : 'bloqué'}
+							{@const state = item.broken ? t('en erreur') : t('bloqué')}
 							<li class="row" class:old={item.old} class:broken={item.broken} data-search>
 								{@render title(item.name)}
 								<span class="value">{percentOf(item.progress)}</span>
-								<span class="cell since" title="{state} depuis {elapsedLabel(item.agoMs)}">
-									<span class="sr-only">{state} depuis </span>{elapsedLabel(item.agoMs)}
+								<span
+									class="cell since"
+									title={t('{state} depuis {age}', { state, age: elapsedLabel(item.agoMs) })}
+								>
+									<span class="sr-only">{t('{state} depuis ', { state })}</span>{elapsedLabel(
+										item.agoMs
+									)}
 								</span>
 							</li>
 						{/each}
 					</ul>
 					{#if data.stalledCount > data.stalled.length}
-						<p class="none">+{data.stalledCount - data.stalled.length} autres</p>
+						<p class="none">{t('+{n} autres', { n: data.stalledCount - data.stalled.length })}</p>
 					{/if}
 				{:else}
-					<p class="none">Aucun.</p>
+					<p class="none">{t('Aucun.')}</p>
 				{/if}
 			</div>
 		{/if}
@@ -136,15 +147,18 @@
 			<div class="group">
 				<h3 class="cw-label head">
 					<span class="titled">
-						Derniers terminés
+						{t('Derniers terminés')}
 						{#if settable}
 							<button
 								bind:this={trigger}
 								type="button"
 								class="filter"
 								popovertarget="{menuId}-categories"
-								aria-label="Régler les derniers terminés : {data.doneCount} au plus, {shownCount} catégories sur {categories.length}"
-								>{hidden.length ? `${shownCount}/${categories.length}` : 'toutes'}<span
+								aria-label={t(
+									'Régler les derniers terminés : {max} au plus, {shown} catégories sur {total}',
+									{ max: data.doneCount, shown: shownCount, total: categories.length }
+								)}
+								>{hidden.length ? `${shownCount}/${categories.length}` : t('toutes')}<span
 									aria-hidden="true">▾</span
 								></button
 							>
@@ -171,14 +185,14 @@
 							<li class="row" data-search>
 								{@render title(item.name)}
 								<span class="value">{formatBytes(item.size)}</span>
-								<span class="cell" title="il y a {elapsedLabel(item.agoMs)}">
-									<span class="sr-only">il y a </span>{elapsedLabel(item.agoMs)}
+								<span class="cell" title={t('il y a {age}', { age: elapsedLabel(item.agoMs) })}>
+									<span class="sr-only">{t('il y a ')}</span>{elapsedLabel(item.agoMs)}
 								</span>
 							</li>
 						{/each}
 					</ul>
 				{:else}
-					<p class="none">Aucun pour le moment.</p>
+					<p class="none">{t('Aucun pour le moment.')}</p>
 				{/if}
 			</div>
 		{/if}

@@ -1,4 +1,5 @@
 <script>
+	import { locale, t } from '#lib/i18n/t.js';
 	import Panel from '#lib/ui/Panel.svelte';
 	import CheckMenu from '#lib/ui/CheckMenu.svelte';
 	import CardMenu from '#lib/ui/CardMenu.svelte';
@@ -23,7 +24,7 @@
 
 	/** L'heure d'une détection, dans le fuseau de ce navigateur. @param {number} at */
 	const clock = (at) =>
-		new Date(at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+		new Date(at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 
 	const menuId = $props.id();
 	/** @type {HTMLElement | undefined} */
@@ -147,7 +148,7 @@
 		const body = response?.ok ? await response.json().catch(() => null) : null;
 		if (opened?.id !== camera) return;
 		timeline = body;
-		timelineProblem = body ? '' : 'Chronologie indisponible : Frigate ne répond pas.';
+		timelineProblem = body ? '' : t('Chronologie indisponible : Frigate ne répond pas.');
 	}
 	// Ouverte, la chronologie suit : une alerte toute neuve y apparaît dans la minute.
 	$effect(() => {
@@ -185,7 +186,7 @@
 		}
 		const next = replayAt(timeline, timeAt(event), nearSeconds());
 		if (next) play(next);
-		else replayProblem = 'Rien d’enregistré à cette heure.';
+		else replayProblem = t('Rien d’enregistré à cette heure.');
 	}
 	/** @param {-1 | 1} step */
 	function stepTo(step) {
@@ -227,8 +228,8 @@
 		ptzProblem = response?.ok
 			? ''
 			: response?.status === 403
-				? 'commande refusée'
-				: 'Frigate ne répond pas';
+				? t('commande refusée')
+				: t('Frigate ne répond pas');
 	}
 	/** Garder appuyé tourne la caméra, lâcher l'arrête. @param {string} move */
 	const hold = (move) => ({
@@ -323,7 +324,7 @@
 	<CardMenu
 		id="{menuId}-every"
 		label={EVERY_LABELS[every ?? 10]}
-		title="Images des caméras : {EVERY_LABELS[every ?? 10]}"
+		title={t('Images des caméras : {every}', { every: EVERY_LABELS[every ?? 10] })}
 		onopen={() => (everyProblem = '')}
 	>
 		{#each CAMERA_EVERY as value (value)}
@@ -332,7 +333,7 @@
 				class="cw-card-action text-left"
 				aria-pressed={value === (every ?? 10)}
 				title={value === 0
-					? 'Le flux de Frigate, relayé par Preemdesk, tant que la carte est à l’écran'
+					? t('Le flux de Frigate, relayé par Preemdesk, tant que la carte est à l’écran')
 					: undefined}
 				onclick={(event) => chooseEvery(event, value)}>{EVERY_LABELS[value]}</button
 			>
@@ -355,28 +356,30 @@
 				type="button"
 				class="pick font-mono"
 				popovertarget="{menuId}-cams"
-				aria-label="Choisir les caméras de cette carte : {shown.length} sur {data.cams.length}"
-				>CAMÉRAS<span aria-hidden="true">▾</span></button
+				aria-label={t('Choisir les caméras de cette carte : {shown} sur {total}', {
+					shown: shown.length,
+					total: data.cams.length
+				})}>{t('CAMÉRAS')}<span aria-hidden="true">▾</span></button
 			>
 			<!-- Une caméra qu'une autre carte du desk nomme reste visible mais grisée : jamais deux fois la
 			     même. Tout décocher rend la carte aux caméras que personne ne nomme. -->
 			<CheckMenu
 				id="{menuId}-cams"
 				anchor={trigger}
-				title="Caméras de la carte"
+				title={t('Caméras de la carte')}
 				items={data.cams.map((/** @type {any} */ cam) => {
 					const elsewhere = taken.includes(idOf(cam));
 					return {
 						id: idOf(cam),
 						name: cam.name,
-						note: elsewhere ? 'autre carte' : undefined,
-						disabled: elsewhere ? 'Déjà sur une autre carte de ce desk' : undefined
+						note: elsewhere ? t('autre carte') : undefined,
+						disabled: elsewhere ? t('Déjà sur une autre carte de ce desk') : undefined
 					};
 				})}
 				{chosen}
 				hint={chosen.length
-					? 'La carte montre les caméras cochées.'
-					: 'Rien de coché : la carte montre celles qu’aucune autre carte ne montre.'}
+					? t('La carte montre les caméras cochées.')
+					: t('Rien de coché : la carte montre celles qu’aucune autre carte ne montre.')}
 				{busy}
 				error={problem}
 				onchange={choose}
@@ -398,7 +401,7 @@
 					style="--halo:var(--sec)"
 					data-search
 					data-cam={cam.id}
-					aria-label="Agrandir {cam.name}"
+					aria-label={t('Agrandir {name}', { name: cam.name })}
 					onclick={(event) => openCam(cam, event.currentTarget)}
 				>
 					<span class="absolute top-1.5 left-2 text-micro text-sec">{cam.name}</span>
@@ -413,7 +416,7 @@
 								class="shot"
 								{@attach mse(cam.id, 'sub')}
 								poster="/api/cameras/{encodeURIComponent(cam.id)}?t={shot}&h={imageHeight}"
-								aria-label="Direct de {cam.name}"
+								aria-label={t('Direct de {name}', { name: cam.name })}
 							></video>
 						{:else}
 							<img
@@ -421,7 +424,9 @@
 								src={live
 									? `/api/cameras/${encodeURIComponent(cam.id)}/live?h=${imageHeight}`
 									: `/api/cameras/${encodeURIComponent(cam.id)}?t=${shot}&h=${imageHeight}`}
-								alt="{live ? 'Direct' : 'Dernière image'} de {cam.name}"
+								alt={live
+									? t('Direct de {name}', { name: cam.name })
+									: t('Dernière image de {name}', { name: cam.name })}
 								loading="lazy"
 							/>
 						{/if}
@@ -443,8 +448,8 @@
 	{:else}
 		<p class="cw-label none">
 			{oncams
-				? 'Aucune caméra sur cette carte : choisis-les avec CAMÉRAS ▾.'
-				: 'Aucune caméra sur cette carte : choisis-les hors du mode édition.'}
+				? t('Aucune caméra sur cette carte : choisis-les avec CAMÉRAS ▾.')
+				: t('Aucune caméra sur cette carte : choisis-les hors du mode édition.')}
 		</p>
 	{/if}
 </Panel>
@@ -453,7 +458,7 @@
 <dialog
 	bind:this={dialog}
 	class="lightbox font-mono"
-	aria-label={opened ? `Caméra ${opened.name}` : 'Caméra'}
+	aria-label={opened ? t('Caméra {name}', { name: opened.name }) : t('Caméra')}
 	oncancel={(event) => {
 		event.preventDefault();
 		closeCam();
@@ -468,7 +473,7 @@
 				<span class="name text-sec">{opened.name}</span>
 				{#if replay}
 					<span class="text-micro text-label"
-						>ENREGISTREMENT · {clock(replay.start * 1000)}{replay.label
+						>{t('ENREGISTREMENT')} · {clock(replay.start * 1000)}{replay.label
 							? ` · ${replay.label}`
 							: ''}</span
 					>
@@ -477,7 +482,7 @@
 						>LIVE</span
 					>
 				{/if}
-				<button type="button" class="close" aria-label="Fermer" onclick={closeCam}>✕</button>
+				<button type="button" class="close" aria-label={t('Fermer')} onclick={closeCam}>✕</button>
 			</header>
 			<div class="stage">
 				{#if replay}
@@ -490,7 +495,7 @@
 						controls
 						autoplay
 						onerror={() =>
-							(replayProblem = 'Ce passage n’est pas (ou plus) enregistré par Frigate.')}
+							(replayProblem = t('Ce passage n’est pas (ou plus) enregistré par Frigate.'))}
 					></video>
 				{:else if picked && playing}
 					<!-- svelte-ignore a11y_media_has_caption -->
@@ -507,23 +512,23 @@
 						class="big"
 						{@attach mse(opened.id, 'main')}
 						poster="/api/cameras/{encodeURIComponent(opened.id)}?t={data?.updated}&h=720"
-						aria-label="Direct de {opened.name}"
+						aria-label={t('Direct de {name}', { name: opened.name })}
 					></video>
 				{:else}
 					<img
 						class="big"
 						src="/api/cameras/{encodeURIComponent(opened.id)}/live?h=720"
-						alt="Direct de {opened.name}"
+						alt={t('Direct de {name}', { name: opened.name })}
 					/>
 				{/if}
 				{#if replay}
 					<div class="over">
-						<button type="button" class="cmd" onclick={() => play(null)}>← DIRECT</button>
+						<button type="button" class="cmd" onclick={() => play(null)}>{t('← DIRECT')}</button>
 					</div>
 				{:else if picked}
 					<div class="over">
 						<button type="button" class="cmd" onclick={() => ((picked = null), (playing = false))}
-							>← DIRECT</button
+							>{t('← DIRECT')}</button
 						>
 						{#if picked.clip && !playing}
 							<button type="button" class="cmd" onclick={() => (playing = true)}>▶ CLIP</button>
@@ -531,13 +536,17 @@
 					</div>
 				{:else if ptz?.features.includes('pt')}
 					<!-- Garder appuyé tourne la caméra ; lâcher l'arrête. -->
-					<div class="pad" role="group" aria-label="Orienter la caméra">
-						<button type="button" class="up" aria-label="Haut" {...hold('MOVE_UP')}>▲</button>
-						<button type="button" class="left" aria-label="Gauche" {...hold('MOVE_LEFT')}>◀</button>
-						<button type="button" class="right" aria-label="Droite" {...hold('MOVE_RIGHT')}
+					<div class="pad" role="group" aria-label={t('Orienter la caméra')}>
+						<button type="button" class="up" aria-label={t('Haut')} {...hold('MOVE_UP')}>▲</button>
+						<button type="button" class="left" aria-label={t('Gauche')} {...hold('MOVE_LEFT')}
+							>◀</button
+						>
+						<button type="button" class="right" aria-label={t('Droite')} {...hold('MOVE_RIGHT')}
 							>▶</button
 						>
-						<button type="button" class="down" aria-label="Bas" {...hold('MOVE_DOWN')}>▼</button>
+						<button type="button" class="down" aria-label={t('Bas')} {...hold('MOVE_DOWN')}
+							>▼</button
+						>
 					</div>
 				{/if}
 			</div>
@@ -549,8 +558,14 @@
 						<button
 							type="button"
 							class="track"
-							aria-label="Chronologie des 24 dernières heures : {timeline.reviews
-								.length} alertes et détections. Entrée revoit la dernière."
+							aria-label={t(
+								{
+									one: 'Chronologie des 24 dernières heures : {n} alerte ou détection. Entrée revoit la dernière.',
+									other:
+										'Chronologie des 24 dernières heures : {n} alertes et détections. Entrée revoit la dernière.'
+								},
+								{ n: timeline.reviews.length }
+							)}
 							onclick={seek}
 							onpointermove={(event) => (hoverAt = timeAt(event))}
 							onpointerleave={() => (hoverAt = null)}
@@ -587,14 +602,14 @@
 							<button
 								type="button"
 								class="cmd cw-chain-item"
-								aria-label="Alerte précédente"
+								aria-label={t('Alerte précédente')}
 								disabled={!stepReview(timeline, replay, -1)}
 								onclick={() => stepTo(-1)}>◀</button
 							>
 							<button
 								type="button"
 								class="cmd cw-chain-item"
-								aria-label="Alerte suivante"
+								aria-label={t('Alerte suivante')}
 								disabled={!replay || !stepReview(timeline, replay, 1)}
 								onclick={() => stepTo(1)}>▶</button
 							>
@@ -606,15 +621,15 @@
 								>{clock((timeline.from + hours * 3600) * 1000)}</span
 							>
 						{/each}
-						<span class="now">maintenant</span>
+						<span class="now">{t('maintenant')}</span>
 					</div>
 				{:else}
-					<p class="text-label">{timelineProblem || 'Chronologie…'}</p>
+					<p class="text-label">{timelineProblem || t('Chronologie…')}</p>
 				{/if}
 				{#if replayProblem}<p class="problem" role="status">{replayProblem}</p>{/if}
 			</div>
 			<aside class="side">
-				<p class="label">DERNIÈRES DÉTECTIONS</p>
+				<p class="label">{t('DERNIÈRES DÉTECTIONS')}</p>
 				{#if opened.events?.length}
 					<ul class="events">
 						{#each opened.events as event (event.id ?? event.at)}
@@ -634,10 +649,10 @@
 						{/each}
 					</ul>
 				{:else}
-					<p class="text-label">Aucune détection récente.</p>
+					<p class="text-label">{t('Aucune détection récente.')}</p>
 				{/if}
 				{#if ptz?.presets.length}
-					<p class="label">POSITIONS</p>
+					<p class="label">{t('POSITIONS')}</p>
 					<div class="presets">
 						{#each ptz.presets as preset (preset)}
 							<button
@@ -651,7 +666,7 @@
 				{#if ptzProblem}<p class="problem" role="alert">{ptzProblem}</p>{/if}
 				{#if data?.href}
 					<a class="open" href={data.href} target="_blank" rel="noopener noreferrer"
-						>OUVRIR FRIGATE ↗</a
+						>{t('OUVRIR FRIGATE ↗')}</a
 					>
 				{/if}
 			</aside>

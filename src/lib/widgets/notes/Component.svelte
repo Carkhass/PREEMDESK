@@ -1,5 +1,6 @@
 <script>
 	import { tick } from 'svelte';
+	import { t } from '#lib/i18n/t.js';
 	import { DEFAULT_NOTE, noteTitle, parseNote, toggleTask } from '#lib/notes.js';
 	import Panel from '#lib/ui/Panel.svelte';
 
@@ -66,7 +67,7 @@
 			saved = { file, text, mtime: result.mtime };
 			return true;
 		} catch {
-			problem = "La note n'a pas pu être écrite.";
+			problem = t('La note n’a pas pu être écrite.');
 			return false;
 		} finally {
 			busy = false;
@@ -117,21 +118,22 @@
 			class="cw-card-action"
 			disabled={busy}
 			onclick={draft === null ? startEditing : commit}
-			>{draft === null ? 'ÉDITER' : conflict ? 'ÉCRASER' : 'VALIDER'}</button
+			>{draft === null ? t('ÉDITER') : conflict ? t('ÉCRASER') : t('VALIDER')}</button
 		>
 		{#if draft !== null}
 			<button type="button" class="cw-card-action" disabled={busy} onclick={stopEditing}
-				>ANNULER</button
+				>{t('ANNULER')}</button
 			>
 		{/if}
 	{/if}
 {/snippet}
 
-<Panel tag="NOTES" source={noteTitle(file)} {status} hasData={!!data} {tagAction}>
+<Panel tag={t('NOTES')} source={noteTitle(file)} {status} hasData={!!data} {tagAction}>
 	{#if conflict && draft !== null}
 		<p class="alert font-mono" role="alert">
-			Cette note a changé ailleurs depuis son ouverture. ÉCRASER remplace l'autre version, ANNULER
-			la garde.
+			{t(
+				'Cette note a changé ailleurs depuis son ouverture. ÉCRASER remplace l’autre version, ANNULER la garde.'
+			)}
 		</p>
 	{/if}
 	{#if problem}<p class="alert font-mono" role="alert">{problem}</p>{/if}
@@ -142,19 +144,19 @@
 			bind:value={draft}
 			{onkeydown}
 			class="editor font-mono"
-			aria-label="Texte de la note, en Markdown"
+			aria-label={t('Texte de la note, en Markdown')}
 			spellcheck="false"></textarea>
 	{:else if data?.hidden}
-		<p class="empty font-mono">Notes masquées hors du réseau local.</p>
+		<p class="empty font-mono">{t('Notes masquées hors du réseau local.')}</p>
 	{:else if !note}
 		<p class="empty font-mono">
-			Fichier invalide : `options.file` attend un chemin relatif en .md.
+			{t('Fichier invalide : `options.file` attend un chemin relatif en .md.')}
 		</p>
 	{:else if note.tooBig}
-		<p class="empty font-mono">Cette note est trop lourde pour une carte.</p>
+		<p class="empty font-mono">{t('Cette note est trop lourde pour une carte.')}</p>
 	{:else if !blocks.length}
 		<p class="empty font-mono">
-			{writable ? 'Aucune note pour le moment. ÉDITER pour en écrire une.' : 'Aucune note.'}
+			{writable ? t('Aucune note pour le moment. ÉDITER pour en écrire une.') : t('Aucune note.')}
 		</p>
 	{:else}
 		<div class="note" data-search>

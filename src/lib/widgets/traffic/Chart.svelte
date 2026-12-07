@@ -1,6 +1,7 @@
 <script>
 	import { curvePath, gapLines, percent } from '#lib/format.js';
 	import { keyframesStyle, motionKeyframes } from '#lib/fx/path-motion.js';
+	import { t } from '#lib/i18n/t.js';
 	import { findPeaks, peakLabels } from './peaks.js';
 	import { axisTicks, clock } from './time.js';
 
@@ -214,8 +215,13 @@
 		aria-valuemax={machine.cpu.length - 1}
 		aria-valuenow={hovered ?? machine.cpu.length - 1}
 		aria-valuetext={reading
-			? `${reading.time} : cpu ${reading.cpu}, ram ${reading.ram}, pression ${reading.io}`
-			: 'Déplacer avec les flèches'}
+			? t('{time} : cpu {cpu}, ram {ram}, pression {io}', {
+					time: reading.time,
+					cpu: reading.cpu,
+					ram: reading.ram,
+					io: reading.io
+				})
+			: t('Déplacer avec les flèches')}
 		onpointermove={onmove}
 		onpointerleave={() => (hovered = null)}
 		onkeydown={onkey}
@@ -243,7 +249,7 @@
 	{#if !compact}
 		<div class="axis font-mono text-micro text-label">
 			{#each axisTicks(range) as tick (tick)}<span>{tick}</span>{/each}
-			<span class="text-acc">now</span>
+			<span class="text-acc">{t('maintenant')}</span>
 		</div>
 	{/if}
 </div>

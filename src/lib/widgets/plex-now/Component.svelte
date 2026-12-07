@@ -2,6 +2,7 @@
 	import { barWidth } from '#lib/format.js';
 	import { elapsedLabel } from '#lib/freshness.js';
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
+	import { t } from '#lib/i18n/t.js';
 	import CardGear from '#lib/ui/CardGear.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import { CARD_FIELDS, hiddenOf } from '../fields.js';
@@ -28,12 +29,12 @@
 
 <!-- LECTURE, quel que soit le lecteur : ses sources se nomment à droite, et chaque ligne dit d'où elle vient. -->
 {#snippet gear()}
-	<CardGear title="Lecture" fields={CARD_FIELDS['plex-now']} hidden={masked} {onhide} />
+	<CardGear title={t('Lecture')} fields={CARD_FIELDS['plex-now']} hidden={masked} {onhide} />
 {/snippet}
 
 <Panel
 	tagAction={onhide ? gear : undefined}
-	tag="LECTURE // {streams.length ? `${streams.length} FLUX` : 'NOW'}"
+	tag={streams.length ? t('LECTURE // {n} FLUX', { n: streams.length }) : t('LECTURE // NOW')}
 	{status}
 	hasData={!!data}
 >
@@ -44,8 +45,9 @@
 						href={origin.href}
 						target="_blank"
 						rel="noopener noreferrer"
-						title="Ouvrir {origin.name}"
-						aria-label="Ouvrir {origin.name}, dans un nouvel onglet">{origin.name}</a
+						title={t('Ouvrir {name}', { name: origin.name })}
+						aria-label={t('Ouvrir {name} dans un nouvel onglet', { name: origin.name })}
+						>{origin.name}</a
 					>{:else}{origin.name}{/if}{/each}
 		</span>
 	{/snippet}
@@ -79,7 +81,12 @@
 				<p class="cw-clip m-0 font-mono text-[.72rem] text-label" use:autoScroll={details}>
 					<span>{details}</span>
 				</p>
-				<div class="cw-seg" style="--c:var(--acc)" role="img" aria-label="{single.progress} % lus">
+				<div
+					class="cw-seg"
+					style="--c:var(--acc)"
+					role="img"
+					aria-label={t('{n} % lus', { n: single.progress })}
+				>
 					<div style="width:{barWidth(single.progress)}"></div>
 				</div>
 			</div>
@@ -111,7 +118,7 @@
 							class="cw-seg mt-0.5"
 							style="--c:var(--acc)"
 							role="img"
-							aria-label="{stream.progress} % lus"
+							aria-label={t('{n} % lus', { n: stream.progress })}
 						>
 							<div style="width:{barWidth(stream.progress)}"></div>
 						</div>
@@ -119,7 +126,9 @@
 				</li>
 			{/each}
 			{#if hidden}
-				<li class="font-mono text-micro text-acc">+{hidden} autre{hidden > 1 ? 's' : ''}</li>
+				<li class="font-mono text-micro text-acc">
+					{t({ one: '+{n} autre', other: '+{n} autres' }, { n: hidden })}
+				</li>
 			{/if}
 		</ul>
 	{:else}
@@ -134,7 +143,8 @@
 					use:autoScroll={data.idle}
 				>
 					<span
-						>AUCUN STREAM <span class="idle-detail font-mono text-[.72rem] font-normal text-label"
+						>{t('AUCUN STREAM')}
+						<span class="idle-detail font-mono text-[.72rem] font-normal text-label"
 							>{data.idle}</span
 						></span
 					>
@@ -144,7 +154,7 @@
 					<div class="lists" style="--n:{Math.max(shownRecent, shownUpcoming)}">
 						{#if recent.length && !masked.has('recent')}
 							<div class="list">
-								<h3 class="cw-label">derniers flux</h3>
+								<h3 class="cw-label">{t('derniers flux')}</h3>
 								<ul data-stretch>
 									{#each recent as item, i (i)}
 										<li data-search>
@@ -172,7 +182,7 @@
 						{/if}
 						{#if upcoming.length && !masked.has('upcoming')}
 							<div class="list">
-								<h3 class="cw-label">à venir</h3>
+								<h3 class="cw-label">{t('à venir')}</h3>
 								<ul data-stretch>
 									{#each upcoming as item, i (i)}
 										<li data-search>

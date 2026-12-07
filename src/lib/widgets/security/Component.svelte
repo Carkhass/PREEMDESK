@@ -1,6 +1,7 @@
 <script>
 	import { elapsedLabel } from '#lib/freshness.js';
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
+	import { locale, t } from '#lib/i18n/t.js';
 	import Panel from '#lib/ui/Panel.svelte';
 
 	/**
@@ -12,17 +13,17 @@
 	const top = $derived((data?.scenarios ?? []).slice(0, 4));
 </script>
 
-<Panel tag="SÉCURITÉ" source={data?.source} {status} hasData={!!data}>
+<Panel tag={t('SÉCURITÉ')} source={data?.source} {status} hasData={!!data}>
 	{#snippet aside()}
 		<span class="font-mono text-[.7rem] whitespace-nowrap text-label"
-			><b class="text-bright">{data.total.toLocaleString('fr-FR')}</b>
-			{data.total > 1 ? 'bannies' : 'bannie'}</span
+			><b class="text-bright">{data.total.toLocaleString(locale())}</b>
+			{t({ one: 'bannie', other: 'bannies' }, { n: data.total })}</span
 		>
 	{/snippet}
 
 	<div class="wrap font-mono">
 		{#if top.length}
-			<ul class="scenarios" aria-label="Scénarios">
+			<ul class="scenarios" aria-label={t('Scénarios')}>
 				{#each top as scenario (scenario.name)}
 					<li><span class="what">{scenario.name}</span><b>{scenario.count}</b></li>
 				{/each}
@@ -30,8 +31,8 @@
 		{/if}
 		{#if data.bans.length}
 			<div class="row head cw-label" aria-hidden="true">
-				<span></span><span>ADRESSE</span><span class="why">SCÉNARIO</span><span class="num"
-					>RESTE</span
+				<span></span><span>{t('ADRESSE')}</span><span class="why">{t('SCÉNARIO')}</span><span
+					class="num">{t('RESTE')}</span
 				>
 			</div>
 			<ul class="list">
@@ -40,7 +41,7 @@
 						class="row"
 						data-type={ban.type}
 						data-search
-						title="{ban.value} · {ban.type}{ban.manual ? ' · à la main (cscli)' : ''}"
+						title="{ban.value} · {ban.type}{ban.manual ? t(' · à la main (cscli)') : ''}"
 					>
 						<span class="dot" aria-hidden="true"></span>
 						<span class="ip cw-clip" use:autoScroll={ban.value}><span>{ban.value}</span></span>
@@ -52,7 +53,7 @@
 				{/each}
 			</ul>
 		{:else}
-			<p class="calm text-label">Aucune adresse bannie.</p>
+			<p class="calm text-label">{t('Aucune adresse bannie.')}</p>
 		{/if}
 	</div>
 </Panel>

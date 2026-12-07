@@ -1,5 +1,6 @@
 <script>
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
+	import { locale, t } from '#lib/i18n/t.js';
 	import { MAX_ENTITIES, entityOf } from '#lib/providers/homeassistant.js';
 	import { sparkPoints } from '#lib/format.js';
 	import { normalize } from '#lib/fx/search.js';
@@ -24,12 +25,10 @@
 	let { data, status, tabs, options = {}, onentities, onhide } = $props();
 	const hidden = $derived(hiddenOf('home', options.hide));
 
-	const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+	const number = $derived(new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }));
 
 	const uid = $props.id();
 	const summary = $derived(data?.summary);
-	/** @param {number} n @param {string} one @param {string} many */
-	const plural = (n, one, many) => (n > 1 ? many : one);
 	/** Chaque ligne dit ce qu'elle compte ; un clic en donne la liste. */
 	const lines = $derived(
 		summary
@@ -37,26 +36,27 @@
 					{
 						id: 'lights',
 						...summary.lights,
-						label: plural(summary.lights.count, 'lumière allumée', 'lumières allumées'),
+						label: t(
+							{ one: 'lumière allumée', other: 'lumières allumées' },
+							{ n: summary.lights.count }
+						),
 						tone: 'on'
 					},
 					{
 						id: 'open',
 						...summary.open,
-						label: plural(
-							summary.open.count,
-							'porte ou fenêtre ouverte',
-							'portes ou fenêtres ouvertes'
+						label: t(
+							{ one: 'porte ou fenêtre ouverte', other: 'portes ou fenêtres ouvertes' },
+							{ n: summary.open.count }
 						),
 						tone: 'warn'
 					},
 					{
 						id: 'motion',
 						...summary.motion,
-						label: plural(
-							summary.motion.count,
-							'capteur de mouvement actif',
-							'capteurs de mouvement actifs'
+						label: t(
+							{ one: 'capteur de mouvement actif', other: 'capteurs de mouvement actifs' },
+							{ n: summary.motion.count }
 						),
 						tone: 'on'
 					},
@@ -65,7 +65,10 @@
 								{
 									id: 'people',
 									...summary.people,
-									label: `${plural(summary.people.count, 'présent', 'présents')} sur ${summary.people.total}`,
+									label: t(
+										{ one: 'présent sur {total}', other: 'présents sur {total}' },
+										{ n: summary.people.count, total: summary.people.total }
+									),
 									tone: 'on'
 								}
 							]
@@ -86,19 +89,45 @@
 	// Le menu ENTITÉS : toutes les entités de Home Assistant, demandées à son ouverture seulement. Chaque
 	// ligne se coche pour la carte et, si l'entité peut alerter, pour l'alarme, avec ses seuils dessous.
 	const DOMAINS = /** @type {Record<string, string>} */ ({
-		sensor: 'Capteurs',
-		binary_sensor: 'Détecteurs',
-		light: 'Lumières',
-		switch: 'Interrupteurs',
-		climate: 'Thermostats',
-		cover: 'Volets',
-		lock: 'Serrures',
-		person: 'Personnes',
-		device_tracker: 'Appareils suivis',
-		fan: 'Ventilateurs',
-		input_boolean: 'Interrupteurs virtuels',
-		input_number: 'Nombres',
-		number: 'Nombres'
+		get sensor() {
+			return t('Capteurs');
+		},
+		get binary_sensor() {
+			return t('Détecteurs');
+		},
+		get light() {
+			return t('Lumières');
+		},
+		get switch() {
+			return t('Interrupteurs');
+		},
+		get climate() {
+			return t('Thermostats');
+		},
+		get cover() {
+			return t('Volets');
+		},
+		get lock() {
+			return t('Serrures');
+		},
+		get person() {
+			return t('Personnes');
+		},
+		get device_tracker() {
+			return t('Appareils suivis');
+		},
+		get fan() {
+			return t('Ventilateurs');
+		},
+		get input_boolean() {
+			return t('Interrupteurs virtuels');
+		},
+		get input_number() {
+			return t('Nombres');
+		},
+		get number() {
+			return t('Nombres');
+		}
 	});
 	/** Au-delà, la liste demande d'affiner la recherche plutôt que d'afficher des milliers de cases. */
 	const SHOWN = 300;
@@ -158,7 +187,7 @@
 		const at = data?.source ? `?sources=${encodeURIComponent(data.source)}` : '';
 		const response = await fetch(`/api/home/entities${at}`).catch(() => null);
 		if (response?.ok) catalog = await response.json();
-		else loadProblem = response ? await response.text() : 'Preemdesk injoignable';
+		else loadProblem = response ? await response.text() : t('Preemdesk injoignable');
 	}
 	/** Sans accents ni majuscules, comme la recherche de l'en-tête. */
 	const matches = $derived.by(() => {
@@ -184,7 +213,9 @@
 		const known = Object.keys(DOMAINS);
 		const rank = (/** @type {string} */ d) => (known.includes(d) ? known.indexOf(d) : known.length);
 		return [
-			...(matches.card.length ? [{ domain: '', label: 'Sur la carte', items: matches.card }] : []),
+			...(matches.card.length
+				? [{ domain: '', label: t('Sur la carte'), items: matches.card }]
+				: []),
 			...[...map]
 				.sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
 				.map(([domain, items]) => ({ domain, label: DOMAINS[domain] ?? domain, items }))
@@ -270,17 +301,17 @@
 			<span class="min-w-0"
 				><span class="block">{item.name}</span><span class="id block text-label"
 					>{item.id}{#if item.danger}
-						· critique : {item.danger}{/if}</span
+						{t(' · critique : {danger}', { danger: item.danger })}{/if}</span
 				></span
 			>
 		</label>
 		{#if watches(item)}
-			<label class="alarm" title="Alarme : {item.name}">
+			<label class="alarm" title={t('Alarme : {name}', { name: item.name })}>
 				<input
 					type="checkbox"
 					checked={alarm}
 					onchange={() => toggleAlarm(item)}
-					aria-label="Alarme : {item.name}"
+					aria-label={t('Alarme : {name}', { name: item.name })}
 				/>
 			</label>
 		{/if}
@@ -288,61 +319,69 @@
 			<div class="limits">
 				{#if item.numeric}
 					<label
-						>au-dessus de <input
+						>{t('au-dessus de')}
+						<input
 							inputmode="decimal"
 							bind:value={rule.above}
-							aria-label="{item.name} : au-dessus de"
+							aria-label={t('{name} : au-dessus de', { name: item.name })}
 						/>{item.unit}</label
 					>
 					<label
-						>en dessous de <input
+						>{t('en dessous de')}
+						<input
 							inputmode="decimal"
 							bind:value={rule.below}
-							aria-label="{item.name} : en dessous de"
+							aria-label={t('{name} : en dessous de', { name: item.name })}
 						/>{item.unit}</label
 					>
 				{/if}
 				{#if item.on}
 					<label
-						>{item.on} depuis plus de
+						>{t('{state} depuis plus de', { state: item.on })}
 						<input
 							inputmode="numeric"
 							bind:value={rule.open}
-							aria-label="{item.name} : {item.on} depuis plus de, en minutes"
+							aria-label={t('{name} : {state} depuis plus de, en minutes', {
+								name: item.name,
+								state: item.on
+							})}
 						/>min</label
 					>
 				{/if}
-				<label><input type="checkbox" bind:checked={rule.critical} /> critique, orange sinon</label>
+				<label
+					><input type="checkbox" bind:checked={rule.critical} />
+					{t('critique, orange sinon')}</label
+				>
 			</div>
 		{/if}
 	</div>
 {/snippet}
 
-<Panel tag="MAISON" source={data?.source} {status} hasData={!!data} {tabs}>
+<Panel tag={t('MAISON')} source={data?.source} {status} hasData={!!data} {tabs}>
 	{#snippet tagAction()}
 		{#if onentities}
 			<CardMenu
 				id="{uid}-entities"
-				label="ENTITÉS"
-				title="Choisir les entités de la carte et leurs alarmes"
+				label={t('ENTITÉS')}
+				title={t('Choisir les entités de la carte et leurs alarmes')}
 				onopen={openPicker}
 			>
 				<div class="picker font-mono">
 					<input
 						bind:this={search}
 						type="search"
-						placeholder="Chercher : salon, temperature, light…"
-						aria-label="Chercher une entité"
+						placeholder={t('Chercher : salon, temperature, light…')}
+						aria-label={t('Chercher une entité')}
 						bind:value={query}
 					/>
 					<p class="cols m-0 text-label" aria-hidden="true">
-						<span>CARTE</span><span>ALARME</span>
+						<span>{t('CARTE')}</span><span>{t('ALARME')}</span>
 					</p>
 					<div class="choices">
 						{#if loadProblem}
 							<p class="m-0 bad">{loadProblem}</p>
 						{:else if !catalog}
-							<p class="m-0 text-label">Lecture de Home Assistant…</p>
+							<p class="m-0 text-label">{t('Lecture de Home Assistant…')}</p>
 						{:else}
 							{#each groups as group (group.domain)}
 								<p class="domain m-0">{group.label}</p>
@@ -350,10 +389,12 @@
 									{@render row(item)}
 								{/each}
 							{:else}
-								<p class="m-0 text-label">Aucune entité pour cette recherche.</p>
+								<p class="m-0 text-label">{t('Aucune entité pour cette recherche.')}</p>
 							{/each}
 							{#if matches.total > SHOWN}
-								<p class="m-0 text-label">{matches.total - SHOWN} de plus : affine la recherche.</p>
+								<p class="m-0 text-label">
+									{t('{n} de plus : affine la recherche.', { n: matches.total - SHOWN })}
+								</p>
 							{/if}
 						{/if}
 					</div>
@@ -361,19 +402,20 @@
 					<div class="actions">
 						<span class="text-label"
 							><span class:bad={picked.length > MAX_ENTITIES}>{picked.length} / {MAX_ENTITIES}</span
-							> · alarme sans seuil : rien</span
+							>
+							{t('· alarme sans seuil : rien')}</span
 						>
 						<button
 							type="button"
 							class="cw-card-action"
 							disabled={saving || !catalog || picked.length > MAX_ENTITIES}
-							onclick={save}>{saving ? '…' : 'VALIDER'}</button
+							onclick={save}>{saving ? '…' : t('VALIDER')}</button
 						>
 					</div>
 				</div>
 			</CardMenu>
 		{/if}
-		{#if onhide}<CardGear title="Maison" fields={CARD_FIELDS.home} {hidden} {onhide} />{/if}
+		{#if onhide}<CardGear title={t('Maison')} fields={CARD_FIELDS.home} {hidden} {onhide} />{/if}
 	{/snippet}
 	{#if summary && !hidden.has('summary')}
 		<ul class="summary m-0 list-none p-0 font-mono">
@@ -387,13 +429,15 @@
 						<CardMenu
 							id="{uid}-{line.id}"
 							label={line.label}
-							title="{line.count} {line.label} : la liste"
+							title={t('{count} {label} : la liste', { count: line.count, label: line.label })}
 							trigger={text}
 						>
 							<ul class="names m-0 list-none p-0 font-mono">
 								{#each line.names as name, i (i)}<li>{name}</li>{/each}
 								{#if line.count > line.names.length}
-									<li class="text-label">et {line.count - line.names.length} de plus</li>
+									<li class="text-label">
+										{t('et {n} de plus', { n: line.count - line.names.length })}
+									</li>
 								{/if}
 							</ul>
 						</CardMenu>
@@ -435,8 +479,11 @@
 		</ul>
 	{:else if summary && !options.entities?.length}
 		<p class="hint m-0 font-mono text-micro text-label">
-			Des entités à suivre ? {onentities ? 'ENTITÉS, à côté du titre, ou' : ''}
-			<code>options.entities</code> dans le YAML.
+			{onentities
+				? t('Des entités à suivre ? ENTITÉS, à côté du titre, ou')
+				: t('Des entités à suivre ?')}
+			<code>options.entities</code>
+			{t('dans le YAML.')}
 		</p>
 	{/if}
 </Panel>

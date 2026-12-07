@@ -1,5 +1,6 @@
 <script>
 	import { barWidth, percent, recentMean } from '#lib/format.js';
+	import { t } from '#lib/i18n/t.js';
 	import CardGear from '#lib/ui/CardGear.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import Sparkline from '#lib/ui/Sparkline.svelte';
@@ -31,29 +32,29 @@
 	const SETTINGS = [
 		{
 			key: 'metrics',
-			label: 'Mesures',
+			label: t('Mesures'),
 			options: [
-				['bars', 'barres'],
-				['chart', 'graphiques']
+				['bars', t('barres')],
+				['chart', t('graphiques')]
 			]
 		},
 		{
 			key: 'cpu',
 			label: 'CPU',
 			options: [
-				['ring', 'anneau'],
-				['beat', 'battement'],
-				['scope', 'oscilloscope'],
-				['ridges', 'crêtes']
+				['ring', t('anneau')],
+				['beat', t('battement')],
+				['scope', t('oscilloscope')],
+				['ridges', t('crêtes')]
 			]
 		},
 		{
 			key: 'ram',
 			label: 'RAM',
 			options: [
-				['ring', 'anneau'],
-				['level', 'niveau'],
-				['matrix', 'matrice']
+				['ring', t('anneau')],
+				['level', t('niveau')],
+				['matrix', t('matrice')]
 			]
 		}
 	];
@@ -135,7 +136,8 @@
 		const hottest = disks.reduce((best, disk) =>
 			(disk.temp ?? -1) > (best.temp ?? -1) ? disk : best
 		);
-		const shown = options.disks === 'hottest' ? [{ ...hottest, label: 'disque + chaud' }] : disks;
+		const shown =
+			options.disks === 'hottest' ? [{ ...hottest, label: t('disque + chaud') }] : disks;
 		const temps = data.metrics.filter((/** @type {any} */ metric) => metric.temp);
 		const others = data.metrics.filter((/** @type {any} */ metric) => !metric.temp);
 		return [...temps, ...shown, ...others];
@@ -143,7 +145,7 @@
 </script>
 
 {#snippet settings()}
-	<CardGear title="Hyperviseur" fields={CARD_FIELDS.node} {hidden} {onhide} {problem}>
+	<CardGear title={t('Hyperviseur')} fields={CARD_FIELDS.node} {hidden} {onhide} {problem}>
 		{#each SETTINGS as setting (setting.key)}
 			<fieldset class="field row wide" disabled={busy}>
 				<legend>{setting.label}</legend>
@@ -171,14 +173,14 @@
 				disabled={busy}
 				onchange={(e) => choose('stacked', e.currentTarget.checked)}
 			/>
-			<span>CPU et RAM l'un sous l'autre</span>
+			<span>{t('CPU et RAM l’un sous l’autre')}</span>
 		</label>
 	</CardGear>
 {/snippet}
 
 <!-- Le type de carte et sa source ; le nom de la machine vient juste dessous. -->
 <Panel
-	tag="HYPERVISEUR"
+	tag={t('HYPERVISEUR')}
 	source={data?.source}
 	{status}
 	hasData={!!data}
@@ -189,7 +191,7 @@
 		<!-- L'état et sa durée l'un sous l'autre : la mention tient à côté de l'étiquette. -->
 		<span class="online font-mono text-[.7rem] text-green">
 			<span class="flex items-center gap-1.5">
-				<span class="cw-dot"></span>{source === 'mock' ? 'DÉMO' : 'ONLINE'}
+				<span class="cw-dot"></span>{source === 'mock' ? t('DÉMO') : 'ONLINE'}
 			</span>
 			<span>{data.uptime}</span>
 		</span>
@@ -297,9 +299,9 @@
 						<span class="font-mono whitespace-nowrap">
 							<span class="text-[.8rem] {metric.warn ? 'cw-warn-text' : 'text-bright'}"
 								>{metric.value}</span
-							>{#if mean}<span class="node-mean" title="Moyenne sur 5 minutes"
-									><span class="sr-only">, moyenne sur 5 minutes </span><span aria-hidden="true"
-										>&nbsp;· 5 min&nbsp;</span
+							>{#if mean}<span class="node-mean" title={t('Moyenne sur 5 minutes')}
+									><span class="sr-only">{t(', moyenne sur 5 minutes ')}</span><span
+										aria-hidden="true">&nbsp;· 5 min&nbsp;</span
 									>{mean}</span
 								>{/if}
 						</span>

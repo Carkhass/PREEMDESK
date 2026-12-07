@@ -1,18 +1,55 @@
+import { t } from '#lib/i18n/t.js';
+
 /**
  * Les vues de la carte Hyperviseur : comment elle montre le CPU et la RAM. Chaque carte a les siennes
  * (`options.cpu`, `options.ram`) ; les anneaux restent le défaut.
  */
 
 export const CPU_VIEWS = /** @type {const} */ ([
-	{ id: 'ring', label: 'Anneau' },
-	{ id: 'beat', label: 'Battement' },
-	{ id: 'scope', label: 'Oscilloscope' },
-	{ id: 'ridges', label: 'Crêtes' }
+	{
+		id: 'ring',
+		get label() {
+			return t('Anneau');
+		}
+	},
+	{
+		id: 'beat',
+		get label() {
+			return t('Battement');
+		}
+	},
+	{
+		id: 'scope',
+		get label() {
+			return t('Oscilloscope');
+		}
+	},
+	{
+		id: 'ridges',
+		get label() {
+			return t('Crêtes');
+		}
+	}
 ]);
 export const RAM_VIEWS = /** @type {const} */ ([
-	{ id: 'ring', label: 'Anneau' },
-	{ id: 'level', label: 'Niveau' },
-	{ id: 'matrix', label: 'Matrice' }
+	{
+		id: 'ring',
+		get label() {
+			return t('Anneau');
+		}
+	},
+	{
+		id: 'level',
+		get label() {
+			return t('Niveau');
+		}
+	},
+	{
+		id: 'matrix',
+		get label() {
+			return t('Matrice');
+		}
+	}
 ]);
 
 /** @typedef {typeof CPU_VIEWS[number]['id']} CpuView */

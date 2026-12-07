@@ -1,4 +1,5 @@
 <script>
+	import { locale, t } from '#lib/i18n/t.js';
 	import { formatApi } from '#lib/providers/api.js';
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
 	import CardGear from '#lib/ui/CardGear.svelte';
@@ -31,8 +32,10 @@
 </script>
 
 {#snippet gear()}
-	<CardGear title="Carte API">
-		<button type="button" class="pick font-mono" onclick={() => picker?.open()}>CHAMPS…</button>
+	<CardGear title={t('Carte API')}>
+		<button type="button" class="pick font-mono" onclick={() => picker?.open()}
+			>{t('CHAMPS…')}</button
+		>
 	</CardGear>
 {/snippet}
 
@@ -47,15 +50,17 @@
 		{#if failing}
 			<span
 				class="cw-warn-text font-mono text-[.7rem] whitespace-nowrap"
-				title="Condition : {options.alert?.path} {options.alert?.op} {options.alert?.value}"
-				>EN DÉFAUT</span
+				title={t('Condition : {path} {op} {value}', {
+					path: options.alert?.path,
+					op: options.alert?.op,
+					value: options.alert?.value
+				})}>{t('EN DÉFAUT')}</span
 			>
 		{/if}
 		{#if typeof total === 'number'}
 			<span class="font-mono text-[.7rem] whitespace-nowrap text-label"
-				><b class="text-bright">{total.toLocaleString('fr-FR')}</b> élément{total > 1
-					? 's'
-					: ''}</span
+				><b class="text-bright">{total.toLocaleString(locale())}</b>
+				{t({ one: 'élément', other: 'éléments' }, { n: total })}</span
 			>
 		{/if}
 	{/snippet}
@@ -63,8 +68,8 @@
 	{#if !fields.length}
 		<p class="empty font-mono text-label">
 			{onfields
-				? 'Aucun champ choisi : roue crantée, CHAMPS…'
-				: 'Aucun champ choisi : options.fields dans le YAML.'}
+				? t('Aucun champ choisi : roue crantée, CHAMPS…')
+				: t('Aucun champ choisi : options.fields dans le YAML.')}
 		</p>
 	{:else if isList}
 		<div
@@ -86,7 +91,7 @@
 						{/each}
 					</li>
 				{:else}
-					<li class="text-label">Liste vide.</li>
+					<li class="text-label">{t('Liste vide.')}</li>
 				{/each}
 			</ul>
 		</div>

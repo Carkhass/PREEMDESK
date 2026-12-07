@@ -1,6 +1,7 @@
 <script>
 	import { formatBytes, NO_VALUE } from '#lib/format.js';
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
+	import { t } from '#lib/i18n/t.js';
 	import Panel from '#lib/ui/Panel.svelte';
 
 	/**
@@ -21,25 +22,27 @@
 	/** @param {any} row */
 	const hint = (row) =>
 		row.mem !== null && row.limit
-			? `${row.name} · RAM ${formatBytes(row.mem)} sur ${formatBytes(row.limit)}`
+			? t('{name} · RAM {used} sur {limit}', {
+					name: row.name,
+					used: formatBytes(row.mem),
+					limit: formatBytes(row.limit)
+				})
 			: row.name;
 </script>
 
-<Panel tag="CONTENEURS" source={data?.source} {status} hasData={!!data}>
+<Panel tag={t('CONTENEURS')} source={data?.source} {status} hasData={!!data}>
 	{#snippet aside()}
 		<span class="font-mono text-[.7rem] whitespace-nowrap text-label">
-			{#if data.failing}<b class="bad">{data.failing} en défaut</b>&nbsp;·&nbsp;{/if}<b
-				class="text-bright">{data.running}</b
-			>
-			/ {data.total} en marche
+			{#if data.failing}<b class="bad">{t('{n} en défaut', { n: data.failing })}</b
+				>&nbsp;·&nbsp;{/if}<b class="text-bright">{data.running}</b>
+			{t('/ {total} en marche', { total: data.total })}
 		</span>
 	{/snippet}
 
 	<div class="wrap font-mono">
 		<div class="row head cw-label" aria-hidden="true">
-			<span></span><span>NOM</span><span class="num">CPU</span><span class="num">RAM</span><span
-				class="num since">DEPUIS</span
-			>
+			<span></span><span>{t('NOM')}</span><span class="num">CPU</span><span class="num">RAM</span
+			><span class="num since">{t('DEPUIS')}</span>
 		</div>
 		<ul class="list">
 			<!-- Deux hôtes de Portainer peuvent avoir chacun leur « caddy » : le rang départage. -->
@@ -57,10 +60,10 @@
 					{/if}
 					<span class="sr-only">
 						{row.state === 'running'
-							? 'en marche'
+							? t('en marche')
 							: row.state === 'failing'
-								? 'en défaut'
-								: 'arrêté'}
+								? t('en défaut')
+								: t('arrêté')}
 					</span>
 				</li>
 			{/each}

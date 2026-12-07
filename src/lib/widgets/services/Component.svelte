@@ -6,6 +6,7 @@
 	import { startListDrag } from '#lib/fx/list-drag.js';
 	import { marquee } from '#lib/fx/marquee.js';
 	import { fitRange, polylinePoints } from '#lib/format.js';
+	import { t } from '#lib/i18n/t.js';
 	import Panel from '#lib/ui/Panel.svelte';
 	import ServiceLogo from '#lib/ui/ServiceLogo.svelte';
 	import { logoOf } from './logos.js';
@@ -38,10 +39,34 @@
 
 	/** Couleur de groupe, couleur d'état. */
 	const GROUPS = [
-		{ id: 'medias', label: 'médias', color: 'var(--acc)' },
-		{ id: 'maison', label: 'maison', color: 'var(--sec)' },
-		{ id: 'infra', label: 'infra', color: 'var(--d3)' },
-		{ id: 'outils', label: 'outils', color: 'var(--d4)' }
+		{
+			id: 'medias',
+			get label() {
+				return t('médias');
+			},
+			color: 'var(--acc)'
+		},
+		{
+			id: 'maison',
+			get label() {
+				return t('maison');
+			},
+			color: 'var(--sec)'
+		},
+		{
+			id: 'infra',
+			get label() {
+				return t('infra');
+			},
+			color: 'var(--d3)'
+		},
+		{
+			id: 'outils',
+			get label() {
+				return t('outils');
+			},
+			color: 'var(--d4)'
+		}
 	];
 	const STATES = {
 		up: 'var(--color-green)',
@@ -253,7 +278,11 @@
 			nameGroups().find((/** @type {string[]} */ names) => names.includes(name)) ?? [];
 		if (siblings[index] === name) return;
 		onorder?.(moveWithin(nameGroups(), name, index));
-		announcement = `${name} : place ${index + 1} sur ${siblings.length}`;
+		announcement = t('{name} : place {index} sur {total}', {
+			name,
+			index: index + 1,
+			total: siblings.length
+		});
 	}
 
 	/**
@@ -341,7 +370,9 @@
 		target={arranging ? undefined : '_blank'}
 		rel={arranging ? undefined : 'noopener noreferrer'}
 		type={arranging ? 'button' : undefined}
-		aria-label={arranging ? `Déplacer ${service.name}. Flèches du clavier.` : undefined}
+		aria-label={arranging
+			? t('Déplacer {name}. Flèches du clavier.', { name: service.name })
+			: undefined}
 		style="--g:{groupColor(service.group)}"
 		onpointerdown={arranging ? (/** @type {PointerEvent} */ e) => grab(e, service.name) : undefined}
 		onkeydown={arranging
@@ -354,7 +385,9 @@
 		<span class="leader" aria-hidden="true"></span>
 		<span class="meta cw-clip font-mono"><span>{service.meta}</span></span>
 		{#if service.state === 'off' || service.state === 'warn'}
-			<span class="sr-only">{service.state === 'off' ? 'hors ligne' : 'en alerte'}</span>
+			<span class="sr-only"
+				>{service.state === 'off' ? t('hors ligne') : t('en avertissement')}</span
+			>
 		{/if}
 		{#if options.xl}
 			<svg class="spark" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -384,7 +417,7 @@
 		{#if dot.meta}
 			<span class="meta cw-clip" use:autoScroll={dot.meta}><span>{dot.meta}</span></span>
 		{/if}
-		{#if dot.state === 'off'}<span class="sr-only">hors ligne</span>{/if}
+		{#if dot.state === 'off'}<span class="sr-only">{t('hors ligne')}</span>{/if}
 		<span class="cw-dot" style="--dot:{stateColor(dot.state)}"></span>
 	</li>
 {/snippet}
@@ -397,15 +430,15 @@
 				<p class="m-0 font-mono text-micro text-label" role="status">
 					{message ||
 						announcement ||
-						'Glisse un service à sa place, ou Flèches du clavier. Échap annule.'}
+						t('Glisse un service à sa place, ou Flèches du clavier. Échap annule.')}
 				</p>
 			{:else}
-				<div class="cw-chain" role="group" aria-label="Filtrer les services par groupe">
+				<div class="cw-chain" role="group" aria-label={t('Filtrer les services par groupe')}>
 					<button
 						type="button"
 						class="cw-chain-item"
 						aria-pressed={group === null}
-						onclick={(event) => chooseGroup(event, null)}>TOUS</button
+						onclick={(event) => chooseGroup(event, null)}>{t('TOUS')}</button
 					>
 					{#each groups as item (item.id)}
 						<button
@@ -426,10 +459,10 @@
 
 	<div class="registry">
 		<!-- Le bilan : ce qui va bien se compte, ce qui ne va pas se nomme. -->
-		<aside class="summary" aria-label="Bilan des services">
+		<aside class="summary" aria-label={t('Bilan des services')}>
 			<p class="tally m-0">
 				<b>{counts.up}</b><span>/ {everything.length}</span>
-				<em class="font-mono">en ligne</em>
+				<em class="font-mono">{t('en ligne')}</em>
 			</p>
 			<Matrix {blocks} />
 			{#if issues.length}
@@ -438,7 +471,7 @@
 					<span class:cw-alert-text={counts.off}>{counts.off} off</span>
 				</p>
 				<!-- La liste de ce qui ne va pas, chacun vers son interface : seulement s'il y a quelque chose. -->
-				<h3 class="watch m-0 font-mono">À VOIR // {issues.length}</h3>
+				<h3 class="watch m-0 font-mono">{t('À VOIR // {n}', { n: issues.length })}</h3>
 				<ul class="issues m-0 list-none p-0">
 					{#each issues.slice(0, MAX_ISSUES) as issue (issue.from + issue.name)}
 						<li>
@@ -460,7 +493,8 @@
 									</span>
 									<span class="cw-clip font-mono" use:autoScroll={issue.meta}
 										><span
-											>{issue.meta || (issue.state === 'off' ? 'hors ligne' : 'en alerte')}</span
+											>{issue.meta ||
+												(issue.state === 'off' ? t('hors ligne') : t('en avertissement'))}</span
 										></span
 									>
 								</span>
@@ -470,11 +504,11 @@
 				</ul>
 				{#if issues.length > MAX_ISSUES}
 					<p class="m-0 font-mono text-micro text-label">
-						+{issues.length - MAX_ISSUES} autres, en tête de leur colonne
+						{t('+{n} autres, en tête de leur colonne', { n: issues.length - MAX_ISSUES })}
 					</p>
 				{/if}
 			{:else}
-				<p class="calm m-0 font-mono">Rien à signaler.</p>
+				<p class="calm m-0 font-mono">{t('Rien à signaler.')}</p>
 			{/if}
 		</aside>
 
@@ -490,7 +524,7 @@
 				<section
 					class="manager"
 					style="--columns:{columnsOf(section.count)}"
-					aria-label={section.name || 'Services'}
+					aria-label={section.name || t('Services')}
 				>
 					{#if section.name}
 						<div class="manager-top font-mono">
@@ -503,8 +537,8 @@
 									href={section.href}
 									target="_blank"
 									rel="noopener noreferrer"
-									title="Ouvrir {section.name}"
-									aria-label="Ouvrir {section.name}, dans un nouvel onglet"
+									title={t('Ouvrir {name}', { name: section.name })}
+									aria-label={t('Ouvrir {name} dans un nouvel onglet', { name: section.name })}
 									><span aria-hidden="true">↗</span></a
 								>
 							{/if}
@@ -513,7 +547,9 @@
 					<ul
 						class="lines m-0 list-none p-0"
 						class:arranging
-						aria-label={arranging ? `Ordre des services de ${section.name}` : undefined}
+						aria-label={arranging
+							? t('Ordre des services de {name}', { name: section.name })
+							: undefined}
 					>
 						{#each section.failing as dot (dot.name)}{@render pod(dot)}{/each}
 						{#each section.tiles as service (service.name)}
@@ -531,7 +567,9 @@
 					</ul>
 				</section>
 			{:else}
-				<p class="m-0 py-2 font-mono text-data text-label">Aucun service dans cette rubrique.</p>
+				<p class="m-0 py-2 font-mono text-data text-label">
+					{t('Aucun service dans cette rubrique.')}
+				</p>
 			{/each}
 		</div>
 	</div>

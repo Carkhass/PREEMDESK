@@ -1,4 +1,6 @@
 <script>
+	import { t } from '#lib/i18n/t.js';
+
 	/**
 	 * Le TOP d'une machine Glances : ses processus qui consomment le plus, rafraîchis tant que la fenêtre est
 	 * ouverte. Trié par CPU ou par RAM.
@@ -24,7 +26,8 @@
 		);
 		const body = await response?.json().catch(() => null);
 		if (!response?.ok) {
-			problem = response?.status === 403 ? 'du réseau local seulement' : 'Glances ne répond pas';
+			problem =
+				response?.status === 403 ? t('du réseau local seulement') : t('Glances ne répond pas');
 			return;
 		}
 		problem = '';
@@ -54,13 +57,13 @@
 	type="button"
 	class="top-open font-mono cw-card-action"
 	onclick={show}
-	title="Les processus de {name}">TOP ▸</button
+	title={t('Les processus de {name}', { name })}>TOP ▸</button
 >
 
 <dialog
 	bind:this={dialog}
 	class="top font-mono"
-	aria-label="Processus de {name}"
+	aria-label={t('Processus de {name}', { name })}
 	onclose={() => (open = false)}
 	onclick={(event) => {
 		if (event.target === dialog) dialog?.close();
@@ -68,7 +71,7 @@
 >
 	<header class="head">
 		<span class="title">TOP // {name}</span>
-		<div class="sort" role="radiogroup" aria-label="Trier par">
+		<div class="sort" role="radiogroup" aria-label={t('Trier par')}>
 			<button type="button" role="radio" aria-checked={by === 'cpu'} onclick={() => (by = 'cpu')}
 				>CPU</button
 			>
@@ -76,7 +79,7 @@
 				>RAM</button
 			>
 		</div>
-		<button type="button" class="close" aria-label="Fermer" onclick={() => dialog?.close()}
+		<button type="button" class="close" aria-label={t('Fermer')} onclick={() => dialog?.close()}
 			>✕</button
 		>
 	</header>
@@ -86,7 +89,8 @@
 	<table>
 		<thead>
 			<tr
-				><th class="name">processus</th><th>cpu</th><th>ram</th><th class="user">utilisateur</th
+				><th class="name">{t('processus')}</th><th>cpu</th><th>ram</th><th class="user"
+					>{t('utilisateur')}</th
 				></tr
 			>
 		</thead>

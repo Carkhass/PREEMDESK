@@ -1,5 +1,6 @@
 <script>
 	import { formatUptime, sparkPoints } from '#lib/format.js';
+	import { locale, t } from '#lib/i18n/t.js';
 	import CardGear from '#lib/ui/CardGear.svelte';
 	import CardMenu from '#lib/ui/CardMenu.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
@@ -20,21 +21,33 @@
 	const hidden = $derived(hiddenOf('router', options.hide));
 
 	const uid = $props.id();
-	const whole = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
-	const decimal = new Intl.NumberFormat(undefined, {
-		minimumFractionDigits: 1,
-		maximumFractionDigits: 1
-	});
+	const whole = $derived(new Intl.NumberFormat(locale(), { maximumFractionDigits: 0 }));
+	const decimal = $derived(
+		new Intl.NumberFormat(locale(), {
+			minimumFractionDigits: 1,
+			maximumFractionDigits: 1
+		})
+	);
 	const MEDIA = /** @type {Record<string, string>} */ ({
-		ftth: 'FIBRE',
+		get ftth() {
+			return t('FIBRE');
+		},
 		xdsl: 'ADSL / VDSL',
 		backup_4g: '4G'
 	});
 	const STATES = /** @type {Record<string, string>} */ ({
-		up: 'EN SERVICE',
-		going_up: 'CONNEXION…',
-		going_down: 'DÉCONNEXION…',
-		down: 'COUPÉE'
+		get up() {
+			return t('EN SERVICE');
+		},
+		get going_up() {
+			return t('CONNEXION…');
+		},
+		get going_down() {
+			return t('DÉCONNEXION…');
+		},
+		get down() {
+			return t('COUPÉE');
+		}
 	});
 	const tone = $derived(data?.state === 'up' ? 'ok' : data?.state === 'going_up' ? 'warn' : 'down');
 
@@ -44,9 +57,9 @@
 		const b = bytes * 8;
 		/** @param {number} n @param {boolean} round */
 		const shown = (n, round) => (round ? whole : decimal).format(n);
-		if (b >= 1e9) return { value: shown(b / 1e9, b >= 1e10), unit: 'Gb/s' };
-		if (b >= 1e6) return { value: shown(b / 1e6, b >= 1e8), unit: 'Mb/s' };
-		return { value: whole.format(b / 1e3), unit: 'kb/s' };
+		if (b >= 1e9) return { value: shown(b / 1e9, b >= 1e10), unit: t('Gb/s') };
+		if (b >= 1e6) return { value: shown(b / 1e6, b >= 1e8), unit: t('Mb/s') };
+		return { value: whole.format(b / 1e3), unit: t('kb/s') };
 	}
 
 	const rows = $derived(
@@ -55,7 +68,7 @@
 					{
 						id: 'down',
 						arrow: '↓',
-						label: 'Reçu',
+						label: t('Reçu'),
 						now: data.down,
 						max: data.maxDown,
 						curve: data.history?.down
@@ -63,7 +76,7 @@
 					{
 						id: 'up',
 						arrow: '↑',
-						label: 'Envoyé',
+						label: t('Envoyé'),
 						now: data.up,
 						max: data.maxUp,
 						curve: data.history?.up
@@ -76,11 +89,11 @@
 </script>
 
 {#snippet gear()}
-	<CardGear title="BOX" fields={CARD_FIELDS.router} {hidden} {onhide} />
+	<CardGear title={t('Box')} fields={CARD_FIELDS.router} {hidden} {onhide} />
 {/snippet}
 
 <Panel
-	tag="BOX"
+	tag={t('BOX')}
 	source={data?.source}
 	{status}
 	hasData={!!data}
@@ -91,7 +104,7 @@
 		<div class="box font-mono">
 			<p class="line m-0" data-tone={tone}>
 				<span class="dot" aria-hidden="true"></span>
-				<b>{MEDIA[data.media] ?? 'LIGNE'}</b>
+				<b>{MEDIA[data.media] ?? t('LIGNE')}</b>
 				<span>{STATES[data.state] ?? data.state}</span>
 			</p>
 
@@ -119,7 +132,12 @@
 								<span class="bar" aria-hidden="true"
 									><i style:width="{share(row.now, row.max)}%"></i></span
 								>
-								<small class="cap text-label">sur {bits(row.max).value} {bits(row.max).unit}</small>
+								<small class="cap text-label"
+									>{t('sur {value} {unit}', {
+										value: bits(row.max).value,
+										unit: bits(row.max).unit
+									})}</small
+								>
 							{/if}
 						</li>
 					{/each}
@@ -132,24 +150,26 @@
 						{#snippet devices()}
 							<b>{data.devices.online}</b>
 							<span class="text-label"
-								>{data.devices.online > 1 ? 'appareils connectés' : 'appareil connecté'}{data
-									.devices.wifi !== null
-									? ` · ${data.devices.wifi} en Wi-Fi`
+								>{t(
+									{ one: 'appareil connecté', other: 'appareils connectés' },
+									{ n: data.devices.online }
+								)}{data.devices.wifi !== null
+									? t(' · {n} en Wi-Fi', { n: data.devices.wifi })
 									: ''}</span
 							>
 						{/snippet}
 						{#if data.devices.names?.length}
 							<CardMenu
 								id="{uid}-devices"
-								label="appareils"
-								title="{data.devices.online} appareils connectés : la liste"
+								label={t('appareils')}
+								title={t('{n} appareils connectés : la liste', { n: data.devices.online })}
 								trigger={devices}
 							>
 								<ul class="names m-0 list-none p-0 font-mono">
 									{#each data.devices.names as name, i (i)}<li>{name}</li>{/each}
 									{#if data.devices.online > data.devices.names.length}
 										<li class="text-label">
-											et {data.devices.online - data.devices.names.length} de plus
+											{t('et {n} de plus', { n: data.devices.online - data.devices.names.length })}
 										</li>
 									{/if}
 								</ul>
@@ -163,7 +183,7 @@
 					<li>
 						<span class="text-label">Wi-Fi</span>
 						{#if !data.wifi.enabled}
-							<b class="off">COUPÉ</b>
+							<b class="off">{t('COUPÉ')}</b>
 						{:else}
 							{#each data.wifi.bands as band (band.name)}
 								<span class="band" class:off={!band.active}>{band.name}</span>
@@ -173,10 +193,11 @@
 				{/if}
 				{#if data.box && !hidden.has('box')}
 					<li>
-						<span class="text-label">{data.box.model || 'Box'}</span>
+						<span class="text-label">{data.box.model || t('Box')}</span>
 						{#if data.box.temp !== null}<b>{data.box.temp} °C</b>{/if}
 						{#if data.box.uptime !== null}
-							<span class="uptime text-label">· allumée depuis {formatUptime(data.box.uptime)}</span
+							<span class="uptime text-label"
+								>{t('· allumée depuis {uptime}', { uptime: formatUptime(data.box.uptime) })}</span
 							>
 						{/if}
 					</li>

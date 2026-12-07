@@ -1,5 +1,6 @@
 <script>
 	import { barWidth, percent } from '#lib/format.js';
+	import { t } from '#lib/i18n/t.js';
 	import CardGear from '#lib/ui/CardGear.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import ServiceLogo from '#lib/ui/ServiceLogo.svelte';
@@ -12,7 +13,7 @@
 </script>
 
 {#snippet gear()}
-	<CardGear title="Invités" fields={CARD_FIELDS['guests']} {hidden} {onhide} />
+	<CardGear title={t('Invités')} fields={CARD_FIELDS['guests']} {hidden} {onhide} />
 {/snippet}
 
 <Panel
@@ -25,8 +26,10 @@
 >
 	{#snippet aside()}
 		<span class="font-mono text-[.7rem] text-green"
-			>{data.guests.filter((/** @type {any} */ g) => g.status !== 'stopped').length}/{data.guests
-				.length} running</span
+			>{t('{up}/{total} actifs', {
+				up: data.guests.filter((/** @type {any} */ g) => g.status !== 'stopped').length,
+				total: data.guests.length
+			})}</span
 		>
 	{/snippet}
 
@@ -57,9 +60,11 @@
 							<span class="font-mono text-micro text-label"
 								>{[
 									guest.kind,
-									guest.cores ? `${guest.cores} ${guest.cores > 1 ? 'cœurs' : 'cœur'}` : null,
+									guest.cores
+										? t({ one: '{n} cœur', other: '{n} cœurs' }, { n: guest.cores })
+										: null,
 									guest.mem,
-									guest.status === 'stopped' ? 'arrêté' : null
+									guest.status === 'stopped' ? t('arrêté') : null
 								]
 									.filter(Boolean)
 									.join(' · ')}</span

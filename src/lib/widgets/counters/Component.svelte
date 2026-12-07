@@ -1,5 +1,6 @@
 <script>
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
+	import { t } from '#lib/i18n/t.js';
 	import Panel from '#lib/ui/Panel.svelte';
 
 	/**
@@ -12,7 +13,7 @@
 	let { data, status, options = {} } = $props();
 </script>
 
-<Panel label="COMPTEURS" {status} hasData={!!data} flush class="!flex-row !flex-wrap !gap-0">
+<Panel label={t('COMPTEURS')} {status} hasData={!!data} flush class="!flex-row !flex-wrap !gap-0">
 	{#each data.items as item (item.label)}
 		<div class="item" class:compact={options.compact} data-search>
 			<!-- Un libellé ou un détail trop long pour sa colonne défile, comme partout. -->

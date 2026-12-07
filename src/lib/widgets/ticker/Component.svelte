@@ -1,5 +1,6 @@
 <script>
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
+	import { t } from '#lib/i18n/t.js';
 	import { untrack } from 'svelte';
 	import { fly } from 'svelte/transition';
 	import { nextEntry, startRotation } from './rotation.js';
@@ -79,7 +80,7 @@
 							href={item.href}
 							target="_blank"
 							rel="noopener noreferrer"
-							title="Ouvrir l’article, dans un nouvel onglet"
+							title={t('Ouvrir l’article, dans un nouvel onglet')}
 						>
 							<b class="source">{item.source}</b><span class="sep">:</span>
 							<span class="title cw-clip" use:autoScroll={item.title}
@@ -98,7 +99,7 @@
 			{/key}
 		{:else if status === 'down' || (data && !items.length && !phrases.length)}
 			<!-- Pendant le premier chargement, rien : « hors ligne » serait faux. -->
-			<p class="line m-0 text-label">HORS LIGNE · flux indisponible</p>
+			<p class="line m-0 text-label">{t('HORS LIGNE · flux indisponible')}</p>
 		{/if}
 	</div>
 </footer>

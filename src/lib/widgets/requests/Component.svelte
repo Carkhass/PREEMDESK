@@ -1,6 +1,7 @@
 <script>
 	import { elapsedLabel } from '#lib/freshness.js';
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
+	import { t } from '#lib/i18n/t.js';
 	import Panel from '#lib/ui/Panel.svelte';
 
 	/**
@@ -12,13 +13,27 @@
 
 	/** @type {Record<string, string>} */
 	const STATES = {
-		pending: 'en attente',
-		approved: 'approuvée',
-		processing: 'en cours',
-		partial: 'partielle',
-		available: 'disponible',
-		declined: 'refusée',
-		failed: 'en échec'
+		get pending() {
+			return t('en attente');
+		},
+		get approved() {
+			return t('approuvée');
+		},
+		get processing() {
+			return t('en cours');
+		},
+		get partial() {
+			return t('partielle');
+		},
+		get available() {
+			return t('disponible');
+		},
+		get declined() {
+			return t('refusée');
+		},
+		get failed() {
+			return t('en échec');
+		}
 	};
 	const now = $derived(data ? Date.now() : 0);
 	/** La colonne « qui » prend le nom le plus long de la liste : la police est à chasse fixe. */
@@ -27,11 +42,11 @@
 	);
 </script>
 
-<Panel tag="DEMANDES" source={data?.source} {status} hasData={!!data}>
+<Panel tag={t('DEMANDES')} source={data?.source} {status} hasData={!!data}>
 	{#snippet aside()}
 		<span class="font-mono text-[.7rem] whitespace-nowrap text-label">
-			<b class:waiting={data.counts.pending}>{data.counts.pending}</b> en attente · {data.counts
-				.processing} en cours
+			<b class:waiting={data.counts.pending}>{data.counts.pending}</b>
+			{t('en attente')} · {t('{n} en cours', { n: data.counts.processing })}
 		</span>
 	{/snippet}
 
@@ -53,16 +68,20 @@
 							>
 						{/if}
 						<span class="meta"
-							>{item.kind === 'tv' ? 'série' : 'film'}{item.year ? ` · ${item.year}` : ''}</span
+							>{item.kind === 'tv' ? t('série') : t('film')}{item.year
+								? ` · ${item.year}`
+								: ''}</span
 						>
 					</span>
-					<span class="who"><span class="sr-only">demandé par </span>{item.user}</span>
+					<span class="who"><span class="sr-only">{t('demandé par ')}</span>{item.user}</span>
 					<span class="state">{STATES[item.state] ?? item.state}</span>
 					<span
 						class="cell"
-						title={item.at ? `il y a ${elapsedLabel(now - item.at * 1000)}` : undefined}
+						title={item.at
+							? t('il y a {age}', { age: elapsedLabel(now - item.at * 1000) })
+							: undefined}
 					>
-						{#if item.at}<span class="sr-only">il y a </span>{elapsedLabel(
+						{#if item.at}<span class="sr-only">{t('il y a ')}</span>{elapsedLabel(
 								now - item.at * 1000
 							)}{/if}
 					</span>
@@ -70,7 +89,7 @@
 			{/each}
 		</ul>
 	{:else}
-		<p class="none font-mono">Aucune demande.</p>
+		<p class="none font-mono">{t('Aucune demande.')}</p>
 	{/if}
 </Panel>
 

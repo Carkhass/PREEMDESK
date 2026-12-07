@@ -1,6 +1,7 @@
 <script>
 	import { NO_VALUE } from '#lib/format.js';
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
+	import { t } from '#lib/i18n/t.js';
 	import Panel from '#lib/ui/Panel.svelte';
 
 	/**
@@ -10,10 +11,18 @@
 	let { data, status } = $props();
 
 	const STATE_WORDS = /** @type {Record<string, string>} */ ({
-		down: 'en panne',
-		pending: 'en attente',
-		maintenance: 'en maintenance',
-		up: 'en ligne'
+		get down() {
+			return t('en panne');
+		},
+		get pending() {
+			return t('en attente');
+		},
+		get maintenance() {
+			return t('en maintenance');
+		},
+		get up() {
+			return t('en ligne');
+		}
 	});
 	/** @param {number | null} ms */
 	const msText = (ms) =>
@@ -24,25 +33,27 @@
 			row.name,
 			row.type,
 			STATE_WORDS[row.state],
-			row.certDays !== null && `certificat : ${row.certDays} j`
+			row.certDays !== null && t('certificat : {days} j', { days: row.certDays })
 		]
 			.filter(Boolean)
 			.join(' · ');
 </script>
 
-<Panel tag="DISPONIBILITÉ" source={data?.source} {status} hasData={!!data}>
+<Panel tag={t('DISPONIBILITÉ')} source={data?.source} {status} hasData={!!data}>
 	{#snippet aside()}
 		<span class="font-mono text-[.7rem] whitespace-nowrap text-label">
-			{#if data.down}<b class="bad">{data.down} en panne</b>&nbsp;·&nbsp;{/if}<b class="text-bright"
-				>{data.up}</b
+			{#if data.down}<b class="bad">{t('{n} en panne', { n: data.down })}</b>&nbsp;·&nbsp;{/if}<b
+				class="text-bright">{data.up}</b
 			>
-			/ {data.total} en ligne
+			{t('/ {total} en ligne', { total: data.total })}
 		</span>
 	{/snippet}
 
 	<div class="wrap font-mono">
 		<div class="row head cw-label" aria-hidden="true">
-			<span></span><span>SONDE</span><span class="state">ÉTAT</span><span class="num">RÉPONSE</span>
+			<span></span><span>{t('SONDE')}</span><span class="state">{t('ÉTAT')}</span><span class="num"
+				>{t('RÉPONSE')}</span
+			>
 		</div>
 		<ul class="list">
 			{#each data.rows as row, i (`${row.name}|${i}`)}

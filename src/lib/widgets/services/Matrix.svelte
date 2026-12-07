@@ -1,4 +1,6 @@
 <script>
+	import { t } from '#lib/i18n/t.js';
+
 	/**
 	 * Les services en matrice : une case par service, rangées par gestionnaire, chacun sa teinte de vert
 	 * (en ligne). Une panne ou une alerte prend sa couleur d'état, et se voit d'un coup d'œil. La matrice
@@ -21,7 +23,12 @@
 	const named = $derived.by(() => {
 		const cell = hovered === null ? null : cells[hovered];
 		if (!cell) return null;
-		const state = { off: 'hors ligne', warn: 'en alerte', stopped: 'arrêté', unknown: 'inconnu' };
+		const state = {
+			off: t('hors ligne'),
+			warn: t('en avertissement'),
+			stopped: t('arrêté'),
+			unknown: t('inconnu')
+		};
 		return [cell.name, cell.from, state[/** @type {keyof state} */ (cell.state)]]
 			.filter(Boolean)
 			.join(' · ');

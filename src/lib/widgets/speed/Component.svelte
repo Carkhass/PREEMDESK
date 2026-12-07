@@ -1,6 +1,7 @@
 <script>
 	import { sparkPoints } from '#lib/format.js';
 	import { elapsedLabel } from '#lib/freshness.js';
+	import { t } from '#lib/i18n/t.js';
 	import CardGear from '#lib/ui/CardGear.svelte';
 	import CheckMenu from '#lib/ui/CheckMenu.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
@@ -53,21 +54,21 @@
 	/** En Mb/s, ou en Gb/s au-delà de 1000. @param {number | null | undefined} mbps */
 	const rate = (mbps) =>
 		mbps === null || mbps === undefined
-			? { value: '—', unit: 'Mb/s' }
+			? { value: '—', unit: t('Mb/s') }
 			: mbps >= 1000
-				? { value: (mbps / 1000).toFixed(2), unit: 'Gb/s' }
-				: { value: String(Math.round(mbps)), unit: 'Mb/s' };
+				? { value: (mbps / 1000).toFixed(2), unit: t('Gb/s') }
+				: { value: String(Math.round(mbps)), unit: t('Mb/s') };
 
 	/** Le bouton TESTER : le serveur répond tout de suite, le résultat arrive avec un prochain relevé. */
 	let asked = $state('');
 	async function testNow() {
-		asked = 'lancé…';
+		asked = t('lancé…');
 		const response = await fetch('/api/speedtest', { method: 'POST' }).catch(() => null);
 		asked = response?.ok
-			? 'test en cours, résultat dans une minute'
+			? t('test en cours, résultat dans une minute')
 			: response?.status === 403
-				? 'pas d’ici : lecture seule ou extérieur'
-				: 'impossible de lancer le test';
+				? t('pas d’ici : lecture seule ou extérieur')
+				: t('impossible de lancer le test');
 	}
 	// Le résultat arrivé, le message s'efface.
 	$effect(() => {
@@ -107,13 +108,13 @@
 </script>
 
 {#snippet gear()}
-	<CardGear title="Débit" fields={CARD_FIELDS['speed']} {hidden} {onhide} />
+	<CardGear title={t('Débit')} fields={CARD_FIELDS['speed']} {hidden} {onhide} />
 {/snippet}
 
 <Panel
 	tagAction={onhide ? gear : undefined}
-	tag="DÉBIT"
-	source="LATENCE"
+	tag={t('DÉBIT')}
+	source={t('LATENCE')}
 	{status}
 	hasData={!!data}
 	{tabs}
@@ -126,20 +127,23 @@
 					type="button"
 					class="pick font-mono"
 					popovertarget="{menuId}-interfaces"
-					aria-label="Choisir les interfaces de cette carte : {chosen.length} cochée{chosen.length >
-					1
-						? 's'
-						: ''}">INTERFACES<span aria-hidden="true">▾</span></button
+					aria-label={t(
+						{
+							one: 'Choisir les interfaces de cette carte : {n} cochée',
+							other: 'Choisir les interfaces de cette carte : {n} cochées'
+						},
+						{ n: chosen.length }
+					)}>{t('INTERFACES')}<span aria-hidden="true">▾</span></button
 				>
 				<CheckMenu
 					id="{menuId}-interfaces"
 					anchor={trigger}
-					title="Interfaces de la carte"
+					title={t('Interfaces de la carte')}
 					items={choices}
 					{chosen}
 					hint={chosen.length
-						? 'Une ligne par interface cochée : son trafic, reçu et envoyé.'
-						: 'Rien de coché : la carte ne montre que la latence et le test de débit.'}
+						? t('Une ligne par interface cochée : son trafic, reçu et envoyé.')
+						: t('Rien de coché : la carte ne montre que la latence et le test de débit.')}
 					{busy}
 					error={problem}
 					onchange={chooseInterfaces}
@@ -155,12 +159,13 @@
 		<section class="speed font-mono" data-search>
 			<div class="rates">
 				<span class="rate"
-					><span class="arrow" aria-label="descente">↓</span><b>{down.value}</b><small
+					><span class="arrow" aria-label={t('descente')}>↓</span><b>{down.value}</b><small
 						>{down.unit}</small
 					></span
 				>
 				<span class="rate up"
-					><span class="arrow" aria-label="montée">↑</span><b>{up.value}</b><small>{up.unit}</small
+					><span class="arrow" aria-label={t('montée')}>↑</span><b>{up.value}</b><small
+						>{up.unit}</small
 					></span
 				>
 				{#if trend.line}
@@ -176,16 +181,20 @@
 			</div>
 			<p class="about m-0 text-label">
 				{#if test.running}
-					<span>test en cours…</span>
+					<span>{t('test en cours…')}</span>
 				{:else if test.last}
 					{#if test.origin}<span>{test.origin}</span><span aria-hidden="true">·</span>{/if}
 					<span>{test.last.server}</span><span aria-hidden="true">·</span><span
-						>il y a {elapsedLabel(Date.now() - test.last.at)}</span
+						>{t('il y a {age}', { age: elapsedLabel(Date.now() - test.last.at) })}</span
 					>
 				{:else if test.every}
-					<span>premier test dans quelques minutes</span>
+					<span>{t('premier test dans quelques minutes')}</span>
 				{:else}
-					<span>{test.origin ?? 'outil de test'} : aucun test réussi</span>
+					<span
+						>{t('{origin} : aucun test réussi', {
+							origin: test.origin ?? t('outil de test')
+						})}</span
+					>
 				{/if}
 				{#if test.error && !test.running}<span class="bad">· {test.error}</span>{/if}
 				{#if asked}<span>· {asked}</span>{/if}
@@ -196,7 +205,8 @@
 						class="cw-card-action test"
 						disabled={test.running || !!asked}
 						onclick={testNow}
-						title="Lancer un test de débit maintenant (consomme du débit)">TESTER</button
+						title={t('Lancer un test de débit maintenant (consomme du débit)')}
+						>{t('TESTER')}</button
 					>
 				{/if}
 			</p>
@@ -215,8 +225,8 @@
 						<b class="name">{item.name}</b>
 						<span class="host text-label">{item.note}</span>
 						<span class="value flow">
-							<span class="down"><span aria-label="reçu">↓</span>{down.value}</span>
-							<span class="up"><span aria-label="envoyé">↑</span>{up.value}</span>
+							<span class="down"><span aria-label={t('reçu')}>↓</span>{down.value}</span>
+							<span class="up"><span aria-label={t('envoyé')}>↑</span>{up.value}</span>
 							<span class="unit">{down.unit === up.unit ? down.unit : ''}</span>
 						</span>
 					</div>
@@ -256,13 +266,15 @@
 					{#if !hidden.has('meta')}
 						<div class="meta font-mono text-label">
 							{#if target.now && target.now.ms !== null}
-								<span>gigue {msLabel(target.now.jitter)} ms</span>
+								<span>{t('gigue {ms} ms', { ms: msLabel(target.now.jitter) })}</span>
 								<span aria-hidden="true">·</span>
-								<span class:bad={target.now.loss > 0}>pertes {target.now.loss} %</span>
+								<span class:bad={target.now.loss > 0}
+									>{t('pertes {n} %', { n: target.now.loss })}</span
+								>
 							{:else if target.now}
-								<span class="bad">injoignable</span>
+								<span class="bad">{t('injoignable')}</span>
 							{:else}
-								<span>première mesure dans 30 s</span>
+								<span>{t('première mesure dans 30 s')}</span>
 							{/if}
 						</div>
 					{/if}
@@ -284,11 +296,11 @@
 		</ul>
 		{#if !hidden.has('curves')}
 			<div class="axis font-mono text-micro text-label">
-				<span>−{data?.hours ?? 24} h</span><span>maintenant</span>
+				<span>−{data?.hours ?? 24} h</span><span>{t('maintenant')}</span>
 			</div>
 		{/if}
 	{:else if !interfaces.length}
-		<p class="cw-label m-0">Aucune cible de latence.</p>
+		<p class="cw-label m-0">{t('Aucune cible de latence.')}</p>
 	{/if}
 </Panel>
 

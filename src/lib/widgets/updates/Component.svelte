@@ -1,5 +1,6 @@
 <script>
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
+	import { t } from '#lib/i18n/t.js';
 	import Panel from '#lib/ui/Panel.svelte';
 
 	/**
@@ -11,11 +12,21 @@
 
 	/** @type {Record<string, string>} */
 	const KINDS = {
-		major: 'majeure',
-		minor: 'mineure',
-		patch: 'correctif',
-		digest: 'refaite',
-		other: 'autre'
+		get major() {
+			return t('majeure');
+		},
+		get minor() {
+			return t('mineure');
+		},
+		get patch() {
+			return t('correctif');
+		},
+		get digest() {
+			return t('refaite');
+		},
+		get other() {
+			return t('autre');
+		}
 	};
 	/** La colonne des versions prend la plus longue de la liste : la police est à chasse fixe. */
 	const versionWidth = $derived(
@@ -28,10 +39,11 @@
 	);
 </script>
 
-<Panel tag="MISES À JOUR" source={data?.source} {status} hasData={!!data}>
+<Panel tag={t('MISES À JOUR')} source={data?.source} {status} hasData={!!data}>
 	{#snippet aside()}
 		<span class="font-mono text-[.7rem] whitespace-nowrap text-label">
-			<b class:late={data.updates.length}>{data.updates.length}</b> / {data.watched} images
+			<b class:late={data.updates.length}>{data.updates.length}</b>
+			{t('/ {n} images', { n: data.watched })}
 		</span>
 	{/snippet}
 
@@ -48,7 +60,7 @@
 			{/each}
 		</ul>
 	{:else}
-		<p class="fine font-mono">Tout est à jour.</p>
+		<p class="fine font-mono">{t('Tout est à jour.')}</p>
 	{/if}
 </Panel>
 

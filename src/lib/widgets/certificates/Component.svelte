@@ -1,5 +1,6 @@
 <script>
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
+	import { t } from '#lib/i18n/t.js';
 	import Panel from '#lib/ui/Panel.svelte';
 
 	/**
@@ -10,24 +11,35 @@
 	let { data, status } = $props();
 
 	const STATE_WORDS = /** @type {Record<string, string>} */ ({
-		expired: 'expiré',
-		soon: 'bientôt expiré',
-		untrusted: 'non reconnu',
-		ok: 'valide',
-		unknown: 'injoignable'
+		get expired() {
+			return t('expiré');
+		},
+		get soon() {
+			return t('bientôt expiré');
+		},
+		get untrusted() {
+			return t('non reconnu');
+		},
+		get ok() {
+			return t('valide');
+		},
+		get unknown() {
+			return t('injoignable');
+		}
 	});
 	/** @param {any} row */
 	const hint = (row) =>
-		[row.host, row.issuer && `émis par ${row.issuer}`, STATE_WORDS[row.state]]
+		[row.host, row.issuer && t('émis par {issuer}', { issuer: row.issuer }), STATE_WORDS[row.state]]
 			.filter(Boolean)
 			.join(' · ');
 	const fine = $derived(data ? data.total - data.expired - data.soon : 0);
 </script>
 
-<Panel tag="CERTIFICATS" {status} hasData={!!data}>
+<Panel tag={t('CERTIFICATS')} {status} hasData={!!data}>
 	{#snippet aside()}
 		<span class="font-mono text-[.7rem] whitespace-nowrap text-label">
-			{#if data.expired + data.soon}<b class="bad">{data.expired + data.soon} à renouveler</b
+			{#if data.expired + data.soon}<b class="bad"
+					>{t('{n} à renouveler', { n: data.expired + data.soon })}</b
 				>&nbsp;·&nbsp;{/if}<b class="text-bright">{fine}</b>
 			/ {data.total}
 		</span>
@@ -35,8 +47,8 @@
 
 	<div class="wrap font-mono">
 		<div class="row head cw-label" aria-hidden="true">
-			<span></span><span>HÔTE</span><span class="issuer">ÉMETTEUR</span><span class="num"
-				>RESTE</span
+			<span></span><span>{t('HÔTE')}</span><span class="issuer">{t('ÉMETTEUR')}</span><span
+				class="num">{t('RESTE')}</span
 			>
 		</div>
 		<ul class="list">
@@ -47,7 +59,7 @@
 					<span class="issuer cw-clip" use:autoScroll={row.reason ?? row.issuer}
 						><span>{row.reason ?? row.issuer}</span></span
 					>
-					<span class="num">{row.days === null ? '' : `${row.days} j`}</span>
+					<span class="num">{row.days === null ? '' : t('{days} j', { days: row.days })}</span>
 					<span class="sr-only">{STATE_WORDS[row.state]}</span>
 				</li>
 			{/each}

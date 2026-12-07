@@ -1,4 +1,5 @@
 <script>
+	import { locale, t } from '#lib/i18n/t.js';
 	import CardGear from '#lib/ui/CardGear.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import { CARD_FIELDS, hiddenOf } from '../fields.js';
@@ -14,8 +15,8 @@
 	let { data, status, options = {}, onhide } = $props();
 	const hidden = $derived(hiddenOf('weather', options.hide));
 
-	const hour = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: undefined });
-	const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
+	const hour = $derived(new Intl.DateTimeFormat(locale(), { hour: '2-digit', minute: undefined }));
+	const weekday = $derived(new Intl.DateTimeFormat(locale(), { weekday: 'short' }));
 
 	/** @param {number | null | undefined} value */
 	const deg = (value) => (typeof value === 'number' ? `${value}°` : '—');
@@ -67,19 +68,22 @@
 	const rainText = $derived(
 		data?.rainSoon
 			? data.rainSoon.inHours === 0
-				? `pluie ${data.rainSoon.pct} % maintenant`
-				: `pluie ${data.rainSoon.pct} % dans ${data.rainSoon.inHours} h`
+				? t('pluie {pct} % maintenant', { pct: data.rainSoon.pct })
+				: t('pluie {pct} % dans {hours} h', {
+						pct: data.rainSoon.pct,
+						hours: data.rainSoon.inHours
+					})
 			: null
 	);
 </script>
 
 {#snippet gear()}
-	<CardGear title="Météo" fields={CARD_FIELDS['weather']} {hidden} {onhide} />
+	<CardGear title={t('Météo')} fields={CARD_FIELDS['weather']} {hidden} {onhide} />
 {/snippet}
 
 <Panel
 	tagAction={onhide ? gear : undefined}
-	tag="MÉTÉO"
+	tag={t('MÉTÉO')}
 	source={data?.place?.toUpperCase()}
 	{status}
 	hasData={!!data}
@@ -94,7 +98,7 @@
 					<div class="reading">
 						<span class="temp">{deg(data.temp)}</span>
 						{#if !hidden.has('details')}<span class="cw-label feels-small"
-								>ressenti {deg(data.feels)}</span
+								>{t('ressenti {temp}', { temp: deg(data.feels) })}</span
 							>{/if}
 					</div>
 				</div>
@@ -103,9 +107,9 @@
 			<!-- Moyenne et large : une colonne à gauche, sous l'étiquette, la pluie comprise. -->
 			{#if !hidden.has('details')}
 				<p class="details font-mono">
-					<span class="cw-label">ressenti {deg(data.feels)}</span>
+					<span class="cw-label">{t('ressenti {temp}', { temp: deg(data.feels) })}</span>
 					{#if typeof data.wind === 'number'}<span
-							>vent {data.wind} km/h{typeof data.humidity === 'number'
+							>{t('vent {speed} km/h', { speed: data.wind })}{typeof data.humidity === 'number'
 								? ` · ${data.humidity} %`
 								: ''}</span
 						>{/if}
@@ -119,9 +123,13 @@
 		{#if curve && !hidden.has('hours')}
 			<!-- La légende dit ce qu'est chaque tracé, et son échelle. -->
 			<p class="legend font-mono">
-				<span class="key-temp">température {curve.low}° à {curve.high}°</span>
+				<span class="key-temp"
+					>{t('température {low}° à {high}°', { low: curve.low, high: curve.high })}</span
+				>
 				<span class="key-rain"
-					>{curve.rain ? `pluie, jusqu'à ${curve.rain} %` : 'pas de pluie prévue'}</span
+					>{curve.rain
+						? t('pluie, jusqu’à {pct} %', { pct: curve.rain })
+						: t('pas de pluie prévue')}</span
 				>
 			</p>
 			<svg class="hours" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true">

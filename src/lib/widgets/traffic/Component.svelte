@@ -2,6 +2,7 @@
 	import { getContext } from 'svelte';
 	import { percent } from '#lib/format.js';
 	import { glitchCard } from '#lib/fx/glitch.js';
+	import { t } from '#lib/i18n/t.js';
 	import { chooseAppearance } from '#lib/theme/apply.js';
 	import CardMenu from '#lib/ui/CardMenu.svelte';
 	import CheckMenu from '#lib/ui/CheckMenu.svelte';
@@ -66,15 +67,19 @@
 			id: item.id,
 			name: item.name,
 			note: [item.id.includes('/') ? `${item.kind} ${item.id.split('/')[1]}` : item.kind]
-				.concat(item.running ? [] : ['arrêt'])
+				.concat(item.running ? [] : [t('arrêt')])
 				.join(' · '),
 			group: grouped ? item.source : undefined
 		}));
 	});
 	const defaultName = $derived(
-		data?.machines?.find((/** @type {any} */ m) => m.id === data.default)?.name ?? 'son nœud'
+		data?.machines?.find((/** @type {any} */ m) => m.id === data.default)?.name ?? t('son nœud')
 	);
-	const caption = $derived(single ? (shown[0]?.name ?? '') : `${shown.length} machines`);
+	const caption = $derived(
+		single
+			? (shown[0]?.name ?? '')
+			: t({ one: '{n} machine', other: '{n} machines' }, { n: shown.length })
+	);
 	/** Unraid ne donne pas de pression i/o : sans aucune courbe i/o, la légende ne l'annonce pas. */
 	const withIo = $derived(shown.some((/** @type {any} */ machine) => machine.io));
 
@@ -95,12 +100,12 @@
 	<CheckMenu
 		{id}
 		{anchor}
-		title="Machines de la carte"
+		title={t('Machines de la carte')}
 		items={choices}
 		{chosen}
 		hint={chosen.length
-			? 'Une ligne par machine cochée, dans l’ordre où tu les coches.'
-			: `Rien de coché : la carte montre ${defaultName}.`}
+			? t('Une ligne par machine cochée, dans l’ordre où tu les coches.')
+			: t('Rien de coché : la carte montre {name}.', { name: defaultName })}
 		{busy}
 		error={problem}
 		onchange={chooseMachines}
@@ -112,22 +117,26 @@
 	<span class="flex flex-wrap items-center justify-end gap-x-3 font-mono text-[.72rem] leading-5">
 		<span class="legend text-acc">cpu</span>
 		<span class="legend text-sec">ram</span>
-		{#if withIo}<span class="legend io">pression i/o</span>{/if}
+		{#if withIo}<span class="legend io">{t('pression i/o')}</span>{/if}
 	</span>
 {/snippet}
 
 <!-- Comme la source d'Hyperviseur ou de Stockage : la machine suit l'étiquette, et ouvre le choix. -->
 <Panel
-	tag="RESSOURCES"
+	tag={t('RESSOURCES')}
 	source={caption || undefined}
 	sourceMenu={onmachines && choices.length > 1 ? machineMenu : undefined}
-	sourceLabel="Machines de la carte : {caption}. Les choisir"
+	sourceLabel={t('Machines de la carte : {caption}. Les choisir', { caption })}
 	{status}
 	hasData={!!data}
 	{tabs}
 >
 	{#snippet tagAction()}
-		<CardMenu id="{menuId}-range" label={range.label} title="Durée du graphique : {range.label}">
+		<CardMenu
+			id="{menuId}-range"
+			label={range.label}
+			title={t('Durée du graphique : {range}', { range: range.label })}
+		>
 			{#each RANGES as option (option.id)}
 				<button
 					type="button"
@@ -145,7 +154,7 @@
 		<span class="flex flex-wrap items-center justify-end gap-x-3">
 			{#if bare && caption}
 				<span class="machine font-mono" data-search>
-					{#if single}<span class="text-label">machine</span>{' '}{/if}<b>{caption}</b>
+					{#if single}<span class="text-label">{t('machine')}</span>{' '}{/if}<b>{caption}</b>
 				</span>
 			{/if}
 			{#if !single}{@render legend()}{/if}
@@ -155,18 +164,18 @@
 	{#if single}
 		{@const machine = shown[0]}
 		{#if machine && !machine.missing}
-			<Chart {machine} {range} label="Ressources de {machine.name}" />
+			<Chart {machine} {range} label={t('Ressources de {name}', { name: machine.name })} />
 			<div
 				class="flex flex-wrap items-center justify-between gap-x-3 font-mono text-[.7rem] text-label"
 			>
 				<span class="flex flex-wrap gap-x-2">
 					{#if topPeak}
 						<span
-							>pic i/o <span class="io">{percent(topPeak.value)}</span>
-							il y a {topPeak.when}</span
+							>{t('pic i/o')} <span class="io">{percent(topPeak.value)}</span>
+							{t('il y a {age}', { age: topPeak.when })}</span
 						>
 					{:else}
-						<span>{machine.io ? 'aucun pic i/o' : 'pression i/o non relevée'}</span>
+						<span>{machine.io ? t('aucun pic i/o') : t('pression i/o non relevée')}</span>
 					{/if}
 					{#if machine.note}<span aria-hidden="true">·</span><span>{machine.note}</span>{/if}
 				</span>
@@ -174,7 +183,9 @@
 			</div>
 		{:else}
 			<p class="cw-label m-0">
-				{machine?.name ?? 'Cette machine'} ne répond pas, ou n’existe plus.
+				{t('{name} ne répond pas, ou n’existe plus.', {
+					name: machine?.name ?? t('Cette machine')
+				})}
 			</p>
 		{/if}
 	{:else}
@@ -184,7 +195,7 @@
 					<div class="row-head font-mono" data-search>
 						<b class="name">{machine.name}</b>
 						{#if machine.missing}
-							<span class="text-label">ne répond pas, ou n’existe plus</span>
+							<span class="text-label">{t('ne répond pas, ou n’existe plus')}</span>
 						{:else}
 							<span class="note text-label">{machine.note}</span>
 							<span class="now">
@@ -195,14 +206,19 @@
 						{/if}
 					</div>
 					{#if !machine.missing}
-						<Chart {machine} {range} label="Ressources de {machine.name}" compact />
+						<Chart
+							{machine}
+							{range}
+							label={t('Ressources de {name}', { name: machine.name })}
+							compact
+						/>
 					{/if}
 				</li>
 			{/each}
 		</ul>
 		<div class="axis font-mono text-micro text-label">
 			{#each axisTicks(range) as tick (tick)}<span>{tick}</span>{/each}
-			<span class="text-acc">now</span>
+			<span class="text-acc">{t('maintenant')}</span>
 		</div>
 	{/if}
 </Panel>

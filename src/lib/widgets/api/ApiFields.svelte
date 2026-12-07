@@ -1,4 +1,5 @@
 <script>
+	import { t } from '#lib/i18n/t.js';
 	import { API_TEMPLATES, templateById } from '#lib/providers/api-templates.js';
 	import { API_FORMATS, API_OPS } from '#lib/providers/api.js';
 
@@ -20,13 +21,25 @@
 	let { source, options, onfields } = $props();
 
 	const FORMAT_WORDS = /** @type {Record<string, string>} */ ({
-		auto: 'auto',
-		number: 'nombre',
-		bytes: 'octets',
+		get auto() {
+			return t('auto');
+		},
+		get number() {
+			return t('nombre');
+		},
+		get bytes() {
+			return t('octets');
+		},
 		percent: '%',
-		duration: 'durée (s)',
-		date: 'date',
-		text: 'texte'
+		get duration() {
+			return t('durée (s)');
+		},
+		get date() {
+			return t('date');
+		},
+		get text() {
+			return t('texte');
+		}
 	});
 
 	/** @type {HTMLDialogElement | undefined} */
@@ -81,7 +94,7 @@
 		}
 		if (!response?.ok) {
 			phase = 'error';
-			message = (await response?.json().catch(() => null))?.message ?? 'Réponse illisible';
+			message = (await response?.json().catch(() => null))?.message ?? t('Réponse illisible');
 			return;
 		}
 		tree = await response.json();
@@ -100,7 +113,7 @@
 		busy = false;
 		password = '';
 		if (!response?.ok) {
-			message = (await response?.json().catch(() => null))?.message ?? 'Refusé';
+			message = (await response?.json().catch(() => null))?.message ?? t('Refusé');
 			return;
 		}
 		message = '';
@@ -205,50 +218,58 @@
 	}
 </script>
 
-<dialog bind:this={dialog} class="cw-panel picker" aria-label="Champs de la carte {source}">
+<dialog
+	bind:this={dialog}
+	class="cw-panel picker"
+	aria-label={t('Champs de la carte {source}', { source })}
+>
 	<div class="head flex items-center justify-between gap-3">
-		<h2 class="cw-tag">CHAMPS // {source.toUpperCase()}</h2>
-		<button type="button" class="link font-mono" onclick={() => dialog?.close()}>FERMER</button>
+		<h2 class="cw-tag">{t('CHAMPS // {source}', { source: source.toUpperCase() })}</h2>
+		<button type="button" class="link font-mono" onclick={() => dialog?.close()}
+			>{t('FERMER')}</button
+		>
 	</div>
 
 	{#if phase === 'locked'}
 		<form class="unlock" onsubmit={unlock}>
 			<p class="text-label">
-				La réponse entière de l'API peut contenir ce qu'on ne montre pas : son arbre demande le mot
-				de passe admin.
+				{t(
+					'La réponse entière de l’API peut contenir ce qu’on ne montre pas : son arbre demande le mot de passe admin.'
+				)}
 			</p>
 			<label class="field">
-				<span>Mot de passe admin</span>
+				<span>{t('Mot de passe admin')}</span>
 				<input type="password" bind:value={password} autocomplete="current-password" required />
 			</label>
-			<button type="submit" class="action font-mono" disabled={busy}>DÉVERROUILLER</button>
+			<button type="submit" class="action font-mono" disabled={busy}>{t('DÉVERROUILLER')}</button>
 		</form>
 	{:else if phase === 'loading'}
-		<p class="text-label font-mono">Lecture de l'API…</p>
+		<p class="text-label font-mono">{t('Lecture de l’API…')}</p>
 	{:else if phase === 'error'}
 		<p class="bad font-mono">{message}</p>
 	{:else if tree}
 		<div class="controls">
 			<label class="field">
-				<span>Modèle</span>
+				<span>{t('Modèle')}</span>
 				<select
 					class="font-mono"
 					value=""
 					onchange={(e) => (applyTemplate(e.currentTarget.value), (e.currentTarget.value = ''))}
 				>
-					<option value="">appliquer…</option>
+					<option value="">{t('appliquer…')}</option>
 					{#each API_TEMPLATES as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
 				</select>
 			</label>
 			<fieldset class="views">
-				<legend class="sr-only">Forme de la carte</legend>
+				<legend class="sr-only">{t('Forme de la carte')}</legend>
 				<label
 					><input
 						type="radio"
 						name="view"
 						checked={view === 'numbers'}
 						onchange={() => choose('numbers')}
-					/> CHIFFRES</label
+					/>
+					{t('CHIFFRES')}</label
 				>
 				<label
 					><input
@@ -256,18 +277,19 @@
 						name="view"
 						checked={view === 'list'}
 						onchange={() => choose('list')}
-					/> LISTE</label
+					/>
+					{t('LISTE')}</label
 				>
 			</fieldset>
 			{#if view === 'list'}
 				<label class="field">
-					<span>Tableau</span>
+					<span>{t('Tableau')}</span>
 					<select
 						class="font-mono"
 						value={list}
 						onchange={(e) => ((list = e.currentTarget.value), (chosen = new Map()))}
 					>
-						<option value="">choisir…</option>
+						<option value="">{t('choisir…')}</option>
 						{#each arrays as node (node.path)}
 							<option value={node.path}>{node.path} ({node.length})</option>
 						{/each}
@@ -275,8 +297,8 @@
 				</label>
 			{/if}
 			<label class="field">
-				<span>Chercher</span>
-				<input type="search" bind:value={filter} placeholder="un chemin" />
+				<span>{t('Chercher')}</span>
+				<input type="search" bind:value={filter} placeholder={t('un chemin')} />
 			</label>
 		</div>
 
@@ -296,14 +318,14 @@
 					{#if field}
 						<input
 							class="label"
-							aria-label="Libellé de {node.path}"
-							placeholder="libellé"
+							aria-label={t('Libellé de {path}', { path: node.path })}
+							placeholder={t('libellé')}
 							maxlength="40"
 							value={field.label}
 							oninput={(e) => set(node.path, 'label', e.currentTarget.value)}
 						/>
 						<select
-							aria-label="Format de {node.path}"
+							aria-label={t('Format de {path}', { path: node.path })}
 							value={field.format}
 							onchange={(e) => set(node.path, 'format', e.currentTarget.value)}
 						>
@@ -315,7 +337,7 @@
 				</li>
 			{:else}
 				<li class="text-label">
-					{view === 'list' && !list ? 'Choisir d’abord un tableau.' : 'Aucun champ.'}
+					{view === 'list' && !list ? t('Choisis d’abord un tableau.') : t('Aucun champ.')}
 				</li>
 			{/each}
 		</ul>
@@ -323,11 +345,11 @@
 
 	{#if tree && phase === 'idle'}
 		<fieldset class="alert">
-			<legend class="cw-label">ALERTE</legend>
+			<legend class="cw-label">{t('ALERTE')}</legend>
 			<label class="field">
-				<span>Champ surveillé</span>
+				<span>{t('Champ surveillé')}</span>
 				<select class="font-mono" bind:value={alert.path}>
-					<option value="">aucun</option>
+					<option value="">{t('aucun')}</option>
 					{#each watchable as node (node.path)}
 						<option value={node.path}>{node.path} ({node.sample})</option>
 					{/each}
@@ -335,18 +357,22 @@
 			</label>
 			{#if alert.path}
 				<label class="field">
-					<span>Alerte si</span>
+					<span>{t('Alerte si')}</span>
 					<select class="font-mono" bind:value={alert.op}>
 						{#each API_OPS as op (op)}<option value={op}>{op}</option>{/each}
 					</select>
 				</label>
 				<label class="field">
-					<span>Valeur</span>
+					<span>{t('Valeur')}</span>
 					<input class="font-mono" bind:value={alert.value} maxlength="100" placeholder="0" />
 				</label>
 				<label class="field grow">
-					<span>Message (facultatif)</span>
-					<input bind:value={alert.message} maxlength="120" placeholder="Le titre de l’alerte" />
+					<span>{t('Message (facultatif)')}</span>
+					<input
+						bind:value={alert.message}
+						maxlength="120"
+						placeholder={t('Le titre de l’alerte')}
+					/>
 				</label>
 			{/if}
 		</fieldset>
@@ -354,14 +380,14 @@
 
 	<div class="foot flex items-center justify-between gap-3">
 		<p class="m-0 font-mono text-label" role="status">
-			{message || `${chosen.size} champ${chosen.size > 1 ? 's' : ''} sur 24`}
+			{message || t({ one: '{n} champ sur 24', other: '{n} champs sur 24' }, { n: chosen.size })}
 		</p>
 		{#if tree && phase === 'idle'}
 			<button
 				type="button"
 				class="action font-mono"
 				disabled={busy || chosen.size > 24}
-				onclick={save}>ENREGISTRER</button
+				onclick={save}>{t('ENREGISTRER')}</button
 			>
 		{/if}
 	</div>

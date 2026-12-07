@@ -3,6 +3,7 @@
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
 	import { holdNodePick } from '#lib/fx/node-pick.js';
 	import { keyframesStyle, motionKeyframes } from '#lib/fx/path-motion.js';
+	import { t } from '#lib/i18n/t.js';
 	import Panel from '#lib/ui/Panel.svelte';
 	import ServiceLogo from '#lib/ui/ServiceLogo.svelte';
 	import ViewMenu from '#lib/ui/ViewMenu.svelte';
@@ -30,30 +31,118 @@
 	const STORAGE_KEY = 'preemdesk.flow.lens';
 	/** @type {Record<string, string>} */
 	const LENS_TITLES = {
-		acces: 'ACCÈS',
-		entrant: 'ENTRANT',
-		stockage: 'STOCKAGE',
-		sortant: 'SORTANT',
-		maison: 'MAISON',
-		tout: 'TOUT'
+		get acces() {
+			return t('ACCÈS');
+		},
+		get entrant() {
+			return t('ENTRANT');
+		},
+		get stockage() {
+			return t('STOCKAGE');
+		},
+		get sortant() {
+			return t('SORTANT');
+		},
+		get maison() {
+			return t('MAISON');
+		},
+		get tout() {
+			return t('TOUT');
+		}
 	};
 	/** @type {Record<string, { color: string, dash?: string, name: string, quiet?: boolean, thick?: boolean }>} */
 	const KINDS = {
-		wan: { color: 'var(--d4)', name: 'ligne Internet', thick: true },
-		https: { color: 'var(--acc)', name: 'requêtes' },
-		http: { color: 'var(--acc)', name: 'requêtes' },
-		tunnel: { color: 'var(--sec)', name: 'tunnel' },
-		dns: { color: 'var(--color-label)', dash: '2 5', name: 'résolution DNS', quiet: true },
-		storage: { color: 'var(--d3)', name: 'stockage' },
-		mount: { color: 'var(--color-label)', name: 'montage' },
-		backup: { color: 'var(--d3)', dash: '2 5', name: 'sauvegarde', quiet: true },
-		vpn: { color: 'var(--sec)', name: 'sortie VPN', thick: true },
-		mqtt: { color: 'var(--color-label)', name: 'messages' },
-		rtsp: { color: 'var(--color-label)', name: 'vidéo' },
-		other: { color: 'var(--color-label)', name: 'flux local' },
+		wan: {
+			color: 'var(--d4)',
+			get name() {
+				return t('ligne Internet');
+			},
+			thick: true
+		},
+		https: {
+			color: 'var(--acc)',
+			get name() {
+				return t('requêtes');
+			}
+		},
+		http: {
+			color: 'var(--acc)',
+			get name() {
+				return t('requêtes');
+			}
+		},
+		tunnel: {
+			color: 'var(--sec)',
+			get name() {
+				return t('tunnel');
+			}
+		},
+		dns: {
+			color: 'var(--color-label)',
+			dash: '2 5',
+			get name() {
+				return t('résolution DNS');
+			},
+			quiet: true
+		},
+		storage: {
+			color: 'var(--d3)',
+			get name() {
+				return t('stockage');
+			}
+		},
+		mount: {
+			color: 'var(--color-label)',
+			get name() {
+				return t('montage');
+			}
+		},
+		backup: {
+			color: 'var(--d3)',
+			dash: '2 5',
+			get name() {
+				return t('sauvegarde');
+			},
+			quiet: true
+		},
+		vpn: {
+			color: 'var(--sec)',
+			get name() {
+				return t('sortie VPN');
+			},
+			thick: true
+		},
+		mqtt: {
+			color: 'var(--color-label)',
+			get name() {
+				return t('messages');
+			}
+		},
+		rtsp: {
+			color: 'var(--color-label)',
+			get name() {
+				return t('vidéo');
+			}
+		},
+		other: {
+			color: 'var(--color-label)',
+			get name() {
+				return t('flux local');
+			}
+		},
 		// Le zoom sur une machine : ce que Caddy mesure, et le compteur de chaque conteneur.
-		web: { color: 'var(--acc)', name: 'par Caddy' },
-		container: { color: 'var(--color-ink)', name: 'trafic du conteneur' }
+		web: {
+			color: 'var(--acc)',
+			get name() {
+				return t('par Caddy');
+			}
+		},
+		container: {
+			color: 'var(--color-ink)',
+			get name() {
+				return t('trafic du conteneur');
+			}
+		}
 	};
 	const QUIET = Object.keys(KINDS).filter((kind) => KINDS[kind].quiet);
 	/** @type {Record<string, string>} */
@@ -208,7 +297,7 @@
 	}
 	/** La seconde ligne d'un bloc. @param {any} node */
 	const subOf = (node) =>
-		node.state === 'down' ? 'HORS LIGNE' : [node.sub, node.total].filter(Boolean).join(' · ');
+		node.state === 'down' ? t('HORS LIGNE') : [node.sub, node.total].filter(Boolean).join(' · ');
 	/** Le nom qui fait glisser un bloc d'une place à l'autre pendant la transition. @param {string} id */
 	const glide = (id) => `view-transition-name:flow-${uid}-${id.replace(/[^\w-]/g, '_')}`;
 
@@ -402,11 +491,11 @@
 		[
 			anyMeasured
 				? isOverview
-					? 'épaisseur = mesuré · chiffres au survol'
-					: 'chiffre et épaisseur = mesuré'
+					? t('épaisseur = mesuré · chiffres au survol')
+					: t('chiffre et épaisseur = mesuré')
 				: '',
-			'trait fin = non mesuré',
-			data?.detected ? 'détecté, non enregistré' : ''
+			t('trait fin = non mesuré'),
+			data?.detected ? t('détecté, non enregistré') : ''
 		]
 			.filter(Boolean)
 			.join(' · ')
@@ -423,31 +512,40 @@
 			type="button"
 			class="detect cw-card-action"
 			popovertarget="edit-topology"
-			title="Détecter"
-			aria-label="Détecter : ce que les sources connaissent et que le YAML ne décrit pas encore"
-			>DÉTECTER</button
+			title={t('Détecter')}
+			aria-label={t(
+				'Détecter : ce que les sources connaissent et que le YAML ne décrit pas encore'
+			)}>{t('DÉTECTER')}</button
 		>
 	{/if}
 {/snippet}
 
-<Panel tag="FLUX // {LENS_TITLES[lens] ?? 'RÉSEAU'}" {status} hasData={!!data} {tabs} {tagAction}>
+<Panel
+	tag={t('FLUX // {lens}', { lens: LENS_TITLES[lens] ?? t('RÉSEAU') })}
+	{status}
+	hasData={!!data}
+	{tabs}
+	{tagAction}
+>
 	{#snippet tagMenu(/** @type {boolean} */ bare)}
 		{#if lenses.length > 1}
 			<ViewMenu
 				id="flow-lenses"
-				label={bare ? (LENS_TITLES[lens] ?? lens) : `FLUX // ${LENS_TITLES[lens] ?? 'RÉSEAU'}`}
-				title="Vue du flux"
+				label={bare
+					? (LENS_TITLES[lens] ?? lens)
+					: t('FLUX // {lens}', { lens: LENS_TITLES[lens] ?? t('RÉSEAU') })}
+				title={t('Vue du flux')}
 				views={lenses.map((id) => ({ id, label: LENS_TITLES[id] ?? id }))}
 				current={lens}
 				onselect={choose}
 			/>
 		{:else if !bare}
-			<span class="cw-tag">FLUX // {LENS_TITLES[lens] ?? 'RÉSEAU'}</span>
+			<span class="cw-tag">{t('FLUX // {lens}', { lens: LENS_TITLES[lens] ?? t('RÉSEAU') })}</span>
 		{/if}
 	{/snippet}
 	{#snippet aside()}
 		{#if lenses.length > 1}
-			<div class="views-wide cw-chain justify-end" role="group" aria-label="Vue du flux">
+			<div class="views-wide cw-chain justify-end" role="group" aria-label={t('Vue du flux')}>
 				{#each lenses as id (id)}
 					<button
 						type="button"
@@ -462,8 +560,8 @@
 
 	{#if !data.nodes?.length}
 		<p class="m-0 py-2 font-mono text-data text-label">
-			Rien à dessiner : déclare <code>topology.nodes</code> dans ta config, ou lance DÉTECTER (au survol
-			de cette carte).
+			{t('Rien à dessiner : déclare')} <code>topology.nodes</code>
+			{t('dans ta config, ou lance DÉTECTER (au survol de cette carte).')}
 		</p>
 	{:else}
 		<!-- Un clic dans le vide relâche le bloc choisi ; au clavier, Échap (qui referme d'abord le zoom). -->
@@ -579,7 +677,7 @@
 										style="--c:{nodeColor(node)};--halo:{nodeColor(node)};{glide(id)}"
 										title={node.detail}
 										aria-pressed={pinned === id}
-										aria-label="{node.name} : montrer ses liens"
+										aria-label={t('{name} : montrer ses liens', { name: node.name })}
 										onpointerenter={(event) => {
 											if (event.pointerType === 'mouse') hovered = id;
 										}}
@@ -604,8 +702,10 @@
 											type="button"
 											class="zoom font-mono"
 											aria-expanded={isOpen(id)}
-											aria-label="{isOpen(id) ? 'Refermer' : 'Ouvrir'} les services de {node.name}"
-											title={isOpen(id) ? 'Refermer' : 'Ses services et leurs débits'}
+											aria-label={isOpen(id)
+												? t('Refermer les services de {name}', { name: node.name })
+												: t('Ouvrir les services de {name}', { name: node.name })}
+											title={isOpen(id) ? t('Refermer') : t('Ses services et leurs débits')}
 											onclick={() => toggleZoom(node)}
 											>{isOpen(id) === (lens === 'sortant') ? '▸' : '◂'}</button
 										>

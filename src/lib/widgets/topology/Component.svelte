@@ -1,5 +1,6 @@
 <script>
 	import { holdNodePick } from '#lib/fx/node-pick.js';
+	import { t } from '#lib/i18n/t.js';
 	import { getContext } from 'svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import { TOPOLOGY_DETECT } from '#lib/ui/panel-context.js';
@@ -24,8 +25,18 @@
 	const HOVER_MS = 160;
 	/** @type {Record<string, { marks: string, label: string }>} */
 	const IMPACTS = {
-		critical: { marks: '▲▲▲', label: 'CRITIQUE' },
-		warning: { marks: '▲▲△', label: 'ALERTE' },
+		critical: {
+			marks: '▲▲▲',
+			get label() {
+				return t('CRITIQUE');
+			}
+		},
+		warning: {
+			marks: '▲▲△',
+			get label() {
+				return t('AVERTISSEMENT');
+			}
+		},
 		info: { marks: '▲△△', label: 'INFO' }
 	};
 
@@ -156,14 +167,14 @@
 	const dark = $derived(down || selected?.state === 'off');
 	const stateText = $derived(
 		selected?.unwatched
-			? 'NON SURVEILLÉ'
+			? t('NON SURVEILLÉ')
 			: down
-				? 'HORS LIGNE'
+				? t('HORS LIGNE')
 				: selected?.state === 'off'
-					? 'ÉTEINT'
+					? t('ÉTEINT')
 					: selected?.state === 'up'
-						? 'EN LIGNE'
-						: 'ÉTAT INCONNU'
+						? t('EN LIGNE')
+						: t('ÉTAT INCONNU')
 	);
 
 	/** L'écriture en cours, et ce qui l'a empêchée. */
@@ -189,7 +200,7 @@
 			? [
 					{ label: 'CPU', value: selected.cpu },
 					{ label: 'RAM', value: selected.ram },
-					{ label: 'PLEIN', value: selected.full }
+					{ label: t('PLEIN'), value: selected.full }
 				].filter((meter) => meter.value != null)
 			: []
 	);
@@ -208,14 +219,15 @@
 			type="button"
 			class="detect cw-card-action"
 			popovertarget="edit-topology"
-			title="Détecter la topologie"
-			aria-label="Détecter la topologie : ce que les sources connaissent et que le YAML ne décrit pas encore"
-			>DÉTECTER</button
+			title={t('Détecter la topologie')}
+			aria-label={t(
+				'Détecter la topologie : ce que les sources connaissent et que le YAML ne décrit pas encore'
+			)}>{t('DÉTECTER')}</button
 		>
 	{/if}
 {/snippet}
 
-<Panel tag="TOPOLOGIE // HOMELAB" {status} hasData={!!data} {tagAction}>
+<Panel tag={t('TOPOLOGIE // HOMELAB')} {status} hasData={!!data} {tagAction}>
 	{#snippet aside()}
 		<span
 			class="font-mono text-[.7rem]"
@@ -223,18 +235,19 @@
 			class:text-label={!anomalies.length}
 		>
 			{#if anomalies.length}
-				{anomalies.length} ANOMALIE{anomalies.length > 1 ? 'S' : ''}
+				{t({ one: '{n} ANOMALIE', other: '{n} ANOMALIES' }, { n: anomalies.length })}
 			{:else}
-				{nodes.length} NŒUDS · NOMINAL
+				{t({ one: '{n} NŒUD · NOMINAL', other: '{n} NŒUDS · NOMINAL' }, { n: nodes.length })}
 			{/if}
-			{#if data.detected}· DÉTECTÉ{/if}
+			{#if data.detected}· {t('DÉTECTÉ')}{/if}
 		</span>
 	{/snippet}
 
 	{#if !nodes.length}
 		<p class="m-0 py-2 font-mono text-data text-label">
-			Rien à dessiner : aucune source ne décrit encore ton réseau. Ajoute Proxmox à ta config, ou
-			déclare
+			{t(
+				'Rien à dessiner : aucune source ne décrit encore ton réseau. Ajoute Proxmox à ta config, ou déclare'
+			)}
 			<code>topology.nodes</code>.
 		</p>
 	{:else}
@@ -251,7 +264,7 @@
 		>
 			<div class="layout">
 				<div class="targets font-mono">
-					<h3>CIBLES</h3>
+					<h3>{t('CIBLES')}</h3>
 					{#each targets as node (node.id)}
 						<button
 							type="button"
@@ -275,17 +288,21 @@
 				</div>
 
 				{#if selected}
-					<aside class="data font-mono" class:alert={down} aria-label="Fiche de {selected.name}">
+					<aside
+						class="data font-mono"
+						class:alert={down}
+						aria-label={t('Fiche de {name}', { name: selected.name })}
+					>
 						<span class="data-tab">DATA</span>
 						<div class="fiche-tools">
 							<button
 								type="button"
 								class="tool"
 								aria-pressed={locked === selected.id}
-								title={locked === selected.id ? 'Relâcher la fiche' : 'Verrouiller la fiche'}
-								aria-label="{locked === selected.id
-									? 'Relâcher'
-									: 'Verrouiller'} la fiche de {selected.name}"
+								title={locked === selected.id ? t('Relâcher la fiche') : t('Verrouiller la fiche')}
+								aria-label={locked === selected.id
+									? t('Relâcher la fiche de {name}', { name: selected.name })
+									: t('Verrouiller la fiche de {name}', { name: selected.name })}
 								onclick={() => pick(selected.id)}
 							>
 								<svg viewBox="0 0 24 24" aria-hidden="true">
@@ -303,10 +320,10 @@
 									class="tool"
 									aria-pressed={selected.switchedOff}
 									disabled={watchBusy}
-									title={selected.switchedOff ? 'Ne plus déclarer éteint' : 'Déclarer éteint'}
-									aria-label="{selected.switchedOff
-										? 'Ne plus déclarer éteint'
-										: 'Déclarer éteint'} {selected.name}"
+									title={selected.switchedOff ? t('Ne plus déclarer éteint') : t('Déclarer éteint')}
+									aria-label={selected.switchedOff
+										? t('Ne plus déclarer éteint {name}', { name: selected.name })
+										: t('Déclarer éteint {name}', { name: selected.name })}
 									onclick={() => toggleMark('switchedOff')}
 								>
 									<svg viewBox="0 0 24 24" aria-hidden="true">
@@ -320,10 +337,12 @@
 									class="tool"
 									aria-pressed={selected.unwatched}
 									disabled={watchBusy}
-									title={selected.unwatched ? 'Surveiller à nouveau' : 'Arrêter de surveiller'}
-									aria-label="{selected.unwatched
-										? 'Surveiller à nouveau'
-										: 'Arrêter de surveiller'} {selected.name}"
+									title={selected.unwatched
+										? t('Surveiller à nouveau')
+										: t('Arrêter de surveiller')}
+									aria-label={selected.unwatched
+										? t('Surveiller à nouveau {name}', { name: selected.name })
+										: t('Arrêter de surveiller {name}', { name: selected.name })}
 									onclick={() => toggleMark('unwatched')}
 								>
 									<svg viewBox="0 0 24 24" aria-hidden="true">
@@ -336,15 +355,15 @@
 						</div>
 						{#if watchError}<p class="watch-error" role="alert">{watchError}</p>{/if}
 						<div>
-							<small>RÉSULTAT DU SCAN</small>
+							<small>{t('RÉSULTAT DU SCAN')}</small>
 							<div class="who">{selected.name.toUpperCase()}</div>
 						</div>
 						<div class="extra">
-							<small>RÔLE</small>
+							<small>{t('RÔLE')}</small>
 							<div class="val">{selected.role}</div>
 						</div>
 						<div>
-							<small>ÉTAT</small>
+							<small>{t('ÉTAT')}</small>
 							<div class="val" class:ok={selected.state === 'up'} class:bad={down}>
 								{stateText}{selected.ip ? ` · ${selected.ip}` : ''}
 							</div>
@@ -361,7 +380,7 @@
 						{/if}
 						{#if infos && !dark}
 							<div class="extra">
-								<small>INFOS</small>
+								<small>{t('INFOS')}</small>
 								<div class="val">{infos}</div>
 							</div>
 						{/if}
@@ -373,7 +392,7 @@
 						{/if}
 						{#if selected.impact && IMPACTS[selected.impact]}
 							<div>
-								<small>SI ÇA TOMBE</small>
+								<small>{t('SI ÇA TOMBE')}</small>
 								<div class="impact">
 									{IMPACTS[selected.impact].marks}
 									{IMPACTS[selected.impact].label}

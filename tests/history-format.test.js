@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { locale } from '#lib/i18n/t.js';
 import {
 	barSpan,
 	barState,
@@ -36,11 +37,11 @@ test('Historique : une échelle de temps lisible pour chaque durée', () => {
 });
 
 test('Historique : une tranche en mots, son état au pire', () => {
-	// Au format du navigateur (la CI tourne en anglais) : seule la forme se vérifie.
+	// Au format de la locale courante : la CI tourne en anglais, mais `locale()` suit la config.
 	const hour = (/** @type {number} */ t) =>
-		new Date(t).toLocaleString(undefined, { hour: '2-digit', minute: '2-digit' });
+		new Date(t).toLocaleString(locale(), { hour: '2-digit', minute: '2-digit' });
 	const day = (/** @type {number} */ t) =>
-		new Date(t).toLocaleString(undefined, { day: '2-digit', month: '2-digit' });
+		new Date(t).toLocaleString(locale(), { day: '2-digit', month: '2-digit' });
 	const span = barSpan(95, 96, 24, NOW);
 	assert.equal(spanWords(span, 24), `${hour(span.from)} – ${hour(span.to)}`);
 	const week = barSpan(0, 96, 168, NOW);

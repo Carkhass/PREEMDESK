@@ -1,5 +1,6 @@
 <script>
 	import { formatBytes } from '#lib/format.js';
+	import { t } from '#lib/i18n/t.js';
 
 	/**
 	 * La RAM en matrice : 128 cases, rangées par propriétaire (chaque invité, l'hôte, le cache du noyau,
@@ -13,14 +14,27 @@
 	let { value, parts = null } = $props();
 
 	const CELLS = 128;
-	const GROUPS = { guest: 'invités', host: 'hôte', cache: 'cache', free: 'libre' };
+	const GROUPS = {
+		get guest() {
+			return t('invités');
+		},
+		get host() {
+			return t('hôte');
+		},
+		get cache() {
+			return t('cache');
+		},
+		get free() {
+			return t('libre');
+		}
+	};
 
 	const shown = $derived(
 		parts?.length
 			? parts
 			: [
-					{ name: 'utilisée', bytes: value ?? 0, kind: /** @type {const} */ ('host') },
-					{ name: 'libre', bytes: 100 - (value ?? 0), kind: /** @type {const} */ ('free') }
+					{ name: t('utilisée'), bytes: value ?? 0, kind: /** @type {const} */ ('host') },
+					{ name: t('libre'), bytes: 100 - (value ?? 0), kind: /** @type {const} */ ('free') }
 				]
 	);
 	const total = $derived(shown.reduce((sum, part) => sum + Math.max(0, part.bytes), 0));
@@ -101,7 +115,7 @@
 		{/each}
 		<!-- L'échelle, à la suite : la seconde ligne de la légende a la place. -->
 		{#if parts?.length}<span class="item" class:masked={named}
-				>1 case = {formatBytes(total / CELLS)}</span
+				>{t('1 case = {size}', { size: formatBytes(total / CELLS) })}</span
 			>{/if}
 		{#if named}<span class="named">{named}</span>{/if}
 	</p>

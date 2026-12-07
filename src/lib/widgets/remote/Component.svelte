@@ -1,5 +1,6 @@
 <script>
 	import { elapsedLabel } from '#lib/freshness.js';
+	import { t } from '#lib/i18n/t.js';
 	import { KEY_SOON_DAYS } from '#lib/providers/remote.js';
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
 	import Panel from '#lib/ui/Panel.svelte';
@@ -14,10 +15,10 @@
 	/** @param {any} peer */
 	const seenText = (peer) =>
 		peer.online
-			? 'en ligne'
+			? t('en ligne')
 			: peer.seenMs === null
-				? 'jamais vu'
-				: `vu il y a ${elapsedLabel(peer.seenMs)}`;
+				? t('jamais vu')
+				: t('vu il y a {age}', { age: elapsedLabel(peer.seenMs) });
 	/** @param {any} peer */
 	const soon = (peer) => peer.expiresDays !== null && peer.expiresDays < KEY_SOON_DAYS;
 	/** @param {any} peer */
@@ -27,28 +28,33 @@
 			peer.os,
 			peer.ip,
 			peer.expiresDays === null
-				? 'clé sans expiration'
+				? t('clé sans expiration')
 				: peer.expiresDays < 0
-					? 'clé expirée'
-					: `clé : ${peer.expiresDays} j`
+					? t('clé expirée')
+					: t('clé : {days} j', { days: peer.expiresDays })
 		]
 			.filter(Boolean)
 			.join(' · ');
 </script>
 
-<Panel tag="ACCÈS DISTANT" source={data?.source} {status} hasData={!!data}>
+<Panel tag={t('ACCÈS DISTANT')} source={data?.source} {status} hasData={!!data}>
 	{#snippet aside()}
 		<span class="font-mono text-[.7rem] whitespace-nowrap text-label">
 			{#if data.expiring}<b class="bad"
-					>{data.expiring} clé{data.expiring > 1 ? 's' : ''} à renouveler</b
+					>{t(
+						{ one: '{n} clé à renouveler', other: '{n} clés à renouveler' },
+						{ n: data.expiring }
+					)}</b
 				>&nbsp;·&nbsp;{/if}<b class="text-bright">{data.online}</b>
-			/ {data.total} en ligne
+			{t('/ {total} en ligne', { total: data.total })}
 		</span>
 	{/snippet}
 
 	<div class="wrap font-mono">
 		<div class="row head cw-label" aria-hidden="true">
-			<span></span><span>APPAREIL</span><span class="ip">ADRESSE</span><span class="num">ÉTAT</span>
+			<span></span><span>{t('APPAREIL')}</span><span class="ip">{t('ADRESSE')}</span><span
+				class="num">{t('ÉTAT')}</span
+			>
 		</div>
 		<ul class="list">
 			{#each data.peers as peer, i (`${peer.name}|${i}`)}
@@ -65,8 +71,8 @@
 					<span class="num seen"
 						>{soon(peer)
 							? peer.expiresDays < 0
-								? 'clé expirée'
-								: `clé : ${peer.expiresDays} j`
+								? t('clé expirée')
+								: t('clé : {days} j', { days: peer.expiresDays })
 							: seenText(peer)}</span
 					>
 				</li>

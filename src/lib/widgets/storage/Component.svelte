@@ -1,6 +1,7 @@
 <script>
 	import { barWidth } from '#lib/format.js';
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
+	import { t } from '#lib/i18n/t.js';
 	import CardGear from '#lib/ui/CardGear.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import { CARD_FIELDS, hiddenOf } from '../fields.js';
@@ -37,11 +38,18 @@
 			.filter(Boolean)
 			.join(' ')
 	);
-	const HEALTH_WORDS = /** @type {Record<string, string>} */ ({ ok: 'sain', failed: 'en défaut' });
+	const HEALTH_WORDS = /** @type {Record<string, string>} */ ({
+		get ok() {
+			return t('sain');
+		},
+		get failed() {
+			return t('en défaut');
+		}
+	});
 </script>
 
 {#snippet gear()}
-	<CardGear title="Stockage" fields={CARD_FIELDS['storage']} {hidden} {onhide} />
+	<CardGear title={t('Stockage')} fields={CARD_FIELDS['storage']} {hidden} {onhide} />
 {/snippet}
 
 <!-- La source dans le titre : la carte peut lire Proxmox comme Unraid, et un desk en montrer plusieurs. -->
@@ -75,9 +83,10 @@
 	{#if disks.length}
 		<div class="disks font-mono" class:alone={!volumes.length} style="--grid:{grid}">
 			<div class="row head cw-label" aria-hidden="true">
-				<span></span><span>DISQUE</span>{#if cols.model}<span>MODÈLE</span>{/if}{#if cols.temp}<span
-						class="num">TEMP</span
-					>{/if}{#if cols.wear}<span class="num">USURE</span>{/if}
+				<span></span><span>{t('DISQUE')}</span>{#if cols.model}<span>{t('MODÈLE')}</span
+					>{/if}{#if cols.temp}<span class="num">{t('TEMP')}</span>{/if}{#if cols.wear}<span
+						class="num">{t('USURE')}</span
+					>{/if}
 			</div>
 			<ul class="list">
 				{#each disks as disk (disk.name)}

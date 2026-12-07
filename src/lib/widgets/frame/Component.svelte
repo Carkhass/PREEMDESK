@@ -1,5 +1,6 @@
 <script>
 	import { canFrame } from '#lib/frame.js';
+	import { t } from '#lib/i18n/t.js';
 	import CardGear from '#lib/ui/CardGear.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	/**
@@ -43,10 +44,10 @@
 </script>
 
 {#snippet gear()}
-	<CardGear title="Page" problem={failure}>
+	<CardGear title={t('Page')} problem={failure}>
 		<form class="edit font-mono" onsubmit={save}>
 			<label
-				><span class="cw-label">Adresse</span><input
+				><span class="cw-label">{t('Adresse')}</span><input
 					class="input"
 					type="url"
 					required
@@ -55,20 +56,20 @@
 				/></label
 			>
 			<label
-				><span class="cw-label">Titre</span><input
+				><span class="cw-label">{t('Titre')}</span><input
 					class="input"
 					maxlength="40"
-					placeholder="PAGE"
+					placeholder={t('PAGE')}
 					bind:value={draftTitle}
 				/></label
 			>
-			<button type="submit" class="save" disabled={busy}>ENREGISTRER</button>
+			<button type="submit" class="save" disabled={busy}>{t('ENREGISTRER')}</button>
 		</form>
 	</CardGear>
 {/snippet}
 
 <Panel
-	tag={(options.title || 'Page').toUpperCase()}
+	tag={(options.title || t('Page')).toUpperCase()}
 	{status}
 	hasData={true}
 	tagAction={onframe ? gear : undefined}
@@ -79,28 +80,30 @@
 				class="open cw-card-action font-mono text-[.7rem]"
 				href={url}
 				target="_blank"
-				rel="noopener noreferrer">OUVRIR ↗</a
+				rel="noopener noreferrer">{t('OUVRIR ↗')}</a
 			>
 		{/if}
 	{/snippet}
 	{#if !url}
 		<p class="empty font-mono text-label">
 			{onframe
-				? 'Aucune adresse : roue crantée, Adresse.'
-				: 'Aucune adresse : options.url dans le YAML.'}
+				? t('Aucune adresse : roue crantée, Adresse.')
+				: t('Aucune adresse : options.url dans le YAML.')}
 		</p>
 	{:else if framed}
 		<!-- Ni formulaire de la page, ni fenêtre du tableau de bord : la page s'exécute chez elle. -->
 		<iframe
 			src={url}
-			title={options.title || 'Page'}
+			title={options.title || t('Page')}
 			loading="lazy"
 			referrerpolicy="no-referrer"
 			sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
 		></iframe>
 	{:else if browser}
 		<p class="empty font-mono text-label">
-			Une page en http ne s'ouvre pas dans une page en https : OUVRIR ↗ la montre dans un onglet.
+			{t(
+				'Une page en http ne s’ouvre pas dans une page en https : OUVRIR ↗ la montre dans un onglet.'
+			)}
 		</p>
 	{/if}
 </Panel>

@@ -1,6 +1,7 @@
 <script>
 	import { dayKey } from '#lib/format.js';
 	import { fitDay } from '#lib/fx/fit-day.js';
+	import { locale, t } from '#lib/i18n/t.js';
 	import Panel from '#lib/ui/Panel.svelte';
 	import CardMenu from '#lib/ui/CardMenu.svelte';
 	import { glitchCard } from '#lib/fx/glitch.js';
@@ -18,18 +19,52 @@
 	const menuId = $props.id();
 
 	const KINDS = [
-		{ id: 'movie', label: 'films', color: 'var(--acc)' },
-		{ id: 'series', label: 'séries', color: 'var(--sec)' },
-		{ id: 'anime', label: 'animés', color: 'var(--d3)' },
-		{ id: 'album', label: 'albums', color: 'var(--color-bright)' }
+		{
+			id: 'movie',
+			get label() {
+				return t('films');
+			},
+			color: 'var(--acc)'
+		},
+		{
+			id: 'series',
+			get label() {
+				return t('séries');
+			},
+			color: 'var(--sec)'
+		},
+		{
+			id: 'anime',
+			get label() {
+				return t('animés');
+			},
+			color: 'var(--d3)'
+		},
+		{
+			id: 'album',
+			get label() {
+				return t('albums');
+			},
+			color: 'var(--color-bright)'
+		}
 	];
 	/** @param {string} kind */
 	const colorOf = (kind) => KINDS.find((k) => k.id === kind)?.color ?? 'var(--acc)';
 
 	/** Deux vues : les 14 jours qui viennent, ou un mois entier dont on choisit le jour. */
 	const VIEWS = [
-		{ id: 'days', label: '14 J' },
-		{ id: 'month', label: 'MOIS' }
+		{
+			id: 'days',
+			get label() {
+				return t('14 J');
+			}
+		},
+		{
+			id: 'month',
+			get label() {
+				return t('MOIS');
+			}
+		}
 	];
 	const STORAGE_KEY = 'preemdesk.releases.view';
 	let view = $state('days');
@@ -52,12 +87,12 @@
 			// Le choix durera le temps de la page.
 		}
 	}
-	const viewLabel = $derived(VIEWS.find((v) => v.id === view)?.label ?? '14 J');
+	const viewLabel = $derived(VIEWS.find((v) => v.id === view)?.label ?? t('14 J'));
 
 	// Le serveur lit du mois dernier aux deux mois qui viennent : la navigation s'y tient.
 	const FIRST_OFFSET = -1;
 	const LAST_OFFSET = 2;
-	const WEEKDAYS = ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'];
+	const WEEKDAYS = $derived([t('lun'), t('mar'), t('mer'), t('jeu'), t('ven'), t('sam'), t('dim')]);
 	const today = $derived(/** @type {string} */ (data?.today ?? dayKey(new Date())));
 	let offset = $state(0);
 	/** @type {string | null} */
@@ -83,11 +118,13 @@
 			days.find((d) => d.inMonth)?.key ||
 			today
 	);
-	const monthName = $derived(shown.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }));
+	const monthName = $derived(
+		shown.toLocaleDateString(locale(), { month: 'long', year: 'numeric' })
+	);
 	/** @param {string} key */
 	const longDay = (key) => {
 		const [year, month, day] = key.split('-').map(Number);
-		return new Date(year, month - 1, day).toLocaleDateString('fr-FR', {
+		return new Date(year, month - 1, day).toLocaleDateString(locale(), {
 			weekday: 'long',
 			day: 'numeric',
 			month: 'long'
@@ -112,7 +149,8 @@
 		return { destroy: () => observer.disconnect() };
 	}
 	/** @param {number} n */
-	const countLabel = (n) => (n ? `${n} sortie${n > 1 ? 's' : ''}` : 'aucune sortie');
+	const countLabel = (n) =>
+		n ? t({ one: '{n} sortie', other: '{n} sorties' }, { n }) : t('aucune sortie');
 	/** @param {number} delta */
 	function step(delta) {
 		offset = Math.min(LAST_OFFSET, Math.max(FIRST_OFFSET, offset + delta));
@@ -121,9 +159,13 @@
 </script>
 
 <!-- Comme la durée de Ressources : la vue suit l'étiquette, et la légende garde la droite pour elle seule. -->
-<Panel tag="SORTIES" {status} hasData={!!data} {tabs}>
+<Panel tag={t('CALENDRIER')} {status} hasData={!!data} {tabs}>
 	{#snippet tagAction()}
-		<CardMenu id="{menuId}-view" label={viewLabel} title="Vue des sorties : {viewLabel}">
+		<CardMenu
+			id="{menuId}-view"
+			label={viewLabel}
+			title={t('Vue des sorties : {view}', { view: viewLabel })}
+		>
 			{#each VIEWS as option (option.id)}
 				<button
 					type="button"
@@ -153,7 +195,7 @@
 				<button
 					type="button"
 					class="cw-card-action"
-					aria-label="Mois précédent"
+					aria-label={t('Mois précédent')}
 					disabled={offset <= FIRST_OFFSET}
 					onclick={() => step(-1)}>‹</button
 				>
@@ -161,7 +203,7 @@
 				<button
 					type="button"
 					class="cw-card-action"
-					aria-label="Mois suivant"
+					aria-label={t('Mois suivant')}
 					disabled={offset >= LAST_OFFSET}
 					onclick={() => step(1)}>›</button
 				>
@@ -200,7 +242,7 @@
 							{item.title}
 						</li>
 					{:else}
-						<li class="text-micro text-label">Aucune sortie ce jour-là.</li>
+						<li class="text-micro text-label">{t('Aucune sortie ce jour-là.')}</li>
 					{/each}
 				</ul>
 			</div>

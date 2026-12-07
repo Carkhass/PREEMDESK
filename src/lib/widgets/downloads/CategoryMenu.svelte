@@ -1,4 +1,5 @@
 <script>
+	import { t } from '#lib/i18n/t.js';
 	import { placeMenu } from '#lib/ui/place-menu.js';
 	import { MAX_DONE_COUNT } from '#lib/config/instances.js';
 
@@ -35,12 +36,12 @@
 	popover
 	class="menu font-mono"
 	role="group"
-	aria-label="Réglage des derniers terminés"
+	aria-label={t('Réglage des derniers terminés')}
 	onbeforetoggle={place}
 	ontoggle={place}
 >
 	<label class="count">
-		<span class="cw-label">Nombre</span>
+		<span class="cw-label">{t('Nombre')}</span>
 		<select
 			value={count}
 			disabled={busy}
@@ -49,7 +50,7 @@
 			{#each COUNTS as value (value)}<option {value}>{value}</option>{/each}
 		</select>
 	</label>
-	{#if categories.length}<p class="head cw-label">Catégories</p>{/if}
+	{#if categories.length}<p class="head cw-label">{t('Catégories')}</p>{/if}
 	{#each categories as category (category)}
 		<label>
 			<input
@@ -58,7 +59,7 @@
 				disabled={busy}
 				onchange={() => ontoggle(category)}
 			/>
-			<span>{category || 'sans catégorie'}</span>
+			<span>{category || t('sans catégorie')}</span>
 		</label>
 	{/each}
 	{#if error}<p class="error" role="alert">{error}</p>{/if}

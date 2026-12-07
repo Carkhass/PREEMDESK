@@ -1,6 +1,7 @@
 <script>
 	import { tick } from 'svelte';
 	import { glitchCard } from '#lib/fx/glitch.js';
+	import { t } from '#lib/i18n/t.js';
 	import BarePanel from '#lib/ui/BarePanel.svelte';
 	import ViewMenu from '#lib/ui/ViewMenu.svelte';
 	import { TAB_LABELS } from '#lib/widgets/types.js';
@@ -77,7 +78,7 @@
 	<div
 		class="views-wide cw-chain"
 		role="tablist"
-		aria-label="Onglets de la carte"
+		aria-label={t('Onglets de la carte')}
 		tabindex="-1"
 		{onkeydown}
 	>
@@ -95,7 +96,7 @@
 			<button
 				type="button"
 				class="add cw-chain-item"
-				aria-label="Choisir les onglets de cette carte"
+				aria-label={t('Choisir les onglets de cette carte')}
 				onclick={(event) => onchoose(event.currentTarget)}>+</button
 			>
 		{/if}
@@ -104,12 +105,16 @@
 		<ViewMenu
 			id="views-{storageKey}"
 			label={TAB_LABELS[active] ?? active}
-			title="Onglets de la carte"
+			title={t('Onglets de la carte')}
 			views={tabs.map((type) => ({ id: type, label: TAB_LABELS[type] ?? type }))}
 			current={active}
 			onselect={open}
 			extra={onchoose
-				? { label: '+ ONGLETS', title: 'Choisir les onglets de cette carte', onclick: onchoose }
+				? {
+						label: t('+ ONGLETS'),
+						title: t('Choisir les onglets de cette carte'),
+						onclick: onchoose
+					}
 				: undefined}
 		/>
 	</span>

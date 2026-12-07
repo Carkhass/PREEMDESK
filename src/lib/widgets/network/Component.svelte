@@ -1,4 +1,5 @@
 <script>
+	import { t } from '#lib/i18n/t.js';
 	import CardGear from '#lib/ui/CardGear.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import { CARD_FIELDS, hiddenOf } from '../fields.js';
@@ -9,12 +10,12 @@
 </script>
 
 {#snippet gear()}
-	<CardGear title="Réseau" fields={CARD_FIELDS['network']} {hidden} {onhide} />
+	<CardGear title={t('Réseau')} fields={CARD_FIELDS['network']} {hidden} {onhide} />
 {/snippet}
 
 <Panel
 	tagAction={onhide ? gear : undefined}
-	tag="ICE // RÉSEAU"
+	tag={t('ICE // RÉSEAU')}
 	tagColor="var(--sec)"
 	{status}
 	hasData={!!data}

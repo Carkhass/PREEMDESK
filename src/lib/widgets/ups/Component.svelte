@@ -1,4 +1,5 @@
 <script>
+	import { t } from '#lib/i18n/t.js';
 	import { UPS_RANGES, runtimeLabel } from '#lib/providers/nut.js';
 	import CardGear from '#lib/ui/CardGear.svelte';
 	import CardMenu from '#lib/ui/CardMenu.svelte';
@@ -24,12 +25,72 @@
 	const range = $derived(UPS_RANGES.includes(options.range ?? 1) ? (options.range ?? 1) : 1);
 	/** @type {Record<number, { label: string, axis: string, words: string }>} */
 	const RANGE_LABELS = {
-		1: { label: '1 H', axis: '−1 h', words: 'de la dernière heure' },
-		6: { label: '6 H', axis: '−6 h', words: 'des 6 dernières heures' },
-		24: { label: '24 H', axis: '−24 h', words: 'des dernières 24 h' },
-		168: { label: '7 J', axis: '−7 j', words: 'des 7 derniers jours' },
-		720: { label: '30 J', axis: '−30 j', words: 'des 30 derniers jours' },
-		8760: { label: '1 AN', axis: '−1 an', words: 'de la dernière année' }
+		1: {
+			get label() {
+				return t('1 H');
+			},
+			get axis() {
+				return t('−1 h');
+			},
+			get words() {
+				return t('de la dernière heure');
+			}
+		},
+		6: {
+			get label() {
+				return t('6 H');
+			},
+			get axis() {
+				return t('−6 h');
+			},
+			get words() {
+				return t('des 6 dernières heures');
+			}
+		},
+		24: {
+			get label() {
+				return t('24 H');
+			},
+			get axis() {
+				return t('−24 h');
+			},
+			get words() {
+				return t('des dernières 24 h');
+			}
+		},
+		168: {
+			get label() {
+				return t('7 J');
+			},
+			get axis() {
+				return t('−7 j');
+			},
+			get words() {
+				return t('des 7 derniers jours');
+			}
+		},
+		720: {
+			get label() {
+				return t('30 J');
+			},
+			get axis() {
+				return t('−30 j');
+			},
+			get words() {
+				return t('des 30 derniers jours');
+			}
+		},
+		8760: {
+			get label() {
+				return t('1 AN');
+			},
+			get axis() {
+				return t('−1 an');
+			},
+			get words() {
+				return t('de la dernière année');
+			}
+		}
 	};
 	let rangeProblem = $state('');
 	/**
@@ -49,18 +110,43 @@
 			? `${Math.max(1, Math.round(seconds / 60))} min`
 			: seconds < 86400
 				? `${Math.round(seconds / 3600)} h`
-				: `${Math.round(seconds / 86400)} j`;
+				: t('{days} j', { days: Math.round(seconds / 86400) });
 
 	/** Dix éléments de batterie : assez pour lire la charge d'un coup d'œil. */
 	const CELLS = 10;
 
 	/** @type {Record<string, { label: string, color: string }>} */
 	const STATES = {
-		line: { label: 'SECTEUR', color: 'var(--color-green)' },
-		battery: { label: 'SUR BATTERIE', color: 'var(--color-warn)' },
-		low: { label: 'BATTERIE FAIBLE', color: 'var(--color-red)' },
-		off: { label: 'ÉTEINT', color: 'var(--color-label)' },
-		unknown: { label: 'INCONNU', color: 'var(--color-label)' }
+		line: {
+			get label() {
+				return t('SECTEUR');
+			},
+			color: 'var(--color-green)'
+		},
+		battery: {
+			get label() {
+				return t('SUR BATTERIE');
+			},
+			color: 'var(--color-warn)'
+		},
+		low: {
+			get label() {
+				return t('BATTERIE FAIBLE');
+			},
+			color: 'var(--color-red)'
+		},
+		off: {
+			get label() {
+				return t('ÉTEINT');
+			},
+			color: 'var(--color-label)'
+		},
+		unknown: {
+			get label() {
+				return t('INCONNU');
+			},
+			color: 'var(--color-label)'
+		}
 	};
 
 	const upses = $derived(/** @type {any[]} */ (data?.ups ?? []));
@@ -172,14 +258,14 @@
 
 {#snippet actions()}
 	{#if onrange && !hidden.has('trend') && upses.some((ups) => ups.ranges)}{@render durations()}{/if}
-	{#if onhide}<CardGear title="Onduleur" fields={CARD_FIELDS.ups} {hidden} {onhide} />{/if}
+	{#if onhide}<CardGear title={t('Onduleur')} fields={CARD_FIELDS.ups} {hidden} {onhide} />{/if}
 {/snippet}
 
 {#snippet durations()}
 	<CardMenu
 		id="{uid}-range"
 		label={RANGE_LABELS[range].label}
-		title="Durée de la courbe : {RANGE_LABELS[range].label}"
+		title={t('Durée de la courbe : {range}', { range: RANGE_LABELS[range].label })}
 		onopen={() => (rangeProblem = '')}
 	>
 		{#each UPS_RANGES as value (value)}
@@ -195,7 +281,7 @@
 {/snippet}
 
 <Panel
-	tag="ONDULEUR"
+	tag={t('ONDULEUR')}
 	source={data?.source}
 	{status}
 	hasData={!!data}
@@ -233,7 +319,7 @@
 								class:alarm
 								class:charging={ups.charging && !alarm}
 								role="meter"
-								aria-label="Charge de la batterie"
+								aria-label={t('Charge de la batterie')}
 								aria-valuemin="0"
 								aria-valuemax="100"
 								aria-valuenow={ups.charge ?? undefined}
@@ -251,13 +337,13 @@
 							<p class="big">
 								<span class="value">{fixed(ups.charge)}</span><span class="unit">%</span>
 							</p>
-							<p class="cw-label">batterie</p>
+							<p class="cw-label">{t('batterie')}</p>
 						</div>
 						<div class="figures font-mono">
 							<p class="big" style:color={alarm ? state.color : undefined}>
 								<span class="value">{runtimeLabel(ups.runtime)}</span>
 							</p>
-							<p class="cw-label">autonomie</p>
+							<p class="cw-label">{t('autonomie')}</p>
 						</div>
 					</div>
 
@@ -267,36 +353,36 @@
 						<dl class="readout font-mono">
 							<!-- De la couleur de la courbe : la conso sert aussi de légende au graphique. -->
 							<div class="conso">
-								<dt class="cw-label">conso</dt>
+								<dt class="cw-label">{t('conso')}</dt>
 								<dd
 									title={ups.estimated
-										? 'Déduite de la charge et de la puissance nominale'
+										? t('Déduite de la charge et de la puissance nominale')
 										: undefined}
 								>
 									{#if ups.power !== null}{ups.estimated ? '≈ ' : ''}{ups.power} W{:else}{fixed(
 											ups.load
 										)} %{/if}
 									{#if ups.power !== null && ups.load !== null}<small
-											title="Part de la puissance de l'onduleur">{fixed(ups.load)} %</small
+											title={t('Part de la puissance de l’onduleur')}>{fixed(ups.load)} %</small
 										>{/if}
 								</dd>
 							</div>
 							<div class="volts">
 								{#if ups.inputVoltage !== null}
 									<div>
-										<dt class="cw-label">entrée</dt>
+										<dt class="cw-label">{t('entrée')}</dt>
 										<dd>{fixed(ups.inputVoltage)} V</dd>
 									</div>
 								{/if}
 								{#if ups.outputVoltage !== null}
 									<div>
-										<dt class="cw-label">sortie</dt>
+										<dt class="cw-label">{t('sortie')}</dt>
 										<dd>{fixed(ups.outputVoltage)} V</dd>
 									</div>
 								{/if}
 								{#if ups.temperature !== null}
 									<div>
-										<dt class="cw-label">temp</dt>
+										<dt class="cw-label">{t('temp')}</dt>
 										<dd>{fixed(ups.temperature)} °C</dd>
 									</div>
 								{/if}
@@ -311,13 +397,18 @@
 						<figure
 							class="trend font-mono"
 							data-stretch
-							aria-label="Consommation {RANGE_LABELS[range]
-								.words} : de {trend.min} à {trend.max} {trend.unit}"
+							aria-label={t('Consommation {words} : de {min} à {max} {unit}', {
+								words: RANGE_LABELS[range].words,
+								min: trend.min,
+								max: trend.max,
+								unit: trend.unit
+							})}
 						>
 							<div class="plot">
 								{#if trend.gap > 0}
 									<div class="pending" style="width:{trend.gap}%">
-										{#if trend.gap > 30}<span>relevé depuis {trend.age}</span>{/if}
+										{#if trend.gap > 30}<span>{t('relevé depuis {age}', { age: trend.age })}</span
+											>{/if}
 									</div>
 								{/if}
 								<svg viewBox="0 0 {PLOT.width} 100" preserveAspectRatio="none" aria-hidden="true">
@@ -333,26 +424,26 @@
 								{trend.unit}
 							</p>
 							<figcaption class="axis">
-								<span>{RANGE_LABELS[range].axis}</span><span>maintenant</span>
+								<span>{RANGE_LABELS[range].axis}</span><span>{t('maintenant')}</span>
 							</figcaption>
 						</figure>
 					{:else}
-						<p class="cw-label waiting">courbe de conso : premier relevé dans une minute</p>
+						<p class="cw-label waiting">{t('courbe de conso : premier relevé dans une minute')}</p>
 					{/if}
 
 					{#if ups.replace || ups.overload || ups.bypass || (ups.charging && ups.state === 'line')}
 						<p class="flags font-mono">
-							{#if ups.replace}<span class="cw-warn-text">BATTERIE À REMPLACER</span>{/if}
-							{#if ups.overload}<span class="cw-warn-text">SURCHARGE</span>{/if}
-							{#if ups.bypass}<span class="cw-warn-text">BYPASS</span>{/if}
-							{#if ups.charging && ups.state === 'line'}<span>EN CHARGE</span>{/if}
+							{#if ups.replace}<span class="cw-warn-text">{t('BATTERIE À REMPLACER')}</span>{/if}
+							{#if ups.overload}<span class="cw-warn-text">{t('SURCHARGE')}</span>{/if}
+							{#if ups.bypass}<span class="cw-warn-text">{t('BYPASS')}</span>{/if}
+							{#if ups.charging && ups.state === 'line'}<span>{t('EN CHARGE')}</span>{/if}
 						</p>
 					{/if}
 				</article>
 			{/each}
 		</div>
 	{:else}
-		<p class="cw-label none">Aucun onduleur déclaré sur ce serveur NUT.</p>
+		<p class="cw-label none">{t('Aucun onduleur déclaré sur ce serveur NUT.')}</p>
 	{/if}
 </Panel>
 
