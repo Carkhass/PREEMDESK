@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { request } from './http.server.js';
 import { sourceById } from '#lib/sources/index.js';
 import { SERVER_PARTS } from '#lib/sources/index.server.js';
@@ -5,25 +6,44 @@ import { SERVER_PARTS } from '#lib/sources/index.server.js';
 const PROBE_TIMEOUT_MS = 6000;
 
 /**
+ * Cible d'une redirection, débarrassée de sa query string et de son fragment (un service pourrait y
+ * recopier un jeton) et bornée en longueur.
+ * @param {string | string[] | undefined} location
+ */
+function safeLocation(location) {
+	const raw = Array.isArray(location) ? location[0] : location;
+	if (!raw) return '';
+	const clean = String(raw).split(/[?#]/)[0].trim();
+	return clean.length > 120 ? `${clean.slice(0, 119)}…` : clean;
+}
+
+/**
  * Traduit une réponse. Le corps n'est jamais renvoyé tel quel : il pourrait contenir n'importe quoi.
  * @param {string} id
- * @param {{ status: number, body: string, ms: number }} response
+ * @param {{ status: number, body: string, ms: number, headers?: Record<string, string | string[] | undefined> }} response
  * @returns {{ ok: boolean, message: string }}
  */
-export function readProbe(id, { status, body, ms }) {
+export function readProbe(id, { status, body, ms, headers }) {
 	// Une fiche qui sait lire les erreurs de son service le dit mieux que le code seul.
 	const said = status >= 400 ? sourceById(id)?.refusal?.(status, body) : null;
 	if (said) return { ok: false, message: said };
-	if (status === 401 || status === 403) return { ok: false, message: 'identifiants refusés' };
-	if (status === 404) return { ok: false, message: "ce service n'est pas à cette adresse" };
+	if (status === 401 || status === 403) return { ok: false, message: t('identifiants refusés') };
+	if (status === 404) return { ok: false, message: t("ce service n'est pas à cette adresse") };
 	if (status >= 300 && status < 400) {
-		return { ok: false, message: `redirection (${status}) : vérifie l'adresse` };
+		const target = safeLocation(headers?.location);
+		return {
+			ok: false,
+			message: target
+				? t('redirection ({status}) vers {target}', { status, target })
+				: t('redirection ({status}) : vérifie l’adresse', { status })
+		};
 	}
-	if (status < 200 || status >= 300) return { ok: false, message: `réponse ${status}` };
+	if (status < 200 || status >= 300)
+		return { ok: false, message: t('réponse {status}', { status }) };
 	// Certaines répondent 200 à un refus (qBittorrent, GraphQL d'Unraid) : leur fiche le lit.
 	const refused = sourceById(id)?.accept?.(body);
 	if (refused) return refused;
-	return { ok: true, message: `connecté en ${ms} ms` };
+	return { ok: true, message: t('connecté en {ms} ms', { ms }) };
 }
 
 /**
@@ -32,18 +52,18 @@ export function readProbe(id, { status, body, ms }) {
  */
 export function readProbeError(error) {
 	const code = error?.code ?? error?.cause?.code;
-	if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') return 'adresse introuvable';
-	if (code === 'ECONNREFUSED') return 'connexion refusée';
-	if (code === 'ERR_INVALID_URL') return 'adresse invalide';
+	if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') return t('adresse introuvable');
+	if (code === 'ECONNREFUSED') return t('connexion refusée');
+	if (code === 'ERR_INVALID_URL') return t('adresse invalide');
 	if (code === 'ERR_INVALID_CHAR' || code === 'ERR_HTTP_INVALID_HEADER_VALUE') {
-		return 'valeur invalide';
+		return t('valeur invalide');
 	}
 	if (String(code ?? '').includes('CERT') || code === 'DEPTH_ZERO_SELF_SIGNED_CERT') {
-		return 'certificat refusé';
+		return t('certificat refusé');
 	}
-	if (code === 'ETIMEDOUT') return 'pas de réponse à temps';
-	if (code === 'ETOOBIG') return 'réponse trop lourde';
-	return 'connexion impossible';
+	if (code === 'ETIMEDOUT') return t('pas de réponse à temps');
+	if (code === 'ETOOBIG') return t('réponse trop lourde');
+	return t('connexion impossible');
 }
 
 /**
@@ -55,10 +75,10 @@ export async function probeSource(id, values) {
 	const server = SERVER_PARTS[id];
 	if (server?.probe) return server.probe(values, readProbeError);
 	const build = sourceById(id)?.probe;
-	if (!build) return { ok: false, message: 'source inconnue' };
+	if (!build) return { ok: false, message: t('source inconnue') };
 	try {
 		const { url, ...options } = build(values);
-		if (!/^https?:\/\//.test(url)) return { ok: false, message: 'adresse invalide' };
+		if (!/^https?:\/\//.test(url)) return { ok: false, message: t('adresse invalide') };
 		const response = await request(url, { timeoutMs: PROBE_TIMEOUT_MS, ...options });
 		await server?.afterProbe?.(values, response.body, PROBE_TIMEOUT_MS);
 		return readProbe(id, response);

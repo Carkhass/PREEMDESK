@@ -1911,5 +1911,21 @@ export const UI_EN = {
 	'Adresse de Gotify': 'Gotify URL',
 	'Jeton d’application': 'Application token',
 	'Reçoit une requête POST JSON à chaque alerte (n8n, Home Assistant…). Stockée dans .env par sécurité.':
-		'Receives a JSON POST request on each alert (n8n, Home Assistant…). Stored in .env for security.'
+		'Receives a JSON POST request on each alert (n8n, Home Assistant…). Stored in .env for security.',
+
+	// Tests de connexion des sources (providers/probe.server.js)
+	'identifiants refusés': 'credentials rejected',
+	"ce service n'est pas à cette adresse": 'this service is not at this URL',
+	'redirection ({status}) vers {target}': 'redirect ({status}) to {target}',
+	'redirection ({status}) : vérifie l’adresse': 'redirect ({status}): check the URL',
+	'réponse {status}': 'HTTP {status}',
+	'connecté en {ms} ms': 'connected in {ms} ms',
+	'adresse introuvable': 'host not found',
+	'connexion refusée': 'connection refused',
+	'adresse invalide': 'invalid URL',
+	'certificat refusé': 'certificate rejected',
+	'pas de réponse à temps': 'timed out',
+	'réponse trop lourde': 'response too large',
+	'connexion impossible': 'connection failed',
+	'source inconnue': 'unknown source'
 };

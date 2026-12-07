@@ -1542,6 +1542,15 @@ test('le résultat d\u2019un test ne renvoie jamais le corps de la réponse', ()
 		'identifiants refusés'
 	);
 	assert.equal(readProbe('sonarr', { status: 500, body: 'secret', ms: 1 }).message, 'réponse 500');
+	assert.equal(
+		readProbe('sonarr', {
+			status: 301,
+			body: '',
+			ms: 1,
+			headers: { location: 'https://sonarr.example.org/web?apikey=secret' }
+		}).message,
+		'redirection (301) vers https://sonarr.example.org/web'
+	);
 	assert.equal(readProbe('qbittorrent', { status: 200, body: 'Fails.', ms: 1 }).ok, false);
 	assert.equal(readProbe('qbittorrent', { status: 200, body: 'Ok.', ms: 1 }).ok, true);
 	assert.equal(readProbeError({ code: 'ECONNREFUSED' }), 'connexion refusée');
