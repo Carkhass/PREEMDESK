@@ -49,11 +49,11 @@ son lien va directement à la machine des conteneurs (`tunnel → 102`).
 
 | `kind` | Vue par défaut | Style |
 |---|---|---|
-| `wan` | Entrant (`views: [sortant]` pour ce qui part) : la ligne de la box | épais, quatrième couleur |
+| `wan` | Entrant (`views: [sortant]` pour ce qui part) : la ligne de la box | épais, couleur WAN du thème |
 | `https`, `http` | Accès | plein, couleur d'accent |
 | `tunnel` | Accès | plein, couleur secondaire |
 | `dns` | Accès | pointillé fin, discret |
-| `storage` | Stockage | plein, troisième couleur |
+| `storage` | Stockage | plein, couleur stockage du thème |
 | `mount` | Stockage | fin, gris |
 | `backup` | Stockage | pointillé, discret |
 | `vpn` | Sortant (`views: [entrant]` pour ce qui rentre) | tirets, couleur secondaire |
@@ -71,8 +71,8 @@ gauche, hôte et invités au centre, stockage et sorties à droite, appareils de
 La vue **Tout** réunit tous les sujets, avec trois règles pour qu'elle se lise de gauche à droite :
 Internet est aux deux bouts (ce qui en vient à gauche, ce qui y va à droite), deux liens opposés ne font
 qu'un trait, et les chiffres restent sur les blocs des tunnels ou s'affichent au survol. Dans toutes les
-vues, un lien qui saute des colonnes passe entre leurs blocs, et viser un bloc atténue ce qui ne le
-touche pas. Mesuré à zéro, un lien reste fin et n'affiche pas de chiffre.
+vues, un lien qui saute des colonnes passe entre leurs blocs, et survoler un bloc atténue les éléments qui n'y sont
+pas reliés. Mesuré à zéro, un lien reste fin et n'affiche pas de chiffre.
 
 ## Mesures
 
@@ -89,13 +89,13 @@ touche pas. Mesuré à zéro, un lien reste fin et n'affiche pas de chiffre.
 | `jellyfin.lan`, `jellyfin.wan` | Idem pour Jellyfin : débit du transcodage, sinon du fichier ; local ou distant d'après l'adresse du lecteur | Jellyfin `/Sessions` |
 | `media.lan`, `media.wan` | Tous les lecteurs additionnés | les deux |
 
-Les paquets suivent les octets, pas le sens du lien. Un lien d'accès va de qui se connecte vers qui sert,
+Les particules animées suivent le sens réel du trafic, pas celui de la flèche du lien. Un lien d'accès va de qui se connecte vers qui sert,
 mais ce qu'on y mesure revient surtout en réponse : les flux d'un lecteur (`plex.*`, `jellyfin.*`, `media.*`)
 remontent le lien, et Caddy, qui compte à part requêtes et réponses, envoie ses paquets dans les deux sens. Le
 trait, son épaisseur et son chiffre restent ceux du débit total.
 
 Sur un nœud, `docker.<tunnel>.clients` affiche qui passe par ce tunnel : un conteneur qui s'y rattache
-y apparaît seul, et son trafic compte aussitôt dans le débit du tunnel.
+y apparaît automatiquement, et son trafic compte aussitôt dans le débit du tunnel.
 
 Docker compte ce qui traverse l'interface d'un conteneur, ce qui a trois conséquences :
 
@@ -120,7 +120,7 @@ sont relevés avec le graphe (`/api/flow/zoom`, fermé de l'extérieur) ; une mi
 sont plus. Les colonnes gardent les plus actifs qu'elles peuvent loger, rangés par nom, puis « +N ».
 
 Caddy compte une réponse quand elle se termine : un long flux (vidéo, WebSocket) ne s'y voit qu'à sa
-fin. Le débit d'un lecteur vient donc du lecteur lui-même (`plex.wan`, `jellyfin.wan`). Le point de métriques se lit seul : **ne jamais exposer l'API d'administration de Caddy
+fin. Le débit d'un lecteur vient donc du lecteur lui-même (`plex.wan`, `jellyfin.wan`). Le point d'accès des métriques est en lecture seule : **ne jamais exposer l'API d'administration de Caddy
 (`:2019`)**, qui permet d'écrire et n'a pas d'authentification.
 
 À venir, en option : cloudflared (`--metrics`), NFS (node-exporter `--collector.mountstats`), débit
@@ -128,8 +128,8 @@ Internet par l'API du routeur.
 
 ## Détection
 
-Le bouton **TOPOLOGIE** du mode édition lit les sources déjà configurées et propose ce qui manque au
-YAML. Elle n'écrit qu'après validation et ne fait qu'ajouter.
+Le bouton **DÉTECTER** (au survol des cartes Topologie et Flux, ou **TOPOLOGIE** en mode édition) lit les sources déjà
+configurées et propose ce qui manque au YAML. Il n'écrit qu'après validation et ne fait qu'ajouter.
 
 | Source | Ce qu'elle apporte |
 |---|---|

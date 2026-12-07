@@ -6,7 +6,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 ## Non publié
 
 - L'assistant tient un journal : une ligne par conversation (sujet, services, ce qu'il a proposé), qu'il relit en
-  ouvrant la suivante. ≡ JOURNAL, au pied du chat, la montre et l'efface.
+  ouvrant la suivante. ≡ JOURNAL, au pied du chat, affiche le journal et permet de l'effacer.
 - Sous le shell, MONTRER À L'ASSISTANT devient MONTRER À L'IA, comme ENVOYER À L'IA.
 - Le modèle de l'assistant peut parler le format d'Anthropic (`format: anthropic`, l'API de Claude), à côté de
   celui d'OpenAI.
@@ -22,8 +22,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   les relit, et montre la période en cours.
 - L'assistant change de visage : son portrait en trame de points rouges, traversé de filets cyan, qu'une onde de scan
   balaie quand il lit et qui rougit sur un échec ; figé en mode léger et sous le mouvement réduit.
-- L'interface commence à parler anglais : la langue se choisit dans le panneau des réglages (Langue), l'en-tête,
-  la barre des desks et le panneau des réglages suivent, avec les dates de l'horloge ; le reste viendra par morceaux.
+- Traduction complète FR/EN de l'interface (en-tête, desks, réglages, widgets, aide YAML, fiches de sources, alertes,
+  journal, notifications, dates et nombres), sélectionnable dans le panneau des réglages (Langue).
 - Le diagnostic IA automatique, à cocher (Alertes › Diagnostic IA) : une panne critique qui dure 10 minutes reçoit un
   diagnostic du modèle de l'assistant, une fois, 3 par jour au plus, gardé dans la boîte noire et envoyé aux
   notifications.
@@ -58,7 +58,7 @@ avec les bêta-testeurs, sur les sources qui n'ont pas encore tourné sur une vr
   réflexion du modèle au choix (`effort` de la source).
 - Serveur MCP sur `/mcp` : son agent IA (Claude Code, Gemini CLI, tout agent MCP en HTTP qui tourne chez soi) lit Preemdesk par ces lectures, en lecture seule,
   avec un jeton dédié créé dans Réglages › ADMIN, au niveau de `assistant.mcp.level` ; réseau local seulement.
-- Boîte noire : un conteneur jamais arrêté n'a plus une heure d'arrêt en l'an 1.
+- Correctif : dans la boîte noire, un conteneur jamais arrêté n'a plus une heure d'arrêt en l'an 1.
 - POULS : plus que deux socles, HÔTE (défaut) et RUBRIQUE ; ce qui demande l'attention passe en tête dans les deux.
   TRIAGE, qui ne s'en distinguait qu'au calme, est retiré (`group: triage` se lit comme `host`).
 - Vue en étiquettes : le tiroir d'incident montre chaque panne à sa racine (l'hôte, l'invité, le conteneur ou celui qui
@@ -82,7 +82,9 @@ avec les bêta-testeurs, sur les sources qui n'ont pas encore tourné sur une vr
 - Démo : le desk Réseau montre sa topologie et son flux, au lieu de « Rien à dessiner ».
 - Flux : une machine qui s'ouvre d'elle-même sans service connu reste fermée, au lieu d'afficher « RIEN ICI ».
 - Comètes de la carte Ressources : « aucune » dans Ambiance (`cometSpeed: off`) les retire.
-- Firefox : de 74 % à 42 % d’un cœur sur un desk réel. Les coins coupés sont tracés sur le fond des cartes, plus sur la carte entière, et la comète de Ressources n’est plus faite de 12 billes : un bout de la courbe s’allume et glisse derrière une bille, en épousant chaque virage.
+- Firefox : de 74 % à 42 % d'un cœur sur un desk réel. Les coins coupés sont tracés sur le fond des cartes et non plus
+  sur la carte entière, et la comète de Ressources n'est plus faite de 12 billes : un bout de la courbe s'allume et
+  glisse derrière une bille, en épousant chaque virage.
 - Lecture : un livre audio en pause sur Audiobookshelf passe en pause sur la carte, puis la quitte au bout de 10 min.
 - Caméras : chronologie des 24 dernières heures dans la lightbox, alertes et enregistrements de Frigate, un clic pour revoir.
 - Notifications : destinations ajoutées, modifiées et retirées depuis les réglages, webhooks et jetons dans `.env`.
@@ -104,10 +106,10 @@ avec les bêta-testeurs, sur les sources qui n'ont pas encore tourné sur une vr
   Bazarr, Healthchecks et Syncthing, à l'ajout de la source et dans CHAMPS › MODÈLE.
 - Historique de disponibilité : échelle de temps, durée d'une barre, et au survol l'heure et l'état de chaque
   barre (sur TOUT, ce qui était en panne) ; les taux ne collent plus au journal, rien n'est coupé.
-- Passe sur les cartes : le mode édition mesure juste l'Onduleur et la BOX rétrécis, les Caméras ne défilent plus ;
-  Invités, Calendrier, Alertes et Journal passent à la ligne au lieu de couper leur texte.
+- Passe sur les cartes : le mode édition mesure correctement l'Onduleur et la Box rétrécis, les Caméras ne défilent
+  plus ; Invités, Calendrier, Alertes et Journal passent à la ligne au lieu de couper leur texte.
 - Carte générée (API) : n'importe quelle API JSON, en chiffres ou en liste, les champs choisis dans l'arbre de la réponse.
-- Carte BOX : OPNsense, UniFi (UniFi OS) et OpenWrt, en plus de la Freebox.
+- Carte Box : OPNsense, UniFi (UniFi OS) et OpenWrt, en plus de la Freebox.
 - Sources Nextcloud et Paperless-ngx (compteurs), apcupsd (carte Onduleur), Miniflux et FreshRSS (bandeau).
 - Carte Certificats : chaque hôte en https, son émetteur et ses jours restants, sans rien à configurer (sites de Caddy
   compris, par ses métriques) ; alerte avant l'expiration.
@@ -142,7 +144,8 @@ avec les bêta-testeurs, sur les sources qui n'ont pas encore tourné sur une vr
   l'écrit au journal.
 - Source Glances (Linux, Windows, macOS ; API v4 ou v3) : cartes Hyperviseur, Stockage et Ressources, interfaces de
   la carte Débit, alertes de disques, et le TOP des processus dans une fenêtre.
-- Deux cartes Ressources (ou Sorties) sur la page : le menu de durée de la seconde ouvrait celui de la première.
+- Correctif : avec deux cartes Ressources (ou Calendrier) sur la page, le menu de durée de la seconde ouvrait celui de
+  la première.
 - Caméras : le vrai direct par go2rtc (14 à 16 images/s au lieu de 3), relayé par Preemdesk ; un clic agrandit une
   caméra en lightbox, flux principal, dernières détections et lien vers Frigate. Sans go2rtc, le MJPEG comme avant.
   Les détections y sont cliquables (instantané, clip) ; « Piloter les caméras » dans la fiche Frigate ajoute une croix
@@ -173,10 +176,10 @@ avec les bêta-testeurs, sur les sources qui n'ont pas encore tourné sur une vr
   reprend son angle ensuite ; un clic dans le vide de la carte relâche le module choisi.
 - Flux : plusieurs machines s'ouvrent à la fois ; une carte assez large déploie seule celles du bout du chemin.
 - Flux : une machine s'ouvre sur ses services et leurs débits (Caddy, ou le compteur de chaque conteneur).
-- Rythme par carte, dans sa roue crantée (jusqu'à 2 s pour l'Hyperviseur et la BOX), dit au survol du titre ou à côté
+- Rythme par carte, dans sa roue crantée (jusqu'à 2 s pour l'Hyperviseur et la Box), dit au survol du titre ou à côté
   (`showRefresh`).
 - Topologie et flux : la box entre Internet et la maison, sa ligne mesurée (lien `wan`).
-- Les matrices (RAM, Services) ne changent plus de hauteur au survol.
+- Correctif : les matrices (RAM, Services) ne changent plus de hauteur au survol.
 - Docker sans Portainer : source `docker`, par le socket ou un proxy de socket ; tuiles déclarées par les
   étiquettes `preemdesk.*` des conteneurs (avec Portainer aussi).
 - Hyperviseur : l'oscilloscope glisse d'une charge à l'autre, les crêtes défilent d'un pas régulier même quand un
@@ -187,7 +190,7 @@ avec les bêta-testeurs, sur les sources qui n'ont pas encore tourné sur une vr
 - Les desks se renomment, se réordonnent et se suppriment depuis le + de leur barre.
 - Recherche web depuis le champ de l'en-tête (`webSearch`) ; Preemdesk s'installe comme une application (PWA).
 - Schéma JSON du YAML pour les éditeurs (`/preemdesk.schema.json`) ; mesures pour Prometheus (`/metrics`).
-- Premier affichage : sur un écran large, la pile du rendu serveur ne se montre plus.
+- Correctif : au premier affichage sur un écran large, la pile du rendu serveur ne se montre plus.
 - Salutation au chargement, à la place du titre (`greeting`, `greetingName`) ; en kiosque, les cartes perdent leurs
   commandes ; l'activité de Tautulli n'est plus relue pour chaque affiche.
 - Aucun menu ne sort plus de l'écran : sous son bouton, au-dessus près du bas, réduit s'il ne tient nulle part.

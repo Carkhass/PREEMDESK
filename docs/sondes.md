@@ -40,7 +40,7 @@ providers:
 
 En conteneur, Node Exporter doit voir l'hôte, pas son conteneur : `--path.rootfs=/host` et le disque de l'hôte
 monté en lecture seule (`/:/host:ro,rslave`), en réseau et en PID de l'hôte (`network_mode: host`, `pid: host`).
-Sans cela, la carte Stockage montre les disques du conteneur et le réseau, le sien.
+Sans cela, la carte Stockage affiche les disques du conteneur et les cartes réseau son propre trafic.
 
 Ce que Preemdesk lit en plus, quand la machine le donne (collecteurs activés par défaut) :
 
@@ -52,12 +52,21 @@ Ce que Preemdesk lit en plus, quand la machine le donne (collecteurs activés pa
 - **Débit des disques** physiques (lu + écrit) et **consommation du processeur** en watts (RAPL, Intel et AMD
   récents ; en conteneur, `/sys/class/powercap` doit être lisible), au pied de l'Hyperviseur.
 
+**Sécurité :** ces mesures sont lisibles sans mot de passe par toute machine qui atteint le port 9100. Limite ce port
+au réseau local, et ne l'expose jamais sur Internet.
+
 ## Ou Glances : Linux, Windows, macOS, et le TOP
 
 Glances (`glances -w`, port 61208, API v4 ou v3) donne la même chose que Node Exporter, sur Windows et macOS aussi,
 et en plus la liste des processus : TOP ▸, à côté du nom de la machine sur sa carte Hyperviseur, l'ouvre dans une
 fenêtre, triée par CPU ou par RAM, rafraîchie toutes les 3 s (du réseau local seulement). Ajoute-la dans
 Réglages › API (Glances), ou :
+
+```yaml
+providers:
+  glances: { url: http://192.0.2.60:61208 }
+  # Protégé par glances -w --password : login: "${GLANCES_LOGIN}" (utilisateur!motdepasse)
+```
 
 Sur Debian 13 et Proxmox VE 9 (`apt install glances`, Glances 4), le paquet n'a pas les fichiers de l'interface
 web de Glances : sans `--disable-webui`, il s'arrête au démarrage (« static/public does not exist »). Preemdesk n'a
@@ -81,15 +90,6 @@ WantedBy=multi-user.target
 Sur un hôte Proxmox, le TOP montre les processus des LXC (leur utilisateur en numéro : 100000 et plus) et une ligne
 par VM (`kvm · VM 100`), pas ce qui tourne dans la VM : pour ça, un Glances dans la VM. Glances lui-même coûte du
 processeur sur un hôte à plusieurs centaines de processus ; le TOP ne l'interroge que fenêtre ouverte.
-
-```yaml
-providers:
-  glances: { url: http://192.0.2.60:61208 }
-  # Protégé par glances -w --password : login: "${GLANCES_LOGIN}" (utilisateur!motdepasse)
-```
-
-**Sécurité :** ces mesures sont lisibles sans mot de passe par toute machine qui atteint le
-port 9100. Limite ce port au réseau local, et ne l'expose jamais sur Internet.
 
 ## Onduleur : NUT
 

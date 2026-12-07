@@ -17,31 +17,32 @@ Pas une grille de liens de plus. Quatre choses réunies :
 - **Une identité visuelle** : cinq thèmes, des fonds animés ou en image, des cartes en verre ou holographiques. Un
   mode léger coupe tout le mouvement pour une petite machine, sans couper les données.
 - **Une vue vivante** : courbes, débits mesurés sur les chemins du réseau, journal en direct, caméras, lecture en
-  cours. Rien n'est un simple voyant quand la source en sait plus.
+  cours. Dès qu'une source fournit des données détaillées, Preemdesk affiche bien plus qu'un simple voyant.
 - **Des alertes utiles** : un torrent bloqué, un disque qui chauffe, une clé qui expire, un certificat dont le
-  renouvellement a échoué. Une panne donne une alerte, pas dix ; elles partent vers Discord, Telegram, ntfy, Gotify ou
-  un webhook, même page fermée.
-- **Une édition visuelle** : on pose, déplace et redimensionne les cartes sur un plateau, une disposition par desk et
-  par taille d'écran. Le YAML reste la seule source de vérité, réécrit en gardant tes commentaires.
+  renouvellement a échoué. Une panne ne déclenche qu'une seule alerte, pas dix ; les notifications partent vers
+  Discord, Telegram, ntfy, Gotify ou un webhook, même page fermée.
+- **Une édition visuelle** : tu poses, déplaces et redimensionnes les cartes sur un plateau, avec une disposition par
+  desk et par taille d'écran. Le YAML reste la seule source de vérité, réécrit en gardant tes commentaires.
 
 ## Ce qu'il sait faire
 
 La liste complète, une centaine de fonctions rangées par thème, est dans
 [docs/guide.md](docs/guide.md#fonctions-pratiques). Les points forts :
 
-**Prendre en main.** Au premier lancement, la démo s'affiche et `/settings` fait créer le mot de passe admin. Les API
-et les services s'ajoutent depuis les réglages, testés avant d'être enregistrés, leurs clés rangées dans `.env`. Un
-import depuis Homepage reprend `services.yaml` et `bookmarks.yaml`. Chaque écriture du YAML est sauvegardée, et
-l'éditeur intégré complète les clés et explique chacune.
+**Prendre en main.** Au premier lancement, la démo s'affiche et `/settings` t'invite à créer ton mot de passe admin.
+Tu ajoutes tes API et services depuis les réglages : ils sont testés avant l'enregistrement et leurs clés sont stockées
+dans `.env`. Un import depuis Homepage reprend `services.yaml` et `bookmarks.yaml`. Chaque écriture du YAML est
+sauvegardée, et l'éditeur intégré complète et explique chaque clé.
 
-**Au quotidien.** Plusieurs desks, aux flèches ou d'un glissement du doigt ; une recherche (`/`) qui ouvre un service
-ou part sur le web ; les services ouverts dans la page, sans quitter le tableau ; un mode kiosque pour un écran mural,
-avec rotation des desks, veille la nuit et décalage anti-marquage. Installable comme une application.
+**Au quotidien.** Navigue entre plusieurs desks aux flèches ou d'un glissement du doigt ; lance une recherche (`/`)
+pour ouvrir un service ou chercher sur le web ; ouvre tes services directement dans la page sans quitter le tableau ;
+active le mode kiosque sur un écran mural (rotation des desks, veille nocturne et décalage anti-marquage). Installable
+comme une application (PWA).
 
 **Machines et stockage.** Proxmox, Unraid, TrueNAS, Synology, toute machine Linux par Node Exporter, Glances (avec la
 liste des processus) ou Beszel. CPU en anneau, en battement de cœur ou en oscilloscope par cœur ; disques et état
-SMART ; historique d'un an que Preemdesk tient lui-même quand la source n'en garde pas ; conteneurs, sauvegardes,
-images Docker en retard, onduleur.
+SMART ; historique d'un an enregistré par Preemdesk lorsque la source n'en conserve pas ; conteneurs, sauvegardes,
+mises à jour d'images Docker, onduleur.
 
 **Réseau.** Latence, gigue et pertes mesurées sans rien installer, test de débit à la demande ; la box ou le routeur
 (Freebox, OPNsense, UniFi, OpenWrt) ; certificats de chaque hôte en https ; Uptime Kuma ou Gatus ; CrowdSec ;
@@ -55,7 +56,7 @@ les *arr, les téléchargements, les demandes de Seerr ; les caméras de Frigate
 dernières 24 h ; Home Assistant résumé en une carte, avec des seuils d'alerte par entité.
 
 **Le reste.** Une carte pour n'importe quelle API JSON, une page web dans une carte (un panneau Grafana), des notes en
-Markdown (un coffre Obsidian convient), des favoris, la météo, un fil d'actualité RSS.
+Markdown (compatible avec un coffre Obsidian), des favoris, la météo, un fil d'actualité RSS.
 
 ## Installer
 
@@ -64,7 +65,7 @@ vivent dans le dossier monté en `/data`.
 
 ```sh
 mkdir -p data && sudo chown -R 1000:1000 data
-docker run -d --name preemdesk -p 3000:3000 -v "$PWD/data:/data" -e ORIGIN=http://localhost:3000 ghcr.io/OWNER/preemdesk:0.2
+docker run -d --name preemdesk -p 3000:3000 -v "$PWD/data:/data" -e ORIGIN=http://localhost:3000 ghcr.io/OWNER/preemdesk:0.8
 ```
 
 Puis ouvre `http://localhost:3000` : la démo s'affiche. Le journal du conteneur (`docker logs preemdesk`) donne le
@@ -106,8 +107,8 @@ Une source est déclarée sous `providers:` dans le YAML ; plusieurs du même se
   chaque déverrouillage, se referme seul, et `PREEMDESK_TERMINAL=off` le retire
   ([Le terminal](docs/guide.md#le-terminal)).
 
-Exposé hors du réseau local, Preemdesk reste derrière une authentification : les zones ne remplacent pas un mot de
-passe.
+S'il est exposé hors du réseau local, Preemdesk doit rester protégé par une authentification : les zones ne remplacent
+pas un mot de passe.
 
 ## Développer
 

@@ -9,8 +9,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 
 ### Prendre en main et configurer
 
-- **Premier lancement.** Sans mot de passe, `/settings` le fait créer, avec le code du journal du conteneur ; un
-  seul mot de passe admin pour les réglages et le terminal, gardé en empreinte. Réglages › ADMIN le change.
+- **Premier lancement.** Sans mot de passe, `/settings` t'invite à le créer avec le code du journal du conteneur ; un
+  seul mot de passe admin pour les réglages et le terminal, stocké sous forme d'empreinte (hash). Réglages › ADMIN le
+  change.
 - **Un fichier de config, rechargé à chaud.** `preemdesk.yaml` reste la source de vérité ; ce qu'on règle dans l'interface
   s'y écrit en gardant ses commentaires.
 - **Éditeur YAML guidé.** Dans Réglages › YAML, survoler une clé donne son rôle, ses valeurs et son défaut ; Ctrl+Espace
@@ -24,10 +25,11 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   (rien ne s'écrit avant ENREGISTRER), TÉLÉCHARGER l'enregistre sur ton appareil, et SAUVEGARDER garde la version en
   place sous un nom (« avant refonte du desk Réseau »), jusqu'à ce que tu la supprimes. `.env` n'est jamais sauvegardé.
 - **Venir de Homepage :** Réglages › Services › IMPORTER DEPUIS HOMEPAGE. Colle `services.yaml` (et `bookmarks.yaml`
-  si tu veux tes favoris) ; ANALYSER montre ce qui viendra, IMPORTER l'écrit. Les cartes de Homepage qui ont une source
-  ici (Sonarr, Radarr, Proxmox, qBittorrent, AdGuard, Pi-hole 6, Tautulli, Plex, Jellyfin, Emby, Transmission, Deluge, SABnzbd, NZBGet, Technitium, What's Up Docker, Portainer, Frigate, Cloudflare…)
-  deviennent des API, leurs clés dans `.env`. Une clé rangée dans les variables de Homepage (`{{HOMEPAGE_VAR_…}}`) ne
-  vient pas : la liste « à faire à la main » le dit. Rien de ce qui existe déjà n'est remplacé.
+  si tu veux tes favoris) ; ANALYSER montre ce qui sera importé, IMPORTER l'écrit. Les cartes de Homepage qui ont une
+  source ici (Sonarr, Radarr, Proxmox, qBittorrent, AdGuard, Pi-hole 6, Tautulli, Plex, Jellyfin, Emby, Transmission,
+  Deluge, SABnzbd, NZBGet, Technitium, What's Up Docker, Portainer, Frigate, Cloudflare…) deviennent des API, leurs clés
+  dans `.env`. Une clé rangée dans les variables de Homepage (`{{HOMEPAGE_VAR_…}}`) n'est pas importée : la liste
+  « à faire à la main » le signale. Rien de ce qui existe déjà n'est remplacé.
 - **TESTER une source** avant de l'enregistrer, depuis Réglages › API.
 - **Services déjà ajoutés.** Dans Réglages › API, + AJOUTER UNE API montre les services et leur logo, par
   groupe et par ordre alphabétique ; ceux qui ont déjà une source portent « ✓ ajouté ». Quelques lettres dans le champ
@@ -49,7 +51,7 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   l'emporte.
 - **Ce qu'on arrête exprès ne sonne pas.** `ignore` sur une source Portainer ou Docker écarte les conteneurs qu'on
   arrête volontairement ; `storages` sur une source Proxmox ne garde que les volumes voulus. Dans la topologie, la fiche
-  d'une machine la déclare éteinte (grise au lieu de rouge) ou l'arrête de surveiller, sans ouvrir le YAML.
+  d'une machine la déclare éteinte (grise au lieu de rouge) ou cesse de la surveiller, sans ouvrir le YAML.
 
 ### Naviguer au quotidien
 
@@ -75,8 +77,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   qu'on y arrive au clavier), avec une pause à chaque bout. Au doigt, c'est la carte touchée qui défile.
 - **Le titre ouvre le service.** Le titre d'une carte qui lit un seul service ouvre son interface dans un nouvel onglet.
 - **Navigateur intégré.** Réglage « Ouvrir les services dans la page » : ils s'ouvrent dans une fenêtre sous l'en-tête.
-  Le serveur vérifie d'abord le certificat de chaque service : auto-signé, expiré ou au mauvais nom, il s'ouvre dans un
-  onglet, car dans la page il lui ferait perdre son cadenas. Une autorité de certification à soi : `NODE_EXTRA_CA_CERTS`.
+  Le serveur vérifie d'abord le certificat de chaque service : auto-signé, expiré ou avec un nom de domaine invalide, il
+  s'ouvre dans un onglet, car dans la page il lui ferait perdre son cadenas. Une autorité de certification à soi :
+  `NODE_EXTRA_CA_CERTS`.
   Un lien en http (source sans `href` public) s'ouvre aussi dans un onglet ; le reste se règle dans le reverse proxy
   (voir [Ouvrir les services dans la page](#ouvrir-les-services-dans-la-page)).
 - **Salutation.** À chaque chargement, « BONSOIR, CHOOM » (BONJOUR, BON APRÈM, NUIT BLANCHE… selon l'heure) prend
@@ -96,38 +99,24 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 
 ### Disposer les cartes
 
-- **Un desk en étiquettes.** Un desk déclaré `labels: {}` ne place aucune carte : il montre celles de tous les autres
-  desks, chacune à sa place. Une installation neuve en a un, POULS. Il se tient à part dans l'en-tête, en tête,
-  sous le numéro 0, et c'est lui qui s'ouvre à l'arrivée ; les touches 0 à 9 mènent au desk de ce numéro. Les sondes (Hyperviseur, Stockage, Onduleur, Certificats…) vont au dock, à gauche, une
-  ligne chacune avec sa valeur en clair (« 6/7 OK », « 66 % ») et une petite jauge quand c'est une part ; l'activité
-  (lecture, téléchargements, demandes) n'y paraît que quand quelque chose est en cours. Une sonde en alerte devient un
-  bandeau en tête, « À SURVEILLER » ; le survol d'une sonde montre sa fiche. Les vues (Ressources, Calendrier,
-  Topologie, Flux…) deviennent des onglets au-dessus de la scène, à droite, sous le BIOMONITEUR, qui dit tout d'un
-  mot : NOMINAL, FONCTIONNEL ou DÉGRADÉ, et ce qui cloche. Son pouls bat au rythme du CPU de la machine la plus chargée
-  (40 à 180 par minute), irrégulier et orange pour une alerte simple, plat et rouge quand quelque chose est tombé ; à
-  côté, les sondes saines et la température la plus haute. ▾ le déplie : un tracé par machine (celles des cartes
-  Hyperviseur, six au plus), et un de plus, à plat, pour un service tombé. Le premier onglet est l'accueil : Services, avec Météo,
-  Notes et Liens à côté ; Liens y est d'office s'il y a des favoris, Notes s'il n'y a pas de météo, et la roue
-  crantée de la page (ACCUEIL) en retire une ou en pose une autre, sans passer par un autre desk. Un clic sur une sonde l'ouvre dans l'onglet ◆ CARTES ;
-  les cartes ouvertes s'y partagent la place, sans trou ni défilement, et quand il n'y en a plus, la plus ancienne non
-  gardée se referme. Échap (ou ✕ ÉCHAP) les ferme toutes et revient à l'accueil. Rien ne défile dans le dock : quand la
-  place manque, il s'élargit, puis ses bandeaux passent sur deux colonnes. Ce qui demande l'attention passe en tête (À SURVEILLER) ; HÔTE
-  (la machine qui porte chaque carte, avec son genre, « LXC · DOCKER » ; les autres sous leur rubrique) ou RUBRIQUE range le reste ; ◇ GARDER
-  sur une carte ouverte la rouvre au chargement. La roue crantée, au bout des onglets, coche les vues à garder en onglet
-  (la barre tient alors sur une ligne), les sondes à garder au dock (décochée, une sonde n'y revient qu'en alerte, et
-  reste comptée) et le biomoniteur : sans lui, une ligne dit l'état (SYSTÈME : NOMINAL, et ce qui
-  cloche), sans pouls ni chiffres, et une panne y ouvre toujours son tiroir. Une source qu'aucune carte ne lit y a quand même la sienne.
-  Un réglage de carte fait ici (machines de Ressources, roue crantée…) vaut pour la même carte sur son desk ; une carte
-  qui n'est que dans une carte à onglets, ou ajoutée d'office, le garde pour ce desk. Au téléphone, une carte s'ouvre sous son étiquette. Une panne ouvre le biomoniteur
-  sur le tiroir d'incident : ce qui porte la machine en cause (hôte, invité), elle, puis ce qui tombe avec elle,
-  chacun avec sa carte à ouvrir ; une panne sous une autre ne fait pas un second incident, et dans le dock, les sondes
-  qu'elle touche se rangent sous elle. ▴ le replie, ▾ (ou l'incident dans le dock) le rouvre ; la panne finie, il reste ouvert 3 s, le temps de voir le cœur repartir.
-  SOURDINE le fait taire, VU arrête les effets de l'alerte. Le tracé d'alerte de l'en-tête s'efface ici : le biomoniteur porte le seul pouls (retiré, le tracé revient).
-  Sur ce desk, l'onglet ALERTE s'efface : le tiroir reçoit aussi les incidents critiques sans chaîne (onduleur,
-  disque, box, Preemdesk qui ne répond plus). Les services qui tombent avec une panne ne font
-  qu'une alerte et une notification, à son nom : « gluetun tombé, 3 services touchés ». Un conteneur qui prête son
-  réseau (`network_mode: service:…`) ou dont un autre a besoin (`depends_on` de Compose) est reconnu sans rien
-  déclarer.
+- **Un desk en étiquettes.** Un desk déclaré `labels: {}` ne place aucune carte : il regroupe celles de tous les autres
+  desks, chacune à sa place. Une installation neuve en crée un (`POULS`), placé en tête de l'en-tête sous le numéro 0
+  (touches 0 à 9 pour changer de desk) :
+  - *Dock de sondes (à gauche)* : chaque sonde (Hyperviseur, Stockage, Onduleur, Certificats…) s'affiche sur une ligne
+    avec sa valeur (« 6/7 OK », « 66 % ») et une jauge. L'activité (lecture, téléchargements, demandes) n'apparaît que
+    si quelque chose est en cours. Ce qui demande l'attention remonte en tête sous « À SURVEILLER » ; le reste se range
+    par HÔTE ou par RUBRIQUE. Quand la place manque, le dock s'élargit puis passe sur deux colonnes sans défilement.
+  - *Scène, onglets et accueil (à droite)* : les vues (Ressources, Calendrier, Topologie, Flux…) deviennent des onglets.
+    Le premier onglet est l'accueil (Services, avec Météo, Notes et Liens, personnalisable via ACCUEIL). Cliquer sur une
+    sonde l'ouvre dans `◆ CARTES` (◇ GARDER l'épingle au chargement) ; Échap ferme tout et revient à l'accueil. Une
+    source sans carte dédiée y a quand même sa sonde, et les réglages faits ici s'appliquent à la carte sur son desk.
+  - *Biomoniteur et tiroir d'incident* : au-dessus des onglets, le biomoniteur résume l'état (NOMINAL, FONCTIONNEL ou
+    DÉGRADÉ) avec un pouls calé sur le CPU de la machine la plus chargée (40 à 180/min ; orange si avertissement, plat
+    et rouge en panne). `▾` déplie un tracé par machine (6 max.). En cas de panne, il ouvre le tiroir d'incident avec la
+    chaîne de dépendance (hôte → invité → services impactés), regroupe les sondes touchées en une seule alerte
+    (« gluetun tombé, 3 services touchés », en reconnaissant `network_mode: service:…` et `depends_on`), et reste ouvert
+    3 s au rétablissement. SOURDINE le fait taire, VU coupe les effets. La roue crantée des onglets permet de masquer le
+    biomoniteur, certaines vues ou certaines sondes (qui reviennent automatiquement en alerte).
 - **Bibliothèque des cartes.** En mode édition, BIBLIOTHÈQUE range les cartes par rubrique (infra, réseau, médias,
   maison, outils), par ordre alphabétique, avec une ligne de description sous chaque nom. Le champ du haut filtre en
   tapant, par nom, description ou rubrique, sans se soucier des accents. Sous une carte déjà posée ailleurs, un point
@@ -149,20 +138,19 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Des cartes qui ne défilent pas.** En mode édition, une carte au contenu fixe (hyperviseur, compteurs, onduleur,
   réseau, stockage) ne descend pas sous la hauteur où tout tient, et grandit d'elle-même si elle déborde. « Cartes plus
   petites que leur contenu », dans Affichage, rend la main : la carte descend au minimum de son type et défile.
-- **Ce que montre une carte.** Hyperviseur, Onduleur, BOX, Météo, Débit, Lecture, Téléchargements, Réseau, Invités,
+- **Ce que montre une carte.** Hyperviseur, Onduleur, Box, Météo, Débit, Lecture, Téléchargements, Réseau, Invités,
   Stockage et Maison ont une roue crantée à droite de leur titre, visible au survol : AFFICHER y coche les blocs de la carte (la
   courbe de l'onduleur, le Wi-Fi de la box…). Pour cette carte seule, écrit dans le YAML (`options.hide`) ; une carte
   allégée descend plus bas en mode édition. Les alertes restent.
-- **Rythme de chaque carte.** Le survol de son titre dit à quel rythme elle se relève et l'âge de son dernier relevé ;
-  « Rythme à côté des titres » (Réglages) le met à côté du titre. La roue crantée d'une carte lui en donne un
-  autre, de 2 s (Hyperviseur, BOX) à 1 h, jamais plus vif que ce que sa source sait donner. « Rafraîchissement »
+- **Rythme de chaque carte.** Le survol de son titre dit à quelle fréquence elle est relevée et l'âge de son dernier
+  relevé ; « Rythme à côté des titres » (Réglages) l'affiche à côté du titre. La roue crantée d'une carte lui en donne
+  un autre, de 2 s (Hyperviseur, Box) à 1 h, jamais plus fréquent que ce que la source supporte. « Rafraîchissement »
   sur éco espace toutes les autres d'un coup (trois fois moins souvent), pour une petite machine.
 
 ### Apparence
 
 - **Langue.** Dans le panneau des réglages, Langue : FRANÇAIS ou ENGLISH, écrit aussitôt dans le YAML (`locale`) et la
-  page se recharge. Les alertes, le journal, les notifications, les dates et les nombres suivent ; l'interface se
-  traduit par morceaux, en commençant par l'en-tête.
+  page se recharge. L'interface complète, les alertes, le journal, les notifications, les dates et les nombres suivent.
 - **Préréglages d'ambiance.** En tête du panneau Réglages : CALME, STANDARD, KIOSQUE règlent d'un clic le
   mouvement, les effets et la salutation, sans toucher aux couleurs, au fond ni aux cartes. Un réglage changé ensuite
   affiche PERSONNALISÉ, et GARDER DANS PERSO 1 ou PERSO 2 en fait un bouton de plus, écrit aussitôt dans le YAML
@@ -207,7 +195,7 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   trimestre, semestre, année, plusieurs à la fois ; aucun coché, aucun envoi. La dispo et les moins disponibles, les
   pannes (les plus longues d'abord, combien de fois, causes reconnues par la boîte noire), le réseau et le courant
   (coupures de la box, onduleur sur batterie, latence, débit des tests), l'état des sauvegardes et des volumes. À 9 h,
-  le lundi pour la semaine, le 1er pour les autres, celui de la période passée part à chaque destination des
+  le lundi pour la semaine, le 1er pour les autres, le bilan de la période écoulée est envoyé à chaque destination des
   notifications, commenté en quelques lignes par l'assistant s'il a un modèle (un appel, compté dans son plafond).
   Gardé dans `history/reports/`.
 - **Diagnostic IA automatique.** Coché dans le panneau des réglages (Alertes › Diagnostic IA, `assistant.diagnose`,
@@ -215,45 +203,40 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   un diagnostic du modèle de l'assistant, une fois par panne, 3 par jour au plus, sans commande. Il apparaît dans la
   BOÎTE NOIRE et part aux notifications ; une alerte en sourdine n'en a pas. Fait avec les journaux (niveau
   JOURNAUX), il reste derrière le mot de passe admin, comme eux.
-- **Boîte noire.** À chaque alerte simple ou critique qui naît, Preemdesk fige ce qu'il sait, page fermée aussi : la
-  chaîne (hôte, invité, conteneur, services), l'heure de mesures d'avant, l'état du conteneur (code de sortie, manque de
-  mémoire, redémarrages, image), la fin des journaux de la racine et de ses voisins, les images et sections de config
-  changées dans les 7 jours ; puis la suite au rétablissement. BOÎTE NOIRE l'ouvre : sur une alerte de la carte Alertes
-  (aussi en onglet de POULS), sur une ligne de HISTORIQUE, dans le tiroir d'incident. Glisser sur les tracés fait suivre le journal, survoler une
-  ligne déplace le curseur. Une vingtaine de pannes courantes se reconnaissent sans IA (disque plein, port pris,
-  identifiants refusés, DNS, certificat…), avec quoi vérifier ; la même panne dit ses retours, et l'heure à laquelle
-  elle revient quand elle en a une. COPIER LE DIAGNOSTIC met le tout en texte dans le presse-papiers, prêt à coller
-  ailleurs : rien n'est envoyé.
-  Les faits et les tracés se lisent du réseau local, les journaux demandent le mot de passe admin, l'extérieur ne voit
-  rien. Les journaux demandent Portainer ou Docker : ceux d'un LXC ou d'une VM ne se lisent pas par l'API de Proxmox. Les
-  valeurs de `.env` et ce qui ressemble à un secret sont masqués avant l'écriture ; le texte copié remplace aussi les
-  adresses IP, les e-mails et les domaines de la config par des pseudonymes. Aucun masquage n'est parfait : le relire
-  avant de le coller chez un tiers. Une capture par alerte et par 6 h, un an et 20 Mo au plus, dans
-  `history/incidents/`.
-- **L'assistant IA, sans rien installer.** Réglages › API › + AJOUTER UNE API › Modèle IA (OpenAI ou
-  Anthropic) : l'adresse de l'API (OpenRouter `https://openrouter.ai/api/v1`, Gemini
-  `https://generativelanguage.googleapis.com/v1beta/openai`, Ollama `http://ollama:11434/v1`…, ou Anthropic
-  `https://api.anthropic.com/v1` avec le format Anthropic), la clé (gardée dans `.env`), le modèle ; TESTER vérifie qu'il sait appeler des outils. Le bouton bulle de l'en-tête ouvre le chat, sur
-  tous les desks, du réseau local avec le mot de passe admin. ENVOYER À L'IA l'ouvre sur une nouvelle conversation : dans la
-  boîte noire et le tiroir d'incident sur cette panne, la bulle d'une ligne de la carte Alertes sur cette alerte, la
-  roue crantée d'une carte qu'il sait lire sur ce qu'elle montre. Dans le shell, MONTRER À L'IA lui envoie le
-  texte choisi (sélection à la souris, double-clic pour un mot), à la suite de la conversation, masqué comme une question.
-  Il lit Preemdesk (état, services, conteneurs, boîte noire…) sans rien pouvoir changer ; une commande qu'il propose
-  commence par `$`, se lance à la main dans le shell, et s'affiche en rouge quand elle détruit, exécute un script
-  téléchargé ou lit `.env`. `assistant.level` dit ce qui part (comme pour le MCP), `assistant.budget` le plafond du
-  jour en jetons (200 000). « Effort de réflexion », sur la source du modèle : plus haut, des réponses plus sûres mais
-  plus lentes et plus chères ; TESTER dit si le modèle accepte la valeur choisie. Par Telegram : cocher « Parler aussi à l'assistant » sur la destination Telegram des
-  notifications, puis écrire au bot en privé, depuis ce chat ; `/new` recommence. Par Discord : un bot à soi (portail
-  des développeurs : Bot › Reset Token, cocher Message Content Intent, puis OAuth2 › bot pour l'inviter sur son
-  serveur), son jeton et la même case sur la destination Discord ; on écrit dans le salon du webhook, et seul le
-  propriétaire du serveur a une réponse. Rien n'entre chez soi : Preemdesk va lire les messages du bot. Les applications web des fournisseurs ne servent pas : il faut une clé d'API (Gemini en
-  a une gratuite, distincte de l'abonnement).
+- **Boîte noire.** À chaque alerte qui naît, Preemdesk fige ce qu'il sait, même page fermée :
+  - *Contenu de la capture* : la chaîne (hôte, invité, conteneur, services), l'heure de mesures précédente, l'état du
+    conteneur (code de sortie, manque de mémoire, redémarrages, image), la fin des journaux de la racine et de ses
+    voisins, ainsi que les images et sections de config modifiées dans les 7 jours ; puis la suite au rétablissement.
+  - *Diagnostic* : accessible depuis BOÎTE NOIRE (carte Alertes, HISTORIQUE, tiroir d'incident). Glisser sur les tracés
+    synchronise le journal. Une vingtaine de pannes courantes sont reconnues sans IA (disque plein, port pris,
+    identifiants refusés, DNS, certificat…) avec les vérifications à faire ; les récurrences et heures habituelles sont
+    signalées. COPIER LE DIAGNOSTIC prépare un résumé anonymisé dans le presse-papiers sans rien envoyer.
+  - *Confidentialité et rétention* : les faits et tracés se lisent sur le réseau local, les journaux demandent le mot de
+    passe admin (et Portainer/Docker), l'extérieur ne voit rien. Les valeurs de `.env` et secrets sont masqués avant
+    écriture, et les IP/domaines/e-mails sont remplacés par des pseudonymes à la copie (à relire avant partage). Une
+    capture par alerte et par 6 h, conservée jusqu'à 1 an et 20 Mo max. dans `history/incidents/`.
+- **L'assistant IA, sans rien installer.** Ajoute un modèle dans Réglages › API › + AJOUTER UNE API › Modèle IA (OpenAI
+  ou Anthropic) :
+  - *Fournisseurs* : OpenRouter (`https://openrouter.ai/api/v1`), Gemini
+    (`https://generativelanguage.googleapis.com/v1beta/openai`), Ollama (`http://ollama:11434/v1`) ou Anthropic
+    (`https://api.anthropic.com/v1`, format Anthropic). Clé dans `.env`, bouton TESTER pour vérifier l'appel d'outils et
+    l'effort de réflexion. Les abonnements web (ChatGPT, Claude…) ne suffisent pas : il faut une clé d'API (Gemini en
+    propose une gratuite).
+  - *Dans Preemdesk* : le bouton bulle de l'en-tête ouvre le chat (réseau local + mot de passe admin). ENVOYER À L'IA
+    lance une conversation ciblée depuis la boîte noire, une alerte ou la roue crantée d'une carte ; dans le shell,
+    MONTRER À L'IA envoie le texte sélectionné (masqué). L'assistant est en lecture seule : ses commandes commencent par
+    `$`, se lancent à la main et passent en rouge si elles sont destructrices ou lisent `.env`. `assistant.level` règle
+    les données partagées et `assistant.budget` le plafond quotidien (200 000 jetons).
+  - *Via Telegram ou Discord* : coche « Parler aussi à l'assistant » sur ta destination de notification (en privé sur
+    Telegram ; avec un bot dédié + Message Content Intent sur Discord, réservé au propriétaire du serveur). `/new`
+    démarre une nouvelle conversation. Aucun port n'a besoin d'être ouvert : Preemdesk interroge lui-même les messages
+    du bot.
 - **L'assistant se souvient.** Chaque conversation laisse une ligne dans son journal (`history/assistant.json`) : le
   sujet, les services touchés, ce qu'il a trouvé et proposé. Il les relit en ouvrant la suivante, celles des services
   que tu nommes d'abord. ≡ JOURNAL, au pied du chat, les montre ; EFFACER retire une ligne, TOUT EFFACER le journal
   entier (un second clic confirme). Une ligne dit ce qu'il a proposé, jamais ce qui a été fait. Une conversation
-  ouverte par ENVOYER À L'IA sur une capture de la boîte noire suit sa panne : sa ligne dit si elle s'est rétablie, puis
-  si elle est revenue depuis, et l'assistant le relit la fois suivante.
+  ouverte par ENVOYER À L'IA sur une capture de la boîte noire suit sa panne : sa ligne dit si la panne a été résolue,
+  et si elle s'est reproduite depuis, et l'assistant le relit la fois suivante.
 - **Ce que l'assistant a dépensé.** La carte IA (bibliothèque, rubrique Outils) montre ses jetons du jour face à
   `assistant.budget` (orange à 80 %, rouge au plafond, où il se tait jusqu'à minuit), puis ceux de la semaine, du
   mois et de l'année, son niveau et son modèle. Le compte tient au redémarrage (`history/assistant-usage.json`).
@@ -279,8 +262,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   part au réveil, d'un seul message.
 - **Notifications sans YAML.** Réglages › API ET SERVICES › NOTIFICATIONS ajoute, modifie ou retire une destination
   (Discord, Telegram, ntfy, Gotify, webhook) ; son webhook ou son jeton va dans `.env`. Voir Notifications.
-- **Alertes en anglais.** `locale: en-GB` dans le YAML : les alertes, le journal et les notifications sortantes passent
-  en anglais, aussitôt le fichier relu. L'interface reste en français pour l'instant.
+- **Interface et alertes en anglais.** `locale: en-GB` dans le YAML (ou dans Réglages › Langue) : toute l'interface,
+  les alertes, le journal et les notifications sortantes passent en anglais.
 
 ### Services
 
@@ -357,14 +340,14 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Le trafic d'une interface :** INTERFACES ▾ sur la carte Débit coche une interface d'une machine Node Exporter,
   la sortie d'un nœud Proxmox ou la ligne de la Freebox. Chacune a sa ligne : reçu, envoyé, et la courbe des
   dernières heures, relevée par Preemdesk même page fermée.
-- **Box.** Une source `freebox` et sa carte BOX : la ligne (fibre ou ADSL, en service ou coupée), le débit reçu et
+- **Box.** Une source `freebox` et sa carte Box : la ligne (fibre ou ADSL, en service ou coupée), le débit reçu et
   envoyé en direct face à la capacité de l'abonnement, avec ses dix dernières minutes, les appareils connectés (liste
   au clic), le Wi-Fi par bande, la température de la box. Dans les réglages, APPAIRER demande l'accès à la box : on
   le valide d'un ✓ sur l'écran de la Freebox, puis ENREGISTRER ; le jeton va dans `.env` sans passer par le
   navigateur. Retire ensuite tous ses droits à l'app dans Freebox OS (Paramètres › Gestion des accès ›
   Applications) : lire n'en demande aucun. Ligne coupée : alerte critique. Pour la carte FLUX, `router.down` et
   `router.up` donnent le débit réel du lien Internet.
-- **Routeur :** sans Freebox, la carte BOX lit OPNsense, UniFi (console UniFi OS) ou OpenWrt : la ligne, son débit, les
+- **Routeur :** sans Freebox, la carte Box lit OPNsense, UniFi (console UniFi OS) ou OpenWrt : la ligne, son débit, les
   appareils, le Wi-Fi ; une coupure lève une alerte critique. Le débit s'affiche au deuxième relevé (UniFi : tout de suite).
 - **Réseau :** le tunnel Cloudflare, le certificat et les filtres DNS d'un coup d'œil ; AdGuard, Pi-hole et
   Technitium s'additionnent dans les mêmes chiffres.
@@ -402,7 +385,7 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   de Prowlarr en orange ; un échec isolé, non.
 - **À venir :** les sorties de Sonarr, Radarr et Lidarr jour par jour, et tes agendas iCal (Google, Nextcloud…) :
   une source `ical` par agenda, son adresse secrète dans `.env`.
-- **Sorties au mois.** La carte SORTIES passe de 14 J à MOIS par le menu à côté de son étiquette (choix gardé par le
+- **Calendrier au mois.** La carte Calendrier passe de 14 J à MOIS par le menu à côté de son étiquette (choix gardé par le
   navigateur) : un calendrier avec un point par sortie, de la couleur de son genre ; un clic sur un jour liste ses
   sorties dessous. ‹ et › vont du mois dernier aux deux mois suivants.
 - **Ouvrir une demande :** sur la carte Demandes, un titre ouvre sa fiche dans Seerr (approuver, refuser, voir l'avancée).
@@ -503,8 +486,8 @@ L'image ne contient rien de propre à une installation. Tout vit dans le dossier
 
 Le dossier doit être inscriptible par l'utilisateur 1000 du conteneur : `chown -R 1000:1000 data`.
 
-L'image existe sous trois noms : `latest`, le dernier état de la branche principale ; `0.2.3`, une version précise ;
-`0.2`, la dernière correction de cette version. `latest` suit tout ; `0.2` ne prend que les corrections. Les versions
+L'image existe sous trois noms : `latest`, le dernier état de la branche principale ; `0.8.0`, une version précise ;
+`0.8`, la dernière correction de cette version. `latest` suit tout ; `0.8` ne prend que les corrections. Les versions
 existent pour amd64 et arm64 (Raspberry Pi 4 et 5, en 64 bits), `latest` pour amd64 seulement : sur un Pi, prendre
 une version. Ce qui change d'une version à l'autre est dans `CHANGELOG.md`.
 
@@ -666,8 +649,8 @@ un redémarrage, et s'arrêtent d'elles-mêmes. Du réseau local seulement, et p
 
 ```yaml
 notify:
-  - { kind: discord, url: "${DISCORD_WEBHOOK}" }
-  - { kind: telegram, token: "${TELEGRAM_TOKEN}", chat: "123456789", min: critical }
+  - { kind: discord, url: "${NOTIFY_DISCORD_URL}" }
+  - { kind: telegram, token: "${NOTIFY_TELEGRAM_TOKEN}", chat: "123456789", min: critical }
 ```
 
 | `kind` | Ce qu'il faut |
@@ -696,9 +679,9 @@ moyens, seuls ou ensemble. Sans aucun, la page reste ouverte, comme avant.
   dure 30 jours, prolongée à chaque visite. Cinq erreurs, et l'adresse attend une minute, doublée à chaque nouvel échec.
   RÉGLAGES › SE DÉCONNECTER ferme la session de ce navigateur. Il n'y a pas de comptes : c'est une porte.
 - **Un proxy d'authentification** devant Preemdesk (Cloudflare Access, Authelia, Authentik…), qui transmet la personne
-  connectée dans un en-tête : `auth.header` le nomme. Preemdesk ne le croit que venu d'un proxy déclaré dans
-  `zones.proxies` (l'adresse de Caddy) : n'importe qui peut écrire cet en-tête lui-même, et le journal signale une
-  adresse qui essaie. RÉGLAGES affiche alors « connecté : » et son nom.
+  connectée dans un en-tête : `auth.header` le nomme. Preemdesk n'accepte cet en-tête que s'il provient d'un proxy
+  déclaré dans `zones.proxies` (l'adresse de Caddy) : n'importe qui peut écrire cet en-tête lui-même, et le journal
+  signale une adresse qui essaie. RÉGLAGES affiche alors « connecté : » et son nom.
 
 `auth.zones` dit qui doit s'identifier : `outside` (par défaut), les visites de l'extérieur seulement, et les écrans de la
 maison restent libres ; `all`, tout le monde. S'identifier ne change pas ce que permet chaque zone : de l'extérieur, une
@@ -735,7 +718,7 @@ loin :
 ```yaml
 zones:
   lan: [192.168.1.0/24]      # remplace le défaut : restreindre le réseau local, pour laisser dehors un réseau d'invités
-  proxies: [172.16.0.0/12]   # les proxys dont l'en-tête X-Forwarded-For est cru
+  proxies: [172.16.0.0/12]   # les proxys dont l'en-tête X-Forwarded-For est accepté
   outside: [cameras]         # ce que l'extérieur peut voir en plus : cameras, notes
 ```
 
@@ -750,7 +733,8 @@ zones:
 ```
 
 **Docker Desktop, Docker rootless.** Tous les visiteurs y semblent venir d'une passerelle locale, extérieurs compris.
-Derrière un proxy, déclare-le dans `proxies` : une connexion de lui sans `X-Forwarded-For` devient extérieure.
+Derrière un proxy, déclare-le dans `proxies` : une connexion provenant de ce proxy sans `X-Forwarded-For` devient
+extérieure.
 
 **Vérifier.** La page de réglages (`/settings`, ou le mot « extérieur » de l'en-tête) montre l'adresse vue et la zone
 jugée, de l'extérieur aussi ; au démarrage, le journal du conteneur écrit le réseau local et les proxies retenus.

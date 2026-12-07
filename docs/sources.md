@@ -35,8 +35,8 @@ habituels (`OPEN_FIELD`, `INSECURE_FIELD`). Le type `Source`, en tête de `commo
 
 | Champ | Quand |
 |---|---|
-| `severity` | Gravité par défaut de ses alertes : `critique`, `alerte` ou `info`. |
-| `accept` | Le service répond 200 à un refus (qBittorrent, GraphQL d'Unraid) : lire le corps et dire pourquoi. |
+| `severity` | Gravité par défaut de ses alertes : `critical`, `warning` ou `info`. |
+| `accept` | Le service renvoie un code 200 même en cas de refus (identifiants invalides, ex. qBittorrent, GraphQL d'Unraid) : lire le corps et dire pourquoi. |
 | `machine` | Son hôte est une machine où se connecter : elle apparaît sous le terminal. |
 | `frame: false` | Son interface refuse de s'afficher dans la page : ses liens s'ouvrent dans un onglet. |
 
@@ -65,7 +65,7 @@ Quelques règles, valables pour toutes les sources :
 - **Lire le moins possible.** Une liste lourde relue toutes les deux minutes pèse sur le réseau du homelab : préférer
   un total (`pageSize=1` et `totalRecords`) ou une statistique (`statistics.albumCount`) à la liste complète.
 - **Jamais de clé dans une erreur** : `jsonClient` ne garde que le service et le code de réponse.
-- **Rien au navigateur que des données prêtes à afficher** : ni adresse interne, ni clé.
+- **Ne jamais envoyer au navigateur autre chose que des données prêtes à afficher** : ni adresse interne, ni clé.
 
 Une carte qui n'existait pas encore demande aussi son composant (`src/lib/widgets/<carte>/`). Un nouveau type d'entrée
 dans une carte existante demande sa place à l'affichage : Lidarr a ajouté « albums » à la légende des sorties.
