@@ -1,15 +1,62 @@
+import { t } from '#lib/i18n/t.js';
+
 /** Sources du journal qu'on peut afficher ou masquer. */
 export const SOURCES = [
-	{ id: 'ping', label: 'Services' },
-	{ id: 'frigate', label: 'Détections Frigate' },
-	{ id: 'plex', label: 'Flux Plex' },
+	{
+		id: 'ping',
+		get label() {
+			return t('Services');
+		}
+	},
+	{
+		id: 'frigate',
+		get label() {
+			return t('Détections Frigate');
+		}
+	},
+	{
+		id: 'plex',
+		get label() {
+			return t('Flux Plex');
+		}
+	},
 	{ id: 'qbittorrent', label: 'qBittorrent' },
-	{ id: 'portainer', label: 'Conteneurs' },
-	{ id: 'docker', label: 'Conteneurs (Docker)' },
-	{ id: 'réseau', label: 'Réseau' },
-	{ id: 'dns', label: 'Filtrage DNS' },
-	{ id: 'terminal', label: 'Sessions du terminal' },
-	{ id: 'système', label: 'Nœud et système' }
+	{
+		id: 'portainer',
+		get label() {
+			return t('Conteneurs');
+		}
+	},
+	{
+		id: 'docker',
+		get label() {
+			return t('Conteneurs (Docker)');
+		}
+	},
+	{
+		id: 'réseau',
+		get label() {
+			return t('Réseau');
+		}
+	},
+	{
+		id: 'dns',
+		get label() {
+			return t('Filtrage DNS');
+		}
+	},
+	{
+		id: 'terminal',
+		get label() {
+			return t('Sessions du terminal');
+		}
+	},
+	{
+		id: 'système',
+		get label() {
+			return t('Nœud et système');
+		}
+	}
 ];
 
 const KNOWN = new Set(SOURCES.map((source) => source.id));

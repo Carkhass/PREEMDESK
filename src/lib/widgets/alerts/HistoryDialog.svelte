@@ -1,5 +1,6 @@
 <script>
 	import { combineBars, formatRate, overallAvailability } from '#lib/history/uptime.js';
+	import { t } from '#lib/i18n/t.js';
 	import BlackBox from './BlackBox.svelte';
 	import ReportView from './ReportView.svelte';
 	import UptimeBars from './UptimeBars.svelte';
@@ -24,10 +25,10 @@
 	let { onclose } = $props();
 
 	const RANGES = /** @type {const} */ ([
-		['24h', '24 H'],
-		['7d', '7 J'],
-		['30d', '30 J'],
-		['1y', '1 AN']
+		['24h', t('24 H')],
+		['7d', t('7 J')],
+		['30d', t('30 J')],
+		['1y', t('1 AN')]
 	]);
 	let range = $state(/** @type {string} */ ('24h'));
 	/** @type {any} */
@@ -49,7 +50,7 @@
 			.then((response) => (response.ok ? response.json() : Promise.reject(response.status)))
 			.then((value) => (history = value))
 			.catch((error) => {
-				if (!controller.signal.aborted) problem = `historique illisible (${error})`;
+				if (!controller.signal.aborted) problem = t('historique illisible ({error})', { error });
 			});
 		return () => controller.abort();
 	});
@@ -109,7 +110,7 @@
 		const names = items
 			.filter((one) => ['down', 'warn'].includes(barState(one.bars[index])))
 			.map((one) => `${one.name} (${STATE_WORDS[barState(one.bars[index])]})`);
-		return { span, title: 'Tout', state: barState(all[index]), names };
+		return { span, title: t('Tout'), state: barState(all[index]), names };
 	});
 </script>
 
@@ -117,7 +118,7 @@
 <dialog
 	bind:this={dialog}
 	class="history"
-	aria-label="Historique des alertes et de la disponibilité"
+	aria-label={t('Historique des alertes et de la disponibilité')}
 	{onclose}
 	onclick={(event) => {
 		// Un clic sur le voile, hors de la fenêtre, la referme.
@@ -125,8 +126,10 @@
 	}}
 >
 	<div class="bar">
-		<span class="cw-tag">HISTORIQUE // {range === 'report' ? 'BILANS' : 'DISPONIBILITÉ'}</span>
-		<div class="ranges" role="group" aria-label="Durée">
+		<span class="cw-tag"
+			>{range === 'report' ? t('HISTORIQUE // BILANS') : t('HISTORIQUE // DISPONIBILITÉ')}</span
+		>
+		<div class="ranges" role="group" aria-label={t('Durée')}>
 			{#each RANGES as [id, text] (id)}
 				<button
 					type="button"
@@ -138,14 +141,16 @@
 			<button
 				type="button"
 				class="cw-card-action"
-				title="Les bilans de chaque période : dispo, pannes, réseau et courant, sauvegardes et stockage"
+				title={t(
+					'Les bilans de chaque période : dispo, pannes, réseau et courant, sauvegardes et stockage'
+				)}
 				aria-pressed={range === 'report'}
-				onclick={() => (range = 'report')}>BILANS</button
+				onclick={() => (range = 'report')}>{t('BILANS')}</button
 			>
 		</div>
 		<!-- svelte-ignore a11y_autofocus -->
 		<button type="button" class="cw-card-action close" autofocus onclick={() => dialog?.close()}
-			>FERMER</button
+			>{t('FERMER')}</button
 		>
 	</div>
 
@@ -154,15 +159,15 @@
 	{:else if problem}
 		<p class="m-0 p-4 font-mono text-data cw-alert-text">{problem}</p>
 	{:else if !history}
-		<p class="m-0 p-4 font-mono text-data text-label">Lecture de l’historique…</p>
+		<p class="m-0 p-4 font-mono text-data text-label">{t('Lecture de l’historique…')}</p>
 	{:else}
 		<div class="body">
-			<section class="uptime" aria-label="Disponibilité">
+			<section class="uptime" aria-label={t('Disponibilité')}>
 				<div class="overall">
 					<span class="rate font-mono">{formatRate(overall)}</span>
 					<span class="font-mono text-micro text-label"
-						>DISPONIBILITÉ MOYENNE · {label}{history.maintenance.length
-							? ` · MAINTENANCE EN COURS : ${history.maintenance.join(', ')}`
+						>{t('DISPONIBILITÉ MOYENNE · {label}', { label })}{history.maintenance.length
+							? t(' · MAINTENANCE EN COURS : {list}', { list: history.maintenance.join(', ') })
 							: ''}</span
 					>
 				</div>
@@ -176,18 +181,21 @@
 				>
 					<div class="head">
 						<div class="item total" data-item="">
-							<span class="name font-mono text-micro text-label">TOUT</span>
-							<UptimeBars bars={all} label="Tout ce qui est surveillé, sur {label}" />
+							<span class="name font-mono text-micro text-label">{t('TOUT')}</span>
+							<UptimeBars
+								bars={all}
+								label={t('Tout ce qui est surveillé, sur {label}', { label })}
+							/>
 							<span class="font-mono text-data text-bright">{formatRate(overall)}</span>
 						</div>
 						<div class="item axis font-mono text-micro text-label" aria-hidden="true">
-							<span class="step">1 barre : {step}</span>
+							<span class="step">{t('1 barre : {step}', { step })}</span>
 							<div class="ticks">
 								{#each ticks as tick (tick.at)}
 									<span style="left:{tick.left * 100}%">{tick.label}</span>
 								{/each}
 							</div>
-							<span>maintenant</span>
+							<span>{t('maintenant')}</span>
 						</div>
 					</div>
 					<ul class="items m-0 list-none p-0">
@@ -196,10 +204,13 @@
 								<span class="name">
 									<span class="min-w-0 [overflow-wrap:anywhere]">{item.name}</span>
 									<span class="font-mono text-micro text-label"
-										>{item.kind === 'guest' ? 'INVITÉ' : 'SERVICE'}</span
+										>{item.kind === 'guest' ? t('INVITÉ') : t('SERVICE')}</span
 									>
 								</span>
-								<UptimeBars bars={item.bars} label="{item.name}, sur {label}" />
+								<UptimeBars
+									bars={item.bars}
+									label={t('{name}, sur {label}', { name: item.name, label })}
+								/>
 								<span
 									class="font-mono text-data"
 									class:cw-alert-text={item.availability !== null && item.availability < 99}
@@ -207,7 +218,9 @@
 								>
 							</li>
 						{:else}
-							<li class="font-mono text-data text-label">Rien de surveillé pour l’instant.</li>
+							<li class="font-mono text-data text-label">
+								{t('Rien de surveillé pour l’instant.')}
+							</li>
 						{/each}
 					</ul>
 					{#if hover}<span class="cursor" style="left:{hover.line}px" aria-hidden="true"
@@ -228,16 +241,22 @@
 					</div>
 				{/if}
 				<p class="legend m-0 font-mono text-micro text-label">
-					<span class="key up"></span>en marche <span class="key warn"></span>dégradé
-					<span class="key down"></span>en panne <span class="key maint"></span>maintenance
-					<span class="key none"></span>non relevé · la maintenance ne compte pas · une barre :
-					{step}, à son pire état
+					<span class="key up"></span>{t('en marche')} <span class="key warn"></span>{t('dégradé')}
+					<span class="key down"></span>{t('en panne')}
+					<span class="key maint"></span>{t('maintenance')}
+					<span class="key none"></span>{t(
+						'non relevé · la maintenance ne compte pas · une barre : {step}, à son pire état',
+						{ step }
+					)}
 				</p>
 			</section>
 
-			<section class="log" aria-label="Journal des alertes">
+			<section class="log" aria-label={t('Journal des alertes')}>
 				<h3 class="m-0 font-mono text-micro text-label">
-					JOURNAL · {history.events.length} ÉVÉNEMENT{history.events.length > 1 ? 'S' : ''}
+					{t(
+						{ one: 'JOURNAL · {n} ÉVÉNEMENT', other: 'JOURNAL · {n} ÉVÉNEMENTS' },
+						{ n: history.events.length }
+					)}
 				</h3>
 				<ol class="m-0 list-none p-0">
 					{#each history.events as event, i (i)}
@@ -253,21 +272,25 @@
 								<span class="block">{event.title}</span>
 								{#if event.durationMs || event.meta}
 									<span class="block font-mono text-micro text-label"
-										>{event.durationMs ? `après ${lasted(event.durationMs)}` : event.meta}</span
+										>{event.durationMs
+											? t('après {duration}', { duration: lasted(event.durationMs) })
+											: event.meta}</span
 									>
 								{/if}
 								{#if event.box}
 									<button
 										type="button"
 										class="box-open"
-										title="Ce que Preemdesk a figé à ce moment"
-										onclick={() => (boxOpen = event.box)}>BOÎTE NOIRE</button
+										title={t('Ce que Preemdesk a figé à ce moment')}
+										onclick={() => (boxOpen = event.box)}>{t('BOÎTE NOIRE')}</button
 									>
 								{/if}
 							</span>
 						</li>
 					{:else}
-						<li class="font-mono text-data text-label">Aucune alerte sur {label}.</li>
+						<li class="font-mono text-data text-label">
+							{t('Aucune alerte sur {label}.', { label })}
+						</li>
 					{/each}
 				</ol>
 			</section>

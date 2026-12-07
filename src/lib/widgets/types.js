@@ -1,3 +1,5 @@
+import { t } from '#lib/i18n/t.js';
+
 /** Types de widgets connus, sans importer leurs composants : la config les valide côté serveur. */
 export const WIDGET_TYPES = [
 	'node',
@@ -114,32 +116,84 @@ export const TAB_TYPES = [
 
 /** @type {Record<string, string>} */
 export const TAB_LABELS = {
-	traffic: 'RESSOURCES',
-	flow: 'FLUX',
-	releases: 'SORTIES',
-	calendar: 'À VENIR',
-	'plex-now': 'LECTURE',
-	cameras: 'CAMÉRAS',
-	network: 'ICE',
-	storage: 'STOCKAGE',
-	downloads: 'TORRENTS',
-	requests: 'DEMANDES',
-	updates: 'MISES À JOUR',
-	containers: 'CONTENEURS',
-	backups: 'SAUVEGARDES',
-	indexers: 'INDEXEURS',
-	certificates: 'CERTIFICATS',
-	uptime: 'DISPONIBILITÉ',
-	remote: 'ACCÈS DISTANT',
-	security: 'SÉCURITÉ',
-	ai: 'IA',
-	notes: 'NOTES',
-	ups: 'ONDULEUR',
-	weather: 'MÉTÉO',
-	links: 'LIENS',
-	speed: 'DÉBIT',
-	home: 'MAISON',
-	router: 'BOX'
+	get traffic() {
+		return t('RESSOURCES');
+	},
+	get flow() {
+		return t('FLUX');
+	},
+	get releases() {
+		return t('CALENDRIER');
+	},
+	get calendar() {
+		return t('À VENIR');
+	},
+	get 'plex-now'() {
+		return t('LECTURE');
+	},
+	get cameras() {
+		return t('CAMÉRAS');
+	},
+	get network() {
+		return t('ICE');
+	},
+	get storage() {
+		return t('STOCKAGE');
+	},
+	get downloads() {
+		return t('TORRENTS');
+	},
+	get requests() {
+		return t('DEMANDES');
+	},
+	get updates() {
+		return t('MISES À JOUR');
+	},
+	get containers() {
+		return t('CONTENEURS');
+	},
+	get backups() {
+		return t('SAUVEGARDES');
+	},
+	get indexers() {
+		return t('INDEXEURS');
+	},
+	get certificates() {
+		return t('CERTIFICATS');
+	},
+	get uptime() {
+		return t('DISPONIBILITÉ');
+	},
+	get remote() {
+		return t('ACCÈS DISTANT');
+	},
+	get security() {
+		return t('SÉCURITÉ');
+	},
+	get ai() {
+		return t('IA');
+	},
+	get notes() {
+		return t('NOTES');
+	},
+	get ups() {
+		return t('ONDULEUR');
+	},
+	get weather() {
+		return t('MÉTÉO');
+	},
+	get links() {
+		return t('LIENS');
+	},
+	get speed() {
+		return t('DÉBIT');
+	},
+	get home() {
+		return t('MAISON');
+	},
+	get router() {
+		return t('BOX');
+	}
 };
 
 export const DEFAULT_TABS = ['traffic', 'flow', 'releases'];
@@ -177,9 +231,34 @@ export const FIRST_DESK_NAME = 'DESK';
 
 /** Les rubriques de la bibliothèque du mode édition, dans cet ordre ; chaque `meta.js` dit la sienne. */
 export const CARD_CATEGORIES = [
-	{ id: 'infra', label: 'INFRA' },
-	{ id: 'network', label: 'RÉSEAU' },
-	{ id: 'media', label: 'MÉDIAS' },
-	{ id: 'home', label: 'MAISON' },
-	{ id: 'tools', label: 'OUTILS' }
+	{
+		id: 'infra',
+		get label() {
+			return t('INFRA');
+		}
+	},
+	{
+		id: 'network',
+		get label() {
+			return t('RÉSEAU');
+		}
+	},
+	{
+		id: 'media',
+		get label() {
+			return t('MÉDIAS');
+		}
+	},
+	{
+		id: 'home',
+		get label() {
+			return t('MAISON');
+		}
+	},
+	{
+		id: 'tools',
+		get label() {
+			return t('OUTILS');
+		}
+	}
 ];

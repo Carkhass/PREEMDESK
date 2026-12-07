@@ -140,8 +140,7 @@
 								aria-label={t('{tag}, ouvrir {name} dans un nouvel onglet', {
 									tag: tag ?? label ?? '',
 									name: link.name
-								})}
-								>{tag ?? label}</a
+								})}>{tag ?? label}</a
 							>{:else}{tag ?? label}{/if}{#if source}
 							{' // '}{#if (picker || ownMenu) && ready}<button
 									bind:this={trigger}

@@ -1,5 +1,6 @@
 <script>
 	import { askAssistant, assistantPanel } from '#lib/assistant/panel.svelte.js';
+	import { locale, t } from '#lib/i18n/t.js';
 	import { onMount, tick, untrack } from 'svelte';
 	import {
 		AFTER_MS,
@@ -25,14 +26,37 @@
 	const TAIL_MS = 180_000;
 	const COLORS = ['var(--sec)', 'var(--d3)', 'var(--acc)', 'var(--d4)'];
 	/** @type {Record<string, string>} */
-	const KINDS = { host: 'hôte', guest: 'invité', container: 'conteneur', service: 'service' };
+	const KINDS = {
+		get host() {
+			return t('hôte');
+		},
+		get guest() {
+			return t('invité');
+		},
+		get container() {
+			return t('conteneur');
+		},
+		get service() {
+			return t('service');
+		}
+	};
 	/** Les états de Docker, dits en clair. @type {Record<string, string>} */
 	const STATES = {
-		exited: 'arrêté',
-		restarting: 'redémarre',
-		dead: 'mort',
-		paused: 'en pause',
-		created: 'jamais démarré'
+		get exited() {
+			return t('arrêté');
+		},
+		get restarting() {
+			return t('redémarre');
+		},
+		get dead() {
+			return t('mort');
+		},
+		get paused() {
+			return t('en pause');
+		},
+		get created() {
+			return t('jamais démarré');
+		}
 	};
 	const SHOWN_RETURNS = 6;
 
@@ -73,7 +97,10 @@
 			raw = false;
 		} catch (error) {
 			if (signal?.aborted) return;
-			if (!box) problem = `capture illisible (${error instanceof Error ? error.message : error})`;
+			if (!box)
+				problem = t('capture illisible ({error})', {
+					error: error instanceof Error ? error.message : String(error)
+				});
 		}
 	}
 	$effect(() => {
@@ -97,13 +124,13 @@
 	/** @param {number} t */
 	const place = (t) => Math.max(0, Math.min(100, ((t - from) / (to - from)) * 100));
 	/** @param {number} t */
-	const clock = (t) => new Date(t).toLocaleTimeString();
+	const clock = (t) => new Date(t).toLocaleTimeString(locale());
 	/** @param {number} t */
 	const short = (t) =>
-		new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+		new Date(t).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 	/** @param {number} t */
 	const day = (t) =>
-		new Date(t).toLocaleString(undefined, {
+		new Date(t).toLocaleString(locale(), {
 			day: 'numeric',
 			month: 'short',
 			hour: '2-digit',
@@ -129,7 +156,7 @@
 	const ticks = $derived.by(() => {
 		if (!box) return [];
 		const marks = [
-			{ t: box.t, text: 'CHUTE', kind: 'fall' },
+			{ t: box.t, text: t('CHUTE'), kind: 'fall' },
 			...(box.end && box.end < to ? [{ t: box.end, text: short(box.end), kind: 'back' }] : []),
 			...[from, to, from + 1_800_000, from + 900_000, from + 2_700_000].map((t) => ({
 				t,
@@ -171,7 +198,7 @@
 			if (!best || Math.abs(point[0] - cursor) < Math.abs(best[0] - cursor)) best = point;
 		return best && Math.abs(best[0] - cursor) <= 150_000
 			? `${Math.round(best[1])} ${trace.unit}`
-			: 'pas de relevé';
+			: t('pas de relevé');
 	}
 
 	/** Déplace le curseur ; le journal suit, sauf si c'est lui qui le mène. @param {number} t */
@@ -194,20 +221,28 @@
 	/** Ce qu'on sait du conteneur en cause, ou de l'alerte quand il n'y en a pas. */
 	const states = $derived.by(() => {
 		const { facts, after } = box?.containers[0] ?? {};
-		if (!facts) return box?.meta ? [['Détail', box.meta, '']] : [];
+		if (!facts) return box?.meta ? [[t('Détail'), box.meta, '']] : [];
 		const changed = after && after.label !== facts.label;
 		return [
 			[
-				'État',
-				facts.running ? 'en marche' : (STATES[facts.status] ?? facts.status ?? 'inconnu'),
+				t('État'),
+				facts.running ? t('en marche') : (STATES[facts.status] ?? facts.status ?? t('inconnu')),
 				facts.running ? '' : 'bad'
 			],
-			...(facts.finishedAt && !facts.running ? [['Arrêté à', clock(facts.finishedAt), '']] : []),
-			['Code de sortie', facts.exit ?? '—', facts.exit && !facts.running ? 'bad' : ''],
-			['Manque de mémoire', facts.oom ? 'oui' : 'non', facts.oom ? 'bad' : ''],
-			['Redémarrages', facts.restarts, facts.restarts >= 3 ? 'bad' : ''],
-			...(facts.health ? [['Santé', facts.health, facts.health === 'unhealthy' ? 'bad' : '']] : []),
-			['Image', changed ? `${facts.label}, puis ${after.label}` : facts.label, changed ? 'hot' : '']
+			...(facts.finishedAt && !facts.running ? [[t('Arrêté à'), clock(facts.finishedAt), '']] : []),
+			[t('Code de sortie'), facts.exit ?? '—', facts.exit && !facts.running ? 'bad' : ''],
+			[t('Manque de mémoire'), facts.oom ? t('oui') : t('non'), facts.oom ? 'bad' : ''],
+			[t('Redémarrages'), facts.restarts, facts.restarts >= 3 ? 'bad' : ''],
+			...(facts.health
+				? [[t('Santé'), facts.health, facts.health === 'unhealthy' ? 'bad' : '']]
+				: []),
+			[
+				t('Image'),
+				changed
+					? t('{before}, puis {after}', { before: facts.label, after: after.label })
+					: facts.label,
+				changed ? 'hot' : ''
+			]
 		];
 	});
 	const order = $derived(
@@ -219,7 +254,7 @@
 	async function copy() {
 		try {
 			await navigator.clipboard.writeText(box.report);
-			copied = 'COPIÉ';
+			copied = t('COPIÉ');
 		} catch {
 			// En http, le navigateur refuse le presse-papiers : le texte s'affiche, déjà sélectionné.
 			raw = true;
@@ -253,21 +288,23 @@
 		if (response?.ok) {
 			await load(current);
 			tab = Object.keys(box.logs)[0] ?? '';
-		} else denied = (await response?.json().catch(() => null))?.message ?? 'Connexion impossible.';
+		} else
+			denied = (await response?.json().catch(() => null))?.message ?? t('Connexion impossible.');
 	}
 </script>
 
 <svelte:window onpointerup={() => (dragging = false)} />
 
 {#snippet masked(/** @type {string} */ text)}
-	{#each text.split(MASK) as part, i (i)}{#if i}<span class="mask">MASQUÉ</span>{/if}{part}{/each}
+	{#each text.split(MASK) as part, i (i)}{#if i}<span class="mask">{t('MASQUÉ')}</span
+			>{/if}{part}{/each}
 {/snippet}
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <dialog
 	bind:this={dialog}
 	class="blackbox"
-	aria-label="Boîte noire{box ? ` : ${box.title}` : ''}"
+	aria-label={box ? t('Boîte noire : {title}', { title: box.title }) : t('Boîte noire')}
 	{onclose}
 	onclick={(event) => {
 		// Un clic sur le voile, hors de la fenêtre, la referme.
@@ -275,9 +312,9 @@
 	}}
 >
 	<div class="bar">
-		<span class="cw-tag">BOÎTE NOIRE</span>
+		<span class="cw-tag">{t('BOÎTE NOIRE')}</span>
 		{#if box}<span class="font-mono text-micro text-label"
-				>{Math.max(1, Math.round(box.bytes / 1024))} Ko</span
+				>{t('{n} Ko', { n: Math.max(1, Math.round(box.bytes / 1024)) })}</span
 			>{/if}
 		<div class="actions">
 			{#if box}
@@ -285,29 +322,32 @@
 					type="button"
 					class="cw-card-action"
 					aria-pressed={raw}
-					title="Le texte que COPIER met dans le presse-papiers"
-					onclick={() => (raw = !raw)}>{raw ? 'REVENIR' : 'VOIR LE TEXTE'}</button
+					title={t('Le texte que COPIER met dans le presse-papiers')}
+					onclick={() => (raw = !raw)}>{raw ? t('REVENIR') : t('VOIR LE TEXTE')}</button
 				>
 				{#if assistantPanel.available}
 					<button
 						type="button"
 						class="cw-card-action"
-						title="Ouvre l’assistant sur cette panne : il lit la capture et répond"
+						title={t('Ouvre l’assistant sur cette panne : il lit la capture et répond')}
 						onclick={() => {
 							askAssistant(
-								`Explique la panne de la capture ${id} (« ${box?.title} ») : ce qui s'est passé, la cause probable, et quoi vérifier.`
+								t(
+									'Explique la panne de la capture {id} (« {title} ») : ce qui s’est passé, la cause probable, et quoi vérifier.',
+									{ id, title: box?.title }
+								)
 							);
 							dialog?.close();
-						}}>ENVOYER À L'IA</button
+						}}>{t('ENVOYER À L’IA')}</button
 					>
 				{/if}
 				<button type="button" class="cw-card-action" data-active onclick={copy}
-					>{copied || 'COPIER LE DIAGNOSTIC'}</button
+					>{copied || t('COPIER LE DIAGNOSTIC')}</button
 				>
 			{/if}
 			<!-- svelte-ignore a11y_autofocus -->
 			<button type="button" class="cw-card-action" autofocus onclick={() => dialog?.close()}
-				>FERMER</button
+				>{t('FERMER')}</button
 			>
 		</div>
 	</div>
@@ -316,7 +356,7 @@
 	{#if problem}
 		<p class="m-0 p-4 font-mono text-data cw-alert-text">{problem}</p>
 	{:else if !box}
-		<p class="m-0 p-4 font-mono text-data text-label">Lecture de la capture…</p>
+		<p class="m-0 p-4 font-mono text-data text-label">{t('Lecture de la capture…')}</p>
 	{:else}
 		<div class="content">
 			<div class="top">
@@ -325,28 +365,33 @@
 						class="badge font-mono"
 						class:cw-alert-text={box.severity === 'critical'}
 						class:cw-warn-text={box.severity !== 'critical'}
-						>{box.severity === 'critical' ? 'CRITIQUE' : 'ALERTE'}</span
+						>{box.severity === 'critical' ? t('CRITIQUE') : t('AVERTISSEMENT')}</span
 					>
 					<h2 class="name">{box.title}</h2>
 					<div class="facts font-mono">
-						<span>{new Date(box.t).toLocaleString()}</span>
+						<span>{new Date(box.t).toLocaleString(locale())}</span>
 						<span
-							>{#if box.end}rétabli après <b>{spanWords(box.end - box.t)}</b>{:else}<b
-									class="cw-alert-text">en cours</b
+							>{#if box.end}{t('rétabli après')} <b>{spanWords(box.end - box.t)}</b>{:else}<b
+									class="cw-alert-text">{t('en cours')}</b
 								>{/if}</span
 						>
 						<span
 							><b
 								>{order <= 1
-									? 'première fois'
-									: `${order}e fois en ${spanWords(box.t - box.returns.at(-1).t)}`}</b
+									? t('première fois')
+									: t('{n}e fois en {span}', {
+											n: order,
+											span: spanWords(box.t - box.returns.at(-1).t)
+										})}</b
 							></span
 						>
-						{#if box.again}<span>revenue {box.again} fois dans les 6 h</span>{/if}
+						{#if box.again}<span>{t('revenue {n} fois dans les 6 h', { n: box.again })}</span>{/if}
 					</div>
 					{#if states.length}
 						<h3>
-							État à la capture{box.containers[0]?.facts ? ` · ${box.containers[0].name}` : ''}
+							{t('État à la capture')}{box.containers[0]?.facts
+								? ` · ${box.containers[0].name}`
+								: ''}
 						</h3>
 						<ul class="rows">
 							{#each states as [key, value, kind] (key)}
@@ -357,7 +402,7 @@
 				</div>
 				<div class="sig" class:none={!signature}>
 					{#if signature}
-						<h3>Signature reconnue, sans IA</h3>
+						<h3>{t('Signature reconnue, sans IA')}</h3>
 						<strong>{signature.name}</strong>
 						{#if box.signature.line}<span class="quote">{@render masked(box.signature.line)}</span
 							>{/if}
@@ -368,15 +413,16 @@
 							<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 							<code id="{uid}-cmd" tabindex="0">{signature.cmd}</code>
 							<button type="button" class="cw-card-action" onclick={copyCommand}
-								>{copiedCmd ? 'COPIÉ' : 'COPIER'}</button
+								>{copiedCmd ? t('COPIÉ') : t('COPIER')}</button
 							>
 						</div>
 					{:else}
-						<h3>Signature</h3>
-						<strong>Aucune signature reconnue</strong>
+						<h3>{t('Signature')}</h3>
+						<strong>{t('Aucune signature reconnue')}</strong>
 						<p>
-							Les tracés et les retours de la même panne sont les meilleurs indices. COPIER LE
-							DIAGNOSTIC les réunit pour l’IA de votre choix.
+							{t(
+								'Les tracés et les retours de la même panne sont les meilleurs indices. COPIER LE DIAGNOSTIC les réunit pour l’IA de ton choix.'
+							)}
 						</p>
 					{/if}
 				</div>
@@ -385,30 +431,38 @@
 			{#if box.diagnosis && !raw}
 				<!-- Le diagnostic automatique (assistant.diagnose) : un seul appel, au bout de 10 min de panne. -->
 				<div class="sent">
-					<h3>Diagnostic de l’IA · {short(box.diagnosis.at)}</h3>
+					<h3>{t('Diagnostic de l’IA · {time}', { time: short(box.diagnosis.at) })}</h3>
 					{#if box.diagnosis.text}
 						<pre>{box.diagnosis.text}</pre>
 					{:else}
-						<p>Pas de diagnostic : {box.diagnosis.problem}</p>
+						<p>{t('Pas de diagnostic : {problem}', { problem: box.diagnosis.problem })}</p>
 					{/if}
 				</div>
 			{/if}
 
 			{#if raw}
 				<div class="sent">
-					<h3>Ce que copie le bouton</h3>
+					<h3>{t('Ce que copie le bouton')}</h3>
 					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 					<pre bind:this={report} tabindex="0">{box.report}</pre>
 					<p>
-						Secrets masqués, adresses et domaines de la config en pseudonymes{box.locked
-							? ', journaux laissés de côté (verrouillés)'
-							: ''}. Rien n’est envoyé : le texte va dans le presse-papiers.
+						{box.locked
+							? t(
+									'Secrets masqués, adresses et domaines de la config en pseudonymes, journaux laissés de côté (verrouillés). Rien n’est envoyé : le texte va dans le presse-papiers.'
+								)
+							: t(
+									'Secrets masqués, adresses et domaines de la config en pseudonymes. Rien n’est envoyé : le texte va dans le presse-papiers.'
+								)}
 					</p>
 				</div>
 			{:else}
 				<div class="main" class:solo={!names.length && !box.late}>
-					<section class="rec" aria-label="Enregistrement">
-						<h3>Enregistrement · une heure avant{box.end ? ', jusqu’au rétablissement' : ''}</h3>
+					<section class="rec" aria-label={t('Enregistrement')}>
+						<h3>
+							{box.end
+								? t('Enregistrement · une heure avant, jusqu’au rétablissement')
+								: t('Enregistrement · une heure avant')}
+						</h3>
 						<div class="lanes">
 							{#each box.lanes as lane (lane.id)}
 								<div class="lane" class:root={lane.root}>
@@ -419,9 +473,18 @@
 									<span
 										class="state"
 										role="img"
-										aria-label="{lane.name} : {lane.from
-											? `tombé à ${clock(lane.from)}${lane.to ? `, revenu à ${clock(lane.to)}` : ''}`
-											: 'en marche'}"
+										aria-label={lane.from
+											? lane.to
+												? t('{name} : tombé à {from}, revenu à {to}', {
+														name: lane.name,
+														from: clock(lane.from),
+														to: clock(lane.to)
+													})
+												: t('{name} : tombé à {from}', {
+														name: lane.name,
+														from: clock(lane.from)
+													})
+											: t('{name} : en marche', { name: lane.name })}
 									>
 										{#if lane.from && lane.from < to}
 											<i
@@ -438,7 +501,9 @@
 								<div class="lane curve">
 									<span class="who">
 										<span style="color:{COLORS[i % COLORS.length]}"
-											>{trace.name}<em>0 à {scaleOf(trace)} {trace.unit}</em></span
+											>{trace.name}<em
+												>{t('0 à {max} {unit}', { max: scaleOf(trace), unit: trace.unit })}</em
+											></span
 										>
 										<output>{valueAt(trace)}</output>
 									</span>
@@ -447,7 +512,11 @@
 										viewBox="0 0 1000 100"
 										preserveAspectRatio="none"
 										role="img"
-										aria-label="{trace.name}, de 0 à {scaleOf(trace)} {trace.unit}"
+										aria-label={t('{name}, de 0 à {max} {unit}', {
+											name: trace.name,
+											max: scaleOf(trace),
+											unit: trace.unit
+										})}
 									>
 										<path
 											d={pathOf(trace)}
@@ -459,7 +528,9 @@
 								</div>
 							{/each}
 							{#if !box.lanes.length && !traces.length}
-								<p>Aucune machine ni mesure ne répond à cette alerte : ses faits suffisent.</p>
+								<p>
+									{t('Aucune machine ni mesure ne répond à cette alerte : ses faits suffisent.')}
+								</p>
 							{/if}
 							<!-- Le clavier a la réglette, juste dessous. -->
 							<!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -500,35 +571,36 @@
 						</div>
 					</section>
 					{#if names.length || box.late}
-						<section class="logs" aria-label="Journaux">
-							<h3>Journaux</h3>
+						<section class="logs" aria-label={t('Journaux')}>
+							<h3>{t('Journaux')}</h3>
 							{#if box.locked && names.length}
 								<form class="locked" onsubmit={unlock}>
 									<b>LOCKED</b>
 									<p>
-										Les journaux demandent le mot de passe admin. Les faits et les tracés restent
-										lisibles du réseau local.
+										{t(
+											'Les journaux demandent le mot de passe admin. Les faits et les tracés restent lisibles du réseau local.'
+										)}
 									</p>
 									{#if box.unlockable}
-										<label class="sr-only" for="{uid}-password">Mot de passe admin</label>
+										<label class="sr-only" for="{uid}-password">{t('Mot de passe admin')}</label>
 										<input
 											id="{uid}-password"
 											class="font-mono"
 											type="password"
-											placeholder="Mot de passe admin"
+											placeholder={t('Mot de passe admin')}
 											autocomplete="current-password"
 											bind:value={password}
 										/>
 										<button type="submit" class="cw-card-action" data-active disabled={!password}
-											>DÉVERROUILLER</button
+											>{t('DÉVERROUILLER')}</button
 										>
 									{:else}
-										<a href="/settings">Créer le mot de passe admin</a>
+										<a href="/settings">{t('Créer le mot de passe admin')}</a>
 									{/if}
 									{#if denied}<p class="cw-alert-text" role="alert">{denied}</p>{/if}
 								</form>
 							{:else if names.length}
-								<div class="tabs" role="group" aria-label="Conteneur">
+								<div class="tabs" role="group" aria-label={t('Conteneur')}>
 									{#each names as name (name)}
 										<button
 											type="button"
@@ -543,11 +615,13 @@
 									class="lines font-mono"
 									bind:this={lines}
 									tabindex="0"
-									aria-label="Journal de {tab}"
+									aria-label={t('Journal de {name}', { name: tab })}
 								>
 									{#each rows as row, i (i)}
-										{#if i === firstFallen}<li class="fall">CHUTE · {clock(box.t)}</li>{/if}
-										{#if i === firstBack}<li class="fall back">RÉTABLI · {clock(box.end)}</li>{/if}
+										{#if i === firstFallen}<li class="fall">{t('CHUTE')} · {clock(box.t)}</li>{/if}
+										{#if i === firstBack}<li class="fall back">
+												{t('RÉTABLI')} · {clock(box.end)}
+											</li>{/if}
 										<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 										<li
 											class:err={row.err}
@@ -557,44 +631,55 @@
 										>
 											<time>{clock(row.t)}</time>
 											<span class="txt">{@render masked(row.text)}</span>
-											<span class="n" title={row.n > 1 ? `jusqu’à ${clock(row.last)}` : undefined}
-												>{row.n > 1 ? `× ${row.n}` : ''}</span
+											<span
+												class="n"
+												title={row.n > 1
+													? t('jusqu’à {time}', { time: clock(row.last) })
+													: undefined}>{row.n > 1 ? `× ${row.n}` : ''}</span
 											>
 										</li>
 									{:else}
-										<li class="empty">Aucune ligne dans l’heure.</li>
+										<li class="empty">{t('Aucune ligne dans l’heure.')}</li>
 									{/each}
 								</ol>
 								<p>
 									{box.late
-										? 'Lus au rétablissement : l’hôte était muet à la chute.'
-										: 'Figés à la chute, complétés au rétablissement.'} Lignes semblables réunies.
+										? t(
+												'Lus au rétablissement : l’hôte était muet à la chute. Lignes semblables réunies.'
+											)
+										: t(
+												'Figés à la chute, complétés au rétablissement. Lignes semblables réunies.'
+											)}
 								</p>
 							{:else}
-								<p>L’hôte ne répond pas : les journaux seront lus à son retour.</p>
+								<p>{t('L’hôte ne répond pas : les journaux seront lus à son retour.')}</p>
 							{/if}
 						</section>
 					{/if}
 				</div>
 				<div class="foot">
-					<section aria-label="Ce qui a changé">
-						<h3>Ce qui a changé · 7 jours</h3>
+					<section aria-label={t('Ce qui a changé')}>
+						<h3>{t('Ce qui a changé · 7 jours')}</h3>
 						<ul class="rows">
 							{#each [...box.changes].reverse().slice(0, 8) as change, i (i)}
 								<li class:hot={change.kind === 'image' && change.name === box.containers[0]?.name}>
 									<span>{day(change.t)}</span><b
 										>{change.kind === 'image'
-											? `${change.name} : image ${change.from} → ${change.to}`
-											: `Config : ${change.sections.join(', ')}`}</b
+											? t('{name} : image {from} → {to}', {
+													name: change.name,
+													from: change.from,
+													to: change.to
+												})
+											: t('Config : {sections}', { sections: change.sections.join(', ') })}</b
 									>
 								</li>
 							{:else}
-								<li><span>aucun</span><b>rien de relevé</b></li>
+								<li><span>{t('aucun')}</span><b>{t('rien de relevé')}</b></li>
 							{/each}
 						</ul>
 					</section>
-					<section aria-label="La même panne">
-						<h3>La même panne</h3>
+					<section aria-label={t('La même panne')}>
+						<h3>{t('La même panne')}</h3>
 						<ul class="rows">
 							{#each box.returns.slice(0, SHOWN_RETURNS) as one (one.t)}
 								<li>
@@ -603,26 +688,36 @@
 										{spanWords(one.durationMs)}
 										{#if one.id && one.id !== box.id}
 											<button type="button" class="link" onclick={() => (current = one.id)}
-												>ouvrir</button
+												>{t('ouvrir')}</button
 											>
-										{:else if one.id === box.id}<em>celle-ci</em>{/if}
+										{:else if one.id === box.id}<em>{t('celle-ci')}</em>{/if}
 									</b>
 								</li>
 							{/each}
 							{#if box.returns.length > SHOWN_RETURNS}
-								<li><span>+ {box.returns.length - SHOWN_RETURNS} autres</span><b></b></li>
+								<li>
+									<span>{t('+ {n} autres', { n: box.returns.length - SHOWN_RETURNS })}</span><b></b>
+								</li>
 							{/if}
 						</ul>
 						{#if habit}
 							<p class="advice">
-								{habit.hits} fois sur {habit.total} vers {Math.floor(habit.minute / 60)} h {String(
-									habit.minute % 60
-								).padStart(2, '0')} : une tâche planifiée est probable.
+								{t(
+									'{hits} fois sur {total} vers {hour} h {minute} : une tâche planifiée est probable.',
+									{
+										hits: habit.hits,
+										total: habit.total,
+										hour: Math.floor(habit.minute / 60),
+										minute: String(habit.minute % 60).padStart(2, '0')
+									}
+								)}
 							</p>
 						{/if}
 						{#if updates}
 							<p class="advice">
-								Les {updates} captures suivent de moins d’un jour un changement de son image.
+								{t('Les {n} captures suivent de moins d’un jour un changement de son image.', {
+									n: updates
+								})}
 							</p>
 						{/if}
 					</section>

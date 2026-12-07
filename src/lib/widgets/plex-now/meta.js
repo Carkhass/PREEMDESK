@@ -1,10 +1,16 @@
+import { t } from '#lib/i18n/t.js';
+
 /** @type {import('../registry.js').WidgetMeta} */
 export const meta = {
 	type: 'plex-now',
-	title: 'Lecture',
+	get title() {
+		return t('Lecture');
+	},
 	category: 'media',
 	family: 'live',
-	description: 'ce qui se regarde, derniers flux, à venir',
+	get description() {
+		return t('lecture en cours, ajouts récents et sorties à venir');
+	},
 	size: { min: { w: 1, h: 1 }, default: { w: 2, h: 1 } },
 	fill: false,
 	options: {}

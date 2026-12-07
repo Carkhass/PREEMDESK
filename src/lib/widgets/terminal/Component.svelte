@@ -2,6 +2,7 @@
 	import { placeMenu as placeNear } from '#lib/ui/place-menu.js';
 	import { onMount, tick } from 'svelte';
 	import { glitchCard } from '#lib/fx/glitch.js';
+	import { locale, t } from '#lib/i18n/t.js';
 	import { chooseAppearance } from '#lib/theme/apply.js';
 	import CardMenu from '#lib/ui/CardMenu.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
@@ -19,11 +20,11 @@
 	 */
 	let { data, status, options = {}, source, linkUp = true, kiosk = false } = $props();
 
-	const linkState = $derived(source === 'mock' ? 'DÉMO' : linkUp ? 'LIVE' : 'COUPÉ');
+	const linkState = $derived(source === 'mock' ? t('DÉMO') : linkUp ? 'LIVE' : t('COUPÉ'));
 
 	const SHOWN_LINES = 60;
 	/** L'heure d'une ligne, dans le fuseau de ce navigateur. @param {number} at */
-	const clock = (at) => new Date(at).toLocaleTimeString('fr-FR');
+	const clock = (at) => new Date(at).toLocaleTimeString(locale());
 	const hidden = $derived((options.hide ?? '').split(',').filter(Boolean));
 	const lines = $derived(
 		data
@@ -128,7 +129,7 @@
 		const answer = await response?.json().catch(() => null);
 		busy = false;
 		if (!response?.ok || !answer?.ok) {
-			unlockMessage = answer?.message ?? 'Serveur injoignable.';
+			unlockMessage = answer?.message ?? t('Serveur injoignable.');
 			return;
 		}
 		password = '';
@@ -164,7 +165,7 @@
 <div bind:this={card} class="contents">
 	<Panel
 		tag={shellView ? 'SHELL' : `TERMINAL // ${linkState}`}
-		tagColor={!shellView && linkState === 'COUPÉ' ? 'var(--color-red)' : undefined}
+		tagColor={!shellView && !linkUp && source !== 'mock' ? 'var(--color-red)' : undefined}
 		source={shellView ? 'PREEMDESK' : undefined}
 		{status}
 		hasData={!!data}
@@ -173,8 +174,11 @@
 			{#if !shellView}
 				<CardMenu
 					id="{uid}-sources"
-					label="SOURCES"
-					title="Sources affichées : {SOURCES.length - hidden.length} sur {SOURCES.length}"
+					label={t('SOURCES')}
+					title={t('Sources affichées : {shown} sur {total}', {
+						shown: SOURCES.length - hidden.length,
+						total: SOURCES.length
+					})}
 				>
 					{#each SOURCES as source (source.id)}
 						<label class="source font-mono">
@@ -194,7 +198,7 @@
 						id="{uid}-lock"
 						type="button"
 						class="cw-card-action"
-						title="Reverrouiller : le shell se ferme, le terminal redevient un journal"
+						title={t('Verrouiller le shell et revenir au journal')}
 						onclick={lock}>LOCK</button
 					>
 				{:else if !access.available}
@@ -202,34 +206,38 @@
 						type="button"
 						class="cw-card-action lock"
 						popovertarget="{uid}-unlock"
-						aria-label="LOCKED : pourquoi le terminal ne s'ouvre pas"
-						title="Terminal fermé : pourquoi">LOCKED ▾</button
+						aria-label={t('LOCKED : pourquoi le terminal ne s’ouvre pas')}
+						title={t('Terminal indisponible : voir la raison')}>LOCKED ▾</button
 					>
 					<div
 						id="{uid}-unlock"
 						popover
 						class="menu font-mono"
 						role="note"
-						aria-label="Pourquoi le terminal ne s'ouvre pas"
+						aria-label={t('Pourquoi le terminal ne s’ouvre pas')}
 						ontoggle={placeMenu}
 					>
-						<span class="cw-label">Shell indisponible</span>
+						<span class="cw-label">{t('Shell indisponible')}</span>
 						{#if access.closedBy === 'outside'}
 							<p class="why">
-								Le shell ne s'ouvre que depuis le réseau local, et cette visite vient de
-								l'extérieur.
+								{t(
+									'Le shell ne s’ouvre que depuis le réseau local, et cette visite vient de l’extérieur.'
+								)}
 							</p>
 						{:else if access.closedBy === 'readonly'}
 							<p class="why">
-								<code>PREEMDESK_READONLY</code> est posé : Preemdesk n'écrit rien et n'ouvre aucun shell.
+								<code>PREEMDESK_READONLY</code>
+								{t('est actif : l’écriture et le shell sont désactivés.')}
 							</p>
 						{:else}
 							<p class="why">
-								Le shell s'ouvre avec le mot de passe admin, et il n'y en a pas encore.
+								{t('Le shell s’ouvre avec le mot de passe admin, et il n’y en a pas encore.')}
 							</p>
 							<p class="why">
-								Crée-le dans les <a href="/settings">réglages</a> (premier lancement, avec le code du
-								journal du conteneur), puis recharge la page.
+								{t('Crée-le dans les')} <a href="/settings">{t('réglages')}</a>
+								{t(
+									'(premier lancement, avec le code du journal du conteneur), puis recharge la page.'
+								)}
 							</p>
 						{/if}
 					</div>
@@ -238,20 +246,20 @@
 						type="button"
 						class="cw-card-action lock"
 						popovertarget="{uid}-unlock"
-						aria-label="LOCKED : déverrouiller le terminal"
-						title="Terminal verrouillé : UNLOCK ouvre le shell de Preemdesk, d’où joindre tes machines"
+						aria-label={t('LOCKED : déverrouiller le terminal')}
+						title={t('Terminal verrouillé : déverrouille-le pour ouvrir le shell de Preemdesk.')}
 						>LOCKED ▾</button
 					>
 					<form
 						id="{uid}-unlock"
 						popover
 						class="menu font-mono"
-						aria-label="Déverrouiller le terminal"
+						aria-label={t('Déverrouiller le terminal')}
 						onsubmit={unlock}
 						ontoggle={placeMenu}
 					>
 						<label class="field">
-							<span class="cw-label">Mot de passe admin</span>
+							<span class="cw-label">{t('Mot de passe admin')}</span>
 							<input
 								type="password"
 								autocomplete="current-password"
@@ -265,7 +273,9 @@
 								>UNLOCK</button
 							>
 						</div>
-						<p class="hint">Se reverrouille après {access.idleMinutes} min sans rien taper.</p>
+						<p class="hint">
+							{t('Se reverrouille après {n} min d’inactivité.', { n: access.idleMinutes })}
+						</p>
 					</form>
 				{/if}
 			{/if}
@@ -288,7 +298,7 @@
 			class:hidden={shellView}
 			role="log"
 			aria-live="off"
-			aria-label="Journal des événements"
+			aria-label={t('Journal des événements')}
 		>
 			{#each lines as line, i (`${line.at}-${i}`)}
 				<div class="line" data-search>

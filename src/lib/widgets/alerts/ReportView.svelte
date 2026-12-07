@@ -1,6 +1,7 @@
 <script>
 	import { REPORT_KINDS, latencyLine, periodWords, speedLine } from '#lib/history/report.js';
 	import { formatRate } from '#lib/history/uptime.js';
+	import { locale, t } from '#lib/i18n/t.js';
 	import { lasted } from './history-format.js';
 
 	/**
@@ -13,14 +14,31 @@
 	/** Périodes passées proposées par rythme. */
 	const KEPT = 12;
 	/** @type {Record<string, string>} */
-	const STOCK_WORDS = { backups: 'SAUVEGARDES', storage: 'STOCKAGE' };
+	const STOCK_WORDS = {
+		get backups() {
+			return t('SAUVEGARDES');
+		},
+		get storage() {
+			return t('STOCKAGE');
+		}
+	};
 	/** @type {Record<string, [string, string]>} L'onglet, et le bouton de la période en cours. */
 	const KIND_WORDS = {
-		weekly: ['SEMAINE', 'CETTE SEMAINE'],
-		monthly: ['MOIS', 'CE MOIS-CI'],
-		quarterly: ['TRIMESTRE', 'CE TRIMESTRE'],
-		semiannual: ['SEMESTRE', 'CE SEMESTRE'],
-		yearly: ['ANNÉE', 'CETTE ANNÉE']
+		get weekly() {
+			return /** @type {[string, string]} */ ([t('SEMAINE'), t('CETTE SEMAINE')]);
+		},
+		get monthly() {
+			return /** @type {[string, string]} */ ([t('MOIS'), t('CE MOIS-CI')]);
+		},
+		get quarterly() {
+			return /** @type {[string, string]} */ ([t('TRIMESTRE'), t('CE TRIMESTRE')]);
+		},
+		get semiannual() {
+			return /** @type {[string, string]} */ ([t('SEMESTRE'), t('CE SEMESTRE')]);
+		},
+		get yearly() {
+			return /** @type {[string, string]} */ ([t('ANNÉE'), t('CETTE ANNÉE')]);
+		}
 	};
 
 	/** @type {string[]} */
@@ -57,7 +75,7 @@
 				kind = kinds[0] ?? 'monthly';
 			})
 			.catch((error) => {
-				if (!controller.signal.aborted) problem = `bilans illisibles (${error})`;
+				if (!controller.signal.aborted) problem = t('bilans illisibles ({error})', { error });
 			});
 		return () => controller.abort();
 	});
@@ -71,26 +89,24 @@
 		read(url, controller.signal)
 			.then((value) => (report = value))
 			.catch((error) => {
-				if (!controller.signal.aborted) problem = `bilan illisible (${error})`;
+				if (!controller.signal.aborted) problem = t('bilan illisible ({error})', { error });
 			});
 		return () => controller.abort();
 	});
 
 	/** @param {number} t */
 	const when = (t) =>
-		new Date(t).toLocaleString('fr-FR', {
+		new Date(t).toLocaleString(locale(), {
 			day: 'numeric',
 			month: 'short',
 			hour: '2-digit',
 			minute: '2-digit'
 		});
-	/** @param {number} n @param {string} one @param {string} many */
-	const count = (n, one, many) => `${n} ${n > 1 ? many : one}`;
 </script>
 
 <div class="periods">
 	{#if kinds.length > 1}
-		<div class="choices" role="group" aria-label="Rythme du bilan">
+		<div class="choices" role="group" aria-label={t('Rythme du bilan')}>
 			{#each kinds as one (one)}
 				<button
 					type="button"
@@ -105,7 +121,7 @@
 		</div>
 	{/if}
 	{#if kind}
-		<div class="choices" role="group" aria-label="Période du bilan">
+		<div class="choices" role="group" aria-label={t('Période du bilan')}>
 			<button
 				type="button"
 				class="cw-card-action"
@@ -127,36 +143,41 @@
 {#if problem}
 	<p class="m-0 p-4 font-mono text-data cw-alert-text">{problem}</p>
 {:else if !report}
-	<p class="m-0 p-4 font-mono text-data text-label">Lecture du bilan…</p>
+	<p class="m-0 p-4 font-mono text-data text-label">{t('Lecture du bilan…')}</p>
 {:else}
 	{@const { availability, faults, network, stock } = report}
 	<div class="report">
 		{#if report.comment}
-			<section class="comment" aria-label="Le commentaire de l’assistant">
-				<h3 class="m-0 font-mono text-micro text-label">L’ASSISTANT</h3>
+			<section class="comment" aria-label={t('Le commentaire de l’assistant')}>
+				<h3 class="m-0 font-mono text-micro text-label">{t('L’ASSISTANT')}</h3>
 				<p class="m-0 whitespace-pre-line">{report.comment}</p>
 			</section>
 		{:else}
 			<p class="wide m-0 font-mono text-micro text-label">
 				{#if !chosen}
-					{report.label.toUpperCase()}, JUSQU’À MAINTENANT. Une fois finie, son bilan part aux
-					notifications à 9 h, commenté par l’assistant s’il a un modèle.
+					{t(
+						'{label}, JUSQU’À MAINTENANT. Une fois finie, son bilan part aux notifications à 9 h, commenté par l’assistant s’il a un modèle.',
+						{ label: report.label.toUpperCase() }
+					)}
 				{:else if report.problem}
-					Pas de commentaire de l’assistant : {report.problem}
+					{t('Pas de commentaire de l’assistant : {problem}', { problem: report.problem })}
 				{:else}
-					Sans commentaire : l’assistant n’avait pas de modèle prêt.
+					{t('Sans commentaire : l’assistant n’avait pas de modèle prêt.')}
 				{/if}
 			</p>
 		{/if}
 
-		<section class="facts" aria-label="Disponibilité et pannes">
-			<h3 class="m-0 font-mono text-micro text-label">DISPO ET PANNES</h3>
+		<section class="facts" aria-label={t('Disponibilité et pannes')}>
+			<h3 class="m-0 font-mono text-micro text-label">{t('DISPO ET PANNES')}</h3>
 			<p class="m-0 font-mono">
 				<b class="rate">{formatRate(availability.overall)}</b>
 				<span class="text-micro text-label"
 					>{availability.watched
-						? `sur ${count(availability.watched, 'service ou invité', 'services et invités')}`
-						: 'rien de relevé'}</span
+						? t(
+								{ one: 'sur {n} service ou invité', other: 'sur {n} services et invités' },
+								{ n: availability.watched }
+							)
+						: t('rien de relevé')}</span
 				>
 			</p>
 			{#if availability.worst.length}
@@ -175,8 +196,15 @@
 			{/if}
 			<p class="m-0 font-mono text-data">
 				{faults.count
-					? `${count(faults.count, 'alerte', 'alertes')}${faults.critical ? `, dont ${count(faults.critical, 'critique', 'critiques')}` : ''}`
-					: 'Aucune panne.'}
+					? `${t({ one: '{n} alerte', other: '{n} alertes' }, { n: faults.count })}${
+							faults.critical
+								? t(
+										{ one: ', dont {n} critique', other: ', dont {n} critiques' },
+										{ n: faults.critical }
+									)
+								: ''
+						}`
+					: t('Aucune panne.')}
 			</p>
 			{#if faults.list.length}
 				<ul class="lines">
@@ -188,28 +216,30 @@
 								class:cw-warn-text={fault.severity !== 'critical'}>{fault.title}</span
 							>
 							<span class="font-mono text-micro text-label"
-								>{fault.count > 1 ? `${fault.count} fois · ` : ''}{lasted(fault.ms)}{fault.ongoing
-									? ' · en cours'
-									: ''}</span
+								>{fault.count > 1 ? t('{n} fois · ', { n: fault.count }) : ''}{lasted(
+									fault.ms
+								)}{fault.ongoing ? t(' · en cours') : ''}</span
 							>
 						</li>
 					{/each}
 				</ul>
 				{#if faults.list.length > SHOWN}
-					<p class="m-0 font-mono text-micro text-label">+{faults.list.length - SHOWN} autres</p>
+					<p class="m-0 font-mono text-micro text-label">
+						{t('+{n} autres', { n: faults.list.length - SHOWN })}
+					</p>
 				{/if}
 			{/if}
 			{#if faults.signatures.length}
 				<p class="m-0 font-mono text-micro text-label">
-					CAUSES RECONNUES · {faults.signatures
+					{t('CAUSES RECONNUES')} · {faults.signatures
 						.map((one) => `${one.name}${one.count > 1 ? ` × ${one.count}` : ''}`)
 						.join(' · ')}
 				</p>
 			{/if}
 		</section>
 
-		<section class="facts" aria-label="Réseau et courant">
-			<h3 class="m-0 font-mono text-micro text-label">RÉSEAU ET COURANT</h3>
+		<section class="facts" aria-label={t('Réseau et courant')}>
+			<h3 class="m-0 font-mono text-micro text-label">{t('RÉSEAU ET COURANT')}</h3>
 			{#if network.list.length}
 				<ul class="lines">
 					{#each network.list.slice(0, SHOWN) as fault (fault.id)}
@@ -220,32 +250,35 @@
 								class:cw-warn-text={fault.severity !== 'critical'}>{fault.title}</span
 							>
 							<span class="font-mono text-micro text-label"
-								>{fault.count > 1 ? `${fault.count} fois · ` : ''}{lasted(fault.ms)}{fault.ongoing
-									? ' · en cours'
-									: ''}</span
+								>{fault.count > 1 ? t('{n} fois · ', { n: fault.count }) : ''}{lasted(
+									fault.ms
+								)}{fault.ongoing ? t(' · en cours') : ''}</span
 							>
 						</li>
 					{/each}
 				</ul>
 			{:else}
-				<p class="m-0 font-mono text-data text-green">Ni coupure, ni passage sur batterie.</p>
+				<p class="m-0 font-mono text-data text-green">
+					{t('Ni coupure, ni passage sur batterie.')}
+				</p>
 			{/if}
 			{#each network.latency as one (one.name)}
 				<p class="m-0 font-mono text-data">
-					<span class="text-micro text-label">LATENCE {one.name}</span><br />{latencyLine(one)}
+					<span class="text-micro text-label">{t('LATENCE {name}', { name: one.name })}</span><br
+					/>{latencyLine(one)}
 				</p>
 			{/each}
 			{#if network.speed}
 				<p class="m-0 font-mono text-data">
-					<span class="text-micro text-label">DÉBIT MOYEN DES TESTS</span><br />{speedLine(
+					<span class="text-micro text-label">{t('DÉBIT MOYEN DES TESTS')}</span><br />{speedLine(
 						network.speed
 					)}
 				</p>
 			{/if}
 		</section>
 
-		<section class="facts" aria-label="Sauvegardes et stockage">
-			<h3 class="m-0 font-mono text-micro text-label">SAUVEGARDES ET STOCKAGE</h3>
+		<section class="facts" aria-label={t('Sauvegardes et stockage')}>
+			<h3 class="m-0 font-mono text-micro text-label">{t('SAUVEGARDES ET STOCKAGE')}</h3>
 			{#each stock as one, i (i)}
 				<p class="m-0">
 					<span class="font-mono text-micro text-label"
@@ -260,10 +293,12 @@
 				</p>
 			{:else}
 				<p class="m-0 font-mono text-data text-label">
-					Aucune source de sauvegarde ni de stockage.
+					{t('Aucune source de sauvegarde ni de stockage.')}
 				</p>
 			{/each}
-			<p class="m-0 font-mono text-micro text-label">État relevé le {when(report.at)}.</p>
+			<p class="m-0 font-mono text-micro text-label">
+				{t('État relevé le {date}.', { date: when(report.at) })}
+			</p>
 		</section>
 	</div>
 {/if}

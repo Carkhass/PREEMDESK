@@ -160,7 +160,9 @@
 			currentPassword = nextPassword = nextConfirm = '';
 			passwordMessage = {
 				ok: true,
-				text: t('Mot de passe modifié. Les autres sessions ont été fermées et le terminal verrouillé.')
+				text: t(
+					'Mot de passe modifié. Les autres sessions ont été fermées et le terminal verrouillé.'
+				)
 			};
 		} else passwordMessage = { ok: false, text: result?.message ?? t('Changement impossible.') };
 	}
@@ -196,7 +198,9 @@
 			text:
 				method === 'POST'
 					? replaced
-						? t('Jeton créé : copie-le maintenant, il ne sera plus affiché. L’ancien jeton est révoqué.')
+						? t(
+								'Jeton créé : copie-le maintenant, il ne sera plus affiché. L’ancien jeton est révoqué.'
+							)
 						: t('Jeton créé : copie-le maintenant, il ne sera plus affiché.')
 					: t('Jeton révoqué : le serveur MCP est désactivé.')
 		};
@@ -284,7 +288,9 @@
 					</p>
 				{:else if data.visit.reason === 'outside-lan'}
 					<p class="text">
-						{t('Si cette adresse est l’un de tes appareils (Tailscale, VPN, second réseau), ajoute sa plage à')}
+						{t(
+							'Si cette adresse est l’un de tes appareils (Tailscale, VPN, second réseau), ajoute sa plage à'
+						)}
 						<code>zones.lan</code>
 						{t('dans le YAML, puis recharge la page :')}
 					</p>
@@ -422,7 +428,9 @@
 						{#if data.state === 'open' && data.adminFixed}
 							<p class="text">
 								{t('Il est défini par la variable d’environnement')}
-								<code>PREEMDESK_PASSWORD</code> : {t('modifie cette variable puis redéploie le conteneur.')}
+								<code>PREEMDESK_PASSWORD</code> : {t(
+									'modifie cette variable puis redéploie le conteneur.'
+								)}
 							</p>
 						{:else}
 							<form class="login" onsubmit={changePassword}>
@@ -620,7 +628,9 @@
 												class="cmd cw-chain-item"
 												disabled={testing !== null}
 												onclick={() => testNotify(destination.index)}
-												>{testing === destination.index ? t('ENVOI…') : t('ENVOYER UN ESSAI')}</button
+												>{testing === destination.index
+													? t('ENVOI…')
+													: t('ENVOYER UN ESSAI')}</button
 											>
 											{#if destination.known}
 												<button
@@ -669,7 +679,9 @@
 				</div>
 			{:else if tab === 'services'}
 				<p class="intro">
-					{t('Les services de la carte Services. Chacun est surveillé à son adresse, sauf indication contraire.')}
+					{t(
+						'Les services de la carte Services. Chacun est surveillé à son adresse, sauf indication contraire.'
+					)}
 				</p>
 				<div class="cw-chain">
 					<button

@@ -54,7 +54,8 @@
 		const result = await send('/api/settings/test', { ...target(), values: values() });
 		busy = false;
 		if (result.errors?.length) showErrors(result.errors);
-		else say(result.message ?? (result.ok ? t('Connecté.') : t('Échec.')), result.ok ? 'ok' : 'bad');
+		else
+			say(result.message ?? (result.ok ? t('Connecté.') : t('Échec.')), result.ok ? 'ok' : 'bad');
 	}
 
 	/** @param {SubmitEvent} event */

@@ -186,15 +186,25 @@
 			</div>
 		{/each}
 		<p class="note">
-			{t('Le premier desk reste fixe en tête. Rien n’est enregistré avant de cliquer sur ENREGISTRER.')}
+			{t(
+				'Le premier desk reste fixe en tête. Rien n’est enregistré avant de cliquer sur ENREGISTRER.'
+			)}
 		</p>
 		<div class="cw-chain">
-			<button type="button" class="cmd cw-chain-item" onclick={onadddesk}>{t('+ AJOUTER UN DESK')}</button>
+			<button type="button" class="cmd cw-chain-item" onclick={onadddesk}
+				>{t('+ AJOUTER UN DESK')}</button
+			>
 		</div>
 	</div>
 </div>
 
-<div id="edit-library" popover class="library font-mono" role="dialog" aria-label={t('Bibliothèque')}>
+<div
+	id="edit-library"
+	popover
+	class="library font-mono"
+	role="dialog"
+	aria-label={t('Bibliothèque')}
+>
 	<div class="group">
 		<div class="cw-chain" role="group" aria-label={t('Rubriques')}>
 			{#each TABS as item (item.id)}

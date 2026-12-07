@@ -938,7 +938,11 @@
 					>{pinned.includes(slot.key) ? `◆ ${t('GARDÉE')}` : `◇ ${t('GARDER')}`}</button
 				>
 			{/if}
-			<button type="button" onclick={() => close(slot.key)} aria-label={t('Fermer {title}', { title })}>✕</button>
+			<button
+				type="button"
+				onclick={() => close(slot.key)}
+				aria-label={t('Fermer {title}', { title })}>✕</button
+			>
 		</div>
 		<div class="scene-card" data-scene={slot.key}>{@render card(slot)}</div>
 	</div>
@@ -1208,7 +1212,9 @@
 				</div>
 			</section>
 		{/if}
-		{#if !probes.length}<p class="quiet font-mono">{t('Aucune sonde sur les autres desks.')}</p>{/if}
+		{#if !probes.length}<p class="quiet font-mono">
+				{t('Aucune sonde sur les autres desks.')}
+			</p>{/if}
 	</aside>
 
 	<div class="scene" aria-label={t('Scène')}>
@@ -1305,8 +1311,7 @@
 											</li>
 										{/each}
 									</ul>
-									{#if bio.more}<small class="bio-more"
-											>{t('+{n} au calme', { n: bio.more })}</small
+									{#if bio.more}<small class="bio-more">{t('+{n} au calme', { n: bio.more })}</small
 										>{/if}
 								</div>
 							{/if}
@@ -1331,7 +1336,10 @@
 															? t('depuis {elapsed}', { elapsed: elapsedLabel(now - since) })
 															: '',
 														touched.length
-															? t({ one: '{n} touché', other: '{n} touchés' }, { n: touched.length })
+															? t(
+																	{ one: '{n} touché', other: '{n} touchés' },
+																	{ n: touched.length }
+																)
 															: ''
 													]
 														.filter(Boolean)

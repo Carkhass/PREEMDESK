@@ -1,5 +1,17 @@
+import { locale, t } from '#lib/i18n/t.js';
+
 /** Le mot de chaque événement du journal des alertes. @type {Record<string, string>} */
-export const EVENT_WORDS = { open: 'NÉE', worse: 'AGGRAVÉE', resolved: 'RÉTABLIE' };
+export const EVENT_WORDS = {
+	get open() {
+		return t('NÉE');
+	},
+	get worse() {
+		return t('AGGRAVÉE');
+	},
+	get resolved() {
+		return t('RÉTABLIE');
+	}
+};
 
 /**
  * « 14:30 », ou « 12/11 14:30 » un autre jour, à l'heure du navigateur.
@@ -9,7 +21,7 @@ export const EVENT_WORDS = { open: 'NÉE', worse: 'AGGRAVÉE', resolved: 'RÉTAB
 export function eventTime(at, now = new Date()) {
 	const date = new Date(at);
 	const today = date.toDateString() === now.toDateString();
-	return date.toLocaleString(undefined, {
+	return date.toLocaleString(locale(), {
 		...(today ? {} : { day: '2-digit', month: '2-digit' }),
 		hour: '2-digit',
 		minute: '2-digit'
@@ -26,7 +38,7 @@ export function lasted(ms) {
 	if (minutes < 48 * 60) {
 		return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`;
 	}
-	return `${Math.round(minutes / 1440)} j`;
+	return t('{days} j', { days: Math.round(minutes / 1440) });
 }
 
 const HOUR = 3_600_000;
@@ -49,7 +61,9 @@ export function stepWords(ms) {
 		const rest = minutes % 60;
 		return `${Math.floor(minutes / 60)} h${rest ? ` ${String(rest).padStart(2, '0')}` : ''}`;
 	}
-	return `${(Math.round((ms / (24 * HOUR)) * 10) / 10).toLocaleString('fr-FR')} j`;
+	return t('{days} j', {
+		days: (Math.round((ms / (24 * HOUR)) * 10) / 10).toLocaleString(locale())
+	});
 }
 
 /**
@@ -90,7 +104,7 @@ export function timeTicks(hours, now) {
 		ticks.push({
 			at: date.getTime(),
 			left: (date.getTime() - start) / (hours * HOUR),
-			label: date.toLocaleString(undefined, format)
+			label: date.toLocaleString(locale(), format)
 		});
 	}
 	return ticks;
@@ -102,9 +116,9 @@ export function timeTicks(hours, now) {
  */
 export function spanWords({ from, to }, hours) {
 	const day = (/** @type {number} */ t) =>
-		new Date(t).toLocaleString(undefined, { day: '2-digit', month: '2-digit' });
+		new Date(t).toLocaleString(locale(), { day: '2-digit', month: '2-digit' });
 	const time = (/** @type {number} */ t) =>
-		new Date(t).toLocaleString(undefined, { hour: '2-digit', minute: '2-digit' });
+		new Date(t).toLocaleString(locale(), { hour: '2-digit', minute: '2-digit' });
 	if (hours > 720) return `${day(from)} – ${day(to)}`;
 	const sameDay = new Date(from).toDateString() === new Date(to).toDateString();
 	return `${hours > 24 ? `${day(from)} ` : ''}${time(from)} – ${sameDay ? '' : `${day(to)} `}${time(to)}`;
@@ -119,9 +133,19 @@ export const barState = (bar) =>
 
 /** @type {Record<string, string>} */
 export const STATE_WORDS = {
-	up: 'en marche',
-	warn: 'dégradé',
-	down: 'en panne',
-	maint: 'maintenance',
-	none: 'non relevé'
+	get up() {
+		return t('en marche');
+	},
+	get warn() {
+		return t('dégradé');
+	},
+	get down() {
+		return t('en panne');
+	},
+	get maint() {
+		return t('maintenance');
+	},
+	get none() {
+		return t('non relevé');
+	}
 };

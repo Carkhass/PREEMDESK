@@ -56,9 +56,7 @@ export const PRESETS = [
 			return t('KIOSQUE');
 		},
 		get text() {
-			return t(
-				'Pensé pour un écran mural : aucun effet brusque, pas de salutation, bandeau lent.'
-			);
+			return t('Pensé pour un écran mural : aucun effet brusque, pas de salutation, bandeau lent.');
 		},
 		values: {
 			glitches: false,

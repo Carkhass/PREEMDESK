@@ -100,9 +100,7 @@
 		if (!response) return t('Serveur injoignable : rien n’a été écrit.');
 		// La taille a déjà été vérifiée ici : c'est la limite du serveur Node qui a parlé.
 		if (response.status === 413) {
-			return t(
-				'fichier trop volumineux pour le serveur (lance-le avec BODY_SIZE_LIMIT=17M).'
-			);
+			return t('fichier trop volumineux pour le serveur (lance-le avec BODY_SIZE_LIMIT=17M).');
 		}
 		const body = await response.json().catch(() => null);
 		return body?.message ?? t('Refusé ({status}).', { status: response.status });

@@ -164,7 +164,9 @@
 				onclick={shutdown}>{t('OUVRIR')} ↗</a
 			>
 			<!-- svelte-ignore a11y_autofocus -->
-			<button type="button" class="cw-card-action" autofocus onclick={shutdown}>{t('FERMER')}</button>
+			<button type="button" class="cw-card-action" autofocus onclick={shutdown}
+				>{t('FERMER')}</button
+			>
 		</div>
 	</div>
 	{#if animated && !booted}

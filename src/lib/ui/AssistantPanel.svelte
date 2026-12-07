@@ -305,8 +305,8 @@
 			{/each}
 			{#if busy}
 				<p class="msg ai typing" role="status">
-					<span class="sr-only">{t('L’assistant analyse les données…')}</span><span aria-hidden="true"
-						><i></i><i></i><i></i></span
+					<span class="sr-only">{t('L’assistant analyse les données…')}</span><span
+						aria-hidden="true"><i></i><i></i><i></i></span
 					>
 				</p>
 			{/if}

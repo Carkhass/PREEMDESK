@@ -106,7 +106,9 @@
 							disabled={!rhythm.set || busy}
 							onchange={(e) => pace(e.currentTarget.value)}
 						>
-							<option value="">{t('par défaut · {every}', { every: rhythmLabel(rhythm.fallback) })}</option>
+							<option value=""
+								>{t('par défaut · {every}', { every: rhythmLabel(rhythm.fallback) })}</option
+							>
 							{#each rhythm.steps as step (step)}
 								<option value={step}>{rhythmLabel(step)}</option>
 							{/each}

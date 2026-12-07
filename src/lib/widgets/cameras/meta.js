@@ -1,10 +1,16 @@
+import { t } from '#lib/i18n/t.js';
+
 /** @type {import('../registry.js').WidgetMeta} */
 export const meta = {
 	type: 'cameras',
-	title: 'Caméras',
+	get title() {
+		return t('Caméras');
+	},
 	category: 'home',
 	family: 'probe',
-	description: 'images des caméras et dernières détections',
+	get description() {
+		return t('images des caméras et dernières détections');
+	},
 	size: { min: { w: 1, h: 1 }, default: { w: 2, h: 1 } },
 	fill: false,
 	options: {}

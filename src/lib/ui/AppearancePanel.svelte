@@ -411,7 +411,9 @@
 							kind: 'range',
 							key: 'badgeSeconds',
 							label: t('Durée du logo'),
-							hint: t('Durée d’affichage du logo (« aucune » pour garder ton titre en permanence).'),
+							hint: t(
+								'Durée d’affichage du logo (« aucune » pour garder ton titre en permanence).'
+							),
 							min: 0,
 							max: 30,
 							step: 1,
@@ -673,7 +675,9 @@
 		<div class="setting stack">
 			<span class="what">
 				<span class="name" id="set-theme-l">{t('Thème')}</span>
-				<span class="hint">{t('Cinq thèmes inclus, ou « perso » pour choisir tes deux couleurs.')}</span>
+				<span class="hint"
+					>{t('Cinq thèmes inclus, ou « perso » pour choisir tes deux couleurs.')}</span
+				>
 			</span>
 			<!-- Seul endroit du panneau où la couleur parle : c'est elle qu'on choisit. -->
 			<div class="themes" role="radiogroup" aria-labelledby="set-theme-l">
@@ -964,7 +968,9 @@
 							{@render what(
 								'set-alert-test-l',
 								t('Essayer'),
-								t('Déclenche un incident fictif avec les effets actifs ; clique sur VU pour l’arrêter.'),
+								t(
+									'Déclenche un incident fictif avec les effets actifs ; clique sur VU pour l’arrêter.'
+								),
 								'alertTest'
 							)}
 							<button type="button" class="discard font-mono" onclick={testAlert}

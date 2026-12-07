@@ -1,10 +1,16 @@
+import { t } from '#lib/i18n/t.js';
+
 /** @type {import('../registry.js').WidgetMeta} */
 export const meta = {
 	type: 'topology',
-	title: 'Topologie',
+	get title() {
+		return t('Topologie');
+	},
 	category: 'infra',
 	family: 'view',
-	description: 'les machines en scène, et ce qui tombe avec elles',
+	get description() {
+		return t('vue circuit des machines et impact d’une panne');
+	},
 	size: { min: { w: 2, h: 4 }, default: { w: 3, h: 6 } },
 	fill: true,
 	options: {}

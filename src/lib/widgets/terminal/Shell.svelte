@@ -2,6 +2,7 @@
 	import { FitAddon } from '@xterm/addon-fit';
 	import { Terminal } from '@xterm/xterm';
 	import { assistantPanel, showShellOutput } from '#lib/assistant/panel.svelte.js';
+	import { t } from '#lib/i18n/t.js';
 	import '@xterm/xterm/css/xterm.css';
 	import { KEYS, SOCKET_PATH, withCtrl } from '#lib/terminal/protocol.js';
 
@@ -70,7 +71,7 @@
 			.then((response) => response.json())
 			.catch(() => null);
 		if (answer && !answer.unlocked) onlocked();
-		else note ||= 'connexion refusée par le serveur';
+		else note ||= t('connexion refusée par le serveur');
 	}
 
 	$effect(() => {
@@ -178,7 +179,7 @@
 	});
 
 	const BAR = [
-		{ id: 'esc', label: 'ÉCHAP' },
+		{ id: 'esc', label: t('ÉCHAP') },
 		{ id: 'tab', label: 'TAB' },
 		{ id: 'up', label: '↑' },
 		{ id: 'down', label: '↓' },
@@ -188,16 +189,18 @@
 </script>
 
 <div class="shell">
-	<div bind:this={screen} class="screen font-mono" aria-label="Shell de Preemdesk"></div>
+	<div bind:this={screen} class="screen font-mono" aria-label={t('Shell de Preemdesk')}></div>
 	{#if phase !== 'ready'}
 		<div class="phase font-mono" role="status">
 			{#if phase === 'connecting'}
-				<span>ouverture du shell…</span>
+				<span>{t('ouverture du shell…')}</span>
 			{:else}
 				<span class:bad={phase === 'error'}
-					>{phase === 'closed' ? 'session fermée' : note || 'shell indisponible'}</span
+					>{phase === 'closed' ? t('session fermée') : note || t('shell indisponible')}</span
 				>
-				<button type="button" class="cw-card-action" onclick={() => attempt++}>RECONNECTER</button>
+				<button type="button" class="cw-card-action" onclick={() => attempt++}
+					>{t('RECONNECTER')}</button
+				>
 			{/if}
 		</div>
 	{/if}
@@ -208,20 +211,24 @@
 			class="cw-card-action show"
 			disabled={!selected.trim()}
 			title={selected.trim()
-				? "Envoie le texte choisi à l'assistant, masqué comme une question"
-				: "Choisis d'abord du texte dans le shell"}
-			onclick={() => showShellOutput(selected)}>MONTRER À L'IA</button
+				? t('Envoie le texte sélectionné à l’assistant (secrets masqués)')
+				: t('Sélectionne d’abord du texte dans le shell')}
+			onclick={() => showShellOutput(selected)}>{t('MONTRER À L’IA')}</button
 		>
 	{/if}
 	{#if machines.length}
 		<!-- Un clic colle la commande sans la lancer : on corrige le compte si besoin, puis Entrée. -->
-		<div class="machines" role="group" aria-label="Machines connues">
+		<div class="machines" role="group" aria-label={t('Machines connues')}>
 			{#each machines as machine (machine.command)}
 				<button
 					type="button"
 					class="cw-card-action"
 					disabled={phase !== 'ready'}
-					aria-label="Coller {machine.command} ({machine.role} {machine.name}), sans le lancer"
+					aria-label={t('Coller {command} ({role} {name}), sans le lancer', {
+						command: machine.command,
+						role: machine.role,
+						name: machine.name
+					})}
 					title="{machine.command} · {machine.role}"
 					onclick={() => sendKeys(machine.command)}>{machine.name}</button
 				>
@@ -229,7 +236,7 @@
 		</div>
 	{/if}
 	<!-- Au doigt, les touches qu'un clavier de téléphone n'a pas. -->
-	<div class="bar" role="group" aria-label="Touches du shell">
+	<div class="bar" role="group" aria-label={t('Touches du shell')}>
 		<button type="button" class="cw-card-action" aria-pressed={ctrl} onclick={() => (ctrl = !ctrl)}
 			>CTRL</button
 		>

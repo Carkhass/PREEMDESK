@@ -72,15 +72,9 @@
 			{t(
 				'Import terminé : {services}, {apis}, {bookmarks}. Une sauvegarde de la configuration précédente est disponible dans l’onglet YAML.',
 				{
-					services: t(
-						{ one: '{n} service', other: '{n} services' },
-						{ n: count?.services ?? 0 }
-					),
+					services: t({ one: '{n} service', other: '{n} services' }, { n: count?.services ?? 0 }),
 					apis: t({ one: '{n} API', other: '{n} API' }, { n: plan.sources.length }),
-					bookmarks: t(
-						{ one: '{n} favori', other: '{n} favoris' },
-						{ n: count?.bookmarks ?? 0 }
-					)
+					bookmarks: t({ one: '{n} favori', other: '{n} favoris' }, { n: count?.bookmarks ?? 0 })
 				}
 			)}
 		</p>

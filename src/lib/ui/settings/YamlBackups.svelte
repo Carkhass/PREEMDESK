@@ -42,8 +42,7 @@
 			minute: '2-digit'
 		});
 	const labelOf = (/** @type {Backup} */ backup) =>
-		backup.name ??
-		t('avant {cause}', { cause: CAUSES[backup.cause ?? ''] ?? t('une écriture') });
+		backup.name ?? t('avant {cause}', { cause: CAUSES[backup.cause ?? ''] ?? t('une écriture') });
 
 	async function refresh() {
 		const response = await fetch('/api/settings/backups').catch(() => null);

@@ -1,3 +1,5 @@
+import { t } from '#lib/i18n/t.js';
+
 /** Au-delà, la latence d'une cible passe en orange, sur la carte et dans les alertes : un appel vidéo le sent. */
 export const SLOW_MS = 100;
 /** Des pertes à partir de ce taux, en % des connexions d'une mesure : orange aussi. */
@@ -8,10 +10,14 @@ export const DROP_RATIO = 0.5;
 /** @type {import('../registry.js').WidgetMeta} */
 export const meta = {
 	type: 'speed',
-	title: 'Débit',
+	get title() {
+		return t('Débit');
+	},
 	category: 'network',
 	family: 'probe',
-	description: 'latence, pertes et test de débit',
+	get description() {
+		return t('latence, pertes et test de débit');
+	},
 	size: { min: { w: 1, h: 1 }, default: { w: 1, h: 1 } },
 	fill: false,
 	options: {}

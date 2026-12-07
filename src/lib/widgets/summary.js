@@ -11,34 +11,41 @@
  * @typedef {{ level: Level, text: string, short: string } & Extra} Summary
  */
 
-const nf = new Intl.NumberFormat('fr-FR');
+import { locale, t } from '#lib/i18n/t.js';
+
+/** @param {number} n */
+const fmt = (n) => n.toLocaleString(locale());
 /** @param {unknown} n */
 const num = (n) => (typeof n === 'number' && Number.isFinite(n) ? n : null);
 /** @param {unknown} n */
-const count = (n) => (num(n) === null ? '' : nf.format(/** @type {number} */ (n)));
+const count = (n) => (num(n) === null ? '' : fmt(/** @type {number} */ (n)));
+/** @param {number} value @param {number} digits */
+const fixed = (value, digits) =>
+	value.toLocaleString(locale(), {
+		minimumFractionDigits: digits,
+		maximumFractionDigits: digits
+	});
 /** Un débit en octets par seconde, à la manière des cartes. @param {unknown} bytes */
 function rate(bytes) {
 	const n = num(bytes);
 	if (n === null) return '';
-	if (n >= 1e6) return `${(n / 1e6).toFixed(n >= 1e8 ? 0 : 1).replace('.', ',')} Mo/s`;
-	if (n >= 1e3) return `${Math.round(n / 1e3)} ko/s`;
-	return `${Math.round(n)} o/s`;
+	if (n >= 1e6) return t('{n} Mo/s', { n: fixed(n / 1e6, n >= 1e8 ? 0 : 1) });
+	if (n >= 1e3) return t('{n} ko/s', { n: Math.round(n / 1e3) });
+	return t('{n} o/s', { n: Math.round(n) });
 }
 /** Un débit en bits par seconde (la box). @param {unknown} bits */
 function bitrate(bits) {
 	const n = num(bits);
 	if (n === null) return '';
-	if (n >= 1e9) return `${(n / 1e9).toFixed(1).replace('.', ',')} Gb/s`;
-	if (n >= 1e6) return `${Math.round(n / 1e6)} Mb/s`;
-	return `${Math.round(n / 1e3)} kb/s`;
+	if (n >= 1e9) return t('{n} Gb/s', { n: fixed(n / 1e9, 1) });
+	if (n >= 1e6) return t('{n} Mb/s', { n: Math.round(n / 1e6) });
+	return t('{n} kb/s', { n: Math.round(n / 1e3) });
 }
 /** Une part de 0 à 1, bornée ; rien si la valeur manque. @param {unknown} n @param {number} of */
 const part = (n, of = 100) =>
 	num(n) === null ? undefined : Math.min(1, Math.max(0, /** @type {number} */ (n) / of));
 /** @param {...(string | false | null | undefined)} parts */
 const join = (...parts) => parts.filter(Boolean).join(' · ');
-/** @param {number} n @param {string} one @param {string} many */
-const plural = (n, one, many) => `${nf.format(n)} ${n > 1 ? many : one}`;
 
 /**
  * Ce que chaque type sait dire de ses données. `level` relève l'état quand les données montrent un défaut
@@ -65,7 +72,9 @@ const SAYS = {
 		const guests = d.guests ?? [];
 		const running = guests.filter((/** @type {any} */ g) => g.status !== 'stopped').length;
 		return {
-			text: guests.length ? `${running} / ${guests.length} en marche` : '',
+			text: guests.length
+				? t('{up} / {total} en marche', { up: running, total: guests.length })
+				: '',
 			short: guests.length ? `${running}/${guests.length}` : ''
 		};
 	},
@@ -82,7 +91,12 @@ const SAYS = {
 		return {
 			text: join(
 				fullest && `${fullest.name} ${Math.round(fullest.pct)} %`,
-				failing.length ? plural(failing.length, 'disque en défaut', 'disques en défaut') : null
+				failing.length
+					? t(
+							{ one: '{n} disque en défaut', other: '{n} disques en défaut' },
+							{ n: failing.length }
+						)
+					: null
 			),
 			short: fullest ? `${Math.round(fullest.pct)} %` : '',
 			ratio: part(fullest?.pct),
@@ -111,9 +125,9 @@ const SAYS = {
 		const up = services.filter((/** @type {any} */ s) => s.state === 'up').length;
 		return {
 			text: join(
-				services.length ? `${up} / ${services.length} en ligne` : '',
-				down ? plural(down, 'en panne', 'en panne') : null,
-				warn ? plural(warn, 'en alerte', 'en alerte') : null
+				services.length ? t('{up} / {total} en ligne', { up, total: services.length }) : '',
+				down ? t('{n} en panne', { n: down }) : null,
+				warn ? t('{n} en avertissement', { n: warn }) : null
 			),
 			short: services.length ? `${up}/${services.length}` : '',
 			level: down ? 'down' : warn ? 'warn' : undefined
@@ -129,30 +143,39 @@ const SAYS = {
 		};
 	},
 	flow: (d) => ({
-		text: d?.nodes?.length ? plural(d.nodes.length, 'nœud', 'nœuds') : '',
+		text: d?.nodes?.length ? t({ one: '{n} nœud', other: '{n} nœuds' }, { n: d.nodes.length }) : '',
 		short: d?.nodes?.length ? `${d.nodes.length}` : ''
 	}),
 	topology: (d) => ({
-		text: d?.nodes?.length ? plural(d.nodes.length, 'machine', 'machines') : '',
+		text: d?.nodes?.length
+			? t({ one: '{n} machine', other: '{n} machines' }, { n: d.nodes.length })
+			: '',
 		short: d?.nodes?.length ? `${d.nodes.length}` : ''
 	}),
 	'plex-now': (d) => {
 		const n = (d.streams ?? []).length;
 		return {
-			text: n ? plural(n, 'lecture en cours', 'lectures en cours') : 'rien en lecture',
-			short: plural(n, 'flux', 'flux'),
+			text: n
+				? t({ one: '{n} lecture en cours', other: '{n} lectures en cours' }, { n })
+				: t('rien en lecture'),
+			short: t({ one: '{n} flux', other: '{n} flux' }, { n }),
 			idle: !n
 		};
 	},
 	cameras: (d) => {
 		const n = (d.cams ?? []).length;
-		return { text: n ? plural(n, 'caméra', 'caméras') : '', short: n ? `${n}` : '' };
+		return {
+			text: n ? t({ one: '{n} caméra', other: '{n} caméras' }, { n }) : '',
+			short: n ? `${n}` : ''
+		};
 	},
 	terminal: (d) => ({ text: d.host ?? '', short: '' }),
 	alerts: (d) => {
 		const n = (d.alerts ?? []).filter((/** @type {any} */ a) => !a.muted).length;
 		return {
-			text: n ? (d.alerts.find((/** @type {any} */ a) => !a.muted)?.title ?? '') : 'aucune alerte',
+			text: n
+				? (d.alerts.find((/** @type {any} */ a) => !a.muted)?.title ?? '')
+				: t('aucune alerte'),
 			short: `${n}`,
 			level: n ? 'warn' : undefined
 		};
@@ -160,18 +183,18 @@ const SAYS = {
 	network: (d) => {
 		// La part des requêtes DNS bloquées (« 14.4% ») : un chiffre qui parle, à la différence du total du jour.
 		const blocked = parseFloat(
-			String(d.stats?.find((/** @type {any} */ s) => /bloqu/i.test(s.label))?.value ?? '').replace(
-				',',
-				'.'
-			)
+			String(
+				d.stats?.find((/** @type {any} */ s) => /bloqu|block/i.test(s.label))?.value ?? ''
+			).replace(',', '.')
 		);
 		const pct = Number.isFinite(blocked) ? Math.round(blocked) : null;
 		return {
 			text: join(
-				d.state === 'secure' ? 'tout est en place' : d.state,
+				d.state === 'secure' ? t('protégé') : d.state,
 				d.stats?.[0] && `${d.stats[0].value} ${d.stats[0].label}`
 			),
-			short: pct !== null ? `${pct} % bloquées` : d.state === 'secure' ? 'en place' : '',
+			short:
+				pct !== null ? t('{n} % bloquées', { n: pct }) : d.state === 'secure' ? t('protégé') : '',
 			ratio: part(pct),
 			tone: 'neutral',
 			level: d.state && d.state !== 'secure' ? 'warn' : undefined
@@ -182,7 +205,7 @@ const SAYS = {
 		return {
 			text: next
 				? `${next.day} ${d.month ?? ''} · ${next.title}`.replace(/\s+·/, ' ·')
-				: 'rien à venir',
+				: t('rien à venir'),
 			short: `${(d.items ?? []).length}`
 		};
 	},
@@ -191,47 +214,54 @@ const SAYS = {
 			(/** @type {number} */ sum, /** @type {any} */ day) => sum + (day.items?.length ?? 0),
 			0
 		);
-		return { text: `${plural(n, 'sortie', 'sorties')} sur 14 jours`, short: `${n}` };
+		return {
+			text: t({ one: '{n} sortie sur 14 jours', other: '{n} sorties sur 14 jours' }, { n }),
+			short: `${n}`
+		};
 	},
 	downloads: (d) => ({
 		text: join(
-			num(d.activeCount) !== null && plural(d.activeCount, 'actif', 'actifs'),
-			d.stalledCount ? plural(d.stalledCount, 'bloqué', 'bloqués') : null,
+			num(d.activeCount) !== null &&
+				t({ one: '{n} actif', other: '{n} actifs' }, { n: d.activeCount }),
+			d.stalledCount ? t({ one: '{n} bloqué', other: '{n} bloqués' }, { n: d.stalledCount }) : null,
 			num(d.down) !== null && `↓ ${rate(d.down)}`
 		),
 		short: d.stalledCount
-			? `${d.stalledCount} bloqué${d.stalledCount > 1 ? 's' : ''}`
+			? t({ one: '{n} bloqué', other: '{n} bloqués' }, { n: d.stalledCount })
 			: rate(d.down),
 		level: d.stalledCount ? 'warn' : undefined
 	}),
 	requests: (d) => ({
 		text: join(
-			num(d.counts?.pending) !== null && `${d.counts.pending} en attente`,
-			num(d.counts?.processing) !== null && `${d.counts.processing} en cours`
+			num(d.counts?.pending) !== null && t('{n} en attente', { n: d.counts.pending }),
+			num(d.counts?.processing) !== null && t('{n} en cours', { n: d.counts.processing })
 		),
-		short: num(d.counts?.pending) !== null ? `${count(d.counts.pending)} en attente` : '',
+		short:
+			num(d.counts?.pending) !== null ? t('{n} en attente', { n: count(d.counts.pending) }) : '',
 		idle: !d.counts?.pending
 	}),
 	updates: (d) => {
 		const n = (d.updates ?? []).length;
 		return {
-			text: n ? plural(n, 'image en retard', 'images en retard') : 'tout est à jour',
-			short: n ? `${n} à faire` : 'à jour'
+			text: n
+				? t({ one: '{n} mise à jour disponible', other: '{n} mises à jour disponibles' }, { n })
+				: t('tout est à jour'),
+			short: n ? t('{n} à faire', { n }) : t('à jour')
 		};
 	},
 	containers: (d) => ({
 		text: join(
-			num(d.running) !== null && `${d.running} / ${d.total} en marche`,
-			d.failing ? plural(d.failing, 'en défaut', 'en défaut') : null
+			num(d.running) !== null && t('{up} / {total} en marche', { up: d.running, total: d.total }),
+			d.failing ? t('{n} en défaut', { n: d.failing }) : null
 		),
 		short: num(d.running) !== null ? `${d.running}/${d.total}` : '',
 		level: d.failing ? 'warn' : undefined
 	}),
 	backups: (d) => ({
 		text: join(
-			d.failed ? plural(d.failed, 'en échec', 'en échec') : null,
-			d.late ? plural(d.late, 'en retard', 'en retard') : null,
-			!d.failed && !d.late && num(d.total) !== null && `${d.total} à jour`
+			d.failed ? t('{n} en échec', { n: d.failed }) : null,
+			d.late ? t('{n} en retard', { n: d.late }) : null,
+			!d.failed && !d.late && num(d.total) !== null && t('{n} à jour', { n: d.total })
 		),
 		short:
 			num(d.total) !== null ? `${d.total - (d.failed ?? 0) - (d.late ?? 0)}/${d.total} OK` : '',
@@ -239,8 +269,9 @@ const SAYS = {
 	}),
 	indexers: (d) => ({
 		text: join(
-			num(d.enabled) !== null && `${d.enabled - (d.failing ?? 0)} / ${d.enabled} répondent`,
-			d.failing ? plural(d.failing, 'en échec', 'en échec') : null
+			num(d.enabled) !== null &&
+				t('{up} / {total} actifs', { up: d.enabled - (d.failing ?? 0), total: d.enabled }),
+			d.failing ? t('{n} en échec', { n: d.failing }) : null
 		),
 		short: num(d.enabled) !== null ? `${d.enabled - (d.failing ?? 0)}/${d.enabled}` : '',
 		// Un échec passager se lit sur la carte ; seul celui qui dure fait monter la sonde.
@@ -250,44 +281,57 @@ const SAYS = {
 		const next = (d.rows ?? []).find((/** @type {any} */ r) => num(r.days) !== null);
 		return {
 			text: join(
-				d.expired ? plural(d.expired, 'expiré', 'expirés') : null,
-				d.soon ? plural(d.soon, 'bientôt échu', 'bientôt échus') : null,
-				next && `prochain dans ${next.days} j`
+				d.expired ? t({ one: '{n} expiré', other: '{n} expirés' }, { n: d.expired }) : null,
+				d.soon
+					? t({ one: '{n} expire bientôt', other: '{n} expirent bientôt' }, { n: d.soon })
+					: null,
+				next && t('prochain dans {days} j', { days: next.days })
 			),
 			short:
 				num(d.total) !== null
-					? `${d.total - (d.expired ?? 0) - (d.soon ?? 0)}/${d.total} valides`
+					? t('{ok}/{total} valides', {
+							ok: d.total - (d.expired ?? 0) - (d.soon ?? 0),
+							total: d.total
+						})
 					: next
-						? `${next.days} j`
+						? t('{days} j', { days: next.days })
 						: '',
 			level: d.expired ? 'down' : d.soon ? 'warn' : undefined
 		};
 	},
 	uptime: (d) => ({
 		text: join(
-			num(d.up) !== null && `${d.up} / ${d.total} en ligne`,
-			d.down ? plural(d.down, 'en panne', 'en panne') : null
+			num(d.up) !== null && t('{up} / {total} en ligne', { up: d.up, total: d.total }),
+			d.down ? t('{n} en panne', { n: d.down }) : null
 		),
 		short: num(d.up) !== null ? `${d.up}/${d.total}` : '',
 		level: d.down ? 'warn' : undefined
 	}),
 	remote: (d) => ({
 		text: join(
-			num(d.online) !== null && `${d.online} / ${d.total} en ligne`,
-			d.expiring ? plural(d.expiring, 'clé expire bientôt', 'clés expirent bientôt') : null
+			num(d.online) !== null && t('{up} / {total} en ligne', { up: d.online, total: d.total }),
+			d.expiring
+				? t(
+						{ one: '{n} clé expire bientôt', other: '{n} clés expirent bientôt' },
+						{ n: d.expiring }
+					)
+				: null
 		),
 		short: num(d.online) !== null ? `${d.online}/${d.total}` : '',
 		level: d.expiring ? 'warn' : undefined
 	}),
 	security: (d) => {
 		const n = num(d.total) ?? (d.rows ?? d.bans ?? []).length;
-		return { text: plural(n, 'adresse bannie', 'adresses bannies'), short: `${n}` };
+		return {
+			text: t({ one: '{n} adresse bannie', other: '{n} adresses bannies' }, { n }),
+			short: `${n}`
+		};
 	},
 	ai: (d) =>
 		num(d.used) === null || !d.budget
 			? { text: '', short: '' }
 			: {
-					text: `${d.used.toLocaleString('fr-FR')} / ${d.budget.toLocaleString('fr-FR')} jetons`,
+					text: t('{used} / {budget} jetons', { used: fmt(d.used), budget: fmt(d.budget) }),
 					short: `${Math.round((d.used / d.budget) * 100)} %`,
 					ratio: part((d.used / d.budget) * 100),
 					tone: 'use',
@@ -300,11 +344,13 @@ const SAYS = {
 			short: value === undefined ? '' : String(value)
 		};
 	},
-	frame: () => ({ text: 'page web', short: '' }),
+	frame: () => ({ text: t('page web'), short: '' }),
 	notes: (d) => {
 		const open = (String(d.text ?? d.content ?? '').match(/^\s*[-*] \[ \]/gm) ?? []).length;
 		return {
-			text: open ? plural(open, 'tâche à faire', 'tâches à faire') : 'notes',
+			text: open
+				? t({ one: '{n} tâche à faire', other: '{n} tâches à faire' }, { n: open })
+				: t('notes'),
 			short: open ? `${open}` : ''
 		};
 	},
@@ -314,13 +360,13 @@ const SAYS = {
 		const battery = ups.state === 'battery' || ups.state === 'low';
 		return {
 			text: join(
-				battery ? 'sur batterie' : ups.state === 'line' ? 'secteur' : ups.state,
+				battery ? t('sur batterie') : ups.state === 'line' ? t('secteur') : ups.state,
 				num(ups.charge) !== null && `${ups.charge} %`,
 				num(ups.power) !== null && `${Math.round(ups.power)} W`
 			),
 			short: [
 				num(ups.charge) !== null && `${ups.charge} %`,
-				battery ? 'batterie' : ups.state === 'line' ? 'secteur' : null
+				battery ? t('batterie') : ups.state === 'line' ? t('secteur') : null
 			]
 				.filter(Boolean)
 				.join(' '),
@@ -331,7 +377,10 @@ const SAYS = {
 	},
 	ticker: (d) => {
 		const n = (d.items ?? []).length;
-		return { text: n ? plural(n, 'info', 'infos') : '', short: n ? `${n}` : '' };
+		return {
+			text: n ? t({ one: '{n} info', other: '{n} infos' }, { n }) : '',
+			short: n ? `${n}` : ''
+		};
 	},
 	weather: (d) => ({
 		text: join(num(d.temp) !== null && `${Math.round(d.temp)} °C`, d.label, d.place),
@@ -342,14 +391,20 @@ const SAYS = {
 			(/** @type {number} */ sum, /** @type {any} */ g) => sum + (g.items?.length ?? 0),
 			0
 		);
-		return { text: n ? plural(n, 'lien', 'liens') : '', short: n ? `${n}` : '' };
+		return {
+			text: n ? t({ one: '{n} lien', other: '{n} liens' }, { n }) : '',
+			short: n ? `${n}` : ''
+		};
 	},
 	speed: (d) => {
 		const [first] = d.targets ?? [];
 		const ms = num(first?.now?.ms);
 		const loss = num(first?.now?.loss);
 		return {
-			text: join(ms !== null && `${first.name} ${ms} ms`, loss ? `${loss} % de pertes` : null),
+			text: join(
+				ms !== null && `${first.name} ${ms} ms`,
+				loss ? t('{n} % de pertes', { n: loss }) : null
+			),
 			short: ms !== null ? `${ms} ms` : '',
 			level: loss && loss >= 100 ? 'down' : loss && loss >= 5 ? 'warn' : undefined
 		};
@@ -358,25 +413,30 @@ const SAYS = {
 		const s = d.summary ?? {};
 		return {
 			text: join(
-				num(s.lights?.count) !== null && plural(s.lights.count, 'lumière', 'lumières'),
+				num(s.lights?.count) !== null &&
+					t({ one: '{n} lumière', other: '{n} lumières' }, { n: s.lights.count }),
 				num(s.open?.count) !== null &&
-					(s.open.count ? plural(s.open.count, 'ouverture', 'ouvertures') : 'tout fermé'),
-				num(s.people?.count) !== null && `${s.people.count} / ${s.people.total} présents`
+					(s.open.count
+						? t({ one: '{n} ouverture', other: '{n} ouvertures' }, { n: s.open.count })
+						: t('tout fermé')),
+				num(s.people?.count) !== null &&
+					t('{present} / {total} présents', { present: s.people.count, total: s.people.total })
 			),
 			short:
 				num(s.lights?.count) === null
 					? ''
 					: s.lights.count
-						? plural(s.lights.count, 'allumée', 'allumées')
-						: 'tout éteint'
+						? t({ one: '{n} allumée', other: '{n} allumées' }, { n: s.lights.count })
+						: t('tout éteint')
 		};
 	},
 	router: (d) => ({
 		text: join(
-			d.state === 'up' ? `↓ ${bitrate(d.down)}` : 'ligne coupée',
-			num(d.devices?.online) !== null && `${d.devices.online} appareils`
+			d.state === 'up' ? `↓ ${bitrate(d.down)}` : t('ligne coupée'),
+			num(d.devices?.online) !== null &&
+				t({ one: '{n} appareil', other: '{n} appareils' }, { n: d.devices.online })
 		),
-		short: d.state === 'up' ? bitrate(d.down) : 'COUPÉE',
+		short: d.state === 'up' ? bitrate(d.down) : t('COUPÉE'),
 		level: d.state && d.state !== 'up' ? 'down' : undefined
 	})
 };
@@ -389,7 +449,7 @@ const SAYS = {
 export function summaryOf(type, widget) {
 	const status = widget?.status ?? 'loading';
 	if (status === 'loading') return { level: 'loading', text: '', short: '' };
-	if (!widget?.data) return { level: 'down', text: 'hors ligne', short: '—' };
+	if (!widget?.data) return { level: 'down', text: t('hors ligne'), short: '—' };
 	/** @type {{ text: string, short: string, level?: Level } & Extra} */
 	let said = { text: '', short: '' };
 	try {

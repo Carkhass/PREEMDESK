@@ -1,4 +1,5 @@
 <script>
+	import { locale, t } from '#lib/i18n/t.js';
 	import Panel from '#lib/ui/Panel.svelte';
 
 	/**
@@ -9,45 +10,57 @@
 	let { data, status } = $props();
 
 	const LEVELS = /** @type {Record<string, string>} */ ({
-		facts: 'FAITS',
-		logs: 'JOURNAUX',
-		all: 'TOUT'
+		get facts() {
+			return t('FAITS');
+		},
+		get logs() {
+			return t('JOURNAUX');
+		},
+		get all() {
+			return t('TOUT');
+		}
 	});
 	const pct = $derived(data?.budget ? Math.min(100, (data.used / data.budget) * 100) : 0);
 	const left = $derived(data ? Math.max(0, data.budget - data.used) : 0);
 	/** @param {number} n */
-	const count = (n) => n.toLocaleString('fr-FR');
+	const count = (n) => n.toLocaleString(locale());
 	/** @param {number} n */
-	const short = (n) => (n ?? 0).toLocaleString('fr-FR', { notation: 'compact' });
+	const short = (n) => (n ?? 0).toLocaleString(locale(), { notation: 'compact' });
 	const PERIODS = /** @type {const} */ ([
-		['week', 'SEMAINE'],
-		['month', 'MOIS'],
-		['year', 'ANNÉE']
+		['week', t('SEMAINE')],
+		['month', t('MOIS')],
+		['year', t('ANNÉE')]
 	]);
 </script>
 
-<Panel tag="IA" source={data?.source} {status} hasData={!!data}>
+<Panel tag={t('IA')} source={data?.source} {status} hasData={!!data}>
 	{#snippet aside()}
 		<span class="font-mono text-[.7rem] whitespace-nowrap text-label"
-			>NIVEAU <b class="text-bright">{LEVELS[data.level] ?? data.level}</b></span
+			>{t('NIVEAU')} <b class="text-bright">{LEVELS[data.level] ?? data.level}</b></span
 		>
 	{/snippet}
 
 	<div class="ai font-mono" class:warn={pct >= 80} class:full={pct >= 100}>
 		<p class="spent">
 			<b class="text-bright">{count(data.used)}</b>
-			<span class="text-label">/ {count(data.budget)} jetons aujourd’hui</span>
+			<span class="text-label"
+				>{t('/ {budget} jetons aujourd’hui', { budget: count(data.budget) })}</span
+			>
 		</p>
-		<span class="cw-seg" role="img" aria-label="{Math.round(pct)} % du plafond du jour">
+		<span
+			class="cw-seg"
+			role="img"
+			aria-label={t('{n} % du plafond du jour', { n: Math.round(pct) })}
+		>
 			<span style="width:{pct}%"></span>
 		</span>
 		<p class="text-label">
 			{#if !data.ready}
 				<span class="note">{data.message}</span>
 			{:else if pct >= 100}
-				<span class="note">Plafond atteint : l’assistant reprend demain.</span>
+				<span class="note">{t('Plafond atteint : l’assistant reprend demain.')}</span>
 			{:else}
-				reste <b class="text-bright">{count(left)}</b> · {Math.round(pct)} %
+				{t('reste')} <b class="text-bright">{count(left)}</b> · {Math.round(pct)} %
 			{/if}
 		</p>
 		<dl class="periods">

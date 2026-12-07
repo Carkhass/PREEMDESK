@@ -53,7 +53,9 @@
 		>
 	</div>
 	<p class="m-0 font-mono text-micro leading-snug text-label">
-		{t('Ordre des cartes sur mobile, de haut en bas. La disposition sur ordinateur n’est pas modifiée.')}
+		{t(
+			'Ordre des cartes sur mobile, de haut en bas. La disposition sur ordinateur n’est pas modifiée.'
+		)}
 	</p>
 	<ol class="rows" aria-busy={busy}>
 		{#each list as item, i (item.key)}

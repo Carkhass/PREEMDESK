@@ -1,5 +1,6 @@
 <script>
 	import { askAboutAlert, assistantPanel } from '#lib/assistant/panel.svelte.js';
+	import { t } from '#lib/i18n/t.js';
 	import CardMenu from '#lib/ui/CardMenu.svelte';
 	import {
 		MUTE_DURATIONS as DURATIONS,
@@ -100,7 +101,7 @@
 			type="button"
 			class="cw-card-action text-left"
 			onclick={(event) => choose(event, id, null)}
-			>{id === '*' ? 'TOUT RÉACTIVER' : 'RÉACTIVER'}</button
+			>{id === '*' ? t('TOUT RÉACTIVER') : t('RÉACTIVER')}</button
 		>
 	{/if}
 	{#if problem}<p class="problem m-0 font-mono text-micro">{problem}</p>{/if}
@@ -109,10 +110,10 @@
 {#snippet sourdine()}
 	<CardMenu
 		id="{uid}-all"
-		label={muteAll ? `SOURDINE · ${endOf(muteAll)}` : 'SOURDINE'}
+		label={muteAll ? t('SOURDINE · {until}', { until: endOf(muteAll) }) : t('SOURDINE')}
 		title={muteAll
-			? `Toutes les alertes en sourdine jusqu'à ${endOf(muteAll)}`
-			: 'Couper toutes les alertes : ni bandeau, ni notification'}
+			? t('Toutes les alertes en sourdine jusqu’à {until}', { until: endOf(muteAll) })
+			: t('Mettre toutes les alertes en sourdine (ni bandeau, ni notification)')}
 		onopen={() => (problem = '')}
 	>
 		{@render choices('*', muteAll || hushed.length)}
@@ -124,8 +125,11 @@
 		id="{uid}-{alert.id}"
 		label=""
 		title={alert.muted
-			? `${alert.title} : en sourdine jusqu'à ${endOf(alert.muted)}`
-			: `Mettre en sourdine : ${alert.title}`}
+			? t('{title} : en sourdine jusqu’à {until}', {
+					title: alert.title,
+					until: endOf(alert.muted)
+				})
+			: t('Mettre en sourdine : {title}', { title: alert.title })}
 		onopen={() => (problem = '')}
 	>
 		{#snippet trigger()}
@@ -141,7 +145,7 @@
 {/snippet}
 
 <Panel
-	tag="ALERTES // {data ? active.length : '—'}"
+	tag={t('ALERTES // {n}', { n: data ? active.length : '—' })}
 	{tagColor}
 	{status}
 	hasData={!!data}
@@ -169,15 +173,20 @@
 						<span class="min-w-0">
 							<span class="title block leading-tight">
 								{#if alert.severity === 'critical' && !alert.muted}<span
-										class="cw-alert-text font-mono text-micro">CRITIQUE</span
+										class="cw-alert-text font-mono text-micro">{t('CRITIQUE')}</span
 									>{/if}
 								{alert.title}
 							</span>
 							<span class="block font-mono text-micro [overflow-wrap:anywhere] text-label"
 								>{alert.maintenance
-									? `maintenance « ${alert.maintenance} »${alert.maintenanceEnd ? ` jusqu'à ${endOf(alert.maintenanceEnd)}` : ''} · `
+									? alert.maintenanceEnd
+										? t('maintenance « {name} » jusqu’à {until} · ', {
+												name: alert.maintenance,
+												until: endOf(alert.maintenanceEnd)
+											})
+										: t('maintenance « {name} » · ', { name: alert.maintenance })
 									: alert.muted
-										? `en sourdine jusqu'à ${endOf(alert.muted)} · `
+										? t('en sourdine jusqu’à {until} · ', { until: endOf(alert.muted) })
 										: ''}{alert.meta}</span
 							>
 						</span>
@@ -186,15 +195,15 @@
 						<button
 							type="button"
 							class="box"
-							title="Boîte noire : ce que Preemdesk a figé à la naissance de l'alerte"
-							aria-label="Boîte noire : {alert.title}"
+							title={t('Boîte noire : ce que Preemdesk a figé à la naissance de l’alerte')}
+							aria-label={t('Boîte noire : {title}', { title: alert.title })}
 							onclick={() => (boxOpen = boxes.latest[alert.id])}
 						>
 							<svg viewBox="0 0 24 24" aria-hidden="true">
 								<path d="M4 8h16v9H4zM8 8V5h8v3M4 12.5h4M16 12.5h4" />
 								<circle cx="12" cy="12.5" r="2" />
 							</svg>
-							<span class="box-name font-mono text-micro">BOÎTE NOIRE</span>
+							<span class="box-name font-mono text-micro">{t('BOÎTE NOIRE')}</span>
 						</button>
 					{/if}
 					{#if assistantPanel.available}
@@ -202,8 +211,8 @@
 						<button
 							type="button"
 							class="bell"
-							title="Envoyer à l'IA"
-							aria-label="Envoyer à l'IA : {alert.title}"
+							title={t('Envoyer à l’IA')}
+							aria-label={t('Envoyer à l’IA : {title}', { title: alert.title })}
 							onclick={() => askAboutAlert(alert, boxes.latest[alert.id])}
 						>
 							<svg viewBox="0 0 24 24" aria-hidden="true">
@@ -216,23 +225,23 @@
 			{/each}
 		</ul>
 	{:else}
-		<p class="m-0 font-mono text-data text-green">Rien à signaler.</p>
+		<p class="m-0 font-mono text-data text-green">{t('Rien à signaler.')}</p>
 	{/if}
 	{#if showHistory && recent}
-		<section class="recent" aria-label="Disponibilité des dernières 24 h">
+		<section class="recent" aria-label={t('Disponibilité des dernières 24 h')}>
 			<div class="head font-mono text-micro text-label">
-				<span>DISPO 24 H · <b>{formatRate(overallAvailability(recentItems))}</b></span>
+				<span>{t('DISPO 24 H')} · <b>{formatRate(overallAvailability(recentItems))}</b></span>
 				<button
 					type="button"
 					class="cw-card-action"
-					title="La disponibilité de chaque service et invité, et le journal des alertes"
-					onclick={() => (historyOpen = true)}>HISTORIQUE</button
+					title={t('La disponibilité de chaque service et invité, et le journal des alertes')}
+					onclick={() => (historyOpen = true)}>{t('HISTORIQUE')}</button
 				>
 			</div>
 			<div class="strip">
 				<UptimeBars
 					bars={combineBars(recentItems)}
-					label="Disponibilité de tout ce qui est surveillé, dernières 24 h"
+					label={t('Disponibilité de tout ce qui est surveillé, dernières 24 h')}
 				/>
 			</div>
 			{#each recent.events.slice(0, 8) as event, i (i)}
@@ -245,12 +254,12 @@
 			<!-- Carte haute (l'onglet de POULS) : la dispo de chaque service, le moins disponible en tête. -->
 			<ul
 				class="items m-0 list-none p-0"
-				aria-label="Disponibilité de chaque service, dernières 24 h"
+				aria-label={t('Disponibilité de chaque service, dernières 24 h')}
 			>
 				{#each byRate as item (item.id)}
 					<li class="item">
 						<span class="min-w-0 [overflow-wrap:anywhere]">{item.name}</span>
-						<UptimeBars bars={item.bars} label="{item.name}, dernières 24 h" />
+						<UptimeBars bars={item.bars} label={t('{name}, dernières 24 h', { name: item.name })} />
 						<span
 							class="font-mono text-micro"
 							class:cw-alert-text={item.availability !== null && item.availability < 99}
