@@ -2,117 +2,121 @@
 
 > *a preem dashboard for your homelab, choom.*
 
-Un tableau de bord pour homelab, au style cyberpunk et synthwave assumé : beau à garder à l'écran, branché sur
-l'état réel de tes machines, et modulaire de bout en bout. Toute la configuration tient dans un fichier YAML, que
-l'interface sait aussi écrire pour toi.
+🇬🇧 **English** · 🇫🇷 [Lire en français](README.fr.md)
 
-> 🚧 Brouillon : le projet n'est pas encore publié. Le README passera en anglais et en français à la publication.
+A **cyberpunk / synthwave** homelab dashboard built to be genuinely eye-catching, wired to the real live state of your
+infrastructure, and modular from end to end. Your entire configuration lives in a single YAML file that the web UI can
+also edit visually while preserving your comments.
 
-![Le desk principal sur la démo](docs/captures/desk.png)
+![Main desk in demo mode](docs/captures/desk.png)
 
-## Pourquoi Preemdesk
+## Why Preemdesk
 
-Pas une grille de liens de plus. Quatre choses réunies :
+Not just another grid of links. Five ideas brought together in a single container:
 
-- **Une identité visuelle** : cinq thèmes, des fonds animés ou en image, des cartes en verre ou holographiques. Un
-  mode léger coupe tout le mouvement pour une petite machine, sans couper les données.
-- **Une vue vivante** : courbes, débits mesurés sur les chemins du réseau, journal en direct, caméras, lecture en
-  cours. Dès qu'une source fournit des données détaillées, Preemdesk affiche bien plus qu'un simple voyant.
-- **Des alertes utiles** : un torrent bloqué, un disque qui chauffe, une clé qui expire, un certificat dont le
-  renouvellement a échoué. Une panne ne déclenche qu'une seule alerte, pas dix ; les notifications partent vers
-  Discord, Telegram, ntfy, Gotify ou un webhook, même page fermée.
-- **Une édition visuelle** : tu poses, déplaces et redimensionnes les cartes sur un plateau, avec une disposition par
-  desk et par taille d'écran. Le YAML reste la seule source de vérité, réécrit en gardant tes commentaires.
+- **Distinct visual identity**: five built-in themes + custom accent, animated or custom-image backgrounds, frosted glass
+  or holographic cards, and a **Light Mode** that disables motion on low-power devices without stopping live data.
+- **Causal observability, not blinking LEDs**: live graphs, measured throughput along real network paths, event log,
+  live cameras, now playing, **root-cause outage correlation** (*"gluetun down, 3 services affected"*), and an automatic
+  **Black Box** flight recorder that captures pre-outage metrics, container exit codes, redacted logs and 7-day config
+  diffs on every alert.
+- **Actionable alerts & reports**: stalled torrents, overheating CPUs, expiring Tailscale keys, failed TLS renewals,
+  degraded RAID/ZFS pools. One outage triggers one alert—not ten—delivered to Discord, Telegram, ntfy, Gotify or a
+  webhook even when the browser is closed, plus scheduled periodic reports.
+- **Visual editing, single YAML source of truth**: place, drag, resize and lock cards on a grid board per desk and per
+  screen size, or use the zero-scroll **PULSE** (`POULS`) labels desk with its live biomonitor. Every UI edit rewrites
+  `preemdesk.yaml` while keeping your comments, and secrets stay in `.env`.
+- **Privacy-first AI Assistant & MCP (optional)**: read-only diagnostics with reversible pseudonymization (`HOST-1`,
+  `DOMAIN-1`, `.env` scrubbing), daily token cap, in-app chat, Telegram/Discord outbound bots (zero inbound ports), and
+  a local Streamable HTTP MCP server (`/mcp`) for Claude Code, Gemini CLI, VS Code or Cursor.
 
-## Ce qu'il sait faire
+## Highlights
 
-La liste complète, une centaine de fonctions rangées par thème, est dans
-[docs/guide.md](docs/guide.md#fonctions-pratiques). Les points forts :
+The full list (~100 features) is documented in [docs/guide.md](docs/guide.md). Highlights:
 
-**Prendre en main.** Au premier lancement, la démo s'affiche et `/settings` t'invite à créer ton mot de passe admin.
-Tu ajoutes tes API et services depuis les réglages : ils sont testés avant l'enregistrement et leurs clés sont stockées
-dans `.env`. Un import depuis Homepage reprend `services.yaml` et `bookmarks.yaml`. Chaque écriture du YAML est
-sauvegardée, et l'éditeur intégré complète et explique chaque clé.
+**Setup & config.** On first boot, demo mode loads and `/settings` walks you through creating your admin password using
+a one-time code from the container logs. Add APIs and services from the UI—each tested before saving, with secrets
+stored in `.env`. Import existing `services.yaml` and `bookmarks.yaml` from Homepage. Every YAML write creates an
+automatic backup, and the built-in YAML editor provides autocompletion and inline key docs (plus JSON Schema for VS Code).
 
-**Au quotidien.** Navigue entre plusieurs desks aux flèches ou d'un glissement du doigt ; lance une recherche (`/`)
-pour ouvrir un service ou chercher sur le web ; ouvre tes services directement dans la page sans quitter le tableau ;
-active le mode kiosque sur un écran mural (rotation des desks, veille nocturne et décalage anti-marquage). Installable
-comme une application (PWA).
+**Daily use.** Switch between multiple desks with arrow keys or swipes; hit `/` or `Ctrl+K` to search services,
+bookmarks or the web; open services inside an embedded lightbox without leaving the dashboard; run `?kiosk=1` on a wall
+display (desk rotation, night sleep, OLED burn-in shift). Full **English & French** UI (`locale: en-GB` or `fr-FR`).
+Installable as a PWA.
 
-**Machines et stockage.** Proxmox, Unraid, TrueNAS, Synology, toute machine Linux par Node Exporter, Glances (avec la
-liste des processus) ou Beszel. CPU en anneau, en battement de cœur ou en oscilloscope par cœur ; disques et état
-SMART ; historique d'un an enregistré par Preemdesk lorsque la source n'en conserve pas ; conteneurs, sauvegardes,
-mises à jour d'images Docker, onduleur.
+**Hosts & storage.** Proxmox, Unraid, TrueNAS, Synology DSM, any Linux host via Node Exporter, Glances (with live
+process `TOP`), or Beszel. Ring, heartbeat, per-core oscilloscope or ridgeline CPU views; RAM matrix; SMART disk health
+& SSD wear; 1-year history recorded by Preemdesk when the source doesn't retain it; Docker containers, backups, image
+updates (WUD / Cup), and UPS (NUT / apcupsd).
 
-**Réseau.** Latence, gigue et pertes mesurées sans rien installer, test de débit à la demande ; la box ou le routeur
-(Freebox, OPNsense, UniFi, OpenWrt) ; certificats de chaque hôte en https ; Uptime Kuma ou Gatus ; CrowdSec ;
-Tailscale ou Headscale. Les chemins des données en schéma animé, et une topologie en circuit imprimé qui dit ce qui
-tombe avec une machine.
+**Network.** Zero-install TCP latency, jitter and packet loss monitoring, built-in LibreSpeed test (or Speedtest
+Tracker / MySpeed), router metrics (Freebox, OPNsense, UniFi OS, OpenWrt), automatic HTTPS certificate checks across
+your services and reverse proxies, Uptime Kuma / Gatus, CrowdSec bans, Tailscale / Headscale. Animated **Flow** graph
+with measured throughput and isometric PCB **Topology** showing outage impact.
 
-![Topologie et flux](docs/captures/reseau.png)
+![Topology and Flow](docs/captures/reseau.png)
 
-**Médias et maison.** La lecture en cours de Plex, Jellyfin, Emby, Navidrome et Audiobookshelf dans une seule carte ;
-les *arr, les téléchargements, les demandes de Seerr ; les caméras de Frigate en direct, avec la chronologie des
-dernières 24 h ; Home Assistant résumé en une carte, avec des seuils d'alerte par entité.
+**Media & home.** Unified Now Playing across Plex, Jellyfin, Emby, Navidrome and Audiobookshelf; *arr calendars &
+releases; downloads (qBittorrent, Transmission, Deluge, SABnzbd, NZBGet); Seerr requests; live Frigate cameras (go2rtc
+MSE + 24h event timeline + PTZ); Home Assistant summary and per-entity alert thresholds.
 
-**Le reste.** Une carte pour n'importe quelle API JSON, une page web dans une carte (un panneau Grafana), des notes en
-Markdown (compatible avec un coffre Obsidian), des favoris, la météo, un fil d'actualité RSS.
+**Everything else.** Generic JSON **API** card (pick fields visually, add alert rules, templates for Gitea/Forgejo,
+Bazarr, Healthchecks, Syncthing), embedded **Web Page** card (Grafana panels, status pages), Markdown **Notes**
+(compatible with an Obsidian vault), bookmarks, weather (Open-Meteo), RSS/Atom & Miniflux/FreshRSS news ticker.
 
-## Installer
+## Quick Start (Docker)
 
-Avec Docker. L'image ne contient rien de propre à ton homelab : la config, les secrets, les notes et l'historique
-vivent dans le dossier monté en `/data`.
+The image is completely stateless: configuration, secrets, notes, wallpapers and history live in `/data`.
 
 ```sh
 mkdir -p data && sudo chown -R 1000:1000 data
-docker run -d --name preemdesk -p 3000:3000 -v "$PWD/data:/data" -e ORIGIN=http://localhost:3000 ghcr.io/OWNER/preemdesk:0.8
+docker run -d --name preemdesk -p 3000:3000 -v "$PWD/data:/data" -e ORIGIN=http://localhost:3000 ghcr.io/carkhass/preemdesk:0.8
 ```
 
-Puis ouvre `http://localhost:3000` : la démo s'affiche. Le journal du conteneur (`docker logs preemdesk`) donne le
-code qui permet de créer le mot de passe admin dans `/settings`, d'où tu ajoutes tes sources.
+Open `http://localhost:3000` to explore the demo. Check `docker logs preemdesk` for the one-time setup code to create
+your admin password at `/settings` and add your sources.
 
-Derrière un reverse proxy, `ORIGIN` prend l'adresse publique (`https://desk.example.org`). Le fichier
-[docker-compose.yml](docker-compose.yml) commenté et le [guide](docs/guide.md#installer-avec-docker) détaillent le
-reste : joindre les services par leur nom de conteneur, Docker sans Portainer, secrets, sondes de température
-([docs/sondes.md](docs/sondes.md)).
+Behind a reverse proxy, set `ORIGIN` to your public URL (`https://desk.example.org`). See the commented
+[docker-compose.yml](docker-compose.yml) and [docs/guide.md](docs/guide.md#installer-avec-docker) for Docker networking,
+socket proxy, secrets (`*_FILE`), and host probes ([docs/sondes.md](docs/sondes.md)).
 
-Les images existent pour amd64 et arm64 (Raspberry Pi 4 et 5, en 64 bits) à chaque version ; `latest` suit la branche
-principale, en amd64 seulement.
+Release tags publish multi-arch images (`linux/amd64` and `linux/arm64` for Raspberry Pi 4/5); `latest` tracks `main`
+(`linux/amd64`).
 
-## Sources prises en charge
+## Supported Sources (60)
 
-Soixante, chacune ajoutée depuis Réglages › API :
+All configurable from **Settings › API**:
 
-| Domaine | Sources |
+| Domain | Sources |
 |---|---|
 | Infrastructure | Proxmox, Proxmox Backup Server, Unraid, TrueNAS, Synology DSM, Node Exporter, Glances, Beszel, Portainer, Docker, What's Up Docker, Cup, Scrutiny, Uptime Kuma, Gatus |
-| Médias | Plex, Tautulli, Jellyfin, Emby, Navidrome, Audiobookshelf, Sonarr, Radarr, Lidarr, Prowlarr, Seerr (Overseerr, Jellyseerr), qBittorrent, Transmission, Deluge, SABnzbd, NZBGet, Immich, Nextcloud, Paperless-ngx |
-| Réseau | Cloudflare, Tailscale, Headscale, Freebox, OPNsense, UniFi, OpenWrt, AdGuard Home, Pi-hole, Technitium DNS, Caddy, Nginx Proxy Manager, Traefik, CrowdSec, Speedtest Tracker, MySpeed |
-| Maison | Home Assistant, Frigate, NUT, apcupsd, Open-Meteo |
-| Outils | Miniflux, FreshRSS, agendas iCal, toute API JSON |
+| Media | Plex, Tautulli, Jellyfin, Emby, Navidrome, Audiobookshelf, Sonarr, Radarr, Lidarr, Prowlarr, Seerr (Overseerr, Jellyseerr), qBittorrent, Transmission, Deluge, SABnzbd, NZBGet, Immich, Nextcloud, Paperless-ngx |
+| Network | Cloudflare, Tailscale, Headscale, Freebox, OPNsense, UniFi, OpenWrt, AdGuard Home, Pi-hole, Technitium DNS, Caddy, Nginx Proxy Manager, Traefik, CrowdSec, Speedtest Tracker, MySpeed |
+| Home | Home Assistant, Frigate, NUT, apcupsd, Open-Meteo |
+| Tools | Miniflux, FreshRSS, iCal calendars, any JSON API, OpenAI / Anthropic LLMs |
 
-Une source est déclarée sous `providers:` dans le YAML ; plusieurs du même service se distinguent par leur nom
-(`pve-garage: { kind: proxmox, … }`). Écrire une nouvelle source : [docs/sources.md](docs/sources.md).
+Multiple instances of the same service are supported via custom names (`pve-garage: { kind: proxmox, … }`). To add a
+new integration, see [docs/sources.md](docs/sources.md).
 
-## Sécurité
+## Security
 
-- **Aucune clé d'API ne part au navigateur.** Toutes les API sont appelées par le serveur ; les jetons en lecture
-  seule sont recommandés partout où le service le permet.
-- **Deux zones.** Du réseau local, tout est permis ; de l'extérieur, Preemdesk n'est qu'un affichage : ni réglages, ni
-  terminal, ni écriture, ni caméras. Dans le doute, une visite est extérieure
-  ([Zones](docs/guide.md#zones--réseau-local-et-extérieur)).
-- **Un mot de passe pour la page**, ou l'en-tête d'un proxy d'authentification (Cloudflare Access, Authelia,
-  Authentik), pour l'extérieur ou pour tous.
-- **Le terminal** est un vrai shell, sur la machine qui fait tourner Preemdesk : il demande le mot de passe admin à
-  chaque déverrouillage, se referme seul, et `PREEMDESK_TERMINAL=off` le retire
-  ([Le terminal](docs/guide.md#le-terminal)).
+- **No API keys ever leave the server.** All upstream APIs are polled server-side; read-only tokens are recommended
+  everywhere supported.
+- **Two zones (`lan` vs `outside`).** On your local network, everything is available; from outside (Cloudflare or
+  non-LAN IP), Preemdesk automatically becomes display-only—no settings, no shell, no writes, no cameras or notes unless
+  explicitly enabled. Unknown visits fail closed to `outside`.
+- **Two distinct locks.** Page access (`PREEMDESK_AUTH_PASSWORD` or auth proxy header like Cloudflare Access / Authelia
+  / Authentik) stays separate from the admin password (settings, shell, logs, AI). On shared LANs, `auth.edit: admin`
+  also locks layout, notes and alert mutes behind the admin session.
+- **Interactive terminal** requires the admin password on every unlock, auto-locks on idle, and can be completely
+  disabled with `PREEMDESK_TERMINAL=off`.
 
-S'il est exposé hors du réseau local, Preemdesk doit rester protégé par une authentification : les zones ne remplacent
-pas un mot de passe.
+If exposed outside your local network, always protect Preemdesk with authentication—zones are defense-in-depth, not a
+replacement for login. See [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
 
-## Développer
+## Development & Contributing
 
-SvelteKit et Svelte 5, Tailwind v4, JavaScript avec JSDoc, tests `node:test`.
+Built with SvelteKit, Svelte 5 (runes), Tailwind CSS v4, JavaScript + JSDoc, and `node:test`.
 
 ```sh
 npm install
@@ -120,9 +124,8 @@ npm run dev
 npm test
 ```
 
-Les décisions de conception sont dans [CLAUDE.md](CLAUDE.md), le design system dans
-[docs/design-system.md](docs/design-system.md), les changements de chaque version dans [CHANGELOG.md](CHANGELOG.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md).
 
-## Licence
+## License
 
 [AGPL-3.0-or-later](LICENSE).
