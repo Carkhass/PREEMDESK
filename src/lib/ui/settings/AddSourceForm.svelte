@@ -4,6 +4,7 @@
 	import { SOURCE_NAME } from '#lib/config/instances.js';
 	import { sourceById, SOURCES } from '#lib/config/sources.js';
 	import { normalize } from '#lib/fx/search.js';
+	import { t } from '#lib/i18n/t.js';
 	import ServiceLogo from '#lib/ui/ServiceLogo.svelte';
 	import SourceFields from './SourceFields.svelte';
 	import { formValues, sourceValues } from './source-values.js';
@@ -164,7 +165,7 @@
 		const general = list.find((error) => !known.has(error.field));
 		message =
 			general?.message ??
-			(list.length ? 'À corriger avant de continuer.' : (result.message ?? 'Refusé.'));
+			(list.length ? t('À corriger avant de continuer.') : (result.message ?? t('Refusé.')));
 		tone = 'bad';
 	}
 
@@ -173,7 +174,7 @@
 		withTemplatePath();
 		busy = true;
 		errors = {};
-		message = 'Essai en cours…';
+		message = t('Essai en cours…');
 		tone = 'ok';
 		const result = await send('/api/settings/test', {
 			id: name,
@@ -183,7 +184,7 @@
 		busy = false;
 		if (result.errors?.length) showFailure(result);
 		else {
-			message = result.message ?? (result.ok ? 'Connecté.' : 'Échec.');
+			message = result.message ?? (result.ok ? t('Connecté.') : t('Échec.'));
 			tone = result.ok ? 'ok' : 'bad';
 		}
 	}
@@ -213,12 +214,12 @@
 		withTemplatePath();
 		errors = {};
 		message = '';
-		if (!SOURCE_NAME.test(name)) errors.name = 'minuscules, chiffres et tirets';
-		else if (taken.includes(name)) errors.name = 'ce nom est déjà pris';
+		if (!SOURCE_NAME.test(name)) errors.name = t('minuscules, chiffres et tirets');
+		else if (taken.includes(name)) errors.name = t('ce nom est déjà pris');
 		if (withTile) {
-			if (!tile.name.trim()) errors.tileName = 'à renseigner';
-			if (!tile.group.trim()) errors.tileGroup = 'à renseigner';
-			if (!tile.href.trim()) errors.tileHref = 'à renseigner';
+			if (!tile.name.trim()) errors.tileName = t('à renseigner');
+			if (!tile.group.trim()) errors.tileGroup = t('à renseigner');
+			if (!tile.href.trim()) errors.tileHref = t('à renseigner');
 		}
 		if (Object.keys(errors).length) return;
 		busy = true;
@@ -241,7 +242,9 @@
 			});
 			if (!placed.ok) {
 				busy = false;
-				message = `API enregistrée, mais pas sa tuile : ${placed.message ?? placed.errors?.[0]?.message ?? 'refusée'}.`;
+				message = t('API enregistrée, mais pas sa tuile : {reason}.', {
+					reason: placed.message ?? placed.errors?.[0]?.message ?? t('refusée')
+				});
 				tone = 'bad';
 				await refresh();
 				return;
@@ -256,11 +259,11 @@
 <form class="sheet" onsubmit={save} autocomplete="off" bind:this={sheet}>
 	{#if !source}
 		<label class="field">
-			<span class="label">Service *</span>
+			<span class="label">{t('Service')} *</span>
 			<input
 				class="input search font-mono"
 				type="search"
-				placeholder="Chercher un service…"
+				placeholder={t('Chercher un service…')}
 				bind:value={query}
 			/>
 		</label>
@@ -272,7 +275,8 @@
 						<button type="button" class="pick" onclick={() => choose(item.id)}>
 							{#if logos}<ServiceLogo id={item.id} />{/if}
 							<span
-								>{item.name}{#if added.has(item.id)}<span class="added font-mono">✓ ajouté</span
+								>{item.name}{#if added.has(item.id)}<span class="added font-mono"
+										>✓ {t('ajouté')}</span
 									>{/if}</span
 							>
 						</button>
@@ -280,7 +284,9 @@
 				</div>
 			</div>
 		{:else}
-			<p class="help">Aucun service à ce nom. Une API JSON quelconque se lit avec « API ».</p>
+			<p class="help">
+				{t('Aucun service à ce nom. Pour une API JSON quelconque, choisis « API ».')}
+			</p>
 		{/each}
 	{:else}
 		<div class="chosen">
@@ -288,34 +294,36 @@
 			<b>{source.name}</b>
 			<div class="cw-chain ml-auto">
 				<button type="button" class="cmd change cw-chain-item" onclick={() => choose('')}
-					>CHANGER</button
+					>{t('CHANGER')}</button
 				>
 			</div>
 		</div>
 		<p class="help">{source.help}</p>
 		{#if kind === 'api'}
 			<label class="field">
-				<span class="label">Modèle</span>
+				<span class="label">{t('Modèle')}</span>
 				<select
 					class="input font-mono"
 					value={template}
 					onchange={(event) => applyTemplate(event.currentTarget.value)}
 				>
-					<option value="">aucun : une API JSON quelconque</option>
+					<option value="">{t('aucun : API JSON personnalisée')}</option>
 					{#each API_TEMPLATES as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
 				</select>
 				{#if model}
 					<span class="hint"
-						>{model.help} Adresse : celle du service, suivie de {model.path}.{model.key
-							? ` Valeur de l'en-tête : ${model.key}.`
-							: ''} La carte API prend ses champs dans sa roue crantée, CHAMPS › MODÈLE.</span
+						>{model.help}
+						{t('Adresse : celle du service, suivie de {path}.', { path: model.path })}{model.key
+							? ` ${t('Valeur de l’en-tête : {key}.', { key: model.key })}`
+							: ''}
+						{t('La carte API prend ses champs dans sa roue crantée, CHAMPS › MODÈLE.')}</span
 					>
 				{/if}
 			</label>
 		{/if}
 		{#if named}
 			<label class="field">
-				<span class="label">Nom de la source *</span>
+				<span class="label">{t('Nom de la source')} *</span>
 				<input
 					class="input font-mono"
 					class:wrong={errors.name}
@@ -327,7 +335,9 @@
 					<span class="error font-mono">{errors.name}</span>
 				{:else}
 					<span class="hint"
-						>{source.name} est déjà connecté : celui-ci prend un autre nom, que ses cartes citeront.</span
+						>{t('{name} est déjà connecté : donne un autre nom à cette instance pour ses cartes.', {
+							name: source.name
+						})}</span
 					>
 				{/if}
 			</label>
@@ -337,20 +347,20 @@
 
 		<label class="check">
 			<input type="checkbox" bind:checked={withTile} />
-			<span>Ajouter sa tuile dans Services</span>
+			<span>{t('Ajouter sa tuile dans Services')}</span>
 		</label>
 		{#if withTile}
 			<div class="tile">
 				<label class="field">
-					<span class="label">Nom de la tuile *</span>
+					<span class="label">{t('Nom de la tuile')} *</span>
 					<input class="input font-mono" class:wrong={errors.tileName} bind:value={tile.name} />
 					{#if errors.tileName}<span class="error font-mono">{errors.tileName}</span>{/if}
 				</label>
 				<label class="field">
-					<span class="label">Groupe *</span>
+					<span class="label">{t('Groupe')} *</span>
 					<SuggestInput
 						id="add-source-groups"
-						title="Groupes de Services"
+						title={t('Groupes de Services')}
 						options={groupChoices}
 						wrong={Boolean(errors.tileGroup)}
 						bind:value={tile.group}
@@ -358,7 +368,7 @@
 					{#if errors.tileGroup}<span class="error font-mono">{errors.tileGroup}</span>{/if}
 				</label>
 				<label class="field">
-					<span class="label">Adresse à ouvrir *</span>
+					<span class="label">{t('Adresse à ouvrir')} *</span>
 					<input
 						class="input font-mono"
 						class:wrong={errors.tileHref}
@@ -369,7 +379,7 @@
 						<span class="error font-mono">{errors.tileHref}</span>
 					{:else}
 						<span class="hint"
-							>Celle de l'API par défaut. La tuile est surveillée à cette adresse.</span
+							>{t('Celle de l’API par défaut. La tuile est surveillée à cette adresse.')}</span
 						>
 					{/if}
 				</label>
@@ -383,14 +393,14 @@
 	<div class="foot">
 		<div class="cw-chain">
 			<button type="button" class="cmd cw-chain-item" disabled={busy || !source} onclick={test}
-				>TESTER</button
+				>{t('TESTER')}</button
 			>
 			<button type="submit" class="cmd save cw-chain-item" disabled={busy || !source}
-				>ENREGISTRER</button
+				>{t('ENREGISTRER')}</button
 			>
 		</div>
 		<div class="cw-chain ml-auto">
-			<button type="button" class="cmd cw-chain-item" onclick={onclose}>ANNULER</button>
+			<button type="button" class="cmd cw-chain-item" onclick={onclose}>{t('ANNULER')}</button>
 		</div>
 	</div>
 </form>

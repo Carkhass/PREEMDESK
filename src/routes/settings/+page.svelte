@@ -2,6 +2,7 @@
 	import { tick } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { sourceById, SOURCES } from '#lib/config/sources.js';
+	import { t } from '#lib/i18n/t.js';
 	import Background from '#lib/theme/Background.svelte';
 	import { cardVars } from '#lib/theme/appearance.js';
 	import { themeVars } from '#lib/theme/themes.js';
@@ -19,11 +20,11 @@
 
 	/** Pourquoi la visite est locale ou extérieure, en clair. */
 	const REASONS = {
-		cloudflare: 'passée par Cloudflare, donc extérieure',
-		unreadable: 'adresse illisible, donc extérieure',
-		'silent-proxy': 'venue d’un proxy déclaré sans X-Forwarded-For, donc extérieure',
-		lan: 'dans zones.lan',
-		'outside-lan': 'hors de zones.lan'
+		cloudflare: t('requête passée par Cloudflare (externe)'),
+		unreadable: t('adresse illisible (externe)'),
+		'silent-proxy': t('reçue via un proxy déclaré sans en-tête X-Forwarded-For (externe)'),
+		lan: t('dans zones.lan'),
+		'outside-lan': t('hors de zones.lan')
 	};
 
 	const rootStyle = $derived(
@@ -78,7 +79,7 @@
 			...notifyResults,
 			[index]: result?.message
 				? { ok: !!result.ok, message: result.message }
-				: { ok: false, message: 'Essai impossible.' }
+				: { ok: false, message: t('Essai impossible.') }
 		};
 		testing = null;
 	}
@@ -101,7 +102,7 @@
 		password = '';
 		busy = false;
 		if (result?.ok) await invalidateAll();
-		else loginMessage = result?.message ?? 'Connexion impossible.';
+		else loginMessage = result?.message ?? t('Connexion impossible.');
 	}
 
 	// Premier lancement : le code du journal, puis le mot de passe admin, deux fois.
@@ -113,7 +114,7 @@
 	async function setup(event) {
 		event.preventDefault();
 		if (setupPassword !== setupConfirm) {
-			setupMessage = 'Les deux mots de passe ne sont pas les mêmes.';
+			setupMessage = t('Les deux mots de passe ne correspondent pas.');
 			return;
 		}
 		busy = true;
@@ -128,7 +129,7 @@
 		if (result?.ok) {
 			setupPassword = setupConfirm = '';
 			await invalidateAll();
-		} else setupMessage = result?.message ?? 'Création impossible.';
+		} else setupMessage = result?.message ?? t('Création impossible.');
 	}
 
 	// Changer le mot de passe admin : l'actuel, puis le nouveau, deux fois.
@@ -142,7 +143,7 @@
 		if (nextPassword !== nextConfirm) {
 			passwordMessage = {
 				ok: false,
-				text: 'Les deux nouveaux mots de passe ne sont pas les mêmes.'
+				text: t('Les deux nouveaux mots de passe ne correspondent pas.')
 			};
 			return;
 		}
@@ -159,9 +160,9 @@
 			currentPassword = nextPassword = nextConfirm = '';
 			passwordMessage = {
 				ok: true,
-				text: 'Mot de passe changé. Les autres sessions et le terminal se referment.'
+				text: t('Mot de passe modifié. Les autres sessions ont été fermées et le terminal verrouillé.')
 			};
-		} else passwordMessage = { ok: false, text: result?.message ?? 'Changement impossible.' };
+		} else passwordMessage = { ok: false, text: result?.message ?? t('Changement impossible.') };
 	}
 
 	/* ---------- Le jeton MCP de l'assistant ---------- */
@@ -169,9 +170,9 @@
 	let mcpMessage = $state(/** @type {{ ok: boolean, text: string } | null} */ (null));
 	/** @type {Record<string, string>} */
 	const MCP_LEVELS = {
-		facts: 'FAITS : l’état, les mesures, les captures de la boîte noire sans leurs journaux.',
-		logs: 'JOURNAUX : les journaux des conteneurs en plus, masqués.',
-		all: 'TOUT : les vrais noms du réseau, pour un modèle qui tourne chez toi.'
+		facts: t('FAITS : l’état, les mesures et les captures de la boîte noire sans leurs journaux.'),
+		logs: t('JOURNAUX : les journaux des conteneurs en plus, masqués.'),
+		all: t('TOUT : les vrais noms du réseau, pour un modèle qui tourne chez toi.')
 	};
 	/** Crée (POST) ou retire (DELETE) le jeton. @param {'POST' | 'DELETE'} method */
 	async function setMcp(method) {
@@ -186,7 +187,7 @@
 		const result = await response?.json().catch(() => null);
 		busy = false;
 		if (!result?.ok) {
-			mcpMessage = { ok: false, text: result?.message ?? 'Impossible pour l’instant.' };
+			mcpMessage = { ok: false, text: result?.message ?? t('Impossible pour l’instant.') };
 			return;
 		}
 		mcpToken = result.token ?? '';
@@ -194,8 +195,10 @@
 			ok: true,
 			text:
 				method === 'POST'
-					? `Jeton créé : copie-le maintenant, il ne sera plus montré.${replaced ? ' L’ancien ne marche plus.' : ''}`
-					: 'Jeton retiré : le MCP est fermé.'
+					? replaced
+						? t('Jeton créé : copie-le maintenant, il ne sera plus affiché. L’ancien jeton est révoqué.')
+						: t('Jeton créé : copie-le maintenant, il ne sera plus affiché.')
+					: t('Jeton révoqué : le serveur MCP est désactivé.')
 		};
 		await invalidateAll();
 	}
@@ -242,7 +245,7 @@
 </script>
 
 <svelte:head>
-	<title>API et services · {data.title} · Preemdesk</title>
+	<title>{t('API et services')} · {data.title} · Preemdesk</title>
 </svelte:head>
 
 <div class="page" class:still={!data.appearance.animations} style={rootStyle}>
@@ -259,55 +262,51 @@
 
 	<div class="wrap">
 		<header class="top">
-			<h1 class="cw-tag">API ET SERVICES</h1>
+			<h1 class="cw-tag">{t('API ET SERVICES')}</h1>
 			<div class="ml-auto cw-chain">
 				{#if data.state === 'open'}
-					<button type="button" class="cmd cw-chain-item" onclick={logout}>SE DÉCONNECTER</button>
+					<button type="button" class="cmd cw-chain-item" onclick={logout}
+						>{t('SE DÉCONNECTER')}</button
+					>
 				{/if}
-				<a class="cmd cw-chain-item" href="/" data-sveltekit-reload>← TABLEAU DE BORD</a>
+				<a class="cmd cw-chain-item" href="/" data-sveltekit-reload>← {t('TABLEAU DE BORD')}</a>
 			</div>
 		</header>
 
 		{#if data.state === 'outside'}
-			<Panel tag="HORS DU RÉSEAU LOCAL">
-				<p class="text">
-					Cette page manipule tes clés d'API : elle ne s'ouvre que depuis ton réseau local. De
-					l'extérieur, Preemdesk reste un affichage.
-				</p>
+			<Panel tag={t('HORS DU RÉSEAU LOCAL')}>
+				<p class="text">{t('settings.outside.intro')}</p>
 				{#if data.visit.preview}
 					<p class="text">
-						C'est un aperçu : <a href="/settings?zone=lan" data-sveltekit-reload>?zone=lan</a> revient
-						à la zone détectée.
+						{t('C’est un aperçu :')}
+						<a href="/settings?zone=lan" data-sveltekit-reload>?zone=lan</a>
+						{t('revient à la zone détectée.')}
 					</p>
 				{:else if data.visit.reason === 'outside-lan'}
 					<p class="text">
-						Si cette adresse est l'un de tes appareils (Tailscale, un autre VPN, un second réseau),
-						ajoute sa plage à <code>zones.lan</code> dans le YAML, puis recharge la page :
+						{t('Si cette adresse est l’un de tes appareils (Tailscale, VPN, second réseau), ajoute sa plage à')}
+						<code>zones.lan</code>
+						{t('dans le YAML, puis recharge la page :')}
 					</p>
 					<pre class="code font-mono">zones:
   lan: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 127.0.0.0/8, "::1/128", "fc00::/7", "fe80::/10", 100.64.0.0/10]</pre>
 				{/if}
 			</Panel>
 		{:else if data.state === 'readonly'}
-			<Panel tag="LECTURE SEULE">
+			<Panel tag={t('LECTURE SEULE')}>
 				<p class="text">
-					L'écriture de la configuration est coupée : <code>PREEMDESK_READONLY</code> est posé, ou aucun
-					fichier de configuration n'existe.
+					{t('La modification de la configuration est désactivée :')}
+					<code>PREEMDESK_READONLY</code>
+					{t('est actif, ou aucun fichier de configuration n’existe.')}
 				</p>
 			</Panel>
 		{:else if data.state === 'unset'}
 			<div class="narrow">
-				<Panel tag="PREMIER LANCEMENT">
-					<p class="text">
-						Crée le mot de passe admin : il ouvre ces réglages, et le terminal le redemande à chaque
-						déverrouillage. Le code est dans le journal du conteneur (<code
-							>docker logs preemdesk</code
-						>, ou les journaux de la pile dans Portainer), sur la ligne « premier lancement ». Seule
-						son empreinte est gardée, dans <code>.env</code>.
-					</p>
+				<Panel tag={t('PREMIER LANCEMENT')}>
+					<p class="text">{t('settings.setup.intro')}</p>
 					<form class="login" onsubmit={setup}>
 						<label class="field">
-							<span class="label">Code du journal</span>
+							<span class="label">{t('Code du journal')}</span>
 							<!-- svelte-ignore a11y_autofocus -->
 							<input
 								class="input font-mono"
@@ -321,7 +320,7 @@
 							/>
 						</label>
 						<label class="field">
-							<span class="label">Mot de passe admin (8 caractères au moins)</span>
+							<span class="label">{t('Mot de passe admin (8 caractères au moins)')}</span>
 							<input
 								class="input font-mono"
 								type="password"
@@ -332,7 +331,7 @@
 							/>
 						</label>
 						<label class="field">
-							<span class="label">Le même, une seconde fois</span>
+							<span class="label">{t('Confirmer le mot de passe')}</span>
 							<input
 								class="input font-mono"
 								type="password"
@@ -348,23 +347,25 @@
 								<button
 									type="submit"
 									class="cmd save cw-chain-item"
-									disabled={busy || !setupCode || !setupPassword || !setupConfirm}>CRÉER</button
+									disabled={busy || !setupCode || !setupPassword || !setupConfirm}
+									>{t('CRÉER')}</button
 								>
 							</div>
 						</div>
 					</form>
 					<p class="text">
-						Ou, comme avant : la variable <code>PREEMDESK_PASSWORD</code> dans le conteneur, qui l'emporte
-						sur tout.
+						{t('Alternative : définir la variable d’environnement')}
+						<code>PREEMDESK_PASSWORD</code>
+						{t('sur le conteneur (elle reste prioritaire).')}
 					</p>
 				</Panel>
 			</div>
 		{:else if data.state === 'login'}
 			<div class="narrow">
-				<Panel tag="ACCÈS">
+				<Panel tag={t('ACCÈS')}>
 					<form class="login" onsubmit={login}>
 						<label class="field">
-							<span class="label">Mot de passe</span>
+							<span class="label">{t('Mot de passe')}</span>
 							<!-- svelte-ignore a11y_autofocus -->
 							<input
 								class="input font-mono"
@@ -379,7 +380,7 @@
 							<p class="message" role="status">{loginMessage}</p>
 							<div class="cw-chain">
 								<button type="submit" class="cmd save cw-chain-item" disabled={busy || !password}
-									>ENTRER</button
+									>{t('ENTRER')}</button
 								>
 							</div>
 						</div>
@@ -387,7 +388,7 @@
 				</Panel>
 			</div>
 		{:else}
-			<div class="cw-chain" role="group" aria-label="Rubrique">
+			<div class="cw-chain" role="group" aria-label={t('Rubrique')}>
 				<button
 					type="button"
 					class="cmd cw-chain-item"
@@ -416,20 +417,17 @@
 
 			{#if tab === 'admin'}
 				<div class="narrow">
-					<Panel tag="MOT DE PASSE ADMIN">
-						<p class="text">
-							Il ouvre ces réglages, et le terminal le redemande à chaque déverrouillage. Le changer
-							referme les autres sessions et le terminal.
-						</p>
+					<Panel tag={t('MOT DE PASSE ADMIN')}>
+						<p class="text">{t('settings.admin.password.intro')}</p>
 						{#if data.state === 'open' && data.adminFixed}
 							<p class="text">
-								Il est posé par une variable du conteneur (<code>PREEMDESK_PASSWORD</code>) :
-								change-le là, puis redéploie.
+								{t('Il est défini par la variable d’environnement')}
+								<code>PREEMDESK_PASSWORD</code> : {t('modifie cette variable puis redéploie le conteneur.')}
 							</p>
 						{:else}
 							<form class="login" onsubmit={changePassword}>
 								<label class="field">
-									<span class="label">Mot de passe actuel</span>
+									<span class="label">{t('Mot de passe actuel')}</span>
 									<input
 										class="input font-mono"
 										type="password"
@@ -439,7 +437,7 @@
 									/>
 								</label>
 								<label class="field">
-									<span class="label">Nouveau (8 caractères au moins)</span>
+									<span class="label">{t('Nouveau mot de passe (8 caractères au moins)')}</span>
 									<input
 										class="input font-mono"
 										type="password"
@@ -450,7 +448,7 @@
 									/>
 								</label>
 								<label class="field">
-									<span class="label">Le nouveau, une seconde fois</span>
+									<span class="label">{t('Confirmer le nouveau mot de passe')}</span>
 									<input
 										class="input font-mono"
 										type="password"
@@ -469,7 +467,7 @@
 											type="submit"
 											class="cmd save cw-chain-item"
 											disabled={busy || !currentPassword || !nextPassword || !nextConfirm}
-											>CHANGER</button
+											>{t('CHANGER')}</button
 										>
 									</div>
 								</div>
@@ -477,24 +475,17 @@
 						{/if}
 					</Panel>
 					<Panel tag="ASSISTANT // MCP">
+						<p class="text">{t('settings.mcp.intro')}</p>
 						<p class="text">
-							Ton agent IA lit Preemdesk par MCP : l'état, les services, les conteneurs, la boîte
-							noire. En lecture seule, du réseau local, avec un jeton à lui. Tout agent qui tourne
-							chez toi et parle MCP en HTTP avec un en-tête convient : Claude Code, Gemini CLI, VS
-							Code, Cursor… Pas les applications web (Gemini, claude.ai, ChatGPT) : elles appellent
-							depuis leurs serveurs, et le MCP ne répond qu'au réseau local.
-						</p>
-						<p class="text">
-							{MCP_LEVELS[data.mcp?.level ?? 'facts']} Le niveau se règle dans le YAML (<code
-								>assistant.mcp.level</code
-							>).
+							{MCP_LEVELS[data.mcp?.level ?? 'facts']}
+							{t('Le niveau se règle dans le YAML')} (<code>assistant.mcp.level</code>).
 						</p>
 						{#if mcpToken}
-							<p class="text">L'adresse et l'en-tête à donner à ton agent :</p>
+							<p class="text">{t('L’adresse et l’en-tête à donner à ton agent :')}</p>
 							<pre class="code select">{location.origin}/mcp</pre>
 							<pre class="code select">Authorization: Bearer {mcpToken}</pre>
 							<details class="text">
-								<summary>Commande toute prête pour Claude Code ou Gemini CLI</summary>
+								<summary>{t('Commande prête à l’emploi pour Claude Code ou Gemini CLI')}</summary>
 								{#each ['claude', 'gemini'] as agent (agent)}
 									<pre
 										class="code select">{agent} mcp add --transport http preemdesk {location.origin}/mcp --header "Authorization: Bearer {mcpToken}"</pre>
@@ -504,7 +495,9 @@
 						<div class="login-foot">
 							<p class="message" class:ok={mcpMessage?.ok} role="status">
 								{mcpMessage?.text ??
-									(data.mcp?.active ? 'Un jeton est actif.' : 'Aucun jeton : le MCP est fermé.')}
+									(data.mcp?.active
+										? t('Un jeton est actif.')
+										: t('Aucun jeton actif : le serveur MCP est désactivé.'))}
 							</p>
 							<div class="cw-chain">
 								{#if data.mcp?.active}
@@ -512,7 +505,7 @@
 										type="button"
 										class="cmd cw-chain-item"
 										disabled={busy}
-										onclick={() => setMcp('DELETE')}>RETIRER</button
+										onclick={() => setMcp('DELETE')}>{t('RETIRER')}</button
 									>
 								{/if}
 								<button
@@ -520,7 +513,7 @@
 									class="cmd save cw-chain-item"
 									disabled={busy}
 									onclick={() => setMcp('POST')}
-									>{data.mcp?.active ? 'REMPLACER' : 'CRÉER UN JETON'}</button
+									>{data.mcp?.active ? t('REMPLACER') : t('CRÉER UN JETON')}</button
 								>
 							</div>
 						</div>
@@ -536,22 +529,19 @@
 			{/if}
 
 			{#if tab === 'sources'}
-				<p class="intro">
-					Le YAML reste la référence : ce que tu enregistres ici s'y écrit, en gardant ses
-					commentaires. Les clés vont dans <code>.env</code> et ne reviennent jamais jusqu'à cette page.
-				</p>
+				<p class="intro">{t('settings.sources.intro')}</p>
 				<div class="cw-chain">
 					<button
 						type="button"
 						class="cmd cw-chain-item"
 						id="add-source"
 						aria-expanded={opened === 'add-source'}
-						onclick={() => ((preset = null), toggle('add-source'))}>+ AJOUTER UNE API</button
+						onclick={() => ((preset = null), toggle('add-source'))}>{t('+ AJOUTER UNE API')}</button
 					>
 				</div>
 				{#if opened === 'add-source'}
 					<div class="new">
-						<Panel tag="NOUVELLE API">
+						<Panel tag={t('NOUVELLE API')}>
 							<AddSourceForm
 								logos={data.appearance.serviceLogos}
 								taken={[...sourceStates.values()]
@@ -588,7 +578,7 @@
 												>{source.name}{state.id !== state.kind ? ` · ${state.id}` : ''}</span
 											>
 											<span class="row-note font-mono">
-												{hostOf(state.values.url) || state.values.host || 'configurée'}
+												{hostOf(state.values.url) || state.values.host || t('configurée')}
 											</span>
 										</button>
 										{#if opened === state.id}
@@ -607,7 +597,7 @@
 					{/each}
 				</div>
 				{#if !sourceGroups.length}
-					<p class="text">Aucune API connectée pour l'instant.</p>
+					<p class="text">{t('Aucune API connectée pour l’instant.')}</p>
 				{/if}
 				<!-- Où partent les alertes : écrites sous notify: dans le YAML, leurs secrets dans .env. -->
 				<div class="grid">
@@ -621,8 +611,8 @@
 										<span class="row-name">{destination.label}</span>
 										<span class="row-note font-mono"
 											>{destination.kind} · {destination.min === 'critical'
-												? 'alertes critiques'
-												: 'toutes les alertes'}</span
+												? t('alertes critiques')
+												: t('toutes les alertes')}</span
 										>
 										<div class="cw-chain">
 											<button
@@ -630,15 +620,15 @@
 												class="cmd cw-chain-item"
 												disabled={testing !== null}
 												onclick={() => testNotify(destination.index)}
-												>{testing === destination.index ? 'ENVOI…' : 'ENVOYER UN ESSAI'}</button
+												>{testing === destination.index ? t('ENVOI…') : t('ENVOYER UN ESSAI')}</button
 											>
 											{#if destination.known}
 												<button
 													type="button"
 													class="cmd cw-chain-item"
 													aria-expanded={opened === id}
-													aria-label="Modifier {destination.label}"
-													onclick={() => toggle(id)}>MODIFIER</button
+													aria-label={t('Modifier {name}', { name: destination.label })}
+													onclick={() => toggle(id)}>{t('MODIFIER')}</button
 												>
 											{/if}
 										</div>
@@ -660,10 +650,7 @@
 								{/each}
 							</ul>
 						{:else}
-							<p class="text">
-								Aucune destination. Les alertes peuvent partir vers Discord, Telegram, ntfy, Gotify
-								ou un webhook, même page fermée.
-							</p>
+							<p class="text">{t('settings.notify.empty')}</p>
 						{/if}
 						{#if (data.notify?.length ?? 0) < 10}
 							<div class="cw-chain">
@@ -671,7 +658,7 @@
 									type="button"
 									class="cmd cw-chain-item"
 									aria-expanded={opened === 'notify-new'}
-									onclick={() => toggle('notify-new')}>+ AJOUTER UNE DESTINATION</button
+									onclick={() => toggle('notify-new')}>{t('+ AJOUTER UNE DESTINATION')}</button
 								>
 							</div>
 						{/if}
@@ -682,33 +669,32 @@
 				</div>
 			{:else if tab === 'services'}
 				<p class="intro">
-					Les services de la carte Services. Chacun est surveillé à son adresse, sauf indication
-					contraire.
+					{t('Les services de la carte Services. Chacun est surveillé à son adresse, sauf indication contraire.')}
 				</p>
 				<div class="cw-chain">
 					<button
 						type="button"
 						class="cmd cw-chain-item"
 						aria-expanded={opened === 'new'}
-						onclick={() => toggle('new')}>+ AJOUTER UN SERVICE</button
+						onclick={() => toggle('new')}>{t('+ AJOUTER UN SERVICE')}</button
 					>
 					<button
 						type="button"
 						class="cmd cw-chain-item"
 						aria-expanded={opened === 'import'}
-						onclick={() => toggle('import')}>IMPORTER DEPUIS HOMEPAGE</button
+						onclick={() => toggle('import')}>{t('IMPORTER DEPUIS HOMEPAGE')}</button
 					>
 				</div>
 				{#if opened === 'import'}
 					<div class="new">
-						<Panel tag="IMPORT HOMEPAGE">
+						<Panel tag={t('IMPORT HOMEPAGE')}>
 							<HomepageImport revision={data.revision} onclose={() => (opened = null)} />
 						</Panel>
 					</div>
 				{/if}
 				{#if opened === 'new'}
 					<div class="new">
-						<Panel tag="NOUVEAU SERVICE">
+						<Panel tag={t('NOUVEAU SERVICE')}>
 							<ServiceForm
 								groups={services}
 								revision={data.revision}
@@ -755,18 +741,19 @@
 					{/each}
 				</div>
 				{#if !services.length}
-					<p class="text">Aucun service pour l'instant.</p>
+					<p class="text">{t('Aucun service pour l’instant.')}</p>
 				{/if}
 			{/if}
 		{/if}
 		<p class="visit cw-label">
-			Ta visite : <span class="font-mono">{data.visit.address ?? 'adresse inconnue'}</span>{data
-				.visit.proxied
-				? ', transmise par le proxy'
-				: ''}, {data.visit.preview ? 'aperçu ?zone=outside' : REASONS[data.visit.reason]} · zone {data
-				.visit.zone === 'lan'
-				? 'locale'
-				: 'extérieure'}
+			{t('Ta visite :')}
+			<span class="font-mono">{data.visit.address ?? t('adresse inconnue')}</span>{data.visit
+				.proxied
+				? t(', transmise par le proxy')
+				: ''}, {data.visit.preview ? t('aperçu ?zone=outside') : REASONS[data.visit.reason]} · {t(
+				'zone {zone}',
+				{ zone: data.visit.zone === 'lan' ? t('locale') : t('extérieure') }
+			)}
 		</p>
 	</div>
 </div>

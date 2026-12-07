@@ -1,5 +1,6 @@
 <script>
 	import { invalidateAll } from '$app/navigation';
+	import { locale, t } from '#lib/i18n/t.js';
 	import Panel from '#lib/ui/Panel.svelte';
 	import { MAX_NAME_LENGTH } from '#lib/config/backups.js';
 
@@ -16,13 +17,13 @@
 	/** Ce qui a écrit le fichier, en clair. */
 	/** @type {Record<string, string>} */
 	const CAUSES = {
-		interface: 'disposition et cartes',
-		appearance: 'apparence',
-		sources: 'sources (onglet API)',
-		services: 'services',
-		yaml: 'onglet YAML',
-		notify: 'notifications',
-		restore: 'restauration'
+		interface: t('disposition et cartes'),
+		appearance: t('apparence'),
+		sources: t('sources (onglet API)'),
+		services: t('services'),
+		yaml: t('onglet YAML'),
+		notify: t('notifications'),
+		restore: t('restauration')
 	};
 
 	let backups = $state(/** @type {Backup[]} */ ([]));
@@ -33,7 +34,7 @@
 	let confirming = $state(/** @type {string | null} */ (null));
 
 	const when = (/** @type {number} */ at) =>
-		new Date(at).toLocaleString('fr-FR', {
+		new Date(at).toLocaleString(locale(), {
 			weekday: 'short',
 			day: '2-digit',
 			month: 'short',
@@ -41,7 +42,8 @@
 			minute: '2-digit'
 		});
 	const labelOf = (/** @type {Backup} */ backup) =>
-		backup.name ?? `avant ${CAUSES[backup.cause ?? ''] ?? 'une écriture'}`;
+		backup.name ??
+		t('avant {cause}', { cause: CAUSES[backup.cause ?? ''] ?? t('une écriture') });
 
 	async function refresh() {
 		const response = await fetch('/api/settings/backups').catch(() => null);
@@ -63,7 +65,9 @@
 		if (response?.status === 401) return invalidateAll();
 		const result = await response?.json().catch(() => null);
 		if (!response?.ok || !result?.backups) {
-			notice = result?.message ?? `Refusé (${response?.status ?? 'serveur injoignable'}).`;
+			notice =
+				result?.message ??
+				t('Refusé ({status}).', { status: response?.status ?? t('serveur injoignable') });
 			return false;
 		}
 		backups = result.backups;
@@ -74,7 +78,7 @@
 		const clean = name.trim();
 		if (!clean || busy) return;
 		if (await act({ action: 'name', name: clean })) {
-			notice = `Version en place sauvegardée sous « ${clean} ».`;
+			notice = t('Version actuelle sauvegardée sous « {name} ».', { name: clean });
 			name = '';
 		}
 	}
@@ -87,7 +91,7 @@
 		if (response?.status === 401) return invalidateAll();
 		const result = await response?.json().catch(() => null);
 		if (!response?.ok || typeof result?.text !== 'string') {
-			notice = result?.message ?? 'Sauvegarde illisible.';
+			notice = result?.message ?? t('Sauvegarde illisible.');
 			return;
 		}
 		notice = '';
@@ -101,12 +105,8 @@
 	});
 </script>
 
-<Panel tag="SAUVEGARDES">
-	<p class="text">
-		Avant chaque écriture, la version en place est gardée : les 20 dernières, plus une par jour sur
-		14 jours. Une version nommée reste jusqu'à ce que tu la supprimes. <code>.env</code> n'est
-		jamais sauvegardé : les clés restent des références <code>${'{'}…{'}'}</code>.
-	</p>
+<Panel tag={t('SAUVEGARDES')}>
+	<p class="text">{t('settings.backups.intro')}</p>
 
 	<form
 		class="name-row"
@@ -116,20 +116,20 @@
 		}}
 	>
 		<label class="field">
-			<span class="cw-label">Sauvegarder la version en place sous</span>
+			<span class="cw-label">{t('Sauvegarder la version actuelle sous')}</span>
 			<input
 				class="input font-mono"
 				bind:value={name}
 				maxlength={MAX_NAME_LENGTH}
-				placeholder="avant refonte du desk Réseau"
+				placeholder={t('avant refonte du desk Réseau')}
 			/>
 		</label>
 		<div class="cw-chain">
 			<button type="submit" class="cmd cw-chain-item" disabled={!name.trim() || busy}
-				>SAUVEGARDER</button
+				>{t('SAUVEGARDER')}</button
 			>
 			<a class="cmd cw-chain-item" href="/api/settings/backups?file=current&download=1" download
-				>TÉLÉCHARGER</a
+				>{t('TÉLÉCHARGER')}</a
 			>
 		</div>
 	</form>
@@ -144,13 +144,14 @@
 					<span class="what">{labelOf(backup)}</span>
 					<span class="actions cw-chain">
 						<button type="button" class="cmd cw-chain-item" onclick={() => restore(backup)}
-							>RESTAURER</button
+							>{t('RESTAURER')}</button
 						>
 						<a
 							class="cmd cw-chain-item"
 							href="/api/settings/backups?file={encodeURIComponent(backup.file)}&download=1"
 							download
-							aria-label="Télécharger la sauvegarde du {when(backup.at)}">TÉLÉCHARGER</a
+							aria-label={t('Télécharger la sauvegarde du {date}', { date: when(backup.at) })}
+							>{t('TÉLÉCHARGER')}</a
 						>
 						{#if backup.kind === 'named'}
 							<button
@@ -167,7 +168,7 @@
 									await act({ action: 'delete', file: backup.file });
 								}}
 								onblur={() => (confirming = null)}
-								>{confirming === backup.file ? 'OUI ?' : 'SUPPRIMER'}</button
+								>{confirming === backup.file ? t('OUI ?') : t('SUPPRIMER')}</button
 							>
 						{/if}
 					</span>
@@ -176,7 +177,7 @@
 		</ul>
 	{:else}
 		<p class="text empty">
-			Aucune sauvegarde pour l'instant : la première naîtra à la prochaine écriture.
+			{t('Aucune sauvegarde pour l’instant : la première sera créée à la prochaine modification.')}
 		</p>
 	{/if}
 </Panel>
@@ -191,11 +192,6 @@
 	.empty {
 		margin: 0.8rem 0 0;
 		color: var(--color-label);
-	}
-	code {
-		color: var(--acc);
-		font-family: var(--font-mono);
-		font-size: 0.85em;
 	}
 	.name-row {
 		display: flex;

@@ -1,6 +1,7 @@
 <script>
 	import { onMount, untrack } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
+	import { t } from '#lib/i18n/t.js';
 	import Panel from '#lib/ui/Panel.svelte';
 	import YamlBackups from './YamlBackups.svelte';
 
@@ -109,13 +110,15 @@
 			restoredFrom = null;
 			dirty = sent !== text();
 			mark([]);
-			notice = "Enregistré. L'ancienne version est dans les sauvegardes, plus bas.";
+			notice = t('Enregistré. L’ancienne version est dans les sauvegardes, plus bas.');
 			await invalidateAll();
 		} else if (result?.errors) {
 			mark(result.errors);
-			notice = "Rien n'a été écrit : corrige les lignes signalées.";
+			notice = t('Rien n’a été écrit : corrige les lignes signalées.');
 		} else {
-			notice = `Enregistrement refusé (${status || 'serveur injoignable'}).`;
+			notice = t('Enregistrement refusé ({reason}).', {
+				reason: status || t('serveur injoignable')
+			});
 		}
 		return true;
 	}
@@ -164,7 +167,10 @@
 		if (!view || phase !== 'ready') return;
 		view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: content } });
 		restoredFrom = file;
-		notice = `Version « ${label} » chargée : relis-la, puis ENREGISTRER. Ctrl+Z revient en arrière.`;
+		notice = t(
+			'Version « {label} » chargée : relis-la, puis clique sur ENREGISTRER. Ctrl+Z revient en arrière.',
+			{ label }
+		);
 		host.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 	}
 
@@ -228,7 +234,7 @@
 							{ key: 'Mod-s', preventDefault: true, run: () => (save(), true) },
 							indentWithTab
 						]),
-						EditorView.contentAttributes.of({ 'aria-label': 'Fichier de configuration YAML' }),
+						EditorView.contentAttributes.of({ 'aria-label': t('Fichier de configuration YAML') }),
 						EditorView.updateListener.of((update) => {
 							if (!update.docChanged) return;
 							dirty = update.state.doc.toString() !== original;
@@ -261,32 +267,23 @@
 
 	const status = $derived(
 		saving
-			? 'Enregistrement…'
+			? t('Enregistrement…')
 			: checking
-				? 'Vérification…'
+				? t('Vérification…')
 				: errors.length
-					? `${errors.length} erreur${errors.length > 1 ? 's' : ''}`
+					? t({ one: '{n} erreur', other: '{n} erreurs' }, { n: errors.length })
 					: dirty
-						? 'Valide, non enregistré'
-						: 'Valide, enregistré'
+						? t('Valide, non enregistré')
+						: t('Valide, enregistré')
 	);
 </script>
 
 <div class="yaml">
-	<p class="intro">
-		Le fichier entier, commentaires compris. Chaque modification est vérifiée par le serveur, et
-		rien ne s'écrit tant qu'une ligne est en erreur. Les clés restent dans <code>.env</code> : ici,
-		seulement leurs références <code>${'{'}…{'}'}</code>. Survole une clé pour savoir ce qu'elle
-		règle ; <kbd>Ctrl</kbd>+<kbd>Espace</kbd> propose les clés ou les valeurs possibles.
-		<kbd>Ctrl</kbd>+<kbd>S</kbd> enregistre ; <kbd>Échap</kbd> puis <kbd>Tab</kbd> quitte l'éditeur.
-	</p>
+	<p class="intro">{t('settings.yaml.intro')}</p>
 
 	{#if phase === 'blocked'}
-		<Panel tag="CLÉS EN CLAIR" tagColor="var(--color-warn)">
-			<p class="text">
-				Le fichier contient des clés écrites en clair : il ne sera pas envoyé à cette page tant
-				qu'elles y restent. Ressaisis chacune dans l'onglet API, elle ira dans <code>.env</code>.
-			</p>
+		<Panel tag={t('CLÉS EN CLAIR')} tagColor="var(--color-warn)">
+			<p class="text">{t('settings.yaml.blocked')}</p>
 			<ul class="issues">
 				{#each blocked as issue (issue.key)}
 					<li class="issue font-mono">
@@ -297,13 +294,13 @@
 			</ul>
 		</Panel>
 	{:else if phase === 'failed'}
-		<Panel tag="FICHIER YAML" status="down" hasData={false}>
-			<p class="text">Lecture impossible.</p>
+		<Panel tag={t('FICHIER YAML')} status="down" hasData={false}>
+			<p class="text">{t('Lecture impossible.')}</p>
 		</Panel>
 	{/if}
 
 	<div class:hidden={phase === 'blocked' || phase === 'failed'}>
-		<Panel tag="FICHIER YAML">
+		<Panel tag={t('FICHIER YAML')}>
 			{#snippet aside()}
 				<p
 					class="status font-mono"
@@ -311,13 +308,13 @@
 					class:pending={dirty && !errors.length}
 					role="status"
 				>
-					{phase === 'loading' ? 'Chargement…' : status}
+					{phase === 'loading' ? t('Chargement…') : status}
 				</p>
 			{/snippet}
 			<div class="editor" bind:this={host}></div>
 
 			{#if errors.length}
-				<ul class="issues" aria-label="Erreurs">
+				<ul class="issues" aria-label={t('Erreurs')}>
 					{#each errors as issue, i (`${issue.key}-${issue.line}-${i}`)}
 						<li>
 							<button
@@ -338,27 +335,28 @@
 			<div class="foot">
 				<p class="notice font-mono" role="status">
 					{#if conflict}
-						Le fichier a changé ailleurs depuis son ouverture. RECHARGER reprend la version du
-						disque et abandonne tes modifications.
+						{t(
+							'Le fichier a changé ailleurs depuis son ouverture. Clique sur RECHARGER pour reprendre la version du disque et abandonner tes modifications.'
+						)}
 					{:else}
 						{notice}
 					{/if}
 				</p>
 				<div class="cw-chain">
 					{#if conflict}
-						<button type="button" class="cmd cw-chain-item" onclick={load}>RECHARGER</button>
+						<button type="button" class="cmd cw-chain-item" onclick={load}>{t('RECHARGER')}</button>
 					{/if}
 					<button
 						type="button"
 						class="cmd cw-chain-item"
 						disabled={!dirty || saving}
-						onclick={revert}>ANNULER LES MODIFICATIONS</button
+						onclick={revert}>{t('ANNULER LES MODIFICATIONS')}</button
 					>
 					<button
 						type="button"
 						class="cmd save cw-chain-item"
 						disabled={!dirty || saving || conflict || phase !== 'ready'}
-						onclick={save}>ENREGISTRER</button
+						onclick={save}>{t('ENREGISTRER')}</button
 					>
 				</div>
 			</div>
@@ -388,18 +386,6 @@
 	.text {
 		margin: 0;
 		color: var(--color-ink);
-	}
-	code {
-		color: var(--acc);
-		font-family: var(--font-mono);
-		font-size: 0.85em;
-	}
-	kbd {
-		padding: 0 0.3em;
-		border: 1px solid var(--color-line);
-		color: var(--color-bright);
-		font-family: var(--font-mono);
-		font-size: 0.8em;
 	}
 	.status {
 		margin: 0;

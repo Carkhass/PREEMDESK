@@ -1,4 +1,5 @@
 <script>
+	import { t } from '#lib/i18n/t.js';
 	import { refresh, send } from './send.js';
 
 	/** @type {{ revision: number, onclose: () => void }} */
@@ -8,9 +9,9 @@
 		[
 			'services',
 			'services.yaml',
-			'Groupes, services et leurs cartes (sonarr, proxmox, qbittorrent…).'
+			t('Groupes, services et leurs cartes (sonarr, proxmox, qbittorrent…).')
 		],
-		['bookmarks', 'bookmarks.yaml', 'Facultatif : tes favoris, pour la carte LIENS.']
+		['bookmarks', 'bookmarks.yaml', t('Facultatif : tes favoris, pour la carte LIENS.')]
 	]);
 
 	let files = $state({ services: '', bookmarks: '' });
@@ -53,14 +54,14 @@
 		const result = await send('/api/settings/import', { revision, ...files, apply });
 		busy = false;
 		if (!('plan' in result)) {
-			message = result.message ?? 'Refusé.';
+			message = result.message ?? t('Refusé.');
 			return;
 		}
 		plan = result.plan;
 		if (!apply) return;
 		done = true;
 		const failed = /** @type {string[]} */ (/** @type {any} */ (result).failed ?? []);
-		message = failed.length ? `Importé, sauf : ${failed.join(' ; ')}` : '';
+		message = failed.length ? t('Importé, sauf : {list}', { list: failed.join(' ; ') }) : '';
 		await refresh();
 	}
 </script>
@@ -68,15 +69,23 @@
 <div class="sheet">
 	{#if done}
 		<p class="ok font-mono" role="status">
-			Import écrit : {count?.services} service{count?.services === 1 ? '' : 's'}, {plan.sources
-				.length} API, {count?.bookmarks} favori{count?.bookmarks === 1 ? '' : 's'}. Une sauvegarde
-			du YAML d'avant est dans l'onglet YAML.
+			{t(
+				'Import terminé : {services}, {apis}, {bookmarks}. Une sauvegarde de la configuration précédente est disponible dans l’onglet YAML.',
+				{
+					services: t(
+						{ one: '{n} service', other: '{n} services' },
+						{ n: count?.services ?? 0 }
+					),
+					apis: t({ one: '{n} API', other: '{n} API' }, { n: plan.sources.length }),
+					bookmarks: t(
+						{ one: '{n} favori', other: '{n} favoris' },
+						{ n: count?.bookmarks ?? 0 }
+					)
+				}
+			)}
 		</p>
 	{:else}
-		<p class="hint">
-			Colle le contenu de tes fichiers Homepage (dossier <code>config/</code> de Homepage), ou
-			charge-les. Rien ne s'écrit avant IMPORTER. Les clés vont dans <code>.env</code>.
-		</p>
+		<p class="hint">{t('settings.homepage.intro')}</p>
 		{#each FILES as [key, name, hint] (key)}
 			<div class="field">
 				<label class="label" for="import-{key}">{name}</label>
@@ -90,7 +99,7 @@
 				<span class="row">
 					<span class="hint">{hint}</span>
 					<label class="file font-mono">
-						CHARGER LE FICHIER
+						{t('CHARGER LE FICHIER')}
 						<input
 							type="file"
 							accept=".yaml,.yml,text/yaml"
@@ -105,11 +114,15 @@
 	{#if plan && !done}
 		<div class="plan" aria-live="polite">
 			{#if empty}
-				<p class="hint">Rien à ajouter : tout y est déjà, ou les fichiers sont vides.</p>
+				<p class="hint">
+					{t('Rien à importer : ces éléments existent déjà ou les fichiers sont vides.')}
+				</p>
 			{:else}
 				<p class="sum font-mono">
-					{count?.services} service{count?.services === 1 ? '' : 's'} · {plan.sources.length} API ·
-					{count?.bookmarks} favori{count?.bookmarks === 1 ? '' : 's'}
+					{t({ one: '{n} service', other: '{n} services' }, { n: count?.services ?? 0 })} · {t(
+						{ one: '{n} API', other: '{n} API' },
+						{ n: plan.sources.length }
+					)} · {t({ one: '{n} favori', other: '{n} favoris' }, { n: count?.bookmarks ?? 0 })}
 				</p>
 				{#each plan.services as group (group.group)}
 					<p class="line">
@@ -125,13 +138,13 @@
 				{/each}
 				{#each plan.bookmarks as group (group.group)}
 					<p class="line">
-						<span class="what">Favoris {group.group}</span>
+						<span class="what">{t('Favoris')} {group.group}</span>
 						{group.items.map((/** @type {any} */ item) => item.name).join(', ')}
 					</p>
 				{/each}
 			{/if}
 			{#if plan.notes.length}
-				<p class="label">À FAIRE À LA MAIN</p>
+				<p class="label">{t('À FAIRE À LA MAIN')}</p>
 				<ul class="notes">
 					{#each plan.notes as note, index (index)}<li>{note}</li>{/each}
 				</ul>
@@ -148,20 +161,20 @@
 						type="button"
 						class="cmd save cw-chain-item"
 						disabled={busy}
-						onclick={() => run(true)}>IMPORTER</button
+						onclick={() => run(true)}>{t('IMPORTER')}</button
 					>
 				{:else}
 					<button
 						type="button"
 						class="cmd save cw-chain-item"
 						disabled={busy || !(files.services.trim() || files.bookmarks.trim())}
-						onclick={() => run(false)}>ANALYSER</button
+						onclick={() => run(false)}>{t('ANALYSER')}</button
 					>
 				{/if}
 			</div>
 		{/if}
 		<div class="cw-chain ml-auto">
-			<button type="button" class="cmd cw-chain-item" onclick={onclose}>FERMER</button>
+			<button type="button" class="cmd cw-chain-item" onclick={onclose}>{t('FERMER')}</button>
 		</div>
 	</div>
 </div>

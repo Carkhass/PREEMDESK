@@ -1,5 +1,6 @@
 <script>
 	import { untrack } from 'svelte';
+	import { t } from '#lib/i18n/t.js';
 	import SourceFields from './SourceFields.svelte';
 	import { formValues, sourceValues } from './source-values.js';
 	import { refresh, send } from './send.js';
@@ -43,17 +44,17 @@
 		errors = Object.fromEntries((list ?? []).map((error) => [error.field, error.message]));
 		const known = new Set(source.fields.map((field) => field.key));
 		const general = (list ?? []).find((error) => !known.has(error.field));
-		say(general?.message ?? 'À corriger avant de continuer.', 'bad');
+		say(general?.message ?? t('À corriger avant de continuer.'), 'bad');
 	}
 
 	async function test() {
 		busy = true;
 		errors = {};
-		say('Essai en cours…', 'ok');
+		say(t('Essai en cours…'), 'ok');
 		const result = await send('/api/settings/test', { ...target(), values: values() });
 		busy = false;
 		if (result.errors?.length) showErrors(result.errors);
-		else say(result.message ?? (result.ok ? 'Connecté.' : 'Échec.'), result.ok ? 'ok' : 'bad');
+		else say(result.message ?? (result.ok ? t('Connecté.') : t('Échec.')), result.ok ? 'ok' : 'bad');
 	}
 
 	/** @param {SubmitEvent} event */
@@ -70,10 +71,10 @@
 		busy = false;
 		if (result.ok) {
 			for (const field of source.fields) if (field.kind === 'secret') form[field.key] = '';
-			say('Enregistré.', 'ok');
+			say(t('Enregistré.'), 'ok');
 			await refresh();
 		} else if (result.errors?.length) showErrors(result.errors);
-		else say(result.message ?? 'Refusé.', 'bad');
+		else say(result.message ?? t('Refusé.'), 'bad');
 	}
 
 	/** @param {boolean} [withTile] Retire aussi sa tuile de Services. */
@@ -88,7 +89,12 @@
 			if (!cleared.ok) {
 				busy = false;
 				confirming = false;
-				say(`API retirée, mais pas sa tuile : ${cleared.message ?? 'refusée'}.`, 'bad');
+				say(
+					t('API retirée, mais pas sa tuile : {reason}.', {
+						reason: cleared.message ?? t('refusée')
+					}),
+					'bad'
+				);
 				await refresh();
 				return;
 			}
@@ -98,7 +104,7 @@
 		if (result.ok) {
 			onclose();
 			await refresh();
-		} else say(result.message ?? 'Refusé.', 'bad');
+		} else say(result.message ?? t('Refusé.'), 'bad');
 	}
 </script>
 
@@ -111,8 +117,12 @@
 	</p>
 	<div class="foot">
 		<div class="cw-chain">
-			<button type="button" class="cmd cw-chain-item" disabled={busy} onclick={test}>TESTER</button>
-			<button type="submit" class="cmd save cw-chain-item" disabled={busy}>ENREGISTRER</button>
+			<button type="button" class="cmd cw-chain-item" disabled={busy} onclick={test}
+				>{t('TESTER')}</button
+			>
+			<button type="submit" class="cmd save cw-chain-item" disabled={busy}
+				>{t('ENREGISTRER')}</button
+			>
 		</div>
 		<div class="cw-chain ml-auto">
 			{#if stored.configured}
@@ -121,32 +131,32 @@
 						type="button"
 						class="cmd danger cw-chain-item"
 						disabled={busy}
-						onclick={() => remove(true)}>API ET TUILE</button
+						onclick={() => remove(true)}>{t('API ET TUILE')}</button
 					>
 					<button type="button" class="cmd cw-chain-item" disabled={busy} onclick={() => remove()}
-						>API SEULE</button
+						>{t('API SEULE')}</button
 					>
 					<button type="button" class="cmd cw-chain-item" onclick={() => (confirming = false)}
-						>GARDER</button
+						>{t('GARDER')}</button
 					>
 				{:else if confirming}
 					<button
 						type="button"
 						class="cmd danger cw-chain-item"
 						disabled={busy}
-						onclick={() => remove()}>CONFIRMER</button
+						onclick={() => remove()}>{t('CONFIRMER')}</button
 					>
 					<button type="button" class="cmd cw-chain-item" onclick={() => (confirming = false)}
-						>GARDER</button
+						>{t('GARDER')}</button
 					>
 				{:else}
 					<button type="button" class="cmd cw-chain-item" onclick={() => (confirming = true)}
-						>RETIRER</button
+						>{t('RETIRER')}</button
 					>
 				{/if}
 			{/if}
 			{#if !confirming}
-				<button type="button" class="cmd cw-chain-item" onclick={onclose}>FERMER</button>
+				<button type="button" class="cmd cw-chain-item" onclick={onclose}>{t('FERMER')}</button>
 			{/if}
 		</div>
 	</div>

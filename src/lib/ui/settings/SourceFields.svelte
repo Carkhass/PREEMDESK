@@ -1,4 +1,5 @@
 <script>
+	import { t } from '#lib/i18n/t.js';
 	import { send } from './send.js';
 	/**
 	 * Les champs d'une source, tels que le catalogue les décrit : ceux de l'onglet API et ceux de la
@@ -25,17 +26,17 @@
 	let pairBad = $state(false);
 	async function pair() {
 		pairBad = false;
-		pairNote = 'Demande envoyée…';
+		pairNote = t('Demande envoyée…');
 		pairing = 'wait';
 		const started = await send('/api/settings/freebox', { url: String(form.url ?? '').trim() });
 		if (!started.ok) {
 			pairing = '';
 			pairBad = true;
-			pairNote = started.message ?? 'Refusé.';
+			pairNote = started.message ?? t('Refusé.');
 			return;
 		}
 		const id = /** @type {any} */ (started).id;
-		pairNote = 'Valide d’un ✓ sur l’écran de la Freebox…';
+		pairNote = t('Valide d’un ✓ sur l’écran de la Freebox…');
 		const until = Date.now() + 3 * 60_000;
 		while (Date.now() < until) {
 			await new Promise((resolve) => setTimeout(resolve, 2000));
@@ -43,27 +44,27 @@
 			if (!result.ok) {
 				pairing = '';
 				pairBad = true;
-				pairNote = result.message ?? 'Serveur injoignable.';
+				pairNote = result.message ?? t('Serveur injoignable.');
 				return;
 			}
 			if (result.status === 'pending') continue;
 			if (result.status === 'granted') {
 				form.key = `pairing:${id}`;
-				pairNote = 'Appairée. ENREGISTRER garde le jeton (dans .env).';
+				pairNote = t('Appairée. Clique sur ENREGISTRER pour garder le jeton (dans .env).');
 			} else {
 				pairBad = true;
 				pairNote =
 					result.status === 'denied'
-						? 'Refusée sur la box.'
+						? t('Refusée sur la box.')
 						: result.status === 'timeout'
-							? 'Pas de réponse sur la box à temps : recommence.'
-							: 'Appairage perdu : recommence.';
+							? t('Pas de réponse sur la box à temps : recommence.')
+							: t('Appairage perdu : recommence.');
 			}
 			pairing = '';
 			return;
 		}
 		pairBad = true;
-		pairNote = 'Toujours rien sur la box : recommence.';
+		pairNote = t('Toujours aucune réponse sur la box : recommence.');
 		pairing = '';
 	}
 </script>
@@ -101,12 +102,12 @@
 					autocomplete="new-password"
 					disabled={secret?.locked}
 					placeholder={secret?.locked
-						? 'imposée par le serveur'
+						? t('imposée par le serveur')
 						: secret?.set
-							? 'définie'
+							? t('définie')
 							: field.required
-								? 'à renseigner'
-								: 'facultatif'}
+								? t('à renseigner')
+								: t('facultatif')}
 					aria-invalid={Boolean(errors[field.key])}
 					bind:value={form[field.key]}
 				/>
@@ -132,7 +133,7 @@
 			{:else}
 				{#if field.help}<span class="hint">{field.help}</span>{/if}
 				{#if field.key === 'url' && defaultPort}
-					<span class="hint">Port par défaut : {defaultPort}</span>
+					<span class="hint">{t('Port par défaut : {port}', { port: defaultPort })}</span>
 				{/if}
 				{#if source.id === 'freebox' && field.key === 'key'}
 					<span class="pair">
@@ -140,7 +141,7 @@
 							type="button"
 							class="cw-card-action"
 							disabled={Boolean(pairing) || !String(form.url ?? '').trim()}
-							onclick={pair}>{pairing ? '…' : 'APPAIRER'}</button
+							onclick={pair}>{pairing ? '…' : t('APPAIRER')}</button
 						>
 						{#if pairNote}<span class="hint" class:bad={pairBad} aria-live="polite">{pairNote}</span
 							>{/if}
@@ -148,10 +149,10 @@
 				{/if}
 				{#if field.kind === 'secret' && secret?.locked}
 					<span class="hint"
-						>Imposée par l'environnement du serveur : elle ne se change pas ici.</span
+						>{t('Imposée par l’environnement du serveur : elle ne se modifie pas ici.')}</span
 					>
 				{:else if field.kind === 'secret' && secret?.set}
-					<span class="hint">Laisse vide pour garder celle qui est enregistrée.</span>
+					<span class="hint">{t('Laisse vide pour conserver la valeur enregistrée.')}</span>
 				{/if}
 			{/if}
 		</label>

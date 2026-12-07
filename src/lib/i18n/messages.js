@@ -101,7 +101,28 @@ export const MESSAGES = {
 			'Preemdesk : essai de notification. Si tu lis ceci, les alertes arriveront ici.',
 		'notify.changes': 'Preemdesk : {n} changements',
 		'notify.more': '+ {n} autres changements',
-		'notify.see': 'Voir {link}'
+		'notify.see': 'Voir {link}',
+
+		'settings.outside.intro':
+			'Cette page gère tes clés d’API et n’est accessible que depuis ton réseau local. Depuis l’extérieur, Preemdesk passe en lecture seule.',
+		'settings.setup.intro':
+			'Définis ton mot de passe administrateur : il protège ces réglages et est demandé à chaque déverrouillage du terminal. Le code de premier lancement se trouve dans les logs du conteneur (docker logs preemdesk, ou dans Portainer), sur la ligne « premier lancement ». Seule son empreinte (hash) est enregistrée dans .env.',
+		'settings.admin.password.intro':
+			'Il protège ces réglages et est demandé à chaque déverrouillage du terminal. Le modifier ferme les autres sessions et verrouille le terminal.',
+		'settings.mcp.intro':
+			'Connecte ton agent IA local à Preemdesk via MCP (lecture seule, réseau local uniquement, protégé par jeton). Compatible avec tout client MCP HTTP acceptant un en-tête d’autorisation (Claude Code, Gemini CLI, VS Code, Cursor…). Les applications web (claude.ai, ChatGPT, Gemini) ne peuvent pas s’y connecter car elles appellent depuis leurs serveurs.',
+		'settings.sources.intro':
+			'Le fichier YAML reste la source de vérité : tes modifications y sont écrites tout en conservant tes commentaires. Les clés secrètes sont enregistrées dans .env et ne sont jamais renvoyées au navigateur.',
+		'settings.notify.empty':
+			'Aucune destination configurée. Les alertes peuvent être envoyées vers Discord, Telegram, ntfy, Gotify ou un webhook, même page fermée.',
+		'settings.homepage.intro':
+			'Colle le contenu de tes fichiers Homepage (dossier config/) ou importe-les. Aucune modification n’est enregistrée avant de cliquer sur IMPORTER. Les clés sont placées dans .env.',
+		'settings.yaml.intro':
+			'Le fichier complet, commentaires compris. Chaque modification est vérifiée par le serveur et rien n’est enregistré tant qu’une ligne est en erreur. Les clés restent dans .env : ici, seules leurs références ${…} apparaissent. Survole une clé pour voir son aide ; Ctrl+Espace propose les clés et valeurs possibles ; Ctrl+S enregistre ; Échap puis Tab quitte l’éditeur.',
+		'settings.yaml.blocked':
+			'Le fichier contient des clés écrites en clair : il ne sera pas affiché ici tant qu’elles y restent. Ressaisis chacune dans l’onglet API pour l’enregistrer dans .env.',
+		'settings.backups.intro':
+			'Avant chaque modification, la version actuelle est sauvegardée (les 20 dernières, plus une par jour sur 14 jours). Les sauvegardes nommées sont conservées jusqu’à ce que tu les supprimes. .env n’est jamais sauvegardé : les clés restent des références ${…}.'
 	},
 	en: {
 		// L'interface : son texte français est la clé (ui.en.js).
@@ -197,6 +218,27 @@ export const MESSAGES = {
 			'Preemdesk: test notification. If you can read this, alerts will arrive here.',
 		'notify.changes': 'Preemdesk: {n} changes',
 		'notify.more': '+ {n} more changes',
-		'notify.see': 'See {link}'
+		'notify.see': 'See {link}',
+
+		'settings.outside.intro':
+			'This page manages your API keys and is only accessible from your local network. From outside, Preemdesk switches to read-only mode.',
+		'settings.setup.intro':
+			'Set your admin password: it protects these settings and is required each time you unlock the terminal. The first-run code is in the container logs (docker logs preemdesk, or in Portainer), on the “first run” line. Only its hash is stored in .env.',
+		'settings.admin.password.intro':
+			'It protects these settings and is required each time you unlock the terminal. Changing it signs out other sessions and locks the terminal.',
+		'settings.mcp.intro':
+			'Connect your local AI agent to Preemdesk via MCP (read-only, local network only, token-protected). Works with any HTTP MCP client supporting an authorisation header (Claude Code, Gemini CLI, VS Code, Cursor…). Web apps (claude.ai, ChatGPT, Gemini) cannot connect because they call from their own servers.',
+		'settings.sources.intro':
+			'The YAML file remains the single source of truth: your changes are written there while preserving comments. Secret keys are saved in .env and never sent back to the browser.',
+		'settings.notify.empty':
+			'No destination configured yet. Alerts can be sent to Discord, Telegram, ntfy, Gotify, or a webhook, even when the page is closed.',
+		'settings.homepage.intro':
+			'Paste the contents of your Homepage files (config/ folder) or load them. Nothing is saved until you click IMPORT. API keys are placed in .env.',
+		'settings.yaml.intro':
+			'The full configuration file, comments included. Every edit is validated by the server and nothing is saved while errors remain. Secrets stay in .env: only ${…} references appear here. Hover a key for help; Ctrl+Space suggests keys and values; Ctrl+S saves; Escape then Tab leaves the editor.',
+		'settings.yaml.blocked':
+			'The file contains plaintext secrets: it will not be displayed here while they remain. Re-enter each one in the API tab to store it in .env.',
+		'settings.backups.intro':
+			'Before every write, the current version is backed up (the last 20, plus one per day for 14 days). Named backups are kept until you delete them. .env is never backed up: keys stay as ${…} references.'
 	}
 };

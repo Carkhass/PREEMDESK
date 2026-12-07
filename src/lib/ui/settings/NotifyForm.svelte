@@ -1,5 +1,6 @@
 <script>
 	import { untrack } from 'svelte';
+	import { t } from '#lib/i18n/t.js';
 	import SourceFields from './SourceFields.svelte';
 	import { formValues } from './source-values.js';
 	import { refresh, send } from './send.js';
@@ -59,13 +60,16 @@
 		if (result.ok) {
 			for (const field of source.fields) if (field.kind === 'secret') form[field.key] = '';
 			await refresh();
-			if (stored) say('Enregistré. ENVOYER UN ESSAI le vérifie.', 'ok');
+			if (stored) say(t('Enregistré. Clique sur ENVOYER UN ESSAI pour tester la réception.'), 'ok');
 			else onclose();
 		} else if (result.errors?.length) {
 			errors = Object.fromEntries(result.errors.map((error) => [error.field, error.message]));
 			const known = new Set(source.fields.map((field) => field.key));
-			say(result.errors.find((error) => !known.has(error.field))?.message ?? 'À corriger.', 'bad');
-		} else say(result.message ?? 'Refusé.', 'bad');
+			say(
+				result.errors.find((error) => !known.has(error.field))?.message ?? t('À corriger.'),
+				'bad'
+			);
+		} else say(result.message ?? t('Refusé.'), 'bad');
 	}
 
 	async function remove() {
@@ -77,14 +81,14 @@
 		if (result.ok) {
 			onclose();
 			await refresh();
-		} else say(result.message ?? 'Refusé.', 'bad');
+		} else say(result.message ?? t('Refusé.'), 'bad');
 	}
 </script>
 
 <form class="sheet" onsubmit={save} autocomplete="off">
 	{#if !stored}
-		<div class="kinds" role="group" aria-label="Service de notification">
-			<span class="label">Service</span>
+		<div class="kinds" role="group" aria-label={t('Service de notification')}>
+			<span class="label">{t('Service')}</span>
 			<div class="cw-chain">
 				{#each Object.entries(NOTIFY_FORMS) as [id, entry] (id)}
 					<button
@@ -107,26 +111,26 @@
 	<div class="foot">
 		<div class="cw-chain">
 			<button type="submit" class="cmd save cw-chain-item" disabled={busy || !kind}
-				>{stored ? 'ENREGISTRER' : 'AJOUTER'}</button
+				>{stored ? t('ENREGISTRER') : t('AJOUTER')}</button
 			>
 		</div>
 		<div class="cw-chain ml-auto">
 			{#if stored}
 				{#if confirming}
 					<button type="button" class="cmd danger cw-chain-item" disabled={busy} onclick={remove}
-						>CONFIRMER</button
+						>{t('CONFIRMER')}</button
 					>
 					<button type="button" class="cmd cw-chain-item" onclick={() => (confirming = false)}
-						>GARDER</button
+						>{t('GARDER')}</button
 					>
 				{:else}
 					<button type="button" class="cmd cw-chain-item" onclick={() => (confirming = true)}
-						>RETIRER</button
+						>{t('RETIRER')}</button
 					>
 				{/if}
 			{/if}
 			{#if !confirming}
-				<button type="button" class="cmd cw-chain-item" onclick={onclose}>FERMER</button>
+				<button type="button" class="cmd cw-chain-item" onclick={onclose}>{t('FERMER')}</button>
 			{/if}
 		</div>
 	</div>

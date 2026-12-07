@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import SuggestInput from './SuggestInput.svelte';
 	import { SOURCES, sourceById } from '#lib/config/sources.js';
+	import { t } from '#lib/i18n/t.js';
 	import { refresh, send } from './send.js';
 	import { groupsWithout, sourceOfTile } from './linked.js';
 
@@ -92,7 +93,7 @@
 		errors = Object.fromEntries(
 			list.map((error) => [error.field.split('.').at(-1) ?? error.field, error.message])
 		);
-		message = list.length ? 'À corriger avant de continuer.' : (result.message ?? 'Refusé.');
+		message = list.length ? t('À corriger avant de continuer.') : (result.message ?? t('Refusé.'));
 	}
 
 	/** @param {SubmitEvent} event */
@@ -100,10 +101,10 @@
 		event.preventDefault();
 		errors = {};
 		message = '';
-		if (!form.name.trim()) errors.name = 'à renseigner';
-		if (!form.group.trim()) errors.group = 'à renseigner';
-		if (!form.href.trim()) errors.href = 'à renseigner';
-		if (form.watch === 'other' && !form.ping.trim()) errors.ping = 'à renseigner';
+		if (!form.name.trim()) errors.name = t('à renseigner');
+		if (!form.group.trim()) errors.group = t('à renseigner');
+		if (!form.href.trim()) errors.href = t('à renseigner');
+		if (form.watch === 'other' && !form.ping.trim()) errors.ping = t('à renseigner');
 		if (Object.keys(errors).length) return;
 		busy = true;
 		const result = await send('/api/settings/services', { revision, groups: nextGroups() });
@@ -184,28 +185,28 @@
 {/snippet}
 
 <form class="sheet" onsubmit={save} autocomplete="off">
-	{@render field('Nom', 'name', { required: true })}
+	{@render field(t('Nom'), 'name', { required: true })}
 
-	{@render field('Groupe', 'group', {
+	{@render field(t('Groupe'), 'group', {
 		required: true,
 		suggest: groups.map((group) => group.group),
-		hint: 'Un groupe existant, ou un nouveau nom.'
+		hint: t('Un groupe existant, ou un nouveau nom.')
 	})}
-	{@render field('Adresse à ouvrir', 'href', {
+	{@render field(t('Adresse à ouvrir'), 'href', {
 		required: true,
 		placeholder: 'https://service.example.com'
 	})}
 
 	<label class="field">
-		<span class="label">Surveillance</span>
+		<span class="label">{t('Surveillance')}</span>
 		<select class="input font-mono" bind:value={form.watch}>
-			<option value="same">À cette adresse</option>
-			<option value="other">À une autre adresse</option>
-			<option value="none">Pas de surveillance</option>
+			<option value="same">{t('À cette adresse')}</option>
+			<option value="other">{t('À une autre adresse')}</option>
+			<option value="none">{t('Pas de surveillance')}</option>
 		</select>
 	</label>
 	{#if form.watch === 'other'}
-		{@render field('Adresse à surveiller', 'ping', {
+		{@render field(t('Adresse à surveiller'), 'ping', {
 			required: true,
 			placeholder: 'http://192.0.2.10:8080'
 		})}
@@ -215,38 +216,44 @@
 		<!-- La tuile surveille le service ; ses données (flux, compteurs) passent par son API, onglet API. -->
 		<div class="api-note">
 			<p>
-				{form.name.trim()} a une API que Preemdesk sait lire{apiConnected
-					? ' : elle est connectée.'
-					: '. Connecte-la pour afficher ses données.'}
+				{apiConnected
+					? t('{name} a une API que Preemdesk sait lire : elle est connectée.', {
+							name: form.name.trim()
+						})
+					: t('{name} a une API que Preemdesk sait lire. Connecte-la pour afficher ses données.', {
+							name: form.name.trim()
+						})}
 			</p>
 			<button
 				type="button"
 				class="cmd"
 				onclick={() => onsource(apiKind, { href: form.href.trim(), name: form.name.trim() })}
-				>{apiConnected ? 'VOIR SON API' : 'CONNECTER SON API'}</button
+				>{apiConnected ? t('VOIR SON API') : t('CONNECTER SON API')}</button
 			>
 		</div>
 	{/if}
 
 	<details class="more">
-		<summary class="font-mono">Options</summary>
+		<summary class="font-mono">{t('Options')}</summary>
 		<div class="more-body">
-			{@render field('Initiales de la tuile', 'mono', {
-				hint: 'Deux lettres, en attendant les logos.'
+			{@render field(t('Initiales de la tuile'), 'mono', {
+				hint: t('Deux à quatre lettres, si aucun logo n’est affiché.')
 			})}
-			{@render field('Texte de la tuile', 'meta')}
-			{@render field('Mesure de la tuile', 'metric', { suggest: METRICS })}
-			{@render field('Conteneur Docker', 'container', {
-				hint: 'Quand le nom et l’adresse ne suffisent pas à le trouver.'
+			{@render field(t('Texte de la tuile'), 'meta')}
+			{@render field(t('Mesure de la tuile'), 'metric', { suggest: METRICS })}
+			{@render field(t('Conteneur Docker'), 'container', {
+				hint: t('Quand le nom et l’adresse ne suffisent pas à le trouver.')
 			})}
-			{@render field('Invité Proxmox', 'guest', { hint: 'Son numéro, ou son nom.' })}
+			{@render field(t('Invité Proxmox'), 'guest', { hint: t('Son numéro, ou son nom.') })}
 		</div>
 	</details>
 
 	<p class="status font-mono" role="status">{message}</p>
 	<div class="foot">
 		<div class="cw-chain">
-			<button type="submit" class="cmd save cw-chain-item" disabled={busy}>ENREGISTRER</button>
+			<button type="submit" class="cmd save cw-chain-item" disabled={busy}
+				>{t('ENREGISTRER')}</button
+			>
 		</div>
 		<div class="cw-chain ml-auto">
 			{#if item}
@@ -255,32 +262,32 @@
 						type="button"
 						class="cmd danger cw-chain-item"
 						disabled={busy}
-						onclick={() => remove(true)}>TUILE ET API</button
+						onclick={() => remove(true)}>{t('TUILE ET API')}</button
 					>
 					<button type="button" class="cmd cw-chain-item" disabled={busy} onclick={() => remove()}
-						>TUILE SEULE</button
+						>{t('TUILE SEULE')}</button
 					>
 					<button type="button" class="cmd cw-chain-item" onclick={() => (confirming = false)}
-						>GARDER</button
+						>{t('GARDER')}</button
 					>
 				{:else if confirming}
 					<button
 						type="button"
 						class="cmd danger cw-chain-item"
 						disabled={busy}
-						onclick={() => remove()}>CONFIRMER</button
+						onclick={() => remove()}>{t('CONFIRMER')}</button
 					>
 					<button type="button" class="cmd cw-chain-item" onclick={() => (confirming = false)}
-						>GARDER</button
+						>{t('GARDER')}</button
 					>
 				{:else}
 					<button type="button" class="cmd cw-chain-item" onclick={() => (confirming = true)}
-						>RETIRER</button
+						>{t('RETIRER')}</button
 					>
 				{/if}
 			{/if}
 			{#if !confirming}
-				<button type="button" class="cmd cw-chain-item" onclick={onclose}>FERMER</button>
+				<button type="button" class="cmd cw-chain-item" onclick={onclose}>{t('FERMER')}</button>
 			{/if}
 		</div>
 	</div>
