@@ -44,7 +44,8 @@ test('dispo : tuiles et invités, la maintenance à part, le taux sur le temps s
 		[
 			{ name: 'Plex', state: 'up' },
 			{ name: 'Radarr', state: 'warn' },
-			{ name: 'MeTube', state: 'off' }
+			{ name: 'MeTube', state: 'off' },
+			{ name: 'AdGuard', state: 'off' }
 		],
 		[
 			{
@@ -52,11 +53,16 @@ test('dispo : tuiles et invités, la maintenance à part, le taux sur le temps s
 				guests: [
 					{ id: '100', name: 'vm', status: 'running' },
 					{ id: '101', name: 'old', status: 'stopped' },
-					{ id: '102', name: 'off', status: 'stopped' }
+					{ id: '102', name: 'off', status: 'stopped' },
+					{ id: '103', name: 'adguard', status: 'stopped' },
+					{ id: '104', name: 'lab-node', status: 'stopped' }
 				]
 			}
 		],
-		{ switchedOff: ['102'] }
+		{
+			switchedOff: ['102', 'guest:adguard', 'service:AdGuard', 'lab'],
+			nodes: [{ id: 'lab', guest: '104' }]
+		}
 	);
 	assert.deepEqual(
 		items.map((item) => `${item.id}:${item.state}`),

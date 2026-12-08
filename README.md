@@ -30,6 +30,8 @@ Not just another grid of links. Five ideas brought together in a single containe
   `DOMAIN-1`, `.env` scrubbing), daily token cap, in-app chat, Telegram/Discord outbound bots (zero inbound ports), and
   a local Streamable HTTP MCP server (`/mcp`) for Claude Code, Gemini CLI, VS Code or Cursor.
 
+![PULSE view with live Biomonitor](docs/captures/pulse.png)
+
 ## Highlights
 
 The full list (~100 features) is documented in [docs/guide.md](docs/guide.md). Highlights:

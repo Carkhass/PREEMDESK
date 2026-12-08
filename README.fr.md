@@ -8,7 +8,7 @@ Un tableau de bord pour homelab, au style cyberpunk et synthwave assumé : beau 
 l'état réel de tes machines, et modulaire de bout en bout. Toute la configuration tient dans un fichier YAML, que
 l'interface sait aussi écrire pour toi en conservant tes commentaires.
 
-![Le desk principal sur la démo](docs/captures/desk.png)
+![Le desk principal sur la démo](docs/captures/desk-fr.png)
 
 ## Pourquoi Preemdesk
 
@@ -29,6 +29,8 @@ Pas une grille de liens de plus. Cinq idées réunies dans un seul conteneur :
   pseudonymisation réversible (`HÔTE-1`, `DOMAINE-1`, secrets de `.env` masqués), plafond quotidien de jetons, chat
   intégré, bots Telegram/Discord sortants (aucun port ouvert), et serveur MCP HTTP local (`/mcp`) pour Claude Code,
   Gemini CLI, VS Code ou Cursor.
+
+![Vue POULS avec Biomoniteur en direct](docs/captures/pulse-fr.png)
 
 ## Ce qu'il sait faire
 
@@ -55,7 +57,7 @@ mises à jour d'images Docker, onduleur.
 Tailscale ou Headscale. Les chemins des données en schéma animé, et une topologie en circuit imprimé qui dit ce qui
 tombe avec une machine.
 
-![Topologie et flux](docs/captures/reseau.png)
+![Topologie et flux](docs/captures/reseau-fr.png)
 
 **Médias et maison.** La lecture en cours de Plex, Jellyfin, Emby, Navidrome et Audiobookshelf dans une seule carte ;
 les *arr, les téléchargements, les demandes de Seerr ; les caméras de Frigate en direct, avec la chronologie des

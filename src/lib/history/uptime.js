@@ -95,14 +95,25 @@ export function maintenanceOf(windows, names, date) {
  * éteints exprès ou non surveillés.
  * @param {any[] | undefined} services Les tuiles de la carte Services.
  * @param {{ source: string, guests: any[] }[]} guests Les invités de chaque source Proxmox.
- * @param {{ unwatched?: string[], switchedOff?: string[] }} [topology]
+ * @param {{ unwatched?: string[], switchedOff?: string[], nodes?: any[] }} [topology]
  * @returns {UptimeItem[]}
  */
 export function uptimeItems(services, guests, topology = {}) {
-	const skip = new Set([...(topology.unwatched ?? []), ...(topology.switchedOff ?? [])]);
+	const rawSkip = [...(topology.unwatched ?? []), ...(topology.switchedOff ?? [])];
+	const nodes = topology.nodes ?? [];
+	const skip = new Set(
+		rawSkip.flatMap((id) => {
+			const node = nodes.find((item) => item?.id === id);
+			const extra = [node?.guest, node?.status, node?.name].filter(Boolean).map(String);
+			return [id, ...extra];
+		})
+	);
 	/** @type {UptimeItem[]} */
 	const items = (services ?? [])
-		.filter((tile) => tile?.name && tile.state)
+		.filter(
+			(tile) =>
+				tile?.name && tile.state && !skip.has(tile.name) && !skip.has(`service:${tile.name}`)
+		)
 		.map((tile) => ({
 			id: `service-${compactName(tile.name)}`,
 			name: tile.name,
@@ -111,7 +122,15 @@ export function uptimeItems(services, guests, topology = {}) {
 		}));
 	for (const { source, guests: list } of guests) {
 		for (const guest of list ?? []) {
-			if (!guest?.id || skip.has(String(guest.id)) || skip.has(guest.name)) continue;
+			if (
+				!guest?.id ||
+				skip.has(String(guest.id)) ||
+				skip.has(`guest:${guest.id}`) ||
+				skip.has(guest.name) ||
+				skip.has(`guest:${guest.name}`)
+			) {
+				continue;
+			}
 			items.push({
 				id: `guest-${compactName(source)}-${guest.id}`,
 				name: guest.name ?? String(guest.id),
