@@ -83,6 +83,8 @@ export const DOCS_EN = {
 		'true (default): on page load, a time-of-day greeting (“GOOD EVENING, CHOOM”, “LATE NIGHT, CHOOM?”…) replaces the title for a few seconds before restoring the header. false: show title immediately. Disabled in edit and kiosk modes.',
 	'appearance.greetingName':
 		'Name used in the greeting (“GOOD EVENING, ALEX”), up to 24 characters. Empty (default): choom.',
+	'appearance.netrunner':
+		'Handle shown after “netrunner:” below the header title, up to 24 characters. Empty (default): choom.',
 	'appearance.webSearch':
 		'Pressing Enter in the header search when no service or link matches opens this search engine in a new tab. Prefix with ? to jump straight to web search. off (default) | duckduckgo | google | qwant | startpage | brave.',
 	'appearance.smallCards':
@@ -162,6 +164,10 @@ export const DOCS_EN = {
 		'Daily token cap (sent + received) for the assistant model (default: 200000, min: 1000). Once reached, the assistant pauses until midnight server time (TZ). Persisted in history/assistant-usage.json across restarts.',
 	'assistant.diagnose':
 		'Automatic diagnosis (true, default: false; Settings › Alerts › AI Diagnosis): a root-cause critical outage still active after 10 minutes triggers one AI call (max 3/day, counted in budget). Saved in the Black Box snapshot and sent to notifications; muted alerts are skipped.',
+	'assistant.persona':
+		'Assistant tone/personality: normal (default, concise and neutral), netrunner (light cyberpunk slang while staying clear and technical), or custom (freeform style set in assistant.personaPrompt). Applies to web chat, Discord, Telegram, and automatic diagnoses.',
+	'assistant.personaPrompt':
+		'Custom tone instructions (max 500 chars) used when assistant.persona is set to custom. Never overrides safety rules or command formatting.',
 	'assistant.mcp':
 		'MCP server (/mcp) for local HTTP MCP agents (Claude Code, Gemini CLI, VS Code, Cursor…), exposing the assistant’s read-only tools. Closed until a token is generated (Settings › ADMIN); disabled by PREEMDESK_READONLY.',
 	'assistant.mcp.level':

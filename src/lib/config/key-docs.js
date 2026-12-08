@@ -85,6 +85,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		"true (défaut) : à chaque chargement de la page, une salutation selon l'heure (« BONSOIR, CHOOM », « NUIT BLANCHE, CHOOM ? »…) prend la place du titre quelques secondes, seule dans l'en-tête, puis le titre et le reste de l'en-tête reviennent. false : le titre d'emblée. Ni en mode édition ni en kiosque.",
 	'appearance.greetingName':
 		"Le nom de la salutation (« BONSOIR, ALEX »), 24 caractères au plus. Vide (défaut) : choom.",
+	'appearance.netrunner':
+		"Le pseudo affiché derrière « netrunner: » sous le titre de l'en-tête, 24 caractères au plus. Vide (défaut) : choom.",
 	'appearance.webSearch':
 		"Entrée dans le champ de recherche de l'en-tête, quand aucun service ni lien ne répond : la recherche part sur ce moteur, dans un nouvel onglet. Un ? en tête y va d'emblée. off (défaut) | duckduckgo | google | qwant | startpage | brave.",
 	'appearance.smallCards':
@@ -162,6 +164,10 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		'Le plafond du jour, en jetons envoyés et reçus par le modèle de l’assistant (200000 par défaut, 1000 au moins) : atteint, l’assistant se tait jusqu’au lendemain (minuit à l’heure du serveur, TZ). Compté jour par jour dans history/assistant-usage.json : un redémarrage ne le remet pas à zéro.',
 	'assistant.diagnose':
 		'Le diagnostic automatique (true, false par défaut ; Alertes › Diagnostic IA dans le panneau des réglages) : une panne critique encore là au bout de 10 minutes, la racine seule, reçoit un appel au modèle de l’assistant, une fois par panne, 3 par jour au plus, compté dans son plafond. Gardé dans la capture de la boîte noire, envoyé à chaque destination des notifications ; rien pour une alerte en sourdine.',
+	'assistant.persona':
+		'Le caractère de l’assistant : normal (par défaut, sobre et direct), netrunner (quelques touches d’argot cyberpunk tout en restant clair) ou custom (ton libre décrit dans assistant.personaPrompt). S’applique au chat, à Discord, à Telegram et aux diagnostics automatiques.',
+	'assistant.personaPrompt':
+		'Consigne de ton libre (500 caractères max) utilisée quand assistant.persona vaut custom. Ne modifie jamais les règles de sécurité ni le format des commandes.',
 	'assistant.mcp':
 		'Le serveur MCP (/mcp), pour un agent qui tourne chez soi et parle MCP en HTTP (Claude Code, Gemini CLI, VS Code, Cursor…) : ses outils sont les lectures de l’assistant. Fermé tant qu’aucun jeton n’est créé (Réglages › ADMIN, qui donne aussi la commande à coller) ; coupé par PREEMDESK_READONLY.',
 	'assistant.mcp.level':

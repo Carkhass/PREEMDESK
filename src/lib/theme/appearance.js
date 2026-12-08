@@ -42,6 +42,7 @@ import { isWallpaperChoice } from './wallpaper.js';
  * @property {boolean} showRefresh Le rythme de chaque carte, à côté de son titre (sinon, au survol).
  * @property {boolean} greeting Au chargement, une salutation à la place du titre, quelques secondes.
  * @property {string} greetingName Le nom de la salutation ; vide : « choom ».
+ * @property {string} netrunner Le pseudo affiché derrière « netrunner: » dans l'en-tête ; vide : « choom ».
  * @property {'off' | 'duckduckgo' | 'google' | 'qwant' | 'startpage' | 'brave'} webSearch Le moteur de la recherche web du champ de l'en-tête.
  * @property {'status' | 'config' | 'name' | 'custom'} serviceSort
  * @property {'fast' | 'normal' | 'eco'} refreshRate
@@ -96,6 +97,7 @@ export const DEFAULTS = {
 	showRefresh: false,
 	greeting: true,
 	greetingName: '',
+	netrunner: '',
 	webSearch: 'off',
 	nodeStacked: false,
 	serviceSort: 'status',

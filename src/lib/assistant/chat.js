@@ -65,8 +65,40 @@ export function tokenTotals(days, now) {
 	return totals;
 }
 
-/** Ce que le modèle lit avant tout. @param {Date} now */
-export const systemPrompt = (now) =>
+/** Caractères disponibles pour l'assistant. */
+export const PERSONAS = /** @type {const} */ (['normal', 'netrunner', 'custom']);
+/** Longueur maximale du caractère libre (`assistant.personaPrompt`). */
+export const MAX_PERSONA_PROMPT = 500;
+
+/**
+ * Consigne de ton ajoutée après les règles techniques : ne peut jamais altérer les garde-fous,
+ * les pseudonymes ni le format `$ commande`.
+ * @param {string | undefined} persona
+ * @param {string | undefined} [custom]
+ * @returns {string}
+ */
+export function personaPrompt(persona, custom = '') {
+	if (persona === 'netrunner') {
+		return 'Ton et caractère (ne modifie jamais les règles techniques, pseudonymes ni le format des commandes ci-dessus) : adopte un ton de netrunner complice avec quelques touches légères d’argot cyberpunk (choom, preem, nova, trait plat, ICE, chrome — 1 à 2 expressions max par réponse, naturel et jamais forcé). Reste toujours parfaitement intelligible, précis et utile pour dépanner : ne déforme jamais les commandes, noms de services, codes d’erreur ni les faits.';
+	}
+	if (persona === 'custom') {
+		const clean = String(custom ?? '')
+			.replace(/[\x00-\x08\x0b-\x1f\x7f]/g, ' ')
+			.trim()
+			.slice(0, MAX_PERSONA_PROMPT);
+		if (!clean) return '';
+		return `Ton et caractère demandés par l’utilisateur (ne modifie jamais les règles de sécurité, pseudonymes ni le format des commandes ci-dessus) : ${clean}`;
+	}
+	return '';
+}
+
+/**
+ * Ce que le modèle lit avant tout.
+ * @param {Date} now
+ * @param {string} [persona]
+ * @param {string} [custom]
+ */
+export const systemPrompt = (now, persona = 'normal', custom = '') =>
 	[
 		'Tu es l’assistant de Preemdesk, le tableau de bord d’un homelab : tu aides à superviser et à comprendre les pannes.',
 		'Tes outils lisent Preemdesk en lecture seule ; tu ne peux rien redémarrer ni changer. Appelle-les plutôt que de deviner, en commençant par status.',
@@ -75,8 +107,11 @@ export const systemPrompt = (now) =>
 		'Réponds dans la langue de l’utilisateur, court, en texte brut : ni Markdown, ni gras, ni titres, ni tableaux.',
 		'Une commande à proposer est seule sur sa ligne et commence par « $ » ; l’utilisateur la lance lui-même dans le shell de Preemdesk. Une à la fois, et dis-le quand elle change quelque chose.',
 		JOURNAL_RULE,
+		personaPrompt(persona, custom),
 		`Nous sommes le ${now.toISOString()}.`
-	].join('\n');
+	]
+		.filter(Boolean)
+		.join('\n');
 
 /**
  * Les lectures du socle en outils au format OpenAI.

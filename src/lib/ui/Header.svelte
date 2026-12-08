@@ -34,6 +34,7 @@
 	 *   outside?: boolean,
 	 *   weather?: { temp: number | null, kind: string, night?: boolean, label: string, place: string } | null,
 	 *   greeting?: string | null,
+	 *   netrunner?: string,
 	 *   waiting?: boolean
 	 * }}
 	 */
@@ -64,7 +65,8 @@
 		low = false,
 		waiting = false,
 		weather = null,
-		greeting = null
+		greeting = null,
+		netrunner = ''
 	} = $props();
 
 	/** Un bloc aimanté se colle à un repère ou à un bord à moins de 12 px. */
@@ -747,7 +749,8 @@
 					{logo}
 				</h1>
 				<p class="version cw-label m-0 mt-1">
-					v{version} · <span class="text-acc">{host}</span> · netrunner: choom{#if outside}{' · '}<a
+					v{version} · <span class="text-acc">{host}</span> · netrunner: {netrunner ||
+						'choom'}{#if outside}{' · '}<a
 							class="outside"
 							href="/settings"
 							title={t(

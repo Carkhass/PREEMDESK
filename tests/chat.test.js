@@ -9,8 +9,13 @@ import {
 	discordHeard,
 	addTokens,
 	dayKey,
+	personaPrompt,
+	systemPrompt,
 	tokenTotals
 } from '#lib/assistant/chat.js';
+import { applyEdits } from '#lib/config/write.js';
+import { parseConfigText } from '#lib/config/parse.js';
+import { starterYaml } from '#lib/config/defaults.js';
 import {
 	addEntry,
 	captureIn,
@@ -294,4 +299,44 @@ test('jetons : du jour à l’année, à l’heure du serveur, les vieux jours r
 	};
 	assert.deepEqual(tokenTotals(days, now), { day: 100, week: 130, month: 110, year: 175 });
 	assert.deepEqual(addTokens({ '2025-10-01': 3, '2026-12-05': 1 }, now, 4), { '2026-12-05': 5 });
+});
+
+test('caractère de l’assistant : normal, netrunner, custom, et écriture YAML', () => {
+	assert.equal(personaPrompt('normal'), '');
+	assert.match(personaPrompt('netrunner'), /netrunner.*choom/i);
+	assert.match(personaPrompt('custom', 'Style terminal sec'), /Style terminal sec/);
+	assert.equal(personaPrompt('custom', '   '), '');
+
+	const base = systemPrompt(new Date('2026-12-08T00:00:00Z'), 'netrunner');
+	assert.ok(base.includes('netrunner'));
+	assert.ok(base.includes('HÔTE-n'));
+
+	const net = applyEdits(starterYaml(), {
+		assistantPersona: { persona: 'netrunner', personaPrompt: '' }
+	});
+	assert.equal(parseConfigText(net, {}).config.assistant?.persona, 'netrunner');
+	assert.equal(parseConfigText(net, {}).config.assistant?.personaPrompt, undefined);
+
+	const custom = applyEdits(net, {
+		assistantPersona: { persona: 'custom', personaPrompt: 'Capitaine de vaisseau' }
+	});
+	assert.equal(parseConfigText(custom, {}).config.assistant?.persona, 'custom');
+	assert.equal(
+		parseConfigText(custom, {}).config.assistant?.personaPrompt,
+		'Capitaine de vaisseau'
+	);
+
+	const back = applyEdits(custom, {
+		assistantPersona: { persona: 'normal', personaPrompt: '' }
+	});
+	assert.equal(parseConfigText(back, {}).config.assistant?.persona, undefined);
+	assert.equal(parseConfigText(back, {}).config.assistant?.personaPrompt, undefined);
+
+	const named = applyEdits(starterYaml(), {
+		title: 'NIGHT CITY LAB',
+		appearance: { netrunner: 'V' }
+	});
+	const parsed = parseConfigText(named, {}).config;
+	assert.equal(parsed.title, 'NIGHT CITY LAB');
+	assert.equal(parsed.appearance?.netrunner, 'V');
 });

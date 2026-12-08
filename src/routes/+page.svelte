@@ -2313,6 +2313,7 @@
 					badgeSeconds={appearance.badgeSeconds}
 					decodeMs={appearance.decodeMs}
 					greeting={appearance.greeting ? appearance.greetingName : null}
+					netrunner={appearance.netrunner}
 					waiting={!plateauGrid}
 					animations={appearance.animations && !calm}
 					bind:query
@@ -2585,6 +2586,7 @@
 
 	<AppearancePanel
 		appearance={settings}
+		title={data.title}
 		pending={Object.keys(pendingSettings).length}
 		ondiscard={discardSettings}
 		onsave={data.edit.enabled ? saveSettings : undefined}

@@ -1,6 +1,6 @@
 <script>
 	import { tick, untrack } from 'svelte';
-	import { isRisky } from '#lib/assistant/chat.js';
+	import { isRisky, MAX_PERSONA_PROMPT } from '#lib/assistant/chat.js';
 	import { assistantPanel } from '#lib/assistant/panel.svelte.js';
 	import { locale, t } from '#lib/i18n/t.js';
 	import AssistantFace from './AssistantFace.svelte';
@@ -21,9 +21,15 @@
 	let busy = $state(false);
 	/** Le journal ouvert à la place de la conversation, sinon `null`. @type {import('#lib/assistant/journal.js').JournalEntry[] | null} */
 	let journal = $state(null);
+	/** Panneau de réglage du caractère, ouvert par la roue crantée. */
+	let settingsOpen = $state(false);
+	let personaChoice = $state(/** @type {'normal' | 'netrunner' | 'custom'} */ ('normal'));
+	let personaCustom = $state('');
+	let personaBusy = $state(false);
+	let personaStatus = $state(/** @type {{ ok: boolean, text: string } | null} */ (null));
 	/** TOUT EFFACER attend sa confirmation, au même endroit. */
 	let armed = $state(false);
-	/** @type {{ login?: boolean, ready?: boolean, message?: string, level?: string, used?: number, budget?: number, name?: string | null } | null} */
+	/** @type {{ login?: boolean, ready?: boolean, message?: string, level?: string, persona?: 'normal' | 'netrunner' | 'custom', personaPrompt?: string, used?: number, budget?: number, name?: string | null } | null} */
 	let info = $state(null);
 	/** @type {HTMLElement | undefined} */
 	let box = $state();
@@ -64,6 +70,48 @@
 						ready: false,
 						message: t('Assistant injoignable.')
 					});
+		if (info && !info.login) {
+			personaChoice = info.persona ?? 'normal';
+			personaCustom = info.personaPrompt ?? '';
+		}
+	}
+
+	function toggleSettings() {
+		settingsOpen = !settingsOpen;
+		personaStatus = null;
+		if (settingsOpen) {
+			journal = null;
+			armed = false;
+			personaChoice = info?.persona ?? 'normal';
+			personaCustom = info?.personaPrompt ?? '';
+		}
+	}
+
+	async function savePersona() {
+		if (personaBusy) return;
+		personaBusy = true;
+		personaStatus = null;
+		const response = await fetch('/api/assistant/chat', {
+			method: 'PATCH',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({
+				persona: personaChoice,
+				personaPrompt: personaChoice === 'custom' ? personaCustom : ''
+			})
+		}).catch(() => null);
+		const result = await response?.json().catch(() => null);
+		personaBusy = false;
+		if (result?.ok) {
+			if (info) {
+				info.persona = result.persona;
+				info.personaPrompt = result.personaPrompt;
+			}
+			personaChoice = result.persona;
+			personaCustom = result.personaPrompt;
+			personaStatus = { ok: true, text: t('Caractère enregistré.') };
+		} else {
+			personaStatus = { ok: false, text: result?.message ?? t('Impossible pour l’instant.') };
+		}
 	}
 
 	const scroll = () => tick().then(() => log?.scrollTo({ top: log.scrollHeight }));
@@ -73,6 +121,7 @@
 		const text = question.trim();
 		if (!text || busy) return;
 		journal = null;
+		settingsOpen = false;
 		messages.push({ role: 'user', text });
 		draft = '';
 		busy = true;
@@ -115,6 +164,7 @@
 
 	async function toggleJournal() {
 		armed = false;
+		settingsOpen = false;
 		if (journal) {
 			journal = null;
 			return;
@@ -169,6 +219,8 @@
 		if (!assistantPanel.open) return;
 		untrack(() => {
 			journal = null;
+			settingsOpen = false;
+			personaStatus = null;
 			armed = false;
 			measure();
 			refresh();
@@ -236,10 +288,99 @@
 					{/if}
 				</p>
 			</div>
+			{#if info && !info.login}
+				<button
+					type="button"
+					class="gear cw-card-action"
+					aria-pressed={settingsOpen}
+					title={t('Caractère de l’assistant')}
+					aria-label={t('Caractère de l’assistant')}
+					onclick={toggleSettings}
+				>
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<circle cx="12" cy="12" r="3" />
+						<path
+							d="M12 2.5l1.6 2.6 3-.8.8 3 2.6 1.6-1.4 2.7 1.4 2.7-2.6 1.6-.8 3-3-.8L12 21.5l-1.6-2.6-3 .8-.8-3-2.6-1.6 1.4-2.7-1.4-2.7 2.6-1.6.8-3 3 .8z"
+						/>
+					</svg>
+				</button>
+			{/if}
 		</header>
 
 		<div class="log" bind:this={log} role="log" aria-live="polite">
-			{#if journal}
+			{#if settingsOpen}
+				<form
+					class="persona cw-settings"
+					onsubmit={(event) => {
+						event.preventDefault();
+						savePersona();
+					}}
+				>
+					<fieldset class="field">
+						<legend class="cw-label">{t('CARACTÈRE DE L’ASSISTANT')}</legend>
+						<div class="segments font-mono">
+							{#each [['normal', t('NORMAL')], ['netrunner', t('NETRUNNER')], ['custom', t('PERSONNALISÉ')]] as [value, label] (value)}
+								<label class="segment">
+									<input
+										type="radio"
+										class="sr-only"
+										name="assistant-persona"
+										{value}
+										bind:group={personaChoice}
+									/>
+									<span>{label}</span>
+								</label>
+							{/each}
+						</div>
+					</fieldset>
+					<p class="persona-desc">
+						{#if personaChoice === 'netrunner'}
+							{t(
+								'Quelques touches d’argot cyberpunk (choom, preem, nova, trait plat…), tout en restant clair et précis pour dépanner.'
+							)}
+						{:else if personaChoice === 'custom'}
+							{t(
+								'Décris le ton ou la personnalité souhaitée. Les règles techniques et le format des commandes restent intacts.'
+							)}
+						{:else}
+							{t('Sobre, direct et factuel.')}
+						{/if}
+					</p>
+					{#if personaChoice === 'custom'}
+						<label class="persona-custom">
+							<span class="sr-only">{t('Consigne de caractère personnalisé')}</span>
+							<textarea
+								class="font-mono"
+								rows="3"
+								maxlength={MAX_PERSONA_PROMPT}
+								placeholder={t('Ex. : style terminal Unix très sec, ou bienveillant et pédagogue…')}
+								bind:value={personaCustom}></textarea>
+							<span class="persona-count font-mono text-micro text-label"
+								>{personaCustom.length} / {MAX_PERSONA_PROMPT}</span
+							>
+						</label>
+					{/if}
+					<p class="persona-note font-mono text-micro text-label">
+						{t(
+							'Ce choix modifie le ton de toutes les interactions de l’assistant (chat, Discord, Telegram et diagnostics automatiques).'
+						)}
+					</p>
+					<div class="persona-foot">
+						<span
+							class="persona-status font-mono text-micro"
+							class:ok={personaStatus?.ok}
+							role="status">{personaStatus?.text ?? ''}</span
+						>
+						<button
+							type="submit"
+							class="cw-card-action"
+							data-active
+							disabled={personaBusy || (personaChoice === 'custom' && !personaCustom.trim())}
+							>{t('ENREGISTRER')}</button
+						>
+					</div>
+				</form>
+			{:else if journal}
 				{#if !journal.length}
 					<p class="msg ai intro">
 						{t(
@@ -433,7 +574,87 @@
 		clip-path: polygon(0 0, 100% 0, 100% calc(100% - 0.5rem), calc(100% - 0.5rem) 100%, 0 100%);
 	}
 	.who {
+		flex: 1;
 		min-width: 0;
+	}
+	.gear {
+		flex: none;
+		align-self: flex-start;
+		display: grid;
+		place-items: center;
+		min-width: var(--hit);
+		padding: 0;
+	}
+	.gear svg {
+		width: var(--icon);
+		height: var(--icon);
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linejoin: round;
+	}
+	.persona {
+		display: flex;
+		flex-direction: column;
+		gap: 0.65rem;
+		padding: 0.2rem 0;
+	}
+	.persona .field {
+		display: flex;
+		flex-direction: column;
+		gap: 0.45rem;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+	.persona .segments {
+		margin-left: 0;
+		width: fit-content;
+	}
+	.persona-desc,
+	.persona-note {
+		margin: 0;
+		line-height: 1.45;
+	}
+	.persona-desc {
+		color: var(--color-ink);
+		font-size: 0.85rem;
+	}
+	.persona-custom {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+	}
+	.persona-custom textarea {
+		width: 100%;
+		padding: 0.45rem 0.6rem;
+		border: 1px solid var(--color-line);
+		background: #000;
+		color: var(--color-bright);
+		font-size: 0.78rem;
+		line-height: 1.4;
+		resize: vertical;
+	}
+	.persona-custom textarea:focus {
+		outline: none;
+		border-color: var(--acc);
+	}
+	.persona-count {
+		align-self: flex-end;
+	}
+	.persona-foot {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.6rem;
+		padding-top: 0.35rem;
+		border-top: 1px solid var(--color-line-soft);
+	}
+	.persona-status {
+		color: var(--color-red);
+	}
+	.persona-status.ok {
+		color: var(--color-green);
 	}
 	.crumb {
 		display: flex;

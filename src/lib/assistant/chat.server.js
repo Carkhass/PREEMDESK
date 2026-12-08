@@ -10,6 +10,7 @@ import {
 	MAX_TURNS,
 	addTokens,
 	nextStep,
+	personaPrompt,
 	systemPrompt,
 	tokenTotals,
 	toolsFor,
@@ -37,7 +38,7 @@ const MODEL_TIMEOUT_MS = 60_000;
 export class AssistantError extends Error {}
 
 /**
- * @typedef {{ level: string, format: string, mask: ReturnType<typeof maskFor>, messages: any[], last: number, journal: string, incident: import('./journal.js').Incident | null }} Conversation
+ * @typedef {{ level: string, format: string, persona: string, mask: ReturnType<typeof maskFor>, messages: any[], last: number, journal: string, incident: import('./journal.js').Incident | null }} Conversation
  */
 const holder = /** @type {any} */ (globalThis);
 /** @returns {Map<string, Conversation>} */
@@ -74,14 +75,25 @@ function spend(now, tokens) {
 /**
  * Ce que l'assistant peut faire maintenant : son modèle, son niveau, son plafond, ou pourquoi il se tait.
  * @param {number} [now]
- * @returns {{ ready: boolean, message: string, level: string, budget: number, used: number, week: number, month: number, year: number, name?: string, source?: any }}
+ * @returns {{ ready: boolean, message: string, level: string, persona: string, personaPrompt: string, budget: number, used: number, week: number, month: number, year: number, name?: string, source?: any }}
  */
 export function assistantState(now = Date.now()) {
 	const { config } = getConfig();
 	const source = providerInstances(config.providers).find((one) => one.kind === 'llm');
 	const budget = Number(config.assistant?.budget ?? DEFAULT_BUDGET);
 	const { day: used, week, month, year } = tokenTotals(usage(), now);
-	const base = { level: levelOf(config.assistant?.level), budget, used, week, month, year };
+	const persona = config.assistant?.persona ?? 'normal';
+	const customPrompt = config.assistant?.personaPrompt ?? '';
+	const base = {
+		level: levelOf(config.assistant?.level),
+		persona,
+		personaPrompt: customPrompt,
+		budget,
+		used,
+		week,
+		month,
+		year
+	};
 	if (isReadOnly())
 		return {
 			...base,
@@ -178,10 +190,12 @@ export async function askOnce(prompt, text, now = Date.now()) {
 	if (!state.ready) throw new AssistantError(state.message);
 	if (state.used >= state.budget) throw new AssistantError('Plafond du jour atteint.');
 	const mask = maskFor(state.level);
+	const tone = personaPrompt(state.persona, state.personaPrompt);
+	const system = tone ? `${prompt}\n${tone}` : prompt;
 	const { message, tokens } = await callModel(
 		state.source,
 		[
-			{ role: 'system', content: prompt },
+			{ role: 'system', content: system },
 			{ role: 'user', content: mask.text(text) }
 		],
 		[],
@@ -209,8 +223,14 @@ export async function converse(id, text, now = Date.now()) {
 	let key = id ?? '';
 	let conversation = conversations().get(key);
 	const format = state.source.format ?? 'openai';
-	// Le niveau ou le format a changé : la conversation repart, avec un masque à ce niveau.
-	if (!conversation || conversation.level !== state.level || conversation.format !== format) {
+	const personaKey = `${state.persona}:${state.personaPrompt}`;
+	// Le niveau, le format ou le caractère a changé : la conversation repart avec la nouvelle consigne.
+	if (
+		!conversation ||
+		conversation.level !== state.level ||
+		conversation.format !== format ||
+		conversation.persona !== personaKey
+	) {
 		key = id ?? randomUUID();
 		const mask = maskFor(state.level);
 		const box = captureIn(text);
@@ -222,11 +242,14 @@ export async function converse(id, text, now = Date.now()) {
 		conversation = {
 			level: state.level,
 			format,
+			persona: personaKey,
 			mask,
 			messages: [
 				{
 					role: 'system',
-					content: [systemPrompt(new Date(now)), recall].filter(Boolean).join('\n\n')
+					content: [systemPrompt(new Date(now), state.persona, state.personaPrompt), recall]
+						.filter(Boolean)
+						.join('\n\n')
 				}
 			],
 			last: now,

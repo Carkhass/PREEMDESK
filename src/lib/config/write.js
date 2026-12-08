@@ -28,6 +28,8 @@ import { keepFormat } from './keep-format.js';
  *   serviceOrder?: string[],
  *   unwatched?: string[],
  *   switchedOff?: string[],
+ *   assistantPersona?: { persona: 'normal' | 'netrunner' | 'custom', personaPrompt?: string },
+ *   title?: string,
  *   topology?: { nodes: Record<string, any>[], links: Record<string, any>[] },
  *   cardSources?: CardSourcesEdit,
  *   cardCams?: CardCamsEdit,
@@ -764,6 +766,23 @@ export function applyEdits(text, edits) {
 		const ids = edits[field];
 		if (ids?.length) doc.setIn(['topology', field], doc.createNode(ids, { flow: true }));
 		else if (ids) doc.deleteIn(['topology', field]);
+	}
+
+	if (edits.title) {
+		doc.set('title', edits.title);
+	}
+
+	if (edits.assistantPersona) {
+		const { persona, personaPrompt: custom } = edits.assistantPersona;
+		if (persona === 'normal') {
+			doc.deleteIn(['assistant', 'persona']);
+			doc.deleteIn(['assistant', 'personaPrompt']);
+		} else {
+			doc.setIn(['assistant', 'persona'], persona);
+			const trimmed = (custom ?? '').trim();
+			if (persona === 'custom' && trimmed) doc.setIn(['assistant', 'personaPrompt'], trimmed);
+			else doc.deleteIn(['assistant', 'personaPrompt']);
+		}
 	}
 
 	if (topology) {

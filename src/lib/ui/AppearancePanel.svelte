@@ -16,6 +16,7 @@
 	/**
 	 * @type {{
 	 *   appearance: import('#lib/theme/appearance.js').Appearance,
+	 *   title?: string,
 	 *   pending: number,
 	 *   onsave?: () => Promise<boolean>,
 	 *   ondiscard?: () => Promise<void>,
@@ -26,11 +27,12 @@
 	 *   onambiances?: (ambiances: { name: string, values: Record<string, unknown> }[]) => Promise<string | null>,
 	 *   reports?: string[],
 	 *   diagnose?: boolean | null,
-	 *   onwrite?: (edits: { reports?: string[], diagnose?: boolean, locale?: string }) => Promise<string | null>
+	 *   onwrite?: (edits: { reports?: string[], diagnose?: boolean, locale?: string, title?: string, appearance?: Record<string, unknown> }) => Promise<string | null>
 	 * }}
 	 */
 	let {
 		appearance,
+		title = '',
 		pending,
 		onsave,
 		ondiscard,
@@ -84,6 +86,34 @@
 		if (!onwrite) return;
 		diagnoseError = (await onwrite({ diagnose: input.checked })) ?? '';
 		if (diagnoseError) input.checked = !input.checked;
+	}
+
+	/* ---------- Titre du dashboard et pseudo Netrunner ---------- */
+	let titleDraft = $state('');
+	let titleError = $state('');
+	let titleBusy = $state(false);
+	let netrunnerDraft = $state('');
+	let netrunnerError = $state('');
+	let netrunnerBusy = $state(false);
+	$effect(() => {
+		titleDraft = title;
+	});
+	$effect(() => {
+		netrunnerDraft = appearance.netrunner ?? '';
+	});
+	async function saveTitle() {
+		const next = titleDraft.trim();
+		if (!onwrite || titleBusy || !next || next === title) return;
+		titleBusy = true;
+		titleError = (await onwrite({ title: next })) ?? '';
+		titleBusy = false;
+	}
+	async function saveNetrunner() {
+		const next = netrunnerDraft.trim();
+		if (!onwrite || netrunnerBusy || next === (appearance.netrunner ?? '')) return;
+		netrunnerBusy = true;
+		netrunnerError = (await onwrite({ appearance: { netrunner: next } })) ?? '';
+		netrunnerBusy = false;
 	}
 
 	/** TESTER : le panneau se ferme pour laisser voir l'incident fictif, avec les effets en aperçu. */
@@ -948,6 +978,80 @@
 			{#each SECTIONS as section (section.id)}
 				<section id="set-{section.id}" aria-labelledby="set-{section.id}-t">
 					<h3 class="section-title font-mono" id="set-{section.id}-t">{section.title}</h3>
+					{#if section.id === 'header'}
+						<form
+							class="setting"
+							class:off={!onwrite}
+							onsubmit={(event) => {
+								event.preventDefault();
+								saveTitle();
+							}}
+						>
+							{@render what(
+								'set-title-l',
+								t('Titre du dashboard'),
+								t('Affiché en haut à gauche de l’en-tête et dans l’onglet du navigateur.'),
+								'title'
+							)}
+							<div class="inline-edit">
+								<input
+									id="set-title-i"
+									type="text"
+									class="text-input font-mono"
+									maxlength="60"
+									aria-labelledby="set-title-l"
+									disabled={!onwrite || titleBusy}
+									bind:value={titleDraft}
+								/>
+								<button
+									type="submit"
+									class="discard font-mono"
+									disabled={!onwrite ||
+										titleBusy ||
+										!titleDraft.trim() ||
+										titleDraft.trim() === title}>{t('OK')}</button
+								>
+							</div>
+							{#if titleError}<span class="keep-error" role="alert">{titleError}</span>{/if}
+						</form>
+						<form
+							class="setting"
+							class:off={!onwrite}
+							onsubmit={(event) => {
+								event.preventDefault();
+								saveNetrunner();
+							}}
+						>
+							{@render what(
+								'set-netrunner-l',
+								t('Pseudo Netrunner'),
+								t(
+									'Nom affiché derrière « netrunner: » sous le titre (vide : choom). Ne change pas la salutation.'
+								),
+								'netrunner'
+							)}
+							<div class="inline-edit">
+								<input
+									id="set-netrunner-i"
+									type="text"
+									class="text-input font-mono"
+									maxlength="24"
+									placeholder="choom"
+									aria-labelledby="set-netrunner-l"
+									disabled={!onwrite || netrunnerBusy}
+									bind:value={netrunnerDraft}
+								/>
+								<button
+									type="submit"
+									class="discard font-mono"
+									disabled={!onwrite ||
+										netrunnerBusy ||
+										netrunnerDraft.trim() === (appearance.netrunner ?? '')}>{t('OK')}</button
+								>
+							</div>
+							{#if netrunnerError}<span class="keep-error" role="alert">{netrunnerError}</span>{/if}
+						</form>
+					{/if}
 					{#each section.rows as row (row.key)}
 						{#if row.kind === 'fine'}
 							<details class="fine">
@@ -1114,7 +1218,7 @@
 		position: fixed;
 		inset: var(--panel-top, 5.5rem) 1.25rem auto auto;
 		width: min(54rem, calc(100vw - 2.5rem));
-		height: min(46rem, calc(100dvh - var(--panel-top, 5.5rem) - 0.5rem));
+		height: min(52rem, calc(100dvh - var(--panel-top, 5.5rem) - 0.5rem));
 		margin: 0;
 		border: 0;
 		color: var(--color-ink);
@@ -1218,19 +1322,19 @@
 	.rail {
 		display: flex;
 		flex-direction: column;
-		padding: 0.6rem 0;
+		padding: 0.4rem 0;
 		border-right: 1px solid var(--color-line);
 		overflow-y: auto;
 	}
 	.rail-item {
-		/* Une note qui passe sur deux lignes allonge son sujet : le rail défile, rien ne se chevauche. */
+		/* Une note qui passe sur deux lignes allonge son sujet : le rail défile seulement si l'écran est trop bas. */
 		flex: none;
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
 		gap: 0.05rem;
 		min-height: var(--hit);
-		padding: 0.35rem 1.1rem;
+		padding: 0.3rem 1.1rem;
 		text-align: left;
 		box-shadow: inset 2px 0 0 transparent;
 	}
@@ -1738,6 +1842,24 @@
 		.slider {
 			flex-basis: 100%;
 		}
+	}
+	.inline-edit {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+	}
+	.text-input {
+		width: 11rem;
+		min-height: var(--control);
+		padding: 0 0.55rem;
+		border: 1px solid var(--color-line);
+		background: #000;
+		color: var(--color-bright);
+		font-size: 0.78rem;
+	}
+	.text-input:focus {
+		outline: none;
+		border-color: var(--acc);
 	}
 	/* Trop étroit pour le libellé entier : « API → », sur la même ligne que le titre et FERMER. */
 	@media (max-width: 30rem) {

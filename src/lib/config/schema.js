@@ -92,6 +92,7 @@ const Appearance = v.partial(
 		showRefresh: v.boolean(),
 		greeting: v.boolean(),
 		greetingName: v.pipe(v.string(), v.trim(), v.maxLength(24)),
+		netrunner: v.pipe(v.string(), v.trim(), v.maxLength(24)),
 		webSearch: choice('webSearch'),
 		cameras: v.boolean(),
 		alertEcg: v.boolean(),
@@ -555,6 +556,8 @@ export const ConfigSchema = v.object({
 			level: v.optional(v.picklist(LEVELS)),
 			budget: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1000))),
 			diagnose: v.optional(v.boolean()),
+			persona: v.optional(v.picklist(['normal', 'netrunner', 'custom'])),
+			personaPrompt: v.optional(v.pipe(v.string(), v.maxLength(500))),
 			mcp: v.optional(v.object({ level: v.optional(v.picklist(LEVELS)) }))
 		})
 	),
@@ -1018,6 +1021,13 @@ export const EditsSchema = v.object({
 	),
 	unwatched: v.optional(v.pipe(v.array(v.pipe(v.string(), v.nonEmpty(), v.maxLength(120))), v.maxLength(200))),
 	switchedOff: v.optional(v.pipe(v.array(v.pipe(v.string(), v.nonEmpty(), v.maxLength(120))), v.maxLength(200))),
+	assistantPersona: v.optional(
+		v.object({
+			persona: v.picklist(['normal', 'netrunner', 'custom']),
+			personaPrompt: v.optional(v.pipe(v.string(), v.maxLength(500)))
+		})
+	),
+	title: v.optional(v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(60))),
 	serviceOrder: v.optional(
 		v.pipe(v.array(v.pipe(v.string(), v.nonEmpty(), v.maxLength(120))), v.maxLength(500))
 	),

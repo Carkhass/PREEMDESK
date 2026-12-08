@@ -2,6 +2,9 @@ import { error, json } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { hasSession, requireSession } from '#lib/auth/guard.server.js';
 import { AssistantError, assistantState, converse, forget } from '#lib/assistant/chat.server.js';
+import { MAX_PERSONA_PROMPT, PERSONAS } from '#lib/assistant/chat.js';
+import { saveEdits } from '#lib/config/load.server.js';
+import { EditRefused } from '#lib/config/write.js';
 
 /**
  * Le chat de l'assistant, dans la page : du réseau local (hooks.server.js), avec la session admin. Le navigateur
@@ -11,8 +14,31 @@ import { AssistantError, assistantState, converse, forget } from '#lib/assistant
 /** L'état de l'assistant, pour le panneau. */
 export function GET({ cookies }) {
 	if (!hasSession(cookies)) error(401, 'Session admin requise');
-	const { ready, message, level, used, budget, name } = assistantState();
-	return json({ ready, message, level, used, budget, name: name ?? null });
+	const { ready, message, level, persona, personaPrompt, used, budget, name } = assistantState();
+	return json({ ready, message, level, persona, personaPrompt, used, budget, name: name ?? null });
+}
+
+const Persona = v.object({
+	persona: v.picklist(PERSONAS),
+	personaPrompt: v.optional(v.pipe(v.string(), v.maxLength(MAX_PERSONA_PROMPT)), '')
+});
+
+/** Enregistre le caractère de l'assistant dans `preemdesk.yaml`. */
+export async function PATCH({ request, url, cookies }) {
+	requireSession(request, url, cookies);
+	const parsed = v.safeParse(Persona, await request.json().catch(() => null));
+	if (!parsed.success) error(400, 'Caractère invalide');
+	try {
+		const result = saveEdits({ assistantPersona: parsed.output });
+		if (result.errors.length)
+			return json({ ok: false, message: result.errors[0].message }, { status: 422 });
+	} catch (problem) {
+		if (problem instanceof EditRefused)
+			return json({ ok: false, message: problem.message }, { status: 409 });
+		throw problem;
+	}
+	const { persona, personaPrompt } = assistantState();
+	return json({ ok: true, persona, personaPrompt });
 }
 
 const Ask = v.object({

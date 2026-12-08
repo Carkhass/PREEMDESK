@@ -1948,5 +1948,30 @@ export const UI_EN = {
 	},
 	'Aucune variable inutilisée dans .env.': 'No unused variables in .env.',
 	'NETTOYER ({n})': 'CLEAN UP ({n})',
-	'DÉCLARER ÉTEINT': 'MARK AS OFF'
+	'DÉCLARER ÉTEINT': 'MARK AS OFF',
+
+	// Caractère de l'assistant
+	'Caractère de l’assistant': 'Assistant personality',
+	'CARACTÈRE DE L’ASSISTANT': 'ASSISTANT PERSONALITY',
+	NORMAL: 'NORMAL',
+	NETRUNNER: 'NETRUNNER',
+	'Sobre, direct et factuel.': 'Concise, direct, and factual.',
+	'Quelques touches d’argot cyberpunk (choom, preem, nova, trait plat…), tout en restant clair et précis pour dépanner.':
+		'Light cyberpunk slang (choom, preem, nova, flatline…) while staying clear and accurate for troubleshooting.',
+	'Décris le ton ou la personnalité souhaitée. Les règles techniques et le format des commandes restent intacts.':
+		'Describe the tone or personality you want. Technical guardrails and command formatting stay intact.',
+	'Consigne de caractère personnalisé': 'Custom personality prompt',
+	'Ex. : style terminal Unix très sec, ou bienveillant et pédagogue…':
+		'e.g. terse Unix terminal style, or friendly and educational…',
+	'Ce choix modifie le ton de toutes les interactions de l’assistant (chat, Discord, Telegram et diagnostics automatiques).':
+		'This sets the tone for all assistant interactions (web chat, Discord, Telegram, and automatic diagnoses).',
+	'Caractère enregistré.': 'Personality saved.',
+
+	// Titre du dashboard & pseudo Netrunner
+	'Titre du dashboard': 'Dashboard title',
+	'Affiché en haut à gauche de l’en-tête et dans l’onglet du navigateur.':
+		'Shown at the top-left of the header and in the browser tab.',
+	'Pseudo Netrunner': 'Netrunner handle',
+	'Nom affiché derrière « netrunner: » sous le titre (vide : choom). Ne change pas la salutation.':
+		'Handle shown after “netrunner:” below the title (empty: choom). Does not change the greeting.'
 };
