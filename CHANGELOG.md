@@ -5,6 +5,13 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+## 0.9.2 — 9 décembre 2026
+
+- Animation d'extinction CRT-off restaurée lors de la fermeture complète du navigateur intégré (clic sur FERMER ou sur le
+  dernier onglet), tout en conservant le glissement vers le dock pour RÉDUIRE.
+- Pack de phrases cyberpunk/homelab `choom.txt` désormais intégré en FR et EN (suivant automatiquement la langue active
+  lorsqu'aucun fichier perso `choom.txt` n'est présent dans `config/`).
+
 ## 0.9.1 — 9 décembre 2026
 
 - Navigateur intégré multi-onglets (jusqu'à 6 services ouverts simultanément), réductible dans un dock persistant en bas
