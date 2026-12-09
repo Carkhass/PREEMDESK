@@ -57,6 +57,7 @@ import { isWallpaperChoice } from './wallpaper.js';
  * @property {boolean} alertBreach
  * @property {boolean} alertSlow
  * @property {boolean} alertSound
+ * @property {boolean} uiSound
  */
 
 /** @type {Appearance} */
@@ -112,7 +113,8 @@ export const DEFAULTS = {
 	alertBeacon: false,
 	alertBreach: false,
 	alertSlow: false,
-	alertSound: false
+	alertSound: false,
+	uiSound: false
 };
 
 /** @type {Record<string, string[]>} */

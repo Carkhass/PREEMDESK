@@ -1539,8 +1539,22 @@ function build(config, revision, providers, named) {
 		};
 	}
 
-	// Sans source ni topologie déclarée (la démo), rien à détecter : le graphe de démonstration sert.
-	if (Object.keys(config.providers ?? {}).length || config.topology?.nodes?.length) {
+	// Sans source réseau/infra ni topologie déclarée (la démo, ou juste un LLM/météo), rien à détecter : le graphe de démonstration sert.
+	const hasGraphSource = Boolean(
+		proxmox ||
+		unraid ||
+		containers ||
+		network ||
+		caddy ||
+		frigate ||
+		ping ||
+		found.router ||
+		media.hasPlex ||
+		providers.jellyfin ||
+		providers.emby ||
+		config.services?.length
+	);
+	if (hasGraphSource || config.topology?.nodes?.length) {
 		const { topology } = config;
 		const hostName = providers.proxmox?.node?.toUpperCase();
 

@@ -2,6 +2,7 @@ import { createAudiobookshelfSessions, createNavidrome } from './listening.serve
 import { openAddress } from '#lib/config/instances.js';
 import { nextcloudHeaders } from '#lib/sources/nextcloud.js';
 import { dayKey, episodeTitle, formatBytes } from '#lib/format.js';
+import { locale, t } from '#lib/i18n/t.js';
 import { createJellyfin } from './jellyfin.js';
 import { createPlex } from './plex.js';
 
@@ -29,7 +30,7 @@ const RELEASE_DAYS = 14;
 const WEEKDAYS = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'];
 
 /** @param {unknown} value */
-const count = (value) => (typeof value === 'number' ? value.toLocaleString('fr-FR') : '—');
+const count = (value) => (typeof value === 'number' ? value.toLocaleString(locale()) : '—');
 
 /**
  * @param {{ movies?: any[], moviesWanted?: number, series?: any[], seriesWanted?: number, artists?: any[], albumsWanted?: number, books?: number, requests?: any, photos?: any, cloud?: any, papers?: any }} data
@@ -40,7 +41,7 @@ export function mapCounters(data) {
 	const items = [];
 	if ('movies' in data) {
 		items.push({
-			label: 'films',
+			label: t('films'),
 			value: count(data.movies?.filter((movie) => movie.hasFile).length),
 			sub: `radarr · ${count(data.moviesWanted)} wanted`,
 			color: 'var(--acc)'
@@ -48,7 +49,7 @@ export function mapCounters(data) {
 	}
 	if ('series' in data) {
 		items.push({
-			label: 'séries',
+			label: t('séries'),
 			value: count(data.series?.length),
 			sub: `sonarr · ${count(data.seriesWanted)} wanted`,
 			color: 'var(--acc)'
@@ -56,7 +57,7 @@ export function mapCounters(data) {
 	}
 	if ('artists' in data) {
 		items.push({
-			label: 'albums',
+			label: t('albums'),
 			value: count(albumsOf(data.artists)),
 			sub: `lidarr · ${count(data.albumsWanted)} wanted`,
 			color: 'var(--sec)'
@@ -64,7 +65,7 @@ export function mapCounters(data) {
 	}
 	if ('books' in data) {
 		items.push({
-			label: 'livres audio',
+			label: t('livres audio'),
 			value: count(data.books),
 			sub: 'audiobookshelf',
 			color: 'var(--sec)'
@@ -72,34 +73,34 @@ export function mapCounters(data) {
 	}
 	if ('photos' in data) {
 		items.push({
-			label: 'photos',
+			label: t('photos'),
 			value: count(data.photos?.photos),
-			sub: `immich · ${count(data.photos?.videos)} vidéos · ${formatBytes(data.photos?.usage)}`,
+			sub: `immich · ${count(data.photos?.videos)} ${t('vidéos')} · ${formatBytes(data.photos?.usage)}`,
 			color: 'var(--sec)'
 		});
 	}
 	if ('cloud' in data) {
 		const info = data.cloud?.ocs?.data;
 		items.push({
-			label: 'fichiers',
+			label: t('fichiers'),
 			value: count(info?.nextcloud?.storage?.num_files),
-			sub: `nextcloud · ${count(info?.activeUsers?.last24hours)} actifs · ${formatBytes(info?.nextcloud?.system?.freespace)} libres`,
+			sub: `nextcloud · ${count(info?.activeUsers?.last24hours)} ${t('actifs')} · ${formatBytes(info?.nextcloud?.system?.freespace)} ${t('libres')}`,
 			color: 'var(--sec)'
 		});
 	}
 	if ('papers' in data) {
 		items.push({
-			label: 'documents',
+			label: t('documents'),
 			value: count(data.papers?.documents_total),
-			sub: `paperless · ${count(data.papers?.documents_inbox)} à trier`,
+			sub: `paperless · ${count(data.papers?.documents_inbox)} ${t('à trier')}`,
 			color: 'var(--sec)'
 		});
 	}
 	if ('requests' in data) {
 		items.push({
-			label: 'requêtes',
+			label: t('requêtes'),
 			value: count(data.requests?.total),
-			sub: `overseerr · ${count(data.requests?.pending)} en attente`,
+			sub: `overseerr · ${count(data.requests?.pending)} ${t('en attente')}`,
 			color: 'var(--color-bright)'
 		});
 	}
@@ -109,21 +110,27 @@ export function mapCounters(data) {
 		items,
 		metrics: {
 			'radarr.wanted': measure(data.moviesWanted, 'wanted'),
-			'radarr.movies': measure(data.movies?.filter((movie) => movie.hasFile).length, 'films'),
+			'radarr.movies': measure(data.movies?.filter((movie) => movie.hasFile).length, t('films')),
 			'sonarr.wanted': measure(data.seriesWanted, 'wanted'),
-			'sonarr.series': measure(data.series?.length, 'séries'),
+			'sonarr.series': measure(data.series?.length, t('séries')),
 			'lidarr.wanted': measure(data.albumsWanted, 'wanted'),
-			'lidarr.albums': measure(albumsOf(data.artists), 'albums'),
-			'overseerr.pending': measure(data.requests?.pending, 'en attente'),
-			'overseerr.total': measure(data.requests?.total, 'requêtes'),
-			'audiobookshelf.books': measure(data.books, 'livres'),
-			'immich.photos': measure(data.photos?.photos, 'photos'),
-			'immich.videos': measure(data.photos?.videos, 'vidéos'),
-			'nextcloud.files': measure(data.cloud?.ocs?.data?.nextcloud?.storage?.num_files, 'fichiers'),
-			'nextcloud.active': measure(data.cloud?.ocs?.data?.activeUsers?.last24hours, 'actifs'),
-			'nextcloud.users': measure(data.cloud?.ocs?.data?.nextcloud?.storage?.num_users, 'comptes'),
-			'paperless.documents': measure(data.papers?.documents_total, 'documents'),
-			'paperless.inbox': measure(data.papers?.documents_inbox, 'à trier'),
+			'lidarr.albums': measure(albumsOf(data.artists), t('albums')),
+			'overseerr.pending': measure(data.requests?.pending, t('en attente')),
+			'overseerr.total': measure(data.requests?.total, t('requêtes')),
+			'audiobookshelf.books': measure(data.books, t('livres')),
+			'immich.photos': measure(data.photos?.photos, t('photos')),
+			'immich.videos': measure(data.photos?.videos, t('vidéos')),
+			'nextcloud.files': measure(
+				data.cloud?.ocs?.data?.nextcloud?.storage?.num_files,
+				t('fichiers')
+			),
+			'nextcloud.active': measure(data.cloud?.ocs?.data?.activeUsers?.last24hours, t('actifs')),
+			'nextcloud.users': measure(
+				data.cloud?.ocs?.data?.nextcloud?.storage?.num_users,
+				t('comptes')
+			),
+			'paperless.documents': measure(data.papers?.documents_total, t('documents')),
+			'paperless.inbox': measure(data.papers?.documents_inbox, t('à trier')),
 			'immich.usage': typeof data.photos?.usage === 'number' ? formatBytes(data.photos.usage) : null
 		}
 	};

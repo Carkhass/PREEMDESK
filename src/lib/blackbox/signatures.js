@@ -1,3 +1,5 @@
+import { t } from '#lib/i18n/t.js';
+
 /**
  * Les pannes qu'on reconnaît sans IA : à l'état du conteneur, ou à une ligne de son journal. La première de
  * la liste qui convient l'emporte : les plus précises d'abord. Une capture ne garde que l'identifiant et la
@@ -213,5 +215,9 @@ export function describeSignature(found) {
 	const known = found && SIGNATURES.find(({ id }) => id === found.id);
 	if (!known) return null;
 	const { name, check, cmd } = known;
-	return { name, check, cmd: cmd.replaceAll('{name}', found.container) };
+	return {
+		name: t(name),
+		check: check.map((line) => t(line)),
+		cmd: cmd.replaceAll('{name}', found.container)
+	};
 }

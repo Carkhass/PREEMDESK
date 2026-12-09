@@ -4,6 +4,7 @@
 	import { version } from '../../package.json';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { GLITCH_STEP_MS, glitchSection } from '#lib/fx/glitch.js';
+	import { playUi, setUiSound } from '#lib/fx/ui-sound.js';
 	import {
 		cardSource,
 		freeSources,
@@ -528,6 +529,10 @@
 	/** L'adresse du service ouvert dans la page ; `null` sans fenêtre. @type {string | null} */
 	let framed = $state(null);
 
+	$effect(() => {
+		setUiSound(appearance.uiSound);
+	});
+
 	/**
 	 * Un lien de service, dans une carte ou une alerte, s'ouvre dans la page si le réglage le demande.
 	 * Ctrl, Maj ou le clic du milieu gardent le nouvel onglet ; les liens écrits dans une note aussi.
@@ -544,6 +549,7 @@
 		if (!canFrame(url, location.protocol, data.frameRefused)) return;
 		event.preventDefault();
 		framed = url;
+		playUi('open');
 	}
 
 	/** Un tap hors de la carte active la désactive. @param {MouseEvent} event */
@@ -623,6 +629,9 @@
 	function releaseGesture() {
 		holdTable = false;
 		fitTable();
+		if (editing && !appearance.smallCards) {
+			tick().then(() => requestAnimationFrame(() => !holdTable && fitContents()));
+		}
 	}
 
 	/** En édition, le desk se pose entier sous la barre, à l'identique, et reprend sa place en sortant. */
@@ -721,27 +730,31 @@
 		/** @type {{ label: string, onclick: () => void, pressed?: boolean }[]} */
 		const actions = [
 			{
-				label: 'VIDER',
+				label: t('VIDER'),
 				onclick: () => {
 					updateDraft((current) => ({ ...current, widgets: [] }));
-					editMessage = 'Plateau vidé : ajoute les cartes voulues depuis la bibliothèque.';
+					editMessage = t('Plateau vidé : ajoute les cartes voulues depuis la bibliothèque.');
 				}
 			}
 		];
 		if (typeof item.target === 'number' && item.target > 0) {
 			actions.push({
-				label: 'OUBLIER',
+				label: t('OUBLIER'),
 				pressed: item.forget,
 				onclick: () => {
 					item.forget = !item.forget;
 					editMessage = item.forget
-						? `La disposition de cet écran (${cols} × ${rows}) sera retirée à l'enregistrement : il reprendra la plus proche.`
-						: 'La disposition de cet écran est gardée.';
+						? t(
+								"La disposition de cet écran ({cols} × {rows}) sera retirée à l'enregistrement : il reprendra la plus proche.",
+								{ cols, rows }
+							)
+						: t('La disposition de cet écran est gardée.');
 				}
 			});
 		}
 		return {
-			label: `ÉCRAN ${cols} × ${rows}${item.target === 'new' ? ' · NOUVEAU' : ''}`,
+			label:
+				t('ÉCRAN {cols} × {rows}', { cols, rows }) + (item.target === 'new' ? t(' · NOUVEAU') : ''),
 			actions
 		};
 	});
@@ -788,6 +801,7 @@
 	async function goToDesk(index) {
 		if (index < 0 || index >= desks.length || index === current || sliding) return;
 		const from = current;
+		playUi('desk', { dir: order.indexOf(index) > order.indexOf(from) ? 1 : -1 });
 		if (editing) {
 			parkDraft();
 			loadDraft(index);
@@ -1111,17 +1125,46 @@
 	const copy = (value) => value && JSON.parse(JSON.stringify(value));
 
 	function startEditing() {
+		playUi('open');
 		scrollTo(0, 0);
 		parked = copy(data.layouts.desks);
 		// Sur le plateau, chaque desk s'édite au format plateau, à la taille de cet écran.
 		if (plateauWanted && plateauGrid) {
+			let screenNotice = false;
 			parked = parked.map((/** @type {any} */ item) => editableScreen(item));
 			const shown = parked[Math.min(wantedDesk, parked.length - 1)];
 			if (shown.target === 'new') {
+				screenNotice = true;
 				editMessage = shown.desktop.widgets.length
-					? `Cet écran (${plateauGrid.cols} × ${plateauGrid.rows} cases) n'a pas encore sa disposition : tu pars de la plus proche, à l'échelle. Elle s'enregistrera pour les écrans de cette taille.`
-					: `Ta disposition ne tient pas sur cet écran (${plateauGrid.cols} × ${plateauGrid.rows} cases) : tu pars d'un plateau vide. Ajoute les cartes voulues depuis la bibliothèque.`;
+					? t(
+							"Cet écran ({cols} × {rows} cases) n'a pas encore sa disposition : tu pars de la plus proche, à l'échelle. Elle s'enregistrera pour les écrans de cette taille.",
+							{ cols: plateauGrid.cols, rows: plateauGrid.rows }
+						)
+					: t(
+							"Ta disposition ne tient pas sur cet écran ({cols} × {rows} cases) : tu pars d'un plateau vide. Ajoute les cartes voulues depuis la bibliothèque.",
+							{ cols: plateauGrid.cols, rows: plateauGrid.rows }
+						);
 			}
+			const allWidgets = parked.flatMap((/** @type {any} */ item) => item.desktop.widgets);
+			const from = parked[Math.min(wantedDesk, parked.length - 1)];
+			draft = {
+				desktop: copy(from.desktop),
+				wide: copy(from.wide),
+				mobile: mobileOrder(data.layouts.mobile, allWidgets),
+				// La place des chaînes de l'en-tête, réglée par leurs leviers.
+				header: { ...data.layouts.header }
+			};
+			scope = 'desktop';
+			severities = { services: {}, providers: {} };
+			quickLayout = null;
+			stopArranging();
+			if (screenNotice) return;
+			editMessage = plateauOn
+				? t(
+						'Attrape une carte pour la déplacer, tire un de ses bords pour la redimensionner : ses voisines suivent.'
+					)
+				: t('Attrape une carte ; sur le bord d’une autre, elle se place à côté.');
+			return;
 		}
 		const allWidgets = parked.flatMap((/** @type {any} */ item) => item.desktop.widgets);
 		const from = parked[Math.min(wantedDesk, parked.length - 1)];
@@ -1136,13 +1179,15 @@
 		severities = { services: {}, providers: {} };
 		quickLayout = null;
 		stopArranging();
-		if (editMessage.startsWith('Cet écran') || editMessage.startsWith('Ta disposition')) return;
 		editMessage = plateauOn
-			? 'Attrape une carte pour la déplacer, tire un de ses bords pour la redimensionner : ses voisines suivent.'
-			: 'Attrape une carte ; sur le bord d’une autre, elle se place à côté.';
+			? t(
+					'Attrape une carte pour la déplacer, tire un de ses bords pour la redimensionner : ses voisines suivent.'
+				)
+			: t('Attrape une carte ; sur le bord d’une autre, elle se place à côté.');
 	}
 
-	function stopEditing() {
+	function stopEditing(silent = false) {
+		if (!silent) playUi('close');
 		draft = null;
 		parked = [];
 		wantedDesk = Math.min(wantedDesk, data.layouts.desks.length - 1);
@@ -1185,8 +1230,9 @@
 		parked = [...parked, fresh];
 		await tick();
 		await goToDesk(parked.length - 1);
-		editMessage =
-			'Nouveau desk : Alertes et Terminal y sont déjà, la bibliothèque propose le reste.';
+		editMessage = t(
+			'Nouveau desk : Alertes et Terminal y sont déjà, la bibliothèque propose le reste.'
+		);
 	}
 
 	/**
@@ -1229,7 +1275,7 @@
 		parked = next;
 		if (shown !== -1) wantedDesk = shown;
 		visited = next.map((_, i) => i);
-		editMessage = `${name} supprimé du brouillon : ANNULER le rétablit.`;
+		editMessage = t('{name} supprimé du brouillon : ANNULER le rétablit.', { name });
 	}
 
 	/** Carte à onglets dont on choisit les onglets, et le bouton d'où la liste s'ouvre. @type {string | null} */
@@ -1383,12 +1429,22 @@
 		const original = editCards(draft[scope].widgets);
 		const title = titleOf(original[index].type);
 		const start = cellAt(event, frame);
+		let lastCell = `${start.x},${start.y}`;
+		let lastGeom = original.map((c) => `${c.x},${c.y},${c.w},${c.h}`).join(';');
 		holdGesture();
 		followPointer({
 			move: (moved) => {
-				const moves = edgeMoves(original[index], edges, start, cellAt(moved, frame));
+				const cell = cellAt(moved, frame);
+				const cellKey = `${cell.x},${cell.y}`;
+				if (cellKey === lastCell) return;
+				lastCell = cellKey;
+				const moves = edgeMoves(original[index], edges, start, cell);
 				const result = plateauMoveEdges(original, index, moves, frame.grid);
-				draft[scope] = { ...draft[scope], widgets: widgetsOf(result.cards) };
+				const geom = result.cards.map((c) => `${c.x},${c.y},${c.w},${c.h}`).join(';');
+				if (geom !== lastGeom) {
+					lastGeom = geom;
+					draft[scope] = { ...draft[scope], widgets: widgetsOf(result.cards) };
+				}
 				editMessage = resizeMessage(title, result, index, frame.grid);
 			},
 			end: releaseGesture
@@ -1491,12 +1547,13 @@
 				draggingKey = null;
 				if (!kept) {
 					draft[scope] = snapshot;
-					editMessage = `${title} : déplacement annulé.`;
+					editMessage = t('{title} : déplacement annulé.', { title });
 				}
 				tick().then(() => {
 					releaseGesture();
 					// Une carte peut saluer sa nouvelle place (l'onduleur fait jaillir un arc).
 					if (kept && element) {
+						playUi('drop');
 						dispatchEvent(new CustomEvent('preemdesk:card-drop', { detail: { element } }));
 					}
 				});
@@ -1517,15 +1574,19 @@
 		const title = titleOf(card.type);
 		const result = plateauMoveCard(cards, index, card.x + dx, card.y + dy, layout.plateau);
 		if (result.kind === 'blocked' || result.kind === 'none') {
-			editMessage = `${title} : pas de place de ce côté.`;
+			editMessage = t('{title} : pas de place de ce côté.', { title });
 			return;
 		}
 		updateDraft((current) => ({ ...current, widgets: widgetsOf(result.cards) }));
 		const placed = result.cards[index];
 		editMessage =
 			result.kind === 'swap' && result.with !== undefined
-				? `${title} s'échange avec ${titleOf(cards[result.with].type)}.`
-				: `${title} : colonne ${placed.x + 1}, rangée ${placed.y + 1}`;
+				? t("{title} s'échange avec {other}.", { title, other: titleOf(cards[result.with].type) })
+				: t('{title} : colonne {col}, rangée {row}', {
+						title,
+						col: placed.x + 1,
+						row: placed.y + 1
+					});
 	}
 
 	/**
@@ -1544,7 +1605,7 @@
 			return;
 		}
 		draft[scope] = { ...layout, widgets: widgetsOf(result.cards) };
-		editMessage = `${title} : ${card.w} × ${card.h} cases`;
+		editMessage = t('{title} : {w} × {h} cases', { title, w: card.w, h: card.h });
 	}
 
 	/**
@@ -1622,24 +1683,34 @@
 		}
 		if (grown.length) {
 			draft[scope] = { ...layout, widgets: widgetsOf(cards) };
-			editMessage =
-				grown.length > 1
-					? `${grown.join(', ')} : agrandies pour que leur contenu tienne.`
-					: `${grown[0]} : agrandie pour que son contenu tienne.`;
+			editMessage = t(
+				{
+					one: '{names} : agrandie pour que son contenu tienne.',
+					other: '{names} : agrandies pour que leur contenu tienne.'
+				},
+				{ n: grown.length, names: grown.join(', ') }
+			);
 		} else if (stuck.length) {
-			editMessage =
-				stuck.length > 1
-					? `${stuck.join(', ')} : leur contenu ne tient pas, et la place manque pour les agrandir.`
-					: `${stuck[0]} : son contenu ne tient pas, et la place manque pour l'agrandir.`;
+			editMessage = t(
+				{
+					one: "{names} : son contenu ne tient pas, et la place manque pour l'agrandir.",
+					other: '{names} : leur contenu ne tient pas, et la place manque pour les agrandir.'
+				},
+				{ n: stuck.length, names: stuck.join(', ') }
+			);
 		}
 	}
 
 	// En édition, chaque modification du plateau est suivie d'une mesure, une fois la page redessinée.
+	// Pendant un geste (drag ou redimensionnement), on attend le relâchement pour éviter tout reflow en direct.
 	$effect(() => {
 		if (!editing || appearance.smallCards) return;
 		void draft?.[scope]?.widgets;
+		if (holdTable) return;
 		let cancelled = false;
-		tick().then(() => requestAnimationFrame(() => !cancelled && untrack(fitContents)));
+		tick().then(() =>
+			requestAnimationFrame(() => !cancelled && !holdTable && untrack(fitContents))
+		);
 		return () => (cancelled = true);
 	});
 	$effect(() => {
@@ -1653,7 +1724,13 @@
 			...layout,
 			widgets: layout.widgets.filter((/** @type {any} */ _, /** @type {number} */ i) => i !== index)
 		}));
-		editMessage = `${title} retirée : sa place est libre. La bibliothèque la propose de nouveau.`;
+		editMessage = t(
+			'{title} retirée : sa place est libre. La bibliothèque la propose de nouveau.',
+			{
+				title
+			}
+		);
+		playUi('close');
 	}
 
 	/**
@@ -1671,8 +1748,9 @@
 		};
 		const title = titleOf(layout.widgets[index]?.type);
 		editMessage = locked
-			? `${title} verrouillée : ni déplacée, ni redimensionnée, ni poussée.`
-			: `${title} libérée.`;
+			? t('{title} verrouillée : ni déplacée, ni redimensionnée, ni poussée.', { title })
+			: t('{title} libérée.', { title });
+		playUi('lock');
 	}
 
 	/** @param {string} type */
@@ -1682,7 +1760,9 @@
 	function askAboutCard(slot) {
 		const sources = String(slot.dataKey).split('@')[1];
 		askAssistant(
-			`Que montre la carte ${titleOf(slot.type)}${sources ? ` (${sources})` : ''} ? Résume son état et ce qui mérite attention.`
+			t('Que montre la carte {name} ? Résume son état et ce qui mérite attention.', {
+				name: sources ? `${titleOf(slot.type)} (${sources})` : titleOf(slot.type)
+			})
 		);
 	}
 
@@ -1717,14 +1797,18 @@
 			const next = addToPlateau(draft[scope], type, defaultTabs(placed, usable), sources);
 			const name = sources.length ? `${titleOf(type)} (${sources[0]})` : titleOf(type);
 			if (!next) {
-				editMessage = `${name} : pas de place libre, même à sa taille minimale. Réduis d'abord une carte.`;
+				editMessage = t(
+					"{name} : pas de place libre, même à sa taille minimale. Réduis d'abord une carte.",
+					{ name }
+				);
 				return;
 			}
 			updateDraft(() => next);
 			const key = mobileKey({ type, sources });
 			if (!draft.mobile.includes(key)) draft.mobile = [...draft.mobile, key];
 			if (type !== 'tabs') poll(key);
-			editMessage = `${name} ajoutée à la première place libre.`;
+			editMessage = t('{name} ajoutée à la première place libre.', { name });
+			playUi('drop');
 		};
 		for (const type of Object.keys(WIDGETS)) {
 			if (type === 'ticker' || !usable(type)) continue;
@@ -2020,7 +2104,8 @@
 			return;
 		}
 		await invalidateAll();
-		stopEditing();
+		playUi('confirm');
+		stopEditing(true);
 	}
 
 	function stopArranging() {
@@ -2227,11 +2312,12 @@
 			{#snippet failed(_error, reset)}
 				<Panel tag={meta.title.toUpperCase()}>
 					<p class="m-0 font-mono text-data">
-						Cette carte a planté ; le reste de la page continue. <span class="text-label"
-							>Détail dans la console et au journal du conteneur.</span
+						{t('Cette carte a planté ; le reste de la page continue.')}
+						<span class="text-label">{t('Détail dans la console et au journal du conteneur.')}</span
 						>
 					</p>
-					<button type="button" class="cw-card-action mt-2" onclick={reset}>RÉESSAYER</button>
+					<button type="button" class="cw-card-action mt-2" onclick={reset}>{t('RÉESSAYER')}</button
+					>
 				</Panel>
 			{/snippet}
 		</svelte:boundary>
@@ -2293,7 +2379,7 @@
 			scanlines={appearance.scanlines}
 		/>
 
-		<a class="skip font-mono" href="#desk">Aller au tableau de bord</a>
+		<a class="skip font-mono" href="#desk">{t('Aller au tableau de bord')}</a>
 
 		{#if data.assistant}<AssistantPanel />{/if}
 
@@ -2333,11 +2419,14 @@
 					onplace={editing
 						? (block, value) => {
 								draft.header = { ...draft.header, [block]: value };
-								const name = HEADER_BLOCKS[block];
+								const name = t(HEADER_BLOCKS[block]);
 								editMessage =
 									value === null
-										? `${name} : place automatique.`
-										: `${name} : à ${Math.round(value * 100)} % de la largeur.`;
+										? t('{name} : place automatique.', { name })
+										: t('{name} : à {pct} % de la largeur.', {
+												name,
+												pct: Math.round(value * 100)
+											});
 							}
 						: undefined}
 				>
@@ -2561,8 +2650,8 @@
 							draft.header = { ...draft.header, side };
 							editMessage =
 								side === 'bottom'
-									? 'En-tête en bas : le bandeau passe en haut.'
-									: 'En-tête en haut.';
+									? t('En-tête en bas : le bandeau passe en haut.')
+									: t('En-tête en haut.');
 						}
 					}
 				: null}

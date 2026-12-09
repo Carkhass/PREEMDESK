@@ -1,3 +1,5 @@
+import { playUi } from './ui-sound.js';
+
 /**
  * La machine choisie d'un clic, partagée par les widgets qui montrent le même graphe (Topologie, Flux).
  * Elle se relâche seule, ce temps après que le pointeur a quitté ces widgets.
@@ -26,7 +28,9 @@ export function createNodePick(onchange, releaseMs = PICK_RELEASE_MS) {
 	return {
 		/** Un clic choisit sa cible ; un clic sur la même, ou à côté, relâche. @param {string | null} id */
 		toggle(id) {
-			set(!id || id === current ? null : id);
+			const next = !id || id === current ? null : id;
+			if (next !== current) playUi('tick');
+			set(next);
 		},
 		clear() {
 			set(null);

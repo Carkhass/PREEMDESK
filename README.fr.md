@@ -73,7 +73,7 @@ vivent dans le dossier monté en `/data`.
 
 ```sh
 mkdir -p data && sudo chown -R 1000:1000 data
-docker run -d --name preemdesk -p 3000:3000 -v "$PWD/data:/data" -e ORIGIN=http://localhost:3000 ghcr.io/carkhass/preemdesk:0.8
+docker run -d --name preemdesk -p 3000:3000 -v "$PWD/data:/data" -e ORIGIN=http://localhost:3000 ghcr.io/carkhass/preemdesk:0.9
 ```
 
 Puis ouvre `http://localhost:3000` : la démo s'affiche. Le journal du conteneur (`docker logs preemdesk`) donne le

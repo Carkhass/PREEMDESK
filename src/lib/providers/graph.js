@@ -1,4 +1,5 @@
 import { formatRate } from '#lib/format.js';
+import { t } from '#lib/i18n/t.js';
 import { hostOfUrl } from './places.js';
 
 /**
@@ -195,7 +196,7 @@ function nodeView(config, state) {
 		id: config.id,
 		kind: config.kind,
 		name: nodeName,
-		role: [ROLES[config.kind] ?? 'Nœud', typeLabel].filter(Boolean).join(' · '),
+		role: [t(ROLES[config.kind] ?? 'Nœud'), typeLabel].filter(Boolean).join(' · '),
 		sub: [config.label, typeLabel, shortIp(ip), metric, volume?.value].filter(Boolean).join(' · '),
 		ip: ip || '',
 		state: nodeState,
@@ -229,7 +230,7 @@ function completeNodes(declared, state) {
 		nodes.push({
 			id: 'host',
 			kind: 'host',
-			name: state.node?.name ?? state.hostName ?? 'HÔTE'
+			name: state.node?.name ?? state.hostName ?? t('HÔTE')
 		});
 	}
 	return nodes;
@@ -425,7 +426,7 @@ export function discoverGraph(found) {
 		nodes.push({
 			id: 'router',
 			kind: 'router',
-			name: found.box?.name ?? 'ROUTEUR',
+			name: found.box?.name ?? t('ROUTEUR'),
 			...(routerIp ? { ip: routerIp } : {})
 		});
 	}
@@ -434,20 +435,20 @@ export function discoverGraph(found) {
 			from: 'internet',
 			to: 'router',
 			kind: 'wan',
-			label: 'ligne',
+			label: t('ligne'),
 			metric: 'router.down'
 		});
 		links.push({
 			from: 'router',
 			to: 'internet',
 			kind: 'wan',
-			label: 'ligne',
+			label: t('ligne'),
 			metric: 'router.up',
 			views: ['sortant']
 		});
 	}
 	if (found.caddy || found.adguardIp || players.length) {
-		nodes.push({ id: 'home', kind: 'clients', name: 'MAISON' });
+		nodes.push({ id: 'home', kind: 'clients', name: t('MAISON') });
 	}
 
 	// Stockage : chaque serveur NFS ou SMB déclaré dans Proxmox.
@@ -551,8 +552,14 @@ export function discoverGraph(found) {
 			...(guest ? { guest } : { ip: found.adguardIp })
 		});
 		// Le DNS répond à une question, il ne transporte pas le trafic : il reste hors du chemin.
-		links.push({ from: 'home', to: 'dns', kind: 'dns', label: 'résolution' });
-		links.push({ from: 'dns', to: 'internet', kind: 'dns', label: 'amont', views: ['sortant'] });
+		links.push({ from: 'home', to: 'dns', kind: 'dns', label: t('résolution') });
+		links.push({
+			from: 'dns',
+			to: 'internet',
+			kind: 'dns',
+			label: t('amont'),
+			views: ['sortant']
+		});
 	}
 
 	if (found.vpn && vpnTunnels.length) {
@@ -576,7 +583,7 @@ export function discoverGraph(found) {
 		nodes.push({
 			id: 'cams',
 			kind: 'device',
-			name: found.cameras.count > 1 ? `CAMÉRAS ×${found.cameras.count}` : 'CAMÉRA'
+			name: found.cameras.count > 1 ? t('CAMÉRAS ×{n}', { n: found.cameras.count }) : t('CAMÉRA')
 		});
 		const to = machine(found.cameras.ip);
 		if (to) links.push({ from: 'cams', to, kind: 'rtsp', label: 'frigate' });

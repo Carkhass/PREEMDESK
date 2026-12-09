@@ -12,6 +12,7 @@
 	import { MUTE_DURATIONS, muteEnd, muteUntil } from '#lib/providers/mute.js';
 	import CardMenu from '#lib/ui/CardMenu.svelte';
 	import { decode } from '#lib/fx/decode.js';
+	import { playUi } from '#lib/fx/ui-sound.js';
 	import { elapsedLabel } from '#lib/freshness.js';
 	import { glitchCard, glitchSection } from '#lib/fx/glitch.js';
 	import { SOURCES } from '#lib/sources/index.js';
@@ -560,11 +561,13 @@
 		drawerCount ? drawerOpen : vital && (unfolded || recovering) && bio.leads.length > 0
 	);
 	function toggleBio() {
+		const opening = !bioOpen;
 		if (drawerCount) reducedFor = drawerOpen ? incidentsKey : '';
 		else {
 			unfolded = !bioOpen;
 			recovering = false;
 		}
+		playUi(opening ? 'open' : 'close');
 	}
 	let wasDrawn = false;
 	$effect(() => {
@@ -712,6 +715,7 @@
 	}
 	/** @param {string} next */
 	function regroup(next) {
+		if (next !== grouping) playUi('tab');
 		chosenGroup = next;
 		save({ group: next });
 	}
@@ -1486,7 +1490,10 @@
 					type="button"
 					class="tab"
 					aria-current={scene === tab.id ? 'page' : undefined}
-					onclick={() => (scene = tab.id)}
+					onclick={() => {
+						if (scene !== tab.id) playUi('tab');
+						scene = tab.id;
+					}}
 					>{tab.label}{#if tab.badge}<span class="bd font-mono {tab.badge.level}"
 							>{tab.badge.text}</span
 						>{/if}</button

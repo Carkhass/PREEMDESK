@@ -1,5 +1,6 @@
 <script>
 	import { frameLoop, STILL_MS } from '#lib/fx/frame-loop.js';
+	import { t } from '#lib/i18n/t.js';
 	/**
 	 * Le CPU en lignes de crête : une ligne par cœur, le temps de gauche à droite, les lignes de devant
 	 * cachent celles de derrière. Un pic isolé : un cœur sature ; une chaîne de montagnes : tout travaille.
@@ -168,11 +169,8 @@
 			context.textBaseline = 'alphabetic';
 			if (samples.length > 1)
 				context.fillText(ago(((samples.length - 1) * pace) / 1000), left, height - 2);
-			context.fillText(
-				'maintenant',
-				width - 4 - context.measureText('maintenant').width,
-				height - 2
-			);
+			const nowLabel = t('maintenant');
+			context.fillText(nowLabel, width - 4 - context.measureText(nowLabel).width, height - 2);
 		}
 
 		redraw = () => draw(isStill() ? null : performance.now());

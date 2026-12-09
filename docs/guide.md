@@ -486,8 +486,8 @@ L'image ne contient rien de propre à une installation. Tout vit dans le dossier
 
 Le dossier doit être inscriptible par l'utilisateur 1000 du conteneur : `chown -R 1000:1000 data`.
 
-L'image existe sous trois noms : `latest`, le dernier état de la branche principale ; `0.8.0`, une version précise ;
-`0.8`, la dernière correction de cette version. `latest` suit tout ; `0.8` ne prend que les corrections. Les versions
+L'image existe sous trois noms : `latest`, le dernier état de la branche principale ; `0.9.0`, une version précise ;
+`0.9`, la dernière correction de cette version. `latest` suit tout ; `0.9` ne prend que les corrections. Les versions
 existent pour amd64 et arm64 (Raspberry Pi 4 et 5, en 64 bits), `latest` pour amd64 seulement : sur un Pi, prendre
 une version. Ce qui change d'une version à l'autre est dans `CHANGELOG.md`.
 

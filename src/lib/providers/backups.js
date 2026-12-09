@@ -59,7 +59,7 @@ export function mapBackups(snapshots, context = {}) {
 			ageMs,
 			size: last.size,
 			count,
-			...(failed ? { reason: last.error ?? 'vérification échouée' } : {})
+			...(failed ? { reason: last.error ?? t('vérification échouée') } : {})
 		};
 	});
 	for (const guest of guests) {
@@ -145,7 +145,7 @@ export function vzdumpLog(lines, at) {
 			snapshots.push({
 				...(current?.id === match[1] ? current : { id: match[1], kind: 'vm', at }),
 				size: null,
-				error: match[2].trim() || 'échec'
+				error: match[2].trim() || t('échec')
 			});
 			current = null;
 		}
@@ -192,7 +192,7 @@ export function backupsAlert(backups) {
 			.filter(Boolean)
 			.join(' · '),
 		service: backups.source ?? 'proxmox',
-		short: bad.length ? `${bad.length} en retard` : 'échec'
+		short: bad.length ? t('{n} en retard', { n: bad.length }) : t('échec')
 	};
 }
 

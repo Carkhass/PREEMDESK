@@ -1,4 +1,5 @@
 import { formatRate } from '#lib/format.js';
+import { t } from '#lib/i18n/t.js';
 
 /**
  * Vue d'ensemble : tous les sujets dans une seule carte. Deux règles pour qu'elle se lise de gauche
@@ -86,8 +87,8 @@ export function overview(nodes, links) {
 		// Les deux bouts se distinguent seulement s'ils sont tous les deux là.
 		const both = isUsed(node.id);
 		return [
-			...(both ? [{ ...node, sub: 'entrée' }] : []),
-			{ ...node, id: out, sub: both ? 'sortie' : node.sub }
+			...(both ? [{ ...node, sub: t('entrée') }] : []),
+			{ ...node, id: out, sub: both ? t('sortie') : node.sub }
 		];
 	});
 

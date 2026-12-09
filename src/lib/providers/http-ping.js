@@ -1,3 +1,5 @@
+import { t } from '#lib/i18n/t.js';
+
 const HISTORY = 16;
 const TIMEOUT_MS = 3000;
 /**
@@ -59,7 +61,7 @@ export function createPing(groups, request, retryMs = RETRY_MS) {
 			severity: item.severity
 		};
 		if (item.ping === false) {
-			return { ...base, state: 'unknown', meta: item.meta ?? 'non surveillé', spark: [] };
+			return { ...base, state: 'unknown', meta: item.meta ?? t('non surveillé'), spark: [] };
 		}
 		// Aucun identifiant n'est envoyé : accepter un certificat auto-signé ne risque rien ici.
 		const ask = () =>

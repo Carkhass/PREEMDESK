@@ -75,7 +75,7 @@ export function readEntity(state, name) {
 		since: Date.parse(state.last_changed) || null,
 		kind: String(attrs.device_class ?? '')
 	};
-	if (raw === 'unavailable' || raw === 'unknown') return { ...base, text: 'indisponible' };
+	if (raw === 'unavailable' || raw === 'unknown') return { ...base, text: t('indisponible') };
 	const on = raw === 'on';
 	switch (domain) {
 		case 'sensor':
@@ -87,14 +87,14 @@ export function readEntity(state, name) {
 		case 'binary_sensor': {
 			const kind = String(attrs.device_class ?? '');
 			const [yes, no] = OPENINGS.has(kind)
-				? ['ouverte', 'fermée']
+				? [t('ouverte'), t('fermée')]
 				: PRESENCE.has(kind)
-					? ['détecté', 'rien']
+					? [t('détecté'), t('rien')]
 					: kind === 'moisture'
-						? ['fuite', 'sec']
+						? [t('fuite'), t('sec')]
 						: DANGERS[kind]
-							? ['alarme', 'normal']
-							: ['actif', 'inactif'];
+							? [t('alarme'), t('normal')]
+							: [t('actif'), t('inactif')];
 			// Un détecteur de danger déclenché : la tuile passe au rouge, comme son alerte.
 			return {
 				...base,
@@ -108,38 +108,38 @@ export function readEntity(state, name) {
 		case 'switch':
 		case 'fan':
 		case 'input_boolean':
-			return { ...base, active: on, on: 'allumé', text: on ? 'allumé' : 'éteint' };
+			return { ...base, active: on, on: t('allumé'), text: on ? t('allumé') : t('éteint') };
 		case 'lock':
 			return {
 				...base,
 				active: raw !== 'locked',
-				on: 'ouverte',
-				text: raw === 'locked' ? 'verrouillée' : 'ouverte'
+				on: t('ouverte'),
+				text: raw === 'locked' ? t('verrouillée') : t('ouverte')
 			};
 		case 'cover':
 			return {
 				...base,
 				active: raw !== 'closed',
-				on: 'ouvert',
-				text: raw === 'closed' ? 'fermé' : raw === 'open' ? 'ouvert' : raw
+				on: t('ouvert'),
+				text: raw === 'closed' ? t('fermé') : raw === 'open' ? t('ouvert') : raw
 			};
 		case 'person':
 		case 'device_tracker':
 			return {
 				...base,
 				active: raw === 'home',
-				on: 'présent',
-				text: raw === 'home' ? 'présent' : raw === 'not_home' ? 'absent' : raw
+				on: t('présent'),
+				text: raw === 'home' ? t('présent') : raw === 'not_home' ? t('absent') : raw
 			};
 		case 'climate':
 			return {
 				...base,
 				active: raw !== 'off',
-				on: 'en marche',
+				on: t('en marche'),
 				value: numberOf(attrs.current_temperature),
 				target: numberOf(attrs.temperature),
 				unit: '°',
-				text: raw === 'off' ? 'arrêté' : raw
+				text: raw === 'off' ? t('arrêté') : raw
 			};
 		default:
 			return { ...base, value: numberOf(raw), unit: String(attrs.unit_of_measurement ?? '') };

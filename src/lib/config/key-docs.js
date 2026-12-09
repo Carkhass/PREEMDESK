@@ -103,6 +103,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'appearance.alertBreach': "Alerte critique : cible, balayage et fragments d'intrusion.",
 	'appearance.alertSlow': 'Alerte critique : rythme deux fois plus lent.',
 	'appearance.alertSound': "Alerte critique : bip à l'apparition (le navigateur exige un clic préalable).",
+	'appearance.uiSound':
+		"Micro-sons tactiles d'interface (changement de desk, onglets, mode édition, assistant). Désactivé par défaut.",
 	'appearance.logoStyle': "Ancien réglage du fond logo, retiré : sans effet, il peut s'effacer.",
 
 	providers:

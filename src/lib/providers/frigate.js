@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { sharedSession } from './sessions.js';
 import { splitLogin, unreachable } from './json.js';
 
@@ -67,7 +68,7 @@ export function mapCameras(names, events, { only, now = Date.now() / 1000 } = {}
 			return {
 				id: name,
 				name: name.toUpperCase(),
-				caption: last ? eventLabel(last) : 'aucun événement récent',
+				caption: last ? eventLabel(last) : t('aucun événement récent'),
 				// L'heure de la détection, en millisecondes : le navigateur l'écrit dans son fuseau.
 				...(last && { seen: last.start_time * 1000 }),
 				// Ses dernières détections, pour la lightbox : quoi et quand.

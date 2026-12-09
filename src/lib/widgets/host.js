@@ -1,4 +1,5 @@
 import { cardSource, parseDataKey } from '#lib/config/instances.js';
+import { t } from '#lib/i18n/t.js';
 import { SOURCES } from '#lib/sources/index.js';
 import { CARD_CATEGORIES } from '#lib/widgets/types.js';
 
@@ -57,10 +58,10 @@ export function hostOfCard(
 		}
 	}
 	return {
-		name:
-			FAMILY_SOCLES[category] ??
-			CARD_CATEGORIES.find((candidate) => candidate.id === category)?.label ??
-			category.toUpperCase(),
+		name: FAMILY_SOCLES[category]
+			? t(FAMILY_SOCLES[category])
+			: (CARD_CATEGORIES.find((candidate) => candidate.id === category)?.label ??
+				category.toUpperCase()),
 		badge: '',
 		machine: false
 	};

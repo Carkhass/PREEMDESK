@@ -1175,12 +1175,18 @@
 	   vers le centre. Centré en hauteur, il suit l'en-tête posé en haut comme en bas. */
 	.vignette {
 		position: absolute;
-		inset: -1.5rem 0 -1rem;
+		inset: -1rem -1.25rem -2.5rem;
 		z-index: -1;
 		pointer-events: none;
 		background:
-			radial-gradient(ellipse 30rem 8rem at 0 50%, rgb(0 0 0 / 0.7), transparent 75%),
-			radial-gradient(ellipse 30rem 8rem at 100% 50%, rgb(0 0 0 / 0.7), transparent 75%);
+			radial-gradient(ellipse 30rem 62% at 0 38%, rgb(0 0 0 / 0.7), transparent 100%),
+			radial-gradient(ellipse 30rem 62% at 100% 38%, rgb(0 0 0 / 0.7), transparent 100%);
+	}
+	.head.low .vignette {
+		inset: -2.5rem -1.25rem -1rem;
+		background:
+			radial-gradient(ellipse 30rem 62% at 0 62%, rgb(0 0 0 / 0.7), transparent 100%),
+			radial-gradient(ellipse 30rem 62% at 100% 62%, rgb(0 0 0 / 0.7), transparent 100%);
 	}
 	.head::after {
 		content: '';

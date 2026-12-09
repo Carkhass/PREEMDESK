@@ -1,3 +1,5 @@
+import { t } from '#lib/i18n/t.js';
+
 /**
  * Les gestes du mode édition sur le plateau, hors du DOM : le pointeur en cases, les bords tirés, et ce
  * que la barre d'édition en dit. Les placements eux-mêmes sont dans `plateau.js`.
@@ -42,7 +44,10 @@ export function edgeMoves(base, edges, start, now) {
  */
 export function limitReason(card, edge, grid, shrinking) {
 	if (shrinking) {
-		return `déjà à sa taille minimale (${Math.min(card.minW, grid.cols)} × ${Math.min(card.minH, grid.rows)}).`;
+		return t('déjà à sa taille minimale ({w} × {h}).', {
+			w: Math.min(card.minW, grid.cols),
+			h: Math.min(card.minH, grid.rows)
+		});
 	}
 	const atBorder =
 		(edge === 'left' && card.x === 0) ||
@@ -50,8 +55,8 @@ export function limitReason(card, edge, grid, shrinking) {
 		(edge === 'right' && card.x + card.w === grid.cols) ||
 		(edge === 'bottom' && card.y + card.h === grid.rows);
 	return atBorder
-		? 'bord du plateau atteint.'
-		: 'plus de place de ce côté, les voisines sont à leur taille minimale.';
+		? t('bord du plateau atteint.')
+		: t('plus de place de ce côté, les voisines sont à leur taille minimale.');
 }
 
 /**
@@ -65,7 +70,7 @@ export function resizeMessage(title, result, index, grid) {
 	const card = result.cards[index];
 	return result.limited
 		? `${title} : ${limitReason(card, result.limited.edge, grid, result.limited.delta < 0)}`
-		: `${title} : ${card.w} × ${card.h} cases`;
+		: t('{title} : {w} × {h} cases', { title, w: card.w, h: card.h });
 }
 
 /**
@@ -78,18 +83,29 @@ export function resizeMessage(title, result, index, grid) {
  */
 export function dropMessage(title, outcome, x, y, nameOf) {
 	if (outcome.kind === 'swap') {
-		return `${title} et ${outcome.with === undefined ? '' : nameOf(outcome.with)} échangent leur place.`;
+		return t('{title} et {other} échangent leur place.', {
+			title,
+			other: outcome.with === undefined ? '' : nameOf(outcome.with)
+		});
 	}
 	if (outcome.kind === 'make-room') {
 		const shifted = (outcome.moved ?? []).map(nameOf);
-		return `${title} prend la place ; ${shifted.join(', ')} ${shifted.length > 1 ? 'se décalent' : 'se décale'}.`;
+		return t(
+			{
+				one: '{title} prend la place ; {shifted} se décale.',
+				other: '{title} prend la place ; {shifted} se décalent.'
+			},
+			{ n: shifted.length, title, shifted: shifted.join(', ') }
+		);
 	}
 	if (outcome.kind === 'nearest') {
-		return `${title} : la place visée est prise, elle ira à la place libre la plus proche.`;
+		return t('{title} : la place visée est prise, elle ira à la place libre la plus proche.', {
+			title
+		});
 	}
 	if (outcome.kind === 'blocked')
-		return `${title} : pas de place ici, même en décalant les autres.`;
-	return `${title} : colonne ${x + 1}, rangée ${y + 1}`;
+		return t('{title} : pas de place ici, même en décalant les autres.', { title });
+	return t('{title} : colonne {col}, rangée {row}', { title, col: x + 1, row: y + 1 });
 }
 
 /**

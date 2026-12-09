@@ -47,7 +47,13 @@
 					{#each group.items as item (item.href)}
 						{@const logo = options.logos ? logoOf(item, '') : ''}
 						<li data-search>
-							<a href={item.href} target="_blank" rel="noopener noreferrer" title={item.name}>
+							<a
+								href={item.href}
+								target="_blank"
+								rel="noopener noreferrer"
+								data-external
+								title={item.name}
+							>
 								<span class="abbr font-mono" aria-hidden="true"
 									>{#if logo}<ServiceLogo id={logo} />{:else}{item.abbr ??
 											initials(item.name)}{/if}</span

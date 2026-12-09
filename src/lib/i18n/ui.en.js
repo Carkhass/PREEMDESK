@@ -314,6 +314,71 @@ export const UI_EN = {
 	'Toutes les cartes sont déjà sur le tableau de bord.': 'All cards are already on the dashboard.',
 	'Critique ouvre le bandeau d’alerte, Avertissement s’affiche dans la carte Alertes, Info s’inscrit dans le journal.':
 		'Critical opens the alert banner, Warning shows in the Alerts card, Info is logged only.',
+	VIDER: 'CLEAR',
+	OUBLIER: 'FORGET',
+	'ÉCRAN {cols} × {rows}': 'SCREEN {cols} × {rows}',
+	' · NOUVEAU': ' · NEW',
+	'Le logo': 'Logo',
+	'Les desks': 'Desks',
+	'La recherche et les réglages': 'Search & settings',
+	"L'horloge": 'Clock',
+	'Plateau vidé : ajoute les cartes voulues depuis la bibliothèque.':
+		'Board cleared: add cards from the library.',
+	"La disposition de cet écran ({cols} × {rows}) sera retirée à l'enregistrement : il reprendra la plus proche.":
+		'This screen’s layout ({cols} × {rows}) will be removed on save: it will fall back to the closest one.',
+	'La disposition de cet écran est gardée.': 'This screen’s layout is kept.',
+	"Cet écran ({cols} × {rows} cases) n'a pas encore sa disposition : tu pars de la plus proche, à l'échelle. Elle s'enregistrera pour les écrans de cette taille.":
+		'This screen ({cols} × {rows} cells) has no layout yet: starting from the closest one, scaled to fit. It will be saved for screens of this size.',
+	"Ta disposition ne tient pas sur cet écran ({cols} × {rows} cases) : tu pars d'un plateau vide. Ajoute les cartes voulues depuis la bibliothèque.":
+		'Your layout doesn’t fit this screen ({cols} × {rows} cells): starting from an empty board. Add cards from the library.',
+	'Attrape une carte pour la déplacer, tire un de ses bords pour la redimensionner : ses voisines suivent.':
+		'Drag a card to move it, pull any edge to resize it: neighbors follow.',
+	'Attrape une carte ; sur le bord d’une autre, elle se place à côté.':
+		'Drag a card; drop it on another’s edge to place it alongside.',
+	'Nouveau desk : Alertes et Terminal y sont déjà, la bibliothèque propose le reste.':
+		'New desk: Alerts and Terminal are already placed; add more from the library.',
+	'{name} supprimé du brouillon : ANNULER le rétablit.':
+		'{name} removed from draft: CANCEL restores it.',
+	'{title} : déplacement annulé.': '{title}: move cancelled.',
+	'{title} : pas de place de ce côté.': '{title}: no room on that side.',
+	"{title} s'échange avec {other}.": '{title} swapped with {other}.',
+	'{title} : colonne {col}, rangée {row}': '{title}: column {col}, row {row}',
+	'{title} : {w} × {h} cases': '{title}: {w} × {h} cells',
+	'déjà à sa taille minimale ({w} × {h}).': 'already at minimum size ({w} × {h}).',
+	'bord du plateau atteint.': 'board edge reached.',
+	'plus de place de ce côté, les voisines sont à leur taille minimale.':
+		'no room on that side; neighbors are at minimum size.',
+	'{title} et {other} échangent leur place.': '{title} and {other} swap places.',
+	'{title} prend la place ; {shifted} se décalent.': {
+		one: '{title} takes the spot; {shifted} shifts over.',
+		other: '{title} takes the spot; {shifted} shift over.'
+	},
+	'{title} : la place visée est prise, elle ira à la place libre la plus proche.':
+		'{title}: target spot is taken; it will go to the nearest free space.',
+	'{title} : pas de place ici, même en décalant les autres.':
+		'{title}: no room here, even after shifting neighbors.',
+	'{names} : agrandies pour que leur contenu tienne.': {
+		one: '{names}: expanded so its content fits.',
+		other: '{names}: expanded so their content fits.'
+	},
+	'{names} : leur contenu ne tient pas, et la place manque pour les agrandir.': {
+		one: '{names}: content doesn’t fit and there’s no room to expand it.',
+		other: '{names}: content doesn’t fit and there’s no room to expand them.'
+	},
+	'{title} retirée : sa place est libre. La bibliothèque la propose de nouveau.':
+		'{title} removed: its spot is free and it’s back in the library.',
+	'{title} verrouillée : ni déplacée, ni redimensionnée, ni poussée.':
+		'{title} locked: won’t be moved, resized, or pushed.',
+	'{title} libérée.': '{title} unlocked.',
+	'Que montre la carte {name} ? Résume son état et ce qui mérite attention.':
+		'What does the {name} card show? Summarize its status and anything that needs attention.',
+	"{name} : pas de place libre, même à sa taille minimale. Réduis d'abord une carte.":
+		'{name}: no free space, even at minimum size. Shrink a card first.',
+	'{name} ajoutée à la première place libre.': '{name} added to the first free spot.',
+	'{name} : place automatique.': '{name}: automatic position.',
+	'{name} : à {pct} % de la largeur.': '{name}: at {pct}% of width.',
+	'En-tête en bas : le bandeau passe en haut.': 'Header at bottom: ticker moves to the top.',
+	'En-tête en haut.': 'Header at top.',
 
 	// Ordre mobile
 	'Ordre mobile de {name}': 'Mobile order for {name}',
@@ -1973,5 +2038,145 @@ export const UI_EN = {
 		'Shown at the top-left of the header and in the browser tab.',
 	'Pseudo Netrunner': 'Netrunner handle',
 	'Nom affiché derrière « netrunner: » sous le titre (vide : choom). Ne change pas la salutation.':
-		'Handle shown after “netrunner:” below the title (empty: choom). Does not change the greeting.'
+		'Handle shown after “netrunner:” below the title (empty: choom). Does not change the greeting.',
+
+	// Socles, graphe, flux, nœud, fournisseurs & signatures Black Box
+	'RÉSEAU & ACCÈS': 'NETWORK & ACCESS',
+	'MAISON & MÉDIAS': 'HOME & MEDIA',
+	'depuis l’ouverture': 'since page load',
+	'Cette carte a planté ; le reste de la page continue.':
+		'This card crashed; the rest of the page keeps running.',
+	'Détail dans la console et au journal du conteneur.':
+		'Details in the browser console and container log.',
+	RÉESSAYER: 'RETRY',
+	'Aller au tableau de bord': 'Skip to dashboard',
+	'Sortie Internet': 'Internet exit',
+	Passerelle: 'Gateway',
+	Appareils: 'Devices',
+	Hôte: 'Host',
+	Invité: 'Guest',
+	'Sortie VPN': 'VPN exit',
+	Appareil: 'Device',
+	Messages: 'Messages',
+	Nœud: 'Node',
+	ROUTEUR: 'ROUTER',
+	ligne: 'line',
+	résolution: 'lookup',
+	amont: 'upstream',
+	'CAMÉRAS ×{n}': 'CAMERAS ×{n}',
+	CAMÉRA: 'CAMERA',
+	'redémarre en boucle': 'restart loop',
+	'arrêté, code {code}': 'exited, code {code}',
+	mois: 'mo',
+	sem: 'w',
+	j: 'd',
+	'livres audio': 'audiobooks',
+	photos: 'photos',
+	vidéos: 'videos',
+	fichiers: 'files',
+	actifs: 'active',
+	libres: 'free',
+	documents: 'documents',
+	'à trier': 'inbox',
+	livres: 'books',
+	comptes: 'users',
+	indisponible: 'unavailable',
+	ouverte: 'open',
+	fermée: 'closed',
+	détecté: 'detected',
+	fuite: 'leak',
+	sec: 'dry',
+	alarme: 'alarm',
+	normal: 'normal',
+	inactif: 'inactive',
+	allumé: 'on',
+	éteint: 'off',
+	verrouillée: 'locked',
+	ouvert: 'open',
+	fermé: 'closed',
+	présent: 'home',
+	absent: 'away',
+	'vérification échouée': 'verification failed',
+	échec: 'failed',
+	'aucun événement récent': 'no recent event',
+	'non surveillé': 'unmonitored',
+
+	// Signatures Black Box
+	'Identifiants VPN refusés': 'VPN credentials rejected',
+	'Le mot de passe ou la clé du fournisseur a changé, ou l’abonnement est fini.':
+		'The provider password or key changed, or the subscription expired.',
+	'Après une mise à jour : lire les notes de version, une variable a pu changer de nom.':
+		'After an update: check the release notes — an environment variable may have been renamed.',
+	'Tué par manque de mémoire': 'Killed by out-of-memory (OOM)',
+	'La mémoire de l’hôte ou la limite du conteneur est trop juste.':
+		'Host memory or container memory limit is too low.',
+	'Regarder la courbe de RAM avant la chute.': 'Check the RAM graph leading up to the crash.',
+	'Disque plein': 'Disk full',
+	'Un volume ou le disque de Docker est plein.': 'A volume or the Docker disk is full.',
+	'Les images et journaux inutilisés pèsent vite.':
+		'Unused images and logs can fill up space quickly.',
+	'Disque passé en lecture seule': 'Filesystem mounted read-only',
+	'Le système de fichiers s’est protégé d’une erreur : vérifier le disque et le journal du noyau.':
+		'The filesystem protected itself after an error: check the disk and kernel log.',
+	'Partage réseau perdu': 'Network share lost',
+	'Le montage NFS ou SMB ne répond plus : le serveur a redémarré, ou l’export a changé.':
+		'The NFS or SMB mount stopped responding: the server rebooted or the export changed.',
+	'Port déjà pris': 'Port already in use',
+	'Un autre programme écoute sur ce port.': 'Another process is already listening on this port.',
+	'Base de données abîmée': 'Corrupted database',
+	'Restaurer la dernière sauvegarde saine, ou réparer la base conteneur arrêté.':
+		'Restore the last healthy backup, or repair the database while the container is stopped.',
+	'Base de données verrouillée': 'Database locked',
+	'Deux programmes ouvrent la même base, ou elle est sur un partage réseau.':
+		'Two processes are opening the same database, or it lives on a network share.',
+	'Migration de base échouée': 'Database migration failed',
+	'La nouvelle version n’a pas su reprendre les données : revenir à l’image d’avant, lire ses notes.':
+		'The new version could not upgrade existing data: roll back to the previous image and check its release notes.',
+	'Certificat expiré ou refusé': 'Certificate expired or rejected',
+	'Vérifier la date et l’autorité du certificat, et l’heure du système.':
+		'Check the certificate expiry, issuer, and system clock.',
+	'Nom introuvable (DNS)': 'Host not found (DNS)',
+	'Le serveur DNS ne répond pas, ou le conteneur n’est pas sur le bon réseau.':
+		'The DNS server is unreachable, or the container is on the wrong network.',
+	'Accès refusé par un service': 'Access denied by service',
+	'Une clé ou un mot de passe a changé d’un côté seulement.':
+		'An API key or password changed on only one side.',
+	'Droits refusés': 'Permission denied',
+	'Le propriétaire d’un dossier monté ne correspond pas à l’utilisateur du conteneur (PUID, PGID).':
+		'A mounted folder’s ownership doesn’t match the container user (PUID, PGID).',
+	'Trop de fichiers ouverts': 'Too many open files',
+	'Relever la limite du conteneur ou celle de l’hôte (inotify).':
+		'Raise the container or host file descriptor / inotify limit.',
+	'Trop de requêtes': 'Rate limited (too many requests)',
+	'Un service extérieur freine les demandes : espacer les essais, ou s’identifier.':
+		'An external service is throttling requests: slow down retries or authenticate.',
+	'Image d’une autre architecture': 'Wrong CPU architecture image',
+	'L’image n’est pas faite pour ce processeur.':
+		'This image was built for a different CPU architecture.',
+	'Connexion refusée': 'Connection refused',
+	'Le service appelé n’écoute pas : il est arrêté, ou sur un autre port.':
+		'The target service isn’t listening: it’s stopped or on a different port.',
+	'Plantage du programme': 'Process crashed (SIGSEGV)',
+	'Erreur de segmentation : image, processeur ou mémoire en cause.':
+		'Segmentation fault: check the image, CPU compatibility, or RAM.',
+	'Commande introuvable': 'Command not found',
+	'Le point d’entrée n’existe pas ou n’est pas exécutable dans cette image.':
+		'The entrypoint doesn’t exist or isn’t executable in this image.',
+	'Arrêt forcé': 'Forcefully killed (SIGKILL)',
+	'Arrêté de force : à la main, par une mise à jour, ou faute de mémoire sur l’hôte.':
+		'Killed forcefully: manually, by an update, or due to host OOM.',
+	'Redémarre en boucle': 'Restart loop',
+	'Le programme quitte dès son démarrage : lire les premières lignes de son journal.':
+		'The process exits right after startup: read the first lines of its log.',
+	'Arrêt brutal, données reprises': 'Unclean shutdown',
+	'L’hôte ou le conteneur s’est arrêté d’un coup : coupure, redémarrage, sauvegarde.':
+		'The host or container stopped abruptly: power loss, reboot, or backup.',
+	'Arrêté proprement': 'Stopped cleanly',
+	'Quelqu’un ou quelque chose l’a arrêté : mise à jour, sauvegarde, pile redéployée.':
+		'Stopped gracefully by an update, backup, or stack redeploy.',
+
+	// Sons d'interface
+	'Sons d’interface': 'Interface sounds',
+	'Micro-sons tactiles au changement de desk, d’onglet, en mode édition et aux réponses de l’assistant.':
+		'Subtle tactile HUD sounds when switching desks, tabs, editing cards, or receiving AI replies.'
 };

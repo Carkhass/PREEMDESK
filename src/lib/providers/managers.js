@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { impactChain } from './impact.js';
 import { ipOfUrl } from './graph.js';
 import { containerOfUrl } from './places.js';
@@ -264,7 +265,7 @@ export function groupByManager({
 				parent: 'host',
 				// Un arrêt déclaré n'est pas une panne.
 				down: guest.status !== 'running' && !isQuiet(guest.id, guest.name, 'guest'),
-				reason: guest.status !== 'running' ? 'arrêté' : undefined
+				reason: guest.status !== 'running' ? t('arrêté') : undefined
 			});
 		}
 		for (const container of containerList) {

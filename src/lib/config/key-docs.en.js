@@ -103,6 +103,8 @@ export const DOCS_EN = {
 	'appearance.alertSlow': 'Critical alert: animations run at half speed.',
 	'appearance.alertSound':
 		'Critical alert: play a beep when triggered (browsers require a prior click on the page).',
+	'appearance.uiSound':
+		'Subtle tactile HUD sounds on interface actions (switching desks, tabs, edit mode, AI replies). Off by default.',
 	'appearance.logoStyle': 'Legacy logo background setting, removed: no effect, can be deleted.',
 
 	providers:

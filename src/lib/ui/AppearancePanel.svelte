@@ -1,5 +1,6 @@
 <script>
 	import { language, locale, t } from '#lib/i18n/t.js';
+	import { playUi } from '#lib/fx/ui-sound.js';
 	import { LIGHT_FORCED } from '#lib/theme/appearance.js';
 	import { applyAppearance } from '#lib/theme/apply.js';
 	import { allPresets, keepAmbiance, MAX_AMBIANCES, presetOf } from '#lib/theme/presets.js';
@@ -328,6 +329,14 @@
 					]
 				},
 				{
+					kind: 'switch',
+					key: 'uiSound',
+					label: t('Sons d’interface'),
+					hint: t(
+						'Micro-sons tactiles au changement de desk, d’onglet, en mode édition et aux réponses de l’assistant.'
+					)
+				},
+				{
 					kind: 'fine',
 					key: 'logo',
 					label: t('logo et décodage du titre'),
@@ -581,6 +590,8 @@
 	 */
 	function update(key, value) {
 		applyAppearance(appearance, key, value);
+		if (key === 'uiSound' && value) playUi('confirm', { force: true });
+		else if (key !== 'uiSound') playUi('tick');
 	}
 
 	/** Un préréglage pose toutes ses valeurs d'un coup, en aperçu comme le reste. */

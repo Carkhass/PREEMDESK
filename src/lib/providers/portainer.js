@@ -1,4 +1,5 @@
 import { demuxLogs, parseLines } from '#lib/blackbox/logs.js';
+import { t } from '#lib/i18n/t.js';
 
 /** Arrêts demandés : `docker stop` envoie SIGTERM (143), ce n'est pas une panne. */
 const CLEAN_EXIT = new Set([0, 143]);
@@ -10,11 +11,11 @@ const HOST_NAME_TTL_MS = 10 * 60 * 1000;
  */
 export function containerProblem({ State: state, Status: status = '' }) {
 	if (status.includes('(unhealthy)')) return 'unhealthy';
-	if (state === 'restarting') return 'redémarre en boucle';
-	if (state === 'dead') return 'mort';
+	if (state === 'restarting') return t('redémarre en boucle');
+	if (state === 'dead') return t('mort');
 	if (state === 'exited') {
 		const code = Number(/Exited \((\d+)\)/.exec(status)?.[1] ?? 0);
-		if (!CLEAN_EXIT.has(code)) return `arrêté, code ${code}`;
+		if (!CLEAN_EXIT.has(code)) return t('arrêté, code {code}', { code });
 	}
 	return null;
 }
@@ -34,13 +35,13 @@ const UPTIME_UNITS = [
  * @param {string} status Le `Status` de Docker.
  */
 export function shortStatus(status) {
-	if (!status.startsWith('Up ')) return /^Exited/.test(status) ? 'arrêté' : status;
+	if (!status.startsWith('Up ')) return /^Exited/.test(status) ? t('arrêté') : status;
 	const text = status.slice(3).replace(/\s*\(.*\)$/, '');
 	if (/^Less than/.test(text)) return '< 1 min';
 	const parts = /^(?:About )?(an?|\d+) (\w+)$/.exec(text);
 	const unit = parts && UPTIME_UNITS.find(([pattern]) => pattern.test(parts[2]));
 	if (!parts || !unit) return text;
-	return `${/\d/.test(parts[1]) ? parts[1] : '1'} ${unit[1]}`;
+	return `${/\d/.test(parts[1]) ? parts[1] : '1'} ${t(unit[1])}`;
 }
 
 /** @param {unknown} value Une adresse web, rien d'autre : une étiquette ne mène pas à `javascript:`. */

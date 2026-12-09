@@ -100,7 +100,8 @@ const Appearance = v.partial(
 		alertBeacon: v.boolean(),
 		alertBreach: v.boolean(),
 		alertSlow: v.boolean(),
-		alertSound: v.boolean()
+		alertSound: v.boolean(),
+		uiSound: v.boolean()
 	})
 );
 

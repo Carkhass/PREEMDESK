@@ -1,6 +1,7 @@
 <script>
 	import { tick } from 'svelte';
 	import { glitchCard } from '#lib/fx/glitch.js';
+	import { playUi } from '#lib/fx/ui-sound.js';
 	import { t } from '#lib/i18n/t.js';
 	import BarePanel from '#lib/ui/BarePanel.svelte';
 	import ViewMenu from '#lib/ui/ViewMenu.svelte';
@@ -49,6 +50,7 @@
 	/** @param {string} type */
 	async function open(type) {
 		if (type === active) return;
+		playUi('tab');
 		wanted = type;
 		try {
 			localStorage.setItem(storageKey, type);

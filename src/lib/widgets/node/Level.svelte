@@ -1,5 +1,6 @@
 <script>
 	import { untrack } from 'svelte';
+	import { t } from '#lib/i18n/t.js';
 
 	/**
 	 * La RAM en niveau : une ligne posée à la hauteur de ce qui est utilisé, sous le plafond de la
@@ -77,7 +78,8 @@
 		{#if ceiling}<span class="cap font-mono">{ceiling}</span>{/if}
 	</div>
 	<span class="axis font-mono"
-		><span>{history.length ? '−1 h' : 'depuis l’ouverture'}</span><span>maintenant</span></span
+		><span>{history.length ? '−1 h' : t('depuis l’ouverture')}</span><span>{t('maintenant')}</span
+		></span
 	>
 </div>
 

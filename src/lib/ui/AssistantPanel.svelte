@@ -2,6 +2,7 @@
 	import { tick, untrack } from 'svelte';
 	import { isRisky, MAX_PERSONA_PROMPT } from '#lib/assistant/chat.js';
 	import { assistantPanel } from '#lib/assistant/panel.svelte.js';
+	import { playUi } from '#lib/fx/ui-sound.js';
 	import { locale, t } from '#lib/i18n/t.js';
 	import AssistantFace from './AssistantFace.svelte';
 
@@ -123,6 +124,7 @@
 		journal = null;
 		settingsOpen = false;
 		messages.push({ role: 'user', text });
+		playUi('tab');
 		draft = '';
 		busy = true;
 		scroll();
@@ -137,6 +139,7 @@
 			id = result.id;
 			messages.push({ role: 'assistant', text: result.reply });
 			if (info) info.used = result.used;
+			playUi('confirm');
 		} else {
 			messages.push({
 				role: 'error',
@@ -199,6 +202,7 @@
 
 	function close() {
 		assistantPanel.open = false;
+		playUi('close');
 		// Le focus revient à son bouton, d'où on l'a ouvert.
 		/** @type {HTMLElement | null} */ (anchor())?.focus();
 	}
@@ -218,6 +222,7 @@
 	$effect(() => {
 		if (!assistantPanel.open) return;
 		untrack(() => {
+			playUi('open');
 			journal = null;
 			settingsOpen = false;
 			personaStatus = null;

@@ -1,5 +1,6 @@
 <script>
 	import { glitchCard } from '#lib/fx/glitch.js';
+	import { playUi } from '#lib/fx/ui-sound.js';
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
 	import { holdNodePick } from '#lib/fx/node-pick.js';
 	import { keyframesStyle, motionKeyframes } from '#lib/fx/path-motion.js';
@@ -171,7 +172,10 @@
 	});
 	/** @param {string} id */
 	function choose(id) {
-		if (id !== lens) glitchCard(stage ?? null);
+		if (id !== lens) {
+			glitchCard(stage ?? null);
+			playUi('tab');
+		}
 		aimed = null;
 		wanted = id;
 		try {

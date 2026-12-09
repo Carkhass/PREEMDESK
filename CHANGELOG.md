@@ -5,6 +5,15 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+## 0.9.0 — 9 décembre 2026
+
+Première bêta ouverte avant la 1.0 : interface bilingue FR/EN, durcissement sécurité, assistant IA personnalisable et
+captures à jour.
+
+- Traduction complète FR/EN de l'interface (en-tête, desks, réglages, widgets, aide YAML, fiches de sources, alertes,
+  journal, notifications, dates et nombres), sélectionnable dans le panneau des réglages (Langue).
+- Personnalité de l'assistant IA (`normal`, `netrunner`, `custom`), réglable depuis la roue crantée du chat et appliquée
+  aux conversations (web, Discord, Telegram) ainsi qu'au diagnostic automatique.
 - L'assistant tient un journal : une ligne par conversation (sujet, services, ce qu'il a proposé), qu'il relit en
   ouvrant la suivante. ≡ JOURNAL, au pied du chat, affiche le journal et permet de l'effacer.
 - Sous le shell, MONTRER À L'ASSISTANT devient MONTRER À L'IA, comme ENVOYER À L'IA.
@@ -22,11 +31,23 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   les relit, et montre la période en cours.
 - L'assistant change de visage : son portrait en trame de points rouges, traversé de filets cyan, qu'une onde de scan
   balaie quand il lit et qui rougit sur un échec ; figé en mode léger et sous le mouvement réduit.
-- Traduction complète FR/EN de l'interface (en-tête, desks, réglages, widgets, aide YAML, fiches de sources, alertes,
-  journal, notifications, dates et nombres), sélectionnable dans le panneau des réglages (Langue).
 - Le diagnostic IA automatique, à cocher (Alertes › Diagnostic IA) : une panne critique qui dure 10 minutes reçoit un
   diagnostic du modèle de l'assistant, une fois, 3 par jour au plus, gardé dans la boîte noire et envoyé aux
   notifications.
+- Déclarer un nœud ou service éteint directement depuis la carte Alertes et le tiroir d'incident du Biomoniteur :
+  l'invité Proxmox correspondant cesse aussi d'enregistrer des pannes dans l'historique de disponibilité.
+- Titre du tableau et pseudo Netrunner (`appearance.netrunner`) modifiables directement depuis Réglages › En-tête et
+  bandeau ; bandeau discret de premier lancement sur le réseau local tant qu'aucun mot de passe admin n'est défini.
+- Sécurité & fiabilité : contrôle `auth.edit: admin` optionnel pour verrouiller l'édition sur réseau local partagé,
+  vérification des proxies de confiance pour `X-Forwarded-Host`/`X-Forwarded-Proto`, garde anti-symlink sur les notes,
+  fallback d'écriture pour les bind mounts Docker, nettoyage des variables `.env` inutilisées dans Réglages › ADMIN, et
+  documentation open-source (`README.md` en anglais, `README.fr.md`, `SECURITY.md`, `CONTRIBUTING.md`, templates d'issues).
+- Sons d'interface tactiles optionnels (`appearance.uiSound`, désactivés par défaut) : micro-sons HUD Web Audio
+  (changement de desk, onglets, mode édition, sélection de nœuds et réponses IA), sans aucun fichier audio externe.
+- Correctifs visuels, performance & UX : redimensionnement fluide en mode édition (dédoublonnage par case + mesure différée
+  au relâchement), vignette d'en-tête sans coupure jusqu'aux bords de la fenêtre, Topologie/Flux gardés en démo tant qu'aucune
+  source réseau n'est configurée, bouton Boîte noire unifié, jauges crantées régulières dans le socle POULS, et liens de la
+  carte Liens ouverts en nouvel onglet (jamais bloqués par `X-Frame-Options` dans la lightbox).
 
 ## 0.8.0 — 5 décembre 2026
 
