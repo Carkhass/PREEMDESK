@@ -7,6 +7,8 @@
 	/** Sans réponse de l'iframe après ce délai, on montre quand même ce qu'elle affiche. */
 	const REVEAL_MS = 6000;
 	const BOOT_MS = 650;
+	/** Si l'animation d'extinction CRT ne joue pas (onglet en arrière-plan), on ferme quand même. */
+	const OFF_MS = 600;
 	const GAP_PX = 8;
 	/** En dessous, l'en-tête tient sur deux lignes : la fenêtre prend tout l'écran. */
 	const FULL_WIDTH_PX = 1180;
@@ -59,6 +61,38 @@
 	let prevOpen = (() => open)();
 	/** @type {Animation | null} */
 	let motion = null;
+	/** Extinction tube cathodique en cours avant destruction complète de la fenêtre. */
+	let closing = $state(false);
+	/** @type {ReturnType<typeof setTimeout> | undefined} */
+	let offTimer;
+	/** @type {(() => void) | null} */
+	let pendingClose = null;
+
+	/** Joue l'animation CRT-off avant d'exécuter la fermeture définitive. @param {() => void} finish */
+	function shutdown(finish) {
+		if (closing) return;
+		const reduced =
+			!animated ||
+			(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+		if (reduced || !open) {
+			finish();
+			return;
+		}
+		motion?.cancel();
+		motion = null;
+		closing = true;
+		pendingClose = finish;
+		offTimer = setTimeout(completeClose, OFF_MS);
+	}
+
+	function completeClose() {
+		clearTimeout(offTimer);
+		offTimer = undefined;
+		const finish = pendingClose;
+		pendingClose = null;
+		closing = false;
+		finish?.();
+	}
 
 	/**
 	 * Calcule le décalage (dx, dy) entre le centre de la fenêtre et la pastille correspondante
@@ -158,6 +192,7 @@
 		const boot = setTimeout(() => (booted = true), BOOT_MS);
 		return () => {
 			clearTimeout(boot);
+			clearTimeout(offTimer);
 			removeEventListener('resize', measure);
 		};
 	});
@@ -197,19 +232,24 @@
 	class="veil"
 	class:minimized={!visible}
 	class:leaving={!open && visible}
+	class:closing
 	style="--top:{place.top}px;--bottom:{place.bottom}px;--side:{place.side}px"
 	onclick={(event) => {
-		if (event.target === event.currentTarget) onminimize();
+		if (event.target === event.currentTarget && !closing) onminimize();
 	}}
 >
 	<div
 		bind:this={frameEl}
 		class="frame"
 		class:full={!place.side}
+		class:closing
 		role="dialog"
 		aria-modal={open ? 'true' : undefined}
 		aria-hidden={!open ? 'true' : undefined}
 		aria-label={active ? t('Service {name}', { name: active.name }) : t('Navigateur intégré')}
+		onanimationend={(event) => {
+			if (event.target === frameEl && event.animationName.endsWith('frame-off')) completeClose();
+		}}
 	>
 		<!-- Barre d'onglets : passer d'un service à l'autre sans rien recharger. -->
 		<div class="tabstrip font-mono" role="tablist" aria-label={t('Onglets ouverts')}>
@@ -235,7 +275,10 @@
 							class="tab-x"
 							title={t('Fermer {name}', { name: tab.name })}
 							aria-label={t('Fermer {name}', { name: tab.name })}
-							onclick={() => onclosetab(tab.id)}>✕</button
+							onclick={() => {
+								if (tabs.length <= 1) shutdown(() => onclosetab(tab.id));
+								else onclosetab(tab.id);
+							}}>✕</button
 						>
 					</div>
 				{/each}
@@ -251,7 +294,7 @@
 					type="button"
 					class="cw-card-action"
 					title={t('Fermer tous les onglets')}
-					onclick={oncloseall}>{t('FERMER')}</button
+					onclick={() => shutdown(oncloseall)}>{t('FERMER')}</button
 				>
 			</div>
 		</div>
@@ -310,6 +353,9 @@
 			</div>
 		{/if}
 
+		{#if closing}
+			<div class="beam" aria-hidden="true"></div>
+		{/if}
 		<div class="view">
 			{#if active && !(active.loaded && booted)}
 				<div class="waiting" class:moving={animated}>
@@ -360,6 +406,10 @@
 		background: transparent;
 		pointer-events: none;
 	}
+	.veil.closing {
+		pointer-events: none;
+		animation: frame-veil 0.46s ease-in both;
+	}
 	.frame {
 		position: fixed;
 		inset: var(--top) var(--side) var(--bottom);
@@ -371,6 +421,54 @@
 		color: var(--color-ink);
 		box-shadow: 0 0 28px rgb(0 0 0 / 0.85);
 		will-change: transform, opacity;
+	}
+	/* L'extinction d'un tube cathodique : l'image s'écrase en une ligne lumineuse, puis en un point qui s'éteint. */
+	.frame.closing {
+		pointer-events: none;
+		animation: frame-off 0.46s both;
+	}
+	@keyframes frame-off {
+		0% {
+			transform: none;
+			animation-timing-function: cubic-bezier(0.7, 0, 0.84, 0);
+		}
+		45% {
+			transform: scale(1, 0.004);
+			animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+		}
+		80% {
+			transform: scale(0.004, 0.004);
+			opacity: 1;
+		}
+		100% {
+			transform: scale(0.004, 0.004);
+			opacity: 0;
+		}
+	}
+	@keyframes frame-veil {
+		to {
+			background: transparent;
+		}
+	}
+	/* Le faisceau : tout l'écran blanchit pendant qu'il s'écrase, comme le phosphore qui sature. */
+	.beam {
+		position: absolute;
+		inset: 0;
+		z-index: 3;
+		background: color-mix(in srgb, var(--acc) 35%, #fff);
+		pointer-events: none;
+		animation: frame-beam 0.46s both;
+	}
+	@keyframes frame-beam {
+		0% {
+			opacity: 0;
+		}
+		40% {
+			opacity: 1;
+		}
+		100% {
+			opacity: 1;
+		}
 	}
 	.frame.full {
 		border: 0;
