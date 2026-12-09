@@ -32,6 +32,7 @@ Pas une grille de liens de plus. Cinq idées réunies dans un seul conteneur :
   Gemini CLI, VS Code ou Cursor.
 
 ![Vue POULS avec Biomoniteur en direct](docs/captures/pulse-fr.png)
+▶ **[Voir la vidéo de présentation (1 min 30) sur YouTube](https://youtu.be/1eU6kYtWuNc)** — biomoniteur POULS, topologie PCB, éditeur visuel, navigateur multi-onglets et Boîte noire en action.
 
 ## Ce qu'il sait faire
 
