@@ -32,6 +32,7 @@ Not just another grid of links. Five ideas brought together in a single containe
   a local Streamable HTTP MCP server (`/mcp`) for Claude Code, Gemini CLI, VS Code or Cursor.
 
 ![PULSE view with live Biomonitor](docs/captures/pulse.png)
+▶ **[Watch the 90-second demo video on YouTube](https://youtu.be/1eU6kYtWuNc)** — PULSE biomonitor, PCB topology, visual grid editor, multi-tab in-app browser & Black Box in action.
 
 ## Highlights
 
