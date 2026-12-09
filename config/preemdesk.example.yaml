@@ -274,7 +274,7 @@ providers:
 # feeds:
 #   - { name: KORBEN, url: https://korben.info/feed }
 #   - { name: SELFH.ST, url: https://selfh.st/rss/ }
-#   - { name: CHOOM, file: choom.txt, every: 5 }
+#   - { name: CHOOM, file: choom.txt, every: 5 } # pack intégré FR/EN si aucun fichier perso choom.txt n'est posé
 # Carte générée (carte API) : une API JSON quelconque, sous providers:, une source par adresse, à son nom :
 #   gitea: { kind: api, url: https://git.example.org/api/v1/repos/search, header: Authorization, key: "${GITEA_TOKEN}" }
 # puis sur la carte : options: { title: Forge, view: list, list: data, fields: [ { path: name, label: Dépôt },

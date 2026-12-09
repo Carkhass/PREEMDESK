@@ -32,6 +32,7 @@ import {
 } from '#lib/widgets/plateau.js';
 import { layoutColumns, lensLinks, throughBox } from '#lib/widgets/flow/layout.js';
 import { layoutScene, placeLabels, sceneLinks } from '#lib/widgets/topology/scene.js';
+import { CHOOM_PHRASES, builtinPhrases } from '#lib/widgets/ticker/choom.js';
 import {
 	packets,
 	routeLinks,
@@ -1335,4 +1336,14 @@ test('topologie : un tronc pour les pistes d’un même bloc, un via au bord du 
 			]
 		]
 	);
+});
+
+test('bandeau : le pack choom intégré suit la langue active (FR / EN)', () => {
+	assert.equal(CHOOM_PHRASES.fr.length, CHOOM_PHRASES.en.length);
+	assert.ok(CHOOM_PHRASES.fr.length >= 70);
+	assert.equal(builtinPhrases('choom.txt', 'fr-FR'), CHOOM_PHRASES.fr);
+	assert.equal(builtinPhrases('choom.txt', 'en-GB'), CHOOM_PHRASES.en);
+	assert.equal(builtinPhrases('choom.fr.txt', 'en-GB'), CHOOM_PHRASES.fr);
+	assert.equal(builtinPhrases('choom.en.txt', 'fr-FR'), CHOOM_PHRASES.en);
+	assert.equal(builtinPhrases('custom.txt', 'en-GB'), null);
 });

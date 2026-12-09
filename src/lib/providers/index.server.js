@@ -31,6 +31,7 @@ import { createCaddy } from './caddy.js';
 import { eventLines, lastSnapshot, startEvents } from './events.server.js';
 import { tickerItems } from './events.js';
 import { createFeeds, parsePhrases } from './feeds.js';
+import { builtinPhrases } from '#lib/widgets/ticker/choom.js';
 import { SPEED_ID, SPEED_MEASURES, speedState } from './speedtest.server.js';
 import { createSpeedSource } from './speedsources.js';
 import { LATENCY_MEASURES, latencyId, latencyTargetsOf, measureLatency } from './latency.js';
@@ -132,10 +133,12 @@ const phraseFiles = new Map();
 const MAX_PHRASE_BYTES = 256 * 1024;
 
 /**
- * Les phrases d'un fichier à côté de la config, relu seulement s'il a changé. Absent ou trop gros : aucune.
+ * Les phrases d'un fichier à côté de la config, relu seulement s'il a changé.
+ * Absent : repli sur le pack intégré (`choom.txt`, `choom.fr.txt`, `choom.en.txt`) dans la langue active.
  * @param {string} file Un nom sans dossier, vérifié par le schéma.
+ * @param {string} [locale]
  */
-function phrasesIn(file) {
+function phrasesIn(file, locale) {
 	const full = join(CONFIG_DIR, file);
 	try {
 		const { mtimeMs, size } = statSync(full);
@@ -147,7 +150,7 @@ function phrasesIn(file) {
 		phraseFiles.set(full, { stamp, lines });
 		return lines;
 	} catch {
-		return [];
+		return builtinPhrases(file, locale) ?? [];
 	}
 }
 /** Secondes entre deux rafraîchissements, sauf `refresh` dans la config. */
@@ -1532,7 +1535,7 @@ function build(config, revision, providers, named) {
 				.map((feed) => ({
 					source: feed.name ?? feed.file.replace(/\.txt$/, '').toUpperCase(),
 					every: feed.every ?? 5,
-					lines: phrasesIn(feed.file)
+					lines: phrasesIn(feed.file, config.locale)
 				}))
 				.filter((feed) => feed.lines.length);
 			return { ...base, phrases };
