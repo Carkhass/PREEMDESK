@@ -78,6 +78,24 @@ mkdir -p data && sudo chown -R 1000:1000 data
 docker run -d --name preemdesk -p 3000:3000 -v "$PWD/data:/data" -e ORIGIN=http://localhost:3000 ghcr.io/carkhass/preemdesk:0.9
 ```
 
+Ou en **Docker Compose** (Portainer, Dockge, pile Compose) :
+
+```yaml
+services:
+  preemdesk:
+    image: ghcr.io/carkhass/preemdesk:0.9
+    container_name: preemdesk
+    restart: unless-stopped
+    ports:
+      - '3000:3000'
+    environment:
+      ORIGIN: http://localhost:3000 # ou https://desk.example.org derrière un reverse proxy
+      # TZ: Europe/Paris
+      # PREEMDESK_AUTH_PASSWORD: '' # mot de passe de page optionnel si exposé hors LAN
+    volumes:
+      - ./data:/data # doit être inscriptible par UID 1000 : mkdir -p data && chown -R 1000:1000 data
+```
+
 Puis ouvre `http://localhost:3000` : la démo s'affiche. Le journal du conteneur (`docker logs preemdesk`) donne le
 code qui permet de créer le mot de passe admin dans `/settings`, d'où tu ajoutes tes sources.
 
