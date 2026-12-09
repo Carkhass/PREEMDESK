@@ -53,9 +53,9 @@
 	{/snippet}
 
 	{#if single}
+		{@const service = single.source ?? data.source ?? ''}
 		{@const details = [
-			data.mixed ? single.source : null,
-			single.user,
+			single.user && single.user !== '—' ? single.user : null,
 			single.player,
 			single.decision,
 			single.state
@@ -71,18 +71,21 @@
 					onerror={hide}
 				/>
 			{/if}
-			<div class="flex min-w-0 flex-1 flex-col gap-2">
-				<p
-					class="cw-clip m-0 text-xl font-bold tracking-[.06em] text-bright"
-					use:autoScroll={single.title}
-				>
-					<span>{single.title}</span>
-				</p>
-				<p class="cw-clip m-0 font-mono text-[.72rem] text-label" use:autoScroll={details}>
-					<span>{details}</span>
+			<div class="flex min-w-0 flex-1 flex-col gap-1.5">
+				{#if service}
+					<div class="stream-head">
+						<span class="stream-service">{service}</span>
+						<span class="stream-pct">{Math.round(single.progress ?? 0)} %</span>
+					</div>
+				{/if}
+				{#if details}
+					<p class="stream-meta m-0">{details}</p>
+				{/if}
+				<p class="single-title m-0 text-xl font-bold tracking-[.04em] text-bright">
+					{single.title}
 				</p>
 				<div
-					class="cw-seg"
+					class="cw-seg mt-1"
 					style="--c:var(--acc)"
 					role="img"
 					aria-label={t('{n} % lus', { n: single.progress })}
@@ -92,9 +95,17 @@
 			</div>
 		</div>
 	{:else if streams.length}
-		<ul class="m-0 flex fit min-h-32 list-none flex-col justify-center gap-1.5 p-0">
+		<ul class="streams fit">
 			{#each shown as stream (stream.id)}
-				<li class="flex items-center gap-2" data-search>
+				{@const service = stream.source ?? data.source ?? ''}
+				{@const meta = [
+					stream.user && stream.user !== '—' ? stream.user : null,
+					stream.decision,
+					stream.state === 'paused' ? stream.state : null
+				]
+					.filter(Boolean)
+					.join(' · ')}
+				<li class="stream" data-search>
 					{#if stream.poster}
 						<img
 							class="thumb"
@@ -103,19 +114,19 @@
 							onerror={hide}
 						/>
 					{/if}
-					<div class="min-w-0 flex-1">
-						<div class="flex items-baseline justify-between gap-3">
-							<span
-								class="cw-clip min-w-0 leading-tight font-semibold text-bright"
-								use:autoScroll={stream.title}><span>{stream.title}</span></span
-							>
-							<span class="font-mono text-micro whitespace-nowrap text-label"
-								>{#if data.mixed}<span class="from">{stream.source}</span>
-								{/if}{stream.user} · {stream.decision}</span
-							>
-						</div>
+					<div class="stream-body">
+						{#if service}
+							<div class="stream-head">
+								<span class="stream-service">{service}</span>
+								<span class="stream-pct">{Math.round(stream.progress ?? 0)} %</span>
+							</div>
+						{/if}
+						{#if meta}
+							<div class="stream-meta">{meta}</div>
+						{/if}
+						<p class="stream-title">{stream.title}</p>
 						<div
-							class="cw-seg mt-0.5"
+							class="cw-seg"
 							style="--c:var(--acc)"
 							role="img"
 							aria-label={t('{n} % lus', { n: stream.progress })}
@@ -126,7 +137,7 @@
 				</li>
 			{/each}
 			{#if hidden}
-				<li class="font-mono text-micro text-acc">
+				<li class="stream-more">
 					{t({ one: '+{n} autre', other: '+{n} autres' }, { n: hidden })}
 				</li>
 			{/if}
@@ -234,9 +245,90 @@
 	}
 	.thumb {
 		flex: none;
-		width: 1.4rem;
-		height: 2.1rem;
+		width: 3.1rem;
+		height: 4.65rem;
 		object-fit: cover;
+		border: 1px solid var(--color-line);
+	}
+	/* Plusieurs flux : chaque lecture a son bloc (service, utilisateur · mode, titre, barre). */
+	.streams {
+		margin: 0;
+		padding: 0.25rem 0 0;
+		list-style: none;
+		display: flex;
+		flex-direction: column;
+		justify-content: flex-start;
+		gap: 0.8rem;
+		min-height: 0;
+		overflow-y: auto;
+	}
+	.stream {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.75rem;
+		min-width: 0;
+	}
+	.stream + .stream {
+		padding-top: 0.75rem;
+		border-top: 1px solid var(--color-line);
+	}
+	.stream-body {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.2rem;
+	}
+	.stream-head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 0.5rem;
+	}
+	.stream-service {
+		font-family: var(--font-mono);
+		font-size: 0.7rem;
+		font-weight: 700;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+		color: var(--sec);
+	}
+	.stream-pct {
+		font-family: var(--font-mono);
+		font-size: 0.68rem;
+		color: var(--color-label);
+		font-variant-numeric: tabular-nums;
+	}
+	.stream-meta {
+		font-family: var(--font-mono);
+		font-size: 0.72rem;
+		color: var(--color-label);
+		line-height: 1.25;
+	}
+	.stream-title {
+		margin: 0.05rem 0 0.2rem;
+		color: var(--color-bright);
+		font-size: 0.92rem;
+		font-weight: 600;
+		line-height: 1.25;
+		display: -webkit-box;
+		line-clamp: 2;
+		-webkit-line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+	}
+	.single-title {
+		line-height: 1.2;
+		display: -webkit-box;
+		line-clamp: 2;
+		-webkit-line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+	}
+	.stream-more {
+		font-family: var(--font-mono);
+		font-size: 0.7rem;
+		color: var(--acc);
 	}
 	/* Sans flux, la carte montre ce qui vient de passer et ce qui arrive. */
 	.idle {
@@ -287,7 +379,7 @@
 	}
 	/* Une ligne qui ne tient pas passe à la colonne suivante, cachée : jamais de ligne coupée en deux. La hauteur
 	   de la carte dit combien de lignes se voient, une au moins : en édition, c'est son minimum. */
-	ul {
+	.list ul {
 		flex: 1;
 		min-height: 1.3rem;
 		display: flex;
@@ -298,7 +390,7 @@
 		overflow: hidden;
 		list-style: none;
 	}
-	li {
+	.list li {
 		display: flex;
 		align-items: baseline;
 		justify-content: space-between;
@@ -327,10 +419,6 @@
 	.mark[data-source='jellyfin'],
 	.mark[data-source='emby'] {
 		background: var(--color-violet);
-	}
-	.from {
-		margin-right: 0.4ch;
-		color: var(--sec);
 	}
 	/* Un nom trop long défile au survol, comme le titre, au lieu d'être coupé. */
 	.who {

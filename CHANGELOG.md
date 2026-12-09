@@ -5,6 +5,15 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+## 0.9.1 — 9 décembre 2026
+
+- Navigateur intégré multi-onglets (jusqu'à 6 services ouverts simultanément), réductible dans un dock persistant en bas
+  à droite (visible sur tous les desks et en vue POULS) avec animation de repli/dépli, et 3 vues démo interactives
+  intégrées (Proxmox, AdGuard Home, Portainer).
+- Carte **Lecture** (`plex-now`) réagencée en blocs par flux (service + `%`, utilisateur · mode, titre complet sans
+  défilement horizontal, barre d'avancement et affiche agrandie).
+- En-tête réordonné de gauche à droite : recherche, assistant IA, mode édition, réglages.
+
 ## 0.9.0 — 9 décembre 2026
 
 Première bêta ouverte avant la 1.0 : interface bilingue FR/EN, durcissement sécurité, assistant IA personnalisable et

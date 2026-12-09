@@ -14,8 +14,9 @@ l'interface sait aussi écrire pour toi en conservant tes commentaires.
 
 Pas une grille de liens de plus. Cinq idées réunies dans un seul conteneur :
 
-- **Une identité visuelle** : cinq thèmes + couleur personnalisée, des fonds animés ou en image, des cartes en verre ou
-  holographiques. Un mode léger coupe tout le mouvement pour une petite machine, sans couper les données.
+- **Une identité visuelle** : cinq thèmes + couleur personnalisée, fonds OLED/CRT/rétro ou image personnalisée, cartes
+  en verre ou holographiques, et un sound design HUD optionnel (Web Audio). Un mode léger coupe tout le mouvement pour
+  une petite machine, sans couper les données.
 - **Une observabilité causale** : courbes, débits mesurés sur les chemins du réseau, journal en direct, caméras, lecture
   en cours, **corrélation de pannes** (*« gluetun tombé, 3 services touchés »*) et **Boîte noire** automatique qui fige
   les mesures d'avant la panne, les codes de sortie, les logs masqués et les changements des 7 derniers jours.
@@ -43,9 +44,10 @@ dans `.env`. Un import depuis Homepage reprend `services.yaml` et `bookmarks.yam
 sauvegardée, et l'éditeur intégré complète et explique chaque clé (avec schéma JSON pour VS Code).
 
 **Au quotidien.** Navigue entre plusieurs desks aux flèches ou d'un glissement du doigt ; lance une recherche (`/`)
-pour ouvrir un service ou chercher sur le web ; ouvre tes services directement dans la page sans quitter le tableau ;
-active le mode kiosque sur un écran mural (rotation des desks, veille nocturne et décalage anti-marquage). Interface
-complète en **français et en anglais** (`locale: fr-FR` ou `en-GB`). Installable comme une application (PWA).
+pour ouvrir un service ou chercher sur le web ; ouvre tes services dans un navigateur intégré multi-onglets persistant,
+réductible dans un dock en bas à droite sans perdre ta session ; active le mode kiosque sur un écran mural (rotation des
+desks, veille nocturne et décalage anti-marquage). Interface complète en **français et en anglais** (`locale: fr-FR` ou
+`en-GB`). Installable comme une application (PWA).
 
 **Machines et stockage.** Proxmox, Unraid, TrueNAS, Synology, toute machine Linux par Node Exporter, Glances (avec la
 liste des processus) ou Beszel. CPU en anneau, en battement de cœur ou en oscilloscope par cœur ; disques et état

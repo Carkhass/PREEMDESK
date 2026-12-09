@@ -14,8 +14,9 @@ also edit visually while preserving your comments.
 
 Not just another grid of links. Five ideas brought together in a single container:
 
-- **Distinct visual identity**: five built-in themes + custom accent, animated or custom-image backgrounds, frosted glass
-  or holographic cards, and a **Light Mode** that disables motion on low-power devices without stopping live data.
+- **Distinct visual identity**: five built-in themes + custom accent, OLED/CRT/retro or custom-image backgrounds, frosted
+  glass or holographic cards, optional Web Audio HUD sound design, and a **Light Mode** that disables motion on
+  low-power devices without stopping live data.
 - **Causal observability, not blinking LEDs**: live graphs, measured throughput along real network paths, event log,
   live cameras, now playing, **root-cause outage correlation** (*"gluetun down, 3 services affected"*), and an automatic
   **Black Box** flight recorder that captures pre-outage metrics, container exit codes, redacted logs and 7-day config
@@ -42,9 +43,9 @@ stored in `.env`. Import existing `services.yaml` and `bookmarks.yaml` from Home
 automatic backup, and the built-in YAML editor provides autocompletion and inline key docs (plus JSON Schema for VS Code).
 
 **Daily use.** Switch between multiple desks with arrow keys or swipes; hit `/` or `Ctrl+K` to search services,
-bookmarks or the web; open services inside an embedded lightbox without leaving the dashboard; run `?kiosk=1` on a wall
-display (desk rotation, night sleep, OLED burn-in shift). Full **English & French** UI (`locale: en-GB` or `fr-FR`).
-Installable as a PWA.
+bookmarks or the web; open services in a persistent multi-tab in-app browser you can minimize to a bottom-right dock
+without losing your session; run `?kiosk=1` on a wall display (desk rotation, night sleep, OLED burn-in shift). Full
+**English & French** UI (`locale: en-GB` or `fr-FR`). Installable as a PWA.
 
 **Hosts & storage.** Proxmox, Unraid, TrueNAS, Synology DSM, any Linux host via Node Exporter, Glances (with live
 process `TOP`), or Beszel. Ring, heartbeat, per-core oscilloscope or ridgeline CPU views; RAM matrix; SMART disk health
