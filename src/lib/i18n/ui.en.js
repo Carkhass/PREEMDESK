@@ -2178,5 +2178,16 @@ export const UI_EN = {
 	// Sons d'interface
 	'Sons d’interface': 'Interface sounds',
 	'Micro-sons tactiles au changement de desk, d’onglet, en mode édition et aux réponses de l’assistant.':
-		'Subtle tactile HUD sounds when switching desks, tabs, editing cards, or receiving AI replies.'
+		'Subtle tactile HUD sounds when switching desks, tabs, editing cards, or receiving AI replies.',
+
+	// Navigateur intégré multi-onglets & barre des tâches
+	'Navigateur intégré': 'Built-in browser',
+	'Onglets ouverts': 'Open tabs',
+	'Fermer {name}': 'Close {name}',
+	'Réduire le navigateur (les onglets restent ouverts en bas à droite)':
+		'Minimize browser (tabs stay alive in the bottom-right dock)',
+	'frame.minimize': 'MINIMIZE',
+	'Fermer tous les onglets': 'Close all tabs',
+	'Onglets du navigateur': 'Browser tabs',
+	'Afficher {name}': 'Show {name}'
 };

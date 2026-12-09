@@ -9,9 +9,9 @@
 	 * Le bandeau NET//FEED : une info à la fois, « SOURCE : titre », celles des flux d'actualité ou, sans flux,
 	 * celles du homelab, et de temps en temps une phrase maison (`feeds: - { file }`). Chacune reste le temps de la lire, puis glisse vers le bas et la suivante arrive par le
 	 * haut. Entre deux relèves, rien ne bouge : le bandeau ne coûte plus rien au navigateur.
-	 * @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading' }}
+	 * @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading', dock?: import('svelte').Snippet }}
 	 */
-	let { data, status } = $props();
+	let { data, status, dock } = $props();
 
 	/** @type {import('./rotation.js').Entry[]} */
 	const items = $derived(data?.items ?? []);
@@ -102,6 +102,7 @@
 			<p class="line m-0 text-label">{t('HORS LIGNE · flux indisponible')}</p>
 		{/if}
 	</div>
+	{#if dock}<div class="dock-slot">{@render dock()}</div>{/if}
 </footer>
 
 <style>
@@ -111,10 +112,19 @@
 		flex: none;
 		display: flex;
 		align-items: center;
+		gap: 0.5rem;
 		height: 2.4rem;
 		overflow: hidden;
 		border-top: 1px solid var(--color-line);
 		background: rgb(0 0 0 / 0.92);
+	}
+	.dock-slot {
+		flex: none;
+		display: flex;
+		align-items: center;
+		padding-right: 0.65rem;
+		max-width: 55%;
+		overflow: hidden;
 	}
 	.label {
 		flex: none;

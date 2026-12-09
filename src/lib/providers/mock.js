@@ -48,7 +48,7 @@ function buildDemo(lang) {
 		meta,
 		group,
 		state,
-		href: sub.includes('://') ? sub : `https://${sub}.example.com`,
+		href: sub.startsWith('/') || sub.includes('://') ? sub : `https://${sub}.example.com`,
 		spark: spark()
 	});
 
@@ -295,7 +295,7 @@ function buildDemo(lang) {
 			net: '↓ 3 MB/s · ↑ 143 kB/s',
 			pressure: 'load 0.07 · io 3.3%'
 		},
-		guests: { href: 'https://pve.example.com', guests: GUESTS },
+		guests: { href: '/demo/proxmox', guests: GUESTS },
 		storage: {
 			note: pick('trim dim. 04:30', 'trim Sun 04:30'),
 			volumes: [
@@ -403,9 +403,9 @@ function buildDemo(lang) {
 					'maison'
 				),
 				service('Minecraft BE', 'MC', 'offline', 'unraid', 'maison', 'off'),
-				service('Proxmox', 'PV', 'pve-01', 'pve', 'infra'),
-				service('Portainer', 'PT', '29 running', 'portainer', 'infra'),
-				service('AdGuard', 'AG', pick('34 414 req', '34,414 req'), 'adguard', 'infra'),
+				service('Proxmox', 'PV', 'pve-01', '/demo/proxmox', 'infra'),
+				service('Portainer', 'PT', '29 running', '/demo/portainer', 'infra'),
+				service('AdGuard', 'AG', pick('34 414 req', '34,414 req'), '/demo/adguard', 'infra'),
 				service('Caddy', 'CD', '27 routes', 'caddy', 'infra'),
 				service('Cloudflare', 'CF', 'healthy', 'https://one.dash.cloudflare.com', 'infra'),
 				service('Audiobookshelf', 'AB', pick('622 livres', '622 books'), 'audiobook', 'outils'),

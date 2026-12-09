@@ -526,8 +526,79 @@
 		touchedKey = key;
 	}
 
-	/** L'adresse du service ouvert dans la page ; `null` sans fenêtre. @type {string | null} */
-	let framed = $state(null);
+	/** @typedef {{ id: number, url: string, name: string, attempt: number, loaded: boolean }} FrameTab */
+	const MAX_FRAME_TABS = 6;
+	let nextFrameId = 1;
+	/** Onglets ouverts dans le navigateur intégré (vivants même réduits). @type {FrameTab[]} */
+	let frameTabs = $state([]);
+	/** @type {number | null} */
+	let activeFrameId = $state(null);
+	let frameOpen = $state(false);
+
+	/** @param {string} url @param {Element | null} [link] */
+	function frameNameOf(url, link = null) {
+		try {
+			const parsed = new URL(url);
+			const demoMatch = /^\/demo\/([a-z0-9-]+)$/i.exec(parsed.pathname);
+			if (demoMatch) return demoMatch[1].toUpperCase();
+			const rawLabel = link?.getAttribute('aria-label') || link?.textContent?.trim() || '';
+			const clean = rawLabel.replace(/\s+/g, ' ').trim();
+			if (clean && clean.length <= 22 && !/^https?:\/\//i.test(clean)) return clean.toUpperCase();
+			const host = parsed.hostname;
+			return /^[\d.]+$/.test(host) ? host : host.split('.')[0].toUpperCase();
+		} catch {
+			return 'WEB';
+		}
+	}
+
+	/** @param {string} url @param {Element | null} [link] */
+	function openFrameTab(url, link = null) {
+		const existing = frameTabs.find((tab) => tab.url === url);
+		if (existing) {
+			activeFrameId = existing.id;
+			frameOpen = true;
+			playUi('open');
+			return;
+		}
+		const tab = {
+			id: nextFrameId++,
+			url,
+			name: frameNameOf(url, link),
+			attempt: 0,
+			loaded: false
+		};
+		const kept = frameTabs.length >= MAX_FRAME_TABS ? frameTabs.slice(1) : frameTabs;
+		frameTabs = [...kept, tab];
+		activeFrameId = tab.id;
+		frameOpen = true;
+		playUi('open');
+	}
+
+	/** @param {number} id */
+	function closeFrameTab(id) {
+		const next = frameTabs.filter((tab) => tab.id !== id);
+		frameTabs = next;
+		if (!next.length) {
+			activeFrameId = null;
+			frameOpen = false;
+		} else if (activeFrameId === id) {
+			activeFrameId = next[next.length - 1].id;
+		}
+		playUi('close');
+	}
+
+	function minimizeFrame() {
+		if (!frameOpen) return;
+		frameOpen = false;
+		playUi('close');
+	}
+
+	function closeAllFrames() {
+		frameTabs = [];
+		activeFrameId = null;
+		frameOpen = false;
+		playUi('close');
+	}
 
 	$effect(() => {
 		setUiSound(appearance.uiSound);
@@ -548,8 +619,7 @@
 		const url = /** @type {HTMLAnchorElement} */ (link).href;
 		if (!canFrame(url, location.protocol, data.frameRefused)) return;
 		event.preventDefault();
-		framed = url;
-		playUi('open');
+		openFrameTab(url, link);
 	}
 
 	/** Un tap hors de la carte active la désactive. @param {MouseEvent} event */
@@ -2568,8 +2638,50 @@
 			</main>
 		</div>
 
+		{#snippet browserDock()}
+			{#if frameTabs.length}
+				<div
+					class="frame-dock cw-chain font-mono"
+					role="group"
+					aria-label={t('Onglets du navigateur')}
+				>
+					{#each frameTabs as tab (tab.id)}
+						{@const active = frameOpen && activeFrameId === tab.id}
+						<div class="dock-pill cw-chain-item" class:active data-dock-tab={tab.id}>
+							<button
+								type="button"
+								class="dock-go"
+								title={t('Afficher {name}', { name: tab.name })}
+								onclick={() => {
+									activeFrameId = tab.id;
+									if (!frameOpen) {
+										frameOpen = true;
+										playUi('open');
+									} else {
+										playUi('tab');
+									}
+								}}
+							>
+								<span class="dock-dot" aria-hidden="true"></span>
+								<span>{tab.name}</span>
+							</button>
+							<button
+								type="button"
+								class="dock-x"
+								title={t('Fermer {name}', { name: tab.name })}
+								aria-label={t('Fermer {name}', { name: tab.name })}
+								onclick={() => closeFrameTab(tab.id)}>✕</button
+							>
+						</div>
+					{/each}
+				</div>
+			{/if}
+		{/snippet}
+
 		{#if appearance.ticker && !data.kiosk}
-			<Ticker {...widgetProps('ticker')} />
+			<Ticker {...widgetProps('ticker')} dock={frameTabs.length ? browserDock : undefined} />
+		{:else if !data.kiosk && frameTabs.length}
+			<div class="frame-dock-float">{@render browserDock()}</div>
 		{/if}
 	</div>
 
@@ -2660,16 +2772,34 @@
 
 	<Kiosk
 		options={data.screenOptions}
-		paused={editing || !!framed}
+		paused={editing || frameOpen}
 		onnext={() => goToDesk((current + 1) % desks.length)}
 	/>
 
-	{#if framed}
+	{#if frameTabs.length}
 		<ServiceFrame
-			url={framed}
+			tabs={frameTabs}
+			activeId={activeFrameId}
+			open={frameOpen}
 			refused={data.frameRefused}
 			animated={appearance.animations && !calm}
-			onclose={() => (framed = null)}
+			onselect={(id) => (activeFrameId = id)}
+			onnavigate={(id, url) => {
+				frameTabs = frameTabs.map((tab) =>
+					tab.id === id ? { ...tab, url, name: frameNameOf(url), loaded: false } : tab
+				);
+			}}
+			onrefresh={(id) => {
+				frameTabs = frameTabs.map((tab) =>
+					tab.id === id ? { ...tab, attempt: tab.attempt + 1, loaded: false } : tab
+				);
+			}}
+			onloaded={(id) => {
+				frameTabs = frameTabs.map((tab) => (tab.id === id ? { ...tab, loaded: true } : tab));
+			}}
+			onclosetab={closeFrameTab}
+			onminimize={minimizeFrame}
+			oncloseall={closeAllFrames}
 		/>
 	{/if}
 
@@ -3033,5 +3163,72 @@
 		.slot {
 			order: var(--order);
 		}
+	}
+	.frame-dock {
+		display: flex;
+		align-items: center;
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+	.frame-dock::-webkit-scrollbar {
+		display: none;
+	}
+	.dock-pill {
+		display: inline-flex;
+		align-items: center;
+		min-height: 1.7rem;
+		padding: 0 0.5rem 0 0.65rem;
+		background: rgb(255 255 255 / 0.13);
+		color: var(--color-ink);
+		font-size: 0.7rem;
+		letter-spacing: 0.1em;
+		flex: none;
+	}
+	.dock-pill:hover {
+		background: rgb(255 255 255 / 0.22);
+		color: var(--color-bright);
+	}
+	.dock-pill.active {
+		background: var(--acc-fill);
+		color: #000;
+	}
+	.dock-go {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		padding: 0.2rem 0.25rem;
+		border: 0;
+		background: transparent;
+		color: inherit;
+		font: inherit;
+		font-weight: 700;
+		cursor: pointer;
+	}
+	.dock-dot {
+		width: 0.38rem;
+		height: 0.38rem;
+		border-radius: 999px;
+		background: var(--sec);
+	}
+	.dock-pill.active .dock-dot {
+		background: #000;
+	}
+	.dock-x {
+		padding: 0.18rem 0.25rem 0.18rem 0.1rem;
+		border: 0;
+		background: transparent;
+		color: inherit;
+		font-size: 0.65rem;
+		opacity: 0.7;
+		cursor: pointer;
+	}
+	.dock-x:hover {
+		opacity: 1;
+	}
+	.frame-dock-float {
+		position: fixed;
+		right: 1.25rem;
+		bottom: 0.75rem;
+		z-index: 30;
 	}
 </style>

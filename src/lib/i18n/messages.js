@@ -13,6 +13,7 @@ export const MESSAGES = {
 		'time.min': '{n} min',
 		'time.h': '{n} h',
 		'time.d': '{n} j',
+		'frame.minimize': 'RÉDUIRE',
 
 		'alert.stuck': {
 			one: '{n} téléchargement bloqué depuis plus de {days} j',
