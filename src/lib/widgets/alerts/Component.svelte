@@ -109,7 +109,7 @@
 		<button
 			type="button"
 			class="cw-card-action text-left"
-			onclick={(event) => choose(event, id, untilOf(choice))}>{label}</button
+			onclick={(event) => choose(event, id, untilOf(choice))}>{t(label)}</button
 		>
 	{/each}
 	{#if muted}

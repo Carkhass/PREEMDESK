@@ -4,6 +4,8 @@
  * quelles. Le serveur seul interroge le service, le navigateur ne reçoit que des valeurs prêtes.
  */
 
+import { t } from '#lib/i18n/t.js';
+
 const GEOCODING = 'https://geocoding-api.open-meteo.com/v1/search';
 const FORECAST = 'https://api.open-meteo.com/v1/forecast';
 /** Les prochaines heures de la carte moyenne, et l'horizon de « pluie dans 2 h ». */
@@ -18,18 +20,18 @@ const DAYS = 5;
  * @returns {{ kind: 'clear' | 'partly' | 'cloudy' | 'fog' | 'drizzle' | 'rain' | 'snow' | 'storm', label: string }}
  */
 export function weatherKind(code) {
-	if (code === 0) return { kind: 'clear', label: 'dégagé' };
-	if (code <= 2) return { kind: 'partly', label: 'éclaircies' };
-	if (code === 3) return { kind: 'cloudy', label: 'couvert' };
-	if (code === 45 || code === 48) return { kind: 'fog', label: 'brouillard' };
-	if (code >= 51 && code <= 57) return { kind: 'drizzle', label: 'bruine' };
+	if (code === 0) return { kind: 'clear', label: t('dégagé') };
+	if (code <= 2) return { kind: 'partly', label: t('éclaircies') };
+	if (code === 3) return { kind: 'cloudy', label: t('couvert') };
+	if (code === 45 || code === 48) return { kind: 'fog', label: t('brouillard') };
+	if (code >= 51 && code <= 57) return { kind: 'drizzle', label: t('bruine') };
 	if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) {
-		return { kind: 'rain', label: code >= 80 ? 'averses' : 'pluie' };
+		return { kind: 'rain', label: code >= 80 ? t('averses') : t('pluie') };
 	}
 	if ((code >= 71 && code <= 77) || code === 85 || code === 86)
-		return { kind: 'snow', label: 'neige' };
-	if (code >= 95) return { kind: 'storm', label: 'orage' };
-	return { kind: 'cloudy', label: 'nuageux' };
+		return { kind: 'snow', label: t('neige') };
+	if (code >= 95) return { kind: 'storm', label: t('orage') };
+	return { kind: 'cloudy', label: t('nuageux') };
 }
 
 /** @param {unknown} value */

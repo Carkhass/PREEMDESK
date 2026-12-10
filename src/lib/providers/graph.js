@@ -166,7 +166,7 @@ function nodeView(config, state) {
 	const typeLabel = guest
 		? `${guest.kind} ${guest.id}`
 		: config.guest
-			? `invité ${config.guest}`
+			? t('invité {id}', { id: config.guest })
 			: '';
 
 	/** @type {NodeState} */
@@ -615,7 +615,7 @@ export function discoverGraph(found) {
 				const side = link === local ? 'lan' : 'wan';
 				Object.assign(twin, {
 					metric: `media.${side}`,
-					label: link === local ? 'lecture locale' : 'lecture distante'
+					label: link === local ? t('lecture locale') : t('lecture distante')
 				});
 			}
 		}

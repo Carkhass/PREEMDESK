@@ -173,9 +173,9 @@ export function mapGlancesNode(data, history = {}) {
 		ramParts:
 			total && used !== null && num(mem.free) !== null
 				? [
-						{ name: 'système', bytes: Math.max(0, used), kind: 'host' },
-						...(cache === null ? [] : [{ name: 'cache du noyau', bytes: cache, kind: 'cache' }]),
-						{ name: 'libre', bytes: Math.max(0, mem.free), kind: 'free' }
+						{ name: t('système'), bytes: Math.max(0, used), kind: 'host' },
+						...(cache === null ? [] : [{ name: t('cache du noyau'), bytes: cache, kind: 'cache' }]),
+						{ name: t('libre'), bytes: Math.max(0, mem.free), kind: 'free' }
 					]
 				: null,
 		metrics: [
@@ -184,7 +184,7 @@ export function mapGlancesNode(data, history = {}) {
 				: [temperature('cpu temp', temps.cpu, history.cpuTemp, 'var(--acc)')]),
 			...(temps.disk === null
 				? []
-				: [temperature('disque temp', temps.disk, history.diskTemp, 'var(--color-violet)')]),
+				: [temperature(t('disque temp'), temps.disk, history.diskTemp, 'var(--color-violet)')]),
 			...(swapTotal > 0
 				? [
 						{
@@ -233,9 +233,9 @@ export function raidProblems(raid) {
 	for (const [name, array] of Object.entries(raid && typeof raid === 'object' ? raid : {})) {
 		const used = num(array?.used);
 		const available = num(array?.available);
-		if (array?.status && array.status !== 'active') problems.set(name, 'RAID arrêté');
+		if (array?.status && array.status !== 'active') problems.set(name, t('RAID arrêté'));
 		else if (used !== null && available !== null && used < available) {
-			problems.set(name, 'RAID dégradé');
+			problems.set(name, t('RAID dégradé'));
 		}
 	}
 	return problems;
@@ -263,7 +263,7 @@ export function mapGlancesStorage(data) {
 			const pct = num(fs.percent) ?? ratio(used, fs.size);
 			const md = String(fs.device_name).replace(/^\/dev\//, '');
 			const problem =
-				raid.get(md) ?? (/(^|,)ro(,|$)/.test(String(fs.options ?? '')) ? 'lecture seule' : '');
+				raid.get(md) ?? (/(^|,)ro(,|$)/.test(String(fs.options ?? '')) ? t('lecture seule') : '');
 			const alert = pct >= WARN_PERCENT || Boolean(problem);
 			return {
 				name: String(fs.mnt_point),
@@ -284,7 +284,7 @@ export function mapGlancesStorage(data) {
 		note: [
 			`${volumes.length} volume${volumes.length > 1 ? 's' : ''}`,
 			...[...Object.keys(data.raid ?? {})].map(
-				(name) => `${name} ${raid.has(name) ? 'en défaut' : 'ok'}`
+				(name) => `${name} ${raid.has(name) ? t('en défaut') : 'ok'}`
 			)
 		].join(' · '),
 		volumes

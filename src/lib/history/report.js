@@ -1,5 +1,6 @@
 import { SIGNATURES } from '#lib/blackbox/signatures.js';
 import { elapsedLabel } from '#lib/freshness.js';
+import { language, locale, t } from '#lib/i18n/t.js';
 import { formatRate, overallAvailability } from './uptime.js';
 
 /**
@@ -48,27 +49,49 @@ const nth = (n) => (n === 1 ? '1er' : `${n}e`);
  * @returns {PeriodWords | null}
  */
 export function periodWords(key) {
+	const loc = locale();
+	const en = language() === 'en';
 	const [, year, month, day] = key.match(/^(\d{4})-(\d{2})-(\d{2})$/) ?? [];
 	if (day) {
 		const date = new Date(Number(year), Number(month) - 1, Number(day));
-		const label = `la semaine du ${date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}`;
-		const short = date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+		const longDate = date.toLocaleDateString(loc, {
+			day: 'numeric',
+			month: 'short',
+			year: 'numeric'
+		});
+		const label = t('la semaine du {date}', { date: longDate });
+		const short = date.toLocaleDateString(loc, { day: 'numeric', month: 'short' });
 		return {
 			kind: 'weekly',
 			label,
-			title: `Bilan de ${label}`,
-			short: `SEM. ${short}`.toUpperCase()
+			title: t('Bilan de {label}', { label }),
+			short: `${en ? 'WK' : 'SEM.'} ${short}`.toUpperCase()
 		};
 	}
 	const [, y, m] = key.match(/^(\d{4})-(\d{2})$/) ?? [];
 	if (m) {
 		const date = new Date(Number(y), Number(m) - 1, 1);
-		const label = date.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
-		const short = date.toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' });
-		return { kind: 'monthly', label, title: `Bilan de ${label}`, short: short.toUpperCase() };
+		const label = date.toLocaleDateString(loc, { month: 'long', year: 'numeric' });
+		const short = date.toLocaleDateString(loc, { month: 'short', year: 'numeric' });
+		return {
+			kind: 'monthly',
+			label,
+			title: t('Bilan de {label}', { label }),
+			short: short.toUpperCase()
+		};
 	}
 	const [, qy, part, n] = key.match(/^(\d{4})-([QS])([1-4])$/) ?? [];
 	if (part === 'Q' || (part === 'S' && Number(n) <= 2)) {
+		if (en) {
+			const unit = part === 'Q' ? `Q${n}` : `H${n}`;
+			const label = `${unit} ${qy}`;
+			return {
+				kind: part === 'Q' ? 'quarterly' : 'semiannual',
+				label,
+				title: `${label} report`,
+				short: label
+			};
+		}
 		const label = `${nth(Number(n))} ${part === 'Q' ? 'trimestre' : 'semestre'} ${qy}`;
 		return {
 			kind: part === 'Q' ? 'quarterly' : 'semiannual',
@@ -80,8 +103,8 @@ export function periodWords(key) {
 	if (/^\d{4}$/.test(key))
 		return {
 			kind: 'yearly',
-			label: `l’année ${key}`,
-			title: `Bilan de l’année ${key}`,
+			label: t('l’année {year}', { year: key }),
+			title: t('Bilan de l’année {year}', { year: key }),
 			short: key
 		};
 	return null;
@@ -213,17 +236,23 @@ export function buildReport(period, facts, now) {
 
 /** « Sonarr hors ligne : 3 fois, 2 h 12 min (en cours) ». @param {Fault} fault */
 export const faultLine = (fault) =>
-	`${fault.title} : ${fault.count > 1 ? `${fault.count} fois, ` : ''}${elapsedLabel(fault.ms)}${fault.ongoing ? ' (en cours)' : ''}`;
+	`${fault.title} : ${fault.count > 1 ? `${t('{n} fois', { n: fault.count })}, ` : ''}${elapsedLabel(fault.ms)}${fault.ongoing ? ` (${t('en cours')})` : ''}`;
 
 /** @param {Fault[]} list */
 const faultLines = (list) => [
 	...list.slice(0, SHOWN).map((fault) => `- ${faultLine(fault)}`),
-	...(list.length > SHOWN ? [`- +${list.length - SHOWN} autres`] : [])
+	...(list.length > SHOWN
+		? [`- ${t({ one: '+{n} autre', other: '+{n} autres' }, { n: list.length - SHOWN })}`]
+		: [])
 ];
 
 /** « 12 ms, gigue 2 ms, pertes 0 % ». @param {Latency} one */
 export const latencyLine = (one) =>
-	`${Math.round(one.ms)} ms, gigue ${Math.round(one.jitter)} ms, pertes ${Math.round(one.loss * 10) / 10} %`;
+	t('{ms} ms, gigue {jitter} ms, pertes {loss} %', {
+		ms: Math.round(one.ms),
+		jitter: Math.round(one.jitter),
+		loss: Math.round(one.loss * 10) / 10
+	});
 
 /** « 940 ↓ / 610 ↑ Mbit/s ». @param {Speed} speed */
 export const speedLine = (speed) =>
@@ -237,37 +266,40 @@ export function reportText(report) {
 	const { availability, faults, network, stock } = report;
 	const lines = [
 		availability.watched
-			? `Disponibilité : ${formatRate(availability.overall)} (${availability.watched} services et invités)`
-			: 'Disponibilité : non relevée',
+			? t('Disponibilité : {rate} ({n} services et invités)', {
+					rate: formatRate(availability.overall),
+					n: availability.watched
+				})
+			: t('Disponibilité : non relevée'),
 		...(availability.worst.length
 			? [
-					`Les moins disponibles : ${availability.worst.map((item) => `${item.name} ${formatRate(item.availability)}`).join(', ')}`
+					`${t('Les moins disponibles')} : ${availability.worst.map((item) => `${item.name} ${formatRate(item.availability)}`).join(', ')}`
 				]
 			: []),
 		'',
 		faults.count
-			? `Pannes : ${faults.count} alerte${faults.count > 1 ? 's' : ''}${faults.critical ? `, dont ${faults.critical} critique${faults.critical > 1 ? 's' : ''}` : ''}`
-			: 'Pannes : aucune',
+			? `${t('Pannes')} : ${t({ one: '{n} alerte', other: '{n} alertes' }, { n: faults.count })}${faults.critical ? `, ${t({ one: 'dont {n} critique', other: 'dont {n} critiques' }, { n: faults.critical })}` : ''}`
+			: t('Pannes : aucune'),
 		...faultLines(faults.list),
 		...(faults.signatures.length
 			? [
-					`Causes reconnues : ${faults.signatures.map((one) => `${one.name}${one.count > 1 ? ` × ${one.count}` : ''}`).join(', ')}`
+					`${t('Causes reconnues')} : ${faults.signatures.map((one) => `${one.name}${one.count > 1 ? ` × ${one.count}` : ''}`).join(', ')}`
 				]
 			: []),
 		'',
-		network.list.length ? 'Réseau et courant :' : 'Réseau et courant : rien à signaler',
+		network.list.length ? `${t('Réseau et courant')} :` : t('Réseau et courant : rien à signaler'),
 		...faultLines(network.list),
-		...network.latency.map((one) => `Latence ${one.name} : ${latencyLine(one)}`),
-		...(network.speed ? [`Débit moyen des tests : ${speedLine(network.speed)}`] : []),
+		...network.latency.map((one) => `${t('Latence')} ${one.name} : ${latencyLine(one)}`),
+		...(network.speed ? [`${t('Débit moyen des tests')} : ${speedLine(network.speed)}`] : []),
 		...(stock.length
 			? [
 					'',
-					'Sauvegardes et stockage :',
+					`${t('Sauvegardes et stockage')} :`,
 					...stock.map((one) => `- ${one.source ?? one.type} : ${one.text}`)
 				]
 			: [])
 	];
-	if (report.comment) lines.push('', `Commentaire : ${report.comment}`);
+	if (report.comment) lines.push('', `${t('Commentaire')} : ${report.comment}`);
 	return lines.join('\n').trim();
 }
 

@@ -16,7 +16,7 @@ export const RETRY_MS = 3000;
  * @returns {{ state: 'up' | 'warn' | 'off', meta: string }}
  */
 export function pingState(status, ms) {
-	if (status === null) return { state: 'off', meta: 'hors ligne' };
+	if (status === null) return { state: 'off', meta: t('hors ligne') };
 	if (status >= 500) return { state: 'warn', meta: `HTTP ${status}` };
 	return { state: 'up', meta: `${ms} ms` };
 }

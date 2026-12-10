@@ -90,8 +90,8 @@ export function mapTrueNASNode(data, history) {
 		cores: cores.length ? cores : null,
 		ramParts: memory && [
 			{ name: 'services', bytes: memory.services, kind: 'host' },
-			{ name: 'cache ZFS', bytes: memory.arc, kind: 'cache' },
-			{ name: 'libre', bytes: memory.free, kind: 'free' }
+			{ name: t('cache ZFS'), bytes: memory.arc, kind: 'cache' },
+			{ name: t('libre'), bytes: memory.free, kind: 'free' }
 		],
 		metrics:
 			cpuTemp === null
@@ -109,7 +109,7 @@ export function mapTrueNASNode(data, history) {
 					],
 		disks: diskTemperatures(data?.temps).map((disk, i) => ({
 			label: disk.name,
-			value: disk.temp === null ? 'au repos' : `${disk.temp} °C`,
+			value: disk.temp === null ? t('au repos') : `${disk.temp} °C`,
 			pct: disk.temp ?? 0,
 			color: DISK_COLORS[i % DISK_COLORS.length],
 			warn: disk.temp !== null && disk.temp >= DISK_WARN_C,
@@ -133,7 +133,7 @@ export function mapTrueNASStorage(data) {
 		const total = number(pool.size);
 		const pct = ratio(used, total);
 		const problem =
-			pool.healthy === false ? String(pool.status ?? 'en défaut').toLowerCase() : null;
+			pool.healthy === false ? String(pool.status ?? t('en défaut')).toLowerCase() : null;
 		const share = `${formatBytes(used)} / ${formatBytes(total)}`;
 		const alert = pct >= WARN_PERCENT || Boolean(problem);
 		return {
@@ -147,7 +147,7 @@ export function mapTrueNASStorage(data) {
 	});
 	const bad = volumes.filter((volume) => volume.problem).length;
 	return {
-		note: `${pools.length} pool${pools.length > 1 ? 's' : ''} · ${bad ? `${bad} en défaut` : 'tout en ligne'}`,
+		note: `${pools.length} pool${pools.length > 1 ? 's' : ''} · ${bad ? t('{n} en défaut', { n: bad }) : t('tout en ligne')}`,
 		volumes,
 		// shortcut: la température seule ; l'état SMART passe par les alertes de TrueNAS, à lire si un testeur en a besoin.
 		disks: diskTemperatures(data?.temps).map((disk) => ({

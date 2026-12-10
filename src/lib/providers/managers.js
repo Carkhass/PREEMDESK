@@ -187,8 +187,8 @@ export function groupByManager({
 						if (guest.status === 'running') return { name: guest.name, state: 'up', meta: label };
 						// Proxmox ne dit pas pourquoi il est arrêté : c'est une panne, sauf arrêt déclaré.
 						return isQuiet(guest.id, guest.name, 'guest')
-							? { name: guest.name, state: 'stopped', meta: `${label} · éteint` }
-							: { name: guest.name, state: 'off', meta: `${label} · arrêté` };
+							? { name: guest.name, state: 'stopped', meta: `${label} · ${t('éteint')}` }
+							: { name: guest.name, state: 'off', meta: `${label} · ${t('arrêté')}` };
 					})
 			)
 		);

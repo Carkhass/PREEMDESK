@@ -30,6 +30,7 @@ import {
 import { createCaddy } from './caddy.js';
 import { eventLines, lastSnapshot, startEvents } from './events.server.js';
 import { tickerItems } from './events.js';
+import { locale, t } from '#lib/i18n/t.js';
 import { createFeeds, parsePhrases } from './feeds.js';
 import { builtinPhrases } from '#lib/widgets/ticker/choom.js';
 import { SPEED_ID, SPEED_MEASURES, speedState } from './speedtest.server.js';
@@ -1232,24 +1233,45 @@ function build(config, revision, providers, named) {
 			].filter((a) => a !== null);
 			// Avant les mesures, qui retirent `metric` : une alerte retrouve sa tuile par elle.
 			const measured = applyMetrics(applyAlertsToServices(services, linked), {
-				'portainer.containers': docker ? `${docker.running}/${docker.total} actifs` : null,
-				'docker.containers': docker ? `${docker.running}/${docker.total} actifs` : null,
+				'portainer.containers': docker
+					? t('{running}/{total} actifs', { running: docker.running, total: docker.total })
+					: null,
+				'docker.containers': docker
+					? t('{running}/{total} actifs', { running: docker.running, total: docker.total })
+					: null,
 				...totals?.metrics,
 				...net?.metrics,
 				'qbittorrent.torrents': summary
-					? `${summary.total.toLocaleString('fr-FR')} torrents`
+					? `${summary.total.toLocaleString(locale())} torrents`
 					: null,
-				'plex.streams': plex ? `${plex.streams.length} flux` : null,
-				'frigate.cameras': cams ? `${cams.cams.length} caméras` : null,
-				'proxmox.guests': guests ? `${guests.guests.length} invités` : null,
+				'plex.streams': plex
+					? t({ one: '{n} flux', other: '{n} flux' }, { n: plex.streams.length })
+					: null,
+				'frigate.cameras': cams
+					? t({ one: '{n} caméra', other: '{n} caméras' }, { n: cams.cams.length })
+					: null,
+				'proxmox.guests': guests
+					? t({ one: '{n} invité', other: '{n} invités' }, { n: guests.guests.length })
+					: null,
 				'prowlarr.indexers': finders
-					? `${finders.enabled - finders.failing}/${finders.enabled} indexeurs`
+					? t('{ok}/{total} indexeurs', {
+							ok: finders.enabled - finders.failing,
+							total: finders.enabled
+						})
 					: null,
-				[`${uptimeKind}.up`]: probes ? `${probes.up}/${probes.total} en ligne` : null,
-				'crowdsec.bans': banned ? `${banned.total.toLocaleString('fr-FR')} bannies` : null,
-				[`${remoteKind}.online`]: peers ? `${peers.online}/${peers.total} en ligne` : null,
+				[`${uptimeKind}.up`]: probes
+					? t('{up}/{total} en ligne', { up: probes.up, total: probes.total })
+					: null,
+				'crowdsec.bans': banned
+					? t('{n} bannies', { n: banned.total.toLocaleString(locale()) })
+					: null,
+				[`${remoteKind}.online`]: peers
+					? t('{up}/{total} en ligne', { up: peers.online, total: peers.total })
+					: null,
 				[`${readerKind}.unread`]:
-					unread?.unread != null ? `${unread.unread.toLocaleString('fr-FR')} non lus` : null
+					unread?.unread != null
+						? t('{n} non lus', { n: unread.unread.toLocaleString(locale()) })
+						: null
 			});
 			const { chain, ...grouped } = groupByManager({
 				services: measured,

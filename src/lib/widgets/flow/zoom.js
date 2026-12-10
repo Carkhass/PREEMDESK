@@ -4,6 +4,8 @@
  * sur des colonnes aérées que leurs liens traversent, chaque machine face à sa bande.
  */
 
+import { t } from '#lib/i18n/t.js';
+
 /** Les vues où le zoom a un sens : ce qui arrive aux services, ou ce qui en part. */
 export const ZOOM_LENSES = ['acces', 'entrant', 'sortant'];
 
@@ -87,7 +89,11 @@ function serviceNodes(zoom, share, side, formatRate) {
 	const added = shown.map((row) => {
 		const rate = side === 'out' ? row.rateIn : row.rateOut;
 		// Le chiffre dans le bloc : sur des liens serrés, il ne trouverait pas sa place.
-		const how = row.via ? `via ${row.via.toUpperCase()}` : row.web ? 'par Caddy' : 'conteneur';
+		const how = row.via
+			? `via ${row.via.toUpperCase()}`
+			: row.web
+				? t('par Caddy')
+				: t('conteneur');
 		return {
 			row,
 			node: {
@@ -114,9 +120,10 @@ function serviceNodes(zoom, share, side, formatRate) {
 			note: true
 		}
 	});
-	if (more) added.push(note(`+${more}`, 'moins actifs'));
-	if (!zoom.loaded) added.push(note('RELEVÉ…', 'premiers débits au prochain relevé'));
-	else if (!zoom.rows.length) added.push(note('RIEN ICI', 'aucun service ni conteneur connu'));
+	if (more) added.push(note(`+${more}`, t('moins actifs')));
+	if (!zoom.loaded) added.push(note(t('RELEVÉ…'), t('premiers débits au prochain relevé')));
+	else if (!zoom.rows.length)
+		added.push(note(t('RIEN ICI'), t('aucun service ni conteneur connu')));
 
 	const links = added.map(({ node, row }) => {
 		// Derrière un tunnel, son trafic est compté dans celui du tunnel : pas de chiffre.

@@ -281,11 +281,14 @@ export function curvesOf(history, now) {
  * @param {{ domain: string, kind?: string, value: number | null, active: boolean | null, on?: string, unit: string }} entity
  */
 export function watchOf(entity) {
-	const danger = (entity.domain === 'binary_sensor' && DANGERS[entity.kind ?? '']) || '';
+	const danger =
+		entity.domain === 'binary_sensor' && DANGERS[entity.kind ?? '']
+			? t(DANGERS[entity.kind ?? ''])
+			: '';
 	return {
 		danger,
 		numeric: entity.value !== null,
-		on: entity.active !== null && !danger ? (entity.on ?? 'actif') : '',
+		on: entity.active !== null && !danger ? (entity.on ?? t('actif')) : '',
 		unit: entity.unit
 	};
 }
@@ -361,7 +364,10 @@ export function homeAlerts(home, specs, now = Date.now()) {
 		const name = spec.name ?? entity.name;
 		const rule = spec.alert ?? {};
 		const severity = rule.severity ?? 'warning';
-		const danger = entity.domain === 'binary_sensor' && DANGERS[entity.kind ?? ''];
+		const danger =
+			entity.domain === 'binary_sensor' && DANGERS[entity.kind ?? '']
+				? t(DANGERS[entity.kind ?? ''])
+				: '';
 		if (danger && entity.active) {
 			alerts.push({
 				id: `home:${entity.id}`,

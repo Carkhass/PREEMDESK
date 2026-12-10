@@ -2,7 +2,7 @@ import { createAudiobookshelfSessions, createNavidrome } from './listening.serve
 import { openAddress } from '#lib/config/instances.js';
 import { nextcloudHeaders } from '#lib/sources/nextcloud.js';
 import { dayKey, episodeTitle, formatBytes } from '#lib/format.js';
-import { locale, t } from '#lib/i18n/t.js';
+import { language, locale, t } from '#lib/i18n/t.js';
 import { createJellyfin } from './jellyfin.js';
 import { createPlex } from './plex.js';
 
@@ -10,7 +10,7 @@ const PLEX_LIST_LENGTH = 20;
 const PLEX_EXTRAS_TTL_MS = 120000;
 /** L'activité de Tautulli sert la carte et ses affiches, demandées juste après. */
 const ACTIVITY_TTL_MS = 5000;
-const MONTHS = [
+const MONTHS_FR = [
 	'jan',
 	'fév',
 	'mar',
@@ -24,10 +24,28 @@ const MONTHS = [
 	'nov',
 	'déc'
 ];
+const MONTHS_EN = [
+	'Jan',
+	'Feb',
+	'Mar',
+	'Apr',
+	'May',
+	'Jun',
+	'Jul',
+	'Aug',
+	'Sep',
+	'Oct',
+	'Nov',
+	'Dec'
+];
 const CALENDAR_DAYS = 60;
 const CALENDAR_ITEMS = 8;
 const RELEASE_DAYS = 14;
-const WEEKDAYS = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'];
+const WEEKDAYS_FR = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'];
+const WEEKDAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const monthLabel = (/** @type {number} */ m) => (language() === 'en' ? MONTHS_EN : MONTHS_FR)[m];
+const weekdayLabel = (/** @type {number} */ d) =>
+	(language() === 'en' ? WEEKDAYS_EN : WEEKDAYS_FR)[d];
 
 /** @param {unknown} value */
 const count = (value) => (typeof value === 'number' ? value.toLocaleString(locale()) : '—');
@@ -290,10 +308,10 @@ export function mapCalendar(episodes, movies, now = new Date(), albums = [], eve
 		.slice(0, CALENDAR_ITEMS);
 
 	return {
-		month: MONTHS[(entries[0]?.date ?? now).getMonth()],
+		month: monthLabel((entries[0]?.date ?? now).getMonth()),
 		items: entries.map(({ date, title, source }) => ({
 			day: String(date.getDate()).padStart(2, '0'),
-			month: MONTHS[date.getMonth()],
+			month: monthLabel(date.getMonth()),
 			title,
 			source
 		}))
@@ -347,9 +365,9 @@ export function mapReleases(
 			day.setDate(first.getDate() + i);
 			return {
 				key: `${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`,
-				weekday: WEEKDAYS[day.getDay()],
+				weekday: weekdayLabel(day.getDay()),
 				day: day.getDate(),
-				month: MONTHS[day.getMonth()],
+				month: monthLabel(day.getMonth()),
 				today: i === 0,
 				items: entries
 					.filter(({ date }) => sameDay(date, day))

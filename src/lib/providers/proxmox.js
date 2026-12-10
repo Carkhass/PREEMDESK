@@ -113,11 +113,11 @@ export function ramParts(status, resources, node, cache) {
 			bytes: guest.bytes * scale,
 			kind: /** @type {const} */ ('guest')
 		})),
-		{ name: 'hôte', bytes: used - declared * scale, kind: /** @type {const} */ ('host') },
+		{ name: t('hôte'), bytes: used - declared * scale, kind: /** @type {const} */ ('host') },
 		...(kernel
-			? [{ name: 'cache du noyau', bytes: kernel, kind: /** @type {const} */ ('cache') }]
+			? [{ name: t('cache du noyau'), bytes: kernel, kind: /** @type {const} */ ('cache') }]
 			: []),
-		{ name: 'libre', bytes: total - used - kernel, kind: /** @type {const} */ ('free') }
+		{ name: t('libre'), bytes: total - used - kernel, kind: /** @type {const} */ ('free') }
 	];
 }
 

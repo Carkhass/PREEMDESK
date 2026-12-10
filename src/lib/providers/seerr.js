@@ -4,6 +4,8 @@
  * et gardé, un titre ne change pas.
  */
 
+import { t } from '#lib/i18n/t.js';
+
 /** Combien de demandes la carte reçoit au plus. */
 export const REQUEST_COUNT = 12;
 /** Titres gardés au plus, par source. */
@@ -43,7 +45,7 @@ export function mapRequests(list, titleOf, base) {
 		const known = titleOf(request);
 		return {
 			id: String(request.id),
-			title: known?.title ?? (kind === 'tv' ? 'Série' : 'Film'),
+			title: known?.title ?? (kind === 'tv' ? t('Série') : t('Film')),
 			year: known?.year ?? '',
 			kind,
 			user: request.requestedBy?.displayName ?? request.requestedBy?.username ?? '—',

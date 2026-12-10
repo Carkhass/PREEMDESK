@@ -207,9 +207,9 @@ export function mapNodeExporter(text, rates, history = {}) {
 			memory.total && memory.used !== null && memory.free !== null
 				? [
 						// Utilisé = total − disponible : le cache récupérable n'y est déjà plus.
-						{ name: 'système', bytes: Math.max(0, memory.used), kind: 'host' },
-						...(cache === null ? [] : [{ name: 'cache du noyau', bytes: cache, kind: 'cache' }]),
-						{ name: 'libre', bytes: Math.max(0, memory.free), kind: 'free' }
+						{ name: t('système'), bytes: Math.max(0, memory.used), kind: 'host' },
+						...(cache === null ? [] : [{ name: t('cache du noyau'), bytes: cache, kind: 'cache' }]),
+						{ name: t('libre'), bytes: Math.max(0, memory.free), kind: 'free' }
 					]
 				: null,
 		metrics: [
@@ -285,11 +285,14 @@ export function readArrays(text) {
 		name: device,
 		match: (/** @type {string} */ name) => name === `/dev/${device}`,
 		problem: state.inactive
-			? 'RAID arrêté'
+			? t('RAID arrêté')
 			: state.failed > 0
-				? `RAID : ${state.failed} disque${state.failed > 1 ? 's' : ''} en panne`
+				? t(
+						{ one: 'RAID : {n} disque en panne', other: 'RAID : {n} disques en panne' },
+						{ n: state.failed }
+					)
 				: state.active !== null && state.required !== null && state.active < state.required
-					? 'RAID dégradé'
+					? t('RAID dégradé')
 					: ''
 	}));
 	const pools = readMetric(text, 'node_zfs_zpool_state')
@@ -298,7 +301,10 @@ export function readArrays(text) {
 			name: labels.zpool,
 			match: (/** @type {string} */ name) =>
 				name === labels.zpool || name.startsWith(`${labels.zpool}/`),
-			problem: labels.state === 'online' ? '' : `pool ${POOL_STATES[labels.state] ?? labels.state}`
+			problem:
+				labels.state === 'online'
+					? ''
+					: `pool ${POOL_STATES[labels.state] ? t(POOL_STATES[labels.state]) : labels.state}`
 		}));
 	return [...arrays, ...pools];
 }
@@ -342,7 +348,7 @@ export function mapNodeExporterStorage(text) {
 			const pct = ratio(used, size);
 			const array = arrays.find((item) => item.match(device));
 			if (array) placed.add(array.name);
-			const problem = array?.problem || (readOnly.has(name) ? 'lecture seule' : '');
+			const problem = array?.problem || (readOnly.has(name) ? t('lecture seule') : '');
 			const alert = pct >= WARN_PERCENT || Boolean(problem);
 			return {
 				name,
@@ -375,7 +381,7 @@ export function mapNodeExporterStorage(text) {
 	return {
 		note: [
 			`${count} volume${count > 1 ? 's' : ''}`,
-			...arrays.map((array) => `${array.name} ${array.problem ? 'en défaut' : 'ok'}`)
+			...arrays.map((array) => `${array.name} ${array.problem ? t('en défaut') : 'ok'}`)
 		].join(' · '),
 		volumes
 	};

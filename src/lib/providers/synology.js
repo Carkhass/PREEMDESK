@@ -86,9 +86,9 @@ export function mapSynologyNode(data, history) {
 		ramDetail: memory ? formatShare(memory.used, memory.total) : null,
 		cores: null,
 		ramParts: memory && [
-			{ name: 'système', bytes: memory.used, kind: 'host' },
+			{ name: t('système'), bytes: memory.used, kind: 'host' },
 			{ name: 'cache', bytes: memory.cache, kind: 'cache' },
-			{ name: 'libre', bytes: memory.free, kind: 'free' }
+			{ name: t('libre'), bytes: memory.free, kind: 'free' }
 		],
 		// La sonde de la carte mère, pas celle du processeur : elle a son propre seuil, celui de DSM.
 		metrics:
@@ -107,10 +107,10 @@ export function mapSynologyNode(data, history) {
 					],
 		disks: (storage.disks ?? []).map((/** @type {any} */ disk, /** @type {number} */ i) => {
 			const value = number(disk.temp);
-			const label = String(disk.name ?? disk.id ?? `disque ${i + 1}`);
+			const label = String(disk.name ?? disk.id ?? t('disque {n}', { n: i + 1 }));
 			return {
 				label,
-				value: value === null ? 'au repos' : `${value} °C`,
+				value: value === null ? t('au repos') : `${value} °C`,
 				pct: value ?? 0,
 				color: DISK_COLORS[i % DISK_COLORS.length],
 				warn: value !== null && value >= DISK_WARN_C,
@@ -149,7 +149,7 @@ export function mapSynologyStorage(data) {
 	const disks = synologyDisks(data?.storage?.disks);
 	const bad = volumes.filter((/** @type {any} */ volume) => volume.problem).length;
 	return {
-		note: `${disks.length} disque${disks.length > 1 ? 's' : ''} · ${bad ? `${bad} volume${bad > 1 ? 's' : ''} en défaut` : 'tout en ligne'}`,
+		note: `${t({ one: '{n} disque', other: '{n} disques' }, { n: disks.length })} · ${bad ? t({ one: '{n} volume en défaut', other: '{n} volumes en défaut' }, { n: bad }) : t('tout en ligne')}`,
 		volumes,
 		disks
 	};
@@ -166,7 +166,7 @@ export function synologyDisks(list) {
 		const state = disk.overview_status ?? disk.smart_status ?? disk.status;
 		const life = disk.remain_life?.trustable === false ? null : number(disk.remain_life?.value);
 		return {
-			name: String(disk.name ?? disk.id ?? `disque ${i + 1}`),
+			name: String(disk.name ?? disk.id ?? t('disque {n}', { n: i + 1 })),
 			model: String(disk.model ?? '').trim(),
 			health: state ? (fine(state) ? 'ok' : 'failed') : null,
 			...(state && !fine(state) ? { reason: String(state).toLowerCase() } : {}),

@@ -73,7 +73,7 @@ export function mapBeszel(records, wanted) {
 					])
 		],
 		// Beszel additionne reçu et envoyé.
-		net: num(info.b) === null ? '' : `réseau ${formatRate(info.b * 1e6)}`,
+		net: num(info.b) === null ? '' : t('réseau {rate}', { rate: formatRate(info.b * 1e6) }),
 		pressure: load === null ? '' : `load ${load.toFixed(2)}`
 	};
 }

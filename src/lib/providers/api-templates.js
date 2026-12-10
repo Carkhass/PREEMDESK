@@ -16,24 +16,51 @@
  * }} ApiTemplate
  */
 
+import { t } from '#lib/i18n/t.js';
+
 /** @type {ApiTemplate[]} */
 export const API_TEMPLATES = [
 	{
 		id: 'gitea',
-		name: 'Gitea ou Forgejo',
+		get name() {
+			return t('Gitea ou Forgejo');
+		},
 		path: '/api/v1/repos/search?limit=50&sort=updated',
 		header: 'Authorization',
-		key: 'token <jeton>',
-		help: 'Les dépôts, les derniers modifiés en tête. Un jeton (Réglages › Applications) avec la lecture des dépôts seule.',
+		get key() {
+			return t('token <jeton>');
+		},
+		get help() {
+			return t(
+				'Les dépôts, les derniers modifiés en tête. Un jeton (Réglages › Applications) avec la lecture des dépôts seule.'
+			);
+		},
 		card: {
 			title: 'Forge',
 			view: 'list',
 			list: 'data',
 			fields: [
-				{ path: 'full_name', label: 'Dépôt' },
-				{ path: 'open_issues_count', label: 'Tickets', format: 'number' },
+				{
+					path: 'full_name',
+					get label() {
+						return t('Dépôt');
+					}
+				},
+				{
+					path: 'open_issues_count',
+					get label() {
+						return t('Tickets');
+					},
+					format: 'number'
+				},
 				{ path: 'stars_count', label: '★', format: 'number' },
-				{ path: 'updated_at', label: 'Modifié', format: 'date' }
+				{
+					path: 'updated_at',
+					get label() {
+						return t('Modifié');
+					},
+					format: 'date'
+				}
 			]
 		}
 	},
@@ -42,21 +69,49 @@ export const API_TEMPLATES = [
 		name: 'Bazarr',
 		path: '/api/badges',
 		header: 'X-API-KEY',
-		key: '<clé>',
-		help: 'Ce qui manque encore de sous-titres, et les fournisseurs en panne. La clé : Settings › General › Security.',
+		get key() {
+			return t('<clé>');
+		},
+		get help() {
+			return t(
+				'Ce qui manque encore de sous-titres, et les fournisseurs en panne. La clé : Settings › General › Security.'
+			);
+		},
 		card: {
-			title: 'Sous-titres',
+			get title() {
+				return t('Sous-titres');
+			},
 			view: 'numbers',
 			fields: [
-				{ path: 'episodes', label: 'Épisodes sans', format: 'number' },
-				{ path: 'movies', label: 'Films sans', format: 'number' },
-				{ path: 'providers', label: 'Fournisseurs en panne', format: 'number' }
+				{
+					path: 'episodes',
+					get label() {
+						return t('Épisodes sans');
+					},
+					format: 'number'
+				},
+				{
+					path: 'movies',
+					get label() {
+						return t('Films sans');
+					},
+					format: 'number'
+				},
+				{
+					path: 'providers',
+					get label() {
+						return t('Fournisseurs en panne');
+					},
+					format: 'number'
+				}
 			],
 			alert: {
 				path: 'providers',
 				op: '>',
 				value: 0,
-				message: 'Bazarr : un fournisseur de sous-titres en panne'
+				get message() {
+					return t('Bazarr : un fournisseur de sous-titres en panne');
+				}
 			}
 		}
 	},
@@ -65,16 +120,40 @@ export const API_TEMPLATES = [
 		name: 'Healthchecks',
 		path: '/api/v3/checks/',
 		header: 'X-Api-Key',
-		key: '<clé en lecture seule>',
-		help: 'Chaque tâche surveillée et son état (up, down, grace, paused). Une clé d’API en lecture seule, dans les réglages du projet.',
+		get key() {
+			return t('<clé en lecture seule>');
+		},
+		get help() {
+			return t(
+				'Chaque tâche surveillée et son état (up, down, grace, paused). Une clé d’API en lecture seule, dans les réglages du projet.'
+			);
+		},
 		card: {
-			title: 'Tâches',
+			get title() {
+				return t('Tâches');
+			},
 			view: 'list',
 			list: 'checks',
 			fields: [
-				{ path: 'name', label: 'Tâche' },
-				{ path: 'status', label: 'État' },
-				{ path: 'last_ping', label: 'Dernier signal', format: 'date' }
+				{
+					path: 'name',
+					get label() {
+						return t('Tâche');
+					}
+				},
+				{
+					path: 'status',
+					get label() {
+						return t('État');
+					}
+				},
+				{
+					path: 'last_ping',
+					get label() {
+						return t('Dernier signal');
+					},
+					format: 'date'
+				}
 			]
 		}
 	},
@@ -83,15 +162,39 @@ export const API_TEMPLATES = [
 		name: 'Syncthing',
 		path: '/rest/db/completion',
 		header: 'X-API-Key',
-		key: '<clé>',
-		help: 'L’avancement de la synchronisation, tous dossiers et appareils confondus. La clé : Actions › Configuration › Interface graphique.',
+		get key() {
+			return t('<clé>');
+		},
+		get help() {
+			return t(
+				'L’avancement de la synchronisation, tous dossiers et appareils confondus. La clé : Actions › Configuration › Interface graphique.'
+			);
+		},
 		card: {
 			title: 'Syncthing',
 			view: 'numbers',
 			fields: [
-				{ path: 'completion', label: 'Synchronisé', format: 'percent' },
-				{ path: 'needBytes', label: 'Reste', format: 'bytes' },
-				{ path: 'needItems', label: 'Fichiers', format: 'number' }
+				{
+					path: 'completion',
+					get label() {
+						return t('Synchronisé');
+					},
+					format: 'percent'
+				},
+				{
+					path: 'needBytes',
+					get label() {
+						return t('Reste');
+					},
+					format: 'bytes'
+				},
+				{
+					path: 'needItems',
+					get label() {
+						return t('Fichiers');
+					},
+					format: 'number'
+				}
 			]
 		}
 	}

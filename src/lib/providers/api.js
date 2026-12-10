@@ -7,6 +7,7 @@
  * derrière le mot de passe admin (`/api/settings/api-fields`).
  */
 import { formatBytes, formatUptime, NO_VALUE } from '#lib/format.js';
+import { t } from '#lib/i18n/t.js';
 
 /** Ce que l'arbre montre au plus : de quoi choisir, pas de quoi tout recopier. */
 const TREE_MAX = 400;
@@ -68,7 +69,12 @@ export function apiTree(data) {
 		if (out.length >= TREE_MAX) return;
 		if (Array.isArray(value)) {
 			if (path)
-				out.push({ path, type: 'array', sample: `${value.length} éléments`, length: value.length });
+				out.push({
+					path,
+					type: 'array',
+					sample: t({ one: '{n} élément', other: '{n} éléments' }, { n: value.length }),
+					length: value.length
+				});
 			if (value.length && depth < TREE_DEPTH) walk(value[0], path ? `${path}.0` : '0', depth + 1);
 			return;
 		}

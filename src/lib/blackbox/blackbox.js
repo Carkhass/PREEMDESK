@@ -1,4 +1,5 @@
 import { createMask } from '#lib/assistant/mask.js';
+import { language, t } from '#lib/i18n/t.js';
 import { describeSignature } from './signatures.js';
 
 /**
@@ -295,14 +296,14 @@ export const pseudonymize = (text, hosts) => createMask({ hosts }).network(text)
  * @param {number | null | undefined} ms
  */
 export function spanWords(ms) {
-	if (ms === null || ms === undefined) return 'en cours';
+	if (ms === null || ms === undefined) return t('en cours');
 	const s = Math.round(ms / 1000);
 	if (s < 60) return `${s} s`;
 	if (s < 3600) return `${Math.round(s / 60)} min`;
 	if (s < 172_800) {
 		return `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}`;
 	}
-	return `${Math.round(s / 86_400)} j`;
+	return `${Math.round(s / 86_400)} ${language() === 'en' ? 'd' : 'j'}`;
 }
 
 /**
@@ -324,37 +325,43 @@ export function reportText(box, returns) {
 	const stamp = (/** @type {number} */ t) =>
 		new Date(t).toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
 	const out = [
-		`INCIDENT : ${box.title}${box.meta ? ` (${box.meta})` : ''}`,
-		`Début : ${stamp(box.t)} · gravité : ${box.severity} · durée : ${spanWords(box.end ? box.end - box.t : null)}`
+		`${t('INCIDENT')} : ${box.title}${box.meta ? ` (${box.meta})` : ''}`,
+		t('Début : {start} · gravité : {severity} · durée : {duration}', {
+			start: stamp(box.t),
+			severity: box.severity,
+			duration: spanWords(box.end ? box.end - box.t : null)
+		})
 	];
-	if (box.lanes.length) out.push('', 'CHAÎNE (ce qui porte quoi)');
+	if (box.lanes.length) out.push('', t('CHAÎNE (ce qui porte quoi)'));
 	for (const lane of box.lanes) {
 		const state = lane.from
-			? `tombé à ${at(lane.from)}${lane.to ? `, revenu à ${at(lane.to)}` : ''}`
-			: 'en marche';
+			? `${t('tombé à {at}', { at: at(lane.from) })}${lane.to ? `, ${t('revenu à {at}', { at: at(lane.to) })}` : ''}`
+			: t('en marche');
 		out.push(
-			`${'  '.repeat(lane.depth)}${lane.name} (${lane.kind}) : ${state}${lane.root ? ' <- racine' : ''}`
+			`${'  '.repeat(lane.depth)}${lane.name} (${lane.kind}) : ${state}${lane.root ? ` <- ${t('racine')}` : ''}`
 		);
 	}
 	for (const { name, facts, after } of box.containers) {
 		if (!facts) continue;
 		out.push(
 			'',
-			`CONTENEUR ${name}`,
+			`${t('CONTENEUR')} ${name}`,
 			[
-				`image ${facts.label}${after && after.label !== facts.label ? `, puis ${after.label}` : ''}`,
-				`état ${facts.status ?? '?'}`,
-				...(facts.finishedAt && !facts.running ? [`arrêté à ${at(facts.finishedAt)}`] : []),
-				`code de sortie ${facts.exit ?? '?'}`,
-				`manque de mémoire : ${facts.oom ? 'oui' : 'non'}`,
-				`redémarrages : ${facts.restarts ?? 0}`,
-				...(facts.health ? [`santé : ${facts.health}`] : [])
+				`image ${facts.label}${after && after.label !== facts.label ? `, ${t('puis')} ${after.label}` : ''}`,
+				`${t('état')} ${facts.status ?? '?'}`,
+				...(facts.finishedAt && !facts.running
+					? [t('arrêté à {at}', { at: at(facts.finishedAt) })]
+					: []),
+				`${t('code de sortie')} ${facts.exit ?? '?'}`,
+				`${t('manque de mémoire')} : ${facts.oom ? t('oui') : t('non')}`,
+				`${t('redémarrages')} : ${facts.restarts ?? 0}`,
+				...(facts.health ? [`${t('santé')} : ${facts.health}`] : [])
 			].join(' · ')
 		);
 	}
 	const measured = box.traces.filter((/** @type {Trace} */ trace) => trace.points.length);
 	if (measured.length)
-		out.push('', 'MESURES (moyenne d’avant -> maximum à 10 min autour de la chute)');
+		out.push('', t('MESURES (moyenne d’avant -> maximum à 10 min autour de la chute)'));
 	for (const { name, unit, points } of /** @type {Trace[]} */ (measured)) {
 		const before = points.filter(([t]) => t < box.t - 600_000).map(([, v]) => v);
 		const near = points.filter(([t]) => Math.abs(t - box.t) <= 600_000).map(([, v]) => v);
@@ -363,28 +370,28 @@ export function reportText(box, returns) {
 			: '?';
 		out.push(`${name} : ${mean} -> ${near.length ? Math.round(Math.max(...near)) : '?'} ${unit}`);
 	}
-	out.push('', 'CHANGEMENTS DES 7 DERNIERS JOURS');
-	if (!box.changes.length) out.push('aucun relevé');
+	out.push('', t('CHANGEMENTS DES 7 DERNIERS JOURS'));
+	if (!box.changes.length) out.push(t('aucun relevé'));
 	for (const change of /** @type {Change[]} */ (box.changes)) {
 		out.push(
 			`${stamp(change.t)} : ${change.kind === 'image' ? `${change.name}, image ${change.from} -> ${change.to}` : `config, sections ${change.sections.join(', ')}`}`
 		);
 	}
-	out.push('', `MÊME ALERTE : ${returns.length} fois en un an`);
+	out.push('', t('MÊME ALERTE : {n} fois en un an', { n: returns.length }));
 	for (const one of returns.slice(0, 8)) out.push(`${stamp(one.t)} : ${spanWords(one.durationMs)}`);
 	const sig = describeSignature(box.signature);
 	if (sig) {
 		const line = box.signature.line ? ` (${box.signature.line})` : '';
-		out.push('', `SIGNATURE RECONNUE : ${sig.name}${line}`);
+		out.push('', `${t('SIGNATURE RECONNUE')} : ${sig.name}${line}`);
 	}
 	for (const [name, rows] of Object.entries(box.logs ?? {})) {
 		if (!rows.length) continue;
-		out.push('', `JOURNAL DE ${name} (lignes semblables réunies, secrets masqués)`);
+		out.push('', t('JOURNAL DE {name} (lignes semblables réunies, secrets masqués)', { name }));
 		let fell = false;
 		for (const row of rows) {
 			if (!fell && row.t >= box.t) {
 				fell = true;
-				out.push('--- chute ---');
+				out.push(`--- ${t('chute')} ---`);
 			}
 			out.push(`${at(row.t)} ${row.text}${row.n > 1 ? ` (x ${row.n})` : ''}`);
 		}

@@ -1,4 +1,5 @@
 import { formatBytes, formatRate, formatShare, formatUptime, ratio } from '#lib/format.js';
+import { t } from '#lib/i18n/t.js';
 import { keptHistory } from './sensors.js';
 
 /**
@@ -91,9 +92,9 @@ function unraidRamParts(memory) {
 	const cache = number(memory.buffcache);
 	if (!total || free === null || cache === null) return null;
 	return [
-		{ name: 'système', bytes: Math.max(0, total - free - cache), kind: 'host' },
-		{ name: 'cache du noyau', bytes: cache, kind: 'cache' },
-		{ name: 'libre', bytes: free, kind: 'free' }
+		{ name: t('système'), bytes: Math.max(0, total - free - cache), kind: 'host' },
+		{ name: t('cache du noyau'), bytes: cache, kind: 'cache' },
+		{ name: t('libre'), bytes: free, kind: 'free' }
 	];
 }
 
@@ -243,11 +244,11 @@ export function mapUnraidStorage(data) {
 		});
 	const parity = parities.length
 		? parities.every(healthy)
-			? ' · parité ok'
-			: ' · parité en défaut'
+			? ` · ${t('parité ok')}`
+			: ` · ${t('parité en défaut')}`
 		: '';
 	return {
-		note: `${String(array.state ?? '—').toLowerCase()} · ${parts.length} disque${parts.length > 1 ? 's' : ''}${parity}`,
+		note: `${String(array.state ?? '—').toLowerCase()} · ${t({ one: '{n} disque', other: '{n} disques' }, { n: parts.length })}${parity}`,
 		volumes,
 		disks
 	};

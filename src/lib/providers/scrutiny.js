@@ -3,6 +3,8 @@
  * `device_status` : 0 sain, 1 SMART en échec, 2 seuils de Scrutiny dépassés, 3 les deux.
  */
 
+import { t } from '#lib/i18n/t.js';
+
 /** @type {Record<number, string>} */
 const REASONS = {
 	1: 'SMART en échec',
@@ -32,7 +34,7 @@ export function mapScrutiny(body) {
 						: String(device.device_name),
 				model: String(device.model_name ?? '').trim(),
 				health: /** @type {'ok' | 'failed'} */ (status ? 'failed' : 'ok'),
-				...(status ? { reason: REASONS[status] ?? 'en échec' } : {}),
+				...(status ? { reason: REASONS[status] ? t(REASONS[status]) : t('en échec') } : {}),
 				temp: Number.isFinite(temp) && temp > 0 ? temp : null,
 				wear: null
 			};

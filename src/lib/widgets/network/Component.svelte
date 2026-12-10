@@ -22,7 +22,7 @@
 >
 	{#snippet aside()}
 		<span class="font-mono text-[.7rem] {data.state === 'dégradé' ? 'cw-alert-text' : 'text-green'}"
-			>{data.state}</span
+			>{data.state === 'dégradé' ? t('dégradé') : data.state}</span
 		>
 	{/snippet}
 

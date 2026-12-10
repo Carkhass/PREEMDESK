@@ -1,3 +1,4 @@
+import { locale, t } from '#lib/i18n/t.js';
 import { splitLogin } from './json.js';
 import { isLasting } from './lasting.js';
 import { createPihole } from './pihole.js';
@@ -86,17 +87,17 @@ export function mapNetwork({
 		const routes = Array.isArray(rules) ? rules.length - 1 : null;
 		const healthy = tunnel?.status === 'healthy';
 		checks.push({
-			name: 'Tunnel Cloudflare',
+			name: t('Tunnel Cloudflare'),
 			source: 'cloudflare',
 			meta: tunnel
 				? `${tunnel.status}${routes === null ? '' : ` · ${routes} routes`}`
-				: 'état inconnu',
+				: t('état inconnu'),
 			ok: healthy,
 			unknown: !tunnel,
 			mute: mute ? 'API Cloudflare' : undefined
 		});
 		checks.push({
-			name: 'Connexions du tunnel',
+			name: t('Connexions du tunnel'),
 			source: 'cloudflare',
 			meta: tunnel ? String(tunnel.connections?.length ?? 0) : '—',
 			ok: (tunnel?.connections?.length ?? 0) > 0,
@@ -107,14 +108,15 @@ export function mapNetwork({
 		checks.push({
 			name: filter.name,
 			source: filter.source,
-			meta: filter.reachable ? (filter.version ?? 'en ligne') : 'injoignable',
+			meta: filter.reachable ? (filter.version ?? t('en ligne')) : t('injoignable'),
 			ok: filter.reachable && filter.running
 		});
 		checks.push({
 			// Plusieurs filtres : chacun a sa ligne de protection, à son nom.
-			name: dnsFilters.length > 1 ? `Protection ${filter.name}` : 'Protection DNS',
+			name:
+				dnsFilters.length > 1 ? t('Protection {name}', { name: filter.name }) : t('Protection DNS'),
 			source: filter.source,
-			meta: filter.protection === null ? '—' : filter.protection ? 'active' : 'coupée',
+			meta: filter.protection === null ? '—' : filter.protection ? t('active') : t('coupée'),
 			ok: filter.protection === true,
 			unknown: filter.protection === null
 		});
@@ -137,16 +139,16 @@ export function mapNetwork({
 		? Math.round(latencies.reduce((sum, value) => sum + value, 0) / latencies.length)
 		: null;
 	/** @param {number | null} value */
-	const formatCount = (value) => (value === null ? '—' : value.toLocaleString('fr-FR'));
+	const formatCount = (value) => (value === null ? '—' : value.toLocaleString(locale()));
 	/** @param {number | null} part @param {number | null} whole */
 	const share = (part, whole) =>
 		part !== null && whole ? `${((part / whole) * 100).toFixed(1)}%` : '—';
 	const stats = dnsFilters.length
 		? [
 				{ label: 'dns 24h', value: formatCount(queries), color: 'var(--acc)' },
-				{ label: 'bloquées', value: share(blocked, queries), color: 'var(--color-pink)' },
+				{ label: t('bloquées'), value: share(blocked, queries), color: 'var(--color-pink)' },
 				{
-					label: 'latence',
+					label: t('latence'),
 					value: latency === null ? '—' : `${latency} ms`,
 					color: 'var(--sec)'
 				}
@@ -156,13 +158,13 @@ export function mapNetwork({
 	/** @type {Record<string, string | null>} */
 	const metrics = {
 		'dns.queries': queries === null ? null : `${formatCount(queries)} req`,
-		'dns.blocked': queries === null ? null : `${share(blocked, queries)} bloquées`
+		'dns.blocked': queries === null ? null : `${share(blocked, queries)} ${t('bloquées')}`
 	};
 	for (const filter of dnsFilters) {
 		metrics[`${filter.source}.queries`] =
 			filter.queries === null ? null : `${formatCount(filter.queries)} req`;
 		metrics[`${filter.source}.blocked`] =
-			filter.queries === null ? null : `${share(filter.blocked, filter.queries)} bloquées`;
+			filter.queries === null ? null : `${share(filter.blocked, filter.queries)} ${t('bloquées')}`;
 	}
 	const routes = tunnelConfig?.config?.ingress?.length;
 	metrics['cloudflare.routes'] = routes ? `${routes - 1} routes` : null;

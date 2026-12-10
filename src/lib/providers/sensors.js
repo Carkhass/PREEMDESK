@@ -1,3 +1,5 @@
+import { t } from '#lib/i18n/t.js';
+
 const CPU_CHIPS = ['coretemp', 'k10temp', 'zenpower'];
 const DISK_CHIPS = ['nvme', 'drivetemp'];
 const CPU_LABELS = ['package id 0', 'tctl', 'tdie'];
@@ -58,7 +60,7 @@ export function parseTemperatures(text) {
 	return {
 		cpu: package_?.value ?? hottest(cpus),
 		disk: hottest(disks),
-		diskLabel: disks[0]?.chip === 'nvme' ? 'nvme temp' : 'disque temp'
+		diskLabel: disks[0]?.chip === 'nvme' ? 'nvme temp' : t('disque temp')
 	};
 }
 
