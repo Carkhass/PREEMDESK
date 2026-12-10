@@ -5,6 +5,13 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+## 0.9.4 — 10 décembre 2026
+
+- Blindage i18n anglais complet sur toute la surface utilisateur : météo (10 conditions), réseau/DNS (Cloudflare,
+  AdGuard/Pi-hole/Technitium), stockage/RAID/SMART et matrices RAM (Node Exporter, Glances, Proxmox, Synology, TrueNAS,
+  Unraid, Beszel, Scrutiny), tuiles Services, calendrier/médias, Home Assistant, Seerr, zoom Flux, sourdines d'alertes,
+  modèles API, diagnostic copié de la Boîte noire et bilans périodiques.
+
 ## 0.9.3 — 10 décembre 2026
 
 - Traduction anglaise complétée (issue #1) : unités d'octets (`B/KB/MB/GB/TB`), débits (`KB/s`, `MB/s`, `GB/s`) et
