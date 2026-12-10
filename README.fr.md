@@ -32,7 +32,7 @@ Pas une grille de liens de plus. Cinq idées réunies dans un seul conteneur :
   Gemini CLI, VS Code ou Cursor.
 
 ![Vue POULS avec Biomoniteur en direct](docs/captures/pulse-fr.png)
-▶ **[Voir la vidéo de présentation (1 min 30) sur YouTube](https://youtu.be/1eU6kYtWuNc)** — biomoniteur POULS, topologie PCB, éditeur visuel, navigateur multi-onglets et Boîte noire en action.
+▶ **[Voir le trailer officiel sur YouTube](https://youtu.be/-5SK21BocEE)** — biomoniteur POULS, topologie PCB, éditeur visuel, navigateur multi-onglets et Boîte noire en action.
 
 ## Ce qu'il sait faire
 
@@ -122,6 +122,20 @@ Soixante, chacune ajoutée depuis Réglages › API :
 
 Une source est déclarée sous `providers:` dans le YAML ; plusieurs du même service se distinguent par leur nom
 (`pve-garage: { kind: proxmox, … }`). Écrire une nouvelle source : [docs/sources.md](docs/sources.md).
+
+### Bêta-test — Sources à tester en conditions réelles
+
+Les intégrations suivantes ont été codées d'après leurs docs API et tests unitaires, mais n'ont pas encore tourné sur
+une vraie machine. Si tu en utilises une, n'hésite pas à faire un retour via le
+[formulaire de retour API bêta](https://github.com/Carkhass/PREEMDESK/issues/new?template=beta_service_report.yml) :
+
+- **Infrastructure** : Proxmox Backup Server (PBS), TrueNAS, Synology DSM, Beszel, Docker (socket direct / socket
+  proxy), What's Up Docker (WUD), Cup, Scrutiny, Uptime Kuma, Gatus
+- **Médias** : Jellyfin, Emby, Navidrome, Transmission, Deluge, SABnzbd, NZBGet, Immich, Nextcloud, Paperless-ngx
+- **Réseau** : Tailscale, Headscale, OPNsense, UniFi OS, OpenWrt, Nginx Proxy Manager, Traefik, CrowdSec, Speedtest
+  Tracker, MySpeed
+- **Maison** : apcupsd (onduleur)
+- **Outils** : Miniflux, FreshRSS, agendas iCal, API Anthropic directe (`format: anthropic`)
 
 ## Sécurité
 

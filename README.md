@@ -32,11 +32,11 @@ Not just another grid of links. Five ideas brought together in a single containe
   a local Streamable HTTP MCP server (`/mcp`) for Claude Code, Gemini CLI, VS Code or Cursor.
 
 ![PULSE view with live Biomonitor](docs/captures/pulse.png)
-▶ **[Watch the 90-second demo video on YouTube](https://youtu.be/1eU6kYtWuNc)** — PULSE biomonitor, PCB topology, visual grid editor, multi-tab in-app browser & Black Box in action.
+▶ **[Watch the official trailer on YouTube](https://youtu.be/R-wee9CA6yA)** — PULSE biomonitor, PCB topology, visual grid editor, multi-tab in-app browser & Black Box in action.
 
 ## Highlights
 
-The full list (~100 features) is documented in [docs/guide.md](docs/guide.md). Highlights:
+The full list (~100 features) is documented in [docs/guide.en.md](docs/guide.en.md). Highlights:
 
 **Setup & config.** On first boot, demo mode loads and `/settings` walks you through creating your admin password using
 a one-time code from the container logs. Add APIs and services from the UI—each tested before saving, with secrets
@@ -99,8 +99,8 @@ Open `http://localhost:3000` to explore the demo. Check `docker logs preemdesk` 
 your admin password at `/settings` and add your sources.
 
 Behind a reverse proxy, set `ORIGIN` to your public URL (`https://desk.example.org`). See the commented
-[docker-compose.yml](docker-compose.yml) and [docs/guide.md](docs/guide.md#installer-avec-docker) for Docker networking,
-socket proxy, secrets (`*_FILE`), and host probes ([docs/sondes.md](docs/sondes.md)).
+[docker-compose.yml](docker-compose.yml) and [docs/guide.en.md](docs/guide.en.md#installing-with-docker) for Docker
+networking, socket proxy, secrets (`*_FILE`), and host probes ([docs/probes.en.md](docs/probes.en.md)).
 
 Release tags publish multi-arch images (`linux/amd64` and `linux/arm64` for Raspberry Pi 4/5); `latest` tracks `main`
 (`linux/amd64`).
@@ -118,7 +118,21 @@ All configurable from **Settings › API**:
 | Tools | Miniflux, FreshRSS, iCal calendars, any JSON API, OpenAI / Anthropic LLMs |
 
 Multiple instances of the same service are supported via custom names (`pve-garage: { kind: proxmox, … }`). To add a
-new integration, see [docs/sources.md](docs/sources.md).
+new integration, see [docs/sources.en.md](docs/sources.en.md).
+
+### Beta Testing — Sources Needing Real-World Feedback
+
+The following integrations were built from official API docs and unit tests, but haven't been run on real hardware yet.
+If you run any of them, please share a quick report using the
+[Beta Service Report template](https://github.com/Carkhass/PREEMDESK/issues/new?template=beta_service_report.yml):
+
+- **Infrastructure**: Proxmox Backup Server (PBS), TrueNAS, Synology DSM, Beszel, Docker (direct socket / socket proxy),
+  What's Up Docker (WUD), Cup, Scrutiny, Uptime Kuma, Gatus
+- **Media**: Jellyfin, Emby, Navidrome, Transmission, Deluge, SABnzbd, NZBGet, Immich, Nextcloud, Paperless-ngx
+- **Network**: Tailscale, Headscale, OPNsense, UniFi OS, OpenWrt, Nginx Proxy Manager, Traefik, CrowdSec, Speedtest
+  Tracker, MySpeed
+- **Home**: apcupsd (UPS)
+- **Tools**: Miniflux, FreshRSS, iCal calendars, direct Anthropic API (`format: anthropic`)
 
 ## Security
 

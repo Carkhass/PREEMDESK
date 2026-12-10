@@ -33,3 +33,4 @@ config/custom.css
 .impeccable/
 # Brouillons locaux (maquettes / essais)
 docs/*_gemini*.html
+docs/Preemdesk_presentation/

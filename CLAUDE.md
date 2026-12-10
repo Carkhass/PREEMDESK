@@ -829,6 +829,21 @@ format Anthropic en second adaptateur, fait), clé dans `.env`, mêmes gardes qu
   À chaque fois, la config, `.env` et `/data` restent au même endroit, documentés pareil.
 - **Police du logo** — Une police complète dans le style du logo. Tout au fond du tiroir : à reprendre quand la
   génération de polices saura tenir un dessin régulier.
+- **Pistes communautaires v1.0 (boîte à idées, déc. 2026)** :
+  - **Auto-découverte par labels Docker** (`preemdesk.name`, `preemdesk.group`, `preemdesk.href`, `preemdesk.icon`) : un nouveau conteneur dans Compose apparaît tout seul dans la carte Services (piste à creuser aussi en lien avec l'assistant IA).
+  - **Logs live par conteneur** : bouton `LOGS` directement sur chaque ligne de la carte Conteneurs (en plus de la Boîte noire), protégé par le mot de passe admin.
+  - **Actions rapides optionnelles (opt-in, admin + LAN uniquement)** : redémarrer/démarrer/arrêter un conteneur Docker/Portainer ou une VM/LXC Proxmox depuis sa carte ou un tiroir d'alerte (avec confirmation).
+  - **Recherche d'icônes intégrée** (`dashboard-icons` / `selfh.st/icons`) pour éviter les icônes génériques sur les services rares.
+  - **Nouvelles intégrations demandées sur `r/selfhosted`** :
+    - Infra / DevOps : Komodo, Dockge, Coolify, Kubernetes / K3s, pfSense, MikroTik, wg-easy / WireGuard.
+    - Apps self-hosted : Bazarr (natif), Gitea / Forgejo (natif), Kavita / Komga, Mealie, RomM, Actual Budget, Karakeep.
+    - Monitoring : Prometheus / VictoriaMetrics (requêtes PromQL custom).
+  - **OIDC / OAuth2 natif** (Authelia, Authentik, Pocket ID, Keycloak) en complément de `auth.header`.
+  - **Desks par profil (Famille vs Admin)** : desk épuré pour les proches, Infra / Réseau / Terminal réservés à l'admin.
+  - **Import / Export d'ambiances & thèmes** : partager facilement un preset visuel entre utilisateurs.
+  - **Expérience mobile dédiée** : barre de navigation en bas sur smartphone, cartes repliables.
+  - **Wizard de premier démarrage** : proposer automatiquement les services détectés sur le réseau Docker/LAN pour monter un premier desk en 3 clics.
+  - **Autres langues (DE, ES, etc.)** : ouvrir aux contributions communautaires sur la base du catalogue i18n vérifié par test.
 
 ## Conventions
 
