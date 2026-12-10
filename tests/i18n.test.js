@@ -11,6 +11,8 @@ import { SOURCES_EN } from '#lib/sources/sources.en.js';
 import { stuckTorrentsAlert } from '#lib/providers/alerts.js';
 import { uptimeKumaAlert } from '#lib/providers/uptimekuma.js';
 import { notifyRequest } from '#lib/notify/notify.js';
+import { formatBytes, formatRate, formatUptime } from '#lib/format.js';
+import { tickerItems } from '#lib/providers/events.js';
 
 test('t : pluriel de la langue, valeurs remplacées, repli sur le français puis sur la clé', () => {
 	setLocale('fr-FR');
@@ -124,4 +126,34 @@ test('aide YAML et fiches de sources : chaque clé et chaque source a son anglai
 		}
 	}
 	assert.deepEqual(missingSources, []);
+});
+
+test('unités (octets, débits, uptime) et bandeau NET//FEED suivent la langue', () => {
+	try {
+		setLocale('en-GB');
+		assert.equal(formatBytes(13.6 * 1024 ** 3), '13.6 GB');
+		assert.equal(formatBytes(254 * 1024 ** 2), '254 MB');
+		assert.equal(formatRate(58 * 1024), '58 KB/s');
+		assert.equal(formatUptime(8 * 86400), '8d 00h');
+		const enItems = tickerItems({
+			services: [
+				{ name: 'a', state: 'up', meta: '' },
+				{ name: 'b', state: 'up', meta: '' }
+			],
+			containers: { running: 5, total: 6, failing: [] },
+			torrents: { total: 10, downloading: 2, stuck: [] },
+			streams: [{ id: '1', title: 'x', user: 'u' }]
+		});
+		assert.ok(enItems.includes('services · 2 of 2 online'));
+		assert.ok(enItems.includes('containers · 5 of 6 running'));
+		assert.ok(enItems.includes('qbittorrent · 10 torrents · 2 downloading'));
+		assert.ok(enItems.includes('now playing · 1 stream'));
+
+		setLocale('fr-FR');
+		assert.equal(formatBytes(13.6 * 1024 ** 3), '13.6 Go');
+		assert.equal(formatRate(58 * 1024), '58 Ko/s');
+		assert.equal(formatUptime(8 * 86400), '8j 00h');
+	} finally {
+		setLocale('fr-FR');
+	}
 });

@@ -1,4 +1,5 @@
 import { formatBytes, formatRate, formatShare, formatUptime, ratio } from '#lib/format.js';
+import { t } from '#lib/i18n/t.js';
 import {
 	coreLoads,
 	keptHistory,
@@ -234,7 +235,7 @@ export function mapNodeExporter(text, rates, history = {}) {
 				? []
 				: [
 						{
-							label: 'attente i/o',
+							label: t('attente i/o'),
 							value: `${rates.io.toFixed(1)} %`,
 							pct: rates.io,
 							color: 'var(--color-pink)',
@@ -246,7 +247,7 @@ export function mapNodeExporter(text, rates, history = {}) {
 		net: `↓ ${formatRate(rates.rx)} · ↑ ${formatRate(rates.tx)}`,
 		pressure: [
 			`load ${load ?? '—'}`,
-			disks === null ? null : `disques ${formatRate(disks)}`,
+			disks === null ? null : t('disques {rate}', { rate: formatRate(disks) }),
 			rates.watts === null ? null : `${Math.round(rates.watts)} W`
 		]
 			.filter(Boolean)

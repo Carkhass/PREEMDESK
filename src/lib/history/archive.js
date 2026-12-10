@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { TRAFFIC_POINTS, reduceSeries } from '#lib/providers/proxmox.js';
 import { clock } from '#lib/widgets/traffic/time.js';
 
@@ -252,7 +253,11 @@ export function recordedTraffic(archive, range, machine, now) {
 		times,
 		note: [
 			archive.meta.note,
-			since === null ? 'aucun relevé encore' : young ? `relevé depuis ${clock(since, range)}` : null
+			since === null
+				? t('aucun relevé encore')
+				: young
+					? t('relevé depuis {at}', { at: clock(since, range) })
+					: null
 		]
 			.filter(Boolean)
 			.join(' · ')

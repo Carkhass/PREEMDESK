@@ -1,4 +1,5 @@
 import { formatBytes, formatRate, formatShare, formatUptime, ratio } from '#lib/format.js';
+import { t } from '#lib/i18n/t.js';
 import { basicAuth } from '#lib/sources/common.js';
 import { splitLogin } from './json.js';
 import { keptHistory } from './sensors.js';
@@ -200,7 +201,7 @@ export function mapGlancesNode(data, history = {}) {
 				? []
 				: [
 						{
-							label: 'attente i/o',
+							label: t('attente i/o'),
 							value: `${io.toFixed(1)} %`,
 							pct: io,
 							color: 'var(--color-pink)',
@@ -212,7 +213,7 @@ export function mapGlancesNode(data, history = {}) {
 		net: `↓ ${formatRate(link?.down)} · ↑ ${formatRate(link?.up)}`,
 		pressure: [
 			`load ${num(load.min1)?.toFixed(2) ?? '—'}`,
-			disks === null ? null : `disques ${formatRate(disks)}`
+			disks === null ? null : t('disques {rate}', { rate: formatRate(disks) })
 		]
 			.filter(Boolean)
 			.join(' · '),

@@ -5,6 +5,12 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+## 0.9.3 — 10 décembre 2026
+
+- Traduction anglaise complétée (issue #1) : unités d'octets (`B/KB/MB/GB/TB`), débits (`KB/s`, `MB/s`, `GB/s`) et
+  durées (`8d 00h`) adaptées à la langue active, libellés hôtes (Node Exporter, Glances, Proxmox, Beszel, Synology,
+  TrueNAS), notes d'historique de trafic (`measured since …`) et résumés `NET//FEED`.
+
 ## 0.9.2 — 9 décembre 2026
 
 - Animation d'extinction CRT-off restaurée lors de la fermeture complète du navigateur intégré (clic sur FERMER ou sur le

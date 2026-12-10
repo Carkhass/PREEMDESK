@@ -1,4 +1,5 @@
 import { formatBytes, formatRate, formatShare, formatUptime, ratio } from '#lib/format.js';
+import { t } from '#lib/i18n/t.js';
 import { keptHistory } from './sensors.js';
 
 /**
@@ -116,7 +117,7 @@ export function mapTrueNASNode(data, history) {
 			history: history?.disks?.[disk.name]
 		})),
 		net: `↓ ${formatRate(number(link.received_bytes_rate))} · ↑ ${formatRate(number(link.sent_bytes_rate))}`,
-		pressure: `${pools.length} pool${pools.length > 1 ? 's' : ''} · ${bad ? `${bad} en défaut` : 'sains'}`
+		pressure: `${pools.length} pool${pools.length > 1 ? 's' : ''} · ${bad ? t('{n} en défaut', { n: bad }) : t('sains')}`
 	};
 }
 

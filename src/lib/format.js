@@ -1,3 +1,5 @@
+import { language } from '#lib/i18n/t.js';
+
 /** Affiché à la place d'une valeur absente : jamais de `NaN` à l'écran. */
 export const NO_VALUE = '—';
 
@@ -208,7 +210,14 @@ export function fitRange(values, minSpan = 10) {
  */
 export function formatBytes(bytes, { short = false } = {}) {
 	if (!isNumber(bytes) || bytes < 0) return NO_VALUE;
-	const units = short ? ['o', 'K', 'M', 'G', 'T', 'P'] : ['o', 'Ko', 'Mo', 'Go', 'To', 'Po'];
+	const en = language() === 'en';
+	const units = short
+		? en
+			? ['B', 'K', 'M', 'G', 'T', 'P']
+			: ['o', 'K', 'M', 'G', 'T', 'P']
+		: en
+			? ['B', 'KB', 'MB', 'GB', 'TB', 'PB']
+			: ['o', 'Ko', 'Mo', 'Go', 'To', 'Po'];
 	let value = bytes;
 	let unit = 0;
 	while (value >= 1024 && unit < units.length - 1) {
@@ -239,7 +248,8 @@ export function formatShare(used, total) {
  */
 export function formatRate(bytesPerSecond) {
 	if (!isNumber(bytesPerSecond) || bytesPerSecond < 0) return NO_VALUE;
-	const units = ['o/s', 'Ko/s', 'Mo/s', 'Go/s'];
+	const units =
+		language() === 'en' ? ['B/s', 'KB/s', 'MB/s', 'GB/s'] : ['o/s', 'Ko/s', 'Mo/s', 'Go/s'];
 	let value = bytesPerSecond;
 	let unit = 0;
 	while (value >= 1024 && unit < units.length - 1) {
@@ -258,7 +268,8 @@ export function formatUptime(seconds) {
 	const days = Math.floor(seconds / 86400);
 	const hours = Math.floor((seconds % 86400) / 3600);
 	const minutes = Math.floor((seconds % 3600) / 60);
-	if (days) return `${days}j ${String(hours).padStart(2, '0')}h`;
+	const dayUnit = language() === 'en' ? 'd' : 'j';
+	if (days) return `${days}${dayUnit} ${String(hours).padStart(2, '0')}h`;
 	if (hours) return `${hours}h ${String(minutes).padStart(2, '0')}m`;
 	return `${minutes}m`;
 }

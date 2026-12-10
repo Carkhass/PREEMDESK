@@ -1,4 +1,5 @@
 import { formatBytes, formatRate, formatShare, formatUptime, ratio } from '#lib/format.js';
+import { t } from '#lib/i18n/t.js';
 import { splitLogin } from './json.js';
 import { keptHistory } from './sensors.js';
 
@@ -118,7 +119,7 @@ export function mapSynologyNode(data, history) {
 			};
 		}),
 		net: `↓ ${formatRate(number(link.rx))} · ↑ ${formatRate(number(link.tx))}`,
-		pressure: `${volumes.length} volume${volumes.length > 1 ? 's' : ''} · ${bad ? `${bad} en défaut` : 'sains'}`
+		pressure: `${volumes.length} volume${volumes.length > 1 ? 's' : ''} · ${bad ? t('{n} en défaut', { n: bad }) : t('sains')}`
 	};
 }
 

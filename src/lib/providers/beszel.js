@@ -5,6 +5,7 @@
  * Pas la mémoire en octets ni le détail par cœur : la carte montre des pourcentages.
  */
 import { formatRate, formatUptime } from '#lib/format.js';
+import { t } from '#lib/i18n/t.js';
 import { splitLogin } from './json.js';
 
 const HOT_CELSIUS = 80;
@@ -63,7 +64,7 @@ export function mapBeszel(records, wanted) {
 				? []
 				: [
 						{
-							label: 'disque',
+							label: t('disque'),
 							value: `${disk.toFixed(1)} %`,
 							pct: disk,
 							color: 'var(--color-violet)',

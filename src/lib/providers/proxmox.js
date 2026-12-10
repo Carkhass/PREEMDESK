@@ -1,4 +1,5 @@
 import { formatBytes, formatRate, formatShare, formatUptime, ratio } from '#lib/format.js';
+import { t } from '#lib/i18n/t.js';
 import { ipOfUrl, pickAddress } from './graph.js';
 import { lastTask, mapBackups, vzdumpLog } from './backups.js';
 import { mapProxmoxDisks } from './disks.js';
@@ -170,7 +171,7 @@ export function mapNode(status, rrd, node, temps = null, resources = []) {
 			...(temps?.cpu == null
 				? [
 						{
-							label: 'attente i/o',
+							label: t('attente i/o'),
 							value: `${wait.toFixed(1)} %`,
 							pct: wait,
 							color: 'var(--color-pink)',
@@ -178,7 +179,7 @@ export function mapNode(status, rrd, node, temps = null, resources = []) {
 							history: history(rrd, (p) => toPercent(p.iowait))
 						},
 						{
-							label: 'disque système',
+							label: t('disque système'),
 							value: `${formatBytes(status.rootfs?.used, short)} / ${formatBytes(status.rootfs?.total, short)}`,
 							pct: root,
 							color: 'var(--color-violet)',

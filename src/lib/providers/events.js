@@ -183,7 +183,7 @@ export function tickerItems(snapshot) {
 	const services = snapshot.services ?? [];
 	if (services.length) {
 		const up = services.filter((service) => service.state === 'up').length;
-		items.push(`services · ${up} en ligne sur ${services.length}`);
+		items.push(t('services · {up} en ligne sur {total}', { up, total: services.length }));
 		for (const service of services) {
 			if (service.state === 'off' || service.state === 'warn') {
 				items.push(`${service.name.toLowerCase()} · ${service.meta}`);
@@ -203,16 +203,27 @@ export function tickerItems(snapshot) {
 	}
 	if (snapshot.containers) {
 		items.push(
-			`conteneurs · ${snapshot.containers.running} actifs sur ${snapshot.containers.total}`
+			t('conteneurs · {running} actifs sur {total}', {
+				running: snapshot.containers.running,
+				total: snapshot.containers.total
+			})
 		);
 	}
 	if (snapshot.torrents) {
 		items.push(
-			`qbittorrent · ${snapshot.torrents.total} torrents · ${snapshot.torrents.downloading} en cours`
+			t('qbittorrent · {total} torrents · {downloading} en cours', {
+				total: snapshot.torrents.total,
+				downloading: snapshot.torrents.downloading
+			})
 		);
 	}
 	items.push(
-		snapshot.streams?.length ? `lecture · ${snapshot.streams.length} flux` : 'lecture · aucun flux'
+		snapshot.streams?.length
+			? t(
+					{ one: 'lecture · {n} flux', other: 'lecture · {n} flux' },
+					{ n: snapshot.streams.length }
+				)
+			: t('lecture · aucun flux')
 	);
 	return items;
 }
