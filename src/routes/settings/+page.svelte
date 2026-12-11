@@ -326,11 +326,30 @@
 			</Panel>
 		{:else if data.state === 'readonly'}
 			<Panel tag={t('LECTURE SEULE')}>
-				<p class="text">
-					{t('La modification de la configuration est désactivée :')}
-					<code>PREEMDESK_READONLY</code>
-					{t('est actif, ou aucun fichier de configuration n’existe.')}
-				</p>
+				{#if data.readonlyReason === 'permission'}
+					<p class="text">
+						{t(
+							'Impossible d’écrire la configuration dans /data (permission refusée pour l’utilisateur UID 1000).'
+						)}
+					</p>
+					<p class="text">
+						{t('Utilise un volume Docker nommé')} (<code>preemdesk_data:/data</code>)
+						{t('ou donne les droits au dossier hôte puis recharge :')}
+						<code>sudo chown -R 1000:1000 ./data</code>
+					</p>
+				{:else if data.readonlyReason === 'readonly'}
+					<p class="text">
+						{t('La modification de la configuration est désactivée :')}
+						<code>PREEMDESK_READONLY</code>
+						{t('est actif.')}
+					</p>
+				{:else}
+					<p class="text">
+						{t('La modification de la configuration est désactivée :')}
+						<code>PREEMDESK_READONLY</code>
+						{t('est actif, ou aucun fichier de configuration n’existe.')}
+					</p>
+				{/if}
 			</Panel>
 		{:else if data.state === 'unset'}
 			<div class="narrow">

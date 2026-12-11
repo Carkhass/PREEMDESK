@@ -2362,5 +2362,12 @@ export const UI_EN = {
 		'Prefer French? Switch language anytime in Settings › Language (FR / EN).',
 	'QUITTER LA DÉMO': 'EXIT DEMO',
 	'en veille — en attente de ta première source dans /settings':
-		'standby — waiting for your first source in /settings'
+		'standby — waiting for your first source in /settings',
+	'Dossier /data non inscriptible (UID 1000)': '/data directory is not writable (UID 1000)',
+	'Impossible d’écrire la configuration dans /data (permission refusée pour l’utilisateur UID 1000).':
+		'Cannot write configuration to /data (permission denied for UID 1000).',
+	'Utilise un volume Docker nommé': 'Use a named Docker volume',
+	'ou donne les droits au dossier hôte puis recharge :':
+		'or fix ownership on the host folder and reload:',
+	'est actif.': 'is enabled.'
 };

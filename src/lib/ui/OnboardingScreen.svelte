@@ -7,10 +7,11 @@
 	 * invite proprement à ouvrir /settings pour brancher son homelab, ou à explorer la démo en 1 clic.
 	 * @type {{
 	 *   canConfigure: boolean,
+	 *   storageError?: boolean,
 	 *   ondemo: () => void
 	 * }}
 	 */
-	let { canConfigure, ondemo } = $props();
+	let { canConfigure, storageError = false, ondemo } = $props();
 </script>
 
 <section class="welcome" aria-label={t('Initialisation de Preemdesk')}>
@@ -60,6 +61,15 @@
 				</p>
 			</div>
 		</div>
+
+		{#if storageError}
+			<div class="storage-warn font-mono" role="alert">
+				<strong>{t('Dossier /data non inscriptible (UID 1000)')}</strong> —
+				{t('Utilise un volume Docker nommé')} <code>preemdesk_data:/data</code>
+				{t('ou donne les droits au dossier hôte puis recharge :')}
+				<code>sudo chown -R 1000:1000 ./data</code>
+			</div>
+		{/if}
 
 		<div class="actions">
 			{#if canConfigure}
@@ -194,6 +204,24 @@
 		color: var(--sec);
 		background: color-mix(in srgb, var(--sec) 10%, transparent);
 		padding: 0.05rem 0.3rem;
+	}
+	.storage-warn {
+		margin-bottom: 1.35rem;
+		padding: 0.85rem 1rem;
+		border: 1px solid color-mix(in srgb, var(--color-warn) 60%, transparent);
+		background: color-mix(in srgb, var(--color-warn) 10%, transparent);
+		color: var(--color-bright);
+		font-size: 0.74rem;
+		line-height: 1.55;
+		text-align: center;
+	}
+	.storage-warn strong {
+		color: var(--color-warn);
+	}
+	.storage-warn code {
+		color: var(--acc);
+		background: rgb(0 0 0 / 0.35);
+		padding: 0.05rem 0.35rem;
 	}
 	.actions {
 		display: flex;

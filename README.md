@@ -77,7 +77,7 @@ mkdir -p data && sudo chown -R 1000:1000 data
 docker run -d --name preemdesk -p 3000:3000 -v "$PWD/data:/data" -e ORIGIN=http://localhost:3000 ghcr.io/carkhass/preemdesk:0.9
 ```
 
-Or with **Docker Compose** (Portainer, Dockge, Compose stack):
+Or with **Docker Compose** (Portainer, Dockge, Compose stack — works out of the box, no `chown` needed):
 
 ```yaml
 services:
@@ -92,7 +92,12 @@ services:
       # TZ: Europe/Paris
       # PREEMDESK_AUTH_PASSWORD: '' # optional page-level password if exposed outside LAN
     volumes:
-      - ./data:/data # must be writable by UID 1000: mkdir -p data && chown -R 1000:1000 data
+      - preemdesk_data:/data
+      # Or use a host bind mount (requires UID 1000 ownership: mkdir -p data && sudo chown -R 1000:1000 data):
+      # - ./data:/data
+
+volumes:
+  preemdesk_data:
 ```
 
 Open `http://localhost:3000` to explore the demo. Check `docker logs preemdesk` for the one-time setup code to create

@@ -2584,6 +2584,7 @@
 				{#if showOnboarding}
 					<OnboardingScreen
 						canConfigure={data.zone === 'lan'}
+						storageError={data.storageError}
 						ondemo={() => {
 							playUi('open');
 							exploringDemo = true;

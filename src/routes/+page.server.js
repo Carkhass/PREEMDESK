@@ -1,7 +1,13 @@
 import { kioskOptions } from '#lib/kiosk.js';
 import { hasSession } from '#lib/auth/guard.server.js';
 import { CONFIG } from '#lib/config/defaults.js';
-import { canEditConfig, getConfig, isReadOnly, readAdmin } from '#lib/config/load.server.js';
+import {
+	canEditConfig,
+	configWriteProblem,
+	getConfig,
+	isReadOnly,
+	readAdmin
+} from '#lib/config/load.server.js';
 import { cardLink, providerInstances } from '#lib/config/instances.js';
 import { frameOrigins, refusedOrigins } from '#lib/frame.js';
 import { untrustedOrigins } from '#lib/frame.server.js';
@@ -114,6 +120,7 @@ export async function load({ url, locals, cookies }) {
 		// Aucune source ni aucun service configuré : afficher l'accueil d'initialisation (sauf ?demo=1).
 		emptyInstance: instances.length === 0 && (config.services ?? []).length === 0,
 		demoMode: url.searchParams.get('demo') === '1',
+		storageError: zone === 'lan' && configWriteProblem() === 'permission',
 		// Premier lancement sur le LAN : pas encore de mot de passe admin, config modifiable.
 		firstLaunch: zone === 'lan' && canEditConfig() && !readAdmin(),
 		headerWeather,

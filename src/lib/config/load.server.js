@@ -357,22 +357,42 @@ function startWatching() {
 store.__preemdeskLoad = load;
 if (store.__preemdeskConfig) store.__preemdeskConfig = load(store.__preemdeskConfig);
 
+/** Dernière erreur rencontrée lors de la création initiale du fichier YAML (`EACCES`, `EROFS`…). */
+let configInitError = '';
+
 /**
- * Premier lancement : sans YAML, Preemdesk écrit la démo par défaut, que les réglages pourront
+ * Premier lancement : sans YAML, Preemdesk écrit la config de départ, que les réglages pourront
  * modifier. Un fichier existant n'est jamais touché (`wx` échoue s'il est là).
  * @returns {boolean} Le fichier vient d'être créé.
  */
 export function createConfigIfMissing() {
-	if (existsSync(CONFIG_PATH) || isReadOnly()) return false;
-	try {
-		writeFileSync(CONFIG_PATH, starterYaml(), { flag: 'wx' });
-		return true;
-	} catch (error) {
-		console.error(
-			`[preemdesk] config non créée : ${error instanceof Error ? error.message : String(error)}`
-		);
+	if (existsSync(CONFIG_PATH)) {
+		configInitError = '';
 		return false;
 	}
+	if (isReadOnly()) return false;
+	try {
+		writeFileSync(CONFIG_PATH, starterYaml(), { flag: 'wx' });
+		configInitError = '';
+		store.__preemdeskConfig = load(store.__preemdeskConfig);
+		return true;
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
+		configInitError = message;
+		console.error(`[preemdesk] config non créée : ${message}`);
+		return false;
+	}
+}
+
+/**
+ * Raison précise pour laquelle la configuration n'est pas modifiable, ou `null` si tout est prêt.
+ * @returns {'readonly' | 'permission' | 'missing' | null}
+ */
+export function configWriteProblem() {
+	if (isReadOnly()) return 'readonly';
+	if (existsSync(CONFIG_PATH)) return null;
+	if (/EACCES|EPERM|EROFS/i.test(configInitError)) return 'permission';
+	return 'missing';
 }
 
 /** L'interface peut-elle écrire ? Il faut un fichier à modifier, et `PREEMDESK_READONLY` non posé. */

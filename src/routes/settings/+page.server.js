@@ -2,6 +2,8 @@ import { hasSession } from '#lib/auth/guard.server.js';
 import { announceSetup } from '#lib/auth/setup.server.js';
 import {
 	canEditConfig,
+	configWriteProblem,
+	createConfigIfMissing,
 	getConfig,
 	readAdmin,
 	readMcpHash,
@@ -26,7 +28,16 @@ export function load({ cookies, setHeaders, locals }) {
 	};
 	// De l'extérieur, la page des clés reste fermée, mot de passe ou pas.
 	if (locals.zone === 'outside') return { ...base, state: /** @type {const} */ ('outside') };
-	if (!canEditConfig()) return { ...base, state: /** @type {const} */ ('readonly') };
+	if (!canEditConfig()) {
+		createConfigIfMissing();
+		if (!canEditConfig()) {
+			return {
+				...base,
+				state: /** @type {const} */ ('readonly'),
+				readonlyReason: configWriteProblem()
+			};
+		}
+	}
 	const admin = readAdmin();
 	// Premier lancement : le code part au journal (s'il n'y est pas déjà), la page le demande.
 	if (!admin) {
