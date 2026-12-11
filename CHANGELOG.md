@@ -5,6 +5,15 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+## 0.9.7 — 11 décembre 2026
+
+- **Correction de la boucle de connexion sur `/settings` en LAN HTTP** : le cookie de session (`preemdesk_session` /
+  `preemdesk_auth`) suit désormais le protocole réel du navigateur (`X-Forwarded-Proto` de confiance, puis `Origin` /
+  `Referer`) au lieu du seul `ORIGIN` — accéder à Preemdesk en `http://192.168.x.x:3000` alors que `ORIGIN` est en
+  `https://…` ne pose plus l'attribut `Secure` (qui faisait jeter le cookie par le navigateur).
+- Message explicite sur `/settings` si un navigateur refuse quand même le cookie de session après connexion ou premier
+  lancement, au lieu d'un rechargement silencieux sur `ACCESS`.
+
 ## 0.9.6 — 11 décembre 2026
 
 - Diagnostic clair des erreurs de droits sur `/data` (`EACCES` pour UID 1000) directement dans `/settings` et sur

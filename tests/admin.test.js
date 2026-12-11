@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hashPassword, isHash, passwordProblem, verifyHash } from '#lib/auth/password.server.js';
+import { pageCookieOptions, settingsCookieOptions } from '#lib/auth/session.server.js';
 import { setEnvValues } from '#lib/config/sources-file.js';
 import { parseEnv } from 'node:util';
 
@@ -31,4 +32,26 @@ test('mot de passe admin : 8 caractères au moins, et son empreinte tient dans .
 	assert.equal(read.PREEMDESK_PASSWORD_HASH, hash);
 	assert.equal(read.PREEMDESK_PASSWORD, '');
 	assert.equal(read.RADARR_KEY, 'abc');
+});
+
+test('cookie de session : suit le protocole réel du navigateur même si ORIGIN est en https', () => {
+	const httpsOriginUrl = new URL('https://desk.example.org/api/settings/session');
+	const lanHttp = new Request(httpsOriginUrl, {
+		headers: { origin: 'http://192.168.1.201:3000' }
+	});
+	assert.equal(settingsCookieOptions(httpsOriginUrl, lanHttp).secure, false);
+	assert.equal(pageCookieOptions(httpsOriginUrl, lanHttp).secure, false);
+
+	const directHttps = new Request(httpsOriginUrl, {
+		headers: { origin: 'https://desk.example.org' }
+	});
+	assert.equal(settingsCookieOptions(httpsOriginUrl, directHttps).secure, true);
+	assert.equal(pageCookieOptions(httpsOriginUrl, directHttps).secure, true);
+
+	const noHeaderHttps = new Request(httpsOriginUrl);
+	assert.equal(settingsCookieOptions(httpsOriginUrl, noHeaderHttps).secure, true);
+
+	const httpUrl = new URL('http://192.168.1.201:3000/api/settings/session');
+	const noHeaderHttp = new Request(httpUrl);
+	assert.equal(settingsCookieOptions(httpUrl, noHeaderHttp).secure, false);
 });

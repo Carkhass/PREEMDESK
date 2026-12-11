@@ -98,18 +98,40 @@ export function pageSessionAging(cookie, now = Date.now()) {
 }
 
 /**
+ * La requête du navigateur arrive-t-elle en HTTPS ? En accès LAN direct (`http://192.168.x.x:3000`)
+ * alors que `ORIGIN=https://…` est posé pour un reverse proxy, `adapter-node` construit `url` depuis
+ * `ORIGIN` (`https:`). L'en-tête `Origin` (ou `Referer`) reflète le protocole réel du navigateur :
+ * un cookie `Secure` envoyé sur du HTTP clair est jeté silencieusement par le navigateur.
+ * @param {URL} url
+ * @param {Request} request
+ */
+function isHttpsRequest(url, request) {
+	const forwarded = isTrustedRequest(request) ? request.headers.get('x-forwarded-proto') : null;
+	if (forwarded) return forwarded.split(',')[0].trim().toLowerCase() === 'https';
+	const clientUrl = request.headers.get('origin') ?? request.headers.get('referer');
+	if (clientUrl) {
+		try {
+			const proto = new URL(clientUrl).protocol;
+			if (proto === 'http:' || proto === 'https:') return proto === 'https:';
+		} catch {
+			// En-tête illisible : on retombe sur url.protocol.
+		}
+	}
+	return url.protocol === 'https:';
+}
+
+/**
  * Les options du cookie admin (réglages). `strict` : il ne part jamais d'un autre site. Sur le réseau
  * local en http, un cookie `secure` ne reviendrait jamais.
  * @param {URL} url
  * @param {Request} request
  */
 export function settingsCookieOptions(url, request) {
-	const forwarded = isTrustedRequest(request) ? request.headers.get('x-forwarded-proto') : null;
 	return {
 		path: '/',
 		httpOnly: true,
 		sameSite: /** @type {const} */ ('strict'),
-		secure: (forwarded ?? url.protocol.replace(':', '')) === 'https',
+		secure: isHttpsRequest(url, request),
 		maxAge: SESSION_MS / 1000
 	};
 }
@@ -121,12 +143,11 @@ export function settingsCookieOptions(url, request) {
  * @param {Request} request
  */
 export function pageCookieOptions(url, request) {
-	const forwarded = isTrustedRequest(request) ? request.headers.get('x-forwarded-proto') : null;
 	return {
 		path: '/',
 		httpOnly: true,
 		sameSite: /** @type {const} */ ('lax'),
-		secure: (forwarded ?? url.protocol.replace(':', '')) === 'https',
+		secure: isHttpsRequest(url, request),
 		maxAge: PAGE_SESSION_MS / 1000
 	};
 }

@@ -101,8 +101,14 @@
 		const result = await response?.json().catch(() => null);
 		password = '';
 		busy = false;
-		if (result?.ok) await invalidateAll();
-		else loginMessage = result?.message ?? t('Connexion impossible.');
+		if (result?.ok) {
+			await invalidateAll();
+			if (data.state === 'login') {
+				loginMessage = t(
+					'Le navigateur n’a pas conservé le cookie de session : vérifie ORIGIN (http vs https) et que les cookies sont autorisés.'
+				);
+			}
+		} else loginMessage = result?.message ?? t('Connexion impossible.');
 	}
 
 	// Premier lancement : le code du journal, puis le mot de passe admin, deux fois.
@@ -129,6 +135,11 @@
 		if (result?.ok) {
 			setupPassword = setupConfirm = '';
 			await invalidateAll();
+			if (data.state === 'login') {
+				loginMessage = t(
+					'Le navigateur n’a pas conservé le cookie de session : vérifie ORIGIN (http vs https) et que les cookies sont autorisés.'
+				);
+			}
 		} else setupMessage = result?.message ?? t('Création impossible.');
 	}
 

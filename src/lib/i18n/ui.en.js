@@ -454,6 +454,8 @@ export const UI_EN = {
 
 	// Connexion
 	'Connexion impossible.': 'Could not sign in.',
+	'Le navigateur n’a pas conservé le cookie de session : vérifie ORIGIN (http vs https) et que les cookies sont autorisés.':
+		'Your browser did not store the session cookie: check ORIGIN (http vs https) and make sure cookies are enabled.',
 	Accès: 'Access',
 	ACCÈS: 'ACCESS',
 	'Mot de passe': 'Password',
