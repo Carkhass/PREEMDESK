@@ -21,6 +21,7 @@
 	import { preview } from '#lib/theme/preview.svelte.js';
 	import Background from '#lib/theme/Background.svelte';
 	import AlertTab from '#lib/ui/AlertTab.svelte';
+	import OnboardingScreen from '#lib/ui/OnboardingScreen.svelte';
 	import ServiceFrame from '#lib/ui/ServiceFrame.svelte';
 	import AssistantPanel from '#lib/ui/AssistantPanel.svelte';
 	import { askAssistant, assistantPanel } from '#lib/assistant/panel.svelte.js';
@@ -90,6 +91,9 @@
 	const SWIPE_PX = 80;
 
 	let { data } = $props();
+	/** Premier démarrage sans aucune source ni service : accueil calme avant d'ouvrir la démo ou /settings. */
+	let exploringDemo = $state((() => data.demoMode)());
+	const showOnboarding = $derived(data.emptyInstance && !exploringDemo && !data.kiosk);
 	$effect.pre(() => {
 		assistantPanel.available = !!data.assistant;
 	});
@@ -372,6 +376,7 @@
 
 	// Les incidents critiques réels, plus le serveur coupé et le test éventuel.
 	const incidents = $derived.by(() => {
+		if (showOnboarding) return [];
 		const base = alertsWidget?.receivedAt ?? loadedAt;
 		const list = alertList
 			.filter((/** @type {any} */ alert) => alert.severity === 'critical' && !alert.muted)
@@ -2462,7 +2467,7 @@
 					host={data.widgets.node?.data?.name?.toLowerCase() ?? '—'}
 					outside={data.zone === 'outside'}
 					{version}
-					{demoLabel}
+					demoLabel={showOnboarding ? '' : demoLabel}
 					artifacts={appearance.glitches ? appearance.artifacts : 0}
 					logoGlitch={appearance.glitches ? appearance.logoGlitch : 0}
 					titleSeconds={appearance.titleSeconds}
@@ -2475,11 +2480,13 @@
 					bind:query
 					{searchCount}
 					onsearch={openFirstMatch}
-					onedit={data.edit.enabled
-						? stacked
-							? () => (orderDesk = current)
-							: startEditing
-						: undefined}
+					onedit={showOnboarding
+						? undefined
+						: data.edit.enabled
+							? stacked
+								? () => (orderDesk = current)
+								: startEditing
+							: undefined}
 					editOff={!editing && !!deskViews[current]?.labels}
 					editAnywhere={plateauWanted || stacked}
 					low={headerLow}
@@ -2501,19 +2508,21 @@
 						: undefined}
 				>
 					{#snippet nav()}
-						<DeskNav
-							{desks}
-							{current}
-							onselect={goToDesk}
-							onadd={data.edit.enabled ? addDesk : undefined}
-							onmanage={data.edit.enabled && !editing ? manageDesks : undefined}
-							onmobile={(index) => (orderDesk = index)}
-						/>
+						{#if !showOnboarding}
+							<DeskNav
+								{desks}
+								{current}
+								onselect={goToDesk}
+								onadd={data.edit.enabled ? addDesk : undefined}
+								onmanage={data.edit.enabled && !editing ? manageDesks : undefined}
+								onmobile={(index) => (orderDesk = index)}
+							/>
+						{/if}
 					{/snippet}
 				</Header>
 			{/if}
 
-			{#if !data.kiosk && data.firstLaunch && !welcomeDismissed}
+			{#if !data.kiosk && !showOnboarding && ((data.firstLaunch && !welcomeDismissed) || (data.emptyInstance && exploringDemo))}
 				<div class="welcome-banner cw-chamfer-sm" role="region" aria-label={t('DÉMARRAGE')}>
 					<span class="welcome-tag font-mono">{t('DÉMARRAGE')}</span>
 					<span class="welcome-text"
@@ -2522,12 +2531,23 @@
 						)}</span
 					>
 					<a class="welcome-cta font-mono" href="/settings">{t('CONFIGURER →')}</a>
-					<button
-						type="button"
-						class="welcome-close font-mono"
-						onclick={dismissWelcome}
-						aria-label={t('Masquer')}>✕</button
-					>
+					{#if data.emptyInstance && exploringDemo}
+						<button
+							type="button"
+							class="welcome-exit font-mono"
+							onclick={() => {
+								playUi('close');
+								exploringDemo = false;
+							}}>{t('QUITTER LA DÉMO')}</button
+						>
+					{:else}
+						<button
+							type="button"
+							class="welcome-close font-mono"
+							onclick={dismissWelcome}
+							aria-label={t('Masquer')}>✕</button
+						>
+					{/if}
 				</div>
 			{/if}
 
@@ -2557,84 +2577,96 @@
 				tabindex="-1"
 				class="viewport"
 				class:clipped={sliding}
-				class:unmeasured={!plateauGrid}
+				class:unmeasured={!plateauGrid && !showOnboarding}
 				ontouchstart={onSwipeStart}
 				ontouchend={onSwipeEnd}
 			>
-				<div class="track" class:sliding bind:this={track}>
-					{#each deskViews as view, i (view.id)}
-						<div
-							bind:this={deskElements[i]}
-							class="desk"
-							style="order:{order.indexOf(i)}"
-							class:editing
-							class:off={sliding ? i !== sliding.from && i !== sliding.to : i !== current}
-							inert={i !== current}
-						>
-							{#if visited.includes(i) && plateauWanted && !view.onBoard}
-								<!-- Écran étroit sans disposition à sa taille : la pile habituelle, et un plateau
+				{#if showOnboarding}
+					<OnboardingScreen
+						canConfigure={data.zone === 'lan'}
+						ondemo={() => {
+							playUi('open');
+							exploringDemo = true;
+						}}
+					/>
+				{:else}
+					<div class="track" class:sliding bind:this={track}>
+						{#each deskViews as view, i (view.id)}
+							<div
+								bind:this={deskElements[i]}
+								class="desk"
+								style="order:{order.indexOf(i)}"
+								class:editing
+								class:off={sliding ? i !== sliding.from && i !== sliding.to : i !== current}
+								inert={i !== current}
+							>
+								{#if visited.includes(i) && plateauWanted && !view.onBoard}
+									<!-- Écran étroit sans disposition à sa taille : la pile habituelle, et un plateau
 								     invisible qui garde la mesure de l'écran. -->
-								<div
-									class="plateau probe"
-									use:measurePlateau={i === current}
-									aria-hidden="true"
-								></div>
-							{/if}
-							{#if visited.includes(i) && view.onBoard}
-								<!-- Le plateau : chaque carte occupe son rectangle de cases. -->
-								<div
-									class="plateau"
-									use:measurePlateau={i === current}
-									style={shownGrid
-										? `--cols:${shownGrid.cols};--rows:${shownGrid.rows}`
-										: undefined}
-									data-plateau={shownGrid ? `${shownGrid.cols}x${shownGrid.rows}` : undefined}
-								>
-									{#each view.plateau?.cards ?? [] as card (card.key)}
-										<div
-											class="plateau-cell"
-											style="--x:{card.x + 1};--y:{card.y + 1};--w:{card.w};--hh:{card.h}"
-										>
-											{@render slotCard({ ...card, height: card.h }, false, i === current, true)}
-										</div>
+									<div
+										class="plateau probe"
+										use:measurePlateau={i === current}
+										aria-hidden="true"
+									></div>
+								{/if}
+								{#if visited.includes(i) && view.onBoard}
+									<!-- Le plateau : chaque carte occupe son rectangle de cases. -->
+									<div
+										class="plateau"
+										use:measurePlateau={i === current}
+										style={shownGrid
+											? `--cols:${shownGrid.cols};--rows:${shownGrid.rows}`
+											: undefined}
+										data-plateau={shownGrid ? `${shownGrid.cols}x${shownGrid.rows}` : undefined}
+									>
+										{#each view.plateau?.cards ?? [] as card (card.key)}
+											<div
+												class="plateau-cell"
+												style="--x:{card.x + 1};--y:{card.y + 1};--w:{card.w};--hh:{card.h}"
+											>
+												{@render slotCard({ ...card, height: card.h }, false, i === current, true)}
+											</div>
+										{/each}
+										{#if editing && i === current && shownGrid}
+											<PlateauRulers cols={shownGrid.cols} rows={shownGrid.rows} />
+										{/if}
+									</div>
+								{:else if visited.includes(i) && view.labels}
+									<!-- Vue en étiquettes : le dock à gauche, la scène à droite, à la place du plateau. -->
+									<div class="labels-host">
+										<LabelsView
+											slots={view.stack}
+											group={view.labels.group}
+											pinned={view.labels.pinned}
+											hide={view.labels.hide}
+											bind:vital={() => bioOf(view), (on) => (chosenBio[view.id] = on)}
+											propsOf={widgetProps}
+											card={labelCard}
+											animated={appearance.animations && !appearance.lightMode}
+											active={i === current}
+											onsave={data.edit.enabled
+												? (labels) => saveLabels(view.id, labels)
+												: undefined}
+											onadd={data.edit.enabled ? (type) => addLabelCard(view.id, type) : undefined}
+											onmute={data.edit.enabled && !editing ? muteAlert : undefined}
+											onoff={data.edit.enabled && !editing ? markSwitchedOff : undefined}
+											test={alertTest}
+											critical={incidents}
+											onsee={seeIncidents}
+											{now}
+											instances={data.edit.sources ?? []}
+										/>
+									</div>
+								{:else if visited.includes(i)}
+									<!-- Écran étroit sans disposition à sa taille : les cartes en pile, dans l'ordre mobile. -->
+									{#each view.stack as slot (slot.key)}
+										{@render slotCard(slot, false, i === current)}
 									{/each}
-									{#if editing && i === current && shownGrid}
-										<PlateauRulers cols={shownGrid.cols} rows={shownGrid.rows} />
-									{/if}
-								</div>
-							{:else if visited.includes(i) && view.labels}
-								<!-- Vue en étiquettes : le dock à gauche, la scène à droite, à la place du plateau. -->
-								<div class="labels-host">
-									<LabelsView
-										slots={view.stack}
-										group={view.labels.group}
-										pinned={view.labels.pinned}
-										hide={view.labels.hide}
-										bind:vital={() => bioOf(view), (on) => (chosenBio[view.id] = on)}
-										propsOf={widgetProps}
-										card={labelCard}
-										animated={appearance.animations && !appearance.lightMode}
-										active={i === current}
-										onsave={data.edit.enabled ? (labels) => saveLabels(view.id, labels) : undefined}
-										onadd={data.edit.enabled ? (type) => addLabelCard(view.id, type) : undefined}
-										onmute={data.edit.enabled && !editing ? muteAlert : undefined}
-										onoff={data.edit.enabled && !editing ? markSwitchedOff : undefined}
-										test={alertTest}
-										critical={incidents}
-										onsee={seeIncidents}
-										{now}
-										instances={data.edit.sources ?? []}
-									/>
-								</div>
-							{:else if visited.includes(i)}
-								<!-- Écran étroit sans disposition à sa taille : les cartes en pile, dans l'ordre mobile. -->
-								{#each view.stack as slot (slot.key)}
-									{@render slotCard(slot, false, i === current)}
-								{/each}
-							{/if}
-						</div>
-					{/each}
-				</div>
+								{/if}
+							</div>
+						{/each}
+					</div>
+				{/if}
 			</main>
 		</div>
 
@@ -2679,7 +2711,23 @@
 		{/snippet}
 
 		{#if appearance.ticker && !data.kiosk}
-			<Ticker {...widgetProps('ticker')} dock={frameTabs.length ? browserDock : undefined} />
+			{#if showOnboarding}
+				<Ticker
+					status="ok"
+					data={{
+						items: [
+							{
+								source: 'PREEMDESK',
+								title: t('en veille — en attente de ta première source dans /settings'),
+								href: null
+							}
+						],
+						phrases: []
+					}}
+				/>
+			{:else}
+				<Ticker {...widgetProps('ticker')} dock={frameTabs.length ? browserDock : undefined} />
+			{/if}
 		{:else if !data.kiosk && frameTabs.length}
 			<div class="frame-dock-float">{@render browserDock()}</div>
 		{/if}
@@ -2973,6 +3021,22 @@
 	.welcome-cta:hover,
 	.welcome-cta:focus-visible {
 		background: var(--acc);
+		color: #000;
+	}
+	.welcome-exit {
+		padding: 0.25rem 0.7rem;
+		border: 1px solid color-mix(in srgb, var(--sec) 55%, transparent);
+		background: color-mix(in srgb, var(--sec) 10%, transparent);
+		color: var(--sec);
+		font-size: var(--text-micro);
+		font-weight: 700;
+		letter-spacing: 0.12em;
+		white-space: nowrap;
+		cursor: pointer;
+	}
+	.welcome-exit:hover,
+	.welcome-exit:focus-visible {
+		background: var(--sec);
 		color: #000;
 	}
 	.welcome-close {

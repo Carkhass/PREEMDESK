@@ -6,8 +6,16 @@ import { stringify } from 'yaml';
  */
 export const CONFIG = {
 	title: 'MY//HOMELAB',
-	locale: 'fr-FR',
-	appearance: {},
+	locale: 'en-GB',
+	appearance: {
+		theme: 'jaune',
+		background: 'custom',
+		wallpaper: 'city-bokeh',
+		cards: 'holo',
+		cardOpacity: 95,
+		cardEdgeColor: 'second',
+		frameLinks: true
+	},
 	providers: {},
 	services: [],
 	// Quelques favoris pour montrer la carte LIENS : les services, la carte Services les montre déjà.
@@ -17,11 +25,11 @@ export const CONFIG = {
 			items: [
 				{ name: 'Selfh.st', href: 'https://selfh.st' },
 				{ name: 'Awesome Selfhosted', href: 'https://awesome-selfhosted.net', abbr: 'AS' },
-				{ name: 'Doc Proxmox', href: 'https://pve.proxmox.com/wiki', abbr: 'PX' }
+				{ name: 'Proxmox Docs', href: 'https://pve.proxmox.com/wiki', abbr: 'PX' }
 			]
 		},
 		{
-			group: 'Outils',
+			group: 'Tools',
 			items: [
 				{ name: 'GitHub', href: 'https://github.com', abbr: 'GH' },
 				{ name: 'Open-Meteo', href: 'https://open-meteo.com' }
@@ -48,10 +56,10 @@ export const CONFIG = {
 		desks: [
 			// La vue en étiquettes : rien à placer, elle montre les cartes des autres desks. L'en-tête la met
 			// en tête (onglet 0) et l'ouvre à l'arrivée.
-			{ id: 'pouls', name: 'POULS', labels: {} },
+			{ id: 'pouls', name: 'PULSE', labels: {} },
 			{
 				id: 'reseau',
-				name: 'RÉSEAU',
+				name: 'NETWORK',
 				columns: ['24rem', '1fr', '26rem'],
 				widgets: [
 					{ type: 'network', col: 1 },

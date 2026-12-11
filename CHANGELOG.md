@@ -5,6 +5,15 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+## 0.9.5 — 11 décembre 2026
+
+- Nouvel écran d'accueil calme au premier démarrage (`OnboardingScreen`), tant qu'aucune source ni aucun service n'est
+  configuré : 3 étapes claires, accès direct à `/settings`, bouton **EXPLORE INTERACTIVE DEMO** (et **EXIT DEMO** dans
+  le bandeau pour revenir à l'accueil) — zéro alerte rouge au premier boot.
+- Configuration par défaut au premier démarrage mise à jour : langue **anglais (`en-GB`)**, thème **jaune**, fond
+  `city-bokeh`, cartes **holo** (opacité 95 %, bordure secondaire), navigateur interne multi-onglets activé
+  (`frameLinks: true`), desks `PULSE` et `NETWORK`.
+
 ## 0.9.4 — 10 décembre 2026
 
 - Blindage i18n anglais complet sur toute la surface utilisateur : météo (10 conditions), réseau/DNS (Cloudflare,

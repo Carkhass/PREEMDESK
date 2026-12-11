@@ -2339,5 +2339,28 @@ export const UI_EN = {
 		'Sync completion across all folders and devices. API key: Actions › Settings › GUI.',
 	Synchronisé: 'Synced',
 	Reste: 'Remaining',
-	Fichiers: 'Files'
+	Fichiers: 'Files',
+
+	// Écran de premier démarrage (OnboardingScreen)
+	'Initialisation de Preemdesk': 'Preemdesk initialization',
+	'INITIALISATION // PREMIER LANCEMENT': 'INITIALIZATION // FIRST BOOT',
+	'EN VEILLE · AUCUNE SOURCE': 'STANDBY · NO SOURCES YET',
+	'Ton instance tourne proprement, sans télémétrie. Branche tes premiers services pour donner vie à tes desks, au biomoniteur POULS et à la topologie.':
+		'Your instance is running cleanly with zero telemetry. Connect your first services to bring your desks, PULSE biomonitor, and topology to life.',
+	PLATEAU: 'LAYOUT',
+	'Récupère le code unique dans': 'Grab the one-time setup code from',
+	'et déverrouille': 'and unlock',
+	'Brancher tes API': 'Connect your APIs',
+	'Ajoute Proxmox, Docker, *arr, Home Assistant, ou importe directement depuis':
+		'Add Proxmox, Docker, *arr, Home Assistant, or import directly from',
+	'Façonner tes desks': 'Shape your desks',
+	'Dispose et redimensionne tes cartes visuellement : ton': 'Drag & resize cards visually—your',
+	'reste la seule source de vérité.': 'stays the single source of truth.',
+	'OUVRIR LES RÉGLAGES': 'OPEN SETTINGS',
+	'EXPLORER LA DÉMO INTERACTIVE': 'EXPLORE INTERACTIVE DEMO',
+	'onboarding.lang.hint':
+		'Prefer French? Switch language anytime in Settings › Language (FR / EN).',
+	'QUITTER LA DÉMO': 'EXIT DEMO',
+	'en veille — en attente de ta première source dans /settings':
+		'standby — waiting for your first source in /settings'
 };

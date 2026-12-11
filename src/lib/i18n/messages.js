@@ -123,7 +123,9 @@ export const MESSAGES = {
 		'settings.yaml.blocked':
 			'Le fichier contient des clés écrites en clair : il ne sera pas affiché ici tant qu’elles y restent. Ressaisis chacune dans l’onglet API pour l’enregistrer dans .env.',
 		'settings.backups.intro':
-			'Avant chaque modification, la version actuelle est sauvegardée (les 20 dernières, plus une par jour sur 14 jours). Les sauvegardes nommées sont conservées jusqu’à ce que tu les supprimes. .env n’est jamais sauvegardé : les clés restent des références ${…}.'
+			'Avant chaque modification, la version actuelle est sauvegardée (les 20 dernières, plus une par jour sur 14 jours). Les sauvegardes nommées sont conservées jusqu’à ce que tu les supprimes. .env n’est jamais sauvegardé : les clés restent des références ${…}.',
+		'onboarding.lang.hint':
+			'Préférer l’anglais ? Change la langue à tout moment dans Réglages › Langue (FR / EN).'
 	},
 	en: {
 		// L'interface : son texte français est la clé (ui.en.js).

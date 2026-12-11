@@ -111,6 +111,9 @@ export async function load({ url, locals, cookies }) {
 		configRevision: revision,
 		configErrors: errors,
 		configIsExample: config === CONFIG,
+		// Aucune source ni aucun service configuré : afficher l'accueil d'initialisation (sauf ?demo=1).
+		emptyInstance: instances.length === 0 && (config.services ?? []).length === 0,
+		demoMode: url.searchParams.get('demo') === '1',
 		// Premier lancement sur le LAN : pas encore de mot de passe admin, config modifiable.
 		firstLaunch: zone === 'lan' && canEditConfig() && !readAdmin(),
 		headerWeather,
