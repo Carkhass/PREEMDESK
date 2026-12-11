@@ -1299,6 +1299,10 @@ function build(config, revision, providers, named) {
 			lastChain = chain ?? [];
 			return grouped;
 		};
+	} else if (Object.keys(providers).length > 0) {
+		// Instance réelle sans services HTTP ni Docker encore déclarés : la carte Services dans POULS
+		// reste vide (données réelles), jamais remplie par les 25 services factices de la démo.
+		found.services = async () => ({ services: [], hosts: {}, machines: {}, incidents: [] });
 	}
 
 	/** Relevé commun au journal et au bandeau. */

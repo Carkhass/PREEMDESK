@@ -520,6 +520,16 @@
 			bind:this={board}
 			style="--rows:{rows}"
 		>
+			{#if !everything.length}
+				<div class="empty-services font-mono">
+					<p class="m-0">{t('Aucun service configuré pour le moment.')}</p>
+					<p class="m-0 text-label">
+						{t('Ajoute tes services HTTP dans')}
+						<a href="/settings">/settings</a>
+						{t('ou connecte Docker / Portainer.')}
+					</p>
+				</div>
+			{/if}
 			{#each sections as section (section.id)}
 				<section
 					class="manager"
@@ -1131,5 +1141,21 @@
 		.head-side :global(.cw-square) {
 			display: none;
 		}
+	}
+	.empty-services {
+		grid-column: 1 / -1;
+		align-self: center;
+		justify-self: center;
+		text-align: center;
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+		padding: 1.5rem 1rem;
+		font-size: 0.78rem;
+		color: var(--color-ink);
+	}
+	.empty-services a {
+		color: var(--acc);
+		text-decoration: underline;
 	}
 </style>

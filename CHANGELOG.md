@@ -5,6 +5,12 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+## 0.9.9 — 11 décembre 2026
+
+- **Onglet `SERVICES` toujours affiché par défaut dans `PULSE`** : même si aucun service HTTP ni Docker n'est encore
+  configuré et même si la carte Services n'a été posée sur aucun autre desk, `PULSE` s'ouvre sur `SERVICES` avec un
+  état vide propre (données réelles, jamais de services factices ni de `PARTLY MOCK`).
+
 ## 0.9.8 — 11 décembre 2026
 
 - **Premier démarrage 100 % vierge (zéro donnée inventée)** : `preemdesk.yaml` créé au premier lancement contient

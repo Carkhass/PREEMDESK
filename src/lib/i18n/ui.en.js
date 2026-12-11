@@ -2397,5 +2397,8 @@ export const UI_EN = {
 		'Pick your first card from the library to place it on the board.',
 	'Enregistre ton desk': 'Save your desk',
 	'Déplace ou redimensionne ta carte, puis clique sur Enregistrer pour écrire preemdesk.yaml.':
-		'Move or resize your card, then click Save to write preemdesk.yaml.'
+		'Move or resize your card, then click Save to write preemdesk.yaml.',
+	'Aucun service configuré pour le moment.': 'No services configured yet.',
+	'Ajoute tes services HTTP dans': 'Add your HTTP services in',
+	'ou connecte Docker / Portainer.': 'or connect Docker / Portainer.'
 };

@@ -39,7 +39,8 @@ test('étiquettes : le desk montre les cartes des autres, une fois chacune, ongl
 			['traffic', []],
 			['storage', []],
 			['storage', ['nas']],
-			// L'accueil, sans météo : Notes d'office.
+			// L'accueil, sans météo : Services et Notes d'office.
+			['services', []],
 			['notes', []]
 		]
 	);
@@ -72,6 +73,7 @@ test('étiquettes : une carte garde sa place dans le fichier ; posée, elle l’
 			['traffic', { desk: 'deux', index: 1 }, { machines: ['nas'] }],
 			['releases', undefined, undefined],
 			['alerts', { desk: 'deux', index: 0 }, undefined],
+			['services', undefined, undefined],
 			['notes', undefined, undefined]
 		]
 	);
@@ -94,6 +96,7 @@ test('étiquettes : une carte pour chaque source qu’aucune carte ne lit', () =
 		[
 			['node', ['pve-2']],
 			['counters', ['radarr']],
+			['services', undefined],
 			['notes', undefined]
 		]
 	);
@@ -229,14 +232,15 @@ test('onglet 0 : la vue en étiquettes en tête, numérotée 0, ouverte à l’a
 	assert.deepEqual(deskNumbers([{ labels: {} }, { id: 'desk' }, { labels: {} }]), [0, 1, null]);
 });
 
-test('étiquettes : l’accueil a Liens s’il y a des favoris, Notes s’il n’a pas de météo', () => {
+test('étiquettes : l’accueil a Services d’office, Liens s’il y a des favoris, Notes s’il n’a pas de météo', () => {
 	const types = (/** @type {any[]} */ cards) => cards.map((card) => card.type);
-	assert.deepEqual(types(homeCards([], [{ group: 'Homelab' }])), ['links', 'notes']);
-	assert.deepEqual(types(homeCards([{ type: 'weather', col: 1 }], [])), []);
+	assert.deepEqual(types(homeCards([], [{ group: 'Homelab' }])), ['services', 'links', 'notes']);
+	assert.deepEqual(types(homeCards([{ type: 'weather', col: 1 }], [])), ['services']);
 	assert.deepEqual(
 		types(
 			homeCards(
 				[
+					{ type: 'services', col: 1 },
 					{ type: 'links', col: 1 },
 					{ type: 'notes', col: 1 }
 				],
@@ -247,5 +251,5 @@ test('étiquettes : l’accueil a Liens s’il y a des favoris, Notes s’il n�
 	);
 	// Une carte posée ailleurs compte : pas de doublon.
 	const vue = toDesks(LAYOUTS, [], [{ group: 'Homelab' }]).find((desk) => desk.id === 'vue');
-	assert.deepEqual(types(vue?.desktop.widgets ?? []).slice(-2), ['links', 'notes']);
+	assert.deepEqual(types(vue?.desktop.widgets ?? []).slice(-3), ['services', 'links', 'notes']);
 });

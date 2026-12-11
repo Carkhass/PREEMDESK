@@ -158,6 +158,7 @@ export function unshownCards(cards, instances) {
 export function homeCards(cards, bookmarks) {
 	const has = (/** @type {string} */ type) => cards.some((card) => card.type === type);
 	return [
+		...(!has('services') ? [{ type: 'services', col: 1 }] : []),
 		...(bookmarks.length && !has('links') ? [{ type: 'links', col: 1 }] : []),
 		...(!has('weather') && !has('notes') ? [{ type: 'notes', col: 1 }] : [])
 	];
