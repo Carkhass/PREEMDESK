@@ -5,6 +5,14 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+## 0.9.6 — 11 décembre 2026
+
+- Diagnostic clair des erreurs de droits sur `/data` (`EACCES` pour UID 1000) directement dans `/settings` et sur
+  l'écran d'accueil, avec nouvelle tentative automatique de création de `preemdesk.yaml` dès que `/data` devient
+  inscriptible (sans redémarrer le conteneur).
+- Exemples Docker Compose des README passés sur un volume Docker nommé (`preemdesk_data:/data`) pour fonctionner du
+  premier coup dans Portainer / Dockge sans `chown` manuel.
+
 ## 0.9.5 — 11 décembre 2026
 
 - Nouvel écran d'accueil calme au premier démarrage (`OnboardingScreen`), tant qu'aucune source ni aucun service n'est
