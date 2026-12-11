@@ -1390,11 +1390,16 @@ test('config : les seuils des alertes, bornés, le critique au-dessus du simple'
 	assert.ok(parseConfigText(`alerts:\n  stalledTorrentDays: 0\n${base}`, {}).errors.length);
 });
 
-test('la config écrite au premier lancement est la démo, valide', () => {
+test('la config écrite au premier lancement est vierge (PULSE + DESK vide), valide', () => {
 	const { config, errors } = parseConfigText(starterYaml(), {});
 	assert.deepEqual(errors, []);
 	assert.equal(config.title, CONFIG.title);
 	assert.deepEqual(config.providers, {});
+	assert.deepEqual(config.services, []);
+	assert.deepEqual(config.bookmarks, []);
+	assert.deepEqual(config.layouts.desktop.widgets, []);
+	assert.equal(config.layouts.desks?.length, 1);
+	assert.equal(config.layouts.desks?.[0]?.id, 'pouls');
 });
 
 test('éditeur YAML : notify accepte sa propre variable, jamais la clé d’une source ni un mot de passe', () => {

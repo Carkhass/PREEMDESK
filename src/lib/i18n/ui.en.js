@@ -2371,5 +2371,31 @@ export const UI_EN = {
 	'Utilise un volume Docker nommé': 'Use a named Docker volume',
 	'ou donne les droits au dossier hôte puis recharge :':
 		'or fix ownership on the host folder and reload:',
-	'est actif.': 'is enabled.'
+	'est actif.': 'is enabled.',
+
+	// Desk vide et parcours guidé pas-à-pas (OnboardingCoach)
+	'DESK // VIDE': 'DESK // EMPTY',
+	'Ce desk n’a encore aucune carte.': 'This desk has no cards yet.',
+	'Ouvre la bibliothèque dans la barre du haut pour poser ta première carte.':
+		'Open the library in the top bar to place your first card.',
+	'OUVRIR LA BIBLIOTHÈQUE': 'OPEN LIBRARY',
+	'Active le mode édition pour ouvrir la bibliothèque et disposer tes cartes librement.':
+		'Turn on edit mode to open the library and arrange your cards freely.',
+	'ACTIVER LE MODE ÉDITION': 'ENTER EDIT MODE',
+	'GUIDE {n}/{total}': 'GUIDE {n}/{total}',
+	PASSER: 'SKIP',
+	'Ton premier desk est prêt': 'Your first desk is ready',
+	'Clique sur cet onglet pour ouvrir ton plateau et y disposer tes cartes librement.':
+		'Click this tab to open your board and arrange your cards freely.',
+	'Passe en mode édition': 'Turn on edit mode',
+	'Clique ici pour déverrouiller le plateau et ajouter tes premières cartes.':
+		'Click here to unlock the board and add your first cards.',
+	'Ouvre la bibliothèque': 'Open the library',
+	'Choisis la carte de ta source ({name}) pour la poser sur le plateau.':
+		'Pick the card for your source ({name}) to place it on the board.',
+	'Choisis ta première carte dans la bibliothèque pour la poser sur le plateau.':
+		'Pick your first card from the library to place it on the board.',
+	'Enregistre ton desk': 'Save your desk',
+	'Déplace ou redimensionne ta carte, puis clique sur Enregistrer pour écrire preemdesk.yaml.':
+		'Move or resize your card, then click Save to write preemdesk.yaml.'
 };

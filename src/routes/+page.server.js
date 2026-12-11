@@ -30,12 +30,22 @@ export async function load({ url, locals, cookies }) {
 	// De l'extérieur, les images des caméras restent chez soi, sauf si `zones.outside` les nomme.
 	if (!allowedIn('cameras', zone)) appearance.cameras = false;
 	const instances = providerInstances(config.providers);
-	const desks = toDesks(config.layouts, instances, config.bookmarks);
+	// Aucune source ni aucun service configuré : afficher l'accueil d'initialisation (sauf ?demo=1).
+	const emptyInstance = instances.length === 0 && (config.services ?? []).length === 0;
+	const demoMode = url.searchParams.get('demo') === '1' && emptyInstance;
+	// En mode démo interactive (?demo=1), on charge la disposition complète de démonstration (`CONFIG`)
+	// sans toucher au `preemdesk.yaml` vierge sur disque.
+	const activeLayouts = demoMode ? CONFIG.layouts : config.layouts;
+	const activeBookmarks = demoMode ? CONFIG.bookmarks : config.bookmarks;
+	const desks = toDesks(activeLayouts, instances, activeBookmarks);
 
 	const types = placedTypes(desks, appearance);
+	const available = availableWidgets();
+	const hasReal = (/** @type {string} */ type) =>
+		demoMode || config === CONFIG || available.includes(type);
 	// La météo de l'en-tête : seulement d'une vraie source, ou de la démo, jamais une météo factice
 	// glissée au milieu de vraies données.
-	const weatherAvailable = availableWidgets().includes('weather') || config === CONFIG;
+	const weatherAvailable = available.includes('weather') || demoMode || config === CONFIG;
 	const headerWeather = appearance.headerWeather && weatherAvailable;
 	const offline = new Set((url.searchParams.get('offline') ?? '').split(',').filter(Boolean));
 
@@ -45,9 +55,9 @@ export async function load({ url, locals, cookies }) {
 		fetchWidgets(
 			[
 				...types,
-				'node',
-				'alerts',
-				...(appearance.ticker ? ['ticker'] : []),
+				...(hasReal('node') ? ['node'] : []),
+				...(hasReal('alerts') ? ['alerts'] : []),
+				...(appearance.ticker && hasReal('ticker') ? ['ticker'] : []),
 				...(headerWeather ? ['weather'] : [])
 			],
 			offline,
@@ -74,8 +84,8 @@ export async function load({ url, locals, cookies }) {
 		switchedOff: config.topology?.switchedOff ?? [],
 		layouts: {
 			desks,
-			mobile: config.layouts.mobile?.widgets ?? [],
-			header: config.layouts.header ?? null
+			mobile: activeLayouts.mobile?.widgets ?? [],
+			header: activeLayouts.header ?? null
 		},
 		// Écran dédié (`?kiosk=1`) : ni en-tête ni bandeau, le plateau prend tout l'écran.
 		kiosk: url.searchParams.get('kiosk') === '1',
@@ -118,8 +128,8 @@ export async function load({ url, locals, cookies }) {
 		configErrors: errors,
 		configIsExample: config === CONFIG,
 		// Aucune source ni aucun service configuré : afficher l'accueil d'initialisation (sauf ?demo=1).
-		emptyInstance: instances.length === 0 && (config.services ?? []).length === 0,
-		demoMode: url.searchParams.get('demo') === '1',
+		emptyInstance,
+		demoMode,
 		storageError: zone === 'lan' && configWriteProblem() === 'permission',
 		// Premier lancement sur le LAN : pas encore de mot de passe admin, config modifiable.
 		firstLaunch: zone === 'lan' && canEditConfig() && !readAdmin(),

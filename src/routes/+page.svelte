@@ -21,6 +21,7 @@
 	import { preview } from '#lib/theme/preview.svelte.js';
 	import Background from '#lib/theme/Background.svelte';
 	import AlertTab from '#lib/ui/AlertTab.svelte';
+	import OnboardingCoach from '#lib/ui/OnboardingCoach.svelte';
 	import OnboardingScreen from '#lib/ui/OnboardingScreen.svelte';
 	import ServiceFrame from '#lib/ui/ServiceFrame.svelte';
 	import AssistantPanel from '#lib/ui/AssistantPanel.svelte';
@@ -91,9 +92,8 @@
 	const SWIPE_PX = 80;
 
 	let { data } = $props();
-	/** Premier démarrage sans aucune source ni service : accueil calme avant d'ouvrir la démo ou /settings. */
-	let exploringDemo = $state((() => data.demoMode)());
-	const showOnboarding = $derived(data.emptyInstance && !exploringDemo && !data.kiosk);
+	/** Premier démarrage sans aucune source ni service : accueil calme avant d'ouvrir la démo (?demo=1) ou /settings. */
+	const showOnboarding = $derived(data.emptyInstance && !data.demoMode && !data.kiosk);
 	$effect.pre(() => {
 		assistantPanel.available = !!data.assistant;
 	});
@@ -415,7 +415,7 @@
 		Object.values(data.widgets).map((widget) => /** @type {any} */ (widget).source)
 	);
 	const demoLabel = $derived(
-		sources.every((source) => source === 'mock')
+		data.demoMode || (sources.length > 0 && sources.every((source) => source === 'mock'))
 			? t('DONNÉES FACTICES')
 			: sources.includes('mock')
 				? t('EN PARTIE FACTICE')
@@ -646,6 +646,19 @@
 			sessionStorage.setItem('preemdesk:welcome-dismissed', '1');
 		} catch {
 			// Navigation privée ou stockage coupé : masqué pour cette vue.
+		}
+	}
+	let coachDismissed = $state(
+		typeof window !== 'undefined' &&
+			typeof localStorage?.getItem === 'function' &&
+			localStorage.getItem('preemdesk:coach-done') === '1'
+	);
+	function dismissCoach() {
+		coachDismissed = true;
+		try {
+			localStorage.setItem('preemdesk:coach-done', '1');
+		} catch {
+			// Stockage coupé : masqué pour cette vue.
 		}
 	}
 	/** Disposition du desk affiché, le temps d'un choix d'onglets hors du mode édition. @type {any} */
@@ -1167,17 +1180,84 @@
 	);
 	const liveLayout = $derived(deskViews[current].layout);
 	/**
+	 * Guide pas-à-pas après la 1re source branchée, tant que le premier desk (1 DESK) est vide.
+	 * S'éteint automatiquement dès qu'une carte est enregistrée ou si l'utilisateur clique Passer.
+	 */
+	const coachStep = $derived.by(() => {
+		if (
+			showOnboarding ||
+			data.demoMode ||
+			data.kiosk ||
+			data.emptyInstance ||
+			!data.edit.enabled ||
+			coachDismissed
+		) {
+			return null;
+		}
+		const firstDesk = data.layouts.desks[0];
+		if (!firstDesk || (firstDesk.desktop.widgets?.length ?? 0) > 0) return null;
+
+		const view = deskViews[current];
+		const cardCount = view?.onBoard
+			? (view.plateau?.cards?.length ?? 0)
+			: (view?.stack?.length ?? 0);
+		const firstSource = data.edit.sources?.[0]?.name;
+
+		if (view?.labels && !editing) {
+			return {
+				step: 1,
+				total: 4,
+				selector: '[data-coach="first-desk"]',
+				title: t('Ton premier desk est prêt'),
+				body: t('Clique sur cet onglet pour ouvrir ton plateau et y disposer tes cartes librement.')
+			};
+		}
+		if (!editing && cardCount === 0) {
+			return {
+				step: 2,
+				total: 4,
+				selector: '[data-coach="edit-mode"]',
+				title: t('Passe en mode édition'),
+				body: t('Clique ici pour déverrouiller le plateau et ajouter tes premières cartes.')
+			};
+		}
+		if (editing && cardCount === 0) {
+			return {
+				step: 3,
+				total: 4,
+				selector: '[data-coach="edit-library"]',
+				title: t('Ouvre la bibliothèque'),
+				body: firstSource
+					? t('Choisis la carte de ta source ({name}) pour la poser sur le plateau.', {
+							name: firstSource
+						})
+					: t('Choisis ta première carte dans la bibliothèque pour la poser sur le plateau.')
+			};
+		}
+		if (editing && cardCount > 0) {
+			return {
+				step: 4,
+				total: 4,
+				selector: '[data-coach="edit-save"]',
+				title: t('Enregistre ton desk'),
+				body: t(
+					'Déplace ou redimensionne ta carte, puis clique sur Enregistrer pour écrire preemdesk.yaml.'
+				)
+			};
+		}
+		return null;
+	});
+	/**
 	 * L'onglet ALERTE est sur tous les desks. L'en-tête ne lit que le nom de l'hôte, au chargement : le
 	 * relever ici doublait une carte qui nomme sa source (`node` et `node@proxmox`).
 	 */
-	const ALWAYS_WATCHED = ['alerts'];
 	const watched = $derived(
 		[
 			...new Set([
 				...visibleTypes(liveLayout),
-				...ALWAYS_WATCHED,
+				...(data.widgets.alerts ? ['alerts'] : []),
 				// Un bandeau masqué ne coûte plus rien.
-				...(appearance.ticker ? ['ticker'] : []),
+				...(appearance.ticker && data.widgets.ticker ? ['ticker'] : []),
 				...(headerWeather ? ['weather'] : [])
 			])
 		]
@@ -2464,7 +2544,7 @@
 					title={data.title}
 					brand={data.brand}
 					weather={headerWeather ? ((fresh.weather ?? data.widgets.weather)?.data ?? null) : null}
-					host={data.widgets.node?.data?.name?.toLowerCase() ?? '—'}
+					host={data.widgets.node?.data?.name?.toLowerCase() ?? ''}
 					outside={data.zone === 'outside'}
 					{version}
 					demoLabel={showOnboarding ? '' : demoLabel}
@@ -2522,7 +2602,7 @@
 				</Header>
 			{/if}
 
-			{#if !data.kiosk && !showOnboarding && ((data.firstLaunch && !welcomeDismissed) || (data.emptyInstance && exploringDemo))}
+			{#if !data.kiosk && !showOnboarding && ((data.firstLaunch && !welcomeDismissed) || (data.emptyInstance && data.demoMode))}
 				<div class="welcome-banner cw-chamfer-sm" role="region" aria-label={t('DÉMARRAGE')}>
 					<span class="welcome-tag font-mono">{t('DÉMARRAGE')}</span>
 					<span class="welcome-text"
@@ -2531,13 +2611,13 @@
 						)}</span
 					>
 					<a class="welcome-cta font-mono" href="/settings">{t('CONFIGURER →')}</a>
-					{#if data.emptyInstance && exploringDemo}
+					{#if data.emptyInstance && data.demoMode}
 						<button
 							type="button"
 							class="welcome-exit font-mono"
 							onclick={() => {
 								playUi('close');
-								exploringDemo = false;
+								goto('/');
 							}}>{t('QUITTER LA DÉMO')}</button
 						>
 					{:else}
@@ -2587,7 +2667,7 @@
 						storageError={data.storageError}
 						ondemo={() => {
 							playUi('open');
-							exploringDemo = true;
+							goto('/?demo=1');
 						}}
 					/>
 				{:else}
@@ -2628,6 +2708,41 @@
 												{@render slotCard({ ...card, height: card.h }, false, i === current, true)}
 											</div>
 										{/each}
+										{#if !view.plateau?.cards?.length}
+											<div class="empty-desk">
+												<span class="empty-tag font-mono">{t('DESK // VIDE')}</span>
+												<p class="empty-title">{t('Ce desk n’a encore aucune carte.')}</p>
+												{#if editing}
+													<p class="empty-desc">
+														{t(
+															'Ouvre la bibliothèque dans la barre du haut pour poser ta première carte.'
+														)}
+													</p>
+													<button
+														type="button"
+														class="empty-cta font-mono"
+														onclick={() => document.getElementById('edit-library')?.showPopover()}
+													>
+														{t('OUVRIR LA BIBLIOTHÈQUE')} →
+													</button>
+												{:else}
+													<p class="empty-desc">
+														{t(
+															'Active le mode édition pour ouvrir la bibliothèque et disposer tes cartes librement.'
+														)}
+													</p>
+													{#if data.edit.enabled}
+														<button
+															type="button"
+															class="empty-cta font-mono"
+															onclick={startEditing}
+														>
+															{t('ACTIVER LE MODE ÉDITION')} →
+														</button>
+													{/if}
+												{/if}
+											</div>
+										{/if}
 										{#if editing && i === current && shownGrid}
 											<PlateauRulers cols={shownGrid.cols} rows={shownGrid.rows} />
 										{/if}
@@ -2660,9 +2775,26 @@
 									</div>
 								{:else if visited.includes(i)}
 									<!-- Écran étroit sans disposition à sa taille : les cartes en pile, dans l'ordre mobile. -->
-									{#each view.stack as slot (slot.key)}
-										{@render slotCard(slot, false, i === current)}
-									{/each}
+									{#if view.stack.length}
+										{#each view.stack as slot (slot.key)}
+											{@render slotCard(slot, false, i === current)}
+										{/each}
+									{:else}
+										<div class="empty-desk in-stack">
+											<span class="empty-tag font-mono">{t('DESK // VIDE')}</span>
+											<p class="empty-title">{t('Ce desk n’a encore aucune carte.')}</p>
+											<p class="empty-desc">
+												{t(
+													'Active le mode édition pour ouvrir la bibliothèque et disposer tes cartes librement.'
+												)}
+											</p>
+											{#if data.edit.enabled && !editing}
+												<button type="button" class="empty-cta font-mono" onclick={startEditing}>
+													{t('ACTIVER LE MODE ÉDITION')} →
+												</button>
+											{/if}
+										</div>
+									{/if}
 								{/if}
 							</div>
 						{/each}
@@ -2726,8 +2858,14 @@
 						phrases: []
 					}}
 				/>
-			{:else}
+			{:else if data.widgets.ticker}
 				<Ticker {...widgetProps('ticker')} dock={frameTabs.length ? browserDock : undefined} />
+			{:else}
+				<Ticker
+					status="ok"
+					data={{ items: [], phrases: [] }}
+					dock={frameTabs.length ? browserDock : undefined}
+				/>
 			{/if}
 		{:else if !data.kiosk && frameTabs.length}
 			<div class="frame-dock-float">{@render browserDock()}</div>
@@ -2746,6 +2884,17 @@
 		tabless={!!deskViews[current]?.labels}
 		pulseless={!!deskViews[current]?.labels && bioOf(deskViews[current])}
 	/>
+
+	{#if coachStep}
+		<OnboardingCoach
+			step={coachStep.step}
+			total={coachStep.total}
+			selector={coachStep.selector}
+			title={coachStep.title}
+			body={coachStep.body}
+			ondismiss={dismissCoach}
+		/>
+	{/if}
 
 	{#if data.edit.enabled}
 		<TabChooser
@@ -3295,5 +3444,69 @@
 		right: 1.25rem;
 		bottom: 0.75rem;
 		z-index: 30;
+	}
+	.empty-desk {
+		position: absolute;
+		inset: 0;
+		margin: auto;
+		width: min(28rem, calc(100% - 2rem));
+		height: fit-content;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		text-align: center;
+		gap: 0.65rem;
+		padding: 1.75rem 2rem;
+		background: color-mix(in srgb, #090c14 calc(var(--card-opacity, 0.95) * 92%), transparent);
+		border: 1px dashed color-mix(in srgb, var(--sec) 45%, transparent);
+		clip-path: polygon(
+			0 0,
+			calc(100% - 14px) 0,
+			100% 14px,
+			100% 100%,
+			14px 100%,
+			0 calc(100% - 14px)
+		);
+		z-index: 4;
+	}
+	.empty-desk.in-stack {
+		position: relative;
+		margin: 3rem auto;
+	}
+	.empty-tag {
+		padding: 0.25rem 0.75rem;
+		background: linear-gradient(90deg, var(--acc), var(--sec));
+		color: #06070c;
+		font-weight: 700;
+		font-size: 0.68rem;
+		letter-spacing: 0.16em;
+		clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+	}
+	.empty-title {
+		margin: 0.2rem 0 0;
+		font-size: 1.15rem;
+		font-weight: 700;
+		color: var(--color-bright);
+	}
+	.empty-desc {
+		margin: 0;
+		font-size: 0.88rem;
+		line-height: 1.45;
+		color: var(--color-ink);
+	}
+	.empty-cta {
+		margin-top: 0.35rem;
+		padding: 0.6rem 1.25rem;
+		background: var(--acc);
+		color: #06070c;
+		border: none;
+		font-weight: 700;
+		font-size: 0.74rem;
+		letter-spacing: 0.14em;
+		cursor: pointer;
+		clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+	}
+	.empty-cta:hover {
+		filter: brightness(1.08);
 	}
 </style>

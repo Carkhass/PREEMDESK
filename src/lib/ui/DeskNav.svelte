@@ -92,6 +92,7 @@
 			type="button"
 			class="desk-btn cw-chain-item"
 			class:zero={!!desk.labels}
+			data-coach={i === 0 && !desk.labels ? 'first-desk' : undefined}
 			aria-current={i === current ? 'page' : undefined}
 			aria-keyshortcuts={numbers[i] !== null ? String(numbers[i]) : undefined}
 			onclick={() => onselect(i)}

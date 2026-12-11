@@ -118,8 +118,11 @@
 
 	<div class="cw-chain">
 		{#if !borrowed}
-			<button type="button" class="cmd cw-chain-item" popovertarget="edit-library"
-				>{t('BIBLIOTHÈQUE')}</button
+			<button
+				type="button"
+				class="cmd cw-chain-item"
+				data-coach="edit-library"
+				popovertarget="edit-library">{t('BIBLIOTHÈQUE')}</button
 			>
 		{/if}
 	</div>
@@ -130,7 +133,13 @@
 		<button type="button" class="cmd cw-chain-item" disabled={saving} onclick={oncancel}
 			>{t('ANNULER')}</button
 		>
-		<button type="button" class="cmd save cw-chain-item" disabled={saving} onclick={onsave}>
+		<button
+			type="button"
+			class="cmd save cw-chain-item"
+			data-coach="edit-save"
+			disabled={saving}
+			onclick={onsave}
+		>
 			{saving ? t('ÉCRITURE…') : t('ENREGISTRER')}
 		</button>
 	</div>

@@ -1,7 +1,7 @@
 import { stringify } from 'yaml';
 
 /**
- * Configuration du premier lancement, sans `config/preemdesk.yaml` : disposition complète
+ * Configuration de la démo interactive (`?demo=1` ou repli sans fichier YAML) : disposition complète
  * sur données factices. Rien ici n'est propre à un homelab réel.
  */
 export const CONFIG = {
@@ -97,11 +97,35 @@ export const CONFIG = {
 };
 
 /**
- * Le YAML écrit au premier lancement : cette même démo, pour que les réglages et le mode édition aient
- * un fichier à modifier. Pas l'exemple commenté, dont les sources factices s'afficheraient en rouge.
+ * Configuration vierge écrite dans `preemdesk.yaml` au premier lancement :
+ * uniquement PULSE (0) + un DESK (1) vide, sans aucune carte factice ni favori inventé.
+ * La démo complète (`CONFIG`) reste accessible via `?demo=1` tant qu'aucune source n'est branchée.
+ */
+export const STARTER_CONFIG = {
+	title: CONFIG.title,
+	locale: CONFIG.locale,
+	appearance: { ...CONFIG.appearance },
+	providers: {},
+	services: [],
+	bookmarks: [],
+	layouts: {
+		desktop: {
+			columns: ['24rem', '1fr', '26rem'],
+			widgets: []
+		},
+		desks: [{ id: 'pouls', name: 'PULSE', labels: {} }],
+		mobile: {
+			widgets: []
+		}
+	}
+};
+
+/**
+ * Le YAML écrit au premier lancement : une base vierge prête à recevoir les vraies sources
+ * dans `/settings`, sans cartes ni données inventées.
  */
 export const starterYaml = () =>
-	`# Preemdesk : config créée au premier lancement, sur données factices.
+	`# Preemdesk : config créée au premier lancement.
 # Ajoute tes sources depuis les réglages (/settings), ou ici : chaque clé est décrite dans
 # config/preemdesk.example.yaml, dans le dépôt de Preemdesk.
-${stringify(CONFIG)}`;
+${stringify(STARTER_CONFIG)}`;

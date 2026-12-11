@@ -5,6 +5,18 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+## 0.9.8 — 11 décembre 2026
+
+- **Premier démarrage 100 % vierge (zéro donnée inventée)** : `preemdesk.yaml` créé au premier lancement contient
+  uniquement `0 PULSE` et un `1 DESK` vide (zéro carte factice, zéro favori d'exemple, pas de desk `NETWORK`). La démo
+  complète reste accessible à la demande via **EXPLORE INTERACTIVE DEMO** (`/?demo=1`) sans modifier le fichier.
+- **Disparition du badge `PARTLY MOCK` et du faux hôte `NODE-01`** dès qu'une première source est branchée : les cartes
+  internes (`node`, `alerts`, `ticker`) ne sont plus interrogées en mock quand aucune source correspondante n'est
+  configurée.
+- **État vide de `1 DESK` + parcours guidé en 4 infobulles** (`OnboardingCoach`, bilingue FR/EN, fermable et mémorisé
+  en `localStorage`) pour accompagner l'utilisateur après sa première API : ouvrir `1 DESK` → activer le mode édition →
+  ouvrir la bibliothèque → enregistrer dans `preemdesk.yaml`.
+
 ## 0.9.7 — 11 décembre 2026
 
 - **Correction de la boucle de connexion sur `/settings` en LAN HTTP** : le cookie de session (`preemdesk_session` /

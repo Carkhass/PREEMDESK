@@ -749,7 +749,8 @@
 					{logo}
 				</h1>
 				<p class="version cw-label m-0 mt-1">
-					v{version} · <span class="text-acc">{host}</span> · netrunner: {netrunner ||
+					v{version}{#if host}
+						· <span class="text-acc">{host}</span>{/if} · netrunner: {netrunner ||
 						'choom'}{#if outside}{' · '}<a
 							class="outside"
 							href="/settings"
@@ -850,6 +851,7 @@
 				<button
 					type="button"
 					class="gear edit cw-chain-item"
+					data-coach="edit-mode"
 					aria-label={t('Modifier la disposition')}
 					title={editOff
 						? t(
