@@ -5,6 +5,9 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Image Docker : `latest` est désormais la dernière version publiée**, pour amd64 et arm64, et non plus le dernier push.
+  La branche principale passe sur `edge` (amd64) : qui veut chaque changement aussitôt remplace `:latest` par `:edge`.
+
 ## 0.9.9 — 11 décembre 2026
 
 - **Onglet `SERVICES` toujours affiché par défaut dans `PULSE`** : même si aucun service HTTP ni Docker n'est encore

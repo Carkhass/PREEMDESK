@@ -215,8 +215,9 @@ The image contains nothing specific to your homelab. All persistent state lives 
 
 `/data` must be writable by container UID `1000`: `chown -R 1000:1000 data`.
 
-Three image tags are published: `latest` (`main`, `linux/amd64`), exact versions like `0.9.4`, and minor tracks like
-`0.9` (latest patch). Release tags are multi-arch (`linux/amd64` and `linux/arm64` for Raspberry Pi 4/5).
+Four image tags are published: exact versions like `0.9.4`, minor tracks like `0.9` (latest patch), `latest` (newest
+release) and `edge` (every push to `main`, may break). Releases are multi-arch (`linux/amd64` and `linux/arm64` for
+Raspberry Pi 4/5); `edge` is `linux/amd64` only. A pre-release like `0.10.0-beta.1` moves neither `0.10` nor `latest`.
 
 On startup, container logs print the running version/commit, config path, and source count. Browser errors are also
 forwarded as `[navigateur] …` (without full URLs or card data) to simplify bug reports.

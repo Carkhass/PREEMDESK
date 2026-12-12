@@ -1,6 +1,6 @@
-# À chaque changement de code sur main : format, types et tests, puis l'image, publiée sur le registre GitHub (GHCR),
-# pour amd64. Un tag `v1.2.3` publie les images `1.2.3` et `1.2`, pour amd64 et arm64 (Raspberry Pi) : l'émulation
-# arm64 ne tourne qu'à chaque version, pas à chaque push.
+# À chaque changement de code sur main : format, types et tests, puis l'image `edge`, publiée sur le registre GitHub
+# (GHCR), pour amd64. Un tag `v1.2.3` publie `1.2.3`, `1.2` et `latest`, pour amd64 et arm64 (Raspberry Pi) :
+# l'émulation arm64 ne tourne qu'à chaque version, pas à chaque push. Un tag `v1.3.0-beta.1` ne publie que `1.3.0-beta.1`.
 name: Image Docker
 
 on:
@@ -44,8 +44,9 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository }}
+          # `latest` vient tout seul avec `type=semver`, sauf pour une préversion.
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=edge
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=sha,format=short
