@@ -81,7 +81,7 @@ src/
     api/terminal/+server.js       # verrou du terminal : état, UNLOCK (mot de passe du terminal), LOCK
   hooks.server.js                 # au démarrage : relevé de fond, WebSocket ; à chaque requête : sa zone et sa garde
 server.js                         # production : le serveur d'adapter-node, plus le WebSocket du terminal
-config/preemdesk.example.yaml     # exemple commenté ; sans preemdesk.yaml, le premier lancement écrit la démo
+config/preemdesk.example.yaml     # exemple commenté ; sans preemdesk.yaml, le premier lancement écrit une base vierge (PULSE + DESK vide), démo complète sur ?demo=1
 docs/
 ```
 
@@ -159,7 +159,7 @@ cartes verre/holo + opacité, scanlines optionnelles (0 par défaut), glitch du 
 
 Services, IP, ports, URL, reverse proxy Caddy, contraintes réseau, projet de référence pour
 les conventions et les effets. Fichier **local, hors git** : le
-dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preemdesk.yaml`, jamais dans un fichier versionné.
+dépôt est public (`Carkhass/PREEMDESK`), ces valeurs vont dans `config/preemdesk.yaml`, jamais dans un fichier versionné.
 
 ## Feuille de route
 
@@ -273,14 +273,14 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   git. `notes.dir` pointe ailleurs : un coffre Obsidian monté dans le conteneur, ou tout dossier de `.md`, sans rien imposer.
   Le fichier est lu à chaque relevé, écrit d'un coup ; une version plus récente n'est jamais écrasée sans le dire. L'API n'accepte
   que les fichiers nommés par une carte : le reste du coffre lui reste fermé.
-- **Navigateur intégré** — Réglage « Ouvrir les services dans la page » (`frameLinks`) : les liens de service s'ouvrent dans une
-  fenêtre en iframe posée sous l'en-tête (`ServiceFrame`), avec un champ d'adresse ; un nouvel onglet reste possible par son bouton, Ctrl ou le clic du milieu. Un navigateur
+- **Navigateur intégré** — Réglage « Ouvrir les services dans la page » (`frameLinks`, actif par défaut au premier démarrage) : les liens de service s'ouvrent dans une
+  fenêtre multi-onglets en iframe posée sous l'en-tête (`ServiceFrame`, jusqu'à 6 onglets simultanés, barre d'onglets biseautés, champ d'adresse, réduction animée vers un dock persistant en bas à droite, fermeture CRT-off) ; un nouvel onglet reste possible par son bouton, Ctrl ou le clic du milieu. Un navigateur
   ne signale pas une iframe refusée : `canFrame` écarte le http sous https, `frame: false` exclut un service, et le serveur vérifie le certificat de
   chaque service (`frame.server.js` : une poignée de main TLS par heure, avec les autorités de Node et `NODE_EXTRA_CA_CERTS`) :
   un certificat refusé (auto-signé, expiré, mauvais nom ; une source `insecure: true` d'emblée) envoie le service dans un
   onglet, car dans la page il lui ferait perdre son cadenas ; injoignable depuis le serveur, il reste dans la page. Le reste se règle dans
   le reverse proxy (`X-Frame-Options`, `frame-ancestors`). Connexions et cookies : seulement sur le même domaine, en https.
-- **P4, à faire** — Vrai terminal (fait : xterm.js ; un pseudo-terminal côté serveur, `@homebridge/node-pty-prebuilt-multiarch`,
+- **P4 (fait)** — Vrai terminal (fait : xterm.js ; un pseudo-terminal côté serveur, `@homebridge/node-pty-prebuilt-multiarch`,
   livré compilé pour Alpine, ARM et Windows ; WebSocket, par `server.js` autour d'adapter-node, SvelteKit n'en servant pas).
   La carte TERMINAL reste le journal qui défile, LOCKED : UNLOCK redemande le mot de passe admin (l'ancien
   `PREEMDESK_TERMINAL_PASSWORD`, s'il est posé, le remplace ; sans mot de passe, en lecture seule ou de l'extérieur, LOCKED dit pourquoi le shell ne s'ouvre pas) et la carte devient SHELL // PREEMDESK, pour ce navigateur seul, refermé par LOCK,
@@ -400,14 +400,14 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
      bibliothèque, POULS, les cartes une à une, `/settings`, les descriptions du YAML (key-docs) en dernier. Gravités du YAML en
      anglais (`critical | warning | info`), les mots français toujours acceptés. `TZ` dans le `docker-compose.yml` fourni.
   8. **Dépôt et CI.** Fait : `prettier --check` et `svelte-check` dans la CI, avant les tests ; `CLAUDE.md.bak`,
-     `docs/Design/`, `config/*.bak-*` ignorés ; `preemdesk.yaml` absent, le premier lancement écrit la démo
-     (`starterYaml`, pas l'exemple, dont les sources factices s'afficheraient en rouge ; quelques favoris d'exemple pour la carte LIENS) ; une ligne de démarrage
+     `docs/Design/`, `docs/Preemdesk_presentation/`, `config/*.bak-*` ignorés ; `preemdesk.yaml` absent, le premier lancement écrit une base vierge
+     (`STARTER_CONFIG` / `starterYaml` : `0 PULSE` + `1 DESK` vide, zéro favori ni carte factice ; la démo complète `CONFIG` reste accessible via `/?demo=1` sans écrire le fichier) ; une ligne de démarrage
      (version de `package.json`, commit passé à l'image par `PREEMDESK_COMMIT`, config lue, nombre de sources).
      Fait aussi : image amd64 et arm64 (le build en JavaScript tourne sans émulation, `$BUILDPLATFORM`) ; un tag
-     `v0.2.0` publie `0.2.0` et `0.2` en amd64 et arm64, `latest` suit main en amd64 seul (l'émulation arm64 à chaque
-     version, pas à chaque push) ; `CHANGELOG.md`. Publier une version : `npm version
+     `v0.9.9` publie `0.9.9`, `0.9` et `latest` en amd64 et arm64, `edge` suit main en amd64 seul (l'émulation arm64 à
+     chaque version, pas à chaque push) ; main reste la branche de travail, le tag fait la version ; `CHANGELOG.md`. Publier une version : `npm version
      minor` (ou `patch`), compléter le journal, `git push --follow-tags`. Licence : AGPL-3.0-or-later (fait, `LICENSE`,
-     texte officiel de gnu.org) ; le dépôt reste privé à ce jour.
+     texte officiel de gnu.org) ; dépôt public (`https://github.com/Carkhass/PREEMDESK`, `v0.9.9`).
   9. **Consommation.** Mesuré en prod le 17 nov. (`/proc/net/dev` du conteneur, 2 min, 15 sources) : 0,66 Mo/min
      reçus (22 Mo/min à l'audit), 90 Ko/min émis, 0,5 % de CPU, 47 Mo de mémoire. Fait : image de caméra trois fois
      plus espacée en mode léger (`LIGHT_CAMERA_FACTOR`) ; `.env` relu seulement s'il a changé (date et taille) ;
@@ -490,17 +490,23 @@ dépôt sera public (privé pour l'instant), ces valeurs vont dans `config/preem
   rapports, les erreurs du navigateur arrivent au journal du conteneur (`[navigateur] …`, `src/hooks.client.js`,
   `/api/client-error`, `src/lib/client-error.js`) : message, haut de la pile, desk, et si la page date d'une version
   antérieure ; même origine, 4 Ko, 5 par page, 20 par minute ; le bruit (ResizeObserver, requêtes coupées) écarté.
-- **P5** — Publication : i18n (FR/EN), README avec captures (dont `docs/sondes.md` et ses alternatives) et un `docker run`
-  d'une ligne (brouillon fait : `README.md`, captures de la démo dans `docs/captures/`, l'image `ghcr.io/OWNER/…` à
-  nommer ; passera en anglais et en français), licence (AGPL-3.0, faite), image Docker publique. `CONTRIBUTING`, `SECURITY.md` avec le modèle de menace (zones, terminal),
-  et une démo en ligne, en lecture seule, sur les données factices.
-  Le guide d'utilisation part de `docs/guide.md` (brouillon tenu à jour : installation, secrets, zones, terminal, et la
-  liste des **fonctions pratiques**, qui servira au README). Fait (30 nov. 2026) : une passe sur tout le projet (code,
-  CLAUDE.md, design system, key-docs, exemple YAML, `meta.js`, réglages, sondes) pour retrouver les fonctions pratiques
-  oubliées, rangées en 12 thèmes. Reste : il devra expliquer comment relier la carte Notes à Obsidian ou un outil semblable (`notes.dir`, coffre monté dans le conteneur),
-  et la règle des cartes : une carte à source unique se pose une fois par source (deux hyperviseurs, jamais deux fois le
-  même), une carte qui réunit ses sources une seule fois par desk (voir `docs/design-system.md`, Mode édition).
-  Revoir aussi le nom et le vocabulaire (« preem », « choom », « netrunner » viennent de l'univers Cyberpunk) : aucun lien suggéré avec le jeu.
+- **P5 — Publication (v0.9.9 en ligne ; checklist restante pour v1.0.0)** :
+  - **Fait** : dépôt GitHub public (`Carkhass/PREEMDESK`), licence AGPL-3.0-or-later, image Docker publique multi-arch
+    `ghcr.io/carkhass/preemdesk:0.9`, i18n FR/EN complet (interface, unités, `choom` bilingue, `docs/guide.en.md`,
+    `docs/probes.en.md`, `docs/sources.en.md`), `README.md` (EN) + `README.fr.md` avec captures, trailers YouTube EN/FR,
+    `docker run` 1 ligne, `docker-compose.yml` (volume nommé `preemdesk_data:/data`) et liste bêta-test ; premier
+    démarrage propre (`OnboardingScreen` calme en anglais/jaune/`city-bokeh`/holo 95 %, `STARTER_CONFIG` vierge sans
+    `PARTLY MOCK`, `PULSE` sur `SERVICES` par défaut, guide 4 étapes `OnboardingCoach`, cookie de session aligné sur le
+    protocole réel du navigateur en LAN HTTP).
+  - **Reste pour v1.0.0** :
+    - `CONTRIBUTING.md` et `SECURITY.md` (modèle de menace : zones `lan`/`outside`, terminal PTY, MCP, secrets `.env`).
+    - Démo en ligne publique en lecture seule (`?demo=1`), si souhaité.
+    - Compléter `docs/guide.md` et `docs/guide.en.md` : relier la carte Notes à Obsidian (`notes.dir`, coffre monté dans
+      le conteneur) et la règle des cartes (source unique posée une fois par source, carte multi-sources une fois par desk).
+    - Retours des bêta-testeurs sur les sources non testées sur vraie machine + vérifications Raspberry Pi, logs via
+      socket Docker direct et Assistant IA sur vrai modèle.
+    - Finitions : repasse Fable sur les 85 logos + boutons de fenêtre, son + lien direct Frigate dans la lightbox
+      caméras, thème fort contraste, et décision finale sur le vocabulaire Cyberpunk (`preem`, `choom`, `netrunner`).
 
 ### Assistant IA (plan en réflexion, déc. 2026 ; codés : la boîte noire, le socle, le MCP, le chat)
 
@@ -661,6 +667,11 @@ format Anthropic en second adaptateur, fait), clé dans `.env`, mêmes gardes qu
 - **Assistant IA** — Passé dans la feuille de route, encart « Assistant IA ».
 - **Catalogue de widgets** — Fabriquer les cartes des services les plus utilisés sur les homelabs : liste et priorités dans
   `docs/catalogue.md`. Une source Prometheus ou Glances générique en couvrirait beaucoup d'un coup ; Kubernetes ensuite.
+- **Carte Cluster** — Voir un cluster, Proxmox d'abord : chaque nœud (en ligne, CPU, RAM, invités), le quorum et les
+  votes, la HA (ressources, état, nœud qui les porte), les migrations en cours. En lecture par `PVEAuditor`
+  (`/cluster/status`, `/cluster/ha/status/current`, `/cluster/resources`), comme le reste. Gérer (migrer un invité,
+  mettre un nœud en maintenance) demande un jeton en écriture : avec les **Actions**, désactivé par défaut, mot de passe
+  admin et réseau local. À voir ensuite : d'autres clusters (Docker Swarm, Kubernetes / K3s).
 - **Carte générée** — Faite (carte `api`) : une source `kind: api`, une carte en chiffres ou en liste, les champs cochés
   dans l'arbre de la réponse (roue crantée › CHAMPS, mot de passe admin). Faits aussi : une condition qui la met en
   défaut et lève une alerte (CHAMPS › ALERTE), des modèles par service (Gitea ou Forgejo, Bazarr, Healthchecks,
@@ -764,7 +775,7 @@ format Anthropic en second adaptateur, fait), clé dans `.env`, mêmes gardes qu
   (`labels.hide`, comme les onglets) : décochée, une sonde n'y revient qu'en alerte et reste comptée (`docked`). Un
   réglage de carte s'écrit à sa place sur le desk qui la porte (`home`, `labelledCards` ; une carte posée l'emporte sur
   le même onglet) ; aucun ne la porte : le desk en étiquettes en reçoit une, dans ses `widgets`, par la même écriture
-  (`labelCard`, `placeOf` dans la page). L'accueil se choisit aussi dans cette roue (ACCUEIL) : Liens d'office s'il y a des favoris, Notes s'il n'y a pas de météo (`homeCards`, `layout.js`) ; décochée, une carte de l'accueil s'efface (`labels.hide`) ; cochée, celle que le desk n'a pas s'y pose (`labelCard`), sans passer par un autre desk. En anglais (P5) : BIOMONITOR.
+  (`labelCard`, `placeOf` dans la page). L'accueil se choisit aussi dans cette roue (ACCUEIL) : Services d'office (même vide, sans mock sur une instance réelle), Liens d'office s'il y a des favoris, Notes s'il n'y a pas de météo (`homeCards`, `layout.js`) ; décochée, une carte de l'accueil s'efface (`labels.hide`) ; cochée, celle que le desk n'a pas s'y pose (`labelCard`), sans passer par un autre desk. En anglais (P5) : BIOMONITOR.
 - **Mode e-ink** — Pour liseuse ou écran à encre : noir et blanc franc, sans dégradé ni transparence ni animation,
   rafraîchissement lent et complet de la page. À valider sur un vrai écran.
 - **En-tête latéral** — L'en-tête à gauche ou à droite de l'écran (`side: left | right`) : les quatre blocs empilés en
@@ -830,7 +841,7 @@ format Anthropic en second adaptateur, fait), clé dans `.env`, mêmes gardes qu
 - **Police du logo** — Une police complète dans le style du logo. Tout au fond du tiroir : à reprendre quand la
   génération de polices saura tenir un dessin régulier.
 - **Pistes communautaires v1.0 (boîte à idées, déc. 2026)** :
-  - **Auto-découverte par labels Docker** (`preemdesk.name`, `preemdesk.group`, `preemdesk.href`, `preemdesk.icon`) : un nouveau conteneur dans Compose apparaît tout seul dans la carte Services (piste à creuser aussi en lien avec l'assistant IA).
+  - **Auto-découverte avancée par labels Docker & réseau** : les labels `preemdesk.*` pour les tuiles Services existent déjà (`withLabelled`) ; piste à étendre vers la détection des API/sources et un couplage avec l'assistant IA.
   - **Logs live par conteneur** : bouton `LOGS` directement sur chaque ligne de la carte Conteneurs (en plus de la Boîte noire), protégé par le mot de passe admin.
   - **Actions rapides optionnelles (opt-in, admin + LAN uniquement)** : redémarrer/démarrer/arrêter un conteneur Docker/Portainer ou une VM/LXC Proxmox depuis sa carte ou un tiroir d'alerte (avec confirmation).
   - **Recherche d'icônes intégrée** (`dashboard-icons` / `selfh.st/icons`) pour éviter les icônes génériques sur les services rares.

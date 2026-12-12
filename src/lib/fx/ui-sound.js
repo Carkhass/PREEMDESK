@@ -1,5 +1,5 @@
 /**
- * Micro-sons tactiles d'interface — profil « Blackwall // Overclock » (Web Audio API pur, aucun fichier).
+ * Micro-sons tactiles d'interface — profil « Overclock » (Web Audio API pur, aucun fichier).
  * Synthèse FM métallique, impulsion sub magnétique, micro-étincelle filtrée et micro-espace stéréo.
  * Désactivé par défaut (`appearance.uiSound`).
  *

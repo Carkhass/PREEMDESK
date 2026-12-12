@@ -79,7 +79,7 @@
 			image.src = portrait;
 		}));
 
-	/** Rouge Blackwall, reflets clairs, éclats cyan ; éteint, tout en gris. */
+	/** Rouge d’alerte, reflets clairs, éclats cyan ; éteint, tout en gris. */
 	const PALETTES = {
 		on: { main: [255, 16, 58], hi: [255, 225, 236], accent: [0, 240, 255] },
 		off: { main: [138, 138, 138], hi: [200, 200, 200], accent: [138, 138, 138] }
