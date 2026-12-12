@@ -38,9 +38,10 @@ Not just another grid of links. Five ideas brought together in a single containe
 
 The full list (~100 features) is documented in [docs/guide.en.md](docs/guide.en.md). Highlights:
 
-**Setup & config.** On first boot, demo mode loads and `/settings` walks you through creating your admin password using
-a one-time code from the container logs. Add APIs and services from the UI—each tested before saving, with secrets
-stored in `.env`. Import existing `services.yaml` and `bookmarks.yaml` from Homepage. Every YAML write creates an
+**Setup & config.** On first boot, a clean welcome screen (no fake data) walks you to `/settings`, where you create your
+admin password using a one-time code from the container logs. Add APIs and services from the UI—each tested before
+saving, with secrets stored in `.env`. Your dashboard then only shows what you configured: **PULSE** fills itself from
+your sources, and an empty **DESK 1** comes with a step-by-step guide to place your first card. Import existing `services.yaml` and `bookmarks.yaml` from Homepage. Every YAML write creates an
 automatic backup, and the built-in YAML editor provides autocompletion and inline key docs (plus JSON Schema for VS Code).
 
 **Daily use.** Switch between multiple desks with arrow keys or swipes; hit `/` or `Ctrl+K` to search services,
@@ -68,16 +69,25 @@ MSE + 24h event timeline + PTZ); Home Assistant summary and per-entity alert thr
 Bazarr, Healthchecks, Syncthing), embedded **Web Page** card (Grafana panels, status pages), Markdown **Notes**
 (compatible with an Obsidian vault), bookmarks, weather (Open-Meteo), RSS/Atom & Miniflux/FreshRSS news ticker.
 
+## Try the Demo (10 seconds, no trace)
+
+```sh
+docker run --rm -p 3000:3000 -e ORIGIN=http://localhost:3000 ghcr.io/carkhass/preemdesk:0.9
+```
+
+Open `http://localhost:3000` and click **EXPLORE INTERACTIVE DEMO** (or go straight to `http://localhost:3000/?demo=1`):
+a full layout on simulated data, nothing to configure. `Ctrl+C` stops and removes the container. The demo is only
+available while no source or service is configured.
+
 ## Quick Start (Docker)
 
 The image is completely stateless: configuration, secrets, notes, wallpapers and history live in `/data`.
 
 ```sh
-mkdir -p data && sudo chown -R 1000:1000 data
-docker run -d --name preemdesk -p 3000:3000 -v "$PWD/data:/data" -e ORIGIN=http://localhost:3000 ghcr.io/carkhass/preemdesk:0.9
+docker run -d --name preemdesk -p 3000:3000 -v preemdesk_data:/data -e ORIGIN=http://localhost:3000 ghcr.io/carkhass/preemdesk:0.9
 ```
 
-Or with **Docker Compose** (Portainer, Dockge, Compose stack — works out of the box, no `chown` needed):
+Or with **Docker Compose** (Portainer, Dockge, Compose stack), also with a named volume:
 
 ```yaml
 services:
@@ -100,15 +110,16 @@ volumes:
   preemdesk_data:
 ```
 
-Open `http://localhost:3000` to explore the demo. Check `docker logs preemdesk` for the one-time setup code to create
-your admin password at `/settings` and add your sources.
+Open `http://localhost:3000`: the welcome screen guides you through setup. Check `docker logs preemdesk` for the
+one-time setup code, create your admin password at `/settings`, then add your first API. The interactive demo stays
+one click away until you save your first source or service.
 
 Behind a reverse proxy, set `ORIGIN` to your public URL (`https://desk.example.org`). See the commented
 [docker-compose.yml](docker-compose.yml) and [docs/guide.en.md](docs/guide.en.md#installing-with-docker) for Docker
 networking, socket proxy, secrets (`*_FILE`), and host probes ([docs/probes.en.md](docs/probes.en.md)).
 
-Releases publish multi-arch images (`linux/amd64` and `linux/arm64` for Raspberry Pi 4/5): `0.9` gets fixes only, `latest`
-is the newest release. `edge` follows every push to `main` (`linux/amd64`) and may break. To hear about new versions, use
+Releases publish multi-arch images (`linux/amd64` and `linux/arm64` for Raspberry Pi 4/5): `0.9` follows the newest
+`0.9.x` release, `latest` is the newest release. `edge` follows every push to `main` (`linux/amd64`) and may break. To hear about new versions, use
 **Watch › Custom › Releases** on GitHub.
 
 ## Supported Sources (60)

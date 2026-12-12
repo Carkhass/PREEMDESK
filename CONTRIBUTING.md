@@ -13,8 +13,8 @@ npm install
 npm run dev
 ```
 
-Without a `config/preemdesk.yaml`, Preemdesk runs in pure demo mode with mock data—no homelab services needed to hack
-on the UI or widgets.
+Without a `config/preemdesk.yaml`, the first run writes a blank one and shows the welcome screen. Open `/?demo=1` for the
+full layout on mock data—no homelab services needed to hack on the UI or widgets.
 
 ## Before Opening a Pull Request
 

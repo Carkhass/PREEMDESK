@@ -13,6 +13,9 @@ Things Preemdesk does out of the box—or that are worth knowing about.
 - **First boot.** Without an admin password yet, `/settings` walks you through creating one using the one-time code from
   the container logs (`docker logs preemdesk`). One admin password covers Settings and the Terminal, stored as an scrypt
   hash in `.env`. Change it anytime under **Settings › ADMIN**.
+- **Demo.** On a blank install, **EXPLORE INTERACTIVE DEMO** (or `/?demo=1`) opens a full layout on simulated data without
+  touching `preemdesk.yaml`; **EXIT DEMO** returns to the welcome screen. It is no longer offered once a source or
+  service is configured.
 - **Single YAML config, hot-reloaded.** `preemdesk.yaml` is the single source of truth; UI edits rewrite it while
   preserving your comments.
 - **Guided YAML editor.** In **Settings › YAML**, hovering any key shows its role, valid values, and default;
@@ -206,7 +209,7 @@ The image contains nothing specific to your homelab. All persistent state lives 
 
 | Inside `/data` | Purpose |
 |---|---|
-| `preemdesk.yaml` | Main configuration. Created automatically with demo data on first boot; every key is documented in `config/preemdesk.example.yaml` |
+| `preemdesk.yaml` | Main configuration. Created blank on first boot (**PULSE** and an empty **DESK**, no sample data); every key is documented in `config/preemdesk.example.yaml` |
 | `.env` | Secrets: API keys and password hashes |
 | `notes/` | Markdown notes for the Notes card (or a custom `notes.dir`) |
 | `wallpapers/` | Custom wallpapers uploaded from Settings |

@@ -12,6 +12,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Premier lancement.** Sans mot de passe, `/settings` t'invite à le créer avec le code du journal du conteneur ; un
   seul mot de passe admin pour les réglages et le terminal, stocké sous forme d'empreinte (hash). Réglages › ADMIN le
   change.
+- **Démo.** Sur une installation vierge, EXPLORER LA DÉMO INTERACTIVE (ou `/?demo=1`) ouvre une disposition complète sur
+  des données simulées, sans toucher à `preemdesk.yaml` ; QUITTER LA DÉMO revient à l'accueil. Dès qu'une source ou un
+  service est configuré, elle n'est plus proposée.
 - **Un fichier de config, rechargé à chaud.** `preemdesk.yaml` reste la source de vérité ; ce qu'on règle dans l'interface
   s'y écrit en gardant ses commentaires.
 - **Éditeur YAML guidé.** Dans Réglages › YAML, survoler une clé donne son rôle, ses valeurs et son défaut ; Ctrl+Espace
@@ -477,7 +480,7 @@ L'image ne contient rien de propre à une installation. Tout vit dans le dossier
 
 | Dans `/data` | Ce que c'est |
 |---|---|
-| `preemdesk.yaml` | La config. Absente, Preemdesk écrit la démo au premier lancement ; chaque clé est décrite dans `config/preemdesk.example.yaml` |
+| `preemdesk.yaml` | La config. Absente, Preemdesk en écrit une vierge au premier lancement (**PULSE** et un **DESK** vide, sans données d'exemple) ; chaque clé est décrite dans `config/preemdesk.example.yaml` |
 | `.env` | Les secrets : clés d'API, mots de passe |
 | `notes/` | Les notes de la carte Notes (ou un autre dossier, `notes.dir`) |
 | `wallpapers/` | Les fonds ajoutés depuis les réglages |

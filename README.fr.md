@@ -39,9 +39,11 @@ Pas une grille de liens de plus. Cinq idées réunies dans un seul conteneur :
 La liste complète, une centaine de fonctions rangées par thème, est dans
 [docs/guide.md](docs/guide.md#fonctions-pratiques). Les points forts :
 
-**Prendre en main.** Au premier lancement, la démo s'affiche et `/settings` t'invite à créer ton mot de passe admin.
-Tu ajoutes tes API et services depuis les réglages : ils sont testés avant l'enregistrement et leurs clés sont stockées
-dans `.env`. Un import depuis Homepage reprend `services.yaml` et `bookmarks.yaml`. Chaque écriture du YAML est
+**Prendre en main.** Au premier lancement, un écran d'accueil épuré (aucune donnée inventée) te mène à `/settings`, où
+tu crées ton mot de passe admin avec le code à usage unique du journal du conteneur. Tu ajoutes tes API et services
+depuis les réglages : ils sont testés avant l'enregistrement et leurs clés sont stockées dans `.env`. Le tableau de bord
+n'affiche ensuite que ce que tu as configuré : **POULS** se remplit avec tes sources, et un **DESK 1** vide t'accompagne
+pas à pas pour poser ta première carte. Un import depuis Homepage reprend `services.yaml` et `bookmarks.yaml`. Chaque écriture du YAML est
 sauvegardée, et l'éditeur intégré complète et explique chaque clé (avec schéma JSON pour VS Code).
 
 **Au quotidien.** Navigue entre plusieurs desks aux flèches ou d'un glissement du doigt ; lance une recherche (`/`)
@@ -69,17 +71,27 @@ dernières 24 h ; Home Assistant résumé en une carte, avec des seuils d'alerte
 **Le reste.** Une carte pour n'importe quelle API JSON, une page web dans une carte (un panneau Grafana), des notes en
 Markdown (compatible avec un coffre Obsidian), des favoris, la météo, un fil d'actualité RSS.
 
+## Essayer la démo (10 secondes, sans laisser de trace)
+
+```sh
+docker run --rm -p 3000:3000 -e ORIGIN=http://localhost:3000 ghcr.io/carkhass/preemdesk:0.9
+```
+
+Ouvre `http://localhost:3000` et clique sur **EXPLORE INTERACTIVE DEMO** (ou va directement sur
+`http://localhost:3000/?demo=1`) : une disposition complète sur des données simulées, rien à configurer. `Ctrl+C`
+arrête et supprime le conteneur. La démo n'est proposée que tant qu'aucune source
+ni aucun service n'est configuré.
+
 ## Installer
 
 Avec Docker. L'image ne contient rien de propre à ton homelab : la config, les secrets, les notes et l'historique
-vivent dans le dossier monté en `/data`.
+vivent dans le volume monté en `/data`.
 
 ```sh
-mkdir -p data && sudo chown -R 1000:1000 data
-docker run -d --name preemdesk -p 3000:3000 -v "$PWD/data:/data" -e ORIGIN=http://localhost:3000 ghcr.io/carkhass/preemdesk:0.9
+docker run -d --name preemdesk -p 3000:3000 -v preemdesk_data:/data -e ORIGIN=http://localhost:3000 ghcr.io/carkhass/preemdesk:0.9
 ```
 
-Ou en **Docker Compose** (Portainer, Dockge, pile Compose — fonctionne du premier coup, sans `chown`) :
+Ou en **Docker Compose** (Portainer, Dockge, pile Compose), avec un volume nommé aussi :
 
 ```yaml
 services:
@@ -102,16 +114,17 @@ volumes:
   preemdesk_data:
 ```
 
-Puis ouvre `http://localhost:3000` : la démo s'affiche. Le journal du conteneur (`docker logs preemdesk`) donne le
-code qui permet de créer le mot de passe admin dans `/settings`, d'où tu ajoutes tes sources.
+Puis ouvre `http://localhost:3000` : l'écran d'accueil te guide. Le journal du conteneur (`docker logs preemdesk`)
+donne le code à usage unique qui permet de créer le mot de passe admin dans `/settings`, d'où tu ajoutes ta première
+API. La démo interactive reste à un clic tant qu'aucune source ni aucun service n'est enregistré.
 
 Derrière un reverse proxy, `ORIGIN` prend l'adresse publique (`https://desk.example.org`). Le fichier
 [docker-compose.yml](docker-compose.yml) commenté et le [guide](docs/guide.md#installer-avec-docker) détaillent le
 reste : joindre les services par leur nom de conteneur, Docker sans Portainer, secrets, sondes de température
 ([docs/sondes.md](docs/sondes.md)).
 
-Chaque version est publiée pour amd64 et arm64 (Raspberry Pi 4 et 5, en 64 bits) : `0.9` ne reçoit que les correctifs,
-`latest` est la dernière version. `edge` suit chaque push sur la branche principale, en amd64 seulement, et peut casser.
+Chaque version est publiée pour amd64 et arm64 (Raspberry Pi 4 et 5, en 64 bits) : `0.9` suit la dernière version
+`0.9.x`, `latest` est la dernière version. `edge` suit chaque push sur la branche principale, en amd64 seulement, et peut casser.
 Pour être prévenu d'une nouvelle version : **Watch › Custom › Releases** sur GitHub.
 
 ## Sources prises en charge
