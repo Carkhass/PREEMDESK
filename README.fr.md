@@ -2,7 +2,7 @@
 
 > *a preem dashboard for your homelab, choom.*
 
-🇫🇷 **Français** · 🇬🇧 [Read in English](README.md)
+🌐 **[preemdesk.com](https://preemdesk.com)** · 🇫🇷 **Français** · 🇬🇧 [Read in English](README.md)
 
 Un tableau de bord pour homelab, au style cyberpunk et synthwave assumé : beau à garder à l'écran, branché sur
 l'état réel de tes machines, et modulaire de bout en bout. Toute la configuration tient dans un fichier YAML, que
