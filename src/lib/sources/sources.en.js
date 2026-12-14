@@ -196,7 +196,8 @@ export const SOURCES_EN = {
 		},
 		docs: {
 			'': 'What’s Up Docker (port 3000): containers with newer image versions and bump kind (major, minor, patch, rebuilt) in the Updates card.',
-			login: 'user!password of its administrator account: required since What’s Up Docker 9, before only if WUD_AUTH_BASIC is set.'
+			login:
+				'user!password of its administrator account: required since What’s Up Docker 9, before only if WUD_AUTH_BASIC is set.'
 		}
 	},
 	cup: {

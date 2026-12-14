@@ -35,7 +35,8 @@ export default {
 	}),
 	docs: {
 		'': "What's Up Docker (port 3000) : les conteneurs dont l'image a une version plus récente, avec l'écart (majeure, mineure, correctif, image refaite), dans la carte Mises à jour.",
-		login: "utilisateur!motdepasse de son compte administrateur : obligatoire depuis What's Up Docker 9, avant seulement si WUD_AUTH_BASIC est réglé."
+		login:
+			"utilisateur!motdepasse de son compte administrateur : obligatoire depuis What's Up Docker 9, avant seulement si WUD_AUTH_BASIC est réglé."
 	},
 	severity: 'info',
 	probe: (values) => ({ url: `${values.url}/api/containers`, headers: wudHeaders(values.login) }),
