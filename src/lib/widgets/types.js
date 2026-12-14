@@ -126,7 +126,7 @@ export const TAB_LABELS = {
 		return t('CALENDRIER');
 	},
 	get calendar() {
-		return t('À VENIR');
+		return t('SORTIES');
 	},
 	get 'plex-now'() {
 		return t('LECTURE');
@@ -147,7 +147,7 @@ export const TAB_LABELS = {
 		return t('DEMANDES');
 	},
 	get updates() {
-		return t('MISES À JOUR');
+		return t('MAJ');
 	},
 	get containers() {
 		return t('CONTENEURS');
@@ -165,7 +165,7 @@ export const TAB_LABELS = {
 		return t('DISPONIBILITÉ');
 	},
 	get remote() {
-		return t('ACCÈS DISTANT');
+		return t('VPN');
 	},
 	get security() {
 		return t('SÉCURITÉ');

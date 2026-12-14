@@ -37,7 +37,7 @@
 			.join(' · ');
 </script>
 
-<Panel tag={t('ACCÈS DISTANT')} source={data?.source} {status} hasData={!!data}>
+<Panel tag={t('VPN')} source={data?.source} {status} hasData={!!data}>
 	{#snippet aside()}
 		<span class="font-mono text-[.7rem] whitespace-nowrap text-label">
 			{#if data.expiring}<b class="bad"

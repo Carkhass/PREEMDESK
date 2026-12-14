@@ -1,7 +1,8 @@
 /**
  * Beszel : une machine que surveille son hub (PocketBase, collection `systems`), pour la carte Hyperviseur.
  * Ses résumés (`info`) : `h` nom, `k` noyau, `c` cœurs, `t` fils, `m` processeur, `u` disponibilité (s),
- * `cpu`, `mp` (mémoire) et `dp` (disque) en %, `b` débit réseau (Mo/s), `dt` température, `la` charge.
+ * `cpu`, `mp` (mémoire) et `dp` (disque) en %, `bb` débit réseau (octets/s, `b` en Mo/s avant la 0.21), `dt`
+ * température, `la` charge.
  * Pas la mémoire en octets ni le détail par cœur : la carte montre des pourcentages.
  */
 import { formatRate, formatUptime } from '#lib/format.js';
@@ -32,6 +33,7 @@ export function mapBeszel(records, wanted) {
 	if (system.status !== 'up')
 		throw new Error(`Beszel : ${system.name} ${system.status ?? 'injoignable'}`);
 	const info = system.info ?? {};
+	const rate = num(info.bb) ?? (num(info.b) === null ? null : info.b * 1e6);
 	const disk = num(info.dp);
 	const temp = num(info.dt);
 	const load = Array.isArray(info.la) ? num(info.la[0]) : num(info.l1);
@@ -73,7 +75,7 @@ export function mapBeszel(records, wanted) {
 					])
 		],
 		// Beszel additionne reçu et envoyé.
-		net: num(info.b) === null ? '' : t('réseau {rate}', { rate: formatRate(info.b * 1e6) }),
+		net: rate === null ? '' : t('réseau {rate}', { rate: formatRate(rate) }),
 		pressure: load === null ? '' : `load ${load.toFixed(2)}`
 	};
 }

@@ -5,6 +5,14 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Surveillance, essayée en vrai** (Uptime Kuma, Gatus, What's Up Docker, Cup, Beszel, Healthchecks) :
+  - Beszel 0.21 et plus : le débit réseau revient dans la carte Hyperviseur (`bb`, en octets/s, à la place de `b`) ;
+  - What's Up Docker 9 exige son compte administrateur : la fiche le dit, le champ reste facultatif pour les
+    versions d'avant.
+- **Étiquettes plus courtes, sans espaces** : MAJ (Mises à jour), SORTIES (À venir), VPN (Accès distant). En
+  anglais : UPDATES, UPCOMING, VPN.
+- **Carte MAJ** : les versions prennent toute leur largeur tant que les noms gardent dix caractères, au lieu de
+  défiler à côté d'une colonne de noms à moitié vide.
 - **Téléchargements, essayés en vrai** (Transmission, Deluge, SABnzbd, NZBGet) :
   - une carte qui nomme sa source la lit enfin. Avant, les cartes Téléchargements et Mises à jour lisaient toujours
     le premier client déclaré (qBittorrent d'abord, ou What's Up Docker), quelle que soit la source choisie ;

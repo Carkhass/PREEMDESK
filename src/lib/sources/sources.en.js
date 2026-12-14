@@ -191,12 +191,12 @@ export const SOURCES_EN = {
 		help: 'Outdated Docker images and versions in the Updates card.',
 		fields: {
 			login: {
-				help: 'Only if What’s Up Docker requires auth (WUD_AUTH_BASIC). Format: user!password.'
+				help: 'Its administrator account (WUD_AUTH_ADMIN_USER), required since What’s Up Docker 9; before, only with WUD_AUTH_BASIC. Format: user!password.'
 			}
 		},
 		docs: {
 			'': 'What’s Up Docker (port 3000): containers with newer image versions and bump kind (major, minor, patch, rebuilt) in the Updates card.',
-			login: 'user!password, only if What’s Up Docker requires auth.'
+			login: 'user!password of its administrator account: required since What’s Up Docker 9, before only if WUD_AUTH_BASIC is set.'
 		}
 	},
 	cup: {

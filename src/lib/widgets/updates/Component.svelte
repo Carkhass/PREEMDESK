@@ -39,7 +39,7 @@
 	);
 </script>
 
-<Panel tag={t('MISES À JOUR')} source={data?.source} {status} hasData={!!data}>
+<Panel tag={t('MAJ')} source={data?.source} {status} hasData={!!data}>
 	{#snippet aside()}
 		<span class="font-mono text-[.7rem] whitespace-nowrap text-label">
 			<b class:late={data.updates.length}>{data.updates.length}</b>
@@ -48,7 +48,7 @@
 	{/snippet}
 
 	{#if data.updates.length}
-		<ul class="list font-mono" style:--versions="{Math.min(versionWidth, 24)}ch">
+		<ul class="list font-mono" style:--versions="{versionWidth}ch">
 			{#each data.updates as item (`${item.name}|${item.image}`)}
 				<li class="row" data-kind={item.kind} data-search title={item.image}>
 					<span class="name cw-clip" use:autoScroll={item.name}><span>{item.name}</span></span>
@@ -76,7 +76,8 @@
 	/* Le nom prend la place ; les versions et l'écart s'alignent à droite (versions : 1 rem de plus pour le fondu de .cw-clip). */
 	.row {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, calc(var(--versions) + 1rem)) 8ch;
+		/* Les versions prennent leur largeur entière tant que les noms gardent 10 caractères ; en dessous, elles défilent. */
+		grid-template-columns: minmax(min(10ch, 30%), 1fr) minmax(0, calc(var(--versions) + 1rem)) 8ch;
 		gap: 0.6rem;
 		align-items: center;
 		min-height: 1.55rem;

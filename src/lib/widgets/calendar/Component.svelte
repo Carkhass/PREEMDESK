@@ -6,7 +6,7 @@
 	let { data, status } = $props();
 </script>
 
-<Panel tag={t('À VENIR')} {status} hasData={!!data}>
+<Panel tag={t('SORTIES')} {status} hasData={!!data}>
 	<ul class="list m-0 list-none p-0">
 		{#each data.items as item, i (i)}
 			<li
