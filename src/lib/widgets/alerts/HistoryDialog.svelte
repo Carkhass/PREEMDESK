@@ -127,7 +127,7 @@
 >
 	<div class="bar">
 		<span class="cw-tag"
-			>{range === 'report' ? t('HISTORIQUE // BILANS') : t('HISTORIQUE // DISPONIBILITÉ')}</span
+			>{range === 'report' ? t('HISTORIQUE//BILANS') : t('HISTORIQUE//DISPONIBILITÉ')}</span
 		>
 		<div class="ranges" role="group" aria-label={t('Durée')}>
 			{#each RANGES as [id, text] (id)}

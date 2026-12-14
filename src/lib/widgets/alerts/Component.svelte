@@ -161,7 +161,7 @@
 {/snippet}
 
 <Panel
-	tag={t('ALERTES // {n}', { n: data ? active.length : '—' })}
+	tag={t('ALERTES//{n}', { n: data ? active.length : '—' })}
 	{tagColor}
 	{status}
 	hasData={!!data}

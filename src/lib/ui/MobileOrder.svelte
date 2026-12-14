@@ -47,7 +47,7 @@
 	{onclose}
 >
 	<div class="head flex items-center justify-between gap-3">
-		<h2 class="cw-tag">MOBILE // {name}</h2>
+		<h2 class="cw-tag">MOBILE//{name}</h2>
 		<button type="button" class="close font-mono text-data" onclick={() => dialog?.close()}
 			>{t('ANNULER')}</button
 		>

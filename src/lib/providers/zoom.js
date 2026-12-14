@@ -5,10 +5,10 @@ import { hostOfUrl } from './places.js';
 export const MAX_ROWS = 40;
 
 /**
- * @typedef {{ name: string, rateIn: number | null, rateOut: number | null, web: boolean, via: string, state: string }} ZoomRow
+ * @typedef {{ name: string, rateIn: number | null, rateOut: number | null, web: boolean, docker: boolean, via: string, state: string }} ZoomRow
  *   `rateIn`, `rateOut` : octets par seconde reçus et envoyés. `web` : mesurés par Caddy (ce qui passe par
- *   le reverse proxy), sinon par le compteur du conteneur (tout son trafic). `via` : le tunnel VPN qui
- *   porte son réseau, et donc son trafic.
+ *   le reverse proxy), sinon par le compteur du conteneur (tout son trafic). `docker` : un conteneur, et non
+ *   un service posé sur la machine elle-même. `via` : le tunnel VPN qui porte son réseau, et donc son trafic.
  */
 
 /**
@@ -58,6 +58,7 @@ export function machineRows({ ip, items, containers, tunnels, dockerIp, resolve,
 		rows.push({
 			name: item.name,
 			web: !!fromCaddy,
+			docker: !!(container || through),
 			via: own,
 			state: container?.state ?? 'running',
 			...(fromCaddy ??
@@ -76,6 +77,7 @@ export function machineRows({ ip, items, containers, tunnels, dockerIp, resolve,
 		rows.push({
 			name: container.name,
 			web: false,
+			docker: true,
 			via: own,
 			state: container.state,
 			rateIn: own ? null : (measures[`docker.${container.name}.down`] ?? null),

@@ -39,6 +39,14 @@ test('plusieurs cartes du même type : chacune sa source, jamais deux fois la m�
 	assert.deepEqual(freeSources('node', two, INSTANCES, 2), ['unraid', 'pve-garage']);
 	// Une seule source qBittorrent : pas de deuxième carte Téléchargements.
 	assert.deepEqual(freeSources('downloads', [{ type: 'downloads' }], INSTANCES), []);
+	// Invités réunit les hyperviseurs qu'elle coche : ils ne se proposent plus à une autre carte Invités.
+	const merged = [{ type: 'guests', sources: ['proxmox', 'pve-garage'] }];
+	assert.deepEqual(freeSources('guests', merged, INSTANCES), ['unraid']);
+	assert.deepEqual(freeSources('guests', merged, INSTANCES, 0), [
+		'proxmox',
+		'unraid',
+		'pve-garage'
+	]);
 });
 
 test('enregistrer le plateau écrit la source d’une carte posée en plus', () => {

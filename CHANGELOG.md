@@ -7,6 +7,16 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 - **Image Docker : `latest` est désormais la dernière version publiée**, pour amd64 et arm64, et non plus le dernier push.
   La branche principale passe sur `edge` (amd64) : qui veut chaque changement aussitôt remplace `:latest` par `:edge`.
+- **Jeton Proxmox expliqué** : le champ Jeton et le guide disent comment le composer (`ID du jeton=secret`, royaume
+  `pve` ou `pam`), où donner le rôle PVEAuditor, et la case du certificat auto-signé.
+- **Supprimer un desk en mode édition demande confirmation** : le ✕ devient « OUI ? », un second clic retire le desk.
+- **Flux, zoom d'une machine** : un service posé sur la machine elle-même (Glances sur l'hôte Proxmox, Plex dans son
+  LXC) n'est plus étiqueté « conteneur » mais « non mesuré ».
+- **Une carte Invités pour plusieurs hyperviseurs** : le nom de la source, dans son titre, ouvre des cases à cocher.
+  Chaque hyperviseur coché, deux Proxmox compris, rejoint la liste, ses invités sous son nom, après un trait ; un hyperviseur
+  injoignable est marqué HORS LIGNE sans cacher les autres.
+- **Étiquettes sans espaces** : HYPERVISEUR//PVE-GARAGE, ICE//RÉSEAU, comme le logo. Sur une carte étroite, l'état
+  (ONLINE) reste à droite de l'étiquette au lieu de passer dessous.
 
 ## 0.9.9 — 11 décembre 2026
 

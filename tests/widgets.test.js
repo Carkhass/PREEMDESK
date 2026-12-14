@@ -1121,6 +1121,7 @@ test('zoom du flux : la colonne garde ce qu’elle loge, rangé par nom', () => 
 		rateIn: rate,
 		rateOut: 0,
 		web: false,
+		docker: true,
 		via: '',
 		state: 'running'
 	});
@@ -1176,7 +1177,9 @@ test('zoom du flux : une carte large garde ce qui mène à la machine', () => {
 	const layout = [['net'], ['box'], ['vpn', 'dns'], ['lxc']];
 	const zoom = {
 		id: 'lxc',
-		rows: [{ name: 'app', rateIn: 1, rateOut: 1, web: false, via: '', state: 'running' }],
+		rows: [
+			{ name: 'app', rateIn: 1, rateOut: 1, web: false, docker: true, via: '', state: 'running' }
+		],
 		more: 0,
 		loaded: true
 	};
@@ -1222,6 +1225,7 @@ test('zoom du flux : plusieurs machines, chacune face à ses services', () => {
 		rateIn: 1,
 		rateOut: 0,
 		web: false,
+		docker: true,
 		via: '',
 		state: 'running'
 	});

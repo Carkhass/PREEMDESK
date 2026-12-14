@@ -422,7 +422,7 @@
 	</li>
 {/snippet}
 
-<Panel tag="SERVICES // {data ? everything.length : '—'}" {status} hasData={!!data} {tabs}>
+<Panel tag="SERVICES//{data ? everything.length : '—'}" {status} hasData={!!data} {tabs}>
 	{#snippet aside()}
 		<div class="head-side">
 			{#if arranging}
@@ -471,7 +471,7 @@
 					<span class:cw-alert-text={counts.off}>{counts.off} off</span>
 				</p>
 				<!-- La liste de ce qui ne va pas, chacun vers son interface : seulement s'il y a quelque chose. -->
-				<h3 class="watch m-0 font-mono">{t('À VOIR // {n}', { n: issues.length })}</h3>
+				<h3 class="watch m-0 font-mono">{t('À VOIR//{n}', { n: issues.length })}</h3>
 				<ul class="issues m-0 list-none p-0">
 					{#each issues.slice(0, MAX_ISSUES) as issue (issue.from + issue.name)}
 						<li>

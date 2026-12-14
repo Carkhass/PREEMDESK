@@ -37,17 +37,37 @@
 	onbeforetoggle={place}
 	ontoggle={place}
 >
-	<p class="head cw-label">{t('Source')}</p>
+	<p class="head cw-label">{picker.selected ? t('Sources') : t('Source')}</p>
 	{#each picker.choices as choice (choice.name)}
-		<button
-			type="button"
-			class="cw-card-action"
-			aria-pressed={choice.name.toUpperCase() === current.toUpperCase()}
-			disabled={picker.busy}
-			onclick={() => choose(choice.name)}
-		>
-			{choice.name}{#if choice.kind !== choice.name}<span class="kind"> · {choice.kind}</span>{/if}
-		</button>
+		{@const checked = picker.selected?.includes(choice.name) ?? false}
+		{#if picker.selected}
+			<!-- Plusieurs sources : chaque case s'écrit aussitôt ; la dernière ne se décoche pas. -->
+			<label class="cw-card-action check">
+				<input
+					type="checkbox"
+					{checked}
+					disabled={picker.busy || (checked && picker.selected.length === 1)}
+					onchange={() => picker.choose(choice.name)}
+				/>
+				<span
+					>{choice.name}{#if choice.kind !== choice.name}<span class="kind">
+							· {choice.kind}</span
+						>{/if}</span
+				>
+			</label>
+		{:else}
+			<button
+				type="button"
+				class="cw-card-action"
+				aria-pressed={choice.name.toUpperCase() === current.toUpperCase()}
+				disabled={picker.busy}
+				onclick={() => choose(choice.name)}
+			>
+				{choice.name}{#if choice.kind !== choice.name}<span class="kind">
+						· {choice.kind}</span
+					>{/if}
+			</button>
+		{/if}
 	{/each}
 </div>
 
@@ -93,5 +113,15 @@
 	.kind {
 		color: var(--color-label);
 		font-weight: 400;
+	}
+	.check {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		cursor: pointer;
+	}
+	.check input {
+		accent-color: var(--acc);
+		flex: none;
 	}
 </style>

@@ -34,7 +34,7 @@
 
 <Panel
 	tagAction={onhide ? gear : undefined}
-	tag={streams.length ? t('LECTURE // {n} FLUX', { n: streams.length }) : t('LECTURE // NOW')}
+	tag={streams.length ? t('LECTURE//{n} FLUX', { n: streams.length }) : t('LECTURE//NOW')}
 	{status}
 	hasData={!!data}
 >

@@ -17,7 +17,7 @@
 <section class="welcome" aria-label={t('Initialisation de Preemdesk')}>
 	<div class="card">
 		<div class="card-top">
-			<span class="tag font-mono">{t('INITIALISATION // PREMIER LANCEMENT')}</span>
+			<span class="tag font-mono">{t('INITIALISATION//PREMIER LANCEMENT')}</span>
 			<span class="status font-mono">
 				<span class="dot" aria-hidden="true"></span>
 				{t('EN VEILLE · AUCUNE SOURCE')}
@@ -36,7 +36,7 @@
 
 		<div class="steps">
 			<div class="step">
-				<div class="step-num font-mono">01 // {t('ACCÈS')}</div>
+				<div class="step-num font-mono">01//{t('ACCÈS')}</div>
 				<div class="step-title">{t('Créer le mot de passe admin')}</div>
 				<p class="step-desc font-mono">
 					{t('Récupère le code unique dans')} <code>docker logs preemdesk</code>
@@ -44,7 +44,7 @@
 				</p>
 			</div>
 			<div class="step">
-				<div class="step-num font-mono">02 // {t('SOURCES')}</div>
+				<div class="step-num font-mono">02//{t('SOURCES')}</div>
 				<div class="step-title">{t('Brancher tes API')}</div>
 				<p class="step-desc font-mono">
 					{t('Ajoute Proxmox, Docker, *arr, Home Assistant, ou importe directement depuis')}
@@ -52,7 +52,7 @@
 				</p>
 			</div>
 			<div class="step">
-				<div class="step-num font-mono">03 // {t('PLATEAU')}</div>
+				<div class="step-num font-mono">03//{t('PLATEAU')}</div>
 				<div class="step-title">{t('Façonner tes desks')}</div>
 				<p class="step-desc font-mono">
 					{t('Dispose et redimensionne tes cartes visuellement : ton')}

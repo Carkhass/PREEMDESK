@@ -132,7 +132,7 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
   bande centrée de `--band` (2.1rem, `background-clip: content-box`) : ils gardent la taille d'une étiquette et
   tiennent sur sa ligne. L'étiquette prend la même hauteur.
 - Sous 640 px, une carte à plusieurs vues (carte à onglets, vues du flux) les range dans son étiquette : « RESSOURCES ▾ »,
-  « FLUX // ACCÈS ▾ » ouvrent la liste (`ViewMenu`, la chaîne restant en `.views-wide` sur grand écran). Les filtres
+  « FLUX//ACCÈS ▾ » ouvrent la liste (`ViewMenu`, la chaîne restant en `.views-wide` sur grand écran). Les filtres
   de Services restent en chaîne, sur une ligne qui défile. Panneau d'apparence en plein écran ; terminal sans
   secondes, messages repliés sous eux-mêmes ; topologie empilée (scène, bande de cibles, fiche entière à plat) ;
   schéma du flux resserré, qui défile en largeur.
@@ -177,6 +177,9 @@ L'en-tête se pose en haut ou en bas de l'écran (`layouts.header.side`, EN-TÊT
 les desks). En bas, la page se retourne : le bandeau passe en haut, le trait de l'en-tête au-dessus de lui, du côté des cartes,
 et l'onglet ALERTE monte du bord du bas au centre de l'en-tête, sa carte ouverte au-dessus ; le tracé de l'alerte passe entre
 les cartes et l'en-tête. La pile d'un écran étroit défile : son en-tête reste en haut.
+
+Une étiquette joint ses deux termes par `//` sans espace, comme le logo : HYPERVISEUR//PVE-GARAGE, ICE//RÉSEAU. Chaque
+caractère gagné laisse l'état de la carte (ONLINE) à droite de l'étiquette sur une carte étroite.
 
 L'étiquette d'une carte et les commandes posées à côté d'elle ont la même hauteur, `--tag-h` (1,6 rem). Une commande qui ne
 sert que de temps en temps (choix de source, DÉTECTER sur la topologie, flèche ↗ d'un socle de Services) n'apparaît qu'au survol de la carte, au clavier, ou
@@ -236,7 +239,7 @@ page de réglages, elle, s'ouvre sur HORS DU RÉSEAU LOCAL. `?zone=outside` mont
 ## Carte Terminal
 
 Par défaut, le journal qui défile, avec LOCKED dans l'en-tête, en gris : un état plutôt qu'une commande. LOCKED ▾ ouvre,
-sous lui, le mot de passe du terminal et UNLOCK. Déverrouillée, la carte devient le shell, SHELL // PREEMDESK, avec LOCK
+sous lui, le mot de passe du terminal et UNLOCK. Déverrouillée, la carte devient le shell, SHELL//PREEMDESK, avec LOCK
 pour seule commande : LOCK la rend au journal. Une ligne d'aide grise ouvre la session ; sous le shell, une rangée de
 boutons, un par machine connue (son nom, la commande en info-bulle), colle `ssh root@…` sans le lancer. Le shell reprend les couleurs du thème (curseur à
 l'accent, sélection à la secondaire, gris des libellés pour le noir clair) sur le fond de la carte, en JetBrains Mono. Il

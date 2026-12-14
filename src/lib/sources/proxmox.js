@@ -17,7 +17,7 @@ export default {
 			kind: 'secret',
 			required: true,
 			env: 'PVE_TOKEN',
-			help: 'Au format utilisateur@pam!nom=valeur.'
+			help: 'L’ID du jeton, un =, puis son secret, les deux montrés par Proxmox à sa création (preemdesk@pve!dash=8f3c…). Le royaume est pve pour un utilisateur créé dans Proxmox, pam pour un compte Linux.'
 		},
 		INSECURE_FIELD,
 		OPEN_FIELD,
@@ -36,7 +36,8 @@ export default {
 	docs: {
 		'': 'Nœud, invités, stockage et charge. Un jeton en lecture seule suffit (rôle PVEAuditor).',
 		node: 'Nom du nœud Proxmox à afficher.',
-		token: 'Jeton au format utilisateur@pam!nom=valeur, en référence ${PVE_TOKEN} vers .env.',
+		token:
+			'Jeton : son ID (utilisateur@royaume!nom), un =, puis son secret, en référence ${PVE_TOKEN} vers .env. Royaume pve pour un utilisateur créé dans Proxmox, pam pour un compte Linux.',
 		storages: 'Volumes à afficher dans la carte Stockage. Absent : tous.'
 	},
 	severity: 'critical',

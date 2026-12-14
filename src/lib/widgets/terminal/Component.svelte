@@ -164,7 +164,7 @@
 
 <div bind:this={card} class="contents">
 	<Panel
-		tag={shellView ? 'SHELL' : `TERMINAL // ${linkState}`}
+		tag={shellView ? 'SHELL' : `TERMINAL//${linkState}`}
 		tagColor={!shellView && !linkUp && source !== 'mock' ? 'var(--color-red)' : undefined}
 		source={shellView ? 'PREEMDESK' : undefined}
 		{status}

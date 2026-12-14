@@ -93,7 +93,9 @@ function serviceNodes(zoom, share, side, formatRate) {
 			? `via ${row.via.toUpperCase()}`
 			: row.web
 				? t('par Caddy')
-				: t('conteneur');
+				: row.docker
+					? t('conteneur')
+					: t('non mesuré');
 		return {
 			row,
 			node: {

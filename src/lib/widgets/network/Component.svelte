@@ -15,7 +15,7 @@
 
 <Panel
 	tagAction={onhide ? gear : undefined}
-	tag={t('ICE // RÉSEAU')}
+	tag={t('ICE//RÉSEAU')}
 	tagColor="var(--sec)"
 	{status}
 	hasData={!!data}

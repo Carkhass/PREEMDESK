@@ -70,7 +70,7 @@
 	}}
 >
 	<header class="head">
-		<span class="title">TOP // {name}</span>
+		<span class="title">TOP//{name}</span>
 		<div class="sort" role="radiogroup" aria-label={t('Trier par')}>
 			<button type="button" role="radio" aria-checked={by === 'cpu'} onclick={() => (by = 'cpu')}
 				>CPU</button

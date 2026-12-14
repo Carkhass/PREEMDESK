@@ -110,6 +110,7 @@ import { refreshTable } from '#lib/widgets/refresh.js';
 import { groupByManager } from './managers.js';
 import { createRates } from './rates.js';
 import { machineRows } from './zoom.js';
+import { MERGERS } from './merge.js';
 import { createSensors } from './sensors.js';
 import { buildGraph, diffGraph, discoverGraph, ipOfUrl } from './graph.js';
 import { containerOfUrl, dockerHostIp, placeResolver } from './places.js';
@@ -1888,8 +1889,17 @@ export async function fetchWidget(key, offline = new Set(), range) {
 async function readWidget(key, offline, range) {
 	const { type, sources: names } = parseDataKey(key);
 	const base = sources();
-	const state = names.length ? sourcesFor(names) : base;
-	const source = state.sources[type];
+	// Une carte qui réunit plusieurs sources (Invités) les lit chacune à part, puis les assemble.
+	const merge = names.length > 1 ? MERGERS[type] : undefined;
+	const source = merge
+		? (/** @type {string | undefined} */ range) =>
+				Promise.allSettled(
+					names.map((name) => {
+						const load = sourcesFor([name]).sources[type];
+						return load ? load(range) : Promise.reject(new Error(`${name} : rien à lire`));
+					})
+				).then((results) => merge(results, names))
+		: (names.length ? sourcesFor(names) : base).sources[type];
 	if (!source) return /** @type {any} */ (fetchMockWidgets([type], offline)[type]);
 	if (offline.has(type)) return { data: null, status: 'down', source: 'live' };
 

@@ -929,6 +929,9 @@ test('plusieurs sources du même service, chacune sous son nom', () => {
 	assert.equal(sourcesProblem('node', ['pve-garage'], instances), null);
 	assert.match(String(sourcesProblem('node', ['proxmox', 'pve-garage'], instances)), /une seule/);
 	assert.match(String(sourcesProblem('node', ['tautulli'], instances)), /ne convient pas/);
+	// Invités réunit plusieurs hyperviseurs, deux Proxmox compris, mais jamais deux fois le même.
+	assert.equal(sourcesProblem('guests', ['proxmox', 'pve-garage'], instances), null);
+	assert.match(String(sourcesProblem('guests', ['proxmox', 'proxmox'], instances)), /deux fois/);
 	assert.match(String(sourcesProblem('node', ['nas'], instances)), /source inconnue : nas/);
 	assert.match(String(sourcesProblem('services', ['proxmox'], instances)), /toutes les sources/);
 });

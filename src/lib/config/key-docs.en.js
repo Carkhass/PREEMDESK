@@ -356,7 +356,7 @@ export const DOCS_EN = {
 	'layout.widgets.*.options.range':
 		'UPS: power draw graph range in hours: 1, 6, 24, 168 (7d), 720 (30d) or 8760 (1y). Default: 1h. Selectable on the card (1H ▾).',
 	'layout.widgets.*.sources':
-		'Sources read by this card, by provider name. Defaults to the first matching source. Hypervisor, Guests, Storage, Cameras, Downloads and UPS cards can appear multiple times with different sources; multi-source cards appear at most once per desk. Click the source name in the card title to switch.',
+		'Sources read by this card, by provider name. Defaults to the first matching source. The Guests card merges the hypervisors it names, two Proxmox included (sources: [proxmox, pve-garage]). Hypervisor, Guests, Storage, Cameras, Downloads and UPS cards can appear multiple times with different sources; multi-source cards appear at most once per desk. Click the source name in the card title to switch (checkboxes for Guests).',
 	'layout.widgets.*.options.file':
 		'Notes: Markdown file for this card, relative to notes.dir (e.g. Shopping.md, Projects/Home.md). Default: notes.md.',
 	'layout.widgets.*.options.stalledTorrentDays':

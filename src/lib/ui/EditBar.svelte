@@ -52,6 +52,8 @@
 
 	/** La recherche dans la bibliothèque : par nom, description ou rubrique. */
 	let query = $state('');
+	/** Le desk dont la suppression attend un second clic, sur le même bouton. @type {string | null} */
+	let removing = $state(null);
 	const groups = $derived(libraryGroups(library, query));
 
 	const TABS = [
@@ -145,7 +147,16 @@
 	</div>
 </div>
 
-<div id="edit-desks" popover class="library font-mono" role="dialog" aria-label="Desks">
+<div
+	id="edit-desks"
+	popover
+	class="library font-mono"
+	role="dialog"
+	aria-label="Desks"
+	ontoggle={(e) => {
+		if (e.newState === 'closed') removing = null;
+	}}
+>
 	<div class="group">
 		<strong class="title">DESKS</strong>
 		<div class="close cw-chain">
@@ -187,8 +198,17 @@
 						<button
 							type="button"
 							class="cmd arrow cw-chain-item"
-							aria-label={t('Supprimer {name}', { name: desk.name })}
-							onclick={() => onremovedesk(i)}>✕</button
+							class:confirm={removing === desk.id}
+							aria-label={removing === desk.id
+								? t('Confirmer la suppression de {name}', { name: desk.name })
+								: t('Supprimer {name}', { name: desk.name })}
+							onclick={() => {
+								if (removing !== desk.id) removing = desk.id;
+								else {
+									removing = null;
+									onremovedesk(i);
+								}
+							}}>{removing === desk.id ? t('OUI ?') : '✕'}</button
 						>
 					</div>
 				{/if}
@@ -442,6 +462,11 @@
 		min-width: 2.6rem;
 		justify-content: center;
 		padding-inline: 0.6rem;
+	}
+	.arrow.confirm {
+		background: var(--color-red);
+		color: #000;
+		font-weight: 700;
 	}
 	h3 {
 		margin: 0.7rem 0 0.3rem;

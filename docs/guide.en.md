@@ -35,6 +35,11 @@ Things Preemdesk does out of the box—or that are worth knowing about.
   sources with their keys stored in `.env`. Keys referencing Homepage env vars (`{{HOMEPAGE_VAR_…}}`) are listed under
   "manual follow-up". Existing entries are never overwritten.
 - **TEST a source** before saving it in **Settings › API**.
+- **The Proxmox token.** Datacenter › Permissions › API Tokens › Add: Proxmox shows the token ID
+  (`preemdesk@pve!dash`) and its secret once. The Token field joins them with an `=`: `preemdesk@pve!dash=8f3c…`. The
+  realm is `pve` for a user created in Proxmox, `pam` for a Linux account. Give the user the PVEAuditor role on `/`,
+  and the token too if "Privilege Separation" is ticked. Proxmox uses a self-signed certificate: tick "Accept
+  self-signed certificate".
 - **Already-added sources.** In **Settings › API**, **+ ADD AN API** groups sources alphabetically with their logos and
   marks already-configured ones with `✓ added`. Typing filters by name and `Enter` picks the first match.
 - **Services without YAML.** **Settings › Services › + ADD A SERVICE** adds a tile (name, group, URL, optional ping
@@ -116,6 +121,8 @@ Things Preemdesk does out of the box—or that are worth knowing about.
 - **Tabbed cards.** Stack multiple cards into one slot via **+ TABS** in Edit mode; the active tab is remembered.
 - **Multi-instance cards.** Multiple hypervisors or NASes get separate cards—click the source name in the title to
   choose.
+- **Guests from several hypervisors.** In the Guests card title, the source name opens checkboxes: each ticked
+  hypervisor joins the list, its guests under its name. An unreachable one shows as OFFLINE; the others stay.
 - **Per-card visibility & refresh rate.** Hovering a card title reveals its gear icon: toggle sub-blocks (`options.hide`)
   or set a custom polling interval (2 s to 1 h, clamped to what the source allows). **Refresh rate: eco** slows all
   other cards 3× for low-power devices.
@@ -159,7 +166,7 @@ Things Preemdesk does out of the box—or that are worth knowing about.
   **Settings › API › AI Model** (OpenRouter, Gemini, Ollama, Anthropic…). Read-only diagnostics with reversible
   pseudonymization (`HOST-1`, `DOMAIN-1`, `.env` scrubbing), daily token cap (`assistant.budget`, tracked by the **AI**
   card), persistent conversation journal (`≡ JOURNAL`), and outbound Telegram/Discord bots (zero inbound ports).
-- **Local MCP Server (`/mcp`).** Under **Settings › ADMIN › ASSISTANT // MCP › CREATE TOKEN**, generate a Bearer token
+- **Local MCP Server (`/mcp`).** Under **Settings › ADMIN › ASSISTANT//MCP › CREATE TOKEN**, generate a Bearer token
   to connect local Streamable HTTP MCP clients (Claude Code, Gemini CLI, VS Code, Cursor, LM Studio…). Read-only,
   LAN-only, secrets scrubbed at every level (`facts`, `logs`, `all`), disabled by `PREEMDESK_READONLY`.
 - **Notifications.** Outbound alerts to Discord, Telegram, ntfy, Gotify, or a JSON webhook, with optional `remind`

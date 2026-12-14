@@ -66,6 +66,7 @@ import {
 } from '#lib/providers/jellyfin.js';
 import { mapAdguard, mapNetwork } from '#lib/providers/network.js';
 import { machineRows } from '#lib/providers/zoom.js';
+import { mergeGuests } from '#lib/providers/merge.js';
 import { createPihole, mapPihole } from '#lib/providers/pihole.js';
 import { forgetSessions } from '#lib/providers/sessions.js';
 import { mapUnraidGuests, mapUnraidNode, mapUnraidStorage } from '#lib/providers/unraid.js';
@@ -2752,14 +2753,56 @@ test('zoom du flux : les services d’une machine, leurs débits par Caddy ou pa
 	});
 	assert.equal(more, 0);
 	assert.deepEqual(
-		rows.map((row) => [row.name, row.web, row.via, row.rateIn, row.rateOut]),
+		rows.map((row) => [row.name, row.web, row.docker, row.via, row.rateIn, row.rateOut]),
 		[
-			['gluetun', false, '', 9000, 300],
-			['Sonarr', true, '', 100, 900],
-			['radarr', false, '', 50, 5],
+			['gluetun', false, true, '', 9000, 300],
+			['Sonarr', true, true, '', 100, 900],
+			['radarr', false, true, '', 50, 5],
 			// Joint par l'adresse du tunnel : son trafic est dans celui du tunnel.
-			['qBittorrent', false, 'gluetun', null, null]
+			['qBittorrent', false, true, 'gluetun', null, null]
 		]
+	);
+	// Posé sur l'hôte lui-même (Glances sur Proxmox) : ni conteneur ni mesure.
+	const host = machineRows({
+		ip: '192.0.2.7',
+		dockerIp: '192.0.2.10',
+		items: [{ name: 'Glances', href: 'http://192.0.2.7:61208' }],
+		containers: [{ name: 'glances-pas-ici', state: 'running' }],
+		resolve: (url) => (String(url).includes('192.0.2.7') ? '192.0.2.7' : ''),
+		measures: {}
+	});
+	assert.deepEqual(
+		host.rows.map((row) => [row.name, row.docker, row.rateIn]),
+		[['Glances', false, null]]
+	);
+});
+
+test('Invités : plusieurs hyperviseurs dans une carte, chacun sous son hôte', () => {
+	/** @param {any} value @returns {PromiseSettledResult<any>} */
+	const ok = (value) => ({ status: 'fulfilled', value });
+	const merged = mergeGuests(
+		[
+			ok({ href: 'https://a:8006', guests: [{ id: '100', name: 'haos' }] }),
+			ok({ href: 'https://b:8006', guests: [{ id: '100', name: 'jeux' }] }),
+			{ status: 'rejected', reason: new Error('injoignable') }
+		],
+		['pve-a', 'pve-b', 'pve-c']
+	);
+	assert.equal(merged.source, 'pve-a + pve-b + pve-c');
+	assert.deepEqual(merged.hosts, ['pve-a', 'pve-b']);
+	assert.deepEqual(merged.offline, ['pve-c']);
+	// Deux invités 100 : chacun garde son hôte et l'interface qui l'ouvre.
+	assert.deepEqual(
+		merged.guests.map((/** @type {any} */ g) => [g.host, g.id, g.href]),
+		[
+			['pve-a', '100', 'https://a:8006'],
+			['pve-b', '100', 'https://b:8006']
+		]
+	);
+	// Toutes injoignables : la carte passe hors ligne.
+	assert.throws(
+		() => mergeGuests([{ status: 'rejected', reason: new Error('x') }], ['pve-a']),
+		/x/
 	);
 });
 

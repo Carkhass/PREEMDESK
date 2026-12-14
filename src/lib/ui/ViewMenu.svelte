@@ -2,7 +2,7 @@
 	import { placeMenu } from '#lib/ui/place-menu.js';
 	/**
 	 * Sur téléphone, l'étiquette d'une carte devient le sélecteur de ses vues : « RESSOURCES ▾ » ouvre la
-	 * liste des onglets, « FLUX // ACCÈS ▾ » celle des vues du flux. Aucune ligne de plus dans la carte.
+	 * liste des onglets, « FLUX//ACCÈS ▾ » celle des vues du flux. Aucune ligne de plus dans la carte.
 	 * À afficher dans un `.views-phone`, à côté de la chaîne d'onglets rangée dans un `.views-wide`.
 	 * @type {{
 	 *   id: string,

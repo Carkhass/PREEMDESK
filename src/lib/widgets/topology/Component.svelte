@@ -227,7 +227,7 @@
 	{/if}
 {/snippet}
 
-<Panel tag={t('TOPOLOGIE // HOMELAB')} {status} hasData={!!data} {tagAction}>
+<Panel tag={t('TOPOLOGIE//HOMELAB')} {status} hasData={!!data} {tagAction}>
 	{#snippet aside()}
 		<span
 			class="font-mono text-[.7rem]"

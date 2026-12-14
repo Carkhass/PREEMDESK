@@ -55,13 +55,16 @@ export const SOURCES_EN = {
 		machine: 'Proxmox node',
 		fields: {
 			node: { label: 'Node name' },
-			token: { help: 'Format: user@pam!name=value.' },
+			token: {
+				help: 'The token ID, an =, then its secret, both shown by Proxmox when you create it (preemdesk@pve!dash=8f3c…). The realm is pve for a user created in Proxmox, pam for a Linux account.'
+			},
 			storages: { label: 'Displayed volumes', help: 'All if empty.' }
 		},
 		docs: {
 			'': 'Node, guests, storage and load. A read-only token is enough (PVEAuditor role).',
 			node: 'Proxmox node name to display.',
-			token: 'Token in user@pam!name=value format, referenced via ${PVE_TOKEN} in .env.',
+			token:
+				'Token: its ID (user@realm!name), an =, then its secret, referenced via ${PVE_TOKEN} in .env. Realm pve for a user created in Proxmox, pam for a Linux account.',
 			storages: 'Volumes displayed in the Storage card. Omitted: all.'
 		}
 	},

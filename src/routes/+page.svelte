@@ -6,6 +6,7 @@
 	import { GLITCH_STEP_MS, glitchSection } from '#lib/fx/glitch.js';
 	import { playUi, setUiSound } from '#lib/fx/ui-sound.js';
 	import {
+		CARD_SOURCES,
 		cardSource,
 		freeSources,
 		mobileKey,
@@ -2132,24 +2133,39 @@
 		const free = new Set(freeSources(slot.type, liveLayout.widgets, instances, slot.index));
 		const choices = sourceChoices(slot.type, instances).filter((choice) => free.has(choice.name));
 		if (choices.length < 2) return null;
-		return {
-			choices,
-			busy: sourceBusy === slot.key,
-			error: sourceErrors[slot.key] ?? '',
-			choose: (name) => chooseSource(slot, name)
-		};
+		const busy = sourceBusy === slot.key;
+		const error = sourceErrors[slot.key] ?? '';
+		if (CARD_SOURCES[slot.type]?.mode === 'merge') {
+			// Plusieurs sources cochées : la carte les réunit, dans l'ordre du fichier.
+			const named = parseDataKey(slot.key).sources;
+			const selected = named.length ? named : [cardSource({ type: slot.type }, instances) ?? ''];
+			return {
+				choices,
+				selected,
+				busy,
+				error,
+				choose: (name) =>
+					chooseSource(
+						slot,
+						choices
+							.map((choice) => choice.name)
+							.filter((item) => (item === name) !== selected.includes(item))
+					)
+			};
+		}
+		return { choices, busy, error, choose: (name) => chooseSource(slot, [name]) };
 	}
 
 	/**
-	 * Écrit la source choisie dans le YAML, pour cette carte seule.
+	 * Écrit les sources choisies dans le YAML, pour cette carte seule.
 	 * @param {any} slot
-	 * @param {string} name
+	 * @param {string[]} names
 	 */
-	async function chooseSource(slot, name) {
+	async function chooseSource(slot, names) {
 		sourceBusy = slot.key;
 		sourceErrors = { ...sourceErrors, [slot.key]: '' };
 		const error = await postEdits({
-			cardSources: { ...placeOf(slot).at, type: slot.type, sources: [name] }
+			cardSources: { ...placeOf(slot).at, type: slot.type, sources: names }
 		});
 		sourceBusy = '';
 		if (error) {
@@ -2710,7 +2726,7 @@
 										{/each}
 										{#if !view.plateau?.cards?.length}
 											<div class="empty-desk">
-												<span class="empty-tag font-mono">{t('DESK // VIDE')}</span>
+												<span class="empty-tag font-mono">{t('DESK//VIDE')}</span>
 												<p class="empty-title">{t('Ce desk n’a encore aucune carte.')}</p>
 												{#if editing}
 													<p class="empty-desc">
@@ -2781,7 +2797,7 @@
 										{/each}
 									{:else}
 										<div class="empty-desk in-stack">
-											<span class="empty-tag font-mono">{t('DESK // VIDE')}</span>
+											<span class="empty-tag font-mono">{t('DESK//VIDE')}</span>
 											<p class="empty-title">{t('Ce desk n’a encore aucune carte.')}</p>
 											<p class="empty-desc">
 												{t(

@@ -5,7 +5,8 @@
  *
  * Une carte choisit ses sources avec `sources: [nom, …]` ; sans elle, elle prend la source par défaut
  * de chaque service, la première déclarée. Une carte d'hyperviseur n'en affiche qu'une ; une carte qui
- * réunit plusieurs services (compteurs, réseau…) en accepte plusieurs, une par service.
+ * réunit plusieurs services (compteurs, réseau…) en accepte plusieurs, une par service ; la carte Invités
+ * réunit les machines de plusieurs sources, deux Proxmox compris.
  *
  * @typedef {{ name: string, kind: string, config: Record<string, any> }} Instance
  */
@@ -20,13 +21,15 @@ export const SOURCE_NAME = /^[a-z0-9][a-z0-9-]{0,31}$/;
 
 /**
  * Combien de sources chaque carte affiche à la fois. `one` : une seule (un hyperviseur par carte).
- * `many` : une par service. Les cartes absentes d'ici (services, alertes, flux…) lisent toutes les
- * sources par défaut.
+ * `many` : une par service. `merge` : celles qu'elle coche, même deux du même service, lues chacune
+ * puis réunies (`MERGERS`, index.server.js). Les cartes absentes d'ici (services, alertes, flux…) lisent
+ * toutes les sources par défaut.
  */
 const CARD_MODES = /** @type {const} */ ({
 	// Un hyperviseur ou un NAS par carte : Proxmox ou Unraid.
 	node: 'one',
-	guests: 'one',
+	// Les invités de plusieurs hyperviseurs dans la même liste, chacun sous son hôte.
+	guests: 'merge',
 	storage: 'one',
 	// Ressources réunit les machines qu'elle nomme (`options.machines`), de toutes les sources.
 	traffic: 'many',
@@ -70,7 +73,7 @@ const CARD_MODES = /** @type {const} */ ({
 /**
  * Les services qui alimentent chaque carte (`cards` dans leur fiche), dans l'ordre du registre, et
  * combien d'entre eux elle affiche à la fois.
- * @type {Record<string, { kinds: string[], mode: 'one' | 'many' }>}
+ * @type {Record<string, { kinds: string[], mode: 'one' | 'many' | 'merge' }>}
  */
 export const CARD_SOURCES = Object.fromEntries(
 	Object.entries(CARD_MODES).map(([card, mode]) => [
@@ -91,7 +94,7 @@ export function providerInstances(providers) {
 }
 
 /**
- * Les sources entre lesquelles une carte à source unique peut choisir, dans l'ordre du fichier.
+ * Les sources entre lesquelles une carte peut choisir (une, ou plusieurs à cocher), dans l'ordre du fichier.
  * Vide pour une carte qui réunit plusieurs services : elle les lit tous.
  * @param {string} type
  * @param {{ name: string, kind: string }[]} instances
@@ -99,7 +102,7 @@ export function providerInstances(providers) {
  */
 export function sourceChoices(type, instances) {
 	const role = /** @type {Record<string, { kinds: string[], mode: string }>} */ (CARD_SOURCES)[type];
-	if (role?.mode !== 'one') return [];
+	if (role?.mode !== 'one' && role?.mode !== 'merge') return [];
 	return instances
 		.filter((instance) => role.kinds.includes(instance.kind))
 		.map(({ name, kind }) => ({ name, kind }));
@@ -131,7 +134,9 @@ export function freeSources(type, widgets, instances, except = -1) {
 	const taken = new Set(
 		widgets
 			.filter((widget, i) => i !== except && widget.type === type)
-			.map((widget) => cardSource(widget, instances))
+			.flatMap((widget) =>
+				widget.sources?.length ? widget.sources : [cardSource(widget, instances)]
+			)
 	);
 	return sourceChoices(type, instances)
 		.map((choice) => choice.name)
@@ -186,6 +191,7 @@ export function sourcesProblem(type, sources, instances) {
 	const role = CARD_SOURCES[type];
 	if (!role) return 'cette carte lit toutes les sources : `sources` ne la concerne pas';
 	if (role.mode === 'one' && sources.length > 1) return 'cette carte affiche une seule source';
+	if (new Set(sources).size < sources.length) return 'une source nommée deux fois';
 	const seen = new Set();
 	for (const name of sources) {
 		const instance = instances.find((item) => item.name === name);
@@ -194,7 +200,9 @@ export function sourcesProblem(type, sources, instances) {
 			const what = name === instance.kind ? name : `${name} (${instance.kind})`;
 			return `${what} ne convient pas : cette carte lit ${role.kinds.join(', ')}`;
 		}
-		if (seen.has(instance.kind)) return `deux sources ${instance.kind} : une seule par service`;
+		if (seen.has(instance.kind) && role.mode !== 'merge') {
+			return `deux sources ${instance.kind} : une seule par service`;
+		}
 		seen.add(instance.kind);
 	}
 	return null;

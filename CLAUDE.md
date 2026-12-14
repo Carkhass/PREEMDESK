@@ -105,7 +105,7 @@ docs/
   ce qui permet plusieurs sources du même service (`pve-garage: { kind: proxmox, … }`). Une carte lit la première
   source de chaque service, ou celles qu'elle nomme avec `sources: [...]` ; elle reçoit ses données sous sa clé
   `type@sources` (`src/lib/config/instances.js`). Une carte à source unique montre sa source dans son titre
-  (« STORAGE // UNRAID ») ; hors du mode édition, ce nom ouvre la liste des sources compatibles et écrit le choix. Plusieurs cartes du même type peuvent ainsi lire des sources
+  (« STORAGE//UNRAID ») ; hors du mode édition, ce nom ouvre la liste des sources compatibles et écrit le choix. Plusieurs cartes du même type peuvent ainsi lire des sources
   différentes. Une carte réunit aussi plusieurs services pour la même fonction, chacun par un adaptateur qui rend
   une forme commune : Plex (Tautulli) et Jellyfin dans la lecture en cours (`mergeNowPlaying`).
 - **Adresses** : une source ou un ping se joint par IP et port, par son reverse proxy, ou par nom de conteneur sur le

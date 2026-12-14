@@ -343,7 +343,7 @@
 {/snippet}
 
 <Panel
-	tag="FRIGATE // {data ? shown.length : '—'} CAM"
+	tag="FRIGATE//{data ? shown.length : '—'} CAM"
 	{status}
 	hasData={!!data}
 	{glitch}

@@ -10,6 +10,8 @@
 	/** @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading', options?: { hide?: string[], logos?: boolean }, onhide?: (hide: string[]) => Promise<string> }} */
 	let { data, status, options = {}, onhide } = $props();
 	const hidden = $derived(hiddenOf('guests', options.hide));
+	// Plusieurs hyperviseurs réunis : chaque groupe d'invités sous le nom de son hôte.
+	const grouped = $derived((data?.hosts?.length ?? 0) + (data?.offline?.length ?? 0) > 1);
 </script>
 
 {#snippet gear()}
@@ -34,10 +36,19 @@
 	{/snippet}
 
 	<ul class="list m-0 mt-1 min-h-0 flex-1 list-none overflow-y-auto p-0">
-		{#each data.guests as guest (guest.id)}
+		{#each data.offline ?? [] as host (host)}
+			<li class="host font-mono text-micro">
+				<span class="text-bright">{host.toUpperCase()}</span>
+				<span class="text-red">· {t('HORS LIGNE')}</span>
+			</li>
+		{/each}
+		{#each data.guests as guest, i (`${guest.host ?? ''}/${guest.id}`)}
+			{#if grouped && guest.host !== data.guests[i - 1]?.host}
+				<li class="host font-mono text-micro text-bright">{guest.host.toUpperCase()}</li>
+			{/if}
 			<li data-search>
 				<a
-					href={data.href}
+					href={guest.href ?? data.href}
 					class="row"
 					class:logos={options.logos}
 					class:stopped={guest.status === 'stopped'}
@@ -102,6 +113,19 @@
 	li {
 		flex: 1 0 auto;
 		display: flex;
+	}
+	/* Le nom de l'hôte au-dessus de ses invités : il ne prend pas sa part de la hauteur. */
+	li.host {
+		flex: 0 0 auto;
+		gap: 0.4rem;
+		padding: 0.45rem 0 0.15rem;
+		letter-spacing: 0.12em;
+		border-bottom: 1px solid var(--color-line-soft);
+	}
+	/* Un trait marque le passage d'un hyperviseur au suivant. */
+	li.host:not(:first-child) {
+		margin-top: 0.35rem;
+		border-top: 1px solid color-mix(in srgb, var(--acc) 45%, transparent);
 	}
 	.row {
 		flex: 1;

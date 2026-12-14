@@ -360,7 +360,7 @@
 			{#if active && !(active.loaded && booted)}
 				<div class="waiting" class:moving={animated}>
 					<p class="loading font-mono" role="status">
-						{t('CONNEXION')} // {active.name}<span class="cursor" aria-hidden="true">_</span>
+						{t('CONNEXION')}//{active.name}<span class="cursor" aria-hidden="true">_</span>
 					</p>
 				</div>
 			{/if}

@@ -224,7 +224,7 @@
 	aria-label={t('Champs de la carte {source}', { source })}
 >
 	<div class="head flex items-center justify-between gap-3">
-		<h2 class="cw-tag">{t('CHAMPS // {source}', { source: source.toUpperCase() })}</h2>
+		<h2 class="cw-tag">{t('CHAMPS//{source}', { source: source.toUpperCase() })}</h2>
 		<button type="button" class="link font-mono" onclick={() => dialog?.close()}
 			>{t('FERMER')}</button
 		>

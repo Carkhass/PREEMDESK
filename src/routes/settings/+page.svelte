@@ -538,7 +538,7 @@
 							</form>
 						{/if}
 					</Panel>
-					<Panel tag="ASSISTANT // MCP">
+					<Panel tag="ASSISTANT//MCP">
 						<p class="text">{t('settings.mcp.intro')}</p>
 						<p class="text">
 							{MCP_LEVELS[data.mcp?.level ?? 'facts']}

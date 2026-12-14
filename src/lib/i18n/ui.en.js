@@ -733,6 +733,7 @@ export const UI_EN = {
 		'Saved immediately to the YAML for this card.',
 	'Source de la carte': 'Card source',
 	Source: 'Source',
+	Sources: 'Sources',
 	ALERTES: 'ALERTS',
 	PERSO: 'CUSTOM',
 	RÉDUIRE: 'COMPACT',
@@ -1049,7 +1050,7 @@ export const UI_EN = {
 		'Mute all alerts (no banner or notification)',
 	'{title} : en sourdine jusqu’à {until}': '{title}: muted until {until}',
 	'Mettre en sourdine : {title}': 'Mute: {title}',
-	'ALERTES // {n}': 'ALERTS // {n}',
+	'ALERTES//{n}': 'ALERTS//{n}',
 	CRITIQUE: 'CRITICAL',
 	'maintenance « {name} » jusqu’à {until} · ': 'maintenance “{name}” until {until} · ',
 	'maintenance « {name} » · ': 'maintenance “{name}” · ',
@@ -1084,8 +1085,8 @@ export const UI_EN = {
 	'historique illisible ({error})': 'history unreadable ({error})',
 	Tout: 'All',
 	'Historique des alertes et de la disponibilité': 'Alert and availability history',
-	'HISTORIQUE // BILANS': 'HISTORY // REPORTS',
-	'HISTORIQUE // DISPONIBILITÉ': 'HISTORY // UPTIME',
+	'HISTORIQUE//BILANS': 'HISTORY//REPORTS',
+	'HISTORIQUE//DISPONIBILITÉ': 'HISTORY//UPTIME',
 	Durée: 'Time range',
 	'Les bilans de chaque période : dispo, pannes, réseau et courant, sauvegardes et stockage':
 		'Period reports: uptime, outages, network & power, backups and storage',
@@ -1327,7 +1328,7 @@ export const UI_EN = {
 	'Réponse illisible': 'Unreadable response',
 	Refusé: 'Denied',
 	'Champs de la carte {source}': 'Fields for {source} card',
-	'CHAMPS // {source}': 'FIELDS // {source}',
+	'CHAMPS//{source}': 'FIELDS//{source}',
 	'La réponse entière de l’API peut contenir ce qu’on ne montre pas : son arbre demande le mot de passe admin.':
 		'The full API response may contain hidden data: browsing its tree requires the admin password.',
 	'Lecture de l’API…': 'Reading API…',
@@ -1483,6 +1484,7 @@ export const UI_EN = {
 	vidéo: 'video',
 	'flux local': 'local flow',
 	'par Caddy': 'via Caddy',
+	'non mesuré': 'not measured',
 	'trafic du conteneur': 'container traffic',
 	'épaisseur = mesuré · chiffres au survol': 'thickness = measured · hover for numbers',
 	'chiffre et épaisseur = mesuré': 'number & thickness = measured',
@@ -1492,7 +1494,7 @@ export const UI_EN = {
 	'Détecter : ce que les sources connaissent et que le YAML ne décrit pas encore':
 		'Detect: what sources know that is not yet in YAML',
 	DÉTECTER: 'DETECT',
-	'FLUX // {lens}': 'FLOW // {lens}',
+	'FLUX//{lens}': 'FLOW//{lens}',
 	'Vue du flux': 'Flow view',
 	'Rien à dessiner : déclare': 'Nothing to draw: declare',
 	'dans ta config, ou lance DÉTECTER (au survol de cette carte).':
@@ -1574,7 +1576,7 @@ export const UI_EN = {
 	'Aucun lien dans ces groupes.': 'No links in these groups.',
 
 	// Widget Réseau
-	'ICE // RÉSEAU': 'ICE // NETWORK',
+	'ICE//RÉSEAU': 'ICE//NETWORK',
 
 	// Widget Hyperviseur (Node, Matrix, Top, views)
 	Mesures: 'Metrics',
@@ -1626,8 +1628,8 @@ export const UI_EN = {
 	'Aucune note.': 'No notes.',
 
 	// Widget Lecture (Plex Now)
-	'LECTURE // {n} FLUX': { one: 'NOW // {n} STREAM', other: 'NOW // {n} STREAMS' },
-	'LECTURE // NOW': 'NOW // PLAYING',
+	'LECTURE//{n} FLUX': { one: 'NOW//{n} STREAM', other: 'NOW//{n} STREAMS' },
+	'LECTURE//NOW': 'NOW//PLAYING',
 	'Ouvrir {name} dans un nouvel onglet': 'Open {name} in a new tab',
 	'{n} % lus': '{n}% played',
 	'AUCUN STREAM': 'NO STREAMS',
@@ -1716,7 +1718,7 @@ export const UI_EN = {
 	'Filtrer les services par groupe': 'Filter services by group',
 	TOUS: 'ALL',
 	'Bilan des services': 'Services summary',
-	'À VOIR // {n}': 'ATTENTION // {n}',
+	'À VOIR//{n}': 'ATTENTION//{n}',
 	'+{n} autres, en tête de leur colonne': '+{n} more, at the top of their column',
 	'Ordre des services de {name}': 'Service order in {name}',
 	'Aucun service dans cette rubrique.': 'No services in this group.',
@@ -1775,7 +1777,7 @@ export const UI_EN = {
 	'Détecter la topologie': 'Detect topology',
 	'Détecter la topologie : ce que les sources connaissent et que le YAML ne décrit pas encore':
 		'Detect topology: what sources know that is not yet in YAML',
-	'TOPOLOGIE // HOMELAB': 'TOPOLOGY // HOMELAB',
+	'TOPOLOGIE//HOMELAB': 'TOPOLOGY//HOMELAB',
 	DÉTECTÉ: 'DETECTED',
 	'Rien à dessiner : aucune source ne décrit encore ton réseau. Ajoute Proxmox à ta config, ou déclare':
 		'Nothing to draw: no source describes your network yet. Add Proxmox to your config, or declare',
@@ -2345,7 +2347,7 @@ export const UI_EN = {
 
 	// Écran de premier démarrage (OnboardingScreen)
 	'Initialisation de Preemdesk': 'Preemdesk initialization',
-	'INITIALISATION // PREMIER LANCEMENT': 'INITIALIZATION // FIRST BOOT',
+	'INITIALISATION//PREMIER LANCEMENT': 'INITIALIZATION//FIRST BOOT',
 	'EN VEILLE · AUCUNE SOURCE': 'STANDBY · NO SOURCES YET',
 	'Ton instance tourne proprement, sans télémétrie. Branche tes premiers services pour donner vie à tes desks, au biomoniteur POULS et à la topologie.':
 		'Your instance is running cleanly with zero telemetry. Connect your first services to bring your desks, PULSE biomonitor, and topology to life.',
@@ -2374,7 +2376,7 @@ export const UI_EN = {
 	'est actif.': 'is enabled.',
 
 	// Desk vide et parcours guidé pas-à-pas (OnboardingCoach)
-	'DESK // VIDE': 'DESK // EMPTY',
+	'DESK//VIDE': 'DESK//EMPTY',
 	'Ce desk n’a encore aucune carte.': 'This desk has no cards yet.',
 	'Ouvre la bibliothèque dans la barre du haut pour poser ta première carte.':
 		'Open the library in the top bar to place your first card.',

@@ -142,7 +142,7 @@
 									name: link.name
 								})}>{tag ?? label}</a
 							>{:else}{tag ?? label}{/if}{#if source}
-							{' // '}{#if (picker || ownMenu) && ready}<button
+							{'//'}{#if (picker || ownMenu) && ready}<button
 									bind:this={trigger}
 									type="button"
 									class="source-trigger"

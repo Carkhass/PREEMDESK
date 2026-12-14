@@ -34,6 +34,11 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   dans `.env`. Une clé rangée dans les variables de Homepage (`{{HOMEPAGE_VAR_…}}`) n'est pas importée : la liste
   « à faire à la main » le signale. Rien de ce qui existe déjà n'est remplacé.
 - **TESTER une source** avant de l'enregistrer, depuis Réglages › API.
+- **Le jeton de Proxmox.** Datacenter › Permissions › API Tokens › Add : Proxmox montre une fois l'ID du jeton
+  (`preemdesk@pve!dash`) et son secret. Le champ Jeton les réunit, séparés par un `=` :
+  `preemdesk@pve!dash=8f3c…`. Le royaume est `pve` pour un utilisateur créé dans Proxmox, `pam` pour un compte Linux.
+  Donne le rôle PVEAuditor sur `/` à l'utilisateur, et au jeton aussi si « Privilege Separation » est cochée. Proxmox
+  a un certificat auto-signé : coche « Accepter un certificat auto-signé ».
 - **Services déjà ajoutés.** Dans Réglages › API, + AJOUTER UNE API montre les services et leur logo, par
   groupe et par ordre alphabétique ; ceux qui ont déjà une source portent « ✓ ajouté ». Quelques lettres dans le champ
   n'en gardent que les noms qui les contiennent, et Entrée prend le premier.
@@ -138,6 +143,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Carte à onglets.** Plusieurs cartes dans la place d'une seule (charge, flux, sorties…) : + ONGLETS les choisit en
   mode édition, et le navigateur se souvient de l'onglet ouvert.
 - **Une carte par source.** Deux hyperviseurs, deux cartes : le nom de la source, dans le titre, ouvre le choix.
+- **Les invités de plusieurs hyperviseurs.** Dans le titre de la carte Invités, le nom de la source ouvre des cases à
+  cocher : chaque hyperviseur coché rejoint la liste, ses invités sous son nom. Un hyperviseur injoignable y est marqué
+  HORS LIGNE, les autres restent affichés.
 - **Des cartes qui ne défilent pas.** En mode édition, une carte au contenu fixe (hyperviseur, compteurs, onduleur,
   réseau, stockage) ne descend pas sous la hauteur où tout tient, et grandit d'elle-même si elle déborde. « Cartes plus
   petites que leur contenu », dans Affichage, rend la main : la carte descend au minimum de son type et défile.
@@ -243,7 +251,7 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Ce que l'assistant a dépensé.** La carte IA (bibliothèque, rubrique Outils) montre ses jetons du jour face à
   `assistant.budget` (orange à 80 %, rouge au plafond, où il se tait jusqu'à minuit), puis ceux de la semaine, du
   mois et de l'année, son niveau et son modèle. Le compte tient au redémarrage (`history/assistant-usage.json`).
-- **Brancher son agent IA (MCP).** Réglages › ADMIN › ASSISTANT // MCP › CRÉER UN JETON donne l'adresse
+- **Brancher son agent IA (MCP).** Réglages › ADMIN › ASSISTANT//MCP › CRÉER UN JETON donne l'adresse
   (`https://…/mcp`) et l'en-tête (`Authorization: Bearer …`) : tout agent qui tourne chez soi et parle MCP en HTTP
   (« Streamable HTTP ») avec un en-tête s'y branche. En ligne de commande :
   `claude mcp add --transport http preemdesk https://…/mcp --header "Authorization: Bearer …"` (Claude Code), la même

@@ -136,7 +136,7 @@ export function unshownCards(cards, instances) {
 			const first = role.kinds
 				.map((kind) => instances.find((instance) => instance.kind === kind)?.name)
 				.filter(Boolean);
-			return role.mode === 'one' ? first.slice(0, 1) : first;
+			return role.mode === 'many' ? first : first.slice(0, 1);
 		})
 	);
 	return instances.flatMap(({ name, kind }) => {

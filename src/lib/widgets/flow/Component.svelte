@@ -525,7 +525,7 @@
 {/snippet}
 
 <Panel
-	tag={t('FLUX // {lens}', { lens: LENS_TITLES[lens] ?? t('RÉSEAU') })}
+	tag={t('FLUX//{lens}', { lens: LENS_TITLES[lens] ?? t('RÉSEAU') })}
 	{status}
 	hasData={!!data}
 	{tabs}
@@ -537,14 +537,14 @@
 				id="flow-lenses"
 				label={bare
 					? (LENS_TITLES[lens] ?? lens)
-					: t('FLUX // {lens}', { lens: LENS_TITLES[lens] ?? t('RÉSEAU') })}
+					: t('FLUX//{lens}', { lens: LENS_TITLES[lens] ?? t('RÉSEAU') })}
 				title={t('Vue du flux')}
 				views={lenses.map((id) => ({ id, label: LENS_TITLES[id] ?? id }))}
 				current={lens}
 				onselect={choose}
 			/>
 		{:else if !bare}
-			<span class="cw-tag">{t('FLUX // {lens}', { lens: LENS_TITLES[lens] ?? t('RÉSEAU') })}</span>
+			<span class="cw-tag">{t('FLUX//{lens}', { lens: LENS_TITLES[lens] ?? t('RÉSEAU') })}</span>
 		{/if}
 	{/snippet}
 	{#snippet aside()}
