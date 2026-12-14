@@ -1,16 +1,12 @@
 @import 'tailwindcss';
-@import '@fontsource/rajdhani/latin-500.css';
-@import '@fontsource/rajdhani/latin-ext-500.css';
-@import '@fontsource/rajdhani/latin-600.css';
-@import '@fontsource/rajdhani/latin-ext-600.css';
-@import '@fontsource/rajdhani/latin-700.css';
-@import '@fontsource/rajdhani/latin-ext-700.css';
-@import '@fontsource/jetbrains-mono/latin-400.css';
-@import '@fontsource/jetbrains-mono/latin-ext-400.css';
-@import '@fontsource/jetbrains-mono/latin-500.css';
-@import '@fontsource/jetbrains-mono/latin-ext-500.css';
-@import '@fontsource/jetbrains-mono/latin-700.css';
-@import '@fontsource/jetbrains-mono/latin-ext-700.css';
+/* Une graisse entière, pas ses sous-ensembles un à un : ces fichiers-là n'ont pas d'unicode-range, la face latin-ext
+   (sans chiffres) passait alors devant et `ch` retombait à 0,5 em au lieu de la largeur d'un caractère. */
+@import '@fontsource/rajdhani/500.css';
+@import '@fontsource/rajdhani/600.css';
+@import '@fontsource/rajdhani/700.css';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/500.css';
+@import '@fontsource/jetbrains-mono/700.css';
 
 /* Palette et typo : voir docs/design-system.md. Accent et secondaire viennent du thème. */
 @theme {

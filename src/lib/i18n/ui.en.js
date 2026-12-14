@@ -2205,8 +2205,8 @@ export const UI_EN = {
 	'relevé depuis {at}': 'measured since {at}',
 	'services · {up} en ligne sur {total}': 'services · {up} of {total} online',
 	'conteneurs · {running} actifs sur {total}': 'containers · {running} of {total} running',
-	'qbittorrent · {total} torrents · {downloading} en cours':
-		'qbittorrent · {total} torrents · {downloading} downloading',
+	'{tag} · {total} téléchargements · {downloading} en cours':
+		'{tag} · {total} downloads · {downloading} downloading',
 	'lecture · {n} flux': { one: 'now playing · {n} stream', other: 'now playing · {n} streams' },
 	'lecture · aucun flux': 'now playing · no streams',
 

@@ -134,6 +134,8 @@ const clockSeconds = (text) =>
  * @returns {Snapshot}
  */
 export function mapSabnzbd(queue, history, now) {
+	// « * » est la catégorie par défaut de SABnzbd : pas une catégorie choisie.
+	const category = (/** @type {unknown} */ cat) => (cat === '*' ? '' : String(cat ?? ''));
 	const down = number(queue?.kbpersec) * 1024;
 	let first = true;
 	const waiting = (queue?.slots ?? []).map((/** @type {any} */ slot) => {
@@ -151,7 +153,7 @@ export function mapSabnzbd(queue, history, now) {
 			added_on: now,
 			completion_on: 0,
 			size,
-			category: String(slot.cat ?? '')
+			category: category(slot.cat)
 		};
 	});
 	const past = (history?.slots ?? []).map((/** @type {any} */ slot) => {
@@ -167,7 +169,7 @@ export function mapSabnzbd(queue, history, now) {
 			added_on: number(slot.completed),
 			completion_on: slot.status === 'Completed' ? number(slot.completed) : 0,
 			size: number(slot.bytes),
-			category: String(slot.category ?? '')
+			category: category(slot.category)
 		};
 	});
 	return { items: [...waiting, ...past], down, up: 0 };

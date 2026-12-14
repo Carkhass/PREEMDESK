@@ -8,7 +8,7 @@ const FIRST_DETECTIONS = 20;
  * @typedef {{
  *   services?: { name: string, state: string, meta: string }[],
  *   detections?: any[],
- *   torrents?: { total: number, downloading: number, stuck: string[] } | null,
+ *   torrents?: { total: number, downloading: number, stuck: string[], service?: string } | null,
  *   containers?: { total: number, running: number, failing: { name: string, reason: string }[], source?: string } | null,
  *   network?: { checks: { name: string, meta: string, ok: boolean, unknown?: boolean }[], stats: { label: string, value: string }[] } | null,
  *   streams?: { id: string, title: string, user: string }[],
@@ -31,6 +31,7 @@ export function diffEvents(before, now, at = Date.now()) {
 	const due = !before || at - (before.summaryAt ?? 0) >= SUMMARY_EVERY_MS;
 	// Portainer ou Docker : le journal dit lequel a vu les conteneurs, et les filtre à ce nom.
 	const containerTag = now.containers?.source ?? before?.containers?.source ?? 'portainer';
+	const torrentTag = now.torrents?.service ?? before?.torrents?.service ?? 'qbittorrent';
 
 	for (const service of now.services ?? []) {
 		const previous = before?.services?.find((other) => other.name === service.name);
@@ -86,8 +87,8 @@ export function diffEvents(before, now, at = Date.now()) {
 		const count = now.torrents.stuck.length;
 		lines.push(
 			count
-				? { kind: 'alert', text: t('log.torrents.stuck', { n: count }) }
-				: { kind: 'ok', text: t('log.torrents.clear') }
+				? { kind: 'alert', text: t('log.torrents.stuck', { n: count, tag: torrentTag }) }
+				: { kind: 'ok', text: t('log.torrents.clear', { tag: torrentTag }) }
 		);
 	}
 
@@ -159,6 +160,7 @@ export function diffEvents(before, now, at = Date.now()) {
 			lines.push({
 				kind: 'muted',
 				text: t('log.torrents.summary', {
+					tag: torrentTag,
 					total: now.torrents.total,
 					downloading: now.torrents.downloading
 				})
@@ -211,7 +213,8 @@ export function tickerItems(snapshot) {
 	}
 	if (snapshot.torrents) {
 		items.push(
-			t('qbittorrent · {total} torrents · {downloading} en cours', {
+			t('{tag} · {total} téléchargements · {downloading} en cours', {
+				tag: snapshot.torrents.service ?? 'qbittorrent',
 				total: snapshot.torrents.total,
 				downloading: snapshot.torrents.downloading
 			})

@@ -894,9 +894,13 @@ function build(config, revision, providers, named) {
 	if (network) found.network = network;
 
 	const stalledDays = thresholds.stalledTorrentDays ?? DEFAULT_STALLED_DAYS;
-	const qbittorrent = providers.qbittorrent
-		? createQbittorrent(providers.qbittorrent, request)
-		: null;
+	const clients = /** @type {const} */ (['transmission', 'deluge', 'sabnzbd', 'nzbget']);
+	// La carte qui nomme un autre client que qBittorrent lit celui-là, même si qBittorrent est déclaré.
+	const namedClient = clients.find((kind) => named.has(kind) && providers[kind]);
+	const qbittorrent =
+		providers.qbittorrent && !namedClient
+			? createQbittorrent(providers.qbittorrent, request)
+			: null;
 	/** @type {(() => Promise<any>) | undefined} */
 	let torrents = qbittorrent ? shared(() => qbittorrent.summary(stalledDays)) : undefined;
 	if (qbittorrent) {
@@ -909,9 +913,7 @@ function build(config, revision, providers, named) {
 	// carte et le bilan des bloqués.
 	const downloader = qbittorrent
 		? undefined
-		: /** @type {const} */ (['transmission', 'deluge', 'sabnzbd', 'nzbget']).find(
-				(kind) => providers[kind]
-			);
+		: (namedClient ?? clients.find((kind) => providers[kind]));
 	if (downloader) {
 		const client = createDownloader(downloader, providers[downloader], request);
 		const read = shared(() => client.read(stalledDays));
@@ -927,7 +929,9 @@ function build(config, revision, providers, named) {
 		found.requests = withSource(seerr.requests, providers.overseerr.sourceName ?? 'overseerr');
 	}
 	// Les images en retard : What's Up Docker, sinon Cup.
-	const watcher = /** @type {const} */ (['wud', 'cup']).find((kind) => providers[kind]);
+	const watcher =
+		/** @type {const} */ (['wud', 'cup']).find((kind) => named.has(kind) && providers[kind]) ??
+		/** @type {const} */ (['wud', 'cup']).find((kind) => providers[kind]);
 	if (watcher) {
 		const config = providers[watcher];
 		found.updates = withSource(

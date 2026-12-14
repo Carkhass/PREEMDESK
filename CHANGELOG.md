@@ -5,6 +5,15 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Téléchargements, essayés en vrai** (Transmission, Deluge, SABnzbd, NZBGet) :
+  - une carte qui nomme sa source la lit enfin. Avant, les cartes Téléchargements et Mises à jour lisaient toujours
+    le premier client déclaré (qBittorrent d'abord, ou What's Up Docker), quelle que soit la source choisie ;
+  - le bandeau et le journal nomment le vrai client (« transmission · 3 téléchargements · 1 en cours »), plus
+    toujours qBittorrent ;
+  - SABnzbd : sa catégorie par défaut, `*`, ne s'affiche plus comme une catégorie.
+- **Colonnes de chiffres à la bonne largeur** : les polices étaient chargées par sous-ensemble, sans `unicode-range`,
+  et l'unité `ch` ne valait que 0,5 em. Une durée de six caractères (« 12 min ») débordait et ouvrait une barre de
+  défilement ; les colonnes de 13 cartes retrouvent la largeur prévue.
 - **Image Docker : `latest` est désormais la dernière version publiée**, pour amd64 et arm64, et non plus le dernier push.
   La branche principale passe sur `edge` (amd64) : qui veut chaque changement aussitôt remplace `:latest` par `:edge`.
 - **Jeton Proxmox expliqué** : le champ Jeton et le guide disent comment le composer (`ID du jeton=secret`, royaume

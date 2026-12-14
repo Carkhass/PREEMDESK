@@ -74,6 +74,8 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
 
 ## Typo
 - Titres / texte : **Rajdhani** 500–700. Données, libellés : **JetBrains Mono**.
+- Polices importées par graisse entière (`@fontsource/…/400.css`), jamais par sous-ensemble (`latin-400.css`) : ces
+  fichiers-là n'ont pas d'`unicode-range`, et `ch` retombe à 0,5 em au lieu de la largeur d'un caractère mono.
 - Libellés : mono .68rem, MAJUSCULES, interlettrage .16em, `#8a8a8a`.
 
 ## Effets

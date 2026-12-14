@@ -80,11 +80,11 @@ export const MESSAGES = {
 		'log.plex.watch': '[plex] {user} regarde {title}',
 		'log.plex.end': '[plex] fin de {title}',
 		'log.torrents.stuck': {
-			one: '[qbittorrent] {n} téléchargement bloqué',
-			other: '[qbittorrent] {n} téléchargements bloqués'
+			one: '[{tag}] {n} téléchargement bloqué',
+			other: '[{tag}] {n} téléchargements bloqués'
 		},
-		'log.torrents.clear': '[qbittorrent] plus aucun téléchargement bloqué',
-		'log.torrents.summary': '[qbittorrent] {total} torrents · {downloading} en cours',
+		'log.torrents.clear': '[{tag}] plus aucun téléchargement bloqué',
+		'log.torrents.summary': '[{tag}] {total} téléchargements · {downloading} en cours',
 		'log.container.ok': '[{tag}] {name} est de nouveau opérationnel',
 		'log.containers.summary': '[{tag}] {running} conteneurs actifs sur {total}',
 		'log.network.failed': '[réseau] {name} en défaut · {meta}',
@@ -199,11 +199,11 @@ export const MESSAGES = {
 		'log.plex.watch': '[plex] {user} is watching {title}',
 		'log.plex.end': '[plex] {title} ended',
 		'log.torrents.stuck': {
-			one: '[qbittorrent] {n} download stalled',
-			other: '[qbittorrent] {n} downloads stalled'
+			one: '[{tag}] {n} download stalled',
+			other: '[{tag}] {n} downloads stalled'
 		},
-		'log.torrents.clear': '[qbittorrent] no stalled download left',
-		'log.torrents.summary': '[qbittorrent] {total} torrents · {downloading} downloading',
+		'log.torrents.clear': '[{tag}] no stalled download left',
+		'log.torrents.summary': '[{tag}] {total} downloads · {downloading} downloading',
 		'log.container.ok': '[{tag}] {name} is healthy again',
 		'log.containers.summary': '[{tag}] {running} of {total} containers running',
 		'log.network.failed': '[network] {name} failing · {meta}',

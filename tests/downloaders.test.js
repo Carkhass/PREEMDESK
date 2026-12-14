@@ -153,7 +153,7 @@ test('SABnzbd : le premier en cours porte le débit, un échec se range avec les
 					percentage: '0',
 					mb: '500',
 					mbleft: '500',
-					cat: 'tv'
+					cat: '*'
 				}
 			]
 		},
@@ -194,6 +194,8 @@ test('SABnzbd : le premier en cours porte le débit, un échec se range avec les
 		['Réussi']
 	);
 	assert.deepEqual(card.categories, ['movies', 'tv']);
+	// « * », la catégorie par défaut de SABnzbd, n'en est pas une.
+	assert.equal(items[1].category, '');
 });
 
 test('NZBGet : progression par la taille restante, durée par le débit, échecs et réussites', () => {

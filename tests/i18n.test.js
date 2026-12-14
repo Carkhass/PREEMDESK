@@ -146,13 +146,19 @@ test('unités (octets, débits, uptime) et bandeau NET//FEED suivent la langue',
 		});
 		assert.ok(enItems.includes('services · 2 of 2 online'));
 		assert.ok(enItems.includes('containers · 5 of 6 running'));
-		assert.ok(enItems.includes('qbittorrent · 10 torrents · 2 downloading'));
+		assert.ok(enItems.includes('qbittorrent · 10 downloads · 2 downloading'));
 		assert.ok(enItems.includes('now playing · 1 stream'));
 
 		setLocale('fr-FR');
 		assert.equal(formatBytes(13.6 * 1024 ** 3), '13.6 Go');
 		assert.equal(formatRate(58 * 1024), '58 Ko/s');
 		assert.equal(formatUptime(8 * 86400), '8j 00h');
+		// Le bandeau nomme le client qui tient les téléchargements, pas toujours qBittorrent.
+		assert.ok(
+			tickerItems({
+				torrents: { total: 4, downloading: 1, stuck: [], service: 'sabnzbd' }
+			}).includes('sabnzbd · 4 téléchargements · 1 en cours')
+		);
 	} finally {
 		setLocale('fr-FR');
 	}
