@@ -429,8 +429,8 @@ test('Beszel : la machine nommée, en pourcentages, et une machine arrêtée met
 	assert.equal(node.pressure, 'load 0.42');
 	// Beszel 0.21 et plus : `bb` en octets/s, relevé sur un vrai hub ; `b` (Mo/s) avant.
 	const legacy = mapBeszel(records, 'atelier').net;
-	records.items[0].info = { ...records.items[0].info, b: undefined, bb: 1.5e6 };
-	assert.equal(mapBeszel(records, 'atelier').net, legacy);
+	const recent = { items: [{ name: 'atelier', status: 'up', info: { bb: 1.5e6 } }] };
+	assert.equal(mapBeszel(recent).net, legacy);
 	assert.notEqual(legacy, '');
 	assert.equal(mapBeszel(records).name, 'ATELIER');
 	assert.throws(() => mapBeszel(records, 'nas'), /nas down/);
