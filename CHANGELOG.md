@@ -5,6 +5,11 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Réseau et proxy, essayés en vrai** (Technitium, Nginx Proxy Manager, Traefik, CrowdSec, Headscale) :
+  - Technitium : l'heure en cours compte, par les minutes de `LastHour` ; sa case horaire reste vide jusqu'à la fin
+    de l'heure, et la carte Réseau restait à 0 tout au long de la première ;
+  - Certificats : chaque colonne s'arrête à son texte le plus long ; à court de place, hôte et émetteur perdent leur
+    vide avant de défiler.
 - **Surveillance, essayée en vrai** (Uptime Kuma, Gatus, What's Up Docker, Cup, Beszel, Healthchecks) :
   - Beszel 0.21 et plus : le débit réseau revient dans la carte Hyperviseur (`bb`, en octets/s, à la place de `b`) ;
   - What's Up Docker 9 exige son compte administrateur : la fiche le dit, le champ reste facultatif pour les

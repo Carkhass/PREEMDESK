@@ -33,6 +33,14 @@
 			.filter(Boolean)
 			.join(' · ');
 	const fine = $derived(data ? data.total - data.expired - data.soon : 0);
+	/** La plus longue valeur de chaque colonne, en caractères : la police est à chasse fixe. */
+	const widest = (/** @type {(row: any) => string} */ text) =>
+		Math.max(
+			6,
+			...(data?.rows ?? []).map((/** @type {any} */ row) => String(text(row) ?? '').length)
+		);
+	const hostCh = $derived(widest((row) => row.host));
+	const issuerCh = $derived(widest((row) => row.reason ?? row.issuer));
 </script>
 
 <Panel tag={t('CERTIFICATS')} {status} hasData={!!data}>
@@ -45,7 +53,7 @@
 		</span>
 	{/snippet}
 
-	<div class="wrap font-mono">
+	<div class="wrap font-mono" style:--host="{hostCh}ch" style:--issuer="{issuerCh}ch">
 		<div class="row head cw-label" aria-hidden="true">
 			<span></span><span>{t('HÔTE')}</span><span class="issuer">{t('ÉMETTEUR')}</span><span
 				class="num">{t('RESTE')}</span
@@ -87,7 +95,12 @@
 	.row {
 		position: relative;
 		display: grid;
-		grid-template-columns: 0.45rem minmax(0, 1.4fr) minmax(0, 1fr) 6ch;
+		/* Chaque colonne s'arrête à son texte le plus long : à court de place, elles perdent d'abord leur vide, à
+		   parts égales, avant qu'un texte défile. Le reste de la largeur va aux jours, alignés à droite. Le
+		   rem de plus : la marge du fondu de `.cw-clip`. */
+		grid-template-columns:
+			0.45rem minmax(0, calc(var(--host) + 1rem)) minmax(0, calc(var(--issuer) + 1rem))
+			minmax(6ch, 1fr);
 		gap: 0.6rem;
 		align-items: center;
 		min-height: 1.55rem;

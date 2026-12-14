@@ -5,12 +5,40 @@
  */
 
 /**
- * @param {any} stats `response` de `/api/dashboard/stats/get`
+ * Les requêtes de l'heure en cours, que `LastDay` ne compte pas encore : Technitium ne remplit sa dernière case
+ * horaire qu'une fois l'heure finie. On prend alors les minutes de `LastHour` qui en font partie ; rien si la
+ * case est déjà remplie.
+ * @param {any} day `response` de `stats/get?type=LastDay&utc=true`
+ * @param {any} hour `response` de `stats/get?type=LastHour&utc=true`
+ */
+export function currentHour(day, hour) {
+	/** @param {any} chart @param {string} label @returns {number[]} */
+	const series = (chart, label) =>
+		chart?.datasets?.find((/** @type {any} */ set) => set.label === label)?.data ?? [];
+	const last = day?.mainChartData?.labels?.at(-1);
+	const start = Date.parse(last);
+	if (!Number.isFinite(start) || series(day.mainChartData, 'Total').at(-1)) {
+		return { queries: 0, blocked: 0 };
+	}
+	const minutes = hour?.mainChartData?.labels ?? [];
+	/** @param {string} label */
+	const sum = (label) =>
+		series(hour.mainChartData, label).reduce(
+			(total, value, i) => (Date.parse(minutes[i]) >= start ? total + (Number(value) || 0) : total),
+			0
+		);
+	return { queries: sum('Total'), blocked: sum('Blocked') };
+}
+
+/**
+ * @param {any} stats `response` de `/api/dashboard/stats/get?type=LastDay`
  * @param {any} settings `response` de `/api/settings/get`
+ * @param {any} [hour] `response` de `/api/dashboard/stats/get?type=LastHour`
  * @returns {import('./network.js').DnsFilter}
  */
-export function mapTechnitium(stats, settings) {
+export function mapTechnitium(stats, settings, hour) {
 	const counts = stats?.stats ?? {};
+	const now = currentHour(stats, hour);
 	return {
 		name: 'Technitium',
 		source: 'technitium',
@@ -18,8 +46,8 @@ export function mapTechnitium(stats, settings) {
 		version: typeof settings?.version === 'string' ? settings.version : null,
 		running: Boolean(stats || settings),
 		protection: typeof settings?.enableBlocking === 'boolean' ? settings.enableBlocking : null,
-		queries: typeof counts.totalQueries === 'number' ? counts.totalQueries : null,
-		blocked: typeof counts.totalBlocked === 'number' ? counts.totalBlocked : null,
+		queries: typeof counts.totalQueries === 'number' ? counts.totalQueries + now.queries : null,
+		blocked: typeof counts.totalBlocked === 'number' ? counts.totalBlocked + now.blocked : null,
 		// Technitium ne donne pas de temps de réponse moyen.
 		latencyMs: null
 	};
@@ -49,10 +77,11 @@ export function createTechnitium(config, json) {
 			label: 'Technitium'
 		}).then(technitiumAnswer);
 	return async () => {
-		const [stats, settings] = await Promise.all([
-			get('/api/dashboard/stats/get?type=LastDay').catch(() => undefined),
-			get('/api/settings/get').catch(() => undefined)
+		const [stats, settings, hour] = await Promise.all([
+			get('/api/dashboard/stats/get?type=LastDay&utc=true').catch(() => undefined),
+			get('/api/settings/get').catch(() => undefined),
+			get('/api/dashboard/stats/get?type=LastHour&utc=true').catch(() => undefined)
 		]);
-		return mapTechnitium(stats, settings);
+		return mapTechnitium(stats, settings, hour);
 	};
 }

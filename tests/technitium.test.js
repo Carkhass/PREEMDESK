@@ -41,3 +41,36 @@ test('Technitium : jeton dans l’adresse ; un jeton refusé, qui répond pourta
 	assert.equal(technitium.accept?.('{"status":"invalid-token"}')?.message, 'jeton refusé');
 	assert.equal(technitium.accept?.('{"status":"ok","response":{}}'), null);
 });
+
+test('Technitium : l’heure en cours, que LastDay laisse vide, s’ajoute par les minutes de LastHour', () => {
+	// Relevé sur un vrai Technitium : la dernière case de LastDay reste à 0 tant que l'heure n'est pas finie.
+	const day = {
+		stats: { totalQueries: 500, totalBlocked: 40 },
+		mainChartData: {
+			labels: ['2026-12-14T22:00:00.0000000Z', '2026-12-14T23:00:00.0000000Z'],
+			datasets: [
+				{ label: 'Total', data: [500, 0] },
+				{ label: 'Blocked', data: [40, 0] }
+			]
+		}
+	};
+	const hour = {
+		mainChartData: {
+			labels: [
+				'2026-12-14T22:59:00.0000000Z',
+				'2026-12-14T23:00:00.0000000Z',
+				'2026-12-14T23:01:00.0000000Z'
+			],
+			datasets: [
+				{ label: 'Total', data: [7, 10, 4] },
+				{ label: 'Blocked', data: [1, 3, 2] }
+			]
+		}
+	};
+	const filter = mapTechnitium(day, {}, hour);
+	// La minute de 22:59 est déjà dans la case de 22 h : seules 23:00 et 23:01 s'ajoutent.
+	assert.deepEqual([filter.queries, filter.blocked], [514, 45]);
+	// Case de l'heure déjà remplie : rien en double.
+	day.mainChartData.datasets[0].data[1] = 14;
+	assert.equal(mapTechnitium(day, {}, hour).queries, 500);
+});
