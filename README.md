@@ -72,7 +72,7 @@ Bazarr, Healthchecks, Syncthing), embedded **Web Page** card (Grafana panels, st
 ## Try the Demo (10 seconds, no trace)
 
 ```sh
-docker run --rm -p 3000:3000 -e ORIGIN=http://localhost:3000 ghcr.io/carkhass/preemdesk:0.9
+docker run --rm -p 3000:3000 -e ORIGIN=http://localhost:3000 ghcr.io/carkhass/preemdesk:latest
 ```
 
 Open `http://localhost:3000` and click **EXPLORE INTERACTIVE DEMO** (or go straight to `http://localhost:3000/?demo=1`):
@@ -84,7 +84,7 @@ available while no source or service is configured.
 The image is completely stateless: configuration, secrets, notes, wallpapers and history live in `/data`.
 
 ```sh
-docker run -d --name preemdesk -p 3000:3000 -v preemdesk_data:/data -e ORIGIN=http://localhost:3000 ghcr.io/carkhass/preemdesk:0.9
+docker run -d --name preemdesk -p 3000:3000 -v preemdesk_data:/data -e ORIGIN=http://localhost:3000 ghcr.io/carkhass/preemdesk:latest
 ```
 
 Or with **Docker Compose** (Portainer, Dockge, Compose stack), also with a named volume:
@@ -92,7 +92,7 @@ Or with **Docker Compose** (Portainer, Dockge, Compose stack), also with a named
 ```yaml
 services:
   preemdesk:
-    image: ghcr.io/carkhass/preemdesk:0.9
+    image: ghcr.io/carkhass/preemdesk:latest
     container_name: preemdesk
     restart: unless-stopped
     ports:
@@ -118,8 +118,8 @@ Behind a reverse proxy, set `ORIGIN` to your public URL (`https://desk.example.o
 [docker-compose.yml](docker-compose.yml) and [docs/guide.en.md](docs/guide.en.md#installing-with-docker) for Docker
 networking, socket proxy, secrets (`*_FILE`), and host probes ([docs/probes.en.md](docs/probes.en.md)).
 
-Releases publish multi-arch images (`linux/amd64` and `linux/arm64` for Raspberry Pi 4/5): `0.9` follows the newest
-`0.9.x` release, `latest` is the newest release. `edge` follows every push to `main` (`linux/amd64`) and may break. To hear about new versions, use
+Releases publish multi-arch images (`linux/amd64` and `linux/arm64` for Raspberry Pi 4/5): `0.10` follows the newest
+`0.10.x` release, `latest` is the newest release. `edge` follows every push to `main` (`linux/amd64`) and may break. To hear about new versions, use
 **Watch › Custom › Releases** on GitHub.
 
 ## Supported Sources (60)

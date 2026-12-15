@@ -74,7 +74,7 @@ Markdown (compatible avec un coffre Obsidian), des favoris, la météo, un fil d
 ## Essayer la démo (10 secondes, sans laisser de trace)
 
 ```sh
-docker run --rm -p 3000:3000 -e ORIGIN=http://localhost:3000 ghcr.io/carkhass/preemdesk:0.9
+docker run --rm -p 3000:3000 -e ORIGIN=http://localhost:3000 ghcr.io/carkhass/preemdesk:latest
 ```
 
 Ouvre `http://localhost:3000` et clique sur **EXPLORE INTERACTIVE DEMO** (ou va directement sur
@@ -88,7 +88,7 @@ Avec Docker. L'image ne contient rien de propre à ton homelab : la config, les 
 vivent dans le volume monté en `/data`.
 
 ```sh
-docker run -d --name preemdesk -p 3000:3000 -v preemdesk_data:/data -e ORIGIN=http://localhost:3000 ghcr.io/carkhass/preemdesk:0.9
+docker run -d --name preemdesk -p 3000:3000 -v preemdesk_data:/data -e ORIGIN=http://localhost:3000 ghcr.io/carkhass/preemdesk:latest
 ```
 
 Ou en **Docker Compose** (Portainer, Dockge, pile Compose), avec un volume nommé aussi :
@@ -96,7 +96,7 @@ Ou en **Docker Compose** (Portainer, Dockge, pile Compose), avec un volume nomm�
 ```yaml
 services:
   preemdesk:
-    image: ghcr.io/carkhass/preemdesk:0.9
+    image: ghcr.io/carkhass/preemdesk:latest
     container_name: preemdesk
     restart: unless-stopped
     ports:
@@ -123,8 +123,8 @@ Derrière un reverse proxy, `ORIGIN` prend l'adresse publique (`https://desk.exa
 reste : joindre les services par leur nom de conteneur, Docker sans Portainer, secrets, sondes de température
 ([docs/sondes.md](docs/sondes.md)).
 
-Chaque version est publiée pour amd64 et arm64 (Raspberry Pi 4 et 5, en 64 bits) : `0.9` suit la dernière version
-`0.9.x`, `latest` est la dernière version. `edge` suit chaque push sur la branche principale, en amd64 seulement, et peut casser.
+Chaque version est publiée pour amd64 et arm64 (Raspberry Pi 4 et 5, en 64 bits) : `0.10` suit la dernière version
+`0.10.x`, `latest` est la dernière version. `edge` suit chaque push sur la branche principale, en amd64 seulement, et peut casser.
 Pour être prévenu d'une nouvelle version : **Watch › Custom › Releases** sur GitHub.
 
 ## Sources prises en charge
