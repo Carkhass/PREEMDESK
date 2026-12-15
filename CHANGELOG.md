@@ -3,6 +3,11 @@
 Les versions suivent [SemVer](https://semver.org/lang/fr/) : avant 1.0, une version mineure peut changer le YAML,
 toujours relu sans perte (l'ancien format se convertit au premier enregistrement).
 
+## Non publié
+
+- **Service hors ligne, un visage** : dans la carte Services, un visage aux yeux en croix, à franges rouge et cyan
+  comme le logo, remplace « xP » ; noir dans la case rouge d'À VOIR, blanc devant le nom.
+
 ## 0.10.0 — 15 décembre 2026
 
 - **Compteurs à la carte** : une roue crantée, dans le coin de la carte (elle n'a pas de titre), masque des cases

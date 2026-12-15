@@ -293,7 +293,7 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   correction, sans attendre le prochain relevé ; la carte Alertes suit. Du réseau local seulement.
 - **Ce qui est surveillé :** un service est testé par son `ping`, sinon par son `href` ; `ping: false` le garde
   dans la carte sans le surveiller (un serveur de jeu qu'on allume de temps en temps).
-- **Service hors ligne :** « xP », yeux en croix et langue tirée ; « ! » pour un service en alerte.
+- **Service hors ligne :** un visage aux yeux en croix, à franges rouge et cyan ; « ! » pour un service en alerte.
 - **Ordre des services à la main :** le crayon, à côté de l'ordre « custom » de la carte Services.
 
 ### Machines, stockage et conteneurs

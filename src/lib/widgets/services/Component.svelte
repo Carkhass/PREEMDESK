@@ -10,6 +10,7 @@
 	import Panel from '#lib/ui/Panel.svelte';
 	import ServiceLogo from '#lib/ui/ServiceLogo.svelte';
 	import { logoOf } from './logos.js';
+	import DeadFace from '#lib/ui/DeadFace.svelte';
 	import { boardRows, filterServices, moveWithin, orderServices, sortServices } from './filter.js';
 
 	/**
@@ -381,7 +382,11 @@
 		use:marquee={`${service.name} · ${service.meta}`}
 	>
 		{#if options.logos}<ServiceLogo id={logoOf(service)} />{/if}
-		<span class="name cw-clip"><span>{service.name}</span></span>
+		<span class="name cw-clip"
+			><span
+				>{#if service.state === 'off'}<DeadFace />{/if}{service.name}</span
+			></span
+		>
 		<span class="leader" aria-hidden="true"></span>
 		<span class="meta cw-clip font-mono"><span>{service.meta}</span></span>
 		{#if service.state === 'off' || service.state === 'warn'}
@@ -484,7 +489,7 @@
 								rel={issue.href ? 'noopener noreferrer' : undefined}
 							>
 								<span class="glyph font-mono" aria-hidden="true"
-									>{#if issue.state === 'off'}<span class="dead">xP</span>{:else}!{/if}</span
+									>{#if issue.state === 'off'}<DeadFace />{:else}!{/if}</span
 								>
 								<span class="issue-text">
 									<span class="issue-head">
@@ -672,12 +677,6 @@
 	}
 	.issue.off {
 		--state: var(--color-red);
-	}
-	.dead {
-		display: inline-block;
-		font-size: 0.8rem;
-		letter-spacing: 0.05em;
-		transform: rotate(90deg);
 	}
 	.glyph {
 		flex: none;
@@ -973,16 +972,12 @@
 	.line.warn .name::before {
 		content: '! ';
 	}
-	/* Hors ligne : « xP », yeux en croix et langue tirée, tourné pour regarder vers le haut. Une croix seule
-	   se lisait comme un bouton pour fermer. */
-	.line.off .name::before {
-		content: 'xP';
-		display: inline-block;
+	/* Hors ligne : un visage aux yeux en croix, blanc à franges rouge et cyan. Une croix seule se lisait comme
+	   un bouton pour fermer. */
+	.line.off .name :global(.dead-face) {
 		margin-right: 0.35em;
-		font-family: var(--font-mono);
-		font-size: 0.8em;
-		font-weight: 700;
-		transform: rotate(90deg);
+		color: var(--color-ink);
+		vertical-align: -0.14em;
 	}
 	.line.idle {
 		color: var(--color-label);
