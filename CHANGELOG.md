@@ -5,6 +5,19 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **DÉTECTER voit tous les Proxmox** : topologie et flux lisent chaque source Proxmox, plus seulement la première.
+  Chaque hôte a son plateau dans la topologie, ses invités dessus ; ceux d'un second portent le nom de sa source
+  (`pve-garage/205`), deux hôtes pouvant numéroter pareil. Les topologies déjà écrites ne changent pas.
+- **Flux : plus d'ouverture automatique des machines.** Une machine (Docker, Frigate…) ne déploie ses services
+  qu'au clic sur ▸ : chaque changement de vue s'affiche sans à-coup.
+- **Flux : une colonne trop haute passe en quinconce.** Ses blocs se rangent sur deux rangs décalés quand la carte a
+  la largeur, au lieu d'être coupés en haut et en bas ; les liens du second rang passent entre ceux du premier.
+- **Flux, une vue TOUT lisible.** Des colonnes fixes et titrées : ORIGINES, RÉSEAU, ENTRÉE, MACHINES, STOCKAGE.
+  Chaque hôte est un cadre qui contient ses invités, sans trait entre eux. Plusieurs liens d'une même source vers un
+  cadre font un seul tronc « ×N », qui se ramifie à son entrée. Le DNS, la vidéo et les messages restent pâles
+  jusqu'au survol d'un de leurs blocs. Internet n'apparaît plus en double : un trait qui y revient est retourné.
+- **Topologie, deux plateaux** : les pistes d'un plateau ne passent plus devant les invités d'un autre, et tourner la
+  scène à la souris ne sélectionne plus les noms des blocs.
 - **Service hors ligne, un visage** : dans la carte Services, un visage aux yeux en croix, à franges rouge et cyan
   comme le logo, remplace « xP » ; noir dans la case rouge d'À VOIR, blanc devant le nom.
 - **Certificat expiré : une alerte simple**, plus critique : l'accès en https gêne, mais rien ne casse ni ne se perd.

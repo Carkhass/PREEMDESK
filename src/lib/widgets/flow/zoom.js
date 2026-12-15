@@ -20,21 +20,6 @@ export const zoomable = (node) => !!node?.ip && ['guest', 'host'].includes(node.
  */
 
 /**
- * Les machines qui se déploient d'elles-mêmes : celles qu'on peut ouvrir au bout du chemin (à droite en
- * Entrant et Accès, à gauche en Sortant), quand la carte loge le chemin entier et les colonnes des services.
- * @param {string} lens
- * @param {string[][]} columns Les colonnes de la vue.
- * @param {Map<string, any>} nodes
- * @param {number} room Les colonnes que la carte loge dans sa largeur.
- * @returns {any[]}
- */
-export function autoZoomTargets(lens, columns, nodes, room) {
-	if (!ZOOM_LENSES.includes(lens) || room < columns.length + ZOOM_COLUMNS) return [];
-	const end = (lens === 'sortant' ? columns[0] : columns[columns.length - 1]) ?? [];
-	return end.map((id) => nodes.get(id)).filter(zoomable);
-}
-
-/**
  * Les colonnes de la vue qui mènent aux machines (Entrant) ou qui en partent (Sortant), réduites à ce chemin,
  * les plus proches d'elles d'abord gardées : autant que `room` en laisse.
  * @param {string[]} ids

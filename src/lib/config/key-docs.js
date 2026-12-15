@@ -248,13 +248,16 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'topology.nodes.*.label': 'Seconde ligne, sous le nom.',
 	'topology.nodes.*.status':
 		'État du nœud : service:Nom (section services), check:Nom (carte réseau), guest:ID ou container:Nom.',
-	'topology.nodes.*.guest': "Numéro de l'invité Proxmox que représente ce nœud : état, adresse et charge en viennent.",
+	'topology.nodes.*.guest':
+		"Numéro de l'invité Proxmox que représente ce nœud : état, adresse et charge en viennent. Un invité d'un autre Proxmox que le premier porte le nom de sa source : pve-garage/205.",
 	'topology.nodes.*.ip': 'Adresse, pour une machine sans agent invité ou hors de Proxmox.',
 	'topology.nodes.*.metric': 'Mesure affichée sur le nœud, ex. docker.<tunnel>.clients.',
 	'topology.nodes.*.volume': "Volume Proxmox dont l'occupation s'affiche.",
 	'topology.links': 'Les liens entre nœuds.',
-	'topology.links.*.from': "Départ : id d'un nœud, « host » ou numéro d'un invité.",
-	'topology.links.*.to': "Arrivée : id d'un nœud, « host » ou numéro d'un invité.",
+	'topology.links.*.from':
+		"Départ : id d'un nœud, « host » ou numéro d'un invité ; pour un autre Proxmox, pve-garage/host ou pve-garage/205.",
+	'topology.links.*.to':
+		"Arrivée : id d'un nœud, « host » ou numéro d'un invité ; pour un autre Proxmox, pve-garage/host ou pve-garage/205.",
 	'topology.links.*.kind': 'Nature du lien, qui fixe son trait et ses vues.',
 	'topology.links.*.label': 'Texte sur le lien.',
 	'topology.links.*.metric':

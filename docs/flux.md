@@ -68,10 +68,19 @@ Flux place les nœuds en colonnes en suivant le sens des liens de la vue, puis l
 les croisements. Le DNS reste en marge, en bas de sa colonne. La Topologie place par zones : bordure à
 gauche, hôte et invités au centre, stockage et sorties à droite, appareils devant.
 
-La vue **Tout** réunit tous les sujets, avec trois règles pour qu'elle se lise de gauche à droite :
-Internet est aux deux bouts (ce qui en vient à gauche, ce qui y va à droite), deux liens opposés ne font
-qu'un trait, et les chiffres restent sur les blocs des tunnels ou s'affichent au survol. Dans toutes les
-vues, un lien qui saute des colonnes passe entre leurs blocs, et survoler un bloc atténue les éléments qui n'y sont
+La vue **Tout** réunit tous les sujets en colonnes fixes, titrées par rôle :
+
+- **Origines** : Internet, la maison, les appareils ;
+- **Réseau** : le routeur ;
+- **Entrée** : tunnels, proxy, VPN ;
+- **Machines** et **Stockage**.
+
+Un hôte y est un cadre qui contient ses invités, sans trait entre eux. Plusieurs liens d'une même source vers
+un cadre font un seul tronc « ×N », qui se ramifie à son entrée. Deux liens opposés ne font qu'un trait, et
+chaque trait va de gauche à droite. Les chiffres restent sur les blocs des tunnels ou s'affichent au survol.
+Le DNS, la vidéo et les messages restent pâles jusqu'au survol d'un de leurs blocs.
+
+Dans toutes les vues, un lien qui saute des colonnes passe entre leurs blocs, et survoler un bloc atténue les éléments qui n'y sont
 pas reliés. Mesuré à zéro, un lien reste fin et n'affiche pas de chiffre.
 
 ## Mesures

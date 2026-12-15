@@ -317,11 +317,38 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
 - **Zoom du flux** — Fait : le bouton ▸ d'une machine l'ouvre ; le reste du flux s'efface, elle glisse au bord
   (gauche en Entrant, droite en Sortant, View Transitions) et ses services se déploient sur trois colonnes
   aérées, chacun avec son débit ; une carte large garde le chemin qui y mène (`pathColumns`, une colonne pour
-  11 rem) ; assez large pour le chemin et les trois colonnes, elle ouvre seules les machines au bout du chemin
-  (`autoZoomTargets`), et seulement celles qui ont des services à montrer, refermée à la main une machine le reste ; plusieurs machines ouvertes, chacune face à sa
+  11 rem) ; une machine ne s'ouvre qu'au clic (l'ouverture d'elles-mêmes des machines au bout du chemin, retirée en
+  déc. 2026, ralentissait l'affichage de chaque vue) ; plusieurs machines ouvertes, chacune face à sa
   bande de services, la place partagée selon leurs besoins (`shareRoom`) (`src/lib/widgets/flow/zoom.js`, colonnes fournies à la carte ; `machineRows`,
   `src/lib/providers/zoom.js`). Caddy pour ce qui passe par lui, sinon le compteur du conteneur ; la règle qui
   rattache une tuile à son conteneur est celle de Services (`containerOfItem`).
+- **Quinconce du flux** — Fait : une colonne dont les blocs ne tiennent pas dans la hauteur passe sur deux rangs
+  décalés d'une demi-hauteur, la plus débordante d'abord, tant que chaque bloc garde 8 rem de large
+  (`staggerColumns`, `src/lib/widgets/flow/layout.js`). La carte mesure ses blocs dans le navigateur et retient les
+  colonnes par leur contenu : une autre vue n'en hérite pas, et la colonne redevient simple quand la place revient.
+  Chaque bloc prend deux rangées de grille (`minmax(1rem, 1fr)`), une colonne dédoublée deux parts de largeur
+  (`columnTracks`, en `cqw`). Le routeur accepte le milieu d'un écart serré (4 px, `TIGHT_LANE`) et vise, en
+  traversant une colonne, la hauteur où il en sort : un lien vers le second rang passe entre deux blocs du premier.
+  Au-delà de deux rangs, ce qui déborde reste coupé.
+- **Vue d'ensemble du flux (TOUT)** — Fait. `overviewLayout` (`src/lib/widgets/flow/layout.js`) place chaque
+  nœud selon son rôle (`ROLES`) : Internet, la maison et les appareils ; le routeur ; tunnels, proxy et VPN ; le
+  reste ; le NAS. Les colonnes vides sont retirées, puis chacune s'ordonne comme dans les autres vues (`untangle`).
+  - **Sens des traits.** Un lien qui irait de droite à gauche est retourné, ses deux débits échangés. Internet n'a
+    donc plus de double d'arrivée : `overview` ne fait plus que réunir les liens opposés.
+  - **Cadres.** Un invité de la colonne des machines va dans le cadre de son hôte (`hostOfGuest`, le premier
+    Proxmox à défaut). Un proxy ou un tunnel invité reste dans sa colonne. Un lien entre deux blocs d'un même cadre
+    n'est pas tracé.
+  - **Troncs.** Deux liens ou plus d'une source et d'une nature vers un même cadre deviennent un tronc vers le
+    cadre, avec la somme des débits et `count`. Ses `twigs` partent du bout du tronc, dans un second passage de
+    `traceLinks` ; mesurés à zéro, ils sont fins et sans paquets.
+  - **Grille.** Le cadre est une sous-grille (`subgrid`) de sa colonne : une rangée pour son titre, une par invité.
+    En quinconce, ce sont des demi-rangées, et seul un cadre de trois invités ou plus se décale.
+  - **Routeur.** Il trace un lien dans la même colonne en arc à droite. Un bloc dans un cadre traversé compte comme
+    le cadre seul.
+  - **Secondaire.** Les liens `faint` (DNS, vidéo, messages) restent à 30 % d'opacité jusqu'au survol d'un de
+    leurs blocs.
+
+  Ce qui ne tient pas, même en quinconce, reste coupé.
 - **Topologie en circuit imprimé** — Fait (maquette : artifact « Topologie en circuit ») : chaque lien est une
   piste routée sur une grille au sol (`routeTraces`, `src/lib/widgets/topology/traces.js`, A* : coût aux coudes,
   aux croisements, aux pistes étrangères longées ou côtoyées ; les pistes d'un même bloc se rejoignent en tronc),
@@ -332,6 +359,13 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   pivote plus au survol : glissée à la souris (4 px avant que le clic ne devienne une rotation), elle tourne
   (une largeur de carte pour un tour) et se penche, puis
   reprend son angle `RETURN_MS` (3 s) après ; cadrée à son angle d'origine, elle peut déborder pendant ce temps.
+- **Plusieurs Proxmox** — Fait : la détection et le graphe lisent chaque source Proxmox, pas seulement la première
+  (`otherHosts`, `src/lib/providers/index.server.js`). Un autre que le premier a son hôte `source/host` et ses invités
+  `source/numéro` (`otherHost`, `prefixGuests`, `hostOfGuest`, `graph.js`) : deux hôtes numérotent pareil, et le premier
+  garde `host` et ses numéros nus, ceux des topologies déjà écrites. Le schéma accepte ces ids dans les liens. Chaque
+  hôte a son plateau dans la scène, les uns derrière les autres (`layoutScene`), chacun ses invités (`plateOf`) ; une
+  piste d'un plateau à l'autre se trace et monte sur chaque socle (`splitOnFloor` prend plusieurs socles). Restent : deux
+  Proxmox d'un même cluster, dont chacun rendrait tous les invités, et le stockage des autres hôtes, non lu.
 - **Box dans le flux** — Fait : la détection place la box entre Internet et la maison, à son nom, avec sa ligne mesurée
   (`wan`, `router.down` et `router.up`). Les autres box suivront par un adaptateur de la même forme.
 - **Flux, sens des liens** — Deux points laissés en l'état (nov. 2026). Le stockage : un montage ou un partage non

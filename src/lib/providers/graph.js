@@ -28,8 +28,9 @@ import { hostOfUrl } from './places.js';
  *   hosted?: { name: string, severity?: string, host?: string, ip?: string }[],
  *   hostName?: string,
  *   hostIp?: string,
- *   hasHost?: boolean
- * }} GraphState
+ *   hasHost?: boolean,
+ *   hosts?: { id: string, ip: string, node?: any }[]
+ * }} GraphState `hosts` : les autres Proxmox que le premier (`otherHost`).
  */
 
 export const NODE_KINDS = [
@@ -62,6 +63,36 @@ export const LINK_KINDS = [
 	'other'
 ];
 export const LENSES = ['acces', 'entrant', 'sortant', 'stockage', 'maison', 'tout'];
+
+/**
+ * Un autre Proxmox que le premier : son hôte et ses invités portent le nom de sa source (`pve-garage/host`,
+ * `pve-garage/205`), deux hôtes pouvant numéroter pareil. Le premier garde `host` et ses numéros nus.
+ * @param {string} source
+ */
+export const otherHost = (source) => `${source}/host`;
+
+/**
+ * L'hôte d'un invité préfixé (`pve-garage/205` → `pve-garage/host`) ; `null` pour un invité du premier.
+ * @param {string | null | undefined} guest
+ */
+export const hostOfGuest = (guest) =>
+	guest?.includes('/') ? otherHost(guest.slice(0, guest.indexOf('/'))) : null;
+
+/**
+ * Les invités et adresses d'un autre Proxmox, préfixés de son nom.
+ * @template {{ id: string }} G
+ * @param {string} source
+ * @param {G[]} [guests]
+ * @param {Record<string, string>} [addresses]
+ */
+export function prefixGuests(source, guests = [], addresses = {}) {
+	return {
+		guests: guests.map((guest) => ({ ...guest, id: `${source}/${guest.id}` })),
+		addresses: Object.fromEntries(
+			Object.entries(addresses).map(([id, ip]) => [`${source}/${id}`, ip])
+		)
+	};
+}
 
 /** @type {Record<string, string>} */
 const LENS_OF_KIND = {
@@ -158,13 +189,15 @@ function worstOf(services) {
 function nodeView(config, state) {
 	const guest = config.guest ? state.guests?.find((item) => item.id === config.guest) : null;
 	const isHost = config.kind === 'host';
-	const node = isHost ? state.node : null;
+	const other = isHost ? state.hosts?.find((host) => host.id === config.id) : null;
+	const node = isHost ? (other ? other.node : state.node) : null;
 	const ip =
-		config.ip ?? (config.guest ? state.addresses?.[config.guest] : isHost ? state.hostIp : '');
+		config.ip ??
+		(config.guest ? state.addresses?.[config.guest] : isHost ? (other?.ip ?? state.hostIp) : '');
 	const volume = config.volume ? state.volumes?.find((item) => item.name === config.volume) : null;
 	const rate = config.guest ? state.guestRates?.[config.guest] : null;
 	const typeLabel = guest
-		? `${guest.kind} ${guest.id}`
+		? `${guest.kind} ${guest.id.split('/').at(-1)}`
 		: config.guest
 			? t('invité {id}', { id: config.guest })
 			: '';
@@ -232,6 +265,11 @@ function completeNodes(declared, state) {
 			kind: 'host',
 			name: state.node?.name ?? state.hostName ?? t('HÔTE')
 		});
+	}
+	for (const host of state.hosts ?? []) {
+		if (declared.some((node) => node.id === host.id)) continue;
+		const source = host.id.slice(0, host.id.indexOf('/'));
+		nodes.push({ id: host.id, kind: 'host', name: host.node?.name ?? source.toUpperCase() });
 	}
 	return nodes;
 }
@@ -324,7 +362,12 @@ export function buildGraph(graph, state = {}, { detected = false } = {}) {
 		/** @type {typeof nodes} */
 		const behind =
 			node.kind === 'host'
-				? nodes.filter((other) => other.guest)
+				? nodes.filter(
+						(other) =>
+							other.guest &&
+							hostOfGuest(other.guest) ===
+								(state.hosts?.some((host) => host.id === node.id) ? node.id : null)
+					)
 				: node.kind === 'proxy'
 					? links.flatMap((link) => {
 							const to = link.from === node.id ? byId.get(link.to) : undefined;
@@ -383,7 +426,7 @@ export function ipOfUrl(url) {
  *   addresses?: Record<string, string>,
  *   gateway?: string,
  *   box?: { name: string, ip: string } | null,
- *   storages?: { name: string, type: string, server: string }[],
+ *   storages?: { name: string, type: string, server: string, host?: string }[],
  *   tunnel?: { name: string, services: string[] } | null,
  *   caddy?: { ip: string, upstreams: string[], container?: string } | null,
  *   adguardIp?: string,
@@ -391,8 +434,10 @@ export function ipOfUrl(url) {
  *   cameras?: { ip: string, count: number } | null,
  *   players?: { name: string, metric: string, ip: string }[],
  *   hosted?: { name: string, ip?: string }[],
+ *   hosts?: { id: string, ip: string }[],
  *   resolve?: (url: string) => string
- * }} found `resolve` : l'IP derrière une adresse, nom de conteneur compris (`places.js`). `caddy.container` :
+ * }} found `hosts` : les autres Proxmox (`otherHost`), leurs invités déjà préfixés dans `guests` et
+ * `addresses`, leurs partages marqués de leur `host` dans `storages`. `resolve` : l'IP derrière une adresse, nom de conteneur compris (`places.js`). `caddy.container` :
  * Caddy tourne dans ce conteneur, et n'est donc pas un invité. `players` : les lecteurs (Plex, Jellyfin) et
  * leur machine, où se rattachent leurs flux locaux (`plex.lan`) et distants (`plex.wan`).
  * @returns {{ nodes: NodeConfig[], links: LinkConfig[] }}
@@ -409,7 +454,10 @@ export function discoverGraph(found) {
 	const serviceAt = (ip) => hosted.find((service) => service.ip === ip);
 	/** @param {string | undefined} ip */
 	const machine = (ip) =>
-		!ip ? null : (guestByIp.get(ip) ?? (ip === found.hostIp ? 'host' : null));
+		!ip
+			? null
+			: (guestByIp.get(ip) ??
+				(ip === found.hostIp ? 'host' : (found.hosts?.find((host) => host.ip === ip)?.id ?? null)));
 
 	const players = (found.players ?? []).flatMap((player) => {
 		const to = machine(player.ip);
@@ -452,7 +500,7 @@ export function discoverGraph(found) {
 	}
 
 	// Stockage : chaque serveur NFS ou SMB déclaré dans Proxmox.
-	/** @type {Map<string, { name: string, type: string }[]>} */
+	/** @type {Map<string, { name: string, type: string, host?: string }[]>} */
 	const servers = new Map();
 	for (const storage of found.storages ?? []) {
 		servers.set(storage.server, [...(servers.get(storage.server) ?? []), storage]);
@@ -471,13 +519,16 @@ export function discoverGraph(found) {
 			volume: shares[0].name,
 			...(service ? { status: `service:${service.name}` } : {})
 		});
-		if (found.hasHost) {
-			const types = [...new Set(shares.map((share) => share.type.toUpperCase()))];
+		// Un lien par hôte qui monte ce serveur, avec ses seuls partages.
+		for (const from of new Set(shares.map((share) => share.host ?? 'host'))) {
+			if (from === 'host' && !found.hasHost) continue;
+			const mine = shares.filter((share) => (share.host ?? 'host') === from);
+			const types = [...new Set(mine.map((share) => share.type.toUpperCase()))];
 			links.push({
-				from: 'host',
+				from,
 				to: id,
 				kind: 'storage',
-				label: `${types.join(' + ')}${shares.length > 1 ? ` ×${shares.length}` : ''}`
+				label: `${types.join(' + ')}${mine.length > 1 ? ` ×${mine.length}` : ''}`
 			});
 		}
 	});

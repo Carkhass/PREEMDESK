@@ -186,7 +186,8 @@ Things Preemdesk does out of the box—or that are worth knowing about.
   MySpeed), per-interface traffic graphs, Freebox/OPNsense/UniFi/OpenWrt router metrics, Cloudflare Tunnel + DNS filters
   (AdGuard, Pi-hole, Technitium), automatic HTTPS certificate checks (including Caddy, NPM, Traefik), Uptime Kuma /
   Gatus, CrowdSec bans, Tailscale / Headscale expiring keys, interactive 3D PCB **Topology**, and animated **Flow** with
-  per-host service zoom.
+  per-host service zoom. Each declared Proxmox gets its own plate in Topology; a second one's guests carry its source
+  name (`pve-garage/205`).
 - **Media & Cameras.** Unified Now Playing (Plex/Tautulli, Jellyfin, Emby, Navidrome, Audiobookshelf), Downloads
   (qBittorrent, Transmission, Deluge, SABnzbd, NZBGet), Prowlarr indexers, Sonarr/Radarr/Lidarr + iCal calendar (14 d or
   monthly view), Seerr requests, Immich/Nextcloud/Paperless counters, and live Frigate cameras (go2rtc MSE + 24 h event

@@ -14,6 +14,8 @@ const LABEL_CHAR = 7;
 const PACKET_LEVELS = 3;
 /** Marge autour d'un bloc pour un trait qui passe à côté. */
 const LANE_MARGIN = 6;
+/** L'écart le plus étroit où un trait passe encore, entre deux blocs d'une colonne en quinconce. */
+const TIGHT_LANE = 4;
 const NO_PACKETS = { count: 0, seconds: 0, small: true };
 
 /**
@@ -62,9 +64,17 @@ function laneY(wanted, blocks, height) {
 		y <= height - LANE_MARGIN &&
 		!blocks.some((block) => y > block.top - LANE_MARGIN && y < block.bottom + LANE_MARGIN);
 	if (isFree(wanted)) return wanted;
+	const sorted = [...blocks].sort((a, b) => a.top - b.top);
+	// Une colonne serrée (en quinconce) n'a pas la marge : le milieu d'un écart suffit au trait.
+	const middles = sorted
+		.slice(1)
+		.map((block, i) => ({ above: sorted[i].bottom, below: block.top }))
+		.filter((gap) => gap.below - gap.above >= TIGHT_LANE)
+		.map((gap) => (gap.above + gap.below) / 2);
 	const free = blocks
 		.flatMap((block) => [block.top - LANE_MARGIN, block.bottom + LANE_MARGIN])
 		.filter(isFree)
+		.concat(middles)
 		.sort((a, b) => Math.abs(a - wanted) - Math.abs(b - wanted));
 	// Colonne trop serrée : le trait passe derrière, les blocs restent lisibles.
 	return free[0] ?? wanted;
@@ -78,10 +88,21 @@ function laneY(wanted, blocks, height) {
  * @returns {{ left: number, right: number, y: number }[]}
  */
 function lanes({ x1, y1, x2, y2 }, blocks, height) {
+	const crossed = blocks.filter((block) => block.left >= x1 && block.right <= x2);
+	// Un bloc dans un cadre traversé de part en part compte avec lui : le trait passe entre les cadres.
+	const inFrame = (/** @type {Rect} */ block) =>
+		crossed.some(
+			(frame) =>
+				frame !== block &&
+				frame.left <= block.left &&
+				frame.right >= block.right &&
+				frame.top <= block.top &&
+				frame.bottom >= block.bottom
+		);
 	/** @type {Map<number, Rect[]>} */
 	const columns = new Map();
-	for (const block of blocks) {
-		if (block.left < x1 || block.right > x2) continue;
+	for (const block of crossed) {
+		if (inFrame(block)) continue;
 		const key = Math.round(block.left);
 		columns.set(key, [...(columns.get(key) ?? []), block]);
 	}
@@ -91,7 +112,8 @@ function lanes({ x1, y1, x2, y2 }, blocks, height) {
 			const left = Math.min(...column.map((block) => block.left));
 			const right = Math.max(...column.map((block) => block.right));
 			// Une scène encore sans largeur, sur un desk masqué : pas de division par zéro.
-			const progress = x2 > x1 ? ((left + right) / 2 - x1) / (x2 - x1) : 0;
+			// Le trait est à sa hauteur d'arrivée en sortant de la dernière colonne qu'il traverse.
+			const progress = x2 > x1 ? (right - x1) / (x2 - x1) : 0;
 			return { left, right, y: laneY(y1 + (y2 - y1) * progress, column, height) };
 		});
 }
@@ -150,11 +172,14 @@ export function traceLinks(rects, links, quietKinds = [], stageHeight) {
 		const b = rects[link.to];
 		const y1 = starts.get(link) ?? middle(a);
 		const y2 = ends.get(link) ?? middle(b);
-		// Un lien qui revient en arrière part par la gauche et arrive par la droite.
+		// Un lien qui revient en arrière part par la gauche et arrive par la droite ; dans la même
+		// colonne, il part et arrive par la droite, en arc.
 		const forward = b.left >= a.right;
-		const x1 = forward ? a.right : a.left;
+		const beside = !forward && b.left < a.right && b.right > a.left;
+		const x1 = forward || beside ? a.right : a.left;
 		const x2 = forward ? b.left : b.right;
 		const bend = forward ? (x2 - x1) / 2 : -Math.max(40, Math.abs(x1 - x2) / 2);
+		const arc = Math.max(24, Math.abs(y2 - y1) / 3);
 		const width = link.down ? THIN : thickness(link.rate);
 		const quiet = quietKinds.includes(link.kind);
 		const passes = forward ? lanes({ x1, y1, x2, y2 }, blocks, height) : [];
@@ -164,8 +189,9 @@ export function traceLinks(rects, links, quietKinds = [], stageHeight) {
 		let at = { x: x1, y: y1 };
 		let d = `M${x1.toFixed(1)} ${y1.toFixed(1)}`;
 		for (const stop of [...passes, { left: x2, right: x2, y: y2 }]) {
-			const half = forward ? (stop.left - at.x) / 2 : bend;
-			d += `C${(at.x + half).toFixed(1)} ${at.y.toFixed(1)} ${(stop.left - half).toFixed(1)} ${stop.y.toFixed(1)} ${stop.left.toFixed(1)} ${stop.y.toFixed(1)}`;
+			const half = forward ? (stop.left - at.x) / 2 : beside ? arc : bend;
+			const back = beside ? stop.left + arc : stop.left - half;
+			d += `C${(at.x + half).toFixed(1)} ${at.y.toFixed(1)} ${back.toFixed(1)} ${stop.y.toFixed(1)} ${stop.left.toFixed(1)} ${stop.y.toFixed(1)}`;
 			if (stop.right > stop.left) d += `L${stop.right.toFixed(1)} ${stop.y.toFixed(1)}`;
 			at = { x: stop.right, y: stop.y };
 		}
@@ -175,6 +201,9 @@ export function traceLinks(rects, links, quietKinds = [], stageHeight) {
 			d,
 			width,
 			measured: link.rate != null,
+			// Le bout du trait : un tronc s'y ramifie.
+			endX: x2,
+			endY: y2,
 			x: label ? (label.left + label.right) / 2 : (x1 + x2) / 2,
 			y: (label ? label.y : (y1 + y2) / 2) - width / 2 - 3,
 			packets: link.down ? NO_PACKETS : packets(twoWay ? link.forward : link.rate, quiet),

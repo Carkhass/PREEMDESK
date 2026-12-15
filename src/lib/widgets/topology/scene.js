@@ -4,10 +4,11 @@
  *
  * @typedef {{ id: string, kind: string, name: string, state?: string, guest?: string | null, ram?: number | null, full?: number | null }} SceneNode
  * @typedef {{ from: string, to: string }} SceneLink
- * @typedef {SceneNode & { x: number, y: number, w: number, d: number, h: number, base: number, plate: boolean, onPlate: boolean, level: number | null, color: string }} PlacedNode
+ * @typedef {SceneNode & { x: number, y: number, w: number, d: number, h: number, base: number, plate: boolean, onPlate: boolean, plateOf: string | null, level: number | null, color: string }} PlacedNode `plateOf` : le plateau (son hôte) où se pose un invité, et celui d'un hôte.
  */
 
 import { KIND_LOGOS, LOGOS, logoOf } from '../services/logos.js';
+import { hostOfGuest } from '#lib/providers/graph.js';
 import { routeTraces, splitOnFloor } from './traces.js';
 
 /** Jusqu'où la scène se penche quand on la tire de haut en bas. */
@@ -33,6 +34,8 @@ const LOGO_UNITS = 1.6;
 const MIN_LOGO_PX = 16;
 const MAX_LOGO_PX = 40;
 const SVG = 'http://www.w3.org/2000/svg';
+/** L'allée entre deux plateaux, quand plusieurs Proxmox ont chacun le leur. */
+const PLATE_GAP = 2.5;
 
 /** @type {Record<string, string>} */
 const COLORS = {
@@ -60,21 +63,31 @@ const FIRST_ON_PLATE = ['proxy', 'dns', 'broker'];
  * @returns {PlacedNode[]}
  */
 export function layoutScene(nodes) {
-	const host = nodes.find((node) => node.kind === 'host');
-	const guests = host
-		? nodes
-				.filter((node) => node.guest)
-				.sort(
-					(a, b) =>
-						Number(!FIRST_ON_PLATE.includes(a.kind)) - Number(!FIRST_ON_PLATE.includes(b.kind)) ||
-						Number(a.guest) - Number(b.guest)
-				)
-		: [];
-	const onPlate = new Set(guests.map((guest) => guest.id));
-	const cols = Math.max(2, Math.ceil(Math.sqrt(guests.length * 1.2)));
-	const rows = Math.max(1, Math.ceil(guests.length / cols));
-	const plateW = cols * CELL_W + 0.9;
-	const plateD = rows * CELL_D + 1.4;
+	// Un plateau par hôte, l'un derrière l'autre : un invité d'un autre Proxmox (`pve-garage/205`) se pose sur
+	// celui de sa source, les autres sur le premier.
+	const hosts = nodes.filter((node) => node.kind === 'host');
+	const first = hosts.find((node) => !node.id.includes('/')) ?? hosts[0];
+	/** @param {SceneNode} node */
+	const plateOf = (node) => {
+		const own = hostOfGuest(node.guest);
+		return hosts.find((host) => host.id === own) ?? first;
+	};
+	const plates = hosts.map((host) => {
+		const guests = nodes
+			.filter((node) => node.guest && plateOf(node) === host)
+			.sort(
+				(a, b) =>
+					Number(!FIRST_ON_PLATE.includes(a.kind)) - Number(!FIRST_ON_PLATE.includes(b.kind)) ||
+					String(a.guest).localeCompare(String(b.guest), undefined, { numeric: true })
+			);
+		const cols = Math.max(2, Math.ceil(Math.sqrt(guests.length * 1.2)));
+		const rows = Math.max(1, Math.ceil(guests.length / cols));
+		return { host, guests, cols, w: cols * CELL_W + 0.9, d: rows * CELL_D + 1.4 };
+	});
+	const onPlate = new Set(plates.flatMap((plate) => plate.guests.map((guest) => guest.id)));
+	const plateW = Math.max(0, ...plates.map((plate) => plate.w));
+	const plateD =
+		plates.reduce((sum, plate) => sum + plate.d, 0) + PLATE_GAP * Math.max(0, plates.length - 1);
 
 	/**
 	 * @param {SceneNode} node
@@ -96,6 +109,7 @@ export function layoutScene(nodes) {
 		base: 0,
 		plate: false,
 		onPlate: false,
+		plateOf: null,
 		level: null,
 		color: COLORS[node.kind] ?? NEUTRAL,
 		...extra
@@ -103,23 +117,32 @@ export function layoutScene(nodes) {
 
 	/** @type {PlacedNode[]} */
 	const placed = [];
-	if (host) placed.push(place(host, 0, 0, plateW, plateD, 0.7, { plate: true }));
-	guests.forEach((guest, i) => {
-		const ram = guest.ram ?? 30;
-		placed.push(
-			place(
-				guest,
-				0.6 + (i % cols) * CELL_W,
-				0.8 + Math.floor(i / cols) * CELL_D,
-				GUEST_W,
-				GUEST_D,
-				1 + (ram / 100) * 3.2,
-				{ base: 0.7, onPlate: true, level: guest.ram == null ? null : ram / 100 }
-			)
-		);
-	});
+	let top = 0;
+	for (const { host, guests, cols, w, d } of plates) {
+		placed.push(place(host, 0, top, w, d, 0.7, { plate: true, plateOf: host.id }));
+		guests.forEach((guest, i) => {
+			const ram = guest.ram ?? 30;
+			placed.push(
+				place(
+					guest,
+					0.6 + (i % cols) * CELL_W,
+					top + 0.8 + Math.floor(i / cols) * CELL_D,
+					GUEST_W,
+					GUEST_D,
+					1 + (ram / 100) * 3.2,
+					{
+						base: 0.7,
+						onPlate: true,
+						plateOf: host.id,
+						level: guest.ram == null ? null : ram / 100
+					}
+				)
+			);
+		});
+		top += d + PLATE_GAP;
+	}
 
-	const others = nodes.filter((node) => node !== host && !onPlate.has(node.id));
+	const others = nodes.filter((node) => node.kind !== 'host' && !onPlate.has(node.id));
 	/** @param {string[]} kinds */
 	const ofKind = (kinds) => others.filter((node) => kinds.includes(node.kind));
 
@@ -181,6 +204,8 @@ export function sceneLinks(placed, links) {
 	const byId = new Map(placed.map((node) => [node.id, node]));
 	/** @param {PlacedNode | undefined} node */
 	const onHost = (node) => !!node && (node.plate || node.onPlate);
+	/** @param {PlacedNode} a @param {PlacedNode} b */
+	const samePlate = (a, b) => onHost(a) && onHost(b) && a.plateOf === b.plateOf;
 	/** @type {Map<string, [PlacedNode, PlacedNode]>} */
 	const pairs = new Map();
 	/**
@@ -188,7 +213,7 @@ export function sceneLinks(placed, links) {
 	 * @param {PlacedNode | undefined} b
 	 */
 	const add = (a, b) => {
-		if (!a || !b || a === b || (onHost(a) && onHost(b))) return;
+		if (!a || !b || a === b || samePlate(a, b)) return;
 		const key = [a.id, b.id].sort().join('|');
 		if (!pairs.has(key)) pairs.set(key, [a, b]);
 	};
@@ -274,7 +299,7 @@ export function createScene(svg, { onhover, onpick }) {
 		grid: make('g', '', svg),
 		links: make('g', '', svg),
 		nodes: make('g', '', svg),
-		// Les pistes posées sur le plateau : glissées juste après lui à chaque tri des blocs.
+		// Les pastilles posées au sol, glissées après le plateau le plus proche à chaque tri des blocs.
 		raised: document.createElementNS(SVG, 'g'),
 		labels: make('g', '', svg),
 		aim: make('g', '', svg)
@@ -293,11 +318,14 @@ export function createScene(svg, { onhover, onpick }) {
 	/** @type {Map<string, { g: SVGGElement, sides: SVGPolygonElement[], top: SVGPolygonElement, level: SVGPolygonElement | null, label: SVGTextElement }>} */
 	let shapes = new Map();
 	/**
-	 * Chaque piste en deux couches : au sol, sous les blocs ; sur le plateau, par-dessus lui et sous ses
-	 * invités, avec ses vias.
-	 * @type {{ item: ReturnType<typeof sceneLinks>[number], runs: ReturnType<typeof splitOnFloor>, ground: SVGPathElement, raised: SVGPathElement, pads: SVGCircleElement[] }[]}
+	 * Chaque piste en couches : au sol, sous les blocs ; sur chaque plateau qu'elle traverse, par-dessus lui et
+	 * sous ses invités, avec ses vias (`raised`, par index de plateau).
+	 * @type {{ item: ReturnType<typeof sceneLinks>[number], runs: ReturnType<typeof splitOnFloor>, ground: SVGPathElement, raised: Map<number, SVGPathElement>, pads: SVGCircleElement[] }[]}
 	 */
 	let lines = [];
+	/** Les pistes d'un plateau : glissées juste après lui, avant ses invités et sous un plateau plus proche. */
+	/** @type {Map<string, SVGGElement>} */
+	let plateLayers = new Map();
 	/** Le module isolé : ses pistes et ses voisins restent allumés, le reste s'efface. */
 	let focus = '';
 	/** @type {{ line: SVGPolylineElement, a: number[], b: number[] }[]} */
@@ -402,16 +430,26 @@ export function createScene(svg, { onhover, onpick }) {
 	function buildLines() {
 		groups.links.replaceChildren();
 		groups.raised.replaceChildren();
-		const plate = placed.find((node) => node.plate);
+		for (const layer of plateLayers.values()) layer.remove();
+		const plates = placed.filter((node) => node.plate);
+		plateLayers = new Map(plates.map((plate) => [plate.id, document.createElementNS(SVG, 'g')]));
 		lines = sceneLinks(placed, sourceLinks).map((item) => {
+			const runs = splitOnFloor(item.path, plates);
 			const ground = make('g', 'trace', groups.links);
-			const raised = make('g', 'trace', groups.raised);
+			const front = make('g', 'trace', groups.raised);
+			/** @type {Map<number, SVGGElement>} */
+			const layers = new Map();
+			for (const { floor } of runs) {
+				const layer = plateLayers.get(plates[floor]?.id);
+				if (layer && !layers.has(floor)) layers.set(floor, make('g', 'trace', layer));
+			}
+			const ends = [runs[0], runs[runs.length - 1]];
 			return {
 				item,
-				runs: splitOnFloor(item.path, plate),
+				runs,
 				ground: make('path', 'link', ground),
-				raised: make('path', 'link', raised),
-				pads: [make('circle', 'pad', raised), make('circle', 'pad', raised)]
+				raised: new Map([...layers].map(([floor, layer]) => [floor, make('path', 'link', layer)])),
+				pads: ends.map((run) => make('circle', 'pad', layers.get(run.floor) ?? front))
 			};
 		});
 	}
@@ -429,18 +467,17 @@ export function createScene(svg, { onhover, onpick }) {
 			shape.label.classList.toggle('down', node.state === 'down');
 			shape.label.classList.toggle('sel', node.id === selected);
 		}
-		const host = placed.find((node) => node.plate);
 		const focused = placed.find((node) => node.id === focus);
 		/** @type {Set<string>} */
 		const lit = new Set();
-		for (const { item, ground, raised } of lines) {
+		for (const { item, ground, raised, pads } of lines) {
 			const on = !focused || item.from === focused || item.to === focused;
 			const down = item.from.state === 'down' || item.to.state === 'down';
-			for (const path of [ground, raised]) {
-				const group = /** @type {SVGGElement} */ (path.parentNode);
+			for (const part of [ground, ...raised.values(), ...pads]) {
+				const group = /** @type {SVGGElement} */ (part.parentNode);
 				group.style.setProperty('--c', item.to.color);
 				group.classList.toggle('dim', !on);
-				path.classList.toggle('off', down);
+				if (part !== pads[0] && part !== pads[1]) part.classList.toggle('off', down);
 			}
 			if (focused && on) lit.add(item.from.id).add(item.to.id);
 		}
@@ -450,8 +487,8 @@ export function createScene(svg, { onhover, onpick }) {
 			const on =
 				!focused ||
 				lit.has(node.id) ||
-				(node.onPlate && focused === host) ||
-				(node === host && focused.onPlate);
+				(node.onPlate && focused.plate && node.plateOf === focused.id) ||
+				(node.plate && focused.onPlate && focused.plateOf === node.id);
 			shapes.get(node.id)?.g.classList.toggle('dim', !on);
 		}
 	}
@@ -512,31 +549,37 @@ export function createScene(svg, { onhover, onpick }) {
 					.map((run) => line(run.points, 0))
 					.join('')
 			);
-			// Sur le plateau : ses bouts, et un via qui monte du sol à chaque passage du bord.
-			const vias = runs.slice(1).map((run) => {
+			// Sur chaque plateau : ses bouts, et un via qui monte du sol à chaque passage de son bord.
+			const vias = runs.slice(1).map((run, k) => {
 				const [x, y] = run.points[0];
-				return line(
-					[
-						[x, y],
-						[x, y]
-					],
-					0
-				).replace(
-					/L.*/,
-					'L' +
-						toPx(x, y, top)
-							.map((v) => v.toFixed(1))
-							.join(' ')
-				);
+				const floor = run.up ? run.floor : runs[k].floor;
+				return {
+					floor,
+					d: line(
+						[
+							[x, y],
+							[x, y]
+						],
+						0
+					).replace(
+						/L.*/,
+						'L' +
+							toPx(x, y, top)
+								.map((v) => v.toFixed(1))
+								.join(' ')
+					)
+				};
 			});
-			raised.setAttribute(
-				'd',
-				runs
-					.filter((run) => run.up)
-					.map((run) => line(run.points, top))
-					.concat(vias)
-					.join('')
-			);
+			for (const [floor, path] of raised) {
+				path.setAttribute(
+					'd',
+					runs
+						.filter((run) => run.floor === floor)
+						.map((run) => line(run.points, top))
+						.concat(vias.filter((via) => via.floor === floor).map((via) => via.d))
+						.join('')
+				);
+			}
 			const ends = [runs[0], runs[runs.length - 1]];
 			ends.forEach((run, k) => {
 				const [x, y] = k ? run.points[run.points.length - 1] : run.points[0];
@@ -560,14 +603,18 @@ export function createScene(svg, { onhover, onpick }) {
 		const sequence = placed
 			.filter((node) => !node.onPlate)
 			.sort(far)
-			.flatMap((node) => (node.plate ? [node, ...onPlate] : [node]));
+			.flatMap((node) =>
+				node.plate ? [node, ...onPlate.filter((guest) => guest.plateOf === node.id)] : [node]
+			);
 		const nextOrder = sequence.map((node) => node.id).join();
 		if (nextOrder !== order) {
 			order = nextOrder;
 			for (const node of sequence) {
 				const shape = shapes.get(node.id);
 				if (shape) groups.nodes.append(shape.g);
-				if (node.plate) groups.nodes.append(groups.raised);
+				// Les pistes d'un plateau juste après lui ; les pastilles au sol après le dernier.
+				const layer = plateLayers.get(node.id);
+				if (layer) groups.nodes.append(layer, groups.raised);
 			}
 		}
 

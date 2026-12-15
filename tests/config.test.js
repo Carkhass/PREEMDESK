@@ -283,6 +283,12 @@ topology:
 		{}
 	);
 	assert.deepEqual(ok.errors, []);
+	// Un autre Proxmox : son hôte et ses invités portent le nom de sa source.
+	const other = parseConfigText(
+		`${base}  links: [{ from: wan, to: pve-b/205, kind: https }, { from: pve-b/host, to: wan, kind: storage }]\n`,
+		{}
+	);
+	assert.deepEqual(other.errors, []);
 	assert.equal(ok.config.topology.links[0].to, '100');
 	const bad = parseConfigText(`${base}  links: [{ from: wan, to: nulle-part, kind: https }]\n`, {});
 	assert.equal(bad.errors.length, 1);

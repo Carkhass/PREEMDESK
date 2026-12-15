@@ -330,9 +330,10 @@ const Topology = v.pipe(
 	v.check((topology) => {
 		const ids = new Set(topology.nodes.map((node) => node.id));
 		/** @param {string} id */
-		const known = (id) => ids.has(id) || id === 'host' || /^\d+$/.test(id);
+		const known = (id) =>
+			ids.has(id) || id === 'host' || /^\d+$/.test(id) || /^[a-z0-9][a-z0-9-]*\/(host|\d+)$/.test(id);
 		return topology.links.every((link) => known(link.from) && known(link.to));
-	}, "un lien vise un nœud inconnu : attendu un id de nœud, « host » ou le numéro d'un invité")
+	}, "un lien vise un nœud inconnu : attendu un id de nœud, « host », le numéro d'un invité, ou pour un autre Proxmox « source/host » et « source/numéro »")
 );
 
 /**

@@ -293,34 +293,43 @@ export function routeTraces(obstacles, pairs, floors = []) {
 }
 
 /**
- * Découpe une piste au bord d'un socle : ce qui court au sol, et ce qui court sur le socle. Chaque bout
+ * Découpe une piste au bord des socles : ce qui court au sol, et ce qui court sur un socle. Chaque bout
  * porte son niveau ; deux bouts voisins partagent le point du bord, où passe le via.
  * @param {[number, number][]} path
- * @param {Footprint | undefined} floor
- * @returns {{ up: boolean, points: [number, number][] }[]}
+ * @param {Footprint | Footprint[] | undefined} floors Un socle par hôte.
+ * @returns {{ up: boolean, floor: number, points: [number, number][] }[]} `floor` : l'index du socle, -1 au sol.
  */
-export function splitOnFloor(path, floor) {
-	if (!floor || path.length < 2) return [{ up: false, points: path }];
+export function splitOnFloor(path, floors) {
+	const list = [floors ?? []].flat();
+	if (!list.length || path.length < 2) return [{ up: false, floor: -1, points: path }];
 	/** @param {number} x @param {number} y */
-	const on = (x, y) => x > floor.x && x < floor.x + floor.w && y > floor.y && y < floor.y + floor.d;
-	/** @type {{ up: boolean, points: [number, number][] }[]} */
+	const on = (x, y) =>
+		list.findIndex(
+			(floor) => x > floor.x && x < floor.x + floor.w && y > floor.y && y < floor.y + floor.d
+		);
+	/** @type {{ up: boolean, floor: number, points: [number, number][] }[]} */
 	const runs = [];
-	/** @param {[number, number]} point @param {boolean} up */
-	const add = (point, up) => {
+	/** @param {[number, number]} point @param {number} floor */
+	const add = (point, floor) => {
 		const last = runs[runs.length - 1];
-		if (last && last.up === up) last.points.push(point);
-		else runs.push({ up, points: last ? [last.points[last.points.length - 1], point] : [point] });
+		if (last && last.floor === floor) last.points.push(point);
+		else
+			runs.push({
+				up: floor >= 0,
+				floor,
+				points: last ? [last.points[last.points.length - 1], point] : [point]
+			});
 	};
 	for (let k = 1; k < path.length; k++) {
 		const [p, q] = [path[k - 1], path[k]];
 		// Les passages du bord sur ce segment, dans l'ordre.
 		const ts = [];
-		for (const [edge, axis] of [
+		for (const [edge, axis] of list.flatMap((floor) => [
 			[floor.x, 0],
 			[floor.x + floor.w, 0],
 			[floor.y, 1],
 			[floor.y + floor.d, 1]
-		]) {
+		])) {
 			const span = q[axis] - p[axis];
 			if (!span) continue;
 			const t = (edge - p[axis]) / span;
@@ -330,9 +339,9 @@ export function splitOnFloor(path, floor) {
 		for (let c = 1; c < cuts.length; c++) {
 			const [t0, t1] = [cuts[c - 1], cuts[c]];
 			const mid = (t0 + t1) / 2;
-			const up = on(p[0] + (q[0] - p[0]) * mid, p[1] + (q[1] - p[1]) * mid);
-			if (!runs.length) runs.push({ up, points: [p] });
-			add([p[0] + (q[0] - p[0]) * t1, p[1] + (q[1] - p[1]) * t1], up);
+			const floor = on(p[0] + (q[0] - p[0]) * mid, p[1] + (q[1] - p[1]) * mid);
+			if (!runs.length) runs.push({ up: floor >= 0, floor, points: [p] });
+			add([p[0] + (q[0] - p[0]) * t1, p[1] + (q[1] - p[1]) * t1], floor);
 		}
 	}
 	return runs;

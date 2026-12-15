@@ -376,10 +376,11 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   module (ou le verrouiller d'un clic) n'allume que ses pistes et ses voisins ; un clic dans le vide relâche. Glisser
   sur la scène (à la souris) la fait tourner et pencher, puis elle reprend son angle quelques secondes après.
   En mode édition, DÉTECTER propose d'ajouter au graphe ce que les sources connaissent et que le YAML ne décrit pas.
+  Chaque Proxmox déclaré a son plateau, ses invités dessus ; ceux d'un second portent le nom de sa source
+  (`pve-garage/205`), deux hôtes pouvant numéroter pareil.
 - **Zoom du flux.** Dans FLUX, le bouton ▸ d'une machine (au survol) déploie ses services et leur débit :
   par Caddy pour ce qui est exposé, sinon le trafic de chaque conteneur. ◂ ou Échap le referme. Sur une
-  carte large, le chemin jusqu'à la machine reste affiché ; assez large pour tout montrer, elle déploie d'elle-même
-  les machines au bout du chemin (en Accès : HAOS, Plex, Docker… ensemble), et laisse fermée celle qu'on referme.
+  carte large, le chemin jusqu'à la machine reste affiché. Une machine ne s'ouvre jamais d'elle-même.
   Plusieurs machines s'ouvrent à la fois, chacune face à ses services ; les fermées restent à leur place. Un clic dans le vide
   relâche le bloc choisi.
 

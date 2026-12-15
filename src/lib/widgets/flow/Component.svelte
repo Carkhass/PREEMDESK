@@ -8,14 +8,20 @@
 	import Panel from '#lib/ui/Panel.svelte';
 	import ServiceLogo from '#lib/ui/ServiceLogo.svelte';
 	import ViewMenu from '#lib/ui/ViewMenu.svelte';
-	import { layoutColumns, lensLinks, throughBox } from './layout.js';
+	import {
+		layoutColumns,
+		lensLinks,
+		overviewLayout,
+		staggerColumns,
+		throughBox
+	} from './layout.js';
 	import { KIND_LOGOS, logoOf } from '../services/logos.js';
 	import { linkTip, litNodes, overview } from './overview.js';
 	import { separateLabels, traceLinks } from './route.js';
 	import { getContext, tick, untrack } from 'svelte';
 	import { TOPOLOGY_DETECT } from '#lib/ui/panel-context.js';
 	import { formatRate } from '#lib/format.js';
-	import { autoZoomTargets, zoomGraph, ZOOM_LENSES, zoomable } from './zoom.js';
+	import { zoomGraph, ZOOM_LENSES, zoomable } from './zoom.js';
 
 	/**
 	 * @type {{
@@ -51,7 +57,10 @@
 			return t('TOUT');
 		}
 	};
-	/** @type {Record<string, { color: string, dash?: string, name: string, quiet?: boolean, thick?: boolean }>} */
+	/**
+	 * `faint` : secondaire, pâle dans la vue d'ensemble jusqu'au survol d'un de ses blocs.
+	 * @type {Record<string, { color: string, dash?: string, name: string, quiet?: boolean, thick?: boolean, faint?: boolean }>}
+	 */
 	const KINDS = {
 		wan: {
 			color: 'var(--d4)',
@@ -84,7 +93,8 @@
 			get name() {
 				return t('résolution DNS');
 			},
-			quiet: true
+			quiet: true,
+			faint: true
 		},
 		storage: {
 			color: 'var(--d3)',
@@ -117,13 +127,15 @@
 			color: 'var(--color-label)',
 			get name() {
 				return t('messages');
-			}
+			},
+			faint: true
 		},
 		rtsp: {
 			color: 'var(--color-label)',
 			get name() {
 				return t('vidéo');
-			}
+			},
+			faint: true
 		},
 		other: {
 			color: 'var(--color-label)',
@@ -191,11 +203,8 @@
 	/**
 	 * Les machines ouvertes : leurs services se déploient à côté d'elles, à droite en Entrant (ce qui arrive
 	 * va vers eux), à gauche en Sortant. Relus au rythme de `ZOOM_POLL_MS` tant qu'elles restent ouvertes.
-	 * `auto` : ouverte d'elle-même, parce que la carte en a la place.
 	 */
-	let zooms = $state(
-		/** @type {(import('./zoom.js').Zoom & { ip: string, auto?: boolean })[]} */ ([])
-	);
+	let zooms = $state(/** @type {(import('./zoom.js').Zoom & { ip: string })[]} */ ([]));
 	const ZOOM_POLL_MS = 10000;
 	/**
 	 * La place d'un service, son écart compris, en rem : assez d'air entre deux blocs pour que les liens
@@ -255,14 +264,7 @@
 	/** Le bouton de zoom : sur une machine connue, dans les vues où il a un sens. @param {any} node */
 	const zoomOn = (node) => !zoomDenied && ZOOM_LENSES.includes(lens) && zoomable(node);
 	/** @param {any} node */
-	const opening = (node, auto = false) => ({
-		id: node.id,
-		ip: node.ip,
-		rows: [],
-		more: 0,
-		loaded: false,
-		auto
-	});
+	const opening = (node) => ({ id: node.id, ip: node.ip, rows: [], more: 0, loaded: false });
 	/**
 	 * Ouvre ou referme une machine. La cartouche glisse de sa place au bord de la carte, le reste du flux
 	 * s'efface en fondu (View Transitions) ; sans elles, ou sans animations, le changement est immédiat.
@@ -270,8 +272,6 @@
 	 */
 	function toggleZoom(node) {
 		const open = isOpen(node.id);
-		if (open) dismissed = [...dismissed, `${lens}:${node.id}`];
-		// Une ouverture d'elle-même encore cachée (sans services) devient demandée : elle se montre.
 		const others = zooms.filter((zoom) => zoom.id !== node.id);
 		changeZooms(open ? others : [...others, opening(node)]);
 	}
@@ -314,37 +314,10 @@
 			: { nodes: data?.nodes ?? [], links: lensLinks(allLinks, lens) }
 	);
 	const lensColumns = $derived(layoutColumns(lensView.nodes, lensView.links));
-	/** Refermées à la main, les machines qui s'étaient ouvertes seules le restent, dans leur vue. */
-	let dismissed = $state(/** @type {string[]} */ ([]));
-	// Une carte assez large déploie d'elles-mêmes les machines au bout du chemin, et les replie si elle
-	// rétrécit.
-	$effect(() => {
-		const wanted = autoZoomTargets(
-			lens,
-			lensColumns,
-			new Map(lensView.nodes.map((/** @type {any} */ n) => [n.id, n])),
-			zoomDenied ? 0 : zoomColumns
-		).filter((node) => !dismissed.includes(`${lens}:${node.id}`));
-		untrack(() => {
-			const ids = new Set(wanted.map((node) => node.id));
-			const kept = zooms.filter((zoom) => !zoom.auto || ids.has(zoom.id));
-			const added = wanted
-				.filter((node) => !kept.some((zoom) => zoom.id === node.id))
-				.map((node) => opening(node, true));
-			if (added.length || kept.length !== zooms.length) zooms = [...kept, ...added];
-		});
-	});
-	/**
-	 * Les machines ouvertes que cette vue montre. Ouverte d'elle-même, une machine attend d'avoir des services
-	 * à montrer : un « RIEN ICI » que personne n'a demandé ne ferait que manger la place du flux.
-	 */
+	/** Les machines ouvertes que cette vue montre : seules celles qu'on a ouvertes, jamais d'elles-mêmes. */
 	const openZooms = $derived(
 		ZOOM_LENSES.includes(lens)
-			? zooms.filter(
-					(zoom) =>
-						!(zoom.auto && !zoom.rows.length) &&
-						lensView.nodes.some((/** @type {any} */ n) => n.id === zoom.id)
-				)
+			? zooms.filter((zoom) => lensView.nodes.some((/** @type {any} */ n) => n.id === zoom.id))
 			: []
 	);
 	const zoomOpen = $derived(openZooms.length > 0);
@@ -364,9 +337,23 @@
 			: null
 	);
 	const view = $derived(zoomed ?? lensView);
-	const links = $derived(/** @type {any[]} */ (view.links));
+	/** La vue d'ensemble : colonnes fixes, hôtes en cadres, liens regroupés. */
+	const arranged = $derived(isOverview ? overviewLayout(lensView.nodes, lensView.links) : null);
+	const links = $derived(/** @type {any[]} */ (arranged?.links ?? view.links));
 	const nodesById = $derived(new Map(view.nodes.map((/** @type {any} */ n) => [n.id, n])));
-	const columns = $derived(zoomed ? zoomed.columns : layoutColumns(view.nodes, links));
+	const columns = $derived(
+		zoomed ? zoomed.columns : (arranged?.columns ?? layoutColumns(view.nodes, links))
+	);
+	const frames = $derived(arranged?.frames ?? new Map());
+	/** @param {string | undefined} role */
+	const roleTitle = (role) =>
+		({
+			origines: t('ORIGINES'),
+			reseau: t('RÉSEAU'),
+			entree: t('ENTRÉE'),
+			machines: t('MACHINES'),
+			stockage: t('STOCKAGE')
+		})[role ?? ''] ?? '';
 	const usedKinds = $derived([...new Set(links.map((/** @type {any} */ l) => l.kind))]);
 	const legend = $derived(
 		[...new Map(usedKinds.map((kind) => [KINDS[kind]?.name, KINDS[kind]])).values()].filter(Boolean)
@@ -374,6 +361,25 @@
 
 	/** @type {HTMLElement | undefined} */
 	let stage = $state();
+	/** Colonnes en quinconce, par leur contenu : une autre vue n'en hérite pas. */
+	let staggered = $state(/** @type {string[]} */ ([]));
+	/** @param {string[]} column */
+	const isStaggered = (column) => staggered.includes(column.join('|'));
+	/**
+	 * Une colonne en quinconce prend deux parts de largeur. Chaque part plafonne à 13rem ; au-delà,
+	 * l'espace va entre les colonnes.
+	 */
+	const columnTracks = $derived.by(() => {
+		const doubled = columns.filter(isStaggered).length;
+		const share = `(100cqw - ${columns.length - 1} * var(--col-gap) - ${doubled} * 1.5rem) / ${columns.length + doubled}`;
+		return columns
+			.map((column) =>
+				isStaggered(column)
+					? `minmax(0, min(27.5rem, 2 * ${share} + 1.5rem))`
+					: `minmax(0, min(13rem, ${share}))`
+			)
+			.join(' ');
+	});
 	/** @type {any[]} */
 	let traced = $state([]);
 
@@ -394,11 +400,20 @@
 		return traced.find((route) => route.rate && sameLink(route, target)) ?? null;
 	});
 	const lit = $derived(
-		aimedRoute ? new Set([aimedRoute.from, aimedRoute.to]) : litNodes(focus, links)
+		aimedRoute
+			? new Set([aimedRoute.from, aimedRoute.to])
+			: litNodes(focus, [...links, ...links.flatMap((link) => link.twigs ?? [])])
 	);
-	/** @param {any} link */
+	/** Un tronc s'allume aussi pour un des blocs qu'il dessert. @param {any} link */
 	const isLit = (link) =>
-		aimedRoute ? sameLink(link, aimedRoute) : !focus || link.from === focus || link.to === focus;
+		aimedRoute
+			? sameLink(link, aimedRoute)
+			: !focus ||
+				link.from === focus ||
+				link.to === focus ||
+				!!link.twigs?.some((/** @type {any} */ twig) => twig.to === focus);
+	/** @param {any} route */
+	const isFaint = (route) => isOverview && !!kindOf(route.kind).faint && !(focus && isLit(route));
 
 	/**
 	 * @param {PointerEvent} event
@@ -453,14 +468,99 @@
 				bottom: (box.bottom - origin.top) / scale
 			};
 		}
-		traced = traceLinks(rects, links, QUIET, stage.offsetHeight);
+		const height = stage.offsetHeight;
+		const main = traceLinks(rects, links, QUIET, height);
+		// Un tronc se ramifie à l'entrée de son cadre, vers chacun des blocs qu'il dessert.
+		const forks = main.flatMap((trunk) =>
+			trunk.twigs?.length
+				? traceLinks(
+						{
+							...rects,
+							[trunk.from]: {
+								left: trunk.endX - 1,
+								right: trunk.endX,
+								top: trunk.endY,
+								bottom: trunk.endY
+							}
+						},
+						trunk.twigs,
+						QUIET,
+						height
+					)
+				: []
+		);
+		traced = [...main, ...forks];
 		boxes = Object.values(rects);
+		stagger();
+	}
+
+	/** Une colonne trop haute se dédouble ; le changement remesure la scène (l'effet ci-dessous). */
+	function stagger() {
+		if (!stage) return;
+		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+		const chosen = staggerColumns(
+			[...stage.querySelectorAll(':scope > .column')].map((column) => {
+				const blocks = /** @type {HTMLElement[]} */ ([...column.querySelectorAll('.node')]);
+				return {
+					count: blocks.length,
+					block: Math.max(0, ...blocks.map((block) => block.offsetHeight))
+				};
+			}),
+			{
+				// Les titres des colonnes prennent le haut.
+				height: stage.clientHeight - (arranged ? TITLE_REM * rem : 0),
+				width: stage.clientWidth,
+				gap: 0.25 * rem,
+				columnGap: parseFloat(getComputedStyle(stage).columnGap) || 0,
+				narrowest: 8 * rem
+			}
+		);
+		const next = columns.filter((_, c) => chosen.has(c)).map((column) => column.join('|'));
+		if (next.join() !== staggered.join()) staggered = next;
+	}
+
+	/** Les invités qu'il faut à un cadre pour passer en quinconce : en dessous, il y gagne peu. */
+	const STAGGER_FRAME = 3;
+	/**
+	 * La place d'un invité dans son cadre, en quinconce.
+	 * @param {string[]} column
+	 * @param {number} j
+	 * @param {number} count
+	 */
+	function guestStyle(column, j, count) {
+		if (!isStaggered(column)) return undefined;
+		return count >= STAGGER_FRAME
+			? `grid-column:${(j % 2) + 1};grid-row:${j + 2} / span 2`
+			: `grid-column:1/-1;grid-row:${2 + 2 * j} / span 2`;
+	}
+	/** La hauteur des titres de colonnes, dans la vue d'ensemble. */
+	const TITLE_REM = 1.1;
+	/**
+	 * La place d'un bloc dans sa colonne. Un cadre prend toute la largeur, une rangée pour son titre et une
+	 * par invité. En quinconce, les rangées sont des demi-blocs : les invités d'un grand cadre se décalent,
+	 * ceux d'un petit restent l'un sous l'autre.
+	 * @param {string[]} column
+	 * @param {number} i
+	 */
+	function slotStyle(column, i) {
+		const stagger = isStaggered(column);
+		const guests = frames.get(column[i]);
+		if (guests) {
+			const g = guests.length;
+			const rows = stagger ? Math.max(2, 1 + (g >= STAGGER_FRAME ? g + 1 : 2 * g)) : 1 + g;
+			return `grid-column:1/-1;grid-row:span ${rows}`;
+		}
+		if (!stagger) return undefined;
+		return column.some((id) => frames.has(id))
+			? 'grid-column:1/-1;grid-row:span 2'
+			: `grid-column:${(i % 2) + 1};grid-row:${i + 1} / span 2`;
 	}
 
 	// Les données et la vue changent les blocs et leurs liens : on remesure.
 	$effect(() => {
 		void links;
 		void columns;
+		void staggered;
 		if (!stage) return;
 		measure();
 		const observer = new ResizeObserver(measure);
@@ -498,6 +598,8 @@
 					? t('épaisseur = mesuré · chiffres au survol')
 					: t('chiffre et épaisseur = mesuré')
 				: '',
+			isOverview && links.some((link) => link.count) ? t('×N = liens regroupés') : '',
+			isOverview && links.some((link) => kindOf(link.kind).faint) ? t('pâle = secondaire') : '',
 			t('trait fin = non mesuré'),
 			data?.detected ? t('détecté, non enregistré') : ''
 		]
@@ -508,6 +610,53 @@
 	/** La détection du graphe commun, la même que sur Topologie : seulement si la config peut s'écrire. */
 	const detection = /** @type {{ enabled: boolean } | undefined} */ (getContext(TOPOLOGY_DETECT));
 </script>
+
+{#snippet block(/** @type {string} */ id, /** @type {boolean} */ head)}
+	{@const node = /** @type {any} */ (nodesById.get(id))}
+	<button
+		type="button"
+		class="node cw-halo"
+		class:head
+		class:can-zoom={zoomOn(node)}
+		class:off={node.state === 'down'}
+		class:unwatched={node.unwatched}
+		class:dim={lit && !lit.has(id)}
+		data-port={head ? undefined : id}
+		data-search
+		style="--c:{nodeColor(node)};--halo:{nodeColor(node)};{glide(id)}"
+		title={node.detail}
+		aria-pressed={pinned === id}
+		aria-label={t('{name} : montrer ses liens', { name: node.name })}
+		onpointerenter={(event) => {
+			if (event.pointerType === 'mouse') hovered = id;
+		}}
+		onpointerleave={() => (hovered = null)}
+		onclick={() => nodePick?.toggle(id)}
+	>
+		{#if options.logos && !node.note}
+			<ServiceLogo id={logoOf(node, KIND_LOGOS[node.kind])} />
+		{/if}
+		<!-- Trop longs pour le bloc : ils défilent au survol de la carte. -->
+		<span class="text">
+			<b class="cw-clip" use:autoScroll={node.name}><span>{node.name}</span></b>
+			{#if subOf(node)}
+				<span class="sub cw-clip" use:autoScroll={subOf(node)}><span>{subOf(node)}</span></span>
+			{/if}
+		</span>
+	</button>
+	{#if zoomOn(node)}
+		<button
+			type="button"
+			class="zoom font-mono"
+			aria-expanded={isOpen(id)}
+			aria-label={isOpen(id)
+				? t('Refermer les services de {name}', { name: node.name })
+				: t('Ouvrir les services de {name}', { name: node.name })}
+			title={isOpen(id) ? t('Refermer') : t('Ses services et leurs débits')}
+			onclick={() => toggleZoom(node)}>{isOpen(id) === (lens === 'sortant') ? '▸' : '◂'}</button
+		>
+	{/if}
+{/snippet}
 
 <!-- Comme sur Topologie : la détection, au survol de la carte, pour compléter le graphe commun. -->
 {#snippet tagAction()}
@@ -576,7 +725,6 @@
 			onkeydown={(event) => {
 				if (event.key !== 'Escape') return;
 				if (zoomOpen) {
-					dismissed = [...dismissed, ...openZooms.map((zoom) => `${lens}:${zoom.id}`)];
 					const shut = new Set(openZooms.map((zoom) => zoom.id));
 					changeZooms(zooms.filter((zoom) => !shut.has(zoom.id)));
 				} else nodePick?.clear();
@@ -591,7 +739,7 @@
 					bind:this={stage}
 					bind:clientHeight={stageHeight}
 					bind:clientWidth={stageWidth}
-					style="grid-template-columns:repeat({columns.length}, minmax(0, 13rem))"
+					style="grid-template-columns:{columnTracks}"
 				>
 					<svg aria-hidden="true">
 						{#each routes as route, i (i)}
@@ -602,6 +750,7 @@
 								stroke-width={route.width.toFixed(1)}
 								stroke-opacity={route.down ? 0.9 : route.measured ? 0.45 : 0.65}
 								stroke-dasharray={route.down ? '3 5' : kindOf(route.kind).dash}
+								class:faint={isFaint(route)}
 								class:dim={!isLit(route)}
 							/>
 						{/each}
@@ -622,6 +771,13 @@
 							{#if route.text}
 								<text class="rate" x={route.x.toFixed(1)} y={route.y.toFixed(1)}>{route.text}</text>
 							{/if}
+							{#if route.count}
+								<text
+									class="rate"
+									x={(route.endX - 14).toFixed(1)}
+									y={(route.endY - route.width / 2 - 4).toFixed(1)}>×{route.count}</text
+								>
+							{/if}
 						{/each}
 					</svg>
 
@@ -631,7 +787,7 @@
 							<span
 								class="packet"
 								class:small={route.packets.small}
-								class:dim={!isLit(route)}
+								class:dim={!isLit(route) || isFaint(route)}
 								aria-hidden="true"
 								style="--motion:{motionName(i)};--pc:{kindOf(route.kind)
 									.color};animation-duration:{route.packets.seconds.toFixed(2)}s;animation-delay:{(
@@ -644,7 +800,7 @@
 							<span
 								class="packet back"
 								class:small={route.packetsBack.small}
-								class:dim={!isLit(route)}
+								class:dim={!isLit(route) || isFaint(route)}
 								aria-hidden="true"
 								style="--motion:{motionName(i)};--pc:{kindOf(route.kind)
 									.color};animation-duration:{route.packetsBack.seconds.toFixed(
@@ -665,56 +821,31 @@
 					{/if}
 
 					{#each columns as column, c (c)}
-						<div class="column">
-							{#each column as id (id)}
-								{@const node = /** @type {any} */ (nodesById.get(id))}
-								<div class="slot">
-									<button
-										type="button"
-										class="node cw-halo"
-										class:can-zoom={zoomOn(node)}
-										class:off={node.state === 'down'}
-										class:unwatched={node.unwatched}
-										class:dim={lit && !lit.has(id)}
+						<div class="column" class:stagger={isStaggered(column)} class:titled={!!arranged}>
+							{#if arranged}
+								<span class="coltitle font-mono">{roleTitle(arranged.roles[c])}</span>
+							{/if}
+							{#each column as id, i (id)}
+								{@const guests = frames.get(id)}
+								{#if guests}
+									{@const host = /** @type {any} */ (nodesById.get(id))}
+									<!-- Un hôte et ses invités : les liens vers lui arrivent sur le cadre. -->
+									<div
+										class="frame"
+										class:down={host.state === 'down'}
 										data-port={id}
-										data-search
-										style="--c:{nodeColor(node)};--halo:{nodeColor(node)};{glide(id)}"
-										title={node.detail}
-										aria-pressed={pinned === id}
-										aria-label={t('{name} : montrer ses liens', { name: node.name })}
-										onpointerenter={(event) => {
-											if (event.pointerType === 'mouse') hovered = id;
-										}}
-										onpointerleave={() => (hovered = null)}
-										onclick={() => nodePick?.toggle(id)}
+										style="--c:{nodeColor(host)};{slotStyle(column, i)}"
 									>
-										{#if options.logos && !node.note}
-											<ServiceLogo id={logoOf(node, KIND_LOGOS[node.kind])} />
-										{/if}
-										<!-- Trop longs pour le bloc : ils défilent au survol de la carte. -->
-										<span class="text">
-											<b class="cw-clip" use:autoScroll={node.name}><span>{node.name}</span></b>
-											{#if subOf(node)}
-												<span class="sub cw-clip" use:autoScroll={subOf(node)}
-													><span>{subOf(node)}</span></span
-												>
-											{/if}
-										</span>
-									</button>
-									{#if zoomOn(node)}
-										<button
-											type="button"
-											class="zoom font-mono"
-											aria-expanded={isOpen(id)}
-											aria-label={isOpen(id)
-												? t('Refermer les services de {name}', { name: node.name })
-												: t('Ouvrir les services de {name}', { name: node.name })}
-											title={isOpen(id) ? t('Refermer') : t('Ses services et leurs débits')}
-											onclick={() => toggleZoom(node)}
-											>{isOpen(id) === (lens === 'sortant') ? '▸' : '◂'}</button
-										>
-									{/if}
-								</div>
+										<div class="frame-head">{@render block(id, true)}</div>
+										{#each guests as guest, j (guest)}
+											<div class="slot" style={guestStyle(column, j, guests.length)}>
+												{@render block(guest, false)}
+											</div>
+										{/each}
+									</div>
+								{:else}
+									<div class="slot" style={slotStyle(column, i)}>{@render block(id, false)}</div>
+								{/if}
 							{/each}
 						</div>
 					{/each}
@@ -723,7 +854,7 @@
 
 			<div class="legend font-mono">
 				{#each legend as kind (kind.name)}
-					<span
+					<span class:faint={isOverview && kind.faint}
 						><i
 							style="border-top:{kind.thick ? 4 : 2}px {kind.dash
 								? 'dashed'
@@ -774,7 +905,8 @@
 		min-width: 34rem;
 		display: grid;
 		justify-content: space-between;
-		column-gap: 3rem;
+		--col-gap: 3rem;
+		column-gap: var(--col-gap);
 		overflow: hidden;
 	}
 	svg {
@@ -787,6 +919,10 @@
 	}
 	path {
 		transition: opacity 0.12s;
+	}
+	/* Le secondaire de la vue d'ensemble : pâle, jusqu'au survol d'un de ses blocs. */
+	path.faint {
+		opacity: 0.3;
 	}
 	path.dim {
 		opacity: 0.12;
@@ -883,6 +1019,64 @@
 		min-height: 0;
 		min-width: 0;
 	}
+	/* Trop de blocs pour la hauteur : deux rangs en quinconce, les liens du second passent entre ceux du premier. */
+	.column.stagger {
+		grid-template-columns: 1fr 1fr;
+		/* Deux rangées par bloc : assez pour un bloc à deux lignes, sans qu'il chevauche son voisin. */
+		grid-auto-rows: minmax(1rem, 1fr);
+		column-gap: 1.5rem;
+	}
+	/* Vue d'ensemble : chaque colonne dit son rôle. */
+	.column.titled {
+		padding-top: 1.1rem;
+	}
+	.coltitle {
+		position: absolute;
+		top: 0;
+		left: 0;
+		color: var(--color-label);
+		font-size: 0.62rem;
+		letter-spacing: 0.28em;
+		white-space: nowrap;
+	}
+	/*
+	 * Un hôte et ses invités : un cadre sur autant de rangées que de blocs, celles de sa colonne. Fond
+	 * transparent : les traits vers les invités se voient à travers. La marge de gauche reçoit les
+	 * ramifications d'un tronc.
+	 */
+	.frame {
+		align-self: stretch;
+		display: grid;
+		grid-template-rows: subgrid;
+		grid-template-columns: subgrid;
+		align-items: center;
+		min-width: 0;
+		padding: 0 0.35rem 0.15rem 1.6rem;
+		border: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
+		background: color-mix(in srgb, var(--c) 5%, transparent);
+	}
+	.frame.down {
+		border-style: dashed;
+	}
+	.frame-head {
+		grid-column: 1 / -1;
+		display: flex;
+		min-width: 0;
+		margin-left: -1.3rem;
+	}
+	/* Le titre d'un cadre tient sur une ligne : il prend une rangée, même en quinconce. */
+	.node.head {
+		min-height: 0;
+		padding-block: 0;
+		line-height: 1;
+		border-color: transparent;
+		background: none;
+	}
+	.node.head .text {
+		flex-direction: row;
+		align-items: baseline;
+		gap: 0.5rem;
+	}
 	.node {
 		--logo-size: 1.35rem;
 		display: flex;
@@ -962,6 +1156,10 @@
 		display: inline-block;
 		width: 1.2rem;
 	}
+	/* Le trait seul pâlit : le nom garde son contraste. */
+	.legend .faint i {
+		opacity: 0.45;
+	}
 	.legend-note {
 		margin-left: auto;
 	}
@@ -974,7 +1172,7 @@
 	@media (max-width: 640px) {
 		.stage {
 			min-width: 30rem;
-			column-gap: 1.5rem;
+			--col-gap: 1.5rem;
 		}
 	}
 	@container (max-height: 11.5rem) {

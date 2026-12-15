@@ -36,6 +36,7 @@ import {
 	discoverGraph,
 	ipOfUrl,
 	pickAddress,
+	prefixGuests,
 	stateOf
 } from '#lib/providers/graph.js';
 import { parseCaddyMetrics } from '#lib/providers/caddy.js';
@@ -1351,6 +1352,53 @@ test('graphe : invités, mesures et pannes lus par API, sans rien inventer', () 
 	// Caddy pas encore mesuré : aucun chiffre sur le lien vers sa cible.
 	const noMeasure = buildGraph(graph, { ...state, measures: {} });
 	assert.equal(noMeasure.links[1].rate, null);
+});
+
+test('graphe : un second Proxmox a son hôte, ses invités préfixés et ses montages', () => {
+	const other = prefixGuests('pve-b', [{ id: '100', name: 'dns' }], { 100: '192.0.2.31' });
+	const found = discoverGraph({
+		hasHost: true,
+		hostIp: '192.0.2.1',
+		guests: [{ id: '100', name: 'web' }, ...other.guests],
+		addresses: { 100: '192.0.2.21', ...other.addresses },
+		hosts: [{ id: 'pve-b/host', ip: '192.0.2.30' }],
+		storages: [
+			{ name: 'a', type: 'nfs', server: '192.0.2.2' },
+			{ name: 'b', type: 'smb', server: '192.0.2.2', host: 'pve-b/host' }
+		],
+		caddy: { ip: '192.0.2.21', upstreams: ['192.0.2.31:53', '192.0.2.30:8006'] }
+	});
+	const pairs = found.links.map((link) => `${link.from}>${link.to} ${link.label ?? ''}`.trim());
+	// Deux invités 100, chacun le sien ; le second hôte monte le NAS par son propre lien.
+	assert.ok(pairs.includes('host>nas NFS'));
+	assert.ok(pairs.includes('pve-b/host>nas SMB'));
+	assert.ok(pairs.includes('proxy>pve-b/100'));
+	assert.ok(pairs.includes('proxy>pve-b/host'));
+
+	const graph = buildGraph(
+		{ nodes: [], links: [] },
+		{
+			hasHost: true,
+			guests: [
+				{ id: '100', name: 'web', kind: 'lxc', status: 'running', cpu: 1, memPct: 10 },
+				{ id: 'pve-b/100', name: 'dns', kind: 'lxc', status: 'stopped', cpu: 0, memPct: 0 }
+			],
+			addresses: { 100: '192.0.2.21', 'pve-b/100': '192.0.2.31' },
+			node: { name: 'pve-a', cpu: 5, ram: 40 },
+			hosts: [{ id: 'pve-b/host', ip: '192.0.2.30', node: { name: 'pve-b', cpu: 7, ram: 20 } }],
+			hosted: [{ name: 'DNS', ip: '192.0.2.31' }]
+		}
+	);
+	const byId = new Map(graph.nodes.map((node) => [node.id, node]));
+	const second = byId.get('pve-b/host');
+	assert.equal(second?.name, 'pve-b');
+	assert.equal(second?.cpu, 7);
+	assert.equal(second?.ip, '192.0.2.30');
+	// Ce qui tombe avec un hôte : ses seuls invités.
+	assert.equal(second?.services, 1);
+	assert.equal(byId.get('host')?.services, 0);
+	assert.equal(byId.get('pve-b/100')?.state, 'down');
+	assert.match(String(byId.get('pve-b/100')?.role), /lxc 100$/);
 });
 
 test('graphe : détection depuis les sources configurées', () => {

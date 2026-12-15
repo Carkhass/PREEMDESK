@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { baseNodeId, linkTip, litNodes, overview } from '#lib/widgets/flow/overview.js';
+import { linkTip, litNodes, overview } from '#lib/widgets/flow/overview.js';
 import { libraryGroups, moveTab, newDesk, toggleTab, moveInOrder } from '#lib/widgets/edit.js';
 import { CARD_CATEGORIES, WIDGET_TYPES } from '#lib/widgets/types.js';
 import {
@@ -30,7 +30,13 @@ import {
 	sameScreen as plateauSameScreen,
 	scaleCards as plateauScale
 } from '#lib/widgets/plateau.js';
-import { layoutColumns, lensLinks, throughBox } from '#lib/widgets/flow/layout.js';
+import {
+	layoutColumns,
+	lensLinks,
+	overviewLayout,
+	staggerColumns,
+	throughBox
+} from '#lib/widgets/flow/layout.js';
 import { layoutScene, placeLabels, sceneLinks } from '#lib/widgets/topology/scene.js';
 import { CHOOM_PHRASES, builtinPhrases } from '#lib/widgets/ticker/choom.js';
 import {
@@ -51,7 +57,7 @@ import {
 import { findPeaks, peakLabels } from '#lib/widgets/traffic/peaks.js';
 import { CONFIG } from '#lib/config/defaults.js';
 import { cardRefresh, refreshSteps, refreshTable, rhythmLabel } from '#lib/widgets/refresh.js';
-import { autoZoomTargets, shareRoom, zoomGraph } from '#lib/widgets/flow/zoom.js';
+import { shareRoom, zoomGraph } from '#lib/widgets/flow/zoom.js';
 import { routeTraces, splitOnFloor } from '#lib/widgets/topology/traces.js';
 
 const layout = { ...toDesks(CONFIG.layouts)[0].desktop, mobile: CONFIG.layouts.mobile.widgets };
@@ -171,6 +177,20 @@ test('flux : deux textes voisins ne se chevauchent pas', () => {
 	assert.equal(separateLabels([{ x: 0, y: 0, text: 'x', down: true }])[0].text, '');
 });
 
+test('flux : une colonne trop haute passe en quinconce si la largeur le permet', () => {
+	const room = { height: 400, width: 1600, gap: 5, columnGap: 60, narrowest: 200 };
+	const fits = { count: 4, block: 50 };
+	const tall = { count: 9, block: 50 };
+	const taller = { count: 12, block: 50 };
+	assert.deepEqual([...staggerColumns([fits, tall, fits], room)], [1]);
+	// Pas de place pour deux : la plus débordante seulement.
+	const narrow = { ...room, width: 4 * 200 + 3 * 60 + 230 };
+	assert.deepEqual([...staggerColumns([fits, tall, fits, taller], narrow)], [3]);
+	assert.equal(staggerColumns([tall], { ...room, width: 300 }).size, 0);
+	// Desk masqué : la scène n'a pas de taille, rien ne bouge.
+	assert.equal(staggerColumns([tall], { ...room, height: 0 }).size, 0);
+});
+
 test('flux : colonnes suivant le sens des liens, DNS en marge', () => {
 	const nodes = [
 		{ id: 'net', kind: 'internet' },
@@ -236,7 +256,7 @@ test('ordre custom : déplacer un nom décale les autres, sans sortir de la list
 	assert.equal(moveName(list, 'Parti', 0), list);
 });
 
-test('flux, vue complète : Internet aux deux bouts, un seul trait par paire de liens', () => {
+test('flux, vue complète : un seul trait par paire de liens, de gauche à droite', () => {
 	const nodes = [
 		{ id: 'net', kind: 'internet', name: 'NET' },
 		{ id: 'cf', kind: 'tunnel', name: 'CF' },
@@ -256,7 +276,7 @@ test('flux, vue complète : Internet aux deux bouts, un seul trait par paire de 
 	assert.equal(view.links.length, 4);
 	const toNet = view.links.find((l) => l.from === 'vpn');
 	// Le trait suit ce qui sort, et son retour est ce qui entre.
-	assert.equal(toNet?.to, 'net|sortie');
+	assert.equal(toNet?.to, 'net');
 	assert.equal(toNet?.forward, 2048);
 	assert.equal(toNet?.back, 1024);
 	assert.equal(toNet?.rate, 2048);
@@ -264,14 +284,13 @@ test('flux, vue complète : Internet aux deux bouts, un seul trait par paire de 
 	assert.equal(toNet?.text, '');
 	assert.equal(view.links.find((l) => l.from === 'box')?.to, 'vpn');
 
-	// Plus de boucle : Internet part à gauche et finit à droite.
-	const columns = layoutColumns(view.nodes, view.links);
-	assert.ok(columns[0].includes('net'));
-	assert.ok(columns.at(-1)?.includes('net|sortie'));
-	assert.deepEqual(
-		['net', 'net|sortie'].map((id) => view.nodes.find((n) => n.id === id)?.sub),
-		['entrée', 'sortie']
-	);
+	// Plus de boucle : en colonnes fixes, le trait qui revient vers Internet est retourné, débits compris.
+	const placed = overviewLayout(view.nodes, view.links);
+	assert.deepEqual(placed.roles, ['origines', 'entree', 'machines']);
+	assert.deepEqual(placed.columns[0], ['net']);
+	const fromNet = placed.links.find((l) => l.from === 'net' && l.to === 'vpn');
+	assert.equal(fromNet?.forward, 1024);
+	assert.equal(fromNet?.back, 2048);
 
 	// Le débit du tunnel passe sur son bloc, ses clients restent en infobulle.
 	const vpn = view.nodes.find((n) => n.id === 'vpn');
@@ -294,7 +313,7 @@ test("flux, vue complète : sans mesure ni sortie, rien n'est inventé", () => {
 	]);
 	assert.deepEqual(
 		silent.nodes.map((n) => n.id),
-		['net|sortie', 'vpn']
+		['net', 'vpn']
 	);
 	assert.equal(silent.nodes[0].sub, 'x');
 	assert.equal(silent.nodes[1].sub, 'slskd');
@@ -333,6 +352,70 @@ test("flux, vue complète : sans mesure ni sortie, rien n'est inventé", () => {
 		overview([{ id: 'net', kind: 'internet' }], []).nodes.map((n) => n.id),
 		['net']
 	);
+});
+
+test("flux, vue complète : l'hôte est un cadre, les liens vers lui font un tronc", () => {
+	const nodes = [
+		{ id: 'home', kind: 'clients' },
+		{ id: 'caddy', kind: 'proxy' },
+		{ id: 'host', kind: 'host' },
+		{ id: 'plex', kind: 'guest', guest: '101' },
+		{ id: 'haos', kind: 'guest', guest: '100' },
+		{ id: 'mqtt', kind: 'broker', guest: '103' },
+		{ id: 'pve-lab/host', kind: 'host' },
+		{ id: 'zoo', kind: 'guest', guest: 'pve-lab/200' },
+		{ id: 'nas', kind: 'nas' }
+	];
+	const placed = overviewLayout(nodes, [
+		{ from: 'home', to: 'caddy', kind: 'https' },
+		{ from: 'caddy', to: 'plex', kind: 'https', rate: 1000 },
+		{ from: 'caddy', to: 'haos', kind: 'https', rate: 24 },
+		{ from: 'caddy', to: 'host', kind: 'https' },
+		{ from: 'caddy', to: 'zoo', kind: 'https' },
+		{ from: 'haos', to: 'mqtt', kind: 'mqtt' },
+		{ from: 'plex', to: 'host', kind: 'mount' },
+		{ from: 'nas', to: 'host', kind: 'backup' }
+	]);
+	assert.deepEqual(placed.roles, ['origines', 'entree', 'machines', 'stockage']);
+	// Chaque invité dans le cadre de son hôte, un autre Proxmox compris ; un invité sans trait vers
+	// l'extérieur reste dans son cadre.
+	assert.deepEqual(placed.columns[2].toSorted(), ['host', 'pve-lab/host']);
+	assert.deepEqual(placed.frames.get('host')?.toSorted(), ['haos', 'mqtt', 'plex']);
+	assert.deepEqual(placed.frames.get('pve-lab/host'), ['zoo']);
+	// Rien entre deux blocs d'un même cadre.
+	assert.ok(!placed.links.some((l) => l.kind === 'mount' || l.kind === 'mqtt'));
+	// Trois liens de Caddy vers le cadre : un tronc qui porte leur somme, ramifié vers les invités.
+	const trunk = placed.links.find((l) => l.from === 'caddy' && l.to === 'host');
+	assert.equal(trunk?.count, 3);
+	assert.equal(trunk?.rate, 1024);
+	assert.deepEqual(trunk?.twigs?.map((l) => l.to).toSorted(), ['haos', 'plex']);
+	// Un seul lien vers un cadre reste un trait vers son invité.
+	assert.ok(placed.links.some((l) => l.from === 'caddy' && l.to === 'zoo'));
+	// La sauvegarde, de droite à gauche dans le YAML, part du cadre vers le stockage.
+	assert.ok(placed.links.some((l) => l.from === 'host' && l.to === 'nas' && l.kind === 'backup'));
+
+	// Sans hôte, pas de cadre : les invités sont des blocs comme les autres.
+	const bare = overviewLayout(
+		nodes.slice(0, 4).filter((n) => n.kind !== 'host'),
+		[{ from: 'caddy', to: 'plex', kind: 'https' }]
+	);
+	assert.equal(bare.frames.size, 0);
+	assert.deepEqual(bare.columns, [['caddy'], ['plex']]);
+});
+
+test('flux : un lien dans la même colonne fait un arc à droite, un trait longe les cadres', () => {
+	const rects = {
+		a: { left: 0, right: 100, top: 0, bottom: 20 },
+		b: { left: 0, right: 100, top: 60, bottom: 80 },
+		frame: { left: 200, right: 300, top: 0, bottom: 100 },
+		inner: { left: 220, right: 300, top: 10, bottom: 90 },
+		far: { left: 400, right: 500, top: 40, bottom: 60 }
+	};
+	const [arc] = traceLinks(rects, [{ from: 'a', to: 'b', kind: 'tunnel' }]);
+	assert.match(arc.d, /^M100\.0 10\.0C124\.0 10\.0 124\.0 70\.0 100\.0 70\.0$/);
+	// Le cadre traversé compte seul : le trait passe sous lui, pas entre ses blocs.
+	const [long] = traceLinks(rects, [{ from: 'a', to: 'far', kind: 'https' }], [], 140);
+	assert.match(long.d, / 106\.0L300\.0 106\.0/);
 });
 
 test("flux : l'infobulle d'un trait mesuré donne sa nature et son débit", () => {
@@ -557,6 +640,41 @@ test('onglets : choix, ordre, et toujours au moins un', () => {
 	assert.equal(new Set(ids).size, 3);
 });
 
+test('topologie : un plateau par Proxmox, chacun ses invités', () => {
+	const placed = layoutScene([
+		{ id: 'host', kind: 'host', name: 'PVE-A' },
+		{ id: 'pve-b/host', kind: 'host', name: 'PVE-B' },
+		{ id: 'nas', kind: 'nas', name: 'NAS' },
+		{ id: '100', kind: 'guest', name: 'web', guest: '100' },
+		{ id: '101', kind: 'guest', name: 'db', guest: '101' },
+		{ id: 'pve-b/100', kind: 'guest', name: 'dns', guest: 'pve-b/100' }
+	]);
+	const plates = placed.filter((node) => node.plate);
+	assert.deepEqual(
+		plates.map((plate) => plate.id),
+		['host', 'pve-b/host']
+	);
+	const [a, b] = plates;
+	assert.ok(a.y + a.d <= b.y, 'les plateaux ne se chevauchent pas');
+	for (const guest of placed.filter((node) => node.onPlate)) {
+		const plate = plates.find((one) => one.id === guest.plateOf);
+		assert.ok(plate, `${guest.id} a son plateau`);
+		assert.ok(
+			guest.y >= plate.y && guest.y + guest.d <= plate.y + plate.d,
+			`${guest.id} sur son plateau`
+		);
+	}
+	assert.equal(placed.find((node) => node.id === 'pve-b/100')?.plateOf, 'pve-b/host');
+	// D'un plateau à l'autre, la piste se trace ; sur un même plateau, non. Elle monte sur chaque socle.
+	const lines = sceneLinks(placed, [
+		{ from: '100', to: 'pve-b/100' },
+		{ from: '100', to: '101' }
+	]);
+	assert.equal(lines.length, 1);
+	const runs = splitOnFloor(lines[0].path, plates);
+	assert.ok(runs.filter((run) => run.up).length >= 2, 'sur les deux socles');
+});
+
 test('topologie : scène placée par zones, étiquettes sans chevauchement', () => {
 	/** @param {number} count */
 	const nodes = (count) => [
@@ -680,11 +798,6 @@ test('fitSheet pose le desk entier sous la barre, sans jamais l’agrandir', () 
 	const narrow = fitSheet({ width: 1280, height: 720 }, { width: 1280, height: 720 }, 64, 12, 600);
 	assert.equal(narrow.scale, 0.7);
 	assert.equal(narrow.x, 12);
-});
-
-test("baseNodeId retrouve la machine derrière son double d'arrivée", () => {
-	assert.equal(baseNodeId('internet|sortie'), 'internet');
-	assert.equal(baseNodeId('unraid'), 'unraid');
 });
 
 test('une scène encore sans largeur ne produit aucun tracé invalide', () => {
@@ -1196,26 +1309,6 @@ test('zoom du flux : une carte large garde ce qui mène à la machine', () => {
 	assert.deepEqual(zoomGraph({ nodes, links }, [zoom], 'out', String, 5, 2, layout).columns, [
 		['lxc'],
 		['zoom:lxc:app']
-	]);
-});
-
-test('flux : une carte assez large déploie seules les machines au bout du chemin', () => {
-	const nodes = new Map(
-		[
-			{ id: 'net', kind: 'internet' },
-			{ id: 'lxc', kind: 'guest', ip: '192.0.2.5' },
-			{ id: 'vm', kind: 'guest', ip: '192.0.2.6' }
-		].map((n) => [n.id, n])
-	);
-	const ids = (/** @type {any[]} */ list) => list.map((node) => node.id);
-	const columns = [['net'], ['box'], ['lxc']];
-	assert.deepEqual(ids(autoZoomTargets('entrant', columns, nodes, 6)), ['lxc']);
-	assert.deepEqual(autoZoomTargets('entrant', columns, nodes, 5), [], 'trop étroite');
-	assert.deepEqual(autoZoomTargets('sortant', columns, nodes, 6), [], 'au bout, Internet');
-	assert.deepEqual(autoZoomTargets('tout', columns, nodes, 9), []);
-	assert.deepEqual(ids(autoZoomTargets('acces', [['net'], ['lxc', 'vm']], nodes, 9)), [
-		'lxc',
-		'vm'
 	]);
 });
 

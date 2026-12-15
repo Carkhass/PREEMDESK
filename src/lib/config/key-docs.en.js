@@ -259,13 +259,15 @@ export const DOCS_EN = {
 	'topology.nodes.*.status':
 		'Node status source: service:Name (services section), check:Name (Network card), guest:ID or container:Name.',
 	'topology.nodes.*.guest':
-		'Proxmox guest ID represented by this node: provides status, IP and load.',
+		'Proxmox guest ID represented by this node: provides status, IP and load. A guest of another Proxmox than the first carries its source name: pve-garage/205.',
 	'topology.nodes.*.ip': 'IP address for a host without a guest agent or outside Proxmox.',
 	'topology.nodes.*.metric': 'Metric displayed on the node, e.g. docker.<tunnel>.clients.',
 	'topology.nodes.*.volume': 'Proxmox storage volume whose usage is displayed.',
 	'topology.links': 'Links between nodes.',
-	'topology.links.*.from': 'Origin: node ID, “host” or guest ID.',
-	'topology.links.*.to': 'Destination: node ID, “host” or guest ID.',
+	'topology.links.*.from':
+		'Origin: node ID, “host” or guest ID; for another Proxmox, pve-garage/host or pve-garage/205.',
+	'topology.links.*.to':
+		'Destination: node ID, “host” or guest ID; for another Proxmox, pve-garage/host or pve-garage/205.',
 	'topology.links.*.kind': 'Link type, determining its stroke and views.',
 	'topology.links.*.label': 'Label shown on the link.',
 	'topology.links.*.metric':

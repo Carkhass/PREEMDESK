@@ -4,7 +4,6 @@
 	import { getContext } from 'svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import { TOPOLOGY_DETECT } from '#lib/ui/panel-context.js';
-	import { baseNodeId } from '../flow/overview.js';
 	import { createScene, isStill } from './scene.js';
 
 	/**
@@ -50,10 +49,7 @@
 
 	let wanted = $state('');
 	/** Cible verrouillée par un clic, ici ou dans Flux : ni le survol ni le scanner n'y touchent. */
-	const locked = $derived.by(() => {
-		const id = picked && baseNodeId(picked);
-		return id && nodes.some((node) => node.id === id) ? id : null;
-	});
+	const locked = $derived(picked && nodes.some((node) => node.id === picked) ? picked : null);
 	/** Curseur, doigt ou clavier dans la carte : le scanner laisse faire. */
 	let inside = $state(false);
 	/** @type {HTMLElement | undefined} */
@@ -500,6 +496,8 @@
 		min-width: 0;
 		overflow: hidden;
 		cursor: crosshair;
+		/* Tourner la scène à la souris ne sélectionne pas les noms des blocs. */
+		user-select: none;
 	}
 	.stage:global(.grabbed) {
 		cursor: grabbing;

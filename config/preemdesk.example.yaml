@@ -375,7 +375,8 @@ services:
 # Le mode édition (TOPOLOGIE) propose d'y ajouter ce que les sources connaissent.
 # status : service:Nom (section services), check:Nom (carte réseau), guest:ID (Proxmox) ou container:Nom (Portainer).
 # guest  : numéro de l'invité que ce nœud représente ; état, adresse et charge en viennent.
-# Un lien vise un id de nœud, « host » ou le numéro d'un invité.
+# Un lien vise un id de nœud, « host » ou le numéro d'un invité. Un autre Proxmox que le premier a son propre
+# plateau : son hôte et ses invités portent le nom de sa source (pve-garage/host, pve-garage/205).
 # metric : mesure du débit du lien. Sans elle, le trait reste fin et sans chiffre.
 #   caddy.total, caddy.host.<nom>, caddy.target (sites dont le service pointe vers la cible),
 #   docker.<conteneur>.down, docker.<conteneur>.up (Portainer ; pour un tunnel, ses clients partagent le chiffre),

@@ -112,7 +112,7 @@ import { createRates } from './rates.js';
 import { machineRows } from './zoom.js';
 import { MERGERS } from './merge.js';
 import { createSensors } from './sensors.js';
-import { buildGraph, diffGraph, discoverGraph, ipOfUrl } from './graph.js';
+import { buildGraph, diffGraph, discoverGraph, ipOfUrl, otherHost, prefixGuests } from './graph.js';
 import { containerOfUrl, dockerHostIp, placeResolver } from './places.js';
 import { assistantState } from '#lib/assistant/chat.server.js';
 
@@ -1592,6 +1592,39 @@ function build(config, revision, providers, named) {
 		const { topology } = config;
 		const hostName = providers.proxmox?.node?.toUpperCase();
 
+		/**
+		 * Les autres Proxmox déclarés, chacun son hôte (`otherHost`) : leurs invités préfixés de leur nom,
+		 * leur nœud pour le graphe, leurs partages pour la détection.
+		 * @param {boolean} discovering
+		 */
+		const otherHosts = (discovering) =>
+			Promise.all(
+				sources()
+					.instances.filter(
+						(item) => item.kind === 'proxmox' && item.name !== providers.proxmox?.sourceName
+					)
+					.flatMap((item) => {
+						const client = sourcesFor([item.name]).proxmox;
+						return client ? [{ source: item.name, client }] : [];
+					})
+					.map(async ({ source, client }) => {
+						const id = otherHost(source);
+						const [guests, addresses, node, shares] = await Promise.all([
+							optional(client.guests),
+							optional(client.addresses),
+							optional(discovering ? undefined : client.node),
+							optional(discovering ? client.shares : undefined)
+						]);
+						return {
+							id,
+							ip: client.hostIp,
+							node,
+							storages: (shares ?? []).map((share) => ({ ...share, host: id })),
+							...prefixGuests(source, guests?.guests, addresses ?? {})
+						};
+					})
+			);
+
 		/** Ce que les sources configurées savent de la forme du homelab. */
 		const detect = shared(async () => {
 			const [
@@ -1604,7 +1637,8 @@ function build(config, revision, providers, named) {
 				docker,
 				cams,
 				place,
-				plexIp
+				plexIp,
+				hosts
 			] = await Promise.all([
 				optional(proxmox?.guests),
 				optional(proxmox?.addresses),
@@ -1615,7 +1649,8 @@ function build(config, revision, providers, named) {
 				optional(containers),
 				optional(frigate ? () => frigate.cameras() : undefined),
 				optional(places),
-				optional(providers.tautulli ? media.plexServer : undefined)
+				optional(providers.tautulli ? media.plexServer : undefined),
+				otherHosts(true)
 			]);
 			const vpn = /** @type {any} */ (docker)?.vpn;
 			const resolve =
@@ -1624,12 +1659,13 @@ function build(config, revision, providers, named) {
 			return discoverGraph({
 				hasHost: Boolean(proxmox),
 				hostIp: proxmox?.hostIp,
-				guests: guests?.guests,
-				addresses: addresses ?? {},
+				guests: [...(guests?.guests ?? []), ...hosts.flatMap((host) => host.guests)],
+				addresses: Object.assign({}, addresses, ...hosts.map((host) => host.addresses)),
+				hosts: hosts.map(({ id, ip }) => ({ id, ip })),
 				gateway: gateway ?? '',
 				// La box, lue par sa source (Freebox à ce jour) : nommée, et sa ligne mesurée.
 				box: providers.freebox ? { name: 'FREEBOX', ip: resolve(providers.freebox.url) } : null,
-				storages: storages ?? [],
+				storages: [...(storages ?? []), ...hosts.flatMap((host) => host.storages)],
 				tunnel: tunnelRules ? { name: 'CLOUDFLARE', services: tunnelRules } : null,
 				caddy: metrics
 					? {
@@ -1673,7 +1709,8 @@ function build(config, revision, providers, named) {
 				plex,
 				docker,
 				place,
-				router
+				router,
+				hosts
 			] = await Promise.all([
 				optional(ping),
 				optional(proxmox?.guests),
@@ -1686,8 +1723,10 @@ function build(config, revision, providers, named) {
 				optional(media.hasPlex ? found['plex-now'] : undefined),
 				optional(containers),
 				optional(places),
-				optional(found.router)
+				optional(found.router),
+				otherHosts(false)
 			]);
+			const allGuests = [...(guests?.guests ?? []), ...hosts.flatMap((host) => host.guests)];
 			const linked = watchedContainers(
 				docker,
 				(topology?.links ?? []).map((/** @type {any} */ link) => link.metric)
@@ -1731,7 +1770,7 @@ function build(config, revision, providers, named) {
 				measures[`docker.${name}.up`] = rates(`docker.${name}.up`, bytes?.up);
 			}
 			const guestRates = Object.fromEntries(
-				(guests?.guests ?? []).map((/** @type {any} */ guest) => [
+				allGuests.map((/** @type {any} */ guest) => [
 					guest.id,
 					rates(`guest.${guest.id}`, guest.netTotal)
 				])
@@ -1742,7 +1781,7 @@ function build(config, revision, providers, named) {
 				declared ?? (await detect()),
 				{
 					services: pings?.services,
-					guests: guests?.guests,
+					guests: allGuests,
 					node,
 					volumes: storage?.volumes,
 					checks: net?.checks,
@@ -1752,14 +1791,15 @@ function build(config, revision, providers, named) {
 					switchedOff: topology?.switchedOff,
 					measures,
 					guestRates,
-					addresses: addresses ?? {},
+					addresses: Object.assign({}, addresses, ...hosts.map((host) => host.addresses)),
 					hosted: hostedServices(
 						withLabelled(config.services ?? [], docker?.services),
 						place?.resolve
 					),
 					hostName,
 					hostIp: proxmox?.hostIp,
-					hasHost: Boolean(proxmox)
+					hasHost: Boolean(proxmox),
+					hosts: hosts.map(({ id, ip, node }) => ({ id, ip, node }))
 				},
 				{ detected: !declared }
 			);
