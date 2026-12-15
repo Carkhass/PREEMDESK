@@ -256,7 +256,12 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   d'un incident se taisent, la racine parle pour elles dans la carte Alertes et les notifications (« gluetun tombé,
   3 services touchés », `foldIncidents`, `alerts.js`) ; SOURDINE dans le tiroir, sur cette alerte ; `depends_on` de
   Compose (étiquette `com.docker.compose.depends_on`, même projet) donne au conteneur son parent après le réseau
-  prêté (un parent par maillon). Sur un desk en étiquettes, l'onglet ALERTE s'efface (`tabless`, ses effets restent) :
+  prêté (un parent par maillon). Puis une dépendance non déclarée : quand plusieurs conteneurs tombés sont chacun
+  racine, celui dont les variables d'environnement (lues en mémoire, seul le nom trouvé en sort) ou le journal des
+  15 dernières minutes nomment un autre passe sous lui (`mentionOf`, `hiddenParents` d'`index.server.js`, gardé 5 min ;
+  un indice qui boucle est oublié). Une tuile jointe par un reverse proxy (hôte d'un routeur Traefik, d'un proxy host de
+  NPM : `routes` de `proxies.js`) se range sous l'amont qu'il sert, pas sous le proxy (`throughProxy` ; pas Caddy, dont
+  seules les métriques sont lues). Mesuré par un banc de pannes au labo. Sur un desk en étiquettes, l'onglet ALERTE s'efface (`tabless`, ses effets restent) :
   le tiroir reçoit tous les incidents critiques de la page, les chaînes avec leur VU, les autres (onduleur, disque, box,
   serveur perdu) en maillon seul, et le test d'alerte des réglages y ouvre un incident fictif. Faits aussi : socles par HÔTE
   (`group: host`, `hostOfCard`, `src/lib/widgets/host.js`) : la machine qui porte la tuile de la source de chaque carte

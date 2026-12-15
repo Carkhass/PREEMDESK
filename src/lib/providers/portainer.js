@@ -1,4 +1,5 @@
 import { demuxLogs, parseLines } from '#lib/blackbox/logs.js';
+import { mentionOf } from './managers.js';
 import { t } from '#lib/i18n/t.js';
 
 /** Arrêts demandés : `docker stop` envoie SIGTERM (143), ce n'est pas une panne. */
@@ -187,7 +188,8 @@ export function mapContainers(containers, ignore = []) {
 			id: container.Id,
 			environment: container.environment,
 			imageId: container.ImageID,
-			label: imageLabel(container)
+			label: imageLabel(container),
+			service: container.Labels?.['com.docker.compose.service']
 		})),
 		// Les tuiles des étiquettes : rejoignent la section `services` côté serveur.
 		services: labelledServices(named.filter((container) => !ignore.includes(container.name))),
@@ -271,6 +273,25 @@ export function createContainerReader(kind, { url = DOCKER_SOCKET, key, insecure
 	return {
 		/** @param {{ id: string, environment: number }} handle */
 		inspect: async (handle) => containerFacts(JSON.parse((await get(`${base(handle)}/json`)).body)),
+		/**
+		 * Le conteneur, parmi `candidates`, que nomment ses variables d'environnement ou son journal depuis `since`
+		 * (secondes) : une dépendance que rien ne déclare. Les valeurs ne sortent pas d'ici, seul le nom trouvé.
+		 * @param {{ id: string, environment: number }} handle
+		 * @param {{ name: string, service?: string }[]} candidates
+		 * @param {number} since
+		 */
+		mentions: async (handle, candidates, since) => {
+			const raw = JSON.parse((await get(`${base(handle)}/json`)).body);
+			const env = Array.isArray(raw?.Config?.Env) ? raw.Config.Env : [];
+			const query = new URLSearchParams({ stdout: '1', stderr: '1', timestamps: '1', tail: '200' });
+			query.set('since', String(since));
+			const { buffer } = await get(`${base(handle)}/logs?${query}`, {
+				binary: true,
+				timeoutMs: 8000
+			});
+			const lines = parseLines(demuxLogs(buffer ?? Buffer.alloc(0), raw?.Config?.Tty === true));
+			return mentionOf({ env, lines: lines.map((line) => line.text) }, candidates);
+		},
 		/**
 		 * @param {{ id: string, environment: number }} handle
 		 * @param {{ since: number, tty?: boolean }} options `since` en secondes.

@@ -1101,6 +1101,38 @@ function build(config, revision, providers, named) {
 		: null;
 	/** Les maillons du dernier relevé de Services, pour la boîte noire. @type {import('./impact.js').Link[]} */
 	let lastChain = [];
+	/** @type {Map<string, { at: number, parent: string | undefined }>} */
+	const mentionCache = new Map();
+	/**
+	 * Plusieurs conteneurs tombés, chacun racine : celui qui nomme un autre (variables, journal) dépend de lui sans le
+	 * déclarer, et passe sous lui. Lu à la panne seulement, gardé 5 min.
+	 * @param {import('./impact.js').Incident[]} incidents
+	 * @param {{ name: string, id: string, environment: number, service?: string }[]} handles
+	 */
+	async function hiddenParents(incidents, handles) {
+		const roots = incidents.filter((incident) => incident.root.kind === 'container');
+		if (!containerReader || roots.length < 2) return {};
+		/** @type {Record<string, string>} */
+		const hints = {};
+		const names = roots.map((incident) => incident.root.name);
+		for (const name of names) {
+			const handle = handles.find((h) => h.name === name);
+			if (!handle) continue;
+			const candidates = handles.filter((h) => h.name !== name && names.includes(h.name));
+			const key = `${name}|${candidates.map((c) => c.name).join(',')}`;
+			let known = mentionCache.get(key);
+			if (!known || Date.now() - known.at > 300000) {
+				const since = Math.floor(Date.now() / 1000) - 900;
+				known = {
+					at: Date.now(),
+					parent: await containerReader.mentions(handle, candidates, since).catch(() => undefined)
+				};
+				mentionCache.set(key, known);
+			}
+			if (known.parent) hints[name] = known.parent;
+		}
+		return hints;
+	}
 	// La carte Conteneurs : la liste de Services, plus le CPU et la RAM de ceux qui tournent.
 	if (containers) {
 		const usage = providers.portainer
@@ -1149,7 +1181,7 @@ function build(config, revision, providers, named) {
 			const hosts = await Promise.all(proxySites.map((read) => optional(read)));
 			const sites = siteOrigins([
 				...Object.keys((await optional(caddy))?.hosts ?? {}),
-				...hosts.flatMap((list) => list ?? [])
+				...hosts.flatMap((read) => read?.sites ?? [])
 			]);
 			return mapCertificates(await certificatesOf([...httpsOrigins, ...sites], { wait: 6000 }));
 		}, 60000);
@@ -1278,7 +1310,8 @@ function build(config, revision, providers, named) {
 						? t('{n} non lus', { n: unread.unread.toLocaleString(locale()) })
 						: null
 			});
-			const { chain, ...grouped } = groupByManager({
+			/** @type {Parameters<typeof groupByManager>[0]} */
+			const state = {
 				services: measured,
 				items: (await serviceGroups()).flatMap((group) => group.items),
 				containers: docker?.list,
@@ -1299,8 +1332,14 @@ function build(config, revision, providers, named) {
 				},
 				dockerManager,
 				tunnels: docker?.vpn?.tunnels,
-				hostName: providers.proxmox?.node
-			});
+				hostName: providers.proxmox?.node,
+				routes: (await Promise.all(proxySites.map((read) => optional(read)))).flatMap(
+					(read) => read?.routes ?? []
+				)
+			};
+			let { chain, ...grouped } = groupByManager(state);
+			const hints = await hiddenParents(grouped.incidents ?? [], docker?.handles ?? []);
+			if (Object.keys(hints).length) ({ chain, ...grouped } = groupByManager({ ...state, hints }));
 			lastChain = chain ?? [];
 			return grouped;
 		};

@@ -29,6 +29,25 @@ function endpointOf(item) {
 }
 
 /**
+ * Une tuile jointe par un reverse proxy (`https://wiki.example.org`) dépend de ce qu'il sert, pas du proxy : son
+ * adresse devient celle de l'amont, le temps de trouver ce qui la porte.
+ * shortcut: hôtes exacts, sans joker (`*.example.org`) ; à étendre si un proxy les sert.
+ * @param {any} item
+ * @param {import('./proxies.js').Route[]} routes
+ */
+function throughProxy(item, routes) {
+	const url = typeof item?.ping === 'string' ? item.ping : item?.href;
+	if (!routes.length || typeof url !== 'string') return item;
+	try {
+		const host = new URL(url).hostname.toLowerCase();
+		const route = routes.find((other) => other.host === host);
+		return route ? { ...item, ping: route.upstream } : item;
+	} catch {
+		return item;
+	}
+}
+
+/**
  * Le conteneur d'un service du YAML : nommé (`container:`), du même nom, à l'adresse d'un conteneur, ou au
  * port qu'il publie sur l'hôte Docker. `through` : le tunnel dont il emprunte l'adresse
  * (`http://gluetun:9696`), quand c'est lui que l'adresse nomme.
@@ -58,6 +77,37 @@ export function containerOfItem(item, name, containerList, dockerIp) {
 	return { container: container || undefined, through: container ? undefined : addressed };
 }
 
+const escape = (/** @type {string} */ text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Le premier des `candidates` qu'un conteneur nomme : une variable d'environnement qui le désigne par son nom de
+ * conteneur ou de service Compose (`DB_HOST=db`, `postgres://u:p@db:5432`), sinon une ligne de journal qui donne son nom
+ * de conteneur, ou son nom de service suivi d'un port (`db:5432`). Ce qu'il appelle sans le déclarer.
+ * @param {{ env: string[], lines: string[] }} said `env` : `NOM=valeur`, dont seule la valeur compte.
+ * @param {{ name: string, service?: string }[]} candidates
+ * @returns {string | undefined}
+ */
+export function mentionOf({ env, lines }, candidates) {
+	const tokens = new Set(
+		env.flatMap((entry) =>
+			String(entry)
+				.slice(String(entry).indexOf('=') + 1)
+				.split(/[^\w.-]+/)
+		)
+	);
+	const inEnv = candidates.find(
+		({ name, service }) => tokens.has(name) || (!!service && tokens.has(service))
+	);
+	if (inEnv) return inEnv.name;
+	return candidates.find(({ name, service }) => {
+		const said = new RegExp(
+			`(?<![\\w-])${escape(name)}(?![\\w-])` +
+				(service ? `|(?<![\\w.-])${escape(service)}:\\d` : '')
+		);
+		return lines.some((line) => said.test(line));
+	})?.name;
+}
+
 /**
  * @param {{
  *   services: any[],
@@ -71,11 +121,13 @@ export function containerOfItem(item, name, containerList, dockerIp) {
  *   links?: Record<string, string | null>,
  *   dockerManager?: 'portainer' | 'docker',
  *   tunnels?: { name: string, clients: string[] }[] | null,
- *   hostName?: string
+ *   hostName?: string,
+ *   hints?: Record<string, string>,
+ *   routes?: import('./proxies.js').Route[]
  * }} state `items` : la section `services` du YAML, à plat. `links` : l'adresse de chaque gestionnaire.
  * `tunnels` : les conteneurs qui prêtent leur réseau, et à qui. `incidents` : chaque panne à sa racine, avec ce qui
  * tombe avec elle (`impactChain`). `hosts` : la machine (invité ou hôte) qui porte chaque tuile, pour les socles par
- * hôte de la vue en étiquettes ; `machines` : le genre de chacune (« LXC · DOCKER »), écrit en tête de son socle.
+ * hôte de la vue en étiquettes ; `hints` : le conteneur dont chacun dépend sans le déclarer (`mentionOf`) ; `routes` : où un reverse proxy renvoie chaque hôte ; `machines` : le genre de chacune (« LXC · DOCKER »), écrit en tête de son socle.
  * @returns {{ services: any[], managers: Manager[], incidents?: import('./impact.js').Incident[], hosts?: Record<string, string>, machines?: Record<string, string>, chain?: import('./impact.js').Link[] }} `chain` : tous les maillons, pour la boîte noire ; reste côté serveur.
  */
 export function groupByManager({
@@ -90,7 +142,9 @@ export function groupByManager({
 	links = {},
 	dockerManager = 'portainer',
 	tunnels = null,
-	hostName = ''
+	hostName = '',
+	hints = {},
+	routes = []
 }) {
 	if (!containers && !guests) return { services, managers: [] };
 	const containerList = containers ?? [];
@@ -115,7 +169,10 @@ export function groupByManager({
 	const carrier = new Map();
 
 	const merged = services.map((service) => {
-		const item = items.find((other) => other.name === service.name);
+		const item = throughProxy(
+			items.find((other) => other.name === service.name),
+			routes
+		);
 		const { ip } = endpointOf(item);
 		const name = norm(service.name);
 		const { container, through: addressed } = containerOfItem(
@@ -250,7 +307,30 @@ export function groupByManager({
 		);
 		const lends = new Set((tunnels ?? []).filter((t) => t.clients.length).map((t) => t.name));
 		// Ceux dont un autre a besoin (`depends_on` de Compose) : arrêtés, ils emportent les autres.
-		const needed = new Set(containerList.flatMap((c) => c.needs ?? []));
+		const needed = new Set([
+			...containerList.flatMap((c) => c.needs ?? []),
+			...Object.values(hints)
+		]);
+		/** @param {ContainerEntry} container */
+		const declared = (container) => lender.get(container.name) ?? container.needs?.[0];
+		/** @param {string | undefined} name */
+		const declaredOf = (name) => {
+			const container = containerList.find((c) => c.name === name);
+			return container && declared(container);
+		};
+		/** Les indices gardés, dans l'ordre : un indice qui bouclerait (A nomme B, B nomme A) est oublié. @type {Map<string, string>} */
+		const kept = new Map();
+		for (const [child, hinted] of Object.entries(hints)) {
+			const seen = new Set([child]);
+			let up = /** @type {string | undefined} */ (hinted);
+			while (up && !seen.has(up)) {
+				seen.add(up);
+				up = declaredOf(up) ?? kept.get(up);
+			}
+			if (!up) kept.set(child, hinted);
+		}
+		/** @param {ContainerEntry} container */
+		const parentOf = (container) => declared(container) ?? kept.get(container.name);
 		const dockerGuest = dockerIp
 			? guestList.find((guest) => addresses[guest.id] === dockerIp)
 			: undefined;
@@ -269,8 +349,8 @@ export function groupByManager({
 			});
 		}
 		for (const container of containerList) {
-			// shortcut: un seul parent par maillon (le réseau prêté, puis le premier `depends_on`), assez pour une chaîne.
-			const via = lender.get(container.name) ?? container.needs?.[0];
+			// shortcut: un seul parent par maillon (le réseau prêté, le premier `depends_on`, puis l'indice), assez pour une chaîne.
+			const via = parentOf(container);
 			chain.push({
 				id: `container:${container.name}`,
 				name: container.name,

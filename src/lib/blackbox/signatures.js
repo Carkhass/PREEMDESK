@@ -98,7 +98,7 @@ export const SIGNATURES = [
 	{
 		id: 'dns',
 		name: 'Nom introuvable (DNS)',
-		line: /no such host|ENOTFOUND|EAI_AGAIN|name or service not known|temporary failure in name resolution|could not resolve|lookup .+ i\/o timeout/i,
+		line: /no such host|ENOTFOUND|EAI_AGAIN|name or service not known|temporary failure in name resolution|could not resolve|lookup .+ i\/o timeout|name does not resolve|server misbehaving|getaddrinfo.*(?:try again|\[Errno -[23]\])/i,
 		check: ['Le serveur DNS ne répond pas, ou le conteneur n’est pas sur le bon réseau.'],
 		cmd: 'docker inspect --format "{{json .NetworkSettings.Networks}}" {name}'
 	},

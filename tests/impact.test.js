@@ -144,6 +144,80 @@ test('impact : `depends_on` de Compose, un conteneur arrêté dont un autre a be
 	);
 });
 
+test('impact : une dépendance non déclarée, trouvée dans les variables ou le journal, réunit deux pannes', async () => {
+	const { groupByManager, mentionOf } = await import('#lib/providers/managers.js');
+	const candidates = [{ name: 'shop-db-1', service: 'db' }, { name: 'api' }];
+	assert.equal(
+		mentionOf({ env: ['DATABASE_URL=postgres://u:p@db:5432/x'], lines: [] }, candidates),
+		'shop-db-1'
+	);
+	assert.equal(
+		mentionOf({ env: ['PATH=/usr/bin'], lines: ['ERROR: cannot reach api:80'] }, candidates),
+		'api'
+	);
+	assert.equal(mentionOf({ env: [], lines: ['connected to db:5432'] }, candidates), 'shop-db-1');
+	// Le nom de la variable ne compte pas, ni un mot qui ne fait que contenir le nom.
+	assert.equal(
+		mentionOf({ env: ['API=1'], lines: ['rapid restart', 'myapi down'] }, candidates),
+		undefined
+	);
+
+	const containers = [
+		{ name: 'api', state: 'failing', reason: 'code 2' },
+		{ name: 'front', state: 'failing', reason: 'code 1' }
+	];
+	const services = [{ name: 'Front', state: 'off', meta: 'injoignable' }];
+	const items = [{ name: 'Front', container: 'front' }];
+	const roots = (/** @type {Record<string, string>} */ hints) =>
+		groupByManager({ services, items, containers, hints }).incidents?.map(
+			(i) => `${i.root.name}>${i.touched.map((t) => t.name).join(',')}`
+		);
+	assert.deepEqual(roots({}), ['front>Front', 'api>']);
+	assert.deepEqual(roots({ front: 'api' }), ['api>front,Front']);
+	// A nomme B et B nomme A : l'un des deux reste racine, aucun ne disparaît.
+	assert.equal(roots({ front: 'api', api: 'front' })?.length, 1);
+});
+
+test('impact : une tuile jointe par un reverse proxy dépend de son amont, pas du proxy', async () => {
+	const { groupByManager } = await import('#lib/providers/managers.js');
+	const { npmRoutes, traefikRoutes } = await import('#lib/providers/proxies.js');
+	const routes = traefikRoutes(
+		[
+			{ name: 'wiki@file', rule: 'Host(`Wiki.example.org`)', service: 'wiki' },
+			{ name: 'off@file', rule: 'Host(`off.example.org`)', service: 'off', status: 'disabled' }
+		],
+		[{ name: 'wiki@file', loadBalancer: { servers: [{ url: 'http://web:80' }] } }]
+	);
+	assert.deepEqual(routes, [{ host: 'wiki.example.org', upstream: 'http://web:80' }]);
+	assert.deepEqual(
+		npmRoutes([
+			{
+				enabled: 1,
+				domain_names: ['git.example.org'],
+				forward_host: '192.0.2.5',
+				forward_port: 3000
+			},
+			{ enabled: 0, domain_names: ['old.example.org'], forward_host: 'x' }
+		]),
+		[{ host: 'git.example.org', upstream: 'http://192.0.2.5:3000' }]
+	);
+	const containers = [
+		{ name: 'proxy', state: 'running', ports: [443] },
+		{ name: 'web', state: 'failing', reason: 'code 2' }
+	];
+	const state = {
+		services: [{ name: 'Wiki', state: 'off', meta: 'HTTP 502' }],
+		items: [{ name: 'Wiki', href: 'https://wiki.example.org' }],
+		containers
+	};
+	const roots = (/** @type {any[]} */ routes) =>
+		groupByManager({ ...state, routes }).incidents?.map(
+			(i) => `${i.root.name}>${i.touched.map((t) => t.name).join(',')}`
+		);
+	assert.deepEqual(roots([]), ['web>', 'Wiki>']);
+	assert.deepEqual(roots(routes), ['web>Wiki']);
+});
+
 test('alertes : les tuiles tombées avec la racine d’un incident se taisent, la racine parle pour elles', async () => {
 	const { foldIncidents } = await import('#lib/providers/alerts.js');
 	const alerts = /** @type {any[]} */ ([

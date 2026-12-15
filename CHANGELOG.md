@@ -3,6 +3,14 @@
 Les versions suivent [SemVer](https://semver.org/lang/fr/) : avant 1.0, une version mineure peut changer le YAML,
 toujours relu sans perte (l'ancien format se convertit au premier enregistrement).
 
+## Non publié
+
+- **Chaîne d'impact : les dépendances cachées.** Un conteneur qui en appelle un autre par son nom, sans `depends_on`,
+  passe sous lui quand les deux tombent : ses variables d'environnement ou son journal le nomment. Une panne, une alerte.
+- **Une tuile derrière un reverse proxy dépend de ce qu'il sert.** Avec Traefik ou Nginx Proxy Manager en source, une
+  tuile jointe par son nom d'hôte se range sous l'amont du proxy : son arrêt ne donne plus deux alertes.
+- **Signature DNS sous Alpine et Go** : « Try again », « Name does not resolve » et « server misbehaving » sont reconnus.
+
 ## 0.10.1 — 15 décembre 2026
 
 - **DÉTECTER voit tous les Proxmox** : topologie et flux lisent chaque source Proxmox, plus seulement la première.

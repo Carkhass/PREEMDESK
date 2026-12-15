@@ -151,6 +151,14 @@ test('signatures : la racine d’abord, les plus précises d’abord, près de l
 		signatureOf([{ name: 'a', facts: { running: false, exit: 137 } }], FALL)?.id,
 		'killed'
 	);
+	// musl (Alpine) et Go le disent autrement que glibc.
+	for (const text of [
+		'getaddrinfo api.example.org: [Errno -3] Try again',
+		'getaddrinfo ENOTFOUND db',
+		'ping: bad address: Name does not resolve',
+		'dial tcp: lookup db on 127.0.0.11:53: server misbehaving'
+	])
+		assert.equal(signatureOf([{ name: 'a', rows: [row(text)] }], FALL)?.id, 'dns', text);
 	assert.equal(signatureOf([{ name: 'a', facts: { running: true, exit: 0 } }], FALL), null);
 	assert.equal(new Set(SIGNATURES.map(({ id }) => id)).size, SIGNATURES.length);
 	assert.equal(
