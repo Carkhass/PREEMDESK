@@ -62,7 +62,7 @@ export function mapCertificates(probes, now = Date.now()) {
 }
 
 /**
- * Un certificat expiré : critique, la page refuse déjà de s'ouvrir. Bientôt expiré : alerte simple.
+ * Un certificat expiré ou bientôt expiré : alerte simple. L'accès en https gêne, mais rien ne casse ni ne se perd.
  * @param {ReturnType<typeof mapCertificates> | null | undefined} card
  */
 export function certificateAlerts(card) {
@@ -77,9 +77,7 @@ export function certificateAlerts(card) {
 			meta: row.issuer
 				? t('alert.cert.issuer', { issuer: row.issuer })
 				: t('alert.cert.notRenewed'),
-			severity: /** @type {'critical' | 'warning'} */ (
-				row.state === 'expired' ? 'critical' : 'warning'
-			),
+			severity: /** @type {const} */ ('warning'),
 			...(row.state === 'soon' ? { warn: true } : {})
 		}));
 }

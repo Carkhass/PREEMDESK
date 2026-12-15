@@ -37,7 +37,7 @@ test('Certificats : expiré, puis bientôt, puis non reconnu, puis les autres pa
 	const alerts = certificateAlerts(card);
 	assert.deepEqual(
 		alerts.map((alert) => alert.severity),
-		['critical', 'warning']
+		['warning', 'warning']
 	);
 	assert.deepEqual(siteOrigins(['sonarr.example.org', '192.0.2.4', 'localhost', '*.example.org']), [
 		'https://sonarr.example.org'

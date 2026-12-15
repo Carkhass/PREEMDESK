@@ -7,6 +7,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 - **Service hors ligne, un visage** : dans la carte Services, un visage aux yeux en croix, à franges rouge et cyan
   comme le logo, remplace « xP » ; noir dans la case rouge d'À VOIR, blanc devant le nom.
+- **Certificat expiré : une alerte simple**, plus critique : l'accès en https gêne, mais rien ne casse ni ne se perd.
 
 ## 0.10.0 — 15 décembre 2026
 
