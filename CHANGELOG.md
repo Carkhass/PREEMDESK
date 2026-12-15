@@ -3,7 +3,7 @@
 Les versions suivent [SemVer](https://semver.org/lang/fr/) : avant 1.0, une version mineure peut changer le YAML,
 toujours relu sans perte (l'ancien format se convertit au premier enregistrement).
 
-## Non publié
+## 0.10.1 — 15 décembre 2026
 
 - **DÉTECTER voit tous les Proxmox** : topologie et flux lisent chaque source Proxmox, plus seulement la première.
   Chaque hôte a son plateau dans la topologie, ses invités dessus ; ceux d'un second portent le nom de sa source
