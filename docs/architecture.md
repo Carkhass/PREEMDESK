@@ -182,6 +182,13 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
 ## Cartes : roue crantée, vues, raccourcis
 
 - **Ordre des services** — Ordre « custom » dans `services` : un crayon à côté de ce choix rend les tuiles déplaçables dans leur gestionnaire, sans passer par le mode édition ; VALIDER écrit dans le YAML (`serviceOrder`).
+- **Éteint exprès** — `topology.switchedOff`, écrit par la topologie, les Alertes, le biomoniteur et la carte Services (bouton au
+  survol d'une tuile tombée, à côté du lien et pas dedans). `switchedOff()` (`src/lib/providers/switched-off.js`) en déduit le
+  reste : une tuile et une source à la même adresse (origine de l'URL) sont la même chose, l'une déclarée, l'autre suit ; un
+  hôte Proxmox (`host`, `pve-garage/host`) emporte les tuiles de sa machine (nom d'hôte de l'URL, sans résoudre les noms de
+  conteneur). Côté serveur, une tuile éteinte passe en `stopped` (« éteint », ou « éteint avec pve-garage ») et ses alertes se
+  taisent ; côté page, `offSources` fait taire les cartes de ces sources dans la vue en étiquettes (ni panne, ni tracé du
+  biomoniteur). Seule une tuile déclarée sous `service:Nom` porte `declared`, donc le bouton pour la rallumer.
 - **Cartes raccourcis** — Le titre d'une carte qui lit un seul service ouvre son interface, dans un nouvel onglet (`cardLink`).
   Une carte qui réunit plusieurs services n'a pas de lien, sauf la lecture en cours, où le nom de chaque source mène à elle
   (`origins`). Chaque socle de Services mène à son gestionnaire, par sa flèche ↗ seule. L'adresse est `href` de la source, sinon

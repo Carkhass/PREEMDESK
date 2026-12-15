@@ -45,6 +45,7 @@
 	 *   onadd?: (type: string) => Promise<string | null>,
 	 *   onmute?: (id: string, until: number | null) => Promise<string>,
 	 *   onoff?: (id: string) => Promise<string | null>,
+	 *   off?: string[],
 	 *   test?: boolean,
 	 *   critical?: { id: string, title: string, meta?: string, href?: string, service?: string, seen?: boolean, since: number, fixed?: boolean }[],
 	 *   onsee?: (ids: string[]) => void,
@@ -53,7 +54,7 @@
 	 * }}
 	 * `critical` : les incidents critiques de la page (ceux de l'onglet ALERTE, absent de ce desk) ; `onsee` les
 	 * dit vus, ce qui arrête les effets de l'alerte. `instances` : les sources déclarées, pour nommer celle d'une
-	 * carte qui lit la première de son service. `onadd` pose sur ce desk une carte de l'accueil qu'il n'a pas.
+	 * carte qui lit la première de son service. `off` : les sources déclarées éteintes, dont les cartes se taisent. `onadd` pose sur ce desk une carte de l'accueil qu'il n'a pas.
 	 */
 	let {
 		slots,
@@ -69,6 +70,7 @@
 		onadd,
 		onmute,
 		onoff,
+		off = [],
 		test = false,
 		critical = [],
 		onsee,
@@ -118,6 +120,21 @@
 	const hosts = $derived(propsOf('services')?.data?.hosts ?? {});
 	const machines = $derived(propsOf('services')?.data?.machines ?? {});
 
+	/**
+	 * Une carte dont toutes les sources sont éteintes exprès n'est pas en panne : ni vie ni panne, comme une carte
+	 * sans relevé, et son tracé du biomoniteur se tait.
+	 * @param {any} slot @param {import('#lib/widgets/summary.js').Summary} summary
+	 * @returns {import('#lib/widgets/summary.js').Summary}
+	 */
+	function quiet(slot, summary) {
+		if (summary.level !== 'down' || !off.length) return summary;
+		const { sources } = parseDataKey(slot.dataKey);
+		const names = sources.length ? sources : [cardSource({ type: slot.type }, instances)];
+		return names.every((name) => name && off.includes(name))
+			? { level: 'loading', text: t('éteint'), short: t('éteint') }
+			: summary;
+	}
+
 	const labels = $derived(
 		slots
 			.filter((slot) => WIDGETS[slot.type])
@@ -129,7 +146,7 @@
 					family: familyOf(slot),
 					category,
 					host: hostOfCard(slot, { instances, hosts, machines, category }),
-					summary: summaryOf(slot.type, propsOf(slot.dataKey))
+					summary: quiet(slot, summaryOf(slot.type, propsOf(slot.dataKey)))
 				};
 			})
 			// Deux cartes du même titre (deux hyperviseurs) : chacune dit sa source.

@@ -12,6 +12,7 @@ import { cardLink, providerInstances } from '#lib/config/instances.js';
 import { frameOrigins, refusedOrigins } from '#lib/frame.js';
 import { untrustedOrigins } from '#lib/frame.server.js';
 import { severityChoices } from '#lib/providers/alerts.js';
+import { switchedOff } from '#lib/providers/switched-off.js';
 import { availableWidgets, fetchWidgets, refreshIntervals } from '#lib/providers/index.server.js';
 import { DEFAULTS, parseAppearance } from '#lib/theme/appearance.js';
 import { DEFAULT_REPORTS } from '#lib/history/report.js';
@@ -82,6 +83,12 @@ export async function load({ url, locals, cookies }) {
 		diagnose: !!config.assistant?.diagnose,
 		serviceOrder: config.serviceOrder ?? [],
 		switchedOff: config.topology?.switchedOff ?? [],
+		// Les sources éteintes exprès, ou avec leur tuile : leurs cartes ne sont pas en panne (vue en étiquettes).
+		offSources: switchedOff(
+			config.topology?.switchedOff ?? [],
+			instances,
+			(config.services ?? []).flatMap((/** @type {any} */ group) => group.items ?? [])
+		).sources,
 		layouts: {
 			desks,
 			mobile: activeLayouts.mobile?.widgets ?? [],

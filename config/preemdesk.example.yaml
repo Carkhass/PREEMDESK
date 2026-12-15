@@ -387,7 +387,8 @@ services:
 topology:
   # note: texte libre affiché avec la topologie
   # unwatched: [cams]       # nœuds qui ne sont plus surveillés : ni anomalie, ni trait rouge
-  # switchedOff: [nas]      # nœuds éteints exprès : gris au lieu du rouge
+  # switchedOff: [nas]      # éteints exprès : gris au lieu du rouge, sans alerte. Un nœud, service:Nom (une tuile),
+  #                         # source:nom, host ou pve-garage/host (un hôte Proxmox, qui emporte les tuiles de sa machine)
   nodes:
     - { id: internet, kind: internet, name: INTERNET }
     - { id: tunnel, kind: tunnel, name: CLOUDFLARE, status: "check:Tunnel Cloudflare", metric: cloudflare.routes }

@@ -5,6 +5,10 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Éteint exprès, partout.** Une tuile déclarée éteinte passe en gris dans la carte Services, au lieu de rester rouge ;
+  elle quitte À VOIR, le décompte des pannes et le biomoniteur. Elle se déclare éteinte (et se rallume) au survol, dans la
+  grille comme dans À VOIR. Une tuile et une source à la même adresse s'éteignent ensemble, et un hôte Proxmox éteint
+  emporte les tuiles de sa machine.
 - **Biomoniteur : une machine lue par deux cartes ne fait plus qu'un tracé** (Proxmox et Glances du même hôte). Deux
   tracés du même nom empêchaient le biomoniteur de se déplier.
 - **Chaîne d'impact : les dépendances cachées.** Un conteneur qui en appelle un autre par son nom, sans `depends_on`,

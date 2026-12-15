@@ -2101,6 +2101,7 @@ export const UI_EN = {
 	inactif: 'inactive',
 	allumé: 'on',
 	éteint: 'off',
+	'éteint avec {name}': 'off with {name}',
 	verrouillée: 'locked',
 	ouvert: 'open',
 	fermé: 'closed',

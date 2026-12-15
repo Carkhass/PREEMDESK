@@ -240,7 +240,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	topology: 'Graphe commun aux cartes FLUX et TOPOLOGIE. Absent : il est détecté depuis les sources.',
 	'topology.note': 'Note libre, affichée avec la topologie.',
 	'topology.unwatched': 'Nœuds qui ne sont plus surveillés : ni anomalie, ni trait rouge.',
-	'topology.switchedOff': 'Nœuds éteints exprès : ils passent en gris au lieu du rouge.',
+	'topology.switchedOff':
+		"Éteints exprès : gris au lieu du rouge, sans alerte. Un nœud, `service:Nom` (une tuile), `source:nom`, `host` ou `pve-garage/host` (un hôte Proxmox). Une tuile et une source à la même adresse s'éteignent ensemble ; un hôte emporte les tuiles de sa machine.",
 	'topology.nodes': 'Les machines et services du graphe.',
 	'topology.nodes.*.id': 'Identifiant du nœud, que visent les liens.',
 	'topology.nodes.*.kind': 'Nature du nœud, qui fixe son icône et ses vues.',

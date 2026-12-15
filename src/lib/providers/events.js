@@ -43,7 +43,8 @@ export function diffEvents(before, now, at = Date.now()) {
 			);
 			continue;
 		}
-		if (previous.state === service.state) continue;
+		// Déclarée éteinte : ni panne, ni retour.
+		if (previous.state === service.state || service.state === 'stopped') continue;
 		if (service.state === 'off')
 			lines.push({ kind: 'alert', text: t('log.ping.down', { name: service.name }) });
 		else if (service.state === 'warn')

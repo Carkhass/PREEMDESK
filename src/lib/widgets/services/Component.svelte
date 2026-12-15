@@ -22,8 +22,10 @@
 	 *   searching?: boolean,
 	 *   order?: string[],
 	 *   onorder?: (names: string[]) => void,
-	 *   message?: string
+	 *   message?: string,
+	 *   onoff?: (id: string, on?: boolean) => Promise<string | null>
 	 * }}
+	 * `onoff` : déclare une tuile éteinte exprès, ou ne la déclare plus.
 	 */
 	let {
 		data,
@@ -33,7 +35,8 @@
 		searching = false,
 		order = [],
 		onorder,
-		message = ''
+		message = '',
+		onoff
 	} = $props();
 	/** Présent le temps d'ordonner les services : les lignes s'attrapent. */
 	const arranging = $derived(!!onorder);
@@ -197,6 +200,17 @@
 					}
 				]
 	);
+
+	/** La tuile qu'on déclare éteinte, le temps que ça s'écrive ; ce qui a empêché de l'écrire. */
+	let offBusy = $state('');
+	let offProblem = $state('');
+	/** @param {any} service */
+	async function switchOff(service) {
+		if (!onoff || offBusy) return;
+		offBusy = service.name;
+		offProblem = (await onoff(`service:${service.name}`, !service.declared)) ?? '';
+		offBusy = '';
+	}
 
 	/** À voir : les pannes, puis ce qui se dégrade. Le reste se tait. */
 	const MAX_ISSUES = 3;
@@ -366,7 +380,7 @@
 		class="line"
 		class:warn={service.state === 'warn'}
 		class:off={service.state === 'off'}
-		class:idle={service.state === 'unknown'}
+		class:idle={service.state === 'unknown' || service.state === 'stopped'}
 		href={arranging ? undefined : service.href}
 		target={arranging ? undefined : '_blank'}
 		rel={arranging ? undefined : 'noopener noreferrer'}
@@ -407,6 +421,22 @@
 		{/if}
 		<span class="cw-dot" style="--dot:{stateColor(service.state)}" title={service.state}></span>
 	</svelte:element>
+{/snippet}
+
+<!-- À côté du lien, pas dedans : au survol de ce qui est tombé (ou éteint exprès), à la place de sa mesure. -->
+{#snippet offSwitch(/** @type {any} */ service)}
+	{#if onoff && !arranging && servicesByName.has(service.name) && (service.state === 'off' || service.declared)}
+		<button
+			type="button"
+			class="switch font-mono"
+			disabled={offBusy === service.name}
+			aria-label={service.declared
+				? t('Ne plus déclarer éteint {name}', { name: service.name })
+				: t('Déclarer éteint {name}', { name: service.name })}
+			onclick={() => switchOff(service)}
+			>{service.declared ? t('Ne plus déclarer éteint') : t('Déclarer éteint')}</button
+		>
+	{/if}
 {/snippet}
 
 {#snippet pod(/** @type {any} */ dot)}
@@ -503,10 +533,13 @@
 										></span
 									>
 								</span>
-							</svelte:element>
+							</svelte:element>{@render offSwitch(issue)}
 						</li>
 					{/each}
 				</ul>
+				{#if offProblem}<p class="m-0 font-mono text-micro cw-alert-text" role="alert">
+						{offProblem}
+					</p>{/if}
 				{#if issues.length > MAX_ISSUES}
 					<p class="m-0 font-mono text-micro text-label">
 						{t('+{n} autres, en tête de leur colonne', { n: issues.length - MAX_ISSUES })}
@@ -575,7 +608,7 @@
 								data-cell={service.name}
 								animate:slide
 							>
-								{@render line(service)}
+								{@render line(service)}{@render offSwitch(service)}
 							</li>
 						{/each}
 						{#each section.calm as dot (dot.name)}{@render pod(dot)}{/each}
@@ -842,6 +875,30 @@
 	.tile,
 	.pod {
 		container: line / inline-size;
+	}
+	.tile,
+	.issues li {
+		position: relative;
+	}
+	.switch {
+		position: absolute;
+		inset: 0 0 0 auto;
+		visibility: hidden;
+		padding: 0 0.6rem;
+		background: #000;
+		box-shadow: inset 0 0 0 1px var(--color-line);
+		color: var(--color-bright);
+		font-size: 0.6rem;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+	}
+	.tile:is(:hover, :focus-within) .switch,
+	.issues li:is(:hover, :focus-within) .switch {
+		visibility: visible;
+	}
+	.switch:hover,
+	.switch:focus-visible {
+		box-shadow: inset 0 0 0 1px var(--acc);
 	}
 
 	/* Une ligne : trait de groupe, nom, pointillés, mesure, voyant. */

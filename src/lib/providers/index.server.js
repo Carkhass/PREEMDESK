@@ -108,6 +108,7 @@ import { createFreebox } from './freebox.server.js';
 import { createRouter } from './routers.js';
 import { refreshTable } from '#lib/widgets/refresh.js';
 import { groupByManager } from './managers.js';
+import { switchedOff } from './switched-off.js';
 import { createRates } from './rates.js';
 import { machineRows } from './zoom.js';
 import { MERGERS } from './merge.js';
@@ -1337,6 +1338,7 @@ function build(config, revision, providers, named) {
 					(read) => read?.routes ?? []
 				)
 			};
+			state.services = quietTiles(state.services, state.items ?? []);
 			let { chain, ...grouped } = groupByManager(state);
 			const hints = await hiddenParents(grouped.incidents ?? [], docker?.handles ?? []);
 			if (Object.keys(hints).length) ({ chain, ...grouped } = groupByManager({ ...state, hints }));
@@ -1350,6 +1352,32 @@ function build(config, revision, providers, named) {
 	}
 
 	/** Relevé commun au journal et au bandeau. */
+	/**
+	 * Les tuiles éteintes exprès, ou avec leur source ou leur machine (`switchedOff`) : grises, ni panne ni alerte.
+	 * @param {any[]} services
+	 * @param {{ name: string, ping?: unknown, href?: unknown }[]} items Les tuiles du YAML, à plat.
+	 */
+	function quietTiles(services, items) {
+		const quiet = switchedOff(
+			config.topology?.switchedOff ?? [],
+			providerInstances(config.providers),
+			items
+		);
+		return services.map((service) => {
+			const by = quiet.tiles[service.name];
+			if (service.state !== 'off' || by === undefined) return service;
+			return by
+				? { ...service, state: 'stopped', meta: t('éteint avec {name}', { name: by }) }
+				: {
+						...service,
+						state: 'stopped',
+						meta: t('éteint'),
+						// Déclarée sous ce nom-là : la carte peut la rallumer.
+						declared: config.topology?.switchedOff?.includes(`service:${service.name}`)
+					};
+		});
+	}
+
 	async function collect() {
 		const [pings, detections, summary, docker, net, plex, node] = await Promise.all([
 			optional(ping),
@@ -1368,7 +1396,12 @@ function build(config, revision, providers, named) {
 			optional(nut)
 		]);
 		return {
-			services: pings?.services,
+			services:
+				pings?.services &&
+				quietTiles(
+					pings.services,
+					(config.services ?? []).flatMap((/** @type {any} */ group) => group.items ?? [])
+				),
 			detections: detections ?? undefined,
 			torrents: summary,
 			containers: docker,
@@ -1566,7 +1599,20 @@ function build(config, revision, providers, named) {
 							down: /** @type {{ id: string, name: string }[]} */ (down),
 							incidents: grouped?.incidents
 						},
-						{ ...thresholds, providers, switchedOff: quietGuests(config.topology) }
+						{
+							...thresholds,
+							providers,
+							switchedOff: [
+								...quietGuests(config.topology),
+								...switchedOff(
+									config.topology?.switchedOff ?? [],
+									providerInstances(config.providers),
+									withLabelled(config.services ?? [], docker?.services).flatMap(
+										(group) => group.items ?? []
+									)
+								).ids
+							]
+						}
 					)
 				)
 			};

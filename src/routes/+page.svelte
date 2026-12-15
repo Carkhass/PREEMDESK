@@ -1485,14 +1485,19 @@
 	}
 
 	/**
-	 * Déclare un service, un conteneur ou un invité comme volontairement éteint (depuis Alertes ou le biomoniteur).
+	 * Déclare un service, un conteneur ou un invité comme volontairement éteint (depuis Alertes, Services ou le
+	 * biomoniteur), ou ne le déclare plus (`on` faux).
 	 * @param {string} id
+	 * @param {boolean} [on]
 	 * @returns {Promise<string | null>}
 	 */
-	async function markSwitchedOff(id) {
+	async function markSwitchedOff(id, on = true) {
 		const list = data.switchedOff ?? [];
-		if (list.includes(id)) return null;
-		return saveNodeMarks('switchedOff', [...list, id]);
+		if (list.includes(id) === on) return null;
+		return saveNodeMarks(
+			'switchedOff',
+			on ? [...list, id] : list.filter((/** @type {string} */ other) => other !== id)
+		);
 	}
 
 	/** Hors du mode édition, le choix s'écrit à la fermeture de la liste. */
@@ -2458,7 +2463,9 @@
 									writeCard(slot, { cardEntities: { entities }, cardAlerts: { alerts } })
 							: undefined}
 						onmute={slot.type === 'alerts' && data.edit.enabled && !editing ? muteAlert : undefined}
-						onoff={slot.type === 'alerts' && data.edit.enabled && !editing
+						onoff={(slot.type === 'alerts' || slot.type === 'services') &&
+						data.edit.enabled &&
+						!editing
 							? markSwitchedOff
 							: undefined}
 						onviews={slot.type === 'node' && active && data.edit.enabled && !editing
@@ -2782,6 +2789,7 @@
 											onadd={data.edit.enabled ? (type) => addLabelCard(view.id, type) : undefined}
 											onmute={data.edit.enabled && !editing ? muteAlert : undefined}
 											onoff={data.edit.enabled && !editing ? markSwitchedOff : undefined}
+											off={data.offSources ?? []}
 											test={alertTest}
 											critical={incidents}
 											onsee={seeIncidents}

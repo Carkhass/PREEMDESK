@@ -250,7 +250,8 @@ export const DOCS_EN = {
 		'Shared graph for the FLOW and TOPOLOGY cards. Omitted: auto-detected from configured sources.',
 	'topology.note': 'Free-form note displayed with the topology.',
 	'topology.unwatched': 'Unmonitored nodes: no anomalies and no red links.',
-	'topology.switchedOff': 'Intentionally powered-off nodes: shown in grey instead of red.',
+	'topology.switchedOff':
+		'Intentionally off: grey instead of red, no alert. A node, `service:Name` (a tile), `source:name`, `host` or `pve-garage/host` (a Proxmox host). A tile and a source at the same address go off together; a host takes the tiles of its machine with it.',
 	'topology.nodes': 'Hosts and services in the graph.',
 	'topology.nodes.*.id': 'Node ID referenced by links.',
 	'topology.nodes.*.kind': 'Node type, determining its icon and views.',

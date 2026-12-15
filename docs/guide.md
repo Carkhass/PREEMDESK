@@ -59,7 +59,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   l'emporte.
 - **Ce qu'on arrête exprès ne sonne pas.** `ignore` sur une source Portainer ou Docker écarte les conteneurs qu'on
   arrête volontairement ; `storages` sur une source Proxmox ne garde que les volumes voulus. Dans la topologie, la fiche
-  d'une machine la déclare éteinte (grise au lieu de rouge) ou cesse de la surveiller, sans ouvrir le YAML.
+  d'une machine la déclare éteinte (grise au lieu de rouge) ou cesse de la surveiller, sans ouvrir le YAML. Dans la
+  carte Services, une tuile tombée se déclare éteinte au survol, dans la grille comme dans À VOIR, et se rallume de même.
+  Une tuile et une source à la même adresse s'éteignent ensemble ; un hôte Proxmox éteint emporte les tuiles de sa machine.
 
 ### Naviguer au quotidien
 
