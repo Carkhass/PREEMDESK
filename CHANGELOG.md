@@ -3,7 +3,7 @@
 Les versions suivent [SemVer](https://semver.org/lang/fr/) : avant 1.0, une version mineure peut changer le YAML,
 toujours relu sans perte (l'ancien format se convertit au premier enregistrement).
 
-## Non publié
+## 0.10.2 — 15 décembre 2026
 
 - **Éteint exprès, partout.** Une tuile déclarée éteinte passe en gris dans la carte Services, au lieu de rester rouge ;
   elle quitte À VOIR, le décompte des pannes et le biomoniteur. Elle se déclare éteinte (et se rallume) au survol, dans la
