@@ -2,7 +2,7 @@
  * Les modèles de la carte générée : pour un service répandu, le chemin de son API, son en-tête d'authentification et
  * les champs à montrer, tout prêts. À l'ajout d'une source API, un modèle remplit l'adresse et l'en-tête ; dans la
  * roue crantée de la carte (CHAMPS), il coche les champs. Rien d'autre à écrire : la carte reste une carte `api`.
- * Écrits d'après la documentation de chaque service, pas encore essayés sur une vraie machine.
+ * Essayés sur de vraies machines : Forgejo 11, Bazarr, Healthchecks, Syncthing 2.
  * @typedef {{ path: string, label?: string, format?: string }} TemplateField
  * @typedef {{
  *   id: string,
@@ -167,7 +167,7 @@ export const API_TEMPLATES = [
 		},
 		get help() {
 			return t(
-				'L’avancement de la synchronisation, tous dossiers et appareils confondus. La clé : Actions › Configuration › Interface graphique.'
+				'Ce qu’il reste à recevoir à cette machine, tous dossiers confondus. Pour suivre un autre appareil, ajouter ?device=<son ID> à l’adresse (Actions › Afficher l’ID). La clé : Actions › Configuration › Interface graphique.'
 			);
 		},
 		card: {

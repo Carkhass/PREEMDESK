@@ -76,6 +76,19 @@ export const CARD_FIELDS = {
 			['wear', t('usure des SSD')]
 		]);
 	},
+	get counters() {
+		return /** @type {[string, string][]} */ ([
+			['movies', `${t('films')} · Radarr`],
+			['series', `${t('séries')} · Sonarr`],
+			['albums', `${t('albums')} · Lidarr`],
+			['books', `${t('livres audio')} · Audiobookshelf`],
+			['photos', `${t('photos')} · Immich`],
+			['files', `${t('fichiers')} · Nextcloud`],
+			['documents', `${t('documents')} · Paperless`],
+			['requests', `${t('requêtes')} · Seerr`],
+			['details', t('détails sous les chiffres')]
+		]);
+	},
 	get home() {
 		return /** @type {[string, string][]} */ ([
 			['summary', t('résumé (lumières, ouvertures…)')],

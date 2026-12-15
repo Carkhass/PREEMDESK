@@ -151,7 +151,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   petites que leur contenu », dans Affichage, rend la main : la carte descend au minimum de son type et défile.
 - **Ce que montre une carte.** Hyperviseur, Onduleur, Box, Météo, Débit, Lecture, Téléchargements, Réseau, Invités,
   Stockage et Maison ont une roue crantée à droite de leur titre, visible au survol : AFFICHER y coche les blocs de la carte (la
-  courbe de l'onduleur, le Wi-Fi de la box…). Pour cette carte seule, écrit dans le YAML (`options.hide`) ; une carte
+  courbe de l'onduleur, le Wi-Fi de la box…). Compteurs, sans titre, l'a dans son coin : une case par chiffre (films,
+  documents…) et les détails dessous. Pour cette carte seule, écrit dans le YAML (`options.hide`) ; une carte
   allégée descend plus bas en mode édition. Les alertes restent.
 - **Rythme de chaque carte.** Le survol de son titre dit à quelle fréquence elle est relevée et l'âge de son dernier
   relevé ; « Rythme à côté des titres » (Réglages) l'affiche à côté du titre. La roue crantée d'une carte lui en donne

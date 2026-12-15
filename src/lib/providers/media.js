@@ -55,10 +55,12 @@ const count = (value) => (typeof value === 'number' ? value.toLocaleString(local
  *   Une source absente ou en panne reste `undefined` : sa case disparaît ou affiche « — ».
  */
 export function mapCounters(data) {
-	/** @type {{ label: string, value: string, sub: string, color: string }[]} */
+	/** `key` : ce que sa roue crantée masque (`CARD_FIELDS.counters`). */
+	/** @type {{ key: string, label: string, value: string, sub: string, color: string }[]} */
 	const items = [];
 	if ('movies' in data) {
 		items.push({
+			key: 'movies',
 			label: t('films'),
 			value: count(data.movies?.filter((movie) => movie.hasFile).length),
 			sub: `radarr · ${count(data.moviesWanted)} wanted`,
@@ -67,6 +69,7 @@ export function mapCounters(data) {
 	}
 	if ('series' in data) {
 		items.push({
+			key: 'series',
 			label: t('séries'),
 			value: count(data.series?.length),
 			sub: `sonarr · ${count(data.seriesWanted)} wanted`,
@@ -75,6 +78,7 @@ export function mapCounters(data) {
 	}
 	if ('artists' in data) {
 		items.push({
+			key: 'albums',
 			label: t('albums'),
 			value: count(albumsOf(data.artists)),
 			sub: `lidarr · ${count(data.albumsWanted)} wanted`,
@@ -83,6 +87,7 @@ export function mapCounters(data) {
 	}
 	if ('books' in data) {
 		items.push({
+			key: 'books',
 			label: t('livres audio'),
 			value: count(data.books),
 			sub: 'audiobookshelf',
@@ -91,6 +96,7 @@ export function mapCounters(data) {
 	}
 	if ('photos' in data) {
 		items.push({
+			key: 'photos',
 			label: t('photos'),
 			value: count(data.photos?.photos),
 			sub: `immich · ${count(data.photos?.videos)} ${t('vidéos')} · ${formatBytes(data.photos?.usage)}`,
@@ -100,6 +106,7 @@ export function mapCounters(data) {
 	if ('cloud' in data) {
 		const info = data.cloud?.ocs?.data;
 		items.push({
+			key: 'files',
 			label: t('fichiers'),
 			value: count(info?.nextcloud?.storage?.num_files),
 			sub: `nextcloud · ${count(info?.activeUsers?.last24hours)} ${t('actifs')} · ${formatBytes(info?.nextcloud?.system?.freespace)} ${t('libres')}`,
@@ -108,6 +115,7 @@ export function mapCounters(data) {
 	}
 	if ('papers' in data) {
 		items.push({
+			key: 'documents',
 			label: t('documents'),
 			value: count(data.papers?.documents_total),
 			sub: `paperless · ${count(data.papers?.documents_inbox)} ${t('à trier')}`,
@@ -116,6 +124,7 @@ export function mapCounters(data) {
 	}
 	if ('requests' in data) {
 		items.push({
+			key: 'requests',
 			label: t('requêtes'),
 			value: count(data.requests?.total),
 			sub: `overseerr · ${count(data.requests?.pending)} ${t('en attente')}`,

@@ -1313,6 +1313,7 @@ export const UI_EN = {
 	volumes: 'volumes',
 	disques: 'disks',
 	'modèle des disques': 'disk models',
+	'détails sous les chiffres': 'details under the numbers',
 	'température des disques': 'disk temperatures',
 	'usure des SSD': 'SSD wear',
 	'résumé (lumières, ouvertures…)': 'summary (lights, openings…)',
@@ -2339,8 +2340,8 @@ export const UI_EN = {
 	Tâches: 'Checks',
 	Tâche: 'Check',
 	'Dernier signal': 'Last ping',
-	'L’avancement de la synchronisation, tous dossiers et appareils confondus. La clé : Actions › Configuration › Interface graphique.':
-		'Sync completion across all folders and devices. API key: Actions › Settings › GUI.',
+	'Ce qu’il reste à recevoir à cette machine, tous dossiers confondus. Pour suivre un autre appareil, ajouter ?device=<son ID> à l’adresse (Actions › Afficher l’ID). La clé : Actions › Configuration › Interface graphique.':
+		'What this machine still has to receive, across all folders. To follow another device, add ?device=<its ID> to the address (Actions › Show ID). API key: Actions › Settings › GUI.',
 	Synchronisé: 'Synced',
 	Reste: 'Remaining',
 	Fichiers: 'Files',

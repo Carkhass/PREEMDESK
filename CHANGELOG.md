@@ -5,6 +5,12 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Compteurs à la carte** : une roue crantée, dans le coin de la carte (elle n'a pas de titre), masque des cases
+  (films, documents…) ou les détails sous les chiffres, pour cette carte seule (`options.hide`). Elle ne propose que
+  les cases que la carte a.
+- **Lecture, documents, fichiers, essayés en vrai** (Emby, Nextcloud, Paperless-ngx, Miniflux, FreshRSS, Navidrome,
+  Audiobookshelf ; modèles Forgejo, Bazarr, Syncthing) : l'aide du modèle Syncthing dit ce qu'il mesure, ce qu'il reste
+  à recevoir à la machine interrogée, et comment suivre un autre appareil (`?device=`).
 - **Réseau et proxy, essayés en vrai** (Technitium, Nginx Proxy Manager, Traefik, CrowdSec, Headscale) :
   - Technitium : l'heure en cours compte, par les minutes de `LastHour` ; sa case horaire reste vide jusqu'à la fin
     de l'heure, et la carte Réseau restait à 0 tout au long de la première ;

@@ -1,27 +1,45 @@
 <script>
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
 	import { t } from '#lib/i18n/t.js';
+	import CardGear from '#lib/ui/CardGear.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
+	import { CARD_FIELDS, hiddenOf } from '#lib/widgets/fields.js';
 
 	/**
 	 * @type {{
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
-	 *   options?: { compact?: boolean }
+	 *   options?: { compact?: boolean, hide?: string[] },
+	 *   onhide?: (hide: string[]) => Promise<string>
 	 * }}
 	 */
-	let { data, status, options = {} } = $props();
+	let { data, status, options = {}, onhide } = $props();
+	const hidden = $derived(hiddenOf('counters', options.hide));
+	const items = $derived(
+		(data?.items ?? []).filter((/** @type {any} */ item) => !hidden.has(item.key))
+	);
+	/** La roue ne propose que les cases que la carte a, y compris celles qu'elle masque. */
+	const fields = $derived(
+		CARD_FIELDS.counters.filter(
+			([key]) =>
+				key === 'details' || (data?.items ?? []).some((/** @type {any} */ item) => item.key === key)
+		)
+	);
 </script>
 
 <Panel label={t('COMPTEURS')} {status} hasData={!!data} flush class="!flex-row !flex-wrap !gap-0">
-	{#each data.items as item (item.label)}
+	{#if onhide}
+		<!-- Sans en-tête, la roue se tient dans le coin de la carte, au survol ou au clavier. -->
+		<div class="gear-spot"><CardGear title={t('Compteurs')} {fields} {hidden} {onhide} /></div>
+	{/if}
+	{#each items as item (item.key)}
 		<div class="item" class:compact={options.compact} data-search>
 			<!-- Un libellé ou un détail trop long pour sa colonne défile, comme partout. -->
 			<div class="cw-label cw-clip" use:autoScroll={item.label}><span>{item.label}</span></div>
 			<div class="value font-mono leading-[1.1] font-medium" style="color:{item.color}">
 				{item.value}
 			</div>
-			{#if !options.compact}
+			{#if !options.compact && !hidden.has('details')}
 				<div class="sub cw-clip font-mono text-[.7rem] text-label" use:autoScroll={item.sub}>
 					<span>{item.sub}</span>
 				</div>
@@ -31,6 +49,24 @@
 </Panel>
 
 <style>
+	.gear-spot {
+		position: absolute;
+		top: 0.25rem;
+		right: 0.25rem;
+		z-index: 2;
+		opacity: 0;
+		transition: opacity 0.15s;
+	}
+	:global(:hover) > .gear-spot,
+	.gear-spot:focus-within,
+	.gear-spot:has(:global([aria-expanded='true'])) {
+		opacity: 1;
+	}
+	@media (hover: none) {
+		.gear-spot {
+			opacity: 1;
+		}
+	}
 	.item {
 		flex: 1 1 8rem;
 		min-width: 0;

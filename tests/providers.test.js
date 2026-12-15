@@ -2015,6 +2015,7 @@ test('Lidarr : albums additionnés par artiste, calendrier et sorties', () => {
 		albumsWanted: 4
 	});
 	assert.deepEqual(counters.items[0], {
+		key: 'albums',
 		label: 'albums',
 		value: '15',
 		sub: 'lidarr · 4 wanted',

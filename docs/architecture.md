@@ -197,7 +197,8 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   d'une carte ne se masquent pas. Sans roue : les cartes faites d'une liste (Services, Alertes, Terminal, Notes, Liens,
   Caméras, Flux, Topologie, Calendrier, Sorties, Ressources, Conteneurs, Sauvegardes, Indexeurs, Certificats, Disponibilité, Accès distant,
   bandeau, onglets), qui ont leur menu ou ne
-  sont que leur liste, et les Compteurs, sans en-tête (`options.compact`).
+  sont que leur liste. Les Compteurs, sans en-tête, ont la leur dans leur coin, au survol : une case par chiffre (`key` de
+  `mapCounters`) et `details` ; le serveur relève tout, la carte filtre, et la roue ne propose que les cases présentes.
 - **Vues de l'hyperviseur** — Mesures, CPU, RAM et « l'un sous l'autre » se règlent par carte, dans sa roue crantée à
   droite du titre (`options.metrics`, `cpu`, `ram`, `stacked`, écrits par `cardViews`) ; `metricStyle`, `cpuView`,
   `ramView` et `nodeStacked` de `appearance` restent le défaut des cartes sans les leurs, hors du panneau Affichage. Les anneaux par défaut. Lot 1 fait : battement de cœur pour le CPU (40 à 180 par minute, du vert à l'orange, seul le

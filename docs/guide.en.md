@@ -124,7 +124,7 @@ Things Preemdesk does out of the box—or that are worth knowing about.
 - **Guests from several hypervisors.** In the Guests card title, the source name opens checkboxes: each ticked
   hypervisor joins the list, its guests under its name. An unreachable one shows as OFFLINE; the others stay.
 - **Per-card visibility & refresh rate.** Hovering a card title reveals its gear icon: toggle sub-blocks (`options.hide`)
-  or set a custom polling interval (2 s to 1 h, clamped to what the source allows). **Refresh rate: eco** slows all
+  (Counters, which has no title, keeps it in its corner: one tile per number, plus the details under them) or set a custom polling interval (2 s to 1 h, clamped to what the source allows). **Refresh rate: eco** slows all
   other cards 3× for low-power devices.
 
 ### Appearance

@@ -5,6 +5,7 @@ import { apcupsdVars, decodeNis } from '#lib/providers/apcupsd.js';
 import { readApcupsd } from '#lib/providers/apcupsd.server.js';
 import { mapUps } from '#lib/providers/nut.js';
 import { mapCounters } from '#lib/providers/media.js';
+import { CARD_FIELDS, hiddenOf } from '#lib/widgets/fields.js';
 import { mapFreshRss, mapMiniflux } from '#lib/providers/reader.js';
 
 /** Une réponse NIS : chaque ligne précédée de sa longueur, puis une longueur nulle. */
@@ -87,6 +88,16 @@ test('Nextcloud et Paperless dans les compteurs, sans NaN quand ils se taisent',
 	assert.match(items[0].sub, /^nextcloud · 3 actifs · 2 To libres$/);
 	assert.equal(items[1].sub, 'paperless · 6 à trier');
 	assert.equal(metrics['paperless.inbox'], '6 à trier');
+	// Chaque case porte la clé que sa roue crantée masque, connue du serveur.
+	assert.deepEqual(
+		items.map((item) => item.key),
+		['files', 'documents']
+	);
+	assert.ok(items.every((item) => CARD_FIELDS.counters.some(([key]) => key === item.key)));
+	assert.deepEqual(
+		[...hiddenOf('counters', ['documents', 'inconnu', 'details'])],
+		['documents', 'details']
+	);
 	const silent = mapCounters({ cloud: undefined, papers: undefined });
 	assert.ok(silent.items.every((item) => !/NaN|undefined/.test(item.value + item.sub)));
 });
