@@ -29,6 +29,18 @@ test('biomoniteur : un tracé par machine, le rythme vient du CPU', () => {
 	assert.equal(pulseOf(leads, 'down').bpm, null);
 });
 
+test('biomoniteur : une machine lue par deux cartes fait un seul tracé', () => {
+	const { leads } = leadsOf([
+		{ ...machine('PVE-GARAGE', null, 'loading'), names: ['PVE-GARAGE', 'proxmox'] },
+		{ ...machine('pve-garage', 50, 'warn'), names: ['pve-garage', 'glances'] },
+		machine('nas', 0)
+	]);
+	assert.deepEqual(leads, [
+		{ name: 'PVE-GARAGE', bpm: 110, state: 'warn' },
+		{ name: 'NAS', bpm: 40, state: 'ok' }
+	]);
+});
+
 test('biomoniteur : ce qui tombe est à plat en tête, sa machine souffre', () => {
 	const machines = [{ ...machine('pve-01', 10), names: ['pve-01', 'proxmox'] }, machine('nas', 5)];
 	const service = leadsOf(machines, ['gluetun', 'Gluetun'], ['PVE-01']).leads;

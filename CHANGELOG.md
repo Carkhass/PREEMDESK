@@ -5,6 +5,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Biomoniteur : une machine lue par deux cartes ne fait plus qu'un tracé** (Proxmox et Glances du même hôte). Deux
+  tracés du même nom empêchaient le biomoniteur de se déplier.
 - **Chaîne d'impact : les dépendances cachées.** Un conteneur qui en appelle un autre par son nom, sans `depends_on`,
   passe sous lui quand les deux tombent : ses variables d'environnement ou son journal le nomment. Une panne, une alerte.
 - **Une tuile derrière un reverse proxy dépend de ce qu'il sert.** Avec Traefik ou Nginx Proxy Manager en source, une

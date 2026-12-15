@@ -15,6 +15,7 @@ export const MAX_LEADS = 6;
 
 const compact = (/** @type {string} */ text) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
 const RANK = { down: 0, warn: 1, ok: 2, quiet: 3 };
+const LEVEL = { down: 0, warn: 1, ok: 2, loading: 3 };
 
 /** @param {Machine} machine @param {boolean} strained Porte ce qui est tombé. @returns {Lead} */
 function leadOf({ names, cpu, level }, strained) {
@@ -31,12 +32,30 @@ function leadOf({ names, cpu, level }, strained) {
 /**
  * Les tracés : ce qui est tombé d'abord (une machine, ou un tracé ajouté pour un service), puis ce qui souffre,
  * puis le rythme.
- * @param {Machine[]} machines
+ * @param {Machine[]} cards Une par carte Hyperviseur.
  * @param {string[]} [fallen] Les noms de ce qui est tombé.
  * @param {string[]} [carriers] Les machines qui portent ce qui est tombé.
  * @returns {{ leads: Lead[], more: number }} `more` : les tracés qui n'ont pas trouvé de place.
  */
-export function leadsOf(machines, fallen = [], carriers = []) {
+export function leadsOf(cards, fallen = [], carriers = []) {
+	// Une machine lue par deux cartes (son Proxmox et son Glances) : un seul tracé, sous tous ses noms, au pire des deux.
+	/** @type {Map<string, Machine>} */
+	const byName = new Map();
+	for (const card of cards) {
+		const id = compact(card.names[0]);
+		const seen = byName.get(id);
+		byName.set(
+			id,
+			seen
+				? {
+						names: [...seen.names, ...card.names],
+						cpu: typeof seen.cpu === 'number' ? seen.cpu : card.cpu,
+						level: LEVEL[card.level] < LEVEL[seen.level] ? card.level : seen.level
+					}
+				: card
+		);
+	}
+	const machines = [...byName.values()];
 	const down = new Set(fallen.map(compact));
 	const carrying = new Set(carriers.map(compact));
 	/** @param {Machine} machine @param {Set<string>} set */
