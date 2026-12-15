@@ -3,7 +3,7 @@
 Les versions suivent [SemVer](https://semver.org/lang/fr/) : avant 1.0, une version mineure peut changer le YAML,
 toujours relu sans perte (l'ancien format se convertit au premier enregistrement).
 
-## Non publié
+## 0.10.0 — 15 décembre 2026
 
 - **Compteurs à la carte** : une roue crantée, dans le coin de la carte (elle n'a pas de titre), masque des cases
   (films, documents…) ou les détails sous les chiffres, pour cette carte seule (`options.hide`). Elle ne propose que

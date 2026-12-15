@@ -4,7 +4,7 @@
 
 Tableau de bord pour homelab au style **cyberpunk / synthwave**, pensé pour être à la fois
 **beau** (« eye candy » assumé), **utile** (infos réelles, en direct) et **modulaire**.
-Né pour remplacer Homepage, **publié en open source** (v0.9.9) : tout ce qui est propre à ce homelab vit dans la config,
+Né pour remplacer Homepage, **publié en open source** (v0.10.0) : tout ce qui est propre à ce homelab vit dans la config,
 jamais dans le code.
 
 ## Où est quoi
