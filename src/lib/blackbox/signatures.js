@@ -59,6 +59,16 @@ export const SIGNATURES = [
 		cmd: 'mount -t nfs,nfs4,cifs'
 	},
 	{
+		id: 'io-error',
+		name: 'Erreur d’entrée-sortie',
+		line: /input\/output error|\bEIO\b|I\/O error/i,
+		check: [
+			'Un partage réseau dont le serveur ne répond plus (NAS éteint, montage NFS « soft »).',
+			'Sinon un disque qui lâche : lire le journal du noyau et l’état SMART.'
+		],
+		cmd: 'mount -t nfs,nfs4,cifs; dmesg --level=err,warn | tail -30'
+	},
+	{
 		id: 'port-taken',
 		name: 'Port déjà pris',
 		line: /address already in use|EADDRINUSE|port is already allocated/i,

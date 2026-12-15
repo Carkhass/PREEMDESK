@@ -159,6 +159,14 @@ test('signatures : la racine d’abord, les plus précises d’abord, près de l
 		'dial tcp: lookup db on 127.0.0.11:53: server misbehaving'
 	])
 		assert.equal(signatureOf([{ name: 'a', rows: [row(text)] }], FALL)?.id, 'dns', text);
+	// Un NFS « soft » dont le serveur se tait, ou un disque qui lâche ; un délai DNS reste du DNS.
+	for (const [text, id] of [
+		['OSError: writing /data/heartbeat: [Errno 5] I/O error', 'io-error'],
+		["cp: error writing '/mnt/nas/a': Input/output error", 'io-error'],
+		['Error: EIO: i/o error, write', 'io-error'],
+		['dial tcp: lookup db on 127.0.0.11:53: i/o timeout', 'dns']
+	])
+		assert.equal(signatureOf([{ name: 'a', rows: [row(text)] }], FALL)?.id, id, text);
 	assert.equal(signatureOf([{ name: 'a', facts: { running: true, exit: 0 } }], FALL), null);
 	assert.equal(new Set(SIGNATURES.map(({ id }) => id)).size, SIGNATURES.length);
 	assert.equal(

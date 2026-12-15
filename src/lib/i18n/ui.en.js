@@ -2131,6 +2131,11 @@ export const UI_EN = {
 	'Partage réseau perdu': 'Network share lost',
 	'Le montage NFS ou SMB ne répond plus : le serveur a redémarré, ou l’export a changé.':
 		'The NFS or SMB mount stopped responding: the server rebooted or the export changed.',
+	'Erreur d’entrée-sortie': 'Input/output error',
+	'Un partage réseau dont le serveur ne répond plus (NAS éteint, montage NFS « soft »).':
+		'A network share whose server stopped answering (NAS down, “soft” NFS mount).',
+	'Sinon un disque qui lâche : lire le journal du noyau et l’état SMART.':
+		'Otherwise a failing disk: read the kernel log and SMART status.',
 	'Port déjà pris': 'Port already in use',
 	'Un autre programme écoute sur ce port.': 'Another process is already listening on this port.',
 	'Base de données abîmée': 'Corrupted database',

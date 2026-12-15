@@ -10,6 +10,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 - **Une tuile derrière un reverse proxy dépend de ce qu'il sert.** Avec Traefik ou Nginx Proxy Manager en source, une
   tuile jointe par son nom d'hôte se range sous l'amont du proxy : son arrêt ne donne plus deux alertes.
 - **Signature DNS sous Alpine et Go** : « Try again », « Name does not resolve » et « server misbehaving » sont reconnus.
+- **Signature « erreur d'entrée-sortie »** (EIO) : un partage NFS dont le serveur ne répond plus, ou un disque qui lâche.
 
 ## 0.10.1 — 15 décembre 2026
 
