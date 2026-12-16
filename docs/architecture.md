@@ -141,7 +141,10 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   d'ajout), chaque carte dans la colonne la moins chargée où elle tient à sa taille d'ajout (à leur minimum, elles
   s'entassaient), une carte principale à son minimum s'il le faut ; `fromColumns` étire les hauteurs jusqu'en bas : ni
   trou ni chevauchement. Le résultat entre dans le brouillon d'édition ; ce qui n'a pas tenu reste dans la
-  bibliothèque, compté dans le message.
+  bibliothèque, compté dans le message. Quand aucune carte ne tient, le desk reste vide et un message le dit ;
+  l'avertissement de `fitContents` qui suit la construction s'ajoute au message au lieu de l'effacer (`buildNote`).
+  Hors du plateau (pile, vue en étiquettes), un plateau invisible (`.plateau.probe`) garde la mesure de l'écran pour
+  le desk qu'on crée : au-dessus de 1180 px, il occupe la zone de grille du desk, comme le vrai plateau.
 - **Taille des cartes** — Une hauteur et une largeur minimales par type de carte (`CARD_SIZES`), contre les micro-cartes,
   qui tombent à la taille du plateau sur un écran plus petit. Une carte s'adapte d'abord à son rectangle (anneaux du nœud,
   polices des compteurs, affiche de Plex), et défile seulement si son contenu ne peut plus rétrécir. Les cartes au contenu

@@ -1885,23 +1885,28 @@
 				grown.push(titleOf(cards[index].type));
 			}
 		}
+		const lead = buildNote && editMessage.startsWith(buildNote) ? `${buildNote} ` : '';
 		if (grown.length) {
 			draft[scope] = { ...layout, widgets: widgetsOf(cards) };
-			editMessage = t(
-				{
-					one: '{names} : agrandie pour que son contenu tienne.',
-					other: '{names} : agrandies pour que leur contenu tienne.'
-				},
-				{ n: grown.length, names: grown.join(', ') }
-			);
+			editMessage =
+				lead +
+				t(
+					{
+						one: '{names} : agrandie pour que son contenu tienne.',
+						other: '{names} : agrandies pour que leur contenu tienne.'
+					},
+					{ n: grown.length, names: grown.join(', ') }
+				);
 		} else if (stuck.length) {
-			editMessage = t(
-				{
-					one: "{names} : son contenu ne tient pas, et la place manque pour l'agrandir.",
-					other: '{names} : leur contenu ne tient pas, et la place manque pour les agrandir.'
-				},
-				{ n: stuck.length, names: stuck.join(', ') }
-			);
+			editMessage =
+				lead +
+				t(
+					{
+						one: "{names} : son contenu ne tient pas, et la place manque pour l'agrandir.",
+						other: '{names} : leur contenu ne tient pas, et la place manque pour les agrandir.'
+					},
+					{ n: stuck.length, names: stuck.join(', ') }
+				);
 		}
 	}
 
@@ -1991,6 +1996,8 @@
 		);
 		return [{ id: '', label: t('TOUT') }, ...(kinds.length > 1 ? kinds : [])];
 	});
+	/** Le message d'un desk construit : l'avertissement de `fitContents` qui suit s'y ajoute au lieu de l'effacer. */
+	let buildNote = '';
 	/**
 	 * Remplit le desk vide en cours d'après les API, en brouillon : ENREGISTRER le garde, ANNULER l'oublie.
 	 * @param {string} category Une rubrique, ou `''` pour toutes.
@@ -2003,14 +2010,19 @@
 			deskCards(data.edit.sources ?? [], { ...buildOptions, category: category || undefined }),
 			layout.plateau
 		);
-		if (!widgets.length) return;
+		if (!widgets.length) {
+			editMessage = t(
+				'Aucune carte ne tient sur cet écran : le desk reste vide, la bibliothèque les garde.'
+			);
+			return;
+		}
 		updateDraft(() => ({ ...layout, widgets }));
 		for (const widget of widgets) {
 			const key = mobileKey(widget);
 			if (!draft.mobile.includes(key)) draft.mobile = [...draft.mobile, key];
 			poll(key);
 		}
-		editMessage = left
+		editMessage = buildNote = left
 			? t(
 					{
 						one: 'Desk construit d’après tes API. {n} carte n’a pas trouvé de place : la bibliothèque la garde.',
@@ -3475,12 +3487,20 @@
 			inset: 0 1.25rem;
 		}
 	}
-	/* Le plateau qui ne sert qu'à mesurer l'écran, sous une pile : il ne se voit ni ne se touche. */
+	/* Le plateau qui ne sert qu'à mesurer l'écran, sous une pile ou la vue en étiquettes : il ne se voit ni ne
+	   se touche. Il épouse le desk (sans bas, il mesurait une rangée) ; sous 1180 px, sa hauteur vient de
+	   `measurePlateau`. */
 	.plateau.probe {
 		position: absolute;
-		inset: 0 1.25rem auto;
+		inset: 0 1.25rem;
 		visibility: hidden;
 		pointer-events: none;
+	}
+	/* Dans la grille du desk, il se place dans sa zone, marges déjà retirées : comme le vrai plateau. */
+	@media (min-width: 1181px) {
+		.plateau.probe {
+			inset: 0;
+		}
 	}
 	.desk {
 		position: relative;

@@ -316,6 +316,8 @@ export const UI_EN = {
 			one: 'Desk built from your APIs. {n} card found no room: the library keeps it.',
 			other: 'Desk built from your APIs. {n} cards found no room: the library keeps them.'
 		},
+	'Aucune carte ne tient sur cet écran : le desk reste vide, la bibliothèque les garde.':
+		'No card fits on this screen: the desk stays empty, the library keeps them.',
 	'Desk construit d’après tes API. Ajuste-le, puis ENREGISTRER ; ANNULER le vide.':
 		'Desk built from your APIs. Adjust it, then SAVE; CANCEL empties it.',
 	'VOIR SES CARTES': 'SHOW ITS CARDS',

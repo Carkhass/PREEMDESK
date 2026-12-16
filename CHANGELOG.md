@@ -14,6 +14,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   sources en un clic, toutes (TOUT) ou celles d'une rubrique (INFRA, RÉSEAU, MÉDIAS…) : la carte principale de chaque
   API d'abord, en colonnes qui remplissent l'écran, à ajuster puis ENREGISTRER (ANNULER le vide). Ce qui ne tient pas
   reste dans la bibliothèque.
+- **Un desk créé depuis la vue en étiquettes prend la taille de l'écran** : il naissait avec une seule rangée, ou
+  à la taille d'avant un redimensionnement.
 
 ## 0.10.2 — 15 décembre 2026
 
