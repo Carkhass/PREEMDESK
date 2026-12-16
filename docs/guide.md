@@ -137,6 +137,11 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Les cartes d'une API.** Dans les réglages, la fiche d'une API enregistrée a VOIR SES CARTES : le tableau de bord
   s'ouvre en mode édition, sur le premier desk à cartes, la bibliothèque filtrée sur cette API. L'adresse
   `/?cards=<nom de la source>` fait de même.
+- **Construire un desk d'après ses API.** Sur un desk vide, OU CONSTRUIS-LE D'APRÈS TES API propose TOUT et chaque
+  rubrique qui a des cartes à poser (INFRA, RÉSEAU, MÉDIAS…). Un clic passe en mode édition et pose les cartes des API
+  déclarées : la carte principale de chacune d'abord (Hyperviseur pour Proxmox, Réseau pour AdGuard…), puis les
+  suivantes tant qu'il reste de la place, en colonnes qui remplissent l'écran, et Services s'il y a des tuiles. Rien
+  n'est écrit avant ENREGISTRER ; ANNULER vide le desk. Ce qui n'a pas tenu reste dans la bibliothèque.
 - **Règles et cadenas du mode édition.** Une règle sur chaque bord du plateau compte les cases depuis le milieu (0) :
   de quoi aligner ou centrer des cartes. Le cadenas, à côté du X d'une carte (ou L sur sa poignée), fige sa place et sa
   taille : on ne la déplace plus, et agrandir ou déposer une voisine ne la pousse pas.

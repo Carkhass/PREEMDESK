@@ -117,7 +117,7 @@ export function labelledCards(desks) {
 }
 
 /** Les cartes qu'on n'ajoute pas d'office : une carte générée sans ses champs ne montre rien. */
-const NOT_AUTO = new Set(['api']);
+export const NOT_AUTO = new Set(['api']);
 
 /**
  * Une carte pour chaque source qu'aucune carte ne lit, pour que la vue en étiquettes montre tout : la

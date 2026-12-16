@@ -310,6 +310,14 @@ export const UI_EN = {
 	'Chercher une carte': 'Search for a card',
 	'présente sur : {desks}': 'placed on: {desks}',
 	'alimentée par {sources}': 'fed by {sources}',
+	'OU CONSTRUIS-LE D’APRÈS TES API': 'OR BUILD IT FROM YOUR APIS',
+	'Desk construit d’après tes API. {n} cartes n’ont pas trouvé de place : la bibliothèque les garde.':
+		{
+			one: 'Desk built from your APIs. {n} card found no room: the library keeps it.',
+			other: 'Desk built from your APIs. {n} cards found no room: the library keeps them.'
+		},
+	'Desk construit d’après tes API. Ajuste-le, puis ENREGISTRER ; ANNULER le vide.':
+		'Desk built from your APIs. Adjust it, then SAVE; CANCEL empties it.',
 	'VOIR SES CARTES': 'SHOW ITS CARDS',
 	'Ajouter {name}': 'Add {name}',
 	'Aucune carte pour « {query} ».': 'No card matching “{query}”.',

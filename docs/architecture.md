@@ -132,6 +132,16 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   CARTES, dans la fiche d'une API, ouvre `/?cards=<source>` : la page efface le paramètre avant tout (un rechargement
   ne le rejoue pas), attend la mesure du plateau, passe au premier desk sans `labels`, puis ouvre l'édition et la
   bibliothèque sur ce nom. Rien sur téléphone (la pile n'a pas de bibliothèque).
+- **Desk construit d'après les API** — Sur un desk vide seulement (rien n'est jamais remplacé), OU CONSTRUIS-LE
+  D'APRÈS TES API. `deskCards` (`src/lib/widgets/edit.js`) prend les cartes que la fiche de chaque source liste
+  (`cards`), d'une rubrique ou de toutes, sans `NOT_AUTO`, rang par rang : la première carte de chaque fiche (`main`)
+  avant les deuxièmes, et Services en tête s'il y a des tuiles. Une carte à source unique en a une par source (la
+  première sans `sources`), les Invités (`merge`) réunissent les leurs, une carte multi-services n'est posée qu'une
+  fois. `buildDesk` les range en colonnes de même largeur (18 à 36 cases, juste assez pour tout poser à sa taille
+  d'ajout), chaque carte dans la colonne la moins chargée où elle tient à sa taille d'ajout (à leur minimum, elles
+  s'entassaient), une carte principale à son minimum s'il le faut ; `fromColumns` étire les hauteurs jusqu'en bas : ni
+  trou ni chevauchement. Le résultat entre dans le brouillon d'édition ; ce qui n'a pas tenu reste dans la
+  bibliothèque, compté dans le message.
 - **Taille des cartes** — Une hauteur et une largeur minimales par type de carte (`CARD_SIZES`), contre les micro-cartes,
   qui tombent à la taille du plateau sur un écran plus petit. Une carte s'adapte d'abord à son rectangle (anneaux du nœud,
   polices des compteurs, affiche de Plex), et défile seulement si son contenu ne peut plus rétrécir. Les cartes au contenu

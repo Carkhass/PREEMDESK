@@ -47,10 +47,18 @@
 	import { neededCells } from '#lib/widgets/fit.js';
 	import { CARD_FIELDS } from '#lib/widgets/fields.js';
 	import { cardRefresh, refreshSteps } from '#lib/widgets/refresh.js';
-	import { GAP_REM, cardFeeds, moveTab, newDesk, toggleTab } from '#lib/widgets/edit.js';
+	import {
+		GAP_REM,
+		buildDesk,
+		cardFeeds,
+		deskCards,
+		moveTab,
+		newDesk,
+		toggleTab
+	} from '#lib/widgets/edit.js';
 	import { fitSheet, resolveLayout, slotKey, visibleTypes } from '#lib/widgets/layout.js';
 	import { deskNumbers, deskOrder, landingDesk } from '#lib/widgets/desk-order.js';
-	import { DEFAULT_TABS, defaultTabs } from '#lib/widgets/types.js';
+	import { CARD_CATEGORIES, DEFAULT_TABS, defaultTabs } from '#lib/widgets/types.js';
 	import {
 		addToPlateau,
 		cardsOf,
@@ -1962,11 +1970,63 @@
 		);
 	}
 
+	/** Une carte que ce Preemdesk peut poser : ses sources sont là (`available`), ou elle n'en lit aucune. @param {string} type */
+	const cardUsable = (type) =>
+		type === 'tabs' || !data.edit.available.length || data.edit.available.includes(type);
+
+	/** Le choix des cartes d'un desk construit d'après les API (`deskCards`), d'une rubrique ou de toutes. */
+	const buildOptions = $derived({
+		categoryOf: (/** @type {string} */ type) => WIDGETS[type]?.meta.category,
+		usable: (/** @type {string} */ type) =>
+			type in WIDGETS && type !== 'ticker' && cardUsable(type),
+		services: data.edit.services.length > 0
+	});
+	/** Les orientations proposées sur un desk vide : TOUT, puis chaque rubrique qui a des cartes à poser. */
+	const builds = $derived.by(() => {
+		if (!data.edit.enabled) return [];
+		const cards = deskCards(data.edit.sources ?? [], buildOptions);
+		if (!cards.length) return [];
+		const kinds = CARD_CATEGORIES.filter(({ id }) =>
+			cards.some((card) => buildOptions.categoryOf(card.type) === id)
+		);
+		return [{ id: '', label: t('TOUT') }, ...(kinds.length > 1 ? kinds : [])];
+	});
+	/**
+	 * Remplit le desk vide en cours d'après les API, en brouillon : ENREGISTRER le garde, ANNULER l'oublie.
+	 * @param {string} category Une rubrique, ou `''` pour toutes.
+	 */
+	function buildHere(category) {
+		if (!editing) startEditing();
+		const layout = draft?.[scope];
+		if (!layout?.plateau || layout.widgets.length) return;
+		const { widgets, left } = buildDesk(
+			deskCards(data.edit.sources ?? [], { ...buildOptions, category: category || undefined }),
+			layout.plateau
+		);
+		if (!widgets.length) return;
+		updateDraft(() => ({ ...layout, widgets }));
+		for (const widget of widgets) {
+			const key = mobileKey(widget);
+			if (!draft.mobile.includes(key)) draft.mobile = [...draft.mobile, key];
+			poll(key);
+		}
+		editMessage = left
+			? t(
+					{
+						one: 'Desk construit d’après tes API. {n} carte n’a pas trouvé de place : la bibliothèque la garde.',
+						other:
+							'Desk construit d’après tes API. {n} cartes n’ont pas trouvé de place : la bibliothèque les garde.'
+					},
+					{ n: left }
+				)
+			: t('Desk construit d’après tes API. Ajuste-le, puis ENREGISTRER ; ANNULER le vide.');
+		playUi('drop');
+	}
+
 	const library = $derived.by(() => {
 		if (!draft) return [];
 		const placed = draft[scope].widgets;
-		const usable = (/** @type {string} */ type) =>
-			type === 'tabs' || !data.edit.available.length || data.edit.available.includes(type);
+		const usable = cardUsable;
 		const instances = data.edit.sources ?? [];
 		// Les desks où chaque carte est déjà posée, en onglet aussi : on voit d'un coup d'œil ce qui manque.
 		const deskCards = parked.map((/** @type {any} */ item, /** @type {number} */ i) => ({
@@ -2805,6 +2865,22 @@
 														</button>
 													{/if}
 												{/if}
+												{#if i === current && builds.length}
+													<div class="build" role="group" aria-labelledby="build-label-{i}">
+														<span class="build-label font-mono" id="build-label-{i}"
+															>{t('OU CONSTRUIS-LE D’APRÈS TES API')}</span
+														>
+														<div class="cw-chain">
+															{#each builds as choice (choice.id)}
+																<button
+																	type="button"
+																	class="cw-chain-item"
+																	onclick={() => buildHere(choice.id)}>{choice.label}</button
+																>
+															{/each}
+														</div>
+													</div>
+												{/if}
 											</div>
 										{/if}
 										{#if editing && i === current && shownGrid}
@@ -3574,5 +3650,33 @@
 	}
 	.empty-cta:hover {
 		filter: brightness(1.08);
+	}
+	.build {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.45rem;
+		margin-top: 0.6rem;
+		padding-top: 0.9rem;
+		border-top: 1px solid var(--color-line);
+		width: 100%;
+	}
+	.build-label {
+		font-size: 0.68rem;
+		letter-spacing: 0.14em;
+		color: var(--color-label);
+	}
+	.build .cw-chain {
+		justify-content: center;
+	}
+	.build button:hover,
+	.build button:focus-visible {
+		background: rgb(255 255 255 / 0.16);
+		color: #fff;
+	}
+	@media (pointer: coarse) {
+		.build button {
+			min-height: 44px;
+		}
 	}
 </style>

@@ -10,6 +10,10 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   les trouve : « proxmox » montre Hyperviseur, Invités, Stockage, Sauvegardes, Ressources. Une carte à source unique a
   une ligne par source, même avant d'être posée. Dans les réglages, VOIR SES CARTES ouvre le desk en édition, la
   bibliothèque filtrée sur cette API.
+- **Un desk se construit d'après tes API.** Sur un desk vide, OU CONSTRUIS-LE D'APRÈS TES API pose les cartes de tes
+  sources en un clic, toutes (TOUT) ou celles d'une rubrique (INFRA, RÉSEAU, MÉDIAS…) : la carte principale de chaque
+  API d'abord, en colonnes qui remplissent l'écran, à ajuster puis ENREGISTRER (ANNULER le vide). Ce qui ne tient pas
+  reste dans la bibliothèque.
 
 ## 0.10.2 — 15 décembre 2026
 

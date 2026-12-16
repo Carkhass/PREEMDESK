@@ -1,6 +1,8 @@
 import { normalize } from '#lib/fx/search.js';
-import { sourceChoices } from '#lib/config/instances.js';
+import { CARD_SOURCES, sourceChoices } from '#lib/config/instances.js';
 import { sourceById } from '#lib/sources/index.js';
+import { NOT_AUTO } from './layout.js';
+import { fromColumns, sizeOf } from './plateau.js';
 import { CARD_CATEGORIES, DEFAULT_TABS } from './types.js';
 
 /**
@@ -139,4 +141,114 @@ export function cardFeeds(type, instances, source) {
 			return name === kind ? service : `${service} · ${name}`;
 		})
 		.join(', ');
+}
+
+/** Les largeurs d'une colonne d'un desk construit, en cases : la plus large carte y tient à son minimum, et
+ * aucune ne s'étire au-delà de la plus large taille d'ajout. */
+const BUILT_COLUMN = { min: 18, max: 36 };
+
+/**
+ * Les cartes d'un desk construit d'après les API : celles que la fiche de chaque source liste, d'une
+ * rubrique ou de toutes, plus Services s'il y a des tuiles. Les premières cartes des fiches passent avant
+ * les suivantes : quand la place manque, chaque API garde sa carte principale. Une carte à source unique
+ * en a une par source (la première sans `sources`, comme la bibliothèque) ; les Invités réunissent les
+ * leurs ; une carte qui réunit plusieurs services n'est posée qu'une fois.
+ * @param {{ name: string, kind: string }[]} instances
+ * @param {{ categoryOf: (type: string) => string | undefined, category?: string, usable?: (type: string) => boolean, services?: boolean }} options
+ * `main` marque la carte principale de chaque API (et Services).
+ * @returns {{ type: string, sources?: string[], main?: boolean }[]}
+ */
+export function deskCards(
+	instances,
+	{ categoryOf, category, usable = () => true, services = false }
+) {
+	const wanted = (/** @type {string} */ type) =>
+		!NOT_AUTO.has(type) && usable(type) && (!category || categoryOf(type) === category);
+	const fiches = instances.map((instance) => ({
+		name: instance.name,
+		cards: (sourceById(instance.kind)?.cards ?? []).filter(wanted)
+	}));
+	const order = services && wanted('services') ? [{ type: 'services', name: '', main: true }] : [];
+	const depth = Math.max(0, ...fiches.map((fiche) => fiche.cards.length));
+	for (let rank = 0; rank < depth; rank += 1)
+		for (const fiche of fiches)
+			if (fiche.cards[rank])
+				order.push({ type: fiche.cards[rank], name: fiche.name, main: rank === 0 });
+	const seen = new Set();
+	/** @type {{ type: string, sources?: string[], main?: boolean }[]} */
+	const cards = [];
+	for (const { type, name, main } of order) {
+		const choices = sourceChoices(type, instances).map((choice) => choice.name);
+		const merged =
+			/** @type {Record<string, { mode: string }>} */ (CARD_SOURCES)[type]?.mode === 'merge';
+		const key = choices.length && !merged ? `${type}@${name}` : type;
+		if (seen.has(key)) continue;
+		seen.add(key);
+		/** @type {{ type: string, sources?: string[], main?: boolean }} */
+		const card = { type };
+		if (merged && choices.length > 1) card.sources = choices;
+		else if (choices.length && !merged && name !== choices[0]) card.sources = [name];
+		if (main) card.main = true;
+		cards.push(card);
+	}
+	return cards;
+}
+
+/**
+ * Ces cartes posées sur un plateau vide, sans trou : en colonnes de même largeur, chaque carte dans la
+ * colonne la moins chargée où elle tient à sa taille d'ajout (à leur minimum, les cartes s'entassaient), les
+ * hauteurs étirées jusqu'en bas (`fromColumns`). Une carte principale (`main`) descend à son minimum s'il le
+ * faut. `left` compte celles qui n'ont pas trouvé de place.
+ * @param {{ type: string, sources?: string[], main?: boolean }[]} cards
+ * @param {{ cols: number, rows: number }} size
+ * @returns {{ widgets: { type: string, sources?: string[], x: number, y: number, w: number, h: number }[], left: number }}
+ */
+export function buildDesk(cards, size) {
+	// Juste assez de colonnes pour tout poser à sa taille d'ajout : trois cartes ne font pas trois colonnes
+	// étirées jusqu'en bas.
+	const heights = cards.reduce((sum, card) => sum + sizeOf(card.type).def[1], 0);
+	const count = Math.max(
+		1,
+		Math.min(
+			cards.length,
+			Math.floor(size.cols / BUILT_COLUMN.min),
+			Math.max(Math.ceil(heights / size.rows), Math.ceil(size.cols / BUILT_COLUMN.max))
+		)
+	);
+	/** @type {{ cards: { type: string, sources?: string[] }[], def: number, min: number }[]} */
+	const columns = Array.from({ length: count }, () => ({ cards: [], def: 0, min: 0 }));
+	let left = 0;
+	for (const { main, ...card } of cards) {
+		const { min, def } = sizeOf(card.type);
+		const open = columns.filter(
+			(column) =>
+				column.def + def[1] <= size.rows ||
+				((main || !column.cards.length) && column.min + min[1] <= size.rows)
+		);
+		if (!open.length) {
+			left += 1;
+			continue;
+		}
+		const column = open.reduce((best, other) => (other.def < best.def ? other : best));
+		column.cards.push(card);
+		column.def += def[1];
+		column.min += min[1];
+	}
+	const { cards: placed } = fromColumns(
+		columns.map((column) => ({
+			main: column.cards.map((card) => ({ ...card, height: null, grow: 0, span: 1 })),
+			bottom: [],
+			band: null,
+			covered: false
+		})),
+		columns.map(() => '1fr'),
+		size,
+		() => false
+	);
+	return {
+		widgets: placed.map(
+			({ minW: _w, minH: _h, height: _height, grow: _grow, span: _span, ...widget }) => widget
+		),
+		left
+	};
 }

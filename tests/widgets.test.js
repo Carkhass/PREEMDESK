@@ -2,7 +2,9 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { linkTip, litNodes, overview } from '#lib/widgets/flow/overview.js';
 import {
+	buildDesk,
 	cardFeeds,
+	deskCards,
 	libraryGroups,
 	moveTab,
 	newDesk,
@@ -25,6 +27,7 @@ import { lineSource, visibleLines } from '#lib/widgets/terminal/sources.js';
 import {
 	addCard as plateauAddCard,
 	addToPlateau as plateauAddTo,
+	cardsOf as plateauCardsOf,
 	distribute as plateauDistribute,
 	fits as plateauFits,
 	fromColumns as plateauFromColumns,
@@ -1169,6 +1172,66 @@ test('bibliothèque : chaque carte dit ses sources, et la recherche les trouve',
 		['Proxmox · pve-garage']
 	);
 	assert.equal(libraryGroups(entries, 'proxmox')[0].entries.length, 2);
+});
+
+test('desk construit : les cartes des API, la principale de chacune d’abord', () => {
+	const instances = [
+		{ name: 'proxmox', kind: 'proxmox' },
+		{ name: 'pve-garage', kind: 'proxmox' },
+		{ name: 'adguard', kind: 'adguard' },
+		{ name: 'pihole', kind: 'pihole' }
+	];
+	const categoryOf = (/** @type {string} */ type) =>
+		type === 'network' ? 'network' : type === 'notes' ? 'tools' : 'infra';
+	const cards = deskCards(instances, { categoryOf, services: true });
+	// Services, puis la carte principale de chaque API, puis les suivantes.
+	assert.deepEqual(cards.slice(0, 4), [
+		{ type: 'services', main: true },
+		{ type: 'node', main: true },
+		{ type: 'node', sources: ['pve-garage'], main: true },
+		{ type: 'network', main: true }
+	]);
+	// Les Invités réunissent les deux Proxmox ; Réseau n'est posé qu'une fois.
+	assert.deepEqual(
+		cards.filter((card) => card.type === 'guests'),
+		[{ type: 'guests', sources: ['proxmox', 'pve-garage'] }]
+	);
+	assert.equal(cards.filter((card) => card.type === 'network').length, 1);
+	assert.deepEqual(deskCards(instances, { categoryOf, category: 'network' }), [
+		{ type: 'network', main: true }
+	]);
+	// Sans Hyperviseur, la carte principale de Proxmox devient la suivante de sa fiche.
+	assert.deepEqual(deskCards(instances, { categoryOf, usable: (type) => type !== 'node' })[0], {
+		type: 'guests',
+		sources: ['proxmox', 'pve-garage'],
+		main: true
+	});
+});
+
+test('desk construit : il remplit le plateau sans trou ni chevauchement, chaque carte à son minimum', () => {
+	const instances = [
+		{ name: 'proxmox', kind: 'proxmox' },
+		{ name: 'pve-garage', kind: 'proxmox' },
+		{ name: 'glances', kind: 'glances' },
+		{ name: 'adguard', kind: 'adguard' }
+	];
+	const cards = deskCards(instances, { categoryOf: () => 'infra', services: true });
+	for (const size of [
+		{ cols: 60, rows: 30 },
+		{ cols: 90, rows: 44 },
+		{ cols: 30, rows: 20 }
+	]) {
+		const { widgets, left } = buildDesk(cards, size);
+		assert.equal(widgets.length + left, cards.length);
+		assert.ok(plateauFits(plateauCardsOf(widgets), size), `${size.cols} × ${size.rows}`);
+		const area = widgets.reduce((sum, w) => sum + w.w * w.h, 0);
+		assert.equal(area, size.cols * size.rows, `${size.cols} × ${size.rows} : rempli`);
+		// Les cartes principales passent avant les autres.
+		const mains = cards.filter((card) => card.main).length;
+		assert.ok(widgets.length >= Math.min(mains, Math.floor(size.cols / 18)));
+		assert.ok(widgets.every((w) => !('main' in w)));
+	}
+	assert.deepEqual(buildDesk([], { cols: 60, rows: 30 }), { widgets: [], left: 0 });
 });
 
 test('plateau : une carte verrouillée ne bouge ni ne change de taille', () => {
