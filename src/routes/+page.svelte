@@ -2237,6 +2237,18 @@
 	}
 
 	/**
+	 * La source que lit une carte à source unique, sans attendre ses données : son titre la garde hors ligne.
+	 * @param {any} slot
+	 * @returns {string | null}
+	 */
+	function sourceNameOf(slot) {
+		if (CARD_SOURCES[slot.type]?.mode !== 'one') return null;
+		return (
+			parseDataKey(slot.key).sources[0] ?? cardSource({ type: slot.type }, data.edit.sources ?? [])
+		);
+	}
+
+	/**
 	 * Le menu de source d'une carte du desk affiché : seulement hors du mode édition, dont le brouillon
 	 * s'écrit d'un bloc, et quand la carte a vraiment le choix.
 	 * @param {any} slot
@@ -2544,6 +2556,7 @@
 				<CardSource
 					picker={active ? pickerFor(slot) : null}
 					link={editing ? null : data.links[slot.dataKey]}
+					name={sourceNameOf(slot)}
 					rhythm={rhythmFor(slot, active)}
 					talk={assistantPanel.available && !editing && TALKABLE_CARDS.includes(slot.type)
 						? () => askAboutCard(slot)

@@ -213,6 +213,11 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   Une carte qui réunit plusieurs services n'a pas de lien, sauf la lecture en cours, où le nom de chaque source mène à elle
   (`origins`). Chaque socle de Services mène à son gestionnaire, par sa flèche ↗ seule. L'adresse est `href` de la source, sinon
   `url` (`openAddress`). À venir, avec le navigateur intégré : la lightbox.
+- **Source d'une carte hors ligne** — Le nom après `//` vient des données (`data.source`), absentes quand la source ne
+  répond pas. Pour une carte à source unique (mode `one`), la page passe aussi la source qu'elle lit (`sourceNameOf`, le
+  même calcul que le serveur) par le contexte `CARD_SOURCE` : `Panel` l'affiche quand les données manquent, et garde son
+  menu de source ouvrable, pour qu'une carte tombée puisse lire une autre source. Les cartes qui réunissent plusieurs
+  sources n'ont pas de nom unique à montrer.
 - **Notes** — Une carte, un fichier Markdown (`options.file`, `notes.md` par défaut) dans `config/notes/`, hors du YAML et hors
   git. `notes.dir` pointe ailleurs : un coffre Obsidian monté dans le conteneur, ou tout dossier de `.md`, sans rien imposer.
   Le fichier est lu à chaque relevé, écrit d'un coup ; une version plus récente n'est jamais écrasée sans le dire. L'API n'accepte

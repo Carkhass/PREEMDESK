@@ -55,6 +55,7 @@
 		/** @type {{
 		 *   picker: import('./panel-context.js').SourcePicker | null,
 		 *   link: { href: string, name: string } | null,
+		 *   name?: string | null,
 		 *   rhythm?: import('./panel-context.js').CardRhythm | null
 		 * } | undefined} */ (getContext(CARD_SOURCE));
 	/** Le rythme de la carte, dit au survol du titre : l'âge du relevé se lit au moment du survol. */
@@ -71,20 +72,22 @@
 	});
 	/** Ce qu'ouvre le titre : le service de la carte, même hors ligne, quand on veut aller voir. */
 	const link = $derived(sourcing?.link ?? null);
+	const ready = $derived(status !== 'down' && status !== 'loading' && hasData);
+	const down = $derived(status === 'down' || (status !== 'loading' && !hasData));
+	/** La source du titre : celle des données, sinon, hors ligne, celle que la carte lit. */
+	const shown = $derived(source ?? (down ? (sourcing?.name ?? undefined) : undefined));
+	/** Le menu de source reste ouvrable hors ligne : c'est là qu'on veut en lire une autre. */
 	const picker = $derived(
-		source && (sourcing?.picker?.choices.length ?? 0) > 1 ? sourcing?.picker : null
+		shown && (sourcing?.picker?.choices.length ?? 0) > 1 ? sourcing?.picker : null
 	);
 	/**
 	 * Le menu propre à la carte, derrière le même nom après l'étiquette : les machines de Ressources.
 	 * Il reçoit l'identifiant de son popover et le bouton d'où il s'ouvre.
 	 */
-	const ownMenu = $derived(!picker && source ? sourceMenu : undefined);
+	const ownMenu = $derived(!picker && ready && source ? sourceMenu : undefined);
 	const menuId = $props.id();
 	/** @type {HTMLElement | undefined} */
 	let trigger = $state();
-
-	const ready = $derived(status !== 'down' && status !== 'loading' && hasData);
-	const down = $derived(status === 'down' || (status !== 'loading' && !hasData));
 
 	/** Dernière hauteur connue : une panne ne doit pas réduire la carte, au contraire. */
 	let height = $state(0);
@@ -141,22 +144,23 @@
 									tag: tag ?? label ?? '',
 									name: link.name
 								})}>{tag ?? label}</a
-							>{:else}{tag ?? label}{/if}{#if source}
-							{'//'}{#if (picker || ownMenu) && ready}<button
+							>{:else}{tag ?? label}{/if}{#if shown}
+							{'//'}{#if picker || ownMenu}<button
 									bind:this={trigger}
 									type="button"
 									class="source-trigger"
 									popovertarget="{menuId}-source"
-									aria-label={sourceLabel ?? t('Source : {source}. Changer de source', { source })}
-									>{source.toUpperCase()}<span class="caret" aria-hidden="true">▾</span></button
-								>{:else}{source.toUpperCase()}{/if}{/if}
+									aria-label={sourceLabel ??
+										t('Source : {source}. Changer de source', { source: shown })}
+									>{shown.toUpperCase()}<span class="caret" aria-hidden="true">▾</span></button
+								>{:else}{shown.toUpperCase()}{/if}{/if}
 					</h2>
 					{#if rhythm?.show && ready}<span class="rhythm font-mono" title={rhythmText}
 							>↻ {rhythmLabel(rhythm.seconds)}</span
 						>{/if}
-					{#if picker && ready}
-						<SourceMenu id="{menuId}-source" anchor={trigger} {picker} current={source ?? ''} />
-					{:else if ownMenu && ready}
+					{#if picker}
+						<SourceMenu id="{menuId}-source" anchor={trigger} {picker} current={shown ?? ''} />
+					{:else if ownMenu}
 						{@render ownMenu(`${menuId}-source`, trigger)}
 					{/if}
 					{#if ready && tagMenu}<span class="views-phone">{@render tagMenu(false)}</span>{/if}

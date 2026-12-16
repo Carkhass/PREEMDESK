@@ -155,7 +155,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   desks ; en bas, le bandeau NET//FEED passe en haut.
 - **Carte à onglets.** Plusieurs cartes dans la place d'une seule (charge, flux, sorties…) : + ONGLETS les choisit en
   mode édition, et le navigateur se souvient de l'onglet ouvert.
-- **Une carte par source.** Deux hyperviseurs, deux cartes : le nom de la source, dans le titre, ouvre le choix.
+- **Une carte par source.** Deux hyperviseurs, deux cartes : le nom de la source, dans le titre, ouvre le choix. Hors
+  ligne aussi : la carte tombée garde le nom de sa source, et peut passer à une autre.
 - **Les invités de plusieurs hyperviseurs.** Dans le titre de la carte Invités, le nom de la source ouvre des cases à
   cocher : chaque hyperviseur coché rejoint la liste, ses invités sous son nom. Un hyperviseur injoignable y est marqué
   HORS LIGNE, les autres restent affichés.

@@ -16,6 +16,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   reste dans la bibliothèque.
 - **Un desk créé depuis la vue en étiquettes prend la taille de l'écran** : il naissait avec une seule rangée, ou
   à la taille d'avant un redimensionnement.
+- **Une carte hors ligne garde le nom de sa source** (« DISPONIBILITÉ//GATUS »), et son menu de source reste ouvert :
+  deux cartes tombées côte à côte se distinguent, et l'une peut passer à une autre source.
 
 ## 0.10.2 — 15 décembre 2026
 
