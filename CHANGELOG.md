@@ -5,6 +5,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **86 logos de services refondus en style Cyber Sharp** : tracés redessinés en deux tons d'après `dashboard-icons` (courbes lissées, aplats francs, contreformes évidées lisibles même en monochrome `--logo`) et joints arrondis dans `.cw-logo`.
 - **La bibliothèque dit quelles API alimentent chaque carte** (« alimentée par Proxmox · pve-garage »), et sa recherche
   les trouve : « proxmox » montre Hyperviseur, Invités, Stockage, Sauvegardes, Ressources. Une carte à source unique a
   une ligne par source, même avant d'être posée. Dans les réglages, VOIR SES CARTES ouvre le desk en édition, la

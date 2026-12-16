@@ -463,13 +463,13 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   du titre, tout le panneau défile (AMBIANCE comprise), le titre et FERMER restent en haut. Au doigt, un
   premier tap active une carte : son contenu ne répond qu'ensuite, et ses textes trop longs défilent.
 - **Finitions, quand le reste sera quasi terminé** — Designer de jolis boutons pour les fenêtres. Logos des services,
-  premier jet fait (déc. 2026, cartes Services, Flux, Topologie, Invités, Liens, et réglages) : 85 logos redessinés en deux tons du
-  thème, des tracés dans `src/lib/widgets/services/logos.js` (aucun fichier à servir), dessinés par `ServiceLogo.svelte`
-  (dans Topologie, par `scene.js`, en hologramme au-dessus du seul bloc visé : couchés sur chaque cube, ils chargeaient
-  la vue ; maquette : artifact « Logos sur la Topologie »),
-  reconnus par `logoOf` au nom, sinon à l'hôte, un service avant un nom de chose (« NAS Synology »), `icon` les force, une
-  puce ou le symbole de l'appelant sinon ; à réinterpréter (semaine du 7 déc. 2026 : écrire le prompt pour que Fable
-  les reprenne, l'utilisateur le lance de son côté). Règle : une liste qui nomme des services,
+  refonte **Cyber Sharp** faite (16 déc. 2026, cartes Services, Flux, Topologie, Invités, Liens, et réglages) : 86 logos
+  redessinés en deux tons du thème d'après `dashboard-icons` (aplat bicolore, courbes lissées et contreformes CW/CCW pour
+  rester lisibles en monochrome `--logo`), traits arrondis dans `.cw-logo` (`src/routes/layout.css`), des tracés dans
+  `src/lib/widgets/services/logos.js` (aucun fichier à servir), dessinés par `ServiceLogo.svelte` (dans Topologie, par
+  `scene.js`, en hologramme au-dessus du seul bloc visé : couchés sur chaque cube, ils chargeaient la vue ; maquette :
+  artifact « Logos sur la Topologie »), reconnus par `logoOf` au nom, sinon à l'hôte, un service avant un nom de chose
+  (« NAS Synology »), `icon` les force, une puce ou le symbole de l'appelant sinon. Règle : une liste qui nomme des services,
   jamais un titre, une mesure ni une alerte.
 
 ## Authentification

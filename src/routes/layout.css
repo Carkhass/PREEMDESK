@@ -392,16 +392,18 @@
 	--one: var(--logo, var(--acc));
 	--two: var(--logo, var(--sec));
 	fill: none;
-	stroke-width: 1.8;
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
 
 	& .a {
 		fill: var(--one);
-		fill-opacity: 0.24;
+		fill-opacity: 0.14;
 		stroke: var(--one);
 	}
 	& .b {
 		fill: var(--two);
-		fill-opacity: 0.24;
+		fill-opacity: 0.18;
 		stroke: var(--two);
 	}
 	& .s {
@@ -412,20 +414,20 @@
 	}
 	& .l {
 		stroke: var(--one);
-		stroke-width: 2;
+		stroke-width: 1.85;
 	}
 	& .m {
 		stroke: var(--two);
-		stroke-width: 2;
+		stroke-width: 1.85;
 	}
 	& .f {
 		fill: var(--two);
-		fill-opacity: 0.4;
+		fill-opacity: 0.42;
 	}
 	& .g {
 		stroke: var(--two);
-		stroke-opacity: 0.4;
-		stroke-width: 2;
+		stroke-opacity: 0.45;
+		stroke-width: 1.6;
 	}
 }
 
