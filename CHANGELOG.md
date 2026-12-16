@@ -3,6 +3,13 @@
 Les versions suivent [SemVer](https://semver.org/lang/fr/) : avant 1.0, une version mineure peut changer le YAML,
 toujours relu sans perte (l'ancien format se convertit au premier enregistrement).
 
+## Non publié
+
+- **La bibliothèque dit quelles API alimentent chaque carte** (« alimentée par Proxmox · pve-garage »), et sa recherche
+  les trouve : « proxmox » montre Hyperviseur, Invités, Stockage, Sauvegardes, Ressources. Une carte à source unique a
+  une ligne par source, même avant d'être posée. Dans les réglages, VOIR SES CARTES ouvre le desk en édition, la
+  bibliothèque filtrée sur cette API.
+
 ## 0.10.2 — 15 décembre 2026
 
 - **Éteint exprès, partout.** Une tuile déclarée éteinte passe en gris dans la carte Services, au lieu de rester rouge ;

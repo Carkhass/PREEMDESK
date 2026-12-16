@@ -6,7 +6,7 @@
 	/**
 	 * Barre du mode édition : disposition de cet écran, bibliothèque, enregistrement.
 	 * @type {{
-	 *   library: { key: string, title: string, note: string, category?: string, placed?: string[], onadd: () => void }[],
+	 *   library: { key: string, title: string, note: string, from?: string, category?: string, placed?: string[], onadd: () => void }[],
 	 *   services: { name: string, severity: string }[],
 	 *   providers: { id: string, severity: string }[],
 	 *   saving: boolean,
@@ -22,9 +22,11 @@
 	 *   motionMs: number,
 	 *   header?: { side: 'top' | 'bottom', onchoose: (side: 'top' | 'bottom') => void } | null,
 	 *   screen?: { label: string, actions: { label: string, onclick: () => void, pressed?: boolean }[] } | null,
-	 *   borrowed?: boolean
+	 *   borrowed?: boolean,
+	 *   query?: string
 	 * }}
 	 * `borrowed` : un desk en étiquettes, qui prend les cartes des autres desks ; la bibliothèque ne lui sert à rien.
+	 * `query` : la recherche dans la bibliothèque, par nom, description, source ou rubrique.
 	 */
 	let {
 		library,
@@ -43,15 +45,14 @@
 		motionMs,
 		header = null,
 		screen = null,
-		borrowed = false
+		borrowed = false,
+		query = $bindable('')
 	} = $props();
 	// Passé sur un desk en étiquettes, bibliothèque ouverte : elle se ferme.
 	$effect(() => {
 		if (borrowed) document.getElementById('edit-library')?.hidePopover();
 	});
 
-	/** La recherche dans la bibliothèque : par nom, description ou rubrique. */
-	let query = $state('');
 	/** Le desk dont la suppression attend un second clic, sur le même bouton. @type {string | null} */
 	let removing = $state(null);
 	const groups = $derived(libraryGroups(library, query));
@@ -272,7 +273,9 @@
 					<div class="row">
 						<span class="grow-1"
 							><span class="name">{item.title}</span><span class="note">{item.note}</span
-							>{#if item.placed?.length}<span class="placed"
+							>{#if item.from}<span class="from"
+									>{t('alimentée par {sources}', { sources: item.from })}</span
+								>{/if}{#if item.placed?.length}<span class="placed"
 									>{t('présente sur : {desks}', { desks: item.placed.join(', ') })}</span
 								>{/if}</span
 						>
@@ -445,6 +448,11 @@
 	.note {
 		display: block;
 		color: var(--color-label);
+		font-size: 0.72rem;
+	}
+	.from {
+		display: block;
+		color: var(--color-ink);
 		font-size: 0.72rem;
 	}
 	.placed {

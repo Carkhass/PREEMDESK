@@ -1,4 +1,6 @@
 import { normalize } from '#lib/fx/search.js';
+import { sourceChoices } from '#lib/config/instances.js';
+import { sourceById } from '#lib/sources/index.js';
 import { CARD_CATEGORIES, DEFAULT_TABS } from './types.js';
 
 /**
@@ -89,8 +91,9 @@ export function moveInOrder(order, type, delta) {
 
 /**
  * La bibliothèque rangée : par rubrique, dans l'ordre de `CARD_CATEGORIES`, par ordre alphabétique dans
- * chacune ; seulement ce que la recherche trouve (nom, description, rubrique, sans accents ni majuscules).
- * @template {{ title: string, note: string, category?: string }} E
+ * chacune ; seulement ce que la recherche trouve (nom, description, sources, rubrique, sans accents ni
+ * majuscules).
+ * @template {{ title: string, note: string, from?: string, category?: string }} E
  * @param {E[]} entries
  * @param {string} query
  * @returns {{ id: string, label: string, entries: E[] }[]}
@@ -102,7 +105,38 @@ export function libraryGroups(entries, query) {
 		label,
 		entries: entries
 			.filter((entry) => (entry.category ?? 'tools') === id)
-			.filter((entry) => normalize(`${entry.title} ${entry.note} ${label}`).includes(needle))
-			.sort((a, b) => a.title.localeCompare(b.title, 'fr') || a.note.localeCompare(b.note, 'fr'))
+			.filter((entry) =>
+				normalize(`${entry.title} ${entry.note} ${entry.from ?? ''} ${label}`).includes(needle)
+			)
+			.sort(
+				(a, b) =>
+					a.title.localeCompare(b.title, 'fr') ||
+					a.note.localeCompare(b.note, 'fr') ||
+					(a.from ?? '').localeCompare(b.from ?? '', 'fr')
+			)
 	})).filter((group) => group.entries.length);
+}
+
+/**
+ * Les sources d'une carte de la bibliothèque, nommées comme dans les réglages (« Proxmox · pve-garage ») :
+ * celle qu'elle nomme, sinon celle qu'une carte à source unique lit d'office, sinon toutes celles qui
+ * l'alimentent. Vide pour une carte qui ne lit aucune source.
+ * @param {string} type
+ * @param {{ name: string, kind: string }[]} instances
+ * @param {string} [source]
+ * @returns {string}
+ */
+export function cardFeeds(type, instances, source) {
+	const choices = sourceChoices(type, instances);
+	const fed = source
+		? instances.filter((instance) => instance.name === source)
+		: choices.length
+			? choices.slice(0, 1)
+			: instances.filter((instance) => sourceById(instance.kind)?.cards?.includes(type));
+	return fed
+		.map(({ name, kind }) => {
+			const service = sourceById(kind)?.name ?? kind;
+			return name === kind ? service : `${service} · ${name}`;
+		})
+		.join(', ');
 }

@@ -309,6 +309,8 @@ export const UI_EN = {
 	'Chercher une carte…': 'Search for a card…',
 	'Chercher une carte': 'Search for a card',
 	'présente sur : {desks}': 'placed on: {desks}',
+	'alimentée par {sources}': 'fed by {sources}',
+	'VOIR SES CARTES': 'SHOW ITS CARDS',
 	'Ajouter {name}': 'Add {name}',
 	'Aucune carte pour « {query} ».': 'No card matching “{query}”.',
 	'Toutes les cartes sont déjà sur le tableau de bord.': 'All cards are already on the dashboard.',

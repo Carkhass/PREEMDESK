@@ -1,7 +1,14 @@
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { linkTip, litNodes, overview } from '#lib/widgets/flow/overview.js';
-import { libraryGroups, moveTab, newDesk, toggleTab, moveInOrder } from '#lib/widgets/edit.js';
+import {
+	cardFeeds,
+	libraryGroups,
+	moveTab,
+	newDesk,
+	toggleTab,
+	moveInOrder
+} from '#lib/widgets/edit.js';
 import { CARD_CATEGORIES, WIDGET_TYPES } from '#lib/widgets/types.js';
 import {
 	fitSheet,
@@ -1137,6 +1144,31 @@ test('bibliothèque : rangée par rubrique, alphabétique, filtrée sans accents
 	// Le nom d'une rubrique la trouve entière.
 	assert.equal(libraryGroups(entries, 'réseau')[0].entries.length, 2);
 	assert.deepEqual(libraryGroups(entries, 'zzz'), []);
+});
+
+test('bibliothèque : chaque carte dit ses sources, et la recherche les trouve', () => {
+	const instances = [
+		{ name: 'proxmox', kind: 'proxmox' },
+		{ name: 'pve-garage', kind: 'proxmox' },
+		{ name: 'adguard', kind: 'adguard' },
+		{ name: 'pihole', kind: 'pihole' }
+	];
+	// Une carte à source unique lit la première, ou celle qu'elle nomme.
+	assert.equal(cardFeeds('node', instances), 'Proxmox');
+	assert.equal(cardFeeds('node', instances, 'pve-garage'), 'Proxmox · pve-garage');
+	// Une carte qui réunit plusieurs services les nomme tous.
+	assert.equal(cardFeeds('network', instances), 'AdGuard, Pi-hole');
+	assert.equal(cardFeeds('notes', instances), '');
+	const entries = [
+		{ title: 'Hyperviseur', note: 'CPU', from: 'Proxmox', category: 'infra' },
+		{ title: 'Hyperviseur', note: 'CPU', from: 'Proxmox · pve-garage', category: 'infra' },
+		{ title: 'Réseau', note: 'DNS', from: 'AdGuard, Pi-hole', category: 'network' }
+	];
+	assert.deepEqual(
+		libraryGroups(entries, 'pve-garage').flatMap((g) => g.entries.map((e) => e.from)),
+		['Proxmox · pve-garage']
+	);
+	assert.equal(libraryGroups(entries, 'proxmox')[0].entries.length, 2);
 });
 
 test('plateau : une carte verrouillée ne bouge ni ne change de taille', () => {

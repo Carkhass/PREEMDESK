@@ -124,6 +124,13 @@
 			<button type="submit" class="cmd save cw-chain-item" disabled={busy}
 				>{t('ENREGISTRER')}</button
 			>
+			{#if stored.configured && source.cards?.length}
+				<a
+					class="cmd cw-chain-item"
+					href="/?cards={encodeURIComponent(target().id)}"
+					data-sveltekit-reload>{t('VOIR SES CARTES')}</a
+				>
+			{/if}
 		</div>
 		<div class="cw-chain ml-auto">
 			{#if stored.configured}

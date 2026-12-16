@@ -125,6 +125,13 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   en carte seule ou en onglet : la modularité est une des clés de l'interface ; rangée par rubrique, alphabétique, avec
   une description sous chaque nom et un champ de recherche, fait ; chaque carte dit sur quels desks elle est déjà posée, « posée : Réseau », onglets compris, fait),
   dispositions par taille d'écran ; l'UI réécrit le YAML (fait, voir Plateau).
+- **Les API dans la bibliothèque** — Chaque ligne dit ce qui l'alimente (`cardFeeds`, `src/lib/widgets/edit.js`), nommé
+  comme dans les réglages : la source qu'elle nomme, sinon celle qu'une carte à source unique lit d'office (la première
+  de `sourceChoices`), sinon toutes celles dont la fiche liste la carte (`cards`). La recherche lit ce texte aussi. Une
+  carte à source unique pas encore posée a une ligne par source libre, la première sans `sources` comme avant. VOIR SES
+  CARTES, dans la fiche d'une API, ouvre `/?cards=<source>` : la page efface le paramètre avant tout (un rechargement
+  ne le rejoue pas), attend la mesure du plateau, passe au premier desk sans `labels`, puis ouvre l'édition et la
+  bibliothèque sur ce nom. Rien sur téléphone (la pile n'a pas de bibliothèque).
 - **Taille des cartes** — Une hauteur et une largeur minimales par type de carte (`CARD_SIZES`), contre les micro-cartes,
   qui tombent à la taille du plateau sur un écran plus petit. Une carte s'adapte d'abord à son rectangle (anneaux du nœud,
   polices des compteurs, affiche de Plex), et défile seulement si son contenu ne peut plus rétrécir. Les cartes au contenu

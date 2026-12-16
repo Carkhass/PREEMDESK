@@ -129,9 +129,14 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
     3 s au rétablissement. SOURDINE le fait taire, VU coupe les effets. La roue crantée des onglets permet de masquer le
     biomoniteur, certaines vues ou certaines sondes (qui reviennent automatiquement en alerte).
 - **Bibliothèque des cartes.** En mode édition, BIBLIOTHÈQUE range les cartes par rubrique (infra, réseau, médias,
-  maison, outils), par ordre alphabétique, avec une ligne de description sous chaque nom. Le champ du haut filtre en
-  tapant, par nom, description ou rubrique, sans se soucier des accents. Sous une carte déjà posée ailleurs, un point
-  vert dit où : « posée : Desk, Réseau » (dans une carte à onglets aussi) ; ce qui manque se repère d'un coup d'œil.
+  maison, outils), par ordre alphabétique, avec une ligne de description sous chaque nom, puis les API qui l'alimentent
+  (« alimentée par Proxmox · pve-garage ») : une carte à source unique a une ligne par source. Le champ du haut filtre
+  en tapant, par nom, description, API ou rubrique, sans se soucier des accents : « proxmox » montre tout ce que
+  Proxmox alimente. Sous une carte déjà posée ailleurs, un point vert dit où : « posée : Desk, Réseau » (dans une carte
+  à onglets aussi) ; ce qui manque se repère d'un coup d'œil.
+- **Les cartes d'une API.** Dans les réglages, la fiche d'une API enregistrée a VOIR SES CARTES : le tableau de bord
+  s'ouvre en mode édition, sur le premier desk à cartes, la bibliothèque filtrée sur cette API. L'adresse
+  `/?cards=<nom de la source>` fait de même.
 - **Règles et cadenas du mode édition.** Une règle sur chaque bord du plateau compte les cases depuis le milieu (0) :
   de quoi aligner ou centrer des cartes. Le cadenas, à côté du X d'une carte (ou L sur sa poignée), fige sa place et sa
   taille : on ne la déplace plus, et agrandir ou déposer une voisine ne la pousse pas.

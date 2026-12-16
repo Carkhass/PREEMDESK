@@ -47,7 +47,7 @@
 	import { neededCells } from '#lib/widgets/fit.js';
 	import { CARD_FIELDS } from '#lib/widgets/fields.js';
 	import { cardRefresh, refreshSteps } from '#lib/widgets/refresh.js';
-	import { GAP_REM, moveTab, newDesk, toggleTab } from '#lib/widgets/edit.js';
+	import { GAP_REM, cardFeeds, moveTab, newDesk, toggleTab } from '#lib/widgets/edit.js';
 	import { fitSheet, resolveLayout, slotKey, visibleTypes } from '#lib/widgets/layout.js';
 	import { deskNumbers, deskOrder, landingDesk } from '#lib/widgets/desk-order.js';
 	import { DEFAULT_TABS, defaultTabs } from '#lib/widgets/types.js';
@@ -324,6 +324,41 @@
 		url.searchParams.delete('alerttest');
 		goto(url, { shallow: true, replace: true });
 	});
+	/** La recherche dans la bibliothèque. */
+	let libraryQuery = $state('');
+	/** `?cards=<source>` : VOIR SES CARTES, dans les réglages d'une API. Attend que le plateau soit mesuré. @type {string | null} */
+	let cardsWanted = $state(null);
+	onMount(async () => {
+		const url = new URL(location.href);
+		const name = url.searchParams.get('cards');
+		if (name === null) return;
+		url.searchParams.delete('cards');
+		// L'adresse le perd d'abord : le changement de desk qui suit la réécrit, un rechargement ne le relance pas.
+		await goto(url, { shallow: true, replace: true });
+		cardsWanted = name;
+	});
+	$effect(() => {
+		if (cardsWanted === null || !plateauGrid) return;
+		const name = cardsWanted;
+		cardsWanted = null;
+		untrack(() => libraryOn(name));
+	});
+	/** Le mode édition sur un desk à cartes, la bibliothèque ouverte sur les cartes d'une source. @param {string} name */
+	async function libraryOn(name) {
+		if (!data.edit.enabled || showOnboarding || stacked) return;
+		// Un desk en étiquettes n'a pas de bibliothèque : le premier desk à cartes.
+		if (deskViews[current]?.labels) {
+			const index = desks.findIndex(
+				(/** @type {any} */ _, /** @type {number} */ i) => !deskViews[i]?.labels
+			);
+			if (index < 0) return;
+			await goToDesk(index);
+		}
+		if (!editing) startEditing();
+		libraryQuery = name;
+		await tick();
+		document.getElementById('edit-library')?.showPopover();
+	}
 	/** Vus dans cette page, en attendant la réponse du serveur. @type {string[]} */
 	let seenHere = $state([]);
 
@@ -1971,6 +2006,17 @@
 			editMessage = t('{name} ajoutée à la première place libre.', { name });
 			playUi('drop');
 		};
+		/** Une carte à source unique sur une source précise (un deuxième hyperviseur). @param {string} type @param {string} name */
+		const onSource = (type, name) =>
+			entries.push({
+				key: `${type}@${name}`,
+				title: titleOf(type),
+				note: WIDGETS[type].meta.description ?? '',
+				from: cardFeeds(type, instances, name),
+				category: WIDGETS[type].meta.category,
+				placed: placedIn(type, name),
+				onadd: () => add(type, [name])
+			});
 		for (const type of Object.keys(WIDGETS)) {
 			if (type === 'ticker' || !usable(type)) continue;
 			const shown = placed.some((/** @type {any} */ w) => w.type === type);
@@ -1980,10 +2026,14 @@
 					key: type,
 					title: titleOf(type),
 					note: WIDGETS[type].meta.description ?? '',
+					from: cardFeeds(type, instances),
 					category: WIDGETS[type].meta.category,
 					placed: type === 'tabs' || type === 'frame' ? [] : placedIn(type),
 					onadd: () => add(type, [])
 				});
+				// Pas encore posée, elle lit la première source : les suivantes ont chacune leur ligne.
+				if (!shown)
+					for (const name of freeSources(type, placed, instances).slice(1)) onSource(type, name);
 				continue;
 			}
 			// Caméras : une carte de plus tant qu'il reste plus de caméras que de cartes. Elle arrive vide,
@@ -2006,16 +2056,7 @@
 			}
 			// Déjà sur le desk : une carte à source unique revient pour chaque source qu'elle n'affiche pas
 			// encore (un deuxième hyperviseur). Les autres n'ont qu'une place par desk.
-			for (const name of freeSources(type, placed, instances)) {
-				entries.push({
-					key: `${type}@${name}`,
-					title: titleOf(type),
-					note: `source ${name}`,
-					category: WIDGETS[type].meta.category,
-					placed: placedIn(type, name),
-					onadd: () => add(type, [name])
-				});
-			}
+			for (const name of freeSources(type, placed, instances)) onSource(type, name);
 		}
 		return entries;
 	});
@@ -2977,6 +3018,7 @@
 			onremovedesk={removeDesk}
 			screen={screenBar}
 			borrowed={!!deskViews[current]?.labels}
+			bind:query={libraryQuery}
 			header={plateauOn && !data.kiosk
 				? {
 						side: draft.header?.side ?? 'top',
