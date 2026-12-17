@@ -3305,7 +3305,6 @@
 		gap: 0.55rem 0.9rem;
 		padding: 0.5rem 0.85rem;
 		border: 1px solid color-mix(in srgb, var(--acc) 35%, transparent);
-		border-left: 3px solid var(--acc);
 		background: linear-gradient(
 			90deg,
 			color-mix(in srgb, var(--acc) 9%, transparent) 0%,
