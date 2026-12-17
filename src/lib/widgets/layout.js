@@ -251,6 +251,9 @@ const LOGO_CARDS = new Set(['services', 'flow', 'topology', 'guests', 'links']);
 export function resolveLayout(layout, appearance) {
 	const {
 		servicesXl,
+		serviceSize,
+		serviceGroupBy,
+		serviceCompactPods,
 		serviceSort,
 		serviceLogos,
 		metricStyle,
@@ -291,8 +294,12 @@ export function resolveLayout(layout, appearance) {
 				links: { logos: serviceLogos }
 			};
 		}
+		const resolvedSize = serviceSize === 'sm' && servicesXl ? 'lg' : serviceSize;
 		if (type === 'services') {
-			options.xl = servicesXl;
+			options.size = resolvedSize;
+			options.xl = resolvedSize === 'lg';
+			options.groupBy = serviceGroupBy;
+			options.compactPods = serviceCompactPods;
 			options.sort = serviceSort;
 		}
 		if (type === 'node') {
@@ -309,7 +316,7 @@ export function resolveLayout(layout, appearance) {
 		// aucune montre les autres, jamais deux fois la même caméra.
 		if (type === 'cameras') Object.assign(options, cameraShare(layout.widgets, index));
 		// Services agrandis : les compteurs cèdent de la hauteur.
-		if (type === 'counters') options.compact = servicesXl;
+		if (type === 'counters') options.compact = resolvedSize === 'lg';
 
 		// Une carte qui nomme sa source a sa place à elle ; sinon, celle de son type.
 		const own = layout.mobile.indexOf(mobileKey(slot));

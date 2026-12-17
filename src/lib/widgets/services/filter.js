@@ -74,7 +74,29 @@ export function boardRows(counts, width, cell, spacing = 0) {
 	return most;
 }
 
-/** Rang d'affichage selon l'état : ce qui demande une action passe devant. */
+/**
+ * Grille `(cols, rows)` du mode agrandi : choisit le découpage qui remplit au mieux le rectangle
+ * disponible autour du ratio cible `largeur / hauteur`, en limitant les cases vides.
+ * @param {number} count Nombre de tuiles.
+ * @param {number} width Largeur disponible, en px.
+ * @param {number} height Hauteur disponible, en px.
+ * @param {number} [targetRatio]
+ * @param {number} [minTileWidth]
+ * @returns {{ cols: number, rows: number }}
+ */
+export function xlGrid(count, width, height, targetRatio = 2.45, minTileWidth = 140) {
+	if (!count || !width || !height) return { cols: 1, rows: Math.max(1, count) };
+	let best = { cols: 1, rows: count, score: Infinity };
+	const maxCols = Math.min(count, Math.max(1, Math.floor(width / minTileWidth)));
+	for (let cols = 1; cols <= maxCols; cols += 1) {
+		const rows = Math.ceil(count / cols);
+		const ratio = width / cols / (height / rows);
+		const emptyPenalty = ((cols * rows - count) / count) * 0.45;
+		const score = Math.abs(Math.log(ratio / targetRatio)) + emptyPenalty;
+		if (score < best.score) best = { cols, rows, score };
+	}
+	return { cols: best.cols, rows: best.rows };
+}
 const STATE_RANK = { off: 0, warn: 1 };
 
 /**

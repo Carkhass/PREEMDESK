@@ -3,11 +3,16 @@
 
 	/**
 	 * Les services en matrice : une case par service, rangées par gestionnaire, chacun sa teinte de vert
-	 * (en ligne). Une panne ou une alerte prend sa couleur d'état, et se voit d'un coup d'œil. La matrice
-	 * prend la place qu'on lui laisse, en cases à peu près carrées ; survoler une case nomme son service.
-	 * @type {{ blocks: { name: string, items: { name: string, state: string }[] }[] }}
+	 * (en ligne). Une panne ou une alerte prend sa couleur d'état et un motif distinct (WCAG 1.4.1), et se
+	 * voit d'un coup d'œil. La matrice prend la place qu'on lui laisse, en cases à peu près carrées ; survoler
+	 * une case nomme son service, cliquer le focalise dans la liste si `onselect` est fourni.
+	 * @type {{
+	 *   blocks: { name: string, items: { name: string, state: string }[] }[],
+	 *   onselect?: (name: string) => void,
+	 *   highlighted?: string | null
+	 * }}
 	 */
-	let { blocks } = $props();
+	let { blocks, onselect, highlighted = null } = $props();
 
 	/** Les teintes des gestionnaires, du plus clair au plus sombre, puis en boucle. */
 	const TONES = 5;
@@ -52,8 +57,10 @@
 </script>
 
 <div class="matrix">
+	<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
 	<div
 		class="cells"
+		class:selectable={!!onselect}
 		bind:this={grid}
 		style="--cols:{columns};--rows:{Math.ceil(cells.length / columns)}"
 		aria-hidden="true"
@@ -62,9 +69,18 @@
 			if (index !== undefined) hovered = Number(index);
 		}}
 		onpointerleave={() => (hovered = null)}
+		onclick={(event) => {
+			if (!onselect) return;
+			const index = /** @type {HTMLElement} */ (event.target).dataset.index;
+			if (index !== undefined && cells[Number(index)]) onselect(cells[Number(index)].name);
+		}}
 	>
 		{#each cells as cell, i (i)}
-			<i class="t{cell.tone} {cell.state}" class:lit={hovered === i} data-index={i}></i>
+			<i
+				class="t{cell.tone} {cell.state}"
+				class:lit={hovered === i || highlighted === cell.name}
+				data-index={i}
+			></i>
 		{/each}
 	</div>
 	<p class="readout m-0 font-mono">
@@ -109,19 +125,31 @@
 	.t4 {
 		background: color-mix(in srgb, var(--color-green) 18%, #000);
 	}
-	/* L'état passe devant le gestionnaire. */
+	/* L'état passe devant le gestionnaire, avec un repère de forme/motif (WCAG 1.4.1 / 1.4.11). */
+	.cells.selectable i {
+		cursor: pointer;
+	}
 	.cells .warn {
-		background: var(--color-warn);
+		background-color: var(--color-warn);
+		background-image: repeating-linear-gradient(
+			-45deg,
+			rgb(0 0 0 / 0.55) 0 2px,
+			transparent 2px 5px
+		);
+		clip-path: polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 0 100%);
 		box-shadow: var(--no-glow, 0 0 calc(0.5rem * var(--glow)) var(--color-warn));
 	}
 	.cells .off {
-		background: var(--color-red);
+		background-color: var(--color-red);
+		background-image:
+			linear-gradient(45deg, transparent 40%, #000 40%, #000 60%, transparent 60%),
+			linear-gradient(-45deg, transparent 40%, #000 40%, #000 60%, transparent 60%);
 		box-shadow: var(--no-glow, 0 0 calc(0.5rem * var(--glow)) var(--color-red));
 	}
 	.cells .stopped,
 	.cells .unknown {
 		background: none;
-		box-shadow: inset 0 0 0 1px var(--color-line);
+		box-shadow: inset 0 0 0 1.5px var(--color-label);
 	}
 	.cells .lit {
 		filter: brightness(1.4);

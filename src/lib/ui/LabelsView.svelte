@@ -11,6 +11,7 @@
 	import { cardSource, parseDataKey } from '#lib/config/instances.js';
 	import { MUTE_DURATIONS, muteEnd, muteUntil } from '#lib/providers/mute.js';
 	import CardMenu from '#lib/ui/CardMenu.svelte';
+	import { placeMenu } from '#lib/ui/place-menu.js';
 	import { decode } from '#lib/fx/decode.js';
 	import { playUi } from '#lib/fx/ui-sound.js';
 	import { elapsedLabel } from '#lib/freshness.js';
@@ -37,11 +38,12 @@
 	 *   pinned?: string[],
 	 *   hide?: string[],
 	 *   vital?: boolean,
+	 *   showDock?: boolean,
 	 *   propsOf: (key: string) => any,
 	 *   card: import('svelte').Snippet<[any]>,
 	 *   animated: boolean,
 	 *   active: boolean,
-	 *   onsave?: (labels: { group?: string, pinned?: string[], hide?: string[], bio?: boolean }) => Promise<string | null>,
+	 *   onsave?: (labels: { group?: string, pinned?: string[], hide?: string[], bio?: boolean, dock?: boolean }) => Promise<string | null>,
 	 *   onadd?: (type: string) => Promise<string | null>,
 	 *   onmute?: (id: string, until: number | null) => Promise<string>,
 	 *   onoff?: (id: string) => Promise<string | null>,
@@ -62,6 +64,7 @@
 		pinned = [],
 		hide = [],
 		vital = $bindable(true),
+		showDock = true,
 		propsOf,
 		card,
 		animated,
@@ -97,6 +100,9 @@
 	/** Les onglets et les sondes retirés de cette visite, en attendant que le YAML les garde (ou pour elle seule, en lecture seule). */
 	let chosenHide = $state(/** @type {string[] | null} */ (null));
 	const hiding = $derived(chosenHide ?? hide);
+	/** Le dock montré ou retiré pendant cette visite, en attendant que le YAML le garde. */
+	let chosenDock = $state(/** @type {boolean | null} */ (null));
+	const docking = $derived(chosenDock ?? showDock);
 	let message = $state('');
 
 	/**
@@ -372,6 +378,8 @@
 		return list;
 	}
 	const watchItems = $derived(docked.filter(hot));
+	/** Tiroir ouvert, le dock ne garde que les incidents qui touchent une sonde ; replié, un rappel compact suffit. */
+	const visibleFolds = $derived(drawerOpen ? folds.filter((fold) => fold.items.length > 0) : folds);
 	const socles = $derived(
 		socleList(
 			docked.filter((label) => !hot(label)),
@@ -380,7 +388,7 @@
 	);
 	const watchTitle = $derived.by(() => {
 		const lives = watchItems.some((label) => levelOf(label) === 'live');
-		const alarms = watchItems.some(alarm) || incidents.length > 0;
+		const alarms = watchItems.some(alarm) || visibleFolds.length > 0;
 		return alarms && lives
 			? t('À SURVEILLER · EN COURS')
 			: lives
@@ -456,11 +464,12 @@
 		/** @param {string} level */
 		const namesOf = (level) =>
 			labels
-				// Une tuile de Services tombée est déjà un incident ; une sonde repliée, sa racine parle pour elle.
+				// Une tuile de Services tombée est déjà un incident ; Alertes a son propre onglet juste dessous.
 				.filter(
 					(item) =>
 						item.family !== 'none' &&
 						item.slot.type !== 'services' &&
+						item.slot.type !== 'alerts' &&
 						item.summary.level === level &&
 						!folded.has(item.slot.key)
 				)
@@ -473,28 +482,34 @@
 		/** @param {string[]} names */
 		const list = (names) =>
 			names.slice(0, 3).join(' · ') + (names.length > 3 ? ` · +${names.length - 3}` : '');
+		// Tiroir ouvert, les incidents sont déjà affichés juste dessous : inutile de les répéter dans l'en-tête.
+		const drawerShown = bioOpen && drawerOpen;
 		const lines = [
 			{
 				level: 'down',
 				label: t('Alerte critique'),
 				names: [
 					...new Set([
-						...incidents.map((incident) =>
-							said(
-								incident.root.name,
-								[
-									incident.root.reason,
-									cardsHit(incident).length &&
-										t(
-											{ one: '{n} carte touchée', other: '{n} cartes touchées' },
-											{ n: cardsHit(incident).length }
+						...(drawerShown
+							? []
+							: [
+									...incidents.map((incident) =>
+										said(
+											incident.root.name,
+											[
+												incident.root.reason,
+												cardsHit(incident).length &&
+													t(
+														{ one: '{n} carte touchée', other: '{n} cartes touchées' },
+														{ n: cardsHit(incident).length }
+													)
+											]
+												.filter(Boolean)
+												.join(' · ')
 										)
-								]
-									.filter(Boolean)
-									.join(' · ')
-							)
-						),
-						...loose.map((alert) => alert.service ?? alert.title),
+									),
+									...loose.map((alert) => alert.service ?? alert.title)
+								]),
 						...namesOf('down')
 					])
 				]
@@ -503,21 +518,43 @@
 		]
 			.filter((line) => line.names.length)
 			.map((line) => ({ ...line, text: list(line.names) }));
-		return lines.length
-			? lines
-			: [
-					{
-						level: 'ok',
-						label: '',
-						names: [],
-						text: t(
-							{ one: '{n} sonde, rien à signaler', other: '{n} sondes, rien à signaler' },
-							{ n: probes.length }
-						)
-					}
-				];
+		if (lines.length) return lines;
+		if (drawerCount > 0) return [];
+		return [
+			{
+				level: 'ok',
+				label: '',
+				names: [],
+				text: t(
+					{ one: '{n} sonde, rien à signaler', other: '{n} sondes, rien à signaler' },
+					{ n: probes.length }
+				)
+			}
+		];
 	});
-	const worst = $derived(zenLines[0].level);
+	const worst = $derived.by(() => {
+		if (
+			drawerCount > 0 ||
+			labels.some(
+				(item) =>
+					item.family !== 'none' && item.slot.type !== 'services' && item.summary.level === 'down'
+			)
+		) {
+			return 'down';
+		}
+		if (
+			labels.some(
+				(item) =>
+					item.family !== 'none' &&
+					item.slot.type !== 'services' &&
+					item.slot.type !== 'alerts' &&
+					item.summary.level === 'warn'
+			)
+		) {
+			return 'warn';
+		}
+		return 'ok';
+	});
 	const stateWord = $derived(
 		worst === 'down' ? t('DÉGRADÉ') : worst === 'warn' ? t('FONCTIONNEL') : t('NOMINAL')
 	);
@@ -549,7 +586,7 @@
 				.filter((l) => l.family === 'probe' && l.slot.type !== 'node' && l.summary.level === 'down')
 				.map((l) => (l.twin ? `${l.name} ${l.source}` : l.name));
 		const known = new Set(bodies.flatMap(({ names }) => names.map((name) => compact(name))));
-		return [
+		const list = [
 			...incidents.map((incident) => incident.root.name),
 			...loose.map((alert) => {
 				// « source:proxmox » : la machine de cette source, déjà là sous son nom.
@@ -557,6 +594,8 @@
 				return known.has(compact(id)) ? id : (alert.service ?? alert.title);
 			})
 		];
+		// Tiroir ouvert, un conteneur sans sonde CPU n'ajoute pas de tracé plat redondant : il est déjà dans le tiroir.
+		return drawerOpen ? list.filter((name) => known.has(compact(name))) : list;
 	});
 	const carriers = $derived(
 		incidents.flatMap(({ path }) => path.filter(({ kind }) => kind === 'host').map((l) => l.name))
@@ -570,6 +609,19 @@
 		return hottest(dataOf('node'), dataOf('storage'));
 	});
 	const healthy = $derived(probes.filter((label) => !alarm(label)).length);
+	const allSeen = $derived.by(() => {
+		const tracked = [...incidents.map(alertOf), ...loose].filter((alert) => alert !== undefined);
+		return tracked.length > 0 && tracked.every((alert) => alert.seen || alert.fixed);
+	});
+	/** Marque une alerte vue et replie le tiroir quand c'était la dernière non vue. @param {any} alert */
+	function markSeen(alert) {
+		if (!onsee || !alert) return;
+		onsee([alert.id]);
+		const remaining = [...incidents.map(alertOf), ...loose].filter(
+			(other) => other && !other.seen && !other.fixed && other.id !== alert.id
+		);
+		if (!remaining.length) reducedFor = incidentsKey;
+	}
 	/** Déplié à la main, hors incident ; `recovering` : encore ouvert le temps de voir le cœur repartir. */
 	let unfolded = $state(false);
 	let recovering = $state(false);
@@ -681,16 +733,28 @@
 		return () => removeEventListener('keydown', onKey);
 	});
 
-	/** @param {{ group?: string, pinned?: string[], hide?: string[], bio?: boolean }} change */
+	/** @param {{ group?: string, pinned?: string[], hide?: string[], bio?: boolean, dock?: boolean }} change */
 	async function save(change) {
 		if (!onsave) return;
 		message =
-			(await onsave({ group: grouping, pinned, hide: hiding, bio: vital, ...change })) ?? '';
+			(await onsave({
+				group: grouping,
+				pinned,
+				hide: hiding,
+				bio: vital,
+				dock: docking,
+				...change
+			})) ?? '';
 	}
 	/** Le biomoniteur, montré ou retiré. @param {boolean} on */
 	function showBio(on) {
 		vital = on;
 		save({ bio: on });
+	}
+	/** Le dock, montré ou retiré. @param {boolean} on */
+	function setDock(on) {
+		chosenDock = on;
+		save({ dock: on });
 	}
 	/** Les cartes du dock, l'activité au repos comprise, par ordre alphabétique : leurs cases de la roue crantée. */
 	const dockChoices = $derived(
@@ -698,6 +762,39 @@
 			.filter((label) => label.family === 'probe' || label.family === 'live')
 			.sort((a, b) => a.title.localeCompare(b.title))
 	);
+	const dockShownCount = $derived(
+		dockChoices.filter((label) => !hiding.includes(label.slot.key)).length
+	);
+	const tabsShownCount = $derived(views.filter((label) => !hiding.includes(label.slot.key)).length);
+	const singleProbes = $derived(dockChoices.filter((label) => !label.twin));
+	/** Sondes jumelles (ex. plusieurs Hyperviseurs) regroupées sur une rangée de segments. */
+	const twinProbeGroups = $derived.by(() => {
+		/** @type {Map<string, Label[]>} */
+		const map = new Map();
+		for (const label of dockChoices) {
+			if (!label.twin) continue;
+			const groupList = map.get(label.title) ?? [];
+			groupList.push(label);
+			map.set(label.title, groupList);
+		}
+		return [...map.entries()];
+	});
+	/** @type {HTMLElement | undefined} */
+	let optionsBtn = $state();
+	/** @type {HTMLElement | undefined} */
+	let optionsMenu = $state();
+	function placeOptions() {
+		if (optionsBtn && optionsMenu) placeMenu(optionsBtn, optionsMenu, 6);
+	}
+	/** Affiche toutes les sondes au dock ou uniquement celles en alerte, en une seule écriture. @param {boolean} showAll */
+	function setAllProbes(showAll) {
+		const keys = new Set(dockChoices.map((label) => label.slot.key));
+		const next = showAll
+			? hiding.filter((key) => !keys.has(key))
+			: [...new Set([...hiding, ...keys])];
+		chosenHide = next;
+		save({ hide: next });
+	}
 	/**
 	 * Les cases ACCUEIL de la roue crantée : ses cartes, puis celles qu'on peut y poser (la météo, seulement
 	 * avec sa source).
@@ -796,6 +893,7 @@
 		void zenLines;
 		void vital;
 		void wide;
+		void docking;
 		fit();
 	});
 	$effect(() => {
@@ -967,7 +1065,7 @@
 			type="button"
 			class="incident-action font-mono"
 			disabled={alert.seen}
-			onclick={() => onsee([alert.id])}>{alert.seen ? `${t('VU')} ✓` : t('VU')}</button
+			onclick={() => markSeen(alert)}>{alert.seen ? `${t('VU')} ✓` : t('VU')}</button
 		>
 	{/if}
 {/snippet}
@@ -997,27 +1095,6 @@
 	</div>
 {/snippet}
 
-<!-- Une case par carte, dans la roue crantée de la page. -->
-{#snippet picks(/** @type {string} */ name, /** @type {Label[]} */ list)}
-	<fieldset class="picks">
-		<legend class="font-mono">{name}</legend>
-		{#if list === dockChoices}<p class="pick-note font-mono">
-				{t('Décochée : affichée en alerte uniquement.')}
-			</p>{/if}
-		<div class="pick-list" class:many={list.length > 10}>
-			{#each list as label (label.slot.key)}
-				<label class="pick font-mono">
-					<input
-						type="checkbox"
-						checked={!hiding.includes(label.slot.key)}
-						onchange={(event) => showLabel(label.slot.key, event.currentTarget.checked)}
-					/>
-					<span>{label.twin ? `${label.title} ${label.source}` : label.title}</span>
-				</label>
-			{/each}
-		</div>
-	</fieldset>
-{/snippet}
 <!-- Un incident critique sans chaîne : son titre, depuis quand, ses cartes, son lien, VU. -->
 {#snippet lone(/** @type {any} */ alert)}
 	{@const cards = cardsOf(alert.service ?? alert.id.split(':')[1] ?? '')}
@@ -1066,7 +1143,7 @@
 	{#if level === 'live'}
 		<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
 	{:else}
-		<span class="led {level}" aria-hidden="true"></span>
+		<span class="led {level}" data-state={level} aria-hidden="true"></span>
 	{/if}
 {/snippet}
 
@@ -1220,7 +1297,7 @@
 	{/if}
 {/snippet}
 
-<div class="labels" class:animated bind:this={view}>
+<div class="labels" class:animated class:dockless={!docking} bind:this={view}>
 	<aside class="dock" bind:this={dock} aria-label={t('Sondes')} data-fit="">
 		<div class="dock-tools" bind:this={toolsBox}>
 			<span class="font-mono text-micro text-label" id="{uid}-group">{t('SOCLES')}</span>
@@ -1236,14 +1313,34 @@
 			</div>
 			{#if message}<span class="message" role="alert">{message}</span>{/if}
 		</div>
-		{#if watchItems.length || folds.length}
+		{#if watchItems.length || visibleFolds.length}
 			<section class="sec watch" aria-label={watchTitle}>
 				<h3 class="sec-h">
 					<span>{watchTitle}</span><span class="rule" aria-hidden="true"></span>
+					{#if visibleFolds.length}
+						<span class="tally font-mono"><span class="down">✕ {visibleFolds.length}</span></span>
+					{/if}
 					{@render tally(watchItems)}
 				</h3>
 				<div class="so-b">
-					{#each folds as item (item.incident.root.name)}{@render fold(item)}{/each}
+					{#each visibleFolds as item (item.incident.root.name)}
+						{#if !drawerOpen && !item.items.length}
+							<button
+								type="button"
+								class="inc-compact font-mono"
+								onclick={() => (reducedFor = '')}
+								aria-label={t('Incident : {name}. Ouvrir le tiroir', {
+									name: item.incident.root.name
+								})}
+							>
+								{@render led('down')}
+								<span class="inc-compact-name">{item.incident.root.name}</span>
+								<span aria-hidden="true">▸</span>
+							</button>
+						{:else}
+							{@render fold(item)}
+						{/if}
+					{/each}
 					{#each watchItems
 						.filter((l) => !folded.has(l.slot.key))
 						.sort(byRank) as label (label.slot.key)}
@@ -1278,18 +1375,22 @@
 		>
 			<div class="bio-plate">
 				<div class="bio-head">
-					{#if vital}<i class="bio-led" aria-hidden="true"></i>{/if}
+					{#if vital}<i class="bio-led" data-state={worst} aria-hidden="true"></i>{/if}
 					<div class="bio-say">
-						{#if vital}<span class="bio-name font-mono">{t('BIOMONITEUR')}</span>{/if}
+						{#if vital}<span class="bio-name font-mono"
+								>{t('BIOMONITEUR')}{allSeen ? ` · ${t('VU')} ✓` : ''}</span
+							>{/if}
 						<p class="zen-title">{vital ? '' : `${t('SYSTÈME')} : `}<strong>{stateWord}</strong></p>
-						<div class="zen-lines">
-							{#each zenLines as line (line.level)}
-								<p class="zen-line {line.level}">
-									{#if line.label}<span>{line.label} :</span>{/if}
-									<strong>{line.text}</strong>
-								</p>
-							{/each}
-						</div>
+						{#if zenLines.length}
+							<div class="zen-lines">
+								{#each zenLines as line (line.level)}
+									<p class="zen-line {line.level}">
+										{#if line.label}<span>{line.label} :</span>{/if}
+										<strong>{line.text}</strong>
+									</p>
+								{/each}
+							</div>
+						{/if}
 					</div>
 					{#if vital}
 						{#if !bioOpen}<div class="bio-screen"><Biotrace leads={[pulse]} /></div>{/if}
@@ -1376,26 +1477,67 @@
 										{@const cards = cardsHit(incident)}
 										{@const muted = mutedOf(incident)}
 										{@const since = alertOf(incident)?.since}
+										{@const reasonLine = [
+											incident.root.reason,
+											since ? t('depuis {elapsed}', { elapsed: elapsedLabel(now - since) }) : '',
+											touched.length
+												? t({ one: '{n} touché', other: '{n} touchés' }, { n: touched.length })
+												: ''
+										]
+											.filter(Boolean)
+											.join(' · ')}
 										<div class="incident">
-											<div class="incident-head">
-												<span class="tag font-mono">INCIDENT</span>
-												<h2>{incident.root.name}</h2>
-												<span class="why font-mono">
-													{[
-														incident.root.reason,
-														since
-															? t('depuis {elapsed}', { elapsed: elapsedLabel(now - since) })
-															: '',
-														touched.length
-															? t(
-																	{ one: '{n} touché', other: '{n} touchés' },
-																	{ n: touched.length }
-																)
-															: ''
-													]
-														.filter(Boolean)
-														.join(' · ')}
-												</span>
+											<div class="incident-row">
+												<div class="chain">
+													{#each incident.path as step, s (s)}
+														<div class="knot">
+															<small class="font-mono">{KINDS[step.kind]}</small><span
+																>{step.name}</span
+															>
+														</div>
+														<span class="link" aria-hidden="true"></span>
+													{/each}
+													<div class="knot root" class:beat={animated}>
+														<small class="font-mono"
+															>{t('EN CAUSE')} · {KINDS[incident.root.kind]}</small
+														>
+														<span class="root-line">
+															{incident.root.name}{#if reasonLine}<em class="root-why font-mono">
+																	· {reasonLine}</em
+																>{/if}
+														</span>
+													</div>
+													{#if touched.length}
+														<span class="link hot" aria-hidden="true"></span>
+														<div class="knot hits">
+															<div class="hit-g">
+																<small class="font-mono">{t('IMPACTÉS')}</small>
+																{#each touched.slice(0, SHOWN_TOUCHED) as item (item.kind + item.name)}
+																	<span class="hit font-mono" class:down={item.down}
+																		>{item.down ? '✕ ' : ''}{item.name}</span
+																	>
+																{/each}
+																{#if touched.length > SHOWN_TOUCHED}
+																	<span class="hit font-mono"
+																		>+{touched.length - SHOWN_TOUCHED}</span
+																	>
+																{/if}
+															</div>
+															{#if cards.length}
+																<div class="hit-g">
+																	<small class="font-mono">{t('CARTES TOUCHÉES')}</small>
+																	{#each cards as slot (slot.key)}
+																		<button
+																			type="button"
+																			class="mini"
+																			onclick={() => openAll([slot])}>{nameOf(slot).name} ↗</button
+																		>
+																	{/each}
+																</div>
+															{/if}
+														</div>
+													{/if}
+												</div>
 												<div class="incident-actions">
 													{@render seeButton(alertOf(incident))}
 													{@render boxButton(alertIdOf(incident))}
@@ -1447,47 +1589,6 @@
 													{/if}
 												</div>
 											</div>
-											<div class="chain">
-												{#each incident.path as step, s (s)}
-													<div class="knot">
-														<small class="font-mono">{KINDS[step.kind]}</small><span
-															>{step.name}</span
-														>
-													</div>
-													<span class="link" aria-hidden="true"></span>
-												{/each}
-												<div class="knot root" class:beat={animated}>
-													<small class="font-mono"
-														>{t('EN CAUSE')} · {KINDS[incident.root.kind]}</small
-													><span>{incident.root.name}</span>
-												</div>
-												{#if touched.length}
-													<span class="link hot" aria-hidden="true"></span>
-													<div class="knot hits">
-														<div class="hit-g">
-															<small class="font-mono">{t('IMPACTÉS')}</small>
-															{#each touched.slice(0, SHOWN_TOUCHED) as item (item.kind + item.name)}
-																<span class="hit font-mono" class:down={item.down}
-																	>{item.down ? '✕ ' : ''}{item.name}</span
-																>
-															{/each}
-															{#if touched.length > SHOWN_TOUCHED}
-																<span class="hit font-mono">+{touched.length - SHOWN_TOUCHED}</span>
-															{/if}
-														</div>
-														{#if cards.length}
-															<div class="hit-g">
-																<small class="font-mono">{t('CARTES TOUCHÉES')}</small>
-																{#each cards as slot (slot.key)}
-																	<button type="button" class="mini" onclick={() => openAll([slot])}
-																		>{nameOf(slot).name} ↗</button
-																	>
-																{/each}
-															</div>
-														{/if}
-													</div>
-												{/if}
-											</div>
 										</div>
 									{/each}
 									{#each loose.filter((alert) => !alert.fixed) as alert (alert.id)}{@render lone(
@@ -1534,52 +1635,206 @@
 				>
 			{/if}
 			<span class="tabs-end">
-				<CardMenu id="{uid}-tabs" label={t('OPTIONS')} title={t('Options de la page')}>
-					{#snippet trigger()}
-						<span class="page-gear" title={t('Options de la page')}>
-							<svg viewBox="0 0 24 24" aria-hidden="true">
-								<circle cx="12" cy="12" r="3" />
-								<path
-									d="M12 2.5l1.6 2.6 3-.8.8 3 2.6 1.6-1.4 2.7 1.4 2.7-2.6 1.6-.8 3-3-.8L12 21.5l-1.6-2.6-3 .8-.8-3-2.6-1.6 1.4-2.7-1.4-2.7 2.6-1.6.8-3 3 .8z"
+				<!-- Sans dock, ses messages (enregistrement refusé, carte refermée) passent ici. -->
+				{#if message && !docking}<span class="message" role="alert">{message}</span>{/if}
+				<button
+					bind:this={optionsBtn}
+					type="button"
+					class="page-gear"
+					popovertarget="{uid}-tabs"
+					title={t('Options de la page')}
+					aria-label={t('Options de la page')}
+				>
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<circle cx="12" cy="12" r="3" />
+						<path
+							d="M12 2.5l1.6 2.6 3-.8.8 3 2.6 1.6-1.4 2.7 1.4 2.7-2.6 1.6-.8 3-3-.8L12 21.5l-1.6-2.6-3 .8-.8-3-2.6-1.6 1.4-2.7-1.4-2.7 2.6-1.6.8-3 3 .8z"
+						/>
+					</svg>
+				</button>
+				<div
+					bind:this={optionsMenu}
+					id="{uid}-tabs"
+					popover
+					role="dialog"
+					class="cw-panel cw-menu cw-settings pouls-options"
+					aria-label={t('Options de la page')}
+					onbeforetoggle={placeOptions}
+					ontoggle={placeOptions}
+				>
+					<div class="panel-head flex items-center justify-between gap-3">
+						<h2 class="cw-tag">{t('OPTIONS')}</h2>
+						<button
+							type="button"
+							class="close font-mono text-data"
+							popovertarget="{uid}-tabs"
+							popovertargetaction="hide">{t('FERMER')}</button
+						>
+					</div>
+					<div class="pouls-body">
+						<div class="group">
+							<h3 class="group-title">{t('AFFICHAGE')}</h3>
+							<label class="setting">
+								<span class="what">
+									<span class="name">{t('Biomoniteur')}</span>
+									<span class="hint"
+										>{t(
+											'Affiche le pouls en haut de la scène. Désactivé, il devient une ligne d’état.'
+										)}</span
+									>
+								</span>
+								<input
+									type="checkbox"
+									class="sr-only"
+									checked={vital}
+									onchange={(event) => showBio(event.currentTarget.checked)}
 								/>
-							</svg>
-						</span>
-					{/snippet}
-					<div class="page-picks">
-						<div>
-							<fieldset class="picks">
-								<legend class="font-mono">{t('AFFICHER')}</legend>
-								<label class="pick font-mono">
-									<input
-										type="checkbox"
-										checked={vital}
-										onchange={(event) => showBio(event.currentTarget.checked)}
-									/>
-									<span>{t('BIOMONITEUR')}</span>
-								</label>
-							</fieldset>
-							{#if views.length}{@render picks(t('ONGLETS'), views)}{/if}
-							{#if homeChoices.length}
-								<fieldset class="picks">
-									<legend class="font-mono">{t('ACCUEIL')}</legend>
-									<div class="pick-list">
-										{#each homeChoices as choice (choice.key)}
-											<label class="pick font-mono">
-												<input
-													type="checkbox"
-													checked={!choice.type && !hiding.includes(choice.key)}
-													onchange={(event) => showHome(choice, event.currentTarget.checked)}
-												/>
-												<span>{choice.title}</span>
-											</label>
+								<span class="switch" aria-hidden="true"></span>
+							</label>
+							<label class="setting last">
+								<span class="what">
+									<span class="name">{t('Dock des sondes')}</span>
+									<span class="hint"
+										>{t('Colonne de gauche. Masqué, la scène prend toute la largeur.')}</span
+									>
+								</span>
+								<input
+									type="checkbox"
+									class="sr-only"
+									checked={docking}
+									onchange={(event) => setDock(event.currentTarget.checked)}
+								/>
+								<span class="switch" aria-hidden="true"></span>
+							</label>
+						</div>
+
+						{#if views.length || homeChoices.length}
+							<div class="group">
+								<h3 class="group-title">{t('SCÈNE')}</h3>
+								{#if views.length}
+									<div class="setting" class:last={!homeChoices.length}>
+										<span class="what">
+											<span class="name">{t('Onglets')}</span>
+											<span class="hint">{tabsShownCount}/{views.length}</span>
+										</span>
+										<div class="segments" role="group" aria-label={t('ONGLETS')}>
+											{#each views as label (label.slot.key)}
+												<label class="segment">
+													<input
+														type="checkbox"
+														class="sr-only"
+														checked={!hiding.includes(label.slot.key)}
+														onchange={(event) =>
+															showLabel(label.slot.key, event.currentTarget.checked)}
+													/>
+													<span class="font-mono"
+														>{label.twin ? `${label.title} ${label.source}` : label.title}</span
+													>
+												</label>
+											{/each}
+										</div>
+									</div>
+								{/if}
+								{#if homeChoices.length}
+									<div class="setting last">
+										<span class="what">
+											<span class="name">{t('Accueil')}</span>
+											<span class="hint">{rail.length}/{homeChoices.length}</span>
+										</span>
+										<div class="segments" role="group" aria-label={t('ACCUEIL')}>
+											{#each homeChoices as choice (choice.key)}
+												<label class="segment">
+													<input
+														type="checkbox"
+														class="sr-only"
+														checked={!choice.type && !hiding.includes(choice.key)}
+														onchange={(event) => showHome(choice, event.currentTarget.checked)}
+													/>
+													<span class="font-mono">{choice.title}</span>
+												</label>
+											{/each}
+										</div>
+									</div>
+								{/if}
+							</div>
+						{/if}
+
+						{#if dockChoices.length}
+							<div class="group">
+								<h3 class="group-title pouls-group-head">
+									<span
+										>{t('SONDES DU DOCK')}
+										<span class="pouls-count">· {dockShownCount}/{dockChoices.length}</span></span
+									>
+									{#if docking}
+										<span class="pouls-bulk font-mono">
+											<button
+												type="button"
+												class:active={dockShownCount === dockChoices.length}
+												onclick={() => setAllProbes(true)}>{t('Tout')}</button
+											>
+											<span aria-hidden="true">/</span>
+											<button
+												type="button"
+												class:active={dockShownCount === 0}
+												onclick={() => setAllProbes(false)}>{t('Alerte seule')}</button
+											>
+										</span>
+									{/if}
+								</h3>
+								{#if docking}
+									<div class="setting stack last">
+										<span class="hint">{t('Décochée : affichée en alerte uniquement.')}</span>
+										{#if singleProbes.length}
+											<div class="seg-grid" role="group" aria-label={t('SONDES DU DOCK')}>
+												{#each singleProbes as label (label.slot.key)}
+													<label class="segment" title={label.title}>
+														<input
+															type="checkbox"
+															class="sr-only"
+															checked={!hiding.includes(label.slot.key)}
+															onchange={(event) =>
+																showLabel(label.slot.key, event.currentTarget.checked)}
+														/>
+														<span class="font-mono">{label.title}</span>
+													</label>
+												{/each}
+											</div>
+										{/if}
+										{#each twinProbeGroups as [title, groupLabels] (title)}
+											<div class="pouls-twin">
+												<span class="pouls-twin-label font-mono">{title}</span>
+												<div class="segments" role="group" aria-label={title}>
+													{#each groupLabels as label (label.slot.key)}
+														<label class="segment">
+															<input
+																type="checkbox"
+																class="sr-only"
+																checked={!hiding.includes(label.slot.key)}
+																onchange={(event) =>
+																	showLabel(label.slot.key, event.currentTarget.checked)}
+															/>
+															<span class="font-mono">{label.source}</span>
+														</label>
+													{/each}
+												</div>
+											</div>
 										{/each}
 									</div>
-								</fieldset>
-							{/if}
-						</div>
-						{#if dockChoices.length}{@render picks('DOCK', dockChoices)}{/if}
+								{:else}
+									<p class="pouls-muted font-mono">
+										{t(
+											'Dock masqué — active « Dock des sondes » ci-dessus pour choisir ses capteurs.'
+										)}
+									</p>
+								{/if}
+							</div>
+						{/if}
 					</div>
-				</CardMenu>
+					<p class="pouls-foot m-0 font-mono text-micro text-label">
+						{t('Enregistré immédiatement dans le YAML.')}
+					</p>
+				</div>
 			</span>
 		</nav>
 
@@ -1657,6 +1912,13 @@
 		height: 100%;
 		min-height: 0;
 	}
+	/* Dock retiré (roue crantée) : la scène prend toute la largeur ; les alertes restent au biomoniteur. */
+	.labels.dockless {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.labels.dockless .dock {
+		display: none;
+	}
 	.dock {
 		position: relative;
 		min-height: 0;
@@ -1687,6 +1949,11 @@
 		align-content: start;
 		gap: 0.6rem;
 		flex-wrap: wrap;
+		width: fit-content;
+		padding: 0.25rem 0.5rem;
+		background: var(--card-bg, #000);
+		backdrop-filter: var(--card-blur, none);
+		box-shadow: inset 0 0 0 1px var(--color-line-soft);
 		margin-bottom: var(--pad-dock, 0px);
 	}
 	.seg {
@@ -1730,6 +1997,10 @@
 		align-items: center;
 		gap: 0.625rem;
 		margin: 0;
+		padding: 0.25rem 0.5rem;
+		background: var(--card-bg, #000);
+		backdrop-filter: var(--card-blur, none);
+		box-shadow: inset 0 0 0 1px var(--color-line-soft);
 		font: 700 0.875rem/1 var(--font-display);
 		letter-spacing: 0.14em;
 		color: var(--color-label);
@@ -1770,19 +2041,36 @@
 
 	.led {
 		flex: none;
-		width: 8px;
-		height: 8px;
+		width: var(--dot-size, max(0.625rem, 10px));
+		height: var(--dot-size, max(0.625rem, 10px));
+		border-radius: 50%;
 		background: var(--color-green);
-		opacity: 0.32;
-		clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+		opacity: 0.38;
 	}
 	.led.warn {
+		border-radius: 0;
 		background: var(--color-warn);
 		opacity: 1;
+		clip-path: polygon(50% 6%, 98% 92%, 2% 92%);
 	}
 	.led.down {
+		border-radius: 0;
 		background: var(--color-red);
 		opacity: 1;
+		clip-path: polygon(
+			18% 0,
+			50% 32%,
+			82% 0,
+			100% 18%,
+			68% 50%,
+			100% 82%,
+			82% 100%,
+			50% 68%,
+			18% 100%,
+			0 82%,
+			32% 50%,
+			0 18%
+		);
 	}
 	.animated .led.down {
 		animation: blink 1.4s steps(1) infinite;
@@ -2087,6 +2375,32 @@
 	.inc-f .fv {
 		color: var(--down-text);
 	}
+	.inc-compact {
+		display: flex;
+		align-items: center;
+		gap: 0.55rem;
+		width: 100%;
+		min-height: var(--hit);
+		padding: 0 0.625rem;
+		margin-bottom: 3px;
+		background: linear-gradient(90deg, rgb(255 26 26 / 0.16), transparent 90%);
+		box-shadow: inset 2px 0 0 var(--color-red);
+		color: var(--down-text);
+		font-size: 0.78rem;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		text-align: left;
+	}
+	.inc-compact:hover {
+		background-color: rgb(255 255 255 / 0.05);
+	}
+	.inc-compact-name {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
 
 	/* Le résumé : les sondes au calme d'un socle en une phrase, chacune cliquable, sa jauge soulignée. */
 	.frags {
@@ -2194,11 +2508,32 @@
 		grid-column: 2 / span 2;
 	}
 	.bio-led {
-		width: 0.55rem;
-		height: 0.55rem;
+		width: var(--dot-size, max(0.625rem, 10px));
+		height: var(--dot-size, max(0.625rem, 10px));
 		border-radius: 50%;
 		background: var(--live);
 		box-shadow: 0 0 0.55rem var(--live);
+	}
+	.bio.warn .bio-led {
+		border-radius: 0;
+		clip-path: polygon(50% 6%, 98% 92%, 2% 92%);
+	}
+	.bio.down .bio-led {
+		border-radius: 0;
+		clip-path: polygon(
+			18% 0,
+			50% 32%,
+			82% 0,
+			100% 18%,
+			68% 50%,
+			100% 82%,
+			82% 100%,
+			50% 68%,
+			18% 100%,
+			0 82%,
+			32% 50%,
+			0 18%
+		);
 	}
 	.animated .bio.down .bio-led {
 		animation: bio-blink 1s steps(2, jump-none) infinite;
@@ -2376,19 +2711,37 @@
 	}
 	.bio-leads li i {
 		flex: none;
-		width: 0.45rem;
-		height: 0.45rem;
+		width: var(--dot-size, max(0.625rem, 10px));
+		height: var(--dot-size, max(0.625rem, 10px));
 		border-radius: 50%;
 		background: var(--color-green);
 	}
 	.bio-leads li.warn i {
+		border-radius: 0;
 		background: var(--color-warn);
+		clip-path: polygon(50% 6%, 98% 92%, 2% 92%);
 	}
 	.bio-leads li.down i {
+		border-radius: 0;
 		background: var(--color-red);
+		clip-path: polygon(
+			18% 0,
+			50% 32%,
+			82% 0,
+			100% 18%,
+			68% 50%,
+			100% 82%,
+			82% 100%,
+			50% 68%,
+			18% 100%,
+			0 82%,
+			32% 50%,
+			0 18%
+		);
 	}
 	.bio-leads li.quiet i {
-		background: var(--color-label);
+		background: transparent;
+		box-shadow: inset 0 0 0 1.8px var(--color-label);
 	}
 	.bio-leads .bio-screen {
 		height: auto;
@@ -2421,7 +2774,8 @@
 		gap: 2px;
 		border-bottom: 1px solid var(--color-line);
 		/* Le gris des onglets reste lisible sur un fond d'écran chargé. */
-		background: rgb(0 0 0 / 0.6);
+		background: rgb(0 0 0 / 0.88);
+		backdrop-filter: var(--card-blur, none);
 	}
 	.tab {
 		display: flex;
@@ -2475,6 +2829,8 @@
 		place-items: center;
 		min-width: var(--hit);
 		min-height: var(--hit);
+		border: 0;
+		background: transparent;
 		color: var(--color-label);
 	}
 	.page-gear:hover {
@@ -2488,48 +2844,107 @@
 		stroke-width: 2;
 		stroke-linejoin: round;
 	}
-	.page-picks {
-		display: flex;
-		align-items: start;
-		gap: 0.75rem;
-	}
-	.picks {
+	/* Panneau d'options POULS : même cadre `cw-settings` que CardGear et AppearancePanel. */
+	.pouls-options {
+		position: fixed;
+		inset: auto;
+		width: min(39rem, calc(100vw - 1rem));
+		max-height: calc(100dvh - 2rem);
 		margin: 0;
-		padding: 0;
 		border: 0;
+		overflow: visible;
 	}
-	.pick-list.many {
-		columns: 2;
-		column-gap: 0.25rem;
+	.pouls-body {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+		padding-top: 0.5rem;
+		overflow-y: auto;
+		min-height: 0;
 	}
-	.pick-note {
-		margin: 0;
-		padding: 0.1rem 0.6rem 0;
-		font-size: var(--text-micro);
+	.pouls-options :global(.group) {
+		gap: 0;
+		margin-bottom: 0.35rem;
+	}
+	.pouls-options :global(.segments) {
+		flex-wrap: wrap;
+		background: #000;
+	}
+	.pouls-options :global(.segment) {
+		flex: 1 0 auto;
+	}
+	.pouls-group-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		margin-bottom: 0.15rem;
+	}
+	.pouls-count {
 		color: var(--color-label);
+		font-weight: 500;
 	}
-	.picks legend {
-		padding: 0.4rem 0.6rem 0.1rem;
-		font-size: var(--text-micro);
+	.pouls-bulk {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		font-size: 0.66rem;
+		font-weight: 500;
+		letter-spacing: 0.08em;
+		color: var(--color-line);
+	}
+	.pouls-bulk button {
+		padding: 0.15rem 0.3rem;
+		border: 0;
+		background: transparent;
+		color: var(--color-label);
+		font: inherit;
+		letter-spacing: inherit;
+		text-transform: uppercase;
+	}
+	.pouls-bulk button:hover {
+		color: #fff;
+	}
+	.pouls-bulk button.active {
+		color: var(--acc);
+		font-weight: 700;
+	}
+	.pouls-twin {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem 0.75rem;
+	}
+	.pouls-twin-label {
+		font-size: 0.68rem;
 		letter-spacing: 0.1em;
 		color: var(--color-label);
 	}
-	.pick {
-		display: flex;
-		align-items: center;
-		gap: 0.6rem;
-		min-height: var(--hit);
-		padding: 0 0.6rem;
-		font-size: 0.8rem;
-		white-space: nowrap;
-		break-inside: avoid;
-		cursor: pointer;
+	.pouls-twin :global(.segments) {
+		flex: 1;
 	}
-	.pick:hover {
-		color: #fff;
+	.pouls-muted {
+		margin: 0.35rem 0 0;
+		padding: 0.65rem 0.8rem;
+		border: 1px dashed var(--color-line);
+		color: var(--color-label);
+		font-size: 0.72rem;
+		text-align: center;
 	}
-	.pick input {
-		accent-color: var(--acc);
+	.pouls-foot {
+		padding-top: 0.55rem;
+		border-top: 1px solid var(--color-line-soft);
+	}
+	@media (pointer: coarse) {
+		.pouls-bulk button {
+			min-height: var(--hit);
+			padding: 0 0.5rem;
+		}
+	}
+	@media (max-width: 540px) {
+		.pouls-options :global(.seg-grid) {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
 	}
 	.tsep {
 		width: 1px;
@@ -2585,10 +3000,18 @@
 	.view-cell {
 		flex: 1;
 	}
-	/* Étirée sur la scène, la matrice de Services prendrait des cases de 3 rem : elle reste petite ici. */
+	/* Étirée sur la scène, la matrice de Services reste carrée et lisible (comme sur un desk),
+	   sans s'écraser ni laisser de vide sous elle. */
+	.home :global(.matrix) {
+		flex: 0 1 auto;
+	}
 	.home :global(.cells) {
-		max-height: calc(var(--rows) * 1.25rem);
-		max-width: calc(var(--cols) * 1.25rem);
+		flex: 0 1 auto;
+		width: 100%;
+		aspect-ratio: 1;
+		min-height: 4rem;
+		max-height: calc(var(--rows) * 2rem);
+		max-width: calc(var(--cols) * 2rem);
 	}
 
 	/* La grille de `sceneLayout` : chaque carte à sa case, toutes les rangées de même hauteur. */
@@ -2634,6 +3057,11 @@
 		padding: 0 0.5rem;
 		letter-spacing: 0.08em;
 		color: var(--color-label);
+	}
+	@media (pointer: coarse) {
+		.scene-bar button {
+			min-height: var(--hit);
+		}
 	}
 	.scene-bar button:hover,
 	.scene-bar button[aria-pressed='true'] {
@@ -2706,6 +3134,26 @@
 		display: grid;
 		gap: 0.75rem;
 	}
+	.incident-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.6rem 0.9rem;
+	}
+	.root-line {
+		display: inline-flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0 0.3rem;
+	}
+	.root-why {
+		font-size: 0.7rem;
+		font-style: normal;
+		font-weight: 400;
+		letter-spacing: 0.02em;
+		color: #ffb3b3;
+	}
 	.incident + .incident {
 		padding-top: 0.75rem;
 		border-top: 1px solid rgb(255 26 26 / 0.25);
@@ -2769,8 +3217,20 @@
 		stroke-width: 2;
 	}
 	.incident-action.primary {
-		color: #fff;
+		color: #000;
 		background: var(--color-red);
+		font-weight: 700;
+	}
+	@media (pointer: coarse) {
+		.incident-action {
+			min-height: 44px;
+			border-block: max(0px, (44px - var(--band)) / 2) solid transparent;
+
+			&,
+			&:hover:not(:disabled) {
+				background-clip: padding-box;
+			}
+		}
 	}
 	.incident-action:hover:not(:disabled) {
 		color: #fff;
@@ -2974,12 +3434,6 @@
 	}
 
 	@media (max-width: 760px) {
-		.page-picks {
-			flex-direction: column;
-		}
-		.pick-list.many {
-			columns: 1;
-		}
 		.labels {
 			grid-template-columns: minmax(0, 1fr);
 			height: auto;

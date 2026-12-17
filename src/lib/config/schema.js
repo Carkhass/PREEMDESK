@@ -62,11 +62,13 @@ const Appearance = v.partial(
 			v.regex(/^[\p{L},]*$/u, 'noms de sources séparés par des virgules, sans espace')
 		),
 		serviceSort: choice('serviceSort'),
+		serviceSize: choice('serviceSize'),
 		refreshRate: choice('refreshRate'),
 		metricStyle: choice('metricStyle'),
 		cpuView: choice('cpuView'),
 		ramView: choice('ramView'),
 		gaugeStyle: choice('gaugeStyle'),
+		dotSize: choice('dotSize'),
 		effects: choice('effects'),
 		ticker: v.boolean(),
 		lightMode: v.boolean(),
@@ -74,6 +76,8 @@ const Appearance = v.partial(
 		glitches: v.boolean(),
 		glow: v.boolean(),
 		servicesXl: v.boolean(),
+		serviceGroupBy: v.boolean(),
+		serviceCompactPods: v.boolean(),
 		serviceLogos: v.boolean(),
 		frameLinks: v.boolean(),
 		smallCards: v.boolean(),
@@ -385,13 +389,14 @@ const CardKeys = v.optional(
 );
 /**
  * La vue en étiquettes d'un desk : ses socles, les cartes qui s'ouvrent au chargement, les vues qu'on ne veut
- * pas en onglet (leur clé), son biomoniteur (`bio: false` le retire).
+ * pas en onglet (leur clé), son biomoniteur (`bio: false` le retire), son dock (`dock: false`).
  */
 const DeskLabels = v.object({
 	group: v.optional(v.picklist(LABEL_GROUPS)),
 	pinned: CardKeys,
 	hide: CardKeys,
-	bio: v.optional(v.boolean())
+	bio: v.optional(v.boolean()),
+	dock: v.optional(v.boolean())
 });
 
 const Layout = v.pipe(

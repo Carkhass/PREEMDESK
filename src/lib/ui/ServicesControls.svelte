@@ -2,6 +2,7 @@
 	import { glitchCard } from '#lib/fx/glitch.js';
 	import { t } from '#lib/i18n/t.js';
 	import { chooseAppearance } from '#lib/theme/apply.js';
+	import CardGear from '#lib/ui/CardGear.svelte';
 
 	/**
 	 * `onarrange` n'est donné que si l'on peut écrire le YAML : sans lui, pas de crayon.
@@ -37,6 +38,31 @@
 		glitchCard(button);
 	}
 
+	/** @type {('sm' | 'md' | 'lg')[]} */
+	const SIZE_KEYS = ['sm', 'md', 'lg'];
+	/** @type {Record<'sm' | 'md' | 'lg', { label: string, next: 'sm' | 'md' | 'lg' }>} */
+	const SIZES = {
+		sm: { label: 'S', next: 'md' },
+		md: { label: 'M', next: 'lg' },
+		lg: { label: 'L', next: 'sm' }
+	};
+	const currentSize = $derived(
+		appearance.serviceSize === 'sm' && appearance.servicesXl ? 'lg' : appearance.serviceSize
+	);
+	const sizeInfo = $derived(SIZES[currentSize] ?? SIZES.sm);
+
+	/**
+	 * Change la taille des tuiles et efface l'ancien booléen `servicesXl` s'il forçait `lg`.
+	 * @param {Event} event
+	 * @param {'sm' | 'md' | 'lg'} next
+	 */
+	async function setSize(event, next) {
+		const button = /** @type {Element} */ (event.currentTarget);
+		if (appearance.servicesXl && next !== 'lg') await chooseAppearance('servicesXl', false);
+		await chooseAppearance('serviceSize', next);
+		glitchCard(button);
+	}
+
 	/** @type {Record<string, { label: string, next: string }>} */
 	const SORTS = {
 		status: { label: t('ALERTES'), next: 'config' },
@@ -47,7 +73,7 @@
 	const sort = $derived(SORTS[appearance.serviceSort]);
 
 	/**
-	 * @param {MouseEvent} event
+	 * @param {Event} event
 	 * @param {string} key
 	 * @param {string | boolean} value
 	 */
@@ -73,11 +99,11 @@
 <div class="flex flex-wrap gap-1">
 	<button
 		type="button"
-		class="cw-card-action"
-		data-active={appearance.servicesXl || undefined}
+		class="cw-card-action [word-spacing:-.45em]"
+		data-active={currentSize !== 'sm' || undefined}
 		disabled={arranging}
-		onclick={(e) => act(e, 'servicesXl', !appearance.servicesXl)}
-		>{appearance.servicesXl ? t('RÉDUIRE') : t('AGRANDIR')}</button
+		aria-label={t('Taille des tuiles : {size}. Changer de taille.', { size: sizeInfo.label })}
+		onclick={(e) => setSize(e, sizeInfo.next)}>{t('TAILLE')} : {sizeInfo.label}</button
 	>
 	<button
 		type="button"
@@ -130,6 +156,55 @@
 			</svg>
 		</button>
 	{/if}
+	<CardGear title={t('Services')}>
+		<div class="setting wide">
+			<span class="what">
+				<span class="name">{t('Taille des tuiles')}</span>
+				<span class="hint">{t('S : ligne · M : tuile fixe · L : remplit la carte.')}</span>
+			</span>
+			<div class="segments" role="radiogroup" aria-label={t('Taille des tuiles')}>
+				{#each SIZE_KEYS as key (key)}
+					<label class="segment">
+						<input
+							type="radio"
+							name="service-size"
+							class="sr-only"
+							checked={currentSize === key}
+							onchange={(e) => setSize(e, key)}
+						/>
+						<span class="font-mono">{SIZES[key].label}</span>
+					</label>
+				{/each}
+			</div>
+		</div>
+		<label class="setting wide">
+			<span class="what">
+				<span class="name">{t('Grouper par gestionnaire')}</span>
+				<span class="hint">{t('Sépare Proxmox, Portainer et les autres en socles.')}</span>
+			</span>
+			<input
+				type="checkbox"
+				class="sr-only"
+				checked={appearance.serviceGroupBy}
+				onchange={(e) => act(e, 'serviceGroupBy', e.currentTarget.checked)}
+			/>
+			<span class="switch" aria-hidden="true"></span>
+		</label>
+		<label class="setting wide last">
+			<span class="what">
+				<span class="name">{t('Conteneurs compacts')}</span>
+				<span class="hint">{t('Affiche les conteneurs sans lien en puces dans chaque socle.')}</span
+				>
+			</span>
+			<input
+				type="checkbox"
+				class="sr-only"
+				checked={appearance.serviceCompactPods}
+				onchange={(e) => act(e, 'serviceCompactPods', e.currentTarget.checked)}
+			/>
+			<span class="switch" aria-hidden="true"></span>
+		</label>
+	</CardGear>
 </div>
 
 <style>

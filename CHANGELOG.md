@@ -3,6 +3,12 @@
 Les versions suivent [SemVer](https://semver.org/lang/fr/) : avant 1.0, une version mineure peut changer le YAML,
 toujours relu sans perte (l'ancien format se convertit au premier enregistrement).
 
+## Non publié
+
+- **POULS : le dock se retire.** Dans la roue crantée de la vue, AFFICHER › DOCK retire la colonne des sondes ; la
+  scène prend toute la largeur. Les alertes restent dans le biomoniteur, son tiroir d'incident et l'onglet ALERTES
+  (`labels.dock: false`).
+
 ## 0.10.2 — 17 décembre 2026
 
 - **86 logos de services refondus en style Cyber Sharp** : tracés redessinés en deux tons d'après `dashboard-icons` (courbes lissées, aplats francs, contreformes évidées lisibles même en monochrome `--logo`) et joints arrondis dans `.cw-logo`.

@@ -162,18 +162,21 @@ test('étiquettes : socles et cartes gardées s’écrivent, sur un desk en éti
 			group: 'category',
 			pinned: ['node', 'storage@nas'],
 			hide: ['releases'],
-			bio: false
+			bio: false,
+			dock: false
 		}
 	});
 	assert.deepEqual(parse(text).layouts.desks[1].labels, {
 		group: 'category',
 		pinned: ['node', 'storage@nas'],
 		hide: ['releases'],
-		bio: false
+		bio: false,
+		dock: false
 	});
-	// Le biomoniteur est là par défaut : remis, il ne laisse pas de clé.
+	// Le biomoniteur et le dock sont là par défaut : remis, ils ne laissent pas de clé.
 	assert.deepEqual(
-		parse(applyEdits(text, { deskLabels: { desk: 'vue', bio: true } })).layouts.desks[1].labels,
+		parse(applyEdits(text, { deskLabels: { desk: 'vue', bio: true, dock: true } })).layouts.desks[1]
+			.labels,
 		{}
 	);
 	// Plus rien de gardé : la clé reste, vide, et le desk reste en étiquettes.

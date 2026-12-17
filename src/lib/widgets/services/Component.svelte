@@ -5,19 +5,25 @@
 	import Matrix from './Matrix.svelte';
 	import { startListDrag } from '#lib/fx/list-drag.js';
 	import { marquee } from '#lib/fx/marquee.js';
-	import { fitRange, polylinePoints } from '#lib/format.js';
 	import { t } from '#lib/i18n/t.js';
 	import Panel from '#lib/ui/Panel.svelte';
 	import ServiceLogo from '#lib/ui/ServiceLogo.svelte';
 	import { logoOf } from './logos.js';
 	import DeadFace from '#lib/ui/DeadFace.svelte';
-	import { boardRows, filterServices, moveWithin, orderServices, sortServices } from './filter.js';
+	import {
+		boardRows,
+		filterServices,
+		moveWithin,
+		orderServices,
+		sortServices,
+		xlGrid
+	} from './filter.js';
 
 	/**
 	 * @type {{
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
-	 *   options?: { xl?: boolean, sort?: string, airy?: boolean, logos?: boolean },
+	 *   options?: { xl?: boolean, size?: 'sm' | 'md' | 'lg', groupBy?: boolean, compactPods?: boolean, sort?: string, airy?: boolean, logos?: boolean },
 	 *   tabs?: import('svelte').Snippet,
 	 *   searching?: boolean,
 	 *   order?: string[],
@@ -81,12 +87,50 @@
 	};
 	/** @param {string} state */
 	const stateColor = (state) => STATES[/** @type {keyof STATES} */ (state)] ?? STATES.unknown;
+	/** Libellé traduit d'un état de service ou de conteneur. @param {string} state */
+	function stateLabel(state) {
+		switch (state) {
+			case 'up':
+				return t('en ligne');
+			case 'warn':
+				return t('en avertissement');
+			case 'off':
+				return t('hors ligne');
+			case 'stopped':
+				return t('arrêté');
+			default:
+				return t('inconnu');
+		}
+	}
 
 	/** @param {string} group */
 	const groupColor = (group) => GROUPS.find((g) => g.id === group)?.color ?? 'var(--acc)';
 
 	/** Groupe affiché, tous par défaut. @type {string | null} */
 	let group = $state(null);
+	/** Filtre rapide dans la carte (vue POULS / `airy`). */
+	let query = $state('');
+	/** Service mis en évidence après un clic dans la matrice. @type {string | null} */
+	let flashed = $state(null);
+	/** @type {ReturnType<typeof setTimeout> | undefined} */
+	let flashTimer;
+	/**
+	 * Met en évidence un service (ou un conteneur) depuis la matrice et lève les filtres s'il était masqué.
+	 * @param {string} name
+	 */
+	async function focusService(name) {
+		group = null;
+		query = '';
+		flashed = name;
+		clearTimeout(flashTimer);
+		flashTimer = setTimeout(() => {
+			if (flashed === name) flashed = null;
+		}, 1800);
+		await tick();
+		board
+			?.querySelector(`[data-cell="${CSS.escape(name)}"], [data-pod="${CSS.escape(name)}"]`)
+			?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+	}
 
 	/**
 	 * @param {MouseEvent} event
@@ -107,7 +151,10 @@
 			: arranging
 				? orderServices(data.services, order)
 				: sortServices(
-						filterServices(data.services, { group: searching ? null : group }),
+						filterServices(data.services, {
+							group: searching ? null : group,
+							query: searching ? '' : query
+						}),
 						options.sort,
 						order
 					)
@@ -146,13 +193,23 @@
 				const tiles = arranging
 					? orderServices(own, order)
 					: sortServices(
-							filterServices(own, { group: searching ? null : group }),
+							filterServices(own, {
+								group: searching ? null : group,
+								query: searching ? '' : query
+							}),
 							options.sort,
 							order
 						);
+				const needle = searching ? '' : query.trim().toLocaleLowerCase('fr');
 				// Un filtre de groupe ne cache jamais une panne.
 				const dots = [...manager.dots]
-					.filter((dot) => searching || !group || dot.state === 'off')
+					.filter(
+						(dot) =>
+							(searching || !group || dot.state === 'off') &&
+							(!needle ||
+								dot.name.toLocaleLowerCase('fr').includes(needle) ||
+								(dot.meta ?? '').toLocaleLowerCase('fr').includes(needle))
+					)
 					.sort(
 						(a, b) =>
 							DOT_RANK[/** @type {'off' | 'up' | 'stopped'} */ (a.state)] -
@@ -212,7 +269,8 @@
 		offBusy = '';
 	}
 
-	/** À voir : les pannes, puis ce qui se dégrade. Le reste se tait. */
+	/** En tri par alertes sans filtre, les anomalies sont déjà en tête de liste : inutile de les doubler. */
+	const hideIssues = $derived((options.sort ?? 'status') === 'status' && !group && !query.trim());
 	const MAX_ISSUES = 3;
 	const issues = $derived.by(() => {
 		const all = [
@@ -260,20 +318,119 @@
 	const NAME_REM = 8;
 	/** Hauteur d'une ligne et du titre d'un gestionnaire, comme dans le style. */
 	const rowPx = $derived(
-		coarse ? Math.max(2.75 * rem, 44) : (options.xl ? 2.3 : options.airy ? 2.1 : 1.75) * rem
+		coarse ? Math.max(2.75 * rem, 44) : (options.xl ? 2.3 : options.airy ? 1.9 : 1.75) * rem
 	);
+	/** Taille affichée (le réordonnancement garde le registre `sm` groupé). */
+	const size = $derived(arranging ? 'sm' : (options.size ?? (options.xl ? 'lg' : 'sm')));
+	const groupBy = $derived(arranging ? true : options.groupBy !== false);
+	const compactPods = $derived(arranging ? false : options.compactPods !== false);
+	/** Sections effectivement affichées (groupées par gestionnaire ou à plat).
+	 *  Chaque section porte ses `tiles`, ses pods en panne (`failing`) et ses pods calmes (`calm`)
+	 *  qui restent toujours dans leur socle (en puces compactes ou en lignes hauteur `S`). */
+	const displaySections = $derived.by(() => {
+		if (!groupBy) {
+			const failing = sections.flatMap((/** @type {any} */ s) => s.failing);
+			const calm = sections.flatMap((/** @type {any} */ s) =>
+				s.calm.map((/** @type {any} */ dot) => ({ ...dot, from: s.name }))
+			);
+			const tiles = visible;
+			const count = failing.length + tiles.length + calm.length;
+			return count
+				? [
+						{
+							id: 'all',
+							name: '',
+							href: '',
+							up: counts.up,
+							total: everything.length,
+							failing,
+							tiles,
+							calm,
+							count,
+							mainCount: failing.length + tiles.length
+						}
+					]
+				: [];
+		}
+		return /** @type {any[]} */ (sections)
+			.map((section) => ({
+				...section,
+				calm: section.calm.map((/** @type {any} */ dot) => ({ ...dot, from: section.name })),
+				mainCount: section.tiles.length + section.failing.length
+			}))
+			.filter((section) => section.count > 0);
+	});
 	/**
-	 * Le moins de rangées où chaque ligne garde sa mesure ; si la carte n'est pas assez haute pour ça, autant
-	 * de rangées qu'elle en tient, mais jamais au point de couper les noms : la carte défile alors.
+	 * Le moins de rangées où chaque ligne garde sa mesure (mode `sm`) ; si la carte n'est pas assez haute
+	 * pour ça, autant de rangées qu'elle en tient, sans jamais couper les noms.
 	 */
 	const rows = $derived.by(() => {
-		const counts = sections.map((/** @type {any} */ section) => section.count);
+		const counts = displaySections.map((/** @type {any} */ section) =>
+			compactPods ? Math.max(1, section.mainCount) : section.count
+		);
+		if (!counts.length) return 1;
 		const gap = MANAGER_GAP_REM * rem;
 		const withMeta = boardRows(counts, boardWidth, CELL_REM * rem, gap);
 		const nameOnly = boardRows(counts, boardWidth, NAME_REM * rem, gap);
 		if (!boardHeight) return withMeta;
-		const fitting = Math.max(1, Math.floor((boardHeight - 1.6 * rem) / rowPx));
+		const headerPx = displaySections.some((/** @type {any} */ s) => s.name) ? 1.6 * rem : 0;
+		const maxPods = compactPods
+			? Math.max(0, ...displaySections.map((/** @type {any} */ s) => s.calm.length))
+			: 0;
+		const stripEst = maxPods ? (Math.ceil(maxPods / 3) * 1.25 + 1.8) * rem : 0;
+		const fitting = Math.max(1, Math.floor((boardHeight - headerPx - stripEst) / rowPx));
 		return Math.max(nameOnly, Math.min(withMeta, fitting));
+	});
+	/** Tuiles principales d'une section pour `md` et `lg` (services + pods en panne uniquement). @param {any} section */
+	function mainEntriesOf(section) {
+		return [
+			...section.failing.map((/** @type {any} */ dot) => ({
+				...dot,
+				from: section.name,
+				pod: true
+			})),
+			...section.tiles.map((/** @type {any} */ service) => ({
+				...service,
+				from: section.name,
+				pod: false
+			}))
+		];
+	}
+	/** Sections du mode `lg` avec leur grille adaptative calculée sur leur part de largeur. */
+	const lgSections = $derived.by(() => {
+		if (size !== 'lg') return [];
+		const list = displaySections.map((/** @type {any} */ section) => {
+			const items = mainEntriesOf(section);
+			return {
+				section,
+				items,
+				share: Math.max(1, items.length + Math.ceil(section.calm.length / 4))
+			};
+		});
+		const totalShare =
+			list.reduce((/** @type {number} */ sum, /** @type {any} */ entry) => sum + entry.share, 0) ||
+			1;
+		const gaps = Math.max(0, list.length - 1) * (MANAGER_GAP_REM * rem + 1);
+		const usableW = Math.max(160, boardWidth - gaps);
+		return list.map(
+			(/** @type {{ section: any, items: any[], share: number }} */ { section, items, share }) => {
+				const width = Math.max(140, (usableW * share) / totalShare);
+				const podCount = section.calm.length;
+				const podCols = compactPods
+					? Math.max(1, Math.floor(width / (6.5 * rem)))
+					: Math.max(1, Math.floor(width / (11 * rem)));
+				const podEstH = podCount
+					? Math.ceil(podCount / podCols) * (compactPods ? 1.3 : 1.75) * rem + 1.1 * rem
+					: 0;
+				const height = Math.max(90, boardHeight - (section.name ? 1.6 * rem : 0) - podEstH);
+				return {
+					section,
+					items,
+					share,
+					grid: xlGrid(items.length, width, height, 2.45, Math.max(140, 10 * rem))
+				};
+			}
+		);
 	});
 	/** Colonnes d'un gestionnaire : c'est sa part de largeur, pour que toutes les lignes se valent. */
 	const columnsOf = (/** @type {number} */ count) => Math.ceil(count / rows);
@@ -403,23 +560,15 @@
 		>
 		<span class="leader" aria-hidden="true"></span>
 		<span class="meta cw-clip font-mono"><span>{service.meta}</span></span>
-		{#if service.state === 'off' || service.state === 'warn'}
-			<span class="sr-only"
-				>{service.state === 'off' ? t('hors ligne') : t('en avertissement')}</span
-			>
+		{#if service.state !== 'up'}
+			<span class="sr-only">{stateLabel(service.state)}</span>
 		{/if}
-		{#if options.xl}
-			<svg class="spark" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-				<polyline
-					fill="none"
-					stroke={groupColor(service.group)}
-					stroke-width="1.2"
-					vector-effect="non-scaling-stroke"
-					points={polylinePoints(fitRange(service.spark), 100)}
-				/>
-			</svg>
-		{/if}
-		<span class="cw-dot" style="--dot:{stateColor(service.state)}" title={service.state}></span>
+		<span
+			class="cw-dot"
+			data-state={service.state}
+			style="--dot:{stateColor(service.state)}"
+			title={stateLabel(service.state)}
+		></span>
 	</svelte:element>
 {/snippet}
 
@@ -439,25 +588,136 @@
 	{/if}
 {/snippet}
 
+{#snippet managerHead(/** @type {any} */ section)}
+	{#if section.name}
+		<div class="manager-top font-mono">
+			<b>{section.name}</b>
+			<span class="rule" aria-hidden="true"></span>
+			<span class="text-label">{section.up}/{section.total}</span>
+			{#if section.href}
+				<a
+					class="manager-open"
+					href={section.href}
+					target="_blank"
+					rel="noopener noreferrer"
+					title={t('Ouvrir {name}', { name: section.name })}
+					aria-label={t('Ouvrir {name} dans un nouvel onglet', { name: section.name })}
+					><span aria-hidden="true">↗</span></a
+				>
+			{/if}
+		</div>
+	{/if}
+{/snippet}
+
+{#snippet tileCard(/** @type {any} */ item)}
+	<li
+		class="xl-cell min-w-0"
+		class:flash={flashed === item.name}
+		data-search
+		data-cell={item.pod ? undefined : item.name}
+		data-pod={item.pod ? item.name : undefined}
+	>
+		<svelte:element
+			this={item.pod ? 'div' : 'a'}
+			class="xl-tile"
+			class:is-pod={item.pod}
+			class:warn={item.state === 'warn'}
+			class:off={item.state === 'off'}
+			class:idle={item.state === 'unknown' || item.state === 'stopped'}
+			href={item.pod ? undefined : item.href}
+			target={item.pod ? undefined : '_blank'}
+			rel={item.pod ? undefined : 'noopener noreferrer'}
+			style="--g:{item.pod ? 'var(--color-line)' : groupColor(item.group)}"
+			use:marquee={item.pod ? '' : `${item.name} · ${item.meta}`}
+		>
+			<span class="xl-top">
+				{#if !item.pod && options.logos}<ServiceLogo id={logoOf(item)} />{/if}
+				<span class="xl-name cw-clip"
+					><span
+						>{#if item.state === 'off'}<DeadFace />{/if}{item.name}</span
+					></span
+				>
+				<span
+					class="cw-dot"
+					data-state={item.state}
+					style="--dot:{stateColor(item.state)}"
+					title={stateLabel(item.state)}
+				></span>
+			</span>
+			<span class="xl-bottom font-mono">
+				<span class="xl-meta cw-clip" title={item.meta || undefined}
+					><span>{item.meta || stateLabel(item.state)}</span></span
+				>
+				{#if !groupBy && item.from}<span class="xl-from">{item.from}</span>{/if}
+			</span>
+			{#if item.state !== 'up'}
+				<span class="sr-only">{stateLabel(item.state)}</span>
+			{/if}
+		</svelte:element>{#if !item.pod}{@render offSwitch(item)}{/if}
+	</li>
+{/snippet}
+
+{#snippet sectionPods(/** @type {any[]} */ pods)}
+	{#if pods.length}
+		{#if compactPods}
+			<ul class="pods-pills m-0 list-none p-0">
+				{#each pods as dot (dot.from + ':' + dot.name)}
+					<li
+						class="pod-pill font-mono"
+						class:stopped={dot.state === 'stopped'}
+						class:flash={flashed === dot.name}
+						data-search
+						data-pod={dot.name}
+						title={[dot.name, dot.meta, stateLabel(dot.state)].filter(Boolean).join(' · ')}
+					>
+						<span class="cw-dot" data-state={dot.state} style="--dot:{stateColor(dot.state)}"
+						></span><span>{dot.name}</span>
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<ul class="pod-grid m-0 list-none p-0">
+				{#each pods as dot (dot.from + ':' + dot.name)}{@render pod(dot)}{/each}
+			</ul>
+		{/if}
+	{/if}
+{/snippet}
+
 {#snippet pod(/** @type {any} */ dot)}
 	<!-- Pas un lien : ni trait de groupe, ni survol. Elle dit seulement que ça tourne. -->
 	<li
 		class="pod font-mono"
 		class:off={dot.state === 'off'}
 		class:stopped={dot.state === 'stopped'}
+		class:flash={flashed === dot.name}
 		data-search
+		data-pod={dot.name}
 	>
-		<span class="name cw-clip" use:autoScroll={dot.name}><span>{dot.name}</span></span>
+		<span class="name cw-clip" use:autoScroll={dot.name}
+			><span
+				>{#if dot.state === 'off'}<DeadFace />{/if}{dot.name}</span
+			></span
+		>
 		<span class="leader" aria-hidden="true"></span>
 		{#if dot.meta}
 			<span class="meta cw-clip" use:autoScroll={dot.meta}><span>{dot.meta}</span></span>
 		{/if}
-		{#if dot.state === 'off'}<span class="sr-only">{t('hors ligne')}</span>{/if}
-		<span class="cw-dot" style="--dot:{stateColor(dot.state)}"></span>
+		{#if dot.state !== 'up'}<span class="sr-only">{stateLabel(dot.state)}</span>{/if}
+		<span
+			class="cw-dot"
+			data-state={dot.state}
+			style="--dot:{stateColor(dot.state)}"
+			title={stateLabel(dot.state)}
+		></span>
 	</li>
 {/snippet}
 
-<Panel tag="SERVICES//{data ? everything.length : '—'}" {status} hasData={!!data} {tabs}>
+<Panel
+	tag={options.airy ? 'SERVICES' : `SERVICES//${data ? everything.length : '—'}`}
+	{status}
+	hasData={!!data}
+	{tabs}
+>
 	{#snippet aside()}
 		<div class="head-side">
 			{#if arranging}
@@ -468,6 +728,25 @@
 						t('Glisse un service à sa place, ou Flèches du clavier. Échap annule.')}
 				</p>
 			{:else}
+				{#if options.airy && !searching && everything.length}
+					<label class="quick-filter font-mono">
+						<span aria-hidden="true">⌕</span>
+						<input
+							type="search"
+							bind:value={query}
+							placeholder={t('Filtrer…')}
+							aria-label={t('Filtrer les services')}
+						/>
+						{#if query}
+							<button
+								type="button"
+								class="quick-clear"
+								onclick={() => (query = '')}
+								aria-label={t('Effacer le filtre')}>✕</button
+							>
+						{/if}
+					</label>
+				{/if}
 				<div class="cw-chain" role="group" aria-label={t('Filtrer les services par groupe')}>
 					<button
 						type="button"
@@ -499,65 +778,64 @@
 				<b>{counts.up}</b><span>/ {everything.length}</span>
 				<em class="font-mono">{t('en ligne')}</em>
 			</p>
-			<Matrix {blocks} />
+			<Matrix {blocks} onselect={focusService} highlighted={flashed} />
 			{#if issues.length}
 				<p class="legend m-0 font-mono">
 					<span class:cw-warn-text={counts.warn}>{counts.warn} warn</span> ·
-					<span class:cw-alert-text={counts.off}>{counts.off} off</span>
+					<span class:off-count={counts.off}>{counts.off} off</span>
 				</p>
-				<!-- La liste de ce qui ne va pas, chacun vers son interface : seulement s'il y a quelque chose. -->
-				<h3 class="watch m-0 font-mono">{t('À VOIR//{n}', { n: issues.length })}</h3>
-				<ul class="issues m-0 list-none p-0">
-					{#each issues.slice(0, MAX_ISSUES) as issue (issue.from + issue.name)}
-						<li>
-							<svelte:element
-								this={issue.href ? 'a' : 'div'}
-								class="issue"
-								class:off={issue.state === 'off'}
-								href={issue.href}
-								target={issue.href ? '_blank' : undefined}
-								rel={issue.href ? 'noopener noreferrer' : undefined}
-							>
-								<span class="glyph font-mono" aria-hidden="true"
-									>{#if issue.state === 'off'}<DeadFace />{:else}!{/if}</span
+				{#if hideIssues}
+					<p class="m-0 font-mono text-micro text-label">
+						{t('En tête de liste.')}
+					</p>
+				{:else}
+					<!-- La liste de ce qui ne va pas, chacun vers son interface : quand le tri ou un filtre ne les place pas en tête. -->
+					<h3 class="watch m-0 font-mono">{t('À VOIR//{n}', { n: issues.length })}</h3>
+					<ul class="issues m-0 list-none p-0">
+						{#each issues.slice(0, MAX_ISSUES) as issue (issue.from + issue.name)}
+							<li>
+								<svelte:element
+									this={issue.href ? 'a' : 'div'}
+									class="issue"
+									class:off={issue.state === 'off'}
+									href={issue.href}
+									target={issue.href ? '_blank' : undefined}
+									rel={issue.href ? 'noopener noreferrer' : undefined}
 								>
-								<span class="issue-text">
-									<span class="issue-head">
-										<b class="cw-clip" use:autoScroll={issue.name}><span>{issue.name}</span></b>
-										{#if issue.from}<small class="font-mono">{issue.from}</small>{/if}
-									</span>
-									<span class="cw-clip font-mono" use:autoScroll={issue.meta}
-										><span
-											>{issue.meta ||
-												(issue.state === 'off' ? t('hors ligne') : t('en avertissement'))}</span
-										></span
+									<span class="glyph font-mono" aria-hidden="true"
+										>{#if issue.state === 'off'}<DeadFace />{:else}!{/if}</span
 									>
-								</span>
-							</svelte:element>{@render offSwitch(issue)}
-						</li>
-					{/each}
-				</ul>
+									<span class="issue-text">
+										<span class="issue-head">
+											<b class="cw-clip" use:autoScroll={issue.name}><span>{issue.name}</span></b>
+											{#if issue.from}<small class="font-mono">{issue.from}</small>{/if}
+										</span>
+										<span class="cw-clip font-mono" use:autoScroll={issue.meta}
+											><span
+												>{issue.meta ||
+													(issue.state === 'off' ? t('hors ligne') : t('en avertissement'))}</span
+											></span
+										>
+									</span>
+								</svelte:element>{@render offSwitch(issue)}
+							</li>
+						{/each}
+					</ul>
+					{#if issues.length > MAX_ISSUES}
+						<p class="m-0 font-mono text-micro text-label">
+							{t('+{n} autres, en tête de leur colonne', { n: issues.length - MAX_ISSUES })}
+						</p>
+					{/if}
+				{/if}
 				{#if offProblem}<p class="m-0 font-mono text-micro cw-alert-text" role="alert">
 						{offProblem}
 					</p>{/if}
-				{#if issues.length > MAX_ISSUES}
-					<p class="m-0 font-mono text-micro text-label">
-						{t('+{n} autres, en tête de leur colonne', { n: issues.length - MAX_ISSUES })}
-					</p>
-				{/if}
 			{:else}
 				<p class="calm m-0 font-mono">{t('Rien à signaler.')}</p>
 			{/if}
 		</aside>
 
-		<div
-			class="board"
-			class:airy={options.airy}
-			class:logos={options.logos}
-			class:xl={options.xl}
-			bind:this={board}
-			style="--rows:{rows}"
-		>
+		<div class="board-area" bind:this={board}>
 			{#if !everything.length}
 				<div class="empty-services font-mono">
 					<p class="m-0">{t('Aucun service configuré pour le moment.')}</p>
@@ -567,58 +845,97 @@
 						{t('ou connecte Docker / Portainer.')}
 					</p>
 				</div>
-			{/if}
-			{#each sections as section (section.id)}
-				<section
-					class="manager"
-					style="--columns:{columnsOf(section.count)}"
-					aria-label={section.name || t('Services')}
-				>
-					{#if section.name}
-						<div class="manager-top font-mono">
-							<b>{section.name}</b>
-							<span class="rule" aria-hidden="true"></span>
-							<span class="text-label">{section.up}/{section.total}</span>
-							{#if section.href}
-								<a
-									class="manager-open"
-									href={section.href}
-									target="_blank"
-									rel="noopener noreferrer"
-									title={t('Ouvrir {name}', { name: section.name })}
-									aria-label={t('Ouvrir {name} dans un nouvel onglet', { name: section.name })}
-									><span aria-hidden="true">↗</span></a
-								>
-							{/if}
-						</div>
-					{/if}
-					<ul
-						class="lines m-0 list-none p-0"
-						class:arranging
-						aria-label={arranging
-							? t('Ordre des services de {name}', { name: section.name })
-							: undefined}
-					>
-						{#each section.failing as dot (dot.name)}{@render pod(dot)}{/each}
-						{#each section.tiles as service (service.name)}
-							<li
-								class="tile min-w-0"
-								class:held={held === service.name}
-								data-search
-								data-cell={service.name}
-								animate:slide
-							>
-								{@render line(service)}{@render offSwitch(service)}
-							</li>
-						{/each}
-						{#each section.calm as dot (dot.name)}{@render pod(dot)}{/each}
-					</ul>
-				</section>
-			{:else}
+			{:else if !displaySections.length}
 				<p class="m-0 py-2 font-mono text-data text-label">
 					{t('Aucun service dans cette rubrique.')}
 				</p>
-			{/each}
+			{:else if size === 'lg'}
+				<div class="xl-sections">
+					{#each lgSections as { section, items, share, grid } (section.id)}
+						<section
+							class="xl-section"
+							style="--share:{share}"
+							aria-label={section.name || t('Services')}
+						>
+							{@render managerHead(section)}
+							{#if items.length}
+								<ul
+									class="xl-grid m-0 list-none p-0"
+									style="--xl-cols:{grid.cols};--xl-rows:{grid.rows}"
+								>
+									{#each items as item ((item.pod ? 'pod:' : 'svc:') + item.from + ':' + item.name)}
+										{@render tileCard(item)}
+									{/each}
+								</ul>
+							{/if}
+							{@render sectionPods(section.calm)}
+						</section>
+					{/each}
+				</div>
+			{:else if size === 'md'}
+				<div class="md-wrap">
+					{#each displaySections as section (section.id)}
+						{@const items = mainEntriesOf(section)}
+						<section class="md-section" aria-label={section.name || t('Services')}>
+							{@render managerHead(section)}
+							{#if items.length}
+								<ul class="md-grid m-0 list-none p-0">
+									{#each items as item ((item.pod ? 'pod:' : 'svc:') + item.from + ':' + item.name)}
+										{@render tileCard(item)}
+									{/each}
+								</ul>
+							{/if}
+							{@render sectionPods(section.calm)}
+						</section>
+					{/each}
+				</div>
+			{:else}
+				<div
+					class="board"
+					class:airy={options.airy}
+					class:logos={options.logos}
+					style="--rows:{rows}"
+				>
+					{#each displaySections as section (section.id)}
+						<section
+							class="manager"
+							style="--columns:{columnsOf(
+								compactPods ? Math.max(1, section.mainCount) : section.count
+							)}"
+							aria-label={section.name || t('Services')}
+						>
+							{@render managerHead(section)}
+							{#if section.mainCount || !compactPods}
+								<ul
+									class="lines m-0 list-none p-0"
+									class:arranging
+									aria-label={arranging
+										? t('Ordre des services de {name}', { name: section.name })
+										: undefined}
+								>
+									{#each section.failing as dot (dot.name)}{@render pod(dot)}{/each}
+									{#each section.tiles as service (service.name)}
+										<li
+											class="tile min-w-0"
+											class:held={held === service.name}
+											class:flash={flashed === service.name}
+											data-search
+											data-cell={service.name}
+											animate:slide
+										>
+											{@render line(service)}{@render offSwitch(service)}
+										</li>
+									{/each}
+									{#if !compactPods}
+										{#each section.calm as dot (dot.name)}{@render pod(dot)}{/each}
+									{/if}
+								</ul>
+							{/if}
+							{#if compactPods}{@render sectionPods(section.calm)}{/if}
+						</section>
+					{/each}
+				</div>
+			{/if}
 		</div>
 	</div>
 </Panel>
@@ -637,7 +954,57 @@
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: flex-end;
-		gap: 0.25rem 0.9rem;
+		gap: 0.25rem 0.65rem;
+	}
+	.quick-filter {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+		min-height: max(var(--tag-h), 24px);
+		padding: 0 0.45rem;
+		border: 1px solid var(--color-line);
+		background: rgb(255 255 255 / 0.05);
+		color: var(--color-label);
+		font-size: 0.68rem;
+	}
+	.quick-filter:focus-within {
+		border-color: var(--acc);
+		color: var(--color-bright);
+	}
+	.quick-filter input {
+		width: 7.5rem;
+		min-width: 0;
+		border: 0;
+		background: transparent;
+		color: var(--color-bright);
+		font: inherit;
+		outline: none;
+	}
+	.quick-filter input::placeholder {
+		color: var(--color-label);
+	}
+	.quick-filter input::-webkit-search-cancel-button {
+		display: none;
+	}
+	.quick-clear {
+		padding: 0 0.15rem;
+		border: 0;
+		background: transparent;
+		color: var(--color-label);
+		font: inherit;
+		line-height: 1;
+	}
+	.quick-clear:hover {
+		color: #fff;
+	}
+	@media (pointer: coarse) {
+		.quick-filter {
+			min-height: var(--hit);
+		}
+		.quick-clear {
+			min-width: 32px;
+			min-height: 32px;
+		}
 	}
 	.group {
 		display: inline-flex;
@@ -683,10 +1050,14 @@
 	.legend {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.1rem 0.8rem;
+		gap: 0.1rem 0.5rem;
 		color: var(--color-label);
-		font-size: 0.62rem;
+		font-size: 0.64rem;
 		letter-spacing: 0.06em;
+	}
+	.off-count {
+		color: var(--down-text, #ff5a5a);
+		font-weight: 700;
 	}
 	.watch {
 		margin-top: 0.3rem;
@@ -710,6 +1081,9 @@
 	}
 	.issue.off {
 		--state: var(--color-red);
+	}
+	.issue.off .issue-head b {
+		color: var(--down-text, #ff5a5a);
 	}
 	.glyph {
 		flex: none;
@@ -764,11 +1138,21 @@
 		font-size: 0.7rem;
 	}
 
+	/* Zone principale (registre, grille M ou grille L) + bande compacte éventuelle des conteneurs. */
+	.board-area {
+		flex: 1;
+		min-width: 0;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.65rem;
+	}
 	/* Registre : les gestionnaires côte à côte, leurs lignes de haut en bas puis colonne après colonne.
 	   Le moins de rangées qui tienne en largeur : la carte reste basse et remplie. */
 	.board {
 		flex: 1;
 		min-width: 0;
+		min-height: 0;
 		display: flex;
 		align-items: flex-start;
 		gap: 1rem;
@@ -776,10 +1160,7 @@
 		--line-max: 17rem;
 	}
 	.board.airy {
-		--row: max(2.1rem, 24px);
-	}
-	.board.xl {
-		--row: max(2.3rem, 24px);
+		--row: max(1.9rem, 24px);
 	}
 	.board.logos {
 		--line-max: 18.6rem;
@@ -833,7 +1214,11 @@
 		transition: opacity 0.15s;
 	}
 	.manager:hover .manager-open,
-	.manager:focus-within .manager-open {
+	.manager:focus-within .manager-open,
+	.md-section:hover .manager-open,
+	.md-section:focus-within .manager-open,
+	.xl-section:hover .manager-open,
+	.xl-section:focus-within .manager-open {
 		opacity: 1;
 	}
 	.manager-open:hover {
@@ -859,8 +1244,7 @@
 			height: 44px;
 			translate: -50% -50%;
 		}
-		.board,
-		.board.xl {
+		.board {
 			--row: max(2.75rem, 44px);
 		}
 	}
@@ -974,8 +1358,7 @@
 		}
 	}
 	/* Le logo prend la couleur de l'état, et cède sa place au nom dans une ligne étroite. */
-	.airy .line,
-	.xl .line {
+	.airy .line {
 		--logo-size: max(1.375rem, 22px);
 	}
 	.line.warn,
@@ -1016,7 +1399,14 @@
 		color: var(--state);
 	}
 	.line.off {
-		--state: var(--color-red);
+		--state: var(--down-text, #ff5a5a);
+		background: color-mix(in srgb, var(--color-red) 12%, transparent);
+	}
+	.tile.flash .line,
+	.pod.flash {
+		outline: 2px solid var(--sec);
+		outline-offset: -2px;
+		background: color-mix(in srgb, var(--sec) 20%, transparent);
 	}
 	.line.warn::before,
 	.line.off::before {
@@ -1055,30 +1445,282 @@
 	}
 	.pod.off {
 		background: color-mix(in srgb, var(--color-red) 12%, transparent);
-		color: var(--color-red);
+		color: var(--down-text, #ff5a5a);
 		font-weight: 700;
 	}
+	.pod.off .name :global(.dead-face) {
+		margin-right: 0.35em;
+		vertical-align: -0.14em;
+	}
 	.pod.off .meta {
-		color: var(--color-red);
+		color: var(--down-text, #ff5a5a);
 	}
 	.pod.stopped {
-		opacity: 0.6;
+		color: var(--color-label);
 	}
-	/* Agrandi : le texte monte, la courbe prend une fine bande à son pied, jamais derrière lui. */
-	.board.xl .line,
-	.board.xl .pod {
-		padding-bottom: 0.65rem;
+	/* Moyen (M) : tuiles 2 rangées de hauteur fixe (~2× une ligne `sm`), groupées ou à plat. */
+	.md-wrap {
+		flex: 1;
+		min-width: 0;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.85rem;
+		overflow-y: auto;
 	}
-	.board.xl .line::before {
-		height: calc(100% - 0.5rem);
+	.md-section {
+		display: flex;
+		flex-direction: column;
+		gap: 0.45rem;
+		min-width: 0;
 	}
-	.spark {
+	.md-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
+		grid-auto-rows: 4.1rem;
+		gap: 0.45rem;
+	}
+	.md-grid .xl-tile {
+		--logo-size: max(1.65rem, 26px);
+	}
+	.md-grid .xl-name {
+		font-size: 1.15rem;
+	}
+	.md-grid .xl-meta {
+		font-size: 0.72rem;
+	}
+	/* Grand (L) : grille adaptative de tuiles horizontales (2 rangées), proportionnelle par socle si groupé. */
+	.xl-sections {
+		flex: 1;
+		min-width: 0;
+		min-height: 0;
+		display: flex;
+		gap: 1rem;
+	}
+	.xl-section {
+		flex: var(--share) 1 9rem;
+		min-width: 0;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.45rem;
+	}
+	.xl-section + .xl-section {
+		padding-left: 1rem;
+		border-left: 1px solid var(--color-line-soft);
+	}
+	.xl-grid {
+		flex: 1;
+		min-height: 0;
+		display: grid;
+		grid-template-columns: repeat(var(--xl-cols), minmax(0, 1fr));
+		grid-template-rows: repeat(var(--xl-rows), minmax(0, 1fr));
+		gap: 0.5rem;
+	}
+	.xl-cell {
+		position: relative;
+		min-height: 0;
+	}
+	.xl-cell:is(:hover, :focus-within) .switch {
+		visibility: visible;
+	}
+	.xl-cell.flash .xl-tile,
+	.pod-pill.flash {
+		outline: 2px solid var(--sec);
+		outline-offset: -2px;
+		background: color-mix(in srgb, var(--sec) 20%, transparent);
+	}
+	.xl-tile {
+		position: relative;
+		container-type: size;
+		display: grid;
+		grid-template-rows: 1fr auto;
+		gap: clamp(0.18rem, 6cqh, 0.5rem);
+		width: 100%;
+		height: 100%;
+		min-width: 0;
+		min-height: 0;
+		padding: clamp(0.32rem, 10cqh, 0.78rem) clamp(0.5rem, 13cqh, 0.9rem)
+			clamp(0.32rem, 9cqh, 0.65rem) clamp(0.7rem, 15cqh, 1.05rem);
+		background: linear-gradient(155deg, rgb(255 255 255 / 0.045), rgb(255 255 255 / 0.015) 60%);
+		box-shadow: inset 0 0 0 1px var(--color-line-soft);
+		clip-path: polygon(0 0, calc(100% - 0.55rem) 0, 100% 0.55rem, 100% 100%, 0 100%);
+		color: var(--color-bright);
+		text-decoration: none;
+		overflow: hidden;
+		--logo-size: clamp(1.65rem, 42cqh, 2.6rem);
+		transition:
+			background 0.12s,
+			box-shadow 0.12s;
+	}
+	.xl-tile::before {
+		content: '';
 		position: absolute;
-		inset: auto auto 0.2rem 0.55rem;
-		width: calc(100% - 0.85rem);
-		height: 0.45rem;
+		inset: 0 auto 0 0;
+		width: 3px;
+		background: var(--g);
+	}
+	a.xl-tile:hover {
+		background: color-mix(in srgb, var(--acc) 11%, #08090d);
+		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acc) 60%, transparent);
+	}
+	a.xl-tile:focus-visible {
+		outline: 2px solid var(--color-bright);
+		outline-offset: -2px;
+	}
+	.xl-tile.warn {
+		--g: var(--color-warn);
+		--logo: var(--color-warn);
+		background: color-mix(in srgb, var(--color-warn) 12%, #050507);
+		box-shadow: inset 0 0 0 1px rgb(255 159 28 / 0.45);
+		color: var(--color-warn);
+	}
+	.xl-tile.off {
+		--g: var(--color-red);
+		--logo: var(--down-text, #ff5a5a);
+		background: color-mix(in srgb, var(--color-red) 13%, #050507);
+		box-shadow: inset 0 0 0 1px rgb(255 26 26 / 0.5);
+		color: var(--down-text, #ff5a5a);
+	}
+	.xl-tile.idle {
+		--g: var(--color-line);
+		--logo: var(--color-label);
+		color: var(--color-label);
+	}
+	.xl-tile.is-pod {
+		background: rgb(255 255 255 / 0.015);
+	}
+	.xl-top {
+		display: flex;
+		align-items: center;
+		gap: clamp(0.4rem, 11cqh, 0.7rem);
+		min-width: 0;
+		min-height: 0;
+	}
+	.xl-name {
+		flex: 1;
+		min-width: 0;
+		font-size: clamp(1.15rem, 26cqh, 1.55rem);
+		font-weight: 700;
+		line-height: 1;
+		letter-spacing: 0.02em;
+		translate: 0 0.06em;
+	}
+	.xl-tile.is-pod .xl-name {
+		font-family: var(--font-mono);
+		font-size: clamp(0.68rem, 17cqh, 0.85rem);
+		font-weight: 500;
+	}
+	.xl-tile.warn .xl-name::before {
+		content: '! ';
+	}
+	.xl-tile.off .xl-name :global(.dead-face) {
+		margin-right: 0.35em;
+		color: var(--color-ink);
+		vertical-align: -0.14em;
+	}
+	.xl-bottom {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 0.5rem;
+		min-width: 0;
+		min-height: clamp(0.85rem, 18cqh, 1.15rem);
+		padding-top: clamp(0.12rem, 5cqh, 0.32rem);
+		border-top: 1px solid rgb(255 255 255 / 0.05);
+	}
+	.xl-meta {
+		flex: 1;
+		min-width: 0;
+		color: var(--color-label);
+		font-size: clamp(0.72rem, 15cqh, 0.85rem);
+		line-height: 1.2;
+	}
+	.xl-tile.warn .xl-meta {
+		color: var(--color-warn);
+	}
+	.xl-tile.off .xl-meta {
+		color: var(--down-text, #ff5a5a);
+	}
+	.xl-from {
+		flex: none;
+		color: var(--color-label);
+		font-size: 0.56rem;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
 		opacity: 0.7;
-		pointer-events: none;
+		display: none;
+	}
+	@container (min-width: 195px) and (min-height: 62px) {
+		.xl-from {
+			display: block;
+		}
+	}
+	@container (max-height: 48px) {
+		.xl-tile {
+			--logo-size: max(1.45rem, 22px);
+		}
+		.xl-name {
+			font-size: 1.02rem;
+		}
+		.xl-meta {
+			font-size: 0.64rem;
+		}
+		.xl-bottom {
+			padding-top: 0;
+			border-top: 0;
+			min-height: 0;
+		}
+	}
+	/* Conteneurs calmes dans leur socle : soit en puces inline (compact), soit en lignes hauteur `S`. */
+	.pod-grid {
+		flex: none;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
+		grid-auto-rows: max(1.65rem, 23px);
+		column-gap: 0.9rem;
+		padding-top: 0.35rem;
+		border-top: 1px solid var(--color-line-soft);
+	}
+	.pods-pills {
+		flex: none;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.2rem 0.65rem;
+		padding-top: 0.35rem;
+		border-top: 1px solid var(--color-line-soft);
+	}
+	.pod-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		color: var(--color-ink);
+		font-size: 0.66rem;
+		white-space: nowrap;
+	}
+	.pod-pill.stopped {
+		color: var(--color-label);
+	}
+	.pod-pill .cw-dot {
+		width: min(var(--dot-size, 10px), 8px);
+		height: min(var(--dot-size, 10px), 8px);
+		box-shadow: none;
+	}
+	@media (max-width: 1180px) {
+		.xl-sections {
+			flex-direction: column;
+		}
+		.xl-section {
+			flex: none;
+		}
+		.xl-section + .xl-section {
+			padding-left: 0;
+			border-left: 0;
+		}
+		.xl-grid {
+			grid-template-rows: none;
+			grid-auto-rows: minmax(4.2rem, auto);
+		}
 	}
 
 	/* Ordonner : une ligne s'attrape partout, sa place reste marquée pendant que sa copie la suit. */

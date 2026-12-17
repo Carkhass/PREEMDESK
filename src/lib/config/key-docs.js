@@ -93,7 +93,15 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		"true : en mode édition, une carte peut descendre jusqu'au minimum de son type, et son contenu défile. false (défaut) : elle ne descend pas sous la hauteur où son contenu tient, et grandit d'elle-même s'il déborde.",
 	'appearance.frameLinks':
 		"Les liens vers les services s'ouvrent dans une lightbox, sans quitter le tableau de bord. Un service au certificat refusé (auto-signé, expiré) s'ouvre quand même dans un onglet. Désactivé : un nouvel onglet. Défaut : false.",
-	'appearance.servicesXl': 'Tuiles de la carte Services en grand, avec leur métrique.',
+	'appearance.servicesXl': 'Ancien réglage (remplacé par serviceSize: lg).',
+	'appearance.serviceSize':
+		'Taille des tuiles de la carte Services : sm (registre 1 ligne, défaut), md (tuiles 2 rangées de hauteur fixe) ou lg (tuiles 2 rangées qui remplissent toute la carte).',
+	'appearance.serviceGroupBy':
+		'true (défaut) : regroupe la carte Services par gestionnaire (Proxmox, Portainer, autres). false : une seule liste ou grille.',
+	'appearance.serviceCompactPods':
+		'true (défaut) : les conteneurs et invités sans lien (hors panne) se rangent en une bande compacte sous la carte.',
+	'appearance.dotSize':
+		'Taille des pastilles d’état dans toute l’interface : sm (8 px), md (10 px, défaut) ou lg (12 px).',
 	'appearance.serviceLogos':
 		'true (défaut) : dans Services, Flux, Invités, Liens et les réglages, le logo de chaque service devant son nom, aux couleurs du thème ; dans Topologie, en hologramme au-dessus du bloc visé. Reconnu à son nom, sinon à son adresse ; icon le force sur une tuile. Une ligne ou un bloc trop étroit garde son nom seul.',
 	'appearance.cameras': "Images des caméras. false : la carte Caméras n'affiche rien.",
@@ -308,6 +316,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		'Les vues qu’on ne veut pas en onglet au-dessus de la scène, les sondes qu’on ne veut pas au dock et les cartes qu’on ne veut pas à l’accueil, par leur clé (releases, flow, certificates, node@nas, links). Une sonde retirée revient au dock en alerte, et reste comptée. La roue crantée au bout des onglets les coche ou les décoche. Absent : tout est montré.',
 	'layout.labels.bio':
 		'false retire le biomoniteur : une ligne d’état à la place (SYSTÈME : NOMINAL, et ce qui cloche), sans pouls ni chiffres ; une panne y ouvre toujours son tiroir, et le tracé d’alerte de l’en-tête revient (appearance.alertEcg). Se coche dans la roue crantée de la vue. Absent : true.',
+	'layout.labels.dock':
+		'false retire le dock, la colonne des sondes à gauche : la scène prend toute la largeur. Les alertes restent dans le biomoniteur (ou la ligne d’état), son tiroir d’incident et l’onglet Alertes. Se coche dans la roue crantée de la vue (AFFICHER). Absent : true.',
 	'layout.labels.pinned':
 		'Les cartes gardées ouvertes au chargement, par leur clé (node, storage@nas). Le ◆ d’une carte ouverte l’ajoute ou la retire.',
 	'layout.mobile':

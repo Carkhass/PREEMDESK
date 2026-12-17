@@ -91,7 +91,15 @@ export const DOCS_EN = {
 		'true: in edit mode, a card can shrink to its type minimum and scroll internally. false (default): cards stay tall enough to fit their content and grow automatically if needed.',
 	'appearance.frameLinks':
 		'Open service links inside a lightbox overlay without leaving the dashboard. Services with rejected certificates (self-signed, expired) still open in a new tab. Default: false.',
-	'appearance.servicesXl': 'Large tiles on the Services card, including their metric.',
+	'appearance.servicesXl': 'Legacy setting (replaced by serviceSize: lg).',
+	'appearance.serviceSize':
+		'Tile size on the Services card: sm (single-line register, default), md (fixed-height 2-row tiles), or lg (adaptive 2-row tiles filling the whole card).',
+	'appearance.serviceGroupBy':
+		'true (default): group Services by manager (Proxmox, Portainer, other). false: single flat list or grid.',
+	'appearance.serviceCompactPods':
+		'true (default): unlinked containers and guests (unless down) fold into a compact strip below the card.',
+	'appearance.dotSize':
+		'Global size of status indicator dots: sm (8 px), md (10 px, default) or lg (12 px).',
 	'appearance.serviceLogos':
 		'true (default): show themed service logos in Services, Flow, Guests, Links and settings, and as a hologram on hover in Topology. Matched by name or URL; icon overrides it on a tile. Narrow rows fall back to text only.',
 	'appearance.cameras': 'Camera images. false: the Cameras card displays nothing.',
@@ -324,6 +332,8 @@ export const DOCS_EN = {
 		'Views hidden from tabs, probes hidden from the dock, or cards hidden from home, by key (releases, flow, certificates, node@nas, links). Hidden probes reappear in the dock if alerting. Configurable via the tab-bar gear.',
 	'layout.labels.bio':
 		'false hides the biomonitor, replacing it with a compact status line (SYSTEM: NOMINAL and active issues) and re-enabling header ECG (appearance.alertEcg). Configurable via the view gear. Default: true.',
+	'layout.labels.dock':
+		'false hides the dock, the probe column on the left, so the scene takes the full width. Alerts stay in the biomonitor (or the status line), its incident drawer and the Alerts tab. Configurable via the view gear (SHOW). Default: true.',
 	'layout.labels.pinned':
 		'Cards kept open on load, by key (node, storage@nas). Toggle via the ◆ icon on an open card.',
 	'layout.mobile':

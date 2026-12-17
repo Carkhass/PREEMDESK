@@ -518,7 +518,7 @@ layouts:
     # s'élargit, puis ses alertes passent sur deux colonnes. ce qui demande l'attention passe en tête, le reste
     # en socles, group : host (défaut, par machine) ou category (par rubrique) ; pinned : les cartes ouvertes au chargement (◆ sur la carte) ;
     # hide : les vues qu'on ne veut pas en onglet, les sondes qu'on ne veut au dock qu'en alerte, les cartes qu'on ne
-    # veut pas à l'accueil (roue crantée, au bout des onglets) ; bio : false retire le biomoniteur (même roue). Une carte réglée depuis la vue, et qu'aucun
+    # veut pas à l'accueil (roue crantée, au bout des onglets) ; bio : false retire le biomoniteur, dock : false le dock (même roue ; les alertes restent au biomoniteur). Une carte réglée depuis la vue, et qu'aucun
     # desk ne porte, ou cochée dans ACCUEIL, s'ajoute ici : widgets: [{ type: traffic, options: { machines: [nas] } }]. Où qu'il soit dans la liste, l'en-tête le met en tête, sous le numéro 0, et c'est lui
     # qui s'ouvre à l'arrivée (sans ?desk= dans l'adresse).
     - id: pouls

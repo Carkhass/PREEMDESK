@@ -826,6 +826,7 @@ export const UI_EN = {
 	Biomoniteur: 'Biomonitor',
 	'État du système': 'System status',
 	BIOMONITEUR: 'BIOMONITOR',
+	DOCK: 'DOCK',
 	SYSTÈME: 'SYSTEM',
 	RYTHME: 'PULSE',
 	SONDES: 'PROBES',
@@ -853,7 +854,42 @@ export const UI_EN = {
 	ÉCHAP: 'ESC',
 	'Options de la page': 'Page options',
 	AFFICHER: 'DISPLAY',
+	AFFICHAGE: 'DISPLAY',
+	SCÈNE: 'STAGE',
 	ONGLETS: 'TABS',
+	Onglets: 'Tabs',
+	Accueil: 'Home',
+	'Dock des sondes': 'Probe dock',
+	'Affiche le pouls en haut de la scène. Désactivé, il devient une ligne d’état.':
+		'Shows the pulse at the top of the stage. When off, collapses to a status line.',
+	'Colonne de gauche. Masqué, la scène prend toute la largeur.':
+		'Left column. When hidden, the stage uses the full width.',
+	'SONDES DU DOCK': 'DOCK PROBES',
+	'Alerte seule': 'Alerts only',
+	'Dock masqué — active « Dock des sondes » ci-dessus pour choisir ses capteurs.':
+		'Dock hidden — enable "Probe dock" above to choose its probes.',
+	'Enregistré immédiatement dans le YAML.': 'Saved immediately to YAML.',
+	'Filtrer…': 'Filter…',
+	'Filtrer les services': 'Filter services',
+	'Effacer le filtre': 'Clear filter',
+	'En tête de liste.': 'Shown at top of list.',
+	'Conteneurs compacts': 'Compact containers',
+	'Affiche les conteneurs sans lien en puces dans chaque socle.':
+		'Displays unlinked containers as compact chips inside each section.',
+	'Taille des tuiles': 'Tile size',
+	'Taille des tuiles : {size}. Changer de taille.': 'Tile size: {size}. Change size.',
+	'S : ligne · M : tuile fixe · L : remplit la carte.':
+		'S: single row · M: fixed tile · L: fills the card.',
+	'Grouper par gestionnaire': 'Group by manager',
+	'Sépare Proxmox, Portainer et les autres en socles.':
+		'Separates Proxmox, Portainer and others into sections.',
+	'Taille des diodes': 'Indicator dot size',
+	'Taille des pastilles d’état dans Services, le biomoniteur et les cartes.':
+		'Size of status indicator dots in Services, the biomonitor and cards.',
+	petite: 'small',
+	normale: 'normal',
+	grande: 'large',
+	'Conteneurs sans lien': 'Unlinked containers',
 
 	// Widgets : onglets, catégories et métadonnées (types.js, */meta.js)
 	RESSOURCES: 'RESOURCES',

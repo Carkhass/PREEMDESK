@@ -270,6 +270,17 @@
 					)
 				},
 				{
+					kind: 'seg',
+					key: 'dotSize',
+					label: t('Taille des diodes'),
+					hint: t('Taille des pastilles d’état dans Services, le biomoniteur et les cartes.'),
+					options: [
+						['sm', t('petite')],
+						['md', t('normale')],
+						['lg', t('grande')]
+					]
+				},
+				{
 					kind: 'switch',
 					key: 'smallCards',
 					label: t('Contenu défilant'),

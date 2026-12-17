@@ -353,7 +353,9 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   l'en-tête (`alertEcg`) s'efface sur ce desk : un seul pouls. Il se retire (`labels.bio: false`, roue crantée de la page, AFFICHER) : la ligne
   d'état d'avant (`.bio.plain`), le tiroir d'incident dessous, et le tracé de l'en-tête revient (`pulseless`). Les
   cartes de l'accueil n'ont plus leur nom au-dessus d'elles ni AGRANDIR. Le dock se choisit dans la même roue
-  (`labels.hide`, comme les onglets) : décochée, une sonde n'y revient qu'en alerte et reste comptée (`docked`). Un
+  (`labels.hide`, comme les onglets) : décochée, une sonde n'y revient qu'en alerte et reste comptée (`docked`). Le
+  dock entier se retire de même (`labels.dock: false`, AFFICHER) : la scène prend toute la largeur (`.dockless`) ; il
+  ne revient pas en alerte, le biomoniteur et son tiroir le disent déjà. Un
   réglage de carte s'écrit à sa place sur le desk qui la porte (`home`, `labelledCards` ; une carte posée l'emporte sur
   le même onglet) ; aucun ne la porte : le desk en étiquettes en reçoit une, dans ses `widgets`, par la même écriture
   (`labelCard`, `placeOf` dans la page). L'accueil se choisit aussi dans cette roue (ACCUEIL) : Services d'office (même vide, sans mock sur une instance réelle), Liens d'office s'il y a des favoris, Notes s'il n'y a pas de météo (`homeCards`, `layout.js`) ; décochée, une carte de l'accueil s'efface (`labels.hide`) ; cochée, celle que le desk n'a pas s'y pose (`labelCard`), sans passer par un autre desk. En anglais (P5) : BIOMONITOR.

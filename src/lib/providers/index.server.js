@@ -355,8 +355,15 @@ async function optional(load) {
 function sources() {
 	const { config, revision } = getConfig();
 	if (current?.revision === revision) return current;
-	// L'apparence et l'ordre des services ne changent aucune donnée : écrits, ils gardent les relevés en cache.
-	const key = JSON.stringify({ ...config, appearance: null, serviceOrder: null });
+	// L'apparence, l'ordre des services et les réglages `labels` de POULS (dock, bio, hide…)
+	// ne changent aucune donnée : écrits, ils gardent les relevés en cache.
+	const layouts = config.layouts
+		? {
+				...config.layouts,
+				desks: config.layouts.desks?.map((/** @type {any} */ desk) => ({ ...desk, labels: null }))
+			}
+		: config.layouts;
+	const key = JSON.stringify({ ...config, appearance: null, serviceOrder: null, layouts });
 	if (current?.key === key) {
 		current.revision = revision;
 		return current;

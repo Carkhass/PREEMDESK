@@ -2498,6 +2498,9 @@
 	{#if appearance.scale !== 100}
 		{@html `<style>:root{--ui-scale:${appearance.scale / 100}}</style>`}
 	{/if}
+	{#if appearance.dotSize !== 'md'}
+		{@html `<style>:root{--dot-size:${appearance.dotSize === 'sm' ? 'max(0.5rem, 8px)' : 'max(0.75rem, 12px)'}}</style>`}
+	{/if}
 </svelte:head>
 
 {#snippet frozenBadge(/** @type {string} */ type)}
@@ -2921,6 +2924,7 @@
 											pinned={view.labels.pinned}
 											hide={view.labels.hide}
 											bind:vital={() => bioOf(view), (on) => (chosenBio[view.id] = on)}
+											showDock={view.labels.dock}
 											propsOf={widgetProps}
 											card={labelCard}
 											animated={appearance.animations && !appearance.lightMode}

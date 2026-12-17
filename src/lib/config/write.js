@@ -23,7 +23,7 @@ import { keepFormat } from './keep-format.js';
  *   reports?: string[],
  *   diagnose?: boolean,
  *   locale?: string,
- *   deskLabels?: { desk: string, group?: string, pinned?: string[], hide?: string[], bio?: boolean },
+ *   deskLabels?: { desk: string, group?: string, pinned?: string[], hide?: string[], bio?: boolean, dock?: boolean },
  *   labelCard?: { desk: string, type: string, sources?: string[] },
  *   serviceOrder?: string[],
  *   unwatched?: string[],
@@ -244,9 +244,9 @@ function writeDesks(doc, desks) {
  * Les socles, les cartes gardées, les onglets retirés et le biomoniteur d'un desk en étiquettes. Seul un desk
  * déjà en étiquettes s'écrit ainsi.
  * @param {import('yaml').Document} doc
- * @param {{ desk: string, group?: string, pinned?: string[], hide?: string[], bio?: boolean }} edit
+ * @param {{ desk: string, group?: string, pinned?: string[], hide?: string[], bio?: boolean, dock?: boolean }} edit
  */
-function writeDeskLabels(doc, { desk, group, pinned, hide, bio }) {
+function writeDeskLabels(doc, { desk, group, pinned, hide, bio, dock }) {
 	const desks = doc.getIn(['layouts', 'desks'], true);
 	const node = isSeq(desks)
 		? /** @type {any} */ (desks).items.find((/** @type {any} */ item) => isMap(item) && item.get('id') === desk)
@@ -256,7 +256,8 @@ function writeDeskLabels(doc, { desk, group, pinned, hide, bio }) {
 		...(group ? { group } : {}),
 		...(pinned?.length ? { pinned } : {}),
 		...(hide?.length ? { hide } : {}),
-		...(bio === false ? { bio } : {})
+		...(bio === false ? { bio } : {}),
+		...(dock === false ? { dock } : {})
 	};
 	node.set('labels', doc.createNode(values, { flow: true }));
 }

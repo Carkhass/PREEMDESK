@@ -34,7 +34,11 @@ import { isWallpaperChoice } from './wallpaper.js';
  * @property {boolean} glitches
  * @property {boolean} glow
  * @property {boolean} servicesXl
+ * @property {'sm' | 'md' | 'lg'} serviceSize Taille des tuiles de la carte Services (petite, moyenne, grande).
+ * @property {boolean} serviceGroupBy Regroupe les services par gestionnaire (Proxmox, Portainer, autres).
+ * @property {boolean} serviceCompactPods Regroupe les conteneurs sans lien en une bande compacte sous la carte.
  * @property {boolean} serviceLogos Le logo de chaque service devant son nom.
+ * @property {'sm' | 'md' | 'lg'} dotSize Taille globale des pastilles d'état.
  * @property {boolean} frameLinks Les liens de service s'ouvrent dans la page plutôt qu'un onglet.
  * @property {boolean} nodeStacked Le CPU et la RAM des cartes Hyperviseur l'un sous l'autre.
  * @property {boolean} smallCards Une carte peut être plus petite que son contenu, qui défile alors.
@@ -91,7 +95,11 @@ export const DEFAULTS = {
 	glitches: true,
 	glow: true,
 	servicesXl: false,
+	serviceSize: 'sm',
+	serviceGroupBy: true,
+	serviceCompactPods: true,
 	serviceLogos: true,
+	dotSize: 'md',
 	frameLinks: false,
 	smallCards: false,
 	headerWeather: false,
@@ -125,11 +133,13 @@ export const CHOICES = {
 	cardEdgeColor: ['line', 'accent', 'second'],
 	trafficRange: ['1h', '12h', '24h', '1w', '1m', '1y'],
 	serviceSort: ['status', 'config', 'name', 'custom'],
+	serviceSize: ['sm', 'md', 'lg'],
 	refreshRate: ['fast', 'normal', 'eco'],
 	metricStyle: ['bars', 'chart'],
 	cpuView: ['ring', 'beat', 'scope', 'ridges'],
 	ramView: ['ring', 'level', 'matrix'],
 	gaugeStyle: ['segments', 'neon'],
+	dotSize: ['sm', 'md', 'lg'],
 	effects: ['permanent', 'state'],
 	tickerSpeed: ['slow', 'normal', 'fast'],
 	cometSpeed: ['slow', 'normal', 'fast', 'off'],

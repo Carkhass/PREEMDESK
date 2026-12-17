@@ -50,6 +50,8 @@
 		--tag-h: 1.6rem;
 		/* Taille unique des icônes dans leurs boutons. */
 		--icon: 1.4rem;
+		/* Taille globale des pastilles d'état (réglage `appearance.dotSize`). */
+		--dot-size: max(0.625rem, 10px);
 		--cut: 0.75rem;
 		background: var(--color-void);
 		scrollbar-color: var(--color-line) var(--color-void);
@@ -243,7 +245,7 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 0.4rem;
-	min-height: var(--tag-h);
+	min-height: max(var(--tag-h), 24px);
 	margin-left: -0.28rem;
 	padding: 0 1rem 0 1.05rem;
 	background: rgb(255 255 255 / 0.07);
@@ -383,6 +385,15 @@
 	}
 	&:hover:not(:disabled)::after {
 		background: color-mix(in srgb, var(--color-warn) 26%, #000);
+	}
+	@media (pointer: coarse) {
+		min-height: 44px;
+		border-block: max(0px, (44px - var(--band)) / 2) solid transparent;
+
+		&,
+		&:hover:not(:disabled) {
+			background-clip: padding-box;
+		}
 	}
 }
 
@@ -685,11 +696,12 @@
 	}
 }
 
-/* Pastille d'état. Ce qui va bien ne bouge pas : seule une anomalie bat, plus vite si c'est grave. */
+/* Pastille d'état. Taille lisible + forme par état (WCAG 1.4.1 / 1.4.11).
+   Ce qui va bien ne bouge pas : seule une anomalie bat, plus vite si c'est grave. */
 @utility cw-dot {
 	flex: none;
-	width: 0.5rem;
-	height: 0.5rem;
+	width: var(--dot-size, max(0.625rem, 10px));
+	height: var(--dot-size, max(0.625rem, 10px));
 	border-radius: 50%;
 	background: var(--dot, var(--color-green));
 	box-shadow: var(
@@ -698,10 +710,41 @@
 			color-mix(in srgb, var(--dot, var(--color-green)) min(100%, 100% * var(--glow)), transparent)
 	);
 
-	&[style*='warn'] {
+	&[data-state='warn'] {
+		border-radius: 0;
+		clip-path: polygon(50% 6%, 98% 92%, 2% 92%);
+	}
+	&[data-state='off'],
+	&[data-state='down'] {
+		border-radius: 0;
+		clip-path: polygon(
+			18% 0,
+			50% 32%,
+			82% 0,
+			100% 18%,
+			68% 50%,
+			100% 82%,
+			82% 100%,
+			50% 68%,
+			18% 100%,
+			0 82%,
+			32% 50%,
+			0 18%
+		);
+	}
+	&[data-state='stopped'],
+	&[data-state='unknown'],
+	&[data-state='quiet'] {
+		background: transparent;
+		box-shadow: inset 0 0 0 1.8px var(--color-label);
+	}
+	&[style*='warn'],
+	&[data-state='warn'] {
 		animation: cw-pulse 3.2s ease-in-out infinite;
 	}
-	&[style*='red'] {
+	&[style*='red'],
+	&[data-state='off'],
+	&[data-state='down'] {
 		animation: cw-pulse 1.6s ease-in-out infinite;
 	}
 }
@@ -829,10 +872,13 @@
  * deux images par seconde au lieu de soixante. prefers-reduced-motion garde le dernier mot.
  */
 @media (prefers-reduced-motion: no-preference) {
-	.still.light .cw-dot[style*='warn'] {
+	.still.light .cw-dot[style*='warn'],
+	.still.light .cw-dot[data-state='warn'] {
 		animation: cw-blink 2s steps(1) infinite !important;
 	}
-	.still.light .cw-dot[style*='red'] {
+	.still.light .cw-dot[style*='red'],
+	.still.light .cw-dot[data-state='off'],
+	.still.light .cw-dot[data-state='down'] {
 		animation: cw-blink 1s steps(1) infinite !important;
 	}
 }
@@ -977,6 +1023,111 @@
 	width: 1rem;
 	height: 1rem;
 	accent-color: var(--acc);
+}
+/* Lignes de réglage et interrupteur carré partagés entre AppearancePanel et les options de vue (POULS). */
+.cw-settings .setting {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.4rem 1.2rem;
+	min-height: var(--hit);
+	padding: 0.45rem 0;
+	border-bottom: 1px solid rgb(255 255 255 / 0.06);
+}
+.cw-settings label.setting {
+	cursor: pointer;
+}
+.cw-settings .setting.stack {
+	flex-direction: column;
+	align-items: stretch;
+	gap: 0.5rem;
+}
+.cw-settings .setting.last {
+	border-bottom: 0;
+	padding-bottom: 0.15rem;
+}
+.cw-settings .what {
+	flex: 1 1 12rem;
+	display: flex;
+	flex-direction: column;
+	gap: 0.1rem;
+	min-width: 0;
+}
+.cw-settings .setting.stack .what {
+	flex: none;
+}
+.cw-settings .what .name {
+	color: var(--color-bright);
+	font-size: 0.94rem;
+	font-weight: 600;
+	line-height: 1.15;
+}
+.cw-settings .what .hint,
+.cw-settings .hint {
+	color: var(--color-label);
+	font-size: 0.8rem;
+	line-height: 1.3;
+}
+.cw-settings .switch {
+	position: relative;
+	flex: none;
+	width: 2.5rem;
+	height: 1.35rem;
+	margin-left: auto;
+	border: 1px solid var(--color-line);
+	background: #000;
+	transition:
+		background-color 0.15s ease-out,
+		border-color 0.15s ease-out;
+}
+.cw-settings .switch::after {
+	content: '';
+	position: absolute;
+	top: 0.2rem;
+	left: 0.2rem;
+	width: 0.85rem;
+	height: 0.85rem;
+	background: var(--color-label);
+	transition:
+		transform 0.15s ease-out,
+		background-color 0.15s ease-out;
+}
+.cw-settings input:checked + .switch {
+	border-color: var(--acc);
+	background: color-mix(in srgb, var(--acc) 25%, #000);
+}
+.cw-settings input:checked + .switch::after {
+	background: var(--acc-fill, var(--acc));
+	transform: translateX(1.15rem);
+}
+.cw-settings input:focus-visible + .switch {
+	outline: 2px solid var(--sec);
+	outline-offset: 2px;
+}
+.cw-settings input:disabled + .switch {
+	opacity: 0.4;
+}
+.cw-settings label.setting:hover input:not(:disabled) + .switch {
+	border-color: var(--color-label);
+}
+.cw-settings .seg-grid {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 1px;
+	background: #000;
+	border: 1px solid var(--color-line);
+}
+.cw-settings .seg-grid .segment {
+	border-left: 0;
+	background: #000;
+	box-shadow: 0 0 0 1px var(--color-line);
+	min-width: 0;
+}
+.cw-settings .seg-grid .segment span {
+	padding: 0 0.4rem;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 /* Écran dédié (`?kiosk=1`) : personne n'y touche, les commandes des cartes (roue, menus ▾, ↗) se retirent. */
