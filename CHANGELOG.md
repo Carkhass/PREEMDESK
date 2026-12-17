@@ -18,6 +18,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   à la taille d'avant un redimensionnement.
 - **Une carte hors ligne garde le nom de sa source** (« DISPONIBILITÉ//GATUS »), et son menu de source reste ouvert :
   deux cartes tombées côte à côte se distinguent, et l'une peut passer à une autre source.
+- **Ressources : une machine éteinte se décoche.** Une machine cochée dont la source ne répond plus quittait la liste
+  à cocher, et restait sur la carte ; elle y reste, « hors ligne ».
 
 ## 0.10.2 — 15 décembre 2026
 

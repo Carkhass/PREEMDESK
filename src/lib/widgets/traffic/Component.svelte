@@ -61,14 +61,26 @@
 
 	/** Le choix, regroupé par source quand il y en a plusieurs. */
 	const choices = $derived.by(() => {
-		const list = /** @type {any[]} */ (data?.choices ?? []);
+		const offered = /** @type {any[]} */ (data?.choices ?? []);
+		// Une machine cochée dont la source ne répond plus quitte le choix du serveur : elle y reste, pour la décocher.
+		const gone = chosen
+			.filter((id) => !offered.some((item) => item.id === id))
+			.map((id) => ({
+				id,
+				name: shown.find((/** @type {any} */ m) => m.id === id)?.name ?? id.toUpperCase(),
+				source: id.split('/')[0],
+				gone: true
+			}));
+		const list = [...offered, ...gone];
 		const grouped = new Set(list.map((item) => item.source)).size > 1;
 		return list.map((item) => ({
 			id: item.id,
 			name: item.name,
-			note: [item.id.includes('/') ? `${item.kind} ${item.id.split('/')[1]}` : item.kind]
-				.concat(item.running ? [] : [t('arrêt')])
-				.join(' · '),
+			note: item.gone
+				? t('hors ligne')
+				: [item.id.includes('/') ? `${item.kind} ${item.id.split('/')[1]}` : item.kind]
+						.concat(item.running ? [] : [t('arrêt')])
+						.join(' · '),
 			group: grouped ? item.source : undefined
 		}));
 	});
