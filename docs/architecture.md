@@ -239,6 +239,15 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   compteurs entre deux relevés, ou Unraid ; l'API de Proxmox n'a que le total, la vue n'a alors qu'une onde ou une
   ligne). Lot 3 fait : matrice mémoire (`ramParts` : RAM des invités Proxmox, l'hôte pour le reste, cache du noyau par
   Node Exporter ; Unraid : système, cache, libre).
+- **Disques de l'hyperviseur** — Fait : la case « disques » donne le remplissage de chaque disque entier, pas de ses
+  partitions (`drives`, `proxmoxDiskFill` dans `disks.js`). L'API de Proxmox ne le dit pas : il se déduit de ce que
+  porte chaque partition (`disks/list?include-partitions=1&skipsmart=1`). Un groupe LVM (`disks/lvm`) compte ce qu'il a
+  alloué, moins le vide de ses pools fins (`disks/lvmthin`) et de la racine, supposée dans le groupe `pve` de
+  l'installeur ; un pool ZFS (`disks/zfs` et son arbre), sa part occupée, au nom de ses disques (`sda3`, lien by-id,
+  disque entier) ; une partition montée, le stockage dossier de la taille la plus proche (90 à 100 % de la sienne) ;
+  amorçage, EFI et swap, pleins. Une partition qui ne se relie à rien (OSD Ceph, montage hors stockage) laisse le
+  disque sans chiffre (« — ») plutôt qu'avec un faux. Un jeton sans Sys.Audit n'a pas la case ; la roue crantée la masque
+  (`hide: [drives]`).
 - **Carte générée** — Faite (carte `api`) : une source `kind: api`, une carte en chiffres ou en liste, les champs cochés
   dans l'arbre de la réponse (roue crantée › CHAMPS, mot de passe admin). Faits aussi : une condition qui la met en
   défaut et lève une alerte (CHAMPS › ALERTE), des modèles par service (Gitea ou Forgejo, Bazarr, Healthchecks,

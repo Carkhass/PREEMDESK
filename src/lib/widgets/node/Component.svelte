@@ -25,6 +25,8 @@
 	 */
 	let { data, status, options = {}, source, onviews, onhide } = $props();
 	const hidden = $derived(hiddenOf('node', options.hide));
+	/** Le remplissage de chaque disque entier (Proxmox), sauf si la carte le masque. */
+	const drives = $derived(hidden.has('drives') ? [] : /** @type {any[]} */ (data?.drives ?? []));
 
 	const views = $derived(viewsOf(options));
 
@@ -287,9 +289,9 @@
 		{/each}
 	</div>
 
-	{#if !hidden.has('metrics')}
+	{#if !hidden.has('metrics') || drives.length}
 		<div class="grid grid-cols-2 gap-x-4 gap-y-2.5">
-			{#each metrics as metric (metric.label)}
+			{#each hidden.has('metrics') ? [] : metrics as metric (metric.label)}
 				<!-- Une température dit aussi sa moyenne sur 5 min : une pointe d'un instant se lit pour ce qu'elle est. -->
 				{@const mean = String(metric.value).endsWith('°C') ? recentMean(metric.history) : null}
 				<!-- La courbe ou la barre tombe en bas de sa case : un libellé sur deux lignes ne décale rien. -->
@@ -327,6 +329,26 @@
 					{/if}
 				</div>
 			{/each}
+			{#if drives.length}
+				<!-- Les disques entiers, pas leurs partitions : un nom, une barre fine, un pourcentage par ligne. -->
+				<div class="flex flex-col gap-1" data-search>
+					<span class="cw-label">{t('disques')}</span>
+					{#each drives as drive (drive.name)}
+						{@const color = drive.warn ? 'var(--color-warn)' : 'var(--color-violet)'}
+						<div class="drive font-mono">
+							<span class="drive-name">{drive.name}</span>
+							<div class="node-metric-bar">
+								<div class="cw-seg" class:cw-seg-alert={drive.warn} style="--c:{color}">
+									<div style="width:{barWidth(drive.pct)}"></div>
+								</div>
+							</div>
+							<span class="drive-pct {drive.warn ? 'cw-warn-text' : 'text-bright'}"
+								>{percent(drive.pct)}</span
+							>
+						</div>
+					{/each}
+				</div>
+			{/if}
 		</div>
 	{/if}
 
@@ -632,6 +654,21 @@
 		.meters.stacked .trace-plot.matrix-plot {
 			display: none;
 		}
+	}
+	.drive {
+		display: grid;
+		grid-template-columns: auto 1fr auto;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	.drive-name {
+		color: var(--color-label);
+		font-size: 0.75rem;
+	}
+	/* Carte basse, la barre disparaît : le pourcentage reste au bout de la ligne. */
+	.drive-pct {
+		justify-self: end;
+		font-size: 0.8rem;
 	}
 	.node-mean {
 		color: var(--color-label);

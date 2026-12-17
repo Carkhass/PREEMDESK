@@ -20,6 +20,9 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   deux cartes tombées côte à côte se distinguent, et l'une peut passer à une autre source.
 - **Ressources : une machine éteinte se décoche.** Une machine cochée dont la source ne répond plus quittait la liste
   à cocher, et restait sur la carte ; elle y reste, « hors ligne ».
+- **Hyperviseur : le remplissage de chaque disque.** Une case « disques » donne, pour chaque disque entier de l'hôte
+  Proxmox, la part occupée (« nvme0n1 69 % ») : ce que portent ses partitions, LVM, ZFS ou stockage dossier. Un disque
+  qu'on ne sait pas relier reste sans chiffre. La roue crantée la masque (remplissage des disques).
 
 ## 0.10.2 — 15 décembre 2026
 

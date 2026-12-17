@@ -1300,6 +1300,7 @@ export const UI_EN = {
 	// Champs affichables des cartes (widgets/fields.js)
 	'caractéristiques de la machine': 'host specs',
 	'températures, swap, disques': 'temperatures, swap, disks',
+	'remplissage des disques': 'disk fill',
 	'réseau et charge': 'network and load',
 	modèle: 'model',
 	'batterie dessinée': 'battery illustration',

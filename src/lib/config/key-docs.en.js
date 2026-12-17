@@ -355,7 +355,7 @@ export const DOCS_EN = {
 	'layout.widgets.*.options.alert':
 		'API card: alert condition, { path, op, value, message }; path from response root; op: >, >=, <, <= (numbers), = or != (text: ok, true, 3); message: custom alert title. Severity comes from the source. Missing field does not alert. Editable via card gear › FIELDS › ALERT.',
 	'layout.widgets.*.options.hide':
-		'Blocks hidden on the card. Hypervisor: spec, metrics, foot; UPS: model, battery, readout, trend; Router: rates, devices, wifi, box; Weather: details, hours, days; Speed: test, meta, curves; Now Playing: recent, upcoming; Downloads: active, stalled, done; Network: checks, stats; Guests: gauges; Home: summary, curves; Storage: volumes, disks, model, temp, wear; Counters: movies, series, albums, books, photos, files, documents, requests (one tile each), details (the lines under the numbers). Configurable via card gear (SHOW). Alerts always stay visible.',
+		'Blocks hidden on the card. Hypervisor: spec, metrics, drives (fill of each whole disk, Proxmox), foot; UPS: model, battery, readout, trend; Router: rates, devices, wifi, box; Weather: details, hours, days; Speed: test, meta, curves; Now Playing: recent, upcoming; Downloads: active, stalled, done; Network: checks, stats; Guests: gauges; Home: summary, curves; Storage: volumes, disks, model, temp, wear; Counters: movies, series, albums, books, photos, files, documents, requests (one tile each), details (the lines under the numbers). Configurable via card gear (SHOW). Alerts always stay visible.',
 	'layout.widgets.*.options.range':
 		'UPS: power draw graph range in hours: 1, 6, 24, 168 (7d), 720 (30d) or 8760 (1y). Default: 1h. Selectable on the card (1H ▾).',
 	'layout.widgets.*.sources':

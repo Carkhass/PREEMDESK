@@ -2,7 +2,7 @@ import { formatBytes, formatRate, formatShare, formatUptime, ratio } from '#lib/
 import { t } from '#lib/i18n/t.js';
 import { ipOfUrl, pickAddress } from './graph.js';
 import { lastTask, mapBackups, vzdumpLog } from './backups.js';
-import { mapProxmoxDisks } from './disks.js';
+import { mapProxmoxDisks, proxmoxDiskFill } from './disks.js';
 
 const STATUS_TTL_MS = 3000;
 const RRD_TTL_MS = 60000;
@@ -393,6 +393,33 @@ export function createProxmox(options, request, readSensors) {
 
 	const hostIp = ipOfUrl(url);
 
+	/** Le remplissage de chaque disque physique, déduit de ce que portent ses partitions (`proxmoxDiskFill`). */
+	async function drives() {
+		const [disks, lvm, thin, pools, storages, info] = await Promise.all([
+			get(`${nodePath}/disks/list?include-partitions=1&skipsmart=1`, DISCOVERY_TTL_MS),
+			get(`${nodePath}/disks/lvm`, DISCOVERY_TTL_MS).catch(() => null),
+			get(`${nodePath}/disks/lvmthin`, RRD_TTL_MS).catch(() => []),
+			get(`${nodePath}/disks/zfs`, RRD_TTL_MS).catch(() => []),
+			get(`${nodePath}/storage`, RRD_TTL_MS).catch(() => []),
+			status()
+		]);
+		const zfs = await Promise.all(
+			(pools ?? []).map(async (/** @type {any} */ pool) => ({
+				pool,
+				tree: await get(
+					`${nodePath}/disks/zfs/${encodeURIComponent(pool.name)}`,
+					DISCOVERY_TTL_MS
+				).catch(() => null)
+			}))
+		);
+		return proxmoxDiskFill({ disks, lvm, thin, zfs, storages, rootfs: info.rootfs }).map(
+			(disk) => ({
+				...disk,
+				warn: disk.pct !== null && disk.pct >= WARN_PERCENT
+			})
+		);
+	}
+
 	/**
 	 * Adresses des invités. Une VM sans agent invité n'en donne simplement pas.
 	 * @returns {Promise<Record<string, string>>}
@@ -452,14 +479,17 @@ export function createProxmox(options, request, readSensors) {
 					server: item.server
 				}));
 		},
-		node: async () =>
-			mapNode(
+		node: async () => ({
+			...mapNode(
 				await status(),
 				await rrd('hour'),
 				node,
 				(await readSensors?.()) ?? null,
 				await get('/cluster/resources?type=vm', STATUS_TTL_MS).catch(() => [])
 			),
+			// Un jeton sans Sys.Audit ne lit pas les disques : la carte garde le reste.
+			drives: await drives().catch(() => null)
+		}),
 		/** La sortie du nœud, la dernière minute de son rrd : octets par seconde reçus et envoyés. */
 		link: async () => {
 			const last = (await rrd('hour')).findLast(

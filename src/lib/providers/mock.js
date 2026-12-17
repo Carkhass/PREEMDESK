@@ -292,6 +292,10 @@ function buildDemo(lang) {
 					history: series(32, () => 1)
 				}
 			],
+			drives: [
+				{ name: 'nvme0n1', pct: 64, warn: false },
+				{ name: 'sda', pct: 41, warn: false }
+			],
 			net: '↓ 3 MB/s · ↑ 143 kB/s',
 			pressure: 'load 0.07 · io 3.3%'
 		},

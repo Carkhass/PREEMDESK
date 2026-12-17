@@ -11,6 +11,7 @@ export const CARD_FIELDS = {
 		return /** @type {[string, string][]} */ ([
 			['spec', t('caractéristiques de la machine')],
 			['metrics', t('températures, swap, disques')],
+			['drives', t('remplissage des disques')],
 			['foot', t('réseau et charge')]
 		]);
 	},
