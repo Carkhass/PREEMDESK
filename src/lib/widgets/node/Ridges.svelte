@@ -27,7 +27,11 @@
 		const size = Math.ceil(all.length / MAX_LINES);
 		return Array.from({ length: Math.ceil(all.length / size) }, (_, k) => {
 			const group = all.slice(k * size, (k + 1) * size);
-			return { label: `c${k * size}`, load: group.reduce((a, b) => a + b, 0) / group.length };
+			return {
+				// Sans charge par cœur, la seule ligne est le total : « c0 » ferait croire à un seul cœur.
+				label: cores?.length ? `c${k * size}` : 'cpu',
+				load: group.reduce((a, b) => a + b, 0) / group.length
+			};
 		});
 	});
 

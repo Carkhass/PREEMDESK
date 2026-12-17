@@ -23,6 +23,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 - **Hyperviseur : le remplissage de chaque disque.** Une case « disques » donne, pour chaque disque entier de l'hôte
   Proxmox, la part occupée (« nvme0n1 69 % ») : ce que portent ses partitions, LVM, ZFS ou stockage dossier. Un disque
   qu'on ne sait pas relier reste sans chiffre. La roue crantée la masque (remplissage des disques).
+- **Crêtes : sans détail par cœur, la ligne du total s'appelle « cpu »**, plus « c0 », qui faisait croire à un seul
+  cœur. Le détail par cœur vient de Node Exporter (`sensors`) ; l'API de Proxmox n'a que le total.
 
 ## 0.10.2 — 15 décembre 2026
 

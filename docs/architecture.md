@@ -238,7 +238,7 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   fait : oscilloscope à rémanence et lignes de crête, sur la charge de chaque cœur (`cores` : Node Exporter, par ses
   compteurs entre deux relevés, ou Unraid ; l'API de Proxmox n'a que le total, la vue n'a alors qu'une onde ou une
   ligne). Lot 3 fait : matrice mémoire (`ramParts` : RAM des invités Proxmox, l'hôte pour le reste, cache du noyau par
-  Node Exporter ; Unraid : système, cache, libre).
+  Node Exporter ; Unraid : système, cache, libre). Sans charge par cœur, la ligne unique des crêtes s'appelle « cpu ».
 - **Disques de l'hyperviseur** — Fait : la case « disques » donne le remplissage de chaque disque entier, pas de ses
   partitions (`drives`, `proxmoxDiskFill` dans `disks.js`). L'API de Proxmox ne le dit pas : il se déduit de ce que
   porte chaque partition (`disks/list?include-partitions=1&skipsmart=1`). Un groupe LVM (`disks/lvm`) compte ce qu'il a
