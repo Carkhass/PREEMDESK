@@ -3,7 +3,7 @@
 Les versions suivent [SemVer](https://semver.org/lang/fr/) : avant 1.0, une version mineure peut changer le YAML,
 toujours relu sans perte (l'ancien format se convertit au premier enregistrement).
 
-## Non publié
+## 0.10.2 — 17 décembre 2026
 
 - **86 logos de services refondus en style Cyber Sharp** : tracés redessinés en deux tons d'après `dashboard-icons` (courbes lissées, aplats francs, contreformes évidées lisibles même en monochrome `--logo`) et joints arrondis dans `.cw-logo`.
 - **La bibliothèque dit quelles API alimentent chaque carte** (« alimentée par Proxmox · pve-garage »), et sa recherche
@@ -25,9 +25,6 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   qu'on ne sait pas relier reste sans chiffre. La roue crantée la masque (remplissage des disques).
 - **Crêtes : sans détail par cœur, la ligne du total s'appelle « cpu »**, plus « c0 », qui faisait croire à un seul
   cœur. Le détail par cœur vient de Node Exporter (`sensors`) ; l'API de Proxmox n'a que le total.
-
-## 0.10.2 — 15 décembre 2026
-
 - **Éteint exprès, partout.** Une tuile déclarée éteinte passe en gris dans la carte Services, au lieu de rester rouge ;
   elle quitte À VOIR, le décompte des pannes et le biomoniteur. Elle se déclare éteinte (et se rallume) au survol, dans la
   grille comme dans À VOIR. Une tuile et une source à la même adresse s'éteignent ensemble, et un hôte Proxmox éteint
