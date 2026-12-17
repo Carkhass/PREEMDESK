@@ -297,6 +297,44 @@ test('visiteur : un proxy connu donne l’adresse, un /64 compte pour un en IPv6
 		addressKey(parseAddress('2001:db8:1:3::5'))
 	);
 	assert.equal(addressKey(null), 'inconnue');
+	// Sans proxies déclarés (`externalOnly`), une adresse privée ou illisible forgée retombe sur le pair.
+	const priv = (/** @type {string} */ name) => (name === 'x-forwarded-for' ? '10.0.0.99' : null);
+	const junk = (/** @type {string} */ name) =>
+		name === 'x-forwarded-for' ? 'n/importe quoi' : null;
+	assert.deepEqual(
+		visitorOf({ peer: '192.168.1.50', header: priv, externalOnly: true }),
+		parseAddress('192.168.1.50')
+	);
+	assert.deepEqual(
+		visitorOf({ peer: '192.168.1.50', header: junk, externalOnly: true }),
+		parseAddress('192.168.1.50')
+	);
+	// Un visiteur externe derrière un proxy non déclaré reste compté à sa propre adresse publique.
+	assert.deepEqual(
+		visitorOf({ peer: '10.0.0.30', header, externalOnly: true }),
+		parseAddress('198.51.100.4')
+	);
+	// Avec proxies déclarés, seul le proxy déclaré est cru (y compris pour une adresse privée).
+	assert.deepEqual(
+		visitorOf({ peer: '10.0.0.30', header: priv, proxies: ['10.0.0.30'], externalOnly: false }),
+		parseAddress('10.0.0.99')
+	);
+	assert.deepEqual(
+		visitorOf({ peer: '192.168.1.50', header: priv, proxies: ['10.0.0.30'], externalOnly: false }),
+		parseAddress('192.168.1.50')
+	);
+});
+
+test('frein : le plafond global sur fenêtre glissante borne la rotation d’adresses sans blocage durable', () => {
+	const throttle = createThrottle({ max: 5, globalMax: 3, globalWindowMs: 10_000 });
+	throttle.fail('a', 0);
+	throttle.fail('b', 1000);
+	assert.equal(throttle.wait('c', 1000), 0);
+	throttle.fail('c', 2000);
+	// Une 4e adresse est freinée jusqu'à l'expiration du plus vieil échec (10 s - 2 s = 8 s).
+	assert.equal(throttle.wait('d', 2000), 8);
+	// À t = 10 s, l'échec de `a` sort de la fenêtre : le passage rouvre.
+	assert.equal(throttle.wait('d', 10_000), 0);
 });
 
 test('la petite courbe saute les valeurs manquantes au lieu de tomber à zéro', () => {

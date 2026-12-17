@@ -5,6 +5,12 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Sécurité — frein de connexion et cookie terminal** (merci à `angusmaul`, GHSA-6rv8-9h68-xfxc) : sans
+  `zones.proxies` déclaré, `X-Forwarded-For` n'est plus cru pour les adresses privées lors du comptage des
+  essais de mot de passe (empêche le contournement depuis le LAN tout en gardant un compteur par visiteur
+  externe derrière un proxy non déclaré) ; ajout d'un plafond global par point d'entrée sur fenêtre glissante
+  (20 échecs / min) ; `POST /api/terminal` réutilise désormais `isHttpsRequest()` pour le drapeau `Secure` du
+  cookie.
 - **POULS : le dock se retire.** Dans la roue crantée de la vue, AFFICHER › DOCK retire la colonne des sondes ; la
   scène prend toute la largeur. Les alertes restent dans le biomoniteur, son tiroir d'incident et l'onglet ALERTES
   (`labels.dock: false`).

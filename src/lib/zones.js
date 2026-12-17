@@ -189,15 +189,34 @@ export const addressKey = (address) =>
  * L'adresse du visiteur : celle que transmet un proxy connu, sinon celle de la connexion, ou `null`.
  * Seul un proxy est cru sur parole (Caddy, dans son réseau Docker) ; un visiteur qui se connecte
  * directement ne choisit pas son adresse.
- * @param {{ peer: string | null | undefined, header: (name: string) => string | null | undefined, proxies?: string[] }} visit
+ * Quand `externalOnly` est vrai (aucun `zones.proxies` déclaré), une adresse transmise n'est retenue
+ * que si elle est hors de `lan` : une machine du réseau local ne peut pas contourner le frein des mots
+ * de passe en faisant tourner des adresses privées dans `X-Forwarded-For`, tandis que les vrais visiteurs
+ * extérieurs passant par un proxy non déclaré restent comptés séparément.
+ * @param {{
+ *   peer: string | null | undefined,
+ *   header: (name: string) => string | null | undefined,
+ *   proxies?: string[],
+ *   lan?: string[],
+ *   externalOnly?: boolean
+ * }} visit
  */
-export function visitorOf({ peer, header, proxies = DEFAULT_LAN }) {
+export function visitorOf({
+	peer,
+	header,
+	proxies = DEFAULT_LAN,
+	lan = DEFAULT_LAN,
+	externalOnly = false
+}) {
 	const direct = parseAddress(peer);
 	if (!direct) return null;
 	const forwarded = inRanges(direct, proxies)
 		? lastForwarded(header('x-forwarded-for'))
 		: undefined;
-	return forwarded ? parseAddress(forwarded) : direct;
+	if (!forwarded) return direct;
+	const parsed = parseAddress(forwarded);
+	if (externalOnly) return parsed && !inRanges(parsed, lan) ? parsed : direct;
+	return parsed;
 }
 
 /**

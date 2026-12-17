@@ -105,7 +105,7 @@ export function pageSessionAging(cookie, now = Date.now()) {
  * @param {URL} url
  * @param {Request} request
  */
-function isHttpsRequest(url, request) {
+export function isHttpsRequest(url, request) {
 	const forwarded = isTrustedRequest(request) ? request.headers.get('x-forwarded-proto') : null;
 	if (forwarded) return forwarded.split(',')[0].trim().toLowerCase() === 'https';
 	const clientUrl = request.headers.get('origin') ?? request.headers.get('referer');
@@ -155,19 +155,29 @@ export function pageCookieOptions(url, request) {
 /**
  * Freine les essais de mot de passe, adresse par adresse : un voisin qui se trompe en boucle ne bloque
  * pas les autres. Après `max` échecs, une attente de `blockMs`, doublée à chaque nouvel échec jusqu'à
- * `maxBlockMs`. Une adresse sans échec depuis `forgetMs` repart de zéro. L'adresse est celle du
- * visiteur que retient la zone (`visitorOf`) : un `X-Forwarded-For` n'est cru que d'un proxy connu.
- * @param {{ max?: number, blockMs?: number, maxBlockMs?: number, forgetMs?: number, maxEntries?: number }} [options]
+ * `maxBlockMs`. Une adresse sans échec depuis `forgetMs` repart de zéro. En défense en profondeur contre
+ * la rotation d'adresses, une fenêtre glissante globale (`globalMax` échecs sur `globalWindowMs`) borne
+ * le débit total du point d'entrée sans créer de verrouillage durable.
+ * @param {{ max?: number, blockMs?: number, maxBlockMs?: number, forgetMs?: number, maxEntries?: number, globalMax?: number, globalWindowMs?: number }} [options]
  */
 export function createThrottle({
 	max = 5,
 	blockMs = 60_000,
 	maxBlockMs = 3_600_000,
 	forgetMs = 86_400_000,
-	maxEntries = 1000
+	maxEntries = 1000,
+	globalMax = 20,
+	globalWindowMs = 60_000
 } = {}) {
 	/** @type {Map<string, { failures: number, until: number, at: number }>} */
 	const entries = new Map();
+	/** Horodatages des derniers échecs tous visiteurs confondus, pour le plafond sur fenêtre glissante. @type {number[]} */
+	const recent = [];
+	/** @param {number} now */
+	const pruneGlobal = (now) => {
+		const cutoff = now - globalWindowMs;
+		while (recent.length && recent[0] <= cutoff) recent.shift();
+	};
 	/** @param {string} key @param {number} now */
 	const entryOf = (key, now) => {
 		const entry = entries.get(key);
@@ -180,7 +190,14 @@ export function createThrottle({
 		 * @param {string} key @param {number} [now]
 		 */
 		wait(key, now = Date.now()) {
-			return Math.max(0, Math.ceil(((entryOf(key, now)?.until ?? 0) - now) / 1000));
+			const ownWait = Math.max(0, Math.ceil(((entryOf(key, now)?.until ?? 0) - now) / 1000));
+			if (!globalMax || !globalWindowMs) return ownWait;
+			pruneGlobal(now);
+			const globalWait =
+				recent.length >= globalMax
+					? Math.max(0, Math.ceil((recent[0] + globalWindowMs - now) / 1000))
+					: 0;
+			return Math.max(ownWait, globalWait);
 		},
 		/** @param {string} key @param {number} [now] */
 		fail(key, now = Date.now()) {
@@ -194,6 +211,11 @@ export function createThrottle({
 			entries.set(key, entry);
 			// La plus ancienne s'oublie d'abord : la mémoire ne grandit pas avec les adresses.
 			if (entries.size > maxEntries) entries.delete(entries.keys().next().value ?? '');
+			if (globalMax && globalWindowMs) {
+				pruneGlobal(now);
+				recent.push(now);
+				if (recent.length > globalMax) recent.splice(0, recent.length - globalMax);
+			}
 		},
 		/** @param {string} key */
 		succeed(key) {

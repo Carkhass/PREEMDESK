@@ -65,10 +65,21 @@ export function visitZone({ preview, ...visit }) {
 
 /**
  * Qui frappe : la clé de l'adresse du visiteur, pour le frein des mots de passe.
+ * Sans `zones.proxies` déclaré, `externalOnly` empêche une machine du LAN de forger des adresses
+ * privées dans `X-Forwarded-For` tout en gardant un compteur par visiteur externe derrière un proxy.
  * @param {{ peer: string | null | undefined, header: (name: string) => string | null | undefined }} visit
  */
-export const visitorKey = (visit) =>
-	addressKey(visitorOf({ ...visit, proxies: getConfig().config.zones?.proxies ?? DEFAULT_LAN }));
+export function visitorKey(visit) {
+	const zones = getConfig().config.zones;
+	return addressKey(
+		visitorOf({
+			...visit,
+			lan: zones?.lan ?? DEFAULT_LAN,
+			proxies: zones?.proxies ?? DEFAULT_LAN,
+			externalOnly: !zones?.proxies
+		})
+	);
+}
 
 /**
  * Ce que l'extérieur garde en plus de l'affichage (`zones.outside`).

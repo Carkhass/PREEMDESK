@@ -1,5 +1,6 @@
 import { error, json } from '@sveltejs/kit';
 import { checkOrigin } from '#lib/auth/guard.server.js';
+import { isHttpsRequest } from '#lib/auth/session.server.js';
 import { getConfig } from '#lib/config/load.server.js';
 import { announce } from '#lib/providers/events.server.js';
 import { closeShells } from '#lib/terminal/socket.server.js';
@@ -30,13 +31,12 @@ import {
  * @param {Request} request
  */
 function cookieOptions(url, request) {
-	const forwarded = request.headers.get('x-forwarded-proto');
 	return {
 		path: '/api/terminal',
 		httpOnly: true,
 		sameSite: /** @type {const} */ ('strict'),
 		// Sur le LAN en http, un cookie `secure` ne reviendrait jamais.
-		secure: (forwarded ?? url.protocol.replace(':', '')) === 'https',
+		secure: isHttpsRequest(url, request),
 		maxAge: MAX_MS / 1000
 	};
 }
