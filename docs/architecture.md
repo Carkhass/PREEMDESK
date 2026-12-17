@@ -557,7 +557,9 @@ format Anthropic en second adaptateur, fait), clé dans `.env`, mêmes gardes qu
     tiroir d'incident. Fenêtre : chaîne, courbes avant la chute, journaux, changements, signature reconnue, retours de la
     même panne, COPIER LE DIAGNOSTIC. Faits visibles du réseau local, journaux derrière le mot de passe admin ;
     tout fermé de l'extérieur.
-  - Fait aussi : 23 signatures (état du conteneur ou ligne du journal, la racine d'abord), conseil d'habitude (5 retours
+  - Fait aussi : 26 signatures (état du conteneur ou ligne du journal, la racine d'abord ; codes d'erreur
+    bornés, « FileNotFoundError » n'est pas `ENOTFOUND`), « figé » pour un conteneur en marche juste derrière une
+    tuile qui ne répond plus (la capture lui pose `answers: false`, en dernier recours), conseil d'habitude (5 retours
     dans la même demi-heure, 70 %) et d'image (3 captures à moins d'un jour d'un changement), seconde passe 2 min après le
     rétablissement, reprise des captures ouvertes au redémarrage. Limites : CHUTE est la naissance de l'alerte, après le
     filtre anti-clignotement (« Arrêté à » donne l'heure de Docker) ; une panne peut donner deux captures (la racine et la

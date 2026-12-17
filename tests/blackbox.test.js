@@ -164,10 +164,34 @@ test('signatures : la racine d’abord, les plus précises d’abord, près de l
 		['OSError: writing /data/heartbeat: [Errno 5] I/O error', 'io-error'],
 		["cp: error writing '/mnt/nas/a': Input/output error", 'io-error'],
 		['Error: EIO: i/o error, write', 'io-error'],
-		['dial tcp: lookup db on 127.0.0.11:53: i/o timeout', 'dns']
+		['dial tcp: lookup db on 127.0.0.11:53: i/o timeout', 'dns'],
+		// Un dataset pas monté : le dossier est vide. « FileNotFoundError » n'est pas « ENOTFOUND ».
+		["FileNotFoundError: [Errno 2] No such file or directory: '/data/state'", 'missing-file'],
+		["Error: ENOENT: no such file or directory, open '/photos/.immich'", 'missing-file']
 	])
 		assert.equal(signatureOf([{ name: 'a', rows: [row(text)] }], FALL)?.id, id, text);
+	// Un point d'entrée absent le dit aussi : l'état (code 127) passe avant la ligne.
+	assert.equal(
+		signatureOf(
+			[
+				{
+					name: 'a',
+					facts: { running: false, exit: 127 },
+					rows: [row('exec /entrypoint.sh: no such file or directory')]
+				}
+			],
+			FALL
+		)?.id,
+		'not-found'
+	);
 	assert.equal(signatureOf([{ name: 'a', facts: { running: true, exit: 0 } }], FALL), null);
+	// En marche derrière une tuile muette : figé, sauf si son journal dit autre chose.
+	const frozen = { running: true, exit: 0, answers: false };
+	assert.equal(signatureOf([{ name: 'a', facts: frozen }], FALL)?.id, 'frozen');
+	assert.equal(
+		signatureOf([{ name: 'a', facts: frozen, rows: [row('database is locked')] }], FALL)?.id,
+		'db-locked'
+	);
 	assert.equal(new Set(SIGNATURES.map(({ id }) => id)).size, SIGNATURES.length);
 	assert.equal(
 		describeSignature({ id: 'oom', container: 'vpn' })?.cmd,

@@ -5,7 +5,8 @@ import { t } from '#lib/i18n/t.js';
  * la liste qui convient l'emporte : les plus précises d'abord. Une capture ne garde que l'identifiant et la
  * ligne citée ; les mots restent ici.
  *
- * @typedef {{ exit?: number | null, oom?: boolean, restarts?: number, running?: boolean }} Facts
+ * @typedef {{ exit?: number | null, oom?: boolean, restarts?: number, running?: boolean, answers?: boolean }} Facts
+ *   `answers` : faux pour le conteneur juste derrière une tuile qui ne répond plus ; la capture le pose.
  * @typedef {{ id: string, name: string, check: string[], cmd: string, state?: (facts: Facts) => boolean, line?: RegExp }} Signature
  *   `cmd` : une commande de lecture, `{name}` remplacé par le conteneur.
  */
@@ -35,7 +36,7 @@ export const SIGNATURES = [
 	{
 		id: 'disk-full',
 		name: 'Disque plein',
-		line: /no space left on device|ENOSPC|disk quota exceeded|database or disk is full/i,
+		line: /no space left on device|\bENOSPC\b|disk quota exceeded|database or disk is full/i,
 		check: [
 			'Un volume ou le disque de Docker est plein.',
 			'Les images et journaux inutilisés pèsent vite.'
@@ -45,7 +46,7 @@ export const SIGNATURES = [
 	{
 		id: 'read-only',
 		name: 'Disque passé en lecture seule',
-		line: /read-only file system|EROFS/i,
+		line: /read-only file system|\bEROFS\b/i,
 		check: [
 			'Le système de fichiers s’est protégé d’une erreur : vérifier le disque et le journal du noyau.'
 		],
@@ -54,7 +55,7 @@ export const SIGNATURES = [
 	{
 		id: 'stale-mount',
 		name: 'Partage réseau perdu',
-		line: /stale (?:nfs )?file handle|ESTALE|transport endpoint is not connected|host is down/i,
+		line: /stale (?:nfs )?file handle|\bESTALE\b|transport endpoint is not connected|host is down/i,
 		check: ['Le montage NFS ou SMB ne répond plus : le serveur a redémarré, ou l’export a changé.'],
 		cmd: 'mount -t nfs,nfs4,cifs'
 	},
@@ -71,7 +72,7 @@ export const SIGNATURES = [
 	{
 		id: 'port-taken',
 		name: 'Port déjà pris',
-		line: /address already in use|EADDRINUSE|port is already allocated/i,
+		line: /address already in use|\bEADDRINUSE\b|port is already allocated/i,
 		check: ['Un autre programme écoute sur ce port.'],
 		cmd: 'ss -ltnp'
 	},
@@ -85,7 +86,7 @@ export const SIGNATURES = [
 	{
 		id: 'db-locked',
 		name: 'Base de données verrouillée',
-		line: /database is locked|SQLITE_BUSY|could not obtain lock/i,
+		line: /database is locked|\bSQLITE_BUSY\b|could not obtain lock/i,
 		check: ['Deux programmes ouvrent la même base, ou elle est sur un partage réseau.'],
 		cmd: 'docker logs --tail 80 {name}'
 	},
@@ -101,14 +102,14 @@ export const SIGNATURES = [
 	{
 		id: 'cert-expired',
 		name: 'Certificat expiré ou refusé',
-		line: /certificate (?:has )?expired|x509: certificate|CERT_HAS_EXPIRED|certificate verify failed|self[- ]signed certificate/i,
+		line: /certificate (?:has )?expired|x509: certificate|\bCERT_HAS_EXPIRED\b|certificate verify failed|self[- ]signed certificate/i,
 		check: ['Vérifier la date et l’autorité du certificat, et l’heure du système.'],
 		cmd: 'date'
 	},
 	{
 		id: 'dns',
 		name: 'Nom introuvable (DNS)',
-		line: /no such host|ENOTFOUND|EAI_AGAIN|name or service not known|temporary failure in name resolution|could not resolve|lookup .+ i\/o timeout|name does not resolve|server misbehaving|getaddrinfo.*(?:try again|\[Errno -[23]\])/i,
+		line: /no such host|\bENOTFOUND\b|\bEAI_AGAIN\b|name or service not known|temporary failure in name resolution|could not resolve|lookup .+ i\/o timeout|name does not resolve|server misbehaving|getaddrinfo.*(?:try again|\[Errno -[23]\])/i,
 		check: ['Le serveur DNS ne répond pas, ou le conteneur n’est pas sur le bon réseau.'],
 		cmd: 'docker inspect --format "{{json .NetworkSettings.Networks}}" {name}'
 	},
@@ -122,7 +123,7 @@ export const SIGNATURES = [
 	{
 		id: 'permission',
 		name: 'Droits refusés',
-		line: /permission denied|EACCES|operation not permitted|EPERM/i,
+		line: /permission denied|\bEACCES\b|operation not permitted|\bEPERM\b/i,
 		check: [
 			'Le propriétaire d’un dossier monté ne correspond pas à l’utilisateur du conteneur (PUID, PGID).'
 		],
@@ -131,7 +132,7 @@ export const SIGNATURES = [
 	{
 		id: 'files',
 		name: 'Trop de fichiers ouverts',
-		line: /too many open files|EMFILE|ENFILE/i,
+		line: /too many open files|\bEMFILE\b|\bENFILE\b/i,
 		check: ['Relever la limite du conteneur ou celle de l’hôte (inotify).'],
 		cmd: 'sysctl fs.inotify fs.file-nr'
 	},
@@ -152,7 +153,7 @@ export const SIGNATURES = [
 	{
 		id: 'refused',
 		name: 'Connexion refusée',
-		line: /connection refused|ECONNREFUSED/i,
+		line: /connection refused|\bECONNREFUSED\b/i,
 		check: ['Le service appelé n’écoute pas : il est arrêté, ou sur un autre port.'],
 		cmd: 'docker ps --format "table {{.Names}}\\t{{.Status}}\\t{{.Ports}}"'
 	},
@@ -169,6 +170,16 @@ export const SIGNATURES = [
 		state: ({ exit, running }) => running === false && (exit === 127 || exit === 126),
 		check: ['Le point d’entrée n’existe pas ou n’est pas exécutable dans cette image.'],
 		cmd: 'docker inspect --format "{{json .Config.Entrypoint}} {{json .Config.Cmd}}" {name}'
+	},
+	{
+		id: 'missing-file',
+		name: 'Fichier attendu introuvable',
+		line: /no such file or directory|\bENOENT\b/i,
+		check: [
+			'Un dossier monté est vide : dataset ou partage pas monté sur l’hôte au démarrage du conteneur.',
+			'Sinon un volume mal déclaré, ou un chemin qui a changé avec une mise à jour.'
+		],
+		cmd: 'docker inspect --format "{{range .Mounts}}{{.Source}} -> {{.Destination}}{{println}}{{end}}" {name}'
 	},
 	{
 		id: 'killed',
@@ -197,6 +208,17 @@ export const SIGNATURES = [
 		state: ({ exit, running }) => running === false && (exit === 0 || exit === 143),
 		check: ['Quelqu’un ou quelque chose l’a arrêté : mise à jour, sauvegarde, pile redéployée.'],
 		cmd: 'docker events --since 1h --until 0s --filter container={name}'
+	},
+	{
+		// La dernière : un journal qui dit autre chose l'emporte.
+		id: 'frozen',
+		name: 'Service figé',
+		state: ({ running, answers }) => running === true && answers === false,
+		check: [
+			'Le conteneur tourne mais ne répond plus, sans un mot : il attend un disque ou un partage.',
+			'Un montage NFS « hard » dont le serveur se tait fige tout ce qui le lit ; sinon un blocage interne.'
+		],
+		cmd: 'docker top {name} -o pid,stat,wchan:32,comm'
 	}
 ];
 

@@ -2190,6 +2190,16 @@ export const UI_EN = {
 	'Commande introuvable': 'Command not found',
 	'Le point d’entrée n’existe pas ou n’est pas exécutable dans cette image.':
 		'The entrypoint doesn’t exist or isn’t executable in this image.',
+	'Fichier attendu introuvable': 'Expected file not found',
+	'Service figé': 'Service frozen',
+	'Le conteneur tourne mais ne répond plus, sans un mot : il attend un disque ou un partage.':
+		'The container runs but no longer answers, silently: it is waiting on a disk or a share.',
+	'Un montage NFS « hard » dont le serveur se tait fige tout ce qui le lit ; sinon un blocage interne.':
+		'A “hard” NFS mount whose server went quiet freezes everything reading it; otherwise an internal deadlock.',
+	'Un dossier monté est vide : dataset ou partage pas monté sur l’hôte au démarrage du conteneur.':
+		'A mounted folder is empty: a dataset or share wasn’t mounted on the host when the container started.',
+	'Sinon un volume mal déclaré, ou un chemin qui a changé avec une mise à jour.':
+		'Otherwise a misdeclared volume, or a path that changed with an update.',
 	'Arrêt forcé': 'Forcefully killed (SIGKILL)',
 	'Arrêté de force : à la main, par une mise à jour, ou faute de mémoire sur l’hôte.':
 		'Killed forcefully: manually, by an update, or due to host OOM.',

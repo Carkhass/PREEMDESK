@@ -242,6 +242,12 @@ async function capture(alert, sources, now) {
 		readContainers(sources, containersOf(lanes), now, Math.floor(now / 1000) - BEFORE_S),
 		sources.curves(alert.id, lanes)
 	]);
+	// Une tuile qui ne répond plus devant son conteneur : s'il tourne encore, il est figé.
+	const at = lanes.findIndex((lane) => lane.root);
+	const silent =
+		lanes[at]?.kind === 'service' && lanes[at - 1]?.kind === 'container'
+			? lanes[at - 1].name
+			: null;
 	const box = {
 		version: 1,
 		id: `${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
@@ -262,7 +268,11 @@ async function capture(alert, sources, now) {
 		readAt: now,
 		changes: changes().events.filter((event) => event.t > now - CHANGES_MS),
 		signature: signatureOf(
-			containers.map(({ name, facts, rows }) => ({ name, facts, rows: rows ?? [] })),
+			containers.map(({ name, facts, rows }) => ({
+				name,
+				facts: facts && name === silent ? { ...facts, answers: false } : facts,
+				rows: rows ?? []
+			})),
 			now
 		)
 	};

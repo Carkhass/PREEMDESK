@@ -33,6 +33,9 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   tuile jointe par son nom d'hôte se range sous l'amont du proxy : son arrêt ne donne plus deux alertes.
 - **Signature DNS sous Alpine et Go** : « Try again », « Name does not resolve » et « server misbehaving » sont reconnus.
 - **Signature « erreur d'entrée-sortie »** (EIO) : un partage NFS dont le serveur ne répond plus, ou un disque qui lâche.
+- **Signatures « fichier attendu introuvable » et « service figé ».** Un dataset ou un partage pas monté au
+  démarrage (dossier vide) est reconnu ; un conteneur qui tourne derrière une tuile muette, sans un mot dans son
+  journal, est dit figé (montage NFS « hard »). « FileNotFoundError » ne passe plus pour une panne DNS.
 
 ## 0.10.1 — 15 décembre 2026
 
