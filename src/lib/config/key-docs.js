@@ -99,7 +99,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'appearance.serviceGroupBy':
 		'true (défaut) : regroupe la carte Services par gestionnaire (Proxmox, Portainer, autres). false : une seule liste ou grille.',
 	'appearance.serviceCompactPods':
-		'true (défaut) : les conteneurs et invités sans lien (hors panne) se rangent en une bande compacte sous la carte.',
+		'true (défaut) : affiche les conteneurs et invités sans lien (hors panne) en puces compactes dans chaque socle. false : les affiche en lignes à la hauteur S.',
 	'appearance.dotSize':
 		'Taille des pastilles d’état dans toute l’interface : sm (8 px), md (10 px, défaut) ou lg (12 px).',
 	'appearance.serviceLogos':

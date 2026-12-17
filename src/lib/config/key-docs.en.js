@@ -97,7 +97,7 @@ export const DOCS_EN = {
 	'appearance.serviceGroupBy':
 		'true (default): group Services by manager (Proxmox, Portainer, other). false: single flat list or grid.',
 	'appearance.serviceCompactPods':
-		'true (default): unlinked containers and guests (unless down) fold into a compact strip below the card.',
+		'true (default): display unlinked containers and guests (unless down) as compact chips inside each section. false: show them as S-height rows.',
 	'appearance.dotSize':
 		'Global size of status indicator dots: sm (8 px), md (10 px, default) or lg (12 px).',
 	'appearance.serviceLogos':

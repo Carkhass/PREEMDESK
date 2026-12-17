@@ -10,7 +10,10 @@ Preemdesk is designed for self-hosted homelabs and enforces defense-in-depth by 
   display-only mode (no `/settings`, no shell, no writes, no `/mcp`, no `/metrics`, no cameras or notes unless
   explicitly enabled via `zones.outside`). Unknown visits fail closed to `outside`.
 - **Trusted proxies**: `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto` and `auth.header` are only trusted
-  when the direct peer IP belongs to `zones.proxies`.
+  when the direct peer IP belongs to `zones.proxies`. By default, `zones.proxies` matches private LAN ranges and
+  loopback so reverse proxies work out of the box (without an explicit `zones.proxies`, forwarded private addresses are
+  ignored for login rate limiting, and a per-endpoint global cap applies). On shared or untrusted LANs, set
+  `zones.proxies` to your reverse proxy's exact IP (or `[]` if you do not use one).
 - **Separate page access and admin privileges**: page login (`PREEMDESK_AUTH_PASSWORD` / `auth.header`) is separate
   from admin authentication (`PREEMDESK_PASSWORD_HASH` / `PREEMDESK_PASSWORD`), which protects `/settings`, the
   interactive shell, Black Box logs and the AI assistant. Set `auth.edit: admin` on shared LANs to also require an

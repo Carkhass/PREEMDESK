@@ -3,7 +3,7 @@
 Les versions suivent [SemVer](https://semver.org/lang/fr/) : avant 1.0, une version mineure peut changer le YAML,
 toujours relu sans perte (l'ancien format se convertit au premier enregistrement).
 
-## Non publié
+## 0.10.3 — 18 décembre 2026
 
 - **Sécurité — frein de connexion et cookie terminal** (merci à `angusmaul`, GHSA-6rv8-9h68-xfxc) : sans
   `zones.proxies` déclaré, `X-Forwarded-For` n'est plus cru pour les adresses privées lors du comptage des
@@ -11,9 +11,34 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   externe derrière un proxy non déclaré) ; ajout d'un plafond global par point d'entrée sur fenêtre glissante
   (20 échecs / min) ; `POST /api/terminal` réutilise désormais `isHttpsRequest()` pour le drapeau `Secure` du
   cookie.
-- **POULS : le dock se retire.** Dans la roue crantée de la vue, AFFICHER › DOCK retire la colonne des sondes ; la
-  scène prend toute la largeur. Les alertes restent dans le biomoniteur, son tiroir d'incident et l'onglet ALERTES
-  (`labels.dock: false`).
+- **POULS : une seule place par incident.** Les alertes ne sont plus répétées entre le biomoniteur, son tiroir
+  et le dock : tiroir ouvert, l'en-tête du biomoniteur évite de répéter les incidents déjà détaillés dessous,
+  un conteneur sans sonde CPU n'ajoute plus de tracé plat redondant, et le dock ne garde que les incidents qui
+  touchent une sonde (replié, un rappel compact suffit). Marquer la dernière alerte non vue replie le tiroir.
+- **POULS : le dock des sondes se retire.** Dans la roue crantée de la vue (`AFFICHAGE › Dock des sondes`), la
+  colonne de gauche peut être masquée (`labels.dock: false`) ; la scène prend toute la largeur. Les alertes
+  restent dans le biomoniteur, son tiroir d'incident et l'onglet ALERTES.
+- **POULS : menu d'options refondu.** La roue crantée reprend l'habillage du panneau de réglages (`.cw-settings`,
+  interrupteurs carrés, sections `AFFICHAGE`, `SCÈNE`, `SONDES DU DOCK`, grilles segmentées `Onglets` / `Accueil`,
+  sondes jumelles regroupées et bascule rapide *Alerte seule*), avec enregistrement immédiat dans le YAML.
+- **POULS : basculer les options de vue ne recharge plus les services.** Les réglages `labels` (`dock`, `bio`,
+  `hide`…) sont exclus de la clé de cache des sources : afficher ou masquer le dock devient instantané.
+- **Carte Services : trois tailles de tuiles (S, M, L) et sa propre roue crantée.** Le bouton d'agrandissement
+  cycle désormais entre `S` (registre 1 ligne, défaut), `M` (tuiles 2 rangées de hauteur fixe) et `L` (grille
+  adaptative qui remplit la carte), avec titres et logos proportionnés (`appearance.serviceSize`, remplace
+  `appearance.servicesXl`, toujours relu). Une roue crantée dédiée regroupe les options d'affichage de la carte.
+- **Carte Services : groupement par gestionnaire et conteneurs compacts.** Le découpage en socles (Proxmox,
+  Portainer, autres) est conservé dans toutes les tailles et devient désactivable (`appearance.serviceGroupBy`).
+  Les conteneurs et invités sans lien (hors panne) restent dans leur socle et peuvent s'afficher en puces
+  compactes (`appearance.serviceCompactPods`, actif par défaut) ou en lignes à la hauteur `S`.
+- **Carte Services : matrice interactive, filtre rapide et moins de redites.** En vue POULS, la matrice garde
+  une taille lisible et carrée (comme sur un desk) ; cliquer une case met en évidence son service dans la liste
+  et lève les filtres si besoin. Un champ de filtre rapide est disponible dans l'en-tête, et en tri par alertes
+  sans filtre, les anomalies déjà en tête de liste ne sont plus doublées dans un bloc séparé.
+- **Pastilles d'état et matrice : formes distinctes et taille réglable (WCAG 1.4.1).** L'état ne repose plus
+  uniquement sur la couleur : triangle et hachures pour `warn`, croix pour `off`/`down`, anneau creux pour
+  `stopped`/`unknown`. La taille globale des diodes se règle dans les paramètres d'apparence (`appearance.dotSize`
+  : `sm`, `md` par défaut, `lg`), et les cibles tactiles montent à 44 px sur écran tactile.
 
 ## 0.10.2 — 17 décembre 2026
 
