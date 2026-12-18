@@ -470,9 +470,14 @@ export const SOURCES_EN = {
 	},
 	caddy: {
 		help: 'Throughput per service. Use its metrics endpoint, never its admin API.',
+		fields: {
+			caddyfile: { label: 'Caddyfile path (optional)' }
+		},
 		docs: {
 			'': 'Throughput per service via Caddy’s metrics endpoint (with per_host), never its admin API.',
-			url: 'Caddy metrics URL, ending in /metrics.'
+			url: 'Caddy metrics URL, ending in /metrics.',
+			caddyfile:
+				'Path to a read-only mounted Caddyfile (relative to the config folder) to map each host to its upstream in the impact chain.'
 		}
 	},
 	crowdsec: {

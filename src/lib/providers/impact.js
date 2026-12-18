@@ -3,11 +3,15 @@
  * conteneurs, un conteneur qui prête son réseau porte ses clients, un conteneur porte la tuile qu'il sert.
  * Une panne dont aucun parent n'est tombé est une racine : un incident, avec le chemin qui la porte et
  * tout ce qui dépend d'elle. Une panne sous une autre n'en fait pas un second : « une panne, une alerte ».
- * @typedef {'host' | 'guest' | 'container' | 'service'} LinkKind
- * @typedef {{ id: string, name: string, kind: LinkKind, parent?: string, down?: boolean, reason?: string }} Link
+ * @typedef {'host' | 'guest' | 'container' | 'service' | 'mount'} LinkKind
+ * @typedef {{ id: string, name: string, kind: LinkKind, parent?: string, parents?: string[], down?: boolean, reason?: string }} Link
  * @typedef {{ name: string, kind: LinkKind, down: boolean }} Touched
  * @typedef {{ root: { name: string, kind: LinkKind, reason?: string }, path: { name: string, kind: LinkKind }[], touched: Touched[] }} Incident
  */
+
+/** Les parents d'un maillon (un ou plusieurs, sans doublon). @param {Link} link */
+export const parentsOf = (link) =>
+	link.parents?.length ? link.parents : link.parent ? [link.parent] : [];
 
 /**
  * @param {Link[]} links
@@ -18,11 +22,13 @@ export function impactChain(links) {
 	/** @type {Map<string, Link[]>} */
 	const children = new Map();
 	for (const link of links) {
-		if (!link.parent || !byId.has(link.parent)) continue;
-		children.set(link.parent, [...(children.get(link.parent) ?? []), link]);
+		for (const parent of parentsOf(link)) {
+			if (!byId.has(parent)) continue;
+			children.set(parent, [...(children.get(parent) ?? []), link]);
+		}
 	}
-	/** Les parents d'un maillon, du plus haut au plus proche ; un cycle s'arrête là où il boucle. @param {Link} link */
-	const ancestors = (link) => {
+	/** Chemin principal (parent premier), du plus haut au plus proche ; un cycle s'arrête là où il boucle. @param {Link} link */
+	const primaryPath = (link) => {
 		/** @type {Link[]} */
 		const up = [];
 		const seen = new Set([link.id]);
@@ -33,6 +39,21 @@ export function impactChain(links) {
 			parent = parent.parent ? byId.get(parent.parent) : undefined;
 		}
 		return up;
+	};
+	/** Un ancêtre quelconque (tous parents confondus) est-il tombé ? @param {Link} link */
+	const hasDownAncestor = (link) => {
+		const seen = new Set([link.id]);
+		const queue = [...parentsOf(link)];
+		while (queue.length) {
+			const id = /** @type {string} */ (queue.shift());
+			if (seen.has(id)) continue;
+			seen.add(id);
+			const node = byId.get(id);
+			if (!node) continue;
+			if (node.down) return true;
+			queue.push(...parentsOf(node));
+		}
+		return false;
 	};
 	/** Tout ce qui dépend d'un maillon, en largeur : les plus proches d'abord. @param {Link} link */
 	const descendants = (link) => {
@@ -51,10 +72,10 @@ export function impactChain(links) {
 	};
 	return (
 		links
-			.filter((link) => link.down && !ancestors(link).some((parent) => parent.down))
+			.filter((link) => link.down && !hasDownAncestor(link))
 			.map((root) => ({
 				root: { name: root.name, kind: root.kind, ...(root.reason ? { reason: root.reason } : {}) },
-				path: ancestors(root).map(({ name, kind }) => ({ name, kind })),
+				path: primaryPath(root).map(({ name, kind }) => ({ name, kind })),
 				touched: descendants(root).map(({ name, kind, down }) => ({
 					name,
 					kind,

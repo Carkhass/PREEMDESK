@@ -1,5 +1,5 @@
 import { demuxLogs, parseLines } from '#lib/blackbox/logs.js';
-import { mentionOf } from './managers.js';
+import { mentionsOf } from './managers.js';
 import { t } from '#lib/i18n/t.js';
 
 /** Arrêts demandés : `docker stop` envoie SIGTERM (143), ce n'est pas une panne. */
@@ -102,6 +102,34 @@ export function withLabelled(groups, labelled = []) {
 	return merged;
 }
 
+/** @type {RegExp} Extensions de fichiers individuels (config, socket, script) écartées des montages partagés. */
+const FILE_MOUNT = /\.[a-z0-9]{1,8}$/i;
+/** Préfixes hôte usuels de montages de stockage / partage réseau (NFS, SMB, disques montés). */
+const STORAGE_PREFIX = /^\/(?:mnt|media|srv|nfs|smb|net)\//;
+
+/**
+ * Montages de stockage susceptibles d'être partagés entre conteneurs (NFS, SMB, dataset, volume nommé).
+ * Les fichiers isolés (`app.py`, `docker.sock`, certificats) sont ignorés. Reste côté serveur.
+ * @param {any} container
+ * @returns {string[]}
+ */
+export function storageMounts(container) {
+	const raw = Array.isArray(container?.Mounts) ? container.Mounts : [];
+	/** @type {string[]} */
+	const out = [];
+	for (const mount of raw) {
+		if (mount?.Type === 'bind') {
+			const source = String(mount.Source ?? '').replace(/\/+$/, '');
+			if (!STORAGE_PREFIX.test(source)) continue;
+			const base = source.slice(source.lastIndexOf('/') + 1);
+			if (!base || FILE_MOUNT.test(base)) continue;
+			out.push(source);
+		} else if (mount?.Type === 'volume' && mount.Name) {
+			out.push(`volume:${String(mount.Name)}`);
+		}
+	}
+	return [...new Set(out)];
+}
 /**
  * @param {any[]} containers Réponse Docker, tous environnements confondus.
  * @param {string[]} [ignore] Conteneurs à ne pas signaler.
@@ -162,6 +190,7 @@ export function mapContainers(containers, ignore = []) {
 			.map((container) => {
 				const reason = containerProblem(container);
 				const needs = needsOf(container);
+				const mounts = storageMounts(container);
 				return {
 					name: container.name,
 					state: reason ? 'failing' : container.State === 'running' ? 'running' : 'stopped',
@@ -171,7 +200,8 @@ export function mapContainers(containers, ignore = []) {
 						port.PublicPort ? [port.PublicPort] : []
 					),
 					gateway: isGateway.has(container.name),
-					...(needs.length ? { needs } : {})
+					...(needs.length ? { needs } : {}),
+					...(mounts.length ? { mounts } : {})
 				};
 			}),
 		// De quoi relever les débits. Reste côté serveur : seule la carte Flux en reçoit le résultat.
@@ -290,7 +320,7 @@ export function createContainerReader(kind, { url = DOCKER_SOCKET, key, insecure
 				timeoutMs: 8000
 			});
 			const lines = parseLines(demuxLogs(buffer ?? Buffer.alloc(0), raw?.Config?.Tty === true));
-			return mentionOf({ env, lines: lines.map((line) => line.text) }, candidates);
+			return mentionsOf({ env, lines: lines.map((line) => line.text) }, candidates);
 		},
 		/**
 		 * @param {{ id: string, environment: number }} handle

@@ -13,7 +13,7 @@ import {
 	sourcesProblem
 } from '#lib/config/instances.js';
 import { readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { CONFIG_DIR, canEditConfig, getConfig, secretValues } from '#lib/config/load.server.js';
 import { isErrorLine, maskSecrets } from '#lib/blackbox/logs.js';
 import { noteFilesOf } from '#lib/notes.js';
@@ -28,7 +28,7 @@ import {
 	stuckTorrentsAlert,
 	tileOf
 } from './alerts.js';
-import { createCaddy } from './caddy.js';
+import { caddyRoutes, createCaddy } from './caddy.js';
 import { eventLines, lastSnapshot, startEvents } from './events.server.js';
 import { tickerItems } from './events.js';
 import { locale, t } from '#lib/i18n/t.js';
@@ -1110,7 +1110,7 @@ function build(config, revision, providers, named) {
 		: null;
 	/** Les maillons du dernier relevé de Services, pour la boîte noire. @type {import('./impact.js').Link[]} */
 	let lastChain = [];
-	/** @type {Map<string, { at: number, parent: string | undefined }>} */
+	/** @type {Map<string, { at: number, parents: string[] }>} */
 	const mentionCache = new Map();
 	/**
 	 * Plusieurs conteneurs tombés, chacun racine : celui qui nomme un autre (variables, journal) dépend de lui sans le
@@ -1121,7 +1121,7 @@ function build(config, revision, providers, named) {
 	async function hiddenParents(incidents, handles) {
 		const roots = incidents.filter((incident) => incident.root.kind === 'container');
 		if (!containerReader || roots.length < 2) return {};
-		/** @type {Record<string, string>} */
+		/** @type {Record<string, string[]>} */
 		const hints = {};
 		const names = roots.map((incident) => incident.root.name);
 		for (const name of names) {
@@ -1134,11 +1134,11 @@ function build(config, revision, providers, named) {
 				const since = Math.floor(Date.now() / 1000) - 900;
 				known = {
 					at: Date.now(),
-					parent: await containerReader.mentions(handle, candidates, since).catch(() => undefined)
+					parents: await containerReader.mentions(handle, candidates, since).catch(() => [])
 				};
 				mentionCache.set(key, known);
 			}
-			if (known.parent) hints[name] = known.parent;
+			if (known.parents.length) hints[name] = known.parents;
 		}
 		return hints;
 	}
@@ -1173,6 +1173,16 @@ function build(config, revision, providers, named) {
 
 	const caddy = providers.caddy
 		? shared(createCaddy(providers.caddy, request), GRAPH_TTL_MS)
+		: undefined;
+	const caddyfileRoutes = providers.caddy?.caddyfile
+		? shared(async () => {
+				try {
+					const full = resolve(CONFIG_DIR, String(providers.caddy.caddyfile));
+					return caddyRoutes(readFileSync(full, 'utf8'));
+				} catch {
+					return [];
+				}
+			}, 60000)
 		: undefined;
 	const tunnelServices = providers.cloudflare
 		? () => tunnelRoutes(providers.cloudflare, json)
@@ -1342,9 +1352,12 @@ function build(config, revision, providers, named) {
 				dockerManager,
 				tunnels: docker?.vpn?.tunnels,
 				hostName: providers.proxmox?.node,
-				routes: (await Promise.all(proxySites.map((read) => optional(read)))).flatMap(
-					(read) => read?.routes ?? []
-				)
+				routes: [
+					...(await Promise.all(proxySites.map((read) => optional(read)))).flatMap(
+						(read) => read?.routes ?? []
+					),
+					...((await optional(caddyfileRoutes)) ?? [])
+				]
 			};
 			state.services = quietTiles(state.services, state.items ?? []);
 			let { chain, ...grouped } = groupByManager(state);

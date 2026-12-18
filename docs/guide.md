@@ -125,8 +125,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
     DÉGRADÉ) avec un pouls calé sur le CPU de la machine la plus chargée (40 à 180/min ; orange si avertissement, plat
     et rouge en panne). `▾` déplie un tracé par machine (6 max.). En cas de panne, il ouvre le tiroir d'incident avec la
     chaîne de dépendance (hôte → invité → services impactés), regroupe les sondes touchées en une seule alerte
-    (« gluetun tombé, 3 services touchés », en reconnaissant `network_mode: service:…`, `depends_on`, un conteneur nommé dans les variables ou le journal d'un
-    autre, et l'amont d'une tuile derrière Traefik ou NPM), et reste ouvert
+    (« gluetun tombé, 3 services touchés », en reconnaissant `network_mode: service:…`, tous les `depends_on`, plusieurs
+  conteneurs nommés dans les variables ou le journal d'un autre, les montages de stockage partagés quand au moins deux
+  conteneurs tombent ensemble, et l'amont d'une tuile derrière Traefik, NPM ou un `Caddyfile` monté en lecture seule), et reste ouvert
     3 s au rétablissement. SOURDINE le fait taire, VU coupe les effets. La roue crantée des onglets permet de masquer le
     biomoniteur, certaines vues ou certaines sondes (qui reviennent automatiquement en alerte).
 - **Bibliothèque des cartes.** En mode édition, BIBLIOTHÈQUE range les cartes par rubrique (infra, réseau, médias,

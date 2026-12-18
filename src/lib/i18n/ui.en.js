@@ -1196,6 +1196,8 @@ export const UI_EN = {
 	'État relevé le {date}.': 'Status captured on {date}.',
 	invité: 'guest',
 	conteneur: 'container',
+	MONTAGE: 'MOUNT',
+	'partage commun': 'shared mount',
 	service: 'service',
 	arrêté: 'exited',
 	redémarre: 'restarting',

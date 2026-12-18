@@ -310,3 +310,163 @@ test('switchedOff : un service ou un incident déclaré éteint coupe son alerte
 	});
 	assert.deepEqual(grouped.incidents, []);
 });
+
+test('impact : multi-parents (2e depends_on, tunnel + db, mentions multiples) et lanesOf boîte noire', async () => {
+	const { groupByManager, mentionsOf } = await import('#lib/providers/managers.js');
+	const { lanesOf } = await import('#lib/blackbox/blackbox.js');
+	const containers = [
+		{ name: 'db', state: 'running' },
+		{ name: 'redis', state: 'stopped', status: 'arrêté' },
+		{ name: 'app', state: 'failing', reason: 'code 1', needs: ['db', 'redis'] }
+	];
+	const services = [{ name: 'App', state: 'off', meta: 'injoignable' }];
+	const items = [{ name: 'App', container: 'app' }];
+	const { incidents, chain } = groupByManager({ services, items, containers });
+	assert.deepEqual(
+		incidents?.map((i) => `${i.root.name}>${i.touched.map((t) => t.name).join(',')}`),
+		['redis>app,App']
+	);
+	const appLink = chain?.find((l) => l.id === 'container:app');
+	assert.ok(appLink && chain);
+	const lanes = lanesOf(chain, appLink, 1000);
+	assert.equal(lanes.find((l) => l.root)?.id, 'container:redis');
+	assert.ok(lanes.some((l) => l.id === 'container:app'));
+
+	// Tunnel sain + db tombée : app est rattachée à db.
+	const viaVpn = groupByManager({
+		services,
+		items,
+		tunnels: [{ name: 'vpn', clients: ['app'] }],
+		containers: [
+			{ name: 'vpn', state: 'running' },
+			{ name: 'db', state: 'failing', reason: 'code 137' },
+			{ name: 'app', state: 'failing', reason: 'code 1', needs: ['db'] }
+		]
+	});
+	assert.deepEqual(
+		viaVpn.incidents?.map((i) => `${i.root.name}>${i.touched.map((t) => t.name).join(',')}`),
+		['db>app,App']
+	);
+
+	// mentionsOf retourne toutes les correspondances sans doublon.
+	assert.deepEqual(
+		mentionsOf({ env: ['URL=http://api:80', 'CACHE=redis:6379'], lines: ['retry api:80'] }, [
+			{ name: 'api' },
+			{ name: 'redis' },
+			{ name: 'autre' }
+		]),
+		['api', 'redis']
+	);
+});
+
+test('impact : montages partagés (NFS/SMB) regroupés quand >= 2 conteneurs tombent sans parent commun', async () => {
+	const { groupByManager } = await import('#lib/providers/managers.js');
+	const { storageMounts } = await import('#lib/providers/portainer.js');
+	assert.deepEqual(
+		storageMounts({
+			Mounts: [
+				{ Type: 'bind', Source: '/mnt/nas/photos/' },
+				{ Type: 'bind', Source: '/mnt/nas/app.py' },
+				{ Type: 'bind', Source: '/etc/localtime' },
+				{ Type: 'volume', Name: 'pgdata' }
+			]
+		}),
+		['/mnt/nas/photos', 'volume:pgdata']
+	);
+
+	// Deux conteneurs sous /mnt/nas tombent : une seule racine /mnt/nas.
+	const both = groupByManager({
+		services: [
+			{ name: 'Photos', state: 'off', meta: 'err' },
+			{ name: 'Musique', state: 'off', meta: 'err' }
+		],
+		items: [
+			{ name: 'Photos', container: 'photos' },
+			{ name: 'Musique', container: 'musique' }
+		],
+		containers: [
+			{ name: 'photos', state: 'failing', reason: 'code 1', mounts: ['/mnt/nas/photos'] },
+			{ name: 'musique', state: 'failing', reason: 'code 1', mounts: ['/mnt/nas/music'] }
+		]
+	});
+	assert.equal(both.incidents?.length, 1);
+	assert.equal(both.incidents?.[0].root.name, '/mnt/nas');
+	assert.equal(both.incidents?.[0].root.kind, 'mount');
+	assert.deepEqual(both.incidents?.[0].touched.map((t) => t.name).sort(), [
+		'Musique',
+		'Photos',
+		'musique',
+		'photos'
+	]);
+
+	// Un seul conteneur tombe : le montage n'est pas accusé.
+	const one = groupByManager({
+		services: [
+			{ name: 'Photos', state: 'off', meta: 'err' },
+			{ name: 'Musique', state: 'up', meta: 'ok' }
+		],
+		items: [
+			{ name: 'Photos', container: 'photos' },
+			{ name: 'Musique', container: 'musique' }
+		],
+		containers: [
+			{ name: 'photos', state: 'failing', reason: 'code 137', mounts: ['/mnt/nas'] },
+			{ name: 'musique', state: 'running', mounts: ['/mnt/nas'] }
+		]
+	});
+	assert.deepEqual(
+		one.incidents?.map((i) => i.root.name),
+		['photos']
+	);
+
+	// db tombe et entraîne app (qui partage le même montage) : db reste racine.
+	const parentDown = groupByManager({
+		services: [{ name: 'App', state: 'off', meta: 'err' }],
+		items: [{ name: 'App', container: 'app' }],
+		containers: [
+			{ name: 'db', state: 'failing', reason: 'code 1', mounts: ['/mnt/nas'] },
+			{ name: 'app', state: 'failing', reason: 'code 1', needs: ['db'], mounts: ['/mnt/nas'] }
+		]
+	});
+	assert.deepEqual(
+		parentDown.incidents?.map((i) => i.root.name),
+		['db']
+	);
+});
+
+test('caddyRoutes : blocs de site, matchers nommés, handle et reverse_proxy en ligne', async () => {
+	const { caddyRoutes } = await import('#lib/providers/caddy.js');
+	const routes = caddyRoutes(`
+{
+	metrics { per_host }
+}
+(common) {
+	reverse_proxy ignored:9999
+}
+*.example.org {
+	# commentaire
+	@wiki host wiki.example.org
+	handle @wiki {
+		reverse_proxy banc-web:80
+	}
+	@multi host a.example.org b.example.org
+	handle @multi {
+		reverse_proxy https://10.0.0.2:8080 {
+			transport http
+		}
+	}
+	@inline host inline.example.org
+	reverse_proxy @inline api:3000
+}
+https://direct.example.org:443 {
+	reverse_proxy direct:5000
+}
+`);
+	assert.deepEqual(routes, [
+		{ host: 'wiki.example.org', upstream: 'http://banc-web:80' },
+		{ host: 'a.example.org', upstream: 'https://10.0.0.2:8080' },
+		{ host: 'b.example.org', upstream: 'https://10.0.0.2:8080' },
+		{ host: 'inline.example.org', upstream: 'http://api:3000' },
+		{ host: 'direct.example.org', upstream: 'http://direct:5000' }
+	]);
+});

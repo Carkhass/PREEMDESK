@@ -5,6 +5,18 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Chaîne d'impact et diagnostics enrichis.**
+  - *Multi-parents* : un conteneur connaît désormais toutes ses dépendances (`network_mode`, tous ses `depends_on` et
+    toutes les mentions non déclarées `mentionsOf`) au lieu de la seule première. Si la 2e dépendance tombe (ex. Redis
+    derrière une app qui a aussi Postgres sain), la panne reste regroupée sous elle, et la Boîte noire suit le parent
+    tombé (`lanesOf`).
+  - *Montages partagés (NFS/SMB)* : quand au moins deux conteneurs partageant un même point de montage stockage
+    (`/mnt/<partage>`, `/media/…`, `/srv/…`, `/nfs/…`, `/smb/…`, `/net/…` ou volume nommé) tombent en même temps sans
+    parent conteneur déjà en panne, ils sont regroupés sous une seule racine `mount` (`partage commun`).
+  - *Amonts de Caddy sans API d'admin* : option `caddyfile` sur la source `caddy` (fichier monté en `:ro`, relatif au
+    dossier de config) ; `caddyRoutes()` lit les blocs de site, `@matcher host` + `handle` et `reverse_proxy` en ligne
+    pour relier chaque tuile à son conteneur ou IP d'amont dans la chaîne d'impact.
+
 - **Logs en direct par conteneur.** Chaque ligne de la carte Conteneurs dispose d'un bouton `LOGS` (réseau local
   uniquement, masqué en démo) ouvrant une fenêtre de journal rafraîchie toutes les 2 s, protégée par le mot de passe
   admin (déverrouillage en place) et avec masquage des secrets. Filtre, taille (100 à 1 000 lignes), pause/reprise,

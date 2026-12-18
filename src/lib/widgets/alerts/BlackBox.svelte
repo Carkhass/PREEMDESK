@@ -38,6 +38,9 @@
 		},
 		get service() {
 			return t('service');
+		},
+		get mount() {
+			return t('montage');
 		}
 	};
 	/** Les états de Docker, dits en clair. @type {Record<string, string>} */

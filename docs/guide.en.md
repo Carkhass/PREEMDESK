@@ -110,7 +110,9 @@ Things Preemdesk does out of the box—or that are worth knowing about.
     `DEGRADED`) with a pulse tied to your busiest host's CPU (40–180 bpm; amber on warning, flatline red on outage). `▾`
     expands per-host traces (up to 6). On outage, the Incident Drawer opens with the causal dependency chain
     (host → guest → impacted services) and collapses downstream alerts into one root cause (*"gluetun down, 3 services
-    affected"*, recognizing `network_mode: service:…` and `depends_on`).
+    affected"*, recognizing `network_mode: service:…`, all `depends_on` entries, hidden env/log mentions, shared
+    storage mounts when two or more containers fail together, and upstream routes from Traefik, NPM, or a read-only
+    `Caddyfile`).
 - **Card Library.** In Edit mode, **LIBRARY** groups cards by category alphabetically with descriptions, live search,
   and green badges showing which desks already host each card.
 - **Grid rulers & locks.** Edge rulers count grid cells from center (`0`) for alignment. The padlock next to a card's

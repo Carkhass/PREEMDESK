@@ -294,7 +294,8 @@
 		host: t('HÔTE'),
 		guest: t('INVITÉ'),
 		container: t('CONTENEUR'),
-		service: t('SERVICE')
+		service: t('SERVICE'),
+		mount: t('MONTAGE')
 	};
 	const compact = (/** @type {string} */ text) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
 	/**

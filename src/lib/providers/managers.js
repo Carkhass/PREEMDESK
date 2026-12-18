@@ -9,7 +9,7 @@ import { containerOfUrl } from './places.js';
  *
  * @typedef {{ name: string, state: 'up' | 'off' | 'stopped', meta: string }} Dot
  * @typedef {{ id: string, name: string, href?: string, services: string[], dots: Dot[], up: number, total: number }} Manager
- * @typedef {{ name: string, state: string, reason?: string, status?: string, ports?: number[], gateway?: boolean, needs?: string[] }} ContainerEntry
+ * @typedef {{ name: string, state: string, reason?: string, status?: string, ports?: number[], gateway?: boolean, needs?: string[], mounts?: string[] }} ContainerEntry
  * @typedef {{ id: string, name: string, kind?: string, status?: string }} GuestEntry
  */
 
@@ -80,14 +80,13 @@ export function containerOfItem(item, name, containerList, dockerIp) {
 const escape = (/** @type {string} */ text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * Le premier des `candidates` qu'un conteneur nomme : une variable d'environnement qui le désigne par son nom de
- * conteneur ou de service Compose (`DB_HOST=db`, `postgres://u:p@db:5432`), sinon une ligne de journal qui donne son nom
- * de conteneur, ou son nom de service suivi d'un port (`db:5432`). Ce qu'il appelle sans le déclarer.
+ * Tous les `candidates` qu'un conteneur nomme : variables d'environnement (nom de conteneur ou de service
+ * Compose), puis lignes de journal (nom de conteneur, ou nom de service suivi d'un port).
  * @param {{ env: string[], lines: string[] }} said `env` : `NOM=valeur`, dont seule la valeur compte.
  * @param {{ name: string, service?: string }[]} candidates
- * @returns {string | undefined}
+ * @returns {string[]}
  */
-export function mentionOf({ env, lines }, candidates) {
+export function mentionsOf({ env, lines }, candidates) {
 	const tokens = new Set(
 		env.flatMap((entry) =>
 			String(entry)
@@ -95,18 +94,38 @@ export function mentionOf({ env, lines }, candidates) {
 				.split(/[^\w.-]+/)
 		)
 	);
-	const inEnv = candidates.find(
-		({ name, service }) => tokens.has(name) || (!!service && tokens.has(service))
-	);
-	if (inEnv) return inEnv.name;
-	return candidates.find(({ name, service }) => {
+	/** @type {string[]} */
+	const found = [];
+	const seen = new Set();
+	for (const { name, service } of candidates) {
+		if (tokens.has(name) || (!!service && tokens.has(service))) {
+			if (!seen.has(name)) {
+				seen.add(name);
+				found.push(name);
+			}
+		}
+	}
+	for (const { name, service } of candidates) {
+		if (seen.has(name)) continue;
 		const said = new RegExp(
 			`(?<![\\w-])${escape(name)}(?![\\w-])` +
 				(service ? `|(?<![\\w.-])${escape(service)}:\\d` : '')
 		);
-		return lines.some((line) => said.test(line));
-	})?.name;
+		if (lines.some((line) => said.test(line))) {
+			seen.add(name);
+			found.push(name);
+		}
+	}
+	return found;
 }
+
+/**
+ * Le premier des `candidates` qu'un conteneur nomme : raccourci sur `mentionsOf`.
+ * @param {{ env: string[], lines: string[] }} said
+ * @param {{ name: string, service?: string }[]} candidates
+ * @returns {string | undefined}
+ */
+export const mentionOf = (said, candidates) => mentionsOf(said, candidates)[0];
 
 /**
  * @param {{
@@ -122,7 +141,7 @@ export function mentionOf({ env, lines }, candidates) {
  *   dockerManager?: 'portainer' | 'docker',
  *   tunnels?: { name: string, clients: string[] }[] | null,
  *   hostName?: string,
- *   hints?: Record<string, string>,
+ *   hints?: Record<string, string | string[]>,
  *   routes?: import('./proxies.js').Route[]
  * }} state `items` : la section `services` du YAML, à plat. `links` : l'adresse de chaque gestionnaire.
  * `tunnels` : les conteneurs qui prêtent leur réseau, et à qui. `incidents` : chaque panne à sa racine, avec ce qui
@@ -307,33 +326,83 @@ export function groupByManager({
 		);
 		const lends = new Set((tunnels ?? []).filter((t) => t.clients.length).map((t) => t.name));
 		// Ceux dont un autre a besoin (`depends_on` de Compose) : arrêtés, ils emportent les autres.
-		const needed = new Set([
-			...containerList.flatMap((c) => c.needs ?? []),
-			...Object.values(hints)
-		]);
-		/** @param {ContainerEntry} container */
-		const declared = (container) => lender.get(container.name) ?? container.needs?.[0];
-		/** @param {string | undefined} name */
-		const declaredOf = (name) => {
-			const container = containerList.find((c) => c.name === name);
-			return container && declared(container);
+		const hintValues = Object.values(hints).flatMap((v) => (Array.isArray(v) ? v : v ? [v] : []));
+		const needed = new Set([...containerList.flatMap((c) => c.needs ?? []), ...hintValues]);
+		/** @param {ContainerEntry} container @returns {string[]} */
+		const declared = (container) => {
+			const net = lender.get(container.name);
+			return [...new Set([...(net ? [net] : []), ...(container.needs ?? [])])];
 		};
-		/** Les indices gardés, dans l'ordre : un indice qui bouclerait (A nomme B, B nomme A) est oublié. @type {Map<string, string>} */
+		const byName = new Map(containerList.map((c) => [c.name, c]));
+		/** @type {Map<string, string[]>} */
 		const kept = new Map();
-		for (const [child, hinted] of Object.entries(hints)) {
-			const seen = new Set([child]);
-			let up = /** @type {string | undefined} */ (hinted);
-			while (up && !seen.has(up)) {
-				seen.add(up);
-				up = declaredOf(up) ?? kept.get(up);
+		/** `from` peut-il déjà remonter jusqu'à `target` (parents déclarés + indices gardés) ? @param {string} from @param {string} target */
+		const reaches = (from, target) => {
+			const seen = new Set([from]);
+			const queue = [from];
+			while (queue.length) {
+				const cur = /** @type {string} */ (queue.shift());
+				if (cur === target) return true;
+				const c = byName.get(cur);
+				const ups = [...(c ? declared(c) : []), ...(kept.get(cur) ?? [])];
+				for (const up of ups) {
+					if (!seen.has(up)) {
+						seen.add(up);
+						queue.push(up);
+					}
+				}
 			}
-			if (!up) kept.set(child, hinted);
+			return false;
+		};
+		// Les indices gardés, dans l'ordre : un indice qui bouclerait (A nomme B, B nomme A) est oublié.
+		for (const [child, raw] of Object.entries(hints)) {
+			const list = Array.isArray(raw) ? raw : raw ? [raw] : [];
+			for (const hinted of list) {
+				if (!hinted || hinted === child || reaches(hinted, child)) continue;
+				const prev = kept.get(child) ?? [];
+				if (!prev.includes(hinted)) kept.set(child, [...prev, hinted]);
+			}
 		}
-		/** @param {ContainerEntry} container */
-		const parentOf = (container) => declared(container) ?? kept.get(container.name);
+		/** @param {ContainerEntry} container @returns {string[]} */
+		const parentsOfContainer = (container) => [
+			...new Set([...declared(container), ...(kept.get(container.name) ?? [])])
+		];
 		const dockerGuest = dockerIp
 			? guestList.find((guest) => addresses[guest.id] === dockerIp)
 			: undefined;
+		const isContainerDown = (/** @type {ContainerEntry} */ container) =>
+			!isQuiet(container.name, container.name, 'container') &&
+			(container.state === 'failing' ||
+				(container.state !== 'running' &&
+					(lends.has(container.name) || needed.has(container.name))));
+		const downContainers = new Set(containerList.filter(isContainerDown).map((c) => c.name));
+		// Tuiles tombées portées par un conteneur (ex. NFS « hard » : conteneur vivant mais service figé).
+		const downTileContainers = new Set(
+			merged
+				.filter((s) => s.state === 'off' && !isQuiet(s.name, s.name, 'service'))
+				.map((s) => carrier.get(s.name))
+				.filter((id) => typeof id === 'string' && id.startsWith('container:'))
+				.map((id) => /** @type {string} */ (id).slice('container:'.length))
+		);
+		const SHARE_ROOT = /^(\/(?:mnt|media|srv|nfs|smb|net)\/[^/]+)/;
+		/** @param {string} mount */
+		const shareKey = (mount) => SHARE_ROOT.exec(mount)?.[1] ?? mount;
+		/** @type {Map<string, ContainerEntry[]>} */
+		const mountUsers = new Map();
+		for (const container of containerList) {
+			for (const mount of container.mounts ?? []) {
+				const key = shareKey(mount);
+				const list = mountUsers.get(key) ?? [];
+				if (!list.includes(container)) list.push(container);
+				mountUsers.set(key, list);
+			}
+		}
+		/** Conteneur tombé sans qu'un parent conteneur ne le soit déjà (évite d'accuser le montage). @param {ContainerEntry} c */
+		const mountAffected = (c) =>
+			(downContainers.has(c.name) || downTileContainers.has(c.name)) &&
+			!parentsOfContainer(c).some((p) => downContainers.has(p));
+		/** @type {Set<string>} */
+		const downMounts = new Set();
 		/** @type {import('./impact.js').Link[]} */
 		const chain = [];
 		if (guests) chain.push({ id: 'host', name: hostName || 'Proxmox', kind: 'host' });
@@ -348,20 +417,35 @@ export function groupByManager({
 				reason: guest.status !== 'running' ? t('arrêté') : undefined
 			});
 		}
+		for (const [mount, users] of mountUsers) {
+			if (users.length < 2) continue;
+			const broken = users.filter(mountAffected);
+			if (broken.length < 2) continue;
+			downMounts.add(mount);
+			chain.push({
+				id: `mount:${mount}`,
+				name: mount,
+				kind: 'mount',
+				parent: dockerGuest ? `guest:${dockerGuest.id}` : undefined,
+				down: true,
+				reason: t('partage commun')
+			});
+		}
 		for (const container of containerList) {
-			// shortcut: un seul parent par maillon (le réseau prêté, le premier `depends_on`, puis l'indice), assez pour une chaîne.
-			const via = parentOf(container);
+			const via = parentsOfContainer(container).map((name) => `container:${name}`);
+			const shared = [...new Set((container.mounts ?? []).map(shareKey))]
+				.filter((mount) => downMounts.has(mount))
+				.map((mount) => `mount:${mount}`);
+			const allParents = [...new Set([...via, ...shared])];
+			if (!allParents.length && dockerGuest) allParents.push(`guest:${dockerGuest.id}`);
 			chain.push({
 				id: `container:${container.name}`,
 				name: container.name,
 				kind: 'container',
-				parent: via ? `container:${via}` : dockerGuest ? `guest:${dockerGuest.id}` : undefined,
-				// Arrêté, il ne tombe que s'il prête son réseau : d'autres en dépendent, sauf arrêt déclaré.
-				down:
-					!isQuiet(container.name, container.name, 'container') &&
-					(container.state === 'failing' ||
-						(container.state !== 'running' &&
-							(lends.has(container.name) || needed.has(container.name)))),
+				parent: allParents[0],
+				...(allParents.length > 1 ? { parents: allParents } : {}),
+				// Arrêté, il ne tombe que s'il prête son réseau ou qu'un autre en dépend, sauf arrêt déclaré.
+				down: downContainers.has(container.name),
 				reason: container.reason ?? (container.state !== 'running' ? container.status : undefined)
 			});
 		}

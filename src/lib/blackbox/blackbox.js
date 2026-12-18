@@ -1,5 +1,6 @@
 import { createMask } from '#lib/assistant/mask.js';
 import { language, t } from '#lib/i18n/t.js';
+import { parentsOf } from '#lib/providers/impact.js';
 import { describeSignature } from './signatures.js';
 
 /**
@@ -64,7 +65,11 @@ export function lanesOf(chain, subject, now) {
 	let up = /** @type {Link | undefined} */ (subject);
 	while (up && !path.includes(up)) {
 		path.unshift(up);
-		up = up.parent ? byId.get(up.parent) : undefined;
+		const parents = parentsOf(up)
+			.map((id) => byId.get(id))
+			.filter((node) => !!node && !path.includes(node));
+		// Plusieurs parents : privilégier celui qui est tombé (ex. `redis` plutôt que `db` sain).
+		up = parents.find((node) => node?.down) ?? (up.parent ? byId.get(up.parent) : parents[0]);
 	}
 	const root = path.find((link) => link.down) ?? subject;
 	/** @type {Lane[]} */
@@ -80,7 +85,9 @@ export function lanesOf(chain, subject, now) {
 	/** @param {Link} link @param {number} depth */
 	const below = (link, depth) => {
 		const children = chain
-			.filter((other) => other.parent === link.id && !lanes.some((lane) => lane.id === other.id))
+			.filter(
+				(other) => parentsOf(other).includes(link.id) && !lanes.some((lane) => lane.id === other.id)
+			)
 			.sort((a, b) => Number(!!b.down) - Number(!!a.down));
 		for (const child of children) {
 			add(child, depth + 1);
