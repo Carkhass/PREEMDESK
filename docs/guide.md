@@ -119,7 +119,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   - *Scène, onglets et accueil (à droite)* : les vues (Ressources, Calendrier, Topologie, Flux…) deviennent des onglets.
     Le premier onglet est l'accueil (Services, avec Météo, Notes et Liens, personnalisable via ACCUEIL). Cliquer sur une
     sonde l'ouvre dans `◆ CARTES` (◇ GARDER l'épingle au chargement) ; Échap ferme tout et revient à l'accueil. Une
-    source sans carte dédiée y a quand même sa sonde, et les réglages faits ici s'appliquent à la carte sur son desk.
+    source sans carte dédiée y a quand même sa sonde, et les réglages faits ici restent propres à la vue (sans modifier
+    la carte du desk d'origine).
   - *Biomoniteur et tiroir d'incident* : au-dessus des onglets, le biomoniteur résume l'état (NOMINAL, FONCTIONNEL ou
     DÉGRADÉ) avec un pouls calé sur le CPU de la machine la plus chargée (40 à 180/min ; orange si avertissement, plat
     et rouge en panne). `▾` déplie un tracé par machine (6 max.). En cas de panne, il ouvre le tiroir d'incident avec la
@@ -157,6 +158,15 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   mode édition, et le navigateur se souvient de l'onglet ouvert.
 - **Une carte par source.** Deux hyperviseurs, deux cartes : le nom de la source, dans le titre, ouvre le choix. Hors
   ligne aussi : la carte tombée garde le nom de sa source, et peut passer à une autre.
+- **Combien de fois poser une carte (règle des cartes).** Une carte à **source unique** (Hyperviseur, Stockage,
+  Conteneurs, Onduleur, Météo, Box, Maison, API…) se pose **une fois par source et par desk** : sans `sources:`, elle
+  lit la première source déclarée, et la bibliothèque propose une ligne distincte pour chaque source qui n'est pas
+  encore sur le desk. Une carte **multi-sources** (Compteurs, Réseau, Calendrier, Sorties, Lecture, Débit, Services,
+  Alertes, Flux…) se pose **une fois par desk** et réunit ses sources automatiquement. Trois cas particuliers :
+  **Invités** réunit plusieurs hyperviseurs dans la même carte (à cocher dans son titre) ; **Caméras** reste proposée
+  tant qu'il y a plus de caméras que de cartes (chacune choisit les siennes dans son menu `CAMÉRAS`) ; **Onglets** et
+  **Page** se posent autant de fois qu'on veut. Rien n'empêche de reposer une carte sur un autre desk (la bibliothèque
+  signale où elle est déjà), et la vue **POULS** n'affiche chaque carte qu'une fois.
 - **Les invités de plusieurs hyperviseurs.** Dans le titre de la carte Invités, le nom de la source ouvre des cases à
   cocher : chaque hyperviseur coché rejoint la liste, ses invités sous son nom. Un hyperviseur injoignable y est marqué
   HORS LIGNE, les autres restent affichés.
@@ -347,7 +357,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   reste en gris, sans alerte. Proxmox Backup Server, en source, ajoute la vérification de chaque instantané.
 - **Conteneurs :** chaque conteneur de Portainer ou de Docker, ceux en défaut en tête avec leur raison, puis les plus
   gourmands ; le CPU se lit comme `docker stats` (100 % par cœur occupé) et s'affiche au deuxième relevé ; survoler une
-  ligne donne la RAM face à sa limite.
+  ligne donne la RAM face à sa limite. Sur le réseau local, le bouton **LOGS** de chaque ligne ouvre son journal en
+  direct (rafraîchi toutes les 2 s, filtre, pause, suivi, copie, secrets masqués), protégé par la session admin.
 - **Mises à jour :** les images Docker en retard d'après What's Up Docker ou Cup, les plus lourdes d'abord (majeure,
   mineure, correctif). Preemdesk n'interroge pas les registres lui-même : pas de quota Docker Hub entamé.
 - **Historique de l'onduleur.** Sa consommation est gardée par Preemdesk, relevée en fond même page fermée, jusqu'à
@@ -467,7 +478,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   une phrase par ligne, à côté de la config) en glisse une au hasard toutes les cinq infos (`every`) ; une ligne
   `[SYS//NET] texte` s'affiche sous ce nom. Pendant une alerte critique, les phrases se taisent.
 - **Lecteur de flux :** Miniflux ou FreshRSS ajoutent leurs non-lus au bandeau NET//FEED, avec les flux de `feeds:`.
-- **Notes en Markdown**, éditées dans la carte, dans un dossier à soi (un coffre Obsidian, par exemple : `notes.dir`).
+- **Notes en Markdown**, éditées dans la carte, dans un dossier à soi (un coffre Obsidian, par exemple : `notes.dir`,
+  voir [Monter un coffre Obsidian](#monter-un-coffre-obsidian)).
   Une note modifiée ailleurs entre-temps n'est jamais écrasée sans le dire.
 - **Carte Page.** Une page web dans une carte (un panneau Grafana en « d-solo », une page de statut) : sa roue crantée
   prend l'adresse et un titre ; OUVRIR ↗ l'ouvre dans un onglet. Autant de cartes Page qu'on veut par desk. Le service
@@ -538,6 +550,42 @@ tunnel (`http://gluetun:9696`).
 
 - Le navigateur, lui, ne connaît pas ces noms : garde un `href` public par source (`href: https://sonarr.example.org`)
   pour ses liens.
+
+### Monter un coffre Obsidian
+
+Preemdesk n'a besoin ni d'un conteneur Obsidian ni d'API : la carte Notes lit et écrit directement des fichiers
+Markdown ordinaires (`.md`). Monte le dossier de ton coffre dans le conteneur (ou en `:ro` pour la lecture seule) :
+
+```yaml
+services:
+  preemdesk:
+    volumes:
+      - ./data:/data
+      - /chemin/vers/ton/coffre:/data/obsidian
+```
+
+Puis indique ce dossier dans `preemdesk.yaml` (un chemin relatif part du dossier de `preemdesk.yaml` ; par défaut,
+`notes/`). Chaque carte Notes choisit ensuite son fichier (par défaut `notes.md`, sous-dossiers acceptés) :
+
+```yaml
+notes:
+  dir: /data/obsidian
+```
+
+Exemple pour pointer vers `Projets/Homelab.md` dans une carte Notes : règle `file: Projets/Homelab.md` dans ses
+options.
+
+- **Droits :** le conteneur tourne sous l'utilisateur `node` (UID/GID `1000`). Pour modifier tes notes depuis Preemdesk,
+  ce compte doit avoir le droit d'écriture sur le dossier monté.
+- **Synchro :** si ton coffre vit sur un autre poste ou sur téléphone, synchronise ce dossier côté serveur avec
+  Syncthing, Git, Nextcloud ou Obsidian Sync.
+- **Périmètre :** seuls les fichiers `.md` nommés par une carte Notes (plus `notes.md`) sont lus ou écrits ; le reste du
+  coffre reste intact, et les liens symboliques qui sortent du dossier sont refusés. Une note est limitée à
+  200 000 caractères.
+- **Compatibilité et sécurité :** l'en-tête YAML (`---`) est masqué à l'affichage, les liens `[[Page]]` et
+  `[[Page|alias]]` sont rendus lisiblement, et les cases `- [ ]` se cochent directement. L'enregistrement passe par un
+  fichier temporaire caché (`.nom.tmp`) ignoré par Obsidian et les outils de synchro ; si le fichier a changé entre-temps
+  dans Obsidian, Preemdesk signale le conflit avant d'écraser.
 - Joint ainsi, Portainer ne dit plus l'IP de l'hôte Docker. Preemdesk la retrouve par le nom de l'hôte, que Docker
   donne, parmi les invités de Proxmox : un LXC ou une VM porte par défaut le nom de son invité. Sans Proxmox, les
   services restent rangés sous Portainer, mais le bouton SSH de l'hôte Docker disparaît.

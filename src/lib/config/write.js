@@ -24,7 +24,7 @@ import { keepFormat } from './keep-format.js';
  *   diagnose?: boolean,
  *   locale?: string,
  *   deskLabels?: { desk: string, group?: string, pinned?: string[], hide?: string[], bio?: boolean, dock?: boolean },
- *   labelCard?: { desk: string, type: string, sources?: string[] },
+ *   labelCard?: { desk: string, type: string, sources?: string[], from?: { desk: string, index: number } },
  *   serviceOrder?: string[],
  *   unwatched?: string[],
  *   switchedOff?: string[],
@@ -41,6 +41,7 @@ import { keepFormat } from './keep-format.js';
  *   cardEntities?: CardEntitiesEdit,
  *   cardAlerts?: CardAlertsEdit,
  *   cardViews?: CardViewsEdit,
+ *   cardServices?: CardServicesEdit,
  *   cardHide?: CardHideEdit,
  *   cardApi?: CardApiEdit,
  *   cardFrame?: CardFrameEdit,
@@ -60,6 +61,8 @@ import { keepFormat } from './keep-format.js';
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, alerts: Record<string, false | null | { above?: number, below?: number, open?: number, severity?: 'critical' | 'warning' }>, screen?: number }} CardAlertsEdit
  * @typedef {{ cpu?: string, ram?: string, stacked?: boolean, metrics?: string }} NodeViews
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, views: NodeViews, screen?: number }} CardViewsEdit
+ * @typedef {{ size?: string, groupBy?: boolean, compactPods?: boolean, sort?: string }} ServicesOptions
+ * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, options: ServicesOptions, screen?: number }} CardServicesEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, type: string, hide: string[], screen?: number }} CardHideEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, url: string | null, title: string | null, screen?: number }} CardFrameEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, view: 'numbers' | 'list', title?: string, list?: string, fields: { path: string, label?: string, format?: string }[], alert?: { path: string, op: string, value: string | number | boolean, message?: string }, screen?: number }} CardApiEdit
@@ -323,15 +326,24 @@ function findCard(doc, { desk, layout, index, type, screen }) {
 }
 
 /**
- * Donne à un desk en étiquettes une carte à lui, en fin de liste : celle qu'il montre sans qu'aucun desk la porte
- * (un onglet, une carte ajoutée d'office) n'avait nulle part où garder ses réglages.
+ * Donne à un desk en étiquettes une carte à lui, en fin de liste, afin qu'un réglage fait depuis la vue
+ * n'altère pas la carte du desk d'origine. Si `from` est donné, reprend ses `options` et `refresh`.
  * @param {import('yaml').Document} doc
- * @param {{ desk: string, type: string, sources?: string[] }} edit
+ * @param {{ desk: string, type: string, sources?: string[], from?: { desk: string, index: number } }} edit
  */
-function writeLabelCard(doc, { desk, type, sources }) {
+function writeLabelCard(doc, { desk, type, sources, from }) {
 	const path = deskPath(doc, desk);
 	if (!doc.hasIn([...path, 'labels'])) throw new EditRefused('ce desk n’est pas en étiquettes');
-	const card = doc.createNode({ type, ...(sources?.length ? { sources } : {}) }, { flow: true });
+	const card = /** @type {any} */ (
+		doc.createNode({ type, ...(sources?.length ? { sources } : {}) }, { flow: true })
+	);
+	if (from) {
+		const origin = findCard(doc, { desk: from.desk, layout: 'desktop', index: from.index, type }).card;
+		const refresh = origin.get('refresh', true);
+		if (refresh !== undefined) card.set('refresh', typeof refresh.clone === 'function' ? refresh.clone() : refresh);
+		const options = origin.get('options', true);
+		if (options !== undefined) card.set('options', typeof options.clone === 'function' ? options.clone() : options);
+	}
 	const widgets = doc.getIn([...path, 'widgets'], true);
 	if (isSeq(widgets)) widgets.add(card);
 	else {
@@ -519,6 +531,19 @@ function writeCardViews(doc, { desk, layout, index, views, screen }) {
 	const options = card.get('options', true);
 	if (isMap(options)) for (const [key, value] of Object.entries(views)) options.set(key, value);
 	else card.set('options', doc.createNode(views, { flow: true }));
+}
+
+/**
+ * Les options d'affichage d'une carte Services (`size`, `groupBy`, `compactPods`, `sort`), posées sur
+ * cette carte seule afin que chaque desk garde les siennes.
+ * @param {import('yaml').Document} doc
+ * @param {CardServicesEdit} edit
+ */
+function writeCardServices(doc, { desk, layout, index, options: patch, screen }) {
+	const { card } = findCard(doc, { desk, layout, index, type: 'services', screen });
+	const options = card.get('options', true);
+	if (isMap(options)) for (const [key, value] of Object.entries(patch)) options.set(key, value);
+	else card.set('options', doc.createNode(patch, { flow: true }));
 }
 
 /**
@@ -751,6 +776,7 @@ export function applyEdits(text, edits) {
 	if (edits.cardEntities) writeCardEntities(doc, edits.cardEntities);
 	if (edits.cardAlerts) writeCardAlerts(doc, edits.cardAlerts);
 	if (edits.cardViews) writeCardViews(doc, edits.cardViews);
+	if (edits.cardServices) writeCardServices(doc, edits.cardServices);
 	if (edits.cardHide) writeCardHide(doc, edits.cardHide);
 	if (edits.cardApi) writeCardApi(doc, edits.cardApi);
 	if (edits.cardFrame) writeCardFrame(doc, edits.cardFrame);

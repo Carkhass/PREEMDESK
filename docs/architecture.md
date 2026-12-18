@@ -427,6 +427,14 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
 
 - **un "TOP"** pour voir les processus d'un hyperviseur/lxc/vm : fait pour toute machine Glances (TOP ▸ sur sa carte
   Hyperviseur). Restent les invités Proxmox, qui n'exposent pas leurs processus : un Glances dans l'invité.
+- **Journaux en direct par conteneur** — Fait : bouton `LOGS` sur chaque ligne de la carte Conteneurs (`ContainerLogs.svelte`),
+  masqué en démo et hors LAN (`screenWidget` pose `logs: false`). Lit `GET /api/containers/<source>/<name>/logs` (fermé
+  hors LAN dans `CLOSED_OUTSIDE`, exige une session admin — `401` déverrouillable en place comme la boîte noire —,
+  `Cache-Control: no-store`). Côté serveur, `containerLogs()` résout l'instance Docker ou Portainer par `sourcesFor([source])`
+  sans jamais exposer d'identifiant ni d'environnement, met en cache `tty` (5 min, borné), masque les secrets via
+  `maskSecrets()` avant de tronquer à 2 000 caractères et réutilise `createContainerReader.logs()`. Relevé incrémental
+  toutes les 2 s tant que la fenêtre est ouverte, visible et non en pause, dédoublonné sur la frontière de seconde par
+  `appendLiveLines()` (filtre, choix 100–1 000 lignes, pause/reprise, suivi auto, vider, copier).
 - **Caméras en grand** — Fait : un clic sur une caméra l'agrandit en lightbox (View Transitions), flux principal de go2rtc
   en direct, ses dernières détections, OUVRIR FRIGATE ; le vrai direct (go2rtc en MSE, relayé) aussi dans les vignettes,
   14 à 16 images/s au lieu de 3 (vérifié sur Frigate 0.18). Détections cliquables (miniature, instantané, clip relayés

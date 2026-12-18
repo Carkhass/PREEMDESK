@@ -553,6 +553,8 @@
 	let serviceOrderDraft = $state(null);
 	/** Les tuiles de la carte Services s'attrapent. Le reste du desk ne bouge pas. */
 	let arrangingServices = $state(false);
+	/** La carte Services en cours de réorganisation, pour poser `sort: 'custom'` sur elle seule. @type {any} */
+	let arrangingServicesSlot = $state(null);
 	/** La carte activée au doigt ; `null` sans carte active. @type {string | null} */
 	let touchedKey = $state(null);
 	$effect(() => {
@@ -2040,11 +2042,15 @@
 		const placed = draft[scope].widgets;
 		const usable = cardUsable;
 		const instances = data.edit.sources ?? [];
-		// Les desks où chaque carte est déjà posée, en onglet aussi : on voit d'un coup d'œil ce qui manque.
-		const deskCards = parked.map((/** @type {any} */ item, /** @type {number} */ i) => ({
-			name: item.name,
-			widgets: i === current ? placed : item.desktop.widgets
-		}));
+		// Les desks à cartes où chaque carte est déjà posée, en onglet aussi (les vues en étiquettes comme PULSE
+		// agrègent virtuellement toutes les sources et ne sont pas des desks où l'on pose des cartes).
+		const deskCards = parked
+			.map((/** @type {any} */ item, /** @type {number} */ i) => ({
+				name: item.name,
+				labels: item.labels,
+				widgets: i === current ? placed : item.desktop.widgets
+			}))
+			.filter((item) => !item.labels);
 		/** @param {string} type @param {string} [source] */
 		const placedIn = (type, source) =>
 			deskCards
@@ -2225,14 +2231,22 @@
 	 */
 	function placeOf(slot) {
 		const at = { desk: currentId, layout: 'desktop', index: slot.index };
-		if (slot.home) return { at: { ...at, ...slot.home } };
 		if (deskViews[current]?.labels) {
+			// Sur une vue en étiquettes (PULSE), on n'altère jamais la carte d'un autre desk : on crée une
+			// copie propre à la vue (en reprenant les options d'origine) si elle n'en a pas encore.
+			if (slot.home?.desk === currentId) return { at: { ...at, ...slot.home } };
 			const { sources } = parseDataKey(slot.dataKey);
 			return {
 				at: { ...at, index: desks[current].own },
-				labelCard: { desk: currentId, type: slot.type, sources }
+				labelCard: {
+					desk: currentId,
+					type: slot.type,
+					sources,
+					...(slot.home ? { from: { desk: slot.home.desk, index: slot.home.index } } : {})
+				}
 			};
 		}
+		if (slot.home) return { at: { ...at, ...slot.home } };
 		return { at: { ...at, screen: deskViews[current]?.variant || undefined } };
 	}
 
@@ -2294,8 +2308,10 @@
 	async function chooseSource(slot, names) {
 		sourceBusy = slot.key;
 		sourceErrors = { ...sourceErrors, [slot.key]: '' };
+		const placed = placeOf(slot);
 		const error = await postEdits({
-			cardSources: { ...placeOf(slot).at, type: slot.type, sources: names }
+			...(placed.labelCard ? { labelCard: placed.labelCard } : {}),
+			cardSources: { ...placed.at, type: slot.type, sources: names }
 		});
 		sourceBusy = '';
 		if (error) {
@@ -2310,7 +2326,7 @@
 	 * cette carte seule, en une écriture même s'il en touche plusieurs. Rend le refus du serveur, ou une
 	 * chaîne vide.
 	 * @param {any} slot
-	 * @param {Partial<Record<'cardCams' | 'cardEvery' | 'cardRange' | 'cardRefresh' | 'cardMachines' | 'cardInterfaces' | 'cardViews' | 'cardHide' | 'cardEntities' | 'cardAlerts' | 'cardApi' | 'cardFrame', Record<string, unknown>>>} edits
+	 * @param {Partial<Record<'cardCams' | 'cardEvery' | 'cardRange' | 'cardRefresh' | 'cardMachines' | 'cardInterfaces' | 'cardViews' | 'cardServices' | 'cardHide' | 'cardEntities' | 'cardAlerts' | 'cardApi' | 'cardFrame', Record<string, unknown>>>} edits
 	 */
 	async function writeCard(slot, edits) {
 		const { at, labelCard } = placeOf(slot);
@@ -2411,19 +2427,23 @@
 
 	function stopArranging() {
 		arrangingServices = false;
+		arrangingServicesSlot = null;
 		serviceOrderDraft = null;
 		arrangeMessage = '';
 	}
 
 	/**
-	 * Écrit l'ordre choisi, et le classement avec : le choix de CUSTOM n'était qu'un aperçu dans
-	 * l'adresse, l'ordre ne s'afficherait plus au prochain chargement.
+	 * Écrit l'ordre choisi, et le classement `custom` sur la carte Services en cours.
 	 */
 	async function saveServiceOrder() {
 		savingServiceOrder = true;
 		arrangeMessage = '';
+		const placed = arrangingServicesSlot ? placeOf(arrangingServicesSlot) : null;
 		const error = await postEdits({
-			appearance: { serviceSort: 'custom' },
+			...(placed?.labelCard ? { labelCard: placed.labelCard } : {}),
+			...(placed
+				? { cardServices: { ...placed.at, options: { sort: 'custom' } } }
+				: { appearance: { serviceSort: 'custom' } }),
 			...(serviceOrderDraft ? { serviceOrder: serviceOrderDraft } : {})
 		});
 		if (error) arrangeMessage = error;
@@ -2509,17 +2529,6 @@
 		<span class="frozen-badge font-mono">NO SIGNAL · il y a {since}</span>
 	{/if}
 {/snippet}
-{#snippet servicesControls()}
-	<ServicesControls
-		{appearance}
-		arranging={arrangingServices}
-		saving={savingServiceOrder}
-		onarrange={data.edit.enabled && !editing ? () => (arrangingServices = true) : undefined}
-		onvalidate={saveServiceOrder}
-		oncancel={stopArranging}
-		onrecheck={data.zone === 'lan' ? recheckServices : undefined}
-	/>
-{/snippet}
 {#snippet slotCard(
 	/** @type {any} */ slot,
 	/** @type {boolean} */ fill,
@@ -2527,6 +2536,26 @@
 	/** @type {boolean} */ onBoard = false
 )}
 	{@const { Component, meta } = WIDGETS[slot.type]}
+	{#snippet servicesControls()}
+		<ServicesControls
+			{appearance}
+			options={slot.options}
+			onchange={data.edit.enabled && !editing && !data.emptyInstance
+				? (/** @type {any} */ patch) => writeCard(slot, { cardServices: { options: patch } })
+				: undefined}
+			arranging={arrangingServices}
+			saving={savingServiceOrder}
+			onarrange={data.edit.enabled && !editing
+				? () => {
+						arrangingServicesSlot = slot;
+						arrangingServices = true;
+					}
+				: undefined}
+			onvalidate={saveServiceOrder}
+			oncancel={stopArranging}
+			onrecheck={data.zone === 'lan' ? recheckServices : undefined}
+		/>
+	{/snippet}
 	<div
 		class="slot"
 		class:frozen={frozenFor(slot.dataKey)}

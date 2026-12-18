@@ -779,6 +779,13 @@ export const EditsSchema = v.object({
 			type: v.picklist(WIDGET_TYPES),
 			sources: v.optional(
 				v.pipe(v.array(v.pipe(v.string(), v.regex(SOURCE_NAME))), v.maxLength(20))
+			),
+			// Carte d'origine sur un autre desk : copie ses options et son rythme avant d'écrire la modification.
+			from: v.optional(
+				v.object({
+					desk: DeskId,
+					index: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(40))
+				})
 			)
 		})
 	),
@@ -928,6 +935,21 @@ export const EditsSchema = v.object({
 				ram: v.optional(choice('ramView')),
 				stacked: v.optional(v.boolean()),
 				metrics: v.optional(choice('metricStyle'))
+			}),
+			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
+		})
+	),
+	// Les options d'affichage d'une carte Services (taille, socles, conteneurs compacts, ordre), par carte.
+	cardServices: v.optional(
+		v.object({
+			desk: DeskId,
+			layout: v.picklist(['desktop', 'wide']),
+			index: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(40)),
+			options: v.strictObject({
+				size: v.optional(choice('serviceSize')),
+				groupBy: v.optional(v.boolean()),
+				compactPods: v.optional(v.boolean()),
+				sort: v.optional(choice('serviceSort'))
 			}),
 			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
 		})

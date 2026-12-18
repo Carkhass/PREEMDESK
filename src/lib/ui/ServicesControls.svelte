@@ -6,8 +6,12 @@
 
 	/**
 	 * `onarrange` n'est donné que si l'on peut écrire le YAML : sans lui, pas de crayon.
+	 * `onchange` écrit les options d'affichage sur cette carte seule ; absent (extérieur / lecture seule),
+	 * les changements passent par `chooseAppearance` (aperçu temporaire dans l'URL).
 	 * @type {{
 	 *   appearance: import('#lib/theme/appearance.js').Appearance,
+	 *   options?: { size?: 'sm' | 'md' | 'lg', groupBy?: boolean, compactPods?: boolean, sort?: 'status' | 'config' | 'name' | 'custom' },
+	 *   onchange?: (patch: { size?: 'sm' | 'md' | 'lg', groupBy?: boolean, compactPods?: boolean, sort?: 'status' | 'config' | 'name' | 'custom' }) => Promise<unknown>,
 	 *   arranging?: boolean,
 	 *   saving?: boolean,
 	 *   onarrange?: () => void,
@@ -19,6 +23,8 @@
 	 */
 	let {
 		appearance,
+		options,
+		onchange,
 		arranging = false,
 		saving = false,
 		onarrange,
@@ -26,6 +32,7 @@
 		oncancel,
 		onrecheck
 	} = $props();
+	const uid = $props.id();
 
 	let checking = $state(false);
 	/** @param {MouseEvent} event */
@@ -47,39 +54,48 @@
 		lg: { label: 'L', next: 'sm' }
 	};
 	const currentSize = $derived(
-		appearance.serviceSize === 'sm' && appearance.servicesXl ? 'lg' : appearance.serviceSize
+		options?.size ??
+			(appearance.serviceSize === 'sm' && appearance.servicesXl ? 'lg' : appearance.serviceSize)
 	);
 	const sizeInfo = $derived(SIZES[currentSize] ?? SIZES.sm);
+	const currentGroupBy = $derived(options?.groupBy ?? appearance.serviceGroupBy);
+	const currentCompactPods = $derived(options?.compactPods ?? appearance.serviceCompactPods);
 
 	/**
-	 * Change la taille des tuiles et efface l'ancien booléen `servicesXl` s'il forçait `lg`.
+	 * Change la taille des tuiles de cette carte (ou de l'aperçu URL en lecture seule).
 	 * @param {Event} event
 	 * @param {'sm' | 'md' | 'lg'} next
 	 */
 	async function setSize(event, next) {
 		const button = /** @type {Element} */ (event.currentTarget);
-		if (appearance.servicesXl && next !== 'lg') await chooseAppearance('servicesXl', false);
-		await chooseAppearance('serviceSize', next);
+		if (onchange) await onchange({ size: next });
+		else {
+			if (appearance.servicesXl && next !== 'lg') await chooseAppearance('servicesXl', false);
+			await chooseAppearance('serviceSize', next);
+		}
 		glitchCard(button);
 	}
 
-	/** @type {Record<string, { label: string, next: string }>} */
+	/** @type {Record<string, { label: string, next: 'status' | 'config' | 'name' | 'custom' }>} */
 	const SORTS = {
 		status: { label: t('ALERTES'), next: 'config' },
 		config: { label: 'CONFIG', next: 'name' },
 		name: { label: 'A → Z', next: 'custom' },
 		custom: { label: t('PERSO'), next: 'status' }
 	};
-	const sort = $derived(SORTS[appearance.serviceSort]);
+	const currentSort = $derived(options?.sort ?? appearance.serviceSort);
+	const sort = $derived(SORTS[currentSort] ?? SORTS.status);
 
 	/**
 	 * @param {Event} event
-	 * @param {string} key
+	 * @param {'serviceSort' | 'serviceGroupBy' | 'serviceCompactPods'} appearanceKey
+	 * @param {{ size?: 'sm' | 'md' | 'lg', groupBy?: boolean, compactPods?: boolean, sort?: 'status' | 'config' | 'name' | 'custom' }} patch
 	 * @param {string | boolean} value
 	 */
-	async function act(event, key, value) {
+	async function act(event, appearanceKey, patch, value) {
 		const button = /** @type {Element} */ (event.currentTarget);
-		await chooseAppearance(key, value);
+		if (onchange) await onchange(patch);
+		else await chooseAppearance(appearanceKey, value);
 		glitchCard(button);
 	}
 
@@ -111,7 +127,8 @@
 		data-active
 		disabled={arranging}
 		aria-label={t('Ordre des services : {order}. Changer d’ordre.', { order: sort.label })}
-		onclick={(e) => act(e, 'serviceSort', sort.next)}>{t('ORDRE')} : {sort.label}</button
+		onclick={(e) => act(e, 'serviceSort', { sort: sort.next }, sort.next)}
+		>{t('ORDRE')} : {sort.label}</button
 	>
 	{#if onrecheck}
 		<button
@@ -142,7 +159,7 @@
 		<button type="button" class="cw-card-action" disabled={saving} onclick={oncancel}
 			>{t('ANNULER')}</button
 		>
-	{:else if onarrange && appearance.serviceSort === 'custom'}
+	{:else if onarrange && currentSort === 'custom'}
 		<button
 			bind:this={pencil}
 			type="button"
@@ -167,7 +184,7 @@
 					<label class="segment">
 						<input
 							type="radio"
-							name="service-size"
+							name="service-size-{uid}"
 							class="sr-only"
 							checked={currentSize === key}
 							onchange={(e) => setSize(e, key)}
@@ -185,8 +202,9 @@
 			<input
 				type="checkbox"
 				class="sr-only"
-				checked={appearance.serviceGroupBy}
-				onchange={(e) => act(e, 'serviceGroupBy', e.currentTarget.checked)}
+				checked={currentGroupBy}
+				onchange={(e) =>
+					act(e, 'serviceGroupBy', { groupBy: e.currentTarget.checked }, e.currentTarget.checked)}
 			/>
 			<span class="switch" aria-hidden="true"></span>
 		</label>
@@ -199,8 +217,14 @@
 			<input
 				type="checkbox"
 				class="sr-only"
-				checked={appearance.serviceCompactPods}
-				onchange={(e) => act(e, 'serviceCompactPods', e.currentTarget.checked)}
+				checked={currentCompactPods}
+				onchange={(e) =>
+					act(
+						e,
+						'serviceCompactPods',
+						{ compactPods: e.currentTarget.checked },
+						e.currentTarget.checked
+					)}
 			/>
 			<span class="switch" aria-hidden="true"></span>
 		</label>

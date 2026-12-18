@@ -294,14 +294,14 @@ export function createContainerReader(kind, { url = DOCKER_SOCKET, key, insecure
 		},
 		/**
 		 * @param {{ id: string, environment: number }} handle
-		 * @param {{ since: number, tty?: boolean }} options `since` en secondes.
+		 * @param {{ since: number, tty?: boolean, tail?: number }} options `since` en secondes.
 		 */
-		logs: async (handle, { since, tty }) => {
+		logs: async (handle, { since, tty, tail = LOG_TAIL }) => {
 			const query = new URLSearchParams({
 				stdout: '1',
 				stderr: '1',
 				timestamps: '1',
-				tail: String(LOG_TAIL),
+				tail: String(tail),
 				since: String(since)
 			});
 			const { buffer } = await get(`${base(handle)}/logs?${query}`, {

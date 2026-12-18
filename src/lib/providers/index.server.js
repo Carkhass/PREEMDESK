@@ -14,7 +14,8 @@ import {
 } from '#lib/config/instances.js';
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { CONFIG_DIR, canEditConfig, getConfig } from '#lib/config/load.server.js';
+import { CONFIG_DIR, canEditConfig, getConfig, secretValues } from '#lib/config/load.server.js';
+import { isErrorLine, maskSecrets } from '#lib/blackbox/logs.js';
 import { noteFilesOf } from '#lib/notes.js';
 import { promptHost } from '#lib/terminal/machines.js';
 import { notesDir, readNotes } from './notes.server.js';
@@ -2187,6 +2188,45 @@ export async function machineTop(name, by) {
 	const instance = sources().instances.find((item) => item.name === name);
 	if (instance?.kind !== 'glances') return null;
 	return (await sourcesFor([name]).glances?.top(by)) ?? null;
+}
+
+const TTY_TTL_MS = 5 * 60_000;
+const MAX_LIVE_LINE = 2000;
+/** @type {Map<string, { tty: boolean, at: number }>} */
+const containerTty = new Map();
+
+/**
+ * Les dernières lignes du journal d'un conteneur, masquées des secrets connus, pour le lecteur en direct.
+ * `null` si la source (Docker ou Portainer) ou le conteneur n'existe pas.
+ * @param {string} source Nom de l'instance dans `providers`.
+ * @param {string} name Nom du conteneur.
+ * @param {{ since?: number, tail?: number }} [options] `since` en secondes entières.
+ */
+export async function containerLogs(source, name, { since = 0, tail = 200 } = {}) {
+	const instance = sources().instances.find((item) => item.name === source);
+	if (!instance || (instance.kind !== 'portainer' && instance.kind !== 'docker')) return null;
+	const { reader, handles } = sourcesFor([source]).blackbox;
+	if (!reader) return null;
+	const handle = (await handles()).find((one) => one.name === name);
+	if (!handle) return null;
+	const key = `${source}:${handle.id}`;
+	const now = Date.now();
+	const cached = containerTty.get(key);
+	let tty = cached && now - cached.at < TTY_TTL_MS ? cached.tty : undefined;
+	if (tty === undefined) {
+		tty = (await reader.inspect(handle)).tty === true;
+		containerTty.delete(key);
+		containerTty.set(key, { tty, at: now });
+		if (containerTty.size > 200) containerTty.delete(containerTty.keys().next().value ?? '');
+	}
+	const secrets = secretValues();
+	const raw = await reader.logs(handle, { since, tail, tty });
+	const lines = raw.map((/** @type {import('#lib/blackbox/logs.js').Line} */ line) => {
+		// Coupée après le masquage : un secret à cheval sur la coupe ne passe pas.
+		const text = maskSecrets(line.text, secrets).slice(0, MAX_LIVE_LINE);
+		return { t: line.t, text, err: isErrorLine(text) };
+	});
+	return { source, name: handle.name, lines };
 }
 
 /**

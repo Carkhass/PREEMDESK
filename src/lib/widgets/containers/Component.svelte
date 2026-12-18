@@ -3,13 +3,18 @@
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
 	import { t } from '#lib/i18n/t.js';
 	import Panel from '#lib/ui/Panel.svelte';
+	import ContainerLogs from './ContainerLogs.svelte';
 
 	/**
 	 * Chaque conteneur : ceux en défaut d'abord, avec leur raison, puis ceux qui tournent, les plus
 	 * gourmands en tête, puis les arrêtés. Le CPU se lit comme `docker stats` : 100 % par cœur occupé.
-	 * @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading' }}
+	 * @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading', source?: string }}
 	 */
-	let { data, status } = $props();
+	let { data, status, source } = $props();
+
+	/** Bouton LOGS masqué en démo et hors du réseau local (`screenWidget` pose `logs: false`). */
+	const canLogs = $derived(source !== 'mock' && !!data?.source && data?.logs !== false);
+	let logsFor = $state('');
 
 	/** @param {number | null} cpu */
 	const cpuText = (cpu) =>
@@ -39,10 +44,10 @@
 		</span>
 	{/snippet}
 
-	<div class="wrap font-mono">
+	<div class="wrap font-mono" class:with-logs={canLogs}>
 		<div class="row head cw-label" aria-hidden="true">
 			<span></span><span>{t('NOM')}</span><span class="num">CPU</span><span class="num">RAM</span
-			><span class="num since">{t('DEPUIS')}</span>
+			><span class="num since">{t('DEPUIS')}</span>{#if canLogs}<span></span>{/if}
 		</div>
 		<ul class="list">
 			<!-- Deux hôtes de Portainer peuvent avoir chacun leur « caddy » : le rang départage. -->
@@ -58,6 +63,14 @@
 						<span class="num">{row.state === 'running' ? memText(row.mem) : ''}</span>
 						<span class="num since">{row.status}</span>
 					{/if}
+					{#if canLogs}
+						<button
+							type="button"
+							class="logs-btn cw-card-action font-mono"
+							aria-label={t('Journal de {name}', { name: row.name })}
+							onclick={() => (logsFor = row.name)}>LOGS</button
+						>
+					{/if}
 					<span class="sr-only">
 						{row.state === 'running'
 							? t('en marche')
@@ -70,6 +83,10 @@
 		</ul>
 	</div>
 </Panel>
+
+{#if logsFor && canLogs}
+	<ContainerLogs source={data.source} name={logsFor} onclose={() => (logsFor = '')} />
+{/if}
 
 <style>
 	.wrap {
@@ -100,6 +117,22 @@
 		border-bottom: 1px solid color-mix(in srgb, var(--color-line) 55%, transparent);
 		font-size: 0.72rem;
 	}
+	.with-logs .row {
+		grid-template-columns: 0.45rem minmax(0, 1fr) 6ch 6ch 6ch auto;
+	}
+	.logs-btn {
+		padding: 0 0.35rem;
+		min-height: 1.25rem;
+		color: var(--color-label);
+		font-size: 0.58rem;
+		letter-spacing: 0.08em;
+		line-height: 1;
+	}
+	.row:hover .logs-btn,
+	.row[data-state='failing'] .logs-btn,
+	.logs-btn:focus-visible {
+		color: var(--color-bright);
+	}
 	/* La grille garde la taille des lignes (ses colonnes sont en `ch`) : seul le texte rapetisse. */
 	.head {
 		min-height: 1.2rem;
@@ -127,7 +160,7 @@
 		color: var(--color-label);
 	}
 	.reason {
-		grid-column: 3 / -1;
+		grid-column: 3 / span 3;
 		color: var(--color-warn);
 		text-align: right;
 	}
@@ -149,12 +182,22 @@
 		.row {
 			grid-template-columns: 0.45rem minmax(0, 1fr) 6ch 6ch;
 		}
+		.with-logs .row {
+			grid-template-columns: 0.45rem minmax(0, 1fr) 6ch 6ch auto;
+		}
 		.since {
 			display: none;
 		}
+		.reason,
 		.row[data-state='stopped'] .since {
 			display: block;
-			grid-column: 3 / -1;
+			grid-column: 3 / span 2;
+		}
+	}
+	@media (pointer: coarse) {
+		.logs-btn {
+			min-height: var(--hit);
+			padding-inline: 0.6rem;
 		}
 	}
 </style>

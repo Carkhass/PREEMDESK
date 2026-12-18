@@ -3,6 +3,20 @@
 Les versions suivent [SemVer](https://semver.org/lang/fr/) : avant 1.0, une version mineure peut changer le YAML,
 toujours relu sans perte (l'ancien format se convertit au premier enregistrement).
 
+## Non publié
+
+- **Logs en direct par conteneur.** Chaque ligne de la carte Conteneurs dispose d'un bouton `LOGS` (réseau local
+  uniquement, masqué en démo) ouvrant une fenêtre de journal rafraîchie toutes les 2 s, protégée par le mot de passe
+  admin (déverrouillage en place) et avec masquage des secrets. Filtre, taille (100 à 1 000 lignes), pause/reprise,
+  suivi automatique, vidage et copie inclus (`GET /api/containers/<source>/<name>/logs`).
+- **Réglages de cartes indépendants par desk (y compris PULSE).** Modifier une carte depuis une vue en étiquettes
+  (`PULSE`) crée désormais une copie propre à cette vue (en reprenant ses options et son rythme) sans modifier le desk
+  d'origine (`labelCard.from`). Les options d'affichage de la carte **Services** (taille `S`/`M`/`L`, groupement par
+  gestionnaire, conteneurs compacts, ordre) s'enregistrent par carte (`cardServices`, avec repli sur `appearance.*`
+  pour les configurations existantes), et la bibliothèque n'affiche plus `posée : PULSE` pour les vues en étiquettes.
+- **Documentation (FR et EN).** Ajout dans `docs/guide.md` et `docs/guide.en.md` des sections expliquant comment monter
+  un coffre Obsidian dans le conteneur (`notes.dir`) et la règle de placement des cartes (source unique vs multi-sources).
+
 ## 0.10.3 — 18 décembre 2026
 
 - **Sécurité — frein de connexion et cookie terminal** (merci à `angusmaul`, GHSA-6rv8-9h68-xfxc) : sans

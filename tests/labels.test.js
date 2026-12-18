@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse } from 'yaml';
 import * as v from 'valibot';
-import { homeCards, labelledCards, toDesks } from '#lib/widgets/layout.js';
+import { homeCards, labelledCards, resolveLayout, toDesks } from '#lib/widgets/layout.js';
+import { DEFAULTS } from '#lib/theme/appearance.js';
 import { applyEdits, EditRefused } from '#lib/config/write.js';
 import { ConfigSchema } from '#lib/config/schema.js';
 
@@ -255,4 +256,65 @@ test('étiquettes : l’accueil a Services d’office, Liens s’il y a des favo
 	// Une carte posée ailleurs compte : pas de doublon.
 	const vue = toDesks(LAYOUTS, [], [{ group: 'Homelab' }]).find((desk) => desk.id === 'vue');
 	assert.deepEqual(types(vue?.desktop.widgets ?? []).slice(-3), ['services', 'links', 'notes']);
+});
+
+test('étiquettes : cloner une carte depuis un autre desk conserve ses options et isole Services par desk', () => {
+	const yaml = `
+layouts:
+  desktop:
+    columns: [1fr]
+    widgets:
+      - { type: services, col: 1, refresh: 30, options: { groupBy: false } }
+  desks:
+    - id: vue
+      name: VUE
+      labels: {}
+`;
+	const edited = applyEdits(yaml, {
+		labelCard: { desk: 'vue', type: 'services', from: { desk: 'main', index: 0 } },
+		cardServices: { desk: 'vue', layout: 'desktop', index: 0, options: { size: 'md' } }
+	});
+	const doc = parse(edited);
+	// Le desk d'origine reste intact.
+	assert.deepEqual(doc.layouts.desktop.widgets[0], {
+		type: 'services',
+		col: 1,
+		refresh: 30,
+		options: { groupBy: false }
+	});
+	// La vue en étiquettes reçoit sa propre copie, options et rythme repris.
+	assert.deepEqual(doc.layouts.desks[0].widgets[0], {
+		type: 'services',
+		refresh: 30,
+		options: { groupBy: false, size: 'md' }
+	});
+	// resolveLayout applique les options de chaque carte en priorité, et ne tasse Compteurs que si Services est en L sur ce desk.
+	const deskA = resolveLayout(
+		{
+			columns: ['1fr'],
+			mobile: [],
+			widgets: [
+				{ type: 'services', col: 1, options: { size: 'lg', sort: 'name' } },
+				{ type: 'counters', col: 1 }
+			]
+		},
+		{ ...DEFAULTS, serviceSize: 'sm', serviceSort: 'status' }
+	);
+	assert.equal(deskA[0].main[0].options.size, 'lg');
+	assert.equal(deskA[0].main[0].options.xl, true);
+	assert.equal(deskA[0].main[0].options.sort, 'name');
+	assert.equal(deskA[0].main[1].options.compact, true);
+	const deskB = resolveLayout(
+		{
+			columns: ['1fr'],
+			mobile: [],
+			widgets: [
+				{ type: 'services', col: 1, options: { size: 'sm' } },
+				{ type: 'counters', col: 1 }
+			]
+		},
+		{ ...DEFAULTS, serviceSize: 'lg' }
+	);
+	assert.equal(deskB[0].main[0].options.size, 'sm');
+	assert.equal(deskB[0].main[1].options.compact, false);
 });

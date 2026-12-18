@@ -1489,6 +1489,22 @@ export const UI_EN = {
 	'/ {total} en marche': '/ {total} running',
 	NOM: 'NAME',
 	DEPUIS: 'UPTIME',
+	'Filtrer les journaux': 'Filter logs',
+	'Nombre de lignes': 'Line count',
+	PAUSE: 'PAUSE',
+	REPRENDRE: 'RESUME',
+	'Les journaux en direct demandent le mot de passe admin.':
+		'Live logs require the admin password.',
+	'Impossible de lire les journaux (HTTP {status}).': 'Unable to read logs (HTTP {status}).',
+	'Source Docker ou Portainer injoignable.': 'Docker or Portainer source unreachable.',
+	'Aucune ligne ne correspond au filtre.': 'No lines match the filter.',
+	'Aucune ligne pour l’instant.': 'No lines yet.',
+	SUIVRE: 'FOLLOW',
+	'EN PAUSE': 'PAUSED',
+	'EN DIRECT · 2 s': 'LIVE · 2 s',
+	'{shown} / {total} lignes': '{shown} / {total} lines',
+	'{n} lignes': '{n} lines',
+	'Secrets masqués': 'Secrets redacted',
 	'en défaut': 'failing',
 
 	// Widget Compteurs

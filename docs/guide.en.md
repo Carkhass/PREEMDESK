@@ -121,6 +121,14 @@ Things Preemdesk does out of the box—or that are worth knowing about.
 - **Tabbed cards.** Stack multiple cards into one slot via **+ TABS** in Edit mode; the active tab is remembered.
 - **Multi-instance cards.** Multiple hypervisors or NASes get separate cards—click the source name in the title to
   choose.
+- **Card placement rule.** A **single-source** card (Hypervisor, Storage, Containers, UPS, Weather, Router, Home,
+  API…) can be placed **once per source, per desk**: without `sources:`, it reads the first declared source, and the
+  library offers a separate entry for every remaining source not yet on that desk. A **multi-source** card (Counters,
+  Network, Calendar, Releases, Now Playing, Speed, Services, Alerts, Flow…) can be placed **once per desk** and
+  aggregates its sources automatically. Three exceptions: **Guests** merges several hypervisors into one card (tick them
+  in its title); **Cameras** stays available as long as you have more cameras than cards (each picks its own via
+  **CAMERAS**); **Tabs** and **Web Page** can be placed as many times as you like. You can still place the same card on
+  another desk (the library flags where it already lives), and **PULSE** shows each card only once.
 - **Guests from several hypervisors.** In the Guests card title, the source name opens checkboxes: each ticked
   hypervisor joins the list, its guests under its name. An unreachable one shows as OFFLINE; the others stay.
 - **Per-card visibility & refresh rate.** Hovering a card title reveals its gear icon: toggle sub-blocks (`options.hide`)
@@ -181,7 +189,8 @@ Things Preemdesk does out of the box—or that are worth knowing about.
 - **Hosts, Storage & Containers.** Proxmox, Unraid, TrueNAS, Synology DSM, Linux via Node Exporter (`docs/probes.en.md`),
   Glances (with live `TOP`), and Beszel. CPU ring/heartbeat/oscilloscope/ridgeline views, RAM matrix, 5-min temperature
   means, SMART disk health & SSD wear (Proxmox, Unraid, Synology, Scrutiny), Proxmox & PBS backups, Docker/Portainer
-  containers, WUD/Cup image updates, and NUT / apcupsd UPS with 1-year history.
+  containers (with live per-container `LOGS`, LAN + admin session, secrets redacted), WUD/Cup image updates, and NUT /
+  apcupsd UPS with 1-year history.
 - **Network.** Zero-install TCP latency/jitter/loss monitoring, built-in LibreSpeed test (or Speedtest Tracker /
   MySpeed), per-interface traffic graphs, Freebox/OPNsense/UniFi/OpenWrt router metrics, Cloudflare Tunnel + DNS filters
   (AdGuard, Pi-hole, Technitium), automatic HTTPS certificate checks (including Caddy, NPM, Traefik), Uptime Kuma /
@@ -194,7 +203,8 @@ Things Preemdesk does out of the box—or that are worth knowing about.
   timeline + replay clips + optional ONVIF PTZ).
 - **Home, News, Notes & Generic Cards.** Home Assistant summary + per-entity 24 h curves and alert thresholds, Open-Meteo
   weather, Bookmarks (`LINKS`), `NET//FEED` ticker (RSS/Atom, Miniflux, FreshRSS, plus built-in bilingual FR/EN
-  `choom.txt` cyberpunk phrases or your own custom file), Markdown **Notes** (Obsidian-vault compatible), embedded
+  `choom.txt` cyberpunk phrases or your own custom file), Markdown **Notes** (Obsidian-vault compatible, see
+  [Mounting an Obsidian Vault](#mounting-an-obsidian-vault)), embedded
   **Web Page** card, and generic JSON **API** card (visual field picker, alert rules, templates for Gitea/Forgejo,
   Bazarr, Healthchecks, Syncthing).
 
@@ -244,6 +254,40 @@ VPN-routed services).
 - Keep a public `href` (`href: https://sonarr.example.org`) so browser clicks work.
 - Preemdesk matches the Docker host by hostname among Proxmox guests; IP:port addresses and container names can be
   mixed freely.
+
+### Mounting an Obsidian Vault
+
+No Obsidian container or API is needed: the Notes card reads and writes plain Markdown (`.md`) files directly. Mount
+your vault directory into the container (or add `:ro` for read-only display):
+
+```yaml
+services:
+  preemdesk:
+    volumes:
+      - ./data:/data
+      - /path/to/your/vault:/data/obsidian
+```
+
+Then point `notes.dir` to it in `preemdesk.yaml` (relative paths are resolved from `preemdesk.yaml`'s folder; default is
+`notes/`). Each Notes card selects its own file (defaults to `notes.md`; subfolders are supported):
+
+```yaml
+notes:
+  dir: /data/obsidian
+```
+
+To display `Projects/Homelab.md` in a Notes card, set `file: Projects/Homelab.md` in its options.
+
+- **Permissions:** the container runs as `node` (UID/GID `1000`). To edit notes from Preemdesk, UID `1000` must be able
+  to write to the mounted directory.
+- **Sync:** if your vault lives on a desktop or phone, sync the mounted folder on the server using Syncthing, Git,
+  Nextcloud, or Obsidian Sync.
+- **Scope:** only `.md` files referenced by a Notes card (plus `notes.md`) are read or written; the rest of your vault
+  is untouched, and symlinks pointing outside the folder are rejected. Notes are capped at 200,000 characters.
+- **Compatibility & safety:** YAML frontmatter (`---`) is hidden on display, `[[Page]]` and `[[Page|alias]]` wikilinks
+  render cleanly, and `- [ ]` checkboxes toggle in place. Saves are written atomically through a hidden temporary file
+  (`.name.tmp`) ignored by Obsidian and sync tools; if the file changed in Obsidian meanwhile, Preemdesk warns you
+  before overwriting.
 
 ### Opening Services Inside the Page
 

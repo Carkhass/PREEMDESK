@@ -129,5 +129,9 @@ export function screenWidget(type, result, zone) {
 	if (type === 'terminal' && zone !== 'lan' && result?.data?.lines) {
 		return { ...result, data: { ...result.data, lines: screenLines(result.data.lines, zone) } };
 	}
+	// Les journaux en direct des conteneurs restent sur le réseau local.
+	if (type === 'containers' && zone !== 'lan' && result?.data) {
+		return { ...result, data: { ...result.data, logs: false } };
+	}
 	return result;
 }

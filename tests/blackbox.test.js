@@ -18,8 +18,10 @@ import {
 } from '../src/lib/blackbox/blackbox.js';
 import {
 	MASK,
+	appendLiveLines,
 	demuxLogs,
 	groupLines,
+	isErrorLine,
 	maskSecrets,
 	mergeRows,
 	parseLines
@@ -95,6 +97,43 @@ test('journaux : lignes semblables réunies, la chute les sépare, le budget gar
 		kept.map(({ text }) => text),
 		['proche']
 	);
+});
+
+test('journaux : en direct, appendLiveLines dédoublonne la frontière et borne la taille', () => {
+	const first = appendLiveLines(
+		[],
+		[
+			{ t: 5100, text: 'a' },
+			{ t: 5200, text: 'b' },
+			{ t: 5200, text: 'b' }
+		]
+	);
+	assert.equal(first.added, 3);
+	assert.equal(first.lastT, 5200);
+	const second = appendLiveLines(
+		first.lines,
+		[
+			{ t: 5000, text: 'ancien' },
+			{ t: 5100, text: 'a' },
+			{ t: 5200, text: 'b' },
+			{ t: 5200, text: 'b' },
+			{ t: 5200, text: 'b' },
+			{ t: 5400, text: 'c' }
+		],
+		{ lastT: first.lastT, seenAtLast: first.seenAtLast, max: 4 }
+	);
+	assert.equal(second.added, 2);
+	assert.deepEqual(
+		second.lines.map((line) => [line.t, line.text]),
+		[
+			[5200, 'b'],
+			[5200, 'b'],
+			[5200, 'b'],
+			[5400, 'c']
+		]
+	);
+	assert.equal(isErrorLine('fatal: disk full'), true);
+	assert.equal(isErrorLine('ready on port 3000'), false);
 });
 
 test('journaux : au rétablissement, une ligne déjà vue après la chute se compte avec elle', () => {

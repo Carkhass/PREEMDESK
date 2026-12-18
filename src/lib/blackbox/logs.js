@@ -80,6 +80,53 @@ export function maskSecrets(text, values) {
 const ERROR =
 	/\b(?:error|err|fatal|critical|crit|panic|exception|traceback|fail(?:ed|ure)?|denied|refused|timed? ?out|unable|cannot|killed)\b/i;
 
+/** Une ligne qui ressemble à une erreur, pour la mettre en avant. @param {string} text */
+export const isErrorLine = (text) => ERROR.test(text);
+
+/**
+ * Ajoute les nouvelles lignes d'un relevé en direct sans doubler celles qui tombent dans la même seconde
+ * que la dernière déjà reçue (`since` de Docker est en secondes entières).
+ * @template {{ t: number, text: string }} T
+ * @param {T[]} existing
+ * @param {T[]} incoming
+ * @param {{ lastT?: number, seenAtLast?: Map<string, number>, max?: number }} [options]
+ * @returns {{ lines: T[], lastT: number, seenAtLast: Map<string, number>, added: number }}
+ */
+export function appendLiveLines(
+	existing,
+	incoming,
+	{ lastT = 0, seenAtLast = new Map(), max = 1000 } = {}
+) {
+	if (!incoming.length) return { lines: existing, lastT, seenAtLast, added: 0 };
+	const skip = new Map(seenAtLast);
+	let nextT = lastT;
+	/** @type {Map<string, number>} */
+	let nextSeen = new Map(seenAtLast);
+	/** @type {T[]} */
+	const fresh = [];
+	for (const line of incoming) {
+		if (line.t < lastT) continue;
+		if (line.t === lastT) {
+			const left = skip.get(line.text) ?? 0;
+			if (left > 0) {
+				skip.set(line.text, left - 1);
+				continue;
+			}
+		}
+		fresh.push(line);
+		if (line.t > nextT) {
+			nextT = line.t;
+			nextSeen = new Map([[line.text, 1]]);
+		} else if (line.t === nextT) {
+			nextSeen.set(line.text, (nextSeen.get(line.text) ?? 0) + 1);
+		}
+	}
+	if (!fresh.length) return { lines: existing, lastT, seenAtLast, added: 0 };
+	const merged = existing.concat(fresh);
+	const lines = merged.length > max ? merged.slice(merged.length - max) : merged;
+	return { lines, lastT: nextT, seenAtLast: nextSeen, added: fresh.length };
+}
+
 /**
  * Deux lignes semblables : mêmes mots, nombres et identifiants mis à part.
  * @param {string} text

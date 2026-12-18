@@ -134,6 +134,8 @@ const CLOSED_OUTSIDE = [
 	/^\/api\/home(\/|$)/,
 	// La boîte noire : des noms de machines, l'état des conteneurs et leurs journaux.
 	/^\/api\/blackbox(\/|$)/,
+	// Journaux en direct des conteneurs : réseau local et session admin uniquement.
+	/^\/api\/containers(\/|$)/,
 	// L'assistant : ce que Preemdesk sait du réseau, et les journaux des conteneurs.
 	/^\/api\/assistant(\/|$)/,
 	/^\/mcp$/,

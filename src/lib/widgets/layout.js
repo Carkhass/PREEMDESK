@@ -295,12 +295,14 @@ export function resolveLayout(layout, appearance) {
 			};
 		}
 		const resolvedSize = serviceSize === 'sm' && servicesXl ? 'lg' : serviceSize;
+		const deskServicesSize =
+			layout.widgets.find((item) => item.type === 'services')?.options?.size ?? resolvedSize;
 		if (type === 'services') {
-			options.size = resolvedSize;
-			options.xl = resolvedSize === 'lg';
-			options.groupBy = serviceGroupBy;
-			options.compactPods = serviceCompactPods;
-			options.sort = serviceSort;
+			options.size ??= resolvedSize;
+			options.xl = options.size === 'lg';
+			options.groupBy ??= serviceGroupBy;
+			options.compactPods ??= serviceCompactPods;
+			options.sort ??= serviceSort;
 		}
 		if (type === 'node') {
 			// Les vues du réglage, sauf si la carte nomme les siennes (sa roue crantée les écrit).
@@ -315,8 +317,8 @@ export function resolveLayout(layout, appearance) {
 		// Plusieurs cartes Caméras : chacune montre celles qu'elle nomme ; la première qui n'en nomme
 		// aucune montre les autres, jamais deux fois la même caméra.
 		if (type === 'cameras') Object.assign(options, cameraShare(layout.widgets, index));
-		// Services agrandis : les compteurs cèdent de la hauteur.
-		if (type === 'counters') options.compact = resolvedSize === 'lg';
+		// Services agrandis sur ce desk : les compteurs cèdent de la hauteur.
+		if (type === 'counters') options.compact = deskServicesSize === 'lg';
 
 		// Une carte qui nomme sa source a sa place à elle ; sinon, celle de son type.
 		const own = layout.mobile.indexOf(mobileKey(slot));
