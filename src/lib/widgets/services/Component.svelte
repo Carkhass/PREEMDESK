@@ -764,13 +764,11 @@
 						<button
 							type="button"
 							class="cw-chain-item group"
-							title={label}
 							style="--chain-on:{color}"
 							aria-pressed={group === id}
 							onclick={(event) => chooseGroup(event, group === id ? null : id)}
 						>
-							<span class="cw-square" style="--c:{group === id ? '#000' : color}"></span>
-							<span class="group-label" class:uppercase={presets.has(id)}>{label}</span>
+							<span class="cw-square" style="--c:{group === id ? '#000' : color}"></span>{label}
 						</button>
 					{/each}
 				</div>
@@ -1017,25 +1015,12 @@
 			min-height: 32px;
 		}
 	}
-	/* Les groupes personnalisés peuvent être nombreux, même sur une petite carte de bureau. */
-	.head-side .cw-chain {
-		max-width: 100%;
-		flex-wrap: nowrap;
-		overflow-x: auto;
-		scrollbar-width: thin;
-	}
-	.head-side .cw-chain-item {
-		flex-shrink: 0;
-	}
+	/* Tous en capitales comme les autres étiquettes ; en desktop, trop nombreux, ils passent à la ligne. */
 	.group {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.4rem;
-	}
-	.group-label {
-		max-width: 14rem;
-		overflow: hidden;
-		text-overflow: ellipsis;
+		text-transform: uppercase;
 	}
 
 	/* Bilan */
@@ -1847,6 +1832,8 @@
 		.head-side .cw-chain {
 			display: flex;
 			flex-basis: 100%;
+			flex-wrap: nowrap;
+			overflow-x: auto;
 			scrollbar-width: none;
 		}
 		.head-side :global(.cw-chain-item) {
