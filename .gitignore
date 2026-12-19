@@ -13,6 +13,7 @@ CLAUDE.md.bak
 docs/Design/
 
 # Données propres au homelab : jamais dans le dépôt, qui sera public
+/data/
 docs/homelab.md
 docs/local/
 docs/divers/

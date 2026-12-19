@@ -5,6 +5,9 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Docker Compose.** Git et Docker ignorent désormais `./data`, le dossier de données par défaut du
+  `docker-compose.yml` du dépôt.
+
 - **Chaîne d'impact et diagnostics enrichis.**
   - *Multi-parents* : un conteneur connaît désormais toutes ses dépendances (`network_mode`, tous ses `depends_on` et
     toutes les mentions non déclarées `mentionsOf`) au lieu de la seule première. Si la 2e dépendance tombe (ex. Redis

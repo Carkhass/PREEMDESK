@@ -824,7 +824,10 @@ format Anthropic en second adaptateur, fait), clé dans `.env`, mêmes gardes qu
   - **Fait** : dépôt GitHub public (`Carkhass/PREEMDESK`), licence AGPL-3.0-or-later, image Docker publique multi-arch
     `ghcr.io/carkhass/preemdesk:0.9`, i18n FR/EN complet (interface, unités, `choom` bilingue, `docs/guide.en.md`,
     `docs/probes.en.md`, `docs/sources.en.md`), `README.md` (EN) + `README.fr.md` avec captures, trailers YouTube EN/FR,
-    `docker run` 1 ligne, `docker-compose.yml` (volume nommé `preemdesk_data:/data`) et liste bêta-test ; premier
-    démarrage propre (`OnboardingScreen` calme en anglais/jaune/`city-bokeh`/holo 95 %, `STARTER_CONFIG` vierge sans
+    `docker run` 1 ligne, exemple Compose avec volume nommé `preemdesk_data` et liste bêta-test.
+    Le `docker-compose.yml` du dépôt monte `./data` dans `/data` par défaut (`PREEMDESK_DATA` pour changer de dossier).
+    Git et Docker ignorent ce dossier à la racine du dépôt pour garder les données locales hors des commits et du
+    contexte de construction.
+    Premier démarrage propre (`OnboardingScreen` calme en anglais/jaune/`city-bokeh`/holo 95 %, `STARTER_CONFIG` vierge sans
     `PARTLY MOCK`, `PULSE` sur `SERVICES` par défaut, guide 4 étapes `OnboardingCoach`, cookie de session aligné sur le
     protocole réel du navigateur en LAN HTTP).

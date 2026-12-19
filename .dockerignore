@@ -1,4 +1,5 @@
 # Rien de propre à un homelab ne doit entrer dans l'image : ni secrets, ni config, ni notes locales.
+/data/
 .env
 .env.*
 *.env
