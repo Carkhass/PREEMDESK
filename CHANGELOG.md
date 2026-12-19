@@ -18,7 +18,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
     pour relier chaque tuile à son conteneur ou IP d'amont dans la chaîne d'impact.
 
 - **Disponibilité.** Les pannes, dégradations et maintenances brèves restent visibles dans les nouvelles tranches
-  de 30 min et de 6 h. L'arrondi au dixième pouvait les effacer de l'historique et des bilans.
+  de 30 min et de 6 h. L'arrondi au dixième pouvait les effacer de l'historique et des bilans. Les tuiles non
+  surveillées ou éteintes exprès ne gonflent plus le taux de disponibilité.
 
 - **Logs en direct par conteneur.** Chaque ligne de la carte Conteneurs dispose d'un bouton `LOGS` (réseau local
   uniquement, masqué en démo) ouvrant une fenêtre de journal rafraîchie toutes les 2 s, protégée par le mot de passe

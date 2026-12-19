@@ -162,6 +162,8 @@ Things Preemdesk does out of the box—or that are worth knowing about.
   services don't penalize uptime and stay quiet in grey.
 - **Uptime & history.** Click **HISTORY** on the Alerts card for 24 h / 7 d / 30 d / 1 y uptime timelines per service
   and Proxmox guest (polled every 30 s even with the browser closed, stored in `history/`).
+  Unmonitored services and services deliberately switched off contribute no uptime samples. Short outages
+  remain visible even on longer timelines.
 - **Periodic reports.** **HISTORY › REPORTS** shows the current period so far plus past periods (weekly, monthly,
   quarterly, semiannual, yearly—configured under **Settings › Alerts › Reports**). At 9 AM on Monday / the 1st, the
   completed report is sent to your notification destinations, optionally commented on by the AI assistant.

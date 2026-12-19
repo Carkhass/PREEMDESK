@@ -84,6 +84,25 @@ test('dispo : tuiles et invités, la maintenance à part, le taux sur le temps s
 	assert.equal(availability({ down: 0, warn: 0, maint: 0, known: 0 }), null);
 });
 
+test('dispo : une tuile non surveillée ou éteinte exprès ne compte pas comme disponible', () => {
+	const items = uptimeItems(
+		[
+			{ name: 'Portail', state: 'off' },
+			{ name: 'Favori', state: 'unknown' },
+			{ name: 'Atelier', state: 'stopped' }
+		],
+		[{ source: 'pve', guests: [{ id: '101', name: 'Calcul', status: 'stopped' }] }]
+	);
+	// Un invité surveillé à l'arrêt reste bien en panne.
+	assert.deepEqual(
+		items.map(({ name, state }) => [name, state]),
+		[
+			['Portail', 'down'],
+			['Calcul', 'down']
+		]
+	);
+});
+
 test('dispo : la moyenne d’une durée ne compte que les tranches relevées', () => {
 	const archive = createArchive(['down', 'warn', 'maint']);
 	const t0 = 1_800_000_000;
