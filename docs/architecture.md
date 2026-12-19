@@ -543,7 +543,8 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   la disponibilité, périodes de maintenance planifiées (faits : une veille toutes les 30 s, `uptime.server.js`, relève
   chaque tuile et invité Proxmox dans son historique, 3 mesures à 0 ou 1, en panne, dégradé, maintenance, sur un an ;
   `archive.js` conserve les fractions de temps de ces trois mesures sans arrondi, y compris pour la tranche en
-  cours. Les autres courbes gardent l'arrondi au dixième.
+  cours. Les autres courbes gardent l'arrondi au dixième. Pour les tuiles de Services, `uptimeItems` relève
+  uniquement les états `up`, `warn` et `off`. Un invité Proxmox surveillé à l'arrêt compte toujours comme une panne.
   Une tranche sans relevé reste grise. Le taux compte le temps hors panne sur le temps
   surveillé, maintenance à part ; journal des alertes dans `history/alerts.json`, un an, 5 000 au plus ;
   `maintenance:` plage ou créneau, alertes en sourdine marquées de son nom) ; `/api/health` et `/metrics` Prometheus (faits) ; thème
