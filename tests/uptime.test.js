@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createArchive } from '#lib/history/archive.js';
 import { emptyLog, logAlerts } from '#lib/history/alert-log.js';
 import {
+	UPTIME_MEASURES,
 	availability,
 	combineBars,
 	formatRate,
@@ -92,6 +93,37 @@ test('dispo : la moyenne d’une durée ne compte que les tranches relevées', (
 	const mean = archive.mean(1, t0 + 700);
 	assert.equal(mean.known, 3);
 	assert.equal(Math.round(mean.down * 100), 33);
+});
+
+test('dispo : les incidents brefs survivent aux tranches de 30 min et de 6 h', () => {
+	const start = Date.UTC(2026, 0, 1) / 1000;
+	for (const [hours, samples] of [
+		[168, 60],
+		[720, 60],
+		[8760, 720]
+	]) {
+		const archive = createArchive(UPTIME_MEASURES);
+		// Une minute de panne, un relevé dégradé et un en maintenance.
+		for (let i = 0; i < samples; i++) {
+			archive.add(start + i * 30, uptimeSample(i < 2 ? 'down' : i === 2 ? 'warn' : 'up', i === 3));
+		}
+		const end = start + samples * 30;
+		const expected = { known: 1, down: 2 / samples, warn: 1 / samples, maint: 1 / samples };
+		assert.deepEqual(archive.mean(hours, end - 1), expected);
+		const bars = archive.series(hours, end - 1);
+		assert.equal(bars.down.at(-1), expected.down);
+		assert.equal(bars.warn.at(-1), expected.warn);
+		assert.equal(bars.maint.at(-1), expected.maint);
+
+		// La tranche est close, puis relue du disque pour le bilan de la période écoulée.
+		archive.add(end, uptimeSample('up', false));
+		const saved = JSON.parse(JSON.stringify(archive.toJSON()));
+		const restored = createArchive([...UPTIME_MEASURES], saved);
+		const mean = restored.mean(hours, end - 1, end);
+		assert.deepEqual(mean, expected);
+		const rate = availability(mean);
+		assert.ok(rate !== null && Math.abs(rate - 100 * (1 - 2 / (samples - 1))) < 1e-10);
+	}
 });
 
 test('journal des alertes : naissance, aggravation, retour ; la maintenance fait taire', () => {

@@ -1,6 +1,7 @@
 import { t } from '#lib/i18n/t.js';
 import { TRAFFIC_POINTS, reduceSeries } from '#lib/providers/proxmox.js';
 import { clock } from '#lib/widgets/traffic/time.js';
+import { UPTIME_MEASURES } from './uptime.js';
 
 /**
  * L'historique que Preemdesk garde lui-même pour une machine dont la source n'en a pas (Unraid). Comme
@@ -27,15 +28,6 @@ const isNumber = (value) => typeof value === 'number' && Number.isFinite(value);
 
 /** Un dixième de point suffit à une courbe en pourcentage, et allège le fichier. @param {number} value */
 const round = (value) => Math.round(value * 10) / 10;
-
-/**
- * La moyenne de chaque mesure d'une tranche, précédée de son heure : `[t, cpu, ram]`.
- * @param {OpenSlot} slot
- */
-const closeSlot = (slot) => [
-	slot.t,
-	...slot.sums.map((sum, i) => (slot.counts[i] ? round(sum / slot.counts[i]) : null))
-];
 
 /**
  * Une ligne valide : une heure, puis une valeur ou rien par mesure.
@@ -110,6 +102,25 @@ export function createArchive(names, saved) {
 		tiers: TIERS.map((tier) => ({ step: tier.step, points: [], open: null }))
 	};
 	let dirty = false;
+
+	// La dispo stocke des fractions de temps entre 0 et 1. Au dixième, une panne
+	// d'une minute sur une demi-heure (2 relevés sur 60) disparaîtrait.
+	const uptime =
+		names.length === UPTIME_MEASURES.length &&
+		names.every((name, i) => name === UPTIME_MEASURES[i]);
+
+	/**
+	 * La moyenne de chaque mesure d'une tranche, précédée de son heure : `[t, cpu, ram]`.
+	 * @param {OpenSlot} slot
+	 */
+	const closeSlot = (slot) => [
+		slot.t,
+		...slot.sums.map((sum, i) => {
+			if (!slot.counts[i]) return null;
+			const mean = sum / slot.counts[i];
+			return uptime ? mean : round(mean);
+		})
+	];
 
 	/**
 	 * Ajoute un relevé. Un relevé d'avant la minute en cours (horloge reculée) est ignoré par les trois

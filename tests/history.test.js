@@ -28,6 +28,13 @@ test('historique : chaque relevé compte dans les trois niveaux, en moyenne par 
 	assert.ok(!archive.dirty);
 });
 
+test('historique : le débit descendant garde son arrondi au dixième', () => {
+	const archive = createArchive(['down', 'up', 'ping']);
+	archive.add(T0, { down: 12.34, up: 5.67, ping: null });
+	archive.add(T0 + 60, { down: 20 });
+	assert.deepEqual(archive.toJSON().tiers[0].points, [[T0, 12.3, 5.7, null]]);
+});
+
 test('historique : un relevé vide ou en arrière ne change rien', () => {
 	const archive = createArchive(['cpu', 'ram']);
 	archive.add(T0 + 120, { cpu: 30, ram: 30 });
