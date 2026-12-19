@@ -1,4 +1,23 @@
 /**
+ * Les groupes connus gardent leur ordre. Les autres suivent dans l'ordre de leur
+ * première tuile, avec le nom exact qu'utilise le filtre.
+ * @param {{ group?: string }[]} services
+ * @param {Iterable<string>} preferred
+ */
+export function serviceGroupIds(services, preferred) {
+	/** @type {Set<string>} */
+	const used = new Set();
+	for (const { group } of services) {
+		if (group?.trim()) used.add(group);
+	}
+	const ids = [];
+	for (const id of preferred) {
+		if (used.delete(id)) ids.push(id);
+	}
+	return [...ids, ...used];
+}
+
+/**
  * @param {any[]} services
  * @param {{ group?: string | null, query?: string }} filter
  * @returns {any[]}

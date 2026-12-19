@@ -29,6 +29,10 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 - **Documentation (FR et EN).** Ajout dans `docs/guide.md` et `docs/guide.en.md` des sections expliquant comment monter
   un coffre Obsidian dans le conteneur (`notes.dir`) et la règle de placement des cartes (source unique vs multi-sources).
 
+- **Filtres de la carte Services.** Les groupes personnalisés ont désormais leur bouton, y compris les groupes
+  importés de Homepage ou définis par les étiquettes Docker. Si le groupe sélectionné disparaît, la carte revient
+  à TOUS.
+
 ## 0.10.3 — 18 décembre 2026
 
 - **Sécurité — frein de connexion et cookie terminal** (merci à `angusmaul`, GHSA-6rv8-9h68-xfxc) : sans

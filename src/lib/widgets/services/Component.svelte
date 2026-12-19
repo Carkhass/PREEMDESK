@@ -15,6 +15,7 @@
 		filterServices,
 		moveWithin,
 		orderServices,
+		serviceGroupIds,
 		sortServices,
 		xlGrid
 	} from './filter.js';
@@ -103,8 +104,9 @@
 		}
 	}
 
+	const presets = new Map(GROUPS.map((g) => [g.id, g]));
 	/** @param {string} group */
-	const groupColor = (group) => GROUPS.find((g) => g.id === group)?.color ?? 'var(--acc)';
+	const groupColor = (group) => presets.get(group)?.color ?? 'var(--acc)';
 
 	/** Groupe affiché, tous par défaut. @type {string | null} */
 	let group = $state(null);
@@ -142,9 +144,11 @@
 	}
 
 	// Seuls les groupes réellement utilisés servent de filtre. Une recherche voit tous les services.
-	const groups = $derived(
-		GROUPS.filter(({ id }) => data?.services.some((/** @type {any} */ s) => s.group === id))
-	);
+	const groups = $derived(serviceGroupIds(data?.services ?? [], presets.keys()));
+	// Le dernier service d'un groupe peut disparaître entre deux relevés.
+	$effect(() => {
+		if (data && group && !groups.includes(group)) group = null;
+	});
 	const visible = $derived(
 		!data
 			? []
@@ -754,16 +758,19 @@
 						aria-pressed={group === null}
 						onclick={(event) => chooseGroup(event, null)}>{t('TOUS')}</button
 					>
-					{#each groups as item (item.id)}
+					{#each groups as id (id)}
+						{@const label = presets.get(id)?.label ?? id}
+						{@const color = groupColor(id)}
 						<button
 							type="button"
 							class="cw-chain-item group"
-							style="--chain-on:{item.color}"
-							aria-pressed={group === item.id}
-							onclick={(event) => chooseGroup(event, group === item.id ? null : item.id)}
+							title={label}
+							style="--chain-on:{color}"
+							aria-pressed={group === id}
+							onclick={(event) => chooseGroup(event, group === id ? null : id)}
 						>
-							<span class="cw-square" style="--c:{group === item.id ? '#000' : item.color}"
-							></span>{item.label}
+							<span class="cw-square" style="--c:{group === id ? '#000' : color}"></span>
+							<span class="group-label" class:uppercase={presets.has(id)}>{label}</span>
 						</button>
 					{/each}
 				</div>
@@ -998,6 +1005,10 @@
 		color: #fff;
 	}
 	@media (pointer: coarse) {
+		.head-side .cw-chain-item {
+			min-width: var(--hit);
+			justify-content: center;
+		}
 		.quick-filter {
 			min-height: var(--hit);
 		}
@@ -1006,11 +1017,25 @@
 			min-height: 32px;
 		}
 	}
+	/* Les groupes personnalisés peuvent être nombreux, même sur une petite carte de bureau. */
+	.head-side .cw-chain {
+		max-width: 100%;
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		scrollbar-width: thin;
+	}
+	.head-side .cw-chain-item {
+		flex-shrink: 0;
+	}
 	.group {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.4rem;
-		text-transform: uppercase;
+	}
+	.group-label {
+		max-width: 14rem;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 
 	/* Bilan */
@@ -1822,8 +1847,6 @@
 		.head-side .cw-chain {
 			display: flex;
 			flex-basis: 100%;
-			flex-wrap: nowrap;
-			overflow-x: auto;
 			scrollbar-width: none;
 		}
 		.head-side :global(.cw-chain-item) {

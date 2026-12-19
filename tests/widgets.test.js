@@ -62,6 +62,7 @@ import {
 	moveName,
 	moveWithin,
 	orderServices,
+	serviceGroupIds,
 	sortServices
 } from '#lib/widgets/services/filter.js';
 import { findPeaks, peakLabels } from '#lib/widgets/traffic/peaks.js';
@@ -94,6 +95,34 @@ test('sur mobile, les alertes passent en premier', () => {
 	const slots = resolveLayout(layout, DEFAULTS).flatMap((c) => [...c.main, ...c.bottom]);
 	const first = slots.reduce((a, b) => (b.order < a.order ? b : a));
 	assert.equal(first.type, 'alerts');
+});
+
+test('les filtres gardent les groupes connus puis chaque groupe personnalisé une seule fois', () => {
+	const services = [
+		{ group: 'Studio' },
+		{ group: 'infra' },
+		{ group: 'Docker' },
+		{ group: 'Studio' },
+		{ group: 'medias' }
+	];
+	assert.deepEqual(serviceGroupIds(services, ['medias', 'maison', 'infra', 'outils']), [
+		'medias',
+		'infra',
+		'Studio',
+		'Docker'
+	]);
+	assert.deepEqual(serviceGroupIds([{}, { group: '  ' }], ['infra']), []);
+});
+
+test('un groupe personnalisé garde sa casse et ses accents pendant la recherche', () => {
+	const services = [
+		{ group: 'Côté cour', name: 'Atlas', meta: 'plans' },
+		{ group: 'côté cour', name: 'Planète', meta: 'images' },
+		{ group: 'Côté cour', name: 'Galerie', meta: 'photos' }
+	];
+	const groups = serviceGroupIds(services, ['infra']);
+	assert.deepEqual(groups, ['Côté cour', 'côté cour']);
+	assert.deepEqual(filterServices(services, { group: groups[0], query: 'PLAN' }), [services[0]]);
 });
 
 test('le filtre de services combine rubrique et recherche', () => {
