@@ -201,6 +201,9 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
 
 ## Cartes : roue crantée, vues, raccourcis
 
+- **Groupes de Services** — `serviceGroupIds` déduit les filtres des tuiles reçues à chaque relevé. Les quatre groupes
+  prédéfinis gardent leur ordre, leur traduction et leur couleur. Les autres suivent dans l'ordre de leur première
+  apparition. Le nom d'origine sert de clé pour distinguer deux groupes même si leur casse seule diffère.
 - **Ordre des services** — Ordre « custom » dans `services` : un crayon à côté de ce choix rend les tuiles déplaçables dans leur gestionnaire, sans passer par le mode édition ; VALIDER écrit dans le YAML (`serviceOrder`).
 - **Éteint exprès** — `topology.switchedOff`, écrit par la topologie, les Alertes, le biomoniteur et la carte Services (bouton au
   survol d'une tuile tombée, à côté du lien et pas dedans). `switchedOff()` (`src/lib/providers/switched-off.js`) en déduit le

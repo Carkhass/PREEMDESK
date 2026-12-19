@@ -304,6 +304,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 
 ### Services
 
+- **Filtrer par groupe.** En haut de la carte Services, choisis un groupe pour voir ses tuiles. Les groupes que
+  tu as nommés ou importés ont aussi leur bouton. Fais défiler la rangée sur une carte étroite. Clique à nouveau
+  sur le groupe ou sur **TOUS** pour retirer le filtre.
 - **Matrice des services.** À gauche de la carte Services, une case par service, une teinte de vert par gestionnaire ;
   une panne passe au rouge, une alerte à l'orange. Survoler une case nomme le service, son gestionnaire et son état.
 - **Logos des services.** Devant chaque nom de la carte Services, le logo du service, redessiné aux deux couleurs du

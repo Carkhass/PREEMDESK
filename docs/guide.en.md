@@ -188,6 +188,9 @@ Things Preemdesk does out of the box—or that are worth knowing about.
 - **Services card.** Live status matrix (color-coded by manager), automatic themed logos (`icon:` to override),
   **EXPAND / COMPACT** mode with inline sparklines, `↻` instant re-ping (LAN only), `ping: false` for occasional
   services, and custom drag ordering.
+- **Filter by group.** Choose a group at the top of the Services card to show its tiles. Custom and imported
+  groups get buttons too. Scroll the row sideways on narrow cards. Select the same group again or choose **ALL**
+  to clear the filter.
 - **Hosts, Storage & Containers.** Proxmox, Unraid, TrueNAS, Synology DSM, Linux via Node Exporter (`docs/probes.en.md`),
   Glances (with live `TOP`), and Beszel. CPU ring/heartbeat/oscilloscope/ridgeline views, RAM matrix, 5-min temperature
   means, SMART disk health & SSD wear (Proxmox, Unraid, Synology, Scrutiny), Proxmox & PBS backups, Docker/Portainer
