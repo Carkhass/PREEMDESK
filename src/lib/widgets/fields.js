@@ -95,6 +95,14 @@ export const CARD_FIELDS = {
 			['summary', t('résumé (lumières, ouvertures…)')],
 			['curves', t('courbes des capteurs')]
 		]);
+	},
+	get switch() {
+		return /** @type {[string, string][]} */ ([
+			['meta', t('modèle, version et uptime')],
+			['poe', t('budget PoE')],
+			['inspector', t('fiche du port sélectionné')],
+			['top', t('ports les plus actifs')]
+		]);
 	}
 };
 

@@ -438,7 +438,28 @@ const SAYS = {
 		),
 		short: d.state === 'up' ? bitrate(d.down) : t('COUPÉE'),
 		level: d.state && d.state !== 'up' ? 'down' : undefined
-	})
+	}),
+	switch: (d) => {
+		const s = d.summary ?? {};
+		const down = (d.ports ?? []).find((/** @type {any} */ p) => p.state === 'down' && p.watched);
+		const totalBits = (num(s.rx) ?? 0) * 8 + (num(s.tx) ?? 0) * 8;
+		return {
+			text: join(
+				num(s.up) !== null && num(s.total) !== null && `${s.up}/${s.total} UP`,
+				down && t('{port} tombé', { port: down.name }),
+				!down && s.errors
+					? t({ one: '{n} port en erreur', other: '{n} ports en erreur' }, { n: s.errors })
+					: null,
+				totalBits > 0 && bitrate(totalBits)
+			),
+			short: down
+				? t('{port} tombé', { port: down.name })
+				: num(s.up) !== null && num(s.total) !== null
+					? `${s.up}/${s.total}`
+					: '',
+			level: s.watchedDown > 0 ? 'down' : s.errors > 0 ? 'warn' : undefined
+		};
+	}
 };
 
 /**

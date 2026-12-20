@@ -2326,7 +2326,7 @@
 	 * cette carte seule, en une écriture même s'il en touche plusieurs. Rend le refus du serveur, ou une
 	 * chaîne vide.
 	 * @param {any} slot
-	 * @param {Partial<Record<'cardCams' | 'cardEvery' | 'cardRange' | 'cardRefresh' | 'cardMachines' | 'cardInterfaces' | 'cardViews' | 'cardServices' | 'cardHide' | 'cardEntities' | 'cardAlerts' | 'cardApi' | 'cardFrame', Record<string, unknown>>>} edits
+	 * @param {Partial<Record<'cardCams' | 'cardEvery' | 'cardRange' | 'cardRefresh' | 'cardMachines' | 'cardInterfaces' | 'cardViews' | 'cardSwitch' | 'cardServices' | 'cardHide' | 'cardEntities' | 'cardAlerts' | 'cardApi' | 'cardFrame', Record<string, unknown>>>} edits
 	 */
 	async function writeCard(slot, edits) {
 		const { at, labelCard } = placeOf(slot);
@@ -2629,6 +2629,16 @@
 						onviews={slot.type === 'node' && active && data.edit.enabled && !editing
 							? (/** @type {Record<string, string | boolean>} */ views) =>
 									writeCard(slot, { cardViews: { views } })
+							: undefined}
+						onswitch={slot.type === 'switch' && active && data.edit.enabled && !editing
+							? (/** @type {{ compact: boolean }} */ choice) =>
+									writeCard(slot, { cardSwitch: choice })
+							: undefined}
+						onwatch={slot.type === 'switch' && data.edit.enabled && !editing && sourceNameOf(slot)
+							? (/** @type {string[]} */ watch) =>
+									postEdits({
+										switchWatch: { source: /** @type {string} */ (sourceNameOf(slot)), watch }
+									})
 							: undefined}
 						onframe={slot.type === 'frame' && active && data.edit.enabled && !editing
 							? (/** @type {Record<string, unknown>} */ choice) =>

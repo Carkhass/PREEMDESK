@@ -223,6 +223,11 @@ providers:
   # opnsense: { url: https://192.0.2.1, key: "${OPNSENSE_KEY}", secret: "${OPNSENSE_SECRET}", insecure: true }
   # unifi: { url: https://192.0.2.1, key: "${UNIFI_KEY}", insecure: true }
   # openwrt: { url: http://192.0.2.1, login: "${OPENWRT_LOGIN}" }
+  # Switch réseau par SNMP en lecture seule (Cisco, Omada, MikroTik, tout IF-MIB + PoE RFC 3621).
+  # En v2c : community dans .env ; en v3 : version: "3", user, level (authPriv), authProtocol, authKey, privProtocol, privKey.
+  # `watch` : seuls ces ports lèvent une alerte s'ils tombent (aussi cochables dans la roue crantée de la carte Switch).
+  # Mesures de tuile Services : snmp.up, snmp.rate, snmp.poe.
+  # snmp: { host: 192.0.2.10, community: "${SNMP_COMMUNITY}", watch: [Gi1/0/1, ether1] }
   # Point de métriques de Caddy (option per_host), jamais son API d'administration.
   # caddy: { url: "http://192.168.1.26:9180/metrics" }
   # Optionnel : caddyfile: /data/Caddyfile (monté en :ro) pour relier chaque hôte à son amont sans API d'admin.

@@ -5,7 +5,7 @@ import * as v from 'valibot';
  *
  * @typedef {'url' | 'text' | 'secret' | 'bool' | 'list' | 'select'} FieldKind
  * @typedef {'critical' | 'warning' | 'info'} Severity
- * @typedef {{ key: string, label: string, kind: FieldKind, required?: boolean, env?: string, help?: string, placeholder?: string, choices?: [string, string][] }} SourceField
+ * @typedef {{ key: string, label: string, kind: FieldKind, required?: boolean, env?: string, help?: string, placeholder?: string, choices?: [string, string][], when?: (form: Record<string, any>) => boolean }} SourceField
  * @typedef {{ url: string, method?: string, headers?: Record<string, string>, body?: string, insecure?: boolean, timeoutMs?: number }} ProbeRequest
  * @typedef {{
  *   id: string,

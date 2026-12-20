@@ -128,7 +128,13 @@ export function planSourceEdit(text, id, typed, fileEnv, processEnv, kind = id) 
 	const url = source.fields.some((field) => field.key === 'url');
 	const before = originOf(interpolate(stored.url, mergedEnv));
 	const after = originOf(typed.url);
-	const moved = Boolean(url && before && after && before !== after);
+	const host = source.fields.some((field) => field.key === 'host');
+	const beforeHost = String(interpolate(stored.host, mergedEnv) ?? '').trim();
+	const afterHost = String(typed.host ?? '').trim();
+	const moved = Boolean(
+		(url && before && after && before !== after) ||
+			(host && beforeHost && afterHost && beforeHost !== afterHost)
+	);
 
 	for (const field of source.fields) {
 		const value = typed[field.key];

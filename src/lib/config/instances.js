@@ -61,6 +61,8 @@ const CARD_MODES = /** @type {const} */ ({
 	home: 'one',
 	// Une box par carte : la première source Freebox, ou celle que la carte nomme.
 	router: 'one',
+	// Un switch SNMP par carte : la première source snmp, ou celle que la carte nomme.
+	switch: 'one',
 	counters: 'many',
 	calendar: 'many',
 	releases: 'many',

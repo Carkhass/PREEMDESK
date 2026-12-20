@@ -16,6 +16,7 @@ import freebox from './freebox.js';
 import opnsense from './opnsense.js';
 import unifi from './unifi.js';
 import openwrt from './openwrt.js';
+import snmp from './snmp.js';
 import frigate from './frigate.js';
 import homeassistant from './homeassistant.js';
 import jellyfin from './jellyfin.js';
@@ -185,6 +186,7 @@ const RAW_SOURCES = [
 	opnsense,
 	unifi,
 	openwrt,
+	snmp,
 	adguard,
 	pihole,
 	technitium,

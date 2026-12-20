@@ -9,6 +9,7 @@ import { indexersAlert } from './prowlarr.js';
 import { uptimeKumaAlert } from './uptimekuma.js';
 import { remoteAlerts } from './remote.js';
 import { certificateAlerts } from './certificates.js';
+import { switchAlerts } from './snmp.js';
 import { providerInstances } from '#lib/config/instances.js';
 import { SOURCES } from '#lib/sources/index.js';
 
@@ -209,6 +210,7 @@ export function foldIncidents(alerts, incidents) {
  *   speed?: any,
  *   home?: { data: any, specs: any[] },
  *   router?: any,
+ *   switches?: { source: string, data: any, severity: Severity }[],
  *   down?: { id: string, name: string }[],
  *   incidents?: import('./impact.js').Incident[]
  * }} state
@@ -234,6 +236,7 @@ export function buildAlerts(
 		speed,
 		home,
 		router,
+		switches,
 		down,
 		incidents
 	},
@@ -305,7 +308,11 @@ export function buildAlerts(
 			flappy: true
 		});
 	}
-	alerts.push(...remoteAlerts(remote), ...certificateAlerts(certificates));
+	alerts.push(
+		...remoteAlerts(remote),
+		...certificateAlerts(certificates),
+		...switchAlerts(switches ?? [])
+	);
 	// Les conditions des cartes API : déjà jugées, avec la gravité de leur source.
 	for (const alert of api ?? []) {
 		alerts.push({

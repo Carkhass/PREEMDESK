@@ -253,6 +253,12 @@ export const LOGOS = {
 		`t ${o(12, 14.2, 2.1)}`,
 		's M3.4 13.6C3.4 18.4 7.2 21.6 12 21.6C16.8 21.6 20.6 18.4 20.6 13.6L18.2 13.6C18.2 17 15.4 19.2 12 19.2C8.6 19.2 5.8 17 5.8 13.6Z'
 	],
+	snmp: [
+		'l M3.2 7.2H20.8C21.5 7.2 22 7.7 22 8.4V15.6C22 16.3 21.5 16.8 20.8 16.8H3.2C2.5 16.8 2 16.3 2 15.6V8.4C2 7.7 2.5 7.2 3.2 7.2Z',
+		's M5 10.2H7.6V13.8H5ZM9.2 10.2H11.8V13.8H9.2ZM13.4 10.2H16V13.8H13.4Z',
+		't M17.6 10H19.8V14H17.6Z',
+		'm M5.8 3.6H18.2M15.4 1.6L18.2 3.6L15.4 5.6M18.2 20.4H5.8M8.6 18.4L5.8 20.4L8.6 22.4'
+	],
 	adguard: [
 		'l M12 2.3C15.6 2.3 19.1 3.3 20.8 4.7C20.8 10.6 19.6 17.5 12 21.7C4.4 17.5 3.2 10.6 3.2 4.7C4.9 3.3 8.4 2.3 12 2.3Z',
 		't M7 12.2L8.5 10.6L10.8 12.9L15.6 7.8L17.1 9.4L10.8 16.1Z'
@@ -501,6 +507,7 @@ const ALIASES = {
 	apc: 'apcupsd',
 	calendrier: 'ical',
 	cameras: 'camera',
+	cisco: 'snmp',
 	cloudflared: 'cloudflare',
 	diskstation: 'synology',
 	dsm: 'synology',
@@ -510,9 +517,11 @@ const ALIASES = {
 	jellyseerr: 'overseerr',
 	kuma: 'uptimekuma',
 	meteo: 'weather',
+	mikrotik: 'snmp',
 	mosquitto: 'mqtt',
 	nginx: 'npm',
 	nginxproxymanager: 'npm',
+	omada: 'snmp',
 	onduleur: 'nut',
 	prometheus: 'node-exporter',
 	proxmoxbackup: 'pbs',
@@ -524,6 +533,7 @@ const ALIASES = {
 	sondes: 'sensors',
 	soulseek: 'slskd',
 	speedtest: 'speedtest-tracker',
+	switch: 'snmp',
 	ubiquiti: 'unifi',
 	whatsupdocker: 'wud',
 	wireguard: 'vpn'

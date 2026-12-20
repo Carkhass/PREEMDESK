@@ -1006,6 +1006,16 @@ export const EditsSchema = v.object({
 			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
 		})
 	),
+	// Le réglage d'affichage de la carte Switch (façade RJ45 ou vue condensée).
+	cardSwitch: v.optional(
+		v.object({
+			desk: DeskId,
+			layout: v.picklist(['desktop', 'wide']),
+			index: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(40)),
+			compact: v.boolean(),
+			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
+		})
+	),
 	// Ce qu'une carte masque, choisi dans sa roue crantée : des blocs qu'elle connaît (`CARD_FIELDS`), sans doublon.
 	cardHide: v.optional(
 		v.pipe(
@@ -1046,6 +1056,13 @@ export const EditsSchema = v.object({
 				v.pipe(v.array(v.pipe(v.string(), v.maxLength(120))), v.maxLength(200))
 			),
 			count: v.optional(DoneCount)
+		})
+	),
+	// Les ports surveillés d'une source SNMP, cochés depuis la carte Switch.
+	switchWatch: v.optional(
+		v.object({
+			source: v.pipe(v.string(), v.regex(SOURCE_NAME)),
+			watch: v.pipe(v.array(v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(80))), v.maxLength(128))
 		})
 	),
 	unwatched: v.optional(v.pipe(v.array(v.pipe(v.string(), v.nonEmpty(), v.maxLength(120))), v.maxLength(200))),

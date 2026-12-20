@@ -5,6 +5,14 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Source SNMP (lecture seule) et carte Switchs.** Interrogation SNMPv2c et SNMPv3 en lecture seule (Cisco, switchs
+  Omada, MikroTik et tout matériel `IF-MIB` / `ifXTable` 64 bits + PoE `POWER-ETHERNET-MIB` RFC 3621), avec communauté
+  et clés v3 gardées dans `.env`. Nouvelle carte **Switch** (`switch`) avec façade RJ45/SFP+ vectorielle, proportions
+  bornées quel que soit le nombre de ports (8 à 48+), alertes sur les seuls ports surveillés tombés (`watch`, cochables
+  directement depuis la roue crantée de la carte) et sur les erreurs actives, fiche de détail au clic, budget PoE et
+  mode **Condensée** activable à n'importe quelle taille dans la roue crantée (`options.compact`). Mesures de tuile
+  Services : `snmp.up`, `snmp.rate`, `snmp.poe`.
+
 - **Docker Compose.** Git et Docker ignorent désormais `./data`, le dossier de données par défaut du
   `docker-compose.yml` du dépôt.
 

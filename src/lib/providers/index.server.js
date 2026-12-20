@@ -107,6 +107,7 @@ import {
 } from './homeassistant.js';
 import { createFreebox } from './freebox.server.js';
 import { createRouter } from './routers.js';
+import { createSnmp } from './snmp.server.js';
 import { refreshTable } from '#lib/widgets/refresh.js';
 import { groupByManager } from './managers.js';
 import { switchedOff } from './switched-off.js';
@@ -330,6 +331,27 @@ function apiReader(revision, name, config, json) {
 			if (!old.startsWith(`${revision}:`)) API_READERS.delete(old);
 		read = shared(createApi(config, json, name), 20000);
 		API_READERS.set(key, read);
+	}
+	return read;
+}
+
+/**
+ * La lecture d'une source `snmp`, une par source et par révision de la config : la carte Switch,
+ * les tuiles Services et les alertes partagent le même relevé et le même historique de compteurs.
+ * @type {Map<string, () => Promise<any>>}
+ */
+const SNMP_READERS = new Map();
+/**
+ * @param {number} revision @param {string} name @param {any} config
+ */
+function snmpReader(revision, name, config) {
+	const key = `${revision}:${name}`;
+	let read = SNMP_READERS.get(key);
+	if (!read) {
+		for (const old of SNMP_READERS.keys())
+			if (!old.startsWith(`${revision}:`)) SNMP_READERS.delete(old);
+		read = shared(createSnmp(config, name), 5000);
+		SNMP_READERS.set(key, read);
 	}
 	return read;
 }
@@ -1062,6 +1084,11 @@ function build(config, revision, providers, named) {
 			providers[routerKind].sourceName ?? routerKind
 		);
 	}
+	// Un switch par SNMP en lecture seule : façade de ports, débits, erreurs et PoE.
+	if (providers.snmp) {
+		const name = providers.snmp.sourceName ?? 'snmp';
+		found.switch = withSource(snmpReader(revision, name, providers.snmp), name);
+	}
 	// Home Assistant : un résumé de la maison, et les entités que nomment les cartes Maison.
 	if (providers.homeassistant) {
 		found.home = withSource(
@@ -1237,6 +1264,17 @@ function build(config, revision, providers, named) {
 	/** Les machines ouvertes dans la carte Flux, jusqu'à quand : leurs conteneurs sont relevés avec les autres. */
 	/** @type {Map<string, number>} */
 	const zoomed = new Map();
+	const snmpSources = providerInstances(config.providers).filter(
+		(instance) => instance.kind === 'snmp'
+	);
+	const readAllSwitches = async () =>
+		Promise.all(
+			snmpSources.map(async (instance) => ({
+				instance,
+				data: await optional(snmpReader(revision, instance.name, instance.config))
+			}))
+		);
+
 	/** Les derniers débits du graphe, que le zoom reprend : un compteur ne se lit qu'à un endroit. */
 	/** @type {Record<string, number | null>} */
 	let lastMeasures = {};
@@ -1263,7 +1301,8 @@ function build(config, revision, providers, named) {
 				peers,
 				unread,
 				banned,
-				watched
+				watched,
+				switchData
 			] = await Promise.all([
 				optional(torrents),
 				optional(containers),
@@ -1278,7 +1317,8 @@ function build(config, revision, providers, named) {
 				optional(found.remote),
 				optional(reader),
 				optional(found.security),
-				watchedApi.length ? apiAlerts() : null
+				watchedApi.length ? apiAlerts() : null,
+				optional(found.switch)
 			]);
 			const linked = [
 				stuckTorrentsAlert(summary),
@@ -1297,6 +1337,7 @@ function build(config, revision, providers, named) {
 					: null,
 				...totals?.metrics,
 				...net?.metrics,
+				...switchData?.metrics,
 				'qbittorrent.torrents': summary
 					? `${summary.total.toLocaleString(locale())} torrents`
 					: null,
@@ -1457,6 +1498,7 @@ function build(config, revision, providers, named) {
 		config.speedtest ||
 		found.home ||
 		found.router ||
+		snmpSources.length ||
 		watchedApi.length
 	) {
 		found.alerts = async () => {
@@ -1485,6 +1527,7 @@ function build(config, revision, providers, named) {
 				peers,
 				certificates,
 				watched,
+				allSwitches,
 				grouped
 			] = await Promise.all([
 				optional(ping),
@@ -1511,6 +1554,7 @@ function build(config, revision, providers, named) {
 				optional(found.remote),
 				optional(found.certificates),
 				watchedApi.length ? apiAlerts() : null,
+				snmpSources.length ? readAllSwitches() : null,
 				// Les incidents de la carte Services : une panne et ce qui tombe avec elle, une seule alerte.
 				optional(found.services)
 			]);
@@ -1556,7 +1600,10 @@ function build(config, revision, providers, named) {
 						name: upsKind === 'nut' ? 'Onduleur (NUT)' : 'Onduleur (apcupsd)'
 					},
 				found.home && !home && { id: 'homeassistant', name: 'Home Assistant' },
-				found.router && !router && routerKind && { id: routerKind, name: ROUTER_NAMES[routerKind] }
+				found.router && !router && routerKind && { id: routerKind, name: ROUTER_NAMES[routerKind] },
+				...(allSwitches ?? [])
+					.filter((entry) => !entry.data)
+					.map(({ instance }) => ({ id: instance.name, name: instance.name }))
 			].filter((source) => source !== null && source !== false && source !== undefined);
 			return {
 				alerts: tracker.update(
@@ -1617,6 +1664,13 @@ function build(config, revision, providers, named) {
 							speed,
 							home: home ? { data: home, specs: entitySpecs(configWidgets(config)) } : undefined,
 							router: router && { ...router, name: ROUTER_NAMES[routerKind ?? 'freebox'] },
+							switches: (allSwitches ?? [])
+								.filter((entry) => entry.data)
+								.map(({ instance, data }) => ({
+									source: instance.name,
+									data,
+									severity: instance.config.severity ?? 'warning'
+								})),
 							down: /** @type {{ id: string, name: string }[]} */ (down),
 							incidents: grouped?.incidents
 						},

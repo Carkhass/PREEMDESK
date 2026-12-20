@@ -32,6 +32,7 @@ export const DEFAULT_REFRESH = {
 	speed: 30,
 	home: 30,
 	router: 10,
+	switch: 15,
 	alerts: 10,
 	ticker: 30,
 	storage: 60,
@@ -49,6 +50,7 @@ export const DEFAULT_REFRESH = {
 const MIN_REFRESH = {
 	node: 2,
 	router: 2,
+	switch: 5,
 	ups: 5,
 	guests: 5,
 	downloads: 5,

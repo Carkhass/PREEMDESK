@@ -15,7 +15,9 @@
 	 */
 	let { source, stored, form = $bindable(), errors, skip = [] } = $props();
 
-	const fields = $derived(source.fields.filter((field) => !skip.includes(field.key)));
+	const fields = $derived(
+		source.fields.filter((field) => !skip.includes(field.key) && (!field.when || field.when(form)))
+	);
 	/** Le port habituel du service, dit sous son adresse : on l'oublie facilement. */
 	const defaultPort = $derived(source.address ? new URL(source.address).port : '');
 

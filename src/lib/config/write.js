@@ -41,6 +41,7 @@ import { keepFormat } from './keep-format.js';
  *   cardEntities?: CardEntitiesEdit,
  *   cardAlerts?: CardAlertsEdit,
  *   cardViews?: CardViewsEdit,
+ *   cardSwitch?: CardSwitchEdit,
  *   cardServices?: CardServicesEdit,
  *   cardHide?: CardHideEdit,
  *   cardApi?: CardApiEdit,
@@ -48,6 +49,7 @@ import { keepFormat } from './keep-format.js';
  *   deskList?: { id: string, name: string }[],
  *   deskMobile?: { desk: string, order: string[] | null },
  *   downloadsDone?: { source: string, categories?: string[], count?: number },
+ *   switchWatch?: { source: string, watch: string[] },
  *   severities?: { services?: Record<string, string>, providers?: Record<string, string> }
  * }} ConfigEdits
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, type: string, sources: string[], screen?: number }} CardSourcesEdit
@@ -61,6 +63,7 @@ import { keepFormat } from './keep-format.js';
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, alerts: Record<string, false | null | { above?: number, below?: number, open?: number, severity?: 'critical' | 'warning' }>, screen?: number }} CardAlertsEdit
  * @typedef {{ cpu?: string, ram?: string, stacked?: boolean, metrics?: string }} NodeViews
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, views: NodeViews, screen?: number }} CardViewsEdit
+ * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, compact: boolean, screen?: number }} CardSwitchEdit
  * @typedef {{ size?: string, groupBy?: boolean, compactPods?: boolean, sort?: string }} ServicesOptions
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, options: ServicesOptions, screen?: number }} CardServicesEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, type: string, hide: string[], screen?: number }} CardHideEdit
@@ -676,6 +679,39 @@ function writeDownloadsDone(doc, { source, categories, count }) {
 }
 
 /**
+ * Vue façade ou condensée d'une carte Switch (`options.compact`), réglée dans sa roue crantée.
+ * @param {import('yaml').Document} doc
+ * @param {CardSwitchEdit} edit
+ */
+function writeCardSwitch(doc, { desk, layout, index, compact, screen }) {
+	const { card } = findCard(doc, { desk, layout, index, type: 'switch', screen });
+	const options = card.get('options', true);
+	if (compact) {
+		if (isMap(options)) options.set('compact', true);
+		else card.set('options', doc.createNode({ compact: true }, { flow: true }));
+	} else if (isMap(options)) {
+		options.delete('compact');
+		if (!options.items.length) card.delete('options');
+	}
+}
+
+/**
+ * Ports surveillés d'un switch SNMP (`providers.<source>.watch`), cochés depuis sa carte.
+ * @param {import('yaml').Document} doc
+ * @param {{ source: string, watch: string[] }} edit
+ */
+function writeSwitchWatch(doc, { source, watch }) {
+	const provider = doc.getIn(['providers', source], true);
+	const kind = String(isMap(provider) ? (provider.get('kind') ?? source) : '');
+	if (!isMap(provider) || kind !== 'snmp') {
+		throw new EditRefused('Cette source SNMP n’existe plus dans le fichier.');
+	}
+	const unique = [...new Set(watch.map((item) => item.trim()).filter(Boolean))];
+	if (unique.length) provider.set('watch', doc.createNode(unique, { flow: true }));
+	else provider.delete('watch');
+}
+
+/**
  * Ajoute à une liste de la topologie ce qu'elle n'a pas encore, sans toucher à ce qui s'y trouve.
  * @param {import('yaml').Document} doc
  * @param {string} name
@@ -776,6 +812,7 @@ export function applyEdits(text, edits) {
 	if (edits.cardEntities) writeCardEntities(doc, edits.cardEntities);
 	if (edits.cardAlerts) writeCardAlerts(doc, edits.cardAlerts);
 	if (edits.cardViews) writeCardViews(doc, edits.cardViews);
+	if (edits.cardSwitch) writeCardSwitch(doc, edits.cardSwitch);
 	if (edits.cardServices) writeCardServices(doc, edits.cardServices);
 	if (edits.cardHide) writeCardHide(doc, edits.cardHide);
 	if (edits.cardApi) writeCardApi(doc, edits.cardApi);
@@ -788,6 +825,7 @@ export function applyEdits(text, edits) {
 		else doc.deleteIn(path);
 	}
 	if (edits.downloadsDone) writeDownloadsDone(doc, edits.downloadsDone);
+	if (edits.switchWatch) writeSwitchWatch(doc, edits.switchWatch);
 
 	for (const field of /** @type {const} */ (['unwatched', 'switchedOff'])) {
 		const ids = edits[field];

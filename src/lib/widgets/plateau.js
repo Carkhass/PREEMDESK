@@ -62,7 +62,8 @@ export const CARD_SIZES = {
 	links: { min: [8, MIN_HEIGHTS.links], def: [16, 7] },
 	speed: { min: [12, MIN_HEIGHTS.speed], def: [18, 14] },
 	home: { min: [12, MIN_HEIGHTS.home], def: [18, 10] },
-	router: { min: [12, MIN_HEIGHTS.router], def: [18, 11] }
+	router: { min: [12, MIN_HEIGHTS.router], def: [18, 11] },
+	switch: { min: [12, MIN_HEIGHTS.switch], def: [24, 13] }
 };
 
 /**
@@ -81,7 +82,8 @@ export const FIT_CONTENT = new Set([
 	'plex-now',
 	'speed',
 	'cameras',
-	'ai'
+	'ai',
+	'switch'
 ]);
 
 /** @param {string} type */

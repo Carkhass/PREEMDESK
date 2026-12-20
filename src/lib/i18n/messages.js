@@ -67,6 +67,9 @@ export const MESSAGES = {
 		'alert.cert.notRenewed': 'non renouvelé',
 		'alert.router.going': '{name} : connexion Internet en cours de rétablissement',
 		'alert.router.down': '{name} : connexion Internet coupée',
+		'alert.switch.portDown': 'Switch {name} : port {port} tombé',
+		'alert.switch.portErrors': 'Switch {name} : erreurs sur {port}',
+		'alert.switch.poeFault': 'Switch {name} : défaut PoE sur {port}',
 		'alert.remote.expired': 'Clé de {name} expirée',
 		'alert.remote.soon': 'Clé de {name} : {days} j avant expiration',
 		'alert.remote.meta':
@@ -186,6 +189,9 @@ export const MESSAGES = {
 		'alert.cert.notRenewed': 'not renewed',
 		'alert.router.going': '{name}: Internet connection coming back',
 		'alert.router.down': '{name}: Internet connection down',
+		'alert.switch.portDown': 'Switch {name}: port {port} down',
+		'alert.switch.portErrors': 'Switch {name}: errors on {port}',
+		'alert.switch.poeFault': 'Switch {name}: PoE fault on {port}',
 		'alert.remote.expired': 'Key of {name} expired',
 		'alert.remote.soon': 'Key of {name}: {days} d before expiry',
 		'alert.remote.meta':

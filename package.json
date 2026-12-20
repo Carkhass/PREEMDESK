@@ -52,6 +52,7 @@
 	},
 	"dependencies": {
 		"@homebridge/node-pty-prebuilt-multiarch": "^0.15.0",
+		"net-snmp": "^3.29.3",
 		"valibot": "^1.5.0",
 		"ws": "^8.23.0",
 		"yaml": "^2.9.1"

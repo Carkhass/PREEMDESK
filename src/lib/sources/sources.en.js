@@ -449,6 +449,80 @@ export const SOURCES_EN = {
 			login: 'user!password of an rpcd account: root or read-only (/etc/config/rpcd ACLs).'
 		}
 	},
+	snmp: {
+		name: 'Switch (SNMP)',
+		help: 'Read-only ports, speed, throughput, errors and PoE over SNMP (v2c or v3): Cisco, Omada switches, MikroTik and any IF-MIB device.',
+		fields: {
+			host: {
+				label: 'Switch host',
+				help: 'IP or hostname, UDP port 161 by default (without http://).'
+			},
+			version: {
+				label: 'SNMP version',
+				choices: [
+					['2c', 'SNMPv2c'],
+					['3', 'SNMPv3']
+				]
+			},
+			community: {
+				label: 'Read-only community',
+				help: 'Read-only community string configured on the switch (often public; a dedicated string is safer).'
+			},
+			user: { label: 'SNMPv3 user' },
+			level: {
+				label: 'Security level',
+				choices: [
+					['authPriv', 'authPriv (authenticated & encrypted)'],
+					['authNoPriv', 'authNoPriv (authenticated)'],
+					['noAuthNoPriv', 'noAuthNoPriv (no keys)']
+				]
+			},
+			authProtocol: {
+				label: 'Auth protocol',
+				choices: [
+					['sha256', 'SHA-256'],
+					['sha', 'SHA-1'],
+					['sha512', 'SHA-512'],
+					['sha384', 'SHA-384'],
+					['sha224', 'SHA-224'],
+					['md5', 'MD5']
+				]
+			},
+			authKey: { label: 'Auth password' },
+			privProtocol: {
+				label: 'Privacy protocol',
+				choices: [
+					['aes', 'AES-128'],
+					['aes256b', 'AES-256 (Blumenthal)'],
+					['aes256r', 'AES-256 (Reeder)'],
+					['des', 'DES']
+				]
+			},
+			privKey: { label: 'Privacy password' },
+			watch: {
+				label: 'Watched ports',
+				help: 'Only these ports raise an alert when down. Also configurable from the Switch card gear menu.'
+			},
+			allPorts: { label: 'Include virtual interfaces (VLAN, loopback, bridge…)' }
+		},
+		docs: {
+			'': 'Read-only SNMP switch or network device (v2c or v3): ports, speed, throughput, errors (IF-MIB) and PoE (RFC 3621).',
+			host: 'Switch address: host or host:port (UDP 161 by default), without http://.',
+			version: 'SNMP version: 2c (default) or 3.',
+			community: 'Read-only SNMPv2c community string stored in .env (${SNMP_COMMUNITY}).',
+			user: 'SNMPv3 USM username.',
+			level: 'SNMPv3 security level: authPriv (default), authNoPriv or noAuthNoPriv.',
+			authProtocol:
+				'SNMPv3 authentication algorithm: sha256 (default), sha, sha512, sha384, sha224 or md5.',
+			authKey: 'SNMPv3 authentication password stored in .env (${SNMP_AUTH_KEY}).',
+			privProtocol: 'SNMPv3 encryption algorithm: aes (default), aes256b, aes256r or des.',
+			privKey: 'SNMPv3 encryption password stored in .env (${SNMP_PRIV_KEY}).',
+			watch:
+				'Critical ports that raise an alert when down (port name or alias). Empty ports never alert.',
+			allPorts:
+				'Include virtual interfaces (VLAN, loopback, bridge) alongside physical ports. Default: false.'
+		}
+	},
 	adguard: {
 		help: 'DNS queries and blocked requests.',
 		docs: { '': 'DNS queries and blocked requests.' }
