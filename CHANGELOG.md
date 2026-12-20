@@ -3,6 +3,12 @@
 Les versions suivent [SemVer](https://semver.org/lang/fr/) : avant 1.0, une version mineure peut changer le YAML,
 toujours relu sans perte (l'ancien format se convertit au premier enregistrement).
 
+## Non publié
+
+- **Guide (FR et EN) : un panel sur un mini-écran.** La recette pour ouvrir `/panel/<id>` au démarrage : Raspberry Pi
+  OS (Chromium lancé par labwc, connexion automatique, mise en veille, trousseau), FullPageOS, DietPi, tablette Android
+  ou iPad, et la session d'accès.
+
 ## 0.11.0 — 20 décembre 2026
 
 - **Panels LCD : Preemdesk sur les petits écrans de rack.** La page `/panel/<id>` est taillée pour les mini-écrans :

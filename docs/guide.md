@@ -107,7 +107,7 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   choisir le format, prévisualiser à l'échelle exacte en direct, personnaliser chaque tuile (barres crantées ou néon,
   anneaux, oscilloscope/battement/crêtes CPU, matrice/niveau RAM, switch condensé), composer une page fixe ou
   plusieurs pages (rotation auto + flèches `‹` / `›` + alerte critique plein écran), puis ouvre `/panel/<id>` en plein
-  écran sur le mini-écran.
+  écran sur le mini-écran (voir « Un panel sur un mini-écran »).
 - **Réglages d'apparence dans l'adresse :** `?theme=cyan&background=crt` (les noms des clés d'`appearance`) donne
   à un écran son apparence, sans toucher au YAML ; un favori la garde. Les options choisies sur une carte
   (ORDRE et AGRANDIR de Services, durée de Ressources, sources du Terminal) s'écrivent dans le YAML et restent sur
@@ -715,6 +715,54 @@ scrape_configs:
     static_configs:
       - targets: ['preemdesk:3000']
 ```
+
+## Un panel sur un mini-écran
+
+Un panel (`/panel/<id>`) s'affiche dans n'importe quel navigateur en plein écran. Il relit ses données tout seul, suit
+les changements du YAML et fait tourner ses pages : il suffit d'un appareil qui ouvre son adresse au démarrage. Règle
+d'abord, dans `/panels`, la taille du panel sur celle de l'écran.
+
+### Raspberry Pi OS
+
+Le [tutoriel kiosque de Raspberry Pi](https://www.raspberrypi.com/tutorials/how-to-use-a-raspberry-pi-in-kiosk-mode/)
+lance Chromium à l'ouverture du bureau, depuis `~/.config/labwc/autostart` (Raspberry Pi OS avec bureau ; Chromium
+demande un Pi 3 ou plus récent, avec 1 Go de RAM). Une seule ligne, avec l'adresse de ton panel :
+
+```sh
+chromium http://preemdesk.example.org/panel/rack --kiosk --noerrdialogs --disable-infobars --no-first-run --enable-features=OverlayScrollbar --start-maximized &
+```
+
+- **Connexion automatique :** ce fichier n'est lu qu'une fois le bureau ouvert. `sudo raspi-config` › System Options ›
+  Boot / Auto Login › Desktop Autologin, puis redémarre.
+- **Mise en veille :** `sudo raspi-config` › Display Options › Screen Blanking › No. Sous labwc, ce réglage ne suffirait
+  pas toujours : vérifie que l'écran reste allumé après une heure sans y toucher.
+- **Trousseau :** si Chromium demande au démarrage le mot de passe d'un trousseau (« keyring »), l'écran reste bloqué
+  sans clavier. Ajouter `--password-store=basic` à la ligne l'évite le plus souvent.
+- **Anciens guides :** ceux qui passent par `wayfire.ini` ou l'autostart de LXDE ne marchent plus, Raspberry Pi OS
+  lance maintenant labwc.
+- **Écran en portrait :** certains écrans larges démarrent en portrait (le 7,9" de Waveshare, `400×1280`) ; fais-les
+  pivoter dans les réglages d'affichage du Pi, ou pose un panel `400×1280`.
+
+### FullPageOS et DietPi
+
+- **[FullPageOS](https://github.com/guysoft/FullPageOS)** est une image pour Raspberry Pi (Pi 2 ou plus récent) qui
+  n'affiche qu'une page web en plein écran. Flashe-la avec Raspberry Pi Imager, puis écris l'adresse du panel dans
+  `fullpageos.txt`, sur la partition de démarrage (`/boot/firmware/` sur les versions récentes). Change le mot de passe
+  par défaut de l'utilisateur `pi`.
+- **DietPi :** choisis Chromium dans `dietpi-autostart`, puis l'adresse dans `dietpi-config` ou dans `/boot/dietpi.txt`
+  (`SOFTWARE_CHROMIUM_AUTOSTART_URL`).
+
+### Tablette
+
+- **Android :** une appli de kiosque ouvre l'adresse en plein écran et empêche d'en sortir. Fully Kiosk Browser est la
+  plus répandue ; la piloter depuis Home Assistant demande sa licence Fully Plus.
+- **iPad :** l'accès guidé (Réglages › Accessibilité › Accès guidé, avec un code) verrouille l'iPad sur Safari ouvert
+  sur le panel ; un triple clic sur le bouton latéral (ou principal) le lance. La barre d'adresse reste visible.
+
+### Accès
+
+Du réseau local, un panel s'ouvre sans mot de passe. Avec `auth.zones: all` (voir « Accès à la page »), connecte-toi une
+fois avec un clavier : la session dure 30 jours et un écran qui reste allumé la prolonge tout seul.
 
 ## Notifications
 

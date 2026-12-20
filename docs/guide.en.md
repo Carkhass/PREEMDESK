@@ -98,7 +98,7 @@ Things Preemdesk does out of the box—or that are worth knowing about.
   Open **Settings › `LCD PANELS →`** (`/panels`) to pick a screen size, live-preview at exact scale, customize each
   tile (notched or neon bars, ring gauges, CPU oscilloscope/heartbeat/peaks, RAM matrix/level, condensed switch),
   configure a fixed page or multiple pages (auto-rotate + `‹` / `›` edge buttons + full-screen critical alert
-  takeover), and point your mini-display browser to `/panel/<id>`.
+  takeover), and point your mini-display browser to `/panel/<id>` (see “A Panel on a Mini-Screen”).
 - **URL appearance overrides.** `?theme=cyan&background=crt` (any `appearance` key) overrides styling for a specific
   screen or bookmark without modifying YAML.
 
@@ -389,6 +389,52 @@ scrape_configs:
     static_configs:
       - targets: ['preemdesk:3000']
 ```
+
+## A Panel on a Mini-Screen
+
+A panel (`/panel/<id>`) runs in any full-screen browser. It refreshes its own data, follows YAML changes and rotates
+its pages: all you need is a device that opens its address at startup. First set the panel's size to the screen's in
+`/panels`.
+
+### Raspberry Pi OS
+
+The [Raspberry Pi kiosk tutorial](https://www.raspberrypi.com/tutorials/how-to-use-a-raspberry-pi-in-kiosk-mode/)
+starts Chromium when the desktop opens, from `~/.config/labwc/autostart` (Raspberry Pi OS with desktop; Chromium needs
+a Pi 3 or newer with 1 GB of RAM). One line, with your panel's address:
+
+```sh
+chromium http://preemdesk.example.org/panel/rack --kiosk --noerrdialogs --disable-infobars --no-first-run --enable-features=OverlayScrollbar --start-maximized &
+```
+
+- **Auto login:** this file is only read once the desktop is open. `sudo raspi-config` › System Options ›
+  Boot / Auto Login › Desktop Autologin, then reboot.
+- **Screen blanking:** `sudo raspi-config` › Display Options › Screen Blanking › No. Under labwc this may not always be
+  enough: check that the screen stays on after an hour without touching it.
+- **Keyring:** if Chromium asks for a keyring password at startup, a screen without a keyboard stays stuck. Adding
+  `--password-store=basic` to the line usually avoids it.
+- **Older guides:** the ones using `wayfire.ini` or the LXDE autostart no longer work; Raspberry Pi OS now runs labwc.
+- **Portrait screens:** some wide screens start in portrait (Waveshare's 7.9", `400×1280`); rotate them in the Pi's
+  display settings, or build a `400×1280` panel.
+
+### FullPageOS and DietPi
+
+- **[FullPageOS](https://github.com/guysoft/FullPageOS)** is a Raspberry Pi image (Pi 2 or newer) that shows a single
+  web page full screen. Flash it with Raspberry Pi Imager, then write the panel's address in `fullpageos.txt` on the
+  boot partition (`/boot/firmware/` on recent versions). Change the default `pi` user's password.
+- **DietPi:** pick Chromium in `dietpi-autostart`, then the address in `dietpi-config` or in `/boot/dietpi.txt`
+  (`SOFTWARE_CHROMIUM_AUTOSTART_URL`).
+
+### Tablet
+
+- **Android:** a kiosk app opens the address full screen and keeps you from leaving it. Fully Kiosk Browser is the
+  most common; controlling it from Home Assistant needs its Fully Plus license.
+- **iPad:** Guided Access (Settings › Accessibility › Guided Access, with a passcode) locks the iPad to Safari open on
+  the panel; triple-click the side (or Home) button to start it. The address bar stays visible.
+
+### Access
+
+From the local network, a panel opens without a password. With `auth.zones: all` (see “Page Access”), sign in once
+with a keyboard: the session lasts 30 days and a screen that stays on renews it by itself.
 
 ## Notifications
 
