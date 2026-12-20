@@ -1,4 +1,5 @@
 <script>
+	import { version } from '$app/env';
 	import { invalidateAll } from '$app/navigation';
 	import { t } from '#lib/i18n/t.js';
 	import { themeVars } from '#lib/theme/themes.js';
@@ -78,6 +79,11 @@
 				const res = await fetch('/api/version');
 				if (!res.ok) return;
 				const body = await res.json();
+				// Nouveau build (image mise à jour) : l'écran recharge son code, personne n'y tape.
+				if (body.version && body.version !== version) {
+					location.reload();
+					return;
+				}
 				if (body.revision && body.revision !== revision) {
 					revision = body.revision;
 					await invalidateAll();

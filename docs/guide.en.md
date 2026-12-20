@@ -18,6 +18,9 @@ Things Preemdesk does out of the box—or that are worth knowing about.
   service is configured.
 - **Single YAML config, hot-reloaded.** `preemdesk.yaml` is the single source of truth; UI edits rewrite it while
   preserving your comments.
+- **Open pages follow updates.** After a new image, a tab left open reloads itself within seconds so it never keeps
+  running the old code; it waits until you finish an edit, a settings preview or typing. A `/panel/<id>` reloads right
+  away.
 - **Guided YAML editor.** In **Settings › YAML**, hovering any key shows its role, valid values, and default;
   `Ctrl+Space` offers autocomplete; nothing is written while errors remain. If the file changes on disk while you edit,
   the editor warns you instead of overwriting—click **RELOAD** to pick up the disk version.

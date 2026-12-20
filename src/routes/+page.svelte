@@ -2,6 +2,7 @@
 	import { onMount, setContext, tick, untrack } from 'svelte';
 	import { CONFIG_EDITS, TOPOLOGY_DETECT } from '#lib/ui/panel-context.js';
 	import { version } from '../../package.json';
+	import { version as build } from '$app/env';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { GLITCH_STEP_MS, glitchSection } from '#lib/fx/glitch.js';
 	import { playUi, setUiSound } from '#lib/fx/ui-sound.js';
@@ -294,6 +295,21 @@
 	let lost = $state(false);
 	let lastContact = $state(Date.now());
 
+	/** Ce qu'un rechargement perdrait : le brouillon du mode édition, un aperçu de réglage, un champ en cours. */
+	function busyHere() {
+		const focused = document.activeElement;
+		return (
+			editing ||
+			arrangingServices ||
+			quickLayout !== null ||
+			Object.keys(preview.values).length > 0 ||
+			focused instanceof HTMLInputElement ||
+			focused instanceof HTMLTextAreaElement ||
+			focused instanceof HTMLSelectElement ||
+			(focused instanceof HTMLElement && focused.isContentEditable)
+		);
+	}
+
 	// Config modifiée à chaud : la page se recharge d'elle-même. Ce relevé sert aussi de pouls :
 	// s'il échoue plusieurs fois de suite, le serveur ne répond plus.
 	onMount(() => {
@@ -301,10 +317,15 @@
 		const timer = setInterval(async () => {
 			if (document.hidden) return;
 			try {
-				const { revision } = await (await fetch('/api/version')).json();
+				const { revision, version: served } = await (await fetch('/api/version')).json();
 				failures = 0;
 				lastContact = Date.now();
 				lost = false;
+				// Nouveau build : on recharge, mais jamais au milieu d'une édition, d'un aperçu ou d'une saisie.
+				if (served && served !== build && !busyHere()) {
+					location.reload();
+					return;
+				}
 				if (revision !== data.configRevision) {
 					await invalidateAll();
 				}

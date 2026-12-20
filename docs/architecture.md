@@ -559,6 +559,14 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   surveillé, maintenance à part ; journal des alertes dans `history/alerts.json`, un an, 5 000 au plus ;
   `maintenance:` plage ou créneau, alertes en sourdine marquées de son nom) ; `/api/health` et `/metrics` Prometheus (faits) ; thème
   personnalisé (fait : `theme: perso`, `accent`, `second`, refusé sous 4,5:1 ; `config/custom.css` ; reste : fort contraste).
+- **Pages restées ouvertes après une mise à jour.** SvelteKit ne recharge pas le code du navigateur quand le serveur
+  change, et Preemdesk ne navigue presque jamais (`invalidateAll`) : un onglet gardait l'ancien code et ses écritures
+  (le bouton TAILLE d'avant la 0.11.0 écrivait encore `appearance.serviceSize` pour toutes les cartes). `/api/version`
+  rend aussi `version` (`$app/env`, une par build) ; le relevé qui existait déjà pour la révision la compare à la
+  sienne et fait `location.reload()`. La page principale attend la fin du mode édition, du rangement des services, de
+  la disposition rapide, d'un aperçu de réglage (`preview.values`) ou d'une saisie (`busyHere`) ; `/panel/<id>`
+  recharge aussitôt. Plutôt que `version.pollInterval` de SvelteKit : un second relevé, et un rechargement seulement à
+  la navigation suivante.
 
 ## Assistant IA et boîte noire
 

@@ -17,6 +17,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   service est configuré, elle n'est plus proposée.
 - **Un fichier de config, rechargé à chaud.** `preemdesk.yaml` reste la source de vérité ; ce qu'on règle dans l'interface
   s'y écrit en gardant ses commentaires.
+- **Une page ouverte suit les mises à jour.** Après une nouvelle image, un onglet resté ouvert se recharge seul dans
+  les secondes qui suivent, pour ne pas garder l'ancien code ; il attend la fin d'une édition, d'un aperçu de réglage
+  ou d'une saisie. Un panel `/panel/<id>` se recharge tout de suite.
 - **Éditeur YAML guidé.** Dans Réglages › YAML, survoler une clé donne son rôle, ses valeurs et son défaut ; Ctrl+Espace
   propose clés et valeurs ; rien n'est écrit tant qu'il reste une erreur. Si le fichier change ailleurs pendant
   qu'on l'édite, l'éditeur le dit au lieu de l'écraser : RECHARGER reprend la version du disque.
