@@ -433,6 +433,12 @@ topology:
     # Maison
     - { from: cams, to: 102, kind: rtsp, label: frigate }
 
+# Les appareils du réseau local, par adresse MAC entre guillemets : un nom, ou un nom et une classe (phone, computer,
+# server, tv, console, home, network, other). Le nom remplace celui de la box ou du routeur dans la carte Box.
+# devices:
+#   'aa:bb:cc:dd:ee:01': Télé du salon
+#   'aa:bb:cc:dd:ee:02': { name: Prise du bureau, kind: home }
+
 # Disposition, modifiable depuis le tableau (bouton à côté des réglages) : Preemdesk réécrit alors ce
 # fichier en gardant les commentaires, avec une copie en .bak. PREEMDESK_READONLY=1 coupe l'écriture.
 # Plateau : la surface de l'écran en cases de 1,5 rem ; un écran plus grand en compte plus. plateau: { cols, rows }

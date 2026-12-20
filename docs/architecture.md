@@ -428,6 +428,14 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   Proxmox d'un même cluster, dont chacun rendrait tous les invités, et le stockage des autres hôtes, non lu.
 - **Box dans le flux** — Fait : la détection place la box entre Internet et la maison, à son nom, avec sa ligne mesurée
   (`wan`, `router.down` et `router.up`). Les autres box suivront par un adaptateur de la même forme.
+- **Appareils du réseau local** — Fait (déc. 2026), premier pas vers la scène du réseau : la Freebox
+  (`/lan/browser/pub/`), OpenWrt (baux DHCP) et OPNsense (table ARP) rendent leurs appareils dans une même forme
+  (`src/lib/providers/devices.js` : MAC, nom, IP, classe parmi `DEVICE_KINDS`, lien, borne, signal, en ligne). Chaque
+  relevé de routeur porte sa liste (`devicesOf`) ; `routerCard` y applique les noms de `devices:` (par MAC) et n'en
+  laisse à la carte BOX que le résumé. La liste, avec MAC et IP, ne part donc ni au navigateur ni à l'assistant, qui
+  lit la carte BOX. La classe vient du `host_type` de Freebox OS. `access_point` (lien, borne, signal en dBm) manque à
+  sa documentation publique, restée à l'API 4 : lu d'après openHAB, à confirmer sur une vraie box. UniFi ne donne que
+  des comptes (`stat/health`).
 - **Flux, sens des liens** — Deux points laissés en l'état (nov. 2026). Le stockage : un montage ou un partage non
   mesuré porte une particule neutre dans le sens déclaré (de Plex vers Unraid), alors qu'il lit autant qu'il écrit ;
   à reprendre avec la mesure de NFS par Node Exporter (`--collector.mountstats`), qui donnera l'aller et le retour,

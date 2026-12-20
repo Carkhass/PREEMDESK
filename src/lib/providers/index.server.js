@@ -108,6 +108,7 @@ import {
 } from './homeassistant.js';
 import { createFreebox } from './freebox.server.js';
 import { createRouter } from './routers.js';
+import { routerCard } from './devices.js';
 import { createSnmp } from './snmp.server.js';
 import { createZabbix, zabbixAlerts } from './zabbix.js';
 import { refreshTable } from '#lib/widgets/refresh.js';
@@ -1119,13 +1120,14 @@ function build(config, revision, providers, named) {
 		routers.find((kind) => named.has(kind) && providers[kind]) ??
 		routers.find((kind) => providers[kind]);
 	if (routerKind) {
+		const readRouter = shared(
+			routerKind === 'freebox'
+				? createFreebox(providers.freebox)
+				: createRouter(routerKind, providers[routerKind], json),
+			8000
+		);
 		found.router = withSource(
-			shared(
-				routerKind === 'freebox'
-					? createFreebox(providers.freebox)
-					: createRouter(routerKind, providers[routerKind], json),
-				8000
-			),
+			async () => routerCard(await readRouter(), config.devices),
 			providers[routerKind].sourceName ?? routerKind
 		);
 	}

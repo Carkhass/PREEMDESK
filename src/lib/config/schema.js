@@ -1,6 +1,7 @@
 import { UPS_RANGES } from '#lib/providers/nut.js';
 import { MAX_DONE_COUNT, SOURCE_NAME } from '#lib/config/instances.js';
 import { LENSES, LINK_KINDS, NODE_KINDS } from '#lib/providers/graph.js';
+import { DEVICE_KINDS, macOf } from '#lib/providers/devices.js';
 import * as v from 'valibot';
 import { Http, Severity, SeverityWord } from '#lib/sources/common.js';
 import { SOURCES } from '#lib/sources/index.js';
@@ -451,6 +452,8 @@ const EXTRA_PROVIDER = v.variant(
 	)
 );
 
+const DeviceName = v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(64));
+
 export const ConfigSchema = v.object({
 	title: v.optional(v.string(), 'Preemdesk'),
 	// Image à la place du logo : adresse, ou chemin d'un fichier de `static/`.
@@ -673,6 +676,19 @@ export const ConfigSchema = v.object({
 	// Ordre `custom` de la carte Services : des noms, l'ordre des sections reste celui du fichier.
 	serviceOrder: v.optional(v.array(v.string()), []),
 	topology: v.optional(Topology),
+	// Les appareils du réseau local par adresse MAC : un nom, ou un nom et une classe (providers/devices.js).
+	devices: v.optional(
+		v.record(
+			v.pipe(
+				v.string(),
+				v.check((mac) => macOf(mac) !== null, 'une adresse MAC, comme aa:bb:cc:dd:ee:ff')
+			),
+			v.union([
+				DeviceName,
+				v.object({ name: v.optional(DeviceName), kind: v.optional(v.picklist(DEVICE_KINDS)) })
+			])
+		)
+	),
 	layouts: v.object({
 		desktop: Layout,
 		// Disposition à partir de 2400 px de large ; sans elle, celle de bureau s'applique.

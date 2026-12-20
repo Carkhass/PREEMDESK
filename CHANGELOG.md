@@ -5,6 +5,10 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## 0.11.1 — 20 décembre 2026
 
+- **Nommer un appareil du réseau.** `devices:` dans le YAML nomme un appareil par son adresse MAC, avec sa classe si
+  on veut : ce nom remplace celui de la box ou du routeur dans la liste des appareils de la carte Box. En coulisse, la
+  Freebox, OpenWrt et OPNsense rendent leurs appareils dans une même forme (classe, Wi-Fi ou câble, borne, signal),
+  premier pas vers une scène du réseau local ; cette liste reste au serveur.
 - **Les crêtes de l'Hyperviseur ne repartent plus vides.** Au retour sur la page (onglet mis en veille par le
   navigateur, mise à jour), elles reprennent aussitôt les derniers instants de la machine. Preemdesk garde lui-même les
   derniers relevés de charge par cœur, même page fermée par son relevé de fond de 30 s (Unraid, Node Exporter, Glances,

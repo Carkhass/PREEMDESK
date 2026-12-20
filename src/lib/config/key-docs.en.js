@@ -283,6 +283,9 @@ export const DOCS_EN = {
 		'Measured throughput: caddy.total, caddy.host.<name>, caddy.target, docker.<container>.down or .up, qbittorrent.down, plex.lan or .wan, jellyfin.lan or .wan, emby.lan or .wan, media.lan or .wan… Unmeasured links stay thin.',
 	'topology.links.*.views': 'Views where this link appears. Omitted: inferred from kind.',
 
+	devices:
+		"Local network devices, by quoted MAC address: a name (\"'aa:bb:cc:dd:ee:ff': Living room TV\"), or a name and a class ({ name: Office plug, kind: home }). Classes: phone, computer, server, tv, console, home, network, other. The name replaces the one given by the router, in the Router card's device list.",
+
 	layouts:
 		'Card layout, editable directly from the dashboard in edit mode (Preemdesk rewrites this file).',
 	panels:

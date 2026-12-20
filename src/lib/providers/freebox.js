@@ -1,4 +1,5 @@
 import { t } from '#lib/i18n/t.js';
+import { devicesOf, freeboxDevices } from './devices.js';
 /**
  * La box, par l'API de Freebox OS, en lecture seule : la ligne, son débit en direct face à sa capacité,
  * les appareils du réseau local, le Wi-Fi et la box elle-même. Ici, rien que des fonctions pures : la
@@ -52,9 +53,6 @@ function fanOf(system) {
  * @param {{ connection: any, hosts?: any[] | null, system?: any, wifi?: { config: any, aps: any[] } | null }} replies
  */
 export function mapRouter({ connection, hosts, system, wifi }) {
-	const known = Array.isArray(hosts) ? hosts.filter(Boolean) : null;
-	const online = known?.filter((h) => h?.active || h?.reachable) ?? null;
-	const kind = (/** @type {any} */ h) => h?.access_point?.connectivity_type;
 	const maxDown = num(connection?.bandwidth_down);
 	const maxUp = num(connection?.bandwidth_up);
 	return {
@@ -64,21 +62,7 @@ export function mapRouter({ connection, hosts, system, wifi }) {
 		up: num(connection?.rate_up),
 		maxDown: maxDown === null ? null : maxDown / 8,
 		maxUp: maxUp === null ? null : maxUp / 8,
-		devices: online
-			? {
-					online: online.length,
-					known: /** @type {any[]} */ (known).length,
-					wifi: online.some((h) => kind(h))
-						? online.filter((h) => kind(h) === 'wifi').length
-						: null,
-					// Les noms, pour la liste au clic : ceux du réseau local, jamais envoyés hors de lui (zones).
-					names: online
-						.map((h) => String(h?.primary_name || h?.vendor_name || h?.id || ''))
-						.filter(Boolean)
-						.sort((a, b) => a.localeCompare(b))
-						.slice(0, 100)
-				}
-			: null,
+		devices: devicesOf(Array.isArray(hosts) ? freeboxDevices(hosts) : null),
 		wifi: wifi
 			? {
 					enabled: wifi.config?.enabled !== false,

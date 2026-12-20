@@ -273,6 +273,9 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		'Débit mesuré : caddy.total, caddy.host.<nom>, caddy.target, docker.<conteneur>.down ou .up, qbittorrent.down, plex.lan ou .wan, jellyfin.lan ou .wan, emby.lan ou .wan, media.lan ou .wan (tous les lecteurs)… Sans mesure, le trait reste fin.',
 	'topology.links.*.views': 'Vues où le lien apparaît. Absent : déduites de kind.',
 
+	devices:
+		"Les appareils du réseau local, par adresse MAC entre guillemets : un nom (« 'aa:bb:cc:dd:ee:ff': Télé du salon »), ou un nom et une classe ({ name: Prise du bureau, kind: home }). Classes : phone, computer, server, tv, console, home, network, other. Le nom remplace celui que donne la box ou le routeur, dans la liste des appareils de la carte Box.",
+
 	layouts:
 		'Disposition des cartes, modifiable depuis le tableau en mode édition : Preemdesk réécrit alors ce fichier.',
 	panels:

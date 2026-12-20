@@ -401,6 +401,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   `router.up` donnent le débit réel du lien Internet.
 - **Routeur :** sans Freebox, la carte Box lit OPNsense, UniFi (console UniFi OS) ou OpenWrt : la ligne, son débit, les
   appareils, le Wi-Fi ; une coupure lève une alerte critique. Le débit s'affiche au deuxième relevé (UniFi : tout de suite).
+- **Nommer un appareil.** `devices:` dans le YAML nomme un appareil par son adresse MAC, entre guillemets
+  (`'aa:bb:cc:dd:ee:01': Télé du salon`) : ce nom remplace celui de la box ou du routeur dans la liste des appareils de
+  la carte Box. Sans UniFi, qui ne donne que des comptes.
 - **Réseau :** le tunnel Cloudflare, le certificat et les filtres DNS d'un coup d'œil ; AdGuard, Pi-hole et
   Technitium s'additionnent dans les mêmes chiffres.
 - **Certificats :** sans rien à configurer, chaque hôte en https que Preemdesk connaît (tuiles, sources, sites de

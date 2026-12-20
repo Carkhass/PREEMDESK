@@ -35,7 +35,9 @@ test('Freebox : la ligne, ses débits en octets, les appareils, le Wi-Fi et la b
 	});
 	assert.equal(router.state, 'up');
 	assert.equal(router.maxDown, 1_000_000_000);
-	assert.deepEqual(router.devices, { online: 2, known: 3, wifi: 1, names: ['NAS', 'Téléphone'] });
+	const { list, ...devices } = router.devices ?? {};
+	assert.deepEqual(devices, { online: 2, known: 3, wifi: 1, names: ['NAS', 'Téléphone'] });
+	assert.equal(list?.length, 3);
 	assert.deepEqual(router.wifi?.bands, [
 		{ name: '2,4 GHz', active: true },
 		{ name: '5 GHz', active: false }

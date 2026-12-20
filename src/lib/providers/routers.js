@@ -10,6 +10,7 @@
  *
  * Seule UniFi donne un débit : pour les autres, il se calcule entre deux relevés de compteurs (`rateFrom`).
  */
+import { arpDevices, devicesOf, leaseDevices } from './devices.js';
 import { pushRates } from './freebox.js';
 import { splitLogin } from './json.js';
 import { basicAuth } from '#lib/sources/common.js';
@@ -199,18 +200,7 @@ export function mapOpnsense({
 		state: items.length ? (up ? 'up' : 'down') : traffic ? 'up' : 'down',
 		...LINE,
 		...rate,
-		devices: hosts
-			? {
-					online: hosts.length,
-					known: hosts.length,
-					wifi: null,
-					names: hosts
-						.map((/** @type {any} */ h) => String(h?.hostname || h?.ip || h?.mac || ''))
-						.filter(Boolean)
-						.sort((a, b) => a.localeCompare(b))
-						.slice(0, 100)
-				}
-			: null,
+		devices: devicesOf(hosts && arpDevices(hosts)),
 		wifi: null,
 		services: mappedServices,
 		vpn: mappedVpn,
@@ -275,18 +265,7 @@ export function mapOpenwrt({ wan, board, info, leases, wireless, rate }) {
 		state: wan?.up ? 'up' : wan?.pending ? 'going_up' : 'down',
 		...LINE,
 		...rate,
-		devices: list
-			? {
-					online: list.length,
-					known: list.length,
-					wifi: null,
-					names: list
-						.map((/** @type {any} */ l) => String(l?.hostname || l?.ipaddr || l?.macaddr || ''))
-						.filter(Boolean)
-						.sort((a, b) => a.localeCompare(b))
-						.slice(0, 100)
-				}
-			: null,
+		devices: devicesOf(list && leaseDevices(list)),
 		wifi: radios.length
 			? {
 					enabled: radios.some(([, radio]) => /** @type {any} */ (radio)?.up),
