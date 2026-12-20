@@ -396,7 +396,11 @@
 									)}
 								</div>
 							{:else}
-								<div class="node-custom" class:stacked={!!tile.stacked}>
+								<div
+									class="node-custom"
+									class:stacked={!!tile.stacked}
+									class:has-bar={cpuView === 'bars' || ramView === 'bars'}
+								>
 									<!-- CPU -->
 									{#if cpuView === 'ring'}
 										<div class="nc-ring">
@@ -425,7 +429,11 @@
 													>{cpu ?? '—'}<small>%</small></span
 												>
 											</div>
-											<div class="nc-plot" class:nc-tall={cpuView === 'ridges'}>
+											<div
+												class="nc-plot"
+												class:nc-beat={cpuView === 'beat'}
+												class:nc-tall={cpuView === 'ridges'}
+											>
 												{#if cpuView === 'beat'}
 													<Beat value={d.cpu} />
 												{:else if cpuView === 'scope'}
@@ -1014,15 +1022,16 @@
 		min-width: 0;
 		min-height: 0;
 		display: grid;
-		gap: 0.5rem;
-		padding: 0.5rem;
+		gap: 0.4rem;
+		padding: 0.4rem;
 	}
 
-	/* Tuile Instrument : vrai cw-panel (angles coupés 12px + liseré + reflet) + container-type: size */
+	/* Tuile Instrument : vrai cw-panel (angles coupés + liseré + reflet) + container-type: size */
 	.inst {
+		--cut: clamp(0.45rem, 3.2cqmin, 0.7rem);
 		container-type: size;
-		padding: clamp(0.55rem, 4.5cqmin, 1.15rem) clamp(0.65rem, 5.5cqmin, 1.25rem);
-		gap: clamp(0.35rem, 3cqh, 0.85rem);
+		padding: clamp(0.28rem, 2.2cqmin, 0.62rem) clamp(0.38rem, 2.8cqmin, 0.78rem);
+		gap: clamp(0.25rem, 2.2cqh, 0.65rem);
 		justify-content: space-between;
 	}
 	.inst.editable {
@@ -1057,16 +1066,17 @@
 	}
 	.inst-tag {
 		font-size: clamp(
-			0.56rem,
-			min(5.2cqmin, calc(84cqw / max(var(--tag-len, 8), 10) * 1.38)),
-			0.95rem
+			0.62rem,
+			min(7.2cqmin, calc(86cqw / max(var(--tag-len, 8), 9) * 1.48)),
+			1.25rem
 		);
-		min-height: clamp(1.3rem, 8.6cqmin, 1.85rem);
+		min-height: clamp(1.55rem, 11cqmin, 2.3rem);
 		max-width: 100%;
-		padding: 0 0.95rem 0 0.5rem;
+		padding: 0 0.95rem 0 0.55rem;
+		letter-spacing: 0.1em;
 	}
 	.inst-tag.long {
-		letter-spacing: 0.06em;
+		letter-spacing: 0.04em;
 	}
 	.inst-tag-txt {
 		display: block;
@@ -1341,7 +1351,11 @@
 		min-height: 0;
 		display: flex;
 		flex-direction: column;
+		justify-content: space-evenly;
 		gap: clamp(0.35rem, 3cqh, 0.75rem);
+	}
+	.node-custom.has-bar {
+		gap: clamp(0.55rem, 4.5cqh, 1.3rem);
 	}
 	.nc-ring {
 		flex: 1 1 0;
@@ -1359,6 +1373,13 @@
 	}
 	.nc-block.nc-trace {
 		flex: 1 1 0;
+		justify-content: center;
+	}
+	.nc-block.nc-trace:has(.nc-beat) {
+		gap: 0;
+	}
+	.node-custom.has-bar .nc-block.nc-trace {
+		flex: 0 1 auto;
 	}
 	.nc-block.nc-bar {
 		flex: 0 0 auto;
@@ -1370,7 +1391,7 @@
 		min-width: 0;
 	}
 	.nc-head .bl {
-		font-size: clamp(0.65rem, 5cqmin, 0.95rem);
+		font-size: clamp(0.72rem, 5.6cqmin, 1.1rem);
 		font-weight: 700;
 		color: var(--color-label);
 		letter-spacing: 0.1em;
@@ -1384,7 +1405,7 @@
 	}
 	.nc-val {
 		margin-left: auto;
-		font-size: clamp(1rem, min(12cqw, 12cqh), 2.1rem);
+		font-size: clamp(1.15rem, min(14cqw, 14cqh), 2.5rem);
 		font-weight: 700;
 		line-height: 0.95;
 		color: var(--acc);
@@ -1402,6 +1423,16 @@
 		flex: 1 1 0;
 		min-height: 2rem;
 		overflow: hidden;
+	}
+	.nc-plot.nc-beat {
+		max-height: clamp(2.8rem, 22cqh, 5rem);
+	}
+	.node-custom.has-bar .nc-plot {
+		flex: 0 0 auto;
+		height: clamp(3.4rem, 30cqh, 6.8rem);
+	}
+	.node-custom.has-bar .nc-plot.nc-beat {
+		height: clamp(2.8rem, 22cqh, 5rem);
 	}
 	.nc-plot.nc-tall {
 		min-height: 3.4rem;

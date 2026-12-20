@@ -2593,6 +2593,8 @@ export const UI_EN = {
 	'Aucun panel LCD configuré.': 'No LCD panel configured yet.',
 	'CRÉER UN PANEL LCD': 'CREATE AN LCD PANEL',
 	'IDENTITÉ & FORMAT': 'IDENTITY & FORMAT',
+	'Format d’écran': 'Screen format',
+	Personnalisé: 'Custom',
 	'URL (/panel/…)': 'URL (/panel/…)',
 	'Largeur (px)': 'Width (px)',
 	'Hauteur (px)': 'Height (px)',

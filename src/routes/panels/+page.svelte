@@ -46,6 +46,7 @@
 	);
 	let stageEl = $state(/** @type {HTMLElement | undefined} */ (undefined));
 	let stageW = $state(900);
+	let stageH = $state(420);
 
 	$effect(() => {
 		revision = data.revision;
@@ -53,11 +54,13 @@
 		hasSavedPanels = data.panels.length > 0;
 	});
 
-	// Mesure dynamique du conteneur d'aperçu pour mettre le cadre LCD à l'échelle exacte.
+	// Mesure dynamique du conteneur d'aperçu pour mettre le cadre LCD à l'échelle exacte sans défilement.
 	$effect(() => {
 		if (!stageEl) return;
 		const measure = () => {
-			if (stageEl) stageW = Math.max(320, stageEl.clientWidth - 72);
+			if (!stageEl) return;
+			stageW = Math.max(260, stageEl.clientWidth - 72);
+			stageH = Math.max(160, stageEl.clientHeight - 88);
 		};
 		measure();
 		const obs = new ResizeObserver(measure);
@@ -68,6 +71,9 @@
 	const panel = $derived(panels[activeIdx] ?? panels[0]);
 	const currentPage = $derived(panel?.pages?.[activePage] ?? panel?.pages?.[0]);
 	const currentTile = $derived(currentPage?.tiles?.[selectedTile] ?? null);
+	const activePresetId = $derived(
+		PANEL_PRESETS.find((p) => p.width === panel?.width && p.height === panel?.height)?.id ?? ''
+	);
 
 	// Applique les variables CSS du thème (propre au panel ou global).
 	$effect(() => {
@@ -135,7 +141,7 @@
 	const previewScale = $derived.by(() => {
 		const w = Math.max(240, Number(panel?.width ?? 1280));
 		const h = Math.max(180, Number(panel?.height ?? 400));
-		return Math.min(1, stageW / w, 520 / h);
+		return Math.min(1, stageW / w, stageH / h);
 	});
 
 	const panelHref = $derived(
@@ -381,7 +387,7 @@
 		</section>
 	{:else}
 		<div class="studio-grid">
-			<!-- Rail gauche : paramètres du panel et de la tuile sélectionnée -->
+			<!-- Rail gauche : paramètres du panel uniquement (tient sans scroll) -->
 			<aside class="cw-panel cw-settings rail font-mono">
 				<div class="rail-sec">
 					<h2 class="sec-h">{t('IDENTITÉ & FORMAT')}</h2>
@@ -408,20 +414,23 @@
 						</label>
 					</div>
 
-					<div class="presets">
-						{#each PANEL_PRESETS as preset (preset.id)}
-							<button
-								type="button"
-								class="preset-btn"
-								class:active={panel.width === preset.width && panel.height === preset.height}
-								disabled={!data.canEdit}
-								onclick={() => applyPreset(preset.id)}
-							>
-								<span>{preset.label}</span>
-								<small>{preset.width}×{preset.height}</small>
-							</button>
-						{/each}
-					</div>
+					<label class="fld">
+						<span>{t('Format d’écran')}</span>
+						<select
+							value={activePresetId}
+							disabled={!data.canEdit}
+							onchange={(e) => {
+								if (e.currentTarget.value) applyPreset(e.currentTarget.value);
+							}}
+						>
+							{#if !activePresetId}
+								<option value="">{t('Personnalisé')} ({panel.width}×{panel.height})</option>
+							{/if}
+							{#each PANEL_PRESETS as preset (preset.id)}
+								<option value={preset.id}>{preset.label} · {preset.width}×{preset.height}</option>
+							{/each}
+						</select>
+					</label>
 
 					<div class="row2">
 						<label class="fld">
@@ -560,240 +569,14 @@
 					</label>
 				</div>
 
-				{#if currentTile}
-					<div class="rail-sec tile-box">
-						<div class="sec-row">
-							<h2 class="sec-h">{t('TUILE #{n}', { n: selectedTile + 1 })}</h2>
-							{#if data.canEdit}
-								<div class="mini-acts">
-									<button
-										type="button"
-										class="mini-btn"
-										onclick={() => moveTile(-1)}
-										title={t('Déplacer à gauche')}>←</button
-									>
-									<button
-										type="button"
-										class="mini-btn"
-										onclick={() => moveTile(1)}
-										title={t('Déplacer à droite')}>→</button
-									>
-									<button type="button" class="mini-btn" onclick={addTile}>+ {t('TUILE')}</button>
-								</div>
-							{/if}
-						</div>
-
-						<label class="fld">
-							<span>{t('Instrument')}</span>
-							<select
-								value={currentTile.type}
-								disabled={!data.canEdit}
-								onchange={(e) => {
-									currentTile.type = e.currentTarget.value;
-									delete currentTile.sources;
-									delete currentTile.cpu;
-									delete currentTile.ram;
-									delete currentTile.stacked;
-									delete currentTile.view;
-									touch();
-								}}
-							>
-								{#each PANEL_TILE_TYPES as type (type)}
-									<option value={type}>{instrumentLabel(type)}</option>
-								{/each}
-							</select>
-						</label>
-
-						{#if (data.choices[currentTile.type]?.length ?? 0) > 1}
-							<label class="fld">
-								<span>{t('Source')}</span>
-								<select
-									value={currentTile.sources?.[0] ?? ''}
-									disabled={!data.canEdit}
-									onchange={(e) => {
-										const val = e.currentTarget.value;
-										currentTile.sources = val ? [val] : undefined;
-										touch();
-									}}
-								>
-									<option value="">{t('Par défaut')}</option>
-									{#each data.choices[currentTile.type] as src (src)}
-										<option value={src}>{src}</option>
-									{/each}
-								</select>
-							</label>
-						{/if}
-
-						<label class="fld">
-							<span>{t('Étiquette (optionnel)')}</span>
-							<input
-								type="text"
-								maxlength="24"
-								placeholder={instrumentLabel(currentTile.type)}
-								value={currentTile.label ?? ''}
-								disabled={!data.canEdit}
-								oninput={(e) => {
-									currentTile.label = e.currentTarget.value || undefined;
-									touch();
-								}}
-							/>
-						</label>
-
-						<div class="row2">
-							<label class="fld">
-								<span>{t('Largeur (col)')}</span>
-								<select
-									value={currentTile.colSpan ?? 1}
-									disabled={!data.canEdit}
-									onchange={(e) => {
-										currentTile.colSpan = Number(e.currentTarget.value);
-										touch();
-									}}
-								>
-									{#each [1, 2, 3, 4] as n (n)}
-										<option value={n}>{n}</option>
-									{/each}
-								</select>
-							</label>
-							<label class="fld">
-								<span>{t('Hauteur (rang)')}</span>
-								<select
-									value={currentTile.rowSpan ?? 1}
-									disabled={!data.canEdit}
-									onchange={(e) => {
-										currentTile.rowSpan = Number(e.currentTarget.value);
-										touch();
-									}}
-								>
-									{#each [1, 2, 3] as n (n)}
-										<option value={n}>{n}</option>
-									{/each}
-								</select>
-							</label>
-						</div>
-
-						{#if currentTile.type === 'node'}
-							<div class="row2">
-								<label class="fld">
-									<span>CPU</span>
-									<select
-										value={currentTile.cpu ?? 'bars'}
-										disabled={!data.canEdit}
-										onchange={(e) => {
-											const val = e.currentTarget.value;
-											currentTile.cpu = val === 'bars' ? undefined : val;
-											touch();
-										}}
-									>
-										<option value="bars">{t('Barres')}</option>
-										<option value="ring">{t('Anneau')}</option>
-										<option value="beat">{t('Battement')}</option>
-										<option value="scope">{t('Oscilloscope')}</option>
-										<option value="ridges">{t('Crêtes')}</option>
-									</select>
-								</label>
-								<label class="fld">
-									<span>RAM</span>
-									<select
-										value={currentTile.ram ?? 'bars'}
-										disabled={!data.canEdit}
-										onchange={(e) => {
-											const val = e.currentTarget.value;
-											currentTile.ram = val === 'bars' ? undefined : val;
-											touch();
-										}}
-									>
-										<option value="bars">{t('Barres')}</option>
-										<option value="ring">{t('Anneau')}</option>
-										<option value="level">{t('Niveau')}</option>
-										<option value="matrix">{t('Matrice')}</option>
-									</select>
-								</label>
-							</div>
-							{#if (currentTile.cpu && currentTile.cpu !== 'bars') || (currentTile.ram && currentTile.ram !== 'bars')}
-								<label class="chk">
-									<input
-										type="checkbox"
-										checked={!!currentTile.stacked}
-										disabled={!data.canEdit}
-										onchange={(e) => {
-											currentTile.stacked = e.currentTarget.checked || undefined;
-											touch();
-										}}
-									/>
-									<span>{t('CPU et RAM l’un sous l’autre')}</span>
-								</label>
-							{/if}
-						{:else if PANEL_RING_TYPES.has(currentTile.type)}
-							<label class="fld">
-								<span>{t('Affichage')}</span>
-								<select
-									value={currentTile.view ?? 'default'}
-									disabled={!data.canEdit}
-									onchange={(e) => {
-										const val = e.currentTarget.value;
-										currentTile.view = val === 'default' ? undefined : val;
-										touch();
-									}}
-								>
-									<option value="default"
-										>{currentTile.type === 'services' ? t('Matrice') : t('Barres')}</option
-									>
-									<option value="ring">{t('Anneau')}</option>
-								</select>
-							</label>
-						{:else if currentTile.type === 'switch'}
-							<label class="fld">
-								<span>{t('Affichage')}</span>
-								<select
-									value={currentTile.view ?? 'default'}
-									disabled={!data.canEdit}
-									onchange={(e) => {
-										const val = e.currentTarget.value;
-										currentTile.view = val === 'default' ? undefined : val;
-										touch();
-									}}
-								>
-									<option value="default">{t('Matrice LEDs')}</option>
-									<option value="compact">{t('Condensé')}</option>
-								</select>
-							</label>
-						{/if}
-
-						{#if PANEL_BAR_TYPES.has(currentTile.type) && currentTile.view !== 'ring' && !(currentTile.type === 'node' && currentTile.cpu && currentTile.cpu !== 'bars' && currentTile.ram && currentTile.ram !== 'bars')}
-							<label class="fld">
-								<span>{t('Style des barres')}</span>
-								<select
-									value={currentTile.gaugeStyle ?? ''}
-									disabled={!data.canEdit}
-									onchange={(e) => {
-										currentTile.gaugeStyle = e.currentTarget.value || undefined;
-										touch();
-									}}
-								>
-									<option value="">{t('Du panel')}</option>
-									<option value="segments">{t('Crantées')}</option>
-									<option value="neon">{t('Néon')}</option>
-								</select>
-							</label>
-						{/if}
-
-						{#if data.canEdit && currentPage.tiles.length > 1}
-							<button type="button" class="mini-btn danger" onclick={removeTile}>
-								{t('Retirer cette tuile')}
-							</button>
-						{/if}
-					</div>
-				{/if}
-
 				{#if data.canEdit}
-					<button type="button" class="mini-btn danger" onclick={removePanel}>
+					<button type="button" class="mini-btn danger rail-del" onclick={removePanel}>
 						{t('Supprimer ce panel')}
 					</button>
 				{/if}
 			</aside>
 
-			<!-- Scène droite : prévisualisation live à l'échelle exacte -->
+			<!-- Scène droite : prévisualisation live + dock horizontal de la tuile sélectionnée -->
 			<section class="stage-wrap">
 				<div class="stage-bar font-mono">
 					<div class="page-controls">
@@ -873,6 +656,237 @@
 						<code>{panelHref}</code>
 					</p>
 				</div>
+
+				{#if currentTile}
+					<div class="cw-panel cw-settings tile-dock font-mono">
+						<div class="dock-head">
+							<h2 class="sec-h">
+								{t('TUILE #{n}', { n: selectedTile + 1 })} · {currentTile.label ||
+									instrumentLabel(currentTile.type)}
+							</h2>
+							{#if data.canEdit}
+								<div class="mini-acts">
+									<button
+										type="button"
+										class="mini-btn"
+										onclick={() => moveTile(-1)}
+										title={t('Déplacer à gauche')}>←</button
+									>
+									<button
+										type="button"
+										class="mini-btn"
+										onclick={() => moveTile(1)}
+										title={t('Déplacer à droite')}>→</button
+									>
+									<button type="button" class="mini-btn" onclick={addTile}>+ {t('TUILE')}</button>
+									{#if currentPage.tiles.length > 1}
+										<button type="button" class="mini-btn danger" onclick={removeTile}>
+											{t('Retirer cette tuile')}
+										</button>
+									{/if}
+								</div>
+							{/if}
+						</div>
+
+						<div class="dock-grid">
+							<label class="fld">
+								<span>{t('Instrument')}</span>
+								<select
+									value={currentTile.type}
+									disabled={!data.canEdit}
+									onchange={(e) => {
+										currentTile.type = e.currentTarget.value;
+										delete currentTile.sources;
+										delete currentTile.cpu;
+										delete currentTile.ram;
+										delete currentTile.stacked;
+										delete currentTile.view;
+										touch();
+									}}
+								>
+									{#each PANEL_TILE_TYPES as type (type)}
+										<option value={type}>{instrumentLabel(type)}</option>
+									{/each}
+								</select>
+							</label>
+
+							{#if (data.choices[currentTile.type]?.length ?? 0) > 1}
+								<label class="fld">
+									<span>{t('Source')}</span>
+									<select
+										value={currentTile.sources?.[0] ?? ''}
+										disabled={!data.canEdit}
+										onchange={(e) => {
+											const val = e.currentTarget.value;
+											currentTile.sources = val ? [val] : undefined;
+											touch();
+										}}
+									>
+										<option value="">{t('Par défaut')}</option>
+										{#each data.choices[currentTile.type] as src (src)}
+											<option value={src}>{src}</option>
+										{/each}
+									</select>
+								</label>
+							{/if}
+
+							<label class="fld">
+								<span>{t('Étiquette (optionnel)')}</span>
+								<input
+									type="text"
+									maxlength="24"
+									placeholder={instrumentLabel(currentTile.type)}
+									value={currentTile.label ?? ''}
+									disabled={!data.canEdit}
+									oninput={(e) => {
+										currentTile.label = e.currentTarget.value || undefined;
+										touch();
+									}}
+								/>
+							</label>
+
+							<div class="row2">
+								<label class="fld">
+									<span>{t('Largeur (col)')}</span>
+									<select
+										value={currentTile.colSpan ?? 1}
+										disabled={!data.canEdit}
+										onchange={(e) => {
+											currentTile.colSpan = Number(e.currentTarget.value);
+											touch();
+										}}
+									>
+										{#each [1, 2, 3, 4] as n (n)}
+											<option value={n}>{n}</option>
+										{/each}
+									</select>
+								</label>
+								<label class="fld">
+									<span>{t('Hauteur (rang)')}</span>
+									<select
+										value={currentTile.rowSpan ?? 1}
+										disabled={!data.canEdit}
+										onchange={(e) => {
+											currentTile.rowSpan = Number(e.currentTarget.value);
+											touch();
+										}}
+									>
+										{#each [1, 2, 3] as n (n)}
+											<option value={n}>{n}</option>
+										{/each}
+									</select>
+								</label>
+							</div>
+
+							{#if currentTile.type === 'node'}
+								<div class="row2">
+									<label class="fld">
+										<span>CPU</span>
+										<select
+											value={currentTile.cpu ?? 'bars'}
+											disabled={!data.canEdit}
+											onchange={(e) => {
+												const val = e.currentTarget.value;
+												currentTile.cpu = val === 'bars' ? undefined : val;
+												touch();
+											}}
+										>
+											<option value="bars">{t('Barres')}</option>
+											<option value="ring">{t('Anneau')}</option>
+											<option value="beat">{t('Battement')}</option>
+											<option value="scope">{t('Oscilloscope')}</option>
+											<option value="ridges">{t('Crêtes')}</option>
+										</select>
+									</label>
+									<label class="fld">
+										<span>RAM</span>
+										<select
+											value={currentTile.ram ?? 'bars'}
+											disabled={!data.canEdit}
+											onchange={(e) => {
+												const val = e.currentTarget.value;
+												currentTile.ram = val === 'bars' ? undefined : val;
+												touch();
+											}}
+										>
+											<option value="bars">{t('Barres')}</option>
+											<option value="ring">{t('Anneau')}</option>
+											<option value="level">{t('Niveau')}</option>
+											<option value="matrix">{t('Matrice')}</option>
+										</select>
+									</label>
+								</div>
+							{:else if PANEL_RING_TYPES.has(currentTile.type)}
+								<label class="fld">
+									<span>{t('Affichage')}</span>
+									<select
+										value={currentTile.view ?? 'default'}
+										disabled={!data.canEdit}
+										onchange={(e) => {
+											const val = e.currentTarget.value;
+											currentTile.view = val === 'default' ? undefined : val;
+											touch();
+										}}
+									>
+										<option value="default"
+											>{currentTile.type === 'services' ? t('Matrice') : t('Barres')}</option
+										>
+										<option value="ring">{t('Anneau')}</option>
+									</select>
+								</label>
+							{:else if currentTile.type === 'switch'}
+								<label class="fld">
+									<span>{t('Affichage')}</span>
+									<select
+										value={currentTile.view ?? 'default'}
+										disabled={!data.canEdit}
+										onchange={(e) => {
+											const val = e.currentTarget.value;
+											currentTile.view = val === 'default' ? undefined : val;
+											touch();
+										}}
+									>
+										<option value="default">{t('Matrice LEDs')}</option>
+										<option value="compact">{t('Condensé')}</option>
+									</select>
+								</label>
+							{/if}
+
+							{#if PANEL_BAR_TYPES.has(currentTile.type) && currentTile.view !== 'ring' && !(currentTile.type === 'node' && currentTile.cpu && currentTile.cpu !== 'bars' && currentTile.ram && currentTile.ram !== 'bars')}
+								<label class="fld">
+									<span>{t('Style des barres')}</span>
+									<select
+										value={currentTile.gaugeStyle ?? ''}
+										disabled={!data.canEdit}
+										onchange={(e) => {
+											currentTile.gaugeStyle = e.currentTarget.value || undefined;
+											touch();
+										}}
+									>
+										<option value="">{t('Du panel')}</option>
+										<option value="segments">{t('Crantées')}</option>
+										<option value="neon">{t('Néon')}</option>
+									</select>
+								</label>
+							{/if}
+
+							{#if currentTile.type === 'node' && ((currentTile.cpu && currentTile.cpu !== 'bars') || (currentTile.ram && currentTile.ram !== 'bars'))}
+								<label class="chk dock-chk">
+									<input
+										type="checkbox"
+										checked={!!currentTile.stacked}
+										disabled={!data.canEdit}
+										onchange={(e) => {
+											currentTile.stacked = e.currentTarget.checked || undefined;
+											touch();
+										}}
+									/>
+									<span>{t('CPU et RAM l’un sous l’autre')}</span>
+								</label>
+							{/if}
+						</div>
+					</div>
+				{/if}
 			</section>
 		</div>
 	{/if}
@@ -880,21 +894,24 @@
 
 <style>
 	.studio {
-		min-height: 100vh;
-		padding: 1rem 1.25rem 2rem;
+		height: 100dvh;
+		overflow: hidden;
+		padding: 0.75rem 1.25rem 0.9rem;
 		background: #000;
 		color: var(--color-text);
 		display: flex;
 		flex-direction: column;
-		gap: 0.9rem;
+		gap: 0.65rem;
+		box-sizing: border-box;
 	}
 	.studio-head {
+		flex: 0 0 auto;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.65rem 1rem;
-		padding-bottom: 0.75rem;
+		padding-bottom: 0.6rem;
 		border-bottom: 1px solid color-mix(in srgb, var(--acc) 50%, var(--color-line));
 	}
 	.head-left,
@@ -938,32 +955,45 @@
 		gap: 1rem;
 	}
 	.studio-grid {
+		flex: 1;
+		min-height: 0;
 		display: grid;
-		grid-template-columns: 20rem minmax(0, 1fr);
-		gap: 1rem;
-		align-items: start;
+		grid-template-columns: 19rem minmax(0, 1fr);
+		gap: 0.85rem;
+		align-items: stretch;
 	}
 	@media (max-width: 1020px) {
+		.studio {
+			height: auto;
+			min-height: 100vh;
+			overflow: visible;
+		}
 		.studio-grid {
 			grid-template-columns: 1fr;
+			align-items: start;
 		}
 	}
 	.rail {
 		display: flex;
 		flex-direction: column;
-		gap: 0.85rem;
+		gap: 0.65rem;
 		font-size: 0.72rem;
+		min-height: 0;
+		overflow-y: auto;
 	}
 	.rail-sec {
 		display: flex;
 		flex-direction: column;
-		gap: 0.5rem;
-		padding-bottom: 0.7rem;
+		gap: 0.42rem;
+		padding-bottom: 0.6rem;
 		border-bottom: 1px solid var(--color-line-soft);
 	}
 	.rail-sec:last-of-type {
 		border-bottom: 0;
 		padding-bottom: 0;
+	}
+	.rail-del {
+		margin-top: auto;
 	}
 	.sec-h {
 		margin: 0;
@@ -972,47 +1002,10 @@
 		color: var(--acc);
 		font-weight: 700;
 	}
-	.sec-row {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.4rem;
-	}
 	.mini-acts {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 0.25rem;
-	}
-	.presets {
-		display: flex;
-		flex-direction: column;
-		gap: 0.25rem;
-	}
-	.preset-btn {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		padding: 0.35rem 0.55rem;
-		border: 1px solid var(--color-line);
-		background: #000;
-		color: var(--color-text);
-		font: inherit;
-		font-size: 0.7rem;
-		cursor: pointer;
-	}
-	.preset-btn:hover {
-		border-color: var(--acc);
-		color: var(--color-bright);
-	}
-	.preset-btn.active {
-		border-color: var(--acc);
-		background: color-mix(in srgb, var(--acc) 14%, #000);
-		color: var(--color-bright);
-	}
-	.preset-btn small {
-		color: var(--color-label);
-	}
-	.preset-btn.active small {
-		color: var(--acc);
 	}
 	.row2 {
 		display: grid;
@@ -1055,11 +1048,6 @@
 	.chk input {
 		accent-color: var(--acc);
 	}
-	.tile-box {
-		padding: 0.6rem;
-		border: 1px solid color-mix(in srgb, var(--acc) 45%, var(--color-line));
-		background: rgb(255 255 255 / 0.02);
-	}
 	.mini-btn {
 		border: 1px solid var(--color-line);
 		background: #000;
@@ -1083,14 +1071,16 @@
 		background: color-mix(in srgb, var(--color-red) 14%, #000);
 	}
 
-	/* Scène aperçu */
+	/* Scène aperçu + dock tuile en bas */
 	.stage-wrap {
 		display: flex;
 		flex-direction: column;
-		gap: 0.65rem;
+		gap: 0.6rem;
 		min-width: 0;
+		min-height: 0;
 	}
 	.stage-bar {
+		flex: 0 0 auto;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
@@ -1105,11 +1095,39 @@
 		gap: 0.4rem;
 	}
 	.stage-canvas {
-		min-height: 28rem;
+		flex: 1;
+		min-height: 15rem;
 		align-items: center;
 		justify-content: center;
-		padding: 1.5rem 1rem;
-		gap: 1rem;
+		padding: 1rem;
+		gap: 0.75rem;
+		overflow: hidden;
+	}
+	.tile-dock {
+		flex: 0 0 auto;
+		display: flex;
+		flex-direction: column;
+		gap: 0.55rem;
+		padding: 0.7rem 0.9rem;
+		font-size: 0.72rem;
+	}
+	.dock-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.4rem 0.75rem;
+		padding-bottom: 0.45rem;
+		border-bottom: 1px solid var(--color-line-soft);
+	}
+	.dock-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+		gap: 0.5rem 0.75rem;
+		align-items: end;
+	}
+	.dock-chk {
+		min-height: 2rem;
 	}
 	.hw-bezel {
 		position: relative;
