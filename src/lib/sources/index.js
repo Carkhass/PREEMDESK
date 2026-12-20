@@ -59,6 +59,7 @@ import nextcloud from './nextcloud.js';
 import paperless from './paperless.js';
 import uptimekuma from './uptimekuma.js';
 import gatus from './gatus.js';
+import zabbix from './zabbix.js';
 import ical from './ical.js';
 import beszel from './beszel.js';
 import navidrome from './navidrome.js';
@@ -153,6 +154,7 @@ const RAW_SOURCES = [
 	pbs,
 	uptimekuma,
 	gatus,
+	zabbix,
 	scrutiny,
 	beszel,
 	portainer,

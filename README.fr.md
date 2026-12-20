@@ -133,9 +133,9 @@ Soixante, chacune ajoutée depuis Réglages › API :
 
 | Domaine | Sources |
 |---|---|
-| Infrastructure | Proxmox, Proxmox Backup Server, Unraid, TrueNAS, Synology DSM, Node Exporter, Glances, Beszel, Portainer, Docker, What's Up Docker, Cup, Scrutiny, Uptime Kuma, Gatus |
+| Infrastructure | Proxmox, Proxmox Backup Server, Unraid, TrueNAS, Synology DSM, Node Exporter, Glances, Beszel, Portainer, Docker, What's Up Docker, Cup, Scrutiny, Uptime Kuma, Gatus, Zabbix |
 | Médias | Plex, Tautulli, Jellyfin, Emby, Navidrome, Audiobookshelf, Sonarr, Radarr, Lidarr, Prowlarr, Seerr (Overseerr, Jellyseerr), qBittorrent, Transmission, Deluge, SABnzbd, NZBGet, Immich, Nextcloud, Paperless-ngx |
-| Réseau | Cloudflare, Tailscale, Headscale, Freebox, OPNsense, UniFi, OpenWrt, AdGuard Home, Pi-hole, Technitium DNS, Caddy, Nginx Proxy Manager, Traefik, CrowdSec, Speedtest Tracker, MySpeed |
+| Réseau | Cloudflare, Tailscale, Headscale, Freebox, OPNsense, UniFi, OpenWrt, SNMP (switchs), AdGuard Home, Pi-hole, Technitium DNS, Caddy, Nginx Proxy Manager, Traefik, CrowdSec, Speedtest Tracker, MySpeed |
 | Maison | Home Assistant, Frigate, NUT, apcupsd, Open-Meteo |
 | Outils | Miniflux, FreshRSS, agendas iCal, toute API JSON, modèles IA (OpenAI / Anthropic) |
 
@@ -149,10 +149,10 @@ une vraie machine. Si tu en utilises une, n'hésite pas à faire un retour via l
 [formulaire de retour API bêta](https://github.com/Carkhass/PREEMDESK/issues/new?template=beta_service_report.yml) :
 
 - **Infrastructure** : Proxmox Backup Server (PBS), TrueNAS, Synology DSM, Beszel, Docker (socket direct / socket
-  proxy), What's Up Docker (WUD), Cup, Scrutiny, Uptime Kuma, Gatus
+  proxy), What's Up Docker (WUD), Cup, Scrutiny, Uptime Kuma, Gatus, Zabbix
 - **Médias** : Jellyfin, Emby, Navidrome, Transmission, Deluge, SABnzbd, NZBGet, Immich, Nextcloud, Paperless-ngx
-- **Réseau** : Tailscale, Headscale, OPNsense, UniFi OS, OpenWrt, Nginx Proxy Manager, Traefik, CrowdSec, Speedtest
-  Tracker, MySpeed
+- **Réseau** : Tailscale, Headscale, OPNsense (ligne, VPN et services), UniFi OS, OpenWrt, SNMP (Cisco, Omada, MikroTik),
+  Nginx Proxy Manager, Traefik, CrowdSec, Speedtest Tracker, MySpeed
 - **Maison** : apcupsd (onduleur)
 - **Outils** : Miniflux, FreshRSS, agendas iCal, API Anthropic directe (`format: anthropic`)
 

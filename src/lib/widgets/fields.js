@@ -28,6 +28,8 @@ export const CARD_FIELDS = {
 			['rates', t('débits')],
 			['devices', t('appareils connectés')],
 			['wifi', 'Wi-Fi'],
+			['vpn', 'VPN'],
+			['services', t('services du routeur')],
 			['box', t('modèle, température, allumée depuis')]
 		]);
 	},

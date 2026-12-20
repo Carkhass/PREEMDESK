@@ -108,6 +108,7 @@ import {
 import { createFreebox } from './freebox.server.js';
 import { createRouter } from './routers.js';
 import { createSnmp } from './snmp.server.js';
+import { createZabbix, zabbixAlerts } from './zabbix.js';
 import { refreshTable } from '#lib/widgets/refresh.js';
 import { groupByManager } from './managers.js';
 import { switchedOff } from './switched-off.js';
@@ -352,6 +353,28 @@ function snmpReader(revision, name, config) {
 			if (!old.startsWith(`${revision}:`)) SNMP_READERS.delete(old);
 		read = shared(createSnmp(config, name), 5000);
 		SNMP_READERS.set(key, read);
+	}
+	return read;
+}
+
+/**
+ * La lecture d'une source `zabbix`, une par instance et par révision de la config : la carte Alertes
+ * et les tuiles Services partagent la même réponse.
+ * @type {Map<string, () => Promise<any>>}
+ */
+const ZABBIX_READERS = new Map();
+/**
+ * @param {number} revision @param {string} name @param {any} config
+ * @param {(url: string, options?: any) => Promise<any>} json
+ */
+function zabbixReader(revision, name, config, json) {
+	const key = `${revision}:${name}`;
+	let read = ZABBIX_READERS.get(key);
+	if (!read) {
+		for (const old of ZABBIX_READERS.keys())
+			if (!old.startsWith(`${revision}:`)) ZABBIX_READERS.delete(old);
+		read = shared(createZabbix(config, json, name).read, 20000);
+		ZABBIX_READERS.set(key, read);
 	}
 	return read;
 }
@@ -1274,6 +1297,16 @@ function build(config, revision, providers, named) {
 				data: await optional(snmpReader(revision, instance.name, instance.config))
 			}))
 		);
+	const zabbixSources = providerInstances(config.providers).filter(
+		(instance) => instance.kind === 'zabbix'
+	);
+	const readAllZabbix = async () =>
+		Promise.all(
+			zabbixSources.map(async (instance) => ({
+				instance,
+				data: await optional(zabbixReader(revision, instance.name, instance.config, json))
+			}))
+		);
 
 	/** Les derniers débits du graphe, que le zoom reprend : un compteur ne se lit qu'à un endroit. */
 	/** @type {Record<string, number | null>} */
@@ -1302,7 +1335,9 @@ function build(config, revision, providers, named) {
 				unread,
 				banned,
 				watched,
-				switchData
+				switchData,
+				routerData,
+				allZabbix
 			] = await Promise.all([
 				optional(torrents),
 				optional(containers),
@@ -1318,15 +1353,34 @@ function build(config, revision, providers, named) {
 				optional(reader),
 				optional(found.security),
 				watchedApi.length ? apiAlerts() : null,
-				optional(found.switch)
+				optional(found.switch),
+				routerKind === 'opnsense' ? optional(found.router) : null,
+				zabbixSources.length ? readAllZabbix() : null
 			]);
+			const zabbixEntries = (allZabbix ?? [])
+				.filter((entry) => entry.data)
+				.map(({ instance, data }) => ({
+					source: instance.name,
+					data,
+					severity: instance.config.severity ?? 'critical'
+				}));
 			const linked = [
 				stuckTorrentsAlert(summary),
 				containersAlert(docker),
 				indexersAlert(finders),
 				uptimeKumaAlert(probes),
-				...(watched ?? [])
+				...(watched ?? []),
+				...zabbixAlerts(zabbixEntries)
 			].filter((a) => a !== null);
+			/** @type {Record<string, string | null>} */
+			const zabbixMetrics = Object.fromEntries(
+				zabbixEntries.map(({ source, data }) => [
+					`${source}.problems`,
+					data.total === 0
+						? t('0 problème')
+						: t({ one: '{n} problème', other: '{n} problèmes' }, { n: data.total })
+				])
+			);
 			// Avant les mesures, qui retirent `metric` : une alerte retrouve sa tuile par elle.
 			const measured = applyMetrics(applyAlertsToServices(services, linked), {
 				'portainer.containers': docker
@@ -1338,6 +1392,14 @@ function build(config, revision, providers, named) {
 				...totals?.metrics,
 				...net?.metrics,
 				...switchData?.metrics,
+				...zabbixMetrics,
+				'opnsense.vpn': routerData?.vpn ? `${routerData.vpn.up}/${routerData.vpn.total} VPN` : null,
+				'opnsense.services': routerData?.services
+					? t('{running}/{total} actifs', {
+							running: routerData.services.running,
+							total: routerData.services.total
+						})
+					: null,
 				'qbittorrent.torrents': summary
 					? `${summary.total.toLocaleString(locale())} torrents`
 					: null,
@@ -1499,6 +1561,7 @@ function build(config, revision, providers, named) {
 		found.home ||
 		found.router ||
 		snmpSources.length ||
+		zabbixSources.length ||
 		watchedApi.length
 	) {
 		found.alerts = async () => {
@@ -1528,6 +1591,7 @@ function build(config, revision, providers, named) {
 				certificates,
 				watched,
 				allSwitches,
+				allZabbix,
 				grouped
 			] = await Promise.all([
 				optional(ping),
@@ -1555,6 +1619,7 @@ function build(config, revision, providers, named) {
 				optional(found.certificates),
 				watchedApi.length ? apiAlerts() : null,
 				snmpSources.length ? readAllSwitches() : null,
+				zabbixSources.length ? readAllZabbix() : null,
 				// Les incidents de la carte Services : une panne et ce qui tombe avec elle, une seule alerte.
 				optional(found.services)
 			]);
@@ -1602,6 +1667,9 @@ function build(config, revision, providers, named) {
 				found.home && !home && { id: 'homeassistant', name: 'Home Assistant' },
 				found.router && !router && routerKind && { id: routerKind, name: ROUTER_NAMES[routerKind] },
 				...(allSwitches ?? [])
+					.filter((entry) => !entry.data)
+					.map(({ instance }) => ({ id: instance.name, name: instance.name })),
+				...(allZabbix ?? [])
 					.filter((entry) => !entry.data)
 					.map(({ instance }) => ({ id: instance.name, name: instance.name }))
 			].filter((source) => source !== null && source !== false && source !== undefined);
@@ -1670,6 +1738,13 @@ function build(config, revision, providers, named) {
 									source: instance.name,
 									data,
 									severity: instance.config.severity ?? 'warning'
+								})),
+							zabbix: (allZabbix ?? [])
+								.filter((entry) => entry.data)
+								.map(({ instance, data }) => ({
+									source: instance.name,
+									data,
+									severity: instance.config.severity ?? 'critical'
 								})),
 							down: /** @type {{ id: string, name: string }[]} */ (down),
 							incidents: grouped?.incidents

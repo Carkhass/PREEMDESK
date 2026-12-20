@@ -49,6 +49,80 @@ test('OPNsense : passerelles, appareils de la table ARP, température', () => {
 	);
 });
 
+test('OPNsense enrichi : services système, VPN WireGuard/OpenVPN/IPsec et alertes sur watch uniquement', () => {
+	const nowMs = 1_700_000_000_000;
+	const router = mapOpnsense({
+		gateways: { items: [{ name: 'WAN', status_translated: 'Online' }] },
+		traffic: { interfaces: { wan: { 'bytes received': '100', 'bytes transmitted': '50' } } },
+		arp: [],
+		temps: [],
+		services: {
+			rows: [
+				{ id: 'unbound', name: 'unbound', description: 'Unbound DNS', running: 1 },
+				{ id: 'kea-dhcp4', name: 'kea-dhcp4', description: 'Kea DHCPv4', running: 0 },
+				{ id: 'ntpd', name: 'ntpd', description: 'Network Time Daemon', running: 0 }
+			]
+		},
+		wireguard: {
+			rows: [
+				{ type: 'interface', if: 'wg0', name: 'Proton', status: 'up' },
+				{
+					type: 'peer',
+					if: 'wg0',
+					name: 'Proton-FR',
+					status: 'online',
+					'latest-handshake': Math.floor(nowMs / 1000) - 30
+				},
+				{
+					type: 'peer',
+					if: 'wg1',
+					name: 'RoadWarrior',
+					status: 'stale',
+					'latest-handshake': Math.floor(nowMs / 1000) - 900
+				}
+			]
+		},
+		openvpn: {
+			rows: [
+				{ id: 'ovpn1', description: 'Site-B', status: 'connected', virtual_address: '10.8.0.2' },
+				{ id: 'ovpn2', description: 'Backup-VPN', status: 'down' }
+			]
+		},
+		ipsec: {
+			rows: [{ phase1desc: 'Bureau-IPsec', connected: true, status: 'ESTABLISHED' }]
+		},
+		watch: ['kea-dhcp4', 'Backup-VPN'],
+		nowMs,
+		rate: { down: 100, up: 50 }
+	});
+
+	assert.equal(router.services?.running, 1);
+	assert.equal(router.services?.total, 3);
+	assert.deepEqual(router.services?.stopped, ['Kea DHCPv4', 'Network Time Daemon']);
+
+	assert.equal(router.vpn?.total, 5);
+	assert.equal(router.vpn?.up, 3);
+	assert.deepEqual(
+		router.vpn?.tunnels.map((t) => [t.kind, t.name, t.up]),
+		[
+			['openvpn', 'Backup-VPN', false],
+			['wireguard', 'RoadWarrior', false],
+			['ipsec', 'Bureau-IPsec', true],
+			['wireguard', 'Proton-FR', true],
+			['openvpn', 'Site-B', true]
+		]
+	);
+
+	// Seuls les éléments de `watch` lèvent une alerte (ni ntpd ni RoadWarrior).
+	const alerts = routerAlerts(router, 'OPNsense');
+	assert.equal(alerts.length, 2);
+	assert.equal(alerts[0].id, 'router:service:kea-dhcp4');
+	assert.equal(alerts[1].id, 'router:vpn:openvpn:Backup-VPN');
+
+	// Sans `watch`, aucun faux positif quand la ligne WAN est up.
+	assert.deepEqual(routerAlerts({ ...router, watch: [] }, 'OPNsense'), []);
+});
+
 test('UniFi : stat/health donne la ligne, le débit et les appareils', () => {
 	const router = mapUnifi({
 		data: [

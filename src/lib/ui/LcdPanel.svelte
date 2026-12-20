@@ -584,6 +584,19 @@
 										<div class="seg-fill" style:width="{d.state === 'up' ? upShare : 0}%"></div>
 									</div>
 								</div>
+								{#if d.vpn || d.services}
+									<div class="tall-extra">
+										<span>{d.vpn ? `VPN ${d.vpn.up}/${d.vpn.total}` : t('Services')}</span>
+										<b
+											class:warn-c={d.services
+												? (d.services.stopped?.length ?? 0) > 0
+												: d.vpn && d.vpn.up < d.vpn.total}
+											>{d.services
+												? `${d.services.running}/${d.services.total} srv`
+												: `${d.vpn.up}/${d.vpn.total} UP`}</b
+										>
+									</div>
+								{/if}
 							</div>
 						{:else if tile.type === 'ups'}
 							{@const unit = (d.ups ?? [])[0] ?? d}

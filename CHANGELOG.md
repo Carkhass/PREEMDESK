@@ -5,6 +5,20 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **OPNsense enrichi (VPN et services système).** La source `opnsense` lit désormais les tunnels VPN actifs/coupés
+  (**WireGuard**, **OpenVPN** et **IPsec**) ainsi que l'état des services système (`/api/core/service/search`), en
+  lecture seule. La carte **BOX** affiche deux nouvelles lignes interactives (compteurs + menu détaillé au clic,
+  masquables dans la roue crantée via `vpn` et `services`), les panels LCD en montrent un résumé sur les tuiles hautes,
+  et le champ optionnel `watch` permet de lever une alerte si un service ou tunnel critique s'arrête sans faux positif
+  sur les roadwarriors ou services optionnels. Nouvelles mesures de tuile Services : `opnsense.vpn`, `opnsense.services`.
+
+- **Source Zabbix (problèmes en cours).** Interrogation en lecture seule de l'API JSON-RPC (`api_jsonrpc.php` :
+  `problem.get` + résolution des noms d'hôtes via `trigger.get`), compatible Zabbix 6.4/7.x (`Authorization: Bearer`)
+  et Zabbix 5.4/6.0 LTS (repli automatique `auth`). Seuil de gravité configurable (`minSeverity`, 0 à 5, défaut
+  Avertissement), option `ignoreAck`, multi-instances (`kind: zabbix`), liens directs vers `tr_events.php`, remontée
+  dans la carte **Alertes**, le biomoniteur, les notifications et les panels LCD, logo Cyber Sharp et mesure de tuile
+  Services `zabbix.problems`.
+
 - **Mode Panel LCD / Mini-écrans et Studio dédié (`/panels`, `/panel/<id>`).** Affichage taillé pour les écrans de
   rack et minilabs (2U 7.84" `1280×400`, barre 8.8" `1920×480`, 5"/7" `800×480` / `1024×600`, carré 4" `480×480`,
   portrait `400×1280`, ou dimensions libres), au design natif Preemdesk (`cw-panel` à angles coupés, étiquettes

@@ -171,6 +171,11 @@ providers:
   # uptimekuma: { url: http://192.0.2.10:3001, key: "${UPTIMEKUMA_KEY}" }
   # Ou Gatus, dans la même carte : login seulement derrière une authentification basique.
   # gatus: { url: http://192.0.2.10:8080 }
+  # Zabbix (carte Alertes et biomoniteur) : problèmes en cours via api_jsonrpc.php, jeton en lecture seule
+  # (Users › API tokens, compatible Zabbix 6.0 à 7.x). minSeverity : 0 à 5 (défaut 2 = Avertissement),
+  # ignoreAck: true masque les problèmes déjà acquittés. Plusieurs serveurs possibles avec kind: zabbix.
+  # Mesure de tuile Services : zabbix.problems.
+  # zabbix: { url: http://192.0.2.10:8080, key: "${ZABBIX_TOKEN}", minSeverity: 2 }
   # Scrutiny : l'état SMART et la température des disques, dans la carte Stockage (sans clé).
   # scrutiny: { url: http://192.0.2.10:8080 }
   # CrowdSec, carte Sécurité : son API locale et une clé de bouncer (cscli bouncers add preemdesk).
@@ -218,9 +223,11 @@ providers:
   # Freebox (carte BOX) : le jeton d'une app appairée. APPAIRER, dans les réglages, le demande à la box (✓ sur son
   # écran) et l'écrit dans .env ; puis, dans Freebox OS, retire tous ses droits à l'app : lire n'en demande aucun.
   # freebox: { url: http://mafreebox.freebox.fr, key: "${FREEBOX_TOKEN}" }
-  # Ou un routeur, dans la même carte BOX : OPNsense (clé et secret d'API), UniFi sur UniFi OS (clé d'API locale,
+  # Ou un routeur, dans la même carte BOX : OPNsense (clé et secret d'API ; ligne, débit, appareils, tunnels VPN
+  # WireGuard/OpenVPN/IPsec, services système, température ; `watch: [unbound, wg0]` alerte si un service ou VPN
+  # surveillé s'arrête ; mesures de tuile : opnsense.vpn, opnsense.services), UniFi sur UniFi OS (clé d'API locale,
   # site: s'il n'est pas default) ou OpenWrt (ubus : paquets uhttpd-mod-ubus et luci-mod-rpc, un compte rpcd).
-  # opnsense: { url: https://192.0.2.1, key: "${OPNSENSE_KEY}", secret: "${OPNSENSE_SECRET}", insecure: true }
+  # opnsense: { url: https://192.0.2.1, key: "${OPNSENSE_KEY}", secret: "${OPNSENSE_SECRET}", watch: [unbound], insecure: true }
   # unifi: { url: https://192.0.2.1, key: "${UNIFI_KEY}", insecure: true }
   # openwrt: { url: http://192.0.2.1, login: "${OPENWRT_LOGIN}" }
   # Switch réseau par SNMP en lecture seule (Cisco, Omada, MikroTik, tout IF-MIB + PoE RFC 3621).

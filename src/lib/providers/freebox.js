@@ -100,23 +100,68 @@ export function mapRouter({ connection, hosts, system, wifi }) {
 }
 
 /**
- * Les alertes de la box : une ligne coupée est critique, une reconnexion en cours un avertissement. Une
- * box injoignable, elle, passe par l'alerte commune d'une source tombée.
- * @param {{ state: string } | null | undefined} router
+ * Les alertes de la box : une ligne coupée est critique, une reconnexion en cours un avertissement.
+ * Sur OPNsense, les services système ou tunnels VPN nommés dans `watch` lèvent une alerte s'ils s'arrêtent.
+ * Une box injoignable, elle, passe par l'alerte commune d'une source tombée.
+ * @param {{
+ *   state: string,
+ *   watch?: string[],
+ *   services?: { items?: { id: string, name: string, running: boolean }[] } | null,
+ *   vpn?: { tunnels?: { name: string, kind: string, up: boolean, detail?: string }[] } | null
+ * } | null | undefined} router
  * @param {string} name Le nom de la box dans le titre.
- * @returns {{ id: string, title: string, meta: string, severity: 'critical' | 'warning' }[]}
+ * @returns {{ id: string, title: string, meta: string, severity: 'critical' | 'warning', warn?: boolean, flappy?: boolean }[]}
  */
 export function routerAlerts(router, name = 'Box') {
-	if (!router || router.state === 'up') return [];
-	const going = router.state === 'going_up';
-	return [
-		{
+	if (!router) return [];
+	/** @type {{ id: string, title: string, meta: string, severity: 'critical' | 'warning', warn?: boolean, flappy?: boolean }[]} */
+	const alerts = [];
+	if (router.state !== 'up') {
+		const going = router.state === 'going_up';
+		alerts.push({
 			id: 'router:line',
 			title: going ? t('alert.router.going', { name }) : t('alert.router.down', { name }),
 			meta: router.state,
 			severity: going ? 'warning' : 'critical'
+		});
+	}
+	const watched = new Set(
+		(router.watch ?? []).map((item) => item.trim().toLowerCase()).filter(Boolean)
+	);
+	if (watched.size) {
+		for (const svc of router.services?.items ?? []) {
+			if (svc.running) continue;
+			if (!watched.has(svc.id.toLowerCase()) && !watched.has(svc.name.toLowerCase())) continue;
+			alerts.push({
+				id: `router:service:${svc.id || svc.name}`,
+				title: t('{name} : service {service} arrêté', { name, service: svc.name }),
+				meta: svc.id && svc.id !== svc.name ? `${svc.id} · ${t('arrêté')}` : t('arrêté'),
+				severity: 'warning',
+				warn: true,
+				flappy: true
+			});
 		}
-	];
+		for (const tunnel of router.vpn?.tunnels ?? []) {
+			if (tunnel.up) continue;
+			if (
+				!watched.has(tunnel.name.toLowerCase()) &&
+				!(tunnel.detail && watched.has(tunnel.detail.toLowerCase()))
+			) {
+				continue;
+			}
+			alerts.push({
+				id: `router:vpn:${tunnel.kind}:${tunnel.name}`,
+				title: t('{name} : VPN {tunnel} coupé', { name, tunnel: tunnel.name }),
+				meta: tunnel.detail
+					? `${tunnel.kind.toUpperCase()} · ${tunnel.detail}`
+					: tunnel.kind.toUpperCase(),
+				severity: 'warning',
+				warn: true,
+				flappy: true
+			});
+		}
+	}
+	return alerts;
 }
 
 /**

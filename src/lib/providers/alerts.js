@@ -10,6 +10,7 @@ import { uptimeKumaAlert } from './uptimekuma.js';
 import { remoteAlerts } from './remote.js';
 import { certificateAlerts } from './certificates.js';
 import { switchAlerts } from './snmp.js';
+import { zabbixAlerts } from './zabbix.js';
 import { providerInstances } from '#lib/config/instances.js';
 import { SOURCES } from '#lib/sources/index.js';
 
@@ -211,6 +212,7 @@ export function foldIncidents(alerts, incidents) {
  *   home?: { data: any, specs: any[] },
  *   router?: any,
  *   switches?: { source: string, data: any, severity: Severity }[],
+ *   zabbix?: { source: string, data: any, severity: Severity }[],
  *   down?: { id: string, name: string }[],
  *   incidents?: import('./impact.js').Incident[]
  * }} state
@@ -237,6 +239,7 @@ export function buildAlerts(
 		home,
 		router,
 		switches,
+		zabbix,
 		down,
 		incidents
 	},
@@ -311,7 +314,8 @@ export function buildAlerts(
 	alerts.push(
 		...remoteAlerts(remote),
 		...certificateAlerts(certificates),
-		...switchAlerts(switches ?? [])
+		...switchAlerts(switches ?? []),
+		...zabbixAlerts(zabbix ?? [])
 	);
 	// Les conditions des cartes API : déjà jugées, avec la gravité de leur source.
 	for (const alert of api ?? []) {

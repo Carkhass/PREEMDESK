@@ -2614,5 +2614,23 @@ export const UI_EN = {
 	'Matrice LEDs': 'LED matrix',
 	Condensé: 'Condensed',
 	'Style des barres': 'Bar style',
-	'Du panel': 'Panel default'
+	'Du panel': 'Panel default',
+
+	// OPNsense enrichi (VPN & services) & Zabbix
+	'services du routeur': 'router services',
+	'{name} : service {service} arrêté': '{name}: service {service} stopped',
+	'{name} : VPN {tunnel} coupé': '{name}: VPN {tunnel} down',
+	'tunnels actifs': { one: 'active tunnel', other: 'active tunnels' },
+	'{up}/{total} tunnels VPN : la liste': '{up}/{total} VPN tunnels: list',
+	'· {n} arrêtés': { one: '· {n} stopped', other: '· {n} stopped' },
+	'{running}/{total} services du routeur': '{running}/{total} router services',
+	Désastre: 'Disaster',
+	Haute: 'High',
+	Moyenne: 'Average',
+	Information: 'Information',
+	'Non classée': 'Not classified',
+	'depuis {uptime}': 'for {uptime}',
+	acquitté: 'acknowledged',
+	'0 problème': '0 problems',
+	'{n} problèmes': { one: '{n} problem', other: '{n} problems' }
 };

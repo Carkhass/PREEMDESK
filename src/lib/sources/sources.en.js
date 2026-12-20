@@ -146,6 +146,35 @@ export const SOURCES_EN = {
 			'': 'Gatus: latest status and response time of each endpoint from /api/v1/endpoints/statuses, shown in the Uptime card; down monitors raise an alert. login: user!password if behind basic auth.'
 		}
 	},
+	zabbix: {
+		help: 'Active problems surfaced in the Alerts card and biomonitor. Read-only API token (Users › API tokens; compatible with Zabbix 6.0 through 7.x).',
+		fields: {
+			key: { label: 'API token' },
+			minSeverity: {
+				label: 'Minimum severity',
+				choices: [
+					['0', 'Not classified and above'],
+					['1', 'Information and above'],
+					['2', 'Warning and above'],
+					['3', 'Average and above'],
+					['4', 'High and Disaster'],
+					['5', 'Disaster only']
+				],
+				help: 'Zabbix problems below this severity are ignored.'
+			},
+			ignoreAck: {
+				label: 'Ignore acknowledged problems',
+				help: 'Hide problems already acknowledged in Zabbix.'
+			}
+		},
+		docs: {
+			'': 'Zabbix: reads active problems (problem.get) and host names (trigger.get) via api_jsonrpc.php (read-only). High and Disaster map to critical (unless capped by severity), Warning and Average to warning. Multiple servers supported with kind: zabbix.',
+			key: 'Read-only Zabbix API token (Users › API tokens). Supports Authorization: Bearer (6.4 / 7.x) with automatic Zabbix 6.0 LTS fallback.',
+			minSeverity:
+				'Minimum Zabbix severity threshold (0 Not classified to 5 Disaster). Default: 2 (Warning and above).',
+			ignoreAck: 'true: ignore problems already acknowledged in Zabbix. Default: false.'
+		}
+	},
 	scrutiny: {
 		help: 'SMART health and temperature for each disk in the Storage card: ideal for Linux or OpenMediaVault hosts not covered by Proxmox or Unraid. No key required.',
 		docs: {
@@ -417,15 +446,21 @@ export const SOURCES_EN = {
 		}
 	},
 	opnsense: {
-		help: 'Line status, throughput, LAN devices and temperature in the Router card. API key (System › Access › Users) with read-only diagnostics and gateway permissions.',
+		help: 'Line status, throughput, LAN devices, VPN tunnels (WireGuard, OpenVPN, IPsec), system services and temperature in the Router card. API key (System › Access › Users) with read-only diagnostics, gateways, services and VPN permissions.',
 		fields: {
 			key: { label: 'Key' },
-			secret: { label: 'Secret' }
+			secret: { label: 'Secret' },
+			watch: {
+				label: 'Watched services or VPNs',
+				help: 'Only these system services or VPN tunnels raise an alert if stopped (by name or ID).'
+			}
 		},
 		docs: {
-			'': 'OPNsense in the Router card: line (gateways), throughput (WAN interface counters), devices (ARP table), temperature. Line down: critical alert.',
+			'': 'OPNsense in the Router card: line (gateways), throughput (WAN interface counters), devices (ARP table), VPN tunnels (WireGuard, OpenVPN, IPsec), system services and temperature. Line down: critical alert.',
 			key: 'API key created with its secret under System › Access › Users.',
-			secret: 'API key secret.'
+			secret: 'API key secret.',
+			watch:
+				'System services or VPN tunnels monitored for alerts (e.g. [unbound, wireguard, wg0]). Omitted: displayed in the Router card without automatic alerts.'
 		}
 	},
 	unifi: {

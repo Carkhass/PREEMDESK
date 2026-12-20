@@ -191,6 +191,81 @@
 						{/if}
 					</li>
 				{/if}
+				{#if data.vpn?.tunnels?.length && !hidden.has('vpn')}
+					{@const vpnDown = data.vpn.total - data.vpn.up}
+					<li>
+						{#snippet vpnTrigger()}
+							<span class="text-label">VPN</span>
+							<b class:ok={vpnDown === 0} class:warn={vpnDown > 0}>{data.vpn.up}/{data.vpn.total}</b
+							>
+							<span class="text-label"
+								>{t({ one: 'tunnel actif', other: 'tunnels actifs' }, { n: data.vpn.up })}</span
+							>
+						{/snippet}
+						<CardMenu
+							id="{uid}-vpn"
+							label="VPN"
+							title={t('{up}/{total} tunnels VPN : la liste', {
+								up: data.vpn.up,
+								total: data.vpn.total
+							})}
+							trigger={vpnTrigger}
+						>
+							<ul class="names m-0 list-none p-0 font-mono">
+								{#each data.vpn.tunnels as tunnel, i (`${tunnel.kind}-${tunnel.name}-${i}`)}
+									<li class="menu-row">
+										<span class="state-dot" class:on={tunnel.up} aria-hidden="true"></span>
+										<span class="kind-pill"
+											>{tunnel.kind === 'wireguard'
+												? 'WG'
+												: tunnel.kind === 'openvpn'
+													? 'OVPN'
+													: 'IPSEC'}</span
+										>
+										<span class="row-name">{tunnel.name}</span>
+										{#if tunnel.detail}<span class="row-meta text-label">{tunnel.detail}</span>{/if}
+									</li>
+								{/each}
+							</ul>
+						</CardMenu>
+					</li>
+				{/if}
+				{#if data.services?.items?.length && !hidden.has('services')}
+					{@const stoppedN = data.services.stopped?.length ?? 0}
+					<li>
+						{#snippet svcTrigger()}
+							<span class="text-label">{t('Services')}</span>
+							<b class:ok={stoppedN === 0} class:warn={stoppedN > 0}
+								>{data.services.running}/{data.services.total}</b
+							>
+							<span class="text-label"
+								>{stoppedN
+									? t({ one: '· {n} arrêté', other: '· {n} arrêtés' }, { n: stoppedN })
+									: t('actifs')}</span
+							>
+						{/snippet}
+						<CardMenu
+							id="{uid}-services"
+							label={t('Services')}
+							title={t('{running}/{total} services du routeur', {
+								running: data.services.running,
+								total: data.services.total
+							})}
+							trigger={svcTrigger}
+						>
+							<ul class="names m-0 list-none p-0 font-mono">
+								{#each data.services.items as svc, i (`${svc.id}-${i}`)}
+									<li class="menu-row">
+										<span class="state-dot" class:on={svc.running} aria-hidden="true"></span>
+										<span class="row-name" class:warn={!svc.running}>{svc.name}</span>
+										<span class="row-meta text-label">{svc.running ? t('actif') : t('arrêté')}</span
+										>
+									</li>
+								{/each}
+							</ul>
+						</CardMenu>
+					</li>
+				{/if}
 				{#if data.box && !hidden.has('box')}
 					<li>
 						<span class="text-label">{data.box.model || t('Box')}</span>
@@ -325,17 +400,56 @@
 	.band {
 		color: var(--color-green);
 	}
+	.ok {
+		color: var(--color-green);
+	}
+	.warn {
+		color: var(--color-warn);
+	}
 	.off {
 		color: var(--color-label);
 		text-decoration: line-through;
 	}
 	.names {
 		max-height: 16rem;
-		min-width: 12rem;
+		min-width: 14rem;
 		padding: 0.2rem 0.4rem;
 		overflow-y: auto;
 		font-size: 0.72rem;
 		line-height: 1.6;
+	}
+	.menu-row {
+		display: flex;
+		align-items: center;
+		gap: 0.45rem;
+	}
+	.state-dot {
+		width: 0.42rem;
+		height: 0.42rem;
+		border-radius: 50%;
+		flex-shrink: 0;
+		background: var(--color-warn);
+	}
+	.state-dot.on {
+		background: var(--color-green);
+	}
+	.kind-pill {
+		font-size: 0.62rem;
+		padding: 0 0.25rem;
+		border: 1px solid var(--color-line);
+		color: var(--sec);
+		letter-spacing: 0.06em;
+	}
+	.row-name {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.row-meta {
+		margin-left: auto;
+		font-size: 0.66rem;
+		white-space: nowrap;
 	}
 	/* Haute, le débit s'écrit plus grand. */
 	@container card (min-height: 21rem) {

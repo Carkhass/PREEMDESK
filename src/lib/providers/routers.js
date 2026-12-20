@@ -38,10 +38,147 @@ export function rateFrom(before, now) {
 const LINE = { media: null, maxDown: null, maxUp: null };
 
 /**
- * OPNsense.
- * @param {{ gateways: any, traffic: any, arp: any, temps: any, rate: { down: number | null, up: number | null } }} replies
+ * OPNsense : services système (`/api/core/service/search`), VPN (WireGuard, OpenVPN, IPsec).
  */
-export function mapOpnsense({ gateways, traffic, arp, temps, rate }) {
+
+/** @param {any} raw */
+function mapOpnsenseServices(raw) {
+	const rows = Array.isArray(raw?.rows) ? raw.rows : Array.isArray(raw) ? raw : null;
+	if (!rows) return null;
+	/** @type {{ id: string, name: string, running: boolean }[]} */
+	const items = rows
+		.filter((/** @type {any} */ row) => row && (row.name || row.description || row.id))
+		.map((/** @type {any} */ row) => {
+			const running = row.running === 1 || row.running === '1' || row.running === true;
+			const id = String(row.id || row.name || '');
+			const name = String(row.description || row.name || row.id || '').trim();
+			return { id, name, running };
+		});
+	items.sort((a, b) => Number(a.running) - Number(b.running) || a.name.localeCompare(b.name));
+	if (!items.length) return null;
+	const running = items.filter((item) => item.running).length;
+	const stopped = items.filter((item) => !item.running).map((item) => item.name);
+	return { running, total: items.length, stopped, items };
+}
+
+/**
+ * Tunnels VPN d'OPNsense : WireGuard (`/api/wireguard/service/show`), OpenVPN
+ * (`/api/openvpn/service/searchSessions`) et IPsec (`/api/ipsec/sessions/search_phase1`).
+ * @param {{ wireguard?: any, openvpn?: any, ipsec?: any }} sources
+ * @param {number} [nowMs]
+ */
+function mapOpnsenseVpn({ wireguard, openvpn, ipsec }, nowMs = Date.now()) {
+	/** @type {{ name: string, kind: 'wireguard' | 'openvpn' | 'ipsec', up: boolean, detail?: string }[]} */
+	const tunnels = [];
+
+	// WireGuard : peers actifs (status up/online ou handshake < 3 min), sinon interfaces déclarées.
+	const wgRows = Array.isArray(wireguard?.rows)
+		? wireguard.rows
+		: Array.isArray(wireguard)
+			? wireguard
+			: [];
+	if (wgRows.length) {
+		const peers = wgRows.filter((/** @type {any} */ row) => row?.type === 'peer');
+		const ifaces = wgRows.filter((/** @type {any} */ row) => row?.type === 'interface');
+		const byIf = new Map(ifaces.map((/** @type {any} */ row) => [String(row.if ?? ''), row]));
+		const seenIf = new Set();
+		for (const peer of peers) {
+			const iface = String(peer.if ?? '');
+			if (iface) seenIf.add(iface);
+			const hs = num(peer['latest-handshake']);
+			const recentHs = hs !== null && hs > 0 && nowMs / 1000 - hs < 180;
+			const st = String(peer.status ?? '').toLowerCase();
+			const up = st === 'online' || st === 'up' || (st !== 'offline' && st !== 'stale' && recentHs);
+			const name = String(peer.name || peer.endpoint || iface || 'WireGuard').trim();
+			tunnels.push({
+				name,
+				kind: 'wireguard',
+				up,
+				...(iface ? { detail: iface } : {})
+			});
+		}
+		for (const [iface, row] of byIf.entries()) {
+			if (iface && seenIf.has(iface)) continue;
+			const st = String(row.status ?? '').toLowerCase();
+			tunnels.push({
+				name: String(row.name || iface || 'WireGuard').trim(),
+				kind: 'wireguard',
+				up: st === 'up' || st === 'online' || st === 'running'
+			});
+		}
+	}
+
+	// OpenVPN : sessions actives ou configurées.
+	const ovpnRows = Array.isArray(openvpn?.rows)
+		? openvpn.rows
+		: Array.isArray(openvpn)
+			? openvpn
+			: [];
+	for (const row of ovpnRows) {
+		if (!row) continue;
+		const st = String(row.status ?? '').toLowerCase();
+		const up =
+			row.connected === true ||
+			/^(up|ok|connected|running|established)$/.test(st) ||
+			st.includes('connected');
+		const name = String(
+			row.description || row.common_name || row.name || row.id || 'OpenVPN'
+		).trim();
+		const detail = row.virtual_address ? String(row.virtual_address) : undefined;
+		tunnels.push({ name, kind: 'openvpn', up, ...(detail ? { detail } : {}) });
+	}
+
+	// IPsec (Swanctl phase 1).
+	const ipsecRows = Array.isArray(ipsec?.rows) ? ipsec.rows : Array.isArray(ipsec) ? ipsec : [];
+	for (const row of ipsecRows) {
+		if (!row) continue;
+		const st = String(row.status ?? row.state ?? '').toLowerCase();
+		const up =
+			row.connected === true ||
+			row.connected === 1 ||
+			row.connected === '1' ||
+			/established|installed|up|connected/.test(st);
+		const name = String(
+			row.phase1desc || row.description || row.name || row.ikeid || 'IPsec'
+		).trim();
+		tunnels.push({ name, kind: 'ipsec', up });
+	}
+
+	if (!tunnels.length) return null;
+	tunnels.sort((a, b) => Number(a.up) - Number(b.up) || a.name.localeCompare(b.name));
+	const up = tunnels.filter((tunnel) => tunnel.up).length;
+	return { up, total: tunnels.length, tunnels };
+}
+
+/**
+ * OPNsense.
+ * @param {{
+ *   gateways: any,
+ *   traffic: any,
+ *   arp: any,
+ *   temps: any,
+ *   services?: any,
+ *   wireguard?: any,
+ *   openvpn?: any,
+ *   ipsec?: any,
+ *   watch?: string[],
+ *   nowMs?: number,
+ *   rate: { down: number | null, up: number | null }
+ * }} replies
+ */
+export function mapOpnsense({
+	gateways,
+	traffic,
+	arp,
+	temps,
+	services,
+	wireguard,
+	openvpn,
+	ipsec,
+	watch,
+	nowMs,
+	rate
+}) {
 	/** @type {any[]} */
 	const items = Array.isArray(gateways?.items) ? gateways.items : [];
 	// Une passerelle en ligne suffit : une ligne de secours prend le relais.
@@ -53,6 +190,11 @@ export function mapOpnsense({ gateways, traffic, arp, temps, rate }) {
 	const hottest = (Array.isArray(temps) ? temps : [])
 		.map((/** @type {any} */ t) => num(t?.temperature))
 		.filter((t) => t !== null);
+	const mappedServices = mapOpnsenseServices(services);
+	const mappedVpn = mapOpnsenseVpn({ wireguard, openvpn, ipsec }, nowMs);
+	const watched = Array.isArray(watch)
+		? watch.map((item) => String(item).trim()).filter(Boolean)
+		: [];
 	return {
 		state: items.length ? (up ? 'up' : 'down') : traffic ? 'up' : 'down',
 		...LINE,
@@ -70,6 +212,9 @@ export function mapOpnsense({ gateways, traffic, arp, temps, rate }) {
 				}
 			: null,
 		wifi: null,
+		services: mappedServices,
+		vpn: mappedVpn,
+		...(watched.length ? { watch: watched } : {}),
 		box: {
 			model: 'OPNsense',
 			uptime: null,
@@ -168,7 +313,7 @@ export function mapOpenwrt({ wan, board, info, leases, wireless, rate }) {
 /**
  * Le relevé d'un routeur pour la carte BOX, courbe du débit comprise.
  * @param {'opnsense' | 'unifi' | 'openwrt'} kind
- * @param {{ url: string, key?: string, secret?: string, login?: string, site?: string, insecure?: boolean }} config
+ * @param {{ url: string, key?: string, secret?: string, login?: string, site?: string, insecure?: boolean, watch?: string[] }} config
  * @param {(url: string, options?: any) => Promise<any>} json
  */
 export function createRouter(kind, config, json) {
@@ -203,13 +348,30 @@ export function createRouter(kind, config, json) {
 		const get = (path) => json(`${base}/api${path}`, options);
 		return async () => {
 			const traffic = await get('/diagnostics/traffic/interface');
-			const [gateways, arp, temps] = await Promise.all([
+			const [gateways, arp, temps, services, wireguard, openvpn, ipsec] = await Promise.all([
 				get('/routes/gateway/status').catch(() => null),
 				get('/diagnostics/interface/getArp').catch(() => null),
-				get('/diagnostics/system/systemTemperature').catch(() => null)
+				get('/diagnostics/system/systemTemperature').catch(() => null),
+				get('/core/service/search').catch(() => null),
+				get('/wireguard/service/show').catch(() => null),
+				get('/openvpn/service/searchSessions').catch(() => null),
+				get('/ipsec/sessions/search_phase1').catch(() => null)
 			]);
 			const rate = measure(opnsenseCounters(traffic));
-			return withHistory(mapOpnsense({ gateways, traffic, arp, temps, rate }));
+			return withHistory(
+				mapOpnsense({
+					gateways,
+					traffic,
+					arp,
+					temps,
+					services,
+					wireguard,
+					openvpn,
+					ipsec,
+					watch: config.watch,
+					rate
+				})
+			);
 		};
 	}
 
