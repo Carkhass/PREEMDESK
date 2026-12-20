@@ -46,6 +46,7 @@ const FREEBOX_KINDS = {
 	ip_phone: 'home',
 	printer: 'home',
 	freebox_hd: 'network',
+	freebox_wifi: 'network',
 	networking_device: 'network'
 };
 
@@ -67,8 +68,9 @@ const text = (value) => (typeof value === 'string' && value.trim() ? value.trim(
 const num = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 
 /**
- * Freebox OS, `/lan/browser/pub/`. `access_point` manque à la documentation publique (restée à l'API 4) : les box
- * récentes y disent le lien (Wi-Fi ou câble), la borne et le signal en dBm.
+ * Freebox OS, `/lan/browser/pub/`. `access_point` manque à la documentation publique (restée à l'API 4), mais une
+ * Delta le donne pour chaque appareil en ligne : le lien (`connectivity_type`), la borne (`type` : gateway ou
+ * repeater, et son `uid`, le même pour tous ses appareils) et, en Wi-Fi, le signal en dBm.
  * @param {any[]} hosts
  * @returns {Device[]}
  */
@@ -92,8 +94,6 @@ export function freeboxDevices(hosts) {
 					: ap?.connectivity_type === 'ethernet'
 						? 'wired'
 						: null,
-			// shortcut: borne et signal lus d'après openHAB (`type`, `uid`, `wifi_information`), non documentés ;
-			// à confirmer sur une vraie réponse de Freebox avant la scène.
 			ap: ap?.type === 'repeater' ? `repeater:${ap.uid ?? ap.mac ?? ''}` : ap?.type ? 'box' : null,
 			signal: num(ap?.wifi_information?.signal),
 			online: Boolean(host.active || host.reachable)

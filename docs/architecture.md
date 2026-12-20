@@ -433,9 +433,12 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   (`src/lib/providers/devices.js` : MAC, nom, IP, classe parmi `DEVICE_KINDS`, lien, borne, signal, en ligne). Chaque
   relevé de routeur porte sa liste (`devicesOf`) ; `routerCard` y applique les noms de `devices:` (par MAC) et n'en
   laisse à la carte BOX que le résumé. La liste, avec MAC et IP, ne part donc ni au navigateur ni à l'assistant, qui
-  lit la carte BOX. La classe vient du `host_type` de Freebox OS. `access_point` (lien, borne, signal en dBm) manque à
-  sa documentation publique, restée à l'API 4 : lu d'après openHAB, à confirmer sur une vraie box. UniFi ne donne que
-  des comptes (`stat/health`).
+  lit la carte BOX. La classe vient du `host_type` de Freebox OS, qui range par défaut beaucoup d'appareils en
+  `workstation` : `devices:` corrige la classe. `access_point` manque à la documentation publique, restée à l'API 4,
+  mais une Delta (déc. 2026) le donne pour chaque appareil en ligne : `connectivity_type` (wifi, ethernet), `type`
+  (gateway, repeater) et `uid` (en texte, le même pour tous les appareils d'une borne ; `bssid` change avec la bande),
+  `wifi_information.signal` en dBm, et les débits `rx_rate` / `tx_rate`. Le répéteur figure lui-même parmi les appareils
+  (`freebox_wifi`). UniFi ne donne que des comptes (`stat/health`).
 - **Flux, sens des liens** — Deux points laissés en l'état (nov. 2026). Le stockage : un montage ou un partage non
   mesuré porte une particule neutre dans le sens déclaré (de Plex vers Unraid), alors qu'il lit autant qu'il écrit ;
   à reprendre avec la mesure de NFS par Node Exporter (`--collector.mountstats`), qui donnera l'aller et le retour,

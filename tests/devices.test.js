@@ -13,7 +13,8 @@ import {
 import { parseConfigText } from '#lib/config/parse.js';
 
 test('appareils : la Freebox dit la classe, le lien, la borne et le signal', () => {
-	const [phone, tv, unknown] = freeboxDevices([
+	// La forme vue sur une Delta : `uid` en texte, le répéteur listé comme un appareil (`freebox_wifi`).
+	const [phone, tv, unknown, repeater] = freeboxDevices([
 		{
 			id: 'ether-aa:bb:cc:dd:ee:01',
 			primary_name: 'Téléphone',
@@ -27,7 +28,7 @@ test('appareils : la Freebox dit la classe, le lien, la borne et le signal', () 
 			active: true,
 			access_point: {
 				type: 'repeater',
-				uid: 2,
+				uid: 'r2',
 				connectivity_type: 'wifi',
 				wifi_information: { signal: -61 }
 			}
@@ -41,6 +42,7 @@ test('appareils : la Freebox dit la classe, le lien, la borne et le signal', () 
 			access_point: { type: 'gateway', connectivity_type: 'ethernet' }
 		},
 		{ id: 'ether-x', host_type: 'car', l2ident: { id: 'pas une mac' } },
+		{ primary_name: 'Répéteur', host_type: 'freebox_wifi', active: true },
 		null
 	]);
 	assert.deepEqual(phone, {
@@ -49,7 +51,7 @@ test('appareils : la Freebox dit la classe, le lien, la borne et le signal', () 
 		ip: '192.0.2.10',
 		kind: 'phone',
 		link: 'wifi',
-		ap: 'repeater:2',
+		ap: 'repeater:r2',
 		signal: -61,
 		online: true
 	});
@@ -62,6 +64,7 @@ test('appareils : la Freebox dit la classe, le lien, la borne et le signal', () 
 		[unknown.name, unknown.mac, unknown.kind, unknown.link, unknown.online],
 		['ether-x', null, 'other', null, false]
 	);
+	assert.equal(repeater.kind, 'network');
 });
 
 test('appareils : baux DHCP et table ARP, présents, nommés par défaut à leur adresse', () => {
