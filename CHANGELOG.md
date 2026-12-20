@@ -3,76 +3,54 @@
 Les versions suivent [SemVer](https://semver.org/lang/fr/) : avant 1.0, une version mineure peut changer le YAML,
 toujours relu sans perte (l'ancien format se convertit au premier enregistrement).
 
-## Non publié
+## 0.11.0 — 20 décembre 2026
 
-- **OPNsense enrichi (VPN et services système).** La source `opnsense` lit désormais les tunnels VPN actifs/coupés
-  (**WireGuard**, **OpenVPN** et **IPsec**) ainsi que l'état des services système (`/api/core/service/search`), en
-  lecture seule. La carte **BOX** affiche deux nouvelles lignes interactives (compteurs + menu détaillé au clic,
-  masquables dans la roue crantée via `vpn` et `services`), les panels LCD en montrent un résumé sur les tuiles hautes,
-  et le champ optionnel `watch` permet de lever une alerte si un service ou tunnel critique s'arrête sans faux positif
-  sur les roadwarriors ou services optionnels. Nouvelles mesures de tuile Services : `opnsense.vpn`, `opnsense.services`.
-
-- **Source Zabbix (problèmes en cours).** Interrogation en lecture seule de l'API JSON-RPC (`api_jsonrpc.php` :
-  `problem.get` + résolution des noms d'hôtes via `trigger.get`), compatible Zabbix 6.4/7.x (`Authorization: Bearer`)
-  et Zabbix 5.4/6.0 LTS (repli automatique `auth`). Seuil de gravité configurable (`minSeverity`, 0 à 5, défaut
-  Avertissement), option `ignoreAck`, multi-instances (`kind: zabbix`), liens directs vers `tr_events.php`, remontée
-  dans la carte **Alertes**, le biomoniteur, les notifications et les panels LCD, logo Cyber Sharp et mesure de tuile
-  Services `zabbix.problems`.
-
-- **Mode Panel LCD / Mini-écrans et Studio dédié (`/panels`, `/panel/<id>`).** Affichage taillé pour les écrans de
-  rack et minilabs (2U 7.84" `1280×400`, barre 8.8" `1920×480`, 5"/7" `800×480` / `1024×600`, carré 4" `480×480`,
-  portrait `400×1280`, ou dimensions libres), au design natif Preemdesk (`cw-panel` à angles coupés, étiquettes
-  `cw-tag` `TAG//SOURCE` sans espace, barres **crantées ou néon** par panel ou par tuile) avec mise à l'échelle fluide
-  par `@container` (`cqw`/`cqh`) pour une lisibilité à distance sans espace vide. Personnalisation visuelle par tuile
-  comme sur les cartes du tableau : Hyperviseur (CPU en barres, anneau, battement ECG, oscilloscope ou crêtes ; RAM en
-  barres, anneau, niveau ou matrice 128 cases, empilés ou côte à côte), Onduleur / Stockage / ICE//DNS / Services en
-  mode **anneau**, et Switch en mode **condensé**. Choix entre page fixe ou multi-pages (rotation automatique,
-  glissement tactile et boutons `‹` / `›` sur les bords), micro-en-tête 32 px optionnelle, anti-marquage (`shift`),
-  bascule **alerte critique plein écran**, et studio visuel `/panels` (accessible depuis Réglages › `PANELS LCD →`)
-  avec prévisualisation live à l'échelle exacte et réécriture directe de `panels:` dans `preemdesk.yaml`.
-
-- **Source SNMP (lecture seule) et carte Switchs.** Interrogation SNMPv2c et SNMPv3 en lecture seule (Cisco, switchs
-  Omada, MikroTik et tout matériel `IF-MIB` / `ifXTable` 64 bits + PoE `POWER-ETHERNET-MIB` RFC 3621), avec communauté
-  et clés v3 gardées dans `.env`. Nouvelle carte **Switch** (`switch`) avec façade RJ45/SFP+ vectorielle, proportions
-  bornées quel que soit le nombre de ports (8 à 48+), alertes sur les seuls ports surveillés tombés (`watch`, cochables
-  directement depuis la roue crantée de la carte) et sur les erreurs actives, fiche de détail au clic, budget PoE et
-  mode **Condensée** activable à n'importe quelle taille dans la roue crantée (`options.compact`). Mesures de tuile
-  Services : `snmp.up`, `snmp.rate`, `snmp.poe`.
-
-- **Docker Compose.** Git et Docker ignorent désormais `./data`, le dossier de données par défaut du
-  `docker-compose.yml` du dépôt.
-
-- **Chaîne d'impact et diagnostics enrichis.**
-  - *Multi-parents* : un conteneur connaît désormais toutes ses dépendances (`network_mode`, tous ses `depends_on` et
-    toutes les mentions non déclarées `mentionsOf`) au lieu de la seule première. Si la 2e dépendance tombe (ex. Redis
-    derrière une app qui a aussi Postgres sain), la panne reste regroupée sous elle, et la Boîte noire suit le parent
-    tombé (`lanesOf`).
-  - *Montages partagés (NFS/SMB)* : quand au moins deux conteneurs partageant un même point de montage stockage
-    (`/mnt/<partage>`, `/media/…`, `/srv/…`, `/nfs/…`, `/smb/…`, `/net/…` ou volume nommé) tombent en même temps sans
-    parent conteneur déjà en panne, ils sont regroupés sous une seule racine `mount` (`partage commun`).
-  - *Amonts de Caddy sans API d'admin* : option `caddyfile` sur la source `caddy` (fichier monté en `:ro`, relatif au
-    dossier de config) ; `caddyRoutes()` lit les blocs de site, `@matcher host` + `handle` et `reverse_proxy` en ligne
-    pour relier chaque tuile à son conteneur ou IP d'amont dans la chaîne d'impact.
-
-- **Disponibilité.** Les pannes, dégradations et maintenances brèves restent visibles dans les nouvelles tranches
-  de 30 min et de 6 h. L'arrondi au dixième pouvait les effacer de l'historique et des bilans. Les tuiles non
-  surveillées ou éteintes exprès ne gonflent plus le taux de disponibilité.
-
-- **Logs en direct par conteneur.** Chaque ligne de la carte Conteneurs dispose d'un bouton `LOGS` (réseau local
-  uniquement, masqué en démo) ouvrant une fenêtre de journal rafraîchie toutes les 2 s, protégée par le mot de passe
-  admin (déverrouillage en place) et avec masquage des secrets. Filtre, taille (100 à 1 000 lignes), pause/reprise,
-  suivi automatique, vidage et copie inclus (`GET /api/containers/<source>/<name>/logs`).
-- **Réglages de cartes indépendants par desk (y compris PULSE).** Modifier une carte depuis une vue en étiquettes
-  (`PULSE`) crée désormais une copie propre à cette vue (en reprenant ses options et son rythme) sans modifier le desk
-  d'origine (`labelCard.from`). Les options d'affichage de la carte **Services** (taille `S`/`M`/`L`, groupement par
-  gestionnaire, conteneurs compacts, ordre) s'enregistrent par carte (`cardServices`, avec repli sur `appearance.*`
-  pour les configurations existantes), et la bibliothèque n'affiche plus `posée : PULSE` pour les vues en étiquettes.
-- **Documentation (FR et EN).** Ajout dans `docs/guide.md` et `docs/guide.en.md` des sections expliquant comment monter
-  un coffre Obsidian dans le conteneur (`notes.dir`) et la règle de placement des cartes (source unique vs multi-sources).
-
-- **Filtres de la carte Services.** Les groupes personnalisés ont désormais leur bouton, y compris les groupes
-  importés de Homepage ou définis par les étiquettes Docker. Si le groupe sélectionné disparaît, la carte revient
-  à TOUS.
+- **Panels LCD : Preemdesk sur les petits écrans de rack.** La page `/panel/<id>` est taillée pour les mini-écrans :
+  2U 7,84" `1280×400`, barre 8,8" `1920×480`, 5" et 7" `800×480` / `1024×600`, carré 4" `480×480`, portrait
+  `400×1280` ou dimensions libres. Texte et jauges suivent la taille de l'écran : lisible de loin, sans vide. Chaque
+  tuile se règle comme une carte du tableau : CPU en barres, anneau, battement ECG, oscilloscope ou crêtes ; RAM en
+  barres, anneau, niveau ou matrice ; anneau pour l'onduleur, le stockage, le DNS et les services ; barres crantées
+  ou néon. Une page fixe ou plusieurs qui tournent (glisser au doigt, flèches `‹` `›`), un en-tête de 32 px en
+  option, un léger décalage contre le marquage de l'écran (`shift`) et l'alerte critique en plein écran. Le studio
+  `/panels` (RÉGLAGES › `PANELS LCD →`) les compose avec un aperçu à l'échelle exacte et écrit `panels:` dans le YAML.
+- **Source SNMP et carte Switch.** Les switchs Cisco, Omada, MikroTik et tout matériel qui parle `IF-MIB` se lisent
+  en SNMP v2c ou v3, en lecture seule ; communauté et clés restent dans `.env`. La carte **Switch** dessine la
+  façade, ports RJ45 et SFP+, de 8 à 48 ports et plus, et un clic sur un port ouvre sa fiche. Elle n'alerte que pour
+  les ports surveillés (`watch`, à cocher dans sa roue crantée) et les erreurs actives, montre le budget PoE et passe
+  en vue condensée à toute taille (`options.compact`). Mesures de tuile : `snmp.up`, `snmp.rate`, `snmp.poe`.
+- **Source Zabbix : les problèmes en cours.** Lecture seule de l'API, de Zabbix 7 et 6.4 à 5.4 et 6.0 LTS (repli
+  automatique). Les problèmes à partir d'une gravité choisie (`minSeverity`, de 0 à 5, Avertissement par défaut)
+  rejoignent la carte Alertes, le biomoniteur, les notifications et les panels LCD, chacun avec son lien vers
+  Zabbix ; `ignoreAck` écarte ceux déjà acquittés. Plusieurs instances possibles (`kind: zabbix`), logo et mesure de
+  tuile `zabbix.problems`.
+- **OPNsense : VPN et services.** La source lit aussi les tunnels WireGuard, OpenVPN et IPsec, et l'état des
+  services du pare-feu. La carte BOX y gagne deux lignes, le compte et le détail au clic, masquables dans sa roue
+  crantée (`vpn`, `services`), et les panels LCD en donnent le résumé. `watch` nomme les services et tunnels
+  critiques : leur arrêt lève une alerte, sans fausse alerte pour un nomade déconnecté ou un service optionnel.
+  Mesures de tuile : `opnsense.vpn`, `opnsense.services`.
+- **Le journal d'un conteneur, en direct.** Sur le réseau local, chaque ligne de la carte Conteneurs a un bouton
+  **LOGS** : son journal rafraîchi toutes les 2 s, derrière le mot de passe admin (déverrouillage sur place), secrets
+  masqués. Filtre, 100 à 1 000 lignes, pause, suivi automatique, effacement et copie.
+- **Chaîne d'impact : plusieurs parents, des partages et le Caddyfile.**
+  - Un conteneur connaît toutes ses dépendances, plus seulement la première. Si Redis tombe derrière une app qui a
+    aussi Postgres, la panne se range sous Redis, et la boîte noire le suit.
+  - Des conteneurs qui tombent ensemble sans autre cause et partagent un montage (NFS, SMB, volume nommé) se rangent
+    sous ce partage : une panne, une alerte.
+  - Sans API d'admin, Caddy se lit dans son Caddyfile (option `caddyfile`, fichier monté en lecture seule) : chaque
+    tuile retrouve le conteneur ou l'adresse que Caddy lui sert.
+- **Une carte réglée dans la vue en étiquettes n'y touche que là.** La régler en fait une copie propre à cette vue,
+  et le desk d'où elle vient ne change pas. Les options de la carte Services (taille S, M ou L, groupement par
+  gestionnaire, conteneurs compacts, ordre) s'enregistrent par carte ; une config existante garde ses réglages
+  `appearance.*`. La bibliothèque ne dit plus une carte « posée » dans une vue en étiquettes.
+- **Carte Services : chaque groupe a son filtre** (merci à `bayrameker`). Les groupes personnalisés, importés de
+  Homepage ou venus des étiquettes Docker ont leur bouton, en capitales comme les autres. Trop nombreux, ils passent
+  à la ligne en desktop ; sur téléphone, la rangée défile. Si le groupe choisi disparaît, la carte revient à TOUS.
+- **Disponibilité : les pannes brèves ne s'effacent plus** (merci à `bayrameker`). L'arrondi au dixième pouvait
+  gommer une panne, une dégradation ou une maintenance courte de l'historique long (tranches de 30 min et de 6 h) et
+  des bilans. Les tuiles non surveillées ou éteintes exprès ne comptent plus dans le taux.
+- **Docker Compose : `./data` reste hors de Git et de l'image** (merci à `bayrameker`).
+- **Guide (FR et EN)** : monter un coffre Obsidian dans le conteneur (`notes.dir`), et où se pose une carte selon
+  qu'elle lit une source ou plusieurs.
 
 ## 0.10.3 — 18 décembre 2026
 
