@@ -321,31 +321,36 @@ function buildDemo(lang) {
 		counters: {
 			items: [
 				{
+					key: 'movies',
 					label: pick('films', 'movies'),
 					value: '543',
 					sub: 'radarr · 9 wanted',
 					color: 'var(--acc)'
 				},
 				{
+					key: 'series',
 					label: pick('séries', 'series'),
 					value: '118',
 					sub: 'sonarr · 334 wanted',
 					color: 'var(--acc)'
 				},
-				{ label: 'albums', value: '586', sub: 'lidarr', color: 'var(--sec)' },
+				{ key: 'albums', label: 'albums', value: '586', sub: 'lidarr', color: 'var(--sec)' },
 				{
+					key: 'books',
 					label: pick('livres audio', 'audiobooks'),
 					value: '622',
 					sub: 'audiobookshelf',
 					color: 'var(--sec)'
 				},
 				{
+					key: 'requests',
 					label: pick('requêtes', 'requests'),
 					value: '140',
 					sub: pick('overseerr · 0 en attente', 'overseerr · 0 pending'),
 					color: 'var(--color-bright)'
 				},
 				{
+					key: 'photos',
 					label: 'photos',
 					value: pick('48 213', '48,213'),
 					sub: pick('immich · 2 391 vidéos · 612 Go', 'immich · 2,391 videos · 612 GB'),

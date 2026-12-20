@@ -98,6 +98,7 @@ import {
 } from '#lib/providers/proxmox.js';
 import { groupByManager } from '#lib/providers/managers.js';
 import { fetchMockWidgets } from '#lib/providers/mock.js';
+import { CARD_FIELDS } from '#lib/widgets/fields.js';
 import { CONFIG } from '#lib/config/defaults.js';
 
 const GO = 1024 ** 3;
@@ -136,6 +137,18 @@ test('les données factices sont complètes et sans NaN', () => {
 	const all = fetchMockWidgets(CONFIG.layouts.mobile.widgets.filter((type) => type !== 'tabs'));
 	for (const [type, widget] of Object.entries(all)) assert.equal(widget.status, 'ok', type);
 	assert.ok(!JSON.stringify(all).includes('NaN'));
+});
+
+// Sans clé, la carte Compteurs de la démo plantait (`each_key_duplicate`) et sa roue crantée ne masquait rien.
+test('chaque compteur factice porte la clé de sa case, comme mapCounters', () => {
+	/** @type {{ key: string }[]} */
+	const items = fetchMockWidgets(['counters']).counters.data.items;
+	const keys = items.map((item) => item.key);
+	assert.equal(new Set(keys).size, keys.length);
+	assert.ok(
+		keys.every((key) => CARD_FIELDS.counters.some(([field]) => field === key)),
+		keys.join()
+	);
 });
 
 test('docker : les clients se rattachent à leur tunnel, un conteneur arrêté ne se relève pas', () => {
