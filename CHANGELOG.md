@@ -3,12 +3,12 @@
 Les versions suivent [SemVer](https://semver.org/lang/fr/) : avant 1.0, une version mineure peut changer le YAML,
 toujours relu sans perte (l'ancien format se convertit au premier enregistrement).
 
-## Non publié
+## 0.11.1 — 20 décembre 2026
 
 - **Une page ouverte suit les mises à jour.** Après une nouvelle image, un onglet resté ouvert se recharge seul au lieu
   de garder l'ancien code, qui pouvait écrire des réglages à l'ancienne (la taille des tuiles Services appliquée à
   toutes les cartes). Il attend la fin d'une édition, d'un aperçu ou d'une saisie ; un panel `/panel/<id>` se recharge
-  tout de suite.
+  tout de suite. La version du build ne va qu'au réseau local et aux visites identifiées, comme pour `/api/health`.
 - **Guide (FR et EN) : un panel sur un mini-écran.** La recette pour ouvrir `/panel/<id>` au démarrage : Raspberry Pi
   OS (Chromium lancé par labwc, connexion automatique, mise en veille, trousseau), FullPageOS, DietPi, tablette Android
   ou iPad, et la session d'accès.
