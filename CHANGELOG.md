@@ -5,6 +5,18 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Mode Panel LCD / Mini-écrans et Studio dédié (`/panels`, `/panel/<id>`).** Affichage taillé pour les écrans de
+  rack et minilabs (2U 7.84" `1280×400`, barre 8.8" `1920×480`, 5"/7" `800×480` / `1024×600`, carré 4" `480×480`,
+  portrait `400×1280`, ou dimensions libres), au design natif Preemdesk (`cw-panel` à angles coupés, étiquettes
+  `cw-tag` `TAG//SOURCE` sans espace, barres **crantées ou néon** par panel ou par tuile) avec mise à l'échelle fluide
+  par `@container` (`cqw`/`cqh`) pour une lisibilité à distance sans espace vide. Personnalisation visuelle par tuile
+  comme sur les cartes du tableau : Hyperviseur (CPU en barres, anneau, battement ECG, oscilloscope ou crêtes ; RAM en
+  barres, anneau, niveau ou matrice 128 cases, empilés ou côte à côte), Onduleur / Stockage / ICE//DNS / Services en
+  mode **anneau**, et Switch en mode **condensé**. Choix entre page fixe ou multi-pages (rotation automatique,
+  glissement tactile et boutons `‹` / `›` sur les bords), micro-en-tête 32 px optionnelle, anti-marquage (`shift`),
+  bascule **alerte critique plein écran**, et studio visuel `/panels` (accessible depuis Réglages › `PANELS LCD →`)
+  avec prévisualisation live à l'échelle exacte et réécriture directe de `panels:` dans `preemdesk.yaml`.
+
 - **Source SNMP (lecture seule) et carte Switchs.** Interrogation SNMPv2c et SNMPv3 en lecture seule (Cisco, switchs
   Omada, MikroTik et tout matériel `IF-MIB` / `ifXTable` 64 bits + PoE `POWER-ETHERNET-MIB` RFC 3621), avec communauté
   et clés v3 gardées dans `.env`. Nouvelle carte **Switch** (`switch`) avec façade RJ45/SFP+ vectorielle, proportions

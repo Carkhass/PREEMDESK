@@ -102,6 +102,12 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   `shift=1` décale la page de quelques pixels toutes les deux minutes, contre le marquage d'un OLED ; `sleep=23-7` (ou
   `23:30-6:45`) passe l'écran au noir pendant ces heures, et un toucher le rallume 5 min. Exemple :
   `/?kiosk=1&desk=reseau&rotate=60&shift=1&sleep=23-7`.
+- **Panels LCD / mini-écrans (`/panels` et `/panel/<id>`) :** pour les écrans de rack 2U (`1280×400`), barres 8.8"
+  (`1920×480`), mini-tactiles (`800×480`) ou carrés (`480×480`). Ouvre **Réglages › `PANELS LCD →`** (`/panels`) pour
+  choisir le format, prévisualiser à l'échelle exacte en direct, personnaliser chaque tuile (barres crantées ou néon,
+  anneaux, oscilloscope/battement/crêtes CPU, matrice/niveau RAM, switch condensé), composer une page fixe ou
+  plusieurs pages (rotation auto + flèches `‹` / `›` + alerte critique plein écran), puis ouvre `/panel/<id>` en plein
+  écran sur le mini-écran.
 - **Réglages d'apparence dans l'adresse :** `?theme=cyan&background=crt` (les noms des clés d'`appearance`) donne
   à un écran son apparence, sans toucher au YAML ; un favori la garde. Les options choisies sur une carte
   (ORDRE et AGRANDIR de Services, durée de Ressources, sources du Terminal) s'écrivent dans le YAML et restent sur

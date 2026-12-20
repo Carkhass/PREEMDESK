@@ -285,6 +285,36 @@ export const DOCS_EN = {
 
 	layouts:
 		'Card layout, editable directly from the dashboard in edit mode (Preemdesk rewrites this file).',
+	panels:
+		'Dedicated LCD / mini-screen panels (1280×400 2U, 800×480, 480×480…), opened at /panel/<id> and configured visually in /panels.',
+	'panels.*.id': 'Panel ID used in its /panel/<id> URL: lowercase letters, digits and hyphens.',
+	'panels.*.name': 'Display name of the panel in the studio.',
+	'panels.*.width': 'Target screen width in pixels (for exact-scale preview). Default: 1280.',
+	'panels.*.height': 'Target screen height in pixels (for exact-scale preview). Default: 400.',
+	'panels.*.cols': 'Number of columns in the instrument grid (1 to 8). Default: 5.',
+	'panels.*.rows': 'Number of rows in the instrument grid (1 to 6). Default: 1.',
+	'panels.*.header': 'true: show a 32 px micro-header (title, status dot, clock). Default: false.',
+	'panels.*.arrows':
+		'true (default): show touch-friendly ‹ and › edge buttons when the panel has multiple pages.',
+	'panels.*.rotate': 'Seconds between pages for auto-rotation. 0 (default): fixed page (manual switching only).',
+	'panels.*.alertFullscreen':
+		'true (default): take over the panel full-screen when a critical alert fires.',
+	'panels.*.shift': 'true (default): subtle periodic pixel shift against burn-in (OLED / LCD).',
+	'panels.*.theme': 'Dedicated theme for this panel (jaune, cyan, rose, signature, synthwave, perso). Omitted: global theme.',
+	'panels.*.gaugeStyle': 'Bar style for this panel: segments (notched) or neon (continuous glowing line). Omitted: global setting.',
+	'panels.*.pages': 'Panel pages (one fixed page, or multiple pages rotated / swiped).',
+	'panels.*.pages.*.name': 'Short page name.',
+	'panels.*.pages.*.tiles': 'Instruments placed on this page.',
+	'panels.*.pages.*.tiles.*.type': 'Instrument type (node, services, switch, router, ups, storage, network, clock…).',
+	'panels.*.pages.*.tiles.*.sources': 'Named source to read for this instrument (e.g. [pve-garage]). Omitted: default source.',
+	'panels.*.pages.*.tiles.*.label': 'Custom title on the tile tag (no spaces around //).',
+	'panels.*.pages.*.tiles.*.colSpan': 'Tile width in grid columns (default: 1).',
+	'panels.*.pages.*.tiles.*.rowSpan': 'Tile height in grid rows (default: 1).',
+	'panels.*.pages.*.tiles.*.gaugeStyle': 'Per-tile bar style override: segments or neon. Omitted: inherits panel style.',
+	'panels.*.pages.*.tiles.*.cpu': 'Hypervisor tile: CPU view (bars, ring, beat, scope or ridges). Default: bars.',
+	'panels.*.pages.*.tiles.*.ram': 'Hypervisor tile: RAM view (bars, ring, level or matrix). Default: bars.',
+	'panels.*.pages.*.tiles.*.stacked': 'Hypervisor tile: true stacks CPU and RAM vertically.',
+	'panels.*.pages.*.tiles.*.view': 'Visual variant for this tile: ring (ring gauge for ups, storage, network, services) or compact (condensed switch).',
 	'layouts.desktop': 'The primary desk.',
 	'layouts.wide':
 		'No longer read: wide screens use the closest matching entry in screens, created by edit mode on that screen.',

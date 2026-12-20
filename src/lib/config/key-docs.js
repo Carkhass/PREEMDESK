@@ -275,6 +275,37 @@ const DOCS = /** @type {Record<string, string>} */ ({
 
 	layouts:
 		'Disposition des cartes, modifiable depuis le tableau en mode édition : Preemdesk réécrit alors ce fichier.',
+	panels:
+		'Écrans dédiés / panels LCD (1280×400 2U, 800×480, 480×480…), ouverts sur /panel/<id> et réglés visuellement dans /panels.',
+	'panels.*.id': 'Identifiant du panel dans son adresse /panel/<id> : minuscules, chiffres et tirets.',
+	'panels.*.name': 'Nom affiché du panel dans le studio.',
+	'panels.*.width': 'Largeur cible de l’écran en pixels (pour la prévisualisation à l’échelle). Défaut : 1280.',
+	'panels.*.height': 'Hauteur cible de l’écran en pixels (pour la prévisualisation à l’échelle). Défaut : 400.',
+	'panels.*.cols': 'Nombre de colonnes de la grille d’instruments (1 à 8). Défaut : 5.',
+	'panels.*.rows': 'Nombre de rangées de la grille d’instruments (1 à 6). Défaut : 1.',
+	'panels.*.header': 'true : affiche une micro-en-tête de 32 px (titre, voyant, horloge). Défaut : false.',
+	'panels.*.arrows':
+		'true (défaut) : affiche les boutons tactiles ‹ et › sur les bords quand le panel a plusieurs pages.',
+	'panels.*.rotate':
+		'Secondes entre deux pages en rotation automatique. 0 (défaut) : page fixe (changement manuel uniquement).',
+	'panels.*.alertFullscreen':
+		'true (défaut) : bascule le panel en alerte critique plein écran dès qu’un incident critique survient.',
+	'panels.*.shift': 'true (défaut) : léger décalage périodique anti-marquage (OLED / LCD).',
+	'panels.*.theme': 'Thème propre à ce panel (jaune, cyan, rose, signature, synthwave, perso). Absent : thème global.',
+	'panels.*.gaugeStyle': 'Style des barres du panel : segments (crantées) ou neon (trait lumineux continu). Absent : réglage global.',
+	'panels.*.pages': 'Pages du panel (une page fixe, ou plusieurs pages qui tournent / se feuillettent).',
+	'panels.*.pages.*.name': 'Nom court de la page.',
+	'panels.*.pages.*.tiles': 'Instruments posés sur cette page.',
+	'panels.*.pages.*.tiles.*.type': 'Type d’instrument (node, services, switch, router, ups, storage, network, clock…).',
+	'panels.*.pages.*.tiles.*.sources': 'Source nommée à lire pour cet instrument (ex. [pve-garage]). Absent : première source.',
+	'panels.*.pages.*.tiles.*.label': 'Titre personnalisé sur l’étiquette de la tuile (sans espace autour de //).',
+	'panels.*.pages.*.tiles.*.colSpan': 'Largeur de la tuile en colonnes (1 par défaut).',
+	'panels.*.pages.*.tiles.*.rowSpan': 'Hauteur de la tuile en rangées (1 par défaut).',
+	'panels.*.pages.*.tiles.*.gaugeStyle': 'Style des barres propre à cette tuile : segments ou neon. Absent : hérite du panel.',
+	'panels.*.pages.*.tiles.*.cpu': 'Tuile Hyperviseur : vue CPU (bars, ring, beat, scope ou ridges). Défaut : bars.',
+	'panels.*.pages.*.tiles.*.ram': 'Tuile Hyperviseur : vue RAM (bars, ring, level ou matrix). Défaut : bars.',
+	'panels.*.pages.*.tiles.*.stacked': 'Tuile Hyperviseur : true empile CPU et RAM l’un sous l’autre.',
+	'panels.*.pages.*.tiles.*.view': 'Variante visuelle de la tuile : ring (anneau pour ups, storage, network, services) ou compact (switch condensé).',
 	'layouts.desktop': 'Le premier desk.',
 	'layouts.wide':
 		"N'est plus lue : un grand écran prend la disposition la plus proche de sa taille (screens), que le mode édition crée sur cet écran.",

@@ -22,6 +22,14 @@ import { INTERFACE_ID, MAX_INTERFACES } from '#lib/widgets/speed/interfaces.js';
 import { ENTITY_ID, MAX_ENTITIES } from '#lib/providers/homeassistant.js';
 import { API_FORMATS, API_OPS, API_PATH, API_VIEWS } from '#lib/providers/api.js';
 import { CAMERA_EVERY } from '#lib/providers/frigate.js';
+import {
+	PANEL_GAUGE_STYLES,
+	PANEL_ID,
+	PANEL_NODE_CPU_VIEWS,
+	PANEL_NODE_RAM_VIEWS,
+	PANEL_TILE_TYPES,
+	PANEL_TILE_VIEWS
+} from '#lib/panels.js';
 import { OUTSIDE_EXTRAS, parseRange } from '#lib/zones.js';
 
 const range = (/** @type {string} */ key) =>
@@ -568,6 +576,65 @@ export const ConfigSchema = v.object({
 			mcp: v.optional(v.object({ level: v.optional(v.picklist(LEVELS)) }))
 		})
 	),
+	// Panels LCD / mini-écrans dédiés (1280×400 2U, 800×480, 480×480…), ouverts sur `/panel/<id>` et réglés dans `/panels`.
+	panels: v.optional(
+		v.pipe(
+			v.array(
+				v.object({
+					id: v.pipe(v.string(), v.regex(PANEL_ID, 'minuscules, chiffres et tirets')),
+					name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(32)),
+					width: v.optional(v.pipe(v.number(), v.integer(), v.minValue(240), v.maxValue(3840)), 1280),
+					height: v.optional(v.pipe(v.number(), v.integer(), v.minValue(180), v.maxValue(3840)), 400),
+					cols: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)), 5),
+					rows: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(6)), 1),
+					header: v.optional(v.boolean(), false),
+					arrows: v.optional(v.boolean(), true),
+					rotate: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(3600)), 0),
+					alertFullscreen: v.optional(v.boolean(), true),
+					shift: v.optional(v.boolean(), true),
+					theme: v.optional(v.picklist(CHOICES.theme)),
+					gaugeStyle: v.optional(v.picklist(PANEL_GAUGE_STYLES)),
+					pages: v.pipe(
+						v.array(
+							v.object({
+								name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(32)),
+								tiles: v.pipe(
+									v.array(
+										v.object({
+											type: v.picklist(PANEL_TILE_TYPES),
+											sources: v.optional(
+												v.pipe(v.array(v.pipe(v.string(), v.regex(SOURCE_NAME))), v.maxLength(8))
+											),
+											label: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(24))),
+											colSpan: v.optional(
+												v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)),
+												1
+											),
+											rowSpan: v.optional(
+												v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(6)),
+												1
+											),
+											gaugeStyle: v.optional(v.picklist(PANEL_GAUGE_STYLES)),
+											cpu: v.optional(v.picklist(PANEL_NODE_CPU_VIEWS)),
+											ram: v.optional(v.picklist(PANEL_NODE_RAM_VIEWS)),
+											stacked: v.optional(v.boolean()),
+											view: v.optional(v.picklist(PANEL_TILE_VIEWS))
+										})
+									),
+									v.minLength(1),
+									v.maxLength(24)
+								)
+							})
+						),
+						v.minLength(1),
+						v.maxLength(12)
+					)
+				})
+			),
+			v.maxLength(16),
+			v.check((list) => new Set(list.map((p) => p.id)).size === list.length, 'Un panel en double')
+		)
+	),
 	// L'accès à la page (src/lib/auth/page-auth.js) : qui doit s'identifier, et l'en-tête d'un proxy
 	// d'authentification. Le mot de passe, lui, vit dans PREEMDESK_AUTH_PASSWORD.
 	auth: v.optional(
@@ -1065,6 +1132,8 @@ export const EditsSchema = v.object({
 			watch: v.pipe(v.array(v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(80))), v.maxLength(128))
 		})
 	),
+	// Les panels LCD, enregistrés depuis le Studio `/panels`.
+	panels: ConfigSchema.entries.panels,
 	unwatched: v.optional(v.pipe(v.array(v.pipe(v.string(), v.nonEmpty(), v.maxLength(120))), v.maxLength(200))),
 	switchedOff: v.optional(v.pipe(v.array(v.pipe(v.string(), v.nonEmpty(), v.maxLength(120))), v.maxLength(200))),
 	assistantPersona: v.optional(

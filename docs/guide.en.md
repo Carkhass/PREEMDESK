@@ -93,6 +93,12 @@ Things Preemdesk does out of the box—or that are worth knowing about.
   - `shift=1`: subtle pixel shift every 2 minutes to prevent OLED burn-in,
   - `sleep=23-7` (or `23:30-6:45`): black screen during night hours (tap wakes for 5 min).
   - Example: `/?kiosk=1&desk=network&rotate=60&shift=1&sleep=23-7`.
+- **LCD Panels / mini-screens (`/panels` and `/panel/<id>`).** Dedicated glanceable telemetry layouts for 2U rack
+  bars (`1280×400`), 8.8" wide bars (`1920×480`), 5"/7" touch displays (`800×480`), or square displays (`480×480`).
+  Open **Settings › `LCD PANELS →`** (`/panels`) to pick a screen size, live-preview at exact scale, customize each
+  tile (notched or neon bars, ring gauges, CPU oscilloscope/heartbeat/peaks, RAM matrix/level, condensed switch),
+  configure a fixed page or multiple pages (auto-rotate + `‹` / `›` edge buttons + full-screen critical alert
+  takeover), and point your mini-display browser to `/panel/<id>`.
 - **URL appearance overrides.** `?theme=cyan&background=crt` (any `appearance` key) overrides styling for a specific
   screen or bookmark without modifying YAML.
 

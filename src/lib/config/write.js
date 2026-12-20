@@ -50,6 +50,7 @@ import { keepFormat } from './keep-format.js';
  *   deskMobile?: { desk: string, order: string[] | null },
  *   downloadsDone?: { source: string, categories?: string[], count?: number },
  *   switchWatch?: { source: string, watch: string[] },
+ *   panels?: any[],
  *   severities?: { services?: Record<string, string>, providers?: Record<string, string> }
  * }} ConfigEdits
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, type: string, sources: string[], screen?: number }} CardSourcesEdit
@@ -712,6 +713,57 @@ function writeSwitchWatch(doc, { source, watch }) {
 }
 
 /**
+ * Écrit les panels LCD configurés depuis le Studio (`/panels`), en omettant les valeurs par défaut.
+ * @param {import('yaml').Document} doc
+ * @param {any[]} panels
+ */
+function writePanels(doc, panels) {
+	if (!panels.length) {
+		doc.delete('panels');
+		return;
+	}
+	const clean = panels.map((panel) => {
+		/** @type {Record<string, unknown>} */
+		const out = {
+			id: panel.id,
+			name: panel.name,
+			width: panel.width,
+			height: panel.height,
+			cols: panel.cols,
+			rows: panel.rows
+		};
+		if (panel.header) out.header = true;
+		if (panel.arrows === false) out.arrows = false;
+		if (panel.rotate) out.rotate = panel.rotate;
+		if (panel.alertFullscreen === false) out.alertFullscreen = false;
+		if (panel.shift === false) out.shift = false;
+		if (panel.theme) out.theme = panel.theme;
+		if (panel.gaugeStyle) out.gaugeStyle = panel.gaugeStyle;
+		out.pages = panel.pages.map((/** @type {any} */ page) => ({
+			name: page.name,
+			tiles: page.tiles.map((/** @type {any} */ tile) => {
+				/** @type {Record<string, unknown>} */
+				const item = { type: tile.type };
+				if (tile.sources?.length) item.sources = tile.sources;
+				if (tile.label?.trim()) item.label = tile.label.trim();
+				if (tile.colSpan && tile.colSpan > 1) item.colSpan = tile.colSpan;
+				if (tile.rowSpan && tile.rowSpan > 1) item.rowSpan = tile.rowSpan;
+				if (tile.gaugeStyle) item.gaugeStyle = tile.gaugeStyle;
+				if (tile.type === 'node') {
+					if (tile.cpu && tile.cpu !== 'bars') item.cpu = tile.cpu;
+					if (tile.ram && tile.ram !== 'bars') item.ram = tile.ram;
+					if (tile.stacked) item.stacked = true;
+				}
+				if (tile.view && tile.view !== 'default') item.view = tile.view;
+				return doc.createNode(item, { flow: true });
+			})
+		}));
+		return out;
+	});
+	doc.set('panels', doc.createNode(clean));
+}
+
+/**
  * Ajoute à une liste de la topologie ce qu'elle n'a pas encore, sans toucher à ce qui s'y trouve.
  * @param {import('yaml').Document} doc
  * @param {string} name
@@ -826,6 +878,7 @@ export function applyEdits(text, edits) {
 	}
 	if (edits.downloadsDone) writeDownloadsDone(doc, edits.downloadsDone);
 	if (edits.switchWatch) writeSwitchWatch(doc, edits.switchWatch);
+	if (edits.panels) writePanels(doc, edits.panels);
 
 	for (const field of /** @type {const} */ (['unwatched', 'switchedOff'])) {
 		const ids = edits[field];

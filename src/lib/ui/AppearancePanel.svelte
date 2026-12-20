@@ -925,6 +925,13 @@
 		{#if onsave}
 			<a
 				class="connect cw-card-action"
+				href="/panels"
+				data-sveltekit-reload
+				data-active
+				aria-label={t('Panels LCD')}>{t('PANELS LCD')} →</a
+			>
+			<a
+				class="connect cw-card-action"
 				href="/settings"
 				data-sveltekit-reload
 				data-active

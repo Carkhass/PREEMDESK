@@ -533,3 +533,26 @@ layouts:
   # L'ordre commun sur téléphone, pour les desks qui n'ont pas le leur.
   mobile:
     widgets: [node, alerts, guests, tabs, terminal]
+
+# Panels LCD / mini-écrans dédiés (1280×400 2U, 800×480, 480×480…), ouverts sur /panel/<id>
+# et configurables visuellement dans /panels avec prévisualisation live à l'échelle exacte.
+# panels:
+#   - id: rack-2u
+#     name: Rack 2U
+#     width: 1280
+#     height: 400
+#     cols: 5
+#     rows: 1
+#     header: false          # micro-en-tête 32 px optionnelle
+#     arrows: true           # boutons tactiles ‹ › sur les bords quand multi-pages
+#     rotate: 20             # secondes entre pages (0 = page fixe)
+#     alertFullscreen: true  # bascule alerte critique plein écran
+#     gaugeStyle: neon       # segments (crantées) ou neon (trait lumineux continu)
+#     pages:
+#       - name: Infra
+#         tiles:
+#           - { type: node, cpu: scope, ram: matrix }
+#           - { type: services, view: ring }
+#           - { type: switch }
+#           - { type: router }
+#           - { type: clock }

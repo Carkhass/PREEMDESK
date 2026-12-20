@@ -462,6 +462,15 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
 - **Mode kiosque** — Fait : `?kiosk=1`, et par l'adresse de chaque écran `rotate=` (desks qui tournent), `shift=1`
   (décalage contre le marquage d'un OLED), `sleep=23-7` (veille au noir), `src/lib/kiosk.js` ; les cartes y perdent
   leurs commandes (`.cw-card-action`, ↗).
+- **Mode Panel LCD / Mini-écrans** — Fait : section `panels:` dans `preemdesk.yaml` (`src/lib/panels.js`), afficheur
+  plein écran `/panel/<id>` (`LcdPanel.svelte`, polling `/api/widgets/<key>`, hot-reload `/api/version`) et Studio
+  visuel `/panels` (accessible depuis le panneau d'apparence via `PANELS LCD →`) avec aperçu live à l'échelle exacte
+  et édition directe des formats, pages, instruments, spans et styles visuels (`POST /api/config`, champ `panels`).
+  Chaque tuile réutilise `cw-panel`, `cw-tag` (`TAG//SOURCE` sans espace), barres crantées ou néon (`gaugeStyle` par
+  panel ou par tuile) et les vrais rendus Preemdesk (CPU `bars`/`ring`/`beat`/`scope`/`ridges`, RAM
+  `bars`/`ring`/`level`/`matrix`, anneaux pour `ups`/`storage`/`network`/`services`, switch condensé) avec
+  redimensionnement fluide `@container` (`cqw`/`cqh`), flèches tactiles `‹` / `›` (utilisables même en rotation auto),
+  anti-marquage (`shift`) et bascule alerte critique plein écran (`alertFullscreen`).
 - **Page d'accueil du navigateur** — Faits : carte LIENS, météo, recherche web dans le champ de l'en-tête
   (`webSearch`, « ?mots » pour forcer), application installable (manifeste et icônes dans `static/`). Salutation au chargement, à la place du titre (`greeting`, `greetingName`), faite.
 
