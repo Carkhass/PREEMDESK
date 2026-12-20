@@ -142,10 +142,17 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
 ## Onglets et filtres des cartes
 
 Toujours le style **Chaîne** (`cw-chain`, `cw-chain-item`) : des étiquettes emboîtées par leurs diagonales, à la place et à la
-taille de l'étiquette de titre. L'élément actif prend le fond de l'étiquette, ou sa propre couleur avec `--chain-on` (groupes
-de services). Un changement d'onglet, de filtre ou de desk déclenche le glitch de la carte, puis celui de chaque cadre qu'elle
-contient (les socles de Services), à 35 ms d'écart. Les commandes qui ne filtrent rien (AGRANDIR, ORDRE, durée d'un graphique)
-gardent le filet de `cw-card-action`.
+taille de l'étiquette de titre. Dans des onglets ou un filtre à choix unique, l'élément actif prend le fond de l'étiquette, ou
+sa propre couleur avec `--chain-on` (groupes de services). Un changement d'onglet, de filtre ou de desk déclenche le glitch de
+la carte, puis celui de chaque cadre qu'elle contient (les socles de Services), à 35 ms d'écart. Les commandes qui ne filtrent
+rien (AGRANDIR, ORDRE, durée d'un graphique) gardent le filet de `cw-card-action`.
+
+**Filtre à bascules** : chaque élément s'allume ou s'éteint sans toucher aux autres (classes et liens d'une topologie). C'est le
+style de base de ces filtres : la forme de la chaîne, sans son fond plein. Allumé, le texte passe en blanc gras sur un voile
+blanc à 10 %, souligné d'un trait d'accent de 2 px (`box-shadow: inset 0 -2px 0 var(--acc)`) qui suit les biseaux, comme les
+choix du panneau de réglages ; éteint, il garde le gris de l'étiquette. Un élément qui a une couleur (une classe d'appareils) la
+porte dans une pastille ronde de 0,5 rem avant son libellé, atténuée à 35 % quand il est éteint ; son compte suit le libellé.
+Plusieurs éléments allumés côte à côte restent ainsi lisibles, là où des fonds pleins se fondraient en une seule barre.
 
 Dans l'en-tête d'une carte, un seul écart : 0,25 rem entre l'étiquette, chaque commande et une chaîne prise en bloc, soit 12 px
 visibles entre deux biseaux. Seuls les onglets d'une même chaîne s'emboîtent. La légende, poussée à droite, garde 0,5 rem ; trop longue pour la ligne, elle passe sous l'étiquette, alignée à gauche.
