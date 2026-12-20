@@ -90,6 +90,7 @@ import { certificatesOf } from '#lib/frame.server.js';
 import { frameOrigins } from '#lib/frame.js';
 import { heatRule, judgeHeat } from './heat.js';
 import { wudHeaders } from '#lib/sources/wud.js';
+import { keepLoads } from '#lib/history/loads.server.js';
 import { archiveOf, startRecorder } from '#lib/history/recorder.server.js';
 import { recordedTraffic } from '#lib/history/archive.js';
 import { rangeOf } from '#lib/widgets/traffic/time.js';
@@ -213,6 +214,19 @@ const ZOOM_MS = 60000;
  * @param {string} name
  */
 const withSource = (load, name) => async () => ({ ...(await load()), source: name });
+
+/** La charge par cœur, ou le total seul, comme les crêtes la tracent. @param {any} reading */
+const loadsOf = (reading) => (reading?.cores?.length ? reading.cores : [reading?.cpu]);
+
+/**
+ * Garde la charge que la carte Hyperviseur vient de lire et lui rend les derniers relevés de sa machine :
+ * ses crêtes en repartent au chargement de la page.
+ * @param {() => Promise<any>} load
+ */
+const withLoads = (load) => async () => {
+	const data = await load();
+	return data?.source ? { ...data, loadHistory: keepLoads(data.source, loadsOf(data)) } : data;
+};
 
 /**
  * Invités dont l'arrêt ne doit pas se voir comme une panne : déclarés éteints ou non surveillés.
@@ -489,7 +503,15 @@ function historyTargets() {
 	const machines = sources().instances.flatMap(({ name, kind }) => {
 		if (!isRecorded(kind)) return [];
 		const client = sourcesFor([name])[kind];
-		return client ? [{ id: name, measures: MEASURES_OF[kind], sample: client.sample }] : [];
+		if (!client) return [];
+		/** @type {() => Promise<any>} */
+		const sample = async () => {
+			const values = await client.sample();
+			// Page fermée, les crêtes de la carte continuent de se remplir.
+			keepLoads(name, loadsOf(values), { fill: true });
+			return values;
+		};
+		return [{ id: name, measures: MEASURES_OF[kind], sample }];
 	});
 	// La latence de chaque cible, deux fois par minute : la dernière mesure sert aussi au chiffre du moment.
 	const latency = latencyTargetsOf(getConfig().config).map((target) => ({
@@ -2068,6 +2090,8 @@ function build(config, revision, providers, named) {
 			return { ...diffGraph(topology ?? {}, proposed), total: proposed.nodes.length };
 		};
 	}
+
+	if (found.node) found.node = withLoads(found.node);
 
 	return {
 		revision,

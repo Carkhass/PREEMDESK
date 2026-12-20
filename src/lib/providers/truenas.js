@@ -20,6 +20,18 @@ const DISK_COLORS = ['var(--color-violet)', 'var(--color-pink)', 'var(--sec)', '
 const number = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 
 /**
+ * La charge de chaque cœur (`cpu0`, `cpu1`…), en %, ou `null`.
+ * @param {Record<string, any>} cpu `realtime.cpu`
+ */
+function truenasCores(cpu) {
+	const cores = Object.keys(cpu)
+		.filter((key) => /^cpu\d+$/.test(key))
+		.sort((a, b) => Number(a.slice(3)) - Number(b.slice(3)))
+		.map((key) => number(cpu[key]?.usage) ?? 0);
+	return cores.length ? cores : null;
+}
+
+/**
  * La RAM comme le tableau de bord de TrueNAS : services (le reste), cache ZFS (ARC), libre.
  * @param {any} memory `reporting.realtime` › `memory`
  */
@@ -69,10 +81,7 @@ export function mapTrueNASNode(data, history) {
 	const memory = truenasMemory(realtime.memory);
 	const cpuTemp = number(cpu.cpu?.temp);
 	const link = /** @type {any} */ (mainLink(realtime.interfaces));
-	const cores = Object.keys(cpu)
-		.filter((key) => /^cpu\d+$/.test(key))
-		.sort((a, b) => Number(a.slice(3)) - Number(b.slice(3)))
-		.map((key) => number(cpu[key]?.usage) ?? 0);
+	const cores = truenasCores(cpu);
 	const bad = pools.filter((pool) => !pool?.healthy).length;
 	return {
 		name: String(info.hostname ?? 'truenas').toUpperCase(),
@@ -87,7 +96,7 @@ export function mapTrueNASNode(data, history) {
 		cpu: Math.round(number(cpu.cpu?.usage) ?? 0),
 		ram: Math.round(memory?.pct ?? 0),
 		ramDetail: memory ? formatShare(memory.services, memory.total) : null,
-		cores: cores.length ? cores : null,
+		cores,
 		ramParts: memory && [
 			{ name: 'services', bytes: memory.services, kind: 'host' },
 			{ name: t('cache ZFS'), bytes: memory.arc, kind: 'cache' },
@@ -231,12 +240,13 @@ export function createTrueNAS(config, link) {
 	};
 
 	return {
-		/** Le relevé de fond de la carte Ressources : CPU et RAM, de l'évènement du moment. */
+		/** Le relevé de fond de la carte Ressources : CPU et RAM, de l'évènement du moment, et les cœurs des crêtes. */
 		async sample() {
 			const realtime = await link.realtime();
 			return {
 				cpu: number(realtime?.cpu?.cpu?.usage),
-				ram: truenasMemory(realtime?.memory)?.pct ?? null
+				ram: truenasMemory(realtime?.memory)?.pct ?? null,
+				cores: truenasCores(realtime?.cpu ?? {})
 			};
 		},
 		async about() {

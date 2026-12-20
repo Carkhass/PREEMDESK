@@ -243,6 +243,14 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   compteurs entre deux relevés, ou Unraid ; l'API de Proxmox n'a que le total, la vue n'a alors qu'une onde ou une
   ligne). Lot 3 fait : matrice mémoire (`ramParts` : RAM des invités Proxmox, l'hôte pour le reste, cache du noyau par
   Node Exporter ; Unraid : système, cache, libre). Sans charge par cœur, la ligne unique des crêtes s'appelle « cpu ».
+  Les crêtes ne repartent plus vides au chargement de la page (fait) : le serveur garde les 36 derniers relevés de
+  charge de chaque machine, horodatés, 30 min au plus (`src/lib/history/loads.server.js`). Chaque lecture de la carte
+  les nourrit (`withLoads`), et page fermée le relevé de fond de 30 s, dont `sample()` rend aussi `cores` ; il ne
+  s'ajoute que si aucune carte n'a lu la machine depuis 20 s. Ils s'écrivent dans `core-loads.json` à l'arrêt. La
+  carte les reçoit (`loadHistory`) ; `Ridges.svelte` en repart au montage ou après un trou de plus de trois pas. Chaque
+  point se place d'après son écart au plus récent, qui est la lecture reçue : aucune horloge à accorder entre serveur
+  et navigateur. Le pas de l'échelle (médiane des écarts) rejoint sa nouvelle valeur en 1,5 s au lieu de sauter quand
+  les points du fond cèdent la place à ceux de la page ; l'étiquette de gauche dit l'âge du plus ancien point du cadre.
 - **Disques de l'hyperviseur** — Fait : la case « disques » donne le remplissage de chaque disque entier, pas de ses
   partitions (`drives`, `proxmoxDiskFill` dans `disks.js`). L'API de Proxmox ne le dit pas : il se déduit de ce que
   porte chaque partition (`disks/list?include-partitions=1&skipsmart=1`). Un groupe LVM (`disks/lvm`) compte ce qu'il a

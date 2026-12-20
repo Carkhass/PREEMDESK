@@ -278,7 +278,7 @@
 					{:else if meter.view === 'scope'}
 						<Scope value={meter.value} cores={data.cores} />
 					{:else if meter.view === 'ridges'}
-						<Ridges value={meter.value} cores={data.cores} />
+						<Ridges value={meter.value} cores={data.cores} history={data.loadHistory} />
 					{:else if meter.view === 'matrix'}
 						<Matrix value={meter.value} parts={data.ramParts} />
 					{:else}

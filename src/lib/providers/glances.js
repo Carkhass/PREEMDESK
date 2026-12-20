@@ -428,14 +428,15 @@ export function createGlances(config, json) {
 		async storage() {
 			return mapGlancesStorage(await readAll(['fs', 'raid']));
 		},
-		/** Le relevé de fond de la carte Ressources : CPU, RAM et attente disque, en %. */
+		/** Le relevé de fond de la carte Ressources : CPU, RAM et attente disque, en %, et les cœurs des crêtes. */
 		async sample() {
 			const { cpu, percpu, mem } = await readFresh(['cpu', 'percpu', 'mem']);
 			const loads = list(percpu).map((item) => num(item?.total) ?? 0);
 			return {
 				cpu: loads.length ? loads.reduce((a, b) => a + b, 0) / loads.length : num(cpu?.total),
 				ram: num(mem?.percent),
-				io: num(cpu?.iowait)
+				io: num(cpu?.iowait),
+				cores: loads.length ? loads : null
 			};
 		},
 		/** Le nom de la machine et sa description, pour la carte Ressources. */

@@ -46,13 +46,19 @@ export const UNRAID_BASIC_QUERY = UNRAID_QUERY.replace(' cpus { percentTotal }',
 );
 
 /** Ce que Preemdesk relève en fond pour garder l'historique de la carte Ressources. */
-export const UNRAID_SAMPLE_QUERY = `{ metrics { cpu { percentTotal } memory { percentTotal } } }`;
+export const UNRAID_SAMPLE_QUERY = `{ metrics { cpu { percentTotal cpus { percentTotal } } memory { percentTotal } } }`;
 
 /** @param {unknown} value */
 const number = (value) => {
 	const parsed = typeof value === 'string' ? Number(value) : value;
 	return typeof parsed === 'number' && Number.isFinite(parsed) ? parsed : null;
 };
+
+/** La charge de chaque cœur, en %, ou `null`. @param {any} cpu `metrics.cpu` */
+const unraidCores = (cpu) =>
+	cpu?.cpus?.length
+		? cpu.cpus.map((/** @type {any} */ core) => number(core.percentTotal) ?? 0)
+		: null;
 
 /** @param {unknown} kib */
 const fromKib = (kib) => {
@@ -135,9 +141,7 @@ export function mapUnraidNode(data, history, now = Date.now()) {
 		cpu: Math.round(number(metrics.cpu?.percentTotal) ?? 0),
 		ram: Math.round(ram),
 		ramDetail: total === null ? null : formatShare((total * ram) / 100, total),
-		cores: (metrics.cpu?.cpus ?? []).length
-			? metrics.cpu.cpus.map((/** @type {any} */ core) => number(core.percentTotal) ?? 0)
-			: null,
+		cores: unraidCores(metrics.cpu),
 		ramParts: unraidRamParts(memory),
 		metrics: [
 			...(cpuTemp === null
@@ -330,8 +334,8 @@ export function createUnraid(config, json) {
 	return {
 		/**
 		 * Le relevé de fond de la carte Ressources : CPU et RAM seulement, sans rien de ce que la grande
-		 * requête lit des disques. Unraid ne donne pas de pression i/o.
-		 * @returns {Promise<{ cpu: number | null, ram: number | null }>}
+		 * requête lit des disques, et les cœurs des crêtes. Unraid ne donne pas de pression i/o.
+		 * @returns {Promise<{ cpu: number | null, ram: number | null, cores: number[] | null }>}
 		 */
 		async sample() {
 			const answer = await json(`${config.url}/graphql`, {
@@ -343,7 +347,11 @@ export function createUnraid(config, json) {
 			});
 			const metrics = answer?.data?.metrics;
 			if (!metrics) throw new Error('Unraid a refusé la requête');
-			return { cpu: number(metrics.cpu?.percentTotal), ram: number(metrics.memory?.percentTotal) };
+			return {
+				cpu: number(metrics.cpu?.percentTotal),
+				ram: number(metrics.memory?.percentTotal),
+				cores: unraidCores(metrics.cpu)
+			};
 		},
 		/** Le nom de la machine et sa description, pour la carte Ressources. */
 		async about() {

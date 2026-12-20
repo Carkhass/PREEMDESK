@@ -505,14 +505,15 @@ export function createNodeExporter(config, request) {
 		async storage() {
 			return mapNodeExporterStorage(await fetchText());
 		},
-		/** Le relevé de fond de la carte Ressources : CPU, RAM et attente disque, en %. */
+		/** Le relevé de fond de la carte Ressources : CPU, RAM et attente disque, en %, et les cœurs des crêtes. */
 		async sample() {
 			const { text, rates } = await read(`sample:${config.url}`);
 			const memory = readMemory(text);
 			return {
 				cpu: rates.cores ? rates.cores.reduce((a, b) => a + b, 0) / rates.cores.length : null,
 				ram: memory.total ? ratio(memory.used, memory.total) : null,
-				io: rates.io
+				io: rates.io,
+				cores: rates.cores
 			};
 		},
 		/** Le débit de chaque interface réelle, pour le bloc INTERFACES de la carte Débit. */

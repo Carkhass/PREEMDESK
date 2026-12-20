@@ -119,7 +119,7 @@ test('TrueNAS : une lecture pour trois cartes, et le relevé de fond', async () 
 	);
 	await Promise.all([client.node(), client.storage(), client.guests()]);
 	assert.equal(calls.length, 5);
-	assert.deepEqual(await client.sample(), { cpu: 12.4, ram: 25 });
+	assert.deepEqual(await client.sample(), { cpu: 12.4, ram: 25, cores: [5, 30] });
 });
 
 test('TrueNAS : l’adresse du WebSocket', () => {

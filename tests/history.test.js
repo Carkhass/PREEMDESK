@@ -5,6 +5,7 @@ import { curvePath, gapLines } from '#lib/format.js';
 import { rangeOf } from '#lib/widgets/traffic/time.js';
 import { UNRAID_SAMPLE_QUERY, createUnraid } from '#lib/providers/unraid.js';
 import { CARD_SOURCES } from '#lib/config/instances.js';
+import { createLoadMemory } from '#lib/history/loads.server.js';
 
 const DAY = 86400;
 /** Une heure ronde, pour que les tranches tombent juste. */
@@ -150,16 +151,23 @@ test('tracé : une valeur absente coupe la courbe au lieu de tomber à zéro', (
 	assert.equal(curvePath([null, 50, 20], 10, 10), 'M5.0 5.0L10.0 8.0');
 });
 
-test('Unraid : le relevé de fond ne lit que le CPU et la RAM', async () => {
+test('Unraid : le relevé de fond ne lit que le CPU, ses cœurs et la RAM', async () => {
 	/** @type {any[]} */
 	const calls = [];
 	/** @param {string} url @param {any} options */
 	const json = async (url, options) => {
 		calls.push({ url, body: JSON.parse(options.body) });
-		return { data: { metrics: { cpu: { percentTotal: 4.5 }, memory: { percentTotal: '38.7' } } } };
+		return {
+			data: {
+				metrics: {
+					cpu: { percentTotal: 4.5, cpus: [{ percentTotal: 3 }, { percentTotal: 6 }] },
+					memory: { percentTotal: '38.7' }
+				}
+			}
+		};
 	};
 	const unraid = createUnraid({ url: 'http://nas', key: 'k' }, /** @type {any} */ (json));
-	assert.deepEqual(await unraid.sample(), { cpu: 4.5, ram: 38.7 });
+	assert.deepEqual(await unraid.sample(), { cpu: 4.5, ram: 38.7, cores: [3, 6] });
 	assert.equal(calls[0].url, 'http://nas/graphql');
 	assert.equal(calls[0].body.query, UNRAID_SAMPLE_QUERY);
 	assert.ok(!UNRAID_SAMPLE_QUERY.includes('array'));
@@ -171,4 +179,40 @@ test('Unraid : le relevé de fond ne lit que le CPU et la RAM', async () => {
 	await assert.rejects(refused.sample());
 	// Une carte Ressources peut lire une source Unraid.
 	assert.ok(CARD_SOURCES.traffic.kinds.includes('unraid'));
+});
+
+test('crêtes : les derniers relevés de charge de chaque machine', () => {
+	const memory = createLoadMemory();
+	const t = 1_800_000_000_000;
+	memory.add('pve', t, [10.4, 80]);
+	// Le relevé de fond ne double pas une carte qui vient de lire la machine…
+	memory.add('pve', t + 5000, [20, 70], { fill: true });
+	assert.deepEqual(memory.add('pve', t + 10000, [30, 60]), [
+		{ at: t, loads: [10, 80] },
+		{ at: t + 10000, loads: [30, 60] }
+	]);
+	// …mais remplit quand aucune page n'est ouverte.
+	assert.equal(memory.add('pve', t + 40000, [40, 50], { fill: true }).length, 3);
+	// Deux cartes à la fois : une seule lecture garde sa place.
+	assert.equal(memory.add('pve', t + 40500, [41, 51]).at(-1)?.loads[0], 41);
+	assert.equal(memory.add('pve', t + 40600, [null, 51]).length, 3);
+	// Un autre nombre de cœurs repart de zéro ; un relevé trop vieux ne se rend plus.
+	assert.deepEqual(memory.add('pve', t + 50000, [12]), [{ at: t + 50000, loads: [12] }]);
+	assert.deepEqual(memory.add('nas', t, [5]), [{ at: t, loads: [5] }]);
+	assert.deepEqual(memory.add('nas', t + 31 * 60000, [6]), [{ at: t + 31 * 60000, loads: [6] }]);
+	for (let i = 1; i <= 40; i++) memory.add('nas', t + 31 * 60000 + i * 5000, [i]);
+	assert.equal(memory.add('nas', t + 40 * 60000, [7]).length, 36);
+
+	// Relue du disque : ce qui n'a pas la bonne forme est ignoré.
+	assert.ok(memory.dirty);
+	const again = createLoadMemory({
+		...JSON.parse(JSON.stringify(memory)),
+		bad: [
+			{ at: 'x', loads: [1] },
+			{ at: t, loads: [] }
+		]
+	});
+	assert.equal(again.add('pve', t + 50001, [13]).length, 1);
+	assert.equal(again.add('bad', t, [1]).length, 1);
+	assert.equal(createLoadMemory('nimporte').add('x', t, [1]).length, 1);
 });

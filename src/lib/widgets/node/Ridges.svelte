@@ -1,38 +1,51 @@
 <script>
+	import { untrack } from 'svelte';
 	import { frameLoop, STILL_MS } from '#lib/fx/frame-loop.js';
 	import { t } from '#lib/i18n/t.js';
 	/**
 	 * Le CPU en lignes de crête : une ligne par cœur, le temps de gauche à droite, les lignes de devant
 	 * cachent celles de derrière. Un pic isolé : un cœur sature ; une chaîne de montagnes : tout travaille.
 	 * Les lignes naissent des relevés reçus par la page, à droite, et glissent vers la gauche ; sans
-	 * charge par cœur, une seule ligne, celle du total.
-	 * @type {{ value: number | null | undefined, cores?: number[] | null }}
+	 * charge par cœur, une seule ligne, celle du total. Au chargement de la page, ou après un trou (onglet
+	 * en veille), elles repartent des derniers relevés que le serveur a gardés (`history`).
+	 * @type {{ value: number | null | undefined, cores?: number[] | null, history?: { at: number, loads: number[] }[] | null }}
 	 */
-	let { value, cores = null } = $props();
+	let { value, cores = null, history = null } = $props();
 
 	const SAMPLES = 36;
 	/** Au-delà, les cœurs voisins se partagent une ligne : on lit encore le relief. */
 	const MAX_LINES = 16;
 	const FRAME_MS = 66;
 	const DEFAULT_STEP_MS = 5000;
+	/** Au-delà de ce nombre de pas sans relevé, la page a manqué des relevés : elle reprend ceux du serveur. */
+	const GAP_STEPS = 3;
+	/** Le temps que met l'échelle à rejoindre un nouveau pas : le relief se resserre au lieu de sauter. */
+	const ZOOM_MS = 1500;
 
 	/** @type {HTMLCanvasElement | undefined} */
 	let canvas = $state();
 
-	/** Les charges de 0 à 1, une par ligne : moyenne des cœurs qui la partagent. */
-	const lines = $derived.by(() => {
-		const all = (cores?.length ? cores : [value ?? 0]).map((v) =>
-			Math.min(1, Math.max(0, (v ?? 0) / 100))
-		);
+	/**
+	 * Les charges de 0 à 1, une par ligne : moyenne des cœurs qui la partagent.
+	 * @param {(number | null)[]} percents
+	 */
+	function grouped(percents) {
+		const all = percents.map((v) => Math.min(1, Math.max(0, (v ?? 0) / 100)));
 		const size = Math.ceil(all.length / MAX_LINES);
 		return Array.from({ length: Math.ceil(all.length / size) }, (_, k) => {
 			const group = all.slice(k * size, (k + 1) * size);
-			return {
-				// Sans charge par cœur, la seule ligne est le total : « c0 » ferait croire à un seul cœur.
-				label: cores?.length ? `c${k * size}` : 'cpu',
-				load: group.reduce((a, b) => a + b, 0) / group.length
-			};
+			return group.reduce((a, b) => a + b, 0) / group.length;
 		});
+	}
+
+	const lines = $derived.by(() => {
+		const all = cores?.length ? cores : [value ?? 0];
+		const size = Math.ceil(all.length / MAX_LINES);
+		return grouped(all).map((load, k) => ({
+			// Sans charge par cœur, la seule ligne est le total : « c0 » ferait croire à un seul cœur.
+			label: cores?.length ? `c${k * size}` : 'cpu',
+			load
+		}));
 	});
 
 	/**
@@ -57,6 +70,18 @@
 		// Un autre nombre de lignes (autre source) : l'historique d'avant ne se lit plus.
 		if (samples.length && samples[0].loads.length !== loads.length) samples = [];
 		const at = performance.now();
+		const kept = untrack(() => history);
+		// Le dernier relevé gardé est celui qu'on reçoit : les autres se placent d'après leur écart avec lui.
+		if (
+			kept?.length &&
+			(!samples.length || at - samples[samples.length - 1].at > stepOf(samples) * GAP_STEPS)
+		) {
+			const newest = kept[kept.length - 1].at;
+			samples = kept
+				.map((point) => ({ at: at - (newest - point.at), loads: grouped(point.loads) }))
+				.filter((sample) => sample.loads.length === loads.length)
+				.slice(-SAMPLES);
+		}
 		const previous = samples.at(-1);
 		// Un relevé en avance (page rechargée, carte redemandée) remplace le dernier au lieu de serrer le relief.
 		if (previous && at - previous.at < stepOf(samples) * 0.5)
@@ -80,7 +105,20 @@
 		let height = 0;
 		let last = 0;
 
-		const step = () => stepOf(samples);
+		let pace = 0;
+		let paced = 0;
+		/**
+		 * Le pas de l'échelle : l'écart habituel entre relevés, rejoint en douceur quand il change (relevés du
+		 * fond toutes les 30 s, puis ceux de la page) ; figé, il saute.
+		 * @param {number | null} now
+		 */
+		function paceAt(now) {
+			const target = stepOf(samples);
+			if (!pace || now === null) pace = target;
+			else pace += (target - pace) * (1 - Math.exp(-(now - paced) / ZOOM_MS));
+			if (now !== null) paced = now;
+			return pace;
+		}
 
 		/** @param {number} seconds */
 		const ago = (seconds) =>
@@ -106,7 +144,7 @@
 			const span = width - left - 4 - (count - 1) * skew;
 			const dx = span / (SAMPLES - 2);
 			context.textBaseline = 'middle';
-			const pace = step();
+			const pace = paceAt(now);
 			const latest = samples.at(-1)?.loads ?? [];
 			const busiest = latest.indexOf(Math.max(...latest));
 			/** @type {{ k: number, base: number, hot: boolean }[]} */
@@ -171,8 +209,12 @@
 			}
 			context.fillStyle = label;
 			context.textBaseline = 'alphabetic';
-			if (samples.length > 1)
-				context.fillText(ago(((samples.length - 1) * pace) / 1000), left, height - 2);
+			// Le plus ancien relevé encore dans le cadre, d'après son heure : ceux du serveur sont plus espacés.
+			const oldest =
+				now === null
+					? (samples.length - 1) * pace
+					: Math.min(now - samples[0].at, (SAMPLES - 1) * pace);
+			if (samples.length > 1) context.fillText(ago(oldest / 1000), left, height - 2);
 			const nowLabel = t('maintenant');
 			context.fillText(nowLabel, width - 4 - context.measureText(nowLabel).width, height - 2);
 		}

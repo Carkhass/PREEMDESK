@@ -251,6 +251,7 @@ function buildDemo(lang) {
 		}
 	);
 
+	const cores = [22, 4, 9, 31, 6, 12, 3, 18, 7, 41, 5, 2];
 	return {
 		node: {
 			name: 'NODE-01',
@@ -259,7 +260,14 @@ function buildDemo(lang) {
 			cpu: 13,
 			ram: 63,
 			ramDetail: '19.4/31 G',
-			cores: [22, 4, 9, 31, 6, 12, 3, 18, 7, 41, 5, 2],
+			cores,
+			// Les crêtes partent d'un relief, comme celles d'une vraie machine que le serveur a relevée.
+			loadHistory: Array.from({ length: 36 }, (_, i) => ({
+				at: i * 10000,
+				loads: cores.map((load, k) =>
+					Math.round(Math.min(100, Math.max(0, load + 14 * Math.sin(i * 0.7 + k * 1.9))))
+				)
+			})),
 			ramParts: [
 				{ name: 'media', bytes: 6.2e9, kind: 'guest' },
 				{ name: 'docker', bytes: 4.8e9, kind: 'guest' },

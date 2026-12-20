@@ -5,6 +5,12 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## 0.11.1 — 20 décembre 2026
 
+- **Les crêtes de l'Hyperviseur ne repartent plus vides.** Au retour sur la page (onglet mis en veille par le
+  navigateur, mise à jour), elles reprennent aussitôt les derniers instants de la machine. Preemdesk garde lui-même les
+  derniers relevés de charge par cœur, même page fermée par son relevé de fond de 30 s (Unraid, Node Exporter, Glances,
+  TrueNAS, Synology ; Proxmox et Beszel, par les pages ouvertes), et les écrit à l'arrêt du conteneur. Rien à installer
+  sur les machines. Quand les points espacés du fond laissent la place à ceux de la page, l'échelle se resserre en
+  douceur au lieu de sauter.
 - **Notifications Pushover.** Sixième destination de notification (`kind: pushover`, `api.pushover.net/1/messages.json`),
   avec jeton d'application et clé utilisateur stockés dans `.env`, appareil et son en option, priorités adaptées à la
   gravité (basse pour les rétablissements/bilans, normale pour les avertissements et essais, haute pour les critiques — ou
