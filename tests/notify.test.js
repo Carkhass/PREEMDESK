@@ -170,6 +170,68 @@ test('notifications : Telegram, ntfy, Gotify et webhook ont chacun leur forme', 
 	assert.equal(/** @type {Record<string, string>} */ (gotify.init.headers)['X-Gotify-Key'], 'gt');
 	assert.equal(JSON.parse(String(gotify.init.body)).priority, 8);
 
+	const pushover = notifyRequest(
+		{ kind: 'pushover', token: 'app-tok', user: 'usr-key', device: 'iphone', sound: 'siren' },
+		batch,
+		'https://d.example'
+	);
+	assert.equal(pushover.url, 'https://api.pushover.net/1/messages.json');
+	const poBody = JSON.parse(String(pushover.init.body));
+	assert.equal(poBody.token, 'app-tok');
+	assert.equal(poBody.user, 'usr-key');
+	assert.equal(poBody.device, 'iphone');
+	assert.equal(poBody.sound, 'siren');
+	assert.equal(poBody.priority, 1);
+	assert.equal(poBody.retry, undefined);
+	assert.equal(poBody.url, 'https://d.example');
+	assert.equal(poBody.url_title, 'Preemdesk');
+
+	// Pushover en mode urgence sur critique : priorité 2 + retry/expire requis par l'API.
+	const poUrgent = JSON.parse(
+		String(
+			notifyRequest({ kind: 'pushover', token: 'app-tok', user: 'usr-key', emergency: true }, batch)
+				.init.body
+		)
+	);
+	assert.equal(poUrgent.priority, 2);
+	assert.equal(poUrgent.retry, 60);
+	assert.equal(poUrgent.expire, 3600);
+
+	// Pushover : essai (0), rétablissement (-1), bilan long plafonné à 1 024 car.
+	const poTest = JSON.parse(
+		String(
+			notifyRequest(
+				{ kind: 'pushover', token: 'app-tok', user: 'usr-key' },
+				{ opened: [], resolved: [], test: true }
+			).init.body
+		)
+	);
+	assert.equal(poTest.priority, 0);
+	const poResolved = JSON.parse(
+		String(
+			notifyRequest(
+				{ kind: 'pushover', token: 'app-tok', user: 'usr-key' },
+				{
+					opened: [],
+					resolved: [{ id: 'a', title: 'NAS', severity: 'critical', durationMs: 60_000 }]
+				}
+			).init.body
+		)
+	);
+	assert.equal(poResolved.priority, -1);
+	const poLong = JSON.parse(
+		String(
+			notifyRequest(
+				{ kind: 'pushover', token: 'app-tok', user: 'usr-key' },
+				{ opened: [], resolved: [], report: { title: 'x'.repeat(300), text: 'y'.repeat(1500) } }
+			).init.body
+		)
+	);
+	assert.equal(poLong.priority, -1);
+	assert.equal(poLong.title.length, 250);
+	assert.equal(poLong.message.length, 1024);
+	assert.ok(poLong.message.endsWith('…'));
+
 	const hook = JSON.parse(
 		String(notifyRequest({ kind: 'webhook', url: 'https://n8n.example/h' }, batch).init.body)
 	);

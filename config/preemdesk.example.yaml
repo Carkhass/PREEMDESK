@@ -332,6 +332,7 @@ providers:
 #                              # assistant: true : on y parle aussi à l'assistant (bot en privé, ce chat seul)
 #   - { kind: ntfy, url: https://ntfy.sh/mon-sujet, token: "${NTFY_TOKEN}" }   # token facultatif
 #   - { kind: gotify, url: https://gotify.example.org, token: "${GOTIFY_TOKEN}" }
+#   - { kind: pushover, token: "${PUSHOVER_TOKEN}", user: "${PUSHOVER_USER}" } # device, sound, emergency: true facultatifs
 #   - { kind: webhook, url: "${N8N_WEBHOOK}", name: n8n }              # un POST JSON, pour n8n, Home Assistant…
 
 # Accès à la page. Un mot de passe (PREEMDESK_AUTH_PASSWORD, variable du conteneur, à part de ceux des

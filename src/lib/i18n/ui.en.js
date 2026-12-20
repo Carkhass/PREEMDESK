@@ -2052,6 +2052,18 @@ export const UI_EN = {
 	'Pour un sujet protégé seulement.': 'Only for a protected topic.',
 	'Adresse de Gotify': 'Gotify URL',
 	'Jeton d’application': 'Application token',
+	'Créé sur pushover.net › Your Applications › Create an Application/API Token.':
+		'Created on pushover.net › Your Applications › Create an Application/API Token.',
+	'Clé utilisateur': 'User key',
+	'Ta User Key (ou Group Key) affichée sur la page d’accueil de pushover.net.':
+		'Your User Key (or Group Key) shown on the pushover.net home page.',
+	'Nom d’un appareil Pushover précis (laisser vide pour tous tes appareils).':
+		'Name of a specific Pushover device (leave empty for all your devices).',
+	'Son Pushover (pushover, siren, bike, none…). Laisser vide pour le son par défaut.':
+		'Pushover sound (pushover, siren, bike, none…). Leave empty for the default sound.',
+	'Priorité Urgence sur alertes critiques': 'Emergency priority for critical alerts',
+	'Envoie les alertes critiques en priorité 2 (répétition toutes les 60 s pendant 1 h jusqu’à acquittement dans Pushover).':
+		'Sends critical alerts at priority 2 (repeats every 60 s for 1 h until acknowledged in Pushover).',
 	'Reçoit une requête POST JSON à chaque alerte (n8n, Home Assistant…). Stockée dans .env par sécurité.':
 		'Receives a JSON POST request on each alert (n8n, Home Assistant…). Stored in .env for security.',
 

@@ -227,7 +227,7 @@ export const DOCS_EN = {
 	'maintenance.*.hours':
 		'Time slot: 3-5, 23:30-1 (slots crossing midnight belong to the starting day). Omitted with days: all day.',
 	notify:
-		'List of notification destinations (active even when the page is closed): discord, telegram, ntfy, gotify or webhook. Common options: name, min (warning or critical), remind (repeat every N hours, 1–168), quiet (quiet hours, e.g. 23-7), assistant: true (AI chat via Telegram or Discord bot). Store secrets in .env (${VAR}). Also configurable in Settings › API & Services.',
+		'List of notification destinations (active even when the page is closed): discord, telegram, ntfy, gotify, pushover or webhook. Common options: name, min (warning or critical), remind (repeat every N hours, 1–168), quiet (quiet hours, e.g. 23-7), assistant: true (AI chat via Telegram or Discord bot). Store secrets in .env (${VAR}). Also configurable in Settings › API & Services.',
 
 	services: 'Services card: sections, each containing its services.',
 	'services.*.group': 'Section heading.',

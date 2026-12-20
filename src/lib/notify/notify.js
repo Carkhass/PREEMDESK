@@ -3,7 +3,7 @@ import { elapsedLabel } from '#lib/freshness.js';
 
 /**
  * Notifications sortantes : ce qui a changé dans les alertes depuis le dernier passage, et le message
- * de chaque service (Discord, Telegram, ntfy, Gotify, webhook générique). Tout ici est pur : la veille
+ * de chaque service (Discord, Telegram, ntfy, Gotify, Pushover, webhook générique). Tout ici est pur : la veille
  * (`notify.server.js`) relève, envoie et retient.
  *
  * @typedef {'warning' | 'critical'} Level
@@ -13,7 +13,7 @@ import { elapsedLabel } from '#lib/freshness.js';
  * @typedef {{ id: string, title: string, severity: Level, durationMs: number }} Resolved
  * @typedef {{ opened: Opened[], resolved: Resolved[], test?: boolean, report?: { title: string, text: string } }} Batch
  *   `report` : un bilan ou un diagnostic de l'assistant, à la place des alertes.
- * @typedef {{ kind: string, url?: string, token?: string, chat?: string | number, min?: Level, name?: string, remind?: number, quiet?: string }} Destination
+ * @typedef {{ kind: string, url?: string, token?: string, user?: string, device?: string, sound?: string, emergency?: boolean, chat?: string | number, min?: Level, name?: string, remind?: number, quiet?: string }} Destination
  * @typedef {{ sent: Record<string, number>, held: Resolved[] }} Memo Ce qu'une destination a reçu : chaque
  *   alerte annoncée et quand (pour le rappel), et les rétablissements retenus pendant les heures calmes.
  */
@@ -23,6 +23,7 @@ export const NOTIFY_KINDS = /** @type {const} */ ([
 	'telegram',
 	'ntfy',
 	'gotify',
+	'pushover',
 	'webhook'
 ]);
 
@@ -291,6 +292,35 @@ export function notifyRequest(destination, batch, link) {
 					},
 					{ 'X-Gotify-Key': String(destination.token ?? '') }
 				)
+			};
+		}
+		case 'pushover': {
+			// Pushover plafonne le titre à 250 car. et le message à 1 024 car. ; priorité 2 (urgence) impose retry et expire.
+			const priority = batch.test
+				? 0
+				: batch.report
+					? -1
+					: level === 'critical'
+						? destination.emergency
+							? 2
+							: 1
+						: level === 'warning'
+							? 0
+							: -1;
+			const message = text.length > 1024 ? `${text.slice(0, 1023)}…` : text;
+			return {
+				url: 'https://api.pushover.net/1/messages.json',
+				init: json({
+					token: String(destination.token ?? ''),
+					user: String(destination.user ?? ''),
+					title: title.slice(0, 250),
+					message,
+					priority,
+					...(priority === 2 ? { retry: 60, expire: 3600 } : {}),
+					...(destination.device ? { device: destination.device } : {}),
+					...(destination.sound ? { sound: destination.sound } : {}),
+					...(link ? { url: link, url_title: 'Preemdesk' } : {})
+				})
 			};
 		}
 		default:

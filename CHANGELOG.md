@@ -5,6 +5,10 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## 0.11.1 — 20 décembre 2026
 
+- **Notifications Pushover.** Sixième destination de notification (`kind: pushover`, `api.pushover.net/1/messages.json`),
+  avec jeton d'application et clé utilisateur stockés dans `.env`, appareil et son en option, priorités adaptées à la
+  gravité (basse pour les rétablissements/bilans, normale pour les avertissements et essais, haute pour les critiques — ou
+  urgence `priority: 2` avec `retry`/`expire` sur option `emergency: true`) et lien cliquable vers Preemdesk.
 - **Une page ouverte suit les mises à jour.** Après une nouvelle image, un onglet resté ouvert se recharge seul au lieu
   de garder l'ancien code, qui pouvait écrire des réglages à l'ancienne (la taille des tuiles Services appliquée à
   toutes les cartes). Il attend la fin d'une édition, d'un aperçu ou d'une saisie ; un panel `/panel/<id>` se recharge

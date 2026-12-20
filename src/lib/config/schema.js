@@ -174,6 +174,15 @@ const NotifyDestination = v.variant('kind', [
 		...NotifyCommon
 	}),
 	v.object({
+		kind: v.literal('pushover'),
+		token: v.pipe(v.string(), v.nonEmpty()),
+		user: v.pipe(v.string(), v.nonEmpty()),
+		device: v.optional(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(40))),
+		sound: v.optional(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(30))),
+		emergency: v.optional(v.boolean()),
+		...NotifyCommon
+	}),
+	v.object({
 		kind: v.literal('telegram'),
 		token: v.pipe(v.string(), v.regex(/^\d+:[\w-]+$/, 'un jeton de bot : 123456:ABC…')),
 		chat: v.union([v.pipe(v.string(), v.nonEmpty()), v.number()]),

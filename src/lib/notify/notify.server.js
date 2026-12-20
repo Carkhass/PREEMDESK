@@ -138,7 +138,16 @@ async function tick() {
  */
 const destinationKey = (destination) =>
 	createHash('sha256')
-		.update(JSON.stringify([destination.kind, destination.url, destination.chat, destination.name]))
+		.update(
+			JSON.stringify([
+				destination.kind,
+				destination.url,
+				destination.chat,
+				destination.name,
+				...(destination.user ? [destination.user] : []),
+				...(destination.device ? [destination.device] : [])
+			])
+		)
 		.digest('hex')
 		.slice(0, 16);
 

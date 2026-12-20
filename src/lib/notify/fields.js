@@ -181,6 +181,69 @@ export const NOTIFY_FORMS = {
 			}
 		]
 	},
+	pushover: {
+		name: 'Pushover',
+		fields: [
+			{
+				key: 'token',
+				get label() {
+					return t('Jeton d’application');
+				},
+				kind: 'secret',
+				required: true,
+				get help() {
+					return t('Créé sur pushover.net › Your Applications › Create an Application/API Token.');
+				}
+			},
+			{
+				key: 'user',
+				get label() {
+					return t('Clé utilisateur');
+				},
+				kind: 'secret',
+				required: true,
+				get help() {
+					return t('Ta User Key (ou Group Key) affichée sur la page d’accueil de pushover.net.');
+				}
+			},
+			{
+				key: 'device',
+				get label() {
+					return t('Appareil');
+				},
+				kind: 'text',
+				placeholder: 'iphone',
+				get help() {
+					return t('Nom d’un appareil Pushover précis (laisser vide pour tous tes appareils).');
+				}
+			},
+			{
+				key: 'sound',
+				get label() {
+					return t('Son');
+				},
+				kind: 'text',
+				placeholder: 'pushover',
+				get help() {
+					return t(
+						'Son Pushover (pushover, siren, bike, none…). Laisser vide pour le son par défaut.'
+					);
+				}
+			},
+			{
+				key: 'emergency',
+				get label() {
+					return t('Priorité Urgence sur alertes critiques');
+				},
+				kind: 'bool',
+				get help() {
+					return t(
+						'Envoie les alertes critiques en priorité 2 (répétition toutes les 60 s pendant 1 h jusqu’à acquittement dans Pushover).'
+					);
+				}
+			}
+		]
+	},
 	webhook: {
 		name: 'Webhook',
 		fields: [

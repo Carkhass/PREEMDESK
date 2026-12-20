@@ -535,7 +535,7 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
 
 - **Notifications sortantes** (faites) — Une veille de fond (`src/lib/notify/notify.server.js`, lancée par `init`)
   relève `fetchWidget('alerts')` chaque minute, donc avec le cache et le filtre anti-clignotement de la carte, et envoie
-  ce qui naît, s'aggrave ou se rétablit (`notifyChanges`) : Discord, Telegram, ntfy, Gotify, webhook (`notifyRequest`,
+  ce qui naît, s'aggrave ou se rétablit (`notifyChanges`) : Discord, Telegram, ntfy, Gotify, Pushover, webhook (`notifyRequest`,
   pur et testé). Données factices ou relevé tombé : rien ne part. Mémoire dans `notify-state.json`. `notify:` dans le
   YAML, `min` par destination ; essai depuis `/settings` (`/api/settings/notify`). Une alerte en sourdine se tait, même
   rétablie ; née pendant la sourdine, elle part si elle dure après (fait). Rappel (`remind`, en heures) et heures calmes

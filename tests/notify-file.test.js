@@ -150,3 +150,62 @@ test('notifications : le bot Discord de l’assistant va dans .env, sa case se r
 	assert.equal(plan.env.NOTIFY_DISCORD_BOT, 'bot.jeton.secret');
 	assert.equal(describeNotify(plan.text, plan.env, {})[0].values.assistant, true);
 });
+
+test('notifications : Pushover range token et user dans .env, et relit device, sound et emergency', async () => {
+	const { safeParse } = await import('valibot');
+	const { ConfigSchema } = await import('#lib/config/schema.js');
+	const plan = planNotifyEdit(
+		'title: LAB\n',
+		null,
+		'pushover',
+		{
+			token: 'a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5',
+			user: 'u1v2w3x4y5z6a7b8c9d0e1f2g3h4i5',
+			device: 'iphone-yann',
+			sound: 'siren',
+			emergency: true
+		},
+		{},
+		{}
+	);
+	assert.deepEqual(plan.errors, []);
+	assert.ok(!plan.text.includes('a1b2c3d4'));
+	assert.ok(!plan.text.includes('u1v2w3x4'));
+	assert.deepEqual(plan.env, {
+		NOTIFY_PUSHOVER_TOKEN: 'a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5',
+		NOTIFY_PUSHOVER_USER: 'u1v2w3x4y5z6a7b8c9d0e1f2g3h4i5'
+	});
+	const stored = parse(plan.text).notify[0];
+	assert.deepEqual(stored, {
+		kind: 'pushover',
+		token: '${NOTIFY_PUSHOVER_TOKEN}',
+		user: '${NOTIFY_PUSHOVER_USER}',
+		device: 'iphone-yann',
+		sound: 'siren',
+		emergency: true
+	});
+	const [shown] = describeNotify(plan.text, plan.env, {});
+	assert.equal(shown.kind, 'pushover');
+	assert.equal(shown.secrets.token.set, true);
+	assert.equal(shown.secrets.user.set, true);
+	assert.equal(shown.values.device, 'iphone-yann');
+	assert.equal(shown.values.sound, 'siren');
+	assert.equal(shown.values.emergency, true);
+	assert.ok(!JSON.stringify(shown).includes('u1v2w3x4'));
+
+	const validated = safeParse(ConfigSchema.entries.notify, [
+		{
+			kind: 'pushover',
+			token: plan.env.NOTIFY_PUSHOVER_TOKEN,
+			user: plan.env.NOTIFY_PUSHOVER_USER,
+			device: 'iphone-yann',
+			sound: 'siren',
+			emergency: true
+		}
+	]);
+	assert.equal(validated.success, true);
+	assert.equal(
+		safeParse(ConfigSchema.entries.notify, [{ kind: 'pushover', token: 'only-token' }]).success,
+		false
+	);
+});

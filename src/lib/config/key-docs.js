@@ -223,7 +223,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'maintenance.*.hours':
 		'Les heures du créneau : 3-5, 23:30-1 (un créneau qui passe minuit compte pour le jour où il commence). Absent avec days : la journée entière.',
 	notify:
-		'Liste des destinations de notification (actives même page fermée) : discord, telegram, ntfy, gotify ou webhook. Options communes : name, min (warning ou critical), remind (rappel toutes les N heures, 1–168), quiet (heures calmes, ex. 23-7), assistant: true (chat IA via Telegram ou bot Discord). Stocke les secrets dans .env (${VAR}). Configurable aussi depuis Réglages › API et services.',
+		'Liste des destinations de notification (actives même page fermée) : discord, telegram, ntfy, gotify, pushover ou webhook. Options communes : name, min (warning ou critical), remind (rappel toutes les N heures, 1–168), quiet (heures calmes, ex. 23-7), assistant: true (chat IA via Telegram ou bot Discord). Stocke les secrets dans .env (${VAR}). Configurable aussi depuis Réglages › API et services.',
 
 	services: 'La carte Services : des sections, chacune avec ses services.',
 	'services.*.group': 'Nom de la section.',
