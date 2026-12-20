@@ -563,7 +563,9 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   change, et Preemdesk ne navigue presque jamais (`invalidateAll`) : un onglet gardait l'ancien code et ses écritures
   (le bouton TAILLE d'avant la 0.11.0 écrivait encore `appearance.serviceSize` pour toutes les cartes). `/api/version`
   rend aussi `version` (`$app/env`, une par build) ; le relevé qui existait déjà pour la révision la compare à la
-  sienne et fait `location.reload()`. La page principale attend la fin du mode édition, du rangement des services, de
+  sienne et fait `location.reload()`. Cette adresse est ouverte sans connexion : comme `/api/health`, elle ne donne
+  la version qu'au réseau local et à une visite identifiée (`locals.auth.via`, session ou proxy d'authentification) ;
+  un affichage extérieur anonyme ne se recharge pas seul, et il n'écrit rien. La page principale attend la fin du mode édition, du rangement des services, de
   la disposition rapide, d'un aperçu de réglage (`preview.values`) ou d'une saisie (`busyHere`) ; `/panel/<id>`
   recharge aussitôt. Plutôt que `version.pollInterval` de SvelteKit : un second relevé, et un rechargement seulement à
   la navigation suivante.
