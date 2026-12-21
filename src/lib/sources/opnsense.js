@@ -46,6 +46,6 @@ export default {
 		headers: { Authorization: basicAuth(String(values.key ?? ''), String(values.secret ?? '')) },
 		insecure: values.insecure === true
 	}),
-	cards: ['router'],
+	cards: ['router', 'lan'],
 	metrics: ['opnsense.vpn', 'opnsense.services']
 };

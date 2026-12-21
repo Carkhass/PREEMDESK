@@ -60,6 +60,7 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
 | `speed`, titré DÉBIT//LATENCE (latence, gigue et pertes de chaque cible, courbe sur 1, 6 ou 24 h selon l'âge de l'historique ; débit du dernier test, tendance sur 30 jours, bouton TESTER) | latence mesurée par Preemdesk (connexions TCP chronométrées, `latency:`, historique dans `/data/history`) ; débit : test LibreSpeed fait par Preemdesk, `speedtest:` seulement (`src/lib/providers/speedtest.server.js`), sinon Speedtest Tracker ou MySpeed (`speedsources.js`) ; INTERFACES ▾ : le trafic d'interfaces cochées (`options.interfaces` : Node Exporter `source:interface`, nœud Proxmox, Freebox), relevé dans `/data/history` (`src/lib/widgets/speed/interfaces.js`) ; alertes : coupure critique, le reste orange (`speedAlerts`) |
 | `router`, titré BOX (ligne et son état, débit reçu et envoyé face à la capacité, courbe sur 10 min, appareils connectés, Wi-Fi, tunnels VPN et services système sur OPNsense, température) | Freebox OS : `/connection`, `/lan/browser/pub`, `/system`, `/wifi` ; version d'API lue sur `/api_version`, session par défi HMAC-SHA1 rouverte à l'expiration ; appairage depuis `/settings` (APPAIRER), le jeton reste au serveur, le navigateur n'a qu'une référence `pairing:` échangée à l'enregistrement (`freebox.server.js`) ; ligne coupée critique (`routerAlerts`), `router.down`/`router.up` pour FLUX ; ou OPNsense (passerelles, compteurs du WAN, table ARP, températures, services système `/core/service/search`, VPN WireGuard/OpenVPN/IPsec, alertes sur `watch` uniquement, mesures `opnsense.vpn` / `opnsense.services`), UniFi sur UniFi OS (`stat/health`, clé d'API locale) ou OpenWrt (ubus, compte rpcd), dans la même forme (`routers.js`), débit calculé entre deux relevés de compteurs sauf UniFi ; capacité de la ligne inconnue : pas de jauge |
 | `switch`, titré SWITCH (façade RJ45/SFP+ vectorielle à largeur de prise bornée, ports en erreur ou surveillés tombés en tête, fiche de détail au clic, budget PoE, top trafic ; vue **Condensée** activable à toute taille dans la roue crantée `options.compact` et auto sous petite taille) | SNMP lecture seule (`net-snmp`, `snmp.server.js` + `snmp.js`, v2c et v3 USM, secrets dans `.env`, un lecteur partagé par source `snmpReader`) : `SNMPv2-MIB`, `IF-MIB`, `ifXTable` 64 bits (compteurs avec gestion du bouclage et du redémarrage), `POWER-ETHERNET-MIB` RFC 3621 en best-effort ; seuls les ports listés dans `watch` (cochables depuis la roue crantée, `switchWatch`), les erreurs actives et les défauts PoE lèvent une alerte (`switchAlerts`) ; mesures Services `snmp.up`, `snmp.rate`, `snmp.poe` |
+| `lan`, titrée RÉSEAU LOCAL (le câble en circuit, de la box aux switchs SNMP et à chaque appareil, le Wi-Fi en constellations par borne ; filtres à bascules retenus dans le navigateur, fiche au clic) | box ou routeur (ses appareils ; ports de la Freebox `/switch/status/`), table d'adresses des switchs SNMP, croisés par MAC (`lanScene`) ; ni MAC ni IP au navigateur |
 | `home`, titré MAISON (résumé : lumières allumées, ouvertures, mouvements, présences, liste au clic ; puis les entités de `options.entities`, lues selon leur domaine, courbe sur 24 h des capteurs chiffrés ; ENTITÉS ▾ les choisit, avec une colonne ALARME et ses seuils, celles de la carte en tête) | Home Assistant `/api/states` et `/api/history/period` (toutes les 5 min), jeton d'un utilisateur dédié non administrateur ; seules les entités nommées par une carte partent au navigateur, la liste complète seulement au menu (`/api/home/entities`, fermé de l'extérieur) ; alertes : détecteurs de danger critiques, seuils `alert:` par entité (`homeAlerts`) |
 | `ai`, titrée IA (jetons de l'assistant aujourd'hui face à son plafond, jauge, puis semaine, mois et année, niveau, modèle ; plafond atteint en rouge) | l'assistant lui-même (`assistantState`, `chat.server.js`), jour par jour dans `/data/history/assistant-usage.json`, avec une source `llm` |
 | `tabs` (carte à onglets choisis : charge, flux, sorties…) | les widgets qu'elle contient |
@@ -444,6 +445,36 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   (gateway, repeater) et `uid` (en texte, le même pour tous les appareils d'une borne ; `bssid` change avec la bande),
   `wifi_information.signal` en dBm, et les débits `rx_rate` / `tx_rate`. Le répéteur figure lui-même parmi les appareils
   (`freebox_wifi`). UniFi ne donne que des comptes (`stat/health`).
+- **Scène du réseau local** — Fait (déc. 2026) : la carte `lan` (RÉSEAU LOCAL), maquette C « circuit et ondes ».
+  Le serveur croise par MAC (`lanScene`, `src/lib/providers/lan.js`, fonctions pures) les appareils du routeur, les
+  ports de la box et la table d'adresses de chaque switch SNMP. Ports de la Freebox : `/switch/status/` (lien, vitesse,
+  `mac_list` par port, parfois `{}` pour une liste vide ; l'id 9999 est la cage SFP+) et `/switch/port/{id}/stats/`
+  (`rx_bytes_rate` / `tx_bytes_rate`), lus seulement pour cette carte (`createFreeboxPorts`, client partagé avec la
+  carte BOX). Table des switchs : Q-BRIDGE-MIB `dot1qTpFdbTable` d'abord, sinon BRIDGE-MIB `dot1dTpFdbTable`, port de
+  pont traduit en `ifIndex` par `dot1dBasePortIfIndex`, adresses apprises (3) ou autres (1) seulement (`fdbPorts`) ;
+  `net-snmp` `tableColumns` veut l'OID de la table, pas celui de l'entrée. La carte SWITCH ne reçoit pas cette table
+  (`switchCard`). Place d'un appareil, dans l'ordre : seul sur un port de switch, avec d'autres sur un port de switch,
+  seul sur un port de la box, avec d'autres (un switch non géré), câblé sans port vu (« port inconnu »), Wi-Fi sur
+  l'étoile de sa borne, débranché. Le port d'un switch qui remonte vers la box est celui qui voit des adresses d'ailleurs
+  (Wi-Fi, inconnues) ; le port de la box qui porte un switch, celui dont la liste recouvre le plus ce que le switch voit.
+  Le switch lui-même, retrouvé à l'IP de sa source, n'est pas un appareil à placer. Débits : le Wi-Fi a les siens
+  (Freebox `rx_rate` / `tx_rate`, vus de la borne : `tx` est la réception de l'appareil) ; un appareil seul sur son
+  port prend le débit du port ; derrière un port partagé, le débit reste au port. Un répéteur seul de son genre (classe réseau, en Wi-Fi sur
+  la box, ou câblé sans port vu : son câble passe ailleurs) devient la liaison entre deux étoiles, pas un point. Ce qui part au navigateur n'a ni MAC ni IP : chaque appareil
+  porte un identifiant opaque (HMAC-SHA256 de sa MAC, clé tirée au démarrage) ; de l'extérieur, `screenWidget` retire
+  aussi les noms (`anonymousScene`). Le dessin (`src/lib/widgets/lan/layout.js`) se calcule dans un repère fixe que la
+  carte met à l'échelle (jusqu'à ×2) : les ports de la box en rangée sous elle et à sa gauche (`BOX_STEP`), les
+  appareils dépliés pendant sous leur plot ; la box (`routerAt`, dessinée dans son repère à `ROUTER_S`) se pose au
+  bout de la rangée. Le port le plus haut sur sa face tourne le plus loin d'elle, descend le moins bas et va au plot le
+  plus à gauche : aucun fil n'en croise un autre. Le SVG n'a pas de viewBox, et la scène fait glisser sa taille et son
+  échelle : un dépliage ou une borne choisie recentre et zoome en douceur ; les étoiles s'empilent en colonne à droite, à la plus
+  grande échelle (×0,7 à ×1,6) qui ne rend la scène ni plus haute que le câble, ni plus large que ne le permet la carte
+  (`aspect`) ; l'étoile choisie (ou celle de l'appareil, du groupe choisi) prend toute l'échelle, les autres 0,55, et
+  replient leurs classes plus tôt ; elle déplie les plots partagés sauf si cela rapetisse la scène de plus de 15 % sous ×0,8.
+  Chaque fil a un nom stable (`id`) : son tracé glisse (`d` en CSS) quand la scène bouge, comme les plots (`left`,
+  `top`) ; chaque étoile se pose au plus près du câble sans couvrir ce qu'il occupe, et une classe se
+  replie en un point au-delà de 3, 5 ou 8 appareils selon l'échelle. Restent : corriger la classe d'un appareil depuis
+  la fiche (`devices:` par MAC, le serveur gardant la table identifiant → MAC), Omada et UniFi `stat/sta`.
 - **Flux, sens des liens** — Deux points laissés en l'état (nov. 2026). Le stockage : un montage ou un partage non
   mesuré porte une particule neutre dans le sens déclaré (de Plex vers Unraid), alors qu'il lit autant qu'il écrit ;
   à reprendre avec la mesure de NFS par Node Exporter (`--collector.mountstats`), qui donnera l'aller et le retour,

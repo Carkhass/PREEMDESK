@@ -1,4 +1,5 @@
 import { getConfig } from '#lib/config/load.server.js';
+import { anonymousScene } from '#lib/providers/lan.js';
 import {
 	DEFAULT_LAN,
 	addressKey,
@@ -121,6 +122,10 @@ export function screenWidget(type, result, zone) {
 			hidden: true
 		}));
 		return { ...result, data: { cams, event: null } };
+	}
+	// La scène du réseau : de l'extérieur, les places et les débits, jamais les noms des appareils.
+	if (type === 'lan' && zone !== 'lan' && result?.data) {
+		return { ...result, data: anonymousScene(result.data) };
 	}
 	// La box : de l'extérieur, le nombre d'appareils connectés, jamais leurs noms.
 	if (type === 'router' && zone !== 'lan' && result?.data?.devices) {

@@ -31,5 +31,5 @@ export default {
 	},
 	// La box ne se prouve qu'en ouvrant une session : son test est dans freebox.server.js.
 	severity: 'warning',
-	cards: ['router']
+	cards: ['router', 'lan']
 };

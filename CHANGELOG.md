@@ -9,6 +9,19 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   en L, chacun sur sa part de largeur, ses tuiles de haut en bas ; sur un écran étroit, ils s'empilent. Dans les trois
   tailles, chaque socle devient une petite carte dans la carte (angles coupés, liseré, fond un peu plus clair) au lieu
   du simple filet qui les séparait.
+- **Scène du réseau local.** Nouvelle carte RÉSEAU//LAN : chaque appareil là où il se branche. À gauche le câble en
+  circuit imprimé, la box en routeur dessiné en relief sous le globe d'Internet et ses débits, et un fil par port
+  jusqu'à l'appareil, les ports rangés sous elle, sa couleur disant la vitesse ; un port qui voit plusieurs appareils (un switch non géré) se déplie,
+  son fil se traçant vers chaque appareil, et le reste de la scène glisse, zoome et se recentre en douceur pour lui faire place ; chaque switch
+  SNMP dessiné comme sur sa carte, un fil par port d'après sa table d'adresses (BRIDGE-MIB, Q-BRIDGE-MIB). À droite le
+  Wi-Fi en constellations, une par borne : plus un point est loin du centre, plus son signal est faible, et l'arc dit
+  sa classe. Le débit en direct suit chaque appareil Wi-Fi de la Freebox et chaque appareil seul sur son port. Des
+  filtres à bascules (câble, Wi-Fi, hors ligne, classes), retenus dans le navigateur, comptent les appareils en ligne
+  (et les hors ligne quand on les affiche) ; une fiche au clic. La scène s'adapte à sa place : plots dépliés sauf s'ils sont
+  trop nombreux, bornes empilées à droite et agrandies dans la place libre (un clic
+  sur une borne l'agrandit et rapetisse les autres ; un clic dans le vide ou Échap désélectionne), plus de noms sur une grande carte. Les
+  appareils hors ligne s'affichent en liste à gauche de la scène. Adresses MAC
+  et IP restent au serveur ; de l'extérieur, les appareils n'ont pas de nom.
 - **Nommer un appareil du réseau.** `devices:` dans le YAML nomme un appareil par son adresse MAC, avec sa classe si
   on veut : ce nom remplace celui de la box ou du routeur dans la liste des appareils de la carte Box. En coulisse, la
   Freebox, OpenWrt et OPNsense rendent leurs appareils dans une même forme (classe, Wi-Fi ou câble, borne, signal),

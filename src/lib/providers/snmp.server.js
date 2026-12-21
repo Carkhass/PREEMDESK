@@ -1,5 +1,5 @@
 import rawSnmp from 'net-snmp';
-import { mapSwitch, parseHostPort, toBigCounter } from './snmp.js';
+import { fdbPorts, mapSwitch, parseHostPort, toBigCounter } from './snmp.js';
 
 /** `net-snmp` exporte des enums bidirectionnels mal inférés en JSDoc. @type {any} */
 const snmp = rawSnmp;
@@ -14,6 +14,10 @@ const OID_IF_TABLE = '1.3.6.1.2.1.2.2';
 const OID_IFX_TABLE = '1.3.6.1.2.1.31.1.1';
 const OID_POE_MAIN_TABLE = '1.3.6.1.2.1.105.1.3.1';
 const OID_POE_PORT_TABLE = '1.3.6.1.2.1.105.1.1';
+// BRIDGE-MIB et Q-BRIDGE-MIB : port du pont → ifIndex, puis les adresses apprises derrière chaque port.
+const OID_BASE_PORT_TABLE = '1.3.6.1.2.1.17.1.4';
+const OID_DOT1D_FDB_TABLE = '1.3.6.1.2.1.17.4.3';
+const OID_DOT1Q_FDB_TABLE = '1.3.6.1.2.1.17.7.1.2.2';
 
 /** Colonnes de `ifTable` (1.3.6.1.2.1.2.2.1.<col>). */
 const IF_COLS = [2, 3, 5, 7, 8, 10, 13, 14, 16, 19, 20];
@@ -190,12 +194,18 @@ export async function readSwitch(config, timeoutMs = DEFAULT_TIMEOUT_MS) {
 		const uptimeSeconds = ticks !== null && ticks >= 0 ? Math.floor(ticks / 100) : null;
 		const sysName = textOf(sysVal(2));
 
-		// Extensions 64 bits + alias + PoE standard : facultatives (ignorées si le matériel ne les expose pas).
-		const [ifXRes, poeMainRes, poePortRes] = await Promise.allSettled([
+		// Extensions 64 bits + alias + PoE standard + table d'adresses : facultatives (ignorées si le matériel ne les
+		// expose pas).
+		const [ifXRes, poeMainRes, poePortRes, baseRes, dot1dRes, dot1qRes] = await Promise.allSettled([
 			snmpTableColumns(session, OID_IFX_TABLE, IFX_COLS),
 			snmpTable(session, OID_POE_MAIN_TABLE),
-			snmpTableColumns(session, OID_POE_PORT_TABLE, [6])
+			snmpTableColumns(session, OID_POE_PORT_TABLE, [6]),
+			snmpTableColumns(session, OID_BASE_PORT_TABLE, [2]),
+			snmpTableColumns(session, OID_DOT1D_FDB_TABLE, [2, 3]),
+			snmpTableColumns(session, OID_DOT1Q_FDB_TABLE, [2, 3])
 		]);
+		/** @param {PromiseSettledResult<Record<string, any>>} result */
+		const rowsOf = (result) => (result.status === 'fulfilled' ? result.value : {});
 
 		const ifXTable = ifXRes.status === 'fulfilled' ? ifXRes.value : {};
 		const poeMainTable = poeMainRes.status === 'fulfilled' ? poeMainRes.value : {};
@@ -286,7 +296,8 @@ export async function readSwitch(config, timeoutMs = DEFAULT_TIMEOUT_MS) {
 			sysDescr,
 			uptimeSeconds,
 			poe: hasPoeMain ? { maxW: poeMax > 0 ? poeMax : null, usedW: poeUsed } : null,
-			ports
+			ports,
+			fdb: fdbPorts({ base: rowsOf(baseRes), dot1d: rowsOf(dot1dRes), dot1q: rowsOf(dot1qRes) })
 		};
 	} catch (error) {
 		throw sanitizeSnmpError(error);

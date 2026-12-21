@@ -63,6 +63,8 @@ const CARD_MODES = /** @type {const} */ ({
 	router: 'one',
 	// Un switch SNMP par carte : la première source snmp, ou celle que la carte nomme.
 	switch: 'one',
+	// La scène du réseau : une box ou un routeur par carte, avec tous les switchs SNMP.
+	lan: 'one',
 	counters: 'many',
 	calendar: 'many',
 	releases: 'many',

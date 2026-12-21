@@ -1,6 +1,7 @@
 import { dayKey } from '#lib/format.js';
 import { language } from '#lib/i18n/t.js';
 import { buildGraph } from './graph.js';
+import { lanScene } from './lan.js';
 import { mapUps } from './nut.js';
 
 /**
@@ -474,6 +475,7 @@ function buildDemo(lang) {
 		},
 		flow: DEMO_GRAPH,
 		topology: DEMO_GRAPH,
+		lan: demoLan(pick),
 		'plex-now': {
 			source: 'tautulli',
 			streams: [],
@@ -1850,6 +1852,170 @@ function buildDemo(lang) {
 			}
 		}
 	};
+}
+
+/**
+ * Un réseau de maison fictif : une box à quatre ports, un switch SNMP au bureau, un répéteur Wi-Fi.
+ * @param {<T>(fr: T, english: T) => T} pick
+ */
+function demoLan(pick) {
+	const mac = (/** @type {number} */ n) => `02:00:00:00:00:${n.toString(16).padStart(2, '0')}`;
+	/** @type {[number, string, string, 'wired' | 'wifi', string, number | null, boolean, number][]} */
+	const rows = [
+		[1, pick('Lecteur salon', 'Living room player'), 'tv', 'wired', 'box', null, true, 0],
+		[2, pick('Télé salon', 'Living room TV'), 'tv', 'wired', 'box', null, true, 0],
+		[3, 'Console', 'console', 'wired', 'box', null, true, 0],
+		[4, 'pve', 'server', 'wired', 'box', null, true, 0],
+		[5, pick('PC jeux', 'Gaming PC'), 'computer', 'wired', 'box', null, true, 0],
+		[6, pick('PC bureau', 'Desktop PC'), 'computer', 'wired', 'box', null, true, 0],
+		[7, pick('Imprimante', 'Printer'), 'other', 'wired', 'box', null, true, 0],
+		[8, pick('Caméra garage', 'Garage camera'), 'home', 'wired', 'box', null, true, 0],
+		[9, 'nas', 'server', 'wired', 'box', null, true, 0],
+		[10, pick('Hub domotique', 'Smart home hub'), 'home', 'wired', 'box', null, true, 0],
+		[11, pick('Prise connectée', 'Smart plug'), 'home', 'wired', 'box', null, true, 0],
+		[12, pick('Vieux portable', 'Old laptop'), 'computer', 'wired', 'box', null, false, 0],
+		[20, pick('Téléphone Alex', 'Alex phone'), 'phone', 'wifi', 'box', -48, true, 2_400_000],
+		[21, pick('Téléphone Sam', 'Sam phone'), 'phone', 'wifi', 'box', -61, true, 120_000],
+		[22, pick('Tablette', 'Tablet'), 'phone', 'wifi', 'box', -66, true, 4_000],
+		[23, pick('Portable Alex', 'Alex laptop'), 'computer', 'wired', 'box', null, true, 0],
+		[24, pick('Enceinte cuisine', 'Kitchen speaker'), 'home', 'wifi', 'box', -70, true, 1_000],
+		[25, pick('Ampoule salon', 'Living room bulb'), 'home', 'wifi', 'box', -74, true, 200],
+		[26, pick('Thermostat', 'Thermostat'), 'home', 'wifi', 'box', -58, true, 300],
+		[27, pick('Montre', 'Watch'), 'phone', 'wifi', 'box', null, false, 0],
+		[28, pick('Répéteur', 'Repeater'), 'network', 'wifi', 'box', -52, true, 600_000],
+		[30, pick('Télé chambre', 'Bedroom TV'), 'tv', 'wifi', 'repeater:demo', -57, true, 900_000],
+		[
+			31,
+			pick('Portable invité', 'Guest laptop'),
+			'computer',
+			'wifi',
+			'repeater:demo',
+			-69,
+			true,
+			30_000
+		],
+		[
+			32,
+			pick('Caméra jardin', 'Garden camera'),
+			'home',
+			'wifi',
+			'repeater:demo',
+			-78,
+			true,
+			150_000
+		],
+		[40, 'sw-bureau', 'network', 'wired', 'box', null, true, 0],
+		// Branché ailleurs que sur un port lu : la scène le range sous « port inconnu ».
+		[13, pick('Routeur de test', 'Test router'), 'other', 'wired', 'box', null, true, 0],
+		// Des appareils vus un jour, débranchés depuis : une box en garde des dizaines.
+		...Array.from(
+			{ length: 24 },
+			(_, i) =>
+				/** @type {[number, string, string, 'wired' | 'wifi', string, number | null, boolean, number]} */ ([
+					60 + i,
+					`${pick('Ancien appareil', 'Old device')} ${i + 1}`,
+					['computer', 'phone', 'other', 'tv'][i % 4],
+					i % 3 ? 'wifi' : 'wired',
+					'box',
+					null,
+					false,
+					0
+				])
+		)
+	];
+	const devices = rows.map(([n, name, kind, link, ap, signal, online, rate]) => ({
+		mac: mac(n),
+		name,
+		ip: `192.0.2.${n}`,
+		kind: /** @type {any} */ (kind),
+		link,
+		ap,
+		signal,
+		online,
+		down: link === 'wifi' && online ? rate : null,
+		up: link === 'wifi' && online ? Math.round(rate / 12) : null
+	}));
+	const port = (
+		/** @type {number} */ id,
+		/** @type {number[]} */ macs,
+		/** @type {number} */ speed,
+		/** @type {number} */ down
+	) => ({
+		id,
+		label: `LAN ${id}`,
+		sfp: false,
+		linked: true,
+		speed,
+		macs: macs.map(mac),
+		down,
+		up: Math.round(down / 10)
+	});
+	const swPort = (
+		/** @type {number} */ index,
+		/** @type {string} */ short,
+		/** @type {number} */ speed,
+		/** @type {number} */ tx,
+		extra = {}
+	) => ({
+		index,
+		short,
+		state: speed ? 'up' : 'down',
+		speed,
+		rx: Math.round(tx / 8),
+		tx,
+		...extra
+	});
+	return lanScene(
+		{
+			devices,
+			internet: { state: 'up', down: 38_400_000 / 8, up: 2_100_000 / 8 },
+			wifi: true,
+			boxPorts: [
+				port(1, [1], 1000, 2_600_000),
+				port(2, [2], 1000, 40_000),
+				port(3, [3], 1000, 0),
+				port(4, [10, 11], 100, 2_000),
+				{
+					id: 9999,
+					label: 'SFP+',
+					sfp: true,
+					linked: true,
+					speed: 10000,
+					macs: [4, 5, 6, 7, 8, 9, 40, 23].map(mac),
+					down: 9_000_000,
+					up: 3_000_000
+				}
+			],
+			switches: [
+				{
+					id: 's0',
+					name: 'sw-bureau',
+					model: 'SG2008P',
+					ip: '192.0.2.40',
+					ports: [
+						swPort(1, '1', 2500, 1_800_000),
+						swPort(2, '2', 1000, 6_500_000),
+						swPort(3, '3', 1000, 25_000),
+						swPort(4, '4', 100, 0),
+						swPort(5, '5', 100, 180_000, { poe: true }),
+						swPort(6, '6', 0, 0),
+						swPort(7, 'S1', 10000, 9_000_000, { sfp: true }),
+						swPort(8, 'S2', 10000, 3_400_000, { sfp: true })
+					],
+					macs: {
+						1: [mac(4)],
+						2: [mac(5), mac(23)],
+						3: [mac(6)],
+						4: [mac(7)],
+						5: [mac(8)],
+						7: [mac(99), mac(20), mac(21)],
+						8: [mac(9)]
+					}
+				}
+			]
+		},
+		(m) => `demo-${m.slice(-2)}`
+	);
 }
 
 /**

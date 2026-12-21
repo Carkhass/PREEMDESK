@@ -152,6 +152,13 @@ const SAYS = {
 			: '',
 		short: d?.nodes?.length ? `${d.nodes.length}` : ''
 	}),
+	lan: (d) => ({
+		text:
+			num(d?.online) !== null
+				? t({ one: '{n} appareil en ligne', other: '{n} appareils en ligne' }, { n: d.online })
+				: '',
+		short: num(d?.online) !== null ? `${d.online}` : ''
+	}),
 	'plex-now': (d) => {
 		const n = (d.streams ?? []).length;
 		return {

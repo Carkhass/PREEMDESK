@@ -1,7 +1,7 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import { request } from './http.server.js';
 import { unreachable } from './json.js';
-import { mapRouter, pushRates } from './freebox.js';
+import { boxPorts, mapRouter, pushRates } from './freebox.js';
 
 /**
  * Freebox OS côté serveur : la session d'une app appairée, le relevé de la carte BOX, et l'appairage
@@ -145,9 +145,9 @@ export function freeboxClient(config, timeoutMs) {
  * Le relevé de la carte BOX. La ligne est indispensable ; le reste (appareils, box, Wi-Fi) manque
  * sans faire tomber la carte. Les courbes du débit se tiennent ici, d'un relevé à l'autre.
  * @param {{ url: string, key: string }} config
+ * @param {ReturnType<typeof freeboxClient>} [client] Celui de la box, partagé avec `createFreeboxPorts`.
  */
-export function createFreebox(config) {
-	const client = freeboxClient(config);
+export function createFreebox(config, client = freeboxClient(config)) {
 	let history = {
 		down: /** @type {(number | null)[]} */ ([]),
 		up: /** @type {(number | null)[]} */ ([])
@@ -171,6 +171,25 @@ export function createFreebox(config) {
 		history = pushRates(history, router.down, router.up);
 		if (router.box && !router.box.model) router.box.model = client.model();
 		return { ...router, history };
+	};
+}
+
+/**
+ * Les ports de la box et leur débit, pour la scène du réseau : un appel pour l'état des ports, un par port branché
+ * pour son débit (un débit qui ne répond pas manque, sans faire tomber les autres).
+ * @param {ReturnType<typeof freeboxClient>} client
+ */
+export function createFreeboxPorts(client) {
+	return async () => {
+		const status = await client.get('/switch/status/');
+		const linked = (Array.isArray(status) ? status : []).filter((port) => port?.link === 'up');
+		const stats = await Promise.all(
+			linked.map((port) => client.get(`/switch/port/${Number(port.id)}/stats/`).catch(() => null))
+		);
+		return boxPorts(
+			status,
+			Object.fromEntries(linked.map((port, i) => [String(port.id), stats[i]]))
+		);
 	};
 }
 

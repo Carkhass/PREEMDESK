@@ -28,7 +28,8 @@ import { locale, t } from '#lib/i18n/t.js';
  *   sysDescr?: string,
  *   uptimeSeconds?: number | null,
  *   poe?: { maxW: number | null, usedW: number | null } | null,
- *   ports: RawPort[]
+ *   ports: RawPort[],
+ *   fdb?: Record<string, string[]>
  * }} RawSwitch
  * @typedef {{
  *   index: number,
@@ -61,7 +62,8 @@ import { locale, t } from '#lib/i18n/t.js';
  *     tx: number
  *   },
  *   ports: SwitchPort[],
- *   metrics: Record<string, string>
+ *   metrics: Record<string, string>,
+ *   macs?: Record<string, string[]>
  * }} SwitchData
  * @typedef {{
  *   at: number,
@@ -382,7 +384,9 @@ export function mapSwitch(raw, opts) {
 				tx: totalTx
 			},
 			ports,
-			metrics
+			metrics,
+			// Les adresses MAC apprises derrière chaque port, pour la scène du réseau : retirées de la carte (`switchCard`).
+			macs: raw.fdb ?? {}
 		},
 		snapshot: {
 			at: now,
@@ -390,6 +394,55 @@ export function mapSwitch(raw, opts) {
 			ports: nextPorts
 		}
 	};
+}
+
+/** Les états d'une entrée de la table d'adresses gardés : apprise (3), ou « autre » (1, souvent statique). */
+const FDB_KEPT = new Set([1, 3]);
+
+/**
+ * La table d'adresses MAC d'un switch, ramenée aux ports : les adresses apprises derrière chaque ifIndex. Elle vient
+ * de `dot1qTpFdbTable` (Q-BRIDGE-MIB, par VLAN) ou, à défaut, de `dot1dTpFdbTable` (BRIDGE-MIB) ; le port du pont
+ * devient un ifIndex par `dot1dBasePortIfIndex`, et faute de cette table les deux se confondent, comme sur la plupart
+ * des switchs. Un port qui voit plusieurs adresses mène à un autre switch ou à une borne.
+ * @param {{ base?: Record<string, any>, dot1d?: Record<string, any>, dot1q?: Record<string, any> }} tables
+ *   Lignes par index, colonnes par numéro (`tableColumns` de net-snmp).
+ * @returns {Record<string, string[]>}
+ */
+export function fdbPorts({ base = {}, dot1d = {}, dot1q = {} }) {
+	/** @param {number} bridgePort */
+	const ifIndexOf = (bridgePort) => {
+		const mapped = Number(base[String(bridgePort)]?.[2]);
+		return mapped > 0 ? mapped : bridgePort;
+	};
+	// L'index d'une ligne finit par les six octets de l'adresse (précédés du VLAN en Q-BRIDGE).
+	const rows = Object.entries(Object.keys(dot1q).length ? dot1q : dot1d);
+	/** @type {Map<number, Set<string>>} */
+	const byPort = new Map();
+	for (const [index, row] of rows) {
+		const octets = index.split('.').slice(-6).map(Number);
+		const port = Number(row?.[2]);
+		const status = row?.[3] === undefined ? 3 : Number(row[3]);
+		if (octets.length !== 6 || octets.some((o) => !(o >= 0 && o <= 255))) continue;
+		if (!(port > 0) || !FDB_KEPT.has(status)) continue;
+		const mac = octets.map((o) => o.toString(16).padStart(2, '0')).join(':');
+		const ifIndex = ifIndexOf(port);
+		if (!byPort.has(ifIndex)) byPort.set(ifIndex, new Set());
+		byPort.get(ifIndex)?.add(mac);
+	}
+	return Object.fromEntries(
+		[...byPort].map(([ifIndex, macs]) => [String(ifIndex), [...macs].sort()])
+	);
+}
+
+/**
+ * Le relevé d'un switch tel que la carte SWITCH le reçoit : sans les adresses MAC, qui restent au serveur.
+ * @template {{ macs?: any }} T
+ * @param {T} data
+ */
+export function switchCard(data) {
+	if (!data?.macs) return data;
+	const { macs: _, ...card } = data;
+	return card;
 }
 
 /**

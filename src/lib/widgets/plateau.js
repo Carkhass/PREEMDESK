@@ -63,7 +63,9 @@ export const CARD_SIZES = {
 	speed: { min: [12, MIN_HEIGHTS.speed], def: [18, 14] },
 	home: { min: [12, MIN_HEIGHTS.home], def: [18, 10] },
 	router: { min: [12, MIN_HEIGHTS.router], def: [18, 11] },
-	switch: { min: [12, MIN_HEIGHTS.switch], def: [24, 13] }
+	switch: { min: [12, MIN_HEIGHTS.switch], def: [24, 13] },
+	// La scène du réseau : le câble et les constellations côte à côte, la fiche à droite.
+	lan: { min: [20, MIN_HEIGHTS.lan], def: [40, 20] }
 };
 
 /**

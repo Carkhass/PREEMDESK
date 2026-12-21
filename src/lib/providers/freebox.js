@@ -1,5 +1,5 @@
 import { t } from '#lib/i18n/t.js';
-import { devicesOf, freeboxDevices } from './devices.js';
+import { devicesOf, freeboxDevices, macOf } from './devices.js';
 /**
  * La box, par l'API de Freebox OS, en lecture seule : la ligne, son débit en direct face à sa capacité,
  * les appareils du réseau local, le Wi-Fi et la box elle-même. Ici, rien que des fonctions pures : la
@@ -45,6 +45,38 @@ function fanOf(system) {
 		: [];
 	const all = [...listed, num(system?.fan_rpm)].filter((rpm) => rpm !== null);
 	return all.length ? Math.max(.../** @type {number[]} */ (all)) : null;
+}
+
+/** Le numéro que Freebox OS donne au port SFP+ du réseau local, sur une Delta. */
+const SFP_PORT = 9999;
+
+/**
+ * Les ports du switch de la box (`/switch/status/`) et leur débit (`/switch/port/{id}/stats/`), pour la scène du
+ * réseau : vitesse en Mb/s, adresses MAC vues derrière (plusieurs : un autre switch ou une borne est branché) et
+ * débit vu de l'appareil, en octets/s (`tx_bytes_rate`, ce que la box envoie, est ce qu'il reçoit). Ces adresses
+ * restent au serveur.
+ * @param {any[]} status
+ * @param {Record<string, any>} [stats] Par numéro de port, ceux qui ont répondu.
+ */
+export function boxPorts(status, stats = {}) {
+	return (Array.isArray(status) ? status : []).filter(Boolean).map((port) => {
+		const id = Number(port.id);
+		const rates = stats[String(id)];
+		const linked = port.link === 'up';
+		return {
+			id,
+			label: id === SFP_PORT ? 'SFP+' : `LAN ${id}`,
+			sfp: id === SFP_PORT,
+			linked,
+			speed: linked ? Number(port.speed) || 0 : 0,
+			// Une liste vide arrive parfois en objet ({}).
+			macs: (Array.isArray(port.mac_list) ? port.mac_list : [])
+				.map((/** @type {any} */ entry) => macOf(entry?.mac))
+				.filter((/** @type {string | null} */ mac) => mac !== null),
+			down: linked ? num(rates?.tx_bytes_rate) : null,
+			up: linked ? num(rates?.rx_bytes_rate) : null
+		};
+	});
 }
 
 /**

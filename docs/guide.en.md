@@ -213,6 +213,15 @@ Things Preemdesk does out of the box—or that are worth knowing about.
   Gatus, CrowdSec bans, Tailscale / Headscale expiring keys, interactive 3D PCB **Topology**, and animated **Flow** with
   per-host service zoom. Each declared Proxmox gets its own plate in Topology; a second one's guests carry its source
   name (`pve-garage/205`).
+- **Local network.** The LOCAL NETWORK card draws each device where it plugs in: one wire per port of the box or of an
+  SNMP switch, coloured by speed, and one star per Wi-Fi access point, where a dot drifts away from the centre as its
+  signal weakens. The toggles at the top hide wired, Wi-Fi, offline (hidden at first) or a class; the choice stays in
+  the browser. A click opens the details: state, port or access point, signal, throughput. A class too crowded for the
+  space folds into a numbered dot that UNFOLD opens. Several devices behind one port (an unmanaged switch) share a
+  numbered pad, which keeps the port's throughput: unfolded when there is room, a click folds
+  or unfolds it. The OFFLINE toggle adds a list of offline devices on the left, each opening its details.
+  A click on a Wi-Fi access point enlarges it to show its devices better; a click on empty space (or Escape) deselects. Toggle counts are online devices, unless offline
+  ones are shown.
 - **Media & Cameras.** Unified Now Playing (Plex/Tautulli, Jellyfin, Emby, Navidrome, Audiobookshelf), Downloads
   (qBittorrent, Transmission, Deluge, SABnzbd, NZBGet), Prowlarr indexers, Sonarr/Radarr/Lidarr + iCal calendar (14 d or
   monthly view), Seerr requests, Immich/Nextcloud/Paperless counters, and live Frigate cameras (go2rtc MSE + 24 h event

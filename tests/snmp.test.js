@@ -7,11 +7,13 @@ import rawSnmp from 'net-snmp';
 const snmp = rawSnmp;
 import {
 	counterDelta,
+	fdbPorts,
 	isSfpPort,
 	mapSwitch,
 	parseHostPort,
 	shortPortLabel,
 	switchAlerts,
+	switchCard,
 	toBigCounter
 } from '#lib/providers/snmp.js';
 import { createSnmp, readSwitch } from '#lib/providers/snmp.server.js';
@@ -205,6 +207,36 @@ test('SNMP : mapSwitch calcule débits, erreurs, PoE, redémarrage et alertes', 
 	const sum = summaryOf('switch', { status: 'ok', data: second.data });
 	assert.equal(sum.level, 'down');
 	assert.match(sum.short, /ether3/);
+});
+
+test('SNMP : table d’adresses par port, Q-BRIDGE avant BRIDGE, gardée hors de la carte', () => {
+	// Q-BRIDGE : VLAN puis les six octets ; le port 3 du pont est l'ifIndex 49 (un SFP).
+	const fdb = fdbPorts({
+		base: { 3: { 2: 49 } },
+		dot1q: {
+			'1.2.0.0.0.0.1': { 2: 3, 3: 3 },
+			'7.2.0.0.0.0.2': { 2: 3, 3: 3 },
+			'1.2.0.0.0.0.3': { 2: 5, 3: 3 },
+			// Sa propre adresse (4), une entrée invalide (2), un port nul : ignorées.
+			'1.2.0.0.0.0.4': { 2: 5, 3: 4 },
+			'1.2.0.0.0.0.5': { 2: 5, 3: 2 },
+			'1.2.0.0.0.0.6': { 2: 0, 3: 3 },
+			'1.300.0.0.0.0': { 2: 5, 3: 3 }
+		},
+		dot1d: { '2.0.0.0.0.9': { 2: 1, 3: 3 } }
+	});
+	// Sans dot1dBasePortIfIndex pour le port 5, le port du pont vaut l'ifIndex.
+	assert.deepEqual(fdb, {
+		49: ['02:00:00:00:00:01', '02:00:00:00:00:02'],
+		5: ['02:00:00:00:00:03']
+	});
+	// Sans Q-BRIDGE, BRIDGE-MIB ; sans état, l'adresse est gardée.
+	assert.deepEqual(fdbPorts({ dot1d: { '2.0.0.0.0.9': { 2: 1 } } }), { 1: ['02:00:00:00:00:09'] });
+	assert.deepEqual(fdbPorts({}), {});
+
+	const card = switchCard({ name: 'sw', ports: [], macs: fdb });
+	assert.equal('macs' in card, false);
+	assert.equal(card.name, 'sw');
 });
 
 test('SNMP : écriture YAML pour options.compact (cardSwitch) et providers.<source>.watch (switchWatch)', () => {
@@ -412,6 +444,37 @@ test('SNMP : relevé UDP réel v2c (SNMPv2-MIB + IF-MIB + ifXTable + PoE) et tes
 		});
 		mib.addTableRow('pethMainPseTable', [1, 120, 18]);
 
+		// BRIDGE-MIB : le port 1 du pont est l'ifIndex 1, deux adresses apprises derrière, celle du switch ignorée.
+		mib.registerProvider({
+			name: 'dot1dBasePortTable',
+			type: snmp.MibProviderType.Table,
+			oid: '1.3.6.1.2.1.17.1.4.1',
+			maxAccess: ro,
+			tableColumns: [
+				{ number: 1, name: 'dot1dBasePort', type: snmp.ObjectType.Integer, maxAccess: ro },
+				{ number: 2, name: 'dot1dBasePortIfIndex', type: snmp.ObjectType.Integer, maxAccess: ro }
+			],
+			tableIndex: [{ columnName: 'dot1dBasePort' }]
+		});
+		mib.addTableRow('dot1dBasePortTable', [1, 1]);
+		mib.registerProvider({
+			name: 'dot1dTpFdbTable',
+			type: snmp.MibProviderType.Table,
+			oid: '1.3.6.1.2.1.17.4.3.1',
+			maxAccess: ro,
+			tableColumns: [
+				{ number: 1, name: 'dot1dTpFdbAddress', type: snmp.ObjectType.OctetString, maxAccess: ro },
+				{ number: 2, name: 'dot1dTpFdbPort', type: snmp.ObjectType.Integer, maxAccess: ro },
+				{ number: 3, name: 'dot1dTpFdbStatus', type: snmp.ObjectType.Integer, maxAccess: ro }
+			],
+			tableIndex: [{ columnName: 'dot1dTpFdbAddress', implied: true }]
+		});
+		const mac = (/** @type {string} */ text) =>
+			Buffer.from(text.split(':').map((h) => parseInt(h, 16)));
+		mib.addTableRow('dot1dTpFdbTable', [mac('02:00:00:00:00:0a'), 1, 3]);
+		mib.addTableRow('dot1dTpFdbTable', [mac('02:00:00:00:00:0b'), 1, 3]);
+		mib.addTableRow('dot1dTpFdbTable', [mac('02:00:00:00:00:ff'), 0, 4]);
+
 		// 1. Relevé SNMPv2c réel.
 		const cfg = {
 			host: `127.0.0.1:${port}`,
@@ -425,6 +488,7 @@ test('SNMP : relevé UDP réel v2c (SNMPv2-MIB + IF-MIB + ifXTable + PoE) et tes
 		assert.equal(raw.ports[0].alias, 'Proxmox LAN');
 		assert.equal(raw.poe?.maxW, 120);
 		assert.equal(raw.poe?.usedW, 18);
+		assert.deepEqual(raw.fdb, { 1: ['02:00:00:00:00:0a', '02:00:00:00:00:0b'] });
 
 		// 2. Test du bouton TESTER dans /settings (v2c).
 		const probed = await probe(cfg, (e) => String(e));

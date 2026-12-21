@@ -27,8 +27,11 @@ export const DEVICE_KINDS = /** @type {const} */ ([
  *   link: 'wifi' | 'wired' | null,
  *   ap: string | null,
  *   signal: number | null,
- *   online: boolean
+ *   online: boolean,
+ *   down: number | null,
+ *   up: number | null
  * }} Device
+ * `down` et `up` : le débit de l'appareil, en octets/s, quand la source le donne pour lui seul.
  */
 
 /** Le `host_type` de Freebox OS, ramené aux classes. @type {Record<string, DeviceKind>} */
@@ -70,7 +73,9 @@ const num = (value) => (typeof value === 'number' && Number.isFinite(value) ? va
 /**
  * Freebox OS, `/lan/browser/pub/`. `access_point` manque à la documentation publique (restée à l'API 4), mais une
  * Delta le donne pour chaque appareil en ligne : le lien (`connectivity_type`), la borne (`type` : gateway ou
- * repeater, et son `uid`, le même pour tous ses appareils) et, en Wi-Fi, le signal en dBm.
+ * repeater, et son `uid`, le même pour tous ses appareils) et, en Wi-Fi, le signal en dBm et le débit, vu de la
+ * borne (`tx_rate` : ce qu'elle envoie, le débit reçu par l'appareil). Un appareil câblé n'a que les compteurs de son
+ * port, partagés par tout ce qui y est branché : son débit se lit sur le port (`freeboxPorts`).
  * @param {any[]} hosts
  * @returns {Device[]}
  */
@@ -96,7 +101,9 @@ export function freeboxDevices(hosts) {
 						: null,
 			ap: ap?.type === 'repeater' ? `repeater:${ap.uid ?? ap.mac ?? ''}` : ap?.type ? 'box' : null,
 			signal: num(ap?.wifi_information?.signal),
-			online: Boolean(host.active || host.reachable)
+			online: Boolean(host.active || host.reachable),
+			down: ap?.connectivity_type === 'wifi' ? num(ap.tx_rate) : null,
+			up: ap?.connectivity_type === 'wifi' ? num(ap.rx_rate) : null
 		};
 	});
 }
@@ -115,7 +122,9 @@ function seen(mac, name, ip) {
 		link: null,
 		ap: null,
 		signal: null,
-		online: true
+		online: true,
+		down: null,
+		up: null
 	};
 }
 

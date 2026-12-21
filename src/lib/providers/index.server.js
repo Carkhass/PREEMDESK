@@ -106,10 +106,13 @@ import {
 	entitySpecs,
 	wantedEntities
 } from './homeassistant.js';
-import { createFreebox } from './freebox.server.js';
+import { createHmac, randomBytes } from 'node:crypto';
+import { createFreebox, createFreeboxPorts, freeboxClient } from './freebox.server.js';
 import { createRouter } from './routers.js';
-import { routerCard } from './devices.js';
+import { nameDevices, routerCard } from './devices.js';
+import { lanScene } from './lan.js';
 import { createSnmp } from './snmp.server.js';
+import { parseHostPort, switchCard } from './snmp.js';
 import { createZabbix, zabbixAlerts } from './zabbix.js';
 import { refreshTable } from '#lib/widgets/refresh.js';
 import { groupByManager } from './managers.js';
@@ -371,6 +374,14 @@ function snmpReader(revision, name, config) {
 	}
 	return read;
 }
+
+/**
+ * L'identifiant d'un appareil dans la scène du réseau : stable tant que le serveur tourne, sans rien dire de son
+ * adresse MAC, qui reste ici.
+ */
+const LAN_KEY = randomBytes(16);
+/** @param {string} mac */
+const lanId = (mac) => createHmac('sha256', LAN_KEY).update(mac).digest('base64url').slice(0, 12);
 
 /**
  * La lecture d'une source `zabbix`, une par instance et par révision de la config : la carte Alertes
@@ -1119,13 +1130,21 @@ function build(config, revision, providers, named) {
 	const routerKind =
 		routers.find((kind) => named.has(kind) && providers[kind]) ??
 		routers.find((kind) => providers[kind]);
+	/** @type {(() => Promise<any>) | null} */
+	let readLanRouter = null;
+	/** @type {(() => Promise<any>) | null} */
+	let readBoxPorts = null;
 	if (routerKind) {
+		const client = routerKind === 'freebox' ? freeboxClient(providers.freebox) : null;
 		const readRouter = shared(
 			routerKind === 'freebox'
-				? createFreebox(providers.freebox)
+				? createFreebox(providers.freebox, client ?? undefined)
 				: createRouter(routerKind, providers[routerKind], json),
 			8000
 		);
+		readLanRouter = readRouter;
+		// Les ports de la box, lus seulement quand une scène du réseau est affichée.
+		if (client) readBoxPorts = shared(createFreeboxPorts(client), 8000);
 		found.router = withSource(
 			async () => routerCard(await readRouter(), config.devices),
 			providers[routerKind].sourceName ?? routerKind
@@ -1134,7 +1153,8 @@ function build(config, revision, providers, named) {
 	// Un switch par SNMP en lecture seule : façade de ports, débits, erreurs et PoE.
 	if (providers.snmp) {
 		const name = providers.snmp.sourceName ?? 'snmp';
-		found.switch = withSource(snmpReader(revision, name, providers.snmp), name);
+		const read = snmpReader(revision, name, providers.snmp);
+		found.switch = withSource(async () => switchCard(await read()), name);
 	}
 	// Home Assistant : un résumé de la maison, et les entités que nomment les cartes Maison.
 	if (providers.homeassistant) {
@@ -1321,6 +1341,37 @@ function build(config, revision, providers, named) {
 				data: await optional(snmpReader(revision, instance.name, instance.config))
 			}))
 		);
+	// La scène du réseau : les appareils de la box ou du routeur, ses ports, et chaque switch SNMP, croisés par adresse.
+	if (readLanRouter && routerKind) {
+		const readRouter = readLanRouter;
+		const readPorts = readBoxPorts;
+		found.lan = withSource(async () => {
+			const [router, boxPorts, switches] = await Promise.all([
+				readRouter(),
+				readPorts ? optional(readPorts) : null,
+				readAllSwitches()
+			]);
+			return lanScene(
+				{
+					devices: nameDevices(router?.devices?.list ?? [], config.devices),
+					internet: router,
+					boxPorts,
+					wifi: Boolean(router?.wifi?.enabled),
+					switches: switches
+						.filter((entry) => entry.data)
+						.map(({ instance, data }, i) => ({
+							id: `s${i}`,
+							name: data.name,
+							model: data.model,
+							ip: parseHostPort(instance.config.host).host,
+							ports: data.ports,
+							macs: data.macs
+						}))
+				},
+				lanId
+			);
+		}, providers[routerKind].sourceName ?? routerKind);
+	}
 	const zabbixSources = providerInstances(config.providers).filter(
 		(instance) => instance.kind === 'zabbix'
 	);

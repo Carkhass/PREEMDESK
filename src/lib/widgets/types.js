@@ -39,7 +39,8 @@ export const WIDGET_TYPES = [
 	'speed',
 	'home',
 	'router',
-	'switch'
+	'switch',
+	'lan'
 ];
 
 /** Hauteur minimale de chaque carte, en cases de la grille : pas de micro-cartes. */
@@ -82,7 +83,8 @@ export const MIN_HEIGHTS = {
 	speed: 6,
 	home: 6,
 	router: 7,
-	switch: 7
+	switch: 7,
+	lan: 12
 };
 export const MAX_HEIGHT = 40;
 

@@ -12,7 +12,7 @@ import {
 } from '#lib/providers/devices.js';
 import { parseConfigText } from '#lib/config/parse.js';
 
-test('appareils : la Freebox dit la classe, le lien, la borne et le signal', () => {
+test('appareils : la Freebox dit la classe, le lien, la borne, le signal et le débit Wi-Fi', () => {
 	// La forme vue sur une Delta : `uid` en texte, le répéteur listé comme un appareil (`freebox_wifi`).
 	const [phone, tv, unknown, repeater] = freeboxDevices([
 		{
@@ -30,6 +30,9 @@ test('appareils : la Freebox dit la classe, le lien, la borne et le signal', () 
 				type: 'repeater',
 				uid: 'r2',
 				connectivity_type: 'wifi',
+				// Vu de la borne : elle envoie 776 320 o/s à l'appareil et en reçoit 1 024.
+				tx_rate: 776320,
+				rx_rate: 1024,
 				wifi_information: { signal: -61 }
 			}
 		},
@@ -39,7 +42,8 @@ test('appareils : la Freebox dit la classe, le lien, la borne et le signal', () 
 			host_type: 'television',
 			l2ident: [{ id: 'aa-bb-cc-dd-ee-02' }],
 			reachable: true,
-			access_point: { type: 'gateway', connectivity_type: 'ethernet' }
+			// Un appareil câblé : ses compteurs sont ceux de son port, aucun débit à lui seul.
+			access_point: { type: 'gateway', connectivity_type: 'ethernet', rx_bytes: 9, tx_bytes: 9 }
 		},
 		{ id: 'ether-x', host_type: 'car', l2ident: { id: 'pas une mac' } },
 		{ primary_name: 'Répéteur', host_type: 'freebox_wifi', active: true },
@@ -53,11 +57,13 @@ test('appareils : la Freebox dit la classe, le lien, la borne et le signal', () 
 		link: 'wifi',
 		ap: 'repeater:r2',
 		signal: -61,
-		online: true
+		online: true,
+		down: 776320,
+		up: 1024
 	});
 	assert.deepEqual(
-		[tv.name, tv.mac, tv.kind, tv.link, tv.ap, tv.ip],
-		['Samsung', 'aa:bb:cc:dd:ee:02', 'tv', 'wired', 'box', null]
+		[tv.name, tv.mac, tv.kind, tv.link, tv.ap, tv.ip, tv.down, tv.up],
+		['Samsung', 'aa:bb:cc:dd:ee:02', 'tv', 'wired', 'box', null, null, null]
 	);
 	// Un type inconnu, ni MAC ni borne : l'appareil reste, hors ligne, dans « autres ».
 	assert.deepEqual(
