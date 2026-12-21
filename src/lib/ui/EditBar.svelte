@@ -6,7 +6,7 @@
 	/**
 	 * Barre du mode édition : disposition de cet écran, bibliothèque, enregistrement.
 	 * @type {{
-	 *   library: { key: string, title: string, note: string, from?: string, category?: string, placed?: string[], onadd: () => void }[],
+	 *   library: { key: string, title: string, note: string, from?: string, category?: string, placed?: string[], here?: boolean, onadd: () => void }[],
 	 *   services: { name: string, severity: string }[],
 	 *   providers: { id: string, severity: string }[],
 	 *   saving: boolean,
@@ -270,7 +270,7 @@
 			{#each groups as group (group.id)}
 				<h3>{group.label}</h3>
 				{#each group.entries as item (item.key)}
-					<div class="row">
+					<div class="row" class:here={item.here}>
 						<span class="grow-1"
 							><span class="name">{item.title}</span><span class="note">{item.note}</span
 							>{#if item.from}<span class="from"
@@ -283,8 +283,11 @@
 							<button
 								type="button"
 								class="cmd cw-chain-item"
-								aria-label={t('Ajouter {name}', { name: item.title })}
-								onclick={item.onadd}>{t('AJOUTER')}</button
+								disabled={item.here}
+								aria-label={item.here
+									? t('{name} est déjà sur ce desk', { name: item.title })
+									: t('Ajouter {name}', { name: item.title })}
+								onclick={item.onadd}>{item.here ? t('POSÉE') : t('AJOUTER')}</button
 							>
 						</div>
 					</div>
@@ -435,6 +438,9 @@
 		min-height: var(--hit);
 		padding: 0.15rem 0;
 		border-top: 1px solid var(--color-line);
+	}
+	.row.here .grow-1 {
+		opacity: 0.45;
 	}
 	.grow-1 {
 		flex: 1;

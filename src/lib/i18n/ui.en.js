@@ -322,6 +322,8 @@ export const UI_EN = {
 		'Desk built from your APIs. Adjust it, then SAVE; CANCEL empties it.',
 	'VOIR SES CARTES': 'SHOW ITS CARDS',
 	'Ajouter {name}': 'Add {name}',
+	'{name} est déjà sur ce desk': '{name} is already on this desk',
+	POSÉE: 'PLACED',
 	'Aucune carte pour « {query} ».': 'No card matching “{query}”.',
 	'Toutes les cartes sont déjà sur le tableau de bord.': 'All cards are already on the dashboard.',
 	'Critique ouvre le bandeau d’alerte, Avertissement s’affiche dans la carte Alertes, Info s’inscrit dans le journal.':

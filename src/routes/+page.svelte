@@ -2078,7 +2078,10 @@
 				.filter(({ widgets }) =>
 					widgets.some((/** @type {any} */ w) =>
 						w.type === type
-							? !source || cardSource(w, instances) === source
+							? !source ||
+								(w.sources?.length
+									? w.sources.includes(source)
+									: cardSource(w, instances) === source)
 							: w.type === 'tabs' && (w.tabs?.length ? w.tabs : DEFAULT_TABS).includes(type)
 					)
 				)
@@ -2105,8 +2108,8 @@
 			editMessage = t('{name} ajoutée à la première place libre.', { name });
 			playUi('drop');
 		};
-		/** Une carte à source unique sur une source précise (un deuxième hyperviseur). @param {string} type @param {string} name */
-		const onSource = (type, name) =>
+		/** Une carte à source unique sur une source précise (un deuxième hyperviseur). @param {string} type @param {string} name @param {boolean} [here] */
+		const onSource = (type, name, here = false) =>
 			entries.push({
 				key: `${type}@${name}`,
 				title: titleOf(type),
@@ -2114,6 +2117,7 @@
 				from: cardFeeds(type, instances, name),
 				category: WIDGETS[type].meta.category,
 				placed: placedIn(type, name),
+				here,
 				onadd: () => add(type, [name])
 			});
 		for (const type of Object.keys(WIDGETS)) {
@@ -2128,6 +2132,7 @@
 					from: cardFeeds(type, instances),
 					category: WIDGETS[type].meta.category,
 					placed: type === 'tabs' || type === 'frame' ? [] : placedIn(type),
+					here: false,
 					onadd: () => add(type, [])
 				});
 				// Pas encore posée, elle lit la première source : les suivantes ont chacune leur ligne.
@@ -2149,13 +2154,30 @@
 						note: 'd’autres caméras',
 						category: WIDGETS[type].meta.category,
 						placed: placedIn(type),
+						here: false,
 						onadd: () => add(type, [])
 					});
+					continue;
 				}
 			}
-			// Déjà sur le desk : une carte à source unique revient pour chaque source qu'elle n'affiche pas
-			// encore (un deuxième hyperviseur). Les autres n'ont qu'une place par desk.
-			for (const name of freeSources(type, placed, instances)) onSource(type, name);
+			// Déjà sur le desk : une carte multi-sources reste active pour ses sources libres et grisée pour
+			// celles déjà posées ; une carte simple reste visible et grisée plutôt que de disparaître.
+			const choices = sourceChoices(type, instances).map((choice) => choice.name);
+			if (choices.length > 1) {
+				const free = new Set(freeSources(type, placed, instances));
+				for (const name of choices) onSource(type, name, !free.has(name));
+				continue;
+			}
+			entries.push({
+				key: type,
+				title: titleOf(type),
+				note: WIDGETS[type].meta.description ?? '',
+				from: cardFeeds(type, instances),
+				category: WIDGETS[type].meta.category,
+				placed: placedIn(type),
+				here: true,
+				onadd: () => {}
+			});
 		}
 		return entries;
 	});
