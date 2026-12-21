@@ -3,8 +3,12 @@
 Les versions suivent [SemVer](https://semver.org/lang/fr/) : avant 1.0, une version mineure peut changer le YAML,
 toujours relu sans perte (l'ancien format se convertit au premier enregistrement).
 
-## 0.11.1 — 20 décembre 2026
+## Non publié
 
+- **Services : des socles en colonnes, mieux détachés.** En taille M, les socles se rangent côte à côte comme en S et
+  en L, chacun sur sa part de largeur, ses tuiles de haut en bas ; sur un écran étroit, ils s'empilent. Dans les trois
+  tailles, chaque socle devient une petite carte dans la carte (angles coupés, liseré, fond un peu plus clair) au lieu
+  du simple filet qui les séparait.
 - **Nommer un appareil du réseau.** `devices:` dans le YAML nomme un appareil par son adresse MAC, avec sa classe si
   on veut : ce nom remplace celui de la box ou du routeur dans la liste des appareils de la carte Box. En coulisse, la
   Freebox, OpenWrt et OPNsense rendent leurs appareils dans une même forme (classe, Wi-Fi ou câble, borne, signal),
@@ -19,6 +23,9 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   avec jeton d'application et clé utilisateur stockés dans `.env`, appareil et son en option, priorités adaptées à la
   gravité (basse pour les rétablissements/bilans, normale pour les avertissements et essais, haute pour les critiques — ou
   urgence `priority: 2` avec `retry`/`expire` sur option `emergency: true`) et lien cliquable vers Preemdesk.
+
+## 0.11.1 — 20 décembre 2026
+
 - **Une page ouverte suit les mises à jour.** Après une nouvelle image, un onglet resté ouvert se recharge seul au lieu
   de garder l'ancien code, qui pouvait écrire des réglages à l'ancienne (la taille des tuiles Services appliquée à
   toutes les cartes). Il attend la fin d'une édition, d'un aperçu ou d'une saisie ; un panel `/panel/<id>` se recharge

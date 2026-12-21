@@ -205,6 +205,11 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
 - **Groupes de Services** — `serviceGroupIds` déduit les filtres des tuiles reçues à chaque relevé. Les quatre groupes
   prédéfinis gardent leur ordre, leur traduction et leur couleur. Les autres suivent dans l'ordre de leur première
   apparition. Le nom d'origine sert de clé pour distinguer deux groupes même si leur casse seule diffère.
+- **Socles de Services** — Un socle par gestionnaire, côte à côte dans les trois tailles : en S un registre aux colonnes
+  comptées (`boardRows`), en M et en L une part de largeur (`shareOf` : ses tuiles, plus ses pods calmes par quatre) ; en
+  M, une grille de tuiles remplit cette part de haut en bas. Le cadre (`.socle`) est une petite carte : fond et liseré en
+  anneau dans `::before` et `::after`, comme `cw-panel`, jamais un `clip-path` sur le socle (le glitch en pose un, et la
+  cible tactile de ↗ en sortirait coupée). Sans groupement (`groupBy: false`), une seule section, sans nom ni cadre.
 - **Ordre des services** — Ordre « custom » dans `services` : un crayon à côté de ce choix rend les tuiles déplaçables dans leur gestionnaire, sans passer par le mode édition ; VALIDER écrit dans le YAML (`serviceOrder`).
 - **Éteint exprès** — `topology.switchedOff`, écrit par la topologie, les Alertes, le biomoniteur et la carte Services (bouton au
   survol d'une tuile tombée, à côté du lien et pas dedans). `switchedOff()` (`src/lib/providers/switched-off.js`) en déduit le

@@ -296,6 +296,8 @@
 		(options.xl ? 15 : 12) + (options.airy ? 6 : 0) + (options.logos ? 2.5 : 0)
 	);
 	const MANAGER_GAP_REM = 1;
+	/** Hauteur prise au-dessus des tuiles d'un socle : son en-tête et le rembourrage de son cadre. */
+	const SOCLE_HEAD_REM = 2.6;
 
 	/** @type {HTMLElement | undefined} */
 	let board = $state();
@@ -377,7 +379,9 @@
 		const withMeta = boardRows(counts, boardWidth, CELL_REM * rem, gap);
 		const nameOnly = boardRows(counts, boardWidth, NAME_REM * rem, gap);
 		if (!boardHeight) return withMeta;
-		const headerPx = displaySections.some((/** @type {any} */ s) => s.name) ? 1.6 * rem : 0;
+		const headerPx = displaySections.some((/** @type {any} */ s) => s.name)
+			? SOCLE_HEAD_REM * rem
+			: 0;
 		const maxPods = compactPods
 			? Math.max(0, ...displaySections.map((/** @type {any} */ s) => s.calm.length))
 			: 0;
@@ -400,6 +404,8 @@
 			}))
 		];
 	}
+	/** Part de largeur d'un socle en `md` et `lg` : ses tuiles, et ses pods calmes en puces. @param {any} section */
+	const shareOf = (section) => Math.max(1, section.mainCount + Math.ceil(section.calm.length / 4));
 	/** Sections du mode `lg` avec leur grille adaptative calculée sur leur part de largeur. */
 	const lgSections = $derived.by(() => {
 		if (size !== 'lg') return [];
@@ -408,7 +414,7 @@
 			return {
 				section,
 				items,
-				share: Math.max(1, items.length + Math.ceil(section.calm.length / 4))
+				share: shareOf(section)
 			};
 		});
 		const totalShare =
@@ -426,7 +432,10 @@
 				const podEstH = podCount
 					? Math.ceil(podCount / podCols) * (compactPods ? 1.3 : 1.75) * rem + 1.1 * rem
 					: 0;
-				const height = Math.max(90, boardHeight - (section.name ? 1.6 * rem : 0) - podEstH);
+				const height = Math.max(
+					90,
+					boardHeight - (section.name ? SOCLE_HEAD_REM * rem : 0) - podEstH
+				);
 				return {
 					section,
 					items,
@@ -859,6 +868,7 @@
 					{#each lgSections as { section, items, share, grid } (section.id)}
 						<section
 							class="xl-section"
+							class:socle={!!section.name}
 							style="--share:{share}"
 							aria-label={section.name || t('Services')}
 						>
@@ -881,7 +891,12 @@
 				<div class="md-wrap">
 					{#each displaySections as section (section.id)}
 						{@const items = mainEntriesOf(section)}
-						<section class="md-section" aria-label={section.name || t('Services')}>
+						<section
+							class="md-section"
+							class:socle={!!section.name}
+							style="--share:{shareOf(section)}"
+							aria-label={section.name || t('Services')}
+						>
 							{@render managerHead(section)}
 							{#if items.length}
 								<ul class="md-grid m-0 list-none p-0">
@@ -904,6 +919,7 @@
 					{#each displaySections as section (section.id)}
 						<section
 							class="manager"
+							class:socle={!!section.name}
 							style="--columns:{columnsOf(
 								compactPods ? Math.max(1, section.mainCount) : section.count
 							)}"
@@ -1165,7 +1181,7 @@
 		min-height: 0;
 		display: flex;
 		align-items: flex-start;
-		gap: 1rem;
+		gap: 0.75rem;
 		--row: max(1.75rem, 24px);
 		--line-max: 17rem;
 	}
@@ -1186,9 +1202,54 @@
 		flex-direction: column;
 		gap: 0.45rem;
 	}
-	.manager + .manager {
-		padding-left: 1rem;
-		border-left: 1px solid var(--color-line-soft);
+	/* Un socle par gestionnaire : une petite carte dans la carte (angles coupés, liseré en anneau, fond un peu plus
+	   clair), qui le détache de ses voisins. Fond et liseré sont des pseudo-éléments, comme sur `cw-panel` : un
+	   clip-path sur le socle couperait ses cibles tactiles et son glitch. */
+	.socle {
+		--cut: 0.6rem;
+		position: relative;
+		isolation: isolate;
+		padding: 0.45rem 0.6rem 0.55rem;
+	}
+	.socle::before,
+	.socle::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		pointer-events: none;
+	}
+	.socle::before {
+		background: rgb(255 255 255 / 0.03);
+		clip-path: polygon(
+			0 0,
+			calc(100% - var(--cut)) 0,
+			100% var(--cut),
+			100% 100%,
+			var(--cut) 100%,
+			0 calc(100% - var(--cut))
+		);
+	}
+	/* 1 px, et 1,41 px sur la diagonale pour que le trait garde la même épaisseur. */
+	.socle::after {
+		background: var(--color-line);
+		clip-path: polygon(
+			evenodd,
+			0 0,
+			calc(100% - var(--cut)) 0,
+			100% var(--cut),
+			100% 100%,
+			var(--cut) 100%,
+			0 calc(100% - var(--cut)),
+			0 0,
+			1px 1px,
+			calc(100% - var(--cut) - 0.41px) 1px,
+			calc(100% - 1px) calc(var(--cut) + 0.41px),
+			calc(100% - 1px) calc(100% - 1px),
+			calc(var(--cut) + 0.41px) calc(100% - 1px),
+			1px calc(100% - var(--cut) - 0.41px),
+			1px 1px
+		);
 	}
 	.manager-top {
 		display: flex;
@@ -1469,16 +1530,17 @@
 		color: var(--color-label);
 	}
 	/* Moyen (M) : tuiles 2 rangées de hauteur fixe (~2× une ligne `sm`), groupées ou à plat. */
+	/* Les socles côte à côte, comme en S et en L ; chacun prend sa part de largeur et range ses tuiles de haut en bas. */
 	.md-wrap {
 		flex: 1;
 		min-width: 0;
 		min-height: 0;
 		display: flex;
-		flex-direction: column;
-		gap: 0.85rem;
+		gap: 0.75rem;
 		overflow-y: auto;
 	}
 	.md-section {
+		flex: var(--share) 1 15rem;
 		display: flex;
 		flex-direction: column;
 		gap: 0.45rem;
@@ -1486,7 +1548,7 @@
 	}
 	.md-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(min(13.5rem, 100%), 1fr));
 		grid-auto-rows: 4.1rem;
 		gap: 0.45rem;
 	}
@@ -1505,7 +1567,7 @@
 		min-width: 0;
 		min-height: 0;
 		display: flex;
-		gap: 1rem;
+		gap: 0.75rem;
 	}
 	.xl-section {
 		flex: var(--share) 1 9rem;
@@ -1514,10 +1576,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.45rem;
-	}
-	.xl-section + .xl-section {
-		padding-left: 1rem;
-		border-left: 1px solid var(--color-line-soft);
 	}
 	.xl-grid {
 		flex: 1;
@@ -1784,9 +1842,11 @@
 		.manager {
 			max-width: none;
 		}
-		.manager + .manager {
-			padding-left: 0;
-			border-left: 0;
+		.md-wrap {
+			flex-direction: column;
+		}
+		.md-section {
+			flex: none;
 		}
 		.lines {
 			grid-auto-flow: row;
@@ -1809,9 +1869,11 @@
 		.manager {
 			max-width: none;
 		}
-		.manager + .manager {
-			padding-left: 0;
-			border-left: 0;
+		.md-wrap {
+			flex-direction: column;
+		}
+		.md-section {
+			flex: none;
 		}
 		.lines {
 			grid-auto-flow: row;
