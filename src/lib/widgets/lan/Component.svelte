@@ -562,7 +562,7 @@
 								>
 									<span class="dot">{pad.kind === 'hub' ? pad.count : ''}</span>
 									{#if !pad.mute}
-										<span class="lbl {pad.side}">
+										<span class="lbl {pad.side}" style:--wrap="{pad.wrap}px">
 											<b
 												>{pad.kind === 'hub'
 													? t('NON GÉRÉ')
@@ -1308,11 +1308,13 @@
 		transform: translateX(-50%);
 		align-items: center;
 	}
-	/* Un nom trop long pour la place d'un plot passe à la ligne plutôt que de toucher son voisin. */
+	/* Un nom trop long pour la place d'un plot passe à la ligne plutôt que de toucher son voisin ; un mot trop long
+	   pour une ligne se coupe en dernier recours. */
 	.lbl.below b {
 		width: max-content;
-		max-width: 118px;
+		max-width: var(--wrap, 118px);
 		white-space: normal;
+		overflow-wrap: anywhere;
 		text-align: center;
 	}
 	.lbl.right {
@@ -1322,6 +1324,13 @@
 		align-items: baseline;
 		gap: 0.4rem;
 		transform: translateY(-50%);
+	}
+	/* À droite d'un plot, le nom laisse au débit la place qui le sépare du voisin. */
+	.lbl.right b {
+		width: max-content;
+		max-width: calc(var(--wrap, 118px) - 8px);
+		white-space: normal;
+		overflow-wrap: anywhere;
 	}
 	.lbl.above {
 		bottom: calc(100% - 4px);

@@ -195,3 +195,106 @@ test('scène : un plot déplié écarte le suivant de la place des noms de ses a
 	});
 	assert.equal(closed.pads.filter((p) => p.k !== null && p.k !== undefined).length, 0);
 });
+
+test('scène : un réseau câblé chargé tient sans qu’un nom touche un autre nom ou un fil', async () => {
+	const { layoutScene } = await import('#lib/widgets/lan/layout.js');
+	/** @type {any[]} */ const devices = [];
+	const add = (/** @type {string} */ id, over = {}) => {
+		devices.push({
+			id,
+			name: `appareil ${id}`,
+			kind: 'server',
+			link: 'wired',
+			online: true,
+			...over
+		});
+		return id;
+	};
+	const many = (/** @type {string} */ p, /** @type {number} */ n) =>
+		Array.from({ length: n }, (_, i) => add(`${p}${i}`));
+	const boxPorts = [
+		...Array.from({ length: 4 }, (_, i) => ({
+			label: `d${i}`,
+			kind: 'device',
+			device: add(`d${i}`),
+			speed: 1000
+		})),
+		...[7, 5, 3].map((n, i) => ({
+			label: `h${i}`,
+			kind: 'hub',
+			behind: many(`h${i}-`, n),
+			count: n,
+			speed: 1000
+		})),
+		{ label: 's0', kind: 'switch', switch: 's0', speed: 10000 },
+		{ label: 's1', kind: 'switch', switch: 's1', speed: 1000 }
+	];
+	many('loose', 5).forEach((id) => (devices.find((d) => d.id === id).place = { type: 'unknown' }));
+	const switchOf = (/** @type {string} */ id) => ({
+		id,
+		name: id,
+		model: '',
+		boxPort: id,
+		ports: Array.from({ length: 16 }, (_, i) => {
+			const port = {
+				name: `${i + 1}`,
+				uplink: i === 15,
+				speed: 1000,
+				device: null,
+				behind: [],
+				count: 0
+			};
+			if (i % 4 === 1) return { ...port, behind: many(`${id}h${i}-`, 4), count: 4 };
+			if (i < 15) return { ...port, device: add(`${id}p${i}`) };
+			return port;
+		})
+	});
+	const scene = /** @type {any} */ ({
+		devices,
+		box: { ports: boxPorts },
+		switches: [switchOf('s0'), switchOf('s1')],
+		stars: []
+	});
+	const filters = { wifi: true, wired: true, offline: false, off: {}, open: {} };
+	for (const open of [true, false]) {
+		const layout = layoutScene(scene, filters, { limit: 8, picked: null, open });
+		// La place des noms, comme le composant les pose : sous un plot, sur la largeur où ils passent à la ligne ; à
+		// droite, le nom puis le débit.
+		const boxes = [
+			...layout.pads.map((/** @type {any} */ p) => ({
+				id: p.id,
+				r:
+					p.side === 'below'
+						? [p.x - p.wrap / 2, p.y + 12, p.x + p.wrap / 2, p.y + 40]
+						: [p.x + 14, p.y - 8, p.x + 14 + p.wrap - 8 + 60, p.y + 8]
+			})),
+			...layout.strips.map((/** @type {any} */ s) => ({
+				id: s.label,
+				r: [s.x, s.y, s.x + 90, s.y + 12]
+			}))
+		];
+		const hit = (/** @type {number[]} */ a, /** @type {number[]} */ b) =>
+			a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+		for (const [i, a] of boxes.entries())
+			for (const b of boxes.slice(i + 1))
+				assert.ok(!hit(a.r, b.r), `${open ? 'déplié' : 'replié'} : ${a.id} touche ${b.id}`);
+		for (const trace of layout.traces) {
+			const pts = [...trace.d.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((m) => [+m[1], +m[2]]);
+			for (const [k, [x1, y1]] of pts.slice(0, -1).entries()) {
+				const [x2, y2] = pts[k + 1];
+				const seg = [
+					Math.min(x1, x2),
+					Math.min(y1, y2),
+					Math.max(x1, x2) + 0.1,
+					Math.max(y1, y2) + 0.1
+				];
+				// Les fils d'un plot déplié partent de lui : ils ne comptent pas contre son propre nom.
+				for (const b of boxes)
+					assert.ok(
+						trace.id.startsWith(`child:${b.id}:`) || !hit(seg, b.r),
+						`${open ? 'déplié' : 'replié'} : le fil ${trace.id} traverse ${b.id}`
+					);
+			}
+		}
+	}
+});

@@ -466,7 +466,11 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   carte met à l'échelle (jusqu'à ×2) : les ports de la box en rangée sous elle et à sa gauche (`BOX_STEP`), les
   appareils dépliés pendant sous leur plot ; la box (`routerAt`, dessinée dans son repère à `ROUTER_S`) se pose au
   bout de la rangée. Le port le plus haut sur sa face tourne le plus loin d'elle, descend le moins bas et va au plot le
-  plus à gauche : aucun fil n'en croise un autre. Le SVG n'a pas de viewBox, et la scène fait glisser sa taille et son
+  plus à gauche : aucun fil n'en croise un autre. Les appareils sans port vu se rangent en colonnes (`LOOSE_W`) sous le
+  dernier niveau de ces fils, pas plus hautes que la plus longue liste dépliée ; un nom passe à la ligne à la largeur de
+  son plot (`wrap`, l'écart avec le voisin), et le fil d'un switch qui n'est pas le premier file par un couloir à
+  droite des switchs au-dessus plutôt qu'à travers leurs appareils. Un test pose un réseau câblé chargé et vérifie
+  qu'aucun nom n'en touche un autre ni un fil. Le SVG n'a pas de viewBox, et la scène fait glisser sa taille et son
   échelle : un dépliage ou une borne choisie recentre et zoome en douceur ; les étoiles s'empilent en colonne à droite, à la plus
   grande échelle (×0,7 à ×1,6) qui ne rend la scène ni plus haute que le câble, ni plus large que ne le permet la carte
   (`aspect`) ; l'étoile choisie (ou celle de l'appareil, du groupe choisi) prend toute l'échelle, les autres 0,55, et

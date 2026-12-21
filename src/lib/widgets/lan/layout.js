@@ -58,7 +58,9 @@ const UNFOLD_W = 90;
 /** L'écart entre deux ports de la box, rangés sous elle : la place d'un nom. */
 const BOX_STEP = 130;
 const PORT_W = 42;
-const PAD_STEP = 96;
+const PAD_STEP = 110;
+/** La largeur d'une colonne d'appareils sans port vu : le nom, puis le débit. */
+const LOOSE_W = 190;
 const R_OFF = 125;
 const R_ARC = 136;
 /** La place d'une étoile : ses arcs et les noms de ses points. */
@@ -175,9 +177,12 @@ export function layoutScene(
 		nextX += BOX_STEP + (entry.opened ? UNFOLD_W : 0);
 		return x;
 	});
-	const slotsEnd = Math.max(0, ...side.map((entry, i) => slotX[i] + (entry.opened ? 135 : 65)));
+	const slotsEnd = Math.max(0, ...side.map((entry, i) => slotX[i] + (entry.opened ? 180 : 65)));
 	const looseX = slotsEnd + 20;
-	const rowEnd = loose.length ? looseX + 150 : slotsEnd;
+	// Les sans-port vont en colonnes, pas plus hautes que la plus longue liste dépliée (4 au moins).
+	const looseRows = Math.max(4, ...side.map((entry) => (entry.opened ? entry.behind.length : 0)));
+	const looseCols = Math.ceil(loose.length / looseRows);
+	const rowEnd = loose.length ? looseX + looseCols * LOOSE_W - 20 : slotsEnd;
 	const { CHIP, CHIP_CX, GLOBE } = routerAt(Math.max(260, rowEnd + 40 + side.length * 8));
 
 	/** @type {any[]} */ const traces = [];
@@ -204,9 +209,11 @@ export function layoutScene(
 		if (flow >= FLOW_MIN)
 			flows.push({ id, d, color, fast: flow >= FLOW_FAST, wave: Boolean(end.dash) });
 	};
+	/** La largeur où passe à la ligne le nom d'un plot de rangée : l'écart avec son voisin, moins une marge. */
+	let wrap = BOX_STEP - 12;
 	/** Un plot du câble : un appareil, ou plusieurs derrière un même port. */
 	const pad = (/** @type {any} */ p) => {
-		pads.push({ ...p, picked: picked === p.id });
+		pads.push({ ...p, wrap, picked: picked === p.id });
 		blocks.push(
 			p.side === 'below'
 				? [p.x - 50, p.y - 12, p.x + 50, p.y + 40]
@@ -311,19 +318,30 @@ export function layoutScene(
 		if (entry.d) devicePad(entry.d, x, padY, 'below');
 		else {
 			hubPad(entry.id, entry.behind, port.count, x, padY, 'below', flow);
-			if (entry.opened) unfold(entry.id, color, entry.behind, x - 11, padY, x - 40, padY + 52);
+			if (entry.opened) unfold(entry.id, color, entry.behind, x - 11, padY, x - 40, padY + 62);
 		}
 	});
-	// Câblés et en ligne, mais vus sur aucun port : une colonne au bout de la rangée, sans fil.
+	// Câblés et en ligne, mais vus sur aucun port : une colonne au bout de la rangée, sans fil, sous le dernier
+	// niveau des fils qui la traversent pour gagner leur plot.
 	if (loose.length) {
-		strips.push({ label: 'loose', x: looseX - 10, y: padY - 34 });
-		loose.forEach((d, i) => devicePad(d, looseX, padY - 6 + i * CHILD_STEP, 'right'));
+		strips.push({ label: 'loose', x: looseX - 10, y: padY - 14 });
+		loose.forEach((d, i) =>
+			devicePad(
+				d,
+				looseX + Math.floor(i / looseRows) * LOOSE_W,
+				padY + 16 + (i % looseRows) * CHILD_STEP,
+				'right'
+			)
+		);
 	}
+	wrap = PAD_STEP - 12;
 
 	// Les switchs SNMP, l'un sous l'autre : un fil par port, vers l'appareil vu derrière.
 	/** @type {any[]} */
 	const switches = [];
 	let top = Math.max(272, bottom + 40);
+	/** Le bord droit des switchs déjà posés : le fil d'un switch plus bas passe à sa droite. */
+	let shelf = -Infinity;
 	for (const [k, sw] of (scene.switches ?? []).entries()) {
 		const many = sw.ports.length > 12;
 		const ports = sw.ports.filter(
@@ -379,21 +397,33 @@ export function layoutScene(
 				if (opened)
 					below = Math.max(
 						below,
-						unfold(id, color, behind, padX - 11, padY, padX - 40, padY + 52) + 12
+						unfold(id, color, behind, padX - 11, padY, padX - 40, padY + 62) + 12
 					);
 			}
 		});
 		const width = Math.max(ports.length * PORT_W + 16, nextX - 41);
 		right = Math.max(right, 14 + width);
+		shelf = Math.max(shelf, 30 + width);
 		blocks.push([14, top, 30 + ports.length * PORT_W, top + 78]);
 		// Le fil de la box descend vers la prise qui remonte vers elle.
 		const uplink = facade.find((p) => p.uplink);
 		const boxPort = switchPorts.find((p) => p.switch === sw.id);
 		if (boxPort) {
 			const toX = uplink ? uplink.x + 19 : 22 + 19;
+			const [sx, sy, level] = [CHIP_CX + k * 14, CHIP.y + CHIP.h - k * 7, top - 12 - k * 8];
+			// Sous le premier switch, le fil d'un autre ne descend pas à travers ses appareils : il file d'abord vers un
+			// couloir à leur droite (le suivant plus à droite et plus haut, sans croiser le précédent).
+			const lane = k > 0 ? Math.max(sx + 12, shelf + k * 8) : sx;
+			const jog = CHIP.y + CHIP.h + 40 - k * 8;
+			if (lane !== sx) {
+				blocks.push([lane - 4, jog, lane + 4, level]);
+				right = Math.max(right, lane + 10);
+			}
 			wire(
 				`uplink:${sw.id}`,
-				bus(CHIP_CX + k * 14, CHIP.y + CHIP.h - k * 7, toX, top + 24, top - 12 - k * 8),
+				lane === sx
+					? bus(sx, sy, toX, top + 24, level)
+					: `M${sx},${sy} L${sx},${jog - 6} L${sx + 6},${jog} L${lane - 6},${jog} L${lane},${jog + 6} L${lane},${level - 6} L${lane - 6},${level} L${toX + 6},${level} L${toX},${level + 6} L${toX},${top + 24}`,
 				speedColor(boxPort.speed),
 				(boxPort.down ?? 0) + (boxPort.up ?? 0)
 			);
