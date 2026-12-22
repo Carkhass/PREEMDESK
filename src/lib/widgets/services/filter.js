@@ -116,6 +116,25 @@ export function xlGrid(count, width, height, targetRatio = 2.45, minTileWidth = 
 	}
 	return { cols: best.cols, rows: best.rows };
 }
+
+/**
+ * Taille M : autant de colonnes que la largeur en porte, à la hauteur normale d'une tuile. Si les rangées
+ * débordent, le découpage de L, qui remplit la hauteur donnée (`fill`) : M ne défile pas là où L tient.
+ * @param {number} count
+ * @param {number} width
+ * @param {number} height 0 tant que la carte n'est pas mesurée.
+ * @param {{ width: number, height: number, gap: number, minWidth: number }} tile
+ * @returns {{ cols: number, rows: number, fill: boolean }}
+ */
+export function mdGrid(count, width, height, tile) {
+	const cols = Math.max(1, Math.floor((width + tile.gap) / (tile.width + tile.gap)));
+	const rows = Math.max(1, Math.ceil(count / cols));
+	if (!height || rows * (tile.height + tile.gap) - tile.gap <= height) {
+		return { cols, rows, fill: false };
+	}
+	return { ...xlGrid(count, width, height, undefined, tile.minWidth), fill: true };
+}
+
 const STATE_RANK = { off: 0, warn: 1 };
 
 /**

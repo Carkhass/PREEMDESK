@@ -13,6 +13,7 @@
 	import {
 		boardRows,
 		filterServices,
+		mdGrid,
 		moveWithin,
 		orderServices,
 		serviceGroupIds,
@@ -406,6 +407,44 @@
 	}
 	/** Part de largeur d'un socle en `md` et `lg` : ses tuiles, et ses pods calmes en puces. @param {any} section */
 	const shareOf = (section) => Math.max(1, section.mainCount + Math.ceil(section.calm.length / 4));
+	/** Hauteur estimée des pods calmes d'un socle large de `width` px. @param {any} section @param {number} width */
+	function podsHeight(section, width) {
+		const count = section.calm.length;
+		if (!count) return 0;
+		const cols = Math.max(1, Math.floor(width / ((compactPods ? 6.5 : 11) * rem)));
+		return Math.ceil(count / cols) * (compactPods ? 1.3 : 1.75) * rem + 1.1 * rem;
+	}
+	/** Sections du mode `md` : la largeur de chaque socle (15 rem, puis sa part du reste) et sa grille. */
+	const mdSections = $derived.by(() => {
+		if (size !== 'md') return [];
+		const total = displaySections.reduce(
+			(/** @type {number} */ sum, /** @type {any} */ section) => sum + shareOf(section),
+			0
+		);
+		const free = boardWidth - (displaySections.length - 1) * 0.75 * rem;
+		const base = Math.min(15 * rem, free / displaySections.length);
+		return displaySections.map((/** @type {any} */ section) => {
+			const share = shareOf(section);
+			const width =
+				base +
+				((free - base * displaySections.length) * share) / total -
+				(section.name ? 1.2 * rem : 0);
+			const height =
+				boardHeight - (section.name ? SOCLE_HEAD_REM * rem : 0) - podsHeight(section, width);
+			const items = mainEntriesOf(section);
+			return {
+				section,
+				items,
+				share,
+				grid: mdGrid(items.length, width, boardHeight && Math.max(90, height), {
+					width: 13.5 * rem,
+					height: 4.1 * rem,
+					gap: 0.45 * rem,
+					minWidth: 10 * rem
+				})
+			};
+		});
+	});
 	/** Sections du mode `lg` avec leur grille adaptative calculée sur leur part de largeur. */
 	const lgSections = $derived.by(() => {
 		if (size !== 'lg') return [];
@@ -425,16 +464,9 @@
 		return list.map(
 			(/** @type {{ section: any, items: any[], share: number }} */ { section, items, share }) => {
 				const width = Math.max(140, (usableW * share) / totalShare);
-				const podCount = section.calm.length;
-				const podCols = compactPods
-					? Math.max(1, Math.floor(width / (6.5 * rem)))
-					: Math.max(1, Math.floor(width / (11 * rem)));
-				const podEstH = podCount
-					? Math.ceil(podCount / podCols) * (compactPods ? 1.3 : 1.75) * rem + 1.1 * rem
-					: 0;
 				const height = Math.max(
 					90,
-					boardHeight - (section.name ? SOCLE_HEAD_REM * rem : 0) - podEstH
+					boardHeight - (section.name ? SOCLE_HEAD_REM * rem : 0) - podsHeight(section, width)
 				);
 				return {
 					section,
@@ -889,17 +921,20 @@
 				</div>
 			{:else if size === 'md'}
 				<div class="md-wrap">
-					{#each displaySections as section (section.id)}
-						{@const items = mainEntriesOf(section)}
+					{#each mdSections as { section, items, share, grid } (section.id)}
 						<section
 							class="md-section"
 							class:cw-socle={!!section.name}
-							style="--share:{shareOf(section)}"
+							style="--share:{share}"
 							aria-label={section.name || t('Services')}
 						>
 							{@render managerHead(section)}
 							{#if items.length}
-								<ul class="md-grid m-0 list-none p-0">
+								<ul
+									class="md-grid m-0 list-none p-0"
+									class:fill={grid.fill}
+									style="--cols:{grid.cols};--rows:{grid.rows}"
+								>
 									{#each items as item ((item.pod ? 'pod:' : 'svc:') + item.from + ':' + item.name)}
 										{@render tileCard(item)}
 									{/each}
@@ -1503,14 +1538,34 @@
 		grid-auto-rows: 4.1rem;
 		gap: 0.45rem;
 	}
-	.md-grid .xl-tile {
+	.md-grid:not(.fill) .xl-tile {
 		--logo-size: max(1.65rem, 26px);
 	}
-	.md-grid .xl-name {
+	.md-grid:not(.fill) .xl-name {
 		font-size: 1.15rem;
 	}
-	.md-grid .xl-meta {
+	.md-grid:not(.fill) .xl-meta {
 		font-size: 0.72rem;
+	}
+	/* Au doigt, une tuile garde 44 px, quitte à défiler. */
+	@media (pointer: coarse) {
+		.md-grid {
+			--tap: 44px;
+		}
+	}
+	/* Socles côte à côte : la hauteur est comptée, les rangées qui débordent se partagent la place (`mdGrid`).
+	   Empilés (écran ou carte étroits), la page défile et les tuiles gardent leur taille. */
+	@media (min-width: 1180.02px) {
+		@container (min-width: 34.01rem) {
+			.md-grid {
+				grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+			}
+			.md-grid.fill {
+				flex: 1;
+				min-height: 0;
+				grid-template-rows: repeat(var(--rows), minmax(var(--tap, 0), 1fr));
+			}
+		}
 	}
 	/* Grand (L) : grille adaptative de tuiles horizontales (2 rangées), proportionnelle par socle si groupé. */
 	.xl-sections {
@@ -1689,6 +1744,15 @@
 			padding-top: 0;
 			border-top: 0;
 			min-height: 0;
+		}
+	}
+	/* Trop basse pour deux lignes : le nom seul, comme en S, plutôt qu'un texte coupé. */
+	@container (max-height: 30px) {
+		.xl-top {
+			grid-row: 1 / -1;
+		}
+		.xl-bottom {
+			display: none;
 		}
 	}
 	/* Conteneurs calmes dans leur socle : soit en puces inline (compact), soit en lignes hauteur `S`. */

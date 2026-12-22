@@ -59,6 +59,7 @@ import {
 import {
 	filterServices,
 	boardRows,
+	mdGrid,
 	moveName,
 	moveWithin,
 	orderServices,
@@ -553,6 +554,18 @@ test('services : le moins de rangées possible, tant que tout tient en largeur',
 	assert.equal(boardRows([3, 5], 50, 100), 5);
 	assert.equal(boardRows([], 1000, 100), 1);
 	assert.equal(boardRows([0, 4], 1000, 100), 1);
+});
+
+test('services : en M, les tuiles se serrent au lieu de déborder', () => {
+	const tile = { width: 200, height: 60, gap: 10, minWidth: 150 };
+	// Assez haut : la taille normale, autant de colonnes que la largeur en porte.
+	assert.deepEqual(mdGrid(12, 630, 300, tile), { cols: 3, rows: 4, fill: false });
+	// Pas encore mesurée : pareil.
+	assert.equal(mdGrid(12, 630, 0, tile).fill, false);
+	// Trop bas : la grille se partage la hauteur, et toutes les tuiles y ont leur place.
+	const tight = mdGrid(12, 630, 200, tile);
+	assert.equal(tight.fill, true);
+	assert.ok(tight.cols * tight.rows >= 12);
 });
 
 test("desk : seul ce qu'il affiche est à interroger, onglets compris", () => {
