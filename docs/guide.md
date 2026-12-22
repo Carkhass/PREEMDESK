@@ -205,7 +205,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   (`ambiances:`, à renommer là) ; REMPLACER l'écrase. Le rail de gauche saute d'un sujet à l'autre ; ANNULER oublie l'aperçu, ENREGISTRER l'écrit.
   L'aperçu reste dans l'onglet : un rechargement l'oublie, un favori ne le garde pas.
 - **Une ambiance à soi.** Le panneau Réglages règle sans YAML : cinq thèmes (jaune, cyan, rose, signature, synthwave)
-  et le perso ; le fond (noir, CRT, néon, rétro, image) ; des cartes en verre ou holographiques, leur opacité, la
+  et le perso ; le fond (noir, CRT, néon, rétro, image) ; des cartes en verre ou holographiques, quatre styles de
+  titres de cartes (`classic`, `placed`, `straddle`, `engraved`), leur opacité, la
   couleur et l'épaisseur de leur trait ; les lignes de balayage, le halo, des jauges crantées ou néon ; le relais du
   titre et du badge dans l'en-tête. « Taille de l'interface » (80 à 130 %) agrandit tout d'un coup, pour un écran vu
   de loin.
@@ -965,7 +966,7 @@ semble parti, mais rien n'arrive. Un petit relais sur le réseau de l'hôte suff
     image: alpine/socat
     network_mode: host
     restart: unless-stopped
-    command: UDP4-RECVFROM:9009,fork UDP4-DATAGRAM:192.168.1.255:9,broadcast
+    command: -T 2 UDP4-RECVFROM:9009,reuseaddr,fork UDP4-DATAGRAM:192.168.1.255:9,broadcast
 ```
 
 ```yaml

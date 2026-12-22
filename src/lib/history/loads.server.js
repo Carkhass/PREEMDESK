@@ -80,6 +80,14 @@ export function createLoadMemory(saved) {
 		saved() {
 			dirty = false;
 		},
+		/** Retire les relevés expirés et les machines devenues vides. @param {number} [now] */
+		prune(now = Date.now()) {
+			for (const [name, list] of lists) {
+				const kept = recent(list, now);
+				if (kept.length) lists.set(name, kept);
+				else lists.delete(name);
+			}
+		},
 		toJSON() {
 			return Object.fromEntries(lists);
 		}
@@ -120,6 +128,7 @@ export function keepLoads(name, loads, how) {
 export function saveLoads() {
 	const loads = memory();
 	if (!loads.dirty) return;
+	loads.prune();
 	try {
 		mkdirSync(HISTORY_DIR, { recursive: true });
 		writeFileSync(`${FILE}.tmp`, JSON.stringify(loads));

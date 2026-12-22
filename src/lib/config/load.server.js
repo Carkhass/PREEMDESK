@@ -513,7 +513,7 @@ function commitPlan(text, plan, prefix, cause) {
 			errors: errors.map(({ key, line, message }) => ({
 				field: key.replace(`${prefix}.`, ''),
 				message: key.startsWith(prefix)
-					? key.endsWith('.url') || key.endsWith('.href')
+					? key.endsWith('.url') || key.endsWith('.href') || key.endsWith('.sensors')
 						? 'adresse invalide : elle commence par http:// ou https://'
 						: message
 					: `${line ? `ligne ${line}, ` : ''}${key} : ${message}`

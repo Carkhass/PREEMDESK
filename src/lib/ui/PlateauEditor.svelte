@@ -206,8 +206,8 @@
 </div>
 
 <style>
-	/* Un titre posé sur le trait dépasserait au-dessus de la poignée, qui dit le même texte. */
-	:global([data-card-title] [data-slot]:has(> .editor) h2.cw-tag) {
+	/* Un titre ou ses commandes posés sur le trait dépasseraient autour de la poignée. */
+	:global([data-card-title] [data-slot]:has(> .editor) :is(h2.cw-tag, .actions, .card-state)) {
 		visibility: hidden;
 	}
 	.editor {

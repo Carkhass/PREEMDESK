@@ -35,6 +35,12 @@ export function GET({ cookies }) {
 /** @type {import('./$types').RequestHandler} */
 export async function POST({ request, url, cookies, locals }) {
 	checkOrigin(request, url);
+	if (!(request.headers.get('content-type') ?? '').startsWith('application/json')) {
+		error(415, 'JSON attendu');
+	}
+	if (Number(request.headers.get('content-length') ?? 0) > 4096) {
+		error(413, 'Requête trop lourde');
+	}
 	const password = readPassword();
 	if (!password || adminClosedBy()) error(403, 'Mode admin indisponible');
 	const throttle = unlockThrottle();

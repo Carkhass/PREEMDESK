@@ -646,13 +646,14 @@
 							{/if}
 						{:else if tile.type === 'storage'}
 							{@const vols = (d.volumes ?? []).slice(0, 2)}
+							{@const multiHost = (d.hosts?.length ?? 0) > 1}
 							{#if tile.view === 'ring'}
 								<div class="lcd-rings" class:single={vols.length === 1}>
-									{#each vols as vol, vi (vol.name)}
+									{#each vols as vol, vi (vol.host ? `${vol.host}/${vol.name}` : `${vi}:${vol.name}`)}
 										{@const p = pct(vol.pct)}
 										{@render lcdRing(
 											p,
-											vol.name,
+											multiHost && vol.host ? `${vol.host} · ${vol.name}` : vol.name,
 											(p ?? 0) >= 85 ? 'var(--color-warn)' : vi === 1 ? 'var(--sec)' : 'var(--acc)',
 											vol.value ? String(vol.value) : ''
 										)}
@@ -660,10 +661,12 @@
 								</div>
 							{:else}
 								<div class="dual-bars">
-									{#each vols as vol, vi (vol.name)}
+									{#each vols as vol, vi (vol.host ? `${vol.host}/${vol.name}` : `${vi}:${vol.name}`)}
 										<div class="bar-row">
 											<div class="bar-meta">
-												<span class="bl">{vol.name}</span>
+												<span class="bl"
+													>{multiHost && vol.host ? `${vol.host} · ${vol.name}` : vol.name}</span
+												>
 												<span class="bv" class:sec={vi === 1}
 													>{pct(vol.pct) ?? '—'}<small>%</small></span
 												>

@@ -1,4 +1,5 @@
 import { t } from '#lib/i18n/t.js';
+import { clearWake } from './wake.svelte.js';
 
 /**
  * Le mode admin vu de la page, partagé entre l'en-tête (son badge, LOCK), le panneau des réglages, le
@@ -21,6 +22,7 @@ export function setAdmin(state) {
 	Object.assign(adminMode, state ?? { closedBy: 'outside', unlocked: false, leftMs: 0 });
 	clearTimeout(timer);
 	if (adminMode.unlocked) timer = setTimeout(refreshAdmin, adminMode.leftMs + 500);
+	else clearWake();
 }
 
 /** @param {RequestInit} [init] */

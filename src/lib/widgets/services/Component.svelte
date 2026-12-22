@@ -412,7 +412,7 @@
 		const count = section.calm.length;
 		if (!count) return 0;
 		const cols = Math.max(1, Math.floor(width / ((compactPods ? 6.5 : 11) * rem)));
-		return Math.ceil(count / cols) * (compactPods ? 1.3 : 1.75) * rem + 1.1 * rem;
+		return Math.ceil(count / cols) * (compactPods ? 1.3 : 1.75) * rem + 1.55 * rem;
 	}
 	/** Sections du mode `md` : la largeur de chaque socle (15 rem, puis sa part du reste) et sa grille. */
 	const mdSections = $derived.by(() => {
@@ -436,7 +436,7 @@
 				section,
 				items,
 				share,
-				grid: mdGrid(items.length, width, boardHeight && Math.max(90, height), {
+				grid: mdGrid(items.length, width, boardHeight ? Math.max(1, height) : 0, {
 					width: 13.5 * rem,
 					height: 4.1 * rem,
 					gap: 0.45 * rem,
@@ -1531,6 +1531,7 @@
 		flex-direction: column;
 		gap: 0.45rem;
 		min-width: 0;
+		min-height: 0;
 	}
 	.md-grid {
 		display: grid;
@@ -1731,7 +1732,7 @@
 		}
 	}
 	@container (max-height: 48px) {
-		.xl-tile {
+		.xl-top {
 			--logo-size: max(1.45rem, 22px);
 		}
 		.xl-name {
@@ -1747,9 +1748,10 @@
 		}
 	}
 	/* Trop basse pour deux lignes : le nom seul, comme en S, plutôt qu'un texte coupé. */
-	@container (max-height: 30px) {
+	@container (max-height: 38px) {
 		.xl-top {
 			grid-row: 1 / -1;
+			--logo-size: max(1.15rem, 18px);
 		}
 		.xl-bottom {
 			display: none;

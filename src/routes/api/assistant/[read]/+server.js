@@ -1,15 +1,16 @@
 import { error, json } from '@sveltejs/kit';
-import { hasSession } from '#lib/auth/guard.server.js';
+import { touch } from '#lib/auth/admin-mode.server.js';
+import { requireAdminRead } from '#lib/auth/guard.server.js';
 import { levelOf } from '#lib/assistant/reads.js';
 import { ReadError, runRead } from '#lib/assistant/reads.server.js';
 
 /**
  * Une lecture de l'assistant, telle qu'elle partirait vers un modèle : masquée, à son niveau. Les paramètres de
  * l'adresse sont ses arguments (`/api/assistant/container_logs?name=sonarr&minutes=30&level=logs`). Du réseau
- * local (hooks.server.js), avec la session admin.
+ * local (hooks.server.js), en mode admin.
  */
 export async function GET({ params, url, cookies }) {
-	if (!hasSession(cookies)) error(401, 'Session admin requise');
+	touch(requireAdminRead(cookies));
 	const { level: asked, ...args } = Object.fromEntries(url.searchParams);
 	const level = levelOf(asked);
 	try {

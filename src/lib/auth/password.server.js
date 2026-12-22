@@ -42,7 +42,7 @@ export async function hashPassword(password) {
  */
 export async function verifyHash(password, hash) {
 	const match = FORMAT.exec(hash);
-	if (!match || typeof password !== 'string') return false;
+	if (!match || typeof password !== 'string' || password.length > 1024) return false;
 	const [, N, r, p, salt, expected] = match;
 	const wanted = Buffer.from(expected, 'base64url');
 	try {

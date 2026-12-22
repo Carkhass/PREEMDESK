@@ -238,10 +238,24 @@ test('mode admin : POST l’ouvre avec la session des réglages, DELETE referme 
 	assert.ok(isUnlocked(token));
 	assert.ok(verifySession(jar.get('preemdesk_session'), password));
 
+	// L'assistant suit le mode admin (15 min), pas la seule session /settings (12 h).
+	const { GET: assistantGet } = await import('../src/routes/api/assistant/chat/+server.js');
+	assert.equal((await assistantGet(/** @type {any} */ ({ cookies }))).status, 200);
+	lock(token);
+	assert.throws(() => assistantGet(/** @type {any} */ ({ cookies })), { status: 401 });
+	const reopened = await (await call(POST, 'http://desk.lan', { password })).json();
+	assert.ok(reopened.ok && reopened.unlocked);
+	const token2 = jar.get('preemdesk_admin');
+
 	const closed = await (await call(DELETE, 'http://desk.lan', {})).json();
 	assert.equal(closed.unlocked, false);
-	assert.ok(!isUnlocked(token), 'le jeton est mort côté serveur, pas seulement le cookie');
+	assert.ok(!isUnlocked(token2), 'le jeton est mort côté serveur, pas seulement le cookie');
 	assert.equal(jar.size, 0);
+
+	// Un jeton expiré ne se ressuscite jamais par touch().
+	const expired = unlock(1000);
+	assert.equal(touch(expired, 1000 + IDLE_MS + 1), false);
+	assert.equal(isUnlocked(expired, 1000 + IDLE_MS + 2), false);
 
 	process.env.PREEMDESK_READONLY = '1';
 	await assert.rejects(call(POST, 'http://desk.lan', { password }), { status: 403 });

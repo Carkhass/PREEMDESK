@@ -1116,6 +1116,9 @@
 		/* À la largeur du sous-titre : 0,6 em par signe en mono, soit 0.372rem, et ses marges. */
 		--step: max(2rem, 100% - var(--tab) - 0.7rem - var(--signs) * 0.372rem);
 	}
+	.node.tabbed.can-zoom {
+		--step: max(2rem, 100% - var(--tab) - 2.4rem - var(--signs) * 0.372rem);
+	}
 	/* Le fond, puis le trait en anneau, comme `cw-panel`. */
 	.node::before,
 	.node::after {
@@ -1176,6 +1179,9 @@
 		/* Le fondu de `cw-clip`, plus court : il sert aussi de marge droite. */
 		mask-image: linear-gradient(to right, #000 calc(100% - 0.5rem), transparent);
 	}
+	.node.tabbed.can-zoom .sub {
+		right: 1.7rem;
+	}
 	.node.tabbed .sub > span {
 		padding-right: 0.5rem;
 	}
@@ -1228,7 +1234,8 @@
 		white-space: nowrap;
 	}
 	.node.off b,
-	.node.off .sub {
+	.node.off .sub,
+	.node.tabbed.off .sub {
 		color: var(--color-red);
 	}
 	.legend {
@@ -1318,6 +1325,7 @@
 		pointer-events: auto;
 		border-left: 1px solid var(--color-line);
 		background: #000;
+		clip-path: polygon(0 0, 100% 0, 100% calc(100% - 0.3rem), calc(100% - 0.3rem) 100%, 0 100%);
 		color: var(--color-label);
 		font-size: 0.8rem;
 		opacity: 0;

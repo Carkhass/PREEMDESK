@@ -132,7 +132,7 @@ export function mdGrid(count, width, height, tile) {
 	if (!height || rows * (tile.height + tile.gap) - tile.gap <= height) {
 		return { cols, rows, fill: false };
 	}
-	return { ...xlGrid(count, width, height, undefined, tile.minWidth), fill: true };
+	return { ...xlGrid(count, width, Math.max(90, height), undefined, tile.minWidth), fill: true };
 }
 
 const STATE_RANK = { off: 0, warn: 1 };

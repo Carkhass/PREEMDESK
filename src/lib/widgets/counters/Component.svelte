@@ -58,7 +58,7 @@
 <style>
 	.gear-spot {
 		position: absolute;
-		top: 0.25rem;
+		top: calc(var(--line-top, 0px) + 0.25rem);
 		right: 0.25rem;
 		z-index: 2;
 		opacity: 0;

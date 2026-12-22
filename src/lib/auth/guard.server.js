@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { canEditConfig, readPassword } from '#lib/config/load.server.js';
 import { isTrustedRequest } from '#lib/zones.server.js';
+import { ADMIN_COOKIE, isUnlocked, touch } from './admin-mode.server.js';
 import { sameOrigin } from './origin.js';
 import { SESSION_COOKIE, verifySession } from './session.server.js';
 
@@ -85,4 +86,24 @@ export function hasSession(cookies) {
 export function requireSession(request, url, cookies, options) {
 	checkWriteRequest(request, url, options);
 	if (!hasSession(cookies)) error(401, 'Session expirée');
+}
+
+/** @param {import('@sveltejs/kit').Cookies} cookies */
+export function requireAdminRead(cookies) {
+	const token = cookies.get(ADMIN_COOKIE);
+	if (!token || !isUnlocked(token)) error(401, 'Mode admin fermé');
+	return token;
+}
+
+/**
+ * @param {Request} request
+ * @param {URL} url
+ * @param {import('@sveltejs/kit').Cookies} cookies
+ * @param {{ maxBytes?: number }} [options]
+ */
+export function requireAdmin(request, url, cookies, options) {
+	checkWriteRequest(request, url, options);
+	const token = cookies.get(ADMIN_COOKIE);
+	if (!token || !touch(token)) error(401, 'Mode admin fermé');
+	return token;
 }

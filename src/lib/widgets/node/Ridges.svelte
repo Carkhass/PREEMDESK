@@ -8,9 +8,9 @@
 	 * Les lignes naissent des relevés reçus par la page, à droite, et glissent vers la gauche ; sans
 	 * charge par cœur, une seule ligne, celle du total. Au chargement de la page, ou après un trou (onglet
 	 * en veille), elles repartent des derniers relevés que le serveur a gardés (`history`).
-	 * @type {{ value: number | null | undefined, cores?: number[] | null, history?: { at: number, loads: number[] }[] | null }}
+	 * @type {{ value: number | null | undefined, cores?: number[] | null, history?: { at: number, loads: number[] }[] | null, source?: string }}
 	 */
-	let { value, cores = null, history = null } = $props();
+	let { value, cores = null, history = null, source = '' } = $props();
 
 	const SAMPLES = 36;
 	/** Au-delà, les cœurs voisins se partagent une ligne : on lit encore le relief. */
@@ -63,11 +63,16 @@
 
 	/** Les relevés reçus, du plus ancien au plus récent. @type {{ at: number, loads: number[] }[]} */
 	let samples = [];
+	let lastSource = '';
 	/** @type {() => void} */
 	let redraw = () => {};
 	$effect(() => {
 		const loads = lines.map((line) => line.load);
-		// Un autre nombre de lignes (autre source) : l'historique d'avant ne se lit plus.
+		// Autre source ou autre nombre de lignes : l'historique d'avant ne se lit plus.
+		if (source !== lastSource) {
+			lastSource = source;
+			samples = [];
+		}
 		if (samples.length && samples[0].loads.length !== loads.length) samples = [];
 		const at = performance.now();
 		const kept = untrack(() => history);

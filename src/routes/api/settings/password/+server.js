@@ -1,16 +1,11 @@
 import { json } from '@sveltejs/kit';
+import { unlockThrottle } from '#lib/auth/admin-mode.server.js';
 import { requireSession } from '#lib/auth/guard.server.js';
 import { passwordProblem } from '#lib/auth/password.server.js';
-import {
-	createThrottle,
-	SESSION_COOKIE,
-	settingsCookieOptions,
-	signSession
-} from '#lib/auth/session.server.js';
+import { SESSION_COOKIE, settingsCookieOptions, signSession } from '#lib/auth/session.server.js';
 import { checkAdmin, readPassword, writeAdminPassword } from '#lib/config/load.server.js';
 import { announce } from '#lib/providers/events.server.js';
-
-const throttle = createThrottle();
+import { closeShells } from '#lib/terminal/socket.server.js';
 
 /**
  * Change le mot de passe admin : l'ancien d'abord, même session ouverte. Les autres sessions se
@@ -18,6 +13,7 @@ const throttle = createThrottle();
  */
 export async function POST({ request, url, cookies, locals }) {
 	requireSession(request, url, cookies);
+	const throttle = unlockThrottle();
 	const wait = throttle.wait(locals.visitor);
 	if (wait) {
 		return json(
@@ -42,6 +38,7 @@ export async function POST({ request, url, cookies, locals }) {
 		);
 	const refused = await writeAdminPassword(body.next);
 	if (refused) return json({ ok: false, message: refused }, { status: 409 });
+	closeShells();
 	announce('info', '[preemdesk] mot de passe admin changé');
 	cookies.set(
 		SESSION_COOKIE,

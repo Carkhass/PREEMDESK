@@ -698,7 +698,15 @@ export const ConfigSchema = v.object({
 			wake: v.optional(
 				v.strictObject({
 					devices: v.optional(v.pipe(v.array(Mac), v.maxLength(100)), []),
-					address: v.optional(v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(253))),
+					address: v.optional(
+						v.pipe(
+							v.string(),
+							v.trim(),
+							v.nonEmpty(),
+							v.maxLength(253),
+							v.regex(/^[a-zA-Z0-9.-]+$/, 'adresse IPv4 ou nom d’hôte attendu')
+						)
+					),
 					port: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(65535)))
 				})
 			)

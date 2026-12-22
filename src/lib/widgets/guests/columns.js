@@ -56,14 +56,15 @@ export function guestColumns(guests, count, { titled = false, offline = 0 } = {}
  * Des blocs entiers rangés en colonnes, dans l'ordre, la plus haute la moins haute possible.
  * @param {number[]} heights La hauteur de chaque bloc.
  * @param {number} count Le nombre de colonnes au plus.
+ * @param {number} [initial] Hauteur déjà prise en tête de la première colonne (ex. hôtes hors ligne).
  * @returns {number[][]} Les blocs de chaque colonne, par leur rang.
  */
-export function blockColumns(heights, count) {
+export function blockColumns(heights, count, initial = 0) {
 	/** @param {number} limit */
 	const fill = (limit) => {
 		/** @type {number[][]} */
 		const columns = [[]];
-		let height = 0;
+		let height = initial;
 		heights.forEach((own, i) => {
 			if (columns[columns.length - 1].length && height + own > limit) {
 				columns.push([]);
@@ -74,7 +75,7 @@ export function blockColumns(heights, count) {
 		});
 		return columns;
 	};
-	let limit = Math.max(0, ...heights);
+	let limit = Math.max(initial, ...heights);
 	let columns = fill(limit);
 	while (columns.length > count) columns = fill((limit += 0.5));
 	return columns;

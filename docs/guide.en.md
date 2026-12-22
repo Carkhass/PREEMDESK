@@ -132,16 +132,19 @@ Things Preemdesk does out of the box—or that are worth knowing about.
 - **Tabbed cards.** Stack multiple cards into one slot via **+ TABS** in Edit mode; the active tab is remembered.
 - **Multi-instance cards.** Multiple hypervisors or NASes get separate cards—click the source name in the title to
   choose.
-- **Card placement rule.** A **single-source** card (Hypervisor, Storage, Containers, UPS, Weather, Router, Home,
+- **Card placement rule.** A **single-source** card (Hypervisor, Containers, UPS, Weather, Router, Home,
   API…) can be placed **once per source, per desk**: without `sources:`, it reads the first declared source, and the
   library offers a separate entry for every remaining source not yet on that desk. A **multi-source** card (Counters,
   Network, Calendar, Releases, Now Playing, Speed, Services, Alerts, Flow…) can be placed **once per desk** and
-  aggregates its sources automatically. Three exceptions: **Guests** merges several hypervisors into one card (tick them
-  in its title); **Cameras** stays available as long as you have more cameras than cards (each picks its own via
-  **CAMERAS**); **Tabs** and **Web Page** can be placed as many times as you like. You can still place the same card on
-  another desk (the library flags where it already lives), and **PULSE** shows each card only once.
+  aggregates its sources automatically. Four exceptions: **Guests** and **Storage** merge several sources into one card
+  (tick them in the title; the card reloads once when the menu closes); **Cameras** stays available as long as you have
+  more cameras than cards (each picks its own via **CAMERAS**); **Tabs** and **Web Page** can be placed as many times as
+  you like. You can still place the same card on another desk (the library flags where it already lives), and **PULSE**
+  shows each card only once.
 - **Guests from several hypervisors.** In the Guests card title, the source name opens checkboxes: each ticked
   hypervisor joins the list, its guests under its name. An unreachable one shows as OFFLINE; the others stay.
+- **Storage from several hosts.** Same in the Storage card: each ticked source (Proxmox, Unraid, NAS…) gets its own
+  plinth with its volumes and disks, laid out side by side when the card is wide.
 - **Per-card visibility & refresh rate.** Hovering a card title reveals its gear icon: toggle sub-blocks (`options.hide`)
   (Counters, which has no title, keeps it in its corner: one tile per number, plus the details under them) or set a custom polling interval (2 s to 1 h, clamped to what the source allows). **Refresh rate: eco** slows all
   other cards 3× for low-power devices.
@@ -154,8 +157,9 @@ Things Preemdesk does out of the box—or that are worth knowing about.
   click without touching colors or cards. Save up to two custom presets (`ambiances:` in YAML).
 - **Full visual customization.** Five themes (`jaune`, `cyan`, `rose`, `signature`, `synthwave`) + **Custom** accent
   (with contrast validation), backgrounds (`oled`, `crt`, `neon`, `retro`, `custom` wallpaper), frosted glass or
-  holographic cards, opacity, border color/thickness, scanlines, glow, segmented or neon gauges, interface scale
-  (80–130%), and optional **Interface sounds** (Web Audio HUD sound design, off by default).
+  holographic cards, four card title styles (`classic`, `placed`, `straddle`, `engraved`), opacity, border color/thickness,
+  scanlines, glow, segmented or neon gauges, interface scale (80–130%), and optional **Interface sounds** (Web Audio HUD
+  sound design, off by default).
 - **Custom CSS.** Drop a `config/custom.css` file (`/data/custom.css` in Docker) to override styles—hot-reloaded on
   change. Key CSS variables: `--acc`, `--sec`, `--font-display`, `--font-mono`, `--color-label`.
 - **Wallpapers.** Choosing background `image` shows five built-in wallpapers plus any custom ones uploaded via `+`.
@@ -231,6 +235,11 @@ Things Preemdesk does out of the box—or that are worth knowing about.
   or unfolds it. The OFFLINE toggle adds a list of offline devices on the left, each opening its details.
   A click on a Wi-Fi access point enlarges it to show its devices better; a click on empty space (or Escape) deselects. Toggle counts are online devices, unless offline
   ones are shown.
+- **Naming LAN devices (`devices:`).** Declare friendly names and optional categories (`phone`, `computer`, `server`,
+  `media`, `console`, `home`, `network`, `other`) by MAC address under `devices:` in YAML; they apply across the Router
+  card, LOCAL NETWORK, and Wake-on-LAN.
+- **Waking a device (Wake-on-LAN).** With `PREEMDESK_ACTIONS=1`, tick allowed wired devices under **Settings › ADMIN MODE**
+  to wake them from the admin panel or their LOCAL NETWORK detail pane (see [Waking a Device](#waking-a-device)).
 - **Media & Cameras.** Unified Now Playing (Plex/Tautulli, Jellyfin, Emby, Navidrome, Audiobookshelf), Downloads
   (qBittorrent, Transmission, Deluge, SABnzbd, NZBGet), Prowlarr indexers, Sonarr/Radarr/Lidarr + iCal calendar (14 d or
   monthly view), Seerr requests, Immich/Nextcloud/Paperless counters, and live Frigate cameras (go2rtc MSE + 24 h event
@@ -249,6 +258,10 @@ Things Preemdesk does out of the box—or that are worth knowing about.
   Authentik), or both—for `outside` only or `all` (see [Page Access](#page-access)).
 - **Zones (`lan` vs `outside`).** Full control on LAN; strict display-only from outside (see
   [Zones](#zones-local-network-and-outside)). Preview with `?zone=outside` / `?zone=lan`.
+- **Admin mode.** One unlock (using the admin password, from **Settings › ADMIN MODE**, the Terminal, or the AI
+  assistant bubble) opens the shell, the AI assistant, and Wake-on-LAN for that browser only. The **ADMIN** badge in the
+  header shows when it is active and lets you lock everything at once (**LOCK**); it also locks automatically after
+  15 min of inactivity.
 - **Interactive Terminal.** Live log stream by default; **UNLOCK** opens a container shell with one-click SSH buttons
   for known hosts (admin password required every unlock, auto-locks after 15 min idle, LAN only, removable via
   `PREEMDESK_TERMINAL=off`). See [The Terminal](#the-terminal).
@@ -391,7 +404,7 @@ the one-time setup code, open `/settings` from LAN, and pick a password—Preemd
 | `PREEMDESK_PASSWORD_HASH` | Scrypt hash written to `.env` by first-boot setup or **Settings › ADMIN**. |
 | `PREEMDESK_AUTH_PASSWORD` | Separate page-level password (see [Page Access](#page-access)). Omit to leave the page open. |
 | `PREEMDESK_READONLY=1` | Disables all UI writes and the interactive shell. |
-| `PREEMDESK_ACTIONS=1` | Allows admin mode actions: waking up a device (Wake-on-LAN) ticked in Settings › ADMIN MODE. With Docker's default network, broadcasts never leave the container: point `actions.wake.address` and `port` at a small relay on the host network (`alpine/socat`, `UDP4-RECVFROM:9009,fork UDP4-DATAGRAM:192.168.1.255:9,broadcast`). |
+| `PREEMDESK_ACTIONS=1` | Allows admin mode actions: waking up a device (Wake-on-LAN) ticked in Settings › ADMIN MODE (see [Waking a Device](#waking-a-device)). |
 | `PREEMDESK_TERMINAL=off` | Removes the shell completely (Terminal card becomes a read-only live log). |
 | `NAME_FILE=/run/secrets/name` | Reads `NAME` from a file (Docker secrets, Vault, SOPS) at startup—works for `PREEMDESK_PASSWORD_FILE` or any `${VAR}` in YAML. |
 | `NODE_EXTRA_CA_CERTS=/data/ca.pem` | Trust a private CA so internal HTTPS services verify cleanly and embed in-page. |
@@ -532,6 +545,37 @@ connections, same-origin images (+ `logo`), and `http(s)` iframes for the in-app
 If a proxy or Cloudflare feature (Rocket Loader, Email Obfuscation, Web Analytics, Nginx `sub_filter`) injects scripts
 that get blocked in the browser console (`F12`), disable that feature for Preemdesk's hostname. As a last resort, set
 `PREEMDESK_CSP=off`.
+
+## Waking a Device
+
+1. Enable Wake-on-LAN on the target machine (BIOS and OS). It must be connected over Ethernet.
+2. Set `PREEMDESK_ACTIONS=1` on Preemdesk and restart it.
+3. Under **Settings › ADMIN MODE**, tick the devices allowed to be woken. They come from your router; without a router
+   source, list their MAC addresses under `actions.wake.devices` in YAML.
+
+**WAKE** asks for confirmation, then waits up to four minutes for the device to come back online. Every wake attempt is
+recorded in the live log.
+
+**In Docker**, Wake-on-LAN uses a broadcast packet that Docker's default bridge network drops: the packet appears sent
+but never reaches the LAN. Run a tiny relay on the host network without changing Preemdesk's network mode:
+
+```yaml
+  wol-relay:
+    image: alpine/socat
+    network_mode: host
+    restart: unless-stopped
+    command: -T 2 UDP4-RECVFROM:9009,reuseaddr,fork UDP4-DATAGRAM:192.168.1.255:9,broadcast
+```
+
+```yaml
+actions:
+  wake:
+    address: 192.168.1.20   # your Docker host
+    port: 9009
+```
+
+`192.168.1.255` is your LAN broadcast address (`-T 2` closes each UDP relay worker after 2 s of inactivity). Preemdesk
+running with `network_mode: host` or outside Docker does not need a relay.
 
 ## The Terminal
 

@@ -34,6 +34,7 @@
 		const { selected } = picker;
 		if (!selected || picker.busy) return;
 		const names = picker.choices.map(({ name }) => name).filter((name) => checked.includes(name));
+		if (!names.length) return;
 		if (names.length !== selected.length || names.some((name) => !selected.includes(name)))
 			picker.choose(names);
 	}

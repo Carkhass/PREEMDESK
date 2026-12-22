@@ -32,6 +32,13 @@ async function call(method = 'GET', body) {
 
 export const loadWake = () => call();
 
+/** Efface l'état local et arrête le suivi lorsque le mode admin se referme. */
+export function clearWake() {
+	clearTimeout(timer);
+	wakeState.enabled = null;
+	wakeState.devices = [];
+}
+
 /** @param {string} id @param {boolean} allowed */
 export const allowWake = (id, allowed) => call('PUT', { id, allowed });
 
@@ -40,7 +47,7 @@ export async function wakeDevice(id) {
 	const refused = await call('POST', { id });
 	if (!refused) {
 		wakeState.sent[id] = wakeState.now = Date.now();
-		follow();
+		if (wakeState.devices.some((device) => wakeProgress(device) === 'waiting')) follow();
 	}
 	return refused;
 }
@@ -50,6 +57,7 @@ export function wakeProgress({ id, online }) {
 	const at = wakeState.sent[id];
 	if (!at) return null;
 	if (online) return 'back';
+	if (online === null) return 'silent';
 	return wakeState.now - at < WAIT_MS ? 'waiting' : 'silent';
 }
 
@@ -57,7 +65,8 @@ export function wakeProgress({ id, online }) {
 function follow() {
 	clearTimeout(timer);
 	timer = setTimeout(async () => {
-		await loadWake();
+		const refused = await loadWake();
+		if (refused) return;
 		wakeState.now = Date.now();
 		if (wakeState.devices.some((device) => wakeProgress(device) === 'waiting')) follow();
 	}, POLL_MS);

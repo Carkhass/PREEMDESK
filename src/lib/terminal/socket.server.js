@@ -180,10 +180,12 @@ function runSession(ws, token, size) {
 			ws.on('message', (raw, binary) => {
 				const message = parseClientMessage(binary ? null : raw.toString());
 				if (!message) return;
-				if (message.t === 'd') {
-					touch(token);
-					opened.write(message.d);
-				} else opened.resize(message.cols, message.rows);
+				if (isTerminalOff() || !touch(token)) {
+					session.close('locked');
+					return;
+				}
+				if (message.t === 'd') opened.write(message.d);
+				else opened.resize(message.cols, message.rows);
 			});
 		},
 		(error) => {

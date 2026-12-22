@@ -12,6 +12,8 @@ export const ADMIN_COOKIE = 'preemdesk_admin';
 export const IDLE_MS = 15 * 60 * 1000;
 /** Même actif, un déverrouillage ne dure pas plus d'une journée de travail. */
 export const MAX_MS = 8 * 60 * 60 * 1000;
+/** Plafond mémoire sur les déverrouillages simultanés. */
+const MAX_TOKENS = 100;
 
 /** @param {string} text */
 const digest = (text) => createHash('sha256').update(text).digest('hex');
@@ -43,12 +45,16 @@ export function adminClosedBy() {
  * @param {number} [now]
  */
 export function unlock(now = Date.now()) {
+	const { tokens } = store();
+	const key = digest(readPassword() ?? '');
+	for (const [id, entry] of tokens) {
+		if (entry.key !== key || Math.min(entry.active + IDLE_MS, entry.created + MAX_MS) <= now) {
+			tokens.delete(id);
+		}
+	}
+	if (tokens.size >= MAX_TOKENS) tokens.delete(tokens.keys().next().value ?? '');
 	const token = randomBytes(32).toString('base64url');
-	store().tokens.set(token, {
-		created: now,
-		active: now,
-		key: digest(readPassword() ?? '')
-	});
+	tokens.set(token, { created: now, active: now, key });
 	return token;
 }
 
@@ -83,13 +89,17 @@ export function adminState(token) {
 }
 
 /**
- * Une frappe dans le shell ou une action : l'inactivité repart de zéro.
- * @param {string} token
+ * Une frappe dans le shell ou une action : l'inactivité repart de zéro, si le déverrouillage tient encore.
+ * @param {string | undefined} token
  * @param {number} [now]
+ * @returns {boolean}
  */
 export function touch(token, now = Date.now()) {
+	if (!token || !unlockedFor(token, now)) return false;
 	const entry = store().tokens.get(token);
-	if (entry) entry.active = now;
+	if (!entry) return false;
+	entry.active = now;
+	return true;
 }
 
 /** @param {string | undefined} token */

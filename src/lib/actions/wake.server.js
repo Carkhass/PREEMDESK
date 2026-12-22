@@ -101,22 +101,40 @@ export async function wake(id) {
 	return null;
 }
 
+const SEND_TIMEOUT_MS = 5000;
+
 /** @param {Buffer} packet @param {number} port @param {string} address */
 function send(packet, port, address) {
 	return new Promise((resolve, reject) => {
 		const socket = createSocket('udp4');
-		const end = (/** @type {Error | null} */ problem) => {
-			socket.close();
+		let settled = false;
+		const timer = setTimeout(
+			() => end(Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' })),
+			SEND_TIMEOUT_MS
+		);
+		timer.unref?.();
+		const end = (/** @type {unknown} */ problem) => {
+			if (settled) return;
+			settled = true;
+			clearTimeout(timer);
+			socket.off('error', end);
+			try {
+				socket.close();
+			} catch {
+				// Déjà fermé.
+			}
 			if (problem) reject(problem);
 			else resolve(undefined);
 		};
 		socket.once('error', end);
 		socket.bind(() => {
-			socket.setBroadcast(true);
-			socket.send(packet, port, address, (problem) => {
-				socket.off('error', end);
+			if (settled) return;
+			try {
+				socket.setBroadcast(true);
+				socket.send(packet, port, address, (problem) => end(problem));
+			} catch (problem) {
 				end(problem);
-			});
+			}
 		});
 	});
 }

@@ -56,7 +56,7 @@ const digest = (text) => createHash('sha256').update(text).digest();
  * @param {string | undefined} expected
  */
 export function checkPassword(given, expected) {
-	if (!expected || typeof given !== 'string') return false;
+	if (!expected || typeof given !== 'string' || given.length > 1024) return false;
 	return timingSafeEqual(digest(given), digest(expected));
 }
 

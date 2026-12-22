@@ -16,6 +16,12 @@
 	let busy = $state(false);
 	let message = $state('');
 
+	$effect(() => {
+		void id;
+		asked = '';
+		message = '';
+	});
+
 	async function send() {
 		busy = true;
 		message = (await wakeDevice(id)) ?? '';

@@ -129,7 +129,7 @@
 			: 0
 	);
 	const online = $derived.by(() => {
-		if (!actionsWidth || !titleWidth || tooLong) return false;
+		if (!actionsWidth || titleWidth <= 1 || tooLong) return false;
 		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 		return titleWidth + actionsWidth + 2.6 * rem < width;
 	});
@@ -153,7 +153,7 @@
 	bind:clientHeight={height}
 	bind:clientWidth={width}
 	style:min-height={down && keptHeight ? `${keptHeight}px` : undefined}
-	style:--title-w={titleWidth ? `calc(${titleWidth}px + 0.4rem)` : '0px'}
+	style:--title-w={titleWidth > 1 ? `calc(${titleWidth}px + 0.4rem)` : '0px'}
 	style:--actions-w="{actionsWidth}px"
 	style:--state-w="{stateWidth}px"
 	class:glitch
@@ -498,8 +498,16 @@
 			padding: 0 0.4rem;
 			background: none;
 		}
+		:global([data-card-title='straddle']) .online .actions > :global(.cw-card-action:focus-visible),
+		:global([data-card-title='engraved'])
+			.online
+			.actions
+			> :global(.cw-card-action:focus-visible) {
+			outline-offset: -2px;
+		}
 		:global([data-card-title='engraved']) .online:is(:hover, :focus-within, :has(:popover-open)),
-		:global([data-card-title='engraved']) .online:has(.actions > :global(:not(.gear, [popover]))) {
+		:global([data-card-title='engraved'])
+			.online:has(.actions > :global(:not(.gear, .detect, [popover]))) {
 			--hole-title: calc(var(--title-w) + var(--actions-w) + 0.4rem);
 		}
 	}
@@ -540,6 +548,12 @@
 	.source-trigger:focus-visible {
 		outline: 1px dashed currentColor;
 		outline-offset: 2px;
+	}
+	:global([data-card-title='straddle']) .source-trigger:focus-visible,
+	:global([data-card-title='engraved']) .source-trigger:focus-visible,
+	:global([data-card-title='straddle']) .tag-link:focus-visible,
+	:global([data-card-title='engraved']) .tag-link:focus-visible {
+		outline-offset: -1px;
 	}
 	/* Le titre est le raccourci vers le service : il se souligne au survol, et se cadre au clavier. */
 	.tag-link {

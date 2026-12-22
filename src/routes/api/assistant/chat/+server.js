@@ -1,19 +1,19 @@
 import { error, json } from '@sveltejs/kit';
 import * as v from 'valibot';
-import { hasSession, requireSession } from '#lib/auth/guard.server.js';
+import { requireAdmin, requireAdminRead } from '#lib/auth/guard.server.js';
 import { AssistantError, assistantState, converse, forget } from '#lib/assistant/chat.server.js';
 import { MAX_PERSONA_PROMPT, PERSONAS } from '#lib/assistant/chat.js';
 import { saveEdits } from '#lib/config/load.server.js';
 import { EditRefused } from '#lib/config/write.js';
 
 /**
- * Le chat de l'assistant, dans la page : du réseau local (hooks.server.js), avec la session admin. Le navigateur
+ * Le chat de l'assistant, dans la page : du réseau local (hooks.server.js), en mode admin. Le navigateur
  * ne reçoit que du texte : ni la clé du modèle, ni ce que les lectures lui ont envoyé.
  */
 
 /** L'état de l'assistant, pour le panneau. */
 export function GET({ cookies }) {
-	if (!hasSession(cookies)) error(401, 'Session admin requise');
+	requireAdminRead(cookies);
 	const { ready, message, level, persona, personaPrompt, used, budget, name } = assistantState();
 	return json({ ready, message, level, persona, personaPrompt, used, budget, name: name ?? null });
 }
@@ -25,7 +25,7 @@ const Persona = v.object({
 
 /** Enregistre le caractère de l'assistant dans `preemdesk.yaml`. */
 export async function PATCH({ request, url, cookies }) {
-	requireSession(request, url, cookies);
+	requireAdmin(request, url, cookies);
 	const parsed = v.safeParse(Persona, await request.json().catch(() => null));
 	if (!parsed.success) error(400, 'Caractère invalide');
 	try {
@@ -48,7 +48,7 @@ const Ask = v.object({
 
 /** Une question ; la réponse arrive une fois les lectures du modèle faites. */
 export async function POST({ request, url, cookies }) {
-	requireSession(request, url, cookies);
+	requireAdmin(request, url, cookies);
 	const parsed = v.safeParse(Ask, await request.json().catch(() => null));
 	if (!parsed.success) error(400, 'Question invalide');
 	try {
@@ -61,7 +61,7 @@ export async function POST({ request, url, cookies }) {
 
 /** Oublie une conversation. */
 export async function DELETE({ request, url, cookies }) {
-	requireSession(request, url, cookies);
+	requireAdmin(request, url, cookies);
 	const body = await request.json().catch(() => null);
 	if (typeof body?.id === 'string') forget(body.id);
 	return new Response(null, { status: 204 });

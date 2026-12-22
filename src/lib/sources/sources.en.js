@@ -70,7 +70,7 @@ export const SOURCES_EN = {
 			token:
 				'Token: its ID (user@realm!name), an =, then its secret, referenced via ${PVE_TOKEN} in .env. Realm pve for a user created in Proxmox, pam for a Linux account.',
 			sensors:
-				'Node Exporter installed on this Proxmox, ending in /metrics: the load of each core and the temperatures (see docs/sondes.md). Omitted: the sensors source, for the first Proxmox only.',
+				'Node Exporter installed on this Proxmox, ending in /metrics: the load of each core and the temperatures (see docs/probes.en.md). Omitted: the sensors source, for the first Proxmox only.',
 			storages: 'Volumes displayed in the Storage card. Omitted: all.'
 		}
 	},
@@ -85,7 +85,7 @@ export const SOURCES_EN = {
 		help: 'Any Linux host: CPU, RAM, disks, network and temperatures. Feeds Hypervisor, Storage and a Resources row, with history stored by Preemdesk.',
 		machine: 'Linux host',
 		docs: {
-			'': 'A Linux host via Node Exporter (see docs/sondes.md): Hypervisor, Storage and Resources cards.',
+			'': 'A Linux host via Node Exporter (see docs/probes.en.md): Hypervisor, Storage and Resources cards.',
 			url: 'Node Exporter metrics URL, ending in /metrics.'
 		}
 	},

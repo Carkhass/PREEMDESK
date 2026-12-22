@@ -61,8 +61,8 @@
 			({ volumes, disks }) =>
 				2.4 + volumes.length * 1.9 + (disks.length ? 1.7 + disks.length * 1.45 : 0)
 		);
-		return blockColumns(heights, columnsIn(width / rem)).map((ranks) =>
-			ranks.map((i) => blocks[i])
+		return blockColumns(heights, columnsIn(width / rem), (data?.offline?.length ?? 0) * 2.4).map(
+			(ranks) => ranks.map((i) => blocks[i])
 		);
 	});
 	const HEALTH_WORDS = /** @type {Record<string, string>} */ ({
@@ -125,6 +125,10 @@
 	{/if}
 {/snippet}
 
+{#snippet noteAside()}
+	<span class="font-mono text-[.7rem] text-label">{data.note}</span>
+{/snippet}
+
 <!-- La source dans le titre : la carte peut lire Proxmox comme Unraid, et un desk en montrer plusieurs. -->
 <Panel
 	tag="STORAGE"
@@ -132,11 +136,8 @@
 	{status}
 	hasData={!!data}
 	tagAction={onhide ? gear : undefined}
+	aside={data?.note ? noteAside : undefined}
 >
-	{#snippet aside()}
-		<span class="font-mono text-[.7rem] text-label">{data.note ?? ''}</span>
-	{/snippet}
-
 	{#if blocks.length}
 		<div
 			class="sources"

@@ -1581,3 +1581,9 @@ test('bandeau : le pack choom intégré suit la langue active (FR / EN)', () => 
 	assert.equal(builtinPhrases('choom.en.txt', 'fr-FR'), CHOOM_PHRASES.en);
 	assert.equal(builtinPhrases('custom.txt', 'en-GB'), null);
 });
+
+test('services M : une hauteur très basse (< 90 px) déclenche quand même le tassement fill', () => {
+	const tile = { width: 216, height: 65.6, gap: 7.2, minWidth: 160 };
+	assert.equal(mdGrid(2, 500, 58, tile).fill, true);
+	assert.equal(mdGrid(2, 500, 80, tile).fill, false);
+});
