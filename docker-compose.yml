@@ -7,7 +7,6 @@
 #   PREEMDESK_PORT               le port hôte, 3000 par défaut
 #   PREEMDESK_PASSWORD           le mot de passe admin (réglages, terminal), en clair ; sans lui, le premier
 #                                lancement le crée dans /settings, avec le code du journal, et n'en garde que l'empreinte
-#   PREEMDESK_TERMINAL_PASSWORD  ancien mot de passe à part du terminal ; posé, il remplace l'admin pour le terminal
 #   PREEMDESK_AUTH_PASSWORD      celui de la page entière, à part ; sans lui (ni auth.header), la page reste ouverte
 #   PREEMDESK_CSP=off            retire la CSP des pages, si ton proxy y injecte des scripts (voir docs/guide.md)
 #
@@ -33,7 +32,6 @@ services:
       # Les mots de passe de Preemdesk. Laissés vides, ils ne comptent pas : data/.env prend le relais (et le
       # premier lancement y écrit l'empreinte du mot de passe admin).
       PREEMDESK_PASSWORD: ${PREEMDESK_PASSWORD:-}
-      PREEMDESK_TERMINAL_PASSWORD: ${PREEMDESK_TERMINAL_PASSWORD:-}
       PREEMDESK_AUTH_PASSWORD: ${PREEMDESK_AUTH_PASSWORD:-}
       PREEMDESK_CSP: ${PREEMDESK_CSP:-}
       # Le fuseau des journaux du conteneur. La page, elle, affiche les heures dans celui du navigateur.

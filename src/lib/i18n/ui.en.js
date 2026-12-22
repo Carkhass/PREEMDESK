@@ -448,12 +448,9 @@ export const UI_EN = {
 	JOURNAUX: 'LOGS',
 	TOUT: 'ALL',
 	'Assistant injoignable.': 'Assistant unreachable.',
-	'Session expirée : reconnecte-toi dans les réglages.':
-		'Session expired: sign in again in settings.',
 	'Pas de réponse du serveur.': 'No response from server.',
 	'Chat de l’assistant': 'Assistant chat',
-	'L’assistant nécessite le mot de passe admin :': 'The assistant requires the admin password:',
-	'connecte-toi dans les réglages': 'sign in via settings',
+	'L’assistant nécessite le mot de passe admin.': 'The assistant requires the admin password.',
 	'niveau {level} · {used} / {budget} jetons aujourd’hui':
 		'level {level} · {used} / {budget} tokens today',
 	'Journal vide. Chaque conversation y enregistre un résumé (constat et piste proposée) qui me sert de mémoire pour la suivante.':
@@ -1304,17 +1301,18 @@ export const UI_EN = {
 	COUPÉ: 'OFFLINE',
 	SOURCES: 'SOURCES',
 	'Sources affichées : {shown} sur {total}': 'Visible sources: {shown} of {total}',
-	'Verrouiller le shell et revenir au journal': 'Lock shell and return to log',
-	'LOCKED : pourquoi le terminal ne s’ouvre pas': 'LOCKED: why the terminal cannot open',
-	'Terminal indisponible : voir la raison': 'Terminal unavailable: see why',
-	'Pourquoi le terminal ne s’ouvre pas': 'Why the terminal cannot open',
-	'Shell indisponible': 'Shell unavailable',
-	'Le shell ne s’ouvre que depuis le réseau local, et cette visite vient de l’extérieur.':
-		'The shell is only available on the local network, and this visit comes from outside.',
-	'est actif : l’écriture et le shell sont désactivés.':
-		'is enabled: writes and shell access are disabled.',
-	'Le shell s’ouvre avec le mot de passe admin, et il n’y en a pas encore.':
-		'The shell requires an admin password, and none has been set yet.',
+	'Refermer le mode admin et revenir au journal': 'Close admin mode and return to log',
+	'Mode admin': 'Admin mode',
+	'MODE ADMIN': 'ADMIN MODE',
+	'Mode admin ouvert. LOCK : tout refermer': 'Admin mode is open. LOCK: close everything',
+	'Le terminal et l’assistant sont ouverts dans ce navigateur. Le mode admin se referme après {n} min sans rien faire, ou avec LOCK.':
+		'The terminal and the assistant are open in this browser. Admin mode closes after {n} idle minutes, or with LOCK.',
+	'Le mode admin ne s’ouvre que depuis le réseau local, et cette visite vient de l’extérieur.':
+		'Admin mode is only available on the local network, and this visit comes from outside.',
+	'est actif : l’écriture et le mode admin sont désactivés.':
+		'is enabled: writes and admin mode are disabled.',
+	'Le mode admin s’ouvre avec le mot de passe admin, et il n’y en a pas encore.':
+		'Admin mode requires an admin password, and none has been set yet.',
 	'Crée-le dans les': 'Create it in',
 	réglages: 'settings',
 	'(premier lancement, avec le code du journal du conteneur), puis recharge la page.':

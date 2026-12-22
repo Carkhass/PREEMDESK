@@ -6,24 +6,16 @@ import { join } from 'node:path';
 // Ni la vraie config ni le vrai `.env` : ce processus de test a les siens, vides.
 process.env.PREEMDESK_CONFIG = join(tmpdir(), 'preemdesk-test-absent.yaml');
 process.env.PREEMDESK_ENV = join(tmpdir(), 'preemdesk-test-absent.env');
-process.env.PREEMDESK_TERMINAL_PASSWORD = 'mot-de-passe-de-test';
+process.env.PREEMDESK_PASSWORD = 'mot-de-passe-de-test';
 delete process.env.PREEMDESK_READONLY;
 
 const { KEYS, MAX_INPUT, parseClientMessage, sizeOf, withCtrl } =
 	await import('#lib/terminal/protocol.js');
 const { SHELL_HOME, shellCommand, shellEnv } = await import('#lib/terminal/shell.server.js');
 const { machinesOf } = await import('#lib/terminal/machines.js');
-const {
-	IDLE_MS,
-	MAX_MS,
-	cookieValue,
-	isUnlocked,
-	lock,
-	touch,
-	unlock,
-	terminalAvailable,
-	terminalClosedBy
-} = await import('#lib/terminal/unlock.server.js');
+const { IDLE_MS, MAX_MS, adminClosedBy, adminState, cookieValue, isUnlocked, lock, touch, unlock } =
+	await import('#lib/auth/admin-mode.server.js');
+const { verifySession } = await import('#lib/auth/session.server.js');
 const { SHELL_HINT, handleUpgrade } = await import('#lib/terminal/socket.server.js');
 
 test('terminal : seuls les messages prévus passent, bornés', () => {
@@ -132,7 +124,7 @@ test('terminal : les machines que Preemdesk connaît, en une commande à coller'
 });
 
 test('terminal : le déverrouillage tombe avec l’inactivité, l’âge et le mot de passe', () => {
-	assert.ok(terminalAvailable());
+	assert.equal(adminClosedBy(), null);
 	const now = 1_000_000;
 	const token = unlock(now);
 	assert.ok(isUnlocked(token, now + 1000));
@@ -147,9 +139,9 @@ test('terminal : le déverrouillage tombe avec l’inactivité, l’âge et le m
 	assert.ok(!isUnlocked(old, now + MAX_MS + 1));
 
 	const changed = unlock(now);
-	process.env.PREEMDESK_TERMINAL_PASSWORD = 'un-autre';
+	process.env.PREEMDESK_PASSWORD = 'un-autre';
 	assert.ok(!isUnlocked(changed, now + 1000), 'un nouveau mot de passe referme tout');
-	process.env.PREEMDESK_TERMINAL_PASSWORD = 'mot-de-passe-de-test';
+	process.env.PREEMDESK_PASSWORD = 'mot-de-passe-de-test';
 
 	const locked = unlock(now);
 	lock(locked);
@@ -157,40 +149,109 @@ test('terminal : le déverrouillage tombe avec l’inactivité, l’âge et le m
 	assert.ok(!isUnlocked(undefined));
 
 	process.env.PREEMDESK_READONLY = '1';
-	assert.ok(!terminalAvailable());
+	assert.ok(adminClosedBy());
 	const readonly = unlock(now);
 	assert.ok(!isUnlocked(readonly, now + 1000), 'en lecture seule, aucun shell');
 	delete process.env.PREEMDESK_READONLY;
 });
 
 test('terminal : fermé, il dit pourquoi', () => {
-	assert.equal(terminalClosedBy(), null);
+	assert.equal(adminClosedBy(), null);
 	process.env.PREEMDESK_READONLY = '1';
-	assert.equal(terminalClosedBy(), 'readonly');
+	assert.equal(adminClosedBy(), 'readonly');
 	// Sans mot de passe, c'est lui qui manque d'abord : la lecture seule n'y changerait rien.
-	process.env.PREEMDESK_TERMINAL_PASSWORD = '';
-	assert.equal(terminalClosedBy(), 'password');
+	process.env.PREEMDESK_PASSWORD = '';
+	assert.equal(adminClosedBy(), 'password');
 	delete process.env.PREEMDESK_READONLY;
-	assert.equal(terminalClosedBy(), 'password');
-	assert.ok(!terminalAvailable());
-	process.env.PREEMDESK_TERMINAL_PASSWORD = 'mot-de-passe-de-test';
-	assert.ok(terminalAvailable());
+	assert.equal(adminClosedBy(), 'password');
+	assert.ok(adminClosedBy());
+	process.env.PREEMDESK_PASSWORD = 'mot-de-passe-de-test';
+	assert.equal(adminClosedBy(), null);
 });
 
-test('terminal : PREEMDESK_TERMINAL=off le retire, déverrouillage compris', () => {
-	const now = Date.now();
-	const token = unlock(now);
+test('mode admin : le lire dit ce qu’il lui reste, sans le prolonger', () => {
+	const token = unlock(Date.now() - 60_000);
+	const first = adminState(token);
+	assert.ok(first.unlocked && first.leftMs <= IDLE_MS - 60_000 && first.leftMs > 0);
+	assert.ok(adminState(token).leftMs <= first.leftMs);
+	assert.deepEqual(adminState(undefined), {
+		closedBy: null,
+		unlocked: false,
+		leftMs: 0,
+		idleMinutes: 15
+	});
+	lock(token);
+});
+
+test('mode admin : PREEMDESK_TERMINAL=off ferme le shell, pas le mode admin', () => {
+	const token = unlock();
 	process.env.PREEMDESK_TERMINAL = 'off';
-	assert.equal(terminalClosedBy(), 'off');
-	assert.ok(!isUnlocked(token, now + 1000));
+	assert.ok(isUnlocked(token));
+	let answer = '';
+	const socket = /** @type {any} */ ({ end: (/** @type {string} */ text) => (answer = text) });
+	const headers = {
+		host: 'desk.lan',
+		origin: 'http://desk.lan',
+		cookie: `preemdesk_admin=${token}`
+	};
+	const request = {
+		url: '/api/terminal/socket',
+		headers,
+		socket: { remoteAddress: '192.168.1.20' }
+	};
+	handleUpgrade(/** @type {any} */ (request), socket, Buffer.alloc(0));
+	assert.equal(answer.split(' ')[1], '403');
 	delete process.env.PREEMDESK_TERMINAL;
-	assert.equal(terminalClosedBy(), null);
+	lock(token);
+});
+
+test('mode admin : POST l’ouvre avec la session des réglages, DELETE referme les deux', async () => {
+	const { DELETE, POST } = await import('../src/routes/api/admin/+server.js');
+	/** @type {Map<string, string>} */
+	const jar = new Map();
+	const cookies = {
+		get: (/** @type {string} */ name) => jar.get(name),
+		set: (/** @type {string} */ name, /** @type {string} */ value) => jar.set(name, value),
+		delete: (/** @type {string} */ name) => jar.delete(name)
+	};
+	const call = (
+		/** @type {any} */ handler,
+		/** @type {string} */ origin,
+		/** @type {any} */ body
+	) => {
+		const url = new URL('http://desk.lan/api/admin');
+		const request = new Request(url, {
+			method: 'POST',
+			headers: { origin, host: 'desk.lan', 'content-type': 'application/json' },
+			body: JSON.stringify(body)
+		});
+		return handler({ request, url, cookies, locals: { visitor: 'test' } });
+	};
+	const password = 'mot-de-passe-de-test';
+	await assert.rejects(call(POST, 'https://evil.example', { password }), { status: 403 });
+	assert.equal((await call(POST, 'http://desk.lan', { password: 'faux' })).status, 401);
+	assert.equal(jar.size, 0);
+
+	const opened = await (await call(POST, 'http://desk.lan', { password })).json();
+	assert.ok(opened.ok && opened.unlocked);
+	const token = jar.get('preemdesk_admin');
+	assert.ok(isUnlocked(token));
+	assert.ok(verifySession(jar.get('preemdesk_session'), password));
+
+	const closed = await (await call(DELETE, 'http://desk.lan', {})).json();
+	assert.equal(closed.unlocked, false);
+	assert.ok(!isUnlocked(token), 'le jeton est mort côté serveur, pas seulement le cookie');
+	assert.equal(jar.size, 0);
+
+	process.env.PREEMDESK_READONLY = '1';
+	await assert.rejects(call(POST, 'http://desk.lan', { password }), { status: 403 });
+	delete process.env.PREEMDESK_READONLY;
 });
 
 test('terminal : le cookie se lit dans l’en-tête brut', () => {
-	assert.equal(cookieValue('a=1; preemdesk_terminal=xyz; b=2', 'preemdesk_terminal'), 'xyz');
-	assert.equal(cookieValue('preemdesk_terminal_old=1', 'preemdesk_terminal'), undefined);
-	assert.equal(cookieValue(undefined, 'preemdesk_terminal'), undefined);
+	assert.equal(cookieValue('a=1; preemdesk_admin=xyz; b=2', 'preemdesk_admin'), 'xyz');
+	assert.equal(cookieValue('preemdesk_admin_old=1', 'preemdesk_admin'), undefined);
+	assert.equal(cookieValue(undefined, 'preemdesk_admin'), undefined);
 });
 
 test('terminal : le WebSocket refuse une autre origine, un navigateur verrouillé, l’extérieur', () => {
@@ -211,7 +272,7 @@ test('terminal : le WebSocket refuse une autre origine, un navigateur verrouill�
 	assert.equal(knock({ host: 'desk.lan' }).status, '403', 'sans origine');
 	assert.equal(knock({ host: 'desk.lan', origin: 'http://desk.lan' }).status, '401');
 	const token = unlock();
-	const cookie = `preemdesk_terminal=${token}`;
+	const cookie = `preemdesk_admin=${token}`;
 	// Derrière un proxy, l'hôte public est celui que le proxy transmet : une autre origine reste dehors.
 	assert.equal(
 		knock({

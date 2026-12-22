@@ -254,16 +254,23 @@ le logo, le rappelle. Le mode édition, l'ajout de desk, le lien vers API ET SER
 Notes dit « Notes masquées hors du réseau local », les caméras gardent leur place et leurs noms sans leurs images. La
 page de réglages, elle, s'ouvre sur HORS DU RÉSEAU LOCAL. `?zone=outside` montre cet aperçu depuis chez soi.
 
+## Badge du mode admin
+
+Le mode admin ouvert se voit de tous les desks : au bout des commandes de l'en-tête, un badge ADMIN dont le côté droit dit
+LOCK ; un clic referme tout. Dessiné en SVG (`AdminBadge.svelte`), jaune et cyan sur tous les thèmes : c'est un
+avertissement, il ne se fond pas dans la palette. Deux formats : compact dans l'en-tête, entier (puce, devise) dans Réglages › MODE ADMIN. Sur
+téléphone, il suit les desks et le titre garde sa ligne.
+
 ## Carte Terminal
 
 Par défaut, le journal qui défile, avec LOCKED dans l'en-tête, en gris : un état plutôt qu'une commande. LOCKED ▾ ouvre,
-sous lui, le mot de passe du terminal et UNLOCK. Déverrouillée, la carte devient le shell, SHELL//PREEMDESK, avec LOCK
+sous lui, le mot de passe admin et UNLOCK (le mode admin). Déverrouillée, la carte devient le shell, SHELL//PREEMDESK, avec LOCK
 pour seule commande : LOCK la rend au journal. Une ligne d'aide grise ouvre la session ; sous le shell, une rangée de
 boutons, un par machine connue (son nom, la commande en info-bulle), colle `ssh root@…` sans le lancer. Le shell reprend les couleurs du thème (curseur à
 l'accent, sélection à la secondaire, gris des libellés pour le noir clair) sur le fond de la carte, en JetBrains Mono. Il
 se connecte dès le déverrouillage, et de nouveau au rechargement de la page tant que le verrou tient. Maj+Échap rend la
 main à LOCK : le Tab du shell ne retient personne. Au doigt, une barre de touches (CTRL, ÉCHAP, TAB, flèches) suit l'écran, en cibles de 44 px.
-Pas de LOCKED en kiosque. Quand le shell ne peut pas s'ouvrir (pas de mot de passe du terminal, lecture seule, visite de
+Pas de LOCKED en kiosque. Quand le shell ne peut pas s'ouvrir (pas de mot de passe admin, lecture seule, visite de
 l'extérieur), LOCKED ▾ reste à sa place et ouvre, au lieu du formulaire, la raison et la marche à suivre, les variables à
 l'accent.
 

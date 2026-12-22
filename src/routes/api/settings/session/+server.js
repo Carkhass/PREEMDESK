@@ -1,5 +1,5 @@
 import { error, json } from '@sveltejs/kit';
-import { checkOrigin, checkWriteRequest } from '#lib/auth/guard.server.js';
+import { checkWriteRequest } from '#lib/auth/guard.server.js';
 import {
 	createThrottle,
 	SESSION_COOKIE,
@@ -10,7 +10,7 @@ import { checkAdmin, readPassword } from '#lib/config/load.server.js';
 
 const throttle = createThrottle();
 
-/** Ouvre une session admin. Sans mot de passe admin (premier lancement), rien ne peut s'ouvrir. */
+/** Ouvre une session admin ; `DELETE /api/admin` la referme. Sans mot de passe admin (premier lancement), rien ne peut s'ouvrir. */
 export async function POST({ request, url, cookies, locals }) {
 	checkWriteRequest(request, url);
 	const password = readPassword();
@@ -29,12 +29,5 @@ export async function POST({ request, url, cookies, locals }) {
 	}
 	throttle.succeed(locals.visitor);
 	cookies.set(SESSION_COOKIE, signSession(password), settingsCookieOptions(url, request));
-	return json({ ok: true });
-}
-
-/** Ferme la session. */
-export function DELETE({ request, url, cookies }) {
-	checkOrigin(request, url);
-	cookies.delete(SESSION_COOKIE, { path: '/' });
 	return json({ ok: true });
 }

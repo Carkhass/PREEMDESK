@@ -5,6 +5,11 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Mode admin.** Un seul UNLOCK, avec le mot de passe admin, ouvre le terminal et l'assistant : depuis Réglages › MODE
+  ADMIN, le LOCKED du terminal ou directement la bulle de l'assistant, sans passer par les réglages. Un badge ADMIN dans
+  l'en-tête le rappelle, et son LOCK referme tout, comme 15 minutes sans rien faire.
+- **À savoir : `PREEMDESK_TERMINAL_PASSWORD` n'existe plus.** Le terminal s'ouvre avec le mot de passe admin ; sans mot de passe
+  admin, crée-le dans `/settings`. La variable, encore posée, ne sert plus à rien et le journal de démarrage le dit.
 - **Invités en colonnes.** Large, la carte Invités range ses machines en colonnes équilibrées, d'environ 17 cases au
   moins : deux dès 34 cases de large, trois dès 50. Un hyperviseur coupé en deux reprend son titre dans la colonne
   suivante. Quand la carte en réunit plusieurs, chacun a son socle, comme dans Services.

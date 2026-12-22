@@ -546,8 +546,8 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
 
 - **P4 (fait)** — Vrai terminal (fait : xterm.js ; un pseudo-terminal côté serveur, `@homebridge/node-pty-prebuilt-multiarch`,
   livré compilé pour Alpine, ARM et Windows ; WebSocket, par `server.js` autour d'adapter-node, SvelteKit n'en servant pas).
-  La carte TERMINAL reste le journal qui défile, LOCKED : UNLOCK redemande le mot de passe admin (l'ancien
-  `PREEMDESK_TERMINAL_PASSWORD`, s'il est posé, le remplace ; sans mot de passe, en lecture seule ou de l'extérieur, LOCKED dit pourquoi le shell ne s'ouvre pas) et la carte devient SHELL//PREEMDESK, pour ce navigateur seul, refermé par LOCK,
+  La carte TERMINAL reste le journal qui défile, LOCKED : UNLOCK ouvre le mode admin (voir Authentification ; sans mot de
+  passe, en lecture seule ou de l'extérieur, LOCKED dit pourquoi il ne s'ouvre pas) et la carte devient SHELL//PREEMDESK, pour ce navigateur seul, refermé par LOCK,
   15 min sans frappe, 8 h au plus, un nouveau mot de passe ou `PREEMDESK_READONLY`. C'est le shell de la machine où tourne
   Preemdesk (bash et OpenSSH dans l'image ; PowerShell en dev sous Windows) : on y tape soi-même `ssh root@…`, OpenSSH
   gère les empreintes. Son dossier personnel vit dans `/data/home` (clés, `known_hosts`, `~/.ssh/config`, historique) ;
@@ -597,7 +597,16 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   d'authentification (`auth.header` : Cloudflare Access, Authelia, Authentik), cru seulement d'un proxy de
   `zones.proxies`, ou les deux ; `auth.zones` : l'extérieur seulement (défaut) ou tout le monde. Pas de comptes. Garde
   dans `hooks.server.js` (`pageAuth`, `src/lib/auth/page-auth.js`), écran `/login`, `/api/auth`. Le WebSocket du
-  terminal ne passe pas par la garde : il garde son propre mot de passe.
+  terminal ne passe pas par la garde : il exige le mode admin.
+- **Mode admin** (fait, sans action pour l'instant) — Un seul déverrouillage pour toute l'interface
+  (`src/lib/auth/admin-mode.server.js`, `/api/admin`) : un jeton en mémoire, pour ce navigateur, refermé après 15 min sans
+  frappe dans le shell ni action, 8 h au plus, au redémarrage, sur un nouveau mot de passe ou `PREEMDESK_READONLY` ; réseau
+  local seulement. L'ouvrir ouvre aussi la session des réglages (même mot de passe : l'assistant et les journaux suivent) ;
+  LOCK ferme les deux et les shells. L'inverse est faux : se connecter aux réglages n'ouvre pas le mode admin, et quand
+  il retombe de lui-même, la session des réglages garde ses 12 h. Lire l'état ne le prolonge pas : une page
+  laissée ouverte se reverrouille. Côté page, un état partagé (`src/lib/ui/admin-mode.svelte.js`) et un formulaire
+  (`AdminLogin.svelte`) pour les trois entrées : réglages, terminal, assistant. `PREEMDESK_TERMINAL=off` ne retire que le
+  shell. `PREEMDESK_TERMINAL_PASSWORD` n'existe plus : posé, le démarrage le dit.
 
 ## Notifications sortantes
 

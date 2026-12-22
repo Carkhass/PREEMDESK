@@ -27,6 +27,7 @@
 	import OnboardingScreen from '#lib/ui/OnboardingScreen.svelte';
 	import ServiceFrame from '#lib/ui/ServiceFrame.svelte';
 	import AssistantPanel from '#lib/ui/AssistantPanel.svelte';
+	import { setAdmin } from '#lib/ui/admin-mode.svelte.js';
 	import { askAssistant, assistantPanel } from '#lib/assistant/panel.svelte.js';
 	import { t } from '#lib/i18n/t.js';
 	import { TALKABLE_CARDS } from '#lib/assistant/reads.js';
@@ -106,6 +107,11 @@
 	const showOnboarding = $derived(data.emptyInstance && !data.demoMode && !data.kiosk);
 	$effect.pre(() => {
 		assistantPanel.available = !!data.assistant;
+	});
+	$effect.pre(() => {
+		const state = data.admin;
+		// Sans suivre ce que `setAdmin` lit : UNLOCK ne doit pas reposer l'état du chargement.
+		untrack(() => setAdmin(state));
 	});
 
 	/** Les réglages, tels qu'ils s'écrivent dans le YAML, aperçu du panneau compris. */

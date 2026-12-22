@@ -207,6 +207,7 @@ test('zones : de l’extérieur, un affichage seulement', async () => {
 	assert.equal((await visit('/api/widgets/node', outside)).resolved, true);
 	assert.equal((await visit('/api/settings/source', outside)).status, 403);
 	assert.equal((await visit('/api/terminal', outside)).status, 403);
+	assert.equal((await visit('/api/admin', outside)).status, 403);
 	assert.equal((await visit('/api/config', { ...outside, method: 'POST' })).status, 403);
 	assert.equal((await visit('/api/notes', { ...outside, method: 'POST' })).status, 403);
 	assert.equal((await visit('/api/cameras/salon', outside)).status, 403);

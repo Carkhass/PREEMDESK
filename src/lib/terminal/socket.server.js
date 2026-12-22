@@ -3,14 +3,15 @@ import { WebSocketServer } from 'ws';
 import { announce } from '#lib/providers/events.server.js';
 import { SOCKET_PATH, parseClientMessage, sizeOf } from './protocol.js';
 import { openLocalShell } from './shell.server.js';
-import { UNLOCK_COOKIE, cookieValue, isUnlocked, touch } from './unlock.server.js';
+import { ADMIN_COOKIE, cookieValue, isUnlocked, touch } from '#lib/auth/admin-mode.server.js';
+import { isTerminalOff } from '#lib/config/load.server.js';
 import { PREVIEW_COOKIE, isTrustedProxy, visitZone } from '#lib/zones.server.js';
 import { sameOrigin } from '#lib/auth/origin.js';
 
 /**
  * Le shell du terminal, par WebSocket : SvelteKit n'en sert pas, le serveur HTTP (`server.js` en
  * production, un plugin Vite en développement) passe ici les demandes de `SOCKET_PATH`. Une session
- * n'ouvre que si le navigateur a déverrouillé le terminal, depuis cette page et le réseau local.
+ * n'ouvre que si le navigateur est en mode admin, depuis cette page et le réseau local.
  */
 
 /**
@@ -42,7 +43,7 @@ function store() {
 	if (!state.timer) {
 		state.timer = setInterval(() => {
 			for (const session of state.sessions) {
-				if (!isUnlocked(session.token)) session.close('locked');
+				if (isTerminalOff() || !isUnlocked(session.token)) session.close('locked');
 			}
 		}, LOCK_CHECK_MS);
 		state.timer.unref?.();
@@ -105,7 +106,8 @@ export function handleUpgrade(request, socket, head) {
 		preview: cookieValue(request.headers.cookie, PREVIEW_COOKIE)
 	});
 	if (zone === 'outside') return refuse(socket, 403, 'Forbidden');
-	const token = cookieValue(request.headers.cookie, UNLOCK_COOKIE);
+	if (isTerminalOff()) return refuse(socket, 403, 'Forbidden');
+	const token = cookieValue(request.headers.cookie, ADMIN_COOKIE);
 	if (!token || !isUnlocked(token)) return refuse(socket, 401, 'Unauthorized');
 
 	const { wss } = store();

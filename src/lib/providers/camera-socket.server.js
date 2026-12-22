@@ -3,7 +3,7 @@ import { pageAuth } from '#lib/auth/page-auth.js';
 import { sameOrigin } from '#lib/auth/origin.js';
 import { PAGE_COOKIE, verifySession } from '#lib/auth/session.server.js';
 import { getConfig, readAuthPassword } from '#lib/config/load.server.js';
-import { cookieValue } from '#lib/terminal/unlock.server.js';
+import { cookieValue } from '#lib/auth/admin-mode.server.js';
 import { PREVIEW_COOKIE, allowedIn, isTrustedProxy, visitZone } from '#lib/zones.server.js';
 import { cameraMseTarget } from './index.server.js';
 

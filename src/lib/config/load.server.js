@@ -273,13 +273,8 @@ export function readAuthPassword() {
 	return readEnv().PREEMDESK_AUTH_PASSWORD || undefined;
 }
 
-/**
- * L'ancien mot de passe à part du terminal (`PREEMDESK_TERMINAL_PASSWORD`). Posé, c'est lui que le
- * terminal demande, comme avant ; sinon, le mot de passe admin, redemandé.
- */
-export function readTerminalPassword() {
-	return readEnv().PREEMDESK_TERMINAL_PASSWORD || undefined;
-}
+/** L'ancien mot de passe du terminal, retiré : posé, il ne sert plus à rien, et le démarrage le dit. */
+export const hasOldTerminalPassword = () => !!readEnv().PREEMDESK_TERMINAL_PASSWORD;
 
 /** `PREEMDESK_CSP=off` : la page part sans sa CSP, pour un proxy qui injecte ses propres scripts. */
 export const isCspOff = () => /^(off|0|false)$/i.test(readEnv().PREEMDESK_CSP ?? '');

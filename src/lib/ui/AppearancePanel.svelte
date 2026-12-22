@@ -12,6 +12,9 @@
 		readablePalette
 	} from '#lib/theme/color.js';
 
+	import AdminBadge from './AdminBadge.svelte';
+	import AdminLogin from './AdminLogin.svelte';
+	import { adminMode, closeAdmin } from './admin-mode.svelte.js';
 	import WallpaperPicker from './WallpaperPicker.svelte';
 
 	/**
@@ -122,6 +125,9 @@
 		panel?.hidePopover();
 		ontest?.();
 	}
+
+	/** Le mode admin déplié sous l'en-tête du panneau. */
+	let adminOpen = $state(false);
 
 	/** Ferme l'accès de ce navigateur, puis l'écran de verrouillage s'affiche. */
 	async function logout() {
@@ -934,7 +940,7 @@
 	onbeforetoggle={place}
 	ontoggle={(event) => toggled(/** @type {ToggleEvent} */ (event))}
 >
-	<div class="panel-head flex items-center justify-between gap-3">
+	<div class="panel-head flex flex-wrap items-center justify-between gap-3">
 		<h2 class="cw-tag" id="appearance-title">{t('RÉGLAGES')}</h2>
 		{#if onsave}
 			<a
@@ -953,12 +959,37 @@
 				>API<span class="connect-long"> {t('ET SERVICES')}</span> →</a
 			>
 		{/if}
+		{#if adminMode.closedBy !== 'outside'}
+			<button
+				type="button"
+				class="connect cw-card-action"
+				data-active
+				aria-expanded={adminOpen}
+				aria-controls="appearance-admin"
+				onclick={() => (adminOpen = !adminOpen)}>{t('MODE ADMIN')} {adminOpen ? '▴' : '▾'}</button
+			>
+		{/if}
 		<button
 			type="button"
 			class="close font-mono text-data"
 			popovertarget="appearance"
 			popovertargetaction="hide">{t('FERMER')}</button
 		>
+	</div>
+
+	<div class="admin" id="appearance-admin" hidden={!adminOpen}>
+		{#if adminMode.unlocked}
+			<div class="admin-badge"><AdminBadge /></div>
+			<p class="admin-note">
+				{t(
+					'Le terminal et l’assistant sont ouverts dans ce navigateur. Le mode admin se referme après {n} min sans rien faire, ou avec LOCK.',
+					{ n: adminMode.idleMinutes }
+				)}
+			</p>
+			<button type="button" class="cw-card-action" data-active onclick={closeAdmin}>LOCK</button>
+		{:else}
+			<div class="admin-login"><AdminLogin /></div>
+		{/if}
 	</div>
 
 	<div class="presets">
@@ -1270,6 +1301,35 @@
 		outline: none;
 	}
 
+	.admin:not([hidden]) {
+		flex: none;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.6rem 1rem;
+		margin-top: 0.75rem;
+		padding: 0.75rem;
+		border: 1px solid var(--color-line);
+	}
+	/* Ici, LOCK et UNLOCK sont des boutons, pas des lignes de menu. */
+	.admin :global(.cw-card-action) {
+		justify-content: center;
+		padding: 0 1rem;
+		clip-path: polygon(0.5rem 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%);
+		background: color-mix(in srgb, var(--acc) 22%, transparent);
+	}
+	.admin-badge {
+		width: min(21rem, 100%);
+	}
+	.admin-note {
+		flex: 1 1 12rem;
+		margin: 0;
+		font-size: 0.85rem;
+		line-height: 1.4;
+	}
+	.admin-login {
+		width: min(26rem, 100%);
+	}
 	/* Les préréglages et les ambiances à soi sur une rangée, et ce que fait celui qui est actif. */
 	.presets {
 		flex: none;

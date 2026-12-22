@@ -1,7 +1,9 @@
 <script>
 	import { assistantPanel } from '#lib/assistant/panel.svelte.js';
 	import WeatherIcon from '#lib/widgets/weather/WeatherIcon.svelte';
+	import AdminBadge from './AdminBadge.svelte';
 	import BrandBadge from './BrandBadge.svelte';
+	import { adminMode, closeAdmin } from './admin-mode.svelte.js';
 	import { onMount } from 'svelte';
 	import { decode } from '#lib/fx/decode.js';
 	import { locale, t } from '#lib/i18n/t.js';
@@ -894,6 +896,16 @@
 				</svg>
 			</button>
 		</div>
+		{#if adminMode.unlocked}
+			<!-- Le mode admin se voit de partout, et un clic le referme. -->
+			<button
+				type="button"
+				class="admin"
+				aria-label={t('Mode admin ouvert. LOCK : tout refermer')}
+				title={t('Mode admin ouvert. LOCK : tout refermer')}
+				onclick={closeAdmin}><AdminBadge compact /></button
+			>
+		{/if}
 	</div>
 
 	<div
@@ -1101,6 +1113,17 @@
 	}
 	.actions {
 		flex-wrap: nowrap;
+	}
+	.admin {
+		flex: none;
+		display: grid;
+		align-items: center;
+		width: 8.1rem;
+		margin-left: 0.5rem;
+		cursor: pointer;
+	}
+	.admin:hover {
+		filter: brightness(1.15);
 	}
 	/* Une chaîne et son levier se tiennent ; sur grand écran, la chaîne des outils se range à droite
 	   tant qu'on ne l'a pas placée. */
@@ -1326,6 +1349,7 @@
 		color: var(--color-label);
 	}
 	@media (pointer: coarse) {
+		.admin,
 		.gear,
 		.search {
 			min-height: 44px;
@@ -1383,7 +1407,8 @@
 		}
 		.head :global(.desks),
 		.search-chain,
-		.actions {
+		.actions,
+		.admin {
 			order: 2;
 		}
 		.demo {
@@ -1451,6 +1476,10 @@
 		}
 		.actions > :first-child {
 			margin-left: 0;
+		}
+		/* Le badge du mode admin suit les desks : le titre garde sa ligne. */
+		.head:has(.admin) :global(.desks) {
+			flex-basis: calc(100% - 10rem);
 		}
 		:global(body:has(.alert-dock)) .head {
 			padding-top: 4.2rem;

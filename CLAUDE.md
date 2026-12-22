@@ -68,7 +68,7 @@ src/
     blackbox/      # boîte noire : captures des alertes, journaux masqués, signatures de pannes
     assistant/     # assistant IA : lectures sûres (reads.server.js), masque (mask.js), niveaux, MCP (mcp*.js),
                    # chat avec le modèle (chat*.js), son journal (journal*.js), ponts Telegram et Discord (telegram.server.js, discord.server.js)
-    terminal/      # shell local : protocole, verrou (UNLOCK), pseudo-terminal, machines connues, WebSocket
+    terminal/      # shell local : protocole, pseudo-terminal, machines connues, WebSocket
     zones.js       # d'où vient une visite : réseau local (tout) ou extérieur (un affichage)
     ui/            # cadre commun, en-tête, panneau de réglages
   routes/
@@ -87,7 +87,8 @@ src/
     api/settings/                 # session, sources (YAML + `.env`), test de connexion, services, YAML entier : tout exige une session
     api/topology/+server.js       # ce que la détection propose d'ajouter à la topologie
     api/notes/+server.js          # écriture d'une note : seuls les fichiers nommés par une carte
-    api/terminal/+server.js       # verrou du terminal : état, UNLOCK (mot de passe du terminal), LOCK
+    api/admin/+server.js          # mode admin de ce navigateur : état, UNLOCK (mot de passe admin), LOCK
+    api/terminal/+server.js       # le terminal : retiré ou non, ouvert ou non, machines connues
   hooks.server.js                 # au démarrage : relevé de fond, WebSocket ; à chaque requête : sa zone et sa garde
 server.js                         # production : le serveur d'adapter-node, plus le WebSocket du terminal
 config/preemdesk.example.yaml     # exemple commenté ; sans preemdesk.yaml, le premier lancement écrit une base vierge (PULSE + DESK vide), démo complète sur ?demo=1
@@ -146,6 +147,6 @@ dépôt est public (`Carkhass/PREEMDESK`), ces valeurs vont dans `config/preemde
   (`src/lib/zones.js`, `zones:` dans le YAML) séparent les visites : du réseau local, tout ; de l'extérieur (passée par
   Cloudflare, ou d'une adresse hors du réseau local), un affichage seulement, sans terminal, réglages, écriture, images
   des caméras ni notes (sauf `zones.outside`). Dans le doute, une visite est extérieure ; `?zone=outside` en montre
-  l'aperçu, `?zone=lan` revient. Du réseau local, seuls les réglages des sources et le terminal demandent un mot de
-  passe (chacun le sien) : on y voit les caméras et on modifie la disposition (`PREEMDESK_READONLY=1` coupe l'écriture
+  l'aperçu, `?zone=lan` revient. Du réseau local, seuls les réglages des sources et le mode admin (terminal, assistant) demandent
+  le mot de passe admin : on y voit les caméras et on modifie la disposition (`PREEMDESK_READONLY=1` coupe l'écriture
   et le terminal).

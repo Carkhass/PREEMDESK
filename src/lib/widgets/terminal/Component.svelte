@@ -1,11 +1,13 @@
 <script>
 	import { placeMenu as placeNear } from '#lib/ui/place-menu.js';
-	import { onMount, tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { glitchCard } from '#lib/fx/glitch.js';
 	import { locale, t } from '#lib/i18n/t.js';
 	import { chooseAppearance } from '#lib/theme/apply.js';
+	import AdminLogin from '#lib/ui/AdminLogin.svelte';
 	import CardMenu from '#lib/ui/CardMenu.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
+	import { adminMode, closeAdmin, refreshAdmin } from '#lib/ui/admin-mode.svelte.js';
 	import { SOURCES, visibleLines } from './sources.js';
 
 	/**
@@ -54,28 +56,12 @@
 	};
 
 	/**
-	 * Le verrou. Le terminal reste un journal, LOCKED ; UNLOCK, avec le mot de passe admin redemandé,
-	 * ouvre le shell de Preemdesk pour ce navigateur seul. Quand il ne peut pas s'ouvrir, LOCKED dit
-	 * pourquoi (`closedBy`) : pas encore de mot de passe admin, l'écriture coupée, ou une visite de
-	 * l'extérieur, que l'API refuse. En kiosque, rien de tout ça.
-	 * @type {{
-	 *   available: boolean,
-	 *   closedBy: 'off' | 'password' | 'readonly' | 'outside' | null,
-	 *   unlocked: boolean,
-	 *   idleMinutes: number,
-	 *   machines: { name: string, role: string, command: string }[]
-	 * }}
+	 * Le verrou est celui du mode admin, partagé avec toute la page : ouvert, la carte devient le shell de
+	 * Preemdesk. `off` : le shell est retiré (`PREEMDESK_TERMINAL=off`), LOCKED avec lui. En kiosque, rien
+	 * de tout ça.
+	 * @type {{ off: boolean, unlocked: boolean, machines: { name: string, role: string, command: string }[] }}
 	 */
-	let access = $state({
-		available: false,
-		closedBy: null,
-		unlocked: false,
-		idleMinutes: 15,
-		machines: []
-	});
-	let password = $state('');
-	let unlockMessage = $state('');
-	let busy = $state(false);
+	let access = $state({ off: true, unlocked: false, machines: [] });
 	const uid = $props.id();
 	/** @type {HTMLElement | undefined} */
 	let card = $state();
@@ -85,13 +71,10 @@
 
 	async function readAccess() {
 		const response = await fetch('/api/terminal').catch(() => null);
-		// La garde des zones refuse le terminal à l'extérieur : c'est la seule à répondre 403 ici.
-		if (response?.status === 403) {
-			access = { ...access, available: false, closedBy: 'outside', unlocked: false, machines: [] };
-			return;
-		}
 		const answer = response?.ok ? await response.json().catch(() => null) : null;
-		if (answer) access = { closedBy: null, ...answer };
+		// L'extérieur est refusé avant l'API : LOCKED y dit pourquoi.
+		if (answer) access = answer;
+		else if (response?.status === 403) access = { off: false, unlocked: false, machines: [] };
 	}
 
 	/** Le cadre change de contenu : le même glitch qu'un changement d'onglet. */
@@ -100,8 +83,15 @@
 		glitchCard(card?.querySelector('section') ?? null);
 	}
 
-	onMount(() => {
-		if (source !== 'mock' && !kiosk) readAccess();
+	// Le mode admin s'ouvre ou se referme, d'ici ou d'ailleurs : la carte suit.
+	$effect(() => {
+		void adminMode.unlocked;
+		if (source === 'mock' || kiosk) return;
+		untrack(async () => {
+			const before = access.unlocked;
+			await readAccess();
+			if (access.unlocked !== before) await glitch();
+		});
 	});
 
 	/**
@@ -116,42 +106,9 @@
 		if (menu.matches(':popover-open')) menu.querySelector('input')?.focus();
 	}
 
-	/** @param {SubmitEvent} event */
-	async function unlock(event) {
-		event.preventDefault();
-		busy = true;
-		unlockMessage = '';
-		const response = await fetch('/api/terminal', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ password })
-		}).catch(() => null);
-		const answer = await response?.json().catch(() => null);
-		busy = false;
-		if (!response?.ok || !answer?.ok) {
-			unlockMessage = answer?.message ?? t('Serveur injoignable.');
-			return;
-		}
-		password = '';
-		document.getElementById(`${uid}-unlock`)?.hidePopover();
-		await readAccess();
-		await glitch();
-	}
-
-	async function lock() {
-		// En JSON : sans type, SvelteKit prendrait un DELETE pour un formulaire, et le refuserait en
-		// http sur le réseau local. L'origine reste vérifiée par l'API.
-		await fetch('/api/terminal', {
-			method: 'DELETE',
-			headers: { 'Content-Type': 'application/json' },
-			body: '{}'
-		}).catch(() => null);
-		await readAccess();
-		await glitch();
-	}
-
 	/** Le verrou est retombé pendant la session (inactivité, redémarrage du serveur). */
 	async function locked() {
+		await refreshAdmin();
 		await readAccess();
 		await glitch();
 	}
@@ -192,55 +149,15 @@
 					{/each}
 				</CardMenu>
 			{/if}
-			{#if (access.available || (access.closedBy && access.closedBy !== 'off')) && !kiosk}
+			{#if !access.off && !kiosk}
 				{#if access.unlocked}
 					<button
 						id="{uid}-lock"
 						type="button"
 						class="cw-card-action"
-						title={t('Verrouiller le shell et revenir au journal')}
-						onclick={lock}>LOCK</button
+						title={t('Refermer le mode admin et revenir au journal')}
+						onclick={closeAdmin}>LOCK</button
 					>
-				{:else if !access.available}
-					<button
-						type="button"
-						class="cw-card-action lock"
-						popovertarget="{uid}-unlock"
-						aria-label={t('LOCKED : pourquoi le terminal ne s’ouvre pas')}
-						title={t('Terminal indisponible : voir la raison')}>LOCKED ▾</button
-					>
-					<div
-						id="{uid}-unlock"
-						popover
-						class="menu font-mono"
-						role="note"
-						aria-label={t('Pourquoi le terminal ne s’ouvre pas')}
-						ontoggle={placeMenu}
-					>
-						<span class="cw-label">{t('Shell indisponible')}</span>
-						{#if access.closedBy === 'outside'}
-							<p class="why">
-								{t(
-									'Le shell ne s’ouvre que depuis le réseau local, et cette visite vient de l’extérieur.'
-								)}
-							</p>
-						{:else if access.closedBy === 'readonly'}
-							<p class="why">
-								<code>PREEMDESK_READONLY</code>
-								{t('est actif : l’écriture et le shell sont désactivés.')}
-							</p>
-						{:else}
-							<p class="why">
-								{t('Le shell s’ouvre avec le mot de passe admin, et il n’y en a pas encore.')}
-							</p>
-							<p class="why">
-								{t('Crée-le dans les')} <a href="/settings">{t('réglages')}</a>
-								{t(
-									'(premier lancement, avec le code du journal du conteneur), puis recharge la page.'
-								)}
-							</p>
-						{/if}
-					</div>
 				{:else}
 					<button
 						type="button"
@@ -250,33 +167,16 @@
 						title={t('Terminal verrouillé : déverrouille-le pour ouvrir le shell de Preemdesk.')}
 						>LOCKED ▾</button
 					>
-					<form
+					<div
 						id="{uid}-unlock"
 						popover
 						class="menu font-mono"
+						role="group"
 						aria-label={t('Déverrouiller le terminal')}
-						onsubmit={unlock}
 						ontoggle={placeMenu}
 					>
-						<label class="field">
-							<span class="cw-label">{t('Mot de passe admin')}</span>
-							<input
-								type="password"
-								autocomplete="current-password"
-								required
-								bind:value={password}
-							/>
-						</label>
-						<div class="unlock-foot">
-							<p class="message" role="status">{unlockMessage}</p>
-							<button type="submit" class="cw-card-action" data-active disabled={busy || !password}
-								>UNLOCK</button
-							>
-						</div>
-						<p class="hint">
-							{t('Se reverrouille après {n} min d’inactivité.', { n: access.idleMinutes })}
-						</p>
-					</form>
+						<AdminLogin />
+					</div>
 				{/if}
 			{/if}
 		{/snippet}
@@ -345,52 +245,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.4rem;
-	}
-	.field {
-		display: flex;
-		flex-direction: column;
-		gap: 0.25rem;
-	}
-	.field input {
-		min-height: 2rem;
-		padding: 0 0.5rem;
-		border: 1px solid var(--color-line);
-		background: #000;
-		color: var(--color-bright);
-		font: inherit;
-	}
-	.field input:focus-visible {
-		outline: 1px solid var(--acc);
-	}
-	.unlock-foot {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.5rem;
-	}
-	.message {
-		margin: 0;
-		color: var(--color-red);
-		overflow-wrap: anywhere;
-	}
-	.hint {
-		margin: 0;
-		color: var(--color-label);
-		font-size: 0.65rem;
-	}
-	.why {
-		margin: 0;
-		line-height: 1.5;
-		overflow-wrap: anywhere;
-	}
-	.why code {
-		color: var(--acc);
-		font: inherit;
-	}
-	@media (pointer: coarse) {
-		.field input {
-			min-height: 44px;
-		}
 	}
 	.source {
 		display: flex;

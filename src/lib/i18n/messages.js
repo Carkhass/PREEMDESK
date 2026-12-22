@@ -92,6 +92,9 @@ export const MESSAGES = {
 		'log.containers.summary': '[{tag}] {running} conteneurs actifs sur {total}',
 		'log.network.failed': '[réseau] {name} en défaut · {meta}',
 		'log.network.ok': '[réseau] {name} rétabli',
+		'log.admin.opened': '[admin] mode admin ouvert',
+		'log.admin.closed': '[admin] mode admin refermé',
+		'log.admin.refused': '[admin] mode admin refusé : mot de passe incorrect',
 		'log.terminal.opened': '[terminal] session ouverte',
 		'log.terminal.closed': '[terminal] session fermée',
 
@@ -214,6 +217,9 @@ export const MESSAGES = {
 		'log.containers.summary': '[{tag}] {running} of {total} containers running',
 		'log.network.failed': '[network] {name} failing · {meta}',
 		'log.network.ok': '[network] {name} restored',
+		'log.admin.opened': '[admin] admin mode opened',
+		'log.admin.closed': '[admin] admin mode closed',
+		'log.admin.refused': '[admin] admin mode refused: wrong password',
 		'log.terminal.opened': '[terminal] session opened',
 		'log.terminal.closed': '[terminal] session closed',
 

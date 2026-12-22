@@ -1,94 +1,22 @@
-import { error, json } from '@sveltejs/kit';
-import { checkOrigin } from '#lib/auth/guard.server.js';
-import { isHttpsRequest } from '#lib/auth/session.server.js';
-import { getConfig } from '#lib/config/load.server.js';
-import { announce } from '#lib/providers/events.server.js';
-import { closeShells } from '#lib/terminal/socket.server.js';
-import { machinesOf } from '#lib/terminal/machines.js';
+import { json } from '@sveltejs/kit';
+import { ADMIN_COOKIE, adminState } from '#lib/auth/admin-mode.server.js';
+import { getConfig, isTerminalOff } from '#lib/config/load.server.js';
 import { dockerHostAddress } from '#lib/providers/index.server.js';
-import {
-	IDLE_MS,
-	MAX_MS,
-	UNLOCK_COOKIE,
-	checkTerminal,
-	isUnlocked,
-	lock,
-	terminalAvailable,
-	terminalClosedBy,
-	unlock,
-	unlockThrottle
-} from '#lib/terminal/unlock.server.js';
+import { machinesOf } from '#lib/terminal/machines.js';
 
 /**
- * Le verrou du terminal. GET : peut-il s'ouvrir (sinon, pourquoi), l'est-il pour ce navigateur, et
+ * Le terminal : retiré (`off`) ou non, ouvert ou non pour ce navigateur (le mode admin, `/api/admin`), et
  * les machines que Preemdesk connaît, à proposer sous le shell (seulement une fois ouvert).
- * POST : UNLOCK. DELETE : LOCK.
+ * @type {import('./$types').RequestHandler}
  */
-
-/**
- * Le cookie ne part que vers l'API du terminal, jamais lisible par la page.
- * @param {URL} url
- * @param {Request} request
- */
-function cookieOptions(url, request) {
-	return {
-		path: '/api/terminal',
-		httpOnly: true,
-		sameSite: /** @type {const} */ ('strict'),
-		// Sur le LAN en http, un cookie `secure` ne reviendrait jamais.
-		secure: isHttpsRequest(url, request),
-		maxAge: MAX_MS / 1000
-	};
-}
-
-/** @type {import('./$types').RequestHandler} */
 export async function GET({ cookies }) {
-	const closedBy = terminalClosedBy();
-	const available = closedBy === null;
-	const unlocked = available && isUnlocked(cookies.get(UNLOCK_COOKIE));
+	const off = isTerminalOff();
+	const unlocked = !off && adminState(cookies.get(ADMIN_COOKIE)).unlocked;
 	return json({
-		available,
-		closedBy,
+		off,
 		unlocked,
-		idleMinutes: IDLE_MS / 60000,
 		machines: unlocked
 			? machinesOf(getConfig().config.providers, { dockerHost: await dockerHostAddress() })
 			: []
 	});
-}
-
-/** @type {import('./$types').RequestHandler} */
-export async function POST({ request, url, cookies, locals }) {
-	checkOrigin(request, url);
-	if (!terminalAvailable()) error(403, 'Terminal désactivé');
-	const throttle = unlockThrottle();
-	const wait = throttle.wait(locals.visitor);
-	if (wait) {
-		return json(
-			{ ok: false, message: `Trop d'essais : réessaie dans ${wait} s.` },
-			{ status: 429 }
-		);
-	}
-	const body = await request.json().catch(() => null);
-	if (!(await checkTerminal(body?.password))) {
-		throttle.fail(locals.visitor);
-		announce('alert', '[terminal] UNLOCK refusé : mot de passe incorrect');
-		return json({ ok: false, message: 'Mot de passe incorrect.' }, { status: 401 });
-	}
-	throttle.succeed(locals.visitor);
-	lock(cookies.get(UNLOCK_COOKIE));
-	cookies.set(UNLOCK_COOKIE, unlock(), cookieOptions(url, request));
-	announce('info', '[terminal] déverrouillé');
-	return json({ ok: true });
-}
-
-/** @type {import('./$types').RequestHandler} */
-export function DELETE({ request, url, cookies }) {
-	checkOrigin(request, url);
-	const token = cookies.get(UNLOCK_COOKIE);
-	if (token && isUnlocked(token)) announce('muted', '[terminal] verrouillé');
-	closeShells(token);
-	lock(token);
-	cookies.delete(UNLOCK_COOKIE, { path: '/api/terminal' });
-	return json({ ok: true });
 }

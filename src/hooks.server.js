@@ -15,8 +15,8 @@ import {
 	createConfigIfMissing,
 	getConfig,
 	isCspOff,
-	readAuthPassword,
-	readTerminalPassword
+	hasOldTerminalPassword,
+	readAuthPassword
 } from '#lib/config/load.server.js';
 import { FRAME_ONLY, completeCsp } from '#lib/csp.js';
 import { frameOrigins } from '#lib/frame.js';
@@ -88,9 +88,9 @@ export async function init() {
 		startDiagnoses();
 		// Sans mot de passe admin : le code du premier lancement, au journal du conteneur.
 		announceSetup();
-		if (readTerminalPassword()) {
-			console.log(
-				'[preemdesk] PREEMDESK_TERMINAL_PASSWORD est encore posé : le terminal le demande à la place du mot de passe admin ; retire-le pour passer au mot de passe admin.'
+		if (hasOldTerminalPassword()) {
+			console.warn(
+				'[preemdesk] PREEMDESK_TERMINAL_PASSWORD ne sert plus : le terminal s’ouvre avec le mot de passe admin. Retire cette variable.'
 			);
 		}
 		// Le test de débit ne part que si `speedtest:` est dans le YAML, relu à chaque vérification.
@@ -128,6 +128,7 @@ function warnSpoofed(peer) {
 const CLOSED_OUTSIDE = [
 	/^\/api\/settings(\/|$)/,
 	/^\/api\/terminal(\/|$)/,
+	/^\/api\/admin(\/|$)/,
 	/^\/api\/topology(\/|$)/,
 	// Le zoom de Flux : la liste des conteneurs d'une machine, comme la détection de la topologie.
 	/^\/api\/flow(\/|$)/,

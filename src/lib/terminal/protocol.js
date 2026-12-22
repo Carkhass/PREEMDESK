@@ -4,7 +4,7 @@
  * quelle, en binaire, et ses avis en JSON : `ready`, `error`, `locked`.
  */
 
-/** L'adresse du WebSocket, sous `/api/terminal` comme le cookie de déverrouillage. */
+/** L'adresse du WebSocket, sous l'API du terminal. */
 export const SOCKET_PATH = '/api/terminal/socket';
 /** Un collage plus long passe en plusieurs messages. */
 export const MAX_INPUT = 16 * 1024;

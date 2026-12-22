@@ -1,4 +1,5 @@
 import { kioskOptions } from '#lib/kiosk.js';
+import { ADMIN_COOKIE, adminState } from '#lib/auth/admin-mode.server.js';
 import { hasSession } from '#lib/auth/guard.server.js';
 import { CONFIG } from '#lib/config/defaults.js';
 import {
@@ -74,6 +75,8 @@ export async function load({ url, locals, cookies }) {
 		zone,
 		// Le bouton de l'assistant : un modèle déclaré, une visite locale ; le mot de passe admin ouvre le chat.
 		assistant: zone === 'lan' && !isReadOnly() && instances.some((one) => one.kind === 'llm'),
+		// Le mode admin de ce navigateur ; de l'extérieur, il n'existe pas.
+		admin: zone === 'lan' ? adminState(cookies.get(ADMIN_COOKIE)) : null,
 		title: config.title,
 		brand: config.logo ?? null,
 		appearance,

@@ -525,8 +525,9 @@ that get blocked in the browser console (`F12`), disable that feature for Preemd
 
 ## The Terminal
 
-By default, the Terminal card streams live homelab events. Clicking **LOCKED → UNLOCK** prompts for the admin password
-and opens a real shell inside the Preemdesk container (for that browser tab only; auto-locks after 15 min idle; LAN
+By default, the Terminal card streams live homelab events. Clicking **LOCKED → UNLOCK** prompts for the admin password,
+opens admin mode (also available from Settings › ADMIN MODE and the assistant bubble; the ADMIN badge in the header locks
+everything again) and a real shell inside the Preemdesk container (for that browser tab only; auto-locks after 15 min idle; LAN
 only; removable via `PREEMDESK_TERMINAL=off`).
 
 Known hosts (Proxmox, Docker host, Unraid) appear as one-click SSH buttons below the shell (pasting the command without

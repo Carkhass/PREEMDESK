@@ -4,7 +4,9 @@
 	import { assistantPanel } from '#lib/assistant/panel.svelte.js';
 	import { playUi } from '#lib/fx/ui-sound.js';
 	import { locale, t } from '#lib/i18n/t.js';
+	import AdminLogin from './AdminLogin.svelte';
 	import AssistantFace from './AssistantFace.svelte';
+	import { adminMode } from './admin-mode.svelte.js';
 
 	/**
 	 * Le chat de l'assistant : une bulle qui se déroule sous son bouton de l'en-tête (au-dessus s'il est en
@@ -75,6 +77,10 @@
 			personaChoice = info.persona ?? 'normal';
 			personaCustom = info.personaPrompt ?? '';
 		}
+		// La main au champ utile : le mot de passe, ou la question.
+		await tick();
+		if (info?.login) box?.querySelector('input')?.focus();
+		else input?.focus();
 	}
 
 	function toggleSettings() {
@@ -140,14 +146,15 @@
 			messages.push({ role: 'assistant', text: result.reply });
 			if (info) info.used = result.used;
 			playUi('confirm');
+		} else if (response?.status === 401) {
+			// La session est retombée : la question revient dans le champ, et UNLOCK prend la place du chat.
+			messages.pop();
+			draft = text;
+			info = { login: true };
 		} else {
 			messages.push({
 				role: 'error',
-				text:
-					result?.message ??
-					(response?.status === 401
-						? t('Session expirée : reconnecte-toi dans les réglages.')
-						: t('Pas de réponse du serveur.'))
+				text: result?.message ?? t('Pas de réponse du serveur.')
 			});
 		}
 		scroll();
@@ -229,7 +236,6 @@
 			armed = false;
 			measure();
 			refresh();
-			tick().then(() => input?.focus());
 		});
 	});
 	// ENVOYER À L'IA : une nouvelle conversation, sur cette question. La sortie du shell suit celle en cours, ou attend
@@ -244,6 +250,14 @@
 			if (busy) draft = ask;
 			else send(ask);
 		});
+	});
+
+	// Le mode admin s'ouvre ou se referme pendant que la bulle est là : elle suit.
+	let unlocked = adminMode.unlocked;
+	$effect(() => {
+		if (adminMode.unlocked === unlocked) return;
+		unlocked = adminMode.unlocked;
+		if (untrack(() => assistantPanel.open)) refresh();
 	});
 
 	const mood = $derived.by(() =>
@@ -278,8 +292,7 @@
 				</p>
 				<p class="state font-mono">
 					{#if info?.login}
-						{t('L’assistant nécessite le mot de passe admin :')}
-						<a href="/settings">{t('connecte-toi dans les réglages')}</a>.
+						{t('L’assistant nécessite le mot de passe admin.')}
 					{:else if info && !info.ready}
 						{info.message}
 					{:else if info}
@@ -311,6 +324,8 @@
 				</button>
 			{/if}
 		</header>
+
+		{#if info?.login}<AdminLogin onopen={refresh} />{/if}
 
 		<div class="log" bind:this={log} role="log" aria-live="polite">
 			{#if settingsOpen}
@@ -694,9 +709,6 @@
 		margin: 0.3rem 0 0;
 		color: var(--color-label);
 		font-size: 0.68rem;
-	}
-	.state a {
-		color: var(--acc);
 	}
 
 	/* Les messages : ses réponses à gauche, liseré de la seconde couleur, coin coupé en bas à gauche ; tes

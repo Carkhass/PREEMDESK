@@ -46,6 +46,12 @@ export const SOURCES = [
 		}
 	},
 	{
+		id: 'admin',
+		get label() {
+			return t('Mode admin');
+		}
+	},
+	{
 		id: 'terminal',
 		get label() {
 			return t('Sessions du terminal');

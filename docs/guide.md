@@ -533,7 +533,10 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   affichage depuis l'extérieur (voir [Zones](#zones--réseau-local-et-extérieur)). `?zone=outside` montre la page comme
   l'extérieur la voit, `?zone=lan` revient. Le mot « extérieur » de l'en-tête mène à `/settings`, qui dit pourquoi :
   l'adresse vue et la règle appliquée.
-- **Terminal :** le journal en direct devient, après UNLOCK et son mot de passe à lui, le shell de Preemdesk ; tes
+- **Mode admin :** un seul UNLOCK, avec le mot de passe admin, ouvre le terminal et l'assistant, depuis Réglages › MODE
+  ADMIN, le LOCKED du terminal ou la bulle de l'assistant. Le badge ADMIN de l'en-tête le rappelle ; un clic dessus
+  (LOCK) referme tout, comme 15 minutes sans rien faire.
+- **Terminal :** le journal en direct devient, après UNLOCK et le mot de passe admin, le shell de Preemdesk ; tes
   machines connues y sont à un clic, la commande collée sans être lancée. Fermé, son LOCKED dit pourquoi : pas de mot
   de passe, lecture seule, ou visite de l'extérieur (voir [Le terminal](#le-terminal)). Maj+Échap sort du shell vers
   LOCK (Tab reste au shell) ; au doigt, une barre de touches (CTRL, ÉCHAP, TAB, flèches) suit l'écran. Le menu
@@ -707,7 +710,6 @@ pas.
 |---|---|
 | `PREEMDESK_PASSWORD` | Mot de passe admin en clair (réglages et terminal), qui l'emporte sur l'empreinte. Sans lui, le premier lancement le crée dans `/settings`. |
 | `PREEMDESK_PASSWORD_HASH` | Son empreinte, écrite dans `.env` par le premier lancement ou Réglages › ADMIN ; pas à taper à la main. |
-| `PREEMDESK_TERMINAL_PASSWORD` | Ancien mot de passe à part du terminal. Posé, le terminal le demande à la place du mot de passe admin (le journal de démarrage le rappelle) ; à retirer. |
 | `PREEMDESK_AUTH_PASSWORD` | Mot de passe de la page entière, à part de celui de l'admin (voir [Accès à la page](#accès-à-la-page)). Sans lui, la page reste ouverte. |
 | `PREEMDESK_READONLY=1` | Coupe toute écriture depuis l'interface, et le terminal. |
 | `PREEMDESK_TERMINAL=off` | Retire le shell : la carte Terminal n'est plus qu'un journal, sans LOCKED. Pour qui ne veut pas d'un shell qui donne les clés SSH de `/data/home`. |
@@ -936,8 +938,8 @@ testés ; le WebSocket du terminal y est nommé en clair pour eux.
 ## Le terminal
 
 Par défaut, la carte Terminal est un journal qui défile : ce qui se passe dans le homelab, en direct. Son bouton
-LOCKED ouvre UNLOCK : avec le mot de passe admin, redemandé à chaque fois, la carte devient un shell, pour
-ce navigateur seul. LOCK le referme, comme 15 minutes sans rien taper. Le journal note chaque déverrouillage, chaque
+LOCKED ouvre UNLOCK : avec le mot de passe admin, redemandé à chaque fois, le mode admin s'ouvre et la carte devient un
+shell, pour ce navigateur seul. LOCK le referme, comme 15 minutes sans rien taper. Le journal note chaque déverrouillage, chaque
 refus et chaque session. Le terminal n'existe que depuis le réseau local ; quand il ne peut pas s'ouvrir, LOCKED dit
 pourquoi : pas de mot de passe, `PREEMDESK_READONLY`, ou une visite de l'extérieur.
 
