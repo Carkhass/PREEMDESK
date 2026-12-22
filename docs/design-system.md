@@ -71,6 +71,11 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
   (n'a d'effet que sur fond neon/retro). Opacité réglable 30–100 % (100 : cartes opaques, sans flou) (défaut 85 : en dessous, les libellés passent sous 4.5:1 là où le soleil rétro est le plus clair).
 - Étiquette de titre (« tag ») : fond `--accFill`, texte noir, mono gras .7rem, interlettrage .14em,
   coupe en diagonale à droite (`polygon(0 0,100% 0,calc(100% - .5rem) 100%,0 100%)`). **Validé.**
+- Titre des cartes (`cardTitle`, Réglages › Cartes) : `classic` (cette étiquette), `placed` (deux plaques : le nom sur
+  l'accent, la source en blanc sur `#242424`, soulignée d'accent), `straddle` (ces plaques, 1.3rem, à cheval sur le trait
+  du haut), `engraved` (nom à l'accent, source en blanc, dans le trait ouvert, suivi d'un repère de 1.6rem). Hors
+  `classic` : même cadre, et « relevé 14:32:05 » dans le trait du bas,
+  en `#a4a4a4`. Cartes seulement : réglages, menus et fenêtres gardent l'étiquette.
 
 ## Typo
 - Titres / texte : **Rajdhani** 500–700. Données, libellés : **JetBrains Mono**.

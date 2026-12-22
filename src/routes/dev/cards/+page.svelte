@@ -1,5 +1,6 @@
 <script>
 	import { tick } from 'svelte';
+	import { page } from '$app/state';
 	import { DEFAULTS, cardVars, paceVars } from '#lib/theme/appearance.js';
 	import { themeVars } from '#lib/theme/themes.js';
 	import { GAP_REM } from '#lib/widgets/edit.js';
@@ -30,6 +31,8 @@
 		{ type: 'node', label: 'node (battement, niveau)', options: { cpu: 'beat', ram: 'level' } }
 	];
 
+	/** `?cardTitle=engraved` : le banc avec un autre titre de carte. */
+	const cardTitle = $derived(page.url.searchParams.get('cardTitle') ?? undefined);
 	const style = `${themeVars(DEFAULTS)};${cardVars(DEFAULTS)};${paceVars(DEFAULTS)};--glow:${DEFAULTS.glowLevel / 100};--gap:${GAP_REM}rem`;
 
 	/** @type {{ type: string, options: any, w: number, h: number } | null} */
@@ -53,7 +56,7 @@
 			!found.has(kind) && found.set(kind, name(el));
 		for (const node of box.querySelectorAll('*')) {
 			const el = /** @type {HTMLElement} */ (node);
-			if (el.closest('[popover]')) continue;
+			if (el.closest('[popover], .card-state, .title')) continue;
 			const css = getComputedStyle(el);
 			if (css.display === 'none' || css.visibility === 'hidden') continue;
 			const rect = el.getBoundingClientRect();
@@ -154,7 +157,7 @@
 	const cells = (/** @type {number} */ n) => `calc(${n} * ${PLATEAU_CELL_REM}rem - ${GAP_REM}rem)`;
 </script>
 
-<div class="bench font-mono" {style}>
+<div data-card-title={cardTitle} class="bench font-mono" {style}>
 	<header>
 		<h1>Banc d'essai des cartes</h1>
 		<button type="button" onclick={runAll} disabled={running}

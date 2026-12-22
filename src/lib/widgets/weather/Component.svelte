@@ -57,6 +57,8 @@
 			beside =
 				!!tag &&
 				!!main &&
+				// Un titre posé sur le trait de la carte n'est plus sur la ligne de l'en-tête.
+				getComputedStyle(tag).position !== 'absolute' &&
 				tag.getBoundingClientRect().right + 12 <= main.getBoundingClientRect().left;
 		};
 		const sides = new ResizeObserver(measureBeside);

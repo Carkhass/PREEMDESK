@@ -58,7 +58,8 @@
 			text: real.textContent?.trim() ?? '',
 			style: [
 				`margin-left:${(from.left - to.left) / scale - PADDING_PX}px`,
-				`margin-top:${(from.top - to.top) / scale - PADDING_PX}px`,
+				// L'éditeur rogne ce qui sort de la carte : pour un titre posé sur le trait, la poignée reste dedans.
+				`margin-top:${Math.max(-PADDING_PX, (from.top - to.top) / scale - PADDING_PX)}px`,
 				background ? `--tag-bg:${background}` : ''
 			].join(';')
 		};
@@ -205,6 +206,10 @@
 </div>
 
 <style>
+	/* Un titre posé sur le trait dépasserait au-dessus de la poignée, qui dit le même texte. */
+	:global([data-card-title] [data-slot]:has(> .editor) h2.cw-tag) {
+		visibility: hidden;
+	}
 	.editor {
 		--tool: max(2.25rem, 36px);
 		position: absolute;

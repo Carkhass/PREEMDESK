@@ -5,6 +5,11 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Quatre styles de titre pour les cartes.** Réglages › Cartes › « Titre des cartes » (`appearance.cardTitle`) :
+  classique (l'étiquette pleine, inchangée et par défaut), posé (deux plaques, le nom puis la source), à cheval (ces
+  plaques sur le trait du haut) ou gravé (le titre dans le trait). Hors du classique, l'heure du dernier
+  relevé s'inscrit dans le trait du bas. Aucun ne prend de hauteur ; à cheval et gravé en rendent quand la carte n'a
+  rien à droite de son titre.
 - **Services : des socles en colonnes, mieux détachés.** En taille M, les socles se rangent côte à côte comme en S et
   en L, chacun sur sa part de largeur, ses tuiles de haut en bas ; sur un écran étroit, ils s'empilent. Dans les trois
   tailles, chaque socle devient une petite carte dans la carte (angles coupés, liseré, fond un peu plus clair) au lieu

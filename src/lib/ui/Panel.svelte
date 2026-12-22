@@ -1,6 +1,6 @@
 <script>
 	import { getContext } from 'svelte';
-	import { t } from '#lib/i18n/t.js';
+	import { locale, t } from '#lib/i18n/t.js';
 	import { BARE_PANEL, CARD_SOURCE } from './panel-context.js';
 	import SourceMenu from './SourceMenu.svelte';
 	import { rhythmLabel } from '#lib/widgets/refresh.js';
@@ -89,6 +89,29 @@
 	/** @type {HTMLElement | undefined} */
 	let trigger = $state();
 
+	/** Le nom et le reste du titre (« FLUX//ACCÈS »), chacun sur sa plaque hors du style classique. */
+	const title = $derived.by(() => {
+		const [name, ...rest] = (tag ?? label ?? '').split('//');
+		return { name, rest: rest.join('//') };
+	});
+	/** Largeurs du titre et de l'heure du relevé : le trait de la carte s'ouvre pour eux. */
+	let width = $state(0);
+	let titleWidth = $state(0);
+	let stateWidth = $state(0);
+	/** Un titre plus long que la carte reste dedans, où il peut passer à la ligne (police mono : 0,6 em par signe). */
+	const tooLong = $derived.by(() => {
+		if (!width) return false;
+		const signs = (tag ?? label ?? '').length + (shown?.length ?? 0) + (picker || ownMenu ? 2 : 0);
+		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+		return signs * 0.54 + 6 > width / rem;
+	});
+	/** L'heure du dernier relevé, dans le trait du bas. Pas son âge : il faudrait un battement par seconde. */
+	let mounted = $state(false);
+	$effect(() => {
+		mounted = true;
+	});
+	const readAt = $derived(mounted && tag && ready ? rhythm?.updatedAt() : null);
+
 	/** Dernière hauteur connue : une panne ne doit pas réduire la carte, au contraire. */
 	let height = $state(0);
 	let keptHeight = $state(0);
@@ -98,11 +121,15 @@
 </script>
 
 <section
-	class="cw-panel flex-1 {className}"
+	class="card cw-panel flex-1 {className}"
 	bind:clientHeight={height}
-	style={down && keptHeight ? `min-height:${keptHeight}px` : undefined}
+	bind:clientWidth={width}
+	style:min-height={down && keptHeight ? `${keptHeight}px` : undefined}
+	style:--title-w={titleWidth ? `calc(${titleWidth}px + 0.4rem)` : '0px'}
+	style:--state-w="{stateWidth}px"
 	class:glitch
-	class:!p-0={flush && ready}
+	class:too-long={tooLong}
+	class:flush={flush && ready}
 	aria-label={tag ? undefined : label}
 	aria-busy={status === 'loading'}
 >
@@ -121,39 +148,43 @@
 					<!-- Avec un menu de vues, l'étiquette laisse la place au menu sur téléphone, mais reste le
 					     titre de la carte pour un lecteur d'écran. -->
 					<h2
-						class="cw-tag"
+						class="title cw-tag"
+						bind:offsetWidth={titleWidth}
 						title={link ? undefined : rhythmText || undefined}
 						onpointerenter={() => (peekedAt = Date.now())}
 						class:linked={!!link}
 						class:views-wide-sr={ready && !!tagMenu}
 						style={down
-							? '--tag-bg:var(--color-red)'
+							? '--tag-bg:var(--color-red);--tag-ink:var(--color-red)'
 							: tagColor
-								? `--tag-bg:${tagColor}`
+								? `--tag-bg:${tagColor};--tag-ink:${tagColor}`
 								: undefined}
 					>
-						{#if link}<a
-								class="tag-link"
-								href={link.href}
-								target="_blank"
-								rel="noopener noreferrer"
-								title={rhythmText
-									? `${t('Ouvrir {name}', { name: link.name })}\n${rhythmText}`
-									: t('Ouvrir {name}', { name: link.name })}
-								aria-label={t('{tag}, ouvrir {name} dans un nouvel onglet', {
-									tag: tag ?? label ?? '',
-									name: link.name
-								})}>{tag ?? label}</a
-							>{:else}{tag ?? label}{/if}{#if shown}
-							{'//'}{#if picker || ownMenu}<button
-									bind:this={trigger}
-									type="button"
-									class="source-trigger"
-									popovertarget="{menuId}-source"
-									aria-label={sourceLabel ??
-										t('Source : {source}. Changer de source', { source: shown })}
-									>{shown.toUpperCase()}<span class="caret" aria-hidden="true">▾</span></button
-								>{:else}{shown.toUpperCase()}{/if}{/if}
+						<span class="name"
+							>{#if link}<a
+									class="tag-link"
+									href={link.href}
+									target="_blank"
+									rel="noopener noreferrer"
+									title={rhythmText
+										? `${t('Ouvrir {name}', { name: link.name })}\n${rhythmText}`
+										: t('Ouvrir {name}', { name: link.name })}
+									aria-label={t('{tag}, ouvrir {name} dans un nouvel onglet', {
+										tag: tag ?? label ?? '',
+										name: link.name
+									})}>{title.name}</a
+								>{:else}{title.name}{/if}</span
+						>{#if title.rest || shown}<span class="sep">{'//'}</span><span class="sub"
+								>{title.rest}{#if title.rest && shown}{'//'}{/if}{#if shown}{#if picker || ownMenu}<button
+											bind:this={trigger}
+											type="button"
+											class="source-trigger"
+											popovertarget="{menuId}-source"
+											aria-label={sourceLabel ??
+												t('Source : {source}. Changer de source', { source: shown })}
+											>{shown.toUpperCase()}<span class="caret" aria-hidden="true">▾</span></button
+										>{:else}{shown.toUpperCase()}{/if}{/if}</span
+							>{/if}
 					</h2>
 					{#if rhythm?.show && ready}<span class="rhythm font-mono" title={rhythmText}
 							>↻ {rhythmLabel(rhythm.seconds)}</span
@@ -188,9 +219,201 @@
 			</p>
 		</div>
 	{/if}
+	{#if readAt}
+		<span class="card-state font-mono" bind:offsetWidth={stateWidth}
+			>{t('relevé {time}', { time: new Date(readAt).toLocaleTimeString(locale()) })}</span
+		>
+	{/if}
 </section>
 
 <style>
+	.flush {
+		padding: 0;
+	}
+	/* L'heure du relevé n'a sa place que dans un trait ouvert pour elle. */
+	.card-state {
+		display: none;
+	}
+
+	/*
+	 * Titres posé, à cheval et gravé (`appearance.cardTitle`). Le cadre garde sa forme, et son trait
+	 * s'ouvre en bas à droite pour l'heure du relevé, en haut à gauche pour un titre gravé. La carte gagne
+	 * `--over` sur la gouttière, en haut et en bas : le titre et l'heure y débordent sans être coupés, et le
+	 * contenu garde exactement sa place.
+	 */
+	:global([data-card-title]) .card {
+		--pad: 1rem;
+		--over: 0.35rem;
+		--line-top: calc(var(--over) + 0.3rem);
+		--line-bottom: calc(var(--over) + 0.25rem);
+		--hole-title: 0px;
+		--hole-state: calc(var(--state-w) + 0.8rem);
+		margin-block: calc(-1 * var(--over));
+		padding-block: calc(var(--pad) + var(--over));
+	}
+	:global([data-card-title]) .flush {
+		padding-block: var(--line-top) var(--line-bottom);
+	}
+	@media (min-width: 1181px) and (max-height: 820px) {
+		:global([data-card-title]) .card {
+			--pad: 0.7rem;
+		}
+	}
+	:global([data-card-title]) .card::before,
+	:global([data-card-title]) .card::after {
+		inset: var(--line-top) 0 var(--line-bottom);
+	}
+	:global([data-card-title]) .card::before {
+		clip-path: polygon(
+			evenodd,
+			0 0,
+			calc(100% - var(--cut)) 0,
+			100% var(--cut),
+			100% 100%,
+			var(--cut) 100%,
+			0 calc(100% - var(--cut)),
+			0 0,
+			var(--w) var(--w),
+			calc(100% - var(--cut) - var(--d)) var(--w),
+			calc(100% - var(--w)) calc(var(--cut) + var(--d)),
+			calc(100% - var(--w)) calc(100% - var(--w)),
+			calc(var(--cut) + var(--d)) calc(100% - var(--w)),
+			var(--w) calc(100% - var(--cut) - var(--d)),
+			var(--w) var(--w)
+		);
+		/* Deux trous dans un masque plein : le titre, l'heure. */
+		mask:
+			linear-gradient(#000 0 0) 0.7rem 0 / var(--hole-title) 50% no-repeat,
+			linear-gradient(#000 0 0) right 0.6rem bottom / var(--hole-state) 50% no-repeat,
+			linear-gradient(#000 0 0);
+		mask-composite: exclude;
+	}
+	:global([data-card-title]) .card:not(:has(> .card-state))::before {
+		--hole-state: 0px;
+	}
+	:global([data-card-title]) .card::after {
+		clip-path: polygon(
+			0 0,
+			calc(100% - var(--cut)) 0,
+			100% var(--cut),
+			100% 100%,
+			var(--cut) 100%,
+			0 calc(100% - var(--cut))
+		);
+		background:
+			linear-gradient(160deg, rgb(255 255 255 / 0.07), transparent 45%), var(--card-bg, #000);
+	}
+	:global([data-card-title]) .card-state {
+		position: absolute;
+		right: 1rem;
+		bottom: var(--line-bottom);
+		display: flex;
+		align-items: center;
+		gap: 0.45rem;
+		color: #a4a4a4;
+		font-size: 0.62rem;
+		line-height: 1rem;
+		letter-spacing: 0.06em;
+		white-space: nowrap;
+		transform: translateY(50%);
+		text-shadow:
+			0 0 0.2rem #000,
+			0 0 0.2rem #000;
+		pointer-events: none;
+	}
+	/* Le repère lumineux, dans le prolongement du trait. */
+	:global([data-card-title]) .card-state::before,
+	:global([data-card-title='engraved']) .card:not(.too-long) .title::after {
+		content: '';
+		flex: none;
+		width: 1.6rem;
+		height: 2px;
+		background: var(--acc);
+	}
+
+	/* Les deux plaques : le nom sur l'étiquette pleine, la source en creux. */
+	:global([data-card-title]) .title {
+		padding: 0;
+		background: none;
+		clip-path: none;
+	}
+	:global([data-card-title]) .sep {
+		display: none;
+	}
+	:global([data-card-title]) .name,
+	:global([data-card-title]) .sub {
+		position: relative;
+		isolation: isolate;
+		display: inline-flex;
+		align-items: center;
+		min-height: var(--plate, var(--tag-h));
+	}
+	/* La coupe porte sur le fond, pas sur la plaque : elle rognerait la cible tactile. */
+	:global([data-card-title]) .name::before,
+	:global([data-card-title]) .sub::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+	}
+	:global([data-card-title]) .name {
+		padding: 0 0.8rem 0 0.55rem;
+	}
+	:global([data-card-title]) .name::before {
+		background: var(--tag-bg, var(--acc-fill));
+		clip-path: polygon(0 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%);
+	}
+	:global([data-card-title]) .sub {
+		margin-left: -0.32rem;
+		padding: 0 0.9rem;
+		color: #fff;
+		font-weight: 500;
+	}
+	:global([data-card-title]) .sub::before {
+		background:
+			linear-gradient(var(--tag-ink, var(--acc)) 0 0) bottom / 100% 2px no-repeat,
+			#242424;
+		clip-path: polygon(0.5rem 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%);
+	}
+	:global([data-card-title='straddle']) .card:not(.too-long) .title,
+	:global([data-card-title='engraved']) .card:not(.too-long) .title {
+		position: absolute;
+		top: var(--line-top);
+		left: 1.1rem;
+		z-index: 1;
+		margin: 0;
+		white-space: nowrap;
+		transform: translateY(-50%);
+	}
+	:global([data-card-title='straddle']) .card {
+		--plate: 1.3rem;
+	}
+	:global([data-card-title='engraved']) .card:not(.too-long) {
+		--hole-title: var(--title-w);
+	}
+	:global([data-card-title='engraved']) .card:not(.too-long) .title {
+		gap: 0.6rem;
+		color: var(--tag-ink, var(--acc));
+		font-size: 0.78rem;
+		letter-spacing: 0.1em;
+		text-shadow:
+			0 0 0.2rem #000,
+			0 0 0.2rem #000;
+	}
+	:global([data-card-title='engraved']) .card:not(.too-long) .title::after {
+		background: var(--tag-ink, var(--acc));
+	}
+	:global([data-card-title='engraved']) .card:not(.too-long) .name,
+	:global([data-card-title='engraved']) .card:not(.too-long) .sub {
+		min-height: 1.1rem;
+		margin: 0;
+		padding: 0;
+	}
+	:global([data-card-title='engraved']) .card:not(.too-long) .name::before,
+	:global([data-card-title='engraved']) .card:not(.too-long) .sub::before {
+		display: none;
+	}
+
 	/* Le rythme de la carte, à côté de son titre si on veut le voir : discret, comme une légende. */
 	.rhythm {
 		color: var(--color-label);
@@ -266,6 +489,28 @@
 		.source-trigger {
 			position: relative;
 			align-self: stretch;
+		}
+		:global([data-card-title]) .tag-link::after,
+		:global([data-card-title]) .source-trigger::after {
+			inset: calc(50% - 22px) 0 auto;
+			height: 44px;
+		}
+		/* Sur le trait, la cible part du haut de la carte, et le contenu commence sous elle. */
+		:global([data-card-title='straddle'])
+			.card:not(.too-long)
+			:is(.tag-link, .source-trigger)::after,
+		:global([data-card-title='engraved'])
+			.card:not(.too-long)
+			:is(.tag-link, .source-trigger)::after {
+			top: calc(50% - var(--line-top));
+		}
+		:global([data-card-title='straddle'])
+			.card:not(.too-long)
+			.head:has(.tag-link, .source-trigger),
+		:global([data-card-title='engraved'])
+			.card:not(.too-long)
+			.head:has(.tag-link, .source-trigger) {
+			min-height: calc(44px - var(--pad) - var(--over));
 		}
 	}
 	.caret {

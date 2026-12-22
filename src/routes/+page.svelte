@@ -2756,6 +2756,7 @@
 	class:on-table={table}
 	class:under-bar={editing && !table}
 	class:head-low={headerLow}
+	data-card-title={appearance.cardTitle === 'classic' ? undefined : appearance.cardTitle}
 	style="{rootStyle};--bar-h:{barHeight}px;--zoom-ms:{zoomMs}ms"
 >
 	<div class="sheet" bind:this={sheet} style={sheetStyle}>

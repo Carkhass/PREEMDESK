@@ -28,7 +28,8 @@ export function neededCells(element, rows) {
 	const leaves = [...element.querySelectorAll('*')].filter(
 		(node) =>
 			(!node.children.length || node.tagName === 'svg' || node.tagName === 'CANVAS') &&
-			!node.closest('[popover]')
+			// L'heure du relevé est gravée dans le trait du bas : elle dépasse exprès.
+			!node.closest('[popover], .card-state')
 	);
 	// Ce qui peut défiler : le corps de la carte, et ses listes (les cibles du débit).
 	const scrollers = [body, ...element.querySelectorAll('*')].filter(scrolls);

@@ -479,6 +479,11 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   `top`) ; chaque étoile se pose au plus près du câble sans couvrir ce qu'il occupe, et une classe se
   replie en un point au-delà de 3, 5 ou 8 appareils selon l'échelle. Restent : corriger la classe d'un appareil depuis
   la fiche (`devices:` par MAC, le serveur gardant la table identifiant → MAC), Omada et UniFi `stat/sta`.
+- **Titre des cartes** — `data-card-title` sur la page, le reste en CSS dans `Panel.svelte`. La carte déborde de `--over`
+  (.35rem) sur la gouttière, en haut et en bas, et rend ce débord en marge intérieure : le titre et l'heure sortent du trait
+  sans être coupés par `overflow: hidden`, et le contenu garde sa place au pixel près. Le trait s'ouvre par un masque,
+  aux largeurs mesurées du titre et de l'heure. Un titre plus long que la carte (`too-long`) reste dedans. L'heure du
+  relevé, pas son âge : un âge redessinerait chaque carte chaque seconde.
 - **Flux, sens des liens** — Deux points laissés en l'état (nov. 2026). Le stockage : un montage ou un partage non
   mesuré porte une particule neutre dans le sens déclaré (de Plex vers Unraid), alors qu'il lit autant qu'il écrit ;
   à reprendre avec la mesure de NFS par Node Exporter (`--collector.mountstats`), qui donnera l'aller et le retour,

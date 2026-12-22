@@ -15,6 +15,7 @@ import { isWallpaperChoice } from './wallpaper.js';
  * @property {number} cardOpacity
  * @property {number} cardEdge Épaisseur du trait des cartes, en pixels.
  * @property {'line' | 'accent' | 'second'} cardEdgeColor Couleur du trait : gris discret, ou une couleur du thème.
+ * @property {'classic' | 'placed' | 'straddle' | 'engraved'} cardTitle Le titre des cartes : étiquette d'origine, double plaque dans la carte ou posée sur son trait, ou texte gravé dans le trait.
  * @property {number} scanlines
  * @property {number} glowLevel
  * @property {number} scale
@@ -76,6 +77,7 @@ export const DEFAULTS = {
 	cardOpacity: 85,
 	cardEdge: 1,
 	cardEdgeColor: 'line',
+	cardTitle: 'classic',
 	scanlines: 0,
 	glowLevel: 100,
 	scale: 100,
@@ -131,6 +133,7 @@ export const CHOICES = {
 	background: ['oled', 'crt', 'neon', 'retro', 'custom'],
 	cards: ['holo', 'glass'],
 	cardEdgeColor: ['line', 'accent', 'second'],
+	cardTitle: ['classic', 'placed', 'straddle', 'engraved'],
 	trafficRange: ['1h', '12h', '24h', '1w', '1m', '1y'],
 	serviceSort: ['status', 'config', 'name', 'custom'],
 	serviceSize: ['sm', 'md', 'lg'],

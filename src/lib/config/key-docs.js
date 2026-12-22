@@ -42,6 +42,8 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		'Couleur du trait qui entoure les cartes : line (gris discret, défaut), accent (couleur principale du thème, comme le panneau Réglages) ou second (couleur secondaire du thème).',
 	'appearance.cardEdge':
 		'Épaisseur du trait qui entoure les cartes, de 1 à 4 px (1 par défaut). Les panneaux de réglages gardent un trait fin.',
+	'appearance.cardTitle':
+		'Titre des cartes : classic (étiquette pleine, défaut), placed (deux plaques, le nom puis la source), straddle (ces plaques posées sur le trait du haut) ou engraved (texte gravé dans le trait). Hors classic, l’heure du dernier relevé s’inscrit dans le trait du bas.',
 	'appearance.scanlines': "Lignes de balayage façon écran cathodique, en %. 0 : aucune.",
 	'appearance.glowLevel': 'Intensité du halo lumineux, en %.',
 	'appearance.scale': "Taille de toute l'interface, en %.",

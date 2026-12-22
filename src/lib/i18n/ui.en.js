@@ -119,6 +119,14 @@ export const UI_EN = {
 	'Le trait fin autour de chaque carte.': 'The thin line around each card.',
 	gris: 'grey',
 	'Épaisseur du liseré': 'Edge width',
+	'Titre des cartes': 'Card titles',
+	'Posé : deux plaques, le nom puis la source. À cheval : sur le trait du haut. Gravé : dans le trait. Sauf en classique, l’heure du relevé s’inscrit en bas.':
+		'Placed: two plates, the name then the source. Straddling: on the top edge. Engraved: set into the edge. Except in classic, the time of the reading sits at the bottom.',
+	classique: 'classic',
+	posé: 'placed',
+	'à cheval': 'straddling',
+	gravé: 'engraved',
+	'relevé {time}': 'read {time}',
 	Jauges: 'Gauges',
 	'Des barres en crans, ou un trait lumineux continu.':
 		'Notched bars, or a continuous glowing line.',

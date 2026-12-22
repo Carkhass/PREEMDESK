@@ -253,6 +253,20 @@
 				},
 				{
 					kind: 'seg',
+					key: 'cardTitle',
+					label: t('Titre des cartes'),
+					hint: t(
+						'Posé : deux plaques, le nom puis la source. À cheval : sur le trait du haut. Gravé : dans le trait. Sauf en classique, l’heure du relevé s’inscrit en bas.'
+					),
+					options: [
+						['classic', t('classique')],
+						['placed', t('posé')],
+						['straddle', t('à cheval')],
+						['engraved', t('gravé')]
+					]
+				},
+				{
+					kind: 'seg',
 					key: 'gaugeStyle',
 					label: t('Jauges'),
 					hint: t('Des barres en crans, ou un trait lumineux continu.'),
