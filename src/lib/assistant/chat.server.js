@@ -32,7 +32,7 @@ import { ReadError, catalog, maskFor, runRead } from './reads.server.js';
 
 const IDLE_MS = 2 * 3_600_000;
 const MAX_CONVERSATIONS = 30;
-const MODEL_TIMEOUT_MS = 60_000;
+const MODEL_TIMEOUT_MS = 120_000;
 
 /** Une raison de ne pas répondre, dite telle quelle à l'utilisateur. */
 export class AssistantError extends Error {}

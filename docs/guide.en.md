@@ -184,9 +184,18 @@ Things Preemdesk does out of the box—or that are worth knowing about.
   diffs—then appends recovery data. ~20 common failure signatures are recognized locally without AI. **COPY DIAGNOSTIC**
   copies a pseudonymized, secret-scrubbed summary to your clipboard.
 - **Optional AI Assistant (in-app, Telegram, Discord).** Add any OpenAI-compatible or Anthropic model under
-  **Settings › API › AI Model** (OpenRouter, Gemini, Ollama, Anthropic…). Read-only diagnostics with reversible
-  pseudonymization (`HOST-1`, `DOMAIN-1`, `.env` scrubbing), daily token cap (`assistant.budget`, tracked by the **AI**
-  card), persistent conversation journal (`≡ JOURNAL`), and outbound Telegram/Discord bots (zero inbound ports).
+  **Settings › API › AI Model** (OpenRouter, Gemini, Ollama, `llama.cpp`, Anthropic…). Read-only diagnostics with
+  reversible pseudonymization (`HOST-1`, `DOMAIN-1`, `.env` scrubbing), daily token cap (`assistant.budget`, tracked by
+  the **AI** card), persistent conversation journal (`≡ JOURNAL`), and outbound Telegram/Discord bots (zero inbound
+  ports).
+  - *Dedicated local model (`preemdesk-assistant-3b`, CPU-friendly)*: a compact 2 GiB bilingual EN/FR model (`Q4_K_M`,
+    Apache 2.0, fine-tuned from `Ministral-3-3B` for Black Box triage and Preemdesk's 17 tools) is published on
+    [Hugging Face (`Carkhass/preemdesk-assistant-3b-GGUF`)](https://huggingface.co/Carkhass/preemdesk-assistant-3b-GGUF).
+    Runs without a GPU on any AVX2 mini-PC with ≥ 4 GiB free RAM (~15–25 s per diagnosis on an Intel i5-10500T):
+    - **Ollama**: `ollama run hf.co/Carkhass/preemdesk-assistant-3b-GGUF:Q4_K_M`
+    - **`llama.cpp`** (recommended on 4–6 GiB RAM—always cap `--cache-ram`, since the 8 GiB default can evict the
+      model on small containers): `llama-server -hf Carkhass/preemdesk-assistant-3b-GGUF:Q4_K_M --alias preemdesk-assistant-3b --host 0.0.0.0 --port 8080 --api-key-file /etc/llama-server/api.key --threads 4 --ctx-size 8192 --parallel 1 --cache-type-k q8_0 --cache-type-v q8_0 --cache-ram 256 --temp 0.15 --flash-attn on`
+      (a ready-to-use `docker-compose.yml` and `Modelfile` are included in the Hugging Face repo).
 - **Local MCP Server (`/mcp`).** Under **Settings › ADMIN › ASSISTANT//MCP › CREATE TOKEN**, generate a Bearer token
   to connect local Streamable HTTP MCP clients (Claude Code, Gemini CLI, VS Code, Cursor, LM Studio…). Read-only,
   LAN-only, secrets scrubbed at every level (`facts`, `logs`, `all`), disabled by `PREEMDESK_READONLY`.

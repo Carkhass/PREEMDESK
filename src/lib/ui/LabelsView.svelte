@@ -2,6 +2,7 @@
 	import { askAboutAlert, assistantPanel } from '#lib/assistant/panel.svelte.js';
 	import { t } from '#lib/i18n/t.js';
 	import BlackBox from '#lib/widgets/alerts/BlackBox.svelte';
+	import HistoryDialog from '#lib/widgets/alerts/HistoryDialog.svelte';
 	import { watchBoxes } from '#lib/widgets/alerts/boxes.svelte.js';
 	import { slide } from 'svelte/transition';
 	import { untrack } from 'svelte';
@@ -247,6 +248,13 @@
 		incident.root.name === TEST_ROOT
 			? 'test'
 			: `${incident.root.kind === 'service' ? 'service' : 'incident'}:${incident.root.name}`;
+	/** Clé de capture Boîte Noire pour un incident (les conteneurs sans service dédié partagent `containers`). @param {any} incident */
+	const boxIdOf = (incident) => {
+		const direct = alertIdOf(incident);
+		if (boxes.latest[direct]) return direct;
+		if (incident.root.kind === 'container' && boxes.latest.containers) return 'containers';
+		return direct;
+	};
 	/** L'incident critique de la page qui répond à une chaîne : son VU se pose sur elle. @param {any} incident */
 	const alertOf = (incident) => critical.find((alert) => alert.id === alertIdOf(incident));
 	/**
@@ -289,6 +297,7 @@
 	/** La boîte noire de chaque incident du tiroir, et celle qu'on a ouverte. */
 	const boxes = watchBoxes(() => drawerCount > 0);
 	let boxOpen = $state('');
+	let historyOpen = $state(false);
 	const drawerOpen = $derived(drawerCount > 0 && reducedFor !== incidentsKey);
 	const KINDS = {
 		host: t('HÔTE'),
@@ -1416,23 +1425,38 @@
 							{/if}
 						</dl>
 					{/if}
-					{#if drawerCount || (vital && bio.leads.length)}
+					<div class="bio-actions">
 						<button
 							type="button"
-							class="bio-toggle"
-							aria-expanded={bioOpen}
-							aria-controls="{uid}-bio"
-							aria-label={bioOpen
-								? vital
-									? t('Replier le biomoniteur')
-									: t('Replier les incidents')
-								: vital
-									? t('Déplier le biomoniteur')
-									: t('Déplier les incidents')}
-							title={bioOpen ? t('Replier') : t('Déplier')}
-							onclick={toggleBio}>{bioOpen ? '▴' : '▾'}</button
+							class="bio-history font-mono"
+							title={t('Historique des alertes, disponibilité et captures de la boîte noire')}
+							aria-label={t('Historique des alertes, disponibilité et captures de la boîte noire')}
+							onclick={() => (historyOpen = true)}
 						>
-					{/if}
+							<svg viewBox="0 0 24 24" aria-hidden="true">
+								<circle cx="12" cy="12" r="9" />
+								<path d="M12 7v5l3 2" />
+							</svg>
+							<span>{t('HISTORIQUE')}</span>
+						</button>
+						{#if drawerCount || (vital && bio.leads.length)}
+							<button
+								type="button"
+								class="bio-toggle"
+								aria-expanded={bioOpen}
+								aria-controls="{uid}-bio"
+								aria-label={bioOpen
+									? vital
+										? t('Replier le biomoniteur')
+										: t('Replier les incidents')
+									: vital
+										? t('Déplier le biomoniteur')
+										: t('Déplier les incidents')}
+								title={bioOpen ? t('Replier') : t('Déplier')}
+								onclick={toggleBio}>{bioOpen ? '▴' : '▾'}</button
+							>
+						{/if}
+					</div>
 				</div>
 				<div id="{uid}-bio">
 					{#if bioOpen}
@@ -1541,7 +1565,7 @@
 												</div>
 												<div class="incident-actions">
 													{@render seeButton(alertOf(incident))}
-													{@render boxButton(alertIdOf(incident))}
+													{@render boxButton(boxIdOf(incident))}
 													{#if incident.root.name !== TEST_ROOT}
 														{@render offButton(
 															`${incident.root.kind}:${incident.root.name}`,
@@ -1898,6 +1922,7 @@
 	{/if}
 </div>
 
+{#if historyOpen}<HistoryDialog onclose={() => (historyOpen = false)} />{/if}
 {#if boxOpen}<BlackBox id={boxOpen} onclose={() => (boxOpen = '')} />{/if}
 
 <style>
@@ -2625,6 +2650,44 @@
 	}
 	.bio-vitals dd.down {
 		color: var(--down-text);
+	}
+	.bio-actions {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		flex-shrink: 0;
+	}
+	.bio-history {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		min-height: var(--hit);
+		padding: 0 0.65rem;
+		font-size: 0.66rem;
+		font-weight: 700;
+		letter-spacing: 0.1em;
+		white-space: nowrap;
+		color: var(--color-label);
+		box-shadow: inset 0 0 0 1px var(--color-line);
+		transition:
+			color 0.15s,
+			box-shadow 0.15s,
+			background 0.15s;
+	}
+	.bio-history svg {
+		width: 0.9rem;
+		height: 0.9rem;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.8;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		flex-shrink: 0;
+	}
+	.bio-history:hover,
+	.bio-history:focus-visible {
+		color: #fff;
+		box-shadow: inset 0 0 0 1px var(--live);
 	}
 	.bio-toggle {
 		min-width: var(--hit);
@@ -3461,8 +3524,14 @@
 		.bio.open .bio-say {
 			grid-column: 2;
 		}
-		.bio-toggle {
+		.bio-actions {
 			grid-area: 1 / 3;
+		}
+		.bio-history span {
+			display: none;
+		}
+		.bio-history {
+			padding: 0 0.55rem;
 		}
 		.bio-head .bio-screen,
 		.bio-vitals {

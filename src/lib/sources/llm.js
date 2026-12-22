@@ -28,7 +28,7 @@ export default {
 			kind: 'url',
 			required: true,
 			placeholder: 'https://openrouter.ai/api/v1',
-			help: 'Celle qui précède /chat/completions (ou /messages). Gemini : https://generativelanguage.googleapis.com/v1beta/openai ; Ollama : http://ollama:11434/v1 ; Anthropic : https://api.anthropic.com/v1.'
+			help: 'Celle qui précède /chat/completions (ou /messages). Gemini : https://generativelanguage.googleapis.com/v1beta/openai ; Ollama : http://ollama:11434/v1 ; llama.cpp : http://hote:8080/v1 ; Anthropic : https://api.anthropic.com/v1.'
 		},
 		{
 			key: 'format',
@@ -54,7 +54,7 @@ export default {
 			kind: 'text',
 			required: true,
 			placeholder: 'gemini-2.5-flash',
-			help: 'Son nom exact chez le fournisseur : google/gemini-2.5-flash chez OpenRouter, gemini-2.5-flash chez Gemini, sans préfixe, claude-sonnet-5-5 chez Anthropic. Il doit savoir appeler des outils (TESTER le vérifie).'
+			help: 'Son nom exact chez le fournisseur : google/gemini-2.5-flash chez OpenRouter, gemini-2.5-flash chez Gemini, claude-sonnet-5-5 chez Anthropic, ou en local preemdesk-assistant-3b (GGUF : hf.co/Carkhass/preemdesk-assistant-3b-GGUF:Q4_K_M). Il doit savoir appeler des outils (TESTER le vérifie).'
 		},
 		{
 			key: 'effort',

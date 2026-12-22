@@ -2,7 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createMask } from '#lib/assistant/mask.js';
 import { allowedAt, levelOf, notesFor, repoOf, slim } from '#lib/assistant/reads.js';
-import { DIAGNOSE_AFTER_MS, dueDiagnoses } from '#lib/assistant/diagnose.js';
+import {
+	DIAGNOSE_AFTER_MS,
+	diagnosisBrief,
+	diagnosisPrompt,
+	dueDiagnoses
+} from '#lib/assistant/diagnose.js';
 
 test('assistant : le masque garde ses pseudonymes d’un appel à l’autre, et les rend à l’affichage', () => {
 	const mask = createMask({ hosts: ['nas.example.org'], secrets: ['s3cr3t-value'] });
@@ -114,4 +119,60 @@ test('assistant : diagnostic automatique, la panne critique qui dure, une fois, 
 	];
 	assert.deepEqual(ids(dueDiagnoses(today, now)), ['a']);
 	assert.deepEqual(dueDiagnoses([...today, entry('z', { diag: now })], now), []);
+});
+
+test('assistant : dossier compact de diagnostic (texte structuré, tronqué proprement, FR/EN)', () => {
+	const fall = Date.UTC(2026, 11, 18, 2, 0, 0);
+	const box = {
+		id: 'box-1',
+		key: 'incident:banc-oom',
+		t: fall,
+		end: null,
+		title: 'banc-oom tombé, 1 service touché',
+		severity: 'critical',
+		lanes: [
+			{ name: 'banc-oom', kind: 'container', depth: 0, from: fall, root: true },
+			{ name: 'Banc Cache', kind: 'service', depth: 1, from: fall }
+		],
+		containers: [
+			{
+				name: 'banc-oom',
+				facts: { label: 'redis:7', status: 'exited', exit: 137, oom: true, restarts: 2 }
+			}
+		],
+		traces: [
+			{
+				name: 'RAM · PVE-01',
+				unit: '%',
+				points: [
+					[fall - 1800_000, 52],
+					[fall - 60_000, 98]
+				]
+			}
+		],
+		changes: [],
+		returns: [],
+		signature: { id: 'oom', container: 'banc-oom' },
+		logs: {
+			'banc-oom': [
+				{ t: fall - 2000, text: 'Fatal: out of memory', n: 1 },
+				{ t: fall + 1000, text: 'a'.repeat(400), n: 1 }
+			]
+		}
+	};
+	const brief = diagnosisBrief(box);
+	assert.match(brief, /^INCIDENT : banc-oom tombé/m);
+	assert.match(brief, /banc-oom \(container\) : .*<- racine/);
+	assert.match(brief, /RAM · PVE-01 : 52 -> 98 %/);
+	assert.match(brief, /SIGNATURE RECONNUE : Tué par manque de mémoire/);
+	assert.match(brief, /--- chute ---/);
+
+	const short = diagnosisBrief(box, 260);
+	assert.ok(short.length <= 260);
+	assert.match(short, /journal tronqué/);
+
+	assert.match(diagnosisPrompt('fr'), /en français/);
+	assert.match(diagnosisPrompt('fr'), /ne pas accuser un service victime/);
+	assert.match(diagnosisPrompt('en'), /in English/);
+	assert.match(diagnosisPrompt('en'), /do not blame a downstream victim/);
 });

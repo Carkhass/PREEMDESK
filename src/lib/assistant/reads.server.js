@@ -6,6 +6,7 @@ import { readBlackbox, readUptime } from '#lib/history/uptime.server.js';
 import { request } from '#lib/providers/http.server.js';
 import { availableWidgets, blackboxSources, fetchWidget } from '#lib/providers/index.server.js';
 import { createMask } from './mask.js';
+import { diagnosisBrief } from './diagnose.js';
 import { CARD_READS, LEVELS, allowedAt, notesFor, repoOf, slim } from './reads.js';
 
 /**
@@ -138,19 +139,29 @@ export const READS = [
 		name: 'services',
 		level: 'facts',
 		description:
-			'Chaque service surveillé : état (up, warn, off, unknown), mesure courte, groupe, gestionnaire (Proxmox, Portainer…) et machine qui le porte.',
+			'Chaque service surveillé : les problèmes en détail (état, mesure, groupe, gestionnaire, machine) et la liste des services en ligne.',
 		params: params(),
 		run: async () => {
 			const data = live(await fetchWidget('services'));
 			const managers = /** @type {any[]} */ (data?.managers ?? []);
-			return (data?.services ?? []).map((/** @type {any} */ one) => ({
-				name: one.name,
-				state: one.state,
-				meta: one.meta,
-				group: one.group,
-				manager: managers.find((manager) => manager.services?.includes(one.name))?.name ?? null,
-				host: data?.hosts?.[one.name] ?? null
-			}));
+			const list = /** @type {any[]} */ (data?.services ?? []);
+			const compact = (/** @type {any} */ one) => {
+				const manager = managers.find((m) => m.services?.includes(one.name))?.name;
+				const host = data?.hosts?.[one.name];
+				return {
+					name: one.name,
+					state: one.state,
+					...(one.meta ? { meta: one.meta } : {}),
+					...(one.group ? { group: one.group } : {}),
+					...(manager ? { manager } : {}),
+					...(host ? { host } : {})
+				};
+			};
+			return {
+				total: list.length,
+				problems: list.filter((one) => one.state !== 'up').map(compact),
+				up: list.filter((one) => one.state === 'up').map((one) => one.name)
+			};
 		}
 	},
 	{
@@ -198,9 +209,45 @@ export const READS = [
 		name: 'containers',
 		level: 'facts',
 		description:
-			'Les conteneurs Docker : état, raison d’un défaut, CPU, RAM. En défaut d’abord, puis les plus gourmands.',
+			'Les conteneurs Docker : ceux en défaut avec leur raison, les plus gourmands en marche, et les noms des autres.',
 		params: params(),
-		run: () => cards('containers')
+		run: async () => {
+			const list = await cards('containers');
+			return list.map((entry) => {
+				const rows = Array.isArray(entry.data?.rows) ? entry.data.rows : null;
+				if (!rows) return entry;
+				const failing = rows
+					.filter((/** @type {any} */ r) => r.state === 'failing')
+					.slice(0, 20)
+					.map((/** @type {any} */ r) => ({
+						name: r.name,
+						...(r.reason ? { reason: r.reason } : {}),
+						...(r.since ? { since: r.since } : {})
+					}));
+				const running = rows.filter((/** @type {any} */ r) => r.state === 'running');
+				const topRunning = running.slice(0, 10).map((/** @type {any} */ r) => ({
+					name: r.name,
+					...(r.cpu != null ? { cpu: r.cpu } : {}),
+					...(r.mem != null ? { mem: r.mem } : {}),
+					...(r.limit ? { limit: r.limit } : {})
+				}));
+				const stopped = rows
+					.filter((/** @type {any} */ r) => r.state !== 'failing' && r.state !== 'running')
+					.map((/** @type {any} */ r) => r.name);
+				return {
+					source: entry.source,
+					status: entry.status,
+					running: entry.data.running,
+					total: entry.data.total,
+					failing,
+					topRunning,
+					...(running.length > 10
+						? { otherRunning: running.slice(10).map((/** @type {any} */ r) => r.name) }
+						: {}),
+					...(stopped.length ? { stopped } : {})
+				};
+			});
+		}
 	},
 	{
 		name: 'container',
@@ -298,8 +345,12 @@ export const READS = [
 		run: async ({ id }, { level }) => {
 			const box = readBlackbox(nameArg(id, 'L’identifiant'), !allowedAt({ level: 'logs' }, level));
 			if (!box) throw new ReadError('Capture introuvable');
-			const { report, ...rest } = box;
-			return slim(rest);
+			return {
+				id: box.id,
+				key: box.key,
+				locked: Boolean(box.locked),
+				brief: diagnosisBrief(box)
+			};
 		}
 	},
 	{

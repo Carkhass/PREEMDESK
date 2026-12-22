@@ -746,7 +746,7 @@ export const SOURCES_EN = {
 		fields: {
 			url: {
 				label: 'API URL',
-				help: 'Base URL before /chat/completions (or /messages). Gemini: https://generativelanguage.googleapis.com/v1beta/openai; Ollama: http://ollama:11434/v1; Anthropic: https://api.anthropic.com/v1.'
+				help: 'Base URL before /chat/completions (or /messages). Gemini: https://generativelanguage.googleapis.com/v1beta/openai; Ollama: http://ollama:11434/v1; llama.cpp: http://host:8080/v1; Anthropic: https://api.anthropic.com/v1.'
 			},
 			format: {
 				label: 'API format',
@@ -759,7 +759,7 @@ export const SOURCES_EN = {
 			key: { help: 'Leave empty for a local model that needs no key.' },
 			model: {
 				label: 'Model',
-				help: 'Exact provider model name: google/gemini-2.5-flash on OpenRouter, gemini-2.5-flash on Gemini, claude-sonnet-5-5 on Anthropic. Must support tool calling (verified by TEST).'
+				help: 'Exact provider model name: google/gemini-2.5-flash on OpenRouter, gemini-2.5-flash on Gemini, claude-sonnet-5-5 on Anthropic, or locally preemdesk-assistant-3b (GGUF: hf.co/Carkhass/preemdesk-assistant-3b-GGUF:Q4_K_M). Must support tool calling (verified by TEST).'
 			},
 			effort: {
 				label: 'Reasoning effort',

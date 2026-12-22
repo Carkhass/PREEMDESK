@@ -1141,6 +1141,8 @@ export const UI_EN = {
 	'historique illisible ({error})': 'history unreadable ({error})',
 	Tout: 'All',
 	'Historique des alertes et de la disponibilité': 'Alert and availability history',
+	'Historique des alertes, disponibilité et captures de la boîte noire':
+		'Alert history, availability and black box captures',
 	'HISTORIQUE//BILANS': 'HISTORY//REPORTS',
 	'HISTORIQUE//DISPONIBILITÉ': 'HISTORY//UPTIME',
 	Durée: 'Time range',
@@ -2424,6 +2426,8 @@ export const UI_EN = {
 	'SIGNATURE RECONNUE': 'KNOWN SIGNATURE',
 	'JOURNAL DE {name} (lignes semblables réunies, secrets masqués)':
 		'LOG FOR {name} (similar lines grouped, secrets redacted)',
+	'… (journal tronqué)': '… (log truncated)',
+	'Diagnostic IA : {title}': 'AI diagnosis: {title}',
 	chute: 'outage',
 	'la semaine du {date}': 'week of {date}',
 	'Bilan de {label}': 'Report for {label}',

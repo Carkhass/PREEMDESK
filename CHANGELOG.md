@@ -5,6 +5,17 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Modèle IA local dédié (`preemdesk-assistant-3b`).** Un modèle léger de 2 Go (`Q4_K_M`, Apache 2.0, affiné sur
+  `Ministral-3-3B`) spécialisé dans le diagnostic de pannes homelab FR/EN et les 17 outils de Preemdesk est publié sur
+  Hugging Face (`Carkhass/preemdesk-assistant-3b-GGUF`). Il tourne sans GPU sur un mini-PC CPU (AVX2, ≥ 4 Go RAM libre)
+  via `llama.cpp` ou Ollama ; réglages recommandés dans le guide.
+- **Assistant IA plus léger pour les modèles locaux.** Le diagnostic automatique et l'outil `incident` envoient un
+  dossier texte compact (3 à 4× moins de jetons, même format que « Copier le diagnostic »), les lectures `services` et
+  `containers` sont allégées (détail sur les défauts et les plus actifs, noms seuls pour le reste) et le délai par appel
+  passe à 120 s pour les serveurs CPU.
+- **PULSE : accès direct à l'historique et à la boîte noire.** Un bouton HISTORIQUE dans l'en-tête du biomoniteur ouvre
+  l'historique des alertes, la disponibilité et les captures passées ; dans le tiroir d'incidents, les chaînes de
+  conteneurs sans service dédié retrouvent aussi leur bouton BOÎTE NOIRE.
 - **Mode admin.** Un seul UNLOCK, avec le mot de passe admin, ouvre le terminal et l'assistant : depuis Réglages › MODE
   ADMIN, le LOCKED du terminal ou directement la bulle de l'assistant, sans passer par les réglages. Un badge ADMIN dans
   l'en-tête le rappelle, et son LOCK referme tout, comme 15 minutes sans rien faire.

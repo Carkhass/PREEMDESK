@@ -268,10 +268,19 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **L'assistant IA, sans rien installer.** Ajoute un modèle dans Réglages › API › + AJOUTER UNE API › Modèle IA (OpenAI
   ou Anthropic) :
   - *Fournisseurs* : OpenRouter (`https://openrouter.ai/api/v1`), Gemini
-    (`https://generativelanguage.googleapis.com/v1beta/openai`), Ollama (`http://ollama:11434/v1`) ou Anthropic
-    (`https://api.anthropic.com/v1`, format Anthropic). Clé dans `.env`, bouton TESTER pour vérifier l'appel d'outils et
-    l'effort de réflexion. Les abonnements web (ChatGPT, Claude…) ne suffisent pas : il faut une clé d'API (Gemini en
-    propose une gratuite).
+    (`https://generativelanguage.googleapis.com/v1beta/openai`), Ollama (`http://ollama:11434/v1`), `llama.cpp`
+    (`http://hote:8080/v1`) ou Anthropic (`https://api.anthropic.com/v1`, format Anthropic). Clé dans `.env`, bouton
+    TESTER pour vérifier l'appel d'outils et l'effort de réflexion. Les abonnements web (ChatGPT, Claude…) ne suffisent
+    pas : il faut une clé d'API (Gemini en propose une gratuite).
+  - *Modèle local dédié (`preemdesk-assistant-3b`, sans GPU)* : un modèle bilingue FR/EN de 2 Go (`Q4_K_M`, Apache 2.0,
+    affiné sur `Ministral-3-3B` pour la boîte noire et les 17 outils de Preemdesk) est disponible sur
+    [Hugging Face (`Carkhass/preemdesk-assistant-3b-GGUF`)](https://huggingface.co/Carkhass/preemdesk-assistant-3b-GGUF).
+    Il tourne sur un mini-PC CPU (AVX2, ≥ 4 Go RAM libre, ~15–25 s par diagnostic sur un Core i5-10500T) :
+    - avec **Ollama** : `ollama run hf.co/Carkhass/preemdesk-assistant-3b-GGUF:Q4_K_M` ;
+    - avec **`llama.cpp`** (recommandé sur petite RAM, en bornant `--cache-ram` car le défaut de 8 Go sature les LXC
+      4–6 Go) : `llama-server -hf Carkhass/preemdesk-assistant-3b-GGUF:Q4_K_M --alias preemdesk-assistant-3b --host 0.0.0.0 --port 8080 --api-key-file /etc/llama-server/api.key --threads 4 --ctx-size 8192 --parallel 1 --cache-type-k q8_0 --cache-type-v q8_0 --cache-ram 256 --temp 0.15 --flash-attn on`
+      (un `docker-compose.yml` et un `Modelfile` sont fournis dans le dépôt Hugging Face) ;
+    - dans Preemdesk : Réglages › API › Modèle IA (`http://hote:8080/v1`, modèle `preemdesk-assistant-3b`, niveau `TOUT`).
   - *Dans Preemdesk* : le bouton bulle de l'en-tête ouvre le chat (réseau local + mot de passe admin). ENVOYER À L'IA
     lance une conversation ciblée depuis la boîte noire, une alerte ou la roue crantée d'une carte ; dans le shell,
     MONTRER À L'IA envoie le texte sélectionné (masqué). L'assistant est en lecture seule : ses commandes commencent par
