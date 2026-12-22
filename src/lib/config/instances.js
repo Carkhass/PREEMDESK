@@ -215,7 +215,8 @@ export function sourcesProblem(type, sources, instances) {
 /**
  * Les sources que lit une carte, sous la forme `{ service: config }` que les providers attendent.
  * Par défaut, la première source de chaque service ; celles que la carte nomme prennent leur place.
- * Les sondes vont avec le Proxmox par défaut : un autre hyperviseur s'en passe.
+ * Un Proxmox lit ses propres sondes (`sensors`). La source Sondes ne va qu'avec celui par défaut : elle prêterait
+ * sinon ses cœurs et ses températures à une autre machine.
  * @param {Instance[]} instances
  * @param {string[]} [sources]
  * @returns {Record<string, any>}
@@ -232,7 +233,8 @@ export function providersView(instances, sources = []) {
 		const instance = instances.find((item) => item.name === name);
 		if (instance) view[instance.kind] = named(instance);
 	}
-	if (view.proxmox?.sourceName !== defaultProxmox) delete view.sensors;
+	if (view.proxmox?.sensors) view.sensors = { url: view.proxmox.sensors };
+	else if (view.proxmox?.sourceName !== defaultProxmox) delete view.sensors;
 	return view;
 }
 

@@ -58,6 +58,10 @@ export const SOURCES_EN = {
 			token: {
 				help: 'The token ID, an =, then its secret, both shown by Proxmox when you create it (preemdesk@pve!dash=8f3c…). The realm is pve for a user created in Proxmox, pam for a Linux account.'
 			},
+			sensors: {
+				label: 'Probes address',
+				help: 'Node Exporter on this Proxmox, ending in /metrics: the load of each core and the temperatures (http://192.0.2.10:9100/metrics).'
+			},
 			storages: { label: 'Displayed volumes', help: 'All if empty.' }
 		},
 		docs: {
@@ -65,6 +69,8 @@ export const SOURCES_EN = {
 			node: 'Proxmox node name to display.',
 			token:
 				'Token: its ID (user@realm!name), an =, then its secret, referenced via ${PVE_TOKEN} in .env. Realm pve for a user created in Proxmox, pam for a Linux account.',
+			sensors:
+				'Node Exporter installed on this Proxmox, ending in /metrics: the load of each core and the temperatures (see docs/sondes.md). Omitted: the sensors source, for the first Proxmox only.',
 			storages: 'Volumes displayed in the Storage card. Omitted: all.'
 		}
 	},

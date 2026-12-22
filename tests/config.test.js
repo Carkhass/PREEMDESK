@@ -921,6 +921,14 @@ test('plusieurs sources du même service, chacune sous son nom', () => {
 	// Les sondes appartiennent au premier hyperviseur, pas au second.
 	assert.equal(garage.sensors, undefined);
 	assert.equal(garage.tautulli.url, 'http://t');
+	// Un Proxmox qui déclare les siennes les lit, par défaut ou nommé, sans toucher à celles de l'autre.
+	const sensors = 'http://b:9100/metrics';
+	const own = providerInstances({
+		...providers,
+		'pve-garage': { ...providers['pve-garage'], sensors }
+	});
+	assert.equal(providersView(own, ['pve-garage']).sensors.url, sensors);
+	assert.equal(providersView(own).sensors.url, 'http://a:9100/metrics');
 
 	// Une clé de données par carte : deux cartes nœud ne se confondent pas.
 	assert.equal(dataKey('node'), 'node');

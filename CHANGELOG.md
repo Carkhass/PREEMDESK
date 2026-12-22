@@ -5,6 +5,9 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Les cœurs et les températures de chaque Proxmox.** Une source Proxmox prend l'adresse de son propre Node Exporter
+  (Réglages › API, « Adresse des sondes », ou `sensors` dans le YAML) : sa carte Hyperviseur montre chaque cœur et ses
+  températures. Jusqu'ici, seul le premier Proxmox en avait, par la source Sondes, qui marche toujours.
 - **Quatre styles de titre pour les cartes.** Réglages › Cartes › « Titre des cartes » (`appearance.cardTitle`) :
   classique (l'étiquette pleine, inchangée et par défaut), posé (deux plaques, le nom puis la source), à cheval (ces
   plaques sur le trait du haut) ou gravé (le titre dans le trait). Hors du classique, l'heure du dernier

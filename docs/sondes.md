@@ -20,6 +20,19 @@ providers:
     url: http://192.168.1.10:9100/metrics
 ```
 
+Cette source ne sert que le premier Proxmox déclaré. Avec plusieurs, installe Node Exporter sur chacun et donne à
+chaque source Proxmox l'adresse du sien (Réglages › API, « Adresse des sondes », ou `sensors`) :
+
+```yaml
+providers:
+  pve-garage:
+    kind: proxmox
+    url: https://192.0.2.11:8006
+    node: pve-02
+    token: ${PVE_GARAGE_TOKEN}
+    sensors: http://192.0.2.11:9100/metrics
+```
+
 Preemdesk lit les sondes `coretemp`, `k10temp` et `zenpower` (processeur), `nvme` et `drivetemp`
 (disque). Dans la même réponse, il lit aussi la charge de chaque cœur (`node_cpu_seconds_total`, pour l'oscilloscope et
 les lignes de crête) et le cache du noyau (`node_memory_Cached_bytes` et voisins, pour la matrice de la RAM).

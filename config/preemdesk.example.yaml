@@ -116,9 +116,10 @@ providers:
     token: ${PVE_TOKEN}           # ex. preemdesk@pve!dash=xxxxxxxx (rôle PVEAuditor)
     insecure: true                # certificat auto-signé (son interface s'ouvre alors dans un onglet)
     # storages: [local-lvm]       # volumes à afficher, tous par défaut
+    # sensors: http://192.168.1.10:9100/metrics   # Node Exporter de ce Proxmox : chaque cœur, températures
   # Unraid 7.2 et plus : clé au rôle Viewer (Settings › Management Access › API Keys).
   # unraid: { url: http://nas.lan, key: "${UNRAID_KEY}" }
-  # Températures du nœud : voir docs/sondes.md
+  # Cœurs et températures du premier Proxmox (les autres : leur champ sensors) : voir docs/sondes.md
   sensors:  { url: http://192.168.1.10:9100/metrics }
   # Toute autre machine Linux, par son Node Exporter : cartes Hyperviseur, Stockage et Ressources (historique
   # tenu par Preemdesk). Une seconde prend son nom : atelier: { kind: node-exporter, url: … }
