@@ -5,6 +5,9 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Correctif : disposition impossible à enregistrer (400).** L'ordre des cartes sur téléphone réunit celles de tous les
+  desks et le serveur le refusait au-delà de 40 : plus aucun changement de disposition ne passait. Un refus dit
+  maintenant quel champ est en cause.
 - **Les cœurs et les températures de chaque Proxmox.** Une source Proxmox prend l'adresse de son propre Node Exporter
   (Réglages › API, « Adresse des sondes », ou `sensors` dans le YAML) : sa carte Hyperviseur montre chaque cœur et ses
   températures. Jusqu'ici, seul le premier Proxmox en avait, par la source Sondes, qui marche toujours.

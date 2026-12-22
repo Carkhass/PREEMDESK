@@ -22,5 +22,6 @@ export async function postEdits(revision, edits, request = fetch) {
 		);
 	}
 	if (response.status === 422) return 'Le fichier obtenu serait invalide : rien n’a été écrit.';
-	return `Écriture refusée (${response.status}) : rien n’a été écrit.`;
+	const { message } = (await response.json().catch(() => null)) ?? {};
+	return `Écriture refusée (${response.status}) : ${message ? `${message}, ` : ''}rien n’a été écrit.`;
 }

@@ -836,7 +836,8 @@ const MobileOrder = v.pipe(
 			)
 		)
 	),
-	v.maxLength(40)
+	// L'ordre commun réunit les cartes de tous les desks (12 de 40), et garde celles qui n'y sont plus.
+	v.maxLength(1000)
 );
 
 /** Tout ce que l'interface peut demander d'écrire : aucune source, aucune clé. */

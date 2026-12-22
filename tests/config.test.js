@@ -1537,3 +1537,10 @@ test('Écriture du YAML : dans une liste, les éléments inchangés et les clés
 	);
 	assert.doesNotMatch(written, /\[ /);
 });
+
+test('la disposition s’enregistre avec les cartes de beaucoup de desks dans l’ordre du téléphone', () => {
+	// Cet ordre réunit les cartes de tous les desks : plafonné à celui d'un seul, il bloquait tout enregistrement.
+	const mobile = Array.from({ length: 12 * 40 }, (_, i) => `node@pve-${i}`);
+	assert.ok(v.safeParse(EditsSchema, { revision: 1, layouts: { mobile } }).success);
+	assert.ok(!v.safeParse(EditsSchema, { revision: 1, layouts: { mobile: ['inconnue'] } }).success);
+});

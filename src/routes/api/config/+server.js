@@ -14,7 +14,9 @@ export async function POST({ request, url }) {
 
 	const body = await request.json().catch(() => null);
 	const parsed = v.safeParse(EditsSchema, body);
-	if (!parsed.success) error(400, 'Modifications invalides');
+	if (!parsed.success) {
+		error(400, `Modifications invalides (${v.getDotPath(parsed.issues[0]) ?? 'requête'})`);
+	}
 
 	const { revision, ...edits } = parsed.output;
 	if (revision !== getConfig().revision) {
