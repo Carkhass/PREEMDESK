@@ -868,7 +868,7 @@
 					{#each lgSections as { section, items, share, grid } (section.id)}
 						<section
 							class="xl-section"
-							class:socle={!!section.name}
+							class:cw-socle={!!section.name}
 							style="--share:{share}"
 							aria-label={section.name || t('Services')}
 						>
@@ -893,7 +893,7 @@
 						{@const items = mainEntriesOf(section)}
 						<section
 							class="md-section"
-							class:socle={!!section.name}
+							class:cw-socle={!!section.name}
 							style="--share:{shareOf(section)}"
 							aria-label={section.name || t('Services')}
 						>
@@ -919,7 +919,7 @@
 					{#each displaySections as section (section.id)}
 						<section
 							class="manager"
-							class:socle={!!section.name}
+							class:cw-socle={!!section.name}
 							style="--columns:{columnsOf(
 								compactPods ? Math.max(1, section.mainCount) : section.count
 							)}"
@@ -1201,55 +1201,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.45rem;
-	}
-	/* Un socle par gestionnaire : une petite carte dans la carte (angles coupés, liseré en anneau, fond un peu plus
-	   clair), qui le détache de ses voisins. Fond et liseré sont des pseudo-éléments, comme sur `cw-panel` : un
-	   clip-path sur le socle couperait ses cibles tactiles et son glitch. */
-	.socle {
-		--cut: 0.6rem;
-		position: relative;
-		isolation: isolate;
-		padding: 0.45rem 0.6rem 0.55rem;
-	}
-	.socle::before,
-	.socle::after {
-		content: '';
-		position: absolute;
-		inset: 0;
-		z-index: -1;
-		pointer-events: none;
-	}
-	.socle::before {
-		background: rgb(255 255 255 / 0.03);
-		clip-path: polygon(
-			0 0,
-			calc(100% - var(--cut)) 0,
-			100% var(--cut),
-			100% 100%,
-			var(--cut) 100%,
-			0 calc(100% - var(--cut))
-		);
-	}
-	/* 1 px, et 1,41 px sur la diagonale pour que le trait garde la même épaisseur. */
-	.socle::after {
-		background: var(--color-line);
-		clip-path: polygon(
-			evenodd,
-			0 0,
-			calc(100% - var(--cut)) 0,
-			100% var(--cut),
-			100% 100%,
-			var(--cut) 100%,
-			0 calc(100% - var(--cut)),
-			0 0,
-			1px 1px,
-			calc(100% - var(--cut) - 0.41px) 1px,
-			calc(100% - 1px) calc(var(--cut) + 0.41px),
-			calc(100% - 1px) calc(100% - 1px),
-			calc(var(--cut) + 0.41px) calc(100% - 1px),
-			1px calc(100% - var(--cut) - 0.41px),
-			1px 1px
-		);
 	}
 	.manager-top {
 		display: flex;

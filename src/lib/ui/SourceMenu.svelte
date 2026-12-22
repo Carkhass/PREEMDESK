@@ -20,10 +20,28 @@
 		if (anchor && menu) placeMenu(anchor, menu);
 	}
 
+	/** Les cases cochées depuis l'ouverture : écrites d'un coup à la fermeture, la carte ne se recharge qu'une fois. */
+	/** @type {string[]} */
+	let checked = $state([]);
+
+	/** @param {ToggleEvent} event */
+	function beforeToggle(event) {
+		if (event.newState === 'open') {
+			place();
+			checked = [...(picker.selected ?? [])];
+			return;
+		}
+		const { selected } = picker;
+		if (!selected || picker.busy) return;
+		const names = picker.choices.map(({ name }) => name).filter((name) => checked.includes(name));
+		if (names.length !== selected.length || names.some((name) => !selected.includes(name)))
+			picker.choose(names);
+	}
+
 	/** @param {string} name */
 	function choose(name) {
 		menu?.hidePopover();
-		if (name.toUpperCase() !== current.toUpperCase()) picker.choose(name);
+		if (name.toUpperCase() !== current.toUpperCase()) picker.choose([name]);
 	}
 </script>
 
@@ -34,20 +52,19 @@
 	class="menu cw-menu"
 	role="group"
 	aria-label={t('Source de la carte')}
-	onbeforetoggle={place}
+	onbeforetoggle={beforeToggle}
 	ontoggle={place}
 >
 	<p class="head cw-label">{picker.selected ? t('Sources') : t('Source')}</p>
 	{#each picker.choices as choice (choice.name)}
-		{@const checked = picker.selected?.includes(choice.name) ?? false}
 		{#if picker.selected}
-			<!-- Plusieurs sources : chaque case s'écrit aussitôt ; la dernière ne se décoche pas. -->
+			<!-- Plusieurs sources : les cases s'écrivent à la fermeture ; la dernière ne se décoche pas. -->
 			<label class="cw-card-action check">
 				<input
 					type="checkbox"
-					{checked}
-					disabled={picker.busy || (checked && picker.selected.length === 1)}
-					onchange={() => picker.choose(choice.name)}
+					value={choice.name}
+					bind:group={checked}
+					disabled={picker.busy || (checked.length === 1 && checked[0] === choice.name)}
 				/>
 				<span
 					>{choice.name}{#if choice.kind !== choice.name}<span class="kind">

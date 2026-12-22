@@ -67,7 +67,7 @@ import {
 } from '#lib/providers/jellyfin.js';
 import { mapAdguard, mapNetwork } from '#lib/providers/network.js';
 import { machineRows } from '#lib/providers/zoom.js';
-import { mergeGuests } from '#lib/providers/merge.js';
+import { mergeGuests, mergeStorage } from '#lib/providers/merge.js';
 import { createPihole, mapPihole } from '#lib/providers/pihole.js';
 import { forgetSessions } from '#lib/providers/sessions.js';
 import { mapUnraidGuests, mapUnraidNode, mapUnraidStorage } from '#lib/providers/unraid.js';
@@ -2926,4 +2926,27 @@ test('Emby : même lecture que Jellyfin, marquée emby, son journal et ses utili
 	const [seen] = await emby.history(3);
 	assert.deepEqual([seen.title, seen.user, seen.source], ['Film', 'ana', 'emby']);
 	assert.equal(asked[0], 'Emby {"X-Emby-Token":"k"}');
+});
+
+test('Stockage : plusieurs machines dans une carte, chaque volume et disque sous son hôte', () => {
+	/** @param {any} value @returns {PromiseSettledResult<any>} */
+	const ok = (value) => ({ status: 'fulfilled', value });
+	const merged = mergeStorage(
+		[
+			ok({ note: 'trim', volumes: [{ name: 'local' }], disks: [{ name: 'sda' }] }),
+			ok({ volumes: [{ name: 'local' }], disks: null }),
+			{ status: 'rejected', reason: new Error('injoignable') }
+		],
+		['pve-a', 'pve-b', 'nas']
+	);
+	assert.deepEqual(merged.offline, ['nas']);
+	assert.deepEqual(merged.notes, { 'pve-a': 'trim', 'pve-b': '' });
+	assert.deepEqual(
+		merged.volumes.map((/** @type {any} */ v) => `${v.host}/${v.name}`),
+		['pve-a/local', 'pve-b/local']
+	);
+	assert.deepEqual(
+		merged.disks.map((/** @type {any} */ d) => `${d.host}/${d.name}`),
+		['pve-a/sda']
+	);
 });

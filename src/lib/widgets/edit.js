@@ -2,7 +2,7 @@ import { normalize } from '#lib/fx/search.js';
 import { CARD_SOURCES, sourceChoices } from '#lib/config/instances.js';
 import { sourceById } from '#lib/sources/index.js';
 import { NOT_AUTO } from './layout.js';
-import { fromColumns, sizeOf } from './plateau.js';
+import { FIT_CONTENT, fromColumns, sizeOf } from './plateau.js';
 import { CARD_CATEGORIES, DEFAULT_TABS } from './types.js';
 
 /**
@@ -179,8 +179,10 @@ export function deskCards(
 	const cards = [];
 	for (const { type, name, main } of order) {
 		const choices = sourceChoices(type, instances).map((choice) => choice.name);
+		// Une carte qui ne doit pas défiler (Stockage) se pose une fois par source, plutôt que toutes entassées.
 		const merged =
-			/** @type {Record<string, { mode: string }>} */ (CARD_SOURCES)[type]?.mode === 'merge';
+			/** @type {Record<string, { mode: string }>} */ (CARD_SOURCES)[type]?.mode === 'merge' &&
+			!FIT_CONTENT.has(type);
 		const key = choices.length && !merged ? `${type}@${name}` : type;
 		if (seen.has(key)) continue;
 		seen.add(key);

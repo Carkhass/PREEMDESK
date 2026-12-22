@@ -173,13 +173,15 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   lit la première source déclarée, et la bibliothèque propose une ligne distincte pour chaque source qui n'est pas
   encore sur le desk. Une carte **multi-sources** (Compteurs, Réseau, Calendrier, Sorties, Lecture, Débit, Services,
   Alertes, Flux…) se pose **une fois par desk** et réunit ses sources automatiquement. Trois cas particuliers :
-  **Invités** réunit plusieurs hyperviseurs dans la même carte (à cocher dans son titre) ; **Caméras** reste proposée
+  **Invités** et **Stockage** réunissent plusieurs sources dans la même carte (à cocher dans leur titre) ; **Caméras** reste proposée
   tant qu'il y a plus de caméras que de cartes (chacune choisit les siennes dans son menu `CAMÉRAS`) ; **Onglets** et
   **Page** se posent autant de fois qu'on veut. Rien n'empêche de reposer une carte sur un autre desk (la bibliothèque
   signale où elle est déjà), et la vue **POULS** n'affiche chaque carte qu'une fois.
 - **Les invités de plusieurs hyperviseurs.** Dans le titre de la carte Invités, le nom de la source ouvre des cases à
   cocher : chaque hyperviseur coché rejoint la liste, ses invités sous son nom. Un hyperviseur injoignable y est marqué
-  HORS LIGNE, les autres restent affichés.
+  HORS LIGNE, les autres restent affichés. La carte se recharge une seule fois, à la fermeture de la liste.
+- **Le stockage de plusieurs machines.** De même dans la carte Stockage : chaque source cochée (Proxmox, Unraid, NAS…) a
+  son socle, avec ses volumes et ses disques, et les socles se rangent côte à côte quand la carte est large.
 - **Des cartes qui ne défilent pas.** En mode édition, une carte au contenu fixe (hyperviseur, compteurs, onduleur,
   réseau, stockage) ne descend pas sous la hauteur où tout tient, et grandit d'elle-même si elle déborde. « Cartes plus
   petites que leur contenu », dans Affichage, rend la main : la carte descend au minimum de son type et défile.

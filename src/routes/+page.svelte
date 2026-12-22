@@ -2299,9 +2299,10 @@
 	 * @returns {string | null}
 	 */
 	function sourceNameOf(slot) {
-		if (CARD_SOURCES[slot.type]?.mode !== 'one') return null;
+		if (!CARD_SOURCES[slot.type] || CARD_SOURCES[slot.type].mode === 'many') return null;
 		return (
-			parseDataKey(slot.key).sources[0] ?? cardSource({ type: slot.type }, data.edit.sources ?? [])
+			parseDataKey(slot.key).sources.join(' + ') ||
+			cardSource({ type: slot.type }, data.edit.sources ?? [])
 		);
 	}
 
@@ -2331,16 +2332,10 @@
 				selected,
 				busy,
 				error,
-				choose: (name) =>
-					chooseSource(
-						slot,
-						choices
-							.map((choice) => choice.name)
-							.filter((item) => (item === name) !== selected.includes(item))
-					)
+				choose: (names) => chooseSource(slot, names)
 			};
 		}
-		return { choices, busy, error, choose: (name) => chooseSource(slot, [name]) };
+		return { choices, busy, error, choose: (names) => chooseSource(slot, names) };
 	}
 
 	/**

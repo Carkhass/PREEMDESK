@@ -5,8 +5,8 @@
  *
  * Une carte choisit ses sources avec `sources: [nom, …]` ; sans elle, elle prend la source par défaut
  * de chaque service, la première déclarée. Une carte d'hyperviseur n'en affiche qu'une ; une carte qui
- * réunit plusieurs services (compteurs, réseau…) en accepte plusieurs, une par service ; la carte Invités
- * réunit les machines de plusieurs sources, deux Proxmox compris.
+ * réunit plusieurs services (compteurs, réseau…) en accepte plusieurs, une par service ; les cartes Invités
+ * et Stockage réunissent plusieurs sources, deux Proxmox compris.
  *
  * @typedef {{ name: string, kind: string, config: Record<string, any> }} Instance
  */
@@ -30,7 +30,8 @@ const CARD_MODES = /** @type {const} */ ({
 	node: 'one',
 	// Les invités de plusieurs hyperviseurs dans la même liste, chacun sous son hôte.
 	guests: 'merge',
-	storage: 'one',
+	// Les volumes et les disques de plusieurs machines, chacune dans son socle.
+	storage: 'merge',
 	// Ressources réunit les machines qu'elle nomme (`options.machines`), de toutes les sources.
 	traffic: 'many',
 	// La lecture en cours réunit les lecteurs : Plex (par Tautulli) et Jellyfin dans la même carte.
@@ -267,8 +268,8 @@ export function cardLink(key, instances) {
 	const { type, sources } = parseDataKey(key);
 	const role = /** @type {Record<string, { kinds: string[], mode: string }>} */ (CARD_SOURCES)[type];
 	if (!role || type === 'plex-now') return null;
-	// Sans `sources`, la première source de chaque service ; une carte à source unique garde la
-	// première déclarée, comme ses données.
+	// Sans `sources`, la première source de chaque service ; une carte à source unique ou à cocher garde
+	// la première déclarée, comme ses données.
 	const defaults = instances.filter(
 		(instance, i) =>
 			role.kinds.includes(instance.kind) &&
@@ -276,9 +277,9 @@ export function cardLink(key, instances) {
 	);
 	const read = sources.length
 		? instances.filter((instance) => sources.includes(instance.name))
-		: role.mode === 'one'
-			? defaults.slice(0, 1)
-			: defaults;
+		: role.mode === 'many'
+			? defaults
+			: defaults.slice(0, 1);
 	if (read.length !== 1) return null;
 	const page = SOURCES.find((source) => source.id === read[0].kind)?.page !== false;
 	const href = page ? openAddress(read[0].config) : (read[0].config?.href ?? null);

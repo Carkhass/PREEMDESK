@@ -52,76 +52,85 @@
 		bind:offsetWidth={width}
 	>
 		{#each columns as column, c (c)}
-			<ul class="list m-0 list-none p-0">
+			<div class="column">
 				{#if c === 0}
 					{#each data.offline ?? [] as host (host)}
-						<li class="host font-mono text-micro">
+						<p class="host cw-socle font-mono text-micro">
 							<span class="text-bright">{host.toUpperCase()}</span>
 							<span class="text-red">· {t('HORS LIGNE')}</span>
-						</li>
+						</p>
 					{/each}
 				{/if}
-				{#each column as { title, guest } (`${guest.host ?? ''}/${guest.id}`)}
-					{#if title !== null}
-						<li class="host font-mono text-micro text-bright">{title.toUpperCase()}</li>
-					{/if}
-					<li data-search>
-						<a
-							href={guest.href ?? data.href}
-							class="row"
-							class:logos={options.logos}
-							class:stopped={guest.status === 'stopped'}
-							target="_blank"
-							rel="noopener noreferrer"
-						>
-							<span class="font-mono text-[.72rem] text-acc">{guest.id}</span>
-							{#if options.logos}
-								<ServiceLogo
-									id={logoOf(guest, ['VM', 'LXC'].includes(guest.kind) ? 'machine' : 'service')}
-								/>
-							{/if}
-							<span class="min-w-0">
-								<!-- Étroite, la ligne passe à la ligne : ni nom coupé, ni défilement en largeur. -->
-								<span class="flex flex-wrap items-baseline gap-x-2">
-									<span
-										class="min-w-0 leading-tight font-semibold [overflow-wrap:anywhere] text-bright"
-										>{guest.name}</span
+				{#each column as { title, guests } (title)}
+					<div class="block" class:cw-socle={title !== null} style="--rows:{guests.length}">
+						{#if title !== null}
+							<h3 class="host font-mono text-micro text-bright">{title.toUpperCase()}</h3>
+						{/if}
+						<ul class="m-0 list-none p-0">
+							{#each guests as guest (guest.id)}
+								<li data-search>
+									<a
+										href={guest.href ?? data.href}
+										class="row"
+										class:logos={options.logos}
+										class:stopped={guest.status === 'stopped'}
+										target="_blank"
+										rel="noopener noreferrer"
 									>
-									<!-- Ce qu'une source ne donne pas (Unraid : ni cœurs ni mémoire par invité) n'est pas affiché. -->
-									<span class="font-mono text-micro text-label"
-										>{[
-											guest.kind,
-											guest.cores
-												? t({ one: '{n} cœur', other: '{n} cœurs' }, { n: guest.cores })
-												: null,
-											guest.mem,
-											guest.status === 'stopped' ? t('arrêté') : null
-										]
-											.filter(Boolean)
-											.join(' · ')}</span
-									>
-								</span>
-								{#if (guest.cpu !== null || guest.memPct !== null) && !hidden.has('gauges')}
-									<span class="gauges font-mono text-micro text-label">
-										<span>RAM :</span>
-										<span
-											class="cw-seg"
-											style="--c:var(--sec)"
-											role="img"
-											aria-label="{Math.round(guest.memPct)} %"
-											title="RAM {Math.round(guest.memPct)} %"
-										>
-											<span style="width:{barWidth(guest.memPct)}"></span>
+										<span class="font-mono text-[.72rem] text-acc">{guest.id}</span>
+										{#if options.logos}
+											<ServiceLogo
+												id={logoOf(
+													guest,
+													['VM', 'LXC'].includes(guest.kind) ? 'machine' : 'service'
+												)}
+											/>
+										{/if}
+										<span class="min-w-0">
+											<!-- Étroite, la ligne passe à la ligne : ni nom coupé, ni défilement en largeur. -->
+											<span class="flex flex-wrap items-baseline gap-x-2">
+												<span
+													class="min-w-0 leading-tight font-semibold [overflow-wrap:anywhere] text-bright"
+													>{guest.name}</span
+												>
+												<!-- Ce qu'une source ne donne pas (Unraid : ni cœurs ni mémoire par invité) n'est pas affiché. -->
+												<span class="font-mono text-micro text-label"
+													>{[
+														guest.kind,
+														guest.cores
+															? t({ one: '{n} cœur', other: '{n} cœurs' }, { n: guest.cores })
+															: null,
+														guest.mem,
+														guest.status === 'stopped' ? t('arrêté') : null
+													]
+														.filter(Boolean)
+														.join(' · ')}</span
+												>
+											</span>
+											{#if (guest.cpu !== null || guest.memPct !== null) && !hidden.has('gauges')}
+												<span class="gauges font-mono text-micro text-label">
+													<span>RAM :</span>
+													<span
+														class="cw-seg"
+														style="--c:var(--sec)"
+														role="img"
+														aria-label="{Math.round(guest.memPct)} %"
+														title="RAM {Math.round(guest.memPct)} %"
+													>
+														<span style="width:{barWidth(guest.memPct)}"></span>
+													</span>
+													<span>CPU :</span>
+													<span class="value text-data text-bright">{percent(guest.cpu)}</span>
+												</span>
+											{/if}
 										</span>
-										<span>CPU :</span>
-										<span class="value text-data text-bright">{percent(guest.cpu)}</span>
-									</span>
-								{/if}
-							</span>
-						</a>
-					</li>
+									</a>
+								</li>
+							{/each}
+						</ul>
+					</div>
 				{/each}
-			</ul>
+			</div>
 		{/each}
 	</div>
 </Panel>
@@ -133,26 +142,32 @@
 		grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
 		column-gap: var(--gap-columns);
 	}
-	.list {
+	.column,
+	.block,
+	.block ul {
 		display: flex;
 		flex-direction: column;
+	}
+	.column {
+		gap: 0.5rem;
+	}
+	/* Un socle par hyperviseur, haut comme son nombre de lignes : elles gardent toutes la même hauteur. */
+	.block {
+		flex: var(--rows) 0 auto;
+	}
+	.block ul {
+		flex: 1 0 auto;
 	}
 	li {
 		flex: 1 0 auto;
 		display: flex;
 	}
-	/* Le nom de l'hôte au-dessus de ses invités : il ne prend pas sa part de la hauteur. */
-	li.host {
-		flex: 0 0 auto;
+	.host {
+		display: flex;
 		gap: 0.4rem;
-		padding: 0.45rem 0 0.15rem;
+		margin: 0;
+		font-weight: inherit;
 		letter-spacing: 0.12em;
-		border-bottom: 1px solid var(--color-line-soft);
-	}
-	/* Un trait marque le passage d'un hyperviseur au suivant. */
-	li.host:not(:first-child) {
-		margin-top: 0.35rem;
-		border-top: 1px solid color-mix(in srgb, var(--acc) 45%, transparent);
 	}
 	.row {
 		flex: 1;

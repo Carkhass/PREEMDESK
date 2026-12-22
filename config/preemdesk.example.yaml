@@ -463,8 +463,9 @@ topology:
 # `sources: [nom, …]` : les sources que lit la carte, par leur nom sous providers. Deux cartes nœud
 # peuvent ainsi afficher deux hyperviseurs : { type: node, sources: [pve-garage], … }, ou un NAS
 # Unraid : { type: storage, sources: [unraid], … }. Le nom de la source dans le titre d'une carte
-# ouvre aussi cette liste, et y écrit le choix. La carte Invités réunit les hyperviseurs qu'elle nomme,
-# deux Proxmox compris : { type: guests, sources: [proxmox, pve-garage], … }, cochés dans son titre.
+# ouvre aussi cette liste, et y écrit le choix. Les cartes Invités et Stockage réunissent les
+# sources qu'elles nomment, deux Proxmox compris : { type: guests, sources: [proxmox, pve-garage], … }, cochées dans
+# leur titre.
 # Règle : une carte qui lit une seule source (Hyperviseur, Invités, Stockage, Caméras, Téléchargements,
 # Onduleur) peut se poser plusieurs fois sur un desk, une fois par source, jamais deux fois la même. La
 # bibliothèque du mode édition la repropose tant qu'il reste une source libre, et le choix de source du

@@ -5,30 +5,38 @@
 	import CardGear from '#lib/ui/CardGear.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import { CARD_FIELDS, hiddenOf } from '../fields.js';
+	import { COLUMN_GAP_REM, blockColumns, columnsIn } from '../guests/columns.js';
 
 	/**
 	 * Les volumes, chacun avec son nom, sa valeur et sa barre. La carte comble sa hauteur : la taille du
 	 * texte et des barres suit la place de chaque volume (`cqh`), d'une forme serrée jusqu'à ×1,4, puis les
 	 * lignes s'espacent. Tout en CSS : la mesure du mode édition, qui essaie des hauteurs, la voit aussitôt.
 	 * Dessous, les disques physiques que la source connaît : état, modèle, température, usure d'un SSD.
+	 * Plusieurs sources réunies : chacune dans son socle, en colonnes quand la carte est large.
 	 * @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading', options?: { hide?: string[] }, onhide?: (hide: string[]) => Promise<string> }}
 	 */
 	let { data, status, options = {}, onhide } = $props();
 	const hidden = $derived(hiddenOf('storage', options.hide));
 
-	const volumes = $derived(hidden.has('volumes') ? [] : (data?.volumes ?? []));
-	const count = $derived(Math.max(1, volumes.length));
-	const disks = $derived(
-		hidden.has('disks') ? [] : /** @type {any[]} */ (Array.isArray(data?.disks) ? data.disks : [])
-	);
-	/** Une colonne seulement si la source la renseigne pour un disque au moins. */
-	const cols = $derived({
-		model: !hidden.has('model') && disks.some((disk) => disk.model || disk.reason),
-		temp: !hidden.has('temp') && disks.some((disk) => disk.temp !== null),
-		wear: !hidden.has('wear') && disks.some((disk) => disk.wear !== null)
-	});
-	const grid = $derived(
-		[
+	/**
+	 * Les volumes et les disques d'une machine, et les colonnes de sa liste : une colonne seulement si la source
+	 * la renseigne pour un disque au moins.
+	 * @param {string} [host] Sans hôte, ceux de la seule source.
+	 */
+	function blockOf(host) {
+		/** @param {any} list @param {string} part @returns {any[]} */
+		const own = (list, part) =>
+			hidden.has(part) || !Array.isArray(list)
+				? []
+				: list.filter((item) => host === undefined || item.host === host);
+		const volumes = own(data?.volumes, 'volumes');
+		const disks = own(data?.disks, 'disks');
+		const cols = {
+			model: !hidden.has('model') && disks.some((disk) => disk.model || disk.reason),
+			temp: !hidden.has('temp') && disks.some((disk) => disk.temp !== null),
+			wear: !hidden.has('wear') && disks.some((disk) => disk.wear !== null)
+		};
+		const grid = [
 			'0.45rem',
 			cols.model ? 'minmax(4ch, auto)' : 'minmax(0, 1fr)',
 			cols.model ? 'minmax(0, 1fr)' : '',
@@ -36,8 +44,27 @@
 			cols.wear ? '6ch' : ''
 		]
 			.filter(Boolean)
-			.join(' ')
+			.join(' ');
+		return { host, volumes, disks, cols, grid };
+	}
+	/** Les machines réunies, chacune dans son socle ; vide pour une carte à une seule source. */
+	const blocks = $derived(
+		(data?.hosts?.length ?? 0) + (data?.offline?.length ?? 0) > 1
+			? /** @type {string[]} */ (data.hosts).map((host) => blockOf(host))
+			: []
 	);
+	let width = $state(0);
+	const columns = $derived.by(() => {
+		const rem = width ? parseFloat(getComputedStyle(document.documentElement).fontSize) || 16 : 16;
+		// En rem, à leur forme serrée : le titre et ses marges, les volumes, puis les disques sous leur en-tête.
+		const heights = blocks.map(
+			({ volumes, disks }) =>
+				2.4 + volumes.length * 1.9 + (disks.length ? 1.7 + disks.length * 1.45 : 0)
+		);
+		return blockColumns(heights, columnsIn(width / rem)).map((ranks) =>
+			ranks.map((i) => blocks[i])
+		);
+	});
 	const HEALTH_WORDS = /** @type {Record<string, string>} */ ({
 		get ok() {
 			return t('sain');
@@ -52,20 +79,9 @@
 	<CardGear title={t('Stockage')} fields={CARD_FIELDS['storage']} {hidden} {onhide} />
 {/snippet}
 
-<!-- La source dans le titre : la carte peut lire Proxmox comme Unraid, et un desk en montrer plusieurs. -->
-<Panel
-	tag="STORAGE"
-	source={data?.source}
-	{status}
-	hasData={!!data}
-	tagAction={onhide ? gear : undefined}
->
-	{#snippet aside()}
-		<span class="font-mono text-[.7rem] text-label">{data.note}</span>
-	{/snippet}
-
+{#snippet content(/** @type {ReturnType<typeof blockOf>} */ { volumes, disks, cols, grid })}
 	{#if volumes.length}
-		<div class="volumes" style="--n:{count}">
+		<div class="volumes" style="--n:{volumes.length}">
 			{#each volumes as volume (volume.name)}
 				<div class="volume" data-search>
 					<div class="line flex items-center justify-between gap-3">
@@ -107,9 +123,87 @@
 			</ul>
 		</div>
 	{/if}
+{/snippet}
+
+<!-- La source dans le titre : la carte peut lire Proxmox comme Unraid, et un desk en montrer plusieurs. -->
+<Panel
+	tag="STORAGE"
+	source={data?.source}
+	{status}
+	hasData={!!data}
+	tagAction={onhide ? gear : undefined}
+>
+	{#snippet aside()}
+		<span class="font-mono text-[.7rem] text-label">{data.note ?? ''}</span>
+	{/snippet}
+
+	{#if blocks.length}
+		<div
+			class="sources"
+			style="--columns:{columns.length};--gap-columns:{COLUMN_GAP_REM}rem"
+			bind:offsetWidth={width}
+		>
+			{#each columns as column, c (c)}
+				<div class="column">
+					{#if c === 0}
+						{#each data.offline as host (host)}
+							<p class="host cw-socle font-mono text-micro">
+								<span class="text-bright">{host.toUpperCase()}</span>
+								<span class="text-red">· {t('HORS LIGNE')}</span>
+							</p>
+						{/each}
+					{/if}
+					{#each column as block (block.host)}
+						<section class="block cw-socle" style="--rows:{Math.max(1, block.volumes.length)}">
+							<h3 class="host font-mono text-micro text-bright">
+								<span>{block.host?.toUpperCase()}</span>
+								<span class="note text-label">{data.notes?.[block.host ?? '']}</span>
+							</h3>
+							{@render content(block)}
+						</section>
+					{/each}
+				</div>
+			{/each}
+		</div>
+	{:else}
+		{@render content(blockOf())}
+	{/if}
 </Panel>
 
 <style>
+	.sources {
+		flex: 1 0 auto;
+		display: grid;
+		grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+		column-gap: var(--gap-columns);
+	}
+	.column,
+	.block {
+		display: flex;
+		flex-direction: column;
+	}
+	.column {
+		gap: 0.5rem;
+	}
+	/* La hauteur en trop va aux volumes, à parts égales d'un socle à l'autre. */
+	.block {
+		flex: var(--rows) 0 auto;
+	}
+	.host {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 0.4rem;
+		margin: 0 0 0.25rem;
+		font-weight: inherit;
+		letter-spacing: 0.12em;
+	}
+	p.host {
+		margin: 0;
+	}
+	.note {
+		margin-left: auto;
+		letter-spacing: 0;
+	}
 	/* Sur le plateau, la liste prend la hauteur que la carte lui laisse, et chaque volume en reçoit une
 	   part : `--f`, la taille de son nom, en découle, entre 0,75 et 1,33 rem, sans dépasser ce que la largeur
 	   permet. Au-delà, les lignes

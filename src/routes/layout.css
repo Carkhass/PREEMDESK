@@ -442,6 +442,56 @@
 	}
 }
 
+/* Une petite carte dans la carte : angles coupés, liseré en anneau, fond un peu plus clair. Le tracé reste dans les
+   pseudo-éléments : un clip-path sur le socle couperait ses cibles tactiles et son glitch. */
+@utility cw-socle {
+	--cut: 0.6rem;
+	position: relative;
+	isolation: isolate;
+	padding: 0.45rem 0.6rem 0.55rem;
+
+	&::before,
+	&::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		pointer-events: none;
+	}
+	&::before {
+		background: rgb(255 255 255 / 0.03);
+		clip-path: polygon(
+			0 0,
+			calc(100% - var(--cut)) 0,
+			100% var(--cut),
+			100% 100%,
+			var(--cut) 100%,
+			0 calc(100% - var(--cut))
+		);
+	}
+	/* 1 px, et 1,41 px sur la diagonale pour que le trait garde la même épaisseur. */
+	&::after {
+		background: var(--color-line);
+		clip-path: polygon(
+			evenodd,
+			0 0,
+			calc(100% - var(--cut)) 0,
+			100% var(--cut),
+			100% 100%,
+			var(--cut) 100%,
+			0 calc(100% - var(--cut)),
+			0 0,
+			1px 1px,
+			calc(100% - var(--cut) - 0.41px) 1px,
+			calc(100% - 1px) calc(var(--cut) + 0.41px),
+			calc(100% - 1px) calc(100% - 1px),
+			calc(var(--cut) + 0.41px) calc(100% - 1px),
+			1px calc(100% - var(--cut) - 0.41px),
+			1px 1px
+		);
+	}
+}
+
 /* Texte trop long : fondu à droite, puis défilement au survol (voir fx/marquee.js). */
 @utility cw-clip {
 	display: block;

@@ -7,7 +7,10 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 - **Invités en colonnes.** Large, la carte Invités range ses machines en colonnes équilibrées, d'environ 17 cases au
   moins : deux dès 34 cases de large, trois dès 50. Un hyperviseur coupé en deux reprend son titre dans la colonne
-  suivante.
+  suivante. Quand la carte en réunit plusieurs, chacun a son socle, comme dans Services.
+- **Stockage de plusieurs machines.** Le nom de la source, dans le titre de la carte Stockage, ouvre des cases à cocher :
+  chaque machine cochée a son socle, avec ses volumes et ses disques, en colonnes quand la carte est large. Ici comme pour les Invités, le
+  choix s'applique à la fermeture de la liste : la carte ne se recharge qu'une fois.
 - **Correctif : disposition impossible à enregistrer (400).** L'ordre des cartes sur téléphone réunit celles de tous les
   desks et le serveur le refusait au-delà de 40 : plus aucun changement de disposition ne passait. Un refus dit
   maintenant quel champ est en cause.

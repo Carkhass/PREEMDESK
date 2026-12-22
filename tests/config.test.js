@@ -1317,6 +1317,8 @@ test('raccourcis : le titre ouvre le service d’une carte qui en lit un seul', 
 		name: 'unraid'
 	});
 	// La lecture en cours mène à ses sources par leurs noms, pas par son titre.
+	// Une carte à cocher sans source nommée lit la première, et y mène.
+	assert.equal(cardLink('storage', instances)?.name, 'proxmox');
 	assert.equal(cardLink('plex-now', instances), null);
 	// Plusieurs services, aucune carte de source, ou pas d'adresse : pas de lien.
 	assert.equal(cardLink('counters', instances), null);
