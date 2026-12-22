@@ -666,6 +666,7 @@ export const UI_EN = {
 	'Import terminé : {services}, {apis}, {bookmarks}. Une sauvegarde de la configuration précédente est disponible dans l’onglet YAML.':
 		'Import complete: {services}, {apis}, {bookmarks}. A backup of your previous config is available in the YAML tab.',
 	'{n} services': { one: '{n} service', other: '{n} services' },
+	'{n} sources': { one: '{n} source', other: '{n} sources' },
 	'{n} API': { one: '{n} API', other: '{n} APIs' },
 	'{n} favoris': { one: '{n} bookmark', other: '{n} bookmarks' },
 	'CHARGER LE FICHIER': 'LOAD FILE',

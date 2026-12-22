@@ -73,7 +73,9 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
   coupe en diagonale à droite (`polygon(0 0,100% 0,calc(100% - .5rem) 100%,0 100%)`). **Validé.**
 - Titre des cartes (`cardTitle`, Réglages › Cartes) : `classic` (cette étiquette), `placed` (deux plaques : le nom sur
   l'accent, la source en blanc sur `#242424`, soulignée d'accent), `straddle` (ces plaques, 1.3rem, à cheval sur le trait
-  du haut), `engraved` (nom à l'accent, source en blanc, dans le trait ouvert, suivi d'un repère de 1.6rem). Hors
+  du haut), `engraved` (nom et `//` à l'accent, source en blanc, .9rem, dans le trait ouvert, suivi d'un repère de 1.6rem). Dans
+  ces deux derniers, les commandes du titre (roue crantée, sourdine…) le prolongent sur le trait, plaque `#242424` ou
+  sans plaque ; au doigt, ou si la largeur manque, elles restent dans la carte. Hors
   `classic` : même cadre, et « relevé 14:32:05 » dans le trait du bas,
   en `#a4a4a4`. Cartes seulement : réglages, menus et fenêtres gardent l'étiquette.
 - Tuiles du flux : fond à 16 % de leur couleur (30 % au survol), angles du bas coupés, triangle blanc en haut à droite,

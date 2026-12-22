@@ -118,7 +118,7 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   chaque invité garde son hôte et l'adresse de son interface, une source injoignable est nommée (`offline`) sans
   éteindre la carte. Large, elle passe en colonnes de 23 rem au moins (`guests/columns.js`), remplies de haut en bas,
   la plus haute la moins haute possible ; un hôte coupé reprend son titre, et chacun a son socle (`cw-socle`, partagé avec Services). Une grille par lignes perdait une
-  demi-ligne par groupe impair et défilait encore. La liste du titre passe en cases à cocher (`selected` du `SourcePicker`), écrites d'un coup à la fermeture du menu : la carte ne se recharge qu'une fois.
+  demi-ligne par groupe impair et défilait encore. La liste du titre passe en cases à cocher (`selected` du `SourcePicker`), écrites d'un coup à la fermeture du menu : la carte ne se recharge qu'une fois. Au-delà d'une source, le titre en dit le nombre (`Panel`), les noms au survol.
   La carte Stockage suit le même chemin (`mergeStorage`) ; ses socles restent entiers (`blockColumns`), et un desk
   construit tout seul la pose encore une fois par source, car elle ne doit pas défiler.
   La topologie et le flux, eux, ne voient encore que le premier Proxmox.

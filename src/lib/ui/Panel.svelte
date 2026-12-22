@@ -75,7 +75,12 @@
 	const ready = $derived(status !== 'down' && status !== 'loading' && hasData);
 	const down = $derived(status === 'down' || (status !== 'loading' && !hasData));
 	/** La source du titre : celle des données, sinon, hors ligne, celle que la carte lit. */
-	const shown = $derived(source ?? (down ? (sourcing?.name ?? undefined) : undefined));
+	const named = $derived(source ?? (down ? (sourcing?.name ?? undefined) : undefined));
+	/** Plusieurs sources réunies : leur nombre, le titre s'allongerait à chacune ; leurs noms au survol. */
+	const count = $derived(sourcing?.name?.split(' + ').length ?? 0);
+	const shown = $derived(
+		named && count > 1 ? t({ one: '{n} source', other: '{n} sources' }, { n: count }) : named
+	);
 	/** Le menu de source reste ouvrable hors ligne : c'est là qu'on veut en lire une autre. */
 	const picker = $derived(
 		shown && (sourcing?.picker?.choices.length ?? 0) > 1 ? sourcing?.picker : null
@@ -103,7 +108,30 @@
 		if (!width) return false;
 		const signs = (tag ?? label ?? '').length + (shown?.length ?? 0) + (picker || ownMenu ? 2 : 0);
 		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-		return signs * 0.54 + 6 > width / rem;
+		return signs * 0.63 + 5.4 > width / rem;
+	});
+	/**
+	 * Les commandes du titre (la roue crantée) le prolongent sur le trait quand elles y tiennent. Leur largeur est la
+	 * somme des boutons : celle du bloc changerait une fois passé à la ligne, et ferait hésiter la carte.
+	 * @type {HTMLElement | undefined}
+	 */
+	let actions = $state();
+	let actionsBox = $state(0);
+	const actionsWidth = $derived(
+		actionsBox && actions
+			? [...actions.children].reduce(
+					(sum, node) =>
+						node.matches('[popover]')
+							? sum
+							: sum + /** @type {HTMLElement} */ (node).offsetWidth + 4,
+					0
+				)
+			: 0
+	);
+	const online = $derived.by(() => {
+		if (!actionsWidth || !titleWidth || tooLong) return false;
+		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+		return titleWidth + actionsWidth + 2.6 * rem < width;
 	});
 	/** L'heure du dernier relevé, dans le trait du bas. Pas son âge : il faudrait un battement par seconde. */
 	let mounted = $state(false);
@@ -126,9 +154,11 @@
 	bind:clientWidth={width}
 	style:min-height={down && keptHeight ? `${keptHeight}px` : undefined}
 	style:--title-w={titleWidth ? `calc(${titleWidth}px + 0.4rem)` : '0px'}
+	style:--actions-w="{actionsWidth}px"
 	style:--state-w="{stateWidth}px"
 	class:glitch
 	class:too-long={tooLong}
+	class:online
 	class:flush={flush && ready}
 	aria-label={tag ? undefined : label}
 	aria-busy={status === 'loading'}
@@ -174,14 +204,16 @@
 										name: link.name
 									})}>{title.name}</a
 								>{:else}{title.name}{/if}</span
-						>{#if title.rest || shown}<span class="sep">{'//'}</span><span class="sub"
+						>{#if title.rest || shown}<span class="sep">{'//'}</span><span
+								class="sub"
+								title={count > 1 ? named : undefined}
 								>{title.rest}{#if title.rest && shown}{'//'}{/if}{#if shown}{#if picker || ownMenu}<button
 											bind:this={trigger}
 											type="button"
 											class="source-trigger"
 											popovertarget="{menuId}-source"
 											aria-label={sourceLabel ??
-												t('Source : {source}. Changer de source', { source: shown })}
+												t('Source : {source}. Changer de source', { source: named ?? '' })}
 											>{shown.toUpperCase()}<span class="caret" aria-hidden="true">▾</span></button
 										>{:else}{shown.toUpperCase()}{/if}{/if}</span
 							>{/if}
@@ -190,12 +222,16 @@
 							>↻ {rhythmLabel(rhythm.seconds)}</span
 						>{/if}
 					{#if picker}
-						<SourceMenu id="{menuId}-source" anchor={trigger} {picker} current={shown ?? ''} />
+						<SourceMenu id="{menuId}-source" anchor={trigger} {picker} current={named ?? ''} />
 					{:else if ownMenu}
 						{@render ownMenu(`${menuId}-source`, trigger)}
 					{/if}
 					{#if ready && tagMenu}<span class="views-phone">{@render tagMenu(false)}</span>{/if}
-					{#if ready}{@render tagAction?.()}{/if}
+					{#if ready && tagAction}<span
+							class="actions"
+							bind:this={actions}
+							bind:offsetWidth={actionsBox}>{@render tagAction()}</span
+						>{/if}
 				</span>
 			{/if}
 			{@render tabs?.()}
@@ -392,16 +428,20 @@
 		--hole-title: var(--title-w);
 	}
 	:global([data-card-title='engraved']) .card:not(.too-long) .title {
-		gap: 0.6rem;
 		color: var(--tag-ink, var(--acc));
-		font-size: 0.78rem;
+		font-size: 0.9rem;
 		letter-spacing: 0.1em;
 		text-shadow:
 			0 0 0.2rem #000,
 			0 0 0.2rem #000;
 	}
 	:global([data-card-title='engraved']) .card:not(.too-long) .title::after {
+		margin-left: 0.6rem;
 		background: var(--tag-ink, var(--acc));
+	}
+	/* Sans plaques, le // sépare le nom de la source, comme dans l'étiquette classique. */
+	:global([data-card-title='engraved']) .card:not(.too-long) .sep {
+		display: inline;
 	}
 	:global([data-card-title='engraved']) .card:not(.too-long) .name,
 	:global([data-card-title='engraved']) .card:not(.too-long) .sub {
@@ -412,6 +452,56 @@
 	:global([data-card-title='engraved']) .card:not(.too-long) .name::before,
 	:global([data-card-title='engraved']) .card:not(.too-long) .sub::before {
 		display: none;
+	}
+
+	/*
+	 * Les commandes suivent le titre sur le trait, au même biais : dessous, elles gardaient une ligne vide au-dessus
+	 * du contenu. Au doigt, elles restent dans la carte, où leur cible fait 44 px.
+	 */
+	.actions {
+		display: inline-flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.25rem;
+	}
+	@media (pointer: fine) {
+		:global([data-card-title='straddle']) .online .actions,
+		:global([data-card-title='engraved']) .online .actions {
+			position: absolute;
+			top: var(--line-top);
+			left: calc(1.1rem + var(--title-w) - 0.72rem);
+			z-index: 1;
+			flex-wrap: nowrap;
+			transform: translateY(-50%);
+		}
+		:global([data-card-title='straddle']) .online .actions > :global(.cw-card-action),
+		:global([data-card-title='engraved']) .online .actions > :global(.cw-card-action) {
+			min-height: 1.3rem;
+			--icon: 1rem;
+		}
+		/* Sur le trait, un fond plein : il se verrait au travers. */
+		:global([data-card-title='straddle']) .online .actions > :global(.cw-card-action) {
+			background: #242424;
+		}
+		:global([data-card-title='straddle'])
+			.online
+			.actions
+			> :global(.cw-card-action:hover:not(:disabled)) {
+			background: #3a3a3a;
+		}
+		/* Gravées : sans plaque, dans un trait ouvert pour elles tant qu'elles se voient. */
+		:global([data-card-title='engraved']) .online .actions {
+			left: calc(1.1rem + var(--title-w));
+		}
+		:global([data-card-title='engraved']) .online .actions > :global(.cw-card-action) {
+			min-width: 2rem;
+			padding: 0 0.4rem;
+			background: none;
+		}
+		:global([data-card-title='engraved']) .online:is(:hover, :focus-within, :has(:popover-open)),
+		:global([data-card-title='engraved']) .online:has(.actions > :global(:not(.gear, [popover]))) {
+			--hole-title: calc(var(--title-w) + var(--actions-w) + 0.4rem);
+		}
 	}
 
 	/* Le rythme de la carte, à côté de son titre si on veut le voir : discret, comme une légende. */

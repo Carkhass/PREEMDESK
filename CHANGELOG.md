@@ -10,7 +10,11 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   suivante. Quand la carte en réunit plusieurs, chacun a son socle, comme dans Services.
 - **Stockage de plusieurs machines.** Le nom de la source, dans le titre de la carte Stockage, ouvre des cases à cocher :
   chaque machine cochée a son socle, avec ses volumes et ses disques, en colonnes quand la carte est large. Ici comme pour les Invités, le
-  choix s'applique à la fermeture de la liste : la carte ne se recharge qu'une fois.
+  choix s'applique à la fermeture de la liste : la carte ne se recharge qu'une fois. Son
+  titre dit alors « 4 SOURCES », avec leurs noms au survol.
+- **Roue crantée sur le trait.** Avec les titres « à cheval » et « gravé », la roue crantée et les autres commandes de la
+  carte prolongent le titre au lieu de s'afficher dessous : le contenu gagne la ligne qu'elles gardaient vide.
+- **Titre gravé plus lisible.** Un peu plus grand, avec le // entre le nom et la source : HYPERVISEUR//PROXMOX.
 - **Correctif : disposition impossible à enregistrer (400).** L'ordre des cartes sur téléphone réunit celles de tous les
   desks et le serveur le refusait au-delà de 40 : plus aucun changement de disposition ne passait. Un refus dit
   maintenant quel champ est en cause.
