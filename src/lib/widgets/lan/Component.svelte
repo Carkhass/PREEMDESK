@@ -1,7 +1,10 @@
 <script>
 	import { t } from '#lib/i18n/t.js';
 	import { formatSwitchBitrate } from '#lib/providers/snmp.js';
+	import { adminMode } from '#lib/ui/admin-mode.svelte.js';
 	import Panel from '#lib/ui/Panel.svelte';
+	import WakeButton from '#lib/ui/WakeButton.svelte';
+	import { loadWake } from '#lib/ui/wake.svelte.js';
 	import { DEVICE_KINDS, KIND_COLORS, layoutScene, speedColor, speedText } from './layout.js';
 
 	/**
@@ -118,6 +121,11 @@
 	const shortRate = (rate) => (rate === null ? '' : formatSwitchBitrate(rate));
 	/** @param {string} id */
 	const pick = (id) => (picked = picked === id ? null : id);
+
+	// Qui peut être réveillé, et qui est en ligne : relu à chaque fiche ouverte en mode admin.
+	$effect(() => {
+		if (adminMode.unlocked && picked) loadWake();
+	});
 
 	/** Ce que montre la fiche : un appareil, un groupe, une borne, un port partagé, un switch ou la box. */
 	const fiche = $derived.by(
@@ -677,6 +685,7 @@
 									: `${t('câble')} · ${placeText(d.place)}`}
 							</div>
 						</div>
+						{#if adminMode.unlocked}<WakeButton id={d.id} />{/if}
 						{#if d.online}
 							<hr />
 							{#if d.signal !== null}

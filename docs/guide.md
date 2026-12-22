@@ -384,6 +384,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 
 ### Réseau
 
+- **Réveiller un appareil.** En mode admin, RÉVEILLER dans la fiche d'un appareil éteint (carte Réseau local) ou dans
+  Réglages › MODE ADMIN lui envoie un paquet Wake-on-LAN et attend son retour. Seuls les appareils cochés, et avec
+  `PREEMDESK_ACTIONS=1` (voir [Réveiller un appareil](#réveiller-un-appareil)).
 - **Débit et latence.** La carte DÉBIT mesure la latence sans rien installer : deux fois par minute, Preemdesk ouvre
   une connexion vers chaque cible de `latency:` (1.1.1.1 par défaut) et garde latence, gigue et pertes. Avec
   `speedtest:`, il fait aussi un test de débit LibreSpeed (une fois par jour par défaut ; rien n'est envoyé à
@@ -712,6 +715,7 @@ pas.
 | `PREEMDESK_PASSWORD_HASH` | Son empreinte, écrite dans `.env` par le premier lancement ou Réglages › ADMIN ; pas à taper à la main. |
 | `PREEMDESK_AUTH_PASSWORD` | Mot de passe de la page entière, à part de celui de l'admin (voir [Accès à la page](#accès-à-la-page)). Sans lui, la page reste ouverte. |
 | `PREEMDESK_READONLY=1` | Coupe toute écriture depuis l'interface, et le terminal. |
+| `PREEMDESK_ACTIONS=1` | Permet les actions du mode admin (voir [Réveiller un appareil](#réveiller-un-appareil)). Sans elle, aucune. |
 | `PREEMDESK_TERMINAL=off` | Retire le shell : la carte Terminal n'est plus qu'un journal, sans LOCKED. Pour qui ne veut pas d'un shell qui donne les clés SSH de `/data/home`. |
 | `NOM_FILE=/run/secrets/nom` | Lit `NOM` dans un fichier (secrets Docker, Vault, SOPS), sans le saut de ligne final : `PREEMDESK_PASSWORD_FILE`, ou n'importe quelle clé référencée dans le YAML. Variable du conteneur seulement, jamais dans `.env` ; `NOM` posé l'emporte ; lu au démarrage. |
 | `NODE_EXTRA_CA_CERTS=/data/ca.pem` | Une autorité de certification à soi : le serveur la reconnaît alors, comme ton navigateur, et ses services s'ouvrent dans la page. |
@@ -934,6 +938,36 @@ comme avant, sans la protection contre un script injecté : à réserver au prox
 
 HSTS (forcer le HTTPS) se règle dans le reverse proxy, pas dans Preemdesk. Les Safari d'avant iOS 15.4 n'ont pas été
 testés ; le WebSocket du terminal y est nommé en clair pour eux.
+
+## Réveiller un appareil
+
+1. Active le Wake-on-LAN sur l'appareil (BIOS et système). Il doit être câblé.
+2. Donne à Preemdesk la variable `PREEMDESK_ACTIONS=1`, et redémarre-le.
+3. Dans Réglages › MODE ADMIN, coche les appareils à pouvoir réveiller. Ils viennent de la box ou du routeur ; sans l'un
+   ni l'autre, écris leurs adresses MAC dans `actions.wake.devices`.
+
+RÉVEILLER demande confirmation, puis attend l'appareil quatre minutes. Chaque réveil passe dans le journal.
+
+**Sous Docker**, le paquet est une diffusion, et le réseau par défaut d'un conteneur ne la laisse pas sortir : il
+semble parti, mais rien n'arrive. Un petit relais sur le réseau de l'hôte suffit, sans rien changer à Preemdesk :
+
+```yaml
+  wol-relay:
+    image: alpine/socat
+    network_mode: host
+    restart: unless-stopped
+    command: UDP4-RECVFROM:9009,fork UDP4-DATAGRAM:192.168.1.255:9,broadcast
+```
+
+```yaml
+actions:
+  wake:
+    address: 192.168.1.20   # l'hôte Docker
+    port: 9009
+```
+
+`192.168.1.255` est l'adresse de diffusion de ton réseau. Le relais écoute sur tout le réseau local, mais ne sait faire
+que cela : envoyer un paquet de réveil, ce que chacun y peut déjà. Preemdesk lancé en `network_mode: host`, ou hors de Docker, n'en a pas besoin.
 
 ## Le terminal
 

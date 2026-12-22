@@ -442,6 +442,15 @@ topology:
 #   'aa:bb:cc:dd:ee:01': Télé du salon
 #   'aa:bb:cc:dd:ee:02': { name: Prise du bureau, kind: home }
 
+# Actions du mode admin, avec PREEMDESK_ACTIONS=1 dans .env ou les variables du conteneur. wake : les appareils à
+# pouvoir réveiller (Wake-on-LAN), par adresse MAC ; se coche aussi dans Réglages › MODE ADMIN. address et port :
+# où part le paquet (défaut : 255.255.255.255, port 9). Sous Docker, un relais ou le réseau de l'hôte (docs/guide.md).
+# actions:
+#   wake:
+#     devices: ['aa:bb:cc:dd:ee:03']
+#     address: 192.168.1.255
+#     port: 9
+
 # Disposition, modifiable depuis le tableau (bouton à côté des réglages) : Preemdesk réécrit alors ce
 # fichier en gardant les commentaires, avec une copie en .bak. PREEMDESK_READONLY=1 coupe l'écriture.
 # Plateau : la surface de l'écran en cases de 1,5 rem ; un écran plus grand en compte plus. plateau: { cols, rows }

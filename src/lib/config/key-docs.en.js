@@ -288,6 +288,16 @@ export const DOCS_EN = {
 	devices:
 		"Local network devices, by quoted MAC address: a name (\"'aa:bb:cc:dd:ee:ff': Living room TV\"), or a name and a class ({ name: Office plug, kind: home }). Classes: phone, computer, server, tv, console, home, network, other. The name replaces the one given by the router, in the Router card's device list.",
 
+	actions:
+		'What admin mode can do from the page. None of it works without PREEMDESK_ACTIONS=1 on the server.',
+	'actions.wake':
+		'Wake a powered-off device (Wake-on-LAN), from Settings › ADMIN MODE or its details in the Local network card.',
+	'actions.wake.devices':
+		'Devices that can be woken up, by quoted MAC address; no others. Tick them in Settings › ADMIN MODE. Names come from devices, otherwise from the router. Up to 100.',
+	'actions.wake.address':
+		'Where to send the packet: 255.255.255.255 by default (the network Preemdesk is on), your network’s broadcast address (192.168.1.255), or a relay. Docker’s default network does not let broadcasts out: use a relay or host networking (see the guide).',
+	'actions.wake.port': 'UDP port of the packet, or of the relay. Default: 9.',
+
 	layouts:
 		'Card layout, editable directly from the dashboard in edit mode (Preemdesk rewrites this file).',
 	panels:

@@ -68,6 +68,7 @@ src/
     blackbox/      # boîte noire : captures des alertes, journaux masqués, signatures de pannes
     assistant/     # assistant IA : lectures sûres (reads.server.js), masque (mask.js), niveaux, MCP (mcp*.js),
                    # chat avec le modèle (chat*.js), son journal (journal*.js), ponts Telegram et Discord (telegram.server.js, discord.server.js)
+    actions/       # ce que le mode admin peut faire : réveiller un appareil (wake.server.js)
     terminal/      # shell local : protocole, pseudo-terminal, machines connues, WebSocket
     zones.js       # d'où vient une visite : réseau local (tout) ou extérieur (un affichage)
     ui/            # cadre commun, en-tête, panneau de réglages
@@ -88,6 +89,7 @@ src/
     api/topology/+server.js       # ce que la détection propose d'ajouter à la topologie
     api/notes/+server.js          # écriture d'une note : seuls les fichiers nommés par une carte
     api/admin/+server.js          # mode admin de ce navigateur : état, UNLOCK (mot de passe admin), LOCK
+    api/actions/wake/+server.js   # réveil d'un appareil : liste, autoriser, réveiller ; mode admin et PREEMDESK_ACTIONS=1
     api/terminal/+server.js       # le terminal : retiré ou non, ouvert ou non, machines connues
   hooks.server.js                 # au démarrage : relevé de fond, WebSocket ; à chaque requête : sa zone et sa garde
 server.js                         # production : le serveur d'adapter-node, plus le WebSocket du terminal

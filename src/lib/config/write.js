@@ -51,6 +51,7 @@ import { keepFormat } from './keep-format.js';
  *   downloadsDone?: { source: string, categories?: string[], count?: number },
  *   switchWatch?: { source: string, watch: string[] },
  *   panels?: any[],
+ *   wakeDevices?: string[],
  *   severities?: { services?: Record<string, string>, providers?: Record<string, string> }
  * }} ConfigEdits
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, type: string, sources: string[], screen?: number }} CardSourcesEdit
@@ -879,6 +880,10 @@ export function applyEdits(text, edits) {
 	if (edits.downloadsDone) writeDownloadsDone(doc, edits.downloadsDone);
 	if (edits.switchWatch) writeSwitchWatch(doc, edits.switchWatch);
 	if (edits.panels) writePanels(doc, edits.panels);
+	// Hors d'`EditsSchema` : seule l'API des actions, en mode admin, l'écrit.
+	if (edits.wakeDevices) {
+		doc.setIn(['actions', 'wake', 'devices'], doc.createNode(edits.wakeDevices, { flow: true }));
+	}
 
 	for (const field of /** @type {const} */ (['unwatched', 'switchedOff'])) {
 		const ids = edits[field];

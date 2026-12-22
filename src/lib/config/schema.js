@@ -254,6 +254,11 @@ const TabList = v.pipe(v.array(v.picklist(TAB_TYPES)), v.minLength(1));
 const Cell = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(400));
 const Cells = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(400));
 
+const Mac = v.pipe(
+	v.string(),
+	v.check((mac) => macOf(mac) !== null, 'une adresse MAC, comme aa:bb:cc:dd:ee:ff')
+);
+
 /** Le plateau d'une disposition : sa taille en cases quand elle a été réglée. */
 const Plateau = v.object({
 	cols: Cells,
@@ -680,15 +685,24 @@ export const ConfigSchema = v.object({
 	// Les appareils du réseau local par adresse MAC : un nom, ou un nom et une classe (providers/devices.js).
 	devices: v.optional(
 		v.record(
-			v.pipe(
-				v.string(),
-				v.check((mac) => macOf(mac) !== null, 'une adresse MAC, comme aa:bb:cc:dd:ee:ff')
-			),
+			Mac,
 			v.union([
 				DeviceName,
 				v.object({ name: v.optional(DeviceName), kind: v.optional(v.picklist(DEVICE_KINDS)) })
 			])
 		)
+	),
+	// Ce que le mode admin peut faire, avec PREEMDESK_ACTIONS=1 (actions/wake.server.js).
+	actions: v.optional(
+		v.strictObject({
+			wake: v.optional(
+				v.strictObject({
+					devices: v.optional(v.pipe(v.array(Mac), v.maxLength(100)), []),
+					address: v.optional(v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(253))),
+					port: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(65535)))
+				})
+			)
+		})
 	),
 	layouts: v.object({
 		desktop: Layout,

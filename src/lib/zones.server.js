@@ -100,7 +100,7 @@ export function screenLines(lines, zone) {
 	if (zone === 'lan') return lines;
 	const cameras = allowedIn('cameras', zone);
 	return lines.filter(
-		({ text }) => !text.startsWith('[terminal]') && (cameras || !text.startsWith('[frigate]'))
+		({ text }) => !/^\[(terminal|admin)\]/.test(text) && (cameras || !text.startsWith('[frigate]'))
 	);
 }
 

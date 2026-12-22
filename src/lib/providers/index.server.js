@@ -280,6 +280,7 @@ function hostedServices(groups, resolve = (url) => ipOfUrl(/** @type {any} */ (u
  *   frigate: ReturnType<typeof createFrigate> | null,
  *   media: ReturnType<typeof createMedia>,
  *   proposal: (() => Promise<any>) | null,
+ *   lanDevices: (() => Promise<any>) | null,
  *   zoom: ((ip: string) => Promise<{ rows: import('./zoom.js').ZoomRow[], more: number }>) | null,
  *   homeCatalog: (() => Promise<{ id: string, name: string, domain: string }[]>) | null,
  *   apiTree: (() => Promise<ReturnType<typeof apiTree>>) | null,
@@ -381,7 +382,8 @@ function snmpReader(revision, name, config) {
  */
 const LAN_KEY = randomBytes(16);
 /** @param {string} mac */
-const lanId = (mac) => createHmac('sha256', LAN_KEY).update(mac).digest('base64url').slice(0, 12);
+export const lanId = (mac) =>
+	createHmac('sha256', LAN_KEY).update(mac).digest('base64url').slice(0, 12);
 
 /**
  * La lecture d'une source `zabbix`, une par instance et par révision de la config : la carte Alertes
@@ -2152,6 +2154,7 @@ function build(config, revision, providers, named) {
 		frigate,
 		media,
 		proposal,
+		lanDevices: readLanRouter,
 		zoom,
 		homeCatalog: providers.homeassistant ? createHomeCatalog(providers.homeassistant, json) : null,
 		apiTree: apiRaw ? async () => apiTree(await apiRaw()) : null,
@@ -2568,6 +2571,14 @@ export async function blackboxSources() {
 		tileOf: (alert) => (alert.service ? tileOf(services, alert.service)?.name : undefined),
 		curves
 	};
+}
+
+/**
+ * Les appareils que la box ou le routeur connaît, adresses MAC comprises : pour le serveur seulement.
+ * @returns {Promise<import('./devices.js').Device[]>}
+ */
+export async function lanDevices() {
+	return (await optional(sources().lanDevices ?? undefined))?.devices?.list ?? [];
 }
 
 /** Ce que la détection propose d'ajouter à la topologie déclarée. */

@@ -282,6 +282,9 @@ export const isCspOff = () => /^(off|0|false)$/i.test(readEnv().PREEMDESK_CSP ??
 /** `PREEMDESK_READONLY` posé : rien ne s'écrit, et aucun shell ne s'ouvre. */
 export const isReadOnly = () => !!readEnv().PREEMDESK_READONLY;
 
+/** `PREEMDESK_ACTIONS=1` : le mode admin peut agir (réveiller un appareil). Absent, aucune action n'existe. */
+export const readActions = () => /^(on|1|true)$/i.test(readEnv().PREEMDESK_ACTIONS ?? '');
+
 /** `PREEMDESK_TERMINAL=off` : pas de shell du tout, la carte Terminal n'est plus qu'un journal. */
 export const isTerminalOff = () => /^(off|0|false)$/i.test(readEnv().PREEMDESK_TERMINAL ?? '');
 

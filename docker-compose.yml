@@ -8,6 +8,7 @@
 #   PREEMDESK_PASSWORD           le mot de passe admin (réglages, terminal), en clair ; sans lui, le premier
 #                                lancement le crée dans /settings, avec le code du journal, et n'en garde que l'empreinte
 #   PREEMDESK_AUTH_PASSWORD      celui de la page entière, à part ; sans lui (ni auth.header), la page reste ouverte
+#   PREEMDESK_ACTIONS=1          permet les actions du mode admin (réveiller un appareil) ; sans elle, aucune
 #   PREEMDESK_CSP=off            retire la CSP des pages, si ton proxy y injecte des scripts (voir docs/guide.md)
 #
 # Les deux mots de passe passent au conteneur par `environment`, plus bas : c'est leur place. data/.env les accepte
@@ -33,6 +34,7 @@ services:
       # premier lancement y écrit l'empreinte du mot de passe admin).
       PREEMDESK_PASSWORD: ${PREEMDESK_PASSWORD:-}
       PREEMDESK_AUTH_PASSWORD: ${PREEMDESK_AUTH_PASSWORD:-}
+      PREEMDESK_ACTIONS: ${PREEMDESK_ACTIONS:-}
       PREEMDESK_CSP: ${PREEMDESK_CSP:-}
       # Le fuseau des journaux du conteneur. La page, elle, affiche les heures dans celui du navigateur.
       # TZ: Europe/Paris

@@ -1302,6 +1302,21 @@ export const UI_EN = {
 	SOURCES: 'SOURCES',
 	'Sources affichées : {shown} sur {total}': 'Visible sources: {shown} of {total}',
 	'Refermer le mode admin et revenir au journal': 'Close admin mode and return to log',
+	RÉVEILLER: 'WAKE UP',
+	'Réveiller {name}': 'Wake up {name}',
+	'Paquet envoyé, en attente de l’appareil…': 'Packet sent, waiting for the device…',
+	'Revenu en ligne.': 'Back online.',
+	'Paquet envoyé. Aucune source ne dit si l’appareil est revenu.':
+		'Packet sent. No source can tell whether the device is back.',
+	'Pas revenu. Vérifie le Wake-on-LAN de l’appareil et, sous Docker, le chemin du paquet (voir le guide).':
+		'Not back. Check Wake-on-LAN on the device and, with Docker, the path of the packet (see the guide).',
+	'RÉVEIL RÉSEAU': 'WAKE-ON-LAN',
+	'Les actions sont coupées. Pour les permettre, donne au serveur la variable':
+		'Actions are off. To allow them, set this variable on the server:',
+	'Coche les appareils à pouvoir réveiller ; le bouton est aussi dans leur fiche, carte Réseau local.':
+		'Tick the devices you want to be able to wake up; the button is also in their details, in the Local network card.',
+	'Aucun appareil filaire connu. Déclare une box ou un routeur, ou écris les adresses MAC dans le YAML (actions.wake.devices).':
+		'No wired device known. Add a router source, or write MAC addresses in the YAML (actions.wake.devices).',
 	'Mode admin': 'Admin mode',
 	'MODE ADMIN': 'ADMIN MODE',
 	'Mode admin ouvert. LOCK : tout refermer': 'Admin mode is open. LOCK: close everything',

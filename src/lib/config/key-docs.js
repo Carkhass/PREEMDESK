@@ -278,6 +278,16 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	devices:
 		"Les appareils du réseau local, par adresse MAC entre guillemets : un nom (« 'aa:bb:cc:dd:ee:ff': Télé du salon »), ou un nom et une classe ({ name: Prise du bureau, kind: home }). Classes : phone, computer, server, tv, console, home, network, other. Le nom remplace celui que donne la box ou le routeur, dans la liste des appareils de la carte Box.",
 
+	actions:
+		'Ce que le mode admin peut faire depuis la page. Sans la variable PREEMDESK_ACTIONS=1 sur le serveur, rien de tout cela ne marche.',
+	'actions.wake':
+		'Le réveil d’un appareil éteint (Wake-on-LAN), depuis Réglages › MODE ADMIN ou sa fiche dans la carte Réseau local.',
+	'actions.wake.devices':
+		'Les appareils à pouvoir réveiller, par adresse MAC entre guillemets ; ceux-là seulement. Se coche dans Réglages › MODE ADMIN. Leur nom vient de devices, sinon de la box ou du routeur. 100 au plus.',
+	'actions.wake.address':
+		'Où envoyer le paquet : 255.255.255.255 par défaut (le réseau de Preemdesk), l’adresse de diffusion du réseau (192.168.1.255), ou celle d’un relais. Sous Docker, le réseau par défaut ne laisse pas sortir une diffusion : passe par un relais ou par le réseau de l’hôte (voir le guide).',
+	'actions.wake.port': 'Le port UDP du paquet, ou celui du relais. Défaut : 9.',
+
 	layouts:
 		'Disposition des cartes, modifiable depuis le tableau en mode édition : Preemdesk réécrit alors ce fichier.',
 	panels:

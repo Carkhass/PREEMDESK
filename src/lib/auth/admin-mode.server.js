@@ -53,8 +53,8 @@ export function unlock(now = Date.now()) {
 }
 
 /**
- * Combien de temps le déverrouillage tient encore, 0 s'il est tombé. Il tombe avec l'inactivité, l'âge, un nouveau mot de passe ou
- * le mode lecture seule.
+ * Combien de temps le déverrouillage tient encore, 0 s'il est tombé. Il tombe avec l'inactivité, l'âge,
+ * un nouveau mot de passe ou le mode lecture seule.
  * @param {string | undefined} token
  * @param {number} [now]
  */

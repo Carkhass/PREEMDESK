@@ -382,6 +382,7 @@ the one-time setup code, open `/settings` from LAN, and pick a password—Preemd
 | `PREEMDESK_PASSWORD_HASH` | Scrypt hash written to `.env` by first-boot setup or **Settings › ADMIN**. |
 | `PREEMDESK_AUTH_PASSWORD` | Separate page-level password (see [Page Access](#page-access)). Omit to leave the page open. |
 | `PREEMDESK_READONLY=1` | Disables all UI writes and the interactive shell. |
+| `PREEMDESK_ACTIONS=1` | Allows admin mode actions: waking up a device (Wake-on-LAN) ticked in Settings › ADMIN MODE. With Docker's default network, broadcasts never leave the container: point `actions.wake.address` and `port` at a small relay on the host network (`alpine/socat`, `UDP4-RECVFROM:9009,fork UDP4-DATAGRAM:192.168.1.255:9,broadcast`). |
 | `PREEMDESK_TERMINAL=off` | Removes the shell completely (Terminal card becomes a read-only live log). |
 | `NAME_FILE=/run/secrets/name` | Reads `NAME` from a file (Docker secrets, Vault, SOPS) at startup—works for `PREEMDESK_PASSWORD_FILE` or any `${VAR}` in YAML. |
 | `NODE_EXTRA_CA_CERTS=/data/ca.pem` | Trust a private CA so internal HTTPS services verify cleanly and embed in-page. |

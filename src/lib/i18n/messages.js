@@ -95,6 +95,10 @@ export const MESSAGES = {
 		'log.admin.opened': '[admin] mode admin ouvert',
 		'log.admin.closed': '[admin] mode admin refermé',
 		'log.admin.refused': '[admin] mode admin refusé : mot de passe incorrect',
+		'log.wake.sent': '[admin] réveil envoyé à {name}',
+		'log.wake.failed': '[admin] réveil de {name} impossible · {code}',
+		'log.wake.allowed': '[admin] {name} peut être réveillé',
+		'log.wake.removed': '[admin] {name} ne peut plus être réveillé',
 		'log.terminal.opened': '[terminal] session ouverte',
 		'log.terminal.closed': '[terminal] session fermée',
 
@@ -220,6 +224,10 @@ export const MESSAGES = {
 		'log.admin.opened': '[admin] admin mode opened',
 		'log.admin.closed': '[admin] admin mode closed',
 		'log.admin.refused': '[admin] admin mode refused: wrong password',
+		'log.wake.sent': '[admin] wake-up sent to {name}',
+		'log.wake.failed': '[admin] could not wake {name} · {code}',
+		'log.wake.allowed': '[admin] {name} can now be woken up',
+		'log.wake.removed': '[admin] {name} can no longer be woken up',
 		'log.terminal.opened': '[terminal] session opened',
 		'log.terminal.closed': '[terminal] session closed',
 

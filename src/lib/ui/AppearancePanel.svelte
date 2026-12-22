@@ -14,6 +14,7 @@
 
 	import AdminBadge from './AdminBadge.svelte';
 	import AdminLogin from './AdminLogin.svelte';
+	import WakeList from './WakeList.svelte';
 	import { adminMode, closeAdmin } from './admin-mode.svelte.js';
 	import WallpaperPicker from './WallpaperPicker.svelte';
 
@@ -987,6 +988,7 @@
 				)}
 			</p>
 			<button type="button" class="cw-card-action" data-active onclick={closeAdmin}>LOCK</button>
+			{#if adminOpen}<WakeList />{/if}
 		{:else}
 			<div class="admin-login"><AdminLogin /></div>
 		{/if}

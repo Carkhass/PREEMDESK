@@ -102,9 +102,10 @@ test('zones : de l’extérieur, ni caméras ni déverrouillages dans le journal
 	const lines = [
 		{ text: '[ping] sonarr injoignable' },
 		{ text: '[terminal] UNLOCK refusé : mot de passe incorrect' },
+		{ text: '[admin] réveil envoyé à nas' },
 		{ text: '[frigate] person · entree' }
 	];
-	assert.equal(screenLines(lines, 'lan').length, 3);
+	assert.equal(screenLines(lines, 'lan').length, 4);
 	assert.deepEqual(
 		screenLines(lines, 'outside').map((line) => line.text),
 		['[ping] sonarr injoignable']
@@ -208,6 +209,7 @@ test('zones : de l’extérieur, un affichage seulement', async () => {
 	assert.equal((await visit('/api/settings/source', outside)).status, 403);
 	assert.equal((await visit('/api/terminal', outside)).status, 403);
 	assert.equal((await visit('/api/admin', outside)).status, 403);
+	assert.equal((await visit('/api/actions/wake', outside)).status, 403);
 	assert.equal((await visit('/api/config', { ...outside, method: 'POST' })).status, 403);
 	assert.equal((await visit('/api/notes', { ...outside, method: 'POST' })).status, 403);
 	assert.equal((await visit('/api/cameras/salon', outside)).status, 403);

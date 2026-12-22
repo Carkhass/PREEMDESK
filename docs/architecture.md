@@ -598,7 +598,16 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   `zones.proxies`, ou les deux ; `auth.zones` : l'extérieur seulement (défaut) ou tout le monde. Pas de comptes. Garde
   dans `hooks.server.js` (`pageAuth`, `src/lib/auth/page-auth.js`), écran `/login`, `/api/auth`. Le WebSocket du
   terminal ne passe pas par la garde : il exige le mode admin.
-- **Mode admin** (fait, sans action pour l'instant) — Un seul déverrouillage pour toute l'interface
+- **Réveil d'un appareil** (fait) — `src/lib/actions/wake.server.js`, `/api/actions/wake` : mode admin, réseau local, même
+  origine et `PREEMDESK_ACTIONS=1`, vérifiés à chaque appel. La page désigne l'appareil par l'identifiant opaque de la
+  scène (`lanId`) ; le serveur retrouve la MAC parmi `actions.wake.devices`. La liste s'écrit par cette API seule :
+  `wakeDevices` n'est pas dans `EditsSchema`, donc `/api/config`, ouvert sans mot de passe, ne peut pas l'allonger. Les
+  lignes `[admin]` du journal ne sortent pas du réseau local. Rien n'accuse réception d'un paquet magique : la page relit
+  la liste toutes les 8 s, 4 min au plus, jusqu'au retour de l'appareil. Essais au labo (déc. 2026) depuis un conteneur :
+  du réseau bridge, ni 255.255.255.255 ni l'adresse de diffusion ne sortent, et l'envoi ne rend aucune erreur ; passent
+  le réseau `host`, un relais socat en réseau `host` joint à l'adresse de l'hôte, et une seconde patte macvlan. D'où `address`
+  et `port`, qui couvrent les trois.
+- **Mode admin** (fait) — Un seul déverrouillage pour toute l'interface
   (`src/lib/auth/admin-mode.server.js`, `/api/admin`) : un jeton en mémoire, pour ce navigateur, refermé après 15 min sans
   frappe dans le shell ni action, 8 h au plus, au redémarrage, sur un nouveau mot de passe ou `PREEMDESK_READONLY` ; réseau
   local seulement. L'ouvrir ouvre aussi la session des réglages (même mot de passe : l'assistant et les journaux suivent) ;

@@ -8,6 +8,9 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 - **Mode admin.** Un seul UNLOCK, avec le mot de passe admin, ouvre le terminal et l'assistant : depuis Réglages › MODE
   ADMIN, le LOCKED du terminal ou directement la bulle de l'assistant, sans passer par les réglages. Un badge ADMIN dans
   l'en-tête le rappelle, et son LOCK referme tout, comme 15 minutes sans rien faire.
+- **Réveiller un appareil (Wake-on-LAN).** En mode admin, RÉVEILLER dans la fiche d'un appareil éteint de la carte Réseau
+  local, ou dans Réglages › MODE ADMIN où se cochent les appareils permis. Coupé par défaut : `PREEMDESK_ACTIONS=1`
+  le permet. Sous Docker, il faut un relais ou le réseau de l'hôte (voir le guide).
 - **Services : la taille M ne défile plus là où L tient.** Quand ses rangées débordent, elle resserre ses tuiles ;
   dans une carte très basse, en M comme en L, seul le nom reste, au lieu d'une seconde ligne coupée.
 - **À savoir : `PREEMDESK_TERMINAL_PASSWORD` n'existe plus.** Le terminal s'ouvre avec le mot de passe admin ; sans mot de passe
