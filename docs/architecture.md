@@ -116,7 +116,9 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   Invités a son mode `merge` (`CARD_SOURCES`), qui accepte plusieurs sources, deux Proxmox compris. `readWidget` lit
   alors chacune à part (`sourcesFor([nom])`, `Promise.allSettled`) et les assemble (`MERGERS`, `src/lib/providers/merge.js`) :
   chaque invité garde son hôte et l'adresse de son interface, une source injoignable est nommée (`offline`) sans
-  éteindre la carte. La liste du titre passe en cases à cocher (`selected` du `SourcePicker`), chaque case écrite aussitôt.
+  éteindre la carte. Large, elle passe en colonnes de 23 rem au moins (`guests/columns.js`), remplies de haut en bas,
+  la plus haute la moins haute possible ; un hôte coupé reprend son titre. Une grille par lignes perdait une
+  demi-ligne par groupe impair et défilait encore. La liste du titre passe en cases à cocher (`selected` du `SourcePicker`), chaque case écrite aussitôt.
   La topologie et le flux, eux, ne voient encore que le premier Proxmox.
 - **Desks depuis l'en-tête** — Fait : le + de la barre des desks ouvre leur menu hors du mode édition (renommer,
   réordonner, supprimer, `deskList`) ; un nouveau desk passe toujours par le mode édition.

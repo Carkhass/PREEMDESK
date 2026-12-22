@@ -5,6 +5,9 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Invités en colonnes.** Large, la carte Invités range ses machines en colonnes équilibrées, d'environ 17 cases au
+  moins : deux dès 34 cases de large, trois dès 50. Un hyperviseur coupé en deux reprend son titre dans la colonne
+  suivante.
 - **Correctif : disposition impossible à enregistrer (400).** L'ordre des cartes sur téléphone réunit celles de tous les
   desks et le serveur le refusait au-delà de 40 : plus aucun changement de disposition ne passait. Un refus dit
   maintenant quel champ est en cause.

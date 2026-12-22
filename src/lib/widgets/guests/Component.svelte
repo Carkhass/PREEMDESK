@@ -5,6 +5,7 @@
 	import Panel from '#lib/ui/Panel.svelte';
 	import ServiceLogo from '#lib/ui/ServiceLogo.svelte';
 	import { CARD_FIELDS, hiddenOf } from '../fields.js';
+	import { COLUMN_GAP_REM, columnsIn, guestColumns } from './columns.js';
 	import { logoOf } from '../services/logos.js';
 
 	/** @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading', options?: { hide?: string[], logos?: boolean }, onhide?: (hide: string[]) => Promise<string> }} */
@@ -12,6 +13,16 @@
 	const hidden = $derived(hiddenOf('guests', options.hide));
 	// Plusieurs hyperviseurs réunis : chaque groupe d'invités sous le nom de son hôte.
 	const grouped = $derived((data?.hosts?.length ?? 0) + (data?.offline?.length ?? 0) > 1);
+	/** Large, la carte range ses invités en colonnes : ceux qui défilaient tiennent à côté. */
+	let width = $state(0);
+	const columns = $derived.by(() => {
+		if (!data) return [];
+		const rem = width ? parseFloat(getComputedStyle(document.documentElement).fontSize) || 16 : 16;
+		return guestColumns(/** @type {any[]} */ (data.guests), columnsIn(width / rem), {
+			titled: grouped,
+			offline: data.offline?.length ?? 0
+		});
+	});
 </script>
 
 {#snippet gear()}
@@ -35,77 +46,93 @@
 		>
 	{/snippet}
 
-	<ul class="list m-0 mt-1 min-h-0 flex-1 list-none overflow-y-auto p-0">
-		{#each data.offline ?? [] as host (host)}
-			<li class="host font-mono text-micro">
-				<span class="text-bright">{host.toUpperCase()}</span>
-				<span class="text-red">· {t('HORS LIGNE')}</span>
-			</li>
-		{/each}
-		{#each data.guests as guest, i (`${guest.host ?? ''}/${guest.id}`)}
-			{#if grouped && guest.host !== data.guests[i - 1]?.host}
-				<li class="host font-mono text-micro text-bright">{guest.host.toUpperCase()}</li>
-			{/if}
-			<li data-search>
-				<a
-					href={guest.href ?? data.href}
-					class="row"
-					class:logos={options.logos}
-					class:stopped={guest.status === 'stopped'}
-					target="_blank"
-					rel="noopener noreferrer"
-				>
-					<span class="font-mono text-[.72rem] text-acc">{guest.id}</span>
-					{#if options.logos}
-						<ServiceLogo
-							id={logoOf(guest, ['VM', 'LXC'].includes(guest.kind) ? 'machine' : 'service')}
-						/>
+	<div
+		class="columns mt-1 min-h-0 flex-1 overflow-y-auto"
+		style="--columns:{columns.length};--gap-columns:{COLUMN_GAP_REM}rem"
+		bind:offsetWidth={width}
+	>
+		{#each columns as column, c (c)}
+			<ul class="list m-0 list-none p-0">
+				{#if c === 0}
+					{#each data.offline ?? [] as host (host)}
+						<li class="host font-mono text-micro">
+							<span class="text-bright">{host.toUpperCase()}</span>
+							<span class="text-red">· {t('HORS LIGNE')}</span>
+						</li>
+					{/each}
+				{/if}
+				{#each column as { title, guest } (`${guest.host ?? ''}/${guest.id}`)}
+					{#if title !== null}
+						<li class="host font-mono text-micro text-bright">{title.toUpperCase()}</li>
 					{/if}
-					<span class="min-w-0">
-						<!-- Étroite, la ligne passe à la ligne : ni nom coupé, ni défilement en largeur. -->
-						<span class="flex flex-wrap items-baseline gap-x-2">
-							<span class="min-w-0 leading-tight font-semibold [overflow-wrap:anywhere] text-bright"
-								>{guest.name}</span
-							>
-							<!-- Ce qu'une source ne donne pas (Unraid : ni cœurs ni mémoire par invité) n'est pas affiché. -->
-							<span class="font-mono text-micro text-label"
-								>{[
-									guest.kind,
-									guest.cores
-										? t({ one: '{n} cœur', other: '{n} cœurs' }, { n: guest.cores })
-										: null,
-									guest.mem,
-									guest.status === 'stopped' ? t('arrêté') : null
-								]
-									.filter(Boolean)
-									.join(' · ')}</span
-							>
-						</span>
-						{#if (guest.cpu !== null || guest.memPct !== null) && !hidden.has('gauges')}
-							<span class="gauges font-mono text-micro text-label">
-								<span>RAM :</span>
-								<span
-									class="cw-seg"
-									style="--c:var(--sec)"
-									role="img"
-									aria-label="{Math.round(guest.memPct)} %"
-									title="RAM {Math.round(guest.memPct)} %"
-								>
-									<span style="width:{barWidth(guest.memPct)}"></span>
+					<li data-search>
+						<a
+							href={guest.href ?? data.href}
+							class="row"
+							class:logos={options.logos}
+							class:stopped={guest.status === 'stopped'}
+							target="_blank"
+							rel="noopener noreferrer"
+						>
+							<span class="font-mono text-[.72rem] text-acc">{guest.id}</span>
+							{#if options.logos}
+								<ServiceLogo
+									id={logoOf(guest, ['VM', 'LXC'].includes(guest.kind) ? 'machine' : 'service')}
+								/>
+							{/if}
+							<span class="min-w-0">
+								<!-- Étroite, la ligne passe à la ligne : ni nom coupé, ni défilement en largeur. -->
+								<span class="flex flex-wrap items-baseline gap-x-2">
+									<span
+										class="min-w-0 leading-tight font-semibold [overflow-wrap:anywhere] text-bright"
+										>{guest.name}</span
+									>
+									<!-- Ce qu'une source ne donne pas (Unraid : ni cœurs ni mémoire par invité) n'est pas affiché. -->
+									<span class="font-mono text-micro text-label"
+										>{[
+											guest.kind,
+											guest.cores
+												? t({ one: '{n} cœur', other: '{n} cœurs' }, { n: guest.cores })
+												: null,
+											guest.mem,
+											guest.status === 'stopped' ? t('arrêté') : null
+										]
+											.filter(Boolean)
+											.join(' · ')}</span
+									>
 								</span>
-								<span>CPU :</span>
-								<span class="value text-data text-bright">{percent(guest.cpu)}</span>
+								{#if (guest.cpu !== null || guest.memPct !== null) && !hidden.has('gauges')}
+									<span class="gauges font-mono text-micro text-label">
+										<span>RAM :</span>
+										<span
+											class="cw-seg"
+											style="--c:var(--sec)"
+											role="img"
+											aria-label="{Math.round(guest.memPct)} %"
+											title="RAM {Math.round(guest.memPct)} %"
+										>
+											<span style="width:{barWidth(guest.memPct)}"></span>
+										</span>
+										<span>CPU :</span>
+										<span class="value text-data text-bright">{percent(guest.cpu)}</span>
+									</span>
+								{/if}
 							</span>
-						{/if}
-					</span>
-				</a>
-			</li>
+						</a>
+					</li>
+				{/each}
+			</ul>
 		{/each}
-	</ul>
+	</div>
 </Panel>
 
 <style>
 	/* Les lignes se partagent la hauteur de la carte, sans vide en bas. */
+	.columns {
+		display: grid;
+		grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+		column-gap: var(--gap-columns);
+	}
 	.list {
 		display: flex;
 		flex-direction: column;
