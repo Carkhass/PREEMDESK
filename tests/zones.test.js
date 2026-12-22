@@ -140,6 +140,26 @@ test('zones : de l’extérieur, ni caméras ni déverrouillages dans le journal
 	assert.deepEqual(screenWidget('router', box, 'outside').data.devices.names, []);
 	assert.equal(screenWidget('router', box, 'outside').data.devices.online, 2);
 	assert.deepEqual(screenWidget('router', box, 'lan').data.devices.names, ['NAS', 'TV']);
+	// La scène LAN : les noms des appareils restent au réseau local.
+	const lan = {
+		status: 'ok',
+		data: {
+			devices: [
+				{ id: 'a', name: 'NAS' },
+				{ id: 'b', name: 'TV' }
+			],
+			online: 2,
+			known: 2
+		}
+	};
+	assert.deepEqual(
+		screenWidget('lan', lan, 'outside').data.devices.map((/** @type {any} */ d) => d.name),
+		['', '']
+	);
+	assert.deepEqual(
+		screenWidget('lan', lan, 'lan').data.devices.map((/** @type {any} */ d) => d.name),
+		['NAS', 'TV']
+	);
 });
 
 test('zones : un réseau local restreint laisse dehors les invités, même derrière Caddy', () => {

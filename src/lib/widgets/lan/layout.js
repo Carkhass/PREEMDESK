@@ -4,6 +4,7 @@
  * Wi-Fi (la distance au centre dit le signal, l'arc la classe). Tout se place dans un repère fixe ; la carte le met à
  * l'échelle de sa place.
  */
+import { locale } from '#lib/i18n/t.js';
 import { DEVICE_KINDS } from '#lib/providers/devices.js';
 
 /** Les classes : teintes chaudes et roses, loin des couleurs froides qui disent la vitesse d'un fil. */
@@ -32,7 +33,11 @@ export const speedColor = (mbps) =>
 					: '#4b4b58';
 /** La vitesse en mots courts. @param {number} mbps */
 export const speedText = (mbps) =>
-	mbps >= 1000 ? `${String(mbps / 1000).replace('.', ',')}G` : mbps > 0 ? `${mbps}M` : '';
+	mbps >= 1000
+		? `${locale().startsWith('fr') ? String(mbps / 1000).replace('.', ',') : String(mbps / 1000)}G`
+		: mbps > 0
+			? `${mbps}M`
+			: '';
 
 /** Le Wi-Fi, ses liens et ses étoiles : la couleur secondaire du thème. */
 const WAVE = 'var(--sec)';
@@ -60,7 +65,7 @@ const BOX_STEP = 130;
 const PORT_W = 42;
 const PAD_STEP = 110;
 /** La largeur d'une colonne d'appareils sans port vu : le nom, puis le débit. */
-const LOOSE_W = 190;
+const LOOSE_W = 210;
 const R_OFF = 125;
 const R_ARC = 136;
 /** La place d'une étoile : ses arcs et les noms de ses points. */
@@ -113,16 +118,43 @@ const bus = (
 	/** @type {number} */ x2,
 	/** @type {number} */ y2,
 	/** @type {number} */ level
-) =>
-	x1 === x2
-		? `M${x1},${y1} L${x2},${y2}`
-		: `M${x1},${y1} L${x1},${level - 6} L${x1 + Math.sign(x2 - x1) * 6},${level} L${x2 - Math.sign(x2 - x1) * 6},${level} L${x2},${level + 6} L${x2},${y2}`;
+) => {
+	if (x1 === x2) return `M${x1},${y1} L${x2},${y2}`;
+	const c = Math.min(6, Math.abs(x2 - x1) / 2);
+	const s = Math.sign(x2 - x1);
+	return `M${x1},${y1} L${x1},${f1(level - c)} L${f1(x1 + s * c)},${level} L${f1(x2 - s * c)},${level} L${x2},${f1(level + c)} L${x2},${y2}`;
+};
 
-/** Les angles libres d'une étoile, entre les vides que laissent ses liaisons, dans le sens des aiguilles. */
+/** Les angles libres d'une étoile, entre les vides que laissent ses liaisons (fusionnés s'ils se recouvrent). */
 const freeRanges = (/** @type {[number, number][]} */ gaps) => {
 	if (!gaps.length) return [[0, 360]];
-	const g = gaps.map(([c, w]) => [c - w, c + w]).sort((a, b) => a[0] - b[0]);
-	return g.map((cur, i) => [cur[1], g[(i + 1) % g.length][0] + (i + 1 === g.length ? 360 : 0)]);
+	/** @type {[number, number][]} */
+	const raw = [];
+	for (const [c, w] of gaps) {
+		const a = (((c - w) % 360) + 360) % 360;
+		const b = a + Math.min(359, 2 * w);
+		if (b <= 360) raw.push([a, b]);
+		else {
+			raw.push([a, 360]);
+			raw.push([0, b - 360]);
+		}
+	}
+	raw.sort((a, b) => a[0] - b[0]);
+	/** @type {[number, number][]} */
+	const merged = [];
+	for (const [a, b] of raw) {
+		const last = merged.at(-1);
+		if (last && a <= last[1]) last[1] = Math.max(last[1], b);
+		else merged.push([a, b]);
+	}
+	/** @type {[number, number][]} */
+	const free = [];
+	for (let i = 0; i < merged.length; i++) {
+		const start = merged[i][1];
+		const end = merged[(i + 1) % merged.length][0] + (i + 1 === merged.length ? 360 : 0);
+		if (end - start > 1) free.push([start, end]);
+	}
+	return free.length ? free : [[0, 360]];
 };
 
 /**
@@ -179,8 +211,12 @@ export function layoutScene(
 	});
 	const slotsEnd = Math.max(0, ...side.map((entry, i) => slotX[i] + (entry.opened ? 180 : 65)));
 	const looseX = slotsEnd + 20;
-	// Les sans-port vont en colonnes, pas plus hautes que la plus longue liste dépliée (4 au moins).
-	const looseRows = Math.max(4, ...side.map((entry) => (entry.opened ? entry.behind.length : 0)));
+	// Les sans-port s'équilibrent en colonnes compactes au lieu de s'étirer en ruban plat.
+	const looseRows = Math.max(
+		4,
+		Math.ceil(Math.sqrt(loose.length * 1.6)),
+		...side.map((entry) => (entry.opened ? entry.behind.length : 0))
+	);
 	const looseCols = Math.ceil(loose.length / looseRows);
 	const rowEnd = loose.length ? looseX + looseCols * LOOSE_W - 20 : slotsEnd;
 	const { CHIP, CHIP_CX, GLOBE } = routerAt(Math.max(260, rowEnd + 40 + side.length * 8));
@@ -214,15 +250,16 @@ export function layoutScene(
 	/** Un plot du câble : un appareil, ou plusieurs derrière un même port. */
 	const pad = (/** @type {any} */ p) => {
 		pads.push({ ...p, wrap, picked: picked === p.id });
+		const rightEdge = p.side === 'below' ? p.x + 50 : p.x + wrap + 66;
 		blocks.push(
 			p.side === 'below'
 				? [p.x - 50, p.y - 12, p.x + 50, p.y + 40]
 				: p.side === 'right'
-					? [p.x - 12, p.y - 12, p.x + 140, p.y + 12]
-					: [p.x - 12, p.y - 22, p.x + 150, p.y + 12]
+					? [p.x - 12, p.y - 12, rightEdge, p.y + 12]
+					: [p.x - 12, p.y - 22, rightEdge, p.y + 12]
 		);
-		bottom = Math.max(bottom, p.y + (p.side === 'below' ? 40 : 12));
-		right = Math.max(right, p.x + (p.side === 'below' ? 60 : 140));
+		bottom = Math.max(bottom, p.y + (p.side === 'below' ? 40 : 14));
+		right = Math.max(right, p.side === 'below' ? p.x + 60 : rightEdge + 12);
 	};
 	const devicePad = (
 		/** @type {any} */ d,
@@ -250,7 +287,7 @@ export function layoutScene(
 		/** @type {number} */ count,
 		/** @type {number} */ x,
 		/** @type {number} */ y,
-		/** @type {'above' | 'below'} */ side,
+		/** @type {'above' | 'below' | 'right'} */ side,
 		/** @type {number | null} */ rate
 	) =>
 		pad({
@@ -306,7 +343,7 @@ export function layoutScene(
 	const padY = CHIP.y + CHIP.h + 34 + n * 12;
 	side.forEach((entry, i) => {
 		const { port } = entry;
-		const pin = CHIP.y + (n <= 4 ? 36 + i * 12 : 33 + i * 5) * ROUTER_S;
+		const pin = CHIP.y + (n <= 4 ? 36 + i * 12 : 33 + (i * 42) / Math.max(1, n - 1)) * ROUTER_S;
 		const turn = CHIP.x - 14 - (n - 1 - i) * 8;
 		const level = CHIP.y + CHIP.h + 18 + i * 12;
 		const x = slotX[i];
@@ -324,6 +361,8 @@ export function layoutScene(
 	// Câblés et en ligne, mais vus sur aucun port : une colonne au bout de la rangée, sans fil, sous le dernier
 	// niveau des fils qui la traversent pour gagner leur plot.
 	if (loose.length) {
+		const savedLooseWrap = wrap;
+		wrap = LOOSE_W - 70;
 		strips.push({ label: 'loose', x: looseX - 10, y: padY - 14 });
 		loose.forEach((d, i) =>
 			devicePad(
@@ -333,6 +372,7 @@ export function layoutScene(
 				'right'
 			)
 		);
+		wrap = savedLooseWrap;
 	}
 	wrap = PAD_STEP - 12;
 
@@ -347,9 +387,11 @@ export function layoutScene(
 		const ports = sw.ports.filter(
 			(p) => !many || p.uplink || p.speed > 0 || p.device || p.behind.length
 		);
-		const fed = ports.filter((p) => !p.uplink && (p.device || p.behind.length));
-		const padY = top + 110 + fed.length * 12;
-		let below = 0;
+		const fed = ports.filter((p) => {
+			if (p.uplink) return false;
+			if (p.device) return visible(byId.get(p.device));
+			return filters.wired && p.behind.length > 0;
+		});
 		const facade = ports.map((port, i) => {
 			const x = 22 + i * PORT_W;
 			const color = speedColor(port.speed);
@@ -374,48 +416,128 @@ export function layoutScene(
 				picked: picked === id
 			};
 		});
-		// Un plot déplié élargit sa colonne, pour les noms de ses appareils.
-		let nextX = 41;
-		fed.forEach((port, slot) => {
-			const x = facade[ports.indexOf(port)].x + 19;
-			const padX = nextX;
-			const id = `switch:${sw.id}:${port.name}`;
-			const behind = port.behind.filter((id) => visible(byId.get(id)));
-			const opened = !port.device && filters.wired && behind.length > 0 && isOpen(id);
-			nextX += PAD_STEP + (opened ? UNFOLD_W : 0);
-			const color = speedColor(port.speed);
-			const flow = (port.down ?? 0) + (port.up ?? 0);
-			const path = bus(x, top + 70, padX, padY, top + 86 + (fed.length - 1 - slot) * 12);
-			if (port.device) {
-				const d = byId.get(port.device);
-				if (!visible(d)) return;
-				wire(id, path, color, flow, { ex: padX, ey: padY });
-				devicePad(d, padX, padY, 'below');
-			} else if (filters.wired) {
-				wire(id, path, color, flow, { ex: padX, ey: padY });
-				hubPad(id, behind, port.count, padX, padY, 'below', flow);
-				if (opened)
-					below = Math.max(
-						below,
-						unfold(id, color, behind, padX - 11, padY, padX - 40, padY + 62) + 12
-					);
+		let swBottom = top + 90;
+		let swRight = Math.max(120, ports.length * PORT_W + 16);
+		// Au-delà de 8 ports alimentés, ranger les appareils en colonnes verticales sous la façade évite d'étirer la
+		// scène sur 2000+ px et garde les noms lisibles.
+		if (fed.length > 8) {
+			const cols = Math.min(4, Math.max(2, Math.ceil(fed.length / 6)));
+			const perCol = Math.ceil(fed.length / cols);
+			const startY = top + 84 + fed.length * 6 + 18;
+			let colX = 24;
+			const savedWrap = wrap;
+			wrap = 112;
+			for (let c = 0; c < cols; c++) {
+				const slice = fed.slice(c * perCol, (c + 1) * perCol);
+				if (!slice.length) continue;
+				const railStep = 6;
+				const padX = colX + slice.length * railStep + 14;
+				let curY = startY;
+				let hasOpened = false;
+				slice.forEach((port, r) => {
+					const slot = c * perCol + r;
+					const x = facade[ports.indexOf(port)].x + 19;
+					const id = `switch:${sw.id}:${port.name}`;
+					const behind = port.behind.filter((/** @type {string} */ bid) => visible(byId.get(bid)));
+					const opened = !port.device && filters.wired && behind.length > 0 && isOpen(id);
+					if (opened) hasOpened = true;
+					const color = speedColor(port.speed);
+					const flow = (port.down ?? 0) + (port.up ?? 0);
+					const railX = colX + (slice.length - 1 - r) * railStep;
+					const level = top + 82 + (fed.length - 1 - slot) * 6;
+					const cy = curY;
+					const turn = Math.min(5, Math.abs(railX - x) / 2);
+					const s = Math.sign(railX - x);
+					const path =
+						x === railX
+							? `M${x},${top + 70} L${railX},${cy - 5} L${railX + 5},${cy} L${padX},${cy}`
+							: `M${x},${top + 70} L${x},${f1(level - turn)} L${f1(x + s * turn)},${level} L${f1(railX - s * turn)},${level} L${railX},${f1(level + turn)} L${railX},${cy - 5} L${railX + 5},${cy} L${padX},${cy}`;
+					wire(id, path, color, flow, { ex: padX, ey: cy });
+					if (port.device) {
+						devicePad(byId.get(port.device), padX, cy, 'right');
+						curY += CHILD_STEP;
+					} else {
+						hubPad(id, behind, port.count, padX, cy, 'right', flow);
+						curY += CHILD_STEP;
+						if (opened) {
+							behind.forEach((/** @type {string} */ bid, bk) => {
+								const childY = curY;
+								traces.push({
+									id: `child:${id}:${bid}`,
+									d: `M${padX},${cy + 11} L${padX},${childY} L${padX + 18},${childY}`,
+									color,
+									ex: null,
+									ey: null,
+									dash: null,
+									faint: true,
+									k: bk
+								});
+								devicePad(byId.get(bid), padX + 26, childY, 'right', bk);
+								curY += CHILD_STEP;
+							});
+						}
+					}
+				});
+				swBottom = Math.max(swBottom, curY + 8);
+				const colEnd = padX + (hasOpened ? 26 : 0) + wrap + 68;
+				swRight = Math.max(swRight, colEnd - 14);
+				colX = colEnd + 16;
 			}
-		});
-		const width = Math.max(ports.length * PORT_W + 16, nextX - 41);
+			wrap = savedWrap;
+		} else {
+			const padY = top + 110 + fed.length * 12;
+			let below = 0;
+			// Un plot déplié élargit sa colonne, pour les noms de ses appareils.
+			let nextX = 56;
+			fed.forEach((port, slot) => {
+				const x = facade[ports.indexOf(port)].x + 19;
+				const padX = nextX;
+				const id = `switch:${sw.id}:${port.name}`;
+				const behind = port.behind.filter((/** @type {string} */ bid) => visible(byId.get(bid)));
+				const opened = !port.device && filters.wired && behind.length > 0 && isOpen(id);
+				nextX += PAD_STEP + (opened ? UNFOLD_W : 0);
+				const color = speedColor(port.speed);
+				const flow = (port.down ?? 0) + (port.up ?? 0);
+				const path = bus(x, top + 70, padX, padY, top + 86 + (fed.length - 1 - slot) * 12);
+				if (port.device) {
+					const d = byId.get(port.device);
+					if (!visible(d)) return;
+					wire(id, path, color, flow, { ex: padX, ey: padY });
+					devicePad(d, padX, padY, 'below');
+				} else if (filters.wired) {
+					wire(id, path, color, flow, { ex: padX, ey: padY });
+					hubPad(id, behind, port.count, padX, padY, 'below', flow);
+					if (opened)
+						below = Math.max(
+							below,
+							unfold(id, color, behind, padX - 11, padY, padX - 40, padY + 62) + 12
+						);
+				}
+			});
+			swBottom = Math.max(swBottom, padY + 40 + below);
+			swRight = Math.max(swRight, nextX - 41);
+		}
+		const width = swRight;
 		right = Math.max(right, 14 + width);
 		shelf = Math.max(shelf, 30 + width);
-		blocks.push([14, top, 30 + ports.length * PORT_W, top + 78]);
+		const facadeWidth = Math.max(120, ports.length * PORT_W + 16);
+		blocks.push([14, top, 14 + facadeWidth, top + 78]);
 		// Le fil de la box descend vers la prise qui remonte vers elle.
 		const uplink = facade.find((p) => p.uplink);
 		const boxPort = switchPorts.find((p) => p.switch === sw.id);
 		if (boxPort) {
 			const toX = uplink ? uplink.x + 19 : 22 + 19;
-			const [sx, sy, level] = [CHIP_CX + k * 14, CHIP.y + CHIP.h - k * 7, top - 12 - k * 8];
+			const [sx, sy, level] = [
+				CHIP_CX + k * 14,
+				CHIP.y + CHIP.h - k * 7,
+				top - 12 - Math.min(k, 2) * 8
+			];
 			// Sous le premier switch, le fil d'un autre ne descend pas à travers ses appareils : il file d'abord vers un
 			// couloir à leur droite (le suivant plus à droite et plus haut, sans croiser le précédent).
 			const lane = k > 0 ? Math.max(sx + 12, shelf + k * 8) : sx;
 			const jog = CHIP.y + CHIP.h + 40 - k * 8;
 			if (lane !== sx) {
+				blocks.push([Math.min(sx, lane) - 4, jog - 4, Math.max(sx, lane) + 4, jog + 4]);
 				blocks.push([lane - 4, jog, lane + 4, level]);
 				right = Math.max(right, lane + 10);
 			}
@@ -433,18 +555,18 @@ export function layoutScene(
 			name: sw.name,
 			model: sw.model,
 			top,
-			width: ports.length * PORT_W + 16,
+			width: facadeWidth,
 			ports: facade,
 			boxPort: sw.boxPort,
 			picked: picked === `switch:${sw.id}`
 		});
-		top = padY + 70 + below;
-		bottom = Math.max(bottom, padY + 40 + below);
+		top = swBottom + 36 + Math.min(k + 1, 2) * 8;
+		bottom = Math.max(bottom, swBottom);
 	}
 
 	// Les étoiles Wi-Fi, en colonne à droite, au plus près du câble sans en couvrir un morceau. Celle qu'on a choisie
-	// (ou celle de l'appareil choisi) grandit, les autres rapetissent.
-	const list = scene.stars ?? [];
+	// (ou celle de l'appareil choisi) grandit, les autres rapetissent. Masquées quand le filtre WI-FI est coupé.
+	const list = filters.wifi ? (scene.stars ?? []) : [];
 	const chosen = picked?.startsWith('star:')
 		? picked.slice(5)
 		: picked?.startsWith('group:')
@@ -475,8 +597,8 @@ export function layoutScene(
 	};
 	/** @param {ReturnType<typeof place>} st */
 	const dims = (st) => [
-		Math.max(right + 40, ...st.map((s) => s.x + 165 * s.sz)),
-		Math.max(bottom + 40, ...st.map((s) => s.y + 165 * s.sz))
+		Math.max(right + 40, ...st.map((s) => s.x + 210 * s.sz)),
+		Math.max(bottom + 40, ...st.map((s) => s.y + 170 * s.sz))
 	];
 	// La plus grande échelle (de ×1,6 à ×0,7) qui ne rend la scène ni plus haute que le câble, ni plus large que la carte
 	// ne le permet à cette hauteur.
@@ -499,35 +621,56 @@ export function layoutScene(
 		const radio = trace(CHIP.x + CHIP.w + 6, radioY, boxStar.x, boxStar.y, 'h');
 		wire('radio', radio, WAVE, 0, { dash: '3 4' });
 		flows.push({ id: 'radio', d: radio, color: WAVE, fast: false, wave: true });
-		gaps.get(boxStar.id)?.push([angle(boxStar, { x: boxStar.x - 100, y: radioY }), 18]);
+		// Le tracé horizontal arrive sur la borne par la gauche (180°).
+		gaps.get(boxStar.id)?.push([180, 18]);
 	}
-	for (const star of stars.filter((s) => s.kind === 'repeater')) {
-		const from = boxStar ?? { x: CHIP.x + CHIP.w, y: radioY };
-		const path = `M${from.x},${from.y} L${star.x},${star.y}`;
-		// Un répéteur relié par câble garde un fil plein ; par le Wi-Fi, un pointillé.
-		const wiredLink = Boolean(star.link?.wired);
-		traces.push({
-			id: `relay:${star.id}`,
-			d: path,
-			color: WAVE,
-			ex: null,
-			ey: null,
-			dash: wiredLink ? null : '3 4',
-			faint: !star.link
-		});
-		if (star.link)
-			flows.push({ id: `relay:${star.id}`, d: path, color: WAVE, fast: false, wave: !wiredLink });
-		if (boxStar) gaps.get(boxStar.id)?.push([angle(boxStar, star), 18]);
-		gaps.get(star.id)?.push([angle(star, from), 18]);
-		if (star.link)
-			labels.push({
-				x: f1((from.x + star.x) / 2 + 14),
-				y: f1((from.y + star.y) / 2),
-				star: star.id,
-				signal: star.link.signal,
-				wired: wiredLink
+	let relayRight = 0;
+	stars
+		.filter((s) => s.kind === 'repeater')
+		.forEach((star, ri) => {
+			const from = boxStar ?? { x: CHIP.x + CHIP.w, y: radioY };
+			const wiredLink = Boolean(star.link?.wired);
+			// Premier répéteur en ligne directe ; les suivants contournent par la droite sans traverser les précédents.
+			let path;
+			let lx;
+			let ly;
+			if (ri === 0 || !boxStar) {
+				path = `M${from.x},${from.y} L${star.x},${star.y}`;
+				lx = f1((from.x + star.x) / 2 + 14);
+				ly = f1((from.y + star.y) / 2);
+				if (boxStar) gaps.get(boxStar.id)?.push([angle(boxStar, star), 18]);
+				gaps.get(star.id)?.push([angle(star, from), 18]);
+			} else {
+				const maxR = Math.max(...stars.map((s) => STAR_R * s.sz));
+				const railX = f1(from.x + maxR + 26 + (ri - 1) * 16);
+				relayRight = Math.max(relayRight, railX + 24);
+				path = `M${from.x},${from.y} L${railX - 8},${from.y} L${railX},${from.y + 8} L${railX},${star.y - 8} L${railX - 8},${star.y} L${star.x},${star.y}`;
+				lx = f1(railX + 8);
+				ly = f1((from.y + star.y) / 2);
+				gaps.get(boxStar.id)?.push([0, 18]);
+				gaps.get(star.id)?.push([0, 18]);
+			}
+			// Un répéteur relié par câble garde un fil plein ; par le Wi-Fi, un pointillé.
+			traces.push({
+				id: `relay:${star.id}`,
+				d: path,
+				color: WAVE,
+				ex: null,
+				ey: null,
+				dash: wiredLink ? null : '3 4',
+				faint: !star.link
 			});
-	}
+			if (star.link)
+				flows.push({ id: `relay:${star.id}`, d: path, color: WAVE, fast: false, wave: !wiredLink });
+			if (star.link)
+				labels.push({
+					x: lx,
+					y: ly,
+					star: star.id,
+					signal: star.link.signal,
+					wired: wiredLink
+				});
+		});
 
 	const wifiShown = shown.filter((d) => d.link === 'wifi');
 	const loud = wifiShown
@@ -587,7 +730,7 @@ export function layoutScene(
 				.filter((d) => d.online)
 				.sort((a, b) => (b.signal ?? -99) - (a.signal ?? -99));
 			const off = items.filter((d) => !d.online);
-			const need = grouped ? 20 : Math.max(live.length * 10, off.length * 7) + 6;
+			const need = grouped ? 32 : Math.max(live.length * 10, off.length * 7) + 6;
 			return { kind, key, items, grouped, live, off, need };
 		}).filter((c) => c !== null);
 		const total = classes.reduce((s, c) => s + c.need, 0);
@@ -654,7 +797,8 @@ export function layoutScene(
 		}
 	});
 
-	const [width, height] = dims(stars);
+	const [rawWidth, height] = dims(stars);
+	const width = Math.max(rawWidth, relayRight);
 	return {
 		width: Math.ceil(width),
 		height: Math.ceil(height),

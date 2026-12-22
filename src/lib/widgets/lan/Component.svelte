@@ -4,7 +4,7 @@
 	import { adminMode } from '#lib/ui/admin-mode.svelte.js';
 	import Panel from '#lib/ui/Panel.svelte';
 	import WakeButton from '#lib/ui/WakeButton.svelte';
-	import { loadWake } from '#lib/ui/wake.svelte.js';
+	import { loadWake, wakeState } from '#lib/ui/wake.svelte.js';
 	import { DEVICE_KINDS, KIND_COLORS, layoutScene, speedColor, speedText } from './layout.js';
 
 	/**
@@ -59,31 +59,38 @@
 	}
 	/** @type {string | null} */
 	let picked = $state(null);
+	let helpOpen = $state(false);
 	let stageW = $state(0);
 	let stageH = $state(0);
+	let ready = $state(false);
+	let zoom = $state(1);
+	let pan = $state({ x: 0, y: 0 });
+	let dragging = $state(false);
+	/** @type {{ x: number, y: number, px: number, py: number, moved: boolean } | null} */
+	let drag = null;
+	let skipClick = false;
 
 	const devices = $derived(/** @type {any[]} */ (data?.devices ?? []));
 	const byId = $derived(new Map(devices.map((device) => [device.id, device])));
 	// Le regroupement suit la place : plus la scène est réduite, plus vite une classe se replie en un point.
 	let scale = $state(1);
 	// Une grande carte grossit la scène, affiche plus de noms et replie moins ; une carte large range les étoiles.
-	const roomy = $derived(scale >= 1.1);
-	const limit = $derived(roomy ? 12 : scale < 0.65 ? 3 : scale < 0.9 ? 5 : 8);
+	const roomy = $derived(scale * zoom >= 1.1);
+	const limit = $derived(roomy ? 12 : scale * zoom < 0.65 ? 3 : scale * zoom < 0.9 ? 5 : 8);
 	/** Les plots partagés ouverts ou fermés à la main, le temps de la page. @type {Record<string, boolean>} */
 	let unfolded = $state({});
 	/** @param {{ width: number, height: number }} s */
 	const fitOf = (s) => Math.min(2, stageW / s.width, stageH / s.height);
-	// La scène s'adapte à sa place : les plots partagés dépliés, sauf s'il y en a tant que la scène deviendrait trop
-	// petite ; les étoiles, en colonne à droite, grandissent dans la place libre.
+	// La scène s'adapte à sa place : les plots partagés dépliés seulement si la scène reste lisible ;
+	// sinon repliés par défaut (un clic sur un plot le déplie).
 	const scene = $derived.by(() => {
 		if (!data) return null;
 		const view = { limit, picked, unfolded, roomy };
 		if (!stageW || !stageH) return layoutScene(data, filters, view);
 		const aspect = stageW / stageH;
-		// Replié seulement si déplier rapetisse nettement la scène et la rend difficile à lire.
 		const opened = layoutScene(data, filters, { ...view, open: true, aspect });
 		const folded = layoutScene(data, filters, { ...view, open: false, aspect });
-		return fitOf(opened) >= Math.min(0.8, fitOf(folded) * 0.85) ? opened : folded;
+		return fitOf(opened) >= 0.72 && fitOf(opened) >= fitOf(folded) * 0.85 ? opened : folded;
 	});
 	// Les hors ligne, en liste à gauche de la scène quand on les affiche.
 	const offline = $derived(
@@ -101,7 +108,58 @@
 	$effect(() => {
 		if (!scene || !stageW || !stageH) return;
 		scale = Math.min(2, stageW / scene.width, stageH / scene.height);
+		if (!ready) requestAnimationFrame(() => (ready = true));
 	});
+
+	/** @param {number} next */
+	function setZoom(next) {
+		const clamped = Math.round(Math.min(2.5, Math.max(1, next)) * 100) / 100;
+		zoom = clamped;
+		if (clamped <= 1) pan = { x: 0, y: 0 };
+	}
+	function resetView() {
+		zoom = 1;
+		pan = { x: 0, y: 0 };
+	}
+	/** @param {PointerEvent} e */
+	function startDrag(e) {
+		if (zoom <= 1 || e.button !== 0 || /** @type {Element} */ (e.target).closest('button, aside'))
+			return;
+		drag = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y, moved: false };
+		dragging = true;
+		/** @type {HTMLElement} */ (e.currentTarget).setPointerCapture(e.pointerId);
+	}
+	/** @param {PointerEvent} e */
+	function moveDrag(e) {
+		if (!drag) return;
+		const dx = e.clientX - drag.x;
+		const dy = e.clientY - drag.y;
+		if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
+		const maxX = (stageW * (zoom - 1)) / 2 + 80;
+		const maxY = (stageH * (zoom - 1)) / 2 + 80;
+		pan = {
+			x: Math.max(-maxX, Math.min(maxX, drag.px + dx)),
+			y: Math.max(-maxY, Math.min(maxY, drag.py + dy))
+		};
+	}
+	/** @param {PointerEvent} e */
+	function endDrag(e) {
+		if (!drag) return;
+		if (drag.moved) skipClick = true;
+		drag = null;
+		dragging = false;
+		try {
+			/** @type {HTMLElement} */ (e.currentTarget).releasePointerCapture(e.pointerId);
+		} catch {
+			// Déjà relâché.
+		}
+	}
+	/** @param {WheelEvent} e */
+	function onWheel(e) {
+		if (!e.ctrlKey && !e.metaKey) return;
+		e.preventDefault();
+		setZoom(zoom + (e.deltaY < 0 ? 0.25 : -0.25));
+	}
 
 	// Les comptes des filtres : les appareils en ligne, et les hors ligne aussi quand ils sont affichés.
 	const count = (/** @type {(d: any) => boolean} */ test) =>
@@ -120,14 +178,12 @@
 	/** @param {number | null} rate */
 	const shortRate = (rate) => (rate === null ? '' : formatSwitchBitrate(rate));
 	/** @param {string} id */
-	const pick = (id) => (picked = picked === id ? null : id);
+	const pick = (id) => {
+		helpOpen = false;
+		picked = picked === id ? null : id;
+	};
 
-	// Qui peut être réveillé, et qui est en ligne : relu à chaque fiche ouverte en mode admin.
-	$effect(() => {
-		if (adminMode.unlocked && picked) loadWake();
-	});
-
-	/** Ce que montre la fiche : un appareil, un groupe, une borne, un port partagé, un switch ou la box. */
+	/** Ce que montre la fiche : un appareil, un groupe, une borne, un port partagé, un port libre/uplink, un switch ou la box. */
 	const fiche = $derived.by(
 		/** @returns {any} */ () => {
 			if (!picked || !scene) return null;
@@ -148,9 +204,20 @@
 			if (pad) return { type: 'hub', pad };
 			const sw = data.switches?.find((/** @type {any} */ s) => picked === `switch:${s.id}`);
 			if (sw) return { type: 'switch', sw };
+			if (picked.startsWith('switch:')) {
+				const [, swId, ...rest] = picked.split(':');
+				const portName = rest.join(':');
+				const owner = data.switches?.find((/** @type {any} */ s) => s.id === swId);
+				const port = owner?.ports?.find((/** @type {any} */ p) => p.name === portName);
+				if (owner && port) return { type: 'port', sw: owner, port };
+			}
 			return null;
 		}
 	);
+	// Qui peut être réveillé : relu uniquement à l'ouverture d'une fiche appareil, si les actions ne sont pas coupées.
+	$effect(() => {
+		if (adminMode.unlocked && fiche?.type === 'device' && wakeState.enabled !== false) loadWake();
+	});
 	/** Le port où branche un appareil, en mots. @param {any} place */
 	const placeText = (place) =>
 		place?.type === 'box'
@@ -172,7 +239,7 @@
 		star.kind === 'box' ? t('Borne de la box') : t('Répéteur {n}', { n: star.id.slice(1) });
 </script>
 
-<Panel tag={t('RÉSEAU//LAN')} {status} hasData={!!data}>
+<Panel tag={t('RÉSEAU//LAN')} source={data?.source} {status} hasData={!!data}>
 	{#snippet aside()}
 		{#if data}
 			<span class="font-mono text-[.7rem] text-label">
@@ -246,7 +313,13 @@
 									>
 										<i class="kdot" style:background={KIND_COLORS[d.kind]}></i>
 										<b>{nameOf(d).toUpperCase()}</b>
-										<small>{d.link === 'wifi' ? t('WI-FI') : t('CÂBLE')}</small>
+										<small
+											>{d.link === 'wifi'
+												? t('WI-FI')
+												: d.link === 'wired'
+													? t('CÂBLE')
+													: '—'}</small
+										>
 									</button>
 								</li>
 							{/each}
@@ -258,25 +331,84 @@
 					<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 					<div
 						class="stage"
+						class:zoomed={zoom > 1}
+						class:dragging
 						role="group"
 						aria-label={t(
 							'Réseau local : à gauche le câble, de la box aux switchs et à chaque appareil ; à droite une constellation par borne Wi-Fi'
 						)}
 						bind:clientWidth={stageW}
 						bind:clientHeight={stageH}
+						onpointerdown={startDrag}
+						onpointermove={moveDrag}
+						onpointerup={endDrag}
+						onpointercancel={endDrag}
+						onwheel={onWheel}
 						onclick={(e) => {
+							if (skipClick) {
+								skipClick = false;
+								return;
+							}
 							// Un clic dans le vide rend la main : plus rien de choisi.
-							if (!(/** @type {Element} */ (e.target).closest('button'))) picked = null;
+							if (!(/** @type {Element} */ (e.target).closest('button, aside'))) {
+								picked = null;
+								helpOpen = false;
+							}
 						}}
 						onkeydown={(e) => {
-							if (e.key === 'Escape') picked = null;
+							if (e.key === 'Escape') {
+								picked = null;
+								helpOpen = false;
+							}
 						}}
 					>
+						<div class="stage-tools font-mono">
+							{#if zoom > 1}
+								<button
+									type="button"
+									class="st-btn"
+									title={t('Vue entière')}
+									aria-label={t('Vue entière')}
+									onclick={resetView}>1:1</button
+								>
+							{/if}
+							<button
+								type="button"
+								class="st-btn"
+								title={t('Zoom arrière')}
+								aria-label={t('Zoom arrière')}
+								disabled={zoom <= 1}
+								onclick={() => setZoom(zoom - 0.35)}>−</button
+							>
+							<button
+								type="button"
+								class="st-btn"
+								title={t('Zoom avant')}
+								aria-label={t('Zoom avant')}
+								disabled={zoom >= 2.5}
+								onclick={() => setZoom(zoom + 0.35)}>+</button
+							>
+							<button
+								type="button"
+								class="st-btn"
+								class:active={helpOpen && !fiche}
+								title={t('Légende du scan')}
+								aria-label={t('Légende du scan')}
+								aria-pressed={helpOpen && !fiche}
+								onclick={() => {
+									picked = null;
+									helpOpen = !helpOpen;
+								}}>?</button
+							>
+						</div>
 						<div
 							class="scene"
+							class:ready
+							class:dragging
 							style:width="{scene.width}px"
 							style:height="{scene.height}px"
-							style:transform="translate(-50%, -50%) scale({scale})"
+							style:transform="translate(calc(-50% + {pan.x}px), calc(-50% + {pan.y}px)) scale({scale *
+								zoom})"
 						>
 							<!-- Sans viewBox : un pixel de la scène reste un pixel du SVG quand la scène change de taille. -->
 							<svg aria-hidden="true">
@@ -547,6 +679,10 @@
 							{/each}
 
 							{#each scene.pads as pad (pad.id)}
+								{@const padTitle =
+									pad.kind === 'hub'
+										? t('Port partagé : {n} appareils', { n: pad.count })
+										: nameOf(byId.get(pad.id) ?? pad)}
 								<button
 									type="button"
 									class="pad"
@@ -555,32 +691,36 @@
 									class:off={pad.kind === 'device' && !pad.online}
 									style:left="{pad.x - 11}px"
 									style:top="{pad.y - 11}px"
+									title={padTitle}
 									aria-pressed={pad.picked}
 									aria-label={pad.kind === 'hub'
-										? t('Port partagé : {n} appareils', { n: pad.count })
-										: `${nameOf(byId.get(pad.id) ?? pad)}, ${pad.online ? t('en ligne') : t('hors ligne')}`}
+										? padTitle
+										: `${padTitle}, ${pad.online ? t('en ligne') : t('hors ligne')}`}
 									class:open={pad.open}
 									class:child={pad.k !== null && pad.k !== undefined}
 									style:--k={pad.k}
 									aria-expanded={pad.kind === 'hub' ? Boolean(pad.open) : undefined}
 									onclick={() => {
-										if (pad.kind === 'hub') unfolded = { ...unfolded, [pad.id]: !pad.open };
-										pick(pad.id);
+										if (pad.kind === 'hub') {
+											unfolded = { ...unfolded, [pad.id]: !pad.open };
+											helpOpen = false;
+											picked = pad.id;
+										} else {
+											pick(pad.id);
+										}
 									}}
 								>
 									<span class="dot">{pad.kind === 'hub' ? pad.count : ''}</span>
-									{#if !pad.mute}
-										<span class="lbl {pad.side}" style:--wrap="{pad.wrap}px">
-											<b
-												>{pad.kind === 'hub'
-													? t('NON GÉRÉ')
-													: nameOf(byId.get(pad.id) ?? pad).toUpperCase()}</b
-											>
-											{#if pad.rate !== null}<small class:lively={pad.lively}
-													>{shortRate(pad.rate)}</small
-												>{/if}
-										</span>
-									{/if}
+									<span class="lbl {pad.side}" style:--wrap="{pad.wrap}px">
+										<b
+											>{pad.kind === 'hub'
+												? t('NON GÉRÉ')
+												: nameOf(byId.get(pad.id) ?? pad).toUpperCase()}</b
+										>
+										{#if pad.rate !== null}<small class:lively={pad.lively}
+												>{shortRate(pad.rate)}</small
+											>{/if}
+									</span>
 								</button>
 							{/each}
 
@@ -627,7 +767,10 @@
 								>
 									<span class="pulse"></span>
 									<span class="core"
-										>{devices.filter((d) => d.star === star.id && d.online).length}</span
+										>{devices.filter(
+											(d) =>
+												d.star === star.id && (d.online || filters.offline) && !filters.off[d.kind]
+										).length}</span
 									>
 								</button>
 							{/each}
@@ -645,213 +788,268 @@
 					</div>
 				</div>
 
-				<aside class="data font-mono" aria-label={t('Fiche')}>
-					<span class="data-tab">DATA</span>
-					{#if fiche}
+				{#if fiche || helpOpen}
+					<aside class="data font-mono" aria-label={t('Fiche')}>
+						<span class="data-tab">DATA</span>
 						<div class="fiche-tools">
 							<button
 								type="button"
 								class="tool"
 								title={t('Fermer la fiche')}
 								aria-label={t('Fermer la fiche')}
-								onclick={() => (picked = null)}
+								onclick={() => {
+									picked = null;
+									helpOpen = false;
+								}}
 								><svg viewBox="0 0 24 24" aria-hidden="true"
 									><path d="M6 6l12 12M18 6L6 18"></path></svg
 								></button
 							>
 						</div>
-					{/if}
-					{#if fiche?.type === 'device'}
-						{@const d = fiche.device}
-						<div>
-							<small>{t('RÉSULTAT DU SCAN')}</small>
-							<div class="who">{nameOf(d).toUpperCase()}</div>
-						</div>
-						<div>
-							<small>{t('ÉTAT')}</small>
-							<div class="val" class:ok={d.online} class:bad={!d.online}>
-								{d.online ? t('EN LIGNE') : t('HORS LIGNE')}
+						{#if fiche?.type === 'device'}
+							{@const d = fiche.device}
+							<div>
+								<small>{t('RÉSULTAT DU SCAN')}</small>
+								<div class="who">{nameOf(d).toUpperCase()}</div>
 							</div>
-						</div>
-						<div>
-							<small>{t('CLASSE')}</small>
-							<div class="val">{KIND_NAMES[d.kind]()}</div>
-						</div>
-						<div>
-							<small>{t('LIEN')}</small>
-							<div class="val">
-								{d.link === 'wifi'
-									? `Wi-Fi · ${d.star ? starName({ id: d.star, kind: d.star === 'box' ? 'box' : 'repeater' }) : '—'}`
-									: `${t('câble')} · ${placeText(d.place)}`}
+							<div>
+								<small>{t('ÉTAT')}</small>
+								<div class="val" class:ok={d.online} class:bad={!d.online}>
+									{d.online ? t('EN LIGNE') : t('HORS LIGNE')}
+								</div>
 							</div>
-						</div>
-						{#if adminMode.unlocked}<WakeButton id={d.id} />{/if}
-						{#if d.online}
-							<hr />
-							{#if d.signal !== null}
-								<div class="meter">
-									<span>{t('SIGNAL')}</span>
-									<div class="bar">
-										<i
-											style:width="{Math.max(
-												4,
-												Math.min(100, Math.round(((d.signal + 90) / 45) * 100))
-											)}%"
-										></i>
+							<div>
+								<small>{t('CLASSE')}</small>
+								<div class="val">{KIND_NAMES[d.kind]()}</div>
+							</div>
+							<div>
+								<small>{t('LIEN')}</small>
+								<div class="val">
+									{d.link === 'wifi'
+										? `Wi-Fi · ${d.star ? starName({ id: d.star, kind: d.star === 'box' ? 'box' : 'repeater' }) : '—'}`
+										: d.link === 'wired'
+											? `${t('câble')} · ${placeText(d.place)}`
+											: placeText(d.place)}
+								</div>
+							</div>
+							{#if adminMode.unlocked}{#key d.id}<WakeButton id={d.id} />{/key}{/if}
+							{#if d.online}
+								<hr />
+								{#if d.signal !== null}
+									<div class="meter">
+										<span>{t('SIGNAL')}</span>
+										<div class="bar">
+											<i
+												style:width="{Math.max(
+													4,
+													Math.min(100, Math.round(((d.signal + 90) / 45) * 100))
+												)}%"
+											></i>
+										</div>
+										<b>{d.signal} dBm</b>
 									</div>
-									<b>{d.signal} dBm</b>
+								{/if}
+								<div>
+									<small>{t('DÉBIT')}</small>
+									<div class="val" class:dim={d.down === null}>
+										{d.down !== null
+											? rateText(d.down, d.up)
+											: d.place?.type === 'behind'
+												? t('partagé avec les autres appareils du port')
+												: t('indisponible')}
+									</div>
 								</div>
 							{/if}
+						{:else if fiche?.type === 'group'}
 							<div>
-								<small>{t('DÉBIT')}</small>
-								<div class="val" class:dim={d.down === null}>
-									{d.down !== null
-										? rateText(d.down, d.up)
-										: t('partagé avec les autres appareils du port')}
+								<small>{t('RÉSULTAT DU SCAN')}</small>
+								<div class="who" style:color={KIND_COLORS[fiche.kind]}>
+									{KIND_NAMES[fiche.kind]().toUpperCase()}
 								</div>
 							</div>
-						{/if}
-					{:else if fiche?.type === 'group'}
-						<div>
-							<small>{t('RÉSULTAT DU SCAN')}</small>
-							<div class="who" style:color={KIND_COLORS[fiche.kind]}>
-								{KIND_NAMES[fiche.kind]().toUpperCase()}
-							</div>
-						</div>
-						<div>
-							<small>{t('APPAREILS')}</small>
-							<ul class="list val">
-								{#each fiche.ids as id (id)}<li>{nameOf(byId.get(id))}</li>{/each}
-							</ul>
-						</div>
-						<button
-							type="button"
-							class="cw-card-action"
-							onclick={() => {
-								filters.open = { ...filters.open, [fiche.key]: true };
-								picked = null;
-							}}>{t('DÉPLIER')}</button
-						>
-					{:else if fiche?.type === 'hub'}
-						<div>
-							<small>{t('RÉSULTAT DU SCAN')}</small>
-							<div class="who">{t('SWITCH NON GÉRÉ')}</div>
-						</div>
-						<div>
-							<small>{t('ADRESSES VUES')}</small>
-							<div class="val">{fiche.pad.count}</div>
-						</div>
-						{#if fiche.pad.behind.length}
 							<div>
 								<small>{t('APPAREILS')}</small>
 								<ul class="list val">
-									{#each fiche.pad.behind as id (id)}<li>{nameOf(byId.get(id))}</li>{/each}
+									{#each fiche.ids as id (id)}<li>{nameOf(byId.get(id))}</li>{/each}
 								</ul>
 							</div>
-						{/if}
-						{#if fiche.pad.rate !== null}
+							<button
+								type="button"
+								class="cw-card-action"
+								onclick={() => {
+									filters.open = { ...filters.open, [fiche.key]: true };
+									picked = null;
+								}}>{t('DÉPLIER')}</button
+							>
+						{:else if fiche?.type === 'hub'}
 							<div>
-								<small>{t('DÉBIT DU PORT')}</small>
-								<div class="val">{shortRate(fiche.pad.rate)}</div>
+								<small>{t('RÉSULTAT DU SCAN')}</small>
+								<div class="who">{t('SWITCH NON GÉRÉ')}</div>
 							</div>
-						{/if}
-					{:else if fiche?.type === 'star'}
-						<div>
-							<small>{t('RÉSULTAT DU SCAN')}</small>
-							<div class="who">{starName(fiche.star).toUpperCase()}</div>
-						</div>
-						<div>
-							<small>{t('EN LIGNE, PAR CLASSE')}</small>
-							<div class="segs" aria-hidden="true">
+							<div>
+								<small>{t('ADRESSES VUES')}</small>
+								<div class="val">{fiche.pad.count}</div>
+							</div>
+							{#if fiche.pad.behind.length}
+								<div>
+									<small>{t('APPAREILS')}</small>
+									<ul class="list val">
+										{#each fiche.pad.behind as id (id)}<li>{nameOf(byId.get(id))}</li>{/each}
+									</ul>
+								</div>
+							{/if}
+							{#if fiche.pad.rate !== null}
+								<div>
+									<small>{t('DÉBIT DU PORT')}</small>
+									<div class="val">{shortRate(fiche.pad.rate)}</div>
+								</div>
+							{/if}
+						{:else if fiche?.type === 'port'}
+							<div>
+								<small>{t('RÉSULTAT DU SCAN')}</small>
+								<div class="who">
+									{fiche.sw.name.toUpperCase()} · {t('PORT')}
+									{fiche.port.name}
+								</div>
+							</div>
+							<div>
+								<small>{t('ÉTAT')}</small>
+								<div class="val" class:ok={fiche.port.speed > 0}>
+									{fiche.port.uplink
+										? t('vers la box')
+										: fiche.port.speed > 0
+											? speedText(fiche.port.speed)
+											: t('libre')}
+								</div>
+							</div>
+							{#if fiche.port.poe}
+								<div>
+									<small>PoE</small>
+									<div class="val ok">{t('Actif')}</div>
+								</div>
+							{/if}
+							{#if fiche.port.down !== null && fiche.port.down !== undefined}
+								<div>
+									<small>{t('DÉBIT DU PORT')}</small>
+									<div class="val">{rateText(fiche.port.down, fiche.port.up)}</div>
+								</div>
+							{/if}
+						{:else if fiche?.type === 'star'}
+							{@const openedKeys = Object.keys(filters.open).filter(
+								(k) => filters.open[k] && k.startsWith(`${fiche.star.id}:`)
+							)}
+							<div>
+								<small>{t('RÉSULTAT DU SCAN')}</small>
+								<div class="who">{starName(fiche.star).toUpperCase()}</div>
+							</div>
+							<div>
+								<small>{t('EN LIGNE, PAR CLASSE')}</small>
+								<div class="segs" aria-hidden="true">
+									{#each DEVICE_KINDS as kind (kind)}
+										{@const n = fiche.list.filter(
+											(/** @type {any} */ d) => d.online && d.kind === kind
+										).length}
+										{#if n}<span style:flex="{n} 1 0" style:background={KIND_COLORS[kind]}
+											></span>{/if}
+									{/each}
+								</div>
+							</div>
+							<dl class="kv">
 								{#each DEVICE_KINDS as kind (kind)}
 									{@const n = fiche.list.filter(
 										(/** @type {any} */ d) => d.online && d.kind === kind
 									).length}
-									{#if n}<span style:flex="{n} 1 0" style:background={KIND_COLORS[kind]}
-										></span>{/if}
+									{#if n}<dt>{KIND_NAMES[kind]().toUpperCase()}</dt>
+										<dd>{n}</dd>{/if}
 								{/each}
-							</div>
-						</div>
-						<dl class="kv">
-							{#each DEVICE_KINDS as kind (kind)}
-								{@const n = fiche.list.filter(
-									(/** @type {any} */ d) => d.online && d.kind === kind
-								).length}
-								{#if n}<dt>{KIND_NAMES[kind]().toUpperCase()}</dt>
-									<dd>{n}</dd>{/if}
-							{/each}
-						</dl>
-						{#if fiche.star.link}
-							<hr />
+							</dl>
+							{#if fiche.star.link}
+								<hr />
+								<div>
+									<small>{t('LIAISON')}</small>
+									<div class="val">
+										{fiche.star.link.wired
+											? t('câble')
+											: `Wi-Fi · ${fiche.star.link.signal ?? '—'} dBm`}
+									</div>
+								</div>
+							{/if}
+							{#if openedKeys.length}
+								<button
+									type="button"
+									class="cw-card-action"
+									onclick={() => {
+										const next = { ...filters.open };
+										for (const k of openedKeys) delete next[k];
+										filters.open = next;
+									}}>{t('REPLIER')}</button
+								>
+							{/if}
+						{:else if fiche?.type === 'switch'}
 							<div>
-								<small>{t('LIAISON')}</small>
-								<div class="val">Wi-Fi · {fiche.star.link.signal ?? '—'} dBm</div>
+								<small>{t('RÉSULTAT DU SCAN')}</small>
+								<div class="who">{fiche.sw.name.toUpperCase()}</div>
+							</div>
+							{#if fiche.sw.model}<div>
+									<small>{t('MODÈLE')}</small>
+									<div class="val">{fiche.sw.model}</div>
+								</div>{/if}
+							<div>
+								<small>{t('BRANCHÉ SUR')}</small>
+								<div class="val">{fiche.sw.boxPort ?? t('port inconnu')}</div>
+							</div>
+							<div>
+								<small>{t('PORTS ACTIFS')}</small>
+								<div class="val">
+									{fiche.sw.ports.filter((/** @type {any} */ p) => p.speed > 0).length} / {fiche.sw
+										.ports.length}
+								</div>
+							</div>
+						{:else if fiche?.type === 'box'}
+							<div>
+								<small>{t('RÉSULTAT DU SCAN')}</small>
+								<div class="who">{(data.source ?? 'box').toUpperCase()}</div>
+							</div>
+							<dl class="kv">
+								{#each data.box?.ports ?? [] as port (port.label)}
+									<dt>{port.label}</dt>
+									<dd>{port.speed ? speedText(port.speed) : t('libre')}</dd>
+								{/each}
+							</dl>
+							{#if data.internet}
+								<div>
+									<small>{t('INTERNET')}</small>
+									<div class="val">{rateText(data.internet.down, data.internet.up)}</div>
+								</div>
+							{/if}
+						{:else}
+							<div>
+								<small>{t('RÉSULTAT DU SCAN')}</small>
+								<div class="who">{t('RÉSEAU LOCAL')}</div>
+							</div>
+							<div>
+								<small>{t('CÂBLE')}</small>
+								<div class="val">
+									{t(
+										'La box est la puce. Chaque port tire un fil vers l’appareil branché ; sa couleur dit la vitesse.'
+									)}
+								</div>
+							</div>
+							<div>
+								<small>{t('WI-FI')}</small>
+								<div class="val">
+									{t(
+										'Une étoile par borne. La couleur d’un point dit sa classe ; plus il est loin du centre, plus son signal est faible.'
+									)}
+								</div>
+							</div>
+							<div>
+								<small>{t('TRAFIC')}</small>
+								<div class="val">{t('Les points qui courent sur un fil ou un lien.')}</div>
 							</div>
 						{/if}
-					{:else if fiche?.type === 'switch'}
-						<div>
-							<small>{t('RÉSULTAT DU SCAN')}</small>
-							<div class="who">{fiche.sw.name.toUpperCase()}</div>
-						</div>
-						{#if fiche.sw.model}<div>
-								<small>{t('MODÈLE')}</small>
-								<div class="val">{fiche.sw.model}</div>
-							</div>{/if}
-						<div>
-							<small>{t('BRANCHÉ SUR')}</small>
-							<div class="val">{fiche.sw.boxPort ?? t('port inconnu')}</div>
-						</div>
-						<div>
-							<small>{t('PORTS ACTIFS')}</small>
-							<div class="val">
-								{fiche.sw.ports.filter((/** @type {any} */ p) => p.speed > 0).length} / {fiche.sw
-									.ports.length}
-							</div>
-						</div>
-					{:else if fiche?.type === 'box'}
-						<div>
-							<small>{t('RÉSULTAT DU SCAN')}</small>
-							<div class="who">{(data.source ?? 'box').toUpperCase()}</div>
-						</div>
-						<dl class="kv">
-							{#each data.box?.ports ?? [] as port (port.label)}
-								<dt>{port.label}</dt>
-								<dd>{port.speed ? speedText(port.speed) : t('libre')}</dd>
-							{/each}
-						</dl>
-						{#if data.internet}
-							<div>
-								<small>{t('INTERNET')}</small>
-								<div class="val">{rateText(data.internet.down, data.internet.up)}</div>
-							</div>
-						{/if}
-					{:else}
-						<div>
-							<small>{t('RÉSULTAT DU SCAN')}</small>
-							<div class="who">{t('RÉSEAU LOCAL')}</div>
-						</div>
-						<div>
-							<small>{t('CÂBLE')}</small>
-							<div class="val">
-								{t(
-									'La box est la puce. Chaque port tire un fil vers l’appareil branché ; sa couleur dit la vitesse.'
-								)}
-							</div>
-						</div>
-						<div>
-							<small>{t('WI-FI')}</small>
-							<div class="val">
-								{t(
-									'Une étoile par borne. La couleur d’un point dit sa classe ; plus il est loin du centre, plus son signal est faible.'
-								)}
-							</div>
-						</div>
-						<div>
-							<small>{t('TRAFIC')}</small>
-							<div class="val">{t('Les points qui courent sur un fil ou un lien.')}</div>
-						</div>
-					{/if}
-				</aside>
+					</aside>
+				{/if}
 			</div>
 		</div>
 	{/if}
@@ -859,6 +1057,7 @@
 
 <style>
 	.lan {
+		container: lan / inline-size;
 		display: flex;
 		flex-direction: column;
 		gap: 0.5rem;
@@ -896,6 +1095,7 @@
 		opacity: 0.35;
 	}
 	.body {
+		position: relative;
 		display: flex;
 		gap: 0.8rem;
 		flex: 1;
@@ -910,6 +1110,40 @@
 		background-color: #07070b;
 		background-image: radial-gradient(circle, #1b1b24 1px, transparent 1.5px);
 		background-size: 22px 22px;
+	}
+	.stage.zoomed {
+		cursor: grab;
+	}
+	.stage.dragging {
+		cursor: grabbing;
+		user-select: none;
+	}
+	.stage-tools {
+		position: absolute;
+		top: 0.45rem;
+		right: 0.45rem;
+		z-index: 5;
+		display: flex;
+		gap: 0.2rem;
+	}
+	.st-btn {
+		min-width: 1.55rem;
+		height: 1.55rem;
+		padding: 0 0.35rem;
+		border: 1px solid #2b2b38;
+		background: rgb(7 7 11 / 0.86);
+		color: var(--color-label);
+		font: 700 0.7rem var(--font-mono);
+		cursor: pointer;
+	}
+	.st-btn:hover:not(:disabled),
+	.st-btn.active {
+		border-color: var(--acc);
+		color: var(--acc);
+	}
+	.st-btn:disabled {
+		opacity: 0.35;
+		cursor: default;
 	}
 	.scene {
 		position: absolute;
@@ -1317,9 +1551,13 @@
 		transform: translateX(-50%);
 		align-items: center;
 	}
-	/* Un nom trop long pour la place d'un plot passe à la ligne plutôt que de toucher son voisin ; un mot trop long
-	   pour une ligne se coupe en dernier recours. */
+	/* Un nom trop long pour la place d'un plot passe sur 2 lignes max plutôt que de déborder. */
 	.lbl.below b {
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
 		width: max-content;
 		max-width: var(--wrap, 118px);
 		white-space: normal;
@@ -1334,17 +1572,13 @@
 		gap: 0.4rem;
 		transform: translateY(-50%);
 	}
-	/* À droite d'un plot, le nom laisse au débit la place qui le sépare du voisin. */
+	/* À droite d'un plot en colonne verticale : une seule ligne avec ellipse pour ne jamais toucher la ligne du dessous. */
 	.lbl.right b {
-		width: max-content;
-		max-width: calc(var(--wrap, 118px) - 8px);
-		white-space: normal;
-		overflow-wrap: anywhere;
-	}
-	.lbl.above {
-		bottom: calc(100% - 4px);
-		left: calc(100% + 2px);
-		align-items: flex-start;
+		display: block;
+		max-width: calc(var(--wrap, 118px) - 6px);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	.lbl b {
 		font: 700 12px var(--font-display);
@@ -1518,8 +1752,8 @@
 	.arc {
 		transition: d 0.45s ease;
 	}
-	/* La scène change de taille et d'échelle en douceur, et reste centrée pendant ce temps. */
-	.scene {
+	/* La scène change de taille et d'échelle en douceur après le premier placement, sans saut au chargement. */
+	.scene.ready:not(.dragging) {
 		transition:
 			width 0.5s ease,
 			height 0.5s ease,
@@ -1664,11 +1898,14 @@
 		opacity: 0.7;
 	}
 
-	/* La fiche : celle du scan de la topologie. */
+	/* La fiche : superposée à droite au clic pour laisser toute la largeur à la scène au repos. */
 	.data {
-		position: relative;
-		flex: none;
-		width: 15.5rem;
+		position: absolute;
+		top: 0.5rem;
+		right: 0.5rem;
+		bottom: 2rem;
+		z-index: 6;
+		width: min(16rem, calc(100% - 1rem));
 		display: flex;
 		flex-direction: column;
 		gap: 0.45rem;
@@ -1676,11 +1913,11 @@
 		border: 1px solid transparent;
 		background: linear-gradient(170deg, color-mix(in srgb, var(--acc) 14%, #05050a), #05050a 60%)
 			padding-box;
-		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acc) 55%, transparent);
+		box-shadow:
+			inset 0 0 0 1px color-mix(in srgb, var(--acc) 55%, transparent),
+			0 10px 28px rgb(0 0 0 / 0.75);
 		font-size: 0.7rem;
 		overflow: hidden auto;
-		transform: perspective(70rem) rotateY(-7deg);
-		transform-origin: right center;
 	}
 	.data-tab {
 		align-self: flex-start;
@@ -1804,14 +2041,19 @@
 			height: 44px;
 		}
 	}
-	/* Carte étroite : la fiche passe sous la scène, à plat. */
-	@container (max-width: 40rem) {
+	/* Carte étroite : la liste hors ligne et la fiche passent sous/au-dessus de la scène, à plat. */
+	@container lan (max-width: 40rem) {
 		.body {
 			flex-direction: column;
 		}
-		.data {
+		.offlist {
 			width: auto;
-			transform: none;
+			max-height: 11rem;
+		}
+		.data {
+			position: static;
+			width: auto;
+			box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acc) 55%, transparent);
 		}
 	}
 </style>

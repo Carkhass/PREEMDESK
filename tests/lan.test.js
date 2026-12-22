@@ -296,5 +296,128 @@ test('scène : un réseau câblé chargé tient sans qu’un nom touche un autre
 					);
 			}
 		}
+		// Les switchs 16 ports passent en colonnes verticales compactes (largeur bien sous les ~2000 px d'une rangée).
+		const swPads = layout.pads.filter((/** @type {any} */ p) => p.id.startsWith('s0'));
+		const swSpan =
+			Math.max(...swPads.map((/** @type {any} */ p) => p.x)) -
+			Math.min(...swPads.map((/** @type {any} */ p) => p.x));
+		assert.ok(swSpan < 900, `emprise switch 16 ports attendue < 900 px, reçu ${swSpan}`);
 	}
+});
+
+test('scène : MAC dupliquées, switchs SNMP en cascade et AP Wi-Fi sur un port SNMP', () => {
+	const scene = lanScene(
+		{
+			devices: [
+				// Même MAC deux fois (table ARP multi-IP) : un seul appareil émis.
+				device(1, { name: '192.0.2.1', ip: '192.0.2.1' }),
+				device(1, { name: 'proxmox-main', ip: '192.0.2.10' }),
+				device(2),
+				device(3),
+				// 6 clients Wi-Fi vus derrière le port 1 (AP Wi-Fi), ne doivent pas battre le vrai uplink (port 8).
+				...Array.from({ length: 6 }, (_, i) =>
+					device(20 + i, { link: 'wifi', ap: 'box', signal: -58 })
+				)
+			],
+			boxPorts: [boxPort(1, [mac(1), mac(2), mac(3)])],
+			switches: [
+				{
+					id: 's0',
+					name: 'core',
+					ports: [
+						{ index: 1, short: '1', state: 'up', speed: 1000 },
+						{ index: 2, short: '2', state: 'up', speed: 1000 },
+						{ index: 8, short: '8', state: 'up', speed: 1000 }
+					],
+					macs: {
+						1: Array.from({ length: 6 }, (_, i) => mac(20 + i)),
+						// Port 2 voit derrière lui le switch s1 (mac 2 et 3).
+						2: [mac(2), mac(3)],
+						// Port 8 voit la box (mac 99 inconnue) + mac 1.
+						8: [mac(99), mac(1)]
+					}
+				},
+				{
+					id: 's1',
+					name: 'bureau',
+					ports: [
+						{ index: 1, short: '1', state: 'up', speed: 1000 },
+						{ index: 2, short: '2', state: 'up', speed: 1000 },
+						{ index: 8, short: '8', state: 'up', speed: 1000 }
+					],
+					macs: {
+						1: [mac(2)],
+						2: [mac(3)],
+						8: [mac(99), mac(1)]
+					}
+				}
+			],
+			wifi: true
+		},
+		idOf
+	);
+	// Aucun ID d'appareil dupliqué.
+	const ids = scene.devices.map((d) => d.id);
+	assert.equal(new Set(ids).size, ids.length);
+	assert.equal(scene.devices.find((d) => d.id === 'id-01')?.name, 'proxmox-main');
+	// Port 8 est bien l'uplink de s0, pas le port 1 (AP Wi-Fi).
+	const s0 = scene.switches[0];
+	assert.equal(s0.ports.find((p) => p.name === '8')?.uplink, true);
+	assert.equal(s0.ports.find((p) => p.name === '1')?.uplink, false);
+	// Les appareils placés seuls sur s1 ne sont pas dupliqués dans s0.port[2].behind.
+	assert.deepEqual(s0.ports.find((p) => p.name === '2')?.behind, []);
+});
+
+test('scène : 2 répéteurs Wi-Fi et filtre WI-FI coupé restent sans arc négatif ni étoile fantôme', async () => {
+	const { layoutScene } = await import('#lib/widgets/lan/layout.js');
+	const scene = /** @type {any} */ ({
+		devices: [
+			{
+				id: 'w1',
+				name: 'tel1',
+				kind: 'phone',
+				link: 'wifi',
+				online: true,
+				signal: -55,
+				star: 'box'
+			},
+			{
+				id: 'w2',
+				name: 'tel2',
+				kind: 'phone',
+				link: 'wifi',
+				online: true,
+				signal: -60,
+				star: 'r1'
+			},
+			{ id: 'w3', name: 'tel3', kind: 'phone', link: 'wifi', online: true, signal: -62, star: 'r2' }
+		],
+		box: { ports: [] },
+		switches: [],
+		stars: [
+			{ id: 'box', kind: 'box', link: null },
+			{ id: 'r1', kind: 'repeater', link: { signal: -58, wired: false } },
+			{ id: 'r2', kind: 'repeater', link: { signal: null, wired: true } }
+		]
+	});
+	const withWifi = layoutScene(
+		scene,
+		{ wifi: true, wired: true, offline: false, off: {}, open: {} },
+		{ limit: 8, picked: null }
+	);
+	assert.equal(withWifi.stars.length, 3);
+	assert.equal(withWifi.nodes.length, 3);
+	// Aucune coordonnée NaN et les deux liens de répéteurs ont des tracés distincts.
+	const relays = withWifi.traces.filter((t) => t.id.startsWith('relay:'));
+	assert.equal(relays.length, 2);
+	assert.notEqual(relays[0].d, relays[1].d);
+	assert.ok(relays.every((t) => !t.d.includes('NaN')));
+	// Filtre WI-FI coupé : plus aucune étoile ni lien radio à l'écran.
+	const noWifi = layoutScene(
+		scene,
+		{ wifi: false, wired: true, offline: false, off: {}, open: {} },
+		{ limit: 8, picked: null }
+	);
+	assert.equal(noWifi.stars.length, 0);
+	assert.equal(noWifi.traces.filter((t) => t.id === 'radio').length, 0);
 });

@@ -2737,5 +2737,12 @@ export const UI_EN = {
 	'Les points qui courent sur un fil ou un lien.': 'The dots running along a wire or a link.',
 	'Réseau local': 'Local network',
 	'les appareils du réseau : le câble en circuit, de la box aux switchs, et le Wi-Fi en constellations':
-		'the devices on the network: wiring as a circuit, from the box to the switches, and Wi-Fi as constellations'
+		'the devices on the network: wiring as a circuit, from the box to the switches, and Wi-Fi as constellations',
+	'Vue entière': 'Reset view',
+	'Zoom arrière': 'Zoom out',
+	'Zoom avant': 'Zoom in',
+	'Légende du scan': 'Scan legend',
+	PORT: 'PORT',
+	Actif: 'Active',
+	REPLIER: 'FOLD'
 };

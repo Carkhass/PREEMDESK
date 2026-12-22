@@ -6,6 +6,8 @@
  * borne). Ce qui part au navigateur n'a ni adresse MAC ni IP : chaque appareil y porte un identifiant opaque.
  */
 
+import { dedupeDevices } from './devices.js';
+
 /**
  * @typedef {import('./devices.js').Device} Device
  * @typedef {ReturnType<typeof import('./freebox.js').boxPorts>[number]} BoxPort
@@ -28,7 +30,7 @@ export function lanScene(
 	{ devices, internet = null, boxPorts = null, switches = [], wifi = false },
 	idOf
 ) {
-	const list = devices.filter((device) => device.mac);
+	const list = dedupeDevices(devices.filter((device) => device.mac));
 	const byMac = new Map(list.map((device) => [/** @type {string} */ (device.mac), device]));
 	/** @type {Map<Device, Place>} */
 	const places = new Map();
@@ -42,15 +44,27 @@ export function lanScene(
 			.filter(Boolean)
 	);
 
-	// Les switchs SNMP d'abord : leur table est la plus fine. Le port qui voit des adresses venues d'ailleurs (Wi-Fi,
-	// inconnues de la box, comme la sienne) remonte vers la box.
-	const sceneSwitches = switches.map((sw) => {
+	// Les switchs SNMP d'abord : leur table est la plus fine. Un port uplink voit la MAC inconnue de la box (ou d'un
+	// switch parent) et/ou un mélange de clients câblés et Wi-Fi — contrairement à un port vers un simple AP Wi-Fi.
+	const uplinkScore = (/** @type {string[]} */ macs) => {
+		let unknown = 0;
+		let wifiCount = 0;
+		let wiredCount = 0;
+		for (const mac of macs) {
+			const d = byMac.get(mac);
+			if (!d) unknown += 1;
+			else if (isWifi(d)) wifiCount += 1;
+			else wiredCount += 1;
+		}
+		if (!unknown && !(wifiCount && wiredCount)) return 0;
+		return unknown * 1000 + (wifiCount && wiredCount ? 500 : 0) + wiredCount * 10 + wifiCount;
+	};
+	// Passe 1 : uplink et appareils seuls sur un port (les plus précis, avant les ports partagés en cascade).
+	const stagedSwitches = switches.map((sw) => {
 		const fdb = sw.macs ?? {};
-		const foreign = (/** @type {string[]} */ macs) =>
-			macs.filter((mac) => !byMac.has(mac) || isWifi(byMac.get(mac))).length;
 		const uplink = Object.entries(fdb)
-			.map(([index, macs]) => ({ index, score: foreign(macs) * 1000 + macs.length }))
-			.filter((entry) => entry.score >= 1000)
+			.map(([index, macs]) => ({ index, score: uplinkScore(macs) }))
+			.filter((entry) => entry.score >= 500)
 			.sort((a, b) => b.score - a.score)[0]?.index;
 		const ports = sw.ports.map((port) => {
 			const macs = fdb[String(port.index)] ?? [];
@@ -65,25 +79,24 @@ export function lanScene(
 				uplink: String(port.index) === uplink,
 				device: /** @type {string | null} */ (null),
 				behind: /** @type {string[]} */ ([]),
-				count: macs.length
+				count: macs.length,
+				_known: /** @type {Device[]} */ ([])
 			};
 			if (base.uplink || !macs.length) return base;
-			const known = macs.map((mac) => byMac.get(mac)).filter((device) => device !== undefined);
-			const alone = macs.length === 1 && known.length === 1 && !isWifi(known[0]) ? known[0] : null;
+			const known = macs
+				.map((mac) => byMac.get(mac))
+				.filter(
+					/** @returns {device is Device} */ (/** @type {Device | undefined} */ device) =>
+						device !== undefined && !switchDevices.has(device) && !isWifi(device)
+				);
+			const alone =
+				macs.length === 1 && known.length === 1 && !places.has(known[0]) ? known[0] : null;
 			if (alone) {
 				places.set(alone, { type: 'switch', switch: sw.id, port: base.name });
 				rates.set(alone, { down: base.down, up: base.up });
 				return { ...base, device: idOf(/** @type {string} */ (alone.mac)) };
 			}
-			const holder = `switch:${sw.id}:${base.name}`;
-			for (const device of known)
-				if (!isWifi(device)) places.set(device, { type: 'behind', holder });
-			return {
-				...base,
-				behind: known
-					.filter((device) => !isWifi(device))
-					.map((d) => idOf(/** @type {string} */ (d.mac)))
-			};
+			return { ...base, _known: known };
 		});
 		// Ce que le switch voit derrière ses ports, pour retrouver le port de la box qui le porte.
 		const seen = new Set(
@@ -102,6 +115,21 @@ export function lanScene(
 			boxPort: /** @type {string | null} */ (null)
 		};
 	});
+	// Passe 2 : ports partagés (uniquement les appareils non déjà placés sur un switch en aval).
+	const sceneSwitches = stagedSwitches.map((sw) => ({
+		...sw,
+		ports: sw.ports.map(({ _known, ...base }) => {
+			if (!_known.length) return base;
+			const free = _known.filter((device) => !places.has(device));
+			if (!free.length) return base;
+			const holder = `switch:${sw.id}:${base.name}`;
+			for (const device of free) places.set(device, { type: 'behind', holder });
+			return {
+				...base,
+				behind: free.map((d) => idOf(/** @type {string} */ (d.mac)))
+			};
+		})
+	}));
 
 	// Les ports de la box : un switch SNMP, un appareil seul, ou plusieurs adresses (un switch non géré, une borne).
 	const sceneBox = boxPorts
@@ -136,7 +164,10 @@ export function lanScene(
 					.map((/** @type {string} */ mac) => byMac.get(mac))
 					.filter(
 						/** @returns {device is Device} */ (/** @type {Device | undefined} */ device) =>
-							device !== undefined && !places.has(device) && !isWifi(device)
+							device !== undefined &&
+							!switchDevices.has(device) &&
+							!places.has(device) &&
+							!isWifi(device)
 					);
 				if (port.macs.length === 1 && known.length === 1) {
 					const [device] = known;

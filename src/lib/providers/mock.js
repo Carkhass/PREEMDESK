@@ -1868,7 +1868,7 @@ function demoLan(pick) {
 		[4, 'pve', 'server', 'wired', 'box', null, true, 0],
 		[5, pick('PC jeux', 'Gaming PC'), 'computer', 'wired', 'box', null, true, 0],
 		[6, pick('PC bureau', 'Desktop PC'), 'computer', 'wired', 'box', null, true, 0],
-		[7, pick('Imprimante', 'Printer'), 'other', 'wired', 'box', null, true, 0],
+		[7, pick('Imprimante', 'Printer'), 'home', 'wired', 'box', null, true, 0],
 		[8, pick('Caméra garage', 'Garage camera'), 'home', 'wired', 'box', null, true, 0],
 		[9, 'nas', 'server', 'wired', 'box', null, true, 0],
 		[10, pick('Hub domotique', 'Smart home hub'), 'home', 'wired', 'box', null, true, 0],
@@ -1965,57 +1965,60 @@ function demoLan(pick) {
 		tx,
 		...extra
 	});
-	return lanScene(
-		{
-			devices,
-			internet: { state: 'up', down: 38_400_000 / 8, up: 2_100_000 / 8 },
-			wifi: true,
-			boxPorts: [
-				port(1, [1], 1000, 2_600_000),
-				port(2, [2], 1000, 40_000),
-				port(3, [3], 1000, 0),
-				port(4, [10, 11], 100, 2_000),
-				{
-					id: 9999,
-					label: 'SFP+',
-					sfp: true,
-					linked: true,
-					speed: 10000,
-					macs: [4, 5, 6, 7, 8, 9, 40, 23].map(mac),
-					down: 9_000_000,
-					up: 3_000_000
-				}
-			],
-			switches: [
-				{
-					id: 's0',
-					name: 'sw-bureau',
-					model: 'SG2008P',
-					ip: '192.0.2.40',
-					ports: [
-						swPort(1, '1', 2500, 1_800_000),
-						swPort(2, '2', 1000, 6_500_000),
-						swPort(3, '3', 1000, 25_000),
-						swPort(4, '4', 100, 0),
-						swPort(5, '5', 100, 180_000, { poe: true }),
-						swPort(6, '6', 0, 0),
-						swPort(7, 'S1', 10000, 9_000_000, { sfp: true }),
-						swPort(8, 'S2', 10000, 3_400_000, { sfp: true })
-					],
-					macs: {
-						1: [mac(4)],
-						2: [mac(5), mac(23)],
-						3: [mac(6)],
-						4: [mac(7)],
-						5: [mac(8)],
-						7: [mac(99), mac(20), mac(21)],
-						8: [mac(9)]
+	return {
+		source: 'freebox',
+		...lanScene(
+			{
+				devices,
+				internet: { state: 'up', down: 38_400_000 / 8, up: 2_100_000 / 8 },
+				wifi: true,
+				boxPorts: [
+					port(1, [1], 1000, 2_600_000),
+					port(2, [2], 1000, 40_000),
+					port(3, [3], 1000, 0),
+					port(4, [10, 11], 100, 2_000),
+					{
+						id: 9999,
+						label: 'SFP+',
+						sfp: true,
+						linked: true,
+						speed: 10000,
+						macs: [4, 5, 6, 7, 8, 9, 40, 23].map(mac),
+						down: 9_000_000,
+						up: 3_000_000
 					}
-				}
-			]
-		},
-		(m) => `demo-${m.slice(-2)}`
-	);
+				],
+				switches: [
+					{
+						id: 's0',
+						name: 'sw-bureau',
+						model: 'SG2008P',
+						ip: '192.0.2.40',
+						ports: [
+							swPort(1, '1', 2500, 1_800_000),
+							swPort(2, '2', 1000, 6_500_000),
+							swPort(3, '3', 1000, 25_000),
+							swPort(4, '4', 100, 0),
+							swPort(5, '5', 100, 180_000, { poe: true }),
+							swPort(6, '6', 0, 0),
+							swPort(7, 'S1', 10000, 9_000_000, { sfp: true }),
+							swPort(8, 'S2', 10000, 3_400_000, { sfp: true })
+						],
+						macs: {
+							1: [mac(4)],
+							2: [mac(5), mac(23)],
+							3: [mac(6)],
+							4: [mac(7)],
+							5: [mac(8)],
+							7: [mac(99), mac(20), mac(21)],
+							8: [mac(9)]
+						}
+					}
+				]
+			},
+			(m) => `demo-${m.slice(-2)}`
+		)
+	};
 }
 
 /**

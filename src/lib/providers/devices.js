@@ -71,6 +71,52 @@ const text = (value) => (typeof value === 'string' && value.trim() ? value.trim(
 const num = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 
 /**
+ * Dédoublonne une liste d'appareils par adresse MAC (ARP multi-IP, VLAN, ponts) en gardant l'entrée la plus
+ * complète (en ligne d'abord, puis un vrai nom plutôt qu'une IP ou une MAC).
+ * @param {Device[]} list
+ * @returns {Device[]}
+ */
+export function dedupeDevices(list) {
+	/** @type {Map<string, Device>} */
+	const byMac = new Map();
+	/** @type {Device[]} */
+	const out = [];
+	/** @param {Device} d */
+	const hasRealName = (d) => Boolean(d.name && d.name !== d.ip && d.name !== d.mac);
+	for (const device of list) {
+		if (!device.mac) {
+			out.push(device);
+			continue;
+		}
+		const prev = byMac.get(device.mac);
+		if (!prev) {
+			byMac.set(device.mac, device);
+			out.push(device);
+			continue;
+		}
+		const merged = {
+			...prev,
+			online: prev.online || device.online,
+			name: hasRealName(prev)
+				? prev.name
+				: hasRealName(device)
+					? device.name
+					: prev.name || device.name,
+			ip: prev.ip ?? device.ip,
+			kind: prev.kind !== 'other' ? prev.kind : device.kind,
+			link: prev.link ?? device.link,
+			ap: prev.ap ?? device.ap,
+			signal: prev.signal ?? device.signal,
+			down: prev.down ?? device.down,
+			up: prev.up ?? device.up
+		};
+		byMac.set(device.mac, merged);
+		out[out.indexOf(prev)] = merged;
+	}
+	return out;
+}
+
+/**
  * Freebox OS, `/lan/browser/pub/`. `access_point` manque à la documentation publique (restée à l'API 4), mais une
  * Delta le donne pour chaque appareil en ligne : le lien (`connectivity_type`), la borne (`type` : gateway ou
  * repeater, et son `uid`, le même pour tous ses appareils) et, en Wi-Fi, le signal en dBm et le débit, vu de la
@@ -80,32 +126,35 @@ const num = (value) => (typeof value === 'number' && Number.isFinite(value) ? va
  * @returns {Device[]}
  */
 export function freeboxDevices(hosts) {
-	return hosts.filter(Boolean).map((host) => {
-		const ap = host.access_point;
-		const l2 = Array.isArray(host.l2ident) ? host.l2ident[0] : host.l2ident;
-		/** @type {any[]} */
-		const ipv4 = (Array.isArray(host.l3connectivities) ? host.l3connectivities : []).filter(
-			(/** @type {any} */ c) => c?.af === 'ipv4'
-		);
-		const mac = macOf(l2?.id);
-		return {
-			mac,
-			name: text(host.primary_name) ?? text(host.vendor_name) ?? mac ?? String(host.id ?? ''),
-			ip: text((ipv4.find((c) => c.active || c.reachable) ?? ipv4[0])?.addr),
-			kind: FREEBOX_KINDS[host.host_type] ?? 'other',
-			link:
-				ap?.connectivity_type === 'wifi'
-					? 'wifi'
-					: ap?.connectivity_type === 'ethernet'
-						? 'wired'
-						: null,
-			ap: ap?.type === 'repeater' ? `repeater:${ap.uid ?? ap.mac ?? ''}` : ap?.type ? 'box' : null,
-			signal: num(ap?.wifi_information?.signal),
-			online: Boolean(host.active || host.reachable),
-			down: ap?.connectivity_type === 'wifi' ? num(ap.tx_rate) : null,
-			up: ap?.connectivity_type === 'wifi' ? num(ap.rx_rate) : null
-		};
-	});
+	return dedupeDevices(
+		hosts.filter(Boolean).map((host) => {
+			const ap = host.access_point;
+			const l2 = Array.isArray(host.l2ident) ? host.l2ident[0] : host.l2ident;
+			/** @type {any[]} */
+			const ipv4 = (Array.isArray(host.l3connectivities) ? host.l3connectivities : []).filter(
+				(/** @type {any} */ c) => c?.af === 'ipv4'
+			);
+			const mac = macOf(l2?.id);
+			return {
+				mac,
+				name: text(host.primary_name) ?? text(host.vendor_name) ?? mac ?? String(host.id ?? ''),
+				ip: text((ipv4.find((c) => c.active || c.reachable) ?? ipv4[0])?.addr),
+				kind: FREEBOX_KINDS[host.host_type] ?? 'other',
+				link:
+					ap?.connectivity_type === 'wifi'
+						? 'wifi'
+						: ap?.connectivity_type === 'ethernet'
+							? 'wired'
+							: null,
+				ap:
+					ap?.type === 'repeater' ? `repeater:${ap.uid ?? ap.mac ?? ''}` : ap?.type ? 'box' : null,
+				signal: num(ap?.wifi_information?.signal),
+				online: Boolean(host.active || host.reachable),
+				down: ap?.connectivity_type === 'wifi' ? num(ap.tx_rate) : null,
+				up: ap?.connectivity_type === 'wifi' ? num(ap.rx_rate) : null
+			};
+		})
+	);
 }
 
 /**
@@ -130,11 +179,11 @@ function seen(mac, name, ip) {
 
 /** OpenWrt, baux DHCP (`luci-rpc getDHCPLeases`). @param {any[]} leases */
 export const leaseDevices = (leases) =>
-	leases.filter(Boolean).map((l) => seen(l.macaddr, l.hostname, l.ipaddr));
+	dedupeDevices(leases.filter(Boolean).map((l) => seen(l.macaddr, l.hostname, l.ipaddr)));
 
 /** OPNsense, table ARP. @param {any[]} rows */
 export const arpDevices = (rows) =>
-	rows.filter(Boolean).map((row) => seen(row.mac, row.hostname, row.ip));
+	dedupeDevices(rows.filter(Boolean).map((row) => seen(row.mac, row.hostname, row.ip)));
 
 /**
  * Les noms et classes donnés dans le YAML (`devices:`), par adresse MAC, passent avant ceux de la source.

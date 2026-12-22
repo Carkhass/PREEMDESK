@@ -1360,9 +1360,10 @@ function build(config, revision, providers, named) {
 					boxPorts,
 					wifi: Boolean(router?.wifi?.enabled),
 					switches: switches
+						.map((entry, i) => ({ ...entry, id: `s${i}` }))
 						.filter((entry) => entry.data)
-						.map(({ instance, data }, i) => ({
-							id: `s${i}`,
+						.map(({ instance, data, id }) => ({
+							id,
 							name: data.name,
 							model: data.model,
 							ip: parseHostPort(instance.config.host).host,

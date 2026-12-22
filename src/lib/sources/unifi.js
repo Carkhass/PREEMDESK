@@ -38,5 +38,5 @@ export default {
 		headers: { 'X-API-KEY': values.key },
 		insecure: values.insecure === true
 	}),
-	cards: ['router', 'lan']
+	cards: ['router']
 };

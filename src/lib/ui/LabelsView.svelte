@@ -3063,6 +3063,7 @@
 	}
 	.view-cell {
 		flex: 1;
+		min-height: 24rem;
 	}
 	/* Étirée sur la scène, la matrice de Services reste carrée et lisible (comme sur un desk),
 	   sans s'écraser ni laisser de vide sous elle. */
@@ -3097,6 +3098,10 @@
 		flex-direction: column;
 		max-width: 100%;
 		min-height: 0;
+	}
+	.scene-cell.view-cell {
+		flex: 1;
+		min-height: clamp(24rem, 64vh, 44rem);
 	}
 	/* Au téléphone, la carte s'ouvre sous sa sonde, sur toute la largeur du socle. */
 	.scene-cell.inline {
