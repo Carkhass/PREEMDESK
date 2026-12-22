@@ -1,9 +1,12 @@
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as v from 'valibot';
 import { parse } from 'yaml';
 import { magicPacket, wakeRows } from '#lib/actions/wake.server.js';
 import { ADMIN_COOKIE, lock, unlock } from '#lib/auth/admin-mode.server.js';
+import { CONFIG_PATH } from '#lib/config/load.server.js';
 import { EditsSchema } from '#lib/config/schema.js';
 import { applyEdits } from '#lib/config/write.js';
 
@@ -75,6 +78,12 @@ test('réveil : la route exige le mode admin, PREEMDESK_ACTIONS=1, une origine l
 			body: body ? JSON.stringify(body) : undefined
 		});
 	let token = '';
+	// Sur CI, aucun `config/preemdesk.yaml` n'existe encore : `canEditConfig()` exigerait le fichier.
+	const createdConfig = !existsSync(CONFIG_PATH);
+	if (createdConfig) {
+		mkdirSync(dirname(CONFIG_PATH), { recursive: true });
+		writeFileSync(CONFIG_PATH, 'title: test\n', 'utf8');
+	}
 	try {
 		await assert.rejects(async () => GET(/** @type {any} */ ({ cookies })), { status: 401 });
 		token = unlock();
@@ -115,6 +124,7 @@ test('réveil : la route exige le mode admin, PREEMDESK_ACTIONS=1, une origine l
 		);
 	} finally {
 		if (token) lock(token);
+		if (createdConfig) rmSync(CONFIG_PATH, { force: true });
 		if (savedPassword === undefined) delete process.env.PREEMDESK_PASSWORD;
 		else process.env.PREEMDESK_PASSWORD = savedPassword;
 		if (savedActions === undefined) delete process.env.PREEMDESK_ACTIONS;
