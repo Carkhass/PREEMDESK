@@ -615,15 +615,16 @@
 	{@const node = /** @type {any} */ (nodesById.get(id))}
 	<button
 		type="button"
-		class="node cw-halo"
+		class="node"
 		class:head
+		class:tabbed={!head && !!subOf(node)}
 		class:can-zoom={zoomOn(node)}
 		class:off={node.state === 'down'}
 		class:unwatched={node.unwatched}
 		class:dim={lit && !lit.has(id)}
 		data-port={head ? undefined : id}
 		data-search
-		style="--c:{nodeColor(node)};--halo:{nodeColor(node)};{glide(id)}"
+		style="--c:{nodeColor(node)};--halo:{nodeColor(node)};--signs:{subOf(node).length};{glide(id)}"
 		title={node.detail}
 		aria-pressed={pinned === id}
 		aria-label={t('{name} : montrer ses liens', { name: node.name })}
@@ -1069,8 +1070,11 @@
 		min-height: 0;
 		padding-block: 0;
 		line-height: 1;
-		border-color: transparent;
-		background: none;
+		filter: none;
+	}
+	.node.head::before,
+	.node.head::after {
+		display: none;
 	}
 	.node.head .text {
 		flex-direction: row;
@@ -1088,10 +1092,95 @@
 		text-align: left;
 		transition: opacity 0.12s;
 		min-height: 1.6rem;
-		padding: 0.15rem 0.55rem;
-		border: 1px solid var(--c);
-		background: #000;
+		padding: 0.15rem 0.55rem calc(0.15rem + var(--tab));
+		background: none;
 		line-height: 1.15;
+		/* Le bas de la tuile s'arrête `--tab` plus haut, sauf à droite de `--step` : l'excroissance du sous-titre. */
+		--tab: 0rem;
+		--step: 2rem;
+		--nip: 0.3rem;
+		--w: 1px;
+		--edge: var(--c);
+		position: relative;
+		isolation: isolate;
+		filter: var(
+			--no-glow,
+			drop-shadow(
+				0 0 calc(0.25rem * var(--glow))
+					color-mix(in srgb, var(--halo) min(100%, 25% * var(--glow)), transparent)
+			)
+		);
+	}
+	.node.tabbed {
+		--tab: 0.7rem;
+		/* À la largeur du sous-titre : 0,6 em par signe en mono, soit 0.372rem, et ses marges. */
+		--step: max(2rem, 100% - var(--tab) - 0.7rem - var(--signs) * 0.372rem);
+	}
+	/* Le fond, puis le trait en anneau, comme `cw-panel`. */
+	.node::before,
+	.node::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		pointer-events: none;
+	}
+	.node::before {
+		clip-path: polygon(
+			0 0,
+			100% 0,
+			100% calc(100% - var(--nip)),
+			calc(100% - var(--nip)) 100%,
+			calc(var(--step) + var(--tab)) 100%,
+			var(--step) calc(100% - var(--tab)),
+			var(--nip) calc(100% - var(--tab)),
+			0 calc(100% - var(--tab) - var(--nip))
+		);
+		background:
+			linear-gradient(225deg, var(--color-bright) 0 0.3rem, transparent 0.3rem) calc(100% - 0.2rem)
+				0.2rem / 0.6rem 0.6rem no-repeat,
+			color-mix(in srgb, var(--c) 16%, #000);
+	}
+	.node::after {
+		--d: calc(var(--w) * 0.41421);
+		background: var(--edge);
+		clip-path: polygon(
+			evenodd,
+			0 0,
+			100% 0,
+			100% calc(100% - var(--nip)),
+			calc(100% - var(--nip)) 100%,
+			calc(var(--step) + var(--tab)) 100%,
+			var(--step) calc(100% - var(--tab)),
+			var(--nip) calc(100% - var(--tab)),
+			0 calc(100% - var(--tab) - var(--nip)),
+			0 0,
+			var(--w) var(--w),
+			calc(100% - var(--w)) var(--w),
+			calc(100% - var(--w)) calc(100% - var(--nip) - var(--d)),
+			calc(100% - var(--nip) - var(--d)) calc(100% - var(--w)),
+			calc(var(--step) + var(--tab) + var(--d)) calc(100% - var(--w)),
+			calc(var(--step) + var(--d)) calc(100% - var(--tab) - var(--w)),
+			calc(var(--nip) + var(--d)) calc(100% - var(--tab) - var(--w)),
+			var(--w) calc(100% - var(--tab) - var(--nip) - var(--d)),
+			var(--w) var(--w)
+		);
+	}
+	.node.tabbed .sub {
+		position: absolute;
+		right: 0;
+		bottom: 1px;
+		left: calc(var(--step) + var(--tab) + 0.1rem);
+		line-height: 0.8rem;
+		color: var(--color-ink);
+		/* Le fondu de `cw-clip`, plus court : il sert aussi de marge droite. */
+		mask-image: linear-gradient(to right, #000 calc(100% - 0.5rem), transparent);
+	}
+	.node.tabbed .sub > span {
+		padding-right: 0.5rem;
+	}
+	.node:hover::before {
+		background-color: color-mix(in srgb, var(--c) 30%, #000);
 	}
 	.text {
 		display: flex;
@@ -1110,6 +1199,10 @@
 		opacity: 0.35;
 	}
 	.node[aria-pressed='true'] {
+		--w: 2px;
+		--edge: var(--color-bright);
+	}
+	.node.head[aria-pressed='true'] {
 		outline: 1px solid var(--color-bright);
 		outline-offset: 1px;
 	}
@@ -1181,6 +1274,9 @@
 		}
 	}
 	@container (max-height: 9.5rem) {
+		.node.tabbed {
+			--tab: 0rem;
+		}
 		.sub {
 			display: none;
 		}

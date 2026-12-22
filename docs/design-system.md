@@ -76,6 +76,8 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
   du haut), `engraved` (nom à l'accent, source en blanc, dans le trait ouvert, suivi d'un repère de 1.6rem). Hors
   `classic` : même cadre, et « relevé 14:32:05 » dans le trait du bas,
   en `#a4a4a4`. Cartes seulement : réglages, menus et fenêtres gardent l'étiquette.
+- Tuiles du flux : fond à 16 % de leur couleur (30 % au survol), angles du bas coupés, triangle blanc en haut à droite,
+  excroissance de .7rem en bas à droite, à la largeur du sous-titre ; sans sous-titre ou carte trop basse, pas d'excroissance.
 
 ## Typo
 - Titres / texte : **Rajdhani** 500–700. Données, libellés : **JetBrains Mono**.
