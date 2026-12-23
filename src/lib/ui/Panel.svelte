@@ -647,19 +647,42 @@
 			.online:has(.actions > :global(:not(.gear, .detect, [popover]))) {
 			--hole-title: calc(var(--title-w) + var(--actions-w) + 0.4rem);
 		}
-		/* Onglet : les commandes se posent proprement à droite de l'onglet, au-dessus du bord abaissé. */
+		/* Onglet : les commandes prennent la forme d'un bouton-onglet biseauté à 45° parallèle à l'onglet titre. */
 		:global([data-card-title='tab']) .has-tab.online .actions {
 			position: absolute;
 			top: var(--tab-top);
-			left: calc(var(--tab-w) + 0.3rem);
+			left: calc(var(--tab-w) - var(--tab-h) + 0.3rem);
 			z-index: 2;
 			height: var(--tab-h);
 			flex-wrap: nowrap;
+			gap: 0;
 		}
 		:global([data-card-title='tab']) .has-tab.online .actions > :global(.cw-card-action) {
 			min-height: var(--tab-h);
-			--icon: 0.95rem;
-			background: none;
+			height: var(--tab-h);
+			margin-left: calc(-1 * var(--tab-h) + 0.25rem);
+			padding: 0 calc(var(--tab-h) + 0.25rem);
+			--icon: 0.9rem;
+			background:
+				linear-gradient(var(--tag-ink, var(--acc)) 0 0) bottom / 100% 1.5px no-repeat,
+				#242730;
+			color: var(--color-bright);
+			clip-path: polygon(0 0, calc(100% - var(--tab-h)) 0, 100% 100%, var(--tab-h) 100%);
+		}
+		:global([data-card-title='tab'])
+			.has-tab.online
+			.actions
+			> :global(.cw-card-action:first-child) {
+			margin-left: 0;
+		}
+		:global([data-card-title='tab'])
+			.has-tab.online
+			.actions
+			> :global(.cw-card-action:hover:not(:disabled)) {
+			background:
+				linear-gradient(var(--tag-ink, var(--acc)) 0 0) bottom / 100% 2px no-repeat,
+				#383d4c;
+			color: #fff;
 		}
 		:global([data-card-title='tab'])
 			.has-tab.online

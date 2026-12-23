@@ -345,3 +345,162 @@ export function overviewLayout(nodes, links) {
 		links: [...between.filter((link) => !bundled.has(link)), ...trunks]
 	};
 }
+
+/**
+ * Regroupe les invités sous leur hôte dans n'importe quelle vue (hors zoom), puis replie les hôtes
+ * non dépliés en cartes macro : leurs liens externes arrivent proprement sur le bord de l'hôte,
+ * agrégés par `(from, to, kind)` avec le compteur `×N` et la liste des invités desservis (`guests`).
+ * @param {{ nodes: LayoutNode[], links: PlacedLink[], columns: string[][], roles?: string[], frames?: Map<string, string[]> }} base
+ * @param {Set<string>} expanded Hôtes explicitement dépliés par l'utilisateur.
+ * @returns {{ columns: string[][], roles?: string[], frames: Map<string, string[]>, collapsed: Set<string>, links: (PlacedLink & { guests?: string[] })[] }}
+ */
+export function foldHostFrames(base, expanded) {
+	const byId = new Map(base.nodes.map((node) => [node.id, node]));
+	/** @type {Map<string, string[]>} */
+	const frames = new Map();
+	if (base.frames?.size) {
+		for (const [host, guests] of base.frames) frames.set(host, [...guests]);
+	} else {
+		// Dans les vues spécialisées (ACCÈS, ENTRANT, MAISON…), on ne regroupe un hôte que si au moins
+		// 3 de ses invités se trouvent dans la même colonne SANS liens internes entre eux : ainsi une vue
+		// comme MAISON (Caméras -> Frigate -> Mosquitto -> HAOS) garde toute sa chaîne étalée en colonnes.
+		const hosts = base.nodes.filter((node) => node.kind === 'host');
+		const first = hosts.find((host) => !host.id.includes('/')) ?? hosts[0];
+		if (first) {
+			/** @type {Map<string, number>} */
+			const colOf = new Map();
+			base.columns.forEach((column, c) => {
+				for (const id of column) colOf.set(id, c);
+			});
+			/** @type {Map<string, string[]>} */
+			const buckets = new Map();
+			for (const id of colOf.keys()) {
+				const node = byId.get(id);
+				if (!node?.guest || node.kind === 'host') continue;
+				const own = hostOfGuest(node.guest);
+				const host = (hosts.find((item) => item.id === own) ?? first).id;
+				buckets.set(host, [...(buckets.get(host) ?? []), id]);
+			}
+			for (const [host, guests] of buckets) {
+				if (guests.length < 3) continue;
+				const guestSet = new Set(guests);
+				const cols = new Set(guests.map((g) => colOf.get(g)));
+				const hasInternal = base.links.some(
+					(link) => guestSet.has(link.from) && guestSet.has(link.to)
+				);
+				if (cols.size === 1 && !hasInternal) frames.set(host, guests);
+			}
+		}
+	}
+
+	/** Hôtes avec au moins 2 invités et non dépliés -> mode macro (puces compactes + liens sur le cadre). */
+	const collapsed = new Set(
+		[...frames.entries()]
+			.filter(([host, guests]) => guests.length >= 2 && !expanded.has(host))
+			.map(([host]) => host)
+	);
+
+	/** @type {Map<string, string>} */
+	const collapsedOwner = new Map();
+	for (const host of collapsed) {
+		for (const guest of frames.get(host) ?? []) collapsedOwner.set(guest, host);
+	}
+
+	// Pour les vues non-overview où on vient de former des cadres d'hôtes, on remplace les invités dans
+	// leurs colonnes par leur hôte (placé dans la colonne de son premier invité).
+	let columns = base.columns;
+	if (!base.frames?.size && frames.size) {
+		/** @type {Map<string, string>} */
+		const owner = new Map();
+		for (const [host, guests] of frames) {
+			for (const guest of guests) owner.set(guest, host);
+		}
+		const placedHost = new Set();
+		columns = base.columns
+			.map((column) => {
+				/** @type {string[]} */
+				const next = [];
+				for (const id of column) {
+					const host = owner.get(id);
+					if (host) {
+						if (!placedHost.has(host)) {
+							placedHost.add(host);
+							next.push(host);
+						}
+					} else if (!frames.has(id) || !placedHost.has(id)) {
+						if (frames.has(id)) placedHost.add(id);
+						next.push(id);
+					}
+				}
+				return next;
+			})
+			.filter((column) => column.length > 0);
+	}
+
+	// Déplie les twigs d'un tronc existant avant de ré-agréger proprement selon `collapsed`.
+	/** @type {(PlacedLink & { guests?: string[] })[]} */
+	const flat = [];
+	for (const link of base.links) {
+		if (collapsed.has(link.to) && link.twigs?.length) {
+			flat.push({
+				...link,
+				twigs: undefined,
+				guests: link.twigs.map((twig) => twig.to)
+			});
+			continue;
+		}
+		const fromHost = collapsedOwner.get(link.from);
+		const toHost = collapsedOwner.get(link.to);
+		if (!fromHost && !toHost) {
+			flat.push(link);
+			continue;
+		}
+		const from = fromHost ?? link.from;
+		const to = toHost ?? link.to;
+		if (from === to) continue;
+		const guests = [];
+		if (fromHost) guests.push(link.from);
+		if (toHost) guests.push(link.to);
+		flat.push({ ...link, from, to, twigs: undefined, guests });
+	}
+
+	// Agrège les liens qui tombent désormais sur la même paire `(from, to, kind)` après repli.
+	/** @type {Map<string, PlacedLink & { guests?: string[] }>} */
+	const merged = new Map();
+	for (const link of flat) {
+		const isFolded = collapsed.has(link.from) || collapsed.has(link.to);
+		if (!isFolded) {
+			merged.set(`raw:${merged.size}`, link);
+			continue;
+		}
+		const key = `${link.from}|${link.to}|${link.kind}`;
+		const prev = merged.get(key);
+		if (!prev) {
+			merged.set(key, {
+				...link,
+				count: link.count ?? 1,
+				guests: link.guests ? [...new Set(link.guests)] : []
+			});
+			continue;
+		}
+		const rates = [prev.rate, link.rate].filter((r) => typeof r === 'number');
+		const rate = rates.length ? rates.reduce((a, b) => a + b, 0) : null;
+		const guests = [...new Set([...(prev.guests ?? []), ...(link.guests ?? [])])];
+		const count = (prev.count ?? 1) + (link.count ?? 1);
+		merged.set(key, {
+			...prev,
+			rate,
+			text: rate ? formatRate(rate) : prev.text || link.text || '',
+			down: Boolean(prev.down && link.down),
+			count,
+			guests
+		});
+	}
+
+	const links = [...merged.values()].map((link) => ({
+		...link,
+		count: link.count && link.count > 1 ? link.count : undefined
+	}));
+
+	return { columns, roles: base.roles, frames, collapsed, links };
+}

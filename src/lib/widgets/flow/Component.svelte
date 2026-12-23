@@ -9,6 +9,7 @@
 	import ServiceLogo from '#lib/ui/ServiceLogo.svelte';
 	import ViewMenu from '#lib/ui/ViewMenu.svelte';
 	import {
+		foldHostFrames,
 		layoutColumns,
 		lensLinks,
 		overviewLayout,
@@ -16,7 +17,7 @@
 		throughBox
 	} from './layout.js';
 	import { KIND_LOGOS, logoOf } from '../services/logos.js';
-	import { linkTip, litNodes, overview } from './overview.js';
+	import { flowPath, linkTip, overview } from './overview.js';
 	import { separateLabels, traceLinks } from './route.js';
 	import { getContext, tick, untrack } from 'svelte';
 	import { TOPOLOGY_DETECT } from '#lib/ui/panel-context.js';
@@ -337,14 +338,63 @@
 			: null
 	);
 	const view = $derived(zoomed ?? lensView);
+	/** Hôtes explicitement dépliés (repliés en mode macro par défaut quand ils ont ≥ 2 invités). */
+	let expandedHosts = $state(/** @type {Set<string>} */ (new Set()));
+	/** @param {string} id */
+	function toggleHost(id) {
+		const next = new Set(expandedHosts);
+		if (next.has(id)) next.delete(id);
+		else next.add(id);
+		expandedHosts = next;
+	}
+	/** Familles de flux masquées depuis la légende cliquable (clé = nom affiché, ex. « requêtes »). */
+	let hiddenKinds = $state(/** @type {Set<string>} */ (new Set()));
+	/** @param {string} name */
+	function toggleKind(name) {
+		const next = new Set(hiddenKinds);
+		if (next.has(name)) next.delete(name);
+		else next.add(name);
+		hiddenKinds = next;
+	}
+
 	/** La vue d'ensemble : colonnes fixes, hôtes en cadres, liens regroupés. */
 	const arranged = $derived(isOverview ? overviewLayout(lensView.nodes, lensView.links) : null);
-	const links = $derived(/** @type {any[]} */ (arranged?.links ?? view.links));
+	const baseLinks = $derived(/** @type {any[]} */ (arranged?.links ?? view.links));
 	const nodesById = $derived(new Map(view.nodes.map((/** @type {any} */ n) => [n.id, n])));
-	const columns = $derived(
-		zoomed ? zoomed.columns : (arranged?.columns ?? layoutColumns(view.nodes, links))
+	const usedKinds = $derived([...new Set(baseLinks.map((/** @type {any} */ l) => l.kind))]);
+	const legend = $derived(
+		[...new Map(usedKinds.map((kind) => [KINDS[kind]?.name, KINDS[kind]])).values()].filter(Boolean)
 	);
-	const frames = $derived(arranged?.frames ?? new Map());
+	const filteredLinks = $derived(
+		hiddenKinds.size
+			? baseLinks.filter((/** @type {any} */ l) => !hiddenKinds.has(kindOf(l.kind).name))
+			: baseLinks
+	);
+	const folded = $derived.by(() => {
+		if (zoomed) {
+			return {
+				columns: zoomed.columns,
+				roles: /** @type {string[] | undefined} */ (undefined),
+				frames: /** @type {Map<string, string[]>} */ (new Map()),
+				collapsed: /** @type {Set<string>} */ (new Set()),
+				links: filteredLinks
+			};
+		}
+		return foldHostFrames(
+			{
+				nodes: view.nodes,
+				links: filteredLinks,
+				columns: arranged?.columns ?? layoutColumns(view.nodes, filteredLinks),
+				roles: arranged?.roles,
+				frames: arranged?.frames
+			},
+			expandedHosts
+		);
+	});
+	const links = $derived(folded.links);
+	const columns = $derived(folded.columns);
+	const frames = $derived(folded.frames);
+	const collapsed = $derived(folded.collapsed);
 	/** @param {string | undefined} role */
 	const roleTitle = (role) =>
 		({
@@ -354,10 +404,6 @@
 			machines: t('MACHINES'),
 			stockage: t('STOCKAGE')
 		})[role ?? ''] ?? '';
-	const usedKinds = $derived([...new Set(links.map((/** @type {any} */ l) => l.kind))]);
-	const legend = $derived(
-		[...new Map(usedKinds.map((kind) => [KINDS[kind]?.name, KINDS[kind]])).values()].filter(Boolean)
-	);
 
 	/** @type {HTMLElement | undefined} */
 	let stage = $state();
@@ -365,18 +411,25 @@
 	let staggered = $state(/** @type {string[]} */ ([]));
 	/** @param {string[]} column */
 	const isStaggered = (column) => staggered.includes(column.join('|'));
+	const hasMacro = (/** @type {string[]} */ column) => column.some((id) => collapsed.has(id));
 	/**
-	 * Une colonne en quinconce prend deux parts de largeur. Chaque part plafonne à 13rem ; au-delà,
-	 * l'espace va entre les colonnes.
+	 * Une colonne en quinconce prend deux parts de largeur ; une colonne avec un hôte replié en mode macro
+	 * (puces sur 2 colonnes) prend 1,45 part jusqu'à 19 rem pour garder les noms d'invités lisibles.
 	 */
 	const columnTracks = $derived.by(() => {
 		const doubled = columns.filter(isStaggered).length;
-		const share = `(100cqw - ${columns.length - 1} * var(--col-gap) - ${doubled} * 1.5rem) / ${columns.length + doubled}`;
+		const weights = columns.map((column) =>
+			isStaggered(column) ? 2 : hasMacro(column) ? 1.45 : 1
+		);
+		const totalWeight = weights.reduce((sum, w) => sum + w, 0) || 1;
+		const share = `(100cqw - ${columns.length - 1} * var(--col-gap) - ${doubled} * 1.5rem) / ${totalWeight}`;
 		return columns
 			.map((column) =>
 				isStaggered(column)
 					? `minmax(0, min(27.5rem, 2 * ${share} + 1.5rem))`
-					: `minmax(0, min(13rem, ${share}))`
+					: hasMacro(column)
+						? `minmax(0, min(19rem, 1.45 * ${share}))`
+						: `minmax(0, min(13rem, ${share}))`
 			)
 			.join(' ');
 	});
@@ -385,7 +438,17 @@
 
 	/** Bloc survolé, et bloc épinglé par un clic, ici ou dans Topologie : on vise ainsi au doigt et au clavier. */
 	let hovered = $state(/** @type {string | null} */ (null));
-	const pinned = $derived(picked);
+	let localPinned = $state(/** @type {string | null} */ (null));
+	const pinned = $derived(nodePick ? picked : localPinned);
+	/** @param {string} id */
+	function togglePin(id) {
+		if (nodePick) nodePick.toggle(id);
+		else localPinned = localPinned === id ? null : id;
+	}
+	function clearPin() {
+		if (nodePick) nodePick.clear();
+		localPinned = null;
+	}
 	/** @param {any} one @param {any} other */
 	const sameLink = (one, other) =>
 		one.from === other.from && one.to === other.to && one.kind === other.kind;
@@ -399,19 +462,30 @@
 		if (focus || !target) return null;
 		return traced.find((route) => route.rate && sameLink(route, target)) ?? null;
 	});
-	const lit = $derived(
-		aimedRoute
-			? new Set([aimedRoute.from, aimedRoute.to])
-			: litNodes(focus, [...links, ...links.flatMap((link) => link.twigs ?? [])])
-	);
-	/** Un tronc s'allume aussi pour un des blocs qu'il dessert. @param {any} link */
-	const isLit = (link) =>
-		aimedRoute
-			? sameLink(link, aimedRoute)
-			: !focus ||
-				link.from === focus ||
+	const activePath = $derived.by(() => {
+		if (aimedRoute) {
+			return {
+				nodes: new Set([aimedRoute.from, aimedRoute.to]),
+				links: new Set([aimedRoute])
+			};
+		}
+		return flowPath(focus, links, frames);
+	});
+	const lit = $derived(activePath?.nodes ?? null);
+	/** Un lien (ou son rameau) appartient à la chaîne active. @param {any} link */
+	const isLit = (link) => {
+		if (aimedRoute) return sameLink(link, aimedRoute);
+		if (!activePath) return true;
+		for (const active of activePath.links) {
+			if (sameLink(link, active)) return true;
+		}
+		return (
+			!!focus &&
+			(link.from === focus ||
 				link.to === focus ||
-				!!link.twigs?.some((/** @type {any} */ twig) => twig.to === focus);
+				!!link.twigs?.some((/** @type {any} */ twig) => twig.to === focus))
+		);
+	};
 	/** @param {any} route */
 	const isFaint = (route) => isOverview && !!kindOf(route.kind).faint && !(focus && isLit(route));
 
@@ -469,7 +543,7 @@
 			};
 		}
 		const height = stage.offsetHeight;
-		const main = traceLinks(rects, links, QUIET, height);
+		const main = traceLinks(rects, links, QUIET, height, { style: 'pcb' });
 		// Un tronc se ramifie à l'entrée de son cadre, vers chacun des blocs qu'il dessert.
 		const forks = main.flatMap((trunk) =>
 			trunk.twigs?.length
@@ -485,7 +559,8 @@
 						},
 						trunk.twigs,
 						QUIET,
-						height
+						height,
+						{ style: 'pcb' }
 					)
 				: []
 		);
@@ -544,25 +619,35 @@
 	 */
 	function slotStyle(column, i) {
 		const stagger = isStaggered(column);
-		const guests = frames.get(column[i]);
+		const id = column[i];
+		const guests = frames.get(id);
 		if (guests) {
+			if (!guests.length) return 'grid-column:1/-1;grid-row:span 1';
+			if (collapsed.has(id)) {
+				const chipRows = Math.ceil(guests.length / 2);
+				const rows = stagger
+					? Math.max(2, 1 + chipRows)
+					: Math.max(2, 1 + Math.ceil(chipRows * 0.7));
+				return `grid-column:1/-1;grid-row:span ${rows}`;
+			}
 			const g = guests.length;
 			const rows = stagger ? Math.max(2, 1 + (g >= STAGGER_FRAME ? g + 1 : 2 * g)) : 1 + g;
 			return `grid-column:1/-1;grid-row:span ${rows}`;
 		}
 		if (!stagger) return undefined;
-		return column.some((id) => frames.has(id))
+		return column.some((item) => frames.has(item))
 			? 'grid-column:1/-1;grid-row:span 2'
 			: `grid-column:${(i % 2) + 1};grid-row:${i + 1} / span 2`;
 	}
 
-	// Les données et la vue changent les blocs et leurs liens : on remesure.
+	// Les données, la vue et le repli d'hôtes changent les blocs et leurs liens : on remesure.
 	$effect(() => {
 		void links;
 		void columns;
 		void staggered;
+		void expandedHosts;
 		if (!stage) return;
-		measure();
+		tick().then(measure);
 		const observer = new ResizeObserver(measure);
 		observer.observe(stage);
 		return () => observer.disconnect();
@@ -632,7 +717,7 @@
 			if (event.pointerType === 'mouse') hovered = id;
 		}}
 		onpointerleave={() => (hovered = null)}
-		onclick={() => nodePick?.toggle(id)}
+		onclick={() => togglePin(id)}
 	>
 		{#if options.logos && !node.note}
 			<ServiceLogo id={logoOf(node, KIND_LOGOS[node.kind])} />
@@ -649,12 +734,16 @@
 		<button
 			type="button"
 			class="zoom font-mono"
+			class:inline={head}
 			aria-expanded={isOpen(id)}
 			aria-label={isOpen(id)
 				? t('Refermer les services de {name}', { name: node.name })
 				: t('Ouvrir les services de {name}', { name: node.name })}
 			title={isOpen(id) ? t('Refermer') : t('Ses services et leurs débits')}
-			onclick={() => toggleZoom(node)}>{isOpen(id) === (lens === 'sortant') ? '▸' : '◂'}</button
+			onclick={(e) => {
+				e.stopPropagation();
+				toggleZoom(node);
+			}}>{isOpen(id) === (lens === 'sortant') ? '▸' : '◂'}</button
 		>
 	{/if}
 {/snippet}
@@ -728,10 +817,10 @@
 				if (zoomOpen) {
 					const shut = new Set(openZooms.map((zoom) => zoom.id));
 					changeZooms(zooms.filter((zoom) => !shut.has(zoom.id)));
-				} else nodePick?.clear();
+				} else clearPin();
 			}}
 			onclick={(event) => {
-				if (!(/** @type {HTMLElement} */ (event.target).closest('button, a'))) nodePick?.clear();
+				if (!(/** @type {HTMLElement} */ (event.target).closest('button, a'))) clearPin();
 			}}
 		>
 			<div class="scroller">
@@ -744,16 +833,36 @@
 				>
 					<svg aria-hidden="true">
 						{#each routes as route, i (i)}
+							{@const stroke = route.down ? 'var(--color-red)' : kindOf(route.kind).color}
+							{@const dim = !isLit(route)}
 							<path
 								d={route.d}
 								fill="none"
-								stroke={route.down ? 'var(--color-red)' : kindOf(route.kind).color}
+								{stroke}
 								stroke-width={route.width.toFixed(1)}
-								stroke-opacity={route.down ? 0.9 : route.measured ? 0.45 : 0.65}
+								stroke-opacity={route.down ? 0.9 : route.measured ? 0.55 : 0.72}
 								stroke-dasharray={route.down ? '3 5' : kindOf(route.kind).dash}
 								class:faint={isFaint(route)}
-								class:dim={!isLit(route)}
+								class:dim
 							/>
+							{#if route.startX != null && route.endX != null}
+								<circle
+									cx={route.startX.toFixed(1)}
+									cy={route.startY.toFixed(1)}
+									r="2.2"
+									fill={stroke}
+									class:faint={isFaint(route)}
+									class:dim
+								/>
+								<circle
+									cx={route.endX.toFixed(1)}
+									cy={route.endY.toFixed(1)}
+									r="2.2"
+									fill={stroke}
+									class:faint={isFaint(route)}
+									class:dim
+								/>
+							{/if}
 						{/each}
 						{#each traced.filter((item) => item.rate) as route, i (i)}
 							<!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -830,19 +939,72 @@
 								{@const guests = frames.get(id)}
 								{#if guests}
 									{@const host = /** @type {any} */ (nodesById.get(id))}
-									<!-- Un hôte et ses invités : les liens vers lui arrivent sur le cadre. -->
+									{@const isCollapsed = collapsed.has(id)}
+									{@const canFold = guests.length >= 2}
+									<!-- Un hôte et ses invités : en mode macro, les invités deviennent des puces cliquables. -->
 									<div
 										class="frame"
+										class:compact={!guests.length}
+										class:macro={isCollapsed}
 										class:down={host.state === 'down'}
+										class:dim={lit && !lit.has(id)}
 										data-port={id}
 										style="--c:{nodeColor(host)};{slotStyle(column, i)}"
 									>
-										<div class="frame-head">{@render block(id, true)}</div>
-										{#each guests as guest, j (guest)}
-											<div class="slot" style={guestStyle(column, j, guests.length)}>
-												{@render block(guest, false)}
+										<div class="frame-head">
+											{@render block(id, true)}
+											{#if canFold}
+												<button
+													type="button"
+													class="fold font-mono"
+													aria-expanded={!isCollapsed}
+													aria-label={isCollapsed
+														? t('Déplier {name}', { name: host.name })
+														: t('Replier {name}', { name: host.name })}
+													onclick={(e) => {
+														e.stopPropagation();
+														toggleHost(id);
+													}}>{isCollapsed ? `${t('DÉPLIER')} ▾` : `${t('REPLIER')} ▴`}</button
+												>
+											{/if}
+										</div>
+										{#if isCollapsed}
+											<div class="chips">
+												{#each guests as guest (guest)}
+													{@const gNode = /** @type {any} */ (nodesById.get(guest))}
+													{#if gNode}
+														<button
+															type="button"
+															class="chip font-mono"
+															class:off={gNode.state === 'down'}
+															class:dim={lit && !lit.has(guest)}
+															style="--gc:{nodeColor(gNode)}"
+															aria-pressed={pinned === guest}
+															title={[gNode.name, subOf(gNode), gNode.detail]
+																.filter(Boolean)
+																.join(' · ')}
+															data-search
+															onpointerenter={(event) => {
+																if (event.pointerType === 'mouse') hovered = guest;
+															}}
+															onpointerleave={() => (hovered = null)}
+															onclick={() => togglePin(guest)}
+														>
+															<span class="chip-name">{gNode.name}</span>
+															{#if subOf(gNode)}
+																<span class="chip-sub">{subOf(gNode)}</span>
+															{/if}
+														</button>
+													{/if}
+												{/each}
 											</div>
-										{/each}
+										{:else}
+											{#each guests as guest, j (guest)}
+												<div class="slot" style={guestStyle(column, j, guests.length)}>
+													{@render block(guest, false)}
+												</div>
+											{/each}
+										{/if}
 									</div>
 								{:else}
 									<div class="slot" style={slotStyle(column, i)}>{@render block(id, false)}</div>
@@ -855,14 +1017,29 @@
 
 			<div class="legend font-mono">
 				{#each legend as kind (kind.name)}
-					<span class:faint={isOverview && kind.faint}
-						><i
+					<button
+						type="button"
+						class="legend-btn"
+						class:faint={isOverview && kind.faint}
+						class:off={hiddenKinds.has(kind.name)}
+						aria-pressed={!hiddenKinds.has(kind.name)}
+						title={hiddenKinds.has(kind.name)
+							? t('Afficher {name}', { name: kind.name })
+							: t('Masquer {name}', { name: kind.name })}
+						onclick={() => toggleKind(kind.name)}
+					>
+						<i
 							style="border-top:{kind.thick ? 4 : 2}px {kind.dash
 								? 'dashed'
 								: 'solid'} {kind.color}"
-						></i>{kind.name}</span
-					>
+						></i>{kind.name}
+					</button>
 				{/each}
+				{#if pinned && nodesById.has(pinned)}
+					<button type="button" class="focus-clear" onclick={clearPin}>
+						{/** @type {any} */ (nodesById.get(pinned))?.name} ✕
+					</button>
+				{/if}
 				<span class="legend-note">{legendNote}</span>
 			</div>
 		</div>
@@ -904,6 +1081,8 @@
 		position: relative;
 		flex: 1;
 		min-width: 34rem;
+		padding-inline: 0.25rem;
+		box-sizing: border-box;
 		display: grid;
 		justify-content: space-between;
 		--col-gap: 3rem;
@@ -918,15 +1097,18 @@
 		overflow: visible;
 		pointer-events: none;
 	}
-	path {
+	path,
+	circle {
 		transition: opacity 0.12s;
 	}
 	/* Le secondaire de la vue d'ensemble : pâle, jusqu'au survol d'un de ses blocs. */
-	path.faint {
+	path.faint,
+	circle.faint {
 		opacity: 0.3;
 	}
-	path.dim {
-		opacity: 0.12;
+	path.dim,
+	circle.dim {
+		opacity: 0.08;
 	}
 	/* Seuls les traits mesurés en ont une : un peu plus large qu'eux, pour ne pas viser au pixel près. */
 	.hit {
@@ -1055,6 +1237,33 @@
 		padding: 0 0.35rem 0.15rem 1.6rem;
 		border: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
 		background: color-mix(in srgb, var(--c) 5%, transparent);
+		transition: opacity 0.12s;
+	}
+	.frame.compact {
+		align-self: center;
+		display: flex;
+		padding: 0.25rem 0.5rem;
+	}
+	.frame.compact .frame-head {
+		margin-left: 0;
+		width: 100%;
+	}
+	.frame.macro {
+		display: flex;
+		flex-direction: column;
+		align-items: stretch;
+		gap: 0.35rem;
+		padding: 0.3rem 0.45rem 0.45rem;
+		background: color-mix(in srgb, var(--c) 6%, rgb(6 7 12 / 0.85));
+		container-type: inline-size;
+	}
+	.frame.macro .frame-head {
+		margin-left: 0;
+		padding-bottom: 0.25rem;
+		border-bottom: 1px solid color-mix(in srgb, var(--color-line) 75%, transparent);
+	}
+	.frame.dim {
+		opacity: 0.28;
 	}
 	.frame.down {
 		border-style: dashed;
@@ -1062,8 +1271,83 @@
 	.frame-head {
 		grid-column: 1 / -1;
 		display: flex;
+		align-items: center;
+		gap: 0.35rem;
 		min-width: 0;
 		margin-left: -1.3rem;
+	}
+	.fold {
+		flex: none;
+		pointer-events: auto;
+		padding: 0.14rem 0.42rem;
+		border: 1px solid color-mix(in srgb, var(--acc) 75%, transparent);
+		background: color-mix(in srgb, var(--acc) 14%, #000);
+		color: var(--acc);
+		font-size: 0.58rem;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		white-space: nowrap;
+	}
+	.fold:hover {
+		background: var(--acc-fill);
+		color: #000;
+	}
+	.chips {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.3rem;
+		pointer-events: auto;
+	}
+	@container (max-width: 12.5rem) {
+		.chips {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+	.chip {
+		display: flex;
+		flex-direction: column;
+		gap: 0.05rem;
+		min-width: 0;
+		padding: 0.24rem 0.38rem 0.24rem 0.45rem;
+		border: 1px solid var(--color-line);
+		border-left: 2.5px solid var(--gc, var(--acc));
+		background: rgb(10 12 18 / 0.9);
+		text-align: left;
+		transition:
+			opacity 0.12s,
+			border-color 0.12s,
+			background 0.12s;
+	}
+	.chip:hover,
+	.chip[aria-pressed='true'] {
+		border-color: var(--acc);
+		background: color-mix(in srgb, var(--acc) 14%, #000);
+	}
+	.chip.off {
+		border-left-color: var(--color-red);
+	}
+	.chip.dim {
+		opacity: 0.25;
+	}
+	.chip-name {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		color: var(--color-bright);
+		font-size: 0.65rem;
+		font-weight: 700;
+		letter-spacing: 0.03em;
+		text-transform: uppercase;
+	}
+	.chip.off .chip-name {
+		color: var(--color-red);
+	}
+	.chip-sub {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		color: var(--color-label);
+		font-size: 0.56rem;
 	}
 	/* Le titre d'un cadre tient sur une ligne : il prend une rangée, même en quinconce. */
 	.node.head {
@@ -1242,23 +1526,53 @@
 		flex: none;
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.1rem 1rem;
+		gap: 0.15rem 0.65rem;
 		align-items: center;
 		color: var(--color-label);
 		font-size: 0.62rem;
 	}
-	.legend span {
+	.legend-btn {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.35rem;
+		padding: 0.1rem 0.3rem;
+		border: 1px solid transparent;
+		background: none;
+		color: inherit;
+		font: inherit;
+		transition:
+			opacity 0.12s,
+			color 0.12s,
+			border-color 0.12s;
 	}
-	.legend i {
+	.legend-btn:hover {
+		border-color: var(--color-line);
+		color: var(--color-bright);
+	}
+	.legend-btn.off {
+		opacity: 0.32;
+		text-decoration: line-through;
+	}
+	.legend-btn i {
 		display: inline-block;
 		width: 1.2rem;
 	}
 	/* Le trait seul pâlit : le nom garde son contraste. */
 	.legend .faint i {
 		opacity: 0.45;
+	}
+	.focus-clear {
+		padding: 0.1rem 0.45rem;
+		border: 1px solid var(--acc);
+		background: color-mix(in srgb, var(--acc) 15%, #000);
+		color: var(--acc);
+		font: inherit;
+		font-weight: 700;
+		text-transform: uppercase;
+	}
+	.focus-clear:hover {
+		background: var(--acc-fill);
+		color: #000;
 	}
 	.legend-note {
 		margin-left: auto;
@@ -1324,11 +1638,25 @@
 		width: 1.6rem;
 		pointer-events: auto;
 		border-left: 1px solid var(--color-line);
-		background: #000;
+		background: rgb(8 10 14 / 0.92);
 		clip-path: polygon(0 0, 100% 0, 100% calc(100% - 0.3rem), calc(100% - 0.3rem) 100%, 0 100%);
 		color: var(--color-label);
-		font-size: 0.8rem;
+		font-size: 0.78rem;
 		opacity: 0;
+		transition:
+			opacity 0.14s,
+			background 0.14s,
+			color 0.14s,
+			border-color 0.14s;
+	}
+	/* Dans l'en-tête d'un hôte (cadre macro ou compact) : bouton discret en ligne, jamais étiré sur toute la colonne. */
+	.zoom.inline {
+		position: static;
+		flex: none;
+		width: 1.45rem;
+		height: 1.35rem;
+		border: 1px solid var(--color-line);
+		clip-path: none;
 	}
 	:global(.cw-panel:hover) .zoom,
 	.zoom:focus-visible,
@@ -1337,8 +1665,9 @@
 	}
 	.zoom:hover,
 	.zoom[aria-expanded='true'] {
+		border-color: var(--acc);
 		color: #000;
-		background: var(--color-bright);
+		background: var(--acc-fill);
 	}
 	@media (hover: none) {
 		.zoom {

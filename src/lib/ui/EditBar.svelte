@@ -1,10 +1,15 @@
 <script>
 	import { fly } from 'svelte/transition';
 	import { t } from '#lib/i18n/t.js';
+	import { deskNumbers, deskOrder } from '#lib/widgets/desk-order.js';
 	import { libraryGroups } from '#lib/widgets/edit.js';
 
 	/**
-	 * Barre du mode édition : disposition de cet écran, bibliothèque, enregistrement.
+	 * Barre du mode édition et tiroir latéral Bibliothèque :
+	 * - Gauche : repère MODE ÉDITION + résolution et grille de cet écran (`1920×1080 · 86×39`).
+	 * - Centre : DESKS, position de l'en-tête, actions d'écran (VIDER confirmé en 2 clics, OUBLIER).
+	 * - Droite : bouton BIBLIOTHÈQUE (aligné au-dessus de son tiroir docké à droite), ANNULER, ENREGISTRER.
+	 * Le tiroir Bibliothèque est docké (pas un popover) : il reste ouvert pendant qu'on déplace ou redimensionne les cartes.
 	 * @type {{
 	 *   library: { key: string, title: string, note: string, from?: string, category?: string, placed?: string[], here?: boolean, onadd: () => void }[],
 	 *   services: { name: string, severity: string }[],
@@ -14,18 +19,27 @@
 	 *   onseverity: (kind: 'services' | 'providers', id: string, severity: string) => void,
 	 *   oncancel: () => void,
 	 *   onsave: () => void,
-	 *   desks: { id: string, name: string }[],
+	 *   desks: { id: string, name: string, labels?: any }[],
+	 *   current: number,
+	 *   onselectdesk: (index: number) => void,
 	 *   onadddesk: () => void,
 	 *   onrenamedesk: (index: number, name: string) => void,
 	 *   onmovedesk: (index: number, delta: -1 | 1) => void,
 	 *   onremovedesk: (index: number) => void,
 	 *   motionMs: number,
 	 *   header?: { side: 'top' | 'bottom', onchoose: (side: 'top' | 'bottom') => void } | null,
-	 *   screen?: { label: string, actions: { label: string, onclick: () => void, pressed?: boolean }[] } | null,
+	 *   screen?: {
+	 *     label: string,
+	 *     title?: string,
+	 *     badge?: string,
+	 *     actions: { label: string, onclick: () => void, pressed?: boolean, confirm?: boolean }[]
+	 *   } | null,
 	 *   borrowed?: boolean,
+	 *   libraryOpen?: boolean,
 	 *   query?: string
 	 * }}
 	 * `borrowed` : un desk en étiquettes, qui prend les cartes des autres desks ; la bibliothèque ne lui sert à rien.
+	 * `libraryOpen` : tiroir Bibliothèque ouvert à droite (ouvert par défaut sur desktop à l'entrée en édition).
 	 * `query` : la recherche dans la bibliothèque, par nom, description, source ou rubrique.
 	 */
 	let {
@@ -38,6 +52,8 @@
 		oncancel,
 		onsave,
 		desks,
+		current,
+		onselectdesk,
 		onadddesk,
 		onrenamedesk,
 		onmovedesk,
@@ -46,20 +62,59 @@
 		header = null,
 		screen = null,
 		borrowed = false,
+		libraryOpen = $bindable(false),
 		query = $bindable('')
 	} = $props();
-	// Passé sur un desk en étiquettes, bibliothèque ouverte : elle se ferme.
+
+	// Passé sur un desk en étiquettes : le tiroir bibliothèque se replie.
 	$effect(() => {
-		if (borrowed) document.getElementById('edit-library')?.hidePopover();
+		if (borrowed) libraryOpen = false;
 	});
 
 	/** Le desk dont la suppression attend un second clic, sur le même bouton. @type {string | null} */
 	let removing = $state(null);
+	/** L'action d'écran (ex. VIDER) qui attend un second clic de confirmation. @type {string | null} */
+	let confirming = $state(null);
+	/** @type {ReturnType<typeof setTimeout> | undefined} */
+	let confirmTimer;
+
+	/** @param {{ label: string, onclick: () => void, confirm?: boolean }} action */
+	function runScreenAction(action) {
+		if (!action.confirm) {
+			action.onclick();
+			return;
+		}
+		if (confirming === action.label) {
+			clearTimeout(confirmTimer);
+			confirming = null;
+			action.onclick();
+			return;
+		}
+		confirming = action.label;
+		clearTimeout(confirmTimer);
+		confirmTimer = setTimeout(() => {
+			if (confirming === action.label) confirming = null;
+		}, 4000);
+	}
+
 	const groups = $derived(libraryGroups(library, query));
+	const availableCount = $derived(library.filter((item) => !item.here).length);
+	const order = $derived(deskOrder(desks));
+	const numbers = $derived(deskNumbers(desks));
 
 	const TABS = [
-		{ id: 'cards', label: t('CARTES') },
-		{ id: 'severity', label: t('GRAVITÉ') }
+		{
+			id: 'cards',
+			get label() {
+				return availableCount ? `${t('CARTES')} (${availableCount})` : t('CARTES');
+			}
+		},
+		{
+			id: 'severity',
+			get label() {
+				return t('GRAVITÉ');
+			}
+		}
 	];
 	/** Les gravités que l'on choisit, écrites en anglais dans le YAML, montrées dans la langue de l'interface. */
 	const LEVELS = [
@@ -82,76 +137,120 @@
 	aria-label={t('Mode édition')}
 	transition:fly|global={{ y: -64, opacity: 1, duration: motionMs }}
 >
-	<strong class="title">{t('MODE ÉDITION')}</strong>
-
-	<div class="cw-chain">
-		<button type="button" class="cmd cw-chain-item" popovertarget="edit-desks">DESKS</button>
-	</div>
-
-	{#if screen}
-		<!-- La disposition de cet écran : chaque taille d'écran peut avoir la sienne. -->
-		<div class="cw-chain" role="group" aria-label={t('Disposition de cet écran')}>
-			<span class="cmd cw-chain-item legend">{screen.label}</span>
-			{#each screen.actions as action (action.label)}
-				<button
-					type="button"
-					class="cmd cw-chain-item"
-					aria-pressed={action.pressed ?? undefined}
-					onclick={action.onclick}>{action.label}</button
-				>
-			{/each}
-		</div>
-	{/if}
-
-	{#if header}
-		<!-- Le bord de l'écran où se pose l'en-tête, pour tous les desks. -->
-		<div class="cw-chain" role="group" aria-label={t('Position de l’en-tête')}>
-			<span class="cmd cw-chain-item legend" aria-hidden="true">{t('EN-TÊTE')}</span>
-			{#each SIDES as { side, label, aria } (side)}
-				<button
-					type="button"
-					class="cmd cw-chain-item"
-					aria-pressed={header.side === side}
-					aria-label={aria}
-					onclick={() => header.onchoose(side)}>{label}</button
-				>
-			{/each}
-		</div>
-	{/if}
-
-	<div class="cw-chain">
-		{#if !borrowed}
-			<button
-				type="button"
-				class="cmd cw-chain-item"
-				data-coach="edit-library"
-				popovertarget="edit-library">{t('BIBLIOTHÈQUE')}</button
-			>
+	<div class="zone zone-left">
+		<strong class="title">{t('MODE ÉDITION')}</strong>
+		{#if screen}
+			<span class="spec" title={screen.title ?? screen.label}>
+				{screen.label}{#if screen.badge}<span class="spec-badge">{screen.badge}</span>{/if}
+			</span>
 		{/if}
 	</div>
 
-	<p class="message" role="status">{message}</p>
+	<div class="zone zone-center">
+		{#if desks.length > 1}
+			<nav class="desk-tabs cw-chain" aria-label="Desks">
+				{#each order as i (desks[i].id)}
+					{@const desk = desks[i]}
+					<button
+						type="button"
+						class="cmd desk-tab cw-chain-item"
+						class:zero={!!desk.labels}
+						aria-current={i === current ? 'page' : undefined}
+						onclick={() => onselectdesk(i)}
+					>
+						{#if numbers[i] !== null}<span class="num">{numbers[i]}</span>{/if}{desk.name}
+					</button>
+				{/each}
+			</nav>
+		{/if}
 
-	<div class="cw-chain">
-		<button type="button" class="cmd cw-chain-item" disabled={saving} onclick={oncancel}
-			>{t('ANNULER')}</button
-		>
-		<button
-			type="button"
-			class="cmd save cw-chain-item"
-			data-coach="edit-save"
-			disabled={saving}
-			onclick={onsave}
-		>
-			{saving ? t('ÉCRITURE…') : t('ENREGISTRER')}
-		</button>
+		<div class="cw-chain">
+			<button
+				type="button"
+				class="cmd cw-chain-item"
+				popovertarget="edit-desks"
+				title={t('Renommer, réordonner, supprimer, ajouter')}>DESKS</button
+			>
+		</div>
+
+		{#if header}
+			<!-- Le bord de l'écran où se pose l'en-tête, pour tous les desks. -->
+			<div class="cw-chain" role="group" aria-label={t('Position de l’en-tête')}>
+				<span class="cmd cw-chain-item legend" aria-hidden="true">{t('EN-TÊTE')}</span>
+				{#each SIDES as { side, label, aria } (side)}
+					<button
+						type="button"
+						class="cmd cw-chain-item"
+						aria-pressed={header.side === side}
+						aria-label={aria}
+						onclick={() => header.onchoose(side)}>{label}</button
+					>
+				{/each}
+			</div>
+		{/if}
+
+		{#if screen?.actions.length}
+			<div class="cw-chain" role="group" aria-label={t('Disposition de cet écran')}>
+				{#each screen.actions as action (action.label)}
+					{@const armed = confirming === action.label}
+					<button
+						type="button"
+						class="cmd cw-chain-item"
+						class:confirm={armed}
+						aria-pressed={action.pressed ?? undefined}
+						onclick={() => runScreenAction(action)}
+						>{armed ? `${action.label} ?` : action.label}</button
+					>
+				{/each}
+			</div>
+		{/if}
+	</div>
+
+	<div class="zone zone-right">
+		{#if !borrowed}
+			<div class="cw-chain">
+				<button
+					type="button"
+					class="cmd cw-chain-item"
+					data-coach="edit-library"
+					aria-pressed={libraryOpen}
+					aria-expanded={libraryOpen}
+					aria-controls="edit-library"
+					onclick={() => (libraryOpen = !libraryOpen)}
+				>
+					{t('BIBLIOTHÈQUE')}
+					<span class="chev" aria-hidden="true">{libraryOpen ? '▸' : '◂'}</span>
+				</button>
+			</div>
+		{/if}
+
+		<div class="cw-chain">
+			<button type="button" class="cmd cw-chain-item" disabled={saving} onclick={oncancel}
+				>{t('ANNULER')}</button
+			>
+			<button
+				type="button"
+				class="cmd save cw-chain-item"
+				data-coach="edit-save"
+				disabled={saving}
+				onclick={onsave}
+			>
+				{saving ? t('ÉCRITURE…') : t('ENREGISTRER')}
+			</button>
+		</div>
 	</div>
 </div>
+
+{#if message}
+	<p class="toast font-mono" role="status" class:with-drawer={libraryOpen && !borrowed}>
+		{message}
+	</p>
+{/if}
 
 <div
 	id="edit-desks"
 	popover
-	class="library font-mono"
+	class="cw-panel desks-pop font-mono"
 	role="dialog"
 	aria-label="Desks"
 	ontoggle={(e) => {
@@ -228,110 +327,117 @@
 	</div>
 </div>
 
-<div
-	id="edit-library"
-	popover
-	class="library font-mono"
-	role="dialog"
-	aria-label={t('Bibliothèque')}
->
-	<div class="group">
-		<div class="cw-chain" role="group" aria-label={t('Rubriques')}>
-			{#each TABS as item (item.id)}
+{#if libraryOpen && !borrowed}
+	<aside
+		id="edit-library"
+		class="cw-panel drawer font-mono"
+		aria-label={t('Bibliothèque')}
+		transition:fly|global={{ x: 40, opacity: 0, duration: Math.min(180, motionMs) }}
+	>
+		<div class="group">
+			<div class="cw-chain" role="group" aria-label={t('Rubriques')}>
+				{#each TABS as item (item.id)}
+					<button
+						type="button"
+						class="cmd cw-chain-item"
+						aria-pressed={tab === item.id}
+						onclick={() => (tab = item.id)}>{item.label}</button
+					>
+				{/each}
+			</div>
+			<div class="close cw-chain">
 				<button
 					type="button"
 					class="cmd cw-chain-item"
-					aria-pressed={tab === item.id}
-					onclick={() => (tab = item.id)}>{item.label}</button
+					aria-label={t('Fermer la bibliothèque')}
+					onclick={() => (libraryOpen = false)}>✕</button
 				>
-			{/each}
+			</div>
 		</div>
-		<div class="close cw-chain">
-			<button
-				type="button"
-				class="cmd cw-chain-item"
-				popovertarget="edit-library"
-				popovertargetaction="hide">{t('FERMER')}</button
-			>
-		</div>
-	</div>
 
-	<div class="body">
-		{#if tab === 'cards'}
-			{#if library.length}
-				<input
-					class="find"
-					type="search"
-					placeholder={t('Chercher une carte…')}
-					aria-label={t('Chercher une carte')}
-					bind:value={query}
-				/>
-			{/if}
-			{#each groups as group (group.id)}
-				<h3>{group.label}</h3>
-				{#each group.entries as item (item.key)}
-					<div class="row" class:here={item.here}>
-						<span class="grow-1"
-							><span class="name">{item.title}</span><span class="note">{item.note}</span
-							>{#if item.from}<span class="from"
-									>{t('alimentée par {sources}', { sources: item.from })}</span
-								>{/if}{#if item.placed?.length}<span class="placed"
-									>{t('présente sur : {desks}', { desks: item.placed.join(', ') })}</span
-								>{/if}</span
-						>
-						<div class="cw-chain">
-							<button
-								type="button"
-								class="cmd cw-chain-item"
-								disabled={item.here}
-								aria-label={item.here
-									? t('{name} est déjà sur ce desk', { name: item.title })
-									: t('Ajouter {name}', { name: item.title })}
-								onclick={item.onadd}>{item.here ? t('POSÉE') : t('AJOUTER')}</button
+		<div class="body">
+			{#if tab === 'cards'}
+				{#if library.length}
+					<input
+						class="find"
+						type="search"
+						placeholder={t('Chercher une carte…')}
+						aria-label={t('Chercher une carte')}
+						bind:value={query}
+					/>
+				{/if}
+				{#each groups as group (group.id)}
+					<h3>{group.label}</h3>
+					{#each group.entries as item (item.key)}
+						<div class="row" class:here={item.here}>
+							<span class="grow-1"
+								><span class="name">{item.title}</span><span class="note">{item.note}</span
+								>{#if item.from}<span class="from"
+										>{t('alimentée par {sources}', { sources: item.from })}</span
+									>{/if}{#if item.placed?.length}<span class="placed"
+										>{t('présente sur : {desks}', { desks: item.placed.join(', ') })}</span
+									>{/if}</span
 							>
+							<div class="cw-chain">
+								<button
+									type="button"
+									class="cmd cw-chain-item"
+									disabled={item.here}
+									aria-label={item.here
+										? t('{name} est déjà sur ce desk', { name: item.title })
+										: t('Ajouter {name}', { name: item.title })}
+									onclick={item.onadd}>{item.here ? t('POSÉE') : t('AJOUTER')}</button
+								>
+							</div>
 						</div>
-					</div>
+					{/each}
+				{:else}
+					<p class="note">
+						{library.length
+							? t('Aucune carte pour « {query} ».', { query: query.trim() })
+							: t('Toutes les cartes sont déjà sur le tableau de bord.')}
+					</p>
 				{/each}
 			{:else}
 				<p class="note">
-					{library.length
-						? t('Aucune carte pour « {query} ».', { query: query.trim() })
-						: t('Toutes les cartes sont déjà sur le tableau de bord.')}
+					{t(
+						'Critique ouvre le bandeau d’alerte, Avertissement s’affiche dans la carte Alertes, Info s’inscrit dans le journal.'
+					)}
 				</p>
-			{/each}
-		{:else}
-			<p class="note">
-				{t(
-					'Critique ouvre le bandeau d’alerte, Avertissement s’affiche dans la carte Alertes, Info s’inscrit dans le journal.'
+				{#snippet choice(
+					/** @type {string} */ label,
+					/** @type {string} */ severity,
+					/** @type {(value: string) => void} */ onchange
 				)}
-			</p>
-			{#snippet choice(
-				/** @type {string} */ label,
-				/** @type {string} */ severity,
-				/** @type {(value: string) => void} */ onchange
-			)}
-				<label class="row">
-					<span class="name grow-1">{label}</span>
-					<select value={severity} onchange={(e) => onchange(e.currentTarget.value)}>
-						{#each LEVELS as level (level.id)}
-							<option value={level.id}>{level.label}</option>
-						{/each}
-					</select>
-				</label>
-			{/snippet}
-			<h3>SOURCES</h3>
-			{#each providers as item (item.id)}
-				{@render choice(item.id, item.severity, (value) => onseverity('providers', item.id, value))}
-			{/each}
-			<h3>SERVICES</h3>
-			{#each services as item (item.name)}
-				{@render choice(item.name, item.severity, (value) =>
-					onseverity('services', item.name, value)
-				)}
-			{/each}
-		{/if}
-	</div>
-</div>
+					<label class="row">
+						<span class="name grow-1">{label}</span>
+						<select value={severity} onchange={(e) => onchange(e.currentTarget.value)}>
+							{#each LEVELS as level (level.id)}
+								<option value={level.id}>{level.label}</option>
+							{/each}
+						</select>
+					</label>
+				{/snippet}
+				<h3>SOURCES</h3>
+				{#each providers as item (item.id)}
+					{@render choice(item.id, item.severity, (value) =>
+						onseverity('providers', item.id, value)
+					)}
+				{/each}
+				<h3>SERVICES</h3>
+				{#each services as item (item.name)}
+					{@render choice(item.name, item.severity, (value) =>
+						onseverity('services', item.name, value)
+					)}
+				{/each}
+			{/if}
+		</div>
+
+		<p class="hint">
+			{t('Glisser : déplacer · Bords : taille · L : verrouiller · Suppr : retirer')}
+		</p>
+	</aside>
+{/if}
 
 <style>
 	.bar {
@@ -341,16 +447,73 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.5rem 0.9rem;
-		min-height: 4rem;
+		justify-content: space-between;
+		gap: 0.45rem 0.9rem;
+		min-height: 3.75rem;
 		padding: 0.4rem 1.25rem;
 		border-bottom: 1px solid var(--acc);
-		background: #000;
+		background: rgb(4 4 8 / 0.96);
+		backdrop-filter: blur(8px);
 		font-size: 0.75rem;
+	}
+	.zone {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.55rem;
+	}
+	.zone-right {
+		margin-left: auto;
 	}
 	.title {
 		color: var(--acc);
 		letter-spacing: 0.16em;
+		white-space: nowrap;
+	}
+	.spec {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		padding: 0.25rem 0.6rem;
+		border: 1px solid var(--color-line);
+		background: rgb(255 255 255 / 0.04);
+		color: var(--color-bright);
+		font-size: 0.7rem;
+		letter-spacing: 0.06em;
+		white-space: nowrap;
+	}
+	.spec-badge {
+		padding: 0.05rem 0.35rem;
+		background: color-mix(in srgb, var(--acc) 18%, transparent);
+		color: var(--acc);
+		font-size: 0.62rem;
+		font-weight: 700;
+		letter-spacing: 0.1em;
+	}
+	.chev {
+		margin-left: 0.35rem;
+		opacity: 0.8;
+	}
+	.toast {
+		position: fixed;
+		top: calc(var(--bar-h, 3.75rem) + 0.45rem);
+		left: 50%;
+		z-index: 24;
+		max-width: min(46rem, calc(100vw - 2rem));
+		margin: 0;
+		padding: 0.32rem 0.85rem;
+		border: 1px solid color-mix(in srgb, var(--acc) 45%, var(--color-line));
+		background: rgb(8 8 12 / 0.9);
+		color: var(--color-bright);
+		font-size: 0.72rem;
+		line-height: 1.3;
+		text-align: center;
+		transform: translateX(-50%);
+		pointer-events: none;
+	}
+	.toast.with-drawer {
+		left: calc((100vw - min(23.5rem, 100vw - 2rem)) / 2);
+		max-width: min(42rem, calc(100vw - min(23.5rem, 100vw - 2rem) - 2rem));
 	}
 	.group {
 		display: flex;
@@ -358,16 +521,10 @@
 		align-items: center;
 		gap: 0.3rem;
 	}
-	.message {
-		flex: 1;
-		min-width: 8rem;
-		margin: 0;
-		color: var(--color-bright);
-	}
 	/* La forme des desks de l'en-tête : sur fond noir, une chaîne de carte manquerait de présence. */
 	.cmd {
-		min-height: 2.2rem;
-		background: rgb(255 255 255 / 0.13);
+		min-height: 2.15rem;
+		background: rgb(255 255 255 / 0.12);
 		color: var(--color-bright);
 		font-size: 0.72rem;
 	}
@@ -390,35 +547,70 @@
 	}
 	.cmd[aria-pressed='true'],
 	.cmd[aria-pressed='true']:hover:not(:disabled),
+	.cmd[aria-current='page'],
+	.cmd[aria-current='page']:hover:not(:disabled),
 	.save,
 	.save:hover:not(:disabled) {
 		background: var(--acc-fill);
 		color: #000;
 		font-weight: 700;
 	}
+	.desk-tab {
+		gap: 0.35rem;
+	}
+	.desk-tab.zero:not([aria-current='page']) {
+		color: var(--sec);
+	}
+	.desk-tab .num {
+		opacity: 0.65;
+		font-size: 0.65rem;
+	}
 	.save:hover:not(:disabled) {
 		filter: brightness(1.15);
+	}
+	.cmd.confirm,
+	.cmd.confirm:hover:not(:disabled) {
+		background: var(--color-red);
+		color: #000;
+		font-weight: 700;
 	}
 	@media (pointer: coarse) {
 		.cmd {
 			min-height: 44px;
 		}
 	}
-	.library {
+	.desks-pop,
+	.drawer {
+		--edge-w: 1px;
+		--edge-c: var(--acc);
+		--card-bg: rgb(8 8 12 / 0.96);
 		position: fixed;
-		inset: 4.5rem 1.25rem auto auto;
-		/* Plus étroite qu'un panneau de réglages : le desk se réduit à sa gauche (voir fitSheet). */
-		width: min(24rem, calc(100vw - 2.5rem));
-		max-height: calc(100dvh - 5.5rem);
 		margin: 0;
-		padding: 0.8rem;
-		overflow: hidden;
-		border: 1px solid var(--acc);
-		background: #08080c;
+		padding: 0.85rem;
 		color: var(--color-ink);
 		font-size: 0.8rem;
 	}
-	.library:popover-open {
+	.desks-pop {
+		inset: calc(var(--bar-h, 3.75rem) + 0.5rem) auto auto 50%;
+		transform: translateX(-50%);
+		width: min(26rem, calc(100vw - 2rem));
+		max-height: calc(100dvh - var(--bar-h, 3.75rem) - 1.5rem);
+		border: 0;
+	}
+	/* `.cw-panel` pose `display: flex`, qui écrasait le `display: none` natif d'un popover fermé. */
+	.desks-pop:not(:popover-open) {
+		display: none;
+	}
+	.desks-pop:popover-open {
+		display: flex;
+		flex-direction: column;
+		gap: 0.6rem;
+	}
+	.drawer {
+		inset: calc(var(--bar-h, 3.75rem) + 0.5rem) 1rem 0.75rem auto;
+		z-index: 24;
+		/* Plus étroite qu'un panneau de réglages : le desk se réduit à sa gauche (voir fitSheet). */
+		width: min(23.5rem, calc(100vw - 2rem));
 		display: flex;
 		flex-direction: column;
 		gap: 0.6rem;
@@ -430,6 +622,16 @@
 		flex: 1;
 		min-height: 0;
 		overflow-y: auto;
+		padding-right: 0.15rem;
+	}
+	.hint {
+		flex: none;
+		margin: 0;
+		padding-top: 0.55rem;
+		border-top: 1px solid var(--color-line);
+		color: var(--color-label);
+		font-size: 0.66rem;
+		line-height: 1.35;
 	}
 	.row {
 		display: flex;
@@ -476,11 +678,6 @@
 		min-width: 2.6rem;
 		justify-content: center;
 		padding-inline: 0.6rem;
-	}
-	.arrow.confirm {
-		background: var(--color-red);
-		color: #000;
-		font-weight: 700;
 	}
 	h3 {
 		margin: 0.7rem 0 0.3rem;

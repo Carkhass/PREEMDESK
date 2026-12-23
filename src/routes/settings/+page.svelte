@@ -1,11 +1,12 @@
 <script>
-	import { tick } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { sourceById, SOURCES } from '#lib/config/sources.js';
 	import { t } from '#lib/i18n/t.js';
 	import Background from '#lib/theme/Background.svelte';
 	import { cardVars } from '#lib/theme/appearance.js';
 	import { themeVars } from '#lib/theme/themes.js';
+	import { dashboardReturnHref } from '#lib/ui/last-desk.js';
 	import Panel from '#lib/ui/Panel.svelte';
 	import ServiceLogo from '#lib/ui/ServiceLogo.svelte';
 	import AddSourceForm from '#lib/ui/settings/AddSourceForm.svelte';
@@ -17,6 +18,10 @@
 	import { logoOf } from '#lib/widgets/services/logos.js';
 
 	let { data } = $props();
+	let backHref = $state('/');
+	onMount(() => {
+		backHref = dashboardReturnHref();
+	});
 
 	/** Pourquoi la visite est locale ou extérieure, en clair. */
 	const REASONS = {
@@ -310,7 +315,9 @@
 						>{t('SE DÉCONNECTER')}</button
 					>
 				{/if}
-				<a class="cmd cw-chain-item" href="/" data-sveltekit-reload>← {t('TABLEAU DE BORD')}</a>
+				<a class="cmd cw-chain-item" href={backHref} data-sveltekit-reload
+					>← {t('TABLEAU DE BORD')}</a
+				>
 			</div>
 		</header>
 

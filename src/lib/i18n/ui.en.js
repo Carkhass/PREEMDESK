@@ -2754,5 +2754,20 @@ export const UI_EN = {
 
 	// Carte Stockage : choix de vue dans la roue crantée
 	Baies: 'Bays',
-	TOTAL: 'TOTAL'
+	TOTAL: 'TOTAL',
+
+	// Mode édition : barre refondue & tiroir bibliothèque
+	NOUVEAU: 'NEW',
+	'Fermer la bibliothèque': 'Close library',
+	'Glisser : déplacer · Bords : taille · L : verrouiller · Suppr : retirer':
+		'Drag: move · Edges: resize · L: lock · Del: remove',
+	'écran {w}×{h}': 'screen {w}×{h}',
+	'Fenêtre : {w}×{h} px · Grille : {cols}×{rows} cases':
+		'Window: {w}×{h} px · Grid: {cols}×{rows} cells',
+	'Grille : {cols}×{rows} cases': 'Grid: {cols}×{rows} cells',
+
+	// Carte Flux : hôtes repliables et légende filtrable
+	'Déplier {name}': 'Expand {name}',
+	'Replier {name}': 'Collapse {name}',
+	'Masquer {name}': 'Hide {name}'
 };

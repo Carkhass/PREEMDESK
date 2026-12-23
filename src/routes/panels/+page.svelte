@@ -1,4 +1,5 @@
 <script>
+	import { onMount } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { page as pageStore } from '$app/state';
 	import { t } from '#lib/i18n/t.js';
@@ -13,10 +14,15 @@
 		tileDataKey
 	} from '#lib/panels.js';
 	import { themeVars, THEMES } from '#lib/theme/themes.js';
+	import { dashboardReturnHref } from '#lib/ui/last-desk.js';
 	import LcdPanel from '#lib/ui/LcdPanel.svelte';
 	import { parseDataKey } from '#lib/config/instances.js';
 
 	let { data } = $props();
+	let backHref = $state('/');
+	onMount(() => {
+		backHref = dashboardReturnHref();
+	});
 
 	/** @param {any} value */
 	const clone = (value) => JSON.parse(JSON.stringify(value));
@@ -361,7 +367,7 @@
 					{saving ? '…' : t('ENREGISTRER')}
 				</button>
 			{/if}
-			<a class="cw-card-action font-mono" href="/">← {t('TABLEAU')}</a>
+			<a class="cw-card-action font-mono" href={backHref} data-sveltekit-reload>← {t('TABLEAU')}</a>
 		</div>
 	</header>
 

@@ -37,6 +37,7 @@
 	import Panel from '#lib/ui/Panel.svelte';
 	import DeskNav from '#lib/ui/DeskNav.svelte';
 	import EditBar from '#lib/ui/EditBar.svelte';
+	import { rememberDesk } from '#lib/ui/last-desk.js';
 	import MobileOrder from '#lib/ui/MobileOrder.svelte';
 	import TabChooser from '#lib/ui/TabChooser.svelte';
 	import TopologyDetect from '#lib/ui/TopologyDetect.svelte';
@@ -359,8 +360,11 @@
 		url.searchParams.delete('alerttest');
 		goto(url, { shallow: true, replace: true });
 	});
-	/** La recherche dans la bibliothèque. */
+	/** La recherche dans la bibliothèque et son état ouvert/replié (ouvert par défaut en édition desktop). */
 	let libraryQuery = $state('');
+	let libraryOpen = $state(false);
+	/** Dimensions actuelles de la fenêtre (affichées dans la barre d'édition avec le nombre de cases). */
+	let viewport = $state({ w: 0, h: 0 });
 	/** `?cards=<source>` : VOIR SES CARTES, dans les réglages d'une API. Attend que le plateau soit mesuré. @type {string | null} */
 	let cardsWanted = $state(null);
 	onMount(async () => {
@@ -391,8 +395,8 @@
 		}
 		if (!editing) startEditing();
 		libraryQuery = name;
+		libraryOpen = true;
 		await tick();
-		document.getElementById('edit-library')?.showPopover();
 	}
 	/** Vus dans cette page, en attendant la réponse du serveur. @type {string[]} */
 	let seenHere = $state([]);
@@ -766,17 +770,17 @@
 
 	function fitTable() {
 		if (holdTable || !sheet) return;
+		viewport = { w: innerWidth, h: innerHeight };
 		barHeight = document.getElementById('edit-bar')?.offsetHeight ?? 0;
 		if (innerWidth <= MOBILE_MAX_WIDTH) {
 			table = null;
 			return;
 		}
 		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-		// La bibliothèque ouverte prend sa largeur à droite : le desk se réduit à sa gauche.
+		// La bibliothèque dockée à droite prend sa largeur : `offsetWidth` ignore la translation d'entrée.
 		const library = document.getElementById('edit-library');
-		const libraryAside = library?.matches(':popover-open')
-			? innerWidth - library.getBoundingClientRect().left
-			: 0;
+		const libraryAside =
+			libraryOpen && !deskViews[current]?.labels && library ? library.offsetWidth + rem : 0;
 		table = fitSheet(
 			{ width: sheet.offsetWidth, height: sheet.offsetHeight },
 			{ width: innerWidth, height: innerHeight },
@@ -797,27 +801,23 @@
 
 	/** En édition, le desk se pose entier sous la barre, à l'identique, et reprend sa place en sortant. */
 	$effect(() => {
+		const _open = libraryOpen;
+		const _labels = !!deskViews[current]?.labels;
+		void _open;
+		void _labels;
 		if (!editing || !sheet) {
 			table = null;
 			return;
 		}
-		fitTable();
+		tick().then(fitTable);
 		const observer = new ResizeObserver(fitTable);
 		observer.observe(sheet);
 		const bar = document.getElementById('edit-bar');
 		if (bar) observer.observe(bar);
 		addEventListener('resize', fitTable);
-		// La bibliothèque naît avec la barre d'édition, après cet effet : on l'écoute depuis le document,
-		// en capture, puisque `toggle` ne remonte pas.
-		/** @param {Event} event */
-		const onLibrary = (event) => {
-			if (/** @type {HTMLElement} */ (event.target).id === 'edit-library') fitTable();
-		};
-		document.addEventListener('toggle', onLibrary, true);
 		return () => {
 			observer.disconnect();
 			removeEventListener('resize', fitTable);
-			document.removeEventListener('toggle', onLibrary, true);
 		};
 	});
 
@@ -832,6 +832,11 @@
 	const current = $derived(Math.min(wantedDesk, desks.length - 1));
 	const desk = $derived(deskElements[current]);
 	const currentId = $derived(desks[current]?.id);
+	// Mémorise la vue active (desk ou PULSE) pour y revenir en quittant /settings ou /panels.
+	$effect(() => {
+		if (!desks.length) return;
+		rememberDesk(current === landingDesk(desks) ? null : currentId);
+	});
 	/** L'ordre de l'en-tête : la vue en étiquettes (POULS) en tête, l'onglet 0. */
 	const order = $derived(deskOrder(desks));
 	/** Desks déjà visités : un desk ne se monte qu'à la première visite. */
@@ -888,10 +893,11 @@
 		const layout = draft?.[scope];
 		if (!item?.variants || !layout?.plateau || deskViews[current]?.labels) return null;
 		const { cols, rows } = layout.plateau;
-		/** @type {{ label: string, onclick: () => void, pressed?: boolean }[]} */
+		/** @type {{ label: string, onclick: () => void, pressed?: boolean, confirm?: boolean }[]} */
 		const actions = [
 			{
 				label: t('VIDER'),
+				confirm: true,
 				onclick: () => {
 					updateDraft((current) => ({ ...current, widgets: [] }));
 					editMessage = t('Plateau vidé : ajoute les cartes voulues depuis la bibliothèque.');
@@ -913,9 +919,23 @@
 				}
 			});
 		}
+		const res = viewport.w && viewport.h ? `${viewport.w}×${viewport.h}` : '';
+		const grid = `${cols}×${rows}`;
+		const screenPx =
+			typeof screen !== 'undefined' && screen.width && screen.height
+				? ` · ${t('écran {w}×{h}', { w: screen.width, h: screen.height })}`
+				: '';
 		return {
-			label:
-				t('ÉCRAN {cols} × {rows}', { cols, rows }) + (item.target === 'new' ? t(' · NOUVEAU') : ''),
+			label: res ? `${res} · ${grid}` : t('ÉCRAN {cols} × {rows}', { cols, rows }),
+			badge: item.target === 'new' ? t('NOUVEAU') : undefined,
+			title: res
+				? t('Fenêtre : {w}×{h} px · Grille : {cols}×{rows} cases', {
+						w: viewport.w,
+						h: viewport.h,
+						cols,
+						rows
+					}) + screenPx
+				: t('Grille : {cols}×{rows} cases', { cols, rows }),
 			actions
 		};
 	});
@@ -1355,6 +1375,9 @@
 	function startEditing() {
 		playUi('open');
 		scrollTo(0, 0);
+		viewport = { w: innerWidth, h: innerHeight };
+		const targetIndex = Math.min(wantedDesk, data.layouts.desks.length - 1);
+		libraryOpen = innerWidth > MOBILE_MAX_WIDTH && !deskViews[targetIndex]?.labels;
 		parked = copy(data.layouts.desks);
 		// Sur le plateau, chaque desk s'édite au format plateau, à la taille de cet écran.
 		if (plateauWanted && plateauGrid) {
@@ -1416,6 +1439,7 @@
 
 	function stopEditing(silent = false) {
 		if (!silent) playUi('close');
+		libraryOpen = false;
 		draft = null;
 		parked = [];
 		wantedDesk = Math.min(wantedDesk, data.layouts.desks.length - 1);
@@ -2961,7 +2985,7 @@
 													<button
 														type="button"
 														class="empty-cta font-mono"
-														onclick={() => document.getElementById('edit-library')?.showPopover()}
+														onclick={() => (libraryOpen = true)}
 													>
 														{t('OUVRIR LA BIBLIOTHÈQUE')} →
 													</button>
@@ -3204,6 +3228,8 @@
 			oncancel={stopEditing}
 			onsave={saveLayout}
 			{desks}
+			{current}
+			onselectdesk={goToDesk}
 			motionMs={zoomMs}
 			onadddesk={addDesk}
 			onrenamedesk={renameDesk}
@@ -3211,6 +3237,7 @@
 			onremovedesk={removeDesk}
 			screen={screenBar}
 			borrowed={!!deskViews[current]?.labels}
+			bind:libraryOpen
 			bind:query={libraryQuery}
 			header={plateauOn && !data.kiosk
 				? {

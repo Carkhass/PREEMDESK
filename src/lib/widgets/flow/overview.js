@@ -114,3 +114,76 @@ export function litNodes(focus, links) {
 	}
 	return lit;
 }
+
+/**
+ * Chemin complet d'un bloc (ou d'un invité dans un hôte replié), en amont et en aval :
+ * utilisé au survol ou au verrouillage par clic pour isoler toute une chaîne de flux.
+ * @param {string | null} focus
+ * @param {{ from: string, to: string, guests?: string[] }[]} links
+ * @param {Map<string, string[]>} [frames] Hôtes -> liste de leurs invités.
+ * @returns {{ nodes: Set<string>, links: Set<any> } | null}
+ */
+export function flowPath(focus, links, frames = new Map()) {
+	if (!focus) return null;
+	/** @type {Map<string, string>} */
+	const hostOf = new Map();
+	for (const [host, guests] of frames) {
+		for (const guest of guests) hostOf.set(guest, host);
+	}
+	const host = hostOf.get(focus);
+	const starts = new Set([focus]);
+	// Cliquer un hôte allume aussi ses invités.
+	for (const guest of frames.get(focus) ?? []) starts.add(guest);
+
+	/** @param {any} link */
+	const touchesFocusGuest = (link) => !host || !link.guests?.length || link.guests.includes(focus);
+
+	const up = new Set(starts);
+	const down = new Set(starts);
+	/** @type {Set<any>} */
+	const activeLinks = new Set();
+
+	// Si l'élément visé est une puce d'invité dans un hôte replié, on part de ses liens porteurs.
+	if (host) {
+		for (const link of links) {
+			if (link.to === host && touchesFocusGuest(link)) {
+				activeLinks.add(link);
+				up.add(link.from);
+				up.add(host);
+			}
+			if (link.from === host && touchesFocusGuest(link)) {
+				activeLinks.add(link);
+				down.add(link.to);
+				down.add(host);
+			}
+		}
+	}
+
+	let changed = true;
+	while (changed) {
+		changed = false;
+		for (const link of links) {
+			if (up.has(link.to) && (link.to !== host || touchesFocusGuest(link))) {
+				if (!activeLinks.has(link)) activeLinks.add(link);
+				if (!up.has(link.from)) {
+					up.add(link.from);
+					changed = true;
+				}
+			}
+			if (down.has(link.from) && (link.from !== host || touchesFocusGuest(link))) {
+				if (!activeLinks.has(link)) activeLinks.add(link);
+				if (!down.has(link.to)) {
+					down.add(link.to);
+					changed = true;
+				}
+			}
+		}
+	}
+
+	const nodes = new Set([...up, ...down]);
+	for (const id of [...nodes]) {
+		const parent = hostOf.get(id);
+		if (parent) nodes.add(parent);
+	}
+	return { nodes, links: activeLinks };
+}
