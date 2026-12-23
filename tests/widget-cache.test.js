@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { emptyEntry, readEntry, within } from '#lib/providers/widget-cache.js';
+import { sourcesCacheKey } from '#lib/providers/index.server.js';
 import { request } from '#lib/providers/http.server.js';
 import { jsonClient, unreachable } from '#lib/providers/json.js';
 
@@ -109,4 +110,50 @@ test('réponses : une échéance totale, même quand le service lâche un octet 
 		message: 'délai total dépassé'
 	});
 	assert.ok(Date.now() - started < 1000);
+});
+
+test('cache serveur : les options d’affichage des cartes ne vident pas le cache des sources', () => {
+	const base = {
+		providers: { proxmox: { url: 'https://pve.local' } },
+		services: [{ name: 'Media', items: [{ name: 'Plex', url: 'http://plex.local' }] }],
+		appearance: { theme: 'signature' },
+		layouts: {
+			desktop: {
+				columns: ['1fr'],
+				widgets: [
+					{ type: 'services', col: 1, options: { size: 'sm', sort: 'status', groupBy: true } },
+					{ type: 'storage', col: 1, options: { view: 'bars' } },
+					{ type: 'node', col: 1, options: { cpu: 'ring', ram: 'ring' } },
+					{ type: 'home', col: 1, options: { entities: ['sensor.temp'] } }
+				]
+			},
+			desks: [
+				{
+					id: 'vue',
+					name: 'VUE',
+					labels: { bio: true },
+					widgets: [{ type: 'services', options: { size: 'sm' } }]
+				}
+			]
+		}
+	};
+	const displayChanged = structuredClone(base);
+	displayChanged.layouts.desktop.widgets[0].options = { size: 'lg', sort: 'name', groupBy: false };
+	displayChanged.layouts.desktop.widgets[1].options = { view: 'ring' };
+	displayChanged.layouts.desktop.widgets[2].options = { cpu: 'beat', ram: 'level' };
+	displayChanged.layouts.desks[0].name = 'PULSE';
+	displayChanged.layouts.desks[0].widgets[0].options = { size: 'lg' };
+	assert.equal(
+		sourcesCacheKey(base),
+		sourcesCacheKey(displayChanged),
+		'taille/tri Services, vue Stockage/Hyperviseur et noms de desks conservent le cache'
+	);
+
+	const dataChanged = structuredClone(base);
+	dataChanged.layouts.desktop.widgets[3].options = { entities: ['sensor.temp', 'sensor.power'] };
+	assert.notEqual(
+		sourcesCacheKey(base),
+		sourcesCacheKey(dataChanged),
+		'une nouvelle entité Home Assistant invalide le cache'
+	);
 });

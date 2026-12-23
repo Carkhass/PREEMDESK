@@ -294,11 +294,14 @@ export function resolveLayout(layout, appearance) {
 				links: { logos: serviceLogos }
 			};
 		}
-		const resolvedSize = serviceSize === 'sm' && servicesXl ? 'lg' : serviceSize;
-		const deskServicesSize =
+		const rawServiceSize = serviceSize === 'sm' && servicesXl ? 'lg' : serviceSize;
+		const resolvedSize = rawServiceSize === 'md' ? 'lg' : rawServiceSize;
+		const rawDeskSize =
 			layout.widgets.find((item) => item.type === 'services')?.options?.size ?? resolvedSize;
+		const deskServicesSize = rawDeskSize === 'md' ? 'lg' : rawDeskSize;
 		if (type === 'services') {
-			options.size ??= resolvedSize;
+			const raw = options.size ?? resolvedSize;
+			options.size = raw === 'md' ? 'lg' : raw;
 			options.xl = options.size === 'lg';
 			options.groupBy ??= serviceGroupBy;
 			options.compactPods ??= serviceCompactPods;

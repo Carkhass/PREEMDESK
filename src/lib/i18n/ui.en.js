@@ -891,9 +891,7 @@ export const UI_EN = {
 	'Affiche les conteneurs sans lien en puces dans chaque socle.':
 		'Displays unlinked containers as compact chips inside each section.',
 	'Taille des tuiles': 'Tile size',
-	'Taille des tuiles : {size}. Changer de taille.': 'Tile size: {size}. Change size.',
-	'S : ligne · M : tuile fixe · L : remplit la carte.':
-		'S: single row · M: fixed tile · L: fills the card.',
+	'S : ligne · L : tuile.': 'S: single row · L: tile.',
 	'Grouper par gestionnaire': 'Group by manager',
 	'Sépare Proxmox, Portainer et les autres en socles.':
 		'Separates Proxmox, Portainer and others into sections.',

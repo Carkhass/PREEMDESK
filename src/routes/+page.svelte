@@ -2389,6 +2389,63 @@
 		await invalidateAll();
 	}
 
+	/** Options Services appliquées immédiatement à l'écran pendant l'écriture YAML. @type {Record<string, Record<string, unknown>>} */
+	let optimisticServices = $state({});
+	/** File sérialisée par carte Services pour absorber les clics rapides sans 409. @type {Map<string, { deskId: string, slotKey: string, slot: any, patch: Record<string, unknown>, busy: boolean }>} */
+	const serviceWriteQueue = new Map();
+
+	/** @param {any} slot */
+	const servicesOptionsOf = (slot) => {
+		const over = optimisticServices[`${currentId}:${slot.key}`];
+		return over ? { ...slot.options, ...over } : slot.options;
+	};
+
+	/**
+	 * Applique tout de suite un choix d'affichage Services (taille, tri, socles, conteneurs compacts)
+	 * puis écrit le YAML en file sérialisée pour ne pas bloquer l'interface ni provoquer de 409.
+	 * @param {any} slot
+	 * @param {Record<string, unknown>} patch
+	 */
+	async function changeServicesOptions(slot, patch) {
+		const deskId = currentId;
+		const id = `${deskId}:${slot.key}`;
+		optimisticServices = {
+			...optimisticServices,
+			[id]: { ...(optimisticServices[id] ?? {}), ...patch }
+		};
+		const entry = serviceWriteQueue.get(id) ?? {
+			deskId,
+			slotKey: slot.key,
+			slot,
+			patch: {},
+			busy: false
+		};
+		entry.slot = slot;
+		entry.patch = { ...entry.patch, ...patch };
+		serviceWriteQueue.set(id, entry);
+		if (entry.busy) return '';
+		entry.busy = true;
+		let lastError = '';
+		try {
+			while (Object.keys(entry.patch).length) {
+				const nextPatch = entry.patch;
+				entry.patch = {};
+				const freshSlot =
+					deskViews
+						.find((view) => view.id === entry.deskId)
+						?.stack.find((item) => item.key === entry.slotKey) ?? entry.slot;
+				lastError = await writeCard(freshSlot, { cardServices: { options: nextPatch } });
+				if (lastError) break;
+			}
+		} finally {
+			entry.busy = false;
+			serviceWriteQueue.delete(id);
+			const { [id]: _done, ...rest } = optimisticServices;
+			optimisticServices = rest;
+		}
+		return lastError;
+	}
+
 	/**
 	 * Écrit un choix fait depuis une carte du desk affiché (ses caméras, ses machines, ses vues), pour
 	 * cette carte seule, en une écriture même s'il en touche plusieurs. Rend le refus du serveur, ou une
@@ -2607,9 +2664,9 @@
 	{#snippet servicesControls()}
 		<ServicesControls
 			{appearance}
-			options={slot.options}
+			options={servicesOptionsOf(slot)}
 			onchange={data.edit.enabled && !editing && !data.emptyInstance
-				? (/** @type {any} */ patch) => writeCard(slot, { cardServices: { options: patch } })
+				? (/** @type {any} */ patch) => changeServicesOptions(slot, patch)
 				: undefined}
 			arranging={arrangingServices}
 			saving={savingServiceOrder}
@@ -2664,7 +2721,7 @@
 				>
 					<Component
 						{...widgetProps(slot.dataKey)}
-						options={slot.options}
+						options={slot.type === 'services' ? servicesOptionsOf(slot) : slot.options}
 						searching={!!query.trim()}
 						tabs={slot.type === 'services' ? servicesControls : undefined}
 						oncams={slot.type === 'cameras' && active && data.edit.enabled && !editing

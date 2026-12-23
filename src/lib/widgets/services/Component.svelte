@@ -13,12 +13,11 @@
 	import {
 		boardRows,
 		filterServices,
-		mdGrid,
 		moveWithin,
 		orderServices,
+		planTileSections,
 		serviceGroupIds,
-		sortServices,
-		xlGrid
+		sortServices
 	} from './filter.js';
 
 	/**
@@ -327,8 +326,10 @@
 	const rowPx = $derived(
 		coarse ? Math.max(2.75 * rem, 44) : (options.xl ? 2.3 : options.airy ? 1.9 : 1.75) * rem
 	);
-	/** Taille affichée (le réordonnancement garde le registre `sm` groupé). */
-	const size = $derived(arranging ? 'sm' : (options.size ?? (options.xl ? 'lg' : 'sm')));
+	/** Taille affichée (le réordonnancement garde le registre `sm` groupé ; `md` legacy = `lg`). */
+	const size = $derived(
+		arranging || (options.size ?? (options.xl ? 'lg' : 'sm')) === 'sm' ? 'sm' : 'lg'
+	);
 	const groupBy = $derived(arranging ? true : options.groupBy !== false);
 	const compactPods = $derived(arranging ? false : options.compactPods !== false);
 	/** Sections effectivement affichées (groupées par gestionnaire ou à plat).
@@ -390,7 +391,7 @@
 		const fitting = Math.max(1, Math.floor((boardHeight - headerPx - stripEst) / rowPx));
 		return Math.max(nameOnly, Math.min(withMeta, fitting));
 	});
-	/** Tuiles principales d'une section pour `md` et `lg` (services + pods en panne uniquement). @param {any} section */
+	/** Tuiles principales d'une section pour `lg` (services + pods en panne uniquement). @param {any} section */
 	function mainEntriesOf(section) {
 		return [
 			...section.failing.map((/** @type {any} */ dot) => ({
@@ -405,77 +406,44 @@
 			}))
 		];
 	}
-	/** Part de largeur d'un socle en `md` et `lg` : ses tuiles, et ses pods calmes en puces. @param {any} section */
-	const shareOf = (section) => Math.max(1, section.mainCount + Math.ceil(section.calm.length / 4));
-	/** Hauteur estimée des pods calmes d'un socle large de `width` px. @param {any} section @param {number} width */
-	function podsHeight(section, width) {
-		const count = section.calm.length;
-		if (!count) return 0;
-		const cols = Math.max(1, Math.floor(width / ((compactPods ? 6.5 : 11) * rem)));
-		return Math.ceil(count / cols) * (compactPods ? 1.3 : 1.75) * rem + 1.55 * rem;
-	}
-	/** Sections du mode `md` : la largeur de chaque socle (15 rem, puis sa part du reste) et sa grille. */
-	const mdSections = $derived.by(() => {
-		if (size !== 'md') return [];
-		const total = displaySections.reduce(
-			(/** @type {number} */ sum, /** @type {any} */ section) => sum + shareOf(section),
-			0
-		);
-		const free = boardWidth - (displaySections.length - 1) * 0.75 * rem;
-		const base = Math.min(15 * rem, free / displaySections.length);
-		return displaySections.map((/** @type {any} */ section) => {
-			const share = shareOf(section);
-			const width =
-				base +
-				((free - base * displaySections.length) * share) / total -
-				(section.name ? 1.2 * rem : 0);
-			const height =
-				boardHeight - (section.name ? SOCLE_HEAD_REM * rem : 0) - podsHeight(section, width);
-			const items = mainEntriesOf(section);
-			return {
-				section,
-				items,
-				share,
-				grid: mdGrid(items.length, width, boardHeight ? Math.max(1, height) : 0, {
-					width: 13.5 * rem,
-					height: 4.1 * rem,
-					gap: 0.45 * rem,
-					minWidth: 10 * rem
-				})
-			};
-		});
-	});
-	/** Sections du mode `lg` avec leur grille adaptative calculée sur leur part de largeur. */
-	const lgSections = $derived.by(() => {
+	/** Sections du mode tuiles (`lg`) : colonnes entières par socle pour une largeur de tuile uniforme. */
+	const tileSections = $derived.by(() => {
 		if (size !== 'lg') return [];
-		const list = displaySections.map((/** @type {any} */ section) => {
+		const entries = displaySections.map((/** @type {any} */ section) => {
 			const items = mainEntriesOf(section);
 			return {
 				section,
 				items,
-				share: shareOf(section)
+				spec: {
+					items: items.length,
+					pods: section.calm.length,
+					hasHeader: Boolean(section.name)
+				}
 			};
 		});
-		const totalShare =
-			list.reduce((/** @type {number} */ sum, /** @type {any} */ entry) => sum + entry.share, 0) ||
-			1;
-		const gaps = Math.max(0, list.length - 1) * (MANAGER_GAP_REM * rem + 1);
-		const usableW = Math.max(160, boardWidth - gaps);
-		return list.map(
-			(/** @type {{ section: any, items: any[], share: number }} */ { section, items, share }) => {
-				const width = Math.max(140, (usableW * share) / totalShare);
-				const height = Math.max(
-					90,
-					boardHeight - (section.name ? SOCLE_HEAD_REM * rem : 0) - podsHeight(section, width)
-				);
-				return {
-					section,
-					items,
-					share,
-					grid: xlGrid(items.length, width, height, 2.45, Math.max(140, 10 * rem))
-				};
+		const plans = planTileSections(
+			entries.map((entry) => entry.spec),
+			boardWidth,
+			boardHeight,
+			{
+				tileWidth: 13.5 * rem,
+				tileHeight: 4.1 * rem,
+				tileGap: 0.45 * rem,
+				minTileWidth: 10.5 * rem,
+				maxTileWidth: 22 * rem,
+				sectionGap: 0.75 * rem,
+				sectionPad: 1.2 * rem,
+				headerHeight: SOCLE_HEAD_REM * rem,
+				podColWidth: (compactPods ? 6.5 : 12.4) * rem,
+				podRowHeight: (compactPods ? 1.3 : 1.75) * rem,
+				podChrome: 1.55 * rem
 			}
 		);
+		return entries.map((entry, i) => ({
+			section: entry.section,
+			items: entry.items,
+			grid: plans[i]
+		}));
 	});
 	/** Colonnes d'un gestionnaire : c'est sa part de largeur, pour que toutes les lignes se valent. */
 	const columnsOf = (/** @type {number} */ count) => Math.ceil(count / rows);
@@ -896,36 +864,12 @@
 					{t('Aucun service dans cette rubrique.')}
 				</p>
 			{:else if size === 'lg'}
-				<div class="xl-sections">
-					{#each lgSections as { section, items, share, grid } (section.id)}
-						<section
-							class="xl-section"
-							class:cw-socle={!!section.name}
-							style="--share:{share}"
-							aria-label={section.name || t('Services')}
-						>
-							{@render managerHead(section)}
-							{#if items.length}
-								<ul
-									class="xl-grid m-0 list-none p-0"
-									style="--xl-cols:{grid.cols};--xl-rows:{grid.rows}"
-								>
-									{#each items as item ((item.pod ? 'pod:' : 'svc:') + item.from + ':' + item.name)}
-										{@render tileCard(item)}
-									{/each}
-								</ul>
-							{/if}
-							{@render sectionPods(section.calm)}
-						</section>
-					{/each}
-				</div>
-			{:else if size === 'md'}
 				<div class="md-wrap">
-					{#each mdSections as { section, items, share, grid } (section.id)}
+					{#each tileSections as { section, items, grid } (section.id)}
 						<section
 							class="md-section"
 							class:cw-socle={!!section.name}
-							style="--share:{share}"
+							style="--cols:{grid.cols}"
 							aria-label={section.name || t('Services')}
 						>
 							{@render managerHead(section)}
@@ -1273,9 +1217,7 @@
 	.manager:hover .manager-open,
 	.manager:focus-within .manager-open,
 	.md-section:hover .manager-open,
-	.md-section:focus-within .manager-open,
-	.xl-section:hover .manager-open,
-	.xl-section:focus-within .manager-open {
+	.md-section:focus-within .manager-open {
 		opacity: 1;
 	}
 	.manager-open:hover {
@@ -1515,8 +1457,8 @@
 	.pod.stopped {
 		color: var(--color-label);
 	}
-	/* Moyen (M) : tuiles 2 rangées de hauteur fixe (~2× une ligne `sm`), groupées ou à plat. */
-	/* Les socles côte à côte, comme en S et en L ; chacun prend sa part de largeur et range ses tuiles de haut en bas. */
+	/* Large (L) : tuiles 2 rangées de hauteur fixe (~2× une ligne `sm`), groupées ou à plat. */
+	/* Les socles côte à côte, dimensionnés au nombre exact de colonnes pour des tuiles uniformes. */
 	.md-wrap {
 		flex: 1;
 		min-width: 0;
@@ -1526,12 +1468,15 @@
 		overflow-y: auto;
 	}
 	.md-section {
-		flex: var(--share) 1 15rem;
+		flex: var(--cols) 1 0;
 		display: flex;
 		flex-direction: column;
 		gap: 0.45rem;
 		min-width: 0;
 		min-height: 0;
+	}
+	.md-section.cw-socle {
+		flex-basis: 1.2rem;
 	}
 	.md-grid {
 		display: grid;
@@ -1554,7 +1499,7 @@
 			--tap: 44px;
 		}
 	}
-	/* Socles côte à côte : la hauteur est comptée, les rangées qui débordent se partagent la place (`mdGrid`).
+	/* Socles côte à côte : la hauteur est comptée, les rangées qui débordent se partagent la place (`planTileSections`).
 	   Empilés (écran ou carte étroits), la page défile et les tuiles gardent leur taille. */
 	@media (min-width: 1180.02px) {
 		@container (min-width: 34.01rem) {
@@ -1567,30 +1512,6 @@
 				grid-template-rows: repeat(var(--rows), minmax(var(--tap, 0), 1fr));
 			}
 		}
-	}
-	/* Grand (L) : grille adaptative de tuiles horizontales (2 rangées), proportionnelle par socle si groupé. */
-	.xl-sections {
-		flex: 1;
-		min-width: 0;
-		min-height: 0;
-		display: flex;
-		gap: 0.75rem;
-	}
-	.xl-section {
-		flex: var(--share) 1 9rem;
-		min-width: 0;
-		min-height: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 0.45rem;
-	}
-	.xl-grid {
-		flex: 1;
-		min-height: 0;
-		display: grid;
-		grid-template-columns: repeat(var(--xl-cols), minmax(0, 1fr));
-		grid-template-rows: repeat(var(--xl-rows), minmax(0, 1fr));
-		gap: 0.5rem;
 	}
 	.xl-cell {
 		position: relative;
@@ -1615,15 +1536,15 @@
 		height: 100%;
 		min-width: 0;
 		min-height: 0;
-		padding: clamp(0.32rem, 10cqh, 0.78rem) clamp(0.5rem, 13cqh, 0.9rem)
-			clamp(0.32rem, 9cqh, 0.65rem) clamp(0.7rem, 15cqh, 1.05rem);
+		padding: clamp(0.3rem, 9cqh, 0.7rem) clamp(0.45rem, min(10cqh, 5cqw), 0.8rem)
+			clamp(0.3rem, 8cqh, 0.6rem) clamp(0.6rem, min(12cqh, 6cqw), 0.9rem);
 		background: linear-gradient(155deg, rgb(255 255 255 / 0.045), rgb(255 255 255 / 0.015) 60%);
 		box-shadow: inset 0 0 0 1px var(--color-line-soft);
 		clip-path: polygon(0 0, calc(100% - 0.55rem) 0, 100% 0.55rem, 100% 100%, 0 100%);
 		color: var(--color-bright);
 		text-decoration: none;
 		overflow: hidden;
-		--logo-size: clamp(1.65rem, 42cqh, 2.6rem);
+		--logo-size: clamp(1.2rem, min(32cqh, 16cqw), 2.1rem);
 		transition:
 			background 0.12s,
 			box-shadow 0.12s;
@@ -1668,18 +1589,18 @@
 	.xl-top {
 		display: flex;
 		align-items: center;
-		gap: clamp(0.4rem, 11cqh, 0.7rem);
+		gap: clamp(0.35rem, min(9cqh, 4.5cqw), 0.6rem);
 		min-width: 0;
 		min-height: 0;
 	}
 	.xl-name {
 		flex: 1;
 		min-width: 0;
-		font-size: clamp(1.15rem, 26cqh, 1.55rem);
+		font-size: clamp(0.84rem, min(18cqh, 8.2cqw), 1.15rem);
 		font-weight: 700;
-		line-height: 1;
-		letter-spacing: 0.02em;
-		translate: 0 0.06em;
+		line-height: 1.05;
+		letter-spacing: 0.015em;
+		translate: 0 0.04em;
 	}
 	.xl-tile.is-pod .xl-name {
 		font-family: var(--font-mono);
@@ -1708,7 +1629,7 @@
 		flex: 1;
 		min-width: 0;
 		color: var(--color-label);
-		font-size: clamp(0.72rem, 15cqh, 0.85rem);
+		font-size: clamp(0.68rem, min(14cqh, 6.5cqw), 0.82rem);
 		line-height: 1.2;
 	}
 	.xl-tile.warn .xl-meta {
@@ -1790,22 +1711,6 @@
 		width: min(var(--dot-size, 10px), 8px);
 		height: min(var(--dot-size, 10px), 8px);
 		box-shadow: none;
-	}
-	@media (max-width: 1180px) {
-		.xl-sections {
-			flex-direction: column;
-		}
-		.xl-section {
-			flex: none;
-		}
-		.xl-section + .xl-section {
-			padding-left: 0;
-			border-left: 0;
-		}
-		.xl-grid {
-			grid-template-rows: none;
-			grid-auto-rows: minmax(4.2rem, auto);
-		}
 	}
 
 	/* Ordonner : une ligne s'attrape partout, sa place reste marquée pendant que sa copie la suit. */

@@ -135,6 +135,144 @@ export function mdGrid(count, width, height, tile) {
 	return { ...xlGrid(count, width, Math.max(90, height), undefined, tile.minWidth), fill: true };
 }
 
+/**
+ * Taille L (tuiles) : répartit un nombre entier de colonnes par socle pour que toutes les tuiles
+ * gardent la même largeur visuelle d'un socle à l'autre, sans élargir inutilement un socle à 1 colonne.
+ * Phase 1 : résout les débordements verticaux sur le socle le plus haut tant que la largeur le permet.
+ * Phase 2 : évite des colonnes trop étirées (ex. vue à plat ou écran très large).
+ * @param {{ items: number, pods: number, hasHeader: boolean }[]} sections
+ * @param {number} width Largeur disponible du plateau, en px.
+ * @param {number} height Hauteur disponible, en px (0 tant que non mesurée).
+ * @param {{
+ *   tileWidth: number,
+ *   tileHeight: number,
+ *   tileGap: number,
+ *   minTileWidth: number,
+ *   maxTileWidth: number,
+ *   sectionGap: number,
+ *   sectionPad: number,
+ *   headerHeight: number,
+ *   podColWidth: number,
+ *   podRowHeight: number,
+ *   podChrome: number
+ * }} opts
+ * @returns {{ cols: number, rows: number, fill: boolean }[]}
+ */
+export function planTileSections(sections, width, height, opts) {
+	if (!sections.length) return [];
+	const {
+		tileWidth,
+		tileHeight,
+		tileGap,
+		minTileWidth,
+		maxTileWidth,
+		sectionGap,
+		sectionPad,
+		headerHeight,
+		podColWidth,
+		podRowHeight,
+		podChrome
+	} = opts;
+	const n = sections.length;
+	const overhead =
+		Math.max(0, n - 1) * sectionGap +
+		sections.reduce((sum, section) => sum + (section.hasHeader ? sectionPad : 0), 0);
+	const usableW = Math.max(minTileWidth, width - overhead);
+	const cols = sections.map(() => 1);
+	let totalCols = n;
+
+	const maxColsComfortable = Math.max(n, Math.floor(usableW / tileWidth));
+	const maxColsMin = Math.max(n, Math.floor(usableW / minTileWidth));
+
+	/** @param {number} c @param {number} tot */
+	const innerW = (c, tot) => Math.max(minTileWidth, (usableW * c) / tot);
+	/** @param {{ pods: number }} section @param {number} w */
+	const podsH = (section, w) => {
+		if (!section.pods) return 0;
+		const podCols = Math.max(1, Math.floor((w + tileGap) / podColWidth));
+		return Math.ceil(section.pods / podCols) * podRowHeight + podChrome;
+	};
+	/** @param {number} i @param {number} [c] @param {number} [tot] */
+	const needH = (i, c = cols[i], tot = totalCols) => {
+		const section = sections[i];
+		const head = section.hasHeader ? headerHeight : 0;
+		const rows = section.items ? Math.ceil(section.items / c) : 0;
+		const tilesH = rows ? rows * tileHeight + (rows - 1) * tileGap : 0;
+		return head + tilesH + podsH(section, innerW(c, tot));
+	};
+	/** @param {number} i */
+	const canSplit = (i) => {
+		const section = sections[i];
+		return section.items > cols[i] || (section.items === 0 && section.pods > cols[i]);
+	};
+
+	if (height > 0) {
+		while (totalCols < maxColsMin) {
+			let best = -1;
+			let bestOverflow = 0;
+			for (let i = 0; i < n; i += 1) {
+				if (!canSplit(i)) continue;
+				const overflow = needH(i) - height;
+				if (overflow > bestOverflow) {
+					bestOverflow = overflow;
+					best = i;
+				}
+			}
+			if (best === -1) break;
+			if (
+				needH(best, cols[best] + 1, totalCols + 1) >= needH(best) &&
+				totalCols >= maxColsComfortable
+			) {
+				break;
+			}
+			cols[best] += 1;
+			totalCols += 1;
+		}
+		while (totalCols < maxColsComfortable && usableW / totalCols > maxTileWidth) {
+			let best = -1;
+			let bestH = 0;
+			for (let i = 0; i < n; i += 1) {
+				if (!canSplit(i)) continue;
+				const h = needH(i);
+				if (h > bestH) {
+					bestH = h;
+					best = i;
+				}
+			}
+			if (best === -1) break;
+			cols[best] += 1;
+			totalCols += 1;
+		}
+	} else {
+		while (totalCols < maxColsComfortable) {
+			let best = -1;
+			let bestScore = 0;
+			for (let i = 0; i < n; i += 1) {
+				if (!canSplit(i)) continue;
+				const score = Math.ceil(sections[i].items / cols[i]) + sections[i].pods / (4 * cols[i]);
+				if (score > bestScore) {
+					bestScore = score;
+					best = i;
+				}
+			}
+			if (best === -1) break;
+			cols[best] += 1;
+			totalCols += 1;
+		}
+	}
+
+	return sections.map((section, i) => {
+		const c = cols[i];
+		const rows = Math.max(1, Math.ceil(section.items / c));
+		const w = innerW(c, totalCols);
+		const availTileH =
+			height > 0 ? height - (section.hasHeader ? headerHeight : 0) - podsH(section, w) : 0;
+		const tilesH = section.items ? rows * tileHeight + (rows - 1) * tileGap : 0;
+		const fill = height > 0 && section.items > 0 && tilesH > availTileH;
+		return { cols: c, rows, fill };
+	});
+}
+
 const STATE_RANK = { off: 0, warn: 1 };
 
 /**

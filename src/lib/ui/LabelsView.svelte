@@ -7,6 +7,7 @@
 	import { slide } from 'svelte/transition';
 	import { untrack } from 'svelte';
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
+	import BarePanel from '#lib/ui/BarePanel.svelte';
 	import Biotrace from '#lib/ui/Biotrace.svelte';
 	import { hottest, leadsOf, pulseOf } from '#lib/widgets/biomonitor.js';
 	import { cardSource, parseDataKey } from '#lib/config/instances.js';
@@ -663,16 +664,14 @@
 	});
 
 	/**
-	 * Les onglets : Services (l'accueil), puis chaque vue. Pas de chiffre sans raison : celui de Services, une
-	 * vue en défaut, la topologie pendant une panne.
+	 * Les onglets : Services (l'accueil), puis chaque vue. Pas de chiffre redondant : Services
+	 * affiche déjà son bilan juste dessous ; seules les vues en défaut ou la topologie en panne portent un badge.
 	 */
 	const tabs = $derived([
 		{
 			id: 'home',
 			label: servicesLabel ? 'SERVICES' : t('ACCUEIL'),
-			badge: servicesLabel?.summary.short
-				? { level: servicesLabel.summary.level, text: servicesLabel.summary.short }
-				: null
+			badge: null
 		},
 		...shownViews.map((label) => ({
 			id: label.slot.key,
@@ -1627,193 +1626,125 @@
 			</div>
 		</section>
 
-		<nav class="tabs" aria-label={t('Vues')}>
-			{#each tabs as tab (tab.id)}
-				<button
-					type="button"
-					class="tab"
-					aria-current={scene === tab.id ? 'page' : undefined}
-					onclick={() => {
-						if (scene !== tab.id) playUi('tab');
-						scene = tab.id;
-					}}
-					>{tab.label}{#if tab.badge}<span class="bd font-mono {tab.badge.level}"
-							>{tab.badge.text}</span
-						>{/if}</button
-				>
-			{/each}
-			{#if open.length && wide}
-				<span class="tsep" aria-hidden="true"></span>
-				<button
-					type="button"
-					class="tab cardtab"
-					aria-current={scene === 'cards' ? 'page' : undefined}
-					onclick={() => (scene = 'cards')}
-					>◆ {t('CARTES')}<span class="bd font-mono">{open.length}</span></button
-				>
-				<button
-					type="button"
-					class="tab-x font-mono"
-					onclick={closeAll}
-					aria-label={t('Fermer toutes les cartes et revenir à Services (Échap)')}
-					>✕<small>{t('ÉCHAP')}</small></button
-				>
-			{/if}
-			<span class="tabs-end">
-				<!-- Sans dock, ses messages (enregistrement refusé, carte refermée) passent ici. -->
-				{#if message && !docking}<span class="message" role="alert">{message}</span>{/if}
-				<button
-					bind:this={optionsBtn}
-					type="button"
-					class="page-gear"
-					popovertarget="{uid}-tabs"
-					title={t('Options de la page')}
-					aria-label={t('Options de la page')}
-				>
-					<svg viewBox="0 0 24 24" aria-hidden="true">
-						<circle cx="12" cy="12" r="3" />
-						<path
-							d="M12 2.5l1.6 2.6 3-.8.8 3 2.6 1.6-1.4 2.7 1.4 2.7-2.6 1.6-.8 3-3-.8L12 21.5l-1.6-2.6-3 .8-.8-3-2.6-1.6 1.4-2.7-1.4-2.7 2.6-1.6.8-3 3 .8z"
-						/>
-					</svg>
-				</button>
-				<div
-					bind:this={optionsMenu}
-					id="{uid}-tabs"
-					popover
-					role="dialog"
-					class="cw-panel cw-menu cw-settings pouls-options"
-					aria-label={t('Options de la page')}
-					onbeforetoggle={placeOptions}
-					ontoggle={placeOptions}
-				>
-					<div class="panel-head flex items-center justify-between gap-3">
-						<h2 class="cw-tag">{t('OPTIONS')}</h2>
-						<button
-							type="button"
-							class="close font-mono text-data"
-							popovertarget="{uid}-tabs"
-							popovertargetaction="hide">{t('FERMER')}</button
-						>
-					</div>
-					<div class="pouls-body">
-						<div class="group">
-							<h3 class="group-title">{t('AFFICHAGE')}</h3>
-							<label class="setting">
-								<span class="what">
-									<span class="name">{t('Biomoniteur')}</span>
-									<span class="hint"
-										>{t(
-											'Affiche le pouls en haut de la scène. Désactivé, il devient une ligne d’état.'
-										)}</span
-									>
-								</span>
-								<input
-									type="checkbox"
-									class="sr-only"
-									checked={vital}
-									onchange={(event) => showBio(event.currentTarget.checked)}
-								/>
-								<span class="switch" aria-hidden="true"></span>
-							</label>
-							<label class="setting last">
-								<span class="what">
-									<span class="name">{t('Dock des sondes')}</span>
-									<span class="hint"
-										>{t('Colonne de gauche. Masqué, la scène prend toute la largeur.')}</span
-									>
-								</span>
-								<input
-									type="checkbox"
-									class="sr-only"
-									checked={docking}
-									onchange={(event) => setDock(event.currentTarget.checked)}
-								/>
-								<span class="switch" aria-hidden="true"></span>
-							</label>
+		<div class="deck">
+			<nav class="tabs" aria-label={t('Vues')}>
+				{#each tabs as tab (tab.id)}
+					<button
+						type="button"
+						class="tab"
+						aria-current={scene === tab.id ? 'page' : undefined}
+						onclick={() => {
+							if (scene !== tab.id) playUi('tab');
+							scene = tab.id;
+						}}
+						>{tab.label}{#if tab.badge}<span class="bd font-mono {tab.badge.level}"
+								>{tab.badge.text}</span
+							>{/if}</button
+					>
+				{/each}
+				{#if open.length && wide}
+					<span class="tsep" aria-hidden="true"></span>
+					<button
+						type="button"
+						class="tab cardtab"
+						aria-current={scene === 'cards' ? 'page' : undefined}
+						onclick={() => (scene = 'cards')}
+						>◆ {t('CARTES')}<span class="bd font-mono">{open.length}</span></button
+					>
+					<button
+						type="button"
+						class="tab-x font-mono"
+						onclick={closeAll}
+						aria-label={t('Fermer toutes les cartes et revenir à Services (Échap)')}
+						>✕<small>{t('ÉCHAP')}</small></button
+					>
+				{/if}
+				<span class="tabs-end">
+					<!-- Sans dock, ses messages (enregistrement refusé, carte refermée) passent ici. -->
+					{#if message && !docking}<span class="message" role="alert">{message}</span>{/if}
+					<button
+						bind:this={optionsBtn}
+						type="button"
+						class="page-gear"
+						popovertarget="{uid}-tabs"
+						title={t('Options de la page')}
+						aria-label={t('Options de la page')}
+					>
+						<svg viewBox="0 0 24 24" aria-hidden="true">
+							<circle cx="12" cy="12" r="3" />
+							<path
+								d="M12 2.5l1.6 2.6 3-.8.8 3 2.6 1.6-1.4 2.7 1.4 2.7-2.6 1.6-.8 3-3-.8L12 21.5l-1.6-2.6-3 .8-.8-3-2.6-1.6 1.4-2.7-1.4-2.7 2.6-1.6.8-3 3 .8z"
+							/>
+						</svg>
+					</button>
+					<div
+						bind:this={optionsMenu}
+						id="{uid}-tabs"
+						popover
+						role="dialog"
+						class="cw-panel cw-menu cw-settings pouls-options"
+						aria-label={t('Options de la page')}
+						onbeforetoggle={placeOptions}
+						ontoggle={placeOptions}
+					>
+						<div class="panel-head flex items-center justify-between gap-3">
+							<h2 class="cw-tag">{t('OPTIONS')}</h2>
+							<button
+								type="button"
+								class="close font-mono text-data"
+								popovertarget="{uid}-tabs"
+								popovertargetaction="hide">{t('FERMER')}</button
+							>
 						</div>
-
-						{#if views.length || homeChoices.length}
+						<div class="pouls-body">
 							<div class="group">
-								<h3 class="group-title">{t('SCÈNE')}</h3>
-								{#if views.length}
-									<div class="setting" class:last={!homeChoices.length}>
-										<span class="what">
-											<span class="name">{t('Onglets')}</span>
-											<span class="hint">{tabsShownCount}/{views.length}</span>
-										</span>
-										<div class="segments" role="group" aria-label={t('ONGLETS')}>
-											{#each views as label (label.slot.key)}
-												<label class="segment">
-													<input
-														type="checkbox"
-														class="sr-only"
-														checked={!hiding.includes(label.slot.key)}
-														onchange={(event) =>
-															showLabel(label.slot.key, event.currentTarget.checked)}
-													/>
-													<span class="font-mono"
-														>{label.twin ? `${label.title} ${label.source}` : label.title}</span
-													>
-												</label>
-											{/each}
-										</div>
-									</div>
-								{/if}
-								{#if homeChoices.length}
-									<div class="setting last">
-										<span class="what">
-											<span class="name">{t('Accueil')}</span>
-											<span class="hint">{rail.length}/{homeChoices.length}</span>
-										</span>
-										<div class="segments" role="group" aria-label={t('ACCUEIL')}>
-											{#each homeChoices as choice (choice.key)}
-												<label class="segment">
-													<input
-														type="checkbox"
-														class="sr-only"
-														checked={!choice.type && !hiding.includes(choice.key)}
-														onchange={(event) => showHome(choice, event.currentTarget.checked)}
-													/>
-													<span class="font-mono">{choice.title}</span>
-												</label>
-											{/each}
-										</div>
-									</div>
-								{/if}
+								<h3 class="group-title">{t('AFFICHAGE')}</h3>
+								<label class="setting">
+									<span class="what">
+										<span class="name">{t('Biomoniteur')}</span>
+										<span class="hint"
+											>{t(
+												'Affiche le pouls en haut de la scène. Désactivé, il devient une ligne d’état.'
+											)}</span
+										>
+									</span>
+									<input
+										type="checkbox"
+										class="sr-only"
+										checked={vital}
+										onchange={(event) => showBio(event.currentTarget.checked)}
+									/>
+									<span class="switch" aria-hidden="true"></span>
+								</label>
+								<label class="setting last">
+									<span class="what">
+										<span class="name">{t('Dock des sondes')}</span>
+										<span class="hint"
+											>{t('Colonne de gauche. Masqué, la scène prend toute la largeur.')}</span
+										>
+									</span>
+									<input
+										type="checkbox"
+										class="sr-only"
+										checked={docking}
+										onchange={(event) => setDock(event.currentTarget.checked)}
+									/>
+									<span class="switch" aria-hidden="true"></span>
+								</label>
 							</div>
-						{/if}
 
-						{#if dockChoices.length}
-							<div class="group">
-								<h3 class="group-title pouls-group-head">
-									<span
-										>{t('SONDES DU DOCK')}
-										<span class="pouls-count">· {dockShownCount}/{dockChoices.length}</span></span
-									>
-									{#if docking}
-										<span class="pouls-bulk font-mono">
-											<button
-												type="button"
-												class:active={dockShownCount === dockChoices.length}
-												onclick={() => setAllProbes(true)}>{t('Tout')}</button
-											>
-											<span aria-hidden="true">/</span>
-											<button
-												type="button"
-												class:active={dockShownCount === 0}
-												onclick={() => setAllProbes(false)}>{t('Alerte seule')}</button
-											>
-										</span>
-									{/if}
-								</h3>
-								{#if docking}
-									<div class="setting stack last">
-										<span class="hint">{t('Décochée : affichée en alerte uniquement.')}</span>
-										{#if singleProbes.length}
-											<div class="seg-grid" role="group" aria-label={t('SONDES DU DOCK')}>
-												{#each singleProbes as label (label.slot.key)}
-													<label class="segment" title={label.title}>
+							{#if views.length || homeChoices.length}
+								<div class="group">
+									<h3 class="group-title">{t('SCÈNE')}</h3>
+									{#if views.length}
+										<div class="setting" class:last={!homeChoices.length}>
+											<span class="what">
+												<span class="name">{t('Onglets')}</span>
+												<span class="hint">{tabsShownCount}/{views.length}</span>
+											</span>
+											<div class="segments" role="group" aria-label={t('ONGLETS')}>
+												{#each views as label (label.slot.key)}
+													<label class="segment">
 														<input
 															type="checkbox"
 															class="sr-only"
@@ -1821,17 +1752,68 @@
 															onchange={(event) =>
 																showLabel(label.slot.key, event.currentTarget.checked)}
 														/>
-														<span class="font-mono">{label.title}</span>
+														<span class="font-mono"
+															>{label.twin ? `${label.title} ${label.source}` : label.title}</span
+														>
 													</label>
 												{/each}
 											</div>
+										</div>
+									{/if}
+									{#if homeChoices.length}
+										<div class="setting last">
+											<span class="what">
+												<span class="name">{t('Accueil')}</span>
+												<span class="hint">{rail.length}/{homeChoices.length}</span>
+											</span>
+											<div class="segments" role="group" aria-label={t('ACCUEIL')}>
+												{#each homeChoices as choice (choice.key)}
+													<label class="segment">
+														<input
+															type="checkbox"
+															class="sr-only"
+															checked={!choice.type && !hiding.includes(choice.key)}
+															onchange={(event) => showHome(choice, event.currentTarget.checked)}
+														/>
+														<span class="font-mono">{choice.title}</span>
+													</label>
+												{/each}
+											</div>
+										</div>
+									{/if}
+								</div>
+							{/if}
+
+							{#if dockChoices.length}
+								<div class="group">
+									<h3 class="group-title pouls-group-head">
+										<span
+											>{t('SONDES DU DOCK')}
+											<span class="pouls-count">· {dockShownCount}/{dockChoices.length}</span></span
+										>
+										{#if docking}
+											<span class="pouls-bulk font-mono">
+												<button
+													type="button"
+													class:active={dockShownCount === dockChoices.length}
+													onclick={() => setAllProbes(true)}>{t('Tout')}</button
+												>
+												<span aria-hidden="true">/</span>
+												<button
+													type="button"
+													class:active={dockShownCount === 0}
+													onclick={() => setAllProbes(false)}>{t('Alerte seule')}</button
+												>
+											</span>
 										{/if}
-										{#each twinProbeGroups as [title, groupLabels] (title)}
-											<div class="pouls-twin">
-												<span class="pouls-twin-label font-mono">{title}</span>
-												<div class="segments" role="group" aria-label={title}>
-													{#each groupLabels as label (label.slot.key)}
-														<label class="segment">
+									</h3>
+									{#if docking}
+										<div class="setting stack last">
+											<span class="hint">{t('Décochée : affichée en alerte uniquement.')}</span>
+											{#if singleProbes.length}
+												<div class="seg-grid" role="group" aria-label={t('SONDES DU DOCK')}>
+													{#each singleProbes as label (label.slot.key)}
+														<label class="segment" title={label.title}>
 															<input
 																type="checkbox"
 																class="sr-only"
@@ -1839,69 +1821,92 @@
 																onchange={(event) =>
 																	showLabel(label.slot.key, event.currentTarget.checked)}
 															/>
-															<span class="font-mono">{label.source}</span>
+															<span class="font-mono">{label.title}</span>
 														</label>
 													{/each}
 												</div>
-											</div>
-										{/each}
+											{/if}
+											{#each twinProbeGroups as [title, groupLabels] (title)}
+												<div class="pouls-twin">
+													<span class="pouls-twin-label font-mono">{title}</span>
+													<div class="segments" role="group" aria-label={title}>
+														{#each groupLabels as label (label.slot.key)}
+															<label class="segment">
+																<input
+																	type="checkbox"
+																	class="sr-only"
+																	checked={!hiding.includes(label.slot.key)}
+																	onchange={(event) =>
+																		showLabel(label.slot.key, event.currentTarget.checked)}
+																/>
+																<span class="font-mono">{label.source}</span>
+															</label>
+														{/each}
+													</div>
+												</div>
+											{/each}
+										</div>
+									{:else}
+										<p class="pouls-muted font-mono">
+											{t(
+												'Dock masqué — active « Dock des sondes » ci-dessus pour choisir ses capteurs.'
+											)}
+										</p>
+									{/if}
+								</div>
+							{/if}
+						</div>
+						<p class="pouls-foot m-0 font-mono text-micro text-label">
+							{t('Enregistré immédiatement dans le YAML.')}
+						</p>
+					</div>
+				</span>
+			</nav>
+
+			<div class="content">
+				{#if scene === 'cards'}
+					<div
+						class="scene-grid"
+						class:stacked={!useGrid}
+						bind:this={grid}
+						style={layout
+							? `grid-template-columns:repeat(${layout.columns}, minmax(0, 1fr));grid-template-rows:repeat(${layout.rows}, minmax(0, 1fr))`
+							: undefined}
+					>
+						{#each wide ? openSlots.filter((slot) => !layout || placeOf(slot.key)) : [] as slot (slot.key)}
+							{@render openCard(slot, layout ? cellStyle(slot.key) : sizeOf(slot.type))}
+						{/each}
+					</div>
+				{:else if viewSlot}
+					<div class="scene-cell view-cell" style={wide ? '' : heightOf(viewSlot.type)}>
+						<div class="scene-card">
+							<BarePanel>{@render card(viewSlot)}</BarePanel>
+						</div>
+					</div>
+				{:else}
+					<div class="home" class:solo={!rail.length || !servicesLabel}>
+						{#if servicesLabel}
+							{@const slot = servicesLabel.slot}
+							<div class="scene-cell" style={wide ? '' : heightOf('services')}>
+								<div class="scene-card">
+									<BarePanel>
+										{@render card({ ...slot, options: { ...slot.options, airy: true } })}
+									</BarePanel>
+								</div>
+							</div>
+						{/if}
+						{#if rail.length}
+							<div class="rail" style="--n:{rail.length}">
+								{#each rail as label (label.slot.key)}
+									<div class="scene-cell" style={wide ? '' : heightOf(label.slot.type)}>
+										<div class="scene-card">{@render card(label.slot)}</div>
 									</div>
-								{:else}
-									<p class="pouls-muted font-mono">
-										{t(
-											'Dock masqué — active « Dock des sondes » ci-dessus pour choisir ses capteurs.'
-										)}
-									</p>
-								{/if}
+								{/each}
 							</div>
 						{/if}
 					</div>
-					<p class="pouls-foot m-0 font-mono text-micro text-label">
-						{t('Enregistré immédiatement dans le YAML.')}
-					</p>
-				</div>
-			</span>
-		</nav>
-
-		<div class="content">
-			{#if scene === 'cards'}
-				<div
-					class="scene-grid"
-					class:stacked={!useGrid}
-					bind:this={grid}
-					style={layout
-						? `grid-template-columns:repeat(${layout.columns}, minmax(0, 1fr));grid-template-rows:repeat(${layout.rows}, minmax(0, 1fr))`
-						: undefined}
-				>
-					{#each wide ? openSlots.filter((slot) => !layout || placeOf(slot.key)) : [] as slot (slot.key)}
-						{@render openCard(slot, layout ? cellStyle(slot.key) : sizeOf(slot.type))}
-					{/each}
-				</div>
-			{:else if viewSlot}
-				<div class="scene-cell view-cell" style={wide ? '' : heightOf(viewSlot.type)}>
-					<div class="scene-card">{@render card(viewSlot)}</div>
-				</div>
-			{:else}
-				<div class="home" class:solo={!rail.length || !servicesLabel}>
-					{#if servicesLabel}
-						{@const slot = servicesLabel.slot}
-						<div class="scene-cell" style={wide ? '' : heightOf('services')}>
-							<div class="scene-card">
-								{@render card({ ...slot, options: { ...slot.options, airy: true } })}
-							</div>
-						</div>
-					{/if}
-					{#if rail.length}
-						<div class="rail" style="--n:{rail.length}">
-							{#each rail as label (label.slot.key)}
-								<div class="scene-cell" style={wide ? '' : heightOf(label.slot.type)}>
-									<div class="scene-card">{@render card(label.slot)}</div>
-								</div>
-							{/each}
-						</div>
-					{/if}
-				</div>
-			{/if}
+				{/if}
+			</div>
 		</div>
 	</div>
 
@@ -2831,43 +2836,67 @@
 		color: var(--color-label);
 	}
 
-	.tabs {
+	/* Onglets collés directement sur le bord supérieur de la carte active (aucune barre séparée au-dessus). */
+	.deck {
+		flex: 1;
+		min-height: 0;
 		display: flex;
-		align-items: stretch;
+		flex-direction: column;
+		gap: 0;
+	}
+	.tabs {
+		--ptab-h: 1.45rem;
+		position: relative;
+		z-index: 2;
+		display: flex;
+		align-items: flex-end;
 		flex-wrap: wrap;
-		gap: 2px;
-		border-bottom: 1px solid var(--color-line);
-		/* Le gris des onglets reste lisible sur un fond d'écran chargé. */
-		background: rgb(0 0 0 / 0.88);
-		backdrop-filter: var(--card-blur, none);
+		gap: 0;
+		padding: 0;
+		border: 0;
+		background: none;
 	}
 	.tab {
-		display: flex;
+		display: inline-flex;
 		align-items: center;
-		gap: 0.5rem;
-		min-height: var(--hit);
-		padding: 0 0.8rem;
+		gap: 0.45rem;
+		height: var(--ptab-h);
+		margin-left: calc(-1 * var(--ptab-h) + 0.25rem);
+		padding: 0 calc(var(--ptab-h) + 0.35rem);
 		white-space: nowrap;
-		font: 700 0.94rem/1 var(--font-display);
-		letter-spacing: 0.1em;
+		font: 700 0.76rem/1 var(--font-display);
+		letter-spacing: 0.11em;
 		color: var(--color-label);
+		background: rgb(22 24 30 / 0.92);
+		clip-path: polygon(0 0, calc(100% - var(--ptab-h)) 0, 100% 100%, var(--ptab-h) 100%);
+		transition:
+			background 0.12s,
+			color 0.12s;
+	}
+	.tab:first-child {
+		margin-left: 0;
+		padding-left: 0.7rem;
+		clip-path: polygon(0 0, calc(100% - var(--ptab-h)) 0, 100% 100%, 0 100%);
 	}
 	.tab:hover {
+		background: rgb(38 42 52 / 0.96);
 		color: #fff;
 	}
 	.tab[aria-current='page'] {
-		color: #fff;
-		background: linear-gradient(
-			180deg,
-			transparent,
-			color-mix(in srgb, var(--acc) 14%, transparent)
-		);
-		box-shadow: inset 0 -2px 0 var(--acc);
+		position: relative;
+		z-index: 1;
+		color: #000;
+		background: var(--acc-fill);
+	}
+	.tab[aria-current='page'] .bd {
+		color: #000;
+		background: rgb(0 0 0 / 0.16);
+		border-color: rgb(0 0 0 / 0.25);
 	}
 	.bd {
-		padding: 0.25rem 0.375rem;
-		font-size: 0.69rem;
-		font-weight: 500;
+		padding: 0.18rem 0.32rem;
+		font-size: 0.64rem;
+		font-weight: 600;
 		line-height: 1;
 		letter-spacing: 0.02em;
 		color: var(--color-label);
@@ -2891,11 +2920,20 @@
 	.page-gear {
 		display: grid;
 		place-items: center;
-		min-width: var(--hit);
-		min-height: var(--hit);
+		min-width: 2rem;
+		min-height: var(--ptab-h);
 		border: 0;
 		background: transparent;
 		color: var(--color-label);
+	}
+	@media (pointer: coarse) {
+		.tabs {
+			--ptab-h: 44px;
+		}
+		.page-gear {
+			min-width: var(--hit);
+			min-height: var(--hit);
+		}
 	}
 	.page-gear:hover {
 		color: #fff;

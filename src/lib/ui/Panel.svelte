@@ -117,21 +117,26 @@
 	 */
 	let actions = $state();
 	let actionsBox = $state(0);
-	const actionsWidth = $derived(
-		actionsBox && actions
-			? [...actions.children].reduce(
-					(sum, node) =>
-						node.matches('[popover]')
-							? sum
-							: sum + /** @type {HTMLElement} */ (node).offsetWidth + 4,
-					0
-				)
-			: 0
-	);
-	const online = $derived.by(() => {
-		if (!actionsWidth || titleWidth <= 1 || tooLong) return false;
+	const actionsWidth = $derived.by(() => {
+		if (!actionsBox || !actions) return 0;
+		const items = [...actions.children].filter((node) => !node.matches('[popover]'));
+		return items.reduce((sum, node, i) => {
+			const el = /** @type {HTMLElement} */ (node);
+			const margin = i > 0 ? parseFloat(getComputedStyle(el).marginLeft) || 0 : 0;
+			return sum + el.offsetWidth + (margin < 0 ? margin : 4);
+		}, 0);
+	});
+	/** Hystérésis : évite toute oscillation quand le style en ligne modifie la largeur des boutons. */
+	let online = $state(false);
+	$effect(() => {
+		if (!actionsWidth || titleWidth <= 1 || tooLong) {
+			online = false;
+			return;
+		}
 		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-		return titleWidth + actionsWidth + 2.6 * rem < width;
+		const gap = (online ? 2.0 : 3.2) * rem;
+		const fits = titleWidth + actionsWidth + gap < width;
+		if (fits !== online) online = fits;
 	});
 	/** L'heure du dernier relevé, dans le trait du bas. Pas son âge : il faudrait un battement par seconde. */
 	let mounted = $state(false);
@@ -165,7 +170,7 @@
 	aria-label={tag ? undefined : label}
 	aria-busy={status === 'loading'}
 >
-	{#if !ready || (bare ? bare.strip || tabs || aside : tag)}
+	{#if !ready || (bare ? bare.strip || tabs || aside || tagAction : tag)}
 		<!-- Étiquette, commandes et onglets au même pas : 0,25 rem, qui fait 12 px visibles entre deux biseaux.
 		     Seuls les onglets d’une chaîne s’emboîtent. La légende, poussée à droite, garde sa distance. -->
 		<div class="head flex flex-wrap items-center">
@@ -174,6 +179,9 @@
 				<!-- Sur téléphone, les vues de la carte suivent le menu des onglets, sous un nom court. -->
 				{#if ready && tagMenu}<span class="views-phone">{@render tagMenu(true)}</span>{/if}
 				{#if ready}{@render tagAction?.()}{/if}
+			{:else if bare && ready}
+				{#if tagMenu}<span class="views-phone">{@render tagMenu(true)}</span>{/if}
+				{#if tagAction}<span class="actions">{@render tagAction()}</span>{/if}
 			{:else if !bare || !ready}
 				<!-- Sur une carte étroite, les commandes passent sous l'étiquette au lieu de sortir du cadre. -->
 				<span class="flex flex-wrap items-center gap-1">
@@ -295,7 +303,7 @@
 		margin-block: calc(-1 * var(--over));
 		padding-block: calc(var(--pad) + var(--over));
 	}
-	:global([data-card-title='straddle']) .card:not(.too-long) {
+	:global([data-card-title='straddle']) .card.has-tab {
 		--line-top: calc(var(--over) + 0.25rem);
 		padding-top: calc(var(--pad) + var(--line-top) - 0.1rem);
 	}
@@ -661,13 +669,14 @@
 			min-height: var(--tab-h);
 			height: var(--tab-h);
 			margin-left: calc(-1 * var(--tab-h) + 0.25rem);
-			padding: 0 calc(var(--tab-h) + 0.25rem);
+			padding: 0 calc(var(--tab-h) + 0.15rem);
 			--icon: 0.9rem;
 			background:
 				linear-gradient(var(--tag-ink, var(--acc)) 0 0) bottom / 100% 1.5px no-repeat,
 				#242730;
 			color: var(--color-bright);
 			clip-path: polygon(0 0, calc(100% - var(--tab-h)) 0, 100% 100%, var(--tab-h) 100%);
+			transition: color 0.12s;
 		}
 		:global([data-card-title='tab'])
 			.has-tab.online

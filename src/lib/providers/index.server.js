@@ -423,21 +423,41 @@ async function optional(load) {
 }
 
 /**
+ * Empreinte des parties de la config qui influencent réellement les données relevées par les sources.
+ * Les options d'affichage (apparence, ordre des services, taille/tri/socles de Services, vue Stockage,
+ * vue CPU/RAM, positions de cartes, noms/labels de desks) ne changent aucune donnée : les modifier
+ * préserve tout le cache serveur au lieu de relancer tous les relevés.
+ * @param {any} config
+ */
+export function sourcesCacheKey(config) {
+	const widgets = configWidgets(config);
+	const layoutData = config.layouts
+		? {
+				alerts: firstOptions(config.layouts, 'alerts'),
+				api: widgets
+					.filter((/** @type {any} */ w) => w.type === 'api')
+					.map((/** @type {any} */ w) => ({ sources: w.sources, options: w.options })),
+				home: entitySpecs(widgets),
+				traffic: trafficMachinesOf(config),
+				speed: speedInterfacesOf(config)
+			}
+		: config.layouts;
+	return JSON.stringify({
+		...config,
+		appearance: null,
+		serviceOrder: null,
+		layouts: layoutData
+	});
+}
+
+/**
  * Les sources par défaut : la première de chaque service. Reconstruites à chaque révision de la config.
  * @returns {Sources}
  */
 function sources() {
 	const { config, revision } = getConfig();
 	if (current?.revision === revision) return current;
-	// L'apparence, l'ordre des services et les réglages `labels` de POULS (dock, bio, hide…)
-	// ne changent aucune donnée : écrits, ils gardent les relevés en cache.
-	const layouts = config.layouts
-		? {
-				...config.layouts,
-				desks: config.layouts.desks?.map((/** @type {any} */ desk) => ({ ...desk, labels: null }))
-			}
-		: config.layouts;
-	const key = JSON.stringify({ ...config, appearance: null, serviceOrder: null, layouts });
+	const key = sourcesCacheKey(config);
 	if (current?.key === key) {
 		current.revision = revision;
 		return current;

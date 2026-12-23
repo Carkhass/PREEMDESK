@@ -63,6 +63,7 @@ import {
 	moveName,
 	moveWithin,
 	orderServices,
+	planTileSections,
 	serviceGroupIds,
 	sortServices
 } from '#lib/widgets/services/filter.js';
@@ -566,6 +567,47 @@ test('services : en M, les tuiles se serrent au lieu de déborder', () => {
 	const tight = mdGrid(12, 630, 200, tile);
 	assert.equal(tight.fill, true);
 	assert.ok(tight.cols * tight.rows >= 12);
+});
+
+test('services : en L, les socles à 1 colonne gardent la même largeur et les grands socles prennent les colonnes', () => {
+	const opts = {
+		tileWidth: 216,
+		tileHeight: 65.6,
+		tileGap: 7.2,
+		minTileWidth: 168,
+		maxTileWidth: 352,
+		sectionGap: 12,
+		sectionPad: 19.2,
+		headerHeight: 41.6,
+		podColWidth: 198.4,
+		podRowHeight: 28,
+		podChrome: 24.8
+	};
+	const sections = [
+		{ items: 4, pods: 4, hasHeader: true },
+		{ items: 12, pods: 20, hasHeader: true },
+		{ items: 9, pods: 0, hasHeader: true }
+	];
+	// 1250 × 710 : Proxmox (1 col) et Autres (1 col) restent identiques, Portainer prend 3 cols.
+	const wide = planTileSections(sections, 1250, 710, opts);
+	assert.deepEqual(
+		wide.map((p) => p.cols),
+		[1, 3, 1]
+	);
+	assert.deepEqual(
+		wide.map((p) => p.fill),
+		[false, false, false]
+	);
+	// Carte moins haute (500 px) : Autres (9 tuiles) déborde en 1 col et passe à 2 cols.
+	const shorter = planTileSections(sections, 1400, 500, opts);
+	assert.ok(shorter[2].cols >= 2);
+	// Vue à plat (1 socle, 10 tuiles) sur 1250 px : répartie en plusieurs colonnes au lieu de s'étirer.
+	const flat = planTileSections([{ items: 10, pods: 0, hasHeader: false }], 1250, 710, opts);
+	assert.ok(flat[0].cols >= 3);
+	// Avant mesure de la hauteur (SSR) : répartition confortable selon la densité.
+	const ssr = planTileSections(sections, 1250, 0, opts);
+	assert.equal(ssr[0].cols, 1);
+	assert.ok(ssr[1].cols >= 2);
 });
 
 test("desk : seul ce qu'il affiche est à interroger, onglets compris", () => {

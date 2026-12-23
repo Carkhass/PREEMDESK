@@ -1,4 +1,5 @@
 <script>
+	import { tick } from 'svelte';
 	import { glitchCard } from '#lib/fx/glitch.js';
 	import { t } from '#lib/i18n/t.js';
 	import { chooseAppearance } from '#lib/theme/apply.js';
@@ -45,35 +46,35 @@
 		glitchCard(button);
 	}
 
-	/** @type {('sm' | 'md' | 'lg')[]} */
-	const SIZE_KEYS = ['sm', 'md', 'lg'];
-	/** @type {Record<'sm' | 'md' | 'lg', { label: string, next: 'sm' | 'md' | 'lg' }>} */
-	const SIZES = {
-		sm: { label: 'S', next: 'md' },
-		md: { label: 'M', next: 'lg' },
-		lg: { label: 'L', next: 'sm' }
-	};
-	const currentSize = $derived(
+	/** @type {('sm' | 'lg')[]} */
+	const SIZE_KEYS = ['sm', 'lg'];
+	/** @type {Record<'sm' | 'lg', string>} */
+	const SIZE_LABELS = { sm: 'S', lg: 'L' };
+	const rawSize = $derived(
 		options?.size ??
 			(appearance.serviceSize === 'sm' && appearance.servicesXl ? 'lg' : appearance.serviceSize)
 	);
-	const sizeInfo = $derived(SIZES[currentSize] ?? SIZES.sm);
+	const currentSize = $derived(rawSize === 'sm' ? 'sm' : 'lg');
 	const currentGroupBy = $derived(options?.groupBy ?? appearance.serviceGroupBy);
 	const currentCompactPods = $derived(options?.compactPods ?? appearance.serviceCompactPods);
 
 	/**
 	 * Change la taille des tuiles de cette carte (ou de l'aperçu URL en lecture seule).
 	 * @param {Event} event
-	 * @param {'sm' | 'md' | 'lg'} next
+	 * @param {'sm' | 'lg'} next
 	 */
 	async function setSize(event, next) {
 		const button = /** @type {Element} */ (event.currentTarget);
-		if (onchange) await onchange({ size: next });
-		else {
-			if (appearance.servicesXl && next !== 'lg') await chooseAppearance('servicesXl', false);
-			await chooseAppearance('serviceSize', next);
-		}
+		const writing = onchange
+			? onchange({ size: next })
+			: (async () => {
+					if (appearance.servicesXl && next !== 'lg') await chooseAppearance('servicesXl', false);
+					await chooseAppearance('serviceSize', next);
+				})();
+		// Attend le montage des nouveaux socles (S ↔ L) pour que leur glitch rouge/cyan s'applique aux nœuds vivants.
+		await tick();
 		glitchCard(button);
+		await writing;
 	}
 
 	/** @type {Record<string, { label: string, next: 'status' | 'config' | 'name' | 'custom' }>} */
@@ -94,9 +95,10 @@
 	 */
 	async function act(event, appearanceKey, patch, value) {
 		const button = /** @type {Element} */ (event.currentTarget);
-		if (onchange) await onchange(patch);
-		else await chooseAppearance(appearanceKey, value);
+		const writing = onchange ? onchange(patch) : chooseAppearance(appearanceKey, value);
+		await tick();
 		glitchCard(button);
+		await writing;
 	}
 
 	/** @type {HTMLElement | undefined} */
@@ -113,14 +115,6 @@
 </script>
 
 <div class="flex flex-wrap gap-1">
-	<button
-		type="button"
-		class="cw-card-action [word-spacing:-.45em]"
-		data-active={currentSize !== 'sm' || undefined}
-		disabled={arranging}
-		aria-label={t('Taille des tuiles : {size}. Changer de taille.', { size: sizeInfo.label })}
-		onclick={(e) => setSize(e, sizeInfo.next)}>{t('TAILLE')} : {sizeInfo.label}</button
-	>
 	<button
 		type="button"
 		class="cw-card-action [word-spacing:-.45em]"
@@ -177,7 +171,7 @@
 		<div class="setting wide">
 			<span class="what">
 				<span class="name">{t('Taille des tuiles')}</span>
-				<span class="hint">{t('S : ligne · M : tuile fixe · L : remplit la carte.')}</span>
+				<span class="hint">{t('S : ligne · L : tuile.')}</span>
 			</span>
 			<div class="segments" role="radiogroup" aria-label={t('Taille des tuiles')}>
 				{#each SIZE_KEYS as key (key)}
@@ -189,7 +183,7 @@
 							checked={currentSize === key}
 							onchange={(e) => setSize(e, key)}
 						/>
-						<span class="font-mono">{SIZES[key].label}</span>
+						<span class="font-mono">{SIZE_LABELS[key]}</span>
 					</label>
 				{/each}
 			</div>
