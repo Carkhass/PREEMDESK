@@ -1,4 +1,5 @@
 <script>
+	import { hostOfGuest } from '#lib/providers/graph.js';
 	import { holdNodePick } from '#lib/fx/node-pick.js';
 	import { t } from '#lib/i18n/t.js';
 	import { getContext } from 'svelte';
@@ -124,6 +125,10 @@
 		const leave = (event) => {
 			if (event.pointerType !== 'mouse') return;
 			inside = false;
+			if (!locked) {
+				clearTimeout(hoverTimer);
+				wanted = '';
+			}
 		};
 		const focus = () => (inside = true);
 		const blur = () => (inside = false);
@@ -203,6 +208,42 @@
 	const infos = $derived(
 		selected ? [selected.sub, selected.total].filter(Boolean).join(' · ') : ''
 	);
+	/** Hôte portant la cible si c'est un invité (cliquable dans la fiche DATA). */
+	const hostNode = $derived.by(() => {
+		if (!selected?.guest) return null;
+		const hosts = nodes.filter((node) => node.kind === 'host');
+		const own = hostOfGuest(selected.guest);
+		return (
+			hosts.find((host) => host.id === own) ??
+			hosts.find((host) => !host.id.includes('/')) ??
+			hosts[0] ??
+			null
+		);
+	});
+	/** Invités portés par la cible si c'est un hôte (cliquables dans la fiche DATA). */
+	const guestNodes = $derived.by(() => {
+		if (selected?.kind !== 'host') return [];
+		const hosts = nodes.filter((node) => node.kind === 'host');
+		const first = hosts.find((host) => !host.id.includes('/')) ?? hosts[0];
+		return nodes.filter((node) => {
+			if (!node.guest) return false;
+			const own = hostOfGuest(node.guest);
+			const plate = hosts.find((host) => host.id === own) ?? first;
+			return plate?.id === selected.id;
+		});
+	});
+	/** Pairs directement reliés à la cible (cliquables dans la fiche DATA). */
+	const connectedNodes = $derived.by(() => {
+		if (!selected) return [];
+		const byId = new Map(nodes.map((node) => [node.id, node]));
+		/** @type {Set<string>} */
+		const ids = new Set();
+		for (const link of links) {
+			if (link.from === selected.id && link.to !== selected.id) ids.add(link.to);
+			else if (link.to === selected.id && link.from !== selected.id) ids.add(link.from);
+		}
+		return [...ids].map((id) => byId.get(id)).filter((node) => node !== undefined);
+	});
 
 	/** @type {{ enabled: boolean } | undefined} */
 	const detection = getContext(TOPOLOGY_DETECT);
@@ -281,6 +322,9 @@
 
 				<div class="stage">
 					<svg bind:this={svg} aria-hidden="true"></svg>
+					<span class="orbit-hint font-mono" aria-hidden="true"
+						>{t('Clic gauche ou droit glissé : pivoter 3D')}</span
+					>
 				</div>
 
 				{#if selected}
@@ -395,6 +439,41 @@
 								</div>
 							</div>
 						{/if}
+						{#if hostNode}
+							<hr class="extra" />
+							<div class="extra">
+								<small>{t('HÔTE')}</small>
+								<button type="button" class="fiche-link" onclick={() => pick(hostNode.id)}
+									>{hostNode.name.toUpperCase()}</button
+								>
+							</div>
+						{/if}
+						{#if guestNodes.length}
+							<hr class="extra" />
+							<div class="extra">
+								<small>{t('INVITÉS')} ({guestNodes.length})</small>
+								<div class="fiche-chips">
+									{#each guestNodes as guest (guest.id)}
+										<button type="button" class="fiche-chip" onclick={() => pick(guest.id)}
+											>{guest.name.toUpperCase()}</button
+										>
+									{/each}
+								</div>
+							</div>
+						{/if}
+						{#if connectedNodes.length}
+							<hr class="extra" />
+							<div class="extra">
+								<small>{t('CONNEXIONS')} ({connectedNodes.length})</small>
+								<div class="fiche-chips">
+									{#each connectedNodes as peer (peer.id)}
+										<button type="button" class="fiche-chip peer" onclick={() => pick(peer.id)}
+											>{peer.name.toUpperCase()}</button
+										>
+									{/each}
+								</div>
+							</div>
+						{/if}
 					</aside>
 				{/if}
 			</div>
@@ -495,12 +574,29 @@
 		flex: 1;
 		min-width: 0;
 		overflow: hidden;
-		cursor: crosshair;
+		cursor: grab;
 		/* Tourner la scène à la souris ne sélectionne pas les noms des blocs. */
 		user-select: none;
 	}
 	.stage:global(.grabbed) {
 		cursor: grabbing;
+	}
+	.orbit-hint {
+		position: absolute;
+		right: 0.45rem;
+		bottom: 0.35rem;
+		padding: 0.12rem 0.4rem;
+		background: rgb(5 6 10 / 0.72);
+		border: 1px solid var(--color-line-soft);
+		color: var(--color-label);
+		font-size: 0.58rem;
+		letter-spacing: 0.08em;
+		pointer-events: none;
+	}
+	@media (pointer: coarse) {
+		.orbit-hint {
+			display: none;
+		}
 	}
 	.stage > svg {
 		position: absolute;
@@ -510,7 +606,25 @@
 	}
 	.stage :global(.grid-line) {
 		fill: none;
-		stroke: rgb(255 255 255 / 0.06);
+		stroke: rgb(255 255 255 / 0.055);
+	}
+	.stage :global(.zone-poly) {
+		fill: var(--c);
+		fill-opacity: 0.024;
+		stroke: var(--c);
+		stroke-opacity: 0.24;
+		stroke-width: 0.9;
+		stroke-dasharray: 5 4;
+		pointer-events: none;
+	}
+	.stage :global(.zone-title) {
+		font-family: var(--font-mono);
+		font-size: 8.5px;
+		font-weight: 700;
+		letter-spacing: 0.14em;
+		fill: var(--c);
+		fill-opacity: 0.62;
+		pointer-events: none;
 	}
 	.stage :global(.node polygon) {
 		stroke: var(--c);
@@ -518,26 +632,83 @@
 		stroke-linejoin: round;
 		transition: fill 0.2s;
 	}
+	.stage :global(.node.is-plate polygon) {
+		stroke-width: 1.15;
+	}
+	.stage :global(.node polygon.shadow) {
+		fill: var(--c);
+		fill-opacity: 0.11;
+		stroke: none;
+		filter: url(#topo-soft-glow);
+		pointer-events: none;
+	}
+	.stage :global(.node.is-plate polygon.shadow) {
+		fill-opacity: 0.07;
+	}
 	.stage :global(.top) {
-		fill: color-mix(in srgb, var(--c) 22%, #05050a);
+		fill: color-mix(in srgb, var(--c) 26%, #07080e);
+	}
+	.stage :global(.node.is-plate .top) {
+		fill: color-mix(in srgb, var(--c) 14%, #090a0f);
 	}
 	.stage :global(.side) {
-		fill: color-mix(in srgb, var(--c) 10%, #05050a);
+		fill: color-mix(in srgb, var(--c) 14%, #07080e);
+	}
+	.stage :global(.side.shade) {
+		fill: color-mix(in srgb, var(--c) 7%, #06070c);
+	}
+	.stage :global(.rim) {
+		fill: none;
+		stroke: #fff;
+		stroke-opacity: 0.22;
+		stroke-width: 0.9;
+		pointer-events: none;
+	}
+	.stage :global(.node.selected .rim) {
+		stroke-opacity: 0.72;
 	}
 	.stage :global(.node.selected .top) {
-		fill: color-mix(in srgb, var(--c) 55%, #05050a);
+		fill: color-mix(in srgb, var(--c) 46%, #07080e);
 	}
 	.stage :global(.node.selected .side) {
-		fill: color-mix(in srgb, var(--c) 26%, #05050a);
+		fill: color-mix(in srgb, var(--c) 24%, #07080e);
 	}
-	.stage :global(.node.selected polygon) {
+	.stage :global(.node.selected polygon:not(.shadow):not(.level):not(.nas-bay)) {
 		stroke: #fff;
-		stroke-width: 1.4;
+		stroke-width: 1.45;
 	}
 	.stage :global(.node polygon.level) {
 		fill: var(--c);
 		stroke: none;
-		opacity: 0.8;
+		opacity: 0.88;
+		pointer-events: none;
+	}
+	.stage :global(.blade-slot) {
+		stroke: var(--c);
+		stroke-opacity: 0.36;
+		stroke-width: 1.1;
+		pointer-events: none;
+	}
+	.stage :global(.node polygon.nas-bay) {
+		fill: var(--c);
+		fill-opacity: 0.14;
+		stroke: var(--c);
+		stroke-opacity: 0.65;
+		stroke-width: 0.65;
+		pointer-events: none;
+	}
+	.stage :global(.node polygon.nas-bay.lit) {
+		fill-opacity: 0.45;
+	}
+	.stage :global(.net-ring) {
+		fill: none;
+		stroke: var(--c);
+		stroke-opacity: 0.75;
+		stroke-width: 1.1;
+		pointer-events: none;
+	}
+	.stage :global(.net-dot) {
+		fill: var(--c);
 		pointer-events: none;
 	}
 	.stage :global(.node.is-down) {
@@ -560,14 +731,39 @@
 			opacity: 0.45;
 		}
 	}
-	/* Une piste de circuit imprimé : assez épaisse pour se suivre, assez pâle pour rester sous les blocs. */
+	/* Une piste de circuit imprimé : cœur net + impulsion animée subtile. */
 	.stage :global(.link) {
 		fill: none;
 		stroke: var(--c);
-		stroke-width: 2;
+		stroke-width: 1.65;
 		stroke-linecap: round;
 		stroke-linejoin: round;
-		stroke-opacity: 0.75;
+		stroke-opacity: 0.72;
+	}
+	.stage :global(.link-pulse) {
+		fill: none;
+		stroke: #fff;
+		stroke-width: 1.35;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		stroke-opacity: 0.55;
+		stroke-dasharray: 5 21;
+		animation: topo-pulse 2.2s linear infinite;
+		pointer-events: none;
+	}
+	.stage :global(.link-pulse.off) {
+		display: none;
+	}
+	:global(.still) .stage :global(.link-pulse) {
+		display: none;
+	}
+	@keyframes topo-pulse {
+		from {
+			stroke-dashoffset: 52;
+		}
+		to {
+			stroke-dashoffset: 0;
+		}
 	}
 	/* Une pastille à chaque bout, au pied du bloc. */
 	.stage :global(.pad) {
@@ -576,17 +772,23 @@
 		stroke-width: 1.3;
 	}
 	.stage :global(.trace),
-	.stage :global(.node) {
-		transition: opacity 0.25s;
+	.stage :global(.node),
+	.stage :global(.label-box) {
+		transition: opacity 0.2s;
 	}
 	.stage :global(.trace.dim),
-	.stage :global(.node.dim) {
-		opacity: 0.15;
+	.stage :global(.node.dim),
+	.stage :global(.label-box.dim) {
+		opacity: 0.16;
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.stage :global(.trace),
-		.stage :global(.node) {
+		.stage :global(.node),
+		.stage :global(.label-box) {
 			transition: none;
+		}
+		.stage :global(.link-pulse) {
+			display: none;
 		}
 	}
 	.stage :global(.link.off) {
@@ -594,16 +796,40 @@
 		stroke-dasharray: 4 6;
 		stroke-opacity: 0.9;
 	}
+	/* Cartouches d'étiquettes sombres + trait de rappel pour une lisibilité chirurgicale. */
+	.stage :global(.label-box) {
+		pointer-events: none;
+	}
+	.stage :global(.label-pin) {
+		stroke: var(--c);
+		stroke-opacity: 0.45;
+		stroke-width: 0.85;
+	}
+	.stage :global(.label-bg) {
+		fill: rgb(7 8 13 / 0.9);
+		stroke: var(--c);
+		stroke-opacity: 0.5;
+		stroke-width: 0.8;
+	}
+	.stage :global(.label-box.is-plate .label-bg) {
+		stroke-opacity: 0.78;
+	}
+	.stage :global(.label-box.sel .label-bg) {
+		stroke: #fff;
+		stroke-opacity: 0.95;
+		stroke-width: 1.1;
+	}
 	.stage :global(.label) {
 		font-family: var(--font-mono);
-		font-size: max(10.5px, 0.65625rem);
+		font-size: max(9px, 0.5625rem);
 		font-weight: 700;
+		letter-spacing: 0.05em;
 		fill: var(--color-bright);
 		text-anchor: middle;
-		paint-order: stroke;
-		stroke: #05050a;
-		stroke-width: 3px;
 		pointer-events: none;
+	}
+	.stage :global(.label-box.is-plate .label) {
+		fill: var(--c);
 	}
 	.stage :global(.label.down) {
 		fill: var(--color-red);
@@ -822,6 +1048,46 @@
 	.impact {
 		color: var(--acc);
 		letter-spacing: 0.06em;
+	}
+	.fiche-link {
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: var(--acc);
+		font: inherit;
+		font-weight: 700;
+		text-decoration: underline;
+		text-underline-offset: 2px;
+		cursor: pointer;
+	}
+	.fiche-link:hover {
+		color: #fff;
+	}
+	.fiche-chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem;
+		margin-top: 0.2rem;
+	}
+	.fiche-chip {
+		padding: 0.14rem 0.35rem;
+		border: 1px solid rgb(255 255 255 / 0.14);
+		background: rgb(255 255 255 / 0.04);
+		color: var(--color-bright);
+		font: inherit;
+		font-size: 0.62rem;
+		letter-spacing: 0.05em;
+		cursor: pointer;
+		transition:
+			border-color 0.12s,
+			color 0.12s;
+	}
+	.fiche-chip:hover {
+		border-color: var(--acc);
+		color: #fff;
+	}
+	.fiche-chip.peer:hover {
+		border-color: var(--sec);
 	}
 
 	/* Carte moyenne : la liste part, la scène et la fiche se partagent la largeur. */

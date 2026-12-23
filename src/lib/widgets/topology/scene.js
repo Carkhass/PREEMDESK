@@ -8,6 +8,7 @@
  */
 
 import { KIND_LOGOS, LOGOS, logoOf } from '../services/logos.js';
+import { t } from '#lib/i18n/t.js';
 import { hostOfGuest } from '#lib/providers/graph.js';
 import { routeTraces, splitOnFloor } from './traces.js';
 
@@ -35,7 +36,7 @@ const MIN_LOGO_PX = 16;
 const MAX_LOGO_PX = 40;
 const SVG = 'http://www.w3.org/2000/svg';
 /** L'allée entre deux plateaux, quand plusieurs Proxmox ont chacun le leur. */
-const PLATE_GAP = 2.5;
+const PLATE_GAP = 3.2;
 
 /** @type {Record<string, string>} */
 const COLORS = {
@@ -295,8 +296,18 @@ function make(tag, className, parent) {
  */
 export function createScene(svg, { onhover, onpick }) {
 	const stage = /** @type {HTMLElement} */ (svg.parentElement);
+	const defs = make('defs', '', svg);
+	const glowFilter = make('filter', '', defs);
+	glowFilter.setAttribute('id', 'topo-soft-glow');
+	glowFilter.setAttribute('x', '-30%');
+	glowFilter.setAttribute('y', '-30%');
+	glowFilter.setAttribute('width', '160%');
+	glowFilter.setAttribute('height', '160%');
+	make('feGaussianBlur', '', glowFilter).setAttribute('stdDeviation', '3.5');
+
 	const groups = {
 		grid: make('g', '', svg),
+		zones: make('g', '', svg),
 		links: make('g', '', svg),
 		nodes: make('g', '', svg),
 		// Les pastilles posées au sol, glissées après le plateau le plus proche à chaque tri des blocs.
@@ -315,12 +326,33 @@ export function createScene(svg, { onhover, onpick }) {
 	/** @type {SceneLink[]} */
 	let sourceLinks = [];
 	let withLogos = false;
-	/** @type {Map<string, { g: SVGGElement, sides: SVGPolygonElement[], top: SVGPolygonElement, level: SVGPolygonElement | null, label: SVGTextElement }>} */
+	/**
+	 * @type {Map<string, {
+	 *   g: SVGGElement,
+	 *   shadow: SVGPolygonElement | null,
+	 *   sides: SVGPolygonElement[],
+	 *   top: SVGPolygonElement,
+	 *   rim: SVGPolylineElement,
+	 *   level: SVGPolygonElement | null,
+	 *   slotLine: SVGLineElement | null,
+	 *   bays: SVGPolygonElement[],
+	 *   beacon: { ring: SVGEllipseElement, dot: SVGCircleElement } | null,
+	 *   labelBox: SVGGElement,
+	 *   labelPin: SVGLineElement | null,
+	 *   labelBg: SVGRectElement,
+	 *   label: SVGTextElement
+	 * }>}
+	 */
 	let shapes = new Map();
 	/**
+	 * Zones nommées au sol (bordure, hyperviseurs, stockage/VPN).
+	 * @type {{ poly: SVGPolygonElement, text: SVGTextElement, box: [number, number, number, number], titleAt: [number, number] }[]}
+	 */
+	let zoneShapes = [];
+	/**
 	 * Chaque piste en couches : au sol, sous les blocs ; sur chaque plateau qu'elle traverse, par-dessus lui et
-	 * sous ses invités, avec ses vias (`raised`, par index de plateau).
-	 * @type {{ item: ReturnType<typeof sceneLinks>[number], runs: ReturnType<typeof splitOnFloor>, ground: SVGPathElement, raised: Map<number, SVGPathElement>, pads: SVGCircleElement[] }[]}
+	 * sous ses invités, avec ses vias (`raised`, par index de plateau) et une couche d'impulsion animée.
+	 * @type {{ item: ReturnType<typeof sceneLinks>[number], runs: ReturnType<typeof splitOnFloor>, ground: SVGPathElement, groundPulse: SVGPathElement, raised: Map<number, SVGPathElement>, pads: SVGCircleElement[] }[]}
 	 */
 	let lines = [];
 	/** Les pistes d'un plateau : glissées juste après lui, avant ses invités et sous un plateau plus proche. */
@@ -391,23 +423,67 @@ export function createScene(svg, { onhover, onpick }) {
 		const px = all.map((p) => p[0]);
 		const py = all.map((p) => p[1]);
 		const [x0, x1, y0, y1] = [Math.min(...px), Math.max(...px), Math.min(...py), Math.max(...py)];
-		const s = Math.min((size.w - 12) / (x1 - x0), (size.h - 8) / (y1 - y0));
-		fit = { s, ox: size.w / 2 - ((x0 + x1) / 2) * s, oy: size.h / 2 - ((y0 + y1) / 2) * s };
+		const s = Math.min((size.w - 36) / (x1 - x0), (size.h - 28) / (y1 - y0));
+		fit = { s, ox: size.w / 2 - ((x0 + x1) / 2) * s, oy: size.h / 2 - ((y0 + y1) / 2) * s + 4 };
 	}
 
 	function buildGrid() {
 		groups.grid.replaceChildren();
+		groups.zones.replaceChildren();
 		grid = [];
+		zoneShapes = [];
 		if (!placed.length) return;
 		const xs = placed.flatMap((node) => [node.x, node.x + node.w]);
 		const ys = placed.flatMap((node) => [node.y, node.y + node.d]);
-		const [x0, x1] = [Math.min(...xs) - 2, Math.max(...xs) + 2];
-		const [y0, y1] = [Math.min(...ys) - 2, Math.max(...ys) + 2];
+		const [x0, x1] = [Math.min(...xs) - 2.5, Math.max(...xs) + 2.5];
+		const [y0, y1] = [Math.min(...ys) - 2.5, Math.max(...ys) + 2.5];
 		for (let x = x0; x <= x1; x += 3) {
 			grid.push({ line: make('polyline', 'grid-line', groups.grid), a: [x, y0, 0], b: [x, y1, 0] });
 		}
 		for (let y = y0; y <= y1; y += 3) {
 			grid.push({ line: make('polyline', 'grid-line', groups.grid), a: [x0, y, 0], b: [x1, y, 0] });
+		}
+		// Cadres de zones nommés au sol (évite le besoin d'une légende de couleurs séparée).
+		/** @type {{ label: string, color: string, items: PlacedNode[], side?: 'top' | 'bottom' }[]} */
+		const defsList = [
+			{
+				label: t('01 // BORDURE & ACCÈS'),
+				color: 'var(--sec)',
+				items: placed.filter(
+					(n) =>
+						!n.onPlate &&
+						['internet', 'clients', 'tunnel', 'router', 'proxy', 'dns'].includes(n.kind)
+				),
+				side: 'top'
+			},
+			{
+				label: t('02 // HYPERVISEURS'),
+				color: 'var(--acc)',
+				items: placed.filter((n) => n.plate),
+				side: 'top'
+			},
+			{
+				label: t('03 // STOCKAGE & VPN'),
+				color: 'var(--d3)',
+				items: placed.filter((n) => !n.onPlate && ['nas', 'vpn', 'broker'].includes(n.kind)),
+				side: 'bottom'
+			}
+		];
+		for (const def of defsList) {
+			if (!def.items.length) continue;
+			const pad = 1.1;
+			const zx0 = Math.min(...def.items.map((n) => n.x)) - pad;
+			const zy0 = Math.min(...def.items.map((n) => n.y)) - pad;
+			const zx1 = Math.max(...def.items.map((n) => n.x + n.w)) + pad;
+			const zy1 = Math.max(...def.items.map((n) => n.y + n.d)) + pad;
+			const g = make('g', 'zone-frame', groups.zones);
+			g.style.setProperty('--c', def.color);
+			const poly = make('polygon', 'zone-poly', g);
+			const text = make('text', 'zone-title', g);
+			text.textContent = def.label;
+			/** @type {[number, number]} */
+			const titleAt = def.side === 'bottom' ? [zx1 + 0.3, zy1 + 0.8] : [zx0 + 0.3, zy0 - 0.55];
+			zoneShapes.push({ poly, text, box: [zx0, zy0, zx1, zy1], titleAt });
 		}
 	}
 
@@ -419,11 +495,38 @@ export function createScene(svg, { onhover, onpick }) {
 		for (const node of placed) {
 			const g = make('g', 'node', groups.nodes);
 			g.dataset.id = node.id;
+			if (node.plate) g.classList.add('is-plate');
+			const shadow = !node.onPlate ? make('polygon', 'shadow', g) : null;
 			const sides = [0, 1, 2, 3].map(() => make('polygon', 'side', g));
 			const top = make('polygon', 'top', g);
-			const level = node.level === null ? null : make('polygon', 'level', g);
-			const label = make('text', 'label', groups.labels);
-			shapes.set(node.id, { g, sides, top, level, label });
+			const rim = make('polyline', 'rim', g);
+			const level = node.level !== null && node.kind !== 'nas' ? make('polygon', 'level', g) : null;
+			const slotLine = node.onPlate ? make('line', 'blade-slot', g) : null;
+			const bays = node.kind === 'nas' ? [0, 1, 2, 3].map(() => make('polygon', 'nas-bay', g)) : [];
+			const beacon =
+				!node.onPlate && ['router', 'proxy', 'tunnel', 'vpn', 'dns'].includes(node.kind)
+					? { ring: make('ellipse', 'net-ring', g), dot: make('circle', 'net-dot', g) }
+					: null;
+			const labelBox = make('g', node.plate ? 'label-box is-plate' : 'label-box', groups.labels);
+			labelBox.style.setProperty('--c', node.color);
+			const labelPin = !node.plate ? make('line', 'label-pin', labelBox) : null;
+			const labelBg = make('rect', 'label-bg', labelBox);
+			const label = make('text', 'label', labelBox);
+			shapes.set(node.id, {
+				g,
+				shadow,
+				sides,
+				top,
+				rim,
+				level,
+				slotLine,
+				bays,
+				beacon,
+				labelBox,
+				labelPin,
+				labelBg,
+				label
+			});
 		}
 	}
 
@@ -448,6 +551,7 @@ export function createScene(svg, { onhover, onpick }) {
 				item,
 				runs,
 				ground: make('path', 'link', ground),
+				groundPulse: make('path', 'link-pulse', ground),
 				raised: new Map([...layers].map(([floor, layer]) => [floor, make('path', 'link', layer)])),
 				pads: ends.map((run) => make('circle', 'pad', layers.get(run.floor) ?? front))
 			};
@@ -463,6 +567,16 @@ export function createScene(svg, { onhover, onpick }) {
 			shape.g.classList.toggle('is-off', node.state === 'off');
 			shape.g.classList.toggle('is-unwatched', Boolean(/** @type {any} */ (node).unwatched));
 			shape.g.classList.toggle('selected', node.id === selected);
+			shape.labelBox.style.setProperty(
+				'--c',
+				node.state === 'down'
+					? 'var(--color-red)'
+					: node.state === 'off' || /** @type {any} */ (node).unwatched
+						? 'var(--color-label)'
+						: node.color
+			);
+			shape.labelBox.classList.toggle('sel', node.id === selected);
+			shape.labelBox.classList.toggle('down', node.state === 'down');
 			shape.label.textContent = node.name.toUpperCase();
 			shape.label.classList.toggle('down', node.state === 'down');
 			shape.label.classList.toggle('sel', node.id === selected);
@@ -470,15 +584,19 @@ export function createScene(svg, { onhover, onpick }) {
 		const focused = placed.find((node) => node.id === focus);
 		/** @type {Set<string>} */
 		const lit = new Set();
-		for (const { item, ground, raised, pads } of lines) {
+		for (const { item, ground, groundPulse, raised, pads } of lines) {
 			const on = !focused || item.from === focused || item.to === focused;
 			const down = item.from.state === 'down' || item.to.state === 'down';
-			for (const part of [ground, ...raised.values(), ...pads]) {
+			for (const part of [ground, groundPulse, ...raised.values(), ...pads]) {
 				const group = /** @type {SVGGElement} */ (part.parentNode);
 				group.style.setProperty('--c', item.to.color);
 				group.classList.toggle('dim', !on);
-				if (part !== pads[0] && part !== pads[1]) part.classList.toggle('off', down);
+				if (part === ground || raised.has(Number(part.dataset.floor ?? -1))) {
+					part.classList.toggle('off', down);
+				}
 			}
+			groundPulse.classList.toggle('off', down);
+			for (const path of raised.values()) path.classList.toggle('off', down);
 			if (focused && on) lit.add(item.from.id).add(item.to.id);
 		}
 		if (focused) lit.add(focused.id);
@@ -489,7 +607,9 @@ export function createScene(svg, { onhover, onpick }) {
 				lit.has(node.id) ||
 				(node.onPlate && focused.plate && node.plateOf === focused.id) ||
 				(node.plate && focused.onPlate && focused.plateOf === node.id);
-			shapes.get(node.id)?.g.classList.toggle('dim', !on);
+			const shape = shapes.get(node.id);
+			shape?.g.classList.toggle('dim', !on);
+			shape?.labelBox.classList.toggle('dim', !on);
 		}
 	}
 
@@ -529,6 +649,21 @@ export function createScene(svg, { onhover, onpick }) {
 		if (!placed.length || !size.w) return;
 		const { yaw } = view;
 		for (const { line, a, b } of grid) line.setAttribute('points', points([a, b]));
+		for (const { poly, text, box, titleAt } of zoneShapes) {
+			const [zx0, zy0, zx1, zy1] = box;
+			poly.setAttribute(
+				'points',
+				points([
+					[zx0, zy0, 0],
+					[zx1, zy0, 0],
+					[zx1, zy1, 0],
+					[zx0, zy1, 0]
+				])
+			);
+			const [tx, ty] = toPx(titleAt[0], titleAt[1], 0);
+			text.setAttribute('x', tx.toFixed(1));
+			text.setAttribute('y', ty.toFixed(1));
+		}
 		const plate = placed.find((node) => node.plate);
 		const top = plate ? plate.base + plate.h : 0;
 		/** @param {[number, number][]} list @param {number} z */
@@ -541,14 +676,13 @@ export function createScene(svg, { onhover, onpick }) {
 						.join(' ')
 				)
 				.join('L');
-		for (const { runs, ground, raised, pads } of lines) {
-			ground.setAttribute(
-				'd',
-				runs
-					.filter((run) => !run.up)
-					.map((run) => line(run.points, 0))
-					.join('')
-			);
+		for (const { runs, ground, groundPulse, raised, pads } of lines) {
+			const groundD = runs
+				.filter((run) => !run.up)
+				.map((run) => line(run.points, 0))
+				.join('');
+			ground.setAttribute('d', groundD);
+			groundPulse.setAttribute('d', groundD);
 			// Sur chaque plateau : ses bouts, et un via qui monte du sol à chaque passage de son bord.
 			const vias = runs.slice(1).map((run, k) => {
 				const [x, y] = run.points[0];
@@ -624,7 +758,7 @@ export function createScene(svg, { onhover, onpick }) {
 			[0, 1],
 			[-1, 0]
 		];
-		/** @type {Parameters<typeof placeLabels>[0]} */
+		/** @type {(Parameters<typeof placeLabels>[0][number] & { ax: number, ay: number, isPlate: boolean })[]} */
 		const labels = [];
 		for (const node of placed) {
 			const shape = shapes.get(node.id);
@@ -637,7 +771,21 @@ export function createScene(svg, { onhover, onpick }) {
 				[node.x + node.w, node.y + node.d],
 				[node.x, node.y + node.d]
 			];
+			if (shape.shadow) {
+				const pad = 0.28;
+				shape.shadow.setAttribute(
+					'points',
+					points([
+						[node.x - pad, node.y - pad, 0],
+						[node.x + node.w + pad, node.y - pad, 0],
+						[node.x + node.w + pad, node.y + node.d + pad, 0],
+						[node.x - pad, node.y + node.d + pad, 0]
+					])
+				);
+			}
 			let shown = -1;
+			/** @type {number[]} */
+			const visibleSides = [];
 			shape.sides.forEach((side, i) => {
 				const [ax, ay] = normals[i];
 				const rx = ax * Math.cos(yaw) - ay * Math.sin(yaw);
@@ -645,6 +793,8 @@ export function createScene(svg, { onhover, onpick }) {
 				const visible = rx + ry > 0;
 				side.style.display = visible ? '' : 'none';
 				if (!visible) return;
+				visibleSides.push(i);
+				side.classList.toggle('shade', rx > ry);
 				if (shown === -1 || i === 2) shown = i;
 				const [a, b] = [corners[i], corners[(i + 1) % 4]];
 				side.setAttribute(
@@ -658,46 +808,121 @@ export function createScene(svg, { onhover, onpick }) {
 				);
 			});
 			shape.top.setAttribute('points', points(corners.map(([x, y]) => [x, y, z1])));
-			// La jauge d'occupation est peinte sur une face visible.
-			if (shape.level && node.level !== null && shown !== -1) {
+			// Liseré spéculaire sur les arêtes avant-haut visibles.
+			if (visibleSides.length) {
+				const rimPts = visibleSides.flatMap((i) => [corners[i], corners[(i + 1) % 4]]);
+				const dedup = rimPts.filter(
+					(p, idx) => idx === 0 || p[0] !== rimPts[idx - 1][0] || p[1] !== rimPts[idx - 1][1]
+				);
+				shape.rim.setAttribute('points', points(dedup.map(([x, y]) => [x, y, z1])));
+			}
+			// Détails matériels sur la face avant visible : baies NAS, jauge RAM + fente serveur, anneau réseau.
+			if (shown !== -1) {
 				const [a, b] = [corners[shown], corners[(shown + 1) % 4]];
 				/** @param {number} t */
 				const along = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-				const fill = z0 + node.h * node.level;
-				const [m1, m2] = [along(0.06), along(0.24)];
-				shape.level.setAttribute(
-					'points',
-					points([
-						[m1[0], m1[1], z0 + 0.1],
-						[m2[0], m2[1], z0 + 0.1],
-						[m2[0], m2[1], fill],
-						[m1[0], m1[1], fill]
-					])
-				);
+				if (shape.level && node.level !== null) {
+					const fill = z0 + Math.max(0.2, node.h * node.level);
+					const [m1, m2] = [along(0.08), along(0.24)];
+					shape.level.setAttribute(
+						'points',
+						points([
+							[m1[0], m1[1], z0 + 0.12],
+							[m2[0], m2[1], z0 + 0.12],
+							[m2[0], m2[1], fill],
+							[m1[0], m1[1], fill]
+						])
+					);
+				}
+				if (shape.slotLine) {
+					const [s1, s2] = [along(0.34), along(0.86)];
+					const [x1, y1] = toPx(s1[0], s1[1], z1 - 0.32);
+					const [x2, y2] = toPx(s2[0], s2[1], z1 - 0.32);
+					shape.slotLine.setAttribute('x1', x1.toFixed(1));
+					shape.slotLine.setAttribute('y1', y1.toFixed(1));
+					shape.slotLine.setAttribute('x2', x2.toFixed(1));
+					shape.slotLine.setAttribute('y2', y2.toFixed(1));
+				}
+				if (shape.bays.length) {
+					const litBays = node.level == null ? 3 : Math.round(node.level * shape.bays.length);
+					shape.bays.forEach((bay, k) => {
+						const [p1, p2] = [along(0.14 + k * 0.2), along(0.26 + k * 0.2)];
+						bay.setAttribute(
+							'points',
+							points([
+								[p1[0], p1[1], z0 + 0.45],
+								[p2[0], p2[1], z0 + 0.45],
+								[p2[0], p2[1], z1 - 0.5],
+								[p1[0], p1[1], z1 - 0.5]
+							])
+						);
+						bay.classList.toggle('lit', k < litBays);
+					});
+				}
 			}
+			if (shape.beacon) {
+				const [cx, cy] = toPx(node.x + node.w / 2, node.y + node.d / 2, z1);
+				const rx = Math.max(5, Math.min(11, fit.s * 0.55));
+				shape.beacon.ring.setAttribute('cx', cx.toFixed(1));
+				shape.beacon.ring.setAttribute('cy', cy.toFixed(1));
+				shape.beacon.ring.setAttribute('rx', rx.toFixed(1));
+				shape.beacon.ring.setAttribute('ry', (rx * 0.54).toFixed(1));
+				shape.beacon.dot.setAttribute('cx', cx.toFixed(1));
+				shape.beacon.dot.setAttribute('cy', cy.toFixed(1));
+				shape.beacon.dot.setAttribute('r', Math.max(1.5, rx * 0.24).toFixed(1));
+			}
+			// Hôte : ancré au coin avant-gauche du plateau pour ne jamais chevaucher les invités d'un plateau voisin.
+			const width = (node.name.length * LABEL_WIDTH_PER_CHAR + 14) * unit;
 			const [lx, ly] = node.plate
-				? toPx(node.x + node.w / 2, node.y + node.d, z1)
-				: toPx(node.x + node.w / 2, node.y + node.d / 2, z1 + 0.5);
-			const priority = node.id === selected ? 4 : node.state === 'down' ? 3 : node.onPlate ? 1 : 2;
-			const width = (node.name.length * LABEL_WIDTH_PER_CHAR + 6) * unit;
+				? toPx(node.x + 0.15, node.y + node.d + 0.2, z1)
+				: toPx(node.x + node.w / 2, node.y + node.d / 2, z1 + 0.55);
+			const rawX = node.plate ? lx + width / 2 - 4 * unit : lx;
+			const priority =
+				node.id === selected
+					? 4
+					: node.state === 'down'
+						? 3
+						: node.plate
+							? 2.5
+							: node.onPlate
+								? 1
+								: 2;
 			labels.push({
 				id: node.id,
-				// Au bord de la scène, le nom rentre ; celui d'un bloc sorti de la vue y reste.
-				x: lx > 0 && lx < size.w ? Math.max(width / 2, Math.min(size.w - width / 2, lx)) : lx,
-				y: node.plate ? ly + 14 * unit : ly,
+				x:
+					rawX > 0 && rawX < size.w
+						? Math.max(width / 2 + 2, Math.min(size.w - width / 2 - 2, rawX))
+						: rawX,
+				y: node.plate ? ly + 12 * unit : ly - 4 * unit,
+				ax: lx,
+				ay: ly,
+				isPlate: node.plate,
 				width,
 				priority
 			});
 		}
-		const heights = placeLabels(labels, LABEL_LINE * unit);
+		const pillH = 15 * unit;
+		const heights = placeLabels(labels, pillH + 2 * unit);
 		for (const label of labels) {
 			const shape = shapes.get(label.id);
 			if (!shape) continue;
 			const y = heights.get(label.id);
-			shape.label.style.display = y == null ? 'none' : '';
+			shape.labelBox.style.display = y == null ? 'none' : '';
 			if (y != null) {
+				const topY = y - pillH * 0.72;
+				shape.labelBg.setAttribute('x', (label.x - label.width / 2).toFixed(1));
+				shape.labelBg.setAttribute('y', topY.toFixed(1));
+				shape.labelBg.setAttribute('width', label.width.toFixed(1));
+				shape.labelBg.setAttribute('height', pillH.toFixed(1));
+				shape.labelBg.setAttribute('rx', '1.5');
 				shape.label.setAttribute('x', label.x.toFixed(1));
 				shape.label.setAttribute('y', y.toFixed(1));
+				if (shape.labelPin) {
+					shape.labelPin.setAttribute('x1', label.ax.toFixed(1));
+					shape.labelPin.setAttribute('y1', (label.ay + 2).toFixed(1));
+					shape.labelPin.setAttribute('x2', label.x.toFixed(1));
+					shape.labelPin.setAttribute('y2', (topY + pillH).toFixed(1));
+				}
 			}
 		}
 		drawAim();
@@ -836,7 +1061,8 @@ export function createScene(svg, { onhover, onpick }) {
 	let back;
 	/** @param {PointerEvent} event */
 	function ondown(event) {
-		if (event.button !== 0 || event.pointerType !== 'mouse' || isStill(svg)) return;
+		if ((event.button !== 0 && event.button !== 2) || event.pointerType !== 'mouse' || isStill(svg))
+			return;
 		dragged = false;
 		grab = {
 			x: event.clientX,
@@ -846,6 +1072,10 @@ export function createScene(svg, { onhover, onpick }) {
 			id: event.pointerId,
 			moved: false
 		};
+	}
+	/** @param {MouseEvent} event */
+	function oncontext(event) {
+		event.preventDefault();
 	}
 	/** @param {PointerEvent} event */
 	function onup(event) {
@@ -907,6 +1137,7 @@ export function createScene(svg, { onhover, onpick }) {
 	stage.addEventListener('pointermove', onmove);
 	stage.addEventListener('pointerleave', onleave);
 	stage.addEventListener('click', onclick);
+	stage.addEventListener('contextmenu', oncontext);
 
 	const observer = new ResizeObserver(() => {
 		size = { w: stage.clientWidth, h: stage.clientHeight };
@@ -940,6 +1171,7 @@ export function createScene(svg, { onhover, onpick }) {
 			stage.removeEventListener('pointermove', onmove);
 			stage.removeEventListener('pointerleave', onleave);
 			stage.removeEventListener('click', onclick);
+			stage.removeEventListener('contextmenu', oncontext);
 		}
 	};
 }
