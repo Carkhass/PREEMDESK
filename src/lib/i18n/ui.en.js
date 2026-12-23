@@ -2752,6 +2752,7 @@ export const UI_EN = {
 	'Vue entière': 'Reset view',
 	'Zoom arrière': 'Zoom out',
 	'Zoom avant': 'Zoom in',
+	'Réinitialiser le zoom': 'Reset zoom',
 	'Légende du scan': 'Scan legend',
 	PORT: 'PORT',
 	Actif: 'Active',

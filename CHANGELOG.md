@@ -5,6 +5,34 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Topologie 3D « Arasaka Holo-Deck » & zoom.** Éclairage directionnel 3 faces, liseré spéculaire, ombres de flottaison,
+  silhouettes matérielles (baies sur NAS, fentes + jauge RAM sur les VMs, anneau signal sur les équipements réseau),
+  pistes PCB à impulsions animées et cadres de zones nommés au sol (`01 // BORDURE & ACCÈS`, `02 // HYPERVISEURS`,
+  `03 // STOCKAGE & VPN`). Les étiquettes passent sur cartouches sombres anti-collision avec ancrage d'hôte à
+  l'avant-gauche, la fiche `DATA` en biais s'enrichit de l'hôte, des invités et des connexions cliquables, la rotation
+  3D accepte clic gauche ou clic droit glissé, et un zoom molette + boutons loupe (`−` / `+` / `%`, 72 % à 165 %) règle
+  la distance.
+- **PULSE : dock unifié, onglets soudés et personnalisation.** Le dock des sondes devient une carte chanfreinée fixe sur
+  1 colonne étroite avec onglets `HÔTE` / `RUBRIQUE` soudés à 45° et vrais `.cw-socle` internes (machines solo regroupées
+  dans `MACHINES`, puces cliquables sans doublons, aucune alerte redondante quand le biomoniteur est actif). Les onglets
+  de la scène se soudent au haut de la carte active (`SERVICES` + `ALERTES` + `TERMINAL` par défaut), avec un bouton `+`
+  pour ajouter/retirer librement les autres cartes (`labels.tabs`) et une liste déroulante cochable `Accueil`
+  (`labels.home`) ouvrant la colonne de droite à toutes les cartes compactes configurées (Onduleur, ICE, Box, Débit, IA…).
+- **Services : 2 tailles (`S` et `L`), colonnes uniformes et bascule instantanée.** Suppression de l'ancienne vue `L` au
+  profit de `S` (lignes) et `L` (tuiles fixes, ex-`M` ; `md` accepté comme alias YAML), choix rangé dans la roue crantée,
+  allocation de colonnes entières par socle pour des tuiles de largeur uniforme, mise à jour optimiste immédiate et
+  préservation du cache serveur lors des changements d'options d'affichage des cartes.
+- **Flux : vue macro PCB 45° sur toutes les vues.** Pistes orthogonales chanfreinées à 45° sans chevauchement (couloirs
+  séparés et sorties débordantes en bas), hôtes repliables en cartes macro (`DÉPLIER` / `REPLIER`) à puces cliquables,
+  verrouillage complet du chemin amont/aval au clic et légende-filtre cliquable.
+- **Mode édition remanié & retour au dernier desk.** Barre d'édition en 3 zones avec dimensions écran en pixels et en
+  cases, onglets de changement de desk intégrés à l'en-tête, confirmation `VIDER ?` en 2 clics et tiroir `BIBLIOTHÈQUE`
+  ancré à droite par défaut. Quitter `/settings` ou `/panels` ramène désormais sur le dernier desk (ou PULSE) visité.
+- **Cartes : Double Bezel, titre Onglet, normalisation des hauteurs et vues Stockage.** Nouveau cadre `Double Bezel`
+  (`appearance.cardFrame: bezel`), titre `Onglet` biseauté à 45° (`appearance.cardTitle: tab`) avec boutons d'action en
+  onglets emboîtés stables, hauteurs de cartes normalisées entre styles, et 4 modes d'affichage dans la roue crantée de
+  la carte Stockage (`Barres`, `Anneau`, `Baies`, `Colonnes`).
+
 ## 0.12.0 — 23 décembre 2026
 
 - **Réseau local (lisibilité dense & robustesse).** Les switchs SNMP chargés (`> 8` ports actifs) rangent leurs appareils

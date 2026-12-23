@@ -73,11 +73,13 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
   coupe en diagonale à droite (`polygon(0 0,100% 0,calc(100% - .5rem) 100%,0 100%)`). **Validé.**
 - Titre des cartes (`cardTitle`, Réglages › Cartes) : `classic` (cette étiquette), `placed` (deux plaques : le nom sur
   l'accent, la source en blanc sur `#242424`, soulignée d'accent), `straddle` (ces plaques, 1.3rem, à cheval sur le trait
-  du haut), `engraved` (nom et `//` à l'accent, source en blanc, .9rem, dans le trait ouvert, suivi d'un repère de 1.6rem). Dans
-  ces deux derniers, les commandes du titre (roue crantée, sourdine…) le prolongent sur le trait, plaque `#242424` ou
-  sans plaque ; au doigt, ou si la largeur manque, elles restent dans la carte. Hors
-  `classic` : même cadre, et « relevé 14:32:05 » dans le trait du bas,
-  en `#a4a4a4`. Cartes seulement : réglages, menus et fenêtres gardent l'étiquette.
+  du haut), `engraved` (nom et `//` à l'accent, source en blanc, .9rem, dans le trait ouvert, suivi d'un repère de 1.6rem)
+  et `tab` (onglet plein couleur principale + texte noir, hauteur 1.3rem, biseau exact à 45° soudé au haut de la carte,
+  commandes d'action en boutons-onglets sombres emboîtés à 45°). `placed`, `engraved` et `tab` gardent exactement la
+  hauteur utile de `classic` (0 px perdu) ; seul `straddle` conserve un léger retrait haut (+0.25rem). Cadre des cartes
+  (`cardFrame`) : `simple` (trait seul) ou `bezel` (Double Bezel : filet interne discret + équerres 45° sur les deux
+  chanfreins, épaisseur synchronisée avec `cardEdge` 1 à 4 px). Hors `classic` : « relevé 14:32:05 » dans le trait du
+  bas, en `#a4a4a4`. Cartes seulement : réglages, menus et fenêtres gardent l'étiquette.
 - Tuiles du flux : fond à 16 % de leur couleur (30 % au survol), angles du bas coupés, triangle blanc en haut à droite,
   excroissance de .7rem en bas à droite, à la largeur du sous-titre ; sans sous-titre ou carte trop basse, pas d'excroissance.
 

@@ -85,10 +85,15 @@
 	let svg = $state();
 	/** @type {ReturnType<typeof createScene> | undefined} */
 	let scene;
+	let zoom = $state(1);
 
 	$effect(() => {
 		if (!svg) return;
-		const created = createScene(svg, { onhover: hover, onpick: pick });
+		const created = createScene(svg, {
+			onhover: hover,
+			onpick: pick,
+			onzoom: (next) => (zoom = next)
+		});
 		scene = created;
 		return () => {
 			created.destroy();
@@ -322,9 +327,48 @@
 
 				<div class="stage">
 					<svg bind:this={svg} aria-hidden="true"></svg>
-					<span class="orbit-hint font-mono" aria-hidden="true"
-						>{t('Clic gauche ou droit glissé : pivoter 3D')}</span
-					>
+					<div class="stage-controls">
+						<span class="orbit-hint font-mono" aria-hidden="true"
+							>{t('Clic gauche ou droit glissé : pivoter 3D')}</span
+						>
+						<div class="zoom-bar font-mono" role="group" aria-label={t('Zoom avant')}>
+							<button
+								type="button"
+								class="zoom-btn"
+								disabled={zoom <= 0.72}
+								title={t('Zoom arrière')}
+								aria-label={t('Zoom arrière')}
+								onclick={() => scene?.zoomBy(-1)}
+							>
+								<svg viewBox="0 0 24 24" aria-hidden="true">
+									<circle cx="11" cy="11" r="7" />
+									<path d="M20 20l-4.2-4.2M8 11h6" />
+								</svg>
+							</button>
+							{#if Math.abs(zoom - 1) > 0.01}
+								<button
+									type="button"
+									class="zoom-reset"
+									title={t('Réinitialiser le zoom')}
+									aria-label={t('Réinitialiser le zoom')}
+									onclick={() => scene?.resetZoom()}>{Math.round(zoom * 100)}%</button
+								>
+							{/if}
+							<button
+								type="button"
+								class="zoom-btn"
+								disabled={zoom >= 1.65}
+								title={t('Zoom avant')}
+								aria-label={t('Zoom avant')}
+								onclick={() => scene?.zoomBy(1)}
+							>
+								<svg viewBox="0 0 24 24" aria-hidden="true">
+									<circle cx="11" cy="11" r="7" />
+									<path d="M20 20l-4.2-4.2M11 8v6M8 11h6" />
+								</svg>
+							</button>
+						</div>
+					</div>
 				</div>
 
 				{#if selected}
@@ -581,11 +625,17 @@
 	.stage:global(.grabbed) {
 		cursor: grabbing;
 	}
-	.orbit-hint {
+	.stage-controls {
 		position: absolute;
 		right: 0.45rem;
 		bottom: 0.35rem;
-		padding: 0.12rem 0.4rem;
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+		z-index: 2;
+	}
+	.orbit-hint {
+		padding: 0.16rem 0.42rem;
 		background: rgb(5 6 10 / 0.72);
 		border: 1px solid var(--color-line-soft);
 		color: var(--color-label);
@@ -593,9 +643,64 @@
 		letter-spacing: 0.08em;
 		pointer-events: none;
 	}
+	.zoom-bar {
+		display: inline-flex;
+		align-items: center;
+		background: rgb(5 6 10 / 0.82);
+		border: 1px solid var(--color-line);
+	}
+	.zoom-btn,
+	.zoom-reset {
+		display: grid;
+		place-items: center;
+		min-width: 1.65rem;
+		height: 1.55rem;
+		padding: 0 0.25rem;
+		border: 0;
+		background: transparent;
+		color: var(--color-ink);
+		font-size: 0.62rem;
+		letter-spacing: 0.04em;
+		cursor: pointer;
+		transition:
+			color 0.12s,
+			background-color 0.12s;
+	}
+	.zoom-btn + .zoom-btn,
+	.zoom-btn + .zoom-reset,
+	.zoom-reset + .zoom-btn {
+		border-left: 1px solid var(--color-line-soft);
+	}
+	.zoom-btn:hover:not(:disabled),
+	.zoom-reset:hover {
+		background: rgb(255 255 255 / 0.08);
+		color: var(--acc);
+	}
+	.zoom-btn:disabled {
+		opacity: 0.32;
+		cursor: default;
+	}
+	.zoom-btn svg {
+		width: 0.85rem;
+		height: 0.85rem;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	.zoom-reset {
+		color: var(--acc);
+		padding: 0 0.35rem;
+	}
 	@media (pointer: coarse) {
 		.orbit-hint {
 			display: none;
+		}
+		.zoom-btn,
+		.zoom-reset {
+			min-width: 44px;
+			height: 44px;
 		}
 	}
 	.stage > svg {

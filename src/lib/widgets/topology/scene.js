@@ -21,6 +21,9 @@ const GRAB_DAMPING = 0.35;
 export const RETURN_MS = 3000;
 /** En deçà, un clic reste un clic ; au-delà, la scène tourne. */
 const DRAG_PX = 4;
+const ZOOM_MIN = 0.72;
+const ZOOM_MAX = 1.65;
+const ZOOM_STEP = 0.15;
 const GUEST_W = 2.9;
 const GUEST_D = 3.6;
 const CELL_W = 4;
@@ -291,10 +294,10 @@ function make(tag, className, parent) {
 
 /**
  * @param {SVGSVGElement} svg
- * @param {{ onhover: (id: string | null) => void, onpick: (id: string | null) => void }} events
+ * @param {{ onhover: (id: string | null) => void, onpick: (id: string | null) => void, onzoom?: (zoom: number) => void }} events
  *   `onhover` : ce que le pointeur survole ; `onpick` : un clic sur un nœud (à côté, la carte s'en charge).
  */
-export function createScene(svg, { onhover, onpick }) {
+export function createScene(svg, { onhover, onpick, onzoom }) {
 	const stage = /** @type {HTMLElement} */ (svg.parentElement);
 	const defs = make('defs', '', svg);
 	const glowFilter = make('filter', '', defs);
@@ -315,7 +318,7 @@ export function createScene(svg, { onhover, onpick }) {
 		labels: make('g', '', svg),
 		aim: make('g', '', svg)
 	};
-	const view = { yaw: 0, pitch: 0, targetYaw: 0, targetPitch: 0, frame: 0 };
+	const view = { yaw: 0, pitch: 0, targetYaw: 0, targetPitch: 0, zoom: 1, targetZoom: 1, frame: 0 };
 	let size = { w: 0, h: 0 };
 	/** L'échelle du texte : 1 jusqu'à 1080p, puis celle de la page (les tailles en pixels d'ici la suivent). */
 	let unit = 1;
@@ -387,7 +390,11 @@ export function createScene(svg, { onhover, onpick }) {
 	 */
 	const toPx = (x, y, z) => {
 		const [sx, sy] = project(x, y, z);
-		return [sx * fit.s + fit.ox, sy * fit.s + fit.oy];
+		const s = fit.s * view.zoom;
+		return [
+			sx * s + size.w / 2 + (fit.ox - size.w / 2) * view.zoom,
+			sy * s + size.h / 2 + (fit.oy - size.h / 2) * view.zoom
+		];
 	};
 	/** @param {number[][]} list */
 	const points = (list) =>
@@ -720,7 +727,7 @@ export function createScene(svg, { onhover, onpick }) {
 				const [px, py] = toPx(x, y, run.up ? top : 0);
 				pads[k].setAttribute('cx', px.toFixed(1));
 				pads[k].setAttribute('cy', py.toFixed(1));
-				pads[k].setAttribute('r', String(Math.max(1.5, Math.min(3, fit.s * 0.16))));
+				pads[k].setAttribute('r', String(Math.max(1.5, Math.min(3.5, fit.s * view.zoom * 0.16))));
 			});
 		}
 
@@ -862,7 +869,7 @@ export function createScene(svg, { onhover, onpick }) {
 			}
 			if (shape.beacon) {
 				const [cx, cy] = toPx(node.x + node.w / 2, node.y + node.d / 2, z1);
-				const rx = Math.max(5, Math.min(11, fit.s * 0.55));
+				const rx = Math.max(5, Math.min(13, fit.s * view.zoom * 0.55));
 				shape.beacon.ring.setAttribute('cx', cx.toFixed(1));
 				shape.beacon.ring.setAttribute('cy', cy.toFixed(1));
 				shape.beacon.ring.setAttribute('rx', rx.toFixed(1));
@@ -941,7 +948,7 @@ export function createScene(svg, { onhover, onpick }) {
 			: toPx(node.x + node.w / 2, node.y + node.d / 2, node.base + node.h / 2);
 		const r = Math.max(
 			14 * unit,
-			Math.min(34 * unit, Math.max(node.w, node.d, node.h) * fit.s * 0.6)
+			Math.min(38 * unit, Math.max(node.w, node.d, node.h) * fit.s * view.zoom * 0.6)
 		);
 		const alert = node.state === 'down' ? ' alert' : '';
 		const k = r + 8 * unit;
@@ -1022,24 +1029,44 @@ export function createScene(svg, { onhover, onpick }) {
 		}
 	}
 
-	/** Rotation amortie : elle ne tourne que le temps d'un mouvement. */
+	/** Rotation et zoom amortis : elle ne s'anime que le temps d'un mouvement. */
 	function animate() {
 		if (view.frame) return;
 		if (isStill(svg)) {
 			view.yaw = view.pitch = view.targetYaw = view.targetPitch = 0;
+			view.zoom = view.targetZoom;
+			draw();
 			return;
 		}
 		const step = () => {
 			const damping = grab ? GRAB_DAMPING : DAMPING;
 			view.yaw += (view.targetYaw - view.yaw) * damping;
 			view.pitch += (view.targetPitch - view.pitch) * damping;
+			view.zoom += (view.targetZoom - view.zoom) * 0.22;
 			draw();
 			const moving =
 				Math.abs(view.targetYaw - view.yaw) > 0.001 ||
-				Math.abs(view.targetPitch - view.pitch) > 0.001;
+				Math.abs(view.targetPitch - view.pitch) > 0.001 ||
+				Math.abs(view.targetZoom - view.zoom) > 0.001;
+			if (!moving) view.zoom = view.targetZoom;
 			view.frame = moving ? requestAnimationFrame(step) : 0;
 		};
 		view.frame = requestAnimationFrame(step);
+	}
+	/** @param {number} next */
+	function setZoom(next) {
+		const clamped = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round(next * 100) / 100));
+		if (clamped === view.targetZoom) return false;
+		view.targetZoom = clamped;
+		onzoom?.(clamped);
+		animate();
+		return true;
+	}
+	/** @param {WheelEvent} event */
+	function onwheel(event) {
+		if (!event.deltaY) return;
+		const delta = -Math.sign(event.deltaY) * 0.09;
+		if (setZoom(view.targetZoom + delta)) event.preventDefault();
 	}
 
 	/** @param {EventTarget | null} target */
@@ -1138,6 +1165,7 @@ export function createScene(svg, { onhover, onpick }) {
 	stage.addEventListener('pointerleave', onleave);
 	stage.addEventListener('click', onclick);
 	stage.addEventListener('contextmenu', oncontext);
+	stage.addEventListener('wheel', onwheel, { passive: false });
 
 	const observer = new ResizeObserver(() => {
 		size = { w: stage.clientWidth, h: stage.clientHeight };
@@ -1161,6 +1189,14 @@ export function createScene(svg, { onhover, onpick }) {
 			focus = id ?? '';
 			paintStates();
 		},
+		/** Zoom relatif par pas (boutons loupe − / +). @param {number} dir */
+		zoomBy(dir) {
+			setZoom(view.targetZoom + Math.sign(dir) * ZOOM_STEP);
+		},
+		/** Revient au cadrage automatique (100 %). */
+		resetZoom() {
+			setZoom(1);
+		},
 		destroy() {
 			if (view.frame) cancelAnimationFrame(view.frame);
 			clearTimeout(back);
@@ -1172,6 +1208,7 @@ export function createScene(svg, { onhover, onpick }) {
 			stage.removeEventListener('pointerleave', onleave);
 			stage.removeEventListener('click', onclick);
 			stage.removeEventListener('contextmenu', oncontext);
+			stage.removeEventListener('wheel', onwheel);
 		}
 	};
 }

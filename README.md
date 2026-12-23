@@ -118,8 +118,8 @@ Behind a reverse proxy, set `ORIGIN` to your public URL (`https://desk.example.o
 [docker-compose.yml](docker-compose.yml) and [docs/guide.en.md](docs/guide.en.md#installing-with-docker) for Docker
 networking, socket proxy, secrets (`*_FILE`), and host probes ([docs/probes.en.md](docs/probes.en.md)).
 
-Releases publish multi-arch images (`linux/amd64` and `linux/arm64` for Raspberry Pi 4/5): `0.10` follows the newest
-`0.10.x` release, `latest` is the newest release. `edge` follows every push to `main` (`linux/amd64`) and may break. To hear about new versions, use
+Releases publish multi-arch images (`linux/amd64` and `linux/arm64` for Raspberry Pi 4/5): `0.12` follows the newest
+`0.12.x` release, `latest` is the newest release. `edge` follows every push to `main` (`linux/amd64`) and may break. To hear about new versions, use
 **Watch › Custom › Releases** on GitHub.
 
 ## Supported Sources (60)

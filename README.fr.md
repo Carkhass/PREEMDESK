@@ -123,8 +123,8 @@ Derrière un reverse proxy, `ORIGIN` prend l'adresse publique (`https://desk.exa
 reste : joindre les services par leur nom de conteneur, Docker sans Portainer, secrets, sondes de température
 ([docs/sondes.md](docs/sondes.md)).
 
-Chaque version est publiée pour amd64 et arm64 (Raspberry Pi 4 et 5, en 64 bits) : `0.10` suit la dernière version
-`0.10.x`, `latest` est la dernière version. `edge` suit chaque push sur la branche principale, en amd64 seulement, et peut casser.
+Chaque version est publiée pour amd64 et arm64 (Raspberry Pi 4 et 5, en 64 bits) : `0.12` suit la dernière version
+`0.12.x`, `latest` est la dernière version. `edge` suit chaque push sur la branche principale, en amd64 seulement, et peut casser.
 Pour être prévenu d'une nouvelle version : **Watch › Custom › Releases** sur GitHub.
 
 ## Sources prises en charge
