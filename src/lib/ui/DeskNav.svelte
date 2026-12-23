@@ -137,9 +137,9 @@
 			<h2 class="cw-tag">DESKS</h2>
 			<button
 				type="button"
-				class="close font-mono text-data"
+				class="close cw-card-action"
 				popovertarget="{menuId}-desks"
-				popovertargetaction="hide">{t('FERMER')}</button
+				popovertargetaction="hide">{t('FERMER')} <span aria-hidden="true">✕</span></button
 			>
 		</div>
 		<ol class="rows" aria-busy={busy}>

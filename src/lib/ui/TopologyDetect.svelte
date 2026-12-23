@@ -83,7 +83,7 @@
 			type="button"
 			class="close cw-card-action"
 			popovertarget="edit-topology"
-			popovertargetaction="hide">{t('FERMER')}</button
+			popovertargetaction="hide">{t('FERMER')} <span aria-hidden="true">✕</span></button
 		>
 	</div>
 	<p class="note">

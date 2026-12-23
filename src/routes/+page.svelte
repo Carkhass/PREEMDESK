@@ -3382,6 +3382,8 @@
 		onwrite={data.edit.enabled ? writeAtOnce : undefined}
 		saveMessage={settingsMessage}
 		auth={data.auth}
+		{version}
+		about={data.about}
 		ontest={toggleAlertTest}
 	/>
 </div>

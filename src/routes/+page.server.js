@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { kioskOptions } from '#lib/kiosk.js';
 import { ADMIN_COOKIE, adminState } from '#lib/auth/admin-mode.server.js';
 import { hasSession } from '#lib/auth/guard.server.js';
@@ -145,6 +146,21 @@ export async function load({ url, locals, cookies }) {
 		// Premier lancement sur le LAN : pas encore de mot de passe admin, config modifiable.
 		firstLaunch: zone === 'lan' && canEditConfig() && !readAdmin(),
 		headerWeather,
-		weatherAvailable
+		weatherAvailable,
+		// Infos d'instance pour la section À propos : ni secret, ni adresse ; hors LAN, rien sur le serveur.
+		about: {
+			node: zone === 'lan' ? process.version : null,
+			platform: zone === 'lan' ? `${process.platform}/${process.arch}` : null,
+			docker: zone === 'lan' ? existsSync('/.dockerenv') : null,
+			readOnly: isReadOnly(),
+			demo: demoMode,
+			uptime: zone === 'lan' ? Math.floor(process.uptime()) : null,
+			sources: instances.length,
+			services: (config.services ?? []).reduce(
+				(/** @type {number} */ sum, /** @type {any} */ group) => sum + (group.items?.length ?? 0),
+				0
+			),
+			desks: desks.length
+		}
 	};
 }

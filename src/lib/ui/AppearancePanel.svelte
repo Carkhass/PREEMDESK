@@ -1,4 +1,5 @@
 <script>
+	import { formatUptime } from '#lib/format.js';
 	import { language, locale, t } from '#lib/i18n/t.js';
 	import { playUi } from '#lib/fx/ui-sound.js';
 	import { LIGHT_FORCED } from '#lib/theme/appearance.js';
@@ -32,7 +33,19 @@
 	 *   onambiances?: (ambiances: { name: string, values: Record<string, unknown> }[]) => Promise<string | null>,
 	 *   reports?: string[],
 	 *   diagnose?: boolean | null,
-	 *   onwrite?: (edits: { reports?: string[], diagnose?: boolean, locale?: string, title?: string, appearance?: Record<string, unknown> }) => Promise<string | null>
+	 *   onwrite?: (edits: { reports?: string[], diagnose?: boolean, locale?: string, title?: string, appearance?: Record<string, unknown> }) => Promise<string | null>,
+	 *   version?: string,
+	 *   about?: {
+	 *     node: string | null,
+	 *     platform: string | null,
+	 *     docker: boolean | null,
+	 *     readOnly: boolean,
+	 *     demo: boolean,
+	 *     uptime: number | null,
+	 *     sources: number,
+	 *     services: number,
+	 *     desks: number
+	 *   }
 	 * }}
 	 */
 	let {
@@ -48,8 +61,46 @@
 		onambiances,
 		reports = [],
 		diagnose = null,
-		onwrite
+		onwrite,
+		version = '',
+		about
 	} = $props();
+
+	let copiedAbout = $state(false);
+	/** @type {ReturnType<typeof setTimeout> | undefined} */
+	let copiedTimer;
+
+	const REPO_URL = 'https://github.com/Carkhass/PREEMDESK';
+
+	async function copyAboutInfo() {
+		const env = [
+			about?.node ? `Node ${about.node}` : null,
+			about?.platform,
+			about?.docker === true ? 'Docker' : about?.docker === false ? 'Local' : null
+		]
+			.filter(Boolean)
+			.join(' · ');
+		const modes = [about?.demo ? 'demo' : null, about?.readOnly ? 'read-only' : null]
+			.filter(Boolean)
+			.join(', ');
+		const lines = [
+			`Preemdesk: v${version || '?'}`,
+			env ? `Runtime: ${env}` : null,
+			modes ? `Mode: ${modes}` : null,
+			about
+				? `Instance: ${about.sources} sources · ${about.services} services · ${about.desks} desks`
+				: null,
+			typeof navigator !== 'undefined' ? `Browser: ${navigator.userAgent}` : null
+		].filter(Boolean);
+		try {
+			await navigator.clipboard?.writeText(lines.join('\n'));
+			copiedAbout = true;
+			clearTimeout(copiedTimer);
+			copiedTimer = setTimeout(() => (copiedAbout = false), 2000);
+		} catch {
+			// presse-papiers indisponible
+		}
+	}
 
 	/** Les rythmes du bilan, dans l'ordre de `REPORT_KINDS`. */
 	const REPORT_WORDS = {
@@ -616,7 +667,8 @@
 			]
 		},
 		// Sa ligne est à part (plus bas) : `locale` vit à la racine du YAML, pas sous `appearance`.
-		{ id: 'language', title: t('Langue'), note: t('interface, alertes, dates'), rows: [] }
+		{ id: 'language', title: t('Langue'), note: t('interface, alertes, dates'), rows: [] },
+		{ id: 'about', title: t('À propos'), note: t('version, instance, liens'), rows: [] }
 	];
 
 	/** Les thèmes dont le nom se traduit ; les autres gardent le leur. @type {Record<string, string>} */
@@ -985,9 +1037,9 @@
 		{/if}
 		<button
 			type="button"
-			class="close font-mono text-data"
+			class="close cw-card-action"
 			popovertarget="appearance"
-			popovertargetaction="hide">{t('FERMER')}</button
+			popovertargetaction="hide">{t('FERMER')} <span aria-hidden="true">✕</span></button
 		>
 	</div>
 
@@ -1252,6 +1304,81 @@
 							{#if localeError}<span class="keep-error" role="alert">{localeError}</span>{/if}
 						</div>
 					{/if}
+					{#if section.id === 'about'}
+						<div class="about-card">
+							<div class="about-brand">
+								<div class="about-title-row">
+									<span class="about-name font-display">PREEMDESK</span>
+									{#if version}<span class="about-ver font-mono">v{version}</span>{/if}
+								</div>
+								<p class="about-tagline">A dashboard for your homelab, choom.</p>
+							</div>
+
+							{#if about}
+								<dl class="about-grid font-mono">
+									{#if about.node}
+										<div>
+											<dt>NODE</dt>
+											<dd>{about.node}</dd>
+										</div>
+									{/if}
+									{#if about.docker !== null}
+										<div>
+											<dt>{t('ENVIRONNEMENT')}</dt>
+											<dd>
+												{about.docker ? 'Docker' : 'Local'}{#if about.readOnly}
+													· {t('lecture seule')}{/if}{#if about.demo}
+													· {t('démo')}{/if}
+											</dd>
+										</div>
+									{/if}
+									{#if about.uptime !== null}
+										<div>
+											<dt>UPTIME</dt>
+											<dd>{formatUptime(about.uptime)}</dd>
+										</div>
+									{/if}
+									<div>
+										<dt>{t('INSTANCE')}</dt>
+										<dd>
+											{about.sources}
+											{t('sources')} · {about.services}
+											{t('services')} · {about.desks}
+											{t('desks')}
+										</dd>
+									</div>
+								</dl>
+
+								<div class="about-actions">
+									<button type="button" class="about-copy font-mono" onclick={copyAboutInfo}>
+										{copiedAbout ? t('COPIÉ ✓') : t('COPIER LES INFOS')}
+									</button>
+								</div>
+							{/if}
+
+							<div class="about-links font-mono">
+								<a href={REPO_URL} target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+								<a href="{REPO_URL}/releases" target="_blank" rel="noopener noreferrer"
+									>{t('Notes de version')} ↗</a
+								>
+								<a
+									href="{REPO_URL}/blob/main/docs/{language() === 'en'
+										? 'guide.en.md'
+										: 'guide.md'}"
+									target="_blank"
+									rel="noopener noreferrer">{t('Documentation')} ↗</a
+								>
+								<a href="{REPO_URL}/issues" target="_blank" rel="noopener noreferrer"
+									>{t('Signaler un bug')} ↗</a
+								>
+							</div>
+
+							<p class="about-credits font-mono">
+								<span>{t('Licence')} AGPL-3.0-or-later</span>
+								<span>SvelteKit · Tailwind CSS · xterm.js · dashboard-icons</span>
+							</p>
+						</div>
+					{/if}
 				</section>
 			{/each}
 		</div>
@@ -1265,7 +1392,7 @@
 					? t('connecté : {user}', { user: auth.user ?? '' })
 					: t('connecté par mot de passe')}
 				{#if auth.via === 'password'}
-					<button type="button" class="logout font-mono" onclick={logout}
+					<button type="button" class="logout cw-card-action" onclick={logout}
 						>{t('SE DÉCONNECTER')}</button
 					>
 				{/if}
@@ -1886,13 +2013,7 @@
 		overflow-wrap: anywhere;
 	}
 	.logout {
-		min-height: var(--hit);
-		padding: 0 0.5rem;
-		color: var(--color-label);
-		letter-spacing: 0.14em;
-	}
-	.logout:hover {
-		color: #fff;
+		margin-left: 0.4rem;
 	}
 
 	/*
@@ -1978,6 +2099,105 @@
 	.text-input:focus {
 		outline: none;
 		border-color: var(--acc);
+	}
+	.about-card {
+		display: flex;
+		flex-direction: column;
+		gap: 0.9rem;
+		padding: 0.85rem 0.95rem;
+		border: 1px solid var(--color-line);
+		background: rgb(255 255 255 / 0.02);
+	}
+	.about-brand {
+		display: flex;
+		flex-direction: column;
+		gap: 0.2rem;
+	}
+	.about-title-row {
+		display: flex;
+		align-items: baseline;
+		gap: 0.6rem;
+	}
+	.about-name {
+		font-size: 1.25rem;
+		font-weight: 700;
+		letter-spacing: 0.14em;
+		color: var(--acc);
+	}
+	.about-ver {
+		font-size: 0.72rem;
+		padding: 0.1rem 0.42rem;
+		border: 1px solid color-mix(in srgb, var(--acc) 45%, var(--color-line));
+		color: var(--color-bright);
+	}
+	.about-tagline {
+		margin: 0;
+		font-size: 0.85rem;
+		color: var(--color-text);
+		letter-spacing: 0.03em;
+	}
+	.about-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+		gap: 0.55rem 0.85rem;
+		margin: 0;
+		padding: 0.65rem 0;
+		border-top: 1px solid var(--color-line-soft);
+		border-bottom: 1px solid var(--color-line-soft);
+	}
+	.about-grid dt {
+		font-size: 0.6rem;
+		letter-spacing: 0.14em;
+		color: var(--color-label);
+	}
+	.about-grid dd {
+		margin: 0.15rem 0 0;
+		font-size: 0.74rem;
+		color: var(--color-bright);
+	}
+	.about-actions {
+		display: flex;
+		align-items: center;
+	}
+	.about-copy {
+		padding: 0.35rem 0.7rem;
+		font-size: 0.68rem;
+		letter-spacing: 0.1em;
+		color: var(--color-bright);
+		background: rgb(255 255 255 / 0.04);
+		border: 1px solid var(--color-line);
+		cursor: pointer;
+	}
+	.about-copy:hover {
+		color: var(--acc);
+		border-color: var(--acc);
+	}
+	.about-links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.45rem;
+	}
+	.about-links a {
+		padding: 0.3rem 0.6rem;
+		font-size: 0.68rem;
+		letter-spacing: 0.08em;
+		color: var(--color-text);
+		text-decoration: none;
+		border: 1px solid var(--color-line);
+		background: rgb(0 0 0 / 0.3);
+	}
+	.about-links a:hover {
+		color: var(--acc);
+		border-color: var(--acc);
+	}
+	.about-credits {
+		margin: 0;
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 0.3rem 0.8rem;
+		font-size: 0.64rem;
+		color: var(--color-label);
 	}
 	/* Trop étroit pour le libellé entier : « API → », sur la même ligne que le titre et FERMER. */
 	@media (max-width: 30rem) {

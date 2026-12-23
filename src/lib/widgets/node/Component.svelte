@@ -308,16 +308,6 @@
 	</CardGear>
 {/snippet}
 
-{#snippet singleAside()}
-	<!-- L'état et sa durée l'un sous l'autre : la mention tient à côté de l'étiquette. -->
-	<span class="online font-mono text-[.7rem] text-green">
-		<span class="flex items-center gap-1.5">
-			<span class="cw-dot"></span>{source === 'mock' ? t('DÉMO') : 'ONLINE'}
-		</span>
-		<span>{data.uptime}</span>
-	</span>
-{/snippet}
-
 <!-- Le type de carte et sa source ; le nom de la machine vient juste dessous. -->
 <Panel
 	tag={t('HYPERVISEUR')}
@@ -326,7 +316,6 @@
 	hasData={!!data}
 	class="node-card"
 	tagAction={onviews || (!rack && onhide) ? settings : undefined}
-	aside={rack ? undefined : singleAside}
 >
 	{#if rack}
 		<RackView
@@ -339,15 +328,25 @@
 			onorderchange={(next) => (draftOrder = next)}
 		/>
 	{:else}
-		<!-- Le nom, et sa fiche toujours dessous : deux hyperviseurs côte à côte gardent leurs vues alignées. -->
+		<!-- Le nom et l'état ONLINE/uptime sur la même ligne : aucun vide perdu au-dessus du nom. -->
 		<div class="flex flex-col gap-0.5" data-search>
-			<div class="flex items-baseline justify-between gap-3">
-				<h3 class="m-0 text-xl font-bold tracking-[.12em] text-bright">{data.name}</h3>
-				<!-- Glances connaît les processus de la machine : le TOP s'ouvre dans une fenêtre. -->
-				{#if data.top && data.source && source !== 'mock'}<Top
-						source={data.source}
-						name={data.name}
-					/>{/if}
+			<div class="flex items-start justify-between gap-3">
+				<h3 class="m-0 text-xl leading-tight font-bold tracking-[.12em] text-bright">
+					{data.name}
+				</h3>
+				<div class="flex shrink-0 items-center gap-2.5">
+					<!-- Glances connaît les processus de la machine : le TOP s'ouvre dans une fenêtre. -->
+					{#if data.top && data.source && source !== 'mock'}<Top
+							source={data.source}
+							name={data.name}
+						/>{/if}
+					<span class="online font-mono text-[.7rem] text-green">
+						<span class="flex items-center gap-1.5">
+							<span class="cw-dot"></span>{source === 'mock' ? t('DÉMO') : 'ONLINE'}
+						</span>
+						<span>{data.uptime}</span>
+					</span>
+				</div>
 			</div>
 			{#if !hidden.has('spec')}<p class="cw-label m-0">{data.spec}</p>{/if}
 		</div>

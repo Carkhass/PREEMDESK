@@ -225,8 +225,8 @@
 >
 	<div class="head flex items-center justify-between gap-3">
 		<h2 class="cw-tag">{t('CHAMPS//{source}', { source: source.toUpperCase() })}</h2>
-		<button type="button" class="link font-mono" onclick={() => dialog?.close()}
-			>{t('FERMER')}</button
+		<button type="button" class="cw-card-action" onclick={() => dialog?.close()}
+			>{t('FERMER')} <span aria-hidden="true">✕</span></button
 		>
 	</div>
 
@@ -518,17 +518,13 @@
 		gap: 0.75rem;
 		max-width: 24rem;
 	}
-	.action,
-	.link {
+	.action {
 		min-height: 2.75rem;
 		padding: 0 1rem;
 		color: var(--acc);
 		background: transparent;
 		border: 1px solid currentColor;
 		cursor: pointer;
-	}
-	.link {
-		border-color: transparent;
 	}
 	.action:disabled {
 		opacity: 0.5;

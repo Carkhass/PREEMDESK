@@ -87,9 +87,9 @@
 		<h2 class="cw-tag">{t('OPTIONS')}</h2>
 		<button
 			type="button"
-			class="close font-mono text-data"
+			class="close cw-card-action"
 			popovertarget="{menuId}-gear"
-			popovertargetaction="hide">{t('FERMER')}</button
+			popovertargetaction="hide">{t('FERMER')} <span aria-hidden="true">✕</span></button
 		>
 	</div>
 	<div class="gear-body">
