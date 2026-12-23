@@ -2300,16 +2300,23 @@ export async function fetchWidget(key, offline = new Set(), range) {
 async function readWidget(key, offline, range) {
 	const { type, sources: names } = parseDataKey(key);
 	const base = sources();
-	// Une carte qui réunit plusieurs sources (Invités) les lit chacune à part, puis les assemble.
+	// Une carte qui réunit plusieurs sources (Invités, Stockage, Hyperviseur) les lit chacune à part, puis les assemble.
 	const merge = names.length > 1 ? MERGERS[type] : undefined;
 	const source = merge
-		? (/** @type {string | undefined} */ range) =>
-				Promise.allSettled(
+		? (/** @type {string | undefined} */ range) => {
+				const { config } = getConfig();
+				const off = switchedOff(
+					config.topology?.switchedOff ?? [],
+					base.instances,
+					config.services ?? []
+				).sources;
+				return Promise.allSettled(
 					names.map((name) => {
 						const load = sourcesFor([name]).sources[type];
 						return load ? load(range) : Promise.reject(new Error(`${name} : rien à lire`));
 					})
-				).then((results) => merge(results, names))
+				).then((results) => merge(results, names, { off }));
+			}
 		: (names.length ? sourcesFor(names) : base).sources[type];
 	if (!source) return /** @type {any} */ (fetchMockWidgets([type], offline)[type]);
 	if (offline.has(type)) return { data: null, status: 'down', source: 'live' };

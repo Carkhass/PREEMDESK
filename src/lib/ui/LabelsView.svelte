@@ -4,7 +4,6 @@
 	import BlackBox from '#lib/widgets/alerts/BlackBox.svelte';
 	import HistoryDialog from '#lib/widgets/alerts/HistoryDialog.svelte';
 	import { watchBoxes } from '#lib/widgets/alerts/boxes.svelte.js';
-	import { slide } from 'svelte/transition';
 	import { untrack } from 'svelte';
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
 	import BarePanel from '#lib/ui/BarePanel.svelte';
@@ -784,6 +783,22 @@
 	const bioOpen = $derived(
 		drawerCount ? drawerOpen : vital && (unfolded || recovering) && bio.leads.length > 0
 	);
+	/** Garde le canvas multi-tracés monté le temps de l'enroulé (220 ms), puis coupe sa boucle. */
+	let bioMounted = $state(false);
+	$effect(() => {
+		if (bioOpen) {
+			bioMounted = true;
+			return;
+		}
+		if (!animated) {
+			bioMounted = false;
+			return;
+		}
+		const timer = setTimeout(() => {
+			bioMounted = false;
+		}, 240);
+		return () => clearTimeout(timer);
+	});
 	function toggleBio() {
 		const opening = !bioOpen;
 		if (drawerCount) reducedFor = drawerOpen ? incidentsKey : '';
@@ -1538,246 +1553,251 @@
 			class:plain={!vital}
 			aria-label={vital ? t('Biomoniteur') : t('État du système')}
 		>
-			<div class="bio-plate">
-				<div class="bio-head">
-					{#if vital}<i class="bio-led" data-state={worst} aria-hidden="true"></i>{/if}
-					<div class="bio-say">
-						{#if vital}<span class="bio-name font-mono"
-								>{t('BIOMONITEUR')}{allSeen ? ` · ${t('VU')} ✓` : ''}</span
-							>{/if}
-						<p class="zen-title">{vital ? '' : `${t('SYSTÈME')} : `}<strong>{stateWord}</strong></p>
-						{#if zenLines.length}
-							<div class="zen-lines">
-								{#each zenLines as line (line.level)}
-									<p class="zen-line {line.level}">
-										{#if line.label}<span>{line.label} :</span>{/if}
-										<strong>{line.text}</strong>
-									</p>
-								{/each}
-							</div>
-						{/if}
-					</div>
-					{#if vital}
-						{#if !bioOpen}<div class="bio-screen"><Biotrace leads={[pulse]} /></div>{/if}
-						<dl class="bio-vitals font-mono">
-							{#if bodies.length}
-								<div>
-									<dt>{t('RYTHME')}</dt>
-									<dd class={pulse.state}>{pulse.bpm ?? '--'} <small>bpm</small></dd>
-								</div>
-							{/if}
-							{#if probes.length}
-								<div>
-									<dt>{t('SONDES')}</dt>
-									<dd class={healthy < probes.length ? worst : 'ok'}>{healthy}/{probes.length}</dd>
-								</div>
-							{/if}
-							{#if heat}
-								<div>
-									<dt>{t('TEMP. MAX')}</dt>
-									<dd class={heat.warn ? 'warn' : 'ok'}>{heat.value}°</dd>
-								</div>
-							{/if}
-						</dl>
-					{/if}
-					<div class="bio-actions">
-						<button
-							type="button"
-							class="bio-history font-mono"
-							title={t('Historique des alertes, disponibilité et captures de la boîte noire')}
-							aria-label={t('Historique des alertes, disponibilité et captures de la boîte noire')}
-							onclick={() => (historyOpen = true)}
-						>
-							<svg viewBox="0 0 24 24" aria-hidden="true">
-								<circle cx="12" cy="12" r="9" />
-								<path d="M12 7v5l3 2" />
-							</svg>
-							<span>{t('HISTORIQUE')}</span>
-						</button>
-						{#if drawerCount || (vital && bio.leads.length)}
-							<button
-								type="button"
-								class="bio-toggle"
-								aria-expanded={bioOpen}
-								aria-controls="{uid}-bio"
-								aria-label={bioOpen
-									? vital
-										? t('Replier le biomoniteur')
-										: t('Replier les incidents')
-									: vital
-										? t('Déplier le biomoniteur')
-										: t('Déplier les incidents')}
-								title={bioOpen ? t('Replier') : t('Déplier')}
-								onclick={toggleBio}>{bioOpen ? '▴' : '▾'}</button
-							>
-						{/if}
-					</div>
-				</div>
-				<div id="{uid}-bio">
-					{#if bioOpen}
-						<div
-							class="bio-deep"
-							class:with-incidents={drawerOpen}
-							transition:slide={{ duration: animated ? 300 : 0 }}
-						>
-							{#if vital && bio.leads.length}
-								<div class="bio-leads font-mono" style="--rows:{bio.leads.length}">
-									<ul>
-										{#each bio.leads as lead (lead.name)}
-											<li class={lead.state}>
-												<i aria-hidden="true"></i><span class="cw-clip" use:autoScroll={lead.name}
-													><span>{lead.name}</span></span
-												>
-											</li>
-										{/each}
-									</ul>
-									<div class="bio-screen"><Biotrace leads={bio.leads} /></div>
-									<ul>
-										{#each bio.leads as lead (lead.name)}
-											<li class={lead.state}>
-												{lead.state === 'down'
-													? t('À PLAT')
-													: lead.bpm === null
-														? '—'
-														: `${lead.bpm} bpm`}
-											</li>
-										{/each}
-									</ul>
-									{#if bio.more}<small class="bio-more">{t('+{n} au calme', { n: bio.more })}</small
-										>{/if}
-								</div>
-							{/if}
-							{#if drawerOpen}
-								<section class="incidents" aria-label={t('Incidents')} aria-live="polite">
-									{#each loose.filter((alert) => alert.fixed) as alert (alert.id)}{@render lone(
-											alert
-										)}{/each}
-									{#each incidents as incident (incident.root.name)}
-										{@const touched = touchedOf(incident)}
-										{@const cards = cardsHit(incident)}
-										{@const muted = mutedOf(incident)}
-										{@const since = alertOf(incident)?.since}
-										{@const reasonLine = [
-											incident.root.reason,
-											since ? t('depuis {elapsed}', { elapsed: elapsedLabel(now - since) }) : '',
-											touched.length
-												? t({ one: '{n} touché', other: '{n} touchés' }, { n: touched.length })
-												: ''
-										]
-											.filter(Boolean)
-											.join(' · ')}
-										<div class="incident">
-											<div class="incident-row">
-												<div class="chain">
-													{#each incident.path as step, s (s)}
-														<div class="knot">
-															<small class="font-mono">{KINDS[step.kind]}</small><span
-																>{step.name}</span
-															>
-														</div>
-														<span class="link" aria-hidden="true"></span>
-													{/each}
-													<div class="knot root" class:beat={animated}>
-														<small class="font-mono"
-															>{t('EN CAUSE')} · {KINDS[incident.root.kind]}</small
-														>
-														<span class="root-line">
-															{incident.root.name}{#if reasonLine}<em class="root-why font-mono">
-																	· {reasonLine}</em
-																>{/if}
-														</span>
-													</div>
-													{#if touched.length}
-														<span class="link hot" aria-hidden="true"></span>
-														<div class="knot hits">
-															<div class="hit-g">
-																<small class="font-mono">{t('IMPACTÉS')}</small>
-																{#each touched.slice(0, SHOWN_TOUCHED) as item (item.kind + item.name)}
-																	<span class="hit font-mono" class:down={item.down}
-																		>{item.down ? '✕ ' : ''}{item.name}</span
-																	>
-																{/each}
-																{#if touched.length > SHOWN_TOUCHED}
-																	<span class="hit font-mono"
-																		>+{touched.length - SHOWN_TOUCHED}</span
-																	>
-																{/if}
-															</div>
-															{#if cards.length}
-																<div class="hit-g">
-																	<small class="font-mono">{t('CARTES TOUCHÉES')}</small>
-																	{#each cards as slot (slot.key)}
-																		<button
-																			type="button"
-																			class="mini"
-																			onclick={() => openAll([slot])}>{nameOf(slot).name} ↗</button
-																		>
-																	{/each}
-																</div>
-															{/if}
-														</div>
-													{/if}
-												</div>
-												<div class="incident-actions">
-													{@render seeButton(alertOf(incident))}
-													{@render boxButton(boxIdOf(incident))}
-													{#if incident.root.name !== TEST_ROOT}
-														{@render offButton(
-															`${incident.root.kind}:${incident.root.name}`,
-															incident.root.name
-														)}
-													{/if}
-													{@render talkButton(alertOf(incident))}
-													{#if cards.length > 1}
-														<button
-															type="button"
-															class="incident-action primary font-mono"
-															onclick={() => openAll(cards)}
-															>{t('OUVRIR LES CARTES TOUCHÉES')}</button
-														>
-													{/if}
-													{#if onmute && incident.root.name !== TEST_ROOT}
-														<CardMenu
-															id="{uid}-mute-{incident.root.name}"
-															label={muted ? `${t('SOURDINE')} · ${muteEnd(muted)}` : t('SOURDINE')}
-															title={t(
-																'Met en sourdine cette panne et les services qu’elle impacte (ni bandeau, ni notification)'
-															)}
-															onopen={() => (muteProblem = '')}
-														>
-															{#each MUTE_DURATIONS as [label, choice] (label)}
-																<button
-																	type="button"
-																	class="cw-card-action text-left"
-																	onclick={(event) =>
-																		mute(event, alertIdOf(incident), muteUntil(choice))}
-																	>{label}</button
-																>
-															{/each}
-															{#if muted}
-																<button
-																	type="button"
-																	class="cw-card-action text-left"
-																	onclick={(event) => mute(event, alertIdOf(incident), null)}
-																	>{t('RÉACTIVER')}</button
-																>
-															{/if}
-															{#if muteProblem}<p class="m-0 font-mono text-micro">
-																	{muteProblem}
-																</p>{/if}
-														</CardMenu>
-													{/if}
-												</div>
-											</div>
-										</div>
+			<div class="bio-head-wrap">
+				<div class="bio-plate">
+					<div class="bio-head">
+						{#if vital}<i class="bio-led" data-state={worst} aria-hidden="true"></i>{/if}
+						<div class="bio-say">
+							{#if vital}<span class="bio-name font-mono"
+									>{t('BIOMONITEUR')}{allSeen ? ` · ${t('VU')} ✓` : ''}</span
+								>{/if}
+							<p class="zen-title">
+								{vital ? '' : `${t('SYSTÈME')} : `}<strong>{stateWord}</strong>
+							</p>
+							{#if zenLines.length}
+								<div class="zen-lines">
+									{#each zenLines as line (line.level)}
+										<p class="zen-line {line.level}">
+											{#if line.label}<span>{line.label} :</span>{/if}
+											<strong>{line.text}</strong>
+										</p>
 									{/each}
-									{#each loose.filter((alert) => !alert.fixed) as alert (alert.id)}{@render lone(
-											alert
-										)}{/each}
-								</section>
+								</div>
 							{/if}
 						</div>
-					{/if}
+						{#if vital}
+							<div class="bio-screen" class:dimmed={bioOpen}><Biotrace leads={[pulse]} /></div>
+							<dl class="bio-vitals font-mono">
+								{#if bodies.length}
+									<div>
+										<dt>{t('RYTHME')}</dt>
+										<dd class={pulse.state}>{pulse.bpm ?? '--'} <small>bpm</small></dd>
+									</div>
+								{/if}
+								{#if probes.length}
+									<div>
+										<dt>{t('SONDES')}</dt>
+										<dd class={healthy < probes.length ? worst : 'ok'}>
+											{healthy}/{probes.length}
+										</dd>
+									</div>
+								{/if}
+								{#if heat}
+									<div>
+										<dt>{t('TEMP. MAX')}</dt>
+										<dd class={heat.warn ? 'warn' : 'ok'}>{heat.value}°</dd>
+									</div>
+								{/if}
+							</dl>
+						{/if}
+						<div class="bio-actions">
+							<button
+								type="button"
+								class="bio-history font-mono"
+								title={t('Historique des alertes, disponibilité et captures de la boîte noire')}
+								aria-label={t(
+									'Historique des alertes, disponibilité et captures de la boîte noire'
+								)}
+								onclick={() => (historyOpen = true)}
+							>
+								<svg viewBox="0 0 24 24" aria-hidden="true">
+									<circle cx="12" cy="12" r="9" />
+									<path d="M12 7v5l3 2" />
+								</svg>
+								<span>{t('HISTORIQUE')}</span>
+							</button>
+							{#if drawerCount || (vital && bio.leads.length)}
+								<button
+									type="button"
+									class="bio-toggle"
+									aria-expanded={bioOpen}
+									aria-controls="{uid}-bio"
+									aria-label={bioOpen
+										? vital
+											? t('Replier le biomoniteur')
+											: t('Replier les incidents')
+										: vital
+											? t('Déplier le biomoniteur')
+											: t('Déplier les incidents')}
+									title={bioOpen ? t('Replier') : t('Déplier')}
+									onclick={toggleBio}><span class="bio-chevron" aria-hidden="true">▾</span></button
+								>
+							{/if}
+						</div>
+					</div>
+				</div>
+			</div>
+			<div
+				id="{uid}-bio"
+				class="bio-drawer"
+				class:open={bioOpen}
+				class:animated
+				aria-hidden={!bioOpen}
+			>
+				<div class="bio-drawer-plate">
+					<div class="bio-deep" class:with-incidents={drawerOpen}>
+						{#if bioMounted && vital && bio.leads.length}
+							<div class="bio-leads font-mono" style="--rows:{bio.leads.length}">
+								<ul>
+									{#each bio.leads as lead (lead.name)}
+										<li class={lead.state}>
+											<i aria-hidden="true"></i><span class="cw-clip" use:autoScroll={lead.name}
+												><span>{lead.name}</span></span
+											>
+										</li>
+									{/each}
+								</ul>
+								<div class="bio-screen"><Biotrace leads={bio.leads} /></div>
+								<ul>
+									{#each bio.leads as lead (lead.name)}
+										<li class={lead.state}>
+											{lead.state === 'down'
+												? t('À PLAT')
+												: lead.bpm === null
+													? '—'
+													: `${lead.bpm} bpm`}
+										</li>
+									{/each}
+								</ul>
+								{#if bio.more}<small class="bio-more">{t('+{n} au calme', { n: bio.more })}</small
+									>{/if}
+							</div>
+						{/if}
+						{#if bioMounted && drawerOpen}
+							<section class="incidents" aria-label={t('Incidents')} aria-live="polite">
+								{#each loose.filter((alert) => alert.fixed) as alert (alert.id)}{@render lone(
+										alert
+									)}{/each}
+								{#each incidents as incident (incident.root.name)}
+									{@const touched = touchedOf(incident)}
+									{@const cards = cardsHit(incident)}
+									{@const muted = mutedOf(incident)}
+									{@const since = alertOf(incident)?.since}
+									{@const reasonLine = [
+										incident.root.reason,
+										since ? t('depuis {elapsed}', { elapsed: elapsedLabel(now - since) }) : '',
+										touched.length
+											? t({ one: '{n} touché', other: '{n} touchés' }, { n: touched.length })
+											: ''
+									]
+										.filter(Boolean)
+										.join(' · ')}
+									<div class="incident">
+										<div class="incident-row">
+											<div class="chain">
+												{#each incident.path as step, s (s)}
+													<div class="knot">
+														<small class="font-mono">{KINDS[step.kind]}</small><span
+															>{step.name}</span
+														>
+													</div>
+													<span class="link" aria-hidden="true"></span>
+												{/each}
+												<div class="knot root" class:beat={animated}>
+													<small class="font-mono"
+														>{t('EN CAUSE')} · {KINDS[incident.root.kind]}</small
+													>
+													<span class="root-line">
+														{incident.root.name}{#if reasonLine}<em class="root-why font-mono">
+																· {reasonLine}</em
+															>{/if}
+													</span>
+												</div>
+												{#if touched.length}
+													<span class="link hot" aria-hidden="true"></span>
+													<div class="knot hits">
+														<div class="hit-g">
+															<small class="font-mono">{t('IMPACTÉS')}</small>
+															{#each touched.slice(0, SHOWN_TOUCHED) as item (item.kind + item.name)}
+																<span class="hit font-mono" class:down={item.down}
+																	>{item.down ? '✕ ' : ''}{item.name}</span
+																>
+															{/each}
+															{#if touched.length > SHOWN_TOUCHED}
+																<span class="hit font-mono">+{touched.length - SHOWN_TOUCHED}</span>
+															{/if}
+														</div>
+														{#if cards.length}
+															<div class="hit-g">
+																<small class="font-mono">{t('CARTES TOUCHÉES')}</small>
+																{#each cards as slot (slot.key)}
+																	<button type="button" class="mini" onclick={() => openAll([slot])}
+																		>{nameOf(slot).name} ↗</button
+																	>
+																{/each}
+															</div>
+														{/if}
+													</div>
+												{/if}
+											</div>
+											<div class="incident-actions">
+												{@render seeButton(alertOf(incident))}
+												{@render boxButton(boxIdOf(incident))}
+												{#if incident.root.name !== TEST_ROOT}
+													{@render offButton(
+														`${incident.root.kind}:${incident.root.name}`,
+														incident.root.name
+													)}
+												{/if}
+												{@render talkButton(alertOf(incident))}
+												{#if cards.length > 1}
+													<button
+														type="button"
+														class="incident-action primary font-mono"
+														onclick={() => openAll(cards)}>{t('OUVRIR LES CARTES TOUCHÉES')}</button
+													>
+												{/if}
+												{#if onmute && incident.root.name !== TEST_ROOT}
+													<CardMenu
+														id="{uid}-mute-{incident.root.name}"
+														label={muted ? `${t('SOURDINE')} · ${muteEnd(muted)}` : t('SOURDINE')}
+														title={t(
+															'Met en sourdine cette panne et les services qu’elle impacte (ni bandeau, ni notification)'
+														)}
+														onopen={() => (muteProblem = '')}
+													>
+														{#each MUTE_DURATIONS as [label, choice] (label)}
+															<button
+																type="button"
+																class="cw-card-action text-left"
+																onclick={(event) =>
+																	mute(event, alertIdOf(incident), muteUntil(choice))}
+																>{label}</button
+															>
+														{/each}
+														{#if muted}
+															<button
+																type="button"
+																class="cw-card-action text-left"
+																onclick={(event) => mute(event, alertIdOf(incident), null)}
+																>{t('RÉACTIVER')}</button
+															>
+														{/if}
+														{#if muteProblem}<p class="m-0 font-mono text-micro">
+																{muteProblem}
+															</p>{/if}
+													</CardMenu>
+												{/if}
+											</div>
+										</div>
+									</div>
+								{/each}
+								{#each loose.filter((alert) => !alert.fixed) as alert (alert.id)}{@render lone(
+										alert
+									)}{/each}
+							</section>
+						{/if}
+					</div>
 				</div>
 			</div>
 		</section>
@@ -2758,15 +2778,27 @@
 			0 100%,
 			0 var(--cut)
 		);
-		padding: 1px;
-		background: color-mix(in srgb, var(--live) 50%, #222);
-		clip-path: var(--plate-cut);
+		--drawer-closed: polygon(0 0, 100% 0, 100% 0, calc(100% - var(--cut)) 0, 0 0);
+		--drawer-cut: polygon(
+			0 0,
+			100% 0,
+			100% calc(100% - var(--cut)),
+			calc(100% - var(--cut)) 100%,
+			0 100%
+		);
+		position: relative;
+		z-index: 24;
 	}
 	.bio.warn {
 		--live: var(--color-warn);
 	}
 	.bio.down {
 		--live: var(--color-red);
+	}
+	.bio-head-wrap {
+		padding: 1px;
+		background: color-mix(in srgb, var(--live) 50%, #222);
+		clip-path: var(--plate-cut);
 	}
 	.bio-plate {
 		padding: 0.6rem 0.9rem;
@@ -2779,8 +2811,58 @@
 		align-items: center;
 		gap: 0.9rem;
 	}
-	.bio.open .bio-say {
-		grid-column: 2 / span 2;
+	.bio-screen.dimmed {
+		opacity: 0.28;
+		transition: opacity 200ms ease;
+	}
+	.bio-chevron {
+		display: inline-block;
+		transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	.bio.open .bio-chevron {
+		transform: rotate(180deg);
+	}
+	.bio-drawer {
+		position: absolute;
+		left: 0;
+		right: 0;
+		top: calc(100% - 1px);
+		z-index: 25;
+		padding: 1px;
+		background: color-mix(in srgb, var(--live) 55%, #222);
+		box-shadow: 0 18px 42px rgb(0 0 0 / 0.82);
+		opacity: 0;
+		transform: translateY(-8px);
+		clip-path: var(--drawer-closed);
+		pointer-events: none;
+		visibility: hidden;
+		will-change: transform, opacity, clip-path;
+	}
+	.bio-drawer.animated {
+		transition:
+			transform 200ms cubic-bezier(0.4, 0, 1, 1),
+			opacity 180ms ease,
+			clip-path 200ms cubic-bezier(0.4, 0, 1, 1),
+			visibility 0s linear 200ms;
+	}
+	.bio-drawer.open {
+		opacity: 1;
+		transform: translateY(0);
+		clip-path: var(--drawer-cut);
+		pointer-events: auto;
+		visibility: visible;
+	}
+	.bio-drawer.animated.open {
+		transition:
+			transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+			opacity 220ms ease,
+			clip-path 260ms cubic-bezier(0.22, 1, 0.36, 1),
+			visibility 0s linear 0s;
+	}
+	.bio-drawer-plate {
+		padding: 0.75rem 0.9rem 0.85rem;
+		background: linear-gradient(170deg, #131618, #070809 75%);
+		clip-path: var(--drawer-cut);
 	}
 	.bio-led {
 		width: var(--dot-size, max(0.625rem, 10px));
@@ -2953,10 +3035,10 @@
 	.bio-deep {
 		display: grid;
 		gap: 1rem;
-		padding-top: 0.75rem;
+		contain: layout style;
 	}
 	/* Sans biomoniteur : une ligne d'état sans plaque, et le tiroir d'incident dans son panneau rouge. */
-	.bio.plain,
+	.bio.plain .bio-head-wrap,
 	.bio.plain .bio-plate {
 		padding: 0;
 		background: none;

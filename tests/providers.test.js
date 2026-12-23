@@ -3044,4 +3044,17 @@ test('Hyperviseurs multi-sources : baie rack, dédoublonnage cluster et machines
 	assert.equal(merged.tempMax, 54);
 	assert.deepEqual(merged.offline, ['glances']);
 	assert.equal(merged.nodes.find((/** @type {any} */ n) => n.id === 'glances')?.status, 'down');
+	assert.equal(merged.downCount, 1);
+
+	const quiet = mergeNodes(
+		[
+			ok({ name: 'UNRAID', spec: 'Unraid', cpu: 30, ram: 40, metrics: [] }),
+			{ status: 'rejected', reason: new Error('timeout') }
+		],
+		['unraid', 'pve-n100'],
+		{ off: ['pve-n100'] }
+	);
+	assert.equal(quiet.nodes.find((/** @type {any} */ n) => n.id === 'pve-n100')?.status, 'off');
+	assert.equal(quiet.downCount, 0);
+	assert.equal(quiet.offCount, 1);
 });

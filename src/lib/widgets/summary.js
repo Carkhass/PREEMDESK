@@ -57,10 +57,13 @@ const SAYS = {
 		if (d.multi && Array.isArray(d.nodes)) {
 			const total = d.totalCount ?? d.nodes.length;
 			const up =
-				d.onlineCount ?? d.nodes.filter((/** @type {any} */ n) => n.status !== 'down').length;
+				d.onlineCount ??
+				d.nodes.filter((/** @type {any} */ n) => n.status !== 'down' && n.status !== 'off').length;
+			const downCount =
+				d.downCount ?? d.nodes.filter((/** @type {any} */ n) => n.status === 'down').length;
 			const hasWarn = d.nodes.some((/** @type {any} */ n) => n.status === 'warn');
 			return {
-				level: d.quorumLost || up < total ? 'down' : hasWarn ? 'warn' : undefined,
+				level: d.quorumLost || downCount > 0 ? 'down' : hasWarn ? 'warn' : undefined,
 				text: join(
 					d.quorumLost ? t('QUORUM PERDU') : `${up}/${total} ${t('en ligne')}`,
 					num(d.cpu) !== null && `CPU ${Math.round(d.cpu)} %`,

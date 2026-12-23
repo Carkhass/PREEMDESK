@@ -1590,6 +1590,14 @@
 	 */
 	async function markSwitchedOff(id, on = true) {
 		const list = data.switchedOff ?? [];
+		if (!on && id.startsWith('source:')) {
+			const name = id.slice('source:'.length);
+			const next = list.filter(
+				(/** @type {string} */ other) => other !== id && other !== `${name}/host`
+			);
+			if (next.length === list.length) return null;
+			return saveNodeMarks('switchedOff', next);
+		}
 		if (list.includes(id) === on) return null;
 		return saveNodeMarks(
 			'switchedOff',
@@ -2760,7 +2768,7 @@
 									writeCard(slot, { cardEntities: { entities }, cardAlerts: { alerts } })
 							: undefined}
 						onmute={slot.type === 'alerts' && data.edit.enabled && !editing ? muteAlert : undefined}
-						onoff={(slot.type === 'alerts' || slot.type === 'services') &&
+						onoff={(slot.type === 'alerts' || slot.type === 'services' || slot.type === 'node') &&
 						data.edit.enabled &&
 						!editing
 							? markSwitchedOff

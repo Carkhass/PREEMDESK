@@ -9,7 +9,8 @@
 	 *   name: string,
 	 *   kind: string,
 	 *   spec: string,
-	 *   status: 'ok' | 'warn' | 'down',
+	 *   status: 'ok' | 'warn' | 'down' | 'off',
+	 *   switchedOff?: boolean,
 	 *   cpu: number,
 	 *   ram: number,
 	 *   ramDetail: string | null,
@@ -43,14 +44,32 @@
 	 *   order?: string[],
 	 *   reorder?: boolean,
 	 *   source?: 'live' | 'mock',
-	 *   onorderchange?: (order: string[]) => void
+	 *   onorderchange?: (order: string[]) => void,
+	 *   onoff?: (id: string, on?: boolean) => Promise<string | null>
 	 * }}
 	 */
-	let { clusters = [], nodes = [], order = [], reorder = false, source, onorderchange } = $props();
+	let {
+		clusters = [],
+		nodes = [],
+		order = [],
+		reorder = false,
+		source,
+		onorderchange,
+		onoff
+	} = $props();
 
 	let expandedId = $state(/** @type {string | null} */ (null));
 	let dragId = $state(/** @type {string | null} */ (null));
 	let overId = $state(/** @type {string | null} */ (null));
+	let offBusy = $state('');
+
+	/** @param {RackBlade} blade */
+	async function toggleSwitchedOff(blade) {
+		if (!onoff || !blade.source || offBusy) return;
+		offBusy = blade.id;
+		await onoff(`source:${blade.source}`, blade.status !== 'off');
+		offBusy = '';
+	}
 
 	/** Lames triées selon l'ordre choisi (les nouvelles machines suivent à la fin). */
 	const ordered = $derived.by(() => {
@@ -63,7 +82,8 @@
 		});
 	});
 
-	const online = $derived(ordered.filter((n) => n.status !== 'down'));
+	const online = $derived(ordered.filter((n) => n.status !== 'down' && n.status !== 'off'));
+	const downCount = $derived(ordered.filter((n) => n.status === 'down').length);
 	const avgCpu = $derived(
 		online.length ? Math.round(online.reduce((s, n) => s + n.cpu, 0) / online.length) : 0
 	);
@@ -124,9 +144,11 @@
 	/** @type {RackBlade[]} */ group
 )}
 	{@const isDown = blade.status === 'down'}
+	{@const isOff = blade.status === 'off'}
+	{@const isStopped = isDown || isOff}
 	{@const isOpen = !reorder && expandedId === blade.id}
-	{@const cpuFilled = isDown ? 0 : Math.round((blade.cpu / 100) * SEGS.length)}
-	{@const ramFilled = isDown ? 0 : Math.round((blade.ram / 100) * SEGS.length)}
+	{@const cpuFilled = isStopped ? 0 : Math.round((blade.cpu / 100) * SEGS.length)}
+	{@const ramFilled = isStopped ? 0 : Math.round((blade.ram / 100) * SEGS.length)}
 	{@const cpuTone = barTone(blade.cpu, 'acc')}
 	{@const ramTone = barTone(blade.ram, 'sec')}
 	<div
@@ -134,6 +156,7 @@
 		class:open={isOpen}
 		class:warn={blade.status === 'warn'}
 		class:down={isDown}
+		class:off={isOff}
 		class:dragging={dragId === blade.id}
 		class:drag-over={overId === blade.id && dragId !== blade.id}
 		draggable={reorder}
@@ -217,6 +240,8 @@
 
 				{#if isDown}
 					<span class="blade-down font-mono">{t('Hors ligne')}</span>
+				{:else if isOff}
+					<span class="blade-off font-mono">{t('éteint')}</span>
 				{:else}
 					<span class="blade-bars">
 						<span class="bar-block">
@@ -247,7 +272,7 @@
 				<span class="blade-meta font-mono">
 					{#if blade.temp !== null}
 						<span class="meta-temp" class:hot={blade.temp >= 80}>{blade.temp} °C</span>
-					{:else if !isDown && blade.uptime}
+					{:else if !isStopped && blade.uptime}
 						<span class="meta-up">{blade.uptime}</span>
 					{/if}
 					{#if blade.temp !== null && blade.uptime}
@@ -259,6 +284,19 @@
 					<span class="caret font-mono" aria-hidden="true">{isOpen ? '▴' : '▾'}</span>
 				{/if}
 			</button>
+
+			{#if onoff && isStopped && blade.source && !reorder}
+				<button
+					type="button"
+					class="off-btn font-mono"
+					class:is-off={isOff}
+					disabled={offBusy === blade.id}
+					title={isOff ? t('Ne plus déclarer éteint') : t('Déclarer éteint')}
+					onclick={() => toggleSwitchedOff(blade)}
+				>
+					{isOff ? t('Rallumer') : t('Déclarer éteint')}
+				</button>
+			{/if}
 		</div>
 
 		{#if isOpen}
@@ -325,11 +363,7 @@
 	<div class="rack-summary font-mono">
 		<div class="sum-cell">
 			<span class="sum-lbl">{t('EN LIGNE')}</span>
-			<span
-				class="sum-val"
-				class:down={online.length < ordered.length}
-				class:ok={online.length === ordered.length}
-			>
+			<span class="sum-val" class:down={downCount > 0} class:ok={downCount === 0}>
 				{online.length}/{ordered.length}
 			</span>
 		</div>
@@ -613,6 +647,14 @@
 		background: color-mix(in srgb, var(--color-red) 7%, rgb(0 0 0 / 0.32));
 	}
 
+	.blade.off {
+		opacity: 0.56;
+	}
+
+	.blade.off:hover {
+		opacity: 0.82;
+	}
+
 	.blade.dragging {
 		opacity: 0.45;
 		border-style: dashed;
@@ -757,6 +799,44 @@
 		letter-spacing: 0.1em;
 		text-transform: uppercase;
 		color: var(--color-red);
+	}
+
+	.blade-off {
+		flex: 1 1 auto;
+		font-size: 0.66rem;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+		color: var(--color-label);
+	}
+
+	.off-btn {
+		align-self: center;
+		margin-right: 0.45rem;
+		padding: 0.2rem 0.45rem;
+		font-size: 0.58rem;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--color-text);
+		background: rgb(255 255 255 / 0.04);
+		border: 1px solid var(--color-line);
+		white-space: nowrap;
+		cursor: pointer;
+		flex-shrink: 0;
+	}
+
+	.off-btn:hover:not(:disabled) {
+		color: var(--acc);
+		border-color: var(--acc);
+	}
+
+	.off-btn.is-off:hover:not(:disabled) {
+		color: var(--color-green);
+		border-color: var(--color-green);
+	}
+
+	.off-btn:disabled {
+		opacity: 0.45;
+		cursor: default;
 	}
 
 	.blade-bars {

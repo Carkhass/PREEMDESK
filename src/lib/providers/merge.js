@@ -138,12 +138,15 @@ function bladeStatus(cpu, ram, temp, online) {
 /**
  * Réunit plusieurs hyperviseurs (et éventuellement des clusters Proxmox) dans une même vue Rack + Focus.
  * Les nœuds d'un même cluster Proxmox sont dédoublonnés par nom de cluster + nom de nœud et regroupés dans
- * leur socle ; les machines indépendantes et les sources injoignables gardent leur lame.
+ * leur socle ; les machines indépendantes et les sources injoignables gardent leur lame. Les sources
+ * déclarées volontairement éteintes (`opts.off`) passent en `off` (gris, sans alerte) au lieu de `down`.
  * @param {PromiseSettledResult<any>[]} results
  * @param {string[]} names
+ * @param {{ off?: Iterable<string> }} [opts]
  */
-export function mergeNodes(results, names) {
+export function mergeNodes(results, names, opts) {
 	const { read, common } = gather(results, names);
+	const offSet = new Set(opts?.off ?? []);
 	/** @type {Map<string, any>} */
 	const clusterMap = new Map();
 	/** @type {Map<string, any>} */
@@ -223,13 +226,15 @@ export function mergeNodes(results, names) {
 
 	for (const offName of common.offline) {
 		if (!bladeById.has(offName)) {
+			const isSwitchedOff = offSet.has(offName);
 			bladeById.set(offName, {
 				id: offName,
 				source: offName,
 				name: offName.toUpperCase(),
 				kind: '',
 				spec: '',
-				status: 'down',
+				status: isSwitchedOff ? 'off' : 'down',
+				switchedOff: isSwitchedOff,
 				cpu: 0,
 				ram: 0,
 				ramDetail: null,
@@ -248,7 +253,9 @@ export function mergeNodes(results, names) {
 	}
 
 	const nodes = [...bladeById.values()];
-	const online = nodes.filter((n) => n.status !== 'down');
+	const online = nodes.filter((n) => n.status !== 'down' && n.status !== 'off');
+	const downCount = nodes.filter((n) => n.status === 'down').length;
+	const offCount = nodes.filter((n) => n.status === 'off').length;
 	const temps = online.map((n) => n.temp).filter((v) => typeof v === 'number');
 	const clusters = [...clusterMap.values()];
 	return {
@@ -260,6 +267,8 @@ export function mergeNodes(results, names) {
 		ram: online.length ? Math.round(online.reduce((s, n) => s + n.ram, 0) / online.length) : 0,
 		tempMax: temps.length ? Math.max(...temps) : null,
 		onlineCount: online.length,
+		downCount,
+		offCount,
 		totalCount: nodes.length,
 		quorumLost: clusters.some((c) => !c.quorate)
 	};
@@ -267,6 +276,6 @@ export function mergeNodes(results, names) {
 
 /**
  * Les cartes qui réunissent plusieurs sources (`merge`, instances.js), et comment.
- * @type {Record<string, (results: PromiseSettledResult<any>[], names: string[]) => any>}
+ * @type {Record<string, (results: PromiseSettledResult<any>[], names: string[], opts?: { off?: Iterable<string> }) => any>}
  */
 export const MERGERS = { node: mergeNodes, guests: mergeGuests, storage: mergeStorage };

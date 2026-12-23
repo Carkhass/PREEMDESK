@@ -989,6 +989,7 @@ export const UI_EN = {
 	'QUORUM PERDU': 'QUORUM LOST',
 	MIGRATION: 'MIGRATION',
 	'MACHINES INDÉPENDANTES': 'STANDALONE HOSTS',
+	Rallumer: 'Power on',
 	Notes: 'Notes',
 	'un fichier Markdown, tâches à cocher': 'a Markdown file with checkable tasks',
 	Lecture: 'Now Playing',

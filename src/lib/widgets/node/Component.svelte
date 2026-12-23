@@ -21,10 +21,11 @@
 	 *   options?: { chart?: boolean, disks?: 'all' | 'hottest', cpu?: string, ram?: string, stacked?: boolean, hide?: string[], order?: string[] },
 	 *   source?: 'live' | 'mock',
 	 *   onviews?: (views: Record<string, string | boolean | string[]>) => Promise<string>,
-	 *   onhide?: (hide: string[]) => Promise<string>
+	 *   onhide?: (hide: string[]) => Promise<string>,
+	 *   onoff?: (id: string, on?: boolean) => Promise<string | null>
 	 * }}
 	 */
-	let { data, status, options = {}, source, onviews, onhide } = $props();
+	let { data, status, options = {}, source, onviews, onhide, onoff } = $props();
 	const hidden = $derived(hiddenOf('node', options.hide));
 	/** Le remplissage de chaque disque entier (Proxmox), sauf si la carte le masque. */
 	const drives = $derived(hidden.has('drives') ? [] : /** @type {any[]} */ (data?.drives ?? []));
@@ -334,6 +335,7 @@
 			order={rackOrder}
 			{reorder}
 			{source}
+			{onoff}
 			onorderchange={(next) => (draftOrder = next)}
 		/>
 	{:else}
