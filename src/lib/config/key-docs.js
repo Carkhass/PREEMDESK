@@ -361,7 +361,11 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.labels.group':
 		'Les socles du dock, sous ce qui demande l’attention (toujours en tête) : host (défaut ; par machine : celle qui porte la source de chaque carte, avec son genre ; les cartes sans machine sous leur rubrique) ou category (par rubrique de la bibliothèque). triage, l’ancien nom, vaut host. Se règle aussi depuis la vue.',
 	'layout.labels.hide':
-		'Les vues qu’on ne veut pas en onglet au-dessus de la scène, les sondes qu’on ne veut pas au dock et les cartes qu’on ne veut pas à l’accueil, par leur clé (releases, flow, certificates, node@nas, links). Une sonde retirée revient au dock en alerte, et reste comptée. La roue crantée au bout des onglets les coche ou les décoche. Absent : tout est montré.',
+		'Les sondes qu’on ne veut pas au dock (par leur clé : node@nas, storage…). La roue crantée au bout des onglets les coche ou les décoche. Absent : toutes sont montrées.',
+	'layout.labels.tabs':
+		'Les onglets affichés après SERVICES dans la scène PULSE, par leur clé (alerts, terminal, flow, topology…). Se choisissent via le bouton + de la barre d’onglets ou dans la roue crantée. Absent : alerts et terminal par défaut.',
+	'layout.labels.home':
+		'Les cartes compactes affichées dans la colonne d’accueil à droite de Services, par leur clé (notes, links, weather, network, router, speed, ai…). Se choisissent dans la roue crantée. Absent : notes, liens et météo par défaut.',
 	'layout.labels.bio':
 		'false retire le biomoniteur : une ligne d’état à la place (SYSTÈME : NOMINAL, et ce qui cloche), sans pouls ni chiffres ; une panne y ouvre toujours son tiroir, et le tracé d’alerte de l’en-tête revient (appearance.alertEcg). Se coche dans la roue crantée de la vue. Absent : true.',
 	'layout.labels.dock':

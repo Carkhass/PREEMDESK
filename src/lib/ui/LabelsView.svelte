@@ -39,13 +39,16 @@
 	 *   group?: string,
 	 *   pinned?: string[],
 	 *   hide?: string[],
+	 *   tabKeys?: string[],
+	 *   homeKeys?: string[],
+	 *   available?: string[],
 	 *   vital?: boolean,
 	 *   showDock?: boolean,
 	 *   propsOf: (key: string) => any,
 	 *   card: import('svelte').Snippet<[any]>,
 	 *   animated: boolean,
 	 *   active: boolean,
-	 *   onsave?: (labels: { group?: string, pinned?: string[], hide?: string[], bio?: boolean, dock?: boolean }) => Promise<string | null>,
+	 *   onsave?: (labels: { group?: string, pinned?: string[], hide?: string[], tabs?: string[], home?: string[], bio?: boolean, dock?: boolean }) => Promise<string | null>,
 	 *   onadd?: (type: string) => Promise<string | null>,
 	 *   onmute?: (id: string, until: number | null) => Promise<string>,
 	 *   onoff?: (id: string) => Promise<string | null>,
@@ -65,6 +68,9 @@
 		group = 'host',
 		pinned = [],
 		hide = [],
+		tabKeys,
+		homeKeys,
+		available = [],
 		vital = $bindable(true),
 		showDock = true,
 		propsOf,
@@ -102,6 +108,10 @@
 	/** Les onglets et les sondes retirés de cette visite, en attendant que le YAML les garde (ou pour elle seule, en lecture seule). */
 	let chosenHide = $state(/** @type {string[] | null} */ (null));
 	const hiding = $derived(chosenHide ?? hide);
+	/** Onglets choisis pour la scène PULSE (en attente de l'écriture YAML). */
+	let chosenTabs = $state(/** @type {string[] | null} */ (null));
+	/** Cartes de la colonne d'accueil (à droite de Services) choisies pour cette visite. */
+	let chosenHome = $state(/** @type {string[] | null} */ (null));
 	/** Le dock montré ou retiré pendant cette visite, en attendant que le YAML le garde. */
 	let chosenDock = $state(/** @type {boolean | null} */ (null));
 	const docking = $derived(chosenDock ?? showDock);
@@ -198,19 +208,76 @@
 				(label.family === 'live' && label.summary.level !== 'loading' && !label.summary.idle)
 		)
 	);
-	/** Ce que le dock montre : une sonde retirée par la roue crantée n'y revient qu'en alerte. */
+	/** Ce que le dock montre : quand le biomoniteur est actif, aucune sonde en alerte n'est forcée dans le dock. */
 	const docked = $derived(
-		probes.filter((label) => !hiding.includes(label.slot.key) || alarm(label))
+		probes.filter((label) => !hiding.includes(label.slot.key) || (!vital && alarm(label)))
 	);
-	/** Les onglets de vues, Services à part : il ouvre l'accueil. */
+	/** Onglets activés par défaut (hors SERVICES, toujours présent) tant que l'utilisateur n'a pas personnalisé ses onglets. */
+	const DEFAULT_PULSE_TABS = new Set(['alerts', 'terminal']);
+	/** Toutes les cartes compatibles avec la barre d'onglets PULSE (vues en tête, puis les autres cartes posées). */
 	const views = $derived(
-		labels.filter((label) => label.family === 'view' && label.slot.type !== 'services')
+		labels
+			.filter((label) => label.slot.type !== 'services' && label.slot.type !== 'tabs')
+			.sort(
+				(a, b) =>
+					Number(b.family === 'view') - Number(a.family === 'view') ||
+					a.title.localeCompare(b.title)
+			)
 	);
-	/** Les vues en onglet : toutes, sauf celles qu'on a retirées par la roue crantée. */
-	const shownViews = $derived(views.filter((label) => !hiding.includes(label.slot.key)));
-	/** Ce qui accompagne Services dans l'accueil : météo, notes, liens, sauf ceux décochés dans la roue crantée. */
+	const activeTabKeys = $derived.by(() => {
+		const explicit = chosenTabs ?? tabKeys;
+		if (explicit !== undefined) return explicit;
+		return views
+			.filter(
+				(label) => DEFAULT_PULSE_TABS.has(label.slot.type) && !hiding.includes(label.slot.key)
+			)
+			.map((label) => label.slot.key);
+	});
+	/** Les vues affichées en onglet (dans l'ordre choisi ; SERVICES reste toujours en tête). */
+	const shownViews = $derived.by(() => {
+		const byKey = new Map(views.map((label) => [label.slot.key, label]));
+		return activeTabKeys.map((key) => byKey.get(key)).filter((label) => label !== undefined);
+	});
+	/** Cartes compactes compatibles avec la colonne d'accueil à droite de Services. */
+	const RAIL_TYPES = new Set([
+		'notes',
+		'links',
+		'weather',
+		'network',
+		'router',
+		'speed',
+		'calendar',
+		'releases',
+		'ai',
+		'home',
+		'plex-now',
+		'cameras',
+		'ups',
+		'updates',
+		'requests',
+		'api'
+	]);
 	const homeLabels = $derived(labels.filter((label) => label.family === 'home'));
-	const rail = $derived(homeLabels.filter((label) => !hiding.includes(label.slot.key)));
+	const railCandidates = $derived(
+		labels
+			.filter((label) => RAIL_TYPES.has(label.slot.type))
+			.sort(
+				(a, b) =>
+					Number(b.family === 'home') - Number(a.family === 'home') ||
+					a.title.localeCompare(b.title)
+			)
+	);
+	const activeHomeKeys = $derived.by(() => {
+		const explicit = chosenHome ?? homeKeys;
+		if (explicit !== undefined) return explicit;
+		return homeLabels
+			.filter((label) => !hiding.includes(label.slot.key))
+			.map((label) => label.slot.key);
+	});
+	const rail = $derived.by(() => {
+		const byKey = new Map(railCandidates.map((label) => [label.slot.key, label]));
+		return activeHomeKeys.map((key) => byKey.get(key)).filter((label) => label !== undefined);
+	});
 	const servicesLabel = $derived(labels.find((label) => label.slot.type === 'services'));
 
 	/* ---------- Le tiroir d'incident ---------- */
@@ -352,8 +419,9 @@
 	const folded = $derived(new Set(folds.flatMap((fold) => fold.items.map((l) => l.slot.key))));
 
 	/**
-	 * Les socles, sous les alertes (À SURVEILLER) : par machine (HÔTE), les machines d'abord puis les rubriques ;
-	 * ou par rubrique. Une panne repliée suit le socle de sa première sonde.
+	 * Les socles du dock : par machine (HÔTE), les machines d'abord puis les rubriques ; ou par rubrique.
+	 * En mode HÔTE, les machines qui n'ont qu'une seule sonde Hyperviseur (ex. PVE-3080, PVE-LAB, Unraid…)
+	 * se regroupent dans un seul socle compact « MACHINES » pour éviter d'empiler 6 boîtes d'une ligne.
 	 * @param {Label[]} items @param {'host' | 'category'} by
 	 */
 	function socleList(items, by) {
@@ -386,14 +454,41 @@
 			const first = fold.items[0];
 			list.find((socle) => first && socle.items.includes(first))?.folds.push(fold);
 		}
+		if (by === 'host') {
+			const soloNodes = list.filter(
+				(s) =>
+					s.machine && s.items.length === 1 && s.items[0].slot.type === 'node' && !s.folds.length
+			);
+			if (soloNodes.length >= 2) {
+				const soloSet = new Set(soloNodes);
+				const merged = {
+					id: 'host:__machines',
+					key: '__machines',
+					name: t('MACHINES'),
+					badge: '',
+					machine: true,
+					items: soloNodes.flatMap((s) => s.items),
+					folds: []
+				};
+				const multiMachines = list.filter((s) => s.machine && !soloSet.has(s));
+				const rest = list.filter((s) => !s.machine);
+				return [...multiMachines, merged, ...rest];
+			}
+		}
 		return list;
 	}
 	const watchItems = $derived(docked.filter(hot));
 	/** Tiroir ouvert, le dock ne garde que les incidents qui touchent une sonde ; replié, un rappel compact suffit. */
 	const visibleFolds = $derived(drawerOpen ? folds.filter((fold) => fold.items.length > 0) : folds);
+	/** « À SURVEILLER » ne s'affiche dans le dock que si le biomoniteur est masqué (évite la redondance). */
+	const showDockWatch = $derived(!vital && (watchItems.length > 0 || visibleFolds.length > 0));
 	const socles = $derived(
 		socleList(
-			docked.filter((label) => !hot(label)),
+			showDockWatch
+				? docked.filter((label) => !hot(label))
+				: vital
+					? docked.filter((label) => !alarm(label))
+					: docked,
 			grouping
 		)
 	);
@@ -406,6 +501,16 @@
 				? t('EN COURS')
 				: t('À SURVEILLER');
 	});
+	/** Nom affiché d'une ligne machine (sans répéter « Hyperviseur »). @param {Label} label */
+	const machineNameOf = (label) =>
+		(label.source || (label.host.machine ? label.host.name : '') || label.name).toUpperCase();
+	/** Libellé d'une puce dans un socle : évite de répéter le titre du socle (« Réseau » sous RÉSEAU). @param {Label} label @param {string} socleName */
+	function chipNameOf(label, socleName) {
+		if (label.name.toLocaleUpperCase('fr') === socleName.toLocaleUpperCase('fr')) {
+			return label.source && label.source !== socleName.toLocaleUpperCase('fr') ? label.source : '';
+		}
+		return label.name;
+	}
 	/**
 	 * Où se trouve une sonde, écrit dans son bandeau : sa machine en tête (À SURVEILLER), sa source quand le socle est une
 	 * rubrique ou une famille (le socle d'une machine la dit déjà). @param {Label} label @param {string} by
@@ -423,10 +528,19 @@
 		if (short && short !== '—') return short;
 		return text || WORDS[level];
 	}
-	/** La cause d'un bandeau : la phrase du résumé, quand elle dit plus que la valeur. @param {Label} label */
+	/** La cause d'un bandeau : la phrase du résumé, débarrassée des fragments déjà affichés dans la valeur. @param {Label} label */
 	function whyOf(label) {
 		const text = decoding[label.slot.key] ?? label.summary.text;
-		return text && text !== valueOf(label) ? text : '';
+		const val = valueOf(label);
+		if (!text || text === val) return '';
+		const cleaned = text
+			.split(' · ')
+			.filter((part) => part.trim().toLowerCase() !== val.trim().toLowerCase())
+			.join(' · ')
+			.trim();
+		if (!cleaned) return '';
+		if (label.slot.type === 'media' && /^\d+\s+lecture/i.test(cleaned)) return '';
+		return cleaned;
 	}
 	/** La jauge d'un bandeau : la proportion, la plus haute pour un hyperviseur. @param {Label} label */
 	const ratioOf = (label) =>
@@ -742,18 +856,32 @@
 		return () => removeEventListener('keydown', onKey);
 	});
 
-	/** @param {{ group?: string, pinned?: string[], hide?: string[], bio?: boolean, dock?: boolean }} change */
+	/** @param {{ group?: string, pinned?: string[], hide?: string[], tabs?: string[], home?: string[], bio?: boolean, dock?: boolean }} change */
 	async function save(change) {
 		if (!onsave) return;
+		const currentTabs = chosenTabs ?? tabKeys;
+		const currentHome = chosenHome ?? homeKeys;
 		message =
 			(await onsave({
 				group: grouping,
 				pinned,
 				hide: hiding,
+				...(currentTabs !== undefined ? { tabs: currentTabs } : {}),
+				...(currentHome !== undefined ? { home: currentHome } : {}),
 				bio: vital,
 				dock: docking,
 				...change
 			})) ?? '';
+	}
+	/** Active ou retire un onglet de la scène PULSE. @param {string} key @param {boolean} shown */
+	function toggleTabKey(key, shown) {
+		const next = shown
+			? activeTabKeys.includes(key)
+				? activeTabKeys
+				: [...activeTabKeys, key]
+			: activeTabKeys.filter((other) => other !== key);
+		chosenTabs = next;
+		save({ tabs: next });
 	}
 	/** Le biomoniteur, montré ou retiré. @param {boolean} on */
 	function showBio(on) {
@@ -774,7 +902,7 @@
 	const dockShownCount = $derived(
 		dockChoices.filter((label) => !hiding.includes(label.slot.key)).length
 	);
-	const tabsShownCount = $derived(views.filter((label) => !hiding.includes(label.slot.key)).length);
+	const tabsShownCount = $derived(shownViews.length);
 	const singleProbes = $derived(dockChoices.filter((label) => !label.twin));
 	/** Sondes jumelles (ex. plusieurs Hyperviseurs) regroupées sur une rangée de segments. */
 	const twinProbeGroups = $derived.by(() => {
@@ -795,35 +923,57 @@
 	function placeOptions() {
 		if (optionsBtn && optionsMenu) placeMenu(optionsBtn, optionsMenu, 6);
 	}
-	/** Affiche toutes les sondes au dock ou uniquement celles en alerte, en une seule écriture. @param {boolean} showAll */
-	function setAllProbes(showAll) {
+	/** @type {HTMLElement | undefined} */
+	let addTabBtn = $state();
+	/** @type {HTMLElement | undefined} */
+	let addTabMenu = $state();
+	function placeAddTab() {
+		if (addTabBtn && addTabMenu) placeMenu(addTabBtn, addTabMenu, 4);
+	}
+	/** Affiche toutes les sondes dans le dock en une seule écriture. */
+	function showAllProbes() {
 		const keys = new Set(dockChoices.map((label) => label.slot.key));
-		const next = showAll
-			? hiding.filter((key) => !keys.has(key))
-			: [...new Set([...hiding, ...keys])];
+		const next = hiding.filter((key) => !keys.has(key));
 		chosenHide = next;
 		save({ hide: next });
 	}
 	/**
-	 * Les cases ACCUEIL de la roue crantée : ses cartes, puis celles qu'on peut y poser (la météo, seulement
-	 * avec sa source).
+	 * Les cartes compatibles avec la colonne d'accueil (à droite de Services) : toutes les cartes compactes
+	 * déjà présentes sur les desks, puis toutes les cartes compactes dont une source est configurée (y compris
+	 * Onduleur, Notes, Liens, Météo…) ajoutables à la volée.
 	 */
 	const homeChoices = $derived([
-		...homeLabels.map((label) => ({ key: label.slot.key, type: '', title: label.title })),
+		...railCandidates.map((label) => ({
+			key: label.slot.key,
+			type: '',
+			title: label.twin ? `${label.title} ${label.source}` : label.title
+		})),
 		...(onadd ? Object.entries(WIDGETS) : [])
 			.filter(
 				([type, { meta }]) =>
-					meta.family === 'home' &&
-					!homeLabels.some((label) => label.slot.type === type) &&
-					(type !== 'weather' || instances.some((instance) => instance.kind === 'weather'))
+					RAIL_TYPES.has(type) &&
+					!railCandidates.some((label) => label.slot.type === type) &&
+					(meta.family === 'home'
+						? type !== 'weather' || instances.some((instance) => instance.kind === 'weather')
+						: !available.length || available.includes(type))
 			)
+			.sort(([, a], [, b]) => a.meta.title.localeCompare(b.meta.title))
 			.map(([type, { meta }]) => ({ key: type, type, title: meta.title.toUpperCase() }))
 	]);
-	/** Une carte de l'accueil cochée : celle qu'il n'a pas se pose sur ce desk. @param {{ key: string, type: string }} choice @param {boolean} shown */
+	/** Une carte de l'accueil cochée : celle qui n'existe pas encore se pose sur ce desk. @param {{ key: string, type: string }} choice @param {boolean} shown */
 	async function showHome(choice, shown) {
-		if (!choice.type || !shown) return showLabel(choice.key, shown);
-		message = (await onadd?.(choice.type)) ?? '';
-		if (!message && hiding.includes(choice.key)) showLabel(choice.key, true);
+		const next = shown
+			? activeHomeKeys.includes(choice.key)
+				? activeHomeKeys
+				: [...activeHomeKeys, choice.key]
+			: activeHomeKeys.filter((other) => other !== choice.key);
+		chosenHome = next;
+		if (choice.type && shown) {
+			message = (await onadd?.(choice.type)) ?? '';
+			if (!message) await save({ home: next });
+			return;
+		}
+		await save({ home: next });
 	}
 	/** Une vue ou une sonde cochée ou décochée dans la roue crantée. @param {string} key @param {boolean} shown */
 	function showLabel(key, shown) {
@@ -843,74 +993,10 @@
 		save({ group: next });
 	}
 
-	/* ---------- Le dock tient sur l'écran ---------- */
 	/** @type {HTMLElement | undefined} */
 	let dock = $state();
 	/** @type {HTMLElement | undefined} */
 	let view = $state();
-	/**
-	 * Chaque cran, du moins au plus coûteux : un dock plus large, puis ses socles et ses bandeaux sur deux
-	 * colonnes, puis des bandeaux sans leur cause (la fiche de survol et le biomoniteur la gardent).
-	 */
-	const STEPS = [
-		['', '28%'],
-		['', '33%'],
-		['', '40%'],
-		['two', '40%'],
-		['two terse', '40%']
-	];
-	/** @type {HTMLElement | undefined} */
-	let toolsBox = $state();
-	/** @type {HTMLElement | undefined} */
-	let stateBox = $state();
-	/**
-	 * Le dock s'élargit par crans jusqu'à tenir. En chemin, la première boîte du dock et la barre d'onglets
-	 * partent à la même hauteur (`--pad-dock`, `--pad-scene`). Côte à côte seulement, et tant que le dock tient
-	 * ainsi : sinon le dock d'abord, rien n'y défile.
-	 */
-	function fit() {
-		if (!dock || !view || !active) return;
-		for (const aligned of [true, false]) {
-			for (const [level, width] of STEPS) {
-				dock.dataset.fit = level;
-				view.style.setProperty('--dock', width);
-				view.style.setProperty('--pad-dock', '0px');
-				view.style.setProperty('--pad-scene', '0px');
-				// La première boîte du dock (bandeau, incident ou socle) et ce qui suit le biomoniteur (les onglets)
-				// partent à la même hauteur : le plus haut des deux descend.
-				const first = dock.querySelector('.ban, .inc, .socle');
-				const next = stateBox?.nextElementSibling;
-				if (aligned && wide && first && next) {
-					// Ouvert, le biomoniteur pousse les onglets : le dock reste où il était, replié.
-					const deep = stateBox?.querySelector('.bio-deep');
-					const gap =
-						first.getBoundingClientRect().top -
-						next.getBoundingClientRect().top +
-						(deep?.getBoundingClientRect().height ?? 0);
-					view.style.setProperty(gap > 0 ? '--pad-scene' : '--pad-dock', `${Math.abs(gap)}px`);
-				}
-				if (dock.scrollHeight <= dock.clientHeight + 1) return;
-			}
-		}
-	}
-	$effect(() => {
-		void socles;
-		void watchItems;
-		void folds;
-		void active;
-		// Le biomoniteur change de hauteur avec ce qu'il dit.
-		void zenLines;
-		void vital;
-		void wide;
-		void docking;
-		fit();
-	});
-	$effect(() => {
-		if (!view) return;
-		const observer = new ResizeObserver(() => fit());
-		observer.observe(view);
-		return () => observer.disconnect();
-	});
 
 	/* ---------- Une alerte qui naît : un glitch, une fois, et sa cause se décode ---------- */
 	let seen = /** @type {Set<string> | null} */ (null);
@@ -1200,9 +1286,71 @@
 	{@render under(label)}
 {/snippet}
 
-<!-- Une sonde au calme : son nom et sa valeur, dans la phrase de son socle ; sa jauge soulignée. -->
+<!-- Une ligne machine (sonde Hyperviseur) : nom seul + CPU/RAM + micro-jauge, sans répéter « Hyperviseur ». -->
+{#snippet machineRow(/** @type {Label} */ label)}
+	{@const { bars, short, level } = label.summary}
+	{@const peak = ratioOf(label)}
+	<button
+		type="button"
+		class="m-row"
+		class:loading={level === 'loading'}
+		class:warn={!vital && level === 'warn'}
+		class:down={!vital && level === 'down'}
+		data-label={label.slot.key}
+		aria-expanded={open.includes(label.slot.key)}
+		aria-label="{machineNameOf(label)} : {valueOf(label)}"
+		onclick={() => toggle(label.slot.key)}
+		onpointerenter={(event) => showHud(event, label)}
+		onpointerleave={() => (hud = null)}
+		onfocus={(event) => showHud(event, label)}
+		onblur={() => (hud = null)}
+	>
+		<span class="m-name font-mono">{machineNameOf(label)}</span>
+		{#if bars}
+			<span class="m-metrics font-mono">
+				{#each bars as [key, part] (key)}
+					<span class="m-stat"><small>{key}</small> {Math.round(part * 100)}%</span>
+				{/each}
+				{#if peak !== undefined}<span class="m-bar">{@render gauge(peak, 'use')}</span>{/if}
+			</span>
+		{:else}
+			<span class="m-state font-mono">{short && short !== '—' ? short : valueOf(label)}</span>
+		{/if}
+	</button>
+	{@render under(label)}
+{/snippet}
+
+<!-- Une sonde secondaire : puce cliquable compacte dans son socle, colorée en cas d'alerte ou d'activité. -->
+{#snippet probeChip(/** @type {Label} */ label, socleName = '')}
+	{@const { short, ratio, tone } = label.summary}
+	{@const level = levelOf(label)}
+	{@const title = chipNameOf(label, socleName)}
+	{@const hotRatio = ratio !== undefined && gaugeTone(ratio, tone) === 'warn'}
+	<button
+		type="button"
+		class="probe-chip font-mono"
+		class:warn={!vital && (level === 'warn' || hotRatio)}
+		class:down={!vital && level === 'down'}
+		class:live={level === 'live'}
+		class:loading={level === 'loading'}
+		data-label={label.slot.key}
+		aria-expanded={open.includes(label.slot.key)}
+		aria-label="{label.name} : {valueOf(label)}"
+		onclick={() => toggle(label.slot.key)}
+		onpointerenter={(event) => showHud(event, label)}
+		onpointerleave={() => (hud = null)}
+		onfocus={(event) => showHud(event, label)}
+		onblur={() => (hud = null)}
+	>
+		{#if title}<span class="pc-k">{title}</span>{/if}
+		<b class="pc-v">{short && short !== '—' ? short : valueOf(label)}</b>
+	</button>
+	{@render under(label)}
+{/snippet}
+
+<!-- Une sonde repliée sous une panne : nom + valeur compacte. -->
 {#snippet frag(/** @type {Label} */ label, twin = false)}
-	{@const { bars, short, ratio, tone, level } = label.summary}
+	{@const { short, level } = label.summary}
 	<button
 		type="button"
 		class="frag"
@@ -1219,19 +1367,7 @@
 		<span class="fn"
 			>{label.name}{#if twin}<small class="font-mono">{label.source}</small>{/if}</span
 		>
-		{#if bars}
-			{#each bars as [key, part] (key)}
-				<span class="fv font-mono"
-					>{key}
-					{Math.round(part * 100)} %<span class="ug">{@render gauge(part, 'use')}</span></span
-				>
-			{/each}
-		{:else if short && short !== '—'}
-			<span class="fv font-mono"
-				>{short}{#if ratio !== undefined}<span class="ug">{@render gauge(ratio, tone)}</span
-					>{/if}</span
-			>
-		{/if}
+		{#if short && short !== '—'}<span class="fv font-mono">{short}</span>{/if}
 	</button>
 	{@render under(label)}
 {/snippet}
@@ -1274,104 +1410,90 @@
 	</div>
 {/snippet}
 
-<!-- Un socle : une machine ou une famille ; ses replis et ses bandeaux, puis le résumé du reste. -->
-{#snippet socle(/** @type {(typeof socles)[number]} */ s, /** @type {string} */ by, quiet = false)}
-	{@const hotItems = s.items.filter((l) => hot(l) && !folded.has(l.slot.key)).sort(byRank)}
-	{@const calm = s.items.filter((l) => !hot(l))}
-	{@const twins = by !== 'host'}
-	{#if s.items.length === 1 && calm.length === 1 && !s.folds.length}
-		<!-- Une seule sonde au calme : le socle tient sur une ligne. -->
-		<section class="socle one" class:quiet aria-label={s.name}>
-			<span class="host">{s.name}</span>
-			{#if s.badge}<span class="badge font-mono">{s.badge}</span>{:else}<span></span>{/if}
-			<div class="frags">{@render frag(calm[0], twins && calm[0].twin)}</div>
-		</section>
-	{:else}
-		<section class="socle" class:quiet aria-label={s.name}>
-			<div class="so-h">
-				<span class="host">{s.name}</span>
-				{#if s.badge}<span class="badge font-mono">{s.badge}</span>{/if}
-				{@render tally(s.items)}
+<!-- Un socle dans la carte Dock : vrai .cw-socle chanfreiné, lignes machines puis puces cliquables. -->
+{#snippet socle(/** @type {(typeof socles)[number]} */ s)}
+	{@const nodes = s.items.filter((l) => l.slot.type === 'node')}
+	{@const others = s.items.filter((l) => l.slot.type !== 'node').sort(byRank)}
+	<section class="cw-socle dock-socle" aria-label={s.name}>
+		<div class="ds-head font-mono">
+			<b class="ds-title">{s.name}</b>
+			{#if s.badge}<span class="badge font-mono">{s.badge}</span>{/if}
+			<span class="ds-rule" aria-hidden="true"></span>
+			{@render tally(s.items)}
+		</div>
+		{#if nodes.length}
+			<div class="m-list">
+				{#each nodes as label (label.slot.key)}{@render machineRow(label)}{/each}
 			</div>
-			<div class="so-b">
-				{#each s.folds as item (item.incident.root.name)}{@render fold(item)}{/each}
-				{#each hotItems as label (label.slot.key)}{@render banner(label, whereOf(label, by))}{/each}
-				{#if calm.length}
-					<div class="frags">
-						{#each calm as label (label.slot.key)}{@render frag(label, twins && label.twin)}{/each}
-					</div>
-				{/if}
+		{/if}
+		{#if others.length}
+			<div class="chip-list" class:separated={nodes.length > 0}>
+				{#each others as label (label.slot.key)}{@render probeChip(label, s.name)}{/each}
 			</div>
-		</section>
-	{/if}
+		{/if}
+	</section>
 {/snippet}
 
 <div class="labels" class:animated class:dockless={!docking} bind:this={view}>
-	<aside class="dock" bind:this={dock} aria-label={t('Sondes')} data-fit="">
-		<div class="dock-tools" bind:this={toolsBox}>
-			<span class="font-mono text-micro text-label" id="{uid}-group">{t('SOCLES')}</span>
-			<div class="seg" role="group" aria-labelledby="{uid}-group">
-				{#each [['host', t('HÔTE')], ['category', t('RUBRIQUE')]] as [id, text] (id)}
-					<button
-						type="button"
-						class="font-mono"
-						aria-pressed={grouping === id}
-						onclick={() => regroup(id)}>{text}</button
-					>
-				{/each}
-			</div>
+	<aside class="dock" bind:this={dock} aria-label={t('Sondes')}>
+		<div class="dock-tabs" role="group" aria-label={t('SOCLES')}>
+			{#each [['host', t('HÔTE')], ['category', t('RUBRIQUE')]] as [id, text] (id)}
+				<button
+					type="button"
+					class="dock-tab font-mono"
+					aria-pressed={grouping === id}
+					onclick={() => regroup(id)}>{text}</button
+				>
+			{/each}
 			{#if message}<span class="message" role="alert">{message}</span>{/if}
 		</div>
-		{#if watchItems.length || visibleFolds.length}
-			<section class="sec watch" aria-label={watchTitle}>
-				<h3 class="sec-h">
-					<span>{watchTitle}</span><span class="rule" aria-hidden="true"></span>
-					{#if visibleFolds.length}
-						<span class="tally font-mono"><span class="down">✕ {visibleFolds.length}</span></span>
-					{/if}
-					{@render tally(watchItems)}
-				</h3>
-				<div class="so-b">
-					{#each visibleFolds as item (item.incident.root.name)}
-						{#if !drawerOpen && !item.items.length}
-							<button
-								type="button"
-								class="inc-compact font-mono"
-								onclick={() => (reducedFor = '')}
-								aria-label={t('Incident : {name}. Ouvrir le tiroir', {
-									name: item.incident.root.name
-								})}
-							>
-								{@render led('down')}
-								<span class="inc-compact-name">{item.incident.root.name}</span>
-								<span aria-hidden="true">▸</span>
-							</button>
-						{:else}
-							{@render fold(item)}
+		<div class="dock-card cw-panel">
+			{#if showDockWatch}
+				<section class="cw-socle dock-socle dock-watch" aria-label={watchTitle}>
+					<div class="ds-head font-mono">
+						<b class="ds-title watch">{watchTitle}</b>
+						<span class="ds-rule" aria-hidden="true"></span>
+						{#if visibleFolds.length}
+							<span class="tally font-mono"><span class="down">✕ {visibleFolds.length}</span></span>
 						{/if}
-					{/each}
-					{#each watchItems
-						.filter((l) => !folded.has(l.slot.key))
-						.sort(byRank) as label (label.slot.key)}
-						{@render banner(label, whereOf(label, 'watch'))}
-					{/each}
+						{@render tally(watchItems)}
+					</div>
+					<div class="ds-watch-list">
+						{#each visibleFolds as item (item.incident.root.name)}
+							{#if !drawerOpen && !item.items.length}
+								<button
+									type="button"
+									class="inc-compact font-mono"
+									onclick={() => (reducedFor = '')}
+									aria-label={t('Incident : {name}. Ouvrir le tiroir', {
+										name: item.incident.root.name
+									})}
+								>
+									{@render led('down')}
+									<span class="inc-compact-name">{item.incident.root.name}</span>
+									<span aria-hidden="true">▸</span>
+								</button>
+							{:else}
+								{@render fold(item)}
+							{/if}
+						{/each}
+						{#each watchItems
+							.filter((l) => !folded.has(l.slot.key))
+							.sort(byRank) as label (label.slot.key)}
+							{@render banner(label, whereOf(label, 'watch'))}
+						{/each}
+					</div>
+				</section>
+			{/if}
+			{#if socles.length}
+				<div class="dock-socles" aria-label={t('Nominal')}>
+					{#each socles as s (s.id)}{@render socle(s)}{/each}
 				</div>
-			</section>
-		{/if}
-		{#if socles.length}
-			<section class="sec" aria-label={t('Nominal')}>
-				<h3 class="sec-h">
-					<span>{t('NOMINAL')}</span><span class="rule" aria-hidden="true"></span>
-					{@render tally(socles.flatMap((s) => s.items))}
-				</h3>
-				<div class="flow">
-					{#each socles as s (s.id)}{@render socle(s, grouping, true)}{/each}
-				</div>
-			</section>
-		{/if}
-		{#if !probes.length}<p class="quiet font-mono">
-				{t('Aucune sonde sur les autres desks.')}
-			</p>{/if}
+			{/if}
+			{#if !probes.length}<p class="quiet font-mono">
+					{t('Aucune sonde sur les autres desks.')}
+				</p>{/if}
+		</div>
 	</aside>
 
 	<div class="scene" aria-label={t('Scène')}>
@@ -1380,7 +1502,6 @@
 			class:open={bioOpen}
 			class:plain={!vital}
 			aria-label={vital ? t('Biomoniteur') : t('État du système')}
-			bind:this={stateBox}
 		>
 			<div class="bio-plate">
 				<div class="bio-head">
@@ -1642,6 +1763,37 @@
 							>{/if}</button
 					>
 				{/each}
+				{#if views.length && onsave}
+					<button
+						bind:this={addTabBtn}
+						type="button"
+						class="tab tab-add font-mono"
+						popovertarget="{uid}-add-tab"
+						title={t('Ajouter ou retirer des onglets')}
+						aria-label={t('Ajouter ou retirer des onglets')}>+</button
+					>
+					<div
+						bind:this={addTabMenu}
+						id="{uid}-add-tab"
+						popover
+						class="cw-menu tab-picker"
+						role="group"
+						aria-label={t('Choisir les onglets')}
+						onbeforetoggle={placeAddTab}
+						ontoggle={placeAddTab}
+					>
+						{#each views as label (label.slot.key)}
+							<label class="pick-row font-mono">
+								<input
+									type="checkbox"
+									checked={activeTabKeys.includes(label.slot.key)}
+									onchange={(event) => toggleTabKey(label.slot.key, event.currentTarget.checked)}
+								/>
+								<span>{label.twin ? `${label.title} ${label.source}` : label.title}</span>
+							</label>
+						{/each}
+					</div>
+				{/if}
 				{#if open.length && wide}
 					<span class="tsep" aria-hidden="true"></span>
 					<button
@@ -1737,48 +1889,52 @@
 								<div class="group">
 									<h3 class="group-title">{t('SCÈNE')}</h3>
 									{#if views.length}
-										<div class="setting" class:last={!homeChoices.length}>
-											<span class="what">
-												<span class="name">{t('Onglets')}</span>
-												<span class="hint">{tabsShownCount}/{views.length}</span>
-											</span>
-											<div class="segments" role="group" aria-label={t('ONGLETS')}>
-												{#each views as label (label.slot.key)}
-													<label class="segment">
-														<input
-															type="checkbox"
-															class="sr-only"
-															checked={!hiding.includes(label.slot.key)}
-															onchange={(event) =>
-																showLabel(label.slot.key, event.currentTarget.checked)}
-														/>
-														<span class="font-mono"
-															>{label.twin ? `${label.title} ${label.source}` : label.title}</span
-														>
-													</label>
-												{/each}
-											</div>
+										<div class="setting stack" class:last={!homeChoices.length}>
+											<details class="pouls-drop">
+												<summary class="pouls-drop-head font-mono">
+													<span>{t('Onglets')}</span>
+													<span class="pouls-count">{tabsShownCount}/{views.length}</span>
+													<span class="caret" aria-hidden="true">▾</span>
+												</summary>
+												<div class="pouls-drop-list" role="group" aria-label={t('ONGLETS')}>
+													{#each views as label (label.slot.key)}
+														<label class="pick-row font-mono">
+															<input
+																type="checkbox"
+																checked={activeTabKeys.includes(label.slot.key)}
+																onchange={(event) =>
+																	toggleTabKey(label.slot.key, event.currentTarget.checked)}
+															/>
+															<span
+																>{label.twin ? `${label.title} ${label.source}` : label.title}</span
+															>
+														</label>
+													{/each}
+												</div>
+											</details>
 										</div>
 									{/if}
 									{#if homeChoices.length}
-										<div class="setting last">
-											<span class="what">
-												<span class="name">{t('Accueil')}</span>
-												<span class="hint">{rail.length}/{homeChoices.length}</span>
-											</span>
-											<div class="segments" role="group" aria-label={t('ACCUEIL')}>
-												{#each homeChoices as choice (choice.key)}
-													<label class="segment">
-														<input
-															type="checkbox"
-															class="sr-only"
-															checked={!choice.type && !hiding.includes(choice.key)}
-															onchange={(event) => showHome(choice, event.currentTarget.checked)}
-														/>
-														<span class="font-mono">{choice.title}</span>
-													</label>
-												{/each}
-											</div>
+										<div class="setting stack last">
+											<details class="pouls-drop">
+												<summary class="pouls-drop-head font-mono">
+													<span>{t('Accueil')}</span>
+													<span class="pouls-count">{rail.length}/{homeChoices.length}</span>
+													<span class="caret" aria-hidden="true">▾</span>
+												</summary>
+												<div class="pouls-drop-list" role="group" aria-label={t('ACCUEIL')}>
+													{#each homeChoices as choice (choice.key)}
+														<label class="pick-row font-mono">
+															<input
+																type="checkbox"
+																checked={!choice.type && activeHomeKeys.includes(choice.key)}
+																onchange={(event) => showHome(choice, event.currentTarget.checked)}
+															/>
+															<span>{choice.title}</span>
+														</label>
+													{/each}
+												</div>
+											</details>
 										</div>
 									{/if}
 								</div>
@@ -1791,25 +1947,15 @@
 											>{t('SONDES DU DOCK')}
 											<span class="pouls-count">· {dockShownCount}/{dockChoices.length}</span></span
 										>
-										{#if docking}
+										{#if docking && dockShownCount < dockChoices.length}
 											<span class="pouls-bulk font-mono">
-												<button
-													type="button"
-													class:active={dockShownCount === dockChoices.length}
-													onclick={() => setAllProbes(true)}>{t('Tout')}</button
-												>
-												<span aria-hidden="true">/</span>
-												<button
-													type="button"
-													class:active={dockShownCount === 0}
-													onclick={() => setAllProbes(false)}>{t('Alerte seule')}</button
-												>
+												<button type="button" onclick={showAllProbes}>{t('Tout')}</button>
 											</span>
 										{/if}
 									</h3>
 									{#if docking}
 										<div class="setting stack last">
-											<span class="hint">{t('Décochée : affichée en alerte uniquement.')}</span>
+											<span class="hint">{t('Coche les sondes visibles dans le dock.')}</span>
 											{#if singleProbes.length}
 												<div class="seg-grid" role="group" aria-label={t('SONDES DU DOCK')}>
 													{#each singleProbes as label (label.slot.key)}
@@ -1938,8 +2084,8 @@
 		--calm: color-mix(in srgb, var(--color-green) 48%, #1b1b1b);
 		--neutral: color-mix(in srgb, var(--sec) 62%, #1b1b1b);
 		display: grid;
-		grid-template-columns: minmax(15rem, var(--dock, 28%)) minmax(0, 1fr);
-		gap: 1.25rem;
+		grid-template-columns: minmax(17.5rem, 20.5rem) minmax(0, 1fr);
+		gap: 0.9rem;
 		height: 100%;
 		min-height: 0;
 	}
@@ -1950,66 +2096,129 @@
 	.labels.dockless .dock {
 		display: none;
 	}
+	/* Carte Dock unifiée (1 colonne étroite fixe) : onglets 45° soudés en haut + .cw-panel + .cw-socle internes. */
 	.dock {
+		min-width: 0;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0;
+	}
+	.dock-tabs {
+		--dtab-h: 1.45rem;
 		position: relative;
+		z-index: 2;
+		display: flex;
+		align-items: flex-end;
+		gap: 0;
+		min-width: 0;
+	}
+	.dock-tab {
+		position: relative;
+		flex: none;
+		display: inline-flex;
+		align-items: center;
+		height: var(--dtab-h);
+		padding: 0 calc(var(--dtab-h) + 0.45rem) 0 0.65rem;
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+		white-space: nowrap;
+		color: var(--color-label);
+		background:
+			linear-gradient(var(--color-line-soft) 0 0) bottom / 100% 1px no-repeat,
+			#1c1f27;
+		clip-path: polygon(0 0, calc(100% - var(--dtab-h)) 0, 100% 100%, 0 100%);
+		transition:
+			color 0.12s,
+			background-color 0.12s;
+	}
+	.dock-tab + .dock-tab {
+		margin-left: calc(-1 * var(--dtab-h) + 0.25rem);
+		padding-left: calc(var(--dtab-h) + 0.35rem);
+		clip-path: polygon(0 0, calc(100% - var(--dtab-h)) 0, 100% 100%, var(--dtab-h) 100%);
+	}
+	.dock-tab:hover {
+		color: #fff;
+		background:
+			linear-gradient(var(--color-line) 0 0) bottom / 100% 1px no-repeat,
+			#282c38;
+	}
+	.dock-tab[aria-pressed='true'] {
+		z-index: 2;
+		color: #000;
+		background: var(--acc-fill);
+	}
+	.dock-tab:focus-visible {
+		outline: 2px solid var(--color-bright);
+		outline-offset: -2px;
+	}
+	@media (pointer: coarse) {
+		.dock-tab {
+			min-height: 44px;
+			height: auto;
+			--dtab-h: 1.5rem;
+		}
+	}
+	.dock-card {
+		flex: 1;
 		min-height: 0;
 		overflow-y: auto;
-		display: grid;
-		gap: 0.75rem;
-		align-content: start;
-		padding-left: 0.875rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.55rem;
+		padding: 0.65rem;
 	}
-	/* Le bus le long du dock, d'où partent les socles. */
-	.dock::before {
-		content: '';
-		position: absolute;
-		left: 4px;
-		top: 3.5rem;
-		bottom: 0.5rem;
-		width: 1px;
-		background: linear-gradient(
-			to bottom,
-			color-mix(in srgb, var(--acc) 45%, transparent),
-			color-mix(in srgb, var(--acc) 8%, transparent)
-		);
+	.dock-socles {
+		display: flex;
+		flex-direction: column;
+		gap: 0.55rem;
 	}
-	/* `--pad-dock` / `--pad-scene` (voir `fit`) : la première boîte du dock et les onglets partent à la même hauteur. */
-	.dock-tools {
+	.dock-socle {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+	}
+	.dock-watch::before {
+		background: linear-gradient(115deg, rgb(255 159 28 / 0.11), rgb(255 255 255 / 0.02) 60%);
+	}
+	.dock-watch::after {
+		background: rgb(255 159 28 / 0.5);
+	}
+	.ds-head {
 		display: flex;
 		align-items: center;
-		align-content: start;
-		gap: 0.6rem;
-		flex-wrap: wrap;
-		width: fit-content;
-		padding: 0.25rem 0.5rem;
-		background: var(--card-bg, #000);
-		backdrop-filter: var(--card-blur, none);
-		box-shadow: inset 0 0 0 1px var(--color-line-soft);
-		margin-bottom: var(--pad-dock, 0px);
+		gap: 0.45rem;
+		min-width: 0;
+		font-size: 0.66rem;
+		white-space: nowrap;
 	}
-	.seg {
-		display: inline-flex;
-		border: 1px solid var(--color-line);
-	}
-	.seg button {
-		min-height: var(--hit);
-		padding: 0 0.75rem;
-		font-size: var(--text-micro);
-		letter-spacing: 0.08em;
-		color: var(--color-label);
-	}
-	.seg button + button {
-		border-left: 1px solid var(--color-line);
-	}
-	.seg button[aria-pressed='true'] {
-		color: #fff;
-		background: rgb(255 255 255 / 0.08);
-		box-shadow: inset 0 -2px 0 var(--acc);
+	.ds-title {
+		overflow: hidden;
+		color: var(--color-bright);
 		font-weight: 700;
+		letter-spacing: 0.13em;
+		text-overflow: ellipsis;
+		text-transform: uppercase;
+	}
+	.ds-title.watch {
+		color: var(--color-warn);
+	}
+	.ds-rule {
+		flex: 1;
+		min-width: 0.6rem;
+		height: 1px;
+		background: var(--color-line-soft);
+	}
+	.ds-watch-list {
+		display: grid;
+		gap: 0.25rem;
 	}
 	.message {
+		margin-left: 0.5rem;
 		color: var(--color-warn);
-		font-size: 0.8rem;
+		font-size: 0.75rem;
 	}
 	.quiet {
 		margin: 0;
@@ -2017,57 +2226,150 @@
 		color: var(--color-label);
 	}
 
-	/* Une section du dock (À SURVEILLER, NOMINAL) : son titre, un filet, son décompte. */
-	.sec {
-		display: grid;
-		gap: 0.5rem;
+	/* Lignes machines (Hyperviseurs) : une ligne tabulaire propre, sans répéter « Hyperviseur ». */
+	.m-list {
+		display: flex;
+		flex-direction: column;
+		gap: 0.12rem;
 	}
-	.sec-h {
-		position: relative;
+	.m-row {
 		display: flex;
 		align-items: center;
-		gap: 0.625rem;
-		margin: 0;
-		padding: 0.25rem 0.5rem;
-		background: var(--card-bg, #000);
-		backdrop-filter: var(--card-blur, none);
-		box-shadow: inset 0 0 0 1px var(--color-line-soft);
-		font: 700 0.875rem/1 var(--font-display);
-		letter-spacing: 0.14em;
+		justify-content: space-between;
+		gap: 0.5rem;
+		width: 100%;
+		min-height: 1.7rem;
+		padding: 0.2rem 0.35rem;
+		text-align: left;
+		transition: background 0.12s;
+	}
+	.m-row:hover {
+		background: color-mix(in srgb, var(--acc) 10%, transparent);
+	}
+	.m-row[aria-expanded='true'] {
+		background: color-mix(in srgb, var(--acc) 12%, transparent);
+		box-shadow: inset 2px 0 0 var(--acc);
+	}
+	.m-row.loading {
+		opacity: 0.55;
+	}
+	.m-row.warn .m-name {
+		color: var(--color-warn);
+	}
+	.m-row.down .m-name {
+		color: var(--down-text);
+	}
+	.m-name {
+		overflow: hidden;
+		color: var(--color-bright);
+		font-size: 0.74rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.m-metrics {
+		flex: none;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		font-size: 0.68rem;
+		color: var(--color-ink);
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+	.m-stat small {
+		color: var(--color-label);
+		font-size: 0.6rem;
+		letter-spacing: 0.04em;
+	}
+	.m-bar {
+		display: inline-flex;
+		align-items: center;
+	}
+	.m-bar .g {
+		width: 2.1rem;
+		min-width: 2.1rem;
+		height: 6px;
+	}
+	.m-state {
+		flex: none;
+		color: var(--color-label);
+		font-size: 0.68rem;
+		white-space: nowrap;
+	}
+
+	/* Puces cliquables des sondes secondaires dans chaque socle. */
+	.chip-list {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.3rem;
+	}
+	.chip-list.separated {
+		padding-top: 0.38rem;
+		border-top: 1px solid var(--color-line-soft);
+	}
+	.probe-chip {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 0.35rem;
+		min-height: 1.55rem;
+		padding: 0.16rem 0.45rem;
+		background: rgb(255 255 255 / 0.035);
+		border: 1px solid var(--color-line-soft);
+		color: var(--color-ink);
+		font-size: 0.68rem;
+		line-height: 1.25;
+		text-align: left;
+		transition:
+			border-color 0.12s,
+			background-color 0.12s;
+	}
+	.probe-chip:hover {
+		border-color: var(--acc);
+		background: color-mix(in srgb, var(--acc) 10%, transparent);
+	}
+	.probe-chip[aria-expanded='true'] {
+		border-color: var(--acc);
+		background: color-mix(in srgb, var(--acc) 14%, transparent);
+	}
+	.probe-chip.loading {
+		opacity: 0.55;
+	}
+	.probe-chip.warn {
+		border-color: rgb(255 159 28 / 0.55);
+		background: rgb(255 159 28 / 0.1);
+	}
+	.probe-chip.warn .pc-v {
+		color: var(--color-warn);
+	}
+	.probe-chip.down {
+		border-color: rgb(255 26 26 / 0.55);
+		background: rgb(255 26 26 / 0.12);
+	}
+	.probe-chip.down .pc-v {
+		color: var(--down-text);
+	}
+	.probe-chip.live {
+		border-color: color-mix(in srgb, var(--sec) 55%, transparent);
+		background: color-mix(in srgb, var(--sec) 10%, transparent);
+	}
+	.probe-chip.live .pc-v {
+		color: var(--sec);
+	}
+	.pc-k {
 		color: var(--color-label);
 	}
-	.sec.watch .sec-h > span:first-child {
-		color: #fff;
+	.pc-v {
+		color: var(--color-bright);
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
 	}
-	/* L'attache de chaque socle sur le bus : un via (anneau et cœur allumé) et un bout de piste jusqu'au socle. */
-	.sec-h::before,
-	.so-h::before,
-	.socle.one::before {
-		--pad: var(--acc);
-		content: '';
-		position: absolute;
-		left: -14px;
-		top: 50%;
-		width: 14px;
-		height: 10px;
-		translate: 0 -50%;
-		background:
-			radial-gradient(circle at 4.5px 50%, var(--pad) 0 1.5px, transparent 2px),
-			radial-gradient(circle at 4.5px 50%, #000 0 2.6px, var(--pad) 3px 3.9px, transparent 4.4px),
-			linear-gradient(color-mix(in srgb, var(--pad) 70%, transparent) 0 0) 9px 50% / 5px 1px
-				no-repeat;
-		filter: drop-shadow(0 0 3px color-mix(in srgb, var(--pad) 70%, transparent));
-	}
-	.sec.watch .sec-h::before {
-		--pad: var(--color-warn);
-	}
-	.rule {
-		flex: 1;
-		height: 1px;
-		background: var(--color-line);
-	}
-	.flow {
-		display: block;
+	@media (pointer: coarse) {
+		.m-row,
+		.probe-chip {
+			min-height: var(--hit);
+		}
 	}
 
 	.led {
@@ -2167,92 +2469,13 @@
 		color: var(--down-text);
 	}
 	.badge {
-		padding: 0.25rem 0.375rem;
-		font-size: 0.66rem;
+		padding: 0.15rem 0.35rem;
+		font-size: 0.6rem;
 		line-height: 1;
 		letter-spacing: 0.08em;
 		color: var(--color-label);
 		box-shadow: inset 0 0 0 1px var(--color-line);
 		white-space: nowrap;
-	}
-	.host {
-		font: 700 1.06rem/1 var(--font-display);
-		letter-spacing: 0.07em;
-		color: #fff;
-		white-space: nowrap;
-	}
-
-	/* Un socle : une machine ou une famille, coin coupé, liseré d'accent en haut. */
-	.socle {
-		position: relative;
-		display: block;
-		margin: 0 0 0.625rem;
-		break-inside: avoid;
-		background: var(--card-bg, #000);
-		backdrop-filter: var(--card-blur, none);
-		clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
-		box-shadow:
-			inset 0 1px 0 color-mix(in srgb, var(--acc) 50%, transparent),
-			inset 0 0 0 1px var(--color-line-soft);
-	}
-	.flow > .socle:last-child {
-		margin-bottom: 0;
-	}
-	.so-h {
-		position: relative;
-		display: flex;
-		align-items: center;
-		flex-wrap: wrap;
-		gap: 0.5rem;
-		padding: 0.625rem 0.75rem 0;
-	}
-	.so-b {
-		display: grid;
-		padding: 0 0.125rem 0.125rem;
-	}
-	/* Les bandeaux d'À SURVEILLER gardent un fond : un fond d'écran chargé ne passe pas sous leur texte. */
-	.sec > .so-b {
-		padding: 0;
-		background: var(--card-bg, #000);
-		backdrop-filter: var(--card-blur, none);
-	}
-	.socle.one {
-		display: grid;
-		grid-template-columns: auto auto minmax(0, 1fr);
-		align-items: center;
-		column-gap: 0.625rem;
-		padding: 0 0.375rem 0 0.75rem;
-	}
-	/* NOMINAL : plus discret encore (sans le liseré d'accent ni le coin coupé). Le fond suit celui des cartes. */
-	.socle.quiet {
-		clip-path: none;
-		background: var(--card-bg, #000);
-		box-shadow: inset 0 0 0 1px var(--color-line-soft);
-	}
-	.socle.quiet .host {
-		font-size: 0.94rem;
-		color: var(--color-bright);
-	}
-	.dock:global([data-fit~='two']) .flow {
-		column-count: 2;
-		column-gap: 0.625rem;
-	}
-	.dock:global([data-fit~='two']) .sec > .so-b {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		column-gap: 3px;
-	}
-	.dock:global([data-fit~='terse']) .ban .why {
-		display: none;
-	}
-	/* Une demi-colonne est trop étroite pour un socle sur une ligne. */
-	.dock:global([data-fit~='two']) .socle.one {
-		display: block;
-		padding: 0.625rem 0.75rem 0.125rem;
-	}
-	.dock:global([data-fit~='two']) .so-h::before,
-	.dock:global([data-fit~='two']) .socle.one::before {
-		display: none;
 	}
 
 	.nm {
@@ -2479,17 +2702,6 @@
 		font-variant-numeric: tabular-nums;
 		white-space: nowrap;
 	}
-	.ug {
-		position: absolute;
-		left: 0;
-		right: 0;
-		bottom: -8px;
-		display: grid;
-	}
-	.ug .g {
-		height: 3px;
-		min-width: 0;
-	}
 
 	/* La scène : biomoniteur, onglets, puis la vue choisie. */
 	.scene {
@@ -2513,7 +2725,6 @@
 			0 100%,
 			0 var(--cut)
 		);
-		margin-bottom: var(--pad-scene, 0px);
 		padding: 1px;
 		background: color-mix(in srgb, var(--live) 50%, #222);
 		clip-path: var(--plate-cut);
@@ -2892,6 +3103,90 @@
 		color: #000;
 		background: rgb(0 0 0 / 0.16);
 		border-color: rgb(0 0 0 / 0.25);
+	}
+	.tab-add {
+		padding: 0 calc(var(--ptab-h) + 0.25rem) 0 calc(var(--ptab-h) + 0.1rem);
+		font-size: 0.9rem;
+		font-weight: 700;
+	}
+	.tab-picker {
+		position: fixed;
+		inset: auto;
+		margin: 0;
+		min-width: 13.5rem;
+		max-height: min(22rem, calc(100dvh - 4rem));
+		overflow-y: auto;
+		padding: 0.35rem;
+		border: 1px solid var(--acc);
+		background: #08080c;
+		color: var(--color-ink);
+		flex-direction: column;
+		gap: 0.1rem;
+	}
+	.tab-picker:popover-open {
+		display: flex;
+	}
+	.tab-picker:not(:popover-open) {
+		display: none;
+	}
+	.pick-row {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		min-height: 1.9rem;
+		padding: 0.15rem 0.5rem;
+		font-size: 0.7rem;
+		letter-spacing: 0.08em;
+		color: var(--color-ink);
+		white-space: nowrap;
+		cursor: pointer;
+	}
+	.pick-row:hover {
+		background: rgb(255 255 255 / 0.06);
+		color: #fff;
+	}
+	.pick-row input {
+		accent-color: var(--acc);
+	}
+	/* Listes déroulantes cochables dans les options PULSE (Onglets & Accueil). */
+	.pouls-drop {
+		width: 100%;
+		border: 1px solid var(--color-line-soft);
+		background: rgb(255 255 255 / 0.02);
+	}
+	.pouls-drop-head {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.45rem 0.65rem;
+		font-size: 0.74rem;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--color-bright);
+		cursor: pointer;
+		list-style: none;
+	}
+	.pouls-drop-head::-webkit-details-marker {
+		display: none;
+	}
+	.pouls-drop-head .pouls-count {
+		margin-left: auto;
+	}
+	.pouls-drop-head .caret {
+		color: var(--color-label);
+		transition: transform 0.12s;
+	}
+	.pouls-drop[open] .pouls-drop-head .caret {
+		transform: rotate(180deg);
+	}
+	.pouls-drop-list {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+		gap: 0.1rem 0.4rem;
+		padding: 0.35rem 0.4rem 0.45rem;
+		border-top: 1px solid var(--color-line-soft);
+		max-height: 12rem;
+		overflow-y: auto;
 	}
 	.bd {
 		padding: 0.18rem 0.32rem;
@@ -3546,6 +3841,9 @@
 			height: auto;
 		}
 		.dock {
+			overflow: visible;
+		}
+		.dock-card {
 			overflow: visible;
 		}
 		.home {

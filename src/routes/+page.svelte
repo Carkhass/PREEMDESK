@@ -2255,7 +2255,7 @@
 	/**
 	 * Les socles, les cartes gardées et les onglets retirés d'un desk en étiquettes, écrits aussitôt.
 	 * @param {string} desk
-	 * @param {{ group?: string, pinned?: string[], hide?: string[] }} labels
+	 * @param {{ group?: string, pinned?: string[], hide?: string[], tabs?: string[], home?: string[], bio?: boolean, dock?: boolean }} labels
 	 */
 	async function saveLabels(desk, labels) {
 		const problem = await postEdits({ deskLabels: { desk, ...labels } });
@@ -3092,6 +3092,9 @@
 											group={view.labels.group}
 											pinned={view.labels.pinned}
 											hide={view.labels.hide}
+											tabKeys={view.labels.tabs}
+											homeKeys={view.labels.home}
+											available={data.edit.available}
 											bind:vital={() => bioOf(view), (on) => (chosenBio[view.id] = on)}
 											showDock={view.labels.dock}
 											propsOf={widgetProps}

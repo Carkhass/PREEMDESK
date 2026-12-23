@@ -827,7 +827,10 @@ export const UI_EN = {
 	'Garder ouverte au chargement': 'Keep open on load',
 	GARDÉE: 'PINNED',
 	'Fermer {title}': 'Close {title}',
-	'Décochée : affichée en alerte uniquement.': 'Unchecked: shown only on alert.',
+	'Coche les sondes visibles dans le dock.': 'Check probes visible in the dock.',
+	'Ajouter ou retirer des onglets': 'Add or remove tabs',
+	'Choisir les onglets': 'Choose tabs',
+	'Choisir les cartes': 'Choose cards',
 	'{n} touchés': { one: '{n} affected', other: '{n} affected' },
 	'Incident : {name}, {count}. Ouvrir le tiroir': 'Incident: {name}, {count}. Open drawer',
 	'Incident : {name}. Ouvrir le tiroir': 'Incident: {name}. Open drawer',
@@ -879,7 +882,6 @@ export const UI_EN = {
 	'Colonne de gauche. Masqué, la scène prend toute la largeur.':
 		'Left column. When hidden, the stage uses the full width.',
 	'SONDES DU DOCK': 'DOCK PROBES',
-	'Alerte seule': 'Alerts only',
 	'Dock masqué — active « Dock des sondes » ci-dessus pour choisir ses capteurs.':
 		'Dock hidden — enable "Probe dock" above to choose its probes.',
 	'Enregistré immédiatement dans le YAML.': 'Saved immediately to YAML.',

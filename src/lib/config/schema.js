@@ -421,6 +421,8 @@ const DeskLabels = v.object({
 	group: v.optional(v.picklist(LABEL_GROUPS)),
 	pinned: CardKeys,
 	hide: CardKeys,
+	tabs: CardKeys,
+	home: CardKeys,
 	bio: v.optional(v.boolean()),
 	dock: v.optional(v.boolean())
 });

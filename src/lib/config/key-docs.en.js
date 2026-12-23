@@ -376,7 +376,11 @@ export const DOCS_EN = {
 	'layout.labels.group':
 		'Dock grouping below attention items (always first): host (default, grouped by host carrying each source) or category (by library category). Legacy triage maps to host. Editable in the view.',
 	'layout.labels.hide':
-		'Views hidden from tabs, probes hidden from the dock, or cards hidden from home, by key (releases, flow, certificates, node@nas, links). Hidden probes reappear in the dock if alerting. Configurable via the tab-bar gear.',
+		'Probes hidden from the dock, by key (node@nas, storage…). Configurable via the tab-bar gear. Omitted: all probes are shown.',
+	'layout.labels.tabs':
+		'Tabs shown after SERVICES in the PULSE stage, by card key (alerts, terminal, flow, topology…). Editable via the + button on the tab bar or the view gear. Omitted: alerts and terminal by default.',
+	'layout.labels.home':
+		'Compact cards shown in the right-hand Home column next to Services, by card key (notes, links, weather, network, router, speed, ai…). Editable via the view gear. Omitted: notes, links and weather by default.',
 	'layout.labels.bio':
 		'false hides the biomonitor, replacing it with a compact status line (SYSTEM: NOMINAL and active issues) and re-enabling header ECG (appearance.alertEcg). Configurable via the view gear. Default: true.',
 	'layout.labels.dock':

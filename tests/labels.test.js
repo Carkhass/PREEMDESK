@@ -163,6 +163,8 @@ test('étiquettes : socles et cartes gardées s’écrivent, sur un desk en éti
 			group: 'category',
 			pinned: ['node', 'storage@nas'],
 			hide: ['releases'],
+			tabs: ['alerts', 'terminal', 'flow'],
+			home: ['notes', 'links', 'network'],
 			bio: false,
 			dock: false
 		}
@@ -171,9 +173,17 @@ test('étiquettes : socles et cartes gardées s’écrivent, sur un desk en éti
 		group: 'category',
 		pinned: ['node', 'storage@nas'],
 		hide: ['releases'],
+		tabs: ['alerts', 'terminal', 'flow'],
+		home: ['notes', 'links', 'network'],
 		bio: false,
 		dock: false
 	});
+	// Liste vide explicite conservée (ex. aucun onglet supplémentaire ni rail d'accueil).
+	assert.deepEqual(
+		parse(applyEdits(text, { deskLabels: { desk: 'vue', tabs: [], home: [] } })).layouts.desks[1]
+			.labels,
+		{ tabs: [], home: [] }
+	);
 	// Le biomoniteur et le dock sont là par défaut : remis, ils ne laissent pas de clé.
 	assert.deepEqual(
 		parse(applyEdits(text, { deskLabels: { desk: 'vue', bio: true, dock: true } })).layouts.desks[1]
