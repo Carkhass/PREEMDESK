@@ -72,6 +72,10 @@ import { meta as routerMeta } from './router/meta.js';
 import Switch from './switch/Component.svelte';
 import { meta as switchMeta } from './switch/meta.js';
 import { meta as homeMeta } from './home/meta.js';
+import Facts from './facts/Component.svelte';
+import { meta as factsMeta } from './facts/meta.js';
+import Gallery from './gallery/Component.svelte';
+import { meta as galleryMeta } from './gallery/meta.js';
 import Weather from './weather/Component.svelte';
 import { meta as weatherMeta } from './weather/meta.js';
 import Links from './links/Component.svelte';
@@ -127,6 +131,8 @@ export const WIDGETS = {
 	ups: { meta: upsMeta, Component: Ups },
 	ticker: { meta: tickerMeta, Component: Ticker },
 	weather: { meta: weatherMeta, Component: Weather },
+	facts: { meta: factsMeta, Component: Facts },
+	gallery: { meta: galleryMeta, Component: Gallery },
 	speed: { meta: speedMeta, Component: Speed },
 	home: { meta: homeMeta, Component: Home },
 	router: { meta: routerMeta, Component: Router },

@@ -217,7 +217,7 @@
 		padding: 0;
 		border: 0;
 	}
-	.pace select {
+	.gear-body :global(.pace select) {
 		min-height: var(--hit);
 		padding: 0 0.4rem;
 		border: 1px solid var(--color-line);

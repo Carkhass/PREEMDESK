@@ -64,7 +64,7 @@ import { keepFormat } from './keep-format.js';
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, interfaces: string[], screen?: number }} CardInterfacesEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, entities: string[], screen?: number }} CardEntitiesEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, alerts: Record<string, false | null | { above?: number, below?: number, open?: number, severity?: 'critical' | 'warning' }>, screen?: number }} CardAlertsEdit
- * @typedef {{ cpu?: string, ram?: string, stacked?: boolean, metrics?: string }} NodeViews
+ * @typedef {{ cpu?: string, ram?: string, stacked?: boolean, metrics?: string, order?: string[] }} NodeViews
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, views: NodeViews, screen?: number }} CardViewsEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, compact: boolean, screen?: number }} CardSwitchEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, view: import('#lib/widgets/storage/views.js').StorageView, screen?: number }} CardStorageEdit
@@ -538,8 +538,22 @@ function writeCardAlerts(doc, { desk, layout, index, alerts, screen }) {
 function writeCardViews(doc, { desk, layout, index, views, screen }) {
 	const { card } = findCard(doc, { desk, layout, index, type: 'node', screen });
 	const options = card.get('options', true);
-	if (isMap(options)) for (const [key, value] of Object.entries(views)) options.set(key, value);
-	else card.set('options', doc.createNode(views, { flow: true }));
+	if (isMap(options)) {
+		for (const [key, value] of Object.entries(views)) {
+			if (Array.isArray(value)) {
+				if (value.length) options.set(key, doc.createNode(value, { flow: true }));
+				else options.delete(key);
+			} else {
+				options.set(key, value);
+			}
+		}
+		if (!options.items.length) card.delete('options');
+	} else {
+		const cleaned = Object.fromEntries(
+			Object.entries(views).filter(([, value]) => !Array.isArray(value) || value.length)
+		);
+		if (Object.keys(cleaned).length) card.set('options', doc.createNode(cleaned, { flow: true }));
+	}
 }
 
 /**
@@ -659,8 +673,28 @@ function writeCardSources(doc, { desk, layout, index, type, sources, screen }) {
 		return dataKey(type, Array.isArray(theirs) ? theirs.map(String) : undefined) === wanted;
 	});
 	if (twin) throw new EditRefused('Une autre carte de ce type lit déjà cette source sur ce desk.');
+	const before = /** @type {any} */ (card.get('sources'))?.toJSON?.();
 	if (sources.length) card.set('sources', doc.createNode(sources, { flow: true }));
 	else card.delete('sources');
+	if (card.get('id')) return;
+	renameLabelKey(doc, deskPath(doc, desk), dataKey(type, Array.isArray(before) ? before.map(String) : undefined), wanted);
+}
+
+/**
+ * Un desk en étiquettes range ses cartes par clé (`home: [gallery]`) : celle qui change de source garde sa place.
+ * @param {import('yaml').Document} doc
+ * @param {(string | number)[]} path Le desk.
+ * @param {string} from
+ * @param {string} to
+ */
+function renameLabelKey(doc, path, from, to) {
+	for (const list of ['home', 'tabs', 'pinned', 'hide']) {
+		const at = [...path, 'labels', list];
+		const keys = /** @type {any} */ (doc.getIn(at))?.toJSON?.();
+		if (!Array.isArray(keys) || !keys.includes(from)) continue;
+		const next = keys.filter((key) => key !== to).map((key) => (key === from ? to : key));
+		doc.setIn(at, doc.createNode(next, { flow: true }));
+	}
 }
 
 /** Les clients de la carte Téléchargements : ceux dont les derniers terminés se règlent depuis elle. */

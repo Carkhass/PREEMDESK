@@ -245,7 +245,10 @@ Things Preemdesk does out of the box—or that are worth knowing about.
   monthly view), Seerr requests, Immich/Nextcloud/Paperless counters, and live Frigate cameras (go2rtc MSE + 24 h event
   timeline + replay clips + optional ONVIF PTZ).
 - **Home, News, Notes & Generic Cards.** Home Assistant summary + per-entity 24 h curves and alert thresholds, Open-Meteo
-  weather, Bookmarks (`LINKS`), `NET//FEED` ticker (RSS/Atom, Miniflux, FreshRSS, plus built-in bilingual FR/EN
+  weather, **Culture** (Wikipedia's “Did you know” and “on this day”, source `facts`), **Gallery** (Wallhaven, NASA's
+  picture of the day with its text, a folder, or Immich, source `gallery`; its gear switches gallery, Wallhaven and NASA always
+  included; hover holds the card, folder and Immich photos
+  stay on the local network), Bookmarks (`LINKS`), `NET//FEED` ticker (RSS/Atom, Miniflux, FreshRSS, plus built-in bilingual FR/EN
   `choom.txt` cyberpunk phrases or your own custom file), Markdown **Notes** (Obsidian-vault compatible, see
   [Mounting an Obsidian Vault](#mounting-an-obsidian-vault)), embedded
   **Web Page** card, and generic JSON **API** card (visual field picker, alert rules, templates for Gitea/Forgejo,

@@ -43,6 +43,8 @@ import sonarr from './sonarr.js';
 import tautulli from './tautulli.js';
 import unraid from './unraid.js';
 import weather from './weather.js';
+import facts from './facts.js';
+import gallery from './gallery.js';
 import speedtestTracker from './speedtest-tracker.js';
 import myspeed from './myspeed.js';
 import nodeExporter from './node-exporter.js';
@@ -201,6 +203,8 @@ const RAW_SOURCES = [
 	frigate,
 	homeassistant,
 	weather,
+	facts,
+	gallery,
 	miniflux,
 	freshrss,
 	api,

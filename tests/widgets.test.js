@@ -601,6 +601,26 @@ test('services : en L, les socles à 1 colonne gardent la même largeur et les g
 	// Carte moins haute (500 px) : Autres (9 tuiles) déborde en 1 col et passe à 2 cols.
 	const shorter = planTileSections(sections, 1400, 500, opts);
 	assert.ok(shorter[2].cols >= 2);
+	// Deux services de plus dans Autres (11) ne prennent pas à Portainer la largeur de ses conteneurs.
+	const more = planTileSections(
+		[...sections.slice(0, 2), { ...sections[2], items: 11 }],
+		1032,
+		704,
+		opts
+	);
+	assert.deepEqual(
+		more.map((p) => p.cols),
+		[1, 3, 1]
+	);
+	assert.equal(more[1].fill, false);
+	// Quand rien ne tient, la répartition qui défile le moins : Portainer garde ses 2 colonnes.
+	const small = planTileSections(
+		[...sections.slice(0, 2), { ...sections[2], items: 11 }],
+		800,
+		679,
+		opts
+	);
+	assert.equal(small[1].cols, 2);
 	// Vue à plat (1 socle, 10 tuiles) sur 1250 px : répartie en plusieurs colonnes au lieu de s'étirer.
 	const flat = planTileSections([{ items: 10, pods: 0, hasHeader: false }], 1250, 710, opts);
 	assert.ok(flat[0].cols >= 3);

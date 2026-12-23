@@ -232,7 +232,12 @@
 							>↻ {rhythmLabel(rhythm.seconds)}</span
 						>{/if}
 					{#if picker}
-						<SourceMenu id="{menuId}-source" anchor={trigger} {picker} current={named ?? ''} />
+						<SourceMenu
+							id="{menuId}-source"
+							anchor={trigger}
+							{picker}
+							current={sourcing?.name ?? named ?? ''}
+						/>
 					{:else if ownMenu}
 						{@render ownMenu(`${menuId}-source`, trigger)}
 					{/if}

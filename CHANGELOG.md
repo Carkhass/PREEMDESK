@@ -5,6 +5,22 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Hyperviseur multi-sources & Cluster Proxmox (Rack + Focus).** La carte `HYPERVISEUR` passe en mode `merge` : une
+  seule source garde la vue détaillée, tandis que 2+ sources cochées (ou un Proxmox appartenant à un cluster) affichent
+  une baie rack condensée avec bandeau de synthèse (`EN LIGNE`, `CPU MOY`, `RAM MOY`, `TEMP MAX`), lames réorganisables
+  (`ORDRE`, glisser-déposer ou `↑ / ↓`, `options.order`) et Focus accordéon au clic (RAM, load, invités, disques,
+  réseau, `TOP ▸`, HA). Les clusters Proxmox (lecture seule `PVEAuditor`) sont détectés automatiquement et regroupés
+  dans leur propre socle avec quorum/votes, ressources HA et migrations en cours, séparé des machines indépendantes.
+- **Cartes Culture et Galerie.** CULTURE raconte les anecdotes « Le saviez-vous » de Wikipédia et ce qui s'est passé à la même
+  date, année en grand (source `facts`, sans clé, français ou anglais). GALERIE montre des images plein cadre (source
+  `gallery`) : recherche Wallhaven, image du jour de la NASA avec son texte à côté, dossier du serveur ou album Immich, au choix dans sa roue
+  crantée ;
+  elles passent toutes par Preemdesk, et les photos personnelles restent sur le réseau local.
+- **Services : les titres de socle s'ouvrent, et ça se voit.** PROXMOX, PORTAINER… deviennent un bandeau cliquable sur toute
+  sa largeur, flèche toujours visible ; un socle sans adresse garde un titre simple.
+- **Services : plus de tuiles empilées.** Sur un petit écran, un socle avec beaucoup de conteneurs garde ses tuiles lisibles et
+  la carte défile, au lieu de les superposer. En L, les colonnes se répartissent en regardant tous
+  les socles ensemble : quelques services de plus dans l'un n'écrasent plus les tuiles d'un autre.
 - **Topologie 3D « Arasaka Holo-Deck » & zoom.** Éclairage directionnel 3 faces, liseré spéculaire, ombres de flottaison,
   silhouettes matérielles (baies sur NAS, fentes + jauge RAM sur les VMs, anneau signal sur les équipements réseau),
   pistes PCB à impulsions animées et cadres de zones nommés au sol (`01 // BORDURE & ACCÈS`, `02 // HYPERVISEURS`,

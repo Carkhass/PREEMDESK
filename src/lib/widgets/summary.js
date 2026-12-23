@@ -53,21 +53,47 @@ const join = (...parts) => parts.filter(Boolean).join(' · ');
  * @type {Record<string, (data: any) => { text: string, short: string, level?: Level } & Extra>}
  */
 const SAYS = {
-	node: (d) => ({
-		text: join(
-			num(d.cpu) !== null && `CPU ${Math.round(d.cpu)} %`,
-			num(d.ram) !== null && `RAM ${Math.round(d.ram)} %`,
-			d.metrics?.find((/** @type {any} */ m) => /cpu/i.test(m.label))?.value
-		),
-		short: num(d.cpu) !== null ? `${Math.round(d.cpu)} %` : '',
-		bars:
-			num(d.cpu) !== null && num(d.ram) !== null
-				? [
-						['CPU', /** @type {number} */ (part(d.cpu))],
-						['RAM', /** @type {number} */ (part(d.ram))]
-					]
-				: undefined
-	}),
+	node: (d) => {
+		if (d.multi && Array.isArray(d.nodes)) {
+			const total = d.totalCount ?? d.nodes.length;
+			const up =
+				d.onlineCount ?? d.nodes.filter((/** @type {any} */ n) => n.status !== 'down').length;
+			const hasWarn = d.nodes.some((/** @type {any} */ n) => n.status === 'warn');
+			return {
+				level: d.quorumLost || up < total ? 'down' : hasWarn ? 'warn' : undefined,
+				text: join(
+					d.quorumLost ? t('QUORUM PERDU') : `${up}/${total} ${t('en ligne')}`,
+					num(d.cpu) !== null && `CPU ${Math.round(d.cpu)} %`,
+					num(d.ram) !== null && `RAM ${Math.round(d.ram)} %`
+				),
+				short: d.quorumLost ? t('QUORUM PERDU') : `${up}/${total}`,
+				bars:
+					num(d.cpu) !== null && num(d.ram) !== null
+						? [
+								['CPU', /** @type {number} */ (part(d.cpu))],
+								['RAM', /** @type {number} */ (part(d.ram))]
+							]
+						: undefined
+			};
+		}
+		return {
+			level: d.cluster && !d.cluster.quorate ? 'down' : undefined,
+			text: join(
+				d.cluster && !d.cluster.quorate && t('QUORUM PERDU'),
+				num(d.cpu) !== null && `CPU ${Math.round(d.cpu)} %`,
+				num(d.ram) !== null && `RAM ${Math.round(d.ram)} %`,
+				d.metrics?.find((/** @type {any} */ m) => /cpu/i.test(m.label))?.value
+			),
+			short: num(d.cpu) !== null ? `${Math.round(d.cpu)} %` : '',
+			bars:
+				num(d.cpu) !== null && num(d.ram) !== null
+					? [
+							['CPU', /** @type {number} */ (part(d.cpu))],
+							['RAM', /** @type {number} */ (part(d.ram))]
+						]
+					: undefined
+		};
+	},
 	guests: (d) => {
 		const guests = d.guests ?? [];
 		const running = guests.filter((/** @type {any} */ g) => g.status !== 'stopped').length;
@@ -393,6 +419,20 @@ const SAYS = {
 		text: join(num(d.temp) !== null && `${Math.round(d.temp)} °C`, d.label, d.place),
 		short: num(d.temp) !== null ? `${Math.round(d.temp)} °C` : ''
 	}),
+	facts: (d) => {
+		const n = d.items?.length ?? 0;
+		return {
+			text: n ? t({ one: '{n} anecdote', other: '{n} anecdotes' }, { n }) : '',
+			short: n ? `${n}` : ''
+		};
+	},
+	gallery: (d) => {
+		const n = d.images?.length ?? 0;
+		return {
+			text: n ? t({ one: '{n} image', other: '{n} images' }, { n }) : '',
+			short: n ? `${n}` : ''
+		};
+	},
 	links: (d) => {
 		const n = (d.groups ?? []).reduce(
 			(/** @type {number} */ sum, /** @type {any} */ g) => sum + (g.items?.length ?? 0),

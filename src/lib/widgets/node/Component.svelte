@@ -7,6 +7,7 @@
 	import Beat from './Beat.svelte';
 	import Level from './Level.svelte';
 	import Matrix from './Matrix.svelte';
+	import RackView from './RackView.svelte';
 	import Ridges from './Ridges.svelte';
 	import Scope from './Scope.svelte';
 	import Top from './Top.svelte';
@@ -17,9 +18,9 @@
 	 * @type {{
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
-	 *   options?: { chart?: boolean, disks?: 'all' | 'hottest', cpu?: string, ram?: string, stacked?: boolean, hide?: string[] },
+	 *   options?: { chart?: boolean, disks?: 'all' | 'hottest', cpu?: string, ram?: string, stacked?: boolean, hide?: string[], order?: string[] },
 	 *   source?: 'live' | 'mock',
-	 *   onviews?: (views: Record<string, string | boolean>) => Promise<string>,
+	 *   onviews?: (views: Record<string, string | boolean | string[]>) => Promise<string>,
 	 *   onhide?: (hide: string[]) => Promise<string>
 	 * }}
 	 */
@@ -72,6 +73,95 @@
 	);
 	let busy = $state(false);
 	let problem = $state('');
+	let reorder = $state(false);
+	let draftOrder = $state(/** @type {string[] | null} */ (null));
+
+	/** Vue baie rack + cluster quand plusieurs sources sont cochées, ou qu'un Proxmox appartient à un cluster. */
+	const rack = $derived.by(() => {
+		if (!data) return null;
+		if (data.multi && Array.isArray(data.nodes)) {
+			return {
+				clusters: /** @type {any[]} */ (data.clusters ?? []),
+				nodes: /** @type {any[]} */ (data.nodes),
+				onlineCount: Number(data.onlineCount ?? 0),
+				totalCount: Number(data.totalCount ?? data.nodes.length),
+				quorumLost: Boolean(data.quorumLost)
+			};
+		}
+		if (data.cluster?.nodes?.length > 1) {
+			const c = data.cluster;
+			const localName = String(data.name ?? '').toUpperCase();
+			const tempMetric = (data.metrics ?? []).find(
+				(/** @type {any} */ m) => typeof m?.value === 'string' && /°\s*C/i.test(m.value)
+			);
+			const localTemp = tempMetric
+				? Number.parseFloat(String(tempMetric.value).replace(',', '.'))
+				: null;
+			const nodes = c.nodes.map((/** @type {any} */ cn) => {
+				const isLocal = cn.name === localName;
+				const cpu = cn.online ? (isLocal ? (data.cpu ?? cn.cpu) : cn.cpu) : 0;
+				const ram = cn.online ? (isLocal ? (data.ram ?? cn.ram) : cn.ram) : 0;
+				const temp =
+					isLocal && Number.isFinite(localTemp)
+						? Math.round(/** @type {number} */ (localTemp))
+						: null;
+				return {
+					id: cn.id,
+					source: data.source ?? '',
+					name: cn.name,
+					kind: 'CLUSTER',
+					spec: isLocal ? (data.spec ?? '') : 'Proxmox VE',
+					status: !cn.online
+						? 'down'
+						: cpu >= 85 || ram >= 85 || (temp !== null && temp >= 80)
+							? 'warn'
+							: 'ok',
+					cpu,
+					ram,
+					ramDetail: (isLocal ? data.ramDetail : null) ?? cn.ramDetail ?? null,
+					temp,
+					load: null,
+					uptime: (isLocal ? data.uptime : null) ?? cn.uptime ?? null,
+					guests: cn.guests ?? null,
+					disk: null,
+					net: isLocal ? (data.net ?? null) : null,
+					top: false,
+					href: isLocal ? (data.href ?? null) : null,
+					cluster: c.name,
+					ha: cn.ha ?? []
+				};
+			});
+			return {
+				clusters: [c],
+				nodes,
+				onlineCount: nodes.filter((/** @type {any} */ n) => n.status !== 'down').length,
+				totalCount: nodes.length,
+				quorumLost: !c.quorate
+			};
+		}
+		return null;
+	});
+
+	const rackOrder = $derived(draftOrder ?? (Array.isArray(options.order) ? options.order : []));
+
+	async function toggleReorder() {
+		if (!onviews || busy) return;
+		if (!reorder) {
+			draftOrder = rackOrder.length
+				? [...rackOrder]
+				: (rack?.nodes.map((/** @type {any} */ n) => n.id) ?? []);
+			reorder = true;
+			return;
+		}
+		const next = draftOrder ?? [];
+		busy = true;
+		problem = (await onviews({ order: next })) ?? '';
+		busy = false;
+		if (!problem) {
+			reorder = false;
+			draftOrder = null;
+		}
+	}
 
 	/**
 	 * @param {string} key
@@ -147,229 +237,293 @@
 </script>
 
 {#snippet settings()}
-	<CardGear title={t('Hyperviseur')} fields={CARD_FIELDS.node} {hidden} {onhide} {problem}>
-		{#each SETTINGS as setting (setting.key)}
-			<fieldset class="field row wide" disabled={busy}>
-				<legend>{setting.label}</legend>
-				<div class="segments">
-					{#each setting.options as [value, text] (value)}
-						<label class="segment">
-							<input
-								class="sr-only"
-								type="radio"
-								name="{menuId}-{setting.key}"
-								{value}
-								checked={current[setting.key] === value}
-								onchange={() => choose(setting.key, value)}
-							/>
-							<span class="font-mono">{text}</span>
-						</label>
-					{/each}
-				</div>
-			</fieldset>
-		{/each}
-		<label class="toggle wide">
-			<input
-				type="checkbox"
-				checked={!!current.stacked}
-				disabled={busy}
-				onchange={(e) => choose('stacked', e.currentTarget.checked)}
-			/>
-			<span>{t('CPU et RAM l’un sous l’autre')}</span>
-		</label>
+	{#if rack && onviews}
+		<button
+			type="button"
+			class="cw-card-action font-mono"
+			class:is-on={reorder}
+			disabled={busy}
+			onclick={toggleReorder}
+		>
+			{reorder ? t('VALIDER') : t('ORDRE')}
+		</button>
+	{/if}
+	<CardGear
+		title={t('Hyperviseur')}
+		fields={rack ? [] : CARD_FIELDS.node}
+		{hidden}
+		onhide={rack ? undefined : onhide}
+		{problem}
+	>
+		{#if rack}
+			{#if onviews && options.order?.length}
+				<button
+					type="button"
+					class="reset-order font-mono"
+					disabled={busy}
+					onclick={async () => {
+						if (!onviews || busy) return;
+						busy = true;
+						problem = (await onviews({ order: [] })) ?? '';
+						busy = false;
+						reorder = false;
+						draftOrder = null;
+					}}
+				>
+					{t('Réinitialiser l’ordre')}
+				</button>
+			{/if}
+		{:else}
+			{#each SETTINGS as setting (setting.key)}
+				<fieldset class="field row wide" disabled={busy}>
+					<legend>{setting.label}</legend>
+					<div class="segments">
+						{#each setting.options as [value, text] (value)}
+							<label class="segment">
+								<input
+									class="sr-only"
+									type="radio"
+									name="{menuId}-{setting.key}"
+									{value}
+									checked={current[setting.key] === value}
+									onchange={() => choose(setting.key, value)}
+								/>
+								<span class="font-mono">{text}</span>
+							</label>
+						{/each}
+					</div>
+				</fieldset>
+			{/each}
+			<label class="toggle wide">
+				<input
+					type="checkbox"
+					checked={!!current.stacked}
+					disabled={busy}
+					onchange={(e) => choose('stacked', e.currentTarget.checked)}
+				/>
+				<span>{t('CPU et RAM l’un sous l’autre')}</span>
+			</label>
+		{/if}
 	</CardGear>
+{/snippet}
+
+{#snippet singleAside()}
+	<!-- L'état et sa durée l'un sous l'autre : la mention tient à côté de l'étiquette. -->
+	<span class="online font-mono text-[.7rem] text-green">
+		<span class="flex items-center gap-1.5">
+			<span class="cw-dot"></span>{source === 'mock' ? t('DÉMO') : 'ONLINE'}
+		</span>
+		<span>{data.uptime}</span>
+	</span>
 {/snippet}
 
 <!-- Le type de carte et sa source ; le nom de la machine vient juste dessous. -->
 <Panel
 	tag={t('HYPERVISEUR')}
 	source={data?.source}
-	{status}
+	status={rack?.quorumLost ? 'down' : status}
 	hasData={!!data}
 	class="node-card"
-	tagAction={onviews || onhide ? settings : undefined}
+	tagAction={onviews || (!rack && onhide) ? settings : undefined}
+	aside={rack ? undefined : singleAside}
 >
-	{#snippet aside()}
-		<!-- L'état et sa durée l'un sous l'autre : la mention tient à côté de l'étiquette. -->
-		<span class="online font-mono text-[.7rem] text-green">
-			<span class="flex items-center gap-1.5">
-				<span class="cw-dot"></span>{source === 'mock' ? t('DÉMO') : 'ONLINE'}
-			</span>
-			<span>{data.uptime}</span>
-		</span>
-	{/snippet}
-
-	<!-- Le nom, et sa fiche toujours dessous : deux hyperviseurs côte à côte gardent leurs vues alignées. -->
-	<div class="flex flex-col gap-0.5" data-search>
-		<div class="flex items-baseline justify-between gap-3">
-			<h3 class="m-0 text-xl font-bold tracking-[.12em] text-bright">{data.name}</h3>
-			<!-- Glances connaît les processus de la machine : le TOP s'ouvre dans une fenêtre. -->
-			{#if data.top && data.source && source !== 'mock'}<Top
-					source={data.source}
-					name={data.name}
-				/>{/if}
+	{#if rack}
+		<RackView
+			clusters={rack.clusters}
+			nodes={rack.nodes}
+			order={rackOrder}
+			{reorder}
+			{source}
+			onorderchange={(next) => (draftOrder = next)}
+		/>
+	{:else}
+		<!-- Le nom, et sa fiche toujours dessous : deux hyperviseurs côte à côte gardent leurs vues alignées. -->
+		<div class="flex flex-col gap-0.5" data-search>
+			<div class="flex items-baseline justify-between gap-3">
+				<h3 class="m-0 text-xl font-bold tracking-[.12em] text-bright">{data.name}</h3>
+				<!-- Glances connaît les processus de la machine : le TOP s'ouvre dans une fenêtre. -->
+				{#if data.top && data.source && source !== 'mock'}<Top
+						source={data.source}
+						name={data.name}
+					/>{/if}
+			</div>
+			{#if !hidden.has('spec')}<p class="cw-label m-0">{data.spec}</p>{/if}
 		</div>
-		{#if !hidden.has('spec')}<p class="cw-label m-0">{data.spec}</p>{/if}
-	</div>
 
-	<!-- Deux anneaux côte à côte, comme toujours ; une vue en trait prend la place qui reste, à côté d'un
+		<!-- Deux anneaux côte à côte, comme toujours ; une vue en trait prend la place qui reste, à côté d'un
 	     anneau quand la carte est large, en dessous sinon. -->
-	<!-- `data-stretch` : en mode édition, la place qu'elles prennent au-delà de leur minimum compte comme libre. -->
-	<div
-		class="meters"
-		class:paired={rings.length === 2}
-		class:stacked={options.stacked}
-		data-stretch
-	>
-		{#if rings.length}
-			<div class="rings flex justify-around py-1">
-				{#each rings as ring (ring.key)}
-					<div class="gauge" data-search style="--ring:{ring.color}">
-						<svg class="arc track" viewBox="0 0 100 100" aria-hidden="true">
-							<circle cx="50" cy="50" r={RING_RADIUS} />
-						</svg>
-						<!-- À part : le halo suit le seul arc allumé, à l'intérieur comme à l'extérieur de l'anneau. -->
-						<svg class="arc lit" viewBox="0 0 100 100" aria-hidden="true">
-							<circle
-								cx="50"
-								cy="50"
-								r={RING_RADIUS}
-								pathLength="100"
-								stroke-dasharray="{parseFloat(barWidth(ring.value))} 100"
-							/>
-						</svg>
-						<div class="gauge-in">
-							<div>
-								<div
-									class="gauge-value font-mono text-[1.6rem] leading-tight"
-									style="color:{ring.color}"
-								>
-									{percent(ring.value)}
-								</div>
-								<div class="cw-label">{ring.label}</div>
-								<!-- Les gigaoctets dans l'anneau : une barre de RAM en dessous ne dirait rien de plus. -->
-								{#if ring.detail}<div class="gauge-detail font-mono">{ring.detail}</div>{/if}
-							</div>
-						</div>
-					</div>
-				{/each}
-			</div>
-		{/if}
-		{#each traces as meter (meter.key)}
-			<div class="trace" class:over={meter.view === 'ridges'} data-search>
-				<div class="trace-head">
-					<span class="cw-label">{meter.label}</span>
-					{#if meter.detail}<span class="trace-detail font-mono">{meter.detail}</span>{/if}
-					<span
-						class="trace-value font-mono"
-						class:cw-warn-text={(meter.value ?? 0) >= 90}
-						style="color:{(meter.value ?? 0) >= 90 ? 'var(--color-warn)' : meter.color}"
-						>{percent(meter.value)}</span
-					>
-				</div>
-				<div
-					class="trace-plot"
-					class:tall={meter.view === 'ridges' || meter.view === 'matrix'}
-					class:ridges-plot={meter.view === 'ridges'}
-					class:matrix-plot={meter.view === 'matrix'}
-				>
-					{#if meter.view === 'beat'}
-						<Beat value={meter.value} />
-					{:else if meter.view === 'scope'}
-						<Scope value={meter.value} cores={data.cores} />
-					{:else if meter.view === 'ridges'}
-						<Ridges
-							value={meter.value}
-							cores={data.cores}
-							history={data.loadHistory}
-							source={data.source}
-						/>
-					{:else if meter.view === 'matrix'}
-						<Matrix value={meter.value} parts={data.ramParts} />
-					{:else}
-						<Level value={meter.value} history={data.ramHistory ?? []} {ceiling} />
-					{/if}
-				</div>
-			</div>
-		{/each}
-	</div>
-
-	{#if !hidden.has('metrics') || drives.length}
-		<div class="grid grid-cols-2 gap-x-4 gap-y-2.5">
-			{#each hidden.has('metrics') ? [] : metrics as metric (metric.label)}
-				<!-- Une température dit aussi sa moyenne sur 5 min : une pointe d'un instant se lit pour ce qu'elle est. -->
-				{@const mean = String(metric.value).endsWith('°C') ? recentMean(metric.history) : null}
-				<!-- La courbe ou la barre tombe en bas de sa case : un libellé sur deux lignes ne décale rien. -->
-				<div class="flex flex-col" data-search>
-					<div class="flex flex-wrap items-baseline justify-between gap-x-2">
-						<span class="cw-label">{metric.label}</span>
-						<span class="font-mono whitespace-nowrap">
-							<span class="text-[.8rem] {metric.warn ? 'cw-warn-text' : 'text-bright'}"
-								>{metric.value}</span
-							>{#if mean}<span class="node-mean" title={t('Moyenne sur 5 minutes')}
-									><span class="sr-only">{t(', moyenne sur 5 minutes ')}</span><span
-										aria-hidden="true">&nbsp;· 5 min&nbsp;</span
-									>{mean}</span
-								>{/if}
-						</span>
-					</div>
-					{#if options.chart && metric.history}
-						<div class="node-metric-bar mt-auto pt-1">
-							<Sparkline
-								values={metric.history}
-								color={metric.warn ? 'var(--color-warn)' : metric.color}
-								alert={metric.warn}
-							/>
-						</div>
-					{:else}
-						<div class="node-metric-bar mt-auto pt-1.5">
-							<div
-								class="cw-seg"
-								class:cw-seg-alert={metric.warn}
-								style="--c:{metric.warn ? 'var(--color-warn)' : metric.color}"
-							>
-								<div style="width:{barWidth(metric.pct)}"></div>
-							</div>
-						</div>
-					{/if}
-				</div>
-			{/each}
-			{#if drives.length}
-				<!-- Les disques entiers, pas leurs partitions : un nom, une barre fine, un pourcentage par ligne. -->
-				<div class="flex flex-col gap-1" data-search>
-					<span class="cw-label">{t('disques')}</span>
-					{#each drives as drive (drive.name)}
-						{@const color = drive.warn ? 'var(--color-warn)' : 'var(--color-violet)'}
-						<div class="drive font-mono">
-							<span class="drive-name">{drive.name}</span>
-							<div class="node-metric-bar">
-								<div class="cw-seg" class:cw-seg-alert={drive.warn} style="--c:{color}">
-									<div style="width:{barWidth(drive.pct)}"></div>
+		<!-- `data-stretch` : en mode édition, la place qu'elles prennent au-delà de leur minimum compte comme libre. -->
+		<div
+			class="meters"
+			class:paired={rings.length === 2}
+			class:stacked={options.stacked}
+			data-stretch
+		>
+			{#if rings.length}
+				<div class="rings flex justify-around py-1">
+					{#each rings as ring (ring.key)}
+						<div class="gauge" data-search style="--ring:{ring.color}">
+							<svg class="arc track" viewBox="0 0 100 100" aria-hidden="true">
+								<circle cx="50" cy="50" r={RING_RADIUS} />
+							</svg>
+							<!-- À part : le halo suit le seul arc allumé, à l'intérieur comme à l'extérieur de l'anneau. -->
+							<svg class="arc lit" viewBox="0 0 100 100" aria-hidden="true">
+								<circle
+									cx="50"
+									cy="50"
+									r={RING_RADIUS}
+									pathLength="100"
+									stroke-dasharray="{parseFloat(barWidth(ring.value))} 100"
+								/>
+							</svg>
+							<div class="gauge-in">
+								<div>
+									<div
+										class="gauge-value font-mono text-[1.6rem] leading-tight"
+										style="color:{ring.color}"
+									>
+										{percent(ring.value)}
+									</div>
+									<div class="cw-label">{ring.label}</div>
+									<!-- Les gigaoctets dans l'anneau : une barre de RAM en dessous ne dirait rien de plus. -->
+									{#if ring.detail}<div class="gauge-detail font-mono">{ring.detail}</div>{/if}
 								</div>
 							</div>
-							<span class="drive-pct {drive.warn ? 'cw-warn-text' : 'text-bright'}"
-								>{percent(drive.pct)}</span
-							>
 						</div>
 					{/each}
 				</div>
 			{/if}
+			{#each traces as meter (meter.key)}
+				<div class="trace" class:over={meter.view === 'ridges'} data-search>
+					<div class="trace-head">
+						<span class="cw-label">{meter.label}</span>
+						{#if meter.detail}<span class="trace-detail font-mono">{meter.detail}</span>{/if}
+						<span
+							class="trace-value font-mono"
+							class:cw-warn-text={(meter.value ?? 0) >= 90}
+							style="color:{(meter.value ?? 0) >= 90 ? 'var(--color-warn)' : meter.color}"
+							>{percent(meter.value)}</span
+						>
+					</div>
+					<div
+						class="trace-plot"
+						class:tall={meter.view === 'ridges' || meter.view === 'matrix'}
+						class:ridges-plot={meter.view === 'ridges'}
+						class:matrix-plot={meter.view === 'matrix'}
+					>
+						{#if meter.view === 'beat'}
+							<Beat value={meter.value} />
+						{:else if meter.view === 'scope'}
+							<Scope value={meter.value} cores={data.cores} />
+						{:else if meter.view === 'ridges'}
+							<Ridges
+								value={meter.value}
+								cores={data.cores}
+								history={data.loadHistory}
+								source={data.source}
+							/>
+						{:else if meter.view === 'matrix'}
+							<Matrix value={meter.value} parts={data.ramParts} />
+						{:else}
+							<Level value={meter.value} history={data.ramHistory ?? []} {ceiling} />
+						{/if}
+					</div>
+				</div>
+			{/each}
 		</div>
-	{/if}
 
-	{#if !hidden.has('foot')}
-		<!-- Chaque mesure reste d'un bloc : faute de place, la seconde passe à la ligne, jamais une moitié d'unité. -->
-		<div
-			class="node-foot flex flex-wrap items-center justify-between gap-x-3 gap-y-1 font-mono text-data"
-			data-search
-		>
-			<span class="whitespace-nowrap text-bright">{data.net}</span>
-			<span class="ml-auto whitespace-nowrap text-label">{data.pressure}</span>
-		</div>
+		{#if !hidden.has('metrics') || drives.length}
+			<div class="grid grid-cols-2 gap-x-4 gap-y-2.5">
+				{#each hidden.has('metrics') ? [] : metrics as metric (metric.label)}
+					<!-- Une température dit aussi sa moyenne sur 5 min : une pointe d'un instant se lit pour ce qu'elle est. -->
+					{@const mean = String(metric.value).endsWith('°C') ? recentMean(metric.history) : null}
+					<!-- La courbe ou la barre tombe en bas de sa case : un libellé sur deux lignes ne décale rien. -->
+					<div class="flex flex-col" data-search>
+						<div class="flex flex-wrap items-baseline justify-between gap-x-2">
+							<span class="cw-label">{metric.label}</span>
+							<span class="font-mono whitespace-nowrap">
+								<span class="text-[.8rem] {metric.warn ? 'cw-warn-text' : 'text-bright'}"
+									>{metric.value}</span
+								>{#if mean}<span class="node-mean" title={t('Moyenne sur 5 minutes')}
+										><span class="sr-only">{t(', moyenne sur 5 minutes ')}</span><span
+											aria-hidden="true">&nbsp;· 5 min&nbsp;</span
+										>{mean}</span
+									>{/if}
+							</span>
+						</div>
+						{#if options.chart && metric.history}
+							<div class="node-metric-bar mt-auto pt-1">
+								<Sparkline
+									values={metric.history}
+									color={metric.warn ? 'var(--color-warn)' : metric.color}
+									alert={metric.warn}
+								/>
+							</div>
+						{:else}
+							<div class="node-metric-bar mt-auto pt-1.5">
+								<div
+									class="cw-seg"
+									class:cw-seg-alert={metric.warn}
+									style="--c:{metric.warn ? 'var(--color-warn)' : metric.color}"
+								>
+									<div style="width:{barWidth(metric.pct)}"></div>
+								</div>
+							</div>
+						{/if}
+					</div>
+				{/each}
+				{#if drives.length}
+					<!-- Les disques entiers, pas leurs partitions : un nom, une barre fine, un pourcentage par ligne. -->
+					<div class="flex flex-col gap-1" data-search>
+						<span class="cw-label">{t('disques')}</span>
+						{#each drives as drive (drive.name)}
+							{@const color = drive.warn ? 'var(--color-warn)' : 'var(--color-violet)'}
+							<div class="drive font-mono">
+								<span class="drive-name">{drive.name}</span>
+								<div class="node-metric-bar">
+									<div class="cw-seg" class:cw-seg-alert={drive.warn} style="--c:{color}">
+										<div style="width:{barWidth(drive.pct)}"></div>
+									</div>
+								</div>
+								<span class="drive-pct {drive.warn ? 'cw-warn-text' : 'text-bright'}"
+									>{percent(drive.pct)}</span
+								>
+							</div>
+						{/each}
+					</div>
+				{/if}
+			</div>
+		{/if}
+
+		{#if !hidden.has('foot')}
+			<!-- Chaque mesure reste d'un bloc : faute de place, la seconde passe à la ligne, jamais une moitié d'unité. -->
+			<div
+				class="node-foot flex flex-wrap items-center justify-between gap-x-3 gap-y-1 font-mono text-data"
+				data-search
+			>
+				<span class="whitespace-nowrap text-bright">{data.net}</span>
+				<span class="ml-auto whitespace-nowrap text-label">{data.pressure}</span>
+			</div>
+		{/if}
 	{/if}
 </Panel>
 
 <style>
+	.reset-order {
+		width: 100%;
+		padding: 0.32rem 0.5rem;
+		font-size: 0.66rem;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--color-text);
+		background: rgb(255 255 255 / 0.03);
+		border: 1px solid var(--color-line);
+		cursor: pointer;
+	}
+	.reset-order:hover {
+		color: var(--acc);
+		border-color: var(--acc);
+	}
 	.meters {
 		display: flex;
 		flex-wrap: wrap;

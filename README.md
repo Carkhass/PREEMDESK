@@ -122,7 +122,7 @@ Releases publish multi-arch images (`linux/amd64` and `linux/arm64` for Raspberr
 `0.12.x` release, `latest` is the newest release. `edge` follows every push to `main` (`linux/amd64`) and may break. To hear about new versions, use
 **Watch › Custom › Releases** on GitHub.
 
-## Supported Sources (60)
+## Supported Sources (62)
 
 All configurable from **Settings › API**:
 
@@ -132,7 +132,7 @@ All configurable from **Settings › API**:
 | Media | Plex, Tautulli, Jellyfin, Emby, Navidrome, Audiobookshelf, Sonarr, Radarr, Lidarr, Prowlarr, Seerr (Overseerr, Jellyseerr), qBittorrent, Transmission, Deluge, SABnzbd, NZBGet, Immich, Nextcloud, Paperless-ngx |
 | Network | Cloudflare, Tailscale, Headscale, Freebox, OPNsense, UniFi, OpenWrt, SNMP (switches), AdGuard Home, Pi-hole, Technitium DNS, Caddy, Nginx Proxy Manager, Traefik, CrowdSec, Speedtest Tracker, MySpeed |
 | Home | Home Assistant, Frigate, NUT, apcupsd, Open-Meteo |
-| Tools | Miniflux, FreshRSS, iCal calendars, any JSON API, OpenAI / Anthropic LLMs |
+| Tools | Wikipedia facts, picture galleries (Wallhaven, NASA, folder, Immich), Miniflux, FreshRSS, iCal calendars, any JSON API, OpenAI / Anthropic LLMs |
 
 Multiple instances of the same service are supported via custom names (`pve-garage: { kind: proxmox, … }`). To add a
 new integration, see [docs/sources.en.md](docs/sources.en.md).

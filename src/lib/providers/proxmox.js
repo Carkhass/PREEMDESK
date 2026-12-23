@@ -122,6 +122,125 @@ export function ramParts(status, resources, node, cache) {
 }
 
 /**
+ * Lit l'état d'un cluster Proxmox (quorum, nœuds, HA, migrations en cours) en lecture seule (`PVEAuditor`).
+ * Renvoie `null` si l'hôte est isolé (pas de cluster ou un seul nœud).
+ * @param {any[]} clusterStatus `/cluster/status`
+ * @param {any[]} [haStatus] `/cluster/ha/status/current`
+ * @param {any[]} [nodeResources] `/cluster/resources?type=node`
+ * @param {any[]} [vmResources] `/cluster/resources?type=vm`
+ * @param {any[]} [tasks] `/cluster/tasks`
+ */
+export function mapCluster(
+	clusterStatus,
+	haStatus = [],
+	nodeResources = [],
+	vmResources = [],
+	tasks = []
+) {
+	if (!Array.isArray(clusterStatus)) return null;
+	const clusterRow = clusterStatus.find((item) => item?.type === 'cluster');
+	const nodeRows = clusterStatus.filter((item) => item?.type === 'node' && item?.name);
+	if (!clusterRow || nodeRows.length < 2) return null;
+
+	const clusterName = String(clusterRow.name ?? 'CLUSTER').toUpperCase();
+	const byNode = new Map(
+		(Array.isArray(nodeResources) ? nodeResources : [])
+			.filter((item) => item?.node)
+			.map((item) => [String(item.node), item])
+	);
+	/** @type {Map<string, { running: number, total: number }>} */
+	const guestsByNode = new Map();
+	/** @type {Map<string, string>} */
+	const guestNameBySid = new Map();
+	for (const guest of Array.isArray(vmResources) ? vmResources : []) {
+		if (!guest || guest.template) continue;
+		const host = String(guest.node ?? '');
+		if (host) {
+			const bucket = guestsByNode.get(host) ?? { running: 0, total: 0 };
+			bucket.total += 1;
+			if (guest.status === 'running') bucket.running += 1;
+			guestsByNode.set(host, bucket);
+		}
+		const prefix = guest.type === 'lxc' ? 'ct' : 'vm';
+		if (guest.vmid != null) {
+			guestNameBySid.set(`${prefix}:${guest.vmid}`, String(guest.name ?? guest.vmid));
+		}
+	}
+
+	/** @type {Map<string, { id: string, name: string, state: string }[]>} */
+	const haByNode = new Map();
+	const haServices = (Array.isArray(haStatus) ? haStatus : []).filter(
+		(item) => item?.type === 'service' && item?.sid
+	);
+	for (const svc of haServices) {
+		const sid = String(svc.sid);
+		const nodeName = String(svc.node ?? '');
+		const entry = {
+			id: sid,
+			name: guestNameBySid.get(sid) ?? sid,
+			state: String(svc.state ?? 'unknown')
+		};
+		if (nodeName) {
+			const list = haByNode.get(nodeName) ?? [];
+			list.push(entry);
+			haByNode.set(nodeName, list);
+		}
+	}
+
+	const migrations = (Array.isArray(tasks) ? tasks : [])
+		.filter((task) => task && !task.endtime && /migrate/i.test(String(task.type ?? '')))
+		.map((task) => {
+			const id = String(task.id ?? '');
+			const kind = /vz|ct|lxc/i.test(String(task.type ?? '')) ? 'ct' : 'vm';
+			const guest =
+				guestNameBySid.get(`${kind}:${id}`) ??
+				(id ? `${kind.toUpperCase()} ${id}` : String(task.type));
+			return {
+				id: String(task.upid ?? id),
+				guest,
+				from: String(task.node ?? '').toUpperCase()
+			};
+		});
+
+	const nodes = nodeRows.map((row) => {
+		const name = String(row.name);
+		const res = byNode.get(name);
+		const online = Boolean(row.online) && res?.status !== 'offline';
+		const cpu = online && typeof res?.cpu === 'number' ? Math.round(res.cpu * 100) : 0;
+		const ram = online ? Math.round(ratio(res?.mem, res?.maxmem)) : 0;
+		const ramDetail = online && res?.maxmem ? formatShare(res.mem, res.maxmem) : null;
+		const uptime = online && res?.uptime ? formatUptime(res.uptime) : null;
+		const counts = guestsByNode.get(name);
+		const ha = haByNode.get(name) ?? [];
+		return {
+			id: `${clusterName.toLowerCase()}:${name.toLowerCase()}`,
+			name: name.toUpperCase(),
+			node: name,
+			online,
+			cpu,
+			ram,
+			ramDetail,
+			uptime,
+			guests: counts?.total ? `${counts.running}/${counts.total}` : null,
+			ha
+		};
+	});
+
+	const votes = nodes.filter((item) => item.online).length;
+	const expected = Number(clusterRow.nodes) || nodes.length;
+	return {
+		name: clusterName,
+		quorate: Boolean(clusterRow.quorate),
+		votes,
+		expected,
+		haTotal: haServices.length,
+		haOk: haServices.filter((svc) => svc.state === 'started').length,
+		migrations,
+		nodes
+	};
+}
+
+/**
  * @param {any} status `/nodes/{n}/status`
  * @param {any[]} rrd `/nodes/{n}/rrddata`, sur une heure
  * @param {string} node
@@ -479,17 +598,36 @@ export function createProxmox(options, request, readSensors) {
 					server: item.server
 				}));
 		},
-		node: async () => ({
-			...mapNode(
-				await status(),
-				await rrd('hour'),
-				node,
-				(await readSensors?.()) ?? null,
-				await get('/cluster/resources?type=vm', STATUS_TTL_MS).catch(() => [])
-			),
-			// Un jeton sans Sys.Audit ne lit pas les disques : la carte garde le reste.
-			drives: await drives().catch(() => null)
-		}),
+		node: async () => {
+			const [nodeStatus, points, temps, vms, driveList, clusterStatus] = await Promise.all([
+				status(),
+				rrd('hour'),
+				readSensors?.() ?? Promise.resolve(null),
+				get('/cluster/resources?type=vm', STATUS_TTL_MS).catch(() => []),
+				// Un jeton sans Sys.Audit ne lit pas les disques : la carte garde le reste.
+				drives().catch(() => null),
+				get('/cluster/status', STATUS_TTL_MS).catch(() => null)
+			]);
+			const isCluster =
+				Array.isArray(clusterStatus) &&
+				clusterStatus.some((item) => item?.type === 'cluster') &&
+				clusterStatus.filter((item) => item?.type === 'node').length > 1;
+			let cluster = null;
+			if (isCluster) {
+				const [haStatus, nodeResources, tasks] = await Promise.all([
+					get('/cluster/ha/status/current', STATUS_TTL_MS).catch(() => []),
+					get('/cluster/resources?type=node', STATUS_TTL_MS).catch(() => []),
+					get('/cluster/tasks', STATUS_TTL_MS).catch(() => [])
+				]);
+				cluster = mapCluster(clusterStatus, haStatus, nodeResources, vms, tasks);
+			}
+			return {
+				...mapNode(nodeStatus, points, node, temps ?? null, vms),
+				drives: driveList,
+				href: options.href ?? url,
+				...(cluster ? { cluster } : {})
+			};
+		},
 		/** La sortie du nœud, la dernière minute de son rrd : octets par seconde reçus et envoyés. */
 		link: async () => {
 			const last = (await rrd('hour')).findLast(

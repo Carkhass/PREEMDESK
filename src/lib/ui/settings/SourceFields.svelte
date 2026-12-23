@@ -85,15 +85,19 @@
 				{#if secret?.env}<span class="env">.env : {secret.env}</span>{/if}
 			</span>
 			{#if field.kind === 'select'}
+				<!-- Le choix qui porte le nom du défaut est ce défaut : une seule ligne pour les deux. -->
+				{@const same = field.choices?.find(([, label]) => label === field.placeholder)?.[0]}
 				<select
 					class="input font-mono"
 					class:wrong={errors[field.key]}
 					aria-invalid={Boolean(errors[field.key])}
 					bind:value={form[field.key]}
 				>
-					<option value="">{field.placeholder ?? '—'}</option>
+					<option value={same && form[field.key] === same ? same : ''}
+						>{field.placeholder ?? '—'}</option
+					>
 					{#each field.choices ?? [] as [value, label] (value)}
-						<option {value}>{label}</option>
+						{#if value !== same}<option {value}>{label}</option>{/if}
 					{/each}
 				</select>
 			{:else if field.kind === 'secret'}

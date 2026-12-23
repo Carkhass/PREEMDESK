@@ -28,6 +28,9 @@ export const DEFAULT_REFRESH = {
 	ups: 10,
 	// La météo change lentement, et Open-Meteo demande de ne pas l'interroger sans cesse.
 	weather: 900,
+	// Anecdotes et images changent une fois par jour ; l'heure suffit à voir passer minuit.
+	facts: 3600,
+	gallery: 3600,
 	links: 300,
 	speed: 30,
 	home: 30,

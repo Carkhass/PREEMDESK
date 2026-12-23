@@ -320,6 +320,10 @@
 	});
 	let boardHeight = $state(0);
 	let coarse = $state(false);
+	/** Au doigt, un titre qui s'ouvre fait 44 px. */
+	const headPx = $derived(
+		coarse ? Math.max(SOCLE_HEAD_REM * rem, 44 + 0.8 * rem) : SOCLE_HEAD_REM * rem
+	);
 	/** Largeur sous laquelle une ligne ne garde que son nom. */
 	const NAME_REM = 8;
 	/** Hauteur d'une ligne et du titre d'un gestionnaire, comme dans le style. */
@@ -381,9 +385,7 @@
 		const withMeta = boardRows(counts, boardWidth, CELL_REM * rem, gap);
 		const nameOnly = boardRows(counts, boardWidth, NAME_REM * rem, gap);
 		if (!boardHeight) return withMeta;
-		const headerPx = displaySections.some((/** @type {any} */ s) => s.name)
-			? SOCLE_HEAD_REM * rem
-			: 0;
+		const headerPx = displaySections.some((/** @type {any} */ s) => s.name) ? headPx : 0;
 		const maxPods = compactPods
 			? Math.max(0, ...displaySections.map((/** @type {any} */ s) => s.calm.length))
 			: 0;
@@ -433,7 +435,7 @@
 				maxTileWidth: 22 * rem,
 				sectionGap: 0.75 * rem,
 				sectionPad: 1.2 * rem,
-				headerHeight: SOCLE_HEAD_REM * rem,
+				headerHeight: headPx,
 				podColWidth: (compactPods ? 6.5 : 12.4) * rem,
 				podRowHeight: (compactPods ? 1.3 : 1.75) * rem,
 				podChrome: 1.55 * rem
@@ -603,22 +605,23 @@
 
 {#snippet managerHead(/** @type {any} */ section)}
 	{#if section.name}
-		<div class="manager-top font-mono">
+		<svelte:element
+			this={section.href ? 'a' : 'div'}
+			class="manager-top font-mono"
+			class:manager-open={section.href}
+			href={section.href || undefined}
+			target={section.href ? '_blank' : undefined}
+			rel={section.href ? 'noopener noreferrer' : undefined}
+			title={section.href ? t('Ouvrir {name}', { name: section.name }) : undefined}
+			aria-label={section.href
+				? `${t('Ouvrir {name} dans un nouvel onglet', { name: section.name })} · ${section.up}/${section.total}`
+				: undefined}
+		>
 			<b>{section.name}</b>
 			<span class="rule" aria-hidden="true"></span>
-			<span class="text-label">{section.up}/{section.total}</span>
-			{#if section.href}
-				<a
-					class="manager-open"
-					href={section.href}
-					target="_blank"
-					rel="noopener noreferrer"
-					title={t('Ouvrir {name}', { name: section.name })}
-					aria-label={t('Ouvrir {name} dans un nouvel onglet', { name: section.name })}
-					><span aria-hidden="true">↗</span></a
-				>
-			{/if}
-		</div>
+			<span class="count">{section.up}/{section.total}</span>
+			{#if section.href}<span class="arrow" aria-hidden="true">↗</span>{/if}
+		</svelte:element>
 	{/if}
 {/snippet}
 
@@ -1203,45 +1206,45 @@
 		height: 1px;
 		background: var(--color-line);
 	}
-	.manager-open {
-		position: relative;
-		flex: none;
-		padding: 0 0.15rem;
+	.manager-top .count {
 		color: var(--color-label);
-		font-size: 0.72rem;
-		line-height: 1;
+	}
+	/* Un socle qui s'ouvre : son titre est un bandeau, d'un bord à l'autre du cadre, cliquable partout. */
+	.manager-open {
+		margin: -0.45rem -0.6rem -0.2rem;
+		padding: 0.45rem 0.6rem 0.3rem;
+		background: color-mix(in srgb, var(--acc) 14%, transparent);
+		box-shadow: inset 0 -1px var(--acc);
+		clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
 		text-decoration: none;
-		opacity: 0;
-		transition: opacity 0.15s;
+		transition: background 0.12s;
 	}
-	.manager:hover .manager-open,
-	.manager:focus-within .manager-open,
-	.md-section:hover .manager-open,
-	.md-section:focus-within .manager-open {
-		opacity: 1;
+	.manager-open .rule {
+		background: none;
 	}
-	.manager-open:hover {
+	.manager-open .count {
+		color: var(--color-bright);
+	}
+	.manager-open .arrow {
 		color: var(--acc);
+		font-size: 0.95rem;
+		line-height: 0.7;
 	}
+	.manager-open:hover,
 	.manager-open:focus-visible {
-		outline: 2px solid var(--color-bright);
-		outline-offset: 1px;
+		background: var(--acc-fill);
 	}
-	@media (hover: none) {
-		.manager-open {
-			opacity: 1;
-		}
+	.manager-open:is(:hover, :focus-visible) :is(b, .count, .arrow) {
+		color: #000;
 	}
-	/* Au doigt : 44 px autour de la flèche, sans la grossir. */
+	/* Un contour serait coupé par l'angle : au clavier, il passe à l'intérieur. */
+	.manager-open:focus-visible {
+		outline: 2px solid #000;
+		outline-offset: -4px;
+	}
 	@media (pointer: coarse) {
-		.manager-open::after {
-			content: '';
-			position: absolute;
-			top: 50%;
-			left: 50%;
-			width: 44px;
-			height: 44px;
-			translate: -50% -50%;
+		.manager-open {
+			min-height: 44px;
 		}
 		.board {
 			--row: max(2.75rem, 44px);
@@ -1506,10 +1509,13 @@
 			.md-grid {
 				grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
 			}
+			/* Jamais plus bas qu'une ligne de S : au-delà, le socle s'allonge et la carte défile. */
+			.md-section {
+				min-height: fit-content;
+			}
 			.md-grid.fill {
-				flex: 1;
-				min-height: 0;
-				grid-template-rows: repeat(var(--rows), minmax(var(--tap, 0), 1fr));
+				flex: 1 0 auto;
+				grid-template-rows: repeat(var(--rows), minmax(var(--tap, max(1.75rem, 24px)), 1fr));
 			}
 		}
 	}

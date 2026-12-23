@@ -26,8 +26,8 @@ export const SOURCE_NAME = /^[a-z0-9][a-z0-9-]{0,31}$/;
  * toutes les sources par défaut.
  */
 const CARD_MODES = /** @type {const} */ ({
-	// Un hyperviseur ou un NAS par carte : Proxmox ou Unraid.
-	node: 'one',
+	// Un hyperviseur seul (vue détaillée) ou plusieurs cochés ensemble (baie rack / cluster).
+	node: 'merge',
 	// Les invités de plusieurs hyperviseurs dans la même liste, chacun sous son hôte.
 	guests: 'merge',
 	// Les volumes et les disques de plusieurs machines, chacune dans son socle.
@@ -58,6 +58,9 @@ const CARD_MODES = /** @type {const} */ ({
 	ups: 'one',
 	// Une ville par carte : deux lieux, deux cartes.
 	weather: 'one',
+	facts: 'one',
+	// Une galerie par carte : Wallhaven sur l'une, la NASA sur l'autre.
+	gallery: 'one',
 	// Une maison par carte : la première source Home Assistant, ou celle que la carte nomme.
 	home: 'one',
 	// Une box par carte : la première source Freebox, ou celle que la carte nomme.
@@ -96,6 +99,43 @@ export function providerInstances(providers) {
 	return Object.entries(providers ?? {})
 		.filter(([, config]) => config && typeof config === 'object')
 		.map(([name, config]) => ({ name, kind: config.kind ?? name, config }));
+}
+
+/** Les galeries sans clé ni réglage : dès qu'une galerie est déclarée, une carte peut aussi les nommer. */
+const FREE_GALLERIES = ['wallhaven', 'nasa'];
+
+/**
+ * Les sources qu'une carte peut nommer : celles du fichier, puis ces galeries-là. Un nom déjà pris garde son sens.
+ * @param {Record<string, any> | undefined} providers
+ * @returns {Instance[]}
+ */
+export function cardInstances(providers) {
+	const instances = providerInstances(providers);
+	if (!instances.some(({ kind }) => kind === 'gallery')) return instances;
+	return [
+		...instances,
+		...FREE_GALLERIES.filter((from) => !instances.some(({ name }) => name === from)).map(
+			(from) => ({ name: from, kind: 'gallery', config: { kind: 'gallery', from } })
+		)
+	];
+}
+
+/**
+ * Les galeries que propose une carte Galerie, avec leur origine : celles du fichier, puis les origines sans clé
+ * qu'aucune d'elles ne montre déjà.
+ * @param {Record<string, any> | undefined} providers
+ * @returns {{ name: string, kind: string, from: string }[]}
+ */
+export function galleryChoices(providers) {
+	const declared = providerInstances(providers).filter(({ kind }) => kind === 'gallery').length;
+	const all = cardInstances(providers)
+		.filter(({ kind }) => kind === 'gallery')
+		.map(({ name, kind, config }) => ({ name, kind, from: config.from ?? 'wallhaven' }));
+	const own = all.slice(0, declared);
+	return [
+		...own,
+		...all.slice(declared).filter((free) => !own.some(({ from }) => from === free.from))
+	];
 }
 
 /**
@@ -292,7 +332,7 @@ export function cardLink(key, instances) {
  * @returns {{ path: (string | number)[], message: string }[]}
  */
 export function cardSourceErrors(config) {
-	const instances = providerInstances(config.providers);
+	const instances = cardInstances(config.providers);
 	const layouts = config.layouts ?? {};
 	/** @type {{ path: (string | number)[], widgets: any[] }[]} */
 	const lists = [];

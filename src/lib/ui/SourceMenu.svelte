@@ -81,7 +81,9 @@
 				disabled={picker.busy}
 				onclick={() => choose(choice.name)}
 			>
-				{choice.name}{#if choice.kind !== choice.name}<span class="kind">
+				{choice.label ?? choice.name}{#if !choice.label && choice.kind !== choice.name}<span
+						class="kind"
+					>
 						· {choice.kind}</span
 					>{/if}
 			</button>

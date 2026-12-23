@@ -40,6 +40,12 @@ export const CARD_FIELDS = {
 			['days', t('5 jours')]
 		]);
 	},
+	get facts() {
+		return /** @type {[string, string][]} */ ([
+			['dyk', t('le saviez-vous')],
+			['today', t('ce jour-là')]
+		]);
+	},
 	get speed() {
 		return /** @type {[string, string][]} */ ([
 			['test', t('débit du dernier test')],

@@ -701,6 +701,47 @@ export const SOURCES_EN = {
 			name: 'Display name on the card. Defaults to the matched city name.'
 		}
 	},
+	facts: {
+		name: 'Culture (Wikipedia)',
+		help: 'The CULTURE card: today’s “Did you know” facts and what happened on this day, from Wikipedia. No key or account needed.',
+		fields: { lang: { label: 'Language of the facts', help: 'Empty: the interface language.' } },
+		docs: {
+			'': 'Today’s facts and “on this day”, read from Wikipedia by the server, no key needed (Culture card).',
+			lang: 'fr or en: the Wikipedia to read. Omitted: the interface language.'
+		}
+	},
+	gallery: {
+		name: 'Picture gallery',
+		help: 'The GALLERY card: Wallhaven or NASA’s picture of the day (no key), a folder on the server, or photos from Immich. One source per gallery. Pictures go through Preemdesk.',
+		fields: {
+			from: { label: 'Origin' },
+			query: {
+				label: 'Search',
+				help: 'What you would type on Wallhaven: synthwave, outrun, city… Safe-for-work pictures only.'
+			},
+			dir: {
+				label: 'Folder',
+				help: 'A folder of JPEG, PNG or WebP pictures the container can see, without its subfolders. A relative path starts from the config folder.'
+			},
+			url: { label: 'Address' },
+			key: { label: 'API key', help: 'Only the asset.read and asset.view permissions.' },
+			album: {
+				label: 'Album',
+				help: 'The identifier at the end of the album address. Empty: all photos.'
+			},
+			insecure: { label: 'Accept a self-signed certificate' }
+		},
+		docs: {
+			'': 'Pictures for the Gallery card, relayed by the server. Several galleries: one source each (nasa: { kind: gallery, from: nasa }).',
+			from: 'wallhaven (default), nasa (the astronomy picture of the day and its text), folder (a folder on the server) or immich. folder and immich are only shown on the local network.',
+			query: 'Wallhaven: the search, cyberpunk by default. Safe-for-work pictures only.',
+			dir: 'folder: the folder of pictures, gallery/ next to the config by default.',
+			url: 'immich: the server address.',
+			key: 'immich: an API key with asset.read and asset.view, in .env.',
+			album: 'immich: the identifier of an album; omitted, all photos.',
+			insecure: 'immich: accept a self-signed certificate.'
+		}
+	},
 	miniflux: {
 		help: 'Unread articles in the NET//FEED ticker. API token: Settings › API Keys.',
 		docs: {

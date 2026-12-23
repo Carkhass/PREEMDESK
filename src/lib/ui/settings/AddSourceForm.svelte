@@ -113,7 +113,9 @@
 
 	$effect(() => {
 		// Avec un modèle, la tuile ouvre le service, pas sa réponse JSON.
-		const url = String(conn.url ?? '');
+		const site = source?.site?.(conn);
+		if (site === null) withTile = false;
+		const url = String(site ?? conn.url ?? '');
 		if (!tileHrefTouched) tile.href = model ? url.split(model.path.split('?')[0])[0] || url : url;
 	});
 
@@ -294,7 +296,7 @@
 			<b>{source.name}</b>
 			<div class="cw-chain ml-auto">
 				<button type="button" class="cmd change cw-chain-item" onclick={() => choose('')}
-					>{t('CHANGER')}</button
+					>{t('← RETOUR')}</button
 				>
 			</div>
 		</div>

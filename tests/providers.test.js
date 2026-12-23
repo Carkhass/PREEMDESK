@@ -67,7 +67,7 @@ import {
 } from '#lib/providers/jellyfin.js';
 import { mapAdguard, mapNetwork } from '#lib/providers/network.js';
 import { machineRows } from '#lib/providers/zoom.js';
-import { mergeGuests, mergeStorage } from '#lib/providers/merge.js';
+import { mergeGuests, mergeNodes, mergeStorage } from '#lib/providers/merge.js';
 import { createPihole, mapPihole } from '#lib/providers/pihole.js';
 import { forgetSessions } from '#lib/providers/sessions.js';
 import { mapUnraidGuests, mapUnraidNode, mapUnraidStorage } from '#lib/providers/unraid.js';
@@ -2949,4 +2949,99 @@ test('Stockage : plusieurs machines dans une carte, chaque volume et disque sous
 		merged.disks.map((/** @type {any} */ d) => `${d.host}/${d.name}`),
 		['pve-a/sda']
 	);
+});
+
+test('Cluster Proxmox : quorum, votes, HA et migrations en lecture seule', async () => {
+	const { mapCluster } = await import('#lib/providers/proxmox.js');
+	assert.equal(mapCluster([{ type: 'node', name: 'pve', online: 1 }]), null);
+
+	const cluster = mapCluster(
+		[
+			{ type: 'cluster', name: 'homelab', quorate: 1, nodes: 3 },
+			{ type: 'node', name: 'pve-1', online: 1 },
+			{ type: 'node', name: 'pve-2', online: 1 },
+			{ type: 'node', name: 'pve-3', online: 0 }
+		],
+		[
+			{ type: 'service', sid: 'vm:104', node: 'pve-1', state: 'started' },
+			{ type: 'service', sid: 'ct:201', node: 'pve-2', state: 'migrate' }
+		],
+		[
+			{ node: 'pve-1', status: 'online', cpu: 0.24, mem: 8e9, maxmem: 16e9, uptime: 86400 },
+			{ node: 'pve-2', status: 'online', cpu: 0.12, mem: 4e9, maxmem: 16e9, uptime: 86400 },
+			{ node: 'pve-3', status: 'offline' }
+		],
+		[
+			{ node: 'pve-1', vmid: 104, type: 'qemu', name: 'haos', status: 'running' },
+			{ node: 'pve-2', vmid: 201, type: 'lxc', name: 'dns', status: 'running' }
+		],
+		[{ upid: 'UPID:pve-2:1', type: 'vzmigrate', id: '201', node: 'pve-2' }]
+	);
+	assert.ok(cluster);
+	assert.equal(cluster.name, 'HOMELAB');
+	assert.equal(cluster.quorate, true);
+	assert.equal(cluster.votes, 2);
+	assert.equal(cluster.expected, 3);
+	assert.equal(cluster.haTotal, 2);
+	assert.equal(cluster.haOk, 1);
+	assert.equal(cluster.migrations.length, 1);
+	assert.equal(cluster.migrations[0].guest, 'dns');
+	assert.equal(cluster.nodes[0].ha[0].name, 'haos');
+	assert.equal(cluster.nodes[2].online, false);
+});
+
+test('Hyperviseurs multi-sources : baie rack, dédoublonnage cluster et machines hors ligne', () => {
+	/** @param {any} value @returns {PromiseSettledResult<any>} */
+	const ok = (value) => ({ status: 'fulfilled', value });
+	const cluster = {
+		name: 'HOMELAB',
+		quorate: true,
+		votes: 2,
+		expected: 2,
+		haTotal: 1,
+		haOk: 1,
+		migrations: [],
+		nodes: [
+			{ id: 'homelab:pve-1', name: 'PVE-1', node: 'pve-1', online: true, cpu: 20, ram: 50, ha: [] },
+			{ id: 'homelab:pve-2', name: 'PVE-2', node: 'pve-2', online: true, cpu: 10, ram: 30, ha: [] }
+		]
+	};
+	const merged = mergeNodes(
+		[
+			ok({
+				name: 'PVE-1',
+				spec: 'Proxmox VE 8.3',
+				cpu: 20,
+				ram: 50,
+				metrics: [{ label: 'cpu temp', value: '54 °C' }],
+				cluster
+			}),
+			ok({
+				name: 'PVE-2',
+				spec: 'Proxmox VE 8.3',
+				cpu: 10,
+				ram: 30,
+				metrics: [{ label: 'cpu temp', value: '48 °C' }],
+				cluster
+			}),
+			ok({
+				name: 'UNRAID',
+				spec: 'Unraid',
+				cpu: 30,
+				ram: 40,
+				metrics: [{ label: 'cpu temp', value: '41 °C' }]
+			}),
+			{ status: 'rejected', reason: new Error('timeout') }
+		],
+		['pve-1', 'pve-2', 'unraid', 'glances']
+	);
+	assert.equal(merged.multi, true);
+	assert.equal(merged.clusters.length, 1);
+	assert.equal(merged.nodes.length, 4);
+	assert.equal(merged.onlineCount, 3);
+	assert.equal(merged.totalCount, 4);
+	assert.equal(merged.cpu, 20);
+	assert.equal(merged.tempMax, 54);
+	assert.deepEqual(merged.offline, ['glances']);
+	assert.equal(merged.nodes.find((/** @type {any} */ n) => n.id === 'glances')?.status, 'down');
 });

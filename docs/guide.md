@@ -512,6 +512,13 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Météo.** Une source `weather` (une ville, sans clé : Open-Meteo) et sa carte MÉTÉO, qui montre le temps qu'il fait,
   puis les prochaines heures, puis 5 jours, selon la place qu'on lui donne. Le réglage « Météo sous l'horloge » la met
   à côté de la date.
+- **Culture.** Une source `facts` (sans clé) et sa carte CULTURE : les anecdotes « Le saviez-vous » de Wikipédia, et ce qui
+  s'est passé à la même date, une année à la fois. Survoler la carte la retient ; SUIVANT ou une année en choisit une
+  autre. Sa roue crantée garde l'un des deux genres.
+- **Galerie.** Une source `gallery` et sa carte GALERIE, une image par minute : une recherche Wallhaven, l'image
+  astronomique du jour de la NASA, un dossier d'images du serveur, ou un album Immich. Une image qui a un texte
+  s'affiche à côté de lui, si la carte a la place. La roue crantée de la carte (ou le nom dans son titre) change
+  de galerie : Wallhaven et la NASA y sont toujours, les autres sont tes sources (`photos: { kind: gallery, from: folder }`). Tes photos (dossier, Immich) ne se montrent que sur le réseau local.
 - **Liens.** Des favoris rangés par groupe (`bookmarks`) dans une carte LIENS : en petit, le logo d'un service
   reconnu, sinon des initiales ; les noms en grand. La recherche de l'en-tête les trouve, et Entrée ouvre le premier service, ou à défaut le premier lien.
 - **Fil d'actualité.** Le bandeau NET//FEED lit les flux RSS ou Atom de `feeds:` (le nom de chacun devant ses titres),

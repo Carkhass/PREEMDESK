@@ -225,6 +225,8 @@
 					a.title.localeCompare(b.title)
 			)
 	);
+	/** Les cartes d'accueil qui demandent une source, du même nom qu'elles : proposées seulement si elle est là. */
+	const SOURCED_HOME = new Set(['weather', 'facts', 'gallery']);
 	const tabChoices = $derived(
 		[
 			...views.map((label) => ({
@@ -239,7 +241,7 @@
 						!TAB_EXCLUDED.has(type) &&
 						!views.some((label) => label.slot.type === type) &&
 						(meta.family === 'home'
-							? type !== 'weather' || instances.some((instance) => instance.kind === 'weather')
+							? !SOURCED_HOME.has(type) || instances.some((instance) => instance.kind === type)
 							: !available.length || available.includes(type))
 				)
 				.map(([type, { meta }]) => ({
@@ -269,6 +271,8 @@
 		'notes',
 		'links',
 		'weather',
+		'facts',
+		'gallery',
 		'network',
 		'router',
 		'speed',
@@ -985,7 +989,7 @@
 					RAIL_TYPES.has(type) &&
 					!railCandidates.some((label) => label.slot.type === type) &&
 					(meta.family === 'home'
-						? type !== 'weather' || instances.some((instance) => instance.kind === 'weather')
+						? !SOURCED_HOME.has(type) || instances.some((instance) => instance.kind === type)
 						: !available.length || available.includes(type))
 			)
 			.sort(([, a], [, b]) => a.meta.title.localeCompare(b.meta.title))

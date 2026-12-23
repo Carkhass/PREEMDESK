@@ -538,6 +538,89 @@ function buildDemo(lang) {
 				)
 			]
 		},
+		facts: {
+			source: 'demo',
+			lang: en ? 'en' : 'fr',
+			items: [
+				{
+					kind: 'dyk',
+					title: pick('Long métrage', 'Feature film'),
+					href: pick(
+						'https://fr.wikipedia.org/wiki/Long_m%C3%A9trage',
+						'https://en.wikipedia.org/wiki/Feature_film'
+					),
+					text: pick(
+						'En France, de 1964 à 2014, un film en 35 mm devenait un long métrage à partir de 58 minutes et 29 secondes.',
+						'In France, from 1964 to 2014, a 35 mm film became a feature at 58 minutes and 29 seconds.'
+					)
+				},
+				{
+					kind: 'dyk',
+					title: 'Black Tot Day',
+					href: 'https://en.wikipedia.org/wiki/Black_Tot_Day',
+					text: pick(
+						'En 1970, des marins de la Royal Navy ont porté un brassard noir : leur ration quotidienne de rhum venait d’être supprimée.',
+						'In 1970, Royal Navy sailors wore black armbands: their daily rum ration had just been abolished.'
+					)
+				},
+				{
+					kind: 'today',
+					year: 1913,
+					title: pick('Réserve fédérale', 'Federal Reserve'),
+					href: 'https://en.wikipedia.org/wiki/Federal_Reserve',
+					text: pick(
+						'Les États-Unis se dotent d’une banque centrale : la Réserve fédérale.',
+						'The United States gets a central bank: the Federal Reserve.'
+					)
+				},
+				{
+					kind: 'today',
+					year: 1947,
+					title: 'Transistor',
+					href: 'https://en.wikipedia.org/wiki/Transistor',
+					text: pick(
+						'Aux Bell Labs, le premier transistor fait sa démonstration.',
+						'At Bell Labs, the first transistor is demonstrated.'
+					)
+				},
+				{
+					kind: 'today',
+					year: 1986,
+					title: 'Rutan Voyager',
+					href: 'https://en.wikipedia.org/wiki/Rutan_Voyager',
+					text: pick(
+						'L’avion Voyager boucle le premier tour du monde sans escale ni ravitaillement.',
+						'The Voyager aircraft completes the first non-stop, unrefuelled flight around the world.'
+					)
+				}
+			]
+		},
+		// Les fonds livrés tiennent lieu de galerie ; le deuxième porte un texte, comme l'image du jour de la NASA.
+		gallery: {
+			source: 'demo',
+			from: 'folder',
+			personal: false,
+			images: [
+				{
+					id: 'a',
+					src: '/wallpapers/cybercity-bokeh.webp',
+					title: pick('mégapole', 'megacity'),
+					meta: '2560 × 1429'
+				},
+				{
+					id: 'b',
+					src: '/wallpapers/city-bokeh.webp',
+					title: pick('Ville floue', 'Blurred city'),
+					meta: 'Preemdesk',
+					date: '2026-12-23',
+					text: pick(
+						'Une image qui a un texte se range à gauche, son histoire à droite : c’est ainsi que s’affiche l’image astronomique du jour de la NASA.',
+						'A picture with a text moves to the left, its story to the right: this is how NASA’s astronomy picture of the day is shown.'
+					)
+				},
+				{ id: 'c', src: '/wallpapers/mesh.webp', title: pick('vague', 'wave'), meta: '2560 × 1440' }
+			]
+		},
 		// Un après-midi d'averses, la pluie qui s'arrête le soir ; la semaine se refroidit.
 		weather: {
 			source: 'demo',

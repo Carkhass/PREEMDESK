@@ -9,7 +9,7 @@ import {
 	isReadOnly,
 	readAdmin
 } from '#lib/config/load.server.js';
-import { cardLink, providerInstances } from '#lib/config/instances.js';
+import { cardLink, galleryChoices, providerInstances } from '#lib/config/instances.js';
 import { frameOrigins, refusedOrigins } from '#lib/frame.js';
 import { untrustedOrigins } from '#lib/frame.server.js';
 import { severityChoices } from '#lib/providers/alerts.js';
@@ -109,6 +109,7 @@ export async function load({ url, locals, cookies }) {
 			available: availableWidgets(),
 			// Le nom et le service de chaque source, pour le menu de source des cartes : rien d'autre.
 			sources: instances.map(({ name, kind }) => ({ name, kind })),
+			galleries: galleryChoices(config.providers),
 			services: (config.services ?? []).flatMap((/** @type {any} */ group) =>
 				group.items.map((/** @type {any} */ item) => ({
 					name: item.name,

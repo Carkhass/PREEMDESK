@@ -7,6 +7,7 @@ import {
 	configWidgets,
 	openAddress,
 	parseDataKey,
+	cardInstances,
 	providerInstances,
 	providersView,
 	typeOfKey,
@@ -31,7 +32,7 @@ import {
 import { caddyRoutes, createCaddy } from './caddy.js';
 import { eventLines, lastSnapshot, startEvents } from './events.server.js';
 import { tickerItems } from './events.js';
-import { locale, t } from '#lib/i18n/t.js';
+import { language, locale, t } from '#lib/i18n/t.js';
 import { createFeeds, parsePhrases } from './feeds.js';
 import { builtinPhrases } from '#lib/widgets/ticker/choom.js';
 import { SPEED_ID, SPEED_MEASURES, speedState } from './speedtest.server.js';
@@ -100,6 +101,8 @@ import { createDownloader } from './downloaders.js';
 import { createNut } from './nut.server.js';
 import { readApcupsd } from './apcupsd.server.js';
 import { createWeather } from './weather.js';
+import { createFacts } from './facts.js';
+import { createGallery } from './gallery.server.js';
 import {
 	createHomeAssistant,
 	createHomeCatalog,
@@ -356,6 +359,23 @@ function apiReader(revision, name, config, json) {
 }
 
 /**
+ * Une galerie par source, tant que ses réglages ne changent pas : enregistrer autre chose ne refait pas le tirage du
+ * jour. La carte en donne la liste, la route des images les y cherche.
+ * @type {Map<string, { settings: string, gallery: ReturnType<typeof createGallery> }>}
+ */
+const GALLERIES = new Map();
+/** @param {string} name @param {any} config */
+function galleryOf(name, { sourceName: _name, kind: _kind, ...config }) {
+	const settings = JSON.stringify(config);
+	let kept = GALLERIES.get(name);
+	if (kept?.settings !== settings) {
+		kept = { settings, gallery: createGallery(config, request, jsonClient(request)) };
+		GALLERIES.set(name, kept);
+	}
+	return kept.gallery;
+}
+
+/**
  * La lecture d'une source `snmp`, une par source et par révision de la config : la carte Switch,
  * les tuiles Services et les alertes partagent le même relevé et le même historique de compteurs.
  * @type {Map<string, () => Promise<any>>}
@@ -462,7 +482,7 @@ function sources() {
 		current.revision = revision;
 		return current;
 	}
-	const instances = providerInstances(config.providers);
+	const instances = cardInstances(config.providers);
 	current = {
 		...build(config, revision, providersView(instances), new Set()),
 		instances,
@@ -1171,6 +1191,17 @@ function build(config, revision, providers, named) {
 			async () => routerCard(await readRouter(), config.devices),
 			providers[routerKind].sourceName ?? routerKind
 		);
+	}
+	// Les anecdotes de Wikipédia, et les images d'une galerie : la carte reçoit des identifiants, `galleryImage` les sert.
+	if (providers.facts) {
+		found.facts = withSource(
+			createFacts(providers.facts, json, language),
+			providers.facts.sourceName ?? 'facts'
+		);
+	}
+	if (providers.gallery) {
+		const name = providers.gallery.sourceName ?? 'gallery';
+		found.gallery = withSource(galleryOf(name, providers.gallery).list, name);
 	}
 	// Un switch par SNMP en lecture seule : façade de ports, débits, erreurs et PoE.
 	if (providers.snmp) {
@@ -2479,6 +2510,17 @@ export async function containerLogs(source, name, { since = 0, tail = 200 } = {}
  */
 export function cameraMseTarget(id, quality) {
 	return sources().frigate?.mseTarget(id, quality) ?? Promise.resolve(null);
+}
+
+/**
+ * Une image de la carte Galerie. Hors du réseau local, jamais celles d'un dossier ni d'Immich.
+ * @param {string} name La source. @param {string} id @param {import('#lib/zones.js').Zone} zone
+ */
+export async function galleryImage(name, id, zone) {
+	const source = sources().instances.find((item) => item.name === name && item.kind === 'gallery');
+	if (!source) return null;
+	const gallery = galleryOf(name, source.config);
+	return gallery.personal && zone !== 'lan' ? null : gallery.image(id);
 }
 
 /**

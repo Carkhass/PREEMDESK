@@ -15,6 +15,7 @@
 		sourceChoices,
 		typeOfKey
 	} from '#lib/config/instances.js';
+	import { galleryLabel } from '#lib/widgets/gallery/origins.js';
 	import { elapsedLabel, isFrozen, staleKeys, updatedAtOf } from '#lib/freshness.js';
 	import { applySearch, normalize, searchTarget } from '#lib/fx/search.js';
 	import { createMockLive } from '#lib/live.svelte.js';
@@ -2346,10 +2347,23 @@
 		if (!data.edit.enabled || editing || quickLayout) return null;
 		// Sur un desk en étiquettes, une carte qu'aucun desk ne porte : sa source est ce qui la distingue.
 		if (deskViews[current]?.labels && !slot.home) return null;
-		const instances = data.edit.sources ?? [];
+		const gallery = slot.type === 'gallery';
+		const instances = (gallery ? data.edit.galleries : data.edit.sources) ?? [];
 		// Une source déjà affichée par une autre carte du desk ne se propose pas : jamais deux fois la même.
-		const free = new Set(freeSources(slot.type, liveLayout.widgets, instances, slot.index));
-		const choices = sourceChoices(slot.type, instances).filter((choice) => free.has(choice.name));
+		// Dans une vue en étiquettes, une galerie ne compte que celles de la vue : la carte du desk d'origine y reste
+		// cachée derrière sa copie, et l'écarter empêcherait d'y revenir.
+		const cards =
+			gallery && deskViews[current]?.labels
+				? liveLayout.widgets.map((/** @type {any} */ widget) =>
+						widget.home?.desk === currentId ? widget : { type: '' }
+					)
+				: liveLayout.widgets;
+		const free = new Set(freeSources(slot.type, cards, instances, slot.index));
+		const choices = gallery
+			? data.edit.galleries
+					.filter((choice) => free.has(choice.name))
+					.map((choice) => ({ ...choice, label: galleryLabel(choice) }))
+			: sourceChoices(slot.type, instances).filter((choice) => free.has(choice.name));
 		if (choices.length < 2) return null;
 		const busy = sourceBusy === slot.key;
 		const error = sourceErrors[slot.key] ?? '';
@@ -2752,7 +2766,7 @@
 							? markSwitchedOff
 							: undefined}
 						onviews={slot.type === 'node' && active && data.edit.enabled && !editing
-							? (/** @type {Record<string, string | boolean>} */ views) =>
+							? (/** @type {Record<string, string | boolean | string[]>} */ views) =>
 									writeCard(slot, { cardViews: { views } })
 							: undefined}
 						onswitch={slot.type === 'switch' && active && data.edit.enabled && !editing

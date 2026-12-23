@@ -1181,7 +1181,7 @@
 }
 
 /* Écran dédié (`?kiosk=1`) : personne n'y touche, les commandes des cartes (roue, menus ▾, ↗) se retirent. */
-.shell.kiosk :is(.cw-card-action, .manager-open) {
+.shell.kiosk :is(.cw-card-action, .manager-open .arrow) {
 	display: none;
 }
 

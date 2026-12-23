@@ -40,7 +40,9 @@ export const WIDGET_TYPES = [
 	'home',
 	'router',
 	'switch',
-	'lan'
+	'lan',
+	'facts',
+	'gallery'
 ];
 
 /** Hauteur minimale de chaque carte, en cases de la grille : pas de micro-cartes. */
@@ -84,7 +86,9 @@ export const MIN_HEIGHTS = {
 	home: 6,
 	router: 7,
 	switch: 7,
-	lan: 12
+	lan: 12,
+	facts: 7,
+	gallery: 5
 };
 export const MAX_HEIGHT = 40;
 
@@ -116,7 +120,9 @@ export const TAB_TYPES = [
 	'speed',
 	'home',
 	'router',
-	'switch'
+	'switch',
+	'facts',
+	'gallery'
 ];
 
 /** @type {Record<string, string>} */
@@ -201,6 +207,12 @@ export const TAB_LABELS = {
 	},
 	get switch() {
 		return t('SWITCH');
+	},
+	get facts() {
+		return t('CULTURE');
+	},
+	get gallery() {
+		return t('GALERIE');
 	}
 };
 

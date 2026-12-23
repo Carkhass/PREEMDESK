@@ -34,7 +34,18 @@ export const PANEL_TILE_TYPES = [
 	'clock',
 	...WIDGET_TYPES.filter(
 		(type) =>
-			!['tabs', 'ticker', 'terminal', 'flow', 'topology', 'frame', 'notes', 'links'].includes(type)
+			![
+				'tabs',
+				'ticker',
+				'terminal',
+				'flow',
+				'topology',
+				'frame',
+				'notes',
+				'links',
+				'facts',
+				'gallery'
+			].includes(type)
 	)
 ];
 

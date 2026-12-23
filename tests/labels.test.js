@@ -328,3 +328,25 @@ layouts:
 	assert.equal(deskB[0].main[0].options.size, 'sm');
 	assert.equal(deskB[0].main[1].options.compact, false);
 });
+
+test('Changer la source d’une carte depuis la vue garde sa place à l’accueil', () => {
+	const yaml = `layouts:
+  desktop:
+    plateau: { cols: 78, rows: 39 }
+    widgets:
+      - { type: gallery, x: 0, y: 0, w: 28, h: 15 }
+  desks:
+    - id: vue
+      name: VUE
+      labels: { home: [notes, gallery, facts] }
+`;
+	const next = applyEdits(yaml, {
+		labelCard: { desk: 'vue', type: 'gallery', from: { desk: 'main', index: 0 } },
+		cardSources: { desk: 'vue', layout: 'desktop', index: 0, type: 'gallery', sources: ['nasa'] }
+	});
+	assert.match(next, /home: \[ ?notes, gallery@nasa, facts ?\]/);
+	const back = applyEdits(next, {
+		cardSources: { desk: 'vue', layout: 'desktop', index: 0, type: 'gallery', sources: ['gallery'] }
+	});
+	assert.match(back, /home: \[ ?notes, gallery@gallery, facts ?\]/);
+});

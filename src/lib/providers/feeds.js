@@ -46,13 +46,14 @@ const decode = (text) =>
 /**
  * Le texte d'un élément : sans CDATA, sans balises (un titre en HTML échappé en porte parfois), espaces réduits.
  * @param {string} raw
+ * @param {number} [max] Au-delà, le texte est coupé.
  */
-function textOf(raw) {
+export function textOf(raw, max = MAX_TITLE) {
 	const unwrapped = raw.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1');
 	// Deux passes : un titre échappé (&lt;b&gt;) ne redevient balise qu'après la première.
 	const plain = decode(decode(unwrapped.replace(/<[^>]*>/g, '')).replace(/<[^>]*>/g, ''));
 	const text = plain.replace(/\s+/g, ' ').trim();
-	return text.length > MAX_TITLE ? `${text.slice(0, MAX_TITLE - 1)}…` : text;
+	return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
 /**

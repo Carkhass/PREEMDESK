@@ -137,7 +137,7 @@ Soixante, chacune ajoutée depuis Réglages › API :
 | Médias | Plex, Tautulli, Jellyfin, Emby, Navidrome, Audiobookshelf, Sonarr, Radarr, Lidarr, Prowlarr, Seerr (Overseerr, Jellyseerr), qBittorrent, Transmission, Deluge, SABnzbd, NZBGet, Immich, Nextcloud, Paperless-ngx |
 | Réseau | Cloudflare, Tailscale, Headscale, Freebox, OPNsense, UniFi, OpenWrt, SNMP (switchs), AdGuard Home, Pi-hole, Technitium DNS, Caddy, Nginx Proxy Manager, Traefik, CrowdSec, Speedtest Tracker, MySpeed |
 | Maison | Home Assistant, Frigate, NUT, apcupsd, Open-Meteo |
-| Outils | Miniflux, FreshRSS, agendas iCal, toute API JSON, modèles IA (OpenAI / Anthropic) |
+| Outils | anecdotes de Wikipédia, galeries d'images (Wallhaven, NASA, dossier, Immich), Miniflux, FreshRSS, agendas iCal, toute API JSON, modèles IA (OpenAI / Anthropic) |
 
 Une source est déclarée sous `providers:` dans le YAML ; plusieurs du même service se distinguent par leur nom
 (`pve-garage: { kind: proxmox, … }`). Écrire une nouvelle source : [docs/sources.md](docs/sources.md).

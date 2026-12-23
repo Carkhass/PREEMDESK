@@ -134,6 +134,10 @@ export function screenWidget(type, result, zone) {
 	if (type === 'terminal' && zone !== 'lan' && result?.data?.lines) {
 		return { ...result, data: { ...result.data, lines: screenLines(result.data.lines, zone) } };
 	}
+	// Un dossier ou un album d'Immich : des photos à soi, qui restent sur le réseau local.
+	if (type === 'gallery' && zone !== 'lan' && result?.data?.personal) {
+		return { ...result, data: { ...result.data, images: [], hidden: true } };
+	}
 	// Les journaux en direct des conteneurs restent sur le réseau local.
 	if (type === 'containers' && zone !== 'lan' && result?.data) {
 		return { ...result, data: { ...result.data, logs: false } };

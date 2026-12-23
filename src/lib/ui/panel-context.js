@@ -7,7 +7,7 @@ export const BARE_PANEL = Symbol('panneau sans étiquette');
  * `selected` : les sources cochées, pour une carte qui en réunit plusieurs ; `choose` écrit
  * les sources qu'on lui passe.
  * @typedef {{
- *   choices: { name: string, kind: string }[],
+ *   choices: { name: string, kind: string, label?: string }[],
  *   selected?: string[],
  *   busy: boolean,
  *   error: string,

@@ -135,10 +135,13 @@ export function mdGrid(count, width, height, tile) {
 	return { ...xlGrid(count, width, Math.max(90, height), undefined, tile.minWidth), fill: true };
 }
 
+/** Part de sa hauteur qu'une tuile de L garde au moins : une ligne de S (1,75 rem sur 4,1), comme dans le style. */
+const MIN_SHARE = 1.75 / 4.1;
+
 /**
  * Taille L (tuiles) : répartit un nombre entier de colonnes par socle pour que toutes les tuiles
  * gardent la même largeur visuelle d'un socle à l'autre, sans élargir inutilement un socle à 1 colonne.
- * Phase 1 : résout les débordements verticaux sur le socle le plus haut tant que la largeur le permet.
+ * Phase 1 : la répartition où la tuile la plus serrée garde le plus de sa hauteur.
  * Phase 2 : évite des colonnes trop étirées (ex. vue à plat ou écran très large).
  * @param {{ items: number, pods: number, hasHeader: boolean }[]} sections
  * @param {number} width Largeur disponible du plateau, en px.
@@ -206,28 +209,50 @@ export function planTileSections(sections, width, height, opts) {
 		return section.items > cols[i] || (section.items === 0 && section.pods > cols[i]);
 	};
 
+	const sum = (/** @type {number[]} */ list) => list.reduce((total, value) => total + value, 0);
+	/**
+	 * Ce que vaut une répartition : la part de sa taille normale que garde la tuile la plus serrée, puis celle
+	 * de toutes, au huitième près, puis le moins de colonnes. Négatif : ce qui déborde.
+	 * @param {number[]} plan
+	 */
+	const score = (plan) => {
+		const tot = sum(plan);
+		const kept = sections.map((section, i) => {
+			const over = needH(i, plan[i], tot) - height;
+			if (over <= 0) return 8;
+			const rows = section.items ? Math.ceil(section.items / plan[i]) : 1;
+			const share = 1 - over / rows / tileHeight;
+			// Sous la hauteur d'une ligne de S, la carte défile : le moins possible.
+			return Math.round((share >= MIN_SHARE ? share : (share - MIN_SHARE) * rows) * 8);
+		});
+		return [Math.min(...kept), sum(kept), -tot];
+	};
+	/** @param {number[]} a @param {number[]} b */
+	const better = (a, b) => {
+		const i = a.findIndex((value, at) => value !== b[at]);
+		return i !== -1 && a[i] > b[i];
+	};
+
 	if (height > 0) {
-		while (totalCols < maxColsMin) {
-			let best = -1;
-			let bestOverflow = 0;
-			for (let i = 0; i < n; i += 1) {
-				if (!canSplit(i)) continue;
-				const overflow = needH(i) - height;
-				if (overflow > bestOverflow) {
-					bestOverflow = overflow;
-					best = i;
+		// Toutes les répartitions possibles, pas colonne par colonne : élargir un socle rétrécit les autres, dont
+		// les conteneurs peuvent alors perdre une colonne et écraser les tuiles.
+		let best = score(cols);
+		/** @param {number[]} plan @param {number} left */
+		const explore = (plan, left) => {
+			const i = plan.length;
+			if (i === n) {
+				const next = score(plan);
+				if (better(next, best)) {
+					best = next;
+					cols.splice(0, n, ...plan);
 				}
+				return;
 			}
-			if (best === -1) break;
-			if (
-				needH(best, cols[best] + 1, totalCols + 1) >= needH(best) &&
-				totalCols >= maxColsComfortable
-			) {
-				break;
-			}
-			cols[best] += 1;
-			totalCols += 1;
-		}
+			const most = Math.min(left - (n - i - 1), Math.max(1, sections[i].items || sections[i].pods));
+			for (let c = 1; c <= most; c += 1) explore([...plan, c], left - c);
+		};
+		explore([], maxColsMin);
+		totalCols = sum(cols);
 		while (totalCols < maxColsComfortable && usableW / totalCols > maxTileWidth) {
 			let best = -1;
 			let bestH = 0;
@@ -240,6 +265,8 @@ export function planTileSections(sections, width, height, opts) {
 				}
 			}
 			if (best === -1) break;
+			const wider = cols.map((c, i) => (i === best ? c + 1 : c));
+			if (score(wider)[0] < score(cols)[0]) break;
 			cols[best] += 1;
 			totalCols += 1;
 		}

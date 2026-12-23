@@ -116,6 +116,9 @@ export function planSourceEdit(text, id, typed, fileEnv, processEnv, kind = id) 
 	/** @type {Record<string, string>} */
 	const env = {};
 	const path = ['providers', id];
+	// La section d'abord : une source sans rien à régler s'écrit `facts: {}`, et un champ vide se retire de quelque part.
+	if (!isMap(doc.get('providers', true))) doc.set('providers', doc.createNode({}));
+	if (!isMap(doc.getIn(path, true))) doc.setIn(path, doc.createNode({}));
 	// Une source sous un nom libre dit de quel service elle est.
 	if (id !== kind) doc.setIn([...path, 'kind'], kind);
 	/** Les variables déjà citées ailleurs dans le fichier : une nouvelle source ne les reprend pas. */

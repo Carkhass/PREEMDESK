@@ -1054,7 +1054,10 @@ export const EditsSchema = v.object({
 				cpu: v.optional(choice('cpuView')),
 				ram: v.optional(choice('ramView')),
 				stacked: v.optional(v.boolean()),
-				metrics: v.optional(choice('metricStyle'))
+				metrics: v.optional(choice('metricStyle')),
+				order: v.optional(
+					v.pipe(v.array(v.pipe(v.string(), v.minLength(1), v.maxLength(64))), v.maxLength(40))
+				)
 			}),
 			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
 		})
