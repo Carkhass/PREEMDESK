@@ -214,15 +214,41 @@
 	);
 	/** Onglets activés par défaut (hors SERVICES, toujours présent) tant que l'utilisateur n'a pas personnalisé ses onglets. */
 	const DEFAULT_PULSE_TABS = new Set(['alerts', 'terminal']);
-	/** Toutes les cartes compatibles avec la barre d'onglets PULSE (vues en tête, puis les autres cartes posées). */
+	/** Toutes les cartes compatibles avec la barre d'onglets PULSE : déjà posées + disponibles (ajoutables sans passer par un autre desk). */
+	const TAB_EXCLUDED = new Set(['services', 'tabs', 'ticker', 'counters']);
 	const views = $derived(
 		labels
-			.filter((label) => label.slot.type !== 'services' && label.slot.type !== 'tabs')
+			.filter((label) => !TAB_EXCLUDED.has(label.slot.type))
 			.sort(
 				(a, b) =>
 					Number(b.family === 'view') - Number(a.family === 'view') ||
 					a.title.localeCompare(b.title)
 			)
+	);
+	const tabChoices = $derived(
+		[
+			...views.map((label) => ({
+				key: label.slot.key,
+				type: '',
+				title: label.twin ? `${label.title} ${label.source}` : label.title,
+				isView: label.family === 'view'
+			})),
+			...(onadd ? Object.entries(WIDGETS) : [])
+				.filter(
+					([type, { meta }]) =>
+						!TAB_EXCLUDED.has(type) &&
+						!views.some((label) => label.slot.type === type) &&
+						(meta.family === 'home'
+							? type !== 'weather' || instances.some((instance) => instance.kind === 'weather')
+							: !available.length || available.includes(type))
+				)
+				.map(([type, { meta }]) => ({
+					key: type,
+					type,
+					title: meta.title.toUpperCase(),
+					isView: meta.family === 'view'
+				}))
+		].sort((a, b) => Number(b.isView) - Number(a.isView) || a.title.localeCompare(b.title))
 	);
 	const activeTabKeys = $derived.by(() => {
 		const explicit = chosenTabs ?? tabKeys;
@@ -873,15 +899,20 @@
 				...change
 			})) ?? '';
 	}
-	/** Active ou retire un onglet de la scène PULSE. @param {string} key @param {boolean} shown */
-	function toggleTabKey(key, shown) {
+	/** Active ou retire un onglet de la scène PULSE ; si la carte n'est sur aucun desk, la pose sur PULSE. @param {{ key: string, type: string }} choice @param {boolean} shown */
+	async function toggleTabChoice(choice, shown) {
 		const next = shown
-			? activeTabKeys.includes(key)
+			? activeTabKeys.includes(choice.key)
 				? activeTabKeys
-				: [...activeTabKeys, key]
-			: activeTabKeys.filter((other) => other !== key);
+				: [...activeTabKeys, choice.key]
+			: activeTabKeys.filter((other) => other !== choice.key);
 		chosenTabs = next;
-		save({ tabs: next });
+		if (choice.type && shown) {
+			message = (await onadd?.(choice.type)) ?? '';
+			if (!message) await save({ tabs: next });
+			return;
+		}
+		await save({ tabs: next });
 	}
 	/** Le biomoniteur, montré ou retiré. @param {boolean} on */
 	function showBio(on) {
@@ -1763,7 +1794,7 @@
 							>{/if}</button
 					>
 				{/each}
-				{#if views.length && onsave}
+				{#if tabChoices.length && onsave}
 					<button
 						bind:this={addTabBtn}
 						type="button"
@@ -1782,14 +1813,14 @@
 						onbeforetoggle={placeAddTab}
 						ontoggle={placeAddTab}
 					>
-						{#each views as label (label.slot.key)}
+						{#each tabChoices as choice (choice.key)}
 							<label class="pick-row font-mono">
 								<input
 									type="checkbox"
-									checked={activeTabKeys.includes(label.slot.key)}
-									onchange={(event) => toggleTabKey(label.slot.key, event.currentTarget.checked)}
+									checked={!choice.type && activeTabKeys.includes(choice.key)}
+									onchange={(event) => toggleTabChoice(choice, event.currentTarget.checked)}
 								/>
-								<span>{label.twin ? `${label.title} ${label.source}` : label.title}</span>
+								<span>{choice.title}</span>
 							</label>
 						{/each}
 					</div>
@@ -1885,29 +1916,27 @@
 								</label>
 							</div>
 
-							{#if views.length || homeChoices.length}
+							{#if tabChoices.length || homeChoices.length}
 								<div class="group">
 									<h3 class="group-title">{t('SCÈNE')}</h3>
-									{#if views.length}
+									{#if tabChoices.length}
 										<div class="setting stack" class:last={!homeChoices.length}>
 											<details class="pouls-drop">
 												<summary class="pouls-drop-head font-mono">
 													<span>{t('Onglets')}</span>
-													<span class="pouls-count">{tabsShownCount}/{views.length}</span>
+													<span class="pouls-count">{tabsShownCount}/{tabChoices.length}</span>
 													<span class="caret" aria-hidden="true">▾</span>
 												</summary>
 												<div class="pouls-drop-list" role="group" aria-label={t('ONGLETS')}>
-													{#each views as label (label.slot.key)}
+													{#each tabChoices as choice (choice.key)}
 														<label class="pick-row font-mono">
 															<input
 																type="checkbox"
-																checked={activeTabKeys.includes(label.slot.key)}
+																checked={!choice.type && activeTabKeys.includes(choice.key)}
 																onchange={(event) =>
-																	toggleTabKey(label.slot.key, event.currentTarget.checked)}
+																	toggleTabChoice(choice, event.currentTarget.checked)}
 															/>
-															<span
-																>{label.twin ? `${label.title} ${label.source}` : label.title}</span
-															>
+															<span>{choice.title}</span>
 														</label>
 													{/each}
 												</div>
