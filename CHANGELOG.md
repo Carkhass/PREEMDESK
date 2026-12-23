@@ -5,6 +5,13 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+## 0.12.0 — 23 décembre 2026
+
+- **Réseau local (lisibilité dense & robustesse).** Les switchs SNMP chargés (`> 8` ports actifs) rangent leurs appareils
+  en colonnes verticales en bus PCB sous la façade ; la fiche `DATA` s'escamote au repos et s'ouvre en tiroir superposé
+  au clic ; contrôles de zoom (`−` / `+` / `1:1`, `Ctrl`+molette) et déplacement, responsive `@container` mobile/colonnes,
+  dédoublonnage MAC, switchs en cascade, détection d'uplink SNMP corrigée et support de plusieurs répéteurs Wi-Fi.
+
 - **Modèle IA local dédié (`preemdesk-assistant-3b`).** Un modèle léger de 2 Go (`Q4_K_M`, Apache 2.0, affiné sur
   `Ministral-3-3B`) spécialisé dans le diagnostic de pannes homelab FR/EN et les 17 outils de Preemdesk est publié sur
   Hugging Face (`Carkhass/preemdesk-assistant-3b-GGUF`). Il tourne sans GPU sur un mini-PC CPU (AVX2, ≥ 4 Go RAM libre)
@@ -16,9 +23,10 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 - **PULSE : accès direct à l'historique et à la boîte noire.** Un bouton HISTORIQUE dans l'en-tête du biomoniteur ouvre
   l'historique des alertes, la disponibilité et les captures passées ; dans le tiroir d'incidents, les chaînes de
   conteneurs sans service dédié retrouvent aussi leur bouton BOÎTE NOIRE.
-- **Mode admin.** Un seul UNLOCK, avec le mot de passe admin, ouvre le terminal et l'assistant : depuis Réglages › MODE
-  ADMIN, le LOCKED du terminal ou directement la bulle de l'assistant, sans passer par les réglages. Un badge ADMIN dans
-  l'en-tête le rappelle, et son LOCK referme tout, comme 15 minutes sans rien faire.
+- **Mode admin.** Un seul UNLOCK, avec le mot de passe admin, ouvre le terminal, l'assistant et Wake-on-LAN : depuis
+  Réglages › MODE ADMIN, le LOCKED du terminal ou directement la bulle de l'assistant, sans passer par les réglages. Un
+  badge ADMIN dans l'en-tête le rappelle, et son LOCK referme tout, comme 15 minutes sans rien faire (prolongées à
+  chaque frappe, message ou action).
 - **Réveiller un appareil (Wake-on-LAN).** En mode admin, RÉVEILLER dans la fiche d'un appareil éteint de la carte Réseau
   local, ou dans Réglages › MODE ADMIN où se cochent les appareils permis. Coupé par défaut : `PREEMDESK_ACTIONS=1`
   le permet. Sous Docker, il faut un relais ou le réseau de l'hôte (voir le guide).
