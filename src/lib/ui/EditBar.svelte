@@ -73,6 +73,9 @@
 
 	/** Le desk dont la suppression attend un second clic, sur le même bouton. @type {string | null} */
 	let removing = $state(null);
+	/** Rubriques dépliées manuellement dans la bibliothèque (toutes repliées par défaut hors recherche). */
+	let openGroups = $state(/** @type {Record<string, boolean>} */ ({}));
+	const searching = $derived(query.trim().length > 0);
 	/** L'action d'écran (ex. VIDER) qui attend un second clic de confirmation. @type {string | null} */
 	let confirming = $state(null);
 	/** @type {ReturnType<typeof setTimeout> | undefined} */
@@ -367,30 +370,50 @@
 					/>
 				{/if}
 				{#each groups as group (group.id)}
-					<h3>{group.label}</h3>
-					{#each group.entries as item (item.key)}
-						<div class="row" class:here={item.here}>
-							<span class="grow-1"
-								><span class="name">{item.title}</span><span class="note">{item.note}</span
-								>{#if item.from}<span class="from"
-										>{t('alimentée par {sources}', { sources: item.from })}</span
-									>{/if}{#if item.placed?.length}<span class="placed"
-										>{t('présente sur : {desks}', { desks: item.placed.join(', ') })}</span
-									>{/if}</span
+					{@const open = searching || !!openGroups[group.id]}
+					{@const freeCount = group.entries.filter((entry) => !entry.here).length}
+					<details
+						class="cat-group"
+						{open}
+						ontoggle={(e) => {
+							if (!searching) openGroups[group.id] = e.currentTarget.open;
+						}}
+					>
+						<summary class="cat-head">
+							<span class="cat-label">{group.label}</span>
+							<span class="cat-count"
+								>{freeCount < group.entries.length
+									? `${freeCount}/${group.entries.length}`
+									: group.entries.length}</span
 							>
-							<div class="cw-chain">
-								<button
-									type="button"
-									class="cmd cw-chain-item"
-									disabled={item.here}
-									aria-label={item.here
-										? t('{name} est déjà sur ce desk', { name: item.title })
-										: t('Ajouter {name}', { name: item.title })}
-									onclick={item.onadd}>{item.here ? t('POSÉE') : t('AJOUTER')}</button
-								>
-							</div>
+							<span class="cat-caret" aria-hidden="true">▾</span>
+						</summary>
+						<div class="cat-items">
+							{#each group.entries as item (item.key)}
+								<div class="row" class:here={item.here}>
+									<span class="grow-1"
+										><span class="name">{item.title}</span><span class="note">{item.note}</span
+										>{#if item.from}<span class="from"
+												>{t('alimentée par {sources}', { sources: item.from })}</span
+											>{/if}{#if item.placed?.length}<span class="placed"
+												>{t('présente sur : {desks}', { desks: item.placed.join(', ') })}</span
+											>{/if}</span
+									>
+									<div class="cw-chain">
+										<button
+											type="button"
+											class="cmd cw-chain-item"
+											disabled={item.here}
+											aria-label={item.here
+												? t('{name} est déjà sur ce desk', { name: item.title })
+												: t('Ajouter {name}', { name: item.title })}
+											onclick={item.onadd}>{item.here ? t('POSÉE') : t('AJOUTER')}</button
+										>
+									</div>
+								</div>
+							{/each}
 						</div>
-					{/each}
+					</details>
 				{:else}
 					<p class="note">
 						{library.length
@@ -632,6 +655,67 @@
 		color: var(--color-label);
 		font-size: 0.66rem;
 		line-height: 1.35;
+	}
+	.cat-group {
+		margin-top: 0.45rem;
+		border: 1px solid var(--color-line);
+		background: rgb(255 255 255 / 0.02);
+	}
+	.cat-group:first-of-type {
+		margin-top: 0.25rem;
+	}
+	.cat-head {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.52rem 0.65rem;
+		list-style: none;
+		cursor: pointer;
+		user-select: none;
+		color: var(--color-bright);
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+		transition:
+			background 0.14s ease,
+			color 0.14s ease;
+	}
+	.cat-head::-webkit-details-marker {
+		display: none;
+	}
+	.cat-head:hover {
+		background: rgb(255 255 255 / 0.04);
+		color: var(--acc);
+	}
+	.cat-group[open] > .cat-head {
+		color: var(--acc);
+		border-bottom: 1px solid var(--color-line);
+	}
+	.cat-label {
+		flex: 1;
+		min-width: 0;
+	}
+	.cat-count {
+		font-size: 0.66rem;
+		font-weight: 600;
+		letter-spacing: 0.06em;
+		color: var(--color-label);
+	}
+	.cat-caret {
+		font-size: 0.75rem;
+		color: var(--color-label);
+		transition: transform 0.16s ease;
+	}
+	.cat-group[open] > .cat-head .cat-caret {
+		transform: rotate(180deg);
+		color: var(--acc);
+	}
+	.cat-items {
+		padding: 0 0.55rem 0.2rem;
+	}
+	.cat-items .row:first-child {
+		border-top: 0;
 	}
 	.row {
 		display: flex;

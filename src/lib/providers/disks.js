@@ -1,10 +1,11 @@
+import { formatBytes } from '#lib/format.js';
 import { t } from '#lib/i18n/t.js';
 /**
  * Les disques physiques de la carte Stockage, de quelque source qu'ils viennent, sous une forme commune :
- * `{ name, model, health, reason, temp, wear }`. `health` vaut `ok`, `failed`, ou `null` quand la source ne
+ * `{ name, model, health, reason, temp, wear, size?, kind? }`. `health` vaut `ok`, `failed`, ou `null` quand la source ne
  * le dit pas ; `wear`, l'usure d'un SSD en % de sa durée de vie, `null` pour un disque dur ; `temp` en °C.
  *
- * @typedef {{ name: string, model: string, health: 'ok' | 'failed' | null, reason?: string, temp: number | null, wear: number | null }} Disk
+ * @typedef {{ name: string, model: string, health: 'ok' | 'failed' | null, reason?: string, temp: number | null, wear: number | null, size?: string, kind?: string }} Disk
  */
 
 /** @param {unknown} value */
@@ -26,13 +27,18 @@ export function mapProxmoxDisks(list) {
 			const health = String(disk.health ?? '').toUpperCase();
 			const left = number(disk.wearout);
 			const failed = health !== '' && !['PASSED', 'OK', 'UNKNOWN'].includes(health);
+			const size = number(disk.size);
+			const kind =
+				typeof disk.type === 'string' && disk.type.trim() ? disk.type.trim().toUpperCase() : '';
 			return {
 				name: String(disk.devpath).replace(/^\/dev\//, ''),
 				model: String(disk.model ?? '').trim(),
 				health: failed ? 'failed' : health === 'PASSED' || health === 'OK' ? 'ok' : null,
 				...(failed ? { reason: `SMART : ${health.toLowerCase()}` } : {}),
 				temp: null,
-				wear: left === null ? null : Math.max(0, Math.min(100, 100 - left))
+				wear: left === null ? null : Math.max(0, Math.min(100, 100 - left)),
+				...(size ? { size: formatBytes(size) } : {}),
+				...(kind ? { kind } : {})
 			};
 		});
 }

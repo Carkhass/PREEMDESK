@@ -78,7 +78,11 @@
 				? []
 				: list.filter((item) => host === undefined || item.host === host);
 		const volumes = own(data?.volumes, 'volumes');
-		const disks = own(data?.disks, 'disks');
+		/** @type {any[]} */
+		const allDisks = Array.isArray(data?.disks)
+			? data.disks.filter((/** @type {any} */ item) => host === undefined || item.host === host)
+			: [];
+		const disks = hidden.has('disks') ? [] : allDisks;
 		const summary = summarizeVolumes(volumes);
 		const cols = {
 			model: !hidden.has('model') && disks.some((disk) => disk.model || disk.reason),
@@ -97,7 +101,17 @@
 		const alert =
 			volumes.some((v) => v.alert || (v.pct ?? 0) >= 85) ||
 			disks.some((d) => d.health === 'failed');
-		return { host, key: host ?? '__single__', volumes, summary, disks, cols, grid, alert };
+		return {
+			host,
+			key: host ?? '__single__',
+			volumes,
+			summary,
+			disks,
+			allDisks,
+			cols,
+			grid,
+			alert
+		};
 	}
 
 	/** Les machines réunies, chacune dans son socle ; vide pour une carte à une seule source. */
@@ -130,6 +144,63 @@
 			return t('en défaut');
 		}
 	});
+
+	/**
+	 * Infobulle complète au survol d'un disque : nom, modèle, capacité/type, verdict SMART, température et usure.
+	 * @param {any} disk
+	 */
+	function diskTooltip(disk) {
+		const head = [disk.name, disk.model].filter(Boolean).join(' — ');
+		const spec = [disk.size, disk.kind].filter(Boolean).join(' · ');
+		const smart = disk.reason
+			? disk.reason
+			: disk.health
+				? `SMART : ${HEALTH_WORDS[disk.health]}`
+				: `SMART : ${t('inconnu')}`;
+		return [
+			spec ? `${head} (${spec})` : head,
+			smart,
+			disk.temp !== null && disk.temp !== undefined
+				? `${t('Température')} : ${disk.temp} °C`
+				: null,
+			disk.wear !== null && disk.wear !== undefined
+				? `${t('Usure')} : ${disk.wear} % (${Math.max(0, 100 - disk.wear)} % ${t('restant')})`
+				: null
+		]
+			.filter(Boolean)
+			.join('\n');
+	}
+
+	/**
+	 * Infobulle d'un volume (Silos, Baies, Anneau, Barres) : occupation + infos SMART du disque correspondant
+	 * (ex. `disk1` sur Unraid) ou résumé SMART des disques physiques de l'hôte.
+	 * @param {any} volume
+	 * @param {number} pct
+	 * @param {any[]} allDisks
+	 */
+	function volumeTooltip(volume, pct, allDisks) {
+		const base = `${volume.name} · ${volume.value} (${pct}%)`;
+		if (!allDisks.length) return base;
+		const key = String(volume.name ?? '').toLowerCase();
+		const exact =
+			allDisks.find((d) => String(d.name ?? '').toLowerCase() === key) ??
+			allDisks.find((d) => {
+				const dn = String(d.name ?? '').toLowerCase();
+				return dn && (key.includes(dn) || dn.includes(key));
+			});
+		if (exact) return `${base}\n\n${diskTooltip(exact)}`;
+		const lines = allDisks.map((d) => {
+			const health = d.reason ?? (d.health ? HEALTH_WORDS[d.health] : t('inconnu'));
+			const extra = [
+				d.temp !== null && d.temp !== undefined ? `${d.temp} °C` : null,
+				d.wear !== null && d.wear !== undefined ? `${t('Usure')} ${d.wear} %` : null
+			]
+				.filter(Boolean)
+				.join(' · ');
+			return `• ${d.name}${d.model ? ` (${d.model})` : ''} — ${health}${extra ? ` · ${extra}` : ''}`;
+		});
+		return `${base}\n\nSMART :\n${lines.join('\n')}`;
+	}
 </script>
 
 {#snippet gear()}
@@ -158,7 +229,7 @@
 {/snippet}
 
 {#snippet content(
-	/** @type {ReturnType<typeof blockOf>} */ { key, volumes, summary, disks, cols, grid }
+	/** @type {ReturnType<typeof blockOf>} */ { key, volumes, summary, disks, allDisks, cols, grid }
 )}
 	{#if volumes.length}
 		{#if view === 'donut'}
@@ -210,6 +281,7 @@
 							class="donut-item"
 							class:active={focused === sector}
 							data-search
+							title={volumeTooltip(sector.volume, sector.pct, allDisks)}
 							onmouseenter={() => (activeSector = { key, index: i })}
 							onmouseleave={() => {
 								if (activeSector?.key === key && activeSector.index === i) activeSector = null;
@@ -243,14 +315,18 @@
 							<div
 								class="bay-seg"
 								style="width:{part.share}%;background:{part.color}"
-								title="{part.volume.name} · {part.volume.value} ({part.pct}%)"
+								title={volumeTooltip(part.volume, part.pct, allDisks)}
 							></div>
 						{/if}
 					{/each}
 				</div>
 				<div class="bay-grid">
 					{#each summary.items as item (item.volume.name)}
-						<div class="bay-tile" data-search title="{item.volume.name} · {item.volume.value}">
+						<div
+							class="bay-tile"
+							data-search
+							title={volumeTooltip(item.volume, item.pct, allDisks)}
+						>
 							<div class="bay-tile-top">
 								<span class="bay-name text-bright">{item.volume.name}</span>
 								<span class="bay-pct font-mono" style="color:{item.color}">{item.pct}%</span>
@@ -274,11 +350,7 @@
 						<span class="font-mono">85%</span>
 					</div>
 					{#each summary.items as item (item.volume.name)}
-						<div
-							class="silo"
-							data-search
-							title="{item.volume.name} · {item.volume.value} ({item.pct}%)"
-						>
+						<div class="silo" data-search title={volumeTooltip(item.volume, item.pct, allDisks)}>
 							<span class="silo-pct font-mono" style="color:{item.color}">{item.pct}%</span>
 							<div class="silo-tube">
 								<div
@@ -298,7 +370,11 @@
 		{:else}
 			<div class="volumes" style="--n:{volumes.length}">
 				{#each volumes as volume (volume.name)}
-					<div class="volume" data-search>
+					<div
+						class="volume"
+						data-search
+						title={volumeTooltip(volume, Math.round(volume.pct ?? 0), allDisks)}
+					>
 						<div class="line flex items-center justify-between gap-3">
 							<span class="name text-bright">{volume.name}</span>
 							<span class="value font-mono whitespace-nowrap text-label">{volume.value}</span>
@@ -322,7 +398,7 @@
 			</div>
 			<ul class="list">
 				{#each disks as disk (disk.name)}
-					<li class="row" data-health={disk.health} data-search title={disk.model || disk.name}>
+					<li class="row" data-health={disk.health} data-search title={diskTooltip(disk)}>
 						<span class="dot" aria-hidden="true"></span>
 						<span class="disk-name text-bright">{disk.name}</span>
 						{#if cols.model}

@@ -14,6 +14,7 @@ export const fitText =
 	(node) => {
 		void key;
 		const fit = () => {
+			if (node.clientHeight < 16 || node.clientWidth < 16) return;
 			const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 			// Une barre de défilement prendrait de la largeur pendant la mesure.
 			node.style.overflowY = 'hidden';
@@ -30,6 +31,7 @@ export const fitText =
 			// Trop long même au plus petit : il défile, il n'est jamais coupé.
 			if (node.scrollHeight > node.clientHeight + 1) node.style.overflowY = 'auto';
 		};
+		fit();
 		// La boîte ne dépend pas de son texte (`min-height: 0`) : la mesurer ne la fait pas bouger.
 		const observer = new ResizeObserver(fit);
 		observer.observe(node);

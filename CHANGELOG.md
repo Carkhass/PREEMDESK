@@ -5,6 +5,10 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Confort (Stockage SMART, Bibliothèque déroulable, Culture).** Survoler un disque dans la carte Stockage affiche
+  désormais son infobulle complète (modèle, capacité/type, verdict SMART, température et usure SSD) ; la bibliothèque
+  du mode édition range les cartes par rubriques déroulables (ouvertes automatiquement lors d'une recherche) ; la carte
+  Culture borne sa zone de mesure pour adapter sa police sans jamais couper le texte.
 - **Hyperviseur multi-sources & Cluster Proxmox (Rack + Focus).** La carte `HYPERVISEUR` passe en mode `merge` : une
   seule source garde la vue détaillée, tandis que 2+ sources cochées (ou un Proxmox appartenant à un cluster) affichent
   une baie rack condensée avec bandeau de synthèse (`EN LIGNE`, `CPU MOY`, `RAM MOY`, `TEMP MAX`), lames réorganisables

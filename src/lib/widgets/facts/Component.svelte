@@ -123,7 +123,7 @@
 						/>
 					</svg>
 				{/if}
-				<div class="story" {@attach fitText(fact.text, fact.year ? 2.6 : 2.2)}>
+				<div class="story" {@attach fitText(fact.text, fact.year ? 1.85 : 1.45)}>
 					{#if fact.year}<span class="year cw-fill-text">{fact.year}</span>{/if}
 					<div class="words">
 						{#if fact.title && !fact.year}
@@ -183,22 +183,21 @@
 		gap: 0.6rem;
 		min-width: 0;
 		min-height: 0;
+		height: 100%;
+		overflow: hidden;
 		container-type: inline-size;
 	}
 	.stage {
 		display: flex;
-		flex: 1 1 auto;
+		flex: 1 1 0;
 		gap: 1.4rem;
-		align-items: center;
+		align-items: stretch;
 		min-height: 0;
+		overflow: hidden;
 	}
-	/* Hors du plateau (mobile, colonnes), rien ne donne sa hauteur à la carte : elle la choisit. */
-	:global(:not(.plateau-cell) > .slot) .stage,
-	.stage {
-		min-height: 6rem;
-	}
-	:global(.plateau-cell) .stage {
-		min-height: 0;
+	/* Hors du plateau et hors PULSE (mobile empilé), rien ne donne sa hauteur à la carte : elle la choisit. */
+	:global(.mobile-stack) .stage {
+		min-height: 7rem;
 	}
 	.shard {
 		display: none;
@@ -243,6 +242,7 @@
 		align-self: stretch;
 		min-width: 0;
 		min-height: 0;
+		max-height: 100%;
 		overflow-y: auto;
 	}
 	.words {
