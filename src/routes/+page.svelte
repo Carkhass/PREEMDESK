@@ -2370,7 +2370,7 @@
 	 * cette carte seule, en une écriture même s'il en touche plusieurs. Rend le refus du serveur, ou une
 	 * chaîne vide.
 	 * @param {any} slot
-	 * @param {Partial<Record<'cardCams' | 'cardEvery' | 'cardRange' | 'cardRefresh' | 'cardMachines' | 'cardInterfaces' | 'cardViews' | 'cardSwitch' | 'cardServices' | 'cardHide' | 'cardEntities' | 'cardAlerts' | 'cardApi' | 'cardFrame', Record<string, unknown>>>} edits
+	 * @param {Partial<Record<'cardCams' | 'cardEvery' | 'cardRange' | 'cardRefresh' | 'cardMachines' | 'cardInterfaces' | 'cardViews' | 'cardSwitch' | 'cardStorage' | 'cardServices' | 'cardHide' | 'cardEntities' | 'cardAlerts' | 'cardApi' | 'cardFrame', Record<string, unknown>>>} edits
 	 */
 	async function writeCard(slot, edits) {
 		const { at, labelCard } = placeOf(slot);
@@ -2678,6 +2678,9 @@
 							? (/** @type {{ compact: boolean }} */ choice) =>
 									writeCard(slot, { cardSwitch: choice })
 							: undefined}
+						onstorage={slot.type === 'storage' && active && data.edit.enabled && !editing
+							? (/** @type {{ view: string }} */ choice) => writeCard(slot, { cardStorage: choice })
+							: undefined}
 						onwatch={slot.type === 'switch' && data.edit.enabled && !editing && sourceNameOf(slot)
 							? (/** @type {string[]} */ watch) =>
 									postEdits({
@@ -2758,6 +2761,7 @@
 	class:under-bar={editing && !table}
 	class:head-low={headerLow}
 	data-card-title={appearance.cardTitle === 'classic' ? undefined : appearance.cardTitle}
+	data-card-frame={appearance.cardFrame === 'simple' ? undefined : appearance.cardFrame}
 	style="{rootStyle};--bar-h:{barHeight}px;--zoom-ms:{zoomMs}ms"
 >
 	<div class="sheet" bind:this={sheet} style={sheetStyle}>

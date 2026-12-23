@@ -117,6 +117,27 @@ test('les cartes suivent le fond et le style', () => {
 		/--edge-w:3px;--edge-c:var\(--sec\)/
 	);
 	assert.equal(parseAppearance(new URLSearchParams('cardEdge=9')).cardEdge, 4);
+	// Cadre double bezel et titre en onglet : reconnus, sérialisés, et rejetés si inconnus.
+	assert.equal(
+		parseAppearance(new URLSearchParams('cardFrame=bezel&cardTitle=tab')).cardFrame,
+		'bezel'
+	);
+	assert.equal(
+		parseAppearance(new URLSearchParams('cardFrame=bezel&cardTitle=tab')).cardTitle,
+		'tab'
+	);
+	assert.equal(
+		parseAppearance(new URLSearchParams('cardFrame=autre&cardTitle=autre')).cardFrame,
+		'simple'
+	);
+	assert.equal(
+		parseAppearance(new URLSearchParams('cardFrame=autre&cardTitle=autre')).cardTitle,
+		'classic'
+	);
+	assert.equal(
+		appearanceQuery({ ...DEFAULTS, cardFrame: 'bezel', cardTitle: 'tab' }),
+		'cardFrame=bezel&cardTitle=tab'
+	);
 });
 
 test('les thèmes exposent leurs variables', () => {

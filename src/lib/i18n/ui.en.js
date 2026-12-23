@@ -119,13 +119,19 @@ export const UI_EN = {
 	'Le trait fin autour de chaque carte.': 'The thin line around each card.',
 	gris: 'grey',
 	'Épaisseur du liseré': 'Edge width',
+	Cadre: 'Frame',
+	'Double bezel : filet intérieur discret et équerres d’accent sur les chanfreins.':
+		'Double bezel: subtle inner hairline and accent corner brackets on both chamfers.',
+	simple: 'simple',
+	'double bezel': 'double bezel',
 	'Titre des cartes': 'Card titles',
-	'Posé : deux plaques, le nom puis la source. À cheval : sur le trait du haut. Gravé : dans le trait. Sauf en classique, l’heure du relevé s’inscrit en bas.':
-		'Placed: two plates, the name then the source. Straddling: on the top edge. Engraved: set into the edge. Except in classic, the time of the reading sits at the bottom.',
+	'Posé : deux plaques, le nom puis la source. À cheval : sur le trait du haut. Gravé : dans le trait. Onglet : dans un onglet biseauté intégré. Sauf en classique, l’heure du relevé s’inscrit en bas.':
+		'Placed: two plates, the name then the source. Straddling: on the top edge. Engraved: set into the edge. Tab: inside a chamfered folder tab on top. Except in classic, the time of the reading sits at the bottom.',
 	classique: 'classic',
 	posé: 'placed',
 	'à cheval': 'straddling',
 	gravé: 'engraved',
+	onglet: 'tab',
 	'relevé {time}': 'read {time}',
 	Jauges: 'Gauges',
 	'Des barres en crans, ou un trait lumineux continu.':
@@ -2744,5 +2750,9 @@ export const UI_EN = {
 	'Légende du scan': 'Scan legend',
 	PORT: 'PORT',
 	Actif: 'Active',
-	REPLIER: 'FOLD'
+	REPLIER: 'FOLD',
+
+	// Carte Stockage : choix de vue dans la roue crantée
+	Baies: 'Bays',
+	TOTAL: 'TOTAL'
 };

@@ -154,10 +154,12 @@
 	bind:clientWidth={width}
 	style:min-height={down && keptHeight ? `${keptHeight}px` : undefined}
 	style:--title-w={titleWidth > 1 ? `calc(${titleWidth}px + 0.4rem)` : '0px'}
+	style:--tab-w={titleWidth > 1 ? `${titleWidth}px` : '0px'}
 	style:--actions-w="{actionsWidth}px"
 	style:--state-w="{stateWidth}px"
 	class:glitch
 	class:too-long={tooLong}
+	class:has-tab={!bare && !!tag && !tooLong}
 	class:online
 	class:flush={flush && ready}
 	aria-label={tag ? undefined : label}
@@ -260,6 +262,10 @@
 			>{t('relevé {time}', { time: new Date(readAt).toLocaleTimeString(locale()) })}</span
 		>
 	{/if}
+	<span class="bezel" aria-hidden="true">
+		<span class="bezel-tr"></span>
+		<span class="bezel-bl"></span>
+	</span>
 </section>
 
 <style>
@@ -272,20 +278,32 @@
 	}
 
 	/*
-	 * Titres posé, à cheval et gravé (`appearance.cardTitle`). Le cadre garde sa forme, et son trait
-	 * s'ouvre en bas à droite pour l'heure du relevé, en haut à gauche pour un titre gravé. La carte gagne
-	 * `--over` sur la gouttière, en haut et en bas : le titre et l'heure y débordent sans être coupés, et le
-	 * contenu garde exactement sa place.
+	 * Titres posé, à cheval, gravé et onglet (`appearance.cardTitle`).
+	 * Posé, gravé et onglet gardent exactement la taille de Classique (0 px perdu haut/bas) :
+	 * `--over` élargit la boîte sur la gouttière pour ne jamais couper le texte sur le trait,
+	 * tandis que `--line-top` et `--line-bottom` maintiennent le cadre aligné sur la case.
+	 * Seul « à cheval » garde un léger retrait en haut (+0,25 rem) pour sa plaque qui dépasse.
 	 */
 	:global([data-card-title]) .card {
 		--pad: 1rem;
-		--over: 0.35rem;
-		--line-top: calc(var(--over) + 0.3rem);
-		--line-bottom: calc(var(--over) + 0.25rem);
+		--over: 0.55rem;
+		--line-top: var(--over);
+		--line-bottom: var(--over);
+		--hole-x: 0.7rem;
 		--hole-title: 0px;
 		--hole-state: calc(var(--state-w) + 0.8rem);
 		margin-block: calc(-1 * var(--over));
 		padding-block: calc(var(--pad) + var(--over));
+	}
+	:global([data-card-title='straddle']) .card:not(.too-long) {
+		--line-top: calc(var(--over) + 0.25rem);
+		padding-top: calc(var(--pad) + var(--line-top) - 0.1rem);
+	}
+	:global([data-card-title='tab']) .card.has-tab {
+		--tab-h: 1.3rem;
+		--tab-top: calc(var(--over) - 0.4rem);
+		--line-top: calc(var(--tab-top) + var(--tab-h));
+		padding-top: calc(var(--line-top) + var(--pad) - 0.4rem);
 	}
 	:global([data-card-title]) .flush {
 		padding-block: var(--line-top) var(--line-bottom);
@@ -317,9 +335,9 @@
 			var(--w) calc(100% - var(--cut) - var(--d)),
 			var(--w) var(--w)
 		);
-		/* Deux trous dans un masque plein : le titre, l'heure. */
+		/* Deux trous dans un masque plein : le titre (ou la base de l'onglet), l'heure. */
 		mask:
-			linear-gradient(#000 0 0) 0.7rem 0 / var(--hole-title) 50% no-repeat,
+			linear-gradient(#000 0 0) var(--hole-x) 0 / var(--hole-title) 50% no-repeat,
 			linear-gradient(#000 0 0) right 0.6rem bottom / var(--hole-state) 50% no-repeat,
 			linear-gradient(#000 0 0);
 		mask-composite: exclude;
@@ -348,7 +366,7 @@
 		gap: 0.45rem;
 		color: #a4a4a4;
 		font-size: 0.62rem;
-		line-height: 1rem;
+		line-height: 0.8rem;
 		letter-spacing: 0.06em;
 		white-space: nowrap;
 		transform: translateY(50%);
@@ -450,8 +468,127 @@
 		padding: 0;
 	}
 	:global([data-card-title='engraved']) .card:not(.too-long) .name::before,
-	:global([data-card-title='engraved']) .card:not(.too-long) .sub::before {
+	:global([data-card-title='engraved']) .card:not(.too-long) .sub::before,
+	:global([data-card-title='tab']) .card.has-tab .name::before,
+	:global([data-card-title='tab']) .card.has-tab .sub::before {
 		display: none;
+	}
+
+	/* Onglet : étiquette pleine couleur principale (texte noir), même hauteur et même haut qu'à cheval (-0,4 rem), biseau exact à 45°. */
+	:global([data-card-title='tab']) .card.has-tab .title {
+		position: absolute;
+		top: var(--tab-top);
+		left: 0;
+		z-index: 2;
+		isolation: isolate;
+		min-height: 0;
+		height: var(--tab-h);
+		margin: 0;
+		padding: 0 calc(var(--tab-h) + 0.45rem) 0 0.6rem;
+		color: #000;
+		font-size: 0.72rem;
+		font-weight: 700;
+		line-height: 1;
+		letter-spacing: 0.11em;
+		white-space: nowrap;
+	}
+	:global([data-card-title='tab']) .card.has-tab .title::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		background: var(--tag-bg, var(--acc-fill));
+		clip-path: polygon(0 0, calc(100% - var(--tab-h)) 0, 100% 100%, 0 100%);
+	}
+	:global([data-card-title='tab']) .card.has-tab .title::before {
+		display: none;
+	}
+	:global([data-card-title='tab']) .card.has-tab .sep {
+		display: inline;
+	}
+	:global([data-card-title='tab']) .card.has-tab .name,
+	:global([data-card-title='tab']) .card.has-tab .sub {
+		min-height: 0;
+		margin: 0;
+		padding: 0;
+		color: inherit;
+		font-weight: inherit;
+	}
+
+	/* Double Bezel : filet interne discret + équerres d'accent sur les 2 chanfreins (1 à 4 px). */
+	.bezel {
+		display: none;
+		position: absolute;
+		inset: var(--line-top, 0px) 0 var(--line-bottom, 0px);
+		pointer-events: none;
+		z-index: 1;
+	}
+	:global([data-card-frame='bezel']) .bezel {
+		display: block;
+	}
+	.bezel::before {
+		--in: calc(var(--edge-w, 1px) + 3px);
+		--icut: max(0px, calc(var(--cut) - var(--in) * 0.41421));
+		content: '';
+		position: absolute;
+		inset: var(--in);
+		background: rgb(255 255 255 / 0.08);
+		clip-path: polygon(
+			evenodd,
+			0 0,
+			calc(100% - var(--icut)) 0,
+			100% var(--icut),
+			100% 100%,
+			var(--icut) 100%,
+			0 calc(100% - var(--icut)),
+			0 0,
+			1px 1px,
+			calc(100% - var(--icut) - 0.414px) 1px,
+			calc(100% - 1px) calc(var(--icut) + 0.414px),
+			calc(100% - 1px) calc(100% - 1px),
+			calc(var(--icut) + 0.414px) calc(100% - 1px),
+			1px calc(100% - var(--icut) - 0.414px),
+			1px 1px
+		);
+	}
+	.bezel-tr,
+	.bezel-bl {
+		--bw: calc(var(--edge-w, 1px) + 1px);
+		--bd: calc(var(--bw) * 0.41421);
+		position: absolute;
+		width: 2.2rem;
+		height: 2.2rem;
+	}
+	.bezel-tr {
+		top: 0;
+		right: 0;
+		background: var(--acc);
+		clip-path: polygon(
+			0 0,
+			calc(100% - var(--cut)) 0,
+			100% var(--cut),
+			100% 100%,
+			calc(100% - var(--bw)) 100%,
+			calc(100% - var(--bw)) calc(var(--cut) + var(--bd)),
+			calc(100% - var(--cut) - var(--bd)) var(--bw),
+			0 var(--bw)
+		);
+	}
+	.bezel-bl {
+		bottom: 0;
+		left: 0;
+		background: var(--sec);
+		opacity: 0.88;
+		clip-path: polygon(
+			0 0,
+			var(--bw) 0,
+			var(--bw) calc(100% - var(--cut) - var(--bd)),
+			calc(var(--cut) + var(--bd)) calc(100% - var(--bw)),
+			100% calc(100% - var(--bw)),
+			100% 100%,
+			var(--cut) 100%,
+			0 calc(100% - var(--cut))
+		);
 	}
 
 	/*
@@ -510,6 +647,26 @@
 			.online:has(.actions > :global(:not(.gear, .detect, [popover]))) {
 			--hole-title: calc(var(--title-w) + var(--actions-w) + 0.4rem);
 		}
+		/* Onglet : les commandes se posent proprement à droite de l'onglet, au-dessus du bord abaissé. */
+		:global([data-card-title='tab']) .has-tab.online .actions {
+			position: absolute;
+			top: var(--tab-top);
+			left: calc(var(--tab-w) + 0.3rem);
+			z-index: 2;
+			height: var(--tab-h);
+			flex-wrap: nowrap;
+		}
+		:global([data-card-title='tab']) .has-tab.online .actions > :global(.cw-card-action) {
+			min-height: var(--tab-h);
+			--icon: 0.95rem;
+			background: none;
+		}
+		:global([data-card-title='tab'])
+			.has-tab.online
+			.actions
+			> :global(.cw-card-action:focus-visible) {
+			outline-offset: -2px;
+		}
 	}
 
 	/* Le rythme de la carte, à côté de son titre si on veut le voir : discret, comme une légende. */
@@ -551,8 +708,10 @@
 	}
 	:global([data-card-title='straddle']) .source-trigger:focus-visible,
 	:global([data-card-title='engraved']) .source-trigger:focus-visible,
+	:global([data-card-title='tab']) .source-trigger:focus-visible,
 	:global([data-card-title='straddle']) .tag-link:focus-visible,
-	:global([data-card-title='engraved']) .tag-link:focus-visible {
+	:global([data-card-title='engraved']) .tag-link:focus-visible,
+	:global([data-card-title='tab']) .tag-link:focus-visible {
 		outline-offset: -1px;
 	}
 	/* Le titre est le raccourci vers le service : il se souligne au survol, et se cadre au clavier. */

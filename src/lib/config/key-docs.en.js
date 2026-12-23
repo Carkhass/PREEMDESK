@@ -35,8 +35,10 @@ export const DOCS_EN = {
 		'Card border color: line (subtle grey, default), accent (primary theme color, like the Settings panel) or second (secondary theme color).',
 	'appearance.cardEdge':
 		'Card border thickness, from 1 to 4 px (default: 1). Settings panels always keep a thin border.',
+	'appearance.cardFrame':
+		'Card frame style: simple (default) or bezel (double bezel: subtle inner hairline and accent corner brackets on both chamfers).',
 	'appearance.cardTitle':
-		'Card titles: classic (solid tag, default), placed (two plates, the name then the source), straddle (those plates sitting on the top border) or engraved (text set into the border). Except with classic, the time of the last reading is set into the bottom border.',
+		'Card titles: classic (solid tag, default), placed (two plates, the name then the source), straddle (those plates sitting on the top border), engraved (text set into the border) or tab (chamfered folder tab built into the top edge). Except with classic, the time of the last reading is set into the bottom border.',
 	'appearance.scanlines': 'CRT-style scanlines intensity, in %. 0: none.',
 	'appearance.glowLevel': 'Neon glow intensity, in %.',
 	'appearance.scale': 'Overall interface scale, in %.',

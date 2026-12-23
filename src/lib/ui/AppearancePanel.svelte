@@ -260,16 +260,29 @@
 				},
 				{
 					kind: 'seg',
+					key: 'cardFrame',
+					label: t('Cadre'),
+					hint: t(
+						'Double bezel : filet intérieur discret et équerres d’accent sur les chanfreins.'
+					),
+					options: [
+						['simple', t('simple')],
+						['bezel', t('double bezel')]
+					]
+				},
+				{
+					kind: 'seg',
 					key: 'cardTitle',
 					label: t('Titre des cartes'),
 					hint: t(
-						'Posé : deux plaques, le nom puis la source. À cheval : sur le trait du haut. Gravé : dans le trait. Sauf en classique, l’heure du relevé s’inscrit en bas.'
+						'Posé : deux plaques, le nom puis la source. À cheval : sur le trait du haut. Gravé : dans le trait. Onglet : dans un onglet biseauté intégré. Sauf en classique, l’heure du relevé s’inscrit en bas.'
 					),
 					options: [
 						['classic', t('classique')],
 						['placed', t('posé')],
 						['straddle', t('à cheval')],
-						['engraved', t('gravé')]
+						['engraved', t('gravé')],
+						['tab', t('onglet')]
 					]
 				},
 				{

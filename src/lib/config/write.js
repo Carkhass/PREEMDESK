@@ -42,6 +42,7 @@ import { keepFormat } from './keep-format.js';
  *   cardAlerts?: CardAlertsEdit,
  *   cardViews?: CardViewsEdit,
  *   cardSwitch?: CardSwitchEdit,
+ *   cardStorage?: CardStorageEdit,
  *   cardServices?: CardServicesEdit,
  *   cardHide?: CardHideEdit,
  *   cardApi?: CardApiEdit,
@@ -66,6 +67,7 @@ import { keepFormat } from './keep-format.js';
  * @typedef {{ cpu?: string, ram?: string, stacked?: boolean, metrics?: string }} NodeViews
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, views: NodeViews, screen?: number }} CardViewsEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, compact: boolean, screen?: number }} CardSwitchEdit
+ * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, view: import('#lib/widgets/storage/views.js').StorageView, screen?: number }} CardStorageEdit
  * @typedef {{ size?: string, groupBy?: boolean, compactPods?: boolean, sort?: string }} ServicesOptions
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, options: ServicesOptions, screen?: number }} CardServicesEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, type: string, hide: string[], screen?: number }} CardHideEdit
@@ -698,6 +700,23 @@ function writeCardSwitch(doc, { desk, layout, index, compact, screen }) {
 }
 
 /**
+ * Vue d'une carte Stockage (`options.view`), réglée dans sa roue crantée ; `bars` est le défaut et s'efface.
+ * @param {import('yaml').Document} doc
+ * @param {CardStorageEdit} edit
+ */
+function writeCardStorage(doc, { desk, layout, index, view, screen }) {
+	const { card } = findCard(doc, { desk, layout, index, type: 'storage', screen });
+	const options = card.get('options', true);
+	if (view !== 'bars') {
+		if (isMap(options)) options.set('view', view);
+		else card.set('options', doc.createNode({ view }, { flow: true }));
+	} else if (isMap(options)) {
+		options.delete('view');
+		if (!options.items.length) card.delete('options');
+	}
+}
+
+/**
  * Ports surveillés d'un switch SNMP (`providers.<source>.watch`), cochés depuis sa carte.
  * @param {import('yaml').Document} doc
  * @param {{ source: string, watch: string[] }} edit
@@ -866,6 +885,7 @@ export function applyEdits(text, edits) {
 	if (edits.cardAlerts) writeCardAlerts(doc, edits.cardAlerts);
 	if (edits.cardViews) writeCardViews(doc, edits.cardViews);
 	if (edits.cardSwitch) writeCardSwitch(doc, edits.cardSwitch);
+	if (edits.cardStorage) writeCardStorage(doc, edits.cardStorage);
 	if (edits.cardServices) writeCardServices(doc, edits.cardServices);
 	if (edits.cardHide) writeCardHide(doc, edits.cardHide);
 	if (edits.cardApi) writeCardApi(doc, edits.cardApi);

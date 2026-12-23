@@ -31,8 +31,9 @@
 		{ type: 'node', label: 'node (battement, niveau)', options: { cpu: 'beat', ram: 'level' } }
 	];
 
-	/** `?cardTitle=engraved` : le banc avec un autre titre de carte. */
+	/** `?cardTitle=engraved&cardFrame=bezel` : le banc avec un autre titre ou cadre de carte. */
 	const cardTitle = $derived(page.url.searchParams.get('cardTitle') ?? undefined);
+	const cardFrame = $derived(page.url.searchParams.get('cardFrame') ?? undefined);
 	const style = `${themeVars(DEFAULTS)};${cardVars(DEFAULTS)};${paceVars(DEFAULTS)};--glow:${DEFAULTS.glowLevel / 100};--gap:${GAP_REM}rem`;
 
 	/** @type {{ type: string, options: any, w: number, h: number } | null} */
@@ -157,7 +158,7 @@
 	const cells = (/** @type {number} */ n) => `calc(${n} * ${PLATEAU_CELL_REM}rem - ${GAP_REM}rem)`;
 </script>
 
-<div data-card-title={cardTitle} class="bench font-mono" {style}>
+<div data-card-title={cardTitle} data-card-frame={cardFrame} class="bench font-mono" {style}>
 	<header>
 		<h1>Banc d'essai des cartes</h1>
 		<button type="button" onclick={runAll} disabled={running}

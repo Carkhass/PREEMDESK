@@ -22,6 +22,7 @@ import { MACHINE_ID, MAX_MACHINES } from '#lib/widgets/traffic/machines.js';
 import { INTERFACE_ID, MAX_INTERFACES } from '#lib/widgets/speed/interfaces.js';
 import { ENTITY_ID, MAX_ENTITIES } from '#lib/providers/homeassistant.js';
 import { API_FORMATS, API_OPS, API_PATH, API_VIEWS } from '#lib/providers/api.js';
+import { STORAGE_VIEWS } from '#lib/widgets/storage/views.js';
 import { CAMERA_EVERY } from '#lib/providers/frigate.js';
 import {
 	PANEL_GAUGE_STYLES,
@@ -55,6 +56,7 @@ const Appearance = v.partial(
 		cardOpacity: range('cardOpacity'),
 		cardEdge: range('cardEdge'),
 		cardEdgeColor: choice('cardEdgeColor'),
+		cardFrame: choice('cardFrame'),
 		cardTitle: choice('cardTitle'),
 		scanlines: range('scanlines'),
 		glowLevel: range('glowLevel'),
@@ -1129,6 +1131,16 @@ export const EditsSchema = v.object({
 			layout: v.picklist(['desktop', 'wide']),
 			index: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(40)),
 			compact: v.boolean(),
+			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
+		})
+	),
+	// La vue d'une carte Stockage (barres, anneau, baies, colonnes), choisie dans sa roue crantée.
+	cardStorage: v.optional(
+		v.object({
+			desk: DeskId,
+			layout: v.picklist(['desktop', 'wide']),
+			index: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(40)),
+			view: v.picklist(STORAGE_VIEWS),
 			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
 		})
 	),
