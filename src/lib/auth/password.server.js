@@ -57,6 +57,30 @@ export async function verifyHash(password, hash) {
 	}
 }
 
+/**
+ * Cache en mémoire des empreintes scrypt dérivées pour les anciens mots de passe en clair :
+ * même sans `_HASH`, chaque essai de connexion paie le coût CPU/mémoire de scrypt.
+ * @type {Map<string, Promise<string>>}
+ */
+const PLAIN_CACHE = new Map();
+const MAX_PLAIN_CACHE = 8;
+
+/**
+ * Compare un mot de passe donné à un mot de passe en clair en passant par scrypt (défense en profondeur).
+ * @param {unknown} given
+ * @param {string} expected
+ */
+export async function verifyPlain(given, expected) {
+	if (typeof given !== 'string' || typeof expected !== 'string' || !expected) return false;
+	let promise = PLAIN_CACHE.get(expected);
+	if (!promise) {
+		if (PLAIN_CACHE.size >= MAX_PLAIN_CACHE) PLAIN_CACHE.clear();
+		promise = hashPassword(expected);
+		PLAIN_CACHE.set(expected, promise);
+	}
+	return verifyHash(given, await promise);
+}
+
 /** Un mot de passe admin acceptable : 8 caractères au moins, 200 au plus. @param {unknown} password */
 export function passwordProblem(password) {
 	if (typeof password !== 'string' || password.length < 8) return '8 caractères au moins';

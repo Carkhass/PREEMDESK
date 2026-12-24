@@ -31,8 +31,7 @@ import {
 import { applyEdits } from './write.js';
 import { describeNotify, planNotifyEdit, removeNotify } from './notify-file.js';
 import { backupCurrent, readBackup } from './backups.server.js';
-import { hashPassword, isHash, verifyHash } from '#lib/auth/password.server.js';
-import { checkPassword } from '#lib/auth/session.server.js';
+import { hashPassword, isHash, verifyHash, verifyPlain } from '#lib/auth/password.server.js';
 
 export const CONFIG_PATH = resolve(process.env.PREEMDESK_CONFIG ?? 'config/preemdesk.yaml');
 /** Le dossier de la config : les notes et les fonds personnels vivent à côté d'elle. */
@@ -176,7 +175,8 @@ export function readAdmin() {
 	}
 	const hash = env.PREEMDESK_PASSWORD_HASH;
 	if (hash && isHash(hash)) {
-		return { hash, key: hash, fixed: !!process.env.PREEMDESK_PASSWORD_HASH };
+		const fixed = !!(process.env.PREEMDESK_PASSWORD_HASH || secretFiles().PREEMDESK_PASSWORD_HASH);
+		return { hash, key: hash, fixed };
 	}
 	return null;
 }
@@ -193,7 +193,7 @@ export function readPassword() {
 export async function checkAdmin(given) {
 	const admin = readAdmin();
 	if (!admin) return false;
-	return admin.plain ? checkPassword(given, admin.plain) : verifyHash(given, admin.hash ?? '');
+	return admin.plain ? verifyPlain(given, admin.plain) : verifyHash(given, admin.hash ?? '');
 }
 
 /**
@@ -268,9 +268,64 @@ export function pruneUnusedEnv() {
 	return { removed: next.removed, error: null };
 }
 
-/** Le mot de passe de la page entière, à part des deux autres. Sans lui, la page reste ouverte. */
+/**
+ * Le mot de passe de la page entière, à part de l'admin : en clair (`PREEMDESK_AUTH_PASSWORD`,
+ * qui l'emporte) ou en empreinte scrypt (`PREEMDESK_AUTH_PASSWORD_HASH`). Sans lui, la page reste ouverte.
+ * @returns {{ plain?: string, hash?: string, key: string, fixed: boolean } | null}
+ */
+export function readPageAuth() {
+	const env = readEnv();
+	const plain = env.PREEMDESK_AUTH_PASSWORD;
+	if (plain) {
+		const fixed = !!(
+			process.env.PREEMDESK_AUTH_PASSWORD || secretFiles().PREEMDESK_AUTH_PASSWORD
+		);
+		return { plain, key: plain, fixed };
+	}
+	const hash = env.PREEMDESK_AUTH_PASSWORD_HASH;
+	if (hash && isHash(hash)) {
+		const fixed = !!(
+			process.env.PREEMDESK_AUTH_PASSWORD_HASH || secretFiles().PREEMDESK_AUTH_PASSWORD_HASH
+		);
+		return { hash, key: hash, fixed };
+	}
+	return null;
+}
+
+/** La clé des sessions de page ; sans mot de passe de page, la page reste ouverte. */
 export function readAuthPassword() {
-	return readEnv().PREEMDESK_AUTH_PASSWORD || undefined;
+	return readPageAuth()?.key;
+}
+
+/**
+ * Le mot de passe donné ouvre-t-il l'accès à la page ?
+ * @param {unknown} given
+ */
+export async function checkAuthPassword(given) {
+	const page = readPageAuth();
+	if (!page) return false;
+	return page.plain ? verifyPlain(given, page.plain) : verifyHash(given, page.hash ?? '');
+}
+
+/**
+ * Écrit l'empreinte scrypt d'un nouveau mot de passe de page dans `.env` (ou le retire avec `null`),
+ * et efface un éventuel `PREEMDESK_AUTH_PASSWORD` en clair du fichier `.env`.
+ * @param {string | null} password
+ * @returns {Promise<string | null>} Ce qui a empêché l'écriture, ou `null`.
+ */
+export async function writeAuthPassword(password) {
+	if (readPageAuth()?.fixed) {
+		return 'mot de passe posé par une variable du conteneur : change-le là';
+	}
+	if (!canEditConfig()) return 'écriture coupée (PREEMDESK_READONLY)';
+	const hash = password === null ? '' : await hashPassword(password);
+	const envText = existsSync(ENV_PATH) ? readFileSync(ENV_PATH, 'utf8') : '';
+	const values = { PREEMDESK_AUTH_PASSWORD_HASH: hash };
+	if (readEnvFile().PREEMDESK_AUTH_PASSWORD) Object.assign(values, { PREEMDESK_AUTH_PASSWORD: '' });
+	const next = setEnvValues(envText, values);
+	if (next.errors.length) return 'empreinte impossible à écrire dans .env';
+	writeEnvFile(next.text);
+	return null;
 }
 
 /** L'ancien mot de passe du terminal, retiré : posé, il ne sert plus à rien, et le démarrage le dit. */

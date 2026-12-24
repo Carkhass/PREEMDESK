@@ -148,6 +148,63 @@
 		} else setupMessage = result?.message ?? t('Création impossible.');
 	}
 
+	// Définir, changer ou retirer le mot de passe d'accès à la page (empreinte scrypt dans `.env`).
+	let pagePass = $state('');
+	let pagePassConfirm = $state('');
+	let pagePassMessage = $state(/** @type {{ ok: boolean, text: string } | null} */ (null));
+	/** @param {SubmitEvent} event */
+	async function savePagePassword(event) {
+		event.preventDefault();
+		if (pagePass !== pagePassConfirm) {
+			pagePassMessage = {
+				ok: false,
+				text: t('Les deux mots de passe ne correspondent pas.')
+			};
+			return;
+		}
+		busy = true;
+		pagePassMessage = null;
+		const response = await fetch('/api/settings/page-password', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ password: pagePass })
+		}).catch(() => null);
+		const result = await response?.json().catch(() => null);
+		busy = false;
+		if (result?.ok) {
+			pagePass = pagePassConfirm = '';
+			pagePassMessage = {
+				ok: true,
+				text: t('Mot de passe de page enregistré en empreinte scrypt.')
+			};
+			await invalidateAll();
+		} else {
+			pagePassMessage = {
+				ok: false,
+				text: result?.message ?? t('Enregistrement impossible.')
+			};
+		}
+	}
+	async function removePagePassword() {
+		busy = true;
+		pagePassMessage = null;
+		const response = await fetch('/api/settings/page-password', {
+			method: 'DELETE'
+		}).catch(() => null);
+		const result = await response?.json().catch(() => null);
+		busy = false;
+		if (result?.ok) {
+			pagePass = pagePassConfirm = '';
+			pagePassMessage = { ok: true, text: t('Mot de passe de page retiré.') };
+			await invalidateAll();
+		} else {
+			pagePassMessage = {
+				ok: false,
+				text: result?.message ?? t('Suppression impossible.')
+			};
+		}
+	}
+
 	// Changer le mot de passe admin : l'actuel, puis le nouveau, deux fois.
 	let currentPassword = $state('');
 	let nextPassword = $state('');
@@ -539,6 +596,74 @@
 											class="cmd save cw-chain-item"
 											disabled={busy || !currentPassword || !nextPassword || !nextConfirm}
 											>{t('CHANGER')}</button
+										>
+									</div>
+								</div>
+							</form>
+						{/if}
+					</Panel>
+					<Panel tag={t('MOT DE PASSE DE PAGE')}>
+						<p class="text">
+							{t(
+								'Protège l’affichage du tableau de bord (par défaut depuis l’extérieur, ou partout avec auth.zones: all). Gardé en empreinte scrypt dans .env.'
+							)}
+						</p>
+						<p class="text">
+							{#if data.state === 'open' && data.pageAuth?.active}
+								{data.pageAuth.kind === 'plain'
+									? t('Actif (en clair — enregistre ici pour passer en empreinte scrypt).')
+									: t('Actif (empreinte scrypt).')}
+							{:else}
+								{t('Aucun mot de passe de page : la page reste ouverte (hors proxy d’auth).')}
+							{/if}
+						</p>
+						{#if data.state === 'open' && data.pageAuth?.fixed}
+							<p class="text">
+								{t('Il est défini par la variable d’environnement')}
+								<code>PREEMDESK_AUTH_PASSWORD</code> / <code>PREEMDESK_AUTH_PASSWORD_HASH</code> :
+								{t('modifie cette variable puis redéploie le conteneur.')}
+							</p>
+						{:else}
+							<form class="login" onsubmit={savePagePassword}>
+								<label class="field">
+									<span class="label">{t('Nouveau mot de passe (8 caractères au moins)')}</span>
+									<input
+										class="input font-mono"
+										type="password"
+										autocomplete="new-password"
+										minlength="8"
+										required
+										bind:value={pagePass}
+									/>
+								</label>
+								<label class="field">
+									<span class="label">{t('Confirmer le nouveau mot de passe')}</span>
+									<input
+										class="input font-mono"
+										type="password"
+										autocomplete="new-password"
+										minlength="8"
+										required
+										bind:value={pagePassConfirm}
+									/>
+								</label>
+								<div class="login-foot">
+									<p class="message" class:ok={pagePassMessage?.ok} role="status">
+										{pagePassMessage?.text ?? ''}
+									</p>
+									<div class="cw-chain">
+										{#if data.state === 'open' && data.pageAuth?.active}
+											<button
+												type="button"
+												class="cmd cw-chain-item"
+												disabled={busy}
+												onclick={removePagePassword}>{t('RETIRER')}</button
+											>
+										{/if}
+										<button
+											type="submit"
+											class="cmd save cw-chain-item"
+											disabled={busy || !pagePass || !pagePassConfirm}>{t('ENREGISTRER')}</button
 										>
 									</div>
 								</div>

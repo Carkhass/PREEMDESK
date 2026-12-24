@@ -1,6 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hashPassword, isHash, passwordProblem, verifyHash } from '#lib/auth/password.server.js';
+import {
+	hashPassword,
+	isHash,
+	passwordProblem,
+	verifyHash,
+	verifyPlain
+} from '#lib/auth/password.server.js';
 import { pageCookieOptions, settingsCookieOptions } from '#lib/auth/session.server.js';
 import { setEnvValues } from '#lib/config/sources-file.js';
 import { parseEnv } from 'node:util';
@@ -54,4 +60,24 @@ test('cookie de session : suit le protocole réel du navigateur même si ORIGIN 
 	const httpUrl = new URL('http://192.168.1.201:3000/api/settings/session');
 	const noHeaderHttp = new Request(httpUrl);
 	assert.equal(settingsCookieOptions(httpUrl, noHeaderHttp).secure, false);
+});
+
+test('mot de passe en clair et de page : vérification scrypt en mémoire et PREEMDESK_AUTH_PASSWORD_HASH', async () => {
+	assert.equal(await verifyPlain('secret-page-42', 'secret-page-42'), true);
+	assert.equal(await verifyPlain('secret-page-43', 'secret-page-42'), false);
+	assert.equal(await verifyPlain('', 'secret-page-42'), false);
+	assert.equal(await verifyPlain(null, 'secret-page-42'), false);
+	assert.equal(await verifyPlain('secret-page-42', ''), false);
+
+	const hash = await hashPassword('secret-page-42');
+	assert.ok(isHash(hash));
+	const { text, errors } = setEnvValues('PREEMDESK_AUTH_PASSWORD=ancien\n', {
+		PREEMDESK_AUTH_PASSWORD_HASH: hash,
+		PREEMDESK_AUTH_PASSWORD: ''
+	});
+	assert.deepEqual(errors, []);
+	const read = parseEnv(text);
+	assert.equal(read.PREEMDESK_AUTH_PASSWORD_HASH, hash);
+	assert.equal(read.PREEMDESK_AUTH_PASSWORD, '');
+	assert.equal(await verifyHash('secret-page-42', read.PREEMDESK_AUTH_PASSWORD_HASH), true);
 });

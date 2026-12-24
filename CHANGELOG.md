@@ -5,6 +5,10 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Durcissement des mots de passe (`scrypt` + `PREEMDESK_AUTH_PASSWORD_HASH`).** Le mot de passe de page accepte
+  désormais une empreinte `scrypt` (`PREEMDESK_AUTH_PASSWORD_HASH`, configurable dans `/settings` › Admin ou via
+  `npm run hash-password`), et les anciens mots de passe en clair (`PREEMDESK_PASSWORD`, `PREEMDESK_AUTH_PASSWORD`)
+  sont vérifiés via un hash `scrypt` dérivé en mémoire (défense en profondeur).
 - **Confort (Stockage SMART, Bibliothèque déroulable, Culture).** Survoler un disque dans la carte Stockage affiche
   désormais son infobulle complète (modèle, capacité/type, verdict SMART, température et usure SSD) ; la bibliothèque
   du mode édition range les cartes par rubriques déroulables (ouvertes automatiquement lors d'une recherche) ; la carte

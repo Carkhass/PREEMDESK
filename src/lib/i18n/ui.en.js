@@ -1005,6 +1005,18 @@ export const UI_EN = {
 	Documentation: 'Documentation',
 	'Signaler un bug': 'Report a bug',
 	Licence: 'License',
+	'Mot de passe de page enregistré en empreinte scrypt.': 'Page password saved as a scrypt hash.',
+	'Enregistrement impossible.': 'Could not save.',
+	'Mot de passe de page retiré.': 'Page password removed.',
+	'Suppression impossible.': 'Could not remove.',
+	'MOT DE PASSE DE PAGE': 'PAGE PASSWORD',
+	'Protège l’affichage du tableau de bord (par défaut depuis l’extérieur, ou partout avec auth.zones: all). Gardé en empreinte scrypt dans .env.':
+		'Protects dashboard viewing (from outside by default, or everywhere with auth.zones: all). Stored as a scrypt hash in .env.',
+	'Actif (en clair — enregistre ici pour passer en empreinte scrypt).':
+		'Active (plaintext — save here to migrate to a scrypt hash).',
+	'Actif (empreinte scrypt).': 'Active (scrypt hash).',
+	'Aucun mot de passe de page : la page reste ouverte (hors proxy d’auth).':
+		'No page password: the page stays open (unless an auth proxy is set).',
 	Notes: 'Notes',
 	'un fichier Markdown, tâches à cocher': 'a Markdown file with checkable tasks',
 	Lecture: 'Now Playing',

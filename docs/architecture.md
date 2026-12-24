@@ -586,7 +586,9 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
 
 ## Authentification
 
-- **Authentification générale** (faite) — Optionnelle : un mot de passe pour toute la page (`PREEMDESK_AUTH_PASSWORD`,
+- **Authentification générale** (faite) — Optionnelle : un mot de passe pour toute la page
+  (`PREEMDESK_AUTH_PASSWORD_HASH` en empreinte `scrypt`, ou `PREEMDESK_AUTH_PASSWORD` en clair vérifié en défense en
+  profondeur via `verifyPlain` / `scrypt` en mémoire, configurable dans `/settings` › Admin ou via `npm run hash-password` ;
   session de 30 jours prolongée à chaque visite, cookie `page` distinct de celui des réglages), l'en-tête d'un proxy
   d'authentification (`auth.header` : Cloudflare Access, Authelia, Authentik), cru seulement d'un proxy de
   `zones.proxies`, ou les deux ; `auth.zones` : l'extérieur seulement (défaut) ou tout le monde. Pas de comptes. Garde

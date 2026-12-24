@@ -16,7 +16,8 @@
 		"check": "svelte-kit sync && svelte-check --tsconfig ./jsconfig.json",
 		"lint": "prettier --check .",
 		"test": "node --test \"tests/**/*.test.js\"",
-		"format": "prettier --write ."
+		"format": "prettier --write .",
+		"hash-password": "node scripts/hash-password.js"
 	},
 	"imports": {
 		"#lib/*": "./src/lib/*"

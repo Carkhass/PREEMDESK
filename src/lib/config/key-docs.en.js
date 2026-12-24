@@ -162,7 +162,7 @@ export const DOCS_EN = {
 	'zones.outside':
 		'Extra features visible from outside in addition to the dashboard: cameras (camera images), notes. Default: none.',
 
-	auth: 'Page access control: a password (PREEMDESK_AUTH_PASSWORD env var), an auth-proxy header (header), or both. If neither is set, the page stays open. Signing in does not alter zone permissions.',
+	auth: 'Page access control: a password (PREEMDESK_AUTH_PASSWORD_HASH scrypt hash or PREEMDESK_AUTH_PASSWORD), an auth-proxy header (header), or both. If neither is set, the page stays open. Signing in does not alter zone permissions.',
 	'auth.zones':
 		'Who must sign in: outside (default, external visits only; local network stays open) or all (everyone, including LAN).',
 	'auth.edit':

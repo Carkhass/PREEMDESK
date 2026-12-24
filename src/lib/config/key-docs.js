@@ -162,7 +162,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'zones.outside':
 		'Ce que l’extérieur voit en plus de l’affichage : cameras (les images des caméras), notes. Défaut : rien.',
 
-	auth: 'L’accès à la page : un mot de passe (PREEMDESK_AUTH_PASSWORD, variable du conteneur), l’en-tête d’un proxy d’authentification (header), ou les deux. Sans aucun, la page reste ouverte. S’identifier ne change pas ce que permet chaque zone.',
+	auth: 'L’accès à la page : un mot de passe (PREEMDESK_AUTH_PASSWORD_HASH en scrypt ou PREEMDESK_AUTH_PASSWORD), l’en-tête d’un proxy d’authentification (header), ou les deux. Sans aucun, la page reste ouverte. S’identifier ne change pas ce que permet chaque zone.',
 	'auth.zones':
 		'Qui doit s’identifier : outside (défaut), les visites de l’extérieur seulement, la maison reste libre ; all, tout le monde, réseau local compris.',
 	'auth.edit':

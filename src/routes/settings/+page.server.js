@@ -8,6 +8,7 @@ import {
 	readAdmin,
 	readMcpHash,
 	readNotify,
+	readPageAuth,
 	readSettings,
 	readUnusedEnv
 } from '#lib/config/load.server.js';
@@ -45,11 +46,17 @@ export function load({ cookies, setHeaders, locals }) {
 		return { ...base, state: /** @type {const} */ ('unset') };
 	}
 	if (!hasSession(cookies)) return { ...base, state: /** @type {const} */ ('login') };
+	const pageAuth = readPageAuth();
 	return {
 		...base,
 		state: /** @type {const} */ ('open'),
 		// Posé par le conteneur : la page ne peut pas le changer, elle dit où le faire.
 		adminFixed: admin.fixed,
+		pageAuth: {
+			active: !!pageAuth,
+			fixed: !!pageAuth?.fixed,
+			kind: pageAuth?.plain ? 'plain' : pageAuth?.hash ? 'hash' : null
+		},
 		...readSettings(),
 		// Les destinations des notifications : leurs réglages, et de leurs secrets seulement s'ils sont définis.
 		notify: readNotify(),
