@@ -1,7 +1,6 @@
 # Guide de Preemdesk
 
-> Brouillon de la notice, qui grandit avec le projet. Avant la publication (P5), il passera en français et en
-> anglais, avec des captures. Chaque fonction pratique visible par l'utilisateur rejoint la liste ci-dessous, dans son thème.
+Notice pratique des fonctionnalités de Preemdesk, classées par thème. Version anglaise dans [guide.en.md](guide.en.md).
 
 ## Fonctions pratiques
 
@@ -121,30 +120,35 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Un desk en étiquettes.** Un desk déclaré `labels: {}` ne place aucune carte : il regroupe celles de tous les autres
   desks, chacune à sa place. Une installation neuve en crée un (`POULS`), placé en tête de l'en-tête sous le numéro 0
   (touches 0 à 9 pour changer de desk) :
-  - *Dock de sondes (à gauche)* : chaque sonde (Hyperviseur, Stockage, Onduleur, Certificats…) s'affiche sur une ligne
-    avec sa valeur (« 6/7 OK », « 66 % ») et une jauge. L'activité (lecture, téléchargements, demandes) n'apparaît que
-    si quelque chose est en cours. Ce qui demande l'attention remonte en tête sous « À SURVEILLER » ; le reste se range
-    par HÔTE ou par RUBRIQUE. Quand la place manque, le dock s'élargit puis passe sur deux colonnes sans défilement.
-  - *Scène, onglets et accueil (à droite)* : les vues (Ressources, Calendrier, Topologie, Flux…) deviennent des onglets.
-    Le premier onglet est l'accueil (Services, avec Météo, Notes et Liens, personnalisable via ACCUEIL). Cliquer sur une
-    sonde l'ouvre dans `◆ CARTES` (◇ GARDER l'épingle au chargement) ; Échap ferme tout et revient à l'accueil. Une
-    source sans carte dédiée y a quand même sa sonde, et les réglages faits ici restent propres à la vue (sans modifier
-    la carte du desk d'origine).
+  - *Dock de sondes (à gauche)* : un panneau unifié sur une seule colonne avec onglets `HÔTE` / `RUBRIQUE` soudés en
+    tête et socles internes (machines seules regroupées dans `MACHINES`). Chaque sonde (Hyperviseur, Stockage,
+    Onduleur, Certificats…) s'affiche avec sa valeur (« 6/7 OK », « 66 % ») et sa jauge ; l'activité (lecture,
+    téléchargements, demandes) n'apparaît qu'en cours. Quand le biomoniteur est actif, le dock ne répète pas les
+    alertes ; s'il est masqué, ce qui demande l'attention remonte en tête.
+  - *Scène, onglets et accueil (à droite)* : les vues (Alertes, Terminal, Topologie, Flux, Calendrier, Réseau local…)
+    se soudent en onglets sur le haut de la carte active (`SERVICES` + `ALERTES` + `TERMINAL` par défaut). Le bouton
+    **`+`** (et **SCÈNE → Onglets** dans la roue crantée) permet d'ajouter directement n'importe quelle carte compatible
+    dont la source est configurée, sans avoir à la poser sur un autre desk. Le premier onglet est l'accueil (Services +
+    colonne de droite personnalisable via **SCÈNE → Accueil** : Notes, Liens, Météo, Onduleur, Débit, Calendrier, IA…).
+    Cliquer sur une sonde l'ouvre dans `◆ CARTES` (◇ GARDER l'épingle au chargement) ; Échap ferme tout et revient à
+    l'accueil.
   - *Biomoniteur et tiroir d'incident* : au-dessus des onglets, le biomoniteur résume l'état (NOMINAL, FONCTIONNEL ou
     DÉGRADÉ) avec un pouls calé sur le CPU de la machine la plus chargée (40 à 180/min ; orange si avertissement, plat
-    et rouge en panne). `▾` déplie un tracé par machine (6 max.). En cas de panne, il ouvre le tiroir d'incident avec la
+    et rouge en panne). `▾` déplie en tiroir fluide un tracé par machine (6 max.) sans faire bouger la scène dessous, et
+    `HISTORIQUE` ouvre directement l'historique et la boîte noire. En cas de panne, il ouvre le tiroir d'incident avec la
     chaîne de dépendance (hôte → invité → services impactés), regroupe les sondes touchées en une seule alerte
     (« gluetun tombé, 3 services touchés », en reconnaissant `network_mode: service:…`, tous les `depends_on`, plusieurs
-  conteneurs nommés dans les variables ou le journal d'un autre, les montages de stockage partagés quand au moins deux
-  conteneurs tombent ensemble, et l'amont d'une tuile derrière Traefik, NPM ou un `Caddyfile` monté en lecture seule), et reste ouvert
-    3 s au rétablissement. SOURDINE le fait taire, VU coupe les effets. La roue crantée des onglets permet de masquer le
-    biomoniteur, certaines vues ou certaines sondes (qui reviennent automatiquement en alerte).
-- **Bibliothèque des cartes.** En mode édition, BIBLIOTHÈQUE range les cartes par rubrique (infra, réseau, médias,
-  maison, outils), par ordre alphabétique, avec une ligne de description sous chaque nom, puis les API qui l'alimentent
-  (« alimentée par Proxmox · pve-garage ») : une carte à source unique a une ligne par source. Le champ du haut filtre
-  en tapant, par nom, description, API ou rubrique, sans se soucier des accents : « proxmox » montre tout ce que
-  Proxmox alimente. Sous une carte déjà posée ailleurs, un point vert dit où : « posée : Desk, Réseau » (dans une carte
-  à onglets aussi) ; ce qui manque se repère d'un coup d'œil.
+    conteneurs nommés dans les variables ou le journal d'un autre, les montages de stockage partagés quand au moins deux
+    conteneurs tombent ensemble, et l'amont d'une tuile derrière Traefik, NPM ou un `Caddyfile` monté en lecture seule),
+    et reste ouvert 3 s au rétablissement. SOURDINE le fait taire, VU coupe les effets. La roue crantée des onglets
+    permet de masquer le biomoniteur, le dock, ou certaines sondes.
+- **Bibliothèque des cartes & mode édition.** À l'ouverture du mode édition (desktop), la barre du haut intègre les
+  onglets des desks, la résolution écran en pixels et en cases, et ouvre le tiroir BIBLIOTHÈQUE à droite par défaut.
+  Les cartes y sont classées en **rubriques déroulables** (repliées par défaut avec compteur, ouvertes automatiquement
+  dès qu'on tape dans la recherche) : infra, réseau, médias, maison, outils, par ordre alphabétique, avec description
+  et API qui l'alimentent (« alimentée par Proxmox · pve-garage »). Le champ du haut filtre en tapant, sans se soucier
+  des accents. Sous une carte déjà posée ailleurs, un point vert dit où : « posée : Desk, Réseau » (dans une carte à
+  onglets aussi). Quitter `/settings` ou `/panels` ramène au dernier desk (ou POULS) visité.
 - **Les cartes d'une API.** Dans les réglages, la fiche d'une API enregistrée a VOIR SES CARTES : le tableau de bord
   s'ouvre en mode édition, sur le premier desk à cartes, la bibliothèque filtrée sur cette API. L'adresse
   `/?cards=<nom de la source>` fait de même.
@@ -168,15 +172,23 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   mode édition, et le navigateur se souvient de l'onglet ouvert.
 - **Une carte par source.** Deux hyperviseurs, deux cartes : le nom de la source, dans le titre, ouvre le choix. Hors
   ligne aussi : la carte tombée garde le nom de sa source, et peut passer à une autre.
-- **Combien de fois poser une carte (règle des cartes).** Une carte à **source unique** (Hyperviseur, Stockage,
-  Conteneurs, Onduleur, Météo, Box, Maison, API…) se pose **une fois par source et par desk** : sans `sources:`, elle
-  lit la première source déclarée, et la bibliothèque propose une ligne distincte pour chaque source qui n'est pas
-  encore sur le desk. Une carte **multi-sources** (Compteurs, Réseau, Calendrier, Sorties, Lecture, Débit, Services,
-  Alertes, Flux…) se pose **une fois par desk** et réunit ses sources automatiquement. Trois cas particuliers :
-  **Invités** et **Stockage** réunissent plusieurs sources dans la même carte (à cocher dans leur titre) ; **Caméras** reste proposée
+- **Combien de fois poser une carte (règle des cartes).** Une carte à **source unique** (Conteneurs, Onduleur, Météo,
+  Box, Maison, API…) se pose **une fois par source et par desk** : sans `sources:`, elle lit la première source
+  déclarée, et la bibliothèque propose une ligne distincte pour chaque source qui n'est pas encore sur le desk. Une
+  carte **multi-sources** (Compteurs, Réseau, Calendrier, Sorties, Lecture, Débit, Services, Alertes, Flux…) se pose
+  **une fois par desk** et réunit ses sources automatiquement. Quatre cas particuliers : **Hyperviseur**, **Invités** et
+  **Stockage** réunissent plusieurs sources dans la même carte (à cocher dans leur titre) ; **Caméras** reste proposée
   tant qu'il y a plus de caméras que de cartes (chacune choisit les siennes dans son menu `CAMÉRAS`) ; **Onglets** et
   **Page** se posent autant de fois qu'on veut. Rien n'empêche de reposer une carte sur un autre desk (la bibliothèque
   signale où elle est déjà), et la vue **POULS** n'affiche chaque carte qu'une fois.
+- **Hyperviseur multi-sources & Cluster Proxmox (Rack + Focus).** Dans le titre de la carte Hyperviseur, coche 2
+  sources ou plus (Proxmox, Unraid, Glances, Node Exporter, TrueNAS, Synology, Beszel…) : la carte bascule en baie
+  rack condensée avec bandeau de synthèse (`EN LIGNE`, `CPU MOY`, `RAM MOY`, `TEMP MAX`), barres crantées CPU/RAM,
+  température et Focus accordéon au clic (RAM en Go, load, invités, disques, réseau, `TOP ▸`, HA). Le bouton **`ORDRE`**
+  permet de réorganiser les lames par glisser-déposer ou `↑ / ↓` (`options.order`), et une machine hors ligne peut être
+  déclarée éteinte (`Déclarer éteint` / `Rallumer`, en gris sans alerte). Dès qu'un Proxmox appartient à un cluster,
+  les nœuds du cluster (lus en lecture seule via `PVEAuditor`) se regroupent automatiquement dans leur propre socle avec
+  quorum/votes, ressources HA et migrations en cours, séparé des machines indépendantes.
 - **Les invités de plusieurs hyperviseurs.** Dans le titre de la carte Invités, le nom de la source ouvre des cases à
   cocher : chaque hyperviseur coché rejoint la liste, ses invités sous son nom. Un hyperviseur injoignable y est marqué
   HORS LIGNE, les autres restent affichés. La carte se recharge une seule fois, à la fermeture de la liste.
@@ -205,11 +217,12 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   (`ambiances:`, à renommer là) ; REMPLACER l'écrase. Le rail de gauche saute d'un sujet à l'autre ; ANNULER oublie l'aperçu, ENREGISTRER l'écrit.
   L'aperçu reste dans l'onglet : un rechargement l'oublie, un favori ne le garde pas.
 - **Une ambiance à soi.** Le panneau Réglages règle sans YAML : cinq thèmes (jaune, cyan, rose, signature, synthwave)
-  et le perso ; le fond (noir, CRT, néon, rétro, image) ; des cartes en verre ou holographiques, quatre styles de
-  titres de cartes (`classic`, `placed`, `straddle`, `engraved`), leur opacité, la
-  couleur et l'épaisseur de leur trait ; les lignes de balayage, le halo, des jauges crantées ou néon ; le relais du
-  titre et du badge dans l'en-tête. « Taille de l'interface » (80 à 130 %) agrandit tout d'un coup, pour un écran vu
-  de loin.
+  et le perso ; le fond (noir, CRT, néon, rétro, image) ; des cartes en verre ou holographiques, deux cadres (`simple`
+  ou `bezel` Double Bezel), cinq styles de titres de cartes (`classic`, `placed`, `straddle`, `engraved` et `tab`
+  Onglet 45°), leur opacité, la couleur et l'épaisseur de leur trait ; les lignes de balayage, le halo, des jauges
+  crantées ou néon ; le relais du titre et du badge dans l'en-tête. « Taille de l'interface » (80 à 130 %) agrandit
+  tout d'un coup, pour un écran vu de loin. En bas du panneau, la section **À propos** donne la version, l'état de
+  l'instance, un bouton `COPIER LES INFOS` (prêt pour un rapport de bug) et les liens utiles.
 - **Thème perso.** Affichage › Thème › perso : ta couleur d'accent, et sa secondaire si tu veux la choisir (sinon,
   celle de la maison qui s'en distingue le plus). Une couleur trop sombre pour se lire sur les cartes est refusée.
 - **Tes propres styles.** Un fichier `config/custom.css` (dans `/data` en Docker) est chargé après ceux de Preemdesk,
@@ -322,6 +335,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   part au réveil, d'un seul message.
 - **Notifications sans YAML.** Réglages › API ET SERVICES › NOTIFICATIONS ajoute, modifie ou retire une destination
   (Discord, Telegram, ntfy, Gotify, webhook) ; son webhook ou son jeton va dans `.env`. Voir Notifications.
+- **Zabbix.** Une ou plusieurs sources `kind: zabbix` (API JSON-RPC `api_jsonrpc.php`, jeton API Bearer ou repli
+  Zabbix 6.0) remontent les problèmes actifs dans la carte Alertes (filtrables par gravité minimale, maintenances et
+  acquittements) avec lien direct vers `tr_events.php`, et alimentent la mesure `zabbix.problems` sur les tuiles Services.
 - **Interface et alertes en anglais.** `locale: en-GB` dans le YAML (ou dans Réglages › Langue) : toute l'interface,
   les alertes, le journal et les notifications sortantes passent en anglais.
 
@@ -338,8 +354,10 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   tuile le force (la liste s'affiche dans l'éditeur YAML). Les mêmes dans Flux (un symbole pour Internet, la maison, une
   machine, un VPN…), en hologramme au-dessus du bloc visé dans Topologie, dans Invités, Liens (des initiales pour un site inconnu) et les réglages. Réglages › Cartes › LOGOS DES
   SERVICES les retire partout.
-- **Services en grand :** AGRANDIR, sur la carte Services, élargit chaque ligne pour qu'elle montre sa mesure, avec un
-  graphique en fond ; RÉDUIRE revient au registre compact.
+- **Tailles de Services (`S` et `L`) et socles cliquables :** la roue crantée de la carte Services choisit entre
+  **`S`** (registre compact en lignes) et **`L`** (tuiles uniformes par socle), ainsi que le groupement par
+  gestionnaire et les conteneurs compacts. Le bandeau de titre de chaque socle (`PROXMOX`, `PORTAINER`…) est cliquable
+  sur toute sa largeur pour ouvrir le gestionnaire.
 - **Revérifier les services :** ↻, dans la carte Services, relance tout de suite le test de chaque service, après une
   correction, sans attendre le prochain relevé ; la carte Alertes suit. Du réseau local seulement.
 - **Ce qui est surveillé :** un service est testé par son `ping`, sinon par son `href` ; `ping: false` le garde
@@ -373,11 +391,12 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Ressources :** plusieurs machines sur une carte, choisies depuis son titre ; pour Unraid, TrueNAS, Synology, Node
   Exporter et Glances, qui n'en gardent pas, Preemdesk tient lui-même un historique d'un an. Ambiance › Comètes règle
   la vitesse du trait qui parcourt les courbes, ou le retire (« aucune »).
-- **Disques :** sous ses volumes, la carte Stockage liste les disques physiques que sa source connaît : verdict SMART
-  et usure des SSD (Proxmox, avec le jeton en lecture seule), état et erreurs (Unraid), état et usure (Synology),
-  température (Unraid, Synology, TrueNAS ; Proxmox par les sondes, pour un NVMe seul), ou ceux de toutes les machines
-  que suit Scrutiny, avec ses seuils SMART. Un disque en défaut lève une
-  alerte critique. Sa roue crantée masque les volumes, les disques, le modèle, la température ou l'usure.
+- **Stockage, vues et disques SMART :** la roue crantée de la carte Stockage propose quatre vues (**Barres**,
+  **Anneau**, **Baies**, **Colonnes**) et permet de masquer les volumes, les disques, le modèle, la température ou
+  l'usure. Sous les volumes, elle liste les disques physiques (Proxmox en lecture seule, Unraid, Synology, TrueNAS ou
+  Scrutiny) : un disque en défaut lève une alerte critique. Survoler un volume ou un disque affiche son infobulle
+  complète avec les infos **SMART** (modèle, capacité/type, verdict SMART, température et usure SSD), même si le
+  tableau des disques est masqué.
 - **Sauvegardes :** la source Proxmox suffit, sans droit de plus : la carte lit les journaux des sauvegardes vzdump
   (la dernière de chaque invité, son âge et sa taille, les échecs). Une machine sans sauvegarde depuis plus de
   `alerts.backupDays` jours (8 par défaut) passe en retard et lève une alerte simple ; un invité jamais sauvegardé
@@ -439,17 +458,19 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   qui leur reste, et en tête les scénarios qui frappent le plus. Une clé de bouncer suffit, en lecture seule.
 - **Accès distant :** les appareils de Tailscale ou de Headscale, en ligne d'abord, puis les derniers vus. Une clé qui
   expire dans moins de 7 jours lève une alerte : l'appareil sortirait du réseau sans prévenir.
-- **Topologie lisible.** Les liens sont des pistes de circuit imprimé, routées autour des blocs. Survoler un
-  module (ou le verrouiller d'un clic) n'allume que ses pistes et ses voisins ; un clic dans le vide relâche. Glisser
-  sur la scène (à la souris) la fait tourner et pencher, puis elle reprend son angle quelques secondes après.
-  En mode édition, DÉTECTER propose d'ajouter au graphe ce que les sources connaissent et que le YAML ne décrit pas.
-  Chaque Proxmox déclaré a son plateau, ses invités dessus ; ceux d'un second portent le nom de sa source
-  (`pve-garage/205`), deux hôtes pouvant numéroter pareil.
-- **Zoom du flux.** Dans FLUX, le bouton ▸ d'une machine (au survol) déploie ses services et leur débit :
-  par Caddy pour ce qui est exposé, sinon le trafic de chaque conteneur. ◂ ou Échap le referme. Sur une
-  carte large, le chemin jusqu'à la machine reste affiché. Une machine ne s'ouvre jamais d'elle-même.
-  Plusieurs machines s'ouvrent à la fois, chacune face à ses services ; les fermées restent à leur place. Un clic dans le vide
-  relâche le bloc choisi.
+- **Topologie 3D lisible.** Les liens sont des pistes de circuit imprimé animées, routées autour des blocs avec zones
+  nommées au sol et cartouches d'étiquettes sombres. Tout reste illuminé par défaut ; survoler un module (ou le
+  verrouiller d'un clic) isole ses pistes et ses voisins, et sa fiche `DATA` en biais liste hôte, invités et connexions
+  cliquables ; un clic dans le vide relâche. Glisser au clic gauche ou au clic droit fait pivoter la scène en 3D, et la
+  molette ou les boutons loupe (`−` / `%` / `+`, 72 % à 165 %) règlent le zoom. En mode édition, DÉTECTER propose
+  d'ajouter au graphe ce que les sources connaissent et que le YAML ne décrit pas. Chaque Proxmox déclaré a son
+  plateau, ses invités dessus ; ceux d'un second portent le nom de sa source (`pve-garage/205`).
+- **Flux PCB 45° et zoom.** Toutes les vues de FLUX (*Accès, Entrant, Sortant, Stockage, Maison, Tout*) routent les
+  échanges en pistes orthogonales à 45° avec hôtes repliables en cartes macro (`DÉPLIER` / `REPLIER`) et verrouillage
+  du chemin amont/aval au clic. Le bouton ▸ d'une machine (au survol) déploie ses services et leur débit : par Caddy
+  pour ce qui est exposé, sinon le trafic de chaque conteneur. ◂ ou Échap le referme. Sur une carte large, le chemin
+  jusqu'à la machine reste affiché. Plusieurs machines s'ouvrent à la fois, chacune face à ses services ; un clic dans
+  le vide relâche le bloc choisi.
 
 ### Médias
 
@@ -728,9 +749,10 @@ pas.
 
 | Variable | Rôle |
 |---|---|
-| `PREEMDESK_PASSWORD` | Mot de passe admin en clair (réglages et terminal), qui l'emporte sur l'empreinte. Sans lui, le premier lancement le crée dans `/settings`. |
-| `PREEMDESK_PASSWORD_HASH` | Son empreinte, écrite dans `.env` par le premier lancement ou Réglages › ADMIN ; pas à taper à la main. |
-| `PREEMDESK_AUTH_PASSWORD` | Mot de passe de la page entière, à part de celui de l'admin (voir [Accès à la page](#accès-à-la-page)). Sans lui, la page reste ouverte. |
+| `PREEMDESK_PASSWORD` | Mot de passe admin en clair (réglages et terminal), qui l'emporte sur l'empreinte (vérifié en mémoire via `scrypt`). Sans lui, le premier lancement le crée dans `/settings`. |
+| `PREEMDESK_PASSWORD_HASH` | Empreinte `scrypt` du mot de passe admin, écrite dans `.env` par le premier lancement ou Réglages › ADMIN (générable aussi via `npm run hash-password`). |
+| `PREEMDESK_AUTH_PASSWORD_HASH` | Empreinte `scrypt` du mot de passe de page, écrite dans `.env` par Réglages › ADMIN ou générée via `npm run hash-password` (sans `$`, compatible Docker Compose et `*_FILE`). |
+| `PREEMDESK_AUTH_PASSWORD` | Mot de passe de page en clair (l'emporte sur `_HASH`, vérifié en mémoire via `scrypt`). Sans l'un ni l'autre, la page reste ouverte (voir [Accès à la page](#accès-à-la-page)). |
 | `PREEMDESK_READONLY=1` | Coupe toute écriture depuis l'interface, et le terminal. |
 | `PREEMDESK_ACTIONS=1` | Permet les actions du mode admin (voir [Réveiller un appareil](#réveiller-un-appareil)). Sans elle, aucune. |
 | `PREEMDESK_TERMINAL=off` | Retire le shell : la carte Terminal n'est plus qu'un journal, sans LOCKED. Pour qui ne veut pas d'un shell qui donne les clés SSH de `/data/home`. |
@@ -851,9 +873,11 @@ service choisi : ils ne contiennent que des noms, des valeurs et des liens, jama
 Preemdesk peut demander qu'on s'identifie avant d'afficher quoi que ce soit : pages, données, flux, images. Deux
 moyens, seuls ou ensemble. Sans aucun, la page reste ouverte, comme avant.
 
-- **Un mot de passe** (`PREEMDESK_AUTH_PASSWORD`, variable du conteneur) : un écran ACCÈS le demande, puis la session
-  dure 30 jours, prolongée à chaque visite. Cinq erreurs, et l'adresse attend une minute, doublée à chaque nouvel échec.
-  RÉGLAGES › SE DÉCONNECTER ferme la session de ce navigateur. Il n'y a pas de comptes : c'est une porte.
+- **Un mot de passe** : réglable directement dans Réglages › ADMIN (`MOT DE PASSE DE PAGE`, stocké en empreinte
+  `scrypt` sous `PREEMDESK_AUTH_PASSWORD_HASH` dans `.env`), ou en variable du conteneur (`PREEMDESK_AUTH_PASSWORD_HASH`
+  générée par `npm run hash-password`, ou `PREEMDESK_AUTH_PASSWORD` en clair). Un écran ACCÈS le demande, puis la
+  session dure 30 jours, prolongée à chaque visite. Cinq erreurs, et l'adresse attend une minute, doublée à chaque
+  nouvel échec. RÉGLAGES › SE DÉCONNECTER ferme la session de ce navigateur. Il n'y a pas de comptes : c'est une porte.
 - **Un proxy d'authentification** devant Preemdesk (Cloudflare Access, Authelia, Authentik…), qui transmet la personne
   connectée dans un en-tête : `auth.header` le nomme. Preemdesk n'accepte cet en-tête que s'il provient d'un proxy
   déclaré dans `zones.proxies` (l'adresse de Caddy) : n'importe qui peut écrire cet en-tête lui-même, et le journal

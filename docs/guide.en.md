@@ -109,21 +109,26 @@ Things Preemdesk does out of the box—or that are worth knowing about.
 
 - **Labels desk (`PULSE`).** A desk declared with `labels: {}` aggregates cards from all your other desks into one
   zero-scroll view (`0` key):
-  - *Left probe dock*: every probe (Hypervisor, Storage, UPS, Certificates…) appears as a single status row with value
-    and gauge. Activity rows (Now Playing, Downloads, Requests) appear only when active. Anything needing attention
-    floats to the top under **ATTENTION**; the rest groups by **HOST** or **CATEGORY**.
-  - *Right stage & tabs*: views (Resources, Calendar, Topology, Flow…) become tabs. The first tab is Home (Services +
-    Weather, Notes, Links—customizable via **HOME**). Clicking any probe opens its card in `◆ CARDS` (`◇ PIN` keeps it
-    pinned on load); `Escape` returns to Home.
+  - *Left probe dock*: a unified single-column panel with welded **HOST** / **CATEGORY** tabs and internal groups (solo
+    hosts grouped under `MACHINES`). Every probe shows its value and gauge; activity rows appear only when active. When
+    the biomonitor is enabled, the dock avoids duplicating alerts.
+  - *Right stage & tabs*: views (`SERVICES` + `ALERTS` + `TERMINAL` by default) weld onto the top of the active card.
+    Click **`+`** (or **STAGE → Tabs** in the gear menu) to add any configured compatible card directly—without having
+    to place it on another desk first. The right-hand Home rail is customizable via **STAGE → Home** (Notes, Links,
+    Weather, UPS, Speed, Calendar, AI…). Clicking any probe opens its card in `◆ CARDS` (`◇ PIN` keeps it pinned);
+    `Escape` returns to Home.
   - *Biomonitor & Incident Drawer*: above the tabs, the live ECG summarizes state (`NOMINAL`, `OPERATIONAL`, or
     `DEGRADED`) with a pulse tied to your busiest host's CPU (40–180 bpm; amber on warning, flatline red on outage). `▾`
-    expands per-host traces (up to 6). On outage, the Incident Drawer opens with the causal dependency chain
-    (host → guest → impacted services) and collapses downstream alerts into one root cause (*"gluetun down, 3 services
-    affected"*, recognizing `network_mode: service:…`, all `depends_on` entries, hidden env/log mentions, shared
-    storage mounts when two or more containers fail together, and upstream routes from Traefik, NPM, or a read-only
-    `Caddyfile`).
-- **Card Library.** In Edit mode, **LIBRARY** groups cards by category alphabetically with descriptions, live search,
-  and green badges showing which desks already host each card.
+    smoothly unfolds a floating per-host trace drawer (up to 6) without shifting the stage below, and **HISTORY** opens
+    history and Black Box directly. On outage, the Incident Drawer opens with the causal dependency chain (host → guest
+    → impacted services) and collapses downstream alerts into one root cause (*"gluetun down, 3 services affected"*,
+    recognizing `network_mode: service:…`, all `depends_on` entries, hidden env/log mentions, shared storage mounts when
+    two or more containers fail together, and upstream routes from Traefik, NPM, or a read-only `Caddyfile`).
+- **Card Library & Edit Mode.** Entering Edit mode on desktop puts desk tabs and live viewport resolution (pixels &
+  grid cells) in the top bar and docks **LIBRARY** on the right by default. Cards are organized into **collapsible
+  categories** (collapsed by default with counts, auto-expanded while searching), with descriptions and green badges
+  showing which desks already host each card. Leaving `/settings` or `/panels` returns to your last visited desk (or
+  PULSE).
 - **Grid rulers & locks.** Edge rulers count grid cells from center (`0`) for alignment. The padlock next to a card's
   `×` (or `L` key) locks its position and size so neighbors never push it.
 - **Per-screen layouts.** Edit mode saves layouts per screen size; other screens pick the closest layout and scale it.
@@ -132,15 +137,21 @@ Things Preemdesk does out of the box—or that are worth knowing about.
 - **Tabbed cards.** Stack multiple cards into one slot via **+ TABS** in Edit mode; the active tab is remembered.
 - **Multi-instance cards.** Multiple hypervisors or NASes get separate cards—click the source name in the title to
   choose.
-- **Card placement rule.** A **single-source** card (Hypervisor, Containers, UPS, Weather, Router, Home,
-  API…) can be placed **once per source, per desk**: without `sources:`, it reads the first declared source, and the
-  library offers a separate entry for every remaining source not yet on that desk. A **multi-source** card (Counters,
-  Network, Calendar, Releases, Now Playing, Speed, Services, Alerts, Flow…) can be placed **once per desk** and
-  aggregates its sources automatically. Four exceptions: **Guests** and **Storage** merge several sources into one card
-  (tick them in the title; the card reloads once when the menu closes); **Cameras** stays available as long as you have
-  more cameras than cards (each picks its own via **CAMERAS**); **Tabs** and **Web Page** can be placed as many times as
-  you like. You can still place the same card on another desk (the library flags where it already lives), and **PULSE**
+- **Card placement rule.** A **single-source** card (Containers, UPS, Weather, Router, Home, API…) can be placed
+  **once per source, per desk**: without `sources:`, it reads the first declared source, and the library offers a
+  separate entry for every remaining source not yet on that desk. A **multi-source** card (Counters, Network, Calendar,
+  Releases, Now Playing, Speed, Services, Alerts, Flow…) can be placed **once per desk** and aggregates its sources
+  automatically. Four exceptions: **Hypervisor**, **Guests**, and **Storage** merge several sources into one card (tick
+  them in the title; the card reloads once when the menu closes); **Cameras** stays available as long as you have more
+  cameras than cards (each picks its own via **CAMERAS**); **Tabs** and **Web Page** can be placed as many times as you
+  like. You can still place the same card on another desk (the library flags where it already lives), and **PULSE**
   shows each card only once.
+- **Multi-source Hypervisor & Proxmox Cluster (Rack + Focus).** Tick 2 or more sources in the Hypervisor card title
+  (Proxmox, Unraid, Glances, Node Exporter, TrueNAS, Synology, Beszel…) to switch into a condensed rack view with a
+  summary bar (`ONLINE`, `AVG CPU`, `AVG RAM`, `MAX TEMP`), notched CPU/RAM bars, click-to-expand Focus details (RAM
+  GB, load, guests, disks, network, `TOP ▸`, HA), custom drag/arrow ordering (**ORDER**, `options.order`), and a
+  **Declare off / Power on** toggle for offline hosts. Proxmox clusters (read-only via `PVEAuditor`) are automatically
+  grouped into their own plinth showing quorum/votes, HA resources, and live migrations, separated from standalone hosts.
 - **Guests from several hypervisors.** In the Guests card title, the source name opens checkboxes: each ticked
   hypervisor joins the list, its guests under its name. An unreachable one shows as OFFLINE; the others stay.
 - **Storage from several hosts.** Same in the Storage card: each ticked source (Proxmox, Unraid, NAS…) gets its own
@@ -157,9 +168,11 @@ Things Preemdesk does out of the box—or that are worth knowing about.
   click without touching colors or cards. Save up to two custom presets (`ambiances:` in YAML).
 - **Full visual customization.** Five themes (`jaune`, `cyan`, `rose`, `signature`, `synthwave`) + **Custom** accent
   (with contrast validation), backgrounds (`oled`, `crt`, `neon`, `retro`, `custom` wallpaper), frosted glass or
-  holographic cards, four card title styles (`classic`, `placed`, `straddle`, `engraved`), opacity, border color/thickness,
-  scanlines, glow, segmented or neon gauges, interface scale (80–130%), and optional **Interface sounds** (Web Audio HUD
-  sound design, off by default).
+  holographic cards, two frame styles (`simple` or `bezel` Double Bezel), five card title styles (`classic`, `placed`,
+  `straddle`, `engraved`, and `tab` 45° tab), opacity, border color/thickness, scanlines, glow, segmented or neon
+  gauges, interface scale (80–130%), and optional **Interface sounds** (Web Audio HUD sound design, off by default). An
+  **About** section at the bottom of Settings displays version, runtime info, a **COPY SYSTEM INFO** button for bug
+  reports, and project links.
 - **Custom CSS.** Drop a `config/custom.css` file (`/data/custom.css` in Docker) to override styles—hot-reloaded on
   change. Key CSS variables: `--acc`, `--sec`, `--font-display`, `--font-mono`, `--color-label`.
 - **Wallpapers.** Choosing background `image` shows five built-in wallpapers plus any custom ones uploaded via `+`.
@@ -203,29 +216,34 @@ Things Preemdesk does out of the box—or that are worth knowing about.
 - **Local MCP Server (`/mcp`).** Under **Settings › ADMIN › ASSISTANT//MCP › CREATE TOKEN**, generate a Bearer token
   to connect local Streamable HTTP MCP clients (Claude Code, Gemini CLI, VS Code, Cursor, LM Studio…). Read-only,
   LAN-only, secrets scrubbed at every level (`facts`, `logs`, `all`), disabled by `PREEMDESK_READONLY`.
+- **Zabbix.** One or more `kind: zabbix` sources (JSON-RPC `api_jsonrpc.php`, Bearer token or Zabbix 6.0 fallback) feed
+  active problems into Alerts (filterable by minimum severity, maintenance, and acknowledgments) with direct links to
+  `tr_events.php` and `zabbix.problems` tile metrics.
 - **Notifications.** Outbound alerts to Discord, Telegram, ntfy, Gotify, or a JSON webhook, with optional `remind`
   interval and `quiet` hours—configurable from **Settings › API & Services › NOTIFICATIONS** (see
   [Notifications](#notifications)).
 
 ### Services, Hosts, Network, Media, Cameras & Tools
 
-- **Services card.** Live status matrix (color-coded by manager), automatic themed logos (`icon:` to override),
-  **EXPAND / COMPACT** mode with inline sparklines, `↻` instant re-ping (LAN only), `ping: false` for occasional
-  services, and custom drag ordering.
+- **Services card.** Live status matrix (color-coded by manager), automatic themed logos (`icon:` to override), **S**
+  (compact list) and **L** (uniform tiles) sizes in the card gear, clickable section headers, `↻` instant re-ping (LAN
+  only), `ping: false` for occasional services, and custom drag ordering.
 - **Filter by group.** Choose a group at the top of the Services card to show its tiles. Custom and imported
   groups get buttons too. On a phone, scroll the row sideways. Select the same group again or choose **ALL**
   to clear the filter.
 - **Hosts, Storage & Containers.** Proxmox, Unraid, TrueNAS, Synology DSM, Linux via Node Exporter (`docs/probes.en.md`),
   Glances (with live `TOP`), and Beszel. CPU ring/heartbeat/oscilloscope/ridgeline views, RAM matrix, 5-min temperature
-  means, SMART disk health & SSD wear (Proxmox, Unraid, Synology, Scrutiny), Proxmox & PBS backups, Docker/Portainer
+  means, multi-source Storage with 4 views (**Bars**, **Donut**, **Bays**, **Columns**) and **SMART** hover tooltips on
+  both volumes and physical disks (Proxmox, Unraid, Synology, Scrutiny), Proxmox & PBS backups, Docker/Portainer
   containers (with live per-container `LOGS`, LAN + admin session, secrets redacted), WUD/Cup image updates, and NUT /
   apcupsd UPS with 1-year history.
 - **Network.** Zero-install TCP latency/jitter/loss monitoring, built-in LibreSpeed test (or Speedtest Tracker /
   MySpeed), per-interface traffic graphs, Freebox/OPNsense/UniFi/OpenWrt router metrics, Cloudflare Tunnel + DNS filters
   (AdGuard, Pi-hole, Technitium), automatic HTTPS certificate checks (including Caddy, NPM, Traefik), Uptime Kuma /
-  Gatus, CrowdSec bans, Tailscale / Headscale expiring keys, interactive 3D PCB **Topology**, and animated **Flow** with
-  per-host service zoom. Each declared Proxmox gets its own plate in Topology; a second one's guests carry its source
-  name (`pve-garage/205`).
+  Gatus, CrowdSec bans, Tailscale / Headscale expiring keys, interactive 3D PCB **Topology** (left/right-drag orbit,
+  wheel & `− / % / +` zoom, named floor zones, clickable `DATA` card), and 45° PCB **Flow** with collapsible macro
+  hosts and per-host service zoom. Each declared Proxmox gets its own plate in Topology; a second one's guests carry its
+  source name (`pve-garage/205`).
 - **Local network.** The LOCAL NETWORK card draws each device where it plugs in: one wire per port of the box or of an
   SNMP switch, coloured by speed, and one star per Wi-Fi access point, where a dot drifts away from the centre as its
   signal weakens. The toggles at the top hide wired, Wi-Fi, offline (hidden at first) or a class; the choice stays in
@@ -403,9 +421,10 @@ the one-time setup code, open `/settings` from LAN, and pick a password—Preemd
 
 | Variable | Role |
 |---|---|
-| `PREEMDESK_PASSWORD` | Plaintext admin password (overrides `PREEMDESK_PASSWORD_HASH`). Omit on first boot to set via `/settings`. |
-| `PREEMDESK_PASSWORD_HASH` | Scrypt hash written to `.env` by first-boot setup or **Settings › ADMIN**. |
-| `PREEMDESK_AUTH_PASSWORD` | Separate page-level password (see [Page Access](#page-access)). Omit to leave the page open. |
+| `PREEMDESK_PASSWORD` | Plaintext admin password (overrides `PREEMDESK_PASSWORD_HASH`; verified in-memory via `scrypt`). Omit on first boot to set via `/settings`. |
+| `PREEMDESK_PASSWORD_HASH` | Scrypt hash written to `.env` by first-boot setup, **Settings › ADMIN**, or `npm run hash-password`. |
+| `PREEMDESK_AUTH_PASSWORD_HASH` | Scrypt hash for the page-level password, written via **Settings › ADMIN** or generated with `npm run hash-password` (no `$`, Docker Compose & `*_FILE` safe). |
+| `PREEMDESK_AUTH_PASSWORD` | Plaintext page-level password (overrides `_HASH`; verified in-memory via `scrypt`). Omit both to leave the page open (see [Page Access](#page-access)). |
 | `PREEMDESK_READONLY=1` | Disables all UI writes and the interactive shell. |
 | `PREEMDESK_ACTIONS=1` | Allows admin mode actions: waking up a device (Wake-on-LAN) ticked in Settings › ADMIN MODE (see [Waking a Device](#waking-a-device)). |
 | `PREEMDESK_TERMINAL=off` | Removes the shell completely (Terminal card becomes a read-only live log). |
@@ -502,8 +521,10 @@ ones), and `quiet: 23-7` (hold non-critical alerts overnight and send a single s
 
 ## Page Access
 
-Protect Preemdesk before anything is served using a password (`PREEMDESK_AUTH_PASSWORD`, 30-day session, rate-limited
-after 5 failures), an auth-proxy header (`auth.header`, trusted **only** from IPs declared in `zones.proxies`), or both.
+Protect Preemdesk before anything is served using a password (set in **Settings › ADMIN › PAGE PASSWORD** as an
+`scrypt` hash `PREEMDESK_AUTH_PASSWORD_HASH`, generated with `npm run hash-password`, or passed as
+`PREEMDESK_AUTH_PASSWORD`; 30-day session, rate-limited after 5 failures), an auth-proxy header (`auth.header`, trusted
+**only** from IPs declared in `zones.proxies`), or both.
 
 - `auth.zones`: `outside` (default—LAN displays stay frictionless) or `all`.
 - `auth.edit`: `lan` (default) or `admin` (require an active `/settings` admin session even on LAN for layout, notes,
