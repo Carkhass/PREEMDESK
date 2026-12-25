@@ -1,5 +1,6 @@
 import { basicAuthFrom } from '#lib/sources/common.js';
 import { duplicatiHeaders } from '#lib/sources/duplicati.server.js';
+import { kopiaHeaders } from '#lib/sources/kopia.server.js';
 import { request } from './http.server.js';
 import { mapBackrest, mapBorgmatic, mapDuplicati, mapKopia } from './backups-ext.js';
 
@@ -37,8 +38,7 @@ export async function readExternalBackup(inst, json, maxDays) {
 	}
 
 	if (inst.kind === 'kopia') {
-		const auth = basicAuthFrom(String(cfg.login ?? ''));
-		const headers = auth ? { Authorization: auth } : {};
+		const headers = await kopiaHeaders(base, String(cfg.login ?? ''), insecure);
 		const data = await json(`${base}/api/v1/sources`, {
 			headers,
 			insecure,

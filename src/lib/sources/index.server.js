@@ -18,6 +18,7 @@ import * as synology from './synology.server.js';
 import * as bambulab from './bambulab.server.js';
 import * as jetkvm from './jetkvm.server.js';
 import * as duplicati from './duplicati.server.js';
+import * as kopia from './kopia.server.js';
 import * as minio from './minio.server.js';
 import * as ollama from './ollama.server.js';
 import * as wgeasy from './wgeasy.server.js';
@@ -46,6 +47,7 @@ export const SERVER_PARTS = {
 	bambulab,
 	jetkvm,
 	duplicati,
+	kopia,
 	minio,
 	ollama,
 	wgeasy,

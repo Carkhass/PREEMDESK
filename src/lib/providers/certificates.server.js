@@ -5,6 +5,32 @@ const RDAP_TTL_MS = 6 * 3600 * 1000;
 const cache = new Map();
 
 /**
+ * Suit jusqu'à 4 redirections HTTP (`rdap.org` redirige en 302 vers le registre du TLD).
+ * @param {string} domain
+ * @param {typeof import('./http.server.js').request} request
+ */
+async function fetchRdap(domain, request) {
+	let url = `https://rdap.org/domain/${encodeURIComponent(domain)}`;
+	for (let hop = 0; hop < 4; hop++) {
+		const res = await request(url, {
+			headers: {
+				Accept: 'application/rdap+json, application/json',
+				'User-Agent': 'preemdesk'
+			},
+			timeoutMs: 5000
+		});
+		if (res.status >= 300 && res.status < 400 && res.headers?.location) {
+			const next = new URL(String(res.headers.location), url);
+			if (next.protocol !== 'https:') return null;
+			url = next.toString();
+			continue;
+		}
+		return res.status === 200 ? JSON.parse(res.body) : null;
+	}
+	return null;
+}
+
+/**
  * Interroge RDAP (`rdap.org/domain/<domaine>`) pour la date d'expiration et le bureau d'enregistrement.
  * Mis en cache 6h par nom de domaine pour rester léger.
  * @param {string[]} domains
@@ -21,13 +47,9 @@ export async function domainsOf(domains, request) {
 			const hit = cache.get(domain);
 			if (hit && now - hit.at < RDAP_TTL_MS) return hit.item;
 			try {
-				const res = await request(`https://rdap.org/domain/${encodeURIComponent(domain)}`, {
-					headers: { Accept: 'application/rdap+json, application/json' },
-					timeoutMs: 5000
-				});
-				if (res.status !== 200) return mapRdapDomain(domain, null, now);
-				const item = mapRdapDomain(domain, JSON.parse(res.body), now);
-				cache.set(domain, { at: now, item });
+				const body = await fetchRdap(domain, request);
+				const item = mapRdapDomain(domain, body, now);
+				if (body) cache.set(domain, { at: now, item });
 				return item;
 			} catch {
 				return mapRdapDomain(domain, null, now);

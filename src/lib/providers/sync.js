@@ -165,7 +165,7 @@ export function mapGarage(statusData, bucketsData, source, { href = null } = {})
 	);
 	const totalBytes = nodes.reduce(
 		(/** @type {number} */ s, /** @type {any} */ n) =>
-			s + (Number(n?.dataPartition?.total ?? 0) || 0),
+			s + (Number(n?.role?.capacity ?? n?.dataPartition?.total ?? 0) || 0),
 		0
 	);
 	return {

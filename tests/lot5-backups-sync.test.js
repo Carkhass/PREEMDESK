@@ -17,10 +17,13 @@ test('sauvegardes hors Proxmox : Backrest, Kopia, Borgmatic, Duplicati + unifica
 		{
 			planSummaries: [
 				{
-					planId: 'appdata-b2',
-					lastBackupAt: NOW - 2 * 3600_000,
-					totalBytes: 12 * 1024 ** 3,
-					recentErrors: 0
+					id: 'appdata-b2',
+					protectedBytes: String(12 * 1024 ** 3),
+					recentBackups: {
+						timestampMs: [String(NOW - 2 * 3600_000)],
+						status: ['STATUS_SUCCESS'],
+						bytesAdded: ['525875']
+					}
 				}
 			]
 		},
@@ -29,6 +32,7 @@ test('sauvegardes hors Proxmox : Backrest, Kopia, Borgmatic, Duplicati + unifica
 	);
 	assert.equal(backrest.items[0].engine, 'BACKREST');
 	assert.equal(backrest.items[0].state, 'ok');
+	assert.equal(backrest.items[0].size, 12 * 1024 ** 3);
 
 	const kopia = mapKopia(
 		{

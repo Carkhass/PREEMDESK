@@ -103,20 +103,45 @@ export function mapBackrest(
 	if (summaries.length) {
 		const items = summaries.map((/** @type {any} */ plan) => {
 			const id = String(plan.planId || plan.id || 'plan');
-			const backups = Array.isArray(plan.recentBackups) ? plan.recentBackups : [];
+			const rb = plan.recentBackups;
+			const backups = Array.isArray(rb) ? rb : [];
 			const latest = backups[0] ?? {};
+			// Backrest réel (Protobuf JSON) encode `recentBackups` en colonnes parallèles :
+			// `{ timestampMs: ["1798..."], status: ["STATUS_SUCCESS"], bytesAdded: ["525875"] }`
+			const tsArr = Array.isArray(rb?.timestampMs) ? rb.timestampMs : [];
+			const stArr = Array.isArray(rb?.status) ? rb.status : [];
+			const bytesArr = Array.isArray(rb?.bytesAdded) ? rb.bytesAdded : [];
+			const lastIdx = tsArr.length ? tsArr.length - 1 : 0;
+			const lastColTs = tsArr[lastIdx];
+			const lastColStatus = stArr[stArr.length - 1];
+			const lastColBytes = bytesArr[bytesArr.length - 1];
+
 			const at =
 				parseTimeMs(
-					plan.lastBackupAt ?? latest.unixTimeEndMs ?? latest.unixTimeStartMs ?? latest.time
+					plan.lastBackupAt ??
+						lastColTs ??
+						latest.unixTimeEndMs ??
+						latest.unixTimeStartMs ??
+						latest.time
 				) ?? null;
-			const size = Number.isFinite(
-				Number(plan.totalBytes ?? latest.bytesAdded ?? latest.stats?.totalBytes)
-			)
-				? Number(plan.totalBytes ?? latest.bytesAdded ?? latest.stats?.totalBytes)
-				: null;
+			const rawSize =
+				plan.protectedBytes ??
+				plan.totalBytes ??
+				plan.bytesScannedLast30days ??
+				lastColBytes ??
+				latest.bytesAdded ??
+				latest.stats?.totalBytes;
+			const size =
+				rawSize !== undefined && rawSize !== null && Number.isFinite(Number(rawSize))
+					? Number(rawSize)
+					: null;
 			const errCount = Number(plan.recentErrors ?? 0);
+			const recentFailed =
+				plan.status === 'STATUS_ERROR' ||
+				lastColStatus === 'STATUS_ERROR' ||
+				latest.status === 'STATUS_ERROR';
 			const errMsg =
-				plan.status === 'STATUS_ERROR' || errCount > 0
+				recentFailed || errCount > 0
 					? String(plan.lastError || t('{n} erreur(s)', { n: errCount || 1 }))
 					: '';
 			return buildItem({ id, name: id, engine: 'BACKREST', at, size, error: errMsg, maxDays, now });

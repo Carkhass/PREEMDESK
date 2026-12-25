@@ -471,13 +471,6 @@ const DoneCount = v.pipe(
 /** La forme de chaque source, tirée de sa fiche (src/lib/sources). */
 const PROVIDER_SCHEMAS = Object.fromEntries(SOURCES.map((source) => [source.id, source.schema]));
 
-/** Sous le nom d'un service, `kind` est facultatif et ne peut être que lui. */
-const NAMED_PROVIDERS = Object.fromEntries(
-	Object.entries(PROVIDER_SCHEMAS).map(([kind, schema]) => [
-		kind,
-		v.optional(v.object({ ...schema.entries, kind: v.optional(v.literal(kind)) }))
-	])
-);
 /** Sous un autre nom, `kind` dit de quel service il s'agit. */
 const EXTRA_PROVIDER = v.variant(
 	'kind',
@@ -486,6 +479,18 @@ const EXTRA_PROVIDER = v.variant(
 			v.object({ ...schema.entries, kind: v.literal(kind) })
 		)
 	)
+);
+/** Sous le nom d'un service, `kind` est facultatif ; s'il diffère (ex. un ancien `kind: api`), on accepte tout autre provider valide. */
+const NAMED_PROVIDERS = Object.fromEntries(
+	Object.entries(PROVIDER_SCHEMAS).map(([kind, schema]) => [
+		kind,
+		v.optional(
+			v.union([
+				v.object({ ...schema.entries, kind: v.optional(v.literal(kind)) }),
+				EXTRA_PROVIDER
+			])
+		)
+	])
 );
 
 const DeviceName = v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(64));

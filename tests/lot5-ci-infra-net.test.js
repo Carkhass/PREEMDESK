@@ -17,6 +17,8 @@ import {
 } from '#lib/providers/routers-ext.js';
 import { mapWgeasy } from '#lib/providers/remote.js';
 import { certificateAlerts, mapRdapDomain } from '#lib/providers/certificates.js';
+import { domainsOf } from '#lib/providers/certificates.server.js';
+import { parseConfigText } from '#lib/config/parse.js';
 
 const NOW = Date.UTC(2026, 6, 15, 12, 0, 0);
 
@@ -221,4 +223,52 @@ test('Hyperviseurs & Réseau alternatifs : Incus, XCP-ng, pfSense, MikroTik, wg-
 	const certAlert = certificateAlerts({ total: 0, expired: 0, soon: 0, rows: [], domains: [dom] });
 	assert.equal(certAlert.length, 1);
 	assert.equal(certAlert[0].id, 'domain:monlab.fr');
+});
+
+test('compat YAML : une source existante nommée comme un nouveau provider (ex. syncthing: { kind: api }) reste valide', () => {
+	const yaml = `
+providers:
+  syncthing: { kind: api, url: "http://192.0.2.1:8384/rest/db/completion", header: X-API-Key, key: "secret" }
+layouts:
+  desktop: { columns: [1fr], widgets: [] }
+`;
+	const parsed = parseConfigText(yaml, {});
+	assert.deepEqual(parsed.errors, []);
+});
+
+test('RDAP domainsOf : suit la redirection 302 de rdap.org et envoie User-Agent', async () => {
+	/** @type {Array<{ url: string, ua?: string }>} */
+	const calls = [];
+	/**
+	 * @param {string} url
+	 * @param {{ headers?: Record<string, string> }} [options]
+	 * @returns {Promise<any>}
+	 */
+	const mockRequest = async (url, options = {}) => {
+		calls.push({ url, ua: options?.headers?.['User-Agent'] });
+		if (url.startsWith('https://rdap.org/domain/')) {
+			return {
+				status: 302,
+				body: '',
+				ms: 10,
+				headers: { location: 'https://rdap.verisign.com/com/v1/domain/example.com' }
+			};
+		}
+		return {
+			status: 200,
+			ms: 15,
+			headers: {},
+			body: JSON.stringify({
+				events: [{ eventAction: 'expiration', eventDate: '2030-01-01T00:00:00Z' }],
+				entities: [{ roles: ['registrar'], vcardArray: ['vcard', [['fn', {}, 'text', 'TestReg']]] }]
+			})
+		};
+	};
+	const [res] = await domainsOf(['example.com'], /** @type {any} */ (mockRequest));
+	assert.equal(calls.length, 2);
+	assert.equal(calls[0].ua, 'preemdesk');
+	assert.equal(calls[1].url, 'https://rdap.verisign.com/com/v1/domain/example.com');
+	assert.equal(res.registrar, 'TestReg');
+	assert.equal(res.expiresAt, '2030-01-01T00:00:00Z');
+	assert.equal(res.state, 'ok');
 });

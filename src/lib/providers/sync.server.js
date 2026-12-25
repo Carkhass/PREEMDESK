@@ -84,10 +84,22 @@ export async function readSyncInstance(inst, json) {
 		insecure,
 		label: inst.name
 	});
-	const garageBuckets = await json(`${base}/v1/bucket?list`, {
+	const garageList = await json(`${base}/v1/bucket?list`, {
 		headers,
 		insecure,
 		label: inst.name
 	}).catch(() => []);
+	const bucketSummary = Array.isArray(garageList) ? garageList.slice(0, 8) : [];
+	const garageBuckets = await Promise.all(
+		bucketSummary.map((b) =>
+			b?.id
+				? json(`${base}/v1/bucket?id=${encodeURIComponent(String(b.id))}`, {
+						headers,
+						insecure,
+						label: inst.name
+					}).catch(() => b)
+				: b
+		)
+	);
 	return mapGarage(garageStatus, garageBuckets, inst.name, { href });
 }
