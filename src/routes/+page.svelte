@@ -28,7 +28,7 @@
 	import OnboardingScreen from '#lib/ui/OnboardingScreen.svelte';
 	import ServiceFrame from '#lib/ui/ServiceFrame.svelte';
 	import AssistantPanel from '#lib/ui/AssistantPanel.svelte';
-	import { setAdmin } from '#lib/ui/admin-mode.svelte.js';
+	import { adminMode, setAdmin } from '#lib/ui/admin-mode.svelte.js';
 	import { askAssistant, assistantPanel } from '#lib/assistant/panel.svelte.js';
 	import { t } from '#lib/i18n/t.js';
 	import { TALKABLE_CARDS } from '#lib/assistant/reads.js';
@@ -529,6 +529,7 @@
 				? { ...linked, onmark: saveNodeMarks }
 				: linked;
 		}
+		if (type === 'kvm') return { ...props, admin: adminMode.unlocked };
 		return type === 'terminal'
 			? { ...props, linkUp: streamUp && !lost, kiosk: !!data.kiosk }
 			: props;

@@ -82,6 +82,14 @@ import Weather from './weather/Component.svelte';
 import { meta as weatherMeta } from './weather/meta.js';
 import Links from './links/Component.svelte';
 import { meta as linksMeta } from './links/meta.js';
+import Printer3d from './printer3d/Component.svelte';
+import { meta as printer3dMeta } from './printer3d/meta.js';
+import Kvm from './kvm/Component.svelte';
+import { meta as kvmMeta } from './kvm/meta.js';
+import Sync from './sync/Component.svelte';
+import { meta as syncMeta } from './sync/meta.js';
+import Automations from './automations/Component.svelte';
+import { meta as automationsMeta } from './automations/meta.js';
 
 /**
  * @typedef {object} WidgetMeta
@@ -140,5 +148,9 @@ export const WIDGETS = {
 	home: { meta: homeMeta, Component: Home },
 	router: { meta: routerMeta, Component: Router },
 	switch: { meta: switchMeta, Component: Switch },
-	links: { meta: linksMeta, Component: Links }
+	links: { meta: linksMeta, Component: Links },
+	printer3d: { meta: printer3dMeta, Component: Printer3d },
+	kvm: { meta: kvmMeta, Component: Kvm },
+	sync: { meta: syncMeta, Component: Sync },
+	automations: { meta: automationsMeta, Component: Automations }
 };

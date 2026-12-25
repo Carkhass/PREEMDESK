@@ -99,3 +99,14 @@ export const urlAndKey = (env) => [
  */
 export const basicAuth = (user, password) =>
 	`Basic ${btoa(String.fromCharCode(...new TextEncoder().encode(`${user}:${password}`)))}`;
+
+/**
+ * Traduit une chaîne `utilisateur!motdepasse` (ou `utilisateur:motdepasse`) en en-tête Basic.
+ * @param {string} login
+ */
+export function basicAuthFrom(login) {
+	const raw = String(login ?? '');
+	const sep = raw.includes('!') ? raw.indexOf('!') : raw.indexOf(':');
+	if (sep === -1) return basicAuth(raw, '');
+	return basicAuth(raw.slice(0, sep), raw.slice(sep + 1));
+}

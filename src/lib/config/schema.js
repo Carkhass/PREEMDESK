@@ -607,6 +607,19 @@ export const ConfigSchema = v.object({
 			)
 		})
 	),
+	// Domaines publics à surveiller par RDAP (échéance DNS dans la carte Certificats).
+	domains: v.optional(
+		v.pipe(
+			v.array(
+				v.pipe(
+					v.string(),
+					v.trim(),
+					v.regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i, 'nom de domaine attendu (ex. monlab.fr)')
+				)
+			),
+			v.maxLength(30)
+		)
+	),
 	// Où partent les alertes (src/lib/notify) : une destination par service, les secrets dans `.env`.
 	notify: v.optional(v.pipe(v.array(NotifyDestination), v.maxLength(10))),
 	// Seuils des alertes, communs à toutes les cartes. Les options d'une carte `alerts` restent lues en repli.

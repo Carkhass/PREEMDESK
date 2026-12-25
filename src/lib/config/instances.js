@@ -51,8 +51,8 @@ const CARD_MODES = /** @type {const} */ ({
 	remote: 'one',
 	// Un CrowdSec par carte.
 	security: 'one',
-	// Le modèle de l'assistant : la première source llm, comme l'assistant.
-	ai: 'one',
+	// Le modèle de l'assistant et les modèles locaux Ollama / Open WebUI.
+	ai: 'merge',
 	// Une API par carte : celle qu'elle nomme, sinon la première source `kind: api`.
 	api: 'one',
 	// Un onduleur par NUT / apcupsd.
@@ -78,7 +78,12 @@ const CARD_MODES = /** @type {const} */ ({
 	// Le filtrage DNS additionne ses filtres : AdGuard et Pi-hole dans la même carte.
 	network: 'many',
 	// La latence, mesurée par Preemdesk, et le débit d'un outil de test (Speedtest Tracker ou MySpeed).
-	speed: 'many'
+	speed: 'many',
+	// Imprimantes 3D (Bambu Lab, Moonraker, OctoPrint) et KVM sur IP (PiKVM, JetKVM, NanoKVM).
+	printer3d: 'merge',
+	kvm: 'merge',
+	sync: 'merge',
+	automations: 'merge'
 });
 
 /**

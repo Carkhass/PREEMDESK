@@ -90,6 +90,7 @@ export function mapRouter({ connection, hosts, system, wifi }) {
 	return {
 		state: String(connection?.state ?? 'down'),
 		media: connection?.media ? String(connection.media) : null,
+		wanIp: connection?.ipv4 ? String(connection.ipv4) : null,
 		down: num(connection?.rate_down),
 		up: num(connection?.rate_up),
 		maxDown: maxDown === null ? null : maxDown / 8,

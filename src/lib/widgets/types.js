@@ -43,7 +43,11 @@ export const WIDGET_TYPES = [
 	'switch',
 	'lan',
 	'facts',
-	'gallery'
+	'gallery',
+	'printer3d',
+	'kvm',
+	'sync',
+	'automations'
 ];
 
 /** Hauteur minimale de chaque carte, en cases de la grille : pas de micro-cartes. */
@@ -90,7 +94,11 @@ export const MIN_HEIGHTS = {
 	switch: 7,
 	lan: 12,
 	facts: 7,
-	gallery: 5
+	gallery: 5,
+	printer3d: 7,
+	kvm: 6,
+	sync: 6,
+	automations: 6
 };
 export const MAX_HEIGHT = 40;
 
@@ -125,7 +133,11 @@ export const TAB_TYPES = [
 	'router',
 	'switch',
 	'facts',
-	'gallery'
+	'gallery',
+	'printer3d',
+	'kvm',
+	'sync',
+	'automations'
 ];
 
 /** @type {Record<string, string>} */
@@ -219,6 +231,18 @@ export const TAB_LABELS = {
 	},
 	get gallery() {
 		return t('GALERIE');
+	},
+	get printer3d() {
+		return t('IMPRESSION 3D');
+	},
+	get kvm() {
+		return t('KVM // IP');
+	},
+	get sync() {
+		return t('FICHIERS');
+	},
+	get automations() {
+		return t('CI // FLUX');
 	}
 };
 

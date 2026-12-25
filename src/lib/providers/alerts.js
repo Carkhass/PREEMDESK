@@ -11,6 +11,10 @@ import { remoteAlerts } from './remote.js';
 import { certificateAlerts } from './certificates.js';
 import { switchAlerts } from './snmp.js';
 import { zabbixAlerts } from './zabbix.js';
+import { printerAlerts } from './printer3d.js';
+import { kvmAlerts } from './kvm.js';
+import { syncAlerts } from './sync.js';
+import { automationsAlerts } from './automations.js';
 import { providerInstances } from '#lib/config/instances.js';
 import { SOURCES } from '#lib/sources/index.js';
 
@@ -211,6 +215,10 @@ export function foldIncidents(alerts, incidents) {
  *   speed?: any,
  *   home?: { data: any, specs: any[] },
  *   router?: any,
+ *   printer3d?: any,
+ *   kvm?: any,
+ *   sync?: any,
+ *   automations?: any,
  *   switches?: { source: string, data: any, severity: Severity }[],
  *   zabbix?: { source: string, data: any, severity: Severity }[],
  *   down?: { id: string, name: string }[],
@@ -239,6 +247,10 @@ export function buildAlerts(
 		speed,
 		home,
 		router,
+		printer3d,
+		kvm,
+		sync,
+		automations,
 		switches,
 		zabbix,
 		down,
@@ -355,6 +367,10 @@ export function buildAlerts(
 	alerts.push(...speedAlerts(speed));
 	if (home) alerts.push(...homeAlerts(home.data, home.specs));
 	alerts.push(...routerAlerts(router, router?.name ?? 'Box'));
+	alerts.push(...printerAlerts(printer3d?.printers));
+	alerts.push(...kvmAlerts(kvm?.kvms));
+	alerts.push(...syncAlerts(sync));
+	alerts.push(...automationsAlerts(automations));
 
 	/**
 	 * Une panne, une alerte : la tuile tombée d'une source garde seule sa ligne, à la plus haute gravité.

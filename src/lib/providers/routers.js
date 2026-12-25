@@ -13,7 +13,8 @@
 import { arpDevices, devicesOf, leaseDevices } from './devices.js';
 import { pushRates } from './freebox.js';
 import { splitLogin } from './json.js';
-import { basicAuth } from '#lib/sources/common.js';
+import { basicAuth, basicAuthFrom } from '#lib/sources/common.js';
+import { mapMikrotik, mapPfsense, mikrotikCounters, pfsenseCounters } from './routers-ext.js';
 
 /** @param {unknown} value */
 const num = (value) => {
@@ -291,7 +292,7 @@ export function mapOpenwrt({ wan, board, info, leases, wireless, rate }) {
 
 /**
  * Le relevé d'un routeur pour la carte BOX, courbe du débit comprise.
- * @param {'opnsense' | 'unifi' | 'openwrt'} kind
+ * @param {'opnsense' | 'unifi' | 'openwrt' | 'pfsense' | 'mikrotik'} kind
  * @param {{ url: string, key?: string, secret?: string, login?: string, site?: string, insecure?: boolean, watch?: string[] }} config
  * @param {(url: string, options?: any) => Promise<any>} json
  */
@@ -366,6 +367,40 @@ export function createRouter(kind, config, json) {
 					})
 				)
 			);
+	}
+
+	if (kind === 'pfsense') {
+		const headers = { 'X-API-Key': String(config.key ?? '') };
+		const get = (/** @type {string} */ path) =>
+			json(`${base}${path}`, { headers, insecure, label: 'pfSense' });
+		return async () => {
+			const [system, interfaces, gateways, arp] = await Promise.all([
+				get('/api/v2/status/system'),
+				get('/api/v2/status/interfaces').catch(() => null),
+				get('/api/v2/status/gateways').catch(() => null),
+				get('/api/v2/diagnostics/arp_table').catch(() => null)
+			]);
+			const rate = measure(pfsenseCounters(interfaces));
+			return withHistory(mapPfsense({ system, interfaces, gateways, arp, rate }));
+		};
+	}
+
+	if (kind === 'mikrotik') {
+		const auth = basicAuthFrom(String(config.login ?? ''));
+		const headers = { Authorization: auth };
+		const get = (/** @type {string} */ path) =>
+			json(`${base}/rest${path}`, { headers, insecure, label: 'MikroTik' });
+		return async () => {
+			const [resource, interfaces, leases, addresses, wireguard] = await Promise.all([
+				get('/system/resource'),
+				get('/interface').catch(() => []),
+				get('/ip/dhcp-server/lease').catch(() => null),
+				get('/ip/address').catch(() => []),
+				get('/interface/wireguard/peers').catch(() => [])
+			]);
+			const rate = measure(mikrotikCounters(interfaces));
+			return withHistory(mapMikrotik({ resource, interfaces, leases, addresses, wireguard, rate }));
+		};
 	}
 
 	// OpenWrt : une session ubus, rouverte quand elle expire.

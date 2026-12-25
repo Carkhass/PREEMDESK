@@ -1,0 +1,256 @@
+import { Buffer } from 'node:buffer';
+import { getConfig } from '#lib/config/load.server.js';
+import { providerInstances } from '#lib/config/instances.js';
+import { basicAuthFrom } from '#lib/sources/common.js';
+import { readBambuStatus } from './bambulab-mqtt.js';
+import { mapJetkvm, mapPikvm } from './kvm.js';
+import { mapBambuReport, mapMoonraker, mapOctoprint } from './printer3d.js';
+
+/**
+ * Normalise une URL de snapshot potentiellement relative par rapport à la source d'origine.
+ * @param {string} baseUrl
+ * @param {string} target
+ */
+function resolveSnapshotUrl(baseUrl, target) {
+	try {
+		return new URL(target, baseUrl).toString();
+	} catch {
+		return '';
+	}
+}
+
+/**
+ * Lit une instance d'imprimante 3D (`bambulab`, `moonraker`, `octoprint`) via ses données brutes.
+ * @param {import('#lib/config/instances.js').Instance} inst
+ * @param {(url: string, options?: any) => Promise<any>} json
+ * @param {(url: string | null) => string | null} openHref
+ */
+export async function readPrinterInstance(inst, json, openHref) {
+	const cfg = inst.config ?? {};
+	if (inst.kind === 'bambulab') {
+		const print = await readBambuStatus({
+			host: String(cfg.host ?? ''),
+			serial: String(cfg.serial ?? ''),
+			key: String(cfg.key ?? '')
+		});
+		return mapBambuReport(print, inst.name, { href: openHref(null) });
+	}
+	const base = String(cfg.url ?? '').replace(/\/+$/, '');
+	const insecure = Boolean(cfg.insecure);
+	/** @type {Record<string, string>} */
+	const headers = cfg.key ? { 'X-Api-Key': String(cfg.key) } : {};
+	const href = openHref(base);
+
+	if (inst.kind === 'moonraker') {
+		const [query, webcams] = await Promise.all([
+			json(
+				`${base}/printer/objects/query?print_stats&virtual_sdcard&extruder&heater_bed&display_status&fan`,
+				{ headers, insecure, label: inst.name }
+			),
+			json(`${base}/server/webcams/list`, { headers, insecure, label: inst.name }).catch(() => null)
+		]);
+		return mapMoonraker(query, webcams, inst.name, { href });
+	}
+
+	// OctoPrint
+	const [job, printer, settings] = await Promise.all([
+		json(`${base}/api/job`, { headers, insecure, label: inst.name }),
+		json(`${base}/api/printer`, { headers, insecure, label: inst.name }).catch(() => null),
+		json(`${base}/api/settings`, { headers, insecure, label: inst.name }).catch(() => null)
+	]);
+	const snap = Boolean(settings?.webcam?.snapshotUrl || settings?.webcam?.streamUrl);
+	return mapOctoprint(job, printer, inst.name, { href, hasSnapshot: snap });
+}
+
+/**
+ * Lit un KVM sur IP (`pikvm`, `jetkvm`) et normalise son état.
+ * @param {import('#lib/config/instances.js').Instance} inst
+ * @param {(url: string, options?: any) => Promise<any>} json
+ * @param {(url: string | null) => string | null} openHref
+ * @param {{ canControl?: boolean }} [opts]
+ */
+export async function readKvmInstance(inst, json, openHref, { canControl = false } = {}) {
+	const cfg = inst.config ?? {};
+	const base = String(cfg.url ?? '').replace(/\/+$/, '');
+	const insecure = Boolean(cfg.insecure);
+	const href = openHref(base);
+
+	if (inst.kind === 'pikvm') {
+		const auth = basicAuthFrom(String(cfg.login ?? ''));
+		const headers = auth ? { Authorization: auth } : {};
+		const [atx, streamer, msd] = await Promise.all([
+			json(`${base}/api/atx`, { headers, insecure, label: inst.name }),
+			json(`${base}/api/streamer`, { headers, insecure, label: inst.name }).catch(() => null),
+			json(`${base}/api/msd`, { headers, insecure, label: inst.name }).catch(() => null)
+		]);
+		return mapPikvm(atx, streamer, msd, inst.name, { href, canControl });
+	}
+
+	// JetKVM / NanoKVM
+	/** @type {Record<string, string>} */
+	const headers = cfg.key ? { Authorization: `Bearer ${String(cfg.key)}` } : {};
+	let payload = null;
+	let label = /** @type {'JETKVM' | 'NANOKVM'} */ ('JETKVM');
+	let hasSnapshot = false;
+	for (const path of ['/api/device/status', '/device/status', '/api/vm/info']) {
+		try {
+			const res = await json(`${base}${path}`, {
+				headers,
+				insecure,
+				label: inst.name,
+				timeoutMs: 3500
+			});
+			if (res && typeof res === 'object') {
+				payload = res;
+				if (path === '/api/vm/info') {
+					label = 'NANOKVM';
+					hasSnapshot = true;
+				}
+				break;
+			}
+		} catch {
+			// Essaie l'endpoint suivant.
+		}
+	}
+	if (!payload) throw new Error(`${inst.name} : KVM injoignable`);
+	return mapJetkvm(payload, inst.name, { href, label, hasSnapshot });
+}
+
+/**
+ * Fetch binaire (snapshot JPEG/PNG) en validant le type MIME sans relayer d'erreur brute.
+ * @param {string} url
+ * @param {{ headers?: Record<string, string>, insecure?: boolean }} [opts]
+ * @returns {Promise<{ bytes: Buffer, contentType: string } | null>}
+ */
+async function fetchBinaryImage(url, opts = {}) {
+	if (!url) return null;
+	// Node fetch ne respecte pas TLS insecure par appel : on réutilise https/http natifs avec TLS optionnel.
+	const { Agent } = await import('node:https');
+	const parsed = new URL(url);
+	const dispatcher =
+		parsed.protocol === 'https:' && opts.insecure
+			? { agent: new Agent({ rejectUnauthorized: false }) }
+			: null;
+	const mod = parsed.protocol === 'https:' ? await import('node:https') : await import('node:http');
+	return await new Promise((resolve) => {
+		const req = mod.request(
+			parsed,
+			{
+				method: 'GET',
+				headers: opts.headers ?? {},
+				timeout: 5000,
+				...(dispatcher ?? {})
+			},
+			(res) => {
+				if ((res.statusCode ?? 500) >= 400) {
+					res.resume();
+					return resolve(null);
+				}
+				const ct = String(res.headers['content-type'] ?? 'image/jpeg')
+					.split(';')[0]
+					.trim();
+				if (!ct.startsWith('image/')) {
+					res.resume();
+					return resolve(null);
+				}
+				/** @type {Buffer[]} */
+				const chunks = [];
+				let size = 0;
+				res.on('data', (chunk) => {
+					size += chunk.length;
+					if (size <= 4 * 1024 * 1024) chunks.push(chunk);
+				});
+				res.on('end', () => {
+					const bytes = Buffer.concat(chunks);
+					resolve(bytes.length ? { bytes, contentType: ct } : null);
+				});
+			}
+		);
+		req.on('error', () => resolve(null));
+		req.on('timeout', () => {
+			req.destroy();
+			resolve(null);
+		});
+		req.end();
+	});
+}
+
+/**
+ * Capture un aperçu JPEG/PNG pour une imprimante 3D ou un KVM sur IP déclaré dans la config.
+ * @param {'printer3d' | 'kvm'} kind
+ * @param {string} sourceName
+ */
+export async function hardwareSnapshot(kind, sourceName) {
+	const instances = providerInstances(getConfig().config.providers);
+	const inst = instances.find((item) => item.name === sourceName);
+	if (!inst) return null;
+	const cfg = inst.config ?? {};
+	const base = String(cfg.url ?? '').replace(/\/+$/, '');
+	const insecure = Boolean(cfg.insecure);
+
+	if (kind === 'printer3d') {
+		/** @type {Record<string, string>} */
+		const headers = cfg.key ? { 'X-Api-Key': String(cfg.key) } : {};
+		if (inst.kind === 'moonraker') {
+			const snapUrl = resolveSnapshotUrl(base, '/webcam/?action=snapshot');
+			return fetchBinaryImage(snapUrl, { headers, insecure });
+		}
+		if (inst.kind === 'octoprint') {
+			const snapUrl = resolveSnapshotUrl(base, '/webcam/?action=snapshot');
+			return fetchBinaryImage(snapUrl, { headers, insecure });
+		}
+		return null;
+	}
+
+	if (kind === 'kvm') {
+		if (inst.kind === 'pikvm') {
+			const auth = basicAuthFrom(String(cfg.login ?? ''));
+			/** @type {Record<string, string>} */
+			const headers = auth ? { Authorization: auth } : {};
+			return fetchBinaryImage(`${base}/api/streamer/snapshot`, { headers, insecure });
+		}
+		if (inst.kind === 'jetkvm') {
+			/** @type {Record<string, string>} */
+			const headers = cfg.key ? { Authorization: `Bearer ${String(cfg.key)}` } : {};
+			return fetchBinaryImage(`${base}/api/vm/screen`, { headers, insecure });
+		}
+	}
+	return null;
+}
+
+const PIKVM_ATX_MAP = /** @type {const} */ ({
+	on: 'on',
+	off: 'off',
+	reset: 'reset_hard'
+});
+
+/**
+ * Envoie une action ATX (`on`, `off`, `reset`) vers un PiKVM déclaré.
+ * @param {string} sourceName
+ * @param {'on' | 'off' | 'reset'} action
+ * @param {(url: string, options?: any) => Promise<any>} post
+ */
+export async function triggerPikvmAtx(sourceName, action, post) {
+	const instances = providerInstances(getConfig().config.providers);
+	const inst = instances.find((item) => item.name === sourceName);
+	if (!inst) return { ok: false, status: 404, message: 'KVM introuvable' };
+	if (inst.kind !== 'pikvm') {
+		return { ok: false, status: 400, message: 'Actions ATX disponibles uniquement sur PiKVM' };
+	}
+	const mapped = PIKVM_ATX_MAP[action];
+	if (!mapped) return { ok: false, status: 400, message: 'Action ATX invalide' };
+
+	const cfg = inst.config ?? {};
+	const base = String(cfg.url ?? '').replace(/\/+$/, '');
+	const auth = basicAuthFrom(String(cfg.login ?? ''));
+	/** @type {Record<string, string>} */
+	const headers = auth ? { Authorization: auth } : {};
+	await post(`${base}/api/atx/power?action=${mapped}`, {
+		method: 'POST',
+		body: '',
+		headers,
+		insecure: Boolean(cfg.insecure),
+		label: inst.name
+	});
+	return { ok: true, status: 200, message: `ATX ${action.toUpperCase()} envoyé (${inst.name}).` };
+}

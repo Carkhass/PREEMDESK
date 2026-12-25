@@ -434,7 +434,7 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   navigateur. Retire ensuite tous ses droits à l'app dans Freebox OS (Paramètres › Gestion des accès ›
   Applications) : lire n'en demande aucun. Ligne coupée : alerte critique. Pour la carte FLUX, `router.down` et
   `router.up` donnent le débit réel du lien Internet.
-- **Routeur :** sans Freebox, la carte Box lit OPNsense, UniFi (console UniFi OS) ou OpenWrt : la ligne, son débit, les
+- **Routeur :** sans Freebox, la carte Box lit OPNsense, pfSense (RESTAPI v2), MikroTik (RouterOS 7+ `/rest/`), UniFi (console UniFi OS) ou OpenWrt : la ligne, son IP WAN, son débit, les
   appareils, le Wi-Fi ; une coupure lève une alerte critique. Le débit s'affiche au deuxième relevé (UniFi : tout de suite).
 - **Nommer un appareil.** `devices:` dans le YAML nomme un appareil par son adresse MAC, entre guillemets
   (`'aa:bb:cc:dd:ee:01': Télé du salon`) : ce nom remplace celui de la box ou du routeur dans la liste des appareils de
@@ -450,15 +450,16 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   bascules sont ceux des appareils en ligne, sauf quand le hors ligne est affiché.
 - **Réseau :** le tunnel Cloudflare, le certificat et les filtres DNS d'un coup d'œil ; AdGuard, Pi-hole et
   Technitium s'additionnent dans les mêmes chiffres.
-- **Certificats :** sans rien à configurer, chaque hôte en https que Preemdesk connaît (tuiles, sources, sites de
-  Caddy d'après ses métriques, hôtes de Nginx Proxy Manager et de Traefik s'ils sont des sources), son émetteur et les jours qui lui restent. Sous 14 jours, le renouvellement automatique
-  a échoué : alerte ; expiré : alerte critique. « non reconnu » : une autorité à soi ou un auto-signé, sans alerte.
+- **Certificats & Domaines :** sans rien à configurer, chaque hôte en https que Preemdesk connaît (tuiles, sources, sites de
+  Caddy d'après ses métriques, hôtes de Nginx Proxy Manager et de Traefik s'ils sont des sources), son émetteur et les jours qui lui restent, plus l'échéance RDAP des noms de domaine listés sous `domains:`. Sous 14 jours (30 jours pour un domaine), le renouvellement
+  est à surveiller : alerte ; expiré : alerte critique. « non reconnu » : une autorité à soi ou un auto-signé, sans alerte.
 - **Disponibilité :** chaque sonde d'Uptime Kuma (clé d'API, Settings › API Keys) ou de Gatus, son état et son temps
   de réponse ; une sonde en panne lève une alerte et passe la tuile de sa source en orange.
 - **Sécurité :** les adresses que CrowdSec bannit chez toi, les plus récentes d'abord, avec leur scénario et le temps
   qui leur reste, et en tête les scénarios qui frappent le plus. Une clé de bouncer suffit, en lecture seule.
-- **Accès distant :** les appareils de Tailscale ou de Headscale, en ligne d'abord, puis les derniers vus. Une clé qui
+- **Accès distant :** les appareils de Tailscale, Headscale ou WireGuard (`wgeasy`), en ligne d'abord, puis les derniers vus. Une clé qui
   expire dans moins de 7 jours lève une alerte : l'appareil sortirait du réseau sans prévenir.
+- **Hyperviseurs & Stockage étendus :** outre Proxmox/Unraid/TrueNAS/Synology/Node Exporter/Glances/Beszel, Preemdesk prend en charge **Incus / LXD** et **XCP-ng (Xen Orchestra)** dans Hyperviseur/Invités/Stockage, les sauvegardes hors Proxmox (**Backrest/Restic**, **Kopia**, **Borgmatic**, **Duplicati**) unifiées dans **Sauvegardes**, la carte **Fichiers & Sync** (**Syncthing**, **MinIO / Garage S3**), la carte **Automatisations & CI** (**GitLab CI**, **Woodpecker CI**, **n8n**), l'onglet **Local** d'**IA** (**Ollama / Open WebUI**), **KVM // IP** (**PiKVM**, **JetKVM / NanoKVM**, avec actions ATX en mode admin + `PREEMDESK_ACTIONS=1`) et **Impression 3D** (**Bambu Lab** via MQTT TLS 8883, **Klipper / Moonraker**, **OctoPrint**).
 - **Topologie 3D lisible, Plan 2D & Export.** Les liens sont des pistes de circuit imprimé animées, routées autour des blocs avec zones
   nommées au sol et cartouches d'étiquettes sombres. Tout reste illuminé par défaut ; survoler un module (ou le
   verrouiller d'un clic) isole ses pistes et ses voisins, et sa fiche `DATA` en biais liste hôte, invités et connexions

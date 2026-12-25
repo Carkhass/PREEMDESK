@@ -241,6 +241,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'energy.includeHosts': 'true (défaut) : inclut les hôtes Linux Node Exporter exposant RAPL.',
 	'energy.includeHomeAssistant': 'true (défaut) : inclut les capteurs de puissance (W / kW) de Home Assistant.',
 	'energy.entities': 'Liste optionnelle des entités de puissance HA à compter (filtre au lieu de lire tous les capteurs W de la maison).',
+	domains: 'Noms de domaine à surveiller par RDAP (date d’expiration et registrar dans la carte Certificats).',
 	'energy.entities.*.entity': 'Identifiant de l’entité capteur de puissance (ex. sensor.baie_power).',
 	'energy.entities.*.name': 'Libellé affiché dans la carte Énergie.',
 	notify:

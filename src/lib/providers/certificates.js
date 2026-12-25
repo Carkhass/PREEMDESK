@@ -9,11 +9,13 @@ import { t } from '#lib/i18n/t.js';
  */
 
 export const SOON_DAYS = 14;
+export const DOMAIN_SOON_DAYS = 30;
 const DAY_MS = 86_400_000;
 const RANK = { expired: 0, soon: 1, untrusted: 2, ok: 3, unknown: 4 };
 
 /**
  * @typedef {{ host: string, origin: string, state: 'expired' | 'soon' | 'untrusted' | 'ok' | 'unknown', days: number | null, issuer: string, reason?: string }} Certificate
+ * @typedef {{ domain: string, state: 'expired' | 'soon' | 'ok' | 'unknown', days: number | null, registrar: string, expiresAt: string | null }} DomainExpiry
  */
 
 /**
@@ -62,11 +64,45 @@ export function mapCertificates(probes, now = Date.now()) {
 }
 
 /**
- * Un certificat expiré ou bientôt expiré : alerte simple. L'accès en https gêne, mais rien ne casse ni ne se perd.
- * @param {ReturnType<typeof mapCertificates> | null | undefined} card
+ * Normalise une réponse RDAP (`events`, `entities`) pour l'échéance d'un nom de domaine.
+ * @param {string} domain
+ * @param {any} rdap
+ * @param {number} [now]
+ * @returns {DomainExpiry}
+ */
+export function mapRdapDomain(domain, rdap, now = Date.now()) {
+	const events = Array.isArray(rdap?.events) ? rdap.events : [];
+	const expEvent = events.find((/** @type {any} */ e) => e?.eventAction === 'expiration');
+	const expMs = expEvent?.eventDate ? Date.parse(expEvent.eventDate) : NaN;
+	const days = Number.isFinite(expMs) ? Math.floor((expMs - now) / DAY_MS) : null;
+	const state =
+		days === null ? 'unknown' : days < 0 ? 'expired' : days < DOMAIN_SOON_DAYS ? 'soon' : 'ok';
+
+	const entities = Array.isArray(rdap?.entities) ? rdap.entities : [];
+	const regEntity = entities.find(
+		(/** @type {any} */ ent) => Array.isArray(ent?.roles) && ent.roles.includes('registrar')
+	);
+	let registrar = '';
+	const vcard = Array.isArray(regEntity?.vcardArray?.[1]) ? regEntity.vcardArray[1] : [];
+	const fn = vcard.find((/** @type {any} */ entry) => entry?.[0] === 'fn');
+	if (typeof fn?.[3] === 'string') registrar = fn[3];
+	else if (regEntity?.handle) registrar = String(regEntity.handle);
+
+	return {
+		domain,
+		state,
+		days,
+		registrar: registrar.trim(),
+		expiresAt: expEvent?.eventDate ? String(expEvent.eventDate) : null
+	};
+}
+
+/**
+ * Un certificat ou un domaine expiré / bientôt expiré : alerte simple.
+ * @param {(ReturnType<typeof mapCertificates> & { domains?: DomainExpiry[] }) | null | undefined} card
  */
 export function certificateAlerts(card) {
-	return (card?.rows ?? [])
+	const certs = (card?.rows ?? [])
 		.filter((row) => row.state === 'expired' || row.state === 'soon')
 		.map((row) => ({
 			id: `cert:${row.host}`,
@@ -80,6 +116,19 @@ export function certificateAlerts(card) {
 			severity: /** @type {const} */ ('warning'),
 			...(row.state === 'soon' ? { warn: true } : {})
 		}));
+	const domains = (card?.domains ?? [])
+		.filter((d) => d.state === 'expired' || d.state === 'soon')
+		.map((d) => ({
+			id: `domain:${d.domain}`,
+			title:
+				d.state === 'expired'
+					? t('Domaine {domain} expiré', { domain: d.domain })
+					: t('Domaine {domain} expire dans {days} j', { domain: d.domain, days: d.days }),
+			meta: d.registrar || 'RDAP',
+			severity: /** @type {const} */ ('warning'),
+			...(d.state === 'soon' ? { warn: true } : {})
+		}));
+	return [...certs, ...domains];
 }
 
 /**

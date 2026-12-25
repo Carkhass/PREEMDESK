@@ -137,6 +137,21 @@ import { createSensors } from './sensors.js';
 import { buildGraph, diffGraph, discoverGraph, ipOfUrl, otherHost, prefixGuests } from './graph.js';
 import { containerOfUrl, dockerHostIp, placeResolver } from './places.js';
 import { assistantState } from '#lib/assistant/chat.server.js';
+import { areActionsOn } from '#lib/actions/wake.server.js';
+import { readKvmInstance, readPrinterInstance } from './hardware.server.js';
+import { mergeKvms } from './kvm.js';
+import { mergePrinters } from './printer3d.js';
+import { mergeBackupCards } from './backups-ext.js';
+import { readExternalBackup } from './backups-ext.server.js';
+import { mergeSync } from './sync.js';
+import { readSyncInstance } from './sync.server.js';
+import { mergeAutomations } from './automations.js';
+import { readAutomationInstance } from './automations.server.js';
+import { mergeOllama } from './ollama.js';
+import { readOllamaInstance } from './ollama.server.js';
+import { createIncus, createXcpng } from './incus-xcpng.server.js';
+import { wgeasyHeaders } from '#lib/sources/wgeasy.server.js';
+import { domainsOf } from './certificates.server.js';
 
 /** Une alerte critique en cours, d'après la carte Alertes et son cache (données réelles seulement). */
 async function criticalAlert() {
@@ -188,7 +203,9 @@ const ROUTER_NAMES = {
 	freebox: 'Freebox',
 	opnsense: 'OPNsense',
 	unifi: 'UniFi',
-	openwrt: 'OpenWrt'
+	openwrt: 'OpenWrt',
+	pfsense: 'pfSense',
+	mikrotik: 'MikroTik'
 };
 const HYPERVISORS = [
 	'proxmox',
@@ -197,7 +214,9 @@ const HYPERVISORS = [
 	'glances',
 	'truenas',
 	'synology',
-	'beszel'
+	'beszel',
+	'incus',
+	'xcpng'
 ];
 /** Les machines dont Preemdesk tient lui-même l'historique de Ressources, et leur nom sur la carte. */
 const RECORDED = /** @type {const} */ ({
@@ -522,7 +541,7 @@ function sourcesFor(names) {
 		const named = new Set(
 			names.map((name) => base.instances.find((item) => item.name === name)?.kind ?? '')
 		);
-		built = build(config, revision, providersView(base.instances, names), named);
+		built = build(config, revision, providersView(base.instances, names), named, names);
 		base.views.set(id, built);
 	}
 	return built;
@@ -880,10 +899,17 @@ async function loadTraffic(config, own, range = '24h') {
  * @param {number} revision
  * @param {Record<string, any>} providers
  * @param {Set<string>} named Les services que la carte nomme : ils passent avant les autres.
+ * @param {string[]} [onlyNames] Sources nommées par une carte spécifique.
  * @returns {Omit<Sources, 'instances' | 'views' | 'key'>}
  */
-function build(config, revision, providers, named) {
+function build(config, revision, providers, named, onlyNames = []) {
 	const json = jsonClient(request);
+	const allInstances = cardInstances(config.providers);
+	/** @param {string[]} kinds */
+	const matchingInstances = (kinds) =>
+		allInstances.filter(
+			(inst) => kinds.includes(inst.kind) && (!onlyNames.length || onlyNames.includes(inst.name))
+		);
 	// La section `alerts` l'emporte ; les options de la première carte Alertes, sur n'importe quel desk,
 	// restent lues en repli.
 	const thresholds = { ...firstOptions(config.layouts, 'alerts'), ...config.alerts };
@@ -914,6 +940,8 @@ function build(config, revision, providers, named) {
 		? createTrueNAS(providers.truenas, truenasLink(providers.truenas))
 		: null;
 	const synology = providers.synology ? createSynology(providers.synology, json) : null;
+	const incus = providers.incus ? createIncus(providers.incus, json) : null;
+	const xcpng = providers.xcpng ? createXcpng(providers.xcpng, json) : null;
 	// Scrutiny : des disques sans volumes, pour la carte Stockage d'une machine que rien d'autre ne surveille.
 	const scrutiny = providers.scrutiny
 		? shared(createScrutiny(providers.scrutiny, json), 5 * 60000)
@@ -998,6 +1026,18 @@ function build(config, revision, providers, named) {
 		found.node = withSource(synology.node, name);
 		found.guests = withSource(synology.guests, name);
 		found.storage = withSource(synology.storage, name);
+	}
+	if (incus && hypervisor === 'incus') {
+		const name = providers.incus.sourceName ?? 'incus';
+		found.node = withSource(incus.node, name);
+		found.guests = withSource(incus.guests, name);
+		found.storage = withSource(incus.storage, name);
+	}
+	if (xcpng && hypervisor === 'xcpng') {
+		const name = providers.xcpng.sourceName ?? 'xcpng';
+		found.node = withSource(xcpng.node, name);
+		found.guests = withSource(xcpng.guests, name);
+		found.storage = withSource(xcpng.storage, name);
 	}
 
 	if (scrutiny && (named.has('scrutiny') || !found.storage)) {
@@ -1092,14 +1132,73 @@ function build(config, revision, providers, named) {
 			config.sourceName ?? watcher
 		);
 	}
-	// Les sauvegardes : celles que la carte nomme, sinon les vzdump de Proxmox, sinon Proxmox Backup Server.
+	// Les sauvegardes : Proxmox, Proxmox Backup Server, et sauvegardes hors Proxmox (Backrest, Kopia, Borgmatic, Duplicati).
+	const extBackupInstances = matchingInstances(['backrest', 'kopia', 'borgmatic', 'duplicati']);
 	const backupKind =
 		/** @type {const} */ (['proxmox', 'pbs']).find((kind) => named.has(kind) && providers[kind]) ??
-		(proxmox ? 'proxmox' : providers.pbs ? 'pbs' : undefined);
-	const readBackups = backupKind === 'pbs' ? createPbs(providers.pbs, json) : proxmox?.backups;
-	const backups = readBackups ? shared(() => readBackups(thresholds.backupDays)) : undefined;
-	if (backups && backupKind)
-		found.backups = withSource(backups, providers[backupKind].sourceName ?? backupKind);
+		(proxmox && (!onlyNames.length || onlyNames.includes(providers.proxmox.sourceName ?? 'proxmox'))
+			? 'proxmox'
+			: providers.pbs &&
+				  (!onlyNames.length || onlyNames.includes(providers.pbs.sourceName ?? 'pbs'))
+				? 'pbs'
+				: undefined);
+	const readPveOrPbs =
+		backupKind === 'pbs'
+			? createPbs(providers.pbs, json)
+			: backupKind === 'proxmox'
+				? proxmox?.backups
+				: undefined;
+	const backups =
+		readPveOrPbs || extBackupInstances.length
+			? shared(async () => {
+					const settled = await Promise.allSettled([
+						...(readPveOrPbs
+							? [
+									Promise.resolve(readPveOrPbs(thresholds.backupDays)).then((res) => ({
+										...res,
+										kind: backupKind,
+										source: providers[backupKind ?? 'proxmox'].sourceName ?? backupKind
+									}))
+								]
+							: []),
+						...extBackupInstances.map((inst) =>
+							readExternalBackup(inst, json, thresholds.backupDays)
+						)
+					]);
+					const cards = settled
+						.filter((r) => r.status === 'fulfilled' && r.value)
+						.map((r) => /** @type {PromiseFulfilledResult<any>} */ (r).value);
+					if (!cards.length) {
+						const err = settled.find((r) => r.status === 'rejected');
+						throw err?.status === 'rejected'
+							? err.reason
+							: new Error('aucune sauvegarde joignable');
+					}
+					return mergeBackupCards(cards);
+				})
+			: undefined;
+	if (backups) found.backups = backups;
+	// Stockage & Fichiers (Syncthing, MinIO / Garage S3).
+	const syncInstances = matchingInstances(['syncthing', 'minio']);
+	if (syncInstances.length) {
+		found.sync = shared(async () => {
+			const settled = await Promise.allSettled(
+				syncInstances.map((inst) => readSyncInstance(inst, json))
+			);
+			const entries = settled
+				.filter((r) => r.status === 'fulfilled' && r.value)
+				.map((r) => /** @type {PromiseFulfilledResult<any>} */ (r).value);
+			if (!entries.length) {
+				const err = settled.find((r) => r.status === 'rejected');
+				throw err?.status === 'rejected' ? err.reason : new Error('aucune source sync joignable');
+			}
+			const sourceName =
+				syncInstances.length > 1
+					? syncInstances.map((item) => item.name).join(' + ')
+					: syncInstances[0].name;
+			return mergeSync(entries, sourceName);
+		}, 15_000);
+	}
 	// Les indexeurs de Prowlarr : leur état sert aussi aux alertes et à la tuile de Prowlarr.
 	const indexers = providers.prowlarr
 		? shared(createProwlarr(providers.prowlarr, json), 60000)
@@ -1121,13 +1220,30 @@ function build(config, revision, providers, named) {
 	if (uptime && uptimeKind) {
 		found.uptime = withSource(uptime, providers[uptimeKind].sourceName ?? uptimeKind);
 	}
-	// L'accès distant : celui que la carte nomme, sinon Tailscale, sinon Headscale.
+	// L'accès distant : Tailscale, Headscale ou WireGuard (wg-easy).
 	const remoteKind =
-		/** @type {const} */ (['tailscale', 'headscale']).find(
+		/** @type {const} */ (['tailscale', 'headscale', 'wgeasy']).find(
 			(kind) => named.has(kind) && providers[kind]
-		) ?? /** @type {const} */ (['tailscale', 'headscale']).find((kind) => providers[kind]);
+		) ??
+		/** @type {const} */ (['tailscale', 'headscale', 'wgeasy']).find((kind) => providers[kind]);
+	const remoteCfg = remoteKind ? providers[remoteKind] : null;
 	const remote = remoteKind
-		? shared(createRemote(remoteKind, providers[remoteKind], json), 60000)
+		? shared(
+				createRemote(
+					remoteKind,
+					remoteCfg,
+					json,
+					remoteKind === 'wgeasy'
+						? () =>
+								wgeasyHeaders(
+									String(remoteCfg.url ?? '').replace(/\/+$/, ''),
+									String(remoteCfg.key ?? ''),
+									Boolean(remoteCfg.insecure)
+								)
+						: undefined
+				),
+				60000
+			)
 		: undefined;
 	if (remote && remoteKind) {
 		found.remote = withSource(remote, providers[remoteKind].sourceName ?? remoteKind);
@@ -1137,23 +1253,80 @@ function build(config, revision, providers, named) {
 		? shared(createCrowdsec(providers.crowdsec, json), 60000)
 		: undefined;
 	if (security) found.security = withSource(security, providers.crowdsec.sourceName ?? 'crowdsec');
-	// Ce que l'assistant a dépensé, du jour à l'année : ni la clé du modèle, ni les conversations.
-	if (providers.llm)
-		found.ai = withSource(async () => {
-			const { ready, message, level, budget, used, week, month, year, source } = assistantState();
+	// IA : budget assistant (LLM) et/ou modèles locaux chargés en VRAM (Ollama / Open WebUI).
+	const ollamaInstances = matchingInstances(['ollama']);
+	const useLlm = Boolean(
+		providers.llm && (!onlyNames.length || onlyNames.includes(providers.llm.sourceName ?? 'llm'))
+	);
+	if (useLlm || ollamaInstances.length) {
+		const aiSources = [
+			...(useLlm ? [providers.llm.sourceName ?? 'llm'] : []),
+			...ollamaInstances.map((item) => item.name)
+		];
+		found.ai = shared(async () => {
+			let baseAi = {};
+			if (useLlm) {
+				const { ready, message, level, budget, used, week, month, year, source } = assistantState();
+				baseAi = {
+					ready,
+					message,
+					level,
+					budget,
+					used,
+					week,
+					month,
+					year,
+					model: source?.model ?? providers.llm.model,
+					format: source?.format ?? providers.llm.format ?? 'openai'
+				};
+			}
+			let local = null;
+			let locals = [];
+			if (ollamaInstances.length) {
+				const settled = await Promise.allSettled(
+					ollamaInstances.map((inst) => readOllamaInstance(inst, json))
+				);
+				locals = settled
+					.filter((r) => r.status === 'fulfilled' && r.value)
+					.map((r) => /** @type {PromiseFulfilledResult<any>} */ (r).value);
+				if (!locals.length && !useLlm) {
+					const err = settled.find((r) => r.status === 'rejected');
+					throw err?.status === 'rejected'
+						? err.reason
+						: new Error('aucune source IA locale joignable');
+				}
+				if (locals.length) local = mergeOllama(locals);
+			}
 			return {
-				ready,
-				message,
-				level,
-				budget,
-				used,
-				week,
-				month,
-				year,
-				model: source?.model ?? providers.llm.model,
-				format: source?.format ?? providers.llm.format ?? 'openai'
+				...baseAi,
+				source: aiSources.join(' + '),
+				...(local ? { local, _locals: locals } : {})
 			};
-		}, providers.llm.sourceName ?? 'llm');
+		}, 10_000);
+	}
+	// CI / Automatisations (GitLab CI, Woodpecker CI, n8n).
+	const automationInstances = matchingInstances(['gitlab', 'woodpecker', 'n8n']);
+	if (automationInstances.length) {
+		found.automations = shared(async () => {
+			const settled = await Promise.allSettled(
+				automationInstances.map((inst) => readAutomationInstance(inst, json))
+			);
+			const entries = settled
+				.filter((r) => r.status === 'fulfilled' && r.value)
+				.map((r) => /** @type {PromiseFulfilledResult<any>} */ (r).value);
+			if (!entries.length) {
+				const err = settled.find((r) => r.status === 'rejected');
+				throw err?.status === 'rejected'
+					? err.reason
+					: new Error('aucune source CI / automatisation joignable');
+			}
+			const sourceName =
+				automationInstances.length > 1
+					? automationInstances.map((item) => item.name).join(' + ')
+					: automationInstances[0].name;
+			return mergeAutomations(entries, sourceName);
+		}, 20_000);
+	}
 	// Un onduleur par NUT : son état sert aussi aux alertes et au relevé de fond.
 	// Une API JSON quelconque (`kind: api`) : la réponse reste ici, la carte ne reçoit que les champs choisis.
 	const apiRaw = providers.api
@@ -1187,11 +1360,114 @@ function build(config, revision, providers, named) {
 			providers.weather.sourceName ?? 'weather'
 		);
 	}
+	// Imprimantes 3D (Bambu Lab, Klipper/Moonraker, OctoPrint).
+	const printerInstances = matchingInstances(['bambulab', 'moonraker', 'octoprint']);
+	if (printerInstances.length) {
+		found.printer3d = shared(async () => {
+			const settled = await Promise.allSettled(
+				printerInstances.map((inst) =>
+					readPrinterInstance(inst, json, (url) =>
+						openAddress({ ...inst.config, ...(url ? { url } : {}) })
+					)
+				)
+			);
+			if (!settled.some((r) => r.status === 'fulfilled')) {
+				const err = settled.find((r) => r.status === 'rejected');
+				throw err?.status === 'rejected' ? err.reason : new Error('aucune imprimante joignable');
+			}
+			const list = settled.map((r, i) =>
+				r.status === 'fulfilled'
+					? r.value
+					: {
+							id: printerInstances[i].name,
+							name: printerInstances[i].name,
+							engine: printerInstances[i].kind.toUpperCase(),
+							state: 'idle',
+							online: false,
+							file: '',
+							progress: null,
+							layer: null,
+							totalLayers: null,
+							remainingMin: null,
+							nozzle: null,
+							nozzleTarget: null,
+							bed: null,
+							bedTarget: null,
+							chamber: null,
+							fanPct: null,
+							filaments: [],
+							error: 'Hors ligne',
+							hasSnapshot: false,
+							href: openAddress(printerInstances[i].config)
+						}
+			);
+			return {
+				...mergePrinters(list),
+				...(printerInstances.length > 1
+					? { source: printerInstances.map((item) => item.name).join(' + ') }
+					: { source: printerInstances[0].name })
+			};
+		}, 5_000);
+	}
+	// KVM sur IP (PiKVM, JetKVM / NanoKVM).
+	const kvmInstances = matchingInstances(['pikvm', 'jetkvm']);
+	if (kvmInstances.length) {
+		found.kvm = shared(async () => {
+			const canControl = areActionsOn();
+			const settled = await Promise.allSettled(
+				kvmInstances.map((inst) =>
+					readKvmInstance(
+						inst,
+						json,
+						(url) => openAddress({ ...inst.config, ...(url ? { url } : {}) }),
+						{ canControl }
+					)
+				)
+			);
+			if (!settled.some((r) => r.status === 'fulfilled')) {
+				const err = settled.find((r) => r.status === 'rejected');
+				throw err?.status === 'rejected' ? err.reason : new Error('aucun KVM joignable');
+			}
+			const list = settled.map((r, i) =>
+				r.status === 'fulfilled'
+					? r.value
+					: {
+							id: kvmInstances[i].name,
+							name: kvmInstances[i].name,
+							engine: kvmInstances[i].kind.toUpperCase(),
+							online: false,
+							atxPower: null,
+							atxHdd: null,
+							hdmiReady: false,
+							resolution: '',
+							clients: 0,
+							msdConnected: false,
+							msdImage: '',
+							hasSnapshot: false,
+							canControl: false,
+							href: openAddress(kvmInstances[i].config)
+						}
+			);
+			return {
+				...mergeKvms(list),
+				...(kvmInstances.length > 1
+					? { source: kvmInstances.map((item) => item.name).join(' + ') }
+					: { source: kvmInstances[0].name })
+			};
+		}, 8_000);
+	}
 	// La box : Freebox OS. Un seul relevé à la fois pour la carte, les alertes et le flux, sans quoi
 	// chaque appel ajouterait un point aux courbes du débit.
 	// La box ou le routeur : celui que la carte nomme, sinon le premier déclaré. Un seul relevé à la fois, sans
 	// quoi chaque lecture ajouterait un point aux courbes.
-	const routers = /** @type {const} */ (['freebox', 'opnsense', 'unifi', 'openwrt']);
+	const routers = /** @type {const} */ ([
+		'freebox',
+		'opnsense',
+		'unifi',
+		'openwrt',
+		'pfsense',
+		'mikrotik'
+	]);
 	const routerKind =
 		routers.find((kind) => named.has(kind) && providers[kind]) ??
 		routers.find((kind) => providers[kind]);
@@ -1501,14 +1777,25 @@ function build(config, revision, providers, named) {
 		providers.npm && shared(createNpm(providers.npm, json), 600000),
 		providers.traefik && shared(createTraefik(providers.traefik, json), 600000)
 	].filter((read) => !!read);
-	if (httpsOrigins.length || caddy || proxySites.length) {
+	const domainList = Array.isArray(config.domains) ? config.domains : [];
+	if (httpsOrigins.length || caddy || proxySites.length || domainList.length) {
 		found.certificates = shared(async () => {
-			const hosts = await Promise.all(proxySites.map((read) => optional(read)));
+			const [hosts, domains] = await Promise.all([
+				Promise.all(proxySites.map((read) => optional(read))),
+				domainList.length ? domainsOf(domainList, request) : Promise.resolve([])
+			]);
 			const sites = siteOrigins([
 				...Object.keys((await optional(caddy))?.hosts ?? {}),
 				...hosts.flatMap((read) => read?.sites ?? [])
 			]);
-			return mapCertificates(await certificatesOf([...httpsOrigins, ...sites], { wait: 6000 }));
+			const certs =
+				httpsOrigins.length || sites.length
+					? mapCertificates(await certificatesOf([...httpsOrigins, ...sites], { wait: 6000 }))
+					: { total: 0, expired: 0, soon: 0, rows: [] };
+			return {
+				...certs,
+				...(domains.length ? { domains } : {})
+			};
 		}, 60000);
 	}
 	// Les conditions des cartes API, sur chaque source `api` (pas seulement la première) : une alerte chacune.
@@ -1861,6 +2148,12 @@ function build(config, revision, providers, named) {
 		config.speedtest ||
 		found.home ||
 		found.router ||
+		found.printer3d ||
+		found.kvm ||
+		found.sync ||
+		found.automations ||
+		incus ||
+		xcpng ||
 		snmpSources.length ||
 		zabbixSources.length ||
 		watchedApi.length ||
@@ -1886,6 +2179,8 @@ function build(config, revision, providers, named) {
 				glancesStorage,
 				pools,
 				synologyStorage,
+				incusStorage,
+				xcpngStorage,
 				scrutinyDisks,
 				saved,
 				finders,
@@ -1895,7 +2190,11 @@ function build(config, revision, providers, named) {
 				watched,
 				allSwitches,
 				allZabbix,
-				grouped
+				grouped,
+				printer3d,
+				kvm,
+				sync,
+				automations
 			] = await Promise.all([
 				optional(ping),
 				optional(proxmox?.storage),
@@ -1914,6 +2213,8 @@ function build(config, revision, providers, named) {
 				optional(glances?.storage),
 				optional(truenas?.storage),
 				optional(synology?.storage),
+				optional(incus?.storage),
+				optional(xcpng?.storage),
 				optional(scrutiny),
 				optional(found.backups),
 				optional(found.indexers),
@@ -1924,7 +2225,11 @@ function build(config, revision, providers, named) {
 				snmpSources.length ? readAllSwitches() : null,
 				zabbixSources.length ? readAllZabbix() : null,
 				// Les incidents de la carte Services : une panne et ce qui tombe avec elle, une seule alerte.
-				optional(found.services)
+				optional(found.services),
+				optional(found.printer3d),
+				optional(found.kvm),
+				optional(found.sync),
+				optional(found.automations)
 			]);
 			const down = [
 				proxmox && !node && { id: 'proxmox', name: 'Proxmox' },
@@ -1933,6 +2238,8 @@ function build(config, revision, providers, named) {
 				glances && !glancesStorage && { id: 'glances', name: 'Glances' },
 				truenas && !pools && { id: 'truenas', name: 'TrueNAS' },
 				synology && !synologyStorage && { id: 'synology', name: 'Synology' },
+				incus && !incusStorage && { id: 'incus', name: 'Incus' },
+				xcpng && !xcpngStorage && { id: 'xcpng', name: 'XCP-ng' },
 				backupKind === 'pbs' && !saved && { id: 'pbs', name: 'Proxmox Backup Server' },
 				indexers && !finders && { id: 'prowlarr', name: 'Prowlarr' },
 				uptime &&
@@ -1946,7 +2253,12 @@ function build(config, revision, providers, named) {
 					!peers &&
 					remoteKind && {
 						id: remoteKind,
-						name: remoteKind === 'tailscale' ? 'Tailscale' : 'Headscale'
+						name:
+							remoteKind === 'tailscale'
+								? 'Tailscale'
+								: remoteKind === 'wgeasy'
+									? 'WireGuard'
+									: 'Headscale'
 					},
 				torrents && !summary && { id: 'qbittorrent', name: 'qBittorrent' },
 				containers &&
@@ -1969,6 +2281,21 @@ function build(config, revision, providers, named) {
 					},
 				found.home && !home && { id: 'homeassistant', name: 'Home Assistant' },
 				found.router && !router && routerKind && { id: routerKind, name: ROUTER_NAMES[routerKind] },
+				found.printer3d &&
+					!printer3d &&
+					printerInstances[0] && { id: printerInstances[0].kind, name: printerInstances[0].name },
+				found.kvm &&
+					!kvm &&
+					kvmInstances[0] && { id: kvmInstances[0].kind, name: kvmInstances[0].name },
+				found.sync &&
+					!sync &&
+					syncInstances[0] && { id: syncInstances[0].kind, name: syncInstances[0].name },
+				found.automations &&
+					!automations &&
+					automationInstances[0] && {
+						id: automationInstances[0].kind,
+						name: automationInstances[0].name
+					},
 				...(allSwitches ?? [])
 					.filter((entry) => !entry.data)
 					.map(({ instance }) => ({ id: instance.name, name: instance.name })),
@@ -2004,6 +2331,14 @@ function build(config, revision, providers, named) {
 								...(synologyStorage?.volumes ?? []).map((/** @type {any} */ volume) => ({
 									...volume,
 									name: `${providers.synology.sourceName ?? 'synology'} ${volume.name}`
+								})),
+								...(incusStorage?.volumes ?? []).map((/** @type {any} */ volume) => ({
+									...volume,
+									name: `${providers.incus.sourceName ?? 'incus'} ${volume.name}`
+								})),
+								...(xcpngStorage?.volumes ?? []).map((/** @type {any} */ volume) => ({
+									...volume,
+									name: `${providers.xcpng.sourceName ?? 'xcpng'} ${volume.name}`
 								}))
 							],
 							// Les disques physiques : un SMART en défaut, un disque d'Unraid désactivé.
@@ -2035,6 +2370,10 @@ function build(config, revision, providers, named) {
 							speed,
 							home: home ? { data: home, specs: entitySpecs(configWidgets(config)) } : undefined,
 							router: router && { ...router, name: ROUTER_NAMES[routerKind ?? 'freebox'] },
+							printer3d,
+							kvm,
+							sync,
+							automations,
 							switches: (allSwitches ?? [])
 								.filter((entry) => entry.data)
 								.map(({ instance, data }) => ({
@@ -2202,8 +2541,14 @@ function build(config, revision, providers, named) {
 				addresses: Object.assign({}, addresses, ...hosts.map((host) => host.addresses)),
 				hosts: hosts.map(({ id, ip }) => ({ id, ip })),
 				gateway: gateway ?? '',
-				// La box, lue par sa source (Freebox à ce jour) : nommée, et sa ligne mesurée.
-				box: providers.freebox ? { name: 'FREEBOX', ip: resolve(providers.freebox.url) } : null,
+				// La box ou le routeur déclaré (Freebox, OPNsense, pfSense, MikroTik, UniFi, OpenWrt).
+				box:
+					routerKind && providers[routerKind]
+						? {
+								name: (ROUTER_NAMES[routerKind] ?? routerKind).toUpperCase(),
+								ip: resolve(providers[routerKind].url)
+							}
+						: null,
 				storages: [...(storages ?? []), ...hosts.flatMap((host) => host.storages)],
 				tunnel: tunnelRules ? { name: 'CLOUDFLARE', services: tunnelRules } : null,
 				caddy: metrics

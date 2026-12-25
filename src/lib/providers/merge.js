@@ -1,3 +1,10 @@
+import { mergeKvms } from './kvm.js';
+import { mergePrinters } from './printer3d.js';
+import { mergeBackupCards } from './backups-ext.js';
+import { mergeSync } from './sync.js';
+import { mergeAutomations } from './automations.js';
+import { mergeOllama } from './ollama.js';
+
 /**
  * Les relevés de plusieurs sources pour une seule carte. Une source injoignable est nommée (`offline`), les
  * autres restent affichées ; toutes injoignables, la carte passe hors ligne.
@@ -97,6 +104,8 @@ function kindOfNode(data) {
 	if (/truenas/i.test(spec)) return 'TRUENAS';
 	if (/synology|dsm/i.test(spec)) return 'DSM';
 	if (/beszel/i.test(spec)) return 'BESZEL';
+	if (/incus|lxd/i.test(spec)) return 'INCUS';
+	if (/xcp-ng|xen/i.test(spec)) return 'XCP-NG';
 	if (data?.top) return 'GLANCES';
 	return 'LINUX';
 }
@@ -275,7 +284,181 @@ export function mergeNodes(results, names, opts) {
 }
 
 /**
+ * Réunit plusieurs imprimantes 3D pour la carte `printer3d`.
+ * @param {PromiseSettledResult<any>[]} results
+ * @param {string[]} names
+ */
+export function mergePrintersCard(results, names) {
+	if (!results.some((r) => r.status === 'fulfilled' && r.value)) {
+		const failed = results.find((r) => r.status === 'rejected');
+		throw failed?.status === 'rejected' ? failed.reason : new Error('aucune imprimante joignable');
+	}
+	const printers = results.flatMap((result, i) => {
+		const name = names[i];
+		if (result.status === 'fulfilled' && Array.isArray(result.value?.printers)) {
+			return result.value.printers;
+		}
+		return [
+			{
+				id: name,
+				name,
+				engine: '3D',
+				state: 'idle',
+				online: false,
+				file: '',
+				progress: null,
+				layer: null,
+				totalLayers: null,
+				remainingMin: null,
+				nozzle: null,
+				nozzleTarget: null,
+				bed: null,
+				bedTarget: null,
+				chamber: null,
+				fanPct: null,
+				filaments: [],
+				error: 'Hors ligne',
+				hasSnapshot: false,
+				href: null
+			}
+		];
+	});
+	return { ...mergePrinters(printers), source: names.join(' + ') };
+}
+
+/**
+ * Réunit plusieurs KVM sur IP pour la carte `kvm`.
+ * @param {PromiseSettledResult<any>[]} results
+ * @param {string[]} names
+ */
+export function mergeKvmsCard(results, names) {
+	if (!results.some((r) => r.status === 'fulfilled' && r.value)) {
+		const failed = results.find((r) => r.status === 'rejected');
+		throw failed?.status === 'rejected' ? failed.reason : new Error('aucun KVM joignable');
+	}
+	const kvms = results.flatMap((result, i) => {
+		const name = names[i];
+		if (result.status === 'fulfilled' && Array.isArray(result.value?.kvms)) {
+			return result.value.kvms;
+		}
+		return [
+			{
+				id: name,
+				name,
+				engine: 'KVM',
+				online: false,
+				atxPower: null,
+				atxHdd: null,
+				hdmiReady: false,
+				resolution: '',
+				clients: 0,
+				msdConnected: false,
+				msdImage: '',
+				hasSnapshot: false,
+				canControl: false,
+				href: null
+			}
+		];
+	});
+	return { ...mergeKvms(kvms), source: names.join(' + ') };
+}
+
+/**
+ * Réunit plusieurs relevés de sauvegarde (Proxmox, PBS, Backrest, Kopia, Borgmatic, Duplicati).
+ * @param {PromiseSettledResult<any>[]} results
+ * @param {string[]} names
+ */
+export function mergeBackupsCard(results, names) {
+	const fulfilled = results.flatMap((r) => (r.status === 'fulfilled' && r.value ? [r.value] : []));
+	if (!fulfilled.length) {
+		const failed = results.find((r) => r.status === 'rejected');
+		throw failed?.status === 'rejected' ? failed.reason : new Error('aucune sauvegarde joignable');
+	}
+	return mergeBackupCards(fulfilled, names.join(' + '));
+}
+
+/**
+ * Réunit Syncthing et S3 (MinIO / Garage) dans la carte `sync`.
+ * @param {PromiseSettledResult<any>[]} results
+ * @param {string[]} names
+ */
+export function mergeSyncCard(results, names) {
+	const entries = results.flatMap((result, i) => {
+		if (result.status === 'fulfilled' && result.value) {
+			return [...(result.value.syncthing ?? []), ...(result.value.s3 ?? [])];
+		}
+		return [
+			{
+				kind: 's3',
+				engine: 'SYNC',
+				source: names[i],
+				online: false,
+				drivesOnline: 0,
+				drivesOffline: 1,
+				usedBytes: 0,
+				totalBytes: 0,
+				bucketsCount: 0,
+				buckets: []
+			}
+		];
+	});
+	if (!results.some((r) => r.status === 'fulfilled' && r.value)) {
+		const failed = results.find((r) => r.status === 'rejected');
+		throw failed?.status === 'rejected' ? failed.reason : new Error('aucune source sync joignable');
+	}
+	return mergeSync(entries, names.join(' + '));
+}
+
+/**
+ * Réunit GitLab CI, Woodpecker CI et n8n dans la carte `automations`.
+ * @param {PromiseSettledResult<any>[]} results
+ * @param {string[]} names
+ */
+export function mergeAutomationsCard(results, names) {
+	const runs = results.flatMap((r) => (r.status === 'fulfilled' && r.value ? [r.value] : []));
+	if (!runs.length) {
+		const failed = results.find((r) => r.status === 'rejected');
+		throw failed?.status === 'rejected'
+			? failed.reason
+			: new Error('aucune source automatisation joignable');
+	}
+	return mergeAutomations(runs, names.join(' + '));
+}
+
+/**
+ * Réunit l'assistant LLM et les serveurs Ollama / Open WebUI dans la carte `ai`.
+ * @param {PromiseSettledResult<any>[]} results
+ * @param {string[]} names
+ */
+export function mergeAiCard(results, names) {
+	const valid = results.flatMap((r) => (r.status === 'fulfilled' && r.value ? [r.value] : []));
+	if (!valid.length) {
+		const failed = results.find((r) => r.status === 'rejected');
+		throw failed?.status === 'rejected' ? failed.reason : new Error('aucune source IA joignable');
+	}
+	const assistant = valid.find((v) => typeof v.budget === 'number') ?? {};
+	const locals = valid.flatMap((v) =>
+		v.local ? (Array.isArray(v._locals) ? v._locals : [v.local]) : []
+	);
+	return {
+		...assistant,
+		source: names.join(' + '),
+		...(locals.length ? { local: mergeOllama(locals) } : {})
+	};
+}
+
+/**
  * Les cartes qui réunissent plusieurs sources (`merge`, instances.js), et comment.
  * @type {Record<string, (results: PromiseSettledResult<any>[], names: string[], opts?: { off?: Iterable<string> }) => any>}
  */
-export const MERGERS = { node: mergeNodes, guests: mergeGuests, storage: mergeStorage };
+export const MERGERS = {
+	node: mergeNodes,
+	guests: mergeGuests,
+	storage: mergeStorage,
+	printer3d: mergePrintersCard,
+	kvm: mergeKvmsCard,
+	backups: mergeBackupsCard,
+	sync: mergeSyncCard,
+	automations: mergeAutomationsCard,
+	ai: mergeAiCard
+};

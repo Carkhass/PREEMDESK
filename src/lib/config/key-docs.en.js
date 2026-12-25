@@ -245,6 +245,7 @@ export const DOCS_EN = {
 	'energy.includeHosts': 'true (default): include Linux Node Exporter hosts exposing RAPL watts.',
 	'energy.includeHomeAssistant': 'true (default): include Home Assistant power sensors (W / kW).',
 	'energy.entities': 'Optional list of Home Assistant power entities to count (instead of auto-detecting all home W/kW sensors).',
+	domains: 'Public domain names monitored via RDAP (expiration date and registrar inside the Certificates card).',
 	'energy.entities.*.entity': 'Power sensor entity ID (e.g. sensor.rack_power).',
 	'energy.entities.*.name': 'Display label shown in the Energy card.',
 	notify:

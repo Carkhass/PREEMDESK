@@ -518,6 +518,71 @@ const SAYS = {
 					: '',
 			level: s.watchedDown > 0 ? 'down' : s.errors > 0 ? 'warn' : undefined
 		};
+	},
+	printer3d: (d) => {
+		const printers = d.printers ?? [];
+		const printing = printers.filter((/** @type {any} */ p) => p.state === 'printing');
+		const errs = printers.filter(
+			(/** @type {any} */ p) => p.state === 'error' || p.online === false
+		).length;
+		const lead = printing[0];
+		return {
+			level: errs > 0 ? 'warn' : undefined,
+			idle: printing.length === 0 && errs === 0,
+			text: join(
+				lead && `${lead.name} ${num(lead.progress) !== null ? `${lead.progress}%` : ''}`.trim(),
+				errs > 0 && t('{n} en erreur', { n: errs }),
+				!lead && !errs && `${printers.length} ${t('PRÊTE').toLowerCase()}`
+			),
+			short:
+				lead && num(lead.progress) !== null
+					? `${lead.progress}%`
+					: errs > 0
+						? t('{n} en erreur', { n: errs })
+						: `${printers.length}`,
+			ratio: lead && num(lead.progress) !== null ? part(lead.progress) : undefined,
+			tone: 'neutral'
+		};
+	},
+	kvm: (d) => {
+		const online = num(d.online) ?? 0;
+		const total = num(d.total) ?? (d.kvms ?? []).length;
+		const down = Math.max(0, total - online);
+		return {
+			level: down > 0 ? 'warn' : undefined,
+			text: total ? `${online}/${total} ${t('en ligne')}` : '',
+			short: total ? `${online}/${total}` : ''
+		};
+	},
+	sync: (d) => {
+		const errs = num(d.errorCount) ?? 0;
+		const syncing = num(d.syncingCount) ?? 0;
+		const folders = (d.folders ?? []).length;
+		const s3 = (d.s3 ?? []).length;
+		return {
+			level: errs > 0 ? 'warn' : undefined,
+			text: join(
+				errs > 0 && t('{n} erreur(s)', { n: errs }),
+				syncing > 0 && `${syncing} sync`,
+				folders > 0 && `${folders} ${t('dossiers')}`,
+				s3 > 0 && `${s3} S3`
+			),
+			short: errs > 0 ? t('{n} err.', { n: errs }) : folders ? `${folders}` : s3 ? `${s3} S3` : ''
+		};
+	},
+	automations: (d) => {
+		const fails = num(d.failures24h) ?? 0;
+		const total = num(d.total) ?? (d.runs ?? []).length;
+		const running = num(d.runningCount) ?? 0;
+		return {
+			level: fails > 0 ? 'warn' : undefined,
+			text: join(
+				fails > 0 && t('{n} échec(s)', { n: fails }),
+				running > 0 && `${running} ${t('EN COURS').toLowerCase()}`,
+				`${total} ${t('flux')}`
+			),
+			short: fails > 0 ? t('{n} échec(s)', { n: fails }) : running > 0 ? `${running}` : `${total}`
+		};
 	}
 };
 

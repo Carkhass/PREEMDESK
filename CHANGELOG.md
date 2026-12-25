@@ -5,6 +5,23 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Lot 5 — Nouvelles cartes & intégrations homelab.**
+  - **Imprimantes 3D (`IMPRESSION 3D`) & KVM sur IP (`KVM // IP`).** Support natif de **Bambu Lab** (TLS MQTT LAN
+    port 8883 sans dépendance externe), **Klipper / Moonraker**, **OctoPrint** (avancement, couches, températures
+    buse/plateau/chambre, bobines AMS, aperçu caméra proxy `/api/hardware/snapshot`) et **PiKVM / JetKVM / NanoKVM**
+    (état ATX, signal HDMI + aperçu, ISO monté, ouverture console, impulsion ATX réservée au mode admin +
+    `PREEMDESK_ACTIONS=1`).
+  - **Sauvegardes hors Proxmox unifiées (`SAUVEGARDES`).** Ajout de **Backrest (Restic)**, **Kopia**, **Borgmatic**
+    (JSON ou `/metrics`) et **Duplicati** dans la carte `backups`, avec filtres **`TOUS`** | **`HORS PROXMOX`** |
+    **`PROXMOX`** et pastille moteur.
+  - **Stockage & Fichiers (`FICHIERS // SYNC & S3`).** Nouvelle carte `sync` pour **Syncthing** natif (dossiers,
+    %, pairs en ligne, conflits/erreurs) et **MinIO / Garage S3** (nœuds/disques, quota, top buckets).
+  - **CI / Automatisations (`AUTOMATISATIONS // CI`) & IA locale (`IA`).** Nouvelle carte `automations` (**GitLab CI**,
+    **Woodpecker CI**, **n8n**) et extension de la carte `ai` avec un onglet **`LOCAL`** pour **Ollama / Open WebUI**
+    (modèles chargés en VRAM, quantification, contexte et jauge GPU).
+  - **Hyperviseurs & Réseau alternatifs.** Intégration native d’**Incus / LXD** et **XCP-ng / Xen Orchestra** dans
+    `node`/`guests`/`storage`, **pfSense** et **MikroTik (RouterOS REST)** dans `router` (+ IP WAN), **wg-easy**
+    (WireGuard) dans `remote`, et suivi RDAP d’expiration des **domaines** (`domains:`) dans `certificates`.
 - **Lot 4 — Export & Topologie totale 2D (`PLAN 2D`).**
   - **Vue Plan 2D (`PLAN 2D`) en arbre horizontal & plein écran.** Bascule avec glitch rouge/cyan entre **`3D ISO`** et
     **`PLAN 2D`** (`src/lib/widgets/topology/blueprint.js` & `Blueprint2D.svelte`) : hyperviseurs alignés côte à côte

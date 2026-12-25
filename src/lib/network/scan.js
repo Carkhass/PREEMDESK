@@ -41,7 +41,16 @@ export const SCAN_PROBES = [
 	{ port: 80, path: '/', hints: ['pihole', 'adguard', 'shelly', 'unraid', 'openwrt', 'nextcloud'] },
 	{ port: 443, tls: true, path: '/', hints: ['truenas', 'unraid', 'opnsense', 'unifi', 'pihole'] },
 	{ port: 3493, hints: ['nut'] },
-	{ port: 3551, hints: ['apcupsd'] }
+	{ port: 3551, hints: ['apcupsd'] },
+	{ port: 7125, path: '/server/info', hints: ['moonraker'] },
+	{ port: 8384, path: '/', hints: ['syncthing'] },
+	{ port: 11434, path: '/', hints: ['ollama'] },
+	{ port: 5678, path: '/', hints: ['n8n'] },
+	{ port: 9898, path: '/', hints: ['backrest'] },
+	{ port: 51515, tls: true, path: '/', hints: ['kopia'] },
+	{ port: 8200, path: '/', hints: ['duplicati'] },
+	{ port: 51821, path: '/', hints: ['wgeasy'] },
+	{ port: 8443, tls: true, path: '/1.0', hints: ['incus'] }
 ];
 
 export const SCAN_PORTS = [...new Set(SCAN_PROBES.map((p) => p.port))];
@@ -219,8 +228,43 @@ export function fingerprintHttp(sample) {
 	if (sample.port === 32400 || text.includes('mediacontainer') || text.includes('plex')) {
 		return hit('plex', 'Plex', 'Médias', `HTTP ${sample.status}`);
 	}
+	if (sample.port === 9000 && (text.includes('minio') || server.includes('minio'))) {
+		return hit('minio', 'MinIO S3', 'Infrastructure', `HTTP ${sample.status}`);
+	}
 	if (sample.port === 9443 || sample.port === 9000 || text.includes('portainer')) {
 		return hit('portainer', 'Portainer', 'Infrastructure', `HTTP ${sample.status}`);
+	}
+	if (
+		sample.port === 7125 ||
+		text.includes('moonraker') ||
+		text.includes('mainsail') ||
+		text.includes('fluidd')
+	) {
+		return hit('moonraker', 'Klipper (Moonraker)', 'Maison', `HTTP ${sample.status}`);
+	}
+	if (sample.port === 8384 || text.includes('syncthing')) {
+		return hit('syncthing', 'Syncthing', 'Infrastructure', `HTTP ${sample.status}`);
+	}
+	if (sample.port === 11434 || text.includes('ollama is running')) {
+		return hit('ollama', 'Ollama', 'Outils', `HTTP ${sample.status}`);
+	}
+	if (sample.port === 5678 || text.includes('n8n')) {
+		return hit('n8n', 'n8n', 'Outils', `HTTP ${sample.status}`);
+	}
+	if (sample.port === 9898 || text.includes('backrest')) {
+		return hit('backrest', 'Backrest', 'Infrastructure', `HTTP ${sample.status}`);
+	}
+	if (sample.port === 51515 || text.includes('kopia')) {
+		return hit('kopia', 'Kopia', 'Infrastructure', `HTTP ${sample.status}`);
+	}
+	if (sample.port === 8200 || text.includes('duplicati')) {
+		return hit('duplicati', 'Duplicati', 'Infrastructure', `HTTP ${sample.status}`);
+	}
+	if (sample.port === 51821 || text.includes('wg-easy')) {
+		return hit('wgeasy', 'WireGuard (wg-easy)', 'Réseau', `HTTP ${sample.status}`);
+	}
+	if (sample.port === 8443 || text.includes('incus') || text.includes('"server_name"')) {
+		return hit('incus', 'Incus / LXD', 'Infrastructure', `HTTP ${sample.status}`);
 	}
 	if (sample.port === 2283 || text.includes('"res":"pong"') || text.includes('immich')) {
 		return hit('immich', 'Immich', 'Médias', `HTTP ${sample.status}`);

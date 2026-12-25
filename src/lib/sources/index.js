@@ -71,6 +71,26 @@ import scrutiny from './scrutiny.js';
 import tailscale from './tailscale.js';
 import headscale from './headscale.js';
 import llm from './llm.js';
+import bambulab from './bambulab.js';
+import moonraker from './moonraker.js';
+import octoprint from './octoprint.js';
+import pikvm from './pikvm.js';
+import jetkvm from './jetkvm.js';
+import backrest from './backrest.js';
+import kopia from './kopia.js';
+import borgmatic from './borgmatic.js';
+import duplicati from './duplicati.js';
+import syncthing from './syncthing.js';
+import minio from './minio.js';
+import gitlab from './gitlab.js';
+import woodpecker from './woodpecker.js';
+import n8n from './n8n.js';
+import ollama from './ollama.js';
+import incus from './incus.js';
+import xcpng from './xcpng.js';
+import pfsense from './pfsense.js';
+import mikrotik from './mikrotik.js';
+import wgeasy from './wgeasy.js';
 
 /**
  * Enveloppe une fiche de source pour lire sa traduction anglaise (`sources.en.js`) quand `locale` est en anglais.
@@ -213,7 +233,27 @@ const RAW_SOURCES = [
 	llm,
 	ical,
 	speedtestTracker,
-	myspeed
+	myspeed,
+	bambulab,
+	moonraker,
+	octoprint,
+	pikvm,
+	jetkvm,
+	backrest,
+	kopia,
+	borgmatic,
+	duplicati,
+	syncthing,
+	minio,
+	gitlab,
+	woodpecker,
+	n8n,
+	ollama,
+	incus,
+	xcpng,
+	pfsense,
+	mikrotik,
+	wgeasy
 ];
 
 /** @type {import('./common.js').Source[]} */

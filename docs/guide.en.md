@@ -231,16 +231,16 @@ Things Preemdesk does out of the box—or that are worth knowing about.
 - **Filter by group.** Choose a group at the top of the Services card to show its tiles. Custom and imported
   groups get buttons too. On a phone, scroll the row sideways. Select the same group again or choose **ALL**
   to clear the filter.
-- **Hosts, Storage & Containers.** Proxmox, Unraid, TrueNAS, Synology DSM, Linux via Node Exporter (`docs/probes.en.md`),
+- **Hosts, Storage & Containers.** Proxmox, Unraid, TrueNAS, Synology DSM, **Incus / LXD**, **XCP-ng (Xen Orchestra)**, Linux via Node Exporter (`docs/probes.en.md`),
   Glances (with live `TOP`), and Beszel. CPU ring/heartbeat/oscilloscope/ridgeline views, RAM matrix, 5-min temperature
   means, multi-source Storage with 4 views (**Bars**, **Donut**, **Bays**, **Columns**) and **SMART** hover tooltips on
-  both volumes and physical disks (Proxmox, Unraid, Synology, Scrutiny), Proxmox & PBS backups, Docker/Portainer
-  containers (with live per-container `LOGS`, LAN + admin session, secrets redacted), WUD/Cup image updates, and NUT /
+  both volumes and physical disks (Proxmox, Unraid, Synology, Scrutiny), unified Proxmox/PBS & external backups (**Backrest/Restic**, **Kopia**, **Borgmatic**, **Duplicati**), **Files & Sync** (**Syncthing**, **MinIO / Garage S3**), Docker/Portainer
+  containers (with live per-container `LOGS`, LAN + admin session, secrets redacted), WUD/Cup image updates, **Automations & CI** (**GitLab CI**, **Woodpecker CI**, **n8n**), local GPU/VRAM inference (**Ollama / Open WebUI** in the AI card), **IP // KVM** (**PiKVM**, **JetKVM / NanoKVM**, admin ATX actions), **3D Printing** (**Bambu Lab** LAN MQTT 8883, **Klipper / Moonraker**, **OctoPrint**), and NUT /
   apcupsd UPS with 1-year history.
 - **Network.** Zero-install TCP latency/jitter/loss monitoring, built-in LibreSpeed test (or Speedtest Tracker /
-  MySpeed), per-interface traffic graphs, Freebox/OPNsense/UniFi/OpenWrt router metrics, Cloudflare Tunnel + DNS filters
-  (AdGuard, Pi-hole, Technitium), automatic HTTPS certificate checks (including Caddy, NPM, Traefik), Uptime Kuma /
-  Gatus, CrowdSec bans, Tailscale / Headscale expiring keys, interactive 3D PCB **Topology** (left/right-drag orbit,
+  MySpeed), per-interface traffic graphs, Freebox/OPNsense/pfSense/MikroTik/UniFi/OpenWrt router metrics (+ WAN IP), Cloudflare Tunnel + DNS filters
+  (AdGuard, Pi-hole, Technitium), automatic HTTPS certificate + RDAP domain expiry checks (`domains:`, Caddy, NPM, Traefik), Uptime Kuma /
+  Gatus, CrowdSec bans, Tailscale / Headscale / WireGuard (`wg-easy`) peers, interactive 3D PCB **Topology** (left/right-drag orbit,
   wheel & `− / % / +` zoom, named floor zones, clickable `DATA` card, **`2D PLAN`** horizontal tree view & fullscreen with **EXPORT** to standalone SVG / 2× PNG and optional **Anonymize**, also available on **LOCAL NETWORK**), and 45° PCB **Flow** with collapsible macro
   hosts and per-host service zoom. Each declared Proxmox gets its own plate in Topology; a second one's guests carry its
   source name (`pve-garage/205`).

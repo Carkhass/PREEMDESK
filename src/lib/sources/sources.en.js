@@ -871,5 +871,251 @@ export const SOURCES_EN = {
 			url: 'Local Shelly device URL (http://IP).',
 			key: 'Optional password on Gen1 (Basic auth, admin user).'
 		}
+	},
+	bambulab: {
+		name: 'Bambu Lab (LAN MQTT)',
+		help: 'Bambu Lab 3D printer telemetry on local LAN (TLS MQTT port 8883): job progress, layers, temps and AMS spools.',
+		fields: {
+			host: { label: 'Printer IP address' },
+			serial: { label: 'Serial number' },
+			key: { label: 'LAN access code' }
+		},
+		docs: {
+			'': 'Bambu Lab LAN MQTT (port 8883): reads print state, layers, temperatures and AMS filament trays directly.',
+			host: 'Printer LAN IPv4 address.',
+			serial: '15-character printer serial number shown on the LCD screen.',
+			key: '8-character LAN Only access code.'
+		}
+	},
+	moonraker: {
+		name: 'Klipper (Moonraker)',
+		help: '3D printer running Klipper / Mainsail / Fluidd via Moonraker API: progress, temperatures and webcam snapshot.',
+		fields: {
+			url: { label: 'Moonraker URL' },
+			key: { label: 'API key (optional)' }
+		},
+		docs: {
+			'': 'Moonraker (Klipper, port 7125): job state, progress, temperatures and optional webcam preview.',
+			url: 'Moonraker HTTP URL (port 7125 by default, or Mainsail / Fluidd proxy).',
+			key: 'Optional X-Api-Key if Preemdesk is not listed under trusted_clients.'
+		}
+	},
+	octoprint: {
+		name: 'OctoPrint',
+		help: 'OctoPrint 3D printer control server: job progress, ETA, nozzle/bed temperatures and webcam.',
+		fields: {
+			url: { label: 'OctoPrint URL' },
+			key: { label: 'API key' }
+		},
+		docs: {
+			'': 'OctoPrint REST API: /api/job, /api/printer and optional webcam snapshot.',
+			key: 'OctoPrint Application Key.'
+		}
+	},
+	pikvm: {
+		name: 'PiKVM',
+		help: 'PiKVM IP-KVM: ATX power state, HDMI signal, mounted ISO image, video snapshot and admin-gated ATX actions.',
+		fields: {
+			url: { label: 'PiKVM URL' },
+			login: { label: 'Credentials' }
+		},
+		docs: {
+			'': 'PiKVM REST API: ATX status, HDMI streamer, MSD virtual image and console link.',
+			login: 'PiKVM credentials in user!password format.',
+			insecure: 'Accept PiKVM self-signed HTTPS certificate.'
+		}
+	},
+	jetkvm: {
+		name: 'JetKVM / NanoKVM',
+		help: 'JetKVM or NanoKVM IP-KVM: online status, video capture and direct console opening.',
+		fields: {
+			url: { label: 'KVM URL' },
+			key: { label: 'Access token (optional)' }
+		},
+		docs: {
+			'': 'JetKVM / NanoKVM: device status, HDMI resolution and console access.',
+			key: 'Optional Bearer token for protected NanoKVM / JetKVM instances.'
+		}
+	},
+	backrest: {
+		name: 'Backrest (Restic)',
+		help: 'Restic web UI: backup plan status, latest snapshot per plan, repository size and recent errors.',
+		fields: {
+			url: { label: 'URL' },
+			login: { label: 'Credentials' }
+		},
+		docs: {
+			'': 'Backrest (Restic, port 9898): plans, latest snapshots, storage size and errors in the Backups card.',
+			login: 'Optional HTTP Basic credentials in user!password format.'
+		}
+	},
+	kopia: {
+		name: 'Kopia Server',
+		help: 'Kopia backups: age of latest snapshot per source, total size and task errors.',
+		fields: {
+			url: { label: 'URL' },
+			login: { label: 'Credentials' }
+		},
+		docs: {
+			'': 'Kopia Server (port 51515): tracked sources, latest snapshots and errors in the Backups card.',
+			login: 'Kopia server credentials in user!password format.'
+		}
+	},
+	borgmatic: {
+		name: 'Borgmatic',
+		help: 'Borgmatic backups via JSON endpoint or Prometheus exporter (`/metrics`): last backup age, dedup size and errors.',
+		fields: {
+			url: { label: 'Metrics or API URL' },
+			key: { label: 'Bearer token (optional)' }
+		},
+		docs: {
+			'': 'Borgmatic: reads either a Prometheus `/metrics` exporter or JSON repositories status.',
+			key: 'Optional Bearer token.'
+		}
+	},
+	duplicati: {
+		name: 'Duplicati',
+		help: 'Duplicati backup jobs: age of last run, destination size and reported errors.',
+		fields: {
+			url: { label: 'URL' },
+			key: { label: 'Password or token' }
+		},
+		docs: {
+			'': 'Duplicati (port 8200): backup jobs, last run age, size and status in the Backups card.',
+			key: 'Duplicati web UI password or Bearer token.'
+		}
+	},
+	syncthing: {
+		name: 'Syncthing',
+		help: 'Synchronized folders, sync percentage, online peers, conflicts and live rates in the Files // Sync & S3 card.',
+		fields: {
+			url: { label: 'URL' },
+			key: { label: 'API key' }
+		},
+		docs: {
+			'': 'Syncthing (port 8384): folders, sync status, conflicts and peer count.',
+			key: 'Syncthing X-API-Key.'
+		}
+	},
+	minio: {
+		name: 'MinIO / Garage S3',
+		help: 'S3 object storage (MinIO or Garage): node/drive health, quota usage and buckets in the Files // Sync & S3 card.',
+		fields: {
+			url: { label: 'S3 or Admin URL' },
+			key: { label: 'Metrics / Admin Bearer token (optional)' }
+		},
+		docs: {
+			'': 'MinIO (`/minio/v2/metrics/cluster`) or Garage Admin (`/v1/status` + `/v1/bucket?list`).',
+			key: 'Optional Bearer token for protected MinIO metrics or Garage Admin API.'
+		}
+	},
+	gitlab: {
+		name: 'GitLab CI',
+		help: 'Recent CI/CD pipelines, runner status and 24h failures in the Automations // CI card.',
+		fields: {
+			url: { label: 'GitLab URL' },
+			key: { label: 'API token' }
+		},
+		docs: {
+			'': 'GitLab CI: recent pipelines across accessible projects and runner online counts.',
+			key: 'GitLab Personal Access Token with read_api scope.'
+		}
+	},
+	woodpecker: {
+		name: 'Woodpecker CI',
+		help: 'Recent Woodpecker CI pipelines and 24h failures in the Automations // CI card.',
+		fields: {
+			url: { label: 'Woodpecker URL' },
+			key: { label: 'API token' }
+		},
+		docs: {
+			'': 'Woodpecker CI: active repositories and latest pipeline runs.',
+			key: 'Woodpecker personal Bearer token.'
+		}
+	},
+	n8n: {
+		name: 'n8n',
+		help: 'Active workflows, recent executions and 24h failures in the Automations // CI card.',
+		fields: {
+			url: { label: 'n8n URL' },
+			key: { label: 'API key' }
+		},
+		docs: {
+			'': 'n8n (port 5678): active workflows and latest execution status.',
+			key: 'n8n X-N8N-API-KEY.'
+		}
+	},
+	ollama: {
+		name: 'Ollama / Open WebUI',
+		help: 'Models currently loaded in VRAM, GPU allocation, active context length and installed models in the AI card (Local tab).',
+		fields: {
+			url: { label: 'Ollama or Open WebUI URL' },
+			key: { label: 'Bearer token (optional)' },
+			vramGb: { label: 'Total GPU VRAM (GB, optional)' }
+		},
+		docs: {
+			'': 'Ollama (:11434) or Open WebUI: models loaded in GPU memory (/api/ps) and available models (/api/tags).',
+			vramGb: 'Total GPU VRAM capacity in GB to scale the usage bar.'
+		}
+	},
+	incus: {
+		name: 'Incus / LXD',
+		help: 'Incus / LXD hypervisor (port 8443): host metrics, containers/VMs in Guests and storage pools in Storage.',
+		fields: {
+			url: { label: 'URL' },
+			key: { label: 'TLS / Bearer token (optional)' }
+		},
+		docs: {
+			'': 'Incus / LXD (/1.0): host overview, instances and storage pools.',
+			key: 'Optional Bearer token when behind an authenticating proxy.'
+		}
+	},
+	xcpng: {
+		name: 'XCP-ng (Xen Orchestra)',
+		help: 'XCP-ng pool via Xen Orchestra REST API: hosts, VMs and storage repositories.',
+		fields: {
+			url: { label: 'Xen Orchestra URL' },
+			key: { label: 'XO API token' }
+		},
+		docs: {
+			'': 'XCP-ng via Xen Orchestra (/rest/v0): pool host, VMs and storage repositories.',
+			key: 'Xen Orchestra authenticationToken.'
+		}
+	},
+	pfsense: {
+		name: 'pfSense',
+		help: 'pfSense router with pfSense-pkg-RESTAPI v2: WAN link state, traffic rates, gateways and ARP devices.',
+		fields: {
+			url: { label: 'URL' },
+			key: { label: 'API key (X-API-Key)' }
+		},
+		docs: {
+			'': 'pfSense REST API v2: gateway state, WAN byte counters and ARP table in the Box card.',
+			key: 'pfSense RESTAPI v2 X-API-Key.'
+		}
+	},
+	mikrotik: {
+		name: 'MikroTik (RouterOS)',
+		help: 'MikroTik RouterOS 7+ router via REST API (`/rest/`): WAN state, Rx/Tx throughput, DHCP leases and WireGuard peers.',
+		fields: {
+			url: { label: 'URL' },
+			login: { label: 'Credentials' }
+		},
+		docs: {
+			'': 'MikroTik RouterOS 7 (`/rest/`): WAN counters, DHCP leases and WireGuard peers in Box and LAN.',
+			login: 'Read-only RouterOS credentials in user!password format.'
+		}
+	},
+	wgeasy: {
+		name: 'WireGuard (wg-easy)',
+		help: 'WireGuard peers, latest handshake and Rx/Tx traffic via wg-easy in the VPN card.',
+		fields: {
+			url: { label: 'wg-easy URL' },
+			key: { label: 'Password or token' }
+		},
+		docs: {
+			'': 'wg-easy (port 51821): WireGuard clients and recent handshake online state in the VPN card.',
+			key: 'wg-easy web interface password.'
+		}
 	}
 };

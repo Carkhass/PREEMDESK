@@ -818,6 +818,7 @@ function buildDemo(lang) {
 			source: 'freebox',
 			state: 'up',
 			media: 'ftth',
+			wanIp: '82.64.142.19',
 			down: 38_400_000,
 			up: 2_100_000,
 			maxDown: 1_000_000_000,
@@ -972,6 +973,22 @@ function buildDemo(lang) {
 					days: 84,
 					issuer: 'ZeroSSL'
 				}
+			],
+			domains: [
+				{
+					domain: 'homelab.example.org',
+					state: 'ok',
+					days: 214,
+					registrar: 'OVHcloud',
+					expiresAt: new Date(Date.now() + 214 * 86400000).toISOString()
+				},
+				{
+					domain: 'media-vault.org',
+					state: 'soon',
+					days: 19,
+					registrar: 'Cloudflare',
+					expiresAt: new Date(Date.now() + 19 * 86400000).toISOString()
+				}
 			]
 		},
 		uptime: {
@@ -1117,13 +1134,35 @@ function buildDemo(lang) {
 		},
 		backups: {
 			source: 'demo',
-			total: 7,
+			total: 9,
 			failed: 0,
 			late: 1,
 			maxDays: 8,
 			task: { ageMs: 19 * 3600000, ok: true, status: 'OK' },
 			store: { used: 412 * 1024 ** 3, total: 1800 * 1024 ** 3 },
 			items: [
+				{
+					id: 'backrest:appdata-s3',
+					kind: 'ext',
+					group: 'external',
+					engine: 'BACKREST',
+					name: 'appdata → Backblaze B2',
+					state: 'ok',
+					ageMs: 4 * 3600000,
+					size: 18.4 * 1024 ** 3,
+					count: 1
+				},
+				{
+					id: 'kopia:photos-nas',
+					kind: 'ext',
+					group: 'external',
+					engine: 'KOPIA',
+					name: 'nas:/volume1/photos',
+					state: 'ok',
+					ageMs: 11 * 3600000,
+					size: 146 * 1024 ** 3,
+					count: 1
+				},
 				{
 					id: '108',
 					kind: 'vm',
@@ -2204,7 +2243,230 @@ function demoLan(pick) {
 				]
 			},
 			(m) => `demo-${m.slice(-2)}`
-		)
+		),
+		ai: {
+			source: 'demo',
+			ready: true,
+			message: '',
+			level: 'facts',
+			budget: 100_000,
+			used: 18_420,
+			week: 142_000,
+			month: 618_000,
+			year: 2_840_000,
+			model: 'gemini-2.5-flash',
+			format: 'openai',
+			local: {
+				runningCount: 2,
+				installedCount: 7,
+				usedVramBytes: 17.6 * 1024 ** 3,
+				totalVramBytes: 24 * 1024 ** 3,
+				running: [
+					{
+						name: 'qwen2.5-coder:14b-instruct-q5_K_M',
+						source: 'ollama',
+						vramBytes: 11.4 * 1024 ** 3,
+						params: '14B',
+						quant: 'Q5_K_M',
+						contextLength: 32768
+					},
+					{
+						name: 'nomic-embed-text:latest',
+						source: 'ollama',
+						vramBytes: 6.2 * 1024 ** 3,
+						params: '137M',
+						quant: 'F16',
+						contextLength: 8192
+					}
+				]
+			}
+		},
+		printer3d: {
+			source: 'bambu-x1c + voron-v0',
+			printing: 1,
+			errors: 0,
+			printers: [
+				{
+					id: 'bambu-x1c',
+					name: 'Bambu Lab X1C',
+					engine: 'BAMBU',
+					state: 'printing',
+					online: true,
+					file: 'gridfinity_rack_tray_v3',
+					progress: 68,
+					layer: 142,
+					totalLayers: 210,
+					remainingMin: 34,
+					nozzle: 220,
+					nozzleTarget: 220,
+					bed: 60,
+					bedTarget: 60,
+					chamber: 38,
+					fanPct: 70,
+					filaments: [
+						{ slot: '1-1', material: 'PLA+', color: '#fcee0a' },
+						{ slot: '1-2', material: 'PETG', color: '#3ad6e0' },
+						{ slot: '1-3', material: 'ABS', color: '#1a1a1a' },
+						{ slot: '1-4', material: 'TPU', color: '#ff3b30' }
+					],
+					error: '',
+					hasSnapshot: false,
+					href: null
+				},
+				{
+					id: 'voron-v0',
+					name: 'Voron V0.2',
+					engine: 'KLIPPER',
+					state: 'idle',
+					online: true,
+					file: '',
+					progress: 0,
+					layer: null,
+					totalLayers: null,
+					remainingMin: null,
+					nozzle: 28,
+					nozzleTarget: 0,
+					bed: 26,
+					bedTarget: 0,
+					chamber: null,
+					fanPct: 0,
+					filaments: [],
+					error: '',
+					hasSnapshot: false,
+					href: null
+				}
+			]
+		},
+		kvm: {
+			source: 'pikvm-nas',
+			online: 1,
+			total: 1,
+			kvms: [
+				{
+					id: 'pikvm-nas',
+					name: 'PiKVM NAS-01',
+					engine: 'PIKVM',
+					online: true,
+					atxPower: true,
+					atxHdd: true,
+					hdmiReady: true,
+					resolution: '1920×1080 @60Hz',
+					clients: 0,
+					msdConnected: true,
+					msdImage: 'proxmox-ve_8.3-1.iso',
+					hasSnapshot: false,
+					canControl: false,
+					href: null
+				}
+			]
+		},
+		sync: {
+			source: 'syncthing + minio-s3',
+			syncingCount: 1,
+			errorCount: 0,
+			syncthing: [
+				{
+					kind: 'syncthing',
+					source: 'syncthing',
+					onlinePeers: 3,
+					totalPeers: 4
+				}
+			],
+			folders: [
+				{
+					id: 'obsidian-vault',
+					source: 'syncthing',
+					name: 'Obsidian Vault',
+					state: 'idle',
+					pct: 100,
+					globalBytes: 420 * 1024 ** 2,
+					errors: 0
+				},
+				{
+					id: 'camera-raws',
+					source: 'syncthing',
+					name: 'Photos RAW',
+					state: 'syncing',
+					pct: 74,
+					globalBytes: 84 * 1024 ** 3,
+					errors: 0
+				}
+			],
+			s3: [
+				{
+					kind: 's3',
+					engine: 'MINIO',
+					source: 'minio-s3',
+					online: true,
+					usedBytes: 620 * 1024 ** 3,
+					totalBytes: 2000 * 1024 ** 3,
+					drivesOnline: 4,
+					drivesOffline: 0,
+					bucketsCount: 5,
+					buckets: [
+						{ name: 'restic-backups', bytes: 380 * 1024 ** 3, objects: 92410 },
+						{ name: 'immich-archive', bytes: 190 * 1024 ** 3, objects: 41200 },
+						{ name: 'loki-logs', bytes: 50 * 1024 ** 3, objects: 18500 }
+					]
+				}
+			]
+		},
+		automations: {
+			source: 'gitlab + n8n',
+			hasCi: true,
+			hasN8n: true,
+			runnersOnline: 2,
+			runnersTotal: 2,
+			failures24h: 1,
+			runningCount: 1,
+			total: 4,
+			runs: [
+				{
+					id: '1',
+					kind: 'ci',
+					engine: 'GITLAB',
+					name: 'homelab/infra-ansible',
+					ref: 'main',
+					status: 'running',
+					ageMs: 90_000,
+					durationSec: null,
+					href: null
+				},
+				{
+					id: '2',
+					kind: 'n8n',
+					engine: 'N8N',
+					name: 'Backup Alert → Discord',
+					ref: 'actif',
+					status: 'failed',
+					ageMs: 3200_000,
+					durationSec: null,
+					href: null
+				},
+				{
+					id: '3',
+					kind: 'ci',
+					engine: 'GITLAB',
+					name: 'homelab/caddy-routes',
+					ref: 'main',
+					status: 'ok',
+					ageMs: 5 * 3600_000,
+					durationSec: 47,
+					href: null
+				},
+				{
+					id: '4',
+					kind: 'n8n',
+					engine: 'N8N',
+					name: 'Daily Digest → Telegram',
+					ref: 'actif',
+					status: 'ok',
+					ageMs: 9 * 3600_000,
+					durationSec: null,
+					href: null
+				}
+			]
+		}
 	};
 }
 

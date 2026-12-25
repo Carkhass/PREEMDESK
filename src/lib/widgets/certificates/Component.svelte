@@ -33,6 +33,12 @@
 			.filter(Boolean)
 			.join(' · ');
 	const fine = $derived(data ? data.total - data.expired - data.soon : 0);
+	const domains = $derived(/** @type {any[]} */ (data?.domains ?? []));
+	let tab = $state(/** @type {'certs' | 'domains'} */ ('certs'));
+	const hasBoth = $derived(Boolean((data?.rows?.length ?? 0) > 0 && domains.length > 0));
+	const effectiveTab = $derived(
+		hasBoth ? tab : domains.length && !(data?.rows?.length ?? 0) ? 'domains' : 'certs'
+	);
 	/** La plus longue valeur de chaque colonne, en caractères : la police est à chasse fixe. */
 	const widest = (/** @type {(row: any) => string} */ text) =>
 		Math.max(
@@ -54,24 +60,62 @@
 	{/snippet}
 
 	<div class="wrap font-mono" style:--host="{hostCh}ch" style:--issuer="{issuerCh}ch">
-		<div class="row head cw-label" aria-hidden="true">
-			<span></span><span>{t('HÔTE')}</span><span class="issuer">{t('ÉMETTEUR')}</span><span
-				class="num">{t('RESTE')}</span
-			>
-		</div>
-		<ul class="list">
-			{#each data.rows as row (row.origin)}
-				<li class="row" data-state={row.state} data-search title={hint(row)}>
-					<span class="dot" aria-hidden="true"></span>
-					<span class="name cw-clip" use:autoScroll={row.host}><span>{row.host}</span></span>
-					<span class="issuer cw-clip" use:autoScroll={row.reason ?? row.issuer}
-						><span>{row.reason ?? row.issuer}</span></span
-					>
-					<span class="num">{row.days === null ? '' : t('{days} j', { days: row.days })}</span>
-					<span class="sr-only">{STATE_WORDS[row.state]}</span>
-				</li>
-			{/each}
-		</ul>
+		{#if hasBoth}
+			<div class="tabs">
+				<button
+					type="button"
+					class:active={effectiveTab === 'certs'}
+					onclick={() => (tab = 'certs')}
+				>
+					TLS ({data.total})
+				</button>
+				<button
+					type="button"
+					class:active={effectiveTab === 'domains'}
+					onclick={() => (tab = 'domains')}
+				>
+					{t('DOMAINES')} ({domains.length})
+				</button>
+			</div>
+		{/if}
+		{#if effectiveTab === 'domains'}
+			<div class="row head cw-label" aria-hidden="true">
+				<span></span><span>{t('DOMAINE')}</span><span class="issuer">{t('REGISTRAR')}</span><span
+					class="num">{t('RESTE')}</span
+				>
+			</div>
+			<ul class="list">
+				{#each domains as d (d.domain)}
+					<li class="row" data-state={d.state} data-search>
+						<span class="dot" aria-hidden="true"></span>
+						<span class="name cw-clip" use:autoScroll={d.domain}><span>{d.domain}</span></span>
+						<span class="issuer cw-clip" use:autoScroll={d.registrar || 'RDAP'}
+							><span>{d.registrar || 'RDAP'}</span></span
+						>
+						<span class="num">{d.days === null ? '—' : t('{days} j', { days: d.days })}</span>
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<div class="row head cw-label" aria-hidden="true">
+				<span></span><span>{t('HÔTE')}</span><span class="issuer">{t('ÉMETTEUR')}</span><span
+					class="num">{t('RESTE')}</span
+				>
+			</div>
+			<ul class="list">
+				{#each data.rows as row (row.origin)}
+					<li class="row" data-state={row.state} data-search title={hint(row)}>
+						<span class="dot" aria-hidden="true"></span>
+						<span class="name cw-clip" use:autoScroll={row.host}><span>{row.host}</span></span>
+						<span class="issuer cw-clip" use:autoScroll={row.reason ?? row.issuer}
+							><span>{row.reason ?? row.issuer}</span></span
+						>
+						<span class="num">{row.days === null ? '' : t('{days} j', { days: row.days })}</span>
+						<span class="sr-only">{STATE_WORDS[row.state]}</span>
+					</li>
+				{/each}
+			</ul>
+		{/if}
 	</div>
 </Panel>
 
@@ -82,6 +126,23 @@
 		flex-direction: column;
 		min-height: 0;
 		container-type: inline-size;
+	}
+	.tabs {
+		display: flex;
+		gap: 0.35rem;
+		margin-bottom: 0.35rem;
+	}
+	.tabs button {
+		padding: 0.1rem 0.42rem;
+		border: 1px solid var(--color-line);
+		background: transparent;
+		color: var(--color-label);
+		font-size: 0.58rem;
+		cursor: pointer;
+	}
+	.tabs button.active {
+		border-color: var(--pri);
+		color: var(--pri);
 	}
 	.list {
 		flex: 1;

@@ -106,6 +106,9 @@
 				<span class="dot" aria-hidden="true"></span>
 				<b>{MEDIA[data.media] ?? t('LIGNE')}</b>
 				<span>{STATES[data.state] ?? data.state}</span>
+				{#if data.wanIp}
+					<span class="wan-ip text-label">WAN {data.wanIp}</span>
+				{/if}
 			</p>
 
 			<!-- `data-stretch` : étirée, la carte agrandit ses tuiles ; en édition, cette place compte comme libre. -->
@@ -302,6 +305,11 @@
 	}
 	.line[data-tone='warn'] {
 		--c: var(--color-warn);
+	}
+	.wan-ip {
+		margin-left: auto;
+		font-size: 0.65rem;
+		font-variant-numeric: tabular-nums;
 	}
 	.line[data-tone='down'] {
 		--c: var(--color-red);

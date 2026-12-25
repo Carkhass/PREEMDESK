@@ -15,6 +15,12 @@ import * as shelly from './shelly.server.js';
 import * as pihole from './pihole.server.js';
 import * as truenas from './truenas.server.js';
 import * as synology from './synology.server.js';
+import * as bambulab from './bambulab.server.js';
+import * as jetkvm from './jetkvm.server.js';
+import * as duplicati from './duplicati.server.js';
+import * as minio from './minio.server.js';
+import * as ollama from './ollama.server.js';
+import * as wgeasy from './wgeasy.server.js';
 import { probeFor } from './downloader.server.js';
 
 /**
@@ -37,6 +43,12 @@ export const SERVER_PARTS = {
 	pihole,
 	truenas,
 	synology,
+	bambulab,
+	jetkvm,
+	duplicati,
+	minio,
+	ollama,
+	wgeasy,
 	transmission: { probe: probeFor('transmission') },
 	deluge: { probe: probeFor('deluge') },
 	sabnzbd: { probe: probeFor('sabnzbd') },

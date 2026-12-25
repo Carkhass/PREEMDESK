@@ -35,7 +35,26 @@
 	});
 
 	/** @param {any} item */
-	const hint = (item) => `${KIND_WORDS[item.kind] ?? item.kind} ${item.id} · ${item.name}`;
+	const hint = (item) =>
+		[item.engine, KIND_WORDS[item.kind] ?? item.kind, item.id, item.name]
+			.filter(Boolean)
+			.join(' · ');
+	let scope = $state(/** @type {'all' | 'external' | 'proxmox'} */ ('all'));
+	const hasProxmox = $derived(
+		Boolean(data?.items?.some((/** @type {any} */ item) => (item.group ?? 'proxmox') === 'proxmox'))
+	);
+	const hasExternal = $derived(
+		Boolean(data?.items?.some((/** @type {any} */ item) => item.group === 'external'))
+	);
+	const visibleItems = $derived(
+		(data?.items ?? []).filter((/** @type {any} */ item) =>
+			!hasProxmox || !hasExternal || scope === 'all'
+				? true
+				: scope === 'external'
+					? item.group === 'external'
+					: (item.group ?? 'proxmox') === 'proxmox'
+		)
+	);
 	let fresh = $derived(data ? data.total - data.late - data.failed : 0);
 </script>
 
@@ -50,16 +69,39 @@
 	{/snippet}
 
 	<div class="wrap font-mono">
+		{#if hasProxmox && hasExternal}
+			<div class="filters">
+				<button type="button" class:active={scope === 'all'} onclick={() => (scope = 'all')}>
+					{t('TOUS')}
+				</button>
+				<button
+					type="button"
+					class:active={scope === 'external'}
+					onclick={() => (scope = 'external')}
+				>
+					{t('HORS PROXMOX')}
+				</button>
+				<button
+					type="button"
+					class:active={scope === 'proxmox'}
+					onclick={() => (scope = 'proxmox')}
+				>
+					PROXMOX
+				</button>
+			</div>
+		{/if}
 		<div class="row head cw-label" aria-hidden="true">
 			<span></span><span>{t('MACHINE')}</span><span class="num">{t('ÂGE')}</span><span class="num"
 				>{t('TAILLE')}</span
 			>
 		</div>
 		<ul class="list">
-			{#each data.items as item (`${item.kind}/${item.id}`)}
+			{#each visibleItems as item (`${item.kind}/${item.id}`)}
 				<li class="row" data-state={item.state} data-search title={hint(item)}>
 					<span class="dot" aria-hidden="true"></span>
-					<span class="name cw-clip" use:autoScroll={item.name}><span>{item.name}</span></span>
+					<span class="name cw-clip" use:autoScroll={item.name}>
+						{#if item.engine}<span class="eng">{item.engine}</span>{/if}<span>{item.name}</span>
+					</span>
 					{#if item.state === 'failed'}
 						<span class="reason">{item.reason}</span>
 					{:else if item.state === 'none'}
@@ -94,6 +136,31 @@
 		flex: 1;
 		flex-direction: column;
 		min-height: 0;
+	}
+	.filters {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.3rem;
+		margin-bottom: 0.35rem;
+	}
+	.filters button {
+		padding: 0.1rem 0.4rem;
+		border: 1px solid var(--color-line);
+		background: transparent;
+		color: var(--color-label);
+		font-size: 0.58rem;
+		cursor: pointer;
+	}
+	.filters button.active {
+		border-color: var(--pri);
+		color: var(--pri);
+	}
+	.eng {
+		margin-right: 0.35rem;
+		padding: 0.02rem 0.24rem;
+		border: 1px solid var(--color-line);
+		color: var(--sec);
+		font-size: 0.56rem;
 	}
 	.list {
 		flex: 1;

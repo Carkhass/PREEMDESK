@@ -105,6 +105,34 @@ export function mapHeadscale(answer, now = Date.now()) {
 }
 
 /**
+ * wg-easy (`/api/wireguard/client`) : clients WireGuard, en ligne si handshake récent (< 5 min).
+ * @param {any} answer
+ * @param {number} [now]
+ */
+export function mapWgeasy(answer, now = Date.now()) {
+	const clients = Array.isArray(answer)
+		? answer
+		: Array.isArray(answer?.clients)
+			? answer.clients
+			: [];
+	return summary(
+		clients
+			.filter((/** @type {any} */ c) => c && c.enabled !== false)
+			.map((/** @type {any} */ c) => {
+				const seenMs = since(c.latestHandshakeAt, now);
+				return {
+					name: String(c.name || c.id || '?'),
+					os: 'WG',
+					ip: String(c.address ?? ''),
+					online: seenMs !== null && seenMs < RECENT_MS,
+					seenMs,
+					expiresDays: null
+				};
+			})
+	);
+}
+
+/**
  * Une alerte par clé qui expire dans moins d'une semaine, ou déjà expirée.
  * @param {ReturnType<typeof summary> & { source?: string } | null | undefined} card
  */
@@ -124,11 +152,12 @@ export function remoteAlerts(card) {
 }
 
 /**
- * @param {'tailscale' | 'headscale'} kind
+ * @param {'tailscale' | 'headscale' | 'wgeasy'} kind
  * @param {{ url?: string, key: string, tailnet?: string, insecure?: boolean }} config
  * @param {(url: string, options?: any) => Promise<any>} json
+ * @param {() => Promise<Record<string, string>>} [wgeasyAuth]
  */
-export function createRemote(kind, config, json) {
+export function createRemote(kind, config, json, wgeasyAuth) {
 	const headers = { Authorization: `Bearer ${config.key}` };
 	if (kind === 'tailscale') {
 		const tailnet = encodeURIComponent(config.tailnet || '-');
@@ -141,6 +170,18 @@ export function createRemote(kind, config, json) {
 			);
 	}
 	const base = String(config.url).replace(/\/+$/, '');
+	if (kind === 'wgeasy') {
+		return async () => {
+			const wgHeaders = wgeasyAuth ? await wgeasyAuth() : headers;
+			return mapWgeasy(
+				await json(`${base}/api/wireguard/client`, {
+					headers: wgHeaders,
+					insecure: config.insecure,
+					label: 'wg-easy'
+				})
+			);
+		};
+	}
 	return async () =>
 		mapHeadscale(
 			await json(`${base}/api/v1/node`, { headers, insecure: config.insecure, label: 'Headscale' })
