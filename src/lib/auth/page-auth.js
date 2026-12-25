@@ -57,7 +57,8 @@ export const openWithoutAuth = (pathname) =>
 	pathname === '/api/auth' ||
 	pathname === '/api/version' ||
 	pathname === '/api/health' ||
-	// Le MCP a son propre jeton : un agent n'a pas de cookie de page.
+	// Le MCP et le webhook d'événements ont chacun leur jeton Bearer dédié : pas de cookie de page.
+	pathname === '/api/events' ||
 	pathname === '/mcp' ||
 	pathname === '/preemdesk.schema.json' ||
 	pathname === '/custom.css';

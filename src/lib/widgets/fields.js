@@ -23,6 +23,13 @@ export const CARD_FIELDS = {
 			['trend', t('courbe de conso')]
 		]);
 	},
+	get energy() {
+		return /** @type {[string, string][]} */ ([
+			['curve', t('courbe de consommation')],
+			['sources', t('détail par source')],
+			['projection', t('estimation mensuelle')]
+		]);
+	},
 	get router() {
 		return /** @type {[string, string][]} */ ([
 			['rates', t('débits')],

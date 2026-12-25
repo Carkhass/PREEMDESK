@@ -39,6 +39,8 @@ import { isWallpaperChoice } from './wallpaper.js';
  * @property {'sm' | 'md' | 'lg'} serviceSize Taille des tuiles de la carte Services (petite, moyenne, grande).
  * @property {boolean} serviceGroupBy Regroupe les services par gestionnaire (Proxmox, Portainer, autres).
  * @property {boolean} serviceCompactPods Affiche les conteneurs sans lien en puces compactes dans chaque socle.
+ * @property {boolean} serviceUsage Affiche la consommation CPU et RAM des conteneurs sur les tuiles Services.
+ * @property {boolean} serviceUsageBar Affiche la jauge 2 px de charge CPU sous les tuiles Services.
  * @property {boolean} serviceLogos Le logo de chaque service devant son nom.
  * @property {'sm' | 'md' | 'lg'} dotSize Taille globale des pastilles d'état.
  * @property {boolean} frameLinks Les liens de service s'ouvrent dans la page plutôt qu'un onglet.
@@ -102,6 +104,8 @@ export const DEFAULTS = {
 	serviceSize: 'sm',
 	serviceGroupBy: true,
 	serviceCompactPods: true,
+	serviceUsage: false,
+	serviceUsageBar: true,
 	serviceLogos: true,
 	dotSize: 'md',
 	frameLinks: false,

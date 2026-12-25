@@ -55,6 +55,7 @@ export const CARD_SIZES = {
 	frame: { min: [10, MIN_HEIGHTS.frame], def: [24, 14] },
 	notes: { min: [10, MIN_HEIGHTS.notes], def: [18, 10] },
 	ups: { min: [12, MIN_HEIGHTS.ups], def: [18, 13] },
+	energy: { min: [12, MIN_HEIGHTS.energy], def: [18, 12] },
 	ticker: { min: [16, 2], def: [40, 2] },
 	// Une température et une icône tiennent dans 8 × 6 cases ; plus grandes, elles montrent les heures, puis les jours.
 	weather: { min: [8, MIN_HEIGHTS.weather], def: [16, 10] },

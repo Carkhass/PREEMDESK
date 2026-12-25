@@ -39,5 +39,5 @@ export default {
 	},
 	// NUT ne parle pas HTTP : son test est dans nut.server.js.
 	severity: 'warning',
-	cards: ['ups']
+	cards: ['ups', 'energy']
 };

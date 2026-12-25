@@ -216,6 +216,15 @@ const SAYS = {
 			level: n ? 'warn' : undefined
 		};
 	},
+	energy: (d) => {
+		if (num(d.totalWatts) === null) return { text: '', short: '' };
+		const w = `${Math.round(d.totalWatts)} W`;
+		const cost = num(d.todayCost) !== null ? `${fixed(d.todayCost, 2)} ${d.currency || '€'}` : null;
+		return {
+			text: join(w, num(d.todayKwh) !== null && `${fixed(d.todayKwh, 1)} kWh`, cost),
+			short: join(w, cost)
+		};
+	},
 	network: (d) => {
 		// La part des requêtes DNS bloquées (« 14.4% ») : un chiffre qui parle, à la différence du total du jour.
 		const blocked = parseFloat(

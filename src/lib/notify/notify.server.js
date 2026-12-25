@@ -143,6 +143,8 @@ const destinationKey = (destination) =>
 				destination.kind,
 				destination.url,
 				destination.chat,
+				destination.room,
+				destination.tag,
 				destination.name,
 				...(destination.user ? [destination.user] : []),
 				...(destination.device ? [destination.device] : [])

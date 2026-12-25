@@ -47,8 +47,8 @@
 				<div class="step-num font-mono">02//{t('SOURCES')}</div>
 				<div class="step-title">{t('Brancher tes API')}</div>
 				<p class="step-desc font-mono">
-					{t('Ajoute Proxmox, Docker, *arr, Home Assistant, ou importe directement depuis')}
-					<code>Homepage</code>.
+					{t('Scanne ton réseau local, importe un')} <code>docker-compose.yml</code>
+					{t('ou')} <code>Homepage</code>, {t('ou ajoute Proxmox, Docker, *arr et Home Assistant.')}
 				</p>
 			</div>
 			<div class="step">
@@ -79,6 +79,18 @@
 				{t('EXPLORER LA DÉMO INTERACTIVE')}
 			</button>
 		</div>
+
+		{#if canConfigure}
+			<div class="discover font-mono">
+				<a class="discover-link" href="/settings?tab=sources&open=scan"
+					>{t('SCANNER LE RÉSEAU')} →</a
+				>
+				<span aria-hidden="true">·</span>
+				<a class="discover-link" href="/settings?tab=services&open=compose"
+					>{t('IMPORTER DOCKER COMPOSE')} →</a
+				>
+			</div>
+		{/if}
 
 		<p class="hint font-mono">
 			{t('onboarding.lang.hint')}
@@ -271,6 +283,26 @@
 	.btn-secondary:hover,
 	.btn-secondary:focus-visible {
 		background: color-mix(in srgb, var(--sec) 16%, transparent);
+	}
+	.discover {
+		margin-top: 0.9rem;
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		align-items: center;
+		gap: 0.55rem;
+		font-size: 0.72rem;
+		letter-spacing: 0.08em;
+		color: var(--color-muted);
+	}
+	.discover-link {
+		color: var(--sec);
+		text-decoration: none;
+	}
+	.discover-link:hover,
+	.discover-link:focus-visible {
+		color: var(--acc);
+		text-decoration: underline;
 	}
 	.hint {
 		margin: 1.35rem 0 0;

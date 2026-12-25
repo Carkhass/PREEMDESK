@@ -282,6 +282,7 @@
 		'plex-now',
 		'cameras',
 		'ups',
+		'energy',
 		'updates',
 		'requests',
 		'api'
@@ -3505,9 +3506,16 @@
 	}
 	.rail {
 		min-height: 0;
-		display: grid;
-		grid-template-rows: repeat(var(--n), minmax(0, 1fr));
+		display: flex;
+		flex-direction: column;
 		gap: 0.75rem;
+		/* Évite de rogner le débordement --over (-0.55rem) en haut/bas tout en gardant le bas aligné sur Services. */
+		margin-block: -0.6rem;
+		padding-block: 0.6rem;
+		overflow-y: auto;
+	}
+	.rail > :global(*) {
+		flex: 1 0 auto;
 	}
 	.view-cell {
 		flex: 1;

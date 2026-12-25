@@ -26,6 +26,7 @@ export const DEFAULT_REFRESH = {
 	// Les jetons de l'assistant ne bougent que quand on lui parle.
 	ai: 30,
 	ups: 10,
+	energy: 15,
 	// La météo change lentement, et Open-Meteo demande de ne pas l'interroger sans cesse.
 	weather: 900,
 	// Anecdotes et images changent une fois par jour ; l'heure suffit à voir passer minuit.
@@ -57,6 +58,7 @@ const MIN_REFRESH = {
 	switch: 5,
 	lan: 5,
 	ups: 5,
+	energy: 5,
 	guests: 5,
 	downloads: 5,
 	'plex-now': 5

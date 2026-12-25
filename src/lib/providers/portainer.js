@@ -1,4 +1,5 @@
 import { demuxLogs, parseLines } from '#lib/blackbox/logs.js';
+import { LOGOS } from '#lib/widgets/services/logos.js';
 import { mentionsOf } from './managers.js';
 import { t } from '#lib/i18n/t.js';
 
@@ -48,22 +49,62 @@ export function shortStatus(status) {
 /** @param {unknown} value Une adresse web, rien d'autre : une étiquette ne mène pas à `javascript:`. */
 const webAddress = (value) => (/^https?:\/\/\S+$/i.test(String(value ?? '')) ? String(value) : '');
 
+/** @param {unknown} value */
+const isTruthyLabel = (value) =>
+	['true', '1', 'yes', 'oui'].includes(
+		String(value ?? '')
+			.trim()
+			.toLowerCase()
+	);
+/** @param {unknown} value */
+const isFalsyLabel = (value) =>
+	['false', '0', 'no', 'non'].includes(
+		String(value ?? '')
+			.trim()
+			.toLowerCase()
+	);
+/** @param {unknown} value */
+function labelSeverity(value) {
+	const raw = String(value ?? '')
+		.trim()
+		.toLowerCase();
+	if (raw === 'critical' || raw === 'critique') return 'critical';
+	if (raw === 'warning' || raw === 'warn' || raw === 'alerte') return 'warning';
+	if (raw === 'info') return 'info';
+	return '';
+}
+
 /**
  * Les tuiles que les conteneurs déclarent eux-mêmes, par leurs étiquettes : `preemdesk.name` et
  * `preemdesk.href` au moins ; `preemdesk.group`, `preemdesk.ping` (une adresse, ou `false`),
- * `preemdesk.mono` et `preemdesk.metric` en option. Comme une tuile du YAML, rangée sous son conteneur.
+ * `preemdesk.mono`, `preemdesk.metric`, `preemdesk.icon`, `preemdesk.meta`, `preemdesk.severity`,
+ * `preemdesk.frame` (`true`/`false`) et `preemdesk.ignore` (`true`) en option.
  * @param {any[]} containers Réponse Docker, chaque conteneur avec son `name`.
  * @returns {{ group: string, item: Record<string, unknown> }[]}
  */
 export function labelledServices(containers) {
 	return containers.flatMap((container) => {
 		const labels = container.Labels ?? {};
+		if (isTruthyLabel(labels['preemdesk.ignore'])) return [];
 		const name = String(labels['preemdesk.name'] ?? '').trim();
 		const href = webAddress(labels['preemdesk.href']);
 		if (!name || !href) return [];
 		const ping = labels['preemdesk.ping'];
 		const mono = String(labels['preemdesk.mono'] ?? '').trim();
 		const metric = String(labels['preemdesk.metric'] ?? '').trim();
+		const rawIcon = String(labels['preemdesk.icon'] ?? '')
+			.trim()
+			.toLowerCase();
+		const icon = rawIcon && rawIcon in LOGOS ? rawIcon : '';
+		const meta = String(labels['preemdesk.meta'] ?? '')
+			.trim()
+			.slice(0, 80);
+		const severity = labelSeverity(labels['preemdesk.severity']);
+		const frame = isFalsyLabel(labels['preemdesk.frame'])
+			? false
+			: isTruthyLabel(labels['preemdesk.frame'])
+				? true
+				: undefined;
 		return [
 			{
 				group: String(labels['preemdesk.group'] ?? '').trim() || 'Docker',
@@ -71,10 +112,43 @@ export function labelledServices(containers) {
 					name,
 					href,
 					container: container.name,
-					...(webAddress(ping) ? { ping } : String(ping) === 'false' ? { ping: false } : {}),
+					...(webAddress(ping) ? { ping } : isFalsyLabel(ping) ? { ping: false } : {}),
 					...(mono ? { mono: mono.slice(0, 3).toUpperCase() } : {}),
-					...(metric ? { metric } : {})
+					...(metric ? { metric } : {}),
+					...(icon ? { icon } : {}),
+					...(meta ? { meta } : {}),
+					...(severity ? { severity } : {}),
+					...(frame !== undefined ? { frame } : {})
 				}
+			}
+		];
+	});
+}
+
+/**
+ * Sources / API déclarées par étiquettes Docker (`preemdesk.api`, `preemdesk.api.url`, `preemdesk.href`).
+ * Sert à préremplir la découverte dans `/settings`, jamais à écrire un secret ou une source sans accord.
+ * @param {any[]} containers
+ * @returns {{ container: string, kind: string, name?: string, url?: string, href?: string }[]}
+ */
+export function labelledSources(containers) {
+	return containers.flatMap((container) => {
+		const labels = container.Labels ?? {};
+		if (isTruthyLabel(labels['preemdesk.ignore'])) return [];
+		const kind = String(labels['preemdesk.api'] ?? labels['preemdesk.source'] ?? '')
+			.trim()
+			.toLowerCase();
+		if (!kind || !/^[a-z0-9-]+$/.test(kind)) return [];
+		const url = webAddress(labels['preemdesk.api.url'] ?? labels['preemdesk.url']);
+		const href = webAddress(labels['preemdesk.href']);
+		const name = String(labels['preemdesk.name'] ?? '').trim();
+		return [
+			{
+				container: String(container.name ?? '').trim(),
+				kind,
+				...(name ? { name } : {}),
+				...(url || href ? { url: url || href } : {}),
+				...(href ? { href } : {})
 			}
 		];
 	});
@@ -173,6 +247,8 @@ export function mapContainers(containers, ignore = []) {
 	// Tout conteneur qui prête son réseau, quelle que soit son image ; un tunnel VPN même sans client.
 	const gateways = named.filter((container) => isVpn(container) || clientsOf(container).length);
 	const isGateway = new Set(gateways.map((gateway) => gateway.name));
+	const ignoredContainer = (/** @type {any} */ container) =>
+		ignore.includes(container.name) || isTruthyLabel(container.Labels?.['preemdesk.ignore']);
 	return {
 		vpn: gateways.length
 			? {
@@ -186,7 +262,7 @@ export function mapContainers(containers, ignore = []) {
 			: null,
 		// Ce que la carte Services affiche : ni identifiant, ni image, ni adresse.
 		list: named
-			.filter((container) => !ignore.includes(container.name))
+			.filter((container) => !ignoredContainer(container))
 			.map((container) => {
 				const reason = containerProblem(container);
 				const needs = needsOf(container);
@@ -222,11 +298,12 @@ export function mapContainers(containers, ignore = []) {
 			service: container.Labels?.['com.docker.compose.service']
 		})),
 		// Les tuiles des étiquettes : rejoignent la section `services` côté serveur.
-		services: labelledServices(named.filter((container) => !ignore.includes(container.name))),
+		services: labelledServices(named.filter((container) => !ignoredContainer(container))),
+		discoveredSources: labelledSources(named.filter((container) => !ignoredContainer(container))),
 		total: named.length,
 		running: named.filter((container) => container.State === 'running').length,
 		failing: named
-			.filter((container) => !ignore.includes(container.name))
+			.filter((container) => !ignoredContainer(container))
 			.flatMap((container) => {
 				const reason = containerProblem(container);
 				return reason ? [{ name: container.name, reason }] : [];

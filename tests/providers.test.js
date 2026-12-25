@@ -80,6 +80,7 @@ import {
 	createPortainer,
 	dockerEndpoint,
 	labelledServices,
+	labelledSources,
 	mapContainers,
 	networkBytes,
 	shortStatus,
@@ -2785,6 +2786,92 @@ test('docker : les étiquettes ajoutent des tuiles, le YAML l’emporte', () => 
 	);
 	// La config d'origine n'est pas touchée.
 	assert.equal(groups[0].items.length, 1);
+});
+
+test('docker : labels étendus (icon, meta, severity, frame, ignore) et preemdesk.api', () => {
+	const containers = [
+		{
+			Id: 'c1',
+			Names: ['/grafana'],
+			State: 'running',
+			Status: 'Up 2 hours',
+			Labels: {
+				'preemdesk.name': 'Grafana',
+				'preemdesk.href': 'https://grafana.example.org',
+				'preemdesk.group': 'Monitoring',
+				'preemdesk.icon': 'grafana',
+				'preemdesk.meta': 'Métriques',
+				'preemdesk.severity': 'critique',
+				'preemdesk.frame': 'false',
+				'preemdesk.api': 'grafana',
+				'preemdesk.api.url': 'http://grafana:3000'
+			}
+		},
+		{
+			Id: 'c2',
+			Names: ['/hidden'],
+			State: 'exited',
+			Status: 'Exited (1) 5 minutes ago',
+			Labels: {
+				'preemdesk.name': 'Hidden',
+				'preemdesk.href': 'https://hidden.example.org',
+				'preemdesk.ignore': 'true',
+				'preemdesk.api': 'sonarr'
+			}
+		},
+		{
+			Id: 'c3',
+			Names: ['/bad-icon'],
+			State: 'running',
+			Status: 'Up 1 hour',
+			Labels: {
+				'preemdesk.name': 'Custom',
+				'preemdesk.href': 'http://custom.local:8080',
+				'preemdesk.icon': 'nonexistent-logo',
+				'preemdesk.severity': 'info',
+				'preemdesk.frame': 'true'
+			}
+		}
+	];
+	const mapped = mapContainers(containers);
+	assert.deepEqual(
+		mapped.list.map((c) => c.name),
+		['grafana', 'bad-icon']
+	);
+	assert.equal(mapped.failing.length, 0);
+	assert.deepEqual(mapped.services, [
+		{
+			group: 'Monitoring',
+			item: {
+				name: 'Grafana',
+				href: 'https://grafana.example.org',
+				container: 'grafana',
+				icon: 'grafana',
+				meta: 'Métriques',
+				severity: 'critical',
+				frame: false
+			}
+		},
+		{
+			group: 'Docker',
+			item: {
+				name: 'Custom',
+				href: 'http://custom.local:8080',
+				container: 'bad-icon',
+				severity: 'info',
+				frame: true
+			}
+		}
+	]);
+	assert.deepEqual(mapped.discoveredSources, [
+		{
+			container: 'grafana',
+			kind: 'grafana',
+			name: 'Grafana',
+			url: 'http://grafana:3000',
+			href: 'https://grafana.example.org'
+		}
+	]);
 });
 
 test('zoom du flux : les services d’une machine, leurs débits par Caddy ou par leur conteneur', () => {

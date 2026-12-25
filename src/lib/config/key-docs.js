@@ -104,6 +104,10 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		'true (défaut) : regroupe la carte Services par gestionnaire (Proxmox, Portainer, autres). false : une seule liste ou grille.',
 	'appearance.serviceCompactPods':
 		'true (défaut) : affiche les conteneurs et invités sans lien (hors panne) en puces compactes dans chaque socle. false : les affiche en lignes à la hauteur S.',
+	'appearance.serviceUsage':
+		'true : affiche la consommation CPU et RAM des conteneurs sur les tuiles et puces de la carte Services. false (défaut).',
+	'appearance.serviceUsageBar':
+		'true (défaut) : affiche la jauge 2 px de charge CPU sous les tuiles Services quand serviceUsage est actif. false : chiffres seuls.',
 	'appearance.dotSize':
 		'Taille des pastilles d’état dans toute l’interface : sm (8 px), md (10 px, défaut) ou lg (12 px).',
 	'appearance.serviceLogos':
@@ -226,8 +230,21 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'maintenance.*.days': 'Les jours d’un créneau qui revient : mon, tue, wed, thu, fri, sat, sun. Absent avec hours : tous les jours.',
 	'maintenance.*.hours':
 		'Les heures du créneau : 3-5, 23:30-1 (un créneau qui passe minuit compte pour le jour où il commence). Absent avec days : la journée entière.',
+	energy:
+		'Suivi électrique et coût de la carte Énergie : tarif fixe ou heures creuses, ou entité Home Assistant prioritaire (ex. EDF Tempo / Nordpool).',
+	'energy.currency': 'Symbole ou devise affichée (€ par défaut).',
+	'energy.pricePerKwh': 'Tarif électrique fixe par kWh (repli si aucune entité HA ni créneau HC n’est actif).',
+	'energy.offPeakPrice': 'Tarif par kWh en heures creuses (utilisé pendant energy.offPeakHours).',
+	'energy.offPeakHours': 'Plage horaire des heures creuses (ex. 22-6 ou 22:30-6:30).',
+	'energy.tariffEntity': 'Identifiant d’une entité Home Assistant donnant le tarif actuel en €/kWh (prioritaire sur pricePerKwh).',
+	'energy.includeUps': 'true (défaut) : inclut les onduleurs NUT et apcupsd dans la carte Énergie.',
+	'energy.includeHosts': 'true (défaut) : inclut les hôtes Linux Node Exporter exposant RAPL.',
+	'energy.includeHomeAssistant': 'true (défaut) : inclut les capteurs de puissance (W / kW) de Home Assistant.',
+	'energy.entities': 'Liste optionnelle des entités de puissance HA à compter (filtre au lieu de lire tous les capteurs W de la maison).',
+	'energy.entities.*.entity': 'Identifiant de l’entité capteur de puissance (ex. sensor.baie_power).',
+	'energy.entities.*.name': 'Libellé affiché dans la carte Énergie.',
 	notify:
-		'Liste des destinations de notification (actives même page fermée) : discord, telegram, ntfy, gotify, pushover ou webhook. Options communes : name, min (warning ou critical), remind (rappel toutes les N heures, 1–168), quiet (heures calmes, ex. 23-7), assistant: true (chat IA via Telegram ou bot Discord). Stocke les secrets dans .env (${VAR}). Configurable aussi depuis Réglages › API et services.',
+		'Liste des destinations de notification (actives même page fermée) : discord, telegram, slack, matrix, apprise, ntfy, gotify, pushover ou webhook. Options communes : name, min (warning ou critical), remind (rappel toutes les N heures, 1–168), quiet (heures calmes, ex. 23-7), assistant: true (chat IA via Telegram ou bot Discord). Stocke les secrets dans .env (${VAR}). Configurable aussi depuis Réglages › API et services.',
 
 	services: 'La carte Services : des sections, chacune avec ses services.',
 	'services.*.group': 'Nom de la section.',

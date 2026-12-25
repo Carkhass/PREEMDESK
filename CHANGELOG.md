@@ -5,6 +5,55 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Lot 4 — Export & Topologie totale 2D (`PLAN 2D`).**
+  - **Vue Plan 2D (`PLAN 2D`) en arbre horizontal & plein écran.** Bascule avec glitch rouge/cyan entre **`3D ISO`** et
+    **`PLAN 2D`** (`src/lib/widgets/topology/blueprint.js` & `Blueprint2D.svelte`) : hyperviseurs alignés côte à côte
+    dans un périmètre Cluster translucide, invités accrochés sous leur tronc avec bords extérieurs exposés vers de
+    larges allées verticales, pistes d'isolation rendues au premier plan sans chevauchement de pilules, stockage/volumes,
+    périphérie LAN (`+ LAN`), zoom (`70 %`–`320 %`) et déplacement. Bouton plein écran en bas à droite avec ouverture et
+    extinction CRT alignées sur le navigateur intégré (`ServiceFrame`).
+  - **Export SVG / PNG avec anonymisation.** Bouton **`EXPORTER`** réservé à la vue plein écran de `TOPOLOGIE` (`3D ISO`
+    et `PLAN 2D`) et présent sur `RÉSEAU LOCAL` (`lan`), générant un SVG vectoriel autonome ou un PNG HD 2× avec option
+    **Anonymiser** (IP, MAC, domaines privés et noms d'hôtes/appareils).
+- **Services : tri manuel en vue `L`.** Le réordonnancement par glisser-déposer et flèches du clavier (`ORDRE : PERSO`)
+  fonctionne désormais directement sur la grille de tuiles en vue **`L`** sans repasser par la vue **`S`**.
+- **Lot 3 — Onboarding & Découverte.**
+  - **Import `docker-compose.yml` dans `/settings`.** Analyse d'un Compose collé ou chargé (onglet `SERVICES` ›
+    `IMPORTER DOCKER COMPOSE`), détection des ports publiés, étiquettes `preemdesk.*`, règles `Host(...)` Traefik et
+    relais réseau `gluetun` (`network_mode: service:...`), sélection case par case des tuiles à ajouter, création des
+    API sans secret requis et pré-remplissage `CONFIGURER →` dans l'onglet `API` pour celles nécessitant une clé.
+  - **Scan réseau léger dans `/settings` & premier lancement.** Sonde LAN explicite à la demande (onglet `API` ›
+    `SCANNER LE RÉSEAU`, protégée par session admin sur le LAN et limitée aux plages privées RFC1918 `/24` max)
+    identifiant Proxmox, Home Assistant, `*arr`, Plex, Jellyfin, Portainer, Shelly, NUT, Node Exporter, Glances…, avec
+    ajout en tuile ou pré-remplissage d'API en un clic. Écran de premier lancement enrichi de raccourcis directs
+    (`/settings?tab=sources&open=scan` et `/settings?tab=services&open=compose`).
+  - **Labels Docker `preemdesk.*` étendus.** Support complet de `preemdesk.icon`, `preemdesk.meta`,
+    `preemdesk.severity` (`info`/`warning`/`critical`), `preemdesk.frame` (`true`/`false`), `preemdesk.ignore` (`true`)
+    et `preemdesk.api` / `preemdesk.api.url`.
+- **Lot 2 — Énergie & notifications étendues.**
+  - **Carte Énergie & source Shelly.** Nouvelle carte `ÉNERGIE` (`energy`) agrégeant la puissance en direct (NUT,
+    `apcupsd`, prises/compteurs **Shelly** Gen1/Gen2/Gen3, sondes Linux **RAPL** de Node Exporter et capteurs W/kW
+    **Home Assistant**), la courbe historique (`1 H` / `24 H` / `7 J`) et les cumuls journaliers/mensuels persistés dans
+    `/data/history/energy-totals.json`. Tarif électrique configurable dans `preemdesk.yaml` ou directement dans la roue
+    crantée de la carte : entité Home Assistant prioritaire (ex. EDF Tempo / Nordpool), sinon heures creuses ou tarif
+    fixe `€/kWh`.
+  - **Notifications Slack, Matrix et Apprise.** Ajout des destinations `slack` (Webhook entrant), `matrix` (Client-Server
+    API avec jeton et salon) et `apprise` (`apprise-api` avec tag/URLs/jeton) aux côtés de Discord, Telegram, ntfy,
+    Gotify, Pushover et Webhook.
+- **Lot 1 — Confort, consommation & webhook d'événements.**
+  - **Conteneurs & Services (conso et filtres).** La carte `CONTENEURS` gagne des pastilles de filtre (`TOUS`,
+    `EN DÉFAUT`, `ARRÊTÉS`, `GOURMANDS`), une recherche en direct et des micro-barres CPU/RAM sous les chiffres. La carte
+    `SERVICES` gagne les options `Afficher conso` (`options.usage` / `appearance.serviceUsage`) et `Jauge de conso`
+    (`options.usageBar` / `appearance.serviceUsageBar`, barre 2 px désactivable) dans sa roue crantée, affichant la
+    consommation CPU/RAM sur les tuiles (`S` et `L`) et puces sans appel Docker supplémentaire quand Conteneurs est déjà
+    relevé.
+  - **Mode édition (`Ctrl+Z` / `Ctrl+Y`).** Historique Annuler / Rétablir par desk et écran en mode édition
+    (`Ctrl+Z`, `Ctrl+Shift+Z` / `Ctrl+Y`, plus boutons `↺` / `↻` dans la barre d'édition) couvrant glissers,
+    redimensionnements, verrous, ajouts/suppressions et onglets.
+  - **Webhook d'événements entrants (`POST /api/events`).** Réception sécurisée par jeton Bearer dédié
+    (`PREEMDESK_EVENTS_TOKEN_HASH`, géré dans `/settings` › Admin), poussant les événements externes (Watchtower, Restic,
+    Home Assistant, scripts cron…) dans le fil en direct du `TERMINAL`, levant des alertes auto-expirables dans POULS
+    (résolubles par `level: "ok"`) et déclenchant une capture Boîte Noire sur incident `critical`.
 - **Durcissement des mots de passe (`scrypt` + `PREEMDESK_AUTH_PASSWORD_HASH`).** Le mot de passe de page accepte
   désormais une empreinte `scrypt` (`PREEMDESK_AUTH_PASSWORD_HASH`, configurable dans `/settings` › Admin ou via
   `npm run hash-password`), et les anciens mots de passe en clair (`PREEMDESK_PASSWORD`, `PREEMDESK_AUTH_PASSWORD`)

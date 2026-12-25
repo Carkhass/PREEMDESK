@@ -1,5 +1,6 @@
 <script>
 	import { tick } from 'svelte';
+	import { formatBytes } from '#lib/format.js';
 	import { glitchCard } from '#lib/fx/glitch.js';
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
 	import Matrix from './Matrix.svelte';
@@ -24,7 +25,7 @@
 	 * @type {{
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
-	 *   options?: { xl?: boolean, size?: 'sm' | 'md' | 'lg', groupBy?: boolean, compactPods?: boolean, sort?: string, airy?: boolean, logos?: boolean },
+	 *   options?: { xl?: boolean, size?: 'sm' | 'md' | 'lg', groupBy?: boolean, compactPods?: boolean, usage?: boolean, usageBar?: boolean, sort?: string, airy?: boolean, logos?: boolean },
 	 *   tabs?: import('svelte').Snippet,
 	 *   searching?: boolean,
 	 *   order?: string[],
@@ -330,12 +331,41 @@
 	const rowPx = $derived(
 		coarse ? Math.max(2.75 * rem, 44) : (options.xl ? 2.3 : options.airy ? 1.9 : 1.75) * rem
 	);
-	/** Taille affichée (le réordonnancement garde le registre `sm` groupé ; `md` legacy = `lg`). */
-	const size = $derived(
-		arranging || (options.size ?? (options.xl ? 'lg' : 'sm')) === 'sm' ? 'sm' : 'lg'
-	);
+	/** Taille et groupement : le réordonnancement fonctionne directement en vue S comme en vue L (`md legacy = lg`). */
+	const size = $derived((options.size ?? (options.xl ? 'lg' : 'sm')) === 'sm' ? 'sm' : 'lg');
 	const groupBy = $derived(arranging ? true : options.groupBy !== false);
-	const compactPods = $derived(arranging ? false : options.compactPods !== false);
+	const compactPods = $derived(arranging && size === 'sm' ? false : options.compactPods !== false);
+	const showUsage = $derived(!arranging && !!options.usage);
+	const showUsageBar = $derived(showUsage && options.usageBar !== false);
+
+	/** @param {{ cpu?: number | null, mem?: number | null, limit?: number | null } | undefined} u */
+	const usageCpuText = (u) =>
+		u?.cpu === null || u?.cpu === undefined
+			? ''
+			: `${u.cpu < 10 ? u.cpu.toFixed(1) : Math.round(u.cpu)}%`;
+	/** @param {{ cpu?: number | null, mem?: number | null, limit?: number | null } | undefined} u */
+	const usageMemText = (u) =>
+		u?.mem === null || u?.mem === undefined ? '' : formatBytes(u.mem, { short: true });
+	/** @param {{ cpu?: number | null, mem?: number | null, limit?: number | null } | undefined} u */
+	const usageLabel = (u) => [usageCpuText(u), usageMemText(u)].filter(Boolean).join(' · ');
+	/** @param {{ cpu?: number | null, mem?: number | null, limit?: number | null } | undefined} u */
+	const usageCpuPct = (u) =>
+		u?.cpu === null || u?.cpu === undefined ? 0 : Math.min(100, Math.max(0, u.cpu));
+	/** @param {{ cpu?: number | null, mem?: number | null, limit?: number | null } | undefined} u */
+	const usageHint = (u) => {
+		if (!u) return '';
+		const parts = [];
+		const cpu = usageCpuText(u);
+		if (cpu) parts.push(`CPU ${cpu}`);
+		if (u.mem != null) {
+			parts.push(
+				u.limit
+					? t('RAM {used} sur {limit}', { used: formatBytes(u.mem), limit: formatBytes(u.limit) })
+					: `RAM ${formatBytes(u.mem)}`
+			);
+		}
+		return parts.join(' · ');
+	};
 	/** Sections effectivement affichées (groupées par gestionnaire ou à plat).
 	 *  Chaque section porte ses `tiles`, ses pods en panne (`failing`) et ses pods calmes (`calm`)
 	 *  qui restent toujours dans leur socle (en puces compactes ou en lignes hauteur `S`). */
@@ -495,23 +525,25 @@
 	}
 
 	/**
-	 * Les lignes se lisent de haut en bas, puis colonne après colonne : Haut et Bas d'une place,
-	 * Gauche et Droite d'une colonne.
+	 * En vue `S`, colonnes verticales (`Up/Down = ±1`) ; en vue `L`, grille horizontale (`Left/Right = ±1`).
 	 * @param {KeyboardEvent} event
 	 * @param {string} name
+	 * @param {boolean} [horizontalGrid]
 	 */
-	async function onLineKey(event, name) {
+	async function onCellKey(event, name, horizontalGrid = false) {
 		const parent = /** @type {Element} */ (event.currentTarget).closest('ul');
-		const lines = /** @type {HTMLElement[]} */ ([
+		const cells = /** @type {HTMLElement[]} */ ([
 			...(parent?.querySelectorAll('[data-cell]') ?? [])
 		]);
-		const perColumn = Math.max(
-			1,
-			lines.filter((line) => line.offsetLeft === lines[0].offsetLeft).length
-		);
-		const delta = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -perColumn, ArrowRight: perColumn }[
-			event.key
-		];
+		if (!cells.length) return;
+		const stride = horizontalGrid
+			? Math.max(1, cells.filter((cell) => cell.offsetTop === cells[0].offsetTop).length)
+			: Math.max(1, cells.filter((cell) => cell.offsetLeft === cells[0].offsetLeft).length);
+		const delta = (
+			horizontalGrid
+				? { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -stride, ArrowDown: stride }
+				: { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -stride, ArrowRight: stride }
+		)[event.key];
 		if (!delta) return;
 		event.preventDefault();
 		event.stopPropagation();
@@ -521,7 +553,7 @@
 		// Déplacer un élément dans la page lui retire le focus.
 		await tick();
 		/** @type {HTMLElement | null | undefined} */ (
-			parent?.querySelector(`[data-cell="${CSS.escape(name)}"] > .line`)
+			parent?.querySelector(`[data-cell="${CSS.escape(name)}"] > :is(.line, .xl-tile)`)
 		)?.focus();
 	}
 
@@ -556,6 +588,7 @@
 		href={arranging ? undefined : service.href}
 		target={arranging ? undefined : '_blank'}
 		rel={arranging ? undefined : 'noopener noreferrer'}
+		data-external={!arranging && service.frame === false ? 'true' : undefined}
 		type={arranging ? 'button' : undefined}
 		aria-label={arranging
 			? t('Déplacer {name}. Flèches du clavier.', { name: service.name })
@@ -563,7 +596,7 @@
 		style="--g:{groupColor(service.group)}"
 		onpointerdown={arranging ? (/** @type {PointerEvent} */ e) => grab(e, service.name) : undefined}
 		onkeydown={arranging
-			? (/** @type {KeyboardEvent} */ e) => onLineKey(e, service.name)
+			? (/** @type {KeyboardEvent} */ e) => onCellKey(e, service.name, false)
 			: undefined}
 		use:marquee={`${service.name} · ${service.meta}`}
 	>
@@ -575,6 +608,19 @@
 		>
 		<span class="leader" aria-hidden="true"></span>
 		<span class="meta cw-clip font-mono"><span>{service.meta}</span></span>
+		{#if showUsage && service.usage}
+			<span
+				class="usage font-mono"
+				class:with-bar={showUsageBar}
+				class:hot={(service.usage.cpu ?? 0) >= 80}
+				title={usageHint(service.usage)}
+			>
+				<span>{usageLabel(service.usage)}</span>
+				{#if showUsageBar && service.usage.cpu !== null && service.usage.cpu !== undefined}
+					<i class="ubar" style="width:{usageCpuPct(service.usage)}%" aria-hidden="true"></i>
+				{/if}
+			</span>
+		{/if}
 		{#if service.state !== 'up'}
 			<span class="sr-only">{stateLabel(service.state)}</span>
 		{/if}
@@ -626,51 +672,64 @@
 {/snippet}
 
 {#snippet tileCard(/** @type {any} */ item)}
-	<li
-		class="xl-cell min-w-0"
-		class:flash={flashed === item.name}
-		data-search
-		data-cell={item.pod ? undefined : item.name}
-		data-pod={item.pod ? item.name : undefined}
+	{@const draggable = arranging && !item.pod}
+	<!-- svelte-ignore a11y_no_static_element_interactions -->
+	<svelte:element
+		this={draggable ? 'button' : item.pod ? 'div' : 'a'}
+		class="xl-tile"
+		class:is-pod={item.pod}
+		class:warn={item.state === 'warn'}
+		class:off={item.state === 'off'}
+		class:idle={item.state === 'unknown' || item.state === 'stopped'}
+		href={draggable || item.pod ? undefined : item.href}
+		target={draggable || item.pod ? undefined : '_blank'}
+		rel={draggable || item.pod ? undefined : 'noopener noreferrer'}
+		data-external={!draggable && !item.pod && item.frame === false ? 'true' : undefined}
+		type={draggable ? 'button' : undefined}
+		aria-label={draggable
+			? t('Déplacer {name}. Flèches du clavier.', { name: item.name })
+			: undefined}
+		style="--g:{item.pod ? 'var(--color-line)' : groupColor(item.group)}"
+		onpointerdown={draggable ? (/** @type {PointerEvent} */ e) => grab(e, item.name) : undefined}
+		onkeydown={draggable
+			? (/** @type {KeyboardEvent} */ e) => onCellKey(e, item.name, true)
+			: undefined}
+		use:marquee={draggable || item.pod ? '' : `${item.name} · ${item.meta}`}
 	>
-		<svelte:element
-			this={item.pod ? 'div' : 'a'}
-			class="xl-tile"
-			class:is-pod={item.pod}
-			class:warn={item.state === 'warn'}
-			class:off={item.state === 'off'}
-			class:idle={item.state === 'unknown' || item.state === 'stopped'}
-			href={item.pod ? undefined : item.href}
-			target={item.pod ? undefined : '_blank'}
-			rel={item.pod ? undefined : 'noopener noreferrer'}
-			style="--g:{item.pod ? 'var(--color-line)' : groupColor(item.group)}"
-			use:marquee={item.pod ? '' : `${item.name} · ${item.meta}`}
-		>
-			<span class="xl-top">
-				{#if !item.pod && options.logos}<ServiceLogo id={logoOf(item)} />{/if}
-				<span class="xl-name cw-clip"
-					><span
-						>{#if item.state === 'off'}<DeadFace />{/if}{item.name}</span
-					></span
+		<span class="xl-top">
+			{#if !item.pod && options.logos}<ServiceLogo id={logoOf(item)} />{/if}
+			<span class="xl-name cw-clip"
+				><span
+					>{#if item.state === 'off'}<DeadFace />{/if}{item.name}</span
+				></span
+			>
+			<span
+				class="cw-dot"
+				data-state={item.state}
+				style="--dot:{stateColor(item.state)}"
+				title={stateLabel(item.state)}
+			></span>
+		</span>
+		<span class="xl-bottom font-mono">
+			<span class="xl-meta cw-clip" title={item.meta || undefined}
+				><span>{item.meta || stateLabel(item.state)}</span></span
+			>
+			{#if showUsage && item.usage}
+				<span class="xl-usage" class:hot={(item.usage.cpu ?? 0) >= 80} title={usageHint(item.usage)}
+					>{usageLabel(item.usage)}</span
 				>
-				<span
-					class="cw-dot"
-					data-state={item.state}
-					style="--dot:{stateColor(item.state)}"
-					title={stateLabel(item.state)}
-				></span>
-			</span>
-			<span class="xl-bottom font-mono">
-				<span class="xl-meta cw-clip" title={item.meta || undefined}
-					><span>{item.meta || stateLabel(item.state)}</span></span
-				>
-				{#if !groupBy && item.from}<span class="xl-from">{item.from}</span>{/if}
-			</span>
-			{#if item.state !== 'up'}
-				<span class="sr-only">{stateLabel(item.state)}</span>
-			{/if}
-		</svelte:element>{#if !item.pod}{@render offSwitch(item)}{/if}
-	</li>
+			{:else if !groupBy && item.from}<span class="xl-from">{item.from}</span>{/if}
+		</span>
+		{#if showUsageBar && item.usage && item.usage.cpu !== null && item.usage.cpu !== undefined}
+			<span class="xl-usage-track" aria-hidden="true"
+				><i style="width:{usageCpuPct(item.usage)}%" class:hot={(item.usage.cpu ?? 0) >= 80}
+				></i></span
+			>
+		{/if}
+		{#if item.state !== 'up'}
+			<span class="sr-only">{stateLabel(item.state)}</span>
+		{/if}
+	</svelte:element>{#if !item.pod}{@render offSwitch(item)}{/if}
 {/snippet}
 
 {#snippet sectionPods(/** @type {any[]} */ pods)}
@@ -684,10 +743,21 @@
 						class:flash={flashed === dot.name}
 						data-search
 						data-pod={dot.name}
-						title={[dot.name, dot.meta, stateLabel(dot.state)].filter(Boolean).join(' · ')}
+						title={[
+							dot.name,
+							dot.meta,
+							showUsage && dot.usage ? usageHint(dot.usage) : '',
+							stateLabel(dot.state)
+						]
+							.filter(Boolean)
+							.join(' · ')}
 					>
 						<span class="cw-dot" data-state={dot.state} style="--dot:{stateColor(dot.state)}"
-						></span><span>{dot.name}</span>
+						></span><span>{dot.name}</span
+						>{#if showUsage && dot.usage && usageCpuText(dot.usage)}<span
+								class="pill-usage"
+								class:hot={(dot.usage.cpu ?? 0) >= 80}>{usageCpuText(dot.usage)}</span
+							>{/if}
 					</li>
 				{/each}
 			</ul>
@@ -717,6 +787,15 @@
 		<span class="leader" aria-hidden="true"></span>
 		{#if dot.meta}
 			<span class="meta cw-clip" use:autoScroll={dot.meta}><span>{dot.meta}</span></span>
+		{/if}
+		{#if showUsage && dot.usage}
+			<span
+				class="usage font-mono"
+				class:hot={(dot.usage.cpu ?? 0) >= 80}
+				title={usageHint(dot.usage)}
+			>
+				<span>{usageLabel(dot.usage)}</span>
+			</span>
 		{/if}
 		{#if dot.state !== 'up'}<span class="sr-only">{stateLabel(dot.state)}</span>{/if}
 		<span
@@ -880,10 +959,24 @@
 								<ul
 									class="md-grid m-0 list-none p-0"
 									class:fill={grid.fill}
+									class:arranging
 									style="--cols:{grid.cols};--rows:{grid.rows}"
+									aria-label={arranging
+										? t('Ordre des services de {name}', { name: section.name })
+										: undefined}
 								>
 									{#each items as item ((item.pod ? 'pod:' : 'svc:') + item.from + ':' + item.name)}
-										{@render tileCard(item)}
+										<li
+											class="xl-cell min-w-0"
+											class:held={arranging && !item.pod && held === item.name}
+											class:flash={flashed === item.name}
+											data-search
+											data-cell={item.pod ? undefined : item.name}
+											data-pod={item.pod ? item.name : undefined}
+											animate:slide
+										>
+											{@render tileCard(item)}
+										</li>
 									{/each}
 								</ul>
 							{/if}
@@ -1349,10 +1442,40 @@
 		color: var(--color-label);
 		font-size: 0.66rem;
 	}
+	.usage {
+		position: relative;
+		flex: none;
+		padding: 0.06rem 0.28rem;
+		border: 1px solid color-mix(in srgb, var(--color-line) 75%, transparent);
+		background: color-mix(in srgb, var(--acc) 6%, transparent);
+		color: var(--color-bright);
+		font-size: 0.58rem;
+		font-variant-numeric: tabular-nums;
+		line-height: 1.1;
+		white-space: nowrap;
+	}
+	.usage.with-bar {
+		padding: 0.04rem 0.28rem 0.14rem;
+	}
+	.usage.hot {
+		border-color: color-mix(in srgb, var(--color-warn) 55%, transparent);
+		color: var(--color-warn);
+	}
+	.usage .ubar {
+		position: absolute;
+		left: 0;
+		bottom: 0;
+		height: 1.5px;
+		background: var(--acc);
+	}
+	.usage.hot .ubar {
+		background: var(--color-warn);
+	}
 	/* Une ligne trop étroite garde son nom : la mesure revient avec AGRANDIR ou plus de place. */
 	@container line (max-width: 10rem) {
 		.leader,
-		.meta {
+		.meta,
+		.usage {
 			display: none;
 		}
 		.name {
@@ -1372,7 +1495,8 @@
 	}
 	@container line (max-width: 11.6rem) {
 		.logos .line .leader,
-		.logos .line .meta {
+		.logos .line .meta,
+		.logos .line .usage {
 			display: none;
 		}
 		.logos .line {
@@ -1542,6 +1666,9 @@
 		height: 100%;
 		min-width: 0;
 		min-height: 0;
+		border: 0;
+		font: inherit;
+		text-align: left;
 		padding: clamp(0.3rem, 9cqh, 0.7rem) clamp(0.45rem, min(10cqh, 5cqw), 0.8rem)
 			clamp(0.3rem, 8cqh, 0.6rem) clamp(0.6rem, min(12cqh, 6cqw), 0.9rem);
 		background: linear-gradient(155deg, rgb(255 255 255 / 0.045), rgb(255 255 255 / 0.015) 60%);
@@ -1562,11 +1689,11 @@
 		width: 3px;
 		background: var(--g);
 	}
-	a.xl-tile:hover {
+	:is(a, button).xl-tile:hover {
 		background: color-mix(in srgb, var(--acc) 11%, #08090d);
 		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acc) 60%, transparent);
 	}
-	a.xl-tile:focus-visible {
+	:is(a, button).xl-tile:focus-visible {
 		outline: 2px solid var(--color-bright);
 		outline-offset: -2px;
 	}
@@ -1653,6 +1780,41 @@
 		opacity: 0.7;
 		display: none;
 	}
+	.xl-usage {
+		flex: none;
+		color: var(--color-bright);
+		font-size: 0.6rem;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+	.xl-usage.hot {
+		color: var(--color-warn);
+	}
+	.xl-usage-track {
+		position: absolute;
+		left: 3px;
+		right: 0;
+		bottom: 0;
+		height: 2px;
+		background: rgb(255 255 255 / 0.05);
+		pointer-events: none;
+	}
+	.xl-usage-track i {
+		display: block;
+		height: 100%;
+		background: var(--acc);
+	}
+	.xl-usage-track i.hot {
+		background: var(--color-warn);
+	}
+	.pill-usage {
+		color: var(--color-label);
+		font-size: 0.58rem;
+		font-variant-numeric: tabular-nums;
+	}
+	.pill-usage.hot {
+		color: var(--color-warn);
+	}
 	@container (min-width: 195px) and (min-height: 62px) {
 		.xl-from {
 			display: block;
@@ -1719,24 +1881,26 @@
 		box-shadow: none;
 	}
 
-	/* Ordonner : une ligne s'attrape partout, sa place reste marquée pendant que sa copie la suit. */
-	.lines.arranging {
+	/* Ordonner : ligne ou tuile s'attrape partout, sa place reste marquée pendant que sa copie la suit. */
+	.lines.arranging,
+	.md-grid.arranging {
 		position: relative;
 	}
 	/* Les conteneurs n'ont pas de place à choisir : ils s'effacent le temps d'ordonner. */
-	.lines.arranging .pod {
+	.lines.arranging .pod,
+	.md-grid.arranging .xl-tile.is-pod {
 		opacity: 0.4;
 	}
-	.arranging .line {
+	.arranging :is(.line, .xl-tile:not(.is-pod)) {
 		text-align: left;
 		cursor: grab;
 		touch-action: none;
 	}
-	.arranging .held .line {
+	.arranging .held :is(.line, .xl-tile) {
 		outline: 1px dashed var(--color-bright);
 		outline-offset: -1px;
 	}
-	.arranging .held .line > :global(*) {
+	.arranging .held :is(.line, .xl-tile) > :global(*) {
 		visibility: hidden;
 	}
 	.arranging :global(.list-ghost) {
@@ -1746,7 +1910,7 @@
 		z-index: 2;
 		pointer-events: none;
 	}
-	:global(.list-ghost) .line {
+	:global(.list-ghost) :is(.line, .xl-tile) {
 		background: #08080c;
 		outline: 1px solid var(--acc);
 		cursor: grabbing;
@@ -1785,7 +1949,11 @@
 	}
 	@media (max-width: 1180px) {
 		.registry {
+			flex: none;
 			flex-direction: column;
+		}
+		.board-area {
+			flex: none;
 		}
 		.summary {
 			width: auto;
@@ -1798,7 +1966,9 @@
 			max-width: none;
 		}
 		.md-wrap {
+			flex: none;
 			flex-direction: column;
+			overflow: visible;
 		}
 		.md-section {
 			flex: none;

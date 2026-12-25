@@ -27,5 +27,5 @@ export default {
 		url: `${values.url}/api/`,
 		headers: { Authorization: `Bearer ${values.key}` }
 	}),
-	cards: ['home']
+	cards: ['home', 'energy']
 };

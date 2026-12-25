@@ -1,10 +1,13 @@
 <script>
 	import { t } from '#lib/i18n/t.js';
 	import { formatSwitchBitrate } from '#lib/providers/snmp.js';
+	import { downloadSvgAsPng, triggerDownload } from '#lib/export/svg-export.js';
 	import { adminMode } from '#lib/ui/admin-mode.svelte.js';
+	import ExportMenu from '#lib/ui/ExportMenu.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import WakeButton from '#lib/ui/WakeButton.svelte';
 	import { loadWake, wakeState } from '#lib/ui/wake.svelte.js';
+	import { buildLanExportSvg } from './export.js';
 	import { DEVICE_KINDS, KIND_COLORS, layoutScene, speedColor, speedText } from './layout.js';
 
 	/**
@@ -177,6 +180,24 @@
 			: `↓ ${formatSwitchBitrate(down)} · ↑ ${formatSwitchBitrate(up)}`;
 	/** @param {number | null} rate */
 	const shortRate = (rate) => (rate === null ? '' : formatSwitchBitrate(rate));
+
+	/**
+	 * @param {'svg' | 'png'} format
+	 * @param {boolean} anonymized
+	 */
+	async function handleExport(format, anonymized) {
+		if (!scene) throw new Error('Scène absente');
+		const out = buildLanExportSvg(scene, data, {
+			kindColors: KIND_COLORS,
+			speedText,
+			shortRate,
+			anonymized
+		});
+		const stamp = new Date().toISOString().slice(0, 10);
+		const name = `preemdesk-lan-${stamp}.${format}`;
+		if (format === 'svg') triggerDownload(name, out.svg);
+		else await downloadSvgAsPng(name, out.svg, out.width, out.height);
+	}
 	/** @param {string} id */
 	const pick = (id) => {
 		helpOpen = false;
@@ -293,6 +314,9 @@
 							></button
 						>
 					{/each}
+				</div>
+				<div class="lan-export">
+					<ExportMenu onexport={handleExport} />
 				</div>
 			</div>
 
@@ -1125,6 +1149,9 @@
 		z-index: 5;
 		display: flex;
 		gap: 0.2rem;
+	}
+	.lan-export {
+		margin-left: auto;
 	}
 	.st-btn {
 		min-width: 1.55rem;

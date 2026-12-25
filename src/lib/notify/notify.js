@@ -13,7 +13,7 @@ import { elapsedLabel } from '#lib/freshness.js';
  * @typedef {{ id: string, title: string, severity: Level, durationMs: number }} Resolved
  * @typedef {{ opened: Opened[], resolved: Resolved[], test?: boolean, report?: { title: string, text: string } }} Batch
  *   `report` : un bilan ou un diagnostic de l'assistant, à la place des alertes.
- * @typedef {{ kind: string, url?: string, token?: string, user?: string, device?: string, sound?: string, emergency?: boolean, chat?: string | number, min?: Level, name?: string, remind?: number, quiet?: string }} Destination
+ * @typedef {{ kind: string, url?: string, token?: string, user?: string, device?: string, sound?: string, emergency?: boolean, chat?: string | number, room?: string, urls?: string, tag?: string, min?: Level, name?: string, remind?: number, quiet?: string }} Destination
  * @typedef {{ sent: Record<string, number>, held: Resolved[] }} Memo Ce qu'une destination a reçu : chaque
  *   alerte annoncée et quand (pour le rappel), et les rétablissements retenus pendant les heures calmes.
  */
@@ -21,6 +21,9 @@ import { elapsedLabel } from '#lib/freshness.js';
 export const NOTIFY_KINDS = /** @type {const} */ ([
 	'discord',
 	'telegram',
+	'slack',
+	'matrix',
+	'apprise',
 	'ntfy',
 	'gotify',
 	'pushover',
@@ -321,6 +324,76 @@ export function notifyRequest(destination, batch, link) {
 					...(destination.sound ? { sound: destination.sound } : {}),
 					...(link ? { url: link, url_title: 'Preemdesk' } : {})
 				})
+			};
+		}
+		case 'slack': {
+			const color = { critical: '#e5484d', warning: '#f5a524', resolved: '#3fb950' }[level];
+			return {
+				url: String(destination.url),
+				init: json({
+					text: title,
+					attachments: [
+						{
+							color,
+							title,
+							...(link ? { title_link: link } : {}),
+							text,
+							mrkdwn_in: ['text']
+						}
+					]
+				})
+			};
+		}
+		case 'matrix': {
+			const base = String(destination.url).replace(/\/+$/, '');
+			const room = encodeURIComponent(String(destination.room ?? ''));
+			const txn = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+			const plain = `${title}\n${text}${link ? `\n${link}` : ''}`;
+			const html = `<b>${escapeHtml(title)}</b><br/>${escapeHtml(text).replace(/\n/g, '<br/>')}${link ? `<br/><a href="${escapeHtml(link)}">${escapeHtml(link)}</a>` : ''}`;
+			return {
+				url: `${base}/_matrix/client/v3/rooms/${room}/send/m.room.message/${txn}`,
+				init: {
+					method: 'PUT',
+					headers: {
+						'Content-Type': 'application/json',
+						Authorization: `Bearer ${String(destination.token ?? '')}`
+					},
+					body: JSON.stringify({
+						msgtype: 'm.text',
+						body: plain,
+						format: 'org.matrix.custom.html',
+						formatted_body: html
+					})
+				}
+			};
+		}
+		case 'apprise': {
+			const raw = String(destination.url).replace(/\/+$/, '');
+			const url = /\/notify(\/|$)/.test(raw) ? raw : `${raw}/notify`;
+			const appriseType =
+				batch.test || batch.report
+					? 'info'
+					: level === 'critical'
+						? 'failure'
+						: level === 'warning'
+							? 'warning'
+							: 'success';
+			/** @type {Record<string, string>} */
+			const headers = {};
+			if (destination.token) headers.Authorization = `Bearer ${destination.token}`;
+			return {
+				url,
+				init: json(
+					{
+						title,
+						body: link ? `${text}\n${link}` : text,
+						type: appriseType,
+						format: 'text',
+						...(destination.urls ? { urls: destination.urls } : {}),
+						...(destination.tag ? { tag: destination.tag } : {})
+					},
+					headers
+				)
 			};
 		}
 		default:

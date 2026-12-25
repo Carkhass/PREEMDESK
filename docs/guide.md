@@ -57,8 +57,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Docker sans Portainer.** Une source `docker` lit le socket (monté en lecture seule) ou un proxy de socket : les
   mêmes conteneurs, alertes et débits qu'avec Portainer, rangés sous DOCKER. Un conteneur peut déclarer sa tuile par
   ses étiquettes, sans toucher au YAML (avec Portainer aussi) : `preemdesk.name` et `preemdesk.href`, plus `preemdesk.group`,
-  `preemdesk.ping` (une adresse, ou `false`), `preemdesk.mono` et `preemdesk.metric`. Une tuile du YAML du même nom
-  l'emporte.
+  `preemdesk.ping` (une adresse, ou `false`), `preemdesk.mono`, `preemdesk.metric`, `preemdesk.icon`, `preemdesk.meta`,
+  `preemdesk.severity` (`info` / `warning` / `critical`), `preemdesk.frame` (`true` / `false`), `preemdesk.ignore` (`true`),
+  et `preemdesk.api` / `preemdesk.api.url` pour la découverte. Une tuile du YAML du même nom l'emporte.
 - **Ce qu'on arrête exprès ne sonne pas.** `ignore` sur une source Portainer ou Docker écarte les conteneurs qu'on
   arrête volontairement ; `storages` sur une source Proxmox ne garde que les volumes voulus. Dans la topologie, la fiche
   d'une machine la déclare éteinte (grise au lieu de rouge) ou cesse de la surveiller, sans ouvrir le YAML. Dans la
@@ -458,11 +459,14 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   qui leur reste, et en tête les scénarios qui frappent le plus. Une clé de bouncer suffit, en lecture seule.
 - **Accès distant :** les appareils de Tailscale ou de Headscale, en ligne d'abord, puis les derniers vus. Une clé qui
   expire dans moins de 7 jours lève une alerte : l'appareil sortirait du réseau sans prévenir.
-- **Topologie 3D lisible.** Les liens sont des pistes de circuit imprimé animées, routées autour des blocs avec zones
+- **Topologie 3D lisible, Plan 2D & Export.** Les liens sont des pistes de circuit imprimé animées, routées autour des blocs avec zones
   nommées au sol et cartouches d'étiquettes sombres. Tout reste illuminé par défaut ; survoler un module (ou le
   verrouiller d'un clic) isole ses pistes et ses voisins, et sa fiche `DATA` en biais liste hôte, invités et connexions
   cliquables ; un clic dans le vide relâche. Glisser au clic gauche ou au clic droit fait pivoter la scène en 3D, et la
-  molette ou les boutons loupe (`−` / `%` / `+`, 72 % à 165 %) règlent le zoom. En mode édition, DÉTECTER propose
+  molette ou les boutons loupe (`−` / `%` / `+`, 72 % à 165 %) règlent le zoom. L'onglet **`PLAN 2D`** bascule sur un
+  schéma architectural complet à plat en arbre horizontal (bordure WAN, cœur réseau, cluster Proxmox + invités +
+  services, stockage et `+ LAN`), et le bouton plein écran en bas à droite ouvre la vue plein écran avec **`EXPORTER`**
+  (SVG vectoriel autonome ou PNG 2×, avec option **Anonymiser**, également disponible sur la carte Réseau local). En mode édition, DÉTECTER propose
   d'ajouter au graphe ce que les sources connaissent et que le YAML ne décrit pas. Chaque Proxmox déclaré a son
   plateau, ses invités dessus ; ceux d'un second portent le nom de sa source (`pve-garage/205`).
 - **Flux PCB 45° et zoom.** Toutes les vues de FLUX (*Accès, Entrant, Sortant, Stockage, Maison, Tout*) routent les
@@ -719,6 +723,12 @@ labels:
   preemdesk.name: Sonarr
   preemdesk.href: https://sonarr.example.org
   preemdesk.group: Médias
+  preemdesk.icon: sonarr
+  preemdesk.meta: Séries TV
+  preemdesk.severity: warning
+  preemdesk.frame: "true"
+  preemdesk.api: sonarr
+  preemdesk.api.url: http://sonarr:8989
 ```
 
 ### Secrets : variables du conteneur et `.env`

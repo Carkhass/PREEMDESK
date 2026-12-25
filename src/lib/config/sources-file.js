@@ -393,7 +393,18 @@ export function applyBookmarks(text, groups) {
 }
 
 /** Champs que la page gère ; `severity` reste au panneau de gravité. */
-const SERVICE_FIELDS = ['name', 'mono', 'href', 'meta', 'ping', 'metric', 'container', 'guest'];
+const SERVICE_FIELDS = [
+	'name',
+	'mono',
+	'icon',
+	'href',
+	'meta',
+	'ping',
+	'frame',
+	'metric',
+	'container',
+	'guest'
+];
 
 /**
  * Réécrit la section `services`. Les nœuds existants sont réutilisés, avec leurs commentaires, leur

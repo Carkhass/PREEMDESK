@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { containerRows, containerUsage } from '#lib/providers/portainer.js';
+import { groupByManager } from '#lib/providers/managers.js';
 
 const MIB = 1024 ** 2;
 /** Une réponse `stats?one-shot=true` de Docker : pas de `precpu_stats`. */
@@ -45,4 +46,36 @@ test('Conteneurs : en défaut d’abord, puis les plus gourmands, puis les arrê
 	);
 	assert.equal(card.failing, 1);
 	assert.equal(card.rows[3].cpu, null);
+});
+
+test('Services : la consommation des conteneurs se rattache aux tuiles et puces', () => {
+	const grouped = groupByManager({
+		services: [
+			{
+				name: 'Plex',
+				state: 'up',
+				meta: '0 stream',
+				group: 'medias',
+				href: 'https://plex.example.com'
+			}
+		],
+		containers: [
+			{ name: 'plex', state: 'running', status: '6 j' },
+			{ name: 'redis', state: 'running', status: '6 j' }
+		],
+		usage: {
+			plex: { cpu: 42.5, mem: 1024 * MIB, limit: 8192 * MIB },
+			redis: { cpu: 0.4, mem: 32 * MIB, limit: 8192 * MIB }
+		}
+	});
+	assert.deepEqual(grouped.services[0].usage, {
+		cpu: 42.5,
+		mem: 1024 * MIB,
+		limit: 8192 * MIB
+	});
+	assert.deepEqual(grouped.managers[0].dots[0].usage, {
+		cpu: 0.4,
+		mem: 32 * MIB,
+		limit: 8192 * MIB
+	});
 });

@@ -230,8 +230,12 @@ async function route({ event, resolve }) {
 		if (CLOSED_OUTSIDE.some((path) => path.test(pathname))) {
 			return refuse('Fermé hors du réseau local.');
 		}
-		// La connexion est une écriture, et c'est de l'extérieur qu'elle sert le plus.
-		if (!READING.has(event.request.method) && pathname !== '/api/auth') {
+		// La connexion est une écriture, et c'est de l'extérieur qu'elle sert le plus ; /api/events garde son jeton Bearer.
+		if (
+			!READING.has(event.request.method) &&
+			pathname !== '/api/auth' &&
+			pathname !== '/api/events'
+		) {
 			return refuse('Lecture seule hors du réseau local.');
 		}
 		if (pathname.startsWith('/api/cameras/') && !allowedIn('cameras', 'outside')) {

@@ -64,8 +64,10 @@
 			name: form.name.trim(),
 			href: form.href.trim(),
 			mono: form.mono.trim() || undefined,
+			icon: start.icon || undefined,
 			meta: form.meta.trim() || undefined,
 			ping: form.watch === 'none' ? false : form.watch === 'other' ? form.ping.trim() : undefined,
+			frame: start.frame,
 			metric: form.metric.trim() || undefined,
 			container: form.container.trim() || undefined,
 			guest: form.guest.trim() || undefined

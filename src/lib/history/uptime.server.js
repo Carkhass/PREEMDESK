@@ -110,6 +110,9 @@ export const readBlackbox = (id, locked) => openBox(id, (store().log ??= readLog
 /** Le journal des alertes : naissances, aggravations, rétablissements. */
 export const alertEvents = () => (store().log ??= readLog()).events;
 
+/** Lance immédiatement un cycle d'alertes + boîte noire (utilisé après un webhook critique). */
+export const syncAlertTick = () => tick();
+
 /**
  * Lance la veille, une seule fois. Les historiques s'écrivent avec les autres (`saveHistory`, toutes les
  * 5 min) ; un arrêt propre les écrit aussi.

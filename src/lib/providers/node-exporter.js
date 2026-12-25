@@ -453,6 +453,8 @@ const LINKS_REUSE_MS = 5000;
  */
 export function createNodeExporter(config, request) {
 	const history = keptHistory(`node-exporter:${config.url}`);
+	let latestWatts = /** @type {number | null} */ (null);
+	let hasRapl = /** @type {boolean | null} */ (null);
 	/** @param {string} text @returns {Reading} */
 	const readingOf = (text) => ({
 		at: Date.now(),
@@ -486,7 +488,10 @@ export function createNodeExporter(config, request) {
 			now = readingOf(text);
 		}
 		readings.set(key, now);
-		return { text, rates: ratesBetween(before, now) };
+		hasRapl = text.includes('node_rapl_');
+		const rates = ratesBetween(before, now);
+		if (rates.watts !== null) latestWatts = rates.watts;
+		return { text, rates };
 	};
 
 	return {
@@ -529,6 +534,12 @@ export function createNodeExporter(config, request) {
 		async about() {
 			const node = mapNodeExporter(await fetchText(), NO_RATES);
 			return { name: node.name, note: node.spec };
+		},
+		/** Consommation instantanée RAPL en watts (null si la machine ne l'expose pas). */
+		async watts() {
+			if (hasRapl === false) return null;
+			if (latestWatts !== null) return latestWatts;
+			return (await read(`energy:${config.url}`)).rates.watts;
 		}
 	};
 }

@@ -7,7 +7,7 @@ import { containerOfUrl } from './places.js';
  * Range les services sous ce qui les fait tourner. Rien n'est à déclarer pour voir un conteneur ou un
  * invité : un service du YAML lui apporte son lien et sa mesure, et sans service il reste visible.
  *
- * @typedef {{ name: string, state: 'up' | 'off' | 'stopped', meta: string }} Dot
+ * @typedef {{ name: string, state: 'up' | 'off' | 'stopped', meta: string, usage?: { cpu: number | null, mem: number | null, limit: number | null } }} Dot
  * @typedef {{ id: string, name: string, href?: string, services: string[], dots: Dot[], up: number, total: number }} Manager
  * @typedef {{ name: string, state: string, reason?: string, status?: string, ports?: number[], gateway?: boolean, needs?: string[], mounts?: string[] }} ContainerEntry
  * @typedef {{ id: string, name: string, kind?: string, status?: string }} GuestEntry
@@ -142,7 +142,8 @@ export const mentionOf = (said, candidates) => mentionsOf(said, candidates)[0];
  *   tunnels?: { name: string, clients: string[] }[] | null,
  *   hostName?: string,
  *   hints?: Record<string, string | string[]>,
- *   routes?: import('./proxies.js').Route[]
+ *   routes?: import('./proxies.js').Route[],
+ *   usage?: Record<string, { cpu: number | null, mem: number | null, limit: number | null }>
  * }} state `items` : la section `services` du YAML, à plat. `links` : l'adresse de chaque gestionnaire.
  * `tunnels` : les conteneurs qui prêtent leur réseau, et à qui. `incidents` : chaque panne à sa racine, avec ce qui
  * tombe avec elle (`impactChain`). `hosts` : la machine (invité ou hôte) qui porte chaque tuile, pour les socles par
@@ -163,11 +164,21 @@ export function groupByManager({
 	tunnels = null,
 	hostName = '',
 	hints = {},
-	routes = []
+	routes = [],
+	usage = {}
 }) {
 	if (!containers && !guests) return { services, managers: [] };
 	const containerList = containers ?? [];
 	const guestList = guests ?? [];
+	/** @param {string} name */
+	const usageOf = (name) => {
+		const u = usage?.[name];
+		if (!u) return undefined;
+		const cpu = u.cpu ?? null;
+		const mem = u.mem ?? null;
+		const limit = u.limit ?? null;
+		return cpu !== null || mem !== null ? { cpu, mem, limit } : undefined;
+	};
 	/** @param {string} id @param {string} name @param {string} prefix */
 	const isQuiet = (id, name, prefix) =>
 		quietGuests.includes(id) ||
@@ -204,9 +215,14 @@ export function groupByManager({
 			usedContainers.add(container.name);
 			onDocker.push(service.name);
 			carrier.set(service.name, `container:${container.name}`);
-			return container.state === 'failing'
-				? { ...service, state: 'off', meta: container.reason ?? service.meta }
-				: service;
+			const stats = usageOf(container.name);
+			return {
+				...service,
+				...(stats ? { usage: stats } : {}),
+				...(container.state === 'failing'
+					? { state: 'off', meta: container.reason ?? service.meta }
+					: {})
+			};
 		}
 		// Joint par le nom d'un tunnel (`http://gluetun:9696`) : il tourne dans Docker, derrière lui.
 		if (addressed) {
@@ -277,16 +293,20 @@ export function groupByManager({
 				onDocker,
 				containerList
 					.filter((container) => !usedContainers.has(container.name))
-					.map((container) => ({
-						name: container.name,
-						state:
-							container.state === 'failing'
-								? 'off'
-								: container.state === 'running'
-									? 'up'
-									: 'stopped',
-						meta: container.reason ?? container.status ?? ''
-					}))
+					.map((container) => {
+						const stats = usageOf(container.name);
+						return {
+							name: container.name,
+							state:
+								container.state === 'failing'
+									? 'off'
+									: container.state === 'running'
+										? 'up'
+										: 'stopped',
+							meta: container.reason ?? container.status ?? '',
+							...(stats ? { usage: stats } : {})
+						};
+					})
 			)
 		);
 	}

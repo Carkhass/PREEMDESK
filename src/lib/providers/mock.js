@@ -42,15 +42,19 @@ function buildDemo(lang) {
 	 * @param {string} sub
 	 * @param {string} group
 	 * @param {'up' | 'warn' | 'off'} [state]
+	 * @param {{ cpu?: number, mem?: number, limit?: number }} [usage]
 	 */
-	const service = (name, mono, meta, sub, group, state = 'up') => ({
+	const service = (name, mono, meta, sub, group, state = 'up', usage) => ({
 		name,
 		mono,
 		meta,
 		group,
 		state,
 		href: sub.startsWith('/') || sub.includes('://') ? sub : `https://${sub}.example.com`,
-		spark: spark()
+		spark: spark(),
+		...(usage
+			? { usage: { cpu: usage.cpu ?? null, mem: usage.mem ?? null, limit: usage.limit ?? null } }
+			: {})
 	});
 
 	const GB = pick('Go', 'GB');
@@ -374,27 +378,52 @@ function buildDemo(lang) {
 					'PX',
 					pick('0 stream · 543 films', '0 streams · 543 movies'),
 					'plex',
-					'medias'
+					'medias',
+					'up',
+					{ cpu: 142.3, mem: 1.9 * 1024 ** 3, limit: 16 * 1024 ** 3 }
 				),
-				service('Tautulli', 'TT', 'idle', 'tautulli', 'medias'),
+				service('Tautulli', 'TT', 'idle', 'tautulli', 'medias', 'up', {
+					cpu: 0.3,
+					mem: 140 * 1024 ** 2,
+					limit: 16 * 1024 ** 3
+				}),
 				service(
 					'Overseerr',
 					'OV',
 					pick('0 attente · 160 ok', '0 pending · 160 ok'),
 					'overseerr',
-					'medias'
+					'medias',
+					'up',
+					{ cpu: 0.2, mem: 210 * 1024 ** 2, limit: 16 * 1024 ** 3 }
 				),
-				service('Radarr', 'RD', '9 wanted · 399', 'radarr', 'medias'),
-				service('Sonarr', 'SN', '334 wanted · 112', 'sonarr', 'medias'),
-				service('Lidarr', 'LD', 'nightly', 'lidarr', 'medias'),
-				service('Prowlarr', 'PW', '400 grabs', 'prowlarr', 'medias'),
+				service('Radarr', 'RD', '9 wanted · 399', 'radarr', 'medias', 'up', {
+					cpu: 1.1,
+					mem: 0.29 * 1024 ** 3,
+					limit: 16 * 1024 ** 3
+				}),
+				service('Sonarr', 'SN', '334 wanted · 112', 'sonarr', 'medias', 'up', {
+					cpu: 1.4,
+					mem: 0.32 * 1024 ** 3,
+					limit: 16 * 1024 ** 3
+				}),
+				service('Lidarr', 'LD', 'nightly', 'lidarr', 'medias', 'up', {
+					cpu: 0.5,
+					mem: 190 * 1024 ** 2,
+					limit: 16 * 1024 ** 3
+				}),
+				service('Prowlarr', 'PW', '400 grabs', 'prowlarr', 'medias', 'up', {
+					cpu: 0.4,
+					mem: 120 * 1024 ** 2,
+					limit: 16 * 1024 ** 3
+				}),
 				service(
 					'qBittorrent',
 					'QB',
 					pick('9 bloqués · ↑714 kB/s', '9 stalled · ↑714 kB/s'),
 					'qbit',
 					'medias',
-					'warn'
+					'warn',
+					{ cpu: 12.1, mem: 0.6 * 1024 ** 3, limit: 16 * 1024 ** 3 }
 				),
 				service(
 					'DroppedNeedle',
@@ -404,15 +433,25 @@ function buildDemo(lang) {
 					'medias',
 					'warn'
 				),
-				service('slskd', 'SK', 'via vpn', 'slskd', 'medias'),
+				service('slskd', 'SK', 'via vpn', 'slskd', 'medias', 'up', {
+					cpu: 0.8,
+					mem: 95 * 1024 ** 2,
+					limit: 16 * 1024 ** 3
+				}),
 				service(
 					'Home Assistant',
 					'HA',
 					pick('1/6 lumières · 29/36', '1/6 lights · 29/36'),
 					'ha',
-					'maison'
+					'maison',
+					'up',
+					{ cpu: 3.2, mem: 0.45 * 1024 ** 3, limit: 16 * 1024 ** 3 }
 				),
-				service('Frigate', 'FG', pick('2 caméras', '2 cameras'), 'frigate', 'maison'),
+				service('Frigate', 'FG', pick('2 caméras', '2 cameras'), 'frigate', 'maison', 'up', {
+					cpu: 9.8,
+					mem: 1.1 * 1024 ** 3,
+					limit: 16 * 1024 ** 3
+				}),
 				service(
 					'Unraid NAS-01',
 					'UR',
@@ -423,8 +462,16 @@ function buildDemo(lang) {
 				service('Minecraft BE', 'MC', 'offline', 'unraid', 'maison', 'off'),
 				service('Proxmox', 'PV', 'pve-01', '/demo/proxmox', 'infra'),
 				service('Portainer', 'PT', '29 running', '/demo/portainer', 'infra'),
-				service('AdGuard', 'AG', pick('34 414 req', '34,414 req'), '/demo/adguard', 'infra'),
-				service('Caddy', 'CD', '27 routes', 'caddy', 'infra'),
+				service('AdGuard', 'AG', pick('34 414 req', '34,414 req'), '/demo/adguard', 'infra', 'up', {
+					cpu: 0.4,
+					mem: 96 * 1024 ** 2,
+					limit: 16 * 1024 ** 3
+				}),
+				service('Caddy', 'CD', '27 routes', 'caddy', 'infra', 'up', {
+					cpu: 0.6,
+					mem: 48 * 1024 ** 2,
+					limit: 16 * 1024 ** 3
+				}),
 				service('Cloudflare', 'CF', 'healthy', 'https://one.dash.cloudflare.com', 'infra'),
 				service('Audiobookshelf', 'AB', pick('622 livres', '622 books'), 'audiobook', 'outils'),
 				service('Calibre', 'CW', 'ebooks', 'calibre', 'outils'),
@@ -537,6 +584,63 @@ function buildDemo(lang) {
 					}
 				)
 			]
+		},
+		energy: {
+			totalWatts: 412,
+			hourlyCost: 0.104,
+			currency: '€',
+			tariff: {
+				price: 0.2516,
+				source: 'homeassistant',
+				label: pick('Tempo Bleu HP', 'Tempo Blue Peak'),
+				entity: 'sensor.tarif_edf_tempo',
+				currency: '€'
+			},
+			todayKwh: 5.14,
+			todayCost: 1.29,
+			monthKwh: 198.4,
+			monthCost: 49.92,
+			projectedMonthlyKwh: 296.6,
+			projectedMonthlyCost: 74.63,
+			sources: [
+				{
+					id: 'ups:eaton',
+					name: 'Eaton 5E 850i (NUT)',
+					kind: 'ups',
+					watts: 195,
+					estimated: true,
+					share: 47,
+					dailyCost: 1.18
+				},
+				{
+					id: 'shelly:rack',
+					name: pick('Baie 19" · Shelly', '19" Rack · Shelly'),
+					kind: 'shelly',
+					watts: 138,
+					share: 33,
+					dailyCost: 0.83
+				},
+				{
+					id: 'node:node-exporter',
+					name: 'NODE-01 (RAPL)',
+					kind: 'node',
+					watts: 47,
+					share: 11,
+					dailyCost: 0.28
+				},
+				{
+					id: 'ha:sensor.switch_poe',
+					name: 'Switch PoE (HA)',
+					kind: 'home',
+					watts: 32,
+					share: 8,
+					dailyCost: 0.19
+				}
+			],
+			history: {
+				rangeHours: 24,
+				points: series(48, (i) => Math.round(375 + 48 * Math.sin(i / 6) + (i % 7 === 0 ? 34 : 0)))
+			}
 		},
 		facts: {
 			source: 'demo',

@@ -11,8 +11,8 @@
 	 * les changements passent par `chooseAppearance` (aperçu temporaire dans l'URL).
 	 * @type {{
 	 *   appearance: import('#lib/theme/appearance.js').Appearance,
-	 *   options?: { size?: 'sm' | 'md' | 'lg', groupBy?: boolean, compactPods?: boolean, sort?: 'status' | 'config' | 'name' | 'custom' },
-	 *   onchange?: (patch: { size?: 'sm' | 'md' | 'lg', groupBy?: boolean, compactPods?: boolean, sort?: 'status' | 'config' | 'name' | 'custom' }) => Promise<unknown>,
+	 *   options?: { size?: 'sm' | 'md' | 'lg', groupBy?: boolean, compactPods?: boolean, usage?: boolean, usageBar?: boolean, sort?: 'status' | 'config' | 'name' | 'custom' },
+	 *   onchange?: (patch: { size?: 'sm' | 'md' | 'lg', groupBy?: boolean, compactPods?: boolean, usage?: boolean, usageBar?: boolean, sort?: 'status' | 'config' | 'name' | 'custom' }) => Promise<unknown>,
 	 *   arranging?: boolean,
 	 *   saving?: boolean,
 	 *   onarrange?: () => void,
@@ -57,6 +57,8 @@
 	const currentSize = $derived(rawSize === 'sm' ? 'sm' : 'lg');
 	const currentGroupBy = $derived(options?.groupBy ?? appearance.serviceGroupBy);
 	const currentCompactPods = $derived(options?.compactPods ?? appearance.serviceCompactPods);
+	const currentUsage = $derived(options?.usage ?? appearance.serviceUsage);
+	const currentUsageBar = $derived(options?.usageBar ?? appearance.serviceUsageBar);
 
 	/**
 	 * Change la taille des tuiles de cette carte (ou de l'aperçu URL en lecture seule).
@@ -89,8 +91,8 @@
 
 	/**
 	 * @param {Event} event
-	 * @param {'serviceSort' | 'serviceGroupBy' | 'serviceCompactPods'} appearanceKey
-	 * @param {{ size?: 'sm' | 'md' | 'lg', groupBy?: boolean, compactPods?: boolean, sort?: 'status' | 'config' | 'name' | 'custom' }} patch
+	 * @param {'serviceSort' | 'serviceGroupBy' | 'serviceCompactPods' | 'serviceUsage' | 'serviceUsageBar'} appearanceKey
+	 * @param {{ size?: 'sm' | 'md' | 'lg', groupBy?: boolean, compactPods?: boolean, usage?: boolean, usageBar?: boolean, sort?: 'status' | 'config' | 'name' | 'custom' }} patch
 	 * @param {string | boolean} value
 	 */
 	async function act(event, appearanceKey, patch, value) {
@@ -167,7 +169,7 @@
 			</svg>
 		</button>
 	{/if}
-	<CardGear title={t('Services')}>
+	<CardGear title={t('Services')} align="end">
 		<div class="setting wide">
 			<span class="what">
 				<span class="name">{t('Taille des tuiles')}</span>
@@ -202,7 +204,7 @@
 			/>
 			<span class="switch" aria-hidden="true"></span>
 		</label>
-		<label class="setting wide last">
+		<label class="setting wide">
 			<span class="what">
 				<span class="name">{t('Conteneurs compacts')}</span>
 				<span class="hint">{t('Affiche les conteneurs sans lien en puces dans chaque socle.')}</span
@@ -219,6 +221,34 @@
 						{ compactPods: e.currentTarget.checked },
 						e.currentTarget.checked
 					)}
+			/>
+			<span class="switch" aria-hidden="true"></span>
+		</label>
+		<label class="setting wide">
+			<span class="what">
+				<span class="name">{t('Afficher conso')}</span>
+				<span class="hint">{t('CPU et RAM des conteneurs sur les tuiles et puces.')}</span>
+			</span>
+			<input
+				type="checkbox"
+				class="sr-only"
+				checked={currentUsage}
+				onchange={(e) =>
+					act(e, 'serviceUsage', { usage: e.currentTarget.checked }, e.currentTarget.checked)}
+			/>
+			<span class="switch" aria-hidden="true"></span>
+		</label>
+		<label class="setting wide last">
+			<span class="what">
+				<span class="name">{t('Jauge de conso')}</span>
+				<span class="hint">{t('Barre de charge 2 px sur chaque tuile.')}</span>
+			</span>
+			<input
+				type="checkbox"
+				class="sr-only"
+				checked={currentUsageBar}
+				onchange={(e) =>
+					act(e, 'serviceUsageBar', { usageBar: e.currentTarget.checked }, e.currentTarget.checked)}
 			/>
 			<span class="switch" aria-hidden="true"></span>
 		</label>

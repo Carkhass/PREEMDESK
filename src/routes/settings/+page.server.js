@@ -6,6 +6,7 @@ import {
 	createConfigIfMissing,
 	getConfig,
 	readAdmin,
+	readEventsHash,
 	readMcpHash,
 	readNotify,
 	readPageAuth,
@@ -62,6 +63,8 @@ export function load({ cookies, setHeaders, locals }) {
 		notify: readNotify(),
 		// Le MCP de l'assistant : un jeton existe-t-il (jamais lui), et son niveau.
 		mcp: { active: !!readMcpHash(), level: levelOf(config.assistant?.mcp?.level) },
+		// Le webhook d'événements entrants (`/api/events`) : un jeton existe-t-il (jamais lui).
+		eventsWebhook: { active: !!readEventsHash() },
 		// Noms des variables `.env` qui ne sont plus nommées dans le YAML (jamais leurs valeurs).
 		unusedEnv: readUnusedEnv()
 	};

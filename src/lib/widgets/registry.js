@@ -64,6 +64,8 @@ import Notes from './notes/Component.svelte';
 import { meta as notesMeta } from './notes/meta.js';
 import Ups from './ups/Component.svelte';
 import { meta as upsMeta } from './ups/meta.js';
+import Energy from './energy/Component.svelte';
+import { meta as energyMeta } from './energy/meta.js';
 import Speed from './speed/Component.svelte';
 import { meta as speedMeta } from './speed/meta.js';
 import Home from './home/Component.svelte';
@@ -129,6 +131,7 @@ export const WIDGETS = {
 	frame: { meta: frameMeta, Component: Frame },
 	notes: { meta: notesMeta, Component: Notes },
 	ups: { meta: upsMeta, Component: Ups },
+	energy: { meta: energyMeta, Component: Energy },
 	ticker: { meta: tickerMeta, Component: Ticker },
 	weather: { meta: weatherMeta, Component: Weather },
 	facts: { meta: factsMeta, Component: Facts },

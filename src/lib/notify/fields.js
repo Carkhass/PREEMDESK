@@ -244,6 +244,109 @@ export const NOTIFY_FORMS = {
 			}
 		]
 	},
+	slack: {
+		name: 'Slack',
+		fields: [
+			{
+				key: 'url',
+				get label() {
+					return t('Webhook entrant');
+				},
+				kind: 'secret',
+				required: true,
+				get help() {
+					return t('Slack App › Incoming Webhooks › Webhook URL (stockée dans .env par sécurité).');
+				}
+			}
+		]
+	},
+	matrix: {
+		name: 'Matrix',
+		fields: [
+			{
+				key: 'url',
+				get label() {
+					return t('Serveur Matrix');
+				},
+				kind: 'url',
+				required: true,
+				placeholder: 'https://matrix.example.org'
+			},
+			{
+				key: 'room',
+				get label() {
+					return t('Salon (Room ID)');
+				},
+				kind: 'text',
+				required: true,
+				placeholder: '!abc123:matrix.org',
+				get help() {
+					return t('Element › Paramètres du salon › Avancé › Identifiant interne du salon.');
+				}
+			},
+			{
+				key: 'token',
+				get label() {
+					return t('Jeton d’accès');
+				},
+				kind: 'secret',
+				required: true,
+				get help() {
+					return t('Jeton d’accès d’un compte bot invité dans ce salon.');
+				}
+			}
+		]
+	},
+	apprise: {
+		name: 'Apprise',
+		fields: [
+			{
+				key: 'url',
+				get label() {
+					return t('Adresse d’Apprise API');
+				},
+				kind: 'url',
+				required: true,
+				placeholder: 'https://apprise.example.org/notify/homelab',
+				get help() {
+					return t('Adresse du conteneur apprise-api (/notify ou /notify/<clé>).');
+				}
+			},
+			{
+				key: 'urls',
+				get label() {
+					return t('URLs cibles (optionnel)');
+				},
+				kind: 'secret',
+				get help() {
+					return t(
+						'Pour une requête sans configuration enregistrée (/notify) : ex. mailto://…, signal://… (séparées par des virgules).'
+					);
+				}
+			},
+			{
+				key: 'tag',
+				get label() {
+					return t('Tag (optionnel)');
+				},
+				kind: 'text',
+				placeholder: 'homelab',
+				get help() {
+					return t('Filtre les destinations par tag côté Apprise API.');
+				}
+			},
+			{
+				key: 'token',
+				get label() {
+					return t('Jeton Bearer (optionnel)');
+				},
+				kind: 'secret',
+				get help() {
+					return t('Si ton instance Apprise API est protégée par un proxy ou jeton.');
+				}
+			}
+		]
+	},
 	webhook: {
 		name: 'Webhook',
 		fields: [

@@ -15,7 +15,14 @@ import {
 } from '#lib/config/instances.js';
 import { readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { CONFIG_DIR, canEditConfig, getConfig, secretValues } from '#lib/config/load.server.js';
+import {
+	CONFIG_DIR,
+	canEditConfig,
+	getConfig,
+	readEventsHash,
+	secretValues
+} from '#lib/config/load.server.js';
+import { activeWebhookAlerts, hasWebhookAlerts } from '#lib/events/webhook.server.js';
 import { isErrorLine, maskSecrets } from '#lib/blackbox/logs.js';
 import { noteFilesOf } from '#lib/notes.js';
 import { promptHost } from '#lib/terminal/machines.js';
@@ -100,6 +107,9 @@ import { createQbittorrent } from './qbittorrent.js';
 import { createDownloader } from './downloaders.js';
 import { createNut } from './nut.server.js';
 import { readApcupsd } from './apcupsd.server.js';
+import { createShelly } from './shelly.js';
+import { buildEnergyData, extractHaPowerItems, resolveTariff } from './energy.js';
+import { readEnergyTotals, recordEnergySample } from './energy.server.js';
 import { createWeather } from './weather.js';
 import { createFacts } from './facts.js';
 import { createGallery } from './gallery.server.js';
@@ -589,7 +599,20 @@ function historyTargets() {
 				return null;
 			}
 		}));
-	return [...machines, ...latency, ...interfaces, ...upses];
+	const hasEnergy = Boolean(sources().sources.energy);
+	const energy = hasEnergy
+		? [
+				{
+					id: 'energy-total',
+					measures: ['watts'],
+					sample: async () => {
+						const data = await sources().sources.energy?.();
+						return data ? { watts: data.totalWatts } : null;
+					}
+				}
+			]
+		: [];
+	return [...machines, ...latency, ...interfaces, ...upses, ...energy];
 }
 
 /**
@@ -1210,13 +1233,140 @@ function build(config, revision, providers, named) {
 		found.switch = withSource(async () => switchCard(await read()), name);
 	}
 	// Home Assistant : un résumé de la maison, et les entités que nomment les cartes Maison.
-	if (providers.homeassistant) {
+	const haStates = providers.homeassistant
+		? shared(
+				() =>
+					json(`${providers.homeassistant.url}/api/states`, {
+						headers: { Authorization: `Bearer ${providers.homeassistant.key}` },
+						label: 'Home Assistant'
+					}),
+				15_000
+			)
+		: null;
+	if (providers.homeassistant && haStates) {
 		found.home = withSource(
-			createHomeAssistant(providers.homeassistant, json, () =>
-				wantedEntities(configWidgets(config))
+			createHomeAssistant(
+				providers.homeassistant,
+				json,
+				() => wantedEntities(configWidgets(config)),
+				haStates
 			),
 			providers.homeassistant.sourceName ?? 'homeassistant'
 		);
+	}
+	// Énergie & coût électrique : agrège NUT / apcupsd, Shelly, RAPL (Node Exporter) et capteurs Home Assistant.
+	const energyInstances = providerInstances(config.providers);
+	const upsSources = energyInstances.filter(
+		(item) => item.kind === 'nut' || item.kind === 'apcupsd'
+	);
+	const shellySources = energyInstances.filter((item) => item.kind === 'shelly');
+	const raplSources = energyInstances.filter((item) => item.kind === 'node-exporter');
+	if (
+		upsSources.length ||
+		shellySources.length ||
+		raplSources.length ||
+		haStates ||
+		config.energy
+	) {
+		const shellyReaders = shellySources.map(({ name, config: cfg }) => ({
+			name,
+			read: shared(() => createShelly(/** @type {any} */ (cfg), json)(name), 10_000)
+		}));
+		const upsReaders = upsSources.map(({ name, kind, config: cfg }) => ({
+			name,
+			read: shared(
+				createNut(/** @type {any} */ (cfg), kind === 'apcupsd' ? readApcupsd : undefined),
+				5_000
+			)
+		}));
+		const raplReaders = raplSources.map(({ name, config: cfg }) => ({
+			name,
+			client:
+				name === providers['node-exporter']?.sourceName
+					? linux
+					: createNodeExporter(/** @type {any} */ (cfg), request)
+		}));
+		const energyArchive = archiveOf('energy-total', ['watts']);
+		found.energy = shared(async () => {
+			const liveConfig = getConfig().config;
+			const energyConfig = liveConfig.energy ?? {};
+			const [states, upsResults, shellyResults, raplResults] = await Promise.all([
+				haStates ? optional(haStates) : null,
+				energyConfig.includeUps !== false
+					? Promise.all(upsReaders.map((entry) => optional(entry.read)))
+					: [],
+				Promise.all(shellyReaders.map((entry) => optional(entry.read))),
+				energyConfig.includeHosts !== false
+					? Promise.all(
+							raplReaders.map(async (entry) => ({
+								name: entry.name,
+								watts: await optional(() => /** @type {any} */ (entry.client).watts())
+							}))
+						)
+					: []
+			]);
+			/** @type {import('./energy.js').PowerItem[]} */
+			const items = [];
+			upsResults.forEach((res, i) => {
+				for (const ups of res?.ups ?? []) {
+					if (typeof ups?.power === 'number' && Number.isFinite(ups.power)) {
+						items.push({
+							id: `ups:${upsSources[i].name}:${ups.name}`,
+							name: ups.model || ups.name,
+							kind: 'ups',
+							watts: ups.power,
+							estimated: Boolean(ups.estimated),
+							detail: upsSources[i].name
+						});
+					}
+				}
+			});
+			shellyResults.forEach((res, i) => {
+				if (typeof res?.watts === 'number') {
+					items.push({
+						id: `shelly:${shellySources[i].name}`,
+						name: res.name || shellySources[i].name,
+						kind: 'shelly',
+						watts: res.watts,
+						detail: res.voltage ? `${Math.round(res.voltage)} V` : undefined
+					});
+				}
+			});
+			for (const host of raplResults) {
+				if (typeof host?.watts === 'number' && Number.isFinite(host.watts) && host.watts >= 0) {
+					items.push({
+						id: `node:${host.name}`,
+						name: `${host.name} (RAPL)`,
+						kind: 'node',
+						watts: Math.round(host.watts * 10) / 10
+					});
+				}
+			}
+			if (states) {
+				items.push(...extractHaPowerItems(states, energyConfig));
+			}
+			const now = Date.now();
+			const nowSec = Math.floor(now / 1000);
+			const tariff = resolveTariff(energyConfig, states, now);
+			const totalWatts = items.reduce((sum, item) => sum + item.watts, 0);
+			energyArchive.add(nowSec, { watts: Math.round(totalWatts * 10) / 10 });
+			const totals =
+				totalWatts > 0 ? recordEnergySample(totalWatts, tariff.price, now) : readEnergyTotals(now);
+			const ranges = Object.fromEntries(
+				[1, 24, 168].map((hours) => [hours, energyArchive.series(hours, nowSec).watts])
+			);
+			return {
+				...buildEnergyData({
+					items,
+					tariff,
+					totals,
+					history: ranges[24],
+					rangeHours: 24
+				}),
+				ranges,
+				since: energyArchive.since()
+			};
+		}, 5_000);
 	}
 	// Les liens ne viennent d'aucun service : la section `bookmarks` du YAML, telle quelle.
 	if (config.bookmarks?.length) found.links = async () => ({ groups: config.bookmarks });
@@ -1290,13 +1440,22 @@ function build(config, revision, providers, named) {
 		return hints;
 	}
 	// La carte Conteneurs : la liste de Services, plus le CPU et la RAM de ceux qui tournent.
-	if (containers) {
-		const usage = providers.portainer
+	const usage = containers
+		? providers.portainer
 			? createContainerUsage(providers.portainer, json)
-			: createDockerUsage(providers.docker, json);
+			: createDockerUsage(providers.docker, json)
+		: null;
+	const readContainerUsage =
+		containers && usage
+			? shared(async () => {
+					const docker = await containers();
+					return usage(docker.refs);
+				}, 10_000)
+			: null;
+	if (containers && readContainerUsage) {
 		found.containers = withSource(async () => {
-			const docker = await containers();
-			return containerRows(docker, await usage(docker.refs));
+			const [docker, map] = await Promise.all([containers(), readContainerUsage()]);
+			return containerRows(docker, map);
 		}, providers[dockerManager].sourceName ?? dockerManager);
 	}
 	/**
@@ -1591,10 +1750,23 @@ function build(config, revision, providers, named) {
 					...((await optional(caddyfileRoutes)) ?? [])
 				]
 			};
+			const currentConfig = getConfig().config;
+			const wantUsage =
+				!!currentConfig.appearance?.serviceUsage ||
+				configWidgets(currentConfig).some(
+					(/** @type {any} */ w) => w.type === 'services' && w.options?.usage
+				);
+			const dockerUsage =
+				wantUsage && readContainerUsage ? await optional(readContainerUsage) : null;
 			state.services = quietTiles(state.services, state.items ?? []);
-			let { chain, ...grouped } = groupByManager(state);
+			let { chain, ...grouped } = groupByManager({ ...state, usage: dockerUsage ?? undefined });
 			const hints = await hiddenParents(grouped.incidents ?? [], docker?.handles ?? []);
-			if (Object.keys(hints).length) ({ chain, ...grouped } = groupByManager({ ...state, hints }));
+			if (Object.keys(hints).length)
+				({ chain, ...grouped } = groupByManager({
+					...state,
+					hints,
+					usage: dockerUsage ?? undefined
+				}));
 			lastChain = chain ?? [];
 			return grouped;
 		};
@@ -1691,7 +1863,9 @@ function build(config, revision, providers, named) {
 		found.router ||
 		snmpSources.length ||
 		zabbixSources.length ||
-		watchedApi.length
+		watchedApi.length ||
+		!!readEventsHash() ||
+		hasWebhookAlerts()
 	) {
 		found.alerts = async () => {
 			const [
@@ -1876,7 +2050,8 @@ function build(config, revision, providers, named) {
 									severity: instance.config.severity ?? 'critical'
 								})),
 							down: /** @type {{ id: string, name: string }[]} */ (down),
-							incidents: grouped?.incidents
+							incidents: grouped?.incidents,
+							webhook: activeWebhookAlerts()
 						},
 						{
 							...thresholds,
@@ -2191,7 +2366,30 @@ function build(config, revision, providers, named) {
 				measures: lastMeasures
 			});
 		};
-		found.topology = graph;
+		found.topology = async () => {
+			const [built, router, stor, pings, place] = await Promise.all([
+				optional(graph),
+				optional(found.router),
+				optional(proxmox?.storage),
+				optional(ping),
+				optional(places)
+			]);
+			if (!built) return built;
+			const list = router?.devices?.list ? nameDevices(router.devices.list, config.devices) : null;
+			const volumes = (stor?.volumes ?? []).slice(0, 12);
+			const services = (pings?.services ?? []).map((/** @type {any} */ s) => ({
+				name: s.name,
+				state: s.state,
+				meta: s.meta ?? '',
+				ip: place?.resolve?.(s.href) ?? ''
+			}));
+			return {
+				...built,
+				...(list ? { lanDevices: { list } } : {}),
+				...(volumes.length ? { volumes } : {}),
+				...(services.length ? { services } : {})
+			};
+		};
 		proposal = async () => {
 			const proposed = await detect();
 			return { ...diffGraph(topology ?? {}, proposed), total: proposed.nodes.length };
@@ -2546,6 +2744,15 @@ export function seeAlert(id) {
 	const known = tracker.see(id);
 	if (known) sources().cache.delete('alerts');
 	return known;
+}
+
+/** Force le prochain relevé d'un widget sans attendre son TTL de cache serveur. @param {string} name */
+export function invalidateWidget(name) {
+	if (name === 'alerts' && current && !current.sources.alerts) {
+		current = undefined;
+		return;
+	}
+	current?.cache.delete(name);
 }
 
 /**

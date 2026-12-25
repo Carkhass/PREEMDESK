@@ -55,7 +55,10 @@ const CARD_MODES = /** @type {const} */ ({
 	ai: 'one',
 	// Une API par carte : celle qu'elle nomme, sinon la première source `kind: api`.
 	api: 'one',
+	// Un onduleur par NUT / apcupsd.
 	ups: 'one',
+	// Énergie réunit onduleurs, prises Shelly, RAPL et capteurs Home Assistant.
+	energy: 'many',
 	// Une ville par carte : deux lieux, deux cartes.
 	weather: 'one',
 	facts: 'one',

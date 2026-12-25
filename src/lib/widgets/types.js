@@ -33,6 +33,7 @@ export const WIDGET_TYPES = [
 	'frame',
 	'notes',
 	'ups',
+	'energy',
 	'ticker',
 	'weather',
 	'links',
@@ -78,6 +79,7 @@ export const MIN_HEIGHTS = {
 	frame: 5,
 	notes: 5,
 	ups: 6,
+	energy: 6,
 	ticker: 2,
 	// Petites par nature : elles se glissent dans un coin de n'importe quel desk.
 	weather: 6,
@@ -115,6 +117,7 @@ export const TAB_TYPES = [
 	'ai',
 	'notes',
 	'ups',
+	'energy',
 	'weather',
 	'links',
 	'speed',
@@ -189,6 +192,9 @@ export const TAB_LABELS = {
 	},
 	get ups() {
 		return t('ONDULEUR');
+	},
+	get energy() {
+		return t('ÉNERGIE');
 	},
 	get weather() {
 		return t('MÉTÉO');

@@ -58,7 +58,8 @@ export function createPing(groups, request, retryMs = RETRY_MS) {
 			group,
 			href: item.href,
 			metric: item.metric,
-			severity: item.severity
+			severity: item.severity,
+			...(item.frame !== undefined ? { frame: item.frame } : {})
 		};
 		if (item.ping === false) {
 			return { ...base, state: 'unknown', meta: item.meta ?? t('non surveillé'), spark: [] };

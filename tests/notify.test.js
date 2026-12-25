@@ -270,3 +270,64 @@ test('sourdine : une alerte en sourdine se tait, puis parle si elle dure', async
 	// Une sourdine passée ne compte plus.
 	assert.equal(muteAlerts([fire], mutes, t0 + 60_001)[0].muted, undefined);
 });
+
+test('notifications : Slack, Matrix et Apprise produisent les bonnes requêtes', () => {
+	const batch = {
+		opened: [
+			{
+				id: 'a',
+				title: 'Disque <nas> & co',
+				severity: /** @type {const} */ ('critical'),
+				meta: '98 %'
+			}
+		],
+		resolved: []
+	};
+
+	const slack = notifyRequest(
+		{ kind: 'slack', url: 'https://hooks.slack.com/x' },
+		batch,
+		'https://desk.lan'
+	);
+	assert.equal(slack.url, 'https://hooks.slack.com/x');
+	const slackBody = JSON.parse(String(slack.init.body));
+	assert.equal(slackBody.attachments[0].color, '#e5484d');
+	assert.equal(slackBody.attachments[0].title_link, 'https://desk.lan');
+
+	const matrix = notifyRequest(
+		{ kind: 'matrix', url: 'https://matrix.example.org/', room: '!ops:example.org', token: 'tok' },
+		batch,
+		'https://desk.lan'
+	);
+	assert.match(
+		matrix.url,
+		/^https:\/\/matrix\.example\.org\/_matrix\/client\/v3\/rooms\/!ops%3Aexample\.org\/send\/m\.room\.message\//
+	);
+	assert.equal(matrix.init.method, 'PUT');
+	assert.equal(/** @type {any} */ (matrix.init.headers).Authorization, 'Bearer tok');
+	const matrixBody = JSON.parse(String(matrix.init.body));
+	assert.equal(matrixBody.msgtype, 'm.text');
+	assert.match(matrixBody.formatted_body, /&lt;nas&gt; &amp; co/);
+
+	const apprise = notifyRequest(
+		{ kind: 'apprise', url: 'https://apprise.lan/notify/lab', tag: 'homelab', token: 'sec' },
+		batch,
+		'https://desk.lan'
+	);
+	assert.equal(apprise.url, 'https://apprise.lan/notify/lab');
+	assert.equal(/** @type {any} */ (apprise.init.headers).Authorization, 'Bearer sec');
+	const appriseBody = JSON.parse(String(apprise.init.body));
+	assert.equal(appriseBody.type, 'failure');
+	assert.equal(appriseBody.tag, 'homelab');
+	assert.match(appriseBody.body, /https:\/\/desk\.lan/);
+
+	const appriseResolved = notifyRequest(
+		{ kind: 'apprise', url: 'https://apprise.lan' },
+		{
+			opened: [],
+			resolved: [{ id: 'a', title: 'Disque', severity: 'warning', durationMs: 60_000 }]
+		}
+	);
+	assert.equal(appriseResolved.url, 'https://apprise.lan/notify');
+	assert.equal(JSON.parse(String(appriseResolved.init.body)).type, 'success');
+});

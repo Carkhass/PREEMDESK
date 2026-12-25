@@ -90,6 +90,8 @@ const Appearance = v.partial(
 		servicesXl: v.boolean(),
 		serviceGroupBy: v.boolean(),
 		serviceCompactPods: v.boolean(),
+		serviceUsage: v.boolean(),
+		serviceUsageBar: v.boolean(),
 		serviceLogos: v.boolean(),
 		frameLinks: v.boolean(),
 		smallCards: v.boolean(),
@@ -184,6 +186,30 @@ const NotifyDestination = v.variant('kind', [
 		device: v.optional(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(40))),
 		sound: v.optional(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(30))),
 		emergency: v.optional(v.boolean()),
+		...NotifyCommon
+	}),
+	v.object({
+		kind: v.literal('slack'),
+		url: NotifyUrl,
+		...NotifyCommon
+	}),
+	v.object({
+		kind: v.literal('matrix'),
+		url: NotifyUrl,
+		room: v.pipe(
+			v.string(),
+			v.trim(),
+			v.regex(/^![^:\s]+:[^\s]+$/, 'un identifiant de salon Matrix, ex. !abc123:matrix.org')
+		),
+		token: v.pipe(v.string(), v.nonEmpty()),
+		...NotifyCommon
+	}),
+	v.object({
+		kind: v.literal('apprise'),
+		url: NotifyUrl,
+		urls: v.optional(v.pipe(v.string(), v.nonEmpty())),
+		tag: v.optional(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(80))),
+		token: v.optional(v.pipe(v.string(), v.nonEmpty())),
 		...NotifyCommon
 	}),
 	v.object({
@@ -549,6 +575,38 @@ export const ConfigSchema = v.object({
 	),
 	// Les maintenances (src/lib/history/uptime.js) : une plage ou un créneau de la semaine, tout ou des services.
 	maintenance: v.optional(v.pipe(v.array(Maintenance), v.maxLength(50))),
+	// Énergie & coût électrique (src/lib/providers/energy.js) : tarif fixe ou HC/HP, entité HA prioritaire.
+	energy: v.optional(
+		v.object({
+			currency: v.optional(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(6))),
+			pricePerKwh: v.optional(v.pipe(v.number(), v.finite(), v.minValue(0), v.maxValue(100))),
+			offPeakPrice: v.optional(v.pipe(v.number(), v.finite(), v.minValue(0), v.maxValue(100))),
+			offPeakHours: v.optional(
+				v.pipe(
+					v.string(),
+					v.check((text) => hoursRange(text) !== null, 'une plage d’heures, ex. 22-6 ou 22:30-6:30')
+				)
+			),
+			tariffEntity: v.optional(v.pipe(v.string(), v.regex(ENTITY_ID))),
+			includeUps: v.optional(v.boolean()),
+			includeHosts: v.optional(v.boolean()),
+			includeHomeAssistant: v.optional(v.boolean()),
+			entities: v.optional(
+				v.pipe(
+					v.array(
+						v.union([
+							v.pipe(v.string(), v.regex(ENTITY_ID)),
+							v.object({
+								entity: v.pipe(v.string(), v.regex(ENTITY_ID)),
+								name: v.optional(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(40)))
+							})
+						])
+					),
+					v.maxLength(30)
+				)
+			)
+		})
+	),
 	// Où partent les alertes (src/lib/notify) : une destination par service, les secrets dans `.env`.
 	notify: v.optional(v.pipe(v.array(NotifyDestination), v.maxLength(10))),
 	// Seuils des alertes, communs à toutes les cartes. Les options d'une carte `alerts` restent lues en repli.
@@ -965,14 +1023,32 @@ export const EditsSchema = v.object({
 			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
 		})
 	),
-	// La durée de la courbe d'une carte Onduleur, choisie dans son menu ; null revient à 1 h.
+	// La durée de la courbe d'une carte Onduleur ou Énergie, choisie dans son menu ; null revient au défaut.
 	cardRange: v.optional(
 		v.object({
 			desk: DeskId,
 			layout: v.picklist(['desktop', 'wide']),
 			index: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(40)),
+			type: v.optional(v.picklist(['ups', 'energy'])),
 			range: v.nullable(v.picklist(UPS_RANGES)),
 			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
+		})
+	),
+	// Tarif électrique et entité Home Assistant de la carte Énergie.
+	energy: v.optional(
+		v.object({
+			currency: v.optional(v.nullable(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(6)))),
+			pricePerKwh: v.optional(v.nullable(v.pipe(v.number(), v.finite(), v.minValue(0), v.maxValue(100)))),
+			offPeakPrice: v.optional(v.nullable(v.pipe(v.number(), v.finite(), v.minValue(0), v.maxValue(100)))),
+			offPeakHours: v.optional(
+				v.nullable(
+					v.pipe(
+						v.string(),
+						v.check((text) => hoursRange(text) !== null, 'une plage d’heures, ex. 22-6')
+					)
+				)
+			),
+			tariffEntity: v.optional(v.nullable(v.pipe(v.string(), v.regex(ENTITY_ID))))
 		})
 	),
 	// Les machines d'une carte Ressources, choisies depuis la carte : le nœud d'une source ou un de ses invités.
@@ -1072,6 +1148,8 @@ export const EditsSchema = v.object({
 				size: v.optional(choice('serviceSize')),
 				groupBy: v.optional(v.boolean()),
 				compactPods: v.optional(v.boolean()),
+				usage: v.optional(v.boolean()),
+				usageBar: v.optional(v.boolean()),
 				sort: v.optional(choice('serviceSort'))
 			}),
 			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))

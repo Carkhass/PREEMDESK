@@ -214,7 +214,8 @@ export function foldIncidents(alerts, incidents) {
  *   switches?: { source: string, data: any, severity: Severity }[],
  *   zabbix?: { source: string, data: any, severity: Severity }[],
  *   down?: { id: string, name: string }[],
- *   incidents?: import('./impact.js').Incident[]
+ *   incidents?: import('./impact.js').Incident[],
+ *   webhook?: Alert[]
  * }} state
  * @param {{ diskPercent?: number, diskCriticalPercent?: number, providers?: Record<string, any>, switchedOff?: string[] }} [options]
  * @returns {Alert[]}
@@ -241,7 +242,8 @@ export function buildAlerts(
 		switches,
 		zabbix,
 		down,
-		incidents
+		incidents,
+		webhook
 	},
 	options = {}
 ) {
@@ -446,6 +448,8 @@ export function buildAlerts(
 			});
 		}
 	}
+
+	if (webhook?.length) alerts.push(...webhook);
 
 	return foldIncidents(alerts, incidents).filter((alert) => {
 		if (alert.severity === 'info') return false;

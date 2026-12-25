@@ -58,6 +58,44 @@ test('notifications : un jeton ne part pas vers une autre adresse sans être ret
 	assert.deepEqual(typed.env, { NTFY_TOKEN: 'tk_new' });
 });
 
+test('notifications : Slack, Matrix et Apprise gardent leurs secrets dans .env', () => {
+	const slack = planNotifyEdit(
+		'title: LAB\n',
+		null,
+		'slack',
+		{ url: 'https://hooks.slack.com/services/T00/B00/XXX', name: 'Ops' },
+		{},
+		{}
+	);
+	assert.deepEqual(slack.errors, []);
+	assert.deepEqual(slack.env, { NOTIFY_SLACK_URL: 'https://hooks.slack.com/services/T00/B00/XXX' });
+	assert.deepEqual(parse(slack.text).notify, [
+		{ kind: 'slack', name: 'Ops', url: '${NOTIFY_SLACK_URL}' }
+	]);
+
+	const matrix = planNotifyEdit(
+		slack.text,
+		null,
+		'matrix',
+		{ url: 'https://matrix.example.org', room: '!lab:example.org', token: 'syt_secret' },
+		slack.env,
+		{}
+	);
+	assert.deepEqual(matrix.errors, []);
+	assert.deepEqual(matrix.env, { NOTIFY_MATRIX_TOKEN: 'syt_secret' });
+
+	const apprise = planNotifyEdit(
+		matrix.text,
+		null,
+		'apprise',
+		{ url: 'https://apprise.lan/notify/homelab', tag: 'crit', urls: 'mailto://u:p@example.org' },
+		{ ...slack.env, ...matrix.env },
+		{}
+	);
+	assert.deepEqual(apprise.errors, []);
+	assert.deepEqual(apprise.env, { NOTIFY_APPRISE_URLS: 'mailto://u:p@example.org' });
+});
+
 test('notifications : références, variables imposées, service changé et rappel invalide refusés', () => {
 	const ask = (/** @type {Record<string, unknown>} */ typed, kind = 'gotify', index = null) =>
 		planNotifyEdit(BASE, index, kind, typed, {}, { NOTIFY_GOTIFY_TOKEN: 'from-compose' }).errors;

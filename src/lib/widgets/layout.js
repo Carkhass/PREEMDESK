@@ -254,6 +254,8 @@ export function resolveLayout(layout, appearance) {
 		serviceSize,
 		serviceGroupBy,
 		serviceCompactPods,
+		serviceUsage,
+		serviceUsageBar,
 		serviceSort,
 		serviceLogos,
 		metricStyle,
@@ -305,6 +307,8 @@ export function resolveLayout(layout, appearance) {
 			options.xl = options.size === 'lg';
 			options.groupBy ??= serviceGroupBy;
 			options.compactPods ??= serviceCompactPods;
+			options.usage ??= serviceUsage;
+			options.usageBar ??= serviceUsageBar;
 			options.sort ??= serviceSort;
 		}
 		if (type === 'node') {

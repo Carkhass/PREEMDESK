@@ -2850,5 +2850,150 @@ export const UI_EN = {
 	// Carte Flux : hôtes repliables et légende filtrable
 	'Déplier {name}': 'Expand {name}',
 	'Replier {name}': 'Collapse {name}',
-	'Masquer {name}': 'Hide {name}'
+	'Masquer {name}': 'Hide {name}',
+
+	// Lot 1 : Conteneurs/Services conso, Ctrl+Z édition, Webhook événements
+	'Filtrer les conteneurs': 'Filter containers',
+	ARRÊTÉS: 'STOPPED',
+	GOURMANDS: 'HEAVY',
+	'FILTRER…': 'FILTER…',
+	'Filtrer par nom': 'Filter by name',
+	'Aucun conteneur ne correspond.': 'No matching containers.',
+	'Afficher conso': 'Show usage',
+	'CPU et RAM des conteneurs sur les tuiles et puces.':
+		'Container CPU and RAM usage on tiles and chips.',
+	'RAM {used} sur {limit}': 'RAM {used} of {limit}',
+	'Annuler (Ctrl+Z)': 'Undo (Ctrl+Z)',
+	'Rétablir (Ctrl+Y)': 'Redo (Ctrl+Y)',
+	'Modification annulée (Ctrl+Z).': 'Change undone (Ctrl+Z).',
+	'Modification rétablie (Ctrl+Y).': 'Change redone (Ctrl+Y).',
+	'WEBHOOK//ÉVÉNEMENTS': 'WEBHOOK//EVENTS',
+	'Reçoit des événements externes (Watchtower, Restic, Home Assistant, script cron…) vers le Terminal, les alertes POULS et la boîte noire sur incident critique.':
+		'Receives external events (Watchtower, Restic, Home Assistant, cron scripts…) into the Terminal, PULSE alerts, and Black Box on critical incidents.',
+	'L’adresse et l’en-tête à donner à tes scripts :': 'URL and header to pass from your scripts:',
+	'Exemple curl prêt à l’emploi': 'Ready-to-use curl example',
+	'Un jeton est actif : POST /api/events est ouvert.':
+		'A token is active: POST /api/events is enabled.',
+	'Aucun jeton actif : POST /api/events est fermé.':
+		'No active token: POST /api/events is disabled.',
+	'Jeton révoqué : le webhook /api/events est fermé.':
+		'Token revoked: webhook /api/events is disabled.',
+
+	// Notifications Slack, Matrix, Apprise
+	'Webhook entrant': 'Incoming webhook',
+	'Slack App › Incoming Webhooks › Webhook URL (stockée dans .env par sécurité).':
+		'Slack App › Incoming Webhooks › Webhook URL (stored in .env for security).',
+	'Serveur Matrix': 'Matrix homeserver',
+	'Salon (Room ID)': 'Room ID',
+	'Element › Paramètres du salon › Avancé › Identifiant interne du salon.':
+		'Element › Room Settings › Advanced › Internal room ID.',
+	'Jeton d’accès': 'Access token',
+	'Jeton d’accès d’un compte bot invité dans ce salon.':
+		'Access token of a bot account invited to this room.',
+	'Adresse d’Apprise API': 'Apprise API URL',
+	'Adresse du conteneur apprise-api (/notify ou /notify/<clé>).':
+		'URL of your apprise-api container (/notify or /notify/<key>).',
+	'URLs cibles (optionnel)': 'Target URLs (optional)',
+	'Pour une requête sans configuration enregistrée (/notify) : ex. mailto://…, signal://… (séparées par des virgules).':
+		'For stateless /notify requests: e.g. mailto://…, signal://… (comma-separated).',
+	'Tag (optionnel)': 'Tag (optional)',
+	'Filtre les destinations par tag côté Apprise API.': 'Filter destinations by tag in Apprise API.',
+	'Jeton Bearer (optionnel)': 'Bearer token (optional)',
+	'Si ton instance Apprise API est protégée par un proxy ou jeton.':
+		'If your Apprise API instance is protected by a proxy or token.',
+
+	// Carte Énergie & coût électrique
+	Énergie: 'Energy',
+	ÉNERGIE: 'ENERGY',
+	'watts en direct, consommation kWh et coût électrique':
+		'live watts, kWh consumption and electricity cost',
+	'Heures creuses': 'Off-peak',
+	'Tarif fixe': 'Flat rate',
+	'courbe de consommation': 'power draw curve',
+	'détail par source': 'per-source breakdown',
+	'estimation mensuelle': 'monthly estimate',
+	'Tarif invalide (nombre attendu).': 'Invalid rate (number expected).',
+	'Tarif enregistré.': 'Tariff saved.',
+	'Options d’Énergie': 'Energy options',
+	'TARIF ÉLECTRIQUE': 'ELECTRICITY TARIFF',
+	'Entité HA (prioritaire)': 'HA entity (priority)',
+	'Tarif fixe / kWh': 'Flat rate / kWh',
+	Devise: 'Currency',
+	'Tarif HC / kWh': 'Off-peak / kWh',
+	'Plage HC': 'Off-peak hours',
+	'ENREGISTRER LE TARIF': 'SAVE TARIFF',
+	PUISSANCE: 'POWER',
+	'en direct': 'live',
+	'AUJOURD’HUI': 'TODAY',
+	'MOIS · EST. 30 J': 'MONTH · 30D EST.',
+	'tarif non réglé': 'rate unset',
+	FIXE: 'FLAT',
+	'moy {avg} W · max {max} W': 'avg {avg} W · peak {max} W',
+	'courbe de conso : premier relevé en cours': 'power graph: collecting first sample',
+	'Jauge de conso': 'Usage bar',
+	'Barre de charge 2 px sur chaque tuile.': '2px load bar on each tile.',
+	'Aucune source de puissance (NUT, apcupsd, Shelly, RAPL ou Home Assistant).':
+		'No power source found (NUT, apcupsd, Shelly, RAPL or Home Assistant).',
+
+	// Lot 3 — Onboarding, Import docker-compose.yml & Scan réseau léger
+	'Scanne ton réseau local, importe un': 'Scan your local network, import a',
+	ou: 'or',
+	'ou ajoute Proxmox, Docker, *arr et Home Assistant.':
+		'or add Proxmox, Docker, *arr, and Home Assistant.',
+	'SCANNER LE RÉSEAU': 'SCAN NETWORK',
+	'IMPORTER DOCKER COMPOSE': 'IMPORT DOCKER COMPOSE',
+	'SCAN RÉSEAU': 'NETWORK SCAN',
+	'Import Compose terminé : {services}, {apis}. Une sauvegarde de la configuration précédente est disponible dans l’onglet YAML.':
+		'Compose import complete: {services}, {apis}. A backup of the previous configuration is available in the YAML tab.',
+	'API DÉTECTÉES À CONFIGURER (CLÉ REQUISE)': 'DETECTED APIS TO CONFIGURE (KEY REQUIRED)',
+	'déjà connectée': 'already connected',
+	'Colle ou charge un docker-compose.yml : Preemdesk repère les ports publiés, les étiquettes preemdesk.*, Traefik et gluetun, et propose les tuiles Services et les API associées.':
+		'Paste or upload a docker-compose.yml: Preemdesk detects published ports, preemdesk.* labels, Traefik and gluetun, and suggests Services tiles and matching APIs.',
+	'IP ou hôte par défaut de la machine Docker': 'Default IP or host of the Docker machine',
+	'Aucun secret n’est jamais lu ni écrit depuis ce fichier.':
+		'No secret is ever read or written from this file.',
+	'Rien de nouveau à importer : ces services existent déjà ou aucun port HTTP n’est publié.':
+		'Nothing new to import: these services already exist or no HTTP port is published.',
+	'API DÉTECTÉES (CLÉ À AJOUTER APRÈS IMPORT)': 'DETECTED APIS (ADD KEY AFTER IMPORT)',
+	REMARQUES: 'NOTES',
+	'{n} API prête': '{n} ready API',
+	'{n} API prêtes': '{n} ready APIs',
+	'{n} API avec clé': '{n} API with key',
+	'Scan impossible.': 'Scan failed.',
+	'Ajout impossible.': 'Could not add.',
+	'Sonde les ports homelab usuels (Proxmox, Home Assistant, *arr, Plex, Portainer, Shelly, NUT…) sur une plage privée /24 ou des IP ciblées, uniquement quand tu lances le scan.':
+		'Probes common homelab ports (Proxmox, Home Assistant, *arr, Plex, Portainer, Shelly, NUT…) on a private /24 subnet or targeted IPs, only when you run the scan.',
+	'Sous-réseaux détectés': 'Detected subnets',
+	'Plage privée (/24) ou adresses IP': 'Private range (/24) or IP addresses',
+	'SCAN EN COURS…': 'SCANNING…',
+	'LANCER LE SCAN': 'START SCAN',
+	'{hosts} hôtes sondés · {ports} ports ouverts · {found} services · {ms} ms':
+		'{hosts} hosts probed · {ports} open ports · {found} services · {ms} ms',
+	'Aucun service connu détecté sur cette cible.': 'No known service detected on this target.',
+	'déjà configurée': 'already configured',
+	'dans Services': 'in Services',
+	'AJOUT…': 'ADDING…',
+	'+ TUILE': '+ TILE',
+
+	// Lot 4 — Export SVG/PNG & Topologie totale 2D (Mur 2D)
+	'Export {fmt} prêt.': '{fmt} export ready.',
+	'Export impossible.': 'Export failed.',
+	'Exporter le schéma en SVG ou PNG': 'Export diagram as SVG or PNG',
+	EXPORT: 'EXPORT',
+	'Options d’export': 'Export options',
+	EXPORTER: 'EXPORT',
+	'Anonymiser le schéma': 'Anonymize diagram',
+	'Masque IP, MAC, domaines privés et noms d’hôtes.':
+		'Hides IPs, MACs, private domains, and hostnames.',
+	'TÉLÉCHARGER SVG': 'DOWNLOAD SVG',
+	'TÉLÉCHARGER PNG': 'DOWNLOAD PNG',
+	'Topologie totale 2D sur mur technique': 'Full 2D architecture wall topology',
+	'3D ISO': '3D ISO',
+	'PLAN 2D': '2D PLAN',
+	'Ouvrir en plein écran': 'Open in fullscreen',
+	'Ouvrir la topologie en plein écran': 'Open topology in fullscreen',
+	'Affichée en plein écran': 'Displayed in fullscreen',
+	'REVENIR ICI': 'RETURN HERE',
+	'Topologie en plein écran': 'Fullscreen topology',
+	'Fermer (Échap)': 'Close (Esc)'
 };

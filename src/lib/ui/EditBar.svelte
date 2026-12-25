@@ -36,7 +36,8 @@
 	 *   } | null,
 	 *   borrowed?: boolean,
 	 *   libraryOpen?: boolean,
-	 *   query?: string
+	 *   query?: string,
+	 *   history?: { canUndo: boolean, canRedo: boolean, onundo: () => void, onredo: () => void } | null
 	 * }}
 	 * `borrowed` : un desk en étiquettes, qui prend les cartes des autres desks ; la bibliothèque ne lui sert à rien.
 	 * `libraryOpen` : tiroir Bibliothèque ouvert à droite (ouvert par défaut sur desktop à l'entrée en édition).
@@ -63,7 +64,8 @@
 		screen = null,
 		borrowed = false,
 		libraryOpen = $bindable(false),
-		query = $bindable('')
+		query = $bindable(''),
+		history = null
 	} = $props();
 
 	// Passé sur un desk en étiquettes : le tiroir bibliothèque se replie.
@@ -228,6 +230,24 @@
 		{/if}
 
 		<div class="cw-chain">
+			{#if history}
+				<button
+					type="button"
+					class="cmd cw-chain-item"
+					disabled={saving || !history.canUndo}
+					title={t('Annuler (Ctrl+Z)')}
+					aria-label={t('Annuler (Ctrl+Z)')}
+					onclick={history.onundo}>↺</button
+				>
+				<button
+					type="button"
+					class="cmd cw-chain-item"
+					disabled={saving || !history.canRedo}
+					title={t('Rétablir (Ctrl+Y)')}
+					aria-label={t('Rétablir (Ctrl+Y)')}
+					onclick={history.onredo}>↻</button
+				>
+			{/if}
 			<button type="button" class="cmd cw-chain-item" disabled={saving} onclick={oncancel}
 				>{t('ANNULER')}</button
 			>

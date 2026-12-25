@@ -52,13 +52,14 @@ import { keepFormat } from './keep-format.js';
  *   downloadsDone?: { source: string, categories?: string[], count?: number },
  *   switchWatch?: { source: string, watch: string[] },
  *   panels?: any[],
+ *   energy?: { currency?: string | null, pricePerKwh?: number | null, offPeakPrice?: number | null, offPeakHours?: string | null, tariffEntity?: string | null },
  *   wakeDevices?: string[],
  *   severities?: { services?: Record<string, string>, providers?: Record<string, string> }
  * }} ConfigEdits
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, type: string, sources: string[], screen?: number }} CardSourcesEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, cams: string[], screen?: number }} CardCamsEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, every: number | null, screen?: number }} CardEveryEdit
- * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, range: number | null, screen?: number }} CardRangeEdit
+ * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, type?: 'ups' | 'energy', range: number | null, screen?: number }} CardRangeEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, type: string, refresh: number | null, screen?: number }} CardRefreshEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, machines: string[], screen?: number }} CardMachinesEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, interfaces: string[], screen?: number }} CardInterfacesEdit
@@ -68,7 +69,7 @@ import { keepFormat } from './keep-format.js';
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, views: NodeViews, screen?: number }} CardViewsEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, compact: boolean, screen?: number }} CardSwitchEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, view: import('#lib/widgets/storage/views.js').StorageView, screen?: number }} CardStorageEdit
- * @typedef {{ size?: string, groupBy?: boolean, compactPods?: boolean, sort?: string }} ServicesOptions
+ * @typedef {{ size?: string, groupBy?: boolean, compactPods?: boolean, usage?: boolean, usageBar?: boolean, sort?: string }} ServicesOptions
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, options: ServicesOptions, screen?: number }} CardServicesEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, type: string, hide: string[], screen?: number }} CardHideEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, url: string | null, title: string | null, screen?: number }} CardFrameEdit
@@ -396,16 +397,32 @@ function writeCardRefresh(doc, { desk, layout, index, type, refresh, screen }) {
  * @param {import('yaml').Document} doc
  * @param {CardRangeEdit} edit
  */
-function writeCardRange(doc, { desk, layout, index, range, screen }) {
-	const { card } = findCard(doc, { desk, layout, index, type: 'ups', screen });
+function writeCardRange(doc, { desk, layout, index, type = 'ups', range, screen }) {
+	const { card } = findCard(doc, { desk, layout, index, type, screen });
 	const options = card.get('options', true);
-	if (range !== null && range !== 1) {
+	const def = type === 'energy' ? 24 : 1;
+	if (range !== null && range !== def) {
 		if (isMap(options)) options.set('range', range);
 		else card.set('options', doc.createNode({ range }, { flow: true }));
 	} else if (isMap(options)) {
 		options.delete('range');
 		if (!options.items.length) card.delete('options');
 	}
+}
+
+/**
+ * Écrit les réglages tarifaires de la carte Énergie dans `energy:`.
+ * @param {import('yaml').Document} doc
+ * @param {NonNullable<ConfigEdits['energy']>} patch
+ */
+function writeEnergy(doc, patch) {
+	for (const [key, value] of Object.entries(patch)) {
+		if (value === undefined) continue;
+		if (value === null || value === '') doc.deleteIn(['energy', key]);
+		else doc.setIn(['energy', key], value);
+	}
+	const section = doc.get('energy', true);
+	if (isMap(section) && !section.items.length) doc.delete('energy');
 }
 
 /**
@@ -904,6 +921,7 @@ export function applyEdits(text, edits) {
 	if (edits.reports) doc.set('reports', doc.createNode(edits.reports, { flow: true }));
 	if (edits.diagnose !== undefined) doc.setIn(['assistant', 'diagnose'], edits.diagnose);
 	if (edits.locale) doc.set('locale', edits.locale);
+	if (edits.energy) writeEnergy(doc, edits.energy);
 
 	if (edits.deskLabels) writeDeskLabels(doc, edits.deskLabels);
 

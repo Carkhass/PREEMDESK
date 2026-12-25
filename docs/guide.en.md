@@ -241,7 +241,7 @@ Things Preemdesk does out of the box—or that are worth knowing about.
   MySpeed), per-interface traffic graphs, Freebox/OPNsense/UniFi/OpenWrt router metrics, Cloudflare Tunnel + DNS filters
   (AdGuard, Pi-hole, Technitium), automatic HTTPS certificate checks (including Caddy, NPM, Traefik), Uptime Kuma /
   Gatus, CrowdSec bans, Tailscale / Headscale expiring keys, interactive 3D PCB **Topology** (left/right-drag orbit,
-  wheel & `− / % / +` zoom, named floor zones, clickable `DATA` card), and 45° PCB **Flow** with collapsible macro
+  wheel & `− / % / +` zoom, named floor zones, clickable `DATA` card, **`2D PLAN`** horizontal tree view & fullscreen with **EXPORT** to standalone SVG / 2× PNG and optional **Anonymize**, also available on **LOCAL NETWORK**), and 45° PCB **Flow** with collapsible macro
   hosts and per-host service zoom. Each declared Proxmox gets its own plate in Topology; a second one's guests carry its
   source name (`pve-garage/205`).
 - **Local network.** The LOCAL NETWORK card draws each device where it plugs in: one wire per port of the box or of an

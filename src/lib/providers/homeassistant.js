@@ -204,16 +204,17 @@ export function mapHome(states, wanted = []) {
  * @param {{ url: string, key: string }} config
  * @param {(url: string, options: { headers?: Record<string, string>, label?: string }) => Promise<any>} json
  * @param {() => string[]} wanted Relu à chaque fois : une entité ajoutée au YAML arrive sans redémarrage.
+ * @param {() => Promise<any[]>} [fetchStates] Partage `/api/states` avec la carte Énergie.
  */
-export function createHomeAssistant(config, json, wanted) {
+export function createHomeAssistant(config, json, wanted, fetchStates) {
 	const headers = { Authorization: `Bearer ${config.key}` };
 	/** @type {{ at: number, key: string, curves: Record<string, (number | null)[]> } | undefined} */
 	let kept;
 	return async () => {
-		const home = mapHome(
-			await json(`${config.url}/api/states`, { headers, label: 'Home Assistant' }),
-			wanted()
-		);
+		const states = fetchStates
+			? await fetchStates()
+			: await json(`${config.url}/api/states`, { headers, label: 'Home Assistant' });
+		const home = mapHome(states, wanted());
 		// Les courbes : les entités chiffrées seules, relues toutes les 5 minutes. Une histoire qui
 		// ne répond pas laisse les tuiles sans courbe, jamais la carte en panne.
 		const numeric = Object.values(home.entities)

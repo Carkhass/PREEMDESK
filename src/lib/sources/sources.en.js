@@ -857,5 +857,19 @@ export const SOURCES_EN = {
 			password:
 				'MySpeed password, only if required to view results; store in .env: "${MYSPEED_PASSWORD}".'
 		}
+	},
+	shelly: {
+		help: 'Shelly smart plugs and power meters (Gen1 / Gen2 / Gen3) on the local network: live watts, voltage and cumulative energy for the Energy card.',
+		fields: {
+			key: {
+				label: 'Password (optional)',
+				help: 'Only needed if the Shelly local UI is password-protected (Gen1 Basic auth).'
+			}
+		},
+		docs: {
+			'': 'Shelly plug or meter (Gen1 /status, Gen2/Gen3 /rpc/Shelly.GetStatus) for the Energy card.',
+			url: 'Local Shelly device URL (http://IP).',
+			key: 'Optional password on Gen1 (Basic auth, admin user).'
+		}
 	}
 };

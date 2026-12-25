@@ -1,10 +1,18 @@
 <script>
 	import { hostOfGuest } from '#lib/providers/graph.js';
+	import { GLITCH_STEP_MS, glitchCard, glitchSection } from '#lib/fx/glitch.js';
 	import { holdNodePick } from '#lib/fx/node-pick.js';
 	import { t } from '#lib/i18n/t.js';
-	import { getContext } from 'svelte';
+	import { getContext, onDestroy, tick } from 'svelte';
+	import ExportMenu from '#lib/ui/ExportMenu.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import { TOPOLOGY_DETECT } from '#lib/ui/panel-context.js';
+	import {
+		downloadSvgAsPng,
+		serializeSvgElement,
+		triggerDownload
+	} from '#lib/export/svg-export.js';
+	import Blueprint2D from './Blueprint2D.svelte';
 	import { createScene, isStill } from './scene.js';
 
 	/**
@@ -71,7 +79,11 @@
 	/** @param {string | null} id */
 	function hover(id) {
 		clearTimeout(hoverTimer);
-		if (!id || locked) return;
+		if (locked) return;
+		if (!id) {
+			wanted = '';
+			return;
+		}
 		hoverTimer = setTimeout(() => (wanted = id), HOVER_MS);
 	}
 	/** Un clic dans le vide : plus de verrou, ni de module isolé. */
@@ -83,12 +95,213 @@
 
 	/** @type {SVGSVGElement | undefined} */
 	let svg = $state();
+	/** @type {SVGSVGElement | undefined} */
+	let bpSvg = $state();
 	/** @type {ReturnType<typeof createScene> | undefined} */
 	let scene;
 	let zoom = $state(1);
 
+	const MODE_STORAGE_KEY = 'preemdesk.topology.mode';
+	const FS_BOOT_MS = 650;
+	const FS_OFF_MS = 600;
+	let viewMode = $state(/** @type {'3d' | '2d'} */ ('3d'));
+	let showLan2d = $state(true);
+	let exportingAnon = $state(false);
+	let fullscreen = $state(false);
+	let fsBooted = $state(false);
+	let fsClosing = $state(false);
+	let fsPlace = $state({ top: 0, bottom: 0, side: 0 });
+	/** @type {HTMLElement | undefined} */
+	let fsFrameEl = $state();
+	/** @type {HTMLElement | undefined} */
+	let stageEl = $state();
+	/** @type {ReturnType<typeof setTimeout> | undefined} */
+	let bootTimer;
+	/** @type {ReturnType<typeof setTimeout> | undefined} */
+	let offTimer;
+	/** @type {Animation | null} */
+	let fsMotion = null;
+
+	const animationsOn = () =>
+		!document.querySelector('.desktop.still') &&
+		!(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+	onDestroy(() => {
+		clearTimeout(bootTimer);
+		clearTimeout(offTimer);
+		fsMotion?.cancel();
+	});
+
+	/** Mesure l'espace libre entre l'en-tête et le bandeau (comme ServiceFrame). */
+	function measureFs() {
+		const head = document.querySelector('.head')?.getBoundingClientRect();
+		const ticker = document.querySelector('.ticker')?.getBoundingClientRect();
+		if (!head || innerWidth <= 1180) {
+			fsPlace = { top: 0, bottom: 0, side: 0 };
+			return;
+		}
+		const low = head.top > innerHeight / 2;
+		fsPlace = {
+			top: Math.round((low ? (ticker?.bottom ?? 0) : head.bottom) + 8),
+			bottom: Math.round(innerHeight - (low ? head.top : (ticker?.top ?? innerHeight)) + 8),
+			side: Math.round(head.left)
+		};
+	}
+
+	/**
+	 * Monte la fenêtre plein écran dans `.desktop` (qui porte les variables du thème `--acc`, `--sec`, `--d3`, `--d4`)
+	 * tout en échappant aux `transform` / `overflow` des cartes.
+	 * @param {HTMLElement} node
+	 */
+	function portal(node) {
+		const host = document.querySelector('.desktop') ?? document.body;
+		host.appendChild(node);
+		return {
+			destroy() {
+				node.remove();
+			}
+		};
+	}
+
 	$effect(() => {
-		if (!svg) return;
+		if (!fullscreen) return;
+		measureFs();
+		const onResize = () => measureFs();
+		addEventListener('resize', onResize);
+		return () => removeEventListener('resize', onResize);
+	});
+
+	$effect(() => {
+		try {
+			const saved = localStorage.getItem(MODE_STORAGE_KEY);
+			if (saved === '2d' || saved === '3d') viewMode = saved;
+		} catch {
+			// Stockage indisponible : 3D par défaut.
+		}
+	});
+
+	/**
+	 * Change entre 3D ISO et PLAN 2D avec le glitch rouge/cyan signature de Preemdesk.
+	 * @param {'3d' | '2d'} next
+	 * @param {Element | null} [triggerEl]
+	 */
+	async function setViewMode(next, triggerEl = null) {
+		if (next === viewMode) return;
+		viewMode = next;
+		try {
+			localStorage.setItem(MODE_STORAGE_KEY, next);
+		} catch {
+			// Durera le temps de la page.
+		}
+		await tick();
+		if (fullscreen && fsFrameEl) glitchSection(fsFrameEl);
+		else glitchCard(triggerEl ?? view ?? null);
+		const stage = stageEl;
+		if (stage) setTimeout(() => glitchSection(stage), GLITCH_STEP_MS);
+	}
+
+	/**
+	 * Ouvre le plein écran avec déploiement depuis l'origine + doubles portes blindées (comme ServiceFrame).
+	 * @param {Element | null} [triggerEl]
+	 */
+	async function openFullscreen(triggerEl = null) {
+		if (fullscreen && !fsClosing) return;
+		clearTimeout(bootTimer);
+		clearTimeout(offTimer);
+		fsMotion?.cancel();
+		fsMotion = null;
+		const srcRect = (triggerEl ?? view)?.getBoundingClientRect();
+		const animated = animationsOn();
+		fsClosing = false;
+		fsBooted = !animated;
+		measureFs();
+		fullscreen = true;
+		await tick();
+		if (!animated || !fsFrameEl) return;
+		const box = fsFrameEl.getBoundingClientRect();
+		const dx = srcRect
+			? Math.round(srcRect.left + srcRect.width / 2 - (box.left + box.width / 2))
+			: 0;
+		const dy = srcRect
+			? Math.round(srcRect.top + srcRect.height / 2 - (box.top + box.height / 2))
+			: 0;
+		fsMotion = fsFrameEl.animate(
+			[
+				{ transform: `translate(${dx}px, ${dy}px) scale(0.08, 0.05)`, opacity: 0.12 },
+				{ transform: 'translate(0, 0) scale(1)', opacity: 1 }
+			],
+			{ duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+		);
+		fsMotion.onfinish = () => (fsMotion = null);
+		bootTimer = setTimeout(() => (fsBooted = true), FS_BOOT_MS);
+	}
+
+	/** Joue l'extinction tube cathodique avant fermeture définitive (comme ServiceFrame). */
+	function closeFullscreen() {
+		if (!fullscreen || fsClosing) return;
+		if (!animationsOn()) {
+			completeFsClose();
+			return;
+		}
+		clearTimeout(bootTimer);
+		fsMotion?.cancel();
+		fsMotion = null;
+		fsClosing = true;
+		offTimer = setTimeout(completeFsClose, FS_OFF_MS);
+	}
+
+	function completeFsClose() {
+		clearTimeout(bootTimer);
+		clearTimeout(offTimer);
+		offTimer = undefined;
+		fsClosing = false;
+		fsBooted = false;
+		fullscreen = false;
+	}
+
+	/** @param {Element | null} [triggerEl] */
+	function toggleFullscreen(triggerEl = null) {
+		if (fullscreen) closeFullscreen();
+		else openFullscreen(triggerEl);
+	}
+
+	/**
+	 * Exporte la scène active (3D ISO ou Plan 2D) en SVG ou PNG avec anonymisation optionnelle.
+	 * @param {'svg' | 'png'} format
+	 * @param {boolean} anonymized
+	 */
+	async function handleExport(format, anonymized) {
+		if (viewMode === '2d') {
+			exportingAnon = anonymized;
+			await tick();
+			try {
+				if (!bpSvg) throw new Error('SVG absent');
+				const out = serializeSvgElement(bpSvg, {
+					title: 'PREEMDESK // MUR 2D',
+					stampTag: anonymized ? 'ANONYMISÉ' : ''
+				});
+				const stamp = new Date().toISOString().slice(0, 10);
+				const name = `preemdesk-topology-2d-${stamp}.${format}`;
+				if (format === 'svg') triggerDownload(name, out.svg);
+				else await downloadSvgAsPng(name, out.svg, out.width, out.height);
+			} finally {
+				exportingAnon = false;
+			}
+			return;
+		}
+		if (!svg) throw new Error('SVG absent');
+		const out = serializeSvgElement(svg, {
+			title: 'PREEMDESK // TOPOLOGIE 3D',
+			anonymized
+		});
+		const stamp = new Date().toISOString().slice(0, 10);
+		const name = `preemdesk-topology-3d-${stamp}.${format}`;
+		if (format === 'svg') triggerDownload(name, out.svg);
+		else await downloadSvgAsPng(name, out.svg, out.width, out.height);
+	}
+
+	$effect(() => {
+		if (viewMode !== '3d' || !svg) return;
 		const created = createScene(svg, {
 			onhover: hover,
 			onpick: pick,
@@ -254,8 +467,22 @@
 	const detection = getContext(TOPOLOGY_DETECT);
 </script>
 
-<!-- La détection propose ce qui manque au YAML : son bouton n'apparaît qu'au survol de la carte. -->
+<!-- La carte bascule entre 3D ISO et Plan 2D ; le bouton plein écran et l'export sont dédiés à la maquette et au mode plein écran. -->
 {#snippet tagAction()}
+	<button
+		type="button"
+		class="cw-card-action"
+		data-active={viewMode === '3d' ? '' : undefined}
+		aria-pressed={viewMode === '3d'}
+		onclick={(e) => setViewMode('3d', e.currentTarget)}>{t('3D ISO')}</button
+	>
+	<button
+		type="button"
+		class="cw-card-action"
+		data-active={viewMode === '2d' ? '' : undefined}
+		aria-pressed={viewMode === '2d'}
+		onclick={(e) => setViewMode('2d', e.currentTarget)}>{t('PLAN 2D')}</button
+	>
 	{#if detection?.enabled}
 		<button
 			type="button"
@@ -269,63 +496,57 @@
 	{/if}
 {/snippet}
 
-<Panel tag={t('TOPOLOGIE//HOMELAB')} {status} hasData={!!data} {tagAction}>
-	{#snippet aside()}
-		<span
-			class="font-mono text-[.7rem]"
-			class:alarm={anomalies.length}
-			class:text-label={!anomalies.length}
-		>
-			{#if anomalies.length}
-				{t({ one: '{n} ANOMALIE', other: '{n} ANOMALIES' }, { n: anomalies.length })}
-			{:else}
-				{t({ one: '{n} NŒUD · NOMINAL', other: '{n} NŒUDS · NOMINAL' }, { n: nodes.length })}
-			{/if}
-			{#if data.detected}· {t('DÉTECTÉ')}{/if}
-		</span>
-	{/snippet}
+{#snippet sceneBody()}
+	<!-- Un clic dans le vide relâche la cible ; au clavier, Échap. Glisser sur la scène la fait tourner. -->
+	<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
+	<div
+		class="view"
+		bind:this={view}
+		use:holdNodePick={nodePick}
+		onclick={(event) => {
+			const target = /** @type {Element} */ (event.target);
+			if (!target.closest('button, a, .node, .bp-node, aside')) release();
+		}}
+	>
+		<div class="layout">
+			<div class="targets font-mono">
+				<h3>{t('CIBLES')}</h3>
+				{#each targets as node (node.id)}
+					<button
+						type="button"
+						class="target"
+						class:down={node.state === 'down'}
+						class:unwatched={node.unwatched}
+						class:off={node.state === 'off'}
+						class:locked={locked === node.id}
+						aria-pressed={selected?.id === node.id}
+						onclick={() => pick(node.id)}
+					>
+						<span class="dot" class:unknown={node.state === 'unknown' || node.state === 'off'}
+						></span>
+						<span class="min-w-0 [overflow-wrap:anywhere]">{node.name.toLowerCase()}</span>
+					</button>
+				{/each}
+			</div>
 
-	{#if !nodes.length}
-		<p class="m-0 py-2 font-mono text-data text-label">
-			{t(
-				'Rien à dessiner : aucune source ne décrit encore ton réseau. Ajoute Proxmox à ta config, ou déclare'
-			)}
-			<code>topology.nodes</code>.
-		</p>
-	{:else}
-		<!-- Un clic dans le vide relâche la cible ; au clavier, Échap. Glisser sur la scène la fait tourner. -->
-		<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
-		<div
-			class="view"
-			bind:this={view}
-			use:holdNodePick={nodePick}
-			onclick={(event) => {
-				const target = /** @type {Element} */ (event.target);
-				if (!target.closest('button, a, .node, aside')) release();
-			}}
-		>
-			<div class="layout">
-				<div class="targets font-mono">
-					<h3>{t('CIBLES')}</h3>
-					{#each targets as node (node.id)}
-						<button
-							type="button"
-							class="target"
-							class:down={node.state === 'down'}
-							class:unwatched={node.unwatched}
-							class:off={node.state === 'off'}
-							class:locked={locked === node.id}
-							aria-pressed={selected?.id === node.id}
-							onclick={() => pick(node.id)}
-						>
-							<span class="dot" class:unknown={node.state === 'unknown' || node.state === 'off'}
-							></span>
-							<span class="min-w-0 [overflow-wrap:anywhere]">{node.name.toLowerCase()}</span>
-						</button>
-					{/each}
-				</div>
-
-				<div class="stage">
+			<div class="stage" class:stage-2d={viewMode === '2d'} bind:this={stageEl}>
+				{#if viewMode === '2d'}
+					<Blueprint2D
+						bind:svgEl={bpSvg}
+						bind:showLan={showLan2d}
+						anonymized={exportingAnon}
+						{data}
+						selectedId={selected?.id}
+						isolatedId={wanted || locked ? (selected?.id ?? null) : null}
+						lockedId={locked}
+						{fullscreen}
+						ontogglefullscreen={(e) =>
+							toggleFullscreen(/** @type {Element | null} */ (e?.currentTarget ?? null))}
+						onhover={hover}
+						onpick={pick}
+						onrelease={release}
+					/>
+				{:else}
 					<svg bind:this={svg} aria-hidden="true"></svg>
 					<div class="stage-controls">
 						<span class="orbit-hint font-mono" aria-hidden="true"
@@ -367,163 +588,302 @@
 									<path d="M20 20l-4.2-4.2M11 8v6M8 11h6" />
 								</svg>
 							</button>
-						</div>
-					</div>
-				</div>
-
-				{#if selected}
-					<aside
-						class="data font-mono"
-						class:alert={down}
-						aria-label={t('Fiche de {name}', { name: selected.name })}
-					>
-						<span class="data-tab">DATA</span>
-						<div class="fiche-tools">
 							<button
 								type="button"
-								class="tool"
-								aria-pressed={locked === selected.id}
-								title={locked === selected.id ? t('Relâcher la fiche') : t('Verrouiller la fiche')}
-								aria-label={locked === selected.id
-									? t('Relâcher la fiche de {name}', { name: selected.name })
-									: t('Verrouiller la fiche de {name}', { name: selected.name })}
-								onclick={() => pick(selected.id)}
+								class="zoom-btn"
+								aria-pressed={fullscreen}
+								title={fullscreen ? t('Fermer (Échap)') : t('Ouvrir en plein écran')}
+								aria-label={fullscreen
+									? t('Fermer (Échap)')
+									: t('Ouvrir la topologie en plein écran')}
+								onclick={(e) => toggleFullscreen(e.currentTarget)}
 							>
 								<svg viewBox="0 0 24 24" aria-hidden="true">
-									<rect x="5" y="11" width="14" height="10" />
 									<path
-										d={locked === selected.id
-											? 'M8 11V7a4 4 0 0 1 8 0v4'
-											: 'M8 11V7a4 4 0 0 1 7.5-2'}
+										d={fullscreen
+											? 'M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3'
+											: 'M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3'}
 									/>
 								</svg>
 							</button>
-							{#if onmark && (down || selected.switchedOff) && !selected.unwatched}
-								<button
-									type="button"
-									class="tool"
-									aria-pressed={selected.switchedOff}
-									disabled={watchBusy}
-									title={selected.switchedOff ? t('Ne plus déclarer éteint') : t('Déclarer éteint')}
-									aria-label={selected.switchedOff
-										? t('Ne plus déclarer éteint {name}', { name: selected.name })
-										: t('Déclarer éteint {name}', { name: selected.name })}
-									onclick={() => toggleMark('switchedOff')}
-								>
-									<svg viewBox="0 0 24 24" aria-hidden="true">
-										<path d="M12 3v9M6.5 7a8 8 0 1 0 11 0" />
-									</svg>
-								</button>
-							{/if}
-							{#if onmark}
-								<button
-									type="button"
-									class="tool"
-									aria-pressed={selected.unwatched}
-									disabled={watchBusy}
-									title={selected.unwatched
-										? t('Surveiller à nouveau')
-										: t('Arrêter de surveiller')}
-									aria-label={selected.unwatched
-										? t('Surveiller à nouveau {name}', { name: selected.name })
-										: t('Arrêter de surveiller {name}', { name: selected.name })}
-									onclick={() => toggleMark('unwatched')}
-								>
-									<svg viewBox="0 0 24 24" aria-hidden="true">
-										<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z" />
-										<circle cx="12" cy="12" r="3" />
-										{#if selected.unwatched}<path d="M4 4l16 16" />{/if}
-									</svg>
-								</button>
-							{/if}
 						</div>
-						{#if watchError}<p class="watch-error" role="alert">{watchError}</p>{/if}
-						<div>
-							<small>{t('RÉSULTAT DU SCAN')}</small>
-							<div class="who">{selected.name.toUpperCase()}</div>
-						</div>
-						<div class="extra">
-							<small>{t('RÔLE')}</small>
-							<div class="val">{selected.role}</div>
-						</div>
-						<div>
-							<small>{t('ÉTAT')}</small>
-							<div class="val" class:ok={selected.state === 'up'} class:bad={down}>
-								{stateText}{selected.ip ? ` · ${selected.ip}` : ''}
-							</div>
-						</div>
-						{#if meters.length}
-							<hr class="extra" />
-							{#each meters as meter (meter.label)}
-								<div class="meter extra">
-									<span>{meter.label}</span>
-									<div class="bar"><i style="width:{dark ? 0 : meter.value}%"></i></div>
-									<b>{dark ? '—' : `${meter.value} %`}</b>
-								</div>
-							{/each}
-						{/if}
-						{#if infos && !dark}
-							<div class="extra">
-								<small>{t('INFOS')}</small>
-								<div class="val">{infos}</div>
-							</div>
-						{/if}
-						{#if selected.services}
-							<div class="extra">
-								<small>SERVICES</small>
-								<div class="val">{selected.services}</div>
-							</div>
-						{/if}
-						{#if selected.impact && IMPACTS[selected.impact]}
-							<div>
-								<small>{t('SI ÇA TOMBE')}</small>
-								<div class="impact">
-									{IMPACTS[selected.impact].marks}
-									{IMPACTS[selected.impact].label}
-								</div>
-							</div>
-						{/if}
-						{#if hostNode}
-							<hr class="extra" />
-							<div class="extra">
-								<small>{t('HÔTE')}</small>
-								<button type="button" class="fiche-link" onclick={() => pick(hostNode.id)}
-									>{hostNode.name.toUpperCase()}</button
-								>
-							</div>
-						{/if}
-						{#if guestNodes.length}
-							<hr class="extra" />
-							<div class="extra">
-								<small>{t('INVITÉS')} ({guestNodes.length})</small>
-								<div class="fiche-chips">
-									{#each guestNodes as guest (guest.id)}
-										<button type="button" class="fiche-chip" onclick={() => pick(guest.id)}
-											>{guest.name.toUpperCase()}</button
-										>
-									{/each}
-								</div>
-							</div>
-						{/if}
-						{#if connectedNodes.length}
-							<hr class="extra" />
-							<div class="extra">
-								<small>{t('CONNEXIONS')} ({connectedNodes.length})</small>
-								<div class="fiche-chips">
-									{#each connectedNodes as peer (peer.id)}
-										<button type="button" class="fiche-chip peer" onclick={() => pick(peer.id)}
-											>{peer.name.toUpperCase()}</button
-										>
-									{/each}
-								</div>
-							</div>
-						{/if}
-					</aside>
+					</div>
 				{/if}
 			</div>
+
+			{#if selected}
+				<aside
+					class="data font-mono"
+					class:alert={down}
+					aria-label={t('Fiche de {name}', { name: selected.name })}
+				>
+					<span class="data-tab">DATA</span>
+					<div class="fiche-tools">
+						<button
+							type="button"
+							class="tool"
+							aria-pressed={locked === selected.id}
+							title={locked === selected.id ? t('Relâcher la fiche') : t('Verrouiller la fiche')}
+							aria-label={locked === selected.id
+								? t('Relâcher la fiche de {name}', { name: selected.name })
+								: t('Verrouiller la fiche de {name}', { name: selected.name })}
+							onclick={() => pick(selected.id)}
+						>
+							<svg viewBox="0 0 24 24" aria-hidden="true">
+								<rect x="5" y="11" width="14" height="10" />
+								<path
+									d={locked === selected.id ? 'M8 11V7a4 4 0 0 1 8 0v4' : 'M8 11V7a4 4 0 0 1 7.5-2'}
+								/>
+							</svg>
+						</button>
+						{#if onmark && (down || selected.switchedOff) && !selected.unwatched}
+							<button
+								type="button"
+								class="tool"
+								aria-pressed={selected.switchedOff}
+								disabled={watchBusy}
+								title={selected.switchedOff ? t('Ne plus déclarer éteint') : t('Déclarer éteint')}
+								aria-label={selected.switchedOff
+									? t('Ne plus déclarer éteint {name}', { name: selected.name })
+									: t('Déclarer éteint {name}', { name: selected.name })}
+								onclick={() => toggleMark('switchedOff')}
+							>
+								<svg viewBox="0 0 24 24" aria-hidden="true">
+									<path d="M12 3v9M6.5 7a8 8 0 1 0 11 0" />
+								</svg>
+							</button>
+						{/if}
+						{#if onmark}
+							<button
+								type="button"
+								class="tool"
+								aria-pressed={selected.unwatched}
+								disabled={watchBusy}
+								title={selected.unwatched ? t('Surveiller à nouveau') : t('Arrêter de surveiller')}
+								aria-label={selected.unwatched
+									? t('Surveiller à nouveau {name}', { name: selected.name })
+									: t('Arrêter de surveiller {name}', { name: selected.name })}
+								onclick={() => toggleMark('unwatched')}
+							>
+								<svg viewBox="0 0 24 24" aria-hidden="true">
+									<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z" />
+									<circle cx="12" cy="12" r="3" />
+									{#if selected.unwatched}<path d="M4 4l16 16" />{/if}
+								</svg>
+							</button>
+						{/if}
+					</div>
+					{#if watchError}<p class="watch-error" role="alert">{watchError}</p>{/if}
+					<div>
+						<small>{t('RÉSULTAT DU SCAN')}</small>
+						<div class="who">{selected.name.toUpperCase()}</div>
+					</div>
+					<div class="extra">
+						<small>{t('RÔLE')}</small>
+						<div class="val">{selected.role}</div>
+					</div>
+					<div>
+						<small>{t('ÉTAT')}</small>
+						<div class="val" class:ok={selected.state === 'up'} class:bad={down}>
+							{stateText}{selected.ip ? ` · ${selected.ip}` : ''}
+						</div>
+					</div>
+					{#if meters.length}
+						<hr class="extra" />
+						{#each meters as meter (meter.label)}
+							<div class="meter extra">
+								<span>{meter.label}</span>
+								<div class="bar"><i style="width:{dark ? 0 : meter.value}%"></i></div>
+								<b>{dark ? '—' : `${meter.value} %`}</b>
+							</div>
+						{/each}
+					{/if}
+					{#if infos && !dark}
+						<div class="extra">
+							<small>{t('INFOS')}</small>
+							<div class="val">{infos}</div>
+						</div>
+					{/if}
+					{#if selected.services}
+						<div class="extra">
+							<small>SERVICES</small>
+							<div class="val">{selected.services}</div>
+						</div>
+					{/if}
+					{#if selected.impact && IMPACTS[selected.impact]}
+						<div>
+							<small>{t('SI ÇA TOMBE')}</small>
+							<div class="impact">
+								{IMPACTS[selected.impact].marks}
+								{IMPACTS[selected.impact].label}
+							</div>
+						</div>
+					{/if}
+					{#if hostNode}
+						<hr class="extra" />
+						<div class="extra">
+							<small>{t('HÔTE')}</small>
+							<button type="button" class="fiche-link" onclick={() => pick(hostNode.id)}
+								>{hostNode.name.toUpperCase()}</button
+							>
+						</div>
+					{/if}
+					{#if guestNodes.length}
+						<hr class="extra" />
+						<div class="extra">
+							<small>{t('INVITÉS')} ({guestNodes.length})</small>
+							<div class="fiche-chips">
+								{#each guestNodes as guest (guest.id)}
+									<button type="button" class="fiche-chip" onclick={() => pick(guest.id)}
+										>{guest.name.toUpperCase()}</button
+									>
+								{/each}
+							</div>
+						</div>
+					{/if}
+					{#if connectedNodes.length}
+						<hr class="extra" />
+						<div class="extra">
+							<small>{t('CONNEXIONS')} ({connectedNodes.length})</small>
+							<div class="fiche-chips">
+								{#each connectedNodes as peer (peer.id)}
+									<button type="button" class="fiche-chip peer" onclick={() => pick(peer.id)}
+										>{peer.name.toUpperCase()}</button
+									>
+								{/each}
+							</div>
+						</div>
+					{/if}
+				</aside>
+			{/if}
+		</div>
+	</div>
+{/snippet}
+
+<svelte:window
+	onkeydown={(e) => {
+		if (fullscreen && e.key === 'Escape') {
+			e.preventDefault();
+			closeFullscreen();
+		}
+	}}
+/>
+
+<Panel tag={t('TOPOLOGIE//HOMELAB')} {status} hasData={!!data} {tagAction}>
+	{#snippet aside()}
+		<span
+			class="font-mono text-[.7rem]"
+			class:alarm={anomalies.length}
+			class:text-label={!anomalies.length}
+		>
+			{#if anomalies.length}
+				{t({ one: '{n} ANOMALIE', other: '{n} ANOMALIES' }, { n: anomalies.length })}
+			{:else}
+				{t({ one: '{n} NŒUD · NOMINAL', other: '{n} NŒUDS · NOMINAL' }, { n: nodes.length })}
+			{/if}
+			{#if data.detected}· {t('DÉTECTÉ')}{/if}
+		</span>
+	{/snippet}
+
+	{#if !nodes.length}
+		<p class="m-0 py-2 font-mono text-data text-label">
+			{t(
+				'Rien à dessiner : aucune source ne décrit encore ton réseau. Ajoute Proxmox à ta config, ou déclare'
+			)}
+			<code>topology.nodes</code>.
+		</p>
+	{:else if !fullscreen}
+		{@render sceneBody()}
+	{:else}
+		<div class="fs-placeholder font-mono">
+			<span>{t('Affichée en plein écran')}</span>
+			<button type="button" class="cw-card-action" onclick={closeFullscreen}
+				>{t('REVENIR ICI')}</button
+			>
 		</div>
 	{/if}
 </Panel>
+
+{#if fullscreen && nodes.length}
+	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+	<div
+		use:portal
+		class="fs-backdrop"
+		class:closing={fsClosing}
+		style:--top="{fsPlace.top}px"
+		style:--bottom="{fsPlace.bottom}px"
+		style:--side="{fsPlace.side}px"
+		role="dialog"
+		tabindex="-1"
+		aria-modal="true"
+		aria-label={t('Topologie en plein écran')}
+		onclick={(event) => {
+			if (event.target === event.currentTarget && !fsClosing) closeFullscreen();
+		}}
+	>
+		<div
+			bind:this={fsFrameEl}
+			class="fs-frame"
+			class:full={!fsPlace.top && !fsPlace.side}
+			class:closing={fsClosing}
+			onanimationend={(event) => {
+				if (event.target === fsFrameEl && event.animationName.endsWith('fs-off')) completeFsClose();
+			}}
+		>
+			<header class="fs-head">
+				<span class="fs-tag">{t('TOPOLOGIE//HOMELAB')}</span>
+				<div class="fs-tabs">
+					<button
+						type="button"
+						class="cw-card-action"
+						data-active={viewMode === '3d' ? '' : undefined}
+						aria-pressed={viewMode === '3d'}
+						onclick={(e) => setViewMode('3d', e.currentTarget)}>{t('3D ISO')}</button
+					>
+					<button
+						type="button"
+						class="cw-card-action"
+						data-active={viewMode === '2d' ? '' : undefined}
+						aria-pressed={viewMode === '2d'}
+						onclick={(e) => setViewMode('2d', e.currentTarget)}>{t('PLAN 2D')}</button
+					>
+					<ExportMenu onexport={handleExport} />
+				</div>
+				<span class="fs-aside font-mono" class:alarm={anomalies.length}>
+					{#if anomalies.length}
+						{t({ one: '{n} ANOMALIE', other: '{n} ANOMALIES' }, { n: anomalies.length })}
+					{:else}
+						{t({ one: '{n} NŒUD · NOMINAL', other: '{n} NŒUDS · NOMINAL' }, { n: nodes.length })}
+					{/if}
+				</span>
+				<button
+					type="button"
+					class="fs-close font-mono"
+					title={t('Fermer (Échap)')}
+					onclick={closeFullscreen}
+				>
+					{t('FERMER')} <span aria-hidden="true">✕</span>
+				</button>
+			</header>
+			<div class="fs-body">
+				{#if !fsBooted && !fsClosing}
+					<div class="fs-deploy" aria-hidden="true">
+						<span class="fs-door top"></span>
+						<span class="fs-door bottom"></span>
+						<span class="fs-corner tl"></span>
+						<span class="fs-corner tr"></span>
+						<span class="fs-corner bl"></span>
+						<span class="fs-corner br"></span>
+					</div>
+				{/if}
+				{#if fsClosing}
+					<div class="fs-beam" aria-hidden="true"></div>
+				{/if}
+				{@render sceneBody()}
+			</div>
+		</div>
+	</div>
+{/if}
 
 <style>
 	/* Comme le triangle du choix de source : visible au survol de la carte, au clavier, ou au doigt. */
@@ -621,6 +981,11 @@
 		cursor: grab;
 		/* Tourner la scène à la souris ne sélectionne pas les noms des blocs. */
 		user-select: none;
+	}
+	.stage.stage-2d {
+		display: flex;
+		flex-direction: column;
+		cursor: default;
 	}
 	.stage:global(.grabbed) {
 		cursor: grabbing;
@@ -1229,5 +1594,224 @@
 			width: 100%;
 			transform: none;
 		}
+	}
+
+	.fs-placeholder {
+		flex: 1;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.75rem;
+		color: var(--color-label);
+		font-size: 0.75rem;
+	}
+	.fs-backdrop {
+		position: fixed;
+		inset: 0;
+		z-index: 36;
+		background: linear-gradient(
+			to bottom,
+			transparent var(--top, 0),
+			rgb(0 0 0 / 0.72) var(--top, 0),
+			rgb(0 0 0 / 0.72) calc(100% - var(--bottom, 0px)),
+			transparent calc(100% - var(--bottom, 0px))
+		);
+		transition: opacity 0.18s ease-out;
+	}
+	.fs-backdrop.closing {
+		pointer-events: none;
+		animation: fs-veil 0.46s ease-in both;
+	}
+	.fs-frame {
+		position: fixed;
+		inset: var(--top) var(--side) var(--bottom);
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+		border: 1px solid var(--acc);
+		background: #040508;
+		box-shadow: 0 0 28px rgb(0 0 0 / 0.9);
+		will-change: transform, opacity;
+		clip-path: polygon(
+			0 0,
+			calc(100% - 14px) 0,
+			100% 14px,
+			100% 100%,
+			14px 100%,
+			0 calc(100% - 14px)
+		);
+	}
+	.fs-frame.closing {
+		pointer-events: none;
+		animation: fs-off 0.46s both;
+	}
+	@keyframes fs-off {
+		0% {
+			transform: none;
+			animation-timing-function: cubic-bezier(0.7, 0, 0.84, 0);
+		}
+		45% {
+			transform: scale(1, 0.004);
+			animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+		}
+		80% {
+			transform: scale(0.004, 0.004);
+			opacity: 1;
+		}
+		100% {
+			transform: scale(0.004, 0.004);
+			opacity: 0;
+		}
+	}
+	@keyframes fs-veil {
+		to {
+			background: transparent;
+		}
+	}
+	.fs-beam {
+		position: absolute;
+		inset: 0;
+		z-index: 6;
+		background: color-mix(in srgb, var(--acc) 35%, #fff);
+		pointer-events: none;
+		animation: fs-beam 0.46s both;
+	}
+	@keyframes fs-beam {
+		0% {
+			opacity: 0;
+		}
+		40% {
+			opacity: 1;
+		}
+		100% {
+			opacity: 1;
+		}
+	}
+	.fs-deploy {
+		position: absolute;
+		inset: 0;
+		z-index: 5;
+		pointer-events: none;
+		overflow: hidden;
+	}
+	.fs-door {
+		position: absolute;
+		left: 0;
+		right: 0;
+		height: 50%;
+		background: #050508;
+		animation: fs-door 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.14s forwards;
+	}
+	.fs-door.top {
+		top: 0;
+		border-bottom: 1px solid var(--acc);
+	}
+	.fs-door.bottom {
+		bottom: 0;
+		border-top: 1px solid var(--acc);
+		--dir: 1;
+	}
+	@keyframes fs-door {
+		to {
+			transform: translateY(calc(var(--dir, -1) * 100%));
+		}
+	}
+	.fs-corner {
+		position: absolute;
+		width: 1.2rem;
+		height: 1.2rem;
+		border-color: var(--sec);
+		border-style: solid;
+		border-width: 0;
+	}
+	.fs-corner.tl {
+		top: 0.6rem;
+		left: 0.6rem;
+		border-top-width: 2px;
+		border-left-width: 2px;
+	}
+	.fs-corner.tr {
+		top: 0.6rem;
+		right: 0.6rem;
+		border-top-width: 2px;
+		border-right-width: 2px;
+	}
+	.fs-corner.bl {
+		bottom: 0.6rem;
+		left: 0.6rem;
+		border-bottom-width: 2px;
+		border-left-width: 2px;
+	}
+	.fs-corner.br {
+		bottom: 0.6rem;
+		right: 0.6rem;
+		border-bottom-width: 2px;
+		border-right-width: 2px;
+	}
+	.fs-frame.full {
+		border: 0;
+		clip-path: none;
+	}
+	.fs-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: stretch;
+		gap: 0.45rem;
+		padding: 0 0.55rem 0 0;
+		border-bottom: 1px solid var(--color-line);
+		background: #000;
+		min-height: 2.2rem;
+	}
+	.fs-tag {
+		display: inline-flex;
+		align-items: center;
+		padding: 0 1.25rem 0 0.8rem;
+		background: var(--acc-fill, var(--acc));
+		color: #000;
+		font-family: var(--font-display);
+		font-size: 0.92rem;
+		font-weight: 700;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+		clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 100%, 0 100%);
+	}
+	.fs-tabs {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.15rem;
+	}
+	.fs-aside {
+		margin-left: auto;
+		align-self: center;
+		font-size: 0.7rem;
+		color: var(--color-ink);
+	}
+	.fs-aside.alarm {
+		color: var(--color-red);
+	}
+	.fs-close {
+		align-self: center;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		padding: 0.3rem 0.8rem;
+		border: 1px solid var(--color-line);
+		background: rgb(255 255 255 / 0.04);
+		color: var(--color-bright);
+		font-size: 0.7rem;
+		letter-spacing: 0.1em;
+		cursor: pointer;
+		clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+	}
+	.fs-close:hover {
+		border-color: var(--acc);
+		color: var(--acc);
+	}
+	.fs-body {
+		position: relative;
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		padding: 0.75rem;
 	}
 </style>

@@ -238,6 +238,26 @@ export function writeMcpHash(hash) {
 	return null;
 }
 
+/** L'empreinte (SHA-256) du jeton du webhook d'événements (`/api/events`). */
+export function readEventsHash() {
+	const hash = readEnv().PREEMDESK_EVENTS_TOKEN_HASH ?? '';
+	return /^[0-9a-f]{64}$/.test(hash) ? hash : null;
+}
+
+/**
+ * Écrit l'empreinte du jeton `/api/events` dans `.env`, ou la retire (`null`).
+ * @param {string | null} hash
+ * @returns {string | null} Ce qui a empêché l'écriture, ou `null`.
+ */
+export function writeEventsHash(hash) {
+	if (!canEditConfig()) return 'écriture coupée (PREEMDESK_READONLY)';
+	const envText = existsSync(ENV_PATH) ? readFileSync(ENV_PATH, 'utf8') : '';
+	const next = setEnvValues(envText, { PREEMDESK_EVENTS_TOKEN_HASH: hash ?? '' });
+	if (next.errors.length) return 'empreinte impossible à écrire dans .env';
+	writeEnvFile(next.text);
+	return null;
+}
+
 /**
  * Noms des variables de `.env` qui ne sont plus référencées par le YAML (hors `PREEMDESK_*`).
  * Ne renvoie jamais les valeurs.

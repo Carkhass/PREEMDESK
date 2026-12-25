@@ -32,6 +32,7 @@ import cup from './cup.js';
 import lidarr from './lidarr.js';
 import nut from './nut.js';
 import apcupsd from './apcupsd.js';
+import shelly from './shelly.js';
 import overseerr from './overseerr.js';
 import pihole from './pihole.js';
 import portainer from './portainer.js';
@@ -200,6 +201,7 @@ const RAW_SOURCES = [
 	traefik,
 	nut,
 	apcupsd,
+	shelly,
 	frigate,
 	homeassistant,
 	weather,

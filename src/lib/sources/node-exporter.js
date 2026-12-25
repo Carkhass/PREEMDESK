@@ -29,5 +29,5 @@ export default {
 			: { ok: false, message: "ce n'est pas Node Exporter à cette adresse" },
 	machine: 'machine Linux',
 	page: false,
-	cards: ['node', 'storage', 'traffic']
+	cards: ['node', 'storage', 'traffic', 'energy']
 };

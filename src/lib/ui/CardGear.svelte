@@ -14,10 +14,19 @@
 	 *   hidden?: Set<string>,
 	 *   onhide?: (hide: string[]) => Promise<string>,
 	 *   problem?: string,
+	 *   align?: 'start' | 'end',
 	 *   children?: import('svelte').Snippet
 	 * }}
 	 */
-	let { title, fields = [], hidden = new Set(), onhide, problem = '', children } = $props();
+	let {
+		title,
+		fields = [],
+		hidden = new Set(),
+		onhide,
+		problem = '',
+		align = 'start',
+		children
+	} = $props();
 
 	/** Le rythme de la carte, posé par la page : choisi ici, pour cette carte seule. */
 	const card =
@@ -37,7 +46,7 @@
 
 	/** Sous la roue, sans sortir de l'écran : le menu vit hors du découpage de la carte. */
 	function place() {
-		if (gear && menu) placeMenu(gear, menu, 6);
+		if (gear && menu) placeMenu(gear, menu, 6, align);
 	}
 
 	/** @param {string} value Vide : le rythme de son type. */

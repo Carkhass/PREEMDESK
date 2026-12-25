@@ -31,5 +31,5 @@ export default {
 	},
 	// apcupsd ne parle pas HTTP : son test est dans apcupsd.server.js.
 	severity: 'warning',
-	cards: ['ups']
+	cards: ['ups', 'energy']
 };

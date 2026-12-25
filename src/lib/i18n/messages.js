@@ -125,7 +125,7 @@ export const MESSAGES = {
 		'settings.sources.intro':
 			'Le fichier YAML reste la source de vérité : tes modifications y sont écrites tout en conservant tes commentaires. Les clés secrètes sont enregistrées dans .env et ne sont jamais renvoyées au navigateur.',
 		'settings.notify.empty':
-			'Aucune destination configurée. Les alertes peuvent être envoyées vers Discord, Telegram, ntfy, Gotify, Pushover ou un webhook, même page fermée.',
+			'Aucune destination configurée. Les alertes peuvent être envoyées vers Discord, Telegram, Slack, Matrix, Apprise, ntfy, Gotify, Pushover ou un webhook, même page fermée.',
 		'settings.homepage.intro':
 			'Colle le contenu de tes fichiers Homepage (dossier config/) ou importe-les. Aucune modification n’est enregistrée avant de cliquer sur IMPORTER. Les clés sont placées dans .env.',
 		'settings.yaml.intro':
@@ -254,7 +254,7 @@ export const MESSAGES = {
 		'settings.sources.intro':
 			'The YAML file remains the single source of truth: your changes are written there while preserving comments. Secret keys are saved in .env and never sent back to the browser.',
 		'settings.notify.empty':
-			'No destination configured yet. Alerts can be sent to Discord, Telegram, ntfy, Gotify, Pushover, or a webhook, even when the page is closed.',
+			'No destination configured yet. Alerts can be sent to Discord, Telegram, Slack, Matrix, Apprise, ntfy, Gotify, Pushover, or a webhook, even when the page is closed.',
 		'settings.homepage.intro':
 			'Paste the contents of your Homepage files (config/ folder) or load them. Nothing is saved until you click IMPORT. API keys are placed in .env.',
 		'settings.yaml.intro':

@@ -14,13 +14,25 @@
 	import SourceForm from '#lib/ui/settings/SourceForm.svelte';
 	import YamlEditor from '#lib/ui/settings/YamlEditor.svelte';
 	import HomepageImport from '#lib/ui/settings/HomepageImport.svelte';
+	import ComposeImport from '#lib/ui/settings/ComposeImport.svelte';
+	import NetworkScan from '#lib/ui/settings/NetworkScan.svelte';
 	import NotifyForm from '#lib/ui/settings/NotifyForm.svelte';
 	import { logoOf } from '#lib/widgets/services/logos.js';
 
 	let { data } = $props();
 	let backHref = $state('/');
+	/** Raccourci d'ouverture (?tab=sources&open=scan), appliqué une fois la session ouverte. */
+	let pendingDeepLink = $state(
+		/** @type {{ tab: string | null, open: string | null } | null} */ (null)
+	);
 	onMount(() => {
 		backHref = dashboardReturnHref();
+		const params = new URLSearchParams(location.search);
+		const targetTab = params.get('tab');
+		const targetOpen = params.get('open');
+		if (targetTab || targetOpen) {
+			pendingDeepLink = { tab: targetTab, open: targetOpen };
+		}
 	});
 
 	/** Pourquoi la visite est locale ou extérieure, en clair. */
@@ -43,6 +55,30 @@
 	let opened = $state(/** @type {string | null} */ (null));
 	/** @param {string} id */
 	const toggle = (id) => (opened = opened === id ? null : id);
+
+	$effect(() => {
+		if (data.state !== 'open' || !pendingDeepLink) return;
+		const { tab: targetTab, open: targetOpen } = pendingDeepLink;
+		pendingDeepLink = null;
+		if (
+			targetTab === 'sources' ||
+			targetTab === 'services' ||
+			targetTab === 'yaml' ||
+			targetTab === 'admin'
+		) {
+			tab = targetTab;
+			if (targetTab === 'yaml') yamlOpened = true;
+		}
+		if (
+			targetOpen === 'scan' ||
+			targetOpen === 'compose' ||
+			targetOpen === 'import' ||
+			targetOpen === 'add-source' ||
+			targetOpen === 'new'
+		) {
+			opened = targetOpen;
+		}
+	});
 
 	/** Ce que le formulaire d'ajout reprend d'une tuile : son service, son adresse, son nom. */
 	let preset = $state(/** @type {{ kind: string, href?: string, name?: string } | null} */ (null));
@@ -276,6 +312,40 @@
 							)
 						: t('Jeton créé : copie-le maintenant, il ne sera plus affiché.')
 					: t('Jeton révoqué : le serveur MCP est désactivé.')
+		};
+		await invalidateAll();
+	}
+
+	/* ---------- Le jeton du webhook d'événements (/api/events) ---------- */
+	let eventsToken = $state('');
+	let eventsTokenMessage = $state(/** @type {{ ok: boolean, text: string } | null} */ (null));
+	/** Crée (POST) ou retire (DELETE) le jeton /api/events. @param {'POST' | 'DELETE'} method */
+	async function setEventsToken(method) {
+		const replaced = data.eventsWebhook?.active;
+		busy = true;
+		eventsTokenMessage = null;
+		const response = await fetch('/api/settings/events-token', {
+			method,
+			headers: { 'Content-Type': 'application/json' },
+			body: '{}'
+		}).catch(() => null);
+		const result = await response?.json().catch(() => null);
+		busy = false;
+		if (!result?.ok) {
+			eventsTokenMessage = { ok: false, text: result?.message ?? t('Impossible pour l’instant.') };
+			return;
+		}
+		eventsToken = result.token ?? '';
+		eventsTokenMessage = {
+			ok: true,
+			text:
+				method === 'POST'
+					? replaced
+						? t(
+								'Jeton créé : copie-le maintenant, il ne sera plus affiché. L’ancien jeton est révoqué.'
+							)
+						: t('Jeton créé : copie-le maintenant, il ne sera plus affiché.')
+					: t('Jeton révoqué : le webhook /api/events est fermé.')
 		};
 		await invalidateAll();
 	}
@@ -714,6 +784,48 @@
 							</div>
 						</div>
 					</Panel>
+					<Panel tag={t('WEBHOOK//ÉVÉNEMENTS')}>
+						<p class="text">
+							{t(
+								'Reçoit des événements externes (Watchtower, Restic, Home Assistant, script cron…) vers le Terminal, les alertes POULS et la boîte noire sur incident critique.'
+							)}
+						</p>
+						{#if eventsToken}
+							<p class="text">{t('L’adresse et l’en-tête à donner à tes scripts :')}</p>
+							<pre class="code select">{location.origin}/api/events</pre>
+							<pre class="code select">Authorization: Bearer {eventsToken}</pre>
+							<details class="text">
+								<summary>{t('Exemple curl prêt à l’emploi')}</summary>
+								<pre
+									class="code select">{`curl -X POST ${location.origin}/api/events -H "Authorization: Bearer ${eventsToken}" -H "Content-Type: application/json" -d '{"source":"restic","level":"warning","title":"Backup NAS","message":"Vérifier le dépôt"}'`}</pre>
+							</details>
+						{/if}
+						<div class="login-foot">
+							<p class="message" class:ok={eventsTokenMessage?.ok} role="status">
+								{eventsTokenMessage?.text ??
+									(data.eventsWebhook?.active
+										? t('Un jeton est actif : POST /api/events est ouvert.')
+										: t('Aucun jeton actif : POST /api/events est fermé.'))}
+							</p>
+							<div class="cw-chain">
+								{#if data.eventsWebhook?.active}
+									<button
+										type="button"
+										class="cmd cw-chain-item"
+										disabled={busy}
+										onclick={() => setEventsToken('DELETE')}>{t('RETIRER')}</button
+									>
+								{/if}
+								<button
+									type="button"
+									class="cmd save cw-chain-item"
+									disabled={busy}
+									onclick={() => setEventsToken('POST')}
+									>{data.eventsWebhook?.active ? t('REMPLACER') : t('CRÉER UN JETON')}</button
+								>
+							</div>
+						</div>
+					</Panel>
 					<Panel tag={t('VARIABLES .ENV')}>
 						<p class="text">
 							{t(
@@ -768,7 +880,30 @@
 						aria-expanded={opened === 'add-source'}
 						onclick={() => ((preset = null), toggle('add-source'))}>{t('+ AJOUTER UNE API')}</button
 					>
+					<button
+						type="button"
+						class="cmd cw-chain-item"
+						id="scan-network"
+						aria-expanded={opened === 'scan'}
+						onclick={() => toggle('scan')}>{t('SCANNER LE RÉSEAU')}</button
+					>
 				</div>
+				{#if opened === 'scan'}
+					<div class="new">
+						<Panel tag={t('SCAN RÉSEAU')}>
+							<NetworkScan
+								logos={data.appearance.serviceLogos}
+								revision={data.revision}
+								groups={services}
+								onpick={(kind, from) => {
+									preset = { kind, ...from };
+									opened = 'add-source';
+								}}
+								onclose={() => (opened = null)}
+							/>
+						</Panel>
+					</div>
+				{/if}
 				{#if opened === 'add-source'}
 					<div class="new">
 						<Panel tag={t('NOUVELLE API')}>
@@ -915,10 +1050,27 @@
 					<button
 						type="button"
 						class="cmd cw-chain-item"
+						aria-expanded={opened === 'compose'}
+						onclick={() => toggle('compose')}>{t('IMPORTER DOCKER COMPOSE')}</button
+					>
+					<button
+						type="button"
+						class="cmd cw-chain-item"
 						aria-expanded={opened === 'import'}
 						onclick={() => toggle('import')}>{t('IMPORTER DEPUIS HOMEPAGE')}</button
 					>
 				</div>
+				{#if opened === 'compose'}
+					<div class="new">
+						<Panel tag="DOCKER COMPOSE">
+							<ComposeImport
+								revision={data.revision}
+								onsource={openSource}
+								onclose={() => (opened = null)}
+							/>
+						</Panel>
+					</div>
+				{/if}
 				{#if opened === 'import'}
 					<div class="new">
 						<Panel tag={t('IMPORT HOMEPAGE')}>

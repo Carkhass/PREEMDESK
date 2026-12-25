@@ -102,6 +102,10 @@ export const DOCS_EN = {
 		'true (default): group Services by manager (Proxmox, Portainer, other). false: single flat list or grid.',
 	'appearance.serviceCompactPods':
 		'true (default): display unlinked containers and guests (unless down) as compact chips inside each section. false: show them as S-height rows.',
+	'appearance.serviceUsage':
+		'true: show container CPU and RAM usage on Services tiles and chips. false (default).',
+	'appearance.serviceUsageBar':
+		'true (default): show the 2px CPU load bar on Services tiles when serviceUsage is enabled. false: numbers only.',
 	'appearance.dotSize':
 		'Global size of status indicator dots: sm (8 px), md (10 px, default) or lg (12 px).',
 	'appearance.serviceLogos':
@@ -230,8 +234,21 @@ export const DOCS_EN = {
 		'Days of a recurring window: mon, tue, wed, thu, fri, sat, sun. Omitted with hours: every day.',
 	'maintenance.*.hours':
 		'Time slot: 3-5, 23:30-1 (slots crossing midnight belong to the starting day). Omitted with days: all day.',
+	energy:
+		'Power and electricity cost tracking for the Energy card: flat or peak/off-peak YAML tariff, with optional priority Home Assistant price entity.',
+	'energy.currency': 'Displayed currency symbol (€ by default).',
+	'energy.pricePerKwh': 'Flat electricity rate per kWh (fallback when no HA entity or off-peak slot applies).',
+	'energy.offPeakPrice': 'Off-peak rate per kWh (used during energy.offPeakHours).',
+	'energy.offPeakHours': 'Off-peak time slot (e.g. 22-6 or 22:30-6:30).',
+	'energy.tariffEntity': 'Home Assistant sensor entity ID providing the current rate per kWh (takes priority over YAML rates).',
+	'energy.includeUps': 'true (default): include NUT and apcupsd UPS units in the Energy card.',
+	'energy.includeHosts': 'true (default): include Linux Node Exporter hosts exposing RAPL watts.',
+	'energy.includeHomeAssistant': 'true (default): include Home Assistant power sensors (W / kW).',
+	'energy.entities': 'Optional list of Home Assistant power entities to count (instead of auto-detecting all home W/kW sensors).',
+	'energy.entities.*.entity': 'Power sensor entity ID (e.g. sensor.rack_power).',
+	'energy.entities.*.name': 'Display label shown in the Energy card.',
 	notify:
-		'List of notification destinations (active even when the page is closed): discord, telegram, ntfy, gotify, pushover or webhook. Common options: name, min (warning or critical), remind (repeat every N hours, 1–168), quiet (quiet hours, e.g. 23-7), assistant: true (AI chat via Telegram or Discord bot). Store secrets in .env (${VAR}). Also configurable in Settings › API & Services.',
+		'List of notification destinations (active even when the page is closed): discord, telegram, slack, matrix, apprise, ntfy, gotify, pushover or webhook. Common options: name, min (warning or critical), remind (repeat every N hours, 1–168), quiet (quiet hours, e.g. 23-7), assistant: true (AI chat via Telegram or Discord bot). Store secrets in .env (${VAR}). Also configurable in Settings › API & Services.',
 
 	services: 'Services card: sections, each containing its services.',
 	'services.*.group': 'Section heading.',

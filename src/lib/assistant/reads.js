@@ -126,6 +126,7 @@ export function notesFor(releases, version, max = 5) {
 /** Les cartes qu'on peut lire par leur type (`card`) : ni notes, ni caméras, ni maison, ni qui regarde quoi. */
 export const CARD_READS = [
 	'ups',
+	'energy',
 	'network',
 	'downloads',
 	'speed',

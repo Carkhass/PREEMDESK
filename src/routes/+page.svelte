@@ -49,6 +49,14 @@
 	import PlateauEditor from '#lib/ui/PlateauEditor.svelte';
 	import PlateauRulers from '#lib/ui/PlateauRulers.svelte';
 	import { neededCells } from '#lib/widgets/fit.js';
+	import {
+		canRedoHistory,
+		canUndoHistory,
+		createHistory,
+		recordChange,
+		redoHistory,
+		undoHistory
+	} from '#lib/widgets/history.js';
 	import { CARD_FIELDS } from '#lib/widgets/fields.js';
 	import { cardRefresh, refreshSteps } from '#lib/widgets/refresh.js';
 	import {
@@ -1022,8 +1030,24 @@
 
 	/** @param {KeyboardEvent} event */
 	function onDeskKey(event) {
-		if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+		if (event.defaultPrevented) return;
 		const target = /** @type {HTMLElement} */ (event.target);
+		if (editing && (event.ctrlKey || event.metaKey) && !event.altKey) {
+			if (target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+			const key = event.key.toLowerCase();
+			if (key === 'z' && !event.shiftKey) {
+				event.preventDefault();
+				undoDraft();
+				return;
+			}
+			if (key === 'y' || (key === 'z' && event.shiftKey)) {
+				event.preventDefault();
+				redoDraft();
+				return;
+			}
+			return;
+		}
+		if (event.altKey || event.ctrlKey || event.metaKey) return;
 		if (arrangingServices) {
 			if (event.key === 'Escape' && !savingServiceOrder && !target.closest?.('[popover]')) {
 				stopArranging();
@@ -1372,8 +1396,42 @@
 
 	/** @param {any} value */
 	const copy = (value) => value && JSON.parse(JSON.stringify(value));
+	let editHistory = $state(createHistory());
+	const historyKey = $derived(editing && parked[current] ? `${parked[current].id}:${scope}` : '');
+
+	/**
+	 * @param {any} before
+	 * @param {any} after
+	 */
+	function pushEditHistory(before, after) {
+		if (!historyKey) return;
+		editHistory = recordChange(editHistory, historyKey, before, after);
+	}
+
+	async function applyRestoredDraft(/** @type {any} */ value, /** @type {string} */ msg) {
+		await updateDraft(() => copy(value), false);
+		editMessage = msg;
+		playUi('drop');
+	}
+
+	function undoDraft() {
+		if (!editing || !historyKey || !draft?.[scope]) return;
+		const res = undoHistory(editHistory, historyKey, draft[scope]);
+		if (!res) return;
+		editHistory = res.state;
+		applyRestoredDraft(res.value, t('Modification annulée (Ctrl+Z).'));
+	}
+
+	function redoDraft() {
+		if (!editing || !historyKey || !draft?.[scope]) return;
+		const res = redoHistory(editHistory, historyKey, draft[scope]);
+		if (!res) return;
+		editHistory = res.state;
+		applyRestoredDraft(res.value, t('Modification rétablie (Ctrl+Y).'));
+	}
 
 	function startEditing() {
+		editHistory = createHistory();
 		playUi('open');
 		scrollTo(0, 0);
 		viewport = { w: innerWidth, h: innerHeight };
@@ -1440,6 +1498,7 @@
 
 	function stopEditing(silent = false) {
 		if (!silent) playUi('close');
+		editHistory = createHistory();
 		libraryOpen = false;
 		draft = null;
 		parked = [];
@@ -1562,9 +1621,12 @@
 	/** @param {(layout: any, index: number) => any} change */
 	function changeTabs(change) {
 		if (chosenTabsIndex === -1) return;
+		const before = editing ? copy(draft[scope]) : null;
 		const next = change(tabsLayout, chosenTabsIndex);
-		if (editing) draft[scope] = next;
-		else quickLayout = next;
+		if (editing) {
+			draft[scope] = next;
+			pushEditHistory(before, next);
+		} else quickLayout = next;
 	}
 
 	/**
@@ -1636,11 +1698,14 @@
 	 * Change le brouillon : chaque carte glisse de son ancienne place vers la nouvelle. Une carte
 	 * recréée dans une autre colonne se retrouve grâce à sa clé.
 	 * @param {(layout: any) => any} change
+	 * @param {boolean} [record] Enregistre l'état précédent dans l'historique Ctrl+Z.
 	 */
-	async function updateDraft(change) {
+	async function updateDraft(change, record = true) {
+		const beforeLayout = record && editing && draft?.[scope] ? copy(draft[scope]) : null;
 		const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		if (!desk || !appearance.animations || reduced) {
 			draft[scope] = change(draft[scope]);
+			if (beforeLayout) pushEditHistory(beforeLayout, draft[scope]);
 			return;
 		}
 		/** @type {Map<string, DOMRect>} */
@@ -1649,6 +1714,7 @@
 			before.set(/** @type {HTMLElement} */ (slot).dataset.key ?? '', slot.getBoundingClientRect());
 		}
 		draft[scope] = change(draft[scope]);
+		if (beforeLayout) pushEditHistory(beforeLayout, draft[scope]);
 		await tick();
 		for (const element of desk.querySelectorAll('[data-key]')) {
 			const slot = /** @type {HTMLElement} */ (element);
@@ -1692,7 +1758,8 @@
 		if (!frame) return;
 		event.preventDefault();
 		event.stopPropagation();
-		const original = editCards(draft[scope].widgets);
+		const snapshot = copy(draft[scope]);
+		const original = editCards(snapshot.widgets);
 		const title = titleOf(original[index].type);
 		const start = cellAt(event, frame);
 		let lastCell = `${start.x},${start.y}`;
@@ -1713,7 +1780,10 @@
 				}
 				editMessage = resizeMessage(title, result, index, frame.grid);
 			},
-			end: releaseGesture
+			end: () => {
+				pushEditHistory(snapshot, draft[scope]);
+				releaseGesture();
+			}
 		});
 	}
 
@@ -1776,7 +1846,7 @@
 			const outcome = placeCard(original, index, x, y, frame.grid);
 			if (outcome.kind !== 'blocked' && outcome.kind !== 'none') {
 				shownCell = `${x},${y}`;
-				updateDraft(() => ({ ...snapshot, widgets: widgetsOf(outcome.cards) }));
+				updateDraft(() => ({ ...snapshot, widgets: widgetsOf(outcome.cards) }), false);
 			}
 			editMessage = dropMessage(title, outcome, x, y, (i) => titleOf(original[i].type));
 		};
@@ -1814,6 +1884,8 @@
 				if (!kept) {
 					draft[scope] = snapshot;
 					editMessage = t('{title} : déplacement annulé.', { title });
+				} else {
+					pushEditHistory(snapshot, draft[scope]);
 				}
 				tick().then(() => {
 					releaseGesture();
@@ -2010,13 +2082,16 @@
 	 */
 	function toggleLock(index) {
 		const layout = draft[scope];
+		const before = copy(layout);
 		const locked = !layout.widgets[index]?.locked;
-		draft[scope] = {
+		const next = {
 			...layout,
 			widgets: layout.widgets.map((/** @type {any} */ w, /** @type {number} */ i) =>
 				i === index ? { ...w, locked: locked || undefined } : w
 			)
 		};
+		draft[scope] = next;
+		pushEditHistory(before, next);
 		const title = titleOf(layout.widgets[index]?.type);
 		editMessage = locked
 			? t('{title} verrouillée : ni déplacée, ni redimensionnée, ni poussée.', { title })
@@ -2458,6 +2533,7 @@
 						?.stack.find((item) => item.key === entry.slotKey) ?? entry.slot;
 				lastError = await writeCard(freshSlot, { cardServices: { options: nextPatch } });
 				if (lastError) break;
+				if ('usage' in nextPatch && nextPatch.usage) poll('services');
 			}
 		} finally {
 			entry.busy = false;
@@ -2752,8 +2828,24 @@
 						onevery={slot.type === 'cameras' && active && data.edit.enabled && !editing
 							? (/** @type {number | null} */ every) => writeCard(slot, { cardEvery: { every } })
 							: undefined}
-						onrange={slot.type === 'ups' && active && data.edit.enabled && !editing
-							? (/** @type {number | null} */ range) => writeCard(slot, { cardRange: { range } })
+						onrange={(slot.type === 'ups' || slot.type === 'energy') &&
+						active &&
+						data.edit.enabled &&
+						!editing
+							? (/** @type {number | null} */ range) =>
+									writeCard(slot, {
+										cardRange: { type: slot.type, range }
+									})
+							: undefined}
+						onenergy={slot.type === 'energy' && active && data.edit.enabled && !editing
+							? async (/** @type {Record<string, unknown>} */ energy) => {
+									const err = await postEdits({ energy });
+									if (!err) {
+										await invalidateAll();
+										await poll('energy');
+									}
+									return err ?? '';
+								}
 							: undefined}
 						onmachines={slot.type === 'traffic' && active && data.edit.enabled && !editing
 							? (/** @type {string[]} */ machines) =>
@@ -3321,6 +3413,14 @@
 			borrowed={!!deskViews[current]?.labels}
 			bind:libraryOpen
 			bind:query={libraryQuery}
+			history={historyKey
+				? {
+						canUndo: canUndoHistory(editHistory, historyKey),
+						canRedo: canRedoHistory(editHistory, historyKey),
+						onundo: undoDraft,
+						onredo: redoDraft
+					}
+				: null}
 			header={plateauOn && !data.kiosk
 				? {
 						side: draft.header?.side ?? 'top',
