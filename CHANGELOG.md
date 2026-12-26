@@ -5,6 +5,9 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Énergie (`ÉNERGIE`) : en-tête aligné.** Déplacement du sélecteur de plage (`24 H ▾` via `CardMenu`) et de la roue
+  crantée (`CardGear`) de `aside` vers `tagAction`, alignant le titre en haut et ses commandes juste à droite.
+
 ## 0.13.1 — 26 décembre 2026
 
 - **Correctif assistant Discord (`TypeError: t is not a function`).** Dans la passerelle Discord (`discord.server.js`),

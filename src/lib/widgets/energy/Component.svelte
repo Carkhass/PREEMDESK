@@ -1,6 +1,7 @@
 <script>
 	import { t } from '#lib/i18n/t.js';
 	import CardGear from '#lib/ui/CardGear.svelte';
+	import CardMenu from '#lib/ui/CardMenu.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import { CARD_FIELDS, hiddenOf } from '../fields.js';
 
@@ -165,74 +166,73 @@
 	}
 </script>
 
-<Panel tag={t('ÉNERGIE')} {status} hasData={!!data}>
-	{#snippet aside()}
-		{#if onrange}
-			<div class="range-wrap">
-				<button type="button" class="cw-card-action font-mono" popovertarget="energy-range-{uid}">
-					{RANGE_LABELS[range]?.label ?? '24 H'} ▾
-				</button>
-				<div id="energy-range-{uid}" popover class="menu">
-					{#each RANGES as r (r)}
-						<button
-							type="button"
-							class="menu-item font-mono"
-							aria-current={r === range ? 'true' : undefined}
-							onclick={(e) => chooseRange(e, r)}>{RANGE_LABELS[r].label}</button
-						>
-					{/each}
-				</div>
-			</div>
-		{/if}
-		{#if onenergy || onhide}
-			<CardGear title={t('Options d’Énergie')} fields={CARD_FIELDS.energy} {hidden} {onhide}>
-				{#if onenergy}
-					<form class="tariff-form font-mono" onsubmit={saveTariff}>
-						<div class="form-head cw-label">{t('TARIF ÉLECTRIQUE')}</div>
+{#snippet actions()}
+	{#if onrange}
+		<CardMenu
+			id="energy-range-{uid}"
+			label={RANGE_LABELS[range]?.label ?? '24 H'}
+			title={t('Durée de la courbe : {range}', { range: RANGE_LABELS[range]?.label ?? '24 H' })}
+		>
+			{#each RANGES as r (r)}
+				<button
+					type="button"
+					class="cw-card-action text-left"
+					aria-pressed={r === range}
+					onclick={(e) => chooseRange(e, r)}>{RANGE_LABELS[r].label}</button
+				>
+			{/each}
+		</CardMenu>
+	{/if}
+	{#if onenergy || onhide}
+		<CardGear title={t('Options d’Énergie')} fields={CARD_FIELDS.energy} {hidden} {onhide}>
+			{#if onenergy}
+				<form class="tariff-form font-mono" onsubmit={saveTariff}>
+					<div class="form-head cw-label">{t('TARIF ÉLECTRIQUE')}</div>
+					<label class="field">
+						<span>{t('Entité HA (prioritaire)')}</span>
+						<input
+							type="text"
+							class="cw-input"
+							placeholder="sensor.tarif_edf_tempo"
+							bind:value={tariffEntity}
+						/>
+					</label>
+					<div class="row-2">
 						<label class="field">
-							<span>{t('Entité HA (prioritaire)')}</span>
-							<input
-								type="text"
-								class="cw-input"
-								placeholder="sensor.tarif_edf_tempo"
-								bind:value={tariffEntity}
-							/>
+							<span>{t('Tarif fixe / kWh')}</span>
+							<input type="text" class="cw-input" placeholder="0.2516" bind:value={tariffPrice} />
 						</label>
-						<div class="row-2">
-							<label class="field">
-								<span>{t('Tarif fixe / kWh')}</span>
-								<input type="text" class="cw-input" placeholder="0.2516" bind:value={tariffPrice} />
-							</label>
-							<label class="field dev">
-								<span>{t('Devise')}</span>
-								<input type="text" class="cw-input" placeholder="€" bind:value={tariffCurrency} />
-							</label>
-						</div>
-						<div class="row-2">
-							<label class="field">
-								<span>{t('Tarif HC / kWh')}</span>
-								<input
-									type="text"
-									class="cw-input"
-									placeholder="0.2068"
-									bind:value={tariffOffPeak}
-								/>
-							</label>
-							<label class="field">
-								<span>{t('Plage HC')}</span>
-								<input type="text" class="cw-input" placeholder="22-6" bind:value={tariffHours} />
-							</label>
-						</div>
-						{#if tariffMessage}<p class="form-msg">{tariffMessage}</p>{/if}
-						<button type="submit" class="cw-card-action save-btn" disabled={tariffBusy}>
-							{tariffBusy ? '…' : t('ENREGISTRER LE TARIF')}
-						</button>
-					</form>
-				{/if}
-			</CardGear>
-		{/if}
-	{/snippet}
+						<label class="field dev">
+							<span>{t('Devise')}</span>
+							<input type="text" class="cw-input" placeholder="€" bind:value={tariffCurrency} />
+						</label>
+					</div>
+					<div class="row-2">
+						<label class="field">
+							<span>{t('Tarif HC / kWh')}</span>
+							<input type="text" class="cw-input" placeholder="0.2068" bind:value={tariffOffPeak} />
+						</label>
+						<label class="field">
+							<span>{t('Plage HC')}</span>
+							<input type="text" class="cw-input" placeholder="22-6" bind:value={tariffHours} />
+						</label>
+					</div>
+					{#if tariffMessage}<p class="form-msg">{tariffMessage}</p>{/if}
+					<button type="submit" class="cw-card-action save-btn" disabled={tariffBusy}>
+						{tariffBusy ? '…' : t('ENREGISTRER LE TARIF')}
+					</button>
+				</form>
+			{/if}
+		</CardGear>
+	{/if}
+{/snippet}
 
+<Panel
+	tag={t('ÉNERGIE')}
+	{status}
+	hasData={!!data}
+	tagAction={onrange || onenergy || onhide ? actions : undefined}
+>
 	<div class="wrap font-mono">
 		<div class="hero">
 			<div class="kpi">
@@ -495,31 +495,6 @@
 		color: var(--color-label);
 		font-size: 0.58rem;
 		font-variant-numeric: tabular-nums;
-	}
-	.range-wrap {
-		position: relative;
-	}
-	.menu {
-		position: fixed;
-		margin: 0;
-		padding: 0.25rem;
-		border: 1px solid var(--color-line);
-		background: var(--color-bg);
-	}
-	.menu-item {
-		display: block;
-		width: 100%;
-		padding: 0.25rem 0.6rem;
-		border: 0;
-		background: transparent;
-		color: var(--color-ink);
-		font-size: 0.65rem;
-		text-align: left;
-		cursor: pointer;
-	}
-	.menu-item[aria-current='true'],
-	.menu-item:hover {
-		color: var(--acc);
 	}
 	.tariff-form {
 		display: flex;
