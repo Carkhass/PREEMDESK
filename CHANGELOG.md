@@ -5,6 +5,12 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+## 0.13.1 — 26 décembre 2026
+
+- **Correctif assistant Discord (`TypeError: t is not a function`).** Dans la passerelle Discord (`discord.server.js`),
+  la déstructuration du paquet `{ op, d, s, t }` masquait l'import `t()` de traduction lors de la réception de `READY` ;
+  renommée en `t: event`, et ajout d'un garde-fou AST dans `tests/i18n.test.js` interdisant tout masquage de `t()`.
+
 ## 0.13.0 — 26 décembre 2026
 
 - **Tests E2E Playwright en CI & correctif Topologie.** Ajout d'une suite Playwright (`npm run test:e2e`, 6 parcours sur

@@ -211,3 +211,65 @@ test('interface et serveur : aucun texte accentué hors de t(), sauf une table t
 	}
 	assert.deepEqual(forgotten, []);
 });
+
+test("t() n'est jamais masqué par une variable ou un paramètre local", () => {
+	/** @param {any} pat */
+	const hasT = (pat) => {
+		if (!pat || typeof pat !== 'object') return false;
+		if (pat.type === 'Identifier') return pat.name === 't';
+		if (pat.type === 'ObjectPattern')
+			return pat.properties.some((/** @type {any} */ p) => hasT(p.value ?? p.argument));
+		if (pat.type === 'ArrayPattern') return pat.elements.some(hasT);
+		if (pat.type === 'AssignmentPattern') return hasT(pat.left);
+		if (pat.type === 'RestElement') return hasT(pat.argument);
+		return false;
+	};
+	/** @type {string[]} */
+	const shadowed = [];
+	for (const file of readdirSync('src', { recursive: true }).map(String)) {
+		if (!/\.(js|svelte)$/.test(file)) continue;
+		const text = readFileSync(join('src', file), 'utf8');
+		if (!/\bt\s*\(/.test(text)) continue;
+		const source = file.endsWith('.js') ? `<script>${text}</script>` : text;
+		let importsT = false;
+		/** @param {any} node @param {boolean} isShadowed */
+		const walk = (node, isShadowed) => {
+			if (!node || typeof node !== 'object') return;
+			if (Array.isArray(node)) return node.forEach((one) => walk(one, isShadowed));
+			if (node.type === 'ImportDeclaration') {
+				if (String(node.source?.value).includes('i18n/t.js')) {
+					for (const s of node.specifiers ?? []) if (s.local?.name === 't') importsT = true;
+				}
+				return;
+			}
+			let nextShadow = isShadowed;
+			if (/Function/.test(node.type ?? '') && (node.params ?? []).some(hasT)) nextShadow = true;
+			if (node.type === 'BlockStatement') {
+				for (const st of node.body ?? []) {
+					if (
+						st.type === 'VariableDeclaration' &&
+						(st.declarations ?? []).some((/** @type {any} */ d) => hasT(d.id))
+					) {
+						nextShadow = true;
+					}
+				}
+			}
+			if (
+				importsT &&
+				nextShadow &&
+				node.type === 'CallExpression' &&
+				node.callee?.type === 'Identifier' &&
+				node.callee.name === 't'
+			) {
+				shadowed.push(`${file}:${node.loc?.start?.line}`);
+			}
+			for (const [key, child] of Object.entries(node)) {
+				if (!/^(loc|metadata|leadingComments|trailingComments|StyleSheet)$/.test(key)) {
+					walk(child, nextShadow);
+				}
+			}
+		};
+		walk(parse(source, { modern: true }), false);
+	}
+	assert.deepEqual(shadowed, []);
+});

@@ -128,7 +128,7 @@ function session(bot, place) {
 			} catch {
 				return;
 			}
-			const { op, d, s, t } = packet;
+			const { op, d, s, t: event } = packet;
 			if (typeof s === 'number') seq = s;
 			if (op === 10) {
 				const every = Number(d.heartbeat_interval);
@@ -150,7 +150,7 @@ function session(bot, place) {
 			// Reconnexion demandée, session invalide : on repart.
 			else if (op === 7 || op === 9) socket.close(4000);
 			else if (op !== 0) return;
-			else if (t === 'READY') {
+			else if (event === 'READY') {
 				ready = true;
 				lastWarning = '';
 				if (!d.guilds?.some((/** @type {any} */ one) => one.id === place.guild))
@@ -161,8 +161,8 @@ function session(bot, place) {
 							username: d.user?.username ?? 'bot'
 						})
 					);
-			} else if (t === 'GUILD_CREATE') owners.set(d.id, d.owner_id);
-			else if (t === 'MESSAGE_CREATE') {
+			} else if (event === 'GUILD_CREATE') owners.set(d.id, d.owner_id);
+			else if (event === 'MESSAGE_CREATE') {
 				const text = discordHeard(d, place.channel, owners);
 				if (!text) return;
 				// Une réponse après l'autre : deux messages rapides ne se croisent pas dans la conversation.
