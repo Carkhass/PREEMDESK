@@ -21,7 +21,14 @@
 )}
 	<div class="ruler font-mono {side}" style="--n:{count}" aria-hidden="true">
 		{#each side === 'top' || side === 'bottom' ? across : down as { i, value } (i)}
-			<span class="tick" class:five={value % 5 === 0} class:zero={value === 0} style="--i:{i}">
+			<span
+				class="tick"
+				class:five={value % 5 === 0}
+				class:zero={value === 0}
+				class:edge-start={i === 0}
+				class:edge-end={i === count}
+				style="--i:{i}"
+			>
 				{#if value % 5 === 0}<b>{value}</b>{/if}
 			</span>
 		{/each}
@@ -138,5 +145,21 @@
 	.right b {
 		left: 0.5rem;
 		transform: translateY(-50%);
+	}
+	.top .edge-start b,
+	.bottom .edge-start b {
+		transform: none;
+	}
+	.top .edge-end b,
+	.bottom .edge-end b {
+		transform: translateX(-100%);
+	}
+	.left .edge-start b,
+	.right .edge-start b {
+		transform: none;
+	}
+	.left .edge-end b,
+	.right .edge-end b {
+		transform: translateY(-100%);
 	}
 </style>

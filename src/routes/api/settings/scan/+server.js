@@ -1,6 +1,6 @@
 import { t } from '#lib/i18n/t.js';
 import { error, json } from '@sveltejs/kit';
-import { readLimitedBody, requireSession } from '#lib/auth/guard.server.js';
+import { readLimitedBody, requireSession, requireSessionRead } from '#lib/auth/guard.server.js';
 import { importContext } from '#lib/config/load.server.js';
 import { localSubnets, scanNetwork } from '#lib/network/scan.server.js';
 
@@ -9,8 +9,8 @@ const MAX_BODY_BYTES = 8 * 1024;
 /**
  * Sous-réseaux locaux détectés sur l'hôte (lecture passive, aucun paquet émis).
  */
-export async function GET({ request, url, cookies }) {
-	requireSession(request, url, cookies);
+export async function GET({ cookies }) {
+	requireSessionRead(cookies);
 	return json({ ok: true, subnets: localSubnets() });
 }
 

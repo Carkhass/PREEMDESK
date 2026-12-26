@@ -3,6 +3,8 @@
 	import SuggestInput from './SuggestInput.svelte';
 	import { SOURCES, sourceById } from '#lib/config/sources.js';
 	import { t } from '#lib/i18n/t.js';
+	import ServiceLogo from '#lib/ui/ServiceLogo.svelte';
+	import { logoOf } from '#lib/widgets/services/logos.js';
 	import { refresh, send } from './send.js';
 	import { groupsWithout, sourceOfTile } from './linked.js';
 
@@ -44,8 +46,29 @@
 	});
 	let errors = $state(/** @type {Record<string, string>} */ ({}));
 	let message = $state('');
+	let tone = $state(/** @type {'ok' | 'bad' | ''} */ (''));
 	let busy = $state(false);
 	let confirming = $state(false);
+
+	const previewLogo = $derived(
+		logoOf({ name: form.name.trim() || 'service', href: form.href.trim(), icon: start.icon })
+	);
+	const testTarget = $derived(form.watch === 'other' ? form.ping.trim() : form.href.trim());
+
+	async function testService() {
+		if (!testTarget) {
+			errors = { [form.watch === 'other' ? 'ping' : 'href']: t('à renseigner') };
+			return;
+		}
+		busy = true;
+		errors = {};
+		tone = 'ok';
+		message = t('Essai en cours…');
+		const result = await send('/api/settings/services/test', { url: testTarget });
+		busy = false;
+		tone = result.ok ? 'ok' : 'bad';
+		message = result.message ?? (result.ok ? t('Connecté.') : t('Échec.'));
+	}
 
 	/** Le service du catalogue qui porte ce nom, s'il y en a un : son API se connecte dans l'onglet API. */
 	const apiKind = $derived(
@@ -95,6 +118,7 @@
 		errors = Object.fromEntries(
 			list.map((error) => [error.field.split('.').at(-1) ?? error.field, error.message])
 		);
+		tone = 'bad';
 		message = list.length ? t('À corriger avant de continuer.') : (result.message ?? t('Refusé.'));
 	}
 
@@ -187,6 +211,11 @@
 {/snippet}
 
 <form class="sheet" onsubmit={save} autocomplete="off">
+	<div class="service-preview font-mono">
+		<ServiceLogo id={previewLogo} />
+		<span>{form.name.trim() || t('Aperçu de la tuile')}</span>
+		{#if form.group.trim()}<span class="preview-group">· {form.group.trim()}</span>{/if}
+	</div>
 	{@render field(t('Nom'), 'name', { required: true })}
 
 	{@render field(t('Groupe'), 'group', {
@@ -250,9 +279,17 @@
 		</div>
 	</details>
 
-	<p class="status font-mono" role="status">{message}</p>
+	<p class="status font-mono" class:ok={tone === 'ok'} class:bad={tone === 'bad'} role="status">
+		{message}
+	</p>
 	<div class="foot">
 		<div class="cw-chain">
+			<button
+				type="button"
+				class="cmd cw-chain-item"
+				disabled={busy || !testTarget}
+				onclick={testService}>{t('TESTER')}</button
+			>
 			<button type="submit" class="cmd save cw-chain-item" disabled={busy}
 				>{t('ENREGISTRER')}</button
 			>
@@ -296,6 +333,21 @@
 </form>
 
 <style>
+	.service-preview {
+		--logo-size: 1.45rem;
+		display: flex;
+		align-items: center;
+		gap: 0.55rem;
+		padding: 0.45rem 0.65rem;
+		border: 1px solid var(--color-line-soft);
+		background: rgb(255 255 255 / 0.03);
+		color: var(--color-bright);
+		font-size: 0.85rem;
+	}
+	.preview-group {
+		color: var(--color-label);
+		font-size: 0.72rem;
+	}
 	.api-note {
 		display: flex;
 		flex-direction: column;
@@ -379,6 +431,12 @@
 		margin: 0;
 		color: var(--color-red);
 		font-size: 0.75rem;
+	}
+	.status.ok {
+		color: var(--color-green);
+	}
+	.status.bad {
+		color: var(--color-red);
 	}
 	.foot {
 		display: flex;

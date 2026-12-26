@@ -22,7 +22,7 @@
 	 *   groups: { group: string, items: Record<string, any>[] }[],
 	 *   revision: number,
 	 *   states?: Map<string, { kind?: string, configured?: boolean, secrets: Record<string, { set: boolean, env: string | null, locked: boolean }> }>,
-	 *   preset?: { kind: string, href?: string, name?: string } | null,
+	 *   preset?: { kind: string, href?: string, host?: string, name?: string } | null,
 	 *   onclose: () => void
 	 * }}
 	 * `states` : ce que le serveur sait des clés de chaque service, dont celles qu'impose l'environnement
@@ -30,8 +30,8 @@
 	 */
 	let { logos = true, taken, groups, revision, states, preset = null, onclose } = $props();
 
-	/** Les sources qui n'ont pas d'interface à ouvrir : pas de tuile par défaut. */
-	const NO_TILE = ['sensors', 'caddy', 'cloudflare'];
+	/** Les sources qui n'ont pas d'interface web HTTP : pas de tuile Services cochée par défaut. */
+	const NO_TILE = ['sensors', 'caddy', 'cloudflare', 'docker', 'apcupsd', 'nut'];
 	const catalogue = [...new Set(SOURCES.map((source) => source.group))].map((group) => ({
 		group,
 		sources: SOURCES.filter((source) => source.group === group).sort((a, b) =>
@@ -100,12 +100,20 @@
 			if (chosen && preset?.href && chosen.fields.some((field) => field.key === 'url')) {
 				conn.url = preset.href;
 			}
+			if (
+				chosen &&
+				(preset?.host || preset?.href) &&
+				chosen.fields.some((field) => field.key === 'host')
+			) {
+				conn.host = preset.host ?? preset.href;
+			}
 			const tileName = preset?.name ?? (chosen ? tileNameOf(chosen.name, fallback, kind) : '');
 			// Une tuile de ce nom existe déjà : on ne la double pas.
 			const exists = groups.some((group) => group.items.some((item) => item.name === tileName));
 			withTile = Boolean(chosen && !NO_TILE.includes(chosen.id) && !exists);
-			tile = { name: tileName, group: guessGroup(chosen?.group), href: preset?.href ?? '' };
-			tileHrefTouched = Boolean(preset?.href);
+			const presetHttpHref = preset?.href && /^https?:\/\//.test(preset.href) ? preset.href : '';
+			tile = { name: tileName, group: guessGroup(chosen?.group), href: presetHttpHref };
+			tileHrefTouched = Boolean(presetHttpHref);
 			errors = {};
 			message = '';
 		});
@@ -370,7 +378,7 @@
 					{#if errors.tileGroup}<span class="error font-mono">{errors.tileGroup}</span>{/if}
 				</label>
 				<label class="field">
-					<span class="label">{t('Adresse à ouvrir')} *</span>
+					<span class="label">{t('Adresse de la tuile Services')} *</span>
 					<input
 						class="input font-mono"
 						class:wrong={errors.tileHref}

@@ -51,6 +51,7 @@ export function load({ cookies, setHeaders, locals }) {
 	return {
 		...base,
 		state: /** @type {const} */ ('open'),
+		boardReady: (config.layouts?.desktop?.widgets?.length ?? 0) > 0,
 		// Posé par le conteneur : la page ne peut pas le changer, elle dit où le faire.
 		adminFixed: admin.fixed,
 		pageAuth: {

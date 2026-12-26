@@ -26,7 +26,7 @@ export const PLATEAU_CELL_REM = 1.5;
 export const CARD_SIZES = {
 	node: { min: [12, MIN_HEIGHTS.node], def: [16, 16] },
 	guests: { min: [10, MIN_HEIGHTS.guests], def: [16, 11] },
-	storage: { min: [10, MIN_HEIGHTS.storage], def: [16, 8] },
+	storage: { min: [10, MIN_HEIGHTS.storage], def: [16, 11] },
 	counters: { min: [14, MIN_HEIGHTS.counters], def: [36, 4] },
 	services: { min: [14, MIN_HEIGHTS.services], def: [36, 16] },
 	traffic: { min: [14, MIN_HEIGHTS.traffic], def: [36, 9] },
@@ -54,7 +54,7 @@ export const CARD_SIZES = {
 	api: { min: [10, MIN_HEIGHTS.api], def: [18, 8] },
 	frame: { min: [10, MIN_HEIGHTS.frame], def: [24, 14] },
 	notes: { min: [10, MIN_HEIGHTS.notes], def: [18, 10] },
-	ups: { min: [12, MIN_HEIGHTS.ups], def: [18, 13] },
+	ups: { min: [12, MIN_HEIGHTS.ups], def: [18, 15] },
 	energy: { min: [12, MIN_HEIGHTS.energy], def: [18, 12] },
 	ticker: { min: [16, 2], def: [40, 2] },
 	// Une température et une icône tiennent dans 8 × 6 cases ; plus grandes, elles montrent les heures, puis les jours.

@@ -603,6 +603,44 @@
 		if (href) window.open(href, '_blank', 'noopener,noreferrer');
 	}
 
+	/** Accès rapide multi-desks affiché sous la recherche. */
+	const searchHits = $derived.by(() => {
+		const needle = normalize(query);
+		if (!needle) return [];
+		/** @type {{ id: string, label: string, sub?: string, href?: string, onclick?: () => void }[]} */
+		const hits = [];
+		const services = data.widgets.services?.data?.services ?? [];
+		for (const item of services) {
+			if (normalize(item.name).includes(needle) || normalize(item.group).includes(needle)) {
+				hits.push({
+					id: `svc:${item.name}`,
+					label: item.name,
+					sub: item.group || t('Service'),
+					href: item.href
+				});
+			}
+			if (hits.length >= 5) break;
+		}
+		for (let i = 0; i < desks.length && hits.length < 8; i++) {
+			const deskItem = desks[i];
+			const widgets = deskItem.desktop?.widgets ?? [];
+			for (const slot of widgets) {
+				const meta = WIDGETS[slot.type]?.meta;
+				const label = meta?.title ?? slot.type;
+				if (normalize(label).includes(needle) || normalize(deskItem.name).includes(needle)) {
+					hits.push({
+						id: `card:${deskItem.id}:${slot.type}`,
+						label: label.toUpperCase(),
+						sub: deskItem.name,
+						onclick: () => goToDesk(i)
+					});
+					break;
+				}
+			}
+		}
+		return hits.slice(0, 8);
+	});
+
 	/** Brouillon du mode édition, rien n'est écrit avant ENREGISTRER. @type {any} */
 	let draft = $state(null);
 	/** Les desks en cours d'édition. Celui qui est affiché vit dans `draft`. @type {any[]} */
@@ -841,15 +879,21 @@
 			table = null;
 			return;
 		}
+		let raf = 0;
+		const schedule = () => {
+			cancelAnimationFrame(raf);
+			raf = requestAnimationFrame(fitTable);
+		};
 		tick().then(fitTable);
-		const observer = new ResizeObserver(fitTable);
+		const observer = new ResizeObserver(schedule);
 		observer.observe(sheet);
 		const bar = document.getElementById('edit-bar');
 		if (bar) observer.observe(bar);
-		addEventListener('resize', fitTable);
+		addEventListener('resize', schedule);
 		return () => {
+			cancelAnimationFrame(raf);
 			observer.disconnect();
-			removeEventListener('resize', fitTable);
+			removeEventListener('resize', schedule);
 		};
 	});
 
@@ -1253,10 +1297,15 @@
 				plateauBox = next;
 			}
 		};
-		const observer = new ResizeObserver(read);
+		let raf = 0;
+		const schedule = () => {
+			cancelAnimationFrame(raf);
+			raf = requestAnimationFrame(read);
+		};
+		const observer = new ResizeObserver(schedule);
 		observer.observe(node);
 		read();
-		addEventListener('resize', read);
+		addEventListener('resize', schedule);
 		return {
 			/** @param {boolean} value */
 			update(value) {
@@ -1264,8 +1313,9 @@
 				read();
 			},
 			destroy() {
+				cancelAnimationFrame(raf);
 				observer.disconnect();
-				removeEventListener('resize', read);
+				removeEventListener('resize', schedule);
 			}
 		};
 	}
@@ -1363,6 +1413,7 @@
 			};
 		}
 		if (editing && cardCount === 0) {
+			if (libraryOpen) return null;
 			return {
 				step: 3,
 				total: 4,
@@ -3017,6 +3068,7 @@
 					animations={appearance.animations && !calm}
 					bind:query
 					{searchCount}
+					{searchHits}
 					onsearch={openFirstMatch}
 					onedit={showOnboarding
 						? undefined
@@ -3366,7 +3418,7 @@
 		zoomed={table !== null}
 		low={headerLow && !data.kiosk}
 		dockTop={editing ? barHeight : 0}
-		tabless={!!deskViews[current]?.labels}
+		tabless={editing || !!deskViews[current]?.labels}
 		pulseless={!!deskViews[current]?.labels && bioOf(deskViews[current])}
 	/>
 

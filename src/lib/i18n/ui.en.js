@@ -2967,8 +2967,10 @@ export const UI_EN = {
 	'Plage privée (/24) ou adresses IP': 'Private range (/24) or IP addresses',
 	'SCAN EN COURS…': 'SCANNING…',
 	'LANCER LE SCAN': 'START SCAN',
-	'{hosts} hôtes sondés · {ports} ports ouverts · {found} services · {ms} ms':
-		'{hosts} hosts probed · {ports} open ports · {found} services · {ms} ms',
+	'{n} hôtes sondés · {ports} ports ouverts · {found} services · {ms} ms': {
+		one: '{n} host probed · {ports} open ports · {found} services · {ms} ms',
+		other: '{n} hosts probed · {ports} open ports · {found} services · {ms} ms'
+	},
 	'Aucun service connu détecté sur cette cible.': 'No known service detected on this target.',
 	'déjà configurée': 'already configured',
 	'dans Services': 'in Services',
@@ -3820,5 +3822,24 @@ export const UI_EN = {
 		'Syncthing (folders, peers, conflicts) and S3 object storage (MinIO / Garage).',
 	'Mcp-Session-Id manquant.': 'Mcp-Session-Id missing.',
 	'Plafond du jour atteint ({tokens} jetons) : l’assistant reprend demain, ou monte assistant.budget.':
-		'Daily limit reached ({tokens} tokens): the assistant resumes tomorrow, or raise assistant.budget.'
+		'Daily limit reached ({tokens} tokens): the assistant resumes tomorrow, or raise assistant.budget.',
+
+	// Lot 2 — Parcours premier démarrage & finitions UX
+	'Un dashboard preem pour ton homelab, choom.': 'A preem dashboard for your homelab, choom.',
+	'Adresse de la tuile Services': 'Services tile URL',
+	'Adresse attendue en http:// ou https://': 'Expected an http:// or https:// URL',
+	'connecté en {ms} ms (HTTP {status})': 'connected in {ms} ms (HTTP {status})',
+	'joignable en {ms} ms (HTTP {status}, authentification requise)':
+		'reachable in {ms} ms (HTTP {status}, authentication required)',
+	'Aperçu de la tuile': 'Tile preview',
+	'{n} sources configurées — retourne sur le tableau de bord pour poser tes cartes ou générer ton plateau.':
+		{
+			one: '{n} source configured — head back to the dashboard to place your cards or build your board.',
+			other:
+				'{n} sources configured — head back to the dashboard to place your cards or build your board.'
+		},
+	'ALLER AU TABLEAU DE BORD': 'GO TO DASHBOARD',
+	'Rechercher (/ ou Ctrl+K)': 'Search (/ or Ctrl+K)',
+	'jack in // recherche… (/ · Ctrl+K)': 'jack in // search… (/ · Ctrl+K)',
+	'Accès rapide': 'Quick jump'
 };

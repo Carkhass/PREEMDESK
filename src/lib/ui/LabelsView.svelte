@@ -1118,14 +1118,24 @@
 	$effect(() => {
 		if (!grid) return;
 		const node = grid;
+		let raf = 0;
 		const read = () => {
 			const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-			gridBox = { width: node.clientWidth, height: node.clientHeight, rem };
+			const width = node.clientWidth;
+			const height = node.clientHeight;
+			if (width === gridBox.width && height === gridBox.height && rem === gridBox.rem) return;
+			gridBox = { width, height, rem };
 		};
-		const observer = new ResizeObserver(read);
+		const observer = new ResizeObserver(() => {
+			cancelAnimationFrame(raf);
+			raf = requestAnimationFrame(read);
+		});
 		observer.observe(node);
 		read();
-		return () => observer.disconnect();
+		return () => {
+			cancelAnimationFrame(raf);
+			observer.disconnect();
+		};
 	});
 	/** Sur un écran étroit, la vue s'empile et défile : les cartes s'ouvrent sous leur sonde. */
 	let wide = $state(true);
@@ -1670,159 +1680,166 @@
 				class:animated
 				aria-hidden={!bioOpen}
 			>
-				<div class="bio-drawer-plate">
-					<div class="bio-deep" class:with-incidents={drawerOpen}>
-						{#if bioMounted && vital && bio.leads.length}
-							<div class="bio-leads font-mono" style="--rows:{bio.leads.length}">
-								<ul>
-									{#each bio.leads as lead (lead.name)}
-										<li class={lead.state}>
-											<i aria-hidden="true"></i><span class="cw-clip" use:autoScroll={lead.name}
-												><span>{lead.name}</span></span
-											>
-										</li>
-									{/each}
-								</ul>
-								<div class="bio-screen"><Biotrace leads={bio.leads} /></div>
-								<ul>
-									{#each bio.leads as lead (lead.name)}
-										<li class={lead.state}>
-											{lead.state === 'down'
-												? t('À PLAT')
-												: lead.bpm === null
-													? '—'
-													: `${lead.bpm} bpm`}
-										</li>
-									{/each}
-								</ul>
-								{#if bio.more}<small class="bio-more">{t('+{n} au calme', { n: bio.more })}</small
-									>{/if}
-							</div>
-						{/if}
-						{#if bioMounted && drawerOpen}
-							<section class="incidents" aria-label={t('Incidents')} aria-live="polite">
-								{#each loose.filter((alert) => alert.fixed) as alert (alert.id)}{@render lone(
-										alert
-									)}{/each}
-								{#each incidents as incident (incident.root.name)}
-									{@const touched = touchedOf(incident)}
-									{@const cards = cardsHit(incident)}
-									{@const muted = mutedOf(incident)}
-									{@const since = alertOf(incident)?.since}
-									{@const reasonLine = [
-										incident.root.reason,
-										since ? t('depuis {elapsed}', { elapsed: elapsedLabel(now - since) }) : '',
-										touched.length
-											? t({ one: '{n} touché', other: '{n} touchés' }, { n: touched.length })
-											: ''
-									]
-										.filter(Boolean)
-										.join(' · ')}
-									<div class="incident">
-										<div class="incident-row">
-											<div class="chain">
-												{#each incident.path as step, s (s)}
-													<div class="knot">
-														<small class="font-mono">{KINDS[step.kind]}</small><span
-															>{step.name}</span
-														>
-													</div>
-													<span class="link" aria-hidden="true"></span>
-												{/each}
-												<div class="knot root" class:beat={animated}>
-													<small class="font-mono"
-														>{t('EN CAUSE')} · {KINDS[incident.root.kind]}</small
-													>
-													<span class="root-line">
-														{incident.root.name}{#if reasonLine}<em class="root-why font-mono">
-																· {reasonLine}</em
-															>{/if}
-													</span>
-												</div>
-												{#if touched.length}
-													<span class="link hot" aria-hidden="true"></span>
-													<div class="knot hits">
-														<div class="hit-g">
-															<small class="font-mono">{t('IMPACTÉS')}</small>
-															{#each touched.slice(0, SHOWN_TOUCHED) as item (item.kind + item.name)}
-																<span class="hit font-mono" class:down={item.down}
-																	>{item.down ? '✕ ' : ''}{item.name}</span
-																>
-															{/each}
-															{#if touched.length > SHOWN_TOUCHED}
-																<span class="hit font-mono">+{touched.length - SHOWN_TOUCHED}</span>
-															{/if}
+				<div class="bio-drawer-clip">
+					<div class="bio-drawer-plate">
+						<div class="bio-deep" class:with-incidents={drawerOpen}>
+							{#if bioMounted && vital && bio.leads.length}
+								<div class="bio-leads font-mono" style="--rows:{bio.leads.length}">
+									<ul>
+										{#each bio.leads as lead (lead.name)}
+											<li class={lead.state}>
+												<i aria-hidden="true"></i><span class="cw-clip" use:autoScroll={lead.name}
+													><span>{lead.name}</span></span
+												>
+											</li>
+										{/each}
+									</ul>
+									<div class="bio-screen"><Biotrace leads={bio.leads} /></div>
+									<ul>
+										{#each bio.leads as lead (lead.name)}
+											<li class={lead.state}>
+												{lead.state === 'down'
+													? t('À PLAT')
+													: lead.bpm === null
+														? '—'
+														: `${lead.bpm} bpm`}
+											</li>
+										{/each}
+									</ul>
+									{#if bio.more}<small class="bio-more">{t('+{n} au calme', { n: bio.more })}</small
+										>{/if}
+								</div>
+							{/if}
+							{#if bioMounted && drawerOpen}
+								<section class="incidents" aria-label={t('Incidents')} aria-live="polite">
+									{#each loose.filter((alert) => alert.fixed) as alert (alert.id)}{@render lone(
+											alert
+										)}{/each}
+									{#each incidents as incident (incident.root.name)}
+										{@const touched = touchedOf(incident)}
+										{@const cards = cardsHit(incident)}
+										{@const muted = mutedOf(incident)}
+										{@const since = alertOf(incident)?.since}
+										{@const reasonLine = [
+											incident.root.reason,
+											since ? t('depuis {elapsed}', { elapsed: elapsedLabel(now - since) }) : '',
+											touched.length
+												? t({ one: '{n} touché', other: '{n} touchés' }, { n: touched.length })
+												: ''
+										]
+											.filter(Boolean)
+											.join(' · ')}
+										<div class="incident">
+											<div class="incident-row">
+												<div class="chain">
+													{#each incident.path as step, s (s)}
+														<div class="knot">
+															<small class="font-mono">{KINDS[step.kind]}</small><span
+																>{step.name}</span
+															>
 														</div>
-														{#if cards.length}
+														<span class="link" aria-hidden="true"></span>
+													{/each}
+													<div class="knot root" class:beat={animated}>
+														<small class="font-mono"
+															>{t('EN CAUSE')} · {KINDS[incident.root.kind]}</small
+														>
+														<span class="root-line">
+															{incident.root.name}{#if reasonLine}<em class="root-why font-mono">
+																	· {reasonLine}</em
+																>{/if}
+														</span>
+													</div>
+													{#if touched.length}
+														<span class="link hot" aria-hidden="true"></span>
+														<div class="knot hits">
 															<div class="hit-g">
-																<small class="font-mono">{t('CARTES TOUCHÉES')}</small>
-																{#each cards as slot (slot.key)}
-																	<button type="button" class="mini" onclick={() => openAll([slot])}
-																		>{nameOf(slot).name} ↗</button
+																<small class="font-mono">{t('IMPACTÉS')}</small>
+																{#each touched.slice(0, SHOWN_TOUCHED) as item (item.kind + item.name)}
+																	<span class="hit font-mono" class:down={item.down}
+																		>{item.down ? '✕ ' : ''}{item.name}</span
 																	>
 																{/each}
+																{#if touched.length > SHOWN_TOUCHED}
+																	<span class="hit font-mono"
+																		>+{touched.length - SHOWN_TOUCHED}</span
+																	>
+																{/if}
 															</div>
-														{/if}
-													</div>
-												{/if}
-											</div>
-											<div class="incident-actions">
-												{@render seeButton(alertOf(incident))}
-												{@render boxButton(boxIdOf(incident))}
-												{#if incident.root.name !== TEST_ROOT}
-													{@render offButton(
-														`${incident.root.kind}:${incident.root.name}`,
-														incident.root.name
-													)}
-												{/if}
-												{@render talkButton(alertOf(incident))}
-												{#if cards.length > 1}
-													<button
-														type="button"
-														class="incident-action primary font-mono"
-														onclick={() => openAll(cards)}>{t('OUVRIR LES CARTES TOUCHÉES')}</button
-													>
-												{/if}
-												{#if onmute && incident.root.name !== TEST_ROOT}
-													<CardMenu
-														id="{uid}-mute-{incident.root.name}"
-														label={muted ? `${t('SOURDINE')} · ${muteEnd(muted)}` : t('SOURDINE')}
-														title={t(
-															'Met en sourdine cette panne et les services qu’elle impacte (ni bandeau, ni notification)'
+															{#if cards.length}
+																<div class="hit-g">
+																	<small class="font-mono">{t('CARTES TOUCHÉES')}</small>
+																	{#each cards as slot (slot.key)}
+																		<button
+																			type="button"
+																			class="mini"
+																			onclick={() => openAll([slot])}>{nameOf(slot).name} ↗</button
+																		>
+																	{/each}
+																</div>
+															{/if}
+														</div>
+													{/if}
+												</div>
+												<div class="incident-actions">
+													{@render seeButton(alertOf(incident))}
+													{@render boxButton(boxIdOf(incident))}
+													{#if incident.root.name !== TEST_ROOT}
+														{@render offButton(
+															`${incident.root.kind}:${incident.root.name}`,
+															incident.root.name
 														)}
-														onopen={() => (muteProblem = '')}
-													>
-														{#each MUTE_DURATIONS as [label, choice] (label)}
-															<button
-																type="button"
-																class="cw-card-action text-left"
-																onclick={(event) =>
-																	mute(event, alertIdOf(incident), muteUntil(choice))}
-																>{t(label)}</button
-															>
-														{/each}
-														{#if muted}
-															<button
-																type="button"
-																class="cw-card-action text-left"
-																onclick={(event) => mute(event, alertIdOf(incident), null)}
-																>{t('RÉACTIVER')}</button
-															>
-														{/if}
-														{#if muteProblem}<p class="m-0 font-mono text-micro">
-																{muteProblem}
-															</p>{/if}
-													</CardMenu>
-												{/if}
+													{/if}
+													{@render talkButton(alertOf(incident))}
+													{#if cards.length > 1}
+														<button
+															type="button"
+															class="incident-action primary font-mono"
+															onclick={() => openAll(cards)}
+															>{t('OUVRIR LES CARTES TOUCHÉES')}</button
+														>
+													{/if}
+													{#if onmute && incident.root.name !== TEST_ROOT}
+														<CardMenu
+															id="{uid}-mute-{incident.root.name}"
+															label={muted ? `${t('SOURDINE')} · ${muteEnd(muted)}` : t('SOURDINE')}
+															title={t(
+																'Met en sourdine cette panne et les services qu’elle impacte (ni bandeau, ni notification)'
+															)}
+															onopen={() => (muteProblem = '')}
+														>
+															{#each MUTE_DURATIONS as [label, choice] (label)}
+																<button
+																	type="button"
+																	class="cw-card-action text-left"
+																	onclick={(event) =>
+																		mute(event, alertIdOf(incident), muteUntil(choice))}
+																	>{t(label)}</button
+																>
+															{/each}
+															{#if muted}
+																<button
+																	type="button"
+																	class="cw-card-action text-left"
+																	onclick={(event) => mute(event, alertIdOf(incident), null)}
+																	>{t('RÉACTIVER')}</button
+																>
+															{/if}
+															{#if muteProblem}<p class="m-0 font-mono text-micro">
+																	{muteProblem}
+																</p>{/if}
+														</CardMenu>
+													{/if}
+												</div>
 											</div>
 										</div>
-									</div>
-								{/each}
-								{#each loose.filter((alert) => !alert.fixed) as alert (alert.id)}{@render lone(
-										alert
-									)}{/each}
-							</section>
-						{/if}
+									{/each}
+									{#each loose.filter((alert) => !alert.fixed) as alert (alert.id)}{@render lone(
+											alert
+										)}{/each}
+								</section>
+							{/if}
+						</div>
 					</div>
 				</div>
 			</div>
@@ -2849,43 +2866,44 @@
 		transform: rotate(180deg);
 	}
 	.bio-drawer {
-		position: absolute;
-		left: 0;
-		right: 0;
-		top: calc(100% - 1px);
-		z-index: 25;
-		padding: 1px;
+		display: grid;
+		grid-template-rows: 0fr;
+		margin-top: 0;
+		padding: 0;
 		background: color-mix(in srgb, var(--live) 55%, #222);
 		box-shadow: 0 18px 42px rgb(0 0 0 / 0.82);
 		opacity: 0;
-		transform: translateY(-8px);
-		clip-path: var(--drawer-closed);
 		pointer-events: none;
 		visibility: hidden;
-		will-change: transform, opacity, clip-path;
+		will-change: grid-template-rows, opacity;
 	}
 	.bio-drawer.animated {
 		transition:
-			transform 200ms cubic-bezier(0.4, 0, 1, 1),
+			grid-template-rows 220ms cubic-bezier(0.4, 0, 1, 1),
 			opacity 180ms ease,
-			clip-path 200ms cubic-bezier(0.4, 0, 1, 1),
-			visibility 0s linear 200ms;
+			visibility 0s linear 220ms;
 	}
 	.bio-drawer.open {
+		grid-template-rows: 1fr;
+		margin-top: -1px;
+		padding: 1px;
 		opacity: 1;
-		transform: translateY(0);
-		clip-path: var(--drawer-cut);
 		pointer-events: auto;
 		visibility: visible;
 	}
 	.bio-drawer.animated.open {
 		transition:
-			transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+			grid-template-rows 260ms cubic-bezier(0.22, 1, 0.36, 1),
 			opacity 220ms ease,
-			clip-path 260ms cubic-bezier(0.22, 1, 0.36, 1),
 			visibility 0s linear 0s;
 	}
+	.bio-drawer-clip {
+		min-height: 0;
+		overflow: hidden;
+	}
 	.bio-drawer-plate {
+		max-height: min(40vh, 22rem);
+		overflow-y: auto;
 		padding: 0.75rem 0.9rem 0.85rem;
 		background: linear-gradient(170deg, #131618, #070809 75%);
 		clip-path: var(--drawer-cut);
@@ -2930,6 +2948,8 @@
 		display: grid;
 		gap: 0.2rem;
 		min-width: 0;
+		max-width: clamp(14rem, 32vw, 30rem);
+		overflow: hidden;
 	}
 	.bio-name,
 	.bio-vitals dt {
@@ -2940,6 +2960,7 @@
 	}
 	.zen-title {
 		margin: 0;
+		overflow-wrap: anywhere;
 	}
 	.zen-title strong {
 		font: 700 1.75rem/1 var(--font-display);
@@ -2949,6 +2970,7 @@
 	.zen-lines {
 		display: grid;
 		gap: 0.2rem;
+		min-width: 0;
 	}
 	/* Les noms prennent la couleur de la gravité. */
 	.zen-line {
@@ -2956,6 +2978,7 @@
 		font: 600 1rem/1.15 var(--font-display);
 		letter-spacing: 0.04em;
 		color: var(--color-ink);
+		overflow-wrap: anywhere;
 	}
 	.zen-line strong {
 		font-weight: inherit;
@@ -3479,6 +3502,9 @@
 			padding: 0 0.5rem;
 		}
 	}
+	.pouls-options :global(.seg-grid) {
+		grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+	}
 	@media (max-width: 540px) {
 		.pouls-options :global(.seg-grid) {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3524,6 +3550,7 @@
 		min-height: 0;
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(16rem, 22%);
+		grid-template-rows: minmax(0, 1fr);
 		gap: 0.75rem;
 	}
 	.home.solo {
@@ -3540,7 +3567,7 @@
 		overflow-y: auto;
 	}
 	.rail > :global(*) {
-		flex: 1 0 auto;
+		flex: 1 1 11rem;
 	}
 	.view-cell {
 		flex: 1;
@@ -3583,6 +3610,13 @@
 	.scene-cell.view-cell {
 		flex: 1;
 		min-height: clamp(24rem, 64vh, 44rem);
+	}
+	@media (min-width: 761px) {
+		.view-cell,
+		.scene-cell.view-cell {
+			min-height: 0;
+			height: 100%;
+		}
 	}
 	/* Au téléphone, la carte s'ouvre sous sa sonde, sur toute la largeur du socle. */
 	.scene-cell.inline {
@@ -3987,6 +4021,12 @@
 		.labels {
 			grid-template-columns: minmax(0, 1fr);
 			height: auto;
+		}
+		.bio-drawer-plate {
+			max-height: none;
+		}
+		.bio-say {
+			max-width: none;
 		}
 		.dock {
 			overflow: visible;

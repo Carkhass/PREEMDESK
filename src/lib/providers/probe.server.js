@@ -86,3 +86,36 @@ export async function probeSource(id, values) {
 		return { ok: false, message: readProbeError(error) };
 	}
 }
+
+/**
+ * Essaie une adresse HTTP(S) de tuile Services sans toucher à la config.
+ * @param {string} url
+ * @returns {Promise<{ ok: boolean, message: string }>}
+ */
+export async function probeUrl(url) {
+	if (!/^https?:\/\//i.test(url)) return { ok: false, message: t('adresse invalide') };
+	try {
+		const { status, ms, headers } = await request(url, { timeoutMs: PROBE_TIMEOUT_MS });
+		if (status >= 200 && status < 400) {
+			return { ok: true, message: t('connecté en {ms} ms (HTTP {status})', { ms, status }) };
+		}
+		if (status === 401 || status === 403) {
+			return {
+				ok: true,
+				message: t('joignable en {ms} ms (HTTP {status}, authentification requise)', {
+					ms,
+					status
+				})
+			};
+		}
+		const target = status >= 300 && status < 400 ? safeLocation(headers?.location) : '';
+		return {
+			ok: false,
+			message: target
+				? t('redirection ({status}) vers {target}', { status, target })
+				: t('réponse {status}', { status })
+		};
+	} catch (error) {
+		return { ok: false, message: readProbeError(error) };
+	}
+}

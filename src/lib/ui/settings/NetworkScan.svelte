@@ -9,7 +9,7 @@
 	 *   logos?: boolean,
 	 *   revision: number,
 	 *   groups: { group: string, items: Record<string, any>[] }[],
-	 *   onpick: (kind: string, from: { href?: string, name?: string }) => void,
+	 *   onpick: (kind: string, from: { href?: string, host?: string, name?: string }) => void,
 	 *   onclose: () => void
 	 * }}
 	 */
@@ -146,12 +146,18 @@
 	{#if result}
 		<div class="plan" aria-live="polite">
 			<p class="sum font-mono">
-				{t('{hosts} hôtes sondés · {ports} ports ouverts · {found} services · {ms} ms', {
-					hosts: result.hostsScanned,
-					ports: result.openPorts,
-					found: result.findings.length,
-					ms: result.durationMs
-				})}
+				{t(
+					{
+						one: '{n} hôte sondé · {ports} ports ouverts · {found} services · {ms} ms',
+						other: '{n} hôtes sondés · {ports} ports ouverts · {found} services · {ms} ms'
+					},
+					{
+						n: result.hostsScanned,
+						ports: result.openPorts,
+						found: result.findings.length,
+						ms: result.durationMs
+					}
+				)}
 			</p>
 			{#if !result.findings.length}
 				<p class="hint">
@@ -182,7 +188,9 @@
 												class="cmd save cw-chain-item"
 												onclick={() =>
 													onpick(/** @type {string} */ (item.kind), {
-														href: item.url,
+														...(/^https?:\/\//.test(item.url)
+															? { href: item.url }
+															: { host: item.port ? `${item.host}:${item.port}` : item.host }),
 														name: item.name
 													})}>{t('CONFIGURER →')}</button
 											>

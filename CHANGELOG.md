@@ -5,6 +5,18 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Parcours premier démarrage & ergonomie (`/settings`, `POULS`, plateau, recherche).**
+  - Scan réseau : `GET /api/settings/scan` via `requireSessionRead` (fini le `403` à l’ouverture), pré-remplissage de
+    `host` (`apcupsd`/`nut`) et case Services décochée par défaut sur les sources sans interface HTTP (`docker`,
+    `apcupsd`, `nut`), libellé `Adresse de la tuile Services` distinct, et accord singulier/pluriel (`1 hôte sondé`).
+  - `/settings` : grille alignée sur `ADMIN`, panneau scan élargi (`62rem`), bandeau de transition vers le tableau de
+    bord après ajout des premières sources, et bouton `TESTER` + aperçu du logo dans la fiche Services (`/api/settings/services/test`).
+  - `POULS`, plateau & recherche : tiroir biomoniteur en flux normal animé par grille (sans masquer les onglets ni les
+    cartes), texte `.bio-say` borné sans chevaucher l’ECG, `SONDES DU DOCK` en grille `auto-fit`, hauteurs par défaut
+    relevées (`storage` `16×11`, `ups` `18×15`), `OnboardingCoach` masqué quand la bibliothèque est ouverte, `EditBar`
+    sur une ligne à `1440 px`, graduations extrêmes des règles ancrées vers l’intérieur, accès rapide multi-desks sous
+    la recherche (`Header.svelte`), réouverture automatique du panneau d’apparence après changement de langue et espaces
+    typographiques corrigés.
 - **Alertes (`VU` / `TOUT VU`) & languette `AlertTab`.** Conservation de l’état « vu » lorsqu’une panne de service se
   replie sous un incident parent (`foldedIds` dans `alerts.js`), protection contre les réponses `poll('alerts')` tardives
   après un clic `VU` (`AbortController` / génération par clé dans `+page.svelte`), ajout d’un bouton `TOUT VU` dans le

@@ -26,7 +26,7 @@
 
 		<div class="hero">
 			<div class="badge"><BrandBadge /></div>
-			<h1>A preem dashboard for your homelab, choom.</h1>
+			<h1>{t('Un dashboard preem pour ton homelab, choom.')}</h1>
 			<p class="sub">
 				{t(
 					'Ton instance tourne proprement, sans télémétrie. Branche tes premiers services pour donner vie à tes desks, au biomoniteur POULS et à la topologie.'

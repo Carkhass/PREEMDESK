@@ -1,4 +1,5 @@
 <script>
+	import { onMount } from 'svelte';
 	import { formatUptime } from '#lib/format.js';
 	import { language, locale, t } from '#lib/i18n/t.js';
 	import { playUi } from '#lib/fx/ui-sound.js';
@@ -134,7 +135,14 @@
 	async function chooseLocale(locale) {
 		if (!onwrite) return;
 		localeError = (await onwrite({ locale })) ?? '';
-		if (!localeError) location.reload();
+		if (!localeError) {
+			try {
+				sessionStorage.setItem('preemdesk:reopen-appearance', '1');
+			} catch {
+				// Navigation privée ou stockage coupé.
+			}
+			location.reload();
+		}
 	}
 	let diagnoseError = $state('');
 	/** @param {HTMLInputElement} input */
@@ -752,6 +760,18 @@
 	/** @type {HTMLElement | undefined} */
 	let scroller = $state();
 
+	/** Réouvre le panneau après changement de langue + rechargement complet. */
+	onMount(() => {
+		try {
+			if (sessionStorage.getItem('preemdesk:reopen-appearance') === '1') {
+				sessionStorage.removeItem('preemdesk:reopen-appearance');
+				requestAnimationFrame(() => panel?.showPopover?.());
+			}
+		} catch {
+			// Stockage inaccessible.
+		}
+	});
+
 	/** Le panneau s'ouvre juste sous la ligne de son bouton, aligné à droite de l'interface. */
 	function place() {
 		const button = document.querySelector('[popovertarget="appearance"]');
@@ -1326,8 +1346,8 @@
 										<div>
 											<dt>{t('ENVIRONNEMENT')}</dt>
 											<dd>
-												{about.docker ? 'Docker' : 'Local'}{#if about.readOnly}
-													· {t('lecture seule')}{/if}{#if about.demo}
+												{about.docker ? 'Docker' : 'Local'}{#if about.readOnly}{' '}
+													· {t('lecture seule')}{/if}{#if about.demo}{' '}
 													· {t('démo')}{/if}
 											</dd>
 										</div>

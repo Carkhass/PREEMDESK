@@ -78,6 +78,11 @@ export function hasSession(cookies) {
 	return verifySession(cookies.get(SESSION_COOKIE), readPassword());
 }
 
+/** @param {import('@sveltejs/kit').Cookies} cookies */
+export function requireSessionRead(cookies) {
+	if (!hasSession(cookies)) error(401, t('Session expirée'));
+}
+
 /**
  * @param {Request} request
  * @param {URL} url

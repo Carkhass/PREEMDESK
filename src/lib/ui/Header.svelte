@@ -23,6 +23,7 @@
 	 *   animations: boolean,
 	 *   query: string,
 	 *   searchCount: number | null,
+	 *   searchHits?: { id: string, label: string, sub?: string, href?: string, onclick?: () => void }[],
 	 *   onsearch: () => void,
 	 *   onedit?: () => void,
 	 *   editOff?: boolean,
@@ -54,6 +55,7 @@
 		animations,
 		query = $bindable(),
 		searchCount,
+		searchHits = [],
 		onsearch,
 		onedit,
 		editOff = false,
@@ -655,6 +657,7 @@
 
 	/** @type {HTMLInputElement | undefined} */
 	let searchInput = $state();
+	let searchFocused = $state(false);
 
 	/**
 	 * `/` ou Ctrl+K ouvrent la recherche, comme dans un terminal ou un éditeur. `/` ne compte pas quand
@@ -797,18 +800,21 @@
 		style={marginOf('tools')}
 		{...blockProps('tools')}
 	>
-		<div class="search-chain cw-chain" class:filled={!!query} inert={arranging}>
-			<div class="search cw-chain-item" title={t('Rechercher ( / )')}>
+		<div class="search-chain cw-chain" class:filled={!!query} role="search" inert={arranging}>
+			<div class="search cw-chain-item" title={t('Rechercher (/ ou Ctrl+K)')}>
 				<label class="contents">
 					<span class="prompt font-mono text-[.8rem] text-acc" aria-hidden="true">&gt;_</span>
-					<span class="sr-only">{t('Rechercher dans le tableau de bord')}</span>
+					<span class="sr-only">{t('Rechercher (/ ou Ctrl+K)')}</span>
 					<input
 						bind:this={searchInput}
 						type="search"
-						placeholder={t('jack in // recherche…')}
+						placeholder={t('jack in // recherche… (/ · Ctrl+K)')}
 						class="font-mono"
+						aria-label={t('Rechercher (/ ou Ctrl+K)')}
 						aria-keyshortcuts="/ Control+K"
 						bind:value={query}
+						onfocus={() => (searchFocused = true)}
+						onblur={() => (searchFocused = false)}
 						onkeydown={(e) => {
 							if (e.key === 'Enter') onsearch();
 							if (e.key === 'Escape') {
@@ -825,6 +831,38 @@
 							: t('aucun résultat')}{/if}
 				</span>
 			</div>
+			{#if searchFocused && query.trim() && searchHits.length}
+				<div class="search-hits font-mono" role="listbox" aria-label={t('Accès rapide')}>
+					{#each searchHits as hit (hit.id)}
+						{#if hit.href}
+							<a
+								class="search-hit-item"
+								href={hit.href}
+								target="_blank"
+								rel="noopener noreferrer"
+								onmousedown={(e) => e.preventDefault()}
+							>
+								<span class="hit-label">{hit.label}</span>
+								{#if hit.sub}<span class="hit-sub">{hit.sub} ↗</span>{/if}
+							</a>
+						{:else}
+							<button
+								type="button"
+								class="search-hit-item"
+								onmousedown={(e) => e.preventDefault()}
+								onclick={() => {
+									hit.onclick?.();
+									searchFocused = false;
+									searchInput?.blur();
+								}}
+							>
+								<span class="hit-label">{hit.label}</span>
+								{#if hit.sub}<span class="hit-sub">{hit.sub} →</span>{/if}
+							</button>
+						{/if}
+					{/each}
+				</div>
+			{/if}
 		</div>
 
 		<div class="actions cw-chain" inert={arranging}>
@@ -1264,6 +1302,7 @@
 	   Ctrl+K, et reste ouverte tant qu'elle contient quelque chose. Base nulle : ouverte, elle
 	   rétrécit avant que l'horloge passe à la ligne. */
 	.search-chain {
+		position: relative;
 		flex: 1 1 0;
 		min-width: 10rem;
 		max-width: 19rem;
@@ -1271,6 +1310,59 @@
 		transition:
 			min-width 0.25s ease-out,
 			max-width 0.25s ease-out;
+	}
+	.search-hits {
+		position: absolute;
+		top: calc(100% + 4px);
+		left: 0;
+		right: 0;
+		z-index: 45;
+		display: flex;
+		flex-direction: column;
+		max-height: 16rem;
+		overflow-y: auto;
+		border: 1px solid var(--acc);
+		background: rgb(8 8 12 / 0.96);
+		box-shadow: 0 12px 28px rgb(0 0 0 / 0.78);
+	}
+	.search-hit-item {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.6rem;
+		width: 100%;
+		padding: 0.42rem 0.65rem;
+		border: 0;
+		border-bottom: 1px solid var(--color-line-soft);
+		background: transparent;
+		color: var(--color-bright);
+		font: inherit;
+		font-size: 0.74rem;
+		text-align: left;
+		text-decoration: none;
+		cursor: pointer;
+	}
+	.search-hit-item:last-child {
+		border-bottom: 0;
+	}
+	.search-hit-item:hover,
+	.search-hit-item:focus-visible {
+		background: color-mix(in srgb, var(--acc) 16%, transparent);
+		color: #fff;
+	}
+	.hit-label {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.hit-sub {
+		flex: none;
+		color: var(--color-label);
+		font-size: 0.66rem;
+	}
+	.gear.edit.off {
+		opacity: 0.42;
+		cursor: not-allowed;
 	}
 	.search {
 		position: relative;

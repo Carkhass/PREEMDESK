@@ -80,8 +80,10 @@
 		}
 	});
 
-	/** Ce que le formulaire d'ajout reprend d'une tuile : son service, son adresse, son nom. */
-	let preset = $state(/** @type {{ kind: string, href?: string, name?: string } | null} */ (null));
+	/** Ce que le formulaire d'ajout reprend d'une tuile : son service, son adresse, son hôte, son nom. */
+	let preset = $state(
+		/** @type {{ kind: string, href?: string, host?: string, name?: string } | null} */ (null)
+	);
 
 	/**
 	 * Depuis la fiche d'un service : sa source dans l'onglet API, ou le formulaire d'ajout prérempli.
@@ -611,8 +613,26 @@
 				>
 			</div>
 
+			{#if data.state === 'open' && configuredCount > 0 && !data.boardReady}
+				<div class="ready-banner font-mono">
+					<span>
+						{t(
+							{
+								one: '{n} source configurée — retourne sur le tableau de bord pour poser tes cartes ou générer ton plateau.',
+								other:
+									'{n} sources configurées — retourne sur le tableau de bord pour poser tes cartes ou générer ton plateau.'
+							},
+							{ n: configuredCount }
+						)}
+					</span>
+					<a class="cmd save cw-chain-item" href={backHref} data-sveltekit-reload
+						>{t('ALLER AU TABLEAU DE BORD')} →</a
+					>
+				</div>
+			{/if}
+
 			{#if tab === 'admin'}
-				<div class="narrow">
+				<div class="grid">
 					<Panel tag={t('MOT DE PASSE ADMIN')}>
 						<p class="text">{t('settings.admin.password.intro')}</p>
 						{#if data.state === 'open' && data.adminFixed}
@@ -889,7 +909,7 @@
 					>
 				</div>
 				{#if opened === 'scan'}
-					<div class="new">
+					<div class="new wide">
 						<Panel tag={t('SCAN RÉSEAU')}>
 							<NetworkScan
 								logos={data.appearance.serviceLogos}
@@ -1174,7 +1194,28 @@
 		display: none;
 	}
 	.new {
-		width: min(40rem, 100%);
+		width: min(48rem, 100%);
+	}
+	.new.wide {
+		width: min(62rem, 100%);
+	}
+	.ready-banner {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.6rem 1rem;
+		padding: 0.65rem 0.9rem;
+		border: 1px solid color-mix(in srgb, var(--acc) 55%, var(--color-line));
+		background: color-mix(in srgb, var(--acc) 8%, rgb(0 0 0 / 0.75));
+		color: var(--color-bright);
+		font-size: 0.8rem;
+	}
+	.ready-banner a {
+		display: inline-flex;
+		align-items: center;
+		padding: 0 0.75rem;
+		text-decoration: none;
 	}
 	.notify-row {
 		display: flex;

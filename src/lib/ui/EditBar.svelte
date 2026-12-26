@@ -491,9 +491,9 @@
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 0.45rem 0.9rem;
-		min-height: 3.75rem;
-		padding: 0.4rem 1.25rem;
+		gap: 0.35rem 0.55rem;
+		min-height: 3.5rem;
+		padding: 0.35rem 1rem;
 		border-bottom: 1px solid var(--acc);
 		background: rgb(4 4 8 / 0.96);
 		backdrop-filter: blur(8px);
@@ -503,7 +503,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.55rem;
+		gap: 0.4rem;
 	}
 	.zone-right {
 		margin-left: auto;
@@ -566,10 +566,11 @@
 	}
 	/* La forme des desks de l'en-tête : sur fond noir, une chaîne de carte manquerait de présence. */
 	.cmd {
-		min-height: 2.15rem;
+		min-height: 2.1rem;
+		padding-inline: 0.58rem;
 		background: rgb(255 255 255 / 0.12);
 		color: var(--color-bright);
-		font-size: 0.72rem;
+		font-size: 0.7rem;
 	}
 	/* Le nom du groupe, dans la chaîne : il ne se clique pas. */
 	.legend {
