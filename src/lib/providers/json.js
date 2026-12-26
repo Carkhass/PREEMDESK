@@ -1,3 +1,5 @@
+import { t } from '#lib/i18n/t.js';
+
 /**
  * Requête JSON qui ne laisse jamais de clé dans une erreur : seuls le service et le code
  * de réponse y figurent, pas l'adresse, qui peut contenir une clé d'API.
@@ -14,7 +16,7 @@ export function jsonClient(request) {
 		const { status, body } = await request(url, options).catch((error) => {
 			throw new Error(unreachable(name, error));
 		});
-		if (status !== 200) throw new Error(`${name} a répondu HTTP ${status}`);
+		if (status !== 200) throw new Error(t('{name} a répondu HTTP {status}', { name, status }));
 		return JSON.parse(body);
 	};
 }
@@ -28,8 +30,8 @@ export function jsonClient(request) {
  */
 export function unreachable(name, error) {
 	return error?.code === 'ETIMEDOUT' || error?.code === 'ETOOBIG'
-		? `${name} : ${error.message}`
-		: `${name} injoignable (${error?.code ?? 'réseau'})`;
+		? t('{name} : {message}', { name, message: error.message })
+		: t('{name} injoignable ({code})', { name, code: error?.code ?? t('réseau') });
 }
 
 /**

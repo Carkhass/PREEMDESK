@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { basicAuth } from './common.js';
 import { request } from '#lib/providers/http.server.js';
 
@@ -29,7 +30,7 @@ export async function probe(values, readError) {
 					'em:0' in data ||
 					'em1:0' in data)
 			) {
-				return { ok: true, message: 'Shelly Gen2/Gen3 prêt.' };
+				return { ok: true, message: t('Shelly Gen2/Gen3 prêt.') };
 			}
 		}
 		const gen1 = await request(`${base}/status`, { headers, insecure, timeoutMs: 4000 });
@@ -40,13 +41,13 @@ export async function probe(values, readError) {
 				typeof data === 'object' &&
 				(Array.isArray(data.meters) || Array.isArray(data.emeters))
 			) {
-				return { ok: true, message: 'Shelly Gen1 prêt.' };
+				return { ok: true, message: t('Shelly Gen1 prêt.') };
 			}
 		}
 		if (rpc.status === 401 || gen1.status === 401) {
-			return { ok: false, message: 'refusé par Shelly (401 : mot de passe requis ou invalide)' };
+			return { ok: false, message: t('refusé par Shelly (401 : mot de passe requis ou invalide)') };
 		}
-		return { ok: false, message: "ce n'est pas un appareil Shelly compatible à cette adresse" };
+		return { ok: false, message: t("ce n'est pas un appareil Shelly compatible à cette adresse") };
 	} catch (error) {
 		return { ok: false, message: readError(error) };
 	}

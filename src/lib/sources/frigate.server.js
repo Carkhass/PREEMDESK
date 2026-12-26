@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { request } from '#lib/providers/http.server.js';
 import { createFrigate } from '#lib/providers/frigate.js';
 
@@ -19,7 +20,10 @@ export async function probe(values, readError) {
 	);
 	try {
 		const version = await frigate.version();
-		return { ok: true, message: `connecté en ${Date.now() - started} ms · Frigate ${version}` };
+		return {
+			ok: true,
+			message: t('connecté en {ms} ms · Frigate {version}', { ms: Date.now() - started, version })
+		};
 	} catch (error) {
 		const message = /** @type {Error} */ (error)?.message ?? '';
 		return { ok: false, message: message.startsWith('Frigate') ? message : readError(error) };

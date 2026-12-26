@@ -10,6 +10,7 @@
  *
  * @typedef {{ name: string, kind: string, config: Record<string, any> }} Instance
  */
+import { t } from '#lib/i18n/t.js';
 import { SOURCES } from '#lib/sources/index.js';
 
 /** Les derniers téléchargements terminés que montre sa carte, par défaut et au plus. */
@@ -242,19 +243,19 @@ export const typeOfKey = (key) => key.split('@')[0];
  */
 export function sourcesProblem(type, sources, instances) {
 	const role = CARD_SOURCES[type];
-	if (!role) return 'cette carte lit toutes les sources : `sources` ne la concerne pas';
-	if (role.mode === 'one' && sources.length > 1) return 'cette carte affiche une seule source';
-	if (new Set(sources).size < sources.length) return 'une source nommée deux fois';
+	if (!role) return t('cette carte lit toutes les sources : `sources` ne la concerne pas');
+	if (role.mode === 'one' && sources.length > 1) return t('cette carte affiche une seule source');
+	if (new Set(sources).size < sources.length) return t('une source nommée deux fois');
 	const seen = new Set();
 	for (const name of sources) {
 		const instance = instances.find((item) => item.name === name);
-		if (!instance) return `source inconnue : ${name} (à déclarer sous providers)`;
+		if (!instance) return t('source inconnue : {name} (à déclarer sous providers)', { name });
 		if (!role.kinds.includes(instance.kind)) {
 			const what = name === instance.kind ? name : `${name} (${instance.kind})`;
-			return `${what} ne convient pas : cette carte lit ${role.kinds.join(', ')}`;
+			return t('{what} ne convient pas : cette carte lit {kinds}', { what, kinds: role.kinds.join(', ') });
 		}
 		if (seen.has(instance.kind) && role.mode !== 'merge') {
-			return `deux sources ${instance.kind} : une seule par service`;
+			return t('deux sources {kind} : une seule par service', { kind: instance.kind });
 		}
 		seen.add(instance.kind);
 	}

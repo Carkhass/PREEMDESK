@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import * as v from 'valibot';
 import { ANTHROPIC_VERSION } from '#lib/assistant/anthropic.js';
 import { Http, Secret, Severity } from './common.js';
@@ -167,11 +168,11 @@ export default {
 				ok: false,
 				message:
 					message || blocks
-						? 'le modèle répond, mais n’appelle pas d’outils : choisis-en un qui sait le faire'
-						: 'la réponse n’est pas celle d’une API au format OpenAI ou Anthropic'
+						? t('le modèle répond, mais n’appelle pas d’outils : choisis-en un qui sait le faire')
+						: t('la réponse n’est pas celle d’une API au format OpenAI ou Anthropic')
 			};
 		} catch {
-			return { ok: false, message: 'la réponse n’est pas du JSON' };
+			return { ok: false, message: t('la réponse n’est pas du JSON') };
 		}
 	}
 };

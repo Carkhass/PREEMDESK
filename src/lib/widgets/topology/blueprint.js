@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { createAnonymizer } from '#lib/export/svg-export.js';
 import { hostOfGuest } from '#lib/providers/graph.js';
 
@@ -344,7 +345,7 @@ export function layoutBlueprint(data, options = {}) {
 	if (edgeNodes.length) {
 		sections.push({
 			id: 'sec-edge',
-			label: '01 // BORDURE WAN & CŒUR RÉSEAU',
+			label: t('01 // BORDURE WAN & CŒUR RÉSEAU'),
 			y: y - 24,
 			color: 'var(--sec)'
 		});
@@ -475,7 +476,7 @@ export function layoutBlueprint(data, options = {}) {
 	if (bays.length) {
 		sections.push({
 			id: 'sec-compute',
-			label: '02 // CLUSTER COMPUTE & INVITÉS (ARBRE HORIZONTAL)',
+			label: t('02 // CLUSTER COMPUTE & INVITÉS (ARBRE HORIZONTAL)'),
 			y: y - 24,
 			color: 'var(--acc)'
 		});
@@ -635,7 +636,10 @@ export function layoutBlueprint(data, options = {}) {
 			y: clusterY,
 			w: clusterOuterW,
 			h: clusterH,
-			label: `CLUSTER PROXMOX · ${hosts.length} HÔTE${hosts.length > 1 ? 'S' : ''}`
+			label: t(
+				{ one: 'CLUSTER PROXMOX · {n} HÔTE', other: 'CLUSTER PROXMOX · {n} HÔTES' },
+				{ n: hosts.length }
+			)
 		};
 		clusterBottomY = clusterY + clusterH;
 		y = clusterBottomY + 128;
@@ -693,7 +697,7 @@ export function layoutBlueprint(data, options = {}) {
 	if (hasStorage || hasLan) {
 		sections.push({
 			id: 'sec-storage-lan',
-			label: '03 // STOCKAGE & PÉRIPHÉRIE LAN',
+			label: t('03 // STOCKAGE & PÉRIPHÉRIE LAN'),
 			y: y - 54,
 			color: 'var(--d3)'
 		});
@@ -719,7 +723,7 @@ export function layoutBlueprint(data, options = {}) {
 			categories = [...byKind.entries()]
 				.map(([kind, items]) => ({
 					kind,
-					label: LAN_CATEGORY_LABELS[kind] ?? kind,
+					label: t(LAN_CATEGORY_LABELS[kind] ?? kind),
 					online: items.filter((d) => d.online).length,
 					total: items.length,
 					names: items
@@ -791,7 +795,7 @@ export function layoutBlueprint(data, options = {}) {
 				d: `M${clusterPassAlleyX},${bottomBusY} L${dstX},${bottomBusY} L${dstX},${y}`,
 				color: 'var(--d3)',
 				dashed: false,
-				label: 'STOCKAGE / NFS / BACKUP',
+				label: t('STOCKAGE / NFS / BACKUP'),
 				lx: (clusterPassAlleyX + dstX) / 2,
 				ly: bottomBusY
 			});

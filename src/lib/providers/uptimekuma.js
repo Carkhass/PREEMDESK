@@ -89,7 +89,7 @@ export function createUptimeKuma(config, request) {
 		}).catch((error) => {
 			throw new Error(unreachable('Uptime Kuma', error));
 		});
-		if (status !== 200) throw new Error(`Uptime Kuma a répondu HTTP ${status}`);
+		if (status !== 200) throw new Error(t('Uptime Kuma a répondu HTTP {status}', { status }));
 		return mapUptimeKuma(body);
 	};
 }

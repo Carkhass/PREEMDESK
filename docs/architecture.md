@@ -880,7 +880,14 @@ format Anthropic en second adaptateur, fait), clé dans `.env`, mêmes gardes qu
      l'en-tête, la barre des desks, le panneau des réglages (préréglages, noms des thèmes et des fonds livrés en
      accesseurs `get`, lus à l'usage : un module se charge avant `setLocale`). Puis, dans l'ordre : mode édition et
      bibliothèque, POULS, les cartes une à une, `/settings`, les descriptions du YAML (key-docs) en dernier. Gravités du YAML en
-     anglais (`critical | warning | info`), les mots français toujours acceptés. `TZ` dans le `docker-compose.yml` fourni.
+     anglais (`critical | warning | info`), les mots français toujours acceptés.
+     Messages du serveur (déc. 2026) : ils passent aussi par `t()`, au moment où ils se forment. Un module se charge avant
+     `setLocale` : dans `schema.js` et les fiches de sources, le message de valibot est une fonction (`() => t('…')`) ;
+     une table de textes en tête de module garde le français et se traduit à la lecture (`t(TABLE[clé])`). Le code ne compare
+     pas un message à un texte français, mais à `t('…')`. `read` (`load.server.js`) prend la `locale` du fichier avant de le
+     valider, pour que ses erreurs la suivent. Un test lit l'arbre syntaxique de `src/` et refuse un texte accentué hors de
+     `t()` ; il ne voit pas un texte français sans accent. Restent en français, exprès : les consignes au modèle et les
+     descriptions des outils MCP. `TZ` dans le `docker-compose.yml` fourni.
   8. **Dépôt et CI.** Fait : `prettier --check` et `svelte-check` dans la CI, avant les tests ; `CLAUDE.md.bak`,
      `docs/Design/`, `docs/Preemdesk_presentation/`, `config/*.bak-*` ignorés ; `preemdesk.yaml` absent, le premier lancement écrit une base vierge
      (`STARTER_CONFIG` / `starterYaml` : `0 PULSE` + `1 DESK` vide, zéro favori ni carte factice ; la démo complète `CONFIG` reste accessible via `/?demo=1` sans écrire le fichier) ; une ligne de démarrage

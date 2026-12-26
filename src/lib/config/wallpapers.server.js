@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import {
 	existsSync,
 	mkdirSync,
@@ -57,7 +58,7 @@ export function addWallpaper(bytes, original) {
 	if (existing.length >= MAX_WALLPAPERS) {
 		return {
 			name: null,
-			error: `Déjà ${MAX_WALLPAPERS} fonds : retires-en un avant d'en ajouter.`,
+			error: t("Déjà {MAX_WALLPAPERS} fonds : retires-en un avant d'en ajouter.", { MAX_WALLPAPERS }),
 			status: 409
 		};
 	}
@@ -98,7 +99,7 @@ export const wallpaperBytes = (path) => readFileSync(path);
  * @returns {string | null} Ce qui ne va pas, ou `null`.
  */
 export function saveThumb(name, bytes) {
-	if (!readWallpaper(name)) return 'Fond introuvable.';
+	if (!readWallpaper(name)) return t('Fond introuvable.');
 	const problem = thumbProblem(bytes);
 	if (problem) return problem;
 	mkdirSync(THUMB_DIR, { recursive: true });

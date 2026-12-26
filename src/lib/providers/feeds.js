@@ -1,3 +1,5 @@
+import { t } from '#lib/i18n/t.js';
+
 /**
  * Les flux d'actualité du bandeau NET//FEED : RSS 2.0, Atom et RSS 1.0 (RDF), lus par le serveur. Le navigateur ne
  * reçoit que des titres en texte brut et des liens http(s) : jamais de HTML venu d'un site tiers.
@@ -182,7 +184,7 @@ export function createFeeds(feeds, request) {
 			if (response.status !== 200) throw new Error(`HTTP ${response.status}`);
 			return { body: response.body, url: target };
 		}
-		throw new Error('trop de redirections');
+		throw new Error(t('trop de redirections'));
 	}
 
 	/** @param {{ name?: string, url: string }} feed */

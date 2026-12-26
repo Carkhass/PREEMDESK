@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { readFileSync, renameSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { getConfig } from '#lib/config/load.server.js';
@@ -47,7 +48,9 @@ function writeLog(log) {
 		renameSync(`${LOG_PATH}.tmp`, LOG_PATH);
 	} catch (error) {
 		console.error(
-			`[preemdesk] journal des alertes non écrit (${error instanceof Error ? error.message : error})`
+			t('[preemdesk] journal des alertes non écrit ({error})', {
+				error: error instanceof Error ? error.message : error
+			})
 		);
 	}
 }

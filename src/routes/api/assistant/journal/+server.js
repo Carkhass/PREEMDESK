@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { error, json } from '@sveltejs/kit';
 import { requireAdmin, requireAdminRead } from '#lib/auth/guard.server.js';
 import { eraseJournal, readJournal, withOutcomes } from '#lib/assistant/journal.server.js';
@@ -18,6 +19,6 @@ export async function DELETE({ request, url, cookies }) {
 	const body = await request.json().catch(() => null);
 	if (typeof body?.id === 'string') eraseJournal(body.id);
 	else if (body?.all === true) eraseJournal(null);
-	else error(400, 'Ligne ou journal à effacer');
+	else error(400, t('Ligne ou journal à effacer'));
 	return new Response(null, { status: 204 });
 }

@@ -186,7 +186,7 @@
 	 * @param {boolean} anonymized
 	 */
 	async function handleExport(format, anonymized) {
-		if (!scene) throw new Error('Scène absente');
+		if (!scene) throw new Error(t('Scène absente'));
 		const out = buildLanExportSvg(scene, data, {
 			kindColors: KIND_COLORS,
 			speedText,

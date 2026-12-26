@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { createDownloader } from '#lib/providers/downloaders.js';
 import { request } from '#lib/providers/http.server.js';
 
@@ -36,18 +37,27 @@ export const probeFor =
 			const { card } = await client.read(7);
 			return {
 				ok: true,
-				message: `connecté en ${Date.now() - started} ms · ${card.activeCount} en cours, ${card.done.length} terminés récents`
+				message: t('connecté en {ms} ms · {activeCount} en cours, {length} terminés récents', {
+					ms: Date.now() - started,
+					activeCount: card.activeCount,
+					length: card.done.length
+				})
 			};
 		} catch (error) {
 			const message = error instanceof Error ? error.message : '';
-			if (/refusé/.test(message)) return { ok: false, message };
+			if (/refusé|refused/.test(message)) return { ok: false, message };
 			if (/HTTP (404|405)/.test(message)) {
-				return { ok: false, message: `ce n'est pas ${NAMES[kind]} à cette adresse` };
+				return {
+					ok: false,
+					message: t("ce n'est pas {NAMES} à cette adresse", { NAMES: NAMES[kind] })
+				};
 			}
 			if (error instanceof SyntaxError) {
 				return {
 					ok: false,
-					message: `réponse illisible : ce n'est pas ${NAMES[kind]} à cette adresse ?`
+					message: t("réponse illisible : ce n'est pas {NAMES} à cette adresse ?", {
+						NAMES: NAMES[kind]
+					})
 				};
 			}
 			return { ok: false, message: /HTTP/.test(message) ? message : readError(error) };

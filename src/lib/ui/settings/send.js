@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { invalidateAll } from '$app/navigation';
 
 /**
@@ -13,18 +14,21 @@ export async function send(url, body, method = 'POST') {
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify(body)
 	}).catch(() => null);
-	if (!response) return { ok: false, message: 'Serveur injoignable.' };
+	if (!response) return { ok: false, message: t('Serveur injoignable.') };
 	const result = await response.json().catch(() => null);
 	if (response.status === 401) {
 		await invalidateAll();
-		return { ok: false, message: 'Session expirée.' };
+		return { ok: false, message: t('Session expirée.') };
 	}
 	if (response.status === 409) {
 		await invalidateAll();
-		return { ok: false, message: 'La configuration a changé ailleurs : vérifie, puis recommence.' };
+		return {
+			ok: false,
+			message: t('La configuration a changé ailleurs : vérifie, puis recommence.')
+		};
 	}
-	if (!result) return { ok: false, message: `Refusé (${response.status}).` };
-	if (result.ok === undefined) return { ok: false, message: result.message ?? 'Refusé.' };
+	if (!result) return { ok: false, message: t('Refusé ({status}).', { status: response.status }) };
+	if (result.ok === undefined) return { ok: false, message: result.message ?? t('Refusé.') };
 	return result;
 }
 

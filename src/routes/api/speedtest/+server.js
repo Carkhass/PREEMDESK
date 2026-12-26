@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { error, json } from '@sveltejs/kit';
 import { checkOrigin } from '#lib/auth/guard.server.js';
 import { getConfig, isReadOnly } from '#lib/config/load.server.js';
@@ -11,9 +12,9 @@ import { testNow } from '#lib/providers/speedtest.server.js';
  */
 export async function POST({ request, url }) {
 	checkOrigin(request, url);
-	if (isReadOnly()) error(403, 'Lecture seule');
+	if (isReadOnly()) error(403, t('Lecture seule'));
 	const options = getConfig().config.speedtest;
-	if (!options) error(409, 'Test de débit non configuré (speedtest: dans le YAML)');
+	if (!options) error(409, t('Test de débit non configuré (speedtest: dans le YAML)'));
 	const started = testNow(options).finally(() => forgetWidget('speed'));
 	forgetWidget('speed');
 	void started;

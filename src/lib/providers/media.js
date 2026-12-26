@@ -301,7 +301,8 @@ export function mapCalendar(episodes, movies, now = new Date(), albums = [], eve
 		})),
 		...movies.flatMap((movie) => {
 			const release = movie.digitalRelease ?? movie.physicalRelease ?? movie.inCinemas;
-			const label = movie.digitalRelease || movie.physicalRelease ? 'radarr' : 'radarr · en salle';
+			const label =
+				movie.digitalRelease || movie.physicalRelease ? 'radarr' : t('radarr · en salle');
 			return release ? [{ date: new Date(release), title: movie.title, source: label }] : [];
 		}),
 		...albums.map((album) => ({

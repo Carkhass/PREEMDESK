@@ -1,3 +1,5 @@
+import { t } from '#lib/i18n/t.js';
+
 /**
  * Normalisation et file d'état des événements entrants (`POST /api/events`).
  * Ce module reste pur (sans I/O Node) pour pouvoir être testé directement.
@@ -81,7 +83,7 @@ function safeHref(value) {
  */
 export function parseEventPayload(body, now = Date.now()) {
 	if (!body || typeof body !== 'object' || Array.isArray(body)) {
-		return { ok: false, message: 'Corps JSON attendu.' };
+		return { ok: false, message: t('Corps JSON attendu.') };
 	}
 	const raw = /** @type {Record<string, unknown>} */ (body);
 	const rawLevel = String(raw.level ?? raw.severity ?? 'info')
@@ -91,7 +93,7 @@ export function parseEventPayload(body, now = Date.now()) {
 	if (!kind) {
 		return {
 			ok: false,
-			message: 'Niveau invalide (attendu : info, warning, critical ou ok).'
+			message: t('Niveau invalide (attendu : info, warning, critical ou ok).')
 		};
 	}
 
@@ -102,14 +104,15 @@ export function parseEventPayload(body, now = Date.now()) {
 	const message = cleanText(raw.message ?? raw.meta ?? raw.text ?? '', MAX_MESSAGE);
 	let title = cleanText(raw.title ?? '', MAX_TITLE);
 	if (!title && message) title = message.slice(0, MAX_TITLE);
-	if (kind === 'resolve' && !title && raw.key) title = `${cleanText(raw.key, 60)} résolu`;
+	if (kind === 'resolve' && !title && raw.key)
+		title = t('{key} résolu', { key: cleanText(raw.key, 60) });
 	if (!title) {
-		return { ok: false, message: 'Champ title ou message requis.' };
+		return { ok: false, message: t('Champ title ou message requis.') };
 	}
 
 	const href = safeHref(raw.href ?? raw.url);
 	if (href === null) {
-		return { ok: false, message: 'Lien href invalide (http:// ou https:// uniquement).' };
+		return { ok: false, message: t('Lien href invalide (http:// ou https:// uniquement).') };
 	}
 
 	const rawKey = cleanText(raw.key ?? raw.id ?? '', MAX_KEY);

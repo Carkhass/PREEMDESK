@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import {
 	existsSync,
 	mkdirSync,
@@ -35,7 +36,7 @@ function isInside(root, candidate) {
 function pathOf(dir, file) {
 	const full = resolve(dir, file);
 	if (!isInside(dir, full)) {
-		throw new Error(`Note hors de son dossier : ${file}`);
+		throw new Error(t('Note hors de son dossier : {file}', { file }));
 	}
 	if (existsSync(dir)) {
 		const realDir = realpathSync(dir);
@@ -44,7 +45,7 @@ function pathOf(dir, file) {
 		while (!existsSync(probe) && probe !== dir) probe = dirname(probe);
 		const realProbe = realpathSync(probe);
 		if (realProbe !== realDir && !isInside(realDir, realProbe)) {
-			throw new Error(`Note hors de son dossier : ${file}`);
+			throw new Error(t('Note hors de son dossier : {file}', { file }));
 		}
 	}
 	return full;

@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { basicAuthFrom } from '#lib/sources/common.js';
 import { duplicatiHeaders } from '#lib/sources/duplicati.server.js';
 import { kopiaHeaders } from '#lib/sources/kopia.server.js';
@@ -34,7 +35,7 @@ export async function readExternalBackup(inst, json, maxDays) {
 				return mapBackrest(parsed, inst.name, { maxDays });
 			}
 		}
-		throw new Error(`${inst.name} : Backrest injoignable`);
+		throw new Error(t('{name} : Backrest injoignable', { name: inst.name }));
 	}
 
 	if (inst.kind === 'kopia') {
@@ -51,7 +52,8 @@ export async function readExternalBackup(inst, json, maxDays) {
 		/** @type {Record<string, string>} */
 		const headers = cfg.key ? { Authorization: `Bearer ${String(cfg.key)}` } : {};
 		const res = await request(base, { headers, insecure, timeoutMs: 5000 });
-		if (res.status >= 400) throw new Error(`${inst.name} : HTTP ${res.status}`);
+		if (res.status >= 400)
+			throw new Error(t('{name} : {message}', { name: inst.name, message: `HTTP ${res.status}` }));
 		return mapBorgmatic(res.body, inst.name, { maxDays });
 	}
 

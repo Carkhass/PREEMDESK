@@ -5,6 +5,12 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Traduction anglaise : les oublis de l'interface et tous les messages du serveur.** Avec `locale: en-GB`, le plan 2D de
+  la topologie, les exports SVG/PNG, la bannière d'erreur de configuration, les cartes Automatisations et Fichiers & Sync et
+  les alertes d'onduleur passent en anglais ; les messages du serveur aussi : réglages, tests de connexion, validation du
+  YAML, imports, scan du réseau, erreurs des sources, journal du conteneur. Dates et nombres de la carte API et taux de
+  disponibilité suivent la langue. Une config en erreur dès le démarrage s'explique dans sa propre `locale`. Un test
+  refuse désormais un texte accentué écrit hors de `t()`.
 - **Lot 5 — Nouvelles cartes & intégrations homelab.**
   - **Imprimantes 3D (`IMPRESSION 3D`) & KVM sur IP (`KVM // IP`).** Support natif de **Bambu Lab** (TLS MQTT LAN
     port 8883 sans dépendance externe), **Klipper / Moonraker**, **OctoPrint** (avancement, couches, températures

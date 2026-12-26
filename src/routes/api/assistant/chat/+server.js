@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { error, json } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { requireAdmin, requireAdminRead } from '#lib/auth/guard.server.js';
@@ -27,7 +28,7 @@ const Persona = v.object({
 export async function PATCH({ request, url, cookies }) {
 	requireAdmin(request, url, cookies);
 	const parsed = v.safeParse(Persona, await request.json().catch(() => null));
-	if (!parsed.success) error(400, 'Caractère invalide');
+	if (!parsed.success) error(400, t('Caractère invalide'));
 	try {
 		const result = saveEdits({ assistantPersona: parsed.output });
 		if (result.errors.length)
@@ -50,7 +51,7 @@ const Ask = v.object({
 export async function POST({ request, url, cookies }) {
 	requireAdmin(request, url, cookies);
 	const parsed = v.safeParse(Ask, await request.json().catch(() => null));
-	if (!parsed.success) error(400, 'Question invalide');
+	if (!parsed.success) error(400, t('Question invalide'));
 	try {
 		return json({ ok: true, ...(await converse(parsed.output.id, parsed.output.text)) });
 	} catch (failure) {

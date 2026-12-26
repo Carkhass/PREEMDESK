@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { json } from '@sveltejs/kit';
 import { requireSession } from '#lib/auth/guard.server.js';
 import { writeEventsHash } from '#lib/config/load.server.js';
@@ -13,7 +14,7 @@ export function POST({ request, url, cookies }) {
 	const token = newEventsToken();
 	const refused = writeEventsHash(eventsTokenHash(token));
 	if (refused) return json({ ok: false, message: refused }, { status: 409 });
-	announce('info', '[webhook] jeton d’événements créé');
+	announce('info', t('[webhook] jeton d’événements créé'));
 	return json({ ok: true, token });
 }
 
@@ -22,6 +23,6 @@ export function DELETE({ request, url, cookies }) {
 	requireSession(request, url, cookies);
 	const refused = writeEventsHash(null);
 	if (refused) return json({ ok: false, message: refused }, { status: 409 });
-	announce('info', '[webhook] jeton d’événements retiré');
+	announce('info', t('[webhook] jeton d’événements retiré'));
 	return json({ ok: true });
 }

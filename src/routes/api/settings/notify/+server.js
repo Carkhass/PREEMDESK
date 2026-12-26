@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { error, json } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { requireSession } from '#lib/auth/guard.server.js';
@@ -11,13 +12,13 @@ export async function POST({ request, url, cookies }) {
 	const body = await request.json().catch(() => null);
 	const index = Number(body?.index);
 	const destination = (getConfig().config.notify ?? [])[index];
-	if (!Number.isInteger(index) || !destination) error(404, 'Destination inconnue');
+	if (!Number.isInteger(index) || !destination) error(404, t('Destination inconnue'));
 	const problem = await sendTo(destination, { opened: [], resolved: [], test: true });
 	const label = destinationLabel(destination, index);
 	return json(
 		problem
-			? { ok: false, message: `${label} : ${problem}.` }
-			: { ok: true, message: `${label} : essai envoyé.` }
+			? { ok: false, message: t('{name} : {message}', { name: label, message: `${problem}.` }) }
+			: { ok: true, message: t('{label} : essai envoyé.', { label }) }
 	);
 }
 
@@ -32,7 +33,7 @@ const EditSchema = v.object({
 /** @param {number} revision */
 function checkRevision(revision) {
 	if (revision !== getConfig().revision) {
-		error(409, 'La configuration a changé depuis le chargement de la page');
+		error(409, t('La configuration a changé depuis le chargement de la page'));
 	}
 }
 
@@ -40,11 +41,11 @@ function checkRevision(revision) {
 export async function PUT({ request, url, cookies }) {
 	requireSession(request, url, cookies);
 	const parsed = v.safeParse(EditSchema, await request.json().catch(() => null));
-	if (!parsed.success) error(400, 'Modification invalide');
+	if (!parsed.success) error(400, t('Modification invalide'));
 	const { revision, index, kind, values } = parsed.output;
 	checkRevision(revision);
 	if (index === null && (getConfig().config.notify ?? []).length >= 10) {
-		error(400, 'Dix destinations au plus');
+		error(400, t('Dix destinations au plus'));
 	}
 	const result = saveNotify(index, kind, values);
 	if (result.errors.length) {
@@ -60,9 +61,10 @@ export async function DELETE({ request, url, cookies }) {
 		v.object({ revision: v.number(), index: Index }),
 		await request.json().catch(() => null)
 	);
-	if (!parsed.success) error(400, 'Modification invalide');
+	if (!parsed.success) error(400, t('Modification invalide'));
 	checkRevision(parsed.output.revision);
-	if (!(getConfig().config.notify ?? [])[parsed.output.index]) error(404, 'Destination inconnue');
+	if (!(getConfig().config.notify ?? [])[parsed.output.index])
+		error(404, t('Destination inconnue'));
 	const result = deleteNotify(parsed.output.index);
 	return json({ ok: true, revision: result.revision, notify: readNotify() });
 }

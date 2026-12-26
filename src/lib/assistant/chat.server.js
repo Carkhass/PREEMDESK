@@ -1,3 +1,4 @@
+import { locale, t } from '#lib/i18n/t.js';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -67,7 +68,10 @@ function spend(now, tokens) {
 		renameSync(`${USAGE_PATH}.tmp`, USAGE_PATH);
 	} catch (error) {
 		console.error(
-			`[assistant] compteur de jetons : écriture impossible dans ${HISTORY_DIR} (${error instanceof Error ? error.message : error})`
+			t('[assistant] compteur de jetons : écriture impossible dans {HISTORY_DIR} ({error})', {
+				HISTORY_DIR,
+				error: error instanceof Error ? error.message : error
+			})
 		);
 	}
 }
@@ -98,13 +102,13 @@ export function assistantState(now = Date.now()) {
 		return {
 			...base,
 			ready: false,
-			message: 'Lecture seule (PREEMDESK_READONLY) : l’assistant est coupé.'
+			message: t('Lecture seule (PREEMDESK_READONLY) : l’assistant est coupé.')
 		};
 	if (!source)
 		return {
 			...base,
 			ready: false,
-			message: 'Aucun modèle : ajoute-en un dans Réglages › API (Modèle IA).'
+			message: t('Aucun modèle : ajoute-en un dans Réglages › API (Modèle IA).')
 		};
 	return { ...base, ready: true, message: '', name: source.name, source: source.config };
 }
@@ -146,7 +150,9 @@ async function callModel(source, messages, tools, last, mask) {
 		});
 	} catch (error) {
 		throw new AssistantError(
-			`Modèle injoignable : ${mask.text(error instanceof Error ? error.message : String(error))}`
+			t('Modèle injoignable : {error}', {
+				error: mask.text(error instanceof Error ? error.message : String(error))
+			})
 		);
 	}
 	let data = null;
@@ -171,7 +177,9 @@ async function callModel(source, messages, tools, last, mask) {
 		// Les deux formats disent pourquoi dans error.message.
 		const detail =
 			typeof data?.error?.message === 'string' ? ` : ${data.error.message.slice(0, 200)}` : '';
-		throw new AssistantError(mask.text(`Le modèle répond ${response.status}${detail}`));
+		throw new AssistantError(
+			mask.text(t('Le modèle répond {status}{detail}', { status: response.status, detail }))
+		);
 	}
 	if (read.refused) throw new AssistantError(read.refused);
 	return read;
@@ -188,7 +196,7 @@ async function callModel(source, messages, tools, last, mask) {
 export async function askOnce(prompt, text, now = Date.now()) {
 	const state = assistantState(now);
 	if (!state.ready) throw new AssistantError(state.message);
-	if (state.used >= state.budget) throw new AssistantError('Plafond du jour atteint.');
+	if (state.used >= state.budget) throw new AssistantError(t('Plafond du jour atteint.'));
 	const mask = maskFor(state.level);
 	const tone = personaPrompt(state.persona, state.personaPrompt);
 	const system = tone ? `${prompt}\n${tone}` : prompt;
@@ -276,7 +284,10 @@ export async function converse(id, text, now = Date.now()) {
 	for (let turn = 0; turn < MAX_TURNS; turn++) {
 		if (used >= state.budget)
 			throw new AssistantError(
-				`Plafond du jour atteint (${state.budget.toLocaleString('fr-FR')} jetons) : l’assistant reprend demain, ou monte assistant.budget.`
+				t(
+					'Plafond du jour atteint ({tokens} jetons) : l’assistant reprend demain, ou monte assistant.budget.',
+					{ tokens: state.budget.toLocaleString(locale()) }
+				)
 			);
 		const last = turn === MAX_TURNS - 1;
 		const { message, tokens } = await callModel(
@@ -294,7 +305,7 @@ export async function converse(id, text, now = Date.now()) {
 		const step = nextStep(message);
 		if (!step.calls.length || last) {
 			const { text: shown, line } = splitJournal(step.text);
-			const reply = shown || 'Je n’ai pas trouvé de réponse : reformule ou précise la question.';
+			const reply = shown || t('Je n’ai pas trouvé de réponse : reformule ou précise la question.');
 			// Sa ligne reste dans la conversation : il la réécrit au tour suivant.
 			conversation.messages.push({ role: 'assistant', content: step.text || reply });
 			if (line)
@@ -324,7 +335,9 @@ export async function converse(id, text, now = Date.now()) {
 				content = JSON.stringify(await runRead(call.name, call.args, level, mask));
 			} catch (error) {
 				const why = error instanceof Error ? error.message : String(error);
-				content = `Erreur : ${error instanceof ReadError ? why : mask.text(why)}`;
+				content = t('Erreur : {error}', {
+					error: error instanceof ReadError ? why : mask.text(why)
+				});
 			}
 			conversation.messages.push({
 				role: 'tool',
@@ -333,7 +346,7 @@ export async function converse(id, text, now = Date.now()) {
 			});
 		}
 	}
-	throw new AssistantError('Trop d’allers-retours : reformule la question.');
+	throw new AssistantError(t('Trop d’allers-retours : reformule la question.'));
 }
 
 /** Oublie une conversation. @param {string} id */
@@ -348,13 +361,13 @@ export const forget = (id) => conversations().delete(id);
 export async function answerFrom(key, text, where) {
 	if (text === '/start' || text === '/new') {
 		forget(key);
-		return 'Nouvelle conversation. Pose ta question sur le homelab.';
+		return t('Nouvelle conversation. Pose ta question sur le homelab.');
 	}
 	try {
 		return (await converse(key, text)).reply;
 	} catch (error) {
 		if (error instanceof AssistantError) return error.message;
 		console.error(`[assistant] ${where} : ${error}`);
-		return 'L’assistant a eu un problème : voir le journal du conteneur.';
+		return t('L’assistant a eu un problème : voir le journal du conteneur.');
 	}
 }

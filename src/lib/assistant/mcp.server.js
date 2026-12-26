@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { json } from '@sveltejs/kit';
 import { readLimitedBody } from '#lib/auth/guard.server.js';
@@ -47,16 +48,16 @@ const refuse = (status, message, headers) =>
  */
 function barrier(request, url) {
 	if (isReadOnly())
-		return refuse(403, 'Lecture seule (PREEMDESK_READONLY) : l’assistant est coupé.');
+		return refuse(403, t('Lecture seule (PREEMDESK_READONLY) : l’assistant est coupé.'));
 	const hash = readMcpHash();
-	if (!hash) return refuse(403, 'MCP fermé : crée un jeton dans Réglages › ADMIN.');
+	if (!hash) return refuse(403, t('MCP fermé : crée un jeton dans Réglages › ADMIN.'));
 	// Une page web d'un autre site ne parle pas au MCP par le navigateur de l'utilisateur.
 	const origin = request.headers.get('origin');
-	if (origin && origin !== url.origin) return refuse(403, 'Origine refusée.');
+	if (origin && origin !== url.origin) return refuse(403, t('Origine refusée.'));
 	const token = /^Bearer\s+(\S+)$/i.exec(request.headers.get('authorization') ?? '')?.[1];
 	const given = Buffer.from(tokenHash(token ?? ''), 'hex');
 	if (!token || !timingSafeEqual(given, Buffer.from(hash, 'hex')))
-		return refuse(401, 'Jeton manquant ou refusé.', {
+		return refuse(401, t('Jeton manquant ou refusé.'), {
 			'WWW-Authenticate': 'Bearer realm="preemdesk"'
 		});
 	return null;
@@ -94,8 +95,14 @@ function openSession(params, now) {
 	// Au-delà, la plus ancienne part : un client qui se reconnecte en boucle n'emplit pas la mémoire.
 	for (const old of [...sessions().keys()].slice(0, Math.max(0, sessions().size - MAX_SESSIONS)))
 		sessions().delete(old);
-	const client = String(params?.clientInfo?.name ?? 'un client').slice(0, 60);
-	announce('info', `[assistant] MCP : ${client} connecté, niveau ${LEVEL_WORDS[level]}`);
+	const client = String(params?.clientInfo?.name ?? t('un client')).slice(0, 60);
+	announce(
+		'info',
+		t('[assistant] MCP : {client} connecté, niveau {level}', {
+			client,
+			level: t(LEVEL_WORDS[level])
+		})
+	);
 	return { id, session };
 }
 
@@ -108,18 +115,18 @@ export async function handleMcp(request, url) {
 	const refused = barrier(request, url);
 	if (refused) return refused;
 	const raw = await readLimitedBody(request, MAX_BODY);
-	if (!raw) return refuse(413, 'Message trop lourd.');
+	if (!raw) return refuse(413, t('Message trop lourd.'));
 	let parsed;
 	try {
 		parsed = JSON.parse(new TextDecoder().decode(raw));
 	} catch {
 		return json(
-			{ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'JSON illisible' } },
+			{ jsonrpc: '2.0', id: null, error: { code: -32700, message: t('JSON illisible') } },
 			{ status: 400 }
 		);
 	}
 	const messages = Array.isArray(parsed) ? parsed : [parsed];
-	if (!messages.length) return refuse(400, 'Aucun message.');
+	if (!messages.length) return refuse(400, t('Aucun message.'));
 	const now = Date.now();
 	const init = messages.find((message) => message?.method === 'initialize');
 	/** @type {Record<string, string>} */
@@ -132,7 +139,7 @@ export async function handleMcp(request, url) {
 	} else {
 		if (!request.headers.get('mcp-session-id')) return refuse(400, 'Mcp-Session-Id manquant.');
 		session = sessionOf(request, now);
-		if (!session) return refuse(404, 'Session inconnue ou expirée : reconnecte-toi.');
+		if (!session) return refuse(404, t('Session inconnue ou expirée : reconnecte-toi.'));
 	}
 	const { level, mask } = session;
 	const server = {
@@ -146,7 +153,7 @@ export async function handleMcp(request, url) {
 				if (error instanceof ReadError) throw error;
 				// Une panne de lecture se dit sans rien laisser passer : son message passe au masque.
 				const text = error instanceof Error ? error.message : String(error);
-				throw new Error(mask.text(`Lecture impossible : ${text}`));
+				throw new Error(mask.text(t('Lecture impossible : {text}', { text })));
 			}
 		}
 	};

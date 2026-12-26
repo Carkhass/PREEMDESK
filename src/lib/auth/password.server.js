@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 
 /**
@@ -83,7 +84,7 @@ export async function verifyPlain(given, expected) {
 
 /** Un mot de passe admin acceptable : 8 caractères au moins, 200 au plus. @param {unknown} password */
 export function passwordProblem(password) {
-	if (typeof password !== 'string' || password.length < 8) return '8 caractères au moins';
-	if (password.length > 200) return '200 caractères au plus';
+	if (typeof password !== 'string' || password.length < 8) return t('8 caractères au moins');
+	if (password.length > 200) return t('200 caractères au plus');
 	return null;
 }

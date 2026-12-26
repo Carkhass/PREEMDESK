@@ -1,3 +1,5 @@
+import { t } from '#lib/i18n/t.js';
+
 /**
  * Import depuis Homepage : `services.yaml` (groupes, services et leurs cartes) et `bookmarks.yaml`, déjà
  * lus en objets, deviennent des services, des favoris et des sources de Preemdesk. Rien n'est écrit ici : le
@@ -51,7 +53,7 @@ const WIDGETS = {
 	uptimekuma: {
 		kind: 'uptimekuma',
 		values: (widget) => ({ url: widget.url }),
-		check: () => "clé d'API à créer dans Uptime Kuma, source à ajouter depuis API"
+		check: () => t("clé d'API à créer dans Uptime Kuma, source à ajouter depuis API")
 	},
 	tautulli: { kind: 'tautulli', values: urlKey },
 	plex: { kind: 'plex', values: urlKey },
@@ -62,14 +64,14 @@ const WIDGETS = {
 	truenas: {
 		kind: 'truenas',
 		values: urlKey,
-		check: (widget) => (text(widget.key) ? '' : "clé d'API à créer, source à ajouter depuis API")
+		check: (widget) => (text(widget.key) ? '' : t("clé d'API à créer, source à ajouter depuis API"))
 	},
 	diskstation: { kind: 'synology', values: urlLogin },
 	portainer: { kind: 'portainer', values: urlKey },
 	pihole: {
 		kind: 'pihole',
 		values: urlKey,
-		check: (widget) => (String(widget.version) === '6' ? '' : 'Pi-hole 6 seulement')
+		check: (widget) => (String(widget.version) === '6' ? '' : t('Pi-hole 6 seulement'))
 	},
 	qbittorrent: { kind: 'qbittorrent', values: urlLogin },
 	transmission: { kind: 'transmission', values: urlLogin },
@@ -87,7 +89,7 @@ const WIDGETS = {
 			node: widget.node,
 			token: `${widget.username}=${widget.password}`
 		}),
-		check: (widget) => (text(widget.node) ? '' : 'nœud à préciser, source à ajouter depuis API')
+		check: (widget) => (text(widget.node) ? '' : t('nœud à préciser, source à ajouter depuis API'))
 	},
 	proxmoxbackupserver: {
 		kind: 'pbs',
@@ -165,14 +167,14 @@ export function homepageImport(homepage, current) {
 		const widget = item.widget && typeof item.widget === 'object' ? item.widget : null;
 		if (widget) readWidget(name, widget, item.href);
 		if (takenServices.has(name)) {
-			notes.push(`${name} : déjà dans Services, gardé tel quel`);
+			notes.push(t('{name} : déjà dans Services, gardé tel quel', { name }));
 			return;
 		}
 		const href = [item.href, item.siteMonitor, widget?.url].find(
 			(value) => isUrl(value) && !TEMPLATE.test(value)
 		);
 		if (!href) {
-			notes.push(`${name} : sans adresse lisible, non importé`);
+			notes.push(t('{name} : sans adresse lisible, non importé', { name }));
 			return;
 		}
 		/** @type {ImportedService} */
@@ -195,18 +197,18 @@ export function homepageImport(homepage, current) {
 		const type = text(widget.type);
 		const known = WIDGETS[type];
 		if (!known) {
-			if (type) notes.push(`${service} : la carte ${type} n'a pas de source ici`);
+			if (type) notes.push(t("{service} : la carte {type} n'a pas de source ici", { service, type }));
 			return;
 		}
 		const problem = known.check?.(widget) ?? '';
 		if (problem) {
-			notes.push(`${service} : ${problem}`);
+			notes.push(t('{name} : {message}', { name: service, message: problem }));
 			return;
 		}
 		const values = known.values(widget);
 		if (Object.values(values).some((value) => TEMPLATE.test(String(value)))) {
 			notes.push(
-				`${service} : clé dans les variables de Homepage ({{HOMEPAGE_VAR_…}}), à saisir dans API`
+				t('{service} : clé dans les variables de Homepage ({{HOMEPAGE_VAR_…}}), à saisir dans API', { service })
 			);
 			return;
 		}
@@ -215,7 +217,7 @@ export function homepageImport(homepage, current) {
 		);
 		// Une source sans adresse (Cloudflare) n'existe qu'une fois.
 		if (sameUrl || (!values.url && known.kind in providers)) {
-			notes.push(`${service} : sa source existe déjà`);
+			notes.push(t('{service} : sa source existe déjà', { service }));
 			return;
 		}
 		let id = known.kind;
@@ -238,7 +240,7 @@ export function homepageImport(homepage, current) {
 			const fields = Array.isArray(value) ? value[0] : value;
 			const href = text(fields?.href);
 			if (!isUrl(href)) {
-				notes.push(`Favori ${name} : sans adresse lisible, non importé`);
+				notes.push(t('Favori {name} : sans adresse lisible, non importé', { name }));
 				continue;
 			}
 			if (takenBookmarks.has(name)) continue;

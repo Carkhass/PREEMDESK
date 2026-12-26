@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import * as v from 'valibot';
 import { Http, Severity } from './common.js';
 
@@ -6,7 +7,7 @@ const DockerAddress = v.union([
 	Http,
 	v.pipe(
 		v.string(),
-		v.regex(/^unix:\/\/\/\S+$/, 'attendu unix:///chemin/du/socket ou une adresse http://')
+		v.regex(/^unix:\/\/\/\S+$/, () => t('attendu unix:///chemin/du/socket ou une adresse http://'))
 	)
 ]);
 

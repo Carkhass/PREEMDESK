@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { request } from '#lib/providers/http.server.js';
 import { basicAuthFrom } from './common.js';
 
@@ -56,12 +57,12 @@ export async function probe(values, readError) {
 		if (res.status === 200) {
 			const data = JSON.parse(res.body);
 			const n = Array.isArray(data?.sources) ? data.sources.length : 0;
-			return { ok: true, message: `Kopia Server connecté (${n} source(s)).` };
+			return { ok: true, message: t('Kopia Server connecté ({n} source(s)).', { n }) };
 		}
 		if (res.status === 401 || res.status === 403) {
-			return { ok: false, message: `refusé par Kopia (${res.status})` };
+			return { ok: false, message: t('refusé par Kopia ({status})', { status: res.status }) };
 		}
-		return { ok: false, message: `réponse HTTP ${res.status}` };
+		return { ok: false, message: t('réponse HTTP {status}', { status: res.status }) };
 	} catch (error) {
 		return { ok: false, message: readError(error) };
 	}

@@ -451,9 +451,12 @@
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({ id, until })
 		}).catch(() => null);
-		if (!response) return 'Serveur injoignable';
+		if (!response) return t('Serveur injoignable');
 		if (!response.ok)
-			return (await response.text().catch(() => '')) || `Refusé (${response.status})`;
+			return (
+				(await response.text().catch(() => '')) ||
+				t('Refusé ({status})', { status: response.status })
+			);
 		await poll('alerts');
 		return '';
 	}
@@ -472,8 +475,8 @@
 		if (lost) {
 			list.unshift({
 				id: 'server',
-				title: 'Preemdesk ne répond plus',
-				meta: 'les données affichées ne sont plus à jour',
+				title: t('Preemdesk ne répond plus'),
+				meta: t('les données affichées ne sont plus à jour'),
 				since: lastContact,
 				fixed: true
 			});
@@ -481,8 +484,8 @@
 		if (alertTest) {
 			list.push({
 				id: 'test',
-				title: "Test de l'alerte",
-				meta: 'incident fictif, lancé depuis les réglages',
+				title: t("Test de l'alerte"),
+				meta: t('incident fictif, lancé depuis les réglages'),
 				since: alertTestSince,
 				seen: seenHere.includes('test')
 			});
@@ -2266,7 +2269,7 @@
 					entries.push({
 						key: 'cameras+',
 						title: titleOf(type),
-						note: 'd’autres caméras',
+						note: t('d’autres caméras'),
 						category: WIDGETS[type].meta.category,
 						placed: placedIn(type),
 						here: false,
@@ -2750,7 +2753,7 @@
 {#snippet frozenBadge(/** @type {string} */ type)}
 	{@const since = frozenFor(type)}
 	{#if since}
-		<span class="frozen-badge font-mono">NO SIGNAL · il y a {since}</span>
+		<span class="frozen-badge font-mono">NO SIGNAL · {t('il y a {age}', { age: since })}</span>
 	{/if}
 {/snippet}
 {#snippet slotCard(
@@ -3072,16 +3075,22 @@
 					<button
 						type="button"
 						class="cw-card-action hide-errors"
-						onclick={() => (configErrorsHidden = true)}>MASQUER</button
+						onclick={() => (configErrorsHidden = true)}>{t('MASQUER')}</button
 					>
 					<p class="m-0 font-bold">
-						Configuration invalide : {data.configIsExample
-							? "les données d'exemple restent affichées."
-							: 'la dernière version valide reste en service.'}
+						{t('Configuration invalide :')}
+						{data.configIsExample
+							? t("les données d'exemple restent affichées.")
+							: t('la dernière version valide reste en service.')}
 					</p>
 					<ul class="m-0 list-none p-0">
 						{#each data.configErrors as { key, line, message } (`${key}-${line}`)}
-							<li>{line ? `ligne ${line} · ` : ''}{key} : {message}</li>
+							<li>
+								{line ? t('ligne {line} · ', { line }) : ''}{t('{name} : {message}', {
+									name: key,
+									message
+								})}
+							</li>
 						{/each}
 					</ul>
 				</div>

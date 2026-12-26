@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { request } from '#lib/providers/http.server.js';
 
 /**
@@ -21,10 +22,16 @@ export async function probe(values, readError) {
 					: Array.isArray(body?.data)
 						? body.data.length
 						: 0;
-				return { ok: true, message: `IA locale jointe (${path}, ${running} modèle(s)).` };
+				return {
+					ok: true,
+					message: t('IA locale jointe ({path}, {running} modèle(s)).', { path, running })
+				};
 			}
 			if (res.status === 401 || res.status === 403) {
-				return { ok: false, message: `refusé (${res.status} : jeton Bearer requis)` };
+				return {
+					ok: false,
+					message: t('refusé ({status} : jeton Bearer requis)', { status: res.status })
+				};
 			}
 		} catch {
 			// Essaie la route suivante.
@@ -32,7 +39,7 @@ export async function probe(values, readError) {
 	}
 	try {
 		const res = await request(base, { headers, insecure, timeoutMs: 3500 });
-		return { ok: false, message: `réponse HTTP ${res.status}` };
+		return { ok: false, message: t('réponse HTTP {status}', { status: res.status }) };
 	} catch (error) {
 		return { ok: false, message: readError(error) };
 	}

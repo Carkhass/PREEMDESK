@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { WebSocket } from 'ws';
 import { getConfig, isReadOnly } from '#lib/config/load.server.js';
 import { discordHeard, splitText } from './chat.js';
@@ -72,7 +73,7 @@ const call = (token, path, body) =>
 /** Le salon et le serveur du webhook : son adresse les donne, sans autre jeton. @param {string} url */
 async function placeOf(url) {
 	const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
-	if (!response.ok) throw new Error(`webhook illisible (${response.status})`);
+	if (!response.ok) throw new Error(t('webhook illisible ({status})', { status: response.status }));
 	const data = await response.json();
 	return { channel: String(data.channel_id), guild: String(data.guild_id) };
 }
@@ -153,8 +154,13 @@ function session(bot, place) {
 				ready = true;
 				lastWarning = '';
 				if (!d.guilds?.some((/** @type {any} */ one) => one.id === place.guild))
-					warn('le bot n’est pas sur le serveur du webhook : invite-le (OAuth2 › bot)');
-				else console.log(`[assistant] Discord : ${d.user?.username ?? 'bot'} écoute le salon`);
+					warn(t('le bot n’est pas sur le serveur du webhook : invite-le (OAuth2 › bot)'));
+				else
+					console.log(
+						t('[assistant] Discord : {username} écoute le salon', {
+							username: d.user?.username ?? 'bot'
+						})
+					);
 			} else if (t === 'GUILD_CREATE') owners.set(d.id, d.owner_id);
 			else if (t === 'MESSAGE_CREATE') {
 				const text = discordHeard(d, place.channel, owners);
@@ -194,8 +200,11 @@ export function startDiscord() {
 			if (result.ready) failures = 0;
 			// Raccroché pour une config changée : on relit tout de suite.
 			if (result.changed) continue;
-			const refused = FATAL[result.code];
-			if (refused) warn(`${refused} ; nouvel essai dans 10 min, ou dès que la destination change`);
+			const refused = FATAL[result.code] && t(FATAL[result.code]);
+			if (refused)
+				warn(
+					t('{refused} ; nouvel essai dans 10 min, ou dès que la destination change', { refused })
+				);
 			await pause(bot, refused ? REFUSED_MS : RETRY_MS[Math.min(failures++, RETRY_MS.length - 1)]);
 		}
 	})();

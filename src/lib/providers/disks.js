@@ -34,7 +34,9 @@ export function mapProxmoxDisks(list) {
 				name: String(disk.devpath).replace(/^\/dev\//, ''),
 				model: String(disk.model ?? '').trim(),
 				health: failed ? 'failed' : health === 'PASSED' || health === 'OK' ? 'ok' : null,
-				...(failed ? { reason: `SMART : ${health.toLowerCase()}` } : {}),
+				...(failed
+					? { reason: t('{name} : {message}', { name: 'SMART', message: health.toLowerCase() }) }
+					: {}),
 				temp: null,
 				wear: left === null ? null : Math.max(0, Math.min(100, 100 - left)),
 				...(size ? { size: formatBytes(size) } : {}),

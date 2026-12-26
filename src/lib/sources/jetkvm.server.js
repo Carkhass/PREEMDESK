@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { request } from '#lib/providers/http.server.js';
 
 /**
@@ -17,13 +18,15 @@ export async function probe(values, readError) {
 			if (res.status === 200) {
 				const body = JSON.parse(res.body);
 				if (body && typeof body === 'object') {
-					return { ok: true, message: `KVM joint (${path}).` };
+					return { ok: true, message: t('KVM joint ({path}).', { path }) };
 				}
 			}
 			if (res.status === 401 || res.status === 403) {
 				return {
 					ok: false,
-					message: `refusé par le KVM (${res.status} : jeton requis ou invalide)`
+					message: t('refusé par le KVM ({status} : jeton requis ou invalide)', {
+						status: res.status
+					})
 				};
 			}
 		} catch {
@@ -34,9 +37,9 @@ export async function probe(values, readError) {
 	try {
 		const res = await request(base, { headers, insecure, timeoutMs: 3500 });
 		if (res.status >= 200 && res.status < 400) {
-			return { ok: true, message: 'Interface KVM joignable (ouverture console prête).' };
+			return { ok: true, message: t('Interface KVM joignable (ouverture console prête).') };
 		}
-		return { ok: false, message: `réponse HTTP ${res.status}` };
+		return { ok: false, message: t('réponse HTTP {status}', { status: res.status }) };
 	} catch (error) {
 		return { ok: false, message: readError(error) };
 	}

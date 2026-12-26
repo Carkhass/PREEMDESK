@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import * as v from 'valibot';
 import { forecastUrl, geocodingUrl } from '#lib/providers/weather.js';
 
@@ -30,7 +31,7 @@ export default {
 		}),
 		v.check(
 			(value) => !!value.city || (value.lat !== undefined && value.lon !== undefined),
-			'une ville (city), ou des coordonnées (lat et lon)'
+			() => t('une ville (city), ou des coordonnées (lat et lon)')
 		)
 	),
 	docs: {

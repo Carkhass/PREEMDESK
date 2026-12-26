@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { json } from '@sveltejs/kit';
 import {
 	activeWebhookAlerts,
@@ -20,17 +21,17 @@ export async function POST({ request }) {
 
 	const len = Number(request.headers.get('content-length') ?? 0);
 	if (len > MAX_BODY_BYTES) {
-		return json({ ok: false, message: 'Corps trop volumineux (16 Ko max).' }, { status: 413 });
+		return json({ ok: false, message: t('Corps trop volumineux (16 Ko max).') }, { status: 413 });
 	}
 	const text = await request.text().catch(() => '');
 	if (Buffer.byteLength(text, 'utf8') > MAX_BODY_BYTES) {
-		return json({ ok: false, message: 'Corps trop volumineux (16 Ko max).' }, { status: 413 });
+		return json({ ok: false, message: t('Corps trop volumineux (16 Ko max).') }, { status: 413 });
 	}
 	let body;
 	try {
 		body = JSON.parse(text);
 	} catch {
-		return json({ ok: false, message: 'JSON invalide.' }, { status: 400 });
+		return json({ ok: false, message: t('JSON invalide.') }, { status: 400 });
 	}
 
 	const outcome = receiveWebhookEvent(body);

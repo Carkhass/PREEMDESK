@@ -1,3 +1,5 @@
+import { t } from '#lib/i18n/t.js';
+
 /**
  * Un agenda au format iCal (Google, Nextcloud, Proton, Outlook, Fastmail…), lu par son adresse : les
  * événements des jours qui viennent, pour la carte Calendrier, à côté des sorties de Sonarr et Radarr.
@@ -77,7 +79,7 @@ export function parseIcal(text, from, to) {
 		else if (line === 'END:VEVENT' && event) {
 			const start = icalDate(event.DTSTART ?? '');
 			if (start && event.STATUS !== 'CANCELLED') {
-				const title = unescape(event.SUMMARY ?? '') || 'Sans titre';
+				const title = unescape(event.SUMMARY ?? '') || t('Sans titre');
 				const rule = Object.fromEntries(
 					(event.RRULE ?? '').split(';').map((part) => part.split('='))
 				);

@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import * as v from 'valibot';
 import { Http, OPEN_FIELD, Secret, Severity } from './common.js';
 
@@ -37,7 +38,9 @@ export default {
 	schema: v.object({
 		host: v.pipe(
 			v.string(),
-			v.regex(/^(\[[^\]]+\]|[^:\s/]+)(:\d{1,5})?$/, 'attendu une IP ou hôte[:8883], sans http://')
+			v.regex(/^(\[[^\]]+\]|[^:\s/]+)(:\d{1,5})?$/, () =>
+				t('attendu une IP ou hôte[:8883], sans http://')
+			)
 		),
 		serial: v.pipe(v.string(), v.trim(), v.minLength(6), v.maxLength(32)),
 		key: Secret,

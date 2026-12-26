@@ -176,11 +176,12 @@
 			/>
 
 			<!-- Bandeau titre en haut -->
-			<text x="76" y="48" class="bp-title">HOMELAB // PLAN 2D</text>
+			<text x="76" y="48" class="bp-title">HOMELAB // {t('PLAN 2D')}</text>
 			<text x="76" y="72" class="bp-subtitle">
-				{scene.stats.hosts} hôte(s) · {scene.stats.nodes} nœuds{scene.stats.lanTotal
-					? ` · ${scene.stats.lanOnline}/${scene.stats.lanTotal} LAN`
-					: ''}
+				{t({ one: '{n} hôte', other: '{n} hôtes' }, { n: scene.stats.hosts })} · {t(
+					{ one: '{n} nœud', other: '{n} nœuds' },
+					{ n: scene.stats.nodes }
+				)}{scene.stats.lanTotal ? ` · ${scene.stats.lanOnline}/${scene.stats.lanTotal} LAN` : ''}
 			</text>
 			<g transform="translate({scene.width - 320}, 26)">
 				<path
@@ -202,8 +203,8 @@
 					class="bp-pill"
 				>
 					{scene.stats.anomalies
-						? `${scene.stats.anomalies} ANOMALIE${scene.stats.anomalies > 1 ? 'S' : ''}`
-						: 'SYSTÈME NOMINAL'}
+						? t({ one: '{n} ANOMALIE', other: '{n} ANOMALIES' }, { n: scene.stats.anomalies })
+						: t('SYSTÈME NOMINAL')}
 				</text>
 			</g>
 
@@ -476,14 +477,14 @@
 						]
 							.filter(Boolean)
 							.join(' · ') ||
-							(host.state === 'down' || host.state === 'off' ? 'HORS LIGNE' : 'EN LIGNE')}
+							(host.state === 'down' || host.state === 'off' ? t('HORS LIGNE') : t('EN LIGNE'))}
 					</text>
 					<text x={host.x + host.w - 14} y={host.y + 57} text-anchor="end" class="bp-sub">
 						{host.guestsCount
-							? `${host.guestsCount} INVITÉ${host.guestsCount > 1 ? 'S' : ''}`
+							? t({ one: '{n} INVITÉ', other: '{n} INVITÉS' }, { n: host.guestsCount })
 							: host.state === 'down' || host.state === 'off'
-								? 'ÉTEINT'
-								: '0 INVITÉ'}
+								? t('ÉTEINT')
+								: t({ one: '{n} INVITÉ', other: '{n} INVITÉS' }, { n: 0 })}
 					</text>
 					{#if host.cpu != null}
 						<rect x={host.x + 15} y={host.y + 75} width={host.w - 30} height="7" fill="#181b22" />
@@ -579,7 +580,7 @@
 						fill="var(--d3)"
 					/>
 					<text x={sp.x + 16} y={sp.y + 21} class="bp-host-tab">
-						{clip(sp.nas[0]?.displayName?.toUpperCase() || 'STOCKAGE // NAS', 18)}
+						{clip(sp.nas[0]?.displayName?.toUpperCase() || t('STOCKAGE // NAS'), 18)}
 					</text>
 					<text
 						x={sp.x + sp.w - 16}
@@ -678,9 +679,10 @@
 						points="{lp.x},{lp.y} {lp.x + 308},{lp.y} {lp.x + 290},{lp.y + 31} {lp.x},{lp.y + 31}"
 						fill="var(--d3)"
 					/>
-					<text x={lp.x + 16} y={lp.y + 21} class="bp-host-tab"> PÉRIPHÉRIE LAN & WI-FI </text>
+					<text x={lp.x + 16} y={lp.y + 21} class="bp-host-tab">{t('PÉRIPHÉRIE LAN & WI-FI')}</text>
 					<text x={lp.x + lp.w - 16} y={lp.y + 21.5} text-anchor="end" class="bp-meta-bright">
-						{lp.onlineCount}/{lp.totalCount} EN LIGNE
+						{lp.onlineCount}/{lp.totalCount}
+						{t('EN LIGNE')}
 					</text>
 
 					{#each lp.categories as cat, ci (cat.kind)}
@@ -764,28 +766,28 @@
 					fill="#030407"
 					stroke="var(--color-line)"
 				/>
-				<text x="18" y="29" class="bp-meta-bright">LÉGENDE</text>
+				<text x="18" y="29" class="bp-meta-bright">{t('LÉGENDE')}</text>
 
 				<line x1="112" y1="24" x2="142" y2="24" stroke="var(--d4)" stroke-width="2.4" />
-				<text x="150" y="29" class="bp-legend">Bordure / WAN</text>
+				<text x="150" y="29" class="bp-legend">{t('Bordure / WAN')}</text>
 
 				<line x1="304" y1="24" x2="334" y2="24" stroke="var(--sec)" stroke-width="2.4" />
-				<text x="342" y="29" class="bp-legend">Réseau / Proxy / DNS</text>
+				<text x="342" y="29" class="bp-legend">{t('Réseau / Proxy / DNS')}</text>
 
 				<line x1="552" y1="24" x2="582" y2="24" stroke="var(--acc)" stroke-width="2.4" />
-				<text x="590" y="29" class="bp-legend">Hyperviseurs / VMs</text>
+				<text x="590" y="29" class="bp-legend">{t('Hyperviseurs / VMs')}</text>
 
 				<line x1="778" y1="24" x2="808" y2="24" stroke="var(--d3)" stroke-width="2.4" />
-				<text x="816" y="29" class="bp-legend">Stockage / LAN</text>
+				<text x="816" y="29" class="bp-legend">{t('Stockage / LAN')}</text>
 
 				<circle cx="976" cy="24" r="4.5" fill="var(--color-green)" />
-				<text x="988" y="29" class="bp-legend">En ligne</text>
+				<text x="988" y="29" class="bp-legend">{t('En ligne')}</text>
 
 				<circle cx="1098" cy="24" r="4.5" fill="var(--color-red)" />
-				<text x="1110" y="29" class="bp-legend">Hors ligne</text>
+				<text x="1110" y="29" class="bp-legend">{t('Hors ligne')}</text>
 
 				<text x={scene.width - 170} y="29" text-anchor="end" fill="var(--acc)" class="bp-stamp">
-					PREEMDESK // PLAN 2D
+					PREEMDESK // {t('PLAN 2D')}
 				</text>
 			</g>
 		</svg>

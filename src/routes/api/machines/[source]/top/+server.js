@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { error, json } from '@sveltejs/kit';
 import { machineTop } from '#lib/providers/index.server.js';
 
@@ -7,10 +8,10 @@ import { machineTop } from '#lib/providers/index.server.js';
  * @type {import('./$types').RequestHandler}
  */
 export async function GET({ params, url, locals }) {
-	if (locals.zone !== 'lan') error(403, 'Du réseau local seulement');
+	if (locals.zone !== 'lan') error(403, t('Du réseau local seulement'));
 	const by = url.searchParams.get('by') === 'mem' ? 'mem' : 'cpu';
 	const rows = await machineTop(params.source, by).catch(() => undefined);
-	if (rows === undefined) error(502, 'Glances ne répond pas');
-	if (rows === null) error(404, 'Pas une machine Glances');
+	if (rows === undefined) error(502, t('Glances ne répond pas'));
+	if (rows === null) error(404, t('Pas une machine Glances'));
 	return json({ by, rows });
 }

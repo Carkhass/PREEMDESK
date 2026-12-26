@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { error, json } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { checkWriteRequest } from '#lib/auth/guard.server.js';
@@ -15,12 +16,12 @@ export async function POST({ request, url }) {
 	const body = await request.json().catch(() => null);
 	const parsed = v.safeParse(EditsSchema, body);
 	if (!parsed.success) {
-		error(400, `Modifications invalides (${v.getDotPath(parsed.issues[0]) ?? 'requête'})`);
+		error(400, t('Modifications invalides ({path})', { path: v.getDotPath(parsed.issues[0]) ?? t('requête') }));
 	}
 
 	const { revision, ...edits } = parsed.output;
 	if (revision !== getConfig().revision) {
-		error(409, 'La configuration a changé depuis le chargement de la page');
+		error(409, t('La configuration a changé depuis le chargement de la page'));
 	}
 
 	let result;

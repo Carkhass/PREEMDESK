@@ -72,11 +72,11 @@ export const wakeList = async () =>
  */
 export async function allowWake(id, allowed) {
 	const row = (await rows()).find(({ mac }) => lanId(mac) === id);
-	if (!row) return 'Appareil inconnu : recharge la liste.';
+	if (!row) return t('Appareil inconnu : recharge la liste.');
 	// Relue après l'attente : deux cases cochées coup sur coup ne s'effacent pas l'une l'autre.
 	const rest = allowedMacs().filter((mac) => mac !== row.mac);
 	const { errors } = saveEdits({ wakeDevices: allowed ? [...rest, row.mac] : rest });
-	if (errors.length) return 'Le fichier de configuration a une erreur : corrige-la d’abord.';
+	if (errors.length) return t('Le fichier de configuration a une erreur : corrige-la d’abord.');
 	announce('info', t(allowed ? 'log.wake.allowed' : 'log.wake.removed', { name: row.name }));
 	return null;
 }
@@ -88,14 +88,14 @@ export async function allowWake(id, allowed) {
  */
 export async function wake(id) {
 	const row = (await rows()).find(({ mac, allowed }) => allowed && lanId(mac) === id);
-	if (!row) return 'Cet appareil n’est pas autorisé.';
+	if (!row) return t('Cet appareil n’est pas autorisé.');
 	const { address = '255.255.255.255', port = 9 } = getConfig().config.actions?.wake ?? {};
 	try {
 		await send(magicPacket(row.mac), port, address);
 	} catch (problem) {
-		const code = /** @type {NodeJS.ErrnoException} */ (problem).code ?? 'erreur';
+		const code = /** @type {NodeJS.ErrnoException} */ (problem).code ?? t('erreur');
 		announce('alert', t('log.wake.failed', { name: row.name, code }));
-		return `Le paquet n’est pas parti (${code}).`;
+		return t('Le paquet n’est pas parti ({code}).', { code });
 	}
 	announce('info', t('log.wake.sent', { name: row.name }));
 	return null;

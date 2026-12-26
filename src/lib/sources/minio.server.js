@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { request } from '#lib/providers/http.server.js';
 
 /**
@@ -21,10 +22,13 @@ export async function probe(values, readError) {
 			const res = await request(`${base}${path}`, { headers, insecure, timeoutMs: 3500 });
 			if (res.status >= 200 && res.status < 300) {
 				const kind = path.startsWith('/minio') ? 'MinIO' : 'Garage S3';
-				return { ok: true, message: `${kind} joignable (${path}).` };
+				return { ok: true, message: t('{kind} joignable ({path}).', { kind, path }) };
 			}
 			if (res.status === 401 || res.status === 403) {
-				return { ok: false, message: `refusé par S3 (${res.status} : jeton requis ou invalide)` };
+				return {
+					ok: false,
+					message: t('refusé par S3 ({status} : jeton requis ou invalide)', { status: res.status })
+				};
 			}
 		} catch {
 			// Essaie l'endpoint suivant.
@@ -32,7 +36,7 @@ export async function probe(values, readError) {
 	}
 	try {
 		const res = await request(base, { headers, insecure, timeoutMs: 3500 });
-		return { ok: false, message: `réponse HTTP ${res.status}` };
+		return { ok: false, message: t('réponse HTTP {status}', { status: res.status }) };
 	} catch (error) {
 		return { ok: false, message: readError(error) };
 	}

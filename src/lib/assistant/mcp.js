@@ -1,3 +1,5 @@
+import { t } from '#lib/i18n/t.js';
+
 /**
  * Le protocole MCP (Model Context Protocol), côté serveur : JSON-RPC 2.0, les outils seulement. Preemdesk sert
  * ses lectures (`reads.server.js`) à l'agent de l'utilisateur ; la route `/mcp` les transporte en HTTP. Rien ici
@@ -45,7 +47,7 @@ export async function answer(message, server) {
 	/** @param {number} code @param {string} text */
 	const fail = (code, text) => ({ jsonrpc: '2.0', id, error: { code, message: text } });
 	if (!message || message.jsonrpc !== '2.0' || typeof message.method !== 'string')
-		return fail(-32600, 'Requête JSON-RPC invalide');
+		return fail(-32600, t('Requête JSON-RPC invalide'));
 	if (!('id' in message)) return null;
 	const params = message.params && typeof message.params === 'object' ? message.params : {};
 	switch (message.method) {
@@ -65,7 +67,7 @@ export async function answer(message, server) {
 		case 'tools/call': {
 			const { name } = params;
 			if (!server.tools().some((tool) => tool.name === name))
-				return fail(-32602, `Outil inconnu : ${String(name)}`);
+				return fail(-32602, t('Outil inconnu : {name}', { name: String(name) }));
 			const args = params.arguments && typeof params.arguments === 'object' ? params.arguments : {};
 			try {
 				const data = await server.call(name, args);
@@ -77,6 +79,6 @@ export async function answer(message, server) {
 			}
 		}
 		default:
-			return fail(-32601, `Méthode inconnue : ${message.method}`);
+			return fail(-32601, t('Méthode inconnue : {method}', { method: message.method }));
 	}
 }

@@ -655,7 +655,7 @@ export function discoverGraph(found) {
 			from: 'internet',
 			to,
 			kind: 'https',
-			label: `${label} distant`,
+			label: t('{label} distant', { label }),
 			metric: `${metric}.wan`
 		};
 		// Deux lecteurs sur la même machine : un seul trait par nature, qui additionne leurs débits.

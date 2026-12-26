@@ -120,7 +120,7 @@
 				message = t('{file} : {mb} Mo maximum.', { file: file.name, mb: MAX_MB });
 				continue;
 			}
-			message = `Envoi de ${file.name}…`;
+			message = t('Envoi de {name}…', { name: file.name });
 			const response = await fetch('/api/wallpapers', {
 				method: 'POST',
 				headers: {

@@ -7,7 +7,7 @@
  * derrière le mot de passe admin (`/api/settings/api-fields`).
  */
 import { formatBytes, formatUptime, NO_VALUE } from '#lib/format.js';
-import { t } from '#lib/i18n/t.js';
+import { locale, t } from '#lib/i18n/t.js';
 
 /** Ce que l'arbre montre au plus : de quoi choisir, pas de quoi tout recopier. */
 const TREE_MAX = 400;
@@ -238,18 +238,19 @@ export function formatApi(value, format = 'auto') {
 			// Un nombre : des secondes, ou des millisecondes au-delà de l'an 33658.
 			const time = Number.isFinite(n) ? (n < 1e12 ? n * 1000 : n) : Date.parse(String(value));
 			return Number.isFinite(time)
-				? new Date(time).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })
+				? new Date(time).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' })
 				: String(value);
 		}
 		case 'number':
 			return Number.isFinite(n)
-				? n.toLocaleString('fr-FR', { maximumFractionDigits: 2 })
+				? n.toLocaleString(locale(), { maximumFractionDigits: 2 })
 				: String(value);
 		case 'text':
 			return String(value);
 	}
-	if (typeof value === 'boolean') return value ? 'oui' : 'non';
-	if (typeof value === 'number') return value.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+	if (typeof value === 'boolean') return value ? t('oui') : t('non');
+	if (typeof value === 'number')
+		return value.toLocaleString(locale(), { maximumFractionDigits: 2 });
 	return String(value);
 }
 

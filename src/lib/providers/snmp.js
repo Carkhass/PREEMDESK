@@ -90,20 +90,20 @@ const SFP_NAME = /(?:sfp|qsfp|fiber|fibre|combo|^(?:te|xe|fo|hu|tw|xg|10g|25g|40
  */
 export function parseHostPort(raw, defaultPort = 161) {
 	const text = String(raw ?? '').trim();
-	if (!text || /[\s/]/.test(text)) throw new Error('adresse invalide');
+	if (!text || /[\s/]/.test(text)) throw new Error(t('adresse invalide'));
 	if (text.startsWith('[')) {
 		const match = /^\[([^\]]+)\](?::(\d{1,5}))?$/.exec(text);
-		if (!match) throw new Error('adresse invalide');
+		if (!match) throw new Error(t('adresse invalide'));
 		const port = match[2] ? Number(match[2]) : defaultPort;
-		if (port < 1 || port > 65535) throw new Error('adresse invalide');
+		if (port < 1 || port > 65535) throw new Error(t('adresse invalide'));
 		return { host: match[1], port };
 	}
 	const parts = text.split(':');
-	if (parts.length > 2) throw new Error('adresse invalide');
+	if (parts.length > 2) throw new Error(t('adresse invalide'));
 	const host = parts[0];
 	const port = parts[1] ? Number(parts[1]) : defaultPort;
 	if (!host || !Number.isInteger(port) || port < 1 || port > 65535) {
-		throw new Error('adresse invalide');
+		throw new Error(t('adresse invalide'));
 	}
 	return { host, port };
 }

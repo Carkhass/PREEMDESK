@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { error, json } from '@sveltejs/kit';
 import { isIP } from 'node:net';
 import { flowZoom } from '#lib/providers/index.server.js';
@@ -8,6 +9,6 @@ import { flowZoom } from '#lib/providers/index.server.js';
  */
 export async function GET({ url }) {
 	const ip = url.searchParams.get('ip') ?? '';
-	if (!isIP(ip)) error(400, 'Adresse IP attendue');
+	if (!isIP(ip)) error(400, t('Adresse IP attendue'));
 	return json(await flowZoom(ip));
 }

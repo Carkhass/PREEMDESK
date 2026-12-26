@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { json } from '@sveltejs/kit';
 import { requireSession } from '#lib/auth/guard.server.js';
 import { passwordProblem } from '#lib/auth/password.server.js';
@@ -13,11 +14,14 @@ export async function POST({ request, url, cookies }) {
 	const body = await request.json().catch(() => null);
 	const problem = passwordProblem(body?.password);
 	if (problem) {
-		return json({ ok: false, message: `Mot de passe de page : ${problem}.` }, { status: 400 });
+		return json(
+			{ ok: false, message: t('Mot de passe de page : {problem}.', { problem }) },
+			{ status: 400 }
+		);
 	}
 	const refused = await writeAuthPassword(body.password);
 	if (refused) return json({ ok: false, message: refused }, { status: 409 });
-	announce('info', '[preemdesk] mot de passe de page mis à jour');
+	announce('info', t('[preemdesk] mot de passe de page mis à jour'));
 	return json({ ok: true });
 }
 
@@ -26,6 +30,6 @@ export async function DELETE({ request, url, cookies }) {
 	requireSession(request, url, cookies);
 	const refused = await writeAuthPassword(null);
 	if (refused) return json({ ok: false, message: refused }, { status: 409 });
-	announce('info', '[preemdesk] mot de passe de page retiré');
+	announce('info', t('[preemdesk] mot de passe de page retiré'));
 	return json({ ok: true });
 }

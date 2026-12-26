@@ -1,3 +1,5 @@
+import { t } from '#lib/i18n/t.js';
+
 /**
  * Le second format de l'assistant : l'API Messages d'Anthropic (`/messages`). La conversation reste tenue au format
  * d'OpenAI ; ce module la traduit à l'aller, et traduit la réponse au retour, en gardant ses blocs (`blocks`).
@@ -121,7 +123,9 @@ export function fromAnthropic(data) {
 		tokens,
 		refused:
 			data.stop_reason === 'refusal'
-				? `Le modèle refuse de répondre${data.stop_details?.category ? ` (${data.stop_details.category})` : ''} : reformule la question.`
+				? t('Le modèle refuse de répondre{category} : reformule la question.', {
+						category: data.stop_details?.category ? ` (${data.stop_details.category})` : ''
+					})
 				: null
 	};
 }

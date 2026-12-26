@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { request } from '#lib/providers/http.server.js';
 import { jsonClient } from '#lib/providers/json.js';
 import { createZabbix } from '#lib/providers/zabbix.js';
@@ -22,22 +23,22 @@ export async function probe(values, readError) {
 		const { count } = await client.probe();
 		const suffix =
 			count === 0
-				? 'aucun problème en cours'
+				? t('aucun problème en cours')
 				: count === 1
-					? '1 problème en cours'
-					: `${count} problèmes en cours`;
+					? t('1 problème en cours')
+					: t('{count} problèmes en cours', { count });
 		return {
 			ok: true,
-			message: `connecté en ${Date.now() - started} ms · ${suffix}`
+			message: t('connecté en {ms} ms · {suffix}', { ms: Date.now() - started, suffix })
 		};
 	} catch (error) {
 		const message = error instanceof Error ? error.message : '';
 		if (/HTTP 404/.test(message)) {
 			return {
 				ok: false,
-				message: "api_jsonrpc.php introuvable à cette adresse (ce n'est pas Zabbix)"
+				message: t("api_jsonrpc.php introuvable à cette adresse (ce n'est pas Zabbix)")
 			};
 		}
-		return { ok: false, message: message.startsWith('Zabbix :') ? message : readError(error) };
+		return { ok: false, message: /^Zabbix ?:/.test(message) ? message : readError(error) };
 	}
 }

@@ -1,3 +1,5 @@
+import { t } from '#lib/i18n/t.js';
+
 /**
  * Ce que les lectures de l'assistant ont de pur : les niveaux d'envoi, l'allègement des données des cartes, les
  * notes de version. Le catalogue lui-même est dans `reads.server.js`.
@@ -63,7 +65,9 @@ export function slim(value, key = '') {
 				: null;
 		}
 		const kept = value.slice(0, MAX_ITEMS).map((one) => slim(one));
-		return value.length > MAX_ITEMS ? [...kept, `… et ${value.length - MAX_ITEMS} de plus`] : kept;
+		return value.length > MAX_ITEMS
+			? [...kept, t('… et {length} de plus', { length: value.length - MAX_ITEMS })]
+			: kept;
 	}
 	if (value && typeof value === 'object')
 		return Object.fromEntries(

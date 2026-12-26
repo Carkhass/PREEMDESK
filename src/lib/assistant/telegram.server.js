@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { getConfig, isReadOnly } from '#lib/config/load.server.js';
 import { splitText } from './chat.js';
 import { answerFrom } from './chat.server.js';
@@ -62,7 +63,11 @@ async function poll(bot, state) {
 		// 409 : le bot a un webhook, ou un autre programme lit ses messages.
 		if (state.warned !== response.status)
 			console.warn(
-				`[assistant] Telegram : getUpdates refusé (${response.status})${response.status === 409 ? ', un webhook ou un autre programme lit déjà ce bot' : ''}`
+				response.status === 409
+					? t(
+							'[assistant] Telegram : getUpdates refusé (409), un webhook ou un autre programme lit déjà ce bot'
+						)
+					: t('[assistant] Telegram : getUpdates refusé ({status})', { status: response.status })
 			);
 		state.warned = response.status;
 		return sleep(ERROR_RETRY_MS);

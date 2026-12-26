@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import * as v from 'valibot';
 import { Http, Secret } from './common.js';
 
@@ -70,12 +71,17 @@ export default {
 			dir: v.optional(Text),
 			url: v.optional(Http),
 			key: v.optional(Secret),
-			album: v.optional(v.pipe(v.string(), v.uuid('attendu l’identifiant d’un album Immich'))),
+			album: v.optional(
+				v.pipe(
+					v.string(),
+					v.uuid(() => t('attendu l’identifiant d’un album Immich'))
+				)
+			),
 			insecure: v.optional(v.boolean())
 		}),
 		v.check(
 			(value) => value.from !== 'immich' || (!!value.url && !!value.key),
-			'une galerie Immich demande url et key'
+			() => t('une galerie Immich demande url et key')
 		)
 	),
 	docs: {

@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { HISTORY_DIR } from '#lib/history/recorder.server.js';
@@ -72,7 +73,9 @@ export function saveEnergyTotals(force = false, now = Date.now()) {
 		renameSync(`${TOTALS_PATH}.tmp`, TOTALS_PATH);
 	} catch (error) {
 		console.error(
-			`[preemdesk] énergie : écriture impossible (${error instanceof Error ? error.message : error})`
+			t('[preemdesk] énergie : écriture impossible ({error})', {
+				error: error instanceof Error ? error.message : error
+			})
 		);
 	}
 }

@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { error, json } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { checkWriteRequest, readLimitedBody } from '#lib/auth/guard.server.js';
@@ -23,20 +24,20 @@ const NoteWrite = v.object({
 export async function POST({ request, url }) {
 	checkWriteRequest(request, url, { maxBytes: MAX_BODY_BYTES });
 	const bytes = await readLimitedBody(request, MAX_BODY_BYTES);
-	if (!bytes) error(413, 'Note trop lourde');
+	if (!bytes) error(413, t('Note trop lourde'));
 
 	let body = null;
 	try {
 		body = JSON.parse(new TextDecoder().decode(bytes));
 	} catch {
-		error(400, 'Note invalide');
+		error(400, t('Note invalide'));
 	}
 	const parsed = v.safeParse(NoteWrite, body);
-	if (!parsed.success) error(400, 'Note invalide');
+	if (!parsed.success) error(400, t('Note invalide'));
 
 	const { file, text, mtime, force } = parsed.output;
 	const { config } = getConfig();
-	if (!noteFilesOf(config).includes(file)) error(403, "Cette note n'est lue par aucune carte");
+	if (!noteFilesOf(config).includes(file)) error(403, t("Cette note n'est lue par aucune carte"));
 
 	try {
 		const written = writeNote(notesDir(config), file, text, mtime, force);

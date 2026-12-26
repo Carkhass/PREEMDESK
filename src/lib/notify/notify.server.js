@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { createHash } from 'node:crypto';
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -50,7 +51,9 @@ function writeState(state) {
 		renameSync(temporary, STATE_PATH);
 	} catch (error) {
 		console.error(
-			`[preemdesk] notify : mémoire non écrite (${error instanceof Error ? error.message : error})`
+			t('[preemdesk] notify : mémoire non écrite ({error})', {
+				error: error instanceof Error ? error.message : error
+			})
 		);
 	}
 }
@@ -68,10 +71,10 @@ export async function sendTo(destination, batch) {
 	try {
 		const response = await fetch(url, { ...init, signal: AbortSignal.timeout(SEND_TIMEOUT_MS) });
 		if (response.ok) return null;
-		return `refusé par le service (${response.status})`;
+		return t('refusé par le service ({status})', { status: response.status });
 	} catch (error) {
 		const name = error instanceof Error ? error.name : '';
-		return name === 'TimeoutError' ? 'délai dépassé' : 'service injoignable';
+		return name === 'TimeoutError' ? t('délai dépassé') : t('service injoignable');
 	}
 }
 
@@ -119,12 +122,18 @@ async function tick() {
 			const label = destinationLabel(destination, index);
 			const count = batch.opened.length + batch.resolved.length;
 			if (problem) {
-				announce('notify', `[notify] ${label} : non envoyé, ${problem}`);
+				announce('notify', t('[notify] {label} : non envoyé, {problem}', { label, problem }));
 				console.error(`[preemdesk] notify ${label} : ${problem}`);
 			} else {
 				announce(
 					'notify',
-					`[notify] ${label} : ${count} changement${count > 1 ? 's' : ''} envoyé${count > 1 ? 's' : ''}`
+					t(
+						{
+							one: '[notify] {label} : {n} changement envoyé',
+							other: '[notify] {label} : {n} changements envoyés'
+						},
+						{ label, n: count }
+					)
 				);
 			}
 		})

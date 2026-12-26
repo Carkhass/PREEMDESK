@@ -10,6 +10,7 @@
  *
  * Seule UniFi donne un débit : pour les autres, il se calcule entre deux relevés de compteurs (`rateFrom`).
  */
+import { t } from '#lib/i18n/t.js';
 import { arpDevices, devicesOf, leaseDevices } from './devices.js';
 import { pushRates } from './freebox.js';
 import { splitLogin } from './json.js';
@@ -429,15 +430,18 @@ export function createRouter(kind, config, json) {
 		});
 		const [code, data] = Array.isArray(reply?.result) ? reply.result : [reply?.error?.code ?? -1];
 		if (code !== 0)
-			throw Object.assign(new Error(`OpenWrt : ubus ${object}.${method} refusé (${code})`), {
-				ubus: code
-			});
+			throw Object.assign(
+				new Error(t('OpenWrt : ubus {object}.{method} refusé ({code})', { object, method, code })),
+				{
+					ubus: code
+				}
+			);
 		return data;
 	};
 	const login = async () => {
 		const data = await call(NO_SESSION, 'session', 'login', { username: user, password });
 		session = String(data?.ubus_rpc_session ?? '');
-		if (!session) throw new Error('OpenWrt refuse ces identifiants');
+		if (!session) throw new Error(t('OpenWrt refuse ces identifiants'));
 	};
 	/** @param {string} object @param {string} method @param {Record<string, unknown>} [args] */
 	const ask = async (object, method, args) => {

@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import net from 'node:net';
 import { archiveOf } from '#lib/history/recorder.server.js';
 import { UPS_RANGES, mapUps, parseNutAddress, parseUpsList, parseUpsVars } from './nut.js';
@@ -24,14 +25,19 @@ export function nutSession({ host, port }, talk) {
 		};
 		socket.setEncoding('utf8');
 		socket.setTimeout(TIMEOUT_MS, () =>
-			fail(Object.assign(new Error('délai dépassé'), { code: 'ETIMEDOUT' }))
+			fail(Object.assign(new Error(t('délai dépassé')), { code: 'ETIMEDOUT' }))
 		);
 		socket.on('error', fail);
 		socket.on('data', (chunk) => {
 			buffer += chunk;
-			if (buffer.length > MAX_BYTES) return fail(new Error('réponse trop longue'));
+			if (buffer.length > MAX_BYTES) return fail(new Error(t('réponse trop longue')));
 			const error = /^ERR (\S+)/m.exec(buffer);
-			if (error) return fail(Object.assign(new Error(`NUT : ${error[1]}`), { code: error[1] }));
+			if (error)
+				return fail(
+					Object.assign(new Error(t('{name} : {message}', { name: 'NUT', message: error[1] })), {
+						code: error[1]
+					})
+				);
 			if (waiting && waiting.end.test(buffer)) {
 				const text = buffer;
 				buffer = '';
@@ -67,7 +73,7 @@ export function nutSession({ host, port }, talk) {
  */
 export async function readNut(address, only) {
 	const target = parseNutAddress(address);
-	if (!target) throw new Error('adresse invalide');
+	if (!target) throw new Error(t('adresse invalide'));
 	return nutSession(target, async (ask) => {
 		const listed = parseUpsList(await ask('LIST UPS', /^END LIST UPS$/m));
 		const names = only ? [only] : listed.map((ups) => ups.name);

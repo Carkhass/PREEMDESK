@@ -4,7 +4,7 @@
  * quelles. Le serveur seul interroge le service, le navigateur ne reçoit que des valeurs prêtes.
  */
 
-import { t } from '#lib/i18n/t.js';
+import { language, t } from '#lib/i18n/t.js';
 
 const GEOCODING = 'https://geocoding-api.open-meteo.com/v1/search';
 const FORECAST = 'https://api.open-meteo.com/v1/forecast';
@@ -110,7 +110,7 @@ export function forecastUrl(lat, lon) {
 
 /** @param {string} city */
 export const geocodingUrl = (city) =>
-	`${GEOCODING}?${new URLSearchParams({ name: city, count: '1', language: 'fr', format: 'json' })}`;
+	`${GEOCODING}?${new URLSearchParams({ name: city, count: '1', language: language(), format: 'json' })}`;
 
 /**
  * Le client d'une source météo : `{ city }` ou `{ lat, lon }` (et `name` pour l'afficher).
@@ -132,7 +132,10 @@ export function createWeather(config, json) {
 		located ??= json(geocodingUrl(String(config.city)), { label: 'Open-Meteo' })
 			.then((body) => {
 				const found = body?.results?.[0];
-				if (!found) throw new Error(`Open-Meteo ne connaît pas la ville « ${config.city} »`);
+				if (!found)
+					throw new Error(
+						t('Open-Meteo ne connaît pas la ville « {city} »', { city: config.city })
+					);
 				return { lat: found.latitude, lon: found.longitude, place: config.name ?? found.name };
 			})
 			.catch((error) => {

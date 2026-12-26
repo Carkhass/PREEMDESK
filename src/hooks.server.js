@@ -41,7 +41,7 @@ import {
 } from '#lib/zones.server.js';
 import { zonesSummary } from '#lib/zones.js';
 import { version } from '#lib/version.server.js';
-import { language } from '#lib/i18n/t.js';
+import { language, t } from '#lib/i18n/t.js';
 
 /**
  * Au démarrage du serveur : une ligne dit quelle version tourne, sur quelle config, et un premier
@@ -64,11 +64,11 @@ export async function init() {
 	try {
 		const { config, errors } = getConfig();
 		const file = existsSync(CONFIG_PATH)
-			? `${CONFIG_PATH}${created ? ' (créée : démo)' : ''}`
-			: 'absente, démo en mémoire';
-		const problems = errors.length ? `, ${errors.length} erreur(s)` : '';
+			? `${CONFIG_PATH}${created ? t(' (créée : démo)') : ''}`
+			: t('absente, démo en mémoire');
+		const problems = errors.length ? t(', {length} erreur(s)', { length: errors.length }) : '';
 		console.log(
-			`[preemdesk] ${version()} (${process.env.PREEMDESK_COMMIT?.slice(0, 7) || 'commit inconnu'}), ` +
+			`[preemdesk] ${version()} (${process.env.PREEMDESK_COMMIT?.slice(0, 7) || t('commit inconnu')}), ` +
 				`config ${file}${problems}, ${Object.keys(config.providers ?? {}).length} source(s)`
 		);
 	} catch {
@@ -90,7 +90,9 @@ export async function init() {
 		announceSetup();
 		if (hasOldTerminalPassword()) {
 			console.warn(
-				'[preemdesk] PREEMDESK_TERMINAL_PASSWORD ne sert plus : le terminal s’ouvre avec le mot de passe admin. Retire cette variable.'
+				t(
+					'[preemdesk] PREEMDESK_TERMINAL_PASSWORD ne sert plus : le terminal s’ouvre avec le mot de passe admin. Retire cette variable.'
+				)
 			);
 		}
 		// Le test de débit ne part que si `speedtest:` est dans le YAML, relu à chaque vérification.
@@ -120,7 +122,10 @@ function warnSpoofed(peer) {
 	if (spoofers.has(key) || spoofers.size > 100) return;
 	spoofers.add(key);
 	console.warn(
-		`[preemdesk] auth : en-tête d'identité reçu de ${key}, qui n'est pas un proxy déclaré (zones.proxies) : ignoré`
+		t(
+			"[preemdesk] auth : en-tête d'identité reçu de {key}, qui n'est pas un proxy déclaré (zones.proxies) : ignoré",
+			{ key }
+		)
 	);
 }
 
@@ -201,7 +206,7 @@ async function route({ event, resolve }) {
 	if (auth.spoofed) warnSpoofed(peer);
 	if (!auth.ok && !openWithoutAuth(pathname)) {
 		if (pathname.startsWith('/api/')) {
-			return new Response(JSON.stringify({ ok: false, message: 'Identification requise.' }), {
+			return new Response(JSON.stringify({ ok: false, message: t('Identification requise.') }), {
 				status: 401,
 				headers: { 'Content-Type': 'application/json' }
 			});
@@ -228,7 +233,7 @@ async function route({ event, resolve }) {
 				headers: { 'Content-Type': 'application/json' }
 			});
 		if (CLOSED_OUTSIDE.some((path) => path.test(pathname))) {
-			return refuse('Fermé hors du réseau local.');
+			return refuse(t('Fermé hors du réseau local.'));
 		}
 		// La connexion est une écriture, et c'est de l'extérieur qu'elle sert le plus ; /api/events garde son jeton Bearer.
 		if (
@@ -236,10 +241,10 @@ async function route({ event, resolve }) {
 			pathname !== '/api/auth' &&
 			pathname !== '/api/events'
 		) {
-			return refuse('Lecture seule hors du réseau local.');
+			return refuse(t('Lecture seule hors du réseau local.'));
 		}
 		if (pathname.startsWith('/api/cameras/') && !allowedIn('cameras', 'outside')) {
-			return refuse('Caméras masquées hors du réseau local.');
+			return refuse(t('Caméras masquées hors du réseau local.'));
 		}
 	} else if (
 		!READING.has(event.request.method) &&
@@ -248,7 +253,7 @@ async function route({ event, resolve }) {
 		!hasSession(event.cookies)
 	) {
 		return new Response(
-			JSON.stringify({ ok: false, message: 'Session admin requise pour modifier le tableau.' }),
+			JSON.stringify({ ok: false, message: t('Session admin requise pour modifier le tableau.') }),
 			{ status: 401, headers: { 'Content-Type': 'application/json' } }
 		);
 	}

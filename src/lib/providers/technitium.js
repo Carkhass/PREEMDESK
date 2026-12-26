@@ -1,3 +1,5 @@
+import { t } from '#lib/i18n/t.js';
+
 /**
  * Technitium DNS Server : requêtes et blocages des dernières 24 h, état du blocage et version, dans la forme
  * commune des filtres DNS. Son API attend le jeton dans l'adresse (`?token=`) et répond toujours 200 :
@@ -59,8 +61,13 @@ export function mapTechnitium(stats, settings, hour) {
  */
 export function technitiumAnswer(answer) {
 	if (answer?.status === 'ok') return answer.response;
-	if (answer?.status === 'invalid-token') throw new Error('Technitium : jeton refusé');
-	throw new Error(`Technitium : ${answer?.errorMessage ?? answer?.status ?? 'réponse illisible'}`);
+	if (answer?.status === 'invalid-token') throw new Error(t('Technitium : jeton refusé'));
+	throw new Error(
+		t('{name} : {message}', {
+			name: 'Technitium',
+			message: answer?.errorMessage ?? answer?.status ?? t('réponse illisible')
+		})
+	);
 }
 
 /**

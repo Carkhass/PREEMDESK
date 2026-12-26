@@ -54,7 +54,7 @@
 				from: at.from,
 				to: at.to,
 				severity: /** @type {const} */ ('error'),
-				message: `${key} : ${message}`
+				message: t('{name} : {message}', { name: key, message })
 			};
 		});
 		view.dispatch(setDiagnostics(view.state, diagnostics));

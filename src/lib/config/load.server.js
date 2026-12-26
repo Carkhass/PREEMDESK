@@ -1,4 +1,4 @@
-import { setLocale } from '#lib/i18n/t.js';
+import { locale, setLocale, t } from '#lib/i18n/t.js';
 import {
 	copyFileSync,
 	existsSync,
@@ -152,7 +152,7 @@ export function secretFilesOf(env) {
 		try {
 			found[name] = readFileSync(path, 'utf8').replace(/\r?\n$/, '');
 		} catch (err) {
-			console.error(`[preemdesk] ${key} : fichier illisible (${/** @type {any} */ (err).code ?? err})`);
+			console.error(t('[preemdesk] {key} : fichier illisible ({code})', { key, code: /** @type {any} */ (err).code ?? err }));
 		}
 	}
 	return found;
@@ -204,16 +204,16 @@ export async function checkAdmin(given) {
  */
 export async function writeAdminPassword(password) {
 	if (readAdmin()?.fixed) {
-		return 'mot de passe posé par une variable du conteneur : change-le là';
+		return t('mot de passe posé par une variable du conteneur : change-le là');
 	}
-	if (!canEditConfig()) return 'écriture coupée (PREEMDESK_READONLY)';
+	if (!canEditConfig()) return t('écriture coupée (PREEMDESK_READONLY)');
 	// Hachage avant la lecture de `.env` : évite d'écraser une écriture survenue pendant scrypt.
 	const hash = await hashPassword(password);
 	const envText = existsSync(ENV_PATH) ? readFileSync(ENV_PATH, 'utf8') : '';
 	const values = { PREEMDESK_PASSWORD_HASH: hash };
 	if (readEnvFile().PREEMDESK_PASSWORD) Object.assign(values, { PREEMDESK_PASSWORD: '' });
 	const next = setEnvValues(envText, values);
-	if (next.errors.length) return 'empreinte impossible à écrire dans .env';
+	if (next.errors.length) return t('empreinte impossible à écrire dans .env');
 	writeEnvFile(next.text);
 	return null;
 }
@@ -230,10 +230,10 @@ export function readMcpHash() {
  * @returns {string | null} Ce qui a empêché l'écriture, ou `null`.
  */
 export function writeMcpHash(hash) {
-	if (!canEditConfig()) return 'écriture coupée (PREEMDESK_READONLY)';
+	if (!canEditConfig()) return t('écriture coupée (PREEMDESK_READONLY)');
 	const envText = existsSync(ENV_PATH) ? readFileSync(ENV_PATH, 'utf8') : '';
 	const next = setEnvValues(envText, { PREEMDESK_MCP_TOKEN_HASH: hash ?? '' });
-	if (next.errors.length) return 'empreinte impossible à écrire dans .env';
+	if (next.errors.length) return t('empreinte impossible à écrire dans .env');
 	writeEnvFile(next.text);
 	return null;
 }
@@ -250,10 +250,10 @@ export function readEventsHash() {
  * @returns {string | null} Ce qui a empêché l'écriture, ou `null`.
  */
 export function writeEventsHash(hash) {
-	if (!canEditConfig()) return 'écriture coupée (PREEMDESK_READONLY)';
+	if (!canEditConfig()) return t('écriture coupée (PREEMDESK_READONLY)');
 	const envText = existsSync(ENV_PATH) ? readFileSync(ENV_PATH, 'utf8') : '';
 	const next = setEnvValues(envText, { PREEMDESK_EVENTS_TOKEN_HASH: hash ?? '' });
-	if (next.errors.length) return 'empreinte impossible à écrire dans .env';
+	if (next.errors.length) return t('empreinte impossible à écrire dans .env');
 	writeEnvFile(next.text);
 	return null;
 }
@@ -277,7 +277,7 @@ export function readUnusedEnv() {
  * @returns {{ removed: string[], error: string | null }}
  */
 export function pruneUnusedEnv() {
-	if (!canEditConfig()) return { removed: [], error: 'écriture coupée (PREEMDESK_READONLY)' };
+	if (!canEditConfig()) return { removed: [], error: t('écriture coupée (PREEMDESK_READONLY)') };
 	if (!existsSync(ENV_PATH) || !existsSync(CONFIG_PATH)) return { removed: [], error: null };
 	const envText = readFileSync(ENV_PATH, 'utf8');
 	const yamlText = readFileSync(CONFIG_PATH, 'utf8');
@@ -335,15 +335,15 @@ export async function checkAuthPassword(given) {
  */
 export async function writeAuthPassword(password) {
 	if (readPageAuth()?.fixed) {
-		return 'mot de passe posé par une variable du conteneur : change-le là';
+		return t('mot de passe posé par une variable du conteneur : change-le là');
 	}
-	if (!canEditConfig()) return 'écriture coupée (PREEMDESK_READONLY)';
+	if (!canEditConfig()) return t('écriture coupée (PREEMDESK_READONLY)');
 	const hash = password === null ? '' : await hashPassword(password);
 	const envText = existsSync(ENV_PATH) ? readFileSync(ENV_PATH, 'utf8') : '';
 	const values = { PREEMDESK_AUTH_PASSWORD_HASH: hash };
 	if (readEnvFile().PREEMDESK_AUTH_PASSWORD) Object.assign(values, { PREEMDESK_AUTH_PASSWORD: '' });
 	const next = setEnvValues(envText, values);
-	if (next.errors.length) return 'empreinte impossible à écrire dans .env';
+	if (next.errors.length) return t('empreinte impossible à écrire dans .env');
 	writeEnvFile(next.text);
 	return null;
 }
@@ -381,17 +381,22 @@ function read(previous) {
 	const revision = (previous?.revision ?? 0) + 1;
 	if (!existsSync(CONFIG_PATH)) return { config: CONFIG, revision, errors: [] };
 	try {
-		const { config, errors } = parseConfigText(readFileSync(CONFIG_PATH, 'utf8'), readEnv());
+		const text = readFileSync(CONFIG_PATH, 'utf8');
+		// Un fichier en erreur dit déjà sa langue : ses messages, puis la page de repli, la suivent.
+		const wanted = /^locale:\s*['"]?([\w-]+)/m.exec(text)?.[1];
+		if (wanted) setLocale(wanted);
+		const { config, errors } = parseConfigText(text, readEnv());
 		for (const { key, line, message } of errors) {
-			console.error(`[preemdesk] config ${line ? `ligne ${line}, ` : ''}${key} : ${message}`);
+			console.error(`[preemdesk] config ${line ? t('ligne {line}, ', { line }) : ''}${key} : ${message}`);
 		}
-		return { config: config ?? previous?.config ?? CONFIG, revision, errors };
+		const fallback = wanted ? { ...CONFIG, locale: locale() } : CONFIG;
+		return { config: config ?? previous?.config ?? fallback, revision, errors };
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);
 		return {
 			config: previous?.config ?? CONFIG,
 			revision,
-			errors: [{ key: 'fichier', line: null, message: `lecture impossible : ${message}` }]
+			errors: [{ key: 'fichier', line: null, message: t('lecture impossible : {message}', { message }) }]
 		};
 	}
 }
@@ -452,7 +457,7 @@ export function createConfigIfMissing() {
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);
 		configInitError = message;
-		console.error(`[preemdesk] config non créée : ${message}`);
+		console.error(t('[preemdesk] config non créée : {message}', { message }));
 		return false;
 	}
 }
@@ -577,7 +582,7 @@ function commitPlan(text, plan, prefix, cause) {
 		return {
 			errors: nextEnv.errors.map((name) => ({
 				field: 'env',
-				message: `${name} : valeur impossible à écrire dans .env`
+				message: t('{name} : valeur impossible à écrire dans .env', { name })
 			})),
 			revision
 		};
@@ -589,9 +594,9 @@ function commitPlan(text, plan, prefix, cause) {
 				field: key.replace(`${prefix}.`, ''),
 				message: key.startsWith(prefix)
 					? key.endsWith('.url') || key.endsWith('.href') || key.endsWith('.sensors')
-						? 'adresse invalide : elle commence par http:// ou https://'
+						? t('adresse invalide : elle commence par http:// ou https://')
 						: message
-					: `${line ? `ligne ${line}, ` : ''}${key} : ${message}`
+					: t('{name} : {message}', { name: `${line ? t('ligne {line}, ', { line }) : ''}${key}`, message })
 			})),
 			revision
 		};
@@ -600,7 +605,7 @@ function commitPlan(text, plan, prefix, cause) {
 		if (Object.keys(plan.env).length) writeEnvFile(nextEnv.text);
 		if (plan.text !== text) writeConfigFile(plan.text, cause);
 	} catch {
-		return { errors: [{ field: 'env', message: 'écriture impossible sur le disque' }], revision };
+		return { errors: [{ field: 'env', message: t('écriture impossible sur le disque') }], revision };
 	}
 	store.__preemdeskConfig = load(store.__preemdeskConfig);
 	return { errors: [], revision: store.__preemdeskConfig.revision };
@@ -722,7 +727,7 @@ export function saveHomepageImport(plan) {
 	if (plan.bookmarks.length) {
 		const text = applyBookmarks(configText(), plan.bookmarks);
 		const { errors } = parseConfigText(text, readEnv());
-		if (errors.length) failed.push(`Favoris : ${errors.map((e) => `${e.key} ${e.message}`).join(', ')}`);
+		if (errors.length) failed.push(t('Favoris : {x}', { x: errors.map((e) => `${e.key} ${e.message}`).join(', ') }));
 		else {
 			writeConfigFile(text, 'import');
 			store.__preemdeskConfig = load(store.__preemdeskConfig);

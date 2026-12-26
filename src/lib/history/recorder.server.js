@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { CONFIG_DIR } from '#lib/config/load.server.js';
@@ -85,7 +86,10 @@ export function saveHistory() {
 			// Une fois suffit : l'historique continue en mémoire, et le journal ne déborde pas.
 			if (!state.warned) {
 				console.error(
-					`[preemdesk] historique : écriture impossible dans ${HISTORY_DIR} (${error instanceof Error ? error.message : error})`
+					t('[preemdesk] historique : écriture impossible dans {HISTORY_DIR} ({error})', {
+						HISTORY_DIR,
+						error: error instanceof Error ? error.message : error
+					})
 				);
 			}
 			state.warned = true;
@@ -121,14 +125,19 @@ export function startRecorder(targets) {
 					// Une ligne au journal quand un relevé tombe, et une quand il reprend : un trou dit sa cause.
 					const message = error instanceof Error ? error.message : String(error);
 					if (failing.get(target.id) !== message) {
-						console.warn(`[preemdesk] historique ${target.id} : relevé impossible (${message})`);
+						console.warn(
+							t('[preemdesk] historique {id} : relevé impossible ({message})', {
+								id: target.id,
+								message
+							})
+						);
 					}
 					failing.set(target.id, message);
 					return null;
 				});
 				if (!values) return;
 				if (failing.delete(target.id)) {
-					console.warn(`[preemdesk] historique ${target.id} : relevé repris`);
+					console.warn(t('[preemdesk] historique {id} : relevé repris', { id: target.id }));
 				}
 				archiveOf(target.id, target.measures).add(now, values);
 			})

@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { error } from '@sveltejs/kit';
 import { getConfig } from '#lib/config/load.server.js';
 import { createStarterPanel, panelDataKeys } from '#lib/panels.js';
@@ -15,7 +16,7 @@ export async function load({ params, url, locals }) {
 	const panel =
 		panels.find((/** @type {any} */ item) => item.id === params.id) ??
 		(demo ? createStarterPanel(params.id, config.providers) : null);
-	if (!panel) error(404, 'Panel introuvable');
+	if (!panel) error(404, t('Panel introuvable'));
 
 	const appearance = parseAppearance(url.searchParams, {
 		...DEFAULTS,

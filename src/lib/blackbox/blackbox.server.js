@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
@@ -73,7 +74,9 @@ function writeWhole(path, content) {
 		// Une fois suffit : le disque plein ne remplit pas aussi le journal.
 		if (!state.warned)
 			console.error(
-				`[preemdesk] boîte noire non écrite (${error instanceof Error ? error.message : error})`
+				t('[preemdesk] boîte noire non écrite ({error})', {
+					error: error instanceof Error ? error.message : error
+				})
 			);
 		state.warned = true;
 		return false;

@@ -676,8 +676,8 @@ async function interfaceChoices() {
 					note: about?.name ?? name
 				}));
 			}
-			if (kind === 'proxmox') return [{ id: name, name, note: 'sortie du nœud Proxmox' }];
-			if (kind === 'freebox') return [{ id: name, name: 'Freebox', note: 'ligne' }];
+			if (kind === 'proxmox') return [{ id: name, name, note: t('sortie du nœud Proxmox') }];
+			if (kind === 'freebox') return [{ id: name, name: 'Freebox', note: t('ligne') }];
 			return [];
 		})
 	);
@@ -762,7 +762,7 @@ async function speedData(config, source = null) {
 						up: [],
 						running: false,
 						every: null,
-						error: error instanceof Error ? error.message : 'injoignable'
+						error: error instanceof Error ? error.message : t('injoignable')
 					}))
 				: null,
 		targets: targets.map(({ target, archive }) => {
@@ -877,7 +877,7 @@ async function trafficChoices(own) {
 async function loadTraffic(config, own, range = '24h') {
 	const { main } = own;
 	const first = await machineTraffic(main, own, range);
-	if (!first) throw new Error('aucune machine à relever');
+	if (!first) throw new Error(t('aucune machine à relever'));
 	const others = trafficMachinesOf(config).filter((id) => id !== main);
 	const read = await Promise.all(
 		others.map(async (id) => {
@@ -1172,7 +1172,7 @@ function build(config, revision, providers, named, onlyNames = []) {
 						const err = settled.find((r) => r.status === 'rejected');
 						throw err?.status === 'rejected'
 							? err.reason
-							: new Error('aucune sauvegarde joignable');
+							: new Error(t('aucune sauvegarde joignable'));
 					}
 					return mergeBackupCards(cards);
 				})
@@ -1190,7 +1190,9 @@ function build(config, revision, providers, named, onlyNames = []) {
 				.map((r) => /** @type {PromiseFulfilledResult<any>} */ (r).value);
 			if (!entries.length) {
 				const err = settled.find((r) => r.status === 'rejected');
-				throw err?.status === 'rejected' ? err.reason : new Error('aucune source sync joignable');
+				throw err?.status === 'rejected'
+					? err.reason
+					: new Error(t('aucune source sync joignable'));
 			}
 			const sourceName =
 				syncInstances.length > 1
@@ -1293,7 +1295,7 @@ function build(config, revision, providers, named, onlyNames = []) {
 					const err = settled.find((r) => r.status === 'rejected');
 					throw err?.status === 'rejected'
 						? err.reason
-						: new Error('aucune source IA locale joignable');
+						: new Error(t('aucune source IA locale joignable'));
 				}
 				if (locals.length) local = mergeOllama(locals);
 			}
@@ -1318,7 +1320,7 @@ function build(config, revision, providers, named, onlyNames = []) {
 				const err = settled.find((r) => r.status === 'rejected');
 				throw err?.status === 'rejected'
 					? err.reason
-					: new Error('aucune source CI / automatisation joignable');
+					: new Error(t('aucune source CI / automatisation joignable'));
 			}
 			const sourceName =
 				automationInstances.length > 1
@@ -1373,7 +1375,7 @@ function build(config, revision, providers, named, onlyNames = []) {
 			);
 			if (!settled.some((r) => r.status === 'fulfilled')) {
 				const err = settled.find((r) => r.status === 'rejected');
-				throw err?.status === 'rejected' ? err.reason : new Error('aucune imprimante joignable');
+				throw err?.status === 'rejected' ? err.reason : new Error(t('aucune imprimante joignable'));
 			}
 			const list = settled.map((r, i) =>
 				r.status === 'fulfilled'
@@ -1396,7 +1398,7 @@ function build(config, revision, providers, named, onlyNames = []) {
 							chamber: null,
 							fanPct: null,
 							filaments: [],
-							error: 'Hors ligne',
+							error: t('Hors ligne'),
 							hasSnapshot: false,
 							href: openAddress(printerInstances[i].config)
 						}
@@ -1426,7 +1428,7 @@ function build(config, revision, providers, named, onlyNames = []) {
 			);
 			if (!settled.some((r) => r.status === 'fulfilled')) {
 				const err = settled.find((r) => r.status === 'rejected');
-				throw err?.status === 'rejected' ? err.reason : new Error('aucun KVM joignable');
+				throw err?.status === 'rejected' ? err.reason : new Error(t('aucun KVM joignable'));
 			}
 			const list = settled.map((r, i) =>
 				r.status === 'fulfilled'
@@ -2277,7 +2279,7 @@ function build(config, revision, providers, named, onlyNames = []) {
 					!power &&
 					upsKind && {
 						id: upsKind,
-						name: upsKind === 'nut' ? 'Onduleur (NUT)' : 'Onduleur (apcupsd)'
+						name: upsKind === 'nut' ? t('Onduleur (NUT)') : t('Onduleur (apcupsd)')
 					},
 				found.home && !home && { id: 'homeassistant', name: 'Home Assistant' },
 				found.router && !router && routerKind && { id: routerKind, name: ROUTER_NAMES[routerKind] },
@@ -2856,7 +2858,9 @@ async function readWidget(key, offline, range) {
 				return Promise.allSettled(
 					names.map((name) => {
 						const load = sourcesFor([name]).sources[type];
-						return load ? load(range) : Promise.reject(new Error(`${name} : rien à lire`));
+						return load
+							? load(range)
+							: Promise.reject(new Error(t('{name} : rien à lire', { name })));
 					})
 				).then((results) => merge(results, names, { off }));
 			}

@@ -1,3 +1,5 @@
+import { t } from '#lib/i18n/t.js';
+
 /**
  * Le panneau de l'assistant, partagé entre l'en-tête (qui l'ouvre), ENVOYER À L'IA (boîte noire, alertes, cartes), le
  * shell (MONTRER À L'IA) et la page (qui le pose) : `available` quand un modèle est déclaré et la visite
@@ -24,7 +26,11 @@ export function askAssistant(question, fresh = true) {
  */
 export function askAboutAlert(alert, box) {
 	askAssistant(
-		`Explique l'alerte « ${alert.title} »${alert.meta ? ` (${alert.meta})` : ''}${box ? `, capture ${box} de la boîte noire` : ''} : la cause probable, et quoi vérifier.`
+		t("Explique l'alerte « {title} »{meta}{box} : la cause probable, et quoi vérifier.", {
+			title: alert.title,
+			meta: alert.meta ? ` (${alert.meta})` : '',
+			box: box ? t(', capture {box} de la boîte noire', { box }) : ''
+		})
 	);
 }
 
@@ -39,5 +45,5 @@ const SHELL_MAX = 3900;
 export function showShellOutput(output) {
 	const text = output.trim();
 	const kept = text.length > SHELL_MAX ? `…${text.slice(-SHELL_MAX)}` : text;
-	askAssistant(`Voici la sortie de mon shell :\n${kept}`, false);
+	askAssistant(`${t('Voici la sortie de mon shell :')}\n${kept}`, false);
 }

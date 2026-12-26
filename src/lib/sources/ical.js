@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import * as v from 'valibot';
 import { INSECURE_FIELD } from './common.js';
 
@@ -21,7 +22,9 @@ export default {
 	schema: v.object({
 		url: v.pipe(
 			v.string(),
-			v.regex(/^(https?|webcal):\/\/\S+$/i, 'attendu une adresse en https://, http:// ou webcal://')
+			v.regex(/^(https?|webcal):\/\/\S+$/i, () =>
+				t('attendu une adresse en https://, http:// ou webcal://')
+			)
 		),
 		insecure: v.optional(v.boolean(), false)
 	}),
@@ -36,7 +39,7 @@ export default {
 	accept: (body) =>
 		body.includes('BEGIN:VCALENDAR')
 			? null
-			: { ok: false, message: "La réponse n'est pas un agenda iCal (BEGIN:VCALENDAR absent)." },
+			: { ok: false, message: t("La réponse n'est pas un agenda iCal (BEGIN:VCALENDAR absent).") },
 	cards: ['calendar'],
 	// Une adresse de fichier, pas une page à ouvrir.
 	page: false

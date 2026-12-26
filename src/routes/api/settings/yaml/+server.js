@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { error, json } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { hasSession, readLimitedBody, requireSession } from '#lib/auth/guard.server.js';
@@ -22,8 +23,8 @@ const RawEditSchema = v.strictObject({
 /** Le fichier de config, pour l'éditeur. Une session est exigée, et rien ne se met en cache. */
 export function GET({ cookies, setHeaders }) {
 	setHeaders({ 'cache-control': 'no-store' });
-	if (!canEditConfig()) error(403, 'Écriture de la configuration désactivée');
-	if (!hasSession(cookies)) error(401, 'Session expirée');
+	if (!canEditConfig()) error(403, t('Écriture de la configuration désactivée'));
+	if (!hasSession(cookies)) error(401, t('Session expirée'));
 	return json(readRawConfig());
 }
 
@@ -31,18 +32,18 @@ export function GET({ cookies, setHeaders }) {
 export async function POST({ request, url, cookies }) {
 	requireSession(request, url, cookies, { maxBytes: MAX_BODY_BYTES });
 	const body = await readLimitedBody(request, MAX_BODY_BYTES);
-	if (!body) error(413, 'Fichier trop lourd');
+	if (!body) error(413, t('Fichier trop lourd'));
 	let input;
 	try {
 		input = JSON.parse(new TextDecoder().decode(body));
 	} catch {
-		error(400, 'JSON invalide');
+		error(400, t('JSON invalide'));
 	}
 	const parsed = v.safeParse(RawEditSchema, input);
-	if (!parsed.success) error(400, 'Modification invalide');
+	if (!parsed.success) error(400, t('Modification invalide'));
 	const { revision, text, save, restoredFrom } = parsed.output;
 	if (save && revision !== getConfig().revision) {
-		error(409, "La configuration a changé depuis son ouverture dans l'éditeur");
+		error(409, t("La configuration a changé depuis son ouverture dans l'éditeur"));
 	}
 	const result = checkRawConfig(text, { save, restoredFrom });
 	return json(

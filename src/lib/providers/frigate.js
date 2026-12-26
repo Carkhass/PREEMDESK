@@ -193,8 +193,8 @@ export function createFrigate({ url, login, insecure = false }, request) {
 				if (status >= 400 || !cookie) {
 					throw new Error(
 						status === 401 || status === 400
-							? 'Frigate : identifiants refusés'
-							: `Frigate a refusé la connexion (HTTP ${status})`
+							? t('Frigate : identifiants refusés')
+							: t('Frigate a refusé la connexion (HTTP {status})', { status })
 					);
 				}
 				return cookie;
@@ -224,8 +224,8 @@ export function createFrigate({ url, login, insecure = false }, request) {
 	/** @param {string} path */
 	async function json(path) {
 		const { status, body } = await get(path);
-		if (status === 401) throw new Error('Frigate : identifiants refusés');
-		if (status !== 200) throw new Error(`Frigate a répondu HTTP ${status}`);
+		if (status === 401) throw new Error(t('Frigate : identifiants refusés'));
+		if (status !== 200) throw new Error(t('Frigate a répondu HTTP {status}', { status }));
 		return JSON.parse(body);
 	}
 
@@ -262,8 +262,8 @@ export function createFrigate({ url, login, insecure = false }, request) {
 		/** La version de Frigate, en texte : le test de connexion des réglages, session comprise. */
 		version: async () => {
 			const { status, body } = await get('/api/version', { timeoutMs: 6000 });
-			if (status === 401) throw new Error('Frigate : identifiants refusés');
-			if (status !== 200) throw new Error(`Frigate a répondu HTTP ${status}`);
+			if (status === 401) throw new Error(t('Frigate : identifiants refusés'));
+			if (status !== 200) throw new Error(t('Frigate a répondu HTTP {status}', { status }));
 			return body.trim().slice(0, 40);
 		},
 		/** @param {string[]} [only] */

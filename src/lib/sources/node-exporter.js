@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import * as v from 'valibot';
 import { Http, OPEN_FIELD, Severity } from './common.js';
 
@@ -26,7 +27,7 @@ export default {
 	accept: (body) =>
 		body.includes('node_cpu_seconds_total')
 			? null
-			: { ok: false, message: "ce n'est pas Node Exporter à cette adresse" },
+			: { ok: false, message: t("ce n'est pas Node Exporter à cette adresse") },
 	machine: 'machine Linux',
 	page: false,
 	cards: ['node', 'storage', 'traffic', 'energy']

@@ -172,7 +172,7 @@ export function mapUnraidNode(data, history, now = Date.now()) {
 		// Une mesure par disque, dans la forme des autres : la carte les montre toutes, ou le plus chaud.
 		disks: diskTemperatures(array).map((disk, i) => ({
 			label: disk.name,
-			value: disk.temp === null ? 'au repos' : `${disk.temp} °C`,
+			value: disk.temp === null ? t('au repos') : `${disk.temp} °C`,
 			pct: disk.temp ?? 0,
 			color: DISK_COLORS[i % DISK_COLORS.length],
 			warn: disk.temp !== null && disk.temp >= disk.limit,
@@ -238,7 +238,7 @@ export function mapUnraidStorage(data) {
 				...(bad
 					? {
 							reason: errors
-								? `${errors} erreur${errors > 1 ? 's' : ''}`
+								? t({ one: '{n} erreur', other: '{n} erreurs' }, { n: errors })
 								: status.toLowerCase().replace(/_/g, ' ')
 						}
 					: {}),
@@ -323,7 +323,7 @@ export function createUnraid(config, json) {
 						return ask(UNRAID_BASIC_QUERY);
 					})
 		).then((answer) => {
-			if (answer?.errors?.length && !answer.data) throw new Error('Unraid a refusé la requête');
+			if (answer?.errors?.length && !answer.data) throw new Error(t('Unraid a refusé la requête'));
 			return answer.data;
 		});
 		hit = { at: Date.now(), value };
@@ -346,7 +346,7 @@ export function createUnraid(config, json) {
 				label: 'Unraid'
 			});
 			const metrics = answer?.data?.metrics;
-			if (!metrics) throw new Error('Unraid a refusé la requête');
+			if (!metrics) throw new Error(t('Unraid a refusé la requête'));
 			return {
 				cpu: number(metrics.cpu?.percentTotal),
 				ram: number(metrics.memory?.percentTotal),

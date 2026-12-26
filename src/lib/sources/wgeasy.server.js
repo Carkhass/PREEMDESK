@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { request } from '#lib/providers/http.server.js';
 
 /**
@@ -45,12 +46,12 @@ export async function probe(values, readError) {
 		if (res.status === 200) {
 			const clients = JSON.parse(res.body);
 			const n = Array.isArray(clients) ? clients.length : 0;
-			return { ok: true, message: `wg-easy connecté (${n} client(s) WireGuard).` };
+			return { ok: true, message: t('wg-easy connecté ({n} client(s) WireGuard).', { n }) };
 		}
 		if (res.status === 401 || res.status === 403) {
-			return { ok: false, message: 'refusé par wg-easy (mot de passe invalide)' };
+			return { ok: false, message: t('refusé par wg-easy (mot de passe invalide)') };
 		}
-		return { ok: false, message: `réponse HTTP ${res.status}` };
+		return { ok: false, message: t('réponse HTTP {status}', { status: res.status }) };
 	} catch (error) {
 		return { ok: false, message: readError(error) };
 	}

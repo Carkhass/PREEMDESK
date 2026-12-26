@@ -433,7 +433,8 @@
 								<option value="">{t('Personnalisé')} ({panel.width}×{panel.height})</option>
 							{/if}
 							{#each PANEL_PRESETS as preset (preset.id)}
-								<option value={preset.id}>{preset.label} · {preset.width}×{preset.height}</option>
+								<option value={preset.id}>{t(preset.label)} · {preset.width}×{preset.height}</option
+								>
 							{/each}
 						</select>
 					</label>

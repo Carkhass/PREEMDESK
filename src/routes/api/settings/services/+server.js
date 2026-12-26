@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { error, json } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { requireSession } from '#lib/auth/guard.server.js';
@@ -8,9 +9,9 @@ import { ServicesEditSchema } from '#lib/config/schema.js';
 export async function POST({ request, url, cookies }) {
 	requireSession(request, url, cookies);
 	const parsed = v.safeParse(ServicesEditSchema, await request.json().catch(() => null));
-	if (!parsed.success) error(400, 'Modification invalide');
+	if (!parsed.success) error(400, t('Modification invalide'));
 	if (parsed.output.revision !== getConfig().revision) {
-		error(409, 'La configuration a changé depuis le chargement de la page');
+		error(409, t('La configuration a changé depuis le chargement de la page'));
 	}
 	const result = saveServices(parsed.output.groups);
 	if (result.errors.length) {

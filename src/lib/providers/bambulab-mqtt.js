@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import tls from 'node:tls';
 import { parseHostPort } from './snmp.js';
 
@@ -148,9 +149,9 @@ export function mergeBambuPrint(prev, next) {
 
 /** Messages d'erreur CONNACK standard MQTT 3.1.1. @param {number} code */
 function connackError(code) {
-	if (code === 4 || code === 5) return 'Code d’accès LAN refusé par l’imprimante Bambu Lab';
-	if (code === 3) return 'Service MQTT Bambu Lab indisponible';
-	return `Connexion MQTT refusée (code ${code})`;
+	if (code === 4 || code === 5) return t('Code d’accès LAN refusé par l’imprimante Bambu Lab');
+	if (code === 3) return t('Service MQTT Bambu Lab indisponible');
+	return t('Connexion MQTT refusée (code {code})', { code });
 }
 
 /**
@@ -166,7 +167,7 @@ export async function readBambuStatus({
 	fresh = false
 }) {
 	const cleanSerial = String(serial ?? '').trim();
-	if (!cleanSerial) throw new Error('Numéro de série Bambu Lab manquant');
+	if (!cleanSerial) throw new Error(t('Numéro de série Bambu Lab manquant'));
 	const { host: targetHost, port } = parseHostPort(host, BAMBU_PORT);
 	const cacheKey = `${targetHost}:${port}/${cleanSerial}`;
 	const cached = reportCache.get(cacheKey);
@@ -208,7 +209,12 @@ export async function readBambuStatus({
 
 		const mainTimer = setTimeout(() => {
 			if (gotPrint) finish(null);
-			else finish(new Error(`Délai dépassé sur ${targetHost}:${port} (vérifie le mode LAN)`));
+			else
+				finish(
+					new Error(
+						t('Délai dépassé sur {targetHost}:{port} (vérifie le mode LAN)', { targetHost, port })
+					)
+				);
 		}, timeoutMs);
 
 		const socket = tls.connect(

@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { request } from '#lib/providers/http.server.js';
 
 /**
@@ -43,12 +44,12 @@ export async function probe(values, readError) {
 		if (res.status === 200) {
 			const list = JSON.parse(res.body);
 			const n = Array.isArray(list) ? list.length : 0;
-			return { ok: true, message: `Duplicati connecté (${n} jeu(x) de sauvegarde).` };
+			return { ok: true, message: t('Duplicati connecté ({n} jeu(x) de sauvegarde).', { n }) };
 		}
 		if (res.status === 401 || res.status === 403) {
-			return { ok: false, message: 'refusé par Duplicati (mot de passe ou jeton invalide)' };
+			return { ok: false, message: t('refusé par Duplicati (mot de passe ou jeton invalide)') };
 		}
-		return { ok: false, message: `réponse HTTP ${res.status}` };
+		return { ok: false, message: t('réponse HTTP {status}', { status: res.status }) };
 	} catch (error) {
 		return { ok: false, message: readError(error) };
 	}

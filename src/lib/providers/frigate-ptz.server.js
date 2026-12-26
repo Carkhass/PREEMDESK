@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { WebSocket } from 'ws';
 
 /** Un ordre qui n'est pas parti dans ce délai est abandonné : la caméra reste où elle est. */
@@ -20,7 +21,7 @@ export function sendPtz(target, camera, payload) {
 		});
 		const timer = setTimeout(() => {
 			socket.terminate();
-			reject(new Error('Frigate ne répond pas'));
+			reject(new Error(t('Frigate ne répond pas')));
 		}, SEND_MS);
 		socket.on('open', () => {
 			socket.send(JSON.stringify({ topic: `${camera}/ptz`, payload }), () => {

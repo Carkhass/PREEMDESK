@@ -27,11 +27,18 @@ export function mapBeszel(records, wanted) {
 		: items[0];
 	if (!system) {
 		throw new Error(
-			wanted ? `Beszel ne connaît pas la machine ${wanted}` : 'Beszel : aucune machine'
+			wanted
+				? t('Beszel ne connaît pas la machine {wanted}', { wanted })
+				: t('Beszel : aucune machine')
 		);
 	}
 	if (system.status !== 'up')
-		throw new Error(`Beszel : ${system.name} ${system.status ?? 'injoignable'}`);
+		throw new Error(
+			t('{name} : {message}', {
+				name: 'Beszel',
+				message: `${system.name} ${system.status ?? t('injoignable')}`
+			})
+		);
 	const info = system.info ?? {};
 	const rate = num(info.bb) ?? (num(info.b) === null ? null : info.b * 1e6);
 	const disk = num(info.dp);
@@ -40,7 +47,7 @@ export function mapBeszel(records, wanted) {
 	const threads = num(info.t) ?? num(info.c);
 	return {
 		name: String(system.name ?? info.h ?? 'beszel').toUpperCase(),
-		spec: [info.m, threads ? `${threads}t` : null, info.k ? `noyau ${info.k}` : null]
+		spec: [info.m, threads ? `${threads}t` : null, info.k ? t('noyau {k}', { k: info.k }) : null]
 			.filter(Boolean)
 			.join(' · '),
 		uptime: num(info.u) === null ? '—' : formatUptime(info.u),

@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { maskSecrets } from '#lib/blackbox/logs.js';
@@ -47,7 +48,10 @@ function save(entries) {
 		renameSync(`${PATH}.tmp`, PATH);
 	} catch (error) {
 		console.error(
-			`[assistant] journal : écriture impossible dans ${HISTORY_DIR} (${error instanceof Error ? error.message : error})`
+			t('[assistant] journal : écriture impossible dans {HISTORY_DIR} ({error})', {
+				HISTORY_DIR,
+				error: error instanceof Error ? error.message : error
+			})
 		);
 	}
 }

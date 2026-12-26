@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { SEVERITIES } from '#lib/sources/common.js';
 
 /**
@@ -16,12 +17,12 @@ export function prometheusText({ configErrors, services, alerts }) {
 	/** @param {string} name @param {string} type @param {string} help */
 	const head = (name, type, help) => lines.push(`# HELP ${name} ${help}`, `# TYPE ${name} ${type}`);
 
-	head('preemdesk_up', 'gauge', 'Preemdesk répond.');
+	head('preemdesk_up', 'gauge', t('Preemdesk répond.'));
 	lines.push('preemdesk_up 1');
 	head(
 		'preemdesk_config_errors',
 		'gauge',
-		'Erreurs du YAML ; la dernière version valide reste en service.'
+		t('Erreurs du YAML ; la dernière version valide reste en service.')
 	);
 	lines.push(`preemdesk_config_errors ${configErrors}`);
 
@@ -31,11 +32,15 @@ export function prometheusText({ configErrors, services, alerts }) {
 		(service) => service.state !== 'unknown' && service.state !== 'stopped'
 	);
 	if (watched.length) {
-		head('preemdesk_service_up', 'gauge', 'Le service répond normalement (1), ou non (0).');
+		head('preemdesk_service_up', 'gauge', t('Le service répond normalement (1), ou non (0).'));
 		for (const service of watched) {
 			lines.push(`preemdesk_service_up${labels(service)} ${service.state === 'up' ? 1 : 0}`);
 		}
-		head('preemdesk_service_latency_seconds', 'gauge', 'Durée de la dernière réponse du service.');
+		head(
+			'preemdesk_service_latency_seconds',
+			'gauge',
+			t('Durée de la dernière réponse du service.')
+		);
 		for (const service of watched) {
 			const ms = service.spark?.at(-1);
 			if (service.state !== 'off' && typeof ms === 'number' && ms > 0) {
@@ -45,12 +50,12 @@ export function prometheusText({ configErrors, services, alerts }) {
 	}
 
 	if (Array.isArray(alerts)) {
-		head('preemdesk_alerts', 'gauge', 'Alertes en cours, par gravité, hors sourdine.');
+		head('preemdesk_alerts', 'gauge', t('Alertes en cours, par gravité, hors sourdine.'));
 		for (const severity of SEVERITIES) {
 			const count = alerts.filter((alert) => alert.severity === severity && !alert.muted).length;
 			lines.push(`preemdesk_alerts{severity="${severity}"} ${count}`);
 		}
-		head('preemdesk_alerts_muted', 'gauge', 'Alertes en cours mises en sourdine.');
+		head('preemdesk_alerts_muted', 'gauge', t('Alertes en cours mises en sourdine.'));
 		lines.push(`preemdesk_alerts_muted ${alerts.filter((alert) => alert.muted).length}`);
 	}
 	return `${lines.join('\n')}\n`;

@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { truenasLink } from '#lib/providers/truenas-rpc.server.js';
 
 /**
@@ -17,12 +18,16 @@ export async function probe(values, readError) {
 		const info = await link.call('system.info');
 		return {
 			ok: true,
-			message: `connecté en ${Date.now() - started} ms · ${info?.hostname ?? 'TrueNAS'} (${info?.version ?? '?'})`
+			message: t('connecté en {ms} ms · {hostname} ({version})', {
+				ms: Date.now() - started,
+				hostname: info?.hostname ?? 'TrueNAS',
+				version: info?.version ?? '?'
+			})
 		};
 	} catch (error) {
 		const message = error instanceof Error ? error.message : '';
 		if (/Unexpected server response: 40[045]/.test(message)) {
-			return { ok: false, message: "pas d'API TrueNAS 25.04 ou plus à cette adresse" };
+			return { ok: false, message: t("pas d'API TrueNAS 25.04 ou plus à cette adresse") };
 		}
 		return { ok: false, message: message.startsWith('TrueNAS') ? message : readError(error) };
 	}

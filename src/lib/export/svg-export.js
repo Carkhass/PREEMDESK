@@ -1,3 +1,5 @@
+import { t } from '#lib/i18n/t.js';
+
 /**
  * Utilitaires d'export SVG / PNG et d'anonymisation déterministe pour Topologie 3D, Mur 2D et Réseau local.
  */
@@ -276,7 +278,7 @@ export function serializeSvgElement(sourceSvg, options = {}) {
 	stamp.textContent = [
 		options.title || 'PREEMDESK // EXPORT',
 		new Date().toISOString().slice(0, 10),
-		options.anonymized || options.stampTag === 'ANONYMISÉ' ? 'ANONYMISÉ' : options.stampTag || ''
+		options.anonymized ? t('ANONYMISÉ') : options.stampTag || ''
 	]
 		.filter(Boolean)
 		.join(' · ');
@@ -383,11 +385,11 @@ export async function downloadSvgAsPng(filename, svgString, width, height) {
 		canvas.width = Math.max(1, Math.round(width * scale));
 		canvas.height = Math.max(1, Math.round(height * scale));
 		const ctx = canvas.getContext('2d');
-		if (!ctx) throw new Error('Canvas 2D indisponible');
+		if (!ctx) throw new Error(t('Canvas 2D indisponible'));
 		ctx.scale(scale, scale);
 		ctx.drawImage(/** @type {HTMLImageElement} */ (img), 0, 0, width, height);
 		const pngBlob = await new Promise((resolve, reject) =>
-			canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG vide'))), 'image/png')
+			canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(t('PNG vide')))), 'image/png')
 		);
 		downloadBlob(filename, /** @type {Blob} */ (pngBlob));
 	} finally {

@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { error, json } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { requireSession } from '#lib/auth/guard.server.js';
@@ -10,7 +11,7 @@ import { sourceById } from '#lib/config/sources.js';
 export async function POST({ request, url, cookies }) {
 	requireSession(request, url, cookies);
 	const parsed = v.safeParse(SourceEditSchema, await request.json().catch(() => null));
-	if (!parsed.success) error(400, 'Modification invalide');
+	if (!parsed.success) error(400, t('Modification invalide'));
 	const { revision, id, remove } = parsed.output;
 	const kind = parsed.output.kind ?? id;
 	// Un appairage de Freebox : sa référence devient le jeton reçu, qui n'est jamais passé par le navigateur.
@@ -21,9 +22,9 @@ export async function POST({ request, url, cookies }) {
 					key: redeemPairing(parsed.output.values?.key, parsed.output.values?.url)
 				}
 			: parsed.output.values;
-	if (!sourceById(kind)) error(400, 'Source inconnue');
+	if (!sourceById(kind)) error(400, t('Source inconnue'));
 	if (revision !== getConfig().revision) {
-		error(409, 'La configuration a changé depuis le chargement de la page');
+		error(409, t('La configuration a changé depuis le chargement de la page'));
 	}
 	const result = remove ? deleteSource(id) : saveSource(id, values, kind);
 	if (result.errors.length) {

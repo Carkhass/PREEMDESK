@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { UPS_RANGES } from '#lib/providers/nut.js';
 import { MAX_DONE_COUNT, SOURCE_NAME } from '#lib/config/instances.js';
 import { LENSES, LINK_KINDS, NODE_KINDS } from '#lib/providers/graph.js';
@@ -49,7 +50,7 @@ const Appearance = v.partial(
 			v.string(),
 			v.check(
 				(name) => name === '' || isWallpaperChoice(name),
-				'fond inconnu : un fond livré (circuit, synthetic, mesh, city-bokeh, cybercity-bokeh) ou un fichier en minuscules, chiffres et tirets, en .jpg, .png ou .webp'
+				() => t('fond inconnu : un fond livré (circuit, synthetic, mesh, city-bokeh, cybercity-bokeh) ou un fichier en minuscules, chiffres et tirets, en .jpg, .png ou .webp')
 			)
 		),
 		cards: choice('cards'),
@@ -71,7 +72,7 @@ const Appearance = v.partial(
 		trafficRange: choice('trafficRange'),
 		terminalHide: v.pipe(
 			v.string(),
-			v.regex(/^[\p{L},]*$/u, 'noms de sources séparés par des virgules, sans espace')
+			v.regex(/^[\p{L},]*$/u, () => t('noms de sources séparés par des virgules, sans espace'))
 		),
 		serviceSort: choice('serviceSort'),
 		serviceSize: choice('serviceSize'),
@@ -99,12 +100,12 @@ const Appearance = v.partial(
 		headerWeather: v.boolean(),
 		accent: v.pipe(
 			v.string(),
-			v.regex(HEX_COLOR, 'une couleur #rrggbb, ex. #ff9f1c'),
+			v.regex(HEX_COLOR, () => t('une couleur #rrggbb, ex. #ff9f1c')),
 			v.check(isReadableColor, darkColorMessage)
 		),
 		second: v.pipe(
 			v.string(),
-			v.check((text) => text === '' || HEX_COLOR.test(text), 'une couleur #rrggbb, ou vide'),
+			v.check((text) => text === '' || HEX_COLOR.test(text), () => t('une couleur #rrggbb, ou vide')),
 			v.check((text) => text === '' || isReadableColor(text), darkColorMessage)
 		),
 		showRefresh: v.boolean(),
@@ -140,10 +141,10 @@ const Ambiances = v.pipe(
 /** Une adresse ou une plage, IPv4 ou IPv6 : `192.168.1.0/24`, `fd00::/8`, `192.168.1.42`. */
 const AddressRange = v.pipe(
 	v.string(),
-	v.check((text) => parseRange(text) !== null, 'attendu une adresse ou une plage, ex. 192.168.1.0/24')
+	v.check((text) => parseRange(text) !== null, () => t('attendu une adresse ou une plage, ex. 192.168.1.0/24'))
 );
 /** Une adresse http(s), après interpolation de `${VAR}`. */
-const NotifyUrl = v.pipe(v.string(), v.regex(/^https?:\/\/\S+$/, 'une adresse http:// ou https://'));
+const NotifyUrl = v.pipe(v.string(), v.regex(/^https?:\/\/\S+$/, () => t('une adresse http:// ou https://')));
 const FeedName = v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(30));
 const NotifyCommon = {
 	min: v.optional(v.picklist(['warning', 'critical'])),
@@ -153,7 +154,7 @@ const NotifyCommon = {
 	quiet: v.optional(
 		v.pipe(
 			v.string(),
-			v.check((text) => hoursRange(text) !== null, 'une plage d’heures, ex. 23-7 ou 22:30-6:45')
+			v.check((text) => hoursRange(text) !== null, () => t('une plage d’heures, ex. 23-7 ou 22:30-6:45'))
 		)
 	)
 };
@@ -199,7 +200,7 @@ const NotifyDestination = v.variant('kind', [
 		room: v.pipe(
 			v.string(),
 			v.trim(),
-			v.regex(/^![^:\s]+:[^\s]+$/, 'un identifiant de salon Matrix, ex. !abc123:matrix.org')
+			v.regex(/^![^:\s]+:[^\s]+$/, () => t('un identifiant de salon Matrix, ex. !abc123:matrix.org'))
 		),
 		token: v.pipe(v.string(), v.nonEmpty()),
 		...NotifyCommon
@@ -214,7 +215,7 @@ const NotifyDestination = v.variant('kind', [
 	}),
 	v.object({
 		kind: v.literal('telegram'),
-		token: v.pipe(v.string(), v.regex(/^\d+:[\w-]+$/, 'un jeton de bot : 123456:ABC…')),
+		token: v.pipe(v.string(), v.regex(/^\d+:[\w-]+$/, () => t('un jeton de bot : 123456:ABC…'))),
 		chat: v.union([v.pipe(v.string(), v.nonEmpty()), v.number()]),
 		// On y parle aussi à l'assistant, en privé avec le bot (src/lib/assistant/telegram.server.js).
 		assistant: v.optional(v.boolean()),
@@ -224,7 +225,7 @@ const NotifyDestination = v.variant('kind', [
 
 const MaintenanceWhen = v.pipe(
 	v.string(),
-	v.check((text) => parseWhen(text) !== null, 'une date et une heure : 2026-11-30 02:00')
+	v.check((text) => parseWhen(text) !== null, () => t('une date et une heure : 2026-11-30 02:00'))
 );
 const Maintenance = v.pipe(
 	v.object({
@@ -236,20 +237,20 @@ const Maintenance = v.pipe(
 		to: v.optional(MaintenanceWhen),
 		days: v.optional(
 			v.pipe(
-				v.array(v.picklist(UPTIME_DAYS, 'un jour : mon, tue, wed, thu, fri, sat ou sun')),
+				v.array(v.picklist(UPTIME_DAYS, () => t('un jour : mon, tue, wed, thu, fri, sat ou sun'))),
 				v.maxLength(7)
 			)
 		),
 		hours: v.optional(
 			v.pipe(
 				v.string(),
-				v.check((text) => hoursRange(text) !== null, 'des heures : 3-5, 23:30-1')
+				v.check((text) => hoursRange(text) !== null, () => t('des heures : 3-5, 23:30-1'))
 			)
 		)
 	}),
 	v.check(
 		(window) => !!(window.from || window.to || window.days || window.hours),
-		'une plage (from, to) ou un créneau (days, hours)'
+		() => t('une plage (from, to) ou un créneau (days, hours)')
 	)
 );
 
@@ -257,7 +258,7 @@ const Service = v.object({
 	name: v.pipe(v.string(), v.nonEmpty()),
 	mono: v.optional(v.string()),
 	// Le logo, quand le nom et l'adresse ne suffisent pas à le trouver.
-	icon: v.optional(v.picklist(Object.keys(LOGOS), 'un logo connu, ex. sonarr')),
+	icon: v.optional(v.picklist(Object.keys(LOGOS), () => t('un logo connu, ex. sonarr'))),
 	href: Http,
 	meta: v.optional(v.string()),
 	// `false` : pas de surveillance. Par défaut, c'est `href` qui est testé.
@@ -273,7 +274,7 @@ const Service = v.object({
 
 const DeskId = v.pipe(
 	v.string(),
-	v.regex(/^[a-z0-9-]{1,32}$/, 'minuscules, chiffres et tirets, 32 caractères au plus')
+	v.regex(/^[a-z0-9-]{1,32}$/, () => t('minuscules, chiffres et tirets, 32 caractères au plus'))
 );
 const DeskName = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(24));
 const TabList = v.pipe(v.array(v.picklist(TAB_TYPES)), v.minLength(1));
@@ -284,7 +285,7 @@ const Cells = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(400));
 
 const Mac = v.pipe(
 	v.string(),
-	v.check((mac) => macOf(mac) !== null, 'une adresse MAC, comme aa:bb:cc:dd:ee:ff')
+	v.check((mac) => macOf(mac) !== null, () => t('une adresse MAC, comme aa:bb:cc:dd:ee:ff'))
 );
 
 /** Le plateau d'une disposition : sa taille en cases quand elle a été réglée. */
@@ -334,7 +335,7 @@ const Widget = v.object({
 	// Les sources que lit la carte, par leur nom sous `providers` ; sans elle, celles par défaut.
 	sources: v.optional(
 		v.pipe(
-			v.array(v.pipe(v.string(), v.regex(SOURCE_NAME, 'nom de source invalide'))),
+			v.array(v.pipe(v.string(), v.regex(SOURCE_NAME, () => t('nom de source invalide')))),
 			v.minLength(1)
 		)
 	),
@@ -345,7 +346,7 @@ const StatusRef = v.pipe(
 	v.string(),
 	v.regex(
 		/^(service|check|guest|container):.+/,
-		'attendu : service:Nom, check:Nom, guest:ID ou container:Nom'
+		() => t('attendu : service:Nom, check:Nom, guest:ID ou container:Nom')
 	)
 );
 const TopologyId = v.pipe(v.union([v.string(), v.number()]), v.transform(String));
@@ -389,7 +390,7 @@ const Topology = v.pipe(
 		const known = (id) =>
 			ids.has(id) || id === 'host' || /^\d+$/.test(id) || /^[a-z0-9][a-z0-9-]*\/(host|\d+)$/.test(id);
 		return topology.links.every((link) => known(link.from) && known(link.to));
-	}, "un lien vise un nœud inconnu : attendu un id de nœud, « host », le numéro d'un invité, ou pour un autre Proxmox « source/host » et « source/numéro »")
+	}, () => t("un lien vise un nœud inconnu : attendu un id de nœud, « host », le numéro d'un invité, ou pour un autre Proxmox « source/host » et « source/numéro »"))
 );
 
 /**
@@ -401,22 +402,22 @@ export function layoutProblem(layout) {
 	const screens = /** @type {{ plateau?: unknown, widgets: any[] }[] | undefined} */ (
 		/** @type {any} */ (layout).screens
 	);
-	if (screens?.length && !layout.plateau) return 'screens : seulement pour une disposition en plateau';
+	if (screens?.length && !layout.plateau) return t('screens : seulement pour une disposition en plateau');
 	for (const [i, screen] of (screens ?? []).entries()) {
 		const loose = screen.widgets.findIndex(
 			(w) => w.x === undefined || w.y === undefined || w.w === undefined || w.h === undefined
 		);
-		if (loose !== -1) return `écran ${i + 1}, carte ${loose + 1} : chaque carte demande x, y, w et h`;
+		if (loose !== -1) return t('écran {i}, carte {loose} : chaque carte demande x, y, w et h', { i: i + 1, loose: loose + 1 });
 	}
 	if (layout.plateau) {
 		const loose = layout.widgets.findIndex(
 			(w) => w.x === undefined || w.y === undefined || w.w === undefined || w.h === undefined
 		);
-		return loose === -1 ? null : `carte ${loose + 1} : sur un plateau, chaque carte demande x, y, w et h`;
+		return loose === -1 ? null : t('carte {loose} : sur un plateau, chaque carte demande x, y, w et h', { loose: loose + 1 });
 	}
-	if (!layout.columns?.length) return 'columns ou plateau : la disposition doit en avoir un';
+	if (!layout.columns?.length) return t('columns ou plateau : la disposition doit en avoir un');
 	const loose = layout.widgets.findIndex((w) => w.col === undefined);
-	return loose === -1 ? null : `carte ${loose + 1} : en colonnes, chaque carte demande col`;
+	return loose === -1 ? null : t('carte {loose} : en colonnes, chaque carte demande col', { loose: loose + 1 });
 }
 
 const LayoutFields = {
@@ -432,7 +433,7 @@ const LayoutFields = {
 };
 const checkLayout = v.check(
 	(/** @type {any} */ layout) => layoutProblem(layout) === null,
-	(issue) => layoutProblem(/** @type {any} */ (issue.input)) ?? 'disposition invalide'
+	(issue) => layoutProblem(/** @type {any} */ (issue.input)) ?? t('disposition invalide')
 );
 
 /** Une liste de clés de cartes (`node`, `storage@nas`). */
@@ -501,7 +502,7 @@ export const ConfigSchema = v.object({
 	logo: v.optional(
 		v.pipe(
 			v.string(),
-			v.regex(/^(https?:\/\/|\/)/, 'attendu une adresse http(s) ou un chemin qui commence par /')
+			v.regex(/^(https?:\/\/|\/)/, () => t('attendu une adresse http(s) ou un chemin qui commence par /'))
 		)
 	),
 	locale: v.optional(v.string(), 'fr-FR'),
@@ -548,7 +549,7 @@ export const ConfigSchema = v.object({
 						name: v.optional(FeedName),
 						file: v.pipe(
 							v.string(),
-							v.regex(/^[\w-]+(\.[\w-]+)*\.txt$/, 'un nom de fichier .txt, sans dossier (choom.txt)')
+							v.regex(/^[\w-]+(\.[\w-]+)*\.txt$/, () => t('un nom de fichier .txt, sans dossier (choom.txt)'))
 						),
 						every: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(50)))
 					})
@@ -589,7 +590,7 @@ export const ConfigSchema = v.object({
 			offPeakHours: v.optional(
 				v.pipe(
 					v.string(),
-					v.check((text) => hoursRange(text) !== null, 'une plage d’heures, ex. 22-6 ou 22:30-6:30')
+					v.check((text) => hoursRange(text) !== null, () => t('une plage d’heures, ex. 22-6 ou 22:30-6:30'))
 				)
 			),
 			tariffEntity: v.optional(v.pipe(v.string(), v.regex(ENTITY_ID))),
@@ -619,7 +620,7 @@ export const ConfigSchema = v.object({
 				v.pipe(
 					v.string(),
 					v.trim(),
-					v.regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i, 'nom de domaine attendu (ex. monlab.fr)')
+					v.regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i, () => t('nom de domaine attendu (ex. monlab.fr)'))
 				)
 			),
 			v.maxLength(30)
@@ -644,12 +645,12 @@ export const ConfigSchema = v.object({
 					diskPercent === undefined ||
 					diskCriticalPercent === undefined ||
 					diskCriticalPercent > diskPercent,
-				'diskCriticalPercent doit dépasser diskPercent'
+				() => t('diskCriticalPercent doit dépasser diskPercent')
 			),
 			v.check(
 				({ cpuTemp, cpuTempClear }) =>
 					cpuTempClear === undefined || cpuTempClear < (cpuTemp ?? 85),
-				'cpuTempClear doit rester sous cpuTemp (85 par défaut)'
+				() => t('cpuTempClear doit rester sous cpuTemp (85 par défaut)')
 			)
 		)
 	),
@@ -679,7 +680,7 @@ export const ConfigSchema = v.object({
 		v.pipe(
 			v.array(
 				v.object({
-					id: v.pipe(v.string(), v.regex(PANEL_ID, 'minuscules, chiffres et tirets')),
+					id: v.pipe(v.string(), v.regex(PANEL_ID, () => t('minuscules, chiffres et tirets'))),
 					name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(32)),
 					width: v.optional(v.pipe(v.number(), v.integer(), v.minValue(240), v.maxValue(3840)), 1280),
 					height: v.optional(v.pipe(v.number(), v.integer(), v.minValue(180), v.maxValue(3840)), 400),
@@ -730,7 +731,7 @@ export const ConfigSchema = v.object({
 				})
 			),
 			v.maxLength(16),
-			v.check((list) => new Set(list.map((p) => p.id)).size === list.length, 'Un panel en double')
+			v.check((list) => new Set(list.map((p) => p.id)).size === list.length, () => t('Un panel en double'))
 		)
 	),
 	// L'accès à la page (src/lib/auth/page-auth.js) : qui doit s'identifier, et l'en-tête d'un proxy
@@ -740,7 +741,7 @@ export const ConfigSchema = v.object({
 			zones: v.optional(v.picklist(['outside', 'all'])),
 			edit: v.optional(v.picklist(['lan', 'admin'])),
 			header: v.optional(
-				v.pipe(v.string(), v.regex(/^[A-Za-z0-9-]{1,64}$/, 'un nom d’en-tête HTTP'))
+				v.pipe(v.string(), v.regex(/^[A-Za-z0-9-]{1,64}$/, () => t('un nom d’en-tête HTTP')))
 			)
 		})
 	),
@@ -750,7 +751,7 @@ export const ConfigSchema = v.object({
 			v.objectWithRest(NAMED_PROVIDERS, EXTRA_PROVIDER),
 			v.check(
 				(providers) => Object.keys(providers).every((name) => SOURCE_NAME.test(name)),
-				'nom de source invalide : minuscules, chiffres et tirets, 32 caractères au plus'
+				() => t('nom de source invalide : minuscules, chiffres et tirets, 32 caractères au plus')
 			)
 		),
 		{}
@@ -784,7 +785,7 @@ export const ConfigSchema = v.object({
 							v.trim(),
 							v.nonEmpty(),
 							v.maxLength(253),
-							v.regex(/^[a-zA-Z0-9.-]+$/, 'adresse IPv4 ou nom d’hôte attendu')
+							v.regex(/^[a-zA-Z0-9.-]+$/, () => t('adresse IPv4 ou nom d’hôte attendu'))
 						)
 					),
 					port: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(65535)))
@@ -817,13 +818,13 @@ export const ConfigSchema = v.object({
 						}),
 						v.check(
 							(/** @type {any} */ desk) => Boolean(desk.labels) || layoutProblem(desk) === null,
-							(issue) => layoutProblem(/** @type {any} */ (issue.input)) ?? 'disposition invalide'
+							(issue) => layoutProblem(/** @type {any} */ (issue.input)) ?? t('disposition invalide')
 						)
 					)
 				),
 				v.check(
 					(desks) => new Set(desks.map((desk) => desk.id).filter(Boolean)).size === desks.filter((desk) => desk.id).length,
-					'deux desks portent le même id'
+					() => t('deux desks portent le même id')
 				)
 			)
 		)
@@ -934,7 +935,7 @@ const MobileOrder = v.pipe(
 				(key) =>
 					WIDGET_TYPES.includes(key.split('@')[0]) &&
 					(key.split('@')[1] ?? '').split('+').every((name) => name === '' || SOURCE_NAME.test(name)),
-				'carte inconnue'
+				() => t('carte inconnue')
 			)
 		)
 	),
@@ -1062,7 +1063,7 @@ export const EditsSchema = v.object({
 				v.nullable(
 					v.pipe(
 						v.string(),
-						v.check((text) => hoursRange(text) !== null, 'une plage d’heures, ex. 22-6')
+						v.check((text) => hoursRange(text) !== null, () => t('une plage d’heures, ex. 22-6'))
 					)
 				)
 			),
@@ -1078,7 +1079,7 @@ export const EditsSchema = v.object({
 			machines: v.pipe(
 				v.array(v.pipe(v.string(), v.regex(MACHINE_ID))),
 				v.maxLength(MAX_MACHINES),
-				v.check((list) => new Set(list).size === list.length, 'Une machine en double')
+				v.check((list) => new Set(list).size === list.length, () => t('Une machine en double'))
 			),
 			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
 		})
@@ -1092,7 +1093,7 @@ export const EditsSchema = v.object({
 			interfaces: v.pipe(
 				v.array(v.pipe(v.string(), v.regex(INTERFACE_ID))),
 				v.maxLength(MAX_INTERFACES),
-				v.check((list) => new Set(list).size === list.length, 'Une interface en double')
+				v.check((list) => new Set(list).size === list.length, () => t('Une interface en double'))
 			),
 			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
 		})
@@ -1106,7 +1107,7 @@ export const EditsSchema = v.object({
 			entities: v.pipe(
 				v.array(v.pipe(v.string(), v.regex(ENTITY_ID))),
 				v.maxLength(MAX_ENTITIES),
-				v.check((list) => new Set(list).size === list.length, 'Une entité en double')
+				v.check((list) => new Set(list).size === list.length, () => t('Une entité en double'))
 			),
 			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
 		})
@@ -1133,7 +1134,7 @@ export const EditsSchema = v.object({
 						])
 					)
 				),
-				v.check((alerts) => Object.keys(alerts).length <= MAX_ENTITIES, 'Trop d’entités')
+				v.check((alerts) => Object.keys(alerts).length <= MAX_ENTITIES, () => t('Trop d’entités'))
 			),
 			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
 		})
@@ -1195,7 +1196,7 @@ export const EditsSchema = v.object({
 				v.maxLength(24),
 				v.check(
 					(list) => new Set(list.map((field) => field.path)).size === list.length,
-					'Un champ en double'
+					() => t('Un champ en double')
 				)
 			),
 			// La condition qui met la carte en défaut et lève une alerte : un champ de la réponse, une comparaison.
@@ -1260,7 +1261,7 @@ export const EditsSchema = v.object({
 				({ type, hide }) =>
 					new Set(hide).size === hide.length &&
 					hide.every((key) => CARD_FIELDS[type].some(([known]) => known === key)),
-				'Un bloc inconnu de cette carte'
+				() => t('Un bloc inconnu de cette carte')
 			)
 		)
 	),
@@ -1271,8 +1272,8 @@ export const EditsSchema = v.object({
 			v.array(v.object({ id: DeskId, name: DeskName })),
 			v.minLength(1),
 			v.maxLength(12),
-			v.check((list) => list[0].id === FIRST_DESK_ID, 'Le premier desk reste le premier'),
-			v.check((list) => new Set(list.map(({ id }) => id)).size === list.length, 'Un desk en double')
+			v.check((list) => list[0].id === FIRST_DESK_ID, () => t('Le premier desk reste le premier')),
+			v.check((list) => new Set(list.map(({ id }) => id)).size === list.length, () => t('Un desk en double'))
 		)
 	),
 	// L'ordre des cartes d'un desk sur téléphone ; `null` le rend à l'ordre commun.

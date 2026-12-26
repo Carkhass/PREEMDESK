@@ -390,7 +390,7 @@ export function mapTraffic(allPoints, status, range = '24h', node = '') {
 	return {
 		range,
 		name: node.toUpperCase(),
-		kind: 'nœud',
+		kind: t('nœud'),
 		...trafficSeries(allPoints, range, {
 			cpu: (p) => toPercent(p.cpu),
 			ram: (p) => (p.memtotal ? (p.memused / p.memtotal) * 100 : null),
@@ -424,7 +424,7 @@ export function mapGuestTraffic(allPoints, guest, range = '24h') {
 		io: series.io.some((value) => value !== null) ? series.io : null,
 		note: [
 			`${kind} ${guest.vmid}`,
-			guest.maxcpu ? `${guest.maxcpu} cœur${guest.maxcpu > 1 ? 's' : ''}` : null,
+			guest.maxcpu ? t({ one: '{n} cœur', other: '{n} cœurs' }, { n: guest.maxcpu }) : null,
 			guest.maxmem ? formatBytes(guest.maxmem) : null
 		]
 			.filter(Boolean)
@@ -441,7 +441,7 @@ export function mapGuestTraffic(allPoints, guest, range = '24h') {
  */
 export function mapMachines(node, resources) {
 	return [
-		{ id: '', name: node.toUpperCase(), kind: 'nœud', running: true },
+		{ id: '', name: node.toUpperCase(), kind: t('nœud'), running: true },
 		...resources
 			.filter((guest) => !guest.template)
 			.sort((a, b) => a.vmid - b.vmid)
@@ -487,7 +487,7 @@ export function createProxmox(options, request, readSensors) {
 			headers: { Authorization: `PVEAPIToken=${token}` },
 			insecure
 		}).then(({ status, body }) => {
-			if (status !== 200) throw new Error(`Proxmox a répondu HTTP ${status}`);
+			if (status !== 200) throw new Error(t('Proxmox a répondu HTTP {status}', { status }));
 			return JSON.parse(body).data;
 		});
 
@@ -725,7 +725,7 @@ export function createProxmox(options, request, readSensors) {
 			const guest = resources.find(
 				(/** @type {any} */ item) => String(item.vmid) === vmid && !item.template
 			);
-			if (!guest) throw new Error(`Invité ${vmid} introuvable`);
+			if (!guest) throw new Error(t('Invité {vmid} introuvable', { vmid }));
 			const kind = guest.type === 'qemu' ? 'qemu' : 'lxc';
 			const timeframe = RANGE_TIMEFRAMES[range] ?? 'day';
 			const points = await get(

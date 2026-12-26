@@ -127,7 +127,7 @@
 			<input
 				class="input font-mono"
 				type="text"
-				placeholder="192.168.1.0/24 ou 192.168.1.10, 192.168.1.20"
+				placeholder={t('192.168.1.0/24 ou 192.168.1.10, 192.168.1.20')}
 				bind:value={target}
 			/>
 		</label>
