@@ -396,7 +396,7 @@ export function createGlances(config, json) {
 	const readAll = async (/** @type {string[]} */ plugins) => {
 		await api();
 		const values = await Promise.all(plugins.map((plugin) => read(plugin).catch(() => null)));
-		if (values.every((value) => value === null)) throw new Error('Glances ne répond pas');
+		if (values.every((value) => value === null)) throw new Error(t('Glances ne répond pas'));
 		return Object.fromEntries(plugins.map((plugin, i) => [plugin, values[i]]));
 	};
 

@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { EditorState } from '@codemirror/state';
 import { hoverTooltip } from '@codemirror/view';
 import { describeKey, keysAt } from '#lib/config/key-docs.js';
@@ -29,8 +30,9 @@ function add(parent, tag, text, className) {
 function facts(info) {
 	const list = [];
 	if (info.kind) list.push(info.kind);
-	if (info.range) list.push(`de ${info.range[0]} à ${info.range[1]}`);
-	if (info.fallback !== null) list.push(`défaut : ${info.fallback}`);
+	if (info.range)
+		list.push(t('de {range} à {range2}', { range: info.range[0], range2: info.range[1] }));
+	if (info.fallback !== null) list.push(t('défaut : {fallback}', { fallback: info.fallback }));
 	return list.join(' · ');
 }
 

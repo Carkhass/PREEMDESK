@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { createAnonymizer, resolveThemeVars, inlineCssVars } from '#lib/export/svg-export.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -252,7 +253,7 @@ export function buildLanExportSvg(scene, data, opts) {
 					'font-family': vars['--font-mono'],
 					'font-size': 8.5
 				},
-				`${data?.online ?? 0} EN LIGNE`
+				`${data?.online ?? 0} ${t('EN LIGNE')}`
 			)
 		);
 		rg.appendChild(lbl);
@@ -367,7 +368,7 @@ export function buildLanExportSvg(scene, data, opts) {
 					'font-size': 9.5,
 					'font-weight': 700
 				},
-				`RÉPÉTEUR${label.signal !== null ? ` · ${label.signal} dBm` : ''}`
+				t('RÉPÉTEUR{signal}', { signal: label.signal !== null ? ` · ${label.signal} dBm` : '' })
 			)
 		);
 	}
@@ -420,10 +421,10 @@ export function buildLanExportSvg(scene, data, opts) {
 				'font-size': 10
 			},
 			[
-				`PREEMDESK // RÉSEAU LOCAL`,
-				`${data?.online ?? 0}/${data?.known ?? 0} EN LIGNE`,
+				`PREEMDESK // ${t('RÉSEAU LOCAL')}`,
+				`${data?.online ?? 0}/${data?.known ?? 0} ${t('EN LIGNE')}`,
 				new Date().toISOString().slice(0, 10),
-				opts.anonymized ? 'ANONYMISÉ' : ''
+				opts.anonymized ? t('ANONYMISÉ') : ''
 			]
 				.filter(Boolean)
 				.join(' · ')

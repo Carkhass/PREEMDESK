@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { error, json } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { requireSession } from '#lib/auth/guard.server.js';
@@ -10,7 +11,7 @@ import { probeSource } from '#lib/providers/probe.server.js';
 export async function POST({ request, url, cookies }) {
 	requireSession(request, url, cookies);
 	const parsed = v.safeParse(SourceTestSchema, await request.json().catch(() => null));
-	if (!parsed.success) error(400, 'Test invalide');
+	if (!parsed.success) error(400, t('Test invalide'));
 	const { id } = parsed.output;
 	const kind = parsed.output.kind ?? id;
 	const typed =

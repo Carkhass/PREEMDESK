@@ -3,6 +3,7 @@
  * (`/v1/entries`, jeton `X-Auth-Token`), ou FreshRSS par son API Google Reader (mot de passe d'API, à
  * activer dans Profil › Gestion de l'API).
  */
+import { t } from '#lib/i18n/t.js';
 import { mixFeeds } from './feeds.js';
 import { splitLogin } from './json.js';
 
@@ -101,7 +102,7 @@ export function createReader(kind, config, json, request) {
 		});
 		const token = /^Auth=(.+)$/m.exec(body)?.[1]?.trim();
 		if (status !== 200 || !token) {
-			throw new Error('FreshRSS refuse ces identifiants (mot de passe d’API ?)');
+			throw new Error(t('FreshRSS refuse ces identifiants (mot de passe d’API ?)'));
 		}
 		TOKENS.set(cacheKey, token);
 		return token;

@@ -211,7 +211,12 @@ export function mapXcpng(raw, sourceName, { href = null } = {}) {
 	const cpuTemp = num(mainHost?.$metrics?.temp);
 	const node = {
 		name: String(mainHost.name_label || sourceName).toUpperCase(),
-		spec: ['XCP-ng', mainHost.version, cpuCount ? `${cpuCount} cœurs` : null, formatBytes(totalMem)]
+		spec: [
+			'XCP-ng',
+			mainHost.version,
+			cpuCount ? t({ one: '{n} cœur', other: '{n} cœurs' }, { n: cpuCount }) : null,
+			formatBytes(totalMem)
+		]
 			.filter(Boolean)
 			.join(' · '),
 		uptime: num(mainHost.startTime)
@@ -236,7 +241,7 @@ export function mapXcpng(raw, sourceName, { href = null } = {}) {
 		],
 		disks: [],
 		net: '',
-		pressure: `${hosts.length} hôte(s) · ${guests.filter((g) => g.status === 'running').length}/${guests.length} VM`,
+		pressure: `${t({ one: '{n} hôte', other: '{n} hôtes' }, { n: hosts.length })} · ${guests.filter((g) => g.status === 'running').length}/${guests.length} VM`,
 		href
 	};
 
@@ -248,6 +253,10 @@ export function mapXcpng(raw, sourceName, { href = null } = {}) {
 			guests,
 			href
 		},
-		storage: { volumes, disks: [], note: hosts.length > 1 ? `${hosts.length} hôtes` : '' }
+		storage: {
+			volumes,
+			disks: [],
+			note: hosts.length > 1 ? t({ one: '{n} hôte', other: '{n} hôtes' }, { n: hosts.length }) : ''
+		}
 	};
 }

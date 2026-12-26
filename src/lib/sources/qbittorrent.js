@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import * as v from 'valibot';
 import { splitLogin } from '#lib/providers/json.js';
 import { LOGIN_HELP, LoginService, OPEN_FIELD } from './common.js';
@@ -73,7 +74,7 @@ export default {
 	},
 	// qBittorrent répond 200 même à un mauvais mot de passe.
 	accept: (body) =>
-		body.trim().startsWith('Ok') ? null : { ok: false, message: 'identifiants refusés' },
+		body.trim().startsWith('Ok') ? null : { ok: false, message: t('identifiants refusés') },
 	// Son interface refuse de s'afficher dans le cadre d'une autre page.
 	frame: false,
 	cards: ['downloads'],

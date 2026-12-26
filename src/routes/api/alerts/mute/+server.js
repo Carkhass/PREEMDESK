@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { error, json } from '@sveltejs/kit';
 import { checkOrigin } from '#lib/auth/guard.server.js';
 import { canEditConfig } from '#lib/config/load.server.js';
@@ -10,12 +11,12 @@ import { changeMute } from '#lib/providers/mute.server.js';
  */
 export async function POST({ request, url }) {
 	checkOrigin(request, url);
-	if (!canEditConfig()) error(403, 'Preemdesk est en lecture seule');
+	if (!canEditConfig()) error(403, t('Preemdesk est en lecture seule'));
 	const { id, until } = await request.json().catch(() => ({}));
-	if (typeof id !== 'string' || !id || id.length > 200) error(400, 'Alerte inconnue');
+	if (typeof id !== 'string' || !id || id.length > 200) error(400, t('Alerte inconnue'));
 	const now = Date.now();
 	if (until !== null && !(Number.isFinite(until) && until > now && until <= now + MAX_MUTE_MS)) {
-		error(400, 'Une sourdine dure une semaine au plus');
+		error(400, t('Une sourdine dure une semaine au plus'));
 	}
 	const saved = changeMute(id, until);
 	return json({ ok: true, saved });

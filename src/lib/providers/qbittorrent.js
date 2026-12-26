@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { DEFAULT_DONE_COUNT } from '#lib/config/instances.js';
 import { sharedSession } from './sessions.js';
 import { splitLogin } from './json.js';
@@ -116,7 +117,7 @@ export function createQbittorrent(
 		});
 		const set = headers?.['set-cookie']?.[0];
 		if (status >= 400 || !set)
-			throw new Error(`qBittorrent a refusé la connexion (HTTP ${status})`);
+			throw new Error(t('qBittorrent a refusé la connexion (HTTP {status})', { status }));
 		return set.split(';')[0];
 	});
 
@@ -128,7 +129,8 @@ export function createQbittorrent(
 			await session.expire(cookie);
 			return read(path, false);
 		}
-		if (response.status !== 200) throw new Error(`qBittorrent a répondu HTTP ${response.status}`);
+		if (response.status !== 200)
+			throw new Error(t('qBittorrent a répondu HTTP {status}', { status: response.status }));
 		return JSON.parse(response.body);
 	}
 

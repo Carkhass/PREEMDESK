@@ -1,3 +1,5 @@
+import { t } from '#lib/i18n/t.js';
+
 /**
  * Découverte réseau locale légère (côté LAN uniquement) :
  * - valide strictement les cibles privées IPv4 (RFC1918 + loopback, 254 hôtes max par scan)
@@ -95,7 +97,7 @@ export function parseScanTargets(input) {
 	if (!raw)
 		return {
 			hosts: [],
-			error: 'Indique une adresse IP ou un sous-réseau /24 (ex. 192.168.1.0/24).'
+			error: t('Indique une adresse IP ou un sous-réseau /24 (ex. 192.168.1.0/24).')
 		};
 
 	/** @type {Set<string>} */
@@ -108,7 +110,9 @@ export function parseScanTargets(input) {
 			if (base === null || prefix < 24 || prefix > 32) {
 				return {
 					hosts: [],
-					error: `Plage refusée (${token}) : masque /24 à /32 uniquement (254 hôtes max).`
+					error: t('Plage refusée ({token}) : masque /24 à /32 uniquement (254 hôtes max).', {
+						token
+					})
 				};
 			}
 			const size = 2 ** (32 - prefix);
@@ -119,7 +123,10 @@ export function parseScanTargets(input) {
 			for (let i = start; i <= end; i += 1) {
 				const addr = (network + i) >>> 0;
 				if (!isPrivateIpv4Int(addr)) {
-					return { hosts: [], error: `Adresse hors réseau privé refusée (${intToIpv4(addr)}).` };
+					return {
+						hosts: [],
+						error: t('Adresse hors réseau privé refusée ({addr}).', { addr: intToIpv4(addr) })
+					};
 				}
 				hosts.add(intToIpv4(addr));
 			}
@@ -131,12 +138,18 @@ export function parseScanTargets(input) {
 			const lo = Number(range[2]);
 			const hi = Number(range[3]);
 			if (lo > hi || hi > 255) {
-				return { hosts: [], error: `Plage invalide (${token}).` };
+				return { hosts: [], error: t('Plage invalide ({token}).', { token }) };
 			}
 			for (let last = lo; last <= hi; last += 1) {
 				const addr = ipv4ToInt(`${range[1]}.${last}`);
 				if (addr === null || !isPrivateIpv4Int(addr)) {
-					return { hosts: [], error: `Adresse hors réseau privé refusée (${range[1]}.${last}).` };
+					return {
+						hosts: [],
+						error: t('Adresse hors réseau privé refusée ({range}.{last}).', {
+							range: range[1],
+							last
+						})
+					};
 				}
 				hosts.add(`${range[1]}.${last}`);
 			}
@@ -145,20 +158,32 @@ export function parseScanTargets(input) {
 
 		const single = ipv4ToInt(token);
 		if (single === null) {
-			return { hosts: [], error: `Cible illisible (${token}) : attendu IPv4, IP-fin ou CIDR /24.` };
+			return {
+				hosts: [],
+				error: t('Cible illisible ({token}) : attendu IPv4, IP-fin ou CIDR /24.', { token })
+			};
 		}
 		if (!isPrivateIpv4Int(single)) {
-			return { hosts: [], error: `Adresse publique refusée (${token}) : LAN privé uniquement.` };
+			return {
+				hosts: [],
+				error: t('Adresse publique refusée ({token}) : LAN privé uniquement.', { token })
+			};
 		}
 		hosts.add(token);
 
 		if (hosts.size > MAX_HOSTS) {
-			return { hosts: [], error: `Trop d'adresses (${hosts.size} > ${MAX_HOSTS}).` };
+			return {
+				hosts: [],
+				error: t("Trop d'adresses ({size} > {MAX_HOSTS}).", { size: hosts.size, MAX_HOSTS })
+			};
 		}
 	}
 
 	if (hosts.size > MAX_HOSTS) {
-		return { hosts: [], error: `Trop d'adresses (${hosts.size} > ${MAX_HOSTS}).` };
+		return {
+			hosts: [],
+			error: t("Trop d'adresses ({size} > {MAX_HOSTS}).", { size: hosts.size, MAX_HOSTS })
+		};
 	}
 	return { hosts: [...hosts] };
 }
@@ -182,7 +207,13 @@ export function fingerprintHttp(sample) {
 	const text = `${title}\n${server}\n${body.slice(0, 2500)}`.toLowerCase();
 
 	/** @param {string | null} kind @param {string} name @param {string} group @param {string} note */
-	const hit = (kind, name, group, note) => ({ kind, name, url, group, note });
+	const hit = (kind, name, group, note) => ({
+		kind,
+		name,
+		url,
+		group: t(group),
+		note
+	});
 
 	if (
 		sample.port === 8006 ||

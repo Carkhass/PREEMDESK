@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { error, json } from '@sveltejs/kit';
 import { parseDataKey } from '#lib/config/instances.js';
 import { getConfig } from '#lib/config/load.server.js';
@@ -12,8 +13,8 @@ import { screenWidget } from '#lib/zones.server.js';
  */
 export async function GET({ params, url, locals }) {
 	const { type } = parseDataKey(params.id);
-	if (!WIDGET_TYPES.includes(type)) error(404, 'Widget inconnu');
-	if (dataKeyProblem(params.id)) error(404, 'Sources inconnues pour ce widget');
+	if (!WIDGET_TYPES.includes(type)) error(404, t('Widget inconnu'));
+	if (dataKeyProblem(params.id)) error(404, t('Sources inconnues pour ce widget'));
 	const offline = new Set((url.searchParams.get('offline') ?? '').split(',').filter(Boolean));
 	const { config, revision } = getConfig();
 	const { trafficRange } = parseAppearance(url.searchParams, {

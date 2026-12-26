@@ -1143,7 +1143,13 @@
 			.filter((slot) => slot !== undefined)
 			.map((slot) => nameOf(slot).title);
 		open = open.filter((key) => !closed.includes(key));
-		message = `Plus de place : ${names.join(', ')} refermée${names.length > 1 ? 's' : ''}.`;
+		message = t(
+			{
+				one: 'Plus de place : {names} refermée.',
+				other: 'Plus de place : {names} refermées.'
+			},
+			{ names: names.join(', '), n: names.length }
+		);
 		setTimeout(() => (message = ''), 4000);
 	});
 	/** @param {string} key */
@@ -1773,7 +1779,7 @@
 																class="cw-card-action text-left"
 																onclick={(event) =>
 																	mute(event, alertIdOf(incident), muteUntil(choice))}
-																>{label}</button
+																>{t(label)}</button
 															>
 														{/each}
 														{#if muted}

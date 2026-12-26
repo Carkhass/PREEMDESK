@@ -372,7 +372,7 @@ export function homeAlerts(home, specs, now = Date.now()) {
 		if (danger && entity.active) {
 			alerts.push({
 				id: `home:${entity.id}`,
-				title: `${name} : ${danger}`,
+				title: t('{name} : {message}', { name, message: danger }),
 				meta: entity.id,
 				severity: 'critical'
 			});
@@ -383,7 +383,10 @@ export function homeAlerts(home, specs, now = Date.now()) {
 			alerts.push({
 				id: `home:${entity.id}`,
 				title: t('alert.home.above', {
-					reading: `${name} : ${short(value)} ${entity.unit}`.trim(),
+					reading: t('{name} : {message}', {
+						name,
+						message: `${short(value)} ${entity.unit}`.trim()
+					}),
 					limit: short(rule.above)
 				}),
 				meta: entity.id,
@@ -393,7 +396,10 @@ export function homeAlerts(home, specs, now = Date.now()) {
 			alerts.push({
 				id: `home:${entity.id}`,
 				title: t('alert.home.below', {
-					reading: `${name} : ${short(value)} ${entity.unit}`.trim(),
+					reading: t('{name} : {message}', {
+						name,
+						message: `${short(value)} ${entity.unit}`.trim()
+					}),
 					limit: short(rule.below)
 				}),
 				meta: entity.id,

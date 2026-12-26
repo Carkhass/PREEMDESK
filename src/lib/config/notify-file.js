@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { parseDocument } from 'yaml';
 import { interpolate } from './interpolate.js';
 import { keepFormat } from './keep-format.js';
@@ -89,11 +90,11 @@ export function planNotifyEdit(text, index, kind, typed, fileEnv, processEnv) {
 		env: {},
 		errors: [{ field, message }]
 	});
-	if (!(kind in NOTIFY_FORMS)) return fail('kind', 'service de notification inconnu');
+	if (!(kind in NOTIFY_FORMS)) return fail('kind', t('service de notification inconnu'));
 	const list = listOf(text);
-	if (index !== null && !list[index]) return fail('index', 'destination introuvable');
+	if (index !== null && !list[index]) return fail('index', t('destination introuvable'));
 	const stored = /** @type {Record<string, unknown>} */ (index === null ? {} : list[index]);
-	if (index !== null && stored.kind !== kind) return fail('kind', 'le service ne change pas');
+	if (index !== null && stored.kind !== kind) return fail('kind', t('le service ne change pas'));
 
 	const doc = parseDocument(text);
 	const at = index ?? list.length;
@@ -139,21 +140,21 @@ export function planNotifyEdit(text, index, kind, typed, fileEnv, processEnv) {
 			const current = stored[field.key];
 			if (isBlank(value)) {
 				if (isBlank(current)) {
-					if (field.required) errors.push({ field: field.key, message: 'à renseigner' });
+					if (field.required) errors.push({ field: field.key, message: t('à renseigner') });
 				} else if (moved) {
-					errors.push({ field: field.key, message: "l'adresse a changé : ressaisis cette valeur" });
+					errors.push({ field: field.key, message: t("l'adresse a changé : ressaisis cette valeur") });
 				}
 				continue;
 			}
 			const name = REFERENCE.exec(String(current ?? ''))?.[1] ?? freshName(field.key);
 			if (typeof value !== 'string' || CONTROL.test(value)) {
-				errors.push({ field: field.key, message: 'caractères non autorisés' });
+				errors.push({ field: field.key, message: t('caractères non autorisés') });
 			} else if (HAS_REFERENCE.test(value)) {
-				errors.push({ field: field.key, message: 'une référence ${…} se règle dans le YAML' });
+				errors.push({ field: field.key, message: t('une référence ${…} se règle dans le YAML') });
 			} else if (RESERVED_ENV.test(name)) {
-				errors.push({ field: field.key, message: `${name} ne s'écrit pas depuis l'interface` });
+				errors.push({ field: field.key, message: t("{name} ne s'écrit pas depuis l'interface", { name }) });
 			} else if (!isBlank(processEnv[name])) {
-				errors.push({ field: field.key, message: `${name} est imposée par l'environnement du serveur` });
+				errors.push({ field: field.key, message: t("{name} est imposée par l'environnement du serveur", { name }) });
 			} else {
 				env[name] = value.trim();
 				doc.setIn([...path, field.key], `\${${name}}`);
@@ -172,18 +173,18 @@ export function planNotifyEdit(text, index, kind, typed, fileEnv, processEnv) {
 		}
 		const textValue = typeof value === 'string' ? value.trim() : String(value ?? '').trim();
 		if (isBlank(textValue)) {
-			if (field.required) errors.push({ field: field.key, message: 'à renseigner' });
+			if (field.required) errors.push({ field: field.key, message: t('à renseigner') });
 			else doc.deleteIn([...path, field.key]);
 			continue;
 		}
 		if (HAS_REFERENCE.test(textValue) && textValue !== stored[field.key]) {
-			errors.push({ field: field.key, message: 'une référence ${…} se règle dans le YAML' });
+			errors.push({ field: field.key, message: t('une référence ${…} se règle dans le YAML') });
 		} else if (CONTROL.test(textValue)) {
-			errors.push({ field: field.key, message: 'caractères non autorisés' });
+			errors.push({ field: field.key, message: t('caractères non autorisés') });
 		} else if (field.key === 'remind') {
 			const hours = Number(textValue);
 			if (!Number.isInteger(hours) || hours < 1 || hours > 168) {
-				errors.push({ field: 'remind', message: 'un nombre d’heures, de 1 à 168' });
+				errors.push({ field: 'remind', message: t('un nombre d’heures, de 1 à 168') });
 			} else doc.setIn([...path, 'remind'], hours);
 		} else if (textValue !== String(stored[field.key] ?? '')) {
 			doc.setIn([...path, field.key], textValue);

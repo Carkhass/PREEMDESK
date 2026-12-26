@@ -1,3 +1,5 @@
+import { t } from '#lib/i18n/t.js';
+
 /**
  * Les images Docker en retard, d'après l'outil qui les surveille : What's Up Docker (`/api/containers`) ou
  * Cup (`/api/v3/json`). Preemdesk n'interroge pas les registres lui-même : leurs quotas (Docker Hub) le
@@ -43,7 +45,9 @@ export function mapWud(containers) {
 				current: digest
 					? String(container.image?.tag?.value ?? '')
 					: String(kind.localValue ?? container.image?.tag?.value ?? ''),
-				latest: digest ? 'image refaite' : String(kind.remoteValue ?? container.result?.tag ?? ''),
+				latest: digest
+					? t('image refaite')
+					: String(kind.remoteValue ?? container.result?.tag ?? ''),
 				kind: digest ? 'digest' : kindOf(kind.semverDiff)
 			};
 		});
@@ -68,7 +72,7 @@ export function mapCup(answer) {
 				name: repository.split('/').at(-1) ?? repository,
 				image: repository,
 				current: String(info.current_version ?? image.parts?.tag ?? reference.split(':')[1] ?? ''),
-				latest: digest ? 'image refaite' : String(info.new_version ?? info.new_tag ?? ''),
+				latest: digest ? t('image refaite') : String(info.new_version ?? info.new_tag ?? ''),
 				kind: digest ? 'digest' : kindOf(info.version_update_type)
 			};
 		});

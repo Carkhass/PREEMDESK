@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { createHash } from 'node:crypto';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -107,7 +108,7 @@ export function createGallery(config, request, json) {
 	/** @param {string} url */
 	async function bytesOf(url) {
 		if (from === 'folder') {
-			if ((await stat(url)).size > MAX_WALLPAPER_BYTES) throw new Error('image trop lourde');
+			if ((await stat(url)).size > MAX_WALLPAPER_BYTES) throw new Error(t('image trop lourde'));
 			return readFile(url);
 		}
 		const { status, buffer } = await request(url, {
@@ -115,7 +116,8 @@ export function createGallery(config, request, json) {
 			timeoutMs: IMAGE_TIMEOUT_MS,
 			...(from === 'immich' ? immich : { headers: HEADERS })
 		});
-		if (status !== 200 || !buffer) throw new Error(`image : HTTP ${status}`);
+		if (status !== 200 || !buffer)
+			throw new Error(t('{name} : {message}', { name: t('image'), message: `HTTP ${status}` }));
 		return buffer;
 	}
 
@@ -127,7 +129,7 @@ export function createGallery(config, request, json) {
 			const info = bytes && checkWallpaper(bytes).info;
 			if (info) return { type: info.type, bytes };
 		}
-		throw new Error('image indisponible');
+		throw new Error(t('image indisponible'));
 	}
 
 	return {

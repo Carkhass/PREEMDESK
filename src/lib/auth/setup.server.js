@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
 import { readAdmin } from '#lib/config/load.server.js';
 import { createThrottle } from './session.server.js';
@@ -47,7 +48,10 @@ export function announceSetup() {
 	if (!needsSetup() || state.code) return;
 	state.code = newCode();
 	console.log(
-		`[preemdesk] premier lancement : ouvre /settings depuis le réseau local et crée le mot de passe admin, code ${state.code}`
+		t(
+			'[preemdesk] premier lancement : ouvre /settings depuis le réseau local et crée le mot de passe admin, code {code}',
+			{ code: state.code }
+		)
 	);
 }
 

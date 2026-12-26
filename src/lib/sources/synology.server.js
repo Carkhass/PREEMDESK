@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { request } from '#lib/providers/http.server.js';
 import { jsonClient } from '#lib/providers/json.js';
 import { createSynology } from '#lib/providers/synology.js';
@@ -22,11 +23,16 @@ export async function probe(values, readError) {
 		const info = await synology.probe();
 		return {
 			ok: true,
-			message: `connecté en ${Date.now() - started} ms · ${info?.model ?? 'Synology'} (${info?.version_string ?? 'DSM'})`
+			message: t('connecté en {ms} ms · {model} ({version_string})', {
+				ms: Date.now() - started,
+				model: info?.model ?? 'Synology',
+				version_string: info?.version_string ?? 'DSM'
+			})
 		};
 	} catch (error) {
 		const message = error instanceof Error ? error.message : '';
-		if (/HTTP 404/.test(message)) return { ok: false, message: "ce n'est pas DSM à cette adresse" };
+		if (/HTTP 404/.test(message))
+			return { ok: false, message: t("ce n'est pas DSM à cette adresse") };
 		return { ok: false, message: message.startsWith('Synology :') ? message : readError(error) };
 	}
 }

@@ -1,3 +1,5 @@
+import { t } from '#lib/i18n/t.js';
+
 /**
  * Les zones : d'où vient une visite. Du réseau local (`lan`), tout est permis ; de l'extérieur
  * (`outside`), Preemdesk n'est plus qu'un affichage : ni shell, ni réglages, ni écriture, et les
@@ -233,9 +235,11 @@ export const zoneAllows = (zones, extra, zone) =>
  * @param {any} zones
  */
 export function zonesSummary(zones) {
-	const lan = zones?.lan ? zones.lan.join(', ') : 'plages privées (défaut)';
+	const lan = zones?.lan ? zones.lan.join(', ') : t('plages privées (défaut)');
 	const proxies = zones?.proxies
-		? `proxies ${zones.proxies.join(', ')}, une connexion d'eux sans X-Forwarded-For est extérieure`
-		: 'proxies non déclarés : X-Forwarded-For cru de tout le réseau local';
-	return `zones : réseau local ${lan} ; ${proxies}`;
+		? t("proxies {proxies}, une connexion d'eux sans X-Forwarded-For est extérieure", {
+				proxies: zones.proxies.join(', ')
+			})
+		: t('proxies non déclarés : X-Forwarded-For cru de tout le réseau local');
+	return t('zones : réseau local {lan} ; {proxies}', { lan, proxies });
 }

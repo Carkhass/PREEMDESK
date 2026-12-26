@@ -4,6 +4,7 @@
  * passe dans l'en-tête `X-FTL-SID`. Pi-hole limite le nombre de sessions ouvertes : une seule, partagée
  * par tout le processus (`sessions.js`), qu'on ne rouvre que si elle est refusée.
  */
+import { t } from '#lib/i18n/t.js';
 import { sharedSession } from './sessions.js';
 import { unreachable } from './json.js';
 
@@ -43,9 +44,10 @@ export function createPihole(config, request) {
 			body: JSON.stringify({ password: config.key ?? '' }),
 			timeoutMs: 5000
 		});
-		if (status !== 200) throw new Error(`Pi-hole a refusé la connexion (HTTP ${status})`);
+		if (status !== 200)
+			throw new Error(t('Pi-hole a refusé la connexion (HTTP {status})', { status }));
 		const answer = JSON.parse(body)?.session ?? {};
-		if (!answer.valid) throw new Error('Pi-hole a refusé la connexion');
+		if (!answer.valid) throw new Error(t('Pi-hole a refusé la connexion'));
 		return /** @type {string | null} */ (answer.sid ?? null);
 	});
 
@@ -63,7 +65,7 @@ export function createPihole(config, request) {
 			await session.expire(sid);
 			return get(path, false);
 		}
-		if (status !== 200) throw new Error(`Pi-hole a répondu HTTP ${status}`);
+		if (status !== 200) throw new Error(t('Pi-hole a répondu HTTP {status}', { status }));
 		return JSON.parse(body);
 	}
 

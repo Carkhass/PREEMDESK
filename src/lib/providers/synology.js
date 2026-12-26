@@ -206,12 +206,12 @@ export function mapSynologyGuests(data, href) {
 
 /** Ce qu'on dit d'un refus de DSM, par son code. @param {number} code */
 export function synologyError(code) {
-	if (code === 400) return 'Synology : identifiants refusés';
+	if (code === 400) return t('Synology : identifiants refusés');
 	if (TWO_FACTOR_CODES.includes(code)) {
-		return 'Synology : double authentification exigée (un compte dédié sans 2FA)';
+		return t('Synology : double authentification exigée (un compte dédié sans 2FA)');
 	}
-	if (code === 105) return 'Synology : ce compte n’a pas accès à cette information';
-	return `Synology : refus (code ${code})`;
+	if (code === 105) return t('Synology : ce compte n’a pas accès à cette information');
+	return t('Synology : refus (code {code})', { code });
 }
 
 const holder = /** @type {any} */ (globalThis);

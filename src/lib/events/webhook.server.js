@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readEventsHash, secretValues } from '#lib/config/load.server.js';
 import { maskSecrets } from '#lib/blackbox/logs.js';
@@ -34,18 +35,18 @@ export function verifyEventsToken(request) {
 		return {
 			ok: false,
 			status: 403,
-			message: 'Webhook fermé : crée un jeton dans Réglages › ADMIN.'
+			message: t('Webhook fermé : crée un jeton dans Réglages › ADMIN.')
 		};
 	}
 	const auth = request.headers.get('authorization') ?? '';
 	const match = /^Bearer\s+(\S+)$/i.exec(auth.trim());
 	if (!match) {
-		return { ok: false, status: 401, message: 'En-tête Authorization: Bearer requis.' };
+		return { ok: false, status: 401, message: t('En-tête Authorization: Bearer requis.') };
 	}
 	const given = Buffer.from(eventsTokenHash(match[1]));
 	const expected = Buffer.from(hash);
 	if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
-		return { ok: false, status: 401, message: 'Jeton refusé.' };
+		return { ok: false, status: 401, message: t('Jeton refusé.') };
 	}
 	return { ok: true };
 }

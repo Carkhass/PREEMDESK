@@ -72,14 +72,14 @@ export async function zabbixRpc(config, method, params, json, state = {}) {
 			label: 'Zabbix'
 		});
 		if (reply?.error) {
-			const msg = String(reply.error.data || reply.error.message || 'erreur JSON-RPC');
-			throw Object.assign(new Error(`Zabbix : ${msg}`), {
+			const msg = String(reply.error.data || reply.error.message || t('erreur JSON-RPC'));
+			throw Object.assign(new Error(t('{name} : {message}', { name: 'Zabbix', message: msg })), {
 				rpcCode: reply.error.code,
 				rpcMessage: msg
 			});
 		}
 		if (!reply || !('result' in reply)) {
-			throw new Error('Zabbix : réponse JSON-RPC inattendue');
+			throw new Error(t('Zabbix : réponse JSON-RPC inattendue'));
 		}
 		return reply.result;
 	};

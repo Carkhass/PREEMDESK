@@ -1,3 +1,5 @@
+import { t } from '#lib/i18n/t.js';
+
 const LINE = /^([a-zA-Z_:][\w:]*)(?:\{(.*)\})?\s+(\S+)/;
 const LABEL = /([a-zA-Z_]\w*)="((?:[^"\\]|\\.)*)"/g;
 /** Sites hors liste de Caddy : on y trouve surtout nos propres relevés de métriques. */
@@ -173,7 +175,7 @@ export function caddyRoutes(text) {
 export function createCaddy({ url }, request) {
 	return async () => {
 		const { status, body } = await request(url);
-		if (status !== 200) throw new Error(`Caddy a répondu HTTP ${status}`);
+		if (status !== 200) throw new Error(t('Caddy a répondu HTTP {status}', { status }));
 		return parseCaddyMetrics(body);
 	};
 }

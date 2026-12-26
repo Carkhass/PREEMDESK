@@ -797,7 +797,7 @@
 							<details class="text">
 								<summary>{t('Exemple curl prêt à l’emploi')}</summary>
 								<pre
-									class="code select">{`curl -X POST ${location.origin}/api/events -H "Authorization: Bearer ${eventsToken}" -H "Content-Type: application/json" -d '{"source":"restic","level":"warning","title":"Backup NAS","message":"Vérifier le dépôt"}'`}</pre>
+									class="code select">{`curl -X POST ${location.origin}/api/events -H "Authorization: Bearer ${eventsToken}" -H "Content-Type: application/json" -d '{"source":"restic","level":"warning","title":"Backup NAS","message":"${t('Vérifier le dépôt')}"}'`}</pre>
 							</details>
 						{/if}
 						<div class="login-foot">

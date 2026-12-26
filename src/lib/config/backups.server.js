@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -65,7 +66,7 @@ export function backupCurrent(cause, next) {
 	} catch (error) {
 		// Une sauvegarde manquée n'empêche pas l'écriture : le `.bak` reste.
 		console.error(
-			`[preemdesk] sauvegarde du YAML manquée : ${error instanceof Error ? error.message : error}`
+			t('[preemdesk] sauvegarde du YAML manquée : {error}', { error: error instanceof Error ? error.message : error })
 		);
 	}
 }

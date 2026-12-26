@@ -141,8 +141,8 @@ export function runtimeLabel(seconds) {
 export function upsAlerts(upses, severity) {
 	return (upses ?? []).flatMap((ups) => {
 		const meta = [
-			ups.charge !== null && `batterie ${Math.round(ups.charge)} %`,
-			ups.runtime !== null && `autonomie ${runtimeLabel(ups.runtime)}`
+			ups.charge !== null && t('batterie {charge} %', { charge: Math.round(ups.charge) }),
+			ups.runtime !== null && t('autonomie {runtime}', { runtime: runtimeLabel(ups.runtime) })
 		]
 			.filter(Boolean)
 			.join(' · ');

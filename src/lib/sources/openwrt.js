@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import * as v from 'valibot';
 import { Http, INSECURE_FIELD, LOGIN_HELP, OPEN_FIELD, Secret, Severity } from './common.js';
 import { splitLogin } from '#lib/providers/json.js';
@@ -61,11 +62,11 @@ export default {
 			const [code] = JSON.parse(body).result ?? [-1];
 			return code === 0
 				? null
-				: { ok: false, message: 'OpenWrt refuse ces identifiants (ou ubus absent)' };
+				: { ok: false, message: t('OpenWrt refuse ces identifiants (ou ubus absent)') };
 		} catch {
 			return {
 				ok: false,
-				message: 'pas de réponse ubus à cette adresse (paquet uhttpd-mod-ubus ?)'
+				message: t('pas de réponse ubus à cette adresse (paquet uhttpd-mod-ubus ?)')
 			};
 		}
 	},

@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
@@ -218,7 +219,7 @@ export async function scanNetwork(target, context) {
 			return ok
 				? {
 						kind: 'nut',
-						name: 'Onduleur (NUT)',
+						name: t('Onduleur (NUT)'),
 						url: host,
 						host,
 						port,
@@ -230,7 +231,7 @@ export async function scanNetwork(target, context) {
 		if (port === 3551) {
 			return {
 				kind: 'apcupsd',
-				name: 'Onduleur (apcupsd)',
+				name: t('Onduleur (apcupsd)'),
 				url: host,
 				host,
 				port,

@@ -36,18 +36,18 @@ export function GET({ cookies }) {
 export async function POST({ request, url, cookies, locals }) {
 	checkOrigin(request, url);
 	if (!(request.headers.get('content-type') ?? '').startsWith('application/json')) {
-		error(415, 'JSON attendu');
+		error(415, t('JSON attendu'));
 	}
 	if (Number(request.headers.get('content-length') ?? 0) > 4096) {
-		error(413, 'Requête trop lourde');
+		error(413, t('Requête trop lourde'));
 	}
 	const password = readPassword();
-	if (!password || adminClosedBy()) error(403, 'Mode admin indisponible');
+	if (!password || adminClosedBy()) error(403, t('Mode admin indisponible'));
 	const throttle = unlockThrottle();
 	const wait = throttle.wait(locals.visitor);
 	if (wait) {
 		return json(
-			{ ok: false, message: `Trop d'essais : réessaie dans ${wait} s.` },
+			{ ok: false, message: t("Trop d'essais : réessaie dans {wait} s.", { wait }) },
 			{ status: 429 }
 		);
 	}
@@ -55,7 +55,7 @@ export async function POST({ request, url, cookies, locals }) {
 	if (!(await checkAdmin(body?.password))) {
 		throttle.fail(locals.visitor);
 		announce('alert', t('log.admin.refused'));
-		return json({ ok: false, message: 'Mot de passe incorrect.' }, { status: 401 });
+		return json({ ok: false, message: t('Mot de passe incorrect.') }, { status: 401 });
 	}
 	throttle.succeed(locals.visitor);
 	lock(cookies.get(ADMIN_COOKIE));

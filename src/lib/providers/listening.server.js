@@ -3,6 +3,7 @@
  * Subsonic, `getNowPlaying`) et les livres audio d'Audiobookshelf (`/api/users/online`, clé d'un
  * administrateur). Ni affiche ni transcodage : `poster: false`, `decision: 'direct'`.
  */
+import { t } from '#lib/i18n/t.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { splitLogin } from './json.js';
 
@@ -97,7 +98,12 @@ export function createNavidrome(config, json) {
 			insecure: config.insecure
 		});
 		if (body?.['subsonic-response']?.status !== 'ok') {
-			throw new Error(`Navidrome : ${body?.['subsonic-response']?.error?.message ?? 'refusé'}`);
+			throw new Error(
+				t('{name} : {message}', {
+					name: 'Navidrome',
+					message: body?.['subsonic-response']?.error?.message ?? t('refusé')
+				})
+			);
 		}
 		return mapNavidrome(body);
 	};

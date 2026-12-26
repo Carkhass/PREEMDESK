@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { configHosts, getConfig, secretValues } from '#lib/config/load.server.js';
 import { dataKey, parseDataKey, providerInstances, sourceChoices } from '#lib/config/instances.js';
 import { listBoxes, recentChanges } from '#lib/blackbox/blackbox.server.js';
@@ -28,8 +29,8 @@ const params = (properties = {}, required = []) => ({ type: 'object', properties
 /** @param {unknown} value @param {string} what */
 function nameArg(value, what) {
 	const text = String(value ?? '').trim();
-	if (!text) throw new ReadError(`${what} manque`);
-	if (text.length > 100) throw new ReadError(`${what} trop long`);
+	if (!text) throw new ReadError(t('{what} manque', { what }));
+	if (text.length > 100) throw new ReadError(t('{what} trop long', { what }));
 	return text;
 }
 
@@ -68,15 +69,15 @@ const live = (result) => (result && result.source !== 'mock' ? result.data : nul
 
 /** Un conteneur par son nom, et de quoi le lire. @param {unknown} name */
 async function containerOf(name) {
-	const wanted = nameArg(name, 'Le nom du conteneur');
+	const wanted = nameArg(name, t('Le nom du conteneur'));
 	const sources = await blackboxSources();
-	if (!sources.reader) throw new ReadError('Aucune source Docker ni Portainer');
+	if (!sources.reader) throw new ReadError(t('Aucune source Docker ni Portainer'));
 	const handle =
 		sources.handles.find((/** @type {any} */ one) => one.name === wanted) ??
 		sources.handles.find(
 			(/** @type {any} */ one) => one.name.toLowerCase() === wanted.toLowerCase()
 		);
-	if (!handle) throw new ReadError(`Conteneur introuvable : ${wanted}`);
+	if (!handle) throw new ReadError(t('Conteneur introuvable : {wanted}', { wanted }));
 	return { handle, reader: sources.reader };
 }
 
@@ -95,8 +96,9 @@ async function releasesOf(repo) {
 		timeoutMs: 8000
 	});
 	if (answer.status === 403 || answer.status === 429)
-		throw new ReadError('GitHub refuse pour l’instant (limite de lectures)');
-	if (answer.status !== 200) throw new ReadError(`GitHub répond ${answer.status}`);
+		throw new ReadError(t('GitHub refuse pour l’instant (limite de lectures)'));
+	if (answer.status !== 200)
+		throw new ReadError(t('GitHub répond {status}', { status: answer.status }));
 	const releases = JSON.parse(answer.body);
 	notesCache().set(repo, { t: Date.now(), releases });
 	return releases;
@@ -322,7 +324,8 @@ export const READS = [
 			['type']
 		),
 		run: async ({ type }) => {
-			if (!CARD_READS.includes(type)) throw new ReadError(`Carte non lisible : ${String(type)}`);
+			if (!CARD_READS.includes(type))
+				throw new ReadError(t('Carte non lisible : {type}', { type: String(type) }));
 			return cards(type);
 		}
 	},
@@ -344,7 +347,7 @@ export const READS = [
 		params: params({ id: { type: 'string', description: 'L’identifiant de la capture.' } }, ['id']),
 		run: async ({ id }, { level }) => {
 			const box = readBlackbox(nameArg(id, 'L’identifiant'), !allowedAt({ level: 'logs' }, level));
-			if (!box) throw new ReadError('Capture introuvable');
+			if (!box) throw new ReadError(t('Capture introuvable'));
 			return {
 				id: box.id,
 				key: box.key,
@@ -375,7 +378,10 @@ export const READS = [
 			const repo = repoOf(facts.project);
 			if (!repo)
 				throw new ReadError(
-					`L’image de ${handle.name} ne dit pas son dépôt GitHub (étiquette org.opencontainers.image.source)`
+					t(
+						'L’image de {name} ne dit pas son dépôt GitHub (étiquette org.opencontainers.image.source)',
+						{ name: handle.name }
+					)
 				);
 			return {
 				name: handle.name,
@@ -412,7 +418,8 @@ export const catalog = (level) =>
  */
 export async function runRead(name, args, level, mask = maskFor(level)) {
 	const read = READS.find((one) => one.name === name);
-	if (!read) throw new ReadError(`Lecture inconnue : ${name}`);
-	if (!allowedAt(read, level)) throw new ReadError(`« ${name} » demande le niveau ${read.level}`);
+	if (!read) throw new ReadError(t('Lecture inconnue : {name}', { name }));
+	if (!allowedAt(read, level))
+		throw new ReadError(t('« {name} » demande le niveau {level}', { name, level: read.level }));
 	return mask.value(await read.run(args, { level }));
 }

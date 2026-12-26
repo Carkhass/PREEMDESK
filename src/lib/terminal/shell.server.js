@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { CONFIG_DIR } from '#lib/config/load.server.js';
@@ -82,9 +83,11 @@ async function ptyModule() {
 		return /** @type {any} */ (loaded).default ?? loaded;
 	} catch (error) {
 		console.error(
-			`[preemdesk] terminal : module natif indisponible (${error instanceof Error ? error.message : error})`
+			t('[preemdesk] terminal : module natif indisponible ({error})', {
+				error: error instanceof Error ? error.message : error
+			})
 		);
-		throw new Error('shell indisponible sur cette machine (module natif manquant)');
+		throw new Error(t('shell indisponible sur cette machine (module natif manquant)'));
 	}
 }
 

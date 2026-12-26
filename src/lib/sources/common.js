@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import * as v from 'valibot';
 
 /**
@@ -54,7 +55,7 @@ export const Severity = v.optional(SeverityWord);
 export const Http = v.pipe(
 	v.string(),
 	v.url(),
-	v.regex(/^https?:\/\//i, 'attendu une adresse qui commence par http:// ou https://')
+	v.regex(/^https?:\/\//i, () => t('attendu une adresse qui commence par http:// ou https://'))
 );
 export const Secret = v.pipe(v.string(), v.nonEmpty());
 export const KeyedService = v.object({

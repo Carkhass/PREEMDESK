@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { mergeKvms } from './kvm.js';
 import { mergePrinters } from './printer3d.js';
 import { mergeBackupCards } from './backups-ext.js';
@@ -17,7 +18,7 @@ function gather(results, names) {
 	);
 	if (!read.length) {
 		const failed = results.find((result) => result.status === 'rejected');
-		throw failed?.status === 'rejected' ? failed.reason : new Error('aucune source joignable');
+		throw failed?.status === 'rejected' ? failed.reason : new Error(t('aucune source joignable'));
 	}
 	return {
 		read,
@@ -291,7 +292,9 @@ export function mergeNodes(results, names, opts) {
 export function mergePrintersCard(results, names) {
 	if (!results.some((r) => r.status === 'fulfilled' && r.value)) {
 		const failed = results.find((r) => r.status === 'rejected');
-		throw failed?.status === 'rejected' ? failed.reason : new Error('aucune imprimante joignable');
+		throw failed?.status === 'rejected'
+			? failed.reason
+			: new Error(t('aucune imprimante joignable'));
 	}
 	const printers = results.flatMap((result, i) => {
 		const name = names[i];
@@ -317,7 +320,7 @@ export function mergePrintersCard(results, names) {
 				chamber: null,
 				fanPct: null,
 				filaments: [],
-				error: 'Hors ligne',
+				error: t('Hors ligne'),
 				hasSnapshot: false,
 				href: null
 			}
@@ -334,7 +337,7 @@ export function mergePrintersCard(results, names) {
 export function mergeKvmsCard(results, names) {
 	if (!results.some((r) => r.status === 'fulfilled' && r.value)) {
 		const failed = results.find((r) => r.status === 'rejected');
-		throw failed?.status === 'rejected' ? failed.reason : new Error('aucun KVM joignable');
+		throw failed?.status === 'rejected' ? failed.reason : new Error(t('aucun KVM joignable'));
 	}
 	const kvms = results.flatMap((result, i) => {
 		const name = names[i];
@@ -372,7 +375,9 @@ export function mergeBackupsCard(results, names) {
 	const fulfilled = results.flatMap((r) => (r.status === 'fulfilled' && r.value ? [r.value] : []));
 	if (!fulfilled.length) {
 		const failed = results.find((r) => r.status === 'rejected');
-		throw failed?.status === 'rejected' ? failed.reason : new Error('aucune sauvegarde joignable');
+		throw failed?.status === 'rejected'
+			? failed.reason
+			: new Error(t('aucune sauvegarde joignable'));
 	}
 	return mergeBackupCards(fulfilled, names.join(' + '));
 }
@@ -404,7 +409,9 @@ export function mergeSyncCard(results, names) {
 	});
 	if (!results.some((r) => r.status === 'fulfilled' && r.value)) {
 		const failed = results.find((r) => r.status === 'rejected');
-		throw failed?.status === 'rejected' ? failed.reason : new Error('aucune source sync joignable');
+		throw failed?.status === 'rejected'
+			? failed.reason
+			: new Error(t('aucune source sync joignable'));
 	}
 	return mergeSync(entries, names.join(' + '));
 }
@@ -420,7 +427,7 @@ export function mergeAutomationsCard(results, names) {
 		const failed = results.find((r) => r.status === 'rejected');
 		throw failed?.status === 'rejected'
 			? failed.reason
-			: new Error('aucune source automatisation joignable');
+			: new Error(t('aucune source automatisation joignable'));
 	}
 	return mergeAutomations(runs, names.join(' + '));
 }
@@ -434,7 +441,9 @@ export function mergeAiCard(results, names) {
 	const valid = results.flatMap((r) => (r.status === 'fulfilled' && r.value ? [r.value] : []));
 	if (!valid.length) {
 		const failed = results.find((r) => r.status === 'rejected');
-		throw failed?.status === 'rejected' ? failed.reason : new Error('aucune source IA joignable');
+		throw failed?.status === 'rejected'
+			? failed.reason
+			: new Error(t('aucune source IA joignable'));
 	}
 	const assistant = valid.find((v) => typeof v.budget === 'number') ?? {};
 	const locals = valid.flatMap((v) =>

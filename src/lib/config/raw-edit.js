@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { LineCounter, parseDocument } from 'yaml';
 import { interpolate } from './interpolate.js';
 import { providerInstances } from './instances.js';
@@ -86,8 +87,10 @@ export function plainSecrets(text) {
 				line: lineOf(path),
 				message:
 					name === kind
-						? `clé écrite en clair : la saisir dans l'onglet API (${source.name}), elle ira dans .env`
-						: 'clé écrite en clair : la mettre dans .env et la référencer ici en ${NOM_VARIABLE}'
+						? t("clé écrite en clair : la saisir dans l'onglet API ({name}), elle ira dans .env", { name: source.name })
+						: t('clé écrite en clair : la mettre dans .env et la référencer ici en {reference}', {
+					reference: '${NOM_VARIABLE}'
+				})
 			});
 		}
 	}
@@ -106,7 +109,9 @@ export function plainSecrets(text) {
  */
 function notifyReference(value, next, previous) {
 	if (!REFERENCE.test(value)) {
-		return 'dans notify, une référence occupe toute la valeur : url: "${DISCORD_WEBHOOK}"';
+		return t('dans notify, une référence occupe toute la valeur : {example}', {
+			example: 'url: "${DISCORD_WEBHOOK}"'
+		});
 	}
 	const name = value.slice(2, -1);
 	const elsewhere = (/** @type {any} */ data) =>
@@ -114,7 +119,7 @@ function notifyReference(value, next, previous) {
 			other.includes(`\${${name}}`)
 		);
 	if (name.startsWith('PREEMDESK_') || elsewhere(next) || elsewhere(previous)) {
-		return `dans notify, une variable qui ne sert qu'aux notifications : ${name} sert déjà ailleurs`;
+		return t("dans notify, une variable qui ne sert qu'aux notifications : {name} sert déjà ailleurs", { name });
 	}
 	return null;
 }
@@ -143,7 +148,7 @@ export function guardRawEdit(before, after, env) {
 			line: next.lineOf(path),
 			message:
 				notifyProblem ||
-				"référence ${…} nouvelle ou déplacée : elle pourrait afficher une clé, à régler dans l'onglet API ou dans le fichier"
+				t("référence ${…} nouvelle ou déplacée : elle pourrait afficher une clé, à régler dans l'onglet API ou dans le fichier")
 		});
 	}
 
@@ -164,8 +169,8 @@ export function guardRawEdit(before, after, env) {
 			line: next.lineOf(path),
 			message:
 				name === kind
-					? `nouvelle adresse : ressaisir la clé de ${source.name} dans l'onglet API`
-					: 'nouvelle adresse : la clé de cette source se change dans .env, pas depuis cette page'
+					? t("nouvelle adresse : ressaisir la clé de {name} dans l'onglet API", { name: source.name })
+					: t('nouvelle adresse : la clé de cette source se change dans .env, pas depuis cette page')
 		});
 	}
 	return errors.sort((a, b) => (a.line ?? Infinity) - (b.line ?? Infinity));

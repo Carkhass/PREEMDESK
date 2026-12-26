@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { error, json } from '@sveltejs/kit';
 import { parse } from 'yaml';
 import { readLimitedBody, requireSession } from '#lib/auth/guard.server.js';
@@ -17,7 +18,10 @@ function readYaml(text, file) {
 		return parse(text);
 	} catch (problem) {
 		const line = /** @type {any} */ (problem)?.linePos?.[0]?.line;
-		error(400, `${file} illisible${line ? ` (ligne ${line})` : ''}`);
+		error(
+			400,
+			line ? t('{file} illisible (ligne {line})', { file, line }) : t('{file} illisible', { file })
+		);
 	}
 }
 
@@ -28,16 +32,16 @@ function readYaml(text, file) {
 export async function POST({ request, url, cookies }) {
 	requireSession(request, url, cookies);
 	const bytes = await readLimitedBody(request, MAX_BODY_BYTES);
-	if (!bytes) error(413, 'Fichiers trop gros');
+	if (!bytes) error(413, t('Fichiers trop gros'));
 	/** @type {any} */
 	let body;
 	try {
 		body = JSON.parse(new TextDecoder().decode(bytes));
 	} catch {
-		error(400, 'Modification invalide');
+		error(400, t('Modification invalide'));
 	}
 	if (body?.revision !== getConfig().revision) {
-		error(409, 'La configuration a changé depuis le chargement de la page');
+		error(409, t('La configuration a changé depuis le chargement de la page'));
 	}
 	const plan = homepageImport(
 		{

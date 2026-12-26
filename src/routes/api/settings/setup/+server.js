@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { error, json } from '@sveltejs/kit';
 import { checkWriteRequest } from '#lib/auth/guard.server.js';
 import { passwordProblem } from '#lib/auth/password.server.js';
@@ -18,12 +19,12 @@ import { announce } from '#lib/providers/events.server.js';
  */
 export async function POST({ request, url, cookies, locals }) {
 	checkWriteRequest(request, url);
-	if (!needsSetup()) error(409, 'Un mot de passe admin existe déjà');
+	if (!needsSetup()) error(409, t('Un mot de passe admin existe déjà'));
 	const throttle = setupThrottle();
 	const wait = throttle.wait(locals.visitor);
 	if (wait) {
 		return json(
-			{ ok: false, message: `Trop d'essais : réessaie dans ${wait} s.` },
+			{ ok: false, message: t("Trop d'essais : réessaie dans {wait} s.", { wait }) },
 			{ status: 429 }
 		);
 	}
@@ -34,7 +35,7 @@ export async function POST({ request, url, cookies, locals }) {
 			{
 				ok: false,
 				field: 'code',
-				message: 'Code incorrect : recopie celui du journal du conteneur.'
+				message: t('Code incorrect : recopie celui du journal du conteneur.')
 			},
 			{ status: 401 }
 		);
@@ -42,14 +43,14 @@ export async function POST({ request, url, cookies, locals }) {
 	const problem = passwordProblem(body?.password);
 	if (problem)
 		return json(
-			{ ok: false, field: 'password', message: `Mot de passe : ${problem}.` },
+			{ ok: false, field: 'password', message: t('Mot de passe : {problem}.', { problem }) },
 			{ status: 400 }
 		);
 	const refused = await writeAdminPassword(body.password);
 	if (refused) return json({ ok: false, message: refused }, { status: 409 });
 	throttle.succeed(locals.visitor);
 	spendSetupCode();
-	announce('info', '[preemdesk] mot de passe admin créé');
+	announce('info', t('[preemdesk] mot de passe admin créé'));
 	cookies.set(
 		SESSION_COOKIE,
 		signSession(readPassword() ?? ''),

@@ -9,6 +9,7 @@
  * completion_on, size, category }`, en octets, octets par seconde et secondes.
  */
 
+import { t } from '#lib/i18n/t.js';
 import { DEFAULT_DONE_COUNT } from '#lib/config/instances.js';
 import { basicAuth } from '#lib/sources/common.js';
 import { splitLogin } from './json.js';
@@ -292,8 +293,9 @@ export function createDownloader(kind, config, request) {
 	/** @param {{ status: number, body?: string }} response @param {string} label */
 	const parsed = (response, label) => {
 		if (response.status === 401 || response.status === 403)
-			throw new Error(`${label} : identifiants refusés`);
-		if (response.status !== 200) throw new Error(`${label} a répondu HTTP ${response.status}`);
+			throw new Error(t('{label} : identifiants refusés', { label }));
+		if (response.status !== 200)
+			throw new Error(t('{label} a répondu HTTP {status}', { label, status: response.status }));
 		return JSON.parse(response.body ?? 'null');
 	};
 	/** @type {Record<string, string>} */
@@ -382,7 +384,8 @@ export function createDownloader(kind, config, request) {
 				api('queue'),
 				api('history', `&limit=${HISTORY}`)
 			]);
-			if (queue?.error) throw new Error(`SABnzbd : ${queue.error}`);
+			if (queue?.error)
+				throw new Error(t('{name} : {message}', { name: 'SABnzbd', message: queue.error }));
 			return mapSabnzbd(queue?.queue, history?.history, now());
 		}
 		const rpc = (/** @type {string} */ method, /** @type {unknown[]} */ params = []) =>
@@ -406,7 +409,7 @@ export function createDownloader(kind, config, request) {
 		);
 		const answer = parsed(response, 'Deluge');
 		const cookie = String(response.headers?.['set-cookie']?.[0] ?? '').split(';')[0];
-		if (!answer?.result || !cookie) throw new Error('Deluge : mot de passe refusé');
+		if (!answer?.result || !cookie) throw new Error(t('Deluge : mot de passe refusé'));
 		return cookie;
 	});
 	/** @param {string} method @param {unknown[]} params */
@@ -423,15 +426,18 @@ export function createDownloader(kind, config, request) {
 				'Deluge'
 			);
 			if (answer?.error)
-				throw Object.assign(new Error(`Deluge : ${answer.error.message}`), {
-					code: answer.error.code
-				});
+				throw Object.assign(
+					new Error(t('{name} : {message}', { name: 'Deluge', message: answer.error.message })),
+					{
+						code: answer.error.code
+					}
+				);
 			return answer?.result;
 		};
 		try {
 			if (!(await call('web.connected', []))) {
 				const [host] = (await call('web.get_hosts', [])) ?? [];
-				if (!host) throw new Error('Deluge : aucun démon à joindre');
+				if (!host) throw new Error(t('Deluge : aucun démon à joindre'));
 				await call('web.connect', [host[0]]);
 			}
 			return await call(method, params);

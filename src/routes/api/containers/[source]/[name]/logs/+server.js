@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { error, json } from '@sveltejs/kit';
 import { hasSession } from '#lib/auth/guard.server.js';
 import { readPassword } from '#lib/config/load.server.js';
@@ -11,7 +12,7 @@ const NO_STORE = { 'Cache-Control': 'no-store' };
  * @type {import('./$types').RequestHandler}
  */
 export async function GET({ params, url, locals, cookies }) {
-	if (locals.zone !== 'lan') error(403, 'Du réseau local seulement');
+	if (locals.zone !== 'lan') error(403, t('Du réseau local seulement'));
 	if (!hasSession(cookies)) {
 		return json(
 			{ ok: false, locked: true, unlockable: !!readPassword() },
@@ -28,13 +29,13 @@ export async function GET({ params, url, locals, cookies }) {
 	);
 	if (result === undefined) {
 		return json(
-			{ ok: false, message: 'Source Docker ou Portainer injoignable.' },
+			{ ok: false, message: t('Source Docker ou Portainer injoignable.') },
 			{ status: 502, headers: NO_STORE }
 		);
 	}
 	if (result === null) {
 		return json(
-			{ ok: false, message: 'Conteneur introuvable.' },
+			{ ok: false, message: t('Conteneur introuvable.') },
 			{ status: 404, headers: NO_STORE }
 		);
 	}

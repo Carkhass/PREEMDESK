@@ -25,10 +25,11 @@ export const MAX_THUMB_SIDE = 640;
  * @returns {string | null} Ce qui ne va pas, ou `null`.
  */
 export function thumbProblem(bytes) {
-	if (bytes.length > MAX_THUMB_BYTES) return 'Vignette trop lourde.';
+	if (bytes.length > MAX_THUMB_BYTES) return t('Vignette trop lourde.');
 	const { info, error } = checkWallpaper(bytes);
 	if (!info) return error;
-	if (info.width > MAX_THUMB_SIDE || info.height > MAX_THUMB_SIDE) return 'Vignette trop grande.';
+	if (info.width > MAX_THUMB_SIDE || info.height > MAX_THUMB_SIDE)
+		return t('Vignette trop grande.');
 	return null;
 }
 
@@ -267,22 +268,27 @@ export function readImageInfo(bytes) {
  * @returns {{ info: ImageInfo, error: null } | { info: null, error: string }}
  */
 export function checkWallpaper(bytes) {
-	if (!bytes.length) return { info: null, error: 'Fichier vide.' };
+	if (!bytes.length) return { info: null, error: t('Fichier vide.') };
 	if (bytes.length > MAX_WALLPAPER_BYTES) {
 		return {
 			info: null,
-			error: `Image trop lourde : ${MAX_WALLPAPER_BYTES / 1024 / 1024} Mo au plus.`
+			error: t('Image trop lourde : {MAX_WALLPAPER_BYTES} Mo au plus.', {
+				MAX_WALLPAPER_BYTES: MAX_WALLPAPER_BYTES / 1024 / 1024
+			})
 		};
 	}
 	const info = readImageInfo(bytes);
-	if (!info) return { info: null, error: 'Ce fichier n’est pas une image JPEG, PNG ou WebP.' };
-	if (!info.width || !info.height) return { info: null, error: 'Image illisible.' };
+	if (!info) return { info: null, error: t('Ce fichier n’est pas une image JPEG, PNG ou WebP.') };
+	if (!info.width || !info.height) return { info: null, error: t('Image illisible.') };
 	if (info.width > MAX_WALLPAPER_SIDE || info.height > MAX_WALLPAPER_SIDE) {
 		return {
 			info: null,
-			error: `Image trop grande : ${MAX_WALLPAPER_SIDE} px au plus de chaque côté.`
+			error: t('Image trop grande : {MAX_WALLPAPER_SIDE} px au plus de chaque côté.', {
+				MAX_WALLPAPER_SIDE
+			})
 		};
 	}
-	if (info.animated) return { info: null, error: 'Image animée refusée : un fond reste immobile.' };
+	if (info.animated)
+		return { info: null, error: t('Image animée refusée : un fond reste immobile.') };
 	return { info, error: null };
 }

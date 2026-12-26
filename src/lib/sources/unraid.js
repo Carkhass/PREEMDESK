@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import * as v from 'valibot';
 import { Http, INSECURE_FIELD, OPEN_FIELD, Secret, Severity } from './common.js';
 
@@ -39,11 +40,11 @@ export default {
 		try {
 			answer = JSON.parse(body);
 		} catch {
-			return { ok: false, message: "ce n'est pas l'API d'Unraid à cette adresse" };
+			return { ok: false, message: t("ce n'est pas l'API d'Unraid à cette adresse") };
 		}
-		if (answer?.errors?.length) return { ok: false, message: 'clé refusée ou API indisponible' };
+		if (answer?.errors?.length) return { ok: false, message: t('clé refusée ou API indisponible') };
 		if (!answer?.data?.info) {
-			return { ok: false, message: "ce n'est pas l'API d'Unraid à cette adresse" };
+			return { ok: false, message: t("ce n'est pas l'API d'Unraid à cette adresse") };
 		}
 		return null;
 	},

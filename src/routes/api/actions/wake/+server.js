@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { error, json } from '@sveltejs/kit';
 import { allowWake, areActionsOn, wake, wakeList } from '#lib/actions/wake.server.js';
 import { ADMIN_COOKIE, isUnlocked, touch } from '#lib/auth/admin-mode.server.js';
@@ -11,7 +12,7 @@ import { checkWriteRequest } from '#lib/auth/guard.server.js';
 /** @param {import('@sveltejs/kit').Cookies} cookies */
 function requireAdmin(cookies) {
 	const token = cookies.get(ADMIN_COOKIE);
-	if (!token || !isUnlocked(token)) error(401, 'Mode admin fermé');
+	if (!token || !isUnlocked(token)) error(401, t('Mode admin fermé'));
 	return token;
 }
 
@@ -29,9 +30,9 @@ export async function GET({ cookies }) {
 async function change({ request, url, cookies }, act) {
 	checkWriteRequest(request, url);
 	const token = requireAdmin(cookies);
-	if (!areActionsOn()) error(403, 'Actions coupées (PREEMDESK_ACTIONS)');
+	if (!areActionsOn()) error(403, t('Actions coupées (PREEMDESK_ACTIONS)'));
 	const body = await request.json().catch(() => null);
-	if (typeof body?.id !== 'string') error(400, 'Appareil attendu');
+	if (typeof body?.id !== 'string') error(400, t('Appareil attendu'));
 	touch(token);
 	const message = await act(body);
 	if (message) return json({ ok: false, message }, { status: 409 });

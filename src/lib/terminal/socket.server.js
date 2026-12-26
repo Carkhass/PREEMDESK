@@ -18,9 +18,8 @@ import { sameOrigin } from '#lib/auth/origin.js';
  * La première ligne d'une session, en gris : comment joindre une machine, et comment rendre la main.
  * Envoyée avant tout ce que dit le shell, elle ne se mêle jamais à son invite.
  */
-export const SHELL_HINT =
-	'\x1b[90mAstuce : ssh root@ip pour joindre une machine ; les boutons sous le shell collent celles que ' +
-	'Preemdesk connaît, sans rien lancer. Maj+Échap rend la main à la page.\x1b[0m\r\n';
+export const shellHint = () =>
+	`\x1b[90m${t('Astuce : ssh root@ip pour joindre une machine ; les boutons sous le shell collent celles que Preemdesk connaît, sans rien lancer. Maj+Échap rend la main à la page.')}\x1b[0m\r\n`;
 
 /** Au-delà, la sortie du shell attend que le navigateur ait suivi (un `cat` d'un gros fichier). */
 const BUFFER_LIMIT = 1024 * 1024;
@@ -162,7 +161,7 @@ function runSession(ws, token, size) {
 			announce('info', t('log.terminal.opened'));
 			ws.send(JSON.stringify({ t: 'ready' }));
 			// La sortie du shell part en binaire : un message texte, pour la page, est un avis en JSON.
-			ws.send(Buffer.from(SHELL_HINT));
+			ws.send(Buffer.from(shellHint()));
 
 			opened.onData((chunk) => {
 				if (ws.readyState !== ws.OPEN) return;

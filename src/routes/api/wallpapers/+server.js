@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { error, json } from '@sveltejs/kit';
 import { checkWriteRequest, readLimitedBody } from '#lib/auth/guard.server.js';
 import { canEditConfig } from '#lib/config/load.server.js';
@@ -16,7 +17,7 @@ export function GET() {
 export async function POST({ request, url }) {
 	checkWriteRequest(request, url, { accept: 'image', maxBytes: MAX_WALLPAPER_BYTES });
 	const bytes = await readLimitedBody(request, MAX_WALLPAPER_BYTES);
-	if (!bytes) error(413, 'Image trop lourde');
+	if (!bytes) error(413, t('Image trop lourde'));
 
 	let original = '';
 	try {

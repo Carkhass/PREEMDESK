@@ -16,7 +16,7 @@ const { machinesOf } = await import('#lib/terminal/machines.js');
 const { IDLE_MS, MAX_MS, adminClosedBy, adminState, cookieValue, isUnlocked, lock, touch, unlock } =
 	await import('#lib/auth/admin-mode.server.js');
 const { verifySession } = await import('#lib/auth/session.server.js');
-const { SHELL_HINT, handleUpgrade } = await import('#lib/terminal/socket.server.js');
+const { shellHint, handleUpgrade } = await import('#lib/terminal/socket.server.js');
 
 test('terminal : seuls les messages prévus passent, bornés', () => {
 	assert.deepEqual(parseClientMessage('{"t":"d","d":"ls\\r"}'), { t: 'd', d: 'ls\r' });
@@ -94,7 +94,7 @@ test('terminal : le shell local ne reçoit rien des secrets de Preemdesk', () =>
 	);
 	assert.equal(shellCommand('win32').file, 'powershell.exe');
 	// L'astuce arrive en gris, et se referme : l'invite du shell garde ses couleurs.
-	assert.ok(SHELL_HINT.startsWith('\x1b[90m') && SHELL_HINT.endsWith('\x1b[0m\r\n'));
+	assert.ok(shellHint().startsWith('\x1b[90m') && shellHint().endsWith('\x1b[0m\r\n'));
 });
 
 test('terminal : les machines que Preemdesk connaît, en une commande à coller', () => {

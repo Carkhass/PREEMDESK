@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { error } from '@sveltejs/kit';
 import { hardwareSnapshot } from '#lib/providers/hardware.server.js';
 
@@ -6,10 +7,10 @@ export async function GET({ url }) {
 	const kind = url.searchParams.get('kind');
 	const source = url.searchParams.get('source');
 	if ((kind !== 'printer3d' && kind !== 'kvm') || !source) {
-		error(400, 'Paramètres invalides');
+		error(400, t('Paramètres invalides'));
 	}
 	const shot = await hardwareSnapshot(kind, source).catch(() => null);
-	if (!shot) error(404, 'Aperçu indisponible');
+	if (!shot) error(404, t('Aperçu indisponible'));
 	return new Response(new Uint8Array(shot.bytes), {
 		headers: { 'Content-Type': shot.contentType, 'Cache-Control': 'no-store' }
 	});

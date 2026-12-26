@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { error, json } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { requireSession } from '#lib/auth/guard.server.js';
@@ -16,7 +17,7 @@ const Ask = v.union([
 export async function POST({ request, url, cookies }) {
 	requireSession(request, url, cookies);
 	const parsed = v.safeParse(Ask, await request.json().catch(() => null));
-	if (!parsed.success) error(400, 'Demande invalide');
+	if (!parsed.success) error(400, t('Demande invalide'));
 	const ask = parsed.output;
 	try {
 		const result = 'url' in ask ? await startPairing(ask.url) : await pairingStatus(ask.id);

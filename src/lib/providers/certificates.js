@@ -45,7 +45,7 @@ export function mapCertificates(probes, now = Date.now()) {
 			issuer: probe.issuer ?? '',
 			// Refusé sans être expiré : une autorité à soi (Caddy `tls internal`), un auto-signé, un mauvais nom.
 			...(state === 'untrusted' || state === 'unknown'
-				? { reason: state === 'unknown' ? 'injoignable' : 'non reconnu' }
+				? { reason: state === 'unknown' ? t('injoignable') : t('non reconnu') }
 				: {})
 		};
 	});

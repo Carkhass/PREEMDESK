@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { readNut } from '#lib/providers/nut.server.js';
 
 /**
@@ -14,18 +15,22 @@ export async function probe(values, readError) {
 			values.ups ? String(values.ups) : undefined
 		);
 		if (!upses.length) {
-			return { ok: false, message: 'serveur NUT joint, mais aucun onduleur déclaré' };
+			return { ok: false, message: t('serveur NUT joint, mais aucun onduleur déclaré') };
 		}
 		const names = upses.map((ups) => ups.name).join(', ');
-		return { ok: true, message: `connecté en ${Date.now() - started} ms · ${names}` };
+		return {
+			ok: true,
+			message: t('connecté en {ms} ms · {names}', { ms: Date.now() - started, names })
+		};
 	} catch (error) {
 		const code = /** @type {any} */ (error)?.code;
-		if (code === 'UNKNOWN-UPS') return { ok: false, message: 'aucun onduleur à ce nom (upsc -l)' };
+		if (code === 'UNKNOWN-UPS')
+			return { ok: false, message: t('aucun onduleur à ce nom (upsc -l)') };
 		if (code === 'ACCESS-DENIED') {
-			return { ok: false, message: 'le serveur NUT refuse cette adresse' };
+			return { ok: false, message: t('le serveur NUT refuse cette adresse') };
 		}
-		if (/** @type {any} */ (error)?.message === 'adresse invalide') {
-			return { ok: false, message: 'adresse invalide : hôte, ou hôte:port' };
+		if (/** @type {any} */ (error)?.message === t('adresse invalide')) {
+			return { ok: false, message: t('adresse invalide : hôte, ou hôte:port') };
 		}
 		return { ok: false, message: readError(error) };
 	}

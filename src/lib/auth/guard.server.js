@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { error } from '@sveltejs/kit';
 import { canEditConfig, readPassword } from '#lib/config/load.server.js';
 import { isTrustedRequest } from '#lib/zones.server.js';
@@ -15,7 +16,7 @@ const MAX_BODY_BYTES = 64 * 1024;
 export function checkOrigin(request, url) {
 	const forwardedHost = isTrustedRequest(request) ? request.headers.get('x-forwarded-host') : null;
 	const host = forwardedHost ?? request.headers.get('host') ?? url.host;
-	if (!sameOrigin(request.headers.get('origin'), host)) error(403, 'Origine refusée');
+	if (!sameOrigin(request.headers.get('origin'), host)) error(403, t('Origine refusée'));
 }
 
 /**
@@ -31,13 +32,13 @@ export function checkWriteRequest(
 	url,
 	{ accept = 'json', maxBytes = MAX_BODY_BYTES } = {}
 ) {
-	if (!canEditConfig()) error(403, 'Écriture de la configuration désactivée');
+	if (!canEditConfig()) error(403, t('Écriture de la configuration désactivée'));
 	checkOrigin(request, url);
 	const type = request.headers.get('content-type') ?? '';
-	if (accept === 'json' && !type.startsWith('application/json')) error(415, 'JSON attendu');
-	if (accept === 'image' && !type.startsWith('image/')) error(415, 'Image attendue');
+	if (accept === 'json' && !type.startsWith('application/json')) error(415, t('JSON attendu'));
+	if (accept === 'image' && !type.startsWith('image/')) error(415, t('Image attendue'));
 	if (Number(request.headers.get('content-length') ?? 0) > maxBytes) {
-		error(413, 'Requête trop lourde');
+		error(413, t('Requête trop lourde'));
 	}
 }
 
@@ -85,13 +86,13 @@ export function hasSession(cookies) {
  */
 export function requireSession(request, url, cookies, options) {
 	checkWriteRequest(request, url, options);
-	if (!hasSession(cookies)) error(401, 'Session expirée');
+	if (!hasSession(cookies)) error(401, t('Session expirée'));
 }
 
 /** @param {import('@sveltejs/kit').Cookies} cookies */
 export function requireAdminRead(cookies) {
 	const token = cookies.get(ADMIN_COOKIE);
-	if (!token || !isUnlocked(token)) error(401, 'Mode admin fermé');
+	if (!token || !isUnlocked(token)) error(401, t('Mode admin fermé'));
 	return token;
 }
 
@@ -104,6 +105,6 @@ export function requireAdminRead(cookies) {
 export function requireAdmin(request, url, cookies, options) {
 	checkWriteRequest(request, url, options);
 	const token = cookies.get(ADMIN_COOKIE);
-	if (!token || !touch(token)) error(401, 'Mode admin fermé');
+	if (!token || !touch(token)) error(401, t('Mode admin fermé'));
 	return token;
 }

@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import * as v from 'valibot';
 import { Http, Severity } from './common.js';
 
@@ -20,7 +21,9 @@ export default {
 	schema: v.object({
 		host: v.pipe(
 			v.string(),
-			v.regex(/^(\[[^\]]+\]|[^:\s/]+)(:\d{1,5})?$/, 'attendu un hôte, ou hôte:port, sans http://')
+			v.regex(/^(\[[^\]]+\]|[^:\s/]+)(:\d{1,5})?$/, () =>
+				t('attendu un hôte, ou hôte:port, sans http://')
+			)
 		),
 		href: v.optional(Http),
 		severity: Severity

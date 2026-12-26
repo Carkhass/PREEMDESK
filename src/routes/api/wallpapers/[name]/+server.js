@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { error, json } from '@sveltejs/kit';
 import { checkWriteRequest } from '#lib/auth/guard.server.js';
 import {
@@ -10,7 +11,7 @@ import {
 /** L'image d'un fond. Revalidée à chaque chargement : un nom libéré peut resservir pour une autre. */
 export function GET({ params, request }) {
 	const file = readWallpaper(params.name);
-	if (!file) error(404, 'Fond introuvable');
+	if (!file) error(404, t('Fond introuvable'));
 	const headers = {
 		'Cache-Control': 'private, no-cache',
 		ETag: file.tag,
@@ -29,6 +30,6 @@ export function GET({ params, request }) {
 export function DELETE({ params, request, url }) {
 	checkWriteRequest(request, url);
 	const { removed, revision } = removeWallpaper(params.name);
-	if (!removed) error(404, 'Fond introuvable');
+	if (!removed) error(404, t('Fond introuvable'));
 	return json({ ok: true, revision, wallpapers: listWallpapers() });
 }

@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { json } from '@sveltejs/kit';
 import { unlockThrottle } from '#lib/auth/admin-mode.server.js';
 import { requireSession } from '#lib/auth/guard.server.js';
@@ -17,7 +18,7 @@ export async function POST({ request, url, cookies, locals }) {
 	const wait = throttle.wait(locals.visitor);
 	if (wait) {
 		return json(
-			{ ok: false, message: `Trop d'essais : réessaie dans ${wait} s.` },
+			{ ok: false, message: t("Trop d'essais : réessaie dans {wait} s.", { wait }) },
 			{ status: 429 }
 		);
 	}
@@ -25,7 +26,7 @@ export async function POST({ request, url, cookies, locals }) {
 	if (!(await checkAdmin(body?.current))) {
 		throttle.fail(locals.visitor);
 		return json(
-			{ ok: false, field: 'current', message: 'Mot de passe actuel incorrect.' },
+			{ ok: false, field: 'current', message: t('Mot de passe actuel incorrect.') },
 			{ status: 401 }
 		);
 	}
@@ -33,13 +34,13 @@ export async function POST({ request, url, cookies, locals }) {
 	const problem = passwordProblem(body?.next);
 	if (problem)
 		return json(
-			{ ok: false, field: 'next', message: `Nouveau mot de passe : ${problem}.` },
+			{ ok: false, field: 'next', message: t('Nouveau mot de passe : {problem}.', { problem }) },
 			{ status: 400 }
 		);
 	const refused = await writeAdminPassword(body.next);
 	if (refused) return json({ ok: false, message: refused }, { status: 409 });
 	closeShells();
-	announce('info', '[preemdesk] mot de passe admin changé');
+	announce('info', t('[preemdesk] mot de passe admin changé'));
 	cookies.set(
 		SESSION_COOKIE,
 		signSession(readPassword() ?? ''),

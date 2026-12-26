@@ -270,7 +270,7 @@ export function createStarterPanel(presetId, providers, takenIds = []) {
 
 	return {
 		id,
-		name: preset.label,
+		name: t(preset.label),
 		width: preset.width,
 		height: preset.height,
 		cols: preset.cols,

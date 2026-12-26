@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { Buffer } from 'node:buffer';
 import { getConfig } from '#lib/config/load.server.js';
 import { providerInstances } from '#lib/config/instances.js';
@@ -112,7 +113,7 @@ export async function readKvmInstance(inst, json, openHref, { canControl = false
 			// Essaie l'endpoint suivant.
 		}
 	}
-	if (!payload) throw new Error(`${inst.name} : KVM injoignable`);
+	if (!payload) throw new Error(t('{name} : KVM injoignable', { name: inst.name }));
 	return mapJetkvm(payload, inst.name, { href, label, hasSnapshot });
 }
 
@@ -233,12 +234,12 @@ const PIKVM_ATX_MAP = /** @type {const} */ ({
 export async function triggerPikvmAtx(sourceName, action, post) {
 	const instances = providerInstances(getConfig().config.providers);
 	const inst = instances.find((item) => item.name === sourceName);
-	if (!inst) return { ok: false, status: 404, message: 'KVM introuvable' };
+	if (!inst) return { ok: false, status: 404, message: t('KVM introuvable') };
 	if (inst.kind !== 'pikvm') {
-		return { ok: false, status: 400, message: 'Actions ATX disponibles uniquement sur PiKVM' };
+		return { ok: false, status: 400, message: t('Actions ATX disponibles uniquement sur PiKVM') };
 	}
 	const mapped = PIKVM_ATX_MAP[action];
-	if (!mapped) return { ok: false, status: 400, message: 'Action ATX invalide' };
+	if (!mapped) return { ok: false, status: 400, message: t('Action ATX invalide') };
 
 	const cfg = inst.config ?? {};
 	const base = String(cfg.url ?? '').replace(/\/+$/, '');
@@ -252,5 +253,9 @@ export async function triggerPikvmAtx(sourceName, action, post) {
 		insecure: Boolean(cfg.insecure),
 		label: inst.name
 	});
-	return { ok: true, status: 200, message: `ATX ${action.toUpperCase()} envoyé (${inst.name}).` };
+	return {
+		ok: true,
+		status: 200,
+		message: t('ATX {action} envoyé ({name}).', { action: action.toUpperCase(), name: inst.name })
+	};
 }

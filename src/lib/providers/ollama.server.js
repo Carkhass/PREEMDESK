@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { openAddress } from '#lib/config/instances.js';
 import { mapOllama } from './ollama.js';
 
@@ -28,7 +29,7 @@ export async function readOllamaInstance(inst, json) {
 		);
 	}
 	if (!ps && !tags) {
-		throw new Error(`${inst.name} : Ollama / Open WebUI injoignable`);
+		throw new Error(t('{name} : Ollama / Open WebUI injoignable', { name: inst.name }));
 	}
 	return mapOllama({ ps, tags }, inst.name, { vramGb: cfg.vramGb, href });
 }

@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { WebSocket } from 'ws';
 
 /**
@@ -55,7 +56,7 @@ function open(config) {
 			const id = link.next++;
 			const timer = setTimeout(() => {
 				link.pending.delete(id);
-				reject(new Error(`TrueNAS : délai dépassé (${method})`));
+				reject(new Error(t('TrueNAS : délai dépassé ({method})', { method })));
 			}, CALL_MS);
 			link.pending.set(id, {
 				resolve: (value) => (clearTimeout(timer), resolve(value)),
@@ -68,7 +69,7 @@ function open(config) {
 		socket.once('open', async () => {
 			try {
 				if ((await send('auth.login_with_api_key', [config.key])) !== true) {
-					throw new Error('TrueNAS : clé refusée');
+					throw new Error(t('TrueNAS : clé refusée'));
 				}
 				await send('core.subscribe', ['reporting.realtime']);
 				resolve();
@@ -80,7 +81,9 @@ function open(config) {
 		socket.once('error', (/** @type {any} */ error) =>
 			reject(
 				new Error(
-					error.code ? `TrueNAS injoignable (${error.code})` : `TrueNAS : ${error.message}` // « Unexpected server response: 404 » : pas d'API ici
+					error.code
+						? t('TrueNAS injoignable ({code})', { code: error.code })
+						: t('{name} : {message}', { name: 'TrueNAS', message: error.message }) // « Unexpected server response: 404 » : pas d'API ici
 				)
 			)
 		);
@@ -99,7 +102,12 @@ function open(config) {
 			if (message.error) {
 				// Le message de TrueNAS seul, jamais la requête : elle peut porter la clé.
 				waiting?.reject(
-					new Error(`TrueNAS : ${message.error.data?.reason ?? message.error.message ?? 'refus'}`)
+					new Error(
+						t('{name} : {message}', {
+							name: 'TrueNAS',
+							message: message.error.data?.reason ?? message.error.message ?? t('refus')
+						})
+					)
 				);
 			} else waiting?.resolve(message.result);
 			return;
@@ -114,7 +122,7 @@ function open(config) {
 	socket.on('close', () => {
 		clearInterval(link.timer);
 		for (const waiting of link.pending.values())
-			waiting.reject(new Error('TrueNAS : connexion fermée'));
+			waiting.reject(new Error(t('TrueNAS : connexion fermée')));
 		link.pending.clear();
 		if (links().get(keyOf(config)) === link) links().delete(keyOf(config));
 	});
@@ -161,7 +169,10 @@ export function truenasLink(config) {
 			const link = await linkOf(config);
 			if (link.latest && Date.now() - link.latest.at < REALTIME_MS) return link.latest.fields;
 			return new Promise((resolve, reject) => {
-				const timer = setTimeout(() => reject(new Error('TrueNAS : aucune mesure reçue')), CALL_MS);
+				const timer = setTimeout(
+					() => reject(new Error(t('TrueNAS : aucune mesure reçue'))),
+					CALL_MS
+				);
 				link.waiters.push((fields) => (clearTimeout(timer), resolve(fields)));
 			});
 		}

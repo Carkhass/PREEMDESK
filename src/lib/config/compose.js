@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { parse } from 'yaml';
 import { SOURCES, sourceById } from '#lib/sources/index.js';
 import { LOGOS } from '#lib/widgets/services/logos.js';
@@ -274,7 +275,7 @@ export function composeImport(composeYaml, current, options = {}) {
 			services: [],
 			sources: [],
 			apiHints: [],
-			notes: ['Aucune section services: trouvée dans ce docker-compose.yml.']
+			notes: [t('Aucune section services: trouvée dans ce docker-compose.yml.')]
 		};
 	}
 
@@ -305,7 +306,7 @@ export function composeImport(composeYaml, current, options = {}) {
 		if (!def || typeof def !== 'object') continue;
 		const labels = parseComposeLabels(def.labels);
 		if (isTrue(labels['preemdesk.ignore'])) {
-			notes.push(`${serviceKey} : ignoré par preemdesk.ignore`);
+			notes.push(t('{serviceKey} : ignoré par preemdesk.ignore', { serviceKey }));
 			continue;
 		}
 		const containerName = text(def.container_name) || serviceKey;
@@ -349,14 +350,14 @@ export function composeImport(composeYaml, current, options = {}) {
 		const href = explicitHref || internalUrl;
 		if (!href || isInfraDaemon) {
 			if (!href && !IGNORE_NO_PORT.test(serviceKey) && !IGNORE_NO_PORT.test(shortImage)) {
-				notes.push(`${serviceKey} : aucun port publié ni adresse web, non ajouté à Services`);
+				notes.push(t('{serviceKey} : aucun port publié ni adresse web, non ajouté à Services', { serviceKey }));
 			}
 		} else {
 			const tileName = (text(labels['preemdesk.name']) || hint?.name || prettyName(serviceKey)).slice(0, 40);
 			if (takenServices.has(tileName.toLowerCase())) {
-				notes.push(`${tileName} : déjà dans Services, gardé tel quel`);
+				notes.push(t('{tileName} : déjà dans Services, gardé tel quel', { tileName }));
 			} else {
-				const group = (text(labels['preemdesk.group']) || hint?.group || 'Docker').slice(0, 40);
+				const group = (text(labels['preemdesk.group']) || (hint?.group && t(hint.group)) || 'Docker').slice(0, 40);
 				const pingLabel = labels['preemdesk.ping'];
 				const mono = text(labels['preemdesk.mono']).slice(0, 3).toUpperCase();
 				const metric = text(labels['preemdesk.metric']);

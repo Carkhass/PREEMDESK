@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { isIP } from 'node:net';
 import tls from 'node:tls';
 
@@ -72,7 +73,7 @@ export function probeCertificate(origin, connect = tls.connect) {
 			return;
 		}
 		socket.setTimeout(PROBE_TIMEOUT_MS, () =>
-			finish({ verdict: 'unknown', reason: 'délai dépassé' })
+			finish({ verdict: 'unknown', reason: t('délai dépassé') })
 		);
 		socket.once('secureConnect', () => {
 			const peer = socket?.getPeerCertificate?.();
@@ -87,7 +88,7 @@ export function probeCertificate(origin, connect = tls.connect) {
 					? { verdict: 'valid', ...about }
 					: {
 							verdict: 'invalid',
-							reason: String(socket?.authorizationError ?? 'refusé'),
+							reason: String(socket?.authorizationError ?? t('refusé')),
 							...about
 						}
 			);
@@ -125,7 +126,10 @@ export async function certificatesOf(origins, { wait = WAIT_MS, clock = Date.now
 		const probe = probeCertificate(origin, connect).then((result) => {
 			if (result.verdict === 'invalid' && entry?.verdict !== 'invalid') {
 				console.info(
-					`[preemdesk] ${origin} : certificat refusé (${result.reason}), ouvert dans un onglet plutôt que dans la page`
+					t(
+						'[preemdesk] {origin} : certificat refusé ({reason}), ouvert dans un onglet plutôt que dans la page',
+						{ origin, reason: result.reason }
+					)
 				);
 			}
 			known.set(origin, {

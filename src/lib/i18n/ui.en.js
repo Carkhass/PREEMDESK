@@ -3066,5 +3066,759 @@ export const UI_EN = {
 	'Domaine {domain} expiré': 'Domain {domain} expired',
 	'Domaine {domain} expire dans {days} j': 'Domain {domain} expires in {days}d',
 	'{n} en erreur': '{n} failed',
-	'{n} impression': { one: '{n} printing', other: '{n} printing' }
+	'{n} impression': { one: '{n} printing', other: '{n} printing' },
+
+	// Messages du serveur, exports et plan 2D.
+	'Voici la sortie de mon shell :': 'Here is my shell output:',
+	'image refaite': 'image rebuilt',
+	erreur: 'error',
+	'Dix destinations au plus': 'Ten destinations at most',
+	'Modifications invalides ({path})': 'Invalid changes ({path})',
+	image: 'image',
+	' (créée : démo)': ' (created: demo)',
+	'absente, démo en mémoire': 'missing, in-memory demo',
+	', {length} erreur(s)': ', {length} error(s)',
+	'commit inconnu': 'unknown commit',
+	'[preemdesk] PREEMDESK_TERMINAL_PASSWORD ne sert plus : le terminal s’ouvre avec le mot de passe admin. Retire cette variable.':
+		'[preemdesk] PREEMDESK_TERMINAL_PASSWORD is no longer used: the terminal opens with the admin password. Remove this variable.',
+	"[preemdesk] auth : en-tête d'identité reçu de {key}, qui n'est pas un proxy déclaré (zones.proxies) : ignoré":
+		'[preemdesk] auth: identity header received from {key}, which is not a declared proxy (zones.proxies): ignored',
+	'Identification requise.': 'Sign-in required.',
+	'Fermé hors du réseau local.': 'Not available outside the local network.',
+	'Lecture seule hors du réseau local.': 'Read-only outside the local network.',
+	'Caméras masquées hors du réseau local.': 'Cameras are hidden outside the local network.',
+	'Session admin requise pour modifier le tableau.':
+		'An admin session is required to change the dashboard.',
+	'Appareil inconnu : recharge la liste.': 'Unknown device: reload the list.',
+	'Le fichier de configuration a une erreur : corrige-la d’abord.':
+		'The configuration file has an error: fix it first.',
+	'Cet appareil n’est pas autorisé.': 'This device is not allowed.',
+	'Le paquet n’est pas parti ({code}).': 'The packet was not sent ({code}).',
+	'Le modèle refuse de répondre{category} : reformule la question.':
+		'The model refuses to answer{category}: rephrase the question.',
+	'[assistant] compteur de jetons : écriture impossible dans {HISTORY_DIR} ({error})':
+		'[assistant] token counter: cannot write to {HISTORY_DIR} ({error})',
+	'Lecture seule (PREEMDESK_READONLY) : l’assistant est coupé.':
+		'Read-only (PREEMDESK_READONLY): the assistant is off.',
+	'Aucun modèle : ajoute-en un dans Réglages › API (Modèle IA).':
+		'No model: add one in Settings › API (AI model).',
+	'Modèle injoignable : {error}': 'Model unreachable: {error}',
+	'Le modèle répond {status}{detail}': 'The model answered {status}{detail}',
+	'Plafond du jour atteint.': 'Daily limit reached.',
+	'Je n’ai pas trouvé de réponse : reformule ou précise la question.':
+		'I found no answer: rephrase the question or make it more specific.',
+	'Erreur : {error}': 'Error: {error}',
+	'Trop d’allers-retours : reformule la question.': 'Too many round trips: rephrase the question.',
+	'Nouvelle conversation. Pose ta question sur le homelab.':
+		'New conversation. Ask your question about the homelab.',
+	'L’assistant a eu un problème : voir le journal du conteneur.':
+		'The assistant ran into a problem: see the container logs.',
+	'[assistant] diagnostic de « {title} » : {problem}':
+		'[assistant] diagnosis of “{title}”: {problem}',
+	'jeton du bot refusé': 'bot token refused',
+	'intentions refusées': 'intents refused',
+	'l’intention Message Content n’est pas cochée (portail des développeurs › Bot › Privileged Gateway Intents)':
+		'the Message Content intent is not enabled (developer portal › Bot › Privileged Gateway Intents)',
+	'webhook illisible ({status})': 'unreadable webhook ({status})',
+	'le bot n’est pas sur le serveur du webhook : invite-le (OAuth2 › bot)':
+		'the bot is not on the webhook’s server: invite it (OAuth2 › bot)',
+	'[assistant] Discord : {username} écoute le salon':
+		'[assistant] Discord: {username} is listening to the channel',
+	'{refused} ; nouvel essai dans 10 min, ou dès que la destination change':
+		'{refused}; next attempt in 10 min, or as soon as the destination changes',
+	'[assistant] journal : écriture impossible dans {HISTORY_DIR} ({error})':
+		'[assistant] journal: cannot write to {HISTORY_DIR} ({error})',
+	'Requête JSON-RPC invalide': 'Invalid JSON-RPC request',
+	'Outil inconnu : {name}': 'Unknown tool: {name}',
+	'Méthode inconnue : {method}': 'Unknown method: {method}',
+	'MCP fermé : crée un jeton dans Réglages › ADMIN.':
+		'MCP is off: create a token in Settings › ADMIN.',
+	'Origine refusée.': 'Origin refused.',
+	'Jeton manquant ou refusé.': 'Token missing or refused.',
+	'un client': 'a client',
+	'[assistant] MCP : {client} connecté, niveau {level}':
+		'[assistant] MCP: {client} connected, level {level}',
+	'Message trop lourd.': 'Message too large.',
+	'JSON illisible': 'Unreadable JSON',
+	'Aucun message.': 'No message.',
+	'Session inconnue ou expirée : reconnecte-toi.': 'Unknown or expired session: reconnect.',
+	'Lecture impossible : {text}': 'Cannot read: {text}',
+	'… et {length} de plus': '… and {length} more',
+	'{what} manque': '{what} is missing',
+	'{what} trop long': '{what} is too long',
+	'Le nom du conteneur': 'The container name',
+	'Aucune source Docker ni Portainer': 'No Docker or Portainer source',
+	'Conteneur introuvable : {wanted}': 'Container not found: {wanted}',
+	'GitHub refuse pour l’instant (limite de lectures)':
+		'GitHub is refusing requests for now (rate limit)',
+	'GitHub répond {status}': 'GitHub answered {status}',
+	'Carte non lisible : {type}': 'Card cannot be read: {type}',
+	'Capture introuvable': 'Capture not found',
+	'L’image de {name} ne dit pas son dépôt GitHub (étiquette org.opencontainers.image.source)':
+		'The image of {name} does not state its GitHub repository (org.opencontainers.image.source label)',
+	'Lecture inconnue : {name}': 'Unknown read: {name}',
+	'« {name} » demande le niveau {level}': '“{name}” requires the {level} level',
+	'Origine refusée': 'Origin refused',
+	'Écriture de la configuration désactivée': 'Configuration writes are disabled',
+	'JSON attendu': 'JSON expected',
+	'Image attendue': 'Image expected',
+	'Requête trop lourde': 'Request too large',
+	'Session expirée': 'Session expired',
+	'Mode admin fermé': 'Admin mode is locked',
+	'8 caractères au moins': 'at least 8 characters',
+	'200 caractères au plus': 'at most 200 characters',
+	'[preemdesk] premier lancement : ouvre /settings depuis le réseau local et crée le mot de passe admin, code {code}':
+		'[preemdesk] first run: open /settings from the local network and create the admin password, code {code}',
+	'[preemdesk] boîte noire non écrite ({error})': '[preemdesk] black box not written ({error})',
+	'erreur inconnue': 'unknown error',
+	' · page d’une version antérieure': ' · page from an earlier version',
+	'[preemdesk] sauvegarde du YAML manquée : {error}': '[preemdesk] YAML backup failed: {error}',
+	'Aucune section services: trouvée dans ce docker-compose.yml.':
+		'No services: section found in this docker-compose.yml.',
+	'{serviceKey} : ignoré par preemdesk.ignore': '{serviceKey}: skipped by preemdesk.ignore',
+	'{serviceKey} : aucun port publié ni adresse web, non ajouté à Services':
+		'{serviceKey}: no published port or web address, not added to Services',
+	'{tileName} : déjà dans Services, gardé tel quel': '{tileName}: already in Services, kept as is',
+	"clé d'API à créer dans Uptime Kuma, source à ajouter depuis API":
+		'API key to create in Uptime Kuma, source to add from API',
+	"clé d'API à créer, source à ajouter depuis API": 'API key to create, source to add from API',
+	'Pi-hole 6 seulement': 'Pi-hole 6 only',
+	'nœud à préciser, source à ajouter depuis API': 'node to specify, source to add from API',
+	'{name} : déjà dans Services, gardé tel quel': '{name}: already in Services, kept as is',
+	'{name} : sans adresse lisible, non importé': '{name}: no readable address, not imported',
+	"{service} : la carte {type} n'a pas de source ici":
+		'{service}: the {type} card has no matching source here',
+	'{service} : clé dans les variables de Homepage ({{HOMEPAGE_VAR_…}}), à saisir dans API':
+		'{service}: key stored in Homepage variables ({{HOMEPAGE_VAR_…}}), to enter in API',
+	'{service} : sa source existe déjà': '{service}: its source already exists',
+	'Favori {name} : sans adresse lisible, non importé':
+		'Bookmark {name}: no readable address, not imported',
+	'cette carte lit toutes les sources : `sources` ne la concerne pas':
+		'this card reads every source: `sources` does not apply to it',
+	'cette carte affiche une seule source': 'this card shows a single source',
+	'une source nommée deux fois': 'a source is named twice',
+	'source inconnue : {name} (à déclarer sous providers)':
+		'unknown source: {name} (declare it under providers)',
+	'{what} ne convient pas : cette carte lit {kinds}':
+		'{what} does not fit: this card reads {kinds}',
+	'deux sources {kind} : une seule par service': 'two {kind} sources: only one per service',
+	"variable d'environnement {name} absente ou vide": 'environment variable {name} missing or empty',
+	'Configuration de Preemdesk (config/preemdesk.yaml).':
+		'Preemdesk configuration (config/preemdesk.yaml).',
+	'Défaut : {fallback}.': 'Default: {fallback}.',
+	'De {range} à {range2}.': 'From {range} to {range2}.',
+	'[preemdesk] {key} : fichier illisible ({code})': '[preemdesk] {key}: unreadable file ({code})',
+	'mot de passe posé par une variable du conteneur : change-le là':
+		'password set by a container variable: change it there',
+	'écriture coupée (PREEMDESK_READONLY)': 'writing is disabled (PREEMDESK_READONLY)',
+	'empreinte impossible à écrire dans .env': 'cannot write the hash to .env',
+	'lecture impossible : {message}': 'cannot read: {message}',
+	'[preemdesk] config non créée : {message}': '[preemdesk] config not created: {message}',
+	'{name} : valeur impossible à écrire dans .env': '{name}: value cannot be written to .env',
+	'adresse invalide : elle commence par http:// ou https://':
+		'invalid address: it starts with http:// or https://',
+	'ligne {line}, ': 'line {line}, ',
+	'écriture impossible sur le disque': 'cannot write to disk',
+	'Favoris : {x}': 'Bookmarks: {x}',
+	'service de notification inconnu': 'unknown notification service',
+	'destination introuvable': 'destination not found',
+	'le service ne change pas': 'the service cannot be changed',
+	"l'adresse a changé : ressaisis cette valeur": 'the address has changed: enter this value again',
+	'caractères non autorisés': 'characters not allowed',
+	'une référence ${…} se règle dans le YAML': 'a ${…} reference is set in the YAML',
+	"{name} ne s'écrit pas depuis l'interface": '{name} cannot be written from the interface',
+	"{name} est imposée par l'environnement du serveur": '{name} is set by the server environment',
+	'un nombre d’heures, de 1 à 168': 'a number of hours, from 1 to 168',
+	"clé écrite en clair : la saisir dans l'onglet API ({name}), elle ira dans .env":
+		'plaintext key: enter it in the API tab ({name}), it will go to .env',
+	"dans notify, une variable qui ne sert qu'aux notifications : {name} sert déjà ailleurs":
+		'in notify, a variable used only for notifications: {name} is already used elsewhere',
+	"référence ${…} nouvelle ou déplacée : elle pourrait afficher une clé, à régler dans l'onglet API ou dans le fichier":
+		'new or moved ${…} reference: it could expose a key, set it in the API tab or in the file',
+	"nouvelle adresse : ressaisir la clé de {name} dans l'onglet API":
+		'new address: enter the {name} key again in the API tab',
+	'nouvelle adresse : la clé de cette source se change dans .env, pas depuis cette page':
+		'new address: the key of this source is changed in .env, not from this page',
+	'fond inconnu : un fond livré (circuit, synthetic, mesh, city-bokeh, cybercity-bokeh) ou un fichier en minuscules, chiffres et tirets, en .jpg, .png ou .webp':
+		'unknown background: a bundled one (circuit, synthetic, mesh, city-bokeh, cybercity-bokeh) or a file in lowercase letters, digits and hyphens, ending in .jpg, .png or .webp',
+	'noms de sources séparés par des virgules, sans espace':
+		'source names separated by commas, without spaces',
+	'une couleur #rrggbb, ex. #ff9f1c': 'a #rrggbb colour, e.g. #ff9f1c',
+	'une couleur #rrggbb, ou vide': 'a #rrggbb colour, or empty',
+	'attendu une adresse ou une plage, ex. 192.168.1.0/24':
+		'expected an address or a range, e.g. 192.168.1.0/24',
+	'une adresse http:// ou https://': 'an http:// or https:// address',
+	'une plage d’heures, ex. 23-7 ou 22:30-6:45': 'a time range, e.g. 23-7 or 22:30-6:45',
+	'un identifiant de salon Matrix, ex. !abc123:matrix.org':
+		'a Matrix room ID, e.g. !abc123:matrix.org',
+	'un jeton de bot : 123456:ABC…': 'a bot token: 123456:ABC…',
+	'une date et une heure : 2026-11-30 02:00': 'a date and time: 2026-11-30 02:00',
+	'un jour : mon, tue, wed, thu, fri, sat ou sun': 'a day: mon, tue, wed, thu, fri, sat or sun',
+	'des heures : 3-5, 23:30-1': 'hours: 3-5, 23:30-1',
+	'une plage (from, to) ou un créneau (days, hours)': 'a range (from, to) or a slot (days, hours)',
+	'un logo connu, ex. sonarr': 'a known logo, e.g. sonarr',
+	'minuscules, chiffres et tirets, 32 caractères au plus':
+		'lowercase letters, digits and hyphens, 32 characters at most',
+	'une adresse MAC, comme aa:bb:cc:dd:ee:ff': 'a MAC address, such as aa:bb:cc:dd:ee:ff',
+	'nom de source invalide': 'invalid source name',
+	'attendu : service:Nom, check:Nom, guest:ID ou container:Nom':
+		'expected: service:Name, check:Name, guest:ID or container:Name',
+	"un lien vise un nœud inconnu : attendu un id de nœud, « host », le numéro d'un invité, ou pour un autre Proxmox « source/host » et « source/numéro »":
+		'a link points to an unknown node: expected a node id, “host”, a guest number, or for another Proxmox “source/host” and “source/number”',
+	'screens : seulement pour une disposition en plateau': 'screens: only for a board layout',
+	'écran {i}, carte {loose} : chaque carte demande x, y, w et h':
+		'screen {i}, card {loose}: every card needs x, y, w and h',
+	'carte {loose} : sur un plateau, chaque carte demande x, y, w et h':
+		'card {loose}: on a board, every card needs x, y, w and h',
+	'columns ou plateau : la disposition doit en avoir un':
+		'columns or plateau: the layout must have one',
+	'carte {loose} : en colonnes, chaque carte demande col':
+		'card {loose}: in columns, every card needs col',
+	'disposition invalide': 'invalid layout',
+	'attendu une adresse http(s) ou un chemin qui commence par /':
+		'expected an http(s) address or a path starting with /',
+	'un nom de fichier .txt, sans dossier (choom.txt)':
+		'a .txt file name, without a folder (choom.txt)',
+	'une plage d’heures, ex. 22-6 ou 22:30-6:30': 'a time range, e.g. 22-6 or 22:30-6:30',
+	'nom de domaine attendu (ex. monlab.fr)': 'domain name expected (e.g. mylab.com)',
+	'diskCriticalPercent doit dépasser diskPercent':
+		'diskCriticalPercent must be higher than diskPercent',
+	'cpuTempClear doit rester sous cpuTemp (85 par défaut)':
+		'cpuTempClear must stay below cpuTemp (85 by default)',
+	'Un panel en double': 'A panel is duplicated',
+	'un nom d’en-tête HTTP': 'an HTTP header name',
+	'nom de source invalide : minuscules, chiffres et tirets, 32 caractères au plus':
+		'invalid source name: lowercase letters, digits and hyphens, 32 characters at most',
+	'adresse IPv4 ou nom d’hôte attendu': 'IPv4 address or host name expected',
+	'deux desks portent le même id': 'two desks share the same id',
+	'carte inconnue': 'unknown card',
+	'une plage d’heures, ex. 22-6': 'a time range, e.g. 22-6',
+	'Une machine en double': 'A machine is duplicated',
+	'Une interface en double': 'An interface is duplicated',
+	'Une entité en double': 'An entity is duplicated',
+	'Trop d’entités': 'Too many entities',
+	'Un champ en double': 'A field is duplicated',
+	'Un bloc inconnu de cette carte': 'This card does not have that block',
+	'Le premier desk reste le premier': 'The first desk stays first',
+	'Un desk en double': 'A desk is duplicated',
+	'cette valeur ne peut pas contenir de référence ${…} : à régler dans le YAML':
+		'this value cannot contain a ${…} reference: set it in the YAML',
+	'{id} est déjà une autre source': '{id} is already another source',
+	'{name} sert déjà à une autre source : choisis un autre nom':
+		'{name} is already used by another source: choose another name',
+	"deux services s'appellent {duplicate}": 'two services are named {duplicate}',
+	"Déjà {MAX_WALLPAPERS} fonds : retires-en un avant d'en ajouter.":
+		'Already {MAX_WALLPAPERS} backgrounds: remove one before adding another.',
+	'Fond introuvable.': 'Background not found.',
+	'ce desk n’est pas en étiquettes': 'this desk does not use the tabbed view',
+	'Ce desk n’existe plus dans le fichier.': 'This desk is no longer in the file.',
+	'Cette carte a changé de place dans le fichier.': 'This card has moved in the file.',
+	'La caméra {clash} est déjà sur une autre carte de ce desk.':
+		'Camera {clash} is already on another card of this desk.',
+	'Une autre carte de ce type lit déjà cette source sur ce desk.':
+		'Another card of this type already reads this source on this desk.',
+	'Cette source n’existe plus dans le fichier.': 'This source is no longer in the file.',
+	'Cette source SNMP n’existe plus dans le fichier.': 'This SNMP source is no longer in the file.',
+	'Corps JSON attendu.': 'JSON body expected.',
+	'Niveau invalide (attendu : info, warning, critical ou ok).':
+		'Invalid level (expected: info, warning, critical or ok).',
+	'{key} résolu': '{key} resolved',
+	'Champ title ou message requis.': 'title or message field required.',
+	'Lien href invalide (http:// ou https:// uniquement).':
+		'Invalid href link (http:// or https:// only).',
+	'Webhook fermé : crée un jeton dans Réglages › ADMIN.':
+		'Webhook is off: create a token in Settings › ADMIN.',
+	'En-tête Authorization: Bearer requis.': 'Authorization: Bearer header required.',
+	'Jeton refusé.': 'Token refused.',
+	'Canvas 2D indisponible': '2D canvas unavailable',
+	'PNG vide': 'Empty PNG',
+	'délai dépassé': 'timed out',
+	refusé: 'refused',
+	'[preemdesk] {origin} : certificat refusé ({reason}), ouvert dans un onglet plutôt que dans la page':
+		'[preemdesk] {origin}: certificate refused ({reason}), opened in a tab rather than in the page',
+	'[preemdesk] crêtes : écriture impossible dans {HISTORY_DIR} ({error})':
+		'[preemdesk] peaks: cannot write to {HISTORY_DIR} ({error})',
+	'[preemdesk] historique : écriture impossible dans {HISTORY_DIR} ({error})':
+		'[preemdesk] history: cannot write to {HISTORY_DIR} ({error})',
+	'[preemdesk] historique {id} : relevé impossible ({message})':
+		'[preemdesk] history {id}: reading failed ({message})',
+	'[preemdesk] historique {id} : relevé repris': '[preemdesk] history {id}: reading resumed',
+	'[preemdesk] bilan : écriture impossible dans {DIR} ({error})':
+		'[preemdesk] report: cannot write to {DIR} ({error})',
+	'[notify] {label} : {title} non envoyé, {problem}':
+		'[notify] {label}: {title} not sent, {problem}',
+	'[notify] {label} : {title} envoyé': '[notify] {label}: {title} sent',
+	'[preemdesk] journal des alertes non écrit ({error})':
+		'[preemdesk] alert log not written ({error})',
+	'Indique une adresse IP ou un sous-réseau /24 (ex. 192.168.1.0/24).':
+		'Enter an IP address or a /24 subnet (e.g. 192.168.1.0/24).',
+	'Plage refusée ({token}) : masque /24 à /32 uniquement (254 hôtes max).':
+		'Range refused ({token}): /24 to /32 masks only (254 hosts max).',
+	'Adresse hors réseau privé refusée ({addr}).':
+		'Address outside private networks refused ({addr}).',
+	'Plage invalide ({token}).': 'Invalid range ({token}).',
+	'Adresse hors réseau privé refusée ({range}.{last}).':
+		'Address outside private networks refused ({range}.{last}).',
+	'Cible illisible ({token}) : attendu IPv4, IP-fin ou CIDR /24.':
+		'Unreadable target ({token}): expected IPv4, IP-end or /24 CIDR.',
+	'Adresse publique refusée ({token}) : LAN privé uniquement.':
+		'Public address refused ({token}): private LAN only.',
+	"Trop d'adresses ({size} > {MAX_HOSTS}).": 'Too many addresses ({size} > {MAX_HOSTS}).',
+	'Onduleur (NUT)': 'UPS (NUT)',
+	'Onduleur (apcupsd)': 'UPS (apcupsd)',
+	'[preemdesk] notify : mémoire non écrite ({error})':
+		'[preemdesk] notify: state not written ({error})',
+	'refusé par le service ({status})': 'refused by the service ({status})',
+	'service injoignable': 'service unreachable',
+	'[notify] {label} : non envoyé, {problem}': '[notify] {label}: not sent, {problem}',
+	'Mini Tactile 5" / 7"': 'Mini Touch 5" / 7"',
+	'Carré 4"': 'Square 4"',
+	'Carré HD': 'Square HD',
+	'Portrait Rack / Tour': 'Portrait Rack / Tower',
+	'réponse trop longue': 'response too long',
+	'{name} : Backrest injoignable': '{name}: Backrest unreachable',
+	'Code d’accès LAN refusé par l’imprimante Bambu Lab':
+		'LAN access code refused by the Bambu Lab printer',
+	'Service MQTT Bambu Lab indisponible': 'Bambu Lab MQTT service unavailable',
+	'Connexion MQTT refusée (code {code})': 'MQTT connection refused (code {code})',
+	'Numéro de série Bambu Lab manquant': 'Bambu Lab serial number missing',
+	'Délai dépassé sur {targetHost}:{port} (vérifie le mode LAN)':
+		'Timed out on {targetHost}:{port} (check LAN mode)',
+	'Beszel ne connaît pas la machine {wanted}': 'Beszel does not know the machine {wanted}',
+	'Beszel : aucune machine': 'Beszel: no machine',
+	'noyau {k}': 'kernel {k}',
+	'Caddy a répondu HTTP {status}': 'Caddy answered HTTP {status}',
+	'{label} : identifiants refusés': '{label}: credentials refused',
+	'{label} a répondu HTTP {status}': '{label} answered HTTP {status}',
+	'Deluge : mot de passe refusé': 'Deluge: password refused',
+	'Deluge : aucun démon à joindre': 'Deluge: no daemon to reach',
+	'[preemdesk] énergie : écriture impossible ({error})':
+		'[preemdesk] energy: cannot write ({error})',
+	'trop de redirections': 'too many redirects',
+	'jeton refusé : l’app a été retirée de la box, refais l’appairage':
+		'token refused: the app was removed from the router, pair again',
+	'appairage pas encore confirmé sur l’écran de la box':
+		'pairing not yet confirmed on the router’s screen',
+	'droits insuffisants pour cette app': 'insufficient rights for this app',
+	'la box refuse : appairage possible depuis le réseau local seulement':
+		'the router refuses: pairing is only possible from the local network',
+	'la box refuse les nouvelles apps (Paramètres › Gestion des accès)':
+		'the router refuses new apps (Settings › Access management)',
+	'la box refuse les apps (Paramètres › Gestion des accès)':
+		'the router refuses apps (Settings › Access management)',
+	'trop d’essais : la box demande d’attendre': 'too many attempts: the router asks you to wait',
+	'Freebox a répondu HTTP {status}': 'Freebox answered HTTP {status}',
+	'Freebox refuse ({code})': 'Freebox refuses ({code})',
+	'ce n’est pas une Freebox (pas de /api_version)': 'this is not a Freebox (no /api_version)',
+	'Frigate : identifiants refusés': 'Frigate: credentials refused',
+	'Frigate a refusé la connexion (HTTP {status})': 'Frigate refused the connection (HTTP {status})',
+	'Frigate a répondu HTTP {status}': 'Frigate answered HTTP {status}',
+	'image trop lourde': 'image too large',
+	'image indisponible': 'image unavailable',
+	'{label} distant': '{label} remote',
+	'{name} : KVM injoignable': '{name}: KVM unreachable',
+	'KVM introuvable': 'KVM not found',
+	'Actions ATX disponibles uniquement sur PiKVM': 'ATX actions are only available on PiKVM',
+	'Action ATX invalide': 'Invalid ATX action',
+	'ATX {action} envoyé ({name}).': 'ATX {action} sent ({name}).',
+	'résolution du nom': 'name resolution',
+	réponse: 'response',
+	'délai dépassé ({phase})': 'timed out ({phase})',
+	'délai total dépassé': 'total time limit exceeded',
+	'Sans titre': 'Untitled',
+	'sortie du nœud Proxmox': 'Proxmox node uplink',
+	'aucune machine à relever': 'no machine to read',
+	'aucune sauvegarde joignable': 'no backup source reachable',
+	'aucune source sync joignable': 'no sync source reachable',
+	'aucune source IA locale joignable': 'no local AI source reachable',
+	'aucune source CI / automatisation joignable': 'no CI / automation source reachable',
+	'aucune imprimante joignable': 'no printer reachable',
+	'aucun KVM joignable': 'no KVM reachable',
+	'{name} : rien à lire': '{name}: nothing to read',
+	'{name} a répondu HTTP {status}': '{name} answered HTTP {status}',
+	'{name} injoignable ({code})': '{name} unreachable ({code})',
+	'radarr · en salle': 'radarr · in cinemas',
+	'aucune source joignable': 'no source reachable',
+	'aucune source automatisation joignable': 'no automation source reachable',
+	'aucune source IA joignable': 'no AI source reachable',
+	'Preemdesk répond.': 'Preemdesk is responding.',
+	'Erreurs du YAML ; la dernière version valide reste en service.':
+		'YAML errors; the last valid version stays in service.',
+	'Le service répond normalement (1), ou non (0).':
+		'The service responds normally (1), or not (0).',
+	'Durée de la dernière réponse du service.': 'Duration of the service’s last response.',
+	'Alertes en cours, par gravité, hors sourdine.':
+		'Active alerts by severity, excluding muted ones.',
+	'Alertes en cours mises en sourdine.': 'Active alerts that are muted.',
+	'[preemdesk] sourdine non écrite ({error})': '[preemdesk] mute state not written ({error})',
+	'Node Exporter a répondu {status}': 'Node Exporter answered {status}',
+	"ce n'est pas Node Exporter à cette adresse": 'this address is not Node Exporter',
+	'Note hors de son dossier : {file}': 'Note outside its folder: {file}',
+	'batterie {charge} %': 'battery {charge}%',
+	'autonomie {runtime}': 'runtime {runtime}',
+	'{name} : Ollama / Open WebUI injoignable': '{name}: Ollama / Open WebUI unreachable',
+	'Pi-hole a refusé la connexion (HTTP {status})': 'Pi-hole refused the connection (HTTP {status})',
+	'Pi-hole a refusé la connexion': 'Pi-hole refused the connection',
+	'Pi-hole a répondu HTTP {status}': 'Pi-hole answered HTTP {status}',
+	'indexeur {id}': 'indexer {id}',
+	nœud: 'node',
+	'Proxmox a répondu HTTP {status}': 'Proxmox answered HTTP {status}',
+	'Invité {vmid} introuvable': 'Guest {vmid} not found',
+	'qBittorrent a refusé la connexion (HTTP {status})':
+		'qBittorrent refused the connection (HTTP {status})',
+	'qBittorrent a répondu HTTP {status}': 'qBittorrent answered HTTP {status}',
+	'FreshRSS refuse ces identifiants (mot de passe d’API ?)':
+		'FreshRSS refused these credentials (API password?)',
+	'OpenWrt : ubus {object}.{method} refusé ({code})':
+		'OpenWrt: ubus {object}.{method} refused ({code})',
+	'OpenWrt refuse ces identifiants': 'OpenWrt refused these credentials',
+	'délai SNMP dépassé (port UDP 161)': 'SNMP timed out (UDP port 161)',
+	'connexion SNMP refusée': 'SNMP connection refused',
+	'hôte SNMP introuvable': 'SNMP host not found',
+	'authentification SNMPv3 refusée (utilisateur ou clés)':
+		'SNMPv3 authentication refused (user or keys)',
+	'accès SNMP refusé par l’équipement': 'SNMP access refused by the device',
+	'erreur SNMP': 'SNMP error',
+	'utilisateur SNMPv3 requis': 'SNMPv3 user required',
+	'clé d’authentification SNMPv3 requise': 'SNMPv3 authentication key required',
+	'clé de chiffrement SNMPv3 requise': 'SNMPv3 encryption key required',
+	'communauté SNMPv2c requise': 'SNMPv2c community required',
+	'liste des serveurs : HTTP {status}': 'server list: HTTP {status}',
+	'aucun serveur de test joignable': 'no test server reachable',
+	'[preemdesk] test de débit : {error}': '[preemdesk] speed test: {error}',
+	'Synology : identifiants refusés': 'Synology: credentials refused',
+	'Synology : double authentification exigée (un compte dédié sans 2FA)':
+		'Synology: two-factor authentication required (use a dedicated account without 2FA)',
+	'Synology : ce compte n’a pas accès à cette information':
+		'Synology: this account cannot access this information',
+	'Synology : refus (code {code})': 'Synology: refused (code {code})',
+	'Technitium : jeton refusé': 'Technitium: token refused',
+	'réponse illisible': 'unreadable response',
+	'TrueNAS : délai dépassé ({method})': 'TrueNAS: timed out ({method})',
+	'TrueNAS : clé refusée': 'TrueNAS: key refused',
+	'TrueNAS injoignable ({code})': 'TrueNAS unreachable ({code})',
+	refus: 'refused',
+	'TrueNAS : connexion fermée': 'TrueNAS: connection closed',
+	'TrueNAS : aucune mesure reçue': 'TrueNAS: no measurement received',
+	'Unraid a refusé la requête': 'Unraid refused the request',
+	'Uptime Kuma a répondu HTTP {status}': 'Uptime Kuma answered HTTP {status}',
+	'Clip indisponible': 'Clip unavailable',
+	'Open-Meteo ne connaît pas la ville « {city} »': 'Open-Meteo does not know the city “{city}”',
+	'[preemdesk] {label} : {message} (échec {failures})':
+		'[preemdesk] {label}: {message} (failure {failures})',
+	'erreur JSON-RPC': 'JSON-RPC error',
+	'Zabbix : réponse JSON-RPC inattendue': 'Zabbix: unexpected JSON-RPC response',
+	'attendu un hôte, ou hôte:port, sans http://': 'expected a host, or host:port, without http://',
+	"apcupsd joint, mais il ne voit pas d'onduleur": 'apcupsd reached, but it sees no UPS',
+	'connecté en {ms} ms · {name}': 'connected in {ms} ms · {name}',
+	'adresse invalide : hôte, ou hôte:port': 'invalid address: host, or host:port',
+	'la réponse n’est pas du JSON': 'the response is not JSON',
+	'attendu une IP ou hôte[:8883], sans http://': 'expected an IP or host[:8883], without http://',
+	'Bambu Lab connectée (état : {state}).': 'Bambu Lab connected (state: {state}).',
+	'attendu une adresse qui commence par http:// ou https://':
+		'expected an address starting with http:// or https://',
+	'attendu unix:///chemin/du/socket ou une adresse http://':
+		'expected unix:///path/to/socket or an http:// address',
+	'liste des conteneurs refusée (HTTP {status}) : CONTAINERS=1 sur le proxy ?':
+		'container list refused (HTTP {status}): CONTAINERS=1 on the proxy?',
+	'connecté en {ms} ms · Docker {engine} · {count} conteneurs':
+		'connected in {ms} ms · Docker {engine} · {count} containers',
+	'socket introuvable : est-il monté dans le conteneur ?':
+		'socket not found: is it mounted in the container?',
+	'socket illisible : droits du compte de Preemdesk':
+		'unreadable socket: check the permissions of the Preemdesk account',
+	'connecté en {ms} ms · {activeCount} en cours, {length} terminés récents':
+		'connected in {ms} ms · {activeCount} active, {length} recently completed',
+	"ce n'est pas {NAMES} à cette adresse": 'this address is not {NAMES}',
+	"réponse illisible : ce n'est pas {NAMES} à cette adresse ?":
+		'unreadable response: is this address really {NAMES}?',
+	'Duplicati connecté ({n} jeu(x) de sauvegarde).': 'Duplicati connected ({n} backup set(s)).',
+	'refusé par Duplicati (mot de passe ou jeton invalide)':
+		'refused by Duplicati (invalid password or token)',
+	'réponse HTTP {status}': 'HTTP {status} response',
+	'pas encore de jeton : APPAIRER d’abord': 'no token yet: PAIR first',
+	'ligne en service': 'line up',
+	'ligne : {state}': 'line: {state}',
+	'connecté en {ms} ms{model} · {line}': 'connected in {ms} ms{model} · {line}',
+	'connecté en {ms} ms · Frigate {version}': 'connected in {ms} ms · Frigate {version}',
+	'attendu l’identifiant d’un album Immich': 'expected the ID of an Immich album',
+	'une galerie Immich demande url et key': 'an Immich gallery needs url and key',
+	"ce n'est pas Glances à cette adresse": 'this address is not Glances',
+	'attendu une adresse en https://, http:// ou webcal://':
+		'expected an https://, http:// or webcal:// address',
+	"La réponse n'est pas un agenda iCal (BEGIN:VCALENDAR absent).":
+		'The response is not an iCal calendar (BEGIN:VCALENDAR missing).',
+	'KVM joint ({path}).': 'KVM reached ({path}).',
+	'refusé par le KVM ({status} : jeton requis ou invalide)':
+		'refused by the KVM ({status}: token required or invalid)',
+	'Interface KVM joignable (ouverture console prête).':
+		'KVM interface reachable (console ready to open).',
+	'Kopia Server connecté ({n} source(s)).': 'Kopia Server connected ({n} source(s)).',
+	'refusé par Kopia ({status})': 'refused by Kopia ({status})',
+	'le modèle répond, mais n’appelle pas d’outils : choisis-en un qui sait le faire':
+		'the model answers but does not call tools: choose one that can',
+	'la réponse n’est pas celle d’une API au format OpenAI ou Anthropic':
+		'the response is not from an OpenAI- or Anthropic-compatible API',
+	'{kind} joignable ({path}).': '{kind} reachable ({path}).',
+	'refusé par S3 ({status} : jeton requis ou invalide)':
+		'refused by S3 ({status}: token required or invalid)',
+	'Navidrome refuse ces identifiants.': 'Navidrome refused these credentials.',
+	'serveur NUT joint, mais aucun onduleur déclaré': 'NUT server reached, but no UPS is declared',
+	'connecté en {ms} ms · {names}': 'connected in {ms} ms · {names}',
+	'aucun onduleur à ce nom (upsc -l)': 'no UPS with this name (upsc -l)',
+	'le serveur NUT refuse cette adresse': 'the NUT server refuses this address',
+	'IA locale jointe ({path}, {running} modèle(s)).':
+		'Local AI reached ({path}, {running} model(s)).',
+	'refusé ({status} : jeton Bearer requis)': 'refused ({status}: Bearer token required)',
+	'OpenWrt refuse ces identifiants (ou ubus absent)':
+		'OpenWrt refused these credentials (or ubus is missing)',
+	'pas de réponse ubus à cette adresse (paquet uhttpd-mod-ubus ?)':
+		'no ubus response at this address (uhttpd-mod-ubus package?)',
+	'Shelly Gen2/Gen3 prêt.': 'Shelly Gen2/Gen3 ready.',
+	'Shelly Gen1 prêt.': 'Shelly Gen1 ready.',
+	'refusé par Shelly (401 : mot de passe requis ou invalide)':
+		'refused by Shelly (401: password required or invalid)',
+	"ce n'est pas un appareil Shelly compatible à cette adresse":
+		'this address is not a compatible Shelly device',
+	'connecté en {ms} ms · {label} · {up}/{total} ports actifs{poe}':
+		'connected in {ms} ms · {label} · {up}/{total} active ports{poe}',
+	'connecté en {ms} ms · {model} ({version_string})':
+		'connected in {ms} ms · {model} ({version_string})',
+	"ce n'est pas DSM à cette adresse": 'this address is not DSM',
+	'jeton refusé': 'token refused',
+	'refusé ({status})': 'refused ({status})',
+	"ce n'est pas Technitium à cette adresse": 'this address is not Technitium',
+	'TrueNAS exige https : il révoque une clé d’API reçue en clair':
+		'TrueNAS requires https: it revokes an API key received in plaintext',
+	'connecté en {ms} ms · {hostname} ({version})': 'connected in {ms} ms · {hostname} ({version})',
+	"pas d'API TrueNAS 25.04 ou plus à cette adresse":
+		'no TrueNAS 25.04 or later API at this address',
+	"ce n'est pas l'API d'Unraid à cette adresse": 'this address is not the Unraid API',
+	'clé refusée ou API indisponible': 'key refused or API unavailable',
+	'une ville (city), ou des coordonnées (lat et lon)':
+		'a city (city), or coordinates (lat and lon)',
+	'wg-easy connecté ({n} client(s) WireGuard).': 'wg-easy connected ({n} WireGuard client(s)).',
+	'refusé par wg-easy (mot de passe invalide)': 'refused by wg-easy (invalid password)',
+	'aucun problème en cours': 'no active problem',
+	'1 problème en cours': '1 active problem',
+	'{count} problèmes en cours': '{count} active problems',
+	'connecté en {ms} ms · {suffix}': 'connected in {ms} ms · {suffix}',
+	"api_jsonrpc.php introuvable à cette adresse (ce n'est pas Zabbix)":
+		'api_jsonrpc.php not found at this address (this is not Zabbix)',
+	'[preemdesk] terminal : module natif indisponible ({error})':
+		'[preemdesk] terminal: native module unavailable ({error})',
+	'shell indisponible sur cette machine (module natif manquant)':
+		'shell unavailable on this machine (native module missing)',
+	'Vignette trop lourde.': 'Thumbnail too large.',
+	'Vignette trop grande.': 'Thumbnail dimensions too large.',
+	'Fichier vide.': 'Empty file.',
+	'Image trop lourde : {MAX_WALLPAPER_BYTES} Mo au plus.':
+		'Image too large: {MAX_WALLPAPER_BYTES} MB at most.',
+	'Ce fichier n’est pas une image JPEG, PNG ou WebP.':
+		'This file is not a JPEG, PNG or WebP image.',
+	'Image illisible.': 'Unreadable image.',
+	'Image trop grande : {MAX_WALLPAPER_SIDE} px au plus de chaque côté.':
+		'Image dimensions too large: {MAX_WALLPAPER_SIDE} px at most per side.',
+	'Image animée refusée : un fond reste immobile.':
+		'Animated image refused: a background stays still.',
+	'Envoi de {name}…': 'Uploading {name}…',
+	'Le fichier a changé entre-temps : recharge la page pour repartir de sa version.':
+		'The file has changed in the meantime: reload the page to start from the current version.',
+	'Le fichier obtenu serait invalide : rien n’a été écrit.':
+		'The resulting file would be invalid: nothing was written.',
+	'Écriture refusée ({status}) : {message}rien n’a été écrit.':
+		'Write refused ({status}): {message}nothing was written.',
+	'Session expirée.': 'Session expired.',
+	'La configuration a changé ailleurs : vérifie, puis recommence.':
+		'The configuration was changed elsewhere: check it, then try again.',
+	'de {range} à {range2}': 'from {range} to {range2}',
+	'défaut : {fallback}': 'default: {fallback}',
+	'version inconnue': 'unknown version',
+	'Scène absente': 'Scene missing',
+	'RÉPÉTEUR{signal}': 'REPEATER{signal}',
+	ANONYMISÉ: 'ANONYMISED',
+	'SYSTÈME NOMINAL': 'ALL SYSTEMS NOMINAL',
+	'STOCKAGE // NAS': 'STORAGE // NAS',
+	'SVG absent': 'SVG missing',
+	'Télés & Médias': 'TVs & Media',
+	'Téléphones & Tablettes': 'Phones & Tablets',
+	'Réseau & Wi-Fi': 'Network & Wi-Fi',
+	'01 // BORDURE WAN & CŒUR RÉSEAU': '01 // WAN EDGE & CORE NETWORK',
+	'02 // CLUSTER COMPUTE & INVITÉS (ARBRE HORIZONTAL)':
+		'02 // COMPUTE CLUSTER & GUESTS (HORIZONTAL TREE)',
+	'03 // STOCKAGE & PÉRIPHÉRIE LAN': '03 // STORAGE & LAN DEVICES',
+	'STOCKAGE / NFS / BACKUP': 'STORAGE / NFS / BACKUP',
+	'plages privées (défaut)': 'private ranges (default)',
+	"proxies {proxies}, une connexion d'eux sans X-Forwarded-For est extérieure":
+		'proxies {proxies}, a connection from them without X-Forwarded-For counts as external',
+	'proxies non déclarés : X-Forwarded-For cru de tout le réseau local':
+		'proxies not declared: X-Forwarded-For trusted from the whole local network',
+	'zones : réseau local {lan} ; {proxies}': 'zones: local network {lan}; {proxies}',
+	"les données d'exemple restent affichées.": 'sample data stays on screen.',
+	'la dernière version valide reste en service.': 'the last valid version stays in service.',
+	'ligne {line} · ': 'line {line} · ',
+	'Serveur injoignable': 'Server unreachable',
+	'Refusé ({status})': 'Refused ({status})',
+	'Preemdesk ne répond plus': 'Preemdesk stopped responding',
+	'les données affichées ne sont plus à jour': 'the data on screen is out of date',
+	"Test de l'alerte": 'Alert test',
+	'd’autres caméras': 'more cameras',
+	'Actions coupées (PREEMDESK_ACTIONS)': 'Actions are off (PREEMDESK_ACTIONS)',
+	'Appareil attendu': 'Device expected',
+	'Mode admin indisponible': 'Admin mode unavailable',
+	"Trop d'essais : réessaie dans {wait} s.": 'Too many attempts: try again in {wait} s.',
+	'Mot de passe incorrect.': 'Incorrect password.',
+	'Preemdesk est en lecture seule': 'Preemdesk is read-only',
+	'Alerte inconnue': 'Unknown alert',
+	'Une sourdine dure une semaine au plus': 'A mute lasts one week at most',
+	'Caractère invalide': 'Invalid personality',
+	'Question invalide': 'Invalid question',
+	'Ligne ou journal à effacer': 'Line or journal to delete',
+	'Aucun mot de passe de page défini': 'No page password set',
+	'[preemdesk] auth : mot de passe de page refusé ({visitor})':
+		'[preemdesk] auth: page password refused ({visitor})',
+	'Caméra indisponible': 'Camera unavailable',
+	'Plage invalide': 'Invalid range',
+	'Caméra inconnue': 'Unknown camera',
+	Inconnu: 'Unknown',
+	'Détection indisponible': 'Detection unavailable',
+	'Direct indisponible': 'Live view unavailable',
+	'Du réseau local seulement': 'Local network only',
+	'Frigate injoignable': 'Frigate unreachable',
+	'Commande refusée': 'Command refused',
+	'Rapport trop lourd': 'Report too large',
+	requête: 'request',
+	'La configuration a changé depuis le chargement de la page':
+		'The configuration has changed since the page was loaded',
+	'Conteneur introuvable.': 'Container not found.',
+	'Corps trop volumineux (16 Ko max).': 'Body too large (16 KB max).',
+	'JSON invalide.': 'Invalid JSON.',
+	'Adresse IP attendue': 'IP address expected',
+	'Image indisponible': 'Image unavailable',
+	'Paramètres ATX attendus': 'ATX parameters expected',
+	'Échec de la commande ATX': 'ATX command failed',
+	'Paramètres invalides': 'Invalid parameters',
+	'Aperçu indisponible': 'Preview unavailable',
+	'Durée attendue : 24h, 7d, 30d ou 1y': 'Expected duration: 24h, 7d, 30d or 1y',
+	'Home Assistant injoignable': 'Home Assistant unreachable',
+	'Pas une machine Glances': 'Not a Glances machine',
+	'Note trop lourde': 'Note too large',
+	'Note invalide': 'Invalid note',
+	"Cette note n'est lue par aucune carte": 'No card reads this note',
+	'Affiche indisponible': 'Poster unavailable',
+	'Aucun bilan pour cette période': 'No report for this period',
+	'Rythme attendu : {REPORT_KINDS}': 'Expected frequency: {REPORT_KINDS}',
+	'Source invalide': 'Invalid source',
+	'API injoignable': 'API unreachable',
+	'Aucune source API à ce nom': 'No API source with this name',
+	'Sauvegarde introuvable': 'Backup not found',
+	'Une clé y est écrite en clair : elle ne sort pas':
+		'It contains a plaintext key: it cannot leave the server',
+	'JSON invalide': 'Invalid JSON',
+	'Demande invalide': 'Invalid request',
+	'Fichier trop gros': 'File too large',
+	'Modification invalide': 'Invalid change',
+	'Colle ou charge un fichier docker-compose.yml': 'Paste or load a docker-compose.yml file',
+	'[réglages] {length} variable(s) inutilisée(s) retirée(s) de .env':
+		'[settings] {length} unused variable(s) removed from .env',
+	'[webhook] jeton d’événements créé': '[webhook] event token created',
+	'[webhook] jeton d’événements retiré': '[webhook] event token removed',
+	'Fichiers trop gros': 'Files too large',
+	'[assistant] jeton MCP créé': '[assistant] MCP token created',
+	'[assistant] jeton MCP retiré': '[assistant] MCP token removed',
+	'Destination inconnue': 'Unknown destination',
+	'{label} : essai envoyé.': '{label}: test sent.',
+	'Mot de passe de page : {problem}.': 'Page password: {problem}.',
+	'[preemdesk] mot de passe de page mis à jour': '[preemdesk] page password updated',
+	'[preemdesk] mot de passe de page retiré': '[preemdesk] page password removed',
+	'Mot de passe actuel incorrect.': 'Incorrect current password.',
+	'Nouveau mot de passe : {problem}.': 'New password: {problem}.',
+	'[preemdesk] mot de passe admin changé': '[preemdesk] admin password changed',
+	'Requête trop grande': 'Request too large',
+	'Requête invalide': 'Invalid request',
+	'Aucun mot de passe défini': 'No password set',
+	'Un mot de passe admin existe déjà': 'An admin password already exists',
+	'Code incorrect : recopie celui du journal du conteneur.':
+		'Incorrect code: copy the one from the container logs.',
+	'Mot de passe : {problem}.': 'Password: {problem}.',
+	'[preemdesk] mot de passe admin créé': '[preemdesk] admin password created',
+	'Source inconnue': 'Unknown source',
+	'Test invalide': 'Invalid test',
+	'Fichier trop lourd': 'File too large',
+	"La configuration a changé depuis son ouverture dans l'éditeur":
+		'The configuration has changed since it was opened in the editor',
+	'Lecture seule': 'Read-only',
+	'Test de débit non configuré (speedtest: dans le YAML)':
+		'Speed test not configured (speedtest: in the YAML)',
+	'Image trop lourde': 'Image too large',
+	'Fond introuvable': 'Background not found',
+	'Vignette introuvable': 'Thumbnail not found',
+	'Vignette trop lourde': 'Thumbnail too large',
+	'Widget inconnu': 'Unknown widget',
+	'Sources inconnues pour ce widget': 'Unknown sources for this widget',
+	'Pas de custom.css': 'No custom.css',
+	'Panel introuvable': 'Panel not found',
+	'[assistant] Telegram : getUpdates refusé (409), un webhook ou un autre programme lit déjà ce bot':
+		'[assistant] Telegram: getUpdates refused (409), a webhook or another program is already reading this bot',
+	'[assistant] Telegram : getUpdates refusé ({status})':
+		'[assistant] Telegram: getUpdates refused ({status})',
+	'[notify] {label} : diagnostic de « {title} » non envoyé, {problem}':
+		'[notify] {label}: diagnosis of “{title}” not sent, {problem}',
+	'[notify] {label} : diagnostic de « {title} » envoyé':
+		'[notify] {label}: diagnosis of “{title}” sent',
+	'[notify] {label} : {n} changements envoyés': {
+		one: '[notify] {label}: {n} change sent',
+		other: '[notify] {label}: {n} changes sent'
+	},
+	'{n} hôtes': { one: '{n} host', other: '{n} hosts' },
+	'Plus de place : {names} refermées.': 'No room left: {names} closed.',
+	'{n} INVITÉS': { one: '{n} GUEST', other: '{n} GUESTS' },
+	'CLUSTER PROXMOX · {n} HÔTES': {
+		one: 'PROXMOX CLUSTER · {n} HOST',
+		other: 'PROXMOX CLUSTER · {n} HOSTS'
+	},
+	'PÉRIPHÉRIE LAN & WI-FI': 'LAN & WI-FI DEVICES',
+	LÉGENDE: 'LEGEND',
+	'Bordure / WAN': 'Edge / WAN',
+	'Réseau / Proxy / DNS': 'Network / Proxy / DNS',
+	'Hyperviseurs / VMs': 'Hypervisors / VMs',
+	'Stockage / LAN': 'Storage / LAN',
+	'En ligne': 'Online',
+	'Serveurs & Bridges': 'Servers & Bridges',
+	'Postes & PC': 'Desktops & PCs',
+	'Maison & Domotique': 'Home & Automation',
+	'Autres appareils': 'Other devices',
+	'TOPOLOGIE 3D': '3D TOPOLOGY',
+	'{file} illisible (ligne {line})': '{file} is unreadable (line {line})',
+	'{file} illisible': '{file} is unreadable',
+	"Explique l'alerte « {title} »{meta}{box} : la cause probable, et quoi vérifier.":
+		'Explain the alert “{title}”{meta}{box}: the probable cause, and what to check.',
+	', capture {box} de la boîte noire': ', black box capture {box}',
+	'clé écrite en clair : la mettre dans .env et la référencer ici en {reference}':
+		'plaintext key: put it in .env and reference it here as {reference}',
+	'dans notify, une référence occupe toute la valeur : {example}':
+		'in notify, a reference takes up the whole value: {example}',
+	'{name} : {message}': '{name}: {message}',
+	réseau: 'network',
+	'Astuce : ssh root@ip pour joindre une machine ; les boutons sous le shell collent celles que Preemdesk connaît, sans rien lancer. Maj+Échap rend la main à la page.':
+		'Tip: ssh root@ip reaches a machine; the buttons below the shell paste the ones Preemdesk knows, without running anything. Shift+Esc returns focus to the page.',
+	'Vérifier le dépôt': 'Check the repository',
+	MASQUER: 'HIDE',
+	'Configuration invalide :': 'Invalid configuration:',
+	'192.168.1.0/24 ou 192.168.1.10, 192.168.1.20': '192.168.1.0/24 or 192.168.1.10, 192.168.1.20',
+	'2U Rack Bar 7.84"': '2U Rack Bar 7.84"',
+	'Bar Wide 8.8"': 'Bar Wide 8.8"',
+	'Mini 7" HD': 'Mini 7" HD',
+	Médias: 'Media',
+	Infrastructure: 'Infrastructure',
+	Outils: 'Tools',
+	'Automatisations & CI': 'Automations & CI',
+	'Pipelines GitLab CI / Woodpecker, statut des runners et workflows n8n.':
+		'GitLab CI / Woodpecker pipelines, runner status and n8n workflows.',
+	'Fichiers & Sync': 'Files & Sync',
+	'Syncthing (dossiers, pairs, conflits) et stockage objet S3 (MinIO / Garage).':
+		'Syncthing (folders, peers, conflicts) and S3 object storage (MinIO / Garage).',
+	'Mcp-Session-Id manquant.': 'Mcp-Session-Id missing.',
+	'Plafond du jour atteint ({tokens} jetons) : l’assistant reprend demain, ou monte assistant.budget.':
+		'Daily limit reached ({tokens} tokens): the assistant resumes tomorrow, or raise assistant.budget.'
 };

@@ -46,7 +46,13 @@ async function tick() {
 		}
 		noteDiagnosis(entry.id, Date.now(), diagnosis);
 		if (!diagnosis.text) {
-			announce('info', `[assistant] diagnostic de « ${entry.title} » : ${diagnosis.problem}`);
+			announce(
+				'info',
+				t('[assistant] diagnostic de « {title} » : {problem}', {
+					title: entry.title,
+					problem: diagnosis.problem
+				})
+			);
 			continue;
 		}
 		const title = t('Diagnostic IA : {title}', { title: entry.title });
@@ -60,7 +66,16 @@ async function tick() {
 					});
 					announce(
 						'notify',
-						`[notify] ${destinationLabel(destination, index)} : diagnostic de « ${entry.title} » ${problem ? `non envoyé, ${problem}` : 'envoyé'}`
+						problem
+							? t('[notify] {label} : diagnostic de « {title} » non envoyé, {problem}', {
+									label: destinationLabel(destination, index),
+									title: entry.title,
+									problem
+								})
+							: t('[notify] {label} : diagnostic de « {title} » envoyé', {
+									label: destinationLabel(destination, index),
+									title: entry.title
+								})
 					);
 				}
 			)

@@ -465,9 +465,10 @@ export function createNodeExporter(config, request) {
 
 	const fetchText = async () => {
 		const response = await request(config.url, { timeoutMs: 4000 });
-		if (response.status !== 200) throw new Error(`Node Exporter a répondu ${response.status}`);
+		if (response.status !== 200)
+			throw new Error(t('Node Exporter a répondu {status}', { status: response.status }));
 		if (!response.body.includes('node_'))
-			throw new Error("ce n'est pas Node Exporter à cette adresse");
+			throw new Error(t("ce n'est pas Node Exporter à cette adresse"));
 		return response.body;
 	};
 

@@ -8,6 +8,7 @@
  * semaine (`days`, `hours`). Pendant elles, les services qu'elles nomment (tous, sans liste) ne comptent
  * pas dans la dispo et leurs alertes se taisent.
  */
+import { locale } from '#lib/i18n/t.js';
 import { hoursRange, isAsleep } from '#lib/kiosk.js';
 
 export const UPTIME_MEASURES = ['down', 'warn', 'maint'];
@@ -256,5 +257,5 @@ export function overallAvailability(items) {
 export function formatRate(rate) {
 	if (rate === null) return '—';
 	if (rate >= 99.995) return '100 %';
-	return `${(rate >= 99 ? Math.floor(rate * 100) / 100 : Math.floor(rate * 10) / 10).toLocaleString('fr-FR')} %`;
+	return `${(rate >= 99 ? Math.floor(rate * 100) / 100 : Math.floor(rate * 10) / 10).toLocaleString(locale())} %`;
 }

@@ -47,7 +47,7 @@ export function mapIndexers(indexers, statuses, stats, now = Date.now()) {
 		const until = down.get(indexer.id);
 		return {
 			id: indexer.id,
-			name: String(indexer.name ?? `indexeur ${indexer.id}`),
+			name: String(indexer.name ?? t('indexeur {id}', { id: indexer.id })),
 			state: !indexer.enable ? 'off' : until ? 'failing' : 'ok',
 			queries: num(used?.numberOfQueries),
 			grabs: num(used?.numberOfGrabs),

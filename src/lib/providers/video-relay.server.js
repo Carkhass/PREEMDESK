@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import http from 'node:http';
 import https from 'node:https';
 import { Readable } from 'node:stream';
@@ -26,15 +27,15 @@ export async function relayVideo(media, request) {
 			},
 			resolve
 		);
-		outgoing.on('timeout', () => outgoing.destroy(new Error('délai dépassé')));
+		outgoing.on('timeout', () => outgoing.destroy(new Error(t('délai dépassé'))));
 		outgoing.on('error', reject);
 		request.signal.addEventListener('abort', () => outgoing.destroy(), { once: true });
-	}).catch(() => error(502, 'Clip indisponible'));
+	}).catch(() => error(502, t('Clip indisponible')));
 	const status = upstream.statusCode ?? 502;
 	if (status !== 200 && status !== 206) {
 		upstream.destroy();
 		// Frigate répond 400 quand rien n'est enregistré sur la plage demandée.
-		error(status === 400 || status === 404 ? 404 : 502, 'Clip indisponible');
+		error(status === 400 || status === 404 ? 404 : 502, t('Clip indisponible'));
 	}
 	request.signal.addEventListener('abort', () => upstream.destroy(), { once: true });
 	upstream.setTimeout(0);

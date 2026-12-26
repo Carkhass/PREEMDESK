@@ -1,3 +1,5 @@
+import { t } from '#lib/i18n/t.js';
+
 /**
  * Les erreurs du navigateur, relayées au journal du conteneur : celles qui font « 500 Internal Error »
  * pendant un changement de desk, et les autres, qui ne laissaient de trace que dans la console de
@@ -34,7 +36,8 @@ export function isNoise(error) {
  */
 export function clientReport(error, build, where) {
 	const err = /** @type {any} */ (error);
-	const message = typeof err === 'string' ? err : String(err?.message ?? err ?? 'erreur inconnue');
+	const message =
+		typeof err === 'string' ? err : String(err?.message ?? err ?? t('erreur inconnue'));
 	const stack =
 		typeof err?.stack === 'string' ? err.stack.split('\n').slice(0, STACK_LINES + 1) : [];
 	return {
@@ -68,7 +71,7 @@ export function clientErrorLine(report, build) {
 		.filter(Boolean)
 		.join(' · ');
 	// Une page restée ouverte sur la version d'avant un redéploiement : Ctrl+Maj+R la répare.
-	const stale = report.build && report.build !== build ? ' · page d’une version antérieure' : '';
+	const stale = report.build && report.build !== build ? t(' · page d’une version antérieure') : '';
 	const stack = clean(report.stack, 1500)
 		.split('\n')
 		.slice(1, STACK_LINES + 1)

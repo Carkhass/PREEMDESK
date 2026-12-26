@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { error, json } from '@sveltejs/kit';
 import { cameraTimeline } from '#lib/providers/index.server.js';
 
@@ -8,7 +9,7 @@ import { cameraTimeline } from '#lib/providers/index.server.js';
  */
 export async function GET({ params }) {
 	const timeline = await cameraTimeline(params.id).catch(() => undefined);
-	if (timeline === undefined) error(502, 'Frigate ne répond pas');
-	if (!timeline) error(404, 'Caméra inconnue');
+	if (timeline === undefined) error(502, t('Frigate ne répond pas'));
+	if (!timeline) error(404, t('Caméra inconnue'));
 	return json(timeline, { headers: { 'Cache-Control': 'no-store' } });
 }

@@ -275,10 +275,10 @@
 			exportingAnon = anonymized;
 			await tick();
 			try {
-				if (!bpSvg) throw new Error('SVG absent');
+				if (!bpSvg) throw new Error(t('SVG absent'));
 				const out = serializeSvgElement(bpSvg, {
-					title: 'PREEMDESK // MUR 2D',
-					stampTag: anonymized ? 'ANONYMISÉ' : ''
+					title: `PREEMDESK // ${t('PLAN 2D')}`,
+					stampTag: anonymized ? t('ANONYMISÉ') : ''
 				});
 				const stamp = new Date().toISOString().slice(0, 10);
 				const name = `preemdesk-topology-2d-${stamp}.${format}`;
@@ -289,9 +289,9 @@
 			}
 			return;
 		}
-		if (!svg) throw new Error('SVG absent');
+		if (!svg) throw new Error(t('SVG absent'));
 		const out = serializeSvgElement(svg, {
-			title: 'PREEMDESK // TOPOLOGIE 3D',
+			title: `PREEMDESK // ${t('TOPOLOGIE 3D')}`,
 			anonymized
 		});
 		const stamp = new Date().toISOString().slice(0, 10);

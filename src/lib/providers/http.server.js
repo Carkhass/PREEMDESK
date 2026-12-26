@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import http from 'node:http';
 import https from 'node:https';
 import { isIP } from 'node:net';
@@ -93,7 +94,7 @@ function send(url, options) {
 					// Une réponse énorme, ou une petite qui se décompresse en énorme, n'occupe pas la mémoire.
 					if (size > MAX_BODY_BYTES) {
 						// La réponse a commencé : détruire la requête ne remonterait pas cette erreur.
-						reject(Object.assign(new Error('réponse trop lourde'), { code: 'ETOOBIG' }));
+						reject(Object.assign(new Error(t('réponse trop lourde')), { code: 'ETOOBIG' }));
 						body.destroy();
 						req.destroy();
 						return;
@@ -117,19 +118,21 @@ function send(url, options) {
 		// Où tombe le délai : un nom de conteneur lent à résoudre n'est pas un service lent à répondre.
 		let phase = isIP(new URL(url).hostname.replace(/^\[|\]$/g, ''))
 			? 'connexion'
-			: 'résolution du nom';
+			: t('résolution du nom');
 		req.on('socket', (socket) => {
 			socket.once('lookup', () => (phase = 'connexion'));
-			socket.once('connect', () => (phase = 'réponse'));
+			socket.once('connect', () => (phase = t('réponse')));
 		});
 		req.on('timeout', () => {
-			const error = Object.assign(new Error(`délai dépassé (${phase})`), { code: 'ETIMEDOUT' });
+			const error = Object.assign(new Error(t('délai dépassé ({phase})', { phase })), {
+				code: 'ETIMEDOUT'
+			});
 			req.destroy(error);
 		});
 		// Le délai ci-dessus compte l'inactivité : un service qui lâche un octet de temps en temps la repousse
 		// sans fin. L'échéance totale coupe quand même.
 		deadline = setTimeout(() => {
-			reject(Object.assign(new Error('délai total dépassé'), { code: 'ETIMEDOUT' }));
+			reject(Object.assign(new Error(t('délai total dépassé')), { code: 'ETIMEDOUT' }));
 			req.destroy();
 		}, timeoutMs * TOTAL_FACTOR);
 		req.on('error', reject);

@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import http from 'node:http';
 import https from 'node:https';
 import { Readable } from 'node:stream';
@@ -18,7 +19,7 @@ export async function GET({ params, url, request }) {
 	const target = await cameraLiveUrl(params.id, cameraHeight(url.searchParams.get('h'))).catch(
 		() => null
 	);
-	if (!target) error(404, 'Caméra indisponible');
+	if (!target) error(404, t('Caméra indisponible'));
 	const client = target.url.startsWith('https:') ? https : http;
 	/** @type {import('node:http').IncomingMessage} */
 	const upstream = await new Promise((resolve, reject) => {
@@ -27,14 +28,14 @@ export async function GET({ params, url, request }) {
 			{ timeout: CONNECT_MS, headers: target.headers, rejectUnauthorized: !target.insecure },
 			resolve
 		);
-		outgoing.on('timeout', () => outgoing.destroy(new Error('délai dépassé')));
+		outgoing.on('timeout', () => outgoing.destroy(new Error(t('délai dépassé'))));
 		outgoing.on('error', reject);
 		request.signal.addEventListener('abort', () => outgoing.destroy(), { once: true });
-	}).catch(() => error(502, 'Direct indisponible'));
+	}).catch(() => error(502, t('Direct indisponible')));
 	const type = String(upstream.headers['content-type'] ?? '');
 	if (upstream.statusCode !== 200 || !type.startsWith('multipart/')) {
 		upstream.destroy();
-		error(502, 'Direct indisponible');
+		error(502, t('Direct indisponible'));
 	}
 	// La vignette fermée : la requête du navigateur s'interrompt, le flux de Frigate aussi.
 	request.signal.addEventListener('abort', () => upstream.destroy(), { once: true });

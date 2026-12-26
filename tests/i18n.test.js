@@ -1,3 +1,4 @@
+import { parse } from 'svelte/compiler';
 import { test } from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -162,4 +163,51 @@ test('unités (octets, débits, uptime) et bandeau NET//FEED suivent la langue',
 	} finally {
 		setLocale('fr-FR');
 	}
+});
+
+/**
+ * Ce qui garde du français hors de `t()`, exprès : les catalogues et les fiches (leur anglais est à côté), les
+ * consignes au modèle, les données de démonstration et les pages de développement.
+ */
+const FRENCH_FILES =
+	/i18n|key-docs|sources[\\/](?!.*\.server)|providers[\\/]mock|ticker[\\/]choom|blackbox[\\/]logs|assistant[\\/](chat|diagnose|journal|mask|mcp|reads\.server)\.js|routes[\\/](dev|demo)|panel-context/;
+/** Des identifiants, des rubriques traduites par leur lecteur, des noms propres, et les deux branches françaises d'un choix de langue. */
+const FRENCH_TEXTS =
+	/^(Médias|Réseau|dégradé|réseau|système|Wikipédia.*|français|FRANÇAIS|fév|août|déc|le §|Bilan du §|Tu es l’assistant de supervision.*)$/;
+
+test('interface et serveur : aucun texte accentué hors de t(), sauf une table traduite à la lecture', () => {
+	/** @type {string[]} */
+	const forgotten = [];
+	for (const file of readdirSync('src', { recursive: true }).map(String)) {
+		if (!/\.(js|svelte)$/.test(file) || FRENCH_FILES.test(file)) continue;
+		const text = readFileSync(join('src', file), 'utf8');
+		const source = file.endsWith('.js') ? `<script>${text}</script>` : text;
+		/** @param {any} node @param {boolean} inside Dans une fonction. */
+		const walk = (node, inside) => {
+			if (!node || typeof node !== 'object') return;
+			if (Array.isArray(node)) return node.forEach((one) => walk(one, inside));
+			if (node.type === 'StyleSheet' || node.type === 'Comment') return;
+			if (node.type === 'CallExpression' && node.callee.name === 't') {
+				return walk(node.arguments.slice(1), inside);
+			}
+			const words =
+				node.type === 'TemplateLiteral'
+					? node.quasis.map((/** @type {any} */ part) => part.value.cooked).join('§')
+					: node.type === 'Text'
+						? node.data
+						: node.type === 'Literal' && typeof node.value === 'string'
+							? node.value
+							: '';
+			if (/[à-öø-ÿœÀ-ÖØ-ÞŒ]/.test(words) && !FRENCH_TEXTS.test(words)) {
+				// Une constante de module se lit avant la langue : son texte se traduit à l'usage, `t(TABLE[clé])`.
+				if (inside || !(words in MESSAGES.en)) forgotten.push(`${file} : ${words.trim()}`);
+			}
+			const within = inside || /Function/.test(node.type ?? '');
+			for (const [key, child] of Object.entries(node)) {
+				if (!/^(loc|metadata|leadingComments|trailingComments)$/.test(key)) walk(child, within);
+			}
+		};
+		walk(parse(source, { modern: true }), false);
+	}
+	assert.deepEqual(forgotten, []);
 });

@@ -1,3 +1,5 @@
+import { t } from '#lib/i18n/t.js';
+
 const VARIABLE = /\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
 
 /**
@@ -14,7 +16,7 @@ export function interpolate(value, env, errors = [], path = []) {
 		return value.replace(VARIABLE, (_, name) => {
 			const found = env[name];
 			if (found === undefined || found === '') {
-				errors.push({ path, message: `variable d'environnement ${name} absente ou vide` });
+				errors.push({ path, message: t("variable d'environnement {name} absente ou vide", { name }) });
 				return '';
 			}
 			return found;

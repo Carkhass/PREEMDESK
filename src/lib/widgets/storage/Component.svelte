@@ -155,8 +155,8 @@
 		const smart = disk.reason
 			? disk.reason
 			: disk.health
-				? `SMART : ${HEALTH_WORDS[disk.health]}`
-				: `SMART : ${t('inconnu')}`;
+				? t('{name} : {message}', { name: 'SMART', message: HEALTH_WORDS[disk.health] })
+				: t('{name} : {message}', { name: 'SMART', message: t('inconnu') });
 		return [
 			spec ? `${head} (${spec})` : head,
 			smart,

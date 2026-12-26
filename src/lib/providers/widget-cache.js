@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { canServe } from '#lib/freshness.js';
 
 /** Échecs de suite avant qu'une carte passe hors ligne : une coupure isolée ne s'affiche pas. */
@@ -64,7 +65,13 @@ function refresh(entry, label, load) {
 		},
 		(error) => {
 			entry.failures += 1;
-			console.error(`[preemdesk] ${label} : ${error.message} (échec ${entry.failures})`);
+			console.error(
+				t('[preemdesk] {label} : {message} (échec {failures})', {
+					label,
+					message: error.message,
+					failures: entry.failures
+				})
+			);
 			if (!entry.settled || entry.failures >= FAILURES_BEFORE_DOWN) {
 				entry.settled = { data: null, status: 'down', source: 'live', fetchedAt: Date.now() };
 			}

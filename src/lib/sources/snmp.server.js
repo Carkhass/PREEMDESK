@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { mapSwitch } from '#lib/providers/snmp.js';
 import { readSwitch } from '#lib/providers/snmp.server.js';
 
@@ -20,12 +21,18 @@ export async function probe(values, readError) {
 		const poe = data.poe ? ` · PoE ${Math.round(data.poe.usedW)} W` : '';
 		return {
 			ok: true,
-			message: `connecté en ${Date.now() - started} ms · ${label} · ${data.summary.up}/${data.summary.total} ports actifs${poe}`
+			message: t('connecté en {ms} ms · {label} · {up}/{total} ports actifs{poe}', {
+				ms: Date.now() - started,
+				label,
+				up: data.summary.up,
+				total: data.summary.total,
+				poe
+			})
 		};
 	} catch (error) {
 		const message = error instanceof Error ? error.message : '';
 		if (
-			/adresse invalide|communauté|utilisateur|authentification|chiffrement|délai SNMP|refusée|introuvable/i.test(
+			/adresse invalide|invalid address|^SNMP|communauté|utilisateur|authentification|chiffrement|délai SNMP|refusée|introuvable/i.test(
 				message
 			)
 		) {

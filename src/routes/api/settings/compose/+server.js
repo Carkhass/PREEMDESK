@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { error, json } from '@sveltejs/kit';
 import { readLimitedBody, requireSession } from '#lib/auth/guard.server.js';
 import { composeImport } from '#lib/config/compose.js';
@@ -13,19 +14,19 @@ const MAX_BODY_BYTES = 512 * 1024;
 export async function POST({ request, url, cookies }) {
 	requireSession(request, url, cookies);
 	const bytes = await readLimitedBody(request, MAX_BODY_BYTES);
-	if (!bytes) error(413, 'Fichier trop gros');
+	if (!bytes) error(413, t('Fichier trop gros'));
 	/** @type {any} */
 	let body;
 	try {
 		body = JSON.parse(new TextDecoder().decode(bytes));
 	} catch {
-		error(400, 'Modification invalide');
+		error(400, t('Modification invalide'));
 	}
 	if (body?.revision !== getConfig().revision) {
-		error(409, 'La configuration a changé depuis le chargement de la page');
+		error(409, t('La configuration a changé depuis le chargement de la page'));
 	}
 	if (typeof body?.compose !== 'string' || !body.compose.trim()) {
-		error(400, 'Colle ou charge un fichier docker-compose.yml');
+		error(400, t('Colle ou charge un fichier docker-compose.yml'));
 	}
 
 	let plan;
@@ -33,7 +34,12 @@ export async function POST({ request, url, cookies }) {
 		plan = composeImport(body.compose, importContext(), { hostBase: body.hostBase });
 	} catch (problem) {
 		const line = /** @type {any} */ (problem)?.linePos?.[0]?.line;
-		error(400, `docker-compose.yml illisible${line ? ` (ligne ${line})` : ''}`);
+		error(
+			400,
+			line
+				? t('{file} illisible (ligne {line})', { file: 'docker-compose.yml', line })
+				: t('{file} illisible', { file: 'docker-compose.yml' })
+		);
 	}
 
 	const summary = {

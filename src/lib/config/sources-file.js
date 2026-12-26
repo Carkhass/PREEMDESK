@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { parseEnv } from 'node:util';
 import { isMap, isSeq, parseDocument } from 'yaml';
 import { interpolate } from './interpolate.js';
@@ -102,13 +103,13 @@ function originOf(url) {
  */
 export function planSourceEdit(text, id, typed, fileEnv, processEnv, kind = id) {
 	const source = sourceById(kind);
-	if (!source) return { text, env: {}, errors: [{ field: 'id', message: 'source inconnue' }] };
+	if (!source) return { text, env: {}, errors: [{ field: 'id', message: t('source inconnue') }] };
 	const doc = parseDocument(text);
 	const raw = doc.toJS() ?? {};
 	const existing = raw.providers?.[id];
 	const stored = /** @type {Record<string, unknown>} */ (existing ?? {});
 	if (existing && (existing.kind ?? id) !== kind) {
-		return { text, env: {}, errors: [{ field: 'id', message: `${id} est déjà une autre source` }] };
+		return { text, env: {}, errors: [{ field: 'id', message: t('{id} est déjà une autre source', { id }) }] };
 	}
 	const mergedEnv = { ...fileEnv, ...processEnv };
 	/** @type {FieldError[]} */
@@ -151,31 +152,31 @@ export function planSourceEdit(text, id, typed, fileEnv, processEnv, kind = id) 
 					if (taken.has(name)) {
 						errors.push({
 							field: field.key,
-							message: `${name} sert déjà à une autre source : choisis un autre nom`
+							message: t('{name} sert déjà à une autre source : choisis un autre nom', { name })
 						});
 					} else doc.setIn([...path, field.key], `\${${name}}`);
 					continue;
 				}
 				if (isBlank(current) && field.required) {
-					errors.push({ field: field.key, message: 'à renseigner' });
+					errors.push({ field: field.key, message: t('à renseigner') });
 				} else if (moved) {
-					errors.push({ field: field.key, message: "l'adresse a changé : ressaisis cette valeur" });
+					errors.push({ field: field.key, message: t("l'adresse a changé : ressaisis cette valeur") });
 				}
 				continue;
 			}
 			if (typeof value !== 'string' || CONTROL.test(value)) {
-				errors.push({ field: field.key, message: 'caractères non autorisés' });
+				errors.push({ field: field.key, message: t('caractères non autorisés') });
 			} else if (RESERVED_ENV.test(name)) {
-				errors.push({ field: field.key, message: `${name} ne s'écrit pas depuis l'interface` });
+				errors.push({ field: field.key, message: t("{name} ne s'écrit pas depuis l'interface", { name }) });
 			} else if (taken.has(name) && !REFERENCE.test(String(current ?? ''))) {
 				errors.push({
 					field: field.key,
-					message: `${name} sert déjà à une autre source : choisis un autre nom`
+					message: t('{name} sert déjà à une autre source : choisis un autre nom', { name })
 				});
 			} else if (!isBlank(processEnv[name])) {
 				errors.push({
 					field: field.key,
-					message: `${name} est imposée par l'environnement du serveur`
+					message: t("{name} est imposée par l'environnement du serveur", { name })
 				});
 			} else {
 				env[name] = value;
@@ -193,7 +194,7 @@ export function planSourceEdit(text, id, typed, fileEnv, processEnv, kind = id) 
 				? value.map((item) => String(item).trim()).filter(Boolean)
 				: [];
 			if (items.some((item) => HAS_REFERENCE.test(item) || CONTROL.test(item))) {
-				errors.push({ field: field.key, message: TAUGHT_MESSAGE });
+				errors.push({ field: field.key, message: t(TAUGHT_MESSAGE) });
 			} else if (items.length) {
 				doc.setIn([...path, field.key], doc.createNode(items, { flow: true }));
 			} else {
@@ -203,14 +204,14 @@ export function planSourceEdit(text, id, typed, fileEnv, processEnv, kind = id) 
 		}
 		const textValue = typeof value === 'string' ? value.trim() : '';
 		if (isBlank(textValue)) {
-			if (field.required) errors.push({ field: field.key, message: 'à renseigner' });
+			if (field.required) errors.push({ field: field.key, message: t('à renseigner') });
 			else doc.deleteIn([...path, field.key]);
 			continue;
 		}
 		if (HAS_REFERENCE.test(textValue) && textValue !== stored[field.key]) {
-			errors.push({ field: field.key, message: TAUGHT_MESSAGE });
+			errors.push({ field: field.key, message: t(TAUGHT_MESSAGE) });
 		} else if (CONTROL.test(textValue)) {
-			errors.push({ field: field.key, message: 'caractères non autorisés' });
+			errors.push({ field: field.key, message: t('caractères non autorisés') });
 		} else if (textValue !== stored[field.key]) {
 			doc.setIn([...path, field.key], textValue);
 		}
@@ -231,7 +232,7 @@ export function planSourceEdit(text, id, typed, fileEnv, processEnv, kind = id) 
  */
 export function resolveForTest(text, id, typed, env, kind = id, imposed = {}) {
 	const source = sourceById(kind);
-	if (!source) return { values: {}, errors: [{ field: 'id', message: 'source inconnue' }] };
+	if (!source) return { values: {}, errors: [{ field: 'id', message: t('source inconnue') }] };
 	const stored = parseDocument(text).toJS()?.providers?.[id] ?? {};
 	const resolved = interpolate(stored, env);
 	const moved =
@@ -245,25 +246,25 @@ export function resolveForTest(text, id, typed, env, kind = id, imposed = {}) {
 		if (field.kind === 'secret') {
 			if (isBlank(value)) {
 				if (moved) {
-					errors.push({ field: field.key, message: "l'adresse a changé : ressaisis cette valeur" });
+					errors.push({ field: field.key, message: t("l'adresse a changé : ressaisis cette valeur") });
 				}
 				values[field.key] =
 					resolved[field.key] ??
 					(stored[field.key] === undefined ? imposed[envNameFor(field, id, kind)] : undefined);
 			} else values[field.key] = value;
 			if (isBlank(values[field.key]) && field.required) {
-				errors.push({ field: field.key, message: 'à renseigner' });
+				errors.push({ field: field.key, message: t('à renseigner') });
 			}
 			continue;
 		}
 		if (typeof value === 'string' && HAS_REFERENCE.test(value)) {
 			if (value === stored[field.key]) values[field.key] = resolved[field.key];
-			else errors.push({ field: field.key, message: TAUGHT_MESSAGE });
+			else errors.push({ field: field.key, message: t(TAUGHT_MESSAGE) });
 			continue;
 		}
 		values[field.key] = value;
 		if (field.required && isBlank(value)) {
-			errors.push({ field: field.key, message: 'à renseigner' });
+			errors.push({ field: field.key, message: t('à renseigner') });
 		}
 	}
 	return { values, errors };
@@ -422,7 +423,7 @@ export function applyServices(text, groups) {
 
 	const names = groups.flatMap((group) => group.items.map((item) => String(item.name).trim()));
 	const duplicate = names.find((name, i) => names.indexOf(name) !== i);
-	if (duplicate) errors.push({ field: 'name', message: `deux services s'appellent ${duplicate}` });
+	if (duplicate) errors.push({ field: 'name', message: t("deux services s'appellent {duplicate}", { duplicate }) });
 
 	for (const item of groups.flatMap((group) => group.items)) {
 		const previous = known.get(String(item.was ?? item.name));
@@ -430,9 +431,9 @@ export function applyServices(text, groups) {
 			const value = item[field];
 			if (typeof value !== 'string') continue;
 			if (CONTROL.test(value)) {
-				errors.push({ field, message: 'caractères non autorisés' });
+				errors.push({ field, message: t('caractères non autorisés') });
 			} else if (HAS_REFERENCE.test(value) && value !== previous?.[field]) {
-				errors.push({ field, message: TAUGHT_MESSAGE });
+				errors.push({ field, message: t(TAUGHT_MESSAGE) });
 			}
 		}
 	}

@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { readBambuStatus } from '#lib/providers/bambulab-mqtt.js';
 
 /**
@@ -15,7 +16,7 @@ export async function probe(values, readError) {
 			fresh: true
 		});
 		const state = String(print?.gcode_state ?? 'IDLE').toUpperCase();
-		return { ok: true, message: `Bambu Lab connectée (état : ${state}).` };
+		return { ok: true, message: t('Bambu Lab connectée (état : {state}).', { state }) };
 	} catch (error) {
 		return { ok: false, message: readError(error) };
 	}

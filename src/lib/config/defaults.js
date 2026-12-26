@@ -122,10 +122,10 @@ export const STARTER_CONFIG = {
 
 /**
  * Le YAML écrit au premier lancement : une base vierge prête à recevoir les vraies sources
- * dans `/settings`, sans cartes ni données inventées.
+ * dans `/settings`, sans cartes ni données inventées. En anglais, comme sa `locale`.
  */
 export const starterYaml = () =>
-	`# Preemdesk : config créée au premier lancement.
-# Ajoute tes sources depuis les réglages (/settings), ou ici : chaque clé est décrite dans
-# config/preemdesk.example.yaml, dans le dépôt de Preemdesk.
+	`# Preemdesk: config created on first launch.
+# Add your sources from the settings (/settings), or here: every key is described in
+# config/preemdesk.example.yaml, in the Preemdesk repository.
 ${stringify(STARTER_CONFIG)}`;

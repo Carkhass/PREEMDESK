@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import * as v from 'valibot';
 import { Http, INSECURE_FIELD, LOGIN_HELP, OPEN_FIELD, Secret, Severity } from './common.js';
 
@@ -53,6 +54,6 @@ export default {
 	accept: (body) =>
 		/"status"\s*:\s*"ok"/.test(body)
 			? null
-			: { ok: false, message: 'Navidrome refuse ces identifiants.' },
+			: { ok: false, message: t('Navidrome refuse ces identifiants.') },
 	cards: ['plex-now']
 };

@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import * as v from 'valibot';
 import { Http, INSECURE_FIELD, OPEN_FIELD, Secret, Severity } from './common.js';
 
@@ -17,7 +18,9 @@ export default {
 	schema: v.object({
 		url: v.pipe(
 			Http,
-			v.regex(/^https:\/\//i, 'TrueNAS exige https : il révoque une clé d’API reçue en clair')
+			v.regex(/^https:\/\//i, () =>
+				t('TrueNAS exige https : il révoque une clé d’API reçue en clair')
+			)
 		),
 		key: Secret,
 		insecure: v.optional(v.boolean(), false),

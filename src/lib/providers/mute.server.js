@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CONFIG_DIR } from '#lib/config/load.server.js';
@@ -37,7 +38,9 @@ export function changeMute(id, until) {
 		return true;
 	} catch (error) {
 		console.error(
-			`[preemdesk] sourdine non écrite (${error instanceof Error ? error.message : error})`
+			t('[preemdesk] sourdine non écrite ({error})', {
+				error: error instanceof Error ? error.message : error
+			})
 		);
 		return false;
 	}

@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { parseDocument, isMap, isScalar, isSeq } from 'yaml';
 import { FIRST_DESK_ID, FIRST_DESK_NAME } from '#lib/widgets/types.js';
 import { DEFAULT_DONE_COUNT, dataKey } from './instances.js';
@@ -262,7 +263,7 @@ function writeDeskLabels(doc, { desk, group, pinned, hide, tabs, home, bio, dock
 	const node = isSeq(desks)
 		? /** @type {any} */ (desks).items.find((/** @type {any} */ item) => isMap(item) && item.get('id') === desk)
 		: null;
-	if (!node?.has('labels')) throw new EditRefused('ce desk n’est pas en étiquettes');
+	if (!node?.has('labels')) throw new EditRefused(t('ce desk n’est pas en étiquettes'));
 	const values = {
 		...(group ? { group } : {}),
 		...(pinned?.length ? { pinned } : {}),
@@ -291,7 +292,7 @@ function writeDeskList(doc, [first, ...others]) {
 	);
 	const items = others.map(({ id, name }) => {
 		const node = /** @type {any} */ (existing.get(id));
-		if (!node) throw new EditRefused('Ce desk n’existe plus dans le fichier.');
+		if (!node) throw new EditRefused(t('Ce desk n’existe plus dans le fichier.'));
 		node.set('name', name);
 		return node;
 	});
@@ -314,7 +315,7 @@ function deskPath(doc, desk, layout = 'desktop') {
 				(item, i) => isMap(item) && String(item.get('id') ?? `desk-${i + 2}`) === desk
 			)
 		: -1;
-	if (at === -1) throw new EditRefused('Ce desk n’existe plus dans le fichier.');
+	if (at === -1) throw new EditRefused(t('Ce desk n’existe plus dans le fichier.'));
 	return ['layouts', 'desks', at, ...(layout === 'wide' ? ['wide'] : [])];
 }
 
@@ -330,7 +331,7 @@ function findCard(doc, { desk, layout, index, type, screen }) {
 	const widgets = doc.getIn([...path, 'widgets'], true);
 	const card = isSeq(widgets) ? widgets.items[index] : undefined;
 	if (!isMap(card) || String(card.get('type')) !== type) {
-		throw new EditRefused('Cette carte a changé de place dans le fichier.');
+		throw new EditRefused(t('Cette carte a changé de place dans le fichier.'));
 	}
 	return { widgets: /** @type {any} */ (widgets), card: /** @type {any} */ (card) };
 }
@@ -343,7 +344,7 @@ function findCard(doc, { desk, layout, index, type, screen }) {
  */
 function writeLabelCard(doc, { desk, type, sources, from }) {
 	const path = deskPath(doc, desk);
-	if (!doc.hasIn([...path, 'labels'])) throw new EditRefused('ce desk n’est pas en étiquettes');
+	if (!doc.hasIn([...path, 'labels'])) throw new EditRefused(t('ce desk n’est pas en étiquettes'));
 	const card = /** @type {any} */ (
 		doc.createNode({ type, ...(sources?.length ? { sources } : {}) }, { flow: true })
 	);
@@ -441,7 +442,7 @@ function writeCardCams(doc, { desk, layout, index, cams, screen }) {
 		})
 	);
 	const clash = cams.find((cam) => elsewhere.has(cam));
-	if (clash) throw new EditRefused(`La caméra ${clash} est déjà sur une autre carte de ce desk.`);
+	if (clash) throw new EditRefused(t('La caméra {clash} est déjà sur une autre carte de ce desk.', { clash }));
 	const options = card.get('options', true);
 	if (cams.length) {
 		if (isMap(options)) options.set('cams', doc.createNode(cams, { flow: true }));
@@ -689,7 +690,7 @@ function writeCardSources(doc, { desk, layout, index, type, sources, screen }) {
 		const theirs = /** @type {any} */ (item.get('sources'))?.toJSON?.();
 		return dataKey(type, Array.isArray(theirs) ? theirs.map(String) : undefined) === wanted;
 	});
-	if (twin) throw new EditRefused('Une autre carte de ce type lit déjà cette source sur ce desk.');
+	if (twin) throw new EditRefused(t('Une autre carte de ce type lit déjà cette source sur ce desk.'));
 	const before = /** @type {any} */ (card.get('sources'))?.toJSON?.();
 	if (sources.length) card.set('sources', doc.createNode(sources, { flow: true }));
 	else card.delete('sources');
@@ -727,7 +728,7 @@ function writeDownloadsDone(doc, { source, categories, count }) {
 	const provider = doc.getIn(['providers', source], true);
 	const kind = String(isMap(provider) ? (provider.get('kind') ?? source) : '');
 	if (!isMap(provider) || !DOWNLOADERS.includes(kind)) {
-		throw new EditRefused('Cette source n’existe plus dans le fichier.');
+		throw new EditRefused(t('Cette source n’existe plus dans le fichier.'));
 	}
 	if (categories?.length) provider.set('hideCategories', doc.createNode(categories, { flow: true }));
 	else if (categories) provider.delete('hideCategories');
@@ -778,7 +779,7 @@ function writeSwitchWatch(doc, { source, watch }) {
 	const provider = doc.getIn(['providers', source], true);
 	const kind = String(isMap(provider) ? (provider.get('kind') ?? source) : '');
 	if (!isMap(provider) || kind !== 'snmp') {
-		throw new EditRefused('Cette source SNMP n’existe plus dans le fichier.');
+		throw new EditRefused(t('Cette source SNMP n’existe plus dans le fichier.'));
 	}
 	const unique = [...new Set(watch.map((item) => item.trim()).filter(Boolean))];
 	if (unique.length) provider.set('watch', doc.createNode(unique, { flow: true }));

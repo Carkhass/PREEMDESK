@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import net from 'node:net';
 import { STATUS_REQUEST, apcupsdVars, decodeNis } from './apcupsd.js';
 import { parseNutAddress } from './nut.js';
@@ -13,7 +14,7 @@ const MAX_BYTES = 64 * 1024;
  */
 export function readApcupsd(address) {
 	const target = parseNutAddress(address, 3551);
-	if (!target) return Promise.reject(new Error('adresse invalide'));
+	if (!target) return Promise.reject(new Error(t('adresse invalide')));
 	return new Promise((resolve, reject) => {
 		const socket = net.connect(target);
 		/** @type {Buffer[]} */
@@ -24,14 +25,14 @@ export function readApcupsd(address) {
 			reject(error);
 		};
 		socket.setTimeout(TIMEOUT_MS, () =>
-			fail(Object.assign(new Error('délai dépassé'), { code: 'ETIMEDOUT' }))
+			fail(Object.assign(new Error(t('délai dépassé')), { code: 'ETIMEDOUT' }))
 		);
 		socket.on('error', fail);
 		socket.on('connect', () => socket.write(STATUS_REQUEST));
 		socket.on('data', (chunk) => {
 			chunks.push(chunk);
 			size += chunk.length;
-			if (size > MAX_BYTES) return fail(new Error('réponse trop longue'));
+			if (size > MAX_BYTES) return fail(new Error(t('réponse trop longue')));
 			const { lines, done } = decodeNis(Buffer.concat(chunks));
 			if (!done) return;
 			socket.end();

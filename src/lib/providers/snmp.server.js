@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import rawSnmp from 'net-snmp';
 import { fdbPorts, mapSwitch, parseHostPort, toBigCounter } from './snmp.js';
 
@@ -55,19 +56,19 @@ const PRIV_PROTOCOLS = {
  */
 function sanitizeSnmpError(error) {
 	const text = error instanceof Error ? error.message : String(error ?? '');
-	if (/timed out/i.test(text)) return new Error('délai SNMP dépassé (port UDP 161)');
-	if (/ECONNREFUSED/i.test(text)) return new Error('connexion SNMP refusée');
-	if (/ENOTFOUND|EAI_AGAIN/i.test(text)) return new Error('hôte SNMP introuvable');
+	if (/timed out/i.test(text)) return new Error(t('délai SNMP dépassé (port UDP 161)'));
+	if (/ECONNREFUSED/i.test(text)) return new Error(t('connexion SNMP refusée'));
+	if (/ENOTFOUND|EAI_AGAIN/i.test(text)) return new Error(t('hôte SNMP introuvable'));
 	if (
 		/auth|usm|digest|decryption|wrongDigest|unknownUserName|unsupportedSecurityLevel/i.test(text)
 	) {
-		return new Error('authentification SNMPv3 refusée (utilisateur ou clés)');
+		return new Error(t('authentification SNMPv3 refusée (utilisateur ou clés)'));
 	}
 	if (/NoAccess|AuthorizationError/i.test(text)) {
-		return new Error('accès SNMP refusé par l’équipement');
+		return new Error(t('accès SNMP refusé par l’équipement'));
 	}
-	if (/adresse invalide/i.test(text)) return new Error('adresse invalide');
-	return new Error('erreur SNMP');
+	if (text === t('adresse invalide')) return new Error(t('adresse invalide'));
+	return new Error(t('erreur SNMP'));
 }
 
 /**
@@ -83,21 +84,21 @@ function openSession(config, timeout = DEFAULT_TIMEOUT_MS) {
 
 	if (version === '3') {
 		const userName = String(config.user ?? '').trim();
-		if (!userName) throw new Error('utilisateur SNMPv3 requis');
+		if (!userName) throw new Error(t('utilisateur SNMPv3 requis'));
 		const levelName = String(config.level ?? 'authPriv');
 		const level = SECURITY_LEVELS[levelName] ?? snmp.SecurityLevel.authPriv;
 		/** @type {Record<string, any>} */
 		const user = { name: userName, level };
 		if (level !== snmp.SecurityLevel.noAuthNoPriv) {
 			const authKey = String(config.authKey ?? '');
-			if (!authKey) throw new Error('clé d’authentification SNMPv3 requise');
+			if (!authKey) throw new Error(t('clé d’authentification SNMPv3 requise'));
 			user.authProtocol =
 				AUTH_PROTOCOLS[String(config.authProtocol ?? 'sha256')] ?? snmp.AuthProtocols.sha256;
 			user.authKey = authKey;
 		}
 		if (level === snmp.SecurityLevel.authPriv) {
 			const privKey = String(config.privKey ?? '');
-			if (!privKey) throw new Error('clé de chiffrement SNMPv3 requise');
+			if (!privKey) throw new Error(t('clé de chiffrement SNMPv3 requise'));
 			user.privProtocol =
 				PRIV_PROTOCOLS[String(config.privProtocol ?? 'aes')] ?? snmp.PrivProtocols.aes;
 			user.privKey = privKey;
@@ -106,7 +107,7 @@ function openSession(config, timeout = DEFAULT_TIMEOUT_MS) {
 	}
 
 	const community = String(config.community ?? '').trim();
-	if (!community) throw new Error('communauté SNMPv2c requise');
+	if (!community) throw new Error(t('communauté SNMPv2c requise'));
 	return snmp.createSession(host, community, { ...common, version: snmp.Version2c });
 }
 

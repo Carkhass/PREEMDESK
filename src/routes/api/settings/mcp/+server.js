@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { json } from '@sveltejs/kit';
 import { requireSession } from '#lib/auth/guard.server.js';
 import { endSessions, newToken, tokenHash } from '#lib/assistant/mcp.server.js';
@@ -14,7 +15,7 @@ export function POST({ request, url, cookies }) {
 	const refused = writeMcpHash(tokenHash(token));
 	if (refused) return json({ ok: false, message: refused }, { status: 409 });
 	endSessions();
-	announce('info', '[assistant] jeton MCP créé');
+	announce('info', t('[assistant] jeton MCP créé'));
 	return json({ ok: true, token });
 }
 
@@ -24,6 +25,6 @@ export function DELETE({ request, url, cookies }) {
 	const refused = writeMcpHash(null);
 	if (refused) return json({ ok: false, message: refused }, { status: 409 });
 	endSessions();
-	announce('info', '[assistant] jeton MCP retiré');
+	announce('info', t('[assistant] jeton MCP retiré'));
 	return json({ ok: true });
 }

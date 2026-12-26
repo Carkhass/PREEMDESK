@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { KeyedService, OPEN_FIELD } from './common.js';
 
 /** @type {import('./common.js').Source} */
@@ -27,10 +28,10 @@ export default {
 			if (status === 'ok') return null;
 			return {
 				ok: false,
-				message: status === 'invalid-token' ? 'jeton refusé' : `refusé (${status})`
+				message: status === 'invalid-token' ? t('jeton refusé') : t('refusé ({status})', { status })
 			};
 		} catch {
-			return { ok: false, message: "ce n'est pas Technitium à cette adresse" };
+			return { ok: false, message: t("ce n'est pas Technitium à cette adresse") };
 		}
 	},
 	cards: ['network'],

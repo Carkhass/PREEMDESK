@@ -135,7 +135,7 @@ export function containersAlert(containers) {
 		title: t('alert.containers', { n: failing.length }),
 		meta: failing
 			.slice(0, 2)
-			.map(({ name, reason }) => `${name} : ${reason}`)
+			.map(({ name, reason }) => t('{name} : {message}', { name, message: reason }))
 			.join(' · '),
 		service: containers?.source ?? 'portainer',
 		short: t('alert.down.short', { n: failing.length })
@@ -446,14 +446,18 @@ export function buildAlerts(
 			alerts.push({
 				id: `api:${check.source}`,
 				title: t('alert.source.down', { name: check.mute }),
-				meta: check.ok ? t('alert.source.flaky') : `${check.name} : ${check.meta}`,
+				meta: check.ok
+					? t('alert.source.flaky')
+					: t('{name} : {message}', { name: check.name, message: check.meta }),
 				severity: severity === 'info' ? 'info' : 'warning',
 				warn: true
 			});
 		} else if (!check.ok && !check.unknown) {
 			const severity = severityOf(check.source, providers);
 			const note =
-				check.meta === 'injoignable' ? t('alert.source.apiToo') : `${check.name} : ${check.meta}`;
+				check.meta === t('injoignable')
+					? t('alert.source.apiToo')
+					: t('{name} : {message}', { name: check.name, message: check.meta });
 			if (joinTile(check.source, severity, note)) continue;
 			alerts.push({
 				id: `check:${check.name}`,

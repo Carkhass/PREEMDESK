@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { createHmac, randomBytes } from 'node:crypto';
 import { request } from './http.server.js';
 import { unreachable } from './json.js';
@@ -46,11 +47,14 @@ async function call(url, { method = 'GET', body, session, timeoutMs } = {}) {
 	try {
 		data = JSON.parse(reply.body);
 	} catch {
-		throw new Error(`Freebox a répondu HTTP ${reply.status}`);
+		throw new Error(t('Freebox a répondu HTTP {status}', { status: reply.status }));
 	}
 	if (!data?.success) {
 		const code = String(data?.error_code ?? `HTTP ${reply.status}`);
-		throw Object.assign(new Error(REFUSALS[code] ?? `Freebox refuse (${code})`), { code });
+		throw Object.assign(
+			new Error(REFUSALS[code] ? t(REFUSALS[code]) : t('Freebox refuse ({code})', { code })),
+			{ code }
+		);
 	}
 	return data.result;
 }
@@ -73,7 +77,8 @@ export async function apiBase(url, timeoutMs) {
 		info = null;
 	}
 	const major = Number.parseInt(String(info?.api_version ?? ''), 10);
-	if (!Number.isInteger(major)) throw new Error('ce n’est pas une Freebox (pas de /api_version)');
+	if (!Number.isInteger(major))
+		throw new Error(t('ce n’est pas une Freebox (pas de /api_version)'));
 	const base = String(info.api_base_url ?? '/api/')
 		.replace(/^\/?/, '/')
 		.replace(/\/?$/, '/');

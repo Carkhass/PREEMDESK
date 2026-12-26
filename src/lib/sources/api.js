@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import * as v from 'valibot';
 import { Http, INSECURE_FIELD, OPEN_FIELD, Secret, Severity } from './common.js';
 
@@ -29,7 +30,10 @@ export default {
 	schema: v.object({
 		url: Http,
 		header: v.optional(
-			v.pipe(v.string(), v.regex(/^[A-Za-z0-9-]{1,64}$/, 'un nom d’en-tête HTTP'))
+			v.pipe(
+				v.string(),
+				v.regex(/^[A-Za-z0-9-]{1,64}$/, () => t('un nom d’en-tête HTTP'))
+			)
 		),
 		key: v.optional(Secret),
 		insecure: v.optional(v.boolean(), false),
@@ -53,7 +57,7 @@ export default {
 			JSON.parse(body);
 			return null;
 		} catch {
-			return { ok: false, message: 'la réponse n’est pas du JSON' };
+			return { ok: false, message: t('la réponse n’est pas du JSON') };
 		}
 	},
 	cards: ['api']

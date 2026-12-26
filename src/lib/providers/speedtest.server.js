@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import http from 'node:http';
 import https from 'node:https';
 import { randomBytes } from 'node:crypto';
@@ -152,7 +153,8 @@ async function nearest(servers) {
 /** @returns {Promise<Server[]>} */
 async function publicServers() {
 	const response = await fetch(SERVER_LIST, { signal: AbortSignal.timeout(10000) });
-	if (!response.ok) throw new Error(`liste des serveurs : HTTP ${response.status}`);
+	if (!response.ok)
+		throw new Error(t('liste des serveurs : HTTP {status}', { status: response.status }));
 	const list = await response.json();
 	return Array.isArray(list)
 		? list.filter(
@@ -185,7 +187,7 @@ async function serverFor(choice) {
  */
 export async function runSpeedtest({ server: choice, seconds = 8 } = {}) {
 	const server = await serverFor(choice);
-	if (!server) throw new Error('aucun serveur de test joignable');
+	if (!server) throw new Error(t('aucun serveur de test joignable'));
 	const ping = await httpPing(server, PING_TRIES);
 	const ms = seconds * 1000;
 	const down = await transfer(DOWN_STREAMS, ms + DOWN_GRACE_MS, DOWN_GRACE_MS, (signal, count) =>
@@ -252,7 +254,7 @@ export async function testNow(options) {
 		renameSync(`${LAST_FILE}.tmp`, LAST_FILE);
 	} catch (error) {
 		current.error = error instanceof Error ? error.message : String(error);
-		console.error(`[preemdesk] test de débit : ${current.error}`);
+		console.error(t('[preemdesk] test de débit : {error}', { error: current.error }));
 	} finally {
 		current.running = false;
 	}

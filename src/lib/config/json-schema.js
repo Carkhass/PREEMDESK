@@ -1,3 +1,4 @@
+import { t } from '#lib/i18n/t.js';
 import { toJsonSchema } from '@valibot/to-json-schema';
 import { describeKey } from './key-docs.js';
 import { ConfigSchema } from './schema.js';
@@ -17,7 +18,7 @@ export function configJsonSchema() {
 		$schema: schema.$schema,
 		$id: 'https://preemdesk.local/preemdesk.schema.json',
 		title: 'Preemdesk',
-		description: 'Configuration de Preemdesk (config/preemdesk.yaml).',
+		description: t('Configuration de Preemdesk (config/preemdesk.yaml).'),
 		...Object.fromEntries(Object.entries(schema).filter(([key]) => key !== '$schema'))
 	};
 }
@@ -34,8 +35,8 @@ function describe(node, path) {
 		const doc = describeKey(path);
 		const text = [
 			doc?.text,
-			doc?.fallback ? `Défaut : ${doc.fallback}.` : '',
-			doc?.range ? `De ${doc.range[0]} à ${doc.range[1]}.` : ''
+			doc?.fallback ? t('Défaut : {fallback}.', { fallback: doc.fallback }) : '',
+			doc?.range ? t('De {range} à {range2}.', { range: doc.range[0], range2: doc.range[1] }) : ''
 		]
 			.filter(Boolean)
 			.join(' ');
