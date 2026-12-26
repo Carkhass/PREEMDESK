@@ -1431,7 +1431,7 @@
 			letter-spacing: 0.14em;
 		}
 		/* L'onglet ALERTE est fixé en haut : l'en-tête descend d'autant pour que le titre reste lisible. */
-		:global(body:has(.alert-dock)) .head {
+		:global(body:has(.alert-dock:not([hidden]))) .head {
 			padding-top: 5rem;
 		}
 		/* En bas, la plaque touche le bord du bas, et l'onglet ALERTE monte de ce bord. */
@@ -1439,7 +1439,7 @@
 			margin: 0 -1.25rem -1rem;
 			padding: 1rem 1.25rem;
 		}
-		:global(body:has(.alert-dock)) .head.low {
+		:global(body:has(.alert-dock:not([hidden]))) .head.low {
 			padding-top: 1rem;
 			padding-bottom: 5rem;
 		}
@@ -1481,10 +1481,10 @@
 		.head:has(.admin) :global(.desks) {
 			flex-basis: calc(100% - 10rem);
 		}
-		:global(body:has(.alert-dock)) .head {
+		:global(body:has(.alert-dock:not([hidden]))) .head {
 			padding-top: 4.2rem;
 		}
-		:global(body:has(.alert-dock)) .head.low {
+		:global(body:has(.alert-dock:not([hidden]))) .head.low {
 			padding-top: 1rem;
 			padding-bottom: 4.2rem;
 		}

@@ -1256,6 +1256,32 @@ test('suivi des alertes : confirmation, vu, puis réarmement si la situation cha
 		order.map((a) => a.id),
 		['c', 'a']
 	);
+
+	// Une alerte de service déjà vue qui se replie dans un incident parent garde son état « vu ».
+	let foldClock = 0;
+	const foldTracker = createAlertTracker(() => foldClock);
+	const svcAlert = {
+		id: 'service:Web',
+		title: 'Web hors ligne',
+		meta: '',
+		severity: /** @type {const} */ ('critical')
+	};
+	foldTracker.update([svcAlert]);
+	foldClock = 25_000;
+	foldTracker.update([svcAlert]);
+	assert.equal(foldTracker.see('service:Web'), true);
+	const folded = foldTracker.update([
+		{
+			id: 'incident:docker-web',
+			title: 'docker-web tombé, 1 service touché',
+			meta: 'Web',
+			severity: /** @type {const} */ ('critical'),
+			flappy: true,
+			foldedIds: ['service:Web']
+		}
+	]);
+	assert.equal(folded.length, 1);
+	assert.equal(folded[0].seen, true);
 });
 
 test('topologie : un état vient de sa source, une source muette reste inconnue', () => {

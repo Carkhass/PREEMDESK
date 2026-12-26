@@ -39,6 +39,7 @@ const DEFAULT_SEVERITY = Object.fromEntries(
  *   service?: string,
  *   short?: string,
  *   flappy?: boolean,
+ *   foldedIds?: string[],
  *   warn?: boolean
  * }} Alert
  */
@@ -180,14 +181,15 @@ export function foldIncidents(alerts, incidents) {
 			(worst, alert) => (alert && RANK[alert.severity] > RANK[worst] ? alert.severity : worst),
 			/** @type {Severity} */ ('info')
 		);
-		/** @type {Alert} */
+		/** @type {Alert & { foldedIds?: string[] }} */
 		const alert = {
 			...own,
 			id: own?.id ?? `incident:${root.name}`,
 			title: t('alert.incident', { name: root.name, n: services.length }),
 			meta: [root.reason, services.map((link) => link.name).join(', ')].filter(Boolean).join(' · '),
 			severity,
-			flappy: true
+			flappy: true,
+			foldedIds: own ? [...ids, own.id] : [...ids]
 		};
 		out = [...out.filter((a) => !ids.has(a.id) && a !== own), alert];
 	}
@@ -498,13 +500,22 @@ export function createAlertTracker(clock = Date.now) {
 		update(alerts) {
 			const now = clock();
 			const active = new Set(alerts.map((alert) => alert.id));
+			const previous = new Map(known);
 			for (const id of known.keys()) {
 				if (!active.has(id)) known.delete(id);
 			}
 			const result = [];
-			for (const { flappy, ...alert } of alerts) {
-				const entry = known.get(alert.id) ?? { since: now, title: alert.title, seen: false };
-				if (entry.title !== alert.title) {
+			for (const { flappy, foldedIds, ...alert } of alerts) {
+				let entry = known.get(alert.id);
+				if (!entry) {
+					// Si une panne de service déjà vue se replie sous un incident parent, conserver son « vu ».
+					const inherited = foldedIds?.map((id) => previous.get(id)).find(Boolean);
+					entry = {
+						since: inherited?.since ?? now,
+						title: alert.title,
+						seen: inherited?.seen ?? false
+					};
+				} else if (entry.title !== alert.title) {
 					entry.title = alert.title;
 					entry.seen = false;
 				}

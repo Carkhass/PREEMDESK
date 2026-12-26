@@ -721,6 +721,28 @@
 		top: auto;
 		bottom: 2.6rem;
 	}
+	@media (min-width: 1181px) {
+		/* Sur desktop, l'onglet pend sous la ligne d'en-tête (`--line-y`) pour ne jamais masquer DeskNav. */
+		.alert-root:not(.low) .tab-wrap {
+			top: max(var(--dock-top, 0px), var(--line-y));
+		}
+		.alert-root:not(.low) .card {
+			top: calc(max(var(--dock-top, 0px), var(--line-y)) + 4rem);
+			max-height: calc(100dvh - max(var(--dock-top, 0px), var(--line-y)) - 5rem);
+		}
+		.alert-root:not(.low) .seen ~ .card {
+			top: calc(max(var(--dock-top, 0px), var(--line-y)) + 2.6rem);
+		}
+		.low .tab-wrap {
+			bottom: calc(100dvh - var(--line-y));
+		}
+		.low .card {
+			bottom: calc(100dvh - var(--line-y) + 4rem);
+		}
+		.low .seen ~ .card {
+			bottom: calc(100dvh - var(--line-y) + 2.6rem);
+		}
+	}
 	@media (max-width: 640px) {
 		.low .card {
 			top: auto;

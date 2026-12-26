@@ -5,6 +5,11 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Alertes (`VU` / `TOUT VU`) & languette `AlertTab`.** Conservation de l’état « vu » lorsqu’une panne de service se
+  replie sous un incident parent (`foldedIds` dans `alerts.js`), protection contre les réponses `poll('alerts')` tardives
+  après un clic `VU` (`AbortController` / génération par clé dans `+page.svelte`), ajout d’un bouton `TOUT VU` dans le
+  biomoniteur POULS (`LabelsView.svelte`), et repositionnement de `AlertTab` sous la ligne du header sur desktop
+  (`>= 1181px`) pour ne plus masquer les onglets centraux de `DeskNav` (`Header.svelte` : ignore `.alert-dock[hidden]`).
 - **Énergie (`ÉNERGIE`) : en-tête aligné.** Déplacement du sélecteur de plage (`24 H ▾` via `CardMenu`) et de la roue
   crantée (`CardGear`) de `aside` vers `tagAction`, alignant le titre en haut et ses commandes juste à droite.
 

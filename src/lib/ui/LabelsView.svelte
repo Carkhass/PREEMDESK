@@ -764,6 +764,14 @@
 		return hottest(dataOf('node'), dataOf('storage'));
 	});
 	const healthy = $derived(probes.filter((label) => !alarm(label)).length);
+	const unseenCritical = $derived.by(() => {
+		const ids = new Set();
+		return [...incidents.map(alertOf), ...loose].flatMap((alert) => {
+			if (!alert || alert.seen || alert.fixed || ids.has(alert.id)) return [];
+			ids.add(alert.id);
+			return [alert];
+		});
+	});
 	const allSeen = $derived.by(() => {
 		const tracked = [...incidents.map(alertOf), ...loose].filter((alert) => alert !== undefined);
 		return tracked.length > 0 && tracked.every((alert) => alert.seen || alert.fixed);
@@ -772,10 +780,14 @@
 	function markSeen(alert) {
 		if (!onsee || !alert) return;
 		onsee([alert.id]);
-		const remaining = [...incidents.map(alertOf), ...loose].filter(
-			(other) => other && !other.seen && !other.fixed && other.id !== alert.id
-		);
+		const remaining = unseenCritical.filter((other) => other.id !== alert.id);
 		if (!remaining.length) reducedFor = incidentsKey;
+	}
+	/** Marque toutes les alertes critiques affichées comme vues d'un clic. */
+	function markAllSeen() {
+		if (!onsee || !unseenCritical.length) return;
+		onsee(unseenCritical.map((alert) => alert.id));
+		reducedFor = incidentsKey;
 	}
 	/** Déplié à la main, hors incident ; `recovering` : encore ouvert le temps de voir le cœur repartir. */
 	let unfolded = $state(false);
@@ -1608,6 +1620,13 @@
 							</dl>
 						{/if}
 						<div class="bio-actions">
+							{#if onsee && unseenCritical.length > 1}
+								<button
+									type="button"
+									class="bio-history bio-see-all font-mono"
+									onclick={markAllSeen}>{t('TOUT VU')}</button
+								>
+							{/if}
 							<button
 								type="button"
 								class="bio-history font-mono"

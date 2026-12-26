@@ -199,14 +199,26 @@
 		};
 	}
 
+	/** @type {Record<string, number>} */
+	const pollGen = {};
+	/** @type {Record<string, AbortController>} */
+	const pollControllers = {};
+
 	/** @param {string} key Clé de données : le type, suivi des sources de la carte si elle en choisit. */
 	async function poll(key) {
 		if (document.hidden) return;
+		const gen = (pollGen[key] = (pollGen[key] ?? 0) + 1);
+		pollControllers[key]?.abort();
+		const controller = (pollControllers[key] = new AbortController());
 		try {
-			const response = await fetch(`/api/widgets/${encodeURIComponent(key)}${location.search}`);
-			if (response.ok) fresh[key] = { ...(await response.json()), receivedAt: Date.now() };
+			const response = await fetch(`/api/widgets/${encodeURIComponent(key)}${location.search}`, {
+				signal: controller.signal
+			});
+			if (response.ok && gen === pollGen[key]) {
+				fresh[key] = { ...(await response.json()), receivedAt: Date.now() };
+			}
 		} catch {
-			// Serveur injoignable : `frozenFor` et l'onglet ALERTE le signalent, sans vider l'écran.
+			// Serveur injoignable ou requête annulée par un relevé plus récent.
 		}
 	}
 
@@ -412,10 +424,11 @@
 
 	/** @param {string[]} ids */
 	async function seeIncidents(ids) {
-		seenHere = [...seenHere, ...ids];
+		const unique = [...new Set(ids)];
+		seenHere = [...new Set([...seenHere, ...unique])];
 		// Le test lancé depuis API et services s'arrête une fois vu : le rétablissement se joue aussi.
-		if (ids.includes('test')) alertTest = false;
-		const real = ids.filter((id) => id !== 'test');
+		if (unique.includes('test')) alertTest = false;
+		const real = unique.filter((id) => id !== 'test');
 		if (!real.length) return;
 		await Promise.all(
 			real.map((id) =>
@@ -427,8 +440,14 @@
 			)
 		);
 		await poll('alerts');
-		// Le serveur fait foi : si l'alerte revient plus tard, elle doit se manifester à nouveau.
-		seenHere = seenHere.filter((other) => !real.includes(other));
+		// Le serveur fait foi : on retire de `seenHere` ce que le serveur a bien acquitté (ou clos).
+		const confirmed = new Set(
+			real.filter((id) => {
+				const current = alertList.find((/** @type {any} */ other) => other.id === id);
+				return !current || current.seen;
+			})
+		);
+		seenHere = seenHere.filter((other) => !confirmed.has(other));
 	}
 
 	const alertsWidget = $derived(fresh.alerts ?? data.widgets.alerts);
