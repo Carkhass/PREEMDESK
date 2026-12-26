@@ -348,8 +348,20 @@
 				wanted = '';
 			}
 		};
-		const focus = () => (inside = true);
-		const blur = () => (inside = false);
+		const focus = () => {
+			queueMicrotask(() => {
+				inside = true;
+			});
+		};
+		const blur = () => {
+			// focusout peut se déclencher pendant le démontage synchrone d'un bouton par Svelte 5 :
+			// différer évite `state_unsafe_mutation`.
+			queueMicrotask(() => {
+				if (!element.isConnected || !element.contains(document.activeElement)) {
+					inside = false;
+				}
+			});
+		};
 		element.addEventListener('pointerenter', enter);
 		element.addEventListener('pointerdown', enter);
 		element.addEventListener('pointerleave', leave);

@@ -30,6 +30,9 @@ jobs:
       - run: npm run lint
       - run: npm run check
       - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
 
       - if: startsWith(github.ref, 'refs/tags/')
         uses: docker/setup-qemu-action@v3

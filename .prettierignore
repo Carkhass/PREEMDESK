@@ -8,3 +8,5 @@ package-lock.json
 .impeccable/
 config/
 docs/Preemdesk_presentation/
+playwright-report/
+test-results/
