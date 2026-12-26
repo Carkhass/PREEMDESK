@@ -5,29 +5,36 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
-- **Traduction anglaise : les oublis de l'interface et tous les messages du serveur.** Avec `locale: en-GB`, le plan 2D de
-  la topologie, les exports SVG/PNG, la bannière d'erreur de configuration, les cartes Automatisations et Fichiers & Sync et
-  les alertes d'onduleur passent en anglais ; les messages du serveur aussi : réglages, tests de connexion, validation du
-  YAML, imports, scan du réseau, erreurs des sources, journal du conteneur. Dates et nombres de la carte API et taux de
-  disponibilité suivent la langue. Une config en erreur dès le démarrage s'explique dans sa propre `locale`. Un test
-  refuse désormais un texte accentué écrit hors de `t()`.
-- **Lot 5 — Nouvelles cartes & intégrations homelab.**
+## 0.13.0 — 26 décembre 2026
+
+- **Tests E2E Playwright en CI & correctif Topologie.** Ajout d'une suite Playwright (`npm run test:e2e`, 6 parcours sur
+  serveur isolé : santé, POULS/desks, Topologie 3D/2D/plein écran, recherche clavier, mode édition, `/settings`, mobile)
+  exécutée avant le build Docker, et correction d'un `state_unsafe_mutation` sur le `focusout` de `TOPOLOGIE`.
+- **Traduction anglaise complète (interface et serveur).** Avec `locale: en-GB`, le plan 2D de la topologie, les exports
+  SVG/PNG, la bannière d'erreur de configuration, les cartes Automatisations et Fichiers & Sync et les alertes d'onduleur
+  passent en anglais ; les messages du serveur aussi : réglages, tests de connexion, validation du YAML, imports, scan
+  du réseau, erreurs des sources, journal du conteneur. Dates et nombres de la carte API et taux de disponibilité suivent
+  la langue. Une config en erreur dès le démarrage s'explique dans sa propre `locale`. Un test AST refuse désormais tout
+  texte accentué écrit hors de `t()`.
+- **Lot 5 — Nouvelles cartes & intégrations homelab (validées en labo pour Backrest, Kopia, Garage S3, Syncthing & RDAP).**
   - **Imprimantes 3D (`IMPRESSION 3D`) & KVM sur IP (`KVM // IP`).** Support natif de **Bambu Lab** (TLS MQTT LAN
     port 8883 sans dépendance externe), **Klipper / Moonraker**, **OctoPrint** (avancement, couches, températures
     buse/plateau/chambre, bobines AMS, aperçu caméra proxy `/api/hardware/snapshot`) et **PiKVM / JetKVM / NanoKVM**
     (état ATX, signal HDMI + aperçu, ISO monté, ouverture console, impulsion ATX réservée au mode admin +
     `PREEMDESK_ACTIONS=1`).
-  - **Sauvegardes hors Proxmox unifiées (`SAUVEGARDES`).** Ajout de **Backrest (Restic)**, **Kopia**, **Borgmatic**
-    (JSON ou `/metrics`) et **Duplicati** dans la carte `backups`, avec filtres **`TOUS`** | **`HORS PROXMOX`** |
-    **`PROXMOX`** et pastille moteur.
+  - **Sauvegardes hors Proxmox unifiées (`SAUVEGARDES`).** Ajout de **Backrest (Restic)** (format Protobuf-JSON en
+    colonnes), **Kopia** (ouverture de session + jeton CSRF), **Borgmatic** (JSON ou `/metrics`) et **Duplicati** dans
+    la carte `backups`, avec filtres **`TOUS`** | **`HORS PROXMOX`** | **`PROXMOX`** et pastille moteur.
   - **Stockage & Fichiers (`FICHIERS // SYNC & S3`).** Nouvelle carte `sync` pour **Syncthing** natif (dossiers,
-    %, pairs en ligne, conflits/erreurs) et **MinIO / Garage S3** (nœuds/disques, quota, top buckets).
+    %, pairs en ligne, conflits/erreurs) et **MinIO / Garage S3** (nœuds/disques, quota, stats par bucket) avec
+    compatibilité YAML descendante pour les anciennes sources `kind: api` nommées `syncthing`.
   - **CI / Automatisations (`AUTOMATISATIONS // CI`) & IA locale (`IA`).** Nouvelle carte `automations` (**GitLab CI**,
     **Woodpecker CI**, **n8n**) et extension de la carte `ai` avec un onglet **`LOCAL`** pour **Ollama / Open WebUI**
     (modèles chargés en VRAM, quantification, contexte et jauge GPU).
   - **Hyperviseurs & Réseau alternatifs.** Intégration native d’**Incus / LXD** et **XCP-ng / Xen Orchestra** dans
     `node`/`guests`/`storage`, **pfSense** et **MikroTik (RouterOS REST)** dans `router` (+ IP WAN), **wg-easy**
-    (WireGuard) dans `remote`, et suivi RDAP d’expiration des **domaines** (`domains:`) dans `certificates`.
+    (WireGuard) dans `remote`, et suivi RDAP d’expiration des **domaines** (`domains:`, redirections `rdap.org` suivies)
+    dans `certificates`.
 - **Lot 4 — Export & Topologie totale 2D (`PLAN 2D`).**
   - **Vue Plan 2D (`PLAN 2D`) en arbre horizontal & plein écran.** Bascule avec glitch rouge/cyan entre **`3D ISO`** et
     **`PLAN 2D`** (`src/lib/widgets/topology/blueprint.js` & `Blueprint2D.svelte`) : hyperviseurs alignés côte à côte
@@ -81,16 +88,18 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   désormais une empreinte `scrypt` (`PREEMDESK_AUTH_PASSWORD_HASH`, configurable dans `/settings` › Admin ou via
   `npm run hash-password`), et les anciens mots de passe en clair (`PREEMDESK_PASSWORD`, `PREEMDESK_AUTH_PASSWORD`)
   sont vérifiés via un hash `scrypt` dérivé en mémoire (défense en profondeur).
-- **Confort (Stockage SMART, Bibliothèque déroulable, Culture).** Survoler un disque dans la carte Stockage affiche
-  désormais son infobulle complète (modèle, capacité/type, verdict SMART, température et usure SSD) ; la bibliothèque
-  du mode édition range les cartes par rubriques déroulables (ouvertes automatiquement lors d'une recherche) ; la carte
-  Culture borne sa zone de mesure pour adapter sa police sans jamais couper le texte.
-- **Hyperviseur multi-sources & Cluster Proxmox (Rack + Focus).** La carte `HYPERVISEUR` passe en mode `merge` : une
+- **Confort, Réglages & À propos.** Survoler un disque dans la carte Stockage affiche son infobulle complète (modèle,
+  capacité/type, verdict SMART, température et usure SSD) ; la bibliothèque du mode édition range les cartes par
+  rubriques déroulables (ouvertes automatiquement lors d'une recherche) ; la carte Culture adapte sa police sans couper le
+  texte ; le menu Réglages gagne une section **À propos**, des boutons **Fermer** / **Se déconnecter** uniformisés et
+  une barre machine mono-source plus compacte.
+- **Hyperviseur multi-sources, Cluster Proxmox & PULSE animé.** La carte `HYPERVISEUR` passe en mode `merge` : une
   seule source garde la vue détaillée, tandis que 2+ sources cochées (ou un Proxmox appartenant à un cluster) affichent
   une baie rack condensée avec bandeau de synthèse (`EN LIGNE`, `CPU MOY`, `RAM MOY`, `TEMP MAX`), lames réorganisables
-  (`ORDRE`, glisser-déposer ou `↑ / ↓`, `options.order`) et Focus accordéon au clic (RAM, load, invités, disques,
-  réseau, `TOP ▸`, HA). Les clusters Proxmox (lecture seule `PVEAuditor`) sont détectés automatiquement et regroupés
-  dans leur propre socle avec quorum/votes, ressources HA et migrations en cours, séparé des machines indépendantes.
+  (`ORDRE`, glisser-déposer ou `↑ / ↓`, `options.order`), action **Déclarer éteint** (`switchedOff`) et Focus accordéon
+  au clic (RAM, load, invités, disques, réseau, `TOP ▸`, HA). Les clusters Proxmox (lecture seule `PVEAuditor`) sont
+  détectés automatiquement dans leur propre socle avec quorum/votes, ressources HA et migrations en cours ; le tiroir du
+  biomoniteur PULSE s'anime de manière fluide sans bloquer les alertes des hôtes déclarés éteints.
 - **Cartes Culture et Galerie.** CULTURE raconte les anecdotes « Le saviez-vous » de Wikipédia et ce qui s'est passé à la même
   date, année en grand (source `facts`, sans clé, français ou anglais). GALERIE montre des images plein cadre (source
   `gallery`) : recherche Wallhaven, image du jour de la NASA avec son texte à côté, dossier du serveur ou album Immich, au choix dans sa roue
@@ -101,7 +110,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 - **Services : plus de tuiles empilées.** Sur un petit écran, un socle avec beaucoup de conteneurs garde ses tuiles lisibles et
   la carte défile, au lieu de les superposer. En L, les colonnes se répartissent en regardant tous
   les socles ensemble : quelques services de plus dans l'un n'écrasent plus les tuiles d'un autre.
-- **Topologie 3D « Arasaka Holo-Deck » & zoom.** Éclairage directionnel 3 faces, liseré spéculaire, ombres de flottaison,
+- **Topologie 3D Holo & zoom.** Éclairage directionnel 3 faces, liseré spéculaire, ombres de flottaison,
   silhouettes matérielles (baies sur NAS, fentes + jauge RAM sur les VMs, anneau signal sur les équipements réseau),
   pistes PCB à impulsions animées et cadres de zones nommés au sol (`01 // BORDURE & ACCÈS`, `02 // HYPERVISEURS`,
   `03 // STOCKAGE & VPN`). Les étiquettes passent sur cartouches sombres anti-collision avec ancrage d'hôte à
