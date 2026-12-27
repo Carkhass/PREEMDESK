@@ -3383,6 +3383,8 @@ export const UI_EN = {
 		'LAN access code refused by the Bambu Lab printer',
 	'Service MQTT Bambu Lab indisponible': 'Bambu Lab MQTT service unavailable',
 	'Connexion MQTT refusée (code {code})': 'MQTT connection refused (code {code})',
+	'Connexion MQTT Bambu Lab fermée avant la réponse':
+		'Bambu Lab MQTT connection closed before response',
 	'Numéro de série Bambu Lab manquant': 'Bambu Lab serial number missing',
 	'Délai dépassé sur {targetHost}:{port} (vérifie le mode LAN)':
 		'Timed out on {targetHost}:{port} (check LAN mode)',
@@ -3841,5 +3843,8 @@ export const UI_EN = {
 	'ALLER AU TABLEAU DE BORD': 'GO TO DASHBOARD',
 	'Rechercher (/ ou Ctrl+K)': 'Search (/ or Ctrl+K)',
 	'jack in // recherche… (/ · Ctrl+K)': 'jack in // search… (/ · Ctrl+K)',
-	'Accès rapide': 'Quick jump'
+	'Accès rapide': 'Quick jump',
+	'Ouvrir le flux dans un onglet': 'Open stream in new tab',
+	'Cette source n’a pas d’interface web HTTP : sans adresse web valide ci-dessous, la tuile Services ne pourra pas être enregistrée ni s’ouvrir.':
+		'This source has no HTTP web UI: without a valid web URL below, the Services tile cannot be saved or opened.'
 };

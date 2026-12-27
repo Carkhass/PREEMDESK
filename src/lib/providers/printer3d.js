@@ -41,9 +41,9 @@ export function cleanPrintFile(raw) {
 /**
  * @param {Record<string, any>} print Objet `print` reçu en MQTT depuis Bambu Lab.
  * @param {string} name
- * @param {{ href?: string | null }} [opts]
+ * @param {{ href?: string | null, hasSnapshot?: boolean }} [opts]
  */
-export function mapBambuReport(print, name, { href = null } = {}) {
+export function mapBambuReport(print, name, { href = null, hasSnapshot = false } = {}) {
 	const state = bambuState(print?.gcode_state);
 	const rawPct = numOrNull(print?.mc_percent);
 	const progress =
@@ -116,7 +116,7 @@ export function mapBambuReport(print, name, { href = null } = {}) {
 			state === 'error'
 				? String(print?.print_error || print?.fail_reason || t('Erreur d’impression'))
 				: '',
-		hasSnapshot: false,
+		hasSnapshot,
 		href
 	};
 }

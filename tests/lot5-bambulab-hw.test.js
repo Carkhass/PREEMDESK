@@ -7,6 +7,10 @@ import {
 	encodeMqttSubscribe,
 	mergeBambuPrint
 } from '#lib/providers/bambulab-mqtt.js';
+import { encodeBambuCamAuth, extractBambuJpegFrames } from '#lib/providers/bambulab-cam.js';
+import bambulabSource from '#lib/sources/bambulab.js';
+import { probe as probeBambulab } from '#lib/sources/bambulab.server.js';
+import { readProbeError } from '#lib/providers/probe.server.js';
 import {
 	cleanPrintFile,
 	mapBambuReport,
@@ -171,4 +175,48 @@ test('kvm : PiKVM, JetKVM/NanoKVM, merge et alertes', () => {
 	assert.equal(merged.online, 1);
 	assert.equal(merged.total, 2);
 	assert.equal(kvmAlerts(merged.kvms).length, 1);
+});
+
+test('bambulab : pas de champ OPEN_FIELD obligatoire et message explicite au probe', async () => {
+	assert.equal(
+		bambulabSource.fields.some((f) => f.key === 'href'),
+		false
+	);
+	assert.equal(bambulabSource.page, false);
+	const res = await probeBambulab(
+		{ host: '127.0.0.1', serial: '', key: '12345678' },
+		readProbeError
+	);
+	assert.equal(res.ok, false);
+	assert.match(res.message, /série|serial/i);
+});
+
+test('bambulab-cam : paquet auth 80 octets et décodage multi-morceaux des frames JPEG', () => {
+	const auth = encodeBambuCamAuth('87654321');
+	assert.equal(auth.length, 80);
+	assert.equal(auth.readUInt32LE(0), 0x40);
+	assert.equal(auth.readUInt32LE(4), 0x3000);
+	assert.equal(auth.subarray(16, 20).toString('ascii'), 'bblp');
+	assert.equal(auth.subarray(48, 56).toString('ascii'), '87654321');
+
+	const fakeJpeg = Buffer.concat([
+		Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+		Buffer.alloc(200, 0x42),
+		Buffer.from([0xff, 0xd9])
+	]);
+	const header = Buffer.alloc(16);
+	header.writeUInt32LE(fakeJpeg.length, 0);
+	const packet = Buffer.concat([header, fakeJpeg]);
+
+	const split = packet.subarray(0, 50);
+	const p1 = extractBambuJpegFrames(split);
+	assert.equal(p1.frames.length, 0);
+
+	const p2 = extractBambuJpegFrames(Buffer.concat([p1.rest, packet.subarray(50)]));
+	assert.equal(p2.frames.length, 1);
+	assert.equal(p2.rest.length, 0);
+	assert.deepEqual(p2.frames[0], fakeJpeg);
+
+	const mapped = mapBambuReport({ gcode_state: 'IDLE' }, 'a1-mini', { hasSnapshot: true });
+	assert.equal(mapped.hasSnapshot, true);
 });

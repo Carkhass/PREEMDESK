@@ -31,7 +31,16 @@
 	let { logos = true, taken, groups, revision, states, preset = null, onclose } = $props();
 
 	/** Les sources qui n'ont pas d'interface web HTTP : pas de tuile Services cochée par défaut. */
-	const NO_TILE = ['sensors', 'caddy', 'cloudflare', 'docker', 'apcupsd', 'nut'];
+	const NO_TILE = [
+		'sensors',
+		'caddy',
+		'cloudflare',
+		'docker',
+		'apcupsd',
+		'nut',
+		'bambulab',
+		'snmp'
+	];
 	const catalogue = [...new Set(SOURCES.map((source) => source.group))].map((group) => ({
 		group,
 		sources: SOURCES.filter((source) => source.group === group).sort((a, b) =>
@@ -89,6 +98,16 @@
 	let template = $state('');
 	const model = $derived(kind === 'api' ? templateById(template) : undefined);
 
+	/** Sources qui possèdent une interface web (ou `site()`). */
+	const hasSourceHttp = (/** @type {any} */ chosen) =>
+		Boolean(
+			chosen &&
+			!NO_TILE.includes(chosen.id) &&
+			(chosen.fields.some((/** @type {any} */ field) => field.key === 'url') ||
+				typeof chosen.site === 'function')
+		);
+	const sourceHasHttp = $derived(hasSourceHttp(source));
+
 	// Un autre service choisi : tout repart de ses valeurs par défaut.
 	$effect(() => {
 		const chosen = source;
@@ -108,9 +127,9 @@
 				conn.host = preset.host ?? preset.href;
 			}
 			const tileName = preset?.name ?? (chosen ? tileNameOf(chosen.name, fallback, kind) : '');
-			// Une tuile de ce nom existe déjà : on ne la double pas.
+			// Une tuile de ce nom existe déjà, ou la source n'a ni URL HTTP ni site associé : décochée par défaut.
 			const exists = groups.some((group) => group.items.some((item) => item.name === tileName));
-			withTile = Boolean(chosen && !NO_TILE.includes(chosen.id) && !exists);
+			withTile = Boolean(hasSourceHttp(chosen) && !exists);
 			const presetHttpHref = preset?.href && /^https?:\/\//.test(preset.href) ? preset.href : '';
 			tile = { name: tileName, group: guessGroup(chosen?.group), href: presetHttpHref };
 			tileHrefTouched = Boolean(presetHttpHref);
@@ -361,6 +380,13 @@
 		</label>
 		{#if withTile}
 			<div class="tile">
+				{#if !sourceHasHttp && !tile.href.trim()}
+					<p class="tile-warn font-mono" role="alert">
+						{t(
+							'Cette source n’a pas d’interface web HTTP : sans adresse web valide ci-dessous, la tuile Services ne pourra pas être enregistrée ni s’ouvrir.'
+						)}
+					</p>
+				{/if}
 				<label class="field">
 					<span class="label">{t('Nom de la tuile')} *</span>
 					<input class="input font-mono" class:wrong={errors.tileName} bind:value={tile.name} />
@@ -496,6 +522,15 @@
 	.hint {
 		color: var(--color-label);
 		font-size: 0.8rem;
+	}
+	.tile-warn {
+		margin: 0;
+		padding: 0.45rem 0.65rem;
+		border-left: 2px solid var(--color-warn);
+		background: rgb(255 170 0 / 0.08);
+		color: var(--color-warn);
+		font-size: 0.74rem;
+		line-height: 1.35;
 	}
 	.error {
 		color: var(--color-red);

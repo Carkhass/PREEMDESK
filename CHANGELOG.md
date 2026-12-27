@@ -9,6 +9,13 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   - Scan réseau : `GET /api/settings/scan` via `requireSessionRead` (fini le `403` à l’ouverture), pré-remplissage de
     `host` (`apcupsd`/`nut`) et case Services décochée par défaut sur les sources sans interface HTTP (`docker`,
     `apcupsd`, `nut`), libellé `Adresse de la tuile Services` distinct, et accord singulier/pluriel (`1 hôte sondé`).
+  - `/settings`, Bambu Lab & Services : case `Ajouter sa tuile dans Services` décochée par défaut sur toutes les
+    sources sans interface HTTP (`bambulab`, `snmp`, etc.) avec avertissement explicite si cochée sans adresse,
+    suppression du champ `Adresse à ouvrir` sur la fiche `Bambu Lab (LAN MQTT)`, SNI TLS omis sur adresse IP
+    (RFC 6066), détection de fermeture prématurée de socket MQTT, remontée des messages d’erreur explicites au `TESTER`
+    Bambu Lab (`bambulab.server.js`), et aperçu vidéo inline dépliable à la demande dans la carte `IMPRESSION 3D`
+    (flux JPEG natif port `6000` sur Bambu A1/P1 via `/api/hardware/snapshot?stream=1`, et rafraîchissement
+    Moonraker/OctoPrint).
   - `/settings` : grille alignée sur `ADMIN`, panneau scan élargi (`62rem`), bandeau de transition vers le tableau de
     bord après ajout des premières sources, et bouton `TESTER` + aperçu du logo dans la fiche Services (`/api/settings/services/test`).
   - `POULS`, plateau, navigateur intégré & finitions : tiroir biomoniteur en flux normal animé par grille (sans masquer les

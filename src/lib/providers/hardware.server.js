@@ -3,6 +3,7 @@ import { Buffer } from 'node:buffer';
 import { getConfig } from '#lib/config/load.server.js';
 import { providerInstances } from '#lib/config/instances.js';
 import { basicAuthFrom } from '#lib/sources/common.js';
+import { probeBambuCameraPort, readBambuSnapshot, subscribeBambuCamera } from './bambulab-cam.js';
 import { readBambuStatus } from './bambulab-mqtt.js';
 import { mapJetkvm, mapPikvm } from './kvm.js';
 import { mapBambuReport, mapMoonraker, mapOctoprint } from './printer3d.js';
@@ -29,12 +30,16 @@ function resolveSnapshotUrl(baseUrl, target) {
 export async function readPrinterInstance(inst, json, openHref) {
 	const cfg = inst.config ?? {};
 	if (inst.kind === 'bambulab') {
-		const print = await readBambuStatus({
-			host: String(cfg.host ?? ''),
-			serial: String(cfg.serial ?? ''),
-			key: String(cfg.key ?? '')
-		});
-		return mapBambuReport(print, inst.name, { href: openHref(null) });
+		const host = String(cfg.host ?? '');
+		const [print, hasSnapshot] = await Promise.all([
+			readBambuStatus({
+				host,
+				serial: String(cfg.serial ?? ''),
+				key: String(cfg.key ?? '')
+			}),
+			probeBambuCameraPort(host)
+		]);
+		return mapBambuReport(print, inst.name, { href: openHref(null), hasSnapshot });
 	}
 	const base = String(cfg.url ?? '').replace(/\/+$/, '');
 	const insecure = Boolean(cfg.insecure);
@@ -176,6 +181,97 @@ async function fetchBinaryImage(url, opts = {}) {
 	});
 }
 
+const STREAM_BOUNDARY = 'preemdeskframe';
+
+/**
+ * Formate une image unique en partie `multipart/x-mixed-replace`.
+ * @param {Buffer} bytes
+ * @param {string} contentType
+ */
+function mjpegPart(bytes, contentType = 'image/jpeg') {
+	const header = Buffer.from(
+		`--${STREAM_BOUNDARY}\r\nContent-Type: ${contentType}\r\nContent-Length: ${bytes.length}\r\n\r\n`,
+		'ascii'
+	);
+	return Buffer.concat([header, bytes, Buffer.from('\r\n', 'ascii')]);
+}
+
+/**
+ * Diffuse un flux MJPEG en continu (natif port 6000 pour Bambu A1/P1, ou rafraîchissement d'aperçus HTTP).
+ * Coupe immédiatement la connexion amont quand la requête navigateur est annulée.
+ * @param {'printer3d' | 'kvm'} kind
+ * @param {string} sourceName
+ * @param {AbortSignal} signal
+ */
+export function hardwareCameraStream(kind, sourceName, signal) {
+	const instances = providerInstances(getConfig().config.providers);
+	const inst = instances.find((item) => item.name === sourceName);
+	if (!inst) return null;
+	const cfg = inst.config ?? {};
+
+	let cleanup = () => {};
+	let closed = false;
+
+	const body = new ReadableStream({
+		start(controller) {
+			const stop = () => {
+				if (closed) return;
+				closed = true;
+				cleanup();
+				try {
+					controller.close();
+				} catch {
+					// Flux déjà fermé.
+				}
+			};
+			const push = (/** @type {Buffer} */ bytes, /** @type {string} */ ct = 'image/jpeg') => {
+				if (closed) return;
+				try {
+					controller.enqueue(mjpegPart(bytes, ct));
+				} catch {
+					stop();
+				}
+			};
+
+			signal.addEventListener('abort', stop, { once: true });
+
+			if (kind === 'printer3d' && inst.kind === 'bambulab') {
+				cleanup = subscribeBambuCamera({
+					host: String(cfg.host ?? ''),
+					key: String(cfg.key ?? ''),
+					onFrame: (frame) => push(frame, 'image/jpeg'),
+					onEnd: stop
+				});
+				return;
+			}
+
+			/** @type {ReturnType<typeof setTimeout> | undefined} */
+			let timer;
+			const loop = async () => {
+				while (!closed) {
+					const shot = await hardwareSnapshot(kind, sourceName).catch(() => null);
+					if (closed) break;
+					if (shot?.bytes?.length) push(shot.bytes, shot.contentType);
+					await new Promise((done) => {
+						timer = setTimeout(done, 1200);
+					});
+				}
+			};
+			cleanup = () => clearTimeout(timer);
+			loop().catch(stop);
+		},
+		cancel() {
+			closed = true;
+			cleanup();
+		}
+	});
+
+	return {
+		contentType: `multipart/x-mixed-replace; boundary=${STREAM_BOUNDARY}`,
+		body
+	};
+}
+
 /**
  * Capture un aperçu JPEG/PNG pour une imprimante 3D ou un KVM sur IP déclaré dans la config.
  * @param {'printer3d' | 'kvm'} kind
@@ -199,6 +295,12 @@ export async function hardwareSnapshot(kind, sourceName) {
 		if (inst.kind === 'octoprint') {
 			const snapUrl = resolveSnapshotUrl(base, '/webcam/?action=snapshot');
 			return fetchBinaryImage(snapUrl, { headers, insecure });
+		}
+		if (inst.kind === 'bambulab') {
+			return readBambuSnapshot({
+				host: String(cfg.host ?? ''),
+				key: String(cfg.key ?? '')
+			});
 		}
 		return null;
 	}

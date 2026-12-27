@@ -15,6 +15,27 @@
 	const printers = $derived(/** @type {any[]} */ (data?.printers ?? []));
 	const printingCount = $derived(data?.printing ?? 0);
 
+	/** Aperçus vidéo dépliés à la demande (fermés par défaut pour préserver les connexions LAN). @type {Record<string, boolean>} */
+	let openCams = $state({});
+	/** @type {Record<string, boolean>} */
+	let camErrors = $state({});
+	/** @type {Record<string, number>} */
+	let camNonce = $state({});
+
+	/** @param {string} id */
+	function toggleCam(id) {
+		const next = !openCams[id];
+		openCams = { ...openCams, [id]: next };
+		camErrors = { ...camErrors, [id]: false };
+		if (next) camNonce = { ...camNonce, [id]: (camNonce[id] ?? 0) + 1 };
+	}
+
+	/** @param {string} id */
+	function retryCam(id) {
+		camErrors = { ...camErrors, [id]: false };
+		camNonce = { ...camNonce, [id]: (camNonce[id] ?? 0) + 1 };
+	}
+
 	/** @param {string} state */
 	const stateLabel = (state) => {
 		if (state === 'printing') return t('EN COURS');
@@ -128,17 +149,53 @@
 								</span>
 							{/if}
 							{#if p.hasSnapshot}
-								<a
-									class="snap-link"
-									href="/api/hardware/snapshot?kind=printer3d&source={encodeURIComponent(p.id)}"
-									target="_blank"
-									rel="noopener noreferrer"
-									title={t('Aperçu caméra')}
-								>
-									{t('CAMÉRA')} ↗
-								</a>
+								<span class="snap-actions">
+									<button
+										type="button"
+										class="snap-link"
+										class:active={Boolean(openCams[p.id])}
+										aria-expanded={Boolean(openCams[p.id])}
+										onclick={() => toggleCam(p.id)}
+										title={t('Aperçu caméra')}
+									>
+										{openCams[p.id] ? t('MASQUER') : t('CAMÉRA')}
+									</button>
+									<a
+										class="snap-link"
+										href="/api/hardware/snapshot?kind=printer3d&source={encodeURIComponent(
+											p.id
+										)}&stream=1"
+										target="_blank"
+										rel="noopener noreferrer"
+										title={t('Ouvrir le flux dans un onglet')}
+									>
+										↗
+									</a>
+								</span>
 							{/if}
 						</div>
+
+						{#if p.hasSnapshot && openCams[p.id]}
+							<div class="cam-box">
+								{#if camErrors[p.id]}
+									<div class="cam-err">
+										<span>{t('Caméra indisponible')}</span>
+										<button type="button" class="snap-link" onclick={() => retryCam(p.id)}>
+											{t('RÉESSAYER')}
+										</button>
+									</div>
+								{:else}
+									<img
+										class="cam-img"
+										src="/api/hardware/snapshot?kind=printer3d&source={encodeURIComponent(
+											p.id
+										)}&stream=1&n={camNonce[p.id] ?? 0}"
+										alt="{p.name} · {t('Caméra')}"
+										onerror={() => (camErrors = { ...camErrors, [p.id]: true })}
+									/>
+								{/if}
+							</div>
+						{/if}
 
 						{#if p.filaments?.length}
 							<div class="ams">
@@ -298,17 +355,46 @@
 	.spec .bed {
 		color: var(--acc);
 	}
-	.snap-link {
+	.snap-actions {
 		margin-left: auto;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+	}
+	.snap-link {
 		padding: 0.12rem 0.4rem;
 		border: 1px solid var(--color-line);
+		background: transparent;
 		color: var(--color-ink);
 		text-decoration: none;
 		font-size: 0.62rem;
+		cursor: pointer;
 	}
-	.snap-link:hover {
+	.snap-link:hover,
+	.snap-link.active {
 		border-color: var(--acc);
 		color: var(--acc);
+	}
+	.cam-box {
+		border: 1px solid var(--color-line-soft);
+		background: #050508;
+		overflow: hidden;
+	}
+	.cam-img {
+		display: block;
+		width: 100%;
+		max-height: 11rem;
+		object-fit: contain;
+		background: #050508;
+	}
+	.cam-err {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding: 0.45rem 0.55rem;
+		color: var(--color-label);
+		font-size: 0.66rem;
 	}
 	.ams {
 		display: flex;

@@ -18,6 +18,10 @@ export async function probe(values, readError) {
 		const state = String(print?.gcode_state ?? 'IDLE').toUpperCase();
 		return { ok: true, message: t('Bambu Lab connectée (état : {state}).', { state }) };
 	} catch (error) {
-		return { ok: false, message: readError(error) };
+		const errObj = /** @type {any} */ (error);
+		const code = error && typeof error === 'object' ? (errObj.code ?? errObj.cause?.code) : null;
+		const message =
+			!code && error instanceof Error && error.message ? error.message : readError(error);
+		return { ok: false, message };
 	}
 }

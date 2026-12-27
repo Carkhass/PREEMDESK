@@ -1,4 +1,5 @@
 import { t } from '#lib/i18n/t.js';
+import { isIP } from 'node:net';
 import tls from 'node:tls';
 import { parseHostPort } from './snmp.js';
 
@@ -218,7 +219,12 @@ export async function readBambuStatus({
 		}, timeoutMs);
 
 		const socket = tls.connect(
-			{ host: targetHost, port, rejectUnauthorized: false, servername: targetHost },
+			{
+				host: targetHost,
+				port,
+				rejectUnauthorized: false,
+				...(isIP(targetHost) ? {} : { servername: targetHost })
+			},
 			() => {
 				const clientId = `preemdesk-${cleanSerial.slice(-6)}-${Date.now().toString(36).slice(-4)}`;
 				socket.write(
@@ -233,6 +239,11 @@ export async function readBambuStatus({
 		);
 
 		socket.on('error', (err) => finish(err instanceof Error ? err : new Error(String(err))));
+		socket.once('close', () => {
+			if (!settled && !gotPrint) {
+				finish(new Error(t('Connexion MQTT Bambu Lab fermée avant la réponse')));
+			}
+		});
 
 		socket.on('data', (chunk) => {
 			rx = Buffer.concat([rx, chunk]);

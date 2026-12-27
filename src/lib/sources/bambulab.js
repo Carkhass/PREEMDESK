@@ -1,6 +1,6 @@
 import { t } from '#lib/i18n/t.js';
 import * as v from 'valibot';
-import { Http, OPEN_FIELD, Secret, Severity } from './common.js';
+import { Http, Secret, Severity } from './common.js';
 
 /** @type {import('./common.js').Source} */
 export default {
@@ -32,8 +32,7 @@ export default {
 			required: true,
 			env: 'BAMBULAB_ACCESS_CODE',
 			help: 'Les 8 caractères affichés sous Paramètres › Réseau › LAN Only Mode.'
-		},
-		OPEN_FIELD
+		}
 	],
 	schema: v.object({
 		host: v.pipe(
