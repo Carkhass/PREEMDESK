@@ -376,15 +376,22 @@
 		color: var(--acc);
 	}
 	.cam-box {
+		width: fit-content;
+		max-width: 100%;
+		margin-inline: auto;
 		border: 1px solid var(--color-line-soft);
 		background: #050508;
 		overflow: hidden;
 	}
+	.cam-box:has(.cam-err) {
+		width: 100%;
+	}
 	.cam-img {
 		display: block;
-		width: 100%;
-		max-height: 11rem;
-		object-fit: contain;
+		max-width: 100%;
+		max-height: 22rem;
+		width: auto;
+		height: auto;
 		background: #050508;
 	}
 	.cam-err {

@@ -13,9 +13,9 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
     sources sans interface HTTP (`bambulab`, `snmp`, etc.) avec avertissement explicite si cochée sans adresse,
     suppression du champ `Adresse à ouvrir` sur la fiche `Bambu Lab (LAN MQTT)`, SNI TLS omis sur adresse IP
     (RFC 6066), détection de fermeture prématurée de socket MQTT, remontée des messages d’erreur explicites au `TESTER`
-    Bambu Lab (`bambulab.server.js`), et aperçu vidéo inline dépliable à la demande dans la carte `IMPRESSION 3D`
-    (flux JPEG natif port `6000` sur Bambu A1/P1 via `/api/hardware/snapshot?stream=1`, et rafraîchissement
-    Moonraker/OctoPrint).
+    Bambu Lab (`bambulab.server.js`), aperçu vidéo inline dépliable à la demande dans la carte `IMPRESSION 3D` (flux
+    JPEG natif port `6000` sur Bambu A1/P1 via `/api/hardware/snapshot?stream=1`, rafraîchissement Moonraker/OctoPrint,
+    cadrage élargi sans bandes noires), et icône loupe + raccourci `/` dans la recherche repliée (`Header.svelte`).
   - `/settings` : grille alignée sur `ADMIN`, panneau scan élargi (`62rem`), bandeau de transition vers le tableau de
     bord après ajout des premières sources, et bouton `TESTER` + aperçu du logo dans la fiche Services (`/api/settings/services/test`).
   - `POULS`, plateau, navigateur intégré & finitions : tiroir biomoniteur en flux normal animé par grille (sans masquer les

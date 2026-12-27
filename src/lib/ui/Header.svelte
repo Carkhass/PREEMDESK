@@ -809,7 +809,21 @@
 		<div class="search-chain cw-chain" class:filled={!!query} role="search" inert={arranging}>
 			<div class="search cw-chain-item" title={t('Rechercher (/ ou Ctrl+K)')}>
 				<label class="contents">
-					<span class="prompt font-mono text-[.8rem] text-acc" aria-hidden="true">&gt;_</span>
+					<span class="prompt" aria-hidden="true">
+						<svg
+							class="search-ico"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2.1"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+						>
+							<circle cx="11" cy="11" r="7" />
+							<line x1="20" y1="20" x2="16.5" y2="16.5" />
+						</svg>
+						<kbd class="search-key font-mono">/</kbd>
+					</span>
 					<span class="sr-only">{t('Rechercher (/ ou Ctrl+K)')}</span>
 					<input
 						bind:this={searchInput}
@@ -1391,12 +1405,35 @@
 	}
 	.search-chain:not(.filled, :focus-within) {
 		flex: none;
-		min-width: 3.2rem;
-		max-width: 3.2rem;
+		min-width: 3.9rem;
+		max-width: 3.9rem;
 	}
 	.search-chain:not(.filled, :focus-within) .search {
 		justify-content: center;
 		color: var(--acc);
+	}
+	.search .prompt {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+		color: var(--acc);
+		flex: none;
+	}
+	.search-ico {
+		width: 0.85rem;
+		height: 0.85rem;
+		display: block;
+	}
+	.search-key {
+		font-size: 0.65rem;
+		line-height: 1;
+		padding: 0.1rem 0.25rem;
+		border: 1px solid rgb(255 255 255 / 0.2);
+		color: var(--color-label);
+	}
+	.search-chain.filled .search-key,
+	.search-chain:focus-within .search-key {
+		display: none;
 	}
 	/* Replié, le champ couvre tout le bouton : un clic n'importe où l'ouvre. */
 	.search-chain:not(.filled, :focus-within) input {
