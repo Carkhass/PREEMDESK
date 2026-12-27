@@ -1598,13 +1598,13 @@
 									>{t('BIOMONITEUR')}{allSeen ? ` · ${t('VU')} ✓` : ''}</span
 								>{/if}
 							<p class="zen-title">
-								{vital ? '' : `${t('SYSTÈME')} : `}<strong>{stateWord}</strong>
+								{vital ? '' : `${t('SYSTÈME :')} `}<strong>{stateWord}</strong>
 							</p>
 							{#if zenLines.length}
 								<div class="zen-lines">
 									{#each zenLines as line (line.level)}
 										<p class="zen-line {line.level}">
-											{#if line.label}<span>{line.label} :</span>{/if}
+											{#if line.label}<span>{t('{label} :', { label: line.label })}</span>{/if}
 											<strong>{line.text}</strong>
 										</p>
 									{/each}

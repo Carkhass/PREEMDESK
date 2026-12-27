@@ -3860,5 +3860,8 @@ export const UI_EN = {
 		'Enter the web URL (http:// or https://) to open and monitor.',
 	'Rien n’a été écrit ({line}{key} : {message}).': 'Nothing written ({line}{key}: {message}).',
 	DÉFAUT: 'FAULT',
-	RÉANALYSER: 'RE-ANALYZE'
+	RÉANALYSER: 'RE-ANALYZE',
+	'ORDRE : {order}': 'SORT: {order}',
+	'SYSTÈME :': 'SYSTEM:',
+	'{label} :': '{label}:'
 };

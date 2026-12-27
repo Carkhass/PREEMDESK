@@ -124,7 +124,7 @@
 		disabled={arranging}
 		aria-label={t('Ordre des services : {order}. Changer d’ordre.', { order: sort.label })}
 		onclick={(e) => act(e, 'serviceSort', { sort: sort.next }, sort.next)}
-		>{t('ORDRE')} : {sort.label}</button
+		>{t('ORDRE : {order}', { order: sort.label })}</button
 	>
 	{#if onrecheck}
 		<button

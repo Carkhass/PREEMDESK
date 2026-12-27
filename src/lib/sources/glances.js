@@ -39,6 +39,7 @@ export default {
 		insecure: 'Accepter un certificat auto-signé.'
 	},
 	// Le test se connecte, v4 puis v3 : il est dans glances.server.js.
+	severity: 'warning',
 	machine: 'machine (Glances)',
 	cards: ['node', 'storage', 'traffic']
 };
