@@ -632,7 +632,10 @@
 						id: `card:${deskItem.id}:${slot.type}`,
 						label: label.toUpperCase(),
 						sub: deskItem.name,
-						onclick: () => goToDesk(i)
+						onclick: () => {
+							query = '';
+							goToDesk(i);
+						}
 					});
 					break;
 				}
@@ -693,8 +696,15 @@
 			const parsed = new URL(url);
 			const demoMatch = /^\/demo\/([a-z0-9-]+)$/i.exec(parsed.pathname);
 			if (demoMatch) return demoMatch[1].toUpperCase();
-			const rawLabel = link?.getAttribute('aria-label') || link?.textContent?.trim() || '';
-			const clean = rawLabel.replace(/\s+/g, ' ').trim();
+			const rawLabel =
+				link?.getAttribute('aria-label') ||
+				link?.querySelector('.name, .xl-name, b')?.textContent?.trim() ||
+				link?.textContent?.trim() ||
+				'';
+			const clean = rawLabel
+				.replace(/\s+\d+(?:[.,]\d+)?\s*(?:ms|s)\b/gi, '')
+				.replace(/\s+/g, ' ')
+				.trim();
 			if (clean && clean.length <= 22 && !/^https?:\/\//i.test(clean)) return clean.toUpperCase();
 			const host = parsed.hostname;
 			return /^[\d.]+$/.test(host) ? host : host.split('.')[0].toUpperCase();
@@ -1570,13 +1580,17 @@
 			: t('Attrape une carte ; sur le bord d’une autre, elle se place à côté.');
 	}
 
-	function stopEditing(silent = false) {
+	function stopEditing(silent = false, targetDeskId = undefined) {
 		if (!silent) playUi('close');
 		editHistory = createHistory();
 		libraryOpen = false;
 		draft = null;
 		parked = [];
-		wantedDesk = Math.min(wantedDesk, data.layouts.desks.length - 1);
+		const targetIdx = targetDeskId
+			? data.layouts.desks.findIndex((/** @type {any} */ item) => item.id === targetDeskId)
+			: -1;
+		wantedDesk = targetIdx !== -1 ? targetIdx : Math.min(wantedDesk, data.layouts.desks.length - 1);
+		visited = [...new Set([...visited, wantedDesk])];
 		syncDeskUrl(wantedDesk);
 	}
 
@@ -1596,7 +1610,7 @@
 	async function addDesk() {
 		if (!editing) startEditing();
 		parkDraft();
-		const number = parked.length + 1;
+		const number = parked.filter((/** @type {any} */ item) => !item.labels).length + 1;
 		const fresh = newDesk(
 			parked.map((/** @type {any} */ item) => item.id),
 			number
@@ -1635,8 +1649,12 @@
 	 * @param {-1 | 1} delta
 	 */
 	function moveDesk(index, delta) {
-		const to = index + delta;
-		if (index < 1 || to < 1 || to >= parked.length) return;
+		const editable = parked
+			.map((/** @type {any} */ d, /** @type {number} */ idx) => (!d.labels && idx > 0 ? idx : -1))
+			.filter((/** @type {number} */ idx) => idx !== -1);
+		const pos = editable.indexOf(index);
+		const to = pos === -1 ? -1 : editable[pos + delta];
+		if (to === undefined || to < 1 || to >= parked.length) return;
 		parkDraft();
 		const next = [...parked];
 		[next[index], next[to]] = [next[to], next[index]];
@@ -1648,7 +1666,7 @@
 
 	/** @param {number} index */
 	async function removeDesk(index) {
-		if (index < 1) return;
+		if (index < 1 || parked[index]?.labels) return;
 		const { name } = parked[index];
 		const shownId = parked[current].id;
 		parkDraft();
@@ -2717,9 +2735,10 @@
 			editMessage = error;
 			return;
 		}
+		const keptId = parked[current]?.id;
 		await invalidateAll();
 		playUi('confirm');
-		stopEditing(true);
+		stopEditing(true, keptId);
 	}
 
 	function stopArranging() {

@@ -14,7 +14,7 @@ export default {
 			label: 'Serveur apcupsd',
 			kind: 'text',
 			required: true,
-			placeholder: '192.0.2.10 ou unraid.lan:3551'
+			placeholder: '192.0.2.10 · unraid.lan:3551'
 		}
 	],
 	// Un serveur apcupsd : `hote` ou `hote:port`, 3551 par défaut. Lire ne demande aucun identifiant.

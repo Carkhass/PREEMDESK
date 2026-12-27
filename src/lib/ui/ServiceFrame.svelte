@@ -474,6 +474,9 @@
 		border: 0;
 	}
 	.tabstrip {
+		flex: none;
+		position: relative;
+		z-index: 2;
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
@@ -563,21 +566,28 @@
 		flex: none;
 	}
 	.bar {
+		flex: none;
+		position: relative;
+		z-index: 2;
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
-		padding: 0.3rem 0.55rem;
+		min-height: 2.35rem;
+		padding: 0.35rem 0.55rem;
 		border-bottom: 1px solid var(--color-line);
 		background: #000;
 		font-size: var(--text-micro);
 	}
 	.address {
 		flex: 1;
+		display: flex;
+		align-items: center;
 		min-width: 0;
 	}
 	.address input {
 		width: 100%;
-		padding: 0.24rem 0.5rem;
+		min-height: 1.7rem;
+		padding: 0.2rem 0.5rem;
 		border: 1px solid transparent;
 		background: rgb(255 255 255 / 0.05);
 		color: var(--color-bright);
@@ -643,7 +653,7 @@
 		width: 100%;
 		height: 100%;
 		border: 0;
-		background: #0b0d14;
+		background: #050508;
 		opacity: 0;
 		transition: opacity 0.2s ease-out;
 	}

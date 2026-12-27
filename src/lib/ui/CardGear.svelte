@@ -227,12 +227,13 @@
 		border: 0;
 	}
 	.gear-body :global(.pace select) {
-		min-height: var(--hit);
+		height: 2.35rem;
 		padding: 0 0.4rem;
 		border: 1px solid var(--color-line);
 		background: #000;
 		color: var(--color-bright);
 		font-size: 0.8rem;
+		line-height: 1.25;
 	}
 	.foot {
 		padding-top: 0.6rem;

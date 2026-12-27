@@ -1335,6 +1335,8 @@
 	.row-note {
 		overflow: hidden;
 		margin-left: auto;
+		min-width: 0;
+		max-width: 65%;
 		color: var(--color-label);
 		font-size: 0.72rem;
 		text-overflow: ellipsis;

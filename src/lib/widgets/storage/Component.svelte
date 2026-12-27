@@ -423,7 +423,7 @@
 
 <!-- La source dans le titre : la carte peut lire Proxmox comme Unraid, et un desk en montrer plusieurs. -->
 <Panel
-	tag="STORAGE"
+	tag={t('STOCKAGE')}
 	source={data?.source}
 	{status}
 	hasData={!!data}

@@ -8,6 +8,7 @@
 	let { data, status, options } = $props();
 
 	const file = $derived(options?.file ?? DEFAULT_NOTE);
+	const noteSource = $derived(noteTitle(file));
 	const remote = $derived(data?.files?.[file]);
 
 	/** La dernière version écrite d'ici : le relevé du serveur peut encore être plus ancien. */
@@ -128,7 +129,15 @@
 	{/if}
 {/snippet}
 
-<Panel tag={t('NOTES')} source={noteTitle(file)} {status} hasData={!!data} {tagAction}>
+<Panel
+	tag={t('NOTES')}
+	source={noteSource && noteSource.toUpperCase() !== t('NOTES').toUpperCase()
+		? noteSource
+		: undefined}
+	{status}
+	hasData={!!data}
+	{tagAction}
+>
 	{#if conflict && draft !== null}
 		<p class="alert font-mono" role="alert">
 			{t(

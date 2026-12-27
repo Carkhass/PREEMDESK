@@ -106,6 +106,9 @@
 	const availableCount = $derived(library.filter((item) => !item.here).length);
 	const order = $derived(deskOrder(desks));
 	const numbers = $derived(deskNumbers(desks));
+	const editableIndexes = $derived(
+		desks.map((d, idx) => (!d.labels && idx > 0 ? idx : -1)).filter((idx) => idx !== -1)
+	);
 
 	const TABS = [
 		{
@@ -292,7 +295,9 @@
 		</div>
 	</div>
 	<div class="body">
-		{#each desks as desk, i (desk.id)}
+		{#each order as i (desks[i].id)}
+			{@const desk = desks[i]}
+			{@const pos = editableIndexes.indexOf(i)}
 			<div class="row">
 				<input
 					class="grow-1"
@@ -302,19 +307,19 @@
 					aria-label={t('Nom du desk {n}', { n: i + 1 })}
 					onchange={(e) => onrenamedesk(i, e.currentTarget.value)}
 				/>
-				{#if i > 0}
+				{#if pos !== -1}
 					<div class="cw-chain">
 						<button
 							type="button"
 							class="cmd arrow cw-chain-item"
-							disabled={i === 1}
+							disabled={pos === 0}
 							aria-label={t('Monter {name}', { name: desk.name })}
 							onclick={() => onmovedesk(i, -1)}>↑</button
 						>
 						<button
 							type="button"
 							class="cmd arrow cw-chain-item"
-							disabled={i === desks.length - 1}
+							disabled={pos === editableIndexes.length - 1}
 							aria-label={t('Descendre {name}', { name: desk.name })}
 							onclick={() => onmovedesk(i, 1)}>↓</button
 						>
@@ -635,10 +640,10 @@
 		font-size: 0.8rem;
 	}
 	.desks-pop {
-		inset: calc(var(--bar-h, 3.75rem) + 0.5rem) auto auto 50%;
+		inset: calc(var(--bar-h, 3.75rem) + 2.6rem) auto auto 50%;
 		transform: translateX(-50%);
 		width: min(26rem, calc(100vw - 2rem));
-		max-height: calc(100dvh - var(--bar-h, 3.75rem) - 1.5rem);
+		max-height: calc(100dvh - var(--bar-h, 3.75rem) - 3.2rem);
 		border: 0;
 	}
 	/* `.cw-panel` pose `display: flex`, qui écrasait le `display: none` natif d'un popover fermé. */

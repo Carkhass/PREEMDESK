@@ -679,7 +679,7 @@ export const UI_EN = {
 	Favoris: 'Bookmarks',
 	'À FAIRE À LA MAIN': 'MANUAL STEPS',
 	IMPORTER: 'IMPORT',
-	ANALYSER: 'ANALYSE',
+	ANALYSER: 'ANALYZE',
 	'Enregistré. L’ancienne version est dans les sauvegardes, plus bas.':
 		'Saved. The previous version is in backups below.',
 	'Rien n’a été écrit : corrige les lignes signalées.':

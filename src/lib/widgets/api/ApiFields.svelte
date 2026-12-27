@@ -450,12 +450,13 @@
 	}
 	input:not([type='checkbox'], [type='radio']),
 	select {
-		min-height: 2.75rem;
+		height: 2.4rem;
 		padding: 0 0.5rem;
 		color: var(--color-ink);
-		background: transparent;
+		background: #000;
 		border: 1px solid var(--color-line);
 		font: inherit;
+		line-height: 1.25;
 	}
 	.fields {
 		flex: 1;

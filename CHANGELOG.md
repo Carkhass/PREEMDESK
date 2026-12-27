@@ -11,12 +11,14 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
     `apcupsd`, `nut`), libellé `Adresse de la tuile Services` distinct, et accord singulier/pluriel (`1 hôte sondé`).
   - `/settings` : grille alignée sur `ADMIN`, panneau scan élargi (`62rem`), bandeau de transition vers le tableau de
     bord après ajout des premières sources, et bouton `TESTER` + aperçu du logo dans la fiche Services (`/api/settings/services/test`).
-  - `POULS`, plateau & recherche : tiroir biomoniteur en flux normal animé par grille (sans masquer les onglets ni les
-    cartes), texte `.bio-say` borné sans chevaucher l’ECG, `SONDES DU DOCK` en grille `auto-fit`, hauteurs par défaut
-    relevées (`storage` `16×11`, `ups` `18×15`), `OnboardingCoach` masqué quand la bibliothèque est ouverte, `EditBar`
-    sur une ligne à `1440 px`, graduations extrêmes des règles ancrées vers l’intérieur, accès rapide multi-desks sous
-    la recherche (`Header.svelte`), réouverture automatique du panneau d’apparence après changement de langue et espaces
-    typographiques corrigés.
+  - `POULS`, plateau, navigateur intégré & finitions : tiroir biomoniteur en flux normal animé par grille (sans masquer les
+    onglets ni les cartes), texte `.bio-say` borné sans chevaucher l’ECG, `SONDES DU DOCK` en grille `auto-fit`, hauteurs
+    par défaut relevées (`storage` `16×11`, `ups` `18×15`), `OnboardingCoach` masqué avec les réglages/desks ouverts et
+    décalé hors de la bibliothèque, `EditBar` sur une ligne à `1440 px`, gestion `DESKS` respectant l’ordre avec `POULS`
+    protégé et numérotation `DESK 2` exacte (conservation du desk actif après `ENREGISTRER`), `AlertTab` compact sur
+    desktop pour ne pas mordre sur les cartes du haut, `ServiceFrame` sans chevauchement ni latence dans le nom d’onglet,
+    `.search-hits` au premier plan et champ vidé au saut sur un desk distant, `ResizeObserver` `Header` différé en rAF,
+    `tag={t('STOCKAGE')}`, suppression du doublon `NOTES//NOTES`, placeholder `apcupsd` neutre, et alignement `<select>`.
 - **Alertes (`VU` / `TOUT VU`) & languette `AlertTab`.** Conservation de l’état « vu » lorsqu’une panne de service se
   replie sous un incident parent (`foldedIds` dans `alerts.js`), protection contre les réponses `poll('alerts')` tardives
   après un clic `VU` (`AbortController` / génération par clé dans `+page.svelte`), ajout d’un bouton `TOUT VU` dans le

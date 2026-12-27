@@ -43,7 +43,10 @@
 	let inFlight = false;
 	let gen = 0;
 
-	onMount(() => dialog?.showModal());
+	onMount(() => {
+		filter = '';
+		dialog?.showModal();
+	});
 
 	/** @param {number} ts */
 	const clock = (ts) => new Date(ts).toLocaleTimeString(locale());

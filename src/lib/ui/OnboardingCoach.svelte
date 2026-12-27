@@ -40,15 +40,21 @@
 		const gap = 12;
 
 		const centerX = rect.left + rect.width / 2;
-		const left = Math.max(margin, Math.min(vw - bw - margin, centerX - bw / 2));
-		const arrowLeft = Math.max(18, Math.min(bw - 18, centerX - left));
+		let left = Math.max(margin, Math.min(vw - bw - margin, centerX - bw / 2));
 
 		const roomBelow = vh - rect.bottom - gap;
 		const above = roomBelow < bh + margin && rect.top > bh + gap + margin;
-		const top = above ? rect.top - bh - gap : rect.bottom + gap;
+		const top = Math.max(margin, above ? rect.top - bh - gap : rect.bottom + gap);
+
+		// Évite de recouvrir le tiroir Bibliothèque s'il est docké à droite.
+		const drawer = document.getElementById('edit-library')?.getBoundingClientRect();
+		if (drawer && top < drawer.bottom && top + bh > drawer.top && left + bw > drawer.left) {
+			left = Math.max(margin, drawer.left - bw - gap);
+		}
+		const arrowLeft = Math.max(18, Math.min(bw - 18, centerX - left));
 
 		pos = {
-			top: Math.max(margin, top),
+			top,
 			left,
 			arrowLeft,
 			above,
@@ -104,6 +110,9 @@
 {/if}
 
 <style>
+	:global(body:has(#appearance:popover-open, #edit-desks:popover-open)) :is(.coach, .coach-ring) {
+		display: none;
+	}
 	.coach-ring {
 		position: fixed;
 		z-index: 65;

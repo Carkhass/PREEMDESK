@@ -347,8 +347,11 @@
 	}
 	.hero {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(5.2rem, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(6.6rem, 1fr));
 		gap: 0.35rem;
+	}
+	.kpi .cw-label {
+		white-space: nowrap;
 	}
 	.kpi {
 		display: flex;

@@ -253,9 +253,15 @@
 		sync();
 		query.addEventListener('change', sync);
 		// La recherche qui s'ouvre, un desk de plus : un bloc change de largeur, tout se recale.
-		const observer = new ResizeObserver(() => place());
+		let raf = 0;
+		const schedule = () => {
+			cancelAnimationFrame(raf);
+			raf = requestAnimationFrame(place);
+		};
+		const observer = new ResizeObserver(schedule);
 		for (const element of [head, ...BLOCKS.map(elementOf)]) if (element) observer.observe(element);
 		return () => {
+			cancelAnimationFrame(raf);
 			query.removeEventListener('change', sync);
 			observer.disconnect();
 		};
@@ -1231,6 +1237,7 @@
 	   peu plus bas, pour le séparer des cartes sans coller au logo ni aux boutons. */
 	.head {
 		position: relative;
+		z-index: 22;
 		isolation: isolate;
 		padding-bottom: 0.75rem;
 	}
