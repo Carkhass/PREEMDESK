@@ -75,6 +75,8 @@
 
 	/** Le desk dont la suppression attend un second clic, sur le même bouton. @type {string | null} */
 	let removing = $state(null);
+	/** Afficher aussi les cartes déjà posées sur ce desk (masquées par défaut hors recherche). */
+	let showPlaced = $state(false);
 	/** Rubriques dépliées manuellement dans la bibliothèque (toutes repliées par défaut hors recherche). */
 	let openGroups = $state(/** @type {Record<string, boolean>} */ ({}));
 	const searching = $derived(query.trim().length > 0);
@@ -102,8 +104,30 @@
 		}, 4000);
 	}
 
-	const groups = $derived(libraryGroups(library, query));
-	const availableCount = $derived(library.filter((item) => !item.here).length);
+	const placedHereCount = $derived(library.filter((item) => item.here).length);
+	const availableCount = $derived(library.length - placedHereCount);
+	const visibleLibrary = $derived(
+		searching || showPlaced ? library : library.filter((item) => !item.here)
+	);
+	const groups = $derived(libraryGroups(visibleLibrary, query));
+
+	/** Regroupe les variantes multi-sources d'un même type pour n'afficher la description qu'une fois. @param {any[]} entries */
+	function bundleEntries(entries) {
+		/** @type {{ key: string, title: string, note: string, items: any[] }[]} */
+		const out = [];
+		/** @type {Map<string, number>} */
+		const indexByType = new Map();
+		for (const item of entries) {
+			const groupKey = item.type ? `${item.type}::${item.note}` : item.key;
+			const at = indexByType.get(groupKey);
+			if (at !== undefined) out[at].items.push(item);
+			else {
+				indexByType.set(groupKey, out.length);
+				out.push({ key: item.key, title: item.title, note: item.note, items: [item] });
+			}
+		}
+		return out;
+	}
 	const order = $derived(deskOrder(desks));
 	const numbers = $derived(deskNumbers(desks));
 	const editableIndexes = $derived(
@@ -295,7 +319,7 @@
 		</div>
 	</div>
 	<div class="body">
-		{#each order as i (desks[i].id)}
+		{#each order as i, displayPos (desks[i].id)}
 			{@const desk = desks[i]}
 			{@const pos = editableIndexes.indexOf(i)}
 			<div class="row">
@@ -304,7 +328,7 @@
 					type="text"
 					maxlength="24"
 					value={desk.name}
-					aria-label={t('Nom du desk {n}', { n: i + 1 })}
+					aria-label={t('Nom du desk {n}', { n: displayPos + 1 })}
 					onchange={(e) => onrenamedesk(i, e.currentTarget.value)}
 				/>
 				{#if pos !== -1}
@@ -343,9 +367,13 @@
 			</div>
 		{/each}
 		<p class="note">
-			{t(
-				'Le premier desk reste fixe en tête. Rien n’est enregistré avant de cliquer sur ENREGISTRER.'
-			)}
+			{editableIndexes.length <= 1
+				? t(
+						'La vue en étiquettes et le dernier desk restent fixes. Rien n’est enregistré avant de cliquer sur ENREGISTRER.'
+					)
+				: t(
+						'La vue en étiquettes reste fixe en tête. Rien n’est enregistré avant de cliquer sur ENREGISTRER.'
+					)}
 		</p>
 		<div class="cw-chain">
 			<button type="button" class="cmd cw-chain-item" onclick={onadddesk}
@@ -386,13 +414,28 @@
 		<div class="body">
 			{#if tab === 'cards'}
 				{#if library.length}
-					<input
-						class="find"
-						type="search"
-						placeholder={t('Chercher une carte…')}
-						aria-label={t('Chercher une carte')}
-						bind:value={query}
-					/>
+					<div class="lib-bar">
+						<input
+							class="find"
+							type="search"
+							placeholder={t('Chercher une carte…')}
+							aria-label={t('Chercher une carte')}
+							bind:value={query}
+						/>
+						{#if placedHereCount > 0 && !searching}
+							<button
+								type="button"
+								class="cmd lib-toggle"
+								aria-pressed={showPlaced}
+								onclick={() => (showPlaced = !showPlaced)}
+							>
+								{showPlaced ? t('MASQUER POSÉES') : t('POSÉES ({n})', { n: placedHereCount })}
+							</button>
+						{/if}
+					</div>
+				{/if}
+				{#if message}
+					<p class="lib-msg" role="status">{message}</p>
 				{/if}
 				{#each groups as group (group.id)}
 					{@const open = searching || !!openGroups[group.id]}
@@ -414,36 +457,73 @@
 							<span class="cat-caret" aria-hidden="true">▾</span>
 						</summary>
 						<div class="cat-items">
-							{#each group.entries as item (item.key)}
-								<div class="row" class:here={item.here}>
-									<span class="grow-1"
-										><span class="name">{item.title}</span><span class="note">{item.note}</span
-										>{#if item.from}<span class="from"
-												>{t('alimentée par {sources}', { sources: item.from })}</span
-											>{/if}{#if item.placed?.length}<span class="placed"
-												>{t('présente sur : {desks}', { desks: item.placed.join(', ') })}</span
-											>{/if}</span
-									>
-									<div class="cw-chain">
-										<button
-											type="button"
-											class="cmd cw-chain-item"
-											disabled={item.here}
-											aria-label={item.here
-												? t('{name} est déjà sur ce desk', { name: item.title })
-												: t('Ajouter {name}', { name: item.title })}
-											onclick={item.onadd}>{item.here ? t('POSÉE') : t('AJOUTER')}</button
+							{#each bundleEntries(group.entries) as bundle (bundle.key)}
+								{#if bundle.items.length === 1}
+									{@const item = bundle.items[0]}
+									<div class="row" class:here={item.here}>
+										<span class="grow-1"
+											><span class="name">{item.title}</span><span class="note">{item.note}</span
+											>{#if item.from}<span class="from"
+													>{t('alimentée par {sources}', { sources: item.from })}</span
+												>{/if}{#if item.placed?.length}<span class="placed"
+													>{t('présente sur : {desks}', { desks: item.placed.join(', ') })}</span
+												>{/if}</span
 										>
+										<div class="cw-chain">
+											<button
+												type="button"
+												class="cmd cw-chain-item"
+												disabled={item.here}
+												aria-label={item.here
+													? t('{name} est déjà sur ce desk', { name: item.title })
+													: t('Ajouter {name}', { name: item.title })}
+												onclick={item.onadd}>{item.here ? t('POSÉE') : t('AJOUTER')}</button
+											>
+										</div>
 									</div>
-								</div>
+								{:else}
+									<div class="card-bundle">
+										<div class="bundle-head">
+											<span class="name">{bundle.title}</span>
+											<span class="note">{bundle.note}</span>
+										</div>
+										{#each bundle.items as item (item.key)}
+											<div class="sub-row" class:here={item.here}>
+												<span class="grow-1"
+													><span class="from">{item.from || item.title}</span
+													>{#if item.placed?.length}<span class="placed"
+															>{t('présente sur : {desks}', {
+																desks: item.placed.join(', ')
+															})}</span
+														>{/if}</span
+												>
+												<div class="cw-chain">
+													<button
+														type="button"
+														class="cmd cw-chain-item"
+														disabled={item.here}
+														aria-label={item.here
+															? t('{name} est déjà sur ce desk', { name: item.title })
+															: t('Ajouter {name}', {
+																	name: item.from ? `${item.title} (${item.from})` : item.title
+																})}
+														onclick={item.onadd}>{item.here ? t('POSÉE') : t('AJOUTER')}</button
+													>
+												</div>
+											</div>
+										{/each}
+									</div>
+								{/if}
 							{/each}
 						</div>
 					</details>
 				{:else}
 					<p class="note">
-						{library.length
+						{searching
 							? t('Aucune carte pour « {query} ».', { query: query.trim() })
-							: t('Toutes les cartes sont déjà sur le tableau de bord.')}
+							: availableCount === 0 && library.length
+								? t('Toutes les cartes disponibles sont déjà sur ce desk.')
+								: t('Toutes les cartes sont déjà sur le tableau de bord.')}
 					</p>
 				{/each}
 			{:else}
@@ -740,8 +820,57 @@
 	.cat-items {
 		padding: 0 0.55rem 0.2rem;
 	}
-	.cat-items .row:first-child {
+	.cat-items > :first-child {
 		border-top: 0;
+	}
+	.lib-bar {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+		margin-bottom: 0.35rem;
+	}
+	.lib-bar .find {
+		flex: 1 1 0;
+		min-width: 0;
+		margin-bottom: 0;
+	}
+	.lib-toggle {
+		flex: none;
+		padding: 0 0.5rem;
+		font-size: 0.65rem;
+		letter-spacing: 0.06em;
+		white-space: nowrap;
+	}
+	.lib-toggle[aria-pressed='true'] {
+		border: 1px solid var(--acc);
+		color: var(--acc);
+	}
+	.lib-msg {
+		margin: 0 0 0.45rem;
+		padding: 0.4rem 0.55rem;
+		border-left: 2px solid var(--acc);
+		background: color-mix(in srgb, var(--acc) 10%, transparent);
+		color: var(--color-bright);
+		font-size: 0.7rem;
+		line-height: 1.35;
+	}
+	.card-bundle {
+		padding: 0.35rem 0 0.2rem;
+		border-top: 1px solid var(--color-line);
+	}
+	.bundle-head {
+		margin-bottom: 0.2rem;
+	}
+	.sub-row {
+		display: flex;
+		align-items: center;
+		gap: 0.45rem;
+		min-height: 2.3rem;
+		padding: 0.2rem 0 0.2rem 0.55rem;
+		border-left: 2px solid var(--color-line-soft);
+	}
+	.sub-row.here .grow-1 {
+		opacity: 0.45;
 	}
 	.row {
 		display: flex;

@@ -134,10 +134,12 @@
 		/** @type {any[]} */ (alertsWidget?.data?.alerts ?? []).filter((a) => !a.muted)
 	);
 	const criticalAlert = $derived(activeAlerts.find((a) => a.severity === 'critical') ?? null);
-	const showCriticalOverlay = $derived(
+	const hasCriticalAlarm = $derived(
 		panel?.alertFullscreen !== false &&
 			(simulateAlarm || (criticalAlert !== null && criticalAlert.id !== dismissedAlertId))
 	);
+	const showCriticalOverlay = $derived(!editable && hasCriticalAlarm);
+	const showPreviewAlertBanner = $derived(editable && hasCriticalAlarm);
 
 	// Si l'incident critique disparaît, on oublie le masquage manuel pour le prochain incident.
 	$effect(() => {
@@ -646,42 +648,65 @@
 							{/if}
 						{:else if tile.type === 'storage'}
 							{@const vols = (d.volumes ?? []).slice(0, 2)}
+							{@const smartDisks = (d.disks ?? []).slice(0, 3)}
 							{@const multiHost = (d.hosts?.length ?? 0) > 1}
-							{#if tile.view === 'ring'}
-								<div class="lcd-rings" class:single={vols.length === 1}>
-									{#each vols as vol, vi (vol.host ? `${vol.host}/${vol.name}` : `${vi}:${vol.name}`)}
-										{@const p = pct(vol.pct)}
-										{@render lcdRing(
-											p,
-											multiHost && vol.host ? `${vol.host} · ${vol.name}` : vol.name,
-											(p ?? 0) >= 85 ? 'var(--color-warn)' : vi === 1 ? 'var(--sec)' : 'var(--acc)',
-											vol.value ? String(vol.value) : ''
-										)}
-									{/each}
-								</div>
-							{:else}
+							{#if vols.length}
+								{#if tile.view === 'ring'}
+									<div class="lcd-rings" class:single={vols.length === 1}>
+										{#each vols as vol, vi (vol.host ? `${vol.host}/${vol.name}` : `${vi}:${vol.name}`)}
+											{@const p = pct(vol.pct)}
+											{@render lcdRing(
+												p,
+												multiHost && vol.host ? `${vol.host} · ${vol.name}` : vol.name,
+												(p ?? 0) >= 85
+													? 'var(--color-warn)'
+													: vi === 1
+														? 'var(--sec)'
+														: 'var(--acc)',
+												vol.value ? String(vol.value) : ''
+											)}
+										{/each}
+									</div>
+								{:else}
+									<div class="dual-bars">
+										{#each vols as vol, vi (vol.host ? `${vol.host}/${vol.name}` : `${vi}:${vol.name}`)}
+											<div class="bar-row">
+												<div class="bar-meta">
+													<span class="bl"
+														>{multiHost && vol.host ? `${vol.host} · ${vol.name}` : vol.name}</span
+													>
+													<span class="bv" class:sec={vi === 1}
+														>{pct(vol.pct) ?? '—'}<small>%</small></span
+													>
+												</div>
+												<div class="seg-track">
+													<div
+														class="seg-fill"
+														class:sec={vi === 1}
+														class:warn-bg={(vol.pct ?? 0) >= 85}
+														style:width="{pct(vol.pct) ?? 0}%"
+													></div>
+												</div>
+											</div>
+										{/each}
+									</div>
+								{/if}
+							{:else if smartDisks.length}
 								<div class="dual-bars">
-									{#each vols as vol, vi (vol.host ? `${vol.host}/${vol.name}` : `${vi}:${vol.name}`)}
-										<div class="bar-row">
-											<div class="bar-meta">
-												<span class="bl"
-													>{multiHost && vol.host ? `${vol.host} · ${vol.name}` : vol.name}</span
-												>
-												<span class="bv" class:sec={vi === 1}
-													>{pct(vol.pct) ?? '—'}<small>%</small></span
-												>
-											</div>
-											<div class="seg-track">
-												<div
-													class="seg-fill"
-													class:sec={vi === 1}
-													class:warn-bg={(vol.pct ?? 0) >= 85}
-													style:width="{pct(vol.pct) ?? 0}%"
-												></div>
-											</div>
+									{#each smartDisks as disk, di (disk.host ? `${disk.host}/${disk.name}:${di}` : `${disk.name}:${di}`)}
+										<div class="disk-row font-mono">
+											<span class="disk-name"
+												>{multiHost && disk.host ? `${disk.host} · ${disk.name}` : disk.name}</span
+											>
+											<span class="disk-stat" class:down-c={disk.health && disk.health !== 'ok'}>
+												{#if disk.temp != null}{Math.round(disk.temp)}°C{/if}
+												{disk.health === 'failed' ? t('DÉFAUT') : disk.health === 'ok' ? 'OK' : ''}
+											</span>
 										</div>
 									{/each}
 								</div>
+							{:else}
+								<div class="muted font-mono">—</div>
 							{/if}
 						{:else if tile.type === 'network'}
 							{@const sum = summaryOf('network', w)}
@@ -835,7 +860,12 @@
 							{@const bad = (d.disks ?? []).filter(
 								(/** @type {any} */ k) => k.health && k.health !== 'ok'
 							).length}
-							<span>{d.volumes?.[0]?.value ?? ''}</span>
+							<span
+								>{d.volumes?.[0]?.value ??
+									((d.disks?.length ?? 0)
+										? t({ one: '{n} disque', other: '{n} disques' }, { n: d.disks.length })
+										: '')}</span
+							>
 							<b class:ok-c={!bad} class:down-c={bad > 0}>{bad ? `${bad} SMART !` : 'SMART OK'}</b>
 						{:else}
 							{@const sum = summaryOf(tile.type, w)}
@@ -870,6 +900,19 @@
 				></button>
 			{/each}
 		</nav>
+	{/if}
+
+	{#if showPreviewAlertBanner}
+		<button type="button" class="at-banner font-mono" onclick={dismissOverlay}>
+			<span class="at-dot" aria-hidden="true"></span>
+			<strong>{t('INCIDENT CRITIQUE')}</strong>
+			<span class="at-banner-msg">
+				{simulateAlarm
+					? t('Simulation : racine /mnt/media · 4 conteneurs touchés')
+					: criticalAlert?.title?.toUpperCase() || t('INCIDENT CRITIQUE')}
+			</span>
+			<span class="at-banner-hide">{t('MASQUER')} ✕</span>
+		</button>
 	{/if}
 
 	{#if showCriticalOverlay}
@@ -985,6 +1028,36 @@
 		color: var(--color-bright);
 	}
 
+	.at-banner {
+		flex: none;
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		width: 100%;
+		padding: 0.35rem 0.75rem;
+		border: 0;
+		border-bottom: 1px solid var(--color-red);
+		background: rgb(42 6 8 / 0.94);
+		color: var(--color-bright);
+		font-size: 0.7rem;
+		text-align: left;
+		cursor: pointer;
+	}
+	.at-banner strong {
+		color: var(--color-red);
+		letter-spacing: 0.1em;
+	}
+	.at-banner-msg {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.at-banner-hide {
+		flex: none;
+		color: var(--color-label);
+	}
 	.lcd-main {
 		flex: 1 1 auto;
 		min-height: 0;
@@ -1642,6 +1715,67 @@
 	}
 	.pager-dot.active {
 		background: var(--acc);
+	}
+
+	.at-banner {
+		position: absolute;
+		top: 2.3rem;
+		left: 0.75rem;
+		right: 0.75rem;
+		z-index: 25;
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		padding: 0.45rem 0.75rem;
+		background: color-mix(in srgb, #2b0406 88%, transparent);
+		border: 1px solid var(--color-red);
+		color: #fff;
+		font-size: 0.72rem;
+		letter-spacing: 0.08em;
+		text-align: left;
+		cursor: pointer;
+	}
+	.at-dot {
+		width: 0.5rem;
+		height: 0.5rem;
+		border-radius: 50%;
+		background: var(--color-red);
+		flex: 0 0 auto;
+	}
+	.at-banner-msg {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		color: #ffb8b8;
+	}
+	.at-banner-hide {
+		flex: 0 0 auto;
+		color: #ff8c8c;
+	}
+	.disk-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding: 0.25rem 0;
+		border-bottom: 1px solid var(--color-line-soft);
+		font-size: clamp(0.75rem, 5.2cqmin, 1rem);
+	}
+	.disk-row:last-child {
+		border-bottom: 0;
+	}
+	.disk-name {
+		color: var(--color-text);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.disk-stat {
+		color: var(--color-bright);
+		font-weight: 700;
+		white-space: nowrap;
 	}
 
 	/* Bascule alerte critique plein écran */

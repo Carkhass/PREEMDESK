@@ -308,6 +308,7 @@
 	$effect(() => {
 		if (!board) return;
 		const element = board;
+		let raf = 0;
 		const fit = () => {
 			if (element.clientWidth) boardWidth = element.clientWidth;
 			if (element.clientHeight) boardHeight = element.clientHeight;
@@ -315,9 +316,15 @@
 			coarse = matchMedia('(pointer: coarse)').matches;
 		};
 		fit();
-		const observer = new ResizeObserver(fit);
+		const observer = new ResizeObserver(() => {
+			cancelAnimationFrame(raf);
+			raf = requestAnimationFrame(fit);
+		});
 		observer.observe(element);
-		return () => observer.disconnect();
+		return () => {
+			cancelAnimationFrame(raf);
+			observer.disconnect();
+		};
 	});
 	let boardHeight = $state(0);
 	let coarse = $state(false);
@@ -1122,6 +1129,8 @@
 		flex-direction: column;
 		gap: 0.5rem;
 		min-width: 0;
+		min-height: 0;
+		overflow: hidden;
 	}
 	.tally {
 		display: flex;
@@ -1436,9 +1445,10 @@
 		translate: 0 0.25rem;
 	}
 	.meta {
-		flex: 0 1000 auto;
-		max-width: 60%;
+		flex: 0 1 55%;
+		max-width: 55%;
 		min-width: 0;
+		margin-right: 0.25rem;
 		color: var(--color-label);
 		font-size: 0.66rem;
 	}

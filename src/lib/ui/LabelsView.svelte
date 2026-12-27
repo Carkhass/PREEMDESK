@@ -835,6 +835,11 @@
 		};
 	});
 
+	const topologyNodesCount = $derived.by(() => {
+		const topo = slots.find((s) => s.type === 'topology');
+		return topo ? (propsOf(topo.key)?.data?.nodes?.length ?? 0) : 0;
+	});
+
 	/**
 	 * Les onglets : Services (l'accueil), puis chaque vue. Pas de chiffre redondant : Services
 	 * affiche déjà son bilan juste dessous ; seules les vues en défaut ou la topologie en panne portent un badge.
@@ -850,7 +855,7 @@
 			label: label.twin ? `${label.title} ${label.source}` : label.title,
 			badge: alarm(label)
 				? { level: label.summary.level, text: valueOf(label).toLowerCase() }
-				: label.slot.type === 'topology' && incidents.length
+				: label.slot.type === 'topology' && topologyNodesCount > 0 && incidents.length
 					? { level: 'down', text: t('alert.down.short', { n: incidents.length }) }
 					: null
 		}))
@@ -984,7 +989,9 @@
 	/** @type {HTMLElement | undefined} */
 	let optionsMenu = $state();
 	function placeOptions() {
-		if (optionsBtn && optionsMenu) placeMenu(optionsBtn, optionsMenu, 6);
+		requestAnimationFrame(() => {
+			if (optionsBtn && optionsMenu) placeMenu(optionsBtn, optionsMenu, 6);
+		});
 	}
 	/** @type {HTMLElement | undefined} */
 	let addTabBtn = $state();
@@ -2978,7 +2985,8 @@
 		font: 600 1rem/1.15 var(--font-display);
 		letter-spacing: 0.04em;
 		color: var(--color-ink);
-		overflow-wrap: anywhere;
+		overflow-wrap: break-word;
+		word-break: normal;
 	}
 	.zen-line strong {
 		font-weight: inherit;
@@ -3424,6 +3432,7 @@
 		min-height: 0;
 	}
 	.pouls-options :global(.group) {
+		flex: none;
 		gap: 0;
 		margin-bottom: 0.35rem;
 	}
@@ -3433,6 +3442,12 @@
 	}
 	.pouls-options :global(.segment) {
 		flex: 1 0 auto;
+	}
+	.pouls-options :global(.seg-grid .segment) {
+		flex: none;
+	}
+	.pouls-options :global(.seg-grid .segment span) {
+		min-height: 2rem;
 	}
 	.pouls-group-head {
 		display: flex;

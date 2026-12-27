@@ -3846,5 +3846,18 @@ export const UI_EN = {
 	'Accès rapide': 'Quick jump',
 	'Ouvrir le flux dans un onglet': 'Open stream in new tab',
 	'Cette source n’a pas d’interface web HTTP : sans adresse web valide ci-dessous, la tuile Services ne pourra pas être enregistrée ni s’ouvrir.':
-		'This source has no HTTP web UI: without a valid web URL below, the Services tile cannot be saved or opened.'
+		'This source has no HTTP web UI: without a valid web URL below, the Services tile cannot be saved or opened.',
+	'Revérification refusée (HTTP {status}).': 'Recheck refused (HTTP {status}).',
+	'La vue en étiquettes et le dernier desk restent fixes. Rien n’est enregistré avant de cliquer sur ENREGISTRER.':
+		'The label view and last desk stay fixed. Nothing is saved until you click SAVE.',
+	'La vue en étiquettes reste fixe en tête. Rien n’est enregistré avant de cliquer sur ENREGISTRER.':
+		'The label view stays pinned first. Nothing is saved until you click SAVE.',
+	'MASQUER POSÉES': 'HIDE PLACED',
+	'POSÉES ({n})': 'PLACED ({n})',
+	'Toutes les cartes disponibles sont déjà sur ce desk.':
+		'All available cards are already on this desk.',
+	'Saisis l’adresse web (http:// ou https://) à ouvrir et surveiller.':
+		'Enter the web URL (http:// or https://) to open and monitor.',
+	'Rien n’a été écrit ({line}{key} : {message}).': 'Nothing written ({line}{key}: {message}).',
+	DÉFAUT: 'FAULT'
 };

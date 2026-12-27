@@ -1471,6 +1471,11 @@
 	.search:focus-within {
 		background: color-mix(in srgb, var(--acc) 14%, transparent);
 	}
+	.search-chain.filled .search,
+	.search-chain:focus-within .search {
+		background: rgb(8 8 12 / 0.84);
+		backdrop-filter: blur(4px);
+	}
 	.search input {
 		flex: 1;
 		min-width: 0;
@@ -1482,7 +1487,7 @@
 		font-size: 0.8rem;
 	}
 	.search input::placeholder {
-		color: var(--color-label);
+		color: color-mix(in srgb, var(--color-ink) 78%, transparent);
 	}
 	@media (pointer: coarse) {
 		.admin,
@@ -1596,6 +1601,15 @@
 			flex: 1 1 0;
 			min-width: 0;
 			--badge-height: 2.5rem;
+		}
+		.greet-face {
+			right: 0;
+			overflow: hidden;
+		}
+		.greet-word {
+			font-size: clamp(0.9rem, 4.8vw, 1.35rem);
+			overflow: hidden;
+			text-overflow: ellipsis;
 		}
 		.version:not(:has(.outside)) {
 			display: none;

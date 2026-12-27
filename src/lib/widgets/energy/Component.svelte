@@ -342,18 +342,25 @@
 		flex: 1;
 		flex-direction: column;
 		gap: 0.45rem;
+		min-width: 0;
 		min-height: 0;
+		overflow-x: hidden;
 		font-size: 0.72rem;
 	}
 	.hero {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(6.6rem, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(5.6rem, 1fr));
 		gap: 0.35rem;
 	}
 	.kpi .cw-label {
+		font-size: 0.56rem;
 		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	.kpi {
+		min-width: 0;
+		overflow: hidden;
 		display: flex;
 		flex-direction: column;
 		gap: 0.08rem;
@@ -458,11 +465,13 @@
 	.src-top {
 		display: flex;
 		align-items: center;
-		gap: 0.4rem;
+		gap: 0.5rem;
+		min-width: 0;
 	}
 	.src-name {
-		flex: 1;
+		flex: 1 1 auto;
 		min-width: 0;
+		padding-right: 0.15rem;
 		color: var(--color-ink);
 	}
 	.src-kind {

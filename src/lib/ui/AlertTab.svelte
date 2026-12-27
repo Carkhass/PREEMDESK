@@ -750,6 +750,13 @@
 		}
 	}
 	@media (max-width: 640px) {
+		.alert-root:not(.low) .tab-wrap {
+			position: absolute;
+			top: 0;
+		}
+		.alert-root:not(.low) .card {
+			top: 3.2rem;
+		}
 		.low .card {
 			top: auto;
 			bottom: 3.2rem;

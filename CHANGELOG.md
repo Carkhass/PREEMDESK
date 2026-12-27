@@ -25,7 +25,15 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
     protégé et numérotation `DESK 2` exacte (conservation du desk actif après `ENREGISTRER`), `AlertTab` compact sur
     desktop pour ne pas mordre sur les cartes du haut, `ServiceFrame` sans chevauchement ni latence dans le nom d’onglet,
     `.search-hits` au premier plan et champ vidé au saut sur un desk distant, `ResizeObserver` `Header` différé en rAF,
-    `tag={t('STOCKAGE')}`, suppression du doublon `NOTES//NOTES`, placeholder `apcupsd` neutre, et alignement `<select>`.
+    `tag={t('STOCKAGE')}`, `tag={t('INVITÉS')}`, suppression du doublon `NOTES//NOTES`, placeholder `apcupsd` neutre, et alignement `<select>`.
+  - Bibliothèque de cartes, mobile, `/panels` & `/settings` (tour 3) : masquage par défaut des cartes déjà `POSÉE`
+    avec bascule `POSÉES (n)` et regroupement compact des variantes multi-sources dans `#edit-library`, message de
+    plateau plein affiché dans le tiroir, libellés `DESKS` alignés sur l’ordre visible, badge `TOPOLOGIE` filtré si
+    aucun nœud, `SONDES DU DOCK` compactées, `Matrix` et `services` sans débordement et leurs `ResizeObserver` en rAF,
+    retour d’erreur sur `POST /api/services/recheck`, mobile `390×844` sans chevauchement (`AlertTab` non flottant en
+    haut, salutation bornée, ticker et `.zen-line` sans césure), `ÉNERGIE` sans scrollbar horizontale, prévisualisation
+    `/panels` avec bandeau critique non masquant et disques SMART sans partitions, `SuggestInput` ouvert au focus,
+    gouttière sticky sur `YamlEditor`, et contraste recherche renforcé.
 - **Alertes (`VU` / `TOUT VU`) & languette `AlertTab`.** Conservation de l’état « vu » lorsqu’une panne de service se
   replie sous un incident parent (`foldedIds` dans `alerts.js`), protection contre les réponses `poll('alerts')` tardives
   après un clic `VU` (`AbortController` / génération par clé dans `+page.svelte`), ajout d’un bouton `TOUT VU` dans le

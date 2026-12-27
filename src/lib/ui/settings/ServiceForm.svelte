@@ -357,10 +357,8 @@
 		border-left: 2px solid var(--sec);
 		background: color-mix(in srgb, var(--sec) 10%, transparent);
 	}
-	.api-note p {
-		margin: 0;
-		color: var(--color-ink);
-		font-size: 0.85rem;
+	.api-note .cmd {
+		padding-inline: 0.9rem;
 	}
 	.sheet {
 		display: flex;
@@ -386,6 +384,11 @@
 		background: #000;
 		color: var(--color-bright);
 		font-size: 0.82rem;
+	}
+	select.input {
+		height: var(--hit);
+		padding-block: 0;
+		line-height: normal;
 	}
 	.input::placeholder {
 		color: var(--color-label);

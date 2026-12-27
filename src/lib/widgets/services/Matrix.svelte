@@ -46,13 +46,20 @@
 	$effect(() => {
 		if (!grid) return;
 		const count = Math.max(1, cells.length);
+		let raf = 0;
 		const observer = new ResizeObserver(([entry]) => {
 			const { width, height } = entry.contentRect;
 			if (!width || !height) return;
-			columns = Math.min(count, Math.max(1, Math.round(Math.sqrt((count * width) / height))));
+			cancelAnimationFrame(raf);
+			raf = requestAnimationFrame(() => {
+				columns = Math.min(count, Math.max(1, Math.round(Math.sqrt((count * width) / height))));
+			});
 		});
 		observer.observe(grid);
-		return () => observer.disconnect();
+		return () => {
+			cancelAnimationFrame(raf);
+			observer.disconnect();
+		};
 	});
 </script>
 
@@ -95,16 +102,18 @@
 
 <style>
 	.matrix {
-		flex: 1 1 auto;
+		flex: 1 1 0;
 		display: flex;
 		flex-direction: column;
 		gap: 0.35rem;
 		min-height: 0;
+		overflow: hidden;
 	}
 	.cells {
 		flex: 1 1 0;
-		min-height: 2.4rem;
+		min-height: 2rem;
 		max-height: calc(var(--rows) * 3rem);
+		overflow: hidden;
 		display: grid;
 		grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
 		grid-template-rows: repeat(var(--rows), minmax(0, 1fr));

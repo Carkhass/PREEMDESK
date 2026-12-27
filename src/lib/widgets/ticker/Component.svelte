@@ -145,6 +145,8 @@
 	.line {
 		position: absolute;
 		inset: 0;
+		max-width: 100%;
+		overflow: hidden;
 		display: flex;
 		align-items: center;
 		gap: 0.6rem;
@@ -153,7 +155,9 @@
 	.entry {
 		display: flex;
 		gap: 0.4rem;
+		max-width: 100%;
 		min-width: 0;
+		overflow: hidden;
 		/* Toute la hauteur du bandeau, centré comme NET//FEED : une cible de 44 px le décentrait de 3 px. */
 		align-self: stretch;
 		align-items: center;

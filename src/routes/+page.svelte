@@ -226,7 +226,11 @@
 	async function recheckServices() {
 		try {
 			const response = await fetch('/api/services/recheck', { method: 'POST' });
-			if (response.ok) fresh.services = { ...(await response.json()), receivedAt: Date.now() };
+			if (response.ok) {
+				fresh.services = { ...(await response.json()), receivedAt: Date.now() };
+			} else {
+				editMessage = t('Revérification refusée (HTTP {status}).', { status: response.status });
+			}
 		} catch {
 			// Serveur injoignable : la carte le dit déjà.
 		}
@@ -2318,6 +2322,7 @@
 		const onSource = (type, name, here = false) =>
 			entries.push({
 				key: `${type}@${name}`,
+				type,
 				title: titleOf(type),
 				note: WIDGETS[type].meta.description ?? '',
 				from: cardFeeds(type, instances, name),
@@ -2333,6 +2338,7 @@
 			if (!shown || type === 'tabs' || type === 'frame') {
 				entries.push({
 					key: type,
+					type,
 					title: titleOf(type),
 					note: WIDGETS[type].meta.description ?? '',
 					from: cardFeeds(type, instances),
@@ -2356,6 +2362,7 @@
 				if (cards.length && known > cards.length) {
 					entries.push({
 						key: 'cameras+',
+						type,
 						title: titleOf(type),
 						note: t('d’autres caméras'),
 						category: WIDGETS[type].meta.category,
@@ -2376,6 +2383,7 @@
 			}
 			entries.push({
 				key: type,
+				type,
 				title: titleOf(type),
 				note: WIDGETS[type].meta.description ?? '',
 				from: cardFeeds(type, instances),

@@ -31,7 +31,7 @@
 
 <Panel
 	tagAction={onhide ? gear : undefined}
-	tag="GUESTS"
+	tag={t('INVITÉS')}
 	source={data?.source}
 	{status}
 	hasData={!!data}

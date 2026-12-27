@@ -860,7 +860,12 @@
 							</ul>
 						{/if}
 						<div class="login-foot">
-							<p class="message" class:ok={envMessage?.ok} role="status">
+							<p
+								class="message"
+								class:ok={envMessage?.ok}
+								class:neutral={!envMessage && !data.unusedEnv?.length}
+								role="status"
+							>
 								{envMessage?.text ??
 									(data.unusedEnv?.length
 										? t('{n} variable(s) inutilisée(s) détectée(s).', {
@@ -1336,7 +1341,7 @@
 		overflow: hidden;
 		margin-left: auto;
 		min-width: 0;
-		max-width: 65%;
+		max-width: 72%;
 		color: var(--color-label);
 		font-size: 0.72rem;
 		text-overflow: ellipsis;
@@ -1359,6 +1364,9 @@
 		color: var(--color-red);
 		font-family: var(--font-mono);
 		font-size: 0.75rem;
+	}
+	.message.neutral {
+		color: var(--color-label);
 	}
 	.message.ok {
 		color: var(--color-green);

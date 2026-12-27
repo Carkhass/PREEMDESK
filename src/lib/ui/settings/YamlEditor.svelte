@@ -114,7 +114,14 @@
 			await invalidateAll();
 		} else if (result?.errors) {
 			mark(result.errors);
-			notice = t('Rien n’a été écrit : corrige les lignes signalées.');
+			const first = result.errors[0];
+			notice = first
+				? t('Rien n’a été écrit ({line}{key} : {message}).', {
+						line: first.line ? `L${first.line} · ` : '',
+						key: first.key,
+						message: first.message
+					})
+				: t('Rien n’a été écrit : corrige les lignes signalées.');
 		} else {
 			notice = t('Enregistrement refusé ({reason}).', {
 				reason: status || t('serveur injoignable')
@@ -412,6 +419,7 @@
 		outline: 1px solid var(--acc);
 	}
 	.editor :global(.cm-scroller) {
+		overflow-x: auto;
 		font-family: var(--font-mono);
 		line-height: 1.55;
 	}
@@ -422,6 +430,9 @@
 		border-left-color: var(--acc);
 	}
 	.editor :global(.cm-gutters) {
+		position: sticky;
+		left: 0;
+		z-index: 2;
 		border-right: 1px solid var(--color-line-soft);
 		background: #000;
 		color: var(--color-label);

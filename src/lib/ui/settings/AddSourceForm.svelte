@@ -415,7 +415,9 @@
 						<span class="error font-mono">{errors.tileHref}</span>
 					{:else}
 						<span class="hint"
-							>{t('Celle de l’API par défaut. La tuile est surveillée à cette adresse.')}</span
+							>{sourceHasHttp
+								? t('Celle de l’API par défaut. La tuile est surveillée à cette adresse.')
+								: t('Saisis l’adresse web (http:// ou https://) à ouvrir et surveiller.')}</span
 						>
 					{/if}
 				</label>

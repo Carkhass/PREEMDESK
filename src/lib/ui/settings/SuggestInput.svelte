@@ -22,6 +22,19 @@
 			/** @type {HTMLElement} */ (event.currentTarget).closest('[popover]')
 		)?.hidePopover();
 	}
+	/** @param {FocusEvent | MouseEvent} event */
+	function openSuggestions(event) {
+		const pop = /** @type {HTMLElement | null} */ (
+			/** @type {HTMLElement} */ (event.currentTarget).parentElement?.querySelector('[popover]')
+		);
+		if (pop && !pop.matches(':popover-open')) {
+			try {
+				pop.showPopover();
+			} catch {
+				// Indisponible hors DOM.
+			}
+		}
+	}
 </script>
 
 <span class="suggest">
@@ -32,6 +45,8 @@
 		{placeholder}
 		aria-invalid={wrong}
 		bind:value
+		onfocus={openSuggestions}
+		onclick={openSuggestions}
 	/>
 	{#if options.length}
 		<CardMenu {id} label="" {title}>
