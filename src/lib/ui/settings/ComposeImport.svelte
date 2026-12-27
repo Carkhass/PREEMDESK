@@ -6,7 +6,7 @@
 	 * @type {{
 	 *   revision: number,
 	 *   onclose: () => void,
-	 *   onsource?: (kind: string, from?: { href?: string, name?: string }) => void
+	 *   onsource?: (kind: string, from?: { url?: string, href?: string, name?: string }) => void
 	 * }}
 	 */
 	let { revision, onclose, onsource } = $props();
@@ -122,8 +122,12 @@
 							<button
 								type="button"
 								class="cmd"
-								onclick={() => onsource(hint.kind, { href: hint.url, name: hint.name })}
-								>{t('CONFIGURER →')}</button
+								onclick={() =>
+									onsource(hint.kind, {
+										url: hint.url,
+										href: hint.href ?? hint.url,
+										name: hint.name
+									})}>{t('CONFIGURER →')}</button
 							>
 						{/if}
 					</div>
@@ -249,6 +253,12 @@
 				{#if plan && (selectedServices.size || selectedSources.size)}
 					<button
 						type="button"
+						class="cmd cw-chain-item"
+						disabled={busy || !compose.trim()}
+						onclick={() => run(false)}>{t('RÉANALYSER')}</button
+					>
+					<button
+						type="button"
 						class="cmd save cw-chain-item"
 						disabled={busy}
 						onclick={() => run(true)}>{t('IMPORTER')}</button
@@ -365,6 +375,13 @@
 		gap: 0.45rem;
 		color: var(--color-ink);
 		font-size: 0.82rem;
+		cursor: pointer;
+	}
+	.check-item input[type='checkbox'] {
+		flex: none;
+		width: 1rem;
+		height: 1rem;
+		accent-color: var(--acc);
 		cursor: pointer;
 	}
 	.muted,

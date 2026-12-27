@@ -3626,7 +3626,7 @@
 		flex: 1;
 		min-height: clamp(24rem, 64vh, 44rem);
 	}
-	@media (min-width: 761px) {
+	@media (min-width: 961px) {
 		.view-cell,
 		.scene-cell.view-cell {
 			min-height: 0;
@@ -4032,7 +4032,7 @@
 		color: var(--sec);
 	}
 
-	@media (max-width: 760px) {
+	@media (max-width: 960px) {
 		.labels {
 			grid-template-columns: minmax(0, 1fr);
 			height: auto;

@@ -308,6 +308,10 @@
 	.alert-root.back {
 		--trace: var(--color-green);
 	}
+	:global(body:has(.fs-backdrop)) .alert-root {
+		opacity: 0;
+		pointer-events: none;
+	}
 	.fx {
 		position: fixed;
 		inset: 0;

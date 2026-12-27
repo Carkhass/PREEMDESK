@@ -291,8 +291,8 @@
 	</div>
 </div>
 
-{#if message}
-	<p class="toast font-mono" role="status" class:with-drawer={libraryOpen && !borrowed}>
+{#if message && !(libraryOpen && !borrowed)}
+	<p class="toast font-mono" role="status">
 		{message}
 	</p>
 {/if}
@@ -576,9 +576,9 @@
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 0.35rem 0.55rem;
-		min-height: 3.5rem;
-		padding: 0.35rem 1rem;
+		gap: 0.3rem 0.45rem;
+		min-height: 3.35rem;
+		padding: 0.3rem 0.75rem;
 		border-bottom: 1px solid var(--acc);
 		background: rgb(4 4 8 / 0.96);
 		backdrop-filter: blur(8px);
@@ -638,10 +638,6 @@
 		text-align: center;
 		transform: translateX(-50%);
 		pointer-events: none;
-	}
-	.toast.with-drawer {
-		left: calc((100vw - min(23.5rem, 100vw - 2rem)) / 2);
-		max-width: min(42rem, calc(100vw - min(23.5rem, 100vw - 2rem) - 2rem));
 	}
 	.group {
 		display: flex;
@@ -736,8 +732,8 @@
 		gap: 0.6rem;
 	}
 	.drawer {
-		inset: calc(var(--bar-h, 3.75rem) + 0.5rem) 1rem 0.75rem auto;
-		z-index: 24;
+		inset: calc(var(--bar-h, 3.75rem) + 4.8rem) 1rem 0.75rem auto;
+		z-index: 26;
 		/* Plus étroite qu'un panneau de réglages : le desk se réduit à sa gauche (voir fitSheet). */
 		width: min(23.5rem, calc(100vw - 2rem));
 		display: flex;

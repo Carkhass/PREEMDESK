@@ -1,4 +1,5 @@
 <script>
+	import { tick } from 'svelte';
 	import { t } from '#lib/i18n/t.js';
 	import { cardVars } from '#lib/theme/appearance.js';
 	import { themeVars } from '#lib/theme/themes.js';
@@ -11,6 +12,8 @@
 	);
 
 	let password = $state('');
+	/** @type {HTMLInputElement | undefined} */
+	let passwordInput = $state();
 	let busy = $state(false);
 	let message = $state('');
 
@@ -29,7 +32,11 @@
 		busy = false;
 		// Une navigation complète : la page d'accueil se charge avec la nouvelle session.
 		if (result?.ok) location.assign(data.to);
-		else message = result?.message ?? t('Connexion impossible.');
+		else {
+			message = result?.message ?? t('Connexion impossible.');
+			await tick();
+			passwordInput?.focus();
+		}
 	}
 </script>
 
@@ -53,11 +60,12 @@
 							autocomplete="current-password"
 							autofocus
 							required
+							bind:this={passwordInput}
 							bind:value={password}
 						/>
 					</label>
 					<div class="login-foot">
-						<p class="message" role="status">{message}</p>
+						<p class="message" role="alert" aria-live="assertive">{message}</p>
 						<div class="cw-chain">
 							<button type="submit" class="cmd save cw-chain-item" disabled={busy || !password}
 								>{t('ENTRER')}</button

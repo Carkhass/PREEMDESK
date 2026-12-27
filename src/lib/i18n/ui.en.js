@@ -3859,5 +3859,6 @@ export const UI_EN = {
 	'Saisis l’adresse web (http:// ou https://) à ouvrir et surveiller.':
 		'Enter the web URL (http:// or https://) to open and monitor.',
 	'Rien n’a été écrit ({line}{key} : {message}).': 'Nothing written ({line}{key}: {message}).',
-	DÉFAUT: 'FAULT'
+	DÉFAUT: 'FAULT',
+	RÉANALYSER: 'RE-ANALYZE'
 };

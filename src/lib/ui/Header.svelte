@@ -1034,16 +1034,20 @@
 	}
 	.greet-face {
 		position: absolute;
-		inset: 0 auto 0 0;
+		inset: 0 0 0 0;
 		display: flex;
 		flex-direction: column;
 		justify-content: center;
+		max-width: 100%;
+		overflow: hidden;
 		white-space: nowrap;
 	}
 	.greet-word {
 		font-size: calc(2.2rem * var(--fit, 1));
 		/* Deux lignes, quand la place manque : « BONSOIR, » au-dessus du nom. */
 		white-space: pre;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	/* Sans animation, la salutation et le titre se relaient en fondu. */
 	.slot.fading .face {
@@ -1135,6 +1139,7 @@
 		border: 1px dashed var(--color-yellow);
 		color: var(--color-yellow);
 		letter-spacing: 0.14em;
+		white-space: nowrap;
 		background: rgb(0 0 0 / 0.7);
 	}
 	/* Sur le fond de la page, plus sombre qu'une carte : il leur faut plus de présence. */

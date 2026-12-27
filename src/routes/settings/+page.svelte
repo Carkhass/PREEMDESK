@@ -82,13 +82,29 @@
 
 	/** Ce que le formulaire d'ajout reprend d'une tuile : son service, son adresse, son hôte, son nom. */
 	let preset = $state(
-		/** @type {{ kind: string, href?: string, host?: string, name?: string } | null} */ (null)
+		/** @type {{ kind: string, url?: string, href?: string, host?: string, name?: string } | null} */ (
+			null
+		)
 	);
+	let copiedCode = $state('');
+
+	/** @param {string} key @param {string} value */
+	async function copyCode(key, value) {
+		try {
+			await navigator.clipboard.writeText(value);
+			copiedCode = key;
+			setTimeout(() => {
+				if (copiedCode === key) copiedCode = '';
+			}, 1800);
+		} catch {
+			// Sur HTTP sans presse-papiers, `.code.select` reste sélectionnable au clic.
+		}
+	}
 
 	/**
 	 * Depuis la fiche d'un service : sa source dans l'onglet API, ou le formulaire d'ajout prérempli.
 	 * @param {string} kind
-	 * @param {{ href?: string, name?: string }} [from]
+	 * @param {{ url?: string, href?: string, name?: string }} [from]
 	 */
 	async function openSource(kind, from = {}) {
 		tab = 'sources';
@@ -767,14 +783,40 @@
 							{t('Le niveau se règle dans le YAML')} (<code>assistant.mcp.level</code>).
 						</p>
 						{#if mcpToken}
+							{@const mcpUrl = `${location.origin}/mcp`}
+							{@const mcpHeader = `Authorization: Bearer ${mcpToken}`}
 							<p class="text">{t('L’adresse et l’en-tête à donner à ton agent :')}</p>
-							<pre class="code select">{location.origin}/mcp</pre>
-							<pre class="code select">Authorization: Bearer {mcpToken}</pre>
+							<div class="code-row">
+								<pre class="code select">{mcpUrl}</pre>
+								<button
+									type="button"
+									class="cmd copy-btn"
+									onclick={() => copyCode('mcp-url', mcpUrl)}
+									>{copiedCode === 'mcp-url' ? t('COPIÉ') : t('COPIER')}</button
+								>
+							</div>
+							<div class="code-row">
+								<pre class="code select">{mcpHeader}</pre>
+								<button
+									type="button"
+									class="cmd copy-btn"
+									onclick={() => copyCode('mcp-hdr', mcpHeader)}
+									>{copiedCode === 'mcp-hdr' ? t('COPIÉ') : t('COPIER')}</button
+								>
+							</div>
 							<details class="text">
 								<summary>{t('Commande prête à l’emploi pour Claude Code ou Gemini CLI')}</summary>
 								{#each ['claude', 'gemini'] as agent (agent)}
-									<pre
-										class="code select">{agent} mcp add --transport http preemdesk {location.origin}/mcp --header "Authorization: Bearer {mcpToken}"</pre>
+									{@const cmd = `${agent} mcp add --transport http preemdesk ${mcpUrl} --header "${mcpHeader}"`}
+									<div class="code-row">
+										<pre class="code select">{cmd}</pre>
+										<button
+											type="button"
+											class="cmd copy-btn"
+											onclick={() => copyCode(`mcp-${agent}`, cmd)}
+											>{copiedCode === `mcp-${agent}` ? t('COPIÉ') : t('COPIER')}</button
+										>
+									</div>
 								{/each}
 							</details>
 						{/if}
@@ -811,13 +853,39 @@
 							)}
 						</p>
 						{#if eventsToken}
+							{@const eventsUrl = `${location.origin}/api/events`}
+							{@const eventsHeader = `Authorization: Bearer ${eventsToken}`}
+							{@const eventsCurl = `curl -X POST ${eventsUrl} -H "${eventsHeader}" -H "Content-Type: application/json" -d '{"source":"restic","level":"warning","title":"Backup NAS","message":"${t('Vérifier le dépôt')}"}'`}
 							<p class="text">{t('L’adresse et l’en-tête à donner à tes scripts :')}</p>
-							<pre class="code select">{location.origin}/api/events</pre>
-							<pre class="code select">Authorization: Bearer {eventsToken}</pre>
+							<div class="code-row">
+								<pre class="code select">{eventsUrl}</pre>
+								<button
+									type="button"
+									class="cmd copy-btn"
+									onclick={() => copyCode('ev-url', eventsUrl)}
+									>{copiedCode === 'ev-url' ? t('COPIÉ') : t('COPIER')}</button
+								>
+							</div>
+							<div class="code-row">
+								<pre class="code select">{eventsHeader}</pre>
+								<button
+									type="button"
+									class="cmd copy-btn"
+									onclick={() => copyCode('ev-hdr', eventsHeader)}
+									>{copiedCode === 'ev-hdr' ? t('COPIÉ') : t('COPIER')}</button
+								>
+							</div>
 							<details class="text">
 								<summary>{t('Exemple curl prêt à l’emploi')}</summary>
-								<pre
-									class="code select">{`curl -X POST ${location.origin}/api/events -H "Authorization: Bearer ${eventsToken}" -H "Content-Type: application/json" -d '{"source":"restic","level":"warning","title":"Backup NAS","message":"${t('Vérifier le dépôt')}"}'`}</pre>
+								<div class="code-row">
+									<pre class="code select">{eventsCurl}</pre>
+									<button
+										type="button"
+										class="cmd copy-btn"
+										onclick={() => copyCode('ev-curl', eventsCurl)}
+										>{copiedCode === 'ev-curl' ? t('COPIÉ') : t('COPIER')}</button
+									>
+								</div>
 							</details>
 						{/if}
 						<div class="login-foot">
@@ -1282,11 +1350,26 @@
 		overflow-x: auto;
 		background: #000;
 	}
-	/* Un jeton à copier : il passe à la ligne, et un clic le sélectionne en entier (pas de presse-papiers en http). */
+	/* Un jeton à copier : retour propre aux mots ou défilement horizontal, sélectionnable en entier au clic. */
 	.code.select {
+		flex: 1;
+		min-width: 0;
 		white-space: pre-wrap;
-		overflow-wrap: anywhere;
+		overflow-wrap: break-word;
+		word-break: normal;
 		user-select: all;
+	}
+	.code-row {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.4rem;
+		margin-top: 0.35rem;
+	}
+	.copy-btn {
+		flex: none;
+		min-height: 2rem;
+		padding: 0 0.55rem;
+		font-size: 0.68rem;
 	}
 	details .code {
 		margin-top: 0.5rem;
@@ -1341,7 +1424,7 @@
 		overflow: hidden;
 		margin-left: auto;
 		min-width: 0;
-		max-width: 72%;
+		max-width: 78%;
 		color: var(--color-label);
 		font-size: 0.72rem;
 		text-overflow: ellipsis;
@@ -1354,12 +1437,13 @@
 	}
 	.login-foot {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: flex-end;
-		gap: 0.8rem;
+		gap: 0.6rem 0.8rem;
 	}
 	.message {
-		flex: 1;
+		flex: 1 1 14rem;
 		margin: 0;
 		color: var(--color-red);
 		font-family: var(--font-mono);

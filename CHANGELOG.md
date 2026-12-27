@@ -5,6 +5,18 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Tour 4 — Tablette `POULS`, mode édition, Compose, `/login`, `/settings` et Boîte noire.**
+  - `POULS` en tablette portrait (`<= 960 px`, dont `768×1024`) : empilement propre du dock et de la scène (fini le
+    débordement horizontal et l’écrasement du biomoniteur).
+  - Mode édition & `AlertTab` : suppression du doublon de bandeau de statut quand la bibliothèque est ouverte,
+    positionnement de `#edit-library` sous l’horloge de l’en-tête, masquage propre de la languette `ALERTE` sous le
+    plein écran `TOPOLOGIE`, badge `EN PARTIE FACTICE` sur une seule ligne, et salutation d’en-tête bornée à `1280 px`.
+  - Import `docker-compose.yml` : `CONFIGURER →` sépare l’URL API (`host:port`) de l’URL de tuile Traefik détectée,
+    ajout du bouton `RÉANALYSER` et cases à cocher accentuées.
+  - `/login`, `/settings` & Boîte noire : reprise du focus sur erreur mot de passe dans `/login`, boutons `COPIER` et
+    retour à la ligne sans coupure de mots sur les extraits MCP/Webhook (`ADMIN`), pied de formulaire flexible, et
+    hauteur auto de la modale `BOÎTE NOIRE` sans vide vertical.
+
 ## 0.13.2 — 27 décembre 2026
 
 - **Parcours premier démarrage & ergonomie (`/settings`, `POULS`, plateau, recherche).**

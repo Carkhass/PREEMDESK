@@ -733,11 +733,10 @@
 <style>
 	.blackbox {
 		position: fixed;
-		inset: 3vh 4vw;
-		width: auto;
+		width: min(100rem, 92vw);
 		max-width: 100rem;
 		height: auto;
-		max-height: none;
+		max-height: 94vh;
 		margin: auto;
 		padding: 0;
 		overflow: hidden;

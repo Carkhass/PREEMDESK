@@ -22,7 +22,7 @@
 	 *   groups: { group: string, items: Record<string, any>[] }[],
 	 *   revision: number,
 	 *   states?: Map<string, { kind?: string, configured?: boolean, secrets: Record<string, { set: boolean, env: string | null, locked: boolean }> }>,
-	 *   preset?: { kind: string, href?: string, host?: string, name?: string } | null,
+	 *   preset?: { kind: string, url?: string, href?: string, host?: string, name?: string } | null,
 	 *   onclose: () => void
 	 * }}
 	 * `states` : ce que le serveur sait des clés de chaque service, dont celles qu'impose l'environnement
@@ -116,8 +116,12 @@
 			template = '';
 			name = fallback;
 			conn = chosen ? formValues(chosen, undefined) : {};
-			if (chosen && preset?.href && chosen.fields.some((field) => field.key === 'url')) {
-				conn.url = preset.href;
+			if (
+				chosen &&
+				(preset?.url || preset?.href) &&
+				chosen.fields.some((field) => field.key === 'url')
+			) {
+				conn.url = preset.url ?? preset.href;
 			}
 			if (
 				chosen &&
