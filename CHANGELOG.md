@@ -5,6 +5,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+## 0.13.2 — 27 décembre 2026
+
 - **Parcours premier démarrage & ergonomie (`/settings`, `POULS`, plateau, recherche).**
   - Scan réseau : `GET /api/settings/scan` via `requireSessionRead` (fini le `403` à l’ouverture), pré-remplissage de
     `host` (`apcupsd`/`nut`) et case Services décochée par défaut sur les sources sans interface HTTP (`docker`,
