@@ -913,7 +913,9 @@ format Anthropic en second adaptateur, fait), clé dans `.env`, mêmes gardes qu
       `{ … }` sur plusieurs lignes, un alignement ou un commentaire loin de la modification restent tels quels. Relu, le
       résultat doit donner les mêmes données que l'écriture de la bibliothèque, sinon c'est elle qui sert. Une liste en
       bloc aussi (les cartes d'une disposition) : chaque élément inchangé garde son texte, et dans la carte modifiée,
-      chaque clé inchangée (`sources: [gitea]` ne devient plus `[ gitea ]`, `mergeSeq`).
+      chaque clé inchangée (`sources: [gitea]` ne devient plus `[ gitea ]`, `mergeSeq`). Le commentaire d'une valeur
+      compte dans la comparaison : déplacé, il s'écrit. Une disposition ne garde que `columns` ou `plateau`, à la place de
+      l'ancienne clé ; un fichier qui a les deux n'en garde qu'une, avec les commentaires des deux (`writeFormat`).
   11. **Finitions.** Fait : au doigt, le nom de la source dans l'étiquette (« Changer de source », « Machines de la
       carte ») porte une zone de 44 px, comme les titres-liens et les flèches ↗ ; les boutons AJOUTER se nomment
       « Ajouter Onduleur » (le champ de l'en-tête l'était déjà) ; bibliothèque ouverte, le desk se réduit à sa gauche
