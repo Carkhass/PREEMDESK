@@ -73,6 +73,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   toujours à la souris et au clavier.
 - **Sauvegardes Proxmox vers PBS.** La taille d’un conteneur s’affiche, toutes archives additionnées, au lieu de « — ».
 - **Services.** Le nom d’un service passe de nouveau avant sa mesure : il n’est plus coupé en 1920 × 1080.
+- **Panels LCD.**
+  - Tuile DNS en anneau : le pourcentage seul au centre, « bloquées » dessous, plus rien sur l’anneau.
 
 ## 0.13.3 — 28 décembre 2026
 

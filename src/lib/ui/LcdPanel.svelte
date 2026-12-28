@@ -713,12 +713,12 @@
 							{@const blockedPct = Math.round((sum.ratio ?? 0) * 100)}
 							{#if tile.view === 'ring'}
 								<div class="lcd-rings single">
+									<!-- Le chiffre seul au centre : une phrase y déborderait sur l'anneau. -->
 									{@render lcdRing(
-										blockedPct,
-										'DNS',
+										sum.ratio === undefined ? null : blockedPct,
+										sum.ratio === undefined ? sum.short || 'DNS' : t('bloquées'),
 										'var(--sec)',
-										d.stats?.[0]?.value ? String(d.stats[0].value) : '',
-										sum.short || `${blockedPct}%`
+										d.stats?.[0]?.value ? String(d.stats[0].value) : ''
 									)}
 								</div>
 							{:else}
