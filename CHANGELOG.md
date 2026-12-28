@@ -54,6 +54,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   journal s’affiche.
 - **Test de débit.** Une erreur du serveur ne compte plus comme une mesure.
 - **wg-easy.** L’aide annonce les versions réellement lues, 13 et 14.
+- **Incidents.** Un conteneur et sa tuile comptent pour un seul service touché : le biomoniteur, le dock et l’alerte
+  donnent le même nombre.
 - **README et captures (FR et EN).** Mise à jour de `README.md` et `README.fr.md` (86 sources, KVM sur IP, imprimantes
   3D, sauvegardes externes, Syncthing/S3, CI/n8n, Ollama, Topologie Plan 2D et export anonymisé, Réseau
   local/Wake-on-LAN, panels LCD, webhook d’événements, Prometheus `/metrics`), nouvelles captures `desk`, `pulse` et

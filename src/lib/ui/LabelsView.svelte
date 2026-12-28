@@ -426,7 +426,10 @@
 	function touchedOf(incident) {
 		return [...incident.touched]
 			.sort((a, b) => Number(b.down) - Number(a.down))
-			.map((item) => ({ ...item, cards: cardsOf(item.name) }));
+			.map((item) => ({
+				...item,
+				cards: [item.name, ...(item.container ? [item.container] : [])].flatMap(cardsOf)
+			}));
 	}
 	/** Les cartes touchées par un incident, une fois chacune. @param {import('#lib/providers/impact.js').Incident} incident */
 	const cardsHit = (incident) => [

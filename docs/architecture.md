@@ -313,7 +313,10 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   épouse le desk hors du flux (dans le flux, le desk prenait sa hauteur et la page défilait) ; TRIAGE / RUBRIQUE et ◇ GARDER écrits aussitôt (`deskLabels`). Lot 2, fait : `impactChain()`
   (`src/lib/providers/impact.js`, pure et testée) : chaque maillon sous ce qui le porte (hôte Proxmox, invités, conteneurs
   sous l'invité Docker ou sous celui qui leur prête son réseau, tuiles sous leur conteneur ou leur invité, assemblés par
-  `groupByManager`), une panne sans parent tombé est une racine ; la carte Services en sort `incidents`. Tiroir
+  `groupByManager`), une panne sans parent tombé est une racine ; la carte Services en sort `incidents`. Dans `touched`,
+  un conteneur et la tuile qu'il porte (lien parent, pas le nom) ne font qu'un : la tuile reste, avec la panne de l'un ou
+  de l'autre et le nom du conteneur (`container`) ; un conteneur sans tuile compte seul. Tiroir, dock et alerte lisent ce
+  même nombre ; la boîte noire garde les deux maillons, chacun sa ligne. Tiroir
   d'incident en tête de la scène : la chaîne, la racine qui bat, ce qui tombe avec elle et la carte de chacun (OUVRIR,
   par le champ `cards` de la fiche de la source du même nom), OUVRIR LES CARTES TOUCHÉES, RÉDUIRE, et une pastille
   ⚠ INCIDENT en tête du dock pour le rouvrir. Fait aussi : les tuiles tombées avec la racine

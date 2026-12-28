@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { foldIncidents } from '../src/lib/providers/alerts.js';
+import { groupByManager } from '../src/lib/providers/managers.js';
 
 /** La démo, puis le serveur aux sources factices et ses faux services (`start-server.mjs`). */
 const DEMO = Number(process.env.E2E_PORT || '4174');
@@ -109,6 +111,69 @@ test.describe('avec les sources factices', () => {
 		// Juste après une écriture de l'interface, le serveur ignore les changements du fichier.
 		await page.waitForTimeout(2000);
 		await configure(page, original);
+	});
+
+	test('incident : la languette, le tiroir et l’alerte disent le même nombre', async ({ page }) => {
+		// Un tunnel tombe avec trois services, chacun son conteneur et sa tuile, et un conteneur sans tuile.
+		const carriers = { Sonarr: 'sonarr', Radarr: 'radarr', Console: 'pikvm' };
+		const names = Object.keys(carriers);
+		const clients = [...Object.values(carriers), 'flaresolverr'];
+		const { incidents } = groupByManager({
+			services: names.map((name) => ({ name, state: 'off', meta: 'hors ligne' })),
+			items: Object.entries(carriers).map(([name, container]) => ({ name, container })),
+			containers: [
+				{ name: 'gluetun', state: 'failing', reason: 'code 1' },
+				...clients.map((name) => ({ name, state: 'running' }))
+			],
+			tunnels: [{ name: 'gluetun', clients }]
+		});
+		const alerts = foldIncidents(
+			names.map((name) => ({
+				id: `service:${name}`,
+				title: `${name} ne répond plus`,
+				meta: '',
+				severity: 'critical'
+			})),
+			incidents
+		);
+		for (const [type, patch] of /** @type {const} */ ([
+			['services', { data: { incidents } }],
+			['alerts', { data: { alerts } }],
+			// La sonde de « Console », retrouvée par le nom de son conteneur : l'incident la range sous lui.
+			['kvm', { status: 'down', data: {} }]
+		]))
+			await page.route(new RegExp(`/api/widgets/${type}\\?`), async (route) => {
+				const response = await route.fetch();
+				const widget = await response.json();
+				await route.fulfill({
+					response,
+					json: { ...widget, ...patch, data: { ...widget.data, ...patch.data } }
+				});
+			});
+		await configure(
+			page,
+			original
+				.replace(
+					'services: []',
+					'services: [{ group: Test, items: [{ name: Sonarr, href: "http://127.0.0.1:9" }] }]'
+				)
+				// Biomoniteur masqué : le dock montre alors l'incident, avec son propre compte.
+				.replace('labels: {}', 'labels: { bio: false }')
+				.trimEnd() +
+				'\n    - { id: cartes, name: CARTES, columns: [1fr], widgets: [{ type: services, col: 1 }, { type: alerts, col: 1 }] }\n'
+		);
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await page.goto('/?desk=vue');
+		const drawer = page.getByRole('region', { name: 'Incidents' });
+		// Au retour sur l'onglet, la page relit ses cartes : la panne arrive (dès que la page écoute).
+		await expect(async () => {
+			await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+			await expect(drawer.locator('.root-line')).toContainText('gluetun', { timeout: 1000 });
+		}).toPass();
+		await expect(drawer.locator('.root-why')).toContainText('4 touchés');
+		await expect(drawer.locator('.hit')).toHaveCount(4);
+		await expect(page.getByText('gluetun tombé, 4 services touchés').first()).toBeVisible();
+		await expect(page.locator('.inc-h .v')).toHaveText('4 touchés');
 	});
 
 	test('en-tête : beaucoup de desks passent à la ligne, jamais sur le logo', async ({ page }) => {

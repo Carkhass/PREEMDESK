@@ -5,7 +5,7 @@
  * tout ce qui dépend d'elle. Une panne sous une autre n'en fait pas un second : « une panne, une alerte ».
  * @typedef {'host' | 'guest' | 'container' | 'service' | 'mount'} LinkKind
  * @typedef {{ id: string, name: string, kind: LinkKind, parent?: string, parents?: string[], down?: boolean, reason?: string }} Link
- * @typedef {{ name: string, kind: LinkKind, down: boolean }} Touched
+ * @typedef {{ name: string, kind: LinkKind, down: boolean, container?: string }} Touched `container` : pour une tuile, le conteneur touché qui la porte, compté avec elle.
  * @typedef {{ root: { name: string, kind: LinkKind, reason?: string }, path: { name: string, kind: LinkKind }[], touched: Touched[] }} Incident
  */
 
@@ -70,17 +70,44 @@ export function impactChain(links) {
 		}
 		return found;
 	};
+	/**
+	 * Ce qu'une racine touche, chaque chose une fois : un conteneur et la tuile qu'il sert sont le même service. La
+	 * tuile reste, avec sa panne ou celle du conteneur ; un conteneur sans tuile compte pour lui-même.
+	 * @param {Link} root
+	 * @returns {Touched[]}
+	 */
+	const touchedBy = (root) => {
+		const found = descendants(root);
+		const containers = new Set(found.filter((link) => link.kind === 'container'));
+		/** @type {Map<Link, Link>} */
+		const carriers = new Map();
+		for (const link of found) {
+			if (link.kind !== 'service') continue;
+			const carrier = parentsOf(link)
+				.map((id) => byId.get(id))
+				.find((parent) => parent && containers.has(parent));
+			if (carrier) carriers.set(link, carrier);
+		}
+		const shown = new Set(carriers.values());
+		return found
+			.filter((link) => !shown.has(link))
+			.map((link) => {
+				const carrier = carriers.get(link);
+				return {
+					name: link.name,
+					kind: link.kind,
+					down: Boolean(link.down || carrier?.down),
+					...(carrier ? { container: carrier.name } : {})
+				};
+			});
+	};
 	return (
 		links
 			.filter((link) => link.down && !hasDownAncestor(link))
 			.map((root) => ({
 				root: { name: root.name, kind: root.kind, ...(root.reason ? { reason: root.reason } : {}) },
 				path: primaryPath(root).map(({ name, kind }) => ({ name, kind })),
-				touched: descendants(root).map(({ name, kind, down }) => ({
-					name,
-					kind,
-					down: Boolean(down)
-				}))
+				touched: touchedBy(root)
 			}))
 			// Ce qui emporte le plus d'abord.
 			.sort((a, b) => b.touched.length - a.touched.length)
