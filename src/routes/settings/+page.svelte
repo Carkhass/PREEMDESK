@@ -370,13 +370,35 @@
 
 	/* ---------- Nettoyage des variables .env inutilisées ---------- */
 	let envMessage = $state(/** @type {{ ok: boolean, text: string } | null} */ (null));
-	async function pruneEnv() {
+	/** Un double-clic, même lent, ne confirme pas. */
+	const PRUNE_GUARD_MS = 600;
+	const PRUNE_DISARM_MS = 8000;
+	/** Les variables qui attendent CONFIRMER, figées au premier clic. @type {{ names: string[], at: number } | null} */
+	let pruning = $state.raw(null);
+	$effect(() => {
+		if (!pruning) return;
+		const timer = setTimeout(() => (pruning = null), PRUNE_DISARM_MS);
+		return () => clearTimeout(timer);
+	});
+	/** Premier clic : le bouton devient CONFIRMER, sans bouger ; le second retire. @param {MouseEvent} event */
+	function pressPrune(event) {
+		if (!pruning) {
+			envMessage = null;
+			pruning = { names: data.unusedEnv ?? [], at: Date.now() };
+		} else if (event.detail <= 1 && Date.now() - pruning.at >= PRUNE_GUARD_MS) {
+			const { names } = pruning;
+			pruning = null;
+			pruneEnv(names);
+		}
+	}
+	/** @param {string[]} names */
+	async function pruneEnv(names) {
 		busy = true;
 		envMessage = null;
 		const response = await fetch('/api/settings/env', {
 			method: 'DELETE',
 			headers: { 'Content-Type': 'application/json' },
-			body: '{}'
+			body: JSON.stringify({ names })
 		}).catch(() => null);
 		const result = await response?.json().catch(() => null);
 		busy = false;
@@ -434,6 +456,12 @@
 		}
 	}
 </script>
+
+{#snippet codeText(/** @type {string} */ text)}
+	<pre class="code select">{#each text.split(' ') as word, i (i)}{i ? ' ' : ''}<span
+				>{#each word.split(/(?<=[^/]\/|,)(?!\/)/) as part, j (j)}{part}<wbr />{/each}</span
+			>{/each}</pre>
+{/snippet}
 
 <svelte:head>
 	<title>{t('API et services')} · {data.title} · Preemdesk</title>
@@ -787,7 +815,7 @@
 							{@const mcpHeader = `Authorization: Bearer ${mcpToken}`}
 							<p class="text">{t('L’adresse et l’en-tête à donner à ton agent :')}</p>
 							<div class="code-row">
-								<pre class="code select">{mcpUrl}</pre>
+								{@render codeText(mcpUrl)}
 								<button
 									type="button"
 									class="cmd copy-btn"
@@ -796,7 +824,7 @@
 								>
 							</div>
 							<div class="code-row">
-								<pre class="code select">{mcpHeader}</pre>
+								{@render codeText(mcpHeader)}
 								<button
 									type="button"
 									class="cmd copy-btn"
@@ -809,7 +837,7 @@
 								{#each ['claude', 'gemini'] as agent (agent)}
 									{@const cmd = `${agent} mcp add --transport http preemdesk ${mcpUrl} --header "${mcpHeader}"`}
 									<div class="code-row">
-										<pre class="code select">{cmd}</pre>
+										{@render codeText(cmd)}
 										<button
 											type="button"
 											class="cmd copy-btn"
@@ -858,7 +886,7 @@
 							{@const eventsCurl = `curl -X POST ${eventsUrl} -H "${eventsHeader}" -H "Content-Type: application/json" -d '{"source":"restic","level":"warning","title":"Backup NAS","message":"${t('Vérifier le dépôt')}"}'`}
 							<p class="text">{t('L’adresse et l’en-tête à donner à tes scripts :')}</p>
 							<div class="code-row">
-								<pre class="code select">{eventsUrl}</pre>
+								{@render codeText(eventsUrl)}
 								<button
 									type="button"
 									class="cmd copy-btn"
@@ -867,7 +895,7 @@
 								>
 							</div>
 							<div class="code-row">
-								<pre class="code select">{eventsHeader}</pre>
+								{@render codeText(eventsHeader)}
 								<button
 									type="button"
 									class="cmd copy-btn"
@@ -878,7 +906,7 @@
 							<details class="text">
 								<summary>{t('Exemple curl prêt à l’emploi')}</summary>
 								<div class="code-row">
-									<pre class="code select">{eventsCurl}</pre>
+									{@render codeText(eventsCurl)}
 									<button
 										type="button"
 										class="cmd copy-btn"
@@ -929,26 +957,53 @@
 						{/if}
 						<div class="login-foot">
 							<p
-								class="message"
+								class="message stacked"
 								class:ok={envMessage?.ok}
 								class:neutral={!envMessage && !data.unusedEnv?.length}
+								id="prune-env"
 								role="status"
 							>
-								{envMessage?.text ??
-									(data.unusedEnv?.length
-										? t('{n} variable(s) inutilisée(s) détectée(s).', {
-												n: data.unusedEnv.length
-											})
-										: t('Aucune variable inutilisée dans .env.'))}
+								<span class:off={pruning}
+									>{envMessage?.text ??
+										(data.unusedEnv?.length
+											? t('{n} variable(s) inutilisée(s) détectée(s).', {
+													n: data.unusedEnv.length
+												})
+											: t('Aucune variable inutilisée dans .env.'))}</span
+								>
+								{#if data.unusedEnv?.length}
+									<span class:off={!pruning}
+										>{t('Retirer {n} variable(s) de .env ? Leurs valeurs seront perdues.', {
+											n: pruning?.names.length ?? data.unusedEnv.length
+										})}</span
+									>
+								{/if}
 							</p>
 							{#if data.unusedEnv?.length}
 								<div class="cw-chain">
 									<button
 										type="button"
-										class="cmd save cw-chain-item"
+										class="cmd cw-chain-item prune"
+										class:save={!pruning}
+										class:danger={pruning}
 										disabled={busy}
-										onclick={pruneEnv}>{t('NETTOYER ({n})', { n: data.unusedEnv.length })}</button
+										aria-describedby="prune-env"
+										onclick={pressPrune}
+										onblur={() => (pruning = null)}
+										onkeydown={(event) => {
+											if (event.key === 'Escape') pruning = null;
+											// Entrée tenue enfoncée répète le clic : elle ne confirme pas.
+											if (event.repeat) event.preventDefault();
+										}}
 									>
+										<span class:off={pruning}
+											>{t('NETTOYER ({n})', { n: data.unusedEnv.length })}</span
+										><span class:off={!pruning}
+											>{t('CONFIRMER ({n})', {
+												n: pruning?.names.length ?? data.unusedEnv.length
+											})}</span
+										>
+									</button>
 								</div>
 							{/if}
 						</div>
@@ -1350,14 +1405,18 @@
 		overflow-x: auto;
 		background: #000;
 	}
-	/* Un jeton à copier : retour propre aux mots ou défilement horizontal, sélectionnable en entier au clic. */
+	/* Un jeton à copier : entier, à la ligne entre deux mots ; un mot plus long que la
+	   ligne se coupe après un `/` ou une virgule, sinon où il faut. Sélectionnable en entier au clic. */
 	.code.select {
 		flex: 1;
 		min-width: 0;
 		white-space: pre-wrap;
-		overflow-wrap: break-word;
-		word-break: normal;
+		overflow-wrap: anywhere;
 		user-select: all;
+	}
+	.code.select span {
+		display: inline-block;
+		max-width: 100%;
 	}
 	.code-row {
 		display: flex;
@@ -1498,6 +1557,29 @@
 		background: var(--acc-fill);
 		color: #000;
 		font-weight: 700;
+	}
+	.danger,
+	.danger:hover:not(:disabled) {
+		background: var(--color-red);
+		color: #fff;
+		font-weight: 700;
+	}
+	/* Les libellés l'un sur l'autre, et le message avec sa question : CONFIRMER tombe sous le pointeur. */
+	.prune {
+		display: inline-grid;
+		justify-items: center;
+	}
+	.stacked {
+		display: grid;
+		align-items: end;
+	}
+	.prune > span,
+	.stacked > span {
+		grid-area: 1 / 1;
+	}
+	.prune .off,
+	.stacked .off {
+		visibility: hidden;
 	}
 	@media (pointer: coarse) {
 		.cmd {

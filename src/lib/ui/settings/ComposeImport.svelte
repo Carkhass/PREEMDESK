@@ -123,7 +123,7 @@
 						{#if hint.configured}
 							<span class="tag font-mono">{t('déjà connectée')}</span>
 						{:else}
-							<button type="button" class="cmd" onclick={() => configure(hint)}
+							<button type="button" class="cmd cw-chain-item" onclick={() => configure(hint)}
 								>{t('CONFIGURER →')}</button
 							>
 						{/if}
@@ -223,7 +223,7 @@
 							{#if hint.configured}
 								<span class="tag font-mono">{t('déjà connectée')}</span>
 							{:else if onsource}
-								<button type="button" class="cmd" onclick={() => configure(hint)}
+								<button type="button" class="cmd cw-chain-item" onclick={() => configure(hint)}
 									>{t('CONFIGURER →')}</button
 								>
 							{/if}
@@ -423,5 +423,30 @@
 	}
 	.ml-auto {
 		margin-left: auto;
+	}
+	.cmd {
+		min-height: 2.2rem;
+		background: rgb(255 255 255 / 0.13);
+		color: var(--color-bright);
+		font-size: 0.72rem;
+	}
+	.cmd:hover:not(:disabled) {
+		background: rgb(255 255 255 / 0.2);
+		color: #fff;
+	}
+	.cmd:disabled {
+		opacity: 0.45;
+		cursor: default;
+	}
+	.save,
+	.save:hover:not(:disabled) {
+		background: var(--acc-fill);
+		color: #000;
+		font-weight: 700;
+	}
+	@media (pointer: coarse) {
+		.cmd {
+			min-height: 44px;
+		}
 	}
 </style>

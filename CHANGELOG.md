@@ -46,6 +46,10 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   même sans sonde.
 - **En-tête.** Les desks trop nombreux passent à la ligne au lieu de couvrir le logo.
 - **KVM.** La carte suit l’état après une impulsion, notée dans le Terminal. Titre `KVM//PIKVM`.
+- **Réglages.**
+  - `NETTOYER` demande confirmation et ne retire de `.env` que les variables affichées.
+  - Des cases cochées vite ne se perdent plus.
+  - Boutons de l’import Compose et extraits à copier corrigés.
 
 ## 0.13.2 — 27 décembre 2026
 

@@ -2176,6 +2176,12 @@ export const UI_EN = {
 	},
 	'Aucune variable inutilisée dans .env.': 'No unused variables in .env.',
 	'NETTOYER ({n})': 'CLEAN UP ({n})',
+	'CONFIRMER ({n})': 'CONFIRM ({n})',
+	'Retirer {n} variable(s) de .env ? Leurs valeurs seront perdues.': {
+		one: 'Remove {n} variable from .env? Its value will be lost.',
+		other: 'Remove {n} variables from .env? Their values will be lost.'
+	},
+	'Liste de variables attendue': 'List of variables expected',
 	'DÉCLARER ÉTEINT': 'MARK AS OFF',
 
 	// Caractère de l'assistant

@@ -211,4 +211,105 @@ test.describe('avec les sources factices', () => {
 		expect(await (await page.request.get(`${FAKE}/pulses`)).json()).toEqual(['kvm-a off']);
 		await page.request.put(`${FAKE}/kvm-a`, { data: { power: true } });
 	});
+
+	test('onglets de POULS : des coches rapides s’enregistrent toutes', async ({ page }) => {
+		/** @type {number[]} */
+		const statuses = [];
+		page.on('response', (response) => {
+			if (response.url().endsWith('/api/config')) statuses.push(response.status());
+		});
+		// Un serveur lent : la page n'a pas relu le fichier quand la coche suivante part.
+		await page.route('**/api/config', async (route) => {
+			const response = await route.fetch();
+			await new Promise((resolve) => setTimeout(resolve, 300));
+			await route.fulfill({ response });
+		});
+		await page.goto('/?desk=vue');
+		await page.getByRole('button', { name: 'Ajouter ou retirer des onglets' }).click();
+		const free = page.locator('input[type="checkbox"]:not(:checked)');
+		const names = (
+			await free.evaluateAll((list) =>
+				list.slice(0, 3).map((box) => box.closest('label')?.textContent?.trim() ?? '')
+			)
+		).filter(Boolean);
+		expect(names).toHaveLength(3);
+		for (const name of names) await page.getByRole('checkbox', { name, exact: true }).check();
+		await expect.poll(() => statuses.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(3);
+		await page.waitForTimeout(1500);
+		// Relue sur le serveur, la page garde les trois.
+		await page.reload();
+		await page.getByRole('button', { name: 'Ajouter ou retirer des onglets' }).click();
+		for (const name of names)
+			await expect(page.getByRole('checkbox', { name, exact: true })).toBeChecked();
+		expect(statuses.filter((status) => status !== 200)).toEqual([]);
+	});
+
+	test('NETTOYER : confirme sur place, et n’envoie que la liste affichée', async ({ page }) => {
+		// Plus rien ne cite KVM_LOGIN : elle devient une variable à retirer.
+		await configure(page, original.replaceAll('"${KVM_LOGIN}"', 'exemple'));
+		/** @type {any[]} */
+		const sent = [];
+		// Le fichier `.env` sert aux autres tests : la demande s'arrête ici.
+		await page.route('**/api/settings/env', (route) => {
+			sent.push(route.request().postDataJSON());
+			return route.fulfill({ json: { ok: true, removed: ['KVM_LOGIN'] } });
+		});
+		await page.goto('/settings');
+		await page.getByRole('button', { name: 'ADMIN', exact: true }).click();
+		const clean = page.locator('button.prune');
+		await expect(clean).toHaveAccessibleName('NETTOYER (1)');
+		await clean.scrollIntoViewIfNeeded();
+		const before = await clean.boundingBox();
+		await clean.dblclick();
+		await expect(clean).toHaveAccessibleName('CONFIRMER (1)');
+		expect(await clean.boundingBox()).toEqual(before);
+		await page.waitForTimeout(700);
+		await page.keyboard.press('Escape');
+		await expect(clean).toHaveAccessibleName('NETTOYER (1)');
+		expect(sent).toEqual([]);
+
+		await clean.click();
+		await page.waitForTimeout(700);
+		await clean.click();
+		await expect.poll(() => sent).toEqual([{ names: ['KVM_LOGIN'] }]);
+	});
+
+	test('réglages : import Compose lisible, extraits sans mot coupé', async ({ page }) => {
+		await page.goto('/settings');
+		await page.getByRole('button', { name: /^SERVICES ·/ }).click();
+		await page.getByRole('button', { name: 'IMPORTER DOCKER COMPOSE' }).first().click();
+		await page.locator('#import-compose').fill('services: { a: { image: nginx } }');
+		const button = page.getByRole('button', { name: 'ANALYSER', exact: true });
+		await expect(button).toBeEnabled();
+		await expect(button).toHaveCSS('color', 'rgb(0, 0, 0)');
+
+		// Un jeton factice : la création s'arrête ici, rien n'entre dans `.env`.
+		await page.route('**/api/settings/mcp', (route) =>
+			route.fulfill({ json: { ok: true, token: 'exemple-'.repeat(5) } })
+		);
+		await page.getByRole('button', { name: 'ADMIN', exact: true }).click();
+		await page
+			.getByRole('button', { name: /CRÉER UN JETON/ })
+			.first()
+			.click();
+		await page.locator('details', { hasText: 'Claude Code' }).locator('summary').click();
+		const command = page.locator('pre.code.select', { hasText: 'claude mcp add' });
+		await expect(command).toBeVisible();
+		// `innerText` : ce que copie une sélection. Le retour à la ligne n'y ajoute rien.
+		expect(await command.evaluate((e) => /** @type {HTMLElement} */ (e).innerText)).toMatch(
+			/^claude mcp add --transport http preemdesk http:\/\/\S+\/mcp --header "Authorization: Bearer \S+"$/
+		);
+		const cut = await command.evaluate((element) =>
+			[...element.querySelectorAll('span')]
+				.filter((word) => {
+					const range = document.createRange();
+					range.selectNodeContents(word);
+					const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top)));
+					// Seuls l'adresse et le jeton sont plus longs qu'une ligne.
+					return lines.size > 1 && !/^http|exemple-/.test(word.textContent ?? '');
+				})
+				.map((word) => word.textContent)
+		);
+		expect(cut).toEqual([]);
+	});
 });

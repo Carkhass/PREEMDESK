@@ -946,10 +946,10 @@
 		chosenTabs = next;
 		if (choice.type && shown) {
 			message = (await onadd?.(choice.type)) ?? '';
-			if (!message) await save({ tabs: next });
-			return;
+			if (message) return;
 		}
-		await save({ tabs: next });
+		// `chosenTabs`, et non `next` : une autre case a pu être cochée pendant l'écriture de la carte.
+		await save({});
 	}
 	/** Le biomoniteur, montré ou retiré. @param {boolean} on */
 	function showBio(on) {
@@ -1040,10 +1040,9 @@
 		chosenHome = next;
 		if (choice.type && shown) {
 			message = (await onadd?.(choice.type)) ?? '';
-			if (!message) await save({ home: next });
-			return;
+			if (message) return;
 		}
-		await save({ home: next });
+		await save({});
 	}
 	/** Une vue ou une sonde cochée ou décochée dans la roue crantée. @param {string} key @param {boolean} shown */
 	function showLabel(key, shown) {

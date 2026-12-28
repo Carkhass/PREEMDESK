@@ -273,15 +273,16 @@ export function readUnusedEnv() {
 }
 
 /**
- * Retire du fichier `.env` les variables qui ne sont plus référencées par le YAML.
+ * Retire du fichier `.env` celles de ces variables que le YAML ne référence plus.
+ * @param {string[]} names La liste affichée et confirmée : rien d'autre ne part.
  * @returns {{ removed: string[], error: string | null }}
  */
-export function pruneUnusedEnv() {
+export function pruneUnusedEnv(names) {
 	if (!canEditConfig()) return { removed: [], error: t('écriture coupée (PREEMDESK_READONLY)') };
 	if (!existsSync(ENV_PATH) || !existsSync(CONFIG_PATH)) return { removed: [], error: null };
 	const envText = readFileSync(ENV_PATH, 'utf8');
 	const yamlText = readFileSync(CONFIG_PATH, 'utf8');
-	const unused = findUnusedEnvKeys(envText, yamlText);
+	const unused = findUnusedEnvKeys(envText, yamlText).filter((name) => names.includes(name));
 	if (!unused.length) return { removed: [], error: null };
 	const next = removeEnvKeys(envText, unused);
 	writeEnvFile(next.text);

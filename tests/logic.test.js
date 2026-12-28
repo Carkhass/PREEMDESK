@@ -607,7 +607,7 @@ test('écriture du YAML depuis la page : chaque refus du serveur se dit en clair
 		/** @type {any} */ (
 			async (/** @type {unknown} */ _, /** @type {any} */ init) => {
 				sent = JSON.parse(init.body);
-				return { ok: true, status: 200 };
+				return { ok: true, status: 200, json: async () => ({ revision: 8 }) };
 			}
 		)
 	);
