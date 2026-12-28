@@ -482,7 +482,11 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   replient leurs classes plus tôt ; elle déplie les plots partagés sauf si cela rapetisse la scène de plus de 15 % sous ×0,8.
   Chaque fil a un nom stable (`id`) : son tracé glisse (`d` en CSS) quand la scène bouge, comme les plots (`left`,
   `top`) ; chaque étoile se pose au plus près du câble sans couvrir ce qu'il occupe, et une classe se
-  replie en un point au-delà de 3, 5 ou 8 appareils selon l'échelle. Restent : corriger la classe d'un appareil depuis
+  replie en un point au-delà de 3, 5 ou 8 appareils selon l'échelle. La fiche (et la légende « ? ») se superpose à
+  droite de la scène, qui garde toute la largeur au repos ; ouverte, `frameScene` fait glisser la scène à gauche dans la
+  place restante et ne la rapetisse que si elle n'y tient pas. Plots dépliés, repliages et noms se décident sur la scène au
+  repos (`rest`, sans rien de choisi) : ouvrir une fiche ne change que la position et l'échelle, sauf la taille des étoiles
+  quand il y a plusieurs bornes. À plat (carte étroite), la fiche ne décale rien. Restent : corriger la classe d'un appareil depuis
   la fiche (`devices:` par MAC, le serveur gardant la table identifiant → MAC), Omada et UniFi `stat/sta`.
 - **Titre des cartes** — `data-card-title` sur la page, le reste en CSS dans `Panel.svelte`. La carte déborde de `--over`
   (.35rem) sur la gouttière, en haut et en bas, et rend ce débord en marge intérieure : le titre et l'heure sortent du trait

@@ -1,0 +1,136 @@
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, test } from '@playwright/test';
+
+/** La carte RÉSEAU LOCAL n'est pas dans la démo : un serveur à elle, sans source, qui lui donne ses données fictives. */
+const CONFIG = `title: E2E//LAN
+locale: fr-FR
+providers: {}
+services:
+  - group: Test
+    items:
+      - { name: Exemple, href: http://127.0.0.1:9 }
+layouts:
+  desktop:
+    plateau: { cols: 78, rows: 39 }
+    widgets:
+      - { type: lan, x: 0, y: 0, w: 78, h: 39 }
+  desks:
+    - id: pouls
+      name: POULS
+      labels: { tabs: [lan] }
+`;
+
+/** @type {import('node:child_process').ChildProcess} */
+let server;
+let dir = '';
+let base = '';
+
+test.beforeAll(async () => {
+	const port = await new Promise((resolve) => {
+		const probe = createServer().listen(0, '127.0.0.1', () => {
+			const { port } = /** @type {import('node:net').AddressInfo} */ (probe.address());
+			probe.close(() => resolve(port));
+		});
+	});
+	base = `http://127.0.0.1:${port}`;
+	dir = mkdtempSync(join(tmpdir(), 'preemdesk-e2e-lan-'));
+	writeFileSync(join(dir, 'preemdesk.yaml'), CONFIG);
+	writeFileSync(join(dir, '.env'), '');
+	server = spawn(process.execPath, ['server.js'], {
+		stdio: 'ignore',
+		env: {
+			...process.env,
+			HOST: '127.0.0.1',
+			PORT: String(port),
+			ORIGIN: base,
+			PREEMDESK_CONFIG: join(dir, 'preemdesk.yaml'),
+			PREEMDESK_ENV: join(dir, '.env')
+		}
+	});
+	await expect
+		.poll(
+			() =>
+				fetch(`${base}/api/health`).then(
+					(r) => r.ok,
+					() => false
+				),
+			{ timeout: 25_000 }
+		)
+		.toBe(true);
+});
+
+test.afterAll(async () => {
+	if (server && server.exitCode === null) {
+		const closed = new Promise((resolve) => server.once('exit', resolve));
+		server.kill('SIGKILL');
+		await closed;
+	}
+	rmSync(dir, { recursive: true, force: true });
+});
+
+/** Les rectangles de la scène, relevés d'un coup. @param {import('@playwright/test').Page} page */
+const measure = (page) =>
+	page.evaluate(() => {
+		const all = (/** @type {string} */ selector) =>
+			[...document.querySelectorAll(`.lan ${selector}`)].map((el) => el.getBoundingClientRect());
+		const scene = /** @type {Element} */ (document.querySelector('.lan .scene'));
+		const content = all('.ring, .arc, .star, .internet, .pad .dot, .pad .lbl, .facade');
+		return {
+			stage: all('.stage')[0].left,
+			left: Math.min(...content.map((r) => r.left)),
+			right: Math.max(...content.map((r) => r.right)),
+			fiche: all('aside.data')[0]?.left ?? null,
+			transform: getComputedStyle(scene).transform,
+			pads: [...document.querySelectorAll('.lan .pad, .lan .node')].map(
+				(el) => `${el.getAttribute('aria-label')} ${el.getAttribute('aria-expanded')}`
+			)
+		};
+	});
+
+for (const view of ['desk', 'POULS']) {
+	test(`réseau local, ${view} : la fiche ne masque ni le radar Wi-Fi ni Internet`, async ({
+		page
+	}) => {
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await page.goto(`${base}/?desk=${view === 'desk' ? 'main' : 'pouls'}`);
+		if (view === 'POULS')
+			await page
+				.getByRole('navigation', { name: 'Vues' })
+				.getByRole('button', { name: 'RÉSEAU LOCAL' })
+				.click();
+		const star = page.getByRole('button', { name: 'Borne de la box' });
+		await expect(star).toBeVisible();
+		const fiche = page.locator('.lan aside.data');
+		const before = await measure(page);
+
+		await star.click();
+		await expect(fiche).toBeVisible();
+		await expect
+			.poll(async () => {
+				const now = await measure(page);
+				return now.right <= /** @type {number} */ (now.fiche) && now.left >= now.stage;
+			})
+			.toBe(true);
+		expect((await measure(page)).pads).toEqual(before.pads);
+
+		// Échap ferme la fiche sans quitter l'onglet, et la scène revient à sa place.
+		await page.keyboard.press('Escape');
+		await expect(fiche).toHaveCount(0);
+		await expect.poll(async () => (await measure(page)).transform).toBe(before.transform);
+
+		// La légende prend la même place.
+		await page.getByRole('button', { name: 'Légende du scan' }).click();
+		await expect(fiche).toBeVisible();
+		await expect
+			.poll(async () => {
+				const now = await measure(page);
+				return now.right <= /** @type {number} */ (now.fiche);
+			})
+			.toBe(true);
+	});
+}

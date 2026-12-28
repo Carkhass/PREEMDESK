@@ -13,6 +13,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   - Un fichier qui contient `columns` et `plateau` s’enregistre sans clé en double, commentaires gardés.
   - Le journal du Terminal vit dès que la carte est ajoutée, sans recharger la page.
   - L’onglet `YAML` se rouvre dès que la dernière clé en clair est passée dans `.env`.
+- **Réseau local.** Ouvrir une fiche décale la scène à gauche au lieu de masquer le radar Wi-Fi ; Échap ferme la
+  fiche sans quitter l’onglet de `POULS`.
 - **Tablette `POULS`, en-tête, Compose, `/login`, `/settings` et Boîte noire.**
   - `POULS` en tablette (`<= 960 px`) : dock et scène empilés, carte Services sous les onglets. De 761 à 1180 px,
     ouvrir une sonde ne fait plus planter la page, et la carte ouverte suit la rotation.

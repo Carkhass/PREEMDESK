@@ -74,6 +74,19 @@ const STAR_R = 150;
 export const radiusOf = (dbm) =>
 	dbm === null ? R_OFF : 40 + Math.min(1, Math.max(0, (-45 - dbm) / 40)) * 75;
 
+/**
+ * Le cadrage de la scène dans sa carte : son échelle, et son décalage depuis le centre. `reserve`, la largeur que la
+ * fiche prend à droite : la scène glisse à gauche dans l'espace libre, et ne rapetisse que si elle n'y tient pas.
+ * @param {{ width: number, height: number }} scene
+ * @param {{ width: number, height: number }} stage
+ * @param {number} [reserve]
+ */
+export function frameScene(scene, stage, reserve = 0) {
+	const free = stage.width - reserve;
+	const scale = Math.min(2, free / scene.width, stage.height / scene.height);
+	return { scale, x: Math.min(0, free - (stage.width + scene.width * scale) / 2) };
+}
+
 /** @param {number} v */
 const f1 = (v) => Math.round(v * 10) / 10;
 /** @param {{ x: number, y: number }} c @param {number} angle @param {number} r */
