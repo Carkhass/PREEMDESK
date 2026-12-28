@@ -996,7 +996,7 @@ test("journal : seuls les changements s'écrivent, avec un bilan périodique", (
 		},
 		start
 	);
-	assert.ok(first.lines.some((l) => l.text.includes('1 services en ligne sur 1')));
+	assert.ok(first.lines.some((l) => l.text.includes('1 service en ligne sur 1')));
 	assert.ok(first.lines.some((l) => l.text.includes('[frigate] person · A')));
 
 	const calm = diffEvents(
@@ -1029,7 +1029,7 @@ test("journal : seuls les changements s'écrivent, avec un bilan périodique", (
 		{ ...down.snapshot, summaryAt: undefined },
 		start + 6 * 60000
 	);
-	assert.ok(later.lines.some((l) => l.text.startsWith('[ping] 0 services')));
+	assert.ok(later.lines.some((l) => l.text.startsWith('[ping] 0 service ')));
 	assert.ok(tickerItems(later.snapshot).includes('lecture · 1 flux'));
 	assert.deepEqual(tickerItems(null), []);
 });

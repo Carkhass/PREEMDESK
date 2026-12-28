@@ -2385,9 +2385,11 @@ export const UI_EN = {
 	'aucun relevé encore': 'no readings yet',
 	'relevé depuis {at}': 'measured since {at}',
 	'services · {up} en ligne sur {total}': 'services · {up} of {total} online',
-	'conteneurs · {running} actifs sur {total}': 'containers · {running} of {total} running',
-	'{tag} · {total} téléchargements · {downloading} en cours':
-		'{tag} · {total} downloads · {downloading} downloading',
+	'conteneurs · {n} actifs sur {total}': 'containers · {n} of {total} running',
+	'{tag} · {n} téléchargements · {downloading} en cours': {
+		one: '{tag} · {n} download · {downloading} downloading',
+		other: '{tag} · {n} downloads · {downloading} downloading'
+	},
 	'lecture · {n} flux': { one: 'now playing · {n} stream', other: 'now playing · {n} streams' },
 	'lecture · aucun flux': 'now playing · no streams',
 
