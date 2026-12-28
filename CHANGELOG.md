@@ -59,6 +59,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 - **Terminal et `NET//FEED`.** Les résumés s’accordent : `1 téléchargement`, `1 conteneur actif`, `1 service en ligne`.
 - **Freebox en anglais.** La bande du Wi-Fi s’écrit `2.4 GHz`.
 - **Énergie.** Les nombres suivent la langue : `0,70 €/j` en français, `0.70 €/day` en anglais.
+- **Tarif électrique.** La fiche de la carte Énergie montre les tarifs déjà enregistrés et n’écrit que les champs changés.
 - **README et captures (FR et EN).** Mise à jour de `README.md` et `README.fr.md` (86 sources, KVM sur IP, imprimantes
   3D, sauvegardes externes, Syncthing/S3, CI/n8n, Ollama, Topologie Plan 2D et export anonymisé, Réseau
   local/Wake-on-LAN, panels LCD, webhook d’événements, Prometheus `/metrics`), nouvelles captures `desk`, `pulse` et

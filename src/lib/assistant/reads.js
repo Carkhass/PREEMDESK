@@ -21,7 +21,16 @@ export const allowedAt = (read, level) =>
 	LEVELS.indexOf(/** @type {any} */ (level)) >= LEVELS.indexOf(/** @type {any} */ (read.level));
 
 /** Ce que l'affichage d'une carte porte et qui ne dit rien au modèle. */
-const DROP = new Set(['href', 'color', 'mono', 'poster', 'thumb', 'spark', 'dots']);
+const DROP = new Set([
+	'href',
+	'color',
+	'mono',
+	'poster',
+	'thumb',
+	'spark',
+	'dots',
+	'tariffSettings'
+]);
 /** Les heures, en millisecondes dans les données, écrites en clair. */
 const TIMES = new Set([
 	't',

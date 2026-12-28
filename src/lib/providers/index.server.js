@@ -108,7 +108,7 @@ import { createDownloader } from './downloaders.js';
 import { createNut } from './nut.server.js';
 import { readApcupsd } from './apcupsd.server.js';
 import { createShelly } from './shelly.js';
-import { buildEnergyData, extractHaPowerItems, resolveTariff } from './energy.js';
+import { buildEnergyData, extractHaPowerItems, resolveTariff, tariffSettings } from './energy.js';
 import { readEnergyTotals, recordEnergySample } from './energy.server.js';
 import { createWeather } from './weather.js';
 import { createFacts } from './facts.js';
@@ -1737,6 +1737,7 @@ function build(config, revision, providers, named, onlyNames = []) {
 					history: ranges[24],
 					rangeHours: 24
 				}),
+				tariffSettings: tariffSettings(energyConfig),
 				ranges,
 				since: energyArchive.since()
 			};

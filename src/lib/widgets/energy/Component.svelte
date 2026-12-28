@@ -116,22 +116,21 @@
 	});
 
 	/* ---------- Réglages de tarif depuis la roue crantée ---------- */
-	let tariffPrice = $state('');
-	let tariffOffPeak = $state('');
-	let tariffHours = $state('');
-	let tariffEntity = $state('');
-	let tariffCurrency = $state('€');
+	/** Les réglages écrits dans le YAML, quel que soit le tarif actif. @type {Record<string, string | number | undefined>} */
+	const saved = $derived(data?.tariffSettings ?? {});
+	/** @typedef {'currency' | 'pricePerKwh' | 'offPeakPrice' | 'offPeakHours' | 'tariffEntity'} TariffKey */
+	/** Les champs modifiés, et eux seuls : une relecture de la carte n'y touche pas. @type {Partial<Record<TariffKey, string>>} */
+	let draft = $state({});
 	let tariffBusy = $state(false);
 	let tariffMessage = $state('');
 
-	$effect(() => {
-		const tInfo = data?.tariff;
-		if (!tariffBusy) {
-			tariffCurrency = data?.currency || '€';
-			if (tInfo?.source === 'fixed' && tInfo.price != null) tariffPrice = number(tInfo.price);
-			if (tInfo?.source === 'homeassistant' && tInfo.entity) tariffEntity = tInfo.entity;
-		}
-	});
+	/** @param {TariffKey} key */
+	const savedText = (key) => {
+		const value = saved[key] ?? (key === 'currency' ? '€' : '');
+		return typeof value === 'number' ? number(value) : value;
+	};
+	/** @param {TariffKey} key */
+	const shown = (key) => draft[key] ?? savedText(key);
 
 	/** @param {MouseEvent} event @param {number} value */
 	async function chooseRange(event, value) {
@@ -145,30 +144,31 @@
 	async function saveTariff(event) {
 		event.preventDefault();
 		if (!onenergy || tariffBusy) return;
-		tariffBusy = true;
 		tariffMessage = '';
-		const toNum = (/** @type {string} */ s) => {
-			const clean = s.trim().replace(',', '.');
-			if (!clean) return null;
-			const n = Number(clean);
-			return Number.isFinite(n) && n >= 0 ? n : NaN;
-		};
-		const pricePerKwh = toNum(tariffPrice);
-		const offPeakPrice = toNum(tariffOffPeak);
-		if (Number.isNaN(pricePerKwh) || Number.isNaN(offPeakPrice)) {
-			tariffMessage = t('Tarif invalide (nombre attendu).');
-			tariffBusy = false;
-			return;
+		const sent = { ...draft };
+		/** @type {Record<string, string | number | null>} */
+		const patch = {};
+		for (const [key, typed] of /** @type {[TariffKey, string][]} */ (Object.entries(sent))) {
+			const text = typed.trim();
+			/** @type {string | number | null} */
+			let value = text || null;
+			if (text && (key === 'pricePerKwh' || key === 'offPeakPrice')) {
+				value = Number(text.replace(',', '.'));
+				if (!Number.isFinite(value) || value < 0) {
+					tariffMessage = t('Tarif invalide (nombre attendu).');
+					return;
+				}
+			}
+			if (text !== savedText(key) && value !== (saved[key] ?? null)) patch[key] = value;
 		}
-		const err = await onenergy({
-			currency: tariffCurrency.trim() || null,
-			pricePerKwh,
-			offPeakPrice,
-			offPeakHours: tariffHours.trim() || null,
-			tariffEntity: tariffEntity.trim() || null
-		});
+		const changed = Object.keys(patch).length > 0;
+		tariffBusy = true;
+		const err = changed ? await onenergy(patch) : '';
 		tariffBusy = false;
-		tariffMessage = err || t('Tarif enregistré.');
+		tariffMessage = err || (changed ? t('Tarif enregistré.') : t('Rien à enregistrer.'));
+		if (err) return;
+		for (const key of /** @type {TariffKey[]} */ (Object.keys(sent)))
+			if (draft[key] === sent[key]) delete draft[key];
 	}
 </script>
 
@@ -200,7 +200,7 @@
 							type="text"
 							class="cw-input"
 							placeholder="sensor.tarif_edf_tempo"
-							bind:value={tariffEntity}
+							bind:value={() => shown('tariffEntity'), (text) => (draft.tariffEntity = text)}
 						/>
 					</label>
 					<div class="row-2">
@@ -210,12 +210,17 @@
 								type="text"
 								class="cw-input"
 								placeholder={number(0.2516)}
-								bind:value={tariffPrice}
+								bind:value={() => shown('pricePerKwh'), (text) => (draft.pricePerKwh = text)}
 							/>
 						</label>
 						<label class="field dev">
 							<span>{t('Devise')}</span>
-							<input type="text" class="cw-input" placeholder="€" bind:value={tariffCurrency} />
+							<input
+								type="text"
+								class="cw-input"
+								placeholder="€"
+								bind:value={() => shown('currency'), (text) => (draft.currency = text)}
+							/>
 						</label>
 					</div>
 					<div class="row-2">
@@ -225,12 +230,17 @@
 								type="text"
 								class="cw-input"
 								placeholder={number(0.2068)}
-								bind:value={tariffOffPeak}
+								bind:value={() => shown('offPeakPrice'), (text) => (draft.offPeakPrice = text)}
 							/>
 						</label>
 						<label class="field">
 							<span>{t('Plage HC')}</span>
-							<input type="text" class="cw-input" placeholder="22-6" bind:value={tariffHours} />
+							<input
+								type="text"
+								class="cw-input"
+								placeholder="22-6"
+								bind:value={() => shown('offPeakHours'), (text) => (draft.offPeakHours = text)}
+							/>
 						</label>
 					</div>
 					{#if tariffMessage}<p class="form-msg">{tariffMessage}</p>{/if}

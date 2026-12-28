@@ -140,6 +140,11 @@ test('zones : de l’extérieur, ni caméras ni déverrouillages dans le journal
 	assert.deepEqual(screenWidget('router', box, 'outside').data.devices.names, []);
 	assert.equal(screenWidget('router', box, 'outside').data.devices.online, 2);
 	assert.deepEqual(screenWidget('router', box, 'lan').data.devices.names, ['NAS', 'TV']);
+	// La carte Énergie : la mesure sort, les réglages du tarif restent au réseau local.
+	const energy = { status: 'ok', data: { totalWatts: 412, tariffSettings: { pricePerKwh: 0.25 } } };
+	assert.equal(screenWidget('energy', energy, 'outside').data.totalWatts, 412);
+	assert.equal(screenWidget('energy', energy, 'outside').data.tariffSettings, undefined);
+	assert.equal(screenWidget('energy', energy, 'lan').data.tariffSettings.pricePerKwh, 0.25);
 	// La scène LAN : les noms des appareils restent au réseau local.
 	const lan = {
 		status: 'ok',

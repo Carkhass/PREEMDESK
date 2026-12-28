@@ -72,6 +72,16 @@ const services = createServer(async (req, res) => {
 		if (req.method === 'DELETE') pulses = [];
 		return res.end(JSON.stringify(pulses));
 	}
+	if (path === 'api/states')
+		return res.end(
+			JSON.stringify([
+				{
+					entity_id: 'sensor.tarif',
+					state: '0.1945',
+					attributes: { unit_of_measurement: '€/kWh', friendly_name: 'Tarif du jour' }
+				}
+			])
+		);
 	if (name === 'agenda') return res.end('BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n');
 	const kvm = (kvms[name] ??= { power: true, online: true, status: 200 });
 	if (req.method === 'PUT') return res.end(JSON.stringify(Object.assign(kvm, JSON.parse(body))));

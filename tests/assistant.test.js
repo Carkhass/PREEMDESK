@@ -48,11 +48,13 @@ test('assistant : une carte allégée pour un modèle', () => {
 		href: 'https://pve.example.org',
 		ramHistory: Array.from({ length: 60 }, (_, i) => i),
 		cores: [1, 2, 3],
+		tariffSettings: { tariffEntity: 'sensor.tarif' },
 		points: Array.from({ length: 20 }, (_, i) => [i, i === 19 ? null : i * 2]),
 		t: Date.UTC(2026, 11, 4, 3, 11),
 		rows: Array.from({ length: 45 }, (_, i) => ({ i }))
 	});
 	assert.equal(out.href, undefined);
+	assert.equal(out.tariffSettings, undefined);
 	assert.deepEqual(out.ramHistory, { points: 60, min: 0, max: 59, last: 59 });
 	assert.deepEqual(out.cores, [1, 2, 3]);
 	assert.deepEqual(out.points, { points: 20, min: 0, max: 36, last: 36 });

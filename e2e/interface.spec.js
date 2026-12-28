@@ -191,6 +191,7 @@ test.describe('avec les sources factices', () => {
 				monthKwh: 1098.4,
 				projectedMonthlyCost: 21.4,
 				tariff: { price: 0.21, source: 'fixed', label: 'Tarif' },
+				tariffSettings: { pricePerKwh: 0.21 },
 				sources: [{ ...source, dailyCost: 0.7 }]
 			};
 			await route.fulfill({ response, json: { ...(await response.json()), status: 'ok', data } });
@@ -240,6 +241,81 @@ test.describe('avec les sources factices', () => {
 			.poll(async () => (await page.request.get(`${FAKE}/config`)).text())
 			.toContain('pricePerKwh: 0.23');
 	});
+
+	for (const active of ['HA', 'HC', 'FIXE'])
+		test(`fiche du tarif : tout s’affiche et se garde (tarif actif : ${active})`, async ({
+			page
+		}) => {
+			// Le créneau d'heures creuses entoure l'heure du test, ou l'évite.
+			const at = (/** @type {number} */ plus) => (new Date().getHours() + plus) % 24;
+			const hours = active === 'HC' ? `${at(22)}-${at(4)}` : `${at(8)}-${at(10)}`;
+			const providers =
+				active === 'HA' ? `\n  homeassistant: { url: "${FAKE}/ha", key: exemple }` : '';
+			const before = `${original
+				.replace('type: kvm', 'type: energy')
+				.replace('providers:', `providers:${providers}`)
+				.trimEnd()}
+energy:
+  # Contrat de la maison
+  currency: CHF
+  pricePerKwh: 0.27 # de jour
+  offPeakPrice: 0.2
+  offPeakHours: ${hours}
+  tariffEntity: sensor.tarif
+  includeUps: false
+`;
+			const file = async () => (await page.request.get(`${FAKE}/config`)).text();
+			let writes = 0;
+			page.on('request', (request) => {
+				if (request.method() === 'POST' && request.url().endsWith('/api/config')) writes++;
+			});
+			await configure(page, before);
+			await page.goto('/?desk=labo');
+			await expect(page.locator('.tariff-bar .badge')).toHaveText(active);
+			await page.locator('.wrap', { has: page.locator('.watts') }).hover();
+			await page.getByRole('button', { name: 'Options de la carte' }).click();
+			const field = (/** @type {string} */ name) => page.getByLabel(name, { exact: true });
+			const save = page.getByRole('button', { name: 'ENREGISTRER LE TARIF' });
+			for (const [name, value] of [
+				['Entité HA (prioritaire)', 'sensor.tarif'],
+				['Tarif fixe / kWh', '0,27'],
+				['Devise', 'CHF'],
+				['Tarif HC / kWh', '0,2'],
+				['Plage HC', hours]
+			])
+				await expect.soft(field(name), name).toHaveValue(value);
+
+			// Rien de changé, ou la même valeur écrite autrement : rien d'écrit.
+			await field('Tarif fixe / kWh').fill('0.270');
+			await save.click();
+			await expect.soft(page.getByText('Rien à enregistrer.')).toBeVisible({ timeout: 2000 });
+			expect.soft(writes).toBe(0);
+			expect.soft(await file()).toBe(before);
+
+			// Une relecture de la carte ne touche pas à la saisie.
+			await field('Tarif fixe / kWh').fill('0,31');
+			await field('Plage HC').fill('');
+			const reread = page.waitForResponse((response) => response.url().includes('/widgets/energy'));
+			await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+			await (await reread).finished();
+			await page.waitForTimeout(300);
+			await expect.soft(field('Tarif fixe / kWh')).toHaveValue('0,31');
+			await expect.soft(field('Plage HC')).toHaveValue('');
+
+			// Une erreur garde la saisie ; puis seuls les deux champs changés s'écrivent.
+			await field('Tarif HC / kWh').fill('abc');
+			await save.click();
+			await expect(page.getByText('Tarif invalide (nombre attendu).')).toBeVisible();
+			await expect(field('Tarif HC / kWh')).toHaveValue('abc');
+			await field('Tarif HC / kWh').fill('0,2');
+			await save.click();
+			await expect(page.getByText('Tarif enregistré.')).toBeVisible();
+			expect(await file()).toBe(
+				before.replace('0.27 # de jour', '0.31 # de jour').replace(`  offPeakHours: ${hours}\n`, '')
+			);
+			await expect(field('Tarif fixe / kWh')).toHaveValue('0,31');
+			await expect(field('Devise')).toHaveValue('CHF');
+		});
 
 	test('en-tête : beaucoup de desks passent à la ligne, jamais sur le logo', async ({ page }) => {
 		const desks = ['UN', 'DEUX', 'TROIS', 'QUATRE', 'CINQ']

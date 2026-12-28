@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parse } from 'yaml';
-import { buildEnergyData, extractHaPowerItems, resolveTariff } from '#lib/providers/energy.js';
+import {
+	buildEnergyData,
+	extractHaPowerItems,
+	resolveTariff,
+	tariffSettings
+} from '#lib/providers/energy.js';
 import { mapShellyStatus } from '#lib/providers/shelly.js';
 import { applyEdits } from '#lib/config/write.js';
 import { ConfigSchema } from '#lib/config/schema.js';
@@ -71,6 +76,21 @@ test('Énergie : priorité au tarif Home Assistant, puis heures creuses, puis ta
 	);
 	assert.equal(fixed.source, 'fixed');
 	assert.equal(fixed.price, 0.27);
+});
+
+test('Énergie : les réglages du tarif partent tous, et eux seuls', () => {
+	const settings = {
+		currency: '€',
+		pricePerKwh: 0.27,
+		offPeakPrice: 0.2,
+		offPeakHours: '22-6',
+		tariffEntity: 'sensor.tarif'
+	};
+	assert.deepEqual(
+		tariffSettings({ ...settings, includeUps: false, entities: ['sensor.baie'] }),
+		settings
+	);
+	assert.deepEqual(Object.values(tariffSettings()).filter(Boolean), []);
 });
 
 test('Énergie : extrait les capteurs W/kW Home Assistant et calcule les coûts', () => {

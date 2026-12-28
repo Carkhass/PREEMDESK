@@ -2924,6 +2924,7 @@ export const UI_EN = {
 	'estimation mensuelle': 'monthly estimate',
 	'Tarif invalide (nombre attendu).': 'Invalid rate (number expected).',
 	'Tarif enregistré.': 'Tariff saved.',
+	'Rien à enregistrer.': 'Nothing to save.',
 	'Options d’Énergie': 'Energy options',
 	'{cost}/j': '{cost}/day',
 	'TARIF ÉLECTRIQUE': 'ELECTRICITY TARIFF',
