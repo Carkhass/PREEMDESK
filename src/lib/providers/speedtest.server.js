@@ -54,6 +54,9 @@ export const ownServer = (url) => ({
 	pingURL: 'backend/empty.php'
 });
 
+/** Le serveur de test refuse : ses octets ne mesurent rien. */
+class RefusedError extends Error {}
+
 /**
  * Une requête dont on ne garde rien du corps, seulement sa taille, au fil de l'eau.
  * @param {string} url
@@ -73,6 +76,11 @@ function stream(url, { method = 'GET', body, signal, onBytes }) {
 					: { 'Cache-Control': 'no-store' }
 			},
 			(res) => {
+				const status = res.statusCode ?? 0;
+				if (status < 200 || status >= 300) {
+					res.resume();
+					return fail(new RefusedError(t('le serveur de test répond HTTP {status}', { status })));
+				}
 				res.on('data', (chunk) => !body && onBytes?.(chunk.length));
 				res.on('end', done);
 				res.on('error', fail);
@@ -87,7 +95,7 @@ function stream(url, { method = 'GET', body, signal, onBytes }) {
 
 /**
  * Pendant `ms`, `streams` boucles qui relancent chacune leur requête ; le débit compte les octets d'après la
- * période de grâce. En Mb/s.
+ * période de grâce. En Mb/s. Une réponse d'erreur du serveur arrête tout : le test échoue, sans mesure.
  * @param {number} streams
  * @param {number} ms
  * @param {number} grace
@@ -100,15 +108,22 @@ async function transfer(streams, ms, grace, once) {
 	const count = (/** @type {number} */ n) => {
 		if (performance.now() - started >= grace) counted += n;
 	};
+	/** @type {RefusedError | undefined} */
+	let refused;
 	const stop = setTimeout(() => controller.abort(), ms);
 	await Promise.all(
 		Array.from({ length: streams }, async () => {
 			while (!controller.signal.aborted) {
-				await once(controller.signal, count).catch(() => {});
+				await once(controller.signal, count).catch((error) => {
+					if (!(error instanceof RefusedError)) return;
+					refused ??= error;
+					controller.abort();
+				});
 			}
 		})
 	);
 	clearTimeout(stop);
+	if (refused) throw refused;
 	const seconds = Math.max(0.001, (Math.min(performance.now() - started, ms) - grace) / 1000);
 	return Math.round(((counted * 8) / seconds / 1e6) * 10) / 10;
 }

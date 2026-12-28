@@ -3500,6 +3500,7 @@ export const UI_EN = {
 	'clé de chiffrement SNMPv3 requise': 'SNMPv3 encryption key required',
 	'communauté SNMPv2c requise': 'SNMPv2c community required',
 	'liste des serveurs : HTTP {status}': 'server list: HTTP {status}',
+	'le serveur de test répond HTTP {status}': 'the test server replies HTTP {status}',
 	'aucun serveur de test joignable': 'no test server reachable',
 	'[preemdesk] test de débit : {error}': '[preemdesk] speed test: {error}',
 	'Synology : identifiants refusés': 'Synology: credentials refused',
@@ -3689,6 +3690,10 @@ export const UI_EN = {
 	'Une sourdine dure une semaine au plus': 'A mute lasts one week at most',
 	'Caractère invalide': 'Invalid personality',
 	'Question invalide': 'Invalid question',
+	'Rien n’est effacé : le journal ne s’écrit pas sur le disque.':
+		'Nothing was erased: the journal cannot be written to disk.',
+	'Rien n’est effacé : pas de réponse du serveur.':
+		'Nothing was erased: no response from the server.',
 	'Ligne ou journal à effacer': 'Line or journal to delete',
 	'Aucun mot de passe de page défini': 'No page password set',
 	'[preemdesk] auth : mot de passe de page refusé ({visitor})':
@@ -3774,6 +3779,9 @@ export const UI_EN = {
 	'Sources inconnues pour ce widget': 'Unknown sources for this widget',
 	'Pas de custom.css': 'No custom.css',
 	'Panel introuvable': 'Panel not found',
+	'[assistant] {service} : réponse non remise ({reason})':
+		'[assistant] {service}: reply not delivered ({reason})',
+	'pas de réponse du serveur': 'no response from the server',
 	'[assistant] Telegram : getUpdates refusé (409), un webhook ou un autre programme lit déjà ce bot':
 		'[assistant] Telegram: getUpdates refused (409), a webhook or another program is already reading this bot',
 	'[assistant] Telegram : getUpdates refusé ({status})':

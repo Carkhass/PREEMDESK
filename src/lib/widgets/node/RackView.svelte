@@ -341,7 +341,7 @@
 
 				{#if blade.ha.length}
 					<div class="focus-ha">
-						<span class="ha-lbl">HA :</span>
+						<span class="ha-lbl">{t('{label} :', { label: 'HA' })}</span>
 						{#each blade.ha as svc (svc.id)}
 							<span
 								class="ha-pill"

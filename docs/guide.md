@@ -457,7 +457,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   de réponse ; une sonde en panne lève une alerte et passe la tuile de sa source en orange.
 - **Sécurité :** les adresses que CrowdSec bannit chez toi, les plus récentes d'abord, avec leur scénario et le temps
   qui leur reste, et en tête les scénarios qui frappent le plus. Une clé de bouncer suffit, en lecture seule.
-- **Accès distant :** les appareils de Tailscale, Headscale ou WireGuard (`wgeasy`), en ligne d'abord, puis les derniers vus. Une clé qui
+- **Accès distant :** les appareils de Tailscale, Headscale ou WireGuard (`wgeasy` : wg-easy 13 ou 14,
+  pas la v15, dont l'API a changé), en ligne d'abord, puis les derniers vus. Une clé qui
   expire dans moins de 7 jours lève une alerte : l'appareil sortirait du réseau sans prévenir.
 - **Hyperviseurs & Stockage étendus :** outre Proxmox/Unraid/TrueNAS/Synology/Node Exporter/Glances/Beszel, Preemdesk prend en charge **Incus / LXD** et **XCP-ng (Xen Orchestra)** dans Hyperviseur/Invités/Stockage, les sauvegardes hors Proxmox (**Backrest/Restic**, **Kopia**, **Borgmatic**, **Duplicati**) unifiées dans **Sauvegardes**, la carte **Fichiers & Sync** (**Syncthing**, **MinIO / Garage S3**), la carte **Automatisations & CI** (**GitLab CI**, **Woodpecker CI**, **n8n**), l'onglet **Local** d'**IA** (**Ollama / Open WebUI**), **KVM // IP** (**PiKVM**, **JetKVM / NanoKVM**, avec actions ATX en mode admin + `PREEMDESK_ACTIONS=1`, chacune confirmée par un second bouton) et **Impression 3D** (**Bambu Lab** via MQTT TLS 8883, **Klipper / Moonraker**, **OctoPrint**).
 - **Topologie 3D lisible, Plan 2D & Export.** Les liens sont des pistes de circuit imprimé animées, routées autour des blocs avec zones

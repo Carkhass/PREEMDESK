@@ -274,6 +274,33 @@ test.describe('avec les sources factices', () => {
 		await expect.poll(() => sent).toEqual([{ names: ['KVM_LOGIN'] }]);
 	});
 
+	test('journal de l’assistant : un effacement refusé se lit, et rien ne disparaît', async ({
+		page
+	}) => {
+		await configure(
+			page,
+			original.replace(
+				'providers:\n',
+				`providers:\n  llm: { url: "${FAKE}/llm", model: exemple }\n`
+			)
+		);
+		await page.route('**/api/assistant/journal', (route) =>
+			route.request().method() === 'DELETE'
+				? route.fulfill({ status: 500, json: { message: 'Rien n’est effacé : essai.' } })
+				: route.fulfill({
+						json: [
+							{ id: 'a', at: Date.now(), services: ['kvm'], subject: 'Sujet gardé', text: 'Oui.' }
+						]
+					})
+		);
+		await page.goto('/?desk=labo');
+		await page.getByRole('button', { name: 'Assistant IA' }).click();
+		await page.getByRole('button', { name: 'JOURNAL' }).click();
+		await page.getByRole('button', { name: 'Effacer : Sujet gardé' }).click();
+		await expect(page.getByRole('alert').filter({ hasText: 'Rien n’est effacé' })).toBeVisible();
+		await expect(page.getByText('Sujet gardé')).toBeVisible();
+	});
+
 	test('réglages : import Compose lisible, extraits sans mot coupé', async ({ page }) => {
 		await page.goto('/settings');
 		await page.getByRole('button', { name: /^SERVICES ·/ }).click();

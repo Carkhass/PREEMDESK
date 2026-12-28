@@ -2,7 +2,7 @@ import { t } from '#lib/i18n/t.js';
 import { WebSocket } from 'ws';
 import { getConfig, isReadOnly } from '#lib/config/load.server.js';
 import { discordHeard, splitText } from './chat.js';
-import { answerFrom } from './chat.server.js';
+import { answerFrom, sendParts } from './chat.server.js';
 
 /**
  * Parler à l'assistant sur Discord, dans le salon du webhook des notifications, par un bot à soi. Preemdesk se
@@ -79,15 +79,19 @@ async function placeOf(url) {
 }
 
 /** @param {string} token @param {string} channel @param {string} text */
-async function answer(token, channel, text) {
-	await call(token, `/channels/${channel}/typing`).catch(() => {});
-	const reply = await answerFrom(`discord:${channel}`, text, 'Discord');
-	for (const part of splitText(reply, MAX_CHARS))
+export const reply = (token, channel, text) =>
+	sendParts('Discord', splitText(text, MAX_CHARS), (part) =>
 		// Aucune mention : une réponse ne doit jamais sonner @everyone.
-		await call(token, `/channels/${channel}/messages`, {
+		call(token, `/channels/${channel}/messages`, {
 			content: part,
 			allowed_mentions: { parse: [] }
-		});
+		})
+	);
+
+/** @param {string} token @param {string} channel @param {string} text */
+async function answer(token, channel, text) {
+	await call(token, `/channels/${channel}/typing`).catch(() => {});
+	await reply(token, channel, await answerFrom(`discord:${channel}`, text, 'Discord'));
 }
 
 /**

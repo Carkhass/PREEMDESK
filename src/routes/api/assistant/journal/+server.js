@@ -17,8 +17,9 @@ export function GET({ cookies }) {
 export async function DELETE({ request, url, cookies }) {
 	requireAdmin(request, url, cookies);
 	const body = await request.json().catch(() => null);
-	if (typeof body?.id === 'string') eraseJournal(body.id);
-	else if (body?.all === true) eraseJournal(null);
-	else error(400, t('Ligne ou journal à effacer'));
+	const id = typeof body?.id === 'string' ? body.id : null;
+	if (id === null && body?.all !== true) error(400, t('Ligne ou journal à effacer'));
+	if (!eraseJournal(id))
+		error(500, t('Rien n’est effacé : le journal ne s’écrit pas sur le disque.'));
 	return new Response(null, { status: 204 });
 }

@@ -1,7 +1,7 @@
 import { t } from '#lib/i18n/t.js';
 import { getConfig, isReadOnly } from '#lib/config/load.server.js';
 import { splitText } from './chat.js';
-import { answerFrom } from './chat.server.js';
+import { answerFrom, sendParts } from './chat.server.js';
 
 /**
  * Parler à l'assistant par le bot Telegram des notifications. Preemdesk lit les messages du bot (`getUpdates`,
@@ -35,10 +35,10 @@ const call = (token, method, body) =>
 	});
 
 /** @param {string} token @param {number} chat @param {string} text */
-async function reply(token, chat, text) {
-	for (const part of splitText(text))
-		await call(token, 'sendMessage', { chat_id: chat, text: part, disable_web_page_preview: true });
-}
+export const reply = (token, chat, text) =>
+	sendParts('Telegram', splitText(text), (part) =>
+		call(token, 'sendMessage', { chat_id: chat, text: part, disable_web_page_preview: true })
+	);
 
 /** @param {any} bot @param {any} message */
 async function answer(bot, message) {

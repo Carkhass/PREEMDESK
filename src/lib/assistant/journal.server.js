@@ -40,12 +40,13 @@ export function withOutcomes(entries) {
 	);
 }
 
-/** @param {import('./journal.js').JournalEntry[]} entries */
+/** @param {import('./journal.js').JournalEntry[]} entries @returns {boolean} Écrit ou non. */
 function save(entries) {
 	try {
 		mkdirSync(HISTORY_DIR, { recursive: true });
 		writeFileSync(`${PATH}.tmp`, JSON.stringify(entries));
 		renameSync(`${PATH}.tmp`, PATH);
+		return true;
 	} catch (error) {
 		console.error(
 			t('[assistant] journal : écriture impossible dans {HISTORY_DIR} ({error})', {
@@ -53,6 +54,7 @@ function save(entries) {
 				error: error instanceof Error ? error.message : error
 			})
 		);
+		return false;
 	}
 }
 
@@ -71,5 +73,5 @@ export function noteJournal(entry) {
 	);
 }
 
-/** Efface une ligne, ou tout le journal (`null`). @param {string | null} id */
+/** Efface une ligne, ou tout le journal (`null`). @param {string | null} id @returns {boolean} Fait ou non. */
 export const eraseJournal = (id) => save(id ? readJournal().filter((one) => one.id !== id) : []);

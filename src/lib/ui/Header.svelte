@@ -974,7 +974,9 @@
 		<div class="date-line cw-label mt-1 min-h-[1em]">
 			{#if weather}
 				<!-- La météo d'un coup d'œil, sur la ligne de la date (réglage headerWeather). -->
-				<span class="weather" title="{weather.place} : {weather.label}"
+				<span
+					class="weather"
+					title={t('{name} : {message}', { name: weather.place, message: weather.label })}
 					><WeatherIcon kind={weather.kind} night={weather.night} size="1.15em" /><span
 						class="weather-temp">{typeof weather.temp === 'number' ? `${weather.temp}°` : '—'}</span
 					></span

@@ -161,10 +161,10 @@
 			spec ? `${head} (${spec})` : head,
 			smart,
 			disk.temp !== null && disk.temp !== undefined
-				? `${t('Température')} : ${disk.temp} °C`
+				? `${t('{label} :', { label: t('Température') })} ${disk.temp} °C`
 				: null,
 			disk.wear !== null && disk.wear !== undefined
-				? `${t('Usure')} : ${disk.wear} % (${Math.max(0, 100 - disk.wear)} % ${t('restant')})`
+				? `${t('{label} :', { label: t('Usure') })} ${disk.wear} % (${Math.max(0, 100 - disk.wear)} % ${t('restant')})`
 				: null
 		]
 			.filter(Boolean)
@@ -199,7 +199,7 @@
 				.join(' · ');
 			return `• ${d.name}${d.model ? ` (${d.model})` : ''} — ${health}${extra ? ` · ${extra}` : ''}`;
 		});
-		return `${base}\n\nSMART :\n${lines.join('\n')}`;
+		return `${base}\n\n${t('{label} :', { label: 'SMART' })}\n${lines.join('\n')}`;
 	}
 </script>
 

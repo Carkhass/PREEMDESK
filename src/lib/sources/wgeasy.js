@@ -7,12 +7,12 @@ export default {
 	address: 'http://192.0.2.55:51821',
 	name: 'WireGuard (wg-easy)',
 	group: 'Réseau',
-	help: 'Clients WireGuard, dernier handshake et trafic Rx/Tx via wg-easy (v13/v14/v15) dans la carte VPN.',
+	help: 'Clients WireGuard, leur adresse IP et leur dernier handshake, dans la carte Accès distant. wg-easy 13 ou 14 : la v15, dont l’API a changé, n’est pas lue.',
 	fields: [
 		{ key: 'url', label: 'Adresse wg-easy', kind: 'url', required: true },
 		{
 			key: 'key',
-			label: 'Mot de passe ou jeton',
+			label: 'Mot de passe',
 			kind: 'secret',
 			required: true,
 			env: 'WGEASY_PASSWORD',
@@ -29,7 +29,7 @@ export default {
 		severity: Severity
 	}),
 	docs: {
-		'': 'wg-easy (port 51821) : pairs WireGuard, statut en ligne (handshake récent) et adresses IP dans la carte VPN.',
+		'': 'wg-easy 13 ou 14 (port 51821) : pairs WireGuard, statut en ligne (handshake récent) et adresses IP dans la carte Accès distant.',
 		key: 'Mot de passe d’administration wg-easy.'
 	},
 	severity: 'warning',

@@ -371,3 +371,37 @@ export async function answerFrom(key, text, where) {
 		return t('L’assistant a eu un problème : voir le journal du conteneur.');
 	}
 }
+
+/** Au-delà, une réponse retenue par le service n'attend plus : elle se note comme refusée. */
+const MAX_HOLD_S = 60;
+
+/**
+ * Envoie une réponse, part après part, sur Telegram ou Discord. Un 429 attend ce que le service demande, une fois.
+ * Un refus arrête l'envoi et se note au journal du serveur, sans jeton, ni adresse, ni contenu.
+ * @param {string} service
+ * @param {string[]} parts
+ * @param {(part: string) => Promise<Response>} send
+ */
+export async function sendParts(service, parts, send) {
+	for (const part of parts) {
+		const attempt = () => send(part).catch(() => null);
+		let response = await attempt();
+		if (response?.status === 429) {
+			const body = await response.json().catch(() => null);
+			// Telegram, puis Discord.
+			const wait = Number(body?.parameters?.retry_after ?? body?.retry_after);
+			if (wait >= 0 && wait <= MAX_HOLD_S) {
+				await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+				response = await attempt();
+			}
+		}
+		if (response?.ok) continue;
+		console.warn(
+			t('[assistant] {service} : réponse non remise ({reason})', {
+				service,
+				reason: response ? `HTTP ${response.status}` : t('pas de réponse du serveur')
+			})
+		);
+		return;
+	}
+}

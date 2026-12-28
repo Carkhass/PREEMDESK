@@ -145,13 +145,15 @@
 					{#if k.online}
 						<div class="meta-row">
 							<span>
-								HDMI :
+								{t('{label} :', { label: 'HDMI' })}
 								<b class:ok={k.hdmiReady}>{k.hdmiReady ? t('ACTIF') : t('AUCUN SIGNAL')}</b>
 							</span>
 							{#if k.msdImage}
-								<span class="iso" title={k.msdImage}>ISO : <b>{k.msdImage}</b></span>
+								<span class="iso" title={k.msdImage}
+									>{t('{label} :', { label: 'ISO' })} <b>{k.msdImage}</b></span
+								>
 							{:else}
-								<span>ISO : <b>{t('aucune')}</b></span>
+								<span>{t('{label} :', { label: 'ISO' })} <b>{t('aucune')}</b></span>
 							{/if}
 						</div>
 

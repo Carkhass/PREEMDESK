@@ -799,7 +799,8 @@ format Anthropic en second adaptateur, fait), clé dans `.env`, mêmes gardes qu
   (`assistant: true` sur la destination, `getUpdates` en longue attente, conversation privée du chat de la
   destination seulement, `/new`) ; pont Discord (`bot` et `assistant: true` sur la destination : un bot à soi sur la
   passerelle de Discord, WebSocket sortant, intention Message Content ; le salon du webhook, le propriétaire du
-  serveur seul ; un IDENTIFY par connexion, espacées, 1 000 par jour au plus). Décidé avec l'utilisateur : ces ponts sortent du principe « réseau local et mot de passe
+  serveur seul ; un IDENTIFY par connexion, espacées, 1 000 par jour au plus). Pour les deux, `sendParts` envoie par
+  morceaux, attend une fois un 429 (60 s au plus) et s'arrête au premier refus, noté sans jeton ni contenu. Décidé avec l'utilisateur : ces ponts sortent du principe « réseau local et mot de passe
   admin », par opt-in, parce que le homelab doit se suffire (ni PC allumé, ni agent à part). Faits ensuite : ENVOYER À L'IA sur une
   alerte (bulle de la ligne, tiroir d'incident) et dans la roue crantée des cartes que l'assistant sait lire
   (`TALKABLE_CARDS`, `reads.js`, par le contexte de `CardSource`), MONTRER À L'IA sous le shell (sélection de

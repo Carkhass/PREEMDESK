@@ -29,7 +29,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
     MCP/Webhook, pied de formulaire flexible.
   - Boîte noire : hauteur du contenu quand la capture n’a pas de courbes.
 - **Glances et anglais.** Gravité par défaut (avertissement) pour Glances, visible dans l’onglet `GRAVITÉ` ; plus
-  d’espace avant les deux-points en anglais (`SYSTEM:`, `SORT:`).
+  d’espace avant les deux-points en anglais (`SYSTEM:`, `SORT:`, `RAM:`).
 - **Plusieurs Proxmox.**
   - Les invités d’un même cluster n’apparaissent qu’une fois, sur le nœud qui les porte, et gardent leur historique
     si un nœud tombe.
@@ -50,6 +50,10 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   - `NETTOYER` demande confirmation et ne retire de `.env` que les variables affichées.
   - Des cases cochées vite ne se perdent plus.
   - Boutons de l’import Compose et extraits à copier corrigés.
+- **Assistant.** Une réponse refusée par Telegram ou Discord est notée au journal du serveur ; un effacement raté du
+  journal s’affiche.
+- **Test de débit.** Une erreur du serveur ne compte plus comme une mesure.
+- **wg-easy.** L’aide annonce les versions réellement lues, 13 et 14.
 
 ## 0.13.2 — 27 décembre 2026
 

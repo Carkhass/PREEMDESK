@@ -1395,7 +1395,7 @@
 		class:down={!vital && level === 'down'}
 		data-label={label.slot.key}
 		aria-expanded={open.includes(label.slot.key)}
-		aria-label="{machineNameOf(label)} : {valueOf(label)}"
+		aria-label={t('{name} : {message}', { name: machineNameOf(label), message: valueOf(label) })}
 		onclick={() => toggle(label.slot.key)}
 		onpointerenter={(event) => showHud(event, label)}
 		onpointerleave={() => (hud = null)}
@@ -1432,7 +1432,7 @@
 		class:loading={level === 'loading'}
 		data-label={label.slot.key}
 		aria-expanded={open.includes(label.slot.key)}
-		aria-label="{label.name} : {valueOf(label)}"
+		aria-label={t('{name} : {message}', { name: label.name, message: valueOf(label) })}
 		onclick={() => toggle(label.slot.key)}
 		onpointerenter={(event) => showHud(event, label)}
 		onpointerleave={() => (hud = null)}
