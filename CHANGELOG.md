@@ -77,6 +77,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   - Tuile DNS en anneau : le pourcentage seul au centre, « bloquées » dessous, plus rien sur l’anneau.
   - Les courbes du CPU (oscilloscope, lignes de crête) prennent la couleur du thème du panel et suivent un changement
     de thème en direct, aussi dans l’aperçu du Studio.
+  - Tuile Stockage en anneau : le détail d’un volume tient dans l’anneau, sur deux lignes au besoin.
 
 ## 0.13.3 — 28 décembre 2026
 

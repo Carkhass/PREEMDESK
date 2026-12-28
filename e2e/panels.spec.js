@@ -82,6 +82,24 @@ for (const locale of ['fr-FR', 'en-GB']) {
 			expect(await outside(page, all), id).toEqual([]);
 		}
 	});
+
+	test(`anneau Stockage (${locale}) : le détail entier dans l’anneau, aux 7 formats`, async ({
+		page
+	}) => {
+		const panels = everyFormat({ type: 'storage', view: 'ring' });
+		await configure(page, panels, locale);
+		for (const { id, width, height } of panels) {
+			await page.setViewportSize({ width, height });
+			await page.goto(`/panel/${id}?demo=1`);
+			await expect(page.locator('.lcd-gauge-det').first()).toContainText('27');
+			expect(await outside(page, '.lcd-gauge-val, .lcd-gauge-det'), id).toEqual([]);
+			// La démo n'a pas de « 286 Go / 512 Go », la forme la plus courante.
+			await page
+				.locator('.lcd-gauge-det')
+				.evaluateAll((all) => all.forEach((el) => (el.textContent = '286.5 Go / 512 Go')));
+			expect(await outside(page, '.lcd-gauge-val, .lcd-gauge-det'), id).toEqual([]);
+		}
+	});
 }
 
 /** Le thème dont une courbe porte l'accent, d'après sa couleur la plus présente. @param {import('@playwright/test').Page} page */
