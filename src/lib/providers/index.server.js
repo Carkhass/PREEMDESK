@@ -2124,7 +2124,7 @@ function build(config, revision, providers, named, onlyNames = []) {
 				links: {
 					proxmox: openAddress(providers.proxmox),
 					portainer: openAddress(providers.portainer),
-					docker: providers.docker?.href ?? null
+					docker: openAddress({ href: providers.docker?.href })
 				},
 				dockerManager,
 				tunnels: docker?.vpn?.tunnels,

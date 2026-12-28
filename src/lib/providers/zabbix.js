@@ -1,4 +1,5 @@
 import { formatUptime } from '#lib/format.js';
+import { openAddress } from '#lib/config/open-address.js';
 import { t } from '#lib/i18n/t.js';
 
 /**
@@ -198,7 +199,7 @@ export function mapZabbixProblems(rawProblems, rawTriggers = [], options = {}) {
 export function createZabbix(config, json, sourceName = 'zabbix') {
 	const authState = { useLegacyAuth: false };
 	const minSeverity = Number.parseInt(String(config.minSeverity ?? '2'), 10);
-	const baseUrl = zabbixBaseUrl(config.href || config.url);
+	const baseUrl = zabbixBaseUrl(openAddress(config) ?? '');
 
 	const read = async () => {
 		const rawProblems = await zabbixRpc(

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { parse } from 'yaml';
 import { foldIncidents } from '../src/lib/providers/alerts.js';
 import { groupByManager } from '../src/lib/providers/managers.js';
 
@@ -316,6 +317,38 @@ energy:
 			await expect(field('Tarif fixe / kWh')).toHaveValue('0,31');
 			await expect(field('Devise')).toHaveValue('CHF');
 		});
+
+	test('studio des panels : panel de départ, ajout, choix de la source, enregistrement', async ({
+		page
+	}) => {
+		await configure(
+			page,
+			original.replace(
+				'providers:',
+				`providers:\n  nas: { kind: unraid, url: "${FAKE}/nas", key: exemple }\n  nut: { host: 127.0.0.1 }`
+			)
+		);
+		await page.goto('/panels');
+		// Les panels, puis le bouton qui en ajoute un.
+		const chain = page.getByRole('tablist', { name: 'Panels configurés' }).getByRole('button');
+		await expect(chain).toHaveCount(2);
+		await chain.last().click();
+		await expect(chain).toHaveCount(3);
+		const instrument = page.getByRole('combobox', { name: 'Instrument', exact: true });
+		// Le panel de départ suit les sources déclarées : la machine d'abord.
+		await expect(instrument).toHaveValue('node');
+		await instrument.selectOption('kvm');
+		await page.getByRole('combobox', { name: 'Source', exact: true }).selectOption('kvm-b');
+		await page.getByRole('button', { name: /ENREGISTRER/ }).click();
+		await expect(page.getByText('Enregistré dans preemdesk.yaml.')).toBeVisible();
+		const { panels } = parse(await (await page.request.get(`${FAKE}/config`)).text());
+		const types = panels.map((/** @type {any} */ panel) =>
+			panel.pages[0].tiles.map((/** @type {any} */ tile) => tile.type)
+		);
+		expect(types[0]).toEqual(['node', 'services', 'ups', 'storage', 'clock']);
+		expect(types[1]).toEqual(['kvm', 'services', 'ups', 'storage', 'clock']);
+		expect(panels[1].pages[0].tiles[0].sources).toEqual(['kvm-b']);
+	});
 
 	test('en-tête : beaucoup de desks passent à la ligne, jamais sur le logo', async ({ page }) => {
 		const desks = ['UN', 'DEUX', 'TROIS', 'QUATRE', 'CINQ']

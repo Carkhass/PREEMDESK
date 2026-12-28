@@ -1,4 +1,5 @@
 import { formatBytes, formatRate, formatShare, formatUptime, ratio } from '#lib/format.js';
+import { openAddress } from '#lib/config/open-address.js';
 import { t } from '#lib/i18n/t.js';
 import { ipOfUrl, pickAddress } from './graph.js';
 import { lastTask, mapBackups, vzdumpLog } from './backups.js';
@@ -330,7 +331,7 @@ export function mapNode(status, rrd, node, temps = null, resources = []) {
 
 /**
  * @param {any[]} resources `/cluster/resources?type=vm`
- * @param {string} href
+ * @param {string | null} href
  */
 export function mapGuests(resources, href) {
 	const guests = resources
@@ -655,7 +656,7 @@ export function createProxmox(options, request, readSensors, onCluster) {
 			return {
 				...mapNode(nodeStatus, points, node, temps ?? null, vms),
 				drives: driveList,
-				href: options.href ?? url,
+				href: openAddress(options),
 				...(cluster ? { cluster } : {})
 			};
 		},
@@ -671,7 +672,7 @@ export function createProxmox(options, request, readSensors, onCluster) {
 				get('/cluster/resources?type=vm', STATUS_TTL_MS),
 				identify()
 			]);
-			return mapGuests(resources, options.href ?? url);
+			return mapGuests(resources, openAddress(options));
 		},
 		/** Les volumes seuls : le graphe n'attend pas les disques des autres hôtes, longs à lire (SMART). */
 		volumes: async () =>

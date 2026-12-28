@@ -1,4 +1,5 @@
 import { formatBytes, formatRate, formatShare, formatUptime, ratio } from '#lib/format.js';
+import { openAddress } from '#lib/config/open-address.js';
 import { t } from '#lib/i18n/t.js';
 import { splitLogin } from './json.js';
 import { keptHistory } from './sensors.js';
@@ -179,7 +180,7 @@ export function synologyDisks(list) {
 /**
  * La carte Invités : les VM puis les conteneurs, sans CPU ni RAM par invité.
  * @param {SynologyData} data
- * @param {string} href
+ * @param {string | null} href
  */
 export function mapSynologyGuests(data, href) {
 	/** @param {string} kind @param {string} prefix */
@@ -333,7 +334,7 @@ export function createSynology(config, json) {
 			return mapSynologyStorage(await load());
 		},
 		async guests() {
-			return mapSynologyGuests(await load(), config.href ?? config.url);
+			return mapSynologyGuests(await load(), openAddress(config));
 		},
 		/** Le test de connexion : la session, puis la machine. */
 		async probe() {
