@@ -442,7 +442,7 @@
 	const hostNode = $derived.by(() => {
 		if (!selected?.guest) return null;
 		const hosts = nodes.filter((node) => node.kind === 'host');
-		const own = hostOfGuest(selected.guest);
+		const own = hostOfGuest(selected);
 		return (
 			hosts.find((host) => host.id === own) ??
 			hosts.find((host) => !host.id.includes('/')) ??
@@ -457,7 +457,7 @@
 		const first = hosts.find((host) => !host.id.includes('/')) ?? hosts[0];
 		return nodes.filter((node) => {
 			if (!node.guest) return false;
-			const own = hostOfGuest(node.guest);
+			const own = hostOfGuest(node);
 			const plate = hosts.find((host) => host.id === own) ?? first;
 			return plate?.id === selected.id;
 		});

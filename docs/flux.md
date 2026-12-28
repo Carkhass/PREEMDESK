@@ -15,7 +15,8 @@ Deux règles :
 
 ## Modèle (`topology` dans le YAML)
 
-**Nœuds** : `id`, `kind`, `name`, et au besoin `label`, `status`, `guest`, `ip`, `metric`, `volume`.
+**Nœuds** : `id`, `kind`, `name`, et au besoin `label`, `status`, `guest`, `ip`, `metric`, `volume` (un volume du
+premier Proxmox ; celui d'un autre porte le nom de sa source : `pve-garage/nas`).
 
 `kind` : `internet`, `router`, `tunnel`, `proxy`, `dns`, `clients`, `host`, `guest`, `container`,
 `nas`, `vpn`, `device`, `broker`.

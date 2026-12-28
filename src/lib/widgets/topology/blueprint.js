@@ -270,7 +270,7 @@ export function layoutBlueprint(data, options = {}) {
 	/** @type {{ host: any | null, guests: any[], guestCols: number, subtreeW: number, hostW: number }[]} */
 	const bays = hosts.map((host) => {
 		const children = guests.filter((g) => {
-			const own = hostOfGuest(g.guest);
+			const own = hostOfGuest(g);
 			return own ? own === host.id : host === firstHost;
 		});
 		for (const g of children) linkRelation(host.id, g.id);

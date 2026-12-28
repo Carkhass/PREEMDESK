@@ -14,15 +14,27 @@ const DAY_MS = 86_400_000;
 
 /**
  * @typedef {{ id: string, kind: string, name?: string, at: number, size: number | null, verify?: string, error?: string }} Snapshot
- * @typedef {{ id: string, kind: string, name: string }} Guest
+ * @typedef {{ id: string, kind: string, name: string, node?: string }} Guest
  * @typedef {{ ageMs: number, ok: boolean, status: string } | null} Task
  * @typedef {{
  *   id: string, kind: string, name: string, state: 'failed' | 'late' | 'ok' | 'none',
- *   ageMs: number | null, size: number | null, count: number, reason?: string
+ *   ageMs: number | null, size: number | null, count: number, reason?: string, node?: string
  * }} BackupItem
  */
 
 const RANK = { failed: 0, late: 1, ok: 2, none: 3 };
+/** @param {BackupItem} a @param {BackupItem} b */
+const byUrgency = (a, b) =>
+	RANK[a.state] - RANK[b.state] || (b.ageMs ?? 0) - (a.ageMs ?? 0) || a.name.localeCompare(b.name);
+
+/** Une carte et ses comptes, pour ces machines. @template C @param {C} card @param {BackupItem[]} items */
+export const withItems = (card, items) => ({
+	...card,
+	total: items.filter((item) => item.state !== 'none').length,
+	failed: items.filter((item) => item.state === 'failed').length,
+	late: items.filter((item) => item.state === 'late').length,
+	items: [...items].sort(byUrgency)
+});
 
 /**
  * La dernière sauvegarde de chaque machine, en retard ou en échec d'abord, les plus vieilles en tête.
@@ -33,7 +45,7 @@ const RANK = { failed: 0, late: 1, ok: 2, none: 3 };
 export function mapBackups(snapshots, context = {}) {
 	const { guests = [], task = null, store = null, maxDays = DEFAULT_BACKUP_DAYS } = context;
 	const now = context.now ?? Date.now();
-	const names = new Map(guests.map((guest) => [`${guest.kind}/${guest.id}`, guest.name]));
+	const known = new Map(guests.map((guest) => [`${guest.kind}/${guest.id}`, guest]));
 	/** @type {Map<string, { last: Snapshot, count: number }>} */
 	const groups = new Map();
 	for (const snapshot of snapshots) {
@@ -54,33 +66,47 @@ export function mapBackups(snapshots, context = {}) {
 		return {
 			id: last.id,
 			kind: last.kind,
-			name: names.get(key) || last.name || `${last.kind} ${last.id}`,
+			name: known.get(key)?.name || last.name || `${last.kind} ${last.id}`,
 			state: failed ? 'failed' : late ? 'late' : 'ok',
 			ageMs,
 			size: last.size,
 			count,
-			...(failed ? { reason: last.error ?? t('vérification échouée') } : {})
+			...(failed ? { reason: last.error ?? t('vérification échouée') } : {}),
+			...(known.get(key)?.node && { node: known.get(key)?.node })
 		};
 	});
 	for (const guest of guests) {
 		if (groups.has(`${guest.kind}/${guest.id}`)) continue;
 		items.push({ ...guest, state: 'none', ageMs: null, size: null, count: 0 });
 	}
-	items.sort(
-		(a, b) =>
-			RANK[a.state] - RANK[b.state] ||
-			(b.ageMs ?? 0) - (a.ageMs ?? 0) ||
-			a.name.localeCompare(b.name)
+	return withItems({ maxDays, task, store }, items);
+}
+
+/**
+ * Dans un cluster, un nœud ne connaît que ses propres tâches : la dernière sauvegarde d'un invité est la plus
+ * récente de tous ses nœuds déclarés. Sans aucune, il reste sans sauvegarde, et dit quels nœuds n'ont pas répondu.
+ * @param {ReturnType<typeof mapBackups>} card Celle de la source lue : sa place et sa dernière tâche restent.
+ * @param {{ items: BackupItem[] }[]} others Celles des autres nœuds du cluster.
+ * @param {string[]} missing Les nœuds qui n'ont pas répondu.
+ */
+export function joinBackups(card, others, missing = []) {
+	/** @type {Map<string, BackupItem>} */
+	const latest = new Map();
+	for (const item of [card, ...others].flatMap(({ items }) => items)) {
+		const kept = latest.get(item.id);
+		const newer = !kept || (item.ageMs ?? Infinity) < (kept.ageMs ?? Infinity);
+		latest.set(item.id, {
+			...(newer ? item : kept),
+			count: (kept?.count ?? 0) + item.count
+		});
+	}
+	const reason = missing.length && t('sans réponse : {names}', { names: missing.join(', ') });
+	return withItems(
+		card,
+		[...latest.values()].map((item) =>
+			reason && item.state === 'none' ? { ...item, reason } : item
+		)
 	);
-	return {
-		total: groups.size,
-		failed: items.filter((item) => item.state === 'failed').length,
-		late: items.filter((item) => item.state === 'late').length,
-		maxDays,
-		task,
-		store,
-		items
-	};
 }
 
 /**

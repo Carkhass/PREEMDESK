@@ -73,7 +73,7 @@ export function layoutScene(nodes) {
 	const first = hosts.find((node) => !node.id.includes('/')) ?? hosts[0];
 	/** @param {SceneNode} node */
 	const plateOf = (node) => {
-		const own = hostOfGuest(node.guest);
+		const own = hostOfGuest(node);
 		return hosts.find((host) => host.id === own) ?? first;
 	};
 	const plates = hosts.map((host) => {

@@ -30,6 +30,16 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   - Boîte noire : hauteur du contenu quand la capture n’a pas de courbes.
 - **Glances et anglais.** Gravité par défaut (avertissement) pour Glances, visible dans l’onglet `GRAVITÉ` ; plus
   d’espace avant les deux-points en anglais (`SYSTEM:`, `SORT:`).
+- **Plusieurs Proxmox.**
+  - Les invités d’un même cluster n’apparaissent qu’une fois, sur le nœud qui les porte, et gardent leur historique
+    si un nœud tombe.
+  - Un NAS monté par un autre Proxmox montre son propre remplissage (`volume: pve-garage/nas`).
+  - Ressources, Sauvegardes et l’assistant ne comptent plus deux fois les invités d’un cluster déclaré par plusieurs
+    nœuds. Sauvegardes et son alerte retiennent la plus récente de tous les nœuds : un invité sauvegardé ailleurs
+    n’est plus « jamais sauvegardé », et un nœud en panne est nommé. Les machines déjà choisies dans Ressources
+    restent choisies.
+  - La carte Sauvegardes ne plante plus quand deux sources ont une sauvegarde du même nom ; le motif d’un échec ou
+    d’un nœud sans réponse se lit en entier, même dans une colonne étroite.
 
 ## 0.13.2 — 27 décembre 2026
 

@@ -1,5 +1,6 @@
 import { formatRate } from '#lib/format.js';
 import { t } from '#lib/i18n/t.js';
+import { clusterGuests } from './cluster.js';
 import { hostOfUrl } from './places.js';
 
 /**
@@ -72,25 +73,91 @@ export const LENSES = ['acces', 'entrant', 'sortant', 'stockage', 'maison', 'tou
 export const otherHost = (source) => `${source}/host`;
 
 /**
- * L'hôte d'un invité préfixé (`pve-garage/205` → `pve-garage/host`) ; `null` pour un invité du premier.
- * @param {string | null | undefined} guest
+ * L'hôte d'un nœud invité : celui qui le porte dans un cluster (`on`, posé par `joinGuests`), sinon celui de son
+ * préfixe (`pve-garage/205` → `pve-garage/host`) ; `null` pour le premier.
+ * @param {{ guest?: string | null, on?: string | null }} node
  */
-export const hostOfGuest = (guest) =>
-	guest?.includes('/') ? otherHost(guest.slice(0, guest.indexOf('/'))) : null;
+export const hostOfGuest = ({ guest, on }) =>
+	on !== undefined
+		? on
+		: guest?.includes('/')
+			? otherHost(guest.slice(0, guest.indexOf('/')))
+			: null;
 
 /**
- * Les invités et adresses d'un autre Proxmox, préfixés de son nom.
- * @template {{ id: string }} G
- * @param {string} source
- * @param {G[]} [guests]
- * @param {Record<string, string>} [addresses]
+ * Les invités et adresses de tous les Proxmox. Un cluster les rend une fois par source : chacun garde le numéro
+ * de la première déclarée, même en panne, celui des topologies déjà écrites, et le nœud qui le porte (`on`).
+ * @param {{ source: string, cluster?: import('./cluster.js').Cluster | null, guests?: any[] | null, addresses?: Record<string, string> | null }[]} reads
+ * Dans l'ordre du YAML.
+ * @param {string | undefined} main Le premier Proxmox, dont les numéros restent nus.
+ * @returns {{ guests: any[], addresses: Record<string, string>, twins: Record<string, string> }} `twins` : le
+ * numéro écarté d'un invité (`pve-garage/205`) vers celui qu'il garde.
  */
-export function prefixGuests(source, guests = [], addresses = {}) {
+export function joinGuests(reads, main) {
+	/** @param {string} source @param {string} id */
+	const idOf = (source, id) => (source === main ? id : `${source}/${id}`);
+	/** @type {Record<string, string>} */
+	const twins = {};
+	const guests = clusterGuests(reads).map(({ guest, read, first, home }) => {
+		const id = idOf(first, guest.id);
+		for (const { source } of read.cluster?.members ?? [])
+			if (source !== first) twins[idOf(source, guest.id)] = id;
+		return { ...guest, id, ...(home ? { on: home === main ? null : otherHost(home) } : {}) };
+	});
+	/** @type {Record<string, string>} */
+	const addresses = {};
+	for (const read of reads) {
+		for (const [number, ip] of Object.entries(read.addresses ?? {})) {
+			const id = idOf(read.source, number);
+			addresses[twins[id] ?? id] ??= ip;
+		}
+	}
+	return { guests, addresses, twins };
+}
+
+/**
+ * Une topologie écrite avec les deux numéros d'un même invité de cluster, ramenée à celui qu'il garde.
+ * @template {GraphConfig & { unwatched?: string[], switchedOff?: string[] }} T
+ * @param {T} graph
+ * @param {Record<string, string>} twins De `joinGuests`.
+ * @returns {T}
+ */
+export function renameTwins(graph, twins) {
+	if (!Object.keys(twins).length) return graph;
+	/** @param {string} id */
+	const keep = (id) => twins[id] ?? id;
+	/** @param {string} reference */
+	const keepReference = (reference) =>
+		reference.startsWith('guest:') ? `guest:${keep(reference.slice(6))}` : keep(reference);
+	const nodes = graph.nodes?.map((node) => ({
+		...node,
+		...(node.guest ? { guest: keep(node.guest) } : {}),
+		...(node.status ? { status: keepReference(node.status) } : {})
+	}));
+	// Un nœud peut porter ce numéro comme identifiant : ses liens et ses marques le visent toujours.
+	const named = new Set(nodes?.map((node) => node.id));
+	/** @param {string} id */
+	const end = (id) => (named.has(id) ? id : keep(id));
+	/** @type {Set<string>} */
+	const drawn = new Set();
+	const links = graph.links
+		?.map((link) => ({ ...link, from: end(link.from), to: end(link.to) }))
+		// Le même lien écrit pour chaque numéro ne se trace qu'une fois.
+		.filter((link, i) => {
+			const key = `${linkKey(link)}|${link.metric ?? ''}|${link.label ?? ''}`;
+			const { from, to } = /** @type {LinkConfig[]} */ (graph.links)[i];
+			const twin = (link.from !== from || link.to !== to) && drawn.has(key);
+			drawn.add(key);
+			return !twin;
+		});
+	/** @param {string[] | undefined} ids */
+	const marks = (ids) => ids && [...new Set([...ids, ...ids.map(keepReference)])];
 	return {
-		guests: guests.map((guest) => ({ ...guest, id: `${source}/${guest.id}` })),
-		addresses: Object.fromEntries(
-			Object.entries(addresses).map(([id, ip]) => [`${source}/${id}`, ip])
-		)
+		...graph,
+		nodes,
+		links,
+		unwatched: marks(graph.unwatched),
+		switchedOff: marks(graph.switchedOff)
 	};
 }
 
@@ -236,6 +303,7 @@ function nodeView(config, state) {
 		unwatched,
 		switchedOff: isSwitchedOff,
 		guest: config.guest ?? null,
+		...(guest?.on !== undefined ? { on: guest.on } : {}),
 		cpu: guest ? guest.cpu : node ? node.cpu : null,
 		ram: guest ? Math.round(guest.memPct) : node ? node.ram : null,
 		full: volume ? Math.round(volume.pct) : null,
@@ -365,7 +433,7 @@ export function buildGraph(graph, state = {}, { detected = false } = {}) {
 				? nodes.filter(
 						(other) =>
 							other.guest &&
-							hostOfGuest(other.guest) ===
+							hostOfGuest(other) ===
 								(state.hosts?.some((host) => host.id === node.id) ? node.id : null)
 					)
 				: node.kind === 'proxy'
@@ -516,7 +584,10 @@ export function discoverGraph(found) {
 			kind: 'nas',
 			name: (service?.name ?? 'NAS').toUpperCase(),
 			ip: server,
-			volume: shares[0].name,
+			// Deux hôtes peuvent nommer pareil deux partages : celui d'un autre porte le nom de sa source.
+			volume: shares[0].host
+				? `${shares[0].host.slice(0, shares[0].host.indexOf('/'))}/${shares[0].name}`
+				: shares[0].name,
 			...(service ? { status: `service:${service.name}` } : {})
 		});
 		// Un lien par hôte qui monte ce serveur, avec ses seuls partages.

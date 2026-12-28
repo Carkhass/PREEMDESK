@@ -10,6 +10,7 @@
  */
 import { locale } from '#lib/i18n/t.js';
 import { hoursRange, isAsleep } from '#lib/kiosk.js';
+import { clusterGuests } from '#lib/providers/cluster.js';
 
 export const UPTIME_MEASURES = ['down', 'warn', 'maint'];
 export const UPTIME_DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
@@ -95,7 +96,9 @@ export function maintenanceOf(windows, names, date) {
  * de sa source comprise) et les invités Proxmox (arrêté = en panne), sauf ceux que la topologie dit
  * éteints exprès ou non surveillés.
  * @param {any[] | undefined} services Les tuiles de la carte Services.
- * @param {{ source: string, guests: any[] }[]} guests Les invités de chaque source Proxmox.
+ * @param {{ source: string, cluster?: import('#lib/providers/cluster.js').Cluster | null, guests: any[] }[]} guests
+ * Les invités de chaque source Proxmox ; ceux d'un cluster déclaré plusieurs fois ne comptent qu'une, sous sa
+ * première source. Tant qu'elle n'est pas sûre, rien : mieux vaut un trou qu'un historique au mauvais nom.
  * @param {{ unwatched?: string[], switchedOff?: string[], nodes?: any[] }} [topology]
  * @returns {UptimeItem[]}
  */
@@ -125,24 +128,23 @@ export function uptimeItems(services, guests, topology = {}) {
 			kind: 'service',
 			state: tile.state === 'off' ? 'down' : tile.state === 'warn' ? 'warn' : 'up'
 		}));
-	for (const { source, guests: list } of guests) {
-		for (const guest of list ?? []) {
-			if (
-				!guest?.id ||
-				skip.has(String(guest.id)) ||
-				skip.has(`guest:${guest.id}`) ||
-				skip.has(guest.name) ||
-				skip.has(`guest:${guest.name}`)
-			) {
-				continue;
-			}
-			items.push({
-				id: `guest-${compactName(source)}-${guest.id}`,
-				name: guest.name ?? String(guest.id),
-				kind: 'guest',
-				state: guest.status === 'running' ? 'up' : guest.status === 'paused' ? 'warn' : 'down'
-			});
+	for (const { guest, first, sure } of clusterGuests(guests)) {
+		if (
+			!sure ||
+			!guest?.id ||
+			skip.has(String(guest.id)) ||
+			skip.has(`guest:${guest.id}`) ||
+			skip.has(guest.name) ||
+			skip.has(`guest:${guest.name}`)
+		) {
+			continue;
 		}
+		items.push({
+			id: `guest-${compactName(first)}-${guest.id}`,
+			name: guest.name ?? String(guest.id),
+			kind: 'guest',
+			state: guest.status === 'running' ? 'up' : guest.status === 'paused' ? 'warn' : 'down'
+		});
 	}
 	return items;
 }

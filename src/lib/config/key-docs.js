@@ -283,7 +283,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		"Numéro de l'invité Proxmox que représente ce nœud : état, adresse et charge en viennent. Un invité d'un autre Proxmox que le premier porte le nom de sa source : pve-garage/205.",
 	'topology.nodes.*.ip': 'Adresse, pour une machine sans agent invité ou hors de Proxmox.',
 	'topology.nodes.*.metric': 'Mesure affichée sur le nœud, ex. docker.<tunnel>.clients.',
-	'topology.nodes.*.volume': "Volume Proxmox dont l'occupation s'affiche.",
+	'topology.nodes.*.volume': "Volume Proxmox dont l'occupation s'affiche ; celui d'un autre Proxmox que le premier porte le nom de sa source (pve-garage/nas).",
 	'topology.links': 'Les liens entre nœuds.',
 	'topology.links.*.from':
 		"Départ : id d'un nœud, « host » ou numéro d'un invité ; pour un autre Proxmox, pve-garage/host ou pve-garage/205.",

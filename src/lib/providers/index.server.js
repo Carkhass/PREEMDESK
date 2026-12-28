@@ -81,7 +81,7 @@ import { truenasLink } from './truenas-rpc.server.js';
 import { createSynology } from './synology.js';
 import { createSeerr } from './seerr.js';
 import { createUpdates } from './updates.js';
-import { createPbs } from './backups.js';
+import { createPbs, joinBackups } from './backups.js';
 import { createProwlarr, indexersAlert } from './prowlarr.js';
 import { createUptimeKuma, uptimeKumaAlert } from './uptimekuma.js';
 import { createGatus } from './gatus.js';
@@ -131,10 +131,20 @@ import { refreshTable } from '#lib/widgets/refresh.js';
 import { groupByManager } from './managers.js';
 import { switchedOff } from './switched-off.js';
 import { createRates } from './rates.js';
+import { findCluster, guestsByHost } from './cluster.js';
+import { knownCluster, rememberCluster } from './cluster.server.js';
 import { machineRows } from './zoom.js';
 import { MERGERS } from './merge.js';
 import { createSensors } from './sensors.js';
-import { buildGraph, diffGraph, discoverGraph, ipOfUrl, otherHost, prefixGuests } from './graph.js';
+import {
+	buildGraph,
+	diffGraph,
+	discoverGraph,
+	ipOfUrl,
+	joinGuests,
+	otherHost,
+	renameTwins
+} from './graph.js';
 import { containerOfUrl, dockerHostIp, placeResolver } from './places.js';
 import { assistantState } from '#lib/assistant/chat.server.js';
 import { areActionsOn } from '#lib/actions/wake.server.js';
@@ -528,6 +538,19 @@ export const sourceNames = (kind) =>
 		.map((item) => item.name);
 
 /**
+ * Le cluster d'une source Proxmox, d'après la dernière lecture réussie de chacune.
+ * @param {string} source
+ */
+export const clusterOf = (source) =>
+	findCluster(
+		source,
+		sources()
+			.instances.filter((item) => item.kind === 'proxmox')
+			.map(({ name, config }) => ({ source: name, node: config.node, url: config.url })),
+		knownCluster
+	);
+
+/**
  * Les sources d'une carte qui choisit les siennes (`sources: [pve-garage]`), construites à la demande.
  * @param {string[]} names
  * @returns {Omit<Sources, 'instances' | 'views' | 'key'>}
@@ -820,7 +843,19 @@ async function machineTraffic(id, own, range) {
 	if (!machine) return null;
 	const proxmox = clientNamed('proxmox', machine.source, own);
 	if (proxmox) {
-		return machine.vmid ? proxmox.guestTraffic(machine.vmid, range) : proxmox.traffic(range);
+		if (!machine.vmid) return proxmox.traffic(range);
+		try {
+			return await proxmox.guestTraffic(machine.vmid, range);
+		} catch (error) {
+			// Sa source est en panne : un autre nœud du même cluster lit le même invité.
+			for (const { source } of clusterOf(machine.source)?.members ?? []) {
+				if (source === machine.source || !clusterOf(source)?.sure) continue;
+				const twin = clientNamed('proxmox', source, own);
+				const read = await optional(async () => twin?.guestTraffic(machine.vmid, range));
+				if (read) return read;
+			}
+			throw error;
+		}
 	}
 	if (machine.vmid) return null;
 	for (const kind of Object.keys(RECORDED)) {
@@ -839,7 +874,8 @@ async function machineTraffic(id, own, range) {
 
 /**
  * Ce que la carte Ressources propose à cocher : le nœud et les invités de chaque source Proxmox, et
- * chaque source Unraid.
+ * chaque source Unraid. Un invité de cluster se propose une fois, sous le nœud qui le porte ; `twins` garde ses
+ * autres identifiants, qu'une carte a pu écrire.
  * @param {TrafficOwn} own
  */
 async function trafficChoices(own) {
@@ -854,15 +890,65 @@ async function trafficChoices(own) {
 				return [{ id: name, name: label, kind: RECORDED[kind], running: true, source: name }];
 			}
 			if (kind !== 'proxmox') return [];
-			const list = (await optional(clientNamed('proxmox', name, own)?.machines)) ?? [];
-			return list.map((item) => ({
-				...item,
-				id: item.id ? `${name}/${item.id}` : name,
-				source: name
-			}));
+			return (await optional(clientNamed('proxmox', name, own)?.machines)) ?? [];
 		})
 	);
-	return lists.flat();
+	const reads = sources().instances.map(({ name: source, kind }, i) => ({
+		source,
+		// Après toutes les lectures : la dernière lue peut dire à qui sont les invités de la première.
+		cluster: kind === 'proxmox' ? clusterOf(source) : null,
+		own: lists[i].flatMap((item) =>
+			kind !== 'proxmox' ? [item] : item.id ? [] : [{ ...item, id: source, source }]
+		),
+		guests: kind === 'proxmox' && lists[i].length ? lists[i].filter((item) => item.id) : undefined
+	}));
+	// Les invités d'un nœud qui ne répond pas : aucun autre ne lit leurs courbes, ils ne se proposent pas.
+	const hosted = guestsByHost(reads).map((list, i) =>
+		list.filter(({ home }) => !home || home === reads[i].source)
+	);
+	return reads.flatMap(({ source, own: machines }, i) => [
+		...machines,
+		...hosted[i].map(({ guest: { node, ...guest }, read, first, sure }) => {
+			const owner = sure ? first : read.source;
+			const twins = (read.cluster?.members ?? [])
+				.filter((member) => member.source !== owner)
+				.map((member) => `${member.source}/${guest.id}`);
+			return {
+				...guest,
+				id: `${owner}/${guest.id}`,
+				source,
+				...(twins.length && { twins })
+			};
+		})
+	]);
+}
+
+/**
+ * Les sauvegardes d'une source Proxmox, celles des autres nœuds déclarés de son cluster comprises.
+ * @param {ReturnType<typeof createProxmox>} client
+ * @param {string} source
+ * @param {number} [maxDays]
+ */
+async function proxmoxBackups(client, source, maxDays) {
+	// D'abord les siennes : cette lecture dit aussi de quel cluster elle est.
+	const card = await client.backups(maxDays);
+	const members = (clusterOf(source)?.members ?? []).filter((item) => item.source !== source);
+	if (!members.length) return card;
+	const reads = await Promise.all(
+		members.map(async ({ source: name }) => ({
+			name,
+			card: await optional(async () => sourcesFor([name]).proxmox?.backups(maxDays))
+		}))
+	);
+	// Une source jamais lue vient de dire son cluster : ce n'était peut-être pas le même.
+	const same = reads.filter(({ name }) =>
+		clusterOf(source)?.members.some((item) => item.source === name)
+	);
+	return joinBackups(
+		card,
+		same.flatMap((read) => read.card ?? []),
+		same.filter((read) => !read.card).map((read) => read.name)
+	);
 }
 
 /**
@@ -921,7 +1007,12 @@ function build(config, revision, providers, named, onlyNames = []) {
 		? createProxmox(
 				providers.proxmox,
 				request,
-				providers.sensors ? createSensors(providers.sensors.url, request) : undefined
+				providers.sensors ? createSensors(providers.sensors.url, request) : undefined,
+				(identity) =>
+					rememberCluster(
+						{ source: providers.proxmox.sourceName ?? 'proxmox', url: providers.proxmox.url },
+						identity
+					)
 			)
 		: null;
 	if (proxmox) {
@@ -1146,7 +1237,12 @@ function build(config, revision, providers, named, onlyNames = []) {
 		backupKind === 'pbs'
 			? createPbs(providers.pbs, json)
 			: backupKind === 'proxmox'
-				? proxmox?.backups
+				? (/** @type {number | undefined} */ maxDays) =>
+						proxmoxBackups(
+							/** @type {NonNullable<typeof proxmox>} */ (proxmox),
+							providers.proxmox.sourceName ?? 'proxmox',
+							maxDays
+						)
 				: undefined;
 	const backups =
 		readPveOrPbs || extBackupInstances.length
@@ -2473,8 +2569,8 @@ function build(config, revision, providers, named, onlyNames = []) {
 		const hostName = providers.proxmox?.node?.toUpperCase();
 
 		/**
-		 * Les autres Proxmox déclarés, chacun son hôte (`otherHost`) : leurs invités préfixés de leur nom,
-		 * leur nœud pour le graphe, leurs partages pour la détection.
+		 * Les autres Proxmox déclarés, chacun son hôte (`otherHost`) : leurs invités, leur nœud et leurs volumes
+		 * (`pve-garage/nas`) pour le graphe, leurs partages pour la détection.
 		 * @param {boolean} discovering
 		 */
 		const otherHosts = (discovering) =>
@@ -2489,20 +2585,41 @@ function build(config, revision, providers, named, onlyNames = []) {
 					})
 					.map(async ({ source, client }) => {
 						const id = otherHost(source);
-						const [guests, addresses, node, shares] = await Promise.all([
+						const [guests, addresses, node, volumes, shares] = await Promise.all([
 							optional(client.guests),
 							optional(client.addresses),
 							optional(discovering ? undefined : client.node),
+							optional(discovering ? undefined : client.volumes),
 							optional(discovering ? client.shares : undefined)
 						]);
 						return {
 							id,
 							ip: client.hostIp,
 							node,
+							volumes: (volumes ?? []).map((volume) => ({
+								...volume,
+								name: `${source}/${volume.name}`
+							})),
 							storages: (shares ?? []).map((share) => ({ ...share, host: id })),
-							...prefixGuests(source, guests?.guests, addresses ?? {})
+							read: { guests: guests?.guests, source, addresses }
 						};
 					})
+			);
+
+		const mainSource = providers.proxmox?.sourceName ?? 'proxmox';
+		/**
+		 * Les invités de tous les Proxmox, une fois chacun.
+		 * @param {{ guests: any[] } | null} guests Ceux du premier.
+		 * @param {Record<string, string> | null} addresses
+		 * @param {Awaited<ReturnType<typeof otherHosts>>} hosts
+		 */
+		const allHosts = (guests, addresses, hosts) =>
+			joinGuests(
+				[
+					{ source: mainSource, guests: guests?.guests, addresses },
+					...hosts.map((host) => host.read)
+				].map((read) => ({ ...read, cluster: clusterOf(read.source) })),
+				mainSource
 			);
 
 		/** Ce que les sources configurées savent de la forme du homelab. */
@@ -2536,11 +2653,12 @@ function build(config, revision, providers, named, onlyNames = []) {
 			const resolve =
 				place?.resolve ?? ((/** @type {unknown} */ url) => ipOfUrl(/** @type {any} */ (url)));
 			const caddyContainer = containerOfUrl(providers.caddy?.url, docker?.list)?.name;
+			const joined = allHosts(guests, addresses, hosts);
 			return discoverGraph({
 				hasHost: Boolean(proxmox),
 				hostIp: proxmox?.hostIp,
-				guests: [...(guests?.guests ?? []), ...hosts.flatMap((host) => host.guests)],
-				addresses: Object.assign({}, addresses, ...hosts.map((host) => host.addresses)),
+				guests: joined.guests,
+				addresses: joined.addresses,
 				hosts: hosts.map(({ id, ip }) => ({ id, ip })),
 				gateway: gateway ?? '',
 				// La box ou le routeur déclaré (Freebox, OPNsense, pfSense, MikroTik, UniFi, OpenWrt).
@@ -2581,6 +2699,8 @@ function build(config, revision, providers, named, onlyNames = []) {
 			});
 		}, DISCOVERY_TTL_MS);
 
+		/** Les numéros écartés au dernier relevé (`joinGuests`). @type {Record<string, string>} */
+		let twins = {};
 		/** Le graphe et ses mesures : seulement ce qui a vraiment été relevé. */
 		const graph = shared(async () => {
 			const [
@@ -2612,7 +2732,9 @@ function build(config, revision, providers, named, onlyNames = []) {
 				optional(found.router),
 				otherHosts(false)
 			]);
-			const allGuests = [...(guests?.guests ?? []), ...hosts.flatMap((host) => host.guests)];
+			const joined = allHosts(guests, addresses, hosts);
+			const allGuests = joined.guests;
+			twins = joined.twins;
 			const linked = watchedContainers(
 				docker,
 				(topology?.links ?? []).map((/** @type {any} */ link) => link.metric)
@@ -2662,22 +2784,23 @@ function build(config, revision, providers, named, onlyNames = []) {
 				])
 			);
 			lastMeasures = measures;
-			const declared = topology?.nodes?.length ? topology : null;
+			const written = renameTwins(topology ?? {}, twins);
+			const declared = written.nodes?.length ? written : null;
 			return buildGraph(
 				declared ?? (await detect()),
 				{
 					services: pings?.services,
 					guests: allGuests,
 					node,
-					volumes: storage?.volumes,
+					volumes: [...(storage?.volumes ?? []), ...hosts.flatMap((host) => host.volumes)],
 					checks: net?.checks,
 					metrics: { ...net?.metrics, ...tunnelClients(docker) },
 					containers: docker,
-					unwatched: topology?.unwatched,
-					switchedOff: topology?.switchedOff,
+					unwatched: written.unwatched,
+					switchedOff: written.switchedOff,
 					measures,
 					guestRates,
-					addresses: Object.assign({}, addresses, ...hosts.map((host) => host.addresses)),
+					addresses: joined.addresses,
 					hosted: hostedServices(
 						withLabelled(config.services ?? [], docker?.services),
 						place?.resolve
@@ -2738,8 +2861,12 @@ function build(config, revision, providers, named, onlyNames = []) {
 			};
 		};
 		proposal = async () => {
-			const proposed = await detect();
-			return { ...diffGraph(topology ?? {}, proposed), total: proposed.nodes.length };
+			// Le graphe d'abord : il sait quels numéros écrits désignent le même invité de cluster.
+			const [proposed] = await Promise.all([detect(), optional(graph)]);
+			return {
+				...diffGraph(renameTwins(topology ?? {}, twins), proposed),
+				total: proposed.nodes.length
+			};
 		};
 	}
 
@@ -2862,7 +2989,7 @@ async function readWidget(key, offline, range) {
 							? load(range)
 							: Promise.reject(new Error(t('{name} : rien à lire', { name })));
 					})
-				).then((results) => merge(results, names, { off }));
+				).then((results) => merge(results, names, { off, clusterOf }));
 			}
 		: (names.length ? sourcesFor(names) : base).sources[type];
 	if (!source) return /** @type {any} */ (fetchMockWidgets([type], offline)[type]);

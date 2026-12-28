@@ -1554,6 +1554,7 @@ export const UI_EN = {
 	'non reconnu': 'untrusted',
 	valide: 'valid',
 	injoignable: 'unreachable',
+	'sans réponse : {names}': 'no response: {names}',
 	'émis par {issuer}': 'issued by {issuer}',
 	'{n} à renouveler': { one: '{n} to renew', other: '{n} to renew' },
 	ÉMETTEUR: 'ISSUER',

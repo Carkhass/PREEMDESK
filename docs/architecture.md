@@ -429,13 +429,28 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   graphe (20 à 45 ms jusqu'à 40 invités), elles pivotent avec la scène. Tout reste illuminé par défaut ; survoler ou verrouiller un module n'isole que ses pistes et ses voisins (le scanner automatique tourne après relâchement sans éteindre la scène ; un clic dans le vide relâche). Orbite 3D au glisser clic gauche ou clic droit (retour après `RETURN_MS`) et zoom à la molette ou par les boutons loupe `−` / `%` / `+` (`72 %`–`165 %`). L'onglet `PLAN 2D` (`blueprint.js`, `Blueprint2D.svelte`) déploie l'architecture totale en arbre horizontal (cluster, disques et périphérie `+ LAN`), le bouton plein écran ouvre la modale avec animation d'ouverture/extinction `ServiceFrame` et `EXPORTER` (`svg-export.js`, SVG/PNG + anonymisation cohérente, partagé avec la carte `lan`).
 - **Plusieurs Proxmox** — Fait : la détection et le graphe lisent chaque source Proxmox, pas seulement la première
   (`otherHosts`, `src/lib/providers/index.server.js`). Un autre que le premier a son hôte `source/host` et ses invités
-  `source/numéro` (`otherHost`, `prefixGuests`, `hostOfGuest`, `graph.js`) : deux hôtes numérotent pareil, et le premier
+  `source/numéro` (`otherHost`, `joinGuests`, `hostOfGuest`, `graph.js`) : deux hôtes numérotent pareil, et le premier
   garde `host` et ses numéros nus, ceux des topologies déjà écrites. Le schéma accepte ces ids dans les liens. Chaque
   hôte a son plateau dans la scène, les uns derrière les autres (`layoutScene`), chacun ses invités (`plateOf`) ; une
-  piste d'un plateau à l'autre se trace et monte sur chaque socle (`splitOnFloor` prend plusieurs socles). Restent : deux
-  Proxmox d'un même cluster, dont chacun rendrait tous les invités, et les volumes des autres hôtes avec leur
-  remplissage, absents du graphe et du `PLAN 2D` : la détection ne lit que leurs stockages réseau (`shares`, ceux qui
-  ont un `server`), un NAS par serveur, relié à chaque hôte qui le monte.
+  piste d'un plateau à l'autre se trace et monte sur chaque socle (`splitOnFloor` prend plusieurs socles). Les
+  volumes des autres hôtes se nomment `source/volume`, un nom nu désigne le premier Proxmox ; le graphe les lit sans les
+  disques (`volumes`). La détection ne lit que les stockages réseau (`shares`, ceux qui ont un `server`) : un NAS par
+  serveur, relié à chaque hôte qui le monte.
+- **Cluster Proxmox déclaré par plusieurs nœuds** — Fait : les Proxmox d'un même cluster se reconnaissent à
+  `/cluster/status` : même nom et un nœud commun, adresse comprise (`findCluster`, `cluster.js`, la seule règle pour
+  toutes les cartes et l'assistant). Un invité garde l'identité de la première source déclarée, même en panne : la
+  dernière identité lue de chaque source vit dans `history/clusters.json` (`cluster.server.js`) et ne part jamais au
+  navigateur. Tant qu'une source jamais lue pourrait être la première, Disponibilité ne relève rien pour ce cluster. Un
+  jeton sans `Sys.Audit` (403) laisse sa source séparée. `joinGuests` pose chaque invité sur le nœud qui le porte (`on`)
+  et `renameTwins` ramène à son numéro une topologie écrite avec les deux.
+  - `guestsByHost` range les invités de `clusterGuests` sous la source de leur nœud, ou sous celle qui les rend s'il ne
+    répond pas (Ressources, assistant).
+  - Un nœud ne connaît que ses propres tâches vzdump : `proxmoxBackups` lit aussi les autres nœuds déclarés du cluster et
+    `joinBackups` garde la plus récente ; la place et la dernière tâche restent celles de la source lue. Une ligne de
+    Sauvegardes se distingue par sa source, son type et son numéro.
+  - Dans Ressources, un invité porte l'identifiant de la première source et `twins` ses autres identifiants, qu'une carte
+    a pu écrire (`offeredMachines`) ; si sa source tombe, un autre nœud le lit. Les invités d'un nœud qui ne répond pas
+    ne s'y proposent pas : aucun autre nœud ne lit leurs courbes.
 - **Box dans le flux** — Fait : la détection place la box entre Internet et la maison, à son nom, avec sa ligne mesurée
   (`wan`, `router.down` et `router.up`). Freebox (`createFreebox`), OPNsense, UniFi, OpenWrt, pfSense et MikroTik
   (`createRouter`, `routers.js`) y arrivent dans la même forme.

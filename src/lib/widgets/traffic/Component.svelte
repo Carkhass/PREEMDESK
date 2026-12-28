@@ -9,7 +9,7 @@
 	import Panel from '#lib/ui/Panel.svelte';
 	import { BARE_PANEL } from '#lib/ui/panel-context.js';
 	import Chart from './Chart.svelte';
-	import { machinesOf, shownMachines } from './machines.js';
+	import { machinesOf, offeredMachines, shownMachines } from './machines.js';
 	import { findPeaks } from './peaks.js';
 	import { RANGES, ago, axisTicks, rangeOf } from './time.js';
 
@@ -61,7 +61,7 @@
 
 	/** Le choix, regroupé par source quand il y en a plusieurs. */
 	const choices = $derived.by(() => {
-		const offered = /** @type {any[]} */ (data?.choices ?? []);
+		const offered = offeredMachines(data?.choices ?? [], chosen);
 		// Une machine cochée dont la source ne répond plus quitte le choix du serveur : elle y reste, pour la décocher.
 		const gone = chosen
 			.filter((id) => !offered.some((item) => item.id === id))

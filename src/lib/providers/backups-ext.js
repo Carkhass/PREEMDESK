@@ -335,6 +335,8 @@ export function mergeBackupCards(cards, sourceName) {
 	const items = valid.flatMap((card) =>
 		(card.items ?? []).map((/** @type {any} */ item) => ({
 			...item,
+			// Deux sources peuvent donner le même numéro : la carte les distingue par là.
+			source: item.source ?? card.source,
 			group: item.group ?? 'proxmox',
 			engine: item.engine ?? (card.kind === 'pbs' ? 'PBS' : 'PVE')
 		}))

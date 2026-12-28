@@ -293,7 +293,7 @@ export const DOCS_EN = {
 		'Proxmox guest ID represented by this node: provides status, IP and load. A guest of another Proxmox than the first carries its source name: pve-garage/205.',
 	'topology.nodes.*.ip': 'IP address for a host without a guest agent or outside Proxmox.',
 	'topology.nodes.*.metric': 'Metric displayed on the node, e.g. docker.<tunnel>.clients.',
-	'topology.nodes.*.volume': 'Proxmox storage volume whose usage is displayed.',
+	'topology.nodes.*.volume': 'Proxmox storage volume whose usage is displayed; on a Proxmox other than the first, prefix it with its source name (pve-garage/nas).',
 	'topology.links': 'Links between nodes.',
 	'topology.links.*.from':
 		'Origin: node ID, “host” or guest ID; for another Proxmox, pve-garage/host or pve-garage/205.',
