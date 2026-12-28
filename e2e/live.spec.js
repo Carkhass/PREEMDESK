@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { THEMES } from '../src/lib/theme/themes.js';
 
 /** Les services factices de `start-server.mjs` : faux PiKVM, agenda, et le fichier de config. */
 const PORT = Number(process.env.E2E_PORT || '4174') + 1000;
@@ -241,6 +242,66 @@ test('Terminal ajouté par le + de POULS : le journal vit sans recharger la page
 	await expect(log.getByText('Essai trois')).toHaveCount(1);
 	await expect(log.getByText('Essai deux')).toHaveCount(1);
 	await page.request.put(`${FAKE}/config`, { data: original });
+});
+
+test('Shell ouvert : curseur et sélection suivent le thème, sans couper la session', async ({
+	page,
+	baseURL
+}) => {
+	const original = await (await page.request.get(`${FAKE}/config`)).text();
+	const configure = async (/** @type {string} */ data) => {
+		await page.request.put(`${FAKE}/config`, { data });
+		await page.waitForTimeout(1000);
+	};
+	const card = original.replace('type: kvm', 'type: terminal');
+	try {
+		await configure(card);
+		await unlock(page, String(baseURL));
+		// Un faux shell : aucun vrai pseudo-terminal, et le compte des sessions ouvertes.
+		let sessions = 0;
+		await page.routeWebSocket('**/api/terminal/**', (ws) => {
+			sessions++;
+			ws.send(JSON.stringify({ t: 'ready' }));
+			ws.send('bonjour');
+		});
+		await page.goto('/?desk=labo');
+		const shell = page.locator('.shell:has(> .screen)');
+		await expect(shell.locator('.xterm-rows')).toContainText('bonjour');
+		await shell.locator('.xterm-screen').dblclick({ position: { x: 15, y: 7 } });
+
+		/** Le curseur (contour, une fois le focus ailleurs) et la sélection, un tiers de la secondaire sur noir. */
+		const colors = () =>
+			shell.evaluate((element) => {
+				const css = (/** @type {string} */ name) =>
+					getComputedStyle(/** @type {Element} */ (element.querySelector(name)));
+				return [css('.xterm-cursor').outlineColor, css('.xterm-selection div').backgroundColor];
+			});
+		/** @param {string} hex @param {number} [part] */
+		const rgb = (hex, part = 1) =>
+			`rgb(${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * part)).join(', ')})`;
+		const expected = (/** @type {string} */ theme) => [
+			rgb(THEMES[theme].acc),
+			rgb(THEMES[theme].sec, 1 / 3)
+		];
+
+		// L'aperçu du panneau.
+		await page.getByRole('button', { name: 'Réglages d’apparence' }).click();
+		for (const theme of Object.keys(THEMES)) {
+			await page.locator(`label.theme:has([value="${theme}"])`).click();
+			await expect.poll(colors, { message: theme }).toEqual(expected(theme));
+		}
+		// Le fichier de config, relu à chaud.
+		await page.reload();
+		await expect(shell.locator('.xterm-rows')).toContainText('bonjour');
+		await shell.locator('.xterm-screen').dblclick({ position: { x: 15, y: 7 } });
+		await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).blur());
+		await configure(card.replace('appearance: {', 'appearance: { theme: cyan,'));
+		await expect.poll(colors, { timeout: 15_000 }).toEqual(expected('cyan'));
+		// Une session par chargement de la page, aucune de plus.
+		expect(sessions).toBe(2);
+	} finally {
+		await configure(original);
+	}
 });
 
 test.describe('onglet YAML : relu au retour, même s’il n’affichait rien', () => {
