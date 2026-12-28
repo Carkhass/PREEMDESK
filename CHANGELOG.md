@@ -75,6 +75,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 - **Réseau local sous Safari.** Échap ferme la fiche sans quitter l’onglet, même après un clic dans son texte.
 - **`POULS` au toucher.** L’infobulle d’une sonde ne reste plus figée après un appui ou une rotation ; elle s’affiche
   toujours à la souris et au clavier.
+- **Sauvegardes Proxmox vers PBS.** La taille d’un conteneur s’affiche, toutes archives additionnées, au lieu de « — ».
 
 ## 0.13.2 — 27 décembre 2026
 

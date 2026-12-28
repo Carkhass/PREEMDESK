@@ -129,6 +129,7 @@ export function lastTask(tasks, now = Date.now()) {
 }
 
 const UNITS = /** @type {Record<string, number>} */ ({
+	B: 0,
 	KB: 1,
 	MB: 2,
 	GB: 3,
@@ -164,6 +165,13 @@ export function vzdumpLog(lines, at) {
 			current.name = match[1].trim();
 		} else if ((match = line.match(/archive file size: ([\d.]+)\s*([KMGT]i?B)/i)) && current) {
 			current.size = Math.round(Number(match[1]) * 1024 ** UNITS[match[2].toUpperCase()]);
+		} else if (
+			// Vers PBS : une ligne par archive (racine, points de montage), à additionner.
+			(match = line.match(/: had to backup .+ of (\d+(?:\.\d+)?) ([KMGT]i?B|B) \(/i)) &&
+			current
+		) {
+			current.size =
+				(current.size ?? 0) + Math.round(Number(match[1]) * 1024 ** UNITS[match[2].toUpperCase()]);
 		} else if ((match = line.match(/Finished Backup of VM (\d+)/)) && current?.id === match[1]) {
 			snapshots.push(current);
 			current = null;

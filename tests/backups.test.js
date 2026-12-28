@@ -119,3 +119,27 @@ test('Proxmox Backup Server : datastores, instantanés nommés par leur commenta
 	assert.equal(seen[0], 'PBSAPIToken=a@pbs!b:c');
 	assert.equal(pbsSnapshot({ 'backup-id': 7 }).kind, 'host');
 });
+
+test('Sauvegardes : vers PBS, la taille est la somme des archives', () => {
+	const { snapshots } = vzdumpLog(
+		[
+			{ t: 'INFO: Starting Backup of VM 101 (lxc)' },
+			{
+				t: 'INFO: root.pxar: had to backup 0 B of 19.586 MiB (compressed 0 B) in 0.74 s (average 0 B/s)'
+			},
+			{ t: 'INFO: Finished Backup of VM 101 (00:00:02)' },
+			{ t: 'INFO: Starting Backup of VM 102 (lxc)' },
+			{ t: 'INFO: root.mpxar: had to backup 512 B of 512 B (compressed 90 B) in 0.10 s' },
+			{ t: 'INFO: root.ppxar: had to backup 1.5 MiB of 2 GiB (compressed 1 MiB) in 9.10 s' },
+			{ t: 'INFO: Finished Backup of VM 102 (00:00:12)' },
+			{ t: 'INFO: Starting Backup of VM 103 (lxc)' },
+			{ t: 'INFO: root.pxar: had to backup ? of ? in 1 s' },
+			{ t: 'INFO: Finished Backup of VM 103 (00:00:02)' }
+		],
+		NOW
+	);
+	assert.deepEqual(
+		snapshots.map((snapshot) => snapshot.size),
+		[Math.round(19.586 * 1024 ** 2), 512 + 2 * 1024 ** 3, null]
+	);
+});
