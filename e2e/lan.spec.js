@@ -106,7 +106,16 @@ for (const view of ['desk', 'POULS']) {
 		const star = page.getByRole('button', { name: 'Borne de la box' });
 		await expect(star).toBeVisible();
 		const fiche = page.locator('.lan aside.data');
-		const before = await measure(page);
+		// La carte s'affiche à l'échelle 1, puis s'ajuste à sa place (`ready`) : mesurer après, une fois immobile.
+		await expect(page.locator('.lan .scene.ready')).toBeVisible();
+		let before = await measure(page);
+		await expect
+			.poll(async () => {
+				const last = before.transform;
+				before = await measure(page);
+				return before.transform === last;
+			})
+			.toBe(true);
 
 		await star.click();
 		await expect(fiche).toBeVisible();
