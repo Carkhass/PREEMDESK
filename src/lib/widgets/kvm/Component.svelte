@@ -8,10 +8,11 @@
 	 * @type {{
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
-	 *   admin?: boolean
+	 *   admin?: boolean,
+	 *   onsent?: () => void
 	 * }}
 	 */
-	let { data, status, admin = false } = $props();
+	let { data, status, admin = false, onsent } = $props();
 
 	const kvms = $derived(/** @type {any[]} */ (data?.kvms ?? []));
 	let busy = $state('');
@@ -80,6 +81,7 @@
 			else {
 				failed = false;
 				note = body?.message || t('Impulsion ATX envoyée.');
+				onsent?.();
 			}
 		} catch {
 			note = t('KVM injoignable.');
@@ -102,7 +104,7 @@
 />
 
 <Panel
-	tag={t('KVM // IP')}
+	tag={kvms.length === 1 ? 'KVM' : t('KVM // IP')}
 	source={kvms.length === 1 ? kvms[0].name : undefined}
 	{status}
 	hasData={!!data}

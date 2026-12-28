@@ -195,4 +195,20 @@ test.describe('avec les sources factices', () => {
 			}
 		}
 	});
+
+	test('KVM : après l’impulsion, la carte suit la machine sans rien renvoyer', async ({ page }) => {
+		await page.request.put(`${FAKE}/kvm-a`, { data: { power: true, online: true, status: 200 } });
+		await page.request.delete(`${FAKE}/pulses`);
+		await page.goto('/?desk=labo');
+		const kvm = page.locator('.kvm', { hasText: 'kvm-a' });
+		await expect(kvm.locator('.atx')).toHaveText('ATX ON');
+		await kvm.getByRole('button', { name: 'ATX OFF', exact: true }).click();
+		await page.waitForTimeout(700);
+		await kvm.getByRole('button', { name: /CONFIRMER/ }).click();
+		await page.waitForTimeout(500);
+		await page.request.put(`${FAKE}/kvm-a`, { data: { power: false } });
+		await expect(kvm.locator('.atx')).toHaveText('ATX OFF', { timeout: 8000 });
+		expect(await (await page.request.get(`${FAKE}/pulses`)).json()).toEqual(['kvm-a off']);
+		await page.request.put(`${FAKE}/kvm-a`, { data: { power: true } });
+	});
 });

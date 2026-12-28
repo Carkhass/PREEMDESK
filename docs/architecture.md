@@ -632,6 +632,8 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   `PREEMDESK_ACTIONS=1`. Succès seulement sur un 2xx que le corps ne dément pas (`{ ok: false }`). Un refus du KVM sort en
   502 : un 401 voudrait dire « mode admin fermé ». Une impulsion ne se réessaie jamais. Dans la carte, le premier clic
   arme, avec l'ordre figé ; CONFIRMER prend la place du bouton cliqué et reste sourd 0,6 s (double-clic).
+  Ensuite, `expectChange(type, ms)` force un vrai relevé à chaque lecture, au plus un par seconde ; la page relit à 2, 5,
+  10, 20, 35 et 55 s. L'ordre n'est jamais renvoyé.
 - **Réveil d'un appareil** (fait) — `src/lib/actions/wake.server.js`, `/api/actions/wake` : mode admin, réseau local, même
   origine et `PREEMDESK_ACTIONS=1`, vérifiés à chaque appel. La page désigne l'appareil par l'identifiant opaque de la
   scène (`lanId`) ; le serveur retrouve la MAC parmi `actions.wake.devices`. La liste s'écrit par cette API seule :

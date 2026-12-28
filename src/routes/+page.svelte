@@ -222,6 +222,11 @@
 		}
 	}
 
+	/** Après une impulsion ATX : la carte relit l'état, le temps que la machine s'allume ou s'éteigne. @param {string} key */
+	function pollWhileChanging(key) {
+		for (const seconds of [2, 5, 10, 20, 35, 55]) setTimeout(() => poll(key), seconds * 1000);
+	}
+
 	/** Bouton ↻ de Services : le serveur revérifie tout de suite, puis la carte Alertes suit. */
 	async function recheckServices() {
 		try {
@@ -539,7 +544,9 @@
 				? { ...linked, onmark: saveNodeMarks }
 				: linked;
 		}
-		if (type === 'kvm') return { ...props, admin: adminMode.unlocked };
+		if (type === 'kvm') {
+			return { ...props, admin: adminMode.unlocked, onsent: () => pollWhileChanging(key) };
+		}
 		return type === 'terminal'
 			? { ...props, linkUp: streamUp && !lost, kiosk: !!data.kiosk }
 			: props;

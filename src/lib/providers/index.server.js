@@ -3005,7 +3005,17 @@ async function readWidget(key, offline, range) {
 		entry = emptyEntry();
 		base.cache.set(cacheKey, entry);
 	}
-	return readEntry(entry, { ttl, refreshSeconds, label: key, load: () => source(range) });
+	const read = () =>
+		readEntry(entry, { ttl, refreshSeconds, label: key, load: () => source(range) });
+	// Ses données changent en ce moment : on attend un vrai relevé, au plus un par seconde.
+	if (Date.now() < (CHANGING.get(type) ?? 0) && Date.now() - entry.at > 1000) {
+		entry.at = 0;
+		const views = names.length ? names.map((name) => sourcesFor([name])) : [base];
+		for (const view of views) /** @type {any} */ (view.sources[type])?.forget?.();
+		await read();
+		await entry.loading;
+	}
+	return read();
 }
 
 /**
@@ -3019,6 +3029,20 @@ export async function recheckServices() {
 		if (key === 'services' || key === 'alerts') base.cache.delete(key);
 	}
 	return fetchWidget('services');
+}
+
+/** Jusqu'à quand une carte se relève pour de vrai à chaque lecture, par type. @type {Map<string, number>} */
+const CHANGING = new Map();
+
+/**
+ * Un ordre vient de partir : pendant `ms`, chaque lecture des cartes de ce type interroge la source au lieu de
+ * resservir l'ancien état.
+ * @param {string} type @param {number} ms
+ */
+export function expectChange(type, ms) {
+	CHANGING.set(type, Date.now() + ms);
+	const { cache } = sources();
+	for (const key of [...cache.keys()]) if (parseDataKey(key).type === type) cache.delete(key);
 }
 
 /**

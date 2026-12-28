@@ -45,6 +45,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 - **`POULS` sur tablette.** Biomoniteur lisible, Stockage sans recouvrement, Services entier. Les vues restent visibles
   même sans sonde.
 - **En-tête.** Les desks trop nombreux passent à la ligne au lieu de couvrir le logo.
+- **KVM.** La carte suit l’état après une impulsion, notée dans le Terminal. Titre `KVM//PIKVM`.
 
 ## 0.13.2 — 27 décembre 2026
 

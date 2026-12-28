@@ -8,21 +8,30 @@ import { request } from '#lib/providers/http.server.js';
 
 /** Un faux KVM local : il compte ses appels et répond ce que le test lui dit. */
 let answer = { status: 200, body: '{"ok": true, "result": {}}' };
+let power = true;
 /** @type {string[]} */
 let calls = [];
 const kvm = createServer((req, res) => {
 	calls.push(`${req.method} ${req.url}`);
 	res.statusCode = answer.status;
-	res.end(answer.body);
+	res.end(
+		req.url === '/api/atx'
+			? JSON.stringify({ ok: true, result: { enabled: true, leds: { power, hdd: false } } })
+			: answer.body
+	);
 });
 await new Promise((resolve) => kvm.listen(0, '127.0.0.1', () => resolve(undefined)));
 kvm.unref();
 const { port } = /** @type {import('node:net').AddressInfo} */ (kvm.address());
 
 const dir = mkdtempSync(join(tmpdir(), 'preemdesk-atx-'));
+process.env.PREEMDESK_ACTIONS = '1';
 process.env.PREEMDESK_CONFIG = join(dir, 'preemdesk.yaml');
 process.env.PREEMDESK_ENV = join(dir, '.env');
-writeFileSync(process.env.PREEMDESK_ENV, 'PIKVM_LOGIN=exemple!motdepasse\n');
+writeFileSync(
+	process.env.PREEMDESK_ENV,
+	'PIKVM_LOGIN=exemple!motdepasse\nPREEMDESK_PASSWORD=exemple-admin\n'
+);
 writeFileSync(
 	process.env.PREEMDESK_CONFIG,
 	`title: LAB\nlocale: fr-FR\nproviders:\n  pikvm: { url: 'http://127.0.0.1:${port}', login: '\${PIKVM_LOGIN}' }\nlayouts:\n  desktop: { columns: [1fr], widgets: [{ type: kvm, col: 1 }] }\n`
@@ -73,4 +82,48 @@ test('ATX : un 200 est un succès', async () => {
 		assert.equal(result.ok, true);
 		assert.equal(result.status, 200);
 	}
+});
+
+test('ATX : l’ordre se note au journal, et la carte relit l’état sans renvoyer d’impulsion', async () => {
+	const { POST } = await import('../src/routes/api/hardware/atx/+server.js');
+	const { fetchWidget } = await import('#lib/providers/index.server.js');
+	const { eventLines } = await import('#lib/providers/events.server.js');
+	const { ADMIN_COOKIE, unlock } = await import('#lib/auth/admin-mode.server.js');
+	const token = unlock();
+	const url = new URL('http://localhost/api/hardware/atx');
+	const order = (/** @type {string} */ action) =>
+		POST(
+			/** @type {any} */ ({
+				url,
+				cookies: {
+					get: (/** @type {string} */ name) => (name === ADMIN_COOKIE ? token : undefined)
+				},
+				request: new Request(url, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json', origin: url.origin, host: url.host },
+					body: JSON.stringify({ source: 'pikvm', action })
+				})
+			})
+		);
+	const powered = async () => (await fetchWidget('kvm')).data.kvms[0].atxPower;
+	const pulses = () => calls.filter((call) => call.startsWith('POST'));
+
+	assert.equal(await powered(), true);
+	answer = { status: 200, body: '{"ok": true}' };
+	calls = [];
+	assert.equal((await order('off')).status, 200);
+	assert.match(eventLines().at(-1)?.text ?? '', /OFF.*pikvm/);
+	assert.equal(await powered(), true);
+	// La machine s'éteint après l'impulsion : la lecture suivante le voit, sans attendre le cache.
+	power = false;
+	await new Promise((resolve) => setTimeout(resolve, 1100));
+	assert.equal(await powered(), false);
+	assert.deepEqual(pulses(), ['POST /api/atx/power?action=off']);
+
+	answer = { status: 503, body: 'SECRET' };
+	assert.equal((await order('on')).status, 502);
+	const refused = eventLines().at(-1)?.text ?? '';
+	assert.match(refused, /ON.*pikvm.*503/);
+	assert.doesNotMatch(refused, /SECRET|motdepasse|127\.0\.0\.1/);
+	assert.equal(pulses().length, 2);
 });
