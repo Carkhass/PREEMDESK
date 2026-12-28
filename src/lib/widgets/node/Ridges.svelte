@@ -99,7 +99,9 @@
 		if (!canvas) return;
 		const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
 		const style = getComputedStyle(canvas);
-		const accent = style.getPropertyValue('--acc').trim() || '#fcee0a';
+		// `style` suit la page : relue à chaque tracé, la couleur est celle du thème posé après coup, ou changé en direct.
+		const accentNow = () => style.getPropertyValue('--acc').trim() || '#fcee0a';
+		let accent = accentNow();
 		const warn = style.getPropertyValue('--color-warn').trim() || '#ff9f1c';
 		const label = style.getPropertyValue('--color-label').trim() || '#8a8a8a';
 		const bright = style.getPropertyValue('--color-bright').trim() || '#e2e2e2';
@@ -136,6 +138,7 @@
 		 */
 		function draw(now) {
 			if (!width) return;
+			accent = accentNow();
 			context.clearRect(0, 0, width, height);
 			const count = samples.at(-1)?.loads.length ?? 0;
 			if (!count) return;
@@ -242,7 +245,10 @@
 		/** @param {number} now */
 		function frame(now) {
 			// Figées, les lignes ne glissent pas : elles sautent d'un relevé au suivant.
-			if (isStill() || samples.length < 2) return STILL_MS;
+			if (isStill() || samples.length < 2) {
+				if (accentNow() !== accent) redraw();
+				return STILL_MS;
+			}
 			if (now - last < FRAME_MS) return FRAME_MS - (now - last);
 			last = now;
 			draw(now);

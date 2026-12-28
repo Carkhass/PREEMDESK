@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { PANEL_PRESETS } from '../src/lib/panels.js';
+import { THEMES } from '../src/lib/theme/themes.js';
 
 /** Le serveur de `live.spec.js`, dont on règle le fichier de config ; `?demo=1` y donne des données aux tuiles. */
 const PORT = Number(process.env.E2E_PORT || '4174') + 1000;
@@ -80,5 +81,86 @@ for (const locale of ['fr-FR', 'en-GB']) {
 			const all = '.lcd-gauge-val, .lcd-gauge-lbl, .lcd-gauge-det';
 			expect(await outside(page, all), id).toEqual([]);
 		}
+	});
+}
+
+/** Le thème dont une courbe porte l'accent, d'après sa couleur la plus présente. @param {import('@playwright/test').Page} page */
+async function themeOfCurve(page) {
+	const rgb = await page.locator('.nc-plot canvas').evaluate((node) => {
+		const canvas = /** @type {HTMLCanvasElement} */ (node);
+		const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
+		const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+		/** @type {Map<string, number>} */
+		const seen = new Map();
+		for (let i = 0; i < data.length; i += 4) {
+			const [r, g, b, a] = data.subarray(i, i + 4);
+			// Ni les bords adoucis, ni les noms des cœurs, en gris.
+			if (a < 200 || Math.max(r, g, b) - Math.min(r, g, b) < 60) continue;
+			seen.set(`${r},${g},${b}`, (seen.get(`${r},${g},${b}`) ?? 0) + 1);
+		}
+		return [...seen].sort((a, b) => b[1] - a[1])[0]?.[0];
+	});
+	if (!rgb) return 'rien de tracé';
+	const found = rgb.split(',').map(Number);
+	const far = (/** @type {string} */ acc) =>
+		Math.hypot(...found.map((v, i) => v - parseInt(acc.slice(1 + i * 2, 3 + i * 2), 16)));
+	return Object.entries(THEMES).sort(([, a], [, b]) => far(a.acc) - far(b.acc))[0][0];
+}
+/** @param {string} id @param {string} cpu @param {string} [theme] */
+const curve = (id, cpu, theme) => ({
+	...{ id, name: id, theme, width: 400, height: 400, cols: 1, rows: 1, alertFullscreen: false },
+	pages: [{ name: 'Essai', tiles: [{ type: 'node', cpu }] }]
+});
+/** Change de thème sous une courbe déjà tracée. @param {import('@playwright/test').Page} page */
+async function switchLive(page) {
+	for (const [theme, { acc }] of Object.entries(THEMES)) {
+		await page.evaluate((acc) => document.documentElement.style.setProperty('--acc', acc), acc);
+		await expect.poll(() => themeOfCurve(page)).toBe(theme);
+	}
+}
+
+for (const reducedMotion of /** @type {const} */ (['reduce', 'no-preference'])) {
+	const way = reducedMotion === 'reduce' ? 'image figée' : 'animée';
+
+	test(`oscilloscope du CPU, ${way} : la couleur du thème, du panel, de l’application et en direct`, async ({
+		page
+	}) => {
+		await page.emulateMedia({ reducedMotion });
+		await page.setViewportSize({ width: 400, height: 400 });
+		const own = Object.keys(THEMES).map((theme) => curve(theme, 'scope', theme));
+		await configure(page, [curve('global', 'scope'), ...own]);
+		for (const theme of Object.keys(THEMES))
+			for (const url of [`/panel/${theme}?demo=1`, `/panel/global?demo=1&theme=${theme}`]) {
+				await page.goto(url);
+				await expect.poll(() => themeOfCurve(page), { message: url }).toBe(theme);
+			}
+		await switchLive(page);
+
+		// L'aperçu du Studio suit le thème choisi.
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await page.goto('/panels');
+		await page.getByRole('button', { name: 'DONNÉES RÉELLES' }).click();
+		for (const theme of Object.keys(THEMES)) {
+			await page.getByLabel('Thème').selectOption(theme);
+			await expect.poll(() => themeOfCurve(page), { message: `Studio, ${theme}` }).toBe(theme);
+		}
+	});
+
+	test(`lignes de crête du CPU, ${way} : la couleur du thème, puis en direct`, async ({ page }) => {
+		await page.emulateMedia({ reducedMotion });
+		await page.setViewportSize({ width: 400, height: 400 });
+		await configure(page, [curve('cretes', 'ridges', 'signature')]);
+		test.setTimeout(60_000);
+		// Une crête relie deux relevés : la démo n'en donne qu'un.
+		let n = 0;
+		await page.route('**/api/widgets/node', (route) =>
+			route.fulfill({
+				json: { status: 'ok', data: { cpu: 40, ram: 50, cores: [20 + ++n * 10, 30] } }
+			})
+		);
+		await page.goto('/panel/cretes');
+		await expect.poll(() => n, { timeout: 25_000 }).toBeGreaterThan(1);
+		await expect.poll(() => themeOfCurve(page)).toBe('signature');
+		await switchLive(page);
 	});
 }

@@ -75,6 +75,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 - **Services.** Le nom d’un service passe de nouveau avant sa mesure : il n’est plus coupé en 1920 × 1080.
 - **Panels LCD.**
   - Tuile DNS en anneau : le pourcentage seul au centre, « bloquées » dessous, plus rien sur l’anneau.
+  - Les courbes du CPU (oscilloscope, lignes de crête) prennent la couleur du thème du panel et suivent un changement
+    de thème en direct, aussi dans l’aperçu du Studio.
 
 ## 0.13.3 — 28 décembre 2026
 
