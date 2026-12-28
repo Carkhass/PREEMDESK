@@ -63,6 +63,23 @@ const EXPECTED = /** @type {Record<string, number[]>} */ ({
 	'/api/settings/backups': [404]
 });
 
+/**
+ * Les visites sans le mot de passe de page, là où il est exigé partout (`auth.zones: all`), et les seules routes qui
+ * leur répondent : la liste est écrite ici exprès, pour qu'une porte ouverte par erreur se voie.
+ */
+const LOCKED_OUT = {
+	'locale, sans mot de passe de page': {},
+	'extérieure, sans mot de passe de page': { 'x-forwarded-for': '203.0.113.7' }
+};
+const OPEN = [
+	'/api/health',
+	'/api/version',
+	'/custom.css',
+	'/login',
+	'/mcp',
+	'/preemdesk.schema.json'
+];
+
 /** @type {Map<string, string>} Le nom de chaque secret, et son repère. */
 const markers = new Map();
 /**
@@ -217,7 +234,7 @@ const { lookup } = dns;
 dns.lookup = (host, ...rest) =>
 	/^(localhost|127\\.)/.test(host) ? lookup(host, ...rest) : rest.at(-1)(new Error('hors réseau'));`;
 
-/** @type {(() => void)[]} */
+/** @type {(() => unknown)[]} */
 const cleanups = [];
 
 /** @param {number} port @param {ReturnType<typeof build>} setup */
@@ -257,9 +274,11 @@ async function start(port, { config, env }) {
 		'exit',
 		(code, signal) => signal || console.log(`serveur arrêté (${code})\n${log.slice(-3000)}`)
 	);
-	cleanups.push(() => {
-		child.once('exit', () => rmSync(dir, { recursive: true, force: true }));
+	cleanups.push(async () => {
+		const gone = new Promise((resolve) => child.once('exit', resolve));
 		child.kill('SIGKILL');
+		if (child.exitCode === null) await gone;
+		rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
 	});
 	await expect
 		.poll(async () => (await fetch(`http://127.0.0.1:${port}/api/health`).catch(() => null))?.ok, {
@@ -345,8 +364,8 @@ test.beforeAll(async () => {
 	await new Promise((resolve) => fake.listen(PORT + 2, '127.0.0.1', () => resolve(null)));
 	cleanups.push(() => fake.close());
 });
-test.afterAll(() => {
-	for (const clean of cleanups) clean();
+test.afterAll(async () => {
+	await Promise.all(cleanups.map((clean) => clean()));
 });
 
 for (const [at, locale, ways] of /** @type {const} */ ([
@@ -370,13 +389,20 @@ for (const [at, locale, ways] of /** @type {const} */ ([
 			'locale, session admin': { cookie: admin },
 			'locale, sans session': { cookie: access },
 			extérieure: { cookie: admin, 'x-forwarded-for': '203.0.113.7' },
-			...(locked && { 'sans accès à la page': {} })
+			...(locked && LOCKED_OUT)
 		});
 		// Ce que ces visites sont vraiment, avant de s'y fier.
 		const zone = async (/** @type {string} */ name) =>
 			(await read(`${origin}/api/topology`, visits[name])).status;
 		expect(await zone('locale, sans session')).toBe(200);
 		expect(await zone('extérieure')).toBe(403);
+		if (locked) {
+			// La version ne se dit qu'à une visite locale : celle-ci est donc bien extérieure.
+			const health = async (/** @type {Record<string, string>} */ headers) =>
+				(await read(`${origin}/api/health`, headers)).text.includes('"version"');
+			expect(await health(LOCKED_OUT['locale, sans mot de passe de page'])).toBe(true);
+			expect(await health(LOCKED_OUT['extérieure, sans mot de passe de page'])).toBe(false);
+		}
 
 		const { pages, api } = routes();
 		expect(pages).toContain('/panels');
@@ -416,6 +442,9 @@ for (const [at, locale, ways] of /** @type {const} */ ([
 		const problems = [];
 		for (const [visit, headers] of Object.entries(visits)) {
 			const queue = [...targets];
+			const closed = visit in LOCKED_OUT;
+			/** @type {Set<string>} */
+			const answered = new Set();
 			await Promise.all(
 				Array.from({ length: 12 }, async () => {
 					for (let next; (next = queue.shift());) {
@@ -430,12 +459,10 @@ for (const [at, locale, ways] of /** @type {const} */ ([
 								)
 						);
 						if (names.length) problems.push(`${url} (visite ${visit}) : ${names.join(', ')}`);
-						if (visit === 'sans accès à la page' && route === '/login' && status !== 200)
-							problems.push(`${url} (visite ${visit}) : réponse ${status}`);
+						// Une porte fermée : 401 pour l'API, sinon un renvoi vers /login, dit en JSON par `__data.json`.
+						if (status !== 401 && !text.includes('/login?to=')) answered.add(route);
 						// Une redirection de `__data.json` répond 200 ; une page, ou une route sans paramètre, doit répondre.
-						const strict = page
-							? visit !== 'sans accès à la page'
-							: visit === 'locale, session admin';
+						const strict = !closed && (page || visit === 'locale, session admin');
 						const data = url.includes('__data.json');
 						const allowed =
 							route === '/login' && locked ? [303] : [200, ...(EXPECTED[route] ?? [])];
@@ -445,6 +472,8 @@ for (const [at, locale, ways] of /** @type {const} */ ([
 					}
 				})
 			);
+			// /api/events demande son propre jeton : 401 aussi, et rien de plus à y lire.
+			if (closed) expect([...answered].sort(), `routes ouvertes (visite ${visit})`).toEqual(OPEN);
 		}
 		console.log(
 			`${locale} : ${pages.length} pages, ${api.length} routes GET, ${targets.length} adresses, ` +
