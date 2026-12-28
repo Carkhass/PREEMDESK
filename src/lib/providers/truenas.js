@@ -1,4 +1,5 @@
 import { formatBytes, formatRate, formatShare, formatUptime, ratio } from '#lib/format.js';
+import { openAddress } from '#lib/config/open-address.js';
 import { t } from '#lib/i18n/t.js';
 import { keptHistory } from './sensors.js';
 
@@ -173,7 +174,7 @@ export function mapTrueNASStorage(data) {
  * La carte Invités : les VM puis les applications. TrueNAS ne donne ni CPU ni RAM par invité dans ces
  * listes : ces mesures restent absentes.
  * @param {TrueNASData} data
- * @param {string} href
+ * @param {string | null} href
  */
 export function mapTrueNASGuests(data, href) {
 	/** @param {string} kind @param {string} prefix */
@@ -269,7 +270,7 @@ export function createTrueNAS(config, link) {
 			return mapTrueNASStorage(await load());
 		},
 		async guests() {
-			return mapTrueNASGuests(await load(), config.href ?? config.url);
+			return mapTrueNASGuests(await load(), openAddress(config));
 		}
 	};
 }

@@ -74,6 +74,8 @@ function safeLink(raw, base) {
 	if (!raw) return null;
 	try {
 		const url = new URL(decode(raw.trim()), base);
+		// Un lien relatif hérite des identifiants de l'adresse du flux : ils restent au serveur.
+		url.username = url.password = '';
 		return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null;
 	} catch {
 		return null;

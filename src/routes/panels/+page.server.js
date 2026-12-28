@@ -62,7 +62,8 @@ export async function load({ url, locals }) {
 		appearance,
 		panels,
 		choices,
-		providers: config.providers ?? {},
+		// Le nom et le service de chaque source, pour le panel de départ : jamais `config.providers`, qui porte les clés.
+		providers: Object.fromEntries(instances.map(({ name, kind }) => [name, { kind }])),
 		liveWidgets,
 		mockWidgets,
 		revision,
