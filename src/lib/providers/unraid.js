@@ -1,4 +1,5 @@
 import { formatBytes, formatRate, formatShare, formatUptime, ratio } from '#lib/format.js';
+import { openAddress } from '#lib/config/open-address.js';
 import { t } from '#lib/i18n/t.js';
 import { keptHistory } from './sensors.js';
 
@@ -262,7 +263,7 @@ export function mapUnraidStorage(data) {
  * La carte Invités : les VM puis les conteneurs. Unraid ne donne ni CPU ni RAM par invité : ces
  * mesures restent absentes plutôt qu'à zéro.
  * @param {any} data
- * @param {string} href
+ * @param {string | null} href
  */
 export function mapUnraidGuests(data, href) {
 	const vms = (data?.vms?.domains ?? []).map((/** @type {any} */ vm, /** @type {number} */ i) => ({
@@ -374,7 +375,7 @@ export function createUnraid(config, json) {
 			return mapUnraidStorage(await load());
 		},
 		async guests() {
-			return mapUnraidGuests(await load(), config.href ?? config.url);
+			return mapUnraidGuests(await load(), openAddress(config));
 		}
 	};
 }

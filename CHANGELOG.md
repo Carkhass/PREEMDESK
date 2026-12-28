@@ -5,6 +5,11 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Sécurité.** Des versions 0.11.0 à 0.13.2, la page `/panels` transmettait au navigateur les réglages complets des
+  sources, clés et mots de passe compris. L’adresse d’une source qui contient des identifiants pouvait aussi partir dans
+  un lien du tableau de bord. Seuls le nom et le type des sources partent désormais. Mets à jour, puis renouvelle les
+  clés de tes sources si d’autres que toi ont pu joindre ton instance.
+
 ## 0.13.2 — 27 décembre 2026
 
 - **Parcours premier démarrage & ergonomie (`/settings`, `POULS`, plateau, recherche).**

@@ -12,6 +12,9 @@
  */
 import { t } from '#lib/i18n/t.js';
 import { SOURCES } from '#lib/sources/index.js';
+import { openAddress } from './open-address.js';
+
+export { openAddress };
 
 /** Les derniers téléchargements terminés que montre sa carte, par défaut et au plus. */
 export const DEFAULT_DONE_COUNT = 5;
@@ -289,23 +292,6 @@ export function providersView(instances, sources = []) {
 }
 
 /**
- * L'adresse qu'ouvre le navigateur pour une source : `href` si elle est déclarée, sinon celle
- * qu'appelle le serveur. Elle part au navigateur : une adresse qui porte des identifiants n'en a pas.
- * @param {{ href?: string, url?: string } | undefined} config
- * @returns {string | null}
- */
-export function openAddress(config) {
-	const address = config?.href ?? config?.url;
-	if (!address) return null;
-	try {
-		const { username, password } = new URL(address);
-		return username || password ? null : address;
-	} catch {
-		return null;
-	}
-}
-
-/**
  * Ce qu'ouvre le titre d'une carte : son service, quand elle en lit un seul. Une carte qui en réunit
  * plusieurs (compteurs, calendrier…) n'a pas de destination évidente, et une carte sans source non plus.
  * La lecture en cours n'en a jamais : ce sont les noms de ses sources qui mènent à elles.
@@ -331,7 +317,8 @@ export function cardLink(key, instances) {
 			: defaults.slice(0, 1);
 	if (read.length !== 1) return null;
 	const page = SOURCES.find((source) => source.id === read[0].kind)?.page !== false;
-	const href = page ? openAddress(read[0].config) : (read[0].config?.href ?? null);
+	const { config } = read[0];
+	const href = openAddress(page ? config : { href: config?.href });
 	return href ? { href, name: read[0].name } : null;
 }
 

@@ -1,4 +1,5 @@
 import { formatBytes, formatRate, formatShare, formatUptime, ratio } from '#lib/format.js';
+import { openAddress } from '#lib/config/open-address.js';
 import { t } from '#lib/i18n/t.js';
 import { ipOfUrl, pickAddress } from './graph.js';
 import { lastTask, mapBackups, vzdumpLog } from './backups.js';
@@ -315,7 +316,7 @@ export function mapNode(status, rrd, node, temps = null, resources = []) {
 
 /**
  * @param {any[]} resources `/cluster/resources?type=vm`
- * @param {string} href
+ * @param {string | null} href
  */
 export function mapGuests(resources, href) {
 	const guests = resources
@@ -624,7 +625,7 @@ export function createProxmox(options, request, readSensors) {
 			return {
 				...mapNode(nodeStatus, points, node, temps ?? null, vms),
 				drives: driveList,
-				href: options.href ?? url,
+				href: openAddress(options),
 				...(cluster ? { cluster } : {})
 			};
 		},
@@ -636,7 +637,7 @@ export function createProxmox(options, request, readSensors) {
 			return { down: last?.netin ?? null, up: last?.netout ?? null };
 		},
 		guests: async () =>
-			mapGuests(await get('/cluster/resources?type=vm', STATUS_TTL_MS), options.href ?? url),
+			mapGuests(await get('/cluster/resources?type=vm', STATUS_TTL_MS), openAddress(options)),
 		storage: async () => {
 			const [storages, disks] = await Promise.all([
 				get(`${nodePath}/storage`, RRD_TTL_MS),

@@ -69,6 +69,10 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
 
 ## Sources, réglages et secrets
 
+- **Rien de secret au navigateur** — Aucune page ne renvoie `config.providers` : seulement des champs choisis, le nom et
+  le service d'une source le plus souvent. Une adresse de source ne devient un lien que par `openAddress`, qui écarte
+  celles à identifiants. `e2e/secrets.spec.js` le vérifie : chaque secret de chaque source du catalogue y est une valeur
+  repère, cherchée dans toutes les pages et réponses GET lues dans `src/routes`, donc aussi dans une page neuve.
 - **Gravité des alertes** — Chacun établit sa propre liste : un tag par module dans le YAML (critique,
   alerte simple, info), puis dans l'interface de réglages au P3.
 - **API et services (P3)** — Page de paramètres pour ajouter et configurer ses API, services et widgets sans
