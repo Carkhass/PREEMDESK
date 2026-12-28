@@ -8,6 +8,7 @@ import {
 	RATE_POINTS,
 	routerAlerts
 } from '#lib/providers/freebox.js';
+import { setLocale } from '#lib/i18n/t.js';
 import { redeemPairing, sessionPassword } from '#lib/providers/freebox.server.js';
 
 test('Freebox : la ligne, ses débits en octets, les appareils, le Wi-Fi et la box', () => {
@@ -57,6 +58,25 @@ test('Freebox : la ligne, ses débits en octets, les appareils, le Wi-Fi et la b
 	assert.equal(recent.box?.temp, 70);
 	assert.equal(recent.devices, null);
 	assert.equal(recent.down, null);
+});
+
+test('Freebox : les bandes du Wi-Fi suivent la langue, changée après le chargement', () => {
+	const bands = () =>
+		mapRouter({
+			connection: {},
+			wifi: {
+				config: {},
+				aps: ['2d4g', '5g', '6g', '60g'].map((band) => ({ config: { band } }))
+			}
+		}).wifi?.bands.map((band) => band.name);
+	try {
+		setLocale('en-GB');
+		assert.deepEqual(bands(), ['2.4 GHz', '5 GHz', '6 GHz', '60 GHz']);
+		setLocale('fr-FR');
+		assert.deepEqual(bands(), ['2,4 GHz', '5 GHz', '6 GHz', '60 GHz']);
+	} finally {
+		setLocale('fr-FR');
+	}
 });
 
 test('Freebox : ligne coupée critique, reconnexion en avertissement', () => {

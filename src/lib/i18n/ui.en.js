@@ -1838,6 +1838,7 @@ export const UI_EN = {
 	Envoyé: 'Up',
 	LIGNE: 'LINE',
 	'sur {value} {unit}': 'of {value} {unit}',
+	'2,4 GHz': '2.4 GHz',
 	' · {n} en Wi-Fi': ' · {n} on Wi-Fi',
 	appareils: { one: 'device', other: 'devices' },
 	'{n} appareils connectés : la liste': {
