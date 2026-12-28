@@ -229,10 +229,11 @@ function build(locale, ways) {
 }
 
 /** Aucune requête ne quitte la machine : les faux jetons ne partent vers aucun vrai service. */
+// 0.0.0.0 passe aussi : Node 22 résout cette adresse d'écoute locale pour ouvrir un port UDP (SNMP).
 const OFFLINE = `import dns from 'node:dns';
 const { lookup } = dns;
 dns.lookup = (host, ...rest) =>
-	/^(localhost|127\\.)/.test(host) ? lookup(host, ...rest) : rest.at(-1)(new Error('hors réseau'));`;
+	/^(localhost|127\\.|0\\.0\\.0\\.0$)/.test(host) ? lookup(host, ...rest) : rest.at(-1)(new Error('hors réseau'));`;
 
 /** @type {(() => unknown)[]} */
 const cleanups = [];
