@@ -1,5 +1,5 @@
 <script>
-	import { t } from '#lib/i18n/t.js';
+	import { locale, t } from '#lib/i18n/t.js';
 	import CardGear from '#lib/ui/CardGear.svelte';
 	import CardMenu from '#lib/ui/CardMenu.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
@@ -92,13 +92,19 @@
 	});
 
 	const currency = $derived(data?.currency || '€');
+	/** Un nombre à l'écriture de la langue ; sans `digits`, avec ses propres décimales. @param {number} n @param {number} [digits] */
+	const number = (n, digits) =>
+		n.toLocaleString(locale(), {
+			minimumFractionDigits: digits,
+			maximumFractionDigits: digits ?? 20
+		});
 	/** @param {number | null | undefined} val @param {number} [digits] */
 	const money = (val, digits = 2) =>
-		val === null || val === undefined ? '—' : `${val.toFixed(digits)} ${currency}`;
+		val === null || val === undefined ? '—' : `${number(val, digits)} ${currency}`;
 	/** @param {number | null | undefined} w */
 	const fmtWatts = (w) => {
 		if (w === null || w === undefined) return '—';
-		if (w >= 1000) return `${(w / 1000).toFixed(2)} kW`;
+		if (w >= 1000) return `${number(w / 1000, 2)} kW`;
 		return `${Math.round(w)} W`;
 	};
 
@@ -122,7 +128,7 @@
 		const tInfo = data?.tariff;
 		if (!tariffBusy) {
 			tariffCurrency = data?.currency || '€';
-			if (tInfo?.source === 'fixed' && tInfo.price != null) tariffPrice = String(tInfo.price);
+			if (tInfo?.source === 'fixed' && tInfo.price != null) tariffPrice = number(tInfo.price);
 			if (tInfo?.source === 'homeassistant' && tInfo.entity) tariffEntity = tInfo.entity;
 		}
 	});
@@ -200,7 +206,12 @@
 					<div class="row-2">
 						<label class="field">
 							<span>{t('Tarif fixe / kWh')}</span>
-							<input type="text" class="cw-input" placeholder="0.2516" bind:value={tariffPrice} />
+							<input
+								type="text"
+								class="cw-input"
+								placeholder={number(0.2516)}
+								bind:value={tariffPrice}
+							/>
 						</label>
 						<label class="field dev">
 							<span>{t('Devise')}</span>
@@ -210,7 +221,12 @@
 					<div class="row-2">
 						<label class="field">
 							<span>{t('Tarif HC / kWh')}</span>
-							<input type="text" class="cw-input" placeholder="0.2068" bind:value={tariffOffPeak} />
+							<input
+								type="text"
+								class="cw-input"
+								placeholder={number(0.2068)}
+								bind:value={tariffOffPeak}
+							/>
 						</label>
 						<label class="field">
 							<span>{t('Plage HC')}</span>
@@ -249,14 +265,14 @@
 
 			<div class="kpi">
 				<span class="cw-label">{t('AUJOURD’HUI')}</span>
-				<strong>{data?.todayKwh ?? 0} kWh</strong>
+				<strong>{number(data?.todayKwh ?? 0)} kWh</strong>
 				<small class="sub">{money(data?.todayCost)}</small>
 			</div>
 
 			{#if !hidden.has('projection')}
 				<div class="kpi">
 					<span class="cw-label">{t('MOIS · EST. 30 J')}</span>
-					<strong>{data?.monthKwh ?? 0} kWh</strong>
+					<strong>{number(data?.monthKwh ?? 0)} kWh</strong>
 					<small class="sub">
 						{#if data?.projectedMonthlyCost !== null && data?.projectedMonthlyCost !== undefined}
 							~{money(data.projectedMonthlyCost, 0)}/{t('mois')}
@@ -278,7 +294,7 @@
 							: t('FIXE')}
 				</span>
 				<span class="tariff-label">{data.tariff.label}</span>
-				<span class="rate">{data.tariff.price.toFixed(4)} {currency}/kWh</span>
+				<span class="rate">{money(data.tariff.price, 4)}/kWh</span>
 			</div>
 		{/if}
 

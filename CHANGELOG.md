@@ -58,7 +58,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   donnent le même nombre.
 - **Terminal et `NET//FEED`.** Les résumés s’accordent : `1 téléchargement`, `1 conteneur actif`, `1 service en ligne`.
 - **Freebox en anglais.** La bande du Wi-Fi s’écrit `2.4 GHz`.
-- **Énergie en anglais.** Le coût d’une source s’écrit `€/day`.
+- **Énergie.** Les nombres suivent la langue : `0,70 €/j` en français, `0.70 €/day` en anglais.
 - **README et captures (FR et EN).** Mise à jour de `README.md` et `README.fr.md` (86 sources, KVM sur IP, imprimantes
   3D, sauvegardes externes, Syncthing/S3, CI/n8n, Ollama, Topologie Plan 2D et export anonymisé, Réseau
   local/Wake-on-LAN, panels LCD, webhook d’événements, Prometheus `/metrics`), nouvelles captures `desk`, `pulse` et

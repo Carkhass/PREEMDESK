@@ -176,18 +176,44 @@ test.describe('avec les sources factices', () => {
 		await expect(page.locator('.inc-h .v')).toHaveText('4 touchés');
 	});
 
-	test('Énergie : le coût par jour suit la langue', async ({ page }) => {
+	test('Énergie : les nombres suivent la langue, et le tarif se saisit avec une virgule', async ({
+		page
+	}) => {
 		await page.route(/\/api\/widgets\/energy\?/, async (route) => {
 			const response = await route.fetch();
-			const source = { id: 'baie', name: 'Baie', kind: 'shelly', watts: 138, share: 100 };
-			const data = { currency: '€', sources: [{ ...source, dailyCost: 0.83 }] };
+			const source = { id: 'baie', name: 'Baie', kind: 'shelly', watts: 1250, share: 100 };
+			const data = {
+				currency: '€',
+				totalWatts: 1250,
+				hourlyCost: 0.029,
+				todayKwh: 3.42,
+				todayCost: 0.72,
+				monthKwh: 1098.4,
+				projectedMonthlyCost: 21.4,
+				tariff: { price: 0.21, source: 'fixed', label: 'Tarif' },
+				sources: [{ ...source, dailyCost: 0.7 }]
+			};
 			await route.fulfill({ response, json: { ...(await response.json()), status: 'ok', data } });
 		});
 		const card = original.replace('type: kvm', 'type: energy');
-		for (const [locale, cost] of [
-			['fr-FR', '0.83 €/j'],
-			['en-GB', '0.83 €/day']
-		]) {
+		const energy = page.locator('.wrap', { has: page.locator('.watts') });
+		// Le français en dernier : la saisie du tarif suit. `toHaveText` lit l'espace fine des milliers comme une espace.
+		for (const [locale, kpis, rate, watts, cost] of /** @type {const} */ ([
+			[
+				'en-GB',
+				['1.25 kW', '0.029 €/h', '3.42 kWh', '0.72 €', '1,098.4 kWh', '~21 €/mo'],
+				'0.2100 €/kWh',
+				'1.25 kW',
+				'0.70 €/day'
+			],
+			[
+				'fr-FR',
+				['1,25 kW', '0,029 €/h', '3,42 kWh', '0,72 €', '1 098,4 kWh', '~21 €/mois'],
+				'0,2100 €/kWh',
+				'1,25 kW',
+				'0,70 €/j'
+			]
+		])) {
 			await configure(
 				page,
 				card
@@ -197,9 +223,22 @@ test.describe('avec les sources factices', () => {
 			await page.goto('/?desk=labo');
 			await expect(async () => {
 				await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-				await expect(page.locator('.src-meta')).toHaveText(`100% · ${cost}`, { timeout: 1000 });
+				await expect(energy.locator('.src-meta')).toHaveText(`100% · ${cost}`, { timeout: 1000 });
 			}).toPass({ timeout: 12_000 });
+			await expect(energy.locator('.kpi strong, .kpi .sub')).toHaveText([...kpis]);
+			await expect(energy.locator('.rate')).toHaveText(rate);
+			await expect(energy.locator('.src-w')).toHaveText(watts);
 		}
+
+		await energy.hover();
+		await page.getByRole('button', { name: 'Options de la carte' }).click();
+		const price = page.getByLabel('Tarif fixe / kWh');
+		await expect(price).toHaveValue('0,21');
+		await price.fill('0,23');
+		await page.getByRole('button', { name: 'ENREGISTRER LE TARIF' }).click();
+		await expect
+			.poll(async () => (await page.request.get(`${FAKE}/config`)).text())
+			.toContain('pricePerKwh: 0.23');
 	});
 
 	test('en-tête : beaucoup de desks passent à la ligne, jamais sur le logo', async ({ page }) => {
