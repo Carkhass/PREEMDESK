@@ -72,6 +72,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 - **`POULS` au toucher.** L’infobulle d’une sonde ne reste plus figée après un appui ou une rotation ; elle s’affiche
   toujours à la souris et au clavier.
 - **Sauvegardes Proxmox vers PBS.** La taille d’un conteneur s’affiche, toutes archives additionnées, au lieu de « — ».
+- **Services.** Le nom d’un service passe de nouveau avant sa mesure : il n’est plus coupé en 1920 × 1080.
 
 ## 0.13.3 — 28 décembre 2026
 

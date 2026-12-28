@@ -381,6 +381,27 @@ test.describe('Preemdesk E2E', () => {
 	});
 });
 
+test('Services en 1920 × 1080 : le nom passe avant la mesure, aucun n’est coupé', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1920, height: 1080 });
+	await page.goto('/?demo=1&desk=main');
+	const names = page.locator('.board-area .line .name');
+	await expect(names).toHaveCount(25);
+	// Le seuil au-delà duquel l'application juge elle-même un texte coupé (`marquee`, `autoScroll`).
+	const cut = () =>
+		names.evaluateAll((all) =>
+			all
+				.filter(
+					(el) => /** @type {HTMLElement} */ (el.firstElementChild).offsetWidth - el.clientWidth > 4
+				)
+				.map((el) => el.textContent)
+		);
+	await expect.poll(cut).toEqual([]);
+	// La mesure reste là, à côté du nom.
+	await expect(page.locator('.board-area .line', { hasText: 'Proxmox' })).toContainText('pve-01');
+});
+
 test.describe('POULS au toucher', () => {
 	test.use({ hasTouch: true, viewport: { width: 768, height: 1024 } });
 
