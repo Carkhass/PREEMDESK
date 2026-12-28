@@ -1201,14 +1201,14 @@
 		return at ? `grid-column:${at.x + 1} / span ${at.w};grid-row:${at.y + 1}` : '';
 	}
 
-	/** Sous sa sonde, au téléphone : toute la largeur, sa hauteur d'ajout. @param {string} type */
+	/** Quand la page défile : toute la largeur, au moins sa hauteur d'ajout, plus si son contenu la dépasse. @param {string} type */
 	const heightOf = (type) =>
-		`height:${(CARD_SIZES[type]?.def ?? [18, 10])[1] * PLATEAU_CELL_REM}rem`;
+		`min-height:${(CARD_SIZES[type]?.def ?? [18, 10])[1] * PLATEAU_CELL_REM}rem`;
 
 	/** La place d'une carte ouverte : sa taille d'ajout, sans dépasser la scène. @param {string} type */
 	function sizeOf(type) {
 		const [w, h] = CARD_SIZES[type]?.def ?? [18, 10];
-		return `width:min(100%, ${w * PLATEAU_CELL_REM}rem);height:${h * PLATEAU_CELL_REM}rem`;
+		return `width:min(100%, ${w * PLATEAU_CELL_REM}rem);${bounded ? '' : 'min-'}height:${h * PLATEAU_CELL_REM}rem`;
 	}
 </script>
 
@@ -2139,7 +2139,7 @@
 						{/each}
 					</div>
 				{:else if viewSlot}
-					<div class="scene-cell view-cell" style={wide ? '' : heightOf(viewSlot.type)}>
+					<div class="scene-cell view-cell">
 						<div class="scene-card">
 							<BarePanel>{@render card(viewSlot)}</BarePanel>
 						</div>
@@ -2148,7 +2148,7 @@
 					<div class="home" class:solo={!rail.length || !servicesLabel}>
 						{#if servicesLabel}
 							{@const slot = servicesLabel.slot}
-							<div class="scene-cell" style={wide ? '' : heightOf('services')}>
+							<div class="scene-cell" style={bounded ? '' : heightOf('services')}>
 								<div class="scene-card">
 									<BarePanel>
 										{@render card({ ...slot, options: { ...slot.options, airy: true } })}
@@ -2159,7 +2159,7 @@
 						{#if rail.length}
 							<div class="rail" style="--n:{rail.length}">
 								{#each rail as label (label.slot.key)}
-									<div class="scene-cell" style={wide ? '' : heightOf(label.slot.type)}>
+									<div class="scene-cell">
 										<div class="scene-card">{@render card(label.slot)}</div>
 									</div>
 								{/each}
@@ -2863,6 +2863,7 @@
 		clip-path: var(--plate-cut);
 	}
 	.bio-plate {
+		container: bio / inline-size;
 		padding: 0.6rem 0.9rem;
 		background: linear-gradient(170deg, #15181a, #08090a 70%);
 		clip-path: var(--plate-cut);
@@ -2872,6 +2873,22 @@
 		grid-template-columns: auto minmax(0, max-content) minmax(9rem, 1fr) auto auto;
 		align-items: center;
 		gap: 0.9rem;
+	}
+	/* Trop étroit pour une seule ligne : le tracé et les signes passent dessous, l'état garde sa largeur. */
+	@container bio (max-width: 54rem) {
+		.bio:not(.plain) .bio-head {
+			grid-template-columns: auto minmax(0, 1fr) auto;
+		}
+		.bio:not(.plain) .bio-say {
+			max-width: none;
+		}
+		.bio:not(.plain) .bio-actions {
+			grid-area: 1 / 3;
+			justify-self: end;
+		}
+		.bio-head .bio-screen {
+			grid-column: 1 / 3;
+		}
 	}
 	.bio-screen.dimmed {
 		opacity: 0.28;
@@ -3641,7 +3658,7 @@
 		flex: 1;
 		min-height: clamp(24rem, 64vh, 44rem);
 	}
-	@media (min-width: 961px) {
+	@media (min-width: 1181px) {
 		.view-cell,
 		.scene-cell.view-cell {
 			min-height: 0;
@@ -3691,6 +3708,20 @@
 		flex: 1;
 		min-height: 0;
 		container: card / size;
+	}
+	/* La page défile : la carte suit son contenu, comme sur un desk empilé, et l'accueil tient en une colonne. */
+	@media (max-width: 1180px) {
+		.home {
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: auto;
+		}
+		.rail > :global(*) {
+			flex: none;
+			min-height: 11rem;
+		}
+		.scene-card > :global(.slot) {
+			container-type: inline-size;
+		}
 	}
 	/* Se brancher : la carte se dévoile de haut en bas, par paliers, sous une ligne de balayage. */
 	.animated .scene-cell.jack .scene-card {
@@ -4063,12 +4094,6 @@
 		}
 		.dock-card {
 			overflow: visible;
-		}
-		.home {
-			grid-template-columns: minmax(0, 1fr);
-		}
-		.rail {
-			grid-template-rows: none;
 		}
 		/* Le pouls d'abord, avant le dock ; le reste de la scène le suit. */
 		.scene {

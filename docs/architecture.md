@@ -383,7 +383,7 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   Refonte POULS (23 déc. 2026) : dock unifié en une seule carte `.cw-panel` sur 1 colonne (`minmax(17.5rem, 20.5rem)`) avec onglets `HÔTE` / `RUBRIQUE` biseautés à 45° soudés en tête et socles `.cw-socle` internes (machines seules regroupées dans `MACHINES`, puces cliquables sans préfixes redondants ; aucune alerte ni encart « À surveiller » dans le dock tant que le biomoniteur est actif) ; barre d'onglets de la scène soudée à 45° au haut de la carte active (`labels.tabs`, défaut `SERVICES` + `alerts` + `terminal`, bouton `+` et menu **SCÈNE → Onglets** proposant toutes les cartes compatibles configurées et les ajoutant via `labelCard` sans obliger à les poser sur un autre desk) ; menu déroulant cochable **SCÈNE → Accueil** (`labels.home`) incluant les cartes compactes compatibles dont `ups` (Onduleur).
   Deux seuils de largeur, à changer ensemble dans le CSS et le script de `LabelsView.svelte` : sous 961 px, dock et scène
   s'empilent (`wide`) ; sous 1181 px, la page défile et la grille calculée d'après la hauteur ne sert plus (`bounded`), car
-  cette hauteur dépendrait des cartes qu'elle mesure.
+  cette hauteur dépendrait des cartes qu'elle mesure. Jusqu'à 1180 px, les cartes ont donc une hauteur minimale, pas fixe.
 
 ## Flux et topologie
 
@@ -565,7 +565,8 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   anti-marquage (`shift`) et bascule alerte critique plein écran (`alertFullscreen`).
 - **Page d'accueil du navigateur** — Faits : carte LIENS, météo, recherche web dans le champ de l'en-tête
   (`webSearch`, « ?mots » pour forcer), application installable (manifeste et icônes dans `static/`). Salutation au chargement, à la place du titre (`greeting`, `greetingName`), faite ;
-  sa taille se mesure dans la case du titre à toutes les largeurs (`--fit`, `Header.svelte`).
+  sa taille se mesure dans la case du titre à toutes les largeurs (`--fit`, `Header.svelte`). `deskRoom` est la place
+  laissée aux desks par les autres blocs : au-delà, ils passent à la ligne.
 
 ## Terminal
 

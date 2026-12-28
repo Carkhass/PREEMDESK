@@ -149,6 +149,8 @@
 		const space = (i) => gap + (i === 2 ? demo : 0);
 		const natural = [0, widths[0] + gap, 0, width - widths[3]];
 		natural[2] = natural[3] - gap - widths[2];
+		// Ce que les autres blocs laissent aux desks : au-delà, leurs onglets passent à la ligne.
+		deskRoom = width - widths[0] - widths[2] - widths[3] - space(1) - space(2) - space(3);
 		return { width, widths, space, natural };
 	}
 
@@ -423,6 +425,7 @@
 	/** En édition sur grand écran, l'en-tête se règle : ses blocs se tirent. */
 	const arranging = $derived(editing && !!onplace && wideScreen);
 
+	let deskRoom = $state(0);
 	/** @param {(typeof BLOCKS)[number]} block */
 	const marginOf = (block) => (margins ? `margin-left:${margins[block]}px` : '');
 
@@ -779,7 +782,7 @@
 		class="chain-slot head-block"
 		class:moving={moving === 'desks'}
 		bind:this={desksSlot}
-		style={marginOf('desks')}
+		style="{marginOf('desks')};{margins ? `max-width:${deskRoom}px` : ''}"
 		{...blockProps('desks')}
 	>
 		{@render nav?.()}

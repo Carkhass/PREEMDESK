@@ -227,6 +227,12 @@
 	.desks {
 		flex: none;
 	}
+	/* Quand l'en-tête n'a plus la place de tous les desks, ils passent à la ligne au lieu de couvrir le logo. */
+	@media (min-width: 1181px) {
+		.desks {
+			flex: 0 1 auto;
+		}
+	}
 	/* Sur le fond de la page, plus sombre qu'une carte : il leur faut plus de présence. */
 	.desk-btn {
 		min-height: 2.2rem;

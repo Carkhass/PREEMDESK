@@ -42,6 +42,9 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
     d’un nœud sans réponse se lit en entier, même dans une colonne étroite.
 - **Topologie.** Une fiche trop longue se condense puis défile (souris, doigt, clavier), un nom long passe à la ligne et
   les titres de zone restent entiers.
+- **`POULS` sur tablette.** Biomoniteur lisible, Stockage sans recouvrement, Services entier. Les vues restent visibles
+  même sans sonde.
+- **En-tête.** Les desks trop nombreux passent à la ligne au lieu de couvrir le logo.
 
 ## 0.13.2 — 27 décembre 2026
 
