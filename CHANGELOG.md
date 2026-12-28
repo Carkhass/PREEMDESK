@@ -70,6 +70,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   `reseau`, vue `pulse-minimal` et animations GIF du mode édition (`edition`).
 - **Accès en HTTP direct.** `TESTER` (Débit) et `Revérifier les services` ne sont plus refusés sans reverse proxy HTTPS.
   `RETIRER` le mot de passe de page fonctionne, avec ou sans proxy.
+- **Réglages, onglet `API`.** qBittorrent, Transmission, Deluge, SABnzbd, NZBGet, SNMP, Ollama et Zabbix se testent et
+  s’enregistrent de nouveau.
 
 ## 0.13.2 — 27 décembre 2026
 

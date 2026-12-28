@@ -875,6 +875,10 @@ const EditedLayout = v.object({
 });
 
 const FormText = v.pipe(v.string(), v.maxLength(2048));
+/** Les champs que le catalogue connaît, tous services réunis : toute autre clé est refusée. */
+const SourceFieldKey = v.picklist([
+	...new Set(SOURCES.flatMap((source) => source.fields.map((field) => field.key)))
+]);
 
 /** Le formulaire d'une source : le contenu de chaque champ est vérifié par le schéma de la config. */
 export const SourceEditSchema = v.object({
@@ -885,7 +889,7 @@ export const SourceEditSchema = v.object({
 	remove: v.optional(v.boolean()),
 	values: v.optional(
 		v.record(
-			v.pipe(v.string(), v.regex(/^[a-z]{1,32}$/)),
+			SourceFieldKey,
 			v.union([FormText, v.boolean(), v.pipe(v.array(FormText), v.maxLength(100))])
 		),
 		{}

@@ -27,7 +27,15 @@ import {
 } from '#lib/config/instances.js';
 import { describeKey, documentedKeys, keysAt } from '#lib/config/key-docs.js';
 import { locate, pathAt } from '#lib/config/yaml-path.js';
-import { ConfigSchema, layoutProblem, EditsSchema } from '#lib/config/schema.js';
+import {
+	ConfigSchema,
+	layoutProblem,
+	EditsSchema,
+	SourceEditSchema,
+	SourceTestSchema
+} from '#lib/config/schema.js';
+import { SOURCES } from '#lib/sources/index.js';
+import { formValues, sourceValues } from '#lib/ui/settings/source-values.js';
 import { slotKey, toDesks } from '#lib/widgets/layout.js';
 import * as v from 'valibot';
 import assert from 'node:assert/strict';
@@ -1641,4 +1649,32 @@ test('la disposition s’enregistre avec les cartes de beaucoup de desks dans l�
 	const mobile = Array.from({ length: 12 * 40 }, (_, i) => `node@pve-${i}`);
 	assert.ok(v.safeParse(EditsSchema, { revision: 1, layouts: { mobile } }).success);
 	assert.ok(!v.safeParse(EditsSchema, { revision: 1, layouts: { mobile: ['inconnue'] } }).success);
+});
+
+test('formulaire d’une source : tous les champs du catalogue passent, une clé inconnue non', () => {
+	for (const source of SOURCES) {
+		// Ce que le formulaire envoie vraiment, champ par champ.
+		const values = sourceValues(source, formValues(source, undefined));
+		assert.deepEqual(
+			Object.keys(values),
+			source.fields.map((field) => field.key)
+		);
+		const edit = v.safeParse(SourceEditSchema, { revision: 1, id: source.id, values });
+		const tried = v.safeParse(SourceTestSchema, { id: source.id, values });
+		assert.ok(edit.success && tried.success, source.id);
+		assert.deepEqual(edit.output.values, values);
+	}
+	for (const key of ['inconnue', 'toString', 'hasOwnProperty', 'url.x', 'URL', '']) {
+		const body = { revision: 1, id: 'deluge', values: { [key]: 'x' } };
+		assert.equal(v.safeParse(SourceEditSchema, body).success, false, key);
+	}
+	// Celles-ci, valibot les écarte sans refuser le reste : elles ne ressortent jamais.
+	for (const key of ['__proto__', 'constructor', 'prototype']) {
+		const { values } = v.parse(SourceEditSchema, {
+			revision: 1,
+			id: 'deluge',
+			values: JSON.parse(`{"${key}":"x"}`)
+		});
+		assert.deepEqual(Object.keys(values), [], key);
+	}
 });

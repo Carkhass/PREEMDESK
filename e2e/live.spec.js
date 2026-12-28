@@ -394,3 +394,37 @@ test('en HTTP direct : revérifier, mesurer le débit et retirer le mot de passe
 		await page.waitForTimeout(1000);
 	}
 });
+
+test('réglages : une source aux champs en deux mots se teste, s’enregistre et se relit', async ({
+	page,
+	baseURL
+}) => {
+	const original = await (await page.request.get(`${FAKE}/config`)).text();
+	await unlock(page, String(baseURL));
+	const form = page.locator('form.sheet');
+	const hidden = form.getByLabel(/catégories/i);
+	try {
+		await page.goto('/settings');
+		await page.getByRole('button', { name: '+ AJOUTER UNE API' }).click();
+		await form.getByRole('button', { name: 'Deluge', exact: true }).click();
+		await form.getByRole('checkbox', { name: 'Ajouter sa tuile dans Services' }).uncheck();
+		await form.getByLabel(/^Adresse \*/).fill(`${FAKE}/deluge`);
+		await form.locator('input[type="password"]').fill('factice');
+		await hidden.fill('films, séries');
+		const tested = page.waitForResponse('**/api/settings/test');
+		await form.getByRole('button', { name: 'TESTER', exact: true }).click();
+		expect((await tested).status()).toBe(200);
+		const saved = page.waitForResponse('**/api/settings/source');
+		await form.getByRole('button', { name: 'ENREGISTRER', exact: true }).click();
+		expect((await saved).status()).toBe(200);
+		const yaml = await (await page.request.get(`${FAKE}/config`)).text();
+		expect(yaml).toMatch(/hideCategories: \[ ?films, séries ?\]/);
+		expect(yaml).not.toContain('factice');
+		await page.reload();
+		await page.getByRole('button', { name: /^Deluge/ }).click();
+		await expect(hidden).toHaveValue('films, séries');
+	} finally {
+		await page.request.put(`${FAKE}/config`, { data: original });
+		await page.waitForTimeout(1000);
+	}
+});
