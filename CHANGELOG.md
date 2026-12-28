@@ -54,6 +54,10 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   journal s’affiche.
 - **Test de débit.** Une erreur du serveur ne compte plus comme une mesure.
 - **wg-easy.** L’aide annonce les versions réellement lues, 13 et 14.
+- **README et captures (FR et EN).** Mise à jour de `README.md` et `README.fr.md` (86 sources, KVM sur IP, imprimantes
+  3D, sauvegardes externes, Syncthing/S3, CI/n8n, Ollama, Topologie Plan 2D et export anonymisé, Réseau
+  local/Wake-on-LAN, panels LCD, webhook d’événements, Prometheus `/metrics`), nouvelles captures `desk`, `pulse` et
+  `reseau`, vue `pulse-minimal` et animations GIF du mode édition (`edition`).
 
 ## 0.13.2 — 27 décembre 2026
 
