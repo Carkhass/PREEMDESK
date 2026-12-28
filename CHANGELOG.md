@@ -73,6 +73,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 - **Réglages, onglet `API`.** qBittorrent, Transmission, Deluge, SABnzbd, NZBGet, SNMP, Ollama et Zabbix se testent et
   s’enregistrent de nouveau.
 - **Réseau local sous Safari.** Échap ferme la fiche sans quitter l’onglet, même après un clic dans son texte.
+- **`POULS` au toucher.** L’infobulle d’une sonde ne reste plus figée après un appui ou une rotation ; elle s’affiche
+  toujours à la souris et au clavier.
 
 ## 0.13.2 — 27 décembre 2026
 

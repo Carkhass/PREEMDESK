@@ -1098,9 +1098,16 @@
 	let hud = $state(/** @type {null | { label: any, x: number, y: number }} */ (null));
 	/** @type {HTMLElement | undefined} */
 	let hudBox = $state();
-	/** @param {Event} event @param {any} label */
+	/** À la souris ou au clavier : après un appui du doigt, rien ne la refermerait. @param {PointerEvent | FocusEvent} event @param {any} label */
 	function showHud(event, label) {
-		const box = /** @type {HTMLElement} */ (event.currentTarget).getBoundingClientRect();
+		const target = /** @type {HTMLElement} */ (event.currentTarget);
+		if (
+			event.type === 'focus'
+				? !target.matches(':focus-visible')
+				: /** @type {PointerEvent} */ (event).pointerType === 'touch'
+		)
+			return;
+		const box = target.getBoundingClientRect();
 		hud = { label, x: box.right + 10, y: box.top + box.height / 2 };
 	}
 	$effect(() => {
@@ -1213,6 +1220,9 @@
 		return `width:min(100%, ${w * PLATEAU_CELL_REM}rem);${bounded ? '' : 'min-'}height:${h * PLATEAU_CELL_REM}rem`;
 	}
 </script>
+
+<!-- Une rotation déplace les sondes : l'infobulle, posée à l'écran, ne les suit pas. -->
+<svelte:window onresize={() => (hud = null)} />
 
 {#snippet boxButton(/** @type {string} */ id)}
 	{#if boxes.latest[id]}

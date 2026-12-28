@@ -380,3 +380,41 @@ test.describe('Preemdesk E2E', () => {
 		}
 	});
 });
+
+test.describe('POULS au toucher', () => {
+	test.use({ hasTouch: true, viewport: { width: 768, height: 1024 } });
+
+	test('infobulle d’une sonde : à la souris et au clavier, jamais après un appui', async ({
+		page
+	}) => {
+		await page.goto('/?demo=1');
+		const probe = page.locator('.dock [data-label]').first();
+		const hud = page.locator('.hud');
+		const card = page.locator('.dock [data-scene]');
+		// Un appui avant que la page réponde ne compte pas : on recommence.
+		await expect(async () => {
+			if (!(await card.count())) await probe.tap();
+			await expect(card).toBeVisible({ timeout: 500 });
+		}).toPass();
+		await expect(hud).toHaveCount(0);
+		await page.setViewportSize({ width: 1024, height: 768 });
+		await expect(card).toHaveCount(0);
+		await expect(hud).toHaveCount(0);
+
+		await expect(async () => {
+			await page.mouse.move(0, 0);
+			await probe.hover();
+			await expect(hud).toBeVisible({ timeout: 500 });
+		}).toPass();
+		// Ses coordonnées ne valent plus rien après une rotation.
+		await page.setViewportSize({ width: 768, height: 1024 });
+		await expect(hud).toHaveCount(0);
+		await page.mouse.move(0, 0);
+
+		await probe.focus();
+		await page.keyboard.press('Tab');
+		await page.keyboard.press('Shift+Tab');
+		await expect(probe).toBeFocused();
+		await expect(hud).toBeVisible();
+	});
+});
