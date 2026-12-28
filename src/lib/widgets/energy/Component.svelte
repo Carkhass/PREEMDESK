@@ -320,7 +320,7 @@
 								</span>
 								<span class="src-meta">
 									{item.share}%{#if item.dailyCost !== null}
-										· {money(item.dailyCost)}/j{/if}
+										· {t('{cost}/j', { cost: money(item.dailyCost) })}{/if}
 								</span>
 							</span>
 						</li>

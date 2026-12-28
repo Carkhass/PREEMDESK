@@ -2925,6 +2925,7 @@ export const UI_EN = {
 	'Tarif invalide (nombre attendu).': 'Invalid rate (number expected).',
 	'Tarif enregistré.': 'Tariff saved.',
 	'Options d’Énergie': 'Energy options',
+	'{cost}/j': '{cost}/day',
 	'TARIF ÉLECTRIQUE': 'ELECTRICITY TARIFF',
 	'Entité HA (prioritaire)': 'HA entity (priority)',
 	'Tarif fixe / kWh': 'Flat rate / kWh',

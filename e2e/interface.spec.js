@@ -176,6 +176,32 @@ test.describe('avec les sources factices', () => {
 		await expect(page.locator('.inc-h .v')).toHaveText('4 touchés');
 	});
 
+	test('Énergie : le coût par jour suit la langue', async ({ page }) => {
+		await page.route(/\/api\/widgets\/energy\?/, async (route) => {
+			const response = await route.fetch();
+			const source = { id: 'baie', name: 'Baie', kind: 'shelly', watts: 138, share: 100 };
+			const data = { currency: '€', sources: [{ ...source, dailyCost: 0.83 }] };
+			await route.fulfill({ response, json: { ...(await response.json()), status: 'ok', data } });
+		});
+		const card = original.replace('type: kvm', 'type: energy');
+		for (const [locale, cost] of [
+			['fr-FR', '0.83 €/j'],
+			['en-GB', '0.83 €/day']
+		]) {
+			await configure(
+				page,
+				card
+					.replace('fr-FR', locale)
+					.replace('providers:\n', `providers:\n  shelly: { url: "${FAKE}/shelly" }\n`)
+			);
+			await page.goto('/?desk=labo');
+			await expect(async () => {
+				await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+				await expect(page.locator('.src-meta')).toContainText(cost, { timeout: 1000 });
+			}).toPass({ timeout: 12_000 });
+		}
+	});
+
 	test('en-tête : beaucoup de desks passent à la ligne, jamais sur le logo', async ({ page }) => {
 		const desks = ['UN', 'DEUX', 'TROIS', 'QUATRE', 'CINQ']
 			.map((name, i) => `    - { id: d${i}, name: DESK-${name}, columns: [1fr], widgets: [] }\n`)
