@@ -89,6 +89,9 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   affiche son rôle, ses valeurs et son défaut ; Ctrl+Espace propose clés et valeurs (`src/lib/config/key-docs.js`).
   Au retour sur l'onglet, le fichier se relit s'il a changé, même bloqué par une clé en clair ou après une lecture ratée,
   jamais par-dessus une saisie en cours.
+  Toute écriture du navigateur annonce son type (`Content-Type: application/json`, corps `{}` s'il n'y a rien à dire) :
+  adapter-node 6 ignore `ORIGIN` et suppose `https`, donc SvelteKit refuse en HTTP direct une requête sans type. Deviner
+  le protocole d'après `Origin` affaiblirait la garde contre les autres sites ; `checkOrigin` reste la nôtre.
   Écritures de l'interface : `postEdits` envoie une écriture à la fois et ne suit que les révisions qu'elle a créées ; un
   409 oublie cette chaîne. `DELETE /api/settings/env` (NETTOYER) exige `names`, la liste affichée et confirmée.
   6. **Un module par source**, avant d'ouvrir le catalogue : `build()` connaît chaque service par son nom, et ajouter

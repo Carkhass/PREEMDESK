@@ -243,7 +243,9 @@
 		busy = true;
 		pagePassMessage = null;
 		const response = await fetch('/api/settings/page-password', {
-			method: 'DELETE'
+			method: 'DELETE',
+			headers: { 'Content-Type': 'application/json' },
+			body: '{}'
 		}).catch(() => null);
 		const result = await response?.json().catch(() => null);
 		busy = false;

@@ -68,6 +68,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   3D, sauvegardes externes, Syncthing/S3, CI/n8n, Ollama, Topologie Plan 2D et export anonymisé, Réseau
   local/Wake-on-LAN, panels LCD, webhook d’événements, Prometheus `/metrics`), nouvelles captures `desk`, `pulse` et
   `reseau`, vue `pulse-minimal` et animations GIF du mode édition (`edition`).
+- **Accès en HTTP direct.** `TESTER` (Débit) et `Revérifier les services` ne sont plus refusés sans reverse proxy HTTPS.
+  `RETIRER` le mot de passe de page fonctionne, avec ou sans proxy.
 
 ## 0.13.2 — 27 décembre 2026
 

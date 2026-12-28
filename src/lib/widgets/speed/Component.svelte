@@ -63,7 +63,11 @@
 	let asked = $state('');
 	async function testNow() {
 		asked = t('lancé…');
-		const response = await fetch('/api/speedtest', { method: 'POST' }).catch(() => null);
+		const response = await fetch('/api/speedtest', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: '{}'
+		}).catch(() => null);
 		asked = response?.ok
 			? t('test en cours, résultat dans une minute')
 			: response?.status === 403

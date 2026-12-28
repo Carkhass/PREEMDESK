@@ -230,7 +230,11 @@
 	/** Bouton ↻ de Services : le serveur revérifie tout de suite, puis la carte Alertes suit. */
 	async function recheckServices() {
 		try {
-			const response = await fetch('/api/services/recheck', { method: 'POST' });
+			const response = await fetch('/api/services/recheck', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: '{}'
+			});
 			if (response.ok) {
 				fresh.services = { ...(await response.json()), receivedAt: Date.now() };
 			} else {

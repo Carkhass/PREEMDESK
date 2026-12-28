@@ -338,3 +338,59 @@ test.describe('onglet YAML : relu au retour, même s’il n’affichait rien', (
 		await expect(page.locator('.yaml .cm-content')).toContainText('title: E2E//HOMELAB');
 	});
 });
+
+test('en HTTP direct : revérifier, mesurer le débit et retirer le mot de passe de page', async ({
+	page,
+	baseURL
+}) => {
+	const origin = String(baseURL);
+	const original = await (await page.request.get(`${FAKE}/config`)).text();
+	await page.request.put(`${FAKE}/config`, {
+		data: original
+			.replace(
+				'services: []',
+				`speedtest: { server: "http://127.0.0.1:9", seconds: 3 }\nservices: [{ group: Test, items: [{ name: Exemple, href: "${FAKE}" }] }]`
+			)
+			.replace('widgets: []', 'widgets: [{ type: services, col: 1 }, { type: speed, col: 1 }]')
+	});
+	await page.waitForTimeout(1000);
+	/** @param {string} path @param {import('@playwright/test').Locator} button */
+	const press = async (path, button) => {
+		const answer = page.waitForResponse(
+			(r) => r.url() === origin + path && r.request().method() !== 'GET'
+		);
+		await button.click();
+		return (await answer).status();
+	};
+	try {
+		await page.goto('/?desk=main');
+		const recheck = page.getByRole('button', { name: 'Revérifier les services maintenant' });
+		expect(await press('/api/services/recheck', recheck)).toBe(200);
+		const test = page.getByRole('button', { name: 'TESTER', exact: true });
+		expect(await press('/api/speedtest', test)).toBe(202);
+
+		await unlock(page, origin);
+		const set = await page.request.post('/api/settings/page-password', {
+			data: { password: 'factice-de-page' },
+			headers: { origin }
+		});
+		expect(set.ok()).toBe(true);
+		await page.goto('/settings');
+		await page.getByRole('button', { name: /^ADMIN/ }).click();
+		// Le jeton du webhook a aussi son RETIRER.
+		const remove = page.locator('form.login').getByRole('button', { name: 'RETIRER', exact: true });
+		expect(await press('/api/settings/page-password', remove)).toBe(200);
+
+		// Un autre site reste refusé, avec ou sans type annoncé.
+		for (const path of ['/api/services/recheck', '/api/speedtest'])
+			for (const headers of [{}, { 'content-type': 'application/json' }]) {
+				const foreign = await page.request.post(path, {
+					headers: { ...headers, origin: 'http://autre.example' }
+				});
+				expect(foreign.status(), path).toBe(403);
+			}
+	} finally {
+		await page.request.put(`${FAKE}/config`, { data: original });
+		await page.waitForTimeout(1000);
+	}
+});
