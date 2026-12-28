@@ -197,7 +197,7 @@ test.describe('avec les sources factices', () => {
 			await page.goto('/?desk=labo');
 			await expect(async () => {
 				await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-				await expect(page.locator('.src-meta')).toContainText(cost, { timeout: 1000 });
+				await expect(page.locator('.src-meta')).toHaveText(`100% · ${cost}`, { timeout: 1000 });
 			}).toPass({ timeout: 12_000 });
 		}
 	});

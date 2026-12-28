@@ -319,8 +319,9 @@
 									<i style="width:{Math.max(2, item.share)}%"></i>
 								</span>
 								<span class="src-meta">
-									{item.share}%{#if item.dailyCost !== null}
-										· {t('{cost}/j', { cost: money(item.dailyCost) })}{/if}
+									{item.share}%{#if item.dailyCost !== null}{' · '}{t('{cost}/j', {
+											cost: money(item.dailyCost)
+										})}{/if}
 								</span>
 							</span>
 						</li>
