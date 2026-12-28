@@ -147,6 +147,115 @@ test('un cluster déclaré deux fois : chaque invité une seule fois, sur son n�
 	await expect(page.locator('.fiche-chip', { hasText: 'SECOURS' })).toBeVisible();
 });
 
+for (const way of ['à la souris', 'au doigt', 'au clavier']) {
+	test.describe(`fiche très chargée ${way}`, () => {
+		test.use({ viewport: { width: 1280, height: 720 }, hasTouch: way === 'au doigt' });
+
+		test('carte moyenne : tout s’atteint', async ({ page }) => {
+			await open(page, 'moyen', 'alpha');
+			const last = page.locator('.fiche-chip').last();
+			const fiche = /** @type {{ x: number, y: number, width: number, height: number }} */ (
+				await page.locator('aside.data').boundingBox()
+			);
+			const x = Math.round(fiche.x + fiche.width / 2);
+			const y = Math.round(fiche.y + fiche.height / 2);
+			if (way === 'à la souris') {
+				await page.mouse.move(x, y);
+				await page.mouse.wheel(0, 2000);
+			} else if (way === 'au doigt') {
+				// Le premier appui sur une carte montre ses outils, les suivants agissent.
+				await page.touchscreen.tap(x, fiche.y + 60);
+				const cdp = await page.context().newCDPSession(page);
+				/** @param {'touchStart' | 'touchMove' | 'touchEnd'} type @param {number} [to] */
+				const touch = (type, to) =>
+					cdp.send('Input.dispatchTouchEvent', {
+						type,
+						touchPoints: to === undefined ? [] : [{ x, y: to }]
+					});
+				const from = Math.round(fiche.y + fiche.height - 20);
+				for (let swipe = 0; swipe < 4; swipe++) {
+					await touch('touchStart', from);
+					for (let step = 1; step <= 10; step++) await touch('touchMove', from - step * 20);
+					await touch('touchEnd');
+				}
+			} else {
+				await page.locator('.data-body').focus();
+				await page.keyboard.press('End');
+			}
+			// Entière dans la fiche, et c'est bien elle qu'un clic touche.
+			await expect
+				.poll(() =>
+					last.evaluate((chip) => {
+						const box = chip.getBoundingClientRect();
+						const hit = document.elementFromPoint(
+							box.left + box.width / 2,
+							box.top + box.height / 2
+						);
+						const frame = /** @type {Element} */ (chip.closest('aside')).getBoundingClientRect();
+						return hit === chip && box.bottom <= frame.bottom;
+					})
+				)
+				.toBe(true);
+			if (way === 'au doigt') await last.tap();
+			else await last.click();
+			await expect(page.locator('aside.data .who')).not.toHaveText('ALPHA');
+			// La cible suivante se lit depuis son nom.
+			await expect(page.locator('aside.data .who')).toBeInViewport({ ratio: 1 });
+		});
+	});
+}
+
+test('un nom long passe à la ligne, entier', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await open(page, 'main', LONG_NAME);
+	const who = page.locator('aside.data .who');
+	expect(await who.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+	expect(await who.evaluate((el) => getComputedStyle(el).textOverflow)).toBe('clip');
+});
+
+test('titres de zone : entiers dans la scène et hors de la barre d’outils, à toute taille', async ({
+	page
+}) => {
+	for (const desk of ['main', 'moyen']) {
+		for (const [width, height] of [
+			[390, 844],
+			[768, 1024],
+			[1024, 768],
+			[1180, 820],
+			[1280, 720],
+			[1440, 900],
+			[1920, 1080]
+		]) {
+			await page.setViewportSize({ width, height });
+			await open(page, desk, 'alpha');
+			await expect
+				.poll(
+					() =>
+						page.evaluate(() => {
+							const stage = /** @type {Element} */ (document.querySelector('.stage'));
+							const frame = stage.getBoundingClientRect();
+							const tools = /** @type {Element} */ (
+								stage.querySelector('.stage-controls')
+							).getBoundingClientRect();
+							return [...stage.querySelectorAll('.zone-title')].flatMap((title) => {
+								const box = title.getBoundingClientRect();
+								const out =
+									box.left < frame.left ||
+									box.right > frame.right ||
+									box.top < frame.top ||
+									box.bottom > frame.bottom;
+								const under =
+									box.right > tools.left && box.bottom > tools.top && box.left < tools.right;
+								return out || under ? [`${title.textContent}${under ? ' (outils)' : ''}`] : [];
+							});
+						}),
+					{ message: `${desk} ${width}` }
+				)
+				.toEqual([]);
+		}
+	}
+});
+
 test('Ressources : un choix écrit par l’autre nœud reste coché, sans doublon, et se décoche', async ({
 	page
 }) => {

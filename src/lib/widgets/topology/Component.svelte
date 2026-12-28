@@ -475,6 +475,32 @@
 		return [...ids].map((id) => byId.get(id)).filter((node) => node !== undefined);
 	});
 
+	/** Le corps de la fiche, sous ses boutons : trop long, il se condense (`tight`), puis défile. */
+	/** @type {HTMLElement | undefined} */
+	let ficheBody = $state();
+	let ficheScrolls = $state(false);
+	$effect(() => {
+		if (!ficheBody) return;
+		const body = ficheBody;
+		// Ce que la fiche écrit : une autre cible, ou de nouvelles mesures.
+		void [selected, guestNodes, connectedNodes, stateText, infos, meters, watchError];
+		const fit = () => {
+			const over = () => body.scrollHeight > body.clientHeight + 1;
+			body.classList.remove('tight');
+			if (over()) body.classList.add('tight');
+			ficheScrolls = over();
+		};
+		fit();
+		const observer = new ResizeObserver(fit);
+		observer.observe(body);
+		return () => observer.disconnect();
+	});
+	const shownId = $derived(selected?.id);
+	$effect(() => {
+		void shownId;
+		ficheBody?.scrollTo(0, 0);
+	});
+
 	/** @type {{ enabled: boolean } | undefined} */
 	const detection = getContext(TOPOLOGY_DETECT);
 </script>
@@ -686,86 +712,90 @@
 						{/if}
 					</div>
 					{#if watchError}<p class="watch-error" role="alert">{watchError}</p>{/if}
-					<div>
-						<small>{t('RÉSULTAT DU SCAN')}</small>
-						<div class="who">{selected.name.toUpperCase()}</div>
-					</div>
-					<div class="extra">
-						<small>{t('RÔLE')}</small>
-						<div class="val">{selected.role}</div>
-					</div>
-					<div>
-						<small>{t('ÉTAT')}</small>
-						<div class="val" class:ok={selected.state === 'up'} class:bad={down}>
-							{stateText}{selected.ip ? ` · ${selected.ip}` : ''}
-						</div>
-					</div>
-					{#if meters.length}
-						<hr class="extra" />
-						{#each meters as meter (meter.label)}
-							<div class="meter extra">
-								<span>{meter.label}</span>
-								<div class="bar"><i style="width:{dark ? 0 : meter.value}%"></i></div>
-								<b>{dark ? '—' : `${meter.value} %`}</b>
-							</div>
-						{/each}
-					{/if}
-					{#if infos && !dark}
-						<div class="extra">
-							<small>{t('INFOS')}</small>
-							<div class="val">{infos}</div>
-						</div>
-					{/if}
-					{#if selected.services}
-						<div class="extra">
-							<small>SERVICES</small>
-							<div class="val">{selected.services}</div>
-						</div>
-					{/if}
-					{#if selected.impact && IMPACTS[selected.impact]}
+					<!-- Au clavier, un corps qui défile se parcourt aux flèches. -->
+					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+					<div class="data-body" bind:this={ficheBody} tabindex={ficheScrolls ? 0 : undefined}>
 						<div>
-							<small>{t('SI ÇA TOMBE')}</small>
-							<div class="impact">
-								{IMPACTS[selected.impact].marks}
-								{IMPACTS[selected.impact].label}
+							<small>{t('RÉSULTAT DU SCAN')}</small>
+							<div class="who">{selected.name.toUpperCase()}</div>
+						</div>
+						<div class="extra">
+							<small>{t('RÔLE')}</small>
+							<div class="val">{selected.role}</div>
+						</div>
+						<div>
+							<small>{t('ÉTAT')}</small>
+							<div class="val" class:ok={selected.state === 'up'} class:bad={down}>
+								{stateText}{selected.ip ? ` · ${selected.ip}` : ''}
 							</div>
 						</div>
-					{/if}
-					{#if hostNode}
-						<hr class="extra" />
-						<div class="extra">
-							<small>{t('HÔTE')}</small>
-							<button type="button" class="fiche-link" onclick={() => pick(hostNode.id)}
-								>{hostNode.name.toUpperCase()}</button
-							>
-						</div>
-					{/if}
-					{#if guestNodes.length}
-						<hr class="extra" />
-						<div class="extra">
-							<small>{t('INVITÉS')} ({guestNodes.length})</small>
-							<div class="fiche-chips">
-								{#each guestNodes as guest (guest.id)}
-									<button type="button" class="fiche-chip" onclick={() => pick(guest.id)}
-										>{guest.name.toUpperCase()}</button
-									>
-								{/each}
+						{#if meters.length}
+							<hr class="extra" />
+							{#each meters as meter (meter.label)}
+								<div class="meter extra">
+									<span>{meter.label}</span>
+									<div class="bar"><i style="width:{dark ? 0 : meter.value}%"></i></div>
+									<b>{dark ? '—' : `${meter.value} %`}</b>
+								</div>
+							{/each}
+						{/if}
+						{#if infos && !dark}
+							<div class="extra">
+								<small>{t('INFOS')}</small>
+								<div class="val">{infos}</div>
 							</div>
-						</div>
-					{/if}
-					{#if connectedNodes.length}
-						<hr class="extra" />
-						<div class="extra">
-							<small>{t('CONNEXIONS')} ({connectedNodes.length})</small>
-							<div class="fiche-chips">
-								{#each connectedNodes as peer (peer.id)}
-									<button type="button" class="fiche-chip peer" onclick={() => pick(peer.id)}
-										>{peer.name.toUpperCase()}</button
-									>
-								{/each}
+						{/if}
+						{#if selected.services}
+							<div class="extra">
+								<small>SERVICES</small>
+								<div class="val">{selected.services}</div>
 							</div>
-						</div>
-					{/if}
+						{/if}
+						{#if selected.impact && IMPACTS[selected.impact]}
+							<div>
+								<small>{t('SI ÇA TOMBE')}</small>
+								<div class="impact">
+									{IMPACTS[selected.impact].marks}
+									{IMPACTS[selected.impact].label}
+								</div>
+							</div>
+						{/if}
+						{#if hostNode}
+							<hr class="extra" />
+							<div class="extra">
+								<small>{t('HÔTE')}</small>
+								<button type="button" class="fiche-link" onclick={() => pick(hostNode.id)}
+									>{hostNode.name.toUpperCase()}</button
+								>
+							</div>
+						{/if}
+						{#if guestNodes.length}
+							<hr class="extra" />
+							<div class="extra">
+								<small>{t('INVITÉS')} ({guestNodes.length})</small>
+								<div class="fiche-chips">
+									{#each guestNodes as guest (guest.id)}
+										<button type="button" class="fiche-chip" onclick={() => pick(guest.id)}
+											>{guest.name.toUpperCase()}</button
+										>
+									{/each}
+								</div>
+							</div>
+						{/if}
+						{#if connectedNodes.length}
+							<hr class="extra" />
+							<div class="extra">
+								<small>{t('CONNEXIONS')} ({connectedNodes.length})</small>
+								<div class="fiche-chips">
+									{#each connectedNodes as peer (peer.id)}
+										<button type="button" class="fiche-chip peer" onclick={() => pick(peer.id)}
+											>{peer.name.toUpperCase()}</button
+										>
+									{/each}
+								</div>
+							</div>
+						{/if}
+					</div>
 				</aside>
 			{/if}
 		</div>
@@ -1451,6 +1481,45 @@
 		transform: perspective(70rem) rotateY(-7deg);
 		transform-origin: right center;
 	}
+	.data-body {
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.45rem;
+		/* La barre de défilement se loge dans la marge de la fiche. */
+		margin-right: -0.7rem;
+		padding-right: 0.7rem;
+		overflow: hidden auto;
+		overflow-wrap: anywhere;
+	}
+	.data-body > :global(*) {
+		flex: none;
+	}
+	.data-body:focus-visible {
+		outline: 1px solid var(--color-bright);
+		outline-offset: -1px;
+	}
+	/* Trop de contenu : chaque libellé court passe devant sa valeur, les pastilles se serrent. */
+	.data-body:global(.tight) {
+		gap: 0.2rem;
+	}
+	.data-body:global(.tight) > div:has(> small + .val, > small + .impact, > small + .fiche-link) {
+		display: flex;
+		align-items: baseline;
+		gap: 0.5rem;
+	}
+	.data-body:global(.tight) small {
+		flex: none;
+	}
+	.data-body:global(.tight) .fiche-chips {
+		gap: 0.15rem;
+		margin-top: 0.1rem;
+	}
+	.data-body:global(.tight) .fiche-chip {
+		padding-inline: 0.2rem;
+		letter-spacing: 0;
+	}
 	.data.alert {
 		--line: var(--color-red);
 		background: linear-gradient(170deg, rgb(255 26 26 / 0.22), #05050a 60%) padding-box;
@@ -1477,13 +1546,10 @@
 		color: #ff7a7a;
 	}
 	.who {
-		overflow: hidden;
 		color: #fff;
 		font-size: 1.15rem;
 		font-weight: 700;
 		line-height: 1.15;
-		text-overflow: ellipsis;
-		white-space: nowrap;
 	}
 	.val {
 		color: var(--color-bright);
@@ -1538,6 +1604,7 @@
 		color: var(--acc);
 		font: inherit;
 		font-weight: 700;
+		text-align: left;
 		text-decoration: underline;
 		text-underline-offset: 2px;
 		cursor: pointer;
@@ -1559,6 +1626,7 @@
 		font: inherit;
 		font-size: 0.62rem;
 		letter-spacing: 0.05em;
+		text-align: left;
 		cursor: pointer;
 		transition:
 			border-color 0.12s,
@@ -1587,6 +1655,10 @@
 		}
 		.stage {
 			min-height: 15rem;
+		}
+		/* Elle barrerait tout le bas d'une scène étroite, sur le titre de sa zone. */
+		.orbit-hint {
+			display: none;
 		}
 		.targets {
 			order: 1;

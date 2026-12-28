@@ -33,6 +33,10 @@ const LABEL_WIDTH_PER_CHAR = 6.4;
 const LABEL_MIDDLE_PX = 4;
 const LABEL_LINE = 12;
 const LABEL_TRIES = 3;
+/** Le titre d'une zone (8,5 px, lettres espacées) : la largeur d'une lettre, sa marge aux bords. */
+const TITLE_WIDTH_PER_CHAR = 6.4;
+const TITLE_MARGIN = 6;
+const TITLE_HEIGHT = 9;
 /** Le logo du bloc visé, en hologramme : sa taille en unités, bornée en pixels. */
 const LOGO_UNITS = 1.6;
 const MIN_LOGO_PX = 16;
@@ -270,6 +274,25 @@ export function placeLabels(labels, line = LABEL_LINE) {
 	return result;
 }
 
+/**
+ * Garde le titre d'une zone entier dans la scène et hors de sa barre d'outils : à gauche d'elle s'il y tient,
+ * sinon au-dessus.
+ * @param {number} x Le début de sa ligne de base.
+ * @param {number} y
+ * @param {number} width
+ * @param {{ w: number, h: number }} size
+ * @param {{ x: number, y: number } | null} [tools] Le coin haut gauche de la barre, posée en bas à droite.
+ * @returns {[number, number]}
+ */
+export function placeTitle(x, y, width, size, tools = null) {
+	const max = (/** @type {number} */ right) => Math.max(TITLE_MARGIN, right - width - TITLE_MARGIN);
+	const inX = Math.max(TITLE_MARGIN, Math.min(max(size.w), x));
+	const inY = Math.max(TITLE_HEIGHT + 2, Math.min(size.h - TITLE_MARGIN, y));
+	if (!tools || inX + width <= tools.x || inY <= tools.y) return [inX, inY];
+	if (width + 2 * TITLE_MARGIN <= tools.x) return [max(tools.x), inY];
+	return [inX, tools.y - TITLE_MARGIN];
+}
+
 /** @param {Element | null | undefined} element */
 export function isStill(element) {
 	return (
@@ -320,6 +343,10 @@ export function createScene(svg, { onhover, onpick, onzoom }) {
 	};
 	const view = { yaw: 0, pitch: 0, targetYaw: 0, targetPitch: 0, zoom: 1, targetZoom: 1, frame: 0 };
 	let size = { w: 0, h: 0 };
+	/** @type {HTMLElement | null} */
+	const toolbar = stage.querySelector('.stage-controls');
+	/** @type {{ x: number, y: number } | null} */
+	let tools = null;
 	/** L'échelle du texte : 1 jusqu'à 1080p, puis celle de la page (les tailles en pixels d'ici la suivent). */
 	let unit = 1;
 	let fit = { s: 16, ox: 0, oy: 0 };
@@ -667,7 +694,13 @@ export function createScene(svg, { onhover, onpick, onzoom }) {
 					[zx0, zy1, 0]
 				])
 			);
-			const [tx, ty] = toPx(titleAt[0], titleAt[1], 0);
+			let [tx, ty] = toPx(titleAt[0], titleAt[1], 0);
+			// Une zone zoomée hors du cadre emporte son titre.
+			const [mx, my] = toPx((zx0 + zx1) / 2, (zy0 + zy1) / 2, 0);
+			if (mx > 0 && mx < size.w && my > 0 && my < size.h) {
+				const width = (text.textContent ?? '').length * TITLE_WIDTH_PER_CHAR;
+				[tx, ty] = placeTitle(tx, ty, width, size, tools);
+			}
 			text.setAttribute('x', tx.toFixed(1));
 			text.setAttribute('y', ty.toFixed(1));
 		}
@@ -1169,11 +1202,14 @@ export function createScene(svg, { onhover, onpick, onzoom }) {
 
 	const observer = new ResizeObserver(() => {
 		size = { w: stage.clientWidth, h: stage.clientHeight };
+		tools = toolbar && { x: toolbar.offsetLeft, y: toolbar.offsetTop };
 		unit = Math.max(1, parseFloat(getComputedStyle(document.documentElement).fontSize) / 16);
 		fitScene();
 		draw();
 	});
 	observer.observe(stage);
+	// Elle s'élargit quand le zoom affiche son pourcentage.
+	if (toolbar) observer.observe(toolbar);
 
 	return {
 		update,
