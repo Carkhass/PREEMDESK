@@ -83,6 +83,8 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   Onglet YAML : le fichier entier dans un éditeur, vérifié par le serveur à chaque frappe, écrit seulement sans erreur. Il refuse
   ce qui ferait sortir une clé de `.env` : clé en clair, référence `${…}` nouvelle ou déplacée, nouvelle adresse pour une clé enregistrée. Survoler une clé
   affiche son rôle, ses valeurs et son défaut ; Ctrl+Espace propose clés et valeurs (`src/lib/config/key-docs.js`).
+  Au retour sur l'onglet, le fichier se relit s'il a changé, même bloqué par une clé en clair ou après une lecture ratée,
+  jamais par-dessus une saisie en cours.
   6. **Un module par source**, avant d'ouvrir le catalogue : `build()` connaît chaque service par son nom, et ajouter
      une source touche huit fichiers. Chacune déclarera ses champs, son test, ses gravités et ce qu'elle fournit par fonction
      (hyperviseur, lecture en cours…), assemblées par une boucle ; puis un guide « écrire une source ».
@@ -568,6 +570,8 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   plus tard, une source Prometheus en option.
   Plusieurs cartes node/HYPERVISEUR sur le même desk, jamais 2x le même (fait, pour toute carte à source unique :
   la bibliothèque la repropose pour chaque source libre, le choix de source écarte celles du desk, `freeSources`).
+- **Flux du journal** — Fait : `/api/stream` s'ouvre tant qu'une carte Terminal en direct est là (`terminalLive`,
+  `+page.svelte`), pas au montage de la page : un seul à la fois, inchangé par un relevé, fermé quand la carte part.
 - **Terminal facultatif** — Fait : `PREEMDESK_TERMINAL=off` le retire (ni LOCKED, ni WebSocket). Une image sans
   pseudo-terminal doublerait la CI : pas la peine.
 

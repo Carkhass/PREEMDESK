@@ -9,8 +9,10 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   - `ATX ON`, `ATX OFF` et `RESET` demandent une confirmation. L’ordre est figé au premier clic et tombe avec
     `ANNULER`, Échap, un clic ailleurs ou après 4 s.
   - Une impulsion refusée par le KVM s’affiche comme un échec, avec sa raison.
-- **Config.**
+- **Config, Terminal et réglages.**
   - Un fichier qui contient `columns` et `plateau` s’enregistre sans clé en double, commentaires gardés.
+  - Le journal du Terminal vit dès que la carte est ajoutée, sans recharger la page.
+  - L’onglet `YAML` se rouvre dès que la dernière clé en clair est passée dans `.env`.
 - **Tablette `POULS`, en-tête, Compose, `/login`, `/settings` et Boîte noire.**
   - `POULS` en tablette (`<= 960 px`) : dock et scène empilés, carte Services sous les onglets. De 761 à 1180 px,
     ouvrir une sonde ne fait plus planter la page, et la carte ouverte suit la rotation.

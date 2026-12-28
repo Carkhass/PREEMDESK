@@ -168,3 +168,173 @@ test.describe('carte KVM : une impulsion ATX se confirme', () => {
 		await page.request.put(`${FAKE}/kvm-b`, { data: { status: 200 } });
 	});
 });
+
+test('Terminal ajouté par le + de POULS : le journal vit sans recharger la page', async ({
+	page,
+	baseURL
+}) => {
+	const origin = String(baseURL);
+	// Sans mode admin : le Terminal reste le journal, pas le shell.
+	await unlock(page, origin, '/api/settings/session');
+	const created = await page.request.post('/api/settings/events-token', {
+		data: {},
+		headers: { origin }
+	});
+	const { token } = await created.json();
+	const say = (/** @type {string} */ title) =>
+		page.request.post('/api/events', {
+			data: { title },
+			headers: { authorization: `Bearer ${token}` }
+		});
+	await page.addInitScript(() => {
+		const streams = /** @type {EventSource[]} */ ([]);
+		Object.assign(window, { streams });
+		window.EventSource = class extends EventSource {
+			/** @param {string} url */
+			constructor(url) {
+				super(url);
+				streams.push(this);
+			}
+		};
+	});
+	/** Les flux ouverts depuis l'arrivée sur la page, et ceux qui le sont encore. */
+	const streams = () =>
+		page.evaluate(() => {
+			const list = /** @type {EventSource[]} */ (/** @type {any} */ (window).streams);
+			return [list.length, list.filter((s) => s.readyState !== EventSource.CLOSED).length];
+		});
+
+	const original = await (await page.request.get(`${FAKE}/config`)).text();
+	await page.goto('/?desk=vue');
+	/** @param {string} name */
+	const add = async (name) => {
+		await page.getByRole('button', { name: 'Ajouter ou retirer des onglets' }).click();
+		const saved = page.waitForResponse('**/api/config');
+		await page.getByRole('checkbox', { name, exact: true }).check();
+		expect((await saved).ok()).toBe(true);
+		await page.keyboard.press('Escape');
+	};
+	const log = page.getByRole('log');
+
+	await add('TERMINAL');
+	await page.getByRole('button', { name: 'TERMINAL', exact: true }).click();
+	await expect(log).toBeVisible();
+	await say('Essai un');
+	await expect(log).toContainText('Essai un');
+
+	// Une autre écriture relit la page : le flux reste le même.
+	await add('LIENS');
+	await say('Essai deux');
+	await expect(log).toContainText('Essai deux');
+	expect(await streams()).toEqual([1, 1]);
+
+	// La carte retirée du fichier, puis remise : le flux se ferme, un autre s'ouvre, sans lignes en double.
+	const placed = await (await page.request.get(`${FAKE}/config`)).text();
+	// Juste après une écriture de l'interface, le serveur ignore les changements du fichier.
+	await page.waitForTimeout(2000);
+	await page.request.put(`${FAKE}/config`, { data: original });
+	await expect.poll(streams, { timeout: 15_000 }).toEqual([1, 0]);
+	await page.request.put(`${FAKE}/config`, { data: placed });
+	await expect.poll(streams, { timeout: 15_000 }).toEqual([2, 1]);
+	await page.getByRole('button', { name: 'TERMINAL', exact: true }).click();
+	await say('Essai trois');
+	await expect(log.getByText('Essai trois')).toHaveCount(1);
+	await expect(log.getByText('Essai deux')).toHaveCount(1);
+	await page.request.put(`${FAKE}/config`, { data: original });
+});
+
+test.describe('onglet YAML : relu au retour, même s’il n’affichait rien', () => {
+	let original = '';
+	/** Écrit le fichier, et laisse le serveur finir de le relire. @param {import('@playwright/test').Page} page @param {string} data */
+	async function configure(page, data) {
+		await page.request.put(`${FAKE}/config`, { data });
+		await page.waitForTimeout(1000);
+	}
+	test.beforeEach(async ({ page, baseURL }) => {
+		original = await (await page.request.get(`${FAKE}/config`)).text();
+		await unlock(page, String(baseURL));
+	});
+	test.afterEach(async ({ page }) => {
+		await configure(page, original);
+	});
+
+	/** @param {import('@playwright/test').Page} page @param {RegExp} name */
+	const open = (page, name) => page.getByRole('button', { name }).click();
+	/** Ressaisit l'adresse d'un agenda depuis l'onglet API. @param {import('@playwright/test').Page} page @param {RegExp} tile */
+	async function resave(page, tile) {
+		await open(page, /^API ·/);
+		await open(page, tile);
+		const form = page.locator('form.sheet');
+		await form.locator('input[type="password"]').fill(`${FAKE}/agenda?cle=factice`);
+		const saved = page.waitForResponse('**/api/settings/source');
+		await form.getByRole('button', { name: 'ENREGISTRER', exact: true }).click();
+		expect((await saved).ok()).toBe(true);
+		await expect(form.getByText(/enregistr/i).first()).toBeVisible();
+		await open(page, /^YAML$/);
+	}
+
+	test('après CLÉS EN CLAIR', async ({ page }) => {
+		const agenda = `url: "${FAKE}/agenda?cle=factice"`;
+		await configure(
+			page,
+			original.replace(
+				'providers:\n',
+				`providers:\n  ical: { ${agenda} }\n  perso: { kind: ical, ${agenda} }\n`
+			)
+		);
+		/** Ce que le serveur envoie à l'éditeur. @type {string[]} */
+		const read = [];
+		page.on('response', async (r) => {
+			if (r.url().endsWith('/api/settings/yaml') && r.request().method() === 'GET') {
+				read.push(await r.text());
+			}
+		});
+		await page.goto('/settings');
+		await open(page, /^YAML$/);
+		const issues = page.locator('.yaml .issues');
+		await expect(issues).toContainText('providers.ical.url');
+		await expect(issues).toContainText('providers.perso.url');
+
+		// Une clé de moins, il en reste une : toujours bloqué, la liste à jour.
+		await resave(page, /^Agenda \(iCal\) configurée/);
+		await expect(issues).not.toContainText('providers.ical.url');
+		await expect(issues).toContainText('providers.perso.url');
+
+		await resave(page, /^Agenda \(iCal\) · perso/);
+		const editor = page.locator('.yaml .cm-content');
+		await expect(editor).toContainText('${ICAL_URL}');
+		expect((await page.locator('.yaml .editor').boundingBox())?.height).toBeGreaterThan(200);
+		await editor.locator('.cm-line').first().click();
+		await page.keyboard.press('Home');
+		await page.keyboard.type('# essai');
+		await expect(editor.locator('.cm-line').first()).toContainText('# essai');
+
+		// Une frappe non enregistrée survit à une écriture faite depuis l'onglet API.
+		const count = read.length;
+		await resave(page, /^Agenda \(iCal\) configurée/);
+		await expect(editor.locator('.cm-line').first()).toContainText('# essai');
+		await page.waitForTimeout(500);
+		// Une lecture à l'ouverture, une par retour utile, et aucune boucle.
+		expect([count, read.length]).toEqual([3, 3]);
+		expect(read.join()).not.toContain('cle=factice');
+	});
+
+	test('après une lecture ratée', async ({ page }) => {
+		await configure(
+			page,
+			original.replace('providers:\n', 'providers:\n  ical: { url: "${KVM_LOGIN}" }\n')
+		);
+		let broken = true;
+		await page.route('**/api/settings/yaml', (route) =>
+			broken ? route.fulfill({ status: 500, json: {} }) : route.continue()
+		);
+		await page.goto('/settings');
+		const failed = page.waitForResponse('**/api/settings/yaml');
+		await open(page, /^YAML$/);
+		await failed;
+		await expect(page.locator('.yaml .editor')).toBeHidden();
+		broken = false;
+		await resave(page, /^Agenda \(iCal\)/);
+		await expect(page.locator('.yaml .cm-content')).toContainText('title: E2E//HOMELAB');
+	});
+});
