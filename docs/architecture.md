@@ -33,7 +33,7 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
 | `certificates`, titré CERTIFICATS (chaque hôte en https : expiré, bientôt (moins de 14 j : le renouvellement a échoué), non reconnu (autorité à soi), puis les autres par échéance ; émetteur, jours restants ; expiré ou bientôt : alerte) | sans source : adresses des tuiles et des sources (`frameOrigins`), sites de Caddy lus dans ses métriques (jamais son API d'administration ; option `caddyfile` en `:ro` pour `caddyRoutes` dans la chaîne d'impact), hôtes de Nginx Proxy Manager (proxy hosts avec certificat, `/api/nginx/proxy-hosts`) et de Traefik (routeurs en TLS, `Host(...)`, `/api/http/routers`), relus toutes les 10 min (`proxies.js`, `siteOrigins`) ; une poignée de main TLS par hôte et par heure (`certificatesOf`, `frame.server.js`), échéance et émetteur (`certificates.js`) |
 | `uptime`, titré DISPONIBILITÉ (chaque sonde d'Uptime Kuma : en panne, en attente, en maintenance, en ligne ; temps de réponse ; en panne : alerte, et sa tuile en orange) | Uptime Kuma `/metrics` avec une clé d'API en authentification basique (`monitor_status`, `monitor_response_time`, `monitor_cert_days_remaining`), groupes écartés (`uptimekuma.js`) ; ou Gatus `/api/v1/endpoints/statuses`, le dernier résultat de chaque sonde, dans la même forme (`gatus.js`) |
 | `security`, titré SÉCURITÉ (les adresses bannies chez soi : les plus récentes d'abord, scénario, temps restant ; en tête, les scénarios qui frappent le plus ; sans alerte) | CrowdSec, son API locale `/v1/decisions` avec une clé de bouncer, en lecture seule, décisions `crowdsec` et `cscli` seules, sans la liste communautaire ; le pays n'est que dans les alertes, réservées aux machines (`crowdsec.js`) |
-| `remote`, titré ACCÈS DISTANT (les appareils du réseau : en ligne d'abord, puis les derniers vus ; adresse ; une clé qui expire dans moins de 7 j : alerte, un appareil hors ligne n'alerte pas) | Tailscale, par son API en ligne (`/api/v2/tailnet/-/devices?fields=all`), ou Headscale (`/api/v1/node`), dans la même forme (`remote.js`) ; wg-easy pas encore (son API change avec la v15) |
+| `remote`, titré ACCÈS DISTANT (les appareils du réseau : en ligne d'abord, puis les derniers vus ; adresse ; une clé qui expire dans moins de 7 j : alerte, un appareil hors ligne n'alerte pas) | Tailscale, par son API en ligne (`/api/v2/tailnet/-/devices?fields=all`), ou Headscale (`/api/v1/node`), ou wg-easy (`/api/wireguard/client`, session ouverte avec le mot de passe : clients activés, en ligne si leur handshake a moins de 5 min, sans expiration de clé), dans la même forme (`remote.js`) |
 | `api`, titrée API ou `options.title` (la carte générée : les champs choisis d'une API JSON quelconque, en chiffres, une case par champ à la taille que la place permet, ou en liste, une ligne par élément d'un tableau ; formats auto, nombre, octets, %, durée, date, texte) | source `kind: api` (adresse, un en-tête d'authentification et sa valeur dans `.env`), plusieurs sous leur nom ; le serveur garde la réponse et n'envoie que les champs des cartes (`pickApi`, `api.js`) ; le choix, roue crantée › CHAMPS, lit l'arbre de la réponse derrière le mot de passe admin (`/api/settings/api-fields`) et l'écrit dans `options.view`, `list`, `fields` (`cardApi`) ; une condition (`options.alert`, `apiFails`) la met EN DÉFAUT et lève une alerte à la gravité de la source, sur chaque source `api` (`apiAlerts`, lecture partagée par `apiReader`) ; modèles par service (`api-templates.js`), à l'ajout de la source et dans CHAMPS › MODÈLE |
 | `frame`, titrée PAGE ou `options.title` (une page web dans la carte, en iframe : panneau Grafana, page de statut ; OUVRIR ↗ l'ouvre dans un onglet ; autant qu'on veut par desk) | sans source : `options.url`, écrite avec le titre par sa roue crantée (`cardFrame`) ; une page en http ne s'ouvre pas dans Preemdesk en https (`canFrame`), et le service doit accepter d'être intégré |
 | `services` (par gestionnaire, statut + métrique courte, couleur par groupe ; à gauche, une matrice d'une case par service) | ping HTTP + API, Proxmox, Portainer ou Docker (socket, étiquettes) |
@@ -123,7 +123,6 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   demi-ligne par groupe impair et défilait encore. La liste du titre passe en cases à cocher (`selected` du `SourcePicker`), écrites d'un coup à la fermeture du menu : la carte ne se recharge qu'une fois. Au-delà d'une source, le titre en dit le nombre (`Panel`), les noms au survol.
   La carte Stockage suit le même chemin (`mergeStorage`) ; ses socles restent entiers (`blockColumns`), et un desk
   construit tout seul la pose encore une fois par source, car elle ne doit pas défiler.
-  La topologie et le flux, eux, ne voient encore que le premier Proxmox.
 - **Desks depuis l'en-tête** — Fait : le + de la barre des desks ouvre leur menu hors du mode édition (renommer,
   réordonner, supprimer, `deskList`) ; un nouveau desk passe toujours par le mode édition.
 
@@ -429,9 +428,12 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   garde `host` et ses numéros nus, ceux des topologies déjà écrites. Le schéma accepte ces ids dans les liens. Chaque
   hôte a son plateau dans la scène, les uns derrière les autres (`layoutScene`), chacun ses invités (`plateOf`) ; une
   piste d'un plateau à l'autre se trace et monte sur chaque socle (`splitOnFloor` prend plusieurs socles). Restent : deux
-  Proxmox d'un même cluster, dont chacun rendrait tous les invités, et le stockage des autres hôtes, non lu.
+  Proxmox d'un même cluster, dont chacun rendrait tous les invités, et les volumes des autres hôtes avec leur
+  remplissage, absents du graphe et du `PLAN 2D` : la détection ne lit que leurs stockages réseau (`shares`, ceux qui
+  ont un `server`), un NAS par serveur, relié à chaque hôte qui le monte.
 - **Box dans le flux** — Fait : la détection place la box entre Internet et la maison, à son nom, avec sa ligne mesurée
-  (`wan`, `router.down` et `router.up`). Les autres box suivront par un adaptateur de la même forme.
+  (`wan`, `router.down` et `router.up`). Freebox (`createFreebox`), OPNsense, UniFi, OpenWrt, pfSense et MikroTik
+  (`createRouter`, `routers.js`) y arrivent dans la même forme.
 - **Appareils du réseau local** — Fait (déc. 2026), premier pas vers la scène du réseau : la Freebox
   (`/lan/browser/pub/`), OpenWrt (baux DHCP) et OPNsense (table ARP) rendent leurs appareils dans une même forme
   (`src/lib/providers/devices.js` : MAC, nom, IP, classe parmi `DEVICE_KINDS`, lien, borne, signal, en ligne). Chaque
@@ -935,9 +937,9 @@ format Anthropic en second adaptateur, fait), clé dans `.env`, mêmes gardes qu
   `flow` et `topology` : un seul graphe, invités et statuts lus par API, liens déclarés en config ou détectés.
   Le widget `plex-now` gère 0, 1 ou plusieurs flux : grande affiche seule, puis lignes
   compactes, puis « +N ».
-- **P5 — Publication (v0.9.9 en ligne ; checklist restante pour v1.0.0)** :
+- **P5 — Publication (en ligne ; checklist restante pour v1.0.0)** :
   - **Fait** : dépôt GitHub public (`Carkhass/PREEMDESK`), licence AGPL-3.0-or-later, image Docker publique multi-arch
-    `ghcr.io/carkhass/preemdesk:0.9`, i18n FR/EN complet (interface, unités, `choom` bilingue, `docs/guide.en.md`,
+    `ghcr.io/carkhass/preemdesk:latest`, i18n FR/EN complet (interface, unités, `choom` bilingue, `docs/guide.en.md`,
     `docs/probes.en.md`, `docs/sources.en.md`), `README.md` (EN) + `README.fr.md` avec captures, trailers YouTube EN/FR,
     `docker run` 1 ligne, exemple Compose avec volume nommé `preemdesk_data` et liste bêta-test.
     Le `docker-compose.yml` du dépôt monte `./data` dans `/data` par défaut (`PREEMDESK_DATA` pour changer de dossier).

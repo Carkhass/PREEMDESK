@@ -16,6 +16,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   - `/login`, `/settings` & Boîte noire : reprise du focus sur erreur mot de passe dans `/login`, boutons `COPIER` et
     retour à la ligne sans coupure de mots sur les extraits MCP/Webhook (`ADMIN`), pied de formulaire flexible, et
     hauteur auto de la modale `BOÎTE NOIRE` sans vide vertical.
+- **Glances et anglais.** Gravité par défaut (avertissement) pour Glances, visible dans l’onglet `GRAVITÉ` ; plus
+  d’espace avant les deux-points en anglais (`SYSTEM:`, `SORT:`).
 
 ## 0.13.2 — 27 décembre 2026
 
