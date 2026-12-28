@@ -132,6 +132,14 @@ for (const view of ['desk', 'POULS']) {
 		await expect(fiche).toHaveCount(0);
 		await expect.poll(async () => (await measure(page)).transform).toBe(before.transform);
 
+		// Sans focus sur un bouton (WebKit n'en donne pas au clic, un clic dans le texte non plus) : pareil.
+		await star.click();
+		await fiche.locator('.who').first().click();
+		expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe('BUTTON');
+		await page.keyboard.press('Escape');
+		await expect(fiche).toHaveCount(0);
+		await expect(star).toBeVisible();
+
 		// La légende prend la même place.
 		await page.getByRole('button', { name: 'Légende du scan' }).click();
 		await expect(fiche).toBeVisible();

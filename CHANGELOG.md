@@ -72,6 +72,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   `RETIRER` le mot de passe de page fonctionne, avec ou sans proxy.
 - **Réglages, onglet `API`.** qBittorrent, Transmission, Deluge, SABnzbd, NZBGet, SNMP, Ollama et Zabbix se testent et
   s’enregistrent de nouveau.
+- **Réseau local sous Safari.** Échap ferme la fiche sans quitter l’onglet, même après un clic dans son texte.
 
 ## 0.13.2 — 27 décembre 2026
 

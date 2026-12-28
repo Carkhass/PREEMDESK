@@ -348,9 +348,11 @@
 			</div>
 
 			<!-- Échap ferme la fiche, où que soit le focus dans la carte ; la vue autour ne le reçoit pas. -->
+			<!-- `tabindex` : un clic garde le focus ici, même dans du texte ou sur un bouton de Safari, qui n'en prend pas. -->
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<div
 				class="body"
+				tabindex="-1"
 				onkeydown={(e) => {
 					if (e.key !== 'Escape' || !(picked || helpOpen)) return;
 					e.preventDefault();
