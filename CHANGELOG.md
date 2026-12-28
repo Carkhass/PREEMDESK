@@ -5,10 +5,6 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
-- **Sécurité.** Des versions 0.11.0 à 0.13.2, la page `/panels` transmettait au navigateur les réglages complets des
-  sources, clés et mots de passe compris. L’adresse d’une source qui contient des identifiants pouvait aussi partir dans
-  un lien du tableau de bord. Seuls le nom et le type des sources partent désormais. Mets à jour, puis renouvelle les
-  clés de tes sources si d’autres que toi ont pu joindre ton instance.
 - **KVM : actions ATX plus sûres.**
   - `ATX ON`, `ATX OFF` et `RESET` demandent une confirmation. L’ordre est figé au premier clic et tombe avec
     `ANNULER`, Échap, un clic ailleurs ou après 4 s.
@@ -76,6 +72,13 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 - **`POULS` au toucher.** L’infobulle d’une sonde ne reste plus figée après un appui ou une rotation ; elle s’affiche
   toujours à la souris et au clavier.
 - **Sauvegardes Proxmox vers PBS.** La taille d’un conteneur s’affiche, toutes archives additionnées, au lieu de « — ».
+
+## 0.13.3 — 28 décembre 2026
+
+- **Sécurité.** Des versions 0.11.0 à 0.13.2, la page `/panels` transmettait au navigateur les réglages complets des
+  sources, clés et mots de passe compris. L’adresse d’une source qui contient des identifiants pouvait aussi partir dans
+  un lien du tableau de bord. Seuls le nom et le type des sources partent désormais. Mets à jour, puis renouvelle les
+  clés de tes sources si d’autres que toi ont pu joindre ton instance.
 
 ## 0.13.2 — 27 décembre 2026
 
