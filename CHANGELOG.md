@@ -5,6 +5,10 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **KVM : actions ATX plus sûres.**
+  - `ATX ON`, `ATX OFF` et `RESET` demandent une confirmation. L’ordre est figé au premier clic et tombe avec
+    `ANNULER`, Échap, un clic ailleurs ou après 4 s.
+  - Une impulsion refusée par le KVM s’affiche comme un échec, avec sa raison.
 - **Tour 4 — Tablette `POULS`, mode édition, Compose, `/login`, `/settings` et Boîte noire.**
   - `POULS` en tablette portrait (`<= 960 px`, dont `768×1024`) : empilement propre du dock et de la scène (fini le
     débordement horizontal et l’écrasement du biomoniteur).

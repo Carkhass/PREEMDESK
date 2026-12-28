@@ -3026,6 +3026,7 @@ export const UI_EN = {
 	'Action ATX refusée.': 'ATX action refused.',
 	'Impulsion ATX envoyée.': 'ATX pulse sent.',
 	'KVM injoignable.': 'KVM unreachable.',
+	'Envoyer {action} à {name} ?': 'Send {action} to {name}?',
 	'Aucun KVM sur IP configuré.': 'No IP KVM configured.',
 	ACTIF: 'ACTIVE',
 	'AUCUN SIGNAL': 'NO SIGNAL',
@@ -3424,6 +3425,10 @@ export const UI_EN = {
 	'KVM introuvable': 'KVM not found',
 	'Actions ATX disponibles uniquement sur PiKVM': 'ATX actions are only available on PiKVM',
 	'Action ATX invalide': 'Invalid ATX action',
+	'Identifiants KVM refusés.': 'KVM credentials refused.',
+	'Impulsion ATX refusée par le KVM (HTTP {status}).':
+		'ATX pulse refused by the KVM (HTTP {status}).',
+	'Le KVM n’a pas exécuté l’impulsion ATX.': 'The KVM did not carry out the ATX pulse.',
 	'ATX {action} envoyé ({name}).': 'ATX {action} sent ({name}).',
 	'résolution du nom': 'name resolution',
 	réponse: 'response',

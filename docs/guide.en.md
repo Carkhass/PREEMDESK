@@ -235,7 +235,7 @@ Things Preemdesk does out of the box—or that are worth knowing about.
   Glances (with live `TOP`), and Beszel. CPU ring/heartbeat/oscilloscope/ridgeline views, RAM matrix, 5-min temperature
   means, multi-source Storage with 4 views (**Bars**, **Donut**, **Bays**, **Columns**) and **SMART** hover tooltips on
   both volumes and physical disks (Proxmox, Unraid, Synology, Scrutiny), unified Proxmox/PBS & external backups (**Backrest/Restic**, **Kopia**, **Borgmatic**, **Duplicati**), **Files & Sync** (**Syncthing**, **MinIO / Garage S3**), Docker/Portainer
-  containers (with live per-container `LOGS`, LAN + admin session, secrets redacted), WUD/Cup image updates, **Automations & CI** (**GitLab CI**, **Woodpecker CI**, **n8n**), local GPU/VRAM inference (**Ollama / Open WebUI** in the AI card), **IP // KVM** (**PiKVM**, **JetKVM / NanoKVM**, admin ATX actions), **3D Printing** (**Bambu Lab** LAN MQTT 8883, **Klipper / Moonraker**, **OctoPrint**), and NUT /
+  containers (with live per-container `LOGS`, LAN + admin session, secrets redacted), WUD/Cup image updates, **Automations & CI** (**GitLab CI**, **Woodpecker CI**, **n8n**), local GPU/VRAM inference (**Ollama / Open WebUI** in the AI card), **IP // KVM** (**PiKVM**, **JetKVM / NanoKVM**, admin ATX actions, each confirmed by a second button), **3D Printing** (**Bambu Lab** LAN MQTT 8883, **Klipper / Moonraker**, **OctoPrint**), and NUT /
   apcupsd UPS with 1-year history.
 - **Network.** Zero-install TCP latency/jitter/loss monitoring, built-in LibreSpeed test (or Speedtest Tracker /
   MySpeed), per-interface traffic graphs, Freebox/OPNsense/pfSense/MikroTik/UniFi/OpenWrt router metrics (+ WAN IP), Cloudflare Tunnel + DNS filters

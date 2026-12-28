@@ -596,6 +596,10 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   `zones.proxies`, ou les deux ; `auth.zones` : l'extérieur seulement (défaut) ou tout le monde. Pas de comptes. Garde
   dans `hooks.server.js` (`pageAuth`, `src/lib/auth/page-auth.js`), écran `/login`, `/api/auth`. Le WebSocket du
   terminal ne passe pas par la garde : il exige le mode admin.
+- **Impulsion ATX d'un PiKVM** (faite) — `triggerPikvmAtx` (`hardware.server.js`), `/api/hardware/atx` : mode admin et
+  `PREEMDESK_ACTIONS=1`. Succès seulement sur un 2xx que le corps ne dément pas (`{ ok: false }`). Un refus du KVM sort en
+  502 : un 401 voudrait dire « mode admin fermé ». Une impulsion ne se réessaie jamais. Dans la carte, le premier clic
+  arme, avec l'ordre figé ; CONFIRMER prend la place du bouton cliqué et reste sourd 0,6 s (double-clic).
 - **Réveil d'un appareil** (fait) — `src/lib/actions/wake.server.js`, `/api/actions/wake` : mode admin, réseau local, même
   origine et `PREEMDESK_ACTIONS=1`, vérifiés à chaque appel. La page désigne l'appareil par l'identifiant opaque de la
   scène (`lanId`) ; le serveur retrouve la MAC parmi `actions.wake.devices`. La liste s'écrit par cette API seule :
