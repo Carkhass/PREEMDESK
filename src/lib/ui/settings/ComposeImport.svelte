@@ -60,6 +60,10 @@
 		selectedSources = next;
 	}
 
+	/** L'API garde son adresse directe, la tuile prend celle du proxy. @param {any} hint */
+	const configure = (hint) =>
+		onsource?.(hint.kind, { url: hint.url, href: hint.href ?? hint.url, name: hint.name });
+
 	/** @param {boolean} apply */
 	async function run(apply) {
 		busy = true;
@@ -119,15 +123,8 @@
 						{#if hint.configured}
 							<span class="tag font-mono">{t('déjà connectée')}</span>
 						{:else}
-							<button
-								type="button"
-								class="cmd"
-								onclick={() =>
-									onsource(hint.kind, {
-										url: hint.url,
-										href: hint.href ?? hint.url,
-										name: hint.name
-									})}>{t('CONFIGURER →')}</button
+							<button type="button" class="cmd" onclick={() => configure(hint)}
+								>{t('CONFIGURER →')}</button
 							>
 						{/if}
 					</div>
@@ -226,10 +223,7 @@
 							{#if hint.configured}
 								<span class="tag font-mono">{t('déjà connectée')}</span>
 							{:else if onsource}
-								<button
-									type="button"
-									class="cmd"
-									onclick={() => onsource(hint.kind, { href: hint.url, name: hint.name })}
+								<button type="button" class="cmd" onclick={() => configure(hint)}
 									>{t('CONFIGURER →')}</button
 								>
 							{/if}

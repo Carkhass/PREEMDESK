@@ -379,6 +379,9 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   le même onglet) ; aucun ne la porte : le desk en étiquettes en reçoit une, dans ses `widgets`, par la même écriture
   (`labelCard`, `placeOf` dans la page). L'accueil se choisit aussi dans cette roue (ACCUEIL) : Services d'office (même vide, sans mock sur une instance réelle), Liens d'office s'il y a des favoris, Notes s'il n'y a pas de météo (`homeCards`, `layout.js`) ; décochée, une carte de l'accueil s'efface (`labels.hide`) ; cochée, celle que le desk n'a pas s'y pose (`labelCard`), sans passer par un autre desk. En anglais (P5) : BIOMONITOR.
   Refonte POULS (23 déc. 2026) : dock unifié en une seule carte `.cw-panel` sur 1 colonne (`minmax(17.5rem, 20.5rem)`) avec onglets `HÔTE` / `RUBRIQUE` biseautés à 45° soudés en tête et socles `.cw-socle` internes (machines seules regroupées dans `MACHINES`, puces cliquables sans préfixes redondants ; aucune alerte ni encart « À surveiller » dans le dock tant que le biomoniteur est actif) ; barre d'onglets de la scène soudée à 45° au haut de la carte active (`labels.tabs`, défaut `SERVICES` + `alerts` + `terminal`, bouton `+` et menu **SCÈNE → Onglets** proposant toutes les cartes compatibles configurées et les ajoutant via `labelCard` sans obliger à les poser sur un autre desk) ; menu déroulant cochable **SCÈNE → Accueil** (`labels.home`) incluant les cartes compactes compatibles dont `ups` (Onduleur).
+  Deux seuils de largeur, à changer ensemble dans le CSS et le script de `LabelsView.svelte` : sous 961 px, dock et scène
+  s'empilent (`wide`) ; sous 1181 px, la page défile et la grille calculée d'après la hauteur ne sert plus (`bounded`), car
+  cette hauteur dépendrait des cartes qu'elle mesure.
 
 ## Flux et topologie
 
@@ -536,7 +539,8 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   redimensionnement fluide `@container` (`cqw`/`cqh`), flèches tactiles `‹` / `›` (utilisables même en rotation auto),
   anti-marquage (`shift`) et bascule alerte critique plein écran (`alertFullscreen`).
 - **Page d'accueil du navigateur** — Faits : carte LIENS, météo, recherche web dans le champ de l'en-tête
-  (`webSearch`, « ?mots » pour forcer), application installable (manifeste et icônes dans `static/`). Salutation au chargement, à la place du titre (`greeting`, `greetingName`), faite.
+  (`webSearch`, « ?mots » pour forcer), application installable (manifeste et icônes dans `static/`). Salutation au chargement, à la place du titre (`greeting`, `greetingName`), faite ;
+  sa taille se mesure dans la case du titre à toutes les largeurs (`--fit`, `Header.svelte`).
 
 ## Terminal
 
@@ -682,6 +686,7 @@ format Anthropic en second adaptateur, fait), clé dans `.env`, mêmes gardes qu
     ce qui a changé dans les 7 jours (images, config ; suivi une ligne par changement). Une alerte sans conteneur (disque,
     onduleur, box, température) n'a que ses faits.
   - Journaux : fenêtre autour de la chute, horodatés, lignes semblables réunies (« × 42 »), masqués avant l'écriture.
+  - Fenêtre : sans courbes, elle prend la hauteur de son contenu (`.short`) ; avec, elle reste étirée.
   - Une capture par alerte et par 6 h, cinq au plus par relevé (les critiques d'abord), le reste en compteur ; panne qui revient : la première et les cinq dernières.
   - Place : 4 Ko par capture (journaux médians 1,5 Ko en gzip, 2,6 au plus, faits 2,3), 4 à 8 sur le disque ; le journal de
     dev, bavard, en donnerait ~1 850 par an, soit 7 à 15 Mo. Un an, 20 Mo au plus : les plus vieux détails partent d'abord,

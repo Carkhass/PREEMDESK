@@ -861,9 +861,9 @@
 		}))
 	]);
 	const viewSlot = $derived(shownViews.find((label) => label.slot.key === scene)?.slot);
-	// Une vue qui disparaît (desk modifié) : retour à l'accueil.
+	// Une vue qui disparaît (desk modifié), ou l'onglet CARTES sur un écran étroit, qui n'en a pas : retour à l'accueil.
 	$effect(() => {
-		if (scene !== 'home' && scene !== 'cards' && !viewSlot) scene = 'home';
+		if (scene !== 'home' && (scene === 'cards' ? !wide : !viewSlot)) scene = 'home';
 	});
 
 	/* ---------- Ouvrir, fermer, garder ---------- */
@@ -1138,7 +1138,8 @@
 			raf = requestAnimationFrame(read);
 		});
 		observer.observe(node);
-		read();
+		// Hors suivi : `read` lit et écrit `gridBox`, l'effet se relancerait sans fin.
+		untrack(read);
 		return () => {
 			cancelAnimationFrame(raf);
 			observer.disconnect();
@@ -1146,14 +1147,25 @@
 	});
 	/** Sur un écran étroit, la vue s'empile et défile : les cartes s'ouvrent sous leur sonde. */
 	let wide = $state(true);
+	/** Sous 1181 px, la page défile : la hauteur de la grille vient de ses cartes, elle ne peut pas les ranger. */
+	let bounded = $state(true);
 	$effect(() => {
-		const query = matchMedia('(min-width: 761px)');
-		const read = () => (wide = query.matches);
+		// Les seuils du CSS : 960 px ici, 1180 px pour la page (`.labels-host`).
+		const wideQuery = matchMedia('(min-width: 961px)');
+		const boundedQuery = matchMedia('(min-width: 1181px)');
+		const read = () => {
+			wide = wideQuery.matches;
+			bounded = boundedQuery.matches;
+		};
 		read();
-		query.addEventListener('change', read);
-		return () => query.removeEventListener('change', read);
+		wideQuery.addEventListener('change', read);
+		boundedQuery.addEventListener('change', read);
+		return () => {
+			wideQuery.removeEventListener('change', read);
+			boundedQuery.removeEventListener('change', read);
+		};
 	});
-	const useGrid = $derived(wide && gridBox.width > 200 && gridBox.height > 120);
+	const useGrid = $derived(bounded && gridBox.width > 200 && gridBox.height > 120);
 	const layout = $derived(
 		useGrid
 			? sceneLayout(
@@ -3614,6 +3626,9 @@
 		flex-wrap: wrap;
 		align-content: flex-start;
 		overflow: auto;
+	}
+	.scene-grid.stacked .scene-cell {
+		flex-grow: 1;
 	}
 	.scene-cell {
 		position: relative;

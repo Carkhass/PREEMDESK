@@ -22,6 +22,8 @@ writeFileSync(
 	[
 		'title: E2E//HOMELAB',
 		'locale: fr-FR',
+		// Un prénom long : la salutation passe sur deux lignes.
+		'appearance: { greetingName: Maximilienne }',
 		...(live
 			? [
 					'providers:',

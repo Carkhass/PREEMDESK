@@ -11,17 +11,19 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   - Une impulsion refusée par le KVM s’affiche comme un échec, avec sa raison.
 - **Config.**
   - Un fichier qui contient `columns` et `plateau` s’enregistre sans clé en double, commentaires gardés.
-- **Tour 4 — Tablette `POULS`, mode édition, Compose, `/login`, `/settings` et Boîte noire.**
-  - `POULS` en tablette portrait (`<= 960 px`, dont `768×1024`) : empilement propre du dock et de la scène (fini le
-    débordement horizontal et l’écrasement du biomoniteur).
-  - Mode édition & `AlertTab` : suppression du doublon de bandeau de statut quand la bibliothèque est ouverte,
-    positionnement de `#edit-library` sous l’horloge de l’en-tête, masquage propre de la languette `ALERTE` sous le
-    plein écran `TOPOLOGIE`, badge `EN PARTIE FACTICE` sur une seule ligne, et salutation d’en-tête bornée à `1280 px`.
-  - Import `docker-compose.yml` : `CONFIGURER →` sépare l’URL API (`host:port`) de l’URL de tuile Traefik détectée,
-    ajout du bouton `RÉANALYSER` et cases à cocher accentuées.
-  - `/login`, `/settings` & Boîte noire : reprise du focus sur erreur mot de passe dans `/login`, boutons `COPIER` et
-    retour à la ligne sans coupure de mots sur les extraits MCP/Webhook (`ADMIN`), pied de formulaire flexible, et
-    hauteur auto de la modale `BOÎTE NOIRE` sans vide vertical.
+- **Tablette `POULS`, en-tête, Compose, `/login`, `/settings` et Boîte noire.**
+  - `POULS` en tablette (`<= 960 px`) : dock et scène empilés, carte Services sous les onglets. De 761 à 1180 px,
+    ouvrir une sonde ne fait plus planter la page, et la carte ouverte suit la rotation.
+  - Mode édition : plus de doublon du bandeau de statut quand la bibliothèque est ouverte, `#edit-library` sous
+    l’horloge, badge `EN PARTIE FACTICE` sur une seule ligne.
+  - Salutation toujours entière, réduite à la case du titre à toutes les largeurs.
+  - Languette `ALERTE` : à cheval sur la ligne d’en-tête sur desktop, sans toucher la première carte ni les onglets
+    de desks ; masquée sous le plein écran `TOPOLOGIE`.
+  - Import `docker-compose.yml` : `CONFIGURER →` sépare l’URL API (`host:port`) de l’URL de tuile Traefik, avant
+    comme après l’import ; bouton `RÉANALYSER` et cases à cocher accentuées.
+  - `/login` et `/settings` : reprise du focus après un mot de passe refusé, boutons `COPIER` sur les extraits
+    MCP/Webhook, pied de formulaire flexible.
+  - Boîte noire : hauteur du contenu quand la capture n’a pas de courbes.
 - **Glances et anglais.** Gravité par défaut (avertissement) pour Glances, visible dans l’onglet `GRAVITÉ` ; plus
   d’espace avant les deux-points en anglais (`SYSTEM:`, `SORT:`).
 

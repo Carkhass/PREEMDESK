@@ -610,19 +610,9 @@
 			timers.push(setTimeout(fn, ms));
 		greetWord = word;
 		let stop = () => {};
-		/**
-		 * La taille qui tient jusqu'au bloc suivant sur sa ligne (les desks, d'ordinaire), sinon jusqu'au
-		 * bord : la phrase ne recouvre pas les boutons, présents dès que le plateau l'est.
-		 */
-		const fitNow = () => {
-			if (!greetText || !head) return 1;
-			const box = greetText.getBoundingClientRect();
-			const edge = [...head.querySelectorAll(':scope > .head-block:not(.identity)')]
-				.map((block) => block.getBoundingClientRect())
-				.filter((r) => r.left > box.left && r.top < box.bottom && r.bottom > box.top)
-				.reduce((min, r) => Math.min(min, r.left), head.getBoundingClientRect().right);
-			return Math.min(1, (edge - box.left - 16) / Math.max(1, greetText.scrollWidth));
-		};
+		/** La taille qui tient dans la case du titre, où la phrase est bornée : ni coupée, ni sur les desks. */
+		const fitNow = () =>
+			greetText ? Math.min(1, greetText.clientWidth / Math.max(1, greetText.scrollWidth)) : 1;
 		const start = () => {
 			if (moving && decodeMs > 0) stop = decode(word, decodeMs, (value) => (greetWord = value));
 		};
@@ -1039,15 +1029,17 @@
 		flex-direction: column;
 		justify-content: center;
 		max-width: 100%;
-		overflow: hidden;
+		/* En largeur seulement : en hauteur, la phrase tient, et ses accents dépassent de la ligne. */
+		overflow-x: clip;
 		white-space: nowrap;
 	}
 	.greet-word {
 		font-size: calc(2.2rem * var(--fit, 1));
 		/* Deux lignes, quand la place manque : « BONSOIR, » au-dessus du nom. */
 		white-space: pre;
-		overflow: hidden;
-		text-overflow: ellipsis;
+		/* Le dégradé ne se peint que dans la boîte : sans cette marge, l'accent de « APRÈM » manquait. */
+		margin-top: -0.25em;
+		padding-top: 0.25em;
 	}
 	/* Sans animation, la salutation et le titre se relaient en fondu. */
 	.slot.fading .face {
@@ -1522,6 +1514,9 @@
 		.time {
 			font-size: 1.75rem;
 		}
+		.greet-word {
+			font-size: calc(1.75rem * var(--fit, 1));
+		}
 	}
 	@media (max-width: 1180px) {
 		/* Sous cette largeur, les colonnes s'empilent : la disposition se règle depuis un écran large.
@@ -1576,6 +1571,9 @@
 			font-size: 1.6rem;
 			letter-spacing: 0.14em;
 		}
+		.greet-word {
+			font-size: calc(1.6rem * var(--fit, 1));
+		}
 		/* L'onglet ALERTE est fixé en haut : l'en-tête descend d'autant pour que le titre reste lisible. */
 		:global(body:has(.alert-dock:not([hidden]))) .head {
 			padding-top: 5rem;
@@ -1607,14 +1605,8 @@
 			min-width: 0;
 			--badge-height: 2.5rem;
 		}
-		.greet-face {
-			right: 0;
-			overflow: hidden;
-		}
 		.greet-word {
-			font-size: clamp(0.9rem, 4.8vw, 1.35rem);
-			overflow: hidden;
-			text-overflow: ellipsis;
+			font-size: calc(clamp(0.9rem, 4.8vw, 1.35rem) * var(--fit, 1));
 		}
 		.version:not(:has(.outside)) {
 			display: none;

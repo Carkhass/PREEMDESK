@@ -307,6 +307,7 @@
 <dialog
 	bind:this={dialog}
 	class="blackbox"
+	class:short={!!box && !traces.length}
 	aria-label={box ? t('Boîte noire : {title}', { title: box.title }) : t('Boîte noire')}
 	{onclose}
 	onclick={(event) => {
@@ -748,6 +749,10 @@
 	.blackbox[open] {
 		display: flex;
 		flex-direction: column;
+	}
+	/* Sans courbes à étirer, la hauteur du contenu : `auto` étire un dialog modal jusqu'à `max-height`. */
+	.blackbox.short {
+		height: fit-content;
 	}
 	.blackbox::backdrop {
 		background: rgb(0 0 0 / 0.72);
