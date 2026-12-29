@@ -441,7 +441,12 @@
 												{:else if cpuView === 'scope'}
 													<Scope value={d.cpu} cores={d.cores} />
 												{:else}
-													<Ridges value={d.cpu} cores={d.cores} />
+													<Ridges
+														value={d.cpu}
+														cores={d.cores}
+														history={d.loadHistory}
+														source={d.source}
+													/>
 												{/if}
 											</div>
 										</div>

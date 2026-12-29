@@ -163,7 +163,11 @@
 				// Le plus récent à droite ; ceux d'avant glissent vers la gauche.
 				const points = samples.map((sample, i) => [
 					x0 +
-						(SAMPLES - 1 - (now === null ? samples.length - 1 - i : (now - sample.at) / pace)) * dx,
+						// Figé, le dernier relevé se pose au bord droit ; en direct, il entre par là.
+						(now === null
+							? SAMPLES - 2 - (samples.length - 1 - i)
+							: SAMPLES - 1 - (now - sample.at) / pace) *
+							dx,
 					base - Math.pow(sample.loads[k], 0.9) * peak
 				]);
 				const path = () => {
@@ -197,6 +201,13 @@
 				context.globalAlpha = count > 1 ? 0.45 + (0.55 * k) / (count - 1) : 1;
 				context.lineWidth = 1.4;
 				context.stroke();
+				// Un seul relevé : un point à sa hauteur, sans passé inventé.
+				if (points.length === 1) {
+					context.beginPath();
+					context.arc(x0 + span - 2, points[0][1], 2, 0, 2 * Math.PI);
+					context.fillStyle = context.strokeStyle;
+					context.fill();
+				}
 				context.restore();
 				context.globalAlpha = 1;
 				rows.push({ k, base, hot });
@@ -220,7 +231,7 @@
 			// Le plus ancien relevé encore dans le cadre, d'après son heure : ceux du serveur sont plus espacés.
 			const oldest =
 				now === null
-					? (samples.length - 1) * pace
+					? Math.min(samples.length - 1, SAMPLES - 2) * pace
 					: Math.min(now - samples[0].at, (SAMPLES - 1) * pace);
 			if (samples.length > 1) context.fillText(ago(oldest / 1000), left, height - 2);
 			const nowLabel = t('maintenant');

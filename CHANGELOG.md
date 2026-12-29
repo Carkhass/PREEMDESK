@@ -80,6 +80,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   - Tuile Stockage en anneau : le détail d’un volume tient dans l’anneau, sur deux lignes au besoin.
   - Tuile Stockage en anneau : le nom de chaque volume passe sous son anneau, en entier, sur plusieurs lignes au besoin.
 - **Terminal.** Le shell ouvert prend les couleurs du nouveau thème aussitôt, sans couper la session.
+- **Lignes de crête du CPU.** Tracées dès le premier relevé, sur la carte et le panel, animées ou non : le panel reprend
+  les relevés gardés par le serveur, et un relevé seul se montre par un point.
 
 ## 0.13.3 — 28 décembre 2026
 
