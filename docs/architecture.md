@@ -478,9 +478,11 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   `docker.<tunnel>.clients.all` porte la liste entière des conteneurs, que la vue 3D abrège. `PlanDrawing.svelte` ne fait que dessiner,
   à l'écran comme à l'export ; `Blueprint2D.svelte` porte le zoom, le pincement et le clavier. Un hôte chargé ne passe
   pas en rouge : aucun seuil de CPU ni de RAM n'est réglable, une deuxième règle contredirait celles des alertes. Seules
-  ses barres changent de couleur (75 et 90 %). Fonds et cadres sont neutres (`PAINT`) : la couleur d'une
-  famille ne tient qu'à un trait, en haut d'un hôte ou d'un panneau (`stripe`), à gauche d'un équipement (`edge`) ; seule
-  une panne teinte le bloc, avec une croix pour ne pas dépendre de la couleur.
+  ses barres changent de couleur (75 et 90 %). Un socle (hôte, stockage, réseau local) a un fond opaque
+  teinté à 10 % de la couleur de sa famille et un cadre de cette couleur ; ses tuiles et les équipements restent neutres
+  (`PAINT`). Entièrement neutres, les socles se fondaient dans leurs tuiles. Au-delà de 10 %, le gris des libellés
+  (`--color-label`) descend sous 4,5:1 avec un accent clair. Une panne teinte le bloc en rouge, avec une croix pour ne pas
+  dépendre de la couleur.
 - **Plan 2D : logos, conteneurs et câbles** — Fait (maquette gv-1, déc. 2026) : `logoFor` prend le logo du nom de la
   machine, sinon celui de son seul service, sinon celui de son genre (`KIND_LOGOS`). Dans
   les tuiles qui n'ont qu'un nom, il prend la place libre, à la même taille pour toutes (`growLogos`). `planContainers` (`portainer.js`)

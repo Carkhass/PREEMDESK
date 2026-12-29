@@ -60,20 +60,27 @@
 			.map((p) => p.map((v) => Math.round(v * 10) / 10).join(','))
 			.join(' L');
 	const SHEET = '#040508';
-	/** Fonds et cadres neutres : la couleur d'une famille ne tient qu'à un trait. Une panne prend tout le bloc. */
+	/** Un socle (hôte, stockage, réseau local) est teinté, ses tuiles et les équipements restent neutres. Une panne prend tout le bloc. */
 	const PAINT = {
 		block: { fill: '#0a0c11', stroke: '#363b46' },
 		tile: { fill: '#12161e', stroke: '#2c323e' }
 	};
-	/** @param {boolean} down @param {'block' | 'tile'} kind */
-	const paint = (down, kind) =>
+	/** `socket` : la couleur d'un bloc qui en contient d'autres, son fond et son cadre la portent. @param {boolean} down @param {'block' | 'tile'} kind @param {string} [socket] */
+	const paint = (down, kind, socket) =>
 		down
 			? {
 					fill: `color-mix(in srgb, var(--color-red) 14%, ${PAINT[kind].fill})`,
 					stroke: 'var(--color-red)',
 					'stroke-width': 2.6
 				}
-			: { ...PAINT[kind], 'stroke-width': 1.3 };
+			: socket
+				? {
+						fill: `color-mix(in srgb, ${socket} 10%, ${PAINT[kind].fill})`,
+						stroke: socket,
+						'stroke-opacity': 0.7,
+						'stroke-width': 1.3
+					}
+				: { ...PAINT[kind], 'stroke-width': 1.3 };
 	/** Un logo garde ses deux tons ; éteint, il est gris ; en panne, rouge. @param {string | undefined} state */
 	const shade = (state) =>
 		state === 'down' ? RED_TEXT : state === 'off' ? 'var(--color-label)' : undefined;
@@ -195,7 +202,7 @@
 
 	{#each s.blocks as b (b.id)}
 		<g class="fade" style:opacity={dim([b.id])}>
-			<path data-block d={cut(b, 12)} {...paint(b.down, 'block')} />
+			<path data-block d={cut(b, 12)} {...paint(b.down, 'block', 'var(--acc)')} />
 			{@render stripe(b, b.down ? 'var(--color-red)' : 'var(--acc)')}
 			{#if b.text}
 				<text
@@ -260,7 +267,7 @@
 			onfocus={() => p.node && onhover?.(p.node.id)}
 			onblur={() => p.node && onhover?.(null)}
 		>
-			<path data-panel class="frame" d={cut(p, 12)} {...paint(p.down, 'block')} />
+			<path data-panel class="frame" d={cut(p, 12)} {...paint(p.down, 'block', p.color)} />
 			{@render stripe(p, p.down ? 'var(--color-red)' : p.color)}
 			{@render logo(p.logo, p.x + PX, p.y + 6.5, shade(p.down ? 'down' : 'up'), LOGO - 4)}
 			{#each p.titles as title, i (i)}

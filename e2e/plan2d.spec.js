@@ -167,7 +167,7 @@ test('plan 2D : aucun texte coupé ni recouvert, sur la carte et en plein écran
 	expect(full.bad).toEqual([]);
 });
 
-test('plan 2D : fonds et cadres neutres dans chaque thème, une panne est rouge, marquée et nommée', async ({
+test('plan 2D : un socle porte sa couleur dans chaque thème, une tuile non, une panne est rouge, marquée et nommée', async ({
 	page
 }) => {
 	await page.setViewportSize({ width: 1920, height: 1080 });
@@ -212,13 +212,24 @@ test('plan 2D : fonds et cadres neutres dans chaque thème, une panne est rouge,
 				}));
 		});
 		const isRed = (/** @type {{ frame: number[] }} */ b) => b.frame.join() === '255,26,26,255';
-		expect(boxes.filter((b) => b.socket).length).toBeGreaterThan(3);
+		const sockets = boxes.filter((b) => b.socket);
+		expect(sockets.length).toBeGreaterThan(3);
+		// Hôtes, stockage, réseau local : au moins deux couleurs, aucune grise.
+		expect(new Set(sockets.map((b) => b.frame.join())).size).toBeGreaterThan(1);
+		for (const { frame } of sockets)
+			expect(Math.max(...frame.slice(0, 3)) - Math.min(...frame.slice(0, 3))).toBeGreaterThan(40);
 		expect(boxes.filter((b) => isRed(b) && b.socket)).toHaveLength(data === broken ? 2 : 0);
 		expect(boxes.filter((b) => isRed(b) && !b.socket)).toHaveLength(data === broken ? 1 : 0);
 		for (const box of boxes) {
 			expect(box.fill[3], 'opaque').toBe(255);
 			if (isRed(box)) continue;
-			for (const [r, , b] of [box.fill, box.frame]) expect(Math.abs(b - r)).toBeLessThan(20);
+			if (box.socket)
+				[10, 12, 17].forEach((dark, i) => {
+					const wanted = dark * 0.9 + box.frame[i] * 0.1;
+					expect(Math.abs(box.fill[i] - wanted), JSON.stringify(box)).toBeLessThan(3);
+				});
+			for (const [r, , b] of box.socket ? [] : [box.fill, box.frame])
+				expect(Math.abs(b - r)).toBeLessThan(20);
 		}
 		// Le conteneur tombé : rouge, et son nom écrit.
 		await expect(svg.locator('.bp-mark rect[stroke="var(--color-red)"]')).toHaveCount(1);

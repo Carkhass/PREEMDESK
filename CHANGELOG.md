@@ -11,8 +11,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
     droit, l’un sous l’autre. Un point marque un vrai branchement.
   - Des équipements réseau sur plusieurs rangées restent tous reliés à la box.
   - Aucun lien ni débit ne passe sur la légende, le titre ou l’état du système.
-  - Fonds et cadres neutres : la couleur d’une famille ne tient plus qu’à un trait au bord de son bloc. Une panne prend
-    tout le bloc en rouge, avec une croix.
+  - Les hôtes, le stockage et le réseau local sont des socles de leur couleur, fond et cadre : ils se détachent d’un
+    coup d’œil. Leurs tuiles restent neutres. Une panne prend tout le bloc en rouge, avec une croix.
   - Un logo par machine et par service, celui de son genre quand le service n’est pas connu. Il grandit dans une tuile
     qui n’a que son nom à montrer.
   - Les conteneurs Docker se montrent en logos chez l’invité ou l’hôte qui les porte. Celui en panne est rouge et nommé ;
