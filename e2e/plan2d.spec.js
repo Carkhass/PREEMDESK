@@ -257,6 +257,56 @@ test('plan 2D : molette sous le pointeur, glisser, taille d’origine, clavier',
 	await expect(frame).toHaveCount(0);
 });
 
+test('plan 2D : un bouton relâché hors du plan ne laisse pas le plan suivre le survol', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1920, height: 1080 });
+	await open(page);
+	const box = /** @type {{x:number,y:number,width:number,height:number}} */ (
+		await page.locator('.bp-stage').boundingBox()
+	);
+	const y = box.y + box.height / 2;
+	await page.mouse.move(box.x + 3, y);
+	await page.mouse.down();
+	// Dehors d'un seul mouvement : la scène n'en voit rien.
+	await page.mouse.move(box.x - 8, y);
+	await page.mouse.up();
+	await page.mouse.move(box.x + 60, y);
+	await page.mouse.move(box.x + 200, y + 60, { steps: 4 });
+	await expect(page.locator('.bp-canvas')).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)');
+});
+
+test('plan 2D : au doigt, le premier appui après un glissé compte', async ({ browser }) => {
+	const context = await browser.newContext({
+		viewport: { width: 1280, height: 800 },
+		hasTouch: true
+	});
+	const page = await context.newPage();
+	await open(page);
+	const zoom = page.locator('.bp-controls').getByRole('button', { name: 'Zoom avant' });
+	const canvas = page.locator('.bp-canvas');
+	const scale = () => canvas.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a);
+	const box = /** @type {{x:number,y:number,width:number,height:number}} */ (
+		await page.locator('.bp-stage').boundingBox()
+	);
+	const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+	const before = await canvas.evaluate((el) => getComputedStyle(el).transform);
+	// Au doigt, le premier appui ne fait qu'activer la carte (`touchCard`).
+	await page.touchscreen.tap(from.x, from.y);
+	const touch = await context.newCDPSession(page);
+	await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+	for (const d of [15, 30, 45])
+		await touch.send('Input.dispatchTouchEvent', {
+			type: 'touchMove',
+			touchPoints: [{ x: from.x - d, y: from.y }]
+		});
+	await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+	await expect.poll(() => canvas.evaluate((el) => getComputedStyle(el).transform)).not.toBe(before);
+	await zoom.tap();
+	await expect.poll(scale).toBeCloseTo(1.25);
+	await context.close();
+});
+
 for (const [what, mode, title] of /** @type {const} */ ([
 	['Plan 2D', '2d', 'topology'],
 	['3D ISO', '3d', 'topology'],

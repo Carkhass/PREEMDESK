@@ -108,17 +108,21 @@
 	let travel = 0;
 	/** @param {PointerEvent} e */
 	function down(e) {
-		if (e.button !== 0 || /** @type {Element} */ (e.target).closest('button')) return;
-		if (!pointers.size) {
+		// Un nouveau geste oublie le précédent, même sur un bouton : un glissé au doigt ne finit par aucun clic.
+		if (e.isPrimary) {
+			pointers.clear();
 			moved = false;
 			travel = 0;
 		}
+		if (e.button !== 0 || /** @type {Element} */ (e.target).closest('button')) return;
 		pointers.set(e.pointerId, inStage(e));
 	}
 	/** @param {PointerEvent} e */
 	function move(e) {
 		const before = pointers.get(e.pointerId);
 		if (!before) return;
+		// Relâché dehors avant la capture : la scène n'a pas reçu le relâchement.
+		if (!e.buttons) return up(e);
 		const now = inStage(e);
 		const other = [...pointers].find(([id]) => id !== e.pointerId)?.[1];
 		travel += Math.hypot(now[0] - before[0], now[1] - before[1]);
