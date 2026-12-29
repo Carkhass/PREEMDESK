@@ -321,10 +321,18 @@
 	&:disabled {
 		opacity: 0.45;
 	}
-	&[aria-pressed='true'],
-	&[data-active] {
-		background: color-mix(in srgb, var(--acc) 22%, transparent);
-		color: var(--acc);
+	/* L'accent éclairci : sur son propre fond, celui de signature tombait à 4,2:1. */
+	&:is([aria-pressed='true'], [data-active]),
+	&:is([aria-pressed='true'], [data-active]):hover:not(:disabled) {
+		background: color-mix(in srgb, var(--acc) 26%, transparent);
+		color: color-mix(in srgb, var(--acc) 55%, #fff);
+	}
+	&:is([aria-pressed='true'], [data-active]):hover:not(:disabled) {
+		background: color-mix(in srgb, var(--acc) 34%, transparent);
+	}
+	/* Un état se voit aussi sans la couleur : un trait plein sous le bouton enfoncé. */
+	&[aria-pressed='true'] {
+		box-shadow: inset 0 -2px 0 var(--acc);
 	}
 	/* Au doigt, même bande que les onglets : la commande tient sur la ligne de l'étiquette. */
 	@media (pointer: coarse) {
@@ -333,8 +341,8 @@
 
 		&,
 		&:hover:not(:disabled),
-		&[aria-pressed='true'],
-		&[data-active] {
+		&:is([aria-pressed='true'], [data-active]),
+		&:is([aria-pressed='true'], [data-active]):hover:not(:disabled) {
 			background-clip: padding-box;
 		}
 	}
@@ -1199,6 +1207,7 @@
 	padding: 0 0.6rem;
 	clip-path: none;
 	background: none;
+	box-shadow: none;
 }
 .cw-menu .cw-card-action:not(.close, .logout):hover:not(:disabled) {
 	background: rgb(255 255 255 / 0.1);

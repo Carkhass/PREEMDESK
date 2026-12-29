@@ -638,6 +638,19 @@
 			> :global(.cw-card-action:hover:not(:disabled)) {
 			background: #3a3a3a;
 		}
+		/* L'état actif garde son accent : ces fonds passent devant celui de `cw-card-action`. */
+		:global([data-card-title='straddle'])
+			.online
+			.actions
+			> :global(.cw-card-action:is([aria-pressed='true'], [data-active])) {
+			background: color-mix(in srgb, var(--acc) 24%, #14161c);
+		}
+		:global([data-card-title='straddle'])
+			.online
+			.actions
+			> :global(.cw-card-action:is([aria-pressed='true'], [data-active]):hover:not(:disabled)) {
+			background: color-mix(in srgb, var(--acc) 34%, #14161c);
+		}
 		/* Gravées : sans plaque, dans un trait ouvert pour elles tant qu'elles se voient. */
 		:global([data-card-title='engraved']) .online .actions {
 			left: calc(1.1rem + var(--title-w));
@@ -696,6 +709,25 @@
 				linear-gradient(var(--tag-ink, var(--acc)) 0 0) bottom / 100% 2px no-repeat,
 				#383d4c;
 			color: #fff;
+		}
+		:global([data-card-title='tab'])
+			.has-tab.online
+			.actions
+			> :global(.cw-card-action:is([aria-pressed='true'], [data-active])) {
+			background:
+				linear-gradient(var(--acc) 0 0) bottom / 100% 3px no-repeat,
+				color-mix(in srgb, var(--acc) 24%, #14161c);
+			color: color-mix(in srgb, var(--acc) 55%, #fff);
+			box-shadow: none;
+		}
+		:global([data-card-title='tab'])
+			.has-tab.online
+			.actions
+			> :global(.cw-card-action:is([aria-pressed='true'], [data-active]):hover:not(:disabled)) {
+			background:
+				linear-gradient(var(--acc) 0 0) bottom / 100% 3px no-repeat,
+				color-mix(in srgb, var(--acc) 34%, #14161c);
+			color: color-mix(in srgb, var(--acc) 55%, #fff);
 		}
 		:global([data-card-title='tab'])
 			.has-tab.online
