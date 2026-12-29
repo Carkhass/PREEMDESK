@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { containerRows, containerUsage } from '#lib/providers/portainer.js';
+import { setLocale } from '#lib/i18n/t.js';
 import { groupByManager } from '#lib/providers/managers.js';
 
 const MIB = 1024 ** 2;
@@ -46,6 +47,23 @@ test('Conteneurs : en défaut d’abord, puis les plus gourmands, puis les arrê
 	);
 	assert.equal(card.failing, 1);
 	assert.equal(card.rows[3].cpu, null);
+});
+
+test('Services : le groupe « Autres » suit la langue', () => {
+	const other = () =>
+		groupByManager({
+			services: [
+				{ name: 'Routeur', state: 'up', meta: '', group: 'infra', href: 'http://192.0.2.1' }
+			],
+			containers: [{ name: 'redis', state: 'running', status: '6 j' }]
+		}).managers.at(-1);
+	assert.equal(other()?.name, 'Autres');
+	setLocale('en-GB');
+	try {
+		assert.deepEqual([other()?.id, other()?.name], ['other', 'Other']);
+	} finally {
+		setLocale('fr-FR');
+	}
 });
 
 test('Services : la consommation des conteneurs se rattache aux tuiles et puces', () => {

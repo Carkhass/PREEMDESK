@@ -310,7 +310,7 @@ export function groupByManager({
 			)
 		);
 	}
-	if (elsewhere.length) managers.push(manager('other', 'Autres', elsewhere, []));
+	if (elsewhere.length) managers.push(manager('other', t('Autres'), elsewhere, []));
 	const chain = impactLinks();
 	return { services: merged, managers, chain, incidents: impactChain(chain), ...hostsOf(chain) };
 
