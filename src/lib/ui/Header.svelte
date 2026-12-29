@@ -868,8 +868,7 @@
 							>{:else}{word.text}{/if}{/each}
 				</h1>
 				<p class="version cw-label m-0 mt-1">
-					v{version}{#if host}
-						· <span class="text-acc">{host}</span>{/if} · netrunner: {netrunner ||
+					v{version}{#if host}{' · '}<span class="text-acc">{host}</span>{/if} · netrunner: {netrunner ||
 						'choom'}{#if outside}{' · '}<a
 							class="outside"
 							href="/settings"

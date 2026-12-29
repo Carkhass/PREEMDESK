@@ -10,6 +10,16 @@ const FAKE = `http://127.0.0.1:${DEMO + 2000}`;
 
 test.skip(!!process.env.E2E_BASE_URL, 'demande les serveurs et les sources factices des tests');
 
+test('en-tête : un espace de chaque côté des points médians', async ({ page }) => {
+	await page.goto('/?demo=1');
+	const line = page.locator('header .title-face .version');
+	await expect(line).toContainText('·');
+	// L’hôte est là dans la démo : deux séparateurs au moins.
+	const text = (await line.textContent())?.trim() ?? '';
+	expect(text.split(' · ').length, text).toBeGreaterThanOrEqual(3);
+	expect(text).not.toMatch(/\S·|·\S/);
+});
+
 test.describe('POULS sous 1181 px (démo)', () => {
 	test('le biomoniteur garde son état lisible, tiroir fermé ou ouvert', async ({ page }) => {
 		for (const width of [961, 1024, 1180, 1181, 1440]) {

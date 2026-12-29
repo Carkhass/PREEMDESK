@@ -24,6 +24,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 - **En-tête : plus de tremblement.** Quand le titre se décode, il garde la largeur de son texte final : les desks, les
   boutons et l’heure ne sautent plus de quelques pixels à chaque relais avec le logo.
 - **Services en anglais.** Le groupe `AUTRES` s’appelle maintenant `OTHER`.
+- **Ligne sous le titre.** L’espace manquait entre la version et le point médian (`V0.13.3 · PVE-01`).
 - **KVM : actions ATX plus sûres.**
   - `ATX ON`, `ATX OFF` et `RESET` demandent une confirmation. L’ordre est figé au premier clic et tombe avec
     `ANNULER`, Échap, un clic ailleurs ou après 4 s.
