@@ -1155,6 +1155,8 @@ export function createScene(svg, { onhover, onpick, onzoom }) {
 	}
 	/** @param {PointerEvent} event */
 	function onmove(event) {
+		// Relâchée hors de la scène avant de la tourner, la souris n'a rien dit : elle revient sans bouton.
+		if (grab && event.pointerId === grab.id && !event.buttons) onup(event);
 		if (grab && event.pointerId === grab.id) {
 			if (!grab.moved) {
 				if (Math.hypot(event.clientX - grab.x, event.clientY - grab.y) < DRAG_PX) {

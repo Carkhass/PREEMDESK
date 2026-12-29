@@ -151,3 +151,60 @@ for (const view of ['desk', 'POULS']) {
 			.toBe(true);
 	});
 }
+
+test('réseau local : au doigt, un appui dans le vide après un glissé rend la main', async ({
+	browser
+}) => {
+	const context = await browser.newContext({
+		viewport: { width: 1440, height: 900 },
+		hasTouch: true,
+		reducedMotion: 'reduce'
+	});
+	const page = await context.newPage();
+	await page.goto(`${base}/?desk=main`);
+	await expect(page.locator('.lan .scene.ready')).toBeVisible();
+	const stage = page.locator('.lan .stage');
+	const box = /** @type {{x:number,y:number,width:number,height:number}} */ (
+		await stage.boundingBox()
+	);
+	/** Un point de la scène sans rien dessous. */
+	const free = () =>
+		stage.evaluate((el) => {
+			const r = el.getBoundingClientRect();
+			for (let y = r.top + 60; y < r.bottom - 60; y += 20)
+				for (let x = r.left + 80; x < r.left + r.width * 0.6; x += 20) {
+					const spots = [0, -15, -45].map((d) => document.elementFromPoint(x + d, y));
+					if (spots.every((at) => at && el.contains(at) && !at.closest('button, aside')))
+						return { x, y };
+				}
+			throw new Error('aucun vide');
+		});
+	// Le premier appui ne fait qu'activer la carte (`touchCard`).
+	await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+	// La fiche s'ouvre avant le glissé : l'ouvrir après, d'un clic, effacerait la marque qu'on cherche.
+	const fiche = page.locator('.lan aside.data');
+	await page.getByRole('button', { name: 'Borne de la box' }).focus();
+	await page.keyboard.press('Enter');
+	await expect(fiche).toBeVisible();
+	// Un glissé n'a lieu que zoomé.
+	await stage.getByRole('button', { name: 'Zoom avant' }).tap();
+	const from = await free();
+	const scene = page.locator('.lan .scene');
+	const place = () => scene.evaluate((el) => getComputedStyle(el).transform);
+	const before = await place();
+	const touch = await context.newCDPSession(page);
+	await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+	for (const d of [15, 30, 45])
+		await touch.send('Input.dispatchTouchEvent', {
+			type: 'touchMove',
+			touchPoints: [{ x: from.x - d, y: from.y }]
+		});
+	await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+	await expect.poll(place).not.toBe(before);
+	await expect(fiche).toBeVisible();
+
+	const spot = await free();
+	await page.touchscreen.tap(spot.x, spot.y);
+	await expect(fiche).toHaveCount(0);
+	await context.close();
+});

@@ -256,6 +256,35 @@ test('titres de zone : entiers dans la scène et hors de la barre d’outils, à
 	}
 });
 
+test('vue 3D : un bouton relâché hors de la scène ne la laisse pas suivre le survol', async ({
+	page
+}) => {
+	// En mouvement réduit, la scène ne tourne pas : ce parcours a besoin des animations.
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto(base);
+	const stage = page.locator('.topology .stage, .stage').first();
+	await expect(stage.locator('.node').first()).toBeAttached();
+	const box = /** @type {{x:number,y:number,width:number,height:number}} */ (
+		await stage.boundingBox()
+	);
+	const y = box.y + box.height * 0.7;
+	await page.mouse.move(box.x + 3, y);
+	await page.mouse.down();
+	// Dehors d'un seul mouvement : la scène n'en voit rien.
+	await page.mouse.move(box.x - 30, y);
+	await page.mouse.up();
+	await page.mouse.move(box.x + 60, y);
+	await page.mouse.move(box.x + 260, y + 40, { steps: 6 });
+	await expect(stage).not.toHaveClass(/grabbed/);
+	// Un vrai glissé la tourne toujours.
+	await page.mouse.down();
+	await page.mouse.move(box.x + 330, y, { steps: 4 });
+	await expect(stage).toHaveClass(/grabbed/);
+	await page.mouse.up();
+	await expect(stage).not.toHaveClass(/grabbed/);
+});
+
 test('Ressources : un choix écrit par l’autre nœud reste coché, sans doublon, et se décoche', async ({
 	page
 }) => {

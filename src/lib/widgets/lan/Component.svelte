@@ -154,6 +154,8 @@
 	}
 	/** @param {PointerEvent} e */
 	function startDrag(e) {
+		// Au doigt, un glissé ne donne pas de clic : sa marque avalerait l'appui suivant.
+		if (e.isPrimary) skipClick = false;
 		if (zoom <= 1 || e.button !== 0 || /** @type {Element} */ (e.target).closest('button, aside'))
 			return;
 		drag = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y, moved: false };
