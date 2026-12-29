@@ -171,6 +171,30 @@ test('plan 2D : un couloir par lien, au repos comme pour chaque machine isolée'
 			}
 });
 
+test('plan 2D : ni lien ni pastille sur la légende, le titre ou l’état du système', () => {
+	const demo = fetchMockWidgets(['topology']).topology.data;
+	const { data: eight } = markedHomelab({ hosts: 8, guests: 3, lan: 30 });
+	for (const [name, data] of Object.entries({ demo, six: wiredHomelab(), eight }))
+		// L’export, le plein écran en 2560 × 1440 et une petite fenêtre, puis la carte.
+		for (const [width, height, lite] of /** @type {const} */ ([
+			[2400, 1350, false],
+			[1951, 1204, false],
+			[1000, 700, false],
+			[380, 600, true],
+			[900, 500, true],
+			[1900, 1000, true]
+		])) {
+			const made = plan(data, { width, height, lite, foot: 40 });
+			assert.ok(width < 1951 || made.signs.length === 2 - Number(lite), 'la légende est là');
+			for (const id of [undefined, ...made.model.nodes.map((/** @type {any} */ n) => n.id)])
+				assert.deepEqual(
+					linkFaults(made, id).bad.filter((one) => /title|legend/.test(one)),
+					[],
+					`${name} ${width}×${height}, ${id ?? 'repos'}`
+				);
+		}
+});
+
 test('plan 2D : le type et l’adresse d’un invité ne se séparent pas, un tunnel dit tous ses conteneurs', () => {
 	const made = plan(wiredHomelab(), { width: 1951, height: 1204 });
 	const written = (/** @type {string} */ id) =>

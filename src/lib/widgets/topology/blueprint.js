@@ -940,7 +940,7 @@ function network(
 /**
  * @param {Model} model @param {{ bays: Model['bays'][], deep: number, under: boolean, detail: number }} plan
  * @param {number} W @param {number} H @param {number} f
- * @param {{ head: number, foot: number }} room En unités. @param {Air} air
+ * @param {{ head: number, foot: number, low: boolean }} room En unités ; `low` : la légende touche presque les blocs. @param {Air} air
  * @returns {Sheet | null} `null` quand le contenu ne tient pas.
  */
 function lay(model, { bays: groups, deep, under, detail }, W, H, f, room, air) {
@@ -965,6 +965,24 @@ function lay(model, { bays: groups, deep, under, detail }, W, H, f, room, air) {
 	const x0 = ml + air.inset;
 	const lw = left - air.inset;
 	if (iw < 160 || lw < 160) return null;
+	const nasIds = new Set(model.storage?.nas.map((n) => n.id));
+	/** @param {string} id */
+	const stores = (id) =>
+		model.links.some(
+			(l) => (l.from === id && nasIds.has(l.to)) || (l.to === id && nasIds.has(l.from))
+		);
+	// Un pied trop bas pour un lien et la légende : le dernier hôte rejoint le stockage tout droit, et celui qui en a un
+	// autre à sa droite passe dessous, dans un couloir réservé.
+	const low = beside && room.low;
+	const below =
+		low &&
+		groups
+			.at(-1)
+			?.slice(0, -1)
+			.some((b) => stores(b.host.id))
+			? 10
+			: 0;
+	const foot = room.foot + below;
 	const top = room.head;
 	if (rail) [edge, core] = bands(ml, iw);
 	const G1 = core.rows.length ? air.g1 : 0;
@@ -972,7 +990,7 @@ function lay(model, { bays: groups, deep, under, detail }, W, H, f, room, air) {
 	const alley = detail > 1 ? air.alley : 30;
 	const between = air.host;
 	// Ce qui dépasse déjà s'écarte avant de mesurer le reste : la recherche essaie des dizaines de dispositions.
-	const fixedH = top + edge.min + G1 + core.min + G2 + room.foot;
+	const fixedH = top + edge.min + G1 + core.min + G2 + foot;
 	if (fixedH > H) return null;
 	const gg = air.guest;
 
@@ -1051,7 +1069,7 @@ function lay(model, { bays: groups, deep, under, detail }, W, H, f, room, air) {
 	]);
 	const net = network(s, model, { top, edge, core, xe, xc, g1: G1 + g1, g2: G2 + g2, rail });
 	const start = net.bottom + G2 + g2;
-	const area = H - room.foot - start;
+	const area = H - foot - start;
 
 	// Dessous, le reste va aux hôtes et aux panneaux selon leur contenu.
 	const spare = area - body;
@@ -1066,7 +1084,7 @@ function lay(model, { bays: groups, deep, under, detail }, W, H, f, room, air) {
 
 	/** @type {(ReturnType<typeof panel> & Box) | null} */
 	let store = null;
-	let py = under ? H - room.foot - panelH - xp : start;
+	let py = under ? H - foot - panelH - xp : start;
 	let pxAt = ml;
 	const grow = share(
 		(under ? panelH + xp : area) - panelH,
@@ -1090,12 +1108,6 @@ function lay(model, { bays: groups, deep, under, detail }, W, H, f, room, air) {
 		}
 	});
 
-	const nasIds = new Set(model.storage?.nas.map((n) => n.id));
-	/** @param {string} id */
-	const stores = (id) =>
-		model.links.some(
-			(l) => (l.from === id && nasIds.has(l.to)) || (l.to === id && nasIds.has(l.from))
-		);
 	const gutX = beside ? ml + left + gut / 2 : ml + iw + air.store;
 	let y = start;
 	rows.forEach((r, ri) => {
@@ -1154,9 +1166,11 @@ function lay(model, { bays: groups, deep, under, detail }, W, H, f, room, air) {
 			if (store && stores(host.id)) {
 				const box = /** @type {Box & { id: string }} */ (store);
 				const sx = x + b.w * 0.8;
-				const sy = y + h + (lastRow && !under ? Math.min(12, room.foot / 3) : al * 0.34);
+				const sy =
+					y + h + (lastRow && !under ? (low ? below : Math.min(12, room.foot / 3)) : al * 0.34);
 				const ty = box.y + box.h * (lastRow ? 0.62 : 0.38);
 				const tx = box.x + box.w * 0.7;
+				const side = Math.max(y + 20, Math.min(y + h - 20, ty));
 				const label = t('NFS / SAUVEGARDE');
 				const roomy = !lastRow && detail === 3 && Math.abs(gutX - sx) > wOf(label, PILL_SIZE) + 60;
 				s.links.push({
@@ -1176,13 +1190,24 @@ function lay(model, { bays: groups, deep, under, detail }, W, H, f, room, air) {
 									[tx, box.y - al * 0.66],
 									[tx, box.y]
 								]
-						: [
-								[sx, y + h],
-								[sx, sy],
-								[gutX, sy],
-								[gutX, ty],
-								[box.x, ty]
-							],
+						: low && lastRow && b === r.blocks[r.blocks.length - 1]
+							? [
+									[x + b.w, side],
+									...(side === ty
+										? []
+										: [
+												[gutX, side],
+												[gutX, ty]
+											]),
+									[box.x, ty]
+								]
+							: [
+									[sx, y + h],
+									[sx, sy],
+									[gutX, sy],
+									[gutX, ty],
+									[box.x, ty]
+								],
 					color: D3,
 					net: 'storage',
 					ids: [host.id, box.id],
@@ -1356,7 +1381,11 @@ export function layoutPlan(
 	const at = (plans, f, shown, air) => {
 		/** @type {Sheet | null} */
 		let best = null;
-		const room = { head: lite ? 10 * f : 60 + air.top, foot: foot * f + (lite ? 6 : 12) };
+		const room = {
+			head: lite ? 10 * f : 60 + air.top,
+			foot: foot * f + (lite ? 6 : 12),
+			low: !lite && foot * f < 36
+		};
 		for (const plan of plans) {
 			const s = lay(shown, plan, width * f, height * f, f, room, air);
 			if (s && (!best || s.holes < best.holes || (s.holes === best.holes && s.free < best.free)))
@@ -1425,6 +1454,9 @@ export function layoutPlan(
 		: airy();
 	if (!found) return null;
 	const { sheet: s, detail } = found;
+	const footY = s.height - (foot * s.f) / 2 - 4;
+	const footText = footOf(model, lite, s.width - tools * s.f - M * 2);
+	const last = footText.at(-1);
 	return {
 		...s,
 		joints: jointsOf(s.links),
@@ -1436,8 +1468,15 @@ export function layoutPlan(
 		/** Entre quelles hauteurs passent les pistes d'une machine isolée. */
 		top: lite ? 4 : 54,
 		bottom: s.height - foot * s.f - (lite ? 2 : 10),
-		footY: s.height - (foot * s.f) / 2 - 4,
-		footText: footOf(model, lite, s.width - tools * s.f - M * 2)
+		footY,
+		footText,
+		/** Le titre avec l'état du système, et la légende : ni lien ni pastille dessus. @type {(Box & { id: string })[]} */
+		signs: [
+			...(lite ? [] : [{ id: 'title', x: M, y: 18, w: s.width - M * 2, h: 32 }]),
+			...(last
+				? [{ id: 'legend', x: M, y: footY - 9, w: last.x + last.mark + wOf(last.text) - M, h: 18 }]
+				: [])
+		]
 	};
 }
 /** @typedef {NonNullable<ReturnType<typeof layoutPlan>>} Plan */

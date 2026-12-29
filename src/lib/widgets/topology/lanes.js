@@ -435,7 +435,10 @@ function traceAll(plan, id) {
 				});
 			});
 			const best = spots
-				.filter(({ box }) => box.x > 4 && box.x + w < plan.width - 4)
+				.filter(
+					({ box }) =>
+						box.x > 4 && box.x + w < plan.width - 4 && !plan.signs.some((o) => hit(box, o))
+				)
 				.reduce((a, b) => (b.cost < a.cost ? b : a), {
 					box: { x: 0, y: 0, w, h: 0 },
 					cost: Infinity

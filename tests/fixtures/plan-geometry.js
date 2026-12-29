@@ -27,7 +27,7 @@ const over = (a, b, by) =>
  * @returns {{ bad: string[], gap: number, crossings: number, turns: number, unlabelled: number }}
  */
 export function linkFaults(plan, id) {
-	const walls = wallsOf(plan);
+	const walls = [...wallsOf(plan), ...plan.signs];
 	const boxes = [...plan.tiles.filter((o) => !o.cell), ...plan.panels, ...plan.blocks];
 	const traces = id ? focusLinks(plan, id) : [];
 	/** @type {Wire[]} */
@@ -43,6 +43,9 @@ export function linkFaults(plan, id) {
 		for (const o of walls)
 			if (over(a, { ...o, x: o.x + 1.5, y: o.y + 1.5, w: o.w - 3, h: o.h - 3 }, 0))
 				bad.add(`${a.net} traverse ${o.id}`);
+		// Près de la légende, un trait se lit comme un de ses repères.
+		for (const o of plan.signs)
+			if (over(a, o, plan.lite || o.id === 'title' ? -3 : -5)) bad.add(`${a.net} touche ${o.id}`);
 		for (const b of all.slice(i + 1)) {
 			if (a.net === b.net) continue;
 			if (b.w > b.h === flat) {
