@@ -114,6 +114,12 @@ test.describe('avec les sources factices', () => {
 		await configure(page, original);
 	});
 
+	/** Le desk est monté : avant, la page du serveur s'affiche déjà mais n'écoute ni touche ni clic. @param {import('@playwright/test').Page} page */
+	const ready = (page) =>
+		expect(
+			page.locator('.viewport:not(.unmeasured) .desk:not(.off) .card .title').first()
+		).toBeVisible();
+
 	test('glissement entre deux desks : aucun titre de carte coupé, dans les cinq styles', async ({
 		page
 	}) => {
@@ -138,7 +144,7 @@ test.describe('avec les sources factices', () => {
 			);
 			await page.setViewportSize({ width, height: 1080 });
 			await page.goto('/?desk=un');
-			await expect(page.locator('.desk:not(.off) .card .title').first()).toBeVisible();
+			await ready(page);
 			const seen = await page.evaluate(async () => {
 				const frame = () => new Promise((done) => requestAnimationFrame(done));
 				const root = document.documentElement;
@@ -202,7 +208,7 @@ test.describe('avec les sources factices', () => {
 	}) => {
 		await configure(page, twoDesks());
 		await page.goto('/?desk=un');
-		await expect(page.locator('.desk:not(.off) .card .title').first()).toBeVisible();
+		await ready(page);
 		const tab = page.locator('.desk-btn', { hasText: 'deux' });
 		const cardsAtAnswer = await tab.evaluate(
 			(button) =>
@@ -219,7 +225,7 @@ test.describe('avec les sources factices', () => {
 		await expect(page.locator('.desk:not(.off) .card')).toHaveCount(6);
 
 		await page.goto('/?desk=un');
-		await expect(page.locator('.desk:not(.off) .card .title').first()).toBeVisible();
+		await ready(page);
 		await expect(page.locator('.desk.off .card')).toHaveCount(0);
 		await tab.hover();
 		await expect(page.locator('.desk.off .card')).toHaveCount(6);
@@ -232,7 +238,7 @@ test.describe('avec les sources factices', () => {
 	}) => {
 		await configure(page, twoDesks());
 		await page.goto('/?desk=un');
-		await expect(page.locator('.desk:not(.off) .card .title').first()).toBeVisible();
+		await ready(page);
 		await page.locator('.desk-btn', { hasText: 'deux' }).click();
 		await expect(page).toHaveURL(/desk=deux/);
 		await expect(page.locator('.track.sliding')).toHaveCount(0);
@@ -253,6 +259,39 @@ test.describe('avec les sources factices', () => {
 		await expect(page.locator('.desk:not(.off) .card').first()).toBeVisible();
 	});
 
+	test('un desk caché ou qui s’en va ne prend jamais le focus', async ({ page }) => {
+		await configure(page, twoDesks());
+		await page.goto('/?desk=un');
+		await ready(page);
+		const reached = await page.evaluate(
+			() =>
+				new Promise((done) => {
+					const track = /** @type {HTMLElement} */ (document.querySelector('.track'));
+					const leaving = /** @type {HTMLElement} */ (track.querySelector('.desk:not(.off)'));
+					new MutationObserver(() => {
+						if (!track.classList.contains('sliding')) return;
+						const all = /** @type {HTMLElement[]} */ ([
+							...leaving.querySelectorAll('button, a[href], [tabindex="0"]')
+						]);
+						done([
+							all.length > 0,
+							all.filter((el) => (el.focus(), document.activeElement === el)).length
+						]);
+					}).observe(track, { attributeFilter: ['class'] });
+					/** @type {HTMLElement[]} */ ([...document.querySelectorAll('.desk-btn')])
+						.find((tab) => tab.textContent?.includes('deux'))
+						?.click();
+				})
+		);
+		expect(reached, 'pendant le glissement').toEqual([true, 0]);
+		await expect(page).toHaveURL(/desk=deux/);
+		await expect(page.locator('.track.sliding')).toHaveCount(0);
+		for (let i = 0; i < 40; i += 1) {
+			await page.keyboard.press('Tab');
+			expect(await page.evaluate(() => !!document.activeElement?.closest('.desk.off'))).toBe(false);
+		}
+	});
+
 	test('recherche : ouverte et repliée d’un coup, sans déplacer ses voisins', async ({ page }) => {
 		for (const side of ['top', 'bottom']) {
 			await configure(
@@ -261,7 +300,7 @@ test.describe('avec les sources factices', () => {
 			);
 			await page.setViewportSize({ width: 1920, height: 1080 });
 			await page.goto('/');
-			await expect(page.locator('.card .title').first()).toBeVisible();
+			await ready(page);
 			const box = page.locator('.search-chain');
 			const input = box.locator('input');
 			const width = () => box.evaluate((el) => /** @type {HTMLElement} */ (el).offsetWidth);
