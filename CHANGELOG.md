@@ -78,6 +78,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   - Les courbes du CPU (oscilloscope, lignes de crête) prennent la couleur du thème du panel et suivent un changement
     de thème en direct, aussi dans l’aperçu du Studio.
   - Tuile Stockage en anneau : le détail d’un volume tient dans l’anneau, sur deux lignes au besoin.
+  - Tuile Stockage en anneau : le nom de chaque volume passe sous son anneau, en entier, sur plusieurs lignes au besoin.
 - **Terminal.** Le shell ouvert prend les couleurs du nouveau thème aussitôt, sans couper la session.
 
 ## 0.13.3 — 28 décembre 2026
