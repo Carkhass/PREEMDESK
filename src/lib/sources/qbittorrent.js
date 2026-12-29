@@ -72,9 +72,11 @@ export default {
 			body: new URLSearchParams({ username: user, password }).toString()
 		};
 	},
-	// qBittorrent répond 200 même à un mauvais mot de passe.
-	accept: (body) =>
-		body.trim().startsWith('Ok') ? null : { ok: false, message: t('identifiants refusés') },
+	// Avant la 5.2, 200 « Ok. » ou 200 « Fails. » ; depuis, 204 sans corps, et 401 pour un mauvais mot de passe.
+	accept: (body, status) =>
+		status === 204 || body.trim().startsWith('Ok')
+			? null
+			: { ok: false, message: t('identifiants refusés') },
 	// Son interface refuse de s'afficher dans le cadre d'une autre page.
 	frame: false,
 	cards: ['downloads'],

@@ -1648,6 +1648,10 @@ test('le résultat d\u2019un test ne renvoie jamais le corps de la réponse', ()
 	);
 	assert.equal(readProbe('qbittorrent', { status: 200, body: 'Fails.', ms: 1 }).ok, false);
 	assert.equal(readProbe('qbittorrent', { status: 200, body: 'Ok.', ms: 1 }).ok, true);
+	assert.equal(readProbe('qbittorrent', { status: 200, body: '', ms: 1 }).ok, false);
+	// Depuis la 5.2 : 204 sans corps, et 401 pour un mauvais mot de passe.
+	assert.equal(readProbe('qbittorrent', { status: 204, body: '', ms: 1 }).ok, true);
+	assert.equal(readProbe('qbittorrent', { status: 401, body: '', ms: 1 }).ok, false);
 	assert.equal(readProbeError({ code: 'ECONNREFUSED' }), 'connexion refusée');
 	assert.equal(readProbeError({ code: 'DEPTH_ZERO_SELF_SIGNED_CERT' }), 'certificat refusé');
 	assert.equal(readProbeError({ code: 'ETIMEDOUT' }), 'pas de réponse à temps');

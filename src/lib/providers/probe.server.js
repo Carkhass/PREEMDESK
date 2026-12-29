@@ -41,7 +41,7 @@ export function readProbe(id, { status, body, ms, headers }) {
 	if (status < 200 || status >= 300)
 		return { ok: false, message: t('réponse {status}', { status }) };
 	// Certaines répondent 200 à un refus (qBittorrent, GraphQL d'Unraid) : leur fiche le lit.
-	const refused = sourceById(id)?.accept?.(body);
+	const refused = sourceById(id)?.accept?.(body, status);
 	if (refused) return refused;
 	return { ok: true, message: t('connecté en {ms} ms', { ms }) };
 }
