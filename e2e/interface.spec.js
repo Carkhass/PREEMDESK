@@ -125,10 +125,13 @@ test.describe('avec les sources factices', () => {
 	});
 
 	/** Le desk est monté : avant, la page du serveur s'affiche déjà mais n'écoute ni touche ni clic. @param {import('@playwright/test').Page} page */
-	const ready = (page) =>
-		expect(
+	const ready = async (page) => {
+		await expect(
 			page.locator('.viewport:not(.unmeasured) .desk:not(.off) .card .title').first()
 		).toBeVisible();
+		// L’en-tête n’apparaît qu’ensuite : cachée, la recherche refuse le focus.
+		await expect(page.locator('.search-chain')).toBeVisible();
+	};
 
 	test('glissement entre deux desks : aucun titre de carte coupé, dans les cinq styles', async ({
 		page
