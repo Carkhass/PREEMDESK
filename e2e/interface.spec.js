@@ -513,6 +513,45 @@ test.describe('avec les sources factices', () => {
 		await expect.poll(async () => (await cut()).every(([, runs]) => runs)).toBe(true);
 	});
 
+	test('en-tête : le titre se décode sans que rien ne bouge autour', async ({ page }) => {
+		await page.setViewportSize({ width: 1920, height: 1080 });
+		// Un titre plus large que le badge, aux places d’origine puis réglées.
+		for (const header of ['', '  header: { logo: 0, desks: 0.3, tools: 0.6, clock: 0.9 }\n']) {
+			await configure(
+				page,
+				original
+					.replace(/^title: .*$/m, "title: 'NEON//CLOUD'")
+					.replace(
+						'appearance: {',
+						'appearance: { titleSeconds: 4, badgeSeconds: 1, decodeMs: 900, greeting: false,'
+					)
+					.replace('layouts:\n', `layouts:\n${header}`)
+			);
+			await page.goto('/');
+			await ready(page);
+			await page.evaluate(() => document.fonts.ready);
+			const { places, texts } = await page.evaluate(async () => {
+				const places = new Set();
+				const texts = new Set();
+				const start = performance.now();
+				// Un relais entier : le titre, le logo, le titre qui revient et se redécode.
+				while (performance.now() - start < 7000) {
+					await new Promise((done) => requestAnimationFrame(done));
+					texts.add(document.querySelector('header h1')?.textContent?.trim());
+					places.add(
+						['.identity', '.chain-slot', '.tools-slot', '.clock-block']
+							.map((name) => document.querySelector(`header ${name}`)?.getBoundingClientRect())
+							.map((box) => `${box?.left.toFixed(1)}+${box?.width.toFixed(1)}`)
+							.join(' ')
+					);
+				}
+				return { places: [...places], texts: texts.size };
+			});
+			expect(texts, 'le titre s’est bien décodé').toBeGreaterThan(5);
+			expect(places, header || 'places d’origine').toHaveLength(1);
+		}
+	});
+
 	test('recherche : elle se déroule sans refaire la mise en page, et repart de là où elle en est', async ({
 		page
 	}) => {

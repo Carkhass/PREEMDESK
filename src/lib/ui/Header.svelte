@@ -373,15 +373,10 @@
 		sync();
 		query.addEventListener('change', sync);
 		// La recherche qui s'ouvre, un desk de plus : un bloc change de largeur, tout se recale.
-		let raf = 0;
-		const schedule = () => {
-			cancelAnimationFrame(raf);
-			raf = requestAnimationFrame(place);
-		};
-		const observer = new ResizeObserver(schedule);
+		// Tout de suite, avant l'affichage : à l'image suivante, les blocs se verraient un instant à l'ancienne place.
+		const observer = new ResizeObserver(place);
 		for (const element of [head, ...BLOCKS.map(elementOf)]) if (element) observer.observe(element);
 		return () => {
-			cancelAnimationFrame(raf);
 			query.removeEventListener('change', sync);
 			observer.disconnect();
 		};
@@ -620,7 +615,11 @@
 
 	/** @type {string | null} */
 	let decoded = $state(null);
-	const logo = $derived(decoded ?? title);
+	/** Le titre mot à mot : chacun garde la largeur de son texte final sous les lettres au hasard qui le décodent. */
+	const words = $derived.by(() => {
+		const drawn = (decoded ?? title).split(/(\s+)/);
+		return title.split(/(\s+)/).map((text, i) => ({ text, drawn: drawn[i] ?? text }));
+	});
 	/** @type {string | null} */
 	let clock = $state(null);
 	let date = $state('');
@@ -864,7 +863,9 @@
 					class="cw-fill-text title m-0 text-[2.2rem] leading-none font-bold tracking-[.16em]"
 					aria-label={title}
 				>
-					{logo}
+					{#each words as word, i (i)}{#if word.text.trim()}<span class="word" data-text={word.text}
+								><span>{word.drawn}</span></span
+							>{:else}{word.text}{/if}{/each}
 				</h1>
 				<p class="version cw-label m-0 mt-1">
 					v{version}{#if host}
@@ -1174,6 +1175,22 @@
 	.title-face.off {
 		opacity: 0;
 		pointer-events: none;
+	}
+	/* Le texte final, invisible, donne la largeur : décoder le titre ne déplace ni les desks ni l'heure. */
+	.word {
+		display: inline-grid;
+	}
+	.word::before {
+		content: attr(data-text);
+		visibility: hidden;
+	}
+	.word::before,
+	.word > span {
+		grid-area: 1 / 1;
+		white-space: nowrap;
+	}
+	.word > span {
+		width: 0;
 	}
 	.title {
 		/* Aberration rouge/cyan du logo, derrière le texte : une ombre de texte couvrirait le dégradé du thème. */

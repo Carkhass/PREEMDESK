@@ -21,6 +21,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   schémas.
 - **Bouton actif d’un en-tête de carte.** `3D ISO`, `PLAN 2D` et tout bouton à état gardent leur accent dans les cinq
   styles de titre, survol compris, avec un trait plein en plus de la couleur. Le style `tab` ne le montrait pas du tout.
+- **En-tête : plus de tremblement.** Quand le titre se décode, il garde la largeur de son texte final : les desks, les
+  boutons et l’heure ne sautent plus de quelques pixels à chaque relais avec le logo.
 - **KVM : actions ATX plus sûres.**
   - `ATX ON`, `ATX OFF` et `RESET` demandent une confirmation. L’ordre est figé au premier clic et tombe avec
     `ANNULER`, Échap, un clic ailleurs ou après 4 s.
