@@ -245,6 +245,8 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   pas `display: none` : ses cartes gardent leur taille, au lieu de se mesurer à 0 puis de se refaire en entier au retour.
   Sans prise en charge du navigateur, `display: none` reste. L'adresse s'écrit une fois le glissement lancé (SvelteKit y lit
   le défilement), et la taille racine se lit une fois par image pour toutes les cartes (`rootRem`, `src/lib/fx/rem.js`).
+- **Recherche de l'en-tête** — Ouverte et repliée sans transition : animer sa largeur refaisait l'en-tête à chaque image, 250 ms
+  durant. Les blocs voisins se recalent dans la même image (`place`).
 - **Source déjà sur le desk** — `pickerFor` donne au menu toutes les sources possibles et marque `taken` celles d'une autre
   carte (`freeSources`) : dès deux sources déclarées, le nom reste cliquable et le menu dit pourquoi l'une ne se choisit
   pas. `aria-disabled` plutôt que `disabled`, pour que le clavier l'atteigne et que la mention soit lue.

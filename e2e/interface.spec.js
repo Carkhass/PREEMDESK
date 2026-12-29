@@ -253,6 +253,62 @@ test.describe('avec les sources factices', () => {
 		await expect(page.locator('.desk:not(.off) .card').first()).toBeVisible();
 	});
 
+	test('recherche : ouverte et repliée d’un coup, sans déplacer ses voisins', async ({ page }) => {
+		for (const side of ['top', 'bottom']) {
+			await configure(
+				page,
+				original.replace('layouts:\n', `layouts:\n  header: { side: ${side} }\n`)
+			);
+			await page.setViewportSize({ width: 1920, height: 1080 });
+			await page.goto('/');
+			await expect(page.locator('.card .title').first()).toBeVisible();
+			const box = page.locator('.search-chain');
+			const input = box.locator('input');
+			const width = () => box.evaluate((el) => /** @type {HTMLElement} */ (el).offsetWidth);
+			/** La recherche et ses voisins, à l'image qui suit l'action puis une fois tout posé. @param {'focus' | 'blur'} action */
+			const jump = (action) =>
+				input.evaluate(async (field, action) => {
+					const read = () =>
+						['.search-chain', '.desk-btn', '.clock-block'].map((name) => {
+							const { left, width } = /** @type {Element} */ (
+								document.querySelector(name)
+							).getBoundingClientRect();
+							return [Math.round(left), Math.round(width)];
+						});
+					const frame = () => new Promise((done) => requestAnimationFrame(done));
+					const before = read();
+					/** @type {HTMLInputElement} */ (field)[action]();
+					await frame();
+					await frame();
+					const next = read();
+					await new Promise((done) => setTimeout(done, 600));
+					return { before, next, settled: read() };
+				}, action);
+			const folded = await width();
+			for (const action of /** @type {const} */ (['focus', 'blur'])) {
+				const { before, next, settled } = await jump(action);
+				expect(next, `${side}, ${action}`).toEqual(settled);
+				expect(settled[0][1] > before[0][1]).toBe(action === 'focus');
+				// L'onglet de desk ne bouge pas, l'horloge non plus (sa largeur suit l'heure).
+				expect(settled[1]).toEqual(before[1]);
+				expect(Math.abs(settled[2][0] - before[2][0])).toBeLessThan(3);
+			}
+			for (const key of ['/', 'Control+k']) {
+				await page.keyboard.press(key);
+				await expect(input).toBeFocused();
+				await page.keyboard.type('zz');
+				await expect(input).toHaveValue('zz');
+				await input.evaluate((field) => /** @type {HTMLElement} */ (field).blur());
+				expect(await width(), 'remplie, elle reste ouverte').toBeGreaterThan(folded);
+				await input.focus();
+				await page.keyboard.press('Escape');
+				await expect(input).toHaveValue('');
+				await input.evaluate((field) => /** @type {HTMLElement} */ (field).blur());
+				expect(await width()).toBe(folded);
+			}
+		}
+	});
+
 	test.describe('le menu de source d’une carte', () => {
 		const SOURCES = `providers:
   pve-a: { kind: proxmox, url: "http://127.0.0.1:9", token: "a@pam!b=c", node: a }

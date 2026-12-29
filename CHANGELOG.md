@@ -88,6 +88,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   toutes, et celles d’une autre carte portent « déjà sur ce desk », sans pouvoir être choisies.
 - **Changement de desk plus rapide.** L’onglet répond dès le clic, et le glissement part bien plus tôt sur un desk
   chargé : les cartes déjà vues ne se refont plus à chaque retour.
+- **Recherche instantanée.** Le champ de l’en-tête s’ouvre et se replie d’un coup, sans animation.
 
 ## 0.13.3 — 28 décembre 2026
 

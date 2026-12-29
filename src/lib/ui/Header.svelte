@@ -243,6 +243,8 @@
 		// Ce qui déplace les blocs : leur place réglée, la largeur du logo, le mode édition.
 		void [places?.logo, places?.desks, places?.tools, places?.clock, editing];
 		void wideScreen;
+		// La recherche s'ouvre ou se replie d'un coup : ses voisins se recalent dans la même image.
+		void [searchFocused, !!query];
 		place();
 	});
 
@@ -1322,7 +1324,8 @@
 	}
 
 	/* La recherche se range à droite, repliée en `>_` ; elle s'ouvre au clic, au focus, avec `/` ou
-	   Ctrl+K, et reste ouverte tant qu'elle contient quelque chose. Base nulle : ouverte, elle
+	   Ctrl+K, et reste ouverte tant qu'elle contient quelque chose. Sans transition : animer sa largeur recalculait
+	   l'en-tête à chaque image. Base nulle : ouverte, elle
 	   rétrécit avant que l'horloge passe à la ligne. */
 	.search-chain {
 		position: relative;
@@ -1330,9 +1333,6 @@
 		min-width: 10rem;
 		max-width: 19rem;
 		margin-left: auto;
-		transition:
-			min-width 0.25s ease-out,
-			max-width 0.25s ease-out;
 	}
 	.search-hits {
 		position: absolute;
@@ -1446,11 +1446,6 @@
 	}
 	.search-chain:not(.filled, :focus-within) .count {
 		display: none;
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.search-chain {
-			transition: none;
-		}
 	}
 	/* Un halo sombre détache le gris d'un fond clair ou animé ; sur le noir, il ne se voit pas.
 	   Pas sur le logo ni l'horloge : leur texte transparent (dégradé) laisserait voir l'ombre. */
