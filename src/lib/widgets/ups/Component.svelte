@@ -1,4 +1,5 @@
 <script>
+	import { isHidden } from '#lib/fx/hidden.js';
 	import { t } from '#lib/i18n/t.js';
 	import { UPS_RANGES, runtimeLabel } from '#lib/providers/nut.js';
 	import CardGear from '#lib/ui/CardGear.svelte';
@@ -170,7 +171,7 @@
 
 	/** Les réglages des animations, le mode léger et le mouvement réduit coupent l'arc. */
 	const moving = () =>
-		Boolean(list) &&
+		!isHidden(list) &&
 		!list?.closest('.still') &&
 		!matchMedia('(prefers-reduced-motion: reduce)').matches;
 

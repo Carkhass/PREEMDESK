@@ -100,11 +100,75 @@ for (const locale of ['fr-FR', 'en-GB']) {
 			expect(await outside(page, '.lcd-gauge-val, .lcd-gauge-det'), id).toEqual([]);
 		}
 	});
+
+	test(`anneau Stockage (${locale}) : les noms de volumes en entier, hors de l’anneau, aux 7 formats`, async ({
+		page
+	}) => {
+		test.setTimeout(60_000);
+		const panels = everyFormat({ type: 'storage', view: 'ring' });
+		await configure(page, panels, locale);
+		const long = { host: 'proxmox-garage', name: 'sauvegardes-photos-famille', pct: 91 };
+		const lvm = { host: 'nas-01', name: 'local-lvm · NVMe', pct: 58, value: '58 % · usure 27 %' };
+		const cases = [
+			{ hosts: [{}, {}], volumes: [long, lvm] },
+			{ volumes: [lvm, { name: 'NAS-01 · array', pct: 66, value: '14.5 / 22 To' }] },
+			{ hosts: [{}, {}], volumes: [{ ...long, value: '286.5 Go / 512 Go' }] }
+		];
+		let data = cases[0];
+		await page.route('**/api/widgets/storage', (route) =>
+			route.fulfill({ json: { status: 'ok', data } })
+		);
+		await page.clock.install();
+		for (const { id, width, height } of panels) {
+			await page.setViewportSize({ width, height });
+			await page.goto(`/panel/${id}`);
+			for (data of cases) {
+				const names = data.volumes.map(({ host, name }) =>
+					data.hosts ? `${host} · ${name}` : name
+				);
+				await expect(async () => {
+					await page.clock.fastForward(61_000);
+					for (const name of names)
+						await expect(page.getByText(name, { exact: true }).first()).toBeVisible({
+							timeout: 300
+						});
+				}).toPass();
+				for (const name of names) {
+					const wrong = await page.getByText(name, { exact: true }).evaluateAll((all) =>
+						all.flatMap((el) => {
+							const range = document.createRange();
+							range.selectNodeContents(el);
+							const text = range.getBoundingClientRect();
+							const tile = /** @type {Element} */ (el.closest('article')).getBoundingClientRect();
+							const foot = el.closest('article')?.querySelector('footer')?.getBoundingClientRect();
+							const onRing = [...document.querySelectorAll('.lcd-gauge')].some((gauge) => {
+								const r = gauge.getBoundingClientRect();
+								return (
+									text.left < r.right &&
+									text.right > r.left &&
+									text.top < r.bottom - 1 &&
+									text.bottom > r.top + 1
+								);
+							});
+							const out =
+								text.left < tile.left ||
+								text.right > tile.right ||
+								text.bottom > (foot?.top ?? tile.bottom) + 1;
+							const cut = el.scrollWidth > el.clientWidth + 1;
+							return onRing || out || cut ? [{ onRing, out, cut }] : [];
+						})
+					);
+					expect(wrong, `${id}, ${name}`).toEqual([]);
+				}
+				expect(await outside(page, '.lcd-gauge-val, .lcd-gauge-det'), id).toEqual([]);
+			}
+		}
+	});
 }
 
 /** Le thème dont une courbe porte l'accent, d'après sa couleur la plus présente. @param {import('@playwright/test').Page} page */
 async function themeOfCurve(page) {
-	const rgb = await page.locator('.nc-plot canvas').evaluate((node) => {
+	const rgb = await page.locator('.nc-plot canvas, .ridges canvas').evaluate((node) => {
 		const canvas = /** @type {HTMLCanvasElement} */ (node);
 		const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
 		const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
@@ -124,6 +188,23 @@ async function themeOfCurve(page) {
 		Math.hypot(...found.map((v, i) => v - parseInt(acc.slice(1 + i * 2, 3 + i * 2), 16)));
 	return Object.entries(THEMES).sort(([, a], [, b]) => far(a.acc) - far(b.acc))[0][0];
 }
+/** Où vont les lignes de crête, d'après leurs pixels colorés. @param {import('@playwright/test').Page} page */
+const extent = (page) =>
+	page.locator('.ridges canvas').evaluate((node) => {
+		const canvas = /** @type {HTMLCanvasElement} */ (node);
+		const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
+		const { data, width } = context.getImageData(0, 0, canvas.width, canvas.height);
+		const xs = [];
+		for (let i = 0; i < data.length; i += 4)
+			if (
+				data[i + 3] > 60 &&
+				Math.max(...data.subarray(i, i + 3)) - Math.min(...data.subarray(i, i + 3)) > 60
+			)
+				xs.push((i / 4) % width);
+		if (!xs.length) return 'rien de tracé';
+		const [from, to] = [xs.reduce((a, b) => Math.min(a, b)), xs.reduce((a, b) => Math.max(a, b))];
+		return { wide: to - from > width / 2, atRight: from > width * 0.9 };
+	});
 /** @param {string} id @param {string} cpu @param {string} [theme] */
 const curve = (id, cpu, theme) => ({
 	...{ id, name: id, theme, width: 400, height: 400, cols: 1, rows: 1, alertFullscreen: false },
@@ -169,7 +250,7 @@ for (const reducedMotion of /** @type {const} */ (['reduce', 'no-preference'])) 
 		await page.setViewportSize({ width: 400, height: 400 });
 		await configure(page, [curve('cretes', 'ridges', 'signature')]);
 		test.setTimeout(60_000);
-		// Une crête relie deux relevés : la démo n'en donne qu'un.
+		// Deux relevés au moins, pour des lignes et non des points.
 		let n = 0;
 		await page.route('**/api/widgets/node', (route) =>
 			route.fulfill({
@@ -180,5 +261,43 @@ for (const reducedMotion of /** @type {const} */ (['reduce', 'no-preference'])) 
 		await expect.poll(() => n, { timeout: 25_000 }).toBeGreaterThan(1);
 		await expect.poll(() => themeOfCurve(page)).toBe('signature');
 		await switchLive(page);
+	});
+
+	test(`lignes de crête du CPU, ${way} : tracées dès le premier relevé, panel et carte`, async ({
+		page
+	}) => {
+		await page.emulateMedia({ reducedMotion });
+		await page.setViewportSize({ width: 400, height: 400 });
+		test.setTimeout(60_000);
+		await configure(page, [curve('cretes', 'ridges', 'cyan')]);
+		// Les relevés que le serveur a gardés, sans attendre le suivant.
+		await page.goto('/panel/cretes?demo=1');
+		await expect.poll(() => extent(page), { timeout: 2000 }).toMatchObject({ wide: true });
+
+		// Sans eux, un seul relevé : un point au bord droit, et rien à sa gauche.
+		let n = 0;
+		await page.route('**/api/widgets/node*', (route) =>
+			++n > 1
+				? route.abort()
+				: route.fulfill({ json: { status: 'ok', data: { cpu: 40, ram: 50, cores: [30, 60] } } })
+		);
+		const point = { wide: false, atRight: true };
+		await page.goto('/panel/cretes');
+		await expect.poll(() => extent(page), { timeout: 15_000 }).toMatchObject(point);
+
+		// La carte du tableau de bord : une source muette, pour qu'elle demande ses relevés.
+		await page.request.put(`${FAKE}/config`, {
+			data: original
+				.replace('type: kvm', 'type: node, options: { cpu: ridges }')
+				.replace(
+					'providers:',
+					'providers:\n  proxmox: { url: "http://127.0.0.1:9", token: "a@pam!b=c", node: pve }'
+				)
+		});
+		await page.waitForTimeout(1000);
+		n = 0;
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await page.goto('/?desk=labo');
+		await expect.poll(() => extent(page), { timeout: 15_000 }).toMatchObject(point);
 	});
 }

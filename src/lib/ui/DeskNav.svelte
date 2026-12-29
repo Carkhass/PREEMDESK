@@ -11,12 +11,13 @@
 	 *   desks: { id: string, name: string, labels?: any }[],
 	 *   current: number,
 	 *   onselect: (index: number) => void,
+	 *   onpress?: (index: number) => void,
 	 *   onadd?: () => void,
 	 *   onmanage?: (list: { id: string, name: string }[]) => Promise<string>,
 	 *   onmobile?: (index: number) => void
 	 * }}
 	 */
-	let { desks, current, onselect, onadd, onmanage, onmobile } = $props();
+	let { desks, current, onselect, onpress, onadd, onmanage, onmobile } = $props();
 
 	const menuId = $props.id();
 	let busy = $state(false);
@@ -95,6 +96,7 @@
 			data-coach={i === 0 && !desk.labels ? 'first-desk' : undefined}
 			aria-current={i === current ? 'page' : undefined}
 			aria-keyshortcuts={numbers[i] !== null ? String(numbers[i]) : undefined}
+			onpointerdown={() => onpress?.(i)}
 			onclick={() => onselect(i)}
 		>
 			{#if numbers[i] !== null}<span class="num">{numbers[i]}</span>{/if}{desk.name}

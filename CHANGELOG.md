@@ -78,7 +78,21 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   - Les courbes du CPU (oscilloscope, lignes de crête) prennent la couleur du thème du panel et suivent un changement
     de thème en direct, aussi dans l’aperçu du Studio.
   - Tuile Stockage en anneau : le détail d’un volume tient dans l’anneau, sur deux lignes au besoin.
+  - Tuile Stockage en anneau : le nom de chaque volume passe sous son anneau, en entier, sur plusieurs lignes au besoin.
 - **Terminal.** Le shell ouvert prend les couleurs du nouveau thème aussitôt, sans couper la session.
+- **Lignes de crête du CPU.** Tracées dès le premier relevé, sur la carte et le panel, animées ou non : le panel reprend
+  les relevés gardés par le serveur, et un relevé seul se montre par un point.
+- **Passage d’un desk à l’autre.** Le haut des titres de cartes n’est plus coupé pendant le glissement (styles à cheval,
+  gravé et onglet), mode édition compris.
+- **Source d’une carte.** Son nom reste cliquable quand toutes les sources sont déjà sur le desk : le menu les montre
+  toutes, et celles d’une autre carte portent « déjà sur ce desk », sans pouvoir être choisies.
+- **Changement de desk plus rapide.** L’onglet répond dès le clic, et le glissement part bien plus tôt sur un desk
+  chargé : les cartes déjà vues ne se refont plus à chaque retour.
+- **Recherche instantanée et fluide.** Le champ de l’en-tête répond dès le clic, se déroule depuis sa loupe et s’y replie,
+  sans ralentir la page. Animations coupées, il s’ouvre et se ferme d’un coup.
+- **qBittorrent récent.** `TESTER` accepte de nouveau de bons identifiants (réponse sans corps, vue sur la 5.3.2).
+- **Services avec beaucoup de conteneurs.** Les noms ne sont plus coupés tant que la carte a de la hauteur libre ; sinon,
+  ils défilent seuls. La mesure d’un service s’affiche en entier ou pas du tout.
 
 ## 0.13.3 — 28 décembre 2026
 

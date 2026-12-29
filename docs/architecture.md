@@ -240,6 +240,26 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   même calcul que le serveur) par le contexte `CARD_SOURCE` : `Panel` l'affiche quand les données manquent, et garde son
   menu de source ouvrable, pour qu'une carte tombée puisse lire une autre source. Les cartes qui réunissent plusieurs
   sources n'ont pas de nom unique à montrer.
+- **Changer de desk sans attente** — L'onglet s'affiche actif d'abord (`opening`), les cartes se montent à l'image d'après ; l'appui
+  sur un onglet monte déjà son desk, caché (`mountDesk`), mais pas le survol : des cartes interrogent le serveur dès leur montage. Un desk caché l'est par `content-visibility: hidden`,
+  pas `display: none` : ses cartes gardent leur taille, au lieu de se mesurer à 0 puis de se refaire en entier au retour.
+  Une taille ne dit donc plus si une carte se voit : une minuterie demande `isHidden` (`src/lib/fx/hidden.js`), les
+  `IntersectionObserver` voient juste, et les animations CSS sont en pause.
+  Sans prise en charge du navigateur, `display: none` reste. L'adresse s'écrit une fois le glissement lancé (SvelteKit y lit
+  le défilement), et la taille racine se lit une fois par image pour toutes les cartes (`rootRem`, `src/lib/fx/rem.js`).
+- **Recherche de l'en-tête** — Sa largeur change d'un coup et les blocs voisins se recalent dans la même image (`place`) : l'animer
+  refaisait l'en-tête à chaque image, 250 ms durant. Seul le dessin se déroule (`unroll`) : une valeur, `--unroll`, va de 0
+  (repliée) à 1 (ouverte), et la découpe du champ, le glissement des voisins et les fondus en sont tous des `calc()`, donc
+  toujours d'accord entre eux. Des animations séparées (découpe d'un côté, glissement confié au processeur graphique de l'autre)
+  pouvaient se décaler d'une image. Chaque bloc part de là où il se voyait, même au milieu d'un déroulé ; un bloc qui change de
+  ligne apparaît à sa place. À la fin, `settle` retire tout.
+- **Rangées de Services (taille S)** — Le moins de rangées où le plus long nom tient (`longestRem`, estimé par ses lettres, sans
+  lire la page), réduit seulement si la carte n'est pas assez haute, puces comptées à la largeur réelle de chaque socle
+  (`pillLines`). En panne et à l'étroit, « hors ligne » laisse sa place au nom, déjà rouge et marqué.
+  La mesure d'un service se montre en entier ou pas du tout : trop longue, elle passe à une seconde ligne, cachée (CSS seul).
+- **Source déjà sur le desk** — `pickerFor` donne au menu toutes les sources possibles et marque `taken` celles d'une autre
+  carte (`freeSources`) : dès deux sources déclarées, le nom reste cliquable et le menu dit pourquoi l'une ne se choisit
+  pas. `aria-disabled` plutôt que `disabled`, pour que le clavier l'atteigne et que la mention soit lue.
 - **Notes** — Une carte, un fichier Markdown (`options.file`, `notes.md` par défaut) dans `config/notes/`, hors du YAML et hors
   git. `notes.dir` pointe ailleurs : un coffre Obsidian monté dans le conteneur, ou tout dossier de `.md`, sans rien imposer.
   Le fichier est lu à chaque relevé, écrit d'un coup ; une version plus récente n'est jamais écrasée sans le dire. L'API n'accepte

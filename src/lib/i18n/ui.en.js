@@ -337,6 +337,7 @@ export const UI_EN = {
 	'VOIR SES CARTES': 'SHOW ITS CARDS',
 	'Ajouter {name}': 'Add {name}',
 	'{name} est déjà sur ce desk': '{name} is already on this desk',
+	'déjà sur ce desk': 'already on this desk',
 	POSÉE: 'PLACED',
 	'Aucune carte pour « {query} ».': 'No card matching “{query}”.',
 	'Toutes les cartes sont déjà sur le tableau de bord.': 'All cards are already on the dashboard.',

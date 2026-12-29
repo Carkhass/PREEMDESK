@@ -954,6 +954,8 @@
 	let visited = $state(untrack(() => [wantedDesk]));
 	/** Pendant le glissement, les deux desks concernés sont visibles côte à côte. @type {{ from: number, to: number } | null} */
 	let sliding = $state(null);
+	/** Le desk demandé, le temps que son onglet s'affiche actif avant le travail des cartes. @type {number | null} */
+	let opening = $state(null);
 	/** @type {HTMLElement | undefined} */
 	let track = $state();
 
@@ -1086,24 +1088,42 @@
 		goto(url, { shallow: true, replace: true });
 	}
 
+	/** Monte un desk, encore caché. Dès l'appui sur son onglet : le clic trouve les cartes prêtes. @param {number} index */
+	function mountDesk(index) {
+		if (!visited.includes(index)) visited = [...visited, index];
+	}
+
+	/** L'image suivante est à l'écran ; un onglet en arrière-plan n'en a pas, on ne l'attend pas longtemps. */
+	const painted = () =>
+		new Promise((done) => {
+			requestAnimationFrame(() => setTimeout(done));
+			setTimeout(done, 100);
+		});
+
 	/**
 	 * Change de desk : le contenu glisse, l'en-tête et le bandeau restent en place.
 	 * @param {number} index
 	 */
 	async function goToDesk(index) {
-		if (index < 0 || index >= desks.length || index === current || sliding) return;
+		if (index < 0 || index >= desks.length || index === current || sliding || opening !== null)
+			return;
+		// L'onglet répond d'abord : monter ou réveiller un desk chargé bloque la page un instant.
+		opening = index;
+		await painted();
+		opening = null;
+		if (index >= desks.length) return;
 		const from = current;
 		playUi('desk', { dir: order.indexOf(index) > order.indexOf(from) ? 1 : -1 });
 		if (editing) {
 			parkDraft();
 			loadDraft(index);
 		}
-		if (!visited.includes(index)) visited = [...visited, index];
+		mountDesk(index);
 		wantedDesk = index;
-		syncDeskUrl(index);
 
 		const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		if (!appearance.animations || reduced) {
+			syncDeskUrl(index);
 			await tick();
 			return;
 		}
@@ -1121,6 +1141,8 @@
 			],
 			{ duration: SLIDE_MS, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
 		);
+		// L'adresse une fois le trajet lancé : SvelteKit y lit le défilement, donc la mise en page.
+		painted().then(() => syncDeskUrl(index));
 		// Un onglet en arrière-plan n'avance pas ses animations : le glissement ne reste jamais suspendu.
 		await Promise.race([
 			slide?.finished.catch(() => {}),
@@ -1345,7 +1367,8 @@
 			/** @param {boolean} value */
 			update(value) {
 				on = value;
-				read();
+				// Après les autres mises à jour du desk, avant l'image : une seule mise en page.
+				queueMicrotask(read);
 			},
 			destroy() {
 				cancelAnimationFrame(raf);
@@ -1357,11 +1380,12 @@
 
 	const deskViews = $derived(
 		desks.map((/** @type {any} */ item, /** @type {number} */ i) => {
+			// `quickLayout` avant `current` : sinon, changer de desk recalcule la disposition de tous.
 			const chosen = editing
 				? i === current
 					? draft[scope]
 					: item.desktop
-				: (i === current && quickLayout) || item.desktop;
+				: (quickLayout && i === current ? quickLayout : null) || item.desktop;
 			// Hors édition, l'écran prend la disposition la plus proche de sa taille : la principale ou
 			// l'un de ses écrans.
 			const variants = [chosen, ...(chosen?.screens ?? [])];
@@ -2553,7 +2577,7 @@
 		if (deskViews[current]?.labels && !slot.home) return null;
 		const gallery = slot.type === 'gallery';
 		const instances = (gallery ? data.edit.galleries : data.edit.sources) ?? [];
-		// Une source déjà affichée par une autre carte du desk ne se propose pas : jamais deux fois la même.
+		// Une source déjà affichée par une autre carte du desk se montre sans se choisir : jamais deux fois la même.
 		// Dans une vue en étiquettes, une galerie ne compte que celles de la vue : la carte du desk d'origine y reste
 		// cachée derrière sa copie, et l'écarter empêcherait d'y revenir.
 		const cards =
@@ -2563,18 +2587,21 @@
 					)
 				: liveLayout.widgets;
 		const free = new Set(freeSources(slot.type, cards, instances, slot.index));
-		const choices = gallery
-			? data.edit.galleries
-					.filter((choice) => free.has(choice.name))
-					.map((choice) => ({ ...choice, label: galleryLabel(choice) }))
-			: sourceChoices(slot.type, instances).filter((choice) => free.has(choice.name));
-		if (choices.length < 2) return null;
+		// Celles de la carte restent les siennes, même si une autre les lit aussi (fichier écrit à la main).
+		const named = parseDataKey(slot.key).sources;
+		const selected = named.length ? named : [cardSource({ type: slot.type }, instances) ?? ''];
+		const all = gallery
+			? data.edit.galleries.map((choice) => ({ ...choice, label: galleryLabel(choice) }))
+			: sourceChoices(slot.type, instances);
+		if (all.length < 2) return null;
+		const choices = all.map((choice) => ({
+			...choice,
+			taken: !free.has(choice.name) && !selected.includes(choice.name)
+		}));
 		const busy = sourceBusy === slot.key;
 		const error = sourceErrors[slot.key] ?? '';
 		if (CARD_SOURCES[slot.type]?.mode === 'merge') {
 			// Plusieurs sources cochées : la carte les réunit, dans l'ordre du fichier.
-			const named = parseDataKey(slot.key).sources;
-			const selected = named.length ? named : [cardSource({ type: slot.type }, instances) ?? ''];
 			return {
 				choices,
 				selected,
@@ -3149,8 +3176,9 @@
 						{#if !showOnboarding}
 							<DeskNav
 								{desks}
-								{current}
+								current={opening ?? current}
 								onselect={goToDesk}
+								onpress={mountDesk}
 								onadd={data.edit.enabled ? addDesk : undefined}
 								onmanage={data.edit.enabled && !editing ? manageDesks : undefined}
 								onmobile={(index) => (orderDesk = index)}
@@ -3531,7 +3559,7 @@
 			oncancel={stopEditing}
 			onsave={saveLayout}
 			{desks}
-			{current}
+			current={opening ?? current}
 			onselectdesk={goToDesk}
 			motionMs={zoomMs}
 			onadddesk={addDesk}
@@ -3812,8 +3840,9 @@
 		flex-direction: column;
 		margin-inline: -1.25rem;
 	}
+	/* Sur les côtés seulement : le titre des cartes de la première rangée dépasse du desk, vers le haut. */
 	.viewport.clipped {
-		overflow: hidden;
+		overflow-x: clip;
 	}
 	/*
 	 * Le serveur ne connaît pas l'écran : il rend la pile, que le plateau remplace dès que le navigateur
@@ -3860,6 +3889,7 @@
 		}
 	}
 	.track {
+		position: relative;
 		flex: 1;
 		min-width: 0;
 		display: flex;
@@ -3871,9 +3901,6 @@
 	}
 	.track.sliding > .desk {
 		flex: 0 0 50%;
-	}
-	.desk.off {
-		display: none;
 	}
 	.desk {
 		flex: 1;
@@ -3948,6 +3975,25 @@
 	}
 	.desk {
 		position: relative;
+	}
+	.desk.off {
+		display: none;
+	}
+	/* Caché sans perdre sa mise en page : avec `display: none`, chaque carte se mesurait à 0, puis se refaisait en
+	   entier au retour, et le glissement attendait. */
+	@supports (content-visibility: hidden) {
+		.desk.off {
+			display: grid;
+			position: absolute;
+			inset: 0;
+			content-visibility: hidden;
+		}
+		/* Ses animations ne se dessinent plus, mais Chromium les faisait encore avancer : environ 1 % d'un cœur. */
+		.desk.off :global(*),
+		.desk.off :global(*::before),
+		.desk.off :global(*::after) {
+			animation-play-state: paused !important;
+		}
 	}
 	/* La carte remplit son rectangle, et devient un conteneur pour adapter son contenu à sa taille. */
 	.plateau-cell > .slot {

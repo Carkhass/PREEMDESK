@@ -1,6 +1,7 @@
 <script>
 	import { hostOfGuest } from '#lib/providers/graph.js';
 	import { GLITCH_STEP_MS, glitchCard, glitchSection } from '#lib/fx/glitch.js';
+	import { isHidden } from '#lib/fx/hidden.js';
 	import { holdNodePick } from '#lib/fx/node-pick.js';
 	import { t } from '#lib/i18n/t.js';
 	import { getContext, onDestroy, tick } from 'svelte';
@@ -385,7 +386,7 @@
 		const stage = svg;
 		const timer = setInterval(() => {
 			// Un desk caché n'a rien à scanner.
-			if (isStill(stage) || document.hidden || !stage.clientWidth) return;
+			if (isStill(stage) || document.hidden || isHidden(stage)) return;
 			const round = anomalies.length ? anomalies : nodes;
 			const at = round.findIndex((node) => node.id === selected?.id);
 			wanted = round[(at + 1) % round.length].id;

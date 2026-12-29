@@ -114,6 +114,637 @@ test.describe('avec les sources factices', () => {
 		await configure(page, original);
 	});
 
+	/** Le desk est monté : avant, la page du serveur s'affiche déjà mais n'écoute ni touche ni clic. @param {import('@playwright/test').Page} page */
+	const ready = (page) =>
+		expect(
+			page.locator('.viewport:not(.unmeasured) .desk:not(.off) .card .title').first()
+		).toBeVisible();
+
+	test('glissement entre deux desks : aucun titre de carte coupé, dans les cinq styles', async ({
+		page
+	}) => {
+		test.setTimeout(90_000);
+		const desk = (/** @type {string} */ id, /** @type {number} */ h) =>
+			`{ id: ${id}, name: ${id}, plateau: { cols: 60, rows: 40 }, widgets: [{ type: node, x: 0, y: 0, w: 30, h: ${h} }, { type: storage, x: 30, y: 0, w: 30, h: 40 }] }`;
+		for (const [style, width, header] of /** @type {const} */ ([
+			['classic', 1920, 'top'],
+			['placed', 1920, 'top'],
+			['straddle', 1920, 'top'],
+			['engraved', 1920, 'top'],
+			['tab', 1920, 'top'],
+			['tab', 1920, 'bottom'],
+			['tab', 800, 'top']
+		])) {
+			await configure(
+				page,
+				original
+					.replace('appearance: {', `appearance: { cardTitle: ${style},`)
+					.replace('layouts:\n', `layouts:\n  header: { side: ${header} }\n`)
+					.replace(/ {2}desks:[^]*/, `  desks: [${desk('un', 40)}, ${desk('deux', 25)}]\n`)
+			);
+			await page.setViewportSize({ width, height: 1080 });
+			await page.goto('/?desk=un');
+			await ready(page);
+			const seen = await page.evaluate(async () => {
+				const frame = () => new Promise((done) => requestAnimationFrame(done));
+				const root = document.documentElement;
+				const wide = root.scrollWidth;
+				/** @type {Animation | undefined} */
+				let slide;
+				document.body.dispatchEvent(
+					new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })
+				);
+				for (let i = 0; i < 20 && !slide; i++) {
+					await frame();
+					slide = document
+						.getAnimations()
+						.find(({ effect }) =>
+							/** @type {KeyframeEffect} */ (effect).target?.matches('.track.sliding')
+						);
+				}
+				// À mi-course, les deux desks sont à l'écran.
+				slide?.pause();
+				if (slide) slide.currentTime = 60;
+				// La carte garde sa propre découpe, la même au repos.
+				const titles = [...document.querySelectorAll('.desk:not(.off) .card .title')];
+				const cut = titles.flatMap((title) => {
+					const { top } = title.getBoundingClientRect();
+					const over = [];
+					for (
+						let up = title.closest('.card')?.parentElement;
+						up && up !== root;
+						up = up.parentElement
+					)
+						if (
+							getComputedStyle(up).overflowY !== 'visible' &&
+							up.getBoundingClientRect().top > top + 0.5
+						)
+							over.push(`${up.className} : ${up.getBoundingClientRect().top - top} px`);
+					return over;
+				});
+				return { slid: !!slide, titles: titles.length, cut, wider: root.scrollWidth > wide };
+			});
+			expect(seen, `${style}, ${width} px, en-tête ${header}`).toEqual({
+				slid: true,
+				titles: 4,
+				cut: [],
+				wider: false
+			});
+		}
+	});
+
+	/** Deux desks chargés de cartes qui se mesurent. */
+	const twoDesks = () => {
+		const cards = ['node', 'storage', 'topology', 'services', 'traffic', 'alerts']
+			.map((type, i) => `{ type: ${type}, x: ${(i % 3) * 20}, y: ${i < 3 ? 0 : 20}, w: 20, h: 20 }`)
+			.join(', ');
+		const desk = (/** @type {string} */ id) =>
+			`{ id: ${id}, name: ${id}, plateau: { cols: 60, rows: 40 }, widgets: [${cards}] }`;
+		return original.replace(/ {2}desks:[^]*/, `  desks: [${desk('un')}, ${desk('deux')}]\n`);
+	};
+
+	test('changer de desk : l’onglet répond avant le montage des cartes, l’appui les monte, le survol non', async ({
+		page
+	}) => {
+		await configure(page, twoDesks());
+		await page.goto('/?desk=un');
+		await ready(page);
+		const tab = page.locator('.desk-btn', { hasText: 'deux' });
+		const cardsAtAnswer = await tab.evaluate(
+			(button) =>
+				new Promise((done) => {
+					new MutationObserver(() =>
+						done(document.querySelectorAll('.desk.off .card, .track.sliding .card').length)
+					).observe(button, { attributeFilter: ['aria-current'] });
+					/** @type {HTMLElement} */ (button).click();
+				})
+		);
+		expect(cardsAtAnswer).toBe(0);
+		await expect(page).toHaveURL(/desk=deux/);
+		await expect(tab).toHaveAttribute('aria-current', 'page');
+		await expect(page.locator('.desk:not(.off) .card')).toHaveCount(6);
+
+		await page.goto('/?desk=un');
+		await ready(page);
+		await expect(page.locator('.desk.off .card')).toHaveCount(0);
+		// Passer sur l'onglet ne monte rien et ne demande rien au serveur ; appuyer prépare les cartes.
+		/** @type {string[]} */
+		const asked = [];
+		page.on('request', (request) => asked.push(request.url()));
+		await tab.hover();
+		await page.waitForTimeout(500);
+		await expect(page.locator('.desk.off .card')).toHaveCount(0);
+		expect(asked.filter((url) => /\/api\/(?!version|widgets)/.test(url))).toEqual([]);
+		await page.mouse.down();
+		await expect(page.locator('.desk.off .card')).toHaveCount(6);
+		await expect(page).toHaveURL(/desk=un/);
+		await expect(tab).not.toHaveAttribute('aria-current');
+	});
+
+	test('un desk caché garde sa mise en page : ses cartes ne se refont pas au retour', async ({
+		page
+	}) => {
+		await configure(page, twoDesks());
+		await page.goto('/?desk=un');
+		await ready(page);
+		await page.locator('.desk-btn', { hasText: 'deux' }).click();
+		await expect(page).toHaveURL(/desk=deux/);
+		await expect(page.locator('.track.sliding')).toHaveCount(0);
+		const hidden = page.locator('.desk.off .card').first();
+		await expect(hidden).not.toBeVisible();
+		expect(await hidden.evaluate((card) => card.clientWidth)).toBeGreaterThan(100);
+		const reached = await page.evaluate(() => {
+			const target = /** @type {HTMLElement} */ (
+				document.querySelector('.desk.off :is(button, a[href])')
+			);
+			target.focus();
+			return document.activeElement === target;
+		});
+		expect(reached).toBe(false);
+		await page.locator('.desk-btn', { hasText: 'un' }).click();
+		await expect(page).toHaveURL(/desk=un/);
+		await expect(page.locator('.track.sliding')).toHaveCount(0);
+		await expect(page.locator('.desk:not(.off) .card').first()).toBeVisible();
+	});
+
+	test('un desk caché ne travaille plus : aucune de ses cartes ne change au repos', async ({
+		page
+	}) => {
+		await configure(page, twoDesks());
+		await page.goto('/?desk=un');
+		await ready(page);
+		await page.locator('.desk-btn', { hasText: 'deux' }).click();
+		await expect(page).toHaveURL(/desk=deux/);
+		await expect(page.locator('.track.sliding')).toHaveCount(0);
+		// Le temps que l'arrivée se pose, puis plus que le pas du scanner de la Topologie (3,5 s).
+		await page.waitForTimeout(1500);
+		const changed = await page.evaluate(
+			() =>
+				new Promise((done) => {
+					/** @type {string[]} */
+					const seen = [];
+					const watch = new MutationObserver((list) => {
+						for (const { target, type } of list) {
+							const element = target instanceof Element ? target : target.parentElement;
+							if (element?.closest('.desk.off'))
+								seen.push(
+									`${type} ${element.closest('.card')?.querySelector('.title')?.textContent}`
+								);
+						}
+					});
+					watch.observe(document.body, {
+						subtree: true,
+						childList: true,
+						attributes: true,
+						characterData: true
+					});
+					setTimeout(() => done([...new Set(seen)]), 4500);
+				})
+		);
+		expect(changed).toEqual([]);
+		const running = await page.evaluate(
+			() =>
+				document
+					.getAnimations()
+					.filter(
+						({ effect, playState }) =>
+							playState === 'running' &&
+							/** @type {KeyframeEffect} */ (effect).target?.closest('.desk.off')
+					).length
+		);
+		expect(running).toBe(0);
+	});
+
+	test('un desk caché ou qui s’en va ne prend jamais le focus', async ({ page }) => {
+		await configure(page, twoDesks());
+		await page.goto('/?desk=un');
+		await ready(page);
+		const reached = await page.evaluate(
+			() =>
+				new Promise((done) => {
+					const track = /** @type {HTMLElement} */ (document.querySelector('.track'));
+					const leaving = /** @type {HTMLElement} */ (track.querySelector('.desk:not(.off)'));
+					new MutationObserver(() => {
+						if (!track.classList.contains('sliding')) return;
+						const all = /** @type {HTMLElement[]} */ ([
+							...leaving.querySelectorAll('button, a[href], [tabindex="0"]')
+						]);
+						done([
+							all.length > 0,
+							all.filter((el) => (el.focus(), document.activeElement === el)).length
+						]);
+					}).observe(track, { attributeFilter: ['class'] });
+					/** @type {HTMLElement[]} */ ([...document.querySelectorAll('.desk-btn')])
+						.find((tab) => tab.textContent?.includes('deux'))
+						?.click();
+				})
+		);
+		expect(reached, 'pendant le glissement').toEqual([true, 0]);
+		await expect(page).toHaveURL(/desk=deux/);
+		await expect(page.locator('.track.sliding')).toHaveCount(0);
+		for (let i = 0; i < 40; i += 1) {
+			await page.keyboard.press('Tab');
+			expect(await page.evaluate(() => !!document.activeElement?.closest('.desk.off'))).toBe(false);
+		}
+	});
+
+	test('recherche : sa place est prise d’un coup, sans déplacer ses voisins', async ({ page }) => {
+		for (const side of ['top', 'bottom']) {
+			await configure(
+				page,
+				original.replace('layouts:\n', `layouts:\n  header: { side: ${side} }\n`)
+			);
+			await page.setViewportSize({ width: 1920, height: 1080 });
+			await page.goto('/');
+			await ready(page);
+			const box = page.locator('.search-chain');
+			const input = box.locator('input');
+			const width = () => box.evaluate((el) => /** @type {HTMLElement} */ (el).offsetWidth);
+			/** La recherche et ses voisins, à l'image qui suit l'action puis une fois tout posé. @param {'focus' | 'blur'} action */
+			const jump = (action) =>
+				input.evaluate(async (field, action) => {
+					const read = () =>
+						['.search-chain', '.desk-btn', '.clock-block'].map((name) => {
+							const { left, width } = /** @type {Element} */ (
+								document.querySelector(name)
+							).getBoundingClientRect();
+							return [Math.round(left), Math.round(width)];
+						});
+					const frame = () => new Promise((done) => requestAnimationFrame(done));
+					const before = read();
+					/** @type {HTMLInputElement} */ (field)[action]();
+					await frame();
+					await frame();
+					const next = read();
+					await new Promise((done) => setTimeout(done, 600));
+					return { before, next, settled: read() };
+				}, action);
+			const folded = await width();
+			for (const action of /** @type {const} */ (['focus', 'blur'])) {
+				const { before, next, settled } = await jump(action);
+				expect(next, `${side}, ${action}`).toEqual(settled);
+				expect(settled[0][1] > before[0][1]).toBe(action === 'focus');
+				// L'onglet de desk ne bouge pas, l'horloge non plus (sa largeur suit l'heure).
+				expect(settled[1]).toEqual(before[1]);
+				expect(Math.abs(settled[2][0] - before[2][0])).toBeLessThan(3);
+			}
+			for (const key of ['/', 'Control+k']) {
+				await page.keyboard.press(key);
+				await expect(input).toBeFocused();
+				await page.keyboard.type('zz');
+				await expect(input).toHaveValue('zz');
+				await input.evaluate((field) => /** @type {HTMLElement} */ (field).blur());
+				expect(await width(), 'remplie, elle reste ouverte').toBeGreaterThan(folded);
+				await input.focus();
+				await page.keyboard.press('Escape');
+				await expect(input).toHaveValue('');
+				await input.evaluate((field) => /** @type {HTMLElement} */ (field).blur());
+				expect(await width()).toBe(folded);
+			}
+		}
+	});
+
+	test('Services : beaucoup de conteneurs ne coupent plus les noms tant qu’il reste de la hauteur', async ({
+		page
+	}) => {
+		const names = [
+			'Banc Paiement',
+			'Banc Photos 2',
+			'Banc Photos',
+			'transmission',
+			'Banc Musique',
+			'Banc Client 2',
+			'Banc Client 1',
+			'Banc Galerie',
+			...Array.from({ length: 11 }, (_, i) => `Banc Test ${i + 1}`)
+		];
+		const manager = { id: 'docker', name: 'Docker', href: '', up: 60, total: 68 };
+		const data = {
+			services: names.map((name, i) => ({
+				name,
+				group: 'Test',
+				href: `http://127.0.0.1:9/${i}`,
+				state: i < 8 ? 'off' : 'up',
+				meta: i < 8 ? 'hors ligne' : '12 ms'
+			})),
+			incidents: [],
+			managers: [
+				{
+					...manager,
+					services: names,
+					dots: Array.from({ length: 49 }, (_, i) => ({
+						name: `conteneur-${i}`,
+						state: 'up',
+						meta: 'actif'
+					}))
+				}
+			]
+		};
+		await page.route(/\/api\/widgets\/services/, async (route) => {
+			const response = await route.fetch();
+			await route.fulfill({ response, json: { ...(await response.json()), status: 'ok', data } });
+		});
+		await configure(
+			page,
+			original
+				.replace(
+					'services: []',
+					'services: [{ group: Test, items: [{ name: Sonarr, href: "http://127.0.0.1:9" }] }]'
+				)
+				.trimEnd() +
+				'\n    - { id: cartes, name: CARTES, plateau: { cols: 60, rows: 40 }, widgets: [{ type: services, x: 0, y: 0, w: 36, h: 26, options: { size: sm, logos: true } }] }\n'
+		);
+		const lines = page.locator('.desk:not(.off) .line .name');
+		const cut = () =>
+			lines.evaluateAll((all) =>
+				all
+					.filter(
+						(el) =>
+							/** @type {HTMLElement} */ (el.firstElementChild).offsetWidth - el.clientWidth > 4
+					)
+					.map((el) => [el.textContent, el.classList.contains('run')])
+			);
+		for (const [width, height] of [
+			[1920, 1080],
+			[2560, 1440],
+			[1600, 1000]
+		]) {
+			await page.setViewportSize({ width, height });
+			await page.goto('/?desk=cartes');
+			await expect(async () => {
+				await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+				await expect(lines).toHaveCount(19, { timeout: 1000 });
+			}).toPass();
+			await expect.poll(cut, `${width} px`).toEqual([]);
+			// La mesure, à côté : en entier ou pas du tout, en français comme en anglais.
+			for (const words of ['hors ligne', 'offline', '12 torrents, 3 en cours']) {
+				const measures = await lines.evaluateAll(
+					(all, words) =>
+						all.map((name) => {
+							const meta = /** @type {HTMLElement} */ (
+								name.closest('.line')?.querySelector('.meta')
+							);
+							const text = /** @type {HTMLElement} */ (meta.firstElementChild);
+							text.textContent = words;
+							const [box, inner] = [meta, text].map((el) => el.getBoundingClientRect());
+							if (!meta.offsetWidth || inner.top >= box.bottom - 1) return 'cachée';
+							// Son fondu, s'il y en a un, tombe sur la marge du texte, comptée ici.
+							const whole = inner.right <= box.right + 0.5 && inner.bottom <= box.bottom + 2;
+							return whole ? 'entière' : `rognée : ${name.textContent}`;
+						}),
+					words
+				);
+				expect(
+					measures.filter((state) => state.startsWith('rognée')),
+					`${width} px, « ${words} »`
+				).toEqual([]);
+				if (words === 'offline') expect(measures).toContain('entière');
+				expect(await cut(), 'le nom d’abord').toEqual([]);
+			}
+			const room = await page.locator('.desk:not(.off) .board-area').evaluate((area) => {
+				const socle = /** @type {Element} */ (area.querySelector('.manager'));
+				return area.getBoundingClientRect().bottom - socle.getBoundingClientRect().bottom;
+			});
+			expect(room, 'rien ne déborde').toBeGreaterThanOrEqual(0);
+		}
+		// La place manque vraiment : les noms coupés défilent seuls.
+		await page.setViewportSize({ width: 1240, height: 560 });
+		await expect.poll(async () => (await cut()).length).toBeGreaterThan(0);
+		await expect.poll(async () => (await cut()).every(([, runs]) => runs)).toBe(true);
+	});
+
+	test('recherche : elle se déroule sans refaire la mise en page, et repart de là où elle en est', async ({
+		page
+	}) => {
+		/** Ce qu'on voit à chaque image, de l'action jusqu'au repos. @param {'focus' | 'blur'} action */
+		const watch = (action) =>
+			page.locator('.search-chain input').evaluate(async (field, action) => {
+				const find = (/** @type {string} */ name) =>
+					/** @type {HTMLElement} */ (document.querySelector(name));
+				const left = (/** @type {string} */ name) =>
+					Math.round(find(name).getBoundingClientRect().left);
+				const read = () => ({
+					ico: left('.search-ico'),
+					actions: left('.actions'),
+					width: find('.search-chain').offsetWidth
+				});
+				const seen = [read()];
+				/** @type {HTMLInputElement} */ (field)[action]();
+				const start = performance.now();
+				while (performance.now() - start < 800) {
+					await new Promise((done) => requestAnimationFrame(done));
+					seen.push(read());
+				}
+				const head = find('.head');
+				const moved = (/** @type {'ico' | 'actions' | 'width'} */ key) =>
+					seen.map((one) => one[key]).filter((value, i, all) => i && value !== all[i - 1]).length;
+				return {
+					steps: Math.max(moved('ico'), moved('actions')),
+					widths: moved('width'),
+					left: [
+						head.className.match(/unrolling|folding/),
+						...head.querySelectorAll('[style*="unroll"]'),
+						...head.getAnimations({ subtree: true }).filter((one) => !('animationName' in one))
+					].filter(Boolean).length
+				};
+			}, action);
+
+		// Contre l'horloge, la loupe glisse ; collée aux desks, ce sont les boutons.
+		for (const header of ['', '  header: { tools: 0 }\n']) {
+			await configure(page, original.replace('layouts:\n', `layouts:\n${header}`));
+			await page.setViewportSize({ width: 1920, height: 1080 });
+			await page.goto('/');
+			await ready(page);
+			for (const action of /** @type {const} */ (['focus', 'blur'])) {
+				const { steps, widths, left } = await watch(action);
+				expect(steps, `${header} ${action}`).toBeGreaterThan(3);
+				expect(widths).toBe(1);
+				expect(left, 'rien ne reste').toBe(0);
+			}
+		}
+
+		// Refermée à mi-course, elle repart de sa position ; les lettres tapées en route arrivent.
+		const input = page.locator('.search-chain input');
+		const jump = await input.evaluate(async (field) => {
+			const x = () => document.querySelector('.actions')?.getBoundingClientRect().left ?? 0;
+			const hold = async (/** @type {number} */ ms) => {
+				await new Promise((done) => setTimeout(done));
+				const run = document.querySelector('.head')?.getAnimations()[0];
+				run?.pause();
+				if (run) run.currentTime = ms;
+				return x();
+			};
+			const from = x();
+			/** @type {HTMLElement} */ (field).focus();
+			const half = await hold(100);
+			/** @type {HTMLElement} */ (field).blur();
+			return { from, half, back: await hold(0) };
+		});
+		expect(jump.half - jump.from).toBeGreaterThan(20);
+		expect(Math.abs(jump.back - jump.half)).toBeLessThan(1);
+		await page.goto('/');
+		await ready(page);
+		await input.click();
+		await page.keyboard.type('nas');
+		await expect(input).toHaveValue('nas');
+
+		// Sans animation, tout est posé d'un coup.
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await page.goto('/');
+		await ready(page);
+		expect((await watch('focus')).steps).toBe(1);
+		await page.emulateMedia({ reducedMotion: 'no-preference' });
+		await configure(page, original.replace('appearance: {', 'appearance: { animations: false,'));
+		await page.goto('/');
+		await ready(page);
+		expect((await watch('focus')).steps).toBe(1);
+	});
+
+	test.describe('le menu de source d’une carte', () => {
+		const SOURCES = `providers:
+  pve-a: { kind: proxmox, url: "http://127.0.0.1:9", token: "a@pam!b=c", node: a }
+  pve-b: { kind: proxmox, url: "http://127.0.0.1:9", token: "a@pam!b=c", node: b }
+  veilleur: { kind: glances, url: "http://127.0.0.1:9" }
+  quai-a: { kind: portainer, url: "http://127.0.0.1:9", key: exemple }
+  quai-b: { kind: portainer, url: "http://127.0.0.1:9", key: exemple }
+  murs: { kind: gallery, from: folder }
+  photos: { kind: gallery, from: immich, url: "http://127.0.0.1:9", key: exemple }
+`;
+		/** Un desk avec une carte par source nommée. @param {import('@playwright/test').Page} page @param {string[][]} cards @param {string} [sources] */
+		async function open(page, cards, sources = SOURCES) {
+			const widgets = cards.map(
+				([type, source], i) =>
+					`{ type: ${type}, sources: [${source}], x: ${(i % 3) * 20}, y: ${Math.floor(i / 3) * 20}, w: 20, h: 20 }`
+			);
+			await configure(
+				page,
+				`title: LAB\nlocale: fr-FR\n${sources}services: []\nlayouts:\n  desktop:\n    plateau: { cols: 60, rows: 40 }\n    widgets: [${widgets.join(', ')}]\n`
+			);
+			await page.setViewportSize({ width: 1600, height: 900 });
+			await page.goto('/');
+		}
+		/** Le nom cliquable d'une source, et le menu qu'il ouvre. @param {import('@playwright/test').Page} page @param {string} name */
+		const trigger = (page, name) =>
+			page.getByRole('button', { name: `Source : ${name}. Changer de source` });
+		const menu = (/** @type {import('@playwright/test').Page} */ page) =>
+			page.getByRole('group', { name: 'Source de la carte' }).filter({ visible: true });
+		/** Les sources écrites, par type de carte. @param {import('@playwright/test').Page} page @param {string} type */
+		async function written(page, type) {
+			const { layouts } = parse(await (await page.request.get(`${FAKE}/config`)).text());
+			return layouts.desktop.widgets
+				.filter((/** @type {any} */ card) => card.type === type)
+				.map((/** @type {any} */ card) => card.sources.join(' + '));
+		}
+
+		test('toutes les sources prises : il s’ouvre, et les prises ne se choisissent pas', async ({
+			page
+		}) => {
+			const nodes = ['pve-a', 'pve-b', 'veilleur'];
+			const docks = ['quai-a', 'quai-b'];
+			await open(page, [...nodes.map((s) => ['node', s]), ...docks.map((s) => ['containers', s])]);
+			let writes = 0;
+			page.on('request', (r) => (writes += r.url().endsWith('/api/config') ? 1 : 0));
+
+			// Des cases à cocher : la sienne seule, quelle que soit la source.
+			for (const own of ['veilleur', 'pve-a']) {
+				await trigger(page, own).click();
+				await expect(menu(page).getByRole('checkbox')).toHaveCount(3);
+				await expect(menu(page).getByRole('checkbox', { checked: true })).toHaveCount(1);
+				await expect(menu(page).getByText('déjà sur ce desk')).toHaveCount(2);
+				for (const other of nodes.filter((name) => name !== own)) {
+					const box = menu(page).getByRole('checkbox', { name: `${other} ` });
+					await expect(box).toHaveAccessibleName(/déjà sur ce desk/);
+					await expect(box).toHaveAttribute('aria-disabled', 'true');
+					await box.click({ force: true });
+					await expect(box).not.toBeChecked();
+				}
+				await page.keyboard.press('Escape');
+				await expect(menu(page)).toHaveCount(0);
+			}
+
+			// Un seul choix : le bouton de l'autre ne fait rien, la source actuelle reste marquée.
+			await trigger(page, 'quai-a').click();
+			await expect(menu(page).getByRole('button', { pressed: true })).toHaveText(/quai-a/);
+			const other = menu(page).getByRole('button', { name: /quai-b.*déjà sur ce desk/ });
+			await other.click({ force: true });
+			await expect(menu(page)).toBeVisible();
+			await page.keyboard.press('Escape');
+
+			await page.waitForTimeout(500);
+			expect(writes).toBe(0);
+			expect(await written(page, 'node')).toEqual(nodes);
+			expect(await written(page, 'containers')).toEqual(docks);
+		});
+
+		test('une source libre se choisit et s’écrit, sans les prises', async ({ page }) => {
+			await open(page, [
+				['node', 'pve-a'],
+				['node', 'pve-b'],
+				['containers', 'quai-a']
+			]);
+			await trigger(page, 'pve-a').click();
+			await menu(page).getByRole('checkbox', { name: /pve-b/ }).click({ force: true });
+			await menu(page)
+				.getByRole('checkbox', { name: /veilleur/ })
+				.click();
+			await page.keyboard.press('Escape');
+			await expect.poll(() => written(page, 'node')).toEqual(['pve-a + veilleur', 'pve-b']);
+
+			await trigger(page, 'quai-a').click();
+			await menu(page)
+				.getByRole('button', { name: /quai-b/ })
+				.click();
+			await expect.poll(() => written(page, 'containers')).toEqual(['quai-b']);
+		});
+
+		test('une seule source déclarée : pas de menu', async ({ page }) => {
+			const alone = SOURCES.split('\n').filter((line) => !/pve-b|veilleur|quai/.test(line));
+			await open(page, [['node', 'pve-a']], alone.join('\n'));
+			await expect(page.locator('.card .title')).toContainText('PVE-A');
+			await expect(page.locator('.source-trigger')).toHaveCount(0);
+		});
+
+		test('Galerie : la source prise se voit dans la roue crantée, sans se choisir', async ({
+			page
+		}) => {
+			// Le dossier d'images n'existe pas : la réponse le remplace, pour que la carte montre sa roue.
+			await page.route('**/api/widgets/gallery*', (route) =>
+				route.fulfill({
+					json: { status: 'ok', data: { source: 'murs', from: 'folder', images: [] } }
+				})
+			);
+			await open(page, [
+				['gallery', 'murs'],
+				['gallery', 'photos']
+			]);
+			const option = async () => {
+				const card = page.locator('.card:visible', { hasText: 'GALERIE' }).first();
+				const gear = card.getByRole('button', { name: 'Options de la carte' });
+				await expect(async () => {
+					await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+					await card.hover();
+					await gear.click({ timeout: 1000 });
+				}).toPass();
+				const select = page.locator('.gear-panel select:visible').first();
+				await expect(select).toHaveValue('murs');
+				return select.locator('option[value="photos"]');
+			};
+			const taken = await option();
+			await expect(taken).toBeDisabled();
+			await expect(taken).toHaveText(/déjà sur ce desk/);
+
+			// Une vue en étiquettes ne compte que ses propres cartes : la même source y reste libre.
+			await page.request.put(`${FAKE}/config`, {
+				data: `${await (await page.request.get(`${FAKE}/config`)).text()}  desks:\n    - { id: vue, name: VUE, labels: { home: [gallery@murs] } }\n`
+			});
+			await page.waitForTimeout(1000);
+			await page.goto('/?desk=vue');
+			const free = await option();
+			await expect(free).toBeEnabled();
+			await expect(free).not.toHaveText(/déjà sur ce desk/);
+		});
+	});
+
 	test('incident : la languette, le tiroir et l’alerte disent le même nombre', async ({ page }) => {
 		// Un tunnel tombe avec trois services, chacun son conteneur et sa tuile, et un conteneur sans tuile.
 		const carriers = { Sonarr: 'sonarr', Radarr: 'radarr', Console: 'pikvm' };

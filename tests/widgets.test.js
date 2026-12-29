@@ -59,6 +59,7 @@ import {
 import {
 	filterServices,
 	boardRows,
+	pillLines,
 	mdGrid,
 	moveName,
 	moveWithin,
@@ -554,6 +555,11 @@ test('services : le moins de rangées possible, tant que tout tient en largeur',
 	// Rien ne tient : un gestionnaire par colonne, au plus haut.
 	assert.equal(boardRows([3, 5], 50, 100), 5);
 	assert.equal(boardRows([], 1000, 100), 1);
+	// Les puces se suivent, à la ligne quand la suivante ne tient plus ; une puce trop large a sa ligne.
+	assert.equal(pillLines([], 100), 0);
+	assert.equal(pillLines([40, 40, 40, 40, 40], 100), 3);
+	assert.equal(pillLines([40, 40, 40, 40, 40], 200), 1);
+	assert.equal(pillLines([150, 40], 100), 2);
 	assert.equal(boardRows([0, 4], 1000, 100), 1);
 });
 

@@ -441,7 +441,12 @@
 												{:else if cpuView === 'scope'}
 													<Scope value={d.cpu} cores={d.cores} />
 												{:else}
-													<Ridges value={d.cpu} cores={d.cores} />
+													<Ridges
+														value={d.cpu}
+														cores={d.cores}
+														history={d.loadHistory}
+														source={d.source}
+													/>
 												{/if}
 											</div>
 										</div>
@@ -655,16 +660,24 @@
 									<div class="lcd-rings" class:single={vols.length === 1}>
 										{#each vols as vol, vi (vol.host ? `${vol.host}/${vol.name}` : `${vi}:${vol.name}`)}
 											{@const p = pct(vol.pct)}
-											{@render lcdRing(
-												p,
-												multiHost && vol.host ? `${vol.host} · ${vol.name}` : vol.name,
-												(p ?? 0) >= 85
-													? 'var(--color-warn)'
-													: vi === 1
-														? 'var(--sec)'
-														: 'var(--acc)',
-												vol.value ? String(vol.value) : ''
-											)}
+											<!-- Le nom sous l'anneau : un nom long ne tient pas dans le cercle. -->
+											<div class="lcd-named">
+												<div class="lcd-rings single">
+													{@render lcdRing(
+														p,
+														'',
+														(p ?? 0) >= 85
+															? 'var(--color-warn)'
+															: vi === 1
+																? 'var(--sec)'
+																: 'var(--acc)',
+														vol.value ? String(vol.value) : ''
+													)}
+												</div>
+												<div class="lcd-name">
+													{multiHost && vol.host ? `${vol.host} · ${vol.name}` : vol.name}
+												</div>
+											</div>
 										{/each}
 									</div>
 								{:else}
@@ -1326,6 +1339,32 @@
 	}
 	.lcd-rings.stacked {
 		flex-direction: column;
+	}
+	.lcd-named {
+		flex: 1 1 0;
+		align-self: stretch;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		gap: 0.25rem;
+	}
+	/* Pas plus haut que large : le nom reste contre son anneau dans une case toute en hauteur. */
+	.lcd-named .lcd-rings {
+		max-height: 50cqw;
+	}
+	.lcd-rings.single > .lcd-named .lcd-rings {
+		max-height: 100cqw;
+	}
+	.lcd-name {
+		font-size: clamp(0.5rem, 5cqi, 0.85rem);
+		line-height: 1.15;
+		color: var(--color-label);
+		letter-spacing: 0.04em;
+		text-align: center;
+		text-transform: uppercase;
+		text-wrap: balance;
+		overflow-wrap: anywhere;
 	}
 	.lcd-gauge {
 		position: relative;

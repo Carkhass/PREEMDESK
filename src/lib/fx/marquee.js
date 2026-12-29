@@ -7,13 +7,15 @@
  */
 export function marquee(node, fullText) {
 	let text = fullText;
+	/** Ceux que ce survol fait défiler : les autres ont leur propre défilement (`autoScroll`). @type {Element[]} */
+	let started = [];
 
 	function start() {
 		const still =
 			node.closest('.still') !== null || matchMedia('(prefers-reduced-motion: reduce)').matches;
 		node.title = still ? text : '';
 		if (still) return;
-		for (const clip of node.querySelectorAll('.cw-clip')) {
+		for (const clip of node.querySelectorAll('.cw-clip:not(.run)')) {
 			const inner = /** @type {HTMLElement | null} */ (clip.firstElementChild);
 			const shift = (inner?.offsetWidth ?? 0) - clip.clientWidth;
 			if (shift <= 4) continue;
@@ -21,10 +23,12 @@ export function marquee(node, fullText) {
 			style.setProperty('--shift', `${-shift}px`);
 			style.setProperty('--marquee-time', `${Math.max(2.5, shift / 25)}s`);
 			clip.classList.add('run');
+			started.push(clip);
 		}
 	}
 	function stop() {
-		for (const clip of node.querySelectorAll('.cw-clip')) clip.classList.remove('run');
+		for (const clip of started) clip.classList.remove('run');
+		started = [];
 	}
 
 	node.addEventListener('pointerenter', start);

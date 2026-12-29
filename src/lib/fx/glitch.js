@@ -7,9 +7,11 @@ export const GLITCH_STEP_MS = 35;
  * @param {Element} section
  */
 export function glitchSection(section) {
-	section.classList.remove('cw-glitching');
-	// Relit la mise en page : deux appuis rapprochés relancent bien l'animation.
-	void (/** @type {HTMLElement} */ (section).offsetWidth);
+	if (section.classList.contains('cw-glitching')) {
+		section.classList.remove('cw-glitching');
+		// Relit la mise en page : deux appuis rapprochés relancent bien l'animation.
+		void (/** @type {HTMLElement} */ (section).offsetWidth);
+	}
 	section.classList.add('cw-glitching');
 	setTimeout(() => section.classList.remove('cw-glitching'), GLITCH_MS);
 }
