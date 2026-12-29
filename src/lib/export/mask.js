@@ -163,6 +163,13 @@ export function maskTopology(data, mask = shared) {
 			meta: measureOnly(s.meta),
 			ip: mask.ip(s.ip)
 		})),
+		// Sans `icon` : le logo se choisit d'après le nom, et un faux nom ne désigne aucun service.
+		containers: (data?.containers ?? []).map((/** @type {any} */ c) => ({
+			name: mask.name(c.name, 'container'),
+			state: oneOf(c.state, STATES, 'unknown'),
+			ip: mask.ip(c.ip)
+		})),
+		lineMbps: number(data?.lineMbps),
 		volumes: (data?.volumes ?? []).map((/** @type {any} */ v) => ({
 			name: mask.label('vol', v.name ?? v.id),
 			source: v.source ? mask.name(v.source, 'nas') : '',

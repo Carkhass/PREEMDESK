@@ -1,6 +1,7 @@
 <script>
 	import { t } from '#lib/i18n/t.js';
-	import { PX, RED_TEXT } from './blueprint.js';
+	import { LOGOS } from '../services/logos.js';
+	import { heat, LOGO, NX, PX, RED_TEXT, thickness } from './blueprint.js';
 	import { focusLinks } from './lanes.js';
 
 	/**
@@ -30,7 +31,7 @@
 					? [...s.model.edge, ...s.model.core]
 					: s.detail === 0
 						? (s.model.bays.find((b) => b.host.id === id)?.guests ?? [])
-						: [];
+						: [...s.model.homes].flatMap(([node, at]) => (at === id ? [{ id: node }] : []));
 	/** @param {string[]} ids */
 	const on = (ids) =>
 		!lit || ids.some((id) => lit.has(id) || within(id).some((n) => lit.has(n.id)));
@@ -40,17 +41,78 @@
 	/** Coins coupés. @param {{ x: number, y: number, w: number, h: number }} box @param {number} c */
 	const cut = ({ x, y, w, h }, c) =>
 		`M${x},${y} H${x + w - c} L${x + w},${y + c} V${y + h} H${x + c} L${x},${y + h - c} Z`;
-	/** @param {number[][]} pts */
-	const line = (pts) =>
-		'M' + pts.map((p) => p.map((v) => Math.round(v * 10) / 10).join(',')).join(' L');
-	/** @param {{ w: number, h: number }} tab */
-	const flag = ({ w, h }) => `M0,0 h${w} l${-Math.min(16, h / 2)},${h} H0 Z`;
-	/** Fond teinté de la couleur du cadre, opaque. @param {string} color @param {number} pct @param {string} base */
-	const tint = (color, pct, base) => `color-mix(in srgb, ${color} ${pct}%, ${base})`;
-	const led = (/** @type {string} */ state) =>
-		state === 'tab' ? '#000' : state === 'up' ? 'var(--color-green)' : 'var(--color-label)';
-	const bar = (/** @type {number} */ pct) =>
-		pct >= 90 ? 'var(--color-red)' : pct >= 75 ? 'var(--color-warn)' : 'var(--color-green)';
+	/** Un lien, ses coins coupés à 45° ; un coin où un autre lien se branche reste droit, sous son point. @param {number[][]} pts @param {{ x: number, y: number }[]} [joints] */
+	const line = (pts, joints = []) =>
+		'M' +
+		pts
+			.flatMap(([x, y], i) => {
+				const [before, after] = [pts[i - 1], pts[i + 1]];
+				if (!before || !after || joints.some((j) => Math.abs(j.x - x) + Math.abs(j.y - y) < 1))
+					return [[x, y]];
+				/** @param {number[]} to */
+				const toward = ([tx, ty]) => {
+					const far = Math.hypot(tx - x, ty - y);
+					const k = far ? Math.min(8, far / 2) / far : 0;
+					return [x + (tx - x) * k, y + (ty - y) * k];
+				};
+				return [toward(before), toward(after)];
+			})
+			.map((p) => p.map((v) => Math.round(v * 10) / 10).join(','))
+			.join(' L');
+	const SHEET = '#040508';
+	/** Fonds et cadres neutres : la couleur d'une famille ne tient qu'à un trait. Une panne prend tout le bloc. */
+	const PAINT = {
+		block: { fill: '#0a0c11', stroke: '#363b46' },
+		tile: { fill: '#12161e', stroke: '#2c323e' }
+	};
+	/** @param {boolean} down @param {'block' | 'tile'} kind */
+	const paint = (down, kind) =>
+		down
+			? {
+					fill: `color-mix(in srgb, var(--color-red) 14%, ${PAINT[kind].fill})`,
+					stroke: 'var(--color-red)',
+					'stroke-width': 2.6
+				}
+			: { ...PAINT[kind], 'stroke-width': 1.3 };
+	/** Un logo garde ses deux tons ; éteint, il est gris ; en panne, rouge. @param {string | undefined} state */
+	const shade = (state) =>
+		state === 'down' ? RED_TEXT : state === 'off' ? 'var(--color-label)' : undefined;
+	/** @param {string} state */
+	const said = (state) =>
+		state === 'down' ? t('EN PANNE') : state === 'off' ? t('ÉTEINT') : t('EN LIGNE');
+
+	/** Le conteneur montré du doigt ou au clavier : son logo seul ne dit pas son nom. @type {string | null} */
+	let named = $state(null);
+	const packs = $derived(
+		s.tiles.flatMap((tile) => {
+			const marks = tile.rows.flatMap((row) =>
+				(row.logos ?? []).map((m, i) => ({
+					...m,
+					key: `${tile.id}/${row.top}/${i}`,
+					x: tile.x + PX + m.x,
+					y: tile.y + (row.top ?? 0) + (row.h - LOGO) / 2
+				}))
+			);
+			return marks.length ? [{ tile, marks }] : [];
+		})
+	);
+	const tip = $derived.by(() => {
+		const mark = packs.flatMap((p) => p.marks).find((m) => m.key === named);
+		if (!mark) return null;
+		const text = `${mark.name} · ${said(mark.state).toLowerCase()}`;
+		const w = text.length * 15.6 * 0.6 + 20;
+		const x = Math.max(4, Math.min(s.width - w - 4, mark.x + LOGO / 2 - w / 2));
+		return { text, x, y: Math.max(4, mark.y - 36), w, down: mark.state === 'down' };
+	});
+	/** Les flèches passent d'un logo à l'autre : la touche Tab ne s'arrête qu'une fois par machine. @param {KeyboardEvent} event @param {string} id */
+	function walk(event, id) {
+		const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+		if (!step) return key(event, id);
+		event.preventDefault();
+		const at = /** @type {SVGElement} */ (event.currentTarget);
+		const next = step > 0 ? at.nextElementSibling : at.previousElementSibling;
+		/** @type {SVGElement | null} */ (next)?.focus();
+	}
 
 	const down = $derived(s.model.stats.down.length);
 	const pill = $derived(
@@ -72,19 +134,38 @@
 	}
 </script>
 
-{#snippet mark(/** @type {string} */ state, /** @type {number} */ y, /** @type {boolean} */ small)}
-	{@const r = small ? 4 : 5.8}
+{#snippet mark(
+	/** @type {string} */ state,
+	/** @type {number} */ x,
+	/** @type {number} */ y,
+	/** @type {boolean} */ small
+)}
+	{@const r = small ? 4 : 5.4}
 	{#if state === 'down'}
 		<!-- Une panne se voit aussi sans la couleur : une croix, pas un point. -->
 		<path
-			d="M{18.5 - r},{y - r} l{r * 2},{r * 2} m0,{-r * 2} l{-r * 2},{r * 2}"
+			d="M{x - r},{y - r} l{r * 2},{r * 2} m0,{-r * 2} l{-r * 2},{r * 2}"
 			fill="none"
 			stroke="var(--color-red)"
 			stroke-width={small ? 2.4 : 3.2}
 		/>
 	{:else if state !== 'none'}
-		<circle cx="18.5" cy={y} {r} fill={led(state)} />
+		<circle cx={x} cy={y} {r} fill={state === 'up' ? 'var(--color-green)' : 'var(--color-label)'} />
 	{/if}
+{/snippet}
+
+{#snippet logo(
+	/** @type {string} */ id,
+	/** @type {number} */ x,
+	/** @type {number} */ y,
+	/** @type {string | undefined} */ color
+)}
+	<g class="cw-logo" transform="translate({x},{y})" style:--logo={color}>
+		{#each LOGOS[id] ?? LOGOS.service as shape, i (i)}<path
+				class={shape[0]}
+				d={shape.slice(2)}
+			/>{/each}
+	</g>
 {/snippet}
 
 <svg
@@ -94,7 +175,7 @@
 	role="group"
 	aria-label={t('Topologie totale 2D sur mur technique')}
 >
-	<rect width={s.width} height={s.height} fill="#040508" />
+	<rect width={s.width} height={s.height} fill={SHEET} />
 	{#if !s.lite}
 		{#if pillX > 360}<text x="18" y="42" class="bp-title">HOMELAB // {t('PLAN 2D')}</text>{/if}
 		{#if countsX > 380}
@@ -113,16 +194,8 @@
 
 	{#each s.blocks as b (b.id)}
 		<g class="fade" style:opacity={dim([b.id])}>
-			<path
-				data-block
-				d={cut(b, 12)}
-				fill={b.down
-					? 'color-mix(in srgb, var(--color-red) 14%, #080a10)'
-					: tint('var(--acc)', 10, '#080a10')}
-				stroke={b.down ? 'var(--color-red)' : 'var(--acc)'}
-				stroke-opacity={b.down ? 1 : 0.7}
-				stroke-width={b.down ? 2.6 : 1.2}
-			/>
+			<path data-block d={cut(b, 12)} {...paint(b.down, 'block')} />
+			{@render stripe(b, b.down ? 'var(--color-red)' : 'var(--acc)')}
 			{#if b.text}
 				<text
 					x={b.x + b.w / 2}
@@ -140,16 +213,21 @@
 		{#each nets as net (net)}
 			{@const own = s.links.filter((l) => l.net === net)}
 			{#each own as l, i (i)}
-				<path d={line(l.pts)} fill="none" stroke="#040508" stroke-width="8" />
+				<path
+					d={line(l.pts, s.joints)}
+					fill="none"
+					stroke={SHEET}
+					stroke-width={thickness(l.mbps) + 6}
+				/>
 			{/each}
 			{#each own as l, i (i)}
 				<path
 					data-link
-					d={line(l.pts)}
+					d={line(l.pts, s.joints)}
 					fill="none"
 					stroke={l.color}
-					stroke-width="2"
-					stroke-dasharray={l.dashed ? '7 5' : undefined}
+					stroke-width={thickness(l.mbps)}
+					stroke-dasharray={l.dash}
 				/>
 			{/each}
 		{/each}
@@ -181,33 +259,24 @@
 			onfocus={() => p.node && onhover?.(p.node.id)}
 			onblur={() => p.node && onhover?.(null)}
 		>
-			<path
-				data-panel
-				class="frame"
-				d={cut(p, 12)}
-				fill={p.down
-					? 'color-mix(in srgb, var(--color-red) 14%, #07080c)'
-					: tint('var(--d3)', 10, '#07080c')}
-				stroke={p.down ? 'var(--color-red)' : 'var(--d3)'}
-				stroke-opacity={p.down ? 1 : 0.7}
-				stroke-width={p.down ? 2.6 : 1.2}
-			/>
-			<path
-				transform="translate({p.x},{p.y})"
-				d={flag({ w: p.titleW, h: p.tabH })}
-				fill={p.down ? 'var(--color-red)' : 'var(--d3)'}
-			/>
+			<path data-panel class="frame" d={cut(p, 12)} {...paint(p.down, 'block')} />
+			{@render stripe(p, p.down ? 'var(--color-red)' : p.color)}
+			{@render logo(p.logo, p.x + PX, p.y + 8, shade(p.down ? 'down' : 'up'))}
 			{#each p.titles as title, i (i)}
-				<text x={p.x + PX} y={p.y + 22.5 + i * 22} font-size="18" font-weight="700" fill="#000"
-					>{title}</text
+				<text
+					x={p.x + PX + NX}
+					y={p.y + 26.5 + i * 22}
+					font-size="18"
+					font-weight="700"
+					fill="var(--color-bright)">{title}</text
 				>
 			{/each}
 			<text
 				x={p.beside ? p.x + p.w - 14 : p.x + PX}
-				y={p.beside ? p.y + 22 : p.y + p.tabH + 19}
+				y={p.beside ? p.y + 26 : p.y + p.tabH + 16}
 				text-anchor={p.beside ? 'end' : 'start'}
 				font-size="15.6"
-				fill={p.down ? RED_TEXT : 'var(--color-bright)'}>{p.right}</text
+				fill={p.down ? RED_TEXT : 'var(--color-ink)'}>{p.right}</text
 			>
 		</g>
 	{/each}
@@ -236,19 +305,23 @@
 				data-tile
 				class="frame"
 				d={cut({ x: 0, y: 0, w: c.w, h: c.h }, c.sub ? 7 : 10)}
-				fill={c.flat
-					? 'transparent'
-					: c.down
-						? 'color-mix(in srgb, var(--color-red) 14%, #07090e)'
-						: '#07090e'}
-				stroke={c.flat ? 'none' : c.down ? 'var(--color-red)' : c.color}
-				stroke-opacity={c.down ? 1 : c.sub ? 0.5 : 0.85}
-				stroke-width={c.down ? 2.6 : 1.3}
+				{...c.flat
+					? { fill: 'transparent', stroke: 'none' }
+					: paint(c.down, c.sub ? 'tile' : 'block')}
 			/>
-			{#if c.tab}<path d={flag(c.tab)} fill={c.down ? 'var(--color-red)' : c.color} />{/if}
+			{#if c.edge}
+				<path
+					d="M2,0 v{c.h - 10}"
+					fill="none"
+					stroke={c.down ? 'var(--color-red)' : c.color}
+					stroke-width="4"
+				/>
+			{/if}
 			{#each c.rows as r, ri (ri)}
 				{@const base = r.base ?? 0}
-				{#if r.dot}{@render mark(r.dot, base - (r.small ? 5 : 7.2), r.small === true)}{/if}
+				{#if r.dot}{@render mark(r.dot, 18.5, base - 5, r.small === true)}{/if}
+				{#if r.mark}{@render mark(r.mark, c.w - PX - 5.5, base - 7.2, false)}{/if}
+				{#if r.logo}{@render logo(r.logo, PX, base - 7.5 - LOGO / 2, shade(r.mark))}{/if}
 				{#if r.tag}
 					<rect
 						x={PX + r.tag.x}
@@ -259,19 +332,14 @@
 					/>
 				{/if}
 				{#each r.bars ?? [] as b, bi (bi)}
+					{@const wide = Math.max(0, b.w)}
+					<rect x={PX + b.x} y={(r.top ?? 0) + b.y} width={wide} height={b.h} fill="#262b36" />
 					<rect
 						x={PX + b.x}
-						y={base - 9}
-						width={Math.max(0, b.w)}
-						height="8"
-						fill={c.flat ? '#040508' : '#20242e'}
-					/>
-					<rect
-						x={PX + b.x}
-						y={base - 9}
-						width={(Math.max(0, b.w) * Math.max(0, Math.min(100, b.pct))) / 100}
-						height="8"
-						fill={bar(b.pct)}
+						y={(r.top ?? 0) + b.y}
+						width={(wide * Math.max(0, Math.min(100, b.pct))) / 100}
+						height={b.h}
+						fill={heat(b.pct)}
 					/>
 				{/each}
 				{#each r.items as q, qi (qi)}
@@ -289,9 +357,55 @@
 		</g>
 	{/each}
 
+	{#each packs as { tile, marks } (tile.id)}
+		<g
+			class="fade"
+			role="group"
+			aria-label={t('Conteneurs de {name}', { name: tile.label?.split(',')[0] })}
+			style:opacity={dim([tile.id])}
+		>
+			{#each marks as m, i (m.key)}
+				{@const target = m.node ?? (tile.pick ? tile.id : '')}
+				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+				<g
+					class="bp-mark"
+					class:bp-node={target}
+					data-id={m.node}
+					role={target ? 'button' : 'img'}
+					tabindex={onpick ? (i ? -1 : 0) : undefined}
+					aria-label="{m.name}, {said(m.state)}"
+					onclick={() => target && onpick?.(target)}
+					onkeydown={(e) => walk(e, target)}
+					onpointerenter={() => {
+						named = m.key;
+						if (target) onhover?.(target);
+					}}
+					onpointerleave={() => {
+						named = null;
+						onhover?.(null);
+					}}
+					onfocus={() => (named = m.key)}
+					onblur={() => (named = null)}
+				>
+					<rect
+						class="frame"
+						x={m.x - 3}
+						y={m.y - 3}
+						width={LOGO + 6}
+						height={LOGO + 6}
+						fill={m.state === 'down' ? '#2a0b0e' : 'transparent'}
+						stroke={m.state === 'down' ? 'var(--color-red)' : 'none'}
+						stroke-width="1.8"
+					/>
+					{@render logo(m.id, m.x, m.y, shade(m.state))}
+				</g>
+			{/each}
+		</g>
+	{/each}
+
 	{#each traces as l (l.id)}
-		<path data-trace d={line(l.pts)} fill="none" stroke="#040508" stroke-width="7" />
-		<path d={line(l.pts)} fill="none" stroke={l.color} stroke-width="2.6" />
+		<path data-trace d={line(l.pts)} fill="none" stroke={SHEET} stroke-width="8" />
+		<path d={line(l.pts)} fill="none" stroke={l.color} stroke-width="3" />
 	{/each}
 	{#each traces as l (l.id)}
 		{#if l.label}{@render tag(l.label, l.at, l.color)}{/if}
@@ -308,8 +422,15 @@
 			/>
 		{:else if item.dot}
 			<circle cx={item.x + 5.5} cy={s.footY} r="5.5" fill="var(--color-green)" />
+		{:else if item.wedge}
+			<path d="M{item.x},{s.footY - 1} l28,-4 v10 l-28,-4 z" fill={item.color} />
 		{:else if item.mark}
-			<path d="M{item.x},{s.footY} h28" stroke={item.color} stroke-width="3" />
+			<path
+				d="M{item.x},{s.footY} h28"
+				stroke={item.color}
+				stroke-width="3"
+				stroke-dasharray={item.dash}
+			/>
 		{/if}
 		<text
 			x={item.x + item.mark}
@@ -318,20 +439,40 @@
 			fill={item.mark && item.dot !== 'down' ? 'var(--color-ink)' : item.color}>{item.text}</text
 		>
 	{/each}
+
+	{#if tip}
+		<g class="bp-tag" transform="translate({tip.x},{tip.y})">
+			<rect
+				data-tip
+				width={tip.w}
+				height="28"
+				fill="#000"
+				stroke={tip.down ? 'var(--color-red)' : 'var(--acc)'}
+			/>
+			<text
+				x={tip.w / 2}
+				y="19.5"
+				text-anchor="middle"
+				font-size="15.6"
+				font-weight="700"
+				fill={tip.down ? RED_TEXT : 'var(--color-bright)'}>{tip.text}</text
+			>
+		</g>
+	{/if}
 </svg>
+
+<!-- La couleur d'une famille : un trait au bord haut, jusqu'au coin coupé. -->
+{#snippet stripe(
+	/** @type {import('./blueprint.js').Box} */ { x, y, w },
+	/** @type {string} */ color
+)}
+	<path d="M{x},{y + 1.5} h{w - 12}" fill="none" stroke={color} stroke-width="3" />
+{/snippet}
 
 {#snippet tag(/** @type {string} */ label, /** @type {number[]} */ at, /** @type {string} */ color)}
 	{@const w = label.length * 14.8 * 0.6 + 16}
 	<g class="bp-tag">
-		<rect
-			data-pill
-			x={at[0] - w / 2}
-			y={at[1] - 12}
-			width={w}
-			height="24"
-			fill="#040508"
-			stroke={color}
-		/>
+		<rect data-pill x={at[0] - w / 2} y={at[1] - 12} width={w} height="24" fill={SHEET} />
 		<text
 			x={at[0]}
 			y={at[1] + 5.2}
@@ -366,8 +507,14 @@
 	}
 	.bp-node:focus-visible > .frame {
 		stroke: var(--color-bright);
-		stroke-opacity: 1;
 		stroke-width: 3.5;
+	}
+	.bp-mark:focus {
+		outline: none;
+	}
+	.bp-mark:focus-visible > .frame {
+		stroke: var(--color-bright);
+		stroke-width: 2.5;
 	}
 	.bp-tag {
 		pointer-events: none;

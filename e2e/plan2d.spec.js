@@ -4,6 +4,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { LOGOS } from '../src/lib/widgets/services/logos.js';
 import { MARK, markedHomelab, markedLan } from '../tests/fixtures/homelab.js';
 
 /** Le Plan 2D et les exports, sur un homelab factice dont chaque champ libre porte un repère unique. */
@@ -80,8 +81,11 @@ test.afterAll(async () => {
 const { data: homelab, ips } = markedHomelab();
 const lan = markedLan();
 
-/** @param {import('@playwright/test').Page} page @param {{ desk?: string, mode?: '2d' | '3d', data?: any, until?: string }} [view] */
-async function open(page, { desk = 'main', mode = '2d', data = homelab, until = 'topology' } = {}) {
+/** @param {import('@playwright/test').Page} page @param {{ desk?: string, mode?: '2d' | '3d', data?: any, until?: string, theme?: string }} [view] */
+async function open(
+	page,
+	{ desk = 'main', mode = '2d', data = homelab, until = 'topology', theme = 'jaune' } = {}
+) {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await page.addInitScript((m) => localStorage.setItem('preemdesk.topology.mode', m), mode);
 	for (const [type, value] of [
@@ -91,7 +95,7 @@ async function open(page, { desk = 'main', mode = '2d', data = homelab, until = 
 		await page.route(`**/api/widgets/${type}*`, (route) =>
 			route.fulfill({ json: { status: 'ok', data: value } })
 		);
-	await page.goto(`${base}/?desk=${desk}`);
+	await page.goto(`${base}/?desk=${desk}&theme=${theme}`);
 	// Les données factices arrivent au relevé suivant : revenir sur la page en demande un tout de suite.
 	const last =
 		until === 'lan'
@@ -163,7 +167,7 @@ test('plan 2D : aucun texte coupé ni recouvert, sur la carte et en plein écran
 	expect(full.bad).toEqual([]);
 });
 
-test('plan 2D : un socle est teinté de la couleur de son cadre, une tuile non, une panne est rouge', async ({
+test('plan 2D : fonds et cadres neutres dans chaque thème, une panne est rouge, marquée et nommée', async ({
 	page
 }) => {
 	await page.setViewportSize({ width: 1920, height: 1080 });
@@ -173,14 +177,21 @@ test('plan 2D : un socle est teinté de la couleur de son cadre, une tuile non, 
 	const nas = broken.nodes.find((/** @type {any} */ n) => n.kind === 'nas');
 	for (const n of [guest, host, nas]) n.state = 'down';
 
-	for (const data of [homelab, broken]) {
-		await open(page, { data });
+	for (const [data, theme] of [
+		[homelab, 'jaune'],
+		[homelab, 'cyan'],
+		[homelab, 'rose'],
+		[homelab, 'signature'],
+		[broken, 'synthwave']
+	]) {
+		await open(page, { data, theme });
 		await page
 			.getByRole('button', { name: /plein écran/i })
 			.first()
 			.click();
+		const svg = page.locator('.fs-frame .bp-svg');
 		await expect(page.locator('.fs-frame .bp-title')).toBeVisible();
-		const boxes = await page.locator('.fs-frame .bp-svg').evaluate((svg) => {
+		const boxes = await svg.evaluate((svg) => {
 			const pen = /** @type {CanvasRenderingContext2D} */ (
 				document.createElement('canvas').getContext('2d', { willReadFrequently: true })
 			);
@@ -205,14 +216,36 @@ test('plan 2D : un socle est teinté de la couleur de son cadre, une tuile non, 
 		expect(boxes.filter((b) => isRed(b) && b.socket)).toHaveLength(data === broken ? 2 : 0);
 		expect(boxes.filter((b) => isRed(b) && !b.socket)).toHaveLength(data === broken ? 1 : 0);
 		for (const box of boxes) {
-			const share = isRed(box) ? 0.14 : box.socket ? 0.1 : 0;
-			[7, 9, 14].forEach((dark, i) => {
-				const wanted = dark * (1 - share) + box.frame[i] * share;
-				expect(Math.abs(box.fill[i] - wanted), JSON.stringify(box)).toBeLessThan(3);
-			});
 			expect(box.fill[3], 'opaque').toBe(255);
+			if (isRed(box)) continue;
+			for (const [r, , b] of [box.fill, box.frame]) expect(Math.abs(b - r)).toBeLessThan(20);
 		}
+		// Le conteneur tombé : rouge, et son nom écrit.
+		await expect(svg.locator('.bp-mark rect[stroke="var(--color-red)"]')).toHaveCount(1);
+		await expect(
+			svg.locator('text', { hasText: `1 en panne : ${homelab.containers[1].name}` })
+		).toHaveCount(1);
 	}
+});
+
+test('plan 2D : un logo dit son nom au survol et au clavier', async ({ page }) => {
+	await page.setViewportSize({ width: 2560, height: 1440 });
+	await open(page);
+	const [first, second] = homelab.containers;
+	const tip = page.locator('.bp-tag:has([data-tip])');
+	const marks = page.locator('.bp-mark');
+	await expect(marks).toHaveCount(homelab.containers.length);
+	await marks.first().hover();
+	await expect(tip).toHaveText(`${first.name} · en ligne`);
+	await page.mouse.move(0, 0);
+	await expect(tip).toHaveCount(0);
+	// Un seul arrêt de la touche Tab, puis les flèches.
+	await expect(page.locator('.bp-mark[tabindex="0"]')).toHaveCount(1);
+	await marks.first().focus();
+	await page.keyboard.press('ArrowRight');
+	await expect(marks.nth(1)).toBeFocused();
+	await expect(tip).toHaveText(`${second.name} · en panne`);
+	await expect(marks.nth(1)).toHaveAccessibleName(`${second.name}, EN PANNE`);
 });
 
 test('plan 2D : molette sous le pointeur, glisser, taille d’origine, clavier', async ({ page }) => {
@@ -341,7 +374,15 @@ for (const [what, mode, title] of /** @type {const} */ ([
 		else
 			for (const node of homelab.nodes)
 				if (!['internet', 'clients'].includes(node.kind)) expect([...marks]).toContain(node.name);
-		if (what === 'Plan 2D') expect(plain).toContain(ips[1]);
+		/** Le tracé d'un logo de service, dans le fichier même. @param {string} id */
+		const outline = (id) => LOGOS[id][0].slice(2);
+		if (what === 'Plan 2D') {
+			expect(plain).toContain(ips[1]);
+			expect(plain).toContain(outline('sonarr'));
+			// La petite carte n'a pas la place des conteneurs ; l'export les montre tous.
+			for (const { name } of homelab.containers)
+				expect(plain).toContain(outline(name.split('-')[0]));
+		}
 
 		const masked = (await download(true, 'SVG')).toString('utf8');
 		// Les polices embarquées sont du base64 : le hasard peut y écrire n'importe quoi.
@@ -350,6 +391,12 @@ for (const [what, mode, title] of /** @type {const} */ ([
 		expect(drawing).not.toMatch(/172\.23\.|fd12:|\b73\d\d\b/);
 		expect(drawing).not.toMatch(/<!--(?!\s*-->)|data-id|aria-label/);
 		expect(masked).toContain('@font-face');
+		if (what === 'Plan 2D') {
+			for (const id of ['jellyfin', ...homelab.containers.map((c) => c.name.split('-')[0])])
+				expect(drawing, id).not.toContain(outline(id));
+			expect(drawing).toContain(outline('service'));
+			expect(drawing).not.toMatch(/<title|<desc|data-|class=|style="[^"]*url\(http/);
+		}
 
 		const png = await download(true, 'PNG');
 		expect(png.subarray(1, 4).toString()).toBe('PNG');

@@ -463,12 +463,12 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   stockage et le réseau local à côté ou dessous. `blueprint.js` calcule tout sans DOM, dans des unités où un nom mesure
   toujours `NAME` : une dichotomie cherche le plus petit nombre d'unités par pixel qui tient, donc le plus gros texte.
   En plein écran, l'air passe avant le texte (`airOf`) : le plus d'écart possible tant que les noms gardent 20 px dans une
-  scène de 1951 px de large (2560 × 1440), en proportion ailleurs, jamais sous 16 px sans y être forcé ; des invités sur
+  scène de 1951 px de large (2560 × 1440), en proportion ailleurs, jamais sous 17 px sans y être forcé ; des invités sur
   une seule rangée par hôte d'abord, leurs liens arrivent droit. L'écart entre deux liens parallèles (`lane`) ne cède
   qu'en dernier. Une carte garde les écarts serrés (`TIGHT`).
   La place des états et des mesures est réservée d'avance : une panne ou un chiffre ne déplace rien, seul un ajout de
-  machine ou un nom changé réorganise. La carte passe par des niveaux de détail (tout, sans services, noms seuls, un
-  bloc par hôte, puis des cases sans câbles) tant que les noms resteraient sous 12 px. `focusLinks` (`lanes.js`) donne à
+  machine ou un nom changé réorganise. La carte passe par des niveaux de détail (tout, sans services
+  mais avec les logos des conteneurs, noms seuls, un bloc par hôte, puis des cases sans câbles) tant que les noms resteraient sous 12 px. `focusLinks` (`lanes.js`) donne à
   chaque lien d'une machine isolée son couloir : un A* par lien, où un virage et un croisement coûtent et où longer un
   autre lien à moins de `lane` est interdit. Une seconde passe reprend chaque piste une fois les autres connues ; une
   piste enfermée passe devant et tout se retrace. Un hôte non concerné se contourne, l'en-tête d'un hôte large laisse un
@@ -478,15 +478,27 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   `docker.<tunnel>.clients.all` porte la liste entière des conteneurs, que la vue 3D abrège. `PlanDrawing.svelte` ne fait que dessiner,
   à l'écran comme à l'export ; `Blueprint2D.svelte` porte le zoom, le pincement et le clavier. Un hôte chargé ne passe
   pas en rouge : aucun seuil de CPU ni de RAM n'est réglable, une deuxième règle contredirait celles des alertes. Seules
-  ses barres changent de couleur (75 et 90 %). Un socle (hôte, NAS, réseau local) a un fond opaque teinté à 10 % de la
-  couleur de son cadre (`tint`), une tuile garde son fond sombre. Au-delà de 10 %, le gris des libellés
-  (`--color-label`) descend sous 4,5:1 avec un accent clair ; le rail d'une barre posée sur un socle est plus sombre
-  que lui, pour rester visible.
+  ses barres changent de couleur (75 et 90 %). Fonds et cadres sont neutres (`PAINT`) : la couleur d'une
+  famille ne tient qu'à un trait, en haut d'un hôte ou d'un panneau (`stripe`), à gauche d'un équipement (`edge`) ; seule
+  une panne teinte le bloc, avec une croix pour ne pas dépendre de la couleur.
+- **Plan 2D : logos, conteneurs et câbles** — Fait (maquette gv-1, déc. 2026) : `logoFor` prend le logo du nom de la
+  machine, sinon celui de son seul service, sinon celui de son genre (`KIND_LOGOS`). `planContainers` (`portainer.js`)
+  ne donne que le nom, l'état et l'adresse de l'hôte Docker, tirés du relevé déjà fait pour le graphe ; `placeContainers`
+  les range chez la machine qui porte cette adresse (Docker sur l'hôte même : une tuile « Docker » de plus). Un nœud du
+  graphe qui est aussi un conteneur (tunnel, VPN) n'est pas dessiné deux fois (`homes`). Une machine à conteneurs prend
+  toute la largeur de son hôte ; sans la place des logos, elle porte la croix et le pied nomme ce qui est tombé. Le nom
+  d'un logo sort au survol et au clavier (un arrêt de Tab par machine, puis les flèches), jamais dans un `<title>` que
+  l'export emporterait. Un câble n'est épais (`thickness`, par paliers) que si sa vitesse est lue et si le chiffre tient
+  dessus ; aujourd'hui `lineMbps`, la ligne d'une Freebox (`maxDown`), et rien d'autre. Tunnel et partages montés sont en
+  tirets : ce ne sont pas des câbles. En carte, stockage et réseau local ont aussi une disposition en colonnes à côté des
+  hôtes (`columns`), et la fiche se superpose au lieu de prendre sa colonne.
 - **Export et anonymisation** — Fait (déc. 2026) : `svg-export.js` rend une feuille à part, hors écran et à taille fixe
   (2D : 2400 × 1350, élargie pour un très grand homelab ; 3D : 1600 × 1000), puis la sérialise sans attributs `data-*`,
   `aria-*` ni classes, polices embarquées (`fonts.js`) : le fichier s'ouvre seul. L'anonymisation (`mask.js`) ne fouille
   pas le dessin : elle reconstruit les données avec ce qui a le droit d'apparaître (rôles, états, mesures, types) et le
   schéma se dessine d'après elles. Un champ ajouté un jour aux données reste donc caché tant que personne ne l'y inscrit.
+  Un logo se choisit d'après le nom : `icon` n'est pas transmis et un faux nom ne désigne aucun service, il ne reste que
+  le logo du genre.
   `tests/fixtures/homelab.js` porte un repère unique dans chaque champ libre ; les tests exigent qu'aucun n'en sorte.
 - **Fiche et titres de zone de la topologie** — Fait : le corps de la fiche (`.data-body`), sous ses boutons, se condense
   d'abord (`tight`, mesuré à chaque changement de taille ou de contenu), puis défile ; il ne prend le focus que s'il

@@ -11,18 +11,26 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
     droit, l’un sous l’autre. Un point marque un vrai branchement.
   - Des équipements réseau sur plusieurs rangées restent tous reliés à la box.
   - Aucun lien ni débit ne passe sur la légende, le titre ou l’état du système.
-  - Les hôtes, le NAS et le réseau local ont un léger fond de la couleur de leur cadre : on voit d’un coup d’œil quels
-    blocs contiennent plusieurs tuiles. Les tuiles gardent leur fond sombre, une panne reste rouge.
+  - Fonds et cadres neutres : la couleur d’une famille ne tient plus qu’à un trait au bord de son bloc. Une panne prend
+    tout le bloc en rouge, avec une croix.
+  - Un logo par machine et par service, celui de son genre quand le service n’est pas connu.
+  - Les conteneurs Docker se montrent en logos chez l’invité ou l’hôte qui les porte. Celui en panne est rouge et nommé ;
+    le nom des autres se lit au survol, ou au clavier avec les flèches.
+  - L’épaisseur d’un lien dit la vitesse du câble, écrite dessus, et la légende l’explique. Sans vitesse lue, le lien
+    reste fin et sans chiffre : pour l’instant, seule la ligne d’une Freebox a la sienne.
   - Une machine isolée ne montre que ses propres liens, chacun avec son débit posé sur lui.
   - Un tunnel VPN y nomme tous ses conteneurs, sans « +1 » ; le type et l’adresse d’un invité restent ensemble.
-  - La carte montre une version allégée qui suit sa taille, pannes d’abord ; le plein écran montre tout.
+  - La carte montre une version allégée qui suit sa taille, pannes d’abord ; le plein écran montre tout. Le plan y prend
+    toute la place : la fiche d’une machine s’y pose au clic, du côté opposé, et repart avec le choix.
   - Zoom sous le pointeur à la molette ou au pincement, déplacement à la souris et au doigt, parcours au clavier.
+  - Relâcher la souris hors du plan ne le laisse plus suivre le survol, et le premier appui du doigt après un glissé
+    compte.
   - Une panne ou une mesure qui change ne déplace rien.
 - **`EXPORT` sur la carte.** Le bouton est à côté de `3D ISO` et `PLAN 2D`, sans passer par le plein écran, et donne
   toujours le schéma complet. Les polices sont dans le fichier : un SVG ouvert seul garde son allure.
 - **Anonymisation complète des exports.** Conteneurs derrière un VPN, textes écrits à la main, domaines publics, volumes,
   services, appareils, IPv6 et numéros de VM ou LXC restaient lisibles ; ils sont maintenant remplacés dans les trois
-  schémas.
+  schémas. Dans le Plan 2D, les logos des services laissent la place à ceux de leur genre.
 - **Bouton actif d’un en-tête de carte.** `3D ISO`, `PLAN 2D` et tout bouton à état gardent leur accent dans les cinq
   styles de titre, survol compris, avec un trait plein en plus de la couleur. Le style `tab` ne le montrait pas du tout.
 - **En-tête : plus de tremblement.** Quand le titre se décode, il garde la largeur de son texte final : les desks, les

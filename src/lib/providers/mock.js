@@ -521,7 +521,17 @@ function buildDemo(lang) {
 			]
 		},
 		flow: DEMO_GRAPH,
-		topology: DEMO_GRAPH,
+		topology: {
+			...DEMO_GRAPH,
+			lineMbps: 2000,
+			containers: [
+				'sonarr radarr prowlarr overseerr bazarr qbittorrent gluetun gluetun-slskd slskd immich nextcloud paperless',
+				'vaultwarden audiobookshelf grafana uptime-kuma miniflux n8n portainer cloudflared'
+			]
+				.join(' ')
+				.split(' ')
+				.map((name) => ({ name, state: 'up', ip: '192.168.1.23' }))
+		},
 		lan: demoLan(pick),
 		'plex-now': {
 			source: 'tautulli',

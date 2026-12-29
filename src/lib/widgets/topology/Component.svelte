@@ -10,7 +10,7 @@
 	import { TOPOLOGY_DETECT } from '#lib/ui/panel-context.js';
 	import { maskTopology } from '#lib/export/mask.js';
 	import { saveExport, serializeSvgElement } from '#lib/export/svg-export.js';
-	import { layoutPlan } from './blueprint.js';
+	import { layoutPlan, planModel } from './blueprint.js';
 	import Blueprint2D from './Blueprint2D.svelte';
 	import PlanDrawing from './PlanDrawing.svelte';
 	import { createScene, isStill } from './scene.js';
@@ -57,6 +57,7 @@
 	);
 
 	let wanted = $state('');
+	let ficheLeft = $state(false);
 	/** Cible verrouillée par un clic, ici ou dans Flux : ni le survol ni le scanner n'y touchent. */
 	const locked = $derived(picked && nodes.some((node) => node.id === picked) ? picked : null);
 	/** Curseur, doigt ou clavier dans la carte : le scanner laisse faire. */
@@ -75,6 +76,11 @@
 		clearTimeout(hoverTimer);
 		nodePick?.toggle(id === locked ? null : id);
 		if (id) wanted = id;
+		// Dans la carte, la fiche se pose sur le plan : du côté où la machine choisie n'est pas.
+		const [at, all] = [stageEl?.querySelector(`[data-id="${CSS.escape(id ?? '')}"]`), stageEl].map(
+			(el) => el?.getBoundingClientRect()
+		);
+		if (at && all) ficheLeft = at.x + at.width / 2 > all.x + all.width / 2;
 	}
 	/** @param {string | null} id */
 	function hover(id) {
@@ -104,6 +110,10 @@
 	const FS_OFF_MS = 600;
 	let viewMode = $state(/** @type {'3d' | '2d'} */ ('3d'));
 	let showLan2d = $state(true);
+	/** Le Plan 2D montre aussi les conteneurs : ceux qui sont tombés comptent. */
+	const downCount = $derived(
+		viewMode === '2d' ? planModel(data).stats.down.length : anomalies.length
+	);
 	/** L'export en cours : ses données, masquées ou non, et le plan qu'il dessine. @type {{ data: any, plan: import('./blueprint.js').Plan | null } | null} */
 	let exporting = $state(null);
 	/** @type {SVGSVGElement | undefined} */
@@ -562,6 +572,7 @@
 	<div
 		class="view"
 		class:flat={viewMode === '2d'}
+		class:card={viewMode === '2d' && !fullscreen}
 		bind:this={view}
 		use:holdNodePick={nodePick}
 		onclick={(event) => {
@@ -673,6 +684,8 @@
 				<aside
 					class="data font-mono"
 					class:alert={down}
+					class:left={ficheLeft}
+					class:away={!locked}
 					aria-label={t('Fiche de {name}', { name: selected.name })}
 				>
 					<span class="data-tab">DATA</span>
@@ -833,13 +846,9 @@
 
 <Panel tag={t('TOPOLOGIE//HOMELAB')} {status} hasData={!!data} {tagAction}>
 	{#snippet aside()}
-		<span
-			class="font-mono text-[.7rem]"
-			class:alarm={anomalies.length}
-			class:text-label={!anomalies.length}
-		>
-			{#if anomalies.length}
-				{t({ one: '{n} ANOMALIE', other: '{n} ANOMALIES' }, { n: anomalies.length })}
+		<span class="font-mono text-[.7rem]" class:alarm={downCount} class:text-label={!downCount}>
+			{#if downCount}
+				{t({ one: '{n} ANOMALIE', other: '{n} ANOMALIES' }, { n: downCount })}
 			{:else}
 				{t({ one: '{n} NŒUD · NOMINAL', other: '{n} NŒUDS · NOMINAL' }, { n: nodes.length })}
 			{/if}
@@ -931,9 +940,9 @@
 					>
 					<ExportMenu onexport={handleExport} />
 				</div>
-				<span class="fs-aside font-mono" class:alarm={anomalies.length}>
-					{#if anomalies.length}
-						{t({ one: '{n} ANOMALIE', other: '{n} ANOMALIES' }, { n: anomalies.length })}
+				<span class="fs-aside font-mono" class:alarm={downCount}>
+					{#if downCount}
+						{t({ one: '{n} ANOMALIE', other: '{n} ANOMALIES' }, { n: downCount })}
 					{:else}
 						{t({ one: '{n} NŒUD · NOMINAL', other: '{n} NŒUDS · NOMINAL' }, { n: nodes.length })}
 					{/if}
@@ -1732,6 +1741,22 @@
 			width: 100%;
 			transform: none;
 		}
+	}
+
+	/* Le plan prend toute la carte. La fiche s'y pose au clic sur une machine, et repart avec le choix. */
+	.view.card .targets,
+	.view.card .data.away {
+		display: none;
+	}
+	.view.card .data {
+		position: absolute;
+		inset: 0 0 0 auto;
+		z-index: 4;
+		width: min(15.5rem, 100%);
+		transform: none;
+	}
+	.view.card .data.left {
+		inset: 0 auto 0 0;
 	}
 
 	/* La page défile là où les cartes s'empilent : le plan y prend la hauteur que son texte demande. */

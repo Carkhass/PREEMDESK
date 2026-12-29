@@ -468,9 +468,10 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   cliquables ; un clic dans le vide relâche. Glisser au clic gauche ou au clic droit fait pivoter la scène en 3D, et la
   molette ou les boutons loupe (`−` / `%` / `+`, 72 % à 165 %) règlent le zoom. L'onglet **`PLAN 2D`** met
   tout à plat : le réseau en haut, un bloc par hôte avec ses invités dedans, le stockage et le réseau local (`+ LAN`).
-  La carte n'en montre que ce qui s'y lit (hôtes, nombre d'invités, pannes d'abord) ; le bouton plein écran, en bas à
-  droite, donne le plan complet. Survoler une machine ne laisse que ses liens, chacun dans son couloir avec
-  son débit ; un clic la garde isolée. Au repos, un point marque un branchement, un croisement sans point n'en est pas un. Molette,
+  La carte n'en montre que ce qui s'y lit, pannes d'abord ; le bouton plein écran, en bas à droite, donne le plan
+  complet. Les conteneurs Docker y sont des logos chez leur machine : leur nom sort au survol, ou au clavier avec Tab puis
+  les flèches. Un lien épais porte la vitesse de son câble ; fin, elle n'a pas été lue. Survoler une machine ne laisse que ses liens, chacun dans son couloir avec
+  son débit ; un clic la garde isolée et ouvre sa fiche. Au repos, un point marque un branchement, un croisement sans point n'en est pas un. Molette,
   pincement ou `−` / `+` zooment sous le pointeur, glisser déplace, le bouton `%` revient à la taille d'origine ; au
   clavier, Tab, Entrée, puis Échap pour relâcher et fermer.
 - **Exporter un schéma.** Le bouton **`EXPORT`**, à côté des onglets `3D ISO` et `PLAN 2D` et sur la carte Réseau local,

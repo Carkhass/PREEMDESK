@@ -61,6 +61,7 @@ import {
 	createDockerTraffic,
 	createDockerUsage,
 	createPortainer,
+	planContainers,
 	tunnelClients,
 	watchedContainers,
 	withLabelled
@@ -2838,12 +2839,14 @@ function build(config, revision, providers, named, onlyNames = []) {
 			});
 		};
 		found.topology = async () => {
-			const [built, router, stor, pings, place] = await Promise.all([
+			const [built, router, stor, pings, place, docker] = await Promise.all([
 				optional(graph),
 				optional(found.router),
 				optional(proxmox?.storage),
 				optional(ping),
-				optional(places)
+				optional(places),
+				// Déjà relevés pour le graphe : pas une requête de plus.
+				optional(containers)
 			]);
 			if (!built) return built;
 			const list = router?.devices?.list ? nameDevices(router.devices.list, config.devices) : null;
@@ -2852,13 +2855,18 @@ function build(config, revision, providers, named, onlyNames = []) {
 				name: s.name,
 				state: s.state,
 				meta: s.meta ?? '',
-				ip: place?.resolve?.(s.href) ?? ''
+				ip: place?.resolve?.(s.href) ?? '',
+				...(s.icon ? { icon: s.icon } : {})
 			}));
+			const boxed = planContainers(docker, place?.dockerIp);
 			return {
 				...built,
 				...(list ? { lanDevices: { list } } : {}),
 				...(volumes.length ? { volumes } : {}),
-				...(services.length ? { services } : {})
+				...(services.length ? { services } : {}),
+				...(boxed.length ? { containers: boxed } : {}),
+				// La ligne d'une Freebox, en octets par seconde : la seule vitesse que ce relevé connaît.
+				...(router?.maxDown ? { lineMbps: Math.round((router.maxDown * 8) / 1e6) } : {})
 			};
 		};
 		proposal = async () => {
