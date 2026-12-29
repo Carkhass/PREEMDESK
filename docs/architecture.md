@@ -240,9 +240,11 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   même calcul que le serveur) par le contexte `CARD_SOURCE` : `Panel` l'affiche quand les données manquent, et garde son
   menu de source ouvrable, pour qu'une carte tombée puisse lire une autre source. Les cartes qui réunissent plusieurs
   sources n'ont pas de nom unique à montrer.
-- **Changer de desk sans attente** — L'onglet s'affiche actif d'abord (`opening`), les cartes se montent à l'image d'après ; le
-  pointeur sur un onglet monte déjà son desk, caché (`mountDesk`). Un desk caché l'est par `content-visibility: hidden`,
+- **Changer de desk sans attente** — L'onglet s'affiche actif d'abord (`opening`), les cartes se montent à l'image d'après ; l'appui
+  sur un onglet monte déjà son desk, caché (`mountDesk`), mais pas le survol : des cartes interrogent le serveur dès leur montage. Un desk caché l'est par `content-visibility: hidden`,
   pas `display: none` : ses cartes gardent leur taille, au lieu de se mesurer à 0 puis de se refaire en entier au retour.
+  Une taille ne dit donc plus si une carte se voit : une minuterie demande `isHidden` (`src/lib/fx/hidden.js`), les
+  `IntersectionObserver` voient juste, et les animations CSS sont en pause.
   Sans prise en charge du navigateur, `display: none` reste. L'adresse s'écrit une fois le glissement lancé (SvelteKit y lit
   le défilement), et la taille racine se lit une fois par image pour toutes les cartes (`rootRem`, `src/lib/fx/rem.js`).
 - **Recherche de l'en-tête** — Ouverte et repliée sans transition : animer sa largeur refaisait l'en-tête à chaque image, 250 ms

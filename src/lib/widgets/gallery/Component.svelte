@@ -25,7 +25,11 @@
 	/** Les images qui n'ont pas pu être chargées, sautées jusqu'au prochain relevé. @type {string[]} */
 	let broken = $state([]);
 	const images = $derived((data?.images ?? []).filter((image) => !broken.includes(image.id)));
-	const rotation = createRotation(() => images.length, ROTATE_MS);
+	const rotation = createRotation(
+		() => images.length,
+		ROTATE_MS,
+		() => stage
+	);
 	const wanted = $derived(images[rotation.at]);
 	/** @param {Shown} image */
 	const srcOf = (image) =>

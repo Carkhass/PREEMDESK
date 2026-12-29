@@ -25,7 +25,11 @@
 
 	const hidden = $derived(hiddenOf('facts', options.hide));
 	const items = $derived(alternate((data?.items ?? []).filter((item) => !hidden.has(item.kind))));
-	const rotation = createRotation(() => items.length, ROTATE_MS);
+	const rotation = createRotation(
+		() => items.length,
+		ROTATE_MS,
+		() => stage
+	);
 	const fact = $derived(items[rotation.at]);
 	const siblings = $derived(items.filter((item) => item.kind === fact?.kind));
 	const cells = $derived(fact?.kind === 'dyk' ? shardCells(fact.title || fact.text) : []);

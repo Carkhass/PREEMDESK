@@ -1088,7 +1088,7 @@
 		goto(url, { shallow: true, replace: true });
 	}
 
-	/** Monte un desk, encore caché. Le pointeur sur son onglet suffit : le clic trouve les cartes prêtes. @param {number} index */
+	/** Monte un desk, encore caché. Dès l'appui sur son onglet : le clic trouve les cartes prêtes. @param {number} index */
 	function mountDesk(index) {
 		if (!visited.includes(index)) visited = [...visited, index];
 	}
@@ -3178,7 +3178,7 @@
 								{desks}
 								current={opening ?? current}
 								onselect={goToDesk}
-								onapproach={mountDesk}
+								onpress={mountDesk}
 								onadd={data.edit.enabled ? addDesk : undefined}
 								onmanage={data.edit.enabled && !editing ? manageDesks : undefined}
 								onmobile={(index) => (orderDesk = index)}
@@ -3987,6 +3987,12 @@
 			position: absolute;
 			inset: 0;
 			content-visibility: hidden;
+		}
+		/* Ses animations ne se dessinent plus, mais Chromium les faisait encore avancer : environ 1 % d'un cœur. */
+		.desk.off :global(*),
+		.desk.off :global(*::before),
+		.desk.off :global(*::after) {
+			animation-play-state: paused !important;
 		}
 	}
 	/* La carte remplit son rectangle, et devient un conteneur pour adapter son contenu à sa taille. */

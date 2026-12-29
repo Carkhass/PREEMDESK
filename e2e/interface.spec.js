@@ -195,7 +195,7 @@ test.describe('avec les sources factices', () => {
 
 	/** Deux desks chargés de cartes qui se mesurent. */
 	const twoDesks = () => {
-		const cards = ['node', 'storage', 'topology', 'services', 'traffic', 'calendar']
+		const cards = ['node', 'storage', 'topology', 'services', 'traffic', 'alerts']
 			.map((type, i) => `{ type: ${type}, x: ${(i % 3) * 20}, y: ${i < 3 ? 0 : 20}, w: 20, h: 20 }`)
 			.join(', ');
 		const desk = (/** @type {string} */ id) =>
@@ -203,7 +203,7 @@ test.describe('avec les sources factices', () => {
 		return original.replace(/ {2}desks:[^]*/, `  desks: [${desk('un')}, ${desk('deux')}]\n`);
 	};
 
-	test('changer de desk : l’onglet répond avant le montage des cartes, le survol les monte sans rien ouvrir', async ({
+	test('changer de desk : l’onglet répond avant le montage des cartes, l’appui les monte, le survol non', async ({
 		page
 	}) => {
 		await configure(page, twoDesks());
@@ -227,7 +227,15 @@ test.describe('avec les sources factices', () => {
 		await page.goto('/?desk=un');
 		await ready(page);
 		await expect(page.locator('.desk.off .card')).toHaveCount(0);
+		// Passer sur l'onglet ne monte rien et ne demande rien au serveur ; appuyer prépare les cartes.
+		/** @type {string[]} */
+		const asked = [];
+		page.on('request', (request) => asked.push(request.url()));
 		await tab.hover();
+		await page.waitForTimeout(500);
+		await expect(page.locator('.desk.off .card')).toHaveCount(0);
+		expect(asked.filter((url) => /\/api\/(?!version|widgets)/.test(url))).toEqual([]);
+		await page.mouse.down();
 		await expect(page.locator('.desk.off .card')).toHaveCount(6);
 		await expect(page).toHaveURL(/desk=un/);
 		await expect(tab).not.toHaveAttribute('aria-current');
@@ -257,6 +265,54 @@ test.describe('avec les sources factices', () => {
 		await expect(page).toHaveURL(/desk=un/);
 		await expect(page.locator('.track.sliding')).toHaveCount(0);
 		await expect(page.locator('.desk:not(.off) .card').first()).toBeVisible();
+	});
+
+	test('un desk caché ne travaille plus : aucune de ses cartes ne change au repos', async ({
+		page
+	}) => {
+		await configure(page, twoDesks());
+		await page.goto('/?desk=un');
+		await ready(page);
+		await page.locator('.desk-btn', { hasText: 'deux' }).click();
+		await expect(page).toHaveURL(/desk=deux/);
+		await expect(page.locator('.track.sliding')).toHaveCount(0);
+		// Le temps que l'arrivée se pose, puis plus que le pas du scanner de la Topologie (3,5 s).
+		await page.waitForTimeout(1500);
+		const changed = await page.evaluate(
+			() =>
+				new Promise((done) => {
+					/** @type {string[]} */
+					const seen = [];
+					const watch = new MutationObserver((list) => {
+						for (const { target, type } of list) {
+							const element = target instanceof Element ? target : target.parentElement;
+							if (element?.closest('.desk.off'))
+								seen.push(
+									`${type} ${element.closest('.card')?.querySelector('.title')?.textContent}`
+								);
+						}
+					});
+					watch.observe(document.body, {
+						subtree: true,
+						childList: true,
+						attributes: true,
+						characterData: true
+					});
+					setTimeout(() => done([...new Set(seen)]), 4500);
+				})
+		);
+		expect(changed).toEqual([]);
+		const running = await page.evaluate(
+			() =>
+				document
+					.getAnimations()
+					.filter(
+						({ effect, playState }) =>
+							playState === 'running' &&
+							/** @type {KeyframeEffect} */ (effect).target?.closest('.desk.off')
+					).length
+		);
+		expect(running).toBe(0);
 	});
 
 	test('un desk caché ou qui s’en va ne prend jamais le focus', async ({ page }) => {
