@@ -333,7 +333,7 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   (`src/lib/widgets/summary.js`, un résumé par type, l'état relevé par les données : torrent bloqué, onduleur sur
   batterie), utile aussi à l'interface texte, au mode e-ink et aux cartes repliées en chiffres ; `LabelsView.svelte`
   (dock, une étiquette par ligne tant que tout tient puis des puces en colonnes régulières, crans, ZEN avec la carte
-  Services, sa matrice plafonnée, fiche de survol, pistes, branchement, alerte qui naît) ; la scène est une grille
+  Services, sa matrice plafonnée (carrée en `S`, au plus 2:3 sur toute la largeur de sa colonne en `L`), fiche de survol, pistes, branchement, alerte qui naît) ; la scène est une grille
   calculée (`sceneLayout`, `src/lib/widgets/scene.js`) qu'elles remplissent sans trou ni défilement, rangées de même
   hauteur, carte large sur deux colonnes, dernière de rangée étirée, chaque carte au-dessus de son minimum
   (`CARD_SIZES`) ; plus de place : la plus ancienne non gardée se referme et le dit ; au-dessus de 1 180 px la vue

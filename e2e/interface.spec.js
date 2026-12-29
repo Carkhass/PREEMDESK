@@ -133,6 +133,74 @@ test.describe('avec les sources factices', () => {
 		await expect(page.locator('.search-chain')).toBeVisible();
 	};
 
+	test('Services : la matrice de l’accueil est plus haute en L qu’en S, sans remplir sa colonne', async ({
+		page
+	}) => {
+		test.setTimeout(120_000);
+		/** @param {'sm' | 'lg'} size @param {number} count @param {number} width @param {number} height @param {string} [desk] */
+		const measure = async (size, count, width, height, desk = 'vue') => {
+			await page.setViewportSize({ width, height });
+			await page.goto(`/?desk=${desk}&serviceSize=${size}`);
+			const cells = page.locator('.registry .cells').filter({ visible: true });
+			await expect(cells.locator('i')).toHaveCount(count);
+			await page.waitForTimeout(400);
+			return cells.evaluate((grid) => {
+				const box = grid.getBoundingClientRect();
+				const summary = /** @type {HTMLElement} */ (grid.closest('.summary'));
+				const cell = /** @type {HTMLElement} */ (grid.firstElementChild).getBoundingClientRect();
+				return {
+					width: box.width,
+					height: Math.round(box.height),
+					column: summary.clientWidth,
+					cell: cell.width / cell.height,
+					cut: summary.scrollHeight - summary.clientHeight,
+					scroll: document.documentElement.scrollHeight - innerHeight
+				};
+			});
+		};
+		for (const count of [51, 12]) {
+			const items = Array.from(
+				{ length: count },
+				(_, i) => `      - { name: exemple-${i}, href: "${FAKE}/exemple-${i}" }\n`
+			).join('');
+			await configure(
+				page,
+				original
+					.replace('services: []\n', `services:\n  - group: Test\n    items:\n${items}`)
+					.replace('type: kvm', 'type: services')
+			);
+			for (const [width, height, stretched] of [
+				[2560, 1440, 749],
+				[1920, 1080, 535],
+				[1280, 720, Infinity]
+			]) {
+				const where = `${count} services, ${width} px`;
+				const small = await measure('sm', count, width, height);
+				const large = await measure('lg', count, width, height);
+				for (const m of [small, large]) {
+					expect(m.cut, `${where} : rien de coupé`).toBeLessThanOrEqual(1);
+					expect(m.scroll, `${where} : pas de défilement`).toBeLessThanOrEqual(0);
+				}
+				expect(large.width, `${where} : toute la colonne`).toBeGreaterThan(large.column - 2);
+				expect(large.cell, `${where} : cases presque carrées`).toBeLessThan(1.5);
+				expect(large.cell, `${where} : cases presque carrées`).toBeGreaterThan(0.67);
+				if (count === 51) {
+					expect(large.height, `${where} : plus haute`).toBeGreaterThan(small.height * 1.2);
+					expect(large.height, `${where} : pas étirée`).toBeLessThan(stretched * 0.6);
+				}
+			}
+			// Au-dessus des tuiles et sur un desk, les deux tailles gardent la même matrice.
+			for (const [width, height, desk] of /** @type {const} */ ([
+				[1024, 1000, 'vue'],
+				[1920, 1080, 'labo']
+			])) {
+				const small = await measure('sm', count, width, height, desk);
+				const large = await measure('lg', count, width, height, desk);
+				expect(large.height, `${count} services, ${desk}`).toBe(small.height);
+			}
+		}
+	});
+
 	test('glissement entre deux desks : aucun titre de carte coupé, dans les cinq styles', async ({
 		page
 	}) => {

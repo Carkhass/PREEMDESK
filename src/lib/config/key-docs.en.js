@@ -97,7 +97,7 @@ export const DOCS_EN = {
 		'Open service links inside a lightbox overlay without leaving the dashboard. Services with rejected certificates (self-signed, expired) still open in a new tab. Default: false.',
 	'appearance.servicesXl': 'Legacy setting (replaced by serviceSize: lg).',
 	'appearance.serviceSize':
-		'Tile size on the Services card: sm (single-line register, default) or lg (2-row tiles; md accepted as alias).',
+		'Tile size on the Services card: sm (single-line register, default) or lg (2-row tiles, plus a taller matrix on the home of the label view; md accepted as alias).',
 	'appearance.serviceGroupBy':
 		'true (default): group Services by manager (Proxmox, Portainer, other). false: single flat list or grid.',
 	'appearance.serviceCompactPods':

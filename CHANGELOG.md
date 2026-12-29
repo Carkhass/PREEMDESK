@@ -27,6 +27,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   styles de titre, survol compris, avec un trait plein en plus de la couleur. Le style `tab` ne le montrait pas du tout.
 - **En-tête : plus de tremblement.** Quand le titre se décode, il garde la largeur de son texte final : les desks, les
   boutons et l’heure ne sautent plus de quelques pixels à chaque relais avec le logo.
+- **Services dans `POULS`.** En tuiles `L`, la matrice du bilan prend toute la largeur de sa colonne et gagne en hauteur
+  (près de 40 % avec une cinquantaine de services). En `S`, elle reste compacte.
 - **Services en anglais.** Le groupe `AUTRES` s’appelle maintenant `OTHER`.
 - **Ligne sous le titre.** L’espace manquait entre la version et le point médian (`V0.13.3 · PVE-01`).
 - **KVM : actions ATX plus sûres.**
