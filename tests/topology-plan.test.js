@@ -171,6 +171,37 @@ test('plan 2D : un couloir par lien, au repos comme pour chaque machine isolée'
 			}
 });
 
+test('plan 2D : chaque bout de lien tient à un bloc ou à son réseau, sur une ou plusieurs rangées', () => {
+	const demo = fetchMockWidgets(['topology']).topology.data;
+	const { data: eight } = markedHomelab({ hosts: 8, guests: 3, lan: 30 });
+	for (const [name, data] of Object.entries({ demo, six: wiredHomelab(), eight })) {
+		/** @type {Set<number>} */
+		const seen = new Set();
+		// L’export, le plein écran, puis des fenêtres et des cartes de plus en plus étroites.
+		for (const [width, height, lite] of /** @type {const} */ ([
+			[2400, 1350, false],
+			[1951, 1204, false],
+			[1000, 1500, false],
+			[600, 1500, false],
+			[1900, 1000, true],
+			[900, 500, true],
+			[700, 900, true],
+			[500, 1100, true]
+		])) {
+			const made = plan(data, { width, height, lite, foot: 40 });
+			const core = new Set(made.model.core.map((/** @type {any} */ n) => n.id));
+			seen.add(new Set(made.tiles.filter((o) => core.has(o.id)).map((o) => o.y)).size);
+			for (const id of [undefined, ...made.model.nodes.map((/** @type {any} */ n) => n.id)])
+				assert.deepEqual(
+					linkFaults(made, id).bad.filter((one) => one.startsWith('bout orphelin')),
+					[],
+					`${name} ${width}×${height}, ${id ?? 'repos'}`
+				);
+		}
+		assert.ok(seen.has(1) && seen.has(2), `${name} : une et deux rangées d’équipements`);
+	}
+});
+
 test('plan 2D : ni lien ni pastille sur la légende, le titre ou l’état du système', () => {
 	const demo = fetchMockWidgets(['topology']).topology.data;
 	const { data: eight } = markedHomelab({ hosts: 8, guests: 3, lan: 30 });

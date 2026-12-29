@@ -9,6 +9,7 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   réseau local. Le texte prend la place disponible, sans jamais être coupé.
   - De l’air entre les blocs, et un couloir par lien : deux liens ne se longent jamais de près et se croisent à angle
     droit, l’un sous l’autre. Un point marque un vrai branchement.
+  - Des équipements réseau sur plusieurs rangées restent tous reliés à la box.
   - Aucun lien ni débit ne passe sur la légende, le titre ou l’état du système.
   - Une machine isolée ne montre que ses propres liens, chacun avec son débit posé sur lui.
   - Un tunnel VPN y nomme tous ses conteneurs, sans « +1 » ; le type et l’adresse d’un invité restent ensemble.

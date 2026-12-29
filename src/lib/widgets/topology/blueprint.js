@@ -859,7 +859,12 @@ function network(
 	if (router && core.length) {
 		const pts = descend(router, 0, bus, outer);
 		s.links.push({ pts, color: SECC, net: 'bus', ids: [router.id] });
-		const xs = [pts[pts.length - 1][0], ...mids.filter((_, i) => core[i].ri === 0)];
+		const xs = [
+			pts[pts.length - 1][0],
+			...mids.filter((_, i) => core[i].ri === 0),
+			// Les rangées suivantes se branchent dans la marge.
+			...(single ? [] : [outer])
+		];
 		s.links.push({
 			pts: [
 				[Math.min(...xs), bus],
@@ -880,7 +885,8 @@ function network(
 			)
 				return;
 			const pts = descend(o, 0, bus, outer);
-			const x = router.x + router.w / 2;
+			// Là où la box le rejoint : sous elle, ou dans la marge.
+			const x = router.ri === last ? router.x + router.w / 2 : outer;
 			s.links.push({
 				pts: [...pts, [x, bus]],
 				color: SECC,

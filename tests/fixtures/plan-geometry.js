@@ -79,13 +79,22 @@ export function linkFaults(plan, id) {
 		for (const o of pills.slice(i + 1))
 			if (over(p, o, 0)) bad.add(`pastille sur pastille : ${p.net}`);
 	});
-	// Un bout de trait tient toujours à quelque chose : un bloc, ou son propre réseau.
+	// Un bout de trait tient toujours à un bloc, ou à un trait du même réseau qui repart ailleurs : deux pistes qui
+	// partent ensemble du même vide ne se tiennent pas l'une l'autre.
 	for (const { net, pts } of wires)
 		for (const [x, y] of [pts[0], pts[pts.length - 1]]) {
 			const held = boxes.some((o) => over({ x, y, w: 0, h: 0 }, o, -1));
-			const joined =
-				all.filter((s) => s.net === net && over({ x, y, w: 0, h: 0 }, s, -1)).length > 1;
-			if (!held && !joined) bad.add(`bout orphelin : ${net}`);
+			const ways = new Set(
+				all
+					.filter((s) => s.net === net && over({ x, y, w: 0, h: 0 }, s, -1))
+					.flatMap((s) => [
+						...(s.x < x - 1 ? ['gauche'] : []),
+						...(s.x + s.w > x + 1 ? ['droite'] : []),
+						...(s.y < y - 1 ? ['haut'] : []),
+						...(s.y + s.h > y + 1 ? ['bas'] : [])
+					])
+			);
+			if (!held && ways.size < 2) bad.add(`bout orphelin : ${net}`);
 		}
 	return {
 		bad: [...bad],
