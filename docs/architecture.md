@@ -482,7 +482,8 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   famille ne tient qu'à un trait, en haut d'un hôte ou d'un panneau (`stripe`), à gauche d'un équipement (`edge`) ; seule
   une panne teinte le bloc, avec une croix pour ne pas dépendre de la couleur.
 - **Plan 2D : logos, conteneurs et câbles** — Fait (maquette gv-1, déc. 2026) : `logoFor` prend le logo du nom de la
-  machine, sinon celui de son seul service, sinon celui de son genre (`KIND_LOGOS`). `planContainers` (`portainer.js`)
+  machine, sinon celui de son seul service, sinon celui de son genre (`KIND_LOGOS`). Dans
+  les tuiles qui n'ont qu'un nom, il prend la place libre, à la même taille pour toutes (`growLogos`). `planContainers` (`portainer.js`)
   ne donne que le nom, l'état et l'adresse de l'hôte Docker, tirés du relevé déjà fait pour le graphe ; `placeContainers`
   les range chez la machine qui porte cette adresse (Docker sur l'hôte même : une tuile « Docker » de plus). Un nœud du
   graphe qui est aussi un conteneur (tunnel, VPN) n'est pas dessiné deux fois (`homes`). Une machine à conteneurs prend

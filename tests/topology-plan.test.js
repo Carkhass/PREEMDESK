@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { maskTopology } from '../src/lib/export/mask.js';
-import { layoutPlan, NAME, SEC } from '../src/lib/widgets/topology/blueprint.js';
+import { layoutPlan, LOGO, NAME, SEC } from '../src/lib/widgets/topology/blueprint.js';
 import { focusLinks } from '../src/lib/widgets/topology/lanes.js';
 import { fetchMockWidgets } from '#lib/providers/mock.js';
 import { planContainers } from '#lib/providers/portainer.js';
@@ -296,6 +296,23 @@ test('plan 2D : un logo par conteneur, celui en panne nommé, à toutes les tail
 	// Sans conteneurs lus, rien de vide à leur place.
 	assert.equal(marks(plan(hidden)).length, 0);
 	assert.equal(plan(hidden).model.stats.down.length, 0);
+});
+
+test('plan 2D : un logo seul avec son nom grandit, à la même taille partout et sans déborder', () => {
+	for (const [width, height] of [
+		[1395, 457],
+		[1250, 400]
+	]) {
+		const made = plan(wiredHomelab(), { width, height, lite: true, foot: 38, tools: 160 });
+		const alone = made.tiles.filter((o) => o.sub && !o.cell && o.rows.length === 1);
+		const sizes = new Set(alone.map((o) => o.rows[0].size ?? LOGO));
+		assert.ok(alone.length > 5, `${width}`);
+		assert.equal(sizes.size, 1, `${width}`);
+		const [size] = sizes;
+		assert.ok(size > LOGO, `${width} : ${size}`);
+		assert.ok(alone.every((o) => size <= o.h && o.rows[0].items[0].x > size));
+		assert.deepEqual(faults(made), [], `${width}`);
+	}
 });
 
 test('plan 2D : un câble n’est épais que de sa vitesse lue, écrite dessus', () => {

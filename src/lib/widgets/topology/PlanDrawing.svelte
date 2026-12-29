@@ -1,7 +1,7 @@
 <script>
 	import { t } from '#lib/i18n/t.js';
 	import { LOGOS } from '../services/logos.js';
-	import { heat, LOGO, NX, PX, RED_TEXT, thickness } from './blueprint.js';
+	import { heat, LOGO, NX, PX, RED_TEXT, SMALL_LOGO, thickness } from './blueprint.js';
 	import { focusLinks } from './lanes.js';
 
 	/**
@@ -90,7 +90,7 @@
 					...m,
 					key: `${tile.id}/${row.top}/${i}`,
 					x: tile.x + PX + m.x,
-					y: tile.y + (row.top ?? 0) + (row.h - LOGO) / 2
+					y: tile.y + (row.top ?? 0) + (row.h - SMALL_LOGO) / 2
 				}))
 			);
 			return marks.length ? [{ tile, marks }] : [];
@@ -101,7 +101,7 @@
 		if (!mark) return null;
 		const text = `${mark.name} · ${said(mark.state).toLowerCase()}`;
 		const w = text.length * 15.6 * 0.6 + 20;
-		const x = Math.max(4, Math.min(s.width - w - 4, mark.x + LOGO / 2 - w / 2));
+		const x = Math.max(4, Math.min(s.width - w - 4, mark.x + SMALL_LOGO / 2 - w / 2));
 		return { text, x, y: Math.max(4, mark.y - 36), w, down: mark.state === 'down' };
 	});
 	/** Les flèches passent d'un logo à l'autre : la touche Tab ne s'arrête qu'une fois par machine. @param {KeyboardEvent} event @param {string} id */
@@ -158,9 +158,10 @@
 	/** @type {string} */ id,
 	/** @type {number} */ x,
 	/** @type {number} */ y,
-	/** @type {string | undefined} */ color
+	/** @type {string | undefined} */ color,
+	/** @type {number} */ size
 )}
-	<g class="cw-logo" transform="translate({x},{y})" style:--logo={color}>
+	<g class="cw-logo" transform="translate({x},{y}) scale({size / 24})" style:--logo={color}>
 		{#each LOGOS[id] ?? LOGOS.service as shape, i (i)}<path
 				class={shape[0]}
 				d={shape.slice(2)}
@@ -261,7 +262,7 @@
 		>
 			<path data-panel class="frame" d={cut(p, 12)} {...paint(p.down, 'block')} />
 			{@render stripe(p, p.down ? 'var(--color-red)' : p.color)}
-			{@render logo(p.logo, p.x + PX, p.y + 8, shade(p.down ? 'down' : 'up'))}
+			{@render logo(p.logo, p.x + PX, p.y + 6.5, shade(p.down ? 'down' : 'up'), LOGO - 4)}
 			{#each p.titles as title, i (i)}
 				<text
 					x={p.x + PX + NX}
@@ -321,7 +322,10 @@
 				{@const base = r.base ?? 0}
 				{#if r.dot}{@render mark(r.dot, 18.5, base - 5, r.small === true)}{/if}
 				{#if r.mark}{@render mark(r.mark, c.w - PX - 5.5, base - 7.2, false)}{/if}
-				{#if r.logo}{@render logo(r.logo, PX, base - 7.5 - LOGO / 2, shade(r.mark))}{/if}
+				{#if r.logo}
+					{@const size = r.size ?? LOGO}
+					{@render logo(r.logo, PX, base - 7.5 - size / 2, shade(r.mark), size)}
+				{/if}
 				{#if r.tag}
 					<rect
 						x={PX + r.tag.x}
@@ -391,13 +395,13 @@
 						class="frame"
 						x={m.x - 3}
 						y={m.y - 3}
-						width={LOGO + 6}
-						height={LOGO + 6}
+						width={SMALL_LOGO + 6}
+						height={SMALL_LOGO + 6}
 						fill={m.state === 'down' ? '#2a0b0e' : 'transparent'}
 						stroke={m.state === 'down' ? 'var(--color-red)' : 'none'}
 						stroke-width="1.8"
 					/>
-					{@render logo(m.id, m.x, m.y, shade(m.state))}
+					{@render logo(m.id, m.x, m.y, shade(m.state), SMALL_LOGO)}
 				</g>
 			{/each}
 		</g>

@@ -13,7 +13,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   - Aucun lien ni débit ne passe sur la légende, le titre ou l’état du système.
   - Fonds et cadres neutres : la couleur d’une famille ne tient plus qu’à un trait au bord de son bloc. Une panne prend
     tout le bloc en rouge, avec une croix.
-  - Un logo par machine et par service, celui de son genre quand le service n’est pas connu.
+  - Un logo par machine et par service, celui de son genre quand le service n’est pas connu. Il grandit dans une tuile
+    qui n’a que son nom à montrer.
   - Les conteneurs Docker se montrent en logos chez l’invité ou l’hôte qui les porte. Celui en panne est rouge et nommé ;
     le nom des autres se lit au survol, ou au clavier avec les flèches.
   - L’épaisseur d’un lien dit la vitesse du câble, écrite dessus, et la légende l’explique. Sans vitesse lue, le lien

@@ -20,11 +20,15 @@ export const SEC = 15.6;
 export const CW = 0.6;
 export const PX = 13;
 /** Un logo devant un nom, l'écart compris, et la place de l'état au bout de la ligne. */
-export const LOGO = 24;
+export const LOGO = 32;
 export const NX = LOGO + 8;
 const MARK = 20;
 /** La case d'un logo de conteneur. */
-const CASE = 32;
+const CASE = 38;
+/** Et le logo dedans. */
+export const SMALL_LOGO = 30;
+/** De combien un logo grandit au plus dans une tuile qui n'a que son nom. */
+const LOGO_GROW = 16;
 const PY = 9;
 const M = 18;
 const GAP = 10;
@@ -130,8 +134,8 @@ const LAN_CATEGORIES = /** @type {Record<string, () => string>} */ ({
 /**
  * @typedef {{ text: string, x: number, size: number, fill: string, weight?: number, anchor?: string, role?: string }} Item
  * @typedef {{ id: string, x: number, name: string, state: string, node?: string }} Mark Le logo d'un conteneur ; `node` : la machine du graphe qu'il est aussi.
- * @typedef {{ items: Item[], h: number, logo?: string, mark?: string, dot?: string, small?: boolean, tag?: { x: number, w: number }, bars?: { x: number, y: number, w: number, h: number, pct: number }[], logos?: Mark[], base?: number, top?: number }} Row
- * `logo` : devant le nom ; `mark` : l'état, au bout de la ligne ; `dot` : l'état, devant.
+ * @typedef {{ items: Item[], h: number, logo?: string, mark?: string, dot?: string, small?: boolean, tag?: { x: number, w: number }, bars?: { x: number, y: number, w: number, h: number, pct: number }[], logos?: Mark[], base?: number, top?: number, size?: number }} Row
+ * `logo` : devant le nom, `size` : sa taille s'il a grandi ; `mark` : l'état, au bout de la ligne ; `dot` : l'état, devant.
  * @typedef {{ id: string, w: number, rows: Row[], py: number, min: number, color: string, down: boolean, off?: boolean, label?: string, pick?: boolean, sub?: boolean, cell?: boolean, flat?: boolean, top?: boolean, edge?: boolean, gate?: number[] }} Tile
  * `edge` : un trait de sa couleur au bord gauche ; `top` : ses lignes partent du haut ; `flat` : sans fond ni cadre.
  * @typedef {{ x: number, y: number, w: number, h: number }} Box
@@ -501,7 +505,7 @@ function logoRows(list, iw) {
 		row([], CASE, {
 			logos: list.slice(r * per, (r + 1) * per).map((c, i) => ({
 				id: logoOf(c),
-				x: (i * iw) / per + (iw / per - LOGO) / 2,
+				x: (i * iw) / per + (iw / per - SMALL_LOGO) / 2,
 				name: c.name,
 				state: c.state,
 				node: c.node
@@ -1183,7 +1187,8 @@ function lay(model, { bays: groups, deep, under, columns, detail }, W, H, f, roo
 		detail > 1 ? 16 : 12,
 		Math.max(8, ...model.bays.flatMap((b) => b.guests.map((g) => g.name.length)))
 	);
-	const guestMin = longest * NAME * CW + NX + MARK + PX * 2 + 1;
+	// Là où une tuile n'a que son nom, un peu de largeur en plus laisse grandir son logo (`growLogos`).
+	const guestMin = longest * NAME * CW + NX + MARK + PX * 2 + (detail === 2 ? LOGO_GROW - 2 : 1);
 	const soloMin = detail > 1 ? 250 : 190;
 	const rows = [];
 	for (const bays of groups) {
@@ -1532,6 +1537,27 @@ function chips(model, W, H, f, room, told) {
 }
 
 /**
+ * Une tuile qui n'a que son nom donne sa place libre à son logo. Toutes de la même taille : celle qui va à la plus serrée.
+ * @param {Sheet['tiles']} tiles
+ */
+function growLogos(tiles) {
+	const alone = tiles.filter((o) => o.sub && !o.cell && o.rows.length === 1 && o.rows[0].logo);
+	const extra = Math.min(
+		LOGO_GROW,
+		...alone.map((o) => {
+			const [{ items }] = o.rows;
+			const used = NX + wOf(items[0].text, items[0].size) + MARK + 6;
+			return Math.min(o.h - 12 - LOGO, o.w - PX * 2 - used);
+		})
+	);
+	if (extra <= 0) return;
+	for (const { rows } of alone) {
+		rows[0].size = LOGO + extra;
+		rows[0].items = rows[0].items.map((item) => ({ ...item, x: item.x + extra }));
+	}
+}
+
+/**
  * Là où un lien se branche sur le bus de son réseau : un point le dit, un croisement sans point n'est qu'un passage.
  * @param {Sheet['links']} links
  */
@@ -1675,6 +1701,7 @@ export function layoutPlan(
 		: airy();
 	if (!found) return null;
 	const { sheet: s, detail } = found;
+	growLogos(s.tiles);
 	const footY = s.height - (foot * s.f) / 2 - 4;
 	const footText = footOf(model, lite, s.width - tools * s.f - M * 2);
 	const last = footText.at(-1);
