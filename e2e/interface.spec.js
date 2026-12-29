@@ -187,6 +187,151 @@ test.describe('avec les sources factices', () => {
 		}
 	});
 
+	test.describe('le menu de source d’une carte', () => {
+		const SOURCES = `providers:
+  pve-a: { kind: proxmox, url: "http://127.0.0.1:9", token: "a@pam!b=c", node: a }
+  pve-b: { kind: proxmox, url: "http://127.0.0.1:9", token: "a@pam!b=c", node: b }
+  veilleur: { kind: glances, url: "http://127.0.0.1:9" }
+  quai-a: { kind: portainer, url: "http://127.0.0.1:9", key: exemple }
+  quai-b: { kind: portainer, url: "http://127.0.0.1:9", key: exemple }
+  murs: { kind: gallery, from: folder }
+  photos: { kind: gallery, from: immich, url: "http://127.0.0.1:9", key: exemple }
+`;
+		/** Un desk avec une carte par source nommée. @param {import('@playwright/test').Page} page @param {string[][]} cards @param {string} [sources] */
+		async function open(page, cards, sources = SOURCES) {
+			const widgets = cards.map(
+				([type, source], i) =>
+					`{ type: ${type}, sources: [${source}], x: ${(i % 3) * 20}, y: ${Math.floor(i / 3) * 20}, w: 20, h: 20 }`
+			);
+			await configure(
+				page,
+				`title: LAB\nlocale: fr-FR\n${sources}services: []\nlayouts:\n  desktop:\n    plateau: { cols: 60, rows: 40 }\n    widgets: [${widgets.join(', ')}]\n`
+			);
+			await page.setViewportSize({ width: 1600, height: 900 });
+			await page.goto('/');
+		}
+		/** Le nom cliquable d'une source, et le menu qu'il ouvre. @param {import('@playwright/test').Page} page @param {string} name */
+		const trigger = (page, name) =>
+			page.getByRole('button', { name: `Source : ${name}. Changer de source` });
+		const menu = (/** @type {import('@playwright/test').Page} */ page) =>
+			page.getByRole('group', { name: 'Source de la carte' }).filter({ visible: true });
+		/** Les sources écrites, par type de carte. @param {import('@playwright/test').Page} page @param {string} type */
+		async function written(page, type) {
+			const { layouts } = parse(await (await page.request.get(`${FAKE}/config`)).text());
+			return layouts.desktop.widgets
+				.filter((/** @type {any} */ card) => card.type === type)
+				.map((/** @type {any} */ card) => card.sources.join(' + '));
+		}
+
+		test('toutes les sources prises : il s’ouvre, et les prises ne se choisissent pas', async ({
+			page
+		}) => {
+			const nodes = ['pve-a', 'pve-b', 'veilleur'];
+			const docks = ['quai-a', 'quai-b'];
+			await open(page, [...nodes.map((s) => ['node', s]), ...docks.map((s) => ['containers', s])]);
+			let writes = 0;
+			page.on('request', (r) => (writes += r.url().endsWith('/api/config') ? 1 : 0));
+
+			// Des cases à cocher : la sienne seule, quelle que soit la source.
+			for (const own of ['veilleur', 'pve-a']) {
+				await trigger(page, own).click();
+				await expect(menu(page).getByRole('checkbox')).toHaveCount(3);
+				await expect(menu(page).getByRole('checkbox', { checked: true })).toHaveCount(1);
+				await expect(menu(page).getByText('déjà sur ce desk')).toHaveCount(2);
+				for (const other of nodes.filter((name) => name !== own)) {
+					const box = menu(page).getByRole('checkbox', { name: `${other} ` });
+					await expect(box).toHaveAccessibleName(/déjà sur ce desk/);
+					await expect(box).toHaveAttribute('aria-disabled', 'true');
+					await box.click({ force: true });
+					await expect(box).not.toBeChecked();
+				}
+				await page.keyboard.press('Escape');
+				await expect(menu(page)).toHaveCount(0);
+			}
+
+			// Un seul choix : le bouton de l'autre ne fait rien, la source actuelle reste marquée.
+			await trigger(page, 'quai-a').click();
+			await expect(menu(page).getByRole('button', { pressed: true })).toHaveText(/quai-a/);
+			const other = menu(page).getByRole('button', { name: /quai-b.*déjà sur ce desk/ });
+			await other.click({ force: true });
+			await expect(menu(page)).toBeVisible();
+			await page.keyboard.press('Escape');
+
+			await page.waitForTimeout(500);
+			expect(writes).toBe(0);
+			expect(await written(page, 'node')).toEqual(nodes);
+			expect(await written(page, 'containers')).toEqual(docks);
+		});
+
+		test('une source libre se choisit et s’écrit, sans les prises', async ({ page }) => {
+			await open(page, [
+				['node', 'pve-a'],
+				['node', 'pve-b'],
+				['containers', 'quai-a']
+			]);
+			await trigger(page, 'pve-a').click();
+			await menu(page).getByRole('checkbox', { name: /pve-b/ }).click({ force: true });
+			await menu(page)
+				.getByRole('checkbox', { name: /veilleur/ })
+				.click();
+			await page.keyboard.press('Escape');
+			await expect.poll(() => written(page, 'node')).toEqual(['pve-a + veilleur', 'pve-b']);
+
+			await trigger(page, 'quai-a').click();
+			await menu(page)
+				.getByRole('button', { name: /quai-b/ })
+				.click();
+			await expect.poll(() => written(page, 'containers')).toEqual(['quai-b']);
+		});
+
+		test('une seule source déclarée : pas de menu', async ({ page }) => {
+			const alone = SOURCES.split('\n').filter((line) => !/pve-b|veilleur|quai/.test(line));
+			await open(page, [['node', 'pve-a']], alone.join('\n'));
+			await expect(page.locator('.card .title')).toContainText('PVE-A');
+			await expect(page.locator('.source-trigger')).toHaveCount(0);
+		});
+
+		test('Galerie : la source prise se voit dans la roue crantée, sans se choisir', async ({
+			page
+		}) => {
+			// Le dossier d'images n'existe pas : la réponse le remplace, pour que la carte montre sa roue.
+			await page.route('**/api/widgets/gallery*', (route) =>
+				route.fulfill({
+					json: { status: 'ok', data: { source: 'murs', from: 'folder', images: [] } }
+				})
+			);
+			await open(page, [
+				['gallery', 'murs'],
+				['gallery', 'photos']
+			]);
+			const option = async () => {
+				const card = page.locator('.card:visible', { hasText: 'GALERIE' }).first();
+				const gear = card.getByRole('button', { name: 'Options de la carte' });
+				await expect(async () => {
+					await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+					await card.hover();
+					await gear.click({ timeout: 1000 });
+				}).toPass();
+				const select = page.locator('.gear-panel select:visible').first();
+				await expect(select).toHaveValue('murs');
+				return select.locator('option[value="photos"]');
+			};
+			const taken = await option();
+			await expect(taken).toBeDisabled();
+			await expect(taken).toHaveText(/déjà sur ce desk/);
+
+			// Une vue en étiquettes ne compte que ses propres cartes : la même source y reste libre.
+			await page.request.put(`${FAKE}/config`, {
+				data: `${await (await page.request.get(`${FAKE}/config`)).text()}  desks:\n    - { id: vue, name: VUE, labels: { home: [gallery@murs] } }\n`
+			});
+			await page.waitForTimeout(1000);
+			await page.goto('/?desk=vue');
+			const free = await option();
+			await expect(free).toBeEnabled();
+			await expect(free).not.toHaveText(/déjà sur ce desk/);
+		});
+	});
+
 	test('incident : la languette, le tiroir et l’alerte disent le même nombre', async ({ page }) => {
 		// Un tunnel tombe avec trois services, chacun son conteneur et sa tuile, et un conteneur sans tuile.
 		const carriers = { Sonarr: 'sonarr', Radarr: 'radarr', Console: 'pikvm' };

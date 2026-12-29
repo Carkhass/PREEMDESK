@@ -2553,7 +2553,7 @@
 		if (deskViews[current]?.labels && !slot.home) return null;
 		const gallery = slot.type === 'gallery';
 		const instances = (gallery ? data.edit.galleries : data.edit.sources) ?? [];
-		// Une source déjà affichée par une autre carte du desk ne se propose pas : jamais deux fois la même.
+		// Une source déjà affichée par une autre carte du desk se montre sans se choisir : jamais deux fois la même.
 		// Dans une vue en étiquettes, une galerie ne compte que celles de la vue : la carte du desk d'origine y reste
 		// cachée derrière sa copie, et l'écarter empêcherait d'y revenir.
 		const cards =
@@ -2563,18 +2563,21 @@
 					)
 				: liveLayout.widgets;
 		const free = new Set(freeSources(slot.type, cards, instances, slot.index));
-		const choices = gallery
-			? data.edit.galleries
-					.filter((choice) => free.has(choice.name))
-					.map((choice) => ({ ...choice, label: galleryLabel(choice) }))
-			: sourceChoices(slot.type, instances).filter((choice) => free.has(choice.name));
-		if (choices.length < 2) return null;
+		// Celles de la carte restent les siennes, même si une autre les lit aussi (fichier écrit à la main).
+		const named = parseDataKey(slot.key).sources;
+		const selected = named.length ? named : [cardSource({ type: slot.type }, instances) ?? ''];
+		const all = gallery
+			? data.edit.galleries.map((choice) => ({ ...choice, label: galleryLabel(choice) }))
+			: sourceChoices(slot.type, instances);
+		if (all.length < 2) return null;
+		const choices = all.map((choice) => ({
+			...choice,
+			taken: !free.has(choice.name) && !selected.includes(choice.name)
+		}));
 		const busy = sourceBusy === slot.key;
 		const error = sourceErrors[slot.key] ?? '';
 		if (CARD_SOURCES[slot.type]?.mode === 'merge') {
 			// Plusieurs sources cochées : la carte les réunit, dans l'ordre du fichier.
-			const named = parseDataKey(slot.key).sources;
-			const selected = named.length ? named : [cardSource({ type: slot.type }, instances) ?? ''];
 			return {
 				choices,
 				selected,

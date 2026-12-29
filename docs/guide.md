@@ -172,7 +172,8 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Carte à onglets.** Plusieurs cartes dans la place d'une seule (charge, flux, sorties…) : + ONGLETS les choisit en
   mode édition, et le navigateur se souvient de l'onglet ouvert.
 - **Une carte par source.** Deux hyperviseurs, deux cartes : le nom de la source, dans le titre, ouvre le choix. Hors
-  ligne aussi : la carte tombée garde le nom de sa source, et peut passer à une autre.
+  ligne aussi : la carte tombée garde le nom de sa source, et peut passer à une autre. Une source qu'une autre carte
+  du desk montre reste dans la liste, « déjà sur ce desk », sans pouvoir être choisie.
 - **Combien de fois poser une carte (règle des cartes).** Une carte à **source unique** (Conteneurs, Onduleur, Météo,
   Box, Maison, API…) se pose **une fois par source et par desk** : sans `sources:`, elle lit la première source
   déclarée, et la bibliothèque propose une ligne distincte pour chaque source qui n'est pas encore sur le desk. Une

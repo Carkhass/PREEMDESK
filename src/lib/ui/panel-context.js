@@ -5,9 +5,9 @@ export const BARE_PANEL = Symbol('panneau sans étiquette');
  * Clé de contexte : le choix de la source d'une carte et ce qu'ouvre son titre, posés par la page
  * autour de chaque carte.
  * `selected` : les sources cochées, pour une carte qui en réunit plusieurs ; `choose` écrit
- * les sources qu'on lui passe.
+ * les sources qu'on lui passe ; `taken` : une autre carte du desk la lit déjà, elle se voit sans se choisir.
  * @typedef {{
- *   choices: { name: string, kind: string, label?: string }[],
+ *   choices: { name: string, kind: string, label?: string, taken?: boolean }[],
  *   selected?: string[],
  *   busy: boolean,
  *   error: string,

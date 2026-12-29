@@ -136,7 +136,7 @@ Things Preemdesk does out of the box—or that are worth knowing about.
   snap to card edges, or toggle **HEADER TOP / BOTTOM** (moving `NET//FEED` to the opposite edge).
 - **Tabbed cards.** Stack multiple cards into one slot via **+ TABS** in Edit mode; the active tab is remembered.
 - **Multi-instance cards.** Multiple hypervisors or NASes get separate cards—click the source name in the title to
-  choose.
+  choose. A source another card on the desk already shows stays listed as “already on this desk” and can't be picked.
 - **Card placement rule.** A **single-source** card (Containers, UPS, Weather, Router, Home, API…) can be placed
   **once per source, per desk**: without `sources:`, it reads the first declared source, and the library offers a
   separate entry for every remaining source not yet on that desk. A **multi-source** card (Counters, Network, Calendar,

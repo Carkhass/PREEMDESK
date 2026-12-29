@@ -33,7 +33,9 @@
 		}
 		const { selected } = picker;
 		if (!selected || picker.busy) return;
-		const names = picker.choices.map(({ name }) => name).filter((name) => checked.includes(name));
+		const names = picker.choices
+			.filter(({ name, taken }) => !taken && checked.includes(name))
+			.map(({ name }) => name);
 		if (!names.length) return;
 		if (names.length !== selected.length || names.some((name) => !selected.includes(name)))
 			picker.choose(names);
@@ -41,6 +43,7 @@
 
 	/** @param {string} name */
 	function choose(name) {
+		if (picker.choices.some((choice) => choice.name === name && choice.taken)) return;
 		menu?.hidePopover();
 		if (name.toUpperCase() !== current.toUpperCase()) picker.choose([name]);
 	}
@@ -56,6 +59,8 @@
 	onbeforetoggle={beforeToggle}
 	ontoggle={place}
 >
+	{#snippet mention()}<span class="taken">{t('déjà sur ce desk')}</span>{/snippet}
+
 	<p class="head cw-label">{picker.selected ? t('Sources') : t('Source')}</p>
 	{#each picker.choices as choice (choice.name)}
 		{#if picker.selected}
@@ -65,12 +70,14 @@
 					type="checkbox"
 					value={choice.name}
 					bind:group={checked}
+					aria-disabled={choice.taken || undefined}
+					onclick={(event) => choice.taken && event.preventDefault()}
 					disabled={picker.busy || (checked.length === 1 && checked[0] === choice.name)}
 				/>
 				<span
 					>{choice.name}{#if choice.kind !== choice.name}<span class="kind">
 							· {choice.kind}</span
-						>{/if}</span
+						>{/if}{#if choice.taken}{@render mention()}{/if}</span
 				>
 			</label>
 		{:else}
@@ -79,13 +86,16 @@
 				class="cw-card-action"
 				aria-pressed={choice.name.toUpperCase() === current.toUpperCase()}
 				disabled={picker.busy}
+				aria-disabled={choice.taken || undefined}
 				onclick={() => choose(choice.name)}
 			>
-				{choice.label ?? choice.name}{#if !choice.label && choice.kind !== choice.name}<span
-						class="kind"
-					>
-						· {choice.kind}</span
-					>{/if}
+				<span
+					>{choice.label ?? choice.name}{#if !choice.label && choice.kind !== choice.name}<span
+							class="kind"
+						>
+							· {choice.kind}</span
+						>{/if}{#if choice.taken}{@render mention()}{/if}</span
+				>
 			</button>
 		{/if}
 	{/each}
@@ -130,7 +140,20 @@
 		color: #fff;
 		font-weight: 700;
 	}
+	/* Prise par une autre carte : grisée par la couleur, pas par l'opacité, pour rester lisible. */
+	.menu :global(.cw-card-action:is([aria-disabled='true'], :has([aria-disabled='true']))) {
+		color: var(--color-label);
+		cursor: not-allowed;
+	}
+	.taken {
+		display: block;
+		color: var(--color-label);
+		font-size: 0.62rem;
+		font-weight: 400;
+		font-style: italic;
+	}
 	.kind {
+		margin-left: 0.4em;
 		color: var(--color-label);
 		font-weight: 400;
 	}

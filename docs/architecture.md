@@ -240,6 +240,9 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   même calcul que le serveur) par le contexte `CARD_SOURCE` : `Panel` l'affiche quand les données manquent, et garde son
   menu de source ouvrable, pour qu'une carte tombée puisse lire une autre source. Les cartes qui réunissent plusieurs
   sources n'ont pas de nom unique à montrer.
+- **Source déjà sur le desk** — `pickerFor` donne au menu toutes les sources possibles et marque `taken` celles d'une autre
+  carte (`freeSources`) : dès deux sources déclarées, le nom reste cliquable et le menu dit pourquoi l'une ne se choisit
+  pas. `aria-disabled` plutôt que `disabled`, pour que le clavier l'atteigne et que la mention soit lue.
 - **Notes** — Une carte, un fichier Markdown (`options.file`, `notes.md` par défaut) dans `config/notes/`, hors du YAML et hors
   git. `notes.dir` pointe ailleurs : un coffre Obsidian monté dans le conteneur, ou tout dossier de `.md`, sans rien imposer.
   Le fichier est lu à chaque relevé, écrit d'un coup ; une version plus récente n'est jamais écrasée sans le dire. L'API n'accepte

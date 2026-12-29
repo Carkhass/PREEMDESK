@@ -118,7 +118,11 @@
 						onchange={(event) => picker.choose([event.currentTarget.value])}
 					>
 						{#each picker.choices as choice (choice.name)}
-							<option value={choice.name}>{choice.label ?? choice.name}</option>
+							<option value={choice.name} disabled={choice.taken}
+								>{choice.label ?? choice.name}{choice.taken
+									? ` · ${t('déjà sur ce desk')}`
+									: ''}</option
+							>
 						{/each}
 					</select>
 				</label>

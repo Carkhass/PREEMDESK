@@ -84,6 +84,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   les relevés gardés par le serveur, et un relevé seul se montre par un point.
 - **Passage d’un desk à l’autre.** Le haut des titres de cartes n’est plus coupé pendant le glissement (styles à cheval,
   gravé et onglet), mode édition compris.
+- **Source d’une carte.** Son nom reste cliquable quand toutes les sources sont déjà sur le desk : le menu les montre
+  toutes, et celles d’une autre carte portent « déjà sur ce desk », sans pouvoir être choisies.
 
 ## 0.13.3 — 28 décembre 2026
 
