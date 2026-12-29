@@ -194,6 +194,9 @@ const ROLES = {
 	broker: 'Messages'
 };
 
+/** Le rôle d'un nœud, d'après son genre seul. @param {string} kind */
+export const roleName = (kind) => t(ROLES[kind] ?? 'Nœud');
+
 const SEVERITIES = ['info', 'warning', 'critical'];
 const DEFAULT_SERVICE_SEVERITY = 'warning';
 
@@ -296,8 +299,14 @@ function nodeView(config, state) {
 		id: config.id,
 		kind: config.kind,
 		name: nodeName,
-		role: [t(ROLES[config.kind] ?? 'Nœud'), typeLabel].filter(Boolean).join(' · '),
+		role: [roleName(config.kind), typeLabel].filter(Boolean).join(' · '),
 		sub: [config.label, typeLabel, shortIp(ip), metric, volume?.value].filter(Boolean).join(' · '),
+		// Les morceaux de `sub`, séparés : le Plan 2D réserve la place de ce qui bouge, l'export masque ce qui est écrit
+		// à la main. `measure` et `stored` valent `null` quand la config n'en demande pas, vide quand la source se tait.
+		type: typeLabel,
+		label: config.label ?? '',
+		measure: config.metric ? String(metric ?? '') : null,
+		stored: config.volume ? String(volume?.value ?? '') : null,
 		ip: ip || '',
 		state: nodeState,
 		unwatched,
