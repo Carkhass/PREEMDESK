@@ -78,7 +78,11 @@
 			<input type="checkbox" bind:checked={anonymized} />
 			<span>
 				<strong>{t('Anonymiser le schéma')}</strong>
-				<small>{t('Masque IP, MAC, domaines privés et noms d’hôtes.')}</small>
+				<small
+					>{t(
+						'Remplace les noms, adresses, numéros et textes écrits à la main ; garde les rôles, les états et les mesures.'
+					)}</small
+				>
 			</span>
 		</label>
 		<div class="btns cw-chain">

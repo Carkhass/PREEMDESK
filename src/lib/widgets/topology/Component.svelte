@@ -8,12 +8,11 @@
 	import ExportMenu from '#lib/ui/ExportMenu.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import { TOPOLOGY_DETECT } from '#lib/ui/panel-context.js';
-	import {
-		downloadSvgAsPng,
-		serializeSvgElement,
-		triggerDownload
-	} from '#lib/export/svg-export.js';
+	import { maskTopology } from '#lib/export/mask.js';
+	import { saveExport, serializeSvgElement } from '#lib/export/svg-export.js';
+	import { layoutPlan } from './blueprint.js';
 	import Blueprint2D from './Blueprint2D.svelte';
+	import PlanDrawing from './PlanDrawing.svelte';
 	import { createScene, isStill } from './scene.js';
 
 	/**
@@ -96,8 +95,6 @@
 
 	/** @type {SVGSVGElement | undefined} */
 	let svg = $state();
-	/** @type {SVGSVGElement | undefined} */
-	let bpSvg = $state();
 	/** @type {ReturnType<typeof createScene> | undefined} */
 	let scene;
 	let zoom = $state(1);
@@ -107,7 +104,10 @@
 	const FS_OFF_MS = 600;
 	let viewMode = $state(/** @type {'3d' | '2d'} */ ('3d'));
 	let showLan2d = $state(true);
-	let exportingAnon = $state(false);
+	/** L'export en cours : ses données, masquées ou non, et le plan qu'il dessine. @type {{ data: any, plan: import('./blueprint.js').Plan | null } | null} */
+	let exporting = $state(null);
+	/** @type {SVGSVGElement | undefined} */
+	let exportSvg = $state();
 	let fullscreen = $state(false);
 	let fsBooted = $state(false);
 	let fsClosing = $state(false);
@@ -266,39 +266,59 @@
 		else openFullscreen(triggerEl);
 	}
 
+	/** La taille d'un export, quelle que soit celle de la carte. */
+	const EXPORT_2D = { width: 2400, height: 1350 };
+	const EXPORT_3D = { width: 1600, height: 1000 };
+	/** @param {any} shown */
+	function exportPlan(shown) {
+		const at = (k = 1) =>
+			layoutPlan(shown, {
+				width: EXPORT_2D.width * k,
+				height: EXPORT_2D.height * k,
+				showLan: showLan2d
+			});
+		const plan = at();
+		// Un très grand homelab élargit sa feuille plutôt que de réduire son texte.
+		return plan && plan.namePx < 16 ? at(Math.min(1.7, 16 / plan.namePx)) : plan;
+	}
 	/**
-	 * Exporte la scène active (3D ISO ou Plan 2D) en SVG ou PNG avec anonymisation optionnelle.
+	 * Exporte la vue choisie en SVG ou en PNG : redessinée à part, entière, sans le zoom ni la sélection de l'écran.
 	 * @param {'svg' | 'png'} format
 	 * @param {boolean} anonymized
 	 */
 	async function handleExport(format, anonymized) {
-		if (viewMode === '2d') {
-			exportingAnon = anonymized;
+		const flat = viewMode === '2d';
+		const shown = anonymized ? maskTopology(data) : data;
+		exporting = { data: shown, plan: flat ? exportPlan(shown) : null };
+		/** @type {ReturnType<typeof createScene> | undefined} */
+		let drawn;
+		try {
 			await tick();
-			try {
-				if (!bpSvg) throw new Error(t('SVG absent'));
-				const out = serializeSvgElement(bpSvg, {
-					title: `PREEMDESK // ${t('PLAN 2D')}`,
-					stampTag: anonymized ? t('ANONYMISÉ') : ''
-				});
-				const stamp = new Date().toISOString().slice(0, 10);
-				const name = `preemdesk-topology-2d-${stamp}.${format}`;
-				if (format === 'svg') triggerDownload(name, out.svg);
-				else await downloadSvgAsPng(name, out.svg, out.width, out.height);
-			} finally {
-				exportingAnon = false;
+			if (!exportSvg) throw new Error(t('SVG absent'));
+			if (!flat) {
+				drawn = createScene(exportSvg, { onhover() {}, onpick() {}, onzoom() {} });
+				// Les logos se posent d'après les noms : masqués, ils les trahiraient.
+				drawn.update(shown.nodes, shown.links, options.logos && !anonymized);
+				await new Promise((resolve) => setTimeout(resolve, 60));
 			}
-			return;
+			const plan = exporting.plan;
+			const out = serializeSvgElement(exportSvg, {
+				title: `PREEMDESK // ${flat ? t('PLAN 2D') : t('TOPOLOGIE 3D')}`,
+				anonymized,
+				...(plan
+					? {
+							pad: 0,
+							background: '#040508',
+							box: { x: 0, y: 0, width: plan.width, height: plan.height },
+							width: Math.round(plan.width / plan.f)
+						}
+					: {})
+			});
+			await saveExport(`preemdesk-topology-${flat ? '2d' : '3d'}`, format, out);
+		} finally {
+			drawn?.destroy();
+			exporting = null;
 		}
-		if (!svg) throw new Error(t('SVG absent'));
-		const out = serializeSvgElement(svg, {
-			title: `PREEMDESK // ${t('TOPOLOGIE 3D')}`,
-			anonymized
-		});
-		const stamp = new Date().toISOString().slice(0, 10);
-		const name = `preemdesk-topology-3d-${stamp}.${format}`;
-		if (format === 'svg') triggerDownload(name, out.svg);
-		else await downloadSvgAsPng(name, out.svg, out.width, out.height);
 	}
 
 	$effect(() => {
@@ -506,7 +526,7 @@
 	const detection = getContext(TOPOLOGY_DETECT);
 </script>
 
-<!-- La carte bascule entre 3D ISO et Plan 2D ; le bouton plein écran et l'export sont dédiés à la maquette et au mode plein écran. -->
+<!-- La carte bascule entre 3D ISO et Plan 2D ; l'export est à côté, ici comme en plein écran. -->
 {#snippet tagAction()}
 	<button
 		type="button"
@@ -522,6 +542,7 @@
 		aria-pressed={viewMode === '2d'}
 		onclick={(e) => setViewMode('2d', e.currentTarget)}>{t('PLAN 2D')}</button
 	>
+	{#if nodes.length}<ExportMenu onexport={handleExport} />{/if}
 	{#if detection?.enabled}
 		<button
 			type="button"
@@ -540,6 +561,7 @@
 	<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
 	<div
 		class="view"
+		class:flat={viewMode === '2d'}
 		bind:this={view}
 		use:holdNodePick={nodePick}
 		onclick={(event) => {
@@ -571,11 +593,8 @@
 			<div class="stage" class:stage-2d={viewMode === '2d'} bind:this={stageEl}>
 				{#if viewMode === '2d'}
 					<Blueprint2D
-						bind:svgEl={bpSvg}
 						bind:showLan={showLan2d}
-						anonymized={exportingAnon}
 						{data}
-						selectedId={selected?.id}
 						isolatedId={wanted || locked ? (selected?.id ?? null) : null}
 						lockedId={locked}
 						{fullscreen}
@@ -847,6 +866,26 @@
 	{/if}
 </Panel>
 
+{#if exporting}
+	<!-- Hors de l'écran, mais dans `.desktop` : l'export y prend les couleurs du thème. -->
+	<div
+		use:portal
+		class="export-sheet"
+		aria-hidden="true"
+		inert
+		style:width="{EXPORT_3D.width}px"
+		style:height="{EXPORT_3D.height}px"
+	>
+		<div class="stage">
+			{#if exporting.plan}
+				<PlanDrawing bind:svgEl={exportSvg} plan={exporting.plan} />
+			{:else}
+				<svg bind:this={exportSvg}></svg>
+			{/if}
+		</div>
+	</div>
+{/if}
+
 {#if fullscreen && nodes.length}
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 	<div
@@ -943,6 +982,12 @@
 			opacity: 1;
 		}
 	}
+	.export-sheet {
+		position: fixed;
+		top: 0;
+		left: -20000px;
+		display: flex;
+	}
 	.alarm {
 		color: var(--color-red);
 	}
@@ -952,6 +997,10 @@
 		min-height: 18rem;
 		display: flex;
 		container-type: inline-size;
+	}
+	/* Le plan se simplifie avec la place : une petite carte n'a pas à déborder. */
+	.view.flat {
+		min-height: 0;
 	}
 	.layout {
 		flex: 1;
@@ -1655,7 +1704,11 @@
 			gap: 0.6rem;
 		}
 		.stage {
+			flex: 1 0 auto;
 			min-height: 15rem;
+		}
+		.stage.stage-2d {
+			min-height: 100%;
 		}
 		/* Elle barrerait tout le bas d'une scène étroite, sur le titre de sa zone. */
 		.orbit-hint {
@@ -1678,6 +1731,17 @@
 			order: 2;
 			width: 100%;
 			transform: none;
+		}
+	}
+
+	/* La page défile là où les cartes s'empilent : le plan y prend la hauteur que son texte demande. */
+	@media (max-width: 1180px) {
+		.stage.stage-2d {
+			min-height: 32rem;
+		}
+		/* Une disposition à la taille de l'écran garde ses cases : la carte ne grandit pas. */
+		:global(.plateau-cell) .stage.stage-2d {
+			min-height: 100%;
 		}
 	}
 

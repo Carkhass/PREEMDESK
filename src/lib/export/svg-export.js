@@ -1,14 +1,11 @@
 import { t } from '#lib/i18n/t.js';
 
 /**
- * Utilitaires d'export SVG / PNG et d'anonymisation déterministe pour Topologie 3D, Mur 2D et Réseau local.
+ * Export SVG et PNG de la Topologie (3D et Plan 2D) et du Réseau local. Le masque des noms est dans `mask.js` : il
+ * s'applique aux données, avant le dessin.
  */
 
-const PRIVATE_OR_LAN_IPV4 =
-	/\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3})\b/g;
-const ANY_IPV4 = /\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b/g;
-const MAC_ADDR = /\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b/gi;
-const LOCAL_DOMAIN = /\b([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:lan|local|home|arpa|internal|intra))\b/gi;
+const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const CSS_VAR_NAMES = [
 	'--acc',
@@ -27,112 +24,9 @@ const CSS_VAR_NAMES = [
 	'--color-green',
 	'--color-warn',
 	'--color-red',
-	'--down-text',
 	'--font-display',
 	'--font-mono'
 ];
-
-/** @type {Record<string, string>} */
-const ROLE_PREFIX = {
-	host: 'node',
-	guest: 'vm',
-	nas: 'nas',
-	router: 'router',
-	proxy: 'proxy',
-	dns: 'dns',
-	vpn: 'vpn',
-	tunnel: 'tunnel',
-	broker: 'broker',
-	device: 'device'
-};
-
-const KEEP_NAMES = new Set([
-	'internet',
-	'homelab',
-	'maison',
-	'wifi',
-	'wi-fi',
-	'lan',
-	'wan',
-	'routeur',
-	'router',
-	'cloudflare',
-	'docker'
-]);
-
-/**
- * Crée un anonymiseur cohérent : un même hôte, IP ou appareil reçoit toujours le même pseudonyme
- * dans tout le schéma exporté (nœuds, liens, fiches, étiquettes).
- */
-export function createAnonymizer() {
-	/** @type {Map<string, string>} */
-	const names = new Map();
-	/** @type {Map<string, string>} */
-	const ips = new Map();
-	/** @type {Map<string, string>} */
-	const macs = new Map();
-	/** @type {Map<string, number>} */
-	const counters = new Map();
-
-	/**
-	 * @param {string} prefix
-	 * @param {Map<string, string>} store
-	 * @param {string} key
-	 * @param {(n: number) => string} format
-	 */
-	const alloc = (prefix, store, key, format) => {
-		const found = store.get(key);
-		if (found) return found;
-		const next = (counters.get(prefix) ?? 0) + 1;
-		counters.set(prefix, next);
-		const value = format(next);
-		store.set(key, value);
-		return value;
-	};
-
-	/** @param {string} ip */
-	const ip = (ip) => alloc('ip', ips, ip, (n) => `192.0.2.${((n - 1) % 250) + 1}`);
-
-	/** @param {string} mac */
-	const mac = (mac) =>
-		alloc(
-			'mac',
-			macs,
-			mac.toLowerCase(),
-			(n) => `02:00:00:00:00:${n.toString(16).padStart(2, '0')}`
-		);
-
-	/**
-	 * @param {string} raw
-	 * @param {string} [kind]
-	 */
-	const name = (raw, kind = 'node') => {
-		const trimmed = String(raw ?? '').trim();
-		if (!trimmed) return trimmed;
-		const low = trimmed.toLowerCase();
-		if (KEEP_NAMES.has(low)) return trimmed;
-		const prefix = ROLE_PREFIX[kind] ?? 'node';
-		return alloc(
-			`n:${prefix}`,
-			names,
-			`${prefix}:${low}`,
-			(n) => `${prefix}-${String(n).padStart(2, '0')}`
-		);
-	};
-
-	/**
-	 * Masque IP, MAC et domaines privés dans un texte libre (statut, bande, sous-titre…).
-	 * @param {string} text
-	 */
-	const scrub = (text) =>
-		String(text ?? '')
-			.replace(MAC_ADDR, (m) => mac(m))
-			.replace(PRIVATE_OR_LAN_IPV4, (addr) => ip(addr))
-			.replace(ANY_IPV4, (addr) => (addr.startsWith('192.0.2.') ? addr : ip(addr)))
-			.replace(LOCAL_DOMAIN, (dom) => `${name(dom.split('.')[0], 'proxy')}.example.invalid`);
-
-	return { ip, mac, name, scrub };
-}
 
 /**
  * Lit les couleurs effectives du thème actif sur le document.
@@ -162,7 +56,6 @@ export function resolveThemeVars(
 		'--color-green': '#2ee67a',
 		'--color-warn': '#ff9f1c',
 		'--color-red': '#ff3b3b',
-		'--down-text': '#ff6b6b',
 		'--font-display': "'Space Grotesk', system-ui, sans-serif",
 		'--font-mono': "'JetBrains Mono', ui-monospace, monospace"
 	};
@@ -187,154 +80,134 @@ export function inlineCssVars(text, vars) {
 }
 
 /**
- * Copie un `<svg>` affiché dans le DOM, résout ses couleurs CSS, ajoute un fond sombre et un cartouche
- * optionnel, et produit une chaîne SVG autonome téléchargeable ou rastérisable en PNG.
+ * Copie un `<svg>` rendu dans la page en un fichier autonome : couleurs résolues, styles recopiés, fond et cartouche.
+ * Rien n'y reste de la page : ni attributs `data-*` ou `aria-*`, ni classes, ni commentaires.
  * @param {SVGSVGElement} sourceSvg
  * @param {{
  *   background?: string,
  *   anonymized?: boolean,
- *   stampTag?: string,
  *   title?: string,
- *   extraCss?: string,
- *   pad?: number
- * }} [options]
+ *   pad?: number,
+ *   box?: { x: number, y: number, width: number, height: number },
+ *   width?: number
+ * }} [options] `box` : ce qu'on garde du dessin, par défaut tout ce qu'il contient ; `width` : la largeur du fichier.
  */
 export function serializeSvgElement(sourceSvg, options = {}) {
 	const vars = resolveThemeVars();
-	const bg = options.background ?? vars['--bg'] ?? '#06070c';
 	const pad = options.pad ?? 24;
-
-	let box = { x: 0, y: 0, width: 1200, height: 720 };
-	try {
-		const b = sourceSvg.getBBox();
-		if (b.width > 10 && b.height > 10) box = b;
-	} catch {
-		const vb = sourceSvg.viewBox?.baseVal;
-		if (vb && vb.width > 10 && vb.height > 10) {
-			box = { x: vb.x, y: vb.y, width: vb.width, height: vb.height };
-		}
-	}
-
+	const box = options.box ?? sourceSvg.getBBox();
 	const vbX = Math.floor(box.x - pad);
 	const vbY = Math.floor(box.y - pad);
 	const vbW = Math.ceil(box.width + pad * 2);
 	const vbH = Math.ceil(box.height + pad * 2 + 28);
+	const width = options.width ?? vbW;
+	const height = Math.round((vbH * width) / vbW);
 
 	const clone = /** @type {SVGSVGElement} */ (sourceSvg.cloneNode(true));
-	clone.removeAttribute('style');
-	clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+	copyStyles(sourceSvg, clone, vars);
+	strip(clone);
+	clone.setAttribute('xmlns', SVG_NS);
 	clone.setAttribute('viewBox', `${vbX} ${vbY} ${vbW} ${vbH}`);
-	clone.setAttribute('width', String(vbW));
-	clone.setAttribute('height', String(vbH));
+	clone.setAttribute('width', String(width));
+	clone.setAttribute('height', String(height));
 
-	// Capture les styles calculés des formes pour que les classes CSS externes restent fidèles.
-	const rules = collectInlineStyles(sourceSvg, clone, vars);
-
-	if (options.anonymized) {
-		const anon = createAnonymizer();
-		for (const node of clone.querySelectorAll('text, tspan')) {
-			if (node.children.length === 0 && node.textContent) {
-				node.textContent = anon.scrub(node.textContent);
-				// Les cartouches courtes (noms simples sans IP) : pseudonymisation si non générique.
-				const trimmed = node.textContent.trim();
-				if (
-					trimmed &&
-					trimmed.length <= 28 &&
-					!/[:/%]|ms$|^\d+$|^0\d \/\//.test(trimmed) &&
-					!/\b(NOMINAL|ONLINE|OFFLINE|NŒUD|NODES|BORDURE|STOCKAGE|VPN|HYPERVISEURS|INTERNET|FREEBOX|RÉPÉTEUR)\b/i.test(
-						trimmed
-					)
-				) {
-					node.textContent = anon.name(trimmed, 'node').toUpperCase();
-				}
-			}
-		}
-	}
-
-	const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
-	const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
-	style.textContent = inlineCssVars(
-		`text { font-family: ${vars['--font-mono']}; } .title { font-family: ${vars['--font-display']}; } ${options.extraCss ?? ''} ${rules}`,
-		vars
-	);
-	defs.appendChild(style);
-	clone.insertBefore(defs, clone.firstChild);
-
-	const backdrop = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+	const backdrop = document.createElementNS(SVG_NS, 'rect');
 	backdrop.setAttribute('x', String(vbX));
 	backdrop.setAttribute('y', String(vbY));
 	backdrop.setAttribute('width', String(vbW));
 	backdrop.setAttribute('height', String(vbH));
-	backdrop.setAttribute('fill', bg);
-	defs.after(backdrop);
+	backdrop.setAttribute('fill', options.background ?? vars['--bg']);
+	clone.insertBefore(backdrop, clone.firstChild);
 
-	const stamp = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+	const stamp = document.createElementNS(SVG_NS, 'text');
 	stamp.setAttribute('x', String(vbX + vbW - 14));
 	stamp.setAttribute('y', String(vbY + vbH - 10));
 	stamp.setAttribute('text-anchor', 'end');
 	stamp.setAttribute('fill', vars['--color-label']);
-	stamp.setAttribute('font-size', '10');
+	stamp.setAttribute('font-size', '14');
 	stamp.setAttribute('font-family', vars['--font-mono']);
 	stamp.textContent = [
 		options.title || 'PREEMDESK // EXPORT',
 		new Date().toISOString().slice(0, 10),
-		options.anonymized ? t('ANONYMISÉ') : options.stampTag || ''
+		options.anonymized ? t('ANONYMISÉ') : ''
 	]
 		.filter(Boolean)
 		.join(' · ');
 	clone.appendChild(stamp);
 
-	const rawXml = new XMLSerializer().serializeToString(clone);
 	return {
-		svg: inlineCssVars(rawXml, vars),
-		width: vbW,
-		height: vbH
+		svg: inlineCssVars(new XMLSerializer().serializeToString(clone), vars),
+		width,
+		height
 	};
 }
 
-/**
- * Recopie `fill`, `stroke`, `stroke-width`, `stroke-dasharray`, `opacity`, `font-size`, `font-weight`
- * calculés sur les nœuds SVG vivants vers le clone exporté.
- * @param {SVGSVGElement} src
- * @param {SVGSVGElement} dst
- * @param {Record<string, string>} vars
- */
-function collectInlineStyles(src, dst, vars) {
-	if (typeof getComputedStyle !== 'function') return '';
-	const srcNodes = src.querySelectorAll('*');
-	const dstNodes = dst.querySelectorAll('*');
-	const PROPS = [
-		'fill',
-		'fill-opacity',
-		'stroke',
-		'stroke-width',
-		'stroke-opacity',
-		'stroke-dasharray',
-		'opacity',
-		'font-size',
-		'font-weight',
-		'font-family',
-		'letter-spacing',
-		'text-anchor',
-		'dominant-baseline'
-	];
-	for (let i = 0; i < srcNodes.length && i < dstNodes.length; i += 1) {
-		const s = srcNodes[i];
-		const d = /** @type {SVGElement} */ (dstNodes[i]);
-		const cs = getComputedStyle(s);
-		if (cs.display === 'none' || cs.visibility === 'hidden') {
-			d.setAttribute('display', 'none');
-			continue;
+const STYLES = [
+	'fill',
+	'fill-opacity',
+	'stroke',
+	'stroke-width',
+	'stroke-opacity',
+	'stroke-dasharray',
+	'stroke-linecap',
+	'stroke-linejoin',
+	'paint-order',
+	'opacity',
+	'font-size',
+	'font-weight',
+	'font-family',
+	'letter-spacing',
+	'text-anchor',
+	'dominant-baseline'
+];
+
+/** `color(srgb …)`, que rend un `color-mix()`, ne se lit pas hors des navigateurs récents. @param {string} value */
+export const plainColor = (value) =>
+	value.replace(
+		/color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.e-]+))?\)/g,
+		(_, r, g, b, a) => {
+			const rgb = [r, g, b].map((v) => Math.round(Number(v) * 255)).join(', ');
+			return a === undefined ? `rgb(${rgb})` : `rgba(${rgb}, ${a})`;
 		}
-		for (const p of PROPS) {
-			const val = cs.getPropertyValue(p);
-			if (!val) continue;
-			if (p === 'opacity' && val === '1') continue;
-			if (p === 'stroke' && val === 'none' && !d.hasAttribute('stroke')) continue;
-			d.style.setProperty(p, inlineCssVars(val, vars));
+	);
+
+/**
+ * Recopie les styles calculés des formes affichées, et retire du clone celles qui ne se voient pas.
+ * @param {SVGSVGElement} src @param {SVGSVGElement} dst @param {Record<string, string>} vars
+ */
+function copyStyles(src, dst, vars) {
+	const from = [...src.querySelectorAll('*')];
+	const to = /** @type {SVGElement[]} */ ([...dst.querySelectorAll('*')]);
+	/** @type {SVGElement[]} */
+	const hidden = [];
+	from.forEach((node, i) => {
+		const style = getComputedStyle(node);
+		if (style.display === 'none' && !node.closest('defs')) {
+			hidden.push(to[i]);
+			return;
+		}
+		const css = STYLES.flatMap((name) => {
+			const value = style.getPropertyValue(name);
+			return value ? [`${name}:${plainColor(inlineCssVars(value, vars))}`] : [];
+		});
+		to[i].setAttribute('style', css.join(';'));
+	});
+	for (const node of hidden) node.remove();
+}
+
+/** @param {SVGSVGElement} svg */
+function strip(svg) {
+	for (const node of [svg, ...svg.querySelectorAll('*')]) {
+		for (const { name } of [...node.attributes]) {
+			if (/^(data-|aria-)|^(class|role|tabindex)$/.test(name)) node.removeAttribute(name);
 		}
 	}
-	return '';
+	svg.removeAttribute('style');
+	const comments = document.createTreeWalker(svg, NodeFilter.SHOW_COMMENT);
+	/** @type {Node[]} */
+	const list = [];
+	while (comments.nextNode()) list.push(comments.currentNode);
+	for (const comment of list) comment.parentNode?.removeChild(comment);
 }
 
 /**
@@ -343,7 +216,7 @@ function collectInlineStyles(src, dst, vars) {
  * @param {string} content
  * @param {string} mime
  */
-export function triggerDownload(filename, content, mime = 'image/svg+xml;charset=utf-8') {
+function triggerDownload(filename, content, mime = 'image/svg+xml;charset=utf-8') {
 	const blob = new Blob([content], { type: mime });
 	downloadBlob(filename, blob);
 }
@@ -352,7 +225,7 @@ export function triggerDownload(filename, content, mime = 'image/svg+xml;charset
  * @param {string} filename
  * @param {Blob} blob
  */
-export function downloadBlob(filename, blob) {
+function downloadBlob(filename, blob) {
 	const url = URL.createObjectURL(blob);
 	const link = document.createElement('a');
 	link.href = url;
@@ -370,7 +243,7 @@ export function downloadBlob(filename, blob) {
  * @param {number} width
  * @param {number} height
  */
-export async function downloadSvgAsPng(filename, svgString, width, height) {
+async function downloadSvgAsPng(filename, svgString, width, height) {
 	const scale = 2;
 	const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
 	const url = URL.createObjectURL(svgBlob);
@@ -381,6 +254,9 @@ export async function downloadSvgAsPng(filename, svgString, width, height) {
 			el.onerror = reject;
 			el.src = url;
 		});
+		// WebKit rend une première fois sans les polices embarquées : on lui laisse le temps de les décoder.
+		await /** @type {HTMLImageElement} */ (img).decode().catch(() => {});
+		await new Promise((resolve) => setTimeout(resolve, 120));
 		const canvas = document.createElement('canvas');
 		canvas.width = Math.max(1, Math.round(width * scale));
 		canvas.height = Math.max(1, Math.round(height * scale));
@@ -395,4 +271,18 @@ export async function downloadSvgAsPng(filename, svgString, width, height) {
 	} finally {
 		URL.revokeObjectURL(url);
 	}
+}
+
+/**
+ * Enregistre un schéma, polices comprises : le fichier se lit pareil hors de l'app, et sur une machine qui ne les a pas.
+ * @param {string} name Sans date ni extension.
+ * @param {'svg' | 'png'} format
+ * @param {{ svg: string, width: number, height: number }} out
+ */
+export async function saveExport(name, format, out) {
+	const { fontFaces } = await import('./fonts.js');
+	const svg = out.svg.replace(/^(<svg[^>]*>)/, `$1<style>${await fontFaces()}</style>`);
+	const file = `${name}-${new Date().toISOString().slice(0, 10)}.${format}`;
+	if (format === 'svg') triggerDownload(file, svg);
+	else await downloadSvgAsPng(file, svg, out.width, out.height);
 }

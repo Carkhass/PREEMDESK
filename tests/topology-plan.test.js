@@ -1,0 +1,135 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { maskTopology } from '../src/lib/export/mask.js';
+import { focusLinks, layoutPlan, NAME, SEC } from '../src/lib/widgets/topology/blueprint.js';
+import { markedHomelab } from './fixtures/homelab.js';
+
+/** @typedef {NonNullable<ReturnType<typeof layoutPlan>>} Plan */
+
+/** @param {any} data @param {Partial<Parameters<typeof layoutPlan>[1]>} [options] @returns {Plan} */
+const plan = (data, options) => {
+	const made = layoutPlan(data, { width: 2500, height: 1290, foot: 38, tools: 200, ...options });
+	assert.ok(made);
+	return made;
+};
+/** @param {Plan} made */
+const places = (made) =>
+	JSON.stringify([
+		made.tiles.map(({ id, x, y, w, h }) => [id, x, y, w, h]),
+		made.panels.map(({ id, x, y, w, h }) => [id, x, y, w, h]),
+		made.links.map((link) => link.pts)
+	]);
+/** Ce qui déborde ou se chevauche. @param {Plan} made */
+const faults = (made) => {
+	/** @type {string[]} */
+	const bad = [];
+	for (const tile of made.tiles) {
+		if (tile.x < 0 || tile.y < 0 || tile.x + tile.w > made.width || tile.y + tile.h > made.height)
+			bad.push(`hors de la feuille : ${tile.id}`);
+		for (const row of tile.rows) {
+			if ((row.base ?? 0) > tile.h + 1) bad.push(`sous le bord : ${tile.id}`);
+			const spans = row.items
+				.map((item) => {
+					const width = item.text.length * item.size * 0.6;
+					return item.anchor === 'end' ? [item.x - width, item.x] : [item.x, item.x + width];
+				})
+				.sort((a, b) => a[0] - b[0]);
+			spans.forEach(([from, to], i) => {
+				if (from < -1 || to > tile.w - 25) bad.push(`coupé : ${tile.id}`);
+				if (i && from < spans[i - 1][1] - 0.5) bad.push(`texte sur texte : ${tile.id}`);
+			});
+		}
+	}
+	const blocks = [...made.tiles.filter((tile) => !tile.cell), ...made.panels];
+	blocks.forEach((a, i) => {
+		for (const b of blocks.slice(i + 1))
+			if (a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y)
+				bad.push(`${a.id} sur ${b.id}`);
+	});
+	for (const link of made.links)
+		for (let i = 1; i < link.pts.length; i += 1) {
+			const [[ax, ay], [bx, by]] = [link.pts[i - 1], link.pts[i]];
+			for (const b of blocks)
+				if (
+					Math.min(ax, bx) < b.x + b.w - 1.5 &&
+					Math.max(ax, bx) > b.x + 1.5 &&
+					Math.min(ay, by) < b.y + b.h - 1.5 &&
+					Math.max(ay, by) > b.y + 1.5
+				)
+					bad.push(`lien à travers ${b.id}`);
+		}
+	return bad;
+};
+
+test('masque : le plan garde ses rôles, ses états et ses liens', () => {
+	const { data } = markedHomelab();
+	data.nodes.at(-1).state = 'down';
+	const masked = maskTopology(data);
+	assert.equal(masked.nodes.at(-1)?.state, 'down');
+	assert.equal(masked.links.length, data.links.length);
+	const [real, fake] = [data, masked].map((d) =>
+		plan(d).model.bays.map((bay) => bay.guests.length)
+	);
+	assert.deepEqual(fake, real);
+});
+
+test('plan 2D : lisible et sans recouvrement, du homelab vide à huit hôtes', () => {
+	for (const size of [
+		{ hosts: 0, guests: 0 },
+		{ hosts: 1, guests: 2 },
+		{ hosts: 3, guests: 4 },
+		{ hosts: 1, guests: 20 },
+		{ hosts: 8, guests: 3, lan: 30 }
+	])
+		for (const view of [
+			{},
+			{ showLan: true },
+			{ width: 600, height: 420, lite: true },
+			{ width: 380, height: 160, lite: true }
+		]) {
+			const { data } = markedHomelab(size);
+			const made = plan(data, view);
+			assert.deepEqual(faults(made), [], JSON.stringify({ ...size, ...view }));
+			if ('lite' in view) assert.ok(made.namePx >= 11.6, `noms à ${made.namePx}`);
+			else if (size.hosts < 8) {
+				assert.ok(made.namePx >= 20, `noms à ${made.namePx}`);
+				assert.ok(SEC / (NAME / made.namePx) >= 15);
+			}
+		}
+	// Sans box, sans tunnel, sans NAS, et des noms de 40 lettres.
+	const { data } = markedHomelab();
+	data.nodes = data.nodes.filter((/** @type {any} */ n) => !/router|tunnel|nas/.test(n.kind));
+	for (const node of data.nodes) node.name = 'serveur-de-sauvegarde-du-grenier-nord-01';
+	assert.deepEqual(faults(plan(data)), []);
+});
+
+test('plan 2D : une panne ou une mesure ne déplace rien', () => {
+	for (const view of [
+		{},
+		{ width: 600, height: 420, lite: true },
+		{ width: 380, height: 160, lite: true }
+	]) {
+		const { data } = markedHomelab();
+		const before = places(plan(data, view));
+		const guest = data.nodes.find((/** @type {any} */ n) => n.kind === 'guest');
+		Object.assign(guest, { state: 'down', cpu: null, ram: null });
+		const host = data.nodes.find((/** @type {any} */ n) => n.kind === 'host');
+		Object.assign(host, { cpu: 100, ram: 100 });
+		for (const link of data.links) link.rate = 987654321;
+		assert.equal(places(plan(data, view)), before, JSON.stringify(view));
+		Object.assign(host, { state: 'off', switchedOff: true, cpu: null, ram: null });
+		assert.equal(places(plan(data, view)), before, 'hôte éteint');
+	}
+});
+
+test('plan 2D : isoler une machine trace chacun de ses liens', () => {
+	const { data } = markedHomelab();
+	const made = plan(data);
+	const proxy = data.nodes.find((/** @type {any} */ n) => n.kind === 'proxy');
+	const traces = focusLinks(made, proxy.id);
+	assert.equal(
+		traces.length,
+		data.links.filter((/** @type {any} */ l) => l.from === proxy.id).length
+	);
+	assert.ok(traces.every((trace) => trace.pts.length > 1));
+});

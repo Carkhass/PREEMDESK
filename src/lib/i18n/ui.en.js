@@ -2998,8 +2998,8 @@ export const UI_EN = {
 	'Options d’export': 'Export options',
 	EXPORTER: 'EXPORT',
 	'Anonymiser le schéma': 'Anonymize diagram',
-	'Masque IP, MAC, domaines privés et noms d’hôtes.':
-		'Hides IPs, MACs, private domains, and hostnames.',
+	'Remplace les noms, adresses, numéros et textes écrits à la main ; garde les rôles, les états et les mesures.':
+		'Replaces names, addresses, numbers and hand-written text; keeps roles, states and measurements.',
 	'TÉLÉCHARGER SVG': 'DOWNLOAD SVG',
 	'TÉLÉCHARGER PNG': 'DOWNLOAD PNG',
 	'Topologie totale 2D sur mur technique': 'Full 2D architecture wall topology',
@@ -3661,16 +3661,17 @@ export const UI_EN = {
 	'RÉPÉTEUR{signal}': 'REPEATER{signal}',
 	ANONYMISÉ: 'ANONYMISED',
 	'SYSTÈME NOMINAL': 'ALL SYSTEMS NOMINAL',
-	'STOCKAGE // NAS': 'STORAGE // NAS',
+	'SANS HÔTE': 'NO HOST',
+	ESPACE: 'SPACE',
+	'AUCUN INVITÉ': 'NO GUESTS',
+	'NFS / SAUVEGARDE': 'NFS / BACKUP',
+	'+{n} services': { one: '+{n} service', other: '+{n} services' },
+	'{n} hors ligne': { one: '{n} offline', other: '{n} offline' },
+	'Afficher les appareils du réseau local (LAN)': 'Show local network devices (LAN)',
 	'SVG absent': 'SVG missing',
 	'Télés & Médias': 'TVs & Media',
 	'Téléphones & Tablettes': 'Phones & Tablets',
 	'Réseau & Wi-Fi': 'Network & Wi-Fi',
-	'01 // BORDURE WAN & CŒUR RÉSEAU': '01 // WAN EDGE & CORE NETWORK',
-	'02 // CLUSTER COMPUTE & INVITÉS (ARBRE HORIZONTAL)':
-		'02 // COMPUTE CLUSTER & GUESTS (HORIZONTAL TREE)',
-	'03 // STOCKAGE & PÉRIPHÉRIE LAN': '03 // STORAGE & LAN DEVICES',
-	'STOCKAGE / NFS / BACKUP': 'STORAGE / NFS / BACKUP',
 	'plages privées (défaut)': 'private ranges (default)',
 	"proxies {proxies}, une connexion d'eux sans X-Forwarded-For est extérieure":
 		'proxies {proxies}, a connection from them without X-Forwarded-For counts as external',
@@ -3802,13 +3803,6 @@ export const UI_EN = {
 	},
 	'{n} hôtes': { one: '{n} host', other: '{n} hosts' },
 	'Plus de place : {names} refermées.': 'No room left: {names} closed.',
-	'{n} INVITÉS': { one: '{n} GUEST', other: '{n} GUESTS' },
-	'CLUSTER PROXMOX · {n} HÔTES': {
-		one: 'PROXMOX CLUSTER · {n} HOST',
-		other: 'PROXMOX CLUSTER · {n} HOSTS'
-	},
-	'PÉRIPHÉRIE LAN & WI-FI': 'LAN & WI-FI DEVICES',
-	LÉGENDE: 'LEGEND',
 	'Bordure / WAN': 'Edge / WAN',
 	'Réseau / Proxy / DNS': 'Network / Proxy / DNS',
 	'Hyperviseurs / VMs': 'Hypervisors / VMs',

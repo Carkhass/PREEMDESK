@@ -1,30 +1,33 @@
 import { t } from '#lib/i18n/t.js';
-import { createAnonymizer, resolveThemeVars, inlineCssVars } from '#lib/export/svg-export.js';
+import { resolveThemeVars, inlineCssVars } from '#lib/export/svg-export.js';
+import { wrap } from '../topology/blueprint.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /**
- * Génère un SVG autonome complet de la scène Réseau local (câble + switchs + Wi-Fi),
- * avec anonymisation optionnelle des IP, MAC, noms d'appareils et box.
+ * Génère un SVG autonome complet de la scène Réseau local (câble, switchs, Wi-Fi). Pour l'anonymiser, on lui donne
+ * une scène et des données déjà masquées (`maskLan`).
  * @param {any} scene
  * @param {any} data
  * @param {{
  *   kindColors: Record<string, string>,
- *   speedText: (n: number) => string,
- *   shortRate: (n: number) => string,
+ *   kindName: (kind: string) => string,
  *   anonymized?: boolean
  * }} opts
  */
 export function buildLanExportSvg(scene, data, opts) {
 	const vars = resolveThemeVars();
-	const anon = opts.anonymized ? createAnonymizer() : null;
 	const W = Math.ceil(scene.width);
 	const H = Math.ceil(scene.height + 34);
+	/** Le nom d'un appareil, sinon son genre. @param {any} d */
+	const nameOf = (d) => String(d?.name || opts.kindName(d?.kind ?? 'other')).toUpperCase();
 
-	/** @param {string} name @param {string} [kind] */
-	const cleanName = (name, kind = 'device') => (anon ? anon.name(name, kind) : name);
-	/** @param {string} text */
-	const cleanText = (text) => (anon ? anon.scrub(text) : text);
+	const devicesById = new Map((data?.devices ?? []).map((/** @type {any} */ d) => [d.id, d]));
+	/** @param {any} node Un point Wi-Fi, ou un groupe. */
+	const labelOf = (node) =>
+		node.group
+			? `${opts.kindName(node.kind).toUpperCase()} ×${node.count}`
+			: nameOf(devicesById.get(node.id) ?? node);
 
 	const svg = document.createElementNS(SVG_NS, 'svg');
 	svg.setAttribute('xmlns', SVG_NS);
@@ -89,7 +92,15 @@ export function buildLanExportSvg(scene, data, opts) {
 			})
 		);
 	}
+	/** Un repère d'anneau s'efface devant le nom d'un appareil. @param {{ x: number, y: number }} at */
+	const covered = (at) =>
+		(scene.nodes ?? []).some((/** @type {any} */ node) => {
+			const width = labelOf(node).length * 5.8 + 16;
+			const left = node.side === 'left' ? node.x - width : node.x;
+			return Math.abs(node.y - at.y + 3) < 12 && at.x + 22 > left && at.x < left + width;
+		});
 	for (const lbl of scene.ringLabels ?? []) {
+		if (covered(lbl)) continue;
 		svg.appendChild(
 			el(
 				'text',
@@ -230,7 +241,10 @@ export function buildLanExportSvg(scene, data, opts) {
 				'stroke-width': 1.2
 			})
 		);
-		const boxName = cleanName(data?.source ?? 'box', 'router').toUpperCase();
+		/** Le texte de la face avant, à sa largeur. @param {string} text @param {number} size */
+		const facing = (text, size) => Math.min(size, 47 / (text.length * 0.6));
+		const boxName = String(data?.source ?? 'box').toUpperCase();
+		const online = `${data?.online ?? 0} ${t('EN LIGNE')}`;
 		const lbl = el('g', { transform: 'matrix(1 0.5 0 1 14 50)' });
 		lbl.appendChild(
 			el(
@@ -238,7 +252,7 @@ export function buildLanExportSvg(scene, data, opts) {
 				{
 					fill: vars['--color-bright'],
 					'font-family': vars['--font-mono'],
-					'font-size': 11,
+					'font-size': facing(boxName, 11),
 					'font-weight': 700
 				},
 				boxName
@@ -251,9 +265,9 @@ export function buildLanExportSvg(scene, data, opts) {
 					y: 11,
 					fill: vars['--color-green'],
 					'font-family': vars['--font-mono'],
-					'font-size': 8.5
+					'font-size': facing(online, 8.5)
 				},
-				`${data?.online ?? 0} ${t('EN LIGNE')}`
+				online
 			)
 		);
 		rg.appendChild(lbl);
@@ -284,7 +298,7 @@ export function buildLanExportSvg(scene, data, opts) {
 					'font-size': 10,
 					'font-weight': 700
 				},
-				`${cleanName(sw.name, 'router').toUpperCase()} · ${sw.ports.length}P`
+				`${sw.name.toUpperCase()} · ${sw.ports.length}P`
 			)
 		);
 		for (const port of sw.ports ?? []) {
@@ -318,13 +332,9 @@ export function buildLanExportSvg(scene, data, opts) {
 	}
 
 	// Appareils câblés (pads)
-	const devicesById = new Map((data?.devices ?? []).map((/** @type {any} */ d) => [d.id, d]));
 	for (const pad of scene.pads ?? []) {
 		const dev = devicesById.get(pad.id) ?? pad;
-		const title =
-			pad.kind === 'hub'
-				? `HUB ×${pad.count}`
-				: cleanName(dev.name ?? dev.host ?? pad.id, 'device').toUpperCase();
+		const title = pad.kind === 'hub' ? `HUB ×${pad.count}` : nameOf(dev);
 		svg.appendChild(
 			el('circle', {
 				cx: pad.x,
@@ -335,21 +345,24 @@ export function buildLanExportSvg(scene, data, opts) {
 				'stroke-width': 1.5
 			})
 		);
-		const anchor = pad.side === 'left' ? 'end' : 'start';
-		const tx = pad.side === 'left' ? pad.x - 10 : pad.x + 10;
-		svg.appendChild(
-			el(
-				'text',
-				{
-					x: tx,
-					y: pad.y + 3,
-					'text-anchor': anchor,
-					fill: pad.online !== false ? vars['--color-ink'] : vars['--color-muted'],
-					'font-family': vars['--font-mono'],
-					'font-size': 9.5,
-					'font-weight': 600
-				},
-				title.slice(0, 22)
+		// Comme sur la carte : sous le plot, centré, ou à sa droite ; un nom long passe à la ligne.
+		const below = pad.side === 'below';
+		const lines = wrap(title, pad.wrap / (9.5 * 0.62));
+		lines.forEach((line, i) =>
+			svg.appendChild(
+				el(
+					'text',
+					{
+						x: below ? pad.x : pad.x + 12,
+						y: below ? pad.y + 20 + i * 11 : pad.y + 3 + (i - (lines.length - 1) / 2) * 10,
+						'text-anchor': below ? 'middle' : 'start',
+						fill: pad.online !== false ? vars['--color-ink'] : vars['--color-label'],
+						'font-family': vars['--font-mono'],
+						'font-size': 9.5,
+						'font-weight': 700
+					},
+					line
+				)
 			)
 		);
 	}
@@ -360,9 +373,8 @@ export function buildLanExportSvg(scene, data, opts) {
 			el(
 				'text',
 				{
-					x: label.x,
+					x: label.x + 4,
 					y: label.y,
-					'text-anchor': 'middle',
 					fill: vars['--sec'],
 					'font-family': vars['--font-mono'],
 					'font-size': 9.5,
@@ -374,11 +386,8 @@ export function buildLanExportSvg(scene, data, opts) {
 	}
 
 	for (const node of scene.nodes ?? []) {
-		const dev = devicesById.get(node.id);
 		const color = opts.kindColors[node.kind] ?? vars['--sec'];
-		const label = node.group
-			? `${node.kind.toUpperCase()} ×${node.count}`
-			: cleanName(dev?.name ?? dev?.host ?? node.id, 'device').toUpperCase();
+		const label = labelOf(node);
 		svg.appendChild(
 			el('circle', {
 				cx: node.x,
@@ -400,10 +409,13 @@ export function buildLanExportSvg(scene, data, opts) {
 					y: node.y + 3,
 					'text-anchor': anchor,
 					fill: vars['--color-ink'],
+					stroke: vars['--bg'],
+					'stroke-width': 3,
+					'paint-order': 'stroke',
 					'font-family': vars['--font-mono'],
 					'font-size': 9.5
 				},
-				cleanText(label).slice(0, 22)
+				label
 			)
 		);
 	}
