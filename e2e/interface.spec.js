@@ -10,6 +10,16 @@ const FAKE = `http://127.0.0.1:${DEMO + 2000}`;
 
 test.skip(!!process.env.E2E_BASE_URL, 'demande les serveurs et les sources factices des tests');
 
+test('en-tête : un espace de chaque côté des points médians', async ({ page }) => {
+	await page.goto('/?demo=1');
+	const line = page.locator('header .title-face .version');
+	await expect(line).toContainText('·');
+	// L’hôte est là dans la démo : deux séparateurs au moins.
+	const text = (await line.textContent())?.trim() ?? '';
+	expect(text.split(' · ').length, text).toBeGreaterThanOrEqual(3);
+	expect(text).not.toMatch(/\S·|·\S/);
+});
+
 test.describe('POULS sous 1181 px (démo)', () => {
 	test('le biomoniteur garde son état lisible, tiroir fermé ou ouvert', async ({ page }) => {
 		for (const width of [961, 1024, 1180, 1181, 1440]) {
@@ -115,10 +125,81 @@ test.describe('avec les sources factices', () => {
 	});
 
 	/** Le desk est monté : avant, la page du serveur s'affiche déjà mais n'écoute ni touche ni clic. @param {import('@playwright/test').Page} page */
-	const ready = (page) =>
-		expect(
+	const ready = async (page) => {
+		await expect(
 			page.locator('.viewport:not(.unmeasured) .desk:not(.off) .card .title').first()
 		).toBeVisible();
+		// L’en-tête n’apparaît qu’ensuite : cachée, la recherche refuse le focus.
+		await expect(page.locator('.search-chain')).toBeVisible();
+	};
+
+	test('Services : la matrice de l’accueil est plus haute en L qu’en S, sans remplir sa colonne', async ({
+		page
+	}) => {
+		test.setTimeout(120_000);
+		/** @param {'sm' | 'lg'} size @param {number} count @param {number} width @param {number} height @param {string} [desk] */
+		const measure = async (size, count, width, height, desk = 'vue') => {
+			await page.setViewportSize({ width, height });
+			await page.goto(`/?desk=${desk}&serviceSize=${size}`);
+			const cells = page.locator('.registry .cells').filter({ visible: true });
+			await expect(cells.locator('i')).toHaveCount(count);
+			await page.waitForTimeout(400);
+			return cells.evaluate((grid) => {
+				const box = grid.getBoundingClientRect();
+				const summary = /** @type {HTMLElement} */ (grid.closest('.summary'));
+				const cell = /** @type {HTMLElement} */ (grid.firstElementChild).getBoundingClientRect();
+				return {
+					width: box.width,
+					height: Math.round(box.height),
+					column: summary.clientWidth,
+					cell: cell.width / cell.height,
+					cut: summary.scrollHeight - summary.clientHeight,
+					scroll: document.documentElement.scrollHeight - innerHeight
+				};
+			});
+		};
+		for (const count of [51, 12]) {
+			const items = Array.from(
+				{ length: count },
+				(_, i) => `      - { name: exemple-${i}, href: "${FAKE}/exemple-${i}" }\n`
+			).join('');
+			await configure(
+				page,
+				original
+					.replace('services: []\n', `services:\n  - group: Test\n    items:\n${items}`)
+					.replace('type: kvm', 'type: services')
+			);
+			for (const [width, height, stretched] of [
+				[2560, 1440, 749],
+				[1920, 1080, 535],
+				[1280, 720, Infinity]
+			]) {
+				const where = `${count} services, ${width} px`;
+				const small = await measure('sm', count, width, height);
+				const large = await measure('lg', count, width, height);
+				for (const m of [small, large]) {
+					expect(m.cut, `${where} : rien de coupé`).toBeLessThanOrEqual(1);
+					expect(m.scroll, `${where} : pas de défilement`).toBeLessThanOrEqual(0);
+				}
+				expect(large.width, `${where} : toute la colonne`).toBeGreaterThan(large.column - 2);
+				expect(large.cell, `${where} : cases presque carrées`).toBeLessThan(1.5);
+				expect(large.cell, `${where} : cases presque carrées`).toBeGreaterThan(0.67);
+				if (count === 51) {
+					expect(large.height, `${where} : plus haute`).toBeGreaterThan(small.height * 1.2);
+					expect(large.height, `${where} : pas étirée`).toBeLessThan(stretched * 0.6);
+				}
+			}
+			// Au-dessus des tuiles et sur un desk, les deux tailles gardent la même matrice.
+			for (const [width, height, desk] of /** @type {const} */ ([
+				[1024, 1000, 'vue'],
+				[1920, 1080, 'labo']
+			])) {
+				const small = await measure('sm', count, width, height, desk);
+				const large = await measure('lg', count, width, height, desk);
+				expect(large.height, `${count} services, ${desk}`).toBe(small.height);
+			}
+		}
+	});
 
 	test('glissement entre deux desks : aucun titre de carte coupé, dans les cinq styles', async ({
 		page
@@ -511,6 +592,45 @@ test.describe('avec les sources factices', () => {
 		await page.setViewportSize({ width: 1240, height: 560 });
 		await expect.poll(async () => (await cut()).length).toBeGreaterThan(0);
 		await expect.poll(async () => (await cut()).every(([, runs]) => runs)).toBe(true);
+	});
+
+	test('en-tête : le titre se décode sans que rien ne bouge autour', async ({ page }) => {
+		await page.setViewportSize({ width: 1920, height: 1080 });
+		// Un titre plus large que le badge, aux places d’origine puis réglées.
+		for (const header of ['', '  header: { logo: 0, desks: 0.3, tools: 0.6, clock: 0.9 }\n']) {
+			await configure(
+				page,
+				original
+					.replace(/^title: .*$/m, "title: 'NEON//CLOUD'")
+					.replace(
+						'appearance: {',
+						'appearance: { titleSeconds: 4, badgeSeconds: 1, decodeMs: 900, greeting: false,'
+					)
+					.replace('layouts:\n', `layouts:\n${header}`)
+			);
+			await page.goto('/');
+			await ready(page);
+			await page.evaluate(() => document.fonts.ready);
+			const { places, texts } = await page.evaluate(async () => {
+				const places = new Set();
+				const texts = new Set();
+				const start = performance.now();
+				// Un relais entier : le titre, le logo, le titre qui revient et se redécode.
+				while (performance.now() - start < 7000) {
+					await new Promise((done) => requestAnimationFrame(done));
+					texts.add(document.querySelector('header h1')?.textContent?.trim());
+					places.add(
+						['.identity', '.chain-slot', '.tools-slot', '.clock-block']
+							.map((name) => document.querySelector(`header ${name}`)?.getBoundingClientRect())
+							.map((box) => `${box?.left.toFixed(1)}+${box?.width.toFixed(1)}`)
+							.join(' ')
+					);
+				}
+				return { places: [...places], texts: texts.size };
+			});
+			expect(texts, 'le titre s’est bien décodé').toBeGreaterThan(5);
+			expect(places, header || 'places d’origine').toHaveLength(1);
+		}
 	});
 
 	test('recherche : elle se déroule sans refaire la mise en page, et repart de là où elle en est', async ({

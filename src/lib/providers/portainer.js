@@ -460,10 +460,17 @@ export function watchedContainers(docker, metrics = []) {
  */
 export function tunnelClients(docker) {
 	return Object.fromEntries(
-		(docker?.vpn?.tunnels ?? []).map(({ name, clients }) => {
+		(docker?.vpn?.tunnels ?? []).flatMap(({ name, clients }) => {
 			const others = clients.length - SHOWN_CLIENTS;
 			const shown = clients.slice(0, SHOWN_CLIENTS).join(', ');
-			return [`docker.${name}.clients`, others > 0 ? `${shown} +${others}` : shown];
+			const key = `docker.${name}.clients`;
+			// La vue 3D n'a la place que des premiers ; le Plan 2D les écrit tous.
+			return others > 0
+				? [
+						[key, `${shown} +${others}`],
+						[`${key}.all`, clients.join(', ')]
+					]
+				: [[key, shown]];
 		})
 	);
 }

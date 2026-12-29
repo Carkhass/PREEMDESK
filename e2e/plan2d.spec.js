@@ -1,0 +1,308 @@
+import { spawn } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, test } from '@playwright/test';
+import { MARK, markedHomelab, markedLan } from '../tests/fixtures/homelab.js';
+
+/** Le Plan 2D et les exports, sur un homelab factice dont chaque champ libre porte un repère unique. */
+const CONFIG = `title: E2E//PLAN
+locale: fr-FR
+providers:
+  freebox: { url: http://127.0.0.1:9, key: factice }
+services:
+  - group: Test
+    items:
+      - { name: Exemple, href: http://127.0.0.1:9 }
+layouts:
+  desktop:
+    plateau: { cols: 78, rows: 39 }
+    widgets:
+      - { type: topology, x: 0, y: 0, w: 52, h: 39 }
+      - { type: lan, x: 52, y: 0, w: 26, h: 39 }
+  desks:
+    - id: petit
+      name: PETIT
+      plateau: { cols: 78, rows: 39 }
+      widgets:
+        - { type: topology, x: 0, y: 0, w: 26, h: 26 }
+`;
+
+/** @type {import('node:child_process').ChildProcess} */
+let server;
+let dir = '';
+let base = '';
+
+test.beforeAll(async () => {
+	const port = await new Promise((resolve) => {
+		const probe = createServer().listen(0, '127.0.0.1', () => {
+			const { port } = /** @type {import('node:net').AddressInfo} */ (probe.address());
+			probe.close(() => resolve(port));
+		});
+	});
+	base = `http://127.0.0.1:${port}`;
+	dir = mkdtempSync(join(tmpdir(), 'preemdesk-e2e-plan-'));
+	writeFileSync(join(dir, 'preemdesk.yaml'), CONFIG);
+	writeFileSync(join(dir, '.env'), '');
+	server = spawn(process.execPath, ['server.js'], {
+		stdio: 'ignore',
+		env: {
+			...process.env,
+			HOST: '127.0.0.1',
+			PORT: String(port),
+			ORIGIN: base,
+			PREEMDESK_CONFIG: join(dir, 'preemdesk.yaml'),
+			PREEMDESK_ENV: join(dir, '.env')
+		}
+	});
+	await expect
+		.poll(
+			() =>
+				fetch(`${base}/api/health`).then(
+					(r) => r.ok,
+					() => false
+				),
+			{ timeout: 25_000 }
+		)
+		.toBe(true);
+});
+
+test.afterAll(async () => {
+	if (server && server.exitCode === null) {
+		const closed = new Promise((resolve) => server.once('exit', resolve));
+		server.kill('SIGKILL');
+		await closed;
+	}
+	rmSync(dir, { recursive: true, force: true });
+});
+
+const { data: homelab, ips } = markedHomelab();
+const lan = markedLan();
+
+/** @param {import('@playwright/test').Page} page @param {{ desk?: string, mode?: '2d' | '3d', data?: any, until?: string }} [view] */
+async function open(page, { desk = 'main', mode = '2d', data = homelab, until = 'topology' } = {}) {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.addInitScript((m) => localStorage.setItem('preemdesk.topology.mode', m), mode);
+	for (const [type, value] of [
+		['topology', data],
+		['lan', lan]
+	])
+		await page.route(`**/api/widgets/${type}*`, (route) =>
+			route.fulfill({ json: { status: 'ok', data: value } })
+		);
+	await page.goto(`${base}/?desk=${desk}`);
+	// Les données factices arrivent au relevé suivant : revenir sur la page en demande un tout de suite.
+	const last =
+		until === 'lan'
+			? page.locator('.lan [aria-label*="zq5"]').first()
+			: page.locator('.target', { hasText: new RegExp(data.nodes.at(-1).name, 'i') }).first();
+	await expect
+		.poll(async () => {
+			await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+			await page.waitForTimeout(300);
+			return last.count();
+		})
+		.toBe(1);
+	await page.evaluate(() => document.fonts.ready);
+}
+
+/**
+ * Les textes du plan coupés par leur case, recouverts par un autre, ou sortis de la feuille, mesurés à l'écran.
+ * @param {import('@playwright/test').Page} page
+ */
+const badTexts = (page) =>
+	page.evaluate(() => {
+		const svg = /** @type {SVGElement} */ (document.querySelector('.bp-svg'));
+		const sheet = svg.getBoundingClientRect();
+		const texts = [...svg.querySelectorAll('text')]
+			.filter((el) => el.textContent?.trim())
+			.map((el) => ({
+				text: el.textContent,
+				r: el.getBoundingClientRect(),
+				tile: el.closest('[data-tile]')?.querySelector('path, rect')?.getBoundingClientRect()
+			}));
+		/** @type {string[]} */
+		const bad = [];
+		texts.forEach(({ text, r, tile }, i) => {
+			const box = tile ?? sheet;
+			if (r.left < box.left - 1 || r.right > box.right + 1 || r.bottom > box.bottom + 2)
+				bad.push(`coupé : ${text}`);
+			for (const other of texts.slice(i + 1)) {
+				const x = Math.min(r.right, other.r.right) - Math.max(r.left, other.r.left);
+				const y = Math.min(r.bottom, other.r.bottom) - Math.max(r.top, other.r.top);
+				// Deux lignes voisines partagent un peu de leur interligne, jamais de leurs lettres.
+				if (x > 1 && y > r.height * 0.45) bad.push(`${text} sur ${other.text}`);
+			}
+		});
+		return { count: texts.length, bad };
+	});
+
+test('plan 2D : aucun texte coupé ni recouvert, sur la carte et en plein écran', async ({
+	page
+}) => {
+	for (const [width, height] of [
+		[1920, 1080],
+		[1366, 768],
+		[390, 844]
+	]) {
+		await page.setViewportSize({ width, height });
+		await open(page);
+		const card = await badTexts(page);
+		expect(card.count).toBeGreaterThan(4);
+		expect(card.bad, `carte, ${width} px`).toEqual([]);
+	}
+	await page.setViewportSize({ width: 1920, height: 1080 });
+	await page
+		.getByRole('button', { name: /plein écran/i })
+		.first()
+		.click();
+	await expect(page.locator('.fs-frame .bp-title')).toBeVisible();
+	const full = await badTexts(page);
+	expect(full.count).toBeGreaterThan(30);
+	expect(full.bad).toEqual([]);
+});
+
+test('plan 2D : un socle est teinté de la couleur de son cadre, une tuile non, une panne est rouge', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1920, height: 1080 });
+	const broken = structuredClone(homelab);
+	const guest = broken.nodes.find((/** @type {any} */ n) => n.kind === 'guest');
+	const host = broken.nodes.findLast((/** @type {any} */ n) => n.kind === 'host');
+	const nas = broken.nodes.find((/** @type {any} */ n) => n.kind === 'nas');
+	for (const n of [guest, host, nas]) n.state = 'down';
+
+	for (const data of [homelab, broken]) {
+		await open(page, { data });
+		await page
+			.getByRole('button', { name: /plein écran/i })
+			.first()
+			.click();
+		await expect(page.locator('.fs-frame .bp-title')).toBeVisible();
+		const boxes = await page.locator('.fs-frame .bp-svg').evaluate((svg) => {
+			const pen = /** @type {CanvasRenderingContext2D} */ (
+				document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+			);
+			/** @param {string} color */
+			const rgba = (color) => {
+				pen.clearRect(0, 0, 1, 1);
+				pen.fillStyle = color;
+				pen.fillRect(0, 0, 1, 1);
+				return [...pen.getImageData(0, 0, 1, 1).data];
+			};
+			return [...svg.querySelectorAll('[data-block], [data-panel], [data-tile]')]
+				.map((el) => ({ el, style: getComputedStyle(el) }))
+				.filter(({ style }) => style.stroke !== 'none')
+				.map(({ el, style }) => ({
+					socket: !el.matches('[data-tile]'),
+					fill: rgba(style.fill),
+					frame: rgba(style.stroke)
+				}));
+		});
+		const isRed = (/** @type {{ frame: number[] }} */ b) => b.frame.join() === '255,26,26,255';
+		expect(boxes.filter((b) => b.socket).length).toBeGreaterThan(3);
+		expect(boxes.filter((b) => isRed(b) && b.socket)).toHaveLength(data === broken ? 2 : 0);
+		expect(boxes.filter((b) => isRed(b) && !b.socket)).toHaveLength(data === broken ? 1 : 0);
+		for (const box of boxes) {
+			const share = isRed(box) ? 0.14 : box.socket ? 0.1 : 0;
+			[7, 9, 14].forEach((dark, i) => {
+				const wanted = dark * (1 - share) + box.frame[i] * share;
+				expect(Math.abs(box.fill[i] - wanted), JSON.stringify(box)).toBeLessThan(3);
+			});
+			expect(box.fill[3], 'opaque').toBe(255);
+		}
+	}
+});
+
+test('plan 2D : molette sous le pointeur, glisser, taille d’origine, clavier', async ({ page }) => {
+	await page.setViewportSize({ width: 1920, height: 1080 });
+	await open(page);
+	await page
+		.getByRole('button', { name: /plein écran/i })
+		.first()
+		.click();
+	const frame = page.locator('.fs-frame');
+	const guest = homelab.nodes.find((/** @type {any} */ n) => n.kind === 'guest');
+	const tile = frame.locator(`.bp-node[data-id="${guest.id}"]`);
+	const box = async () =>
+		/** @type {{x:number,y:number,width:number,height:number}} */ (await tile.boundingBox());
+	const start = await box();
+	const at = { x: start.x + 20, y: start.y + 20 };
+	await page.mouse.move(at.x, at.y);
+	await page.mouse.wheel(0, -400);
+	await expect.poll(async () => (await box()).width).toBeGreaterThan(start.width * 1.1);
+	const zoomed = await box();
+	// Le point sous le pointeur n'a pas bougé.
+	expect(Math.abs((at.x - zoomed.x) / zoomed.width - 20 / start.width)).toBeLessThan(0.02);
+
+	await page.mouse.down();
+	await page.mouse.move(at.x + 90, at.y + 60, { steps: 5 });
+	await page.mouse.up();
+	await expect.poll(async () => Math.round((await box()).x - zoomed.x)).toBe(90);
+	await expect(tile).toHaveAttribute('aria-pressed', 'false');
+
+	await frame.locator('.bp-controls button', { hasText: '%' }).click();
+	await expect.poll(async () => Math.round((await box()).x)).toBe(Math.round(start.x));
+
+	await tile.focus();
+	await page.keyboard.press('Enter');
+	await expect(tile).toHaveAttribute('aria-pressed', 'true');
+	await expect(frame.locator('[data-trace]')).toHaveCount(1);
+	// Échap relâche d'abord, ferme ensuite.
+	await page.keyboard.press('Escape');
+	await expect(tile).toHaveAttribute('aria-pressed', 'false');
+	await expect(frame).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(frame).toHaveCount(0);
+});
+
+for (const [what, mode, title] of /** @type {const} */ ([
+	['Plan 2D', '2d', 'topology'],
+	['3D ISO', '3d', 'topology'],
+	['Réseau local', '2d', 'lan']
+]))
+	test(`export ${what} : complet depuis la carte, et sans aucun repère une fois anonymisé`, async ({
+		page
+	}) => {
+		await page.setViewportSize({ width: 1920, height: 1080 });
+		// La petite carte, allégée, donne le même schéma complet.
+		await open(page, { mode, desk: title === 'lan' ? 'main' : 'petit', until: title });
+		const button = page
+			.getByRole('button', { name: /Exporter le schéma/ })
+			.filter({ visible: true })
+			.last();
+		/** @param {boolean} anonymized @param {'SVG' | 'PNG'} format */
+		const download = async (anonymized, format) => {
+			const menu = page.locator('.export-pop:popover-open');
+			if (!(await menu.isVisible())) await button.click();
+			await menu.getByRole('checkbox').setChecked(anonymized);
+			const file = page.waitForEvent('download');
+			await menu.getByRole('button', { name: `TÉLÉCHARGER ${format}` }).click();
+			const saved = await file;
+			expect(saved.suggestedFilename()).toMatch(
+				/^preemdesk-[a-z0-9-]+-\d{4}-\d\d-\d\d\.(svg|png)$/
+			);
+			return readFileSync(await saved.path());
+		};
+		const plain = (await download(false, 'SVG')).toString('utf8');
+		const marks = new Set(plain.match(MARK)?.map((mark) => mark.toLowerCase()));
+		if (title === 'lan') expect(marks.size).toBeGreaterThan(10);
+		else
+			for (const node of homelab.nodes)
+				if (!['internet', 'clients'].includes(node.kind)) expect([...marks]).toContain(node.name);
+		if (what === 'Plan 2D') expect(plain).toContain(ips[1]);
+
+		const masked = (await download(true, 'SVG')).toString('utf8');
+		// Les polices embarquées sont du base64 : le hasard peut y écrire n'importe quoi.
+		const drawing = masked.replace(/base64,[A-Za-z0-9+/=]+/g, '');
+		expect(drawing.match(MARK)).toBeNull();
+		expect(drawing).not.toMatch(/172\.23\.|fd12:|\b73\d\d\b/);
+		expect(drawing).not.toMatch(/<!--(?!\s*-->)|data-id|aria-label/);
+		expect(masked).toContain('@font-face');
+
+		const png = await download(true, 'PNG');
+		expect(png.subarray(1, 4).toString()).toBe('PNG');
+		expect(png.readUInt32BE(16)).toBeGreaterThanOrEqual(2000);
+		expect(png.toString('latin1')).not.toMatch(MARK);
+	});

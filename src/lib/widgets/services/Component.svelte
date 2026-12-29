@@ -921,7 +921,7 @@
 		</div>
 	{/snippet}
 
-	<div class="registry">
+	<div class="registry" class:large={size === 'lg'}>
 		<!-- Le bilan : ce qui va bien se compte, ce qui ne va pas se nomme. -->
 		<aside class="summary" aria-label={t('Bilan des services')}>
 			<p class="tally m-0">

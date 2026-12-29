@@ -99,7 +99,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 		"Les liens vers les services s'ouvrent dans une lightbox, sans quitter le tableau de bord. Un service au certificat refusé (auto-signé, expiré) s'ouvre quand même dans un onglet. Désactivé : un nouvel onglet. Défaut : false.",
 	'appearance.servicesXl': 'Ancien réglage (remplacé par serviceSize: lg).',
 	'appearance.serviceSize':
-		'Taille des tuiles de la carte Services : sm (registre 1 ligne, défaut) ou lg (tuiles 2 rangées ; md accepté comme alias).',
+		"Taille des tuiles de la carte Services : sm (registre 1 ligne, défaut) ou lg (tuiles 2 rangées, et une matrice plus haute à l'accueil de la vue en étiquettes ; md accepté comme alias).",
 	'appearance.serviceGroupBy':
 		'true (défaut) : regroupe la carte Services par gestionnaire (Proxmox, Portainer, autres). false : une seule liste ou grille.',
 	'appearance.serviceCompactPods':

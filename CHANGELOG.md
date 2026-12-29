@@ -5,6 +5,32 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Topologie, `PLAN 2D` redessiné.** Le réseau en haut, un bloc par hôte avec ses invités dedans, le stockage et le
+  réseau local. Le texte prend la place disponible, sans jamais être coupé.
+  - De l’air entre les blocs, et un couloir par lien : deux liens ne se longent jamais de près et se croisent à angle
+    droit, l’un sous l’autre. Un point marque un vrai branchement.
+  - Des équipements réseau sur plusieurs rangées restent tous reliés à la box.
+  - Aucun lien ni débit ne passe sur la légende, le titre ou l’état du système.
+  - Les hôtes, le NAS et le réseau local ont un léger fond de la couleur de leur cadre : on voit d’un coup d’œil quels
+    blocs contiennent plusieurs tuiles. Les tuiles gardent leur fond sombre, une panne reste rouge.
+  - Une machine isolée ne montre que ses propres liens, chacun avec son débit posé sur lui.
+  - Un tunnel VPN y nomme tous ses conteneurs, sans « +1 » ; le type et l’adresse d’un invité restent ensemble.
+  - La carte montre une version allégée qui suit sa taille, pannes d’abord ; le plein écran montre tout.
+  - Zoom sous le pointeur à la molette ou au pincement, déplacement à la souris et au doigt, parcours au clavier.
+  - Une panne ou une mesure qui change ne déplace rien.
+- **`EXPORT` sur la carte.** Le bouton est à côté de `3D ISO` et `PLAN 2D`, sans passer par le plein écran, et donne
+  toujours le schéma complet. Les polices sont dans le fichier : un SVG ouvert seul garde son allure.
+- **Anonymisation complète des exports.** Conteneurs derrière un VPN, textes écrits à la main, domaines publics, volumes,
+  services, appareils, IPv6 et numéros de VM ou LXC restaient lisibles ; ils sont maintenant remplacés dans les trois
+  schémas.
+- **Bouton actif d’un en-tête de carte.** `3D ISO`, `PLAN 2D` et tout bouton à état gardent leur accent dans les cinq
+  styles de titre, survol compris, avec un trait plein en plus de la couleur. Le style `tab` ne le montrait pas du tout.
+- **En-tête : plus de tremblement.** Quand le titre se décode, il garde la largeur de son texte final : les desks, les
+  boutons et l’heure ne sautent plus de quelques pixels à chaque relais avec le logo.
+- **Services dans `POULS`.** En tuiles `L`, la matrice du bilan prend toute la largeur de sa colonne et gagne en hauteur
+  (près de 40 % avec une cinquantaine de services). En `S`, elle reste compacte.
+- **Services en anglais.** Le groupe `AUTRES` s’appelle maintenant `OTHER`.
+- **Ligne sous le titre.** L’espace manquait entre la version et le point médian (`V0.13.3 · PVE-01`).
 - **KVM : actions ATX plus sûres.**
   - `ATX ON`, `ATX OFF` et `RESET` demandent une confirmation. L’ordre est figé au premier clic et tombe avec
     `ANNULER`, Échap, un clic ailleurs ou après 4 s.

@@ -1,7 +1,8 @@
 <script>
 	import { t } from '#lib/i18n/t.js';
 	import { formatSwitchBitrate } from '#lib/providers/snmp.js';
-	import { downloadSvgAsPng, triggerDownload } from '#lib/export/svg-export.js';
+	import { maskLan } from '#lib/export/mask.js';
+	import { saveExport } from '#lib/export/svg-export.js';
 	import { adminMode } from '#lib/ui/admin-mode.svelte.js';
 	import ExportMenu from '#lib/ui/ExportMenu.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
@@ -213,17 +214,22 @@
 	 * @param {boolean} anonymized
 	 */
 	async function handleExport(format, anonymized) {
-		if (!scene) throw new Error(t('Scène absente'));
-		const out = buildLanExportSvg(scene, data, {
+		if (!data) throw new Error(t('Scène absente'));
+		const shown = anonymized ? maskLan(data) : data;
+		// La scène entière, tous plots dépliés : ni le zoom, ni la fiche ouverte, ni la taille de la carte n'y comptent.
+		const drawn = layoutScene(shown, filters, {
+			limit: 12,
+			picked: null,
+			open: true,
+			roomy: true,
+			aspect: 16 / 9
+		});
+		const out = buildLanExportSvg(drawn, shown, {
 			kindColors: KIND_COLORS,
-			speedText,
-			shortRate,
+			kindName: (kind) => KIND_NAMES[kind]?.() ?? '',
 			anonymized
 		});
-		const stamp = new Date().toISOString().slice(0, 10);
-		const name = `preemdesk-lan-${stamp}.${format}`;
-		if (format === 'svg') triggerDownload(name, out.svg);
-		else await downloadSvgAsPng(name, out.svg, out.width, out.height);
+		await saveExport('preemdesk-lan', format, out);
 	}
 	/** @param {string} id */
 	const pick = (id) => {

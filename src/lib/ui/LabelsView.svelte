@@ -3642,6 +3642,15 @@
 		max-height: calc(var(--rows) * 2rem);
 		max-width: calc(var(--cols) * 2rem);
 	}
+	/* En tuiles L, le bilan en colonne prend toute sa largeur, un peu plus haut que large. */
+	@media (min-width: 1180.02px) {
+		@container (min-width: 40.01rem) {
+			.home :global(.registry.large .cells) {
+				max-width: calc(var(--cols) * 3rem);
+				aspect-ratio: 2 / 3;
+			}
+		}
+	}
 
 	/* La grille de `sceneLayout` : chaque carte à sa case, toutes les rangées de même hauteur. */
 	.scene-grid {

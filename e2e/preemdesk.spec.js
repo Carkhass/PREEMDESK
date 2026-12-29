@@ -53,12 +53,13 @@ test.describe('Preemdesk E2E', () => {
 
 		await planBtn.click();
 		await expect(planBtn).toHaveAttribute('aria-pressed', 'true');
-		await expect(page.locator('.bp-title')).toBeVisible();
+		await expect(page.locator('.bp-svg')).toBeVisible();
 
 		const fsBtn = page.getByRole('button', { name: /plein écran|fullscreen/i }).first();
 		await fsBtn.click();
 		const fsDialog = page.getByRole('dialog');
 		await expect(fsDialog).toBeVisible();
+		await expect(fsDialog.locator('.bp-title')).toBeVisible();
 
 		await page.keyboard.press('Escape');
 		await expect(fsDialog).toHaveCount(0);

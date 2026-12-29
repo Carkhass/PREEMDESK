@@ -4,9 +4,9 @@
 
 🌐 **[preemdesk.com/fr](https://preemdesk.com/fr/)** · 🇫🇷 **Français** · 🇬🇧 [Read in English](README.md)
 
-Un tableau de bord pour homelab, au style cyberpunk et synthwave assumé : beau à garder à l'écran, branché sur l'état
-réel de tes machines, et modulaire de bout en bout. Toute la configuration tient dans un fichier YAML, que l'interface
-sait aussi écrire pour toi en conservant tes commentaires.
+Un tableau de bord pour ton homelab ou ton serveur à la maison, au style cyberpunk et synthwave assumé : beau à garder à
+l'écran, branché sur l'état réel de tes services auto-hébergés, et modulaire de bout en bout. Toute la configuration
+tient dans un fichier YAML, que l'interface sait aussi écrire pour toi en conservant tes commentaires.
 
 ![Le desk principal](docs/captures/desk-fr.png)
 

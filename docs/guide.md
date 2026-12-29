@@ -466,10 +466,18 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   nommées au sol et cartouches d'étiquettes sombres. Tout reste illuminé par défaut ; survoler un module (ou le
   verrouiller d'un clic) isole ses pistes et ses voisins, et sa fiche `DATA` en biais liste hôte, invités et connexions
   cliquables ; un clic dans le vide relâche. Glisser au clic gauche ou au clic droit fait pivoter la scène en 3D, et la
-  molette ou les boutons loupe (`−` / `%` / `+`, 72 % à 165 %) règlent le zoom. L'onglet **`PLAN 2D`** bascule sur un
-  schéma architectural complet à plat en arbre horizontal (bordure WAN, cœur réseau, cluster Proxmox + invités +
-  services, stockage et `+ LAN`), et le bouton plein écran en bas à droite ouvre la vue plein écran avec **`EXPORTER`**
-  (SVG vectoriel autonome ou PNG 2×, avec option **Anonymiser**, également disponible sur la carte Réseau local). En mode édition, DÉTECTER propose
+  molette ou les boutons loupe (`−` / `%` / `+`, 72 % à 165 %) règlent le zoom. L'onglet **`PLAN 2D`** met
+  tout à plat : le réseau en haut, un bloc par hôte avec ses invités dedans, le stockage et le réseau local (`+ LAN`).
+  La carte n'en montre que ce qui s'y lit (hôtes, nombre d'invités, pannes d'abord) ; le bouton plein écran, en bas à
+  droite, donne le plan complet. Survoler une machine ne laisse que ses liens, chacun dans son couloir avec
+  son débit ; un clic la garde isolée. Au repos, un point marque un branchement, un croisement sans point n'en est pas un. Molette,
+  pincement ou `−` / `+` zooment sous le pointeur, glisser déplace, le bouton `%` revient à la taille d'origine ; au
+  clavier, Tab, Entrée, puis Échap pour relâcher et fermer.
+- **Exporter un schéma.** Le bouton **`EXPORT`**, à côté des onglets `3D ISO` et `PLAN 2D` et sur la carte Réseau local,
+  donne le schéma complet, même depuis une petite carte zoomée, en SVG autonome ou en PNG 2×. **Anonymiser** remplace
+  les noms, adresses, numéros de VM, volumes, services et textes écrits à la main, et garde les rôles, les états et les
+  mesures ; un même objet garde son faux nom d'un export à l'autre tant que la page reste ouverte.
+- **Détecter la topologie.** En mode édition, DÉTECTER propose
   d'ajouter au graphe ce que les sources connaissent et que le YAML ne décrit pas. Chaque Proxmox déclaré a son
   plateau, ses invités dessus ; ceux d'un second portent le nom de sa source (`pve-garage/205`).
 - **Flux PCB 45° et zoom.** Toutes les vues de FLUX (*Accès, Entrant, Sortant, Stockage, Maison, Tout*) routent les

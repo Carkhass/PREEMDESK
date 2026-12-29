@@ -4,9 +4,9 @@
 
 🌐 **[preemdesk.com](https://preemdesk.com)** · 🇬🇧 **English** · 🇫🇷 [Lire en français](README.fr.md)
 
-A **cyberpunk / synthwave** homelab dashboard built to be genuinely eye-catching, wired to the real live state of your
-infrastructure, and modular from end to end. Your entire configuration lives in a single YAML file that the web UI can
-also edit visually while preserving your comments.
+A **cyberpunk / synthwave** dashboard for your homelab or home server, built to be genuinely eye-catching, wired to the
+real live state of your self-hosted services, and modular from end to end. Your entire configuration lives in a single
+YAML file that the web UI can also edit visually while preserving your comments.
 
 ![Main desk](docs/captures/desk.png)
 

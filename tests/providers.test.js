@@ -189,6 +189,8 @@ test('docker : les clients se rattachent à leur tunnel, un conteneur arrêté n
 	]);
 	assert.deepEqual(tunnelClients(docker), {
 		'docker.gluetun.clients': 'qbittorrent, prowlarr +1',
+		// La liste entière, pour le Plan 2D.
+		'docker.gluetun.clients.all': 'qbittorrent, prowlarr, flaresolverr',
 		'docker.vpn2.clients': ''
 	});
 	// Les tunnels en marche et ce que la config cite, rien d'autre.
