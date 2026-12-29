@@ -5,6 +5,16 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Topologie, `PLAN 2D` redessiné.** Le réseau en haut, un bloc par hôte avec ses invités dedans, le stockage et le
+  réseau local. Le texte prend toute la place disponible, sans jamais être coupé.
+  - La carte montre une version allégée qui suit sa taille, pannes d’abord ; le plein écran montre tout.
+  - Zoom sous le pointeur à la molette ou au pincement, déplacement à la souris et au doigt, parcours au clavier.
+  - Une panne ou une mesure qui change ne déplace rien.
+- **`EXPORT` sur la carte.** Le bouton est à côté de `3D ISO` et `PLAN 2D`, sans passer par le plein écran, et donne
+  toujours le schéma complet. Les polices sont dans le fichier : un SVG ouvert seul garde son allure.
+- **Anonymisation complète des exports.** Conteneurs derrière un VPN, textes écrits à la main, domaines publics, volumes,
+  services, appareils, IPv6 et numéros de VM ou LXC restaient lisibles ; ils sont maintenant remplacés dans les trois
+  schémas.
 - **KVM : actions ATX plus sûres.**
   - `ATX ON`, `ATX OFF` et `RESET` demandent une confirmation. L’ordre est figé au premier clic et tombe avec
     `ANNULER`, Échap, un clic ailleurs ou après 4 s.

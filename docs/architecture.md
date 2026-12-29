@@ -458,7 +458,23 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   aux croisements, aux pistes étrangères longées ou côtoyées ; les pistes d'un même bloc se rejoignent en tronc),
   à angle droit, coins coupés à 45°, une pastille à chaque bout et impulsions PCB animées. Rendu 3D ombré sur 3 faces, arêtes spéculaires, silhouettes matérielles (baies NAS, lames VM + barre RAM, anneau réseau), cadres de zones nommés au sol (`01 // BORDURE & ACCÈS`, `02 // HYPERVISEURS`, `03 // STOCKAGE & VPN`, sans légende couleur en bas), étiquettes pilules sombres avec repères et fiche `DATA` 3D inclinée enrichie (hôte, invités et connexions cliquables). Le plateau de l'hôte se traverse : un via y monte
   et la piste court entre les invités, qui ont chacun la leur (`splitOnFloor`). Calculées une fois par forme du
-  graphe (20 à 45 ms jusqu'à 40 invités), elles pivotent avec la scène. Tout reste illuminé par défaut ; survoler ou verrouiller un module n'isole que ses pistes et ses voisins (le scanner automatique tourne après relâchement sans éteindre la scène ; un clic dans le vide relâche). Orbite 3D au glisser clic gauche ou clic droit (retour après `RETURN_MS`) et zoom à la molette ou par les boutons loupe `−` / `%` / `+` (`72 %`–`165 %`). L'onglet `PLAN 2D` (`blueprint.js`, `Blueprint2D.svelte`) déploie l'architecture totale en arbre horizontal (cluster, disques et périphérie `+ LAN`), le bouton plein écran ouvre la modale avec animation d'ouverture/extinction `ServiceFrame` et `EXPORTER` (`svg-export.js`, SVG/PNG + anonymisation cohérente, partagé avec la carte `lan`).
+  graphe (20 à 45 ms jusqu'à 40 invités), elles pivotent avec la scène. Tout reste illuminé par défaut ; survoler ou verrouiller un module n'isole que ses pistes et ses voisins (le scanner automatique tourne après relâchement sans éteindre la scène ; un clic dans le vide relâche). Orbite 3D au glisser clic gauche ou clic droit (retour après `RETURN_MS`) et zoom à la molette ou par les boutons loupe `−` / `%` / `+` (`72 %`–`165 %`). L'onglet `PLAN 2D` et l'export ont leur entrée ci-dessous ; le bouton plein écran ouvre la modale avec l'animation d'ouverture/extinction de `ServiceFrame`.
+- **Plan 2D par blocs** — Fait (maquette B, déc. 2026) : le réseau en haut, un bloc par hôte avec ses invités dedans, le
+  stockage et le réseau local à côté ou dessous. `blueprint.js` calcule tout sans DOM, dans des unités où un nom mesure
+  toujours `NAME` : une dichotomie cherche le plus petit nombre d'unités par pixel qui tient, donc le plus gros texte.
+  La place des états et des mesures est réservée d'avance : une panne ou un chiffre ne déplace rien, seul un ajout de
+  machine ou un nom changé réorganise. La carte passe par des niveaux de détail (tout, sans services, noms seuls, un
+  bloc par hôte, puis des cases sans câbles) tant que les noms resteraient sous 12 px. `focusLinks` trace les liens d'une
+  machine isolée par les couloirs entre les blocs (Dijkstra, un virage coûte). `PlanDrawing.svelte` ne fait que dessiner,
+  à l'écran comme à l'export ; `Blueprint2D.svelte` porte le zoom, le pincement et le clavier. Un hôte chargé ne passe
+  pas en rouge : aucun seuil de CPU ni de RAM n'est réglable, une deuxième règle contredirait celles des alertes. Seules
+  ses barres changent de couleur (75 et 90 %).
+- **Export et anonymisation** — Fait (déc. 2026) : `svg-export.js` rend une feuille à part, hors écran et à taille fixe
+  (2D : 2400 × 1350, élargie pour un très grand homelab ; 3D : 1600 × 1000), puis la sérialise sans attributs `data-*`,
+  `aria-*` ni classes, polices embarquées (`fonts.js`) : le fichier s'ouvre seul. L'anonymisation (`mask.js`) ne fouille
+  pas le dessin : elle reconstruit les données avec ce qui a le droit d'apparaître (rôles, états, mesures, types) et le
+  schéma se dessine d'après elles. Un champ ajouté un jour aux données reste donc caché tant que personne ne l'y inscrit.
+  `tests/fixtures/homelab.js` porte un repère unique dans chaque champ libre ; les tests exigent qu'aucun n'en sorte.
 - **Fiche et titres de zone de la topologie** — Fait : le corps de la fiche (`.data-body`), sous ses boutons, se condense
   d'abord (`tight`, mesuré à chaque changement de taille ou de contenu), puis défile ; il ne prend le focus que s'il
   défile, et repart du haut sur une autre cible. `placeTitle` (`scene.js`) garde chaque titre de zone dans la scène et
