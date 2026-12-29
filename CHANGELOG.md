@@ -86,6 +86,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   gravé et onglet), mode édition compris.
 - **Source d’une carte.** Son nom reste cliquable quand toutes les sources sont déjà sur le desk : le menu les montre
   toutes, et celles d’une autre carte portent « déjà sur ce desk », sans pouvoir être choisies.
+- **Changement de desk plus rapide.** L’onglet répond dès le clic, et le glissement part bien plus tôt sur un desk
+  chargé : les cartes déjà vues ne se refont plus à chaque retour.
 
 ## 0.13.3 — 28 décembre 2026
 

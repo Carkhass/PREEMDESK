@@ -240,6 +240,11 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   même calcul que le serveur) par le contexte `CARD_SOURCE` : `Panel` l'affiche quand les données manquent, et garde son
   menu de source ouvrable, pour qu'une carte tombée puisse lire une autre source. Les cartes qui réunissent plusieurs
   sources n'ont pas de nom unique à montrer.
+- **Changer de desk sans attente** — L'onglet s'affiche actif d'abord (`opening`), les cartes se montent à l'image d'après ; le
+  pointeur sur un onglet monte déjà son desk, caché (`mountDesk`). Un desk caché l'est par `content-visibility: hidden`,
+  pas `display: none` : ses cartes gardent leur taille, au lieu de se mesurer à 0 puis de se refaire en entier au retour.
+  Sans prise en charge du navigateur, `display: none` reste. L'adresse s'écrit une fois le glissement lancé (SvelteKit y lit
+  le défilement), et la taille racine se lit une fois par image pour toutes les cartes (`rootRem`, `src/lib/fx/rem.js`).
 - **Source déjà sur le desk** — `pickerFor` donne au menu toutes les sources possibles et marque `taken` celles d'une autre
   carte (`freeSources`) : dès deux sources déclarées, le nom reste cliquable et le menu dit pourquoi l'une ne se choisit
   pas. `aria-disabled` plutôt que `disabled`, pour que le clavier l'atteigne et que la mention soit lue.

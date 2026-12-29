@@ -187,6 +187,72 @@ test.describe('avec les sources factices', () => {
 		}
 	});
 
+	/** Deux desks chargés de cartes qui se mesurent. */
+	const twoDesks = () => {
+		const cards = ['node', 'storage', 'topology', 'services', 'traffic', 'calendar']
+			.map((type, i) => `{ type: ${type}, x: ${(i % 3) * 20}, y: ${i < 3 ? 0 : 20}, w: 20, h: 20 }`)
+			.join(', ');
+		const desk = (/** @type {string} */ id) =>
+			`{ id: ${id}, name: ${id}, plateau: { cols: 60, rows: 40 }, widgets: [${cards}] }`;
+		return original.replace(/ {2}desks:[^]*/, `  desks: [${desk('un')}, ${desk('deux')}]\n`);
+	};
+
+	test('changer de desk : l’onglet répond avant le montage des cartes, le survol les monte sans rien ouvrir', async ({
+		page
+	}) => {
+		await configure(page, twoDesks());
+		await page.goto('/?desk=un');
+		await expect(page.locator('.desk:not(.off) .card .title').first()).toBeVisible();
+		const tab = page.locator('.desk-btn', { hasText: 'deux' });
+		const cardsAtAnswer = await tab.evaluate(
+			(button) =>
+				new Promise((done) => {
+					new MutationObserver(() =>
+						done(document.querySelectorAll('.desk.off .card, .track.sliding .card').length)
+					).observe(button, { attributeFilter: ['aria-current'] });
+					/** @type {HTMLElement} */ (button).click();
+				})
+		);
+		expect(cardsAtAnswer).toBe(0);
+		await expect(page).toHaveURL(/desk=deux/);
+		await expect(tab).toHaveAttribute('aria-current', 'page');
+		await expect(page.locator('.desk:not(.off) .card')).toHaveCount(6);
+
+		await page.goto('/?desk=un');
+		await expect(page.locator('.desk:not(.off) .card .title').first()).toBeVisible();
+		await expect(page.locator('.desk.off .card')).toHaveCount(0);
+		await tab.hover();
+		await expect(page.locator('.desk.off .card')).toHaveCount(6);
+		await expect(page).toHaveURL(/desk=un/);
+		await expect(tab).not.toHaveAttribute('aria-current');
+	});
+
+	test('un desk caché garde sa mise en page : ses cartes ne se refont pas au retour', async ({
+		page
+	}) => {
+		await configure(page, twoDesks());
+		await page.goto('/?desk=un');
+		await expect(page.locator('.desk:not(.off) .card .title').first()).toBeVisible();
+		await page.locator('.desk-btn', { hasText: 'deux' }).click();
+		await expect(page).toHaveURL(/desk=deux/);
+		await expect(page.locator('.track.sliding')).toHaveCount(0);
+		const hidden = page.locator('.desk.off .card').first();
+		await expect(hidden).not.toBeVisible();
+		expect(await hidden.evaluate((card) => card.clientWidth)).toBeGreaterThan(100);
+		const reached = await page.evaluate(() => {
+			const target = /** @type {HTMLElement} */ (
+				document.querySelector('.desk.off :is(button, a[href])')
+			);
+			target.focus();
+			return document.activeElement === target;
+		});
+		expect(reached).toBe(false);
+		await page.locator('.desk-btn', { hasText: 'un' }).click();
+		await expect(page).toHaveURL(/desk=un/);
+		await expect(page.locator('.track.sliding')).toHaveCount(0);
+		await expect(page.locator('.desk:not(.off) .card').first()).toBeVisible();
+	});
+
 	test.describe('le menu de source d’une carte', () => {
 		const SOURCES = `providers:
   pve-a: { kind: proxmox, url: "http://127.0.0.1:9", token: "a@pam!b=c", node: a }

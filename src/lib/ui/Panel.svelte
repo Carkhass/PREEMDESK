@@ -3,6 +3,7 @@
 	import { locale, t } from '#lib/i18n/t.js';
 	import { BARE_PANEL, CARD_SOURCE } from './panel-context.js';
 	import SourceMenu from './SourceMenu.svelte';
+	import { rootRem } from '#lib/fx/rem.js';
 	import { rhythmLabel } from '#lib/widgets/refresh.js';
 
 	/**
@@ -107,8 +108,7 @@
 	const tooLong = $derived.by(() => {
 		if (!width) return false;
 		const signs = (tag ?? label ?? '').length + (shown?.length ?? 0) + (picker || ownMenu ? 2 : 0);
-		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-		return signs * 0.63 + 5.4 > width / rem;
+		return signs * 0.63 + 5.4 > width / rootRem();
 	});
 	/**
 	 * Les commandes du titre (la roue crantée) le prolongent sur le trait quand elles y tiennent. Leur largeur est la
@@ -133,8 +133,7 @@
 			online = false;
 			return;
 		}
-		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-		const gap = (online ? 2.0 : 3.2) * rem;
+		const gap = (online ? 2.0 : 3.2) * rootRem();
 		const fits = titleWidth + actionsWidth + gap < width;
 		if (fits !== online) online = fits;
 	});
