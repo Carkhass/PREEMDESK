@@ -11,6 +11,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
     droit, l’un sous l’autre. Un point marque un vrai branchement.
   - Des équipements réseau sur plusieurs rangées restent tous reliés à la box.
   - Aucun lien ni débit ne passe sur la légende, le titre ou l’état du système.
+  - Les hôtes, le NAS et le réseau local ont un léger fond de la couleur de leur cadre : on voit d’un coup d’œil quels
+    blocs contiennent plusieurs tuiles. Les tuiles gardent leur fond sombre, une panne reste rouge.
   - Une machine isolée ne montre que ses propres liens, chacun avec son débit posé sur lui.
   - Un tunnel VPN y nomme tous ses conteneurs, sans « +1 » ; le type et l’adresse d’un invité restent ensemble.
   - La carte montre une version allégée qui suit sa taille, pannes d’abord ; le plein écran montre tout.

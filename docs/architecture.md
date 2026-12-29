@@ -478,7 +478,10 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   `docker.<tunnel>.clients.all` porte la liste entière des conteneurs, que la vue 3D abrège. `PlanDrawing.svelte` ne fait que dessiner,
   à l'écran comme à l'export ; `Blueprint2D.svelte` porte le zoom, le pincement et le clavier. Un hôte chargé ne passe
   pas en rouge : aucun seuil de CPU ni de RAM n'est réglable, une deuxième règle contredirait celles des alertes. Seules
-  ses barres changent de couleur (75 et 90 %).
+  ses barres changent de couleur (75 et 90 %). Un socle (hôte, NAS, réseau local) a un fond opaque teinté à 10 % de la
+  couleur de son cadre (`tint`), une tuile garde son fond sombre. Au-delà de 10 %, le gris des libellés
+  (`--color-label`) descend sous 4,5:1 avec un accent clair ; le rail d'une barre posée sur un socle est plus sombre
+  que lui, pour rester visible.
 - **Export et anonymisation** — Fait (déc. 2026) : `svg-export.js` rend une feuille à part, hors écran et à taille fixe
   (2D : 2400 × 1350, élargie pour un très grand homelab ; 3D : 1600 × 1000), puis la sérialise sans attributs `data-*`,
   `aria-*` ni classes, polices embarquées (`fonts.js`) : le fichier s'ouvre seul. L'anonymisation (`mask.js`) ne fouille

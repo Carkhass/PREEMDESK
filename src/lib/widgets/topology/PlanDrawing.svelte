@@ -45,6 +45,8 @@
 		'M' + pts.map((p) => p.map((v) => Math.round(v * 10) / 10).join(',')).join(' L');
 	/** @param {{ w: number, h: number }} tab */
 	const flag = ({ w, h }) => `M0,0 h${w} l${-Math.min(16, h / 2)},${h} H0 Z`;
+	/** Fond teinté de la couleur du cadre, opaque. @param {string} color @param {number} pct @param {string} base */
+	const tint = (color, pct, base) => `color-mix(in srgb, ${color} ${pct}%, ${base})`;
 	const led = (/** @type {string} */ state) =>
 		state === 'tab' ? '#000' : state === 'up' ? 'var(--color-green)' : 'var(--color-label)';
 	const bar = (/** @type {number} */ pct) =>
@@ -112,8 +114,11 @@
 	{#each s.blocks as b (b.id)}
 		<g class="fade" style:opacity={dim([b.id])}>
 			<path
+				data-block
 				d={cut(b, 12)}
-				fill={b.down ? 'color-mix(in srgb, var(--color-red) 14%, #080a10)' : '#080a10'}
+				fill={b.down
+					? 'color-mix(in srgb, var(--color-red) 14%, #080a10)'
+					: tint('var(--acc)', 10, '#080a10')}
 				stroke={b.down ? 'var(--color-red)' : 'var(--acc)'}
 				stroke-opacity={b.down ? 1 : 0.7}
 				stroke-width={b.down ? 2.6 : 1.2}
@@ -180,7 +185,9 @@
 				data-panel
 				class="frame"
 				d={cut(p, 12)}
-				fill={p.down ? 'color-mix(in srgb, var(--color-red) 14%, #07080c)' : '#07080c'}
+				fill={p.down
+					? 'color-mix(in srgb, var(--color-red) 14%, #07080c)'
+					: tint('var(--d3)', 10, '#07080c')}
 				stroke={p.down ? 'var(--color-red)' : 'var(--d3)'}
 				stroke-opacity={p.down ? 1 : 0.7}
 				stroke-width={p.down ? 2.6 : 1.2}
@@ -252,7 +259,13 @@
 					/>
 				{/if}
 				{#each r.bars ?? [] as b, bi (bi)}
-					<rect x={PX + b.x} y={base - 9} width={Math.max(0, b.w)} height="8" fill="#20242e" />
+					<rect
+						x={PX + b.x}
+						y={base - 9}
+						width={Math.max(0, b.w)}
+						height="8"
+						fill={c.flat ? '#040508' : '#20242e'}
+					/>
 					<rect
 						x={PX + b.x}
 						y={base - 9}

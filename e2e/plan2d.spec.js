@@ -163,6 +163,58 @@ test('plan 2D : aucun texte coupé ni recouvert, sur la carte et en plein écran
 	expect(full.bad).toEqual([]);
 });
 
+test('plan 2D : un socle est teinté de la couleur de son cadre, une tuile non, une panne est rouge', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1920, height: 1080 });
+	const broken = structuredClone(homelab);
+	const guest = broken.nodes.find((/** @type {any} */ n) => n.kind === 'guest');
+	const host = broken.nodes.findLast((/** @type {any} */ n) => n.kind === 'host');
+	const nas = broken.nodes.find((/** @type {any} */ n) => n.kind === 'nas');
+	for (const n of [guest, host, nas]) n.state = 'down';
+
+	for (const data of [homelab, broken]) {
+		await open(page, { data });
+		await page
+			.getByRole('button', { name: /plein écran/i })
+			.first()
+			.click();
+		await expect(page.locator('.fs-frame .bp-title')).toBeVisible();
+		const boxes = await page.locator('.fs-frame .bp-svg').evaluate((svg) => {
+			const pen = /** @type {CanvasRenderingContext2D} */ (
+				document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+			);
+			/** @param {string} color */
+			const rgba = (color) => {
+				pen.clearRect(0, 0, 1, 1);
+				pen.fillStyle = color;
+				pen.fillRect(0, 0, 1, 1);
+				return [...pen.getImageData(0, 0, 1, 1).data];
+			};
+			return [...svg.querySelectorAll('[data-block], [data-panel], [data-tile]')]
+				.map((el) => ({ el, style: getComputedStyle(el) }))
+				.filter(({ style }) => style.stroke !== 'none')
+				.map(({ el, style }) => ({
+					socket: !el.matches('[data-tile]'),
+					fill: rgba(style.fill),
+					frame: rgba(style.stroke)
+				}));
+		});
+		const isRed = (/** @type {{ frame: number[] }} */ b) => b.frame.join() === '255,26,26,255';
+		expect(boxes.filter((b) => b.socket).length).toBeGreaterThan(3);
+		expect(boxes.filter((b) => isRed(b) && b.socket)).toHaveLength(data === broken ? 2 : 0);
+		expect(boxes.filter((b) => isRed(b) && !b.socket)).toHaveLength(data === broken ? 1 : 0);
+		for (const box of boxes) {
+			const share = isRed(box) ? 0.14 : box.socket ? 0.1 : 0;
+			[7, 9, 14].forEach((dark, i) => {
+				const wanted = dark * (1 - share) + box.frame[i] * share;
+				expect(Math.abs(box.fill[i] - wanted), JSON.stringify(box)).toBeLessThan(3);
+			});
+			expect(box.fill[3], 'opaque').toBe(255);
+		}
+	}
+});
+
 test('plan 2D : molette sous le pointeur, glisser, taille d’origine, clavier', async ({ page }) => {
 	await page.setViewportSize({ width: 1920, height: 1080 });
 	await open(page);
