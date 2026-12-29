@@ -88,7 +88,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   toutes, et celles d’une autre carte portent « déjà sur ce desk », sans pouvoir être choisies.
 - **Changement de desk plus rapide.** L’onglet répond dès le clic, et le glissement part bien plus tôt sur un desk
   chargé : les cartes déjà vues ne se refont plus à chaque retour.
-- **Recherche instantanée.** Le champ de l’en-tête s’ouvre et se replie d’un coup, sans animation.
+- **Recherche instantanée et fluide.** Le champ de l’en-tête répond dès le clic, se déroule depuis sa loupe et s’y replie,
+  sans ralentir la page. Animations coupées, il s’ouvre et se ferme d’un coup.
 - **qBittorrent récent.** `TESTER` accepte de nouveau de bons identifiants (réponse sans corps, vue sur la 5.3.2).
 - **Services avec beaucoup de conteneurs.** Les noms ne sont plus coupés tant que la carte a de la hauteur libre ; sinon,
   ils défilent seuls. La mesure d’un service s’affiche en entier ou pas du tout.

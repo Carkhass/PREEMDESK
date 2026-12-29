@@ -247,8 +247,12 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   `IntersectionObserver` voient juste, et les animations CSS sont en pause.
   Sans prise en charge du navigateur, `display: none` reste. L'adresse s'écrit une fois le glissement lancé (SvelteKit y lit
   le défilement), et la taille racine se lit une fois par image pour toutes les cartes (`rootRem`, `src/lib/fx/rem.js`).
-- **Recherche de l'en-tête** — Ouverte et repliée sans transition : animer sa largeur refaisait l'en-tête à chaque image, 250 ms
-  durant. Les blocs voisins se recalent dans la même image (`place`).
+- **Recherche de l'en-tête** — Sa largeur change d'un coup et les blocs voisins se recalent dans la même image (`place`) : l'animer
+  refaisait l'en-tête à chaque image, 250 ms durant. Seul le dessin se déroule (`unroll`) : une valeur, `--unroll`, va de 0
+  (repliée) à 1 (ouverte), et la découpe du champ, le glissement des voisins et les fondus en sont tous des `calc()`, donc
+  toujours d'accord entre eux. Des animations séparées (découpe d'un côté, glissement confié au processeur graphique de l'autre)
+  pouvaient se décaler d'une image. Chaque bloc part de là où il se voyait, même au milieu d'un déroulé ; un bloc qui change de
+  ligne apparaît à sa place. À la fin, `settle` retire tout.
 - **Rangées de Services (taille S)** — Le moins de rangées où le plus long nom tient (`longestRem`, estimé par ses lettres, sans
   lire la page), réduit seulement si la carte n'est pas assez haute, puces comptées à la largeur réelle de chaque socle
   (`pillLines`). En panne et à l'étroit, « hors ligne » laisse sa place au nom, déjà rouge et marqué.

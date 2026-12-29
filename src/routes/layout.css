@@ -903,6 +903,13 @@
 	}
 }
 
+/* L'ouverture de la recherche (Header) : déclarée en nombre, pour que le navigateur l'anime. */
+@property --unroll {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0;
+}
+
 /* Le réglage « animations » et prefers-reduced-motion coupent tout, y compris les pseudo-éléments. */
 .still *,
 .still *::before,

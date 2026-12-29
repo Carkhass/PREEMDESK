@@ -348,7 +348,7 @@ test.describe('avec les sources factices', () => {
 		}
 	});
 
-	test('recherche : ouverte et repliée d’un coup, sans déplacer ses voisins', async ({ page }) => {
+	test('recherche : sa place est prise d’un coup, sans déplacer ses voisins', async ({ page }) => {
 		for (const side of ['top', 'bottom']) {
 			await configure(
 				page,
@@ -511,6 +511,93 @@ test.describe('avec les sources factices', () => {
 		await page.setViewportSize({ width: 1240, height: 560 });
 		await expect.poll(async () => (await cut()).length).toBeGreaterThan(0);
 		await expect.poll(async () => (await cut()).every(([, runs]) => runs)).toBe(true);
+	});
+
+	test('recherche : elle se déroule sans refaire la mise en page, et repart de là où elle en est', async ({
+		page
+	}) => {
+		/** Ce qu'on voit à chaque image, de l'action jusqu'au repos. @param {'focus' | 'blur'} action */
+		const watch = (action) =>
+			page.locator('.search-chain input').evaluate(async (field, action) => {
+				const find = (/** @type {string} */ name) =>
+					/** @type {HTMLElement} */ (document.querySelector(name));
+				const left = (/** @type {string} */ name) =>
+					Math.round(find(name).getBoundingClientRect().left);
+				const read = () => ({
+					ico: left('.search-ico'),
+					actions: left('.actions'),
+					width: find('.search-chain').offsetWidth
+				});
+				const seen = [read()];
+				/** @type {HTMLInputElement} */ (field)[action]();
+				const start = performance.now();
+				while (performance.now() - start < 800) {
+					await new Promise((done) => requestAnimationFrame(done));
+					seen.push(read());
+				}
+				const head = find('.head');
+				const moved = (/** @type {'ico' | 'actions' | 'width'} */ key) =>
+					seen.map((one) => one[key]).filter((value, i, all) => i && value !== all[i - 1]).length;
+				return {
+					steps: Math.max(moved('ico'), moved('actions')),
+					widths: moved('width'),
+					left: [
+						head.className.match(/unrolling|folding/),
+						...head.querySelectorAll('[style*="unroll"]'),
+						...head.getAnimations({ subtree: true }).filter((one) => !('animationName' in one))
+					].filter(Boolean).length
+				};
+			}, action);
+
+		// Contre l'horloge, la loupe glisse ; collée aux desks, ce sont les boutons.
+		for (const header of ['', '  header: { tools: 0 }\n']) {
+			await configure(page, original.replace('layouts:\n', `layouts:\n${header}`));
+			await page.setViewportSize({ width: 1920, height: 1080 });
+			await page.goto('/');
+			await ready(page);
+			for (const action of /** @type {const} */ (['focus', 'blur'])) {
+				const { steps, widths, left } = await watch(action);
+				expect(steps, `${header} ${action}`).toBeGreaterThan(3);
+				expect(widths).toBe(1);
+				expect(left, 'rien ne reste').toBe(0);
+			}
+		}
+
+		// Refermée à mi-course, elle repart de sa position ; les lettres tapées en route arrivent.
+		const input = page.locator('.search-chain input');
+		const jump = await input.evaluate(async (field) => {
+			const x = () => document.querySelector('.actions')?.getBoundingClientRect().left ?? 0;
+			const hold = async (/** @type {number} */ ms) => {
+				await new Promise((done) => setTimeout(done));
+				const run = document.querySelector('.head')?.getAnimations()[0];
+				run?.pause();
+				if (run) run.currentTime = ms;
+				return x();
+			};
+			const from = x();
+			/** @type {HTMLElement} */ (field).focus();
+			const half = await hold(100);
+			/** @type {HTMLElement} */ (field).blur();
+			return { from, half, back: await hold(0) };
+		});
+		expect(jump.half - jump.from).toBeGreaterThan(20);
+		expect(Math.abs(jump.back - jump.half)).toBeLessThan(1);
+		await page.goto('/');
+		await ready(page);
+		await input.click();
+		await page.keyboard.type('nas');
+		await expect(input).toHaveValue('nas');
+
+		// Sans animation, tout est posé d'un coup.
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await page.goto('/');
+		await ready(page);
+		expect((await watch('focus')).steps).toBe(1);
+		await page.emulateMedia({ reducedMotion: 'no-preference' });
+		await configure(page, original.replace('appearance: {', 'appearance: { animations: false,'));
+		await page.goto('/');
+		await ready(page);
+		expect((await watch('focus')).steps).toBe(1);
 	});
 
 	test.describe('le menu de source d’une carte', () => {

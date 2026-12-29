@@ -4,7 +4,7 @@
 	import AdminBadge from './AdminBadge.svelte';
 	import BrandBadge from './BrandBadge.svelte';
 	import { adminMode, closeAdmin } from './admin-mode.svelte.js';
-	import { onMount } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { decode } from '#lib/fx/decode.js';
 	import { locale, t } from '#lib/i18n/t.js';
 
@@ -101,6 +101,11 @@
 	let clockBox = $state();
 	/** @type {HTMLElement | undefined} */
 	let demoBox = $state();
+	/** @type {HTMLInputElement | undefined} */
+	let searchInput = $state();
+	let searchFocused = $state(false);
+	/** Ouverte au focus, et tant qu'elle contient quelque chose. */
+	const searchOpen = $derived(searchFocused || !!query);
 	let wideScreen = $state(false);
 	/** Le bloc qu'on tire, mis en avant. @type {string | null} */
 	let moving = $state(null);
@@ -243,9 +248,120 @@
 		// Ce qui déplace les blocs : leur place réglée, la largeur du logo, le mode édition.
 		void [places?.logo, places?.desks, places?.tools, places?.clock, editing];
 		void wideScreen;
-		// La recherche s'ouvre ou se replie d'un coup : ses voisins se recalent dans la même image.
-		void [searchFocused, !!query];
+		// La recherche prend sa largeur finale d'un coup : ses voisins se recalent dans la même image.
+		void searchOpen;
 		place();
+	});
+
+	/** L'ouverture en cours, de 0 (repliée) à 1 (ouverte) : tout son déroulé en découle (`--unroll`). */
+	const UNROLL = { duration: 260, easing: 'ease-out' };
+	/** Ce que la recherche déplace en s'ouvrant, bouton par bouton : sur un écran étroit, ils changent de ligne. */
+	const SLIDING = '.search, .prompt, .actions, .admin, .identity, .desk-btn, .demo, .clock-block';
+	/** @type {Animation | null} */
+	let unrolling = null;
+	/** L'en-tête tel qu'il se voit avant le changement. @type {ReturnType<typeof look> | null} */
+	let before = null;
+
+	function look() {
+		const box = head?.querySelector('.search')?.getBoundingClientRect();
+		if (!head || !box) return null;
+		return {
+			// En se repliant, le champ garde sa largeur d'ouverture : la vraie est notée.
+			width: parseFloat(
+				head.classList.contains('folding')
+					? head.style.getPropertyValue('--folded')
+					: `${box.width}`
+			),
+			height: box.height,
+			share: unrolling ? parseFloat(getComputedStyle(head).getPropertyValue('--unroll')) : null,
+			boxes: new Map(
+				[.../** @type {NodeListOf<HTMLElement>} */ (head.querySelectorAll(SLIDING))].map(
+					(element) => [element, element.getBoundingClientRect()]
+				)
+			)
+		};
+	}
+
+	/** Le déroulé est fini, ou repart dans l'autre sens : rien n'en reste. */
+	function settle() {
+		unrolling?.cancel();
+		unrolling = null;
+		if (!head) return;
+		head.classList.remove('unrolling', 'folding');
+		for (const name of ['--folded', '--unfolded', '--low']) head.style.removeProperty(name);
+		for (const element of /** @type {NodeListOf<HTMLElement>} */ (head.querySelectorAll(SLIDING)))
+			for (const name of ['translate', 'opacity']) element.style.removeProperty(name);
+	}
+
+	/**
+	 * La recherche se déroule depuis sa loupe, ou s'y replie. La mise en page est déjà la finale : seul le
+	 * dessin bouge, chaque bloc partant de là où il se voyait, même au milieu d'un déroulé.
+	 * @param {boolean} open
+	 */
+	function unroll(open) {
+		const was = before;
+		before = null;
+		if (!head || !was) return;
+		settle();
+		if (head.closest('.still') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		const now = look();
+		if (!now || now.width === was.width) return;
+		const to = open ? 1 : 0;
+		const from = was.share ?? 1 - to;
+		if (from === to) return;
+		head.style.setProperty('--folded', `${open ? was.width : now.width}px`);
+		head.style.setProperty('--unfolded', `${open ? now.width : was.width}px`);
+		head.style.setProperty('--low', `${now.height}px`);
+		// En se repliant, le champ garde son contenu et sa largeur d'ouverture : seule sa découpe rétrécit.
+		head.classList.add('unrolling');
+		head.classList.toggle('folding', !open);
+		const drawn = look()?.boxes;
+		const left = open ? '(1 - var(--unroll))' : 'var(--unroll)';
+		/** De la place d'avant à la place finale, depuis celle où le navigateur le dessine. */
+		const path = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ c) =>
+			`calc(${b - c}px + ${left} * ${(a - b) / Math.abs(from - to)}px)`;
+		const search = /** @type {HTMLElement} */ (head.querySelector('.search'));
+		for (const [element, end] of now.boxes) {
+			const start = was.boxes.get(element);
+			const base = drawn?.get(element);
+			if (!start || !base || !end.width || !start.width) continue;
+			if (element.matches('.prompt')) {
+				// La loupe suit déjà le champ : seul compte son écart à lui.
+				const [a, b, c] = [was, now, { boxes: drawn }].map(
+					({ boxes }) => (boxes?.get(element)?.left ?? 0) - (boxes?.get(search)?.left ?? 0)
+				);
+				element.style.translate = path(a, b, c);
+				continue;
+			}
+			const lineChange = Math.abs(start.top - end.top) > end.height / 2;
+			// Passé à une autre ligne, un bouton couperait le champ en travers : il apparaît à sa place.
+			if (lineChange && element !== search) {
+				element.style.opacity = open
+					? 'calc(2 * var(--unroll) - 1)'
+					: 'calc(1 - 5 * var(--unroll))';
+				continue;
+			}
+			const y = lineChange ? end.top : start.top;
+			if (Math.hypot(start.left - end.left, y - end.top) < 0.5) continue;
+			element.style.translate = `${path(start.left, end.left, base.left)} ${path(y, end.top, base.top)}`;
+		}
+		unrolling = head.animate({ '--unroll': [from, to] }, UNROLL);
+		// Une image d'avance : la première dessinée bouge déjà.
+		unrolling.currentTime = 1000 / 60;
+		unrolling.onfinish = settle;
+	}
+
+	$effect.pre(() => {
+		void searchOpen;
+		before = untrack(look);
+	});
+	$effect(() => {
+		const open = searchOpen;
+		// La place des desks découle des marges : un second passage pose la mise en page finale avant le départ.
+		tick()
+			.then(place)
+			.then(tick)
+			.then(() => unroll(open));
 	});
 
 	onMount(() => {
@@ -656,10 +772,6 @@
 		};
 	});
 
-	/** @type {HTMLInputElement | undefined} */
-	let searchInput = $state();
-	let searchFocused = $state(false);
-
 	/**
 	 * `/` ou Ctrl+K ouvrent la recherche, comme dans un terminal ou un éditeur. `/` ne compte pas quand
 	 * on écrit déjà ailleurs : ce serait voler un caractère.
@@ -801,7 +913,7 @@
 		style={marginOf('tools')}
 		{...blockProps('tools')}
 	>
-		<div class="search-chain cw-chain" class:filled={!!query} role="search" inert={arranging}>
+		<div class="search-chain cw-chain" class:open={searchOpen} role="search" inert={arranging}>
 			<div class="search cw-chain-item" title={t('Rechercher (/ ou Ctrl+K)')}>
 				<label class="contents">
 					<span class="prompt" aria-hidden="true">
@@ -1324,9 +1436,9 @@
 	}
 
 	/* La recherche se range à droite, repliée en `>_` ; elle s'ouvre au clic, au focus, avec `/` ou
-	   Ctrl+K, et reste ouverte tant qu'elle contient quelque chose. Sans transition : animer sa largeur recalculait
-	   l'en-tête à chaque image. Base nulle : ouverte, elle
-	   rétrécit avant que l'horloge passe à la ligne. */
+	   Ctrl+K, et reste ouverte tant qu'elle contient quelque chose. Sa largeur change d'un coup, jamais animée :
+	   l'en-tête se recalculerait à chaque image. Seul son dessin se déroule (`unroll`). Base nulle : ouverte,
+	   elle rétrécit avant que l'horloge passe à la ligne. */
 	.search-chain {
 		position: relative;
 		flex: 1 1 0;
@@ -1402,15 +1514,16 @@
 	/* Collée aux desks, la recherche est un maillon de plus, biseautée à gauche ; son chevauchement est
 	   déjà dans la marge du bloc. */
 	.joined .search {
+		--slant: 0.5rem;
 		padding-left: 1.05rem;
 		clip-path: polygon(0.5rem 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%);
 	}
-	.search-chain:not(.filled, :focus-within) {
+	.search-chain:not(.open) {
 		flex: none;
 		min-width: 3.9rem;
 		max-width: 3.9rem;
 	}
-	.search-chain:not(.filled, :focus-within) .search {
+	.head:not(:global(.folding)) .search-chain:not(.open) .search {
 		justify-content: center;
 		color: var(--acc);
 	}
@@ -1433,18 +1546,17 @@
 		border: 1px solid rgb(255 255 255 / 0.2);
 		color: var(--color-label);
 	}
-	.search-chain.filled .search-key,
-	.search-chain:focus-within .search-key {
+	.search-chain.open .search-key {
 		display: none;
 	}
 	/* Replié, le champ couvre tout le bouton : un clic n'importe où l'ouvre. */
-	.search-chain:not(.filled, :focus-within) input {
+	.head:not(:global(.folding)) .search-chain:not(.open) input {
 		position: absolute;
 		inset: 0;
 		opacity: 0;
 		cursor: pointer;
 	}
-	.search-chain:not(.filled, :focus-within) .count {
+	.head:not(:global(.folding)) .search-chain:not(.open) .count {
 		display: none;
 	}
 	/* Un halo sombre détache le gris d'un fond clair ou animé ; sur le noir, il ne se voit pas.
@@ -1468,10 +1580,41 @@
 	.search:focus-within {
 		background: color-mix(in srgb, var(--acc) 14%, transparent);
 	}
-	.search-chain.filled .search,
-	.search-chain:focus-within .search {
+	.search-chain.open .search {
 		background: rgb(8 8 12 / 0.84);
 		backdrop-filter: blur(4px);
+	}
+	/* Le déroulé : le champ, toujours à sa largeur d'ouverture, se découvre selon `--unroll`. Rien n'y est étiré. */
+	.head:global(.unrolling) .search {
+		/* Depuis son bord réel : le compteur de résultats peut l'élargir en route. */
+		--edge: calc(100% - (1 - var(--unroll)) * (var(--unfolded) - var(--folded)));
+		clip-path: polygon(var(--slant, 0px) 0, var(--edge) 0, calc(var(--edge) - 0.5rem) 100%, 0 100%);
+		background-color: color-mix(
+			in srgb,
+			rgb(8 8 12 / 0.84) calc(var(--unroll) * 100%),
+			rgb(255 255 255 / 0.13)
+		);
+	}
+	.head:global(.folding) .search {
+		flex: none;
+		width: var(--unfolded);
+		height: var(--low);
+	}
+	.head:global(.folding) .search input {
+		min-height: 0;
+	}
+	/* Le texte et la touche `/` se relaient près de la loupe, quand le champ est presque replié. */
+	.head:global(.unrolling) .prompt {
+		position: relative;
+	}
+	.head:global(.unrolling) .search-key {
+		display: block;
+		position: absolute;
+		left: calc(100% + 0.25rem);
+		opacity: calc(1 - 8 * var(--unroll));
+	}
+	.head:global(.unrolling) .search input {
+		opacity: calc(8 * var(--unroll) - 1);
 	}
 	.search input {
 		flex: 1;
@@ -1562,6 +1705,10 @@
 		}
 		.search input {
 			font-size: 1rem;
+		}
+		/* Le champ, dessiné à sa largeur d'ouverture, ne donne pas de défilement à la page. */
+		.head:global(.unrolling) {
+			overflow-x: clip;
 		}
 		.clock-block {
 			margin-left: auto;
