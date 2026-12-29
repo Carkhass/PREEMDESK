@@ -476,6 +476,31 @@ test.describe('avec les sources factices', () => {
 				await expect(lines).toHaveCount(19, { timeout: 1000 });
 			}).toPass();
 			await expect.poll(cut, `${width} px`).toEqual([]);
+			// La mesure, à côté : en entier ou pas du tout, en français comme en anglais.
+			for (const words of ['hors ligne', 'offline', '12 torrents, 3 en cours']) {
+				const measures = await lines.evaluateAll(
+					(all, words) =>
+						all.map((name) => {
+							const meta = /** @type {HTMLElement} */ (
+								name.closest('.line')?.querySelector('.meta')
+							);
+							const text = /** @type {HTMLElement} */ (meta.firstElementChild);
+							text.textContent = words;
+							const [box, inner] = [meta, text].map((el) => el.getBoundingClientRect());
+							if (!meta.offsetWidth || inner.top >= box.bottom - 1) return 'cachée';
+							// Son fondu, s'il y en a un, tombe sur la marge du texte, comptée ici.
+							const whole = inner.right <= box.right + 0.5 && inner.bottom <= box.bottom + 2;
+							return whole ? 'entière' : `rognée : ${name.textContent}`;
+						}),
+					words
+				);
+				expect(
+					measures.filter((state) => state.startsWith('rognée')),
+					`${width} px, « ${words} »`
+				).toEqual([]);
+				if (words === 'offline') expect(measures).toContain('entière');
+				expect(await cut(), 'le nom d’abord').toEqual([]);
+			}
 			const room = await page.locator('.desk:not(.off) .board-area').evaluate((area) => {
 				const socle = /** @type {Element} */ (area.querySelector('.manager'));
 				return area.getBoundingClientRect().bottom - socle.getBoundingClientRect().bottom;

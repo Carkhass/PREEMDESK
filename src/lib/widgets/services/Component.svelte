@@ -661,7 +661,7 @@
 			></span
 		>
 		<span class="leader" aria-hidden="true"></span>
-		<span class="meta cw-clip font-mono"><span>{service.meta}</span></span>
+		<span class="meta font-mono"><span>{service.meta}</span></span>
 		{#if showUsage && service.usage}
 			<span
 				class="usage font-mono"
@@ -1497,6 +1497,22 @@
 		min-width: 0;
 		color: var(--color-label);
 		font-size: 0.66rem;
+	}
+	/* Sur un service, la mesure se montre en entier ou pas du tout : trop longue, elle passe à
+	   une seconde ligne, que la hauteur cache (la première garde le repère vide). */
+	.line .meta {
+		max-width: none;
+		height: 1.5em;
+		overflow: hidden;
+		line-height: 1.5;
+	}
+	.line .meta::before {
+		content: '';
+		display: inline-block;
+	}
+	.line .meta > span {
+		display: inline-block;
+		white-space: nowrap;
 	}
 	.usage {
 		position: relative;

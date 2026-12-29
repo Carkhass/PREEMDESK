@@ -252,6 +252,7 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
 - **Rangées de Services (taille S)** — Le moins de rangées où le plus long nom tient (`longestRem`, estimé par ses lettres, sans
   lire la page), réduit seulement si la carte n'est pas assez haute, puces comptées à la largeur réelle de chaque socle
   (`pillLines`). En panne et à l'étroit, « hors ligne » laisse sa place au nom, déjà rouge et marqué.
+  La mesure d'un service se montre en entier ou pas du tout : trop longue, elle passe à une seconde ligne, cachée (CSS seul).
 - **Source déjà sur le desk** — `pickerFor` donne au menu toutes les sources possibles et marque `taken` celles d'une autre
   carte (`freeSources`) : dès deux sources déclarées, le nom reste cliquable et le menu dit pourquoi l'une ne se choisit
   pas. `aria-disabled` plutôt que `disabled`, pour que le clavier l'atteigne et que la mention soit lue.
