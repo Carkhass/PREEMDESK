@@ -13,6 +13,7 @@
 	import DeadFace from '#lib/ui/DeadFace.svelte';
 	import {
 		boardRows,
+		pillLines,
 		filterServices,
 		moveWithin,
 		orderServices,
@@ -409,6 +410,38 @@
 			}))
 			.filter((section) => section.count > 0);
 	});
+	/** Largeur la plus grande d'une ligne, comme `--line-max` dans le style. */
+	const LINE_MAX_REM = $derived(options.logos ? (options.airy ? 21 : 18.6) : 17);
+	/**
+	 * Ce que demande le plus long nom affiché, écart compris, sans lire la page : ses lettres, l'icône d'une panne,
+	 * la consommation, puis le fondu, le voyant, le logo et leurs écarts.
+	 */
+	const longestRem = $derived(
+		Math.min(
+			LINE_MAX_REM,
+			Math.max(
+				0,
+				...displaySections
+					.flatMap((/** @type {any} */ s) => [
+						...s.failing,
+						...s.tiles,
+						...(compactPods ? [] : s.calm)
+					])
+					.map(
+						(/** @type {any} */ item) =>
+							item.name.length * 0.48 +
+							(item.state === 'off' ? 1.35 : 0) +
+							(showUsage && item.usage ? usageLabel(item.usage).length * 0.35 + 1 : 0)
+					)
+			) + (options.logos ? 7.2 : 5.6)
+		)
+	);
+	const PILL_GAP_REM = 0.65;
+	/** Largeur d'une puce, écart compris : 0,4 rem par lettre, le voyant et son écart. @param {any} dot */
+	const pillRem = (dot) => {
+		const cpu = showUsage ? usageCpuText(dot.usage) : '';
+		return (dot.name.length + (cpu ? cpu.length + 1 : 0)) * 0.4 + 0.95 + PILL_GAP_REM;
+	};
 	/**
 	 * Le moins de rangées où chaque ligne garde sa mesure (mode `sm`) ; si la carte n'est pas assez haute
 	 * pour ça, autant de rangées qu'elle en tient, sans jamais couper les noms.
@@ -419,16 +452,30 @@
 		);
 		if (!counts.length) return 1;
 		const gap = MANAGER_GAP_REM * rem;
-		const withMeta = boardRows(counts, boardWidth, CELL_REM * rem, gap);
+		const withMeta = boardRows(counts, boardWidth, Math.max(CELL_REM, longestRem) * rem, gap);
 		const nameOnly = boardRows(counts, boardWidth, NAME_REM * rem, gap);
 		if (!boardHeight) return withMeta;
-		const headerPx = displaySections.some((/** @type {any} */ s) => s.name) ? headPx : 0;
-		const maxPods = compactPods
-			? Math.max(0, ...displaySections.map((/** @type {any} */ s) => s.calm.length))
-			: 0;
-		const stripEst = maxPods ? (Math.ceil(maxPods / 3) * 1.25 + 1.8) * rem : 0;
-		const fitting = Math.max(1, Math.floor((boardHeight - headerPx - stripEst) / rowPx));
-		return Math.max(nameOnly, Math.min(withMeta, fitting));
+		/** Chaque socle tient en hauteur, ses puces comptées à la largeur qu'il aurait. @param {number} rows */
+		const fits = (rows) => {
+			const columns = counts.map((count) => Math.ceil(count / rows));
+			const pads = displaySections.map((/** @type {any} */ s) => (s.name ? 1.2 : 0));
+			const total = (/** @type {number[]} */ list) => list.reduce((sum, n) => sum + n, 0);
+			// Flex partage ce que laissent les écarts et le rembourrage des socles.
+			const share = (boardWidth / rem - 0.75 * (counts.length - 1) - total(pads)) / total(columns);
+			return displaySections.every((/** @type {any} */ section, /** @type {number} */ i) => {
+				const lines = compactPods
+					? pillLines(
+							section.calm.map(pillRem),
+							Math.min(columns[i] * share, columns[i] * LINE_MAX_REM - pads[i]) + PILL_GAP_REM
+						)
+					: 0;
+				const strip = lines ? lines * 1.2 + 0.9 : 0;
+				return (section.name ? headPx : 0) + rows * rowPx + strip * rem <= boardHeight;
+			});
+		};
+		let best = withMeta;
+		while (best > nameOnly && !fits(best)) best -= 1;
+		return best;
 	});
 	/** Tuiles principales d'une section pour `lg` (services + pods en panne uniquement). @param {any} section */
 	function mainEntriesOf(section) {
@@ -608,7 +655,7 @@
 		use:marquee={`${service.name} · ${service.meta}`}
 	>
 		{#if options.logos}<ServiceLogo id={logoOf(service)} />{/if}
-		<span class="name cw-clip"
+		<span class="name cw-clip" use:autoScroll={service.name}
 			><span
 				>{#if service.state === 'off'}<DeadFace />{/if}{service.name}</span
 			></span
@@ -1515,6 +1562,15 @@
 		.logos .line .name {
 			flex: 1;
 			font-size: 0.92rem;
+		}
+	}
+	/* En panne, la ligne est déjà rouge et marquée : « hors ligne » laisse sa place au nom. */
+	@container line (max-width: 13.6rem) {
+		.line.off :is(.leader, .meta) {
+			display: none;
+		}
+		.line.off .name {
+			flex: 1;
 		}
 	}
 	@container line (max-width: 9rem) {

@@ -247,6 +247,9 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   le défilement), et la taille racine se lit une fois par image pour toutes les cartes (`rootRem`, `src/lib/fx/rem.js`).
 - **Recherche de l'en-tête** — Ouverte et repliée sans transition : animer sa largeur refaisait l'en-tête à chaque image, 250 ms
   durant. Les blocs voisins se recalent dans la même image (`place`).
+- **Rangées de Services (taille S)** — Le moins de rangées où le plus long nom tient (`longestRem`, estimé par ses lettres, sans
+  lire la page), réduit seulement si la carte n'est pas assez haute, puces comptées à la largeur réelle de chaque socle
+  (`pillLines`). En panne et à l'étroit, « hors ligne » laisse sa place au nom, déjà rouge et marqué.
 - **Source déjà sur le desk** — `pickerFor` donne au menu toutes les sources possibles et marque `taken` celles d'une autre
   carte (`freeSources`) : dès deux sources déclarées, le nom reste cliquable et le menu dit pourquoi l'une ne se choisit
   pas. `aria-disabled` plutôt que `disabled`, pour que le clavier l'atteigne et que la mention soit lue.

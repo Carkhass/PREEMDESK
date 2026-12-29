@@ -90,6 +90,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   chargé : les cartes déjà vues ne se refont plus à chaque retour.
 - **Recherche instantanée.** Le champ de l’en-tête s’ouvre et se replie d’un coup, sans animation.
 - **qBittorrent récent.** `TESTER` accepte de nouveau de bons identifiants (réponse sans corps, vue sur la 5.3.2).
+- **Services avec beaucoup de conteneurs.** Les noms ne sont plus coupés tant que la carte a de la hauteur libre ; sinon,
+  ils défilent seuls.
 
 ## 0.13.3 — 28 décembre 2026
 

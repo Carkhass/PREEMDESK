@@ -94,6 +94,24 @@ export function boardRows(counts, width, cell, spacing = 0) {
 }
 
 /**
+ * Lignes que prennent des puces posées l'une après l'autre.
+ * @param {number[]} widths Largeur de chaque puce, écart compris.
+ * @param {number} room Largeur disponible, écart compris.
+ */
+export function pillLines(widths, room) {
+	let lines = widths.length ? 1 : 0;
+	let used = 0;
+	for (const width of widths) {
+		if (used && used + width > room) {
+			lines += 1;
+			used = 0;
+		}
+		used += width;
+	}
+	return lines;
+}
+
+/**
  * Grille `(cols, rows)` du mode agrandi : choisit le découpage qui remplit au mieux le rectangle
  * disponible autour du ratio cible `largeur / hauteur`, en limitant les cases vides.
  * @param {number} count Nombre de tuiles.

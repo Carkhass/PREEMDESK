@@ -348,6 +348,90 @@ test.describe('avec les sources factices', () => {
 		}
 	});
 
+	test('Services : beaucoup de conteneurs ne coupent plus les noms tant qu’il reste de la hauteur', async ({
+		page
+	}) => {
+		const names = [
+			'Banc Paiement',
+			'Banc Photos 2',
+			'Banc Photos',
+			'transmission',
+			'Banc Musique',
+			'Banc Client 2',
+			'Banc Client 1',
+			'Banc Galerie',
+			...Array.from({ length: 11 }, (_, i) => `Banc Test ${i + 1}`)
+		];
+		const manager = { id: 'docker', name: 'Docker', href: '', up: 60, total: 68 };
+		const data = {
+			services: names.map((name, i) => ({
+				name,
+				group: 'Test',
+				href: `http://127.0.0.1:9/${i}`,
+				state: i < 8 ? 'off' : 'up',
+				meta: i < 8 ? 'hors ligne' : '12 ms'
+			})),
+			incidents: [],
+			managers: [
+				{
+					...manager,
+					services: names,
+					dots: Array.from({ length: 49 }, (_, i) => ({
+						name: `conteneur-${i}`,
+						state: 'up',
+						meta: 'actif'
+					}))
+				}
+			]
+		};
+		await page.route(/\/api\/widgets\/services/, async (route) => {
+			const response = await route.fetch();
+			await route.fulfill({ response, json: { ...(await response.json()), status: 'ok', data } });
+		});
+		await configure(
+			page,
+			original
+				.replace(
+					'services: []',
+					'services: [{ group: Test, items: [{ name: Sonarr, href: "http://127.0.0.1:9" }] }]'
+				)
+				.trimEnd() +
+				'\n    - { id: cartes, name: CARTES, plateau: { cols: 60, rows: 40 }, widgets: [{ type: services, x: 0, y: 0, w: 36, h: 26, options: { size: sm, logos: true } }] }\n'
+		);
+		const lines = page.locator('.desk:not(.off) .line .name');
+		const cut = () =>
+			lines.evaluateAll((all) =>
+				all
+					.filter(
+						(el) =>
+							/** @type {HTMLElement} */ (el.firstElementChild).offsetWidth - el.clientWidth > 4
+					)
+					.map((el) => [el.textContent, el.classList.contains('run')])
+			);
+		for (const [width, height] of [
+			[1920, 1080],
+			[2560, 1440],
+			[1600, 1000]
+		]) {
+			await page.setViewportSize({ width, height });
+			await page.goto('/?desk=cartes');
+			await expect(async () => {
+				await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+				await expect(lines).toHaveCount(19, { timeout: 1000 });
+			}).toPass();
+			await expect.poll(cut, `${width} px`).toEqual([]);
+			const room = await page.locator('.desk:not(.off) .board-area').evaluate((area) => {
+				const socle = /** @type {Element} */ (area.querySelector('.manager'));
+				return area.getBoundingClientRect().bottom - socle.getBoundingClientRect().bottom;
+			});
+			expect(room, 'rien ne déborde').toBeGreaterThanOrEqual(0);
+		}
+		// La place manque vraiment : les noms coupés défilent seuls.
+		await page.setViewportSize({ width: 1240, height: 560 });
+		await expect.poll(async () => (await cut()).length).toBeGreaterThan(0);
+		await expect.poll(async () => (await cut()).every(([, runs]) => runs)).toBe(true);
+	});
+
 	test.describe('le menu de source d’une carte', () => {
 		const SOURCES = `providers:
   pve-a: { kind: proxmox, url: "http://127.0.0.1:9", token: "a@pam!b=c", node: a }
