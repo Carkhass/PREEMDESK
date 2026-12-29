@@ -420,7 +420,8 @@
 							</div>
 							<!-- Trop basse pour la courbe, la figure la dit en chiffres. -->
 							<p class="span cw-label" aria-hidden="true">
-								{RANGE_LABELS[range].label} : {trend.min}–{trend.max}
+								{t('{label} :', { label: RANGE_LABELS[range].label })}
+								{trend.min}–{trend.max}
 								{trend.unit}
 							</p>
 							<figcaption class="axis">

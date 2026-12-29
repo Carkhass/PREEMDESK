@@ -222,10 +222,19 @@
 		}
 	}
 
+	/** Après une impulsion ATX : la carte relit l'état, le temps que la machine s'allume ou s'éteigne. @param {string} key */
+	function pollWhileChanging(key) {
+		for (const seconds of [2, 5, 10, 20, 35, 55]) setTimeout(() => poll(key), seconds * 1000);
+	}
+
 	/** Bouton ↻ de Services : le serveur revérifie tout de suite, puis la carte Alertes suit. */
 	async function recheckServices() {
 		try {
-			const response = await fetch('/api/services/recheck', { method: 'POST' });
+			const response = await fetch('/api/services/recheck', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: '{}'
+			});
 			if (response.ok) {
 				fresh.services = { ...(await response.json()), receivedAt: Date.now() };
 			} else {
@@ -308,22 +317,6 @@
 	/** Journal reçu en direct. @type {{ at: number, kind: string, text: string }[] | null} */
 	let streamLines = $state(null);
 	let streamUp = $state(true);
-
-	onMount(() => {
-		if (data.widgets.terminal?.source !== 'live') return;
-		// Le premier rendu ne l'a pas attendu (journal froid, au redémarrage) : sans relevé à son rythme,
-		// il resterait en « Synchronisation… ». On le demande une fois ; le flux fait le reste.
-		if (data.widgets.terminal.status === 'loading') poll('terminal');
-		const source = new EventSource('/api/stream');
-		source.onopen = () => (streamUp = true);
-		source.onerror = () => (streamUp = false);
-		source.onmessage = (event) => {
-			const { reset, lines } = JSON.parse(event.data);
-			streamLines = reset ? lines : [...(streamLines ?? []), ...lines].slice(-MAX_STREAM_LINES);
-		};
-		return () => source.close();
-	});
-
 	let lost = $state(false);
 	let lastContact = $state(Date.now());
 
@@ -555,7 +548,9 @@
 				? { ...linked, onmark: saveNodeMarks }
 				: linked;
 		}
-		if (type === 'kvm') return { ...props, admin: adminMode.unlocked };
+		if (type === 'kvm') {
+			return { ...props, admin: adminMode.unlocked, onsent: () => pollWhileChanging(key) };
+		}
 		return type === 'terminal'
 			? { ...props, linkUp: streamUp && !lost, kiosk: !!data.kiosk }
 			: props;
@@ -653,6 +648,32 @@
 	/** Les desks en cours d'édition. Celui qui est affiché vit dans `draft`. @type {any[]} */
 	let parked = $state([]);
 	const editing = $derived(draft !== null);
+
+	/** Une carte Terminal en direct est là, ou vient d'être posée en édition (relevée, pas encore écrite). */
+	const terminalLive = $derived(
+		(data.widgets.terminal ?? (editing ? fresh.terminal : null))?.source === 'live'
+	);
+
+	// Un seul flux, tant que la carte est là : l'effet ne suit que ce oui ou non, pas chaque relevé.
+	$effect(() => {
+		if (!terminalLive) return;
+		// Le premier rendu ne l'a pas attendu (journal froid, au redémarrage) : sans relevé à son rythme,
+		// il resterait en « Synchronisation… ». On le demande une fois ; le flux fait le reste.
+		if (untrack(() => data.widgets.terminal?.status) === 'loading') poll('terminal');
+		const source = new EventSource('/api/stream');
+		source.onopen = () => (streamUp = true);
+		source.onerror = () => (streamUp = false);
+		source.onmessage = (event) => {
+			const { reset, lines } = JSON.parse(event.data);
+			streamLines = reset ? lines : [...(streamLines ?? []), ...lines].slice(-MAX_STREAM_LINES);
+		};
+		return () => {
+			source.close();
+			// Remise plus tard, la carte ne repart ni des vieilles lignes ni d'un lien coupé.
+			streamLines = null;
+			streamUp = true;
+		};
+	});
 	/** @type {'desktop' | 'wide'} */
 	let scope = $state('desktop');
 	/** @type {{ services: Record<string, string>, providers: Record<string, string> }} */

@@ -5,17 +5,80 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
-- **Tour 4 — Tablette `POULS`, mode édition, Compose, `/login`, `/settings` et Boîte noire.**
-  - `POULS` en tablette portrait (`<= 960 px`, dont `768×1024`) : empilement propre du dock et de la scène (fini le
-    débordement horizontal et l’écrasement du biomoniteur).
-  - Mode édition & `AlertTab` : suppression du doublon de bandeau de statut quand la bibliothèque est ouverte,
-    positionnement de `#edit-library` sous l’horloge de l’en-tête, masquage propre de la languette `ALERTE` sous le
-    plein écran `TOPOLOGIE`, badge `EN PARTIE FACTICE` sur une seule ligne, et salutation d’en-tête bornée à `1280 px`.
-  - Import `docker-compose.yml` : `CONFIGURER →` sépare l’URL API (`host:port`) de l’URL de tuile Traefik détectée,
-    ajout du bouton `RÉANALYSER` et cases à cocher accentuées.
-  - `/login`, `/settings` & Boîte noire : reprise du focus sur erreur mot de passe dans `/login`, boutons `COPIER` et
-    retour à la ligne sans coupure de mots sur les extraits MCP/Webhook (`ADMIN`), pied de formulaire flexible, et
-    hauteur auto de la modale `BOÎTE NOIRE` sans vide vertical.
+- **KVM : actions ATX plus sûres.**
+  - `ATX ON`, `ATX OFF` et `RESET` demandent une confirmation. L’ordre est figé au premier clic et tombe avec
+    `ANNULER`, Échap, un clic ailleurs ou après 4 s.
+  - Une impulsion refusée par le KVM s’affiche comme un échec, avec sa raison.
+- **Config, Terminal et réglages.**
+  - Un fichier qui contient `columns` et `plateau` s’enregistre sans clé en double, commentaires gardés.
+  - Le journal du Terminal vit dès que la carte est ajoutée, sans recharger la page.
+  - L’onglet `YAML` se rouvre dès que la dernière clé en clair est passée dans `.env`.
+- **Réseau local.** Ouvrir une fiche décale la scène à gauche au lieu de masquer le radar Wi-Fi ; Échap ferme la
+  fiche sans quitter l’onglet de `POULS`.
+- **Tablette `POULS`, en-tête, Compose, `/login`, `/settings` et Boîte noire.**
+  - `POULS` en tablette (`<= 960 px`) : dock et scène empilés, carte Services sous les onglets. De 761 à 1180 px,
+    ouvrir une sonde ne fait plus planter la page, et la carte ouverte suit la rotation.
+  - Mode édition : plus de doublon du bandeau de statut quand la bibliothèque est ouverte, `#edit-library` sous
+    l’horloge, badge `EN PARTIE FACTICE` sur une seule ligne.
+  - Salutation toujours entière, réduite à la case du titre à toutes les largeurs.
+  - Languette `ALERTE` : à cheval sur la ligne d’en-tête sur desktop, sans toucher la première carte ni les onglets
+    de desks ; masquée sous le plein écran `TOPOLOGIE`.
+  - Import `docker-compose.yml` : `CONFIGURER →` sépare l’URL API (`host:port`) de l’URL de tuile Traefik, avant
+    comme après l’import ; bouton `RÉANALYSER` et cases à cocher accentuées.
+  - `/login` et `/settings` : reprise du focus après un mot de passe refusé, boutons `COPIER` sur les extraits
+    MCP/Webhook, pied de formulaire flexible.
+  - Boîte noire : hauteur du contenu quand la capture n’a pas de courbes.
+- **Glances et anglais.** Gravité par défaut (avertissement) pour Glances, visible dans l’onglet `GRAVITÉ` ; plus
+  d’espace avant les deux-points en anglais (`SYSTEM:`, `SORT:`, `RAM:`).
+- **Plusieurs Proxmox.**
+  - Les invités d’un même cluster n’apparaissent qu’une fois, sur le nœud qui les porte, et gardent leur historique
+    si un nœud tombe.
+  - Un NAS monté par un autre Proxmox montre son propre remplissage (`volume: pve-garage/nas`).
+  - Ressources, Sauvegardes et l’assistant ne comptent plus deux fois les invités d’un cluster déclaré par plusieurs
+    nœuds. Sauvegardes et son alerte retiennent la plus récente de tous les nœuds : un invité sauvegardé ailleurs
+    n’est plus « jamais sauvegardé », et un nœud en panne est nommé. Les machines déjà choisies dans Ressources
+    restent choisies.
+  - La carte Sauvegardes ne plante plus quand deux sources ont une sauvegarde du même nom ; le motif d’un échec ou
+    d’un nœud sans réponse se lit en entier, même dans une colonne étroite.
+- **Topologie.** Une fiche trop longue se condense puis défile (souris, doigt, clavier), un nom long passe à la ligne et
+  les titres de zone restent entiers.
+- **`POULS` sur tablette.** Biomoniteur lisible, Stockage sans recouvrement, Services entier. Les vues restent visibles
+  même sans sonde.
+- **En-tête.** Les desks trop nombreux passent à la ligne au lieu de couvrir le logo.
+- **KVM.** La carte suit l’état après une impulsion, notée dans le Terminal. Titre `KVM//PIKVM`.
+- **Réglages.**
+  - `NETTOYER` demande confirmation et ne retire de `.env` que les variables affichées.
+  - Des cases cochées vite ne se perdent plus.
+  - Boutons de l’import Compose et extraits à copier corrigés.
+- **Assistant.** Une réponse refusée par Telegram ou Discord est notée au journal du serveur ; un effacement raté du
+  journal s’affiche.
+- **Test de débit.** Une erreur du serveur ne compte plus comme une mesure.
+- **wg-easy.** L’aide annonce les versions réellement lues, 13 et 14.
+- **Incidents.** Un conteneur et sa tuile comptent pour un seul service touché : le biomoniteur, le dock et l’alerte
+  donnent le même nombre.
+- **Terminal et `NET//FEED`.** Les résumés s’accordent : `1 téléchargement`, `1 conteneur actif`, `1 service en ligne`.
+- **Freebox en anglais.** La bande du Wi-Fi s’écrit `2.4 GHz`.
+- **Énergie.** Les nombres suivent la langue : `0,70 €/j` en français, `0.70 €/day` en anglais.
+- **Tarif électrique.** La fiche de la carte Énergie montre les tarifs déjà enregistrés et n’écrit que les champs changés.
+- **README et captures (FR et EN).** Mise à jour de `README.md` et `README.fr.md` (86 sources, KVM sur IP, imprimantes
+  3D, sauvegardes externes, Syncthing/S3, CI/n8n, Ollama, Topologie Plan 2D et export anonymisé, Réseau
+  local/Wake-on-LAN, panels LCD, webhook d’événements, Prometheus `/metrics`), nouvelles captures `desk`, `pulse` et
+  `reseau`, vue `pulse-minimal` et animations GIF du mode édition (`edition`).
+- **Accès en HTTP direct.** `TESTER` (Débit) et `Revérifier les services` ne sont plus refusés sans reverse proxy HTTPS.
+  `RETIRER` le mot de passe de page fonctionne, avec ou sans proxy.
+- **Réglages, onglet `API`.** qBittorrent, Transmission, Deluge, SABnzbd, NZBGet, SNMP, Ollama et Zabbix se testent et
+  s’enregistrent de nouveau.
+- **Réseau local sous Safari.** Échap ferme la fiche sans quitter l’onglet, même après un clic dans son texte.
+- **`POULS` au toucher.** L’infobulle d’une sonde ne reste plus figée après un appui ou une rotation ; elle s’affiche
+  toujours à la souris et au clavier.
+- **Sauvegardes Proxmox vers PBS.** La taille d’un conteneur s’affiche, toutes archives additionnées, au lieu de « — ».
+- **Services.** Le nom d’un service passe de nouveau avant sa mesure : il n’est plus coupé en 1920 × 1080.
+- **Panels LCD.**
+  - Tuile DNS en anneau : le pourcentage seul au centre, « bloquées » dessous, plus rien sur l’anneau.
+  - Les courbes du CPU (oscilloscope, lignes de crête) prennent la couleur du thème du panel et suivent un changement
+    de thème en direct, aussi dans l’aperçu du Studio.
+  - Tuile Stockage en anneau : le détail d’un volume tient dans l’anneau, sur deux lignes au besoin.
+- **Terminal.** Le shell ouvert prend les couleurs du nouveau thème aussitôt, sans couper la session.
 
 ## 0.13.3 — 28 décembre 2026
 

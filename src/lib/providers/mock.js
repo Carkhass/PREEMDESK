@@ -596,6 +596,13 @@ function buildDemo(lang) {
 				entity: 'sensor.tarif_edf_tempo',
 				currency: '€'
 			},
+			tariffSettings: {
+				currency: '€',
+				pricePerKwh: 0.2516,
+				offPeakPrice: 0.2068,
+				offPeakHours: '22-6',
+				tariffEntity: 'sensor.tarif_edf_tempo'
+			},
 			todayKwh: 5.14,
 			todayCost: 1.29,
 			monthKwh: 198.4,

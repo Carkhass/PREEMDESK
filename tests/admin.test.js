@@ -10,6 +10,7 @@ import {
 import { pageCookieOptions, settingsCookieOptions } from '#lib/auth/session.server.js';
 import { setEnvValues } from '#lib/config/sources-file.js';
 import { parseEnv } from 'node:util';
+import { readdirSync, readFileSync } from 'node:fs';
 
 test('mot de passe admin : empreinte scrypt, vérifiée, jamais le mot de passe en clair', async () => {
 	const hash = await hashPassword('choom-preem-2077');
@@ -80,4 +81,23 @@ test('mot de passe en clair et de page : vérification scrypt en mémoire et PRE
 	assert.equal(read.PREEMDESK_AUTH_PASSWORD_HASH, hash);
 	assert.equal(read.PREEMDESK_AUTH_PASSWORD, '');
 	assert.equal(await verifyHash('secret-page-42', read.PREEMDESK_AUTH_PASSWORD_HASH), true);
+});
+
+test('écritures du navigateur : toutes annoncent leur type, sinon SvelteKit les refuse en HTTP direct', () => {
+	const files = /** @type {string[]} */ (readdirSync('src', { recursive: true })).filter(
+		(file) => file.endsWith('.svelte') || file.endsWith('hooks.client.js')
+	);
+	const calls = files.flatMap((file) =>
+		readFileSync(`src/${file}`, 'utf8')
+			.split(/\bfetch\(/)
+			.slice(1)
+			// Les options de l'appel : jusqu'à sa réponse, ou l'instruction suivante.
+			.map((rest) => ({ file, options: rest.slice(0, rest.search(/;|\)\.(catch|then)/)) }))
+			.filter(({ options }) => /method:/.test(options))
+	);
+	assert.ok(calls.length > 20, `${calls.length} écritures trouvées`);
+	assert.deepEqual(
+		calls.filter(({ options }) => !/content-type/i.test(options)).map(({ file }) => file),
+		[]
+	);
 });

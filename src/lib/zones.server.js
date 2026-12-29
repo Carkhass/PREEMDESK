@@ -138,6 +138,10 @@ export function screenWidget(type, result, zone) {
 	if (type === 'gallery' && zone !== 'lan' && result?.data?.personal) {
 		return { ...result, data: { ...result.data, images: [], hidden: true } };
 	}
+	// Les réglages du tarif électrique ne servent qu'à la fiche de la carte, qui ne s'ouvre pas de l'extérieur.
+	if (type === 'energy' && zone !== 'lan' && result?.data) {
+		return { ...result, data: { ...result.data, tariffSettings: undefined } };
+	}
 	// Les journaux en direct des conteneurs restent sur le réseau local.
 	if (type === 'containers' && zone !== 'lan' && result?.data) {
 		return { ...result, data: { ...result.data, logs: false } };

@@ -726,8 +726,12 @@
 		bottom: 2.6rem;
 	}
 	@media (min-width: 1181px) {
-		/* Sur desktop, l'onglet pend juste sous la ligne d'en-tête (`--line-y`) et reste compact pour ne pas toucher la 1re carte centrée. */
+		/* Sur desktop, l'onglet se tient à cheval sur la ligne d'en-tête (`--line-y`), compact, entre les onglets de
+		   desks et la 1re carte centrée, sans toucher ni les uns ni l'autre. Vu, il rétrécit et pend sous la ligne. */
 		.alert-root:not(.low) .tab-wrap {
+			top: max(var(--dock-top, 0px), calc(var(--line-y) - 0.9rem));
+		}
+		.alert-root:not(.low) .tab-wrap.seen {
 			top: max(var(--dock-top, 0px), calc(var(--line-y) - 0.3rem));
 		}
 		.tab {
@@ -737,11 +741,8 @@
 			letter-spacing: 0.18em;
 		}
 		.alert-root:not(.low) .card {
-			top: calc(max(var(--dock-top, 0px), var(--line-y)) + 1.85rem);
-			max-height: calc(100dvh - max(var(--dock-top, 0px), var(--line-y)) - 2.8rem);
-		}
-		.alert-root:not(.low) .seen ~ .card {
 			top: calc(max(var(--dock-top, 0px), var(--line-y)) + 1.25rem);
+			max-height: calc(100dvh - max(var(--dock-top, 0px), var(--line-y)) - 2.8rem);
 		}
 		.low .tab-wrap {
 			bottom: calc(100dvh - var(--line-y));

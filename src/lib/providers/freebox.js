@@ -11,7 +11,10 @@ export const RATE_POINTS = 60;
 
 /** Les bandes du Wi-Fi, dans leurs mots. */
 const BANDS = /** @type {Record<string, string>} */ ({
-	'2d4g': '2,4 GHz',
+	// Traduit à la lecture : la langue se choisit après le chargement du module.
+	get '2d4g'() {
+		return t('2,4 GHz');
+	},
 	'5g': '5 GHz',
 	'6g': '6 GHz',
 	'60g': '60 GHz'

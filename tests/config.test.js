@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { parseEnv } from 'node:util';
+import { parse } from 'yaml';
 import {
 	applyServices,
 	describeServices,
@@ -26,7 +27,15 @@ import {
 } from '#lib/config/instances.js';
 import { describeKey, documentedKeys, keysAt } from '#lib/config/key-docs.js';
 import { locate, pathAt } from '#lib/config/yaml-path.js';
-import { ConfigSchema, layoutProblem, EditsSchema } from '#lib/config/schema.js';
+import {
+	ConfigSchema,
+	layoutProblem,
+	EditsSchema,
+	SourceEditSchema,
+	SourceTestSchema
+} from '#lib/config/schema.js';
+import { SOURCES } from '#lib/sources/index.js';
+import { formValues, sourceValues } from '#lib/ui/settings/source-values.js';
 import { slotKey, toDesks } from '#lib/widgets/layout.js';
 import * as v from 'valibot';
 import assert from 'node:assert/strict';
@@ -1349,6 +1358,97 @@ test('en-tête : la place des chaînes s’écrit, et disparaît quand elle rede
 	);
 });
 
+test('plateau : un fichier qui a columns et plateau n’en garde qu’un, avec les commentaires', () => {
+	const plateau = { cols: 9, rows: 9 };
+	const widgets = [{ type: 'node', x: 0, y: 0, w: 10, h: 10 }];
+	const COLUMNS = ['# avant les colonnes', 'columns: [1fr] # à côté des colonnes'];
+	const PLATEAU = ['# avant le plateau', 'plateau: { cols: 9, rows: 9 } # à côté du plateau'];
+	/** Une disposition avec ces clés, à ce retrait. @param {string[]} keys @param {string} pad */
+	const layout = (keys, pad) =>
+		[
+			'name: PAGE',
+			...keys,
+			'# avant les cartes',
+			'widgets:',
+			'  - { type: node, x: 0, y: 0, w: 5, h: 5 } # la carte'
+		]
+			.map((line) => pad + line)
+			.join('\n');
+	/** @param {string[]} keys */
+	const file = (keys) =>
+		[
+			'title: LAB # le titre',
+			'layouts:',
+			'  desktop:',
+			layout(keys, '    '),
+			'    screens:',
+			'      -',
+			layout(keys, '        '),
+			'  wide:',
+			layout(keys, '    '),
+			'  desks:',
+			'    - id: second',
+			layout(keys, '      '),
+			'      wide:',
+			layout(keys, '        '),
+			''
+		].join('\n');
+	/** @param {{ plateau?: any, columns?: string[] }} format @param {any[]} cards */
+	const edits = (format, cards) => ({
+		layouts: {
+			desktop: { ...format, widgets: cards, screens: [{ ...format, widgets: cards }] },
+			wide: { ...format, widgets: cards },
+			desks: [
+				{
+					id: 'second',
+					name: 'PAGE',
+					...format,
+					widgets: cards,
+					wide: { ...format, widgets: cards }
+				}
+			]
+		}
+	});
+	for (const keys of [
+		[...COLUMNS, ...PLATEAU],
+		[...PLATEAU, ...COLUMNS],
+		['columns: [1fr]', PLATEAU[1]],
+		[PLATEAU[1], 'columns: [1fr]']
+	]) {
+		for (const [format, cards, gone] of /** @type {const} */ ([
+			[{ plateau }, widgets, 'columns'],
+			[{ plateau: { cols: 40, rows: 20 } }, widgets, 'columns'],
+			[{ columns: ['2fr', '1fr'] }, [{ type: 'node', col: 1 }], 'plateau']
+		])) {
+			const next = applyEdits(
+				file(keys),
+				/** @type {any} */ (edits(/** @type {any} */ (format), [...cards]))
+			);
+			// Une clé en double ferait échouer la lecture.
+			const { layouts } = parse(next);
+			const [desk] = layouts.desks;
+			for (const one of [
+				layouts.desktop,
+				layouts.desktop.screens[0],
+				layouts.wide,
+				desk,
+				desk.wide
+			]) {
+				const [[name, value]] = Object.entries(format);
+				assert.deepEqual(one[name], value);
+				assert.equal(gone in one, false);
+			}
+			for (const [comment] of [...file(keys).matchAll(/# .+$/gm)]) {
+				assert.equal(
+					next.split(comment).length,
+					file(keys).split(comment).length,
+					`${comment}\n${next}`
+				);
+			}
+		}
+	}
+});
+
 test('plateau : les écrans s’écrivent sous la disposition, et reprennent les réglages des cartes', () => {
 	const text = [
 		'layouts:',
@@ -1549,4 +1649,32 @@ test('la disposition s’enregistre avec les cartes de beaucoup de desks dans l�
 	const mobile = Array.from({ length: 12 * 40 }, (_, i) => `node@pve-${i}`);
 	assert.ok(v.safeParse(EditsSchema, { revision: 1, layouts: { mobile } }).success);
 	assert.ok(!v.safeParse(EditsSchema, { revision: 1, layouts: { mobile: ['inconnue'] } }).success);
+});
+
+test('formulaire d’une source : tous les champs du catalogue passent, une clé inconnue non', () => {
+	for (const source of SOURCES) {
+		// Ce que le formulaire envoie vraiment, champ par champ.
+		const values = sourceValues(source, formValues(source, undefined));
+		assert.deepEqual(
+			Object.keys(values),
+			source.fields.map((field) => field.key)
+		);
+		const edit = v.safeParse(SourceEditSchema, { revision: 1, id: source.id, values });
+		const tried = v.safeParse(SourceTestSchema, { id: source.id, values });
+		assert.ok(edit.success && tried.success, source.id);
+		assert.deepEqual(edit.output.values, values);
+	}
+	for (const key of ['inconnue', 'toString', 'hasOwnProperty', 'url.x', 'URL', '']) {
+		const body = { revision: 1, id: 'deluge', values: { [key]: 'x' } };
+		assert.equal(v.safeParse(SourceEditSchema, body).success, false, key);
+	}
+	// Celles-ci, valibot les écarte sans refuser le reste : elles ne ressortent jamais.
+	for (const key of ['__proto__', 'constructor', 'prototype']) {
+		const { values } = v.parse(SourceEditSchema, {
+			revision: 1,
+			id: 'deluge',
+			values: JSON.parse(`{"${key}":"x"}`)
+		});
+		assert.deepEqual(Object.keys(values), [], key);
+	}
 });

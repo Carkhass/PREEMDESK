@@ -13,7 +13,7 @@ import { stuckTorrentsAlert } from '#lib/providers/alerts.js';
 import { uptimeKumaAlert } from '#lib/providers/uptimekuma.js';
 import { notifyRequest } from '#lib/notify/notify.js';
 import { formatBytes, formatRate, formatUptime } from '#lib/format.js';
-import { tickerItems } from '#lib/providers/events.js';
+import { diffEvents, tickerItems } from '#lib/providers/events.js';
 
 test('t : pluriel de la langue, valeurs remplacées, repli sur le français puis sur la clé', () => {
 	setLocale('fr-FR');
@@ -159,6 +159,61 @@ test('unités (octets, débits, uptime) et bandeau NET//FEED suivent la langue',
 			tickerItems({
 				torrents: { total: 4, downloading: 1, stuck: [], service: 'sabnzbd' }
 			}).includes('sabnzbd · 4 téléchargements · 1 en cours')
+		);
+	} finally {
+		setLocale('fr-FR');
+	}
+});
+
+test('résumés du Terminal et du bandeau : le nom s’accorde pour 0, 1 et plusieurs, en français et en anglais', () => {
+	/** @param {number} n */
+	const said = (n) => {
+		const services = Array.from({ length: 3 }, (_, i) => ({
+			name: `s${i}`,
+			state: i < n ? 'up' : 'off',
+			meta: ''
+		}));
+		const snapshot = /** @type {any} */ ({
+			services,
+			containers: { running: n, total: 3, failing: [] },
+			torrents: { total: n, downloading: n, stuck: [] }
+		});
+		const log = diffEvents(null, snapshot).lines.map((line) => line.text);
+		const feed = tickerItems(snapshot);
+		return [
+			log.find((text) => text.startsWith('[ping]') && /sur 3|of 3/.test(text)),
+			log.find((text) => /conteneur|container/.test(text)),
+			log.find((text) => /téléchargement|download/.test(text)),
+			feed.find((text) => /^cont/.test(text)),
+			feed.find((text) => /téléchargement|download/.test(text))
+		];
+	};
+	try {
+		setLocale('fr-FR');
+		assert.deepEqual(
+			[0, 1, 2].map(said),
+			[
+				['0 service', '0 conteneur actif', '0 téléchargement', '0 actif'],
+				['1 service', '1 conteneur actif', '1 téléchargement', '1 actif'],
+				['2 services', '2 conteneurs actifs', '2 téléchargements', '2 actifs']
+			].map(([up, running, torrents, active], n) => [
+				`[ping] ${up} en ligne sur 3`,
+				`[portainer] ${running} sur 3`,
+				`[qbittorrent] ${torrents} · ${n} en cours`,
+				`conteneurs · ${active} sur 3`,
+				`qbittorrent · ${torrents} · ${n} en cours`
+			])
+		);
+		setLocale('en-GB');
+		assert.deepEqual(
+			[0, 1, 2].map(said),
+			['0 downloads', '1 download', '2 downloads'].map((torrents, n) => [
+				`[ping] ${n} of 3 services online`,
+				`[portainer] ${n} of 3 containers running`,
+				`[qbittorrent] ${torrents} · ${n} downloading`,
+				`containers · ${n} of 3 running`,
+				`qbittorrent · ${torrents} · ${n} downloading`
+			])
 		);
 	} finally {
 		setLocale('fr-FR');

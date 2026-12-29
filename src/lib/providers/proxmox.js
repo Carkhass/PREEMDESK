@@ -242,6 +242,21 @@ export function mapCluster(
 }
 
 /**
+ * L'identité d'un cluster, la même lue de chacun de ses nœuds ; `null` pour un hôte seul. Le nom ne suffit pas :
+ * les adresses des nœuds distinguent deux clusters homonymes.
+ * @param {any[] | null} clusterStatus `/cluster/status`
+ */
+export function clusterIdentity(clusterStatus) {
+	const cluster = clusterStatus?.find((item) => item?.type === 'cluster');
+	if (!cluster) return null;
+	const nodes = clusterStatus?.filter((item) => item?.type === 'node') ?? [];
+	return {
+		name: String(cluster.name),
+		nodes: nodes.map((item) => `${item.name}@${item.ip ?? ''}`).sort()
+	};
+}
+
+/**
  * @param {any} status `/nodes/{n}/status`
  * @param {any[]} rrd `/nodes/{n}/rrddata`, sur une heure
  * @param {string} node
@@ -327,6 +342,8 @@ export function mapGuests(resources, href) {
 			kind: guest.type === 'qemu' ? 'VM' : 'LXC',
 			name: guest.name ?? String(guest.vmid),
 			status: guest.status,
+			// Dans un cluster, pas toujours celui de la source (`cluster.js`).
+			node: guest.node,
 			cores: guest.maxcpu ?? 0,
 			mem: formatBytes(guest.maxmem),
 			cpu: Math.round((guest.cpu ?? 0) * 100),
@@ -438,7 +455,7 @@ export function mapGuestTraffic(allPoints, guest, range = '24h') {
  * Les identifiants restent ceux de la source : la carte y ajoute le nom de la source.
  * @param {string} node
  * @param {any[]} resources `/cluster/resources?type=vm`
- * @returns {{ id: string, name: string, kind: string, running: boolean }[]}
+ * @returns {{ id: string, name: string, kind: string, running: boolean, node?: string }[]}
  */
 export function mapMachines(node, resources) {
 	return [
@@ -450,7 +467,8 @@ export function mapMachines(node, resources) {
 				id: String(guest.vmid),
 				name: String(guest.name ?? guest.vmid).toUpperCase(),
 				kind: guest.type === 'qemu' ? 'VM' : 'LXC',
-				running: guest.status === 'running'
+				running: guest.status === 'running',
+				node: guest.node
 			}))
 	];
 }
@@ -476,8 +494,10 @@ export function reduceSeries(values, count) {
  * @param {{ url: string, node: string, token: string, insecure?: boolean, href?: string, storages?: string[] }} options
  * @param {typeof import('./http.server.js').request} request
  * @param {ReturnType<typeof import('./sensors.js').createSensors>} [readSensors]
+ * @param {(identity: ReturnType<typeof clusterIdentity> | false | undefined) => void} [onCluster] Reçoit
+ * l'identité du cluster à chaque lecture des invités : `false` refusée au jeton, `undefined` lecture ratée.
  */
-export function createProxmox(options, request, readSensors) {
+export function createProxmox(options, request, readSensors, onCluster) {
 	const { url, node, token, insecure = false } = options;
 	/** @type {Map<string, { at: number, value: Promise<any> }>} */
 	const cache = new Map();
@@ -488,7 +508,8 @@ export function createProxmox(options, request, readSensors) {
 			headers: { Authorization: `PVEAPIToken=${token}` },
 			insecure
 		}).then(({ status, body }) => {
-			if (status !== 200) throw new Error(t('Proxmox a répondu HTTP {status}', { status }));
+			if (status !== 200)
+				throw new Error(t('Proxmox a répondu HTTP {status}', { status }), { cause: status });
 			return JSON.parse(body).data;
 		});
 
@@ -577,6 +598,16 @@ export function createProxmox(options, request, readSensors) {
 		return Object.fromEntries(pairs.filter(([, ip]) => ip));
 	}
 
+	/** L'identité du cluster, pour rapprocher ses sources (`cluster.js`), relue avec les invités. */
+	async function identify() {
+		// Un jeton sans Sys.Audit ne la lit pas : ses invités ne se rapprochent alors d'aucune autre source.
+		onCluster?.(
+			await get('/cluster/status', DISCOVERY_TTL_MS).then(clusterIdentity, (error) =>
+				error.cause === 403 ? /** @type {const} */ (false) : undefined
+			)
+		);
+	}
+
 	return {
 		hostIp,
 		addresses,
@@ -636,8 +667,16 @@ export function createProxmox(options, request, readSensors) {
 			);
 			return { down: last?.netin ?? null, up: last?.netout ?? null };
 		},
-		guests: async () =>
-			mapGuests(await get('/cluster/resources?type=vm', STATUS_TTL_MS), openAddress(options)),
+		guests: async () => {
+			const [resources] = await Promise.all([
+				get('/cluster/resources?type=vm', STATUS_TTL_MS),
+				identify()
+			]);
+			return mapGuests(resources, openAddress(options));
+		},
+		/** Les volumes seuls : le graphe n'attend pas les disques des autres hôtes, longs à lire (SMART). */
+		volumes: async () =>
+			mapStorage(await get(`${nodePath}/storage`, RRD_TTL_MS), options.storages).volumes,
 		storage: async () => {
 			const [storages, disks] = await Promise.all([
 				get(`${nodePath}/storage`, RRD_TTL_MS),
@@ -665,7 +704,8 @@ export function createProxmox(options, request, readSensors) {
 			const [tasks, resources, storages] = await Promise.all([
 				get(`${nodePath}/tasks?typefilter=vzdump&limit=${BACKUP_TASKS}`, BACKUP_TTL_MS),
 				get('/cluster/resources?type=vm', STATUS_TTL_MS),
-				get(`${nodePath}/storage`, RRD_TTL_MS).catch(() => [])
+				get(`${nodePath}/storage`, RRD_TTL_MS).catch(() => []),
+				identify()
 			]);
 			const done = tasks.filter((/** @type {any} */ task) => task.endtime && task.status);
 			/** @type {ReturnType<typeof vzdumpLog>[]} */
@@ -703,7 +743,8 @@ export function createProxmox(options, request, readSensors) {
 						.map((/** @type {any} */ guest) => ({
 							id: String(guest.vmid),
 							kind: guest.type === 'qemu' ? 'vm' : 'ct',
-							name: String(guest.name ?? guest.vmid)
+							name: String(guest.name ?? guest.vmid),
+							node: guest.node
 						})),
 					task: lastTask(done),
 					store: place?.total
@@ -714,7 +755,13 @@ export function createProxmox(options, request, readSensors) {
 			);
 		},
 		/** Le nœud et les invités, au choix de la carte Ressources. */
-		machines: async () => mapMachines(node, await get('/cluster/resources?type=vm', STATUS_TTL_MS)),
+		machines: async () => {
+			const [resources] = await Promise.all([
+				get('/cluster/resources?type=vm', STATUS_TTL_MS),
+				identify()
+			]);
+			return mapMachines(node, resources);
+		},
 		/**
 		 * La charge d'un invité, lue sur le nœud qui l'héberge : dans une grappe, ce n'est pas toujours
 		 * celui de la source.

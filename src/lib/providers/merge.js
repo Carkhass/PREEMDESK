@@ -1,6 +1,8 @@
 import { t } from '#lib/i18n/t.js';
+import { clusterGuests } from './cluster.js';
 import { mergeKvms } from './kvm.js';
 import { mergePrinters } from './printer3d.js';
+import { withItems } from './backups.js';
 import { mergeBackupCards } from './backups-ext.js';
 import { mergeSync } from './sync.js';
 import { mergeAutomations } from './automations.js';
@@ -32,22 +34,24 @@ function gather(results, names) {
 
 /**
  * Les invités de plusieurs hyperviseurs dans une seule carte : chacun garde son hôte et l'adresse de son
- * interface.
+ * interface. Dans un cluster, l'hôte est le nœud qui le porte.
  * @param {PromiseSettledResult<any>[]} results
  * @param {string[]} names
+ * @param {{ clusterOf?: (source: string) => import('./cluster.js').Cluster | null }} [context]
  */
-export function mergeGuests(results, names) {
+export function mergeGuests(results, names, { clusterOf } = {}) {
 	const { read, common } = gather(results, names);
+	const guests = clusterGuests(
+		read.map(({ name, data }) => ({ ...data, source: name, cluster: clusterOf?.(name) }))
+	).map(({ guest, read: own, home }) => {
+		// Un nœud que la carte ne lit pas : l'invité reste sous la source qui l'a rendu.
+		const host = home && names.includes(home) ? home : own.source;
+		return { ...guest, host, href: read.find(({ name }) => name === host)?.data.href ?? own.href };
+	});
 	return {
 		...common,
 		href: read[0].data.href,
-		guests: read.flatMap(({ name, data }) =>
-			(data.guests ?? []).map((/** @type {any} */ guest) => ({
-				...guest,
-				host: name,
-				href: data.href
-			}))
-		)
+		guests: names.flatMap((name) => guests.filter((guest) => guest.host === name))
 	};
 }
 
@@ -367,12 +371,27 @@ export function mergeKvmsCard(results, names) {
 }
 
 /**
- * Réunit plusieurs relevés de sauvegarde (Proxmox, PBS, Backrest, Kopia, Borgmatic, Duplicati).
+ * Réunit plusieurs relevés de sauvegarde (Proxmox, PBS, Backrest, Kopia, Borgmatic, Duplicati). Chaque nœud d'un
+ * cluster rend ceux de tout le cluster (`joinBackups`) : un invité ne s'y compte qu'une fois.
  * @param {PromiseSettledResult<any>[]} results
  * @param {string[]} names
+ * @param {{ clusterOf?: (source: string) => import('./cluster.js').Cluster | null }} [context]
  */
-export function mergeBackupsCard(results, names) {
-	const fulfilled = results.flatMap((r) => (r.status === 'fulfilled' && r.value ? [r.value] : []));
+export function mergeBackupsCard(results, names, { clusterOf } = {}) {
+	const reads = results.flatMap((r, i) =>
+		r.status === 'fulfilled' && r.value
+			? [{ source: names[i], cluster: clusterOf?.(names[i]), guests: r.value.items, card: r.value }]
+			: []
+	);
+	const once = clusterGuests(reads);
+	const fulfilled = reads.map((read) =>
+		read.cluster
+			? withItems(
+					read.card,
+					once.flatMap((one) => (one.read === read ? [one.guest] : []))
+				)
+			: read.card
+	);
 	if (!fulfilled.length) {
 		const failed = results.find((r) => r.status === 'rejected');
 		throw failed?.status === 'rejected'
@@ -458,7 +477,7 @@ export function mergeAiCard(results, names) {
 
 /**
  * Les cartes qui réunissent plusieurs sources (`merge`, instances.js), et comment.
- * @type {Record<string, (results: PromiseSettledResult<any>[], names: string[], opts?: { off?: Iterable<string> }) => any>}
+ * @type {Record<string, (results: PromiseSettledResult<any>[], names: string[], opts?: { off?: Iterable<string>, clusterOf?: (source: string) => import('./cluster.js').Cluster | null }) => any>}
  */
 export const MERGERS = {
 	node: mergeNodes,

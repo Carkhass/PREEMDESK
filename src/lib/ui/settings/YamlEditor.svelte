@@ -130,10 +130,14 @@
 		return true;
 	}
 
-	async function load() {
+	/** @param {boolean} [discard] RECHARGER : les modifications en cours sont abandonnées. */
+	async function load(discard = false) {
 		const response = await fetch('/api/settings/yaml').catch(() => null);
 		if (response?.status === 401) return invalidateAll();
 		const result = await response?.json().catch(() => null);
+		// Une frappe pendant la relecture : elle passe avant, l'enregistrement dira le conflit.
+		if (dirty && !discard) return;
+		dirty = false;
 		if (!response?.ok || !result) {
 			phase = 'failed';
 			return;
@@ -148,7 +152,6 @@
 		}
 		blocked = [];
 		original = result.text;
-		dirty = false;
 		view?.setState(/** @type {NonNullable<typeof makeState>} */ (makeState)(result.text));
 		phase = 'ready';
 		await check();
@@ -267,9 +270,11 @@
 		};
 	});
 
-	// Une fiche de l'onglet API a écrit le fichier : sans modification en cours, on relit.
+	// Une fiche de l'onglet API a écrit le fichier : sans modification en cours, on relit, même bloqué ou après
+	// une lecture ratée. Une relecture qui laisse la même phase ne relance pas l'effet.
 	$effect(() => {
-		if (active && pageRevision !== untrack(() => revision) && phase === 'ready' && !dirty) load();
+		if (active && pageRevision !== untrack(() => revision) && phase !== 'loading' && !dirty && view)
+			load();
 	});
 
 	const status = $derived(
@@ -351,7 +356,9 @@
 				</p>
 				<div class="cw-chain">
 					{#if conflict}
-						<button type="button" class="cmd cw-chain-item" onclick={load}>{t('RECHARGER')}</button>
+						<button type="button" class="cmd cw-chain-item" onclick={() => load(true)}
+							>{t('RECHARGER')}</button
+						>
 					{/if}
 					<button
 						type="button"

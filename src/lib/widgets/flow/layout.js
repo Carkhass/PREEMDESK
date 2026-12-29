@@ -237,7 +237,7 @@ export function overviewLayout(nodes, links) {
 		const node = byId.get(id);
 		if (node?.kind === 'host') return id;
 		if (!first || !node?.guest || role(id) !== MACHINES) return null;
-		const own = hostOfGuest(node.guest);
+		const own = hostOfGuest(node);
 		return (hosts.find((host) => host.id === own) ?? first).id;
 	};
 	/** @param {string} id */
@@ -377,7 +377,7 @@ export function foldHostFrames(base, expanded) {
 			for (const id of colOf.keys()) {
 				const node = byId.get(id);
 				if (!node?.guest || node.kind === 'host') continue;
-				const own = hostOfGuest(node.guest);
+				const own = hostOfGuest(node);
 				const host = (hosts.find((item) => item.id === own) ?? first).id;
 				buckets.set(host, [...(buckets.get(host) ?? []), id]);
 			}

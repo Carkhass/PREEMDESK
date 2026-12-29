@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'n
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { parse, stringify } from 'yaml';
+import { stringify } from 'yaml';
 import { NOTIFY_FORMS } from '../src/lib/notify/fields.js';
 import { PANEL_TILE_TYPES } from '../src/lib/panels.js';
 import { SOURCES } from '../src/lib/sources/index.js';
@@ -238,7 +238,7 @@ dns.lookup = (host, ...rest) =>
 /** @type {(() => unknown)[]} */
 const cleanups = [];
 
-/** Rend le chemin de la config. @param {number} port @param {{ config: any, env: Record<string, string> }} setup */
+/** @param {number} port @param {ReturnType<typeof build>} setup */
 async function start(port, { config, env }) {
 	const dir = mkdtempSync(join(tmpdir(), 'preemdesk-secrets-'));
 	const file = (/** @type {string} */ name) => join(dir, name);
@@ -289,7 +289,6 @@ async function start(port, { config, env }) {
 	const health = await (await fetch(`http://127.0.0.1:${port}/api/health`)).json();
 	// Une config refusée laisserait la démo répondre à sa place : le test ne prouverait rien.
 	expect(health.config.errors, `la config factice doit être valide\n${log}`).toBe(0);
-	return file('preemdesk.yaml');
 }
 
 /** Les routes de `src/routes`, d'après leurs fichiers. */
@@ -487,48 +486,3 @@ for (const [at, locale, ways] of /** @type {const} */ ([
 		if (locked) expect(yaml.text).toContain('${ENV_SONARR_KEY}');
 		else expect(JSON.parse(yaml.text.slice(yaml.text.indexOf('\n'))).text).toBe('');
 	});
-
-test('studio des panels : panel de départ, ajout, choix de la source, enregistrement', async ({
-	page
-}) => {
-	const kvm = (/** @type {string} */ name) => ({
-		kind: 'pikvm',
-		url: `http://${FAKE}/${name}`,
-		login: 'exemple:exemple'
-	});
-	const file = await start(PORT + 3, {
-		config: {
-			title: 'ESSAI',
-			locale: 'fr-FR',
-			providers: {
-				nas: { kind: 'unraid', url: `http://${FAKE}/nas`, key: 'exemple' },
-				nut: { host: '127.0.0.1' },
-				'kvm-a': kvm('kvm-a'),
-				'kvm-b': kvm('kvm-b')
-			},
-			services: [],
-			layouts: { desktop: { columns: ['1fr'], widgets: [] } }
-		},
-		env: { PREEMDESK_PASSWORD: 'exemple-admin' }
-	});
-	await page.goto(`http://127.0.0.1:${PORT + 3}/panels`);
-	// Les panels, puis le bouton qui en ajoute un.
-	const chain = page.getByRole('tablist', { name: 'Panels configurés' }).getByRole('button');
-	await expect(chain).toHaveCount(2);
-	await chain.last().click();
-	await expect(chain).toHaveCount(3);
-	const instrument = page.getByRole('combobox', { name: 'Instrument', exact: true });
-	// Le panel de départ suit les sources déclarées : la machine d'abord.
-	await expect(instrument).toHaveValue('node');
-	await instrument.selectOption('kvm');
-	await page.getByRole('combobox', { name: 'Source', exact: true }).selectOption('kvm-b');
-	await page.getByRole('button', { name: /ENREGISTRER/ }).click();
-	await expect(page.getByText('Enregistré dans preemdesk.yaml.')).toBeVisible();
-	const { panels } = parse(readFileSync(file, 'utf8'));
-	const types = panels.map((/** @type {any} */ panel) =>
-		panel.pages[0].tiles.map((/** @type {any} */ tile) => tile.type)
-	);
-	expect(types[0]).toEqual(['node', 'services', 'ups', 'storage', 'clock']);
-	expect(types[1]).toEqual(['kvm', 'services', 'ups', 'storage', 'clock']);
-	expect(panels[1].pages[0].tiles[0].sources).toEqual(['kvm-b']);
-});

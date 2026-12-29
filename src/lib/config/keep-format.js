@@ -45,6 +45,15 @@ const dataOf = (node) =>
 			: (node ?? null)
 	);
 
+/** @param {any} node */
+const commentOf = (node) => node?.comment ?? '';
+
+/** Les commentaires en fin de bloc : ceux de la clé suivante. @param {string[]} block */
+function tail(block) {
+	const last = block.findLastIndex((line) => line.trim() && !line.trim().startsWith('#'));
+	return block.slice(last + 1).filter((line) => line.trim());
+}
+
 const KEY_LINE = /^(\s*)(?:"([^"]*)"|'([^']*)'|([^\s#'"\-][^:#]*?))\s*:(?:\s|$)/;
 
 /**
@@ -177,8 +186,13 @@ function mergeBlock(oldText, newText, oldNode, newNode, indent) {
 		}
 		const oldChild = oldNode.get(key, true);
 		const newChild = newNode.get(key, true);
-		if (dataOf(oldChild) === dataOf(newChild)) {
+		if (dataOf(oldChild) === dataOf(newChild) && commentOf(oldChild) === commentOf(newChild)) {
 			result.push(...old.lines);
+			// La clé suivante est retirée : son bloc finissait par le commentaire de celle d'après.
+			const next = before.keys[before.keys.indexOf(old) + 1];
+			if (next && !now.keys.some((entry) => entry.key === next.key)) {
+				result.push(...tail(block).filter((line) => !old.lines.includes(line)));
+			}
 			continue;
 		}
 		if (isSeq(oldChild) && isSeq(newChild) && !oldChild.flow && !newChild.flow) {

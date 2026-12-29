@@ -1554,6 +1554,7 @@ export const UI_EN = {
 	'non reconnu': 'untrusted',
 	valide: 'valid',
 	injoignable: 'unreachable',
+	'sans réponse : {names}': 'no response: {names}',
 	'émis par {issuer}': 'issued by {issuer}',
 	'{n} à renouveler': { one: '{n} to renew', other: '{n} to renew' },
 	ÉMETTEUR: 'ISSUER',
@@ -1837,6 +1838,7 @@ export const UI_EN = {
 	Envoyé: 'Up',
 	LIGNE: 'LINE',
 	'sur {value} {unit}': 'of {value} {unit}',
+	'2,4 GHz': '2.4 GHz',
 	' · {n} en Wi-Fi': ' · {n} on Wi-Fi',
 	appareils: { one: 'device', other: 'devices' },
 	'{n} appareils connectés : la liste': {
@@ -2175,6 +2177,12 @@ export const UI_EN = {
 	},
 	'Aucune variable inutilisée dans .env.': 'No unused variables in .env.',
 	'NETTOYER ({n})': 'CLEAN UP ({n})',
+	'CONFIRMER ({n})': 'CONFIRM ({n})',
+	'Retirer {n} variable(s) de .env ? Leurs valeurs seront perdues.': {
+		one: 'Remove {n} variable from .env? Its value will be lost.',
+		other: 'Remove {n} variables from .env? Their values will be lost.'
+	},
+	'Liste de variables attendue': 'List of variables expected',
 	'DÉCLARER ÉTEINT': 'MARK AS OFF',
 
 	// Caractère de l'assistant
@@ -2378,9 +2386,11 @@ export const UI_EN = {
 	'aucun relevé encore': 'no readings yet',
 	'relevé depuis {at}': 'measured since {at}',
 	'services · {up} en ligne sur {total}': 'services · {up} of {total} online',
-	'conteneurs · {running} actifs sur {total}': 'containers · {running} of {total} running',
-	'{tag} · {total} téléchargements · {downloading} en cours':
-		'{tag} · {total} downloads · {downloading} downloading',
+	'conteneurs · {n} actifs sur {total}': 'containers · {n} of {total} running',
+	'{tag} · {n} téléchargements · {downloading} en cours': {
+		one: '{tag} · {n} download · {downloading} downloading',
+		other: '{tag} · {n} downloads · {downloading} downloading'
+	},
 	'lecture · {n} flux': { one: 'now playing · {n} stream', other: 'now playing · {n} streams' },
 	'lecture · aucun flux': 'now playing · no streams',
 
@@ -2914,7 +2924,9 @@ export const UI_EN = {
 	'estimation mensuelle': 'monthly estimate',
 	'Tarif invalide (nombre attendu).': 'Invalid rate (number expected).',
 	'Tarif enregistré.': 'Tariff saved.',
+	'Rien à enregistrer.': 'Nothing to save.',
 	'Options d’Énergie': 'Energy options',
+	'{cost}/j': '{cost}/day',
 	'TARIF ÉLECTRIQUE': 'ELECTRICITY TARIFF',
 	'Entité HA (prioritaire)': 'HA entity (priority)',
 	'Tarif fixe / kWh': 'Flat rate / kWh',
@@ -3026,6 +3038,7 @@ export const UI_EN = {
 	'Action ATX refusée.': 'ATX action refused.',
 	'Impulsion ATX envoyée.': 'ATX pulse sent.',
 	'KVM injoignable.': 'KVM unreachable.',
+	'Envoyer {action} à {name} ?': 'Send {action} to {name}?',
 	'Aucun KVM sur IP configuré.': 'No IP KVM configured.',
 	ACTIF: 'ACTIVE',
 	'AUCUN SIGNAL': 'NO SIGNAL',
@@ -3424,6 +3437,10 @@ export const UI_EN = {
 	'KVM introuvable': 'KVM not found',
 	'Actions ATX disponibles uniquement sur PiKVM': 'ATX actions are only available on PiKVM',
 	'Action ATX invalide': 'Invalid ATX action',
+	'Identifiants KVM refusés.': 'KVM credentials refused.',
+	'Impulsion ATX refusée par le KVM (HTTP {status}).':
+		'ATX pulse refused by the KVM (HTTP {status}).',
+	'Le KVM n’a pas exécuté l’impulsion ATX.': 'The KVM did not carry out the ATX pulse.',
 	'ATX {action} envoyé ({name}).': 'ATX {action} sent ({name}).',
 	'résolution du nom': 'name resolution',
 	réponse: 'response',
@@ -3488,6 +3505,7 @@ export const UI_EN = {
 	'clé de chiffrement SNMPv3 requise': 'SNMPv3 encryption key required',
 	'communauté SNMPv2c requise': 'SNMPv2c community required',
 	'liste des serveurs : HTTP {status}': 'server list: HTTP {status}',
+	'le serveur de test répond HTTP {status}': 'the test server replies HTTP {status}',
 	'aucun serveur de test joignable': 'no test server reachable',
 	'[preemdesk] test de débit : {error}': '[preemdesk] speed test: {error}',
 	'Synology : identifiants refusés': 'Synology: credentials refused',
@@ -3677,6 +3695,10 @@ export const UI_EN = {
 	'Une sourdine dure une semaine au plus': 'A mute lasts one week at most',
 	'Caractère invalide': 'Invalid personality',
 	'Question invalide': 'Invalid question',
+	'Rien n’est effacé : le journal ne s’écrit pas sur le disque.':
+		'Nothing was erased: the journal cannot be written to disk.',
+	'Rien n’est effacé : pas de réponse du serveur.':
+		'Nothing was erased: no response from the server.',
 	'Ligne ou journal à effacer': 'Line or journal to delete',
 	'Aucun mot de passe de page défini': 'No page password set',
 	'[preemdesk] auth : mot de passe de page refusé ({visitor})':
@@ -3762,6 +3784,9 @@ export const UI_EN = {
 	'Sources inconnues pour ce widget': 'Unknown sources for this widget',
 	'Pas de custom.css': 'No custom.css',
 	'Panel introuvable': 'Panel not found',
+	'[assistant] {service} : réponse non remise ({reason})':
+		'[assistant] {service}: reply not delivered ({reason})',
+	'pas de réponse du serveur': 'no response from the server',
 	'[assistant] Telegram : getUpdates refusé (409), un webhook ou un autre programme lit déjà ce bot':
 		'[assistant] Telegram: getUpdates refused (409), a webhook or another program is already reading this bot',
 	'[assistant] Telegram : getUpdates refusé ({status})':

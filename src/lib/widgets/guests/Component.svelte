@@ -109,7 +109,7 @@
 											</span>
 											{#if (guest.cpu !== null || guest.memPct !== null) && !hidden.has('gauges')}
 												<span class="gauges font-mono text-micro text-label">
-													<span>RAM :</span>
+													<span>{t('{label} :', { label: 'RAM' })}</span>
 													<span
 														class="cw-seg"
 														style="--c:var(--sec)"
@@ -119,7 +119,7 @@
 													>
 														<span style="width:{barWidth(guest.memPct)}"></span>
 													</span>
-													<span>CPU :</span>
+													<span>{t('{label} :', { label: 'CPU' })}</span>
 													<span class="value text-data text-bright">{percent(guest.cpu)}</span>
 												</span>
 											{/if}

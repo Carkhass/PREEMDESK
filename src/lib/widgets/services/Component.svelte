@@ -1445,10 +1445,9 @@
 		translate: 0 0.25rem;
 	}
 	.meta {
-		flex: 0 1 55%;
-		max-width: 55%;
+		flex: 0 1000 auto;
+		max-width: 60%;
 		min-width: 0;
-		margin-right: 0.25rem;
 		color: var(--color-label);
 		font-size: 0.66rem;
 	}

@@ -136,7 +136,7 @@
 				message = '';
 				await storeThumb(body.name, file);
 			} else {
-				message = `${file.name} : ${await refusal(response)}`;
+				message = t('{name} : {message}', { name: file.name, message: await refusal(response) });
 			}
 		}
 		busy = false;

@@ -713,12 +713,12 @@
 							{@const blockedPct = Math.round((sum.ratio ?? 0) * 100)}
 							{#if tile.view === 'ring'}
 								<div class="lcd-rings single">
+									<!-- Le chiffre seul au centre : une phrase y déborderait sur l'anneau. -->
 									{@render lcdRing(
-										blockedPct,
-										'DNS',
+										sum.ratio === undefined ? null : blockedPct,
+										sum.ratio === undefined ? sum.short || 'DNS' : t('bloquées'),
 										'var(--sec)',
-										d.stats?.[0]?.value ? String(d.stats[0].value) : '',
-										sum.short || `${blockedPct}%`
+										d.stats?.[0]?.value ? String(d.stats[0].value) : ''
 									)}
 								</div>
 							{:else}
@@ -1330,6 +1330,8 @@
 	.lcd-gauge {
 		position: relative;
 		display: grid;
+		/* Sans cela, un texte long élargit la colonne et tout le contenu glisse sur l'anneau. */
+		grid-template-columns: 100%;
 		place-items: center;
 		width: clamp(3.6rem, min(92cqh, 46cqw), 14rem);
 		height: clamp(3.6rem, min(92cqh, 46cqw), 14rem);
@@ -1415,10 +1417,9 @@
 		font-size: clamp(0.45rem, 9.5cqi, 0.72rem);
 		color: var(--color-bright);
 		margin-top: 2px;
-		max-width: 100%;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		/* Plus bas dans le cercle, la place est plus étroite : « 286 Go / 512 Go » y passe sur deux lignes. */
+		max-width: 86%;
+		text-wrap: balance;
 	}
 
 	/* Hyperviseur personnalisé (oscilloscope, battement, crêtes, niveau, matrice, anneaux mixés) */

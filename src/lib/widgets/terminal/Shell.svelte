@@ -1,10 +1,13 @@
 <script>
+	import { page } from '$app/state';
 	import { FitAddon } from '@xterm/addon-fit';
 	import { Terminal } from '@xterm/xterm';
 	import { assistantPanel, showShellOutput } from '#lib/assistant/panel.svelte.js';
 	import { t } from '#lib/i18n/t.js';
 	import '@xterm/xterm/css/xterm.css';
 	import { KEYS, SOCKET_PATH, withCtrl } from '#lib/terminal/protocol.js';
+	import { preview } from '#lib/theme/preview.svelte.js';
+	import { themeVars } from '#lib/theme/themes.js';
 
 	/**
 	 * Le shell de Preemdesk, dans la carte Terminal déverrouillée : xterm.js d'un côté, le WebSocket du
@@ -29,6 +32,9 @@
 	let selected = $state('');
 	/** Relancer la connexion : RECONNECTER incrémente ce compteur. */
 	let attempt = $state(0);
+	/** Le terminal ouvert, pour changer ses couleurs sans couper la session. @type {Terminal | undefined} */
+	let terminal = $state.raw();
+	const theme = $derived(themeVars({ ...page.data.appearance, ...preview.values }));
 	/** @type {(text: string) => void} */
 	let sendKeys = () => {};
 
@@ -93,6 +99,7 @@
 		term.loadAddon(fit);
 		term.open(element);
 		fit.fit();
+		terminal = term;
 
 		// Maj+Échap rend la main à la page : sans ça, Tab resterait prisonnier du shell.
 		term.attachCustomKeyEventHandler((event) => {
@@ -174,8 +181,15 @@
 			selecting.dispose();
 			resizing.dispose();
 			ws.close();
+			terminal = undefined;
 			term.dispose();
 		};
+	});
+
+	// Le thème change, aperçu du panneau compris : xterm.js ne relit pas les variables de la page.
+	$effect(() => {
+		void theme;
+		if (terminal) terminal.options.theme = themeOf(/** @type {HTMLElement} */ (screen));
 	});
 
 	const BAR = [

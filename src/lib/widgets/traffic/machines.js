@@ -44,6 +44,19 @@ export function trafficMachinesOf(config) {
 }
 
 /**
+ * Les machines à cocher : un invité de cluster déjà choisi par un autre nœud (`twins`) garde l'identifiant écrit
+ * sur la carte, pour rester coché et se décocher.
+ * @param {any[]} choices
+ * @param {string[]} chosen
+ * @returns {any[]}
+ */
+export const offeredMachines = (choices, chosen) =>
+	choices.flatMap((item) => {
+		const written = [item.id, ...(item.twins ?? [])].filter((id) => chosen.includes(id));
+		return (written.length ? written : [item.id]).map((id) => ({ ...item, id }));
+	});
+
+/**
  * Ce qu'une carte affiche, dans l'ordre choisi : les machines qu'elle nomme, sinon le nœud par défaut.
  * Une machine sans relevé (supprimée, ou pas encore lue) garde sa ligne, marquée absente.
  * @param {any} data

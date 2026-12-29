@@ -182,6 +182,19 @@ export function extractHaPowerItems(haStates, energyConfig = {}) {
 }
 
 /**
+ * Les réglages de tarif écrits dans `energy:`, quel que soit le tarif actif : ce que la fiche de la carte montre et
+ * modifie, rien d'autre.
+ * @param {EnergyConfig} [energyConfig]
+ */
+export const tariffSettings = ({
+	currency,
+	pricePerKwh,
+	offPeakPrice,
+	offPeakHours,
+	tariffEntity
+} = {}) => ({ currency, pricePerKwh, offPeakPrice, offPeakHours, tariffEntity });
+
+/**
  * Construit le payload de la carte Énergie à partir des mesures et cumuls persistés.
  * @param {{
  *   items: PowerItem[],

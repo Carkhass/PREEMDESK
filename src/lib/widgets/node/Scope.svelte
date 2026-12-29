@@ -30,7 +30,8 @@
 		if (!canvas) return;
 		const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
 		const style = getComputedStyle(canvas);
-		const accent = style.getPropertyValue('--acc').trim() || '#fcee0a';
+		// `style` suit la page : relue à chaque tracé, la couleur est celle du thème posé après coup, ou changé en direct.
+		const accent = () => style.getPropertyValue('--acc').trim() || '#fcee0a';
 		const warn = style.getPropertyValue('--color-warn').trim() || '#ff9f1c';
 		const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 		const isStill = () => reduced.matches || !!canvas?.closest('.still, .light') || document.hidden;
@@ -80,7 +81,7 @@
 				if (x) context.lineTo(x, py);
 				else context.moveTo(x, py);
 			}
-			context.strokeStyle = total >= 0.9 ? warn : accent;
+			context.strokeStyle = total >= 0.9 ? warn : accent();
 			context.globalAlpha = 0.25;
 			context.lineWidth = 5;
 			context.stroke();
@@ -106,8 +107,8 @@
 		/** @param {number} now */
 		function frame(now) {
 			if (isStill()) {
-				// Figée : redessinée seulement quand la charge change.
-				const key = `${width}:${current.loads.join(',')}`;
+				// Figée : redessinée seulement quand la charge ou le thème change.
+				const key = `${width}:${accent()}:${current.loads.join(',')}`;
 				if (key !== drawn) draw(0, true);
 				drawn = key;
 				last = now;

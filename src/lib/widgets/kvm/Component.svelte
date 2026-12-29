@@ -8,20 +8,68 @@
 	 * @type {{
 	 *   data: any,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
-	 *   admin?: boolean
+	 *   admin?: boolean,
+	 *   onsent?: () => void
 	 * }}
 	 */
-	let { data, status, admin = false } = $props();
+	let { data, status, admin = false, onsent } = $props();
 
 	const kvms = $derived(/** @type {any[]} */ (data?.kvms ?? []));
 	let busy = $state('');
 	let note = $state('');
+	let failed = $state(false);
+	/** @type {HTMLElement | undefined} */
+	let list = $state();
+
+	const LABELS = { on: 'ATX ON', off: 'ATX OFF', reset: 'RESET' };
+	/** Un double-clic, même lent, ne confirme pas. */
+	const GUARD_MS = 600;
+	const DISARM_MS = 4000;
+	/**
+	 * L'impulsion qui attend sa confirmation, figée au premier clic : un relevé qui change l'état de la machine
+	 * ne change pas l'ordre armé.
+	 * @type {{ source: string, slot: 'power' | 'reset', action: 'on' | 'off' | 'reset', at: number } | null}
+	 */
+	let armed = $state.raw(null);
+
+	$effect(() => {
+		if (!armed) return;
+		const timer = setTimeout(() => (armed = null), DISARM_MS);
+		return () => clearTimeout(timer);
+	});
+	// Mode admin refermé, KVM hors ligne ou retiré : l'armement tombe.
+	$effect(() => {
+		const source = armed?.source;
+		if (source && !(admin && kvms.some((k) => k.id === source && k.online && k.canControl))) {
+			armed = null;
+		}
+	});
+
+	/**
+	 * Premier clic : le bouton devient CONFIRMER, son voisin ANNULER, sans que rien ne bouge.
+	 * @param {MouseEvent} event @param {any} k @param {'power' | 'reset'} slot
+	 */
+	function press(event, k, slot) {
+		if (busy) return;
+		if (armed?.source !== k.id) {
+			const action = slot === 'reset' ? 'reset' : k.atxPower ? 'off' : 'on';
+			armed = { source: k.id, slot, action, at: Date.now() };
+			note = '';
+		} else if (armed?.slot !== slot) {
+			armed = null;
+		} else if (event.detail <= 1 && Date.now() - armed.at >= GUARD_MS) {
+			const { source, action } = armed;
+			armed = null;
+			sendAtx(source, action);
+		}
+	}
 
 	/** @param {string} source @param {'on' | 'off' | 'reset'} action */
 	async function sendAtx(source, action) {
 		if (!admin || busy) return;
 		busy = `${source}:${action}`;
 		note = '';
+		failed = true;
 		try {
 			const res = await fetch('/api/hardware/atx', {
 				method: 'POST',
@@ -30,7 +78,11 @@
 			});
 			const body = await res.json().catch(() => null);
 			if (!res.ok) note = body?.message || t('Action ATX refusée.');
-			else note = body?.message || t('Impulsion ATX envoyée.');
+			else {
+				failed = false;
+				note = body?.message || t('Impulsion ATX envoyée.');
+				onsent?.();
+			}
 		} catch {
 			note = t('KVM injoignable.');
 		} finally {
@@ -39,8 +91,20 @@
 	}
 </script>
 
+<svelte:window
+	onkeydowncapture={(event) => {
+		if (!armed || event.key !== 'Escape') return;
+		// Échap annule l'ordre, sans fermer aussi la vue du desk.
+		event.stopPropagation();
+		armed = null;
+	}}
+	onclickcapture={(event) => {
+		if (armed && !list?.contains(/** @type {Node} */ (event.target))) armed = null;
+	}}
+/>
+
 <Panel
-	tag={t('KVM // IP')}
+	tag={kvms.length === 1 ? 'KVM' : t('KVM // IP')}
 	source={kvms.length === 1 ? kvms[0].name : undefined}
 	{status}
 	hasData={!!data}
@@ -55,7 +119,7 @@
 	{#if !kvms.length}
 		<p class="empty font-mono">{t('Aucun KVM sur IP configuré.')}</p>
 	{:else}
-		<ul class="kvms font-mono">
+		<ul class="kvms font-mono" bind:this={list}>
 			{#each kvms as k (k.id)}
 				<li class="kvm" class:offline={!k.online} data-search>
 					<div class="head">
@@ -81,13 +145,15 @@
 					{#if k.online}
 						<div class="meta-row">
 							<span>
-								HDMI :
+								{t('{label} :', { label: 'HDMI' })}
 								<b class:ok={k.hdmiReady}>{k.hdmiReady ? t('ACTIF') : t('AUCUN SIGNAL')}</b>
 							</span>
 							{#if k.msdImage}
-								<span class="iso" title={k.msdImage}>ISO : <b>{k.msdImage}</b></span>
+								<span class="iso" title={k.msdImage}
+									>{t('{label} :', { label: 'ISO' })} <b>{k.msdImage}</b></span
+								>
 							{:else}
-								<span>ISO : <b>{t('aucune')}</b></span>
+								<span>{t('{label} :', { label: 'ISO' })} <b>{t('aucune')}</b></span>
 							{/if}
 						</div>
 
@@ -103,22 +169,29 @@
 
 						<div class="actions">
 							{#if admin && k.canControl}
-								<button
-									type="button"
-									class="act"
-									disabled={busy !== ''}
-									onclick={() => sendAtx(k.id, k.atxPower ? 'off' : 'on')}
-								>
-									{k.atxPower ? 'ATX OFF' : 'ATX ON'}
-								</button>
-								<button
-									type="button"
-									class="act warn"
-									disabled={busy !== ''}
-									onclick={() => sendAtx(k.id, 'reset')}
-								>
-									RESET
-								</button>
+								{@const order = armed?.source === k.id ? armed : null}
+								{#each ['power', 'reset'] as slot (slot)}
+									{@const asked = order?.slot === slot}
+									<button
+										type="button"
+										class="act"
+										class:warn={slot === 'reset'}
+										class:armed={asked}
+										aria-disabled={busy !== ''}
+										aria-describedby={asked ? `atx-${k.id}` : undefined}
+										onclick={(event) => press(event, k, /** @type {'power' | 'reset'} */ (slot))}
+										onkeydown={(event) => {
+											// Entrée tenue enfoncée répète le clic : elle ne confirme pas.
+											if (event.repeat) event.preventDefault();
+										}}
+									>
+										<span class:off={order}
+											>{LABELS[slot === 'reset' ? 'reset' : k.atxPower ? 'off' : 'on']}</span
+										><span class:off={!asked}>{t('CONFIRMER')}</span><span
+											class:off={!order || asked}>{t('ANNULER')}</span
+										>
+									</button>
+								{/each}
 							{/if}
 							{#if k.href}
 								<a class="console" href={k.href} target="_blank" rel="noopener noreferrer">
@@ -126,12 +199,22 @@
 								</a>
 							{/if}
 						</div>
+						{#if armed?.source === k.id}
+							<p class="ask" id="atx-{k.id}" role="status">
+								{t('Envoyer {action} à {name} ?', {
+									action: LABELS[/** @type {NonNullable<typeof armed>} */ (armed).action],
+									name: k.name
+								})}
+							</p>
+						{/if}
 					{/if}
 				</li>
 			{/each}
 		</ul>
 		{#if note}
-			<p class="note font-mono" role="status">{note}</p>
+			<p class="note font-mono" class:failed role={failed ? 'alert' : 'status'}>
+				{failed ? `✕ ${note}` : note}
+			</p>
 		{/if}
 	{/if}
 </Panel>
@@ -270,6 +353,32 @@
 		text-decoration: none;
 		cursor: pointer;
 	}
+	/* Les libellés l'un sur l'autre : CONFIRMER tombe sous le pointeur, à la largeur du plus long. */
+	.act {
+		display: inline-grid;
+		align-items: center;
+		justify-items: center;
+	}
+	.act > span {
+		grid-area: 1 / 1;
+	}
+	.act .off {
+		visibility: hidden;
+	}
+	.act[aria-disabled='true'] {
+		opacity: 0.45;
+		cursor: default;
+	}
+	@media (pointer: coarse) {
+		.act,
+		.console {
+			min-height: var(--hit);
+		}
+		.console {
+			display: inline-flex;
+			align-items: center;
+		}
+	}
 	.act:hover {
 		border-color: var(--acc);
 		color: var(--acc);
@@ -277,6 +386,17 @@
 	.act.warn:hover {
 		border-color: var(--color-warn);
 		color: var(--color-warn);
+	}
+	.act.armed,
+	.act.armed:hover {
+		border-color: var(--color-red);
+		background: color-mix(in srgb, var(--color-red) 22%, transparent);
+		color: #fff;
+	}
+	.ask {
+		margin: 0;
+		color: var(--color-bright);
+		overflow-wrap: anywhere;
 	}
 	.console {
 		margin-left: auto;
@@ -291,5 +411,8 @@
 		margin: 0.35rem 0 0;
 		color: var(--acc);
 		font-size: 0.66rem;
+	}
+	.note.failed {
+		color: #ff5a5a;
 	}
 </style>

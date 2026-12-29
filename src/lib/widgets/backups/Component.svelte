@@ -96,21 +96,32 @@
 			>
 		</div>
 		<ul class="list">
-			{#each visibleItems as item (`${item.kind}/${item.id}`)}
-				<li class="row" data-state={item.state} data-search title={hint(item)}>
+			{#each visibleItems as item (`${item.source}/${item.kind}/${item.id}`)}
+				<li
+					class="row"
+					class:said={!!item.reason}
+					data-state={item.state}
+					data-search
+					title={hint(item)}
+				>
 					<span class="dot" aria-hidden="true"></span>
 					<span class="name cw-clip" use:autoScroll={item.name}>
-						{#if item.engine}<span class="eng">{item.engine}</span>{/if}<span>{item.name}</span>
+						<!-- Un seul enfant : c'est lui que `autoScroll` mesure et fait défiler. -->
+						<span
+							>{#if item.engine}<span class="eng">{item.engine}</span>{/if}{item.name}</span
+						>
 					</span>
 					{#if item.state === 'failed'}
 						<span class="reason">{item.reason}</span>
 					{:else if item.state === 'none'}
-						<span class="reason">{t('jamais')}</span>
+						<span class="reason">{item.reason ?? t('jamais')}</span>
 					{:else}
 						<span class="num age">{elapsedLabel(item.ageMs)}</span>
 						<span class="num">{formatBytes(item.size, { short: true })}</span>
 					{/if}
-					<span class="sr-only">{STATE_WORDS[item.state]}</span>
+					{#if !(item.state === 'none' && item.reason)}
+						<span class="sr-only">{STATE_WORDS[item.state]}</span>
+					{/if}
 				</li>
 			{/each}
 		</ul>
@@ -213,6 +224,25 @@
 		color: var(--color-warn);
 		text-align: right;
 		white-space: nowrap;
+	}
+	/* Un motif se lit en entier : à côté du nom s'il tient, sinon dessous, sur autant de lignes qu'il faut. */
+	.said {
+		display: flex;
+		flex-wrap: wrap;
+		row-gap: 0;
+		padding-block: 0.15rem;
+	}
+	.said .dot {
+		flex: none;
+	}
+	.said .name {
+		max-width: calc(100% - 1.1rem);
+	}
+	.said .reason {
+		max-width: 100%;
+		margin-left: auto;
+		white-space: normal;
+		overflow-wrap: anywhere;
 	}
 	.row[data-state='late'] .dot,
 	.row[data-state='failed'] .dot {

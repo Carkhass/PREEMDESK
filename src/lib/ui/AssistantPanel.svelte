@@ -30,6 +30,8 @@
 	let personaCustom = $state('');
 	let personaBusy = $state(false);
 	let personaStatus = $state(/** @type {{ ok: boolean, text: string } | null} */ (null));
+	/** Un effacement du journal qui a échoué. */
+	let journalProblem = $state('');
 	/** TOUT EFFACER attend sa confirmation, au même endroit. */
 	let armed = $state(false);
 	/** @type {{ login?: boolean, ready?: boolean, message?: string, level?: string, persona?: 'normal' | 'netrunner' | 'custom', personaPrompt?: string, used?: number, budget?: number, name?: string | null } | null} */
@@ -174,6 +176,7 @@
 
 	async function toggleJournal() {
 		armed = false;
+		journalProblem = '';
 		settingsOpen = false;
 		if (journal) {
 			journal = null;
@@ -190,12 +193,16 @@
 			return;
 		}
 		armed = false;
+		journalProblem = '';
 		const response = await fetch('/api/assistant/journal', {
 			method: 'DELETE',
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify(entry ? { id: entry } : { all: true })
 		}).catch(() => null);
-		if (response?.ok && journal) journal = entry ? journal.filter((one) => one.id !== entry) : [];
+		if (!response?.ok) {
+			const result = await response?.json().catch(() => null);
+			journalProblem = result?.message ?? t('Rien n’est effacé : pas de réponse du serveur.');
+		} else if (journal) journal = entry ? journal.filter((one) => one.id !== entry) : [];
 	}
 
 	/** @param {number} at */
@@ -504,6 +511,9 @@
 				disabled={!info?.ready || busy || !draft.trim()}>{t('ENVOYER')}</button
 			>
 		</form>
+		{#if journal && journalProblem}
+			<p class="persona-status m-0 font-mono text-micro" role="alert">✕ {journalProblem}</p>
+		{/if}
 		<footer class="keys">
 			{#if journal}
 				<button

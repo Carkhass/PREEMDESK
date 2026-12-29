@@ -33,7 +33,7 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
 | `certificates`, titré CERTIFICATS (chaque hôte en https : expiré, bientôt (moins de 14 j : le renouvellement a échoué), non reconnu (autorité à soi), puis les autres par échéance ; émetteur, jours restants ; expiré ou bientôt : alerte) | sans source : adresses des tuiles et des sources (`frameOrigins`), sites de Caddy lus dans ses métriques (jamais son API d'administration ; option `caddyfile` en `:ro` pour `caddyRoutes` dans la chaîne d'impact), hôtes de Nginx Proxy Manager (proxy hosts avec certificat, `/api/nginx/proxy-hosts`) et de Traefik (routeurs en TLS, `Host(...)`, `/api/http/routers`), relus toutes les 10 min (`proxies.js`, `siteOrigins`) ; une poignée de main TLS par hôte et par heure (`certificatesOf`, `frame.server.js`), échéance et émetteur (`certificates.js`) |
 | `uptime`, titré DISPONIBILITÉ (chaque sonde d'Uptime Kuma : en panne, en attente, en maintenance, en ligne ; temps de réponse ; en panne : alerte, et sa tuile en orange) | Uptime Kuma `/metrics` avec une clé d'API en authentification basique (`monitor_status`, `monitor_response_time`, `monitor_cert_days_remaining`), groupes écartés (`uptimekuma.js`) ; ou Gatus `/api/v1/endpoints/statuses`, le dernier résultat de chaque sonde, dans la même forme (`gatus.js`) |
 | `security`, titré SÉCURITÉ (les adresses bannies chez soi : les plus récentes d'abord, scénario, temps restant ; en tête, les scénarios qui frappent le plus ; sans alerte) | CrowdSec, son API locale `/v1/decisions` avec une clé de bouncer, en lecture seule, décisions `crowdsec` et `cscli` seules, sans la liste communautaire ; le pays n'est que dans les alertes, réservées aux machines (`crowdsec.js`) |
-| `remote`, titré ACCÈS DISTANT (les appareils du réseau : en ligne d'abord, puis les derniers vus ; adresse ; une clé qui expire dans moins de 7 j : alerte, un appareil hors ligne n'alerte pas) | Tailscale, par son API en ligne (`/api/v2/tailnet/-/devices?fields=all`), ou Headscale (`/api/v1/node`), dans la même forme (`remote.js`) ; wg-easy pas encore (son API change avec la v15) |
+| `remote`, titré ACCÈS DISTANT (les appareils du réseau : en ligne d'abord, puis les derniers vus ; adresse ; une clé qui expire dans moins de 7 j : alerte, un appareil hors ligne n'alerte pas) | Tailscale, par son API en ligne (`/api/v2/tailnet/-/devices?fields=all`), ou Headscale (`/api/v1/node`), ou wg-easy (`/api/wireguard/client`, session ouverte avec le mot de passe : clients activés, en ligne si leur handshake a moins de 5 min, sans expiration de clé), dans la même forme (`remote.js`) |
 | `api`, titrée API ou `options.title` (la carte générée : les champs choisis d'une API JSON quelconque, en chiffres, une case par champ à la taille que la place permet, ou en liste, une ligne par élément d'un tableau ; formats auto, nombre, octets, %, durée, date, texte) | source `kind: api` (adresse, un en-tête d'authentification et sa valeur dans `.env`), plusieurs sous leur nom ; le serveur garde la réponse et n'envoie que les champs des cartes (`pickApi`, `api.js`) ; le choix, roue crantée › CHAMPS, lit l'arbre de la réponse derrière le mot de passe admin (`/api/settings/api-fields`) et l'écrit dans `options.view`, `list`, `fields` (`cardApi`) ; une condition (`options.alert`, `apiFails`) la met EN DÉFAUT et lève une alerte à la gravité de la source, sur chaque source `api` (`apiAlerts`, lecture partagée par `apiReader`) ; modèles par service (`api-templates.js`), à l'ajout de la source et dans CHAMPS › MODÈLE |
 | `frame`, titrée PAGE ou `options.title` (une page web dans la carte, en iframe : panneau Grafana, page de statut ; OUVRIR ↗ l'ouvre dans un onglet ; autant qu'on veut par desk) | sans source : `options.url`, écrite avec le titre par sa roue crantée (`cardFrame`) ; une page en http ne s'ouvre pas dans Preemdesk en https (`canFrame`), et le service doit accepter d'être intégré |
 | `services` (par gestionnaire, statut + métrique courte, couleur par groupe ; à gauche, une matrice d'une case par service) | ping HTTP + API, Proxmox, Portainer ou Docker (socket, étiquettes) |
@@ -87,6 +87,13 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   Onglet YAML : le fichier entier dans un éditeur, vérifié par le serveur à chaque frappe, écrit seulement sans erreur. Il refuse
   ce qui ferait sortir une clé de `.env` : clé en clair, référence `${…}` nouvelle ou déplacée, nouvelle adresse pour une clé enregistrée. Survoler une clé
   affiche son rôle, ses valeurs et son défaut ; Ctrl+Espace propose clés et valeurs (`src/lib/config/key-docs.js`).
+  Au retour sur l'onglet, le fichier se relit s'il a changé, même bloqué par une clé en clair ou après une lecture ratée,
+  jamais par-dessus une saisie en cours.
+  Toute écriture du navigateur annonce son type (`Content-Type: application/json`, corps `{}` s'il n'y a rien à dire) :
+  adapter-node 6 ignore `ORIGIN` et suppose `https`, donc SvelteKit refuse en HTTP direct une requête sans type. Deviner
+  le protocole d'après `Origin` affaiblirait la garde contre les autres sites ; `checkOrigin` reste la nôtre.
+  Écritures de l'interface : `postEdits` envoie une écriture à la fois et ne suit que les révisions qu'elle a créées ; un
+  409 oublie cette chaîne. `DELETE /api/settings/env` (NETTOYER) exige `names`, la liste affichée et confirmée.
   6. **Un module par source**, avant d'ouvrir le catalogue : `build()` connaît chaque service par son nom, et ajouter
      une source touche huit fichiers. Chacune déclarera ses champs, son test, ses gravités et ce qu'elle fournit par fonction
      (hyperviseur, lecture en cours…), assemblées par une boucle ; puis un guide « écrire une source ».
@@ -127,7 +134,6 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   demi-ligne par groupe impair et défilait encore. La liste du titre passe en cases à cocher (`selected` du `SourcePicker`), écrites d'un coup à la fermeture du menu : la carte ne se recharge qu'une fois. Au-delà d'une source, le titre en dit le nombre (`Panel`), les noms au survol.
   La carte Stockage suit le même chemin (`mergeStorage`) ; ses socles restent entiers (`blockColumns`), et un desk
   construit tout seul la pose encore une fois par source, car elle ne doit pas défiler.
-  La topologie et le flux, eux, ne voient encore que le premier Proxmox.
 - **Desks depuis l'en-tête** — Fait : le + de la barre des desks ouvre leur menu hors du mode édition (renommer,
   réordonner, supprimer, `deskList`) ; un nouveau desk passe toujours par le mode édition.
 
@@ -314,7 +320,10 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   épouse le desk hors du flux (dans le flux, le desk prenait sa hauteur et la page défilait) ; TRIAGE / RUBRIQUE et ◇ GARDER écrits aussitôt (`deskLabels`). Lot 2, fait : `impactChain()`
   (`src/lib/providers/impact.js`, pure et testée) : chaque maillon sous ce qui le porte (hôte Proxmox, invités, conteneurs
   sous l'invité Docker ou sous celui qui leur prête son réseau, tuiles sous leur conteneur ou leur invité, assemblés par
-  `groupByManager`), une panne sans parent tombé est une racine ; la carte Services en sort `incidents`. Tiroir
+  `groupByManager`), une panne sans parent tombé est une racine ; la carte Services en sort `incidents`. Dans `touched`,
+  un conteneur et la tuile qu'il porte (lien parent, pas le nom) ne font qu'un : la tuile reste, avec la panne de l'un ou
+  de l'autre et le nom du conteneur (`container`) ; un conteneur sans tuile compte seul. Tiroir, dock et alerte lisent ce
+  même nombre ; la boîte noire garde les deux maillons, chacun sa ligne. Tiroir
   d'incident en tête de la scène : la chaîne, la racine qui bat, ce qui tombe avec elle et la carte de chacun (OUVRIR,
   par le champ `cards` de la fiche de la source du même nom), OUVRIR LES CARTES TOUCHÉES, RÉDUIRE, et une pastille
   ⚠ INCIDENT en tête du dock pour le rouvrir. Fait aussi : les tuiles tombées avec la racine
@@ -384,6 +393,9 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   le même onglet) ; aucun ne la porte : le desk en étiquettes en reçoit une, dans ses `widgets`, par la même écriture
   (`labelCard`, `placeOf` dans la page). L'accueil se choisit aussi dans cette roue (ACCUEIL) : Services d'office (même vide, sans mock sur une instance réelle), Liens d'office s'il y a des favoris, Notes s'il n'y a pas de météo (`homeCards`, `layout.js`) ; décochée, une carte de l'accueil s'efface (`labels.hide`) ; cochée, celle que le desk n'a pas s'y pose (`labelCard`), sans passer par un autre desk. En anglais (P5) : BIOMONITOR.
   Refonte POULS (23 déc. 2026) : dock unifié en une seule carte `.cw-panel` sur 1 colonne (`minmax(17.5rem, 20.5rem)`) avec onglets `HÔTE` / `RUBRIQUE` biseautés à 45° soudés en tête et socles `.cw-socle` internes (machines seules regroupées dans `MACHINES`, puces cliquables sans préfixes redondants ; aucune alerte ni encart « À surveiller » dans le dock tant que le biomoniteur est actif) ; barre d'onglets de la scène soudée à 45° au haut de la carte active (`labels.tabs`, défaut `SERVICES` + `alerts` + `terminal`, bouton `+` et menu **SCÈNE → Onglets** proposant toutes les cartes compatibles configurées et les ajoutant via `labelCard` sans obliger à les poser sur un autre desk) ; menu déroulant cochable **SCÈNE → Accueil** (`labels.home`) incluant les cartes compactes compatibles dont `ups` (Onduleur).
+  Deux seuils de largeur, à changer ensemble dans le CSS et le script de `LabelsView.svelte` : sous 961 px, dock et scène
+  s'empilent (`wide`) ; sous 1181 px, la page défile et la grille calculée d'après la hauteur ne sert plus (`bounded`), car
+  cette hauteur dépendrait des cartes qu'elle mesure. Jusqu'à 1180 px, les cartes ont donc une hauteur minimale, pas fixe.
 
 ## Flux et topologie
 
@@ -427,15 +439,37 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   à angle droit, coins coupés à 45°, une pastille à chaque bout et impulsions PCB animées. Rendu 3D ombré sur 3 faces, arêtes spéculaires, silhouettes matérielles (baies NAS, lames VM + barre RAM, anneau réseau), cadres de zones nommés au sol (`01 // BORDURE & ACCÈS`, `02 // HYPERVISEURS`, `03 // STOCKAGE & VPN`, sans légende couleur en bas), étiquettes pilules sombres avec repères et fiche `DATA` 3D inclinée enrichie (hôte, invités et connexions cliquables). Le plateau de l'hôte se traverse : un via y monte
   et la piste court entre les invités, qui ont chacun la leur (`splitOnFloor`). Calculées une fois par forme du
   graphe (20 à 45 ms jusqu'à 40 invités), elles pivotent avec la scène. Tout reste illuminé par défaut ; survoler ou verrouiller un module n'isole que ses pistes et ses voisins (le scanner automatique tourne après relâchement sans éteindre la scène ; un clic dans le vide relâche). Orbite 3D au glisser clic gauche ou clic droit (retour après `RETURN_MS`) et zoom à la molette ou par les boutons loupe `−` / `%` / `+` (`72 %`–`165 %`). L'onglet `PLAN 2D` (`blueprint.js`, `Blueprint2D.svelte`) déploie l'architecture totale en arbre horizontal (cluster, disques et périphérie `+ LAN`), le bouton plein écran ouvre la modale avec animation d'ouverture/extinction `ServiceFrame` et `EXPORTER` (`svg-export.js`, SVG/PNG + anonymisation cohérente, partagé avec la carte `lan`).
+- **Fiche et titres de zone de la topologie** — Fait : le corps de la fiche (`.data-body`), sous ses boutons, se condense
+  d'abord (`tight`, mesuré à chaque changement de taille ou de contenu), puis défile ; il ne prend le focus que s'il
+  défile, et repart du haut sur une autre cible. `placeTitle` (`scene.js`) garde chaque titre de zone dans la scène et
+  hors de la barre d'outils : à sa gauche s'il y tient, sinon au-dessus. Une zone zoomée hors du cadre emporte le sien.
 - **Plusieurs Proxmox** — Fait : la détection et le graphe lisent chaque source Proxmox, pas seulement la première
   (`otherHosts`, `src/lib/providers/index.server.js`). Un autre que le premier a son hôte `source/host` et ses invités
-  `source/numéro` (`otherHost`, `prefixGuests`, `hostOfGuest`, `graph.js`) : deux hôtes numérotent pareil, et le premier
+  `source/numéro` (`otherHost`, `joinGuests`, `hostOfGuest`, `graph.js`) : deux hôtes numérotent pareil, et le premier
   garde `host` et ses numéros nus, ceux des topologies déjà écrites. Le schéma accepte ces ids dans les liens. Chaque
   hôte a son plateau dans la scène, les uns derrière les autres (`layoutScene`), chacun ses invités (`plateOf`) ; une
-  piste d'un plateau à l'autre se trace et monte sur chaque socle (`splitOnFloor` prend plusieurs socles). Restent : deux
-  Proxmox d'un même cluster, dont chacun rendrait tous les invités, et le stockage des autres hôtes, non lu.
+  piste d'un plateau à l'autre se trace et monte sur chaque socle (`splitOnFloor` prend plusieurs socles). Les
+  volumes des autres hôtes se nomment `source/volume`, un nom nu désigne le premier Proxmox ; le graphe les lit sans les
+  disques (`volumes`). La détection ne lit que les stockages réseau (`shares`, ceux qui ont un `server`) : un NAS par
+  serveur, relié à chaque hôte qui le monte.
+- **Cluster Proxmox déclaré par plusieurs nœuds** — Fait : les Proxmox d'un même cluster se reconnaissent à
+  `/cluster/status` : même nom et un nœud commun, adresse comprise (`findCluster`, `cluster.js`, la seule règle pour
+  toutes les cartes et l'assistant). Un invité garde l'identité de la première source déclarée, même en panne : la
+  dernière identité lue de chaque source vit dans `history/clusters.json` (`cluster.server.js`) et ne part jamais au
+  navigateur. Tant qu'une source jamais lue pourrait être la première, Disponibilité ne relève rien pour ce cluster. Un
+  jeton sans `Sys.Audit` (403) laisse sa source séparée. `joinGuests` pose chaque invité sur le nœud qui le porte (`on`)
+  et `renameTwins` ramène à son numéro une topologie écrite avec les deux.
+  - `guestsByHost` range les invités de `clusterGuests` sous la source de leur nœud, ou sous celle qui les rend s'il ne
+    répond pas (Ressources, assistant).
+  - Un nœud ne connaît que ses propres tâches vzdump : `proxmoxBackups` lit aussi les autres nœuds déclarés du cluster et
+    `joinBackups` garde la plus récente ; la place et la dernière tâche restent celles de la source lue. Une ligne de
+    Sauvegardes se distingue par sa source, son type et son numéro.
+  - Dans Ressources, un invité porte l'identifiant de la première source et `twins` ses autres identifiants, qu'une carte
+    a pu écrire (`offeredMachines`) ; si sa source tombe, un autre nœud le lit. Les invités d'un nœud qui ne répond pas
+    ne s'y proposent pas : aucun autre nœud ne lit leurs courbes.
 - **Box dans le flux** — Fait : la détection place la box entre Internet et la maison, à son nom, avec sa ligne mesurée
-  (`wan`, `router.down` et `router.up`). Les autres box suivront par un adaptateur de la même forme.
+  (`wan`, `router.down` et `router.up`). Freebox (`createFreebox`), OPNsense, UniFi, OpenWrt, pfSense et MikroTik
+  (`createRouter`, `routers.js`) y arrivent dans la même forme.
 - **Appareils du réseau local** — Fait (déc. 2026), premier pas vers la scène du réseau : la Freebox
   (`/lan/browser/pub/`), OpenWrt (baux DHCP) et OPNsense (table ARP) rendent leurs appareils dans une même forme
   (`src/lib/providers/devices.js` : MAC, nom, IP, classe parmi `DEVICE_KINDS`, lien, borne, signal, en ligne). Chaque
@@ -479,7 +513,11 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   replient leurs classes plus tôt ; elle déplie les plots partagés sauf si cela rapetisse la scène de plus de 15 % sous ×0,8.
   Chaque fil a un nom stable (`id`) : son tracé glisse (`d` en CSS) quand la scène bouge, comme les plots (`left`,
   `top`) ; chaque étoile se pose au plus près du câble sans couvrir ce qu'il occupe, et une classe se
-  replie en un point au-delà de 3, 5 ou 8 appareils selon l'échelle. Restent : corriger la classe d'un appareil depuis
+  replie en un point au-delà de 3, 5 ou 8 appareils selon l'échelle. La fiche (et la légende « ? ») se superpose à
+  droite de la scène, qui garde toute la largeur au repos ; ouverte, `frameScene` fait glisser la scène à gauche dans la
+  place restante et ne la rapetisse que si elle n'y tient pas. Plots dépliés, repliages et noms se décident sur la scène au
+  repos (`rest`, sans rien de choisi) : ouvrir une fiche ne change que la position et l'échelle, sauf la taille des étoiles
+  quand il y a plusieurs bornes. À plat (carte étroite), la fiche ne décale rien. Restent : corriger la classe d'un appareil depuis
   la fiche (`devices:` par MAC, le serveur gardant la table identifiant → MAC), Omada et UniFi `stat/sta`.
 - **Titre des cartes** — `data-card-title` sur la page, le reste en CSS dans `Panel.svelte`. La carte déborde de `--over`
   (.35rem) sur la gouttière, en haut et en bas, et rend ce débord en marge intérieure : le titre et l'heure sortent du trait
@@ -538,7 +576,9 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   redimensionnement fluide `@container` (`cqw`/`cqh`), flèches tactiles `‹` / `›` (utilisables même en rotation auto),
   anti-marquage (`shift`) et bascule alerte critique plein écran (`alertFullscreen`).
 - **Page d'accueil du navigateur** — Faits : carte LIENS, météo, recherche web dans le champ de l'en-tête
-  (`webSearch`, « ?mots » pour forcer), application installable (manifeste et icônes dans `static/`). Salutation au chargement, à la place du titre (`greeting`, `greetingName`), faite.
+  (`webSearch`, « ?mots » pour forcer), application installable (manifeste et icônes dans `static/`). Salutation au chargement, à la place du titre (`greeting`, `greetingName`), faite ;
+  sa taille se mesure dans la case du titre à toutes les largeurs (`--fit`, `Header.svelte`). `deskRoom` est la place
+  laissée aux desks par les autres blocs : au-delà, ils passent à la ligne.
 
 ## Terminal
 
@@ -566,6 +606,8 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   plus tard, une source Prometheus en option.
   Plusieurs cartes node/HYPERVISEUR sur le même desk, jamais 2x le même (fait, pour toute carte à source unique :
   la bibliothèque la repropose pour chaque source libre, le choix de source écarte celles du desk, `freeSources`).
+- **Flux du journal** — Fait : `/api/stream` s'ouvre tant qu'une carte Terminal en direct est là (`terminalLive`,
+  `+page.svelte`), pas au montage de la page : un seul à la fois, inchangé par un relevé, fermé quand la carte part.
 - **Terminal facultatif** — Fait : `PREEMDESK_TERMINAL=off` le retire (ni LOCKED, ni WebSocket). Une image sans
   pseudo-terminal doublerait la CI : pas la peine.
 
@@ -598,6 +640,12 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   `zones.proxies`, ou les deux ; `auth.zones` : l'extérieur seulement (défaut) ou tout le monde. Pas de comptes. Garde
   dans `hooks.server.js` (`pageAuth`, `src/lib/auth/page-auth.js`), écran `/login`, `/api/auth`. Le WebSocket du
   terminal ne passe pas par la garde : il exige le mode admin.
+- **Impulsion ATX d'un PiKVM** (faite) — `triggerPikvmAtx` (`hardware.server.js`), `/api/hardware/atx` : mode admin et
+  `PREEMDESK_ACTIONS=1`. Succès seulement sur un 2xx que le corps ne dément pas (`{ ok: false }`). Un refus du KVM sort en
+  502 : un 401 voudrait dire « mode admin fermé ». Une impulsion ne se réessaie jamais. Dans la carte, le premier clic
+  arme, avec l'ordre figé ; CONFIRMER prend la place du bouton cliqué et reste sourd 0,6 s (double-clic).
+  Ensuite, `expectChange(type, ms)` force un vrai relevé à chaque lecture, au plus un par seconde ; la page relit à 2, 5,
+  10, 20, 35 et 55 s. L'ordre n'est jamais renvoyé.
 - **Réveil d'un appareil** (fait) — `src/lib/actions/wake.server.js`, `/api/actions/wake` : mode admin, réseau local, même
   origine et `PREEMDESK_ACTIONS=1`, vérifiés à chaque appel. La page désigne l'appareil par l'identifiant opaque de la
   scène (`lanId`) ; le serveur retrouve la MAC parmi `actions.wake.devices`. La liste s'écrit par cette API seule :
@@ -680,6 +728,7 @@ format Anthropic en second adaptateur, fait), clé dans `.env`, mêmes gardes qu
     ce qui a changé dans les 7 jours (images, config ; suivi une ligne par changement). Une alerte sans conteneur (disque,
     onduleur, box, température) n'a que ses faits.
   - Journaux : fenêtre autour de la chute, horodatés, lignes semblables réunies (« × 42 »), masqués avant l'écriture.
+  - Fenêtre : sans courbes, elle prend la hauteur de son contenu (`.short`) ; avec, elle reste étirée.
   - Une capture par alerte et par 6 h, cinq au plus par relevé (les critiques d'abord), le reste en compteur ; panne qui revient : la première et les cinq dernières.
   - Place : 4 Ko par capture (journaux médians 1,5 Ko en gzip, 2,6 au plus, faits 2,3), 4 à 8 sur le disque ; le journal de
     dev, bavard, en donnerait ~1 850 par an, soit 7 à 15 Mo. Un an, 20 Mo au plus : les plus vieux détails partent d'abord,
@@ -760,7 +809,8 @@ format Anthropic en second adaptateur, fait), clé dans `.env`, mêmes gardes qu
   (`assistant: true` sur la destination, `getUpdates` en longue attente, conversation privée du chat de la
   destination seulement, `/new`) ; pont Discord (`bot` et `assistant: true` sur la destination : un bot à soi sur la
   passerelle de Discord, WebSocket sortant, intention Message Content ; le salon du webhook, le propriétaire du
-  serveur seul ; un IDENTIFY par connexion, espacées, 1 000 par jour au plus). Décidé avec l'utilisateur : ces ponts sortent du principe « réseau local et mot de passe
+  serveur seul ; un IDENTIFY par connexion, espacées, 1 000 par jour au plus). Pour les deux, `sendParts` envoie par
+  morceaux, attend une fois un 429 (60 s au plus) et s'arrête au premier refus, noté sans jeton ni contenu. Décidé avec l'utilisateur : ces ponts sortent du principe « réseau local et mot de passe
   admin », par opt-in, parce que le homelab doit se suffire (ni PC allumé, ni agent à part). Faits ensuite : ENVOYER À L'IA sur une
   alerte (bulle de la ligne, tiroir d'incident) et dans la roue crantée des cartes que l'assistant sait lire
   (`TALKABLE_CARDS`, `reads.js`, par le contexte de `CardSource`), MONTRER À L'IA sous le shell (sélection de
@@ -911,7 +961,9 @@ format Anthropic en second adaptateur, fait), clé dans `.env`, mêmes gardes qu
       `{ … }` sur plusieurs lignes, un alignement ou un commentaire loin de la modification restent tels quels. Relu, le
       résultat doit donner les mêmes données que l'écriture de la bibliothèque, sinon c'est elle qui sert. Une liste en
       bloc aussi (les cartes d'une disposition) : chaque élément inchangé garde son texte, et dans la carte modifiée,
-      chaque clé inchangée (`sources: [gitea]` ne devient plus `[ gitea ]`, `mergeSeq`).
+      chaque clé inchangée (`sources: [gitea]` ne devient plus `[ gitea ]`, `mergeSeq`). Le commentaire d'une valeur
+      compte dans la comparaison : déplacé, il s'écrit. Une disposition ne garde que `columns` ou `plateau`, à la place de
+      l'ancienne clé ; un fichier qui a les deux n'en garde qu'une, avec les commentaires des deux (`writeFormat`).
   11. **Finitions.** Fait : au doigt, le nom de la source dans l'étiquette (« Changer de source », « Machines de la
       carte ») porte une zone de 44 px, comme les titres-liens et les flèches ↗ ; les boutons AJOUTER se nomment
       « Ajouter Onduleur » (le champ de l'en-tête l'était déjà) ; bibliothèque ouverte, le desk se réduit à sa gauche
@@ -939,9 +991,9 @@ format Anthropic en second adaptateur, fait), clé dans `.env`, mêmes gardes qu
   `flow` et `topology` : un seul graphe, invités et statuts lus par API, liens déclarés en config ou détectés.
   Le widget `plex-now` gère 0, 1 ou plusieurs flux : grande affiche seule, puis lignes
   compactes, puis « +N ».
-- **P5 — Publication (v0.9.9 en ligne ; checklist restante pour v1.0.0)** :
+- **P5 — Publication (en ligne ; checklist restante pour v1.0.0)** :
   - **Fait** : dépôt GitHub public (`Carkhass/PREEMDESK`), licence AGPL-3.0-or-later, image Docker publique multi-arch
-    `ghcr.io/carkhass/preemdesk:0.9`, i18n FR/EN complet (interface, unités, `choom` bilingue, `docs/guide.en.md`,
+    `ghcr.io/carkhass/preemdesk:latest`, i18n FR/EN complet (interface, unités, `choom` bilingue, `docs/guide.en.md`,
     `docs/probes.en.md`, `docs/sources.en.md`), `README.md` (EN) + `README.fr.md` avec captures, trailers YouTube EN/FR,
     `docker run` 1 ligne, exemple Compose avec volume nommé `preemdesk_data` et liste bêta-test.
     Le `docker-compose.yml` du dépôt monte `./data` dans `/data` par défaut (`PREEMDESK_DATA` pour changer de dossier).

@@ -426,7 +426,10 @@
 	function touchedOf(incident) {
 		return [...incident.touched]
 			.sort((a, b) => Number(b.down) - Number(a.down))
-			.map((item) => ({ ...item, cards: cardsOf(item.name) }));
+			.map((item) => ({
+				...item,
+				cards: [item.name, ...(item.container ? [item.container] : [])].flatMap(cardsOf)
+			}));
 	}
 	/** Les cartes touchées par un incident, une fois chacune. @param {import('#lib/providers/impact.js').Incident} incident */
 	const cardsHit = (incident) => [
@@ -861,9 +864,9 @@
 		}))
 	]);
 	const viewSlot = $derived(shownViews.find((label) => label.slot.key === scene)?.slot);
-	// Une vue qui disparaît (desk modifié) : retour à l'accueil.
+	// Une vue qui disparaît (desk modifié), ou l'onglet CARTES sur un écran étroit, qui n'en a pas : retour à l'accueil.
 	$effect(() => {
-		if (scene !== 'home' && scene !== 'cards' && !viewSlot) scene = 'home';
+		if (scene !== 'home' && (scene === 'cards' ? !wide : !viewSlot)) scene = 'home';
 	});
 
 	/* ---------- Ouvrir, fermer, garder ---------- */
@@ -946,10 +949,10 @@
 		chosenTabs = next;
 		if (choice.type && shown) {
 			message = (await onadd?.(choice.type)) ?? '';
-			if (!message) await save({ tabs: next });
-			return;
+			if (message) return;
 		}
-		await save({ tabs: next });
+		// `chosenTabs`, et non `next` : une autre case a pu être cochée pendant l'écriture de la carte.
+		await save({});
 	}
 	/** Le biomoniteur, montré ou retiré. @param {boolean} on */
 	function showBio(on) {
@@ -1040,10 +1043,9 @@
 		chosenHome = next;
 		if (choice.type && shown) {
 			message = (await onadd?.(choice.type)) ?? '';
-			if (!message) await save({ home: next });
-			return;
+			if (message) return;
 		}
-		await save({ home: next });
+		await save({});
 	}
 	/** Une vue ou une sonde cochée ou décochée dans la roue crantée. @param {string} key @param {boolean} shown */
 	function showLabel(key, shown) {
@@ -1096,9 +1098,16 @@
 	let hud = $state(/** @type {null | { label: any, x: number, y: number }} */ (null));
 	/** @type {HTMLElement | undefined} */
 	let hudBox = $state();
-	/** @param {Event} event @param {any} label */
+	/** À la souris ou au clavier : après un appui du doigt, rien ne la refermerait. @param {PointerEvent | FocusEvent} event @param {any} label */
 	function showHud(event, label) {
-		const box = /** @type {HTMLElement} */ (event.currentTarget).getBoundingClientRect();
+		const target = /** @type {HTMLElement} */ (event.currentTarget);
+		if (
+			event.type === 'focus'
+				? !target.matches(':focus-visible')
+				: /** @type {PointerEvent} */ (event).pointerType === 'touch'
+		)
+			return;
+		const box = target.getBoundingClientRect();
 		hud = { label, x: box.right + 10, y: box.top + box.height / 2 };
 	}
 	$effect(() => {
@@ -1138,7 +1147,8 @@
 			raf = requestAnimationFrame(read);
 		});
 		observer.observe(node);
-		read();
+		// Hors suivi : `read` lit et écrit `gridBox`, l'effet se relancerait sans fin.
+		untrack(read);
 		return () => {
 			cancelAnimationFrame(raf);
 			observer.disconnect();
@@ -1146,14 +1156,25 @@
 	});
 	/** Sur un écran étroit, la vue s'empile et défile : les cartes s'ouvrent sous leur sonde. */
 	let wide = $state(true);
+	/** Sous 1181 px, la page défile : la hauteur de la grille vient de ses cartes, elle ne peut pas les ranger. */
+	let bounded = $state(true);
 	$effect(() => {
-		const query = matchMedia('(min-width: 761px)');
-		const read = () => (wide = query.matches);
+		// Les seuils du CSS : 960 px ici, 1180 px pour la page (`.labels-host`).
+		const wideQuery = matchMedia('(min-width: 961px)');
+		const boundedQuery = matchMedia('(min-width: 1181px)');
+		const read = () => {
+			wide = wideQuery.matches;
+			bounded = boundedQuery.matches;
+		};
 		read();
-		query.addEventListener('change', read);
-		return () => query.removeEventListener('change', read);
+		wideQuery.addEventListener('change', read);
+		boundedQuery.addEventListener('change', read);
+		return () => {
+			wideQuery.removeEventListener('change', read);
+			boundedQuery.removeEventListener('change', read);
+		};
 	});
-	const useGrid = $derived(wide && gridBox.width > 200 && gridBox.height > 120);
+	const useGrid = $derived(bounded && gridBox.width > 200 && gridBox.height > 120);
 	const layout = $derived(
 		useGrid
 			? sceneLayout(
@@ -1189,16 +1210,19 @@
 		return at ? `grid-column:${at.x + 1} / span ${at.w};grid-row:${at.y + 1}` : '';
 	}
 
-	/** Sous sa sonde, au téléphone : toute la largeur, sa hauteur d'ajout. @param {string} type */
+	/** Quand la page défile : toute la largeur, au moins sa hauteur d'ajout, plus si son contenu la dépasse. @param {string} type */
 	const heightOf = (type) =>
-		`height:${(CARD_SIZES[type]?.def ?? [18, 10])[1] * PLATEAU_CELL_REM}rem`;
+		`min-height:${(CARD_SIZES[type]?.def ?? [18, 10])[1] * PLATEAU_CELL_REM}rem`;
 
 	/** La place d'une carte ouverte : sa taille d'ajout, sans dépasser la scène. @param {string} type */
 	function sizeOf(type) {
 		const [w, h] = CARD_SIZES[type]?.def ?? [18, 10];
-		return `width:min(100%, ${w * PLATEAU_CELL_REM}rem);height:${h * PLATEAU_CELL_REM}rem`;
+		return `width:min(100%, ${w * PLATEAU_CELL_REM}rem);${bounded ? '' : 'min-'}height:${h * PLATEAU_CELL_REM}rem`;
 	}
 </script>
+
+<!-- Une rotation déplace les sondes : l'infobulle, posée à l'écran, ne les suit pas. -->
+<svelte:window onresize={() => (hud = null)} />
 
 {#snippet boxButton(/** @type {string} */ id)}
 	{#if boxes.latest[id]}
@@ -1384,7 +1408,7 @@
 		class:down={!vital && level === 'down'}
 		data-label={label.slot.key}
 		aria-expanded={open.includes(label.slot.key)}
-		aria-label="{machineNameOf(label)} : {valueOf(label)}"
+		aria-label={t('{name} : {message}', { name: machineNameOf(label), message: valueOf(label) })}
 		onclick={() => toggle(label.slot.key)}
 		onpointerenter={(event) => showHud(event, label)}
 		onpointerleave={() => (hud = null)}
@@ -1421,7 +1445,7 @@
 		class:loading={level === 'loading'}
 		data-label={label.slot.key}
 		aria-expanded={open.includes(label.slot.key)}
-		aria-label="{label.name} : {valueOf(label)}"
+		aria-label={t('{name} : {message}', { name: label.name, message: valueOf(label) })}
 		onclick={() => toggle(label.slot.key)}
 		onpointerenter={(event) => showHud(event, label)}
 		onpointerleave={() => (hud = null)}
@@ -2127,7 +2151,7 @@
 						{/each}
 					</div>
 				{:else if viewSlot}
-					<div class="scene-cell view-cell" style={wide ? '' : heightOf(viewSlot.type)}>
+					<div class="scene-cell view-cell">
 						<div class="scene-card">
 							<BarePanel>{@render card(viewSlot)}</BarePanel>
 						</div>
@@ -2136,7 +2160,7 @@
 					<div class="home" class:solo={!rail.length || !servicesLabel}>
 						{#if servicesLabel}
 							{@const slot = servicesLabel.slot}
-							<div class="scene-cell" style={wide ? '' : heightOf('services')}>
+							<div class="scene-cell" style={bounded ? '' : heightOf('services')}>
 								<div class="scene-card">
 									<BarePanel>
 										{@render card({ ...slot, options: { ...slot.options, airy: true } })}
@@ -2147,7 +2171,7 @@
 						{#if rail.length}
 							<div class="rail" style="--n:{rail.length}">
 								{#each rail as label (label.slot.key)}
-									<div class="scene-cell" style={wide ? '' : heightOf(label.slot.type)}>
+									<div class="scene-cell">
 										<div class="scene-card">{@render card(label.slot)}</div>
 									</div>
 								{/each}
@@ -2851,6 +2875,7 @@
 		clip-path: var(--plate-cut);
 	}
 	.bio-plate {
+		container: bio / inline-size;
 		padding: 0.6rem 0.9rem;
 		background: linear-gradient(170deg, #15181a, #08090a 70%);
 		clip-path: var(--plate-cut);
@@ -2860,6 +2885,22 @@
 		grid-template-columns: auto minmax(0, max-content) minmax(9rem, 1fr) auto auto;
 		align-items: center;
 		gap: 0.9rem;
+	}
+	/* Trop étroit pour une seule ligne : le tracé et les signes passent dessous, l'état garde sa largeur. */
+	@container bio (max-width: 54rem) {
+		.bio:not(.plain) .bio-head {
+			grid-template-columns: auto minmax(0, 1fr) auto;
+		}
+		.bio:not(.plain) .bio-say {
+			max-width: none;
+		}
+		.bio:not(.plain) .bio-actions {
+			grid-area: 1 / 3;
+			justify-self: end;
+		}
+		.bio-head .bio-screen {
+			grid-column: 1 / 3;
+		}
 	}
 	.bio-screen.dimmed {
 		opacity: 0.28;
@@ -3615,6 +3656,9 @@
 		align-content: flex-start;
 		overflow: auto;
 	}
+	.scene-grid.stacked .scene-cell {
+		flex-grow: 1;
+	}
 	.scene-cell {
 		position: relative;
 		display: flex;
@@ -3626,7 +3670,7 @@
 		flex: 1;
 		min-height: clamp(24rem, 64vh, 44rem);
 	}
-	@media (min-width: 961px) {
+	@media (min-width: 1181px) {
 		.view-cell,
 		.scene-cell.view-cell {
 			min-height: 0;
@@ -3676,6 +3720,20 @@
 		flex: 1;
 		min-height: 0;
 		container: card / size;
+	}
+	/* La page défile : la carte suit son contenu, comme sur un desk empilé, et l'accueil tient en une colonne. */
+	@media (max-width: 1180px) {
+		.home {
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: auto;
+		}
+		.rail > :global(*) {
+			flex: none;
+			min-height: 11rem;
+		}
+		.scene-card > :global(.slot) {
+			container-type: inline-size;
+		}
 	}
 	/* Se brancher : la carte se dévoile de haut en bas, par paliers, sous une ligne de balayage. */
 	.animated .scene-cell.jack .scene-card {
@@ -4048,12 +4106,6 @@
 		}
 		.dock-card {
 			overflow: visible;
-		}
-		.home {
-			grid-template-columns: minmax(0, 1fr);
-		}
-		.rail {
-			grid-template-rows: none;
 		}
 		/* Le pouls d'abord, avant le dock ; le reste de la scène le suit. */
 		.scene {

@@ -94,6 +94,43 @@ const PLATEAU_PLACEMENT = ['x', 'y', 'w', 'h', 'locked'];
 const widgetKey = (type, id, sources) => (id ? `${type}|${id}` : dataKey(type, sources));
 
 /**
+ * Colonnes ou plateau : la disposition ne garde que l'un des deux formats, à la place de l'ancien dans le
+ * fichier. Un fichier qui a les deux clés n'en garde qu'une, avec les commentaires des deux.
+ * @param {import('yaml').Document} doc
+ * @param {(string | number)[]} path
+ * @param {EditedLayout} layout
+ */
+function writeFormat(doc, path, { plateau, columns }) {
+	const name = plateau ? 'plateau' : 'columns';
+	const value = doc.createNode(
+		plateau ? { cols: plateau.cols, rows: plateau.rows } : (columns ?? ['1fr']),
+		{ flow: true }
+	);
+	const map = /** @type {any} */ (doc.getIn(path, true));
+	const [kept, ...extra] = isMap(map)
+		? /** @type {any[]} */ (map.items).filter((item) =>
+				['columns', 'plateau'].includes(String(item.key))
+			)
+		: [];
+	if (!kept) {
+		doc.setIn([...path, name], value);
+		return;
+	}
+	const key = doc.createNode(name);
+	key.commentBefore = kept.key?.commentBefore;
+	key.spaceBefore = kept.key?.spaceBefore;
+	value.comment = [
+		kept.value?.comment,
+		...extra.flatMap((pair) => [pair.key?.commentBefore, pair.value?.comment])
+	]
+		.filter(Boolean)
+		.join('\n');
+	kept.key = key;
+	kept.value = value;
+	map.items = map.items.filter((/** @type {any} */ item) => !extra.includes(item));
+}
+
+/**
  * Réécrit la liste des widgets en réutilisant leurs nœuds YAML : commentaires et options suivent.
  * @param {import('yaml').Document} doc
  * @param {(string | number)[]} path
@@ -105,23 +142,7 @@ function writeLayout(doc, path, layout, fallback = new Map()) {
 	if (layout.name && (layout.name !== FIRST_DESK_NAME || doc.hasIn([...path, 'name']))) {
 		doc.setIn([...path, 'name'], layout.name);
 	}
-	// Un plateau remplace les colonnes : la disposition ne garde que l'un des deux formats.
-	if (layout.plateau) {
-		const { cols, rows } = layout.plateau;
-		const value = doc.createNode({ cols, rows }, { flow: true });
-		// À la place des colonnes dans le fichier, pas à la fin : la disposition se lit dans l'ordre.
-		const map = doc.getIn(path, true);
-		const pair = isMap(map)
-			? map.items.find((item) => isScalar(item.key) && item.key.value === 'columns')
-			: undefined;
-		if (pair) {
-			pair.key = doc.createNode('plateau');
-			pair.value = value;
-		} else doc.setIn([...path, 'plateau'], value);
-	} else {
-		doc.setIn([...path, 'columns'], doc.createNode(layout.columns ?? ['1fr'], { flow: true }));
-		doc.deleteIn([...path, 'plateau']);
-	}
+	writeFormat(doc, path, layout);
 	const placement = layout.plateau ? PLATEAU_PLACEMENT : COLUMN_PLACEMENT;
 	const dropped = layout.plateau ? COLUMN_PLACEMENT : PLATEAU_PLACEMENT;
 	const current = doc.getIn([...path, 'widgets'], true);

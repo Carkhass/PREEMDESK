@@ -36,7 +36,7 @@ test('impact : une panne commune, une seule racine, et tout ce qui tombe avec el
 	);
 	assert.deepEqual(
 		incident.touched.map((t) => `${t.name}:${t.down}`),
-		['qbittorrent:false', 'prowlarr:false', 'qBittorrent:true', 'Prowlarr:true']
+		['qBittorrent:true', 'Prowlarr:true']
 	);
 });
 
@@ -50,7 +50,7 @@ test('impact : deux pannes sans lien font deux incidents, la plus large d’abor
 		incidents.map((i) => i.root.name),
 		['docker']
 	);
-	assert.equal(incidents[0].touched.length, 7);
+	assert.equal(incidents[0].touched.length, 4);
 	const apart = impactChain(
 		/** @type {any} */ (withDown({ 's:Plex': { down: true }, 'guest:103': { down: true } }))
 	);
@@ -106,7 +106,7 @@ test('impact : la carte Services sort ses incidents, de l’invité Docker au tu
 	);
 	assert.deepEqual(
 		incident.touched.map((/** @type {any} */ t) => t.name),
-		['qbittorrent', 'qBittorrent']
+		['qBittorrent']
 	);
 });
 
@@ -140,7 +140,7 @@ test('impact : `depends_on` de Compose, un conteneur arrêté dont un autre a be
 	});
 	assert.deepEqual(
 		incidents?.map((i) => `${i.root.name}>${i.touched.map((t) => t.name).join(',')}`),
-		['db>app,App']
+		['db>App']
 	);
 });
 
@@ -173,7 +173,7 @@ test('impact : une dépendance non déclarée, trouvée dans les variables ou le
 			(i) => `${i.root.name}>${i.touched.map((t) => t.name).join(',')}`
 		);
 	assert.deepEqual(roots({}), ['front>Front', 'api>']);
-	assert.deepEqual(roots({ front: 'api' }), ['api>front,Front']);
+	assert.deepEqual(roots({ front: 'api' }), ['api>Front']);
 	// A nomme B et B nomme A : l'un des deux reste racine, aucun ne disparaît.
 	assert.equal(roots({ front: 'api', api: 'front' })?.length, 1);
 });
@@ -235,7 +235,7 @@ test('alertes : les tuiles tombées avec la racine d’un incident se taisent, l
 			root: { name: 'gluetun', kind: 'container', reason: 'Exited (1)' },
 			path: [],
 			touched: [
-				{ name: 'qbittorrent', kind: 'container', down: false },
+				{ name: 'flaresolverr', kind: 'container', down: false },
 				{ name: 'qBittorrent', kind: 'service', down: true },
 				{ name: 'Prowlarr', kind: 'service', down: true }
 			]
@@ -247,9 +247,9 @@ test('alertes : les tuiles tombées avec la racine d’un incident se taisent, l
 			['disk:nas', 'Stockage nas à 95 %', 'warning', ''],
 			[
 				'incident:gluetun',
-				'gluetun tombé, 2 services touchés',
+				'gluetun tombé, 3 services touchés',
 				'critical',
-				'Exited (1) · qBittorrent, Prowlarr'
+				'Exited (1) · flaresolverr, qBittorrent, Prowlarr'
 			]
 		]
 	);
@@ -324,7 +324,7 @@ test('impact : multi-parents (2e depends_on, tunnel + db, mentions multiples) et
 	const { incidents, chain } = groupByManager({ services, items, containers });
 	assert.deepEqual(
 		incidents?.map((i) => `${i.root.name}>${i.touched.map((t) => t.name).join(',')}`),
-		['redis>app,App']
+		['redis>App']
 	);
 	const appLink = chain?.find((l) => l.id === 'container:app');
 	assert.ok(appLink && chain);
@@ -345,7 +345,7 @@ test('impact : multi-parents (2e depends_on, tunnel + db, mentions multiples) et
 	});
 	assert.deepEqual(
 		viaVpn.incidents?.map((i) => `${i.root.name}>${i.touched.map((t) => t.name).join(',')}`),
-		['db>app,App']
+		['db>App']
 	);
 
 	// mentionsOf retourne toutes les correspondances sans doublon.
@@ -357,6 +357,77 @@ test('impact : multi-parents (2e depends_on, tunnel + db, mentions multiples) et
 		]),
 		['api', 'redis']
 	);
+});
+
+test('impact : un conteneur et la tuile qu’il sert ne comptent qu’une fois, partout le même nombre', async () => {
+	const { groupByManager } = await import('#lib/providers/managers.js');
+	const { foldIncidents } = await import('#lib/providers/alerts.js');
+	const services = ['Séries', 'Radarr', 'Gluetun'].map((name) => ({
+		name,
+		state: 'off',
+		meta: ''
+	}));
+	const { incidents = [] } = groupByManager({
+		services: [...services, { name: 'Lidarr', state: 'up', meta: '' }],
+		items: [
+			{ name: 'Séries', container: 'sonarr' },
+			{ name: 'Radarr', container: 'radarr' },
+			{ name: 'Gluetun', container: 'gluetun' },
+			{ name: 'Lidarr', container: 'lidarr' }
+		],
+		containers: [
+			{ name: 'gluetun', state: 'failing', reason: 'code 1' },
+			...['sonarr', 'radarr', 'flaresolverr'].map((name) => ({ name, state: 'running' })),
+			{ name: 'lidarr', state: 'failing', reason: 'code 1' }
+		],
+		tunnels: [{ name: 'gluetun', clients: ['sonarr', 'radarr', 'flaresolverr', 'lidarr'] }]
+	});
+	assert.equal(incidents.length, 1);
+	// Le conteneur d'une tuile garde son nom, pour ouvrir ses cartes ; sans tuile, il compte toujours.
+	assert.deepEqual(
+		[...incidents[0].touched].sort((a, b) => a.name.localeCompare(b.name)),
+		[
+			{ name: 'flaresolverr', kind: 'container', down: false },
+			{ name: 'Gluetun', kind: 'service', down: true },
+			{ name: 'Lidarr', kind: 'service', down: true, container: 'lidarr' },
+			{ name: 'Radarr', kind: 'service', down: true, container: 'radarr' },
+			{ name: 'Séries', kind: 'service', down: true, container: 'sonarr' }
+		]
+	);
+	// L'alerte dit le même nombre et fait taire les mêmes tuiles, celle du nom de la racine comprise.
+	const folded = foldIncidents(
+		services.map(({ name }) => ({
+			id: `service:${name}`,
+			title: name,
+			meta: '',
+			severity: /** @type {const} */ ('critical')
+		})),
+		incidents
+	);
+	assert.deepEqual(
+		folded.map((alert) => [alert.id, alert.title]),
+		[['incident:gluetun', 'gluetun tombé, 5 services touchés']]
+	);
+});
+
+test('impact : la panne du conteneur passe à sa tuile, et le même nom sur deux hôtes reste deux', () => {
+	const [incident] = impactChain([
+		{ id: 'root', name: 'docker', kind: 'guest', down: true },
+		{ id: 'c:a', name: 'sonarr', kind: 'container', parent: 'root', down: true },
+		{ id: 's:a', name: 'Sonarr', kind: 'service', parent: 'c:a' },
+		// Un autre « sonarr », sans lien avec la tuile du premier.
+		{ id: 'c:b', name: 'sonarr', kind: 'container', parent: 'root' },
+		// Deux tuiles pour un conteneur : deux services.
+		{ id: 'c:c', name: 'web', kind: 'container', parent: 'root' },
+		{ id: 's:c1', name: 'Wiki', kind: 'service', parent: 'c:c' },
+		{ id: 's:c2', name: 'Blog', kind: 'service', parent: 'c:c' }
+	]);
+	assert.deepEqual(incident.touched, [
+		{ name: 'sonarr', kind: 'container', down: false },
+		{ name: 'Sonarr', kind: 'service', down: true, container: 'sonarr' },
+		{ name: 'Wiki', kind: 'service', down: false, container: 'web' },
+		{ name: 'Blog', kind: 'service', down: false, container: 'web' }
+	]);
 });
 
 test('impact : montages partagés (NFS/SMB) regroupés quand >= 2 conteneurs tombent sans parent commun', async () => {
@@ -392,12 +463,7 @@ test('impact : montages partagés (NFS/SMB) regroupés quand >= 2 conteneurs tom
 	assert.equal(both.incidents?.length, 1);
 	assert.equal(both.incidents?.[0].root.name, '/mnt/nas');
 	assert.equal(both.incidents?.[0].root.kind, 'mount');
-	assert.deepEqual(both.incidents?.[0].touched.map((t) => t.name).sort(), [
-		'Musique',
-		'Photos',
-		'musique',
-		'photos'
-	]);
+	assert.deepEqual(both.incidents?.[0].touched.map((t) => t.name).sort(), ['Musique', 'Photos']);
 
 	// Un seul conteneur tombe : le montage n'est pas accusé.
 	const one = groupByManager({

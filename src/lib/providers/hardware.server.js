@@ -327,6 +327,15 @@ const PIKVM_ATX_MAP = /** @type {const} */ ({
 	reset: 'reset_hard'
 });
 
+/** PiKVM répond `{ ok, result }` : un `ok: false` dément un code 2xx. @param {string} body */
+function isRefusal(body) {
+	try {
+		return JSON.parse(body)?.ok === false;
+	} catch {
+		return false;
+	}
+}
+
 /**
  * Envoie une action ATX (`on`, `off`, `reset`) vers un PiKVM déclaré.
  * @param {string} sourceName
@@ -348,13 +357,27 @@ export async function triggerPikvmAtx(sourceName, action, post) {
 	const auth = basicAuthFrom(String(cfg.login ?? ''));
 	/** @type {Record<string, string>} */
 	const headers = auth ? { Authorization: auth } : {};
-	await post(`${base}/api/atx/power?action=${mapped}`, {
+	const { status, body } = await post(`${base}/api/atx/power?action=${mapped}`, {
 		method: 'POST',
 		body: '',
 		headers,
 		insecure: Boolean(cfg.insecure),
 		label: inst.name
 	});
+	// En 502 : chez Preemdesk, un 401 dirait que le mode admin est fermé.
+	if (status === 401 || status === 403) {
+		return { ok: false, status: 502, message: t('Identifiants KVM refusés.') };
+	}
+	if (status < 200 || status >= 300) {
+		return {
+			ok: false,
+			status: 502,
+			message: t('Impulsion ATX refusée par le KVM (HTTP {status}).', { status })
+		};
+	}
+	if (isRefusal(body)) {
+		return { ok: false, status: 502, message: t('Le KVM n’a pas exécuté l’impulsion ATX.') };
+	}
 	return {
 		ok: true,
 		status: 200,

@@ -8,7 +8,14 @@
 	import WakeButton from '#lib/ui/WakeButton.svelte';
 	import { loadWake, wakeState } from '#lib/ui/wake.svelte.js';
 	import { buildLanExportSvg } from './export.js';
-	import { DEVICE_KINDS, KIND_COLORS, layoutScene, speedColor, speedText } from './layout.js';
+	import {
+		DEVICE_KINDS,
+		KIND_COLORS,
+		frameScene,
+		layoutScene,
+		speedColor,
+		speedText
+	} from './layout.js';
 
 	/**
 	 * La scène du réseau local : le câble en circuit à gauche, une constellation par borne Wi-Fi à droite, des
@@ -65,6 +72,11 @@
 	let helpOpen = $state(false);
 	let stageW = $state(0);
 	let stageH = $state(0);
+	/** @type {HTMLElement | undefined} */
+	let stageEl = $state();
+	/** @type {HTMLElement | undefined} */
+	let ficheEl = $state();
+	let ficheW = $state(0);
 	let ready = $state(false);
 	let zoom = $state(1);
 	let pan = $state({ x: 0, y: 0 });
@@ -75,26 +87,43 @@
 
 	const devices = $derived(/** @type {any[]} */ (data?.devices ?? []));
 	const byId = $derived(new Map(devices.map((device) => [device.id, device])));
-	// Le regroupement suit la place : plus la scène est réduite, plus vite une classe se replie en un point.
-	let scale = $state(1);
-	// Une grande carte grossit la scène, affiche plus de noms et replie moins ; une carte large range les étoiles.
-	const roomy = $derived(scale * zoom >= 1.1);
-	const limit = $derived(roomy ? 12 : scale * zoom < 0.65 ? 3 : scale * zoom < 0.9 ? 5 : 8);
 	/** Les plots partagés ouverts ou fermés à la main, le temps de la page. @type {Record<string, boolean>} */
 	let unfolded = $state({});
-	/** @param {{ width: number, height: number }} s */
-	const fitOf = (s) => Math.min(2, stageW / s.width, stageH / s.height);
-	// La scène s'adapte à sa place : les plots partagés dépliés seulement si la scène reste lisible ;
-	// sinon repliés par défaut (un clic sur un plot le déplie).
-	const scene = $derived.by(() => {
-		if (!data) return null;
-		const view = { limit, picked, unfolded, roomy };
-		if (!stageW || !stageH) return layoutScene(data, filters, view);
-		const aspect = stageW / stageH;
-		const opened = layoutScene(data, filters, { ...view, open: true, aspect });
-		const folded = layoutScene(data, filters, { ...view, open: false, aspect });
-		return fitOf(opened) >= 0.72 && fitOf(opened) >= fitOf(folded) * 0.85 ? opened : folded;
+	const stage = $derived({ width: stageW, height: stageH });
+	const aspect = $derived(stageW && stageH ? stageW / stageH : 0);
+	// La scène au repos, rien de choisi : elle seule décide des plots dépliés et des noms affichés, pour qu'ouvrir une
+	// fiche ne réorganise rien. Les plots partagés dépliés seulement si la scène reste lisible ; sinon repliés par
+	// défaut (un clic sur un plot le déplie).
+	const rest = $derived.by(() => {
+		if (!data || !aspect) return { open: false, scale: 1 };
+		const [opened, folded] = [true, false].map(
+			(open) =>
+				frameScene(
+					layoutScene(data, filters, { limit: 8, picked: null, unfolded, open, aspect }),
+					stage
+				).scale
+		);
+		const open = opened >= 0.72 && opened >= folded * 0.85;
+		return { open, scale: open ? opened : folded };
 	});
+	// Le regroupement suit la place : plus la scène est réduite, plus vite une classe se replie en un point.
+	// Une grande carte grossit la scène, affiche plus de noms et replie moins ; une carte large range les étoiles.
+	const roomy = $derived(rest.scale * zoom >= 1.1);
+	const limit = $derived(
+		roomy ? 12 : rest.scale * zoom < 0.65 ? 3 : rest.scale * zoom < 0.9 ? 5 : 8
+	);
+	const scene = $derived(
+		data
+			? layoutScene(data, filters, { limit, picked, unfolded, roomy, open: rest.open, aspect })
+			: null
+	);
+	/** Ce que la fiche prend à droite de la scène, avec un peu d’air ; rien quand elle est à plat (carte étroite). */
+	const reserve = $derived(
+		stageEl && stageW && ficheEl && ficheW && getComputedStyle(ficheEl).position === 'absolute'
+			? stageEl.offsetLeft + stageEl.clientLeft + stageW - ficheEl.offsetLeft + 8
+			: 0
+	);
+	const frame = $derived(scene && aspect ? frameScene(scene, stage, reserve) : { scale: 1, x: 0 });
 	// Les hors ligne, en liste à gauche de la scène quand on les affiche.
 	const offline = $derived(
 		filters.offline
@@ -109,9 +138,7 @@
 			: []
 	);
 	$effect(() => {
-		if (!scene || !stageW || !stageH) return;
-		scale = Math.min(2, stageW / scene.width, stageH / scene.height);
-		if (!ready) requestAnimationFrame(() => (ready = true));
+		if (scene && aspect && !ready) requestAnimationFrame(() => (ready = true));
 	});
 
 	/** @param {number} next */
@@ -320,7 +347,19 @@
 				</div>
 			</div>
 
-			<div class="body">
+			<!-- Échap ferme la fiche, où que soit le focus dans la carte ; la vue autour ne le reçoit pas. -->
+			<!-- `tabindex` : un clic garde le focus ici, même dans du texte ou sur un bouton de Safari, qui n'en prend pas. -->
+			<!-- svelte-ignore a11y_no_static_element_interactions -->
+			<div
+				class="body"
+				tabindex="-1"
+				onkeydown={(e) => {
+					if (e.key !== 'Escape' || !(picked || helpOpen)) return;
+					e.preventDefault();
+					picked = null;
+					helpOpen = false;
+				}}
+			>
 				{#if filters.offline}
 					<aside class="offlist font-mono" aria-label={t('Appareils hors ligne')}>
 						<span class="strip"
@@ -352,7 +391,7 @@
 				{/if}
 				<div class="board">
 					<!-- Le clic dans le vide est un raccourci ; au clavier, Échap fait de même. -->
-					<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+					<!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
 					<div
 						class="stage"
 						class:zoomed={zoom > 1}
@@ -361,6 +400,7 @@
 						aria-label={t(
 							'Réseau local : à gauche le câble, de la box aux switchs et à chaque appareil ; à droite une constellation par borne Wi-Fi'
 						)}
+						bind:this={stageEl}
 						bind:clientWidth={stageW}
 						bind:clientHeight={stageH}
 						onpointerdown={startDrag}
@@ -379,14 +419,8 @@
 								helpOpen = false;
 							}
 						}}
-						onkeydown={(e) => {
-							if (e.key === 'Escape') {
-								picked = null;
-								helpOpen = false;
-							}
-						}}
 					>
-						<div class="stage-tools font-mono">
+						<div class="stage-tools font-mono" style:translate="{-reserve}px">
 							{#if zoom > 1}
 								<button
 									type="button"
@@ -431,8 +465,8 @@
 							class:dragging
 							style:width="{scene.width}px"
 							style:height="{scene.height}px"
-							style:transform="translate(calc(-50% + {pan.x}px), calc(-50% + {pan.y}px)) scale({scale *
-								zoom})"
+							style:transform="translate(calc(-50% + {frame.x + pan.x}px), calc(-50% + {pan.y}px))
+							scale({frame.scale * zoom})"
 						>
 							<!-- Sans viewBox : un pixel de la scène reste un pixel du SVG quand la scène change de taille. -->
 							<svg aria-hidden="true">
@@ -813,7 +847,12 @@
 				</div>
 
 				{#if fiche || helpOpen}
-					<aside class="data font-mono" aria-label={t('Fiche')}>
+					<aside
+						class="data font-mono"
+						aria-label={t('Fiche')}
+						bind:this={ficheEl}
+						bind:offsetWidth={ficheW}
+					>
 						<span class="data-tab">DATA</span>
 						<div class="fiche-tools">
 							<button
@@ -1843,30 +1882,13 @@
 		.pad.child {
 			animation: none;
 		}
-		.pad .dot,
-		.node .dot,
-		.tag,
-		.pad,
-		.node,
-		.star,
-		.facade,
-		.swname,
-		.port,
-		.strip,
-		.trace,
-		.trace-glow,
-		.flow,
-		.ring,
-		.arc,
-		.halo,
-		.scene,
-		.slide,
-		.internet,
-		.chip,
-		.link,
-		.end {
-			transition: none;
+		.lan * {
+			transition: none !important;
 		}
+	}
+	/* Le réglage « animations » coupé : la scène se place d'un coup. */
+	:global(.still) .lan * {
+		transition: none !important;
 	}
 	/* Les hors ligne, en liste : un nom, sa classe, son lien ; un clic ouvre sa fiche. */
 	.offlist {
@@ -2066,6 +2088,12 @@
 		.tool {
 			width: 44px;
 			height: 44px;
+		}
+	}
+	/* Carte moyenne : une fiche plus mince laisse la scène plus lisible. */
+	@container lan (max-width: 64rem) {
+		.data {
+			width: 12.5rem;
 		}
 	}
 	/* Carte étroite : la liste hors ligne et la fiche passent sous/au-dessus de la scène, à plat. */

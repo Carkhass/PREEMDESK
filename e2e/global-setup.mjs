@@ -1,17 +1,30 @@
 import { spawn } from 'node:child_process';
 
 /**
- * Lance le serveur Preemdesk isolé avant Playwright et le tue proprement en fin de run
- * (évite le blocage de fermeture des flux `webServer` sous Windows).
+ * Lance les serveurs Preemdesk isolés avant Playwright (la démo, et celui de `live.spec.js` mille ports plus
+ * haut) et les tue proprement en fin de run (évite le blocage de fermeture des flux `webServer` sous Windows).
  */
 export default async function globalSetup() {
 	if (process.env.E2E_BASE_URL) return async () => {};
 
-	const port = process.env.E2E_PORT || '4174';
+	const port = Number(process.env.E2E_PORT || '4174');
+	const demo = await start(port);
+	const live = await start(port + 1000, { E2E_LIVE: '1' }).catch((err) => {
+		demo();
+		throw err;
+	});
+	return async () => {
+		demo();
+		live();
+	};
+}
+
+/** @param {number} port @param {Record<string, string>} [env] */
+async function start(port, env) {
 	const healthUrl = `http://127.0.0.1:${port}/api/health`;
 	const child = spawn(process.execPath, ['e2e/start-server.mjs'], {
 		stdio: ['ignore', 'pipe', 'pipe'],
-		env: { ...process.env, E2E_PORT: port }
+		env: { ...process.env, ...env, E2E_PORT: String(port) }
 	});
 
 	let stderr = '';
@@ -41,7 +54,7 @@ export default async function globalSetup() {
 		throw new Error(`Délai dépassé en attendant ${healthUrl}\n${stderr}`);
 	}
 
-	return async () => {
+	return () => {
 		child.stdout?.destroy();
 		child.stderr?.destroy();
 		if (child.exitCode === null) child.kill('SIGKILL');

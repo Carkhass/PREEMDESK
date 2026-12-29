@@ -5,7 +5,14 @@ import { listBoxes, recentChanges } from '#lib/blackbox/blackbox.server.js';
 import { ROOT_CHARS, groupLines, maskSecrets } from '#lib/blackbox/logs.js';
 import { readBlackbox, readUptime } from '#lib/history/uptime.server.js';
 import { request } from '#lib/providers/http.server.js';
-import { availableWidgets, blackboxSources, fetchWidget } from '#lib/providers/index.server.js';
+import { withItems } from '#lib/providers/backups.js';
+import { guestsByHost } from '#lib/providers/cluster.js';
+import {
+	availableWidgets,
+	blackboxSources,
+	clusterOf,
+	fetchWidget
+} from '#lib/providers/index.server.js';
 import { createMask } from './mask.js';
 import { diagnosisBrief } from './diagnose.js';
 import { CARD_READS, LEVELS, allowedAt, notesFor, repoOf, slim } from './reads.js';
@@ -42,23 +49,50 @@ function numberArg(value, min, max, fallback) {
 
 /**
  * Les données d'un type de carte, une fois par source qui l'alimente. Sans source réelle, rien : les données de
- * démonstration ne partent pas.
+ * démonstration ne partent pas. Un invité de cluster n'y est qu'une fois, sous la source du nœud qui le porte.
  * @param {string} type
  */
 export async function cards(type) {
 	if (!availableWidgets().includes(type)) return [];
 	const choices = sourceChoices(type, providerInstances(getConfig().config.providers));
 	const keys = choices.length ? choices.map(({ name }) => dataKey(type, [name])) : [type];
-	return Promise.all(
+	const list = await Promise.all(
 		keys.map(async (key) => {
 			const result = await fetchWidget(key).catch(() => null);
 			return {
 				source: parseDataKey(key).sources[0] ?? null,
 				status: result?.status ?? 'down',
-				data: result && result.source !== 'mock' ? slim(result.data) : null
+				data: result && result.source !== 'mock' ? result.data : null
 			};
 		})
 	);
+	// Avant `slim`, qui coupe les longues listes.
+	return oncePerCluster(type, list).map((card) => ({ ...card, data: slim(card.data) }));
+}
+
+/**
+ * @template {{ source: string | null, data: any }} C
+ * @param {string} type
+ * @param {C[]} list
+ * @returns {C[]}
+ */
+function oncePerCluster(type, list) {
+	const field = type === 'guests' ? 'guests' : type === 'backups' ? 'items' : null;
+	if (!field) return list;
+	const reads = list.map(({ source, data }) => ({
+		source: source ?? '',
+		cluster: source ? clusterOf(source) : null,
+		guests: data?.[field]
+	}));
+	const hosted = guestsByHost(reads);
+	return list.map((card, i) => {
+		if (!card.data || !reads[i].cluster) return card;
+		const mine = hosted[i].map(({ guest }) => guest);
+		return {
+			...card,
+			data: field === 'items' ? withItems(card.data, mine) : { ...card.data, guests: mine }
+		};
+	});
 }
 
 /**

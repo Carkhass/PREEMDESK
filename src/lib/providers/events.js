@@ -131,7 +131,7 @@ export function diffEvents(before, now, at = Date.now()) {
 			const up = services.filter((service) => service.state === 'up').length;
 			lines.push({
 				kind: 'ok',
-				text: t('log.ping.summary', { up, total: services.length })
+				text: t('log.ping.summary', { n: up, total: services.length })
 			});
 		}
 		if (now.node) {
@@ -152,7 +152,7 @@ export function diffEvents(before, now, at = Date.now()) {
 				kind: 'muted',
 				text: t('log.containers.summary', {
 					tag: containerTag,
-					running: now.containers.running,
+					n: now.containers.running,
 					total: now.containers.total
 				})
 			});
@@ -162,7 +162,7 @@ export function diffEvents(before, now, at = Date.now()) {
 				kind: 'muted',
 				text: t('log.torrents.summary', {
 					tag: torrentTag,
-					total: now.torrents.total,
+					n: now.torrents.total,
 					downloading: now.torrents.downloading
 				})
 			});
@@ -206,19 +206,28 @@ export function tickerItems(snapshot) {
 	}
 	if (snapshot.containers) {
 		items.push(
-			t('conteneurs · {running} actifs sur {total}', {
-				running: snapshot.containers.running,
-				total: snapshot.containers.total
-			})
+			t(
+				{
+					one: 'conteneurs · {n} actif sur {total}',
+					other: 'conteneurs · {n} actifs sur {total}'
+				},
+				{ n: snapshot.containers.running, total: snapshot.containers.total }
+			)
 		);
 	}
 	if (snapshot.torrents) {
 		items.push(
-			t('{tag} · {total} téléchargements · {downloading} en cours', {
-				tag: snapshot.torrents.service ?? 'qbittorrent',
-				total: snapshot.torrents.total,
-				downloading: snapshot.torrents.downloading
-			})
+			t(
+				{
+					one: '{tag} · {n} téléchargement · {downloading} en cours',
+					other: '{tag} · {n} téléchargements · {downloading} en cours'
+				},
+				{
+					tag: snapshot.torrents.service ?? 'qbittorrent',
+					n: snapshot.torrents.total,
+					downloading: snapshot.torrents.downloading
+				}
+			)
 		);
 	}
 	items.push(

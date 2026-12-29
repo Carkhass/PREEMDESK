@@ -36,7 +36,7 @@ import {
 	discoverGraph,
 	ipOfUrl,
 	pickAddress,
-	prefixGuests,
+	joinGuests,
 	stateOf
 } from '#lib/providers/graph.js';
 import { parseCaddyMetrics } from '#lib/providers/caddy.js';
@@ -996,7 +996,7 @@ test("journal : seuls les changements s'écrivent, avec un bilan périodique", (
 		},
 		start
 	);
-	assert.ok(first.lines.some((l) => l.text.includes('1 services en ligne sur 1')));
+	assert.ok(first.lines.some((l) => l.text.includes('1 service en ligne sur 1')));
 	assert.ok(first.lines.some((l) => l.text.includes('[frigate] person · A')));
 
 	const calm = diffEvents(
@@ -1029,7 +1029,7 @@ test("journal : seuls les changements s'écrivent, avec un bilan périodique", (
 		{ ...down.snapshot, summaryAt: undefined },
 		start + 6 * 60000
 	);
-	assert.ok(later.lines.some((l) => l.text.startsWith('[ping] 0 services')));
+	assert.ok(later.lines.some((l) => l.text.startsWith('[ping] 0 service ')));
 	assert.ok(tickerItems(later.snapshot).includes('lecture · 1 flux'));
 	assert.deepEqual(tickerItems(null), []);
 });
@@ -1395,12 +1395,18 @@ test('graphe : invités, mesures et pannes lus par API, sans rien inventer', () 
 });
 
 test('graphe : un second Proxmox a son hôte, ses invités préfixés et ses montages', () => {
-	const other = prefixGuests('pve-b', [{ id: '100', name: 'dns' }], { 100: '192.0.2.31' });
+	const joined = joinGuests(
+		[
+			{ source: 'pve', guests: [{ id: '100', name: 'web' }], addresses: { 100: '192.0.2.21' } },
+			{ source: 'pve-b', guests: [{ id: '100', name: 'dns' }], addresses: { 100: '192.0.2.31' } }
+		],
+		'pve'
+	);
 	const found = discoverGraph({
 		hasHost: true,
 		hostIp: '192.0.2.1',
-		guests: [{ id: '100', name: 'web' }, ...other.guests],
-		addresses: { 100: '192.0.2.21', ...other.addresses },
+		guests: joined.guests,
+		addresses: joined.addresses,
 		hosts: [{ id: 'pve-b/host', ip: '192.0.2.30' }],
 		storages: [
 			{ name: 'a', type: 'nfs', server: '192.0.2.2' },

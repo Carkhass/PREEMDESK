@@ -421,3 +421,33 @@ test('scène : 2 répéteurs Wi-Fi et filtre WI-FI coupé restent sans arc néga
 	assert.equal(noWifi.stars.length, 0);
 	assert.equal(noWifi.traces.filter((t) => t.id === 'radio').length, 0);
 });
+
+test('cadrage : la fiche décale la scène dans la place libre, et ne la rapetisse que si elle n’y tient pas', async () => {
+	const { frameScene } = await import('#lib/widgets/lan/layout.js');
+	const stage = { width: 1000, height: 500 };
+	/** Les bords de la scène, en pixels de la carte. @param {{ width: number, height: number }} scene @param {number} reserve */
+	const edges = (scene, reserve) => {
+		const { scale, x } = frameScene(scene, stage, reserve);
+		const half = (scene.width * scale) / 2;
+		return { scale, x, left: 500 + x - half, right: 500 + x + half };
+	};
+	// Sans fiche : centrée, à la plus grande échelle qui tient, ×2 au plus.
+	assert.deepEqual(frameScene({ width: 1000, height: 250 }, stage), { scale: 1, x: 0 });
+	assert.deepEqual(frameScene({ width: 100, height: 100 }, stage), { scale: 2, x: 0 });
+	// Assez de vide à droite : rien ne bouge.
+	assert.deepEqual(frameScene({ width: 400, height: 500 }, stage, 200), { scale: 1, x: 0 });
+	// Du vide à gauche : elle glisse juste ce qu’il faut, à la même échelle.
+	assert.deepEqual(edges({ width: 700, height: 500 }, 250), {
+		scale: 1,
+		x: -100,
+		left: 50,
+		right: 750
+	});
+	// Toute la largeur prise : elle rapetisse jusqu’à tenir, sans rien couper à gauche.
+	assert.deepEqual(edges({ width: 1000, height: 500 }, 250), {
+		scale: 0.75,
+		x: -125,
+		left: 0,
+		right: 750
+	});
+});

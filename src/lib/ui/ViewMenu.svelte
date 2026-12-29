@@ -1,4 +1,5 @@
 <script>
+	import { t } from '#lib/i18n/t.js';
 	import { placeMenu } from '#lib/ui/place-menu.js';
 	/**
 	 * Sur téléphone, l'étiquette d'une carte devient le sélecteur de ses vues : « RESSOURCES ▾ » ouvre la
@@ -38,7 +39,7 @@
 	type="button"
 	class="trigger"
 	popovertarget={id}
-	aria-label="{title} : {label}"
+	aria-label={t('{name} : {message}', { name: title, message: label })}
 >
 	<span class="cw-tag" style={tagColor ? `--tag-bg:${tagColor}` : undefined}>{label} ▾</span>
 </button>

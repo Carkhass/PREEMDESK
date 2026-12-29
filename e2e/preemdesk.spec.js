@@ -154,4 +154,288 @@ test.describe('Preemdesk E2E', () => {
 		expect(overflow).toBeLessThanOrEqual(2);
 		expect(errors).toEqual([]);
 	});
+
+	test('POULS en tablette portrait : Services sous les onglets', async ({ page }) => {
+		for (const width of [768, 960]) {
+			await page.setViewportSize({ width, height: 1024 });
+			await page.goto('/?demo=1');
+			const services = page.locator('.home > .scene-cell').first();
+			await expect
+				.poll(async () => (await services.boundingBox())?.height ?? 0, {
+					message: `${width} px`,
+					timeout: 3000
+				})
+				.toBeGreaterThan(300);
+		}
+	});
+
+	test('POULS en tablette : une sonde ouvre sa carte sans planter la page', async ({ page }) => {
+		const errors = trackErrors(page);
+		for (const [width, height] of [
+			[768, 1024],
+			[1024, 768],
+			[1180, 820]
+		]) {
+			await page.setViewportSize({ width, height });
+			await page.goto('/?demo=1');
+			await page.locator('.dock').getByText('Stockage', { exact: true }).first().click();
+			await expect(page.locator('[data-scene]'), `${width} px`).toBeVisible();
+			expect(errors).toEqual([]);
+		}
+	});
+
+	test('POULS : une carte ouverte survit à la rotation de la tablette', async ({ page }) => {
+		const errors = trackErrors(page);
+		await page.setViewportSize({ width: 1024, height: 768 });
+		await page.goto('/?demo=1');
+		await page.locator('.dock').getByText('Stockage', { exact: true }).first().click();
+		await expect(page.locator('.content [data-scene]')).toBeVisible();
+
+		// En portrait, la carte passe sous sa sonde et l'accueil revient sous les onglets.
+		await page.setViewportSize({ width: 768, height: 1024 });
+		await expect(page.locator('.dock [data-scene]')).toBeVisible();
+		await expect(page.locator('.home > .scene-cell').first()).toBeVisible();
+		expect(errors).toEqual([]);
+	});
+
+	test('import Compose : CONFIGURER avant l’import garde l’adresse Traefik de la tuile', async ({
+		page
+	}) => {
+		await page.goto('/settings');
+		await page.locator('input[type="password"]').fill('preemdesk-e2e-pass');
+		await page.getByRole('button', { name: 'ENTRER', exact: true }).click();
+		await page.getByRole('button', { name: /^SERVICES ·/ }).click();
+		await page.getByRole('button', { name: 'IMPORTER DOCKER COMPOSE' }).first().click();
+		await page
+			.locator('#import-compose')
+			.fill(
+				[
+					'services:',
+					'  radarr:',
+					'    image: lscr.io/linuxserver/radarr:latest',
+					'    ports: ["7979:7878"]',
+					'    labels:',
+					'      traefik.enable: "true"',
+					'      traefik.http.routers.radarr.rule: "Host(`radarr.example.com`)"'
+				].join('\n')
+			);
+		await page.getByRole('button', { name: 'ANALYSER', exact: true }).click();
+		await page.getByRole('button', { name: 'CONFIGURER →' }).click();
+
+		await expect(page.getByLabel(/Adresse de la tuile Services/)).toHaveValue(
+			'https://radarr.example.com'
+		);
+		const values = await page
+			.locator('form.sheet input')
+			.evaluateAll((list) => list.map((input) => /** @type {HTMLInputElement} */ (input).value));
+		expect(values).toContain('http://127.0.0.1:7979');
+	});
+
+	test('boîte noire : à la hauteur de son contenu sans traces, étirée avec', async ({ page }) => {
+		const now = Date.now();
+		/** @type {any[]} */
+		let traces = [];
+		await page.route('**/api/blackbox', (route) =>
+			route.fulfill({ json: { latest: { test: 'e2e' } } })
+		);
+		await page.route('**/api/blackbox/e2e', (route) =>
+			route.fulfill({
+				json: {
+					version: 1,
+					id: 'e2e',
+					key: 'test',
+					t: now - 60_000,
+					end: null,
+					closed: false,
+					title: 'Exemple ne répond plus',
+					meta: 'hors ligne',
+					severity: 'critical',
+					lanes: [],
+					traces,
+					containers: [],
+					logs: {},
+					late: false,
+					readAt: now,
+					changes: [],
+					returns: [],
+					signature: null,
+					bytes: 300
+				}
+			})
+		);
+		await page.setViewportSize({ width: 1440, height: 900 });
+
+		/** Le vide sous le contenu, et la part de l'écran que prend la fenêtre. */
+		const open = async () => {
+			await page.goto('/?demo=1&alerttest=1');
+			await page.getByRole('button', { name: 'BOÎTE NOIRE', exact: true }).first().click();
+			await expect(page.locator('dialog.blackbox .foot')).toBeVisible();
+			return page.locator('dialog.blackbox').evaluate((dialog) => {
+				const box = dialog.getBoundingClientRect();
+				const foot = /** @type {HTMLElement} */ (dialog.querySelector('.foot'));
+				return {
+					height: box.height / innerHeight,
+					inside: box.top >= 0 && box.bottom <= innerHeight,
+					empty: box.bottom - foot.getBoundingClientRect().bottom
+				};
+			});
+		};
+		const bare = await open();
+		expect(bare.inside).toBe(true);
+		expect(bare.height).toBeLessThan(0.6);
+		expect(bare.empty).toBeLessThan(10);
+
+		traces = [
+			{
+				name: 'CPU · exemple',
+				unit: '%',
+				max: 100,
+				points: [
+					[now - 120_000, 20],
+					[now - 60_000, 40]
+				]
+			}
+		];
+		const full = await open();
+		expect(full.inside).toBe(true);
+		expect(full.height).toBeGreaterThan(0.9);
+	});
+
+	test('salutation entière dans la case du titre, à toutes les largeurs', async ({ page }) => {
+		// La phrase la plus longue, celle de la nuit, posée d'emblée (sans décodage).
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await page.addInitScript(() => {
+			Date.prototype.getHours = () => 2;
+		});
+		for (const [width, height] of [
+			[1280, 720],
+			[1366, 768],
+			[390, 844],
+			[768, 1024],
+			[1440, 900],
+			[1920, 1080]
+		]) {
+			await page.setViewportSize({ width, height });
+			await page.goto('/?demo=1&desk=reseau');
+			const word = page.locator('.greet-word');
+			await expect(word).toContainText('NUIT BLANCHE');
+			// Mesurée puis, trop large, passée sur deux lignes : on attend sa forme finale.
+			await page.evaluate(() => document.fonts.ready);
+			await page.waitForTimeout(300);
+			const fits = await word.evaluate((element) => {
+				const face = /** @type {HTMLElement} */ (element.parentElement);
+				// Ses lignes, et non sa boîte, qui se comprime quand la place manque.
+				const lines = /** @type {HTMLElement} */ (element).innerText.split('\n').length;
+				const lineHeight = parseFloat(getComputedStyle(element).lineHeight);
+				// Un pixel d'arrondi.
+				return {
+					wide: element.scrollWidth <= face.clientWidth + 1,
+					high: lines * lineHeight <= face.clientHeight + 1
+				};
+			});
+			expect.soft(fits, `${width} px`).toEqual({ wide: true, high: true });
+		}
+	});
+
+	test('languette ALERTE : ni sur la première carte ni sur les onglets de desks', async ({
+		page
+	}) => {
+		for (const [width, height] of [
+			[1181, 800],
+			[1280, 720],
+			[1440, 900],
+			[1920, 1080]
+		]) {
+			await page.setViewportSize({ width, height });
+			await page.goto('/?demo=1&desk=reseau&alerttest=1');
+			// Le bandeau de la démo éloigne les cartes : sans lui, comme chez un utilisateur.
+			await page.addStyleTag({ content: '.welcome-banner { display: none !important }' });
+			const tab = page.locator('.alert-dock .tab');
+			await expect(tab).toBeVisible();
+			await expect(page.locator('.plateau-cell').first()).toBeVisible();
+			// Elle entre par le haut : mesurée en route, elle ne toucherait rien.
+			await tab.evaluate((element) =>
+				Promise.all(element.getAnimations().map((animation) => animation.finished))
+			);
+			for (const state of ['fermée', 'ouverte']) {
+				if (state === 'ouverte') await tab.click();
+				await expect
+					.poll(
+						() =>
+							tab.evaluate((element) => {
+								const box = element.getBoundingClientRect();
+								const under = [...document.querySelectorAll('.plateau-cell, .desk-btn')].filter(
+									(other) => {
+										const r = other.getBoundingClientRect();
+										// La hauteur seule : une carte ou un onglet peut se trouver au centre chez un autre.
+										return r.width && r.top < box.bottom && r.bottom > box.top;
+									}
+								);
+								return under.length;
+							}),
+						{ message: `${width} px, ${state}`, timeout: 3000 }
+					)
+					.toBe(0);
+			}
+		}
+	});
+});
+
+test('Services en 1920 × 1080 : le nom passe avant la mesure, aucun n’est coupé', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1920, height: 1080 });
+	await page.goto('/?demo=1&desk=main');
+	const names = page.locator('.board-area .line .name');
+	await expect(names).toHaveCount(25);
+	// Le seuil au-delà duquel l'application juge elle-même un texte coupé (`marquee`, `autoScroll`).
+	const cut = () =>
+		names.evaluateAll((all) =>
+			all
+				.filter(
+					(el) => /** @type {HTMLElement} */ (el.firstElementChild).offsetWidth - el.clientWidth > 4
+				)
+				.map((el) => el.textContent)
+		);
+	await expect.poll(cut).toEqual([]);
+	// La mesure reste là, à côté du nom.
+	await expect(page.locator('.board-area .line', { hasText: 'Proxmox' })).toContainText('pve-01');
+});
+
+test.describe('POULS au toucher', () => {
+	test.use({ hasTouch: true, viewport: { width: 768, height: 1024 } });
+
+	test('infobulle d’une sonde : à la souris et au clavier, jamais après un appui', async ({
+		page
+	}) => {
+		await page.goto('/?demo=1');
+		const probe = page.locator('.dock [data-label]').first();
+		const hud = page.locator('.hud');
+		const card = page.locator('.dock [data-scene]');
+		// Un appui avant que la page réponde ne compte pas : on recommence.
+		await expect(async () => {
+			if (!(await card.count())) await probe.tap();
+			await expect(card).toBeVisible({ timeout: 500 });
+		}).toPass();
+		await expect(hud).toHaveCount(0);
+		await page.setViewportSize({ width: 1024, height: 768 });
+		await expect(card).toHaveCount(0);
+		await expect(hud).toHaveCount(0);
+
+		await expect(async () => {
+			await page.mouse.move(0, 0);
+			await probe.hover();
+			await expect(hud).toBeVisible({ timeout: 500 });
+		}).toPass();
+		// Ses coordonnées ne valent plus rien après une rotation.
+		await page.setViewportSize({ width: 768, height: 1024 });
+		await expect(hud).toHaveCount(0);
+		await page.mouse.move(0, 0);
+
+		await probe.focus();
+		await page.keyboard.press('Tab');
+		await page.keyboard.press('Shift+Tab');
+		await expect(probe).toBeFocused();
+		await expect(hud).toBeVisible();
+	});
 });

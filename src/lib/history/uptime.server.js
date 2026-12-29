@@ -3,12 +3,13 @@ import { readFileSync, renameSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { getConfig } from '#lib/config/load.server.js';
 import { boxAt, openBox, watchIncidents } from '#lib/blackbox/blackbox.server.js';
-import { fetchWidget, sourceNames } from '#lib/providers/index.server.js';
+import { clusterOf, fetchWidget, sourceNames } from '#lib/providers/index.server.js';
 import { emptyLog, logAlerts, restoreLog } from './alert-log.js';
 import { HISTORY_DIR, archiveOf, saveHistory } from './recorder.server.js';
 import {
 	UPTIME_MEASURES,
 	availability,
+	compactName,
 	isActive,
 	maintenanceOf,
 	uptimeItems,
@@ -55,6 +56,20 @@ function writeLog(log) {
 	}
 }
 
+/**
+ * Une source reconnue dans un cluster en cours de route : ses invités sont suivis sous la première, ceux qu'elle
+ * avait à son nom ne restent pas figés sur leur dernier état. Leur fichier demeure, sans que rien ne le lise.
+ * @param {{ source: string, cluster: import('#lib/providers/cluster.js').Cluster | null }[]} reads
+ */
+function forgetTwins(reads) {
+	const { items } = store();
+	for (const { source, cluster } of reads) {
+		if (!cluster || cluster.first === source) continue;
+		const prefix = `guest-${compactName(source)}-`;
+		for (const id of items.keys()) if (id.startsWith(prefix)) items.delete(id);
+	}
+}
+
 /** Ce que Preemdesk surveille en ce moment, tiles et invités ; rien sur des données factices. */
 async function currentItems() {
 	const [services, ...guestLists] = await Promise.all([
@@ -62,12 +77,16 @@ async function currentItems() {
 		...sourceNames('proxmox').map(async (name) => {
 			const result = await fetchWidget(`guests@${name}`).catch(() => null);
 			return result?.source === 'live' && Array.isArray(result.data?.guests)
-				? { source: name, guests: result.data.guests }
+				? { ...result.data, source: name }
 				: null;
 		})
 	]);
 	const tiles = services?.source === 'live' ? services.data?.services : undefined;
-	const guests = /** @type {{ source: string, guests: any[] }[]} */ (guestLists.filter(Boolean));
+	// Après toutes les lectures : la dernière lue peut dire à qui sont les invités de la première.
+	const guests = guestLists.flatMap((read) =>
+		read ? [{ ...read, cluster: clusterOf(read.source) }] : []
+	);
+	forgetTwins(guests);
 	if (!tiles && !guests.length) return null;
 	return uptimeItems(tiles, guests, getConfig().config.topology ?? {});
 }

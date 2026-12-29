@@ -1108,13 +1108,13 @@ export const SOURCES_EN = {
 	},
 	wgeasy: {
 		name: 'WireGuard (wg-easy)',
-		help: 'WireGuard peers, latest handshake and Rx/Tx traffic via wg-easy in the VPN card.',
+		help: 'WireGuard clients, their IP address and latest handshake, in the Remote Access card. wg-easy 13 or 14: v15, whose API changed, is not read.',
 		fields: {
 			url: { label: 'wg-easy URL' },
-			key: { label: 'Password or token' }
+			key: { label: 'Password' }
 		},
 		docs: {
-			'': 'wg-easy (port 51821): WireGuard clients and recent handshake online state in the VPN card.',
+			'': 'wg-easy 13 or 14 (port 51821): WireGuard clients, online state (recent handshake) and IP addresses in the Remote Access card.',
 			key: 'wg-easy web interface password.'
 		}
 	}

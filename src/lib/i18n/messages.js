@@ -79,7 +79,10 @@ export const MESSAGES = {
 		'log.ping.down': '[ping] {name} ne répond plus',
 		'log.ping.slow': '[ping] {name} répond mal · {meta}',
 		'log.ping.up': '[ping] {name} de nouveau en ligne',
-		'log.ping.summary': '[ping] {up} services en ligne sur {total}',
+		'log.ping.summary': {
+			one: '[ping] {n} service en ligne sur {total}',
+			other: '[ping] {n} services en ligne sur {total}'
+		},
 		'log.plex.watch': '[plex] {user} regarde {title}',
 		'log.plex.end': '[plex] fin de {title}',
 		'log.torrents.stuck': {
@@ -87,14 +90,22 @@ export const MESSAGES = {
 			other: '[{tag}] {n} téléchargements bloqués'
 		},
 		'log.torrents.clear': '[{tag}] plus aucun téléchargement bloqué',
-		'log.torrents.summary': '[{tag}] {total} téléchargements · {downloading} en cours',
+		'log.torrents.summary': {
+			one: '[{tag}] {n} téléchargement · {downloading} en cours',
+			other: '[{tag}] {n} téléchargements · {downloading} en cours'
+		},
 		'log.container.ok': '[{tag}] {name} est de nouveau opérationnel',
-		'log.containers.summary': '[{tag}] {running} conteneurs actifs sur {total}',
+		'log.containers.summary': {
+			one: '[{tag}] {n} conteneur actif sur {total}',
+			other: '[{tag}] {n} conteneurs actifs sur {total}'
+		},
 		'log.network.failed': '[réseau] {name} en défaut · {meta}',
 		'log.network.ok': '[réseau] {name} rétabli',
 		'log.admin.opened': '[admin] mode admin ouvert',
 		'log.admin.closed': '[admin] mode admin refermé',
 		'log.admin.refused': '[admin] mode admin refusé : mot de passe incorrect',
+		'log.atx.sent': '[admin] ATX {action} envoyé à {name}',
+		'log.atx.failed': '[admin] ATX {action} vers {name} en échec · {reason}',
 		'log.wake.sent': '[admin] réveil envoyé à {name}',
 		'log.wake.failed': '[admin] réveil de {name} impossible · {code}',
 		'log.wake.allowed': '[admin] {name} peut être réveillé',
@@ -208,7 +219,7 @@ export const MESSAGES = {
 		'log.ping.down': '[ping] {name} stopped responding',
 		'log.ping.slow': '[ping] {name} is responding poorly · {meta}',
 		'log.ping.up': '[ping] {name} back online',
-		'log.ping.summary': '[ping] {up} of {total} services online',
+		'log.ping.summary': '[ping] {n} of {total} services online',
 		'log.plex.watch': '[plex] {user} is watching {title}',
 		'log.plex.end': '[plex] {title} ended',
 		'log.torrents.stuck': {
@@ -216,14 +227,19 @@ export const MESSAGES = {
 			other: '[{tag}] {n} downloads stalled'
 		},
 		'log.torrents.clear': '[{tag}] no stalled download left',
-		'log.torrents.summary': '[{tag}] {total} downloads · {downloading} downloading',
+		'log.torrents.summary': {
+			one: '[{tag}] {n} download · {downloading} downloading',
+			other: '[{tag}] {n} downloads · {downloading} downloading'
+		},
 		'log.container.ok': '[{tag}] {name} is healthy again',
-		'log.containers.summary': '[{tag}] {running} of {total} containers running',
+		'log.containers.summary': '[{tag}] {n} of {total} containers running',
 		'log.network.failed': '[network] {name} failing · {meta}',
 		'log.network.ok': '[network] {name} restored',
 		'log.admin.opened': '[admin] admin mode opened',
 		'log.admin.closed': '[admin] admin mode closed',
 		'log.admin.refused': '[admin] admin mode refused: wrong password',
+		'log.atx.sent': '[admin] ATX {action} sent to {name}',
+		'log.atx.failed': '[admin] ATX {action} to {name} failed · {reason}',
 		'log.wake.sent': '[admin] wake-up sent to {name}',
 		'log.wake.failed': '[admin] could not wake {name} · {code}',
 		'log.wake.allowed': '[admin] {name} can now be woken up',
