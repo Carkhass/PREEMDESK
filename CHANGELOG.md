@@ -6,7 +6,11 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 ## Non publié
 
 - **Topologie, `PLAN 2D` redessiné.** Le réseau en haut, un bloc par hôte avec ses invités dedans, le stockage et le
-  réseau local. Le texte prend toute la place disponible, sans jamais être coupé.
+  réseau local. Le texte prend la place disponible, sans jamais être coupé.
+  - De l’air entre les blocs, et un couloir par lien : deux liens ne se longent jamais de près et se croisent à angle
+    droit, l’un sous l’autre. Un point marque un vrai branchement.
+  - Une machine isolée ne montre que ses propres liens, chacun avec son débit posé sur lui.
+  - Un tunnel VPN y nomme tous ses conteneurs, sans « +1 » ; le type et l’adresse d’un invité restent ensemble.
   - La carte montre une version allégée qui suit sa taille, pannes d’abord ; le plein écran montre tout.
   - Zoom sous le pointeur à la molette ou au pincement, déplacement à la souris et au doigt, parcours au clavier.
   - Une panne ou une mesure qui change ne déplace rien.

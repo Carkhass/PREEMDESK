@@ -1,6 +1,7 @@
 <script>
 	import { t } from '#lib/i18n/t.js';
-	import { PX, RED_TEXT, focusLinks } from './blueprint.js';
+	import { PX, RED_TEXT } from './blueprint.js';
+	import { focusLinks } from './lanes.js';
 
 	/**
 	 * Le dessin d'un plan calculé par `layoutPlan` : la carte, le plein écran et l'export montrent le même.
@@ -16,6 +17,8 @@
 	let { plan: s, focusId = null, lockedId = null, onhover, onpick, svgEl = $bindable() } = $props();
 
 	const lit = $derived(focusId ? (s.model.related.get(focusId) ?? null) : null);
+	/** Les liens d'un même réseau se dessinent ensemble : le contour sombre d'un croisement ne coupe que les autres. */
+	const nets = $derived([...new Set(s.links.map((l) => l.net))]);
 	const traces = $derived(lit && focusId ? focusLinks(s, focusId) : []);
 	/** Ce qu'un bloc représente en plus de lui-même : un panneau ses machines, un hôte sans détail ses invités. @param {string} id */
 	const within = (id) =>
@@ -127,18 +130,28 @@
 		</g>
 	{/each}
 
-	{#each s.links as l, i (i)}
-		<path
-			data-link
-			d={line(l.pts)}
-			fill="none"
-			stroke={l.color}
-			stroke-width="2"
-			stroke-dasharray={l.dashed ? '7 5' : undefined}
-			class="fade"
-			style:opacity={lit ? (l.ids.every((id) => on([id])) ? 0.5 : 0.12) : 1}
-		/>
-	{/each}
+	<!-- Une machine isolée ne montre que ses propres pistes : un reste de bus derrière elles se lirait comme un lien. -->
+	<g class="fade" style:opacity={lit ? 0 : 1}>
+		{#each nets as net (net)}
+			{@const own = s.links.filter((l) => l.net === net)}
+			{#each own as l, i (i)}
+				<path d={line(l.pts)} fill="none" stroke="#040508" stroke-width="8" />
+			{/each}
+			{#each own as l, i (i)}
+				<path
+					data-link
+					d={line(l.pts)}
+					fill="none"
+					stroke={l.color}
+					stroke-width="2"
+					stroke-dasharray={l.dashed ? '7 5' : undefined}
+				/>
+			{/each}
+		{/each}
+		{#each s.joints as j, i (i)}
+			<circle cx={j.x} cy={j.y} r="4" fill={j.color} />
+		{/each}
+	</g>
 	{#if !lit}
 		{#each s.links as l, i (i)}
 			{#if l.label && l.at}{@render tag(l.label, l.at, l.color)}{/if}

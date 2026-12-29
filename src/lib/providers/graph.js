@@ -305,7 +305,7 @@ function nodeView(config, state) {
 		// à la main. `measure` et `stored` valent `null` quand la config n'en demande pas, vide quand la source se tait.
 		type: typeLabel,
 		label: config.label ?? '',
-		measure: config.metric ? String(metric ?? '') : null,
+		measure: config.metric ? String(state.metrics?.[`${config.metric}.all`] ?? metric ?? '') : null,
 		stored: config.volume ? String(volume?.value ?? '') : null,
 		ip: ip || '',
 		state: nodeState,

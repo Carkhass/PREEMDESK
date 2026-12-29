@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { maskTopology } from '../src/lib/export/mask.js';
-import { focusLinks, layoutPlan, NAME, SEC } from '../src/lib/widgets/topology/blueprint.js';
-import { markedHomelab } from './fixtures/homelab.js';
+import { layoutPlan, NAME, SEC } from '../src/lib/widgets/topology/blueprint.js';
+import { focusLinks } from '../src/lib/widgets/topology/lanes.js';
+import { fetchMockWidgets } from '#lib/providers/mock.js';
+import { markedHomelab, wiredHomelab } from './fixtures/homelab.js';
+import { linkFaults } from './fixtures/plan-geometry.js';
 
 /** @typedef {NonNullable<ReturnType<typeof layoutPlan>>} Plan */
 
@@ -132,4 +135,48 @@ test('plan 2D : isoler une machine trace chacun de ses liens', () => {
 		data.links.filter((/** @type {any} */ l) => l.from === proxy.id).length
 	);
 	assert.ok(traces.every((trace) => trace.pts.length > 1));
+});
+
+test('plan 2D : un couloir par lien, au repos comme pour chaque machine isolée', () => {
+	const demo = fetchMockWidgets(['topology']).topology.data;
+	const { data: eight } = markedHomelab({ hosts: 8, guests: 3, lan: 30 });
+	for (const [name, data] of Object.entries({ six: wiredHomelab(), demo, eight }))
+		for (const [width, height] of [
+			[1951, 1204],
+			[1412, 881],
+			[2927, 1806],
+			[2400, 1350]
+		])
+			for (const showLan of [true, false]) {
+				const made = plan(data, { width, height, showLan });
+				assert.deepEqual(faults(made), [], `${name} ${width}`);
+				// Au-delà de douze liens, les couloirs se resserrent : l'œil ne suit plus chacun de toute façon.
+				const ids = made.model.nodes
+					.map((/** @type {any} */ n) => n.id)
+					.filter((id) => (made.model.related.get(id)?.size ?? 0) <= 13);
+				for (const id of [undefined, ...ids]) {
+					const { bad, gap, unlabelled } = linkFaults(made, id);
+					const where = `${name} ${width}×${height} ${showLan ? 'avec' : 'sans'} LAN, ${id ?? 'repos'}`;
+					assert.deepEqual(bad, [], where);
+					// En 2560 × 1440 plein écran, la scène fait 1951 × 1204.
+					if (width === 1951 && name !== 'eight') {
+						assert.equal(unlabelled, 0, `lien sans son débit : ${where}`);
+						assert.ok(gap / made.f >= 14, `${(gap / made.f).toFixed(1)} px : ${where}`);
+					}
+				}
+				if (width === 1951 && name !== 'eight') {
+					assert.ok(made.namePx >= 20, `noms à ${made.namePx}`);
+					assert.ok(SEC / made.f >= 15, `détails à ${SEC / made.f}`);
+				}
+			}
+});
+
+test('plan 2D : le type et l’adresse d’un invité ne se séparent pas, un tunnel dit tous ses conteneurs', () => {
+	const made = plan(wiredHomelab(), { width: 1951, height: 1204 });
+	const written = (/** @type {string} */ id) =>
+		made.tiles
+			.filter((tile) => tile.id === id)
+			.flatMap((tile) => tile.rows.flatMap((row) => row.items.map((item) => item.text)));
+	assert.ok(written('102').includes('LXC 102 · 198.51.100.3'));
+	assert.equal(written('vpn-a').slice(-2).join(' '), 'telechargeur, indexeur, films, sous-titres');
 });

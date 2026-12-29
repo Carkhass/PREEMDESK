@@ -462,10 +462,20 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
 - **Plan 2D par blocs** — Fait (maquette B, déc. 2026) : le réseau en haut, un bloc par hôte avec ses invités dedans, le
   stockage et le réseau local à côté ou dessous. `blueprint.js` calcule tout sans DOM, dans des unités où un nom mesure
   toujours `NAME` : une dichotomie cherche le plus petit nombre d'unités par pixel qui tient, donc le plus gros texte.
+  En plein écran, l'air passe avant le texte (`airOf`) : le plus d'écart possible tant que les noms gardent 20 px dans une
+  scène de 1951 px de large (2560 × 1440), en proportion ailleurs, jamais sous 16 px sans y être forcé ; des invités sur
+  une seule rangée par hôte d'abord, leurs liens arrivent droit. L'écart entre deux liens parallèles (`lane`) ne cède
+  qu'en dernier. Une carte garde les écarts serrés (`TIGHT`).
   La place des états et des mesures est réservée d'avance : une panne ou un chiffre ne déplace rien, seul un ajout de
   machine ou un nom changé réorganise. La carte passe par des niveaux de détail (tout, sans services, noms seuls, un
-  bloc par hôte, puis des cases sans câbles) tant que les noms resteraient sous 12 px. `focusLinks` trace les liens d'une
-  machine isolée par les couloirs entre les blocs (Dijkstra, un virage coûte). `PlanDrawing.svelte` ne fait que dessiner,
+  bloc par hôte, puis des cases sans câbles) tant que les noms resteraient sous 12 px. `focusLinks` (`lanes.js`) donne à
+  chaque lien d'une machine isolée son couloir : un A* par lien, où un virage et un croisement coûtent et où longer un
+  autre lien à moins de `lane` est interdit. Une seconde passe reprend chaque piste une fois les autres connues ; une
+  piste enfermée passe devant et tout se retrace. Un hôte non concerné se contourne, l'en-tête d'un hôte large laisse un
+  passage (`gate`). Chaque pastille se pose sur sa piste avant que la suivante ne soit tracée, qui l'évite ; sans place, la
+  piste change d'accès. Les liens au repos sont des réseaux (`net`) : un point aux branchements (`jointsOf`), un contour
+  sombre aux croisements ; ils disparaissent pendant l'isolation. `tests/fixtures/plan-geometry.js` contrôle tout cela.
+  `docker.<tunnel>.clients.all` porte la liste entière des conteneurs, que la vue 3D abrège. `PlanDrawing.svelte` ne fait que dessiner,
   à l'écran comme à l'export ; `Blueprint2D.svelte` porte le zoom, le pincement et le clavier. Un hôte chargé ne passe
   pas en rouge : aucun seuil de CPU ni de RAM n'est réglable, une deuxième règle contredirait celles des alertes. Seules
   ses barres changent de couleur (75 et 90 %).
