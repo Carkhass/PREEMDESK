@@ -82,6 +82,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 - **Terminal.** Le shell ouvert prend les couleurs du nouveau thème aussitôt, sans couper la session.
 - **Lignes de crête du CPU.** Tracées dès le premier relevé, sur la carte et le panel, animées ou non : le panel reprend
   les relevés gardés par le serveur, et un relevé seul se montre par un point.
+- **Passage d’un desk à l’autre.** Le haut des titres de cartes n’est plus coupé pendant le glissement (styles à cheval,
+  gravé et onglet), mode édition compris.
 
 ## 0.13.3 — 28 décembre 2026
 

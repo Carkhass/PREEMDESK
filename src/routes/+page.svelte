@@ -3812,8 +3812,9 @@
 		flex-direction: column;
 		margin-inline: -1.25rem;
 	}
+	/* Sur les côtés seulement : le titre des cartes de la première rangée dépasse du desk, vers le haut. */
 	.viewport.clipped {
-		overflow: hidden;
+		overflow-x: clip;
 	}
 	/*
 	 * Le serveur ne connaît pas l'écran : il rend la pile, que le plateau remplace dès que le navigateur

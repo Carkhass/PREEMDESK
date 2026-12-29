@@ -114,6 +114,79 @@ test.describe('avec les sources factices', () => {
 		await configure(page, original);
 	});
 
+	test('glissement entre deux desks : aucun titre de carte coupé, dans les cinq styles', async ({
+		page
+	}) => {
+		test.setTimeout(90_000);
+		const desk = (/** @type {string} */ id, /** @type {number} */ h) =>
+			`{ id: ${id}, name: ${id}, plateau: { cols: 60, rows: 40 }, widgets: [{ type: node, x: 0, y: 0, w: 30, h: ${h} }, { type: storage, x: 30, y: 0, w: 30, h: 40 }] }`;
+		for (const [style, width, header] of /** @type {const} */ ([
+			['classic', 1920, 'top'],
+			['placed', 1920, 'top'],
+			['straddle', 1920, 'top'],
+			['engraved', 1920, 'top'],
+			['tab', 1920, 'top'],
+			['tab', 1920, 'bottom'],
+			['tab', 800, 'top']
+		])) {
+			await configure(
+				page,
+				original
+					.replace('appearance: {', `appearance: { cardTitle: ${style},`)
+					.replace('layouts:\n', `layouts:\n  header: { side: ${header} }\n`)
+					.replace(/ {2}desks:[^]*/, `  desks: [${desk('un', 40)}, ${desk('deux', 25)}]\n`)
+			);
+			await page.setViewportSize({ width, height: 1080 });
+			await page.goto('/?desk=un');
+			await expect(page.locator('.desk:not(.off) .card .title').first()).toBeVisible();
+			const seen = await page.evaluate(async () => {
+				const frame = () => new Promise((done) => requestAnimationFrame(done));
+				const root = document.documentElement;
+				const wide = root.scrollWidth;
+				/** @type {Animation | undefined} */
+				let slide;
+				document.body.dispatchEvent(
+					new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })
+				);
+				for (let i = 0; i < 20 && !slide; i++) {
+					await frame();
+					slide = document
+						.getAnimations()
+						.find(({ effect }) =>
+							/** @type {KeyframeEffect} */ (effect).target?.matches('.track.sliding')
+						);
+				}
+				// À mi-course, les deux desks sont à l'écran.
+				slide?.pause();
+				if (slide) slide.currentTime = 60;
+				// La carte garde sa propre découpe, la même au repos.
+				const titles = [...document.querySelectorAll('.desk:not(.off) .card .title')];
+				const cut = titles.flatMap((title) => {
+					const { top } = title.getBoundingClientRect();
+					const over = [];
+					for (
+						let up = title.closest('.card')?.parentElement;
+						up && up !== root;
+						up = up.parentElement
+					)
+						if (
+							getComputedStyle(up).overflowY !== 'visible' &&
+							up.getBoundingClientRect().top > top + 0.5
+						)
+							over.push(`${up.className} : ${up.getBoundingClientRect().top - top} px`);
+					return over;
+				});
+				return { slid: !!slide, titles: titles.length, cut, wider: root.scrollWidth > wide };
+			});
+			expect(seen, `${style}, ${width} px, en-tête ${header}`).toEqual({
+				slid: true,
+				titles: 4,
+				cut: [],
+				wider: false
+			});
+		}
+	});
+
 	test('incident : la languette, le tiroir et l’alerte disent le même nombre', async ({ page }) => {
 		// Un tunnel tombe avec trois services, chacun son conteneur et sa tuile, et un conteneur sans tuile.
 		const carriers = { Sonarr: 'sonarr', Radarr: 'radarr', Console: 'pikvm' };
