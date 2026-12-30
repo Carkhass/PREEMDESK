@@ -17,8 +17,13 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
     qui n’a que son nom à montrer.
   - Les conteneurs Docker se montrent en logos chez l’invité ou l’hôte qui les porte. Celui en panne est rouge et nommé ;
     le nom des autres se lit au survol, ou au clavier avec les flèches.
-  - L’épaisseur d’un lien dit la vitesse du câble, écrite dessus, et la légende l’explique. Sans vitesse lue, le lien
-    reste fin et sans chiffre : pour l’instant, seule la ligne d’une Freebox a la sienne.
+  - L’épaisseur d’un lien dit la vitesse du câble, écrite dessus, et la légende l’explique dès qu’au moins un câble a
+    une vitesse lue. Sans vitesse lue, le lien reste fin et la légende d’épaisseur ne s’affiche pas.
+  - Les invités qui portent un rôle réseau (`proxy`, `dns`, `broker`) gardent leur casse d’invité dans leur hôte au lieu
+    de rester en tout-majuscules ; les équipements du haut, les hôtes et le stockage restent en majuscules.
+  - Le compteur d’anomalies inclut les conteneurs en panne (sans doublon avec un nœud du graphe, hors éteints et non
+    surveillés) en `3D ISO` comme en `PLAN 2D`, dans la carte et en plein écran ; en 3D, le compteur nomme les éléments
+    en panne au survol et au clavier.
   - Une machine isolée ne montre que ses propres liens, chacun avec son débit posé sur lui.
   - Un tunnel VPN y nomme tous ses conteneurs, sans « +1 » ; le type et l’adresse d’un invité restent ensemble.
   - La carte montre une version allégée qui suit sa taille, pannes d’abord ; le plein écran montre tout. Le plan y prend

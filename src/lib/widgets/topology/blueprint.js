@@ -249,12 +249,12 @@ export function planModel(data, showLan = true, lite = false) {
 	for (const c of containers.list) {
 		const twin = nodes.find(
 			(n) =>
-				(n.kind === 'container' || (lite && CORE_KINDS.includes(n.kind) && !n.guest)) &&
+				(n.kind === 'container' || (CORE_KINDS.includes(n.kind) && !n.guest)) &&
 				n.name.toLowerCase() === c.name.toLowerCase()
 		);
 		if (!twin) continue;
 		c.node = twin.id;
-		homes.set(twin.id, containers.at);
+		if (twin.kind === 'container' || lite) homes.set(twin.id, containers.at);
 	}
 	/** @type {Set<string>} */
 	const housed = new Set(homes.keys());
@@ -291,9 +291,11 @@ export function planModel(data, showLan = true, lite = false) {
 			guests: loose
 		});
 
+	const dockerHost = byId.get(containers.at);
+	const dockerQuiet = dockerHost?.state === 'off' || dockerHost?.unwatched === true;
 	const down = [
-		...nodes.filter((n) => n.state === 'down'),
-		...containers.list.filter((c) => c.state === 'down' && !c.node)
+		...nodes.filter((n) => n.state === 'down' && !n.unwatched),
+		...(dockerQuiet ? [] : containers.list.filter((c) => c.state === 'down' && !c.node))
 	];
 	const nas = ofKind('nas');
 	const volumes = (data?.volumes ?? []).slice(0, 8).map((v) => {
@@ -330,6 +332,7 @@ export function planModel(data, showLan = true, lite = false) {
 		links,
 		related,
 		homes,
+		dockerHost: containers.at,
 		lineMbps: Number.isFinite(data?.lineMbps) ? Number(data.lineMbps) : null,
 		bays,
 		edge: EDGE_ORDER.flatMap(ofKind),
@@ -576,7 +579,10 @@ function guestTile(n, w, detail) {
 		detail < 2 &&
 		n.state === 'up' &&
 		n.containers.some((/** @type {any} */ c) => c.state === 'down');
-	const { rows, room } = nameRows(n, iw, hurt ? { fill: RED_TEXT } : {});
+	// Un nœud réseau hébergé dans un hôte garde la casse des invités (pas de tout-majuscules issu des blocs du haut).
+	const displayName =
+		CORE_KINDS.includes(n.kind) && n.name === n.name.toUpperCase() ? n.name.toLowerCase() : n.name;
+	const { rows, room } = nameRows({ ...n, name: displayName }, iw, hurt ? { fill: RED_TEXT } : {});
 	if (hurt) rows[0].mark = 'down';
 	if (detail === 3) {
 		const where = [n.type, n.ip].filter(Boolean);
@@ -1703,7 +1709,8 @@ export function layoutPlan(
 	const { sheet: s, detail } = found;
 	growLogos(s.tiles);
 	const footY = s.height - (foot * s.f) / 2 - 4;
-	const footText = footOf(model, lite, s.width - tools * s.f - M * 2);
+	const hasSpeed = s.links.some((l) => Boolean(l.mbps));
+	const footText = footOf(model, lite, s.width - tools * s.f - M * 2, hasSpeed);
 	const last = footText.at(-1);
 	return {
 		...s,
@@ -1730,10 +1737,11 @@ export function layoutPlan(
 /** @typedef {NonNullable<ReturnType<typeof layoutPlan>>} Plan */
 
 /**
- * Le pied : la légende en plein écran ; sur la carte, l'état, puis ce que dit l'épaisseur d'un lien. Seulement ce qui tient.
- * @param {Model} model @param {boolean} lite @param {number} w
+ * Le pied : la légende en plein écran ; sur la carte, l'état, puis ce que dit l'épaisseur d'un lien si une vitesse est lue.
+ * Seulement ce qui tient.
+ * @param {Model} model @param {boolean} lite @param {number} w @param {boolean} hasSpeed
  */
-function footOf({ stats }, lite, w) {
+function footOf({ stats }, lite, w, hasSpeed) {
 	const { down } = stats;
 	const hosts = t({ one: '{n} hôte', other: '{n} hôtes' }, { n: stats.hosts });
 	const count = t({ one: '{n} hors ligne', other: '{n} hors ligne' }, { n: down.length });
@@ -1764,10 +1772,21 @@ function footOf({ stats }, lite, w) {
 	const both = calm(`${hosts} · ${guestCount(stats.guests)}`);
 	/** @type {Sign[][]} */
 	const choices = !lite
-		? [[...families, ...states, long], [...families, ...states, short], [...states, long], [short]]
+		? hasSpeed
+			? [
+					[...families, ...states, long],
+					[...families, ...states, short],
+					[...states, long],
+					[short]
+				]
+			: [[...families, ...states], [...states]]
 		: down.length
-			? [[named, long], [named, short], [named], [fallen(count), short], [fallen(count)]]
-			: [[both, long], [both, short], [calm(hosts), short], [both], [calm(hosts)]];
+			? hasSpeed
+				? [[named, long], [named, short], [named], [fallen(count), short], [fallen(count)]]
+				: [[named], [fallen(count)]]
+			: hasSpeed
+				? [[both, long], [both, short], [calm(hosts), short], [both], [calm(hosts)]]
+				: [[both], [calm(hosts)]];
 	for (const list of choices) {
 		let x = M;
 		const placed = list.map((item) => {

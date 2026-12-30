@@ -110,10 +110,23 @@
 	const FS_OFF_MS = 600;
 	let viewMode = $state(/** @type {'3d' | '2d'} */ ('3d'));
 	let showLan2d = $state(true);
-	/** Le Plan 2D montre aussi les conteneurs : ceux qui sont tombés comptent. */
-	const downCount = $derived(
-		viewMode === '2d' ? planModel(data).stats.down.length : anomalies.length
+	const model = $derived(data ? planModel(data) : null);
+	/** Nœuds et conteneurs en panne (sans doublon), identiques en 3D ISO et en Plan 2D. */
+	const downList = $derived(model?.stats.down ?? []);
+	const downCount = $derived(downList.length);
+	const downTitle = $derived(
+		downCount
+			? t('{n} en panne : {names}', {
+					n: downCount,
+					names: downList.map((item) => item.name).join(', ')
+				})
+			: undefined
 	);
+	/** Sélectionne la première machine en panne, ou l'hôte Docker d'un conteneur tombé. */
+	function focusDown() {
+		const target = anomalies[0]?.id ?? (model?.dockerHost || null);
+		if (target) pick(target);
+	}
 	/** L'export en cours : ses données, masquées ou non, et le plan qu'il dessine. @type {{ data: any, plan: import('./blueprint.js').Plan | null } | null} */
 	let exporting = $state(null);
 	/** @type {SVGSVGElement | undefined} */
@@ -844,15 +857,30 @@
 	}}
 />
 
+{#snippet anomalyStatus(/** @type {boolean} */ showDetected)}
+	{#if downCount}
+		<span class="alarm-wrap">
+			<button
+				type="button"
+				class="alarm-btn"
+				title={downTitle}
+				aria-label={downTitle}
+				onclick={focusDown}
+			>
+				{t({ one: '{n} ANOMALIE', other: '{n} ANOMALIES' }, { n: downCount })}
+			</button>
+			<span class="alarm-tip" role="tooltip">{downTitle}</span>
+		</span>
+	{:else}
+		{t({ one: '{n} NŒUD · NOMINAL', other: '{n} NŒUDS · NOMINAL' }, { n: nodes.length })}
+	{/if}
+	{#if showDetected && data.detected}· {t('DÉTECTÉ')}{/if}
+{/snippet}
+
 <Panel tag={t('TOPOLOGIE//HOMELAB')} {status} hasData={!!data} {tagAction}>
 	{#snippet aside()}
 		<span class="font-mono text-[.7rem]" class:alarm={downCount} class:text-label={!downCount}>
-			{#if downCount}
-				{t({ one: '{n} ANOMALIE', other: '{n} ANOMALIES' }, { n: downCount })}
-			{:else}
-				{t({ one: '{n} NŒUD · NOMINAL', other: '{n} NŒUDS · NOMINAL' }, { n: nodes.length })}
-			{/if}
-			{#if data.detected}· {t('DÉTECTÉ')}{/if}
+			{@render anomalyStatus(true)}
 		</span>
 	{/snippet}
 
@@ -941,11 +969,7 @@
 					<ExportMenu onexport={handleExport} />
 				</div>
 				<span class="fs-aside font-mono" class:alarm={downCount}>
-					{#if downCount}
-						{t({ one: '{n} ANOMALIE', other: '{n} ANOMALIES' }, { n: downCount })}
-					{:else}
-						{t({ one: '{n} NŒUD · NOMINAL', other: '{n} NŒUDS · NOMINAL' }, { n: nodes.length })}
-					{/if}
+					{@render anomalyStatus(false)}
 				</span>
 				<button
 					type="button"
@@ -999,6 +1023,58 @@
 	}
 	.alarm {
 		color: var(--color-red);
+	}
+	.alarm-wrap {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+	}
+	.alarm-btn {
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--color-red);
+		font: inherit;
+		cursor: pointer;
+		text-decoration: underline dotted color-mix(in srgb, var(--color-red) 60%, transparent);
+		text-underline-offset: 2px;
+	}
+	.alarm-btn:focus-visible {
+		outline: 2px solid var(--color-bright);
+		outline-offset: 2px;
+	}
+	.alarm-tip {
+		position: absolute;
+		top: calc(100% + 0.35rem);
+		right: 0;
+		z-index: 15;
+		width: max-content;
+		max-width: 22rem;
+		padding: 0.25rem 0.5rem;
+		border: 1px solid var(--color-red);
+		background: #05050a;
+		color: var(--color-bright);
+		font-size: 0.68rem;
+		line-height: 1.35;
+		white-space: normal;
+		text-align: left;
+		pointer-events: none;
+		opacity: 0;
+		visibility: hidden;
+		transition: opacity 0.14s ease;
+	}
+	.alarm-wrap:hover .alarm-tip,
+	.alarm-wrap:focus-within .alarm-tip {
+		opacity: 1;
+		visibility: visible;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.alarm-tip {
+			transition: none;
+		}
+	}
+	:global(.still) .alarm-tip {
+		transition: none;
 	}
 	.view {
 		position: relative;

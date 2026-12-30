@@ -492,8 +492,14 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   toute la largeur de son hôte ; sans la place des logos, elle porte la croix et le pied nomme ce qui est tombé. Le nom
   d'un logo sort au survol et au clavier (un arrêt de Tab par machine, puis les flèches), jamais dans un `<title>` que
   l'export emporterait. Un câble n'est épais (`thickness`, par paliers) que si sa vitesse est lue et si le chiffre tient
-  dessus ; aujourd'hui `lineMbps`, la ligne d'une Freebox (`maxDown`), et rien d'autre. Tunnel et partages montés sont en
-  tirets : ce ne sont pas des câbles. En carte, stockage et réseau local ont aussi une disposition en colonnes à côté des
+  dessus ; aujourd'hui `lineMbps`, la ligne d'une Freebox (`maxDown`), et rien d'autre. La légende d'épaisseur (`footOf`)
+  ne s'affiche que si au moins un câble tracé porte cette vitesse (`hasSpeed`). Tunnel et partages montés sont en
+  tirets : ce ne sont pas des câbles. Dans un hôte (`guestTile`), un nœud réseau hébergé (`CORE_KINDS`) dont le nom
+  arrive tout en majuscules repasse en minuscules pour s'aligner sur ses voisins, tandis que les équipements du haut,
+  les hôtes et le stockage restent en majuscules. Le compteur d'anomalies (`downCount` dans `Component.svelte`) lit
+  `planModel(data).stats.down` en `3D ISO` comme en `PLAN 2D`, carte et plein écran, en dédoublonnant les conteneurs déjà
+  présents dans le graphe (`c.node`) et en excluant les machines éteintes ou non surveillées ; en 3D, ce bouton de
+  compteur expose les noms en panne en infobulle au survol et au clavier (`alarm-tip`). En carte, stockage et réseau local ont aussi une disposition en colonnes à côté des
   hôtes (`columns`), et la fiche se superpose au lieu de prendre sa colonne.
 - **Export et anonymisation** — Fait (déc. 2026) : `svg-export.js` rend une feuille à part, hors écran et à taille fixe
   (2D : 2400 × 1350, élargie pour un très grand homelab ; 3D : 1600 × 1000), puis la sérialise sans attributs `data-*`,

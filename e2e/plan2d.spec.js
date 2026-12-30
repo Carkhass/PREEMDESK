@@ -414,3 +414,41 @@ for (const [what, mode, title] of /** @type {const} */ ([
 		expect(png.readUInt32BE(16)).toBeGreaterThanOrEqual(2000);
 		expect(png.toString('latin1')).not.toMatch(MARK);
 	});
+
+test('topologie (finition 3) : compteur d’anomalies identique en 3D ISO et Plan 2D, conteneur tombé nommé en 3D au survol et au clavier', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1920, height: 1080 });
+	// Dans homelab, aucun nœud n'est down, seul containers[1] est en panne.
+	const fallenName = homelab.containers[1].name;
+	await open(page, { mode: '3d', data: homelab });
+
+	// En carte 3D ISO : le compteur affiche 1 ANOMALIE et expose le nom du conteneur tombé (survol + clavier).
+	const cardCounter = page.locator('main .alarm-btn').first();
+	await expect(cardCounter).toBeVisible();
+	await expect(cardCounter).toHaveText(/1 ANOMALIE/i);
+	await expect(cardCounter).toHaveAttribute('title', new RegExp(fallenName));
+	await cardCounter.focus();
+	const cardTip = page.locator('main .alarm-tip').first();
+	await expect(cardTip).toBeVisible();
+	await expect(cardTip).toContainText(fallenName);
+
+	// En plein écran 3D ISO : même chiffre et même infobulle.
+	await page
+		.getByRole('button', { name: /plein écran/i })
+		.first()
+		.click();
+	const fsCounter = page.locator('.fs-head .alarm-btn');
+	await expect(fsCounter).toBeVisible();
+	await expect(fsCounter).toHaveText(/1 ANOMALIE/i);
+	await fsCounter.focus();
+	await expect(page.locator('.fs-head .alarm-tip')).toContainText(fallenName);
+
+	// Bascule en PLAN 2D : même chiffre en plein écran et dans la carte.
+	await page.locator('.fs-head').getByRole('button', { name: 'PLAN 2D' }).click();
+	await expect(fsCounter).toBeVisible();
+	await expect(fsCounter).toHaveText(/1 ANOMALIE/i);
+	await page.keyboard.press('Escape');
+	await expect(cardCounter).toBeVisible();
+	await expect(cardCounter).toHaveText(/1 ANOMALIE/i);
+});
