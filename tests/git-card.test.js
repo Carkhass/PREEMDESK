@@ -10,7 +10,11 @@ import {
 	planMeasuredLarge,
 	planSmallRows,
 	planSmallRowsMeasured,
-	sortGitRepos
+	planTableRows,
+	planTableRowsMeasured,
+	planTileGrid,
+	sortGitRepos,
+	weeklyTotals12
 } from '#lib/widgets/git/layout.js';
 import { summaryOf } from '#lib/widgets/summary.js';
 import { CARD_FIELDS, hiddenOf } from '#lib/widgets/fields.js';
@@ -542,4 +546,80 @@ test('lot 4 relecture (code-6) : mesure DOM multi-racines (14 / 16 / 19,2 / 28,8
 	// 4. ActivityMatrix : le cadre suit toujours la matrice (jamais flex: 1 1 auto)
 	const actSrc = readFileSync('src/lib/widgets/git/ActivityMatrix.svelte', 'utf8');
 	assert.doesNotMatch(actSrc, /\.activity-matrix\.can-grow\s*\{\s*flex:\s*1/);
+});
+
+test('lot 5B : planTileGrid, planTableRowsMeasured (agrandissement + jamais échec derrière calmes), weeklyTotals12 et zéro req/h', () => {
+	// 1. weeklyTotals12 agrège 12 semaines exactes
+	const w26 = Array.from({ length: 182 }, (_, i) => (i >= 182 - 84 ? 2 : 0));
+	const totals = weeklyTotals12(w26);
+	assert.equal(totals.length, 12);
+	assert.ok(totals.every((n) => n === 14));
+
+	// 2. planTileGrid : 2, 4, 6 dépôts tiennent tous sans débordement en grand format
+	for (const count of [2, 4, 6]) {
+		const list = Array.from({ length: count }, (_, i) => makeRepo(`nova/r-${i + 1}`));
+		const grid = planTileGrid(list, 1200, 680, {
+			minTileW: 260,
+			minTileH: 180,
+			moreH: 38,
+			gap: 10
+		});
+		assert.equal(grid.visible.length, count);
+		assert.equal(grid.overflow, null);
+	}
+
+	// 3. planTableRowsMeasured : avec du vide, les lignes grandissent (hauteur et texte) dans une limite raisonnable
+	const repos7 = Array.from({ length: 7 }, (_, i) =>
+		makeRepo(`nova/t-${i + 1}`, { mainCi: i === 0 ? 'fail' : 'ok', quiet: i >= 4 })
+	);
+	const tallTable = planTableRowsMeasured(repos7, 720, {
+		bannerH: 44,
+		theadH: 30,
+		rowH: 42,
+		moreH: 38
+	});
+	assert.equal(tallTable.visible.length, 7);
+	assert.equal(tallTable.overflow, null);
+	assert.ok(tallTable.rowHeight > 42 && tallTable.rowHeight <= Math.round(42 * 1.48));
+	assert.ok(tallTable.fontScale > 1 && tallTable.fontScale <= 1.16);
+
+	// 4. planTableRows : 20 dépôts dont 4 en échec dans 420 px -> aucun échec derrière « calmes »
+	const repos20 = Array.from({ length: 20 }, (_, i) =>
+		makeRepo(`nova/m-${i + 1}`, {
+			mainCi: i >= 16 ? 'fail' : 'ok',
+			quiet: i < 16
+		})
+	);
+	const tightTable = planTableRows(repos20, 420, { hasBanner: true, rootPx: 16 });
+	assert.ok(tightTable.overflow);
+	assert.equal(
+		tightTable.overflow.hasAction,
+		false,
+		'les 4 échecs sont triés en tête et tous visibles'
+	);
+	assert.equal(
+		tightTable.visible.filter((r) => r.mainCi === 'fail').length,
+		4,
+		'tous les dépôts en échec restent visibles'
+	);
+
+	// 5. Si plus d'échecs que de lignes disponibles, overflow.hasAction === true (+N à voir, jamais +N calmes)
+	const allFail = Array.from({ length: 12 }, (_, i) => makeRepo(`nova/f-${i}`, { mainCi: 'fail' }));
+	const veryTight = planTableRows(allFail, 260, { hasBanner: true, rootPx: 16 });
+	assert.ok(veryTight.overflow);
+	assert.equal(veryTight.overflow.hasAction, true);
+
+	// 6. Aucun « req/h » dans l'en-tête des vues multi-dépôts
+	for (const file of [
+		'src/lib/widgets/git/Component.svelte',
+		'src/lib/widgets/git/GitTilesView.svelte',
+		'src/lib/widgets/git/GitTableView.svelte'
+	]) {
+		const src = readFileSync(file, 'utf8');
+		assert.doesNotMatch(
+			src,
+			/git-aside[\s\S]{0,600}req\/h/i,
+			`aucun req/h dans l’en-tête de ${file}`
+		);
+	}
 });

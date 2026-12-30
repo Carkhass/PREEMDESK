@@ -8,9 +8,12 @@
 	import ServiceLogo from '#lib/ui/ServiceLogo.svelte';
 	import { CARD_SOURCE } from '#lib/ui/panel-context.js';
 	import { placeMenu } from '#lib/ui/place-menu.js';
-	import { CARD_FIELDS, hiddenOf } from '../fields.js';
+	import { hiddenOf } from '../fields.js';
 	import ActivityMatrix from './ActivityMatrix.svelte';
+	import GitTableView from './GitTableView.svelte';
+	import GitTilesView from './GitTilesView.svelte';
 	import TrafficView from './TrafficView.svelte';
+	import { fieldsForGitView, gitViewOf, resolveGitView } from './views.js';
 	import {
 		buildSmallOverflow,
 		fmtInt,
@@ -27,18 +30,29 @@
 
 	/**
 	 * Carte Git (GitHub) :
-	 * - sonde compacte multi-dépôts quand largeur < 560 px ou hauteur < 420 px ;
-	 * - vue étroite 1 colonne (560–999 px) : Actions & PR en premier, Activité + Trafic dans le 2e onglet ;
-	 * - vue grande 2 colonnes (>= 1000 px) fidèle à la maquette validée ;
-	 * - activité seule -> 26 semaines ; sans droit Administration : read -> phrase courte discrète.
+	 * - petite carte (< 560 px ou hauteur < 420 px) : sonde compacte multi-dépôts ;
+	 * - grande ou étroite carte avec >= 2 dépôts : vue d'ensemble d'abord (AUTO : tuiles 2–6, tableau >= 7),
+	 *   forcée via le compartiment VUE de la roue crantée (`options.view: auto|tiles|table|detail`) ;
+	 * - clic / Entrée sur un dépôt -> son détail dans la même carte, avec retour « ← TOUS LES DÉPÔTS »
+	 *   ancré à l'endroit du clic, Échap et restitution du focus sur le dépôt quitté.
 	 * @type {{
 	 *   data: import('#lib/providers/git.js').GitData | null,
 	 *   status: 'ok' | 'warn' | 'down' | 'loading',
-	 *   options?: { hide?: string[] },
-	 *   onhide?: (hide: string[]) => Promise<string>
+	 *   options?: { hide?: string[], view?: string },
+	 *   onhide?: (hide: string[]) => Promise<string>,
+	 *   ongit?: (choice: { view: import('./views.js').GitViewPref }) => Promise<string>
 	 * }}
 	 */
-	let { data, status, options = {}, onhide } = $props();
+	let { data, status, options = {}, onhide, ongit } = $props();
+
+	const VIEW_CHOICES = $derived(
+		/** @type {{ value: import('./views.js').GitViewPref, label: string }[]} */ ([
+			{ value: 'auto', label: t('AUTO') },
+			{ value: 'tiles', label: t('TUILES') },
+			{ value: 'table', label: t('TABLEAU') },
+			{ value: 'detail', label: t('DÉTAIL') }
+		])
+	);
 
 	const sourcing = /** @type {{ name?: string | null } | undefined} */ (getContext(CARD_SOURCE));
 	const uid = $props.id();
@@ -77,6 +91,7 @@
 					...repo,
 					activity,
 					traffic,
+					runs: extra.runs.length > repo.runs.length ? extra.runs : repo.runs,
 					prs:
 						repo.prs.length === extra.prs.length &&
 						repo.prs.every((p) => !p.conflict && p.checks === 'none')
@@ -91,8 +106,41 @@
 		};
 	});
 
-	// Masquage des blocs : écrit dans le YAML si `onhide` existe, sinon état local (démo / lecture seule).
-	// Un compteur d'écritures en vol empêche une ancienne réponse `options.hide` d'écraser un clic plus récent.
+	// Choix de vue (`options.view: auto|tiles|table|detail`) : écrit dans le YAML via `ongit`, sinon local.
+	let localView = $state(/** @type {import('./views.js').GitViewPref | null} */ (null));
+	let viewPending = 0;
+	let viewBusy = $state(false);
+	let gearProblem = $state('');
+	$effect(() => {
+		if (viewPending === 0) localView = null;
+		void options.view;
+	});
+	const viewPref = $derived(localView ?? gitViewOf(options));
+
+	/** @param {import('./views.js').GitViewPref} next */
+	async function chooseView(next) {
+		if (next === viewPref) return;
+		const prev = viewPref;
+		localView = next;
+		openedRepoId = null;
+		returnPos = null;
+		gearProblem = '';
+		if (!ongit) return;
+		viewPending += 1;
+		viewBusy = true;
+		try {
+			const err = await ongit({ view: next });
+			if (err && viewPending === 1) {
+				localView = prev;
+				gearProblem = err;
+			}
+		} finally {
+			viewPending = Math.max(0, viewPending - 1);
+			if (viewPending === 0) viewBusy = false;
+		}
+	}
+
+	// Masquage des blocs : fusionne uniquement les clés de la vue affichée pour ne pas effacer celles des autres vues.
 	let localHide = $state(/** @type {string[] | null} */ (null));
 	let hidePending = 0;
 	$effect(() => {
@@ -102,11 +150,14 @@
 
 	/** @param {string[]} next */
 	async function handleHide(next) {
-		localHide = next;
+		const curKeys = new Set(gearFields.map(([k]) => k));
+		const preserved = [...hidden].filter((k) => !curKeys.has(k));
+		const merged = [...new Set([...preserved, ...next])];
+		localHide = merged;
 		if (!onhide) return '';
 		hidePending += 1;
 		try {
-			const err = await onhide(next);
+			const err = await onhide(merged);
 			if (err && hidePending === 1) localHide = null;
 			return err;
 		} finally {
@@ -124,6 +175,8 @@
 	let rootFontPx = $state(16);
 	let fontsTick = $state(0);
 	let isCoarse = $state(false);
+	/** @type {HTMLElement | undefined} */
+	let hostEl = $state();
 	/** @type {HTMLElement | undefined} */
 	let largeGridEl = $state();
 	/** @type {HTMLElement | undefined} */
@@ -179,11 +232,39 @@
 	const mode = $derived(gitCardMode(hostWidth, hostHeight));
 	const isOutside = $derived(Boolean(activeData?.outside));
 	const repos = $derived(sortGitRepos(activeData?.repos ?? []));
+	const resolvedView = $derived(resolveGitView(viewPref, repos.length, mode));
 
-	// Dépôt actif dans la grande carte
+	// Navigation vue d'ensemble -> détail (strictement locale au navigateur, jamais côté serveur)
+	let openedRepoId = $state(/** @type {string | null} */ (null));
+	let returnPos = $state(/** @type {{ x: number, y: number } | null} */ (null));
+	let lastOpenedFromId = $state(/** @type {string | null} */ (null));
+
+	$effect(() => {
+		if (resolvedView === 'small' || resolvedView === 'detail' || repos.length <= 1) {
+			openedRepoId = null;
+			returnPos = null;
+		} else if (openedRepoId && !repos.some((r) => r.id === openedRepoId)) {
+			openedRepoId = null;
+			returnPos = null;
+		}
+	});
+
+	const inOverview = $derived(
+		(resolvedView === 'tiles' || resolvedView === 'table') && !openedRepoId
+	);
+	const gearView = $derived(
+		/** @type {'tiles' | 'table' | 'detail'} */ (inOverview ? resolvedView : 'detail')
+	);
+	const gearFields = $derived(fieldsForGitView(gearView));
+
+	// Dépôt actif dans la vue détaillée (soit ouvert depuis la vue d'ensemble, soit sélectionné par onglet)
 	let chosenRepoId = $state(/** @type {string | null} */ (null));
 	const activeRepo = $derived.by(() => {
 		if (!repos.length) return null;
+		if (openedRepoId) {
+			const match = repos.find((r) => r.id === openedRepoId);
+			if (match) return match;
+		}
 		if (chosenRepoId) {
 			const match = repos.find((r) => r.id === chosenRepoId);
 			if (match) return match;
@@ -193,6 +274,102 @@
 			if (match) return match;
 		}
 		return repos[0];
+	});
+
+	/**
+	 * Ouvre le détail d'un dépôt depuis Tuiles ou Tableau et ancre le bouton de retour à l'endroit du clic.
+	 * @param {string} repoId
+	 * @param {{ clientX: number, clientY: number, keyboard: boolean }} pos
+	 */
+	function openRepoDetail(repoId, pos) {
+		const hostRect = hostEl?.getBoundingClientRect();
+		if (hostRect && hostRect.width > 0 && hostRect.height > 0) {
+			const rawX = pos.clientX - hostRect.left;
+			const rawY = pos.clientY - hostRect.top;
+			const padX = Math.min(115, hostRect.width / 2);
+			const padTop = 52;
+			const padBottom = 32;
+			returnPos = {
+				x: Math.round(Math.max(padX, Math.min(hostRect.width - padX, rawX))),
+				y: Math.round(Math.max(padTop, Math.min(hostRect.height - padBottom, rawY)))
+			};
+		} else {
+			returnPos = { x: 140, y: 64 };
+		}
+		lastOpenedFromId = repoId;
+		openedRepoId = repoId;
+		selectRepo(repoId);
+	}
+
+	/** Ferme le détail pour revenir à la vue d'ensemble et rend le focus au dépôt quitté. */
+	function closeRepoDetail() {
+		const backId = lastOpenedFromId ?? openedRepoId;
+		openedRepoId = null;
+		returnPos = null;
+		if (typeof document === 'undefined' || !backId) return;
+		queueMicrotask(() => {
+			const escaped =
+				typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+					? CSS.escape(backId)
+					: backId.replace(/"/g, '\\"');
+			const btn = /** @type {HTMLElement | null} */ (
+				hostEl?.querySelector(`[data-open-repo="${escaped}"]`) ?? null
+			);
+			btn?.focus();
+		});
+	}
+
+	/** Touche Échap : ferme le détail ouvert (sauf si un popover est déjà ouvert au-dessus). @param {KeyboardEvent} ev */
+	function onWindowKey(ev) {
+		if (ev.key !== 'Escape' || !openedRepoId) return;
+		if (typeof document !== 'undefined' && document.querySelector('[popover]:popover-open')) return;
+		ev.preventDefault();
+		closeRepoDetail();
+	}
+
+	// Lecture étalée de l'activité 12 semaines en vue d'ensemble : uniquement si l'activité est visible
+	// et qu'il reste au moins un dépôt en attente (`unloaded`), au rythme espacé de 21 s (jamais de rafale).
+	$effect(() => {
+		if (typeof window === 'undefined') return;
+		if (!inOverview || hidden.has('activity')) return;
+		const pendingAct = repos.some((r) => r.activity?.status === 'unloaded');
+		if (!pendingAct) return;
+		let alive = true;
+		const controller = new AbortController();
+		const timer = setTimeout(async () => {
+			if (!alive) return;
+			try {
+				const widgetKey = sourcing?.name ? `git@${sourcing.name}` : 'git';
+				const res = await fetch(`/api/widgets/${encodeURIComponent(widgetKey)}?activity=1`, {
+					signal: controller.signal
+				});
+				if (!alive || !res.ok) return;
+				const body = await res.json();
+				if (!alive || !Array.isArray(body?.data?.repos)) return;
+				const nextMap = { ...fetchedDetails };
+				let changed = false;
+				for (const item of body.data.repos) {
+					if (item?.activity?.status && item.activity.status !== 'unloaded') {
+						const prev = nextMap[item.id];
+						if (!prev || prev.activity?.status === 'unloaded') {
+							nextMap[item.id] = body.data.outside ? { ...item, traffic: null } : item;
+							changed = true;
+						}
+					}
+				}
+				if (changed) {
+					fetchedSource = body.data.source ?? activeData?.source ?? null;
+					fetchedDetails = nextMap;
+				}
+			} catch {
+				// Annulé ou erreur passagère : réessaiera au prochain relevé.
+			}
+		}, 21_000);
+		return () => {
+			alive = false;
+			clearTimeout(timer);
+			controller.abort();
+		};
 	});
 
 	// Onglet de la vue étroite (560–999 px) : 'overview' (Actions + PR + Commits) ou 'details' (Activité + Trafic)
@@ -279,6 +456,7 @@
 				: `${activeRepo?.id ?? ''}:${orderedRuns.length}:${activeRepo?.prs?.length ?? 0}:${activeRepo?.commits?.length ?? 0}:${activeRepo?.runs.map((r) => r.title?.length ?? 0).join(',') ?? ''}:${activeRepo?.prs.map((p) => p.title.length).join(',') ?? ''}:${activeRepo?.commits.map((c) => c.message.length).join(',') ?? ''}:${activeRepo?.traffic?.referrers?.length ?? 0}:${activeRepo?.traffic?.paths?.length ?? 0}`;
 		return [
 			mode,
+			inOverview ? 'ov' : 'det',
 			narrowTab,
 			Math.round(hostWidth),
 			Math.round(hostHeight),
@@ -664,7 +842,7 @@
 		try {
 			if (mode === 'small') {
 				fitSmallDom();
-			} else {
+			} else if (!inOverview) {
 				fitLargeDom();
 			}
 			lastFitKey = key;
@@ -715,6 +893,7 @@
 	/** @param {string} repoId */
 	async function selectRepo(repoId) {
 		chosenRepoId = repoId;
+		if (openedRepoId) openedRepoId = repoId;
 		const seq = ++selectSeq;
 		selectAbort?.abort();
 		selectAbort = null;
@@ -722,7 +901,8 @@
 		if (!target) return;
 		const needsFetch =
 			target.activity?.status === 'unloaded' ||
-			(!isOutside && target.traffic?.status === 'unloaded');
+			(!isOutside && target.traffic?.status === 'unloaded') ||
+			(target.prs.length > 0 && target.prs.every((p) => !p.conflict && p.checks === 'none'));
 		if (!needsFetch) return;
 		const controller = new AbortController();
 		selectAbort = controller;
@@ -818,7 +998,14 @@
 	const safeLink = (href) => safeGitHubHref(href ?? '');
 </script>
 
-<div class="git-host" bind:clientWidth={hostWidth} bind:clientHeight={hostHeight}>
+<svelte:window onkeydown={onWindowKey} />
+
+<div
+	class="git-host"
+	bind:this={hostEl}
+	bind:clientWidth={hostWidth}
+	bind:clientHeight={hostHeight}
+>
 	<Panel
 		tag={t('GIT')}
 		source={activeData?.source}
@@ -828,12 +1015,39 @@
 	>
 		{#snippet tagAction()}
 			{#if mode !== 'small' && !isOutside}
-				<CardGear title={t('Carte Git')} fields={CARD_FIELDS.git} {hidden} onhide={handleHide} />
+				<CardGear
+					title={t('Carte Git')}
+					fields={gearFields}
+					{hidden}
+					onhide={handleHide}
+					problem={gearProblem}
+				>
+					{#if repos.length > 1}
+						<fieldset class="field row wide" disabled={viewBusy}>
+							<legend>{t('Vue')}</legend>
+							<div class="segments">
+								{#each VIEW_CHOICES as choice (choice.value)}
+									<label class="segment">
+										<input
+											class="sr-only"
+											type="radio"
+											name="{uid}-view"
+											value={choice.value}
+											checked={viewPref === choice.value}
+											onchange={() => chooseView(choice.value)}
+										/>
+										<span>{choice.label}</span>
+									</label>
+								{/each}
+							</div>
+						</fieldset>
+					{/if}
+				</CardGear>
 			{/if}
 		{/snippet}
 
 		{#snippet tabs()}
-			{#if mode !== 'small' && repos.length > 1}
+			{#if mode !== 'small' && !inOverview && repos.length > 1}
 				<div class="cw-chain repo-tabs" role="tablist" aria-label={t('Dépôts suivis')}>
 					{#each repos as r, i (r.id)}
 						{@const sel = activeRepo?.id === r.id}
@@ -862,13 +1076,21 @@
 		{/snippet}
 
 		{#snippet aside()}
-			{#if mode === 'small'}
+			{#if mode === 'small' || inOverview}
 				<span class="git-aside font-mono">
 					{#if activeData?.summary?.failCount}
 						<span class="bad"
 							>× {t(
 								{ one: '{n} ÉCHEC', other: '{n} ÉCHECS' },
 								{ n: activeData.summary.failCount }
+							)}</span
+						><span aria-hidden="true">·</span>
+					{/if}
+					{#if activeData?.summary?.conflictCount}
+						<span class="warn"
+							>▲ {t(
+								{ one: '{n} CONFLIT', other: '{n} CONFLITS' },
+								{ n: activeData.summary.conflictCount }
 							)}</span
 						><span aria-hidden="true">·</span>
 					{/if}
@@ -1140,6 +1362,34 @@
 					{/if}
 				</ul>
 			</div>
+		{:else if inOverview && resolvedView === 'tiles'}
+			<!-- ==================== VUE D'ENSEMBLE M1 : TUILES ==================== -->
+			<GitTilesView
+				{repos}
+				{hidden}
+				{uid}
+				{rootFontPx}
+				{fontsTick}
+				{isCoarse}
+				onopen={openRepoDetail}
+			/>
+			{#if activeData?.note}
+				<p class="card-note m-0 font-mono" role="status">{activeData.note}</p>
+			{/if}
+		{:else if inOverview && resolvedView === 'table'}
+			<!-- ==================== VUE D'ENSEMBLE M2 : TABLEAU ==================== -->
+			<GitTableView
+				{repos}
+				{hidden}
+				{uid}
+				{rootFontPx}
+				{fontsTick}
+				{isCoarse}
+				onopen={openRepoDetail}
+			/>
+			{#if activeData?.note}
+				<p class="card-note m-0 font-mono" role="status">{activeData.note}</p>
+			{/if}
 		{:else if activeRepo}
 			<!-- ==================== GRANDE CARTE (étroite 560–999 px ou large >= 1000 px) ==================== -->
 			{#if mode === 'narrow' && hasNarrowDetailsTab}
@@ -1805,17 +2055,60 @@
 			{/if}
 		{/if}
 	</Panel>
+
+	{#if openedRepoId && returnPos}
+		<button
+			type="button"
+			class="click-return-btn font-mono"
+			style:left="{returnPos.x}px"
+			style:top="{returnPos.y}px"
+			onclick={closeRepoDetail}
+		>
+			<span aria-hidden="true">←</span>
+			<span>{t('TOUS LES DÉPÔTS')}</span>
+		</button>
+	{/if}
 </div>
 
 <style>
 	.git-host {
 		--git-red-text: #ff6b6b;
+		position: relative;
 		display: flex;
 		flex-direction: column;
 		flex: 1 1 0;
 		min-width: 0;
 		min-height: 0;
 		height: 100%;
+	}
+	.click-return-btn {
+		position: absolute;
+		z-index: 12;
+		transform: translate(-50%, -50%);
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		min-height: 2.2rem;
+		padding: 0.32rem 0.78rem;
+		border: 1px solid var(--acc);
+		background: color-mix(in srgb, #000 88%, var(--acc));
+		color: var(--acc);
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		white-space: nowrap;
+		cursor: pointer;
+		box-shadow: 0 10px 28px rgb(0 0 0 / 0.85);
+	}
+	.click-return-btn:hover,
+	.click-return-btn:focus-visible {
+		background: var(--acc);
+		color: #000;
+	}
+	@media (pointer: coarse) {
+		.click-return-btn {
+			min-height: max(2.75rem, 44px);
+		}
 	}
 	.git-host :global(.cw-dot[data-state='off']) {
 		--dot: var(--color-red);
@@ -1863,6 +2156,10 @@
 	}
 	.git-aside .bad {
 		color: var(--git-red-text);
+		font-weight: 700;
+	}
+	.git-aside .warn {
+		color: var(--color-warn);
 		font-weight: 700;
 	}
 	.git-aside .act {

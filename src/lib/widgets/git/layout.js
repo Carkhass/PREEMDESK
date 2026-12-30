@@ -725,7 +725,7 @@ export function shortDay(isoDate) {
 }
 
 /**
- * Texte de détail par état pour le bouton `+N à voir` de la petite carte.
+ * Texte de détail par état pour le bouton `+N à voir` de la petite carte ou des vues multi-dépôts.
  * @param {SmallOverflow} overflow
  */
 export function overflowDetail(overflow) {
@@ -744,4 +744,215 @@ export function overflowDetail(overflow) {
 		parts.push(t({ one: '{n} calme', other: '{n} calmes' }, { n: overflow.calmCount }));
 	}
 	return parts.join(' · ');
+}
+
+/**
+ * Agrège les 12 dernières semaines (84 jours) en 12 totaux hebdomadaires pour la mini-courbe du tableau.
+ * @param {number[] | undefined} weeks26
+ * @returns {number[]}
+ */
+export function weeklyTotals12(weeks26) {
+	const raw = Array.isArray(weeks26) ? weeks26 : [];
+	const slice =
+		raw.length >= 84
+			? raw.slice(-84)
+			: [...new Array(Math.max(0, 84 - raw.length)).fill(0), ...raw];
+	/** @type {number[]} */
+	const totals = [];
+	for (let w = 0; w < 12; w += 1) {
+		let sum = 0;
+		for (let d = 0; d < 7; d += 1) sum += slice[w * 7 + d] || 0;
+		totals.push(sum);
+	}
+	return totals;
+}
+
+/**
+ * Calcule la grille de tuiles (M1) sur la place réelle disponible et les dimensions mesurées d'une tuile.
+ * Les dépôts en échec / conflit / à relire arrivent toujours en tête : un dépôt en échec n'est jamais
+ * caché derrière « calmes » (`overflow.hasAction` bascule sur « +N à voir » si un dépôt à traiter déborde).
+ * @param {GitRepo[]} rawRepos
+ * @param {number} availWidth
+ * @param {number} availHeight
+ * @param {{
+ *   minTileW: number,
+ *   minTileH: number,
+ *   moreH: number,
+ *   gap: number,
+ *   safetyPx?: number
+ * }} measured
+ * @returns {{
+ *   cols: number,
+ *   rowsCount: number,
+ *   visible: GitRepo[],
+ *   overflow: SmallOverflow | null
+ * }}
+ */
+export function planTileGrid(rawRepos, availWidth, availHeight, measured) {
+	const sorted = sortGitRepos(rawRepos);
+	if (!sorted.length) return { cols: 1, rowsCount: 0, visible: [], overflow: null };
+
+	const gap = Math.max(0, measured.gap || 0);
+	const minTileW = Math.max(120, measured.minTileW || 240);
+	const minTileH = Math.max(80, measured.minTileH || 150);
+	const moreH = Math.max(32, measured.moreH || 38);
+	const safetyPx = measured.safetyPx ?? 2;
+
+	const maxColsByWidth =
+		availWidth > 0
+			? Math.max(1, Math.min(4, Math.floor((availWidth + gap) / (minTileW + gap))))
+			: 3;
+
+	// Choix harmonieux du nombre de colonnes pour 2 à 6 dépôts (2->2x1, 3->3x1 ou 2x2, 4->2x2, 5-6->3x2).
+	let cols = maxColsByWidth;
+	if (sorted.length === 2) {
+		cols = Math.min(2, maxColsByWidth);
+	} else if (sorted.length === 3) {
+		cols = Math.min(3, maxColsByWidth);
+	} else if (sorted.length === 4) {
+		cols = Math.min(2, maxColsByWidth);
+	} else if (sorted.length <= 6) {
+		cols = Math.min(3, maxColsByWidth);
+	}
+
+	if (!availHeight || availHeight <= 0) {
+		return {
+			cols,
+			rowsCount: Math.ceil(sorted.length / cols),
+			visible: sorted,
+			overflow: null
+		};
+	}
+
+	const maxRowsAll = Math.max(1, Math.floor((availHeight - safetyPx + gap) / (minTileH + gap)));
+	const neededRows = Math.ceil(sorted.length / cols);
+	if (neededRows <= maxRowsAll) {
+		return {
+			cols,
+			rowsCount: neededRows,
+			visible: sorted,
+			overflow: null
+		};
+	}
+
+	// Si élargir à plus de colonnes permet de tout afficher sans `+N`, on en profite (ex. 4 dépôts sur 3 ou 4 cols si très bas).
+	if (maxColsByWidth > cols) {
+		const altRows = Math.ceil(sorted.length / maxColsByWidth);
+		if (altRows <= maxRowsAll) {
+			return {
+				cols: maxColsByWidth,
+				rowsCount: altRows,
+				visible: sorted,
+				overflow: null
+			};
+		}
+		cols = maxColsByWidth;
+	}
+
+	// Débordement : réserve la place du bouton `+N` en bas et ajuste le nombre de rangées de tuiles.
+	const availWithMore = Math.max(minTileH, availHeight - moreH - gap - safetyPx);
+	const maxRowsWithMore = Math.max(1, Math.floor((availWithMore + gap) / (minTileH + gap)));
+	const capacity = Math.min(sorted.length, Math.max(1, cols * maxRowsWithMore));
+	const visible = sorted.slice(0, capacity);
+	const hidden = sorted.slice(capacity);
+	return {
+		cols,
+		rowsCount: Math.ceil(visible.length / cols),
+		visible,
+		overflow: buildSmallOverflow(hidden)
+	};
+}
+
+/**
+ * Calcule les lignes visibles du tableau (M2) à partir des vraies hauteurs DOM mesurées :
+ * - « +N calmes » n'apparaît que s'il ne reste plus la place d'une ligne ;
+ * - un dépôt en échec (ou conflit / à relire) n'est jamais caché derrière « calmes » (`+N à voir`) ;
+ * - s'il reste du vide une fois tous les dépôts affichés, agrandit les lignes (hauteur et texte)
+ *   dans une limite raisonnable (`rowHeight <= 1.48 × base`, `fontScale <= 1.16`).
+ * @param {GitRepo[]} rawRepos
+ * @param {number} availHeight
+ * @param {{
+ *   bannerH: number,
+ *   theadH: number,
+ *   rowH: number,
+ *   moreH: number,
+ *   gap?: number,
+ *   safetyPx?: number
+ * }} measured
+ * @returns {{
+ *   visible: GitRepo[],
+ *   overflow: SmallOverflow | null,
+ *   rowHeight: number,
+ *   fontScale: number
+ * }}
+ */
+export function planTableRowsMeasured(rawRepos, availHeight, measured) {
+	const sorted = sortGitRepos(rawRepos);
+	const baseRowH = Math.max(28, measured.rowH || 44);
+	if (!sorted.length) {
+		return { visible: [], overflow: null, rowHeight: baseRowH, fontScale: 1 };
+	}
+	if (!availHeight || availHeight <= 0) {
+		return { visible: sorted, overflow: null, rowHeight: baseRowH, fontScale: 1 };
+	}
+
+	const bannerH = Math.max(0, measured.bannerH || 0);
+	const theadH = Math.max(0, measured.theadH || 0);
+	const moreH = Math.max(32, measured.moreH || 38);
+	const gap = Math.max(0, measured.gap || 0);
+	const safetyPx = measured.safetyPx ?? 2;
+
+	const bodyH = Math.max(baseRowH, availHeight - bannerH - theadH - safetyPx);
+	const allNeed = sorted.length * baseRowH + Math.max(0, sorted.length - 1) * gap;
+
+	if (allNeed <= bodyH) {
+		// Tous les dépôts tiennent : si du vide reste, on agrandit hauteur de ligne et texte raisonnablement.
+		const totalGaps = Math.max(0, sorted.length - 1) * gap;
+		const perRowAvail = (bodyH - totalGaps) / sorted.length;
+		const expandedH = Math.min(
+			Math.round(baseRowH * 1.48),
+			Math.max(baseRowH, Math.floor(perRowAvail))
+		);
+		const ratio = expandedH / baseRowH;
+		const fontScale =
+			ratio > 1.06 ? Math.min(1.16, Math.round((1 + (ratio - 1) * 0.34) * 50) / 50) : 1;
+		return {
+			visible: sorted,
+			overflow: null,
+			rowHeight: expandedH,
+			fontScale
+		};
+	}
+
+	// Débordement : réserve la place du bouton `+N calmes` / `+N à voir` en bas.
+	const availForRows = Math.max(baseRowH, bodyH - moreH - gap);
+	const capacity = Math.max(1, Math.floor((availForRows + gap) / (baseRowH + gap)));
+	const clamped = Math.min(sorted.length - 1, capacity);
+	const visible = sorted.slice(0, clamped);
+	const hidden = sorted.slice(clamped);
+	return {
+		visible,
+		overflow: buildSmallOverflow(hidden),
+		rowHeight: baseRowH,
+		fontScale: 1
+	};
+}
+
+/**
+ * Repli SSR / tests unitaires (proportionné à `rootPx`) pour le tableau M2.
+ * @param {GitRepo[]} rawRepos
+ * @param {number} availHeight
+ * @param {{ hasBanner?: boolean, rootPx?: number, coarse?: boolean }} [opts]
+ */
+export function planTableRows(rawRepos, availHeight, opts = {}) {
+	const rem = opts.rootPx ?? 16;
+	const coarse = Boolean(opts.coarse);
+	return planTableRowsMeasured(rawRepos, availHeight, {
+		bannerH: opts.hasBanner ? 2.8 * rem : 0,
+		theadH: 1.9 * rem,
+		rowH: coarse ? Math.max(44, 2.85 * rem) : 2.75 * rem,
+		moreH: coarse ? Math.max(44, 2.75 * rem) : 2.35 * rem,
+		gap: 0,
+		safetyPx: 2
+	});
 }

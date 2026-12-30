@@ -37,6 +37,8 @@
 		<span class="meta">
 			{#if activity?.status === 'pending'}
 				{t('calcul…')}
+			{:else if activity?.status === 'budget'}
+				{t('budget sans jeton')}
 			{:else if activity?.status === 'ok'}
 				{t({ one: '{n} commit', other: '{n} commits' }, { n: fmtInt(total) })}
 			{:else}
@@ -47,6 +49,10 @@
 
 	{#if activity?.status === 'pending'}
 		<p class="empty-msg m-0 font-mono">{t('Calcul des statistiques par GitHub en cours…')}</p>
+	{:else if activity?.status === 'budget'}
+		<p class="empty-msg m-0 font-mono">
+			{t('Activité mise de côté (<= 48 req/h sans jeton) pour préserver commits et état de main.')}
+		</p>
 	{:else if activity?.status !== 'ok'}
 		<p class="empty-msg m-0 font-mono">{t('Statistiques de commits indisponibles.')}</p>
 	{:else}
