@@ -14,6 +14,9 @@ import {
 } from '#lib/widgets/git/layout.js';
 import { summaryOf } from '#lib/widgets/summary.js';
 import { CARD_FIELDS, hiddenOf } from '#lib/widgets/fields.js';
+import * as v from 'valibot';
+import { fieldsForGitView, GIT_VIEWS, gitViewOf, resolveGitView } from '#lib/widgets/git/views.js';
+import { ConfigSchema } from '#lib/config/schema.js';
 import { applyEdits } from '#lib/config/write.js';
 
 /** @param {string} id @param {Partial<import('#lib/providers/git.js').GitRepo>} [extra] */
@@ -170,12 +173,40 @@ test('planLargeCounts & activityCells : 12 vs 26 semaines, étroite adaptée à 
 	assert.equal(formatRunDuration(28), '28s');
 });
 
-test('carte Git : options.hide (activity, traffic) validées et écrites dans le YAML, résumé sans NaN', () => {
+test('carte Git : options.hide et options.view validées et écrites dans le YAML, résumé sans NaN', () => {
 	assert.deepEqual(
 		CARD_FIELDS.git.map(([k]) => k),
+		['activity', 'traffic', 'banner', 'version', 'commit', 'prs', 'issues']
+	);
+	assert.deepEqual(
+		fieldsForGitView('detail').map(([k]) => k),
 		['activity', 'traffic']
 	);
+	assert.deepEqual(
+		fieldsForGitView('tiles').map(([k]) => k),
+		['version', 'activity', 'commit', 'prs']
+	);
+	assert.deepEqual(
+		fieldsForGitView('table').map(([k]) => k),
+		['banner', 'version', 'activity', 'commit', 'prs', 'issues']
+	);
 	assert.deepEqual([...hiddenOf('git', ['traffic', 'unknown'])], ['traffic']);
+
+	// resolveGitView : AUTO tuiles 2–6, tableau >= 7, détail <= 1, petite inchangée
+	assert.deepEqual([...GIT_VIEWS], ['auto', 'tiles', 'table', 'detail']);
+	assert.equal(gitViewOf(undefined), 'auto');
+	assert.equal(gitViewOf({ view: 'bogus' }), 'auto');
+	assert.equal(gitViewOf({ view: 'table' }), 'table');
+	assert.equal(resolveGitView('auto', 1, 'wide'), 'detail');
+	assert.equal(resolveGitView('auto', 2, 'wide'), 'tiles');
+	assert.equal(resolveGitView('auto', 6, 'wide'), 'tiles');
+	assert.equal(resolveGitView('auto', 7, 'wide'), 'table');
+	assert.equal(resolveGitView('auto', 20, 'narrow'), 'table');
+	assert.equal(resolveGitView('tiles', 20, 'wide'), 'tiles');
+	assert.equal(resolveGitView('table', 2, 'wide'), 'table');
+	assert.equal(resolveGitView('detail', 8, 'wide'), 'detail');
+	assert.equal(resolveGitView('table', 1, 'wide'), 'detail');
+	assert.equal(resolveGitView('table', 8, 'small'), 'small');
 
 	const yaml = `title: TEST
 layouts:
@@ -188,6 +219,34 @@ layouts:
 		cardHide: { desk: 'main', layout: 'desktop', index: 0, type: 'git', hide: ['traffic'] }
 	});
 	assert.match(updated, /hide:\s*\[\s*traffic\s*\]/);
+
+	const withView = applyEdits(yaml, {
+		cardGit: { desk: 'main', layout: 'desktop', index: 0, view: 'table' }
+	});
+	assert.match(withView, /view:\s*table/);
+	const backToAuto = applyEdits(withView, {
+		cardGit: { desk: 'main', layout: 'desktop', index: 0, view: 'auto' }
+	});
+	assert.doesNotMatch(backToAuto, /view:/);
+
+	// Validation schéma YAML pour options.view
+	const okRes = v.safeParse(ConfigSchema, {
+		title: 'T',
+		layouts: {
+			desktop: { columns: ['1fr'], widgets: [{ type: 'git', col: 1, options: { view: 'tiles' } }] }
+		}
+	});
+	assert.equal(okRes.success, true);
+	const badRes = v.safeParse(ConfigSchema, {
+		title: 'T',
+		layouts: {
+			desktop: {
+				columns: ['1fr'],
+				widgets: [{ type: 'git', col: 1, options: { view: 'mosaic' } }]
+			}
+		}
+	});
+	assert.equal(badRes.success, false);
 
 	const sum = summaryOf('git', {
 		status: 'ok',

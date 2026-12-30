@@ -162,6 +162,8 @@ import { mergeOllama } from './ollama.js';
 import { readOllamaInstance } from './ollama.server.js';
 import { createIncus, createXcpng } from './incus-xcpng.server.js';
 import { createGitHub } from './github.server.js';
+import { gitViewOf } from '#lib/widgets/git/views.js';
+import { hiddenOf } from '#lib/widgets/fields.js';
 import { wgeasyHeaders } from '#lib/sources/wgeasy.server.js';
 import { domainsOf } from './certificates.server.js';
 
@@ -1450,13 +1452,21 @@ function build(config, revision, providers, named, onlyNames = []) {
 			return mergeAutomations(entries, sourceName);
 		}, 20_000);
 	}
-	// Git (GitHub) : dépôts, commits, PR, actions, activité et trafic 14 j (détail sur le dépôt regardé seul).
+	// Git (GitHub) : dépôts, commits, PR, actions, activité étalée et trafic 14 j (détail sur le dépôt ouvert seul).
 	if (providers.github) {
 		const name = providers.github.sourceName ?? 'github';
 		const reader = githubReader(revision, name, providers.github);
 		found.git = Object.assign(
-			(/** @type {string | undefined} */ repo, /** @type {{ outside?: boolean }} */ opts = {}) =>
-				reader.read({ repo: repo ?? null, outside: Boolean(opts.outside) }),
+			(
+				/** @type {string | undefined} */ repo,
+				/** @type {{ outside?: boolean, overview?: boolean, overviewActivity?: boolean }} */ opts = {}
+			) =>
+				reader.read({
+					repo: repo ?? null,
+					outside: Boolean(opts.outside),
+					overview: Boolean(opts.overview),
+					overviewActivity: Boolean(opts.overviewActivity)
+				}),
 			{ reader }
 		);
 	}
@@ -3002,11 +3012,48 @@ export function availableWidgets() {
  * - hors LAN (`zone !== 'lan'`), un dépôt privé ou inconnu est ignoré avant création de clé de cache
  *   et produit une réponse strictement identique à un nom inexistant.
  * @param {string} key
+/**
+ * Indique si au moins une carte Git active pour `key` affiche une vue d'ensemble (`auto`, `tiles`, `table`)
+ * et si l'activité 12 semaines y est visible.
+ * @param {string} key
+ * @param {number} repoCount
+ */
+function gitCardOverviewFlags(key, repoCount) {
+	if (repoCount < 2) return { overview: false, overviewActivity: false };
+	const { sources: names } = parseDataKey(key);
+	const { config } = getConfig();
+	const cards = configWidgets(config).filter((/** @type {any} */ w) => {
+		if (w.type !== 'git') return false;
+		const wSources = Array.isArray(w.sources) ? w.sources : [];
+		if (!names.length) return wSources.length === 0;
+		return wSources.join(',') === names.join(',');
+	});
+	if (!cards.length) return { overview: true, overviewActivity: true };
+	const overviewCards = cards.filter((/** @type {any} */ w) => gitViewOf(w.options) !== 'detail');
+	const overview = overviewCards.length > 0;
+	const overviewActivity = overviewCards.some(
+		(/** @type {any} */ w) => !hiddenOf('git', w.options?.hide).has('activity')
+	);
+	return { overview, overviewActivity };
+}
+
+/**
+ * Lecture dédiée de la carte Git : valide `?repo=` contre la liste configurée (et la visibilité publique hors LAN)
+ * avant toute création de clé de cache serveur ; accepte `?activity=1` pour avancer l'étalement horaire
+ * de l'activité 12 semaines uniquement lorsqu'une vue d'ensemble l'affiche.
+ * @param {string} key
  * @param {Set<string>} offline
  * @param {string | null | undefined} rawRepo
  * @param {string} [zone]
+ * @param {{ overviewActivity?: boolean }} [opts]
  */
-export async function fetchGitWidget(key, offline = new Set(), rawRepo = null, zone = 'lan') {
+export async function fetchGitWidget(
+	key,
+	offline = new Set(),
+	rawRepo = null,
+	zone = 'lan',
+	opts = {}
+) {
 	const { sources: names } = parseDataKey(key);
 	const base = sources();
 	const gitFn = /** @type {any} */ ((names.length ? sourcesFor(names) : base).sources.git);
@@ -3015,6 +3062,31 @@ export async function fetchGitWidget(key, offline = new Set(), rawRepo = null, z
 
 	const outside = zone !== 'lan';
 	const candidate = typeof rawRepo === 'string' && reader.hasRepo(rawRepo) ? rawRepo : undefined;
+
+	// Avancement étalé de l'activité 12 sem. (`?activity=1`) : le lecteur GitHub applique ses propres TTL,
+	// son espacement de 20 s et le plafond sans jeton (<= 48 req/h) ; hors LAN, dépôts publics connus seuls.
+	if (opts.overviewActivity && !candidate && !offline.has('git')) {
+		try {
+			const data = await reader.read({
+				repo: null,
+				outside,
+				overview: true,
+				overviewActivity: true
+			});
+			return {
+				data,
+				status: /** @type {const} */ ('ok'),
+				source: /** @type {const} */ ('live'),
+				age: 0
+			};
+		} catch {
+			return {
+				data: null,
+				status: /** @type {const} */ ('down'),
+				source: /** @type {const} */ ('live')
+			};
+		}
+	}
 
 	if (!outside) {
 		return fetchWidget(key, offline, candidate, zone);
@@ -3141,10 +3213,21 @@ async function readWidget(key, offline, range, zone = 'lan') {
 			ttl,
 			refreshSeconds,
 			label: key,
-			load: () =>
-				type === 'git'
-					? /** @type {any} */ (source)(effectiveRange, { outside })
-					: source(effectiveRange)
+			load: () => {
+				if (type === 'git') {
+					const reader = /** @type {any} */ (source).reader;
+					const flags =
+						!effectiveRange && reader
+							? gitCardOverviewFlags(key, reader.repoCount?.() ?? 0)
+							: { overview: false, overviewActivity: false };
+					return /** @type {any} */ (source)(effectiveRange, {
+						outside,
+						overview: flags.overview,
+						overviewActivity: flags.overviewActivity
+					});
+				}
+				return source(effectiveRange);
+			}
 		});
 	// Ses données changent en ce moment : on attend un vrai relevé, au plus un par seconde.
 	if (Date.now() < (CHANGING.get(type) ?? 0) && Date.now() - entry.at > 1000) {

@@ -1791,3 +1791,294 @@ test('lot 4 — point 3 : pied de carte sans jeton dit le rythme réel (FR + EN)
 	});
 	assert.equal(out?.note, null);
 });
+
+test('lot 5 — comptage sur 1 h (1, 2, 6, 7, 8, 20 dépôts), activité étalée, 5 PR récentes et budget sans jeton', async () => {
+	/** @type {string[]} */
+	let hits = [];
+	const srv = await startFakeGitHub((req, res) => {
+		const url = req.url ?? '/';
+		hits.push(url);
+		res.setHeader('content-type', 'application/json');
+		if (/^\/repos\/[^/]+\/[^/?]+$/.test(url)) {
+			return res.end(
+				JSON.stringify({
+					private: false,
+					default_branch: 'main',
+					stargazers_count: 10,
+					open_issues_count: 8
+				})
+			);
+		}
+		if (url.includes('/releases')) return res.end('[]');
+		if (url.includes('/actions/runs')) return res.end(JSON.stringify({ workflow_runs: [] }));
+		if (url.includes('/pulls?')) {
+			// 8 PR ouvertes d'âges différents : seules les 5 plus récemment mises à jour doivent être détaillées.
+			return res.end(
+				JSON.stringify(
+					Array.from({ length: 8 }, (_, idx) => ({
+						number: 10 + idx,
+						title: `PR #${10 + idx}`,
+						draft: false,
+						user: { login: 'dev' },
+						created_at: `2026-12-0${idx + 1}T10:00:00Z`,
+						updated_at: `2026-12-${String(10 + idx).padStart(2, '0')}T10:00:00Z`,
+						head: { sha: `abcdef${idx}000000000000000000000000000000000` },
+						requested_reviewers: []
+					}))
+				)
+			);
+		}
+		if (/\/pulls\/\d+$/.test(url)) {
+			return res.end(JSON.stringify({ mergeable: true, mergeable_state: 'clean' }));
+		}
+		if (url.includes('/commits')) {
+			return res.end(
+				JSON.stringify([
+					{
+						sha: '1111111000000000000000000000000000000000',
+						commit: { message: 'fix: ok', author: { date: '2026-12-30T10:00:00Z' } },
+						author: { login: 'dev' }
+					}
+				])
+			);
+		}
+		if (url.includes('/stats/commit_activity')) {
+			return res.end(
+				JSON.stringify(
+					Array.from({ length: 52 }, (_, w) => ({
+						week: 1700000000 + w * 604800,
+						total: 7,
+						days: [1, 1, 1, 1, 1, 1, 1]
+					}))
+				)
+			);
+		}
+		if (url.includes('/traffic/views'))
+			return res.end(JSON.stringify({ count: 10, uniques: 5, views: [] }));
+		if (url.includes('/traffic/clones'))
+			return res.end(JSON.stringify({ count: 2, uniques: 1, clones: [] }));
+		if (url.includes('/traffic/popular/')) return res.end('[]');
+		res.end('{}');
+	});
+
+	try {
+		for (const count of [1, 2, 6, 7, 8, 20]) {
+			const repos = Array.from({ length: count }, (_, i) => `nova/repo-${i + 1}`);
+
+			// 1) AVEC JETON : vue d'ensemble + activité étalée + 1 dépôt ouvert, relevés toutes les 60 s sur 1 h
+			hits = [];
+			let now = 1_700_000_000_000;
+			const auth = createGitHub(
+				{ repos, key: 'ghp_secret_lot5' },
+				{ baseUrl: srv.url, now: () => now }
+			);
+
+			// Démarrage t = 0 en vue d'ensemble : pas de rafale d'activité (<= 2) et 0 détail PR/trafic si >= 2 dépôts
+			await auth.read({ overview: count >= 2, overviewActivity: true });
+			const startActs = hits.filter((u) => u.includes('/stats/commit_activity')).length;
+			assert.ok(
+				startActs <= 2,
+				`avec jeton (${count} dépôts), aucune rafale d’activité au démarrage (obtenu ${startActs})`
+			);
+			if (count >= 2) {
+				assert.equal(
+					hits.filter((u) => /\/pulls\/\d+$/.test(u) || u.includes('/traffic/')).length,
+					0,
+					`avec jeton (${count} dépôts), aucun détail PR ni trafic avant ouverture d’un dépôt`
+				);
+			}
+
+			// Simule 1 h entière (relevé toutes les 60 s) + ouverture du 1er dépôt à t = 5, 25 et 45 min
+			for (let m = 1; m < 60; m += 1) {
+				now += 60_000;
+				await auth.read({ overview: count >= 2, overviewActivity: true });
+				if (m === 5 || m === 25 || m === 45) {
+					await auth.read({ repo: repos[0], overview: false, overviewActivity: false });
+				}
+			}
+			const authTotal = hits.length;
+			assert.ok(
+				authTotal < 2000,
+				`avec jeton, ${count} dépôts sur 1 h doivent rester < 2 000 appels (obtenu ${authTotal})`
+			);
+			// Chaque dépôt lit son activité au plus 1 fois par heure
+			const actPerRepo = new Map();
+			for (const u of hits) {
+				const m = u.match(/^\/repos\/([^/]+\/[^/]+)\/stats\/commit_activity$/);
+				if (m) actPerRepo.set(m[1], (actPerRepo.get(m[1]) ?? 0) + 1);
+			}
+			for (const [slug, n] of actPerRepo) {
+				assert.equal(n, 1, `${slug} : /stats/commit_activity doit être lu 1×/h max (obtenu ${n})`);
+			}
+			// Détail PR uniquement sur le dépôt ouvert (repos[0]) et uniquement les 5 PR les plus récentes (#17..#13)
+			const prDetailNums = new Set(
+				hits
+					.map((u) => u.match(/^\/repos\/([^/]+\/[^/]+)\/pulls\/(\d+)$/))
+					.filter(Boolean)
+					.map((m) => `${m?.[1]}#${m?.[2]}`)
+			);
+			for (const entry of prDetailNums) {
+				assert.ok(entry.startsWith(`${repos[0]}#`), `détail PR réservé au dépôt ouvert : ${entry}`);
+				const num = Number(entry.split('#')[1]);
+				assert.ok(num >= 13 && num <= 17, `seules les 5 PR récentes (#13..#17) lues (vu #${num})`);
+			}
+
+			// 2) SANS JETON : <= 48 req/h activité comprise, et commits/main jamais sacrifiés si budget serré
+			hits = [];
+			now = 1_700_000_000_000;
+			const anon = createGitHub({ repos }, { baseUrl: srv.url, now: () => now });
+			let lastData = await anon.read({ overview: count >= 2, overviewActivity: true });
+			for (let m = 1; m < 60; m += 1) {
+				now += 60_000;
+				lastData = await anon.read({ overview: count >= 2, overviewActivity: true });
+			}
+			assert.ok(
+				hits.length <= 48,
+				`sans jeton, ${count} dépôts sur 1 h doivent rester <= 48 appels activité comprise (obtenu ${hits.length})`
+			);
+			assert.ok(lastData.repos[0].commits.length > 0, `sans jeton (${count}), commits préservés`);
+			if (count === 20) {
+				const anyBudgetAct = lastData.repos.some((r) => r.activity.status === 'budget');
+				assert.ok(
+					anyBudgetAct ||
+						(lastData.note ?? '').includes('48') ||
+						(lastData.note ?? '').includes('50'),
+					'avec 20 dépôts sans jeton, mention du budget ou activité mise de côté attendue'
+				);
+			}
+		}
+	} finally {
+		await srv.close();
+	}
+});
+
+test('lot 5 — hors LAN : réponses strictement identiques avec/sans dépôts privés, 0 lecture de plus sur les privés et secret absent', async () => {
+	const TOKEN = 'github_pat_LOT5_STRICT_OUTSIDE_991122';
+	/** @type {string[]} */
+	const hitsA = [];
+	/** @type {string[]} */
+	const hitsB = [];
+	const makeHandler =
+		(/** @type {string[]} */ log) => (/** @type {any} */ req, /** @type {any} */ res) => {
+			const url = req.url ?? '/';
+			log.push(url);
+			res.setHeader('content-type', 'application/json');
+			const isPriv = url.includes('/priv-');
+			if (/^\/repos\/[^/]+\/[^/?]+$/.test(url)) {
+				return res.end(
+					JSON.stringify({
+						private: isPriv,
+						default_branch: 'main',
+						stargazers_count: 42,
+						open_issues_count: 3
+					})
+				);
+			}
+			if (url.includes('/releases')) {
+				return res.end(
+					JSON.stringify([{ tag_name: 'v1.2.0', published_at: '2026-12-20T10:00:00Z' }])
+				);
+			}
+			if (url.includes('/actions/runs')) {
+				return res.end(
+					JSON.stringify({
+						workflow_runs: [
+							{
+								id: 1001,
+								workflow_id: 1,
+								name: 'CI',
+								head_branch: 'main',
+								head_sha: 'aaaa111000000000000000000000000000000000',
+								status: 'completed',
+								conclusion: 'success',
+								run_started_at: '2026-12-29T10:00:00Z',
+								updated_at: '2026-12-29T10:01:00Z'
+							}
+						]
+					})
+				);
+			}
+			if (url.includes('/pulls')) return res.end('[]');
+			if (url.includes('/commits')) {
+				return res.end(
+					JSON.stringify([
+						{
+							sha: 'aaaa111000000000000000000000000000000000',
+							commit: { message: 'chore: public commit', author: { date: '2026-12-29T10:00:00Z' } },
+							author: { login: 'dev' }
+						}
+					])
+				);
+			}
+			if (url.includes('/stats/commit_activity')) {
+				return res.end(
+					JSON.stringify(
+						Array.from({ length: 52 }, (_, w) => ({
+							week: 1700000000 + w * 604800,
+							total: 7,
+							days: [1, 1, 1, 1, 1, 1, 1]
+						}))
+					)
+				);
+			}
+			res.end('{}');
+		};
+
+	const srvA = await startFakeGitHub(makeHandler(hitsA));
+	const srvB = await startFakeGitHub(makeHandler(hitsB));
+	try {
+		let now = 1_700_000_000_000;
+		const pubOnly = ['nova/pub-1', 'nova/pub-2'];
+		const withPriv = [
+			'nova/priv-1',
+			'nova/pub-1',
+			'nova/priv-2',
+			'nova/pub-2',
+			'nova/priv-3',
+			'nova/priv-4',
+			'nova/priv-5'
+		];
+		const readerA = createGitHub(
+			{ repos: pubOnly, key: TOKEN },
+			{ baseUrl: srvA.url, now: () => now }
+		);
+		const readerB = createGitHub(
+			{ repos: withPriv, key: TOKEN },
+			{ baseUrl: srvB.url, now: () => now }
+		);
+
+		// 1. Premier chargement LAN de readerB (connaît désormais les privés), puis visite extérieure sur A et B
+		await readerB.read({ overview: true, overviewActivity: false });
+		const hitsBeforeOutside = hitsB.length;
+
+		now += 6 * 60_000; // dépasse le TTL dynamic (5 min)
+		const outA = await readerA.read({ outside: true, overview: true, overviewActivity: true });
+		const outB = await readerB.read({ outside: true, overview: true, overviewActivity: true });
+
+		assert.deepEqual(
+			outB,
+			outA,
+			'hors LAN, la réponse avec dépôts privés configurés doit être strictement identique à la réponse sans dépôts privés'
+		);
+		assert.equal(outB.repos.length, 2);
+		assert.ok(outB.repos.every((r) => r.traffic === null && r.activity.status === 'ok'));
+		assert.ok(!JSON.stringify(outB).includes('priv-'));
+		assert.ok(!JSON.stringify(outB).includes(TOKEN));
+
+		// 2. La visite extérieure ne déclenche AUCUNE lecture supplémentaire sur aucun dépôt privé
+		const outsideHitsB = hitsB.slice(hitsBeforeOutside);
+		assert.equal(
+			outsideHitsB.filter((u) => u.includes('/priv-')).length,
+			0,
+			`une visite extérieure ne doit déclencher 0 appel sur un dépôt privé (vu : ${outsideHitsB.filter((u) => u.includes('/priv-')).join(', ')})`
+		);
+		assert.equal(
+			outsideHitsB.filter((u) => u.includes('/traffic/')).length,
+			0,
+			'aucun appel /traffic/ hors LAN'
+		);
+	} finally {
+		await srvA.close();
+		await srvB.close();
+	}
+});

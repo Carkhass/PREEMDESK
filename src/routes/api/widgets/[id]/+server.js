@@ -21,9 +21,12 @@ export async function GET({ params, url, locals }) {
 		...DEFAULTS,
 		...config.appearance
 	});
+	const wantActivity = url.searchParams.get('activity') === '1';
 	const raw =
 		type === 'git'
-			? await fetchGitWidget(params.id, offline, url.searchParams.get('repo'), locals.zone)
+			? await fetchGitWidget(params.id, offline, url.searchParams.get('repo'), locals.zone, {
+					overviewActivity: wantActivity
+				})
 			: await fetchWidget(params.id, offline, trafficRange, locals.zone);
 	const widget = screenWidget(type, raw, locals.zone);
 	return json({ ...widget, revision });

@@ -122,7 +122,12 @@ export const CARD_FIELDS = {
 	get git() {
 		return /** @type {[string, string][]} */ ([
 			['activity', t('Activité commits')],
-			['traffic', t('Trafic (14 jours)')]
+			['traffic', t('Trafic (14 jours)')],
+			['banner', t('Bandeau d’actions en haut')],
+			['version', t('Version et âge')],
+			['commit', t('Dernier commit')],
+			['prs', t('PR / conflits / à relire')],
+			['issues', t('Colonne Issues')]
 		]);
 	}
 };

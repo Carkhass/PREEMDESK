@@ -6,17 +6,26 @@ import {
 	mapGitHubRepo,
 	mapGitHubTraffic,
 	normalizeRepos,
-	repoNeedsAction
+	parseTime,
+	repoNeedsAction,
+	screenGitData
 } from './git.js';
 
 /** Adresse fixe de l'API GitHub : aucun hôte libre pour l'instant (pas de GitHub Enterprise). */
 export const GITHUB_API_ORIGIN = 'https://api.github.com';
 const GITHUB_TIMEOUT_MS = 8000;
 const GITHUB_MAX_BYTES = 2 * 1024 * 1024;
-const MAX_PR_DETAILS = 5;
+/** Nombre maximal de PR ouvertes les plus récentes dont le détail (conflits + Actions) est lu pour le dépôt ouvert. */
+export const MAX_PR_DETAILS = 5;
 const HOUR_MS = 60 * 60_000;
-/** Budget maximal sans jeton (60 req/h côté GitHub ; plafond local à 48 pour rester < 50 req/h). */
+/** Budget maximal sans jeton (60 req/h côté GitHub ; plafond local à 48 pour rester <= 48 req/h). */
 const ANON_MAX_PER_HOUR = 48;
+/** Créneaux réservés aux lectures de base (commits, état de main, meta) sans jeton : l'activité cède toujours la place. */
+const ANON_BASE_RESERVE = 6;
+/** Étalement minimal entre deux lots de lecture `/stats/commit_activity` en vue d'ensemble (pas de rafale au démarrage). */
+export const ACTIVITY_STAGGER_GAP_MS = 20_000;
+const ACTIVITY_BATCH_AUTH = 2;
+const ACTIVITY_BATCH_ANON = 1;
 
 const TTL_AUTH = {
 	dynamic: 5 * 60_000, // commits, actions/runs (main + récents), pulls : 5 min (ETag 304 gratuit)
@@ -376,6 +385,10 @@ export function createGitHub(config, options = {}) {
 	/** Horodatages des appels anonymes de la dernière heure glissante. @type {number[]} */
 	let anonCallTimes = [];
 	let anonBudgetHit = false;
+	let activityBudgetSkipped = false;
+	/** Horodatage du dernier lot étalé d'activité en vue d'ensemble (séparé LAN / hors LAN pour éviter toute influence croisée). */
+	let lastLanOverviewActivityAt = -Infinity;
+	let lastOutOverviewActivityAt = -Infinity;
 
 	let rateBlockedUntil = 0;
 	let authFailed = false;
@@ -406,10 +419,21 @@ export function createGitHub(config, options = {}) {
 	}
 
 	/** @param {number} now */
-	function anonBudgetAvailable(now) {
-		if (hasToken) return true;
+	function anonBudgetRemaining(now) {
+		if (hasToken) return Infinity;
 		anonCallTimes = anonCallTimes.filter((ts) => now - ts < HOUR_MS);
-		return anonCallTimes.length < ANON_MAX_PER_HOUR;
+		return Math.max(0, ANON_MAX_PER_HOUR - anonCallTimes.length);
+	}
+
+	/** @param {number} now */
+	function anonBudgetAvailable(now) {
+		return anonBudgetRemaining(now) > 0;
+	}
+
+	/** Indique si le cache a encore une entrée fraîche pour `path`. @param {string} path @param {number} now */
+	function isFreshInCache(path, now) {
+		const entry = cache.get(path);
+		return Boolean(entry && now - entry.at < entry.ttl);
 	}
 
 	/**
@@ -650,11 +674,35 @@ export function createGitHub(config, options = {}) {
 	}
 
 	/**
-	 * Lit les blocs communs d'un dépôt (métadonnées, dernière version, commits, actions de main, actions récentes, liste des PR).
+	 * Lit les blocs communs d'un dépôt (métadonnées, dernière version, commits, actions de main, liste des PR).
+	 * Hors LAN (`outside: true`), un dépôt déjà connu non public ne déclenche AUCUNE requête supplémentaire ;
+	 * à froid, dès que `meta.private !== false`, la lecture s'arrête immédiatement sans lire ses commits ni ses actions.
 	 * @param {string} slug
+	 * @param {{ outside?: boolean }} [opts]
 	 */
-	async function readBase(slug) {
+	async function readBase(slug, opts = {}) {
+		const outside = Boolean(opts.outside);
 		const prefix = `/repos/${slug}`;
+
+		// Hors LAN : un dépôt déjà identifié comme privé/inconnu ne déclenche aucune requête supplémentaire.
+		if (outside) {
+			const existingMeta = cache.get(prefix);
+			if (existingMeta && existingMeta.goodData?.private !== false) {
+				return {
+					slug,
+					meta: existingMeta.goodData ?? null,
+					metaError: existingMeta.goodData ? null : /** @type {const} */ ('unavailable'),
+					stale: false,
+					staleAt: null,
+					release: null,
+					commits: null,
+					mainRuns: null,
+					runs: null,
+					pulls: null
+				};
+			}
+		}
+
 		const metaRes = await cachedGet(prefix, ttls.meta, {
 			cacheErrors: new Set(['not_found', 'forbidden']),
 			isMeta: true,
@@ -680,22 +728,27 @@ export function createGitHub(config, options = {}) {
 				pulls: null
 			};
 		}
+
+		// Hors LAN : dès que le dépôt n'est pas explicitement public, on s'arrête là (0 lecture de commits/PR/actions).
+		if (outside && metaRes.data.private !== false) {
+			return {
+				slug,
+				meta: metaRes.data,
+				metaError: null,
+				stale: false,
+				staleAt: null,
+				release: null,
+				commits: null,
+				mainRuns: null,
+				runs: null,
+				pulls: null
+			};
+		}
+
 		const branch = String(metaRes.data.default_branch ?? 'main');
 		const mainRunsPath = `${prefix}/actions/runs?branch=${encodeURIComponent(branch)}&per_page=20`;
-		const [mainRunsRes, recentRunsRes, commitsRes, pullsRes, releaseRes] = await Promise.all([
+		const [mainRunsRes, commitsRes, pullsRes, releaseRes] = await Promise.all([
 			cachedGet(mainRunsPath, ttls.dynamic, { cacheErrors: new Set(['not_found', 'forbidden']) }),
-			// En mode anonyme, on évite le second appel /actions/runs (toutes branches) pour tenir sous 50 req/h.
-			hasToken
-				? cachedGet(`${prefix}/actions/runs?per_page=10`, ttls.dynamic, {
-						cacheErrors: new Set(['not_found', 'forbidden'])
-					})
-				: Promise.resolve({
-						kind: 'skipped',
-						data: null,
-						stale: false,
-						staleAt: null,
-						fromCache: true
-					}),
 			cachedGet(`${prefix}/commits?sha=${encodeURIComponent(branch)}&per_page=15`, ttls.dynamic),
 			cachedGet(`${prefix}/pulls?state=open&per_page=30`, ttls.dynamic, {
 				cacheErrors: new Set(['not_found', 'forbidden'])
@@ -705,17 +758,11 @@ export function createGitHub(config, options = {}) {
 			})
 		]);
 		const anyStale = Boolean(
-			metaRes.stale ||
-			mainRunsRes.stale ||
-			recentRunsRes.stale ||
-			commitsRes.stale ||
-			pullsRes.stale ||
-			releaseRes.stale
+			metaRes.stale || mainRunsRes.stale || commitsRes.stale || pullsRes.stale || releaseRes.stale
 		);
 		const staleDates = [
 			metaRes.staleAt,
 			mainRunsRes.staleAt,
-			recentRunsRes.staleAt,
 			commitsRes.staleAt,
 			pullsRes.staleAt,
 			releaseRes.staleAt
@@ -729,23 +776,41 @@ export function createGitHub(config, options = {}) {
 			release: releaseRes.kind === 'ok' ? releaseRes.data : null,
 			commits: commitsRes.kind === 'ok' ? commitsRes.data : null,
 			mainRuns: mainRunsRes.kind === 'ok' ? mainRunsRes.data : null,
-			runs: recentRunsRes.kind === 'ok' ? recentRunsRes.data : null,
+			runs: null,
 			pulls: pullsRes.kind === 'ok' ? pullsRes.data : null
 		};
 	}
 
 	/**
-	 * Lit les détails coûteux uniquement pour le dépôt regardé : détail PR + actions de la PR (`/actions/runs?head_sha=…`),
-	 * activité (1 h) et trafic (15 min, jamais lu sur une visite extérieure).
+	 * Lit les détails coûteux uniquement pour le dépôt ouvert :
+	 * - actions toutes branches (`/actions/runs?per_page=10`, avec jeton) ;
+	 * - détail PR + actions de la PR (`/pulls/{n}` + `/actions/runs?head_sha=…`), bornés aux
+	 *   `MAX_PR_DETAILS` PR ouvertes les plus récentes (`updated_at` décroissant, avec jeton) ;
+	 * - trafic 14 j (jamais lu hors LAN) ;
+	 * - activité 1 h : lue si `fetchActivity` est vrai (dépôt ouvert ou lot étalé de vue d'ensemble),
+	 *   en réservant toujours `ANON_BASE_RESERVE` créneaux sans jeton pour commits et `main`.
 	 * @param {string} slug
 	 * @param {any} pullsPayload
-	 * @param {{ fetchDetail: boolean, skipTraffic?: boolean }} opts
+	 * @param {{ fetchDetail: boolean, fetchActivity: boolean, skipTraffic?: boolean }} opts
 	 */
-	async function readDetail(slug, pullsPayload, { fetchDetail, skipTraffic = false }) {
+	async function readDetail(
+		slug,
+		pullsPayload,
+		{ fetchDetail, fetchActivity, skipTraffic = false }
+	) {
 		const prefix = `/repos/${slug}`;
 		/** @type {Map<number, { detail?: any, runs?: any }>} */
 		const prDetails = new Map();
-		const pulls = Array.isArray(pullsPayload) ? pullsPayload.slice(0, MAX_PR_DETAILS) : [];
+		// Trie les PR ouvertes par `updated_at` décroissant et borne les lectures aux 5 plus récentes.
+		const pulls = Array.isArray(pullsPayload)
+			? [...pullsPayload]
+					.sort(
+						(a, b) =>
+							(parseTime(b?.updated_at ?? b?.created_at) ?? 0) -
+							(parseTime(a?.updated_at ?? a?.created_at) ?? 0)
+					)
+					.slice(0, MAX_PR_DETAILS)
+			: [];
 		let stale = false;
 		/** @type {number | null} */
 		let staleAt = null;
@@ -759,6 +824,24 @@ export function createGitHub(config, options = {}) {
 			}
 			return { kind: e.kind, data: e.data, stale: false, staleAt: null };
 		};
+
+		// Actions toutes branches : uniquement pour le dépôt ouvert (la vue d'ensemble n'a besoin que de main).
+		const recentRunsPath = `${prefix}/actions/runs?per_page=10`;
+		const recentRunsRes = hasToken
+			? fetchDetail
+				? await cachedGet(recentRunsPath, ttls.dynamic, {
+						cacheErrors: new Set(['not_found', 'forbidden'])
+					})
+				: fromCacheOnly(recentRunsPath)
+			: null;
+		if (recentRunsRes?.stale) {
+			stale = true;
+			if (recentRunsRes.staleAt) {
+				staleAt =
+					staleAt === null ? recentRunsRes.staleAt : Math.min(staleAt, recentRunsRes.staleAt);
+			}
+		}
+		const recentRuns = recentRunsRes?.kind === 'ok' ? recentRunsRes.data : null;
 
 		// Détail PR + état Actions de la PR via `/actions/runs?head_sha=…` (droit Actions: read, jamais Checks).
 		if (hasToken && pulls.length) {
@@ -801,26 +884,47 @@ export function createGitHub(config, options = {}) {
 			);
 		}
 
-		// Activité commits (cache 1 h) : lue pour le dépôt regardé, sinon reprise du cache.
+		// Activité commits (cache 1 h min.) : lue si demandée (dépôt ouvert ou lot étalé), sinon reprise du cache.
+		// Sans jeton, on laisse toujours ANON_BASE_RESERVE créneaux aux commits et à l'état de main.
 		const actPath = `${prefix}/stats/commit_activity`;
-		const actRes = fetchDetail
-			? await cachedGet(actPath, ttls.activity, {
+		const actTtl = Math.max(HOUR_MS, ttls.activity);
+		/** @type {{ kind: string, data: any, stale: boolean, staleAt?: number | null } | null} */
+		let actRes = fromCacheOnly(actPath);
+		let actSkippedForBudget = false;
+		if (fetchActivity) {
+			if (isFreshInCache(actPath, nowFn())) {
+				actRes = await cachedGet(actPath, actTtl, {
 					cacheErrors: new Set(['unprocessable', 'not_found', 'forbidden'])
-				})
-			: fromCacheOnly(actPath);
+				});
+			} else if (!hasToken && anonBudgetRemaining(nowFn()) <= ANON_BASE_RESERVE) {
+				activityBudgetSkipped = true;
+				actSkippedForBudget = true;
+			} else {
+				actRes = await cachedGet(actPath, actTtl, {
+					cacheErrors: new Set(['unprocessable', 'not_found', 'forbidden'])
+				});
+				if (actRes?.kind === 'budget') {
+					activityBudgetSkipped = true;
+					actSkippedForBudget = true;
+				}
+			}
+		}
 		if (actRes?.stale) {
 			stale = true;
 			if (actRes.staleAt)
 				staleAt = staleAt === null ? actRes.staleAt : Math.min(staleAt, actRes.staleAt);
 		}
 		/** @type {import('./git.js').GitActivity} */
-		const activity = !actRes
-			? { status: 'unloaded', weeks26: [], total12: 0, total26: 0 }
-			: actRes.kind === 'ok'
+		const activity =
+			actRes?.kind === 'ok'
 				? mapGitHubActivity(actRes.data)
-				: actRes.kind === 'pending'
-					? { status: 'pending', weeks26: [], total12: 0, total26: 0 }
-					: { status: 'unavailable', weeks26: [], total12: 0, total26: 0 };
+				: actSkippedForBudget
+					? { status: 'budget', weeks26: [], total12: 0, total26: 0 }
+					: !actRes
+						? { status: 'unloaded', weeks26: [], total12: 0, total26: 0 }
+						: actRes.kind === 'pending'
+							? { status: 'pending', weeks26: [], total12: 0, total26: 0 }
+							: { status: 'unavailable', weeks26: [], total12: 0, total26: 0 };
 
 		// Trafic 14 j (cache 15 min) : exige un jeton + droit facultatif Administration: read ; jamais lu hors LAN.
 		/** @type {import('./git.js').GitTraffic | null} */
@@ -906,7 +1010,7 @@ export function createGitHub(config, options = {}) {
 			}
 		}
 
-		return { prDetails, activity, traffic, stale, staleAt };
+		return { prDetails, recentRuns, activity, traffic, stale, staleAt };
 	}
 
 	/**
@@ -932,18 +1036,25 @@ export function createGitHub(config, options = {}) {
 	}
 
 	/**
-	 * Lit les dépôts configurés ; charge le détail (PR, activité, trafic) uniquement pour le dépôt sélectionné.
-	 * Aucune sélection partagée entre visiteurs (`lastSelected` supprimé) : le choix appartient au navigateur.
-	 * Hors LAN (`outside: true`), seuls les dépôts publics peuvent être sélectionnés et `/traffic/*` n'est jamais appelé.
-	 * @param {{ repo?: string | null, outside?: boolean }} [opts]
+	 * Lit les dépôts configurés :
+	 * - détail coûteux (trafic, PR `/pulls/{n}`, actions PR et actions toutes branches) UNIQUEMENT
+	 *   pour le dépôt ouvert (`detailSlug` : `opts.repo`, ou `selected` hors mode vue d'ensemble) ;
+	 * - activité 12/26 sem. en vue d'ensemble (`opts.overviewActivity`) : au plus 1×/h par dépôt,
+	 *   étalée par petits lots espacés (`ACTIVITY_STAGGER_GAP_MS`) pour éviter toute rafale ;
+	 * - hors LAN (`outside: true`) : aucune lecture supplémentaire pour les dépôts privés,
+	 *   activité servie uniquement pour un dépôt connu public, sortie filtrée par `screenGitData`.
+	 * @param {{ repo?: string | null, outside?: boolean, overview?: boolean, overviewActivity?: boolean }} [opts]
 	 * @returns {Promise<import('./git.js').GitData>}
 	 */
 	async function read(opts = {}) {
 		const now = nowFn();
 		const outside = Boolean(opts.outside);
+		const overview = Boolean(opts.overview);
+		const overviewActivity = Boolean(opts.overviewActivity);
 		anonBudgetHit = false;
+		activityBudgetSkipped = false;
 		if (!repos.length) {
-			return {
+			const empty = {
 				source: sourceName,
 				provider: 'github',
 				authenticated: hasToken,
@@ -956,20 +1067,21 @@ export function createGitHub(config, options = {}) {
 				repos: [],
 				summary: computeGitSummary([])
 			};
+			return outside ? /** @type {import('./git.js').GitData} */ (screenGitData(empty)) : empty;
 		}
 
 		// Garantit 1 seul appel réseau initial si le jeton est refusé (401).
 		await ensureAuthProbe();
 
-		// Sans jeton au-delà de 8 dépôts, lecture séquentielle pour prioriser les premiers dépôts dans le budget horaire (< 50 req/h).
+		// Sans jeton au-delà de 8 dépôts, lecture séquentielle pour prioriser les premiers dépôts dans le budget horaire (<= 48 req/h).
 		let bases;
 		if (!hasToken && repos.length > 8) {
 			bases = [];
 			for (const slug of repos) {
-				bases.push(await readBase(slug));
+				bases.push(await readBase(slug, { outside }));
 			}
 		} else {
-			bases = await Promise.all(repos.map((slug) => readBase(slug)));
+			bases = await Promise.all(repos.map((slug) => readBase(slug, { outside })));
 		}
 
 		const requested = typeof opts.repo === 'string' && repos.includes(opts.repo) ? opts.repo : null;
@@ -981,12 +1093,49 @@ export function createGitHub(config, options = {}) {
 			eligible[0]?.id ??
 			null;
 
+		// En vue d'ensemble multi-dépôts sans dépôt ouvert (`opts.repo` absent), aucun détail coûteux n'est lu.
+		const detailSlug =
+			requested && eligible.some((r) => r.id === requested)
+				? requested
+				: overview && eligible.length >= 2
+					? null
+					: selected;
+
+		// Étalement de l'activité en vue d'ensemble : au plus 2 dépôts par cycle (1 sans jeton), espacés de >= 20 s.
+		/** @type {Set<string>} */
+		const activityBatch = new Set();
+		if (detailSlug) activityBatch.add(detailSlug);
+		if (overviewActivity) {
+			const lastAt = outside ? lastOutOverviewActivityAt : lastLanOverviewActivityAt;
+			const eligibleSlugs = bases
+				.filter((b) => !b.metaError && (!outside || b.meta?.private === false))
+				.map((b) => b.slug);
+			const needsFetch = eligibleSlugs.filter(
+				(slug) =>
+					!activityBatch.has(slug) && !isFreshInCache(`/repos/${slug}/stats/commit_activity`, now)
+			);
+			if (needsFetch.length > 0 && now - lastAt >= ACTIVITY_STAGGER_GAP_MS) {
+				const limit = hasToken ? ACTIVITY_BATCH_AUTH : ACTIVITY_BATCH_ANON;
+				let picked = 0;
+				for (const slug of needsFetch) {
+					if (picked >= limit) break;
+					activityBatch.add(slug);
+					picked += 1;
+				}
+				if (picked > 0) {
+					if (outside) lastOutOverviewActivityAt = now;
+					else lastLanOverviewActivityAt = now;
+				}
+			}
+		}
+
 		const details = await Promise.all(
 			bases.map((b) => {
 				const isPublic = b.meta?.private === false;
 				if (b.metaError || (outside && !isPublic)) {
 					return Promise.resolve({
 						prDetails: new Map(),
+						recentRuns: null,
 						activity: /** @type {import('./git.js').GitActivity} */ ({
 							status: 'unavailable',
 							weeks26: [],
@@ -999,7 +1148,8 @@ export function createGitHub(config, options = {}) {
 					});
 				}
 				return readDetail(b.slug, b.pulls, {
-					fetchDetail: b.slug === selected,
+					fetchDetail: b.slug === detailSlug,
+					fetchActivity: activityBatch.has(b.slug),
 					skipTraffic: outside
 				});
 			})
@@ -1008,6 +1158,7 @@ export function createGitHub(config, options = {}) {
 		const mapped = bases.map((b, i) =>
 			mapGitHubRepo({
 				...b,
+				runs: details[i].recentRuns,
 				prDetails: details[i].prDetails,
 				activity: details[i].activity,
 				traffic: details[i].traffic,
@@ -1028,13 +1179,17 @@ export function createGitHub(config, options = {}) {
 				? t('Limite GitHub atteinte : reprise automatique après réinitialisation du quota.')
 				: anyStale
 					? t('Données en cache (GitHub temporairement injoignable).')
-					: !hasToken && anonBudgetHit
-						? t('Sans jeton : budget local atteint (< 50 req/h), reprise au prochain créneau.')
-						: !hasToken
-							? anonNoteFor(ttls.dynamic)
-							: null;
+					: !hasToken && activityBudgetSkipped
+						? t(
+								'Sans jeton : activité mise de côté pour préserver commits et état de main (<= 48 req/h).'
+							)
+						: !hasToken && anonBudgetHit
+							? t('Sans jeton : budget local atteint (< 50 req/h), reprise au prochain créneau.')
+							: !hasToken
+								? anonNoteFor(ttls.dynamic)
+								: null;
 
-		return {
+		const result = {
 			source: sourceName,
 			provider: 'github',
 			authenticated: hasToken,
@@ -1047,10 +1202,13 @@ export function createGitHub(config, options = {}) {
 			repos: mapped,
 			summary: computeGitSummary(mapped)
 		};
+		return outside ? /** @type {import('./git.js').GitData} */ (screenGitData(result)) : result;
 	}
 
 	return {
 		read,
+		/** Nombre de dépôts configurés sur cette source. */
+		repoCount: () => repos.length,
 		/** @param {string} slug */
 		hasRepo: (slug) => repos.includes(slug),
 		/** @param {string} slug */
@@ -1060,6 +1218,8 @@ export function createGitHub(config, options = {}) {
 		forget() {
 			cache.clear();
 			anonCallTimes = [];
+			lastLanOverviewActivityAt = -Infinity;
+			lastOutOverviewActivityAt = -Infinity;
 			authVerified = !hasToken;
 			authFailed = false;
 			authFailures = 0;

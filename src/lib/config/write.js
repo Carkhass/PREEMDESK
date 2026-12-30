@@ -44,6 +44,7 @@ import { keepFormat } from './keep-format.js';
  *   cardViews?: CardViewsEdit,
  *   cardSwitch?: CardSwitchEdit,
  *   cardStorage?: CardStorageEdit,
+ *   cardGit?: CardGitEdit,
  *   cardServices?: CardServicesEdit,
  *   cardHide?: CardHideEdit,
  *   cardApi?: CardApiEdit,
@@ -70,6 +71,7 @@ import { keepFormat } from './keep-format.js';
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, views: NodeViews, screen?: number }} CardViewsEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, compact: boolean, screen?: number }} CardSwitchEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, view: import('#lib/widgets/storage/views.js').StorageView, screen?: number }} CardStorageEdit
+ * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, view: import('#lib/widgets/git/views.js').GitViewPref, screen?: number }} CardGitEdit
  * @typedef {{ size?: string, groupBy?: boolean, compactPods?: boolean, usage?: boolean, usageBar?: boolean, sort?: string }} ServicesOptions
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, options: ServicesOptions, screen?: number }} CardServicesEdit
  * @typedef {{ desk: string, layout: 'desktop' | 'wide', index: number, type: string, hide: string[], screen?: number }} CardHideEdit
@@ -792,6 +794,23 @@ function writeCardStorage(doc, { desk, layout, index, view, screen }) {
 }
 
 /**
+ * Vue d'une carte Git (`options.view`), réglée dans sa roue crantée ; `auto` est le défaut et s'efface.
+ * @param {import('yaml').Document} doc
+ * @param {CardGitEdit} edit
+ */
+function writeCardGit(doc, { desk, layout, index, view, screen }) {
+	const { card } = findCard(doc, { desk, layout, index, type: 'git', screen });
+	const options = card.get('options', true);
+	if (view !== 'auto') {
+		if (isMap(options)) options.set('view', view);
+		else card.set('options', doc.createNode({ view }, { flow: true }));
+	} else if (isMap(options)) {
+		options.delete('view');
+		if (!options.items.length) card.delete('options');
+	}
+}
+
+/**
  * Ports surveillés d'un switch SNMP (`providers.<source>.watch`), cochés depuis sa carte.
  * @param {import('yaml').Document} doc
  * @param {{ source: string, watch: string[] }} edit
@@ -962,6 +981,7 @@ export function applyEdits(text, edits) {
 	if (edits.cardViews) writeCardViews(doc, edits.cardViews);
 	if (edits.cardSwitch) writeCardSwitch(doc, edits.cardSwitch);
 	if (edits.cardStorage) writeCardStorage(doc, edits.cardStorage);
+	if (edits.cardGit) writeCardGit(doc, edits.cardGit);
 	if (edits.cardServices) writeCardServices(doc, edits.cardServices);
 	if (edits.cardHide) writeCardHide(doc, edits.cardHide);
 	if (edits.cardApi) writeCardApi(doc, edits.cardApi);

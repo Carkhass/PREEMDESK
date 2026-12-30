@@ -3919,6 +3919,8 @@ export const UI_EN = {
 		'Cached data (GitHub temporarily unreachable).',
 	'Sans jeton : budget local atteint (< 50 req/h), reprise au prochain créneau.':
 		'No token: local budget reached (< 50 req/h), resuming next window.',
+	'Sans jeton : activité mise de côté pour préserver commits et état de main (<= 48 req/h).':
+		'No token: activity paused to preserve commits and main status (<= 48 req/h).',
 	'indique au moins un dépôt au format propriétaire/nom':
 		'enter at least one repository in owner/name format',
 	'dépôt invalide : attendu propriétaire/nom': 'invalid repository: expected owner/name',

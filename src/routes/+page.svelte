@@ -2697,7 +2697,7 @@
 	 * cette carte seule, en une écriture même s'il en touche plusieurs. Rend le refus du serveur, ou une
 	 * chaîne vide.
 	 * @param {any} slot
-	 * @param {Partial<Record<'cardCams' | 'cardEvery' | 'cardRange' | 'cardRefresh' | 'cardMachines' | 'cardInterfaces' | 'cardViews' | 'cardSwitch' | 'cardStorage' | 'cardServices' | 'cardHide' | 'cardEntities' | 'cardAlerts' | 'cardApi' | 'cardFrame', Record<string, unknown>>>} edits
+	 * @param {Partial<Record<'cardCams' | 'cardEvery' | 'cardRange' | 'cardRefresh' | 'cardMachines' | 'cardInterfaces' | 'cardViews' | 'cardSwitch' | 'cardStorage' | 'cardGit' | 'cardServices' | 'cardHide' | 'cardEntities' | 'cardAlerts' | 'cardApi' | 'cardFrame', Record<string, unknown>>>} edits
 	 */
 	async function writeCard(slot, edits) {
 		const { at, labelCard } = placeOf(slot);
@@ -3024,6 +3024,9 @@
 							: undefined}
 						onstorage={slot.type === 'storage' && active && data.edit.enabled && !editing
 							? (/** @type {{ view: string }} */ choice) => writeCard(slot, { cardStorage: choice })
+							: undefined}
+						ongit={slot.type === 'git' && active && data.edit.enabled && !editing
+							? (/** @type {{ view: string }} */ choice) => writeCard(slot, { cardGit: choice })
 							: undefined}
 						onwatch={slot.type === 'switch' && data.edit.enabled && !editing && sourceNameOf(slot)
 							? (/** @type {string[]} */ watch) =>

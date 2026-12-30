@@ -38,7 +38,7 @@ import { t } from '#lib/i18n/t.js';
  *   href: string | null
  * }} GitCommit
  * @typedef {{
- *   status: 'ok' | 'pending' | 'unavailable' | 'unloaded',
+ *   status: 'ok' | 'pending' | 'budget' | 'unavailable' | 'unloaded',
  *   weeks26: number[],
  *   total12: number,
  *   total26: number
