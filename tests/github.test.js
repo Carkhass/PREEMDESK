@@ -1287,3 +1287,266 @@ test('point 8 : hors LAN, note, rateLimited et rateResetAt sont toujours neutres
 	assert.equal(screened?.rateResetAt, null);
 	assert.equal(screened?.stale, false);
 });
+
+test('point 13 : aucun ETag gardé après éviction (401, 403, 404 et 202) ; rétablissement dès le 1er essai', async () => {
+	for (const failCode of /** @type {const} */ ([401, 403, 404])) {
+		let state = 'ok';
+		const srv = await startFakeGitHub((req, res) => {
+			const url = req.url ?? '/';
+			if (state === 'fail') {
+				res.writeHead(failCode, { 'content-type': 'application/json', etag: '"etag-err"' });
+				return res.end(JSON.stringify({ message: `HTTP ${failCode}` }));
+			}
+			// Serveur qui renvoie systématiquement 304 si le client envoie un If-None-Match connu
+			if (url === '/repos/nova/secret-lab') {
+				if (req.headers['if-none-match'] === '"etag-meta-v1"') {
+					res.writeHead(304, { etag: '"etag-meta-v1"' });
+					return res.end();
+				}
+				res.writeHead(200, { 'content-type': 'application/json', etag: '"etag-meta-v1"' });
+				return res.end(
+					JSON.stringify({
+						private: true,
+						default_branch: 'main',
+						stargazers_count: 7,
+						open_issues_count: 1
+					})
+				);
+			}
+			if (url.includes('/actions/runs?branch=main')) {
+				if (req.headers['if-none-match'] === '"etag-runs-v1"') {
+					res.writeHead(304, { etag: '"etag-runs-v1"' });
+					return res.end();
+				}
+				res.writeHead(200, { 'content-type': 'application/json', etag: '"etag-runs-v1"' });
+				return res.end(
+					JSON.stringify({
+						workflow_runs: [
+							{
+								id: 401,
+								workflow_id: 1,
+								name: 'Main Tests',
+								event: 'push',
+								head_branch: 'main',
+								head_repository: { full_name: 'nova/secret-lab' },
+								head_sha: 'aaaaaaa000000000000000000000000000000000',
+								status: 'completed',
+								conclusion: 'failure',
+								updated_at: '2026-12-30T01:00:00Z'
+							}
+						]
+					})
+				);
+			}
+			if (url.includes('/stats/commit_activity')) {
+				if (state === 'pending') {
+					res.writeHead(202, { 'content-type': 'application/json', etag: '"etag-202"' });
+					return res.end('{}');
+				}
+				if (req.headers['if-none-match'] === '"etag-202"') {
+					res.writeHead(304, { etag: '"etag-202"' });
+					return res.end();
+				}
+				res.writeHead(200, { 'content-type': 'application/json', etag: '"etag-act-v1"' });
+				return res.end(
+					JSON.stringify(Array.from({ length: 52 }, () => ({ days: [1, 0, 0, 0, 0, 0, 0] })))
+				);
+			}
+			res.writeHead(200, { 'content-type': 'application/json' });
+			res.end(url.includes('/actions/runs') ? '{"workflow_runs":[]}' : '[]');
+		});
+
+		try {
+			let now = Date.parse('2026-12-30T02:00:00Z');
+			const client = createGitHub(
+				{ repos: ['nova/secret-lab'], key: 'ghp_secret_123' },
+				{ baseUrl: srv.url, now: () => now }
+			);
+
+			// 1. Lecture initiale réussie (ETags en cache, main en échec)
+			const r1 = await client.read({ repo: 'nova/secret-lab' });
+			assert.equal(r1.repos[0].error, null, `HTTP ${failCode} étape 1`);
+			assert.equal(r1.repos[0].mainCi, 'fail', `HTTP ${failCode} étape 1 mainCi`);
+
+			// 2. Refus (401 / 403 / 404) après expiration TTL méta (16 min)
+			state = 'fail';
+			now += 16 * 60_000;
+			const r2 = await client.read({ repo: 'nova/secret-lab' });
+			assert.ok(r2.repos[0].error !== null, `HTTP ${failCode} étape 2 doit évincer`);
+
+			// 3. Rétablissement après expiration du backoff / TTL (20 min) :
+			// ne doit PAS envoyer If-None-Match sans goodData -> redevient lisible et mainCi='fail' dès le 1er essai !
+			state = 'ok';
+			now += 20 * 60_000;
+			const r3 = await client.read({ repo: 'nova/secret-lab' });
+			assert.equal(r3.repos[0].error, null, `HTTP ${failCode} rétablissement immédiat attendu`);
+			assert.equal(
+				r3.repos[0].mainCi,
+				'fail',
+				`HTTP ${failCode} mainCi doit redevenir fail au rétablissement`
+			);
+		} finally {
+			await srv.close();
+		}
+	}
+
+	// Cas 202 pending : un ETag renvoyé sur 202 sans goodData ne doit jamais bloquer le retour en 200
+	let actState = 'pending';
+	const srv202 = await startFakeGitHub((req, res) => {
+		const url = req.url ?? '/';
+		if (url === '/repos/nova/holo-relay') {
+			res.writeHead(200, { 'content-type': 'application/json' });
+			return res.end(
+				JSON.stringify({
+					private: false,
+					default_branch: 'main',
+					stargazers_count: 10,
+					open_issues_count: 0
+				})
+			);
+		}
+		if (url.includes('/stats/commit_activity')) {
+			if (actState === 'pending') {
+				res.writeHead(202, { 'content-type': 'application/json', etag: '"etag-pending"' });
+				return res.end('{}');
+			}
+			if (req.headers['if-none-match'] === '"etag-pending"') {
+				res.writeHead(304, { etag: '"etag-pending"' });
+				return res.end();
+			}
+			res.writeHead(200, { 'content-type': 'application/json', etag: '"etag-act-ok"' });
+			return res.end(
+				JSON.stringify(Array.from({ length: 52 }, () => ({ days: [1, 1, 0, 0, 0, 0, 0] })))
+			);
+		}
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(url.includes('/actions/runs') ? '{"workflow_runs":[]}' : '[]');
+	});
+	try {
+		let now = Date.parse('2026-12-30T02:00:00Z');
+		const client = createGitHub(
+			{ repos: ['nova/holo-relay'], key: 'ghp_ok' },
+			{ baseUrl: srv202.url, now: () => now }
+		);
+		const p1 = await client.read({ repo: 'nova/holo-relay' });
+		assert.equal(p1.repos[0].activity.status, 'pending');
+		actState = 'ok';
+		now += 3 * 60_000;
+		const p2 = await client.read({ repo: 'nova/holo-relay' });
+		assert.equal(p2.repos[0].activity.status, 'ok');
+	} finally {
+		await srv202.close();
+	}
+});
+
+test('point 14 : workflow encore en cours sur le commit B garde son échec du commit A ; workflow supprimé ne compte pas', () => {
+	// 1. Commit A (Tests fail, Lint ok) + Commit B (Lint ok, Tests en cours) -> fail !
+	const runningOnB = mapGitHubRuns(
+		{
+			workflow_runs: [
+				{
+					id: 21,
+					workflow_id: 1,
+					name: 'Tests',
+					event: 'push',
+					head_branch: 'main',
+					head_repository: { full_name: 'nova/holo-relay' },
+					head_sha: 'bbbbbbb000000000000000000000000000000000',
+					status: 'in_progress',
+					conclusion: null,
+					updated_at: '2026-12-30T02:05:00Z'
+				},
+				{
+					id: 20,
+					workflow_id: 2,
+					name: 'Lint',
+					event: 'push',
+					head_branch: 'main',
+					head_repository: { full_name: 'nova/holo-relay' },
+					head_sha: 'bbbbbbb000000000000000000000000000000000',
+					status: 'completed',
+					conclusion: 'success',
+					updated_at: '2026-12-30T02:04:00Z'
+				},
+				{
+					id: 11,
+					workflow_id: 1,
+					name: 'Tests',
+					event: 'push',
+					head_branch: 'main',
+					head_repository: { full_name: 'nova/holo-relay' },
+					head_sha: 'aaaaaaa000000000000000000000000000000000',
+					status: 'completed',
+					conclusion: 'failure',
+					updated_at: '2026-12-30T01:00:00Z'
+				},
+				{
+					id: 10,
+					workflow_id: 2,
+					name: 'Lint',
+					event: 'push',
+					head_branch: 'main',
+					head_repository: { full_name: 'nova/holo-relay' },
+					head_sha: 'aaaaaaa000000000000000000000000000000000',
+					status: 'completed',
+					conclusion: 'success',
+					updated_at: '2026-12-30T01:00:00Z'
+				}
+			]
+		},
+		'nova',
+		'holo-relay',
+		'main'
+	);
+	assert.equal(
+		mainBranchCi(runningOnB),
+		'fail',
+		'Tests en cours sur B doit garder son échec de A sans fermer l’alerte'
+	);
+
+	// 2. Puis Tests passe au vert sur B -> ok !
+	const greenOnB = runningOnB.map((r) =>
+		r.id === '21' ? { ...r, status: /** @type {const} */ ('ok') } : r
+	);
+	assert.equal(mainBranchCi(greenOnB), 'ok');
+
+	// 3. Workflow supprimé (rouge sur A, absent sur B où seul Lint tourne et réussit) -> ok !
+	const removedWorkflow = mapGitHubRuns(
+		{
+			workflow_runs: [
+				{
+					id: 30,
+					workflow_id: 2,
+					name: 'Lint',
+					event: 'push',
+					head_branch: 'main',
+					head_repository: { full_name: 'nova/holo-relay' },
+					head_sha: 'bbbbbbb000000000000000000000000000000000',
+					status: 'completed',
+					conclusion: 'success',
+					updated_at: '2026-12-30T02:04:00Z'
+				},
+				{
+					id: 12,
+					workflow_id: 99,
+					name: 'Legacy Removed',
+					event: 'push',
+					head_branch: 'main',
+					head_repository: { full_name: 'nova/holo-relay' },
+					head_sha: 'aaaaaaa000000000000000000000000000000000',
+					status: 'completed',
+					conclusion: 'failure',
+					updated_at: '2026-12-30T01:00:00Z'
+				}
+			]
+		},
+		'nova',
+		'holo-relay',
+		'main'
+	);
+	assert.equal(
+		mainBranchCi(removedWorkflow),
+		'ok',
+		'un workflow supprimé absent du commit récent B ne compte pas'
+	);
+});

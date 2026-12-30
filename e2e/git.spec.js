@@ -1055,3 +1055,70 @@ test('visite de l’extérieur : privé et inconnu absents de TOUS les chemins, 
 		greenAlerts.data.alerts.some((/** @type {any} */ a) => a.id === 'git:nova/holo-relay')
 	).toBe(false);
 });
+
+test('point 15 : au doigt (pointer: coarse), bouton +N et lignes condensées >= 44 px sans rognage', async ({
+	browser
+}) => {
+	state.mainFail = true;
+	await setConfig({
+		title: 'GIT//TOUCH',
+		locale: 'fr-FR',
+		appearance: { theme: 'jaune', background: 'oled', cards: 'holo' },
+		providers: {
+			github: {
+				repos: [
+					'nova/holo-relay',
+					'nova/pulse-agent',
+					'kestrel/net-probe',
+					'nova/backup-kit',
+					'kestrel/wake-lan',
+					'orbital/synth-themes',
+					'nova/edge-proxy',
+					'nova/mesh-dns'
+				],
+				key: '${GITHUB_TOKEN}',
+				severity: 'warning'
+			}
+		},
+		layouts: {
+			desktop: { columns: ['1fr'], widgets: [{ type: 'git', col: 1 }] },
+			desks: []
+		}
+	});
+
+	const touchCtx = await browser.newContext({
+		hasTouch: true,
+		isMobile: true,
+		viewport: { width: 390, height: 700 }
+	});
+	try {
+		const page = await touchCtx.newPage();
+		await page.goto(`${baseUrl}/`);
+		await expect(page.locator('.git-panel .small-row').first()).toBeVisible();
+		// Fixe la hauteur de carte à 440 px pour forcer l'apparition du bouton +N au doigt
+		await page.locator('.git-panel').evaluate((el) => {
+			/** @type {HTMLElement} */ (el).style.height = '440px';
+		});
+		await page.waitForTimeout(200);
+
+		const moreBtn = page.locator('.git-panel .small-more-btn');
+		await expect(moreBtn).toBeVisible();
+		const moreBox = await moreBtn.boundingBox();
+		expect(moreBox?.height ?? 0, 'bouton +N tactile doit faire >= 44 px').toBeGreaterThanOrEqual(
+			44
+		);
+
+		const condensed = page.locator('.git-panel .small-row.is-condensed');
+		const cCount = await condensed.count();
+		for (let i = 0; i < cCount; i += 1) {
+			const box = await condensed.nth(i).boundingBox();
+			expect(box?.height ?? 0, `ligne condensée #${i} tactile >= 44 px`).toBeGreaterThanOrEqual(44);
+		}
+
+		const audit = await auditGitCard(page);
+		expect(audit.panelOverflowY, 'aucun rognage vertical au doigt').toBeLessThanOrEqual(2);
+		expect(audit.panelOverflowX, 'aucun débordement horizontal au doigt').toBeLessThanOrEqual(2);
+	} finally {
+		await touchCtx.close();
+	}
+});

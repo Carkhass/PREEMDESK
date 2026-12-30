@@ -260,41 +260,53 @@ export function mapGitHubRuns(payload, owner, name, defaultBranch) {
 }
 
 /**
- * Retient la dernière exécution terminée de CHAQUE workflow sur le commit le plus récent de `main`
- * ayant des exécutions terminées.
+ * Retient, pour chaque workflow présent sur le commit le plus récent de `main`, sa dernière exécution :
+ * - si un workflow tourne encore (`running`) sur ce commit récent, on reprend sa dernière exécution
+ *   terminée sur un commit précédent de `main` (évite une fausse fin de panne pendant qu'il tourne) ;
+ * - un workflow absent du commit récent (ex. workflow supprimé) ne compte plus.
  * @param {GitRun[]} runs
  * @returns {GitRun[]}
  */
 export function latestMainWorkflowRuns(runs) {
-	const mainRuns = runs.filter((run) => run.isMain);
-	const finished = mainRuns
-		.filter((run) => run.status !== 'running')
-		.sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
-	if (!finished.length) return [];
-	const latestSha = finished[0].sha;
-	const onLatestCommit = latestSha ? finished.filter((run) => run.sha === latestSha) : finished;
+	const mainRuns = runs.filter((run) => run.isMain).sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
+	if (!mainRuns.length) return [];
+	const latestSha = mainRuns[0].sha;
+	const onLatestCommit = latestSha ? mainRuns.filter((run) => run.sha === latestSha) : mainRuns;
 	/** @type {Map<string, GitRun>} */
 	const byWorkflow = new Map();
 	for (const run of onLatestCommit) {
 		const key = run.workflowId || run.name;
 		if (!byWorkflow.has(key)) byWorkflow.set(key, run);
 	}
-	return [...byWorkflow.values()];
+	/** @type {GitRun[]} */
+	const resolved = [];
+	for (const [key, run] of byWorkflow) {
+		if (run.status !== 'running') {
+			resolved.push(run);
+		} else {
+			// Workflow en cours sur le commit récent : reprendre sa dernière exécution terminée sur `main`.
+			const prevFinished = mainRuns.find(
+				(r) => (r.workflowId || r.name) === key && r.status !== 'running'
+			);
+			resolved.push(prevFinished ?? run);
+		}
+	}
+	return resolved;
 }
 
 /**
- * État CI de la branche principale : sur le commit le plus récent de `main` ayant des actions terminées,
- * dernière exécution de CHAQUE workflow ; un seul échec suffit.
+ * État CI de la branche principale : sur le commit le plus récent de `main`, dernière exécution de
+ * CHAQUE workflow (avec repli sur sa dernière exécution terminée si un workflow tourne encore) ;
+ * un seul échec suffit.
  * @param {GitRun[]} runs
  * @returns {CiState}
  */
 export function mainBranchCi(runs) {
-	const mainRuns = runs.filter((run) => run.isMain);
-	if (!mainRuns.length) return 'none';
 	const perWorkflow = latestMainWorkflowRuns(runs);
-	if (!perWorkflow.length) return 'running';
+	if (!perWorkflow.length) return 'none';
 	if (perWorkflow.some((run) => run.status === 'fail')) return 'fail';
 	if (perWorkflow.some((run) => run.status === 'ok')) return 'ok';
+	if (perWorkflow.some((run) => run.status === 'running')) return 'running';
 	return 'none';
 }
 

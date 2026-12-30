@@ -111,11 +111,22 @@
 		}
 	}
 
-	// Taille réelle de la carte (largeur ET hauteur)
+	// Taille réelle de la carte (largeur ET hauteur) + détection du pointeur tactile (cible >= 44 px)
 	let hostWidth = $state(0);
 	let hostHeight = $state(0);
 	let smallListHeight = $state(0);
 	let smallListWidth = $state(0);
+	let isCoarse = $state(false);
+	$effect(() => {
+		if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+		const mq = window.matchMedia('(pointer: coarse)');
+		const update = () => {
+			isCoarse = mq.matches;
+		};
+		update();
+		mq.addEventListener?.('change', update);
+		return () => mq.removeEventListener?.('change', update);
+	});
 
 	const mode = $derived(gitCardMode(hostWidth, hostHeight));
 	const isOutside = $derived(Boolean(activeData?.outside));
@@ -166,8 +177,10 @@
 				: t('TRAFIC · 14 J')
 	);
 
-	// Planification de la petite carte (hauteur réelle) et plafonds de la grande carte
-	const smallPlan = $derived(planSmallRows(repos, smallListHeight, smallListWidth || hostWidth));
+	// Planification de la petite carte (hauteur réelle + cible tactile 44 px au doigt) et plafonds de la grande carte
+	const smallPlan = $derived(
+		planSmallRows(repos, smallListHeight, smallListWidth || hostWidth, { coarse: isCoarse })
+	);
 	const largeCounts = $derived(
 		planLargeCounts(mode === 'narrow' ? 'narrow' : 'wide', hostHeight, {
 			bothHidden: bothHidden || commitsOnRight
@@ -1241,7 +1254,8 @@
 		min-height: 34px;
 	}
 	@media (pointer: coarse) {
-		.small-row.is-condensed {
+		.small-row.is-condensed,
+		.small-more-btn {
 			min-height: 44px;
 		}
 	}

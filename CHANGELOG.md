@@ -11,6 +11,11 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   `x-ratelimit-reset`, isolation des pannes par bloc (`403`, `202`, `404`, JSON invalide, taille bornée). Hors LAN,
   les dépôts privés ou de visibilité inconnue disparaissent de tous les chemins (carte, alertes, historique) et le
   trafic ne part jamais ; aucune donnée Git n’entre dans l’assistant, MCP, la boîte noire ni les bilans.
+- **Correctifs ETag, workflows en cours et cibles tactiles Git.** Suppression systématique de l’ETag lors d’une
+  éviction (`401`/`403`/`404`) et `If-None-Match` envoyé uniquement si `goodData` existe (y compris après `202`) ;
+  repli sur la dernière exécution terminée de `main` pour un workflow encore en cours sur un nouveau commit (les
+  workflows supprimés ne comptent plus) ; cible tactile `>= 44 px` rétablie sur `.small-more-btn` sous
+  `@media (pointer: coarse)` et prise en compte dans `planSmallRows`.
 - **Finitions d’affichage et robustesse clavier de la carte Git.** Remplissage maximal selon la hauteur réelle en
   petite carte et carte étroite 1080p avec mention `+N` dès qu’un élément est masqué ; déplacement automatique des
   derniers commits en colonne droite sous l’activité lorsque le trafic est absent (masqué, 403 ou visite extérieure) ;

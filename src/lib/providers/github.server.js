@@ -365,18 +365,12 @@ export function createGitHub(config, options = {}) {
 	/** @type {Promise<void> | null} */
 	let authProbeInFlight = null;
 
-	/** Évince du cache les entrées liées à un dépôt (ex. vrai 404/401/403 sur ses métadonnées). @param {string} slug */
+	/** Évince du cache les entrées liées à un dépôt (ex. vrai 404/401/403 sur ses métadonnées), ETag compris. @param {string} slug */
 	function evictRepoCache(slug) {
 		const prefix = `/repos/${slug}`;
 		for (const key of [...cache.keys()]) {
 			if (key === prefix || key.startsWith(`${prefix}/`)) {
-				const existing = cache.get(key);
-				if (existing) {
-					delete existing.goodData;
-					delete existing.goodAt;
-					existing.data = null;
-					existing.stale = false;
-				}
+				cache.delete(key);
 			}
 		}
 	}
@@ -464,11 +458,12 @@ export function createGitHub(config, options = {}) {
 			if (!hasToken) {
 				anonCallTimes.push(nowFn());
 			}
+			const hasGoodData = entry?.goodData !== undefined;
 			const res = await githubFetch({
 				baseUrl,
 				path,
 				token,
-				etag: entry?.etag,
+				etag: hasGoodData ? entry.etag : undefined,
 				requestFn,
 				timeoutMs: options.timeoutMs,
 				maxBytes: options.maxBytes
@@ -476,12 +471,12 @@ export function createGitHub(config, options = {}) {
 
 			const finishedAt = nowFn();
 			const rawEtag = res.headers?.etag;
-			const nextEtag =
-				typeof rawEtag === 'string' ? rawEtag : Array.isArray(rawEtag) ? rawEtag[0] : entry?.etag;
+			const resEtag =
+				typeof rawEtag === 'string' ? rawEtag : Array.isArray(rawEtag) ? rawEtag[0] : undefined;
 
 			if (res.kind === 'ratelimit') {
 				rateBlockedUntil = Math.max(rateBlockedUntil, parseRateReset(res.headers, finishedAt));
-				if (entry?.goodData !== undefined) {
+				if (hasGoodData) {
 					cache.set(path, {
 						...entry,
 						at: finishedAt,
@@ -517,7 +512,7 @@ export function createGitHub(config, options = {}) {
 				return { kind: 'unauthorized', data: null, stale: false, fromCache: false };
 			}
 
-			if (res.kind === 'not_modified' && entry && entry.goodData !== undefined) {
+			if (res.kind === 'not_modified' && hasGoodData) {
 				if (hasToken) {
 					authFailed = false;
 					authVerified = true;
@@ -527,7 +522,7 @@ export function createGitHub(config, options = {}) {
 					...entry,
 					at: finishedAt,
 					ttl,
-					etag: nextEtag,
+					etag: resEtag ?? entry.etag,
 					kind: 'ok',
 					data: entry.goodData,
 					goodAt: finishedAt,
@@ -547,7 +542,7 @@ export function createGitHub(config, options = {}) {
 				const stored = {
 					at: finishedAt,
 					ttl,
-					etag: nextEtag,
+					etag: resEtag,
 					kind: 'ok',
 					data: res.data,
 					goodData: res.data,
@@ -563,11 +558,11 @@ export function createGitHub(config, options = {}) {
 				const stored = {
 					at: finishedAt,
 					ttl: ttls.pending,
-					etag: nextEtag,
+					etag: hasGoodData ? entry.etag : undefined,
 					kind: 'pending',
 					data: null,
-					goodData: entry?.goodData,
-					goodAt: entry?.goodAt,
+					goodData: hasGoodData ? entry.goodData : undefined,
+					goodAt: hasGoodData ? entry.goodAt : undefined,
 					failures: 0,
 					stale: false
 				};
@@ -580,7 +575,7 @@ export function createGitHub(config, options = {}) {
 			if (TRANSIENT_KINDS.has(res.kind)) {
 				const failures = (entry?.failures ?? 0) + 1;
 				const waitMs = errorBackoffMs(failures);
-				if (entry?.goodData !== undefined) {
+				if (hasGoodData) {
 					cache.set(path, {
 						...entry,
 						at: finishedAt,
@@ -607,18 +602,17 @@ export function createGitHub(config, options = {}) {
 				return { kind: res.kind, data: null, stale: false, fromCache: false };
 			}
 
-			// Vrai 404 ou 403 sur les métadonnées d'un dépôt : évince toute donnée privée précédente.
+			// Vrai 404 ou 403 sur les métadonnées d'un dépôt : évince toute donnée privée précédente (ETag compris).
 			if (opts.isMeta && opts.slug && (res.kind === 'not_found' || res.kind === 'forbidden')) {
 				evictRepoCache(opts.slug);
 			}
 
-			// Toutes les autres erreurs (403, 404, 422, redirect, invalid) sont mises en cache pour éviter toute rafale.
+			// Toutes les autres erreurs (403, 404, 422, redirect, invalid) sont mises en cache sans ETag pour éviter toute rafale ou 304 orphelin.
 			const failures = (entry?.failures ?? 0) + 1;
 			const waitMs = opts.cacheErrors?.has(res.kind) ? ttl : errorBackoffMs(failures);
 			cache.set(path, {
 				at: finishedAt,
 				ttl: waitMs,
-				etag: nextEtag,
 				kind: res.kind,
 				data: null,
 				failures,

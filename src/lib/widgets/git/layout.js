@@ -60,15 +60,18 @@ export function sortGitRepos(repos) {
 }
 
 /**
- * Estimation prudente de la hauteur d'une ligne en petite carte (en px), selon la largeur disponible.
- * À 360 px, le titre et les pastilles peuvent passer sur 2 lignes : on le compte pour ne jamais rogner le bas.
+ * Estimation de la hauteur d'une ligne en petite carte (en px), selon la largeur et le pointeur.
+ * Au doigt (`coarse: true`), les cibles tactiles respectent >= 44 px (lignes compactes et bouton +N).
  * @param {GitRepo} repo
  * @param {'full' | 'compact'} density
  * @param {number} width
+ * @param {{ coarse?: boolean }} [opts]
  */
-export function estimateSmallRowHeight(repo, density, width) {
+export function estimateSmallRowHeight(repo, density, width, opts = {}) {
 	const narrow = width > 0 && width < 380;
+	const coarse = Boolean(opts.coarse);
 	if (density === 'compact') {
+		if (coarse) return 44;
 		return narrow ? 38 : 36;
 	}
 	const hasPrRow = repo.conflictCount > 0 || repo.reviewCount > 0;
@@ -77,26 +80,29 @@ export function estimateSmallRowHeight(repo, density, width) {
 	const prH = hasPrRow ? 22 : 0;
 	const commitH = hasCommit ? 19 : 0;
 	const padAndGaps = 14 + (prH ? 3 : 0) + (commitH ? 3 : 0);
-	return Math.max(42, topH + prH + commitH + padAndGaps);
+	return Math.max(coarse ? 44 : 42, topH + prH + commitH + padAndGaps);
 }
 
 const SMALL_GAP = 5;
 const MORE_BTN_H = 38;
+const MORE_BTN_COARSE_H = 44;
 
 /**
  * Calcule la hauteur totale d'un plan de lignes.
  * @param {SmallRowPlan[]} rows
  * @param {number} width
  * @param {boolean} withMore
+ * @param {{ coarse?: boolean }} [opts]
  */
-function planHeight(rows, width, withMore) {
+function planHeight(rows, width, withMore, opts = {}) {
 	const count = rows.length + (withMore ? 1 : 0);
 	if (!count) return 0;
 	const rowsH = rows.reduce(
-		(sum, item) => sum + estimateSmallRowHeight(item.repo, item.density, width),
+		(sum, item) => sum + estimateSmallRowHeight(item.repo, item.density, width, opts),
 		0
 	);
-	return rowsH + (withMore ? MORE_BTN_H : 0) + Math.max(0, count - 1) * SMALL_GAP;
+	const moreH = opts.coarse ? MORE_BTN_COARSE_H : MORE_BTN_H;
+	return rowsH + (withMore ? moreH : 0) + Math.max(0, count - 1) * SMALL_GAP;
 }
 
 /**
@@ -132,9 +138,10 @@ function buildOverflow(hidden) {
  * @param {GitRepo[]} rawRepos
  * @param {number} availHeight Hauteur utile de la liste en px (`0` = pas encore mesuré / hauteur libre).
  * @param {number} availWidth Largeur utile de la liste en px.
+ * @param {{ coarse?: boolean }} [opts]
  * @returns {{ rows: SmallRowPlan[], overflow: SmallOverflow | null }}
  */
-export function planSmallRows(rawRepos, availHeight, availWidth) {
+export function planSmallRows(rawRepos, availHeight, availWidth, opts = {}) {
 	const sorted = sortGitRepos(rawRepos);
 	if (!sorted.length) return { rows: [], overflow: null };
 
@@ -148,7 +155,7 @@ export function planSmallRows(rawRepos, availHeight, availWidth) {
 
 	// 1. Essai tout en entier (`full`).
 	const allFull = sorted.map((repo) => ({ repo, density: /** @type {const} */ ('full') }));
-	if (planHeight(allFull, availWidth, false) <= availHeight) {
+	if (planHeight(allFull, availWidth, false, opts) <= availHeight) {
 		return { rows: allFull, overflow: null };
 	}
 
@@ -157,20 +164,20 @@ export function planSmallRows(rawRepos, availHeight, availWidth) {
 
 	// 2. Toutes les actions en `full` + autant de calmes en `compact` que possible.
 	const fullActions = actionRepos.map((repo) => ({ repo, density: /** @type {const} */ ('full') }));
-	if (planHeight(fullActions, availWidth, calmRepos.length > 0) <= availHeight) {
+	if (planHeight(fullActions, availWidth, calmRepos.length > 0, opts) <= availHeight) {
 		// Peut-on faire tenir TOUS les calmes en `compact` sans bouton +N ?
 		const allCalmCompact = [
 			...fullActions,
 			...calmRepos.map((repo) => ({ repo, density: /** @type {const} */ ('compact') }))
 		];
-		if (planHeight(allCalmCompact, availWidth, false) <= availHeight) {
+		if (planHeight(allCalmCompact, availWidth, false, opts) <= availHeight) {
 			// Remplit d'abord la hauteur libre en redéployant les calmes du haut vers le bas en `full`.
 			const upgraded = allCalmCompact.map((item) => ({ ...item }));
 			for (let i = fullActions.length; i < upgraded.length; i += 1) {
 				const candidate = upgraded.map((item, idx) =>
 					idx === i ? { ...item, density: /** @type {const} */ ('full') } : item
 				);
-				if (planHeight(candidate, availWidth, false) <= availHeight) {
+				if (planHeight(candidate, availWidth, false, opts) <= availHeight) {
 					upgraded[i].density = 'full';
 				} else {
 					break;
@@ -185,7 +192,7 @@ export function planSmallRows(rawRepos, availHeight, availWidth) {
 		for (const repo of calmRepos) {
 			const remaining = calmRepos.length - (shownCalm + 1);
 			const next = [...rows, { repo, density: /** @type {const} */ ('compact') }];
-			if (planHeight(next, availWidth, remaining > 0) <= availHeight) {
+			if (planHeight(next, availWidth, remaining > 0, opts) <= availHeight) {
 				rows.push({ repo, density: 'compact' });
 				shownCalm += 1;
 			} else {
@@ -200,7 +207,7 @@ export function planSmallRows(rawRepos, availHeight, availWidth) {
 		repo,
 		density: /** @type {const} */ ('compact')
 	}));
-	if (planHeight(compactActions, availWidth, calmRepos.length > 0) <= availHeight) {
+	if (planHeight(compactActions, availWidth, calmRepos.length > 0, opts) <= availHeight) {
 		/** @type {SmallRowPlan[]} */
 		const rows = compactActions.map((item) => ({ ...item }));
 		// Si la place le permet, on redéploie les actions les plus urgentes (du haut vers le bas) en `full`
@@ -209,7 +216,7 @@ export function planSmallRows(rawRepos, availHeight, availWidth) {
 			const candidate = rows.map((r, idx) =>
 				idx === i ? { ...r, density: /** @type {const} */ ('full') } : r
 			);
-			if (planHeight(candidate, availWidth, calmRepos.length > 0) <= availHeight) {
+			if (planHeight(candidate, availWidth, calmRepos.length > 0, opts) <= availHeight) {
 				rows[i].density = 'full';
 			} else {
 				break;
@@ -220,7 +227,7 @@ export function planSmallRows(rawRepos, availHeight, availWidth) {
 		for (const repo of calmRepos) {
 			const remaining = calmRepos.length - (shownCalm + 1);
 			const next = [...rows, { repo, density: /** @type {const} */ ('compact') }];
-			if (planHeight(next, availWidth, remaining > 0) <= availHeight) {
+			if (planHeight(next, availWidth, remaining > 0, opts) <= availHeight) {
 				rows.push({ repo, density: 'compact' });
 				shownCalm += 1;
 			} else {
@@ -237,7 +244,7 @@ export function planSmallRows(rawRepos, availHeight, availWidth) {
 	for (const repo of sorted) {
 		const remaining = sorted.length - (shown + 1);
 		const next = [...rows, { repo, density: /** @type {const} */ ('compact') }];
-		if (planHeight(next, availWidth, remaining > 0) <= availHeight || rows.length === 0) {
+		if (planHeight(next, availWidth, remaining > 0, opts) <= availHeight || rows.length === 0) {
 			rows.push({ repo, density: 'compact' });
 			shown += 1;
 		} else {

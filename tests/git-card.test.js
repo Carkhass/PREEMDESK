@@ -236,3 +236,28 @@ test('point 10 & 11 : commits en colonne droite quand trafic masqué/absent et e
 	// Point 11 : espace après le point médian dans .pr-meta (jamais « ·\n{/if} » collé)
 	assert.doesNotMatch(src, /@\{pr\.author\}\s*·\s*\r?\n\s*\{\/if\}/);
 });
+
+test('point 15 : cible tactile >= 44 px pour .small-more-btn et planSmallRows en mode coarse', () => {
+	const src = readFileSync('src/lib/widgets/git/Component.svelte', 'utf8');
+	assert.match(
+		src,
+		/@media\s*\(pointer:\s*coarse\)[\s\S]*?\.small-more-btn[\s\S]*?min-height:\s*44px/,
+		'.small-more-btn doit garder min-height: 44px sous @media (pointer: coarse)'
+	);
+
+	// 8 dépôts dans 340 px utiles au doigt (lignes compactes 44 px + bouton +N 44 px + écarts 5 px) :
+	// 6 × 44 + 44 + 6 × 5 = 338 px <= 340 px (7 lignes compactes + bouton = 387 > 340 : ne doit pas déborder !)
+	const mixed = Array.from({ length: 8 }, (_, i) =>
+		makeRepo(`nova/r-${i}`, { mainCi: i === 0 ? 'fail' : 'ok', quiet: i >= 4 })
+	);
+	const plan = planSmallRows(mixed, 340, 360, { coarse: true });
+	const totalItems = plan.rows.length + (plan.overflow ? 1 : 0);
+	const minTouchHeight =
+		plan.rows.reduce((s, r) => s + (r.density === 'compact' ? 44 : 74), 0) +
+		(plan.overflow ? 44 : 0) +
+		Math.max(0, totalItems - 1) * 5;
+	assert.ok(
+		minTouchHeight <= 340,
+		`au doigt, la hauteur réelle (${minTouchHeight} px) ne doit pas dépasser 340 px`
+	);
+});
