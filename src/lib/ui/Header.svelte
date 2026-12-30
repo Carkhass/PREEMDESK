@@ -29,6 +29,7 @@
 	 *   editOff?: boolean,
 	 *   editing?: boolean,
 	 *   nav?: import('svelte').Snippet,
+	 *   alertChip?: import('svelte').Snippet,
 	 *   places?: Partial<Record<'logo' | 'desks' | 'tools' | 'clock', number | null>> | null,
 	 *   snapLines?: () => { starts: number[], ends: number[] },
 	 *   onplace?: (block: 'logo' | 'desks' | 'tools' | 'clock', value: number | null) => void,
@@ -61,6 +62,7 @@
 		editOff = false,
 		editing = false,
 		nav,
+		alertChip,
 		places = null,
 		outside = false,
 		snapLines = () => ({ starts: [], ends: [] }),
@@ -992,6 +994,7 @@
 			{/if}
 		</div>
 
+		<div class="mob-alert-host" inert={arranging}>{@render alertChip?.()}</div>
 		<div class="actions cw-chain" inert={arranging}>
 			{#if assistantPanel.available}
 				<button
@@ -1522,6 +1525,9 @@
 	.search-chain {
 		margin-right: -1rem;
 	}
+	.mob-alert-host {
+		display: none;
+	}
 	.actions > :first-child {
 		margin-left: -0.28rem;
 		padding-left: 1.05rem;
@@ -1707,9 +1713,14 @@
 		}
 		.head :global(.desks),
 		.search-chain,
+		.mob-alert-host,
 		.actions,
 		.admin {
 			order: 2;
+		}
+		.mob-alert-host:not(:empty) {
+			display: inline-flex;
+			align-items: center;
 		}
 		.demo {
 			order: 3;
@@ -1737,18 +1748,10 @@
 		.greet-word {
 			font-size: calc(1.6rem * var(--fit, 1));
 		}
-		/* L'onglet ALERTE est fixé en haut : l'en-tête descend d'autant pour que le titre reste lisible. */
-		:global(body:has(.alert-dock:not([hidden]))) .head {
-			padding-top: 5rem;
-		}
-		/* En bas, la plaque touche le bord du bas, et l'onglet ALERTE monte de ce bord. */
+		/* En bas, la plaque touche le bord du bas. */
 		.head.low {
 			margin: 0 -1.25rem -1rem;
 			padding: 1rem 1.25rem;
-		}
-		:global(body:has(.alert-dock:not([hidden]))) .head.low {
-			padding-top: 1rem;
-			padding-bottom: 5rem;
 		}
 	}
 	/* Téléphone : ni horloge (celle du téléphone suffit) ni recherche (trop peu de place pour mettre
@@ -1774,9 +1777,16 @@
 		.version:not(:has(.outside)) {
 			display: none;
 		}
+		.mob-alert-host:not(:empty) {
+			order: 0;
+			margin-left: auto;
+		}
 		.actions {
 			order: 0;
 			margin-left: auto;
+		}
+		.mob-alert-host:not(:empty) + .actions {
+			margin-left: 0;
 		}
 		/* Trop de desks pour une ligne : ils passent à la suivante, aucun ne se coupe au bord. */
 		.head :global(.desks) {
@@ -1784,19 +1794,15 @@
 			flex-wrap: wrap;
 			row-gap: 0.4rem;
 		}
+		.mob-alert-host {
+			display: none;
+		}
 		.actions > :first-child {
 			margin-left: 0;
 		}
 		/* Le badge du mode admin suit les desks : le titre garde sa ligne. */
 		.head:has(.admin) :global(.desks) {
 			flex-basis: calc(100% - 10rem);
-		}
-		:global(body:has(.alert-dock:not([hidden]))) .head {
-			padding-top: 4.2rem;
-		}
-		:global(body:has(.alert-dock:not([hidden]))) .head.low {
-			padding-top: 1rem;
-			padding-bottom: 4.2rem;
 		}
 	}
 	/* Vu de l'extérieur : un rappel discret que la page n'est qu'un affichage. */

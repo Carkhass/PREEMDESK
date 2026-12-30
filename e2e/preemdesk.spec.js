@@ -338,7 +338,7 @@ test.describe('Preemdesk E2E', () => {
 		}
 	});
 
-	test('languette ALERTE : ni sur la première carte ni sur les onglets de desks', async ({
+	test('pouls alerte critique : cible >= 32 px, ni sur la première carte ni sur les onglets de desks', async ({
 		page
 	}) => {
 		for (const [width, height] of [
@@ -351,27 +351,27 @@ test.describe('Preemdesk E2E', () => {
 			await page.goto('/?demo=1&desk=reseau&alerttest=1');
 			// Le bandeau de la démo éloigne les cartes : sans lui, comme chez un utilisateur.
 			await page.addStyleTag({ content: '.welcome-banner { display: none !important }' });
-			const tab = page.locator('.alert-dock .tab');
-			await expect(tab).toBeVisible();
+			const trigger = page.locator('.pulse-anchor .pulse-btn');
+			await expect(trigger).toBeVisible();
 			await expect(page.locator('.plateau-cell').first()).toBeVisible();
-			// Elle entre par le haut : mesurée en route, elle ne toucherait rien.
-			await tab.evaluate((element) =>
+			await trigger.evaluate((element) =>
 				Promise.all(element.getAnimations().map((animation) => animation.finished))
 			);
+			const triggerH = await trigger.evaluate((el) => el.getBoundingClientRect().height);
+			expect(triggerH, `${width} px hauteur cliquable >= 32 px`).toBeGreaterThanOrEqual(31.5);
 			for (const state of ['fermée', 'ouverte']) {
-				if (state === 'ouverte') await tab.click();
+				if (state === 'ouverte') await trigger.click();
 				await expect
 					.poll(
 						() =>
-							tab.evaluate((element) => {
+							trigger.evaluate((element) => {
 								const box = element.getBoundingClientRect();
-								const under = [...document.querySelectorAll('.plateau-cell, .desk-btn')].filter(
-									(other) => {
-										const r = other.getBoundingClientRect();
-										// La hauteur seule : une carte ou un onglet peut se trouver au centre chez un autre.
-										return r.width && r.top < box.bottom && r.bottom > box.top;
-									}
-								);
+								const under = [
+									...document.querySelectorAll('.plateau-cell, .desk-btn, .head .gear')
+								].filter((other) => {
+									const r = other.getBoundingClientRect();
+									return r.width && r.top < box.bottom - 0.5 && r.bottom > box.top + 0.5;
+								});
 								return under.length;
 							}),
 						{ message: `${width} px, ${state}`, timeout: 3000 }

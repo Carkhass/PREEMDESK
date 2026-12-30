@@ -4075,5 +4075,27 @@ export const UI_EN = {
 	'Dépôt indisponible.': 'Repository unavailable.',
 	'cette sem. : {n}': 'this wk: {n}',
 	'vue Git invalide : attendu auto, tiles, table ou detail':
-		'invalid Git view: expected auto, tiles, table or detail'
+		'invalid Git view: expected auto, tiles, table or detail',
+
+	// Alerte critique dans le trait du pouls & puce mobile
+	'alerte critique': 'critical alert',
+	'{name} HORS LIGNE': '{name} OFFLINE',
+	'{a} · {b} HORS LIGNE': '{a} · {b} OFFLINE',
+	'{name} RÉTABLI': '{name} RECOVERED',
+	'VOIR {num} {name} →': 'VIEW {num} {name} →',
+	'VOIR {name} →': 'VIEW {name} →',
+	ALLER: 'GO TO',
+	'Fermer la liste des alertes': 'Close alert list',
+	'Rouvrir {n} alertes critiques vues': {
+		one: 'Reopen {n} seen critical alert',
+		other: 'Reopen {n} seen critical alerts'
+	},
+	'{n} alertes critiques : {name}': {
+		one: '{n} critical alert: {name}',
+		other: '{n} critical alerts: {name}'
+	},
+	'{n} alertes critiques': {
+		one: '{n} critical alert',
+		other: '{n} critical alerts'
+	}
 };

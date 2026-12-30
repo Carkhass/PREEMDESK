@@ -1,0 +1,367 @@
+import { expect, test } from '@playwright/test';
+
+const DEMO = Number(process.env.E2E_PORT || '4174');
+const LIVE = `http://127.0.0.1:${DEMO + 1000}`;
+const FAKE = `http://127.0.0.1:${DEMO + 2000}`;
+
+const BASE_YAML = `title: ALERTE//E2E
+locale: fr-FR
+appearance:
+  theme: jaune
+  background: oled
+  cardTitle: straddle
+providers: {}
+services:
+  - group: Infra
+    items:
+      - { name: Plex, href: "http://127.0.0.1:9" }
+layouts:
+  desktop:
+    name: PRINCIPAL
+    columns: [1fr, 1fr]
+    widgets:
+      - { type: services, col: 1 }
+      - { type: alerts, col: 2 }
+  desks:
+    - id: reseau
+      name: RÉSEAU
+      columns: [1fr, 1fr]
+      widgets:
+        - { type: network, col: 1 }
+        - { type: lan, col: 2 }
+    - id: pouls
+      name: POULS
+      labels: {}
+`;
+
+/**
+ * Intercepte `/api/widgets/alerts` pour injecter dynamiquement une liste d'alertes critiques
+ * sans appeler aucun service réel.
+ * @param {import('@playwright/test').Page} page
+ * @param {{ current: any[] }} box
+ */
+async function mockAlerts(page, box) {
+	await page.route(/\/api\/widgets\/alerts(?:\?|$)/, async (route) => {
+		const response = await route.fetch();
+		const widget = await response.json();
+		await route.fulfill({
+			response,
+			json: {
+				...widget,
+				receivedAt: Date.now(),
+				age: 0,
+				data: { ...(widget.data ?? {}), alerts: box.current }
+			}
+		});
+	});
+	await page.route('**/api/alerts/see', async (route) => {
+		const body = route.request().postDataJSON();
+		box.current = box.current.map((a) => (a.id === body?.id ? { ...a, seen: true } : a));
+		await route.fulfill({ status: 200, json: { ok: true } });
+	});
+}
+
+/** Déclenche un rafraîchissement immédiat des widgets via visibilitychange. */
+async function refreshAlerts(page) {
+	await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+}
+
+test.describe('Alerte critique « Le pouls parle » (ordinateur)', () => {
+	test.use({ baseURL: LIVE });
+	let original = '';
+
+	/** @param {import('@playwright/test').Page} page @param {string} yaml */
+	async function configure(page, yaml) {
+		await page.request.put(`${FAKE}/config`, { data: yaml });
+		await page.waitForTimeout(900);
+	}
+
+	test.beforeEach(async ({ page }) => {
+		original = await (await page.request.get(`${FAKE}/config`)).text();
+		await configure(page, BASE_YAML);
+	});
+
+	test.afterEach(async ({ page }) => {
+		if (original) await configure(page, original);
+	});
+
+	test('0 px de décalage des cartes (avant / pendant / après), zéro recouvrement à 1460 / 1920 / 2560, clavier, vu puis rétabli', async ({
+		page
+	}) => {
+		test.setTimeout(120_000);
+		const alertsBox = { current: /** @type {any[]} */ ([]) };
+		await mockAlerts(page, alertsBox);
+
+		for (const [width, height] of [
+			[1460, 880],
+			[1920, 1080],
+			[2560, 1440]
+		]) {
+			alertsBox.current = [];
+			await page.setViewportSize({ width, height });
+			await page.goto('/?desk=main');
+			await expect(page.locator('.plateau-cell').first()).toBeVisible();
+
+			// Position exacte des cartes AVANT l'alerte
+			const topBefore = await page
+				.locator('.plateau-cell')
+				.first()
+				.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+
+			// Arrivée d'une panne critique (Plex hors ligne)
+			alertsBox.current = [
+				{
+					id: 'source:plex',
+					title: 'Plex ne répond plus',
+					meta: 'injoignable',
+					severity: 'critical',
+					ageMs: 120_000
+				}
+			];
+			await expect(async () => {
+				await refreshAlerts(page);
+				await expect(page.locator('.pulse-anchor .pulse-btn')).toBeVisible({ timeout: 1500 });
+			}).toPass({ timeout: 10_000 });
+
+			const trigger = page.locator('.pulse-anchor .pulse-btn');
+			await expect(trigger).toContainText(/Plex HORS LIGNE/i);
+			await expect(trigger).toContainText(/2 min/i);
+
+			// Position PENDANT l'alerte : 0 px de décalage !
+			const topDuring = await page
+				.locator('.plateau-cell')
+				.first()
+				.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+			expect(topDuring, `${width}×${height} : 0 px de décalage pendant alerte`).toBe(topBefore);
+
+			// Hauteur cliquable >= 32 px et zéro recouvrement avec cartes, titres (straddle inclus), onglets et boutons
+			const metrics = await trigger.evaluate((el) => {
+				const box = el.getBoundingClientRect();
+				const hits = [
+					...document.querySelectorAll('.plateau-cell, .card .title, .desk-btn, .head .gear')
+				].filter((other) => {
+					const r = other.getBoundingClientRect();
+					return (
+						r.width > 0 &&
+						r.height > 0 &&
+						r.top < box.bottom - 0.5 &&
+						r.bottom > box.top + 0.5 &&
+						r.left < box.right - 0.5 &&
+						r.right > box.left + 0.5
+					);
+				});
+				return { height: box.height, hits: hits.length };
+			});
+			expect(metrics.height, `${width}×${height} cible >= 32 px`).toBeGreaterThanOrEqual(31.5);
+			expect(metrics.hits, `${width}×${height} zéro recouvrement`).toBe(0);
+
+			// Clavier : focus + Entrée ouvre la liste, FERMER remplace le bouton, Échap ferme et rend le focus
+			await trigger.focus();
+			await page.keyboard.press('Enter');
+			const card = page.locator('#alert-card');
+			await expect(card).toBeVisible();
+			await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+			await expect(trigger).toContainText('FERMER');
+
+			await page.keyboard.press('Escape');
+			await expect(card).toHaveCount(0);
+			await expect(trigger).toBeFocused();
+
+			// Marquer VU puis fermer : le texte s'efface, la marque .seen-pip reste et rouvre la liste
+			await trigger.click();
+			await card.getByRole('button', { name: 'VU', exact: true }).click();
+			await expect(page.locator('.alert-root .seen-line')).toBeVisible({ timeout: 5000 });
+			await page.keyboard.press('Escape');
+			await expect(page.locator('.pulse-anchor .seen-pip')).toBeVisible({ timeout: 5000 });
+			// Cliquer la marque rouvre la liste
+			await trigger.click();
+			await expect(card).toBeVisible();
+			await page.keyboard.press('Escape');
+
+			// Rétablissement : PLEX RÉTABLI en vert, et cartes toujours à 0 px
+			alertsBox.current = [];
+			await expect(async () => {
+				await refreshAlerts(page);
+				await expect(trigger).toContainText(/Plex RÉTABLI/i, { timeout: 1500 });
+			}).toPass({ timeout: 10_000 });
+			const topAfter = await page
+				.locator('.plateau-cell')
+				.first()
+				.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+			expect(topAfter, `${width}×${height} : 0 px de décalage après alerte`).toBe(topBefore);
+		}
+	});
+
+	test('desk concerné : losange rouge sans changer la largeur d’onglet, VOIR et ALLER basculent sur le desk', async ({
+		page
+	}) => {
+		const alertsBox = { current: /** @type {any[]} */ ([]) };
+		await mockAlerts(page, alertsBox);
+
+		await page.setViewportSize({ width: 1460, height: 880 });
+		await page.goto('/?desk=main');
+		await expect(page.locator('.desk-btn').first()).toBeVisible();
+
+		const reseauTab = page.locator('.desk-btn', { hasText: /RÉSEAU/i });
+		const widthBefore = await reseauTab.evaluate((el) =>
+			Math.round(el.getBoundingClientRect().width)
+		);
+
+		// Panne d'une source portée uniquement par le desk RÉSEAU (`network` -> adguard)
+		alertsBox.current = [
+			{
+				id: 'source:adguard',
+				title: 'AdGuard ne répond plus',
+				meta: 'injoignable',
+				severity: 'critical',
+				ageMs: 60_000
+			}
+		];
+		await expect(async () => {
+			await refreshAlerts(page);
+			await expect(reseauTab.locator('.desk-alert-pip')).toBeVisible({ timeout: 1500 });
+		}).toPass({ timeout: 10_000 });
+
+		// Largeur d'onglet strictement inchangée
+		const widthAfter = await reseauTab.evaluate((el) =>
+			Math.round(el.getBoundingClientRect().width)
+		);
+		expect(widthAfter).toBe(widthBefore);
+
+		// Bouton « VOIR … RÉSEAU → » dans le trait du pouls
+		const jumpBtn = page.locator('.pulse-anchor .pulse-jump');
+		await expect(jumpBtn).toBeVisible();
+		await expect(jumpBtn).toContainText(/VOIR.*RÉSEAU/i);
+
+		// Ouverture de la liste puis clic sur ALLER bascule sur RÉSEAU (et le losange disparaît)
+		await page.locator('.pulse-anchor .pulse-btn').click();
+		const goBtn = page.locator('#alert-card').getByRole('button', { name: 'ALLER' });
+		await expect(goBtn).toBeVisible();
+		await goBtn.click();
+		await expect(reseauTab).toHaveAttribute('aria-current', 'page');
+		await expect(reseauTab.locator('.desk-alert-pip')).toHaveCount(0);
+	});
+
+	test('en-tête en bas et mode édition : aucun recouvrement', async ({ page }) => {
+		const lowYaml = BASE_YAML.replace('layouts:\n', 'layouts:\n  header: { side: bottom }\n');
+		await configure(page, lowYaml);
+		await page.setViewportSize({ width: 1460, height: 880 });
+		await page.goto('/?desk=main&alerttest=1');
+		const trigger = page.locator('.pulse-anchor .pulse-btn');
+		await expect(trigger).toBeVisible();
+
+		// Vérifie zéro recouvrement avec les cartes au-dessus et les onglets en dessous
+		const hits = await trigger.evaluate((el) => {
+			const box = el.getBoundingClientRect();
+			return [...document.querySelectorAll('.plateau-cell, .desk-btn, .head .gear')].filter(
+				(other) => {
+					const r = other.getBoundingClientRect();
+					return r.width > 0 && r.top < box.bottom - 0.5 && r.bottom > box.top + 0.5;
+				}
+			).length;
+		});
+		expect(hits).toBe(0);
+
+		// Mode édition : le texte du pouls s'efface (tabless)
+		const editBtn = page.locator('.head .gear.edit');
+		if (await editBtn.count()) {
+			await editBtn.click();
+			await expect(page.locator('.pulse-anchor')).toHaveCount(0);
+		}
+	});
+});
+
+test.describe('Alerte critique mobile (Maquette C : 390×844 et 360×780)', () => {
+	test.use({ baseURL: LIVE, hasTouch: true });
+	let original = '';
+
+	/** @param {import('@playwright/test').Page} page @param {string} yaml */
+	async function configure(page, yaml) {
+		await page.request.put(`${FAKE}/config`, { data: yaml });
+		await page.waitForTimeout(900);
+	}
+
+	test.beforeEach(async ({ page }) => {
+		original = await (await page.request.get(`${FAKE}/config`)).text();
+		await configure(page, BASE_YAML);
+	});
+
+	test.afterEach(async ({ page }) => {
+		if (original) await configure(page, original);
+	});
+
+	test('puce dans l’en-tête sans déplacer logo ni boutons, réduction mesurée à × N, feuille basse 44 px', async ({
+		page
+	}) => {
+		const alertsBox = { current: /** @type {any[]} */ ([]) };
+		await mockAlerts(page, alertsBox);
+
+		for (const [width, height] of [
+			[390, 844],
+			[360, 780]
+		]) {
+			alertsBox.current = [];
+			await page.setViewportSize({ width, height });
+			await page.goto('/?desk=main');
+			await expect(page.locator('.head .identity')).toBeVisible();
+
+			const logoBefore = await page
+				.locator('.head .identity')
+				.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+			const gearBefore = await page
+				.locator('.head .gear')
+				.last()
+				.evaluate((el) => Math.round(el.getBoundingClientRect().right));
+
+			alertsBox.current = [
+				{
+					id: 'source:plex',
+					title: 'Plex ne répond plus',
+					meta: 'injoignable',
+					severity: 'critical',
+					ageMs: 120_000
+				}
+			];
+			await expect(async () => {
+				await refreshAlerts(page);
+				await expect(page.locator('.mob-alert-chip')).toBeVisible({ timeout: 1500 });
+			}).toPass({ timeout: 10_000 });
+
+			const chip = page.locator('.mob-alert-chip');
+			await expect(chip).toContainText('1');
+
+			// Cible >= 44 px
+			const chipRect = await chip.evaluate((el) => el.getBoundingClientRect());
+			expect(chipRect.height, `${width}×${height} puce >= 44 px`).toBeGreaterThanOrEqual(43.5);
+			expect(chipRect.width, `${width}×${height} puce largeur >= 44 px`).toBeGreaterThanOrEqual(
+				43.5
+			);
+
+			// Logo et bouton réglages immobiles
+			const logoAfter = await page
+				.locator('.head .identity')
+				.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+			const gearAfter = await page
+				.locator('.head .gear')
+				.last()
+				.evaluate((el) => Math.round(el.getBoundingClientRect().right));
+			expect(logoAfter, `${width}×${height} logo immobile`).toBe(logoBefore);
+			expect(
+				Math.abs(gearAfter - gearBefore),
+				`${width}×${height} bouton réglages immobile`
+			).toBeLessThanOrEqual(1);
+
+			// Tap ouvre la feuille depuis le bas avec cibles >= 44 px
+			await chip.tap();
+			const sheet = page.locator('#alert-card');
+			await expect(sheet).toBeVisible();
+			const vuBtn = sheet.getByRole('button', { name: 'VU', exact: true });
+			const vuH = await vuBtn.evaluate((el) => el.getBoundingClientRect().height);
+			expect(vuH, `${width}×${height} bouton VU >= 44 px`).toBeGreaterThanOrEqual(43.5);
+
+			// Fermer la feuille
+			await sheet.getByRole('button', { name: 'FERMER' }).tap();
+			await expect(sheet).toHaveCount(0);
+		}
+	});
+});

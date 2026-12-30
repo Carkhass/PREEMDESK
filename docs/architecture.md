@@ -212,8 +212,15 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   retire l'en-tête et le bandeau. L'ancien format en colonnes (`columns`, `col`, `height`…) se lit encore : il se convertit
   à l'affichage (`fromColumns`) et passe au plateau au premier enregistrement. `layouts.wide` n'est plus lu. Maquette
   d'origine : artifact « Plateau Preemdesk ». L'en-tête se pose en haut ou en bas (`layouts.header.side`, EN-TÊTE HAUT /
-  BAS en édition) : en bas, le bandeau passe en haut et l'onglet d'alerte monte du bas ; la pile d'un écran étroit le
-  garde en haut.
+  BAS en édition) : en bas, le bandeau passe en haut et le texte d'alerte critique s'inscrit dans le trait du haut de
+  l'en-tête avec sa liste au-dessus ; la pile d'un écran étroit le garde en haut (avec puce d'alerte à côté des
+  réglages et feuille depuis le bas).
+- **Alerte critique (« Le pouls parle » & puce mobile)** — `src/lib/ui/alert-banner.js` (logique pure testée :
+  formatage selon 1 / 2 / 3+ pannes, titre propre hors panne, correspondance incident → desk via `tileOf` et
+  `CARD_SOURCES`), `src/lib/ui/AlertTab.svelte` (texte centré dans le trait sur ordinateur avec espace permanent de
+  `+15 px` en `rem`, 0 px de décalage des cartes, cible `>= 32 px` / `44 px` en `pointer: coarse`, liste déroulante ou
+  feuille basse sur mobile), `src/lib/ui/MobileAlertChip.svelte` (puce mesurée réduite à `× N` sans seuil fixe en px) et
+  losange rouge hors-flux sur `DeskNav.svelte` quand la carte/tuile en panne se trouve uniquement sur un autre desk.
 - **Rythme des cartes** — Fait : chacune a le sien (`refresh` de la carte, roue crantée, `src/lib/widgets/refresh.js`),
   jamais plus vif que sa source (2 s pour l'Hyperviseur et la BOX) ; au survol de son titre, « ↻ toutes les 5 s · relevé
   il y a 2 s », ou à côté avec `showRefresh`. `refreshRate` reste le défaut des cartes sans rythme à elles.

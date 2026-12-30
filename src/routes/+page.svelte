@@ -24,6 +24,8 @@
 	import { preview } from '#lib/theme/preview.svelte.js';
 	import Background from '#lib/theme/Background.svelte';
 	import AlertTab from '#lib/ui/AlertTab.svelte';
+	import MobileAlertChip from '#lib/ui/MobileAlertChip.svelte';
+	import { formatPulseBanner, locateIncidentDesks } from '#lib/ui/alert-banner.js';
 	import OnboardingCoach from '#lib/ui/OnboardingCoach.svelte';
 	import OnboardingScreen from '#lib/ui/OnboardingScreen.svelte';
 	import ServiceFrame from '#lib/ui/ServiceFrame.svelte';
@@ -512,6 +514,16 @@
 	// En mode « lié à l'état », le logo ne s'anime que pour signaler un incident non vu.
 	const calm = $derived(
 		appearance.effects === 'state' && !incidents.some((/** @type {any} */ i) => !i.seen)
+	);
+
+	// État partagé entre le trait d'alerte (ordinateur) et la puce d'en-tête (mobile).
+	let alertOpen = $state(false);
+	let alertPhase = $state(/** @type {'none' | 'live' | 'seen' | 'back'} */ ('none'));
+	let alertLastSubject = $state('');
+	/** @type {HTMLButtonElement | undefined} */
+	let mobileAlertTrigger = $state();
+	const widgetSourceKinds = Object.fromEntries(
+		Object.entries(CARD_SOURCES).map(([type, spec]) => [type, spec.kinds])
 	);
 
 	const sources = $derived(
@@ -2892,6 +2904,22 @@
 		return true;
 	}
 
+	const alertDeskLoc = $derived(
+		locateIncidentDesks(incidents, desks, current, {
+			services: (fresh.services ?? data.widgets.services)?.data?.services ?? [],
+			widgetSources: widgetSourceKinds
+		})
+	);
+	const mobileAlertBanner = $derived(
+		formatPulseBanner(incidents, now, {
+			phase: alertPhase,
+			lastSubject: alertLastSubject,
+			singleOtherDesk: alertDeskLoc.singleOtherDesk
+		})
+	);
+	const alertTabless = $derived(editing || !!deskViews[current]?.labels);
+	const hasPulseBar = $derived(!data.kiosk && !deskViews[current]?.labels && !showOnboarding);
+
 	const rootStyle = $derived(
 		`${themeVars(appearance)};${cardVars(appearance)};${paceVars(appearance)};--glow:${appearance.glowLevel / 100};--gap:${GAP_REM}rem`
 	);
@@ -3148,7 +3176,7 @@
 
 		{#if data.assistant}<AssistantPanel />{/if}
 
-		<div class="shell" class:kiosk={data.kiosk} bind:this={shell}>
+		<div class="shell" class:kiosk={data.kiosk} class:has-pulse-bar={hasPulseBar} bind:this={shell}>
 			{#if !data.kiosk}
 				<Header
 					title={data.title}
@@ -3203,11 +3231,26 @@
 							<DeskNav
 								{desks}
 								current={opening ?? current}
+								alertDesks={alertDeskLoc.alertDesks}
 								onselect={goToDesk}
 								onpress={mountDesk}
 								onadd={data.edit.enabled ? addDesk : undefined}
 								onmanage={data.edit.enabled && !editing ? manageDesks : undefined}
 								onmobile={(index) => (orderDesk = index)}
+							/>
+						{/if}
+					{/snippet}
+					{#snippet alertChip()}
+						{#if !alertTabless}
+							<MobileAlertChip
+								phase={alertPhase}
+								open={alertOpen}
+								count={mobileAlertBanner.mobileCount}
+								name={mobileAlertBanner.mobileName}
+								backText={mobileAlertBanner.text}
+								still={!appearance.animations}
+								bind:triggerEl={mobileAlertTrigger}
+								ontoggle={() => (alertOpen = !alertOpen)}
 							/>
 						{/if}
 					{/snippet}
@@ -3517,12 +3560,19 @@
 		{now}
 		{appearance}
 		onsee={seeIncidents}
+		ongoto={goToDesk}
+		incidentDesks={alertDeskLoc.byIncident}
+		singleOtherDesk={alertDeskLoc.singleOtherDesk}
 		{hushed}
 		zoomed={table !== null}
 		low={headerLow && !data.kiosk}
 		dockTop={editing ? barHeight : 0}
-		tabless={editing || !!deskViews[current]?.labels}
+		tabless={alertTabless}
 		pulseless={!!deskViews[current]?.labels && bioOf(deskViews[current])}
+		bind:open={alertOpen}
+		bind:phase={alertPhase}
+		bind:lastSubject={alertLastSubject}
+		mobileTrigger={mobileAlertTrigger}
 	/>
 
 	{#if coachStep}
@@ -3728,6 +3778,26 @@
 		flex-direction: column;
 		gap: 1rem;
 		padding: 1rem 1.25rem;
+	}
+	/* Espace permanent (+15 px env. en rem) entre l'en-tête et les cartes sur les desks où le pouls
+	   peut parler : les cartes ne bougent jamais à l'arrivée ou au départ d'une alerte. */
+	@media (min-width: 1181px) {
+		.shell.has-pulse-bar {
+			padding-block: 0.55rem;
+			gap: calc(1rem + max(15px, 0.94rem));
+		}
+		@media (pointer: coarse) {
+			.shell.has-pulse-bar {
+				padding-block: 0.45rem;
+				gap: calc(1rem + max(23px, 1.45rem));
+			}
+			.shell.has-pulse-bar > :global(.head:not(.low)) {
+				padding-bottom: max(16px, 1rem);
+			}
+			.shell.has-pulse-bar > :global(.head.low) {
+				padding-top: max(16px, 1rem);
+			}
+		}
 	}
 	/* Carte figée : l'information reste lisible, mais ne se fait plus passer pour du direct. */
 	.slot {

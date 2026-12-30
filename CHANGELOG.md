@@ -5,6 +5,21 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Alerte critique « Le pouls parle » (ordinateur) & puce mobile.**
+  - Sur ordinateur (`>= 1181 px`), l'alerte critique remplace l'ancien onglet `ALERTE n` par un texte inscrit directement
+    dans le trait du pouls (`PLEX HORS LIGNE · 2 MIN`, `PLEX · CADDY HORS LIGNE`, `PLEX HORS LIGNE +4`, ou le titre
+    propre d'une alerte critique non-panne comme un disque en défaut ou un quorum perdu), avec défilement doux sur nom
+    long (jamais coupé net ni `…`), espace permanent de `+15 px` environ en `rem` entre l'en-tête et les cartes (0 px
+    de déplacement à l'arrivée/départ, absent sur un desk en étiquettes POULS), cible cliquable `>= 32 px` à la souris
+    et `>= 44 px` au doigt (`pointer: coarse`), liste déroulante clavier (`Entrée`/`Échap`, retour du focus, `VU`,
+    `TOUT VU`, `ALLER`, `FERMER` à la place du bouton), état vu réduit à un trait rouge calme + marque losange, et
+    `PLEX RÉTABLI` en vert à la résolution (jamais en sourdine).
+  - Losange rouge sur l'onglet du desk qui porte la carte ou la tuile en panne uniquement lorsqu'elle se trouve ailleurs
+    (largeur d'onglet inchangée, lisible aussi sur l'onglet actif, texte lecteur d'écran) et accès direct
+    `VOIR 2 RÉSEAU →` pour une panne unique sur un autre desk.
+  - Sur mobile / page empilée (`<= 1180 px`), puce biseautée `× 1 PLEX` dans l'en-tête à côté des réglages (réduite à
+    `× 1` quand la place mesurée manque, zéro déplacement du logo ni des boutons) et liste ouverte en feuille depuis le
+    bas avec cibles 44 px partout.
 - **POULS : alignement complet sur la gravité réglée (`critical` / `warning` / `info`).**
   - `gallery`, `facts` et `weather` ont désormais la gravité par défaut `info` (réglable dans l'onglet GRAVITÉ et
     acceptée dans leur schéma YAML) ; `plex`, `jellyfin`, `emby`, `caddy`, `traefik`, `npm`, `homeassistant`, `adguard`,

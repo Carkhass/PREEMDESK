@@ -327,10 +327,13 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   sans rien pouvoir changer. `assistant.mcp.level` dit ce qui part : `facts` (défaut), `logs` (journaux des
   conteneurs aussi), `all` (sans pseudonymes, pour un modèle chez soi) ; les secrets de `.env` sont masqués à tous les
   niveaux. `PREEMDESK_READONLY` le coupe. Preemdesk ne contrôle pas ce que l'agent fait ensuite de ses lectures.
-- **Effets de l'alerte critique** (tracé ECG, bords rouges, gyrophare, son…) : panneau Réglages, sujet Alertes.
-  TESTER y déclenche un incident fictif sur le tableau, avec les effets en aperçu ; VU l'arrête. `?alerttest=1` dans
-  l'adresse le lance aussi, par exemple sur un écran mural. Sur un desk en étiquettes, le test ouvre aussi le tiroir
-  d'incident (sur trois vraies tuiles) et fait tomber l'étiquette Services.
+- **Alerte critique dans le trait du pouls & effets** (tracé ECG, bords rouges, gyrophare, son…) : sur ordinateur, les
+  alertes critiques s'inscrivent directement dans le trait sous l'en-tête (`PLEX HORS LIGNE · 2 MIN`, `VOIR 2 RÉSEAU →`
+  et losange rouge sur l'onglet d'un autre desk portant la panne) ; un clic ouvre la liste (`VU`, `TOUT VU`, `ALLER`).
+  Sur mobile, une puce `× 1 PLEX` (ou `× 1`) s'affiche à côté des réglages et ouvre une feuille depuis le bas. Panneau
+  Réglages, sujet Alertes : TESTER déclenche un incident fictif avec les effets en aperçu ; VU l'arrête. `?alerttest=1`
+  dans l'adresse le lance aussi, par exemple sur un écran mural. Sur un desk en étiquettes (POULS), le biomoniteur garde
+  son tiroir d'incident et n'affiche pas ce texte.
 - **Notifications.** Les alertes partent vers Discord, Telegram, ntfy, Gotify ou un webhook, même sans page ouverte ;
   RÉGLAGES › API ET SERVICES envoie un essai (voir [Notifications](#notifications)). Par destination, `remind: 6`
   rappelle toutes les 6 h une alerte qui dure, et `quiet: 23-7` ne laisse passer la nuit que le critique : le reste

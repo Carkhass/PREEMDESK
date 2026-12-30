@@ -1,9 +1,11 @@
 <script>
 	import { untrack } from 'svelte';
 	import { playFlatline, playRecovery } from '#lib/fx/alert-sound.js';
+	import { autoScroll } from '#lib/fx/auto-scroll.js';
 	import { ecg } from '#lib/fx/ecg.js';
 	import { elapsedLabel } from '#lib/freshness.js';
 	import { t } from '#lib/i18n/t.js';
+	import { formatPulseBanner, incidentSubject } from './alert-banner.js';
 
 	const ZOOM_SETTLE_MS = 400;
 	const TAB_LEAVES_MS = 2600;
@@ -12,33 +14,47 @@
 	const WORDS = ['BREACH', '// ICE DOWN', 'ROUTE PERDUE', '0xDEAD', 'NO CARRIER', 'SIGNAL LOST'];
 
 	/**
+	 * Alerte critique :
+	 * - Ordinateur (>= 1181 px) : « Le pouls parle » (Maquette A), inscrit dans le trait de l'en-tête.
+	 * - Mobile / empilé (<= 1180 px) : feuille depuis le bas (Maquette C), déclenchée par la puce d'en-tête.
 	 * @type {{
 	 *   incidents: { id: string, title: string, meta: string, href?: string, seen?: boolean, since: number, fixed?: boolean }[],
 	 *   now: number,
 	 *   appearance: import('#lib/theme/appearance.js').Appearance,
 	 *   onsee: (ids: string[]) => void,
+	 *   ongoto?: (deskIndex: number) => void,
+	 *   incidentDesks?: Map<string, { index: number, id: string, name: string, num: number | null }>,
+	 *   singleOtherDesk?: { index: number, id: string, name: string, num: number | null } | null,
 	 *   zoomed?: boolean,
 	 *   low?: boolean,
 	 *   dockTop?: number,
 	 *   hushed?: number,
 	 *   tabless?: boolean,
-	 *   pulseless?: boolean
+	 *   pulseless?: boolean,
+	 *   open?: boolean,
+	 *   phase?: 'none' | 'live' | 'seen' | 'back',
+	 *   lastSubject?: string,
+	 *   mobileTrigger?: HTMLButtonElement | undefined
 	 * }}
-	 * `tabless` : sans onglet ni liste (un desk en étiquettes a son tiroir d'incident) ; `pulseless` : sans tracé
-	 * (il a son biomoniteur, pas un second pouls) ; les autres effets restent.
-	 * `hushed` : les incidents en sourdine. Le bandeau s'en va alors sans « rétabli » : rien ne l'est.
 	 */
 	let {
 		incidents,
 		now,
 		appearance,
 		onsee,
+		ongoto,
+		incidentDesks = new Map(),
+		singleOtherDesk = null,
 		zoomed = false,
 		low = false,
 		dockTop = 0,
 		hushed = 0,
 		tabless = false,
-		pulseless = false
+		pulseless = false,
+		open = $bindable(false),
+		phase = $bindable(/** @type {'none' | 'live' | 'seen' | 'back'} */ ('none')),
+		lastSubject = $bindable(''),
+		mobileTrigger
 	} = $props();
 
 	const unseen = $derived(incidents.filter((incident) => !incident.seen));
@@ -47,8 +63,6 @@
 		typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 	const still = $derived(!appearance.animations || reduced);
 
-	let phase = $state(/** @type {'none' | 'live' | 'seen' | 'back'} */ ('none'));
-	let open = $state(false);
 	let leaving = $state(false);
 	let fading = $state(false);
 	/** @type {ReturnType<typeof setTimeout>[]} */
@@ -58,9 +72,15 @@
 
 	/** @type {HTMLElement | undefined} */
 	let head = $state();
+	/** @type {HTMLButtonElement | undefined} */
+	let desktopTrigger = $state();
 	let lineY = $state(96);
 	/** @type {{ id: number, text: string, x: number, y: number }[]} */
 	let shards = $state([]);
+
+	const banner = $derived(
+		formatPulseBanner(incidents, now, { phase, lastSubject, singleOtherDesk })
+	);
 
 	const clearTimers = () => {
 		timers.forEach(clearTimeout);
@@ -72,7 +92,9 @@
 		const count = incidents.length;
 		const waiting = unseen;
 		const quiet = hushed > 0;
+		const firstSub = count ? incidentSubject(incidents[0]) : '';
 		untrack(() => {
+			if (firstSub) lastSubject = firstSub;
 			const fresh = waiting.filter((incident) => !announced.has(incident.id));
 			for (const incident of incidents) announced.add(incident.id);
 			for (const id of announced) {
@@ -111,9 +133,7 @@
 		});
 	});
 
-	// Le tracé prend la place du trait de l'en-tête, qui s'efface le temps qu'il passe : ses pics montent dans
-	// l'en-tête, au-dessus du navigateur intégré, qui commence juste sous ce trait. L'en-tête en bas : le
-	// tracé se retourne, sur son trait du haut.
+	// Le tracé prend la place du trait de l'en-tête, qui s'efface le temps qu'il passe.
 	function place() {
 		const header = document.querySelector('.head')?.getBoundingClientRect();
 		lineY = Math.max(16, Math.round(low ? (header?.top ?? 80) : (header?.bottom ?? 80)));
@@ -121,9 +141,10 @@
 	const showLine = $derived(
 		!pulseless && (phase === 'back' || (phase === 'live' && appearance.alertEcg))
 	);
-	// Le trait de l'en-tête cède sa place au tracé, et revient pendant que le tracé s'éteint.
+	const showSeenLine = $derived(!pulseless && phase === 'seen');
+	// Le trait de l'en-tête cède sa place au tracé (ou au trait rouge calme quand vu).
 	$effect(() => {
-		const on = showLine && !fading;
+		const on = (showLine && !fading) || showSeenLine;
 		document.documentElement.classList.toggle('ecg-on', on);
 		return () => document.documentElement.classList.remove('ecg-on');
 	});
@@ -132,7 +153,6 @@
 		if (!shown) return;
 		void [zoomed, low];
 		place();
-		// Le desk se pose sur sa table ou la quitte : le trait se recale à l'arrivée.
 		const settled = setTimeout(place, ZOOM_SETTLE_MS);
 		addEventListener('resize', place);
 		addEventListener('scroll', place, { passive: true });
@@ -166,15 +186,38 @@
 	/** @type {HTMLElement | undefined} */
 	let root = $state();
 
-	/** @param {KeyboardEvent} event */
-	function onkeydown(event) {
-		if (event.key === 'Escape') open = false;
+	function closeList(restoreFocus = false) {
+		open = false;
+		if (restoreFocus) {
+			queueMicrotask(() => {
+				if (desktopTrigger && desktopTrigger.offsetParent !== null) desktopTrigger.focus();
+				else mobileTrigger?.focus();
+			});
+		}
 	}
 
-	// Un clic ailleurs que sur l'onglet ou la carte la referme, comme un menu.
+	/** @param {KeyboardEvent} event */
+	function onkeydown(event) {
+		if (event.key === 'Escape' && open) {
+			event.preventDefault();
+			closeList(true);
+		}
+	}
+
+	// Un clic ailleurs que sur la zone du pouls, la liste ou la puce mobile referme la liste.
 	/** @param {PointerEvent} event */
 	function onpointerdown(event) {
-		if (open && !root?.contains(/** @type {Node} */ (event.target))) open = false;
+		const target = /** @type {Node} */ (event.target);
+		if (!open) return;
+		if (root?.contains(target)) return;
+		if (mobileTrigger?.contains(target)) return;
+		open = false;
+	}
+
+	/** @param {number} deskIndex */
+	function jumpTo(deskIndex) {
+		closeList(false);
+		ongoto?.(deskIndex);
 	}
 </script>
 
@@ -186,6 +229,8 @@
 		class="alert-root"
 		class:slow={appearance.alertSlow}
 		class:back={phase === 'back'}
+		class:seen={phase === 'seen'}
+		class:still
 		class:low
 		style="--line-y:{lineY}px;--dock-top:{dockTop}px"
 	>
@@ -198,6 +243,9 @@
 					<canvas use:ecg={{ head, mode: phase === 'back' ? 'back' : 'alert', still }}></canvas>
 					{#if !still}<div class="ecg-head" bind:this={head}></div>{/if}
 				</div>
+			{/if}
+			{#if showSeenLine}
+				<div class="seen-line"></div>
 			{/if}
 			{#if phase === 'live' && appearance.alertBreach}
 				<span class="corner tl"></span><span class="corner tr"></span>
@@ -212,24 +260,92 @@
 			{/if}
 		</div>
 
-		<!-- `alert-dock` : l'en-tête mobile lui réserve sa place (voir Header.svelte). -->
-		<div class="tab-wrap alert-dock" class:seen={phase === 'seen'} class:leaving hidden={tabless}>
-			<button
-				class="tab"
-				type="button"
-				aria-expanded={open}
-				aria-controls="alert-card"
-				onclick={() => {
-					if (phase !== 'back') open = !open;
-				}}
-			>
-				{#if phase === 'back'}
-					{t('RÉTABLI')}
-				{:else}
-					{t('ALERTE')} <span class="count">{incidents.length}</span>
+		<!-- Ordinateur (>= 1181 px) : « Le pouls parle » dans le trait de l'en-tête (Maquette A). -->
+		{#if !tabless}
+			<div class="pulse-anchor" class:leaving class:is-open={open}>
+				<button
+					bind:this={desktopTrigger}
+					type="button"
+					class="pulse-btn font-mono"
+					aria-expanded={phase === 'back' ? undefined : open}
+					aria-controls="alert-card"
+					aria-label={open
+						? t('Fermer la liste des alertes')
+						: phase === 'seen'
+							? t(
+									{
+										one: 'Rouvrir {n} alerte critique vue',
+										other: 'Rouvrir {n} alertes critiques vues'
+									},
+									{ n: incidents.length }
+								)
+							: phase === 'back'
+								? banner.text
+								: banner.elapsed
+									? `${banner.text} · ${banner.elapsed}`
+									: banner.more
+										? `${banner.text} ${banner.more}`
+										: banner.text}
+					onclick={() => {
+						if (phase !== 'back') open = !open;
+					}}
+				>
+					<span class="pulse-pill">
+						{#if open && phase !== 'back'}
+							<span class="pulse-spike" aria-hidden="true">
+								<svg viewBox="0 0 22 14" fill="none" stroke="currentColor" stroke-width="1.6"
+									><path d="M0 7h6l2.5-5 3 10 2.5-5h8" /></svg
+								>
+							</span>
+							<span class="pulse-close-x" aria-hidden="true">✕</span>
+							<span class="pulse-text-static">{t('FERMER')}</span>
+							<span class="pulse-spike" aria-hidden="true">
+								<svg viewBox="0 0 22 14" fill="none" stroke="currentColor" stroke-width="1.6"
+									><path d="M0 7h6l2.5-5 3 10 2.5-5h8" /></svg
+								>
+							</span>
+						{:else if phase === 'seen'}
+							<span class="seen-pip" aria-hidden="true"></span>
+						{:else}
+							<span class="pulse-spike" aria-hidden="true">
+								<svg viewBox="0 0 22 14" fill="none" stroke="currentColor" stroke-width="1.6"
+									><path d="M0 7h6l2.5-5 3 10 2.5-5h8" /></svg
+								>
+							</span>
+							<span class="pulse-icon" aria-hidden="true">{phase === 'back' ? '✓' : '!'}</span>
+							{#if still}
+								<span class="pulse-text-wrap">{banner.text}</span>
+							{:else}
+								<span class="pulse-text-viewport cw-clip" use:autoScroll={banner.text}>
+									<span>{banner.text}</span>
+								</span>
+							{/if}
+							{#if banner.elapsed}
+								<span class="pulse-time">· {banner.elapsed}</span>
+							{/if}
+							{#if banner.more}
+								<span class="pulse-more">{banner.more}</span>
+							{/if}
+							<span class="pulse-spike" aria-hidden="true">
+								<svg viewBox="0 0 22 14" fill="none" stroke="currentColor" stroke-width="1.6"
+									><path d="M0 7h6l2.5-5 3 10 2.5-5h8" /></svg
+								>
+							</span>
+						{/if}
+					</span>
+				</button>
+
+				{#if phase === 'live' && !open && banner.jumpDesk !== null && ongoto}
+					<button
+						type="button"
+						class="pulse-jump font-mono"
+						onclick={() => jumpTo(/** @type {number} */ (banner.jumpDesk))}
+					>
+						<span class="pulse-jump-pill">{banner.jumpLabel}</span>
+					</button>
 				{/if}
-			</button>
-		</div>
+			</div>
+		{/if}
 
 		<!-- Annonce pour les lecteurs d'écran, indépendante de l'animation. -->
 		<p class="sr-only" role="alert">
@@ -246,52 +362,86 @@
 			{/if}
 		</p>
 
+		<!-- Liste des incidents : popover sous le trait sur ordinateur, feuille depuis le bas sur mobile. -->
 		{#if open && phase !== 'back' && !tabless}
-			<div class="card" id="alert-card" role="group" aria-label={t('Incidents critiques')}>
-				<div class="card-head">
-					<h2>
-						{t(
-							{ one: '{n} INCIDENT CRITIQUE', other: '{n} INCIDENTS CRITIQUES' },
-							{ n: incidents.length }
-						)}
-					</h2>
-					{#if toSee.length > 1}
-						<button
-							class="action"
-							type="button"
-							onclick={() => onsee(toSee.map((incident) => incident.id))}>{t('TOUT VU')}</button
-						>
-					{/if}
-				</div>
-				{#each incidents as incident (incident.id)}
-					<div class="incident" class:is-seen={incident.seen}>
-						<strong>{incident.title}</strong>
-						<p>
-							{incident.meta} · {t('depuis {elapsed}', {
-								elapsed: elapsedLabel(now - incident.since)
-							})}
-						</p>
-						<div class="actions">
-							{#if incident.href}
-								<a
-									class="action primary"
-									href={incident.href}
-									target="_blank"
-									rel="noopener noreferrer">{t('OUVRIR')}</a
-								>
-							{/if}
-							{#if !incident.fixed}
+			<!-- Fond sombre sur mobile uniquement (ferme au tap) -->
+			<div
+				class="mob-scrim"
+				role="presentation"
+				onclick={(e) => {
+					if (e.target === e.currentTarget) closeList(true);
+				}}
+			>
+				<div class="card" id="alert-card" role="group" aria-label={t('Incidents critiques')}>
+					<div class="sheet-grab" aria-hidden="true"></div>
+					<div class="card-head">
+						<h2>
+							{t(
+								{ one: '{n} INCIDENT CRITIQUE', other: '{n} INCIDENTS CRITIQUES' },
+								{ n: incidents.length }
+							)}
+						</h2>
+						<div class="head-actions">
+							{#if toSee.length > 1}
 								<button
 									class="action"
 									type="button"
-									disabled={incident.seen}
-									onclick={() => onsee([incident.id])}
-									>{incident.seen ? `${t('VU')} ✓` : t('VU')}</button
+									onclick={() => onsee(toSee.map((incident) => incident.id))}>{t('TOUT VU')}</button
 								>
 							{/if}
+							<button class="action mob-close" type="button" onclick={() => closeList(true)}
+								>{t('FERMER')}</button
+							>
 						</div>
 					</div>
-				{/each}
+					<div class="card-list">
+						{#each incidents as incident (incident.id)}
+							{@const target = incidentDesks.get(incident.id)}
+							<div class="incident" class:is-seen={incident.seen}>
+								<div class="inc-title-row">
+									<strong>{incident.title}</strong>
+									{#if target}
+										<span class="inc-desk-tag font-mono"
+											>{target.num !== null ? `${target.num} ${target.name}` : target.name}</span
+										>
+									{/if}
+								</div>
+								<p>
+									{incident.meta} · {t('depuis {elapsed}', {
+										elapsed: elapsedLabel(now - incident.since)
+									})}
+								</p>
+								<div class="actions">
+									{#if target && ongoto}
+										<button
+											class="action primary"
+											type="button"
+											onclick={() => jumpTo(target.index)}>{t('ALLER')}</button
+										>
+									{/if}
+									{#if incident.href}
+										<a
+											class="action"
+											class:primary={!target}
+											href={incident.href}
+											target="_blank"
+											rel="noopener noreferrer">{t('OUVRIR')}</a
+										>
+									{/if}
+									{#if !incident.fixed}
+										<button
+											class="action"
+											type="button"
+											disabled={incident.seen}
+											onclick={() => onsee([incident.id])}
+											>{incident.seen ? `${t('VU')} ✓` : t('VU')}</button
+										>
+									{/if}
+								</div>
+							</div>
+						{/each}
+					</div>
+				</div>
 			</div>
 		{/if}
 	</div>
@@ -337,6 +487,23 @@
 	.low .flatline {
 		transform: scaleY(-1);
 	}
+	/* Trait rouge calme quand l'alerte est marquée vue */
+	.seen-line {
+		position: absolute;
+		top: var(--line-y);
+		left: 0;
+		right: 0;
+		height: 2px;
+		transform: translateY(-50%);
+		background: linear-gradient(
+			90deg,
+			transparent,
+			rgb(255 26 26 / 0.85) 8%,
+			rgb(255 26 26 / 0.85) 92%,
+			transparent
+		);
+		box-shadow: 0 0 8px rgb(255 26 26 / 0.45);
+	}
 	canvas {
 		position: absolute;
 		inset: 0;
@@ -350,7 +517,6 @@
 		width: 1.9rem;
 		height: 1.9rem;
 		margin: -0.95rem 0 0 -0.95rem;
-		/* Le spot d'un vieux moniteur : un cœur presque blanc, un halo court et serré. */
 		background: radial-gradient(
 			circle closest-side,
 			color-mix(in srgb, var(--trace) 45%, #fff) 0 14%,
@@ -467,167 +633,366 @@
 		}
 	}
 
-	/* L'onglet ne bouge pas : seul son halo respire, au rythme des bords. */
-	/* En édition, l'onglet pend sous la barre au lieu de la couvrir (`--dock-top`). */
-	.tab-wrap {
-		position: fixed;
-		top: var(--dock-top, 0px);
-		left: 50%;
-		z-index: 30;
-		translate: -50% 0;
-		transform-origin: top;
-		filter: drop-shadow(0 0.3rem 1.2rem var(--trace));
-		transition:
-			translate 0.45s cubic-bezier(0.7, 0, 0.84, 0),
-			scale 0.28s cubic-bezier(0.16, 1, 0.3, 1);
-		animation: tab-glow var(--period) ease-in-out infinite;
+	/* =========================================================================
+	   MAQUETTE A — ORDINATEUR (>= 1181 px) : « LE POULS PARLE »
+	   ========================================================================= */
+	.pulse-anchor {
+		display: none;
 	}
-	@keyframes tab-glow {
-		0%,
-		100% {
-			filter: drop-shadow(0 0.3rem 1.8rem var(--trace));
+	@media (min-width: 1181px) {
+		.pulse-anchor {
+			position: fixed;
+			top: max(calc(var(--dock-top, 0px) + 1rem), calc(var(--line-y) + 0.3rem));
+			left: 50%;
+			z-index: 30;
+			transform: translate(-50%, -50%);
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			gap: 0.3rem;
+			max-width: calc(100vw - 2.5rem);
+			transition:
+				opacity 0.4s ease,
+				transform 0.4s ease;
 		}
-		50% {
-			filter: drop-shadow(0 0.2rem 0.5rem var(--trace));
+		.low .pulse-anchor {
+			top: calc(var(--line-y) - 0.3rem);
 		}
-	}
-	.tab-wrap.seen {
-		scale: 0.62;
-		filter: none;
-		animation: none;
-	}
-	.tab-wrap.leaving {
-		translate: -50% -130%;
-	}
-	.back .tab-wrap {
-		animation: none;
-	}
-	.tab {
-		display: flex;
-		align-items: center;
-		gap: 1rem;
-		min-height: 4rem;
-		padding: 0 2.8rem;
-		background: linear-gradient(to bottom, #d40000, var(--color-red));
-		color: #000;
-		font-family: var(--font-display);
-		font-size: 1.7rem;
-		font-weight: 700;
-		letter-spacing: 0.28em;
-		clip-path: polygon(0 0, 100% 0, calc(100% - 1.2rem) 100%, 1.2rem 100%);
-		animation: tab-in 0.42s steps(1) 1;
-		transition: background 0.6s;
-	}
-	.back .tab {
-		background: linear-gradient(to bottom, #3f8f33, var(--color-green));
-	}
-	.tab:focus-visible {
-		outline: 2px solid #fff;
-		outline-offset: -6px;
-	}
-	.count {
-		padding: 0 0.55rem;
-		background: #000;
-		color: var(--color-red);
-		font-family: var(--font-mono);
-		font-size: 1.1rem;
-		letter-spacing: 0;
-	}
-	@keyframes tab-in {
-		0% {
-			transform: translateY(-110%);
+		.pulse-anchor.leaving {
+			opacity: 0;
+			transform: translate(-50%, -95%);
+			pointer-events: none;
 		}
-		25% {
-			transform: translate(-7px, -30%);
-			filter: drop-shadow(4px 0 0 #3ad6e0);
+		.low .pulse-anchor.leaving {
+			transform: translate(-50%, -5%);
 		}
-		50% {
-			transform: translate(5px, 0);
-			clip-path: inset(30% 0 20% 0);
+
+		.pulse-btn,
+		.pulse-jump {
+			position: relative;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			min-height: max(32px, 2rem);
+			padding: 0 0.25rem;
+			border: 0;
+			background: transparent;
+			color: inherit;
+			cursor: pointer;
+			outline-offset: 2px;
 		}
-		75% {
-			transform: translate(-2px, 0);
+		@media (pointer: coarse) {
+			.pulse-btn,
+			.pulse-jump {
+				min-height: max(44px, 2.75rem);
+			}
+		}
+
+		.pulse-pill {
+			position: relative;
+			display: inline-flex;
+			align-items: center;
+			gap: 0.45rem;
+			min-height: 1.5rem;
+			max-width: min(44rem, 66vw);
+			padding: 0.14rem 0.78rem;
+			background: #000;
+			border: 1px solid rgb(255 26 26 / 0.78);
+			color: #ff4242;
+			font-size: 0.76rem;
+			font-weight: 700;
+			letter-spacing: 0.11em;
+			text-transform: uppercase;
+			white-space: nowrap;
+			clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+			box-shadow:
+				0 0 14px rgb(255 26 26 / 0.35),
+				0 0 0 4px #000;
+			transition:
+				background 0.15s,
+				border-color 0.15s,
+				color 0.15s;
+		}
+		.alert-root:not(.still):not(.seen) .pulse-pill {
+			animation: pulse-arrive 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+		}
+		.pulse-btn:hover .pulse-pill,
+		.pulse-btn:focus-visible .pulse-pill {
+			background: #1a0404;
+			border-color: #ff4242;
+			color: #fff;
+		}
+		.pulse-btn:focus-visible,
+		.pulse-jump:focus-visible {
+			outline: 2px solid #fff;
+			outline-offset: -2px;
+		}
+
+		/* Bouton ouvert : devient FERMER au même endroit */
+		.pulse-btn[aria-expanded='true'] .pulse-pill {
+			background: var(--color-red);
+			border-color: var(--color-red);
+			color: #000;
+			box-shadow:
+				0 0 18px rgb(255 26 26 / 0.55),
+				0 0 0 4px #000;
+		}
+		.pulse-btn[aria-expanded='true'] .pulse-spike {
+			color: #000;
+		}
+
+		/* Retour à la normale : vert */
+		.back .pulse-pill {
+			border-color: var(--color-green);
+			color: var(--color-green);
+			box-shadow:
+				0 0 16px rgb(122 212 106 / 0.45),
+				0 0 0 4px #000;
+		}
+		.back .pulse-spike {
+			color: var(--color-green);
+		}
+		.back .pulse-icon {
+			background: var(--color-green);
+			clip-path: none;
+			border-radius: 999px;
+		}
+
+		/* Vue : texte effacé, petite marque losange qui rouvre la liste */
+		.seen .pulse-pill {
+			background: transparent;
+			border-color: transparent;
+			box-shadow: none;
+			padding: 0.12rem 0.65rem;
+			min-height: 1.1rem;
+		}
+		.seen .pulse-btn:hover .pulse-pill,
+		.seen .pulse-btn:focus-visible .pulse-pill {
+			background: #140303;
+			border-color: rgb(255 66 66 / 0.75);
+		}
+		.seen-pip {
+			width: 8px;
+			height: 8px;
+			background: var(--color-red);
+			transform: rotate(45deg);
+			box-shadow:
+				0 0 0 2px #000,
+				0 0 8px rgb(255 26 26 / 0.8);
+		}
+
+		.pulse-spike {
+			flex: none;
+			display: inline-flex;
+			align-items: center;
+			color: var(--color-red);
+			opacity: 0.95;
+		}
+		.pulse-spike svg {
+			width: 1.25rem;
+			height: 0.82rem;
+			display: block;
+		}
+		.pulse-icon {
+			flex: none;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 0.9rem;
+			height: 0.9rem;
+			background: var(--color-red);
+			color: #000;
+			font-size: 0.66rem;
+			font-weight: 700;
+			line-height: 1;
+			clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+		}
+		.pulse-text-viewport {
+			max-width: min(32ch, 42vw);
+			min-width: 0;
+		}
+		.pulse-text-wrap {
+			max-width: min(38ch, 46vw);
+			white-space: normal;
+			text-align: center;
+			line-height: 1.15;
+		}
+		.pulse-time {
+			flex: none;
+			color: #e0b0b0;
+			font-weight: 500;
+			font-size: 0.72rem;
+			letter-spacing: 0.06em;
+		}
+		.pulse-more {
+			flex: none;
+			padding: 0.05rem 0.36rem;
+			background: var(--color-red);
+			color: #000;
+			font-size: 0.7rem;
+			font-weight: 700;
+			letter-spacing: 0.06em;
+		}
+		.pulse-jump-pill {
+			display: inline-flex;
+			align-items: center;
+			min-height: 1.5rem;
+			padding: 0.14rem 0.6rem;
+			border: 1px solid rgb(255 66 66 / 0.75);
+			background: #140303;
+			color: #ffb8b8;
+			font-size: 0.7rem;
+			font-weight: 700;
+			letter-spacing: 0.08em;
+			text-transform: uppercase;
+			white-space: nowrap;
+			clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+			box-shadow: 0 0 0 3px #000;
+		}
+		.pulse-jump:hover .pulse-jump-pill,
+		.pulse-jump:focus-visible .pulse-jump-pill {
+			background: var(--color-red);
+			border-color: var(--color-red);
+			color: #000;
 		}
 	}
 
-	/* Grande carte */
-	.card {
+	@keyframes pulse-arrive {
+		0% {
+			opacity: 0;
+			transform: scaleX(0.2);
+			filter: drop-shadow(4px 0 0 #3ad6e0);
+		}
+		55% {
+			opacity: 1;
+			transform: scaleX(1.03);
+		}
+		100% {
+			opacity: 1;
+			transform: none;
+			filter: none;
+		}
+	}
+
+	/* =========================================================================
+	   LISTE DES INCIDENTS : POPOVER (ORDINATEUR) & FEUILLE BASSE (MOBILE)
+	   ========================================================================= */
+	.mob-scrim {
 		position: fixed;
-		top: calc(var(--dock-top, 0px) + 4rem);
+		inset: 0;
+		z-index: 35;
+		pointer-events: none;
+	}
+	.card {
+		pointer-events: auto;
+		position: fixed;
+		top: calc(max(var(--dock-top, 0px), var(--line-y)) + 1.45rem);
 		left: 50%;
-		z-index: 29;
-		width: min(46rem, calc(100vw - 1.5rem));
-		max-height: calc(100dvh - var(--dock-top, 0px) - 5rem);
-		overflow-y: auto;
-		padding: 1rem 1.2rem 1.2rem;
+		width: min(44rem, calc(100vw - 2rem));
+		max-height: calc(100dvh - max(var(--dock-top, 0px), var(--line-y)) - 2.6rem);
+		display: flex;
+		flex-direction: column;
+		padding: 0.9rem 1.15rem 1.05rem;
 		border: 1px solid var(--color-red);
-		border-top: 0;
 		background: #0c0303;
-		box-shadow: 0 0.8rem 2.5rem rgb(255 26 26 / 0.45);
+		box-shadow:
+			0 14px 40px rgb(0 0 0 / 0.92),
+			0 0 28px rgb(255 26 26 / 0.35);
 		transform: translateX(-50%);
 		transform-origin: top;
-		animation: card-in 0.34s linear both;
+		clip-path: polygon(
+			0 0,
+			calc(100% - 12px) 0,
+			100% 12px,
+			100% 100%,
+			12px 100%,
+			0 calc(100% - 12px)
+		);
 	}
-	.seen ~ .card {
-		top: calc(var(--dock-top, 0px) + 2.6rem);
+	.alert-root:not(.still) .card {
+		animation: card-in 0.22s ease-out both;
+	}
+	.low .card {
+		top: auto;
+		bottom: calc(100dvh - var(--line-y) + 1.45rem);
+		max-height: calc(var(--line-y) - 2.6rem);
+		box-shadow: 0 -0.8rem 2.5rem rgb(255 26 26 / 0.45);
+		transform-origin: bottom;
+	}
+	.sheet-grab {
+		display: none;
 	}
 	@keyframes card-in {
 		0% {
 			opacity: 0;
-			transform: translateX(-50%) scaleY(0.02);
-		}
-		45% {
-			opacity: 1;
-			transform: translateX(calc(-50% - 6px)) scaleY(1);
-			clip-path: inset(25% 0 30% 0);
-		}
-		70% {
-			transform: translateX(calc(-50% + 4px));
-			clip-path: inset(60% 0 5% 0);
+			transform: translateX(-50%) translateY(-6px) scaleY(0.92);
 		}
 		100% {
-			transform: translateX(-50%);
-			clip-path: none;
+			opacity: 1;
+			transform: translateX(-50%) translateY(0) scaleY(1);
 		}
 	}
 	.card-head {
+		flex: none;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.4rem 1rem;
-		margin-bottom: 0.8rem;
+		margin-bottom: 0.65rem;
+	}
+	.head-actions {
+		display: flex;
+		gap: 0.4rem;
 	}
 	h2 {
 		margin: 0;
-		color: var(--color-red);
+		color: #ff4242;
 		font-family: var(--font-display);
-		font-size: 1.5rem;
+		font-size: 1.35rem;
 		font-weight: 700;
 		letter-spacing: 0.12em;
+	}
+	.card-list {
+		flex: 1 1 auto;
+		min-height: 0;
+		overflow-y: auto;
 	}
 	.incident {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) auto;
 		gap: 0.2rem 1rem;
 		align-items: center;
-		padding: 0.7rem 0;
-		border-top: 1px solid rgb(255 26 26 / 0.3);
+		padding: 0.6rem 0;
+		border-top: 1px solid rgb(255 26 26 / 0.28);
+	}
+	.inc-title-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.45rem;
 	}
 	.incident strong {
 		color: var(--color-bright);
-		font-size: 1.3rem;
+		font-size: 1.18rem;
 		font-weight: 700;
 	}
 	.incident.is-seen strong {
 		color: var(--color-ink);
 	}
+	.inc-desk-tag {
+		font-size: 0.68rem;
+		padding: 0.08rem 0.38rem;
+		border: 1px solid rgb(255 66 66 / 0.65);
+		color: #ffb8b8;
+		background: rgb(255 26 26 / 0.14);
+	}
 	.incident p {
 		grid-column: 1;
 		margin: 0;
-		color: #d9a8a8;
+		color: #e0b0b0;
 		font-family: var(--font-mono);
-		font-size: 0.78rem;
+		font-size: 0.76rem;
 	}
 	.actions {
 		grid-column: 2;
@@ -638,17 +1003,22 @@
 	.action {
 		display: inline-flex;
 		align-items: center;
-		min-height: var(--hit);
-		padding: 0 0.8rem;
+		justify-content: center;
+		min-height: max(32px, var(--hit, 2rem));
+		padding: 0 0.75rem;
 		border: 1px solid var(--color-line);
 		background: #000;
 		color: var(--color-bright);
 		font-family: var(--font-mono);
-		font-size: 0.75rem;
+		font-size: 0.74rem;
 		font-weight: 700;
 		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		text-decoration: none;
+		cursor: pointer;
 	}
-	.action:hover:not(:disabled) {
+	.action:hover:not(:disabled),
+	.action:focus-visible:not(:disabled) {
 		border-color: #fff;
 		color: #fff;
 	}
@@ -661,14 +1031,45 @@
 		background: var(--color-red);
 		color: #000;
 	}
-	@media (max-width: 640px) {
-		.tab {
-			min-height: 3.2rem;
-			padding: 0 1.8rem;
-			font-size: 1.25rem;
+	.action.mob-close {
+		display: none;
+	}
+
+	/* Mobile / empilé (<= 1180 px) : feuille depuis le bas (Maquette C), cibles 44 px partout */
+	@media (max-width: 1180px) {
+		.mob-scrim {
+			pointer-events: auto;
+			background: rgb(0 0 0 / 0.72);
+			display: flex;
+			align-items: flex-end;
 		}
-		.card {
-			top: calc(var(--dock-top, 0px) + 3.2rem);
+		.card,
+		.low .card {
+			position: relative;
+			top: auto;
+			bottom: auto;
+			left: auto;
+			transform: none;
+			width: 100%;
+			max-height: 78dvh;
+			padding: 0.6rem 0.95rem 1.1rem;
+			border: 0;
+			border-top: 2px solid var(--color-red);
+			clip-path: none;
+			box-shadow: 0 -14px 36px rgb(255 26 26 / 0.35);
+		}
+		.alert-root:not(.still) .card {
+			animation: mob-sheet-up 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+		}
+		.sheet-grab {
+			display: block;
+			width: 2.5rem;
+			height: 4px;
+			margin: 0 auto 0.6rem;
+			background: rgb(255 66 66 / 0.55);
+		}
+		.action.mob-close {
+			display: inline-flex;
 		}
 		.incident {
 			grid-template-columns: minmax(0, 1fr);
@@ -676,95 +1077,26 @@
 		.actions {
 			grid-column: 1;
 			grid-row: auto;
-			margin-top: 0.4rem;
+			margin-top: 0.35rem;
+			flex-wrap: wrap;
+		}
+		.action {
+			min-height: 44px;
+			min-width: 44px;
 		}
 	}
-
-	/* L'en-tête en bas : l'onglet monte du bord du bas, dans son centre, et sa carte s'ouvre au-dessus. */
-	.low .tab-wrap {
-		top: auto;
-		bottom: 0;
-		transform-origin: bottom;
-	}
-	.low .tab-wrap.leaving {
-		translate: -50% 130%;
-	}
-	.low .tab {
-		background: linear-gradient(to top, #d40000, var(--color-red));
-		clip-path: polygon(1.2rem 0, calc(100% - 1.2rem) 0, 100% 100%, 0 100%);
-		animation-name: tab-up;
-	}
-	.low.back .tab {
-		background: linear-gradient(to top, #3f8f33, var(--color-green));
-	}
-	@keyframes tab-up {
-		0% {
-			transform: translateY(110%);
+	@keyframes mob-sheet-up {
+		from {
+			transform: translateY(100%);
 		}
-		25% {
-			transform: translate(-7px, 30%);
-			filter: drop-shadow(4px 0 0 #3ad6e0);
-		}
-		50% {
-			transform: translate(5px, 0);
-			clip-path: inset(20% 0 30% 0);
-		}
-		75% {
-			transform: translate(-2px, 0);
+		to {
+			transform: translateY(0);
 		}
 	}
-	.low .card {
-		top: auto;
-		bottom: 4rem;
-		border-top: 1px solid var(--color-red);
-		border-bottom: 0;
-		box-shadow: 0 -0.8rem 2.5rem rgb(255 26 26 / 0.45);
-		transform-origin: bottom;
-	}
-	.low .seen ~ .card {
-		top: auto;
-		bottom: 2.6rem;
-	}
-	@media (min-width: 1181px) {
-		/* Sur desktop, l'onglet se tient à cheval sur la ligne d'en-tête (`--line-y`), compact, entre les onglets de
-		   desks et la 1re carte centrée, sans toucher ni les uns ni l'autre. Vu, il rétrécit et pend sous la ligne. */
-		.alert-root:not(.low) .tab-wrap {
-			top: max(var(--dock-top, 0px), calc(var(--line-y) - 0.9rem));
-		}
-		.alert-root:not(.low) .tab-wrap.seen {
-			top: max(var(--dock-top, 0px), calc(var(--line-y) - 0.3rem));
-		}
-		.tab {
-			min-height: 1.65rem;
-			padding: 0 1.45rem;
-			font-size: 0.85rem;
-			letter-spacing: 0.18em;
-		}
-		.alert-root:not(.low) .card {
-			top: calc(max(var(--dock-top, 0px), var(--line-y)) + 1.25rem);
-			max-height: calc(100dvh - max(var(--dock-top, 0px), var(--line-y)) - 2.8rem);
-		}
-		.low .tab-wrap {
-			bottom: calc(100dvh - var(--line-y));
-		}
-		.low .card {
-			bottom: calc(100dvh - var(--line-y) + 2.4rem);
-		}
-		.low .seen ~ .card {
-			bottom: calc(100dvh - var(--line-y) + 1.6rem);
-		}
-	}
-	@media (max-width: 640px) {
-		.alert-root:not(.low) .tab-wrap {
-			position: absolute;
-			top: 0;
-		}
-		.alert-root:not(.low) .card {
-			top: 3.2rem;
-		}
-		.low .card {
-			top: auto;
-			bottom: 3.2rem;
+	@media (prefers-reduced-motion: reduce) {
+		.pulse-pill,
+		.card {
+			animation: none !important;
 		}
 	}
 </style>
